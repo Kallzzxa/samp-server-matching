@@ -621,7 +621,7 @@ int Func00404060(void *amx, CUnk00404060 *s)
         Helper0049F565('\n');
     }
     ((char *)buf)[i] = 0;
-    Helper00403100R(amx, s->m_4, &cell);
+    Helper00403100R(amx, s->m_4, (int **)&cell);
     Helper00403250R(cell, (char *)buf, s->m_c, 0, len);
     return i;
 }
