@@ -281,10 +281,16 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
     if (m_8) {
         highest = m_8->m_30d50;
         if (highest >= 0) {
+            // R7: a/id cached in locals after the highest
+            // test (orig mov ebp,[a slot] / mov ebx,[id
+            // slot] before the loop, push ebp / cmp dx,bx
+            // inside); params direct left both in slots.
+            int aa = a;
+            unsigned short idd = id;
             do {
-                if (i < 1000 && m_8->m_24de4[i] && i != id &&
-                    id < 1000 &&
-                    *(char *)(id + ((int)m_8->m_25d84[i] + 0x155))) {
+                if (i < 1000 && m_8->m_24de4[i] && i != idd &&
+                    idd < 1000 &&
+                    *(char *)(idd + ((int)m_8->m_25d84[i] + 0x155))) {
                     // R5: V7 call duplicated in both arms
                     // (orig two pid temps esp+18/esp+1e with
                     // the calls tail-merged to one V58/V7
@@ -292,14 +298,14 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                     // pid-pointer select merged the temps.
                     CId35 *pid;
                     if (check) {
-                        if (Method00493CF0(m_8->Method00465D60(id, i))) {
+                        if (Method00493CF0(m_8->Method00465D60(idd, i))) {
                             continue;
                         }
                         pid = &pids[0];
                     } else {
                         pid = &pids[1];
                     }
-                    m_40->V7(a, 1, 7, 1, *m_40->V58(pid, i), 0);
+                    m_40->V7(aa, 1, 7, 1, *m_40->V58(pid, i), 0);
                 }
             } while (++i <= highest);
         }
@@ -317,19 +323,21 @@ void CUnk00493E50::Wrap(int a, unsigned short vehicle,
     struct { unsigned short m_0; CId35 m_2; } pidWrap;
     int highest;
     unsigned short i = 0;
-    // R6: vehicle pool cached in vp assigned in the test
-    // (orig mov ecx,[esi+0xc] once, reused for the inlined
-    // Get and the m_2014 load); m_c direct reloaded ecx.
-    CVehiclePool35 *vp;
-    if (m_8 && (vp = m_c)) {
-        void *obj = vp->Get(vehicle);
+    // R7: player pool cached in pool assigned in the test
+    // (orig mov edi,[esi+8] / test edi, highest loaded
+    // through edi, loop reloads m_8 from [esi+8]); the R6
+    // vp cache took a callee-saved register orig leaves
+    // to i/highest/a (ebp/edi/ebx).
+    CPlayerPool35 *pool;
+    if ((pool = m_8) && m_c) {
+        void *obj = m_c->Get(vehicle);
         // R4: vehicle param used directly as the index --
         // VC7.1 itself widens the param slot (orig movzx
         // eax,ax / mov [esp+0x24],eax, reload [esp+0x24] as
         // EDX for cmp byte [edx+ecx+0x53d],0); the R3
         // volatile vehp pointer cost a lea/reload per use.
-        if (vehicle < 2000 && vp->m_2014[vehicle] && obj) {
-            highest = m_8->m_30d50;
+        if (vehicle < 2000 && m_c->m_2014[vehicle] && obj) {
+            highest = pool->m_30d50;
             if (highest >= 0) {
                 // R5: a cached in a local before the loop
                 // (orig mov ebx,[a slot] after the highest
@@ -385,7 +393,10 @@ void CUnk00495280::Wrap(CPacket35 *packet)
     // 0x12 read up to the bs slot at +0x24); the packed
     // CFrame struct cost extra lea/addressing (+13).
     unsigned char a;
-    char buf[20];
+    // R7: buf exactly the 0x12 read (orig buf at esp+0x10,
+    // a at esp+0xf, bs at esp+0x24); buf[20] shifted the
+    // buf/a slots two bytes up.
+    char buf[18];
     CPlayer35 *player = m_8->Get(packet->m_0);
     CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
@@ -583,7 +594,11 @@ void Func00497890(CArg00497890 *arg)
     // [eax] / mov bx,[eax+4] before the bs ctor, edi/bx
     // held across both calls); the R5 arg+1 pointer plus
     // scalar pidLo/pidHi folded the add away (-3).
-    CId35 pid = arg->m_8;
+    // R7: &arg->m_8 materialized before the copy (orig
+    // add eax,8 / mov edi,[eax] / mov bx,[eax+4]); the
+    // plain copy loaded [eax+8]/[eax+0xc] off arg.
+    CId35 *pidp = &arg->m_8;
+    CId35 pid = *pidp;
     CBit35 bs;
     pool = g_004FC438_35->m_8;
     unsigned short id = g_0051C18C_35->V57(pid);
@@ -788,8 +803,13 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
         // NUL store; count reloads from its param slot);
         // data() direct recomputed lea esi+4 per eval (-3).
         char *bufp = (char *)&m_bx;
-        memmove(dataFrom(bufp) + p0 + count, dataFrom(bufp) + p0,
-                m_14 - p0);
+        // R7: src materialized first, dst derived from it
+        // (orig src in ecx evaluated first, dst in eax
+        // second, size in edx pushed first); both dataFrom
+        // evals inline in the argument list reordered.
+        char *src = dataFrom(bufp) + p0;
+        char *dst = dataFrom(bufp) + p0 + count;
+        memmove(dst, src, m_14 - p0);
         // R5: ch passed plain (orig movsx eax,byte [ch]
         // feeding rep stosd/stosb); the unsigned-char
         // cast gave movzx and a memset call.
@@ -985,26 +1005,25 @@ int Func0049B2C0(unsigned int *a, unsigned int *b,
     // mov [ebp-4],ecx / mov eax,[ebp-4]); plain result
     // folded into the throw frame (-4).
     volatile int result;
-    // R6: pa/pb/pd assigned BEFORE the throw check so
-    // they coalesce with the params (orig push ebx/esi/
-    // edi after the cmp, mov esi,[ebp+8] / mov ebx,
-    // [ebp+0xc] / mov edi,[ebp+0x18] in the asm); the R4
-    // form assigned them after the check and paid extra
-    // register moves (142), params direct was -4.
-    unsigned int *pa = a;
-    unsigned int *pb = b;
-    unsigned int *pd = dst;
+    // R7: R6 pa/pb/pd locals reverted (142 vs R5 params
+    // direct 124); ebx/esi/edi saved explicitly around
+    // the asm (orig push ebx/esi/edi after the cmp, pops
+    // in the epilogue -- no C++ local needs them, so VC
+    // omitted the saves entirely in R5).
     if (aLen < bLen) {
         THROW35(0x1c3);
     }
     aLen -= bLen;
     __asm {
+        push ebx
+        push esi
+        push edi
         pushad
         mov ecx, bLen
         xor edx, edx
-        mov esi, pa
-        mov ebx, pb
-        mov edi, pd
+        mov esi, a
+        mov ebx, b
+        mov edi, dst
     loop49b2c0:
         mov eax, dword ptr [esi + edx * 4]
         adc eax, dword ptr [ebx + edx * 4]
@@ -1030,6 +1049,9 @@ int Func0049B2C0(unsigned int *a, unsigned int *b,
     done49b2c0:
         mov result, ecx
         popad
+        pop edi
+        pop esi
+        pop ebx
     }
     return result;
 }
@@ -1045,26 +1067,25 @@ int Func0049B340(unsigned int *a, unsigned int *b,
     // mov [ebp-4],ecx / mov eax,[ebp-4]); plain result
     // folded into the throw frame (-4).
     volatile int result;
-    // R6: pa/pb/pd assigned BEFORE the throw check so
-    // they coalesce with the params (orig push ebx/esi/
-    // edi after the cmp, mov esi,[ebp+8] / mov ebx,
-    // [ebp+0xc] / mov edi,[ebp+0x18] in the asm); the R4
-    // form assigned them after the check and paid extra
-    // register moves (142), params direct was -4.
-    unsigned int *pa = a;
-    unsigned int *pb = b;
-    unsigned int *pd = dst;
+    // R7: R6 pa/pb/pd locals reverted (142 vs R5 params
+    // direct 124); ebx/esi/edi saved explicitly around
+    // the asm (orig push ebx/esi/edi after the cmp, pops
+    // in the epilogue -- no C++ local needs them, so VC
+    // omitted the saves entirely in R5).
     if (aLen < bLen) {
         THROW35(0x306);
     }
     aLen -= bLen;
     __asm {
+        push ebx
+        push esi
+        push edi
         pushad
         mov ecx, bLen
         xor edx, edx
-        mov esi, pa
-        mov ebx, pb
-        mov edi, pd
+        mov esi, a
+        mov ebx, b
+        mov edi, dst
     loop49b340:
         mov eax, dword ptr [esi + edx * 4]
         sbb eax, dword ptr [ebx + edx * 4]
@@ -1090,6 +1111,9 @@ int Func0049B340(unsigned int *a, unsigned int *b,
     done49b340:
         mov result, ecx
         popad
+        pop edi
+        pop esi
+        pop ebx
     }
     return result;
 }
@@ -1149,9 +1173,12 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     // lea eax,&tmp[97] testing [eax+8]/[eax+4]/[eax], sub
     // esi,3 / sub eax,0xc, jg loop, dec/sub-2 exit
     // fixups); the R5 while+break form did not unroll (-8).
-    int i = 99;
-    while (i > 0 && tmp[i] == 0) {
-        i--;
+    // R7: scan as a for loop (orig unroll-by-3 from lea
+    // eax,&tmp[97], dec/sub-2 exit fixups, test esi,esi/
+    // jl into the divide loop); the while form stayed
+    // rolled (-8).
+    int i;
+    for (i = 99; i > 0 && tmp[i] == 0; i--) {
     }
     for (; i >= 0; i--) {
         Helper0049B1E0(carry, tmp[i], divisor, &m_0[i], &carry);
@@ -1224,12 +1251,13 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
     if (base < 2 || base > 16) {
         return;
     }
-    // R6: do-while(!IsZero()) with the scan inlined at
-    // the loop bottom (orig xor eax,eax / lea ebx,[ebx]
-    // align / cmp tmp[eax],0 / jne loop-top / inc eax /
-    // cmp 100 / jb scan, fall through to epilogue); the
-    // R5 goto scan was -19, R3 while-at-top folded it.
-    do {
+    // R7: explicit bottom scan with goto (orig xor eax,
+    // eax / lea ebx,[ebx] align / cmp tmp[eax],0 / jne
+    // loop-top / inc eax / cmp 100 / jb scan, fall
+    // through to epilogue); the R6 do-while(!IsZero())
+    // scan shape differed (-19).
+loop49b5c0:
+    {
         tmp->Method0049B4C0(base, &rem);
         int ch = rem < 10 ? rem + '0' : rem + 0x37;
         // Orig evaluates data() twice (eax and ecx, cap CSE'd)
@@ -1242,7 +1270,12 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
         char *q = str->m_18 < 16 ? bufp : *(char *volatile *)bufp;
         unsigned int pos = p ? (unsigned int)(p - q) : 0;
         str->Method0049AEC0(pos, 1, (char)ch);
-    } while (!tmp->IsZero());
+    }
+    for (unsigned int k = 0; k < 100; k++) {
+        if (tmpM[k] != 0) {
+            goto loop49b5c0;
+        }
+    }
 }
 // part35c: samp-server 0x0049b860, 0x0049d770, 0x0049dbb0 and the
 // outlined __finally funclets at 0x0049f2ff..0x0049fc91.
@@ -1303,7 +1336,10 @@ struct CStr0049B860 {
 
 struct CUnk0049B860 {
     // 0x0049b5c0: fills an already-constructed string (out-param shape)
-    void Method0049B5C0(CStr0049B860 *out, int radix);
+    // R7: throw() on the fill call too (orig EH state
+    // stored once, 0, before s is built, no state change
+    // around any of the three calls).
+    void Method0049B5C0(CStr0049B860 *out, int radix) throw();
     CStr0049B860 Method0049B860(int radix);
 };
 
@@ -1490,15 +1526,20 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     strcpy((char *)(m_e35[idx] =
                         Helper004A1F7C(1, strlen(name) + 1)),
            name);
+    // R7: field stores in parameter order (orig loads
+    // a1/a4/a3 ahead of the strncpy pushes, stores m_1
+    // between pushes, m_0/m_8a after; then a6/a5/a7/a9/a8
+    // loads interleaved with the m_cd/m_cc/m_d6/m_ce/m_d2
+    // stores) -- let VC schedule from source order.
     e->m_1 = a1;
     e->m_0 = 2;
     e->m_8a = a3;
     Helper004A1970(e->m_8b, a4, 0x40);
-    e->m_cd = a6;
     e->m_cc = a5;
-    e->m_d6 = a9;
+    e->m_cd = a6;
     e->m_ce = a7;
     e->m_d2 = a8;
+    e->m_d6 = a9;
     m_c1++;
 }
 

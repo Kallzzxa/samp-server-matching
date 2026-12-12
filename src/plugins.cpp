@@ -257,15 +257,18 @@ static __forceinline void ClearProcessTick(PluginData_s *pPluginData)
 // ebx=0 zero register; obj 345 vs 360) plus volatile loads
 // for the Load/Supports tests below so no cmp reg,ebx use
 // keeps the zero register alive. LoadPlugins untouched.
-// B18R6: optimize("g",off) added (cast zero stores R5,
-// reference alias R4, guard clause R3, volatile flags R2,
-// favor-speed R1 all kept ebx=0, 346/360).  Disabling
-// global optimizations kills the cross-block zero CSE
-// that seats the ctor zero in ebx for the else-arm
-// stores; orig imm NULL stores / test compares with no
-// ebx push should return.
+// B18R6 optimize("g",off) was catastrophic (540/360):
+// reverted.  B18R7: optimize("w",off) instead (cast zero
+// stores R5, reference alias R4, guard clause R3,
+// volatile flags R2, favor-speed R1 all kept ebx=0,
+// 346/360; optimize("a",off) round 8 inert).  Dropping
+// the no-alias-across-calls assumption forces orig's
+// reloads (hModule per GetProcAddress, Load/Supports
+// tests, dwSupportFlags) and breaks the zero CSE that
+// seats the ctor zero in ebx for the else-arm stores;
+// orig imm NULL stores / test compares, no ebx push.
 #pragma optimize("s", off)
-#pragma optimize("g", off)
+#pragma optimize("w", off)
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {
     // Orig zeroing shape (edx=this, ecx=0, esi after) is the

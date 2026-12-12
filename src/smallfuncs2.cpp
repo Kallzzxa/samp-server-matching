@@ -309,7 +309,15 @@ extern int Fail004A12F1(int code);
 struct CUnk0045C8F0 {
     char _pad[0x4];
     int *m_p;
-    unsigned int m_count;
+    // B18R7: volatile member (reference alias R6, pointer
+    // deref R5, comma R4, cast-this R3, subscript forms
+    // R2/R9 all dec eax + store, 33/32; volatile count
+    // LOCAL round 5 overshot 39).  A volatile member
+    // makes the trailing decrement an addressed RMW
+    // (orig dec dword [ecx+8]) while a plain local copy
+    // keeps count in eax for the test and the scaled
+    // load mov eax,[edx+eax*4-4].
+    volatile unsigned int m_count;
     int Pop();
 };
 
@@ -353,7 +361,7 @@ int CUnk0045C8F0::Pop()
     // allocator cannot fold into the count/result
     // register, so it should emit orig dec dword
     // [ecx+8] after mov eax,[edx+eax*4-4].
-    unsigned int &count = m_count;
+    unsigned int count = m_count;
     if (!count)
         return Fail004A12F1(0x154);
     // B18R4: decrement comma-sequenced in the return
@@ -369,7 +377,7 @@ int CUnk0045C8F0::Pop()
     // deref of m_p+m_count-1 frees eax for the result
     // load so m_count-- emits orig dec dword [ecx+8].
     int result = *(m_p + count - 1);
-    count--;
+    m_count--;
     return result;
 }
 

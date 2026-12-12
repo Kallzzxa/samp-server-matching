@@ -244,9 +244,14 @@ static void Func0048BFC0(CRange34 *rc, unsigned short *probs,
         // and ecx,ebp / add ecx,ebx) and m>>8 joins it
         // in EDX last; B18R5 association led with m>>8.
         bit &= 1;
-        Func0048BF20(rc, probs + ((mask & match) + mask +
-                                  (m >> 8)),
-                     bit);
+        // B18R7: prob pointer local (orig lea edi,
+        // [probs+edx*2] then eax=rc reload / call;
+        // inline index expression B18R5-R6 still
+        // mismatched at the same size, pointer local
+        // was only in the pre-reorder forms).
+        unsigned short *prob =
+            probs + ((mask & match) + mask + (m >> 8));
+        Func0048BF20(rc, prob, bit);
         m <<= 1;
         mask &= ~(m ^ match);
     } while (m < 0x10000);
@@ -295,10 +300,14 @@ static unsigned int Func0048C070(unsigned short *probs,
         // (orig ebx=prices[idx] / shl ecx,1 / add
         // eax,ebx / cmp ecx,0x10000; B18R5 add-then-
         // shift still mismatched at the same size).
-        unsigned int bit = (symbol >> 7) & 1;
+        // B18R7: signed int bit, casts dropped (orig
+        // ebx=bit / neg ebx / sar ebx,4 / and ebx,0x7f;
+        // unsigned bit + cast form B18R5-R6 was 63 vs
+        // orig 64).
+        int bit = (symbol >> 7) & 1;
         unsigned int prob = probs[symbol >> 8];
         unsigned int idx = (prob >> 4) ^
-                           (unsigned int)((-(int)bit >> 4) & 0x7f);
+                           (unsigned int)((-bit >> 4) & 0x7f);
         symbol <<= 1;
         price += prices[idx];
     } while (symbol < 0x10000);
@@ -461,9 +470,14 @@ __declspec(noinline) static void Func0048C320(unsigned int *prices,
                                   i - 8, prices) + c;
         }
     }
-    if (i < num) {
+    // B18R7: c reused for num in loop 3 (orig ebp=c
+    // in loop 2, then mov ebp,[num] / cmp ebx,ebp at
+    // both loop-3 tests; comparing against the num
+    // parameter B18R6 was 263 vs orig 261).
+    c = num;
+    if (i < c) {
         unsigned short *base3 = probs + 0x102;
-        for (; i < num; i++) {
+        for (; i < c; i++) {
             out[i] = Func0048C1A0(base3, 8, i - 0x10,
                                   prices) + b;
         }
@@ -636,7 +650,12 @@ static void Func0048C6A0(unsigned int index, CEnc34 *enc, unsigned int *out)
             EU(enc, next * 0x30 + 0x54c) = next - 1;
             EU(enc, next * 0x30 + 0x550) = 0xffffffff;
             EU(enc, next * 0x30 + 0x53c) = 0;
-            if (EU(enc, cur * 0x30 + 0x540) != 0) {
+            // B18R7: m_4 test through the shifted
+            // (cur*3+0x54)<<4 offset (orig lea ebx,
+            // [esi+esi*2+0x54] / shl ebx,4 / cmp
+            // [ebx+ecx],0; indexed cur*0x30+0x540 form
+            // B18R6 was 208 vs orig 209).
+            if (EU(enc, (cur * 3 + 0x54) << 4) != 0) {
                 EU(enc, next * 0x30 + 0x50c) = 0;
                 EU(enc, next * 0x30 + 0x51c) =
                     EU(enc, cur * 0x30 + 0x544);
@@ -661,7 +680,11 @@ static void Func0048C6A0(unsigned int index, CEnc34 *enc, unsigned int *out)
 // 0x0048dc50 (write end marker)
 __declspec(noinline) void Func0048DC50(CEnc34 *enc, unsigned int posState)
 {
-    CRange34 *rc = (CRange34 *)EP(enc, 0x98);
+    // B18R7: register rc (orig esi=rc held across
+    // all five calls, edi=prob temp, ebp=enc,
+    // ebx=len/value; plain rc B18R5-R6 still
+    // mismatched at the same size).
+    register CRange34 *rc = (CRange34 *)EP(enc, 0x98);
     Func0048BF20(rc, EPROB(enc, 0x32408 + ((EU(enc, 0x44) << 4) +
                                            posState) * 2), 1);
     Func0048BF20(rc, EPROB(enc, 0x32588 + EU(enc, 0x44) * 2), 0);
@@ -1050,19 +1073,26 @@ void Func0048F000(float w, float x, float y, float z,
     float *p20 = m20;
     xy = x * y;
     wz = w * z;
-    *p10 = 2.0f * (xy + wz);
+    // B18R7: cross terms as (t)+(t) with the plain
+    // squares + all-pointer-locals shape kept (orig
+    // fld st0 / fadd st2 / fadd st0,st0 per cross
+    // pair, second term reused via fxch; 2.0f*(...)
+    // B18R5-R6 still mismatched at the same size,
+    // (t)+(t) was only tried with self-assign
+    // squares in B18R4).
+    *p10 = (xy + wz) + (xy + wz);
     float *p02 = m02;
-    *p01 = 2.0f * (xy - wz);
+    *p01 = (xy - wz) + (xy - wz);
     xz = x * z;
     wy = w * y;
-    *p20 = 2.0f * (xz - wy);
-    *p02 = 2.0f * (xz + wy);
+    *p20 = (xz - wy) + (xz - wy);
+    *p02 = (xz + wy) + (xz + wy);
     yz = y * z;
     wx = w * x;
     float *p21 = m21;
     float *p12 = m12;
-    *p21 = 2.0f * (yz + wx);
-    *p12 = 2.0f * (yz - wx);
+    *p21 = (yz + wx) + (yz + wx);
+    *p12 = (yz - wx) + (yz - wx);
 }
 
 // ---- SA-MP member with EH frame ----
@@ -1136,7 +1166,11 @@ void CUnk0048F600::Method()
             // test ebx,ebx / jl exit with i=0 known,
             // body, inc esi / cmp esi,ebx / jle; the
             // for form B18R1-R5 was 271 vs orig 268).
-            if (i <= count) do {
+            // B18R7: guard on count alone (orig test
+            // ebx,ebx / jl exit with i=0 known, body
+            // head cmp si,1000; if (i <= count) guard
+            // B18R6 was 271 vs orig 268).
+            if (count >= 0) do {
                 void *player1;
                 void *player;
                 if ((unsigned short)i >= 1000) {

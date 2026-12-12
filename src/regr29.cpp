@@ -245,7 +245,12 @@ static int Func00404BE0(void *amx, int port, void *host, volatile int size)
 {
     register int sz = size;
     if (g_004ED060 >= 0) {
-        struct {
+        // Round 7: volatile rec (orig dead materialisations
+        // push EDI / mov EAX,0x10 / xor ECX,ECX / lea EDI,rec
+        // before htons, pop EDI after, rec.m_0 store via
+        // [ESP+0xc], rec.m_4 store scheduled after the
+        // sendto pushes; plain rec obj 106 vs orig 126).
+        volatile struct {
             unsigned short m_0;
             unsigned short m_2;
             int m_4;
@@ -276,7 +281,7 @@ static int Func00404BE0(void *amx, int port, void *host, volatile int size)
         // xor ECX,ECX / lea EDI,rec before htons, pop
         // EDI after; plain locals before rec stores
         // obj 106, dead materialisations folded).
-        register void *recp = &rec;
+        register void *recp = (void *)&rec;
         register int len = (int)sizeof(rec);
         register int flags = 0;
         rec.m_2 = (unsigned short)Helper0049F1A0((void *)port);

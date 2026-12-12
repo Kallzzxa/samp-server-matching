@@ -457,6 +457,14 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
     bf.flag = false;
 #define buffer bf.buffer
 #define flag bf.flag
+    // Round 7 fresh lever: plugin-list local pointer, the
+    // pending/queue/mutex idiom proven in this function.
+    // All three V08 loops reload size/array via
+    // [ebp+0x3bc]/[ebp+0x3b8] disp32 and Handle takes
+    // lea [ebp+0x3b8]; a cached local should turn those
+    // into reg accesses. Predicted 2996 -> ~2986-2996;
+    // risk is reg-pressure cascade (ebx=data).
+    CPluginVecB5 *plugins = &rakPeer->m_3b8;
 
     if (rakPeer->V28(rakPeer->V46(systemAddress))) {
         unsigned int i;
@@ -465,13 +473,13 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         // unconditional lengthBits locals restored in
         // all three V08 loops exactly as R4.
         int lengthBits = length * 8;
-        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
+        for (i = 0; i < plugins->m_4; i++)
+            plugins->m_0[i]->V08(data, lengthBits,
                                        systemAddress);
         buffer[0] = 0x24;
         buffer[1] = 0;
-        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V07(buffer, 16, systemAddress);
+        for (i = 0; i < plugins->m_4; i++)
+            plugins->m_0[i]->V07(buffer, 16, systemAddress);
         g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
                           binaryAddress, port);
         return;
@@ -480,8 +488,8 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
     if (data[0] == 0x19 && (unsigned int)length <= 2) {
         unsigned int i;
         int lengthBits = length * 8;
-        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
+        for (i = 0; i < plugins->m_4; i++)
+            plugins->m_0[i]->V08(data, lengthBits,
                                        systemAddress);
         CPendingListB5 *pending = &rakPeer->m_3c4;
         CNodeB5 *first = pending->PopNode();
@@ -526,21 +534,15 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         CPendingListB5 *pending = &rakPeer->m_3c4;
         CNodeB5 *first = pending->PopNode();
         CNodeB5 *node = first;
-        // Round 6 fresh lever: found aliased to buffer[0]
-        // ON the struct-bf base. Orig found init/set/test
-        // are byte accesses at [esp+0x18] = buffer[0]
-        // (0x45699f/0x4569cb/0x456a12), no separate slot.
-        // B17R6 buffer[0]-found (+15) predated struct bf:
-        // buffer landed orig slot but flag went to 0x23
-        // (orig 0x1f), frame stayed 0x360, pads +14. The
-        // struct forces buffer[0x18..0x1e]+flag[0x1f], so
-        // deleting the found local now targets the exact
-        // orig layout with no extra byte local.
-        buffer[0] = 0;
+        // Round 7: R6 found-alias REVERTED (obj 3011 vs
+        // orig 2989, +15 over R4 2996): separate found
+        // local restored exactly as R4, lengthBits revert
+        // kept. Fresh lever below: plugins local pointer.
+        bool found = false;
         while (node) {
             if (node->m_118 == 1 &&
                 node->m_0.Equal(&systemAddress)) {
-                buffer[0] = 1;
+                found = true;
                 if (node == first) {
                     pending->Advance();
                     first = pending->PopNode();
@@ -553,7 +555,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         }
         if (first)
             pending->SetHead(first);
-        if (buffer[0]) {
+        if (found) {
             CPacketB5 *packet = Alloc0044FD50(1);
             packet->m_10[0] = data[0];
             packet->m_c = 8;
@@ -665,7 +667,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
             length % 8 == 0)
             remote->m_10.Wrap((int)remote->m_89c);
         if (remote->m_10.Handle(data, length, systemAddress,
-                                &rakPeer->m_3b8, rakPeer->m_c0c,
+                                plugins, rakPeer->m_c0c,
                                 &flag)) {
             if (flag)
                 rakPeer->V25(rakPeer->V46(systemAddress), 0xea60);
@@ -692,8 +694,8 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
 
     unsigned int i;
     int lengthBits = length * 8;
-    for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-        rakPeer->m_3b8.m_0[i]->V08(data, lengthBits, systemAddress);
+    for (i = 0; i < plugins->m_4; i++)
+        plugins->m_0[i]->V08(data, lengthBits, systemAddress);
     if (length > 0x200) {
         rakPeer->V25(rakPeer->V46(systemAddress), 0x2710);
         return;
@@ -715,8 +717,8 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         out.Write2(rakPeer->m_120.GetData(),
                    rakPeer->m_120.GetNumberOfBytesUsed());
         mutex->Unlock();
-        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V07(out.GetData(),
+        for (i = 0; i < plugins->m_4; i++)
+            plugins->m_0[i]->V07(out.GetData(),
                                        out.GetNumberOfBytesUsed(),
                                        systemAddress);
         char *outData = out.GetData();

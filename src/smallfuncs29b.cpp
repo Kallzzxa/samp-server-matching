@@ -34,7 +34,13 @@ extern int Helper00403350(char *buf, int addr, int pack, unsigned int size);
 extern int Helper004030F0(void *amx, int code);
 extern int Helper004A12FF(const char *a, const char *b); // strcmp
 extern int Helper0049F565(int c, ...);              // putchar-ish
-extern int Helper0049F334(void *f, ...);            // fflush-ish
+// Round 7 (0x00404150): fflush plain, putchar variadic
+// only (orig add ESP,4 after putchar, col load/inc/push/
+// store, fflush, pop ECX -- the variadic putchar cleanup
+// is emitted at its call, the plain fflush cleanup is
+// the 1-byte pop at the epilogue; both-variadic obj 90
+// vs orig 93, cleanups batched into add ESP,8).
+extern int Helper0049F334(void *f);                 // fflush-ish
 extern char *Helper0049F8C0(char *s, int c);        // strchr
 extern int Helper0049F7F5(int c);                   // isdigit-ish
 extern int Helper0049F7F0(const char *s);           // atoi
@@ -234,7 +240,12 @@ int Func00404910(void *volatile amx, void *nodep)
     // error and empty-name arms -- all three homed
     // in stack slots, none register-resident).
     volatile int len = 0;
-    volatile int cell;
+    // Round 7: cell lives in the nodep parameter slot
+    // (orig lea EAX,[ESP+0x1c] &cell in the dead nodep
+    // slot, mov EDI,[ESP+0x28] cell reload after each
+    // 0x403100, len alone in the push-ECX slot; volatile
+    // cell local obj 225 vs orig 231).
+    int *&cell = *(int **)&nodep;
     // B18R5: register locals in orig allocation order
     // (same-size diff; orig ebx=found, edi=name,
     // esi=old, ebp=node, push ebx/ebp/esi/edi).
@@ -242,7 +253,7 @@ int Func00404910(void *volatile amx, void *nodep)
     register char *name;
     register int old;
     Helper00403100(amx, node->m_8, (int **)&cell);
-    name = Dummy004047D0(cell);
+    name = Dummy004047D0((int)cell);
     found = (CNode29 *)Dummy00404530((void **)g_004ED050, name, node->m_4, node->m_c, 0);
     if (!found) {
         found = (CNode29 *)Dummy00404480((void **)g_004ED050);
@@ -269,7 +280,7 @@ int Func00404910(void *volatile amx, void *nodep)
         if (len == 0) {
             Helper0049F666(name);
             Helper00403100(amx, node->m_10, (int **)&cell);
-            name = Dummy004047D0(cell);
+            name = Dummy004047D0((int)cell);
         }
     }
     Dummy004044D0(found, name, node->m_4, node->m_c);
@@ -289,14 +300,19 @@ int Func00404DF0(void *amx, void *nodep)
     // at the tail after edi is reused for size/colon,
     // amx in esi reused for buf).
     CParams29 *node = (CParams29 *)nodep;
-    int *cell2;
+    // Round 7: volatile cell2/len/cell too (orig slots
+    // cell2=[EBP-4] reloaded for 0x4031d0 and getstring,
+    // len=[EBP-0xc] loaded for the test, cell=[EBP-0x10]
+    // loaded at the tail, port=[EBP-8] stored after
+    // atoi; plain locals obj 209 vs orig 216).
+    int *volatile cell2;
     volatile int port = 0x26ca;
-    int len;
-    int *cell;
+    volatile int len;
+    int *volatile cell;
     char *buf;
-    Helper00403100(amx, node->m_4, &cell);
-    Helper00403100(amx, node->m_c, &cell2);
-    Helper004031D0((int)cell2, &len);
+    Helper00403100(amx, node->m_4, (int **)&cell);
+    Helper00403100(amx, node->m_c, (int **)&cell2);
+    Helper004031D0((int)cell2, (int *)&len);
     // Round 5: buf assigned by ternary first, then tested
     // (orig len<=0 / alloca-null both fall to xor esi,esi at
     // the tail; obj 209 vs orig 216).

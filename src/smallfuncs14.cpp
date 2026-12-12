@@ -85,8 +85,11 @@ int Func00401A00(void *amx, int v, char *out)
     // orig dec ebx / mov edi,0 / js: lo materialized
     // flag-preserving between dec and js, obj 120 vs 121
     // with hi,lo order hoisting xor edi,edi + test).
-    register int lo = 0, hi = count - 1;
-    while (lo <= hi) {
+    // B18R7: for-loop with comma init lo=0,hi=count-1
+    // (orig dec ebx / mov edi,0 / js; while form obj 118
+    // vs orig 121, xor edi hoisted + extra test).
+    register int lo, hi;
+    for (lo = 0, hi = count - 1; lo <= hi;) {
         // B18R2: hi+lo addend order flipped vs B18 (orig
         // lea eax,[edi+ebx], lo=EDI/hi=EBX; addend order
         // drives base/index choice in the lea encoding).
@@ -146,8 +149,11 @@ int Func00403550(int *cells, int *len)
     char buf[12];
     int err;
     char *end;
-    err = Helper004031D0(cells, len);
-    if (!err && (unsigned int)*cells <= 0xffffff) {
+    // B18R7: err assignment inside the condition (orig
+    // test eax,eax / mov [err],eax / jnz: store scheduled
+    // between test and branch).
+    if (!(err = Helper004031D0(cells, len)) &&
+        (unsigned int)*cells <= 0xffffff) {
         // B18: decl-initializers i then total (orig push ebx /
         // mov ebx,[ebp] / push edi / xor edi,edi: i=EBX,
         // total=EDI; R9 decl-order swap still allocated
@@ -504,8 +510,16 @@ int Func0040E030(CUnk0040E030 *volatile p,
     // B18R6: bound > i comparison form (orig entry cmp
     // word [ebp+0x3a],di / jle with bound as cmp left
     // operand, loop bottom movsx ecx,word / cmp edi,ecx).
-    for (i = 0; pp->m_3a > i; i++)
-        Helper0040D400(&a->m_3c[i], &pp->m_3c[i]);
+    // B18R7: entry-if + do-while (orig xor edi,edi / cmp
+    // word [ebp+0x3a],di / jle exit, bottom movsx ecx /
+    // inc edi / cmp edi,ecx / jl; for form same size).
+    i = 0;
+    if (pp->m_3a > i) {
+        do {
+            Helper0040D400(&a->m_3c[i], &pp->m_3c[i]);
+            i++;
+        } while (i < pp->m_3a);
+    }
     Helper00407E90(a->m_0->m_44);
     return 0;
 }
@@ -519,7 +533,9 @@ struct CUnk0040E530 {
 
 int Func0040E530(CUnk0040E530 *p, int v)
 {
-    int r = 0;
+    // B18R7: register r, plain rc (orig r=EDI mov edi,eax
+    // after test bl,1, rc=EBP; register rc same size).
+    register int r = 0;
     if (p) {
         // B18: params used directly, no pp/vv locals (orig
         // mov ecx,ebx / mov edx,esi fastcall setup; locals
@@ -550,7 +566,7 @@ int Func0040E530(CUnk0040E530 *p, int v)
             // expression, no r8 local (orig m_8 result in
             // EAX straight into add eax,edi / add eax,ebp;
             // an r8 local may seat/merge differently).
-            register int rc = Func0040E530(p->m_c, v);
+            int rc = Func0040E530(p->m_c, v);
             return Func0040E530(p->m_8, v) + r + rc;
         }
     }
@@ -1054,7 +1070,16 @@ char *CUnk0044EF80::Wrap(char flag)
         // (orig word store [edi],ax, then strlen loop eax=
         // g_buf/edx=g_buf+1, lea ecx,[eax+g_buf]; dst local
         // hoisted the word load ahead of the store).
-        strcat(g_buf0044EF80, ":");
+        // B18R7: manual strcat loop + word store (orig
+        // edi=g_buf-1 / al=[edi+1] scan, mov ax,[":" word]
+        // / mov [edi],ax, pop edi before strlen loop;
+        // strcat intrinsic same size, scheduling differed).
+        {
+            register char *dst = g_buf0044EF80 - 1;
+            while (*++dst)
+                ;
+            *(unsigned short *)dst = *(unsigned short *)":";
+        }
         // B18R3: explicit len local (orig sub eax,edx /
         // movzx edx,word [esi+4] / push 10 / lea ecx,
         // [eax+g_buf]: port load scheduled before the
@@ -1671,7 +1696,10 @@ void CUnk0045C490::Wrap(void *data, int a, int b, int c, unsigned char flag)
             m_bc = b;
         }
     }
-    if ((unsigned char)c) {
+    // B18R7: second test is flag again, not c (orig mov
+    // al,[esp+0x14] at both 0x45c490 and 0x45c4c9; c slot
+    // entry+0x10 is never read).
+    if (flag) {
         // B18: q decl-init from alloc, p decl-init from q
         // (orig mov edi,eax / mov [esp+0x20],eax; obj stored
         // the &p slot before mov edi at +0x52).
@@ -1830,8 +1858,11 @@ void CUnk0045DEF0::Wrap(CArg0045DEF0 *volatile arg)
             } else {
                 fresh = 0;
             }
-            Method0045B310(fresh, 0, a->m_10);
-            node = m_0[a->m_10];
+            // B18R7: unsigned char casts here too (orig
+            // movzx ecx,byte [ebx+0x10] / push ecx for
+            // 0x45b310, movzx edx,byte for the m_0 index).
+            Method0045B310(fresh, 0, (unsigned char)a->m_10);
+            node = m_0[(unsigned char)a->m_10];
         }
         if (node->m_4)
             node->m_8 = node->m_4->m_4;

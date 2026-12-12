@@ -1138,7 +1138,21 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             break;
         case OP_SIGN_ALT:
             if ((alt & 0xff) >= 0x80)
-                *(cell *)&alt |= ~0xff; /* round 5: see ALIGN_ALT */
+                /* Batch 18 round 7 (obj 5184 vs orig 5176, +8):
+                 * round-6 DEC_ALT volatile overshot by exactly
+                 * one case's share the other way (alias x4 =
+                 * 5168, alias x3 with DEC volatile = 5184, so
+                 * DEC volatile costs +16, not +8).  Move the
+                 * single volatile RMW to SIGN_ALT instead
+                 * (DEC_ALT alias restored below): orig is
+                 * or slot,imm at 0x402770, and the volatile
+                 * load/or/store here should cost ~+8 (one
+                 * extra load+store around the or, no dec
+                 * flag/branch interaction), landing ~5176.
+                 * If it lands 5184 again, every volatile RMW
+                 * costs +16 and the -8 lives elsewhere with
+                 * all four aliases kept. */
+                alt |= ~0xff;
             break;
         case OP_EQ:
             pri = (pri == alt);
@@ -1200,16 +1214,9 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             pri--;
             break;
         case OP_DEC_ALT:
-            /* Batch 18 round 6 (obj 5168 vs orig 5176, -8):
-             * round-5 alias on all four RMW cases saved 32
-             * (5200 -> 5168), overshooting by 8 -- exactly
-             * one case's share.  Keep the alias on ALIGN_ALT /
-             * SIGN_ALT / INC_ALT and revert DEC_ALT alone to
-             * the volatile load/dec/store form: expected
-             * +5..+9, landing ~5173-5177.  If it lands exact
-             * but ndiff grows at DEC_ALT, the -8 lives
-             * elsewhere and all four aliases return. */
-            alt--;
+            /* Round 7: alias restored (see SIGN_ALT);
+             * DEC_ALT volatile measured +16 in round 6. */
+            (*(cell *)&alt)--;
             break;
         case OP_DEC:
             (*(cell *)(data + *cip++))--;

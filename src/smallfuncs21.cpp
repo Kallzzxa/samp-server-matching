@@ -304,32 +304,25 @@ scan:
     // lea eax,[edx+edi]; r1 signed do-while over an
     // explicit offset local still mismatched).
     {
-    // B18R6: explicit goto loop mirroring orig flow
+    // B18R7: for loop, i/offset both in the increment
     // (obj 165 vs orig 161; orig push ebx / xor ebx /
     // cmp word [esi+8],bx / push edi / jbe done /
-    // xor edi, loop head 16-aligned, bottom movzx
-    // edx,[esi+8] / inc ebx / add edi,0xcb8 / cmp
-    // ebx,edx / jc loop, second -1 tail after pops.
-    // The guarded do-while form duplicated the entry
-    // test; a pre-test goto with the bottom jc as the
-    // only back-edge matches the orig block layout).
-    unsigned int i = 0;
-    int offset = 0;
-    if (i >= (unsigned int)m_8)
-        goto done;
-loop:
-    {
+    // xor edi, aligned head reloading base into EDX,
+    // bottom movzx edx,[esi+8] / inc ebx / add edi,
+    // 0xcb8 / cmp ebx,edx / jc.  Entry test is the
+    // i=0-known form of i<m_8 and the offset xor is
+    // sunk past the branch -- the for-init/for-test/
+    // for-increment split the goto form (R6) lacked;
+    // earlier for forms used a base local or array
+    // subscript instead of the char-cast offset).
+    for (unsigned int i = 0, offset = 0;
+         i < (unsigned int)m_8;
+         i++, offset += 0xcb8) {
         CElem004538A0 *e =
             (CElem004538A0 *)((char *)m_33c + offset);
         if (e->m_0 && e->m_1.Equal(&id))
             return i;
     }
-    i++;
-    offset += 0xcb8;
-    if (i < (unsigned int)m_8)
-        goto loop;
-done:
-    ;
     }
     return -1;
 }
@@ -529,7 +522,13 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // across the store; volatile parameter reads are
     // sequenced against the volatile field stores).
     int vv = v;
-    o->m_30 = &((int (*)[2])0)[size];
+    // B18R7: plain size*8 multiplication cast to the
+    // pointer-to-array field (obj 151 vs orig 153;
+    // orig lea ecx,[esi*8+0] 7 bytes / mov [ebx+0x30],
+    // ecx.  The address-of-element form R6 shrank to
+    // mov+shl; a genuine multiply by 8 is the lea
+    // strength-reduction VC7.1 picks for size in esi).
+    o->m_30 = (int (*)[2])(size * 8);
     int uu = unused;
     o->m_28 = 0;
     o->m_2c = 0;
@@ -764,8 +763,19 @@ CUnk00463450::CUnk00463450()
     pair.key = 0;
     pair.val.i = 0;
     Helper00462DE0(&pair.val.i, &pair.key);
-    pair.val.p = new CObj00463450;
-    pair.val.p->Method0044E700(g_obj004CE240);
+    // B18R7: typed obj local over the pair/union frame
+    // (same-size diff; orig raw allocation stored into
+    // the val slot, ctor on eax, push g_obj / mov ecx,
+    // eax / trylevel=0 / obj stored back into val /
+    // call Method -- ecx is the ctor result in eax,
+    // not a reload of the val slot.  Calling through
+    // pair.val.p reloads the slot; a named obj live
+    // only across the Method call should stay in eax
+    // with no extra frame slot, unlike the R3 form
+    // over separate key/val locals).
+    CObj00463450 *obj = new CObj00463450;
+    pair.val.p = obj;
+    obj->Method0044E700(g_obj004CE240);
     pair.key = 0;
     Method004633B0(&pair.key, &pair.val.i);
 }
@@ -915,19 +925,36 @@ void CUnk00465320::Wrap()
     // strength-reduced to a flat walk at 73; one
     // cursor plus orig negative displacements keeps
     // the two-level structure the allocator used).
+    // B18R7: explicit goto countdowns over the single
+    // cursor (obj 73 vs orig 92; orig push ebx/ebp/
+    // esi/edi, eax=this, esi=&m_b[0], ebp=2000,
+    // ebx=0, jmp to the 16-aligned outer head, inner
+    // edi=1000 / edx=esi-0xf46280, dec edi/jnz and
+    // dec ebp/jnz bottoms, alignment pads at both
+    // heads.  The for form R6 strength-reduced to a
+    // flat walk with no counters, zero register or
+    // pads; goto countdowns keep i/j as named locals
+    // live across the stores, as in the orig block
+    // layout with its entry jmp over the outer pad).
     int *p = &m_b[0];
-    for (int i = 0; i < 2000; i++) {
-        p[-2000] = 0;
-        p[0] = 0;
-        p[-0x1e9420] = 0;
+    int i = 2000;
+outer:
+    p[-2000] = 0;
+    p[0] = 0;
+    p[-0x1e9420] = 0;
+    {
         int *q = p - 0x3d89a0;
-        for (int j = 0; j < 1000; j++) {
-            q[0] = 0;
-            q[0x1e8c50] = 0;
-            q += 2000;
-        }
-        p++;
+        int j = 1000;
+    inner:
+        q[0] = 0;
+        q[0x1e8c50] = 0;
+        q += 2000;
+        if (--j)
+            goto inner;
     }
+    p++;
+    if (--i)
+        goto outer;
 }
 
 // 0x00467c60 (file CRC32, returns byte count)

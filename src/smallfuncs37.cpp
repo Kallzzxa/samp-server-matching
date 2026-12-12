@@ -140,7 +140,8 @@ static int Func00403AA0(int addr, char type, char sign, void *amx, int width)
             while (width-- > 0)
                 Helper0049F565_37A(' ');
         }
-        Helper004039E0_37A(*phys, 1, 0, buf);
+        { char *b = buf; // B18R7: orig lea buf before *phys load
+          Helper004039E0_37A(*phys, 1, 0, b); }
         Helper0049F4EE_37A(g_sz004B23AC_37A, buf);
         while (width > 0) {
             Helper0049F565_37A(' ');
@@ -164,7 +165,8 @@ int Func00403E00(void *amx, int *cells, int *params, int max)
     int width;
     char ch;
     int state = 0;
-    volatile int count = 0; // B18R6: orig count slot load/store
+    struct { int count; } cnt; // B18R7: struct slot, not volatile
+    cnt.count = 0;
     char sign;
     char fill;
     int *p;
@@ -197,15 +199,15 @@ int Func00403E00(void *amx, int *cells, int *params, int max)
             if (r == -1) {
                 Helper0049F565_37A(ch);
             } else if (r == 0) {
-                if (count >= max)
+                if (cnt.count >= max)
                     Helper004030F0_37A(amx, 10);
             } else if (r == 1) {
-                count += Func00403AA0(params[count], ch, sign, amx, width);
+                cnt.count += Func00403AA0(params[cnt.count], ch, sign, amx, width);
                 state = 0;
             }
             p++;
         } while (*p);
-        return count;
+        return cnt.count;
     }
     return 0;
 }
@@ -224,7 +226,9 @@ int Func00404200(void *amx, int *params)
     int digit;
     Helper00403990_37A();
     base = params[1];
-    if (base < 2 || base > 36)
+    if (base < 2) // B18R7: orig separate jl/jg
+        return 0;
+    if (base > 36)
         return 0;
     col = 0;
     value = 0;
@@ -301,9 +305,9 @@ static int Func00404EF0(int *dst, void *f, unsigned int size,
 {
     // B18R4: reverse decl = orig locals minVal/cr/pos.
     CPos37A pos;
-    int cr; // B18R5: plain cr (orig ebx)
+    volatile int cr; // B18R7: orig cr slot cmp/setz store
     volatile int minVal;
-    volatile int max; // B18R6: orig max slot cmp
+    int max; // B18R7: revert R6 volatile max (overshoot)
     int index;
     int pending;
     int c;
@@ -627,7 +631,7 @@ static char *Func004053D037B(char *src, char *dst, unsigned int size)
 // ---- 0x00405f60 (401 bytes): pack length chars from src cells
 // (packed or unpacked) into dst cells at char offset; src in eax,
 // dst in ecx, offset in edx, length on stack in orig. Returns 0.
-static int Func00405F6037B(int *src, int *dst, int offset, volatile int length) // B18R5: orig length stack slot/ebp reloads
+static int Func00405F6037B(int *src, int *dst, int offset, int length) // B18R7: plain length (orig ebp, +22 volatile)
 {
     // B18R2: decl order rem/count/shift/shift2 = orig slot order.
     int rem; // B18R6: rem slot reused as loop count (orig)
@@ -724,8 +728,8 @@ struct CUnk004063A0 {
 int Func004063A037B(void *amx, CUnk004063A0 *params)
 {
     // B18R4: reverse decl, plain lens (slot store only on clamp).
-    int lenSrc;
-    int lenDst;
+    volatile int lenSrc; // B18R7: orig len slots reload/store
+    volatile int lenDst;
     int *src;
     int *dst;
     int packed;
@@ -735,8 +739,8 @@ int Func004063A037B(void *amx, CUnk004063A0 *params)
     int result;
     Helper0040310037B(amx, params->m_8, &src);
     Helper0040310037B(amx, params->m_4, &dst);
-    Helper004031D037B(src, &lenSrc);
-    Helper004031D037B(dst, &lenDst);
+    Helper004031D037B(src, (int *)&lenSrc); // B18R7 volatile slot
+    Helper004031D037B(dst, (int *)&lenDst);
     // B18R4: branchy packed test + hoisted total (orig edi).
     // B18R6: single sbb/neg packed test (orig ebx).
     packed = 0xffffff < (unsigned int)*(*dst ? dst : src);
@@ -780,8 +784,9 @@ struct CUnk004066C0 {
 
 int Func004066C037B(void *amx, CUnk004066C0 *params)
 {
-    // B18R6: volatile count (orig count slot cmp/store in loop).
-    volatile int count;
+    // B18R7: struct count slot (revert R6 volatile overshoot).
+    struct { int count; } cnt;
+#define count cnt.count
     int len;
     int *src;
     int *dst;
@@ -839,6 +844,7 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
     return count;
 }
 
+#undef count
 // ---- 0x00406930 (464 bytes): strins native. params[1] = dest,
 // params[2] = src, params[3] = insert position. Returns 1, or
 // the RaiseError result.
@@ -900,8 +906,9 @@ int Func0040693037B(void *amx, CUnk00406930 *params)
             i--;
         } while (i > pos);
     }
-    for (i = 0; i < lenSrc; i++)
-        dst[pos + i] = Helper0040619037B(i, src, 0);
+    { int *d = dst + pos; // B18R7: pointer walk (orig edi offset)
+      for (i = 0; i < lenSrc; i++)
+          *d++ = Helper0040619037B(i, src, 0); }
     return 1;
 }
 
@@ -1065,15 +1072,31 @@ unsigned char Func004110C0_37C(const char *z)
                 len = 1;
                 while (CT37C(z[len]) & mask)
                     len++;
-                // B18R4: first char in len-adjacent slot via switch
-                // on c before token overwrite below.
+                // B18R7: orig blocks c/e/t, each lea z+=len-1 then
+                // jmp next; default token 2 shared tail.
                 switch (c) {
                 case 'c': case 'C':
+                    c = 2;
                     if (len == 6 &&
                         !Helper004084A0_37C(z, "create", len))
                         c = 4;
-                    break;
+                    z += len - 1;
+                    goto next37C;
+                case 'e': case 'E':
+                    if (len == 3) {
+                        c = 2;
+                        if (!Helper004084A0_37C(z, "end", len))
+                            c = 7;
+                    } else if (len == 7) { // B18R6: orig mov al,3 before test
+                        c = 3;
+                        if (Helper004084A0_37C(z, "explain", len))
+                            c = 2;
+                    } else
+                        c = 2;
+                    z += len - 1;
+                    goto next37C;
                 case 't': case 'T':
+                    c = 2;
                     if (len == 7) {
                         if (!Helper004084A0_37C(z, "trigger", len))
                             c = 6;
@@ -1084,21 +1107,13 @@ unsigned char Func004110C0_37C(const char *z)
                                 len))
                             c = 5;
                     }
-                    break;
-                case 'e': case 'E':
-                    if (len == 3 &&
-                        !Helper004084A0_37C(z, "end", len))
-                        c = 7;
-                    else if (len == 7) { // B18R6: orig mov al,3 before test
-                        c = 3;
-                        if (Helper004084A0_37C(z, "explain", len))
-                            c = 2;
-                    }
-                    break;
-                }
-                if (c > 7)
+                    z += len - 1;
+                    goto next37C;
+                default:
                     c = 2;
-                z += len - 1;
+                    z += len - 1;
+                    goto next37C;
+                }
             }
             break;
         }
@@ -1187,9 +1202,12 @@ void Func0041C290_37C(CUnk0041C290 *parse, CSelect37C *sel, void *v,
     addr = Helper00414E70_37C(addrBreak, iTab, 0x40, v) + 1;
     Helper00416B80_37C(sel, v, addrBreak);
     Helper00414DD0_37C(v, 0x1c, iTab, order->m_0 + 1, regRow);
-    switch (eDest) {
-    case 6:
-        Helper00415C30_37C(regRow, iParm, parse, 1);
+    switch (eDest) { // B18R7: orig block order 8/9,7,6,default
+    case 8:
+    case 9:
+        Helper00414E70_37C(regRowid, iParm, 0x36, v);
+        Helper00414DD0_37C(v, 0x37, iParm, regRow, regRowid);
+        Helper0040D660_37C(v, 8);
         break;
     case 7:
         Helper004197C0_37C(regRowid, 1, regRow, v, 0x1e,
@@ -1197,11 +1215,8 @@ void Func0041C290_37C(CUnk0041C290 *parse, CSelect37C *sel, void *v,
         Helper0040EB30_37C(parse, 1, regRow);
         Helper00414E70_37C(regRowid, iParm, 0x46, v);
         break;
-    case 8:
-    case 9:
-        Helper00414E70_37C(regRowid, iParm, 0x36, v);
-        Helper00414DD0_37C(v, 0x37, iParm, regRow, regRowid);
-        Helper0040D660_37C(v, 8);
+    case 6:
+        Helper00415C30_37C(regRow, iParm, parse, 1);
         break;
     default:
         for (int i = 0; i < nColumn; i++) {
@@ -1542,7 +1557,7 @@ void Func00421F10_37D(CParse37D *pParse, CSelect37D *p,
     void *v;
     int regResult;
     int hasDistinct;
-    int eDest;
+    volatile int eDest; // B18R7: orig eDest slot reloads
     int iParm;
     int nResultCol;
     int i;
@@ -1775,50 +1790,56 @@ int Func00424790_37D(CWalker37D *pWalker, CExpr37D *pExpr)
         nId = Strlen3037D(zId);
         enc = slot37D.pParse->m_0->m_8->m_c->m_49;
         pDef = FindFunction37D(slot37D.pParse->m_0, zId, nId, n, enc, 0);
+        // B18R7: orig goto error blocks (misuse/no-such/wrong
+        // separate, no-such bypasses auth, wrong falls to agg mark).
         if (pDef == 0) {
             pDef = FindFunction37D(slot37D.pParse->m_0, zId, nId, -1, enc, 0);
             if (pDef == 0)
-                no_such_func = 1;
-            else
-                wrong_num_args = 1;
+                goto noSuch37D;
+            wrong_num_args = 1;
         } else {
             is_agg = pDef->m_c == 0;
         }
-        if (pDef) {
-            auth = AuthCheck37D(slot37D.pParse, 31, 0, pDef->m_18, 0);
-            if (auth != 0) {
-                if (auth == 1) {            // SQLITE_DENY
-                    ErrorMsg37D(slot37D.pParse, "not authorized to use function: %s",
-                                pDef->m_18);
-                    pNC->m_10++;
-                }
-                pExpr->m_0 = 98;            // TK_NULL
-                return 1;
+        auth = AuthCheck37D(slot37D.pParse, 31, 0, pDef->m_18, 0);
+        if (auth != 0) {
+            if (auth == 1) {            // SQLITE_DENY
+                ErrorMsg37D(slot37D.pParse, "not authorized to use function: %s",
+                            pDef->m_18);
+                pNC->m_10++;
             }
+            pExpr->m_0 = 98;            // TK_NULL
+            return 1;
         }
-        if (is_agg && !pNC->m_14) {
-            ErrorMsg37D(slot37D.pParse, "misuse of aggregate function %.*s()",
-                        nId, zId);
-            pNC->m_10++;
-            is_agg = 0;
-        } else if (no_such_func) {
-            ErrorMsg37D(slot37D.pParse, "no such function: %.*s", nId, zId);
-            pNC->m_10++;
-        } else if (wrong_num_args) {
-            ErrorMsg37D(slot37D.pParse, "wrong number of arguments to function %.*s()",
-                        nId, zId);
-            pNC->m_10++;
-        }
+        if (is_agg && !pNC->m_14)
+            goto misuse37D;
+        if (wrong_num_args)
+            goto wrong37D;
+    aggMark37D:
         if (is_agg) {
             pExpr->m_0 = 153;               // TK_AGG_FUNCTION
             pNC->m_15 = 1;
-        }
-        if (is_agg)
             pNC->m_14 = 0;
+        }
+    walk37D:
         WalkExprList37D(pList, pWalker);
         if (is_agg)
             pNC->m_14 = 1;
         return 1;
+    misuse37D:
+        ErrorMsg37D(slot37D.pParse, "misuse of aggregate function %.*s()",
+                    nId, zId);
+        pNC->m_10++;
+        is_agg = 0;
+        goto walk37D;
+    noSuch37D:
+        ErrorMsg37D(slot37D.pParse, "no such function: %.*s", nId, zId);
+        pNC->m_10++;
+        goto walk37D;
+    wrong37D:
+        ErrorMsg37D(slot37D.pParse, "wrong number of arguments to function %.*s()",
+                    nId, zId);
+        pNC->m_10++;
+        goto aggMark37D;
     }
     case 116:                               // TK_SELECT
     case 20:                                // TK_EXISTS
@@ -1847,9 +1868,12 @@ void Func00434EF0_37D(CParse37D *pParse, CExpr37D *pExpr, int dest,
     CParse37D *p = pParse;
     void *v = p->m_c;
     int op = 0;
-    // B18R3: regFree decls before r1/r2 (mirror 0x4351c0 frame).
-    volatile int regFree1 = 0;
-    volatile int regFree2 = 0;
+    // B18R7: regFree struct slots, plain (orig slot loads only).
+    struct { int regFree1; int regFree2; } rf;
+    rf.regFree1 = 0;
+    rf.regFree2 = 0;
+#define regFree1 rf.regFree1
+#define regFree2 rf.regFree2
     int r1;
     int r2;
     if (!v)
@@ -1918,6 +1942,8 @@ void Func00434EF0_37D(CParse37D *pParse, CExpr37D *pExpr, int dest,
     ReleaseTempReg37D(regFree2, p);
 }
 
+#undef regFree1
+#undef regFree2
 // CSVROWS
 // samp-server,0x0041c8b0,?Func0041C8B0_37D@@YAHPAUCParse37D@@PAUCSelect37D@@PAUCDest37D@@2HHHHH@Z,src/smallfuncs37.cpp,
 // samp-server,0x00421f10,?Func00421F10_37D@@YAXPAUCParse37D@@PAUCSelect37D@@PAUCExprList37D@@HH2HPAUCDest37D@@HH@Z,src/smallfuncs37.cpp,
@@ -2018,7 +2044,7 @@ static int Helper00414DD0_37E(void *v, ...);
 static void Helper0040EC20_37E(int regFree, void *pParse);
 
 void Func004351C0_37E(CParse37E *pParse, CExpr37E *pExpr, int dest,
-                      int jumpIfNull)
+                      volatile int jumpIfNull) // B18R7: orig slot reloads
 {
     CParse37E *p = pParse;
     void *v = p->m_c;
@@ -2172,8 +2198,9 @@ struct CUnk0044E430 {
 
 void CUnk0044E430::Method()
 {
-    // B18R4: this in volatile slot, reloaded (orig [esp+4]).
-    CUnk0044E430 *self = this; // B18R5: plain self (orig edi, slot final store)
+    struct { CUnk0044E430 *self; } slot; // B18R7: self struct slot
+    slot.self = this;
+#define self slot.self
     if (!self->m_0)
         return;
     CQueue37E q;
@@ -2199,6 +2226,7 @@ void CUnk0044E430::Method()
     self->m_0 = 0;
 }
 
+#undef self
 // ---- 0x0044e700 (Huffman tree build from frequency table) ----
 struct CUnk0044E700 {
     CNode37E *m_0;
@@ -2250,6 +2278,7 @@ void CUnk0044E700::Method(unsigned int *freq)
     CBit37E bs;
     CEntry37E *entry = &m_4[0];
     for (int i = 0; i < 0x100; i++, entry++) {
+        CNode37E *root = m_0; // B18R7: hoisted root (orig esi)
         depth = 0;
         cur = nodes[i];
         do {
@@ -2261,7 +2290,7 @@ void CUnk0044E700::Method(unsigned int *freq)
                 bits[depth] = 1;
             cur = parent;
             depth++;
-        } while (cur != m_0);
+        } while (cur != root);
         if (depth > 0) {
             unsigned char *p = &bits[depth];
             int n = depth;
@@ -2407,7 +2436,7 @@ void CUnk004519C0::Method(char *name, int timeout)
     unsigned int count;
     CElem37E **cur;
     CElem37E **vec;
-    CMutex37E *mutex;
+    CMutex37E *volatile mutex; // B18R7: orig mutex slot reloads
     volatile int tick; // B18R6: orig tick slot loads
     tick = Helper0044E910_37E();
     if (!memcmp(name, g_sz004BAA98, 10))
@@ -2831,10 +2860,10 @@ static __declspec(noinline) int VdbeAddOp237D(int p2, int p1, int op,
 }
 static __declspec(noinline) int VdbeAddOp2C8B0(int p2, int p1, int op,
                                                void *v)
-{ // B18R6: plain clone, v consumed last via shape call
+{ // B18R7: v untouched (orig stack tail), shape via global
     int r = p2 + p1 + op;
     if (r)
-        r += AddOp3Shape37(v);
+        r += ((int *)g_HelperAmx37A)[3] + (v != 0);
     return r;
 }
 static __declspec(noinline) int VdbeAddOp2F10(int p2, int p1, int op,

@@ -458,6 +458,22 @@ __forceinline T *CopyRange24(T *first, T *last, T *dest)
     return dest + (last - first);
 }
 
+struct CBig16Ctor24 {
+    unsigned int w[16];
+    CBig16Ctor24(unsigned int *src)
+    {
+        memcpy(w, src, sizeof(w));
+    }
+};
+
+struct CBig8Ctor24 {
+    unsigned int w[8];
+    CBig8Ctor24(unsigned int *src)
+    {
+        memcpy(w, src, sizeof(w));
+    }
+};
+
 // 0x00452b50 (out[16] = a[16] * b[16])
 void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 {
@@ -500,10 +516,15 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
     // xor eax,eax / lea edi,&tmp[16] dead end / rep
     // stosd memset / lea ecx,[ecx] pad; memcpy form
     // obj 130, missing exactly xor+lea+pad = 9).
-    unsigned int tmp[16];
-    CopyRange24(a, a + 16, tmp);
+    // R7: tmp built by an inline constructor taking a
+    // (orig rep movsd, dead xor ecx,ecx + lea edi,
+    // &tmp[16], lea ecx,[ecx] pad; CopyRange24 return
+    // value folded, obj 130 vs orig 139).  The ctor
+    // this/memcpy-end materialization is the residue
+    // source not yet tried.
+    CBig16Ctor24 tmp(a);
     memset(out, 0, sizeof(tmp));
-    BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
+    BIGMUL24(out, b, tmp.w, 16, Helper004513E0, Helper004516C0)
 }
 
 // 0x00453390 (out[8] = a[8] * b[8])
@@ -535,10 +556,13 @@ void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
     // eax,eax / rep movsd / xor ecx,ecx / unrolled
     // out stores, lea edi,&tmp[8] sunk, lea pad;
     // memcpy form obj 146, missing 9).
-    unsigned int tmp[8];
-    CopyRange24(a, a + 8, tmp);
+    // R7: inline-ctor tmp as 0x00452b50 (orig xor
+    // eax,eax / rep movsd / xor ecx,ecx, unrolled out
+    // stores, lea edi,&tmp[8] sunk between stores 6/7;
+    // CopyRange24 form obj 146 vs orig 155).
+    CBig8Ctor24 tmp(a);
     memset(out, 0, sizeof(tmp));
-    BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
+    BIGMUL24(out, b, tmp.w, 8, Helper004511E0, Helper00451180)
 }
 
 // ---- modular-arithmetic wrappers ----
@@ -611,7 +635,7 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // stores EAX/EDX, mov ecx,1 early, y[7] sunk between
     // pushes; clean memset form obj 148 vs orig 147,
     // brace-init with old y form was 144).
-    unsigned int x[8] = {0, 0, 0, 0, 1};
+    unsigned int x[8];
     unsigned int y[8];
     // R9: x[4]=1 first, through a register one and a
     // volatile store, so it materializes early as
@@ -648,7 +672,26 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // R6: y low half via memcpy (orig a loads interleaved
     // with x stores, y[4..6] zero through ECX, y[7] sunk
     // between pushes; struct-copy y + brace x obj 144/147).
-    memcpy(y, a, 16);
+    // R7: explicit x stores in orig order (z2 = z copy
+    // is orig mov edx,eax, x[6] through EDX, one in ECX
+    // stored early) split around the y memcpy, y high
+    // half memset (orig y[4..6] zero through ECX, y[7]
+    // sunk between pushes; brace-init x + memcpy y
+    // obj 144 vs orig 147, all-explicit was 142).
+    {
+        unsigned int z = 0;
+        unsigned int z2 = z;
+        unsigned int one = 1;
+        x[5] = z;
+        x[7] = z;
+        x[0] = z;
+        x[1] = z;
+        x[4] = one;
+        memcpy(y, a, 16);
+        x[2] = z;
+        x[6] = z2;
+        x[3] = z;
+    }
     memset(&y[4], 0, 16);
     Helper004528C0(x, y, r);
     *(CBig4_24 *)out = *(CBig4_24 *)r;
@@ -785,109 +828,43 @@ struct CUnk0045B500 {
 
 void CUnk0045B500::Wrap()
 {
-    // R7: cap local first (orig mov edi,[esi+0xc] / test edi,
-    // cap CSE'd into the first Size() computation, then i
-    // reuses edi). Rounds 1-6 without cap: obj 189 vs orig
-    // 173, buf=EBP, newcap spilled, i=EBX, EDI cursor. With
-    // cap claiming EDI first, buf/newcap/i should fall to
-    // EBX/EBP/EDI as in orig.
-    unsigned int cap = m_c;
-    if (cap) {
-        // Orig: newcap in EBP, buf in EBX, i in EDI, no
-        // stack slot, Size() recomputed per iteration.
-        // i placement (outside both orders, for-scoped)
-        // stayed 189 vs 173 with newcap spilled; declaring
-        // buf before newcap is the untried allocation order.
-        // R2: lo/hi declared before newcap (orig ecx=m_4 /
-        // edx=m_8 loaded before push ebx/ebp, ebp=1 after;
-        // B18 newcap-first declaration order).
-        // R3: single lo/hi pair, no lo0/hi0 duplicates
-        // (orig edi=cap, ecx=m_4, edx=m_8, push ebx/ebp,
-        // ebp=1, size recomputed from ecx/edx/edi, buf
-        // EBX, i EDI; duplicated lo/hi was obj 190/173).
-        // R4: no lo/hi locals, Size() in the while
-        // condition (orig ecx=m_4/edx=m_8/edi=cap in
-        // caller-saved regs, newcap EBP, buf EBX, i EDI;
-        // named lo/hi claimed callee-saved regs and
-        // spilled newcap, obj 190 vs orig 173).
+    // R7: clean Size() form throughout (orig edi=cap,
+    // ecx=m_4/edx=m_8 CSE'd in the grow loop, ebp=
+    // newcap, ebx=buf, edi=i zeroed after the alloc,
+    // size recomputed per copy iteration with ecx=m_4
+    // shared into the modulo, pair through eax/ecx,
+    // tail size recompute + push m_0 before the member
+    // stores, m_0=ebx after pop ebp; scoped lo/hi +
+    // register buf + memcpy pair was obj 189 vs 173).
+    // Member loads in the grow loop have no intervening
+    // store/call, so Size() should CSE into ecx/edx/edi
+    // exactly as orig instead of claiming callee-saved
+    // homes for named lo/hi locals.  Inert before (all
+    // obj 185-190): cap local first, named/duplicated
+    // lo/hi, every i placement, register buf, memcpy /
+    // elementwise / src-pointer pair copy, old-pointer
+    // tail block -- buf landed EBP, newcap spilled, or
+    // buf strength-reduced to an EDI cursor each time.
+    if (m_c) {
         unsigned int newcap = 1;
-        // B18: hoist m_4/m_8 into lo/hi for the grow loop
-        // (orig ecx=m_4/edx=m_8 loaded once before the
-        // loop, eax=edx-ecx, add eax,edi cap; Size()
-        // reload per iteration was obj 189 vs orig 173).
-        // Later Size() calls still recompute from members.
-        // Rounds 1-5 all gave 189 vs orig 173: obj homes
-        // buf in EBP, newcap spilled to a push-ecx slot,
-        // i in EBX (round 5: i initialized before the
-        // alloc, so it was live across the call and claimed
-        // EBX, pushing buf to EBP and newcap to the slot),
-        // and strength-reduces buf to an EDI cursor.  Orig
-        // is newcap=EBP, buf=EBX (mov ebx,eax right after
-        // the alloc), i=EDI zeroed AFTER the alloc, indexed
-        // [ebx+edi*8-8] after inc edi.  Round 6: buf
-        // declared+initialized at the alloc (claims EBX
-        // straight from EAX) and i for-scoped after it
-        // (zeroed after the call, claims EDI) -- this exact
-        // combination was not tried (for-scoped i was tried
-        // with buf declared uninitialized up front).
-        // R6: grow loop over scoped lo/hi/cap locals (orig
-        // edi=cap, ecx=m_4, edx=m_8 loaded once, eax=edx-ecx
-        // then add edi if wrapped, ebp=newcap; Size() grow
-        // reloads members per iteration, obj 189/173).
-        // Locals die before the alloc, freeing edi for i.
-        {
-            unsigned int lo = m_4;
-            unsigned int hi = m_8;
-            while (newcap <=
-                   (lo <= hi ? hi - lo : hi - lo + cap)) {
-                newcap <<= 1;
-            }
+        while (newcap <= Size()) {
+            newcap <<= 1;
         }
-        // R8: i declared before the alloc but initialized
-        // after it, and the pair copied elementwise.
-        // R7 (cap local + struct copy) stayed 189 vs orig
-        // 173: buf=EBP, newcap spilled, buf strength-
-        // reduced to an EDI cursor (add edi,8). Orig
-        // ebx=buf, ebp=newcap, edi=i indexed
-        // [ebx+edi*8-8], pair moved through eax/ecx.
-        // R9: register buf, src pointer computed once
-        // (R8 elementwise copy recomputed the modulo
-        // twice, obj 185), pre-increment before the
-        // struct copy (orig inc edi / mov [ebx+edi*8-8]).
-        // buf/i priority boosted over newcap so newcap
-        // falls to ebp and buf/i take ebx/edi as in orig
-        // (R8 ebx=newcap, edi=buf, ecx=i).
-        // R5: i for-scoped in the loop below, combined
-        // with the memcpy pair copy (orig ebx=buf,
-        // ebp=newcap, edi=i indexed [ebx+edi*8-8];
-        // i declared before alloc + memcpy obj 189/173).
-        register CPair0045B500 *buf =
+        CPair0045B500 *buf =
             (CPair0045B500 *)Helper004A12F1(newcap * 8);
-        // R2: single modulo into idx, elementwise pair
-        // copy (orig inc edi before the loads, eax=
-        // [ecx+edx*8] / store [ebx+edi*8-8], ecx=
-        // [ecx+edx*8+4] / store -4; struct copy through
-        // src reloaded/reordered).  Tail: old pointer
-        // named before the member stores (orig push edx
-        // =m_0 before m_8/m_c/m_4 stores, free, then
-        // mov [esi],ebx after pop ebp).
-        // R4: pair copy via memcpy (orig inc edi before
-        // the pair loads, stores [ebx+edi*8-8]/-4 through
-        // eax/ecx; elementwise copy was obj 190/173).
         for (unsigned int i = 0; i < Size(); i++) {
-            unsigned int idx = (m_4 + i) % m_c;
-            memcpy(&buf[i], &m_0[idx], 8);
+            buf[i] = m_0[(m_4 + i) % m_c];
         }
-        {
-            CPair0045B500 *old = m_0;
-            m_8 = Size();
-            m_c = newcap;
-            m_4 = 0;
-            Helper004A1368(old);
-        }
+        m_8 = Size();
+        m_c = newcap;
+        m_4 = 0;
+        Helper004A1368(m_0);
         m_0 = buf;
     }
 }
+
+extern "C" void _ReadWriteBarrier(void);
+#pragma intrinsic(_ReadWriteBarrier)
 
 // ---- 0x0045b670 (list insert) ----
 struct CNode0045B670 {
@@ -954,7 +931,15 @@ void CUnk0045B670::Wrap(void **val)
         // then mov eax,[esp+0xc] / mov ecx,[eax] /
         // mov edx,[esi+8] / mov [edx],ecx; plain/subscript
         // store hoisted the val load, same size 189).
-        memcpy(m_8, val, 4);
+        // R7: compiler barrier (no bytes) between the
+        // link stores and the value store (orig mov
+        // [eax+8],ecx last link, then mov eax,[esp+0xc]
+        // / mov ecx,[eax] / mov edx,[esi+8] / mov
+        // [edx],ecx; every plain/volatile/memcpy form
+        // hoisted the val load above the last link
+        // store, same size 189).
+        _ReadWriteBarrier();
+        m_8->m_0 = *val;
         m_0 = 2;
         m_8 = m_4;
     } else {
@@ -1213,7 +1198,15 @@ int Func004708E0(void *amx, int *params)
     char *name;
     CId24 id;
     g_004FC438->m_40->Method004708E0(&id, params[1]);
-    name = g_004FC438->m_8->GetName(params[1]);
+    // R7: name computed manually in the caller (orig
+    // mov ax,[esi+4] / cmp ax,0x3e8 / jc, xor edi,edi
+    // on the bound fail, ecx=g / edx=[ecx+8] / movzx
+    // eax,ax / imul eax,0x19 / lea edi,[eax+edx+
+    // 0x26d24]; GetName method form obj 162 vs 166).
+    name = (unsigned short)params[1] >= 1000
+               ? 0
+               : g_004FC438->m_8
+                     ->m_26d24[(unsigned short)params[1]];
     g_004FC438->Method004940E0(name, Import004B2258(id.m_0),
                                g_sz004BE4E0);
     // Orig xor ecx,ecx / mov cx,[params+4]: unsigned

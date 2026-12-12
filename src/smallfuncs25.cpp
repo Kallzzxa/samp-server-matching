@@ -316,10 +316,17 @@ int CUnk0049DCC0::Wrap(float t)
     // not retval = 1 feeding a merged epilogue; it also
     // frees EAX so the copies can go through EDX.
     unsigned char flag = m_96;
-    // B18R5: register retval (orig push esi / xor esi,esi;
-    // memcpy R4 shrank to 159/166, int tmp R2/R3 161/166,
-    // retval never claimed esi).
-    register int retval = 0;
+    // B18R7: plain retval + plain float field copies
+    // (register retval + struct copy R5 and explicit
+    // retval=0 else R6 both 159/166, memcpy R4 159,
+    // int tmp copies R2/R3 161; retval never claimed
+    // esi).  Orig push esi / xor esi,esi after the flag
+    // load, copies through edx, mov eax,1 between the
+    // third load and store, mov eax,esi epilogue: the
+    // unadorned form lets retval stay live across the
+    // Method call in esi and the float copies lower to
+    // dword load/store pairs through edx.
+    int retval = 0;
     if (flag & 1) {
         t *= m_98;
         float d = Method0049D8D0();
@@ -335,29 +342,15 @@ int CUnk0049DCC0::Wrap(float t)
             // load/store pairs through edx, mov eax,1
             // between the third load and store) and leave
             // esi for retval.
-            // B18R5: 12-byte struct assignment copy (memcpy
-            // R4 159/166, int tmp copies through eax).
-            // A struct copy is one block after the flag
-            // store; with eax for return 1 and esi taken
-            // by retval it should copy through edx x3 as
-            // orig, mov eax,1 between 3rd load/store.
-            struct CVec25 { int a, b, c; };
-            *(CVec25 *)&m_3a = *(CVec25 *)&m_86;
+            m_3a = m_86;
+            m_3e = m_8a;
+            m_42 = m_8e;
             return 1;
         } else {
             float r = 1.0f / (d / t);
             m_3a = (m_86 - m_3a) * r + m_3a;
             m_3e = (m_8a - m_3e) * r + m_3e;
             m_42 = (m_8e - m_42) * r + m_42;
-            // B18R6: explicit retval = 0 in the else arm
-            // (register retval + struct copy R5 159/166,
-            // memcpy R4 159, int tmp R2/R3 161; retval
-            // never claimed esi).  A post-call assignment
-            // makes retval live across Method0049D8D0, so
-            // it claims callee-saved esi (orig push esi /
-            // xor esi,esi / mov eax,esi epilogue) and the
-            // vec copy goes through edx.
-            retval = 0;
         }
     }
     return retval;

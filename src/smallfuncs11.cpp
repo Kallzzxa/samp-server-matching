@@ -732,21 +732,25 @@ void *Func0040AE90(void *p_)
     *pp = *head;
     *head = 0;
     p->m_c = 0;
-    // B18R6: for-loop form, i++ in the increment (pp
-    // param-slot alias R5 reached 94/96; while + i++ in
-    // the call argument).  Orig mov ebx,1 after the
-    // first test, push ebx before the call and inc ebx
-    // after it before the bottom test -- the for-init/
-    // increment seating, with the loop-head alignment
-    // pad, should close the last 2 bytes.
-    for (int i = 1; *pp; i++) {
-        CNode0040AE30 *cur = *pp;
-        CNode0040AE30 **nextp = &cur->m_8;
-        *pp = *nextp;
-        cur->m_c = p;
-        p = cur;
-        *nextp = (CNode0040AE30 *)Func0040AE30(
-            (CNode0040AE30 *)pp, i);
+    // B18R7: pre-test + do-while (for-loop R6 94/96,
+    // while + i++ in call arg R5 94/96).  Orig layout is
+    // exactly that shape: test *pp / mov ebx,1 / jz exit
+    // / push edi / jmp loop head (3-byte alignment pad
+    // lea ecx,[ecx]) / body / inc ebx / test *pp / jnz
+    // loop / pop edi -- edi pushed only on the taken
+    // path and the pad sits at the do-while head.
+    int i = 1;
+    if (*pp) {
+        do {
+            CNode0040AE30 *cur = *pp;
+            CNode0040AE30 **nextp = &cur->m_8;
+            *pp = *nextp;
+            cur->m_c = p;
+            p = cur;
+            *nextp = (CNode0040AE30 *)Func0040AE30(
+                (CNode0040AE30 *)pp, i);
+            i++;
+        } while (*pp);
     }
     return p;
 }

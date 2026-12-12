@@ -68,7 +68,11 @@ static void *Helper0040FC60(void *a, void *p)
     // B18R5: minimal dummy body as above (orig mov
     // eax,edi + esi=p, 34 B; obj 32 = missing mov
     // eax,edi under the shaped-body dummy).
+    // B18R7: second swapped call keeps both params live
+    // across a call (orig a=EDI, p=ESI, mov eax,edi at the
+    // 0x40fce0 call site; one-call dummy same size).
     Helper0040F240(a, p);
+    Helper0040F240(p, a);
     return a;
 }
 static void Helper0040E580(void *field)
@@ -164,10 +168,11 @@ void Func0046D320(register char **out, int *rem,
     if (n != 0) {
         // B18R5: register copy counter (orig push ebp /
         // mov ebp,eax in-loop, dec ebp / jnz).
-        register int i = n;
-        do {
+        // B18R7: for-loop copy counter (orig test eax,eax /
+        // jz, push ebp / mov ebp,eax, dec ebp / jnz;
+        // do-while form same size).
+        for (register int i = n; i > 0; i--)
             *p++ = *ss++;
-        } while (--i != 0);
     }
     // B18R5: combined pad condition in a for loop (orig
     // test ecx,ecx / jle done, reload eax,[esi] rem each

@@ -269,7 +269,15 @@ extern "C" int __crtCompareStringA(int locale, int flags,
     // A late declaration makes the first materialisation
     // the dispatch compare itself, claiming ebx there.
     int two = 2;
-    if (g_0051C6CCCB == two || g_0051C6CCCB == zero) {
+    // B18R7: cached probe state.  Orig loads state
+    // once into ecx at the dispatch (mov ecx,[state] /
+    // cmp ebx,ecx / cmp edi,ecx / cmp esi,ecx) and
+    // never reloads it; reading the global in both
+    // dispatch tests plus the wide-path test invites
+    // reloads (obj 892 vs orig 900).  A named state
+    // local should claim ecx for the three compares.
+    int state = g_0051C6CCCB;
+    if (state == two || state == zero) {
         int ansiCp;
         int useCp;
         converted1 = (char *)zero;
@@ -311,7 +319,7 @@ extern "C" int __crtCompareStringA(int locale, int flags,
     // if(state==1) cannot emit that dispatch; the
     // pre-R1 form was obj 892 vs orig 900, now with
     // slot-order declarations above.
-    if (g_0051C6CCCB != one)
+    if (state != one)
         return 0;
     alloc1 = zero;
     alloc2 = zero;
@@ -485,17 +493,12 @@ extern "C" int _output(CFileCB *stream, const char *format,
     charsout = 0;
     mallocbuf = 0;
     state = 0;
-    // B18R6: charsout test inside the loop.  Orig reads
-    // the first ch before the loop, then at the loop top
-    // increments format, stores it to its home slot and
-    // cmp charsout,0 / jl exit -- the error test is
-    // after consuming ch, not a second while condition
-    // tested before the next read (obj = orig 2010 code,
-    // bytes differ).  The tail reloads format/ch and
-    // re-enters with state reloaded from its slot.
-    while ((ch = *format++) != 0) {
-        if (charsout < 0)
-            break;
+    // B18R7: revert B18R6 loop-test-inside form, which
+    // regressed obj 2010 -> 1989 vs orig 2010 code
+    // (2042 judged with jump table).  The two-condition
+    // while is the size-exact form; do not retry the
+    // in-loop charsout break.
+    while ((ch = *format++) != 0 && charsout >= 0) {
         int cls;
         if (ch >= ' ' && ch <= 'x')
             cls = g_004C07C0CB[ch] & 0xf;
@@ -1066,11 +1069,16 @@ loop_top:
         pointer = *(void **)((arglist += 4) - 4);
     }
     doneflag = 0;
+    // B18R7: speculative charflag default.  Orig stores
+    // -1 to the charflag slot before the 'C' test
+    // (movb $0xff,slot / jne keep / movb $1,slot on
+    // the S/C arm), not an if/else assignment pair
+    // (obj 3425 vs orig 3452).  Presetting -1 and
+    // overwriting only for S/C is that shape.
     if (!charflag) {
+        charflag = -1;
         if (*format == 'S' || *format == 'C')
             charflag = 1;
-        else
-            charflag = -1;
     }
     // B18R6: unsigned comchr.  Orig movzx edi,byte
     // [esi] / or edi,0x20 / mov comchr,edi; the signed

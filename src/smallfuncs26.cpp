@@ -304,7 +304,21 @@ extern "C" int _ms_p5_test_fdiv(void)
     // that is the materialised (z > 1.0) value, 1 on
     // the fallthrough and 0 as the jump target, not
     // an if (z > 1.0) return 1; return 0; layout.
-    return s.z > 1.0;
+    // Batch 18 R7: explicit if/else returns
+    // (boolean return same-size diff in R6, plain
+    // if-return same-size before that). Orig fld
+    // [ebp-0x18] / fcomp 1.0 / fnstsw / test
+    // ah,0x41 / jnz to the out-of-line xor eax,eax,
+    // xor eax,eax / inc eax fallthrough: the else
+    // arm is the jump target and the 1-return the
+    // fallthrough, a layout neither the
+    // materialised boolean nor the early-return
+    // form reproduced.
+    if (s.z > 1.0) {
+        return 1;
+    } else {
+        return 0;
+    }
 }
 #pragma optimize("y", on)
 
@@ -659,7 +673,17 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // mask <<= s is an in-place update of the same
     // variable, which should keep it in edx for both
     // the or -1 and the shl, with s reloaded into cl.
-    mask = (unsigned int)-1;
+    // Batch 18 R7: mask |= -1 instead of mask = -1
+    // (obj 117 vs orig 114). Orig tail or
+    // edx,-0x1 / mov ecx,esi / shl edx,cl / push 3
+    // / pop ecx / and [eax+ebx*4],edx: the -1 is
+    // ORed into edx, the register the test mask
+    // occupied, in 3 bytes where mask = -1
+    // materialises mov edx,-1 in 5. A compound
+    // or-assign on the same variable is the source
+    // form of that opcode and keeps mask in edx
+    // for the in-place shl.
+    mask |= (unsigned int)-1;
     mask <<= s;
     m[i] &= mask;
     for (i++; i < 3; i++) {

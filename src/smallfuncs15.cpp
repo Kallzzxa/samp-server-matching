@@ -403,15 +403,15 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
     // esi=s / xor eax,eax); B18 declared n between o
     // and p, zeroing eax before the *out load.
     register char **o = out;
-    // B18R6: register p restored (B18R5 plain p was
-    // 128 vs orig 126; B18R4 register p was exact size)
-    // combined with dropping the r local below -- rem
-    // accessed directly through the volatile param
-    // (orig edi=rem loaded once after the count loop,
-    // *edi tested/decremented in the pad loop; the
-    // named r copy is the byte-diff suspect).
+    // B18R7: revert B18R6 (register p + dropped r
+    // regressed 128 -> 144 vs orig 126): plain p and
+    // the named r copy restored, r assigned only after
+    // the count loops (orig ebx=out / ecx=*ebx / esi=s,
+    // edi=rem loaded at the clamp after the count,
+    // *edi tested/decremented in the pad loop).
     // Symbol stays RAPADRAH (volatile pointers).
-    register char *p = *o;
+    char *p = *o;
+    int *r;
     int n = 0;
     if (!s) {
         return;
@@ -436,10 +436,11 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
         }
         n--;
     }
-    if (n > *rem) {
-        n = *rem;
+    r = rem;
+    if (n > *r) {
+        n = *r;
     }
-    *rem -= n;
+    *r -= n;
     int pad = width - n;
     if (n != 0) {
         int i = n;
@@ -452,8 +453,8 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
     // store / dec pad / store ' ' / inc p / test pad,
     // jg head is the && rotation; B18's if-break inside
     // while costs an extra jump to the exit).
-    while (pad > 0 && *rem != 0) {
-        (*rem)--;
+    while (pad > 0 && *r != 0) {
+        (*r)--;
         pad--;
         *p++ = ' ';
     }
@@ -699,7 +700,14 @@ int Func004715D0(void *amx, int *params)
     // 121 -- params was freed/reloaded, e took a
     // caller-saved seat and the push/pop pair vanished).
     register int *p = params;
-    CPool004715D0 *pool = g_004FC438->m_c;
+    // B18R7: register pool as second live claimant
+    // (orig eax=pool / ecx=id / edx=params all live at
+    // the m_2014 load, dying e takes esi: push esi /
+    // mov esi,e / test / pop esi / jz; B18R6 register
+    // p + register e was 119 vs orig 121 -- params was
+    // reloaded from its slot, e took a caller-saved
+    // seat, push/pop pair vanished).
+    register CPool004715D0 *pool = g_004FC438->m_c;
     unsigned short id = (unsigned short)p[1];
     CPool004715D0::CObj004715D0 *obj;
     // B18: checks inside inline Get (obj 123 vs orig
@@ -911,7 +919,13 @@ struct CNode004827F0 {
     CNode004827F0 *m_right;
     int m_key;
     char _pad[0x15 - 0x10];
-    bool m_nil;
+    // B18R7: volatile nil flag (orig bl=[eax+0x15]
+    // loaded before the loop and reloaded at the loop
+    // tail, test bl,bl both times, ebx pushed; B18R6
+    // plain bool + register kv was 94 vs orig 104 --
+    // the nil byte never claimed ebx and the reload
+    // pair collapsed).
+    volatile bool m_nil;
 };
 
 struct CIter004827F0 {

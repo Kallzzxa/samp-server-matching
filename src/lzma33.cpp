@@ -61,7 +61,12 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 *p)
     // push/pop edi pair -- plain locals never took a
     // callee-saved seat for the short-lived loads).
     unsigned int diff = p->m_18;
-    unsigned int pos = p->m_4;
+    // B18R7: register pos/avail for the callee-saved
+    // seats (orig ebx=pos held to the final add,
+    // esi=avail clamped into m_10, edx=diff/t,
+    // ecx=limit; plain pos/avail B18R2-R6 still
+    // mismatched at the same size).
+    register unsigned int pos = p->m_4;
     register unsigned int tmp = p->m_14;
     unsigned int limit = (unsigned int)-1 - pos;
     diff -= tmp;
@@ -72,7 +77,7 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 *p)
     // (orig esi=m_c / edi=m_44 / esi-=ebx; B18R4
     // fused avail=m_c-pos load still mismatched at
     // the same size).
-    unsigned int avail = p->m_c;
+    register unsigned int avail = p->m_c;
     tmp = p->m_44;
     avail -= pos;
     unsigned int t = avail;
@@ -180,10 +185,18 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
             if (pb[len] == cur[len] && pb[0] == cur[0]) {
                 {
                     int diff = (int)(pb - cur);
+                    // B18R7: inner compare through a
+                    // walking pointer (orig lea edi,
+                    // [ebp+1] / mov dl,[diff+edi] /
+                    // cmp dl,[edi] / inc esi / inc edi;
+                    // cur[len2+diff] indexing B18R5-R6
+                    // was 224 vs orig 227).
+                    unsigned char *pc = cur + 1;
                     for (len2 = 1; len2 != lenLimit; len2++) {
-                        if (cur[len2 + diff] != cur[len2]) {
+                        if (pc[diff] != *pc) {
                             break;
                         }
+                        pc++;
                     }
                 }
                 if (len < len2) {
@@ -320,7 +333,11 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 *p, unsigned int count)
                 unsigned int mask = p->m_2c;
                 hashValue &= mask;
                 register unsigned int oldPos = hash[hashValue + 0x400];
-                unsigned int pos = p->m_4;
+                // B18R7: register pos (orig edi=mask,
+                // then edi=pos for both hash stores,
+                // ebx=oldPos, ebp=avail; plain pos
+                // B18R5-R6 was 161 vs orig 163).
+                register unsigned int pos = p->m_4;
                 hash[hashValue + 0x400] = pos;
                 hash[hash2Value & 0x3ff] = pos;
                 Helper0048B7A0_0048B030(avail, oldPos, p->m_4, p->m_0,
@@ -395,8 +412,14 @@ extern void Helper0048B850_0048B030(
 
 __declspec(noinline) void Func0048B850(CUnk0048B850 *p, unsigned int count)
 {
+    // B18R7: avail declared outside the loop (orig
+    // eax=m_10 / cmp eax,4 / mov [p slot],eax, avail
+    // reloaded from the reused parameter slot for
+    // the helper push; loop-local avail B18R5-R6
+    // was 201 vs orig 213).
+    unsigned int avail;
     do {
-        unsigned int avail = p->m_10;
+        avail = p->m_10;
         if (avail < 4) {
             Func0048B160((CUnk0048B160 *)p);
         } else {
@@ -530,7 +553,12 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 *p, unsigned int count)
                 hash3Value ^ (p->m_60[p->m_0[3]] << 5);
             hashValue &= mask;
             unsigned int *hash = p->m_24;
-            unsigned int oldPos = hash[hashValue + 0x10400];
+            // B18R7: register oldPos (orig ebp=mask,
+            // then ebp=oldPos held across the three
+            // hash stores into son[cyc], ebx=pos;
+            // plain oldPos B18R5-R6 was 159 vs
+            // orig 171).
+            register unsigned int oldPos = hash[hashValue + 0x10400];
             hash[hashValue + 0x10400] = pos;
             hash[(hash3Value & 0xffff) + 0x400] = pos;
             hash[hash2Value & 0x3ff] = pos;

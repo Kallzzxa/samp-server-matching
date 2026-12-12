@@ -701,7 +701,16 @@ void CUnk0045B070::Wrap(int a1, int a2, int a3, CArg0045B070 *a4)
         // member was 260 vs orig 266, conversion still
         // hoisted before the call).
         ratio = m_470 / m_718;
-        if ((float)ratio > Method0045AFE0()) {
+        // B18R7: limit/fr split -- callee result named
+        // first, (float) cast materialised into fr
+        // after the call, compare fr > limit (orig
+        // fstp qword ratio / call / fld qword / fst
+        // float same slot / fcompp, frame 0xc; B18R6
+        // inline cast compare was 260 vs orig 266, cast
+        // hoisted before the call, no qword spill).
+        double limit = Method0045AFE0();
+        float fr = (float)ratio;
+        if (fr > limit) {
             return;
         }
     }
@@ -896,8 +905,15 @@ struct CQueue0045D840 {
     // the size test through the pop arms).
     __forceinline void *TryPop()
     {
-        register unsigned int cap = m_c;
-        register unsigned int head = m_4;
+        // B18R7: plain cap/head, register hints dropped
+        // (orig ebp=q.m_c / ebx=q.m_4 cached from the
+        // size test, ecx=tail reloaded at the loop head,
+        // ebp/ebx reloaded only after the inner loop;
+        // B18R6 register cap/head + field inner loop
+        // was 254 vs orig 251 -- the hints force an
+        // extra reload/store pair in the pop arms).
+        unsigned int cap = m_c;
+        unsigned int head = m_4;
         unsigned int size =
             head > m_8 ? cap - head + m_8 : m_8 - head;
         if (!size) {
@@ -1596,8 +1612,14 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
         // dl -- pure byte-register arithmetic; B18R5
         // unsigned char h was same size 261, byte diffs,
         // the zero-extension promotion is the suspect).
-        char h = (char)ctx.m_8;
-        dst[0] = (unsigned char)((h << 4) ^ h);
+        // B18R7: compound-assign h (orig mov al,[ctx.m_8]
+        // / mov dl,al / shl dl,4 / xor dl,al / mov [ebp],
+        // dl -- dl is the accumulator; B18R6 signed char
+        // h with cast expression was same size 261, byte
+        // diffs).
+        unsigned char h = (unsigned char)ctx.m_8;
+        h ^= (unsigned char)(h << 4);
+        dst[0] = h;
     }
     for (i = 0; i < *out; i += 8) {
         Method00463840(dst + i, dst + i + 4);
@@ -1662,9 +1684,16 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         // lea ecx,[eax+esi+1] / mov [out],eax before
         // the call; B18R5 named outLen was 255 vs orig
         // 254, the extra materialisation is the byte).
+        // B18R7: named outLen + ctx length outLen+i+1
+        // (orig sub ebp,esi / lea eax,[ebp-2] / lea ecx,
+        // [eax+esi+1] / mov [out],eax before the call --
+        // the length is built from the outLen value in
+        // eax, not recomputed from len; B18R6 len-1+i
+        // direct was 257 vs orig 254).
         len -= i;
-        *out = len - 2;
-        ctx.Method0044E170(s + 1, len - 1 + i);
+        int outLen = len - 2;
+        *out = outLen;
+        ctx.Method0044E170(s + 1, outLen + i + 1);
     }
     h = (unsigned char)ctx.m_8;
     if ((unsigned char)((h << 4) ^ h) != hdr) {

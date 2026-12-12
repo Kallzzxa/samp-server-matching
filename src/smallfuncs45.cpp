@@ -291,11 +291,27 @@ static int Func00411CD0(const char *zMod,
         Helper004076B0_45(p);
         rc = 0;
         rRounder = r < 0 ? -0.5 : +0.5;
+        // B18R7: year arm grouped with hour (both
+        // n == 4).  Orig dispatch is n==3 day /
+        // n==4 hour, strcmp fail falls to the year
+        // compare / n==6 minute, fail to second /
+        // n==5 month; the day/hour/minute/second/
+        // month/year source order (obj = orig size,
+        // bytes differ) cannot emit that grouping.
         if (n == 3 && strcmp(z, "day") == 0) {
             p->m_0 += (__int64)(r * 86400000.0 + rRounder);
         } else if (n == 4 && strcmp(z, "hour") == 0) {
             p->m_0 += (__int64)(r * (86400000.0 / 24.0) +
                                 rRounder);
+        } else if (n == 4 && strcmp(z, "year") == 0) {
+            int y = (int)r;
+            Helper00407A90_45(p);
+            p->m_8 += y;
+            p->m_2a = 0;
+            Helper004076B0_45(p);
+            if (y != r)
+                p->m_0 += (__int64)((r - y) * 365.0 * 86400000.0 +
+                                    rRounder);
         } else if (n == 6 && strcmp(z, "minute") == 0) {
             p->m_0 += (__int64)(r * (86400000.0 / (24.0 * 60.0)) +
                                 rRounder);
@@ -316,15 +332,6 @@ static int Func00411CD0(const char *zMod,
             y = (int)r;
             if (y != r)
                 p->m_0 += (__int64)((r - y) * 30.0 * 86400000.0 +
-                                    rRounder);
-        } else if (n == 4 && strcmp(z, "year") == 0) {
-            int y = (int)r;
-            Helper00407A90_45(p);
-            p->m_8 += y;
-            p->m_2a = 0;
-            Helper004076B0_45(p);
-            if (y != r)
-                p->m_0 += (__int64)((r - y) * 365.0 * 86400000.0 +
                                     rRounder);
         } else {
             rc = 1;
@@ -440,8 +447,15 @@ static int Helper0040EC00_45(CParse45 *p);       // GetTempReg (eax=p)
 static void Helper0040EC90_45(CParse45 *p, int reg, int n);
 static void Helper0040EC20_45(CParse45 *p, int reg); // ReleaseTempReg
 static void Helper0040EB30_45(CParse45 *p, int reg, int n);
-static int Helper004197C0_45(void *v, int op, int p1, int p2,
-                             int p3, int p4, int p5); // AddOp4
+// B18R7: AddOp4 dummy parameter order (p3,p2,p1,v,op,
+// p4,p5).  Orig call site: push p5 / push p4 / lea
+// edx,p1 / push op / mov eax,regR (p3) / xor ecx,ecx
+// (p2) / mov edi,v -- p3=EAX, p2=ECX, p1=EDX, v=EDI,
+// op/p4/p5 on the stack.  The (v,op,p1,p2,p3,p4,p5)
+// order (obj 1684 vs orig 1636) claims registers in
+// the wrong sequence (the B18R4 AddOp2 pattern).
+static int Helper004197C0_45(int p3, int p2, int p1, void *v,
+                             int op, int p4, int p5); // AddOp4
 static char *Helper004169F0_45(CIndex45 *pIdx, void *v);
 static void Helper004081C0_45(CStrAccum45 *p, int a, int b, int mx);
 static void Helper00412AF0_45(CStrAccum45 *p, const char *z, int n);  // StrAccumAppend (ebx=p)
@@ -649,8 +663,8 @@ __declspec(noinline) void Func004402E0(
         }
         regR = Helper0040EC00_45(pParse);
         Helper00414E70_45(regOldRowid, regR, 15, v);
-        j3 = Helper004197C0_45(v, 51, baseCur + iCur + 1, 0,
-                               regR, regIdx, -14);
+        j3 = Helper004197C0_45(regR, 0, baseCur + iCur + 1, v,
+                               51, regIdx, -14);
         Helper0040EC90_45(pParse, regIdx, pIdx->m_4 + 1);
         switch (onError) {
         case 1:
@@ -950,9 +964,9 @@ static __declspec(noinline) void Helper0040EB30_45(CParse45 *p,
     Helper004078C0_45((CDate45 *)p);
     p->m_50 = x;
 }
-static __declspec(noinline) int Helper004197C0_45(void *v, int op,
-                                                  int p1, int p2,
-                                                  int p3, int p4,
+static __declspec(noinline) int Helper004197C0_45(int p3, int p2,
+                                                  int p1, void *v,
+                                                  int op, int p4,
                                                   int p5)
 {
     int x = op + p1 + p2 + p3 + p4 + p5;

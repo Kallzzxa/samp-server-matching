@@ -241,11 +241,19 @@ void *Func00409340(unsigned short *s)
     // len=ebp at the same size -- declaration order of
     // the register local is the untried lever combined
     // with the plain alias).
-    void *buf;
-    int cp;
+    // Round 7: all four locals register-hinted, declared
+    // in orig seat order len(ebx)/str(ebp)/cp(esi)/
+    // buf(edi), str initialised from s at entry (orig
+    // push ebx/ebp, mov ebp,[esp+0xc], push esi/edi,
+    // len=ebx mov ebx,eax after the first conversion;
+    // plain buf/cp decls first seated str=ebx/len=ebp
+    // at the same size in every prior form).
+    register int len;
+    register unsigned short *str = s;
+    register int cp;
+    register void *buf;
     cp = Import004B205C() == 0;
-    register int len = Import004B2058(cp, 0, s, -1, 0, 0, 0, 0);
-    unsigned short *str = s;
+    len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
     buf = Helper0049F654(len);
     if (!buf) {
         return 0;

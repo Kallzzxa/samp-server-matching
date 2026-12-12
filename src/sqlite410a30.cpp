@@ -329,19 +329,24 @@ extern const char *Helper00410A30_z(void);
 int Anchor37C10A30(const char *z, int seed)
 {
     int tokenType = seed;
-    // B18R6: two call sites, second advancing z by the
-    // first return (param-sourced z R5, dummy params
-    // R4, register zz R3, helper-return z R1 all inert
-    // 1726/1710, z seated edx).  Orig sqlite3GetToken
-    // has many parser callers advancing z; a second
-    // call site changes the static-convention seating
-    // inference so arg1 takes eax (orig mov ebx,eax)
-    // with tokenType stack-seated in ebp.  Mangling
-    // unchanged.
-    int r = Func00410A30_37C(z, seed, seed + 1, &tokenType);
-    return r + Func00410A30_37C(z + r, seed, seed + 1,
-                                &tokenType) +
-           tokenType;
+    // B18R7: parser-loop anchor (two call sites R6,
+    // param-sourced z R5, dummy params R4, register zz
+    // R3, helper-return z R1 all inert 1726/1710, z
+    // seated edx).  Orig callers advance z in a loop;
+    // z live across iterations in the anchor changes
+    // the static-convention seating inference so arg1
+    // takes eax (orig mov ebx,eax, tokenType ebp).
+    // Mangling unchanged.
+    int total = 0;
+    while (*z) {
+        int r = Func00410A30_37C(z, seed, seed + 1,
+                                 &tokenType);
+        if (r <= 0)
+            break;
+        total += r;
+        z += r;
+    }
+    return total + tokenType;
 }
 
 

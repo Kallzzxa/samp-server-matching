@@ -575,8 +575,18 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                             heap->Advance(0);
                         }
                     }
-                    if (!found || heap->m_0 == 0)
-                        goto nextPacket;
+                    // Round 7 fresh lever (R6 <=0 test inert,
+                    // obj 2611 vs orig 2613): positive heap
+                    // tail. Orig test bl,jz next (0x46001c)
+                    // then cmp dword [edi],0 / ja loop head
+                    // (0x460024), i.e. continue iff found &&
+                    // size > 0 unsigned; the negative
+                    // !found || size == 0 form lets VC fold
+                    // to shorter test/jz shapes. Predicted
+                    // +1..+2 toward orig.
+                    if (found && heap->m_0 > 0)
+                        continue;
+                    goto nextPacket;
                 }
             }
         } else {

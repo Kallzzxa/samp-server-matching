@@ -389,13 +389,28 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
          * ~2341-2354; if size stays 2364, packetloss is the
          * materialized one and it inlines next, restoring
          * the exact-size ndiff-74 form. */
-        double instKbitsPerSecond =
-            s->bitsPerSecondOverLastSecond * 0.001;
+        /* Batch 18 round 7 (obj 2341 = orig, first diff
+         * +0x2d8): round-6 hoist swap restored exact size
+         * (packetloss inline + instKbits hoisted), so the
+         * forest is perturbed differently: instKbits moves
+         * AFTER the two kbits locals, making the received
+         * conversion the first FP tree after
+         * inverseElapsedTime.  Orig evaluates received
+         * first (e0 load at +0x2d8, fild +0x335) while obj
+         * sinks that load one slot later in clusters
+         * +0x2d8/+0x310; with instKbits declared first its
+         * tree entered the forest ahead of received.
+         * Same instruction multiset, size should stay
+         * 2341; ndiff/first-diff unchanged = declaration
+         * order of FP locals canonicalized like the
+         * round-9 kbits order swap. */
         double kbitsPerSecondReceived =
             (double)s->actualBitsReceived * inverseElapsedTime *
             0.001;
         double kbitsPerSecondSent =
             (double)s->actualBitsSent * inverseElapsedTime * 0.001;
+        double instKbitsPerSecond =
+            s->bitsPerSecondOverLastSecond * 0.001;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"

@@ -103,22 +103,41 @@
  * it last.  Same instruction multiset, size should
  * stay 7195; ndiff still 163 = rotate placement also
  * canonicalized, permuter wall. */
+/* Batch-18 round 7 (obj 7255 vs orig 7195, +60): round-6
+ * rotate move broke size, so the S-round macros revert to
+ * the round-5 form verbatim (z += f; blk = BLKX(i);
+ * z += blk+const+ROL(v,5); w = ROL(w,30) last -- exact
+ * size 7195, first diff +0x7b2).  Different perturbation:
+ * the XB split-add/blk form is applied UNIFORMLY to every
+ * BLK round 16..79, not just the 11 disp0 rounds.  The
+ * 11-only special casing is an artificial forest
+ * discontinuity no upstream source has; orig's uniform
+ * macro means every round entered the scheduler with the
+ * same statement shape, and the split-add/blk form is
+ * proven size-neutral in the 11 (rounds 4/5), so the
+ * other 53 rounds should keep the same instruction
+ * multiset and size 7195 while the global register
+ * pressure / stack-cache phase becomes uniform -- the
+ * tie-break input that decides the disp0 xor slot.
+ * Risk: matched rounds regress (ndiff grows outside the
+ * 11) or blk's live range cascades allocation; then
+ * revert to 11-only XB (7195, ndiff 163). */
 #define R1XB(v,w,x,y,z,i,BLKX) z += ((w&(x^y))^y); \
-                        w = ROL(w,30); \
                         blk = BLKX(i); \
-                        z += blk + 0x5A827999 + ROL(v,5);
+                        z += blk + 0x5A827999 + ROL(v,5); \
+                        w = ROL(w,30);
 #define R2XB(v,w,x,y,z,i,BLKX) z += (w^x^y); \
-                        w = ROL(w,30); \
                         blk = BLKX(i); \
-                        z += blk + 0x6ED9EBA1 + ROL(v,5);
+                        z += blk + 0x6ED9EBA1 + ROL(v,5); \
+                        w = ROL(w,30);
 #define R3XB(v,w,x,y,z,i,BLKX) z += (((w|x)&y)|(w&x)); \
-                        w = ROL(w,30); \
                         blk = BLKX(i); \
-                        z += blk + 0x8F1BBCDC + ROL(v,5);
+                        z += blk + 0x8F1BBCDC + ROL(v,5); \
+                        w = ROL(w,30);
 #define R4XB(v,w,x,y,z,i,BLKX) z += (w^x^y); \
-                        w = ROL(w,30); \
                         blk = BLKX(i); \
-                        z += blk + 0xCA62C1D6 + ROL(v,5);
+                        z += blk + 0xCA62C1D6 + ROL(v,5); \
+                        w = ROL(w,30);
 
 /* Mega batch 17 scheduler experiment, round 6 (permuter-style).
  * Baseline (batch 16 / round 1): same size 7195, ndiff 163, all in
@@ -394,70 +413,70 @@ void SHA1::Transform(unsigned long * const state,
     R0(c,d,e,a,b,13);
     R0(b,c,d,e,a,14);
     R0(a,b,c,d,e,15);
-    R1(e,a,b,c,d,16);
-    R1(d,e,a,b,c,17);
-    R1(c,d,e,a,b,18);
+    R1XB(e,a,b,c,d,16,BLK);
+    R1XB(d,e,a,b,c,17,BLK);
+    R1XB(c,d,e,a,b,18,BLK);
     R1XB(b,c,d,e,a,19,BLKF);
-    R2(a,b,c,d,e,20);
-    R2(e,a,b,c,d,21);
-    R2(d,e,a,b,c,22);
-    R2(c,d,e,a,b,23);
+    R2XB(a,b,c,d,e,20,BLK);
+    R2XB(e,a,b,c,d,21,BLK);
+    R2XB(d,e,a,b,c,22,BLK);
+    R2XB(c,d,e,a,b,23,BLK);
     R2XB(b,c,d,e,a,24,BLKS);
-    R2(a,b,c,d,e,25);
-    R2(e,a,b,c,d,26);
-    R2(d,e,a,b,c,27);
-    R2(c,d,e,a,b,28);
-    R2(b,c,d,e,a,29);
-    R2(a,b,c,d,e,30);
-    R2(e,a,b,c,d,31);
+    R2XB(a,b,c,d,e,25,BLK);
+    R2XB(e,a,b,c,d,26,BLK);
+    R2XB(d,e,a,b,c,27,BLK);
+    R2XB(c,d,e,a,b,28,BLK);
+    R2XB(b,c,d,e,a,29,BLK);
+    R2XB(a,b,c,d,e,30,BLK);
+    R2XB(e,a,b,c,d,31,BLK);
     R2XB(d,e,a,b,c,32,BLKL);
-    R2(c,d,e,a,b,33);
-    R2(b,c,d,e,a,34);
+    R2XB(c,d,e,a,b,33,BLK);
+    R2XB(b,c,d,e,a,34,BLK);
     R2XB(a,b,c,d,e,35,BLKF);
-    R2(e,a,b,c,d,36);
-    R2(d,e,a,b,c,37);
-    R2(c,d,e,a,b,38);
-    R2(b,c,d,e,a,39);
+    R2XB(e,a,b,c,d,36,BLK);
+    R2XB(d,e,a,b,c,37,BLK);
+    R2XB(c,d,e,a,b,38,BLK);
+    R2XB(b,c,d,e,a,39,BLK);
     R3XB(a,b,c,d,e,40,BLKS);
-    R3(e,a,b,c,d,41);
-    R3(d,e,a,b,c,42);
-    R3(c,d,e,a,b,43);
-    R3(b,c,d,e,a,44);
-    R3(a,b,c,d,e,45);
-    R3(e,a,b,c,d,46);
-    R3(d,e,a,b,c,47);
+    R3XB(e,a,b,c,d,41,BLK);
+    R3XB(d,e,a,b,c,42,BLK);
+    R3XB(c,d,e,a,b,43,BLK);
+    R3XB(b,c,d,e,a,44,BLK);
+    R3XB(a,b,c,d,e,45,BLK);
+    R3XB(e,a,b,c,d,46,BLK);
+    R3XB(d,e,a,b,c,47,BLK);
     R3XB(c,d,e,a,b,48,BLKL);
-    R3(b,c,d,e,a,49);
-    R3(a,b,c,d,e,50);
+    R3XB(b,c,d,e,a,49,BLK);
+    R3XB(a,b,c,d,e,50,BLK);
     R3XB(e,a,b,c,d,51,BLKF);
-    R3(d,e,a,b,c,52);
-    R3(c,d,e,a,b,53);
-    R3(b,c,d,e,a,54);
-    R3(a,b,c,d,e,55);
+    R3XB(d,e,a,b,c,52,BLK);
+    R3XB(c,d,e,a,b,53,BLK);
+    R3XB(b,c,d,e,a,54,BLK);
+    R3XB(a,b,c,d,e,55,BLK);
     R3XB(e,a,b,c,d,56,BLKS);
-    R3(d,e,a,b,c,57);
-    R3(c,d,e,a,b,58);
-    R3(b,c,d,e,a,59);
-    R4(a,b,c,d,e,60);
-    R4(e,a,b,c,d,61);
-    R4(d,e,a,b,c,62);
-    R4(c,d,e,a,b,63);
+    R3XB(d,e,a,b,c,57,BLK);
+    R3XB(c,d,e,a,b,58,BLK);
+    R3XB(b,c,d,e,a,59,BLK);
+    R4XB(a,b,c,d,e,60,BLK);
+    R4XB(e,a,b,c,d,61,BLK);
+    R4XB(d,e,a,b,c,62,BLK);
+    R4XB(c,d,e,a,b,63,BLK);
     R4XB(b,c,d,e,a,64,BLKL);
-    R4(a,b,c,d,e,65);
-    R4(e,a,b,c,d,66);
+    R4XB(a,b,c,d,e,65,BLK);
+    R4XB(e,a,b,c,d,66,BLK);
     R4XB(d,e,a,b,c,67,BLKF);
-    R4(c,d,e,a,b,68);
-    R4(b,c,d,e,a,69);
-    R4(a,b,c,d,e,70);
-    R4(e,a,b,c,d,71);
+    R4XB(c,d,e,a,b,68,BLK);
+    R4XB(b,c,d,e,a,69,BLK);
+    R4XB(a,b,c,d,e,70,BLK);
+    R4XB(e,a,b,c,d,71,BLK);
     R4XB(d,e,a,b,c,72,BLKS);
-    R4(c,d,e,a,b,73);
-    R4(b,c,d,e,a,74);
-    R4(a,b,c,d,e,75);
-    R4(e,a,b,c,d,76);
-    R4(d,e,a,b,c,77);
-    R4(c,d,e,a,b,78);
-    R4(b,c,d,e,a,79);
+    R4XB(c,d,e,a,b,73,BLK);
+    R4XB(b,c,d,e,a,74,BLK);
+    R4XB(a,b,c,d,e,75,BLK);
+    R4XB(e,a,b,c,d,76,BLK);
+    R4XB(d,e,a,b,c,77,BLK);
+    R4XB(c,d,e,a,b,78,BLK);
+    R4XB(b,c,d,e,a,79,BLK);
 
     /* Add the working variables back into state */
     state[0] += a;

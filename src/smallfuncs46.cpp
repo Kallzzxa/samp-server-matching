@@ -334,7 +334,13 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
             m_450 = 0;
     }
 
-    for (unsigned int i = 0; i < m_710; ) {
+    // B18R7: while-loop delayed flush.  Orig tests
+    // m_710 once before the loop (test eax / jbe exit,
+    // i=esi=0) and re-tests i against the reloaded
+    // m_710 at the loop bottom; the for-loop form
+    // (obj 1743 vs orig 1746) rotates differently.
+    unsigned int i = 0;
+    while (i < m_710) {
         if (*(__int64 *)(m_70c[i] + 0x5d8) < time) {
             m_c0.Reset46();
             m_c0.Write46(m_70c[i], *(int *)(m_70c[i] + 0x5d4));
@@ -434,9 +440,10 @@ struct CBig46 {
 };
 
 struct CPool46 {
-    void *Get46(int id);                            // 0x00463da0
+    // B18R7: ushort id parameters (see playerId below).
+    void *Get46(unsigned short id);                 // 0x00463da0
     int FindByName46(char *name);                   // 0x00465de0
-    int AddPlayer46(int id, char *name,
+    int AddPlayer46(unsigned short id, char *name,
                     char *auth, char *gpci,
                     int flag);                      // 0x004661c0
 };
@@ -446,8 +453,8 @@ struct CNetGame46 {
     CPool46 *m_8;            // player pool
     char _pad2[0x6b - 0xc];
     unsigned char m_6b;      // mod byte
-    void KickPlayer46(int id);                      // 0x00494040
-    void OnPlayerConnect46(int id);                 // 0x00496740
+    void KickPlayer46(unsigned short id);           // 0x00494040
+    void OnPlayerConnect46(unsigned short id);      // 0x00496740
 };
 extern CNetGame46 *g_004FC438_46;
 extern int g_004FC470_46;    // challenge value
@@ -583,11 +590,16 @@ void Func0049CEA0(CPacket46 *packet)
 
     pool = g_004FC438_46->m_8;
     memset(name, 0, sizeof(name));
-    // Batch 18 R2: int playerId.  Orig mov esi,eax /
-    // movzx ebx,si immediately after GetIndex, ebx (full
-    // int) pushed to GetAddress and used at every later
-    // site; a ushort local rematerializes movzx per use.
-    int playerId = g_0051C18C_46->GetIndex46(addr);
+    // B18R7: unsigned short playerId (reverts B18R2
+    // int).  Orig mov esi,eax / movzx ebx,si after
+    // GetIndex, but esi (the ushort) is what gets
+    // pushed to Get46/KickPlayer/AddPlayer/
+    // OnPlayerConnect and compared cmp si,1000 / ja;
+    // ebx (the movzx int copy) is only pushed to
+    // GetAddress and the slot-taken log.  Ushort id
+    // parameters on those four methods keep esi as
+    // the pushed register (obj 1576 vs orig 1646).
+    unsigned short playerId = g_0051C18C_46->GetIndex46(addr);
     // Batch 18: discarded by-value return (orig push
     // playerId / lea eax,[esp+0x24] sret temp / call
     // [edx+0xe8], result never read).  A named addr2
@@ -1069,16 +1081,6 @@ extern void Helper0049E3A0_46(const char *msg);     // RCON reply
 extern void *Helper0049F654_46(unsigned int size);  // 0x0049f654 malloc
 extern void Helper0049F666_46(void *p);             // 0x0049f666 free
 
-static int ClampLen46(char *str, unsigned int max)
-{
-    // Orig cmp/jbe (unsigned) at all three clamps; signed int
-    // len/max gave cmp/jle. strlen result stays unsigned.
-    unsigned int len = strlen(str);
-    if (len > max)
-        len = max;
-    return (int)len;
-}
-
 int Func0049E480(unsigned int ip, unsigned short port,
                  char *data, int len, int sock)
 {
@@ -1155,12 +1157,27 @@ int Func0049E480(unsigned int ip, unsigned short port,
             return 1;
         if (Helper0049E2E0_46(ip))
             return 1;
+        // B18R7: clamps inline at the assignment sites.
+        // Orig stores each strlen result to its length
+        // slot/register, cmp/jbe (unsigned) against the
+        // cap, and stores the cap imm32 to the slot on
+        // the over arm (movl $0x32,[hostLen] /
+        // mov ebp,0x1e / movl $0x1e,[langLen]); the
+        // ClampLen46 helper return assignment (obj
+        // 1974 vs orig 1986) keeps the clamp in a
+        // register and stores once.
         hostname = g_004FC43C_46->GetString46("hostname");
-        hostLen = ClampLen46(hostname, 50);
+        hostLen = (int)strlen(hostname);
+        if ((unsigned int)hostLen > 50)
+            hostLen = 50;
         gamemode = g_004FC43C_46->GetString46("gamemodetext");
-        gameLen = ClampLen46(gamemode, 30);
+        gameLen = (int)strlen(gamemode);
+        if ((unsigned int)gameLen > 30)
+            gameLen = 30;
         language = g_004FC43C_46->GetString46("language");
-        langLen = ClampLen46(language, 30);
+        langLen = (int)strlen(language);
+        if ((unsigned int)langLen > 30)
+            langLen = 30;
         pool = g_004FC438_46c->m_8;
         if (!pool)
             return 1;

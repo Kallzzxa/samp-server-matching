@@ -314,7 +314,14 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
     // count stored after the jle and dec/stored at the loop
     // bottom, s reloaded for the m_28 or; R8 register copies
     // kept count in ebx and list on the stack, obj 13 short).
-    CInner00401BA0 *inner = s->m_0;
+    // Round 7: one reg variable models ebx exactly
+    // (orig ebx=s at entry, ebx=list inside count>0,
+    // ebx reloaded with s only on the !err tail, or
+    // [ebx+0x28] shared with the count<=0 fallthrough;
+    // separate s/list locals cost an unconditional
+    // s reload, obj 147 vs orig 143).
+    void *reg = s;
+    CInner00401BA0 *inner = ((CUnk00401BA0 *)reg)->m_0;
     char *p = (char *)inner + inner->m_24;
     // Batch 18 R2: named short stride (orig cx=m_a loaded
     // before the idiv, cmp cx,8 in loop, cx reloaded at
@@ -324,12 +331,12 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
     int count = (inner->m_28 - inner->m_24) / stride;
     int err = 0;
     if (count > 0) {
-        void *list2 = list;
+        reg = list;
         do {
             if (!*(int *)p) {
                 char *name;
                 int r;
-                if (!list2)
+                if (!reg)
                     goto seterr;
                 if (stride == 8) {
                     name = (char *)inner + *(int *)(p + 4);
@@ -353,7 +360,7 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
                 // add esp,8; the int dummy1 forced an extra
                 // eax setup, obj 147 vs orig 143).
                 r = (int)Helper00401B20(stride,
-                                        name, (char **)list2,
+                                        name, (char **)reg,
                                         arg);
                 if (!r)
                     goto seterr;
@@ -365,10 +372,11 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
             }
             p += stride;
         } while (--count);
+        if (err)
+            return err;
+        reg = s;
     }
-    if (!err) {
-        s->m_28 |= 0x1000;
-    }
+    ((CUnk00401BA0 *)reg)->m_28 |= 0x1000;
     return err;
 }
 
@@ -616,9 +624,14 @@ int Func00401710(void *amx, char *name, int *out)
     // dec flags stay live across lo's zeroing, forcing
     // the flag-preserving mov form; hi=count-1 initializer
     // let the compiler xor-zero lo and re-test hi).
+    // Round 7: lo a register local declared (unassigned)
+    // second, assigned only after hi-- (orig hi=ebx dec,
+    // mov ebp,0 preserving dec flags for js, lo=ebp; plain
+    // lo in R6 could xor-zero and re-test hi at same size).
     register int hi = count;
+    register int lo;
     hi--;
-    int lo = 0;
+    lo = 0;
     if (hi >= 0) do {
         mid = (hi + lo) / 2;
         Helper004016B0(amx, mid, buf);
@@ -685,10 +698,16 @@ void Func0040CF30(CUnk0040CF30 *s, volatile int count, void **srcs,
     // registers across the memcpy loop and drop the
     // reload block, obj 180 vs orig 187).  ptr stays
     // plain so its esi carry/reload-at-bottom is kept.
+    // Round 7: fr.b/fr.start plain again, now combined
+    // with the volatile count param (orig b/start homed
+    // [esp+0x14]/[esp+0x18] and reloaded edi/esi at the
+    // tail because the loop clobbers both seats; plain
+    // members were only tried with a plain count in R4,
+    // volatile members + volatile count cost +2).
     struct {
         char *ptr;
-        volatile int b;
-        volatile int start;
+        int b;
+        int start;
     } fr;
     // Batch 18 R2: register count copy first (orig
     // ebx=count loaded before ebp=base, lea esi ptr from
@@ -868,6 +887,12 @@ void Func004078C0(CUnk004078C0 *p)
     int a = (int)(((double)days - g_004B6A50) * g_004B6A48);
     int b = days + a - a / 4 + 1525;
     int c = (int)(((double)b - g_004B6A40) * g_004B6A38);
+    // Round 7: c homed in p's own arg slot, read back at
+    // the tail (orig mov [esp+0x18],eax = p slot after
+    // the imul, tail mov eax,[esp+0x10] after pop edi/esi;
+    // clobbering the slot forces p=ebp prolog load
+    // push ecx/push ebp/mov ebp,[esp+0xc]).
+    *(volatile int *)&p = c;
     int d = c * 36525 / 100;
     int e = b - d;
     register int f = (int)((double)e * g_004B6A30);
@@ -879,11 +904,11 @@ void Func004078C0(CUnk004078C0 *p)
     p->m_c = month;
     if (month <= 2)
         goto le;
-    p->m_8 = c - 4716;
+    p->m_8 = *(volatile int *)&p - 4716;
     p->m_28 = 1;
     return;
 le:
-    p->m_8 = c - 4715;
+    p->m_8 = *(volatile int *)&p - 4715;
     p->m_28 = 1;
 }
 
@@ -950,7 +975,8 @@ struct CUnk0040E190 {
     CNode0040E190 *m_20;
 };
 
-int Func0040E190(CUnk0040E190 *p, char *dest, int len, __int64 offset)
+int Func0040E190(CUnk0040E190 *p, char *volatile dest, int len,
+                 __int64 offset)
 {
     // Orig: node in ebx, remaining in edi, offset lo/hi in
     // ebp/esi, single modulo call site.  The % operator emits
@@ -990,7 +1016,15 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len, __int64 offset)
     // in [esp+0x1c], esi=rem; register remaining + plain
     // dest2 local added a slot and home traffic,
     // obj 246 vs orig 228).
-    int remaining = len;
+    // Round 7: dest param volatile + register remaining
+    // (orig dest homed/updated in its own arg slot
+    // [esp+0x1c], reloaded edi at the loop head and
+    // stored after the rep-movs; remaining=edi homed in
+    // the push-ecx slot [esp+0x10] around the memcpy.
+    // Plain dest/remaining kept both in callee-saved
+    // seats with extra home traffic, obj 245 vs 228).
+    // Mangling PAD->RAD (top-level volatile dest).
+    register int remaining = len;
     // Batch 18 R3: dest2 aliases dest's own slot (orig
     // dest homed/updated in [esp+0x1c] = dest slot,
     // len reloaded at tail for offset+len; R2 aliasing
@@ -1151,14 +1185,18 @@ __int64 Func0040D280(double d)
     // test ah,0x41/jne over xor eax,eax/add esp,8/ret,
     // then test ah,5/jnp back to it; R2 nested ifs sank
     // the block and cost +1).
-    if (!((double)lim.v > d))
+    // Round 7: compare forms matching the orig ah masks
+    // exactly (test ah,0x41/jne proceed = lim<=d or NaN;
+    // test ah,0x5/jnp ret0 = !(lim>=d), NaN included;
+    // !(lim>d) and lim<d forms emit different masks, +1).
+    if ((double)lim.v <= d)
         goto second;
 ret0:
     return 0;
 second:
     lim.lo = -1;
     lim.hi = 0x7fffffff;
-    if ((double)lim.v < d)
+    if (!((double)lim.v >= d))
         goto ret0;
     return (__int64)d;
 }
@@ -1178,19 +1216,45 @@ extern int Helper00403550(int *cells, int *len);
 // the first call, shared mov eax,esi fail tail), which the
 // R9 extern cdecl decl never forced (obj 368 vs orig 386).
 extern int g_004ED060;
-extern int __stdcall Helper0049F1A0(int a);
+extern int __stdcall Helper0049F1A0(void *a);
 extern int __stdcall Helper0049F19A(int a);
 extern int __stdcall Helper0049F194(void *a, void *b, int c, int d,
                                     void *e, int f);
-static __declspec(noinline) int Helper00404B90(char *s)
+extern int Helper0049F170(void *a);
+extern void *Helper0049F16A(void *a);
+// Round 7: dummy pair mirrors the regr29 Func00404BE0
+// shape in full (two-arg 404b90 with ebx dummy index,
+// register sz, volatile size, register recp/len/flags
+// send-arg locals) so the static convention tailors to
+// s2=ESI with code/buf/len on the stack as at the orig
+// call site (push len/buf/code, add esp,0xc, xor esi,esi
+// fail blocks; the simpler R4 dummy tailored short,
+// obj 380 vs orig 386).
+static __declspec(noinline) int Helper00404B90(void *amx, int index)
 {
-    if (!s)
-        return 0;
-    return s[0];
+    int result = Helper0049F170(amx);
+    if (result == -1) {
+        void *hdr = Helper0049F16A(amx);
+        if (hdr) {
+            int **table = *(int ***)((char *)hdr + 0xc);
+            int count = 0;
+            if (*table) {
+                int **pp = table;
+                do {
+                    count++;
+                } while (*++pp);
+            }
+            if (index < count)
+                return table[index][0];
+        }
+    }
+    return result;
 }
 static __declspec(noinline) int Helper00404BE0(char *s2, int code,
-                                               char *buf, int len)
+                                               char *buf,
+                                               volatile int size)
 {
+    register int sz = size;
     // Round 4: dummy body in the exact proven 9570277
     // shape (guard >=0 wrapping the body, rec tail as
     // char[8], rec.m_4 assigned on BOTH branches, send
@@ -1209,14 +1273,17 @@ static __declspec(noinline) int Helper00404BE0(char *s2, int code,
             char m_8[8];
         } rec;
         rec.m_0 = 2;
-        rec.m_2 = (unsigned short)Helper0049F1A0(code);
+        register void *recp = &rec;
+        register int len = (int)sizeof(rec);
+        register int flags = 0;
+        rec.m_2 = (unsigned short)Helper0049F1A0((void *)code);
         if (!s2)
             rec.m_4 = Helper0049F19A(-1);
         else
-            rec.m_4 = Helper00404B90(s2);
-        if (Helper0049F194((void *)g_004ED060, buf, len, 0,
-                           &rec, 0x10) != -1)
-            return len;
+            rec.m_4 = Helper00404B90(s2, 0);
+        if (Helper0049F194((void *)g_004ED060, buf, sz, flags,
+                           recp, len) != -1)
+            return sz;
     }
     return -1;
 }

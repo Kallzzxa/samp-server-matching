@@ -120,15 +120,32 @@ extern unsigned int g_004BF1CC[]; // kStateUpdateShortRep
  * front.  Expected +8..14 per site, +40..70 total,
  * landing ~4517-4547; if inert, the -71 is
  * reconstruction/main-loop allocation. */
+/* Batch 18 round 7 (obj 4495 vs orig 4548, -53, /Ob1):
+ * round-6 upstream while form gained only +18 -- the
+ * bound _oe local still strength-reduces leaner than
+ * orig's per-site shape (oe slot load, cmp, lea
+ * &optimum[oe], pointer to scratch slot, count =
+ * target - oe, oe stored advanced up front, pointer
+ * reload, dec-count loop).  That transform needs the
+ * loop variable to be a memory object VC may advance
+ * up front, which volatile optimumEndIndex forbids
+ * and the bound local makes unnecessary.  Write the
+ * upstream while through a non-volatile alias pointer
+ * to the optimumEndIndex slot (cf. the amx_Exec alt
+ * alias): VC sees a plain memory loop variable, so it
+ * can derive count+pointer and store the advanced
+ * value before the loop as orig does, while every
+ * other mention stays volatile.  Expected +8..12 per
+ * site x5, landing ~4535-4555; risk: the alias
+ * address materializes per site or VC keeps per-
+ * iteration load/store through the pointer (then
+ * size grows past orig and the bind form returns). */
 #define EXTEND_OPTIMUM(target)                                     \
     do {                                                           \
         unsigned int _tgt = (target);                              \
-        unsigned int _oe = optimumEndIndex;                        \
-        if (_oe < _tgt) {                                          \
-            while (_oe < _tgt)                                     \
-                p->optimum[++_oe].Price = kInfinityPrice;          \
-            optimumEndIndex = _oe;                                 \
-        }                                                          \
+        unsigned int *_oe = (unsigned int *)&optimumEndIndex;      \
+        while (*_oe < _tgt)                                        \
+            p->optimum[++*_oe].Price = kInfinityPrice;             \
     } while (0)
 
 // ---- callees (static, same TU in the original) ----

@@ -246,18 +246,26 @@ __declspec(noinline) static void Func00401240(int len,
                 count--;
             } while (count != 0);
         }
-        dest -= 4;
-        // Round 6: queue block first, write block after
-        // (orig jg/jz to the write at the loop tail, queue
-        // fallthrough then jmp over the write; write-first
-        // if/else same-size mismatch).
-        if (dest <= len && (dest != len || dest != 0)) {
-            stack[tail][0] = dest;
-            stack[tail][1] = value;
-            tail = (tail + 1) % 64;
-            count++;
-        } else {
-            *(int *)(buf + dest) = value;
+        // Round 7: dest round-trips through its parameter
+        // slot each iteration (orig mov ECX,[dest slot] /
+        // sub ECX,4 / cmp ECX,EAX / mov [dest slot],ECX,
+        // ECX then used for queue/write; plain dest param
+        // same-size mismatch, cached across iterations).
+        {
+            register int d = *(volatile int *)&dest - 4;
+            *(volatile int *)&dest = d;
+            // Round 6: queue block first, write block after
+            // (orig jg/jz to the write at the loop tail, queue
+            // fallthrough then jmp over the write; write-first
+            // if/else same-size mismatch).
+            if (d <= len && (d != len || d != 0)) {
+                stack[tail][0] = d;
+                stack[tail][1] = value;
+                tail = (tail + 1) % 64;
+                count++;
+            } else {
+                *(int *)(buf + d) = value;
+            }
         }
     }
 }
@@ -272,7 +280,6 @@ int Func00401320(CAmx29 *amx, char *hdr)
     if (hdr[6] < 6 || hdr[7] > 8)
         return 0x12;
     {
-        unsigned short cellsize = *(unsigned short *)(hdr + 0xa);
         // Round 8: if/|| form (R7 switch widened to movzx ECX
         // and sorted cases 8 before 0x18, obj 215 vs orig 222;
         // orig cmp AX,0x18 je / cmp AX,8 je to the recheck,
@@ -285,16 +292,17 @@ int Func00401320(CAmx29 *amx, char *hdr)
         // AX,0x18 je recheck cmp AX,8 jnz body / cmp AX,8
         // je shared check; single nested check merged the
         // recheck, obj 212 vs orig 222).
-        if (cellsize == 0x18) {
-            if (cellsize == 8 &&
-                *(unsigned short *)(hdr + *(int *)(hdr + 0x34)) > 0x1f)
-                return 0x11;
-        } else if (cellsize == 8) {
-            if (*(unsigned short *)(hdr + *(int *)(hdr + 0x34)) > 0x1f)
-                return 0x11;
-        } else {
+        // Round 7: no defsize local, two separate ifs over
+        // direct field accesses (orig mov AX,[ESI+0xa] once,
+        // cmp AX,0x18 je recheck / cmp AX,8 je check / fail,
+        // recheck cmp AX,8 jne body; the local let value-
+        // range propagation delete the recheck as dead).
+        if (*(unsigned short *)(hdr + 0xa) != 0x18 &&
+            *(unsigned short *)(hdr + 0xa) != 8)
             return 0x11;
-        }
+        if (*(unsigned short *)(hdr + 0xa) == 8 &&
+            *(unsigned short *)(hdr + *(int *)(hdr + 0x34)) > 0x1f)
+            return 0x11;
     }
     if (*(int *)(hdr + 0x18) <= 0)
         return 0x11;
@@ -396,8 +404,12 @@ __declspec(noinline) static char *Func004039B0(char *s, int len)
     // Round 4: register i/j (orig i=EDX xor first, j=ECX
     // param dec) and single-temp swap below (orig loads
     // AL/BL before both stores; two-temp form same-size).
+    // Round 7: len parameter itself is j, decremented in
+    // place (orig xor EDX / dec ECX / test ECX at entry,
+    // dec ECX at the loop bottom; separate j=len-1 local
+    // same-size mismatch).
     register int i = 0;
-    register int j = len - 1;
+    len--;
     // Round 9: explicit *(s + j) (R8 subscript s[j] still
     // encoded [ECX+ESI] at +0x15/+0x1b, canonicalised to
     // *(j + s); orig [ESI+ECX] has s as base, matching the
@@ -416,15 +428,15 @@ __declspec(noinline) static char *Func004039B0(char *s, int len)
         // / jle to the shared mov EAX,ESI return, push EBX
         // only on the loop path; guard-around-loop form
         // same-size mismatch).
-        if (j <= 0)
+        if (len <= 0)
             return s;
         do {
             char t = *(i + s);
-            *(i + s) = ((CRev29 *)s)->c[j];
-            ((CRev29 *)s)->c[j] = t;
+            *(i + s) = ((CRev29 *)s)->c[len];
+            ((CRev29 *)s)->c[len] = t;
             i++;
-            j--;
-        } while (j - i > 0);
+            len--;
+        } while (len - i > 0);
     }
     return s;
 }
@@ -502,11 +514,13 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
             // EBX,ESI / mov ECX,EBX / count saved to the
             // push-ECX slot, EDX=count across REP, ESI+=EDX
             // after; w-=i form obj 193 vs orig 182).
-            {
-                int n = w - i;
-                memset(i + buf, pad, n);
-                i += n;
-            }
+            // Round 7: count inline in the memset call and
+            // i assigned w after it (orig sub EBX,ESI count
+            // in EBX for the BL/BH pad copies, count slot
+            // store, EDX=count across REP, ESI+=EDX; named
+            // n local obj 195 vs orig 182).
+            memset(i + buf, pad, w - i);
+            i = w;
         }
     }
     *(i + buf) = 0;
@@ -548,19 +562,24 @@ __declspec(noinline) static int Func00403D30(int *state, char *sign,
     register char *sign2 = sign;
     register int *width2 = width;
     register int *prec2 = prec;
+    // Round 7: register fill alias too (orig push EBP /
+    // mov EBP,[fill slot] unconditionally at entry, before
+    // the switch jump, *fill stores via [EBP] in cases
+    // 0/1; plain fill param same-size mismatch).
+    register char *fill2 = fill;
     switch (*state2) {
     case 0:
         if (c != '%')
             return -1;
         *state2 = 1;
-        *fill = 0;
+        *fill2 = 0;
         *sign2 = '.';
         *width2 = 0;
         *prec2 = 3;
         return 0;
     case 1:
         if (c == '+' || c == ' ') {
-            *fill = ' ';
+            *fill2 = ' ';
             return 0;
         }
         if (c >= '0' && c <= '9') {
@@ -852,6 +871,12 @@ int Func00405770(void *amx, void *nodep)
     CParams29 *node = (CParams29 *)nodep;
     int size;
     char *buf;
+    // Round 7: cell lives in the nodep parameter slot
+    // (orig lea EAX,[EBP+0xc] for &cell, cell reloaded
+    // from [EBP+0xc] for the null test, the 0x403250
+    // push and mov EDI,EAX into 0x404ef0; casting nodep
+    // directly obj 204 vs orig 185).
+    int *&cell = *(int **)&nodep;
     size = node->m_c;
     // Round 6: shared zero epilogue (orig push EDI before
     // the size test, jle to the common return-0 epilogue
@@ -861,9 +886,9 @@ int Func00405770(void *amx, void *nodep)
         goto zero;
     if (node->m_10)
         size *= 4;
-    Helper00403100(amx, node->m_8, (int **)&nodep);
+    Helper00403100(amx, node->m_8, &cell);
     buf = (char *)_alloca(size);
-    if (!buf || !nodep)
+    if (!buf || !cell)
         goto fail;
     {
         if (node->m_10) {
@@ -875,10 +900,10 @@ int Func00405770(void *amx, void *nodep)
             n = Func00405340(size, (short)node->m_10,
                              (short)node->m_10,
                              (char *)node->m_4, buf);
-            Func00403250((char *)nodep, buf, node->m_10, 0, size);
+            Func00403250((char *)cell, buf, node->m_10, 0, size);
             return n;
         }
-        return Helper00404EF0((int *)nodep, (void *)node->m_4, size, 1);
+        return Helper00404EF0(cell, (void *)node->m_4, size, 1);
     }
 fail:
     Helper004030F0(amx, 10);
@@ -975,15 +1000,21 @@ int Func004062F0(void *amx, void *nodep)
     // node-only alias same-size mismatch).
     register void *amx2 = amx;
     register CParams29 *node = (CParams29 *)nodep;
-    int *cell;
-    int *cell2;
+    // Round 7: volatile cell/cell2 (orig cell/cell2/len
+    // all reloaded from their stack slots after the
+    // second 0x403100 -- mov EDI,[cell] / mov EAX,[cell2]
+    // / mov EDX,[len] into 0x406100, cell also reloaded
+    // for 0x4031d0; plain locals obj 160 vs orig 168,
+    // register-cached across the calls).
+    int *volatile cell;
+    int *volatile cell2;
     // Batch 18 R2: len lives in the nodep parameter slot
     // (orig lea EDX,[node slot] for &len, clamp store and
     // final load hit that slot; frame is sub ESP,8 for
     // cell/cell2 only).
     int &len = *(int *)&nodep;
     int result;
-    Helper00403100(amx2, node->m_8, &cell);
+    Helper00403100(amx2, node->m_8, (int **)&cell);
     Helper004031D0((int)cell, &len);
     // Batch 18: cap local loaded first (orig mov
     // ECX,[ESI+0xc] / mov EAX,len / cmp EAX,ECX / jl past
@@ -1009,7 +1040,7 @@ int Func004062F0(void *amx, void *nodep)
     }
     return Helper004030F0(amx2, 10);
 unpack:
-    Helper00403100(amx2, node->m_4, &cell2);
+    Helper00403100(amx2, node->m_4, (int **)&cell2);
     result = Func00406100(cell, len, cell2);
     if (!result)
         return len;
@@ -1091,7 +1122,10 @@ int Func00406850(void *amx, void *nodep)
         count = len - start;
     i = start - 1;
     if ((unsigned int)*cell > 0xffffff) {
-        char c;
+        // Round 7: register c (orig c=BL, push EBX only
+        // on the packed path, test BL,BL before the store
+        // and jnz back; plain char c same-size mismatch).
+        register char c;
         do {
             i++;
             // Batch 18 R3: subscript-address form (orig
@@ -1213,11 +1247,18 @@ __declspec(noinline) static int Func00406D10(int len, char *volatile dstp,
     // loop entry, d slot beside it; uninitialised c obj
     // 239 vs orig 242, home-slot load folded).
     int c = 0;
+    // Round 7: masked value in a named temp t for every
+    // output (orig and reg,0x3f once per output, jnz to
+    // the +0x20 add / lea, 0x60 fallthrough, a via ECX
+    // and the rest via EAX; inline (x&0x3f) ternary
+    // obj 239 vs orig 242).
+    register int t;
     if (n > 0x3f)
         return 0;
     // Round 6: inverted ternary (orig and/jne to the +0x20
     // add with the 0x60 fallthrough; obj je to 0x60).
-    *dst++ = (char)((n & 0x3f) == 0 ? 0x60 : (n & 0x3f) + 0x20);
+    t = n & 0x3f;
+    *dst++ = (char)(t ? t + 0x20 : 0x60);
     while (n > 0) {
         a = s[0] >> 2;
         b = s[0] << 4;
@@ -1229,12 +1270,18 @@ __declspec(noinline) static int Func00406D10(int len, char *volatile dstp,
             c |= s[2] >> 6;
             d = s[2];
         }
-        *dst++ = (char)((a & 0x3f) == 0 ? 0x60 : (a & 0x3f) + 0x20);
-        *dst++ = (char)((b & 0x3f) == 0 ? 0x60 : (b & 0x3f) + 0x20);
-        if (n > 1)
-            *dst++ = (char)((c & 0x3f) == 0 ? 0x60 : (c & 0x3f) + 0x20);
-        if (n > 2)
-            *dst++ = (char)((d & 0x3f) == 0 ? 0x60 : (d & 0x3f) + 0x20);
+        t = a & 0x3f;
+        *dst++ = (char)(t ? t + 0x20 : 0x60);
+        t = b & 0x3f;
+        *dst++ = (char)(t ? t + 0x20 : 0x60);
+        if (n > 1) {
+            t = c & 0x3f;
+            *dst++ = (char)(t ? t + 0x20 : 0x60);
+        }
+        if (n > 2) {
+            t = d & 0x3f;
+            *dst++ = (char)(t ? t + 0x20 : 0x60);
+        }
         s += 3;
         n -= 3;
         src = s;
@@ -1266,7 +1313,10 @@ __declspec(noinline) static int Func004083A0(char *volatile strp)
     // order in B18R1/R2 same-size mismatch).
     register char ch;
     register char quote;
-    int i;
+    // Round 7: register i (orig i=EAX, xor EAX,EAX on
+    // the common switch exit, [EAX+EDI] stores, inc EAX,
+    // returned in EAX; plain int i same-size mismatch).
+    register int i;
     // Round 5: register src/next aliases (orig src=ESI
     // pushed on the common switch exit, next=EBP
     // pushed after the ch test, i=EAX, quote=CL,

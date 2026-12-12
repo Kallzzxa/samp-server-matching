@@ -107,7 +107,10 @@ void CUnk00466880::Wrap(int to)
     // B18R3: i zeroed before bs ctor, do-while tail
     // (orig xor esi/ebp before ctor, cmp highest,0 jl,
     // inc ebp/movzx esi,bp/cmp esi,highest jle tail).
-    unsigned short i = 0;
+    // B18R7: int i, ushort casts in loop/guards (orig
+    // inc ebp, x=ebp store, movzx esi,bp for indexing,
+    // cmp bp,1000 / cmp bp,to-word).
+    int i = 0;
     CBit40a bs;
     pool = g_004FC438_40a->m_8;
     highest = m_30d50;
@@ -118,10 +121,10 @@ void CUnk00466880::Wrap(int to)
     // cmp slot,1 / cmp bp,to-word as separate jcc).
     // B18R6: for-loop form (orig jmp into body, inc
     // ebp/movzx esi,bp/cmp esi,highest jle tail).
-    for (; (int)i <= highest; ++i) {
-            if (i < 1000)
+    for (; (unsigned short)i <= highest; ++i) {
+            if ((unsigned short)i < 1000)
             if (m_24de4[i] == 1)
-            if (i != (unsigned short)to) {
+            if ((unsigned short)i != (unsigned short)to) {
                 // R9: b setnz into its slot, byte Writes via
                 // x (orig setnz [esp+0x10], mov al,[b],
                 // mov [x],al, then mov [x],bl; R8 Write(&b)
@@ -195,8 +198,10 @@ unsigned short CUnk00466C00::Wrap(int a, int b, const char *name)
         if (!m_0[i])
             break;
     }
+    // B18R7: 0xffff return value (orig or ax,0xffff
+    // on both failure paths, ax=i live).
     if (i == 2048)
-        return -1;
+        return (unsigned short)0xffff;
     // R6: dst expression inline in memset (only diff was
     // xor eax,eax hoisted before lea edi,dst; orig lea
     // first, then xor).
@@ -212,7 +217,7 @@ unsigned short CUnk00466C00::Wrap(int a, int b, const char *name)
     p = (CObj00466C00_40a *)Helper004A1F7C_40a(1, 0x3f);
     s = (char *)Helper004A1F7C_40a(1, 0x401);
     if (!p || !s)
-        return -1;
+        return (unsigned short)0xffff;
     Helper004A1970_40a(s, name, 0x400);
     s[0x400] = 0;
     // B18R6: a/b loaded into locals here (orig ecx=a,
@@ -465,12 +470,14 @@ void CUnk00467860::Wrap(int id, int to)
     // esp+0xc is only the trailer x).
     if ((*(int *)&pkt = strlen(elem->m_ce)) != 0) {
         CBit40a bs2;
-        int len = strlen(elem->m_ce);
+        // B18R7: byte len local (orig len=EBX, byte
+        // store bl, movzx eax,bl for Write2).
+        unsigned char len = (unsigned char)strlen(elem->m_ce);
         *(int *)&pkt = id;
         bs2.Write((char *)&pkt, 16, 1);
-        *(unsigned char *)&pkt = (unsigned char)len;
+        *(unsigned char *)&pkt = len;
         bs2.Write((char *)&pkt, 8, 1);
-        bs2.Write2(elem->m_ce, (unsigned char)len);
+        bs2.Write2(elem->m_ce, len);
         g_004FC438_40a->Send00493C10(g_sz004BB330_40a, &bs2, to, 2);
     }
     if (elem->Method004899D0()) {
@@ -822,10 +829,11 @@ void CUnk00468540::Process()
     }
     Helper004A1970_40b(szStatus, m_7213 + 9, 3);
     szStatus[3] = 0;
-    // R9: volatile store (orig mov [ebp+0x721f],esi after
-    // the szStatus strncpy pushes; obj hoisted it before
-    // the call).
-    *(volatile int *)&m_721f = iTotalLen;
+    // B18R7: plain m_721f store before the atoi call
+    // (orig store interleaved with the Method004682D0
+    // argument pushes, m_7223/m_7227 after; volatile
+    // store pinned it before atoi).
+    m_721f = iTotalLen;
     m_7223 = Helper0049F7F0_40b(szStatus);
     m_7227 = 2;
     if (Method004682D0(g_sz004BB560_40b, szContentType, 0x100) == 1) {
@@ -975,8 +983,6 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
     // B18R4: data pointer walk, no j (orig eax=data+1
     // stepping +0x10 per unrolled group of four words).
     for (i = 0; i < 16; ++i, data += 4) {
-        // B18R6: R5 nested shift-or reverted (1562 vs
-        // 1143 pre-R5); back to flat shift-or assembly.
         w[i] = (data[0] << 24) | (data[1] << 16) |
                (data[2] << 8) | (data[3]);
     }
@@ -988,12 +994,10 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
         // the two loads swapped at +0xa9.
         // R7: volatile loads pin x15 before x2 (obj hoisted
         // mov ecx,[edx] ahead of mov eax,[edx-0x34]).
-        // B18R5: both w loads before s0 (orig mov eax,
-        // w[i-15] / mov ecx,w[i-2] upfront, no volatile).
-        unsigned int x15 = w[i - 15];
-        unsigned int x2 = w[i - 2];
+        unsigned int x15 = ((volatile unsigned int *)w)[i - 15];
         unsigned int s0 = ROTR40B(x15, 18) ^ ROTR40B(x15, 7) ^
                           (x15 >> 3);
+        unsigned int x2 = ((volatile unsigned int *)w)[i - 2];
         // R5: orig adds s0+s1 first (add edi,eax), then
         // w[i-16], w[i-7]; R4 canonical order computed
         // s1 before s0.
@@ -1008,8 +1012,8 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
                      (x2 >> 10)) +
                w[i - 16] + w[i - 7];
     }
-    // B18R6: state loads in orig order (b,f,a,h,c,d,g,e;
-    // ecx=m_50, esi=m_60, edx=m_4c, ebp=m_68 first).
+    // B18R7: bb30579 base restored (volatile w loads);
+    // only tweak: state loads in orig order b,f,a,h,c,d,g,e.
     b = ctx->m_4c[1];
     f = ctx->m_4c[5];
     a = ctx->m_4c[0];
@@ -1100,9 +1104,11 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
     ctx->m_0[0x39] = (unsigned char)(ctx->m_48 >> 16);
     ctx->m_0[0x38] = (unsigned char)(ctx->m_48 >> 24);
     Func00469140(ctx, ctx->m_0);
-    // B18R2: j as int with prefix inc (orig xor eax,eax,
-    // inc eax before the last store, cmp eax,4/jc).
-    for (unsigned int j = 0; j < 4; ++j) {
+    // B18R7: do-while output loop, int j (orig xor
+    // eax,eax, inc eax before the last store, cmp
+    // eax,4/jc tail).
+    int j = 0;
+    do {
         out[j] = (unsigned char)(ctx->m_4c[0] >> ((3 - j) * 8));
         out[j + 4] = (unsigned char)(ctx->m_4c[1] >> ((3 - j) * 8));
         out[j + 8] = (unsigned char)(ctx->m_4c[2] >> ((3 - j) * 8));
@@ -1111,7 +1117,7 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
         out[j + 20] = (unsigned char)(ctx->m_4c[5] >> ((3 - j) * 8));
         out[j + 24] = (unsigned char)(ctx->m_4c[6] >> ((3 - j) * 8));
         out[j + 28] = (unsigned char)(ctx->m_4c[7] >> ((3 - j) * 8));
-    }
+    } while (++j < 4);
 }
 
 // ---- 0x0046a1c0 (std::vector<int>::insert, count/val) ----
@@ -1187,9 +1193,13 @@ void CUnk0046A1C0::Insert(int *pos, unsigned int count,
             newCapacity = SIZE40B() + count;
         }
         int *newBuf = (int *)Helper004A12F1_40b(newCapacity * 4);
+        // B18R7: mid via char arithmetic on the memcpy
+        // result (orig eax=pos-begin, ebp=eax*4 bytes,
+        // memcpy, add eax,ebp for the _Ufill dst).
         int *mid = Method00469CD0(
-            (int *)Helper004A0850_40b(newBuf, m_4, (pos - m_4) * 4) +
-                (pos - m_4),
+            (int *)((char *)Helper004A0850_40b(newBuf, m_4,
+                                               (pos - m_4) * 4) +
+                    (pos - m_4) * 4),
             count, &v);
         Helper004A0850_40b(mid, pos, (m_8 - pos) * 4);
         int size = SIZE40B() + count;
@@ -1501,14 +1511,16 @@ void Func0046D3A0(char *out, int size, double val, int width, int prec,
     // B18R5: digit declared before p (orig digit in the
     // dead out param slot, frame is buf only).
     int digit;
+    int n;
     char *p = out;
     int i;
     if (prec < 0)
         prec = 6;
-    if (size < 3) {
-        *p = 0;
-        return;
-    }
+    // B18R7: size<3 jumps to the shared tail store
+    // (orig jl to the final mov byte [edi],0 block;
+    // separate early return duplicated the epilogue).
+    if (size < 3)
+        goto done40c;
     if (_isnan(val)) {
         *(int *)p = 0x4e614e;   // "NaN"
         return;
@@ -1524,7 +1536,7 @@ void Func0046D3A0(char *out, int size, double val, int width, int prec,
     }
     digit = (int)val;
     i = 0;
-    int n = digit;
+    n = digit;
     // B18R3: % and /= on n (orig single idiv, dl=
     // remainder stored, cmp esi,0x40/jg, test quotient
     // in eax; the q/n-q*10 form risks imul/sub).
@@ -1575,6 +1587,7 @@ void Func0046D3A0(char *out, int size, double val, int width, int prec,
             }
         }
     }
+done40c:
     *p = 0;
 }
 
@@ -1679,7 +1692,12 @@ int Func0046D680(char *out, int size, int *fmt, void *amx,
                 *out++ = '%';
                 break;
             }
-            if ((char)*fmt == 'd' || (char)*fmt == 'i') {
+            // B18R7: switch dispatch (orig compare chain
+            // d/i/x/h/b then b/f/s/q/%/c blocks inline,
+            // x/d blocks last; if-else chain was +28).
+            switch ((char)*fmt) {
+            case 'd':
+            case 'i': {
                 if (idx <= maxparam) {
                     Helper0046D4E0_40c(buf, 0x40,
                         *(int *)Helper0046FCA0_40c(amx, params[idx]),
@@ -1688,7 +1706,9 @@ int Func0046D680(char *out, int size, int *fmt, void *amx,
                     idx++;
                 }
                 goto next40c_fmt;
-            } else if ((char)*fmt == 'x' || (char)*fmt == 'h') {
+            }
+            case 'x':
+            case 'h': {
                 if (idx <= maxparam) {
                     Helper0046D580_40c(buf, 0x40,
                         *(int *)Helper0046FCA0_40c(amx, params[idx]),
@@ -1697,7 +1717,8 @@ int Func0046D680(char *out, int size, int *fmt, void *amx,
                     idx++;
                 }
                 goto next40c_fmt;
-            } else if ((char)*fmt == 'b') {
+            }
+            case 'b': {
                 if (idx <= maxparam) {
                     Helper0046D600_40c(buf, 0x40,
                         *(int *)Helper0046FCA0_40c(amx, params[idx]),
@@ -1706,7 +1727,8 @@ int Func0046D680(char *out, int size, int *fmt, void *amx,
                     idx++;
                 }
                 goto next40c_fmt;
-            } else if ((char)*fmt == 'f') {
+            }
+            case 'f': {
                 if (idx <= maxparam) {
                     Func0046D3A0(buf, 0x40,
                         (double)*(float *)Helper0046FCA0_40c(amx, params[idx]),
@@ -1715,14 +1737,16 @@ int Func0046D680(char *out, int size, int *fmt, void *amx,
                     idx++;
                 }
                 goto next40c_fmt;
-            } else if ((char)*fmt == 's') {
+            }
+            case 's': {
                 if (idx <= maxparam) {
                     Helper0046D2A0_40c(&out, &remaining,
                         Helper0046FCA0_40c(amx, params[idx]), width, prec);
                     idx++;
                 }
                 goto next40c_fmt;
-            } else if ((char)*fmt == 'q') {
+            }
+            case 'q': {
                 if (idx <= maxparam) {
                     Helper00403100_40c(amx, params[idx], &addr);
                     Helper004031D0_40c(addr, &len);
@@ -1738,15 +1762,20 @@ int Func0046D680(char *out, int size, int *fmt, void *amx,
                     idx++;
                 }
                 goto next40c_fmt;
-            } else if ((char)*fmt == '%') {
+            }
+            case '%': {
                 *out++ = '%';
-            } else if ((char)*fmt == 'c') {
+                break;
+            }
+            case 'c': {
                 *out++ = *(char *)Helper0046FCA0_40c(amx, params[idx]);
                 remaining--;
                 idx++;
                 goto next40c_fmt;
-            } else {
+            }
+            default:
                 *out++ = (char)*fmt;
+                break;
             }
         } else {
             *out++ = (char)*fmt;
@@ -1950,29 +1979,30 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
 {
     // B18R3: vec declared before id (orig vec at
     // esp+0, id=EDI, movzx eax,di at return).
-    // B18R6: field-wise vec in orig store order m_0,
-    // m_8, m_4 (aggregate initializer was +1).
-    CVec40c vec;
-    vec.m_0 = s->m_8;
-    vec.m_8 = s->m_10;
-    vec.m_4 = s->m_c;
+    // B18R7: vec as int[3] (orig eax=m_8/edx=m_10/
+    // ecx=m_c loads interleaved with vec stores and
+    // argument pushes; field-wise struct was +1).
+    int vec[3];
+    vec[0] = s->m_8;
+    vec[2] = s->m_10;
+    vec[1] = s->m_c;
     int id;
     id = g_004FC438_40c->m_c->Method00467530(
-        s->m_4, &vec, s->m_14, s->m_18, s->m_1c, 0x1d4c0);
+        s->m_4, (CVec40c *)vec, s->m_14, s->m_18, s->m_1c, 0x1d4c0);
     if (s->m_4 == 0x21a) {
-        g_004FC438_40c->m_c->Method00467530(0x23a, &vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x23a, (CVec40c *)vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
-        g_004FC438_40c->m_c->Method00467530(0x23a, &vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x23a, (CVec40c *)vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
-        g_004FC438_40c->m_c->Method00467530(0x23a, &vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x23a, (CVec40c *)vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
     }
     if (s->m_4 == 0x219) {
-        g_004FC438_40c->m_c->Method00467530(0x239, &vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x239, (CVec40c *)vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
-        g_004FC438_40c->m_c->Method00467530(0x239, &vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x239, (CVec40c *)vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
-        g_004FC438_40c->m_c->Method00467530(0x239, &vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x239, (CVec40c *)vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
     }
     return (unsigned short)id;
@@ -1988,9 +2018,9 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
     // vec at esp+0x10..0x18, size/timeout in regs).
     unsigned short id;
     int size = s->m_0 / 4;
-    int timeout = s->m_20;
-    if (timeout != -1)
-        timeout *= 1000;
+    // B18R7: timeout ternary (orig cmp eax,-1/jz
+    // skip imul, timeout in EAX pushed first).
+    int timeout = s->m_20 == -1 ? -1 : s->m_20 * 1000;
     // B18R6: field-wise vec stores m_4/m_0/m_8 (orig
     // ecx=m_8, edx=m_c, store vec.m_4/vec.m_0, then
     // m_10; aggregate initializer was +2).
@@ -2100,7 +2130,6 @@ int Func00474420(void *amx, int *volatile params)
     void *arr;
     int i;
     int *addrPtr;
-    int script;
     int big[0x100];
     if ((unsigned int)params[0] < 8) {
         Helper00491FA0_40c(g_sz004BE6EC_40c, params[0]);
@@ -2143,17 +2172,18 @@ int Func00474420(void *amx, int *volatile params)
     // B18R2: script seeded before result zero (orig
     // script=EBX -1, result slot ebp-0x24).
     result = 0;
-    // B18R6: for-loop script iteration (orig head cmp
-    // script,-1, tail inc/cmp 16; R5 do-while was +1).
-    for (script = -1; script < 16; script++) {
-        if (script == -1) {
+    // B18R7: script counter reuses the addr slot
+    // (orig script=EBX stored at ebp-8, the addr slot,
+    // tail inc/cmp 16/store; separate local was +1).
+    for (addr = -1; addr < 16; addr++) {
+        if (addr == -1) {
             target = g_004FC438_40c->m_0;
             if (!target || !target->m_68)
                 continue;
         } else {
             if (!g_004FC438_40c->m_4)
                 continue;
-            target = g_004FC438_40c->m_4->m_0[script];
+            target = g_004FC438_40c->m_4->m_0[addr];
             if (!target)
                 continue;
         }
@@ -2393,7 +2423,10 @@ int Func004747D0_40d(void *amx, int *params)
     int len;
     int retval;
     int cell2;
-    char *format;
+    // B18R7: format/formatLen zero-init at declaration
+    // (orig xor edi,edi + format=0 only on the null
+    // path; pre-zero statements were -5).
+    char *format = 0;
     int size;
     int cell3;
     int *dest;
@@ -2401,7 +2434,7 @@ int Func004747D0_40d(void *amx, int *params)
     int idx;
     int len2;
     int count;
-    int formatLen;
+    int formatLen = 0;
     int *p;
     int i;
     int *addrPtr;
@@ -2427,10 +2460,6 @@ int Func004747D0_40d(void *amx, int *params)
     }
     Helper40d_00403100(amx, params[2], &cell2);
     Helper40d_004031D0(cell2, &len2);
-    // B18R6: format/formatLen pre-zeroed before the
-    // len2 test (R5 null-path-only zeroing was -21).
-    format = 0;
-    formatLen = 0;
     if (len2 > 0) {
         format = (char *)_alloca(len2 + 1);
         if (format) {
@@ -2553,9 +2582,12 @@ int Func00474E80_40d(void *amx, int *params)
     if (!pool) {
         return 0;
     }
-    id = (unsigned short)params[1];
-    a = (unsigned char)params[2];
-    b = (unsigned short)params[3];
+    // B18R7: byte/word loads from params (orig mov
+    // cx,[params+4] / mov dl,[params+8] / mov
+    // ax,[params+0xc] interleaved with slot stores).
+    id = *(unsigned short *)&params[1];
+    a = *(unsigned char *)&params[2];
+    b = *(unsigned short *)&params[3];
     color = params[6];
     Helper40d_00403100(amx, params[4], &cell);
     Helper40d_004031D0(cell, &len);
@@ -2732,14 +2764,15 @@ int Func00477ED0_40d(void *amx, int *params)
         Helper40d_00491FA0(g_sz004BE804_40d);
         return 0;
     }
-    // B18R6: explicit nonzero test on the host strlen
-    // (orig store to dead params slot, jz to memcpy).
+    // B18R7: zero test first, memcpy inline (orig
+    // strlen stored to dead params slot, jz to the
+    // memcpy block, strcpy on the fallthrough).
     if ((cell = strlen(
-             g_004FC43C_40d->GetStringVariable_40d(g_sz004BE86C_40d))) != 0) {
+             g_004FC43C_40d->GetStringVariable_40d(g_sz004BE86C_40d))) == 0) {
+        memcpy(host, g_sz004BAA98_40d, 10);
+    } else {
         strcpy(host,
                g_004FC43C_40d->GetStringVariable_40d(g_sz004BE86C_40d));
-    } else {
-        memcpy(host, g_sz004BAA98_40d, 10);
     }
     Helper40d_0049F710(buf, g_sz004BE84C_40d, host,
                        g_004FC43C_40d->GetIntVariable_40d(g_sz004BE864_40d),
@@ -2813,14 +2846,13 @@ int Func004784B0_40d(void *amx, int *params)
     if (!pool) {
         return 0;
     }
-    // B18R6: unsigned-short id local (orig ax retained,
-    // cmp ax,1000 twice, movzx esi,ax / movzx eax,ax;
-    // R5 int id was -5).
-    unsigned short id = (unsigned short)params[1];
-    if (id >= 1000) {
+    // B18R7: no id local, word cast at each use (orig
+    // mov ax,[params+4], cmp ax,1000 twice, movzx
+    // esi,ax / movzx eax,ax; ushort local was -3).
+    if ((unsigned short)params[1] >= 1000) {
         return 0;
     }
-    if (!pool->m_24de4[id]) {
+    if (!pool->m_24de4[(unsigned short)params[1]]) {
         return 0;
     }
     // R9: GetInline takes int, plain params[1] (orig ax
@@ -2836,7 +2868,7 @@ int Func004784B0_40d(void *amx, int *params)
     // B18R4: unsigned-short cast at the GetInline call
     // (orig ax retained, cmp ax,1000 twice, movzx
     // eax,ax for the player load).
-    player = pool->GetInline_40d(id);
+    player = pool->GetInline_40d((unsigned short)params[1]);
     Helper40d_00403100(amx, params[2], &cell);
     Helper40d_004031D0(cell, &len);
     if (len > 0) {
@@ -2880,7 +2912,9 @@ int Func004793F0_40d(void *amx, int *params)
     // p1 -0x18, test eax,eax; R8 order gave len ebp-8,
     // flag ebp-0x10, xor ebx zero reg, -1).
     int len;
-    int flag;
+    // B18R7: bool flag (orig byte stores to the flag
+    // slot ebp-0xc, dword load at the call).
+    bool flag;
     int p2;
     int p1;
     // B18R4: str2/str3 declared at their fetch points
@@ -2894,7 +2928,7 @@ int Func004793F0_40d(void *amx, int *params)
     // store after the pushes, p2 store ebp-0x14).
     p1 = params[1];
     p2 = params[2];
-    *(unsigned char *)&flag = 0;
+    flag = 0;
     Helper40d_00403100(amx, params[3], &cell);
     Helper40d_004031D0(cell, &len);
     if (len > 0) {
@@ -2940,7 +2974,7 @@ int Func004793F0_40d(void *amx, int *params)
     // jz flag-store, strlen stored to len slot ebp-0x10,
     // jnz skip; R5 ternary was +10).
     if (!str3 || (len = strlen(str3)) == 0) {
-        *(unsigned char *)&flag = 1;
+        flag = 1;
     }
     return g_004FC438_40d->m_38->Method004816D0_40d(p1, p2, str1, str2, 0,
                                                     flag, amx, str3);

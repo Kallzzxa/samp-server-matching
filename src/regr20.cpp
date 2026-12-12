@@ -146,7 +146,16 @@ int __fastcall Func0040E500(int flags, CUnk0040E500 *p)
     // keeps orig test byte ptr [edx+3],4 after the
     // mask, with the m_4 test as the inner branch.
     // Mangling and /Ob1 row unchanged.
-    int n = Helper0040E4C0(p) & 0xfff; // ecx=flags left for callee
+    // B18R7: mask as a separate statement (B18R6 nested
+    // ifs inert: obj 47 vs orig 46, mov al,[edx+3] still
+    // hoisted ahead of and esi,0xfff). The fused
+    // call-and-mask expression lets the scheduler fill
+    // the mask slot with the volatile byte load; a
+    // standalone &= keeps orig mov esi,eax / and
+    // esi,0xfff / test byte ptr [edx+3],4 sequence.
+    // Mangling and /Ob1 row unchanged.
+    int n = Helper0040E4C0(p); // ecx=flags left for callee
+    n &= 0xfff;
     if (!(p->m_3 & 4)) {
         if (p->m_4)
             n += Helper00408380(p->m_4) + 1;

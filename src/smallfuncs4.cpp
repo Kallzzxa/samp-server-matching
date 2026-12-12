@@ -843,12 +843,23 @@ struct CUnk0040BA20 {
 // COORDINATOR units.csv: ?SetValue0040BA20@@YI_JPAUCUnk0040BA20@@H_J@Z
 // -> extern-C fastcall symbol, confirm from obj
 // (expected @_SetValue0040BA20@12 or _SetValue0040BA20)
+// B18R7: hi/lo split spelling orig branches exactly
+// (extern-C fastcall variadic R6 judged same size 33,
+// byte mismatch; keep that form/symbol _SetValue0040BA20).
+// Orig: mov edx,[esp+8] / cmp edx,-1 / jl skip /
+// mov eax,[esp+4] / jg store / cmp eax,-1 / jb skip /
+// mov [ecx+0x58],eax / mov [ecx+0x5c],edx, volatile
+// reload eax/edx, plain ret.  Declaring hi before lo
+// sequences the high load/compare first.
 extern "C" long long __fastcall SetValue0040BA20(
     CUnk0040BA20 *self, int dummy, long long value, ...)
 {
     (void)dummy;
-    if (value >= -1) {
-        self->m_value = value;
+    int hi = (int)(value >> 32);
+    int lo = (int)value;
+    if (hi > -1 || (hi == -1 && (unsigned int)lo >= (unsigned int)-1)) {
+        ((int *)&self->m_value)[0] = lo;
+        ((int *)&self->m_value)[1] = hi;
     }
     return self->m_value;
 }

@@ -258,13 +258,20 @@ int Func00436170(int a, int b, int c, int d, int e)
     // push 0/0/ecx/edx.  Declaring ppStmt first
     // gives it first claim on esi; the e/c/b/d/a
     // order left one extra mov in the setup).
-    void **ppStmt = (void **)d;
-    const char **pzTail = (const char **)e;
-    int nBytes = c;
-    const char *zSql = (const char *)b;
-    void *db = (void *)a;
-    return Helper00436060(db, zSql, nBytes, 0, 0,
-                          ppStmt, pzTail);
+    // B18R7: no named locals, direct argument casts
+    // (obj 40 vs orig 38; orig mov eax,[esp+0x14]
+    // pzTail / mov ecx,[esp+0xc] nBytes / mov edx,
+    // [esp+8] zSql / push esi / mov esi,[esp+0x14]
+    // ppStmt / push eax / mov eax,[esp+0xc] db /
+    // push 0/0/ecx/edx.  Every named-local order
+    // R3-R6 cost one extra mov in the setup; under
+    // the current dummy (register ppStmt, volatile
+    // stack params, B18R1/R2) the direct upstream
+    // wrapper shape lets the scheduler load e/c/b
+    // into eax/ecx/edx ahead of the esi load itself).
+    return Helper00436060((void *)a, (const char *)b, c,
+                          0, 0, (void **)d,
+                          (const char **)e);
 }
 
 // 0x0042e970
@@ -373,8 +380,20 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // reloads; a named fmt live across the SetString
     // argument setup forces db into edi and pz into
     // edi late, with rc in esi).
+    // B18R7: overwrite the db parameter with pStmt
+    // after copying it (obj 35 vs orig 41; orig push
+    // esi/edi, edi=db from ecx, call finalize with
+    // eax=pStmt, esi=rc, jz shared epilogue, push
+    // edi / call errmsg / push eax / mov eax,edi /
+    // mov edi,pzErrMsg / call SetString / add esp,8,
+    // mov eax,esi.  With db's home slot still valid
+    // the allocator reloads db/pz from the stack and
+    // drops both callee-saved registers; killing the
+    // home by reassigning db makes db2 unreloadable,
+    // forcing edi=db2 across both calls and esi=rc).
     register void *db2 = db;
-    int rc = Helper0042FC30(pStmt);
+    db = pStmt;
+    int rc = Helper0042FC30(db);
     if (rc) {
         const char *fmt =
             (const char *)Helper00423080(db2);
@@ -697,9 +716,18 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
     Helper00407E50(obj->m_44);
     if (str && *str)
         iDb = Helper0040EF20(obj, str);
+    // B18R7: iDb assignment expressions in both arms
+    // (obj 118 vs orig 116; orig error arm push edi
+    // str / mov esi,1 / push fmt / push esi, checkpoint
+    // arm push esi / call 4251b0 / mov esi,eax / push
+    // 0 / push esi, both sharing the mov eax,ebx /
+    // call 42f990 / add esp,0xc tail.  Separate iDb
+    // assignment statements cost an extra mov in the
+    // argument setup; assignment-as-argument lets
+    // the esi store schedule inside the push sequence
+    // of each arm, as in orig).
     if (iDb < 0) {
-        iDb = 1;
-        Helper0042F990(obj, iDb, g_sz004B8920, str);
+        Helper0042F990(obj, iDb = 1, g_sz004B8920, str);
     } else {
         // B18R3: nested checkpoint call inside the error
         // call's argument (obj 118 vs orig 116; orig push
@@ -709,8 +737,8 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
         // separately, its cleanup batches into the 42f990
         // add esp,0xc shared with the error arm).
         // B18R4: upstream two-statement rc form above.
-        iDb = Helper004251B0(obj, iDb);
-        Helper0042F990(obj, iDb, 0);
+        Helper0042F990(obj, iDb = Helper004251B0(obj, iDb),
+                       0);
     }
     iDb = Helper004340C0(obj, iDb);
     Helper00407E90(obj->m_44);

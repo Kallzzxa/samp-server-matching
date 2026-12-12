@@ -1364,15 +1364,18 @@ struct CTryEntry974D {
 // ebx,ecx) before mov edi,[ebp+0xc] / mov esi,[ebp+8].
 // Mangling ?Func004A974D@@YAPAXRAXPAXRAUCExcept36@@
 // RAXH11H@Z (coordinator row update).
-// B18R6: plain pExcept/pCatch params, no register
-// aliases (volatile params + aliases R3-R5: 457/452,
-// edi/esi loads still ahead of mov ebx,ecx; orig
-// finally funclet reloads edi/esi from the param
-// slots [ebp+0xc]/[ebp+8], so aliases only add spill
-// traffic).  savedCatch address computation below
-// carries a result-est dependency (folds to zero, no
-// code) sequencing mov ebx,ecx before mov
-// edi,[ebp+0xc] / mov esi,[ebp+8] as in orig.
+// B18R6 result-est dependency in savedCatch grew obj
+// to 461/452: reverted to plain savedCatch below.
+// B18R7: local declarations in orig slot order
+// (volatile params/aliases R3-R5 457/452, comma chain
+// R4, initializer order R5, dependency R6 461; edi/esi
+// loads still ahead of mov ebx,ecx).  Orig slots:
+// result [ebp-0x20], savedCatch -0x38, frameInfo
+// -0x3c, saved7c -0x40, saved80 -0x44, flag -0x48,
+// frameBuf -0x50 -- declaring deepest-first with
+// result last (assigned first) ties the ebx claim to
+// the shallowest local so mov ebx,ecx precedes mov
+// edi,[ebp+0xc] / mov esi,[ebp+8].
 // COORDINATOR units.csv:
 // ?Func004A974D@@YAPAXRAXPAXRAUCExcept36@@0H11H@Z ->
 // ?Func004A974D@@YAPAXRAXPAXPAUCExcept36@@1H11H@Z
@@ -1411,7 +1414,6 @@ __declspec(noinline) static void *Func004A974D(
     // initializers sequence in declaration order, so
     // mov ebx,ecx (result=est) precedes mov edi,[ebp+0xc]
     // / mov esi,[ebp+8].  Mangling unchanged.
-    register void *result = est;
     int flag;
     void *saved80;
     void *saved7c;
@@ -1419,9 +1421,10 @@ __declspec(noinline) static void *Func004A974D(
     void *savedCatch;
     int excFlag;
     CExcept36 *excTmp;
+    register void *result;
+    result = est;
     flag = 0;
-    savedCatch = *(void **)((char *)pCatch - 4 +
-                            ((char *)result - (char *)est));
+    savedCatch = *(void **)((char *)pCatch - 4);
     frameInfo = Helper004A165A(frameBuf, pExcept->m_18);
     saved7c = Helper004A577D()->m_7c;
     saved80 = Helper004A577D()->m_80;

@@ -602,7 +602,13 @@ void CUnk00465EA0::Wrap(int id)
             // m_pp2[i] test, eax=movzx id, dl=flag, call
             // with no mov; char* e only for the second
             // load landed in EAX + mov ecx,eax, 95/93).
-            if (!m_pp[i]) {
+            // R7: first load named p, e register (orig
+            // ecx=m_pp[i] test, ecx=m_pp2[i] test, eax=
+            // movzx id, dl=[eax+ecx+0x155], call no mov;
+            // unnamed first load + typed e landed e in
+            // EAX + mov ecx,eax, obj 95 vs orig 93).
+            void *p = m_pp[i];
+            if (!p) {
                 continue;
             }
             {
@@ -641,7 +647,7 @@ void CUnk00465EA0::Wrap(int id)
                 // id, dl=[eax+ecx+0x155], call no mov;
                 // int e landed EAX + mov ecx,eax 95/93,
                 // typed e + m_flag[] also EAX earlier).
-                CElem00465EA0 *e = m_pp2[i];
+                register CElem00465EA0 *e = m_pp2[i];
                 if (!e) {
                     continue;
                 }
@@ -919,7 +925,10 @@ void __stdcall Func00463F80(int id)
     // R4: e declared outside the loop and reused (orig
     // e in EAX, ecx=movzx id, dl=flag, mov ecx,eax;
     // per-iteration e landed in ECX, obj 95 vs orig 97).
-    CElem00463F80 *e = 0;
+    // R7: register e (orig e in EAX, ecx=movzx id,
+    // dl=[ecx+eax+0x14dd], mov ecx,eax; plain typed e
+    // landed in ECX with no mov, obj 95 vs orig 97).
+    register CElem00463F80 *e = 0;
     if (pool) {
         do {
             // Orig loads the element pointer into EAX, tests
@@ -1514,8 +1523,13 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
         // [eax+0x7d], pe check push ebx/movzx ebx,dx/
         // push ebp/ebp=pe/pop ebp/pop ebx; pe-live-to-
         // return created no callee-saved home, 130/133).
-        unsigned int idx = a1;
-        void *pe = ((CPool004640F0 *)pool)->Get(a2);
+        // R7: register idx/pe (orig eax=movzx si
+        // retained for lea edi,[eax+0x7d], push ebx /
+        // movzx ebx,dx / push ebp / ebp=pe / test /
+        // pop ebp / pop ebx; plain idx/pe got no
+        // callee-saved homes, obj 130 vs orig 133).
+        register unsigned int idx = a1;
+        register void *pe = ((CPool004640F0 *)pool)->Get(a2);
         if (pe) {
         CElem004640F0 *e =
             (CElem004640F0 *)((char *)this + idx * 0x21);
@@ -2036,7 +2050,11 @@ int Func00471C40(void *amx, int *params)
     // R6: register str + free-function tail below (orig
     // ebx=params, esi=str, eax=[ebx+4], ecx=g, push
     // esi/eax/ecx, call; member-call tail obj 127/130).
-    register char *str;
+    // R7: plain str with the free-function tail
+    // (orig ebx=params, edi=n, esi=str, eax=[ebx+4],
+    // ecx=g, push esi/eax/ecx; register str + free
+    // tail same size 130, byte mismatch).
+    char *str;
     int len;
     Helper00403100(amx, params[2], (int *)&params);
     Helper004031D0((int)params, &len);
@@ -2090,7 +2108,11 @@ int Func004774C0(void *amx, int *params)
     // [ebx+8] after, add esp,0x10; split-result form
     // same size but params3 pushed after the call).
     int *p = params;
-    char *str;
+    // R7: register str (orig ebx=params, edi=n,
+    // esi=str, [ebx+0xc] pushed before the console
+    // call, [ebx+8] after, add esp,0x10; plain str
+    // obj 137 vs orig 135).
+    register char *str;
     int len;
     Helper00403100(amx, p[1], (int *)&params);
     Helper004031D0((int)params, &len);

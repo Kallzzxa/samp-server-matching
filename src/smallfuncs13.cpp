@@ -351,10 +351,10 @@ extern float g_004BEF18;
 
 struct CUnk004845A0 {
     void Wrap2(int *v, int a, int b);
-    void Wrap(float f);
+    void Wrap(int v);
 };
 
-void CUnk004845A0::Wrap(float f)
+void CUnk004845A0::Wrap(int v)
 {
     // B18R2: clamp f itself (its address is never taken,
     // so it stays in st0 through fadd/fmul/ftol) and put
@@ -399,14 +399,24 @@ void CUnk004845A0::Wrap(float f)
     // ftol result lands in t (eax), and the alias is
     // only bound afterwards, so no fstp/reload of f
     // appears before the fadd/fmul.
+    // B18R7: parameter itself is the int slot, read
+    // as float (units row ?Wrap@CUnk004845A0@@QAEXM@Z
+    // -> ?Wrap@CUnk004845A0@@QAEXH@Z; obj 96 vs orig
+    // 92 for every float-param form). Orig fld
+    // [esp+4], clamp in st0, push 1 / push 16, mov
+    // [esp+0x10],eax, lea that slot, push it: the
+    // scaled int overwrites the parameter slot and
+    // its address is forwarded. Naming that slot v
+    // (int) and loading f from it makes the store
+    // and lea name the param slot in source, with no
+    // frame slot for a separate local.
+    float f = *(float *)&v;
     if (f < g_004BEF1C) {
         f = g_004BEF1C;
     } else if (f > g_004BE484) {
         f = g_004BE484;
     }
-    int t = (int)((f + g_004BE484) * g_004BEF18);
-    int &v = *(int *)&f;
-    v = t;
+    v = (int)((f + g_004BE484) * g_004BEF18);
     Wrap2(&v, 16, 1);
 }
 
@@ -478,11 +488,22 @@ float CUnk004891B0::Wrap(int id)
     // while the double index keeps the m_2d load
     // through [eax+esi+0x2d] before add eax,esi
     // materialises the element base.
+    // B18R7: mixed access -- elem pointer taken
+    // before the test, m_2d checked through the
+    // index, m_35 returned through elem (twin A/B
+    // vs 0x0049f070's reverse mix; if/else, ternary,
+    // && and negated-or pure forms all same-size).
+    // Orig imul eax,0x3d / mov ecx,[eax+esi+0x2d] /
+    // add eax,esi / cmp ecx,3 / je success: the
+    // index load and the elem materialisation are
+    // both live before the cmp, which is exactly
+    // e = &m_arr[idx] hoisted beside an index-form
+    // m_2d load.
+    CElem004891B0 *e = &m_arr[idx];
     if (idx >= 0 && m_arr[idx].m_2d == 3) {
-        return m_arr[idx].m_35;
-    } else {
-        return g_004B2700;
+        return e->m_35;
     }
+    return g_004B2700;
 }
 
 float CUnk0049F070::Wrap(int id)
@@ -527,8 +548,24 @@ float CUnk0049F070::Wrap(int id)
     // reach, with the success arm as the je target;
     // the double index keeps m_2d loading through
     // [eax+esi+0x2d] before add eax,esi.
-    return idx < 0 || m_arr[idx].m_2d != 3 ? g_004B2700
-                                           : m_arr[idx].m_35;
+    // B18R7: reverse mixed access -- elem pointer
+    // taken before the test, m_2d checked through
+    // elem, m_35 returned through the index (twin
+    // A/B vs 0x004891b0's index-check/elem-return;
+    // ternary, goto, nested and duplicate-default
+    // pure forms all same-size). Orig imul
+    // eax,0x3d / mov ecx,[eax+esi+0x2d] / add
+    // eax,esi / cmp ecx,3 / je success, default fld
+    // fallthrough, success fld [eax+0x35]: e live
+    // for the m_2d load lets it schedule through
+    // [eax+esi+0x2d] before add eax,esi, and the
+    // index-form return reloads the base for the
+    // success fld.
+    CElem004891B0 *e = &m_arr[idx];
+    if (idx >= 0 && e->m_2d == 3) {
+        return m_arr[idx].m_35;
+    }
+    return g_004B2700;
 }
 
 // 0x0048ed50 / 0x0048edc0 (vector bounds checks, cdecl)
@@ -1053,10 +1090,29 @@ void CUnk00496C30::Wrap(char *dst, int unused, char *src)
     // esi push/load, the duplicated terminator stores
     // are the two arms, and the do-while gives the
     // bottom inc/cmp/jne with the pad at its head.
+    // B18R7: explicit goto to a shared empty label
+    // (obj 83 vs orig 93 for the R6 if/else form).
+    // Orig mov edx,0 / mov edi,eax (len) / mov
+    // eax,edx (j = i) / jz empty on the strlen sub
+    // flags, push esi + dst load only on the
+    // non-empty path, 7-byte lea pad at the aligned
+    // loop head, bottom inc edx / cmp edx,edi /
+    // jne, terminator mov [eax+esi],0 with pop
+    // esi/edi/ebx, and a second full epilogue on
+    // the empty path (dst reloaded into ecx, mov
+    // [eax+ecx],0). A goto label is a block the
+    // compiler cannot merge into the main
+    // terminator store, so the empty epilogue
+    // stays duplicated and esi's push stays inside
+    // the non-empty path, unlike the if/else arms
+    // it folded together.
     int len = strlen(src);
     int i = 0;
     int j = i;
-    if (len) {
+    if (!len) {
+        goto empty00496C30;
+    }
+    {
         char *d = dst;
         do {
             char c = src[i];
@@ -1066,21 +1122,24 @@ void CUnk00496C30::Wrap(char *dst, int unused, char *src)
             i++;
         } while (i != len);
         d[j] = 0;
-    } else {
-        dst[j] = 0;
+        return;
     }
+empty00496C30:
+    dst[j] = 0;
 }
 
 // 0x0049b8f0 / 0x0049b970 (trim zero limbs, forward to core)
-extern int __stdcall Helper0049B720(unsigned int *a, unsigned int *b,
-                                    unsigned int *out, int ia, int na,
-                                    int ic, int nc);
+extern void __stdcall Helper0049B720(unsigned int *a, unsigned int *b,
+                                     unsigned int *out, unsigned int ia,
+                                     unsigned int na, unsigned int ic,
+                                     unsigned int nc);
 extern int __stdcall Helper0049B7C0(unsigned int *a, unsigned int *b,
-                                    unsigned int *out, int ia, int na,
-                                    int ic, int nc);
+                                    unsigned int *out, unsigned int ia,
+                                    unsigned int na, unsigned int ic,
+                                    unsigned int nc);
 
-int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
-                           unsigned int *volatile out)
+void __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
+                            unsigned int *volatile out)
 {
     // B18: volatile out (units row -> PAI0RAI). Obj 117
     // vs orig 119: orig loads out with mov eax,[esp+24]
@@ -1160,10 +1219,20 @@ int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
     // remaining source shape that asks for out in a
     // register at its single use without a live local
     // copy crossing the trim loops.
+    // B18R7: void wrapper, unsigned counter args
+    // (units row ?Func0049B8F0@@YGHPAI0RAI@Z ->
+    // ?Func0049B8F0@@YGXPAI0RAI@Z; for-form obj
+    // same-size diff in R6). The core at 0x0049b720
+    // is void with unsigned i0/i1/j0/j1 and callers
+    // ignore this wrapper's eax, so the int return
+    // and (int) casts were invented shape: dropping
+    // them changes how the push sequence (push
+    // edx / push eax / mov eax,[esp+0x24] / push
+    // edi / push esi / push eax) is scheduled,
+    // since no return value has to survive.
     unsigned int *o;
     o = out;
-    return Helper0049B720(a, b, o, (int)ia, (int)na,
-                          (int)ic, (int)nc);
+    Helper0049B720(a, b, o, ia, na, ic, nc);
 }
 
 int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
@@ -1199,18 +1268,20 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
     // at a+2 with na = 3; the index form may schedule
     // the lea/cmp/dec differently even at equal size.
     // Forward scans and volatile out + split o kept.
-    unsigned int na = 3;
-    unsigned int *pa = a + 2;
-    while (na > 0 && *pa == 0) {
-        na--;
-        pa--;
-    }
-    unsigned int nc = 3;
-    unsigned int *pb = b + 2;
-    while (nc > 0 && *pb == 0) {
-        nc--;
-        pb--;
-    }
+    // B18R7: for-loop trims restored (end-pointer
+    // walks same-size diff in R6; the for-form is
+    // what brought twin 0x0049b8f0 to same size)
+    // with unsigned counter args at the call below
+    // (twin A/B vs its void wrapper). The core at
+    // 0x0049b7c0 takes unsigned i0/i1/j0/j1, so the
+    // (int) casts were invented shape perturbing
+    // the push scheduling.
+    unsigned int na;
+    for (na = 3; na > 0 && a[na - 1] == 0; na--)
+        ;
+    unsigned int nc;
+    for (nc = 3; nc > 0 && b[nc - 1] == 0; nc--)
+        ;
     unsigned int ia;
     for (ia = 0; ia < na && a[ia] == 0; ia++)
         ;
@@ -1246,8 +1317,7 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
     // propagated back to a push of out's slot.
     unsigned int *o;
     o = out;
-    return Helper0049B7C0(a, b, o, (int)ia, (int)na,
-                          (int)ic, (int)nc);
+    return Helper0049B7C0(a, b, o, ia, na, ic, nc);
 }
 
 // 0x00494040 (resolve player id, kick if matched, notify pool)
@@ -1802,8 +1872,18 @@ void Func004AD56B(int *dst, int *src)
     // to the load as one post-increment, instead of
     // a separate src++ statement the scheduler can
     // move across the store or the dec.
-    int n = 3;
+    // B18R7: diff declared before n (explicit diff
+    // + *src++ same-size diff in R6). Orig mov
+    // eax,[esp+8] (src) / mov ecx,[esp+4] (dst) /
+    // push 3 / pop edx / sub ecx,eax / push esi:
+    // the count materialises between the loads
+    // and the sub. Declaring diff first makes the
+    // sub the primary computation the loads feed,
+    // with n = 3 scheduled into the gap as
+    // push/pop, instead of n claiming edx first
+    // and pushing the sub after push esi.
     int diff = (char *)dst - (char *)src;
+    int n = 3;
     do {
         *(int *)((char *)src + diff) = *src++;
     } while (--n);

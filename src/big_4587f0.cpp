@@ -584,22 +584,30 @@ bool CRakPeer::RunUpdateCycle()
     // Flush buffered packets.
     CBufferedPacket *buffered = m_7f4.First();
     while (buffered) {
+        // Round 7 fresh lever (R6 register packetId inert,
+        // obj 4789 vs orig 4780): buffered-id local pointer.
+        // Orig lea ebx,[edi+0xd] at 0x4588bd and reuses ebx
+        // for the Send id copy, NotEqual this (0x458910)
+        // and Method00453950 id copy; close branch adds
+        // edi,0xd. Source re-derived &buffered->m_d at
+        // each use. Predicted -4..-9 if lea repeats go.
+        CId *bufferedId = &buffered->m_d;
         if (!buffered->m_28) {
             if (time == 0)
                 time = Helper0044E970();
             if (!Method00453AC0(buffered->m_24, buffered->m_0,
                                 buffered->m_4, buffered->m_8,
-                                buffered->m_c, buffered->m_d,
+                                buffered->m_c, *bufferedId,
                                 buffered->m_13, 1, time))
                 Helper004A1368(buffered->m_24);
             if (buffered->m_14 &&
-                buffered->m_d.NotEqual(&g_004CAC3C)) {
-                CRemote *remote = Method00453950(buffered->m_d, 1, 1);
+                bufferedId->NotEqual(&g_004CAC3C)) {
+                CRemote *remote = Method00453950(*bufferedId, 1, 1);
                 if (remote)
                     remote->m_cb0 = buffered->m_14;
             }
         } else {
-            Method004564D0(buffered->m_d, 0, 1, buffered->m_c);
+            Method004564D0(*bufferedId, 0, 1, buffered->m_c);
         }
         m_7f4.Advance();
         buffered = m_7f4.First();

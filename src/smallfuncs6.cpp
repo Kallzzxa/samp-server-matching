@@ -301,7 +301,16 @@ struct CSub00490A40 {
     // mem-init stores as in orig (push -1 / m_4 store
     // / lea edi / m_0,m_8 stores / push 0 / m_18=15 /
     // m_14=0 / push ebp / mov ecx,edi / m_buf[0]=0).
-    CSub00490A40(void *p, int a, int b)
+    // B18R7: m_18 initialized in the mem-init list
+    // (body stores in orig order R6 same size, diff).
+    // Orig push 0 / m_18=15 / m_14=0 / push ebp / mov
+    // ecx,edi / m_buf[0]=0 / call Assign: a mem-init
+    // store runs in the sub-ctor prologue, before the
+    // body, so push ebp/mov ecx,edi (Assign arg/this
+    // setup in the body) cannot hoist above m_18/m_14,
+    // while the m_buf[0] body store may still sink
+    // past them as in orig.
+    CSub00490A40(void *p, int a, int b) : m_18(15)
     {
         // B18R2: volatile swapped to m_18 only, m_14
         // plain literal 0. Both-volatile and m_14-only
@@ -310,7 +319,6 @@ struct CSub00490A40 {
         // / m_14=0 / push ebp / mov ecx,edi / m_buf[0]=0.
         // The volatile m_18 store anchors the pair, the
         // plain m_14 store can fill before push ebp.
-        m_18 = 15;
         // B18R3: m_buf[0] store written before m_14.
         // Volatile-m_18/plain-m_14 (R2) still hoisted
         // push ebp/mov ecx,edi above the m_14 store;
@@ -969,8 +977,29 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     // [ecx+c] prefetch test / lea eax,[ecx+c] / jnz,
     // then cmp [ecx+c],edx: the for rotation should
     // materialise &p->m_c and the esi prefetch.
-    for (; p->m_c && p->m_c != node; p = p->m_c)
-        ;
+    // B18R7: explicit goto rotation with a named next
+    // local (empty-body for R6 obj 59 vs orig 67;
+    // while/for+break/volatile/ref/pp forms 59-61).
+    // Orig lea eax,[ecx+c] / push esi / cmp [eax],0 /
+    // jz done / body mov eax,[eax] / cmp eax,edx / jz
+    // done / mov ecx,eax / mov esi,[ecx+c] prefetch
+    // test / lea eax,[ecx+c] / jnz body / done cmp
+    // [ecx+c],edx: entry test, body reload into a
+    // named next, bottom prefetch test of the new
+    // p->m_c -- written out as goto/labels so the
+    // compiler keeps both loads and the esi prefetch
+    // instead of collapsing to a simple loop.
+    if (!p->m_c)
+        goto done;
+    for (;;) {
+        CNode00407D30 *next = p->m_c;
+        if (next == node)
+            break;
+        p = next;
+        if (!p->m_c)
+            break;
+    }
+done:
     if (p->m_c == node) {
         p->m_c = node->m_c;
     }
@@ -1074,9 +1103,17 @@ void __fastcall Fill0040F100(int dummy, CUnk0040F100 *p)
     // / store / dec / cmp eax,1 jge / pop esi: the
     // guard+do-while shape mirrors that rotation and
     // keeps esi shrink-wrapped inside the 2nd loop.
-    register int *arr = p->m_c;
+    // B18R7: reference alias for the arr field
+    // (register arr/i + guarded do-while R6 obj 77
+    // vs orig 71; const/plain arr and reference-to-p
+    // forms also 77). Orig ecx=arr / edx=p / eax=i
+    // throughout, esi pushed only inside the second
+    // loop: binding arr as a reference to p->m_c may
+    // keep the field value in ecx with p in edx and
+    // no callee-saved spill for arr.
+    int *&arr = p->m_c;
     arr[0] = 1000000;
-    register int i = p->m_4;
+    int i = p->m_4;
     if (i >= 5) {
         do {
             arr[i] = 5;
@@ -1150,13 +1187,24 @@ struct CUnk0049B9F0 {
     // QAEPAUCStruct0049B9F0@@RAIPAIPAU2@@Z.
     // B18R5: plain a (volatile-a + return-out R4 same
     // size, diff). Mangling RAIPAI -> PAIPAI (report).
-    CStruct0049B9F0 *Wrap(unsigned int *a, unsigned int *b,
-                           CStruct0049B9F0 *out);
+    // B18R7: out as a reference, returned by
+    // reference (pointer out + return-out R6 same
+    // size, diff). Orig mov edx,[esp+8] (b) / sub
+    // esp,18 / lea eax,[esp] / push eax / mov eax,
+    // [esp+20] (a) / push edx / push eax, and mov
+    // eax,[esp+24] (out) before the copy loads: a
+    // reference out is bound/loaded like the helper
+    // reference arg, which may sequence b first and
+    // out into eax ahead of the copy. COORDINATOR
+    // mangling QAEPAUCStruct0049B9F0@@PAI0PAU2@@Z ->
+    // QAEAAUCStruct0049B9F0@@PAI0AAU2@@Z.
+    CStruct0049B9F0 &Wrap(unsigned int *a, unsigned int *b,
+                           CStruct0049B9F0 &out);
 };
 
-CStruct0049B9F0 *CUnk0049B9F0::Wrap(unsigned int *a,
+CStruct0049B9F0 &CUnk0049B9F0::Wrap(unsigned int *a,
                                     unsigned int *b,
-                                    CStruct0049B9F0 *out)
+                                    CStruct0049B9F0 &out)
 {
     // Round 8: aa local declared after the local struct,
     // field assigns for the copy (R7 volatile b obj 72/72
@@ -1210,12 +1258,12 @@ CStruct0049B9F0 *CUnk0049B9F0::Wrap(unsigned int *a,
     // types unchanged (PAI0 backref kept).
     CStruct0049B9F0 local;
     Helper0049B970(a, b, *(unsigned int *)&local);
-    out->m_arr[0] = local.m_arr[0];
-    out->m_arr[1] = local.m_arr[1];
-    out->m_arr[2] = local.m_arr[2];
-    out->m_arr[3] = local.m_arr[3];
-    out->m_arr[4] = local.m_arr[4];
-    out->m_arr[5] = local.m_arr[5];
+    out.m_arr[0] = local.m_arr[0];
+    out.m_arr[1] = local.m_arr[1];
+    out.m_arr[2] = local.m_arr[2];
+    out.m_arr[3] = local.m_arr[3];
+    out.m_arr[4] = local.m_arr[4];
+    out.m_arr[5] = local.m_arr[5];
     return out;
 }
 
@@ -1245,13 +1293,22 @@ struct CUnk0049BC40 {
     // QAEPAUCStruct0049BC40@@RAIPAIPAU2@@Z.
     // B18R5: plain a, twin of 49b9f0. Mangling
     // RAIPAI -> PAIPAI (report to coordinator).
-    CStruct0049BC40 *Wrap(unsigned int *a, unsigned int *b,
-                           CStruct0049BC40 *out);
+    // B18R7: out as a reference, returned by
+    // reference, twin of 49b9f0 (pointer out +
+    // return-out R6 same size, diff). Orig mov edx,
+    // [esp+8] (b) / sub esp,20 / lea eax,[esp] /
+    // push eax / mov eax,[esp+28] (a) / push edx /
+    // push eax, mov eax,[esp+2c] (out) before the
+    // copy loads. COORDINATOR mangling
+    // QAEPAUCStruct0049BC40@@PAI0PAU2@@Z ->
+    // QAEAAUCStruct0049BC40@@PAI0AAU2@@Z.
+    CStruct0049BC40 &Wrap(unsigned int *a, unsigned int *b,
+                           CStruct0049BC40 &out);
 };
 
-CStruct0049BC40 *CUnk0049BC40::Wrap(unsigned int *a,
+CStruct0049BC40 &CUnk0049BC40::Wrap(unsigned int *a,
                                     unsigned int *b,
-                                    CStruct0049BC40 *out)
+                                    CStruct0049BC40 &out)
 {
     // Round 8: aa local declared after the local struct
     // (R7 volatile b obj 86/86 but eax=b/edx=a both
@@ -1289,14 +1346,14 @@ CStruct0049BC40 *CUnk0049BC40::Wrap(unsigned int *a,
     // Wrap param types unchanged (PAI0 backref).
     CStruct0049BC40 local;
     Helper0049B8F0(a, b, (unsigned int *)&local);
-    out->m_arr[0] = local.m_arr[0];
-    out->m_arr[1] = local.m_arr[1];
-    out->m_arr[2] = local.m_arr[2];
-    out->m_arr[3] = local.m_arr[3];
-    out->m_arr[4] = local.m_arr[4];
-    out->m_arr[5] = local.m_arr[5];
-    out->m_arr[6] = local.m_arr[6];
-    out->m_arr[7] = local.m_arr[7];
+    out.m_arr[0] = local.m_arr[0];
+    out.m_arr[1] = local.m_arr[1];
+    out.m_arr[2] = local.m_arr[2];
+    out.m_arr[3] = local.m_arr[3];
+    out.m_arr[4] = local.m_arr[4];
+    out.m_arr[5] = local.m_arr[5];
+    out.m_arr[6] = local.m_arr[6];
+    out.m_arr[7] = local.m_arr[7];
     return out;
 }
 
@@ -1707,9 +1764,18 @@ void CUnk0046A580::PushBack(const int *value)
     // edx / eax+=4 / [ecx+8]=eax; slow edx=[esp+8] /
     // eax=[ecx+8] / push edx/1/eax: v claims edx in
     // both arms, m_8 rematerialises in eax.
+    // B18R7: named begin local feeding both
+    // ternaries (v local + post-inc + inline
+    // ternaries R6 obj 75 vs orig 77). Orig push esi
+    // / mov esi,[ecx+4] / test esi / xor edx or edx=
+    // m_8-esi sar2 / test esi / jz slow / eax=m_c-esi
+    // sar2: begin is a named local kept in esi across
+    // both size and capacity computations, which
+    // also frees eax/edx for end/value in the arms.
+    int *begin = m_4;
     const int *v = value;
-    if ((unsigned int)(m_4 ? m_8 - m_4 : 0) <
-        (unsigned int)(m_4 ? m_c - m_4 : 0)) {
+    if ((unsigned int)(begin ? m_8 - begin : 0) <
+        (unsigned int)(begin ? m_c - begin : 0)) {
         *m_8++ = *v;
     } else {
         Helper(m_8, 1, v);

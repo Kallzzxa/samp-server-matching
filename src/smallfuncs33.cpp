@@ -478,7 +478,24 @@ extern CNet0047B650 *g0047B650_004FC438;
 // now unsigned short and assigned directly.
 extern char g0047B650_004BE8E4[];
 
-int Func0047B650(void *amx, int *params)
+// B18R7: typed params struct (ushort* par alias +
+// plain uchar y R6 same size, diff). Orig esi=params
+// / xor eax / mov ax,[esi+4] / xor edx / mov dx,
+// [esi+8] / mov cl,[esi+c]: genuine ushort/uchar
+// field loads at +4/+8/+c, as a params struct with
+// typed fields gives, instead of alias arithmetic.
+// COORDINATOR mangling ?Func0047B650@@YAHPAXPAH@Z ->
+// ?Func0047B650@@YAHPAXPAUCParams0047B650@@@Z.
+struct CParams0047B650 {
+    int m_0;
+    unsigned short m_4;
+    char _pad[2];
+    unsigned short m_8;
+    char _pad2[2];
+    unsigned char m_c;
+};
+
+int Func0047B650(void *amx, CParams0047B650 *params)
 {
     // B18R4: ushort* alias over params (member Write16 +
     // (ushort)params[i] casts R3 same size, diff). Orig
@@ -486,9 +503,8 @@ int Func0047B650(void *amx, int *params)
     // genuine ushort lvalue loads, not int-cell casts;
     // par[2]/par[4] are the low words of params[1]/[2].
     CBit0047B650 bs;
-    unsigned short *par = (unsigned short *)params;
-    bs.Write16(par[2]);
-    bs.Write16(par[4]);
+    bs.Write16(params->m_4);
+    bs.Write16(params->m_8);
     // B18R5: aggregate-init y (member-assign R4 same
     // size, diff). Orig mov cl,[esi+c] BEFORE push 1/8,
     // lea edx,[esp+c], mov [esp+c],cl: the byte load
@@ -501,7 +517,7 @@ int Func0047B650(void *amx, int *params)
     // push edx: a byte local's initializer loads cl
     // ahead of the pushes and stores only the byte,
     // with no aggregate zero-fill of the pad bytes.
-    unsigned char y = ((unsigned char *)par)[12];
+    unsigned char y = params->m_c;
     bs.Write0047B650_0044DF40((char *)&y, 8, 1);
     g0047B650_004FC438->SendAll0047B650_00493960(g0047B650_004BE8E4, &bs,
                                                  0xffff, 3);
@@ -534,7 +550,26 @@ static __forceinline void Write16U0047B730(CBit0047B730 *bs,
     bs->Write0047B730_0044DF40((char *)&w, 16, 1);
 }
 
-int Func0047B730(void *amx, int *params)
+// B18R7: typed params struct, twin of 47b650
+// (par alias + plain uchar y R6 same size, diff).
+// Orig xor eax/mov ax,[esi+8], xor edx/mov dx,
+// [esi+c], mov cl,[esi+10], xor eax/mov ax,[esi+4]
+// at the Send: typed ushort fields m_8/m_c/m_4 and
+// uchar m_10. COORDINATOR mangling
+// ?Func0047B730@@YAHPAXPAH@Z ->
+// ?Func0047B730@@YAHPAXPAUCParams0047B730@@@Z.
+struct CParams0047B730 {
+    int m_0;
+    unsigned short m_4;
+    char _pad[2];
+    unsigned short m_8;
+    char _pad2[2];
+    unsigned short m_c;
+    char _pad3[2];
+    unsigned char m_10;
+};
+
+int Func0047B730(void *amx, CParams0047B730 *params)
 {
     // B18R3: named id local declared after bs (orig xor
     // eax,eax / mov ax,[esi+4] only at the Send; B18R2
@@ -545,9 +580,8 @@ int Func0047B730(void *amx, int *params)
     // and xor eax/mov ax,[esi+4] at the Send: all three
     // are ushort lvalue loads par[4]/par[6]/par[2].
     CBit0047B730 bs;
-    unsigned short *par = (unsigned short *)params;
-    Write16U0047B730(&bs, par[4]);
-    Write16U0047B730(&bs, par[6]);
+    Write16U0047B730(&bs, params->m_8);
+    Write16U0047B730(&bs, params->m_c);
     // B18R5: no id local, par[2] inline at the Send
     // (id local + par alias R4 same size, diff; inline
     // *(ushort*)&params[1] pre-alias R2 also diff).
@@ -561,10 +595,10 @@ int Func0047B730(void *amx, int *params)
     // Orig mov cl,[esi+10] / push 1/8 / lea edx,
     // [esp+c] / mov [esp+c],cl / push edx: byte
     // local initializer, no aggregate pad zero-fill.
-    unsigned char y = ((unsigned char *)par)[16];
+    unsigned char y = params->m_10;
     bs.Write0047B730_0044DF40((char *)&y, 8, 1);
     g0047B730_004FC438->Send0047B730_00493C10(
-        g0047B730_004BE8E4, &bs, par[2], 3);
+        g0047B730_004BE8E4, &bs, params->m_4, 3);
     return 1;
 }
 
@@ -665,7 +699,23 @@ static __forceinline void Write16U0047D7A0(CBit0047D7A0 *bs,
     bs->Write((char *)&w, 16, 1);
 }
 
-int Func0047D7A0(void *amx, int *params)
+// B18R7: typed params struct (par alias at every
+// id site + plain flag R6 same size, diff). Orig
+// mov ax,[esi+4] / cmp ax,3e8 / movzx ecx,ax in
+// Check, movzx eax,word [esi+4] for the m_2de6c
+// index, xor ecx/mov cx,[esi+4] and xor eax/mov
+// ax,[esi+4] at the sends, edi=[esi+8]: typed
+// ushort m_4 / int m_8 fields reloaded per use.
+// COORDINATOR mangling ?Func0047D7A0@@YAHPAXPAH@Z
+// -> ?Func0047D7A0@@YAHPAXPAUCParams0047D7A0@@@Z.
+struct CParams0047D7A0 {
+    int m_0;
+    unsigned short m_4;
+    char _pad[2];
+    int m_8;
+};
+
+int Func0047D7A0(void *amx, CParams0047D7A0 *params)
 {
     // B18R3: no par alias, params direct (orig esi=params
     // loaded only after the pool null test; B18R2 plain
@@ -688,8 +738,7 @@ int Func0047D7A0(void *amx, int *params)
     // m_2de6c index, xor ecx/mov cx,[esi+4] and xor
     // eax/mov ax,[esi+4] at the sends -- genuine
     // ushort lvalue loads par[2], never a kept id.
-    unsigned short *par = (unsigned short *)params;
-    if (pool && pool->Check(par[2])) {
+    if (pool && pool->Check(params->m_4)) {
         // B18R6: plain int flag, no register keyword
         // (par alias + Check + register flag R5 same
         // size, diff). Orig push edi only inside the
@@ -697,14 +746,14 @@ int Func0047D7A0(void *amx, int *params)
         // edi right after the write: a plain local
         // may shrink-wrap edi to that region instead
         // of pinning it for the whole function.
-        int flag = params[2];
-        Write16U0047D7A0(&bs, par[2]);
-        if (flag || pool->m_2de6c[par[2]]) {
+        int flag = params->m_8;
+        Write16U0047D7A0(&bs, params->m_4);
+        if (flag || pool->m_2de6c[params->m_4]) {
             g_p0047D7A0_004FC438->SendC00493A40(
-                g_sz0047D7A0_004BE944, &bs, par[2], 2);
+                g_sz0047D7A0_004BE944, &bs, params->m_4, 2);
         }
         g_p0047D7A0_004FC438->Send00493C10(
-            g_sz0047D7A0_004BE944, &bs, par[2], 2);
+            g_sz0047D7A0_004BE944, &bs, params->m_4, 2);
     }
     return 1;
 }
@@ -871,12 +920,16 @@ struct CUnk00485DB0 {
 void CUnk00485DB0::Wrap(char *p)
 {
     m_307a = g_p00485DB0_004FC438->Method004933A0();
-    // B18R3: pp alias declared after the first call (orig
-    // edi=p loaded from the param slot only after
-    // Method004933A0, this=esi; B18R2 direct p same size).
-    char *pp = p;
+    // B18R7: direct p again, now with the plain
+    // uchar y and w-init-before-y (pp alias + plain
+    // y R6 same size, diff; direct p was pre-plain-y
+    // at R2). Orig edi=[esp+134] (p) loaded only
+    // after Method004933A0, push edi / mov ecx,esi /
+    // m_307e store / call, edi kept for Write2: the
+    // param itself, reloaded after the first call,
+    // may pin edi that way without an alias local.
     m_307e = m_3075;
-    if (Method004842C0(pp)) {
+    if (Method004842C0(p)) {
         // B18R4: named ushort w declared BEFORE y and
         // written directly (helper temp created after y
         // R3 same size, diff). Orig slot order is bs /
@@ -905,7 +958,7 @@ void CUnk00485DB0::Wrap(char *p)
         unsigned char y = 0xce;
         bs.Write((char *)&y, 8, 1);
         bs.Write((char *)&w, 16, 1);
-        bs.Write2(pp, 0x28);
+        bs.Write2(p, 0x28);
         g_p00485DB0_004FC438->Send00493D40(&bs, m_2d53, 0);
     }
 }
@@ -1354,7 +1407,16 @@ int __fastcall Func0048966F(CUnk0048966F *self, CPool0048966F *pool)
     // 2-byte loop-head pad the for form dropped.
     int highest = pool->m_highest;
     int i = 0;
+    // B18R7: plain while(i<=highest) with i++ at the
+    // body end (for(;;)+bottom break R6, do-while
+    // R4/R5 and for R3 all obj 95 vs orig 96). Orig
+    // edi=highest / xor esi / test edi / jl exit /
+    // mov edi,edi loop-head pad / cmp si,3e8 head,
+    // inc esi / cmp esi,edi / jle head bottom: the
+    // while rotation with the guard on highest alone
+    // may restore the 2-byte head pad.
     if (highest >= 0) {
+        while (i <= highest) {
         // B18R6: for(;;) with bottom break test
         // (do-while R4/R5 and for R3 obj 95 vs orig
         // 96). Orig edi=highest / xor esi / test edi
@@ -1362,7 +1424,6 @@ int __fastcall Func0048966F(CUnk0048966F *self, CPool0048966F *pool)
         // 3e8, bottom inc esi / cmp esi,edi / jle
         // head: the explicit break rotation may
         // restore the loop-head alignment pad.
-        for (;;) {
             if ((unsigned short)i < 1000 &&
                 pool->m_pp[(unsigned short)i]) {
                 CElem0048966F *e = pool->m_pp2[(unsigned short)i];
@@ -1378,8 +1439,7 @@ int __fastcall Func0048966F(CUnk0048966F *self, CPool0048966F *pool)
                     return 1;
                 }
             }
-            if (++i > highest)
-                break;
+            i++;
         }
     }
     return 0;
@@ -1432,15 +1492,23 @@ void CUnk0048A230::Wrap(int a1, int model)
         // movzx edx,cl / dec edx / cmp edx,eax; uchar
         // idx missed).
         int idx = (unsigned char)(m + 0x18);
-        register unsigned char *p =
-            (unsigned char *)this + 0xb7 + g_table0048A230[idx];
+        // B18R7: slot as a byte reference (register
+        // p + named c R6 obj 260 vs orig 261). Orig
+        // push esi / lea esi,[ecx+edi+b7] / mov cl,
+        // [esi] / test cl / movzx edx,cl / dec edx /
+        // cmp edx,eax, and mov byte [esi],0 after the
+        // Send: a reference binds esi=&slot once and
+        // both the c load and final store go through
+        // it, which may restore the missing byte.
+        unsigned char &slot =
+            ((unsigned char *)this)[0xb7 + g_table0048A230[idx]];
         // B18R6: named byte c for the slot test
         // (direct *p tests + m local R5 obj 260 vs
         // orig 261; cast form R4 also 260). Orig mov
         // cl,[esi] / test cl,cl / jz / movzx edx,cl /
         // dec edx / cmp edx,eax: one byte load kept
         // in CL across both tests, as a named local.
-        unsigned char c = *p;
+        unsigned char c = slot;
         if (c && c - 1 == idx) {
             // B18R4: union temp (separate w/w2 temps R3
             // and *(int*)&w pun R2 both same size, diff).
@@ -1461,7 +1529,7 @@ void CUnk0048A230::Wrap(int a1, int model)
             bs.Method0044DF40((char *)&v.x, 16, 1);
             g_pNetGame0048A230->Send00493B20(g_sz0048A230, &bs,
                                              m_64, a1, 2);
-            *p = 0;
+            slot = 0;
         }
     }
 }

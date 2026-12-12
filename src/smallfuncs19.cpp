@@ -734,10 +734,15 @@ char *Func00468C80(char *s, char *sub)
     // tail jumping back to the first computation;
     // B18R5 structured loops were 189 vs orig 152 --
     // c/first/d homed and ecx/edx not preserved).
-    register char c = *s;
-    register char first;
-    register char d;
-    register char r;
+    // B18R7: plain byte locals, no register hints, and
+    // no named r below (orig c in CL / first+d in DL /
+    // result in BL preserved across the visible helper
+    // calls by the allocator itself; B18R6 register
+    // byte locals in the goto shape was 172 vs orig
+    // 152 -- the hints forced homing/extension).
+    char c = *s;
+    char first;
+    char d;
     char *q;
     if (!c)
         return 0;
@@ -761,8 +766,8 @@ inner00468C80:
     q++;
     if (!d)
         return s;
-    r = Helper00468C60_19((unsigned char)q[s - sub]);
-    if (r == Helper00468C60_19(d))
+    if (Helper00468C60_19((unsigned char)q[s - sub]) ==
+        Helper00468C60_19(d))
         goto inner00468C80;
 advance00468C80:
     c = *++s;
@@ -1050,7 +1055,15 @@ struct CObj004910C0 {
 // B18R3 plain named p with y-off only 110 -- exactly
 // the ebx/edi push/pop pair short. Global-opt off
 // is the EH prologue shape lever).
-#pragma optimize("gy", off)
+// B18R7: g-off dropped, y-off only + register p below
+// (orig ebp EH frame, ebx/esi/edi pushed, esp save
+// [ebp-0x10], alloc temp [ebp-0x14], state 0, result
+// temp [ebp-0x18], state byte 1, shared tail, arg
+// loads interleaved with pushes; B18R6 gy-off + plain
+// p was 131 vs orig 114, plain p y-off alone 110 --
+// register p should pull in the missing push/pop pair
+// without disabling global optimisation).
+#pragma optimize("y", off)
 CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
     // B18R1: direct return of the new-expression (R9
@@ -1091,10 +1104,10 @@ CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
     // handler inline, B18R3 plain named p 110 -- the
     // homed volatile p is the [ebp-0x18] result temp
     // and should pull in the ebx/edi EH pushes).
-    CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
+    register CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
     return p;
 }
-#pragma optimize("gy", on)
+#pragma optimize("y", on)
 
 // 0x0049ae60 (string erase iterator range)
 // Batch 17 r9: orig is basic_string::erase(iterator,
@@ -1149,9 +1162,19 @@ CIter0049AE60 CUnk0049AE60::Wrap(CIter0049AE60 first,
     // first load, esi=off preserved across the call;
     // B18R3 plain buf + ternary off was 85 vs orig 95,
     // expansions CSE-merged).
-    int off = first.m_0 == 0 ? 0 : first.m_0 - begin().m_0;
+    // B18R7: buf local + iterator constructed in each
+    // ternary arm (orig lea ebx,[edi+4] second
+    // instruction, ebx preserved across the call, both
+    // MyPtr expansions full, duplicated ret tails with
+    // lea ecx,[eax+esi] each; B18R6 begin() form was
+    // 89 vs orig 95, expansions/tails CSE-merged).
+    char *buf = (char *)&m_4;
+    int off = first.m_0 == 0
+                  ? 0
+                  : first.m_0 - (m_18 < 16 ? buf : *(char **)buf);
     Method00469A00(off, last.m_0 == 0 ? 0 : last.m_0 - first.m_0);
-    return CIter0049AE60(begin().m_0 + off);
+    return m_18 < 16 ? CIter0049AE60(buf + off)
+                     : CIter0049AE60(*(char **)buf + off);
 }
 
 // 0x00482ec0 (remove list entries by id)
@@ -1271,7 +1294,13 @@ struct CUnk0049B000 : CExcBase19 {
 struct CUnk0049B060 : CUnk0049B000 {
     int m_28;
     int m_2c;
-    CUnk0049B060(int a, int b);
+    // B18R7: throw() ctor (orig temp string freed
+    // inline after the base call, m_2c/m_28 stores,
+    // vptr store last, NO EH state -1 store; B18R6
+    // mem-init + outlined virtual dtor was 153 vs orig
+    // 144 -- the 8-byte state -1 reset plus a byte.
+    // A non-throwing ctor makes the reset dead).
+    CUnk0049B060(int a, int b) throw();
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store
     // after the temp-string free; without a virtual
@@ -1313,7 +1342,7 @@ extern char g_sz004BB9B4[];
 // vs orig 144 -- the 8-byte state -1 store plus a
 // byte. An empty body after mem-inits is the shape
 // where the state reset is dead).
-CUnk0049B060::CUnk0049B060(int a, int b)
+CUnk0049B060::CUnk0049B060(int a, int b) throw()
     : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)), m_28(a), m_2c(b)
 {
 }

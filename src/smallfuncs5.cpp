@@ -519,10 +519,21 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
     // with the child load as the argument expression
     // there is no separate local for the scheduler
     // to interleave the RMW around).
+    // B18R7: w20 store as the second call argument
+    // with the plain byte flag (obj 52 vs orig 47;
+    // orig mov eax,[esi+8] / or byte ptr [esi+2],1 /
+    // push edi / push eax / mov [esi+0x20],di / call,
+    // node=[esi+0xc] tail test.  R2's argument-side
+    // assignment was paired with the volatile flag
+    // and R6's plain flag with a separate w20 store
+    // statement, both splitting the flag RMW into
+    // mov cl/or cl/mov; the assignment expression
+    // evaluated around the arg pushes leaves no
+    // separate store for the scheduler to interleave
+    // the RMW around, so the memory-or should emit).
     do {
         node->m_b2 |= 1;
-        node->m_w20 = value;
-        Walk0040FDA0(node->m_8, value);
+        Walk0040FDA0(node->m_8, node->m_w20 = value);
         node = node->m_c;
     } while (node);
 }
@@ -1446,26 +1457,23 @@ int __fastcall Compare00408450(const unsigned char *a,
     // bl, a-side in al, entry test separate from the
     // loop tail test).
     unsigned char c = *a;
-    if (c) {
-        do {
-            // B18R6: named int b-byte + a[1] peek advance
-            // (same-size diff; orig loop movzx esi,[edx]
-            // / mov bl,table[esi] / movzx eax,al / mov
-            // al,table[eax] / cmp al,bl / jnz exit, mov
-            // al,[ecx+1] / inc ecx / inc edx / test al /
-            // jnz loop.  The uchar tb form let the b-side
-            // lookup take eax; naming the raw b byte as
-            // an int seats it in esi, and the peek form
-            // loads al before either increment).
-            int cb = *b;
-            unsigned char tb = g_table00408450[cb];
-            if (g_table00408450[c] != tb) {
-                break;
-            }
-            c = a[1];
-            a++;
-            b++;
-        } while (c);
+    // B18R7: for loop with the peek advance in the
+    // increment clause (same-size diff; orig al=*a /
+    // test / jz tail, push ebx/esi, jmp over the
+    // alignment pad to the loop head, movzx esi,[edx]
+    // / mov bl,table[esi] / movzx eax,al / mov al,
+    // table[eax] / cmp al,bl / jnz exit, mov al,
+    // [ecx+1] / inc ecx / inc edx / test al / jnz
+    // head.  The guarded do-while R6 fell through to
+    // its head; the for form's rotated entry is the
+    // jmp-over-pad shape orig has, with c=a[1] ahead
+    // of both increments in the increment clause).
+    for (; c; c = a[1], a++, b++) {
+        int cb = *b;
+        unsigned char tb = g_table00408450[cb];
+        if (g_table00408450[c] != tb) {
+            break;
+        }
     }
     // Orig tail: movzx edx,[b]; movzx eax,[a];
     // movzx edx,table[edx]; movzx eax,table[eax];
@@ -2039,8 +2047,18 @@ void Free00410150(int p)
     // pop-ret / mov ebx,[edi-4] / sub edi,4.
     // Mangling RAPAX -> H (report to coordinator).
     void **base = (void **)p;
-    if (!base)
-        return;
+    // B18R7: whole body inside the if(base) block,
+    // int param + goto loop kept (same-size diff;
+    // orig push edi / mov edi,[esp+8] / test edi /
+    // jz pop-ret, push ebx / mov ebx,[edi-4] / sub
+    // edi,4 / push esi / mov esi,1 / cmp ebx,esi /
+    // jle done, aligned head, mov eax,[edi+esi*4].
+    // The early-return form made base live on every
+    // path and the allocator loaded p into eax for
+    // the test before moving it; the block form was
+    // only tried with a pointer parameter (R8), not
+    // with the int param + goto loop combination).
+    if (base) {
     // B18R3: i declared/initialised before count
     // and the base-- (int-param form R2 same size
     // mismatched; pointer/volatile-pointer params
@@ -2087,6 +2105,7 @@ void Free00410150(int p)
         ;
     }
     Helper004080D0(base);
+    }
 }
 
 // ---- CRT-shaped (/Os) ----

@@ -120,9 +120,17 @@ struct CUnk0040DA70 {
 // COORDINATOR units.csv:
 // ?Func0040DA70_37C@@YAHIRBERAUCUnk0040DA70@@@Z ->
 // ?Func0040DA70_37C@@YAHIPBEPAUCUnk0040DA70@@@Z
-static int Func0040DA70_37C(unsigned int type,
-                                                  const unsigned char *buf,
-                                                  CUnk0040DA70 *out)
+// B18R7: register hints on all three parameters (plain
+// params R6, switch-on-type R5, register aliases R2/R3,
+// volatile buf/out R1 all 508/484, type stack-seated in
+// ebp with push/pop case exits).  Orig convention
+// eax=type (mov ebx,eax once) / ecx=buf / esi=out; a
+// register parameter hint speaks to the static
+// convention seating directly, unlike body aliases.
+// Mangling unchanged.
+static int Func0040DA70_37C(register unsigned int type,
+                                                  register const unsigned char *buf,
+                                                  register CUnk0040DA70 *out)
 {
     // Batch 18 R3: R2 register aliases inert (508/484).
     // Drop register from the buf alias only: orig buf
