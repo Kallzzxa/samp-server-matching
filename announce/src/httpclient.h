@@ -40,7 +40,6 @@ struct HttpResponse {
     unsigned int response_code;// +0xfe08 (CHttpClient +0x14412)
     unsigned int content_type; // +0xfe0c (CHttpClient +0x14416)
 }; // size = 0xfe10
-#pragma pack(pop)
 
 class CHttpClient {
 public:
@@ -61,3 +60,4 @@ public:
     void SendRequest();                                                                // 0x004017d0
     int ProcessURL(int iType, const char *szURL, const char *szPostData, const char *szReferer); // 0x004018f0
 }; // sizeof(CHttpClient) == 0x14522
+#pragma pack(pop)

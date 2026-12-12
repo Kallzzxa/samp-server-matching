@@ -20,6 +20,7 @@ public:
 class CGameMode {
 public:
     int OnRconCommand(const char *szCommand); // 0x0046e5a0
+    int CallPublic(const char *szFunction);
 };
 
 class CFilterScripts {
@@ -27,6 +28,8 @@ public:
     bool LoadFilterScript(const char *szName);   // 0x0046a9d0
     int OnRconCommand(const char *szCommand);    // 0x0046b8b0
     bool UnloadFilterScript(const char *szName); // 0x0046d1c0
+    bool LoadFilterScriptFromMemory(const char *szName, void *pFileData);
+    int CallPublic(const char *szFunction);
 };
 
 class CPlayerPool {
@@ -62,13 +65,7 @@ public:
     void Process();           // 0x00496a90
 }; // sizeof == 0x3ed8
 
-class CPlugins {
-public:
-    unsigned char _pad[0x4c0];
-    CPlugins();               // 0x0046a3a0
-    ~CPlugins();              // 0x00469f20
-    void LoadPlugins(const char *szSearchPath); // 0x0046a740
-}; // sizeof == 0x4c0
+class CPlugins;
 
 class CArtwork {
 public:

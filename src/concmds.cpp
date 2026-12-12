@@ -77,22 +77,26 @@ void con_ban()
 // 0x0048fd60
 bool IsValidIP(char *szIP)
 {
-    char szCopy[16];
-    memcpy(szCopy, szIP, sizeof(szCopy));
+    char szIPCopy[16];
+    memcpy(szIPCopy, szIP, sizeof(szIPCopy));
 
-    int parts = 0;
-    char *tok = strtok(szCopy, ".");
-    while (tok) {
-        parts++;
-        if (strcmp(tok, "*") != 0) {
-            int val = atoi(tok);
-            if (val < 0 || val > 255) {
+    int iParts = 0;
+    char *szToken = strtok(szIP, ".");
+    while (szToken) {
+        iParts++;
+        if (szToken != "*") {
+            if (atoi(szToken) < 0 || atoi(szToken) > 255) {
                 return false;
             }
         }
-        tok = strtok(NULL, ".");
+        szToken = strtok(NULL, ".");
     }
-    return parts == 4;
+
+    if (iParts == 4) {
+        memcpy(szIP, szIPCopy, sizeof(szIPCopy));
+        return true;
+    }
+    return false;
 }
 
 // 0x0048fe10
@@ -278,13 +282,10 @@ void con_cmdlist()
 // 0x00490260
 void TrimTrailingSpaces(char *s)
 {
-    size_t len = strlen(s);
-    for (int i = (int)len - 1; i >= 0; i--) {
-        if (s[i] == ' ' || s[i] == '\t') {
-            s[i] = '\0';
-        } else {
-            break;
-        }
+    int i = (int)strlen(s) - 1;
+    while (i >= 0 && (s[i] == ' ' || s[i] == '\t')) {
+        s[i] = '\0';
+        i--;
     }
 }
 

@@ -184,6 +184,9 @@ def main():
             else:
                 mismatches += 1
                 print(f"  [MISMATCH] 0x{addr:08x} {sym}: {msg}")
+                print(f"    orig: {orig_bytes.hex()}")
+                print(f"    obj:  {found[0].hex()}")
+                print(f"    relocs: {sorted(found[1])}")
 
     if not args.compile_only:
         print(f"\nByte-match summary: {matched_count}/{total_checked} matched, {mismatches} mismatched/missing")

@@ -1,5 +1,6 @@
 // Decompiled from samp-server.exe (SA-MP 0.3.DL-R1), main & callbacks (0x00491da0..0x00492d9d)
 #include "main.h"
+#include "plugins.h"
 
 #include <stdio.h>
 #include <stdlib.h>
