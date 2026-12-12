@@ -1,0 +1,11 @@
+# Binaries are never committed; bring your own copy into original/.
+*.exe
+original/
+unpacked/
+build/
+
+# Ghidra projects
+*.gpr
+*.rep/
+*.lock
+*.lock~

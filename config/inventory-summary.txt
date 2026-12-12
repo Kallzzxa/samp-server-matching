@@ -1,0 +1,23 @@
+functions in .text: 3395
+.text range: 0x00401000-0x004b1e2a (724522 bytes)
+bytes covered by function bodies: 607301 (83.82%)
+gap bytes: 117364 in 2855 gaps
+asm files written: 3395
+flow refs from .text to outside .text: 453, of which into wrapper (UPX1+stub): 0
+largest functions:
+  0x0043b030  19552 bytes FUN_0043b030
+  0x00460b40   7195 bytes FUN_00460b40
+  0x00447960   6984 bytes FUN_00447960
+  0x0044b600   6237 bytes FUN_0044b600
+  0x004587f0   4769 bytes FUN_004587f0
+  0x00401c90   4579 bytes FUN_00401c90
+  0x0048c780   4527 bytes FUN_0048c780
+  0x00446aa0   3752 bytes FUN_00446aa0
+  0x00439610   3580 bytes FUN_00439610
+  0x00443d60   3529 bytes FUN_00443d60
+  0x004aa206   3387 bytes __input
+  0x004494f0   3155 bytes FUN_004494f0
+  0x00417bf0   3104 bytes FUN_00417bf0
+  0x00456650   2974 bytes FUN_00456650
+  0x004a7a29   2861 bytes FUN_004a7a29
+functions with non-FUN_ names: 546
