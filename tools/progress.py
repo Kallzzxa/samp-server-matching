@@ -39,6 +39,22 @@ def report_target(name, base_dir):
                 if line:
                     matched.add(int(line, 16))
 
+    # Gap functions missed by the Ghidra inventory have asm files but no
+    # functions.csv row; count them from the asm byte listing.
+    for addr in matched - functions.keys():
+        asm_path = os.path.join(base_dir, "asm", "text", f"func_{addr:08x}.s")
+        if os.path.exists(asm_path):
+            size = 0
+            with open(asm_path, encoding="utf-8") as f:
+                for line in f:
+                    tokens = line.split()
+                    if tokens and len(tokens[0]) == 8:
+                        for tok in tokens[1:]:
+                            if len(tok) == 2 and all(c in "0123456789abcdef" for c in tok):
+                                size += 1
+                            else:
+                                break
+            functions[addr] = size
     unknown = matched - functions.keys()
     if unknown:
         print(
