@@ -3,12 +3,18 @@
 // LzmaEnc.c shapes) plus a quaternion-to-matrix helper, one
 // SA-MP member function and one EH catch funclet.
 //
-// Most of these take register arguments (eax/esi/edi/ebx) under
-// LTCG and cannot be produced byte-identical from plain VC7.1
-// C++; they are written as faithful cdecl equivalents with the
-// register arguments as explicit parameters. Functions whose
-// arguments are all on the stack (0x48dd90, 0x48df80, 0x48e890,
-// 0x48f000, 0x48ecc0 stdcall) are the realistic match candidates.
+// Batch 10: VC7.1 /O2 static free functions use a register
+// convention (arg1=EAX, arg2=ECX, arg3=EDX, rest stack, plain
+// RET), proven by the CI probe.  Functions whose original takes
+// an argument in EAX are written as static free functions below,
+// parameter order following the original register/stack order
+// (e.g. 0x48c5b0: state=EAX, enc=ECX, posState=EDX, len=stack);
+// anchor34 at the end keeps them emitted.  Functions whose first
+// argument sits in ESI/EDI/EBX (0x48bdd0, 0x48beb0, 0x48c020,
+// 0x48c070, 0x48c1a0, 0x48c430, 0x48c4f0, 0x48dd50, 0x48e900,
+// 0x48ea50) or entirely on the stack (0x48dc50, 0x48dd90,
+// 0x48df80, 0x48e040, 0x48e890, 0x48e9c0, 0x48eb80, 0x48f000)
+// stay cdecl/fastcall as before.
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memset)
@@ -59,14 +65,14 @@ extern unsigned int g_004BF16C[];
 // ---- range encoder ----
 
 // 0x0048bd40
-__declspec(noinline) void Func0048BD40(CRange34 *rc)
+__declspec(noinline) static void Func0048BD40(CRange34 *rc)
 {
     rc->m_24 = 0;
     rc->m_20 = 0;
 }
 
 // 0x0048bd50
-__declspec(noinline) int Func0048BD50(CRange34 *rc, CAlloc34 *alloc)
+__declspec(noinline) static int Func0048BD50(CAlloc34 *alloc, CRange34 *rc)
 {
     if (!rc->m_20) {
         rc->m_20 = (unsigned char *)alloc->Alloc(alloc, 0x10000);
@@ -79,14 +85,14 @@ __declspec(noinline) int Func0048BD50(CRange34 *rc, CAlloc34 *alloc)
 }
 
 // 0x0048bd80
-__declspec(noinline) void Func0048BD80(CRange34 *rc, CAlloc34 *alloc)
+__declspec(noinline) static void Func0048BD80(CAlloc34 *alloc, CRange34 *rc)
 {
     alloc->Free(alloc, rc->m_20);
     rc->m_20 = 0;
 }
 
 // 0x0048bda0
-void Func0048BDA0(CRange34 *rc)
+static void Func0048BDA0(CRange34 *rc)
 {
     unsigned char *buf = rc->m_20;
     rc->m_8 = 0;
@@ -115,7 +121,7 @@ __declspec(noinline) void Func0048BDD0(CRange34 *rc)
 }
 
 // 0x0048be10
-void Func0048BE10(CRange34 *rc)
+static void Func0048BE10(CRange34 *rc)
 {
     if ((unsigned int)rc->m_8 < 0xff000000 ||
         (unsigned int)(rc->m_8 >> 32) != 0) {
@@ -146,7 +152,7 @@ __declspec(noinline) void Func0048BEB0(CRange34 *rc)
 }
 
 // 0x0048bed0
-__declspec(noinline) void Func0048BED0(CRange34 *rc, unsigned int value, unsigned int count)
+__declspec(noinline) static void Func0048BED0(unsigned int count, unsigned int value, CRange34 *rc)
 {
     do {
         count--;
@@ -162,7 +168,7 @@ __declspec(noinline) void Func0048BED0(CRange34 *rc, unsigned int value, unsigne
 }
 
 // 0x0048bf20
-__declspec(noinline) void Func0048BF20(CRange34 *rc, unsigned short *prob, unsigned int symbol)
+__declspec(noinline) static void Func0048BF20(CRange34 *rc, unsigned short *prob, unsigned int symbol)
 {
     unsigned int bound = (rc->m_0 >> 11) * *prob;
     if (!symbol) {
@@ -180,7 +186,7 @@ __declspec(noinline) void Func0048BF20(CRange34 *rc, unsigned short *prob, unsig
 }
 
 // 0x0048bf80
-void Func0048BF80(CRange34 *rc, unsigned short *probs, unsigned int symbol)
+static void Func0048BF80(unsigned int symbol, CRange34 *rc, unsigned short *probs)
 {
     unsigned int m = symbol | 0x100;
     do {
@@ -191,8 +197,8 @@ void Func0048BF80(CRange34 *rc, unsigned short *probs, unsigned int symbol)
 }
 
 // 0x0048bfc0
-void Func0048BFC0(CRange34 *rc, unsigned short *probs,
-                  unsigned int match, unsigned int symbol)
+static void Func0048BFC0(unsigned int symbol, CRange34 *rc,
+                         unsigned short *probs, unsigned int match)
 {
     unsigned int m = symbol | 0x100;
     unsigned int mask = 0x100;
@@ -244,8 +250,8 @@ unsigned int Func0048C070(unsigned int symbol, unsigned short *probs,
 }
 
 // 0x0048c0b0
-unsigned int Func0048C0B0(unsigned int symbol, unsigned int match,
-                          unsigned short *probs, unsigned int *prices)
+static unsigned int Func0048C0B0(unsigned int match, unsigned int symbol,
+                                 unsigned short *probs, unsigned int *prices)
 {
     unsigned int m = symbol | 0x100;
     unsigned int mask = 0x100;
@@ -265,8 +271,10 @@ unsigned int Func0048C0B0(unsigned int symbol, unsigned int match,
 }
 
 // 0x0048c110
-__declspec(noinline) void Func0048C110(CRange34 *rc, unsigned short *probs,
-                  unsigned int numBits, unsigned int value)
+__declspec(noinline) static void Func0048C110(unsigned int numBits,
+                                              CRange34 *rc,
+                                              unsigned short *probs,
+                                              unsigned int value)
 {
     unsigned int m = 1;
     while (numBits != 0) {
@@ -279,8 +287,9 @@ __declspec(noinline) void Func0048C110(CRange34 *rc, unsigned short *probs,
 }
 
 // 0x0048c150
-__declspec(noinline) void Func0048C150(CRange34 *rc, unsigned short *probs,
-                  int numBits, unsigned int value)
+__declspec(noinline) static void Func0048C150(int numBits, CRange34 *rc,
+                                              unsigned short *probs,
+                                              unsigned int value)
 {
     unsigned int m = 1;
     while (numBits > 0) {
@@ -308,7 +317,7 @@ __declspec(noinline) unsigned int Func0048C1A0(unsigned int value, unsigned int 
 }
 
 // 0x0048c1e0
-__declspec(noinline) unsigned int __fastcall Func0048C1E0(unsigned int value, unsigned int numBits,
+__declspec(noinline) static unsigned int Func0048C1E0(unsigned int value, unsigned int numBits,
                           unsigned short *probs, unsigned int *prices)
 {
     unsigned int m = 1;
@@ -325,31 +334,31 @@ __declspec(noinline) unsigned int __fastcall Func0048C1E0(unsigned int value, un
 }
 
 // 0x0048c270
-void Func0048C270(CRange34 *rc, unsigned short *probs,
-                  unsigned int symbol, unsigned int posState)
+static void Func0048C270(unsigned short *probs, CRange34 *rc,
+                         unsigned int symbol, unsigned int posState)
 {
     if (symbol < 8) {
         Func0048BF20(rc, probs, 0);
-        Func0048C110(rc, (unsigned short *)((char *)probs + 4 +
-                                            (posState << 4)),
-                     3, symbol);
+        Func0048C110(3, rc, (unsigned short *)((char *)probs + 4 +
+                                               (posState << 4)),
+                     symbol);
     } else {
         Func0048BF20(rc, probs, 1);
         if (symbol < 0x10) {
             Func0048BF20(rc, probs + 1, 0);
-            Func0048C110(rc, (unsigned short *)((char *)probs + 0x104 +
-                                                (posState << 4)),
-                         3, symbol - 8);
+            Func0048C110(3, rc, (unsigned short *)((char *)probs + 0x104 +
+                                                   (posState << 4)),
+                         symbol - 8);
         } else {
             Func0048BF20(rc, probs + 1, 1);
-            Func0048C110(rc, (unsigned short *)((char *)probs + 0x204),
-                         8, symbol - 0x10);
+            Func0048C110(8, rc, (unsigned short *)((char *)probs + 0x204),
+                         symbol - 0x10);
         }
     }
 }
 
 // 0x0048c320
-void Func0048C320(unsigned int *prices, unsigned short *probs,
+static void Func0048C320(unsigned int *prices, unsigned short *probs,
                   unsigned int posState, unsigned int num,
                   unsigned int *out)
 {
@@ -384,7 +393,7 @@ __declspec(noinline) void __fastcall Func0048C430(CLen34 *len, unsigned int inde
 }
 
 // 0x0048c470
-__declspec(noinline) void __fastcall Func0048C470(CLen34 *len, unsigned int num, unsigned int *prices)
+__declspec(noinline) static void Func0048C470(CLen34 *len, unsigned int num, unsigned int *prices)
 {
     unsigned int i;
     for (i = 0; i < num; i++) {
@@ -393,11 +402,12 @@ __declspec(noinline) void __fastcall Func0048C470(CLen34 *len, unsigned int num,
 }
 
 // 0x0048c490
-__declspec(noinline) void Func0048C490(CRange34 *rc, CLen34 *len, unsigned int symbol,
-                  unsigned int posState, unsigned int *prices,
-                  int check)
+__declspec(noinline) static void Func0048C490(unsigned int symbol,
+                                              unsigned int posState,
+                                              CLen34 *len, CRange34 *rc,
+                                              int check, unsigned int *prices)
 {
-    Func0048C270(rc, (unsigned short *)len, symbol, posState);
+    Func0048C270((unsigned short *)len, rc, symbol, posState);
     if (check) {
         if (--EU(len, 0x4808 + posState * 4) == 0) {
             Func0048C430(len, posState, prices);
@@ -416,7 +426,7 @@ struct CCountAlloc34 {
 };
 
 // 0x0048c4d0
-void Func0048C4D0(CCountAlloc34 *alloc, unsigned int size)
+static void Func0048C4D0(CCountAlloc34 *alloc, unsigned int size)
 {
     if (size) {
         alloc->m_30 += size;
@@ -461,8 +471,8 @@ unsigned int Func0048C4F0(CEnc34 *enc, unsigned int *outDist)
 }
 
 // 0x0048c570
-unsigned int Func0048C570(CEnc34 *enc, unsigned int posState,
-                          unsigned int len)
+static unsigned int Func0048C570(unsigned int posState, CEnc34 *enc,
+                                 unsigned int len)
 {
     unsigned int a = EW(enc, 0x325e8 + ((posState << 4) + len) * 2) >> 4;
     unsigned int b = EW(enc, 0x325a0 + posState * 2) >> 4;
@@ -470,8 +480,8 @@ unsigned int Func0048C570(CEnc34 *enc, unsigned int posState,
 }
 
 // 0x0048c5b0
-unsigned int Func0048C5B0(CEnc34 *enc, unsigned int state,
-                          unsigned int posState, unsigned int len)
+static unsigned int Func0048C5B0(unsigned int state, CEnc34 *enc,
+                                 unsigned int posState, unsigned int len)
 {
     if (state == 0) {
         unsigned int a =
@@ -499,7 +509,7 @@ unsigned int Func0048C5B0(CEnc34 *enc, unsigned int state,
 }
 
 // 0x0048c6a0 (optimum path move; elem stride 0x30 at enc+0x53c)
-void Func0048C6A0(CEnc34 *enc, unsigned int index, unsigned int *out)
+static void Func0048C6A0(unsigned int index, CEnc34 *enc, unsigned int *out)
 {
     unsigned int cur = index;
     unsigned int next = EU(enc, 0x54c + index * 0x30);
@@ -545,12 +555,11 @@ __declspec(noinline) void Func0048DC50(CEnc34 *enc, unsigned int posState)
                                            posState) * 2), 1);
     Func0048BF20(rc, EPROB(enc, 0x32588 + EU(enc, 0x44) * 2), 0);
     EU(enc, 0x44) = g_004BF16C[EU(enc, 0x44)];
-    Func0048C490(rc, (CLen34 *)EP(enc, 0x32a6c), 0, posState,
-                 (unsigned int *)EP(enc, 0x30d34),
-                 EI(enc, 0x64) == 0);
-    Func0048C110(rc, EPROB(enc, 0x32768), 6, 0x3f);
-    Func0048BED0(rc, 0x3ffffff, 0x1a);
-    Func0048C150(rc, EPROB(enc, 0x32a4c), 4, 0xf);
+    Func0048C490(0, posState, (CLen34 *)EP(enc, 0x32a6c), rc,
+                 EI(enc, 0x64) == 0, (unsigned int *)EP(enc, 0x30d34));
+    Func0048C110(6, rc, EPROB(enc, 0x32768), 0x3f);
+    Func0048BED0(0x1a, 0x3ffffff, rc);
+    Func0048C150(4, rc, EPROB(enc, 0x32a4c), 0xf);
 }
 
 extern void Helper0048DD00(CEnc34 *enc);
@@ -610,7 +619,7 @@ void Func0048E040(CEnc34 *enc, CAlloc34 *alloc)
 {
     Helper0048AA90(EP(enc, 0xd0), alloc);
     Helper0048E010(enc, alloc);
-    Func0048BD80((CRange34 *)EP(enc, 0x98), alloc);
+    Func0048BD80(alloc, (CRange34 *)EP(enc, 0x98));
 }
 
 extern int Helper0048AAD0(void *mf, unsigned int a, unsigned int b,
@@ -618,11 +627,11 @@ extern int Helper0048AAD0(void *mf, unsigned int a, unsigned int b,
 extern void Helper0048B9E0(void *p, void **table);
 
 // 0x0048e660
-int Func0048E660(CEnc34 *enc, CAlloc34 *alloc, unsigned int size,
+static int Func0048E660(CEnc34 *enc, CAlloc34 *alloc, unsigned int size,
                  unsigned int a4)
 {
     unsigned int dict = EU(enc, 0x48) + EU(enc, 0x4c);
-    if (!Func0048BD50((CRange34 *)EP(enc, 0x98), alloc)) {
+    if (!Func0048BD50(alloc, (CRange34 *)EP(enc, 0x98))) {
         return 2;
     }
     if (!EI(enc, 0x60) || !EI(enc, 0x3bafc) ||
@@ -712,7 +721,7 @@ __declspec(noinline) int __fastcall Func0048E900(CEnc34 *enc, unsigned int size,
 }
 
 // 0x0048e9a0
-__declspec(noinline) void __fastcall Func0048E9A0(CEnc34 *enc, unsigned int a, unsigned int b)
+__declspec(noinline) static void Func0048E9A0(CEnc34 *enc, unsigned int a, unsigned int b)
 {
     EB(enc, 0xef) = 1;
     EU(enc, 0x104) = a;
@@ -911,4 +920,35 @@ void Func00491132(void *p)
 {
     Helper004A1368(p);
     Helper004A2300(0, 0);
+}
+
+// Anchor: keeps the static register-arg functions emitted.
+extern "C" int anchor34(void *p)
+{
+    CRange34 *rc = (CRange34 *)p;
+    CEnc34 *enc = (CEnc34 *)p;
+    unsigned int u = 0;
+    return (Func0048BD40(rc), 0) +
+           Func0048BD50((CAlloc34 *)p, rc) +
+           (Func0048BD80((CAlloc34 *)p, rc), 0) +
+           (Func0048BDA0(rc), 0) +
+           (Func0048BE10(rc), 0) +
+           (Func0048BED0(1, 1, rc), 0) +
+           (Func0048BF20(rc, (unsigned short *)p, 0), 0) +
+           (Func0048BF80(0, rc, (unsigned short *)p), 0) +
+           (Func0048BFC0(0, rc, (unsigned short *)p, 0), 0) +
+           (int)Func0048C0B0(0, 0, (unsigned short *)p, &u) +
+           (Func0048C110(1, rc, (unsigned short *)p, 0), 0) +
+           (Func0048C150(1, rc, (unsigned short *)p, 0), 0) +
+           (int)Func0048C1E0(0, 1, (unsigned short *)p, &u) +
+           (Func0048C270((unsigned short *)p, rc, 0, 0), 0) +
+           (Func0048C320(&u, (unsigned short *)p, 0, 0, &u), 0) +
+           (Func0048C470((CLen34 *)p, 0, &u), 0) +
+           (Func0048C490(0, 0, (CLen34 *)p, rc, 0, &u), 0) +
+           (Func0048C4D0((CCountAlloc34 *)p, 0), 0) +
+           (int)Func0048C570(0, enc, 0) +
+           (int)Func0048C5B0(0, enc, 0, 0) +
+           (Func0048C6A0(0, enc, &u), 0) +
+           Func0048E660(enc, (CAlloc34 *)p, 0, 0) +
+           (Func0048E9A0(enc, 0, 0), 0);
 }

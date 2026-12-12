@@ -18,8 +18,9 @@
 void *operator new(unsigned int size);
 
 extern void *Helper0041C720(void);
-extern void __fastcall Helper00414E50(int a, int b, void *p);
-extern int Helper0043A5F0(int a, int b, int c, int d, int e);
+static void Helper00414E50(int a, int b, int dummy, void *p);
+static int Helper0043A5F0(int a, int b, int dummy, int c, int d,
+                           int e);
 extern void Helper0040A300(void);
 extern void Helper00427040(void *p);
 extern int Helper0042E420(void *p, double v);
@@ -35,18 +36,18 @@ extern void *Helper0041FFB0(void *p);
 extern double Helper0041FF90(void *p);
 extern void *Helper0040DDA0(void *p);
 extern void __fastcall Helper00434410(void *obj);
-extern int __fastcall Helper0042FC30(void *obj);
+static int Helper0042FC30(void *obj);
 extern void *Helper00423080(void *obj);
 extern void Helper004308D0(void);
 extern void Helper0040F440(void *p);
 extern void Helper004340A0(void);
-extern int __fastcall Helper0040D5C0(void *p);
+static int Helper0040D5C0(void *p);
 extern void Helper00426F60(void);
-extern int __fastcall Helper00418B70(void *obj);
+static int Helper00418B70(void *obj);
 extern int Helper0041D7C0(int v);
 extern void Helper0040D330(void *p, void *q);
 extern void Helper00407E90(void *p);
-extern int Helper004300F0(void *a, int b);
+static int Helper004300F0(void *a, int *arr, int val, int b);
 extern void *Helper004154A0(void *p, int v);
 extern void Helper0042E950(void *p, double v);
 extern void Helper0042EA10(void *p);
@@ -56,17 +57,17 @@ extern int Helper0042FCB0_2(void *a, void *b);
 extern int Helper0042FCB0(void *a, void *b, int c, void *d);
 extern void Helper0042E970(void *p, const char *s, int v);
 extern void Helper0040DDD0(void *p, int a, int b);
-extern int Helper00410230(int a, int b);
+static int Helper00410230(int a, int b, int val, int c);
 extern void Helper0044AA60(int a, void *list, int b, int c, int d, int e);
 extern void Helper00407E50(void *p);
 extern int Helper0040EF20(char *s);
 extern int __stdcall Helper004251B0(int v);
 extern int __fastcall Helper004340C0(int v, void *obj);
-extern int __fastcall Helper00411540(int v);
+static int Helper00411540(int v);
 extern void Helper0040D360(void *p, int a, int b);
-extern void *__fastcall Helper00416430(int a, void *b);
+static void *Helper00416430(int a, int dummy, void *b);
 extern void *__fastcall Helper0042FD10(void *obj, void *idx);
-extern int __fastcall Helper004308F0(void *obj, int a);
+static int Helper004308F0(void *obj, void *dummy, void *b, int a);
 extern void Helper00408130(void *a, void *b);
 extern void *Helper0041FF70(void *p);
 extern void *__fastcall Helper0042F250(void *obj, __int64 v);
@@ -79,14 +80,14 @@ void Func00420910(int a)
 {
     void *p = Helper0041C720();
     if (p)
-        Helper00414E50(100, a, p);
+        Helper00414E50(a, 100, a, p);
 }
 #pragma optimize("", on)
 
 // 0x0043a910
 int Func0043A910(int a, int b)
 {
-    return Helper0043A5F0(6, a, a, b, 0);
+    return Helper0043A5F0(6, a, b, a, b, 0);
 }
 
 // 0x00427080
@@ -246,16 +247,15 @@ int Func00434600(CUnk00434600 *obj, int a, void *idx)
 
 // 0x00432960
 struct CUnk00432960 {
-    int Wrap(int a);
     void Method0041DB50(void *q, void *self);
 };
 
-int CUnk00432960::Wrap(int a)
+static int Func00432960(CUnk00432960 *p, void *db, int dummy, void *a)
 {
-    int r = Helper0042FC30(this);
+    int r = Helper0042FC30(p);
     if (r)
-        Method0041DB50(Helper00423080(this), this);
-    (void)a;
+        ((CUnk00432960 *)a)->Method0041DB50(Helper00423080(db), db);
+    (void)dummy;
     return r;
 }
 
@@ -348,25 +348,17 @@ struct CUnk0042E910 {
     char *m_28;
     char _pad2[0x30 - 0x2c];
     unsigned short m_30;
-    __declspec(noinline) int Wrap(int a, int b, int c, int d);
 };
 
-__declspec(noinline) int CUnk0042E910::Wrap(int a, int b, int c,
-                                            int d)
+static int Func0042E910(int dummy, CUnk0042E910 *self, int dummy2,
+                        int a, int b, int c, int d)
 {
-    if (m_0->m_1e)
+    if (self->m_0->m_1e)
         return 7;
-    char *p = m_28 + (m_30 * b + a) * 40;
-    (void)d;
+    char *p = self->m_28 + (self->m_30 * b + a) * 40;
+    (void)dummy;
+    (void)dummy2;
     return Helper0042E460(c, (int)p, -1, 1);
-}
-
-int (CUnk0042E910::*g_ref0042E910)(int, int, int, int) =
-    &CUnk0042E910::Wrap;
-
-int Func0042E910Ref(CUnk0042E910 *p, int a, int b, int c, int d)
-{
-    return p->Wrap(a, b, c, d);
 }
 
 // 0x0042ff40 / 0x0042fe70 / 0x0042fec0
@@ -459,8 +451,11 @@ int Func00431D50(void *a, CUnk00431D50 *node, int idx)
         if (r)
             return r;
     }
-    if (idx < node->m_0->m_0)
-        r = Helper004300F0(a, node->m_0->m_c[idx * 5]);
+    if (idx < node->m_0->m_0) {
+        int *arr = node->m_0->m_c;
+        int val = arr[idx * 5];
+        r = Helper004300F0(a, arr, val, val);
+    }
     return r;
 }
 
@@ -537,7 +532,7 @@ void Func0044AB00(int a, CUnk0044AB00 *list, int b, int c, int d, int e,
 {
     for (; list; list = list->m_20) {
         if (list->m_8 == b && list->m_9 == d &&
-            ((CCls00410230 *)c)->Method00410230(list->m_10))
+            Helper00410230(c, list->m_9, list->m_10, list->m_10))
             Helper0044AA60(a, list, e, f, g, h);
     }
 }
@@ -637,10 +632,10 @@ void Func00435C10(CUnk00435C10 *p, int a)
         return;
     void *m0 = p->m_0;
     int idx = sub->m_c - 1;
-    void *obj = Helper00416430(a, m0);
+    void *obj = Helper00416430(a, a, m0);
     if (!obj)
         return;
-    if (!Helper004308F0(obj, a)) {
+    if (!Helper004308F0(obj, obj, m0, a)) {
         Helper00408130(m0, obj);
         return;
     }
@@ -791,4 +786,10 @@ CUnk0044EA80::CUnk0044EA80()
         void *p = operator new(0x40);
         Add(&p);
     }
+}
+
+// Anchor: keep converted static functions emitted.
+int AnchorSmallfuncs18(CUnk00432960 *p, CUnk0042E910 *q)
+{
+    return Func00432960(p, q, 0, p) + Func0042E910(0, q, 0, 0, 0, 0, 0);
 }

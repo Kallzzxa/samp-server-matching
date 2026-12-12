@@ -831,9 +831,8 @@ void CUnk00486480::Wrap(unsigned char a, int b, int c, int d)
 {
     CBit00486480 bs;
     int x;
-    CByte00486480 byte;
-    byte.m_0 = a;
-    bs.Write((char *)&byte, 8, 1);
+    *(unsigned char *)&x = a;
+    bs.Write((char *)&x, 8, 1);
     x = b;
     bs.Write((char *)&x, 32, 1);
     x = c;
@@ -876,20 +875,24 @@ struct CUnk004880F0 {
 
 int CUnk004880F0::Wrap()
 {
-    char buf[0x1000];
+    struct {
+        int l1;
+        int l2;
+        int pad;
+        char buf[0x1000];
+    } v;
     int n;
-    int l2;
-    int l1 = 5;
+    v.l1 = 5;
     if (m_4->m_c & 0x10) {
         Helper004880F0_0049FC48(m_4);
         m_4 = 0;
         return -1;
     }
-    n = (int)Helper004880F0_0049FF46(buf, 1, 0x1000, m_4);
+    n = (int)Helper004880F0_0049FF46(v.buf, 1, 0x1000, m_4);
     m_1b = n;
     m_17 = 0x1000;
-    char *err = Helper004880F0_0048ECC0(&m_20, &m_17, buf, n, &l2, &l1,
-                                        1, 0x10000, 3, 0, 2, 0x20, 1);
+    char *err = Helper004880F0_0048ECC0(&m_20, &m_17, v.buf, n, &v.l2,
+                                        &v.l1, 1, 0x10000, 3, 0, 2, 0x20, 1);
     if (err)
         Helper004880F0_00491FA0(g_sz004880F0_004BEF88, err);
     m_8 = 1;
@@ -1164,18 +1167,19 @@ void CUnk0048A230::Wrap(int a1, int model)
                            g_table0048A230[idx];
         if (*p && *p - 1 == idx) {
             CBit0048A230 bs;
-            int x = m_64;
+            unsigned short w = m_64;
+            int x = w;
             bs.Method0044DF40((char *)&x, 16, 1);
             x = model;
             bs.Method0044DF40((char *)&x, 16, 1);
-            g_pNetGame0048A230->Send00493B20(g_sz0048A230, &bs, m_64,
+            g_pNetGame0048A230->Send00493B20(g_sz0048A230, &bs, w,
                                              a1, 2);
             *p = 0;
         }
     }
 }
 
-// ---- 0x0048a7c0 (orig: esi=s, eax=alloc; __fastcall stand-in) ----
+// ---- 0x0048a7c0 (orig: eax=alloc, esi=s; static register-arg) ----
 struct CAlloc0048A7C0 {
     void *(*m_alloc)(void *p, unsigned int size);
     void (*m_free)(void *p, void *buf);
@@ -1186,7 +1190,8 @@ struct CUnk0048A7C0 {
     char _pad2[0x34 - 0x20];
     void *m_34;
 };
-void __fastcall Func0048A7C0(CAlloc0048A7C0 *alloc, CUnk0048A7C0 *s)
+static __declspec(noinline) void Func0048A7C0(CAlloc0048A7C0 *alloc,
+                                               CUnk0048A7C0 *s)
 {
     if (!s->m_1f) {
         alloc->m_free(alloc, s->m_34);
@@ -1194,9 +1199,7 @@ void __fastcall Func0048A7C0(CAlloc0048A7C0 *alloc, CUnk0048A7C0 *s)
     }
 }
 
-// ---- 0x0048a7e0 (orig: eax=s, ebx=alloc, ecx=size;
-//      __fastcall stand-in: ecx=size, edx=s, alloc on stack) ----
-extern void __fastcall Helper0048A7C0(void *alloc, void *s);
+// ---- 0x0048a7e0 (orig: eax=s, ecx=size, ebx=alloc; static) ----
 struct CAlloc0048A7E0 {
     void *(*m_alloc)(void *p, unsigned int size);
     void (*m_free)(void *p, void *buf);
@@ -1211,8 +1214,9 @@ struct CUnk0048A7E0 {
     unsigned int m_40;
     unsigned int m_44;
 };
-int __fastcall Func0048A7E0(unsigned int size, CUnk0048A7E0 *s,
-                            CAlloc0048A7E0 *alloc)
+static __declspec(noinline) int Func0048A7E0(CUnk0048A7E0 *s,
+                                              unsigned int size,
+                                              CAlloc0048A7E0 *alloc)
 {
     unsigned int total = s->m_44 + s->m_40 + size;
     if (s->m_1f) {
@@ -1220,7 +1224,7 @@ int __fastcall Func0048A7E0(unsigned int size, CUnk0048A7E0 *s,
         return 1;
     }
     if (!s->m_34 || s->m_3c != total) {
-        Helper0048A7C0(alloc, s);
+        Func0048A7C0((CAlloc0048A7C0 *)alloc, (CUnk0048A7C0 *)s);
         s->m_3c = total;
         s->m_34 = alloc->m_alloc(alloc, total);
     }
@@ -1303,7 +1307,7 @@ struct CUnk0048A970 {
 };
 extern bool Helper0048A950(CUnk0048A970 *s);
 extern void Helper0048A920(CUnk0048A970 *s);
-void Func0048A970(CUnk0048A970 *s)
+static __declspec(noinline) void Func0048A970(CUnk0048A970 *s)
 {
     if (Helper0048A950(s)) {
         Helper0048A920(s);
@@ -1311,7 +1315,7 @@ void Func0048A970(CUnk0048A970 *s)
     s->Wrap();
 }
 
-// ---- 0x0048a990 (orig: eax=s; member stand-in, this in ecx) ----
+// ---- 0x0048a990 (orig: eax=s; static register-arg) ----
 struct CUnk0048A990 {
     char _pad[0x1d];
     unsigned char m_1d;
@@ -1320,14 +1324,13 @@ struct CUnk0048A990 {
     int m_30;
     char _pad3[0x48 - 0x34];
     int m_48;
-    void SetDefaults();
 };
-void CUnk0048A990::SetDefaults()
+static __declspec(noinline) void Func0048A990(CUnk0048A990 *s)
 {
-    m_30 = 0x20;
-    m_1d = 1;
-    m_48 = 4;
-    m_1e = 0;
+    s->m_30 = 0x20;
+    s->m_1d = 1;
+    s->m_48 = 4;
+    s->m_1e = 0;
 }
 
 // ---- 0x0048a9b0 (cdecl, plain ret; CRC32 table init at +0x60) ----
@@ -1340,14 +1343,13 @@ struct CUnk0048A9B0 {
     void *m_34;
     char _pad4[0x60 - 0x38];
     unsigned int m_60[256];
-    void SetDefaults();
 };
 void Func0048A9B0(CUnk0048A9B0 *s)
 {
     s->m_34 = 0;
     s->m_1f = 0;
     s->m_24 = 0;
-    s->SetDefaults();
+    Func0048A990((CUnk0048A990 *)s);
     unsigned int *p = s->m_60;
     for (unsigned int i = 0; i < 0x100; i++) {
         unsigned int c = i;
@@ -1358,7 +1360,7 @@ void Func0048A9B0(CUnk0048A9B0 *s)
     }
 }
 
-// ---- 0x0048aa70 (orig: esi=s, eax=alloc; __fastcall stand-in) ----
+// ---- 0x0048aa70 (orig: eax=alloc, esi=s; static register-arg) ----
 struct CAlloc0048AA70 {
     void *(*m_alloc)(void *p, unsigned int size);
     void (*m_free)(void *p, void *buf);
@@ -1367,20 +1369,20 @@ struct CUnk0048AA70 {
     char _pad[0x24];
     void *m_24;
 };
-void __fastcall Func0048AA70(CAlloc0048AA70 *alloc, CUnk0048AA70 *s)
+static __declspec(noinline) void Func0048AA70(CAlloc0048AA70 *alloc,
+                                               CUnk0048AA70 *s)
 {
     alloc->m_free(alloc, s->m_24);
     s->m_24 = 0;
 }
 
-// ---- 0x0048aa90 (cdecl; orig helpers take esi=s, eax=alloc) ----
-extern void __fastcall Helper0048AA70(void *alloc, void *s);
+// ---- 0x0048aa90 (cdecl; callees take eax=alloc, esi=s) ----
 struct CUnk0048AA90;
 struct CAlloc0048AA90;
 void Func0048AA90(CUnk0048AA90 *s, CAlloc0048AA90 *alloc)
 {
-    Helper0048AA70(alloc, s);
-    Helper0048A7C0(alloc, s);
+    Func0048AA70((CAlloc0048AA70 *)alloc, (CUnk0048AA70 *)s);
+    Func0048A7C0((CAlloc0048A7C0 *)alloc, (CUnk0048A7C0 *)s);
 }
 
 // ---- 0x0048ac50 (eax = p in orig; plain ret) ----
@@ -1398,7 +1400,7 @@ struct CUnk0048AC50 {
     unsigned int m_44;
 };
 
-__declspec(noinline) void Func0048AC50(CUnk0048AC50 *p)
+static __declspec(noinline) void Func0048AC50(CUnk0048AC50 *p)
 {
     unsigned int limit = 0xffffffffu - p->m_4;
     unsigned int d = p->m_18 - p->m_14;
@@ -1441,7 +1443,7 @@ struct CUnk0048ACA0 {
     unsigned int m_5c;
 };
 
-extern void Helper0048ACA0_0048A870(CUnk0048ACA0 *p); // esi = p in orig
+static void Helper0048ACA0_0048A870(CUnk0048ACA0 *p); // esi = p in orig
 
 __declspec(noinline) void Func0048ACA0(CUnk0048ACA0 *p, int flag)
 {
@@ -1492,12 +1494,13 @@ struct CUnk0048AD70 {
     unsigned int m_44;
 };
 
-extern void Helper0048AD70_0048A970(CUnk0048AD70 *p); // eax = p in orig
+static void Helper0048AD70_0048A970(CUnk0048AD70 *p); // eax = p in orig
+static void Helper0048AD40(CUnk0048AD70 *p);           // esi = p in orig
 
-__declspec(noinline) void Func0048AD70(CUnk0048AD70 *p)
+static __declspec(noinline) void Func0048AD70(CUnk0048AD70 *p)
 {
     if (p->m_4 == 0xffffffffu) {
-        Func0048AD40((CUnk0048AD40 *)p);
+        Helper0048AD40(p);
     }
     if (!p->m_1c && p->m_c - p->m_4 == p->m_44) {
         Helper0048AD70_0048A970(p);
@@ -1509,7 +1512,7 @@ __declspec(noinline) void Func0048AD70(CUnk0048AD70 *p)
 }
 
 // ---- 0x0048adc0 (eax = bestLen in orig, 9 stack args; plain ret) ----
-__declspec(noinline) unsigned int *Func0048ADC0(
+static __declspec(noinline) unsigned int *Func0048ADC0(
     unsigned int best, unsigned int maxLen, unsigned int oldPos,
     unsigned int pos, unsigned char *data, unsigned int *son,
     unsigned int cyclicPos, unsigned int cyclicSize, unsigned int steps,
@@ -1567,7 +1570,7 @@ struct CUnk0048B160 {
     unsigned int m_14;
 };
 
-__declspec(noinline) void Func0048B160(CUnk0048B160 *p)
+static __declspec(noinline) void Func0048B160(CUnk0048B160 *p)
 {
     p->m_14++;
     p->m_0++;
@@ -1592,8 +1595,8 @@ struct CUnk0048B180 {
     unsigned int m_30;
 };
 
-extern void __fastcall Helper0048B160(void *p); // eax = p in orig
-extern void __fastcall Helper0048AD70(void *p); // eax = p in orig
+static void Helper0048B160(void *p); // eax = p in orig
+static void Helper0048AD70(void *p); // eax = p in orig
 extern unsigned int *Helper0048B180_0048AEB0(
     unsigned int avail, unsigned int oldPos, unsigned int pos,
     unsigned char *data, unsigned int *son, unsigned int cyclicPos,
@@ -1834,4 +1837,20 @@ __declspec(noinline) int Func0048BC40(CUnk0048BC40 *p, CProps0048BC40 *props)
     p->m_100 = copy.m_2c;
     p->m_68 = copy.m_30;
     return 0;
+}
+
+// Anchor: reference every converted static register-arg function so
+// VC7.1 emits its COMDAT copy for match_check.
+void AnchorSmallfuncs33B10F3(void *p, void *q)
+{
+    Func0048A7C0((CAlloc0048A7C0 *)p, (CUnk0048A7C0 *)q);
+    Func0048A7E0((CUnk0048A7E0 *)p, 0, (CAlloc0048A7E0 *)q);
+    Func0048A970((CUnk0048A970 *)p);
+    Func0048A990((CUnk0048A990 *)p);
+    Func0048AA70((CAlloc0048AA70 *)p, (CUnk0048AA70 *)q);
+    Func0048AC50((CUnk0048AC50 *)p);
+    Func0048AD70((CUnk0048AD70 *)p);
+    Func0048ADC0(0, 0, 0, 0, (unsigned char *)p, (unsigned int *)q, 0, 0,
+                 0, (unsigned int *)q);
+    Func0048B160((CUnk0048B160 *)p);
 }

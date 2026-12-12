@@ -25,7 +25,7 @@
 #pragma intrinsic(memset)
 #pragma intrinsic(strlen)
 
-extern "C" double sqrt(double x);
+float sqrt(float x);
 extern double Helper43a004A24BC(double x, double y); // copysign
 extern char *Helper43a004A1970(char *dst, const char *src,
                                unsigned int n); // strncpy
@@ -51,15 +51,16 @@ extern unsigned int g_004BF16C43a[];
 extern unsigned int g_004BF19C43a[];
 extern unsigned int g_004BF1CC43a[];
 
-// LZMA helpers (register arguments in orig; plain cdecl here)
-extern unsigned int Helper43a0048BDA0(void *rc);
+// LZMA helpers (register arguments in orig; eax/ecx ones
+// declared static, the rest plain cdecl here)
+static unsigned int Helper43a0048BDA0(void *rc); // eax=rc
 extern unsigned int Helper43a0048C230(void *lenEnc);
 extern unsigned int Helper43a0048C1E0(void *probs, void *rc);
 extern unsigned int Helper43a0048C1A0(unsigned int bits,
                                       unsigned int sym, void *rc);
 extern unsigned int Helper43a0048C4F0(CEnc43a *enc,
                                       unsigned int *out);
-extern void Helper43a0048C4D0(CEnc43a *enc, unsigned int len);
+static void Helper43a0048C4D0(CEnc43a *enc, unsigned int len); // eax,ecx
 extern void Helper43a0048BF20(void *rc, void *prob, int bit);
 extern void Helper43a0048BF80(void *rc, unsigned int sym);
 extern void Helper43a0048BFC0(void *rc, unsigned int probs,
@@ -529,14 +530,14 @@ void Func0048EE60(float m00, float m01, float m02,
                   float *outW, float *outX, float *outY,
                   float *outZ)
 {
-    double w = sqrt(m00 + m11 + m22 + 1.0f > 0.0f
-                        ? m00 + m11 + m22 + 1.0f : 0.0f) * 0.5f;
-    double x = sqrt(1.0f + m00 - m11 - m22 > 0.0f
-                        ? 1.0f + m00 - m11 - m22 : 0.0f) * 0.5f;
-    double y = sqrt(1.0f - m00 + m11 - m22 > 0.0f
-                        ? 1.0f - m00 + m11 - m22 : 0.0f) * 0.5f;
-    double z = sqrt(1.0f - m00 - m11 + m22 > 0.0f
-                        ? 1.0f - m00 - m11 + m22 : 0.0f) * 0.5f;
+    double w = sqrt(m00 + m11 + m22 + 1.0f < 0.0f
+                        ? 0.0f : m00 + m11 + m22 + 1.0f) * 0.5f;
+    double x = sqrt(1.0f + m00 - m11 - m22 < 0.0f
+                        ? 0.0f : 1.0f + m00 - m11 - m22) * 0.5f;
+    double y = sqrt(1.0f - m00 + m11 - m22 < 0.0f
+                        ? 0.0f : 1.0f - m00 + m11 - m22) * 0.5f;
+    double z = sqrt(1.0f - m00 - m11 + m22 < 0.0f
+                        ? 0.0f : 1.0f - m00 - m11 + m22) * 0.5f;
     double cx;
     double cy;
     double cz;
@@ -1683,6 +1684,12 @@ struct CPlayerPool43c {
     ~CPlayerPool43c();                                    // 0x00466b60
     int Method00463DA0(unsigned short id);
     void Method00465F60();
+    CPlayer43c *Get(unsigned short id)
+    {
+        if (id >= 1000)
+            return 0;
+        return m_25d84[id];
+    }
 };
 
 struct CVehiclePool43c {
@@ -2332,8 +2339,7 @@ void CUnk00494DC0::Wrap(CPacket43c *packet)
 {
     unsigned char a;
     char buf[0x44];
-    CPlayer43c *player =
-        packet->m_0 < 1000 ? m_8->m_25d84[packet->m_0] : 0;
+    CPlayer43c *player = m_8->Get(packet->m_0);
     CBit43c bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
@@ -2368,8 +2374,7 @@ void CUnk00494FD0::Wrap(CPacket43c *packet)
 {
     unsigned char a;
     char buf[0x40];
-    CPlayer43c *player =
-        packet->m_0 < 1000 ? m_8->m_25d84[packet->m_0] : 0;
+    CPlayer43c *player = m_8->Get(packet->m_0);
     CBit43c bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
@@ -2536,6 +2541,12 @@ struct CPlayerPool43d {
     int Method00463DA0(unsigned short id);
     char *Method00465C30(int id);
     void Method00466880(int id);
+    CPlayer43d *Get(unsigned short id)
+    {
+        if (id >= 1000)
+            return 0;
+        return m_25d84[id];
+    }
 };
 
 struct CVehiclePool43d {
@@ -2682,8 +2693,7 @@ void CUnk00495140::Wrap(CPacket43d *packet)
 {
     unsigned char a;
     char buf[24];
-    CPlayer43d *player =
-        packet->m_0 < 1000 ? m_8->m_25d84[packet->m_0] : 0;
+    CPlayer43d *player = m_8->Get(packet->m_0);
     CBit43d bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
@@ -2818,8 +2828,7 @@ void CUnk004956D0::Wrap(CPacket43d *packet)
         return;
     }
     unsigned char a;
-    CPlayer43d *player =
-        packet->m_0 < 1000 ? m_8->m_25d84[packet->m_0] : 0;
+    CPlayer43d *player = m_8->Get(packet->m_0);
     char buf[0x28];
     CBit43d bs(packet->m_10, packet->m_8, 0);
     if (player) {
@@ -3118,6 +3127,12 @@ struct CUnk00496CE0 {
     char _pad[0x105];
     CElem43d **m_105;
     int m_109;
+    CElem43d *Get(unsigned int i)
+    {
+        if (i >= (unsigned int)m_109)
+            return 0;
+        return m_105[i];
+    }
     void Wrap(int id);
 };
 #pragma pack(pop)
@@ -3129,8 +3144,7 @@ void CUnk00496CE0::Wrap(int id)
     CBit43d bs;
     if (m_109) {
         for (int i = 0; i != m_109; i++) {
-            CElem43d *elem =
-                (unsigned int)i < (unsigned int)m_109 ? m_105[i] : 0;
+            CElem43d *elem = Get(i);
             x = i;
             bs.Write((char *)&x, 32, 1);
             x = m_109;

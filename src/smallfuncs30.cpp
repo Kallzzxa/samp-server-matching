@@ -1,12 +1,14 @@
 // Decompiled samp-server functions, batch 9 worker 30.
 // Class names are placeholders encoding the function address.
-// NOTE: the 0x40xxxx leaf getters/thunks take `this` in EAX in the
-// original (LTCG register argument); they are written as ordinary
-// member functions (this in ECX), which is the closest plain C++
-// form and differs only in the register encoding.  Several other
-// functions below likewise take register arguments and/or contain
-// switch jump tables that sit outside the original function size;
-// those are flagged in the batch report.
+// NOTE (batch 10): VC7.1 /O2 static free functions use a register
+// convention (arg1=EAX, arg2=ECX, arg3=EDX, rest stack, plain RET),
+// proven by the CI probe.  Functions whose original takes its
+// first argument in EAX are therefore written as static free
+// functions below (parameter order follows the register order);
+// anchor30 at the end keeps them emitted.  Remaining mismatches
+// contain switch jump tables outside the original function size
+// or register assignments (ECX/DL, EBX) this convention cannot
+// reproduce.
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memset)
@@ -20,125 +22,113 @@ extern void Helper004A1368(void *p);         // operator delete
 struct CUnk0040B930 {
     char _pad[0xc];
     unsigned char m_c;
-    unsigned char Get();
 };
-unsigned char CUnk0040B930::Get() { return m_c; }
+static unsigned char Get0040B930(CUnk0040B930 *p) { return p->m_c; }
 
 struct CUnk0040B960 {
     char _pad[0xd];
     unsigned char m_d;
-    int Get();
 };
-int CUnk0040B960::Get() { return m_d; }
+static int Get0040B960(CUnk0040B960 *p) { return p->m_d; }
 
 struct CUnk0040B990 {
     char _pad[0x8];
     unsigned char m_8;
-    int Get();
 };
-int CUnk0040B990::Get() { return m_8; }
+static int Get0040B990(CUnk0040B990 *p) { return p->m_8; }
 
 struct CUnk0040B9A0 {
     int m_0;
-    int Get();
 };
-int CUnk0040B9A0::Get() { return m_0; }
+static int Get0040B9A0(CUnk0040B9A0 *p) { return p->m_0; }
 
 struct CUnk0040B9B0 {
     char _pad[0x4];
     int m_4;
-    int Get();
 };
-int CUnk0040B9B0::Get() { return m_4; }
+static int Get0040B9B0(CUnk0040B9B0 *p) { return p->m_4; }
 
 struct CUnk0040B9E0 {
     char _pad[0x5];
     unsigned char m_5;
-    int Get();
 };
-int CUnk0040B9E0::Get() { return m_5; }
+static int Get0040B9E0(CUnk0040B9E0 *p) { return p->m_5; }
 
 struct CSub0040BDD0 {
-    int Method00407BF0();
+    char _pad[4];
 };
+static int Func00407BF0(CSub0040BDD0 *p);
 struct CUnk0040BDD0 {
     char _pad[0x4];
     CSub0040BDD0 *m_4;
-    int Wrap();
 };
-int CUnk0040BDD0::Wrap() { return m_4->Method00407BF0(); }
+static int Wrap0040BDD0(CUnk0040BDD0 *p) { return Func00407BF0(p->m_4); }
 
 struct CSub0040C370 {
-    int Method0040C340();
+    char _pad[4];
 };
+static int Func0040C340(CSub0040C370 *p);
 struct CUnk0040C370 {
     CSub0040C370 *m_0;
-    int Wrap();
 };
-int CUnk0040C370::Wrap() { return m_0->Method0040C340(); }
+static int Wrap0040C370(CUnk0040C370 *p) { return Func0040C340(p->m_0); }
 
 struct CUnk0040CA90 {
     char _pad[0x28];
     int m_28;
-    int Get();
 };
-__declspec(noinline) int CUnk0040CA90::Get() { return m_28; }
+__declspec(noinline) static int Get0040CA90(CUnk0040CA90 *p)
+{
+    return p->m_28;
+}
 
 struct CUnk0040CAA0 {
     char _pad[0x4];
     CUnk0040CA90 *m_4;
-    int Wrap();
 };
-int CUnk0040CAA0::Wrap() { return m_4->Get(); }
+static int Wrap0040CAA0(CUnk0040CAA0 *p) { return Get0040CA90(p->m_4); }
 
 struct CUnk0040D0C0 {
     char _pad[0x54];
     unsigned char m_54;
-    void Set();
 };
-void CUnk0040D0C0::Set() { m_54 = 1; }
+static void Set0040D0C0(CUnk0040D0C0 *p) { p->m_54 = 1; }
 
 struct CUnk0040D500 {
     char _pad[0x63];
     unsigned char m_63;
-    void Set();
 };
-void CUnk0040D500::Set() { m_63 = 1; }
+static void Set0040D500(CUnk0040D500 *p) { p->m_63 = 1; }
 
 struct CUnk0040D5C0 {
     char _pad[0xc];
     int m_c;
-    int Get();
 };
-int CUnk0040D5C0::Get() { return m_c; }
+static int Get0040D5C0(CUnk0040D5C0 *p) { return p->m_c; }
 
 struct CUnk0040DCC0 {
     char _pad[0x61];
     unsigned char m_61;
-    void Set();
 };
-void CUnk0040DCC0::Set() { m_61 = 1; }
+static void Set0040DCC0(CUnk0040DCC0 *p) { p->m_61 = 1; }
 
 struct CUnk0040EA90 {
     char _pad[0x54];
     int m_54;
-    void Inc();
 };
-void CUnk0040EA90::Inc() { m_54++; }
+static void Inc0040EA90(CUnk0040EA90 *p) { p->m_54++; }
 
 struct CUnk0040F4A0 {
     char _pad[0x38];
     int m_38;
-    int Get();
 };
-int CUnk0040F4A0::Get() { return m_38; }
+static int Get0040F4A0(CUnk0040F4A0 *p) { return p->m_38; }
 
 struct CUnk004103A0 {
     char _pad[0xc];
     int m_c;
-    void Inc();
 };
-void CUnk004103A0::Inc() { m_c++; }
+static void Inc004103A0(CUnk004103A0 *p) { p->m_c++; }
 
 // ---- 0x0040e7c0: expr-node predicate (ecx=node, dl=char; jump table) ----
 struct CUnk0040E7C0 {
@@ -190,7 +180,7 @@ extern char g_004B6AFC[];
 extern char g_004B6B04[];
 extern char g_004B6B10[];
 
-void *Func0040FBE0(unsigned char c)
+static void *Func0040FBE0(unsigned char c)
 {
     switch (c) {
     case 6:
@@ -206,7 +196,7 @@ void *Func0040FBE0(unsigned char c)
     }
 }
 
-// ---- 0x00414fb0: ecx/esi=a, edx/edi=b, eax=op (register args, jump table) ----
+// ---- 0x00414fb0: eax=op, ecx=a, edx=b (static register args) ----
 extern void Helper00408130(void *a, void *b);
 extern void Helper0040D690(void *b);
 extern void Helper0040D880(int n);
@@ -214,7 +204,7 @@ extern void Helper0040D430();
 extern void Helper004103D0();
 extern void Helper0040D6B0();
 
-void Func00414FB0(void *a, void *b, int op)
+static void Func00414FB0(int op, void *a, void *b)
 {
     if (!a) {
         return;
@@ -261,7 +251,7 @@ struct CUnk00415E40 {
     int Check00415BB0();
 };
 
-int Func00415E40(CUnk00415E40 *p)
+static int Func00415E40(CUnk00415E40 *p)
 {
     if (!p->Check00415BB0()) {
         return 0;
@@ -306,7 +296,7 @@ struct CNode004177F0 {
     CNode004177F0 *m_8;
 };
 
-void Func004177F0(void *a, void *b, int op)
+static void Func004177F0(void *a, void *b, int op)
 {
     CNode004177F0 *pa = ((CNode004177F0 *)a)->m_8;
     CNode004177F0 *pb = (CNode004177F0 *)b;
@@ -384,13 +374,13 @@ struct CUnk00420800 {
     void *m_0;
     char _pad[0x19c - 4];
     void *m_19c;
-    void Method(int a1, int a2, int a3, int a4, int a5, int a6);
 };
 
-void CUnk00420800::Method(int a1, int a2, int a3, int a4, int a5, int a6)
+static void Func00420800(CUnk00420800 *p, int a1, int a2, int a3, int a4,
+                         int a5, int a6)
 {
     char flag = 0;
-    void *db = m_0;
+    void *db = p->m_0;
     void *x = Helper0041C720(); // eax=this in the original
     if (!x) {
         return;
@@ -400,7 +390,7 @@ void CUnk00420800::Method(int a1, int a2, int a3, int a4, int a5, int a6)
     void *g = (void *)g_004B30DC;
     if (!Helper0040EDD0(db, g, name)) {
         Helper0041ABF0(g_004B75A0, x, g, (void *)g_004B30E0);
-        db = m_19c;
+        db = p->m_19c;
         flag = 1;
     } else {
         void *y = *(void **)((char *)x + 0x18);
@@ -1173,4 +1163,31 @@ void Func00452E40(void *a1, int a2, int a3, int a4, int a5, void *a6,
         Helper004510C0(p10, local1);
         Helper00451120(p10, p6);
     }
+}
+
+// Anchor: keeps the static register-arg functions emitted.
+extern "C" int anchor30(void *p)
+{
+    return Get0040B930((CUnk0040B930 *)p) +
+           Get0040B960((CUnk0040B960 *)p) +
+           Get0040B990((CUnk0040B990 *)p) +
+           Get0040B9A0((CUnk0040B9A0 *)p) +
+           Get0040B9B0((CUnk0040B9B0 *)p) +
+           Get0040B9E0((CUnk0040B9E0 *)p) +
+           Wrap0040BDD0((CUnk0040BDD0 *)p) +
+           Wrap0040C370((CUnk0040C370 *)p) +
+           Get0040CA90((CUnk0040CA90 *)p) +
+           Wrap0040CAA0((CUnk0040CAA0 *)p) +
+           (Set0040D0C0((CUnk0040D0C0 *)p), 0) +
+           (Set0040D500((CUnk0040D500 *)p), 0) +
+           Get0040D5C0((CUnk0040D5C0 *)p) +
+           (Set0040DCC0((CUnk0040DCC0 *)p), 0) +
+           (Inc0040EA90((CUnk0040EA90 *)p), 0) +
+           Get0040F4A0((CUnk0040F4A0 *)p) +
+           (int)Func0040FBE0(6) +
+           (Inc004103A0((CUnk004103A0 *)p), 0) +
+           (Func00414FB0(0, p, p), 0) +
+           Func00415E40((CUnk00415E40 *)p) +
+           (Func004177F0(p, p, 0), 0) +
+           (Func00420800((CUnk00420800 *)p, 0, 0, 0, 0, 0, 0), 0);
 }

@@ -45,7 +45,7 @@ extern void Helper0040C2A0(void);
 extern void Helper0040D1E0(void);
 extern void Helper00408130(void *a, void *b);
 extern int __fastcall Helper00408070(void *a, void *b);
-extern void __fastcall Helper0040D400(void *a, void *b);
+static void Helper0040D400(void *a, void *b); // 0x0040d400: register-arg (EAX first), declaration only
 extern int __fastcall Helper0040E500(int v, void *p);
 extern void Helper0040DCD0(void);
 extern void __fastcall Helper0040FC60(void *a);
@@ -1656,4 +1656,11 @@ void CUnk0045DEF0::Wrap(CArg0045DEF0 *arg)
     if (node->m_4)
         node->m_8 = node->m_4->m_4;
     node->Method0045B670(&arg);
+}
+
+// Batch 10 F6 anchor: keep the static register-arg callee declaration
+// above referenced (0x0040d400, called from Func0040E030).
+extern "C" void AnchorB10F6Smallfuncs14(void *a, void *b)
+{
+    Helper0040D400(a, b);
 }

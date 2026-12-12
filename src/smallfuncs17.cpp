@@ -18,19 +18,19 @@
 
 extern int __fastcall Helper0041FE60(int a, int b);
 extern int __fastcall Helper0041FEF0(int a, int b);
-extern int *__fastcall Helper00412900(int size);
+static int *Helper00412900(int size);
 extern int __fastcall Helper004115C0(void *p);
-extern unsigned char Helper004157B0(void);
-extern unsigned char __fastcall Helper00415810(int a, unsigned char b);
+static unsigned char Helper004157B0(void *p);
+static unsigned char Helper00415810(int a, unsigned char b);
 extern int Helper00419710(int a, int b);
 extern int Helper00443A410(void);
-extern void Helper00414E70(int a, int b, int c, void *d);
+static void Helper00414E70(int a, int b, int c, void *d);
 extern int Helper0040DE90(int a, void *b, int c, int d);
 extern int Helper004127C0(int a, int b);
 extern void Helper00408130(void *a, void *b);
 extern void Helper0040FCE0(void *a, void *b);
 extern void *__fastcall Helper00412930(int size);
-extern void Helper004081C0(void *buf, int a, int b, int c);
+static void Helper004081C0(void *buf, void *a, int b, int c);
 extern void Helper00417BF0(void *a, int b, int c, void *d);
 extern int __fastcall Helper00412BE0(void *buf);
 extern void *Helper00407E10(int a);
@@ -86,9 +86,9 @@ int Func004149E0(CUnk004149E0 *s)
 }
 
 // 0x004158b0
-unsigned char Func004158B0(int a, unsigned char b)
+static unsigned char Func004158B0(void *p, int a, unsigned char b)
 {
-    unsigned char r = Helper004157B0();
+    unsigned char r = Helper004157B0(p);
     return Helper00415810(a, r) | b;
 }
 
@@ -137,7 +137,7 @@ int Func004189F0(int a, int b, int c, int d)
     char buf[0x1c];
     if (a <= 0)
         return b;
-    Helper004081C0(buf, b, a, 0);
+    Helper004081C0(buf, (void *)b, a, 0);
     buf[0x19] = 0;
     Helper00417BF0(buf + 8, 0, c, &d);
     return Helper00412BE0(buf);
@@ -146,7 +146,7 @@ int Func004189F0(int a, int b, int c, int d)
 extern void *g_004CA128;
 extern void *g_004ED530;
 extern void *(*g_004CA140)(int size);
-extern void Helper00412510(int size, void **out);
+static void Helper00412510(int size, void **out);
 
 // 0x004125b0
 void *Func004125B0(int size, void *result)
@@ -180,7 +180,7 @@ struct CUnk0041FF10 {
 extern char g_sz0041FF10[];
 extern void __fastcall Helper0041DB50(void *buf, const char *s);
 
-int __fastcall Func0041FF10(CUnk0041FF10 *s, int flag)
+static int Func0041FF10(CUnk0041FF10 *s, int flag)
 {
     if (flag) {
         if (s->m_0->m_1e0 <= 0)
@@ -201,7 +201,7 @@ int Func00418970(int a, int b)
     char buf[0x17c];
     if (Helper00443A410())
         return 0;
-    Helper004081C0(buf, 0x15e, 0x3b9aca00, 0);
+    Helper004081C0(buf, buf + 0x1c, 0x15e, 0x3b9aca00);
     Helper00417BF0(buf + 8, 0, a, (void *)b);
     return Helper00412BE0(buf);
 }
@@ -213,7 +213,7 @@ extern int (*g_004CA1FC)(void *a, int b, int c);
 int Func00418A40(int a, int b)
 {
     char buf[0x438];
-    Helper004081C0(buf, 0x41a, 0, 0);
+    Helper004081C0(buf, buf + 0x1c, 0x41a, 0);
     buf[0x19] = 0;
     Helper00417BF0(buf + 8, 0, a, (void *)b);
     int r = Helper00412BE0(buf);
@@ -290,7 +290,7 @@ found:
     return 1;
 }
 
-extern void __fastcall Helper0040D1E0(void *p);
+static void Helper0040D1E0(void *p);
 // ECX=size, EAX=0, sub on stack; EDX is ignored by the callee.
 extern void __fastcall Helper00414B80(int size, short dummy, void *sub);
 
@@ -408,7 +408,7 @@ int Func004133E0(CUnk004133E0 *s, void *a)
     return 0;
 }
 
-extern int __fastcall Helper004113F0(char *p, int len);
+static int Helper004113F0(int len, char *p);
 
 // 0x00411410
 int Func00411410(int a, int len1, char *s1, int len2, char *s2)
@@ -418,8 +418,8 @@ int Func00411410(int a, int len1, char *s1, int len2, char *s2)
         n = len1;
     int r = memcmp(s1, s2, n);
     if (!r) {
-        if (a && Helper004113F0(s1 + n, len1 - n) &&
-            !Helper004113F0(s2 + n, len2 - n))
+        if (a && Helper004113F0(len1 - n, s1 + n) &&
+            !Helper004113F0(len2 - n, s2 + n))
             return r;
         return len1 - len2;
     }
@@ -427,10 +427,10 @@ int Func00411410(int a, int len1, char *s1, int len2, char *s2)
 }
 
 // Takes the sub node in EAX (the loop variable's register).
-extern int Helper00416300(void);
+static int Helper00416300(void *p);
 extern void Helper00416970(void);
 extern void Helper004163B0(void);
-extern void __fastcall Helper00410490(void *p);
+static void Helper00410490(void *p);
 
 // 0x0041aca0
 struct CUnk0041ACA0 {
@@ -461,7 +461,7 @@ void Func0041ACA0(CUnk0041ACA0 *s)
         CUnk0041ACA0::CSub0041ACA0 *next;
         do {
             next = sub->m_20;
-            Helper00416300();
+            Helper00416300(sub);
             sub = next;
         } while (sub);
     }
@@ -589,7 +589,7 @@ void Func00416F40(CUnk00416F40 *s)
 }
 
 // Takes sub in EAX.
-extern int Helper004191D0(void);
+static int Helper004191D0(void *p);
 extern int Helper0040B0A0(void *a, int b, int c, void *d);
 // Takes sub->m_40 in EAX, the rest on stack.
 extern int Helper00407AF0(void *a, int b, int c, int d);
@@ -619,7 +619,7 @@ int Func00419210(CUnk00419210 *s)
     CSub00419210 *sub = s->m_10;
     if (sub->m_5 != 2) {
         (void)*(void *volatile *)&s->m_10;
-        int r = Helper004191D0();
+        int r = Helper004191D0(sub);
         if (r)
             return r;
         int size = (sub->m_84 + 4) * sub->m_30;
@@ -758,9 +758,9 @@ fail:
         cb(val);
 }
 
-extern int __fastcall Helper004103B0(void *a, void *b);
+static int Helper004103B0(void *a, void *b);
 extern void __fastcall Helper00408380(void *p);
-extern void *__fastcall Helper00409170(void *p);
+static void *Helper00409170(void *a, void *b);
 extern void Helper00418B00(const char *s, void *a, void *b);
 extern int Helper0041CF00(void *a, void *b, void *c, void *d, void **out);
 extern char g_sz0041D1B0[];
@@ -788,12 +788,12 @@ int Func0041D1B0(void *a, CNode0041D1B0 *node)
     void *base = *(void **)a;
     if (!(node->m_22 & 0x10))
         return 0;
-    if (Helper004103B0(base, node))
+    if (Helper004103B0(node, base))
         return 0;
     void *edi = node->m_3c->m_0;
     Helper00408380(edi);
     CRes0041D1B0 *res =
-        (CRes0041D1B0 *)Helper00409170((char *)base + 0x114);
+        (CRes0041D1B0 *)Helper00409170(edi, (char *)base + 0x114);
     if (!res) {
         Helper00418B00(g_sz0041D1B0, edi, a);
         return 1;
@@ -907,13 +907,13 @@ int Func00416FC0(CUnk00416FC0 *s, int val, int flag)
     return idx;
 }
 
-extern void *__fastcall Helper00409AB0(int a);
+static void *Helper00409AB0(int a);
 extern int Helper004091C0(void);
 extern void *Helper0049F654(int size);
 extern void Helper0049F666(void *p);
 // Takes buf in EBX (the register buf already lives in).
 extern void *Helper00409270(void);
-extern void *__fastcall Helper004093B0(void *p);
+extern void *Helper004093B0(void *p);
 extern int (__stdcall *g_004B20E4)(void *a, int b, void *c, int d);
 extern int (__stdcall *g_004B20E0)(void *a, int b, void *c, int d);
 extern char g_sz00418E10[];
@@ -1136,4 +1136,13 @@ int Func00415FE0(CUnk00415FE0 *a, CUnk00415FE0 *b)
     if ((af & 0x100) && a->m_14 != b->m_14)
         return 2;
     return 0;
+}
+
+// Anchor: reference every converted static so its COMDAT is emitted.
+extern "C" int anchor17(void *p)
+{
+    int r = 0;
+    r += Func004158B0(p, r, (unsigned char)r);
+    r += Func0041FF10((CUnk0041FF10 *)p, r);
+    return r;
 }

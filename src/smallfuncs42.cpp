@@ -65,6 +65,7 @@ struct CPlayerPool421 {
     int m_0[1000];
     char _pad[0x25d84 - 0xfa0];
     void *m_25d84[1000];
+    char _pad2[0x30d50 - 0x26d24];
     int m_30d50;
     int GetVW(unsigned short id)
     {
@@ -83,6 +84,7 @@ struct CPlayerPool421 {
 struct CVehiclePool421 {
     char _pad[0xd4];
     int m_d4[2000];
+    char _pad2[0x3f54 - 0x2014];
     void *m_3f54[2000];
     int m_5e94;
     int GetVW(unsigned short id)
@@ -112,6 +114,7 @@ struct CElemPickup421 {
 struct CPickupPool421 {
     char _pad[8];
     CElemPickup421 m_8[1];
+    char _pad2[0x14000 - 0x1c];
     void *m_14000[4096];
     int m_18000[4096];
     int m_1c000;
@@ -128,6 +131,7 @@ struct CObjectInfo421 {
     float m_c;
     float m_10;
     float m_14;
+    char _pad2[1];
     int m_19;
 };
 #pragma pack(pop)
@@ -162,6 +166,7 @@ struct CNet421 {
     CPickupPool421 *m_10;
     char _pad[0xc];
     CObjectPool421 *m_20;
+    char _pad2[4];
     CGangPool421 *m_28;
     int Method004933A0();
     void SendC00493A40(const char *rpc, CBit421 *bs, int id, int type);
@@ -180,6 +185,7 @@ extern "C" double sqrt(double);
 struct CVehicle421 {
     char _pad[0x7a];
     int m_7a;
+    char _pad2[4];
     int m_82;
     float Method004899A0(float x, float y);
 };
@@ -190,6 +196,7 @@ struct CUnk004851D0 {
     char _pad[0x155];
     unsigned char m_155[1000];
     unsigned char m_53d[2000];
+    char _pad2[0x14dd - 0xd0d];
     unsigned char m_14dd[1024];
     unsigned char m_18dd[4096];
     unsigned char m_28dd[1000];
@@ -399,7 +406,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     bs.Write((char *)&x, 16, 1);
     y.m_0 = b;
     bs.Write((char *)&y, 8, 1);
-    unsigned short id = m_2d53;
+    int id = m_2d53;
     g421_004FC438->SendC00493A40(g421_sz004BEF54, &bs, id, 2);
 }
 
@@ -411,11 +418,13 @@ extern char g421_sz004B6C80[];
 struct CUnk00485950 {
     char _pad[0x2d53];
     unsigned short m_2d53;
+    char _pad2[0x2f96 - 0x2d55];
     float m_2f96;
     float m_2f9a;
     float m_2f9e;
     float m_2fa2;
     int m_2fa6;
+    char _pad3[0x3028 - 0x2faa];
     int m_3028;
     void Wrap(int a);
 };
@@ -436,10 +445,10 @@ void CUnk00485950::Wrap(int a)
         bs.Write((char *)&x, 32, 1);
         x = m_2fa2;
         bs.Write((char *)&x, 32, 1);
-        unsigned short id = m_2d53;
+        int id = m_2d53;
         g421_004FC438->Send00493C10(g421_sz004BEF5C, &bs, id, 2);
     } else {
-        unsigned short id = m_2d53;
+        int id = m_2d53;
         g421_004FC438->Send00493C10(g421_sz004B6C80, &bs, id, 2);
     }
 }
@@ -452,6 +461,7 @@ extern char g421_sz004B7EC4[];
 struct CUnk00485A80 {
     char _pad[0x2d53];
     unsigned short m_2d53;
+    char _pad2[0x2faa - 0x2d55];
     float m_2faa;
     float m_2fae;
     float m_2fb2;
@@ -461,6 +471,7 @@ struct CUnk00485A80 {
     unsigned char m_2fc2;
     float m_2fc3;
     int m_2fc7;
+    char _pad3[0x302c - 0x2fcb];
     int m_302c;
     void Wrap(int a);
 };
@@ -490,10 +501,10 @@ void CUnk00485A80::Wrap(int a)
         bs.Write((char *)&x, 32, 1);
         x = m_2fc3;
         bs.Write((char *)&x, 32, 1);
-        unsigned short id = m_2d53;
+        int id = m_2d53;
         g421_004FC438->Send00493C10(g421_sz004BEF60, &bs, id, 2);
     } else {
-        unsigned short id = m_2d53;
+        int id = m_2d53;
         g421_004FC438->Send00493C10(g421_sz004B7EC4, &bs, id, 2);
     }
 }
@@ -505,6 +516,7 @@ extern char g421_sz004BEF6C[];
 struct CUnk00485EB0 {
     char _pad[0x2d53];
     unsigned short m_2d53;
+    char _pad2[0x2fcb - 0x2d55];
     int m_2fcb;
     void Wrap(unsigned short a, int b, int c);
 };
@@ -530,7 +542,7 @@ void CUnk00485EB0::Wrap(unsigned short a, int b, int c)
         g421_004FC438->m_4->Method0046BCA0(m_2d53, b, c);
         g421_004FC438->m_0->Method0046E930(m_2d53, b, c);
     }
-    unsigned short id = m_2d53;
+    int id = m_2d53;
     g421_004FC438->SendC00493A40(g421_sz004BEF6C, &bs, id, 2);
 }
 
@@ -541,7 +553,9 @@ extern char g421_sz004BEF70[];
 struct CUnk00486010 {
     char _pad[0x2d53];
     unsigned short m_2d53;
+    char _pad2[0x2f95 - 0x2d55];
     unsigned char m_2f95;
+    char _pad3[0x2fcf - 0x2f96];
     unsigned short m_2fcf[11];
     void Wrap(int a, int b);
 };
@@ -560,10 +574,10 @@ void CUnk00486010::Wrap(int a, int b)
         bs.Write((char *)&x, 32, 1);
         x = b;
         bs.Write((char *)&x, 16, 1);
-        unsigned short id = m_2d53;
+        int id = m_2d53;
         g421_004FC438->Send00493C10(g421_sz004BEF70, &bs, id, 2);
         if (m_2f95 && m_2f95 != 9) {
-            unsigned short id2 = m_2d53;
+            int id2 = m_2d53;
             g421_004FC438->SendC00493A40(g421_sz004BEF70, &bs, id2, 2);
         }
     }
@@ -579,6 +593,7 @@ struct CElem421 {
 struct CUnk00486130 {
     char _pad[0x2d53];
     unsigned short m_2d53;
+    char _pad2[0x2d59 - 0x2d55];
     CElem421 m_2d59[10];
     int m_2f61[10];
     void Wrap(int idx, CElem421 *src);
@@ -599,9 +614,9 @@ void CUnk00486130::Wrap(int idx, CElem421 *src)
         bs.Write((char *)&x, 32, 1);
         bs.Write1();
         bs.Write2((char *)src, 0x34);
-        unsigned short id = m_2d53;
+        int id = m_2d53;
         g421_004FC438->SendC00493A40(g421_sz004BEF74, &bs, id, 2);
-        unsigned short id2 = m_2d53;
+        int id2 = m_2d53;
         g421_004FC438->Send00493C10(g421_sz004BEF74, &bs, id2, 2);
     }
 }
@@ -617,9 +632,11 @@ struct CUnk00486620 {
     float m_2ce5;
     float m_2ce9;
     float m_2ced;
+    char _pad2[0x2cfd - 0x2cf1];
     float m_2cfd;
     float m_2d01;
     float m_2d05;
+    char _pad3[0x2d53 - 0x2d09];
     unsigned short m_2d53;
     char _pad4[0x2f96 - 0x2d55];
     float m_2f96;
@@ -630,6 +647,7 @@ struct CUnk00486620 {
     float m_2faa;
     float m_2fae;
     float m_2fb2;
+    char _pad5[0x2fc3 - 0x2fb6];
     float m_2fc3;
     int m_2fc7;
     char _pad6[0x3028 - 0x2fcb];
@@ -728,6 +746,7 @@ struct CBlock422 {
     char _pad[0x14];
     float m_14;
     float m_18;
+    char _pad2[0x30 - 0x1c];
     float m_30;
     float m_34;
     float m_38;
@@ -837,7 +856,9 @@ extern float g422_004BEF80;
 struct CUnk00487040 {
     char _pad[0x7e];
     CDriver422 m_driver;
+    char _pad2[0x14d - 0xbe];
     int m_14d;
+    char _pad3[0x2d09 - 0x151];
     float m_2d09;
     float m_2d0d;
     CQuat422 m_2d11;
@@ -850,6 +871,7 @@ struct CUnk00487040 {
     int m_2d35;
     char _pad4[0x2d55 - 0x2d39];
     int m_2d55;
+    char _pad5[0x3022 - 0x2d59];
     unsigned short m_3022;
     char _pad6[0x30b6 - 0x3024];
     int m_30b6;
@@ -916,11 +938,14 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
 struct CUnk004872A0 {
     char _pad[0x27];
     COnFoot422 m_onfoot;
+    char _pad2[0x151 - 0x62];
     int m_151;
+    char _pad3[0x53d - 0x155];
     unsigned char m_53d[1];
     char _pad4[0x2d09 - 0x53e];
     float m_2d09;
     float m_2d0d;
+    char _pad5[0x2d31 - 0x2d11];
     unsigned short m_2d31;
     unsigned short m_2d33;
     int m_2d35;
@@ -1012,13 +1037,16 @@ void CUnk004872A0::Wrap422(COnFoot422 *src, int a2)
 struct CUnk00487550 {
     char _pad[0x66];
     CPass422 m_pass;
+    char _pad2[0x2d09 - 0x7e];
     float m_2d09;
     float m_2d0d;
+    char _pad3[0x2d31 - 0x2d11];
     unsigned short m_2d31;
     unsigned short m_2d33;
     int m_2d35;
     char _pad4[0x2d55 - 0x2d39];
     int m_2d55;
+    char _pad5[0x3021 - 0x2d59];
     unsigned char m_3021;
     unsigned short m_3022;
     void SetPos422_00486620(float x, float y, float z, int a);
@@ -1068,7 +1096,9 @@ struct CUnk004877E0 {
     int m_2cfd;
     int m_2d01;
     int m_2d05;
+    char _pad2[0x2d21 - 0x2d09];
     int m_2d21;
+    char _pad3[0x2d53 - 0x2d25];
     unsigned short m_2d53;
     char _pad4[0x2f61 - 0x2d55];
     int m_2f61[10];
@@ -1129,7 +1159,9 @@ struct CUnk00487A50 {
     char _pad[0x2d53];
     unsigned short m_2d53;
     int m_2d55;
+    char _pad2[0x2f95 - 0x2d59];
     unsigned char m_2f95;
+    char _pad3[0x30a7 - 0x2f96];
     unsigned char m_30a7;
     float m_30a8;
     char _pad4[0x30cf - 0x30ac];
@@ -1183,6 +1215,7 @@ struct CUnk00487CE0 {
     CElem422 m_elem[1];
     char _pad[0x8400 - 0x21];
     void *m_8400[1];
+    char _pad2[0x9800 - 0x8404];
     unsigned short m_9800;
     void Wrap422(int id);
 };
@@ -1229,6 +1262,7 @@ void CUnk00487CE0::Wrap422(int id)
 struct CUnk00488240 {
     char _pad[0x11];
     unsigned short m_11;
+    char _pad2[0x1028 - 0x13];
     unsigned char m_1028;
     int m_1029;
     unsigned char m_102d;
@@ -1264,7 +1298,9 @@ struct CUnk00488360 {
     unsigned char m_8;
     char _pad[0x11 - 0x9];
     unsigned short m_11;
+    char _pad2[0x17 - 0x13];
     int m_17;
+    char _pad3[0x1020 - 0x1b];
     int m_1020;
     int m_1024;
     void Wrap422_004881A0();
@@ -1389,6 +1425,7 @@ struct CUnk004884A0 {
     int m_13;
     int m_17;
     int m_1b;
+    char _pad20[1];
     char m_20[0x1000];
     int m_1020;
     int m_1024;
@@ -1409,7 +1446,7 @@ void CUnk004884A0::Wrap(int)
                 x.b = 2;
                 bs.Write423((char *)&x, 8, 1);
                 if (g423_004FC438) {
-                    unsigned short id = m_11;
+                    int id = m_11;
                     g423_004FC438->Send423_00493C10(g423_sz004BEF9C, &bs, id, 5);
                 }
                 m_8 = 0;
@@ -1434,7 +1471,7 @@ void CUnk004884A0::Wrap(int)
             bs.Write423((char *)&x, 32, 1);
             bs.Write2_423(&m_20[m_13], chunk);
             if (g423_004FC438) {
-                unsigned short id = m_11;
+                int id = m_11;
                 g423_004FC438->Send423_00493C10(g423_sz004BEF9C, &bs, id, 5);
             }
             m_13 += chunk;
@@ -1444,7 +1481,7 @@ void CUnk004884A0::Wrap(int)
             x.b = 2;
             bs.Write423((char *)&x, 8, 1);
             if (g423_004FC438) {
-                unsigned short id = m_11;
+                int id = m_11;
                 g423_004FC438->Send423_00493C10(g423_sz004BEF9C, &bs, id, 5);
             }
             Helper423_0049FC48(m_4);
@@ -1478,7 +1515,7 @@ void CUnk00488A20::Wrap(int id)
             x = len;
             bs.Write423((char *)&x, 16, 1);
             bs.Write2_423(m_800[i], (unsigned short)len);
-            unsigned short pid = m_d00;
+            int pid = m_d00;
             g423_004FC438->Send423_00493C10(g423_sz004BB320, &bs, pid, 2);
             m_c00[i] = 1;
         }
@@ -1509,7 +1546,7 @@ void CUnk00488C10::Wrap(int id, char *src)
         bs.Write423((char *)&x, 16, 1);
         bs.Write2_423(m_800[i], (unsigned short)len);
         if (m_c00[i]) {
-            unsigned short pid = m_d00;
+            int pid = m_d00;
             g423_004FC438->Send423_00493C10(g423_sz004BB328, &bs, pid, 2);
         }
     }
@@ -1672,7 +1709,7 @@ void CUnk00489790::Wrap()
         m_ef[i] = 0xff;
     CSubC423 *p8 = g423_004FC438->m_8;
     if (p8) {
-        unsigned short id = m_64;
+        int id = m_64;
         p8->Method423_00465E40(id);
     }
     CSubB423 *p4 = g423_004FC438->m_4;
@@ -1784,7 +1821,7 @@ unsigned char CUnk00489FC0::Wrap(int to, int model)
     bs.Write423((char *)&x, 32, 1);
     x = 0;
     bs.Write423((char *)&x, 32, 1);
-    unsigned short id = m_64;
+    int id = m_64;
     g423_004FC438->SendB423_00493B20(g423_sz004BEF6C, &bs, id, to, 2);
     return 1;
 }
@@ -1824,7 +1861,7 @@ void CUnk0048A340::Wrap(unsigned char slot, int to)
     bs.Write423((char *)&x, 32, 1);
     x = 0;
     bs.Write423((char *)&x, 32, 1);
-    unsigned short id = m_64;
+    int id = m_64;
     g423_004FC438->SendB423_00493B20(g423_sz004BEF6C, &bs, id, to, 2);
 }
 // smallfuncs42 part 4 fragment: 0x0048a4c0 (SA-MP thiscall, ret 0xc)
@@ -1837,8 +1874,8 @@ void CUnk0048A340::Wrap(unsigned char slot, int to)
 //   0x0048b3a0 Bt4_GetMatches-like via GetMatchesSpec1
 //   0x0048b560 Bt4_GetMatches-like via GetMatchesSpec2 (0x48adc0)
 //   0x0048ba90 LzmaEncProps_Normalize-like
-// Register-arg callees (eax=p etc.) are declared __fastcall
-// stand-ins; those call sites cannot match byte-identical.
+// Register-arg callees (eax=p etc.) are declared static:
+// VC7.1 static free functions take arg1=eax, arg2=ecx, arg3=edx.
 
 // ---- shared types ----
 struct CAlloc424 {
@@ -1847,7 +1884,7 @@ struct CAlloc424 {
 };
 
 struct CBit424 {
-    char _raw[0x110];
+    char _raw[0x114];
     CBit424();
     ~CBit424();
     void Write(char *data, int bits, int flag);
@@ -1871,6 +1908,7 @@ extern CGlobal424 *g_004FC438_424;
 struct CUnk0048A4C0 {
     char _pad[0x64];
     unsigned short m_64;
+    char _pad2[0xc6 - 0x66];
     int m_c6;
     int m_ca;
     void Method0048A4C0(unsigned short id, int a, int b);
@@ -1917,12 +1955,15 @@ struct CUnk0048AAD0 {
 #define EB424(p, o) (*(unsigned char *)((char *)(p) + (o)))
 
 // 0x0048aa90: cdecl (enc, alloc); 0x0048a7e0: orig eax=enc,
-// ecx=size, ebx=alloc; 0x0048aa70: orig eax=alloc;
-// 0x0048aab0: orig ecx=size, edx=alloc (alloc->Alloc shape).
+// ecx=size, ebx=alloc (static gives edx for arg3, closest);
+// 0x0048aa70: orig eax=alloc (static);
+// 0x0048aab0: orig eax=alloc, ecx=size, edx=alloc (static).
 void Helper0048AA90_424(CUnk0048AAD0 *p, CAlloc424 *alloc);
-int __fastcall Helper0048A7E0_424(unsigned int size, CAlloc424 *alloc);
-void __fastcall Helper0048AA70_424(CAlloc424 *alloc);
-void *__fastcall Helper0048AAB0_424(unsigned int size, CAlloc424 *alloc);
+static int Helper0048A7E0_424(CUnk0048AAD0 *p, unsigned int size,
+                              CAlloc424 *alloc);
+static void Helper0048AA70_424(CAlloc424 *alloc);
+static void *Helper0048AAB0_424(CAlloc424 *alloc, unsigned int size,
+                                CAlloc424 *alloc2);
 
 // LzmaEnc_Alloc-like: dictSize, then three size params, alloc.
 int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
@@ -1946,7 +1987,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
         size = dict >> 1;
     EU424(p, 0x40) = dict + a3 + 1;
     EU424(p, 0x44) = a5 + a4;
-    if (!Helper0048A7E0_424(((a3 + a4 + a5) >> 1) + size + 0x80000,
+    if (!Helper0048A7E0_424(p, ((a3 + a4 + a5) >> 1) + size + 0x80000,
                             alloc)) {
         Helper0048AA90_424(p, alloc);
         return 0;
@@ -1994,7 +2035,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
             void *buf;
             Helper0048AA70_424(alloc);
             EU424(p, 0x460) = total;
-            buf = Helper0048AAB0_424(total, alloc);
+            buf = Helper0048AAB0_424(alloc, total, alloc);
             EU424(p, 0x24) = (unsigned int)(unsigned long)buf;
             if (!buf) {
                 Helper0048AA90_424(p, alloc);
@@ -2025,9 +2066,9 @@ struct CMf424 {
     unsigned int m_60[256];    // crc table
 };
 
-// 0x0048b160 / 0x0048ad70: orig eax=p only (register arg).
-void __fastcall Helper0048B160_424(CMf424 *p);
-void __fastcall Helper0048AD70_424(CMf424 *p);
+// 0x0048b160 / 0x0048ad70: orig eax=p only (static decl).
+static void Helper0048B160_424(CMf424 *p);
+static void Helper0048AD70_424(CMf424 *p);
 // 0x0048adc0 GetMatchesSpec2-like, 9 stack args, cdecl.
 unsigned int *Helper0048ADC0_424(unsigned int lenLimit,
                                  unsigned int matchPos, unsigned int pos,

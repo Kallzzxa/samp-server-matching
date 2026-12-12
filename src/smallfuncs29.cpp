@@ -30,25 +30,12 @@ extern char *Helper0049F8C0(char *s, int c);        // strchr
 extern int Helper0049F7F5(int c);                   // isdigit-ish
 extern int Helper0049F7F0(const char *s);           // atoi
 extern int Helper0049FBE9(const char *a, const char *b); // strcmp
-extern void Helper0040A440(int a);
+static void Helper0040A440(int a);
+static int Func004061C0(void *amx, int addr);
 extern int Helper00404EF0(void *dst, int n, int flag);
 extern int __fastcall Helper00405F60(int *a, int b, int c);
 extern int __fastcall Helper00406190(int index, int *array, int flag);
 extern int __fastcall Helper004053D0(char *buf, char *line, int size);
-extern char * __fastcall Helper004047D0(int addr);
-extern void * __fastcall Helper00404480(void **head);
-extern int Helper004044D0(int a, int b);
-extern int Helper00404530(int type, int code, void *out);
-extern int Helper00404B90(void *amx, int idx);
-extern int Helper00404BE0(int a, int b, int c);
-extern int __fastcall Helper00405340(int size, void *f, char *buf);
-extern int __fastcall Helper004061C0(int addr, void *amx);
-extern int __fastcall Helper00406100(int *src, int n, int *dst);
-extern int Helper004064E0(int *a, int *b, void *amx, int zero);
-extern char * __fastcall Helper00406170(int n, char *base);
-extern void __fastcall Helper00401000(char *p);
-extern int Helper00403250(char *dst, const char *src, int pack, int wide, unsigned int size);
-extern char *Helper004039B0(char *s, int len);
 
 extern int g_004ED060;
 extern int g_004ED420[];
@@ -73,7 +60,7 @@ struct CAmx29 {
 };
 
 // 0x00401000: byte-swap in place (eax = ptr in orig)
-void Func00401000(char *p)
+static void Func00401000(char *p)
 {
     char a = p[0];
     char b = p[3];
@@ -144,7 +131,7 @@ fail:
 }
 
 // 0x00401240: pack cells (eax = len, edi = buf in orig)
-void Func00401240(char *buf, int len, int dest)
+static void Func00401240(char *buf, int len, int dest)
 {
     int stack[64][2];
     int sp = 0;
@@ -252,7 +239,7 @@ int Func00403250(char *dst, const char *src, int pack, int wide, unsigned int si
             int k = q + 1;
             if (q >= 0) {
                 do {
-                    Helper00401000(p);
+                    Func00401000(p);
                     p -= 4;
                 } while (--k);
             }
@@ -273,7 +260,7 @@ int Func00403250(char *dst, const char *src, int pack, int wide, unsigned int si
 }
 
 // 0x004039B0: reverse string (esi = buf, ecx = len in orig)
-char *Func004039B0(char *s, int len)
+static char *Func004039B0(char *s, int len)
 {
     int i = 0;
     int j = len - 1;
@@ -288,7 +275,7 @@ char *Func004039B0(char *s, int len)
 }
 
 // 0x004039E0: integer to string (eax = value, edx = width, ecx = hex)
-char *Func004039E0(char *buf, int value, int width, int hex)
+static char *Func004039E0(char *buf, int value, int width, int hex)
 {
     int i = 0;
     int neg = 0;
@@ -322,12 +309,12 @@ char *Func004039E0(char *buf, int value, int width, int hex)
         }
     }
     buf[i] = 0;
-    Helper004039B0(buf + neg, i - neg);
+    Func004039B0(buf + neg, i - neg);
     return buf;
 }
 
 // 0x00403D30: format-spec state machine (ecx/ebx/edi/esi ptrs, switch table)
-int Func00403D30(int *state, char *sign, int *width, int *prec, char *fill, char c)
+static int Func00403D30(int *state, char *sign, int *width, int *prec, char *fill, char c)
 {
     switch (*state) {
     case 0:
@@ -373,7 +360,7 @@ int Func00403D30(int *state, char *sign, int *width, int *prec, char *fill, char
 }
 
 // 0x00404150: console putchar with column tracking (eax = ch, esi = col)
-void Func00404150(int ch, int *col)
+static void Func00404150(int ch, int *col)
 {
     if (ch == 8) {
         Helper0049F565(8);
@@ -391,7 +378,7 @@ void Func00404150(int ch, int *col)
 }
 
 // 0x004041B0: find value or negated value (ebx = count, edi = array)
-int Func004041B0(int value, int *array, int count, void *amx)
+static int Func004041B0(int value, int *array, int count, void *amx)
 {
     int i;
     for (i = 0; i < count; i++) {
@@ -412,7 +399,7 @@ int Func004041B0(int value, int *array, int count, void *amx)
 }
 
 // 0x00404480: allocate list node (esi = head ptr in orig)
-void *Func00404480(void **headp)
+static void *Func00404480(void **headp)
 {
     CNode29 **head = (CNode29 **)headp;
     CNode29 *node = (CNode29 *)Helper0049F654(0x10);
@@ -427,7 +414,7 @@ void *Func00404480(void **headp)
 }
 
 // 0x004044B0: unlink/free node (esi = node, ecx = out in orig)
-void Func004044B0(void *nodep, void **outp)
+static void Func004044B0(void *nodep, void **outp)
 {
     CNode29 *node = (CNode29 *)nodep;
     CNode29 **out = (CNode29 **)outp;
@@ -437,7 +424,7 @@ void Func004044B0(void *nodep, void **outp)
 }
 
 // 0x004044D0: set node string (edi = str, ebx = node in orig)
-void Func004044D0(void *nodep, const char *str, int a, int b)
+static void Func004044D0(void *nodep, const char *str, int a, int b)
 {
     CNode29 *node = (CNode29 *)nodep;
     int len = (int)strlen(str) + 1;
@@ -453,7 +440,7 @@ void Func004044D0(void *nodep, const char *str, int a, int b)
 }
 
 // 0x00404530: find node (eax = head ptr, ebx = str in orig)
-void *Func00404530(void **headp, const char *str, int type, int code, void **outp)
+static void *Func00404530(void **headp, const char *str, int type, int code, void **outp)
 {
     CNode29 **head = (CNode29 **)headp;
     CNode29 **out = (CNode29 **)outp;
@@ -481,7 +468,7 @@ void *Func00404530(void **headp, const char *str, int type, int code, void **out
 }
 
 // 0x004047D0: duplicate AMX string (edi = addr in orig)
-char *Func004047D0(int addr)
+static char *Func004047D0(int addr)
 {
     int len;
     Helper004031D0(addr, &len);
@@ -498,16 +485,16 @@ int Func00404810(void *amx, void *nodep)
     char *name;
     CNode29 *found;
     Helper00403100(amx, node->m_8, &cell);
-    name = Helper004047D0(*cell);
-    found = (CNode29 *)(void *)Helper00404530(node->m_4, node->m_c, 0);
+    name = Func004047D0(*cell);
+    found = (CNode29 *)Func00404530((void **)g_004ED050, name, node->m_4, node->m_c, 0);
     if (found && found->m_c == node->m_c && strlen(name) == 0) {
         int len = (int)strlen(found->m_8);
-        if (Helper004061C0(((len + 3) >> 2) + node->m_10, amx)) {
+        if (Func004061C0(amx, ((len + 3) >> 2) + node->m_10)) {
             Helper0049F666(name);
             return 0;
         }
         Helper00403100(amx, node->m_10, &cell);
-        Helper00403250((char *)cell, found->m_8, 1, 0, 0x7fffffff);
+        Func00403250((char *)cell, found->m_8, 1, 0, 0x7fffffff);
     }
     Helper0049F666(name);
     if (found)
@@ -524,10 +511,10 @@ int Func00404910(void *amx, void *nodep)
     CNode29 *found;
     int old;
     Helper00403100(amx, node->m_8, &cell);
-    name = Helper004047D0(*cell);
-    found = (CNode29 *)(void *)Helper00404530(node->m_4, node->m_c, 0);
+    name = Func004047D0(*cell);
+    found = (CNode29 *)Func00404530((void **)g_004ED050, name, node->m_4, node->m_c, 0);
     if (!found) {
-        found = (CNode29 *)Helper00404480((void **)g_004ED050);
+        found = (CNode29 *)Func00404480((void **)g_004ED050);
         if (!found) {
             Helper004030F0(amx, 0x10);
             Helper0049F666(name);
@@ -538,15 +525,15 @@ int Func00404910(void *amx, void *nodep)
     if (strlen(name) == 0) {
         Helper0049F666(name);
         Helper00403100(amx, node->m_10, &cell);
-        name = Helper004047D0(*cell);
+        name = Func004047D0(*cell);
     }
-    Helper004044D0(node->m_4, node->m_c);
+    Func004044D0(found, name, node->m_4, node->m_c);
     Helper0049F666(name);
     return old;
 }
 
 // 0x00404B90: get native address by index (eax = amx, ebx = index)
-int Func00404B90(void *amx, int index)
+static int Func00404B90(void *amx, int index)
 {
     int result = Helper0049F170(amx);
     if (result != -1)
@@ -571,7 +558,7 @@ int Func00404B90(void *amx, int index)
 }
 
 // 0x00404BE0: register callback (esi/ebx register args in orig)
-int Func00404BE0(int a, int b, int c)
+static int Func00404BE0(void *amx, int port, void *host, int size)
 {
     if (g_004ED060 < 0)
         return -1;
@@ -579,15 +566,15 @@ int Func00404BE0(int a, int b, int c)
         struct { unsigned short m_0; unsigned short m_2; int m_4; int m_8; } rec;
         int cb;
         rec.m_0 = 2;
-        rec.m_2 = (unsigned short)Helper0049F1A0((void *)b);
-        if (!a)
+        rec.m_2 = (unsigned short)Helper0049F1A0((void *)port);
+        if (!amx)
             cb = Helper0049F19A(-1);
         else
-            cb = Helper00404B90((void *)a, 0);
+            cb = Func00404B90(amx, 0);
         rec.m_4 = cb;
-        if (Helper0049F194((void *)g_004ED060, (void *)b, c, 0, &rec, 0x10) == -1)
+        if (Helper0049F194((void *)g_004ED060, host, size, 0, &rec, 0x10) == -1)
             return -1;
-        return c;
+        return size;
     }
 }
 
@@ -615,11 +602,11 @@ int Func00404DF0(void *amx, void *nodep)
             }
         }
     }
-    return Helper00404BE0(port, (int)cell, node->m_8 << 2) > 0;
+    return Func00404BE0(amx, port, cell, node->m_8 << 2) > 0;
 }
 
 // 0x00405340: read line from file (eax = size in orig)
-int Func00405340(char *buf, void *file, int size)
+static int Func00405340(char *buf, void *file, int size)
 {
     int i = 0;
     int cr = 0;
@@ -698,15 +685,15 @@ int Func00405770(void *amx, void *nodep)
         return 0;
     }
     if (node->m_10) {
-        n = Helper00405340(size, (void *)node->m_4, buf);
-        Helper00403250((char *)cell, buf, node->m_10, 0, size);
+        n = Func00405340(buf, (void *)node->m_4, size);
+        Func00403250((char *)cell, buf, node->m_10, 0, size);
         return n;
     }
     return Helper00404EF0((void *)node->m_4, size, 1);
 }
 
 // 0x00405E90: scale float by type (eax = type, plain ret in orig)
-double Func00405E90(int type, float value)
+static double Func00405E90(int type, float value)
 {
     if (type == 1)
         return value * 3.14159265358979323846;
@@ -716,7 +703,7 @@ double Func00405E90(int type, float value)
 }
 
 // 0x00406100: unpack cells (eax/edi/edx register args in orig)
-int Func00406100(int *src, int count, int *dst)
+static int Func00406100(int *src, int count, int *dst)
 {
     int i;
     if ((unsigned int)*src > 0xffffff) {
@@ -734,13 +721,13 @@ int Func00406100(int *src, int count, int *dst)
 }
 
 // 0x00406170: packed byte address (eax = index, edx = base in orig)
-char *Func00406170(int index, char *base)
+static char *Func00406170(int index, char *base)
 {
     return base + ((index >> 2) << 2) - (index & 3) + 3;
 }
 
 // 0x004061C0: check AMX address range (edi/ecx register args in orig)
-int Func004061C0(void *amx, int addr)
+static int Func004061C0(void *amx, int addr)
 {
     int *cell;
     int result = Helper00403100(amx, addr, &cell);
@@ -762,7 +749,7 @@ int Func00406230(void *amx, void *nodep)
     cap = node->m_c * 4;
     if ((unsigned int)len > (unsigned int)(cap - 1))
         len = cap - 1;
-    if (Helper004061C0(node->m_4 + ((len + 4) >> 2) * 4 - 1, amx))
+    if (Func004061C0(amx, node->m_4 + ((len + 4) >> 2) * 4 - 1))
         return Helper004030F0(amx, 10);
     Helper00403100(amx, node->m_4, &cell);
     result = Helper00405F60(cell, len, 0);
@@ -783,22 +770,22 @@ int Func004062F0(void *amx, void *nodep)
     Helper004031D0((int)cell, &len);
     if (len >= node->m_c)
         len = node->m_c - 1;
-    if (Helper004061C0(node->m_4 + len * 4 + 3, amx))
+    if (Func004061C0(amx, node->m_4 + len * 4 + 3))
         return Helper004030F0(amx, 10);
     Helper00403100(amx, node->m_4, &cell2);
-    result = Helper00406100(cell, len, cell2);
+    result = Func00406100(cell, len, cell2);
     if (result)
         return Helper004030F0(amx, result);
     return len;
 }
 
 // 0x004064E0: compare cell arrays
-int Func004064E0(int *a, int *b, int count, int flag)
+static int Func004064E0(int *a, int *b, int count, int offset, int flag)
 {
     int i;
     int va = 0, vb = 0;
     for (i = 0; i < count; i++) {
-        va = Helper00406190(i + flag, a, flag);
+        va = Helper00406190(i + offset, a, flag);
         vb = Helper00406190(i, b, flag);
         if (va != vb)
             break;
@@ -831,7 +818,7 @@ int Func00406540(void *amx, void *nodep)
         n = node->m_10;
     if (!n)
         return 0;
-    result = Helper004064E0(a, b, amx, 0);
+    result = Func004064E0(a, b, n, 0, node->m_c);
     if (!result && n != node->m_10)
         result = lena - lenb;
     return result;
@@ -859,8 +846,8 @@ int Func00406850(void *amx, void *nodep)
         i = start - 1;
         do {
             i++;
-            c = *Helper00406170(i + count, (char *)cell);
-            *Helper00406170(i, (char *)cell) = c;
+            c = *Func00406170(i + count, (char *)cell);
+            *Func00406170(i, (char *)cell) = c;
         } while (c);
         if (i == 0)
             *cell = 0;
@@ -903,12 +890,12 @@ int Func00406BC0(void *amx, void *nodep)
     if (neg)
         buf[0] = '-';
     Helper00403100(amx, node->m_4, &cell);
-    Helper00403250((char *)cell, buf, node->m_c, 0, 0x7fffffff);
+    Func00403250((char *)cell, buf, node->m_c, 0, 0x7fffffff);
     return result;
 }
 
 // 0x00406C90: uu-decode (eax = dst, ecx = src in orig)
-int Func00406C90(char *dst, const char *src)
+static int Func00406C90(char *dst, const char *src)
 {
     int count = ((unsigned char)*src - 0x20) & 0x3f;
     int n = count;
@@ -926,7 +913,7 @@ int Func00406C90(char *dst, const char *src)
 }
 
 // 0x00406D10: uu-encode (eax = len, ecx = dst in orig)
-int Func00406D10(char *dst, const unsigned char *src, int len)
+static int Func00406D10(char *dst, const unsigned char *src, int len)
 {
     int n = len;
     if (len > 0x3f)
@@ -958,17 +945,17 @@ int Func00406D10(char *dst, const unsigned char *src, int len)
 }
 
 // 0x00407390: table lookup (eax = index in orig)
-int Func00407390(int index) { return g_004ED420[index]; }
+static int Func00407390(int index) { return g_004ED420[index]; }
 
 // 0x00407D80: store pair to globals (eax/ecx in orig)
-void Func00407D80(int a, int b)
+static void Func00407D80(int a, int b)
 {
     g_004ED46C = a;
     g_004ED470 = b;
 }
 
 // 0x004083A0: unescape string in place (edi = str, switch table in orig)
-int Func004083A0(char *str)
+static int Func004083A0(char *str)
 {
     if (!str)
         return -1;
@@ -998,19 +985,56 @@ int Func004083A0(char *str)
 }
 
 // 0x004091B0: table lookup (eax = index in orig)
-int Func004091B0(int index) { return g_004B2D00[index]; }
+static int Func004091B0(int index) { return g_004B2D00[index]; }
 
 // 0x0040A330: increment field (eax = this in orig)
-struct CUnk0040A330 { char _pad[0x16]; short m_16; void Inc(); };
-void CUnk0040A330::Inc() { m_16++; }
+struct CUnk0040A330 { char _pad[0x16]; short m_16; };
+static void Func0040A330(CUnk0040A330 *s) { s->m_16++; }
 
 // 0x0040A4B0: tail-call with zero (eax = 0 in orig)
-void Func0040A4B0() { Helper0040A440(0); }
+static void Func0040A4B0() { Helper0040A440(0); }
 
 // 0x0040A5F0: get field (eax = this in orig)
-struct CUnk0040A5F0 { char _pad[0x16]; short m_16; int Get(); };
-int CUnk0040A5F0::Get() { return m_16; }
+struct CUnk0040A5F0 { char _pad[0x16]; short m_16; };
+static int Func0040A5F0(CUnk0040A5F0 *s) { return s->m_16; }
 
 // 0x0040B710: set field (ecx = this, eax = value in orig)
-struct CUnk0040B710 { char _pad[0x18]; int m_18; void Set(int v); };
-void CUnk0040B710::Set(int v) { m_18 = v; }
+struct CUnk0040B710 { char _pad[0x18]; int m_18; };
+static void Func0040B710(CUnk0040B710 *s, int v) { s->m_18 = v; }
+
+// Anchor: reference every converted static so its COMDAT is emitted.
+extern "C" int anchor29(void *p)
+{
+    int r = 0;
+    Func00401000((char *)p);
+    Func00401240((char *)p, r, r);
+    r += (int)Func004039B0((char *)p, r);
+    r += (int)Func004039E0((char *)p, r, r, r);
+    r += Func00403D30(&r, (char *)p, &r, &r, (char *)p, (char)r);
+    Func00404150(r, &r);
+    r += Func004041B0(r, &r, r, p);
+    r += (int)Func00404480((void **)p);
+    Func004044B0(p, (void **)p);
+    Func004044D0(p, (const char *)p, r, r);
+    r += (int)Func00404530((void **)p, (const char *)p, r, r, (void **)p);
+    r += (int)Func004047D0(r);
+    r += Func00404B90(p, r);
+    r += Func00404BE0(p, r, p, r);
+    r += Func00405340((char *)p, p, r);
+    r += (int)Func00405E90(r, (float)r);
+    r += Func00406100(&r, r, &r);
+    r += (int)Func00406170(r, (char *)p);
+    r += Func004061C0(p, r);
+    r += Func004064E0(&r, &r, r, r, r);
+    r += Func00406C90((char *)p, (const char *)p);
+    r += Func00406D10((char *)p, (const unsigned char *)p, r);
+    r += Func00407390(r);
+    Func00407D80(r, r);
+    r += Func004083A0((char *)p);
+    r += Func004091B0(r);
+    Func0040A330((CUnk0040A330 *)p);
+    Func0040A4B0();
+    r += Func0040A5F0((CUnk0040A5F0 *)p);
+    Func0040B710((CUnk0040B710 *)p, r);
+    return r;
+}

@@ -619,15 +619,15 @@ struct CUnk0044DE00 {
 
 unsigned char CUnk0044DE00::Wrap(char *dst, int bytes)
 {
-    if (m_8 & 7) {
-        return Helper(dst, bytes * 8, 1);
+    if (!(m_8 & 7)) {
+        if (m_8 + bytes * 8 > m_0) {
+            return 0;
+        }
+        memcpy(dst, m_c + (m_8 >> 3), bytes);
+        m_8 += bytes * 8;
+        return 1;
     }
-    if (m_8 + bytes * 8 > m_0) {
-        return 0;
-    }
-    memcpy(dst, m_c + (m_8 >> 3), bytes);
-    m_8 += bytes * 8;
-    return 1;
+    return Helper(dst, bytes * 8, 1);
 }
 
 // 0x0045b930
@@ -890,14 +890,16 @@ void CUnk00483A20::Wrap(int id)
     if (!m_flag[id]) {
         return;
     }
-    ((CPool00483A20 *)g_pNetGame->m_c)->Helper(id, m_w2d53);
+    unsigned short w = m_w2d53;
+    ((CPool00483A20 *)g_pNetGame->m_c)->Helper(id, w);
     m_flag[id] = 0;
     m_count--;
+    CScript00483A20 *script = (CScript00483A20 *)g_pNetGame->m_0;
     if (g_pNetGame->m_4) {
         ((CScript00483A20 *)g_pNetGame->m_4)->Helper(id, m_w2d53);
     }
-    if (g_pNetGame->m_0) {
-        ((CScript00483A20 *)g_pNetGame->m_0)->Helper(id, m_w2d53);
+    if (script) {
+        script->Helper(id, m_w2d53);
     }
 }
 
@@ -932,14 +934,16 @@ void CUnk00483C10::Wrap(int id)
     if (!m_flag[id]) {
         return;
     }
-    ((CPool00483C10 *)g_pNetGame->m_8)->Helper(id, m_w2d53);
+    unsigned short w = m_w2d53;
+    ((CPool00483C10 *)g_pNetGame->m_8)->Helper(id, w);
     m_flag[id] = 0;
     m_count--;
+    CScript00483C10 *script = (CScript00483C10 *)g_pNetGame->m_0;
     if (g_pNetGame->m_4) {
         ((CScript00483C10 *)g_pNetGame->m_4)->Helper(id, m_w2d53);
     }
-    if (g_pNetGame->m_0) {
-        ((CScript00483C10 *)g_pNetGame->m_0)->Helper(id, m_w2d53);
+    if (script) {
+        script->Helper(id, m_w2d53);
     }
 }
 
@@ -977,14 +981,16 @@ void CUnk00483DF0::Wrap(int id)
     if (m_count > 0x32) {
         return;
     }
-    ((CPool00483DF0 *)g_pNetGame->m_28)->Helper(id, m_w2d53);
+    unsigned short w = m_w2d53;
+    ((CPool00483DF0 *)g_pNetGame->m_28)->Helper(id, w);
     m_flag[id]++;
     m_count++;
+    CScript00483DF0 *script = (CScript00483DF0 *)g_pNetGame->m_0;
     if (g_pNetGame->m_4) {
         ((CScript00483DF0 *)g_pNetGame->m_4)->Helper(id, m_w2d53);
     }
-    if (g_pNetGame->m_0) {
-        ((CScript00483DF0 *)g_pNetGame->m_0)->Helper(id, m_w2d53);
+    if (script) {
+        script->Helper(id, m_w2d53);
     }
 }
 
@@ -1025,14 +1031,16 @@ void CUnk00483B80::Wrap(int id)
     if (m_count > 200) {
         return;
     }
-    ((CPool00483B80 *)g_pNetGame->m_8)->Helper(id, m_w2d53);
+    unsigned short w = m_w2d53;
+    ((CPool00483B80 *)g_pNetGame->m_8)->Helper(id, w);
     m_flag[id]++;
     m_count++;
+    CScript00483B80 *script = (CScript00483B80 *)g_pNetGame->m_0;
     if (g_pNetGame->m_4) {
         ((CScript00483B80 *)g_pNetGame->m_4)->Helper(id, m_w2d53);
     }
-    if (g_pNetGame->m_0) {
-        ((CScript00483B80 *)g_pNetGame->m_0)->Helper(id, m_w2d53);
+    if (script) {
+        script->Helper(id, m_w2d53);
     }
 }
 
@@ -1064,14 +1072,16 @@ void CUnk00483E70::Wrap(int id)
     if (!g_pNetGame->m_28) {
         return;
     }
-    ((CPool00483E70 *)g_pNetGame->m_28)->Helper(id, m_w2d53);
+    unsigned short w = m_w2d53;
+    ((CPool00483E70 *)g_pNetGame->m_28)->Helper(id, w);
     m_flag[id] = 0;
     m_count--;
+    CScript00483E70 *script = (CScript00483E70 *)g_pNetGame->m_0;
     if (g_pNetGame->m_4) {
         ((CScript00483E70 *)g_pNetGame->m_4)->Helper(id, m_w2d53);
     }
-    if (g_pNetGame->m_0) {
-        ((CScript00483E70 *)g_pNetGame->m_0)->Helper(id, m_w2d53);
+    if (script) {
+        script->Helper(id, m_w2d53);
     }
 }
 
@@ -1432,8 +1442,9 @@ int CUnk004891E0::Wrap(char *name)
         return 0;
     }
     CElem004891E0 *e = &m_elem[idx];
-    if (e->m_39) {
-        free(e->m_39);
+    void *p = e->m_39;
+    if (p) {
+        free(p);
     }
     memset(e, 0, 0x3d);
     *(void **)((char *)this + idx * 4 + 0xbea0) = 0;
@@ -1463,8 +1474,9 @@ int CUnk0049F0A0::Wrap(char *name)
         return 0;
     }
     CElem0049F0A0 *e = &m_elem[idx];
-    if (e->m_39) {
-        free(e->m_39);
+    void *p = e->m_39;
+    if (p) {
+        free(p);
     }
     memset(e, 0, 0x3d);
     *(void **)((char *)this + idx * 4 + 0x1dc90) = 0;

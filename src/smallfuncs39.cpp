@@ -1294,8 +1294,9 @@ void CUnk0045DD40::Wrap()
     m_2e8.m_11c = Helper0044E910_0045DD40();
     m_2e8.m_120 = 0;
     m_2e8.m_124 = 0;
-    m_2e8.m_128 = Helper0044E910_0045DD40();
+    int t0045DD40 = Helper0044E910_0045DD40();
     m_478 = g_004B26F0_0045DD40;
+    m_2e8.m_128 = t0045DD40;
     m_2e8.m_12c = 0;
     m_2e8.m_130 = 0;
     m_420 = 4;
@@ -1332,7 +1333,9 @@ struct CQueue0045DF80 {
     unsigned int m_c;
     unsigned int Size()
     {
-        return m_4 > m_8 ? m_c - m_4 + m_8 : m_8 - m_4;
+        if (m_8 >= m_4)
+            return m_8 - m_4;
+        return m_c - m_4 + m_8;
     }
 };
 
@@ -1871,6 +1874,7 @@ void CUnk00463220::Wrap(char *name, int len, CBit00463220 *bs, int key)
         bs->Method0044E080((char *)&x, 0x10, 1);
         return;
     }
+    int x;
     CBit00463220 local;
     int n;
     if (len > 0 && (int)strlen(name) >= len)
@@ -1878,7 +1882,7 @@ void CUnk00463220::Wrap(char *name, int len, CBit00463220 *bs, int key)
     else
         n = strlen(name);
     sub->Method0044E570(name, n, &local);
-    int x = local.m_0;
+    x = local.m_0;
     bs->Method0044E080((char *)&x, 0x10, 1);
     bs->Method0044DF40(local.m_c, (unsigned short)x, 1);
 }
@@ -1894,17 +1898,14 @@ struct CUnk00463840 {
 
 void CUnk00463840::Wrap(unsigned char *a, unsigned char *b)
 {
+    unsigned int *pa = (unsigned int *)a;
+    unsigned int *pb = (unsigned int *)b;
     unsigned int sum = 0;
     for (int i = 0; i < 32; i++) {
-        *(unsigned int *)b +=
-            (((*(unsigned int *)a << 4) ^ (*(unsigned int *)a >> 5)) +
-             *(unsigned int *)a) ^
-            (sum + m_25c[sum & 3]);
+        *pb += (((*pa << 4) ^ (*pa >> 5)) + *pa) ^ (sum + m_25c[sum & 3]);
         sum += m_270;
-        *(unsigned int *)a +=
-            (((*(unsigned int *)b << 4) ^ (*(unsigned int *)b >> 5)) +
-             *(unsigned int *)b) ^
-            (sum + m_25c[(sum >> 11) & 3]);
+        *pa += (((*pb << 4) ^ (*pb >> 5)) + *pb) ^
+               (sum + m_25c[(sum >> 11) & 3]);
     }
 }
 
@@ -1919,17 +1920,14 @@ struct CUnk004639C0 {
 
 void CUnk004639C0::Wrap(unsigned char *a, unsigned char *b)
 {
+    unsigned int *pa = (unsigned int *)a;
+    unsigned int *pb = (unsigned int *)b;
     unsigned int sum = m_26c;
     for (int i = 0; i < 32; i++) {
-        *(unsigned int *)a -=
-            (((*(unsigned int *)b << 4) ^ (*(unsigned int *)b >> 5)) +
-             *(unsigned int *)b) ^
-            (sum + m_25c[(sum >> 11) & 3]);
+        *pa -= (((*pb << 4) ^ (*pb >> 5)) + *pb) ^
+               (sum + m_25c[(sum >> 11) & 3]);
         sum -= m_270;
-        *(unsigned int *)b -=
-            (((*(unsigned int *)a << 4) ^ (*(unsigned int *)a >> 5)) +
-             *(unsigned int *)a) ^
-            (sum + m_25c[sum & 3]);
+        *pb -= (((*pa << 4) ^ (*pa >> 5)) + *pa) ^ (sum + m_25c[sum & 3]);
     }
 }
 // ---- 0x00463e20 (3D text label pool add, 1024 slots) ----
@@ -1956,7 +1954,7 @@ struct CPlayer00463E20 {
     char _pad[0x2f95];
     unsigned char m_2f95;
     float Method004840F0(float x, float y, float z);
-    void Method00483C90(unsigned short id);
+    void Method00483C90(int id);
 };
 
 struct CPool00463E20 {
@@ -2201,10 +2199,10 @@ struct CElem00464A80 {
 
 struct CUnk00464A80 {
     CElem00464A80 m_0[1];
-    void Wrap(int id, int to, unsigned int color);
+    void Wrap(unsigned short id, int to, unsigned int color);
 };
 
-void CUnk00464A80::Wrap(int id, int to, unsigned int color)
+void CUnk00464A80::Wrap(unsigned short id, int to, unsigned int color)
 {
     CBit00464A80 bs;
     int x = id;
@@ -2246,10 +2244,10 @@ struct CElem00464BD0 {
 
 struct CUnk00464BD0 {
     CElem00464BD0 m_0[1];
-    void Wrap(int id, unsigned int color);
+    void Wrap(unsigned short id, unsigned int color);
 };
 
-void CUnk00464BD0::Wrap(int id, unsigned int color)
+void CUnk00464BD0::Wrap(unsigned short id, unsigned int color)
 {
     CBit00464BD0 bs;
     int x = id;

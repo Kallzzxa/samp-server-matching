@@ -131,7 +131,7 @@ void Func004525F0(CBig16 *a, CBig16 *b, CBig16 *q, CBig16 *r)
                 do {
                     Helper004514A0(&t);
                     bits--;
-                } while (Helper004513A0((CBig16 *)((char *)&t + 4), r));
+                } while (Helper004513A0(&t, r));
             }
             goto done;
         }
@@ -148,8 +148,8 @@ done:
             if (!Helper004513A0(&t, r)) {
                 Helper004514D0(r, &t);
                 Helper004513E0(q, shift);
-                q->m[0] |= 1;
                 shift = 0;
+                q->m[0] |= 1;
             }
             Helper004514A0(&t);
             bits--;
@@ -191,7 +191,7 @@ void Func00452770(CBig16 *a, CBig16 *b, CBig16 *r)
                 do {
                     Helper004514A0(&t);
                     bits--;
-                } while (Helper004513A0((CBig16 *)((char *)&t + 4), r));
+                } while (Helper004513A0(&t, r));
             }
             goto done;
         }
@@ -240,7 +240,7 @@ void Func004528C0(CBig8 *a, CBig8 *b, CBig8 *r)
                 do {
                     Helper004515A0(&t);
                     bits--;
-                } while (Helper004512C0((CBig8 *)((char *)&t + 4), r));
+                } while (Helper004512C0(&t, r));
             }
             goto done;
         }
@@ -259,7 +259,8 @@ done:
 // ---- 0x00452ca0 (4-word division) ----
 void Func00452CA0(CBig4 *a, CBig4 *b, CBig4 *q, CBig4 *r)
 {
-    CBig4 t = *b;
+    CBig4 t;
+    t = *b;
     *r = *a;
     memset(q, 0, sizeof(CBig4));
     int bits = 1;
@@ -290,7 +291,7 @@ void Func00452CA0(CBig4 *a, CBig4 *b, CBig4 *q, CBig4 *r)
                 do {
                     Helper00451300(&t);
                     bits--;
-                } while (Helper00450FF0((CBig4 *)((char *)&t + 4), r));
+                } while (Helper00450FF0(&t, r));
             }
             goto done;
         }
@@ -307,8 +308,8 @@ done:
             if (!Helper00450FF0(&t, r)) {
                 Helper004510C0(r, &t);
                 Helper00451720(q, shift);
-                q->m[0] |= 1;
                 shift = 0;
+                q->m[0] |= 1;
             }
             Helper00451300(&t);
             bits--;
@@ -351,7 +352,7 @@ void Func00452F60(CBig8 *a, CBig8 *b, CBig8 *q, CBig8 *r)
                 do {
                     Helper004515A0(&t);
                     bits--;
-                } while (Helper004512C0((CBig8 *)((char *)&t + 4), r));
+                } while (Helper004512C0(&t, r));
             }
             goto done;
         }
@@ -368,8 +369,8 @@ done:
             if (!Helper004512C0(&t, r)) {
                 Helper00451340(r, &t);
                 Helper004511E0(q, shift);
-                q->m[0] |= 1;
                 shift = 0;
+                q->m[0] |= 1;
             }
             Helper004515A0(&t);
             bits--;
@@ -411,7 +412,7 @@ void Func004530F0(CBig4 *a, CBig4 *b, CBig4 *r)
                 do {
                     Helper00451300(&t);
                     bits--;
-                } while (Helper00450FF0((CBig4 *)((char *)&t + 4), r));
+                } while (Helper00450FF0(&t, r));
             }
             goto done;
         }
@@ -1046,7 +1047,6 @@ struct CRak38 : CRakBase38 {
     CBit38 m_c;
     CBit38 m_120;
     CId38 m_234;
-    unsigned short m_238;
     char m_23a[0x100];
     unsigned char m_33a;
     char _pad3[1];
@@ -1155,7 +1155,6 @@ CRak38::CRak38()
     m_6 = 0;
     m_c18 = -1;
     m_234 = g_004CAC3C;
-    m_238 = g_004CAC3C.m_4;
     *(char *)((char *)this + 0xdc4) = 0;
     m_c27 = 0;
     m_33a = 0;
@@ -1482,14 +1481,14 @@ void CRak38::Method00455B00(CId38 id, unsigned char a, int b)
     v.m_0 = 0x20;
     bs.Write((char *)&v, 8, 1);
     if (a) {
-        CRemote38 *remote = Method00453950(id, 0, 0);
+        CRemote38 *remote = Method00453950(id, 0, 1);
         if (!remote)
             return;
         Method00453AC0(bs.m_c, bs.m_0, 1, 6, 0, id, 0, b,
                        Helper0044E910());
         remote->m_cb0 = 1;
     } else {
-        Method00452170(bs.m_c, bs.m_0, 1, 6, 0, id, a, b);
+        Method00452170(bs.m_c, bs.m_0, 1, 6, b, id, 0, 1);
     }
 }
 
@@ -1580,7 +1579,7 @@ unsigned char CRak38::Method00455EC0(char *data, char *data2, int bits,
 
 // ---- 0x004560f0 (send SHA1 challenge response) ----
 struct CSha38 {
-    char _pad[0x80];
+    char _pad[0xb4];
     CSha38();
     ~CSha38();
     void Init();                                    // 0x00460b10
@@ -1592,7 +1591,7 @@ struct CSha38 {
 void CRak38::Method004560F0(CId38 id)
 {
     CSha38 sha;
-    char buf[0x48];
+    char buf[0x3c];
     buf[0] = 0xf;
     if (Helper0044E910() > *(int *)((char *)this + 0xd98))
         Method004508E0();
@@ -1648,7 +1647,7 @@ void CRak38::Method004564D0(CId38 id, unsigned char a, unsigned char b,
         return;
     }
     if (b) {
-        for (unsigned int i = 0; i < m_8; i++) {
+        for (unsigned short i = 0; i < m_8; i++) {
             if (m_33c[i].m_0 && m_33c[i].m_1.Equal(&id)) {
                 m_33c[i].m_0 = 0;
                 for (unsigned int j = 0; j < m_3b8.m_4; j++)

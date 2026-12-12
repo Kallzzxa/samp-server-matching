@@ -451,7 +451,7 @@ void Func004A89B5(unsigned int *slot)
 // ---- 0x004a89cc (qNaN handling: eax = class bits, value in st(0)) ----
 extern double g_004C4510;
 
-int Func004A89CC(int code, double *x)
+static int Func004A89CC(int code, double *x)
 {
     if (code & 0x80000) {
         return 7;
@@ -661,3 +661,9 @@ call:
 }
 
 #pragma optimize("t", on)
+
+// Anchor: keep converted static function emitted.
+int AnchorSmallfuncs36(double *x)
+{
+    return Func004A89CC(0, x);
+}

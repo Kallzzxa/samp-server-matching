@@ -256,10 +256,8 @@ int CUnk00497170::Wrap(unsigned char a1, int a2, int a3, int a4,
     int id = m_105.Add(e);
     if (g_004FC43844A) {
         CBit44A bs;
-        union {
-            int x;
-            CByte44A b;
-        };
+        int x;
+        CByte44A b;
         x = id;
         bs.Write((char *)&x, 32, 1);
         x = m_105.m_4;
@@ -296,8 +294,8 @@ void Func00497750(CRpc44A *arg)
     if (g_004FC43844A->m_5e != 1) {
         return;
     }
-    int id = g_0051C18C44A->V57(sender);
-    if ((unsigned short)id >= 1000) {
+    unsigned short id = g_0051C18C44A->V57(sender);
+    if (id >= 1000) {
         return;
     }
     CPlayerPool44A *pool = g_004FC43844A->m_8;
@@ -725,7 +723,7 @@ void CUnk0049BA40::Wrap(unsigned int *aHi, unsigned int *aLo,
         }
     }
     if (carry1 && carry2) {
-        for (int i = 6; i < 9; i++) {
+        for (unsigned int i = 6; i < 9; i++) {
             if (++buf[i]) {
                 break;
             }
@@ -777,7 +775,7 @@ void CUnk0049BCA0::Wrap(unsigned int *aHi, unsigned int *aLo,
         }
     }
     if (carry1 && carry2) {
-        for (int i = 8; i < 12; i++) {
+        for (unsigned int i = 8; i < 12; i++) {
             if (++buf[i]) {
                 break;
             }
@@ -789,13 +787,13 @@ void CUnk0049BCA0::Wrap(unsigned int *aHi, unsigned int *aLo,
     if (Helper0049B34044B(buf, out, 12, 8, buf)) {
         THROW44B(0x54a);
     }
-    for (int i = 10; i < 12; i++) {
+    for (unsigned int i = 10; i < 12; i++) {
         if (buf[i]) {
             THROW44B(0x555);
         }
     }
     if (Helper0049B2C044B(out + 4, buf, 10, 10, out + 4)) {
-        THROW44B(0x55e);
+        THROW44B(0x559);
     }
 }
 
@@ -834,7 +832,7 @@ void CUnk0049BF30::Wrap(unsigned int *aHi, unsigned int *aLo,
         }
     }
     if (carry1 && carry2) {
-        for (int i = 14; i < 21; i++) {
+        for (unsigned int i = 14; i < 21; i++) {
             if (++buf[i]) {
                 break;
             }
@@ -846,13 +844,13 @@ void CUnk0049BF30::Wrap(unsigned int *aHi, unsigned int *aLo,
     if (Helper0049B34044B(buf, out, 21, 14, buf)) {
         THROW44B(0x54a);
     }
-    for (int i = 19; i < 21; i++) {
+    for (unsigned int i = 19; i < 21; i++) {
         if (buf[i]) {
             THROW44B(0x555);
         }
     }
     if (Helper0049B2C044B(out + 7, buf, 19, 19, out + 7)) {
-        THROW44B(0x55e);
+        THROW44B(0x559);
     }
 }
 
@@ -890,7 +888,7 @@ void CUnk0049C1B0::Wrap(unsigned int *aHi, unsigned int *aLo,
         }
     }
     if (carry1 && carry2) {
-        for (int i = 12; i < 18; i++) {
+        for (unsigned int i = 12; i < 18; i++) {
             if (++buf[i]) {
                 break;
             }
@@ -942,7 +940,7 @@ void CUnk0049C420::Wrap(unsigned int *aHi, unsigned int *aLo,
         }
     }
     if (carry1 && carry2) {
-        for (int i = 26; i < 39; i++) {
+        for (unsigned int i = 26; i < 39; i++) {
             if (++buf[i]) {
                 break;
             }
@@ -954,13 +952,13 @@ void CUnk0049C420::Wrap(unsigned int *aHi, unsigned int *aLo,
     if (Helper0049B34044B(buf, out, 39, 26, buf)) {
         THROW44B(0x54a);
     }
-    for (int i = 37; i < 39; i++) {
+    for (unsigned int i = 37; i < 39; i++) {
         if (buf[i]) {
             THROW44B(0x555);
         }
     }
     if (Helper0049B2C044B(out + 13, buf, 37, 37, out + 13)) {
-        THROW44B(0x55e);
+        THROW44B(0x559);
     }
 }
 
@@ -998,7 +996,7 @@ void CUnk0049C6F0::Wrap(unsigned int *aHi, unsigned int *aLo,
         }
     }
     if (carry1 && carry2) {
-        for (int i = 50; i < 75; i++) {
+        for (unsigned int i = 50; i < 75; i++) {
             if (++buf[i]) {
                 break;
             }

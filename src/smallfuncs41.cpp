@@ -273,14 +273,14 @@ int Func0047B370(void *amx, int *params)
         return 0;
     if (!g_004FC438_A41->m_8->m_24de4[(unsigned short)params[2]])
         return 0;
-    int cell;
-    Helper00403100(amx, params[3], &cell);
-    Helper004031D0(cell, &len);
+    int *p = params;
+    Helper00403100(amx, p[3], (int *)&params);
+    Helper004031D0((int)params, &len);
     char *str;
     if (len > 0) {
         str = (char *)_alloca(len + 1);
         if (str)
-            Helper00403350(str, cell, 0, len + 1);
+            Helper00403350(str, (int)params, 0, len + 1);
         else
             str = g_004FC400_A41;
     } else {
@@ -288,13 +288,13 @@ int Func0047B370(void *amx, int *params)
     }
     unsigned char slen = (unsigned char)strlen(str);
     CBitA41 bs;
-    int x = (unsigned short)params[2];
-    bs.Write((char *)&x, 16, 1);
-    unsigned char b = slen;
-    bs.Write((char *)&b, 8, 1);
+    params = (int *)(unsigned short)p[2];
+    bs.Write((char *)&params, 16, 1);
+    ((unsigned char *)&params)[3] = slen;
+    bs.Write((char *)&params + 3, 8, 1);
     bs.Write2(str, slen);
     g_004FC438_A41->Send00493C10(g_sz004BE8E0_A41, &bs,
-                                 (unsigned short)params[1], 3);
+                                 (unsigned short)p[1], 3);
     return 1;
 }
 
@@ -306,14 +306,14 @@ int Func0047B4F0(void *amx, int *params)
         return 0;
     if (!g_004FC438_A41->m_8->m_24de4[(unsigned short)params[1]])
         return 0;
-    int cell;
-    Helper00403100(amx, params[2], &cell);
-    Helper004031D0(cell, &len);
+    int *p = params;
+    Helper00403100(amx, p[2], (int *)&params);
+    Helper004031D0((int)params, &len);
     char *str;
     if (len > 0) {
         str = (char *)_alloca(len + 1);
         if (str)
-            Helper00403350(str, cell, 0, len + 1);
+            Helper00403350(str, (int)params, 0, len + 1);
         else
             str = g_004FC400_A41;
     } else {
@@ -321,10 +321,10 @@ int Func0047B4F0(void *amx, int *params)
     }
     unsigned char slen = (unsigned char)strlen(str);
     CBitA41 bs;
-    int x = (unsigned short)params[1];
-    bs.Write((char *)&x, 16, 1);
-    unsigned char b = slen;
-    bs.Write((char *)&b, 8, 1);
+    params = (int *)(unsigned short)p[1];
+    bs.Write((char *)&params, 16, 1);
+    ((unsigned char *)&params)[3] = slen;
+    bs.Write((char *)&params + 3, 8, 1);
     bs.Write2(str, slen);
     g_004FC438_A41->SendAll00493960(g_sz004BE8E0_A41, &bs, 0xffff, 3);
     return 1;
@@ -335,33 +335,33 @@ int Func0047B810(void *amx, int *params)
 {
     int time;
     int len;
-    int cell;
-    Helper00403100(amx, params[1], &cell);
-    Helper004031D0(cell, &len);
+    int *p = params;
+    Helper00403100(amx, p[1], (int *)&params);
+    Helper004031D0((int)params, &len);
     char *str;
     if (len > 0) {
         str = (char *)_alloca(len + 1);
         if (str)
-            Helper00403350(str, cell, 0, len + 1);
+            Helper00403350(str, (int)params, 0, len + 1);
         else
             str = 0;
     } else {
         str = 0;
     }
-    time = params[2];
-    int style = params[3];
+    time = p[2];
+    int style = p[3];
     if (!str)
         str = g_004FC400_A41;
     int slen = strlen(str);
     if (!slen)
         return 0;
     CBitA41 bs;
-    int x = style;
-    bs.Write((char *)&x, 32, 1);
-    x = time;
-    bs.Write((char *)&x, 32, 1);
-    x = slen;
-    bs.Write((char *)&x, 32, 1);
+    params = (int *)style;
+    bs.Write((char *)&params, 32, 1);
+    params = (int *)time;
+    bs.Write((char *)&params, 32, 1);
+    params = (int *)slen;
+    bs.Write((char *)&params, 32, 1);
     bs.Write2(str, slen);
     g_004FC438_A41->SendAll00493960(g_sz004BE8E8_A41, &bs, 0xffff, 3);
     return 1;
@@ -1411,8 +1411,8 @@ int Func00482190(void *amx, int *params)
 int Func00482330(void *amx, int *params)
 {
     void *db = 0;
-    int id = params[1];
-    if ((unsigned int)(id - 1) < g_004FC40C_C41.m_count) {
+    unsigned int id = params[1];
+    if (id - 1 < g_004FC40C_C41.m_count) {
         db = g_004FC40C_C41.m_pp[id - 1];
     }
     if (!db) {
@@ -1868,7 +1868,7 @@ tail:
 // ===== part D =====
 // Batch 10 worker 41 part D: 0x483320-0x485020 (SA-MP CPlayer family)
 struct CVecD41 { float x, y, z; };
-struct CBlockD41 { char _pad[0x30]; };
+struct CBlockD41 { char _pad[0x40]; };
 struct CPktD41 { unsigned short m_0; char _pad[0x34]; };
 struct CValD41 { int m_0; };
 struct CByteValD41 { unsigned char m_0; char _pad[3]; };
