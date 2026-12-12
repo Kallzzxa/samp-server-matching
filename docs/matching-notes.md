@@ -659,3 +659,46 @@ New proven idioms:
   ESI-arg) — several flips came from identification, not permuting.
 - Remaining wall unchanged: parent-frame EH/SEH funclets, same-size
   scheduling coin-flips, SQLite TU-context ties (3 functions).
+
+## Batch 15 (2026-12-12): 2789 -> 2823 CI-checked matched
+
+Large batch, 16 parallel workers x2 rounds (+8, +26; zero regressions
+every round; CI 48984839677, 48985867729 success). 3649 checked, 2823
+byte-identical in CI; progress.py 2828/4925 (5 older recorded matches
+not in the CI unit set), samp-server 2389/3422 (69.81%), bytes 44.41%.
+Round 1 was weak (+8/114 assigned) — most permuter variants were
+codegen no-ops; round 2 flips came from identification: shaped dummies
+mirroring real static callees (SQLite/RakNet/LZMA), _alloca intrinsic
+declaration missing in smallfuncs10 (flipped 3 natives + 3 unassigned),
+ushort-id materialization, nested-positive pool-check block layout
+(retval-0 family), frame-struct forcing buf/bs layout (0x498ea0).
+
+Key findings:
+- Per-unit /GS works only if the function has a local buffer: VC7.1
+  emitted no cookie for ___multtenpow12 until its tmp struct became
+  `unsigned short m_0[6]` (the real _LDOUBLE shape) — then it flipped.
+  Per-unit /Ob1 rows added for 0x48c670 (LZMA) and 0x416450
+  (sqlite3FindDb); 0x48c670 flipped. Per-unit /Op for
+  __ms_p5_test_fdiv constant-folded the computation — reverted.
+- Variadic member does NOT reproduce plain-ret thiscall (0x40ba20 got
+  worse, reverted to __fastcall; only ret imm vs ret remains).
+  Variadic member DOES reproduce caller-cleanup for a thiscall-style
+  callee in other shapes (_sopen 0x4a6e53 prefix now exact).
+- SEH funclet gap bytes are evidence: __DestructExceptionObject filter
+  is `flag` itself, handler tail-jmps to terminate; __crtInitCritSec
+  filter reads _exception_code. Prefixes exact; funclet tails still
+  need asm extension once byte-verified (0x4a96e9 filter shape
+  `flag != 0` pending verification).
+- __abnormal_termination (0x4a17f2) flipped with an __asm body
+  (FS:[0] shape not producible from plain C++ so far) — temporary
+  scaffolding, revisit for the all-C++ end goal.
+- Largest unchecked identified: 0x460b40 RakNet SHA1::Transform,
+  0x4587f0 RakPeer::RunUpdateCycle (SA-MP modified), 0x401c90
+  amx_Exec, 0x48c780 LZMA GetOptimum (/Ob1 candidate), 0x456650
+  RakPeer::ProcessNetworkPacket, 0x45f7f0
+  ReliabilityLayer::HandleSocketReceiveFromConnectedPlayer,
+  0x44f110 RakNetStatistics::StatisticsToString (most mechanical).
+  No drop-in upstream adoption; ~29.9 KB total.
+- Remaining samp-server: 654 recorded mismatches (124 same-size,
+  61 ndiff<=8), 227 CRT lib, ~182 unchecked (mostly EH funclets +
+  the 7 big above + CRT __input/__output).

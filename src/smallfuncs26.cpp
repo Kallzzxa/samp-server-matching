@@ -195,13 +195,10 @@ extern "C" void _fassign(int flag, void *dest, const char *value)
 #pragma optimize("y", off)
 extern "C" int _ms_p5_test_fdiv(void)
 {
-    // Original stores x/y/z to distinct slots, reads x once
-    // (fdiv/fmul memory operands, fsubr x) and reloads z for the
-    // compare: /Op (precise FP) codegen, as in the CRT cpu_disp
-    // TU. Needs per-unit /Op flag; volatile locals (round 1)
-    // double-read x and reused the y slot for z.
-    double y;
-    double x;
+    // /Op experiment (batch 15 round 2) constant-folded the whole
+    // computation; volatile x/y is the closest known form.
+    volatile double y;
+    volatile double x;
     double z;
     y = 3145727.0;
     x = 4195835.0;

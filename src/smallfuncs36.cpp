@@ -133,11 +133,14 @@ void __fastcall Func004A1815(int code)
 // __except(1) added an inline filter/handler and kept push 8;
 // original frame push is 0x14).
 void __stdcall Func004A184A(void *ptr, unsigned int size, int count,
-                            Dtor36 dtor) throw()
+                            Dtor36 dtor)
 {
-    while (--count >= 0) {
-        ptr = (char *)ptr - size;
-        dtor(ptr);
+    __try {
+        while (--count >= 0) {
+            ptr = (char *)ptr - size;
+            dtor(ptr);
+        }
+    } __finally {
     }
 }
 
@@ -625,7 +628,7 @@ void Func004A96E9(CExcept36 *pExcept, unsigned char flag)
     if (pExcept && pExcept->m_1c->m_4) {
         __try {
             Helper004A139D(pExcept->m_18, pExcept->m_1c->m_4);
-        } __except (flag) {
+        } __except (flag != 0) {
             Helper004A9E58();
         }
     }

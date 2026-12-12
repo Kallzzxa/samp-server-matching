@@ -2055,7 +2055,7 @@ samp-server,0x004ad9b5,?Func004AD9B5@@YAXXZ,src/smallfuncs26.cpp,
 samp-server,0x004a8a28,?Func004A8A28@@YAHN@Z,src/smallfuncs26.cpp,
 samp-server,0x004ab078,__set_exp,src/smallfuncs26.cpp,
 samp-server,0x004a7068,__fassign,src/smallfuncs26.cpp,
-samp-server,0x004a73d8,__ms_p5_test_fdiv,src/smallfuncs26.cpp,/Op
+samp-server,0x004a73d8,__ms_p5_test_fdiv,src/smallfuncs26.cpp,
 samp-server,0x004a7375,__cfltcvt,src/smallfuncs26.cpp,
 samp-server,0x004a16a3,_FindAndUnlinkFrame,src/smallfuncs26.cpp,
 samp-server,0x004ad4ac,__IncMan,src/smallfuncs26.cpp,
