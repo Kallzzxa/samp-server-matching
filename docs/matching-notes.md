@@ -257,3 +257,46 @@ Closest remaining: ~94 batch-6 mismatches, mostly register-LTCG
 call setups at +-1..3 bytes or same-size; 2 MISSING SYM (0x42e910,
 0x473f40). Older closest: 81 same-size samp-server mismatches,
 main 2462 vs 2430, Pop family 33 vs 32, Reserve bitset 131 vs 132.
+
+## Batch 7 (2026-12-12): 1281 -> 1367 matched
+
+173 new samp-server units (`src/smallfuncs20.cpp`..`smallfuncs23.cpp`,
+ranges 0x401000-0x41FFFF / 0x420000-0x47FFFF / 0x480000-0x49FFFF /
+0x4A0000-0x4BFFFF CRT), 4 CI fix rounds, 86 newly byte-identical,
+zero regressions. 1943 checked, 1367 matched. samp-server 928/3422,
+samp-npc 392/1373, announce 47/130 (npc/announce regression-only).
+Per file: smallfuncs20 5/40, smallfuncs21 33/42, smallfuncs22 20/47,
+smallfuncs23 28/44.
+
+New proven facts / idioms:
+- SEH `__try/__finally` CRT wrappers (`_getch`, `fseek`, `_ftelli64`,
+  `__tzset`, `__updatetlocinfo`, `~type_info`): obj body is
+  byte-identical to orig; obj is +9/+10 bytes because the outlined
+  `__finally` funclet sits in the COMDAT, while in the original link
+  it was ICF-folded with an existing unlock wrapper. Needs a
+  match_check allowance (obj == orig + funclet tail), not source.
+- MSVC ignores `__fastcall` on variadic functions (emits cdecl
+  `YAH...ZZ`, all args on stack): variadic cannot fake plain-`ret`
+  caller-cleanup. Those LTCG plain-ret functions stay unproducible.
+- Packet builders: `unsigned short id = m_x;` local gives orig
+  `xor ecx,ecx; mov cx,[member]`; direct member access gives
+  `movzx` (+1 byte). Byte Write value must sit in a 4-byte struct
+  local (`unsigned char m_0; char _pad[3];`) or the byte lands at
+  slot+3 instead of slot+0. One shared `int x` reused for all
+  Write calls keeps frame offsets aligned.
+- `sqrt`/`fabs` must be `extern "C"` for VC7.1 intrinsic expansion;
+  C++-mangled declarations become calls. `_status87`/`_clear87`
+  are NOT intrinsics in VC7.1 (`_statfp`/`_clrfp` stay blocked).
+- `__declspec(noreturn)` on a definition still emits int3/pop
+  epilogue after a noreturn import call; orig has neither.
+- Back-references: return type does not count in compound-type
+  numbering (iterator-by-value erase: second param is `0`, not `1`);
+  first `PAX` after `PAPAX` is written in full, not back-referenced.
+- Bool-ish getter orig shape `mov dl,[ecx+N]; xor eax,eax; test dl,dl;
+  sete al` (11 bytes) not reproduced by `!field`/`field==0` under
+  either /Os or /Ot (obj 8-9 bytes); scheduling/idiom-blocked.
+
+Closest remaining: ~87 batch-7 mismatches (mostly LTCG register-arg
+in 0x40xxxx range, packet-builder +-2, same-size scheduling), SEH
+six pending match_check ICF-funclet allowance. Older closest: 81
+same-size samp-server mismatches, main 2462 vs 2430, Pop 33 vs 32.
