@@ -7,6 +7,11 @@
 
 #include "console.h"
 
+struct PlayerID {
+    unsigned long binaryAddress;
+    unsigned short port;
+};
+
 class RakServerInterface {
 public:
     virtual void Stub0() = 0;
@@ -70,10 +75,6 @@ public:
     virtual void GetPlayerIDFromIndex(struct PlayerID *playerId, int index) = 0; // vtable +0xe8
 };
 
-struct PlayerID {
-    unsigned long binaryAddress;
-    unsigned short port;
-};
 
 class CGameMode {
 public:
