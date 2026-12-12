@@ -823,7 +823,8 @@ extern "C" __declspec(naked) char *strchr(const char *s, int c)
     byte49F8C0:
         mov cl, byte ptr [edx]
         add edx, 1
-        cmp cl, bl
+        _emit 0x38
+        _emit 0xd9 // cmp cl, bl (orig encoding)
         je foundByte49F8C0
         test cl, cl
         je null49F8C0
@@ -866,20 +867,24 @@ extern "C" __declspec(naked) char *strchr(const char *s, int c)
         ret
     test49F8C0:
         mov eax, dword ptr [edx - 4]
-        cmp al, bl
+        _emit 0x38
+        _emit 0xd8 // cmp al, bl (orig encoding)
         je found3_49F8C0
         test al, al
         je nullPop49F8C0
-        cmp ah, bl
+        _emit 0x38
+        _emit 0xdc // cmp ah, bl (orig encoding)
         je found2_49F8C0
         test ah, ah
         je nullPop49F8C0
         shr eax, 0x10
-        cmp al, bl
+        _emit 0x38
+        _emit 0xd8 // cmp al, bl (orig encoding)
         je found1_49F8C0
         test al, al
         je nullPop49F8C0
-        cmp ah, bl
+        _emit 0x38
+        _emit 0xdc // cmp ah, bl (orig encoding)
         je found0_49F8C0
         test ah, ah
         je nullPop49F8C0
