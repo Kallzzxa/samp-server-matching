@@ -24,6 +24,12 @@ struct PluginData_s {
     ProcessTick_t ProcessTick;// +0x14
     AmxLoad_t AmxLoad;       // +0x18
     AmxUnload_t AmxUnload;   // +0x1c
+
+    PluginData_s()
+        : hModule(NULL), dwSupportFlags(0), Load(NULL), Unload(NULL),
+          Supports(NULL), ProcessTick(NULL), AmxLoad(NULL), AmxUnload(NULL)
+    {
+    }
 }; // sizeof == 0x20
 
 class CPlugins {

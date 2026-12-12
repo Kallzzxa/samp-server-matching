@@ -202,7 +202,7 @@ void CPlugins::DoProcessTick()
 // 0x00469c30
 void CPlugins::DoAmxLoad(void *pAmx)
 {
-    for (std::vector<PluginData_s *>::iterator itor = m_Plugins.begin(); itor != m_Plugins.end(); itor++) {
+    for (std::vector<PluginData_s *>::iterator itor = m_Plugins.begin(); itor != m_Plugins.end(); ++itor) {
         PluginData_s *pPluginData = *itor;
         if ((pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES) && pPluginData->AmxLoad) {
             pPluginData->AmxLoad(pAmx);
@@ -213,7 +213,7 @@ void CPlugins::DoAmxLoad(void *pAmx)
 // 0x00469c80
 void CPlugins::DoAmxUnload(void *pAmx)
 {
-    for (std::vector<PluginData_s *>::iterator itor = m_Plugins.begin(); itor != m_Plugins.end(); itor++) {
+    for (std::vector<PluginData_s *>::iterator itor = m_Plugins.begin(); itor != m_Plugins.end(); ++itor) {
         PluginData_s *pPluginData = *itor;
         if ((pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES) && pPluginData->AmxUnload) {
             pPluginData->AmxUnload(pAmx);
@@ -225,7 +225,6 @@ void CPlugins::DoAmxUnload(void *pAmx)
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {
     PluginData_s *pPluginData = new PluginData_s;
-    memset(pPluginData, 0, sizeof(PluginData_s));
 
     pPluginData->hModule = LoadLibraryA(szPluginPath);
     if (!pPluginData->hModule) {

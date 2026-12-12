@@ -79,7 +79,8 @@ void ServerMaxPlayersChanged()
         if (pConsole->GetIntVariable("maxplayers") > 1000) {
             pConsole->SetIntVariable("maxplayers", 1000);
         }
-        pNetGame->m_pRak->SetAllowedPlayers((unsigned short)pConsole->GetIntVariable("maxplayers"));
+        RakServerInterface *pRak = pNetGame->m_pRak;
+        pRak->SetAllowedPlayers((unsigned short)pConsole->GetIntVariable("maxplayers"));
     }
 }
 

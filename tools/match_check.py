@@ -18,7 +18,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_VC71_FLAGS = ["/nologo", "/c", "/O2", "/Ob2", "/GF", "/Gy", "/MT", "/GS", "/EHsc"]
+DEFAULT_VC71_FLAGS = ["/nologo", "/c", "/O2", "/Ob2", "/GF", "/Gy", "/MT", "/GS-", "/EHsc"]
 
 
 def load_asm_bytes(asm_path):

@@ -287,7 +287,8 @@ void con_cmdlist()
 // 0x00490260
 void TrimTrailingSpaces(char *s)
 {
-    for (int i = (int)strlen(s) - 1; i >= 0; i--) {
+    int i;
+    for (i = (int)strlen(s) - 1; i >= 0; i--) {
         if (s[i] == ' ' || s[i] == '\t') {
             s[i] = '\0';
         } else {
