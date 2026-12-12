@@ -240,7 +240,7 @@ loop37A:
     if (col == 0) {
         if (ch == '-') {
             sign = -1;
-            Helper00404150_37A(ch, &col);
+            Helper00404150_37A(ch, (int *)&col);
             ch = Helper004B0AB8_37A();
             goto term37A;
         }
@@ -255,7 +255,7 @@ term37A:
                                    params + 2, amx, ch); // B18R6: inline terms (orig lea edi)
         if (r) {
             if (r > 0)
-                Helper00404150_37A(ch, &col);
+                Helper00404150_37A(ch, (int *)&col);
             return sign * value;
         }
     }
@@ -268,7 +268,7 @@ digit37A:
             goto letter37A;
     digitcheck37A:
         if (digit < base) {
-            Helper00404150_37A(ch, &col);
+            Helper00404150_37A(ch, (int *)&col);
             value = value * base + digit;
         }
     }
@@ -287,7 +287,7 @@ letter37A:
         else if (ch == 8) {
             if (col > 0) {
                 value /= base;
-                Helper00404150_37A(ch, &col);
+                Helper00404150_37A(ch, (int *)&col);
             }
             goto next37A;
         } else {

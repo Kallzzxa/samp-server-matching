@@ -1402,7 +1402,7 @@ int Func00404C60(void *amx, int *params)
             // compiler proved s2=0 redundant and dropped
             // both xor/jmp blocks, obj 380 vs orig 386).
             s2 = (char *)fr.len;
-            Helper00403420(cursor, &cursor,
+            Helper00403420(cursor, (char **)&cursor,
                            (int)s2 - (cursor - buf),
                            *fr.cells);
             fr.cells++;

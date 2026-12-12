@@ -1784,7 +1784,7 @@ int Func0046D680(char *volatile out, int size, int *fmt, void *amx,
                 goto next40c_fmt;
             } else if (spec == 's') {
                 if (idx <= maxparam) {
-                    Helper0046D2A0_40c(&out, &remaining,
+                    Helper0046D2A0_40c((char **)&out, &remaining,
                         Helper0046FCA0_40c(amx, params[idx]), width, prec);
                     idx++;
                 }
@@ -1798,7 +1798,7 @@ int Func0046D680(char *volatile out, int size, int *fmt, void *amx,
                         if (str) {
                             Helper00403350_40c(str, addr, 0, len + 1);
                             char *esc = Helper004189D0_40c(g_sz004BC034_40c, str);
-                            Helper0046D320_40c(&out, &remaining, esc, width, prec);
+                            Helper0046D320_40c((char **)&out, &remaining, esc, width, prec);
                             Helper004080D0_40c(esc);
                         }
                     }
