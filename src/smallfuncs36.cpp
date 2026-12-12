@@ -603,9 +603,9 @@ __declspec(naked) double Func004A264D(double x)
         cmp eax, 0x3ff00000
         jnc big4a264d
         fld1
-        fadd st, st(1)
+        _emit 0xd8 _emit 0xc1 // fadd st, st(1) (VC7.1 C2414)
         fld1
-        fsub st, st(2)
+        _emit 0xd8 _emit 0xe2 // fsub st, st(2) (VC7.1 C2414)
         fmulp
         fsqrt
         fxch
@@ -672,9 +672,9 @@ __declspec(naked) double Func004A271D(double x)
         cmp eax, 0x3ff00000
         jnc big4a271d
         fld1
-        fadd st, st(1)
+        _emit 0xd8 _emit 0xc1 // fadd st, st(1) (VC7.1 C2414)
         fld1
-        fsub st, st(2)
+        _emit 0xd8 _emit 0xe2 // fsub st, st(2) (VC7.1 C2414)
         fmulp
         fsqrt
         fpatan
@@ -1011,7 +1011,7 @@ extern "C" double exp(double x);
 __declspec(naked) double Func004A89A0(double x)
 {
     __asm {
-        fld st
+        _emit 0xd9 _emit 0xc0 // fld st (VC7.1 C2414)
         frndint
         fsubr st(1), st(0)
         fxch
