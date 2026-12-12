@@ -65,7 +65,6 @@ struct CPlayerPool421 {
     int m_0[1000];
     char _pad[0x25d84 - 0xfa0];
     void *m_25d84[1000];
-    char _pad2[0x30d50 - 0x26d24];
     int m_30d50;
     int GetVW(unsigned short id)
     {
@@ -84,7 +83,6 @@ struct CPlayerPool421 {
 struct CVehiclePool421 {
     char _pad[0xd4];
     int m_d4[2000];
-    char _pad2[0x3f54 - 0x2014];
     void *m_3f54[2000];
     int m_5e94;
     int GetVW(unsigned short id)
@@ -114,7 +112,6 @@ struct CElemPickup421 {
 struct CPickupPool421 {
     char _pad[8];
     CElemPickup421 m_8[1];
-    char _pad2[0x14000 - 8 - 0x14];
     void *m_14000[4096];
     int m_18000[4096];
     int m_1c000;
@@ -131,7 +128,6 @@ struct CObjectInfo421 {
     float m_c;
     float m_10;
     float m_14;
-    char _pad2[1];
     int m_19;
 };
 #pragma pack(pop)
@@ -166,7 +162,6 @@ struct CNet421 {
     CPickupPool421 *m_10;
     char _pad[0xc];
     CObjectPool421 *m_20;
-    char _pad2[4];
     CGangPool421 *m_28;
     int Method004933A0();
     void SendC00493A40(const char *rpc, CBit421 *bs, int id, int type);
@@ -185,7 +180,6 @@ extern "C" double sqrt(double);
 struct CVehicle421 {
     char _pad[0x7a];
     int m_7a;
-    char _pad2[4];
     int m_82;
     float Method004899A0(float x, float y);
 };
@@ -195,13 +189,10 @@ struct CGang421 {
 struct CUnk004851D0 {
     char _pad[0x155];
     unsigned char m_155[1000];
-    char _pad2[0x53d - (0x155 + 1000)];
     unsigned char m_53d[2000];
-    char _pad3[0x14dd - (0x53d + 2000)];
     unsigned char m_14dd[1024];
     char _pad4[0x18dd - (0x14dd + 1024)];
     unsigned char m_18dd[4096];
-    char _pad5[0x28dd - (0x18dd + 4096)];
     unsigned char m_28dd[1000];
     char _pad6[0x2cfd - (0x28dd + 1000)];
     float m_2cfd;
@@ -421,13 +412,11 @@ extern char g421_sz004B6C80[];
 struct CUnk00485950 {
     char _pad[0x2d53];
     unsigned short m_2d53;
-    char _pad2[0x2f96 - 0x2d55];
     float m_2f96;
     float m_2f9a;
     float m_2f9e;
     float m_2fa2;
     int m_2fa6;
-    char _pad3[0x3028 - 0x2faa];
     int m_3028;
     void Wrap(int a);
 };
@@ -464,7 +453,6 @@ extern char g421_sz004B7EC4[];
 struct CUnk00485A80 {
     char _pad[0x2d53];
     unsigned short m_2d53;
-    char _pad2[0x2faa - 0x2d55];
     float m_2faa;
     float m_2fae;
     float m_2fb2;
@@ -474,7 +462,6 @@ struct CUnk00485A80 {
     unsigned char m_2fc2;
     float m_2fc3;
     int m_2fc7;
-    char _pad3[0x302c - 0x2fcb];
     int m_302c;
     void Wrap(int a);
 };
@@ -519,7 +506,6 @@ extern char g421_sz004BEF6C[];
 struct CUnk00485EB0 {
     char _pad[0x2d53];
     unsigned short m_2d53;
-    char _pad2[0x2fcb - 0x2d55];
     int m_2fcb;
     void Wrap(unsigned short a, int b, int c);
 };
@@ -556,9 +542,7 @@ extern char g421_sz004BEF70[];
 struct CUnk00486010 {
     char _pad[0x2d53];
     unsigned short m_2d53;
-    char _pad2[0x2f95 - 0x2d55];
     unsigned char m_2f95;
-    char _pad3[0x2fcf - 0x2f96];
     unsigned short m_2fcf[11];
     void Wrap(int a, int b);
 };
@@ -596,7 +580,6 @@ struct CElem421 {
 struct CUnk00486130 {
     char _pad[0x2d53];
     unsigned short m_2d53;
-    char _pad2[0x2d59 - 0x2d55];
     CElem421 m_2d59[10];
     int m_2f61[10];
     void Wrap(int idx, CElem421 *src);
@@ -635,11 +618,9 @@ struct CUnk00486620 {
     float m_2ce5;
     float m_2ce9;
     float m_2ced;
-    char _pad2[0x2cfd - 0x2cf1];
     float m_2cfd;
     float m_2d01;
     float m_2d05;
-    char _pad3[0x2d53 - 0x2d09];
     unsigned short m_2d53;
     char _pad4[0x2f96 - 0x2d55];
     float m_2f96;
@@ -650,7 +631,6 @@ struct CUnk00486620 {
     float m_2faa;
     float m_2fae;
     float m_2fb2;
-    char _pad5[0x2fc3 - 0x2fb6];
     float m_2fc3;
     int m_2fc7;
     char _pad6[0x3028 - 0x2fcb];
@@ -749,11 +729,9 @@ struct CBlock422 {
     char _pad[0x14];
     float m_14;
     float m_18;
-    char _pad2[0x30 - 0x1c];
     float m_30;
     float m_34;
     float m_38;
-    char _pad3[4];
 };
 void Convert422(CQuat422 *in, CBlock422 *out);  // 0x0048f120
 
@@ -777,7 +755,6 @@ struct COnFoot422 {
     unsigned char m_37;
     char _pad[1];
     unsigned short m_39;
-    char _pad2[0x3f - 0x3b];
 };
 struct CPass422 {
     unsigned short m_0;
@@ -809,7 +786,6 @@ struct CDriver422 {
     int m_36;
     int m_3a;
     unsigned short m_3e;
-    char _pad2[0x44 - 0x40];
 };
 #pragma pack(pop)
 
@@ -831,7 +807,6 @@ struct CObj422 {
 struct CPool422 {
     char _pad[0x2014];
     void *m_2014[1];
-    char _pad2[0x3f54 - 0x2018];
     CObj422 *m_3f54[1];
 };
 struct CVehPool422 {
@@ -840,7 +815,6 @@ struct CVehPool422 {
 struct CNet422 {
     char _pad[0xc];
     CPool422 *m_c;
-    char _pad2[4];
     CVehPool422 *m_14;
     int Method422_004933A0();
     void Send422(const char *rpc, CBit422 *bs, unsigned short id,
@@ -864,9 +838,7 @@ extern float g422_004BEF80;
 struct CUnk00487040 {
     char _pad[0x7e];
     CDriver422 m_driver;
-    char _pad2[0x14d - 0xc2];
     int m_14d;
-    char _pad3[0x2d09 - 0x151];
     float m_2d09;
     float m_2d0d;
     CQuat422 m_2d11;
@@ -879,7 +851,6 @@ struct CUnk00487040 {
     int m_2d35;
     char _pad4[0x2d55 - 0x2d39];
     int m_2d55;
-    char _pad5[0x3022 - 0x2d59];
     unsigned short m_3022;
     char _pad6[0x30b6 - 0x3024];
     int m_30b6;
@@ -946,14 +917,11 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
 struct CUnk004872A0 {
     char _pad[0x27];
     COnFoot422 m_onfoot;
-    char _pad2[0x151 - 0x66];
     int m_151;
-    char _pad3[0x53d - 0x155];
     unsigned char m_53d[1];
     char _pad4[0x2d09 - 0x53e];
     float m_2d09;
     float m_2d0d;
-    char _pad5[0x2d31 - 0x2d11];
     unsigned short m_2d31;
     unsigned short m_2d33;
     int m_2d35;
@@ -1045,16 +1013,13 @@ void CUnk004872A0::Wrap422(COnFoot422 *src, int a2)
 struct CUnk00487550 {
     char _pad[0x66];
     CPass422 m_pass;
-    char _pad2[0x2d09 - 0x7e];
     float m_2d09;
     float m_2d0d;
-    char _pad3[0x2d31 - 0x2d11];
     unsigned short m_2d31;
     unsigned short m_2d33;
     int m_2d35;
     char _pad4[0x2d55 - 0x2d39];
     int m_2d55;
-    char _pad5[0x3021 - 0x2d59];
     unsigned char m_3021;
     unsigned short m_3022;
     void SetPos422_00486620(float x, float y, float z, int a);
@@ -1104,13 +1069,10 @@ struct CUnk004877E0 {
     int m_2cfd;
     int m_2d01;
     int m_2d05;
-    char _pad2[0x2d21 - 0x2d09];
     int m_2d21;
-    char _pad3[0x2d53 - 0x2d25];
     unsigned short m_2d53;
     char _pad4[0x2f61 - 0x2d55];
     int m_2f61[10];
-    char _pad5[0x2fcf - 0x2f89];
     char m_2fcf[0x16];
     char _pad6[0x2fe9 - 0x2fe5];
     unsigned char m_2fe9;
@@ -1168,9 +1130,7 @@ struct CUnk00487A50 {
     char _pad[0x2d53];
     unsigned short m_2d53;
     int m_2d55;
-    char _pad2[0x2f95 - 0x2d59];
     unsigned char m_2f95;
-    char _pad3[0x30a7 - 0x2f96];
     unsigned char m_30a7;
     float m_30a8;
     char _pad4[0x30cf - 0x30ac];
@@ -1224,7 +1184,6 @@ struct CUnk00487CE0 {
     CElem422 m_elem[1];
     char _pad[0x8400 - 0x21];
     void *m_8400[1];
-    char _pad2[0x9800 - 0x8404];
     unsigned short m_9800;
     void Wrap422(int id);
 };
@@ -1271,7 +1230,6 @@ void CUnk00487CE0::Wrap422(int id)
 struct CUnk00488240 {
     char _pad[0x11];
     unsigned short m_11;
-    char _pad2[0x1028 - 0x13];
     unsigned char m_1028;
     int m_1029;
     unsigned char m_102d;
@@ -1307,9 +1265,7 @@ struct CUnk00488360 {
     unsigned char m_8;
     char _pad[0x11 - 0x9];
     unsigned short m_11;
-    char _pad2[0x17 - 0x13];
     int m_17;
-    char _pad3[0x1020 - 0x1b];
     int m_1020;
     int m_1024;
     void Wrap422_004881A0();
@@ -1916,7 +1872,6 @@ extern CGlobal424 *g_004FC438_424;
 struct CUnk0048A4C0 {
     char _pad[0x64];
     unsigned short m_64;
-    char _pad2[0xc6 - 0x66];
     int m_c6;
     int m_ca;
     void Method0048A4C0(unsigned short id, int a, int b);

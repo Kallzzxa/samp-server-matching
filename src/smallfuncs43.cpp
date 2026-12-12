@@ -31,7 +31,7 @@ extern char *Helper43a004A1970(char *dst, const char *src,
                                unsigned int n); // strncpy
 
 #ifdef _MSC_VER
-typedef U64_43a U64_43a;
+typedef unsigned __int64 U64_43a;
 #else
 typedef unsigned long long U64_43a;
 #endif

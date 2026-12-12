@@ -30,12 +30,29 @@ extern void probe_tail(void *p);
 
 static void probe_wrap(ProbeS *p) { probe_tail(p->m_0); }
 
+// v2: how many register args, and tail-jmp to a static callee?
+static int probe_get_d_int(ProbeS *p) { return p->m_d; }
+static int probe_args3(int a, int b, int c) { return a + b * 3 + c * 5; }
+static int probe_args4(int a, int b, int c, int d)
+{
+    return a + b * 3 + c * 5 + d * 7;
+}
+static int probe_args5(int a, int b, int c, int d, int e)
+{
+    return a + b * 3 + c * 5 + d * 7 + e * 11;
+}
+static void probe_sink(void *p) { probe_tail(p); }
+static void probe_wrap2(ProbeS *p) { probe_sink(p->m_0); }
+
 // Exported callers keep the static functions alive and show the
 // call-site convention the compiler chooses for them.
 extern "C" __declspec(dllexport) int probe_call_all(ProbeS *p, int v)
 {
     probe_inc16(p);
     probe_wrap(p);
-    return probe_get_d(p) + (int)probe_get0(p) + probe_add2(v, v + 1) +
-           probe_mix(p, v);
+    probe_wrap2(p);
+    return probe_get_d(p) + probe_get_d_int(p) + (int)probe_get0(p) +
+           probe_add2(v, v + 1) + probe_mix(p, v) +
+           probe_args3(v, v + 1, v + 2) + probe_args4(v, v + 1, v + 2, v + 3) +
+           probe_args5(v, v + 1, v + 2, v + 3, v + 4);
 }
