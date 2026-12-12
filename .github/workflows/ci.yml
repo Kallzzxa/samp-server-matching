@@ -40,7 +40,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .vc71
-          key: vc71-vs2003-v13
+          key: vc71-vs2003-v14
 
       - name: Fetch VC7.1 toolchain (VS.NET 2003 Disc 1, archive.org)
         if: steps.vc71-cache.outputs.cache-hit != 'true'
@@ -133,6 +133,7 @@ jobs:
           }
           Remove-Item $iso -Force
           Remove-Item $disc -Recurse -Force
+          exit 0
 
       - name: VC7.1 byte-matching check
         shell: pwsh
