@@ -75,7 +75,6 @@ void CUnk0044DD10::Wrap(int v)
 }
 
 // 0x0044df40 (BitStream write bits)
-#pragma optimize("s", on)
 void CBit21::Method0044DF40(char *data, int bits, int flag)
 {
     if (bits <= 0)
@@ -104,7 +103,6 @@ void CBit21::Method0044DF40(char *data, int bits, int flag)
         data++;
     }
 }
-#pragma optimize("", on)
 
 // 0x0044e070 (two free helpers, tail jump to second)
 void Func0044E070()
@@ -114,10 +112,9 @@ void Func0044E070()
 }
 
 // 0x0044e080 (BitStream write compressed)
-#pragma optimize("s", on)
 void CBit21::Method0044E080(char *data, int bits, unsigned char flag)
 {
-    int byteMatch = flag ? 0x00 : 0xff;
+    unsigned char byteMatch = flag ? 0x00 : 0xff;
     int i = (bits >> 3) - 1;
     for (; i > 0; i--) {
         if ((unsigned char)data[i] != byteMatch) {
@@ -141,7 +138,6 @@ write4:
     Method0044DE90();
     Write(data, 4, 1);
 }
-#pragma optimize("", on)
 
 // 0x0044e1a0 (ctor: clear flag at +0x258)
 struct CUnk0044E1A0 {
@@ -232,6 +228,8 @@ __declspec(noinline) int CUnk00452300::Wrap(CId21 *key, unsigned char *found)
             return lo;
         }
         r = Helper0044FD20(key, &m_0[mid]);
+        if (r == 0)
+            break;
     }
     *found = 1;
     return mid;
@@ -265,7 +263,7 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         return -1;
     }
     for (unsigned int i = 0; i < m_8; i++) {
-        if (m_33c[i * 0xcb8] &&
+        if (((CElem004538A0 *)(m_33c + i * 0xcb8))->m_0 &&
             ((CElem004538A0 *)(m_33c + i * 0xcb8))->m_1.Equal(&id))
             return i;
     }
@@ -279,12 +277,10 @@ struct CUnk00455190 {
     unsigned char Wrap();
 };
 
-#pragma optimize("s", on)
 unsigned char CUnk00455190::Wrap()
 {
-    return m_4 == 0;
+    return !m_4;
 }
-#pragma optimize("", on)
 
 // 0x0045ae30 (cdecl wrapper over import)
 void Func0045AE30(int ms)
@@ -322,12 +318,10 @@ struct CUnk0045B3B0 {
     unsigned char Wrap();
 };
 
-#pragma optimize("s", on)
 unsigned char CUnk0045B3B0::Wrap()
 {
-    return m_10 == 0;
+    return !m_10;
 }
-#pragma optimize("", on)
 
 // 0x0045b660 (ctor: zero three fields, order 4/8/0)
 struct CUnk0045B660 {
@@ -373,18 +367,9 @@ void __stdcall Func0045BB00(CPool21 *pool, int idx, unsigned short *out)
     CNodeC0045BB00 *c =
         *(CNodeC0045BB00 **)((char *)pool + idx * 4 + 0xd0);
     out[0] = a->m_8[0];
-    int n = a->m_4;
-    if (n > 0) {
-        unsigned short *wp = &a->m_8[n];
-        int *dp = &a->m_48[n];
-        do {
-            unsigned short w = wp[-1];
-            wp[0] = w;
-            int d = dp[-1];
-            dp[0] = d;
-            wp--;
-            dp--;
-        } while (--n != 0);
+    for (int i = a->m_4; i > 0; i--) {
+        a->m_8[i] = a->m_8[i - 1];
+        a->m_48[i] = a->m_48[i - 1];
     }
     a->m_8[0] = c->m_6[c->m_4];
     a->m_48[0] = c->m_44[c->m_4];
@@ -438,7 +423,6 @@ struct CUnk0045C3D0 {
                         int offset, int v);
 };
 
-#pragma optimize("s", on)
 CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int unused,
                                   int size, int offset, int v)
 {
@@ -461,7 +445,6 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int unused,
     o->m_c = src->m_c;
     return o;
 }
-#pragma optimize("", on)
 
 // 0x0045c780 (forward to member helper, arg unused)
 struct CUnk0045C780 {
@@ -625,9 +608,8 @@ CUnk00463450::CUnk00463450()
     int key = 0;
     int val = 0;
     Helper00462DE0(&val, &key);
-    CObj00463450 *q = new CObj00463450;
-    val = (int)q;
-    q->Method0044E700(g_obj004CE240);
+    val = (int)new CObj00463450;
+    ((CObj00463450 *)val)->Method0044E700(g_obj004CE240);
     key = 0;
     Method004633B0(&key, &val);
 }
@@ -682,8 +664,6 @@ void CUnk00464290::Wrap(int v, int id)
     if (m_0[(unsigned short)v]) {
         CBit21 bs;
         int x = v;
-        int *pid = &id;
-        *pid = 0;
         bs.Write((char *)&x, 16, 1);
         g_p004FC438->Send00493C10(g_sz004B9FC0, &bs, id, 2);
     }
@@ -713,12 +693,12 @@ struct CUnk00465320 {
 void CUnk00465320::Wrap()
 {
     int *p = (int *)((char *)this + 0xf46280);
-    for (int i = 2000; i != 0; i--) {
+    for (int i = 0; i < 2000; i++) {
         p[-0x1f40 / 4] = 0;
         p[0] = 0;
         p[-0x7a5080 / 4] = 0;
         int *q = p - 0xf46280 / 4;
-        for (int j = 1000; j != 0; j--) {
+        for (int j = 0; j < 1000; j++) {
             q[0] = 0;
             q[0x7a3140 / 4] = 0;
             q += 0x1f40 / 4;
