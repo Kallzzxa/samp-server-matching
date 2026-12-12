@@ -300,7 +300,7 @@ int Clear00404B60()
         g_obj00404B60.Helper();
         p = g_obj00404B60.m_0;
     }
-    return 0;
+    return (int)p;
 }
 
 // 0x004189d0
@@ -352,9 +352,10 @@ struct CUnk0049F040 {
 int CUnk0049F040::GetValue(int value)
 {
     int index = Find(value);
-    if (index >= 0 &&
-        *(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
-        return *(int *)((char *)this + index * 0x3d + 0x39);
+    if (index >= 0) {
+        if (*(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
+            return *(int *)((char *)this + index * 0x3d + 0x39);
+        }
     }
     return 0;
 }
@@ -685,26 +686,27 @@ struct CElem00496EE0 {
     int m_217;
 };
 
+struct CList00496EE0 {
+    CElem00496EE0 **m_pp;
+    int m_count;
+    CElem00496EE0 *Get(unsigned int i)
+    {
+        return i < (unsigned int)m_count ? m_pp[i] : 0;
+    }
+};
+
 struct CUnk00496EE0 {
     char _pad[0x105];
-    CElem00496EE0 **m_pp;
-    int m_109;
+    CList00496EE0 m_list;
     CElem00496EE0 *Find(int value);
 };
 #pragma pack(pop)
 
 CElem00496EE0 *CUnk00496EE0::Find(int value)
 {
-    int k = value;
-    unsigned int bound = (unsigned int)m_109;
-    for (unsigned int i = 0; i != (unsigned int)m_109; i++) {
-        CElem00496EE0 *elem;
-        if (i < bound) {
-            elem = m_pp[i];
-        } else {
-            elem = 0;
-        }
-        if (k == elem->m_217) {
+    for (unsigned int i = 0; i != (unsigned int)m_list.m_count; i++) {
+        CElem00496EE0 *elem = m_list.Get(i);
+        if (value == elem->m_217) {
             return elem;
         }
     }
@@ -718,26 +720,27 @@ struct CElem00496F20 {
     int m_21b;
 };
 
+struct CList00496F20 {
+    CElem00496F20 **m_pp;
+    int m_count;
+    CElem00496F20 *Get(unsigned int i)
+    {
+        return i < (unsigned int)m_count ? m_pp[i] : 0;
+    }
+};
+
 struct CUnk00496F20 {
     char _pad[0x105];
-    CElem00496F20 **m_pp;
-    int m_109;
+    CList00496F20 m_list;
     CElem00496F20 *Find(int value);
 };
 #pragma pack(pop)
 
 CElem00496F20 *CUnk00496F20::Find(int value)
 {
-    int k = value;
-    unsigned int bound = (unsigned int)m_109;
-    for (unsigned int i = 0; i != (unsigned int)m_109; i++) {
-        CElem00496F20 *elem;
-        if (i < bound) {
-            elem = m_pp[i];
-        } else {
-            elem = 0;
-        }
-        if (k == elem->m_21b) {
+    for (unsigned int i = 0; i != (unsigned int)m_list.m_count; i++) {
+        CElem00496F20 *elem = m_list.Get(i);
+        if (value == elem->m_21b) {
             return elem;
         }
     }
@@ -869,8 +872,8 @@ struct CUnk00483460 {
 void CUnk00483460::Dtor()
 {
     void *local;
-    int v = m_4->m_0;
     CInner00483460 *p = m_4;
+    int v = p->m_0;
     Helper(&local, v, p);
     free(m_4);
     m_4 = 0;
@@ -889,8 +892,8 @@ struct CUnk00491CB0 {
 void CUnk00491CB0::Dtor()
 {
     void *local;
-    int v = m_4->m_0;
     CInner00483460 *p = m_4;
+    int v = p->m_0;
     Helper(&local, v, p);
     free(m_4);
     m_4 = 0;
@@ -1167,6 +1170,11 @@ CNode004827B0 * __stdcall Create00482770(int a, int b, int c,
 struct CId00455670 {
     int m_0;
     unsigned short m_4;
+    CId00455670(int ip, unsigned short port)
+    {
+        m_0 = ip;
+        m_4 = port;
+    }
 };
 #pragma pack(pop)
 
@@ -1183,10 +1191,7 @@ extern CObj00455670 *__stdcall Helper00453950(CId00455670 id, int a, int b);
 
 void __stdcall Wrap00455670(int value, int ip, unsigned short port)
 {
-    CId00455670 id;
-    id.m_0 = ip;
-    id.m_4 = port;
-    CObj00455670 *obj = Helper00453950(id, 0, 1);
+    CObj00455670 *obj = Helper00453950(CId00455670(ip, port), 0, 1);
     if (obj) {
         obj->m_10.Set(value);
     }
@@ -1285,7 +1290,7 @@ int __fastcall Compare00408450(const unsigned char *a,
                                const unsigned char *b)
 {
     while (*a) {
-        if (g_table00408450[*a] != g_table00408450[*b]) {
+        if (g_table00408450[*b] != g_table00408450[*a]) {
             break;
         }
         a++;
@@ -1299,7 +1304,7 @@ int Compare004084A0(const unsigned char *a, const unsigned char *b, int n)
 {
     while (n-- > 0) {
         unsigned char c = *a;
-        if (!c || g_table00408450[c] != g_table00408450[*b]) {
+        if (!c || g_table00408450[*b] != g_table00408450[c]) {
             break;
         }
         a++;
@@ -1368,12 +1373,12 @@ extern void *Helper00409270();
 
 void *Wrap004093B0(void *a)
 {
-    void *p = Helper004092D0(a);
-    if (!p) {
-        return p;
+    a = Helper004092D0(a);
+    if (!a) {
+        return a;
     }
     void *q = Helper00409270();
-    free(p);
+    free(a);
     return q;
 }
 
@@ -1782,16 +1787,15 @@ int Get0041D820(int index, int *out1, int *out2, int flag)
 // 0x00410150
 void Free00410150(void **p)
 {
-    void **base = p;
-    if (base) {
-        int count = (int)base[-1];
-        base--;
+    if (p) {
+        int count = (int)p[-1];
+        p--;
         for (int i = 1; i < count; i++) {
-            if (base[i]) {
-                free(base[i]);
+            if (p[i]) {
+                Helper004080D0(p[i]);
             }
         }
-        free(base);
+        Helper004080D0(p);
     }
 }
 

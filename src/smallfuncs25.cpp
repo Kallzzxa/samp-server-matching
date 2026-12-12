@@ -86,7 +86,8 @@ void __stdcall Func0049B720(unsigned int *a, unsigned int *b,
                             unsigned int i1, unsigned int j0,
                             unsigned int j1)
 {
-    memset(dst, 0, 8 * sizeof(unsigned int));
+    dst[0] = 0; dst[1] = 0; dst[2] = 0; dst[3] = 0;
+    dst[4] = 0; dst[5] = 0; dst[6] = 0; dst[7] = 0;
     if (!i1) {
         return;
     }
@@ -109,7 +110,8 @@ void __stdcall Func0049B7C0(unsigned int *a, unsigned int *b,
                             unsigned int i1, unsigned int j0,
                             unsigned int j1)
 {
-    memset(dst, 0, 6 * sizeof(unsigned int));
+    dst[0] = 0; dst[1] = 0; dst[2] = 0; dst[3] = 0;
+    dst[4] = 0; dst[5] = 0;
     if (!i1) {
         return;
     }
@@ -275,10 +277,19 @@ struct CUnk0049DCC0 {
     unsigned char m_96;
     char _pad4[1];
     float m_98;
-    float Method0049D8D0();
+    __declspec(noinline) float Method0049D8D0();
     int Wrap(float t);
 };
 #pragma pack()
+
+// Same-TU body (noinline): lets VC7.1 see the callee preserves
+// ECX/EDX, matching orig this-in-ECX / flag-in-DL across the call.
+float CUnk0049DCC0::Method0049D8D0()
+{
+    return (float)sqrt((m_3a - m_86) * (m_3a - m_86) +
+                       (m_3e - m_8a) * (m_3e - m_8a) +
+                       (m_42 - m_8e) * (m_42 - m_8e));
+}
 
 int CUnk0049DCC0::Wrap(float t)
 {
@@ -315,17 +326,16 @@ extern __declspec(dllimport) void __stdcall Import004B2264(
 
 void Func0049E3A0(char *s)
 {
-    char *str = s;
     if (!g_0051C1A0) {
         return;
     }
-    char *buf = Helper0049F654(strlen(str) + g_0051C1A8 + 2);
+    char *buf = Helper0049F654(strlen(s) + g_0051C1A8 + 2);
     memcpy(buf, g_0051C1A4, g_0051C1A8);
     char *p = buf + g_0051C1A8;
-    *(unsigned short *)p = (unsigned short)strlen(str);
+    *(unsigned short *)p = (unsigned short)strlen(s);
     p += 2;
-    memcpy(p, str, strlen(str));
-    Import004B2264(g_004EBDF4, buf, (p - buf) + strlen(str), 0,
+    memcpy(p, s, strlen(s));
+    Import004B2264(g_004EBDF4, buf, (p - buf) + strlen(s), 0,
                    g_0051C190, 0x10);
     Helper0049F666(buf);
 }
@@ -542,17 +552,17 @@ extern "C" void *_heap_alloc(unsigned int n)
     return Import004B21A8(g_0051C930, 0, n);
 }
 
+#pragma optimize("t", on)
 extern "C" void free(void *p)
 {
-    void *q = p;
-    if (q) {
+    if (p) {
         if (g_0051C934 == 3) {
             void *block;
             Helper004A3A6F(4);
             __try {
-                block = Helper004A487B(q);
+                block = Helper004A487B(p);
                 if (block) {
-                    Helper004A48A6(block, q);
+                    Helper004A48A6(block, p);
                 }
             } __finally {
                 Helper004A39BA(4);
@@ -561,9 +571,10 @@ extern "C" void free(void *p)
                 return;
             }
         }
-        Import004B21AC(g_0051C930, 0, q);
+        Import004B21AC(g_0051C930, 0, p);
     }
 }
+#pragma optimize("s", on)
 
 // 0x0049f9ea (ungetc)
 extern int Helper0049F97E(int c, void *f);
@@ -735,6 +746,7 @@ extern "C" char *strchr(const char *s, int c)
     ebx <<= 16;
     ebx |= eax;
     for (;;) {
+    next_dword:
         unsigned int ecx = *(unsigned int *)edx;
         unsigned int esi = 0x7efefeff;
         unsigned int edi = 0x7efefeff;
@@ -791,5 +803,5 @@ extern "C" char *strchr(const char *s, int c)
     if (!(char)(eax >> 8)) {
         return 0;
     }
-    return 0;
+    goto next_dword;
 }

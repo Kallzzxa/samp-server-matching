@@ -520,21 +520,25 @@ struct CUnk00466080 {
     char _pad2[0x30d50 - (0x24de4 + 1000 * 4)];
     int m_30d50;
     int m_30d54;
+    void *Get(unsigned short i)
+    {
+        if (i >= 1000)
+            return 0;
+        return m_24de4[i];
+    }
     void Wrap();
 };
 
 void CUnk00466080::Wrap()
 {
-    int i = 0;
+    unsigned short i = 0;
     g_i004F6348 = 0;
     memset(g_arr004F6350, 0, sizeof(g_arr004F6350));
     int max = m_30d50;
     m_30d54 = 0;
-    if (max < 0) {
-        return;
-    }
+    if (max >= 0) {
     do {
-        if ((unsigned short)i < 1000 && m_24de4[(unsigned short)i]) {
+        if (Get(i)) {
             CId19 id;
             g_p004FC438->m_40->GetId(&id, i);
             int addr = (int)id.m_0;
@@ -550,9 +554,9 @@ void CUnk00466080::Wrap()
             g_i004F6348 = n + 1;
             m_30d54++;
         }
-    next:
-        i++;
-    } while (i <= max);
+    next: ;
+    } while (++i <= max);
+    }
 }
 
 // 0x00466730 (process players, timers)
@@ -931,7 +935,8 @@ struct CObj004910C0 {
 #pragma optimize("y", off)
 CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
-    return new CObj004910C0(a, b, c, d, e);
+    CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
+    return p;
 }
 #pragma optimize("", on)
 
@@ -942,21 +947,21 @@ struct CUnk0049AE60 {
     char _pad[0x14 - 8];
     int m_14;
     unsigned int m_18;
+    char *MyPtr()
+    {
+        return m_18 < 16 ? (char *)&m_4 : m_4;
+    }
     void Method00469A00(int off, int count);
     char **Wrap(char **out, char *first, char *last);
 };
 
 char **CUnk0049AE60::Wrap(char **out, char *first, char *last)
 {
-    char *p = m_18 < 16 ? (char *)&m_4 : m_4;
+    char *p = MyPtr();
     int off = first ? first - p : 0;
     int count = last ? last - first : 0;
     Method00469A00(off, count);
-    if (m_18 < 16) {
-        *out = (char *)&m_4 + off;
-        return out;
-    }
-    *out = m_4 + off;
+    *out = MyPtr() + off;
     return out;
 }
 
@@ -1017,14 +1022,23 @@ struct CStrExc19 {
     char m_buf[16];
     int m_14;
     unsigned int m_18;
-    void Assign(const CStrExc19 *other, int off, int count);
+    CStrExc19 &assign(const CStrExc19 &other, unsigned int off,
+                      unsigned int count);
     void AssignStr(const char *s, int len);
+    __forceinline void _Eos(unsigned int n)
+    {
+        m_14 = n;
+        m_buf[n] = 0;
+    }
+    __forceinline void _Tidy()
+    {
+        m_18 = 15;
+        _Eos(0);
+    }
     __forceinline CStrExc19(const CStrExc19 &other)
     {
-        m_14 = 0;
-        m_18 = 15;
-        m_buf[0] = 0;
-        Assign(&other, 0, -1);
+        _Tidy();
+        assign(other, 0, (unsigned int)-1);
     }
     __forceinline CStrExc19(const char *s, int len)
     {

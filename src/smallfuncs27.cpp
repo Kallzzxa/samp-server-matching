@@ -54,6 +54,10 @@ extern void Helper004AFE8F(CLd27 *p, const CLd27 *q);
 extern "C" void __multtenpow12(CLd27 *p, int power, int flag)
 {
     unsigned int cookie = g_004EC7B4;
+    {
+    // Table (ebx) scoped to end before the cookie check, so the
+    // epilogue pops ebx before the __security_check_cookie call
+    // (original: mov ecx,[ebp-4] / pop ebx / call), not after it.
     CLd27 tmp;
     const CLd27 *table = g_004ECD78 - 8;
     if (power != 0) {
@@ -78,6 +82,7 @@ extern "C" void __multtenpow12(CLd27 *p, int power, int flag)
                 Helper004AFE8F(p, e);
             }
         }
+    }
     }
     __security_check_cookie(cookie);
 }
@@ -190,12 +195,15 @@ extern char g_004C5410[];
 
 char *Func004B094A(CUnk004B094A *k)
 {
-    unsigned int state = k->m_c;
     char *result = 0;
+    // i initialized up front so its live range (ecx, the loop
+    // counter) starts at entry; that keeps k out of ecx and in
+    // edx, as in the original (mov edx,[esp+4], code in dx).
+    unsigned int i = 0;
+    unsigned int state = k->m_c;
     if (state & 0x100) {
         unsigned short code = k->m_8;
-        unsigned int i;
-        for (i = 0; i < 12; i++) {
+        for (; i < 12; i++) {
             if (*(unsigned short *)(g_004C5398 + i * 10) == code) {
                 if (state & 3) {
                     result = g_004C5398 + i * 10 + 8;
@@ -210,14 +218,15 @@ char *Func004B094A(CUnk004B094A *k)
             }
         }
     } else {
+        unsigned int idx = k->m_8;
         if (state & 3) {
-            result = g_004C5410 + k->m_8 * 8 + 6;
+            result = g_004C5410 + idx * 8 + 6;
         } else if (state & 0xc) {
-            result = g_004C5410 + k->m_8 * 8 + 4;
+            result = g_004C5410 + idx * 8 + 4;
         } else if (state & 0x10) {
-            result = g_004C5410 + k->m_8 * 8 + 2;
+            result = g_004C5410 + idx * 8 + 2;
         } else {
-            result = g_004C5410 + k->m_8 * 8;
+            result = g_004C5410 + idx * 8;
         }
         if (!((result[0] == 0 || result[0] == (char)0xe0) &&
               result[1] != 0)) {

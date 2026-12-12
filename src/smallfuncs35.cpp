@@ -139,7 +139,8 @@ struct CVehiclePool35 {
 };
 
 struct CBit35 {
-    char _pad[0x114];
+    int m_0;
+    char _pad[0x114 - 4];
     CBit35();
     CBit35(char *data, unsigned int len, unsigned char copy);
     ~CBit35();
@@ -177,6 +178,7 @@ NETGAME35(CUnk00493960)
 void CUnk00493960::Wrap(int a, int b, unsigned short except,
                         unsigned char type)
 {
+    CId35 pid;
     int prio;
     unsigned short i = 0;
     if (m_8) {
@@ -189,7 +191,6 @@ void CUnk00493960::Wrap(int a, int b, unsigned short except,
             do {
                 if (i < 1000 && m_8->m_24de4[i] == 1 && i != except &&
                     m_8->m_25d84[i]) {
-                    CId35 pid;
                     m_40->V32(a, b, 1, prio, type,
                               *m_40->V58(&pid, i), 0, 0);
                 }
@@ -206,6 +207,7 @@ NETGAME35(CUnk00493A40)
 void CUnk00493A40::Wrap(int a, int b, unsigned short id,
                         unsigned char type)
 {
+    CId35 pid;
     unsigned short i = 0;
     if (m_8) {
         int highest = m_8->m_30d50;
@@ -214,7 +216,6 @@ void CUnk00493A40::Wrap(int a, int b, unsigned short id,
                 if (i < 1000 && m_8->m_24de4[i] == 1 && i != id &&
                     m_8->m_25d84[i] && id < 1000 &&
                     m_8->m_25d84[i]->m_155[id]) {
-                    CId35 pid;
                     m_40->V32(a, b, 1, 9, type,
                               *m_40->V58(&pid, i), 0, 0);
                 }
@@ -232,6 +233,7 @@ NETGAME35(CUnk00493B20)
 void CUnk00493B20::Wrap(int a, int b, unsigned short vehicle,
                         unsigned short except, unsigned char type)
 {
+    CId35 pid;
     unsigned short i = 0;
     if (m_8 && m_c) {
         int highest = m_8->m_30d50;
@@ -240,7 +242,6 @@ void CUnk00493B20::Wrap(int a, int b, unsigned short vehicle,
                 if (i < 1000 && m_8->m_24de4[i] == 1 && i != except &&
                     m_8->m_25d84[i] && vehicle < 2000 &&
                     m_8->m_25d84[i]->m_53d[vehicle]) {
-                    CId35 pid;
                     m_40->V32(a, b, 1, 9, type,
                               *m_40->V58(&pid, i), 0, 0);
                 }
@@ -293,14 +294,13 @@ void CUnk00493E50::Wrap(int a, unsigned short vehicle,
     unsigned short i = 0;
     if (m_8 && m_c) {
         void *obj = m_c->Get(vehicle);
-        int vehicleId = vehicle;
-        if (vehicle < 2000 && m_c->m_2014[vehicleId] && obj) {
+        if (vehicle < 2000 && m_c->m_2014[vehicle] && obj) {
             int highest = m_8->m_30d50;
             if (highest >= 0) {
                 do {
                     if (i < 1000 && m_8->m_24de4[i] && i != except &&
                         m_8->m_25d84[i] &&
-                        m_8->m_25d84[i]->m_53d[vehicleId]) {
+                        m_8->m_25d84[i]->m_53d[vehicle]) {
                         m_40->V7(a, 1, 7, 1, *m_40->V58(&pid, i), 0);
                     }
                 } while (++i <= highest);
@@ -338,6 +338,7 @@ NETGAME35(CUnk00495280)
 
 void CUnk00495280::Wrap(CPacket35 *packet)
 {
+    CGameMode35 *gm;
     unsigned char a;
     char buf[20];
     CPlayer35 *player = m_8->Get(packet->m_0);
@@ -350,7 +351,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
         if (player) {
             player->Method004876A0(buf);
             CFilterScripts35 *fs = m_4;
-            CGameMode35 *gm = m_0;
+            gm = m_0;
             if (fs && gm) {
                 if (!fs->Method0046BF30(packet->m_0) ||
                     !gm->Method0046EB60(packet->m_0)) {
@@ -504,9 +505,10 @@ extern int g_004C00AC_35;
 
 void Func00497890(CArg00497890 *arg)
 {
+    CPlayerPool35 *pool;
     CId35 pid = arg->m_8;
     CBit35 bs;
-    CPlayerPool35 *pool = g_004FC438_35->m_8;
+    pool = g_004FC438_35->m_8;
     unsigned short id = g_0051C18C_35->V57(pid);
     if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
@@ -1054,60 +1056,80 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
 
 // ---- outlined __finally funclets ----
 // These have no standalone COMDAT in the original: they run in the
-// parent frame (esi / [ebp+N] hold the FILE* or index).  Static
-// register-arg forms below (frame pointer in eax for the [ebp+N]
-// ones) reproduce the funclet bytes standalone; /Ot is required
-// for the static register convention.
-#pragma optimize("t", on)
+// parent frame (esi / [ebp+N] hold the FILE* or index).  Member
+// forms below (this in ecx stands in for the parent ebp/stream)
+// under /Os emit push [ecx+N] / push ecx; call; pop ecx; ret,
+// matching the [ebp+N] funclets byte-for-byte except the base
+// register encoding (ecx vs ebp) and the esi ones except ecx vs
+// esi.  The static register-arg form instead loaded via ecx
+// (mov ecx,[eax+N]; push ecx, +1 byte) and used add esp,8 cleanup
+// for the two-arg ones.
+#pragma optimize("s", on)
 
 extern void **g_0051CA54;
 
+struct CFrame35 {
+    void Func0049F2FF();
+    void Func0049F37A();
+    void Func0049F549();
+    void Func0049FA25();
+    void Func0049FA8F();
+    void Func0049FB09();
+    void Func0049FBDF();
+    void Func0049FC91();
+    void Func0049FD00();
+    void Func0049FE53();
+    void Func0049FF88();
+    void Func004A0222();
+    void Func004A013E();
+};
+
 // 0x0049f2ff (_flsall finally: _unlock_file2(i, files[i]), i in esi)
-static void Func0049F2FF(int idx)
+void CFrame35::Func0049F2FF()
 {
-    Helper0049F4CB(idx, g_0051CA54[idx]);
+    Helper0049F4CB((int)this, g_0051CA54[(int)this]);
 }
 
 // 0x0049f37a (fflush finally: _unlock_file(f), f at [ebp+8])
-static void Func0049F37A(void *frame)
+void CFrame35::Func0049F37A()
 {
-    Helper0049F49C(((void **)frame)[2]);
+    Helper0049F49C(((void **)this)[2]);
 }
 
 // 0x0049f549 (printf finally: _unlock_file2(1, f), f in esi)
-static void Func0049F549(void *f)
+void CFrame35::Func0049F549()
 {
-    Helper0049F4CB(1, f);
+    Helper0049F4CB(1, this);
 }
 
 // 0x0049fa25 (ungetc finally: _unlock_file(f), f at [ebp+0xc])
-static void Func0049FA25(void *frame)
+void CFrame35::Func0049FA25()
 {
-    Helper0049F49C(((void **)frame)[3]);
+    Helper0049F49C(((void **)this)[3]);
 }
 
 // 0x0049fa8f (getc finally: _unlock_file(f), f in esi)
-static void Func0049FA8F(void *f)
+void CFrame35::Func0049FA8F()
 {
-    Helper0049F49C(f);
+    Helper0049F49C(this);
 }
 
 // 0x0049fb09 (putc finally: _unlock_file(f), f in esi)
-static void Func0049FB09(void *f)
+void CFrame35::Func0049FB09()
 {
-    Helper0049F49C(f);
+    Helper0049F49C(this);
 }
 
 // 0x0049fbdf (_fsopen finally: _unlock_file(f), f at [ebp-0x1c])
-static void Func0049FBDF(void *frame)
+void CFrame35::Func0049FBDF()
 {
-    Helper0049F49C(((void **)frame)[-7]);
+    Helper0049F49C(((void **)this)[-7]);
 }
 
 // 0x0049fc91 (fclose finally: _unlock_file(f), f in esi)
-static void Func0049FC91(void *f)
+void CFrame35::Func0049FC91()
 {
-    Helper0049F49C(f);
+    Helper0049F49C(this);
 }
 
 #pragma optimize("t", on)
@@ -1134,35 +1156,31 @@ extern char *Helper004A6B41(const char *s); // _strdup
 extern int Helper004A61C5(int fd);          // _close
 
 // ---- outlined __finally funclets: push [ebp+off]; call
-// __unlock_file; pop ecx; ret. Static frame-pointer form (frame
-// in eax) reproduces the bare [ebp+off] load standalone.
+// __unlock_file; pop ecx; ret. Member form (this = parent frame)
+// under /Os, see CFrame35 above.
 // 0x0049fd00: __finally of _fputs (f = 2nd arg, [ebp+0xc])
-#pragma optimize("t", on)
-static void Func0049FD00(void *frame)
+void CFrame35::Func0049FD00()
 {
-    Helper0049F49C(((void **)frame)[3]);
+    Helper0049F49C(((void **)this)[3]);
 }
 
 // 0x0049fe53: __finally of _fwrite (f = 4th arg, [ebp+0x14])
-static void Func0049FE53(void *frame)
+void CFrame35::Func0049FE53()
 {
-    Helper0049F49C(((void **)frame)[5]);
+    Helper0049F49C(((void **)this)[5]);
 }
 
 // 0x0049ff88: __finally of _fread (f = 4th arg, [ebp+0x14])
-static void Func0049FF88(void *frame)
+void CFrame35::Func0049FF88()
 {
-    Helper0049F49C(((void **)frame)[5]);
+    Helper0049F49C(((void **)this)[5]);
 }
-#pragma optimize("s", on)
 
 // 0x004a0222: __finally of _fseek (f = 1st arg, [ebp+0x8])
-#pragma optimize("t", on)
-static void Func004A0222(void *frame)
+void CFrame35::Func004A0222()
 {
-    Helper0049F49C(((void **)frame)[2]);
+    Helper0049F49C(((void **)this)[2]);
 }
-#pragma optimize("s", on)
 
 // ---- 0x004a003a (_tmpfile) + its __finally funclet 0x004a013e ----
 // Orig frame: stream [ebp-0x1c] (esi), flag [ebp-0x20],
@@ -1245,11 +1263,12 @@ void *Func004A003A()
 
 // 0x004a013e: __finally funclet of Func004A003A above
 // (cmp [ebp-0x20],0 / push esi / call __unlock_file / push 2 /
-// call _unlock). No standalone COMDAT; closest faithful version:
-void Func004A013E(void *stream, int flag)
+// call _unlock). Member form: this = parent frame (flag at
+// this-0x20), stream approximated by this (ecx vs esi).
+void CFrame35::Func004A013E()
 {
-    if (flag) {
-        Helper0049F49C(stream);
+    if (((int *)this)[-8]) {
+        Helper0049F49C(this);
     }
     Helper004A39BA(2);
 }
@@ -1357,16 +1376,18 @@ void Func004A178A(CFrame004A178A *frame, int target)
 // Anchor: keep converted static funclets emitted.
 extern "C" void anchor35(void *p)
 {
-    Func0049F2FF(0);
-    Func0049F37A(p);
-    Func0049F549(p);
-    Func0049FA25(p);
-    Func0049FA8F(p);
-    Func0049FB09(p);
-    Func0049FBDF(p);
-    Func0049FC91(p);
-    Func0049FD00(p);
-    Func0049FE53(p);
-    Func0049FF88(p);
-    Func004A0222(p);
+    CFrame35 *f = (CFrame35 *)p;
+    f->Func0049F2FF();
+    f->Func0049F37A();
+    f->Func0049F549();
+    f->Func0049FA25();
+    f->Func0049FA8F();
+    f->Func0049FB09();
+    f->Func0049FBDF();
+    f->Func0049FC91();
+    f->Func0049FD00();
+    f->Func0049FE53();
+    f->Func0049FF88();
+    f->Func004A0222();
+    f->Func004A013E();
 }

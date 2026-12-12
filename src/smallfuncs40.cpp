@@ -100,8 +100,9 @@ void CUnk00466880::Wrap(int to)
     CPool00466880_40a *pool = g_004FC438_40a->m_8;
     int highest = m_30d50;
     {
-        unsigned short i;
-        for (i = 0; i <= highest; i++) {
+        unsigned short i = 0;
+        if (highest >= 0) {
+        do {
             if (i < 1000 && m_24de4[i] == 1 &&
                 i != (unsigned short)to) {
                 struct {
@@ -124,6 +125,7 @@ void CUnk00466880::Wrap(int to)
                 bs.Write2(name, (unsigned char)len);
                 g_004FC438_40a->Send00493C10(g_sz004BB2B8_40a, &bs, to, 2);
             }
+        } while (++i <= highest);
         }
     }
 }
@@ -220,10 +222,9 @@ void CUnk00466ED0::Wrap(int id, int playerid)
 {
     void *obj = (unsigned short)id < 2048 ? m_0[(unsigned short)id] : 0;
     if (obj) {
+        int x = id;
         CBit40a bs;
-        int x;
         int len = strlen(m_4000[(unsigned short)id]);
-        x = id;
         bs.Write((char *)&x, 16, 1);
         bs.Write2((char *)m_2000[(unsigned short)id], 0x3f);
         x = len;
@@ -257,7 +258,7 @@ void CUnk00467000::Wrap(int id)
         bs.Write((char *)&x, 16, 1);
         bs.Write2(m_4000[(unsigned short)id], (unsigned short)len);
         g_004FC438_40a->SendAll00493960(g_sz004BB320_40a, &bs, 0xffff, 2);
-        memset(m_6000[(unsigned short)id], 1, 1000);
+        memset(&m_6000[(unsigned short)id][0], 1, 1000);
     }
 }
 
@@ -936,15 +937,15 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
     ctx->m_0[0x39] = (unsigned char)(ctx->m_48 >> 16);
     ctx->m_0[0x38] = (unsigned char)(ctx->m_48 >> 24);
     Func00469140(ctx, ctx->m_0);
-    for (i = 0; i < 4; i++) {
-        out[i] = (unsigned char)(ctx->m_4c[0] >> ((3 - i) * 8));
-        out[i + 4] = (unsigned char)(ctx->m_4c[1] >> ((3 - i) * 8));
-        out[i + 8] = (unsigned char)(ctx->m_4c[2] >> ((3 - i) * 8));
-        out[i + 12] = (unsigned char)(ctx->m_4c[3] >> ((3 - i) * 8));
-        out[i + 16] = (unsigned char)(ctx->m_4c[4] >> ((3 - i) * 8));
-        out[i + 20] = (unsigned char)(ctx->m_4c[5] >> ((3 - i) * 8));
-        out[i + 24] = (unsigned char)(ctx->m_4c[6] >> ((3 - i) * 8));
-        out[i + 28] = (unsigned char)(ctx->m_4c[7] >> ((3 - i) * 8));
+    for (int j = 0; j < 4; j++) {
+        out[j] = (unsigned char)(ctx->m_4c[0] >> ((3 - j) * 8));
+        out[j + 4] = (unsigned char)(ctx->m_4c[1] >> ((3 - j) * 8));
+        out[j + 8] = (unsigned char)(ctx->m_4c[2] >> ((3 - j) * 8));
+        out[j + 12] = (unsigned char)(ctx->m_4c[3] >> ((3 - j) * 8));
+        out[j + 16] = (unsigned char)(ctx->m_4c[4] >> ((3 - j) * 8));
+        out[j + 20] = (unsigned char)(ctx->m_4c[5] >> ((3 - j) * 8));
+        out[j + 24] = (unsigned char)(ctx->m_4c[6] >> ((3 - j) * 8));
+        out[j + 28] = (unsigned char)(ctx->m_4c[7] >> ((3 - j) * 8));
     }
 }
 
@@ -1639,8 +1640,7 @@ unsigned short Func00470070(CObjArg40c *s)
                                             s->m_1c, -1);
         g_004FC438_40c->m_c->Method00467530(0x23a, &vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
-    }
-    if (s->m_4 == 0x219) {
+    } else if (s->m_4 == 0x219) {
         g_004FC438_40c->m_c->Method00467530(0x239, &vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
         g_004FC438_40c->m_c->Method00467530(0x239, &vec, s->m_14, s->m_18,
@@ -2119,15 +2119,16 @@ int Func00474E80_40d(void *amx, int *params)
         return 0;
     }
     obj->Method0049DB00_40d(a, b, str1, str2,
-                            ((color >> 16) & 0xff) |
+                            (color & 0xff00ff00) |
                             ((color & 0xff) << 16) |
-                            (color & 0xff00ff00));
+                            (unsigned char)(color >> 16));
     CPlayerPool40d *playerPool = g_004FC438_40d->m_8;
     if (!playerPool) {
         return 0;
     }
     int highest = playerPool->m_30d50;
-    for (int i = 0; i <= highest; i++) {
+    int i;
+    for (i = 0; i <= highest; i++) {
         if (playerPool->GetPlayer_40d(i)) {
             obj->Method0049DFC0_40d(i);
         }
@@ -2378,7 +2379,8 @@ int Func004793F0_40d(void *amx, int *params)
     if (!str1) {
         return 0;
     }
-    if (!str3 || (len = strlen(str3)) == 0) {
+    len = str3 ? strlen(str3) : 0;
+    if (!len) {
         flag = true;
     }
     return g_004FC438_40d->m_38->Method004816D0_40d(p1, p2, str1, str2, 0,

@@ -355,12 +355,27 @@ struct CUnk00462940 {
     int m_1c;
 };
 
-// 0x00460b10 (SHA1 state init) is called as a plain member function after
-// the vtable store: mov [ecx], vtable / call Init / mov eax, ecx.
+// 0x00460b10 (SHA1 state init) is called after the vtable store:
+// mov [ecx], vtable / call Init / mov eax, ecx. The original TU defined
+// Init alongside the ctor, so VC7.1 knew the callee preserves ECX and
+// did not save this in a callee-saved register across the call. A static
+// __fastcall noinline dummy with the real body (stores via ECX only)
+// reproduces that known-callee register tracking; the dummy is not a
+// unit and is never inlined into the ctor.
+static __declspec(noinline) void __fastcall Helper00460B10(CUnk00462940 *p)
+{
+    p->m_4 = 0x67452301;
+    p->m_8 = (int)0xEFCDAB89;
+    p->m_c = (int)0x98BADCFE;
+    p->m_10 = 0x10325476;
+    p->m_14 = (int)0xC3D2E1F0;
+    p->m_18 = 0;
+    p->m_1c = 0;
+}
 
 CUnk00462940::CUnk00462940() throw()
 {
-    Init();
+    Helper00460B10(this);
 }
 #pragma optimize("", on)
 

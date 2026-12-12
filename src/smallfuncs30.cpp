@@ -585,17 +585,16 @@ struct CUnk0044E1D0 {
 void CUnk0044E1D0::Decode(char *data, unsigned int bits, void *out)
 {
     if (bits > 0) {
-        CNode0044E1D0 *node;
         CBitLocal30 bs(data, (bits + 7) >> 3, 0);
-        node = m_0;
-        for (; bits > 0; bits--) {
+        CNode0044E1D0 *node = m_0;
+        for (unsigned int i = 0; i < bits; i++) {
             if (!bs.ReadBit0044D9F0()) {
                 node = node->m_8;
             } else {
                 node = node->m_c;
             }
-            if (!node->m_8 && !node->m_c) {
-                ((CBitOut30 *)out)->Write0044DF40((char *)node, 8, 1);
+            if (node->m_8 == 0 && node->m_c == 0) {
+                ((CBitOut30 *)out)->Write0044DF40((char *)&node->m_0, 8, 1);
                 node = m_0;
             }
         }
@@ -815,37 +814,29 @@ struct CUnk0044FF40 {
 
 unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
 {
-    if (!m_33c) {
-        *count = 0;
-        return 0;
-    }
-    if (m_4 == 1) {
-        *count = 0;
-        return 0;
-    }
-    int found = 0;
-    if (out) {
-        CId30 *cur = out;
-        for (int i = 0; i < m_8; i++) {
-            CEntry0044FF40 *e = &m_33c[i];
-            if (e->m_0 && e->m_cb0 == 8) {
-                if (found < *count) {
-                    cur->m_0 = e->m_1;
-                    cur->m_4 = e->m_5;
+    if (m_33c && m_4 != 1) {
+        int found = 0;
+        if (out) {
+            for (unsigned short i = 0; i < m_8; i++) {
+                if (m_33c[i].m_0 && m_33c[i].m_cb0 == 8) {
+                    if (found < *count) {
+                        out[found].m_0 = m_33c[i].m_1;
+                        out[found].m_4 = m_33c[i].m_5;
+                    }
+                    found++;
                 }
-                found++;
-                cur++;
+            }
+        } else {
+            for (unsigned short i = 0; i < m_8; i++) {
+                if (m_33c[i].m_0 && m_33c[i].m_cb0 == 8) {
+                    found++;
+                }
             }
         }
-    } else {
-        for (int i = 0; i < m_8; i++) {
-            CEntry0044FF40 *e = &m_33c[i];
-            if (e->m_0 && e->m_cb0 == 8) {
-                found++;
-            }
-        }
+        *count = (unsigned short)found;
+        return 0;
     }
-    *count = (unsigned short)found;
+    *count = 0;
     return 0;
 }
 

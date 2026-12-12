@@ -152,10 +152,10 @@ void Func004AD9B5() { Helper004A33DE(2); }
 // 0x004a8a28 (double exponent-field test)
 int Func004A8A28(double x)
 {
-    if ((((int *)&x)[1] & 0x7ff00000) == 0x7ff00000) {
-        return ((int *)&x)[1];
+    if ((((int *)&x)[1] & 0x7ff00000) != 0x7ff00000) {
+        return ((int *)&x)[1] & 0x7ff00000;
     }
-    return ((int *)&x)[1] & 0x7ff00000;
+    return ((int *)&x)[1];
 }
 #pragma optimize("s", on)
 
@@ -194,13 +194,11 @@ extern "C" void _fassign(int flag, void *dest, const char *value)
 #pragma optimize("y", off)
 extern "C" int _ms_p5_test_fdiv(void)
 {
+    volatile double y = 3145727.0;
+    volatile double x = 4195835.0;
     volatile double z;
-    volatile double x;
-    volatile double y;
-    y = 3145727.0;
-    x = 4195835.0;
     z = x - (x / y) * y;
-    return z > 0.0;
+    return z > 1.0;
 }
 #pragma optimize("y", on)
 
@@ -343,22 +341,24 @@ extern "C" int __wctomb_mt(CLoc26 *loc, char *s, unsigned short wc)
 #pragma optimize("y", off)
 extern "C" void __security_init_cookie(void)
 {
-    if (g_004EC7B4 == 0 || g_004EC7B4 == 0xbb40e64e) {
-        struct {
-            unsigned int m_0;
-            unsigned int m_4;
-        } t1, t2;
-        Import004B20C4(&t1);
-        unsigned int cookie = t1.m_0 ^ t1.m_4;
-        cookie ^= Import004B20BC();
-        cookie ^= Import004B21BC();
-        cookie ^= Import004B20B8();
-        Import004B20B4(&t2);
-        cookie ^= t2.m_0 ^ t2.m_4;
-        g_004EC7B4 = cookie;
-        if (!cookie) {
-            g_004EC7B4 = 0xbb40e64e;
-        }
+    struct {
+        unsigned int m_0;
+        unsigned int m_4;
+    } t1, t2;
+    unsigned int cookie;
+    if (g_004EC7B4 != 0 && g_004EC7B4 != 0xbb40e64e) {
+        return;
+    }
+    Import004B20C4(&t1);
+    cookie = t1.m_0 ^ t1.m_4;
+    cookie ^= Import004B20BC();
+    cookie ^= Import004B21BC();
+    cookie ^= Import004B20B8();
+    Import004B20B4(&t2);
+    cookie ^= t2.m_0 ^ t2.m_4;
+    g_004EC7B4 = cookie;
+    if (cookie == 0) {
+        g_004EC7B4 = 0xbb40e64e;
     }
 }
 #pragma optimize("y", on)
@@ -471,7 +471,7 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
             carry = Helper004AD4AC(m, b);
         }
     }
-    m[i] &= -1 << s;
+    m[i] &= (unsigned int)-1 << s;
     for (i++; i < 3; i++) {
         m[i] = 0;
     }
@@ -585,12 +585,12 @@ extern "C" int _free_osfhnd(int fd)
 extern "C" void _ShrMan(unsigned int *m, int bit)
 {
     unsigned int carry = 0;
+    int words = bit / 32;
     volatile unsigned int tmp;
     int i;
-    int words = bit / 32;
     bit %= 32;
     for (i = 0; i < 3; i++) {
-        tmp = m[i] & ~(-1 << bit);
+        tmp = m[i] & ~((unsigned int)-1 << bit);
         m[i] = (m[i] >> bit) | carry;
         carry = tmp << (32 - bit);
     }
@@ -598,7 +598,7 @@ extern "C" void _ShrMan(unsigned int *m, int bit)
         if (i >= words) {
             m[i] = m[i - words];
         } else {
-            m[i] = 0;
+            m[i] &= 0;
         }
     }
 }

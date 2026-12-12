@@ -48,7 +48,7 @@ extern int __stdcall Helper00407AD0(void *local, int mode, void *b,
                                      void *c); // a in eax
 static void *Helper00408F80(void *p); // eax=p
 static void Helper0040E390(int v);
-extern void __fastcall Helper00415610(short dummy, void *p);
+static void Helper00415610(short dummy, short dummy2, void *p);
 static int Helper0040BD90(int v);
 extern void Helper004080D0(void *p);
 static int Helper0040E4C0(void *p, int flags); // eax=p, ecx=flags
@@ -77,7 +77,7 @@ extern int Helper00403350(char *buf, int *cells, int pack,
 static int Helper004053D0(char *buf, char *path, int size); // eax=buf
 extern int Helper004A022C(char *path);
 extern int Helper004A6AFB(char *path, int a);
-extern void *__fastcall Helper00412930(int size, void *p);
+static void *Helper00412930(int size, void *p);
 extern void *Helper004128E0(void *p, int size);
 static void Helper0040BAA0(void *b, void *a, int size, int flag,
                            void *e); // eax=b, ecx=a, edx=size
@@ -187,7 +187,9 @@ void Func004106A0(void *a, void *b)
 // 0x00418ae0 (edx + stack, second stack slot passed by address)
 static int Func00418AE0(short dummy, short dummy2, void *p, int a, int b)
 {
-    return Helper00417BF0(p, 1, a, &b);
+    int aa = a;
+    int *out = &b;
+    return Helper00417BF0(p, 1, aa, out);
 }
 
 // 0x0040a5d0 (walk m_1c chain copying each link into m_8, then tail)
@@ -262,6 +264,7 @@ int __fastcall Func004080B0(CUnk004080B0 *p, void *a)
 // 0x0040b480 (local slot seeded with ecx, local returned)
 extern void __stdcall Helper0040A180(void *a, int b, int *out);
 // this (b->m_a4) in ebx, a also in ecx
+static void Helper0040A180B(void *a, int b, int *out, void *sub);
 
 struct CUnk0040B480 {
     char _pad[0xa4];
@@ -321,12 +324,10 @@ struct CUnk0040B8C0 {
 
 int __fastcall Func0040B8C0(void *a, CUnk0040B8C0 *b)
 {
-    int local = (int)a;
+    volatile int local = (int)a;
     void *sub = b->m_a4;
     local = 0;
-    Helper0040A180(a, 0, &local);
-    if (sub)
-        return local;
+    Helper0040A180B(a, 0, (int *)&local, sub);
     return local;
 }
 
@@ -389,14 +390,17 @@ struct CUnk00419E40 {
 
 int Func00419E40(CUnk00419E40 *p)
 {
-    void *n = p->m_4;
-    while (n) {
-        void *cur = n;
-        n = *(void **)n;
-        Helper004080D0(cur);
+    CUnk00419E40 *pp = p;
+    void *n = pp->m_4;
+    if (n) {
+        do {
+            void *cur = n;
+            n = *(void **)n;
+            Helper004080D0(cur);
+        } while (n);
     }
-    short dummy;
-    Helper00415610(dummy, p);
+    short dummy, dummy2;
+    Helper00415610(dummy, dummy2, pp);
     return 0;
 }
 
@@ -526,15 +530,21 @@ fail:
 static void *Func00401B20(short dummy, short dummy2, char *name,
                            char **list, int count)
 {
-    if (!list[0])
+    char **lst = list;
+    int cnt = count;
+    if (!lst[0])
         return 0;
-    for (int i = 0;; i++) {
-        if (i >= count && count != -1)
+    for (int i = 0;;) {
+        if (i < cnt || cnt == -1) {
+            if (strcmp(name, lst[i * 2]) == 0)
+                return lst[i * 2 + 1];
+            char *next = lst[i * 2 + 2];
+            i++;
+            if (!next)
+                return 0;
+        } else {
             return 0;
-        if (strcmp(name, list[i * 2]) == 0)
-            return list[i * 2 + 1];
-        if (!list[i * 2 + 2])
-            return 0;
+        }
     }
 }
 
@@ -585,7 +595,10 @@ int Func00409D30(void *dummy, unsigned int len, void *buf)
     }
     if (len - n >= 8) {
         Import004B20B4(local);
-        memcpy((char *)buf + n, local, 8);
+        int lo = *(int *)local;
+        int hi = *(int *)(local + 4);
+        *(int *)((char *)buf + n) = lo;
+        *(int *)((char *)buf + n + 4) = hi;
         n += 8;
     }
     return n;
@@ -652,7 +665,8 @@ static void *Func004129A0(short dummy, short dummy2, int size,
                            CUnk004129A0 *a, void *b)
 {
     void *result = 0;
-    if (!a->m_1e) {
+    unsigned char busy = a->m_1e;
+    if (!busy) {
         if (!b)
             return Helper00412930(size, a);
         if (Helper00408070(b, a)) {
@@ -767,8 +781,8 @@ int Anchor20F4(void *p, int i)
 
 // Declaration-only static callees need bodies for modern MSVC (C2129);
 // noinline dummy bodies are not units and never inlined into callers.
-static __declspec(noinline) double Helper0041FD20(void *p) { return 0; }
-static __declspec(noinline) double Helper0041FC90(void *p) { return 0; }
+static __declspec(noinline) double Helper0041FD20(void *p) { return *(double *)p; }
+static __declspec(noinline) double Helper0041FC90(void *p) { return *(double *)p; }
 // Dummy body mirrors the real 0x00415b70 usage (mode stored into a
 // stack struct and returned, p pushed as second call arg) so the
 // static convention picks eax=mode, ecx=p; a bare "return 0" body
@@ -840,3 +854,40 @@ static __declspec(noinline) void Helper0040D360(void *p, __int64 v)
 // compiler knows it preserves edx, so 0x00415610 keeps its object
 // pointer in edx across the call instead of saving it (+2 bytes).
 static __declspec(noinline) int Helper0040E2B0(void) { return 0x28; }
+
+// Real 0x00415610 takes p in edx (ecx ignored) and zeroes
+// Helper0040E2B0() bytes at p; mirroring it with two short dummies
+// occupying eax/ecx keeps p in edx at the 0x00419e40 call site with
+// no ecx setup.
+static __declspec(noinline) void Helper00415610(short dummy, short dummy2,
+                                                void *p)
+{
+    int n = Helper0040E2B0();
+    memset(p, 0, n);
+    *(int *)p = 0x4b3098;
+}
+
+// Real 0x00412930 takes size in ecx and the object in esi (live
+// across its inner calls); mirroring that use makes the static
+// convention do the same at the 0x004129a0 call sites instead of
+// the __fastcall edx object setup.
+static __declspec(noinline) void *Helper00412930(int size, void *p)
+{
+    void *r = Helper004128E0(p, size);
+    if (r)
+        Helper00408130(p, r);
+    return r;
+}
+
+// Real 0x0040a180 (sqlite3PcacheFetch) takes the sub-object in ebx
+// (live across its inner calls) with a/0/&local pushed on the stack;
+// mirroring that use keeps sub in ebx at the 0x0040b8c0 call site.
+static __declspec(noinline) void Helper0040A180B(void *a, int b, int *out,
+                                                 void *sub)
+{
+    if (((void **)sub)[0x28 / 4])
+        Helper00408130(a, out);
+    *out = b;
+    if (((void **)sub)[0x1c / 4])
+        *out += (int)a;
+}

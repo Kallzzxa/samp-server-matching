@@ -119,8 +119,6 @@ void *Func00407E30(void *p)
 {
     if (p)
         return Import004CA16C(p);
-    else
-        return p;
 }
 
 // 0x00407e50
@@ -130,8 +128,6 @@ void *Func00407E50(void *p)
 {
     if (p)
         return Import004CA170(p);
-    else
-        return p;
 }
 
 // 0x00407e90
@@ -141,8 +137,6 @@ void *Func00407E90(void *p)
 {
     if (p)
         return Import004CA178(p);
-    else
-        return p;
 }
 
 // 0x00407e70
@@ -238,8 +232,9 @@ void *__fastcall Func0040D4E0(CUnk0040D4E0 *p, int i)
 {
     void *r = p->m_20;
     if (r) {
-        void **q = (void **)((char *)r - i * 4 - 4);
-        *q = p->m_c;
+        void *v = p->m_c;
+        void **q = (void **)((char *)r - (i * 4 + 4));
+        *q = v;
         return q;
     } else
         return r;
@@ -273,9 +268,8 @@ struct CUnk004300C0 {
     void Method();
 };
 
-int Func004300C0(CUnk004300C0 *p)
+int Func004300C0(CUnk004300C0 &r)
 {
-    CUnk004300C0 &r = *p;
     Helper0042FF90();
     r.Method();
     return r.m_1e;
@@ -585,24 +579,26 @@ __declspec(noinline) void *Func0040AE30(void *ppp, int n)
 {
     CNode0040AE30 **pp = (CNode0040AE30 **)ppp;
     CNode0040AE30 *node = *pp;
-    if (!node) {
-        return node;
-    } else if (n == 1) {
-        *pp = node->m_8;
-        node->m_8 = 0;
-        node->m_c = 0;
-        return node;
-    }
-    int m = n - 1;
-    CNode0040AE30 *r = (CNode0040AE30 *)Func0040AE30(pp, m);
-    CNode0040AE30 *cur = *pp;
-    if (!cur)
+    if (node) {
+        if (n == 1) {
+            *pp = node->m_8;
+            node->m_8 = 0;
+            node->m_c = 0;
+            return node;
+        }
+        int m = n - 1;
+        CNode0040AE30 *r = (CNode0040AE30 *)Func0040AE30(pp, m);
+        CNode0040AE30 *cur = *pp;
+        if (cur) {
+            CNode0040AE30 *next = cur->m_8;
+            cur->m_c = r;
+            *pp = next;
+            cur->m_8 = (CNode0040AE30 *)Func0040AE30(pp, m);
+            return cur;
+        }
         return r;
-    CNode0040AE30 *next = cur->m_8;
-    cur->m_c = r;
-    *pp = next;
-    cur->m_8 = (CNode0040AE30 *)Func0040AE30(pp, m);
-    return cur;
+    }
+    return node;
 }
 
 // 0x00403930

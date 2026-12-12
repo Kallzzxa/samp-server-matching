@@ -18,6 +18,7 @@
 #pragma intrinsic(strlen)
 #pragma intrinsic(strcmp)
 #pragma intrinsic(memcmp)
+#pragma intrinsic(strncmp)
 
 extern "C" void *_alloca(unsigned int size);
 #pragma intrinsic(_alloca)
@@ -608,9 +609,11 @@ static int Func00405F6037B(int *src, int *dst, int offset, int length)
         if (rem == 0) {
             int floor4;
             int pad;
-            Helper004A085037B((char *)dst + offset, src,
-                              (unsigned int)(((length + 3) >> 2) << 2));
-            floor4 = (length >> 2) << 2;
+            Helper004A085037B(
+                (char *)dst + offset, src,
+                (unsigned int)(((length + 3) / sizeof(int)) *
+                               sizeof(int)));
+            floor4 = (length / sizeof(int)) * sizeof(int);
             pad = (length == floor4) ? 4 : floor4 - length + 4;
             if (pad > 0)
                 memset((char *)dst + offset + floor4, 0, pad);
@@ -623,7 +626,7 @@ static int Func00405F6037B(int *src, int *dst, int offset, int length)
             int keep = *cell & ~mask;
             int shift2 = (4 - rem) * 8;
             if (length > 0) {
-                int count = ((length - 1) >> 2) + 1;
+                int count = (length - 1) / sizeof(int) + 1;
                 int *s = src;
                 do {
                     int v = *s >> shift;
@@ -645,7 +648,6 @@ static int Func00405F6037B(int *src, int *dst, int offset, int length)
         int v = 0;
         int rem = offset;
         int *cell = dst;
-        int end;
         int i;
         int *s = src;
         if (offset != 0) {
@@ -656,9 +658,9 @@ static int Func00405F6037B(int *src, int *dst, int offset, int length)
             if (rem != 0)
                 v >>= (4 - rem) * 8;
         }
-        end = length + rem;
+        length += rem;
         i = rem;
-        while (i < end) {
+        while (i < length) {
             v = (v << 8) | (*s & 0xff);
             s++;
             if ((i & 3) == 3) {
@@ -2737,7 +2739,7 @@ struct CUnk004519C0 {
 void CUnk004519C0::Method(char *name, int timeout)
 {
     int tick = Helper0044E910_37E();
-    if (memcmp(name, g_sz004BAA98, 10) == 0)
+    if (strncmp(name, g_sz004BAA98, 10) == 0)
         return;
     if (!name || !*name)
         return;
@@ -2745,9 +2747,10 @@ void CUnk004519C0::Method(char *name, int timeout)
         return;
     CMutex37E *mutex = &m_394;
     mutex->Lock();
+    CElem37E **vec = m_3ac.m_0;
     for (unsigned int i = 0; i < m_3ac.m_4; i++) {
-        if (strcmp(name, m_3ac.m_0[i]->m_0) == 0) {
-            m_3ac.m_0[i]->m_4 = timeout ? tick + timeout : 0;
+        if (strcmp(name, vec[i]->m_0) == 0) {
+            vec[i]->m_4 = timeout ? tick + timeout : 0;
             mutex->Unlock();
             return;
         }

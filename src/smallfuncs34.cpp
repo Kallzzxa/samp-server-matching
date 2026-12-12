@@ -215,7 +215,7 @@ static void Func0048BFC0(unsigned int symbol, CRange34 *rc,
 }
 
 // 0x0048c020
-void Func0048C020(unsigned int *prices)
+static void Func0048C020(unsigned int *prices)
 {
     unsigned int i;
     for (i = 8; i < 0x800; i += 0x10) {
@@ -385,7 +385,7 @@ static void Func0048C320(unsigned int *prices, unsigned short *probs,
 }
 
 // 0x0048c430 (orig: esi=len, edi=index, stack=prices, ret 4)
-__declspec(noinline) void __fastcall Func0048C430(CLen34 *len, unsigned int index, unsigned int *prices)
+__declspec(noinline) static void Func0048C430(CLen34 *len, unsigned int index, unsigned int *prices)
 {
     Func0048C320(prices, (unsigned short *)len, index, EU(len, 0x404),
                  (unsigned int *)EP(len, 0x408 + index * 0x440));
@@ -608,7 +608,7 @@ void Func0048DF80(CEnc34 *enc)
     Func0048BD40((CRange34 *)EP(enc, 0x98));
     Helper0048A9B0(EP(enc, 0xd0));
     Helper0048BA50(local);
-    Helper0048BC40(enc, local + 1);
+    Helper0048BC40(enc, local);
     Helper0048BBD0((char *)EP(enc, 0x30534));
     Func0048C020((unsigned int *)EP(enc, 0x30d34));
     EI(enc, 0x60) = 0;
@@ -622,8 +622,11 @@ extern void Helper0048AA90(void *p, void *q);
 void Func0048E040(CEnc34 *enc, CAlloc34 *alloc)
 {
     Helper0048AA90(EP(enc, 0xd0), alloc);
-    Helper0048E010(enc, alloc);
-    Func0048BD80(alloc, (CRange34 *)EP(enc, 0x98));
+    {
+        CAlloc34 *a = alloc;
+        Helper0048E010(enc, a);
+        Func0048BD80(a, (CRange34 *)EP(enc, 0x98));
+    }
 }
 
 extern int Helper0048AAD0(void *mf, unsigned int a, unsigned int b,
@@ -691,7 +694,7 @@ __declspec(noinline) void Func0048E890(CEnc34 *enc)
 extern void Helper0048E760(CEnc34 *enc);
 
 // 0x0048e900
-__declspec(noinline) int __fastcall Func0048E900(CEnc34 *enc, unsigned int size, CAlloc34 *alloc,
+__declspec(noinline) static int Func0048E900(CEnc34 *enc, unsigned int size, CAlloc34 *alloc,
                  unsigned int a4)
 {
     unsigned int dict = EU(enc, 0x8c);
@@ -748,7 +751,7 @@ __declspec(noinline) int Func0048E9C0(CEnc34 *enc, unsigned int a, unsigned int 
 extern int Helper0048E0B0(CEnc34 *enc, int a, int b, int c);
 
 // 0x0048ea50
-__declspec(noinline) int Func0048EA50(CEnc34 *enc, CStream34 *stream)
+__declspec(noinline) static int Func0048EA50(CEnc34 *enc, CStream34 *stream)
 {
     for (;;) {
         int r = Helper0048E0B0(enc, 0, 0, 0);
@@ -848,13 +851,9 @@ void Func0048F000(float w, float x, float y, float z,
                   float *m10, float *m11, float *m12,
                   float *m20, float *m21, float *m22)
 {
-    float ww = w * w;
-    float xx = x * x;
-    float yy = y * y;
-    float zz = z * z;
-    *m00 = xx - yy - zz + ww;
-    *m11 = yy - xx - zz + ww;
-    *m22 = zz - yy - xx + ww;
+    *m00 = x * x - y * y - z * z + w * w;
+    *m11 = y * y - x * x - z * z + w * w;
+    *m22 = z * z - (y * y + x * x) + w * w;
     *m10 = (x * y + w * z) * 2.0f;
     *m01 = (x * y - w * z) * 2.0f;
     *m20 = (x * z - w * y) * 2.0f;
@@ -894,9 +893,10 @@ void CUnk0048F600::Method()
         unsigned short w = m_d5;
         int id = w;
         int count;
-        int i;
+        unsigned short i;
+        EI(&local, 0) = id;
         Helper0044DF40(&local, EP(&local, 4), 0x10, 1);
-        count = EI(pool, 0x30d50);
+        count = EI(*(void **)EP(g_004FC438, 8), 0x30d50);
         for (i = 0; i <= count; i++) {
             void *player;
             if (i >= 1000) {
@@ -907,10 +907,10 @@ void CUnk0048F600::Method()
                 continue;
             }
             player = *(void **)EP(pool, 0x25d84 + i * 4);
-            if (!player || id >= 1000) {
+            if (!player || m_d5 >= 1000) {
                 continue;
             }
-            if (!EB(player, 0x28dd + id)) {
+            if (!EB(player, 0x28dd + m_d5)) {
                 continue;
             }
             Helper00493C10(g_004FC438, (void *)0x004bf210, &local,
@@ -931,7 +931,11 @@ void Func00491132(void *p)
     Helper004A2300(0, 0);
 }
 
-// Anchor: keeps the static register-arg functions emitted.
+// Anchor: keeps the static register-arg functions emitted.  Statics
+// with real in-TU callers (BED0/BF20/C110/C150/C1E0/C270/C320/C470/
+// C490/E660) are deliberately not anchored: constant anchor calls
+// skew VC7.1's custom register convention away from the original
+// (e.g. C1E0 value/numBits swapped, C470 num in EDI not EBX).
 extern "C" int anchor34(void *p)
 {
     CRange34 *rc = (CRange34 *)p;
@@ -942,22 +946,16 @@ extern "C" int anchor34(void *p)
            (Func0048BD80((CAlloc34 *)p, rc), 0) +
            (Func0048BDA0(rc), 0) +
            (Func0048BE10(rc), 0) +
-           (Func0048BED0(1, 1, rc), 0) +
-           (Func0048BF20(rc, (unsigned short *)p, 0), 0) +
-           (Func0048BF80(0, (unsigned short *)p, rc), 0) +
-           (Func0048BFC0(0, rc, (unsigned short *)p, 0), 0) +
-           (int)Func0048C0B0(0, 0, &u, (unsigned short *)p) +
-           (Func0048C110(1, rc, (unsigned short *)p, 0), 0) +
-           (Func0048C150(1, rc, (unsigned short *)p, 0), 0) +
-           (int)Func0048C1E0(0, 1, (unsigned short *)p, &u) +
-           (Func0048C270((unsigned short *)p, rc, 0, 0), 0) +
-           (Func0048C320(&u, (unsigned short *)p, 0, 0, &u), 0) +
-           (Func0048C470((CLen34 *)p, 0, &u), 0) +
-           (Func0048C490(0, 0, (CLen34 *)p, rc, 0, &u), 0) +
+           (Func0048BF80(EB(enc, 0), (unsigned short *)EU(enc, 0x60),
+                         (CRange34 *)EP(enc, 0x98)), 0) +
+           (Func0048BFC0(EB(enc, 0), (CRange34 *)EP(enc, 0x98),
+                         (unsigned short *)EU(enc, 0x60), EB(enc, 1)), 0) +
+           (int)Func0048C0B0(EB(enc, 0x13), EB(enc, 0x80),
+                             (unsigned int *)EP(enc, 0x30d34),
+                             (unsigned short *)EP(enc, 0x60)) +
            (Func0048C4D0((CCountAlloc34 *)p, 0), 0) +
            (int)Func0048C570(0, enc, 0) +
            (int)Func0048C5B0(0, enc, 0, 0) +
            (Func0048C6A0(0, enc, &u), 0) +
-           Func0048E660(enc, (CAlloc34 *)p, 0, 0) +
            (Func0048E9A0(enc, 0, 0), 0);
 }

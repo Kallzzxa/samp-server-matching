@@ -34,7 +34,20 @@ static void Helper0040A440(int a);
 static int Func004061C0(void *amx, int addr);
 extern int Helper00404EF0(void *dst, int n, int flag);
 extern int __fastcall Helper00405F60(int *a, int b, int c);
-extern int __fastcall Helper00406190(int index, int *array, int flag);
+static char *Func00406170(int index, char *base);
+extern int (__stdcall *g_004B2224)(int c);
+__declspec(noinline) static int Helper00406190(int index, int *array,
+                                               int flag)
+{
+    int v;
+    if ((unsigned int)*array > 0xffffff)
+        v = *(unsigned char *)Func00406170(index, (char *)array);
+    else
+        v = array[index];
+    if (flag)
+        v = g_004B2224(v);
+    return v;
+}
 extern int __fastcall Helper004053D0(char *buf, char *line, int size);
 
 extern int g_004ED060;
@@ -266,8 +279,8 @@ static char *Func004039B0(char *s, int len)
     int j = len - 1;
     while (j - i > 0) {
         char t = *(i + s);
-        *(i + s) = *(s + j);
-        *(s + j) = t;
+        *(i + s) = *(j + s);
+        *(j + s) = t;
         i++;
         j--;
     }
@@ -695,11 +708,12 @@ int Func00405770(void *amx, void *nodep)
 // 0x00405E90: scale float by type (eax = type, plain ret in orig)
 static double Func00405E90(int type, float value)
 {
+    double r = value;
     if (type == 1)
-        return value * 3.14159265358979323846;
-    if (type == 2)
-        return value * 57.2957795130823208768;
-    return value;
+        r *= 3.14159265358979323846;
+    else if (type == 2)
+        r *= 57.2957795130823208768;
+    return r;
 }
 
 // 0x00406100: unpack cells (eax/edi/edx register args in orig)
@@ -707,11 +721,8 @@ static int Func00406100(int *src, int count, int *dst)
 {
     int i;
     if ((unsigned int)*src > 0xffffff) {
-        i = count - 1;
-        while (i >= 0) {
-            int shift = (3 - (i & 3)) * 8;
-            dst[i] = (src[i >> 2] >> shift) & 0xff;
-            i--;
+        for (i = count - 1; i >= 0; i--) {
+            dst[i] = (src[i >> 2] >> ((3 - (i & 3)) << 3)) & 0xff;
         }
         dst[count] = 0;
         return 0;
@@ -725,7 +736,10 @@ static int Func00406100(int *src, int count, int *dst)
 // 0x00406170: packed byte address (eax = index, edx = base in orig)
 static char *Func00406170(int index, char *base)
 {
-    return base + ((index >> 2) << 2) - (index & 3) + 3;
+    unsigned int i = (unsigned int)index;
+    int a = (int)(i & 3);
+    int b = (int)((i >> 2) << 2);
+    return base + (b - a) + 3;
 }
 
 // 0x004061C0: check AMX address range (edi/ecx register args in orig)
@@ -792,11 +806,7 @@ static int Func004064E0(int *a, int *b, int count, int offset, int flag)
         if (va != vb)
             break;
     }
-    if (va < vb)
-        return -1;
-    if (va > vb)
-        return 1;
-    return 0;
+    return va < vb ? -1 : (va > vb ? 1 : 0);
 }
 
 // 0x00406540: compare two AMX strings

@@ -36,7 +36,7 @@ void con_echo()
 // 0x0048fc00
 void con_kick()
 {
-    char *szArg = strtok(NULL, "");
+    char *szArg = strtok(NULL, " ");
     if (!szArg) {
         return;
     }
@@ -47,8 +47,7 @@ void con_kick()
         PlayerID player_id;
         pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, (int)wPlayerId);
 
-        struct in_addr in = *(struct in_addr *)&player_id;
-        logprintf("%s <#%d - %s> has been kicked.", pPlayerPool->m_szPlayerName[wPlayerId], (int)wPlayerId, inet_ntoa(in));
+        logprintf("%s <#%d - %s> has been kicked.", pPlayerPool->m_szPlayerName[wPlayerId], (int)wPlayerId, inet_ntoa(*(struct in_addr *)&player_id));
         pNetGame->KickPlayer(wPlayerId);
     }
 }

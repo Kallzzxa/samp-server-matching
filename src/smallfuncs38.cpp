@@ -259,10 +259,10 @@ done:
 // ---- 0x00452ca0 (4-word division) ----
 void Func00452CA0(CBig4 *a, CBig4 *b, CBig4 *q, CBig4 *r)
 {
-    int bits = 1;
     CBig4 t = *b;
     *r = *a;
     memset(q, 0, sizeof(CBig4));
+    int bits = 1;
     if ((int)t.m[3] >= 0) {
         if (Helper00450FF0(r, &t)) {
             int i;
@@ -1319,7 +1319,7 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
         count = 1;
     } else {
         indices = (int *)_alloca(m_8 * 4);
-        for (unsigned short i = 0; i < m_8; i++) {
+        for (unsigned int i = 0; i < m_8; i++) {
             if (m_33c[i].m_0 && m_33c[i].m_1.NotEqual(&id) &&
                 m_33c[i].m_1.NotEqual(&g_004CAC3C)) {
                 indices[count++] = i;
@@ -1601,7 +1601,7 @@ void CRak38::Method004560F0(CId38 id)
     sha.Update((char *)this + 0xd9c, 0x14);
     sha.Final();
     memcpy(buf + 1, sha.Digest(), 0x14);
-    *(int *)(buf + 0x15) = *(volatile int *)((char *)this + 0xc3c);
+    *(int *)(buf + 0x15) = *(int *)((char *)this + 0xc3c);
     memcpy(buf + 0x19, (char *)this + 0xc5c, 0x20);
     Method00453AC0(buf, 0x1c8, 0, 6, 0, id, 0, 0, Helper0044E910());
 }

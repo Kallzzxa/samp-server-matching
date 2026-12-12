@@ -50,7 +50,7 @@ struct CBit21 {
     void Method0044DE70();
     void Method0044DE90();
     void Method0044DF40(char *data, int bits, int flag);
-    void Method0044E080(char *data, int bits, unsigned char flag);
+    void Method0044E080(unsigned char *data, int bits, unsigned char flag);
 };
 
 struct CNet21 {
@@ -111,14 +111,15 @@ void Func0044E070()
 }
 
 // 0x0044e080 (BitStream write compressed)
-void CBit21::Method0044E080(char *data, int bits, unsigned char flag)
+void CBit21::Method0044E080(unsigned char *data, int bits,
+                            unsigned char flag)
 {
     int i = (bits >> 3) - 1;
     unsigned char byteMatch = flag ? 0x00 : 0xff;
     for (; i > 0; i--) {
-        if ((unsigned char)data[i] != byteMatch) {
+        if (data[i] != byteMatch) {
             Method0044DE70();
-            Write(data, i * 8 + 8, 1);
+            Write((char *)data, i * 8 + 8, 1);
             return;
         }
         Method0044DE90();
@@ -131,11 +132,11 @@ void CBit21::Method0044E080(char *data, int bits, unsigned char flag)
         goto write4;
     }
     Method0044DE70();
-    Write(data, 8, 1);
+    Write((char *)data, 8, 1);
     return;
 write4:
     Method0044DE90();
-    Write(data, 4, 1);
+    Write((char *)data, 4, 1);
 }
 
 // 0x0044e1a0 (ctor: clear flag at +0x258)
@@ -225,8 +226,6 @@ __declspec(noinline) int CUnk00452300::Wrap(CId21 *key, unsigned char *found)
         if (lo > hi)
             goto notfound;
         r = Helper0044FD20(key, &m_0[mid]);
-        if (r == 0)
-            break;
     }
     *found = 1;
     return mid;
@@ -268,7 +267,9 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         return -1;
     }
     for (unsigned int i = 0; i < m_8; i++) {
-        if (m_33c[i].m_0.m_0 && m_33c[i].m_0.m_1.Equal(&id))
+        if (((CElem004538A0 *)((char *)m_33c + i * 0xcb8))->m_0 &&
+            ((CElem004538A0 *)((char *)m_33c + i * 0xcb8))
+                ->m_1.Equal(&id))
             return i;
     }
     return -1;
@@ -277,7 +278,7 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
 // 0x00455190 (is byte at +4 zero)
 struct CUnk00455190 {
     char _pad[4];
-    bool m_4;
+    volatile bool m_4;
     unsigned char Wrap();
 };
 
@@ -318,7 +319,7 @@ int *CUnk0045B2F0::Wrap(int i)
 // 0x0045b3b0 (is pointer at +0x10 null)
 struct CUnk0045B3B0 {
     char _pad[0x10];
-    void *m_10;
+    void *volatile m_10;
     unsigned char Wrap();
 };
 
@@ -431,17 +432,18 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
                                   int size, int v, int unused)
 {
     CElem0045C3D0 *o = m_728.Method0045BD60();
-    if (size > 0) {
+    int zero = 0;
+    if (size > zero) {
         o->m_34 = (char *)operator new(size);
         memcpy(o->m_34, src->m_34 + offset, size);
     } else {
-        o->m_34 = 0;
+        o->m_34 = (char *)zero;
     }
     o->m_30 = size * 8;
-    o->m_28 = 0;
-    o->m_2c = 0;
-    o->m_20 = size;
-    o->m_24 = v;
+    o->m_28 = zero;
+    o->m_2c = zero;
+    o->m_20 = v;
+    o->m_24 = unused;
     o->m_12 = src->m_12;
     o->m_10 = src->m_10;
     o->m_0 = src->m_0;
@@ -609,13 +611,15 @@ struct CUnk00463450 : CBase00463450 {
 
 CUnk00463450::CUnk00463450()
 {
-    int key = 0;
-    CObj00463450 *val = 0;
-    Helper00462DE0((int *)&val, &key);
-    val = new CObj00463450;
-    val->Method0044E700(g_obj004CE240);
+    int val;
+    int key;
     key = 0;
-    Method004633B0(&key, (int *)&val);
+    val = 0;
+    Helper00462DE0(&val, &key);
+    val = (int)new CObj00463450;
+    ((CObj00463450 *)val)->Method0044E700(g_obj004CE240);
+    key = 0;
+    Method004633B0(&key, &val);
 }
 
 // 0x004636c0 (ctor: member subobject ctor at +0)

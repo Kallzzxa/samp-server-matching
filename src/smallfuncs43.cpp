@@ -1022,19 +1022,18 @@ void Func0048F8A0(CPlayer43b *player)
     CBit43b bs(15);
     CByte43b b;
     int x;
-    CId43b *pid = &player->m_1;
     player->m_cb0 = 5;
     b.m_0 = 0x22;
     bs.Write((char *)&b, 8, 1);
-    x = pid->m_0;
+    x = player->m_1.m_0;
     bs.Write((char *)&x, 32, 1);
-    x = pid->m_4;
+    x = (unsigned short)player->m_1.m_4;
     bs.Write((char *)&x, 16, 1);
-    x = g_0051C18C_43b->V57(*pid);
+    x = g_0051C18C_43b->V57(player->m_1);
     bs.Write((char *)&x, 16, 1);
     x = g_004FC470_43b;
     bs.Write((char *)&x, 32, 1);
-    g_0051C18C_43b->V9(&bs, 0, 8, 0, *pid, 0);
+    g_0051C18C_43b->V9(&bs, 0, 8, 0, player->m_1, 0);
 }
 
 // ---- 0x0048f9e0 (client join: version string check) ----
@@ -2340,8 +2339,7 @@ void CUnk00494DC0::Wrap(CPacket43c *packet)
 {
     unsigned char a;
     char buf[0x44];
-    CPlayerPool43c *pool = m_8;
-    CPlayer43c *player = pool->Get(packet->m_0);
+    CPlayer43c *player = m_8->Get(packet->m_0);
     CBit43c bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
@@ -2912,8 +2910,10 @@ struct CBuf00495DC0 {
 };
 
 struct CLoc00495DC0 {
+    unsigned char b;
+    char _pad[3];
     int x;
-    char _pad[7];
+    char _pad2[3];
     bool flag;
 };
 
@@ -2960,10 +2960,10 @@ void CUnk00495DC0::Wrap(int id)
     WRITEBIT43D(bs, m_58);
     loc.x = m_54;
     bs.Write((char *)&loc.x, 32, 1);
-    *(unsigned char *)&loc.x = m_59;
-    bs.Write((char *)&loc.x, 8, 1);
-    *(unsigned char *)&loc.x = m_5d;
-    bs.Write((char *)&loc.x, 8, 1);
+    loc.b = m_59;
+    bs.Write((char *)&loc.b, 8, 1);
+    loc.b = m_5d;
+    bs.Write((char *)&loc.b, 8, 1);
     loc.x = m_62;
     bs.Write((char *)&loc.x, 32, 1);
     WRITEBIT43D(bs, loc.flag);
@@ -2983,11 +2983,12 @@ void CUnk00495DC0::Wrap(int id)
     char *s = g_004FC43C->Method00490BA0(g_sz004BF8E4);
     if (s) {
         loc.x = strlen(s);
-        bs.Write((char *)&loc.x, 8, 1);
+        loc.b = (unsigned char)loc.x;
+        bs.Write((char *)&loc.b, 8, 1);
         bs.Write2(s, (unsigned char)loc.x);
     } else {
-        *(unsigned char *)&loc.x = 0;
-        bs.Write((char *)&loc.x, 8, 1);
+        loc.b = 0;
+        bs.Write((char *)&loc.b, 8, 1);
     }
     memset(&buf, 0, 0xd4);
     if (m_c) {
@@ -3118,7 +3119,7 @@ void CUnk00496740::Wrap(int id)
         m_8->Method00466880(id);
         CId43d pid;
         CBit43d bs;
-        m_40->V58(&pid, id);
+        m_40->V58(&pid, (unsigned short)id);
         m_40->V32((int)g_sz004BFF28, (int)&bs, 1, 8, 0, pid, 0, 0);
     }
 }
@@ -3144,8 +3145,9 @@ void CUnk00496CE0::Wrap(int id)
     CBit43d bs;
     int x;
     CByte43d b;
+    int i = 0;
     if (m_109) {
-        for (int i = 0; i != m_109; i++) {
+        do {
             CElem43d *elem = Get(i);
             x = i;
             bs.Write((char *)&x, 32, 1);
@@ -3175,7 +3177,7 @@ void CUnk00496CE0::Wrap(int id)
                 g_004FC438->Send00493C10(g_sz004C006C, &bs, id, 2);
             }
             bs.Reset();
-        }
+        } while (++i != m_109);
     }
 }
 

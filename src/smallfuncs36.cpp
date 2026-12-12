@@ -176,7 +176,6 @@ void Func004A1952(int done, void *ptr, unsigned int size, int i,
 
 // ---- 0x004a1d62 (call unlock(8) funclet) ----
 #pragma optimize("g", off)
-#pragma optimize("y", on)
 void Func004A1D62()
 {
     Helper004A2804();
@@ -199,13 +198,13 @@ static void Func004A23B8(void *f)
 // 0x004a2626: push [ebp-0x1c]; call _unlock_file
 static void Func004A2626(void *frame)
 {
-    Helper0049F49C(((void **)frame)[-7]);
+    Helper0049F49C(*(void **)((char *)frame - 0x1c));
 }
 
 // 0x004a2a13: push [ebp-0x20]; call _unlock_file
 static void Func004A2A13(void *frame)
 {
-    Helper0049F49C(((void **)frame)[-8]);
+    Helper0049F49C(*(void **)((char *)frame - 0x20));
 }
 
 // 0x004a334e (__finally funclet of _puts): push esi; push 1
@@ -249,12 +248,12 @@ static void Func004AC13E(int fd)
 // 0x004a5b6c / 0x004a5e29: push [ebp+8]; call _unlock_file
 static void Func004A5B6C(void *frame)
 {
-    Helper0049F49C(((void **)frame)[2]);
+    Helper0049F49C(*(void **)((char *)frame + 8));
 }
 
 static void Func004A5E29(void *frame)
 {
-    Helper0049F49C(((void **)frame)[2]);
+    Helper0049F49C(*(void **)((char *)frame + 8));
 }
 
 // 0x004a6acf (__finally funclet, esi = stream index)
@@ -266,8 +265,8 @@ static void Func004A6ACF(int i)
 // 0x004a6e98 (__finally funclet of _sopen)
 static void Func004A6E98(void *frame)
 {
-    if (((int *)frame)[-7]) {
-        Helper004AC340(((int *)frame)[-8]);
+    if (*(int *)((char *)frame - 0x1c)) {
+        Helper004AC340(*(int *)((char *)frame - 0x20));
     }
 }
 #pragma optimize("s", on)
@@ -277,16 +276,21 @@ static void Func004A6E98(void *frame)
 // 0x004a8a28, then call the core with eax/edx live.
 extern double Helper004A264D(double x);
 extern double Helper004A271D(double x);
+extern void Helper004A8A28(double x);
 
-double Func004A2630(double x)
+#pragma optimize("t", on)
+__declspec(noinline) static double Func004A2630(double x)
 {
+    Helper004A8A28(x);
     return Helper004A264D(x);
 }
 
-double Func004A2700(double x)
+__declspec(noinline) static double Func004A2700(double x)
 {
+    Helper004A8A28(x);
     return Helper004A271D(x);
 }
+#pragma optimize("s", on)
 
 // ---- 0x004a264d (acos core) / 0x004a271d (asin core) ----
 // Originals are x87 code: x in st(0), high dword in eax, saved
@@ -417,10 +421,12 @@ extern "C" int _sopen(const char *name, int oflag, int shflag, int pmode)
 // ---- 0x004a7a10 (_CIpow entry: args in st(0)/st(1), align esp) ----
 extern double Helper004A7A29(double x, double y);
 
-double Func004A7A10(double x, double y)
+#pragma optimize("t", on)
+__declspec(noinline) static double Func004A7A10(double x, double y)
 {
     return Helper004A7A29(x, y);
 }
+#pragma optimize("s", on)
 
 // ---- 0x004a8940 (__startTwoArgErrorHandling entry) ----
 // Original stores eax and two stack args into the frame built by
@@ -686,5 +692,8 @@ int AnchorSmallfuncs36(double *x)
     Func004A6ACF(0);
     Func004A6E98(x);
     Func004AFE51(x, 0);
+    *x = Func004A2630(*x);
+    *x = Func004A2700(*x);
+    *x = Func004A7A10(*x, *x);
     return Func004A89CC(0, x);
 }

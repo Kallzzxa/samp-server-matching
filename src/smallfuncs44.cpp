@@ -256,32 +256,34 @@ int CUnk00497170::Wrap(unsigned char a1, int a2, int a3, int a4,
     int id = m_105.Add(e);
     if (g_004FC43844A) {
         CBit44A bs;
-        int x;
-        CByte44A b;
-        x = id;
-        bs.Write((char *)&x, 32, 1);
-        x = m_105.m_4;
-        bs.Write((char *)&x, 32, 1);
-        b.m_0 = e->m_0;
-        bs.Write((char *)&b, 8, 1);
-        x = e->m_1;
-        bs.Write((char *)&x, 32, 1);
-        x = e->m_5;
-        bs.Write((char *)&x, 32, 1);
-        x = e->m_9;
-        bs.Write((char *)&x, 32, 1);
-        x = e->m_217;
-        bs.Write((char *)&x, 32, 1);
-        x = e->m_21b;
-        bs.Write((char *)&x, 32, 1);
-        x = e->m_21f;
-        bs.Write((char *)&x, 32, 1);
-        x = e->m_223;
-        bs.Write((char *)&x, 32, 1);
-        b.m_0 = e->m_227;
-        bs.Write((char *)&b, 8, 1);
-        b.m_0 = e->m_228;
-        bs.Write((char *)&b, 8, 1);
+        struct {
+            CByte44A b;
+            int x;
+        } v;
+        v.x = id;
+        bs.Write((char *)&v.x, 32, 1);
+        v.x = m_105.m_4;
+        bs.Write((char *)&v.x, 32, 1);
+        v.b.m_0 = e->m_0;
+        bs.Write((char *)&v.b, 8, 1);
+        v.x = e->m_1;
+        bs.Write((char *)&v.x, 32, 1);
+        v.x = e->m_5;
+        bs.Write((char *)&v.x, 32, 1);
+        v.x = e->m_9;
+        bs.Write((char *)&v.x, 32, 1);
+        v.x = e->m_217;
+        bs.Write((char *)&v.x, 32, 1);
+        v.x = e->m_21b;
+        bs.Write((char *)&v.x, 32, 1);
+        v.x = e->m_21f;
+        bs.Write((char *)&v.x, 32, 1);
+        v.x = e->m_223;
+        bs.Write((char *)&v.x, 32, 1);
+        v.b.m_0 = e->m_227;
+        bs.Write((char *)&v.b, 8, 1);
+        v.b.m_0 = e->m_228;
+        bs.Write((char *)&v.b, 8, 1);
         g_004FC43844A->SendAll00493960(g_sz004C006C44A, &bs, 0xffff, 2);
     }
     return id;
@@ -294,8 +296,8 @@ void Func00497750(CRpc44A *arg)
     if (g_004FC43844A->m_5e != 1) {
         return;
     }
-    unsigned short id = g_0051C18C44A->V57(sender);
-    if (id >= 1000) {
+    int id = g_0051C18C44A->V57(sender);
+    if ((unsigned short)id >= 1000) {
         return;
     }
     CPlayerPool44A *pool = g_004FC43844A->m_8;
@@ -542,14 +544,9 @@ void Func00498780(CRpc44A *arg)
     if (!g_004FC43844A->m_4->Method0046B400((unsigned short)target)) {
         ok = 0;
     }
-    if (g_004FC43844A->m_0) {
-        if (!ok) {
-            goto send;
-        }
-        if (!g_004FC43844A->m_0->Method0046E0A0((unsigned short)target)) {
-            ok = 0;
-            goto send;
-        }
+    if (g_004FC43844A->m_0 && ok &&
+        !g_004FC43844A->m_0->Method0046E0A0((unsigned short)target)) {
+        ok = 0;
     }
     if (ok) {
         pool = g_004FC43844A->m_8;
@@ -557,7 +554,6 @@ void Func00498780(CRpc44A *arg)
             pool->Method00463D80(target)->m_2cf5 = 1;
         }
     }
-send:
     {
         CBit44A bs;
         CByte44A x;
@@ -1106,11 +1102,11 @@ void Func00499D50(CPacket44B *packet)
     if (pool && (unsigned short)playerid < 1000 &&
         pool->m_24de4[(unsigned short)playerid] &&
         pool->Method00466120(playerid)) {
-        char inputtext[0x101];
         unsigned short dialogid;
         unsigned char response;
-        unsigned short listitem;
+        short listitem;
         unsigned char len = 0;
+        char inputtext[0x101];
         memset(inputtext, 0, sizeof(inputtext));
         bs.Read(&dialogid, 16, 1);
         bs.Read(&response, 8, 1);
@@ -1124,12 +1120,12 @@ void Func00499D50(CPacket44B *packet)
             if (g_004FC43844B->m_4) {
                 g_004FC43844B->m_4->Method0046C2A0(
                     (unsigned short)playerid, dialogid, response,
-                    (short)listitem, inputtext);
+                    listitem, inputtext);
             }
             if (g_004FC43844B->m_0) {
                 g_004FC43844B->m_0->Method0046EE60(
                     (unsigned short)playerid, dialogid, response,
-                    (short)listitem, inputtext);
+                    listitem, inputtext);
             }
         }
     }

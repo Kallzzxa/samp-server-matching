@@ -315,10 +315,10 @@ struct CUnk00450210 {
     unsigned short m_w8;
     char _pad2[0x33c - 0xa];
     CElem00450210 *m_p;
-    void Wrap(CId24 *out, CId24 id);
+    CId24 Wrap(CId24 id);
 };
 
-void CUnk00450210::Wrap(CId24 *out, CId24 id)
+CId24 CUnk00450210::Wrap(CId24 id)
 {
     unsigned int i;
     CId24 def;
@@ -327,13 +327,12 @@ void CUnk00450210::Wrap(CId24 *out, CId24 id)
         if (m_p[i].m_id.Method0044EEC0(&id) ||
             id.Method0044EEC0(&g_id004CAC3C)) {
             if (m_p[i].m_b0) {
-                *out = m_p[i].m_id2;
-                return;
+                return m_p[i].m_id2;
             }
             def = m_p[i].m_id2;
         }
     }
-    *out = def;
+    return def;
 }
 
 // ---- bigint shift-and-add multiply family ----
@@ -674,8 +673,7 @@ void CUnk0045B670::Wrap(void **val)
         m_4->m_4 = m_8;
         m_8->m_4 = m_4;
         m_8->m_8 = m_4;
-        void *v = *val;
-        m_8->m_0 = v;
+        m_8->m_0 = *val;
         m_0 = 2;
         m_8 = m_4;
     } else {
@@ -787,6 +785,13 @@ struct CPool004708E0 {
     void *m_24de4[1000];
     char _pad2[0x26d24 - (0x24de4 + 4000)];
     char m_26d24[1000][25];
+    char *GetName(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_26d24[id];
+    }
 };
 
 struct CRak004708E0 {
@@ -875,12 +880,8 @@ int Func004708E0(void *amx, int *params)
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
     CId24 id;
     g_004FC438->m_40->Method004708E0(&id, params[1]);
-    char *name;
-    if ((unsigned short)params[1] >= 1000) {
-        name = 0;
-    } else {
-        name = g_004FC438->m_8->m_26d24[(unsigned short)params[1]];
-    }
+    char *name =
+        g_004FC438->m_8->GetName((unsigned short)params[1]);
     g_004FC438->Method004940E0(name, Import004B2258(id.m_0, g_sz004BE4E0));
     g_004FC438->Method00494040((unsigned short)params[1]);
     return 1;
@@ -955,20 +956,17 @@ int Func0048EAD0(CUnk0048EAD0 *s, unsigned char *out,
         unsigned int i;
         for (i = 11; i <= 0x1e; i++) {
             if (dict <= (unsigned int)(2 << i)) {
-                dict = 2;
-                goto shift;
-            } else if (dict <= (unsigned int)(3 << i)) {
-                dict = 3;
-                goto shift;
+                dict = 2 << i;
+                break;
+            }
+            if (dict <= (unsigned int)(3 << i)) {
+                dict = 3 << i;
+                break;
             }
         }
-        goto store;
-    shift:
-        dict <<= i;
     } else if (dict < 0xfff00000) {
         dict = (dict + 0xfffff) & 0xfff00000;
     }
-store:
     out[2] = (unsigned char)(dict >> 8);
     out[1] = (unsigned char)dict;
     out[3] = (unsigned char)(dict >> 16);

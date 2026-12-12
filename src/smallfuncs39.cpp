@@ -1390,7 +1390,9 @@ struct CUnk0045DF80 {
 
 CStat0045DF80 *CUnk0045DF80::Wrap(unsigned char a)
 {
-    m_2e8.m_0 = m_68.Size();
+    unsigned int tail = m_68.m_8;
+    unsigned int head = m_68.m_4;
+    m_2e8.m_0 = head > tail ? m_68.m_c - head + tail : tail - head;
     m_2e8.m_4 = m_78.Size();
     m_2e8.m_8 = m_88.Size();
     m_2e8.m_c = m_98.Size();
@@ -1563,7 +1565,7 @@ struct CPkt0045EEE0 {
     char _pad[0x1c];
     int m_1c;
     char _pad2[0x30 - 0x20];
-    int m_30;
+    unsigned int m_30;
     char *m_34;
 };
 
@@ -1622,10 +1624,9 @@ CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, int a2, int a3)
                ((*(*m_a8.At(idx))->m_8.At(i))->m_30 + 7) >> 3);
         offset += ((*(*m_a8.At(idx))->m_8.At(i))->m_30 + 7) >> 3;
     }
-    CPool0045EEE0 *pool = &m_728;
     for (unsigned int i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
         Helper004A1368_45EEE0((*(*m_a8.At(idx))->m_8.At(i))->m_34);
-        pool->Method0044EB60(*(*m_a8.At(idx))->m_8.At(i));
+        m_728.Method0044EB60(*(*m_a8.At(idx))->m_8.At(i));
     }
     delete *m_a8.At(idx);
     m_a8.Remove(idx);
@@ -1865,13 +1866,16 @@ struct CUnk00463220 {
 
 void CUnk00463220::Wrap(char *name, int len, CBit00463220 *bs, int key)
 {
-    int x;
+    struct {
+        int _pad;
+        int m_0;
+    } x;
     if (!Method00463110(&key))
         return;
     CSub00463220 *sub = *Method004630C0(&key);
     if (!name) {
-        x = 0;
-        bs->Method0044E080((char *)&x, 0x10, 1);
+        x.m_0 = 0;
+        bs->Method0044E080((char *)&x.m_0, 0x10, 1);
         return;
     }
     CBit00463220 local;
@@ -1881,9 +1885,9 @@ void CUnk00463220::Wrap(char *name, int len, CBit00463220 *bs, int key)
     else
         n = strlen(name);
     sub->Method0044E570(name, n, &local);
-    x = local.m_0;
-    bs->Method0044E080((char *)&x, 0x10, 1);
-    bs->Method0044DF40(local.m_c, (unsigned short)x, 1);
+    x.m_0 = local.m_0;
+    bs->Method0044E080((char *)&x.m_0, 0x10, 1);
+    bs->Method0044DF40(local.m_c, (unsigned short)x.m_0, 1);
 }
 
 // ---- 0x00463840 (XTEA-variant block encrypt, 32 rounds) ----
@@ -2204,15 +2208,17 @@ struct CUnk00464A80 {
 void CUnk00464A80::Wrap(unsigned short id, int to, unsigned int color)
 {
     CBit00464A80 bs;
-    int x = id;
+    unsigned short w = id;
+    int x = w;
     bs.Write((char *)&x, 16, 1);
-    x = m_0[id].m_0;
+    CElem00464A80 *e = &m_0[w];
+    x = e->m_0;
     bs.Write((char *)&x, 32, 1);
-    x = m_0[id].m_4;
+    x = e->m_4;
     bs.Write((char *)&x, 32, 1);
-    x = m_0[id].m_8;
+    x = e->m_8;
     bs.Write((char *)&x, 32, 1);
-    x = m_0[id].m_c;
+    x = e->m_c;
     bs.Write((char *)&x, 32, 1);
     x = (((color & 0xff0000) | (color >> 16)) >> 8) |
         (((color & 0xff00) | (color << 16)) << 8);
@@ -2249,15 +2255,17 @@ struct CUnk00464BD0 {
 void CUnk00464BD0::Wrap(unsigned short id, unsigned int color)
 {
     CBit00464BD0 bs;
-    int x = id;
+    unsigned short w = id;
+    int x = w;
     bs.Write((char *)&x, 16, 1);
-    x = m_0[id].m_0;
+    CElem00464BD0 *e = &m_0[w];
+    x = e->m_0;
     bs.Write((char *)&x, 32, 1);
-    x = m_0[id].m_4;
+    x = e->m_4;
     bs.Write((char *)&x, 32, 1);
-    x = m_0[id].m_8;
+    x = e->m_8;
     bs.Write((char *)&x, 32, 1);
-    x = m_0[id].m_c;
+    x = e->m_c;
     bs.Write((char *)&x, 32, 1);
     x = (((color & 0xff0000) | (color >> 16)) >> 8) |
         (((color & 0xff00) | (color << 16)) << 8);

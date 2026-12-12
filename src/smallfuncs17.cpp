@@ -19,7 +19,7 @@
 static int Helper0041FE60(int a, unsigned char flag); // EAX=a, BL=flag
 static int Helper0041FEF0(int a, unsigned char flag); // ESI=a, BL=flag
 static int *Helper00412900(int size);
-extern int __fastcall Helper004115C0(void *p);
+static int Helper004115C0(void *p); // ESI=p (shaped dummy below)
 static unsigned char Helper004157B0(void *p);
 static unsigned char Helper00415810(int a, unsigned char b);
 static int Helper00419710(int a8, int b); // EBX=a8, b on stack
@@ -290,8 +290,9 @@ found:
 }
 
 static void Helper0040D1E0(void *p);
-// ECX=size, EAX=0, sub on stack; EDX is ignored by the callee.
-extern void __fastcall Helper00414B80(int size, short dummy, void *sub);
+// EAX=0, ECX=size, sub on stack; EDX is ignored by the callee
+// (short dummy left unset so VC7.1 emits no EDX setup).
+static void Helper00414B80(int zero, int size, short dummy, void *sub);
 
 // 0x004154a0
 struct CSub004154A0 {
@@ -322,11 +323,14 @@ void *Func004154A0(CUnk004154A0 *s, int size)
     if (size <= 0) {
         Helper0040D1E0(sub);
         sub->m_14 = 0;
+        // Volatile reload: original returns [sub+0x14] (3 bytes),
+        // not xor eax,eax, and loads it before the m_1c store.
+        void *r = *(void *volatile *)&sub->m_14;
         sub->m_1c = 1;
-        return sub->m_14;
+        return r;
     }
     short dummy;
-    Helper00414B80(size, dummy, sub);
+    Helper00414B80(0, size, dummy, sub);
     sub->m_1c = 0x2000;
     sub->m_0 = s->m_0;
     if (sub->m_14)
@@ -591,9 +595,15 @@ void Func00416F40(CUnk00416F40 *s)
 
 // Takes sub in EAX.
 static int Helper004191D0(void *p);
-extern int Helper0040B0A0(void *a, int b, int c, void *d);
-// Takes sub->m_40 in EAX, the rest on stack.
-extern int Helper00407AF0(void *a, int b, int c, int d);
+// EAX=s->m_c, ECX=sub->m_40 (also pushed), EDX ignored (short
+// dummy unset), stack sub->m_40/size/0. a0 is not an argument; it
+// is spilled across the call for the next one.
+static int Helper0040B0A0(void *mc, void *m40, short dummy, void *m40b,
+                          int size, int zero);
+// EAX=sub->m_40, ECX ignored (short dummy unset), EDX=sub->m_84
+// (also pushed), stack a0/sub->m_84/total lo/total hi.
+static int Helper00407AF0(void *m40, short dummy, int m84, void *a0,
+                          int m84b, int lo, int hi);
 extern int Helper00413AD0(void *p);
 
 // 0x00419210
@@ -625,13 +635,14 @@ int Func00419210(CUnk00419210 *s)
             return r;
         int size = (sub->m_84 + 4) * sub->m_30;
         void *a0 = s->m_0;
-        (void)*(void *volatile *)&s->m_c;
-        r = Helper0040B0A0(sub->m_40, size, r, a0);
+        short dummy;
+        r = Helper0040B0A0(s->m_c, sub->m_40, dummy, sub->m_40,
+                           size, 0);
         if (r)
             return r;
         __int64 total = (unsigned int)size + 4;
-        (void)*(void *volatile *)&sub->m_40;
-        r = Helper00407AF0(a0, sub->m_84, (int)total,
+        r = Helper00407AF0(sub->m_40, dummy, sub->m_84, a0,
+                           sub->m_84, (int)total,
                            (int)(total >> 32));
         if (r)
             return r;
@@ -688,8 +699,12 @@ CUnk004123C0 *Func004123C0(char *name)
     void *lock = Helper00407E10(2);
     Helper00407E50(lock);
     CUnk004123C0 *node;
-    node = (CUnk004123C0 *)g_004ED468;
-    if (node) {
+    // Short-lived head forces the a1 mov eax,[g_004ED468] load
+    // (then mov edi,eax / test eax); loading straight into the
+    // long-lived node gives mov edi,[g] (8b 3d) instead.
+    CUnk004123C0 *head = (CUnk004123C0 *)g_004ED468;
+    node = head;
+    if (head) {
         do {
             if (!name)
                 break;
@@ -727,8 +742,10 @@ struct CUnk00415510 {
 
 __declspec(noinline) void Func00415510(CUnk00415510 *s, int idx, void *val, void *cbp)
 {
-    void (*cb)(void *p) = (void (*)(void *))cbp;
+    // No local copy of cbp: original reads val/cbp straight from
+    // their stack slots at the fail and store sites.
     CSub00415510 *sub;
+    CSub00415510 *nsub;
     int old;
     if (idx < 0)
         goto fail;
@@ -742,10 +759,17 @@ __declspec(noinline) void Func00415510(CUnk00415510 *s, int idx, void *val, void
     }
     {
         short dummy;
-        CSub00415510 *nsub = (CSub00415510 *)Helper004129A0(
+        nsub = (CSub00415510 *)Helper004129A0(
             dummy, idx * 8 + 0x10, s->m_18, sub);
-        if (!nsub)
-            goto fail;
+        if (!nsub) {
+            // Fail block sits at the alloc-failure fallthrough
+            // (jnz grow skips it), as in the original layout;
+            // the idx<0 check jumps forward to it.
+        fail:
+            if (cbp)
+                ((void (*)(void *))cbp)(val);
+            return;
+        }
         s->m_4 = nsub;
         memset(&nsub->m_8[old], 0, (idx - old) * 8 + 8);
         nsub->m_4 = idx + 1;
@@ -756,11 +780,7 @@ slot:
     if (sub->m_8[idx].m_0 && sub->m_8[idx].m_4)
         sub->m_8[idx].m_4(sub->m_8[idx].m_0);
     sub->m_8[idx].m_0 = val;
-    sub->m_8[idx].m_4 = cb;
-    return;
-fail:
-    if (cb)
-        cb(val);
+    sub->m_8[idx].m_4 = (void (*)(void *))cbp;
 }
 
 static int Helper004103B0(void *a, void *b);
@@ -1177,3 +1197,31 @@ static __declspec(noinline) void Helper0041DB50(void *buf, const char *s) {}
 static __declspec(noinline) int Helper0040ECE0(void *field, void *a) { return 0; }
 static __declspec(noinline) void Helper0040E580(void *p) {}
 static __declspec(noinline) __int64 Helper004106C0(void *a, int b) { return 0; }
+static __declspec(noinline) void Helper00414B80(int zero, int size, short dummy, void *sub) {}
+static __declspec(noinline) int Helper0040B0A0(void *mc, void *m40, short dummy, void *m40b, int size, int zero) { return 0; }
+static __declspec(noinline) int Helper00407AF0(void *m40, short dummy, int m84, void *a0, int m84b, int lo, int hi) { return 0; }
+
+// Shaped dummy for the ESI-arg callee at 0x004115c0
+// (sqlite3InvokeBusyHandler): VC7.1 picks the static register
+// convention from the callee body, so this mimics the real
+// callee -- p dereferenced, live across the indirect call, and
+// written after it -- to reproduce ESI=p at the call site in
+// Func004149E0 (push esi / mov esi,[eax+4] / add esi,0x1a0 /
+// call / pop esi). Not a unit itself.
+static __declspec(noinline) int Helper004115C0(void *p)
+{
+    if (!p)
+        return 0;
+    int (*fn)(void *, int) = *(int (**)(void *, int))p;
+    if (!fn)
+        return 0;
+    int n = ((int *)p)[2];
+    if (n < 0)
+        return 0;
+    int r = fn(((void **)p)[1], n);
+    if (r)
+        ((int *)p)[2]++;
+    else
+        ((int *)p)[2] = -1;
+    return r;
+}

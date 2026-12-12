@@ -14,7 +14,7 @@
 #include <string.h>
 
 extern "C" double sqrt(double x);
-extern void Helper0049F654(void *p);
+extern void *Helper0049F654(unsigned int n);
 extern void Helper0049F666(void *p);
 extern char *Helper004A1F7C(int count, int size);
 extern void Helper00401BA0(void *p, const char *s, int n);
@@ -34,11 +34,9 @@ void *CUnk00481380::Wrap()
 }
 
 // 0x0048a710
-void Func0048A710(void *p)
+void *Func0048A710(unsigned int n)
 {
-    if (p) {
-        Helper0049F654(p);
-    }
+    return n ? Helper0049F654(n) : 0;
 }
 
 // 0x0048a850
@@ -360,8 +358,8 @@ void CUnk004845A0::Wrap(float f)
     } else if (f > g_004BE484) {
         f = g_004BE484;
     }
-    int v = (int)((f + g_004BE484) * g_004BEF18);
-    Wrap2(&v, 16, 1);
+    *(int *)&f = (int)((f + g_004BE484) * g_004BEF18);
+    Wrap2((int *)&f, 16, 1);
 }
 
 // 0x004891b0 / 0x0049f070 (pool element float getter, element size 0x3d)
@@ -392,19 +390,25 @@ struct CUnk0049F070 {
 float CUnk004891B0::Wrap(int id)
 {
     int idx = Find(id);
-    if (idx < 0 || m_arr[idx].m_2d != 3) {
+    if (idx < 0) {
         return g_004B2700;
     }
-    return m_arr[idx].m_35;
+    if (m_arr[idx].m_2d == 3) {
+        return m_arr[idx].m_35;
+    }
+    return g_004B2700;
 }
 
 float CUnk0049F070::Wrap(int id)
 {
     int idx = Find(id);
-    if (idx < 0 || m_arr[idx].m_2d != 3) {
+    if (idx < 0) {
         return g_004B2700;
     }
-    return m_arr[idx].m_35;
+    if (m_arr[idx].m_2d == 3) {
+        return m_arr[idx].m_35;
+    }
+    return g_004B2700;
 }
 
 // 0x0048ed50 / 0x0048edc0 (vector bounds checks, cdecl)
@@ -620,49 +624,10 @@ unsigned char CUnk004899D0::Wrap()
     if (m_f1 != -1) {
         return 1;
     }
-    if (m_f3 != -1) {
-        return 1;
-    }
-    if (m_f4 != -1) {
-        return 1;
-    }
-    if (m_f2 != -1) {
-        return 1;
-    }
-    if (m_ef != -1) {
-        return 1;
-    }
-    if (m_f0 != -1) {
-        return 1;
-    }
-    if (m_f5 != -1) {
-        return 1;
-    }
-    if (m_f6 != -1) {
-        return 1;
-    }
-    if (m_f7 != -1) {
-        return 1;
-    }
-    if (m_f8 != -1) {
-        return 1;
-    }
-    if (m_f9 != -1) {
-        return 1;
-    }
-    if (m_fa != -1) {
-        return 1;
-    }
-    if (m_fb != -1) {
-        return 1;
-    }
-    if (m_fc != -1) {
-        return 1;
-    }
-    if (m_fd != -1) {
-        return 1;
-    }
-    return m_fe != -1;
+    return m_f3 != -1 || m_f4 != -1 || m_f2 != -1 || m_ef != -1 ||
+           m_f0 != -1 || m_f5 != -1 || m_f6 != -1 || m_f7 != -1 ||
+           m_f8 != -1 || m_f9 != -1 || m_fa != -1 || m_fb != -1 ||
+           m_fc != -1 || m_fd != -1 || m_fe != -1;
 }
 
 // 0x00487fe0 (set pool element name, element size 0x21)
@@ -687,14 +652,14 @@ void CUnk00487FE0::Wrap(unsigned short id, int v, char *str)
     if (id >= 0x400 || !m_pp[id]) {
         return;
     }
-    CElem00487FE0 &e = m_arr[id];
-    if (e.m_0) {
-        Helper0049F666(e.m_0);
+    CElem00487FE0 *e = &m_arr[id];
+    if (e->m_0) {
+        Helper0049F666(e->m_0);
     }
     int len = strlen(str) + 1;
-    e.m_0 = Helper004A1F7C(1, len);
-    strcpy(e.m_0, str);
-    e.m_4 = v;
+    e->m_0 = Helper004A1F7C(1, len);
+    strcpy(e->m_0, str);
+    e->m_4 = v;
     Helper1(id);
     Helper2(id);
 }
@@ -772,14 +737,11 @@ int CUnk00489050::Wrap(int id, char *str, int flag)
             return 0;
         }
     }
-    int f = flag;
     CElem00489050 *e = &m_arr[idx];
-    if (!f) {
-        if (e->m_29) {
-            return 0;
-        }
-    } else {
+    if (flag) {
         e->m_29 = 1;
+    } else if (e->m_29) {
+        return 0;
     }
     e->m_2d = 2;
     if (e->m_39) {
@@ -799,14 +761,11 @@ int CUnk0049EF10::Wrap(int id, char *str, int flag)
             return 0;
         }
     }
-    int f = flag;
     CElem00489050 *e = &m_arr[idx];
-    if (!f) {
-        if (e->m_29) {
-            return 0;
-        }
-    } else {
+    if (flag) {
         e->m_29 = 1;
+    } else if (e->m_29) {
+        return 0;
     }
     e->m_2d = 2;
     if (e->m_39) {
@@ -879,67 +838,55 @@ void CUnk00496C30::Wrap(int unused, char *dst,
 }
 
 // 0x0049b8f0 / 0x0049b970 (trim zero limbs, forward to core)
-extern int __stdcall Helper0049B720(unsigned int *a, unsigned int *c, int b,
-                                    int ia, int na, int ic, int nc);
-extern int __stdcall Helper0049B7C0(unsigned int *a, unsigned int *c, int b,
-                                    int ia, int na, int ic, int nc);
+extern int __stdcall Helper0049B720(unsigned int *a, unsigned int *b,
+                                    unsigned int *out, int ia, int na,
+                                    int ic, int nc);
+extern int __stdcall Helper0049B7C0(unsigned int *a, unsigned int *b,
+                                    unsigned int *out, int ia, int na,
+                                    int ic, int nc);
 
-struct CUnk0049B8F0 {
-    int Wrap(unsigned int *a, int b, unsigned int *c);
-};
-
-int CUnk0049B8F0::Wrap(unsigned int *a, int b, unsigned int *c)
+int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
+                           unsigned int *out)
 {
     unsigned int na = 4;
-    unsigned int *pa = a + 3;
-    while (na > 0 && *pa == 0) {
+    while (na > 0 && a[na - 1] == 0) {
         na--;
-        pa--;
     }
     unsigned int nc = 4;
-    unsigned int *pc = c + 3;
-    while (nc > 0 && *pc == 0) {
+    while (nc > 0 && b[nc - 1] == 0) {
         nc--;
-        pc--;
     }
     unsigned int ia = 0;
     while (ia < na && a[ia] == 0) {
         ia++;
     }
     unsigned int ic = 0;
-    while (ic < nc && c[ic] == 0) {
+    while (ic < nc && b[ic] == 0) {
         ic++;
     }
-    return Helper0049B720(a, c, b, ia, na, ic, nc);
+    return Helper0049B720(a, b, out, ia, na, ic, nc);
 }
 
-struct CUnk0049B970 {
-    int Wrap(unsigned int *a, int b, unsigned int *c);
-};
-
-int CUnk0049B970::Wrap(unsigned int *a, int b, unsigned int *c)
+int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
+                           unsigned int *out)
 {
     unsigned int na = 3;
-    unsigned int *pa = a + 2;
-    while (na > 0 && *pa == 0) {
+    while (na > 0 && a[na - 1] == 0) {
         na--;
-        pa--;
     }
     unsigned int nc = 3;
-    unsigned int *pc = c + 2;
-    while (nc > 0 && *pc == 0) {
+    while (nc > 0 && b[nc - 1] == 0) {
         nc--;
-        pc--;
     }
     unsigned int ia = 0;
     while (ia < na && a[ia] == 0) {
         ia++;
     }
     unsigned int ic = 0;
-    while (ic < nc && c[ic] == 0) {
+    while (ic < nc && b[ic] == 0) {
         ic++;
     }
-    return Helper0049B7C0(a, c, b, ia, na, ic, nc);
+    return Helper0049B7C0(a, b, out, ia, na, ic, nc);
 }
 
 // 0x00494040 (resolve player id, kick if matched, notify pool)
@@ -1331,8 +1278,7 @@ double Func004A24BC(double x, double y)
         int i[2];
     } u;
     u.i[0] = ((int *)&x)[0];
-    int hi = ((int *)&y)[1];
-    hi ^= ((int *)&x)[1];
+    int hi = ((int *)&y)[1] ^ ((int *)&x)[1];
     hi &= 0x7fffffff;
     hi ^= ((int *)&y)[1];
     u.i[1] = hi;

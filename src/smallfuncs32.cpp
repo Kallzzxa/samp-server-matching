@@ -92,10 +92,12 @@ struct CBit32 {
     void Write(char *data, int bits, int flag);
 };
 
+#pragma pack(push, 1)
 struct CId32 {
     unsigned int m_0;
     unsigned short m_4;
 };
+#pragma pack(pop)
 
 extern CId32 g_004CFB80;
 
@@ -140,7 +142,7 @@ struct CSub00477AC0 {
     unsigned short Method00487E90(char *s, int a, int b, int c, int d,
                                   int e, unsigned short f,
                                   unsigned short g, unsigned char h);
-    void Method00487FE0(int id, int a, char *s);
+    void Method00487FE0(unsigned short id, int a, char *s);
 };
 
 struct CSub004783E0 {
@@ -831,17 +833,14 @@ int Func004717E0(CDef004717E0 *s)
         Helper00491FA0(g_sz004BE4F8);
         return 0;
     }
-    int vec[3];
     int n = s->m_0 / 4;
-    vec[0] = s->m_8;
-    vec[1] = s->m_c;
-    vec[2] = s->m_10;
-    unsigned short id = g_004FC438->m_c->Wrap00467530(
-        model, (int)vec, s->m_14, s->m_18, s->m_1c, respawn);
+    int vec[3] = {s->m_8, s->m_c, s->m_10};
+    int id = g_004FC438->m_c->Wrap00467530(model, (int)vec, s->m_14,
+                                           s->m_18, s->m_1c, respawn);
     if (id && id != 0xffff && n >= 9 && s->m_24) {
         g_004FC438->m_c->Method00467470(id)->Method00489A60();
     }
-    return id;
+    return (unsigned short)id;
 }
 
 // 0x00471a80 (PAWN native: player string)
@@ -899,7 +898,8 @@ int Func00471B70(void *amx, int *params)
     } else {
         str = g_004FC400;
     }
-    Helper00495AE0(g_004FC438, id, params[2], str);
+    Helper00495AE0(g_004FC438, (unsigned short)params[1], params[2],
+                   str);
     return 1;
 }
 
@@ -948,7 +948,6 @@ int Func004739B0(void *amx, int *params)
     float f = 0;
     CRak32 *rak = g_004FC438->m_40;
     CId32 id;
-    id.m_0 = 0;
     rak->GetId(&id, params[1]);
     char *stats = (char *)rak->V00473B70(id);
     if (stats) {
@@ -990,15 +989,15 @@ int Func00473C80(void *amx, int *params)
         Helper00491FA0(g_sz004BE59C, params[0]);
         return 0;
     }
-    int *cell;
+    int cell;
     int len;
-    Helper00403100(amx, params[1], (int *)&cell);
-    Helper004031D0((int)cell, &len);
+    Helper00403100(amx, params[1], &cell);
+    Helper004031D0(cell, &len);
     char *str;
     if (len > 0) {
         str = (char *)_alloca(len + 1);
         if (str) {
-            Helper00403350(str, (int)cell, 0, len + 1);
+            Helper00403350(str, cell, 0, len + 1);
         } else {
             str = 0;
         }
@@ -1152,8 +1151,8 @@ int Func00475A70(void *amx, int *params)
         str = 0;
     }
     unsigned char r = pool->Method004651A0(str, params[3], params[4],
-                                           params[2], params[5],
-                                           params[6]);
+                                           (unsigned char)params[2],
+                                           params[5], params[6]);
     if (r == 0xff) {
         return -1;
     }
@@ -1229,25 +1228,25 @@ int Func00476680(void *amx, int *params)
     }
     CPlayer32 *player = g_004FC438->m_8->GetPlayer(params[1]);
     CSub00476680 *sub = player->m_2d4b;
-    if (!sub) {
-        return 0xffff;
-    }
-    int cell;
-    int len;
-    Helper00403100(amx, params[4], &cell);
-    Helper004031D0(cell, &len);
-    char *str;
-    if (len > 0) {
-        str = (char *)_alloca(len + 1);
-        if (str) {
-            Helper00403350(str, cell, 0, len + 1);
+    if (sub) {
+        int cell;
+        int len;
+        Helper00403100(amx, params[4], &cell);
+        Helper004031D0(cell, &len);
+        char *str;
+        if (len > 0) {
+            str = (char *)_alloca(len + 1);
+            if (str) {
+                Helper00403350(str, cell, 0, len + 1);
+            } else {
+                str = g_004FC400;
+            }
         } else {
             str = g_004FC400;
         }
-    } else {
-        str = g_004FC400;
+        return sub->Method00488760(params[2], params[3], str);
     }
-    return sub->Method00488760(params[2], params[3], str);
+    return 0xffff;
 }
 
 // 0x00476770 (PAWN native: player sub-object string)
@@ -1326,9 +1325,7 @@ int Func00477AC0(void *amx, int *params)
         return 0xffff;
     }
     CPlayer32 *player = g_004FC438->m_8->GetPlayer(params[1]);
-    if (!player) {
-        return 0xffff;
-    }
+    if (player) {
     int cell;
     int len;
     Helper00403100(amx, params[2], &cell);
@@ -1344,10 +1341,12 @@ int Func00477AC0(void *amx, int *params)
     } else {
         str = g_004FC400;
     }
-    return player->m_2d4f->Method00487E90(str, params[3], params[4],
-                                          params[5], params[6],
-                                          params[7], params[8],
-                                          params[9], params[10]);
+    CSub00477AC0 *sub = player->m_2d4f;
+    return sub->Method00487E90(str, params[3], params[4], params[5],
+                               params[6], params[7], params[8],
+                               params[9], params[10]);
+    }
+    return 0xffff;
 }
 
 // 0x00477d20 (PAWN native: pool object string)

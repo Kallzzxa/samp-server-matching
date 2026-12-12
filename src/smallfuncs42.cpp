@@ -445,10 +445,12 @@ void CUnk00485950::Wrap(int a)
         bs.Write((char *)&x, 32, 1);
         x = m_2fa2;
         bs.Write((char *)&x, 32, 1);
-        int id = m_2d53;
+        unsigned short w = m_2d53;
+        int id = w;
         g421_004FC438->Send00493C10(g421_sz004BEF5C, &bs, id, 2);
     } else {
-        int id = m_2d53;
+        unsigned short w = m_2d53;
+        int id = w;
         g421_004FC438->Send00493C10(g421_sz004B6C80, &bs, id, 2);
     }
 }
@@ -501,10 +503,12 @@ void CUnk00485A80::Wrap(int a)
         bs.Write((char *)&x, 32, 1);
         x = m_2fc3;
         bs.Write((char *)&x, 32, 1);
-        int id = m_2d53;
+        unsigned short w = m_2d53;
+        int id = w;
         g421_004FC438->Send00493C10(g421_sz004BEF60, &bs, id, 2);
     } else {
-        int id = m_2d53;
+        unsigned short w = m_2d53;
+        int id = w;
         g421_004FC438->Send00493C10(g421_sz004B7EC4, &bs, id, 2);
     }
 }
@@ -544,7 +548,8 @@ void CUnk00485EB0::Wrap(unsigned short a, int b, int c)
         p4->Method0046BCA0(m_2d53, b, c);
         p0->Method0046E930(m_2d53, b, c);
     }
-    int id = m_2d53;
+    w = m_2d53;
+    int id = w;
     g421_004FC438->SendC00493A40(g421_sz004BEF6C, &bs, id, 2);
 }
 
@@ -904,7 +909,7 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
         m_2d21 -= g422_004BB338;
     m_2d09 = (float)m_driver.m_22;
     m_2d0d = (float)m_driver.m_23;
-    Set422_00484290(m_driver.m_24 & ~0x3f);
+    Set422_00484290(m_driver.m_24 & ~0xc0);
     m_2d25 = m_driver.m_26;
     m_2d29 = m_driver.m_2a;
     m_2d2d = m_driver.m_2e;
@@ -1124,7 +1129,8 @@ void CUnk004877E0::Wrap422(int id)
     CBit422 bs;
     int x;
     CByte422 y;
-    x = m_2d53;
+    unsigned short w = m_2d53;
+    x = w;
     bs.Write422((char *)&x, 16, 1);
     y.m_0 = m_2fe9;
     bs.Write422((char *)&y, 8, 1);
@@ -1188,7 +1194,8 @@ void CUnk00487A50::Wrap422(float a)
         if (m_30a7 && m_30a8 - g422_004FC414 >= g422_004BEF84) {
             if (m_30a8 >= g422_004BEF80)
                 m_30a8 -= g422_004BEF80;
-            int t = (int)(g422_004FC414 = m_30a8);
+            g422_004FC414 = m_30a8;
+            int t = (int)m_30a8;
             CBit422 bs;
             CByte422 y;
             y.m_0 = (unsigned char)(t / 60);
@@ -1250,13 +1257,17 @@ void CUnk00487CE0::Wrap422(int id)
         bs.Write422((char *)&x, 32, 1);
         y.m_0 = e->m_18;
         bs.Write422((char *)&y, 8, 1);
-        x = e->m_1d;
+        unsigned short w = e->m_1d;
+        x = w;
         bs.Write422((char *)&x, 16, 1);
-        x = e->m_1f;
+        w = e->m_1f;
+        x = w;
         bs.Write422((char *)&x, 16, 1);
         Helper422_00462DD0(e->m_0, strlen(e->m_0) + 1, &bs, 0)
             ->Method422_00463220();
-        g422_004FC438->Send422(g422_004BB244, &bs, m_9800, 2);
+        w = m_9800;
+        int pid = w;
+        g422_004FC438->Send422(g422_004BB244, &bs, pid, 2);
     }
 }
 
@@ -1549,7 +1560,8 @@ void CUnk00488C10::Wrap(int id, char *src)
         bs.Write423((char *)&x, 16, 1);
         bs.Write2_423(m_800[i], (unsigned short)len);
         if (m_c00[i]) {
-            int pid = m_d00;
+            unsigned short w = m_d00;
+            int pid = w;
             g423_004FC438->Send423_00493C10(g423_sz004BB328, &bs, pid, 2);
         }
     }
@@ -1745,8 +1757,7 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     m_b3 = a5;
     CBit423 bs;
     U423 x;
-    unsigned short id = m_64;
-    x.i = id;
+    x.i = m_64;
     bs.Write423((char *)&x, 16, 1);
     x.i = m_ae;
     bs.Write423((char *)&x, 32, 1);
@@ -1764,7 +1775,7 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
             p0->Method423_0046F150(m_64, (unsigned short)to);
         }
     }
-    g423_004FC438->SendB423_00493B20(g423_sz004BF134, &bs, id, to, 2);
+    g423_004FC438->SendB423_00493B20(g423_sz004BF134, &bs, m_64, to, 2);
 }
 
 // ---- 0x00489fc0 (attach object check + send) ----
@@ -1901,8 +1912,7 @@ struct CWrap424 {
 struct CGlobal424 {
     CWrap424 *m_0;
     CWrap424 *m_4;
-    void Wrap424(int rpc, CBit424 *bs, unsigned short v,
-                 unsigned short id, unsigned char flag);
+    void Wrap424(int rpc, CBit424 *bs, int v, int id, int flag);
 };
 
 extern CGlobal424 *g_004FC438_424;
@@ -1914,13 +1924,13 @@ struct CUnk0048A4C0 {
     char _pad2[0xc6 - 0x66];
     int m_c6;
     int m_ca;
-    void Method0048A4C0(unsigned short id, int a, int b);
+    void Method0048A4C0(int id, int a, int b);
 };
 #pragma pack(pop)
 
-void CUnk0048A4C0::Method0048A4C0(unsigned short id, int a, int b)
+void CUnk0048A4C0::Method0048A4C0(int id, int a, int b)
 {
-    if (id != 0xffff) {
+    if ((unsigned short)id != 0xffff) {
         CWrap424 *first = g_004FC438_424->m_0;
         CWrap424 *second = g_004FC438_424->m_4;
         if (!first || !second)
@@ -2159,7 +2169,8 @@ __declspec(noinline) void Func0048B030(unsigned int lenLimit, unsigned int match
 {
     unsigned int *ptr0 = son + (cyclicBufferPos << 1);
     unsigned int *ptr1 = ptr0 + 1;
-    unsigned int len0 = 0, len1 = 0;
+    unsigned int len0 = 0;
+    unsigned int len1 = 0;
     unsigned int delta = pos - matchPos;
     if (cutValue == 0) {
         *ptr0 = 0;
