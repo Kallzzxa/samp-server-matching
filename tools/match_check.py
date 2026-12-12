@@ -134,20 +134,20 @@ def main():
     # Group by (target, source)
     by_unit = {}
     for r in rows:
-        by_unit.setdefault((r["target"], r["source"]), []).append(r)
+        by_unit.setdefault((r["target"], r["source"], r.get("flags") or ""), []).append(r)
 
     compile_failures = 0
     matched_count = 0
     total_checked = 0
     mismatches = 0
 
-    for (target, src_rel), funcs in sorted(by_unit.items()):
+    for (target, src_rel, unit_flags), funcs in sorted(by_unit.items()):
         src_path = os.path.join(ROOT, src_rel)
         base_dir = ROOT if target == "samp-server" else os.path.join(ROOT, target)
         obj_name = src_rel.replace("/", "_").replace("\\", "_") + ".obj"
         out_obj = os.path.join(args.build_dir, obj_name)
 
-        rc, out = run_cl(args.cl, src_path, out_obj, flags)
+        rc, out = run_cl(args.cl, src_path, out_obj, flags + unit_flags.split() if unit_flags else flags)
         if rc != 0:
             print(f"[FAIL COMPILE] {src_rel}\n{out}", file=sys.stderr)
             compile_failures += 1

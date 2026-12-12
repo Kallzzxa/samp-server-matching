@@ -77,8 +77,8 @@ void con_ban()
 // 0x0048fd60
 bool IsValidIP(char *szIP)
 {
-    struct IPString { char sz[16]; };
-    IPString ipCopy = *(IPString *)szIP;
+    char szIPCopy[16];
+    memcpy(szIPCopy, szIP, sizeof(szIPCopy));
 
     int iParts = 0;
     char *szToken = strtok(szIP, ".");
@@ -93,7 +93,7 @@ bool IsValidIP(char *szIP)
     }
 
     if (iParts == 4) {
-        *(IPString *)szIP = ipCopy;
+        memcpy(szIP, szIPCopy, sizeof(szIPCopy));
         return true;
     }
     return false;
@@ -213,10 +213,11 @@ void con_loadfs()
     char *szName = strtok(NULL, "");
     if (szName) {
         bool ok = pNetGame->m_pFilterScripts->LoadFilterScript(szName);
-        wRconUser = wOldRcon;
         if (!ok) {
+            wRconUser = wOldRcon;
             logprintf("  Filterscript '%s.amx' load failed.", szName);
         } else {
+            wRconUser = wOldRcon;
             logprintf("  Filterscript '%s.amx' loaded.", szName);
         }
     }
@@ -230,19 +231,21 @@ void con_reloadfs()
     char *szName = strtok(NULL, "");
     if (szName) {
         bool unloaded = pNetGame->m_pFilterScripts->UnloadFilterScript(szName);
-        wRconUser = wOldRcon;
         if (unloaded) {
+            wRconUser = wOldRcon;
             logprintf("  Filterscript '%s.amx' unloaded.", szName);
         } else {
+            wRconUser = wOldRcon;
             logprintf("  Filterscript '%s.amx' unload failed.", szName);
         }
 
         wRconUser = 0xFFFF;
         bool loaded = pNetGame->m_pFilterScripts->LoadFilterScript(szName);
-        wRconUser = wOldRcon;
         if (!loaded) {
+            wRconUser = wOldRcon;
             logprintf("  Filterscript '%s.amx' load failed'.", szName);
         } else {
+            wRconUser = wOldRcon;
             logprintf("  Filterscript '%s.amx' loaded.", szName);
         }
     }
@@ -256,10 +259,11 @@ void con_unloadfs()
     char *szName = strtok(NULL, "");
     if (szName) {
         bool unloaded = pNetGame->m_pFilterScripts->UnloadFilterScript(szName);
-        wRconUser = wOldRcon;
         if (unloaded) {
+            wRconUser = wOldRcon;
             logprintf("  Filterscript '%s.amx' unloaded.", szName);
         } else {
+            wRconUser = wOldRcon;
             logprintf("  Filterscript '%s.amx' unload failed.", szName);
         }
     }
@@ -269,11 +273,12 @@ void con_unloadfs()
 void con_cmdlist()
 {
     logprintf("Console Commands:");
-    for (int i = 0; i < 20; i++) {
+    ConsoleCommand_s *pCmd = ConsoleCommands;
+    for (int i = 0; i < 20; i++, pCmd++) {
         logprintf(
             "  %s%s",
-            ConsoleCommands[i].szCmd,
-            (ConsoleCommands[i].dwFlags & CON_VARFLAG_DEBUG) ? " (DEBUG)" : ""
+            pCmd->szCmd,
+            (pCmd->dwFlags & CON_VARFLAG_DEBUG) ? " (DEBUG)" : ""
         );
     }
     logprintf("");
@@ -282,10 +287,12 @@ void con_cmdlist()
 // 0x00490260
 void TrimTrailingSpaces(char *s)
 {
-    char *p = s + strlen(s) - 1;
-    while (p >= s && (*p == ' ' || *p == '\t')) {
-        *p = '\0';
-        p--;
+    for (int i = (int)strlen(s) - 1; i >= 0; i--) {
+        if (s[i] == ' ' || s[i] == '\t') {
+            s[i] = '\0';
+        } else {
+            break;
+        }
     }
 }
 

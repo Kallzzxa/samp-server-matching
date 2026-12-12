@@ -13,8 +13,16 @@ public:
     virtual void Stub1() = 0;
     virtual void Stub2() = 0;
     virtual void Stub3() = 0;
-    virtual void SetAllowedPlayers(unsigned short numberAllowed) = 0; // +0x10? check exact slot
-    virtual void SetPassword(const char *password) = 0;
+    virtual void SetPassword(const char *password) = 0; // vtable +0x10
+    virtual void Stub5() = 0;
+    virtual void Stub6() = 0;
+    virtual void Stub7() = 0;
+    virtual void Stub8() = 0;
+    virtual void Stub9() = 0;
+    virtual void Stub10() = 0;
+    virtual void Stub11() = 0;
+    virtual void Stub12() = 0;
+    virtual void SetAllowedPlayers(unsigned short numberAllowed) = 0; // vtable +0x34
 };
 
 class CGameMode {
@@ -46,7 +54,7 @@ public:
     CFilterScripts *m_pFilterScripts; // +0x04
     CPlayerPool *m_pPlayerPool;       // +0x08
     unsigned char _pad[0x34];         // +0x0c..+0x3f
-    void *m_pRak;                     // +0x40
+    RakServerInterface *m_pRak;       // +0x40
     unsigned char _pad2[0x3e94];
 
     CNetGame();               // 0x004946b0
