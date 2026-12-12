@@ -97,11 +97,13 @@ void *CUnk0046FE10::Get(unsigned short id)
 }
 
 // 0x00484490
+#pragma pack(push, 1)
 struct CUnk00484490 {
     char _pad[0x2f61];
     void *m_pp[1];
     void *Get(int id);
 };
+#pragma pack(pop)
 
 void *CUnk00484490::Get(int id)
 {
@@ -118,49 +120,49 @@ struct CUnk0044EE60 {
     virtual ~CUnk0044EE60();
 };
 
-CUnk0044EE60::~CUnk0044EE60() {}
+__declspec(noinline) CUnk0044EE60::~CUnk0044EE60() {}
 
 // 0x0044eea0
 struct CUnk0044EEA0 {
     virtual ~CUnk0044EEA0();
 };
 
-CUnk0044EEA0::~CUnk0044EEA0() {}
+__declspec(noinline) CUnk0044EEA0::~CUnk0044EEA0() {}
 
 // 0x00459b20
 struct CUnk00459B20 {
     virtual ~CUnk00459B20();
 };
 
-CUnk00459B20::~CUnk00459B20() {}
+__declspec(noinline) CUnk00459B20::~CUnk00459B20() {}
 
 // 0x0045aaf0
 struct CUnk0045AAF0 {
     virtual ~CUnk0045AAF0();
 };
 
-CUnk0045AAF0::~CUnk0045AAF0() {}
+__declspec(noinline) CUnk0045AAF0::~CUnk0045AAF0() {}
 
 // 0x00462960
 struct CUnk00462960 {
     virtual ~CUnk00462960();
 };
 
-CUnk00462960::~CUnk00462960() {}
+__declspec(noinline) CUnk00462960::~CUnk00462960() {}
 
 // 0x0046a060
 struct CUnk0046A060 {
     virtual ~CUnk0046A060();
 };
 
-CUnk0046A060::~CUnk0046A060() {}
+__declspec(noinline) CUnk0046A060::~CUnk0046A060() {}
 
 // 0x0049afe0
 struct CUnk0049AFE0 {
     virtual ~CUnk0049AFE0();
 };
 
-CUnk0049AFE0::~CUnk0049AFE0() {}
+__declspec(noinline) CUnk0049AFE0::~CUnk0049AFE0() {}
 
 // ---- stdcall range wrappers: Other(a + N, a, b + N, b, c) ----
 
@@ -223,6 +225,12 @@ struct CId004501F0 {
     {
         binaryAddress = other.binaryAddress;
         port = other.port;
+    }
+    CId004501F0 &operator=(const CId004501F0 &other)
+    {
+        binaryAddress = other.binaryAddress;
+        port = other.port;
+        return *this;
     }
 };
 
@@ -305,7 +313,7 @@ int CUnk00450960::Find(int v)
 }
 
 // 0x0045c8f0
-extern void Fail004A12F1(int code);
+extern int Fail004A12F1(int code);
 
 struct CUnk0045C8F0 {
     char _pad[0x4];
@@ -317,7 +325,7 @@ struct CUnk0045C8F0 {
 int CUnk0045C8F0::Pop()
 {
     if (!m_count) {
-        Fail004A12F1(0x154);
+        return Fail004A12F1(0x154);
     }
     int v = m_p[m_count - 1];
     m_count--;
@@ -328,8 +336,127 @@ int CUnk0045C8F0::Pop()
 unsigned char Checksum0046A890(unsigned char *p, unsigned int len)
 {
     unsigned char c = 0;
-    for (unsigned int i = 0; i < len; i++) {
+    for (unsigned int i = 0; i != len; i++) {
         c ^= p[i] & 0xAA;
     }
     return c;
+}
+
+// 0x00468f40
+int IsHexDigit00468F40(char c)
+{
+    return (c >= '0' && c <= '9') || (c >= 'A' && c <= 'F') ||
+           (c >= 'a' && c <= 'f');
+}
+
+// 0x0049cc30
+extern void __stdcall Other0049C9F0(int, int, int, int, int);
+
+void __stdcall Wrap0049CC30(int a, int b, int c)
+{
+    Other0049C9F0(a + 0xc8, a, b + 0xc8, b, c);
+}
+
+// 0x00460910
+struct CUnk00460910 {
+    char _pad[0x708];
+    unsigned char m_b708;
+    void Helper0045F4C0();
+    void Init(unsigned char b);
+};
+
+void CUnk00460910::Init(unsigned char b)
+{
+    if (b) {
+        Helper0045F4C0();
+    } else {
+        Helper0045F4C0();
+        m_b708 = 1;
+    }
+}
+
+// 0x00465d30
+struct CInner00465D30 {
+    void Helper004877E0(int v);
+};
+
+struct CUnk00465D30 {
+    char _pad[0x25d84];
+    CInner00465D30 *m_pp[1];
+    void Dispatch(unsigned short id, int v);
+};
+
+void CUnk00465D30::Dispatch(unsigned short id, int v)
+{
+    if (id < 1000) {
+        CInner00465D30 *p = m_pp[id];
+        if (p) {
+            p->Helper004877E0(v);
+        }
+    }
+}
+
+// 0x00482540
+#pragma pack(push, 1)
+struct CUnk00482540 {
+    char _pad[0x117];
+    void *m_p117;
+};
+#pragma pack(pop)
+
+extern void __cdecl free(void *p);
+
+void __stdcall Free00482540(CUnk00482540 *p)
+{
+    if (p->m_p117) {
+        free(p->m_p117);
+        p->m_p117 = 0;
+    }
+}
+
+// 0x0045baa0
+struct CInner0045BAA0 {
+    char _pad[0x4];
+    int m_i4;
+};
+
+struct CUnk0045BAA0 {
+    char _pad[0xcc];
+    CInner0045BAA0 *m_pp[1];
+};
+
+int __stdcall Check0045BAA0(CUnk0045BAA0 *p, int id)
+{
+    if (id > 0 && p->m_pp[id]->m_i4 < 0x20) {
+        return 1;
+    }
+    return 0;
+}
+
+// 0x00494010
+extern void logprintf(const char *szFormat, ...);
+
+struct CInner00494010 {
+    int Get0044EF80(int v);
+};
+
+struct CUnk00494010 {
+    unsigned short m_w0;
+    CInner00494010 m_inner;
+};
+
+void __stdcall Log00494010(CUnk00494010 *p)
+{
+    logprintf("%d %d", p->m_w0, p->m_inner.Get0044EF80(1));
+}
+
+// 0x0046fc70
+extern char g_sz004FB300[];
+extern char *Helper0046FC50(char *s);
+
+void Log0046FC70(int a, int b, char *c)
+{
+    if (c) {
+        logprintf("%s %s %s", g_sz004FB300, c, Helper0046FC50(c));
+    }
 }

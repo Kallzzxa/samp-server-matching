@@ -200,13 +200,12 @@ void CPlugins::DoProcessTick()
 }
 
 // 0x00469c30
-#pragma optimize("s", on)
 void CPlugins::DoAmxLoad(void *pAmx)
 {
     for (std::vector<PluginData_s *>::iterator itor = m_Plugins.begin();
          itor != m_Plugins.end(); itor++) {
         PluginData_s *pPluginData = *itor;
-        if ((pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES) && pPluginData->AmxLoad) {
+        if (pPluginData->AmxLoad && (pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES)) {
             pPluginData->AmxLoad(pAmx);
         }
     }
@@ -218,12 +217,11 @@ void CPlugins::DoAmxUnload(void *pAmx)
     for (std::vector<PluginData_s *>::iterator itor = m_Plugins.begin();
          itor != m_Plugins.end(); itor++) {
         PluginData_s *pPluginData = *itor;
-        if ((pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES) && pPluginData->AmxUnload) {
+        if (pPluginData->AmxUnload && (pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES)) {
             pPluginData->AmxUnload(pAmx);
         }
     }
 }
-#pragma optimize("", on)
 
 // 0x0046a5d0
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)

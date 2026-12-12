@@ -11,12 +11,6 @@ struct PlayerID {
     unsigned long binaryAddress;
     unsigned short port;
 
-    PlayerID() {}
-    PlayerID(const PlayerID &other)
-    {
-        binaryAddress = other.binaryAddress;
-        port = other.port;
-    }
 };
 
 class RakServerInterface {

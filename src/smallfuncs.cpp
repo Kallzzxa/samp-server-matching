@@ -279,11 +279,13 @@ void CUnk00462E00::Init(int *p, int v)
 }
 
 // 0x00492da0
+#pragma pack(push, 1)
 struct CUnk00492DA0 {
     char _pad[0x361];
-    char m_buf[4000];
+    unsigned int m_buf[1000];
     void Clear();
 };
+#pragma pack(pop)
 
 void CUnk00492DA0::Clear()
 {
