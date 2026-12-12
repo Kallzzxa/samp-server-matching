@@ -151,8 +151,6 @@ jobs:
           if ($banner -notmatch "13\.10\.3077") { throw "Unexpected cl version (want 13.10.3077)" }
           python tools/match_check.py --cl "$($cl.FullName)" | Tee-Object -FilePath "$env:RUNNER_TEMP\match.txt"
           $rc = $LASTEXITCODE
-          Write-Host "=== variant: /GS- ==="
-          python tools/match_check.py --cl "$($cl.FullName)" --flags /nologo /c /O2 /Ob2 /GF /Gy /MT /GS- /EHsc | Select-String "MATCH|summary"
           Get-Content "$env:RUNNER_TEMP\match.txt" >> $env:GITHUB_STEP_SUMMARY
           exit $rc
 
