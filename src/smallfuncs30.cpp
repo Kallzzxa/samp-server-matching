@@ -183,14 +183,14 @@ extern char g_004B6B10[];
 static void *Func0040FBE0(unsigned char c)
 {
     switch (c) {
-    case 6:
-        return g_004B6AF0;
     case 7:
         return g_004B6B10;
     case 8:
         return g_004B6B04;
     case 9:
         return g_004B6AFC;
+    case 6:
+        return g_004B6AF0;
     default:
         return g_004B6AE4;
     }

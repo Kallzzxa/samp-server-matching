@@ -917,45 +917,45 @@ int __stdcall Func004841A0(unsigned char c)
     case 13:
     case 14:
     case 15:
-        return 2;
+        return 10;
     case 16:
     case 17:
     case 18:
     case 39:
-        return 3;
+        return 8;
     case 22:
     case 23:
     case 24:
-        return 4;
+        return 2;
     case 25:
     case 26:
     case 27:
-        return 5;
+        return 3;
     case 28:
     case 29:
     case 32:
-        return 6;
+        return 4;
     case 30:
     case 31:
-        return 7;
+        return 5;
     case 33:
     case 34:
-        return 8;
+        return 6;
     case 35:
     case 36:
     case 37:
     case 38:
-        return 9;
+        return 7;
     case 40:
-        return 10;
+        return 12;
     case 41:
     case 42:
     case 43:
-        return 11;
+        return 9;
     case 44:
     case 45:
     case 46:
-        return 12;
+        return 11;
     default:
         return -1;
     }
@@ -1003,32 +1003,31 @@ int *Func004892A0(int model, int type)
     }
     CElem004892A0 *e = &g_004CFCE8[model - 400];
     switch (type) {
-    case 1:
-        return (int *)((char *)e + 0xc);
     case 2:
-        return (int *)((char *)e + 0x18);
+        return (int *)((char *)e + 0xc);
     case 3:
-        return (int *)((char *)e + 0x24);
+        return (int *)((char *)e + 0x18);
     case 4:
-        return (int *)((char *)e + 0x30);
+        return (int *)((char *)e + 0x24);
     case 5:
-        return (int *)((char *)e + 0x3c);
+        return (int *)((char *)e + 0x30);
     case 6:
+        return (int *)((char *)e + 0x3c);
+    case 7:
         return (int *)((char *)e + 0x48);
-    case 7: {
+    case 8: {
         int v = e->m_54;
         memset(g_004FC41C, 0, 12);
         g_004FC41C[2] = v;
         return g_004FC41C;
     }
-    case 8: {
+    case 9: {
         int v = e->m_58;
         memset(g_004FC41C, 0, 12);
         g_004FC41C[2] = v;
         return g_004FC41C;
     }
-    case 9:
-        return 0;
+    case 1:
     default:
         return 0;
     }
