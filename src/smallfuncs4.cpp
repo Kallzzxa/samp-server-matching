@@ -74,7 +74,6 @@ void CUnk00465C50::UpdateHighest()
 struct CUnk00488E20 {
     char _pad[0xbea0];
     void *m_pp[800];
-    char _pad2[0xcb20 - 0xbea0 - 3200];
     int m_count;
     void UpdateCount();
 };
@@ -94,7 +93,6 @@ void CUnk00488E20::UpdateCount()
 struct CUnk0049ECE0 {
     char _pad[0x1dc90];
     void *m_pp[2000];
-    char _pad2[0x1fbd0 - 0x1dc90 - 8000];
     int m_count;
     void UpdateCount();
 };
