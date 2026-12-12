@@ -610,3 +610,52 @@ Key findings:
   tables + SEH funclet tails needing match_check allowance,
   same-size scheduling coin-flips. Next lever is the match_check
   table/funclet allowance, not more permuter rounds alone.
+
+## Batch 14 (2026-12-12): 2718 -> 2789 CI-checked matched
+
+Large batch, 16 parallel workers x2 rounds (+49, +20, then +2 switch
+fixes; zero regressions every round; CI 48981779083, 48982890496,
+48983171728, 48983368840 success). 3649 checked, 2789 byte-identical.
+samp-server 2357/3422 in progress.py (7 older CI matches were missing
+from matched.txt and are now recorded), samp-npc 392/1373,
+announce 47/130.
+
+Key lever — COMDAT tail allowance landed:
+- match_check now verifies DIR32 relocations into the function's own
+  section exactly (orig dword == func_addr + sym_val + addend) instead
+  of masking them; other relocs still masked. No regressions.
+- 33 asm files extended with verified tail bytes from the clean
+  original .text (jump tables / EH funclets / trailing int3 after a
+  noreturn throw): 32 flipped immediately, incl. sqlite3VXPrintf,
+  sqlite3ExprCodeTarget, sqlite3Pragma, yy_reduce. sqlite3VdbeExec
+  tail (633 B) also verified/extended; it still mismatches on one
+  6-byte load-order swap in the prefix (scheduling coin-flip, same
+  class as sqlite3_blob_open / sqlite3Update — TU-context tie-break,
+  not a define/config issue; do not edit upstream bodies).
+- DIR32 verification caught real switch-mapping errors masked before:
+  Func004841A0 case groups returned wrong values (index table was
+  identical; VC7.1 assigns jump-table indices sorted by min case
+  value, blocks in source order — write cases in return order with
+  the true groups), Func0040FBE0 needed case order 7,8,9,6.
+  Func004892A0 mapping corrected (type2..9, type1/default return 0)
+  but still 184 vs 188 bytes (prolog shape differs).
+
+New proven idioms:
+- Constructor return-this forces counter/zero to callee-saved regs
+  (0x4886d0, 0x463de0, 0x4645a0, 0x466b80 — Wrap->ctor flips).
+- Param-order swaps from stack-slot evidence (Insert v/idx, Wrap
+  to/slot, LZMA value/numBits declaration order steering static
+  register convention); __stdcall on a static dummy gives ret imm
+  while keeping register args (0x48c430 + callers).
+- Struct-by-value return (hidden sret last) explains push order in
+  0x49b9f0/0x49bc40; by-value Write<T> temp explains late store in
+  packet builders (0x484b70, 0x487c30).
+- Literal float/double constants vs extern globals change fld order
+  (1000.0f, 65535.0 in .rdata); `!(x <= thr)` for jp-on-NaN;
+  widened ushort lvalue `*(unsigned short*)&params[1]` for
+  xor+mov16 materialization.
+- Shaped dummies must mirror real callee bodies (SQLite region:
+  StrAccumInit/VXPrintf arg shapes, sqlite3ApiExit, unlockBtreeMutex
+  ESI-arg) — several flips came from identification, not permuting.
+- Remaining wall unchanged: parent-frame EH/SEH funclets, same-size
+  scheduling coin-flips, SQLite TU-context ties (3 functions).
