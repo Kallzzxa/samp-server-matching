@@ -327,7 +327,7 @@ int CUnk0045C8F0::Pop()
         return Fail004A12F1(0x154);
     }
     int v = m_p[m_count - 1];
-    m_count--;
+    --m_count;
     return v;
 }
 
@@ -535,7 +535,7 @@ int CId0044EF50::Less(CId0044EF50 *other)
 // 0x00468d20
 extern char Helper00468C60(int c);
 
-void Transform00468D20(char *s)
+void Transform00468D20(unsigned char *s)
 {
     while (*s) {
         *s = Helper00468C60(*s);
@@ -558,11 +558,141 @@ int Exists00469110(char *path)
 }
 
 // 0x0044e170
-extern void Helper0044E130(int c);
+extern void __stdcall Helper0044E130(unsigned char c);
 
 void __stdcall ForEach0044E170(unsigned char *p, unsigned int len)
 {
     for (unsigned int i = 0; i < len; i++) {
         Helper0044E130(p[i]);
     }
+}
+
+// 0x00460b10 (SHA1 context init)
+struct CUnk00460B10 {
+    char _pad[0x4];
+    unsigned int m_4;
+    unsigned int m_8;
+    unsigned int m_c;
+    unsigned int m_10;
+    unsigned int m_14;
+    unsigned int m_18;
+    unsigned int m_1c;
+    void Init();
+};
+
+void CUnk00460B10::Init()
+{
+    m_4 = 0x67452301;
+    m_8 = 0xEFCDAB89;
+    m_c = 0x98BADCFE;
+    m_10 = 0x10325476;
+    m_14 = 0xC3D2E1F0;
+    m_18 = 0;
+    m_1c = 0;
+}
+
+// 0x00464510
+struct CUnk00464510 {
+    void *m_pp[1];
+    void Helper00464210(unsigned short id);
+    void ProcessAll();
+};
+
+void CUnk00464510::ProcessAll()
+{
+    for (unsigned short i = 0; i < 1024; i++) {
+        if (m_pp[i]) {
+            Helper00464210(i);
+        }
+    }
+}
+
+// 0x00488070
+struct CUnk00488070 {
+    char _pad[0x8400];
+    void *m_pp[1];
+    void Helper00487F60(unsigned short id);
+    void ProcessAll();
+};
+
+void CUnk00488070::ProcessAll()
+{
+    for (unsigned short i = 0; i < 1024; i++) {
+        if (m_pp[i]) {
+            Helper00487F60(i);
+        }
+    }
+}
+
+// 0x004652b0
+struct CUnk004652B0 {
+    void *m_pp[128];
+    void FreeAll();
+};
+
+void CUnk004652B0::FreeAll()
+{
+    for (int i = 0; i < 128; i++) {
+        if (m_pp[i]) {
+            free(m_pp[i]);
+            m_pp[i] = 0;
+        }
+    }
+}
+
+// 0x00450020
+struct CUnk00450020 {
+    char _pad0[0x10];
+    void *m_p10;
+    unsigned char m_b14;
+};
+
+void __stdcall Destroy00450020(CUnk00450020 *p)
+{
+    if (p) {
+        if (p->m_b14 && p->m_p10) {
+            free(p->m_p10);
+        }
+        free(p);
+    }
+}
+
+// 0x00462e20
+extern int Helper00462DE0(int v, void *p);
+
+struct CUnk00462E20 {
+    char _pad0[0x10];
+    int m_10;
+    unsigned char m_b14;
+    int Check(int v);
+};
+
+int CUnk00462E20::Check(int v)
+{
+    return m_b14 && !Helper00462DE0(v, &m_10);
+}
+
+// 0x0044fd20
+struct CId0044FD20 {
+    unsigned char Less(CId0044FD20 *other);
+    unsigned char Greater(CId0044FD20 *other);
+};
+
+int Compare0044FD20(CId0044FD20 *a, CId0044FD20 *b)
+{
+    if (a->Less(b)) {
+        return -1;
+    }
+    return a->Greater(b) ? 1 : 0;
+}
+
+// 0x004053a0
+extern char g_sz004ED070[];
+extern void __stdcall Import004B202C(char *a, char *b, int c);
+
+char *Get004053A0(char *p)
+{
+    g_sz004ED070[0] = 0;
+    Import004B202C(p, g_sz004ED070, 0x104);
+    return g_sz004ED070[0] ? g_sz004ED070 : 0;
 }
