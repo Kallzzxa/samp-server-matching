@@ -226,11 +226,10 @@ struct CId004501F0 {
         binaryAddress = other.binaryAddress;
         port = other.port;
     }
-    CId004501F0 &operator=(const CId004501F0 &other)
+    void CopyTo(CId004501F0 *p)
     {
-        binaryAddress = other.binaryAddress;
-        port = other.port;
-        return *this;
+        p->binaryAddress = binaryAddress;
+        p->port = port;
     }
 };
 
@@ -242,7 +241,7 @@ struct CUnk004501F0 {
 
 void CUnk004501F0::Get(CId004501F0 *p)
 {
-    *p = m_id;
+    m_id.CopyTo(p);
 }
 
 // 0x00460a40
@@ -318,7 +317,7 @@ extern int Fail004A12F1(int code);
 struct CUnk0045C8F0 {
     char _pad[0x4];
     int *m_p;
-    int m_count;
+    unsigned int m_count;
     int Pop();
 };
 
@@ -458,5 +457,112 @@ void Log0046FC70(int a, int b, char *c)
 {
     if (c) {
         logprintf("%s %s %s", g_sz004FB300, c, Helper0046FC50(c));
+    }
+}
+
+// 0x004676b0
+struct CUnk004676B0 {
+    char _pad0[0xd4];
+    int m_d4[1];
+    char _pad1[0x2014 - 0xd8];
+    void *m_pp[1];
+    void Set(unsigned short id, int v);
+};
+
+void CUnk004676B0::Set(unsigned short id, int v)
+{
+    if (id < 2000 && m_pp[id]) {
+        m_d4[id] = v;
+    }
+}
+
+// 0x00489270
+struct CUnk00489270 {
+    char _pad[0xbea0];
+    void *m_pp[1];
+    void *Get(int id);
+};
+
+void *CUnk00489270::Get(int id)
+{
+    if (id >= 0 && id < 800 && m_pp[id]) {
+        return (char *)this + id * 0x3d;
+    }
+    return 0;
+}
+
+// 0x0049f130
+struct CUnk0049F130 {
+    char _pad[0x1dc90];
+    void *m_pp[1];
+    void *Get(int id);
+};
+
+void *CUnk0049F130::Get(int id)
+{
+    if (id >= 0 && id < 2000 && m_pp[id]) {
+        return (char *)this + id * 0x3d;
+    }
+    return 0;
+}
+
+// 0x0044ef20
+struct CId0044EF20 {
+    unsigned long binaryAddress;
+    unsigned short port;
+    int Greater(CId0044EF20 *other);
+};
+
+int CId0044EF20::Greater(CId0044EF20 *other)
+{
+    return binaryAddress > other->binaryAddress ||
+           (binaryAddress == other->binaryAddress && port > other->port);
+}
+
+// 0x0044ef50
+struct CId0044EF50 {
+    unsigned long binaryAddress;
+    unsigned short port;
+    int Less(CId0044EF50 *other);
+};
+
+int CId0044EF50::Less(CId0044EF50 *other)
+{
+    return binaryAddress < other->binaryAddress ||
+           (binaryAddress == other->binaryAddress && port < other->port);
+}
+
+// 0x00468d20
+extern char Helper00468C60(int c);
+
+void Transform00468D20(char *s)
+{
+    while (*s) {
+        *s = Helper00468C60(*s);
+        s++;
+    }
+}
+
+// 0x00469110
+extern void *fopen(const char *path, const char *mode);
+extern int fclose(void *f);
+
+int Exists00469110(char *path)
+{
+    void *f = fopen(path, "r");
+    if (f) {
+        fclose(f);
+        return 1;
+    }
+    return 0;
+}
+
+// 0x0044e170
+extern void Helper0044E130(int c);
+
+void __stdcall ForEach0044E170(unsigned char *p, unsigned int len)
+{
+    for (unsigned int i = 0; i < len; i++) {
+        Helper0044E130(p[i]);
     }
 }

@@ -1,9 +1,9 @@
 # Matched function addresses, one per line (e.g. 0x00401000).
 # A function goes here when its C/C++ replacement compiles byte-identical.
+0x00401000
+0x004010c0
 0x00401150
 0x00401160
-0x004018f0
-0x00401000
-0x00401680
-0x004010c0
 0x004011f0
+0x00401680
+0x004018f0

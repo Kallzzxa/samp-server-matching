@@ -171,10 +171,10 @@ void con_players()
     logprintf("ID\tName\tPing\tIP");
 
     for (WORD i = 0; i < 1000; i++) {
-        if (pPlayerPool->m_bPlayerSlotState[i] == 1) {
+        if (*(pPlayerPool->m_bPlayerSlotState + i) == 1) {
             PlayerID player_id;
             pRak->GetPlayerIDFromIndex(&player_id, i);
-            logprintf("%d\t%s\t%d\t%s", i, pPlayerPool->m_szPlayerName[i],
+            logprintf("%d\t%s\t%d\t%s", i, *(pPlayerPool->m_szPlayerName + i),
                       pRak->GetLastPing(player_id),
                       inet_ntoa(*(struct in_addr *)&player_id));
         }
