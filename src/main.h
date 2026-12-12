@@ -17,18 +17,49 @@ public:
     virtual void SetPassword(const char *password) = 0;
 };
 
+class CGameMode {
+public:
+    int OnRconCommand(const char *szCommand); // 0x0046e5a0
+};
+
+class CFilterScripts {
+public:
+    bool LoadFilterScript(const char *szName);   // 0x0046a9d0
+    int OnRconCommand(const char *szCommand);    // 0x0046b8b0
+    bool UnloadFilterScript(const char *szName); // 0x0046d1c0
+};
+
+class CPlayerPool {
+public:
+    unsigned char _pad0[0x24de4];
+    BOOL m_bPlayerSlotState[1000];      // +0x24de4
+    unsigned char _pad1[0xf40];         // 0x26d24 - (0x24de4 + 4000) = 0xf40
+    char m_szPlayerName[1000][25];      // +0x26d24 (0x19 bytes each)
+};
+
 class CNetGame {
 public:
-    unsigned char _pad[0x40];
-    void *m_pRak;             // +0x40
+    CGameMode *m_pGameMode;           // +0x00
+    CFilterScripts *m_pFilterScripts; // +0x04
+    CPlayerPool *m_pPlayerPool;       // +0x08
+    unsigned char _pad[0x34];         // +0x0c..+0x3f
+    void *m_pRak;                     // +0x40
     unsigned char _pad2[0x3e94];
 
     CNetGame();               // 0x004946b0
     ~CNetGame();              // 0x00494ab0
+    char *GetNextScriptFile(); // 0x00493460
+    BOOL SetNextScriptFile(const char *szFile); // 0x00493520
     void Init(BOOL bIsLAN);   // 0x004935f0
-    void Process();           // 0x00496a90
-    void LoadBanList();       // 0x00494c30
+    void KickPlayer(WORD wPlayerId); // 0x00494040
+    void AddBan(const char *szName, const char *szIpMask, const char *szReason); // 0x004940e0
+    void RemoveBan(const char *szIpMask); // 0x00494180
+    void LoadBanList();       // 0x004942b0
     void SendClientMessage(WORD wPlayerId, DWORD dwColor, const char *szMessage); // 0x00495be0
+    void SendClientMessageToAll(DWORD dwColor, const char *szMessage); // 0x00495cc0
+    void SetWeather(int iWeather); // 0x00496240
+    void SetGravity(float fGravity); // 0x00496310
+    void Process();           // 0x00496a90
 }; // sizeof == 0x3ed8
 
 class CPlugins {

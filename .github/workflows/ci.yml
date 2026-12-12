@@ -60,6 +60,6 @@ jobs:
         shell: pwsh
         run: |
           python tools/progress.py | Tee-Object -FilePath "$env:RUNNER_TEMP\progress.txt"
-          "```" >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY
           Get-Content "$env:RUNNER_TEMP\progress.txt" >> $env:GITHUB_STEP_SUMMARY
-          "```" >> $env:GITHUB_STEP_SUMMARY
+          '```' >> $env:GITHUB_STEP_SUMMARY
