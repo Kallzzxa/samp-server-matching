@@ -9,14 +9,6 @@
 
 extern void TrimTrailingSpaces(char *s); // 0x00490260
 
-static void strlwr_local(char *s)
-{
-    while (*s) {
-        *s = (char)tolower((unsigned char)*s);
-        s++;
-    }
-}
-
 // 0x00491d70
 CConsole::CConsole()
 {
@@ -131,7 +123,7 @@ ConsoleVariable_s *CConsole::FindVariable(const char *pVarName)
     char szVarName[256];
     strncpy(szVarName, pVarName, 255);
     szVarName[255] = '\0';
-    strlwr_local(szVarName);
+    strlwr(szVarName);
 
     std::map<std::string, ConsoleVariable_s *>::iterator itor;
     itor = m_mapConsoleVariables.find(szVarName);
@@ -237,7 +229,7 @@ void CConsole::Execute(const char *pExecLine)
     if (!szCmd) {
         return;
     }
-    strlwr_local(szCmd);
+    strlwr(szCmd);
 
     for (int i = 0; i < 20; i++) {
         if (strcmp(szCmd, ConsoleCommands[i].szCmd) == 0) {
@@ -342,7 +334,7 @@ void CConsole::AddVariable(const char *pVarName, CON_VARTYPE VarType, DWORD VarF
     char szVarName[256];
     strncpy(szVarName, pVarName, 255);
     szVarName[255] = '\0';
-    strlwr_local(szVarName);
+    strlwr(szVarName);
 
     if (FindVariable(szVarName)) {
         logprintf("Unable to add console variable '%s'. Already exists.", szVarName);

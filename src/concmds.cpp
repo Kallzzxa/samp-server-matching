@@ -1,4 +1,7 @@
 // Decompiled from samp-server.exe (SA-MP 0.3.DL-R1), console commands (0x0048fbc0..0x00490295)
+// inet_ntoa is called through the IAT in the original binary, so the
+// winsock declarations in this TU need dllimport linkage.
+#define WINSOCK_API_LINKAGE __declspec(dllimport)
 #include "main.h"
 #include "concmds.h"
 
@@ -155,7 +158,8 @@ void con_reloadlog()
 // 0x0048ff70
 void con_players()
 {
-    if (pNetGame->m_pRak->GetConnectedPlayers() == 0) {
+    RakServerInterface *pRak = pNetGame->m_pRak;
+    if (pRak->GetConnectedPlayers() == 0) {
         return;
     }
 
@@ -165,9 +169,9 @@ void con_players()
     for (WORD i = 0; i < 1000; i++) {
         if (pPlayerPool->m_bPlayerSlotState[i] == 1) {
             PlayerID player_id;
-            pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, i);
+            pRak->GetPlayerIDFromIndex(&player_id, i);
             logprintf("%d\t%s\t%d\t%s", i, pPlayerPool->m_szPlayerName[i],
-                      pNetGame->m_pRak->GetLastPing(player_id),
+                      pRak->GetLastPing(player_id),
                       inet_ntoa(*(struct in_addr *)&player_id));
         }
     }
@@ -273,9 +277,10 @@ void con_cmdlist()
 // 0x00490260
 void TrimTrailingSpaces(char *s)
 {
-    char *p = s + strlen(s);
-    while (p > s && (p[-1] == ' ' || p[-1] == '\t')) {
-        *--p = '\0';
+    int i = (int)strlen(s) - 1;
+    while (i >= 0 && (s[i] == ' ' || s[i] == '\t')) {
+        s[i] = '\0';
+        i--;
     }
 }
 

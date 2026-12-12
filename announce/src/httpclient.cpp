@@ -155,12 +155,12 @@ void CHttpClient::Process()
     char szBuffer[64000];
     char szStatus[4];
 
-    int iReceived = 0;
     int iTotalLen = 0;
+    int iReceived = 0;
     int iContentLen = 0;
     int iHeaderLen = 0;
-    bool bGotHeader = false;
     bool bGotContentLen = false;
+    bool bGotHeader = false;
 
     while ((iReceived = recv(m_iSocket, szRecvBuffer, sizeof(szRecvBuffer), 0)) > 0) {
         iTotalLen += iReceived;
@@ -307,8 +307,12 @@ bool CHttpClient::Connect(const char *szHost, unsigned short usPort, const char 
 void CHttpClient::SendRequest()
 {
     char szHeader[16384];
-    bool bConnected = Connect(m_Request.host, (int)m_Request.port,
-                              m_bHasBindAddress ? m_szBindAddress : NULL);
+    bool bConnected;
+    if (m_bHasBindAddress) {
+        bConnected = Connect(m_Request.host, m_Request.port, m_szBindAddress);
+    } else {
+        bConnected = Connect(m_Request.host, m_Request.port, NULL);
+    }
 
     if (!bConnected) {
         return;
