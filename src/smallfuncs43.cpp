@@ -1529,6 +1529,11 @@ struct CUnk00491870 {
     CPairRet43b Method00491870(CPair43b *value);
 };
 
+struct CDec43b {
+    CNode43b *m_0;
+    void Method004902E0();
+};
+
 CPairRet43b CUnk00491870::Method00491870(CPair43b *value)
 {
     CNode43b *x = m_4->m_4;
@@ -1545,10 +1550,6 @@ CPairRet43b CUnk00491870::Method00491870(CPair43b *value)
         if (y == m_4->m_0)
             return CPairRet43b(Method004913E0(1, y, value), 1);
         // --p, out-of-line decrement copy at 0x004902e0
-        struct CDec43b {
-            CNode43b *m_0;
-            void Method004902E0();
-        };
         ((CDec43b *)&p)->Method004902E0();
     }
     if (p.m_0->m_c.Method004903A0(0, p.m_0->m_c.m_14,

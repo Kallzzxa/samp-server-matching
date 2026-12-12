@@ -191,7 +191,6 @@ struct CUnk004851D0 {
     unsigned char m_155[1000];
     unsigned char m_53d[2000];
     unsigned char m_14dd[1024];
-    char _pad4[0x18dd - (0x14dd + 1024)];
     unsigned char m_18dd[4096];
     unsigned char m_28dd[1000];
     char _pad6[0x2cfd - (0x28dd + 1000)];
