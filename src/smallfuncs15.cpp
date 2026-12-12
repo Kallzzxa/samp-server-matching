@@ -363,10 +363,11 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 }
 
 // 0x0046d2a0 / 0x0046d320 (printf wide/narrow string field)
-void Func0046D2A0(char **out, int *rem, const int *s, int width)
+void Func0046D2A0(register char **out, int *rem,
+                  register const int *s, int width)
 {
-    char *p = *out;
     int n = 0;
+    register char *p = *out;
     if (!s) {
         return;
     }
@@ -381,10 +382,11 @@ void Func0046D2A0(char **out, int *rem, const int *s, int width)
         }
         n--;
     }
-    if (n > *rem) {
-        n = *rem;
+    int *r = rem;
+    if (n > *r) {
+        n = *r;
     }
-    *rem -= n;
+    *r -= n;
     int pad = width - n;
     if (n != 0) {
         int i = n;
@@ -393,20 +395,21 @@ void Func0046D2A0(char **out, int *rem, const int *s, int width)
         } while (--i != 0);
     }
     while (pad > 0) {
-        if (*rem == 0) {
+        if (*r == 0) {
             break;
         }
-        (*rem)--;
+        (*r)--;
         pad--;
         *p++ = ' ';
     }
     *out = p;
 }
 
-void Func0046D320(char **out, int *rem, const char *s, int width)
+void Func0046D320(register char **out, int *rem,
+                  register const char *s, int width)
 {
-    char *p = *out;
     int n = 0;
+    register char *p = *out;
     if (!s) {
         return;
     }
@@ -421,10 +424,11 @@ void Func0046D320(char **out, int *rem, const char *s, int width)
         }
         n--;
     }
-    if (n > *rem) {
-        n = *rem;
+    int *r = rem;
+    if (n > *r) {
+        n = *r;
     }
-    *rem -= n;
+    *r -= n;
     int pad = width - n;
     if (n != 0) {
         int i = n;
@@ -433,10 +437,10 @@ void Func0046D320(char **out, int *rem, const char *s, int width)
         } while (--i != 0);
     }
     while (pad > 0) {
-        if (*rem == 0) {
+        if (*r == 0) {
             break;
         }
-        (*rem)--;
+        (*r)--;
         pad--;
         *p++ = ' ';
     }
@@ -671,9 +675,9 @@ int Func004715D0(void *amx, int *params)
     if (pool && id < 2000) {
         e = pool->m_2014[id];
         if (e && (obj = pool->m_3f54[id])) {
-            float x = *(float *)&params[2];
-            float y = *(float *)&params[3];
-            float z = *(float *)&params[4];
+            volatile float x = *(float *)&params[2];
+            volatile float y = *(float *)&params[3];
+            volatile float z = *(float *)&params[4];
             r = obj->Wrap(x, y, z);
             return *(int *)&r;
         }
@@ -901,9 +905,10 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
     CIter004827F0 p(y);
     if (p.m_node == m_4 ||
         (unsigned int)*key < (unsigned int)p.m_node->m_key) {
-        return CIter004827F0(m_4);
+        CIter004827F0 e(m_4);
+        return CIter004827F0(e);
     }
-    return p;
+    return CIter004827F0(p);
 }
 
 // 0x004841a0 (token class switch)
@@ -1082,9 +1087,8 @@ void CUnk00493C10::Wrap(int a, int b, unsigned short id, int type)
                 unsigned short m_0;
                 CId00493C10 m_2;
             } wrap;
-            CRak00493C10 *rak = m_40;
-            CId00493C10 pid = *rak->GetId(&wrap.m_2, uid);
-            rak->Send00493C10(a, b, 1, prio, type, pid, 0, 0);
+            CId00493C10 pid = *m_40->GetId(&wrap.m_2, uid);
+            m_40->Send00493C10(a, b, 1, prio, type, pid, 0, 0);
         }
     }
 }
@@ -1168,8 +1172,7 @@ void CUnk004963F0::Wrap()
                 m_0->Helper0046DBF0(j);
             }
         }
-        j++;
-        i++;
+        i++, j++;
     } while (i != 1000);
 }
 
@@ -1349,12 +1352,11 @@ int Func004A3359(char *buf, const char *fmt, void *args)
 // 0x0049f768 (atol)
 long Func0049F768(const char *str)
 {
+    register const unsigned char *s = (const unsigned char *)str;
     register CLoc0049F768 *loc = Helper004A577D()->m_64;
-    const unsigned char *s;
     if (loc != g_004EC39C) {
         loc = Helper004A5709();
     }
-    s = (const unsigned char *)str;
     for (;;) {
         int c = *s;
         int r;

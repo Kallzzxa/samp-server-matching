@@ -319,17 +319,16 @@ int CUnk0049DCC0::Wrap(float t)
             // directly (see below).
             *(volatile int *)&m_3a = *(volatile int *)&m_86;
             *(int *)&m_3e = *(int *)&m_8a;
+            // Round 7: retval = 1 sequenced before the third
+            // copy and returned via retval.  R6 return 1
+            // directly killed the esi retval (161 vs 166);
+            // R5 retval after copies was same-size with
+            // interleaved copies and mov eax,1 last.  Orig
+            // mov eax,1 sits between the third load and
+            // store, copies strict load/store through EDX.
+            retval = 1;
             *(int *)&m_42 = *(int *)&m_8e;
-            // Round 6: return 1 directly instead of
-            // retval = 1.  Round 5 was same-size with the
-            // copies interleaved load/load/store/load/store/
-            // store through EAX/EDX and mov eax,1 after the
-            // last store; orig is strict load/store x3
-            // through EDX with mov eax,1 between the last
-            // load and store.  A direct return reserves EAX
-            // for the result, which should push the copies
-            // to EDX and let the mov eax,1 schedule early.
-            return 1;
+            return retval;
         } else {
             float r = 1.0f / (d / t);
             m_3a = (m_86 - m_3a) * r + m_3a;
@@ -393,9 +392,15 @@ void Func0049E3A0(const char *s)
     // early-return guard + p-buf+strlen form is round 3+.)
     char *p = buf + g_0051C1A8;
     *(unsigned short *)p = (unsigned short)strlen(str);
-    p += 2;
-    memcpy(p, str, strlen(str));
-    Import004B2264(g_004EBDF4, buf, (int)(p - buf + strlen(str)), 0,
+    // Round 7: p + 2 expression form, no p += 2.  R6 obj
+    // homed p in EBP and reloaded s into EDX (211 vs 210);
+    // orig s in EBP, buf in EBX, cursor in EAX (add eax,2
+    // / sub ecx,ebx / add ecx,eax).  A mutated p claims a
+    // callee-saved register; the expression form should
+    // keep the cursor in EAX and free EBP for str.
+    memcpy(p + 2, str, strlen(str));
+    Import004B2264(g_004EBDF4, buf,
+                   (int)(p + 2 - buf + strlen(str)), 0,
                    g_0051C190, 0x10);
     Helper0049F666(buf);
 }

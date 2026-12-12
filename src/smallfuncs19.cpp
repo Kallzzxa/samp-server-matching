@@ -245,14 +245,14 @@ struct CUnk00473F40 {
     char _pad[4];
 };
 
-// Orig: no this, one stack arg, plain ret, float-struct
-// returned in EAX.  As a static member (dllexport R4,
-// noinline R5) the symbol was never emitted -- fully inlined
-// into the ref below.  Reshaped as a non-static free
-// function, the proven emission lever (496c30).
+// Orig: plain ret, float-struct returned in EAX, but p is
+// the SECOND stack arg (mov eax,[esp+0x14] after sub esp,0xc;
+// fstp temp into p's own slot) -- a first stack arg is
+// present and unused.  R6 one-arg shape emitted but every
+// arg/temp displacement was 4 short.  Dummy first param.
 // COORDINATOR: units.csv mangling must change to
-// ?Func00473F40@@YA?AUCRet00473F40@@PAUCObj00473F40@@Z
-CRet00473F40 Func00473F40(CObj00473F40 *p)
+// ?Func00473F40@@YA?AUCRet00473F40@@PAXPAUCObj00473F40@@@Z
+CRet00473F40 Func00473F40(void *dummy, CObj00473F40 *p)
 {
     CVec00473F40 v;
     v.m_0 = p->m_4;
@@ -265,8 +265,7 @@ CRet00473F40 Func00473F40(CObj00473F40 *p)
 
 float Func00473F40Ref(CUnk00473F40 *p, CObj00473F40 *o)
 {
-    (void)p;
-    return Func00473F40(o).m_0;
+    return Func00473F40(p, o).m_0;
 }
 
 // 0x00453de0 (dtor: helper call, then base dtor)
@@ -554,19 +553,16 @@ void CUnk00466080::Wrap()
             g_p004FC438->m_40->GetId(&id, i);
             // Orig: n in ecx, addr in edx, j in eax (xor eax
             // after the n load), scan falls through into the
-            // body after the n!=0 test.  j zeroed before the n
-            // load so n takes ecx (R4/R5 n-first gave n in eax,
-            // j in ecx); do-while goto shape, ++j in the test.
-            int j = 0;
+            // body after the n!=0 test, inc eax/cmp eax,ecx
+            // at the bottom.  R6 do-while goto swapped n/j
+            // and added a jmp (-1): a plain for loop is the
+            // orig shape.
             int addr = (int)id.m_0;
             int n = g_i004F6348;
-            if (n) {
-            scan:
+            for (int j = 0; j < n; j++) {
                 if (g_arr004F6350[j] == addr) {
                     goto next;
                 }
-                if (++j != n)
-                    goto scan;
             }
             g_arr004F6350[n] = addr;
             g_i004F6348 = n + 1;
@@ -676,16 +672,22 @@ __declspec(noinline) char Helper00468C60_19(char c)
 
 char *Func00468C80(char *s, char *sub)
 {
+    // Orig: c in CL across the helper calls (ecx survives),
+    // first in DL, scan loop falls through to the *s test
+    // when c hits 0.  R6 while-loop homed c in a stack slot
+    // with reloads (+50): explicit goto scan shape.
     char c = *s;
     if (!c)
         return 0;
     for (;;) {
         char first = (char)Helper00468C60_19(*sub);
-        while ((char)Helper00468C60_19(c) != first) {
-            c = *++s;
-            if (!c)
-                break;
-        }
+    scan:
+        if ((char)Helper00468C60_19(c) == first)
+            goto found;
+        c = *++s;
+        if (c)
+            goto scan;
+    found:
         if (!*s)
             return 0;
         if ((char)Helper00468C60_19(*s) ==
@@ -967,21 +969,20 @@ struct CObj004910C0 {
 // Orig has the full EH new-expression frame: ebp frame, result
 // temp and delete-cleanup temp in separate slots, EH state byte
 // 0 -> 1 before the null test, callee-saved regs pushed.
+// R6 /Ob1 trial: obj=115 vs orig=114, still esp-relative
+// frame, no ebp, no callee-saved pushes, state dword store,
+// duplicated null tail -- /Ob1 does NOT produce the orig
+// frame.  COORDINATOR: revert the /Ob1 flag on this row.
+// Orig ebp frame + ebx/esi/edi pushes + esp save slot is
+// the frame-pointer-kept shape: optimize("y",off) locally.
+#pragma optimize("y", off)
 CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
-    // Orig has ebp frame, ebx/esi/edi pushed, result + cleanup
-    // temps in separate slots, EH state 0->1 before the null
-    // test.  R5 (p + q copy) obj=115 vs orig=114 but esp-
-    // relative frame, no callee-saved pushes, no state-1
-    // store -- the less-optimized frame shape of a /Ob1 unit
-    // (STL _Buynode instantiation).  COORDINATOR: try /Ob1
-    // flag on this units.csv row; source kept as R5 so the
-    // flag is the only variable.  Cleanup funclet already
-    // matched in R5.
     CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
     CObj004910C0 *q = p;
     return q;
 }
+#pragma optimize("y", on)
 
 // 0x0049ae60 (string erase iterator range)
 struct CUnk0049AE60 {
@@ -1000,23 +1001,26 @@ struct CUnk0049AE60 {
 
 char **CUnk0049AE60::Wrap(char **out, char *first, char *last)
 {
-    // Orig keeps ebx = &m_4 across the call and uses it in
-    // both duplicated return tails: a reference to m_4 is
-    // that shape (a plain char** local was optimized away).
-    char *&buf = m_4;
+    // Orig keeps ebx = &m_4 across the call and duplicates
+    // both return tails (lea ecx,[eax+esi], out loaded per
+    // tail after the lea, pops, store, ret 0xc).  R6 MyPtr()
+    // at the return merged to one tail with mov ebx,eax
+    // before the jb (80 vs 95): explicit if/else tails
+    // written against the member directly (no reference
+    // alias, no MyPtr) so the m_4 load vs lea ebx arms
+    // stay separate return sequences.
     char *p;
     if (m_18 >= 16)
-        p = buf;
+        p = m_4;
     else
-        p = (char *)&buf;
+        p = (char *)&m_4;
     int off = first == 0 ? 0 : first - p;
     Method00469A00(off, last == 0 ? 0 : last - first);
-    // Orig: both tails duplicated (lea ecx,[eax+esi], out
-    // loaded per tail after the lea) -- a single MyPtr() call
-    // inlined at the return site duplicates exactly that way
-    // (R4 volatile-out tails +5, R5 explicit if/else merged
-    // to one tail -8).
-    *out = MyPtr() + off;
+    if (m_18 >= 16) {
+        *out = m_4 + off;
+        return out;
+    }
+    *out = (char *)&m_4 + off;
     return out;
 }
 
@@ -1150,17 +1154,23 @@ extern char g_sz004BB9B4[];
 // Orig: temp string freed right after the base-ctor call,
 // then m_2c/m_28 stores, vptr store last, no extra EH state
 // transitions -- written manually instead of derived-init.
+inline void *operator new(unsigned int, void *p)
+{
+    return p;
+}
+
 CUnk0049B060::CUnk0049B060(int a, int b)
 {
     // Orig: temp freed right after the base call, then
     // m_2c/m_28 stores, vptr last, no EH state -1 store.
-    // Scoped temp (free before stores, R5) with plain stores:
-    // R5 volatile stores added the 8-byte state -1 store
-    // (+8); R4 unscoped plain stored before the free.
-    {
-        CStrExc19 s(g_sz004C0224, 0xe);
-        ((CCall0049B060 *)this)->Base(s);
-    }
+    // R6 scoped temp still emitted the 8-byte state -1
+    // store at scope exit (+8, the only diff): placement-
+    // construct the temp and destroy it explicitly so no
+    // automatic-destruction EH state is tracked for it.
+    char buf[sizeof(CStrExc19)];
+    CStrExc19 *s = new (buf) CStrExc19(g_sz004C0224, 0xe);
+    ((CCall0049B060 *)this)->Base(*s);
+    s->~CStrExc19();
     m_2c = b;
     m_28 = a;
     m_vptr = (void *)0x004c021c;

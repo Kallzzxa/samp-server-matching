@@ -273,20 +273,24 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         if (flag)
             return m_340.Get(idx)->m_8;
     } else {
-    for (unsigned int i = 0; i < m_8; i++) {
-        // Orig keeps the array base in edx, materializes the
-        // element pointer with lea eax,[edx+edi] and derives
-        // the Equal this from it (lea ecx,[eax+1]); a named
-        // base local is the shape for that (direct m_33c use
-        // gave mov eax,[esi+33c] + add eax,edi, 160 vs 161).
-        CBig004538A0 *base = m_33c;
-        // Batch 17 r5: named element pointer for Equal but
-        // occupied byte via base[i] (r4 repeated base[i]
-        // colored this=EDI + extra push, 160->174; orig
-        // byte load [edx+edi], lea eax,[edx+edi],
-        // lea ecx,[eax+1]).
-        if (base[i].m_0.m_0 && base[i].m_0.m_1.Equal(&id))
-            return i;
+    // Batch 17 r7: explicit pre-guard + do-while with a
+    // named byte offset (orig cmp word [esi+8],bx / jbe,
+    // xor edi,edi, loop head reloads base into EDX, mov
+    // cl,[edx+edi], lea eax,[edx+edi], inc ebx / add
+    // edi,0xcb8 / cmp ebx,movzx m_8 / jc; r6 for-loop over
+    // base[i] was 158 vs 161).
+    unsigned int i = 0;
+    if (i < m_8) {
+        int offset = 0;
+        do {
+            CBig004538A0 *base = m_33c;
+            CElem004538A0 *elem =
+                (CElem004538A0 *)((char *)base + offset);
+            if (elem->m_0 && elem->m_1.Equal(&id))
+                return i;
+            i++;
+            offset += 0xcb8;
+        } while (i < m_8);
     }
     }
     }
@@ -469,11 +473,19 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // and no volatile (orig lea ecx,[esi*8]/m_30, load
     // unused into ECX, zero m_28/m_2c, store m_20/m_24;
     // r5 vv/uu locals sank m_30 below the zeros, same size).
+    // Batch 17 r7: vv declared before the m_30 store and
+    // uu declared after it, stores in orig order (orig
+    // load v=EDX, lea ecx,[esi*8], store m_30, load
+    // unused=ECX, zero m_28/m_2c, store m_20/m_24; r6
+    // plain assignments loaded unused first and stored
+    // m_28 zero before the lea, same size, diff at +0x55).
+    int vv = v;
     o->m_30 = size * 8;
-    o->m_24 = unused;
+    int uu = unused;
     o->m_28 = 0;
     o->m_2c = 0;
-    o->m_20 = v;
+    o->m_20 = vv;
+    o->m_24 = uu;
     o->m_12 = src->m_12;
     o->m_10 = src->m_10;
     o->m_0 = src->m_0;
@@ -653,20 +665,22 @@ CUnk00463450::CUnk00463450()
     // Third try: pair ctor initializes both slots; explicit
     // assignments plus the new-expression temp gave frame
     // 0x10 vs orig 0xc (key, val, this spill only).
-    struct CPair00463450 {
-        void *key;
-        CObj00463450 *val;
-        CPair00463450() : key(0), val(0) {}
-    } pair;
-    Helper00462DE0((int *)&pair.val, (int *)&pair.key);
-    // Orig frame 0xc: the new-expression cleanup temp is
-    // the val slot itself.  Assigning through a reference
-    // alias may stop a separate temp slot (frame 0x10).
-    CObj00463450 *&val = pair.val;
+    // Batch 17 r7: separate locals declared val-then-key,
+    // explicit zeroing, direct assignment (orig frame
+    // 0xc: key low, val high, this spill highest, raw
+    // allocation stored straight into the val slot, EH
+    // trylevel 1 around the ctor call; r6 pair-struct
+    // ctor + reference alias still got frame 0x10 with
+    // this spill lowest).
+    CObj00463450 *val;
+    void *key;
+    key = 0;
+    val = 0;
+    Helper00462DE0((int *)&val, (int *)&key);
     val = new CObj00463450;
     val->Method0044E700(g_obj004CE240);
-    pair.key = 0;
-    Method004633B0((int *)&pair.key, (int *)&pair.val);
+    key = 0;
+    Method004633B0((int *)&key, (int *)&val);
 }
 
 // 0x004636c0 (ctor: member subobject ctor at +0)
@@ -761,16 +775,21 @@ void CUnk00465320::Wrap()
     // walks (orig zero=EBX, outer count=EBP, cursor=ESI,
     // inner count=EDI, 92 bytes; r5 volatile countdown
     // still strength-reduced to ECX/EDI/EDX/ESI at 73).
+    // Batch 17 r7: != end conditions on both walks (orig
+    // countdown EBP=2000/EDI=1000 with zero=EBX and both
+    // heads 16-aligned, 92 bytes; r6 < end-pointer form
+    // was 95, the compare/branch form is the remaining
+    // 3-byte delta candidate).
     int zero = 0;
     int *p = (int *)((char *)this + 0xf46280);
     int *end = p + 2000;
-    for (; p < end; p++) {
+    for (; p != end; p++) {
         p[-0x1f40 / 4] = zero;
         p[0] = zero;
         p[-0x7a5080 / 4] = zero;
         int *q = p - 0xf46280 / 4;
         int *qend = q + 1000 * (0x1f40 / 4);
-        for (; q < qend; q += 0x1f40 / 4) {
+        for (; q != qend; q += 0x1f40 / 4) {
             q[0] = zero;
             q[0x7a3140 / 4] = zero;
         }

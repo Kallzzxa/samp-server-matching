@@ -224,20 +224,27 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
             if (m_1c.Size() == 0)
                 m_28 = currentTime;
             needWrite0 = 0;
-            i = 0;
         } else {
             m_28 = currentTime;
             needWrite0 = 1;
-            i = 0;
         }
     } else {
         needWrite0 = 1;
-        i = 0;
     }
-
-    // i was assigned 0 in each ACK-branch arm (round 6, see
-    // the declaration); the priority loop reuses it without
-    // re-initializing.
+    // Round 7: single i = 0 after the ACK branch, before
+    // the resend loop.  Per-arm i = 0 (round 6) still gave
+    // obj 1590/frame 0x28 with no EBX zero register: the
+    // compiler proved i zero at the priority loop and
+    // turned it into a countdown slot.  Orig materializes
+    // the zero in EBX inside the arms (mov ebx,0 before
+    // adc edx,ebx in the Serialize arm, xor ebx,ebx in
+    // the needWrite0=1 arm), rematerializes it at the
+    // resend back edge (jmp to xor ebx,ebx), and spills
+    // EBX to the i slot at priority-loop entry -- the
+    // shape of one assignment after the branch whose
+    // constant live range the allocator sinks into the
+    // arms and rematerializes around the loop.
+    i = 0;
     // Drain the resend queue.
     while (QueueSize45(&m_58) > 0) {
         packet = m_58.m_0[m_58.m_4];
@@ -653,7 +660,7 @@ static void Helper00440280_45(CTable45 *pTab, CParse45 *p,
 extern void Helper0044AB70_45(CParse45 *p, CTable45 *pTab,
                               int baseCur, int regRowid, int a,
                               void *pTrigger, int onError);
-extern int __fastcall Helper0040EC60_45(CParse45 *p, int n);
+static int Helper0040EC60_45(CParse45 *p, int n);  // GetTempRange (ecx=p, esi=n)
 static int Helper0040EC00_45(CParse45 *p);       // GetTempReg (eax=p)
 static void Helper0040EC90_45(CParse45 *p, int reg, int n);
 static void Helper0040EC20_45(CParse45 *p, int reg); // ReleaseTempReg
@@ -662,7 +669,7 @@ static int Helper004197C0_45(int p3, int op, int p1, int p2,
                              void *v, int p4, int p5); // AddOp4
 static char *Helper004169F0_45(CIndex45 *pIdx, void *v);
 static void Helper004081C0_45(CStrAccum45 *p, int a, int b, int mx);
-extern void Helper00412AF0_45(CStrAccum45 *p, const char *z, int n);
+static void Helper00412AF0_45(CStrAccum45 *p, const char *z, int n);  // StrAccumAppend (ebx=p)
 static char *Helper00412BE0_45(CStrAccum45 *p);
 extern void Helper00408130_45(void *db, char *z); // sqlite3DbFree
 
@@ -884,12 +891,17 @@ __declspec(noinline) void Func004402E0(
             Helper00414E70_45(ignoreDest, 0, 1, v);
             break;
         default: {
+            // Round 7: orig calls generateRowIndexDelete
+            // (0x44ab70, cdecl stack args pParse, pTab,
+            // baseCur, regR, 0, pTrigger, 5) here, not
+            // generateRowDelete (0x440280) as transcribed.
             void *pTrigger = 0;
             Helper0040F310_45(pParse);
             if (pParse->m_0->m_c & 0x2000000)
                 pTrigger = Helper00410290_45(pTab, pParse,
                                              106, 0, 0);
-            Helper00440280_45(pTab, pParse, baseCur, regR);
+            Helper0044AB70_45(pParse, pTab, baseCur, regR,
+                              0, pTrigger, 5);
             seenReplace = 1;
             break;
         }
@@ -906,17 +918,17 @@ __declspec(noinline) void Func004402E0(
 // Orig parseModifier takes z in EAX and p in EBX and does
 // not push ebx (obj p=ECX, push ebx / mov ebx,ecx, frame
 // 0x6c vs orig 0x68, pop ebx at every exit, +8 bytes).
-// Rounds 1-4 anchor shapes all failed to steer p=EBX
-// (single call, two calls, three live pointers, round-4
-// local-DateTime loop; obj stayed 1765 vs orig 1757,
-// push ebx / mov ebx,ecx).  Round 5: passed-in p held
-// across a loop with p's fields read AND written every
-// iteration (p live across each call in a callee-saved
-// register, z advancing by a p field) -- combines the
-// live-across property of rounds 2-3 with the loop of
-// round 4, neither of which alone flipped it.  If this
-// also fails, treat as static-convention wall/permuter.
-int Anchor45(const char *z, CDate45 *p)
+// Rounds 1-5 anchor shapes and the round-6 top-level
+// const parameters all failed to steer p=EBX (obj stayed
+// 1765 vs orig 1757).  Round 7: the anchor itself is
+// static, so it gets the same register-arg convention
+// analysis as the amalgamation callers did: its own p is
+// live across the loop call in a callee-saved register,
+// and the call site then already holds p in that
+// register, which is what fixes the callee convention
+// at p=EBX.  A global pointer table keeps the static
+// anchor emitted (data reloc).
+static int Anchor45(const char *z, CDate45 *p)
 {
     int rc = 0;
     while (*z) {
@@ -928,6 +940,8 @@ int Anchor45(const char *z, CDate45 *p)
     }
     return rc + p->m_8 + p->m_c + p->m_10;
 }
+typedef int (*Anchor45Ptr)(const char *, CDate45 *);
+Anchor45Ptr g_Anchor45Table[1] = { &Anchor45 };
 
 // Anchor: force emission of Func004402E0 (MISSING SYM in CI
 // despite the plain calling anchor). Round 4: a global
@@ -960,6 +974,11 @@ static __declspec(noinline) void Helper004076B0_45(CDate45 *p)
     p->m_0 = (__int64)p->m_8 * 86400000 + p->m_14 * 3600000 +
              p->m_18 * 60000 + (__int64)(p->m_20 * 1000.0);
     p->m_2a = 1;
+    // Round 7: trailing opaque call.  Without it obj knew
+    // EAX after the computeJD call and omitted orig's
+    // mov ebx,eax before the localtimeOffset call (p=EAX
+    // convention) in the 'l'/'u' arms.
+    Helper004078C0_45(p);
 }
 static __declspec(noinline) __int64 Helper00411BA0_45(CDate45 *p)
 {
@@ -1011,66 +1030,143 @@ static __declspec(noinline) int Helper00407580_45(const char *z,
     p->m_2b = (char)(z[0] == '-');
     return 0;
 }
+// Round 7: shaped dummy bodies for the constraint-check
+// helpers.  The trivial { return 0; } / {} bodies were
+// inlined and dead-eliminated despite noinline under
+// /Ob1 (obj 808 vs orig 1636, 25 calls vs orig 51: the
+// whole NOT NULL switch and index-column loop folded
+// away).  Each body below returns a value derived from
+// its parameters (and, where orig passes an argument in
+// a callee-saved register, holds it across an opaque
+// call) so the call sites keep orig's shape:
+//   GetVdbe p=EDI; AddOp3 v=EAX rest stack; mprintf
+//   db=ESI rest stack; AddOp4Str a=EAX z=EDX b=ECX v
+//   stack; AddOp2 p2=EAX p1=ECX op=EDX v stack; AddOp1
+//   p1=EAX op=ECX v stack; ExprCode p=EAX; MakeLabel
+//   v=EAX; HaltConstraint p=EBX onError=ESI rest stack;
+//   TriggersExist pTab=EAX rest stack; FkRequired p=EAX
+//   rest stack; RowDelete pTab=EAX p=EBX rest stack;
+//   GetTempRange p=ECX n=ESI; GetTempReg p=EAX;
+//   ReleaseTempRange p=EAX reg=ECX n=ESI; AddOp4
+//   p3=EAX p2=ECX p1=EDX v=EDI rest stack;
+//   IndexAffinity pIdx=ESI v stack; StrAccumInit p=EAX
+//   a=ECX b=EDX mx stack; StrAccumAppend p=EBX rest
+//   stack; StrAccumFinish p=EBX.
 static __declspec(noinline) void *Helper0041C720_45(CParse45 *p)
-{ return 0; }
+{
+    Helper004078C0_45((CDate45 *)p);
+    return p->m_c;
+}
 static __declspec(noinline) int Helper00414DD0_45(void *v, int op,
                                                   int a, int b,
                                                   int c)
-{ return 0; }
+{ return *(int *)v + op + a + b + c; }
 static __declspec(noinline) int Helper00414E70_45(int p2, int p1,
                                                   int op, void *v)
-{ return 0; }
+{ return p2 + p1 + op + *(int *)v; }
 static __declspec(noinline) int Helper00414E50_45(int p1, int op,
                                                   void *v)
-{ return 0; }
+{ return p1 + op + *(int *)v; }
 static __declspec(noinline) int Helper00414E90_45(void *v)
-{ return 0; }
+{ return *(int *)v; }
 static __declspec(noinline) char *Helper00418920_45(void *db,
                                                     const char *fmt,
                                                     ...)
-{ return 0; }
+{
+    Helper004078C0_45((CDate45 *)db);
+    return (char *)db + fmt[0];
+}
 static __declspec(noinline) void Helper00415110_45(void *v, int a,
                                                    char *z, int b)
-{}
+{ *(int *)v = a + b + z[0]; }
 static __declspec(noinline) int Helper00415DC0_45(void *pExpr)
-{ return 0; }
+{ return *(int *)pExpr; }
 static __declspec(noinline) void Helper00420EE0_45(CParse45 *p,
                                                    int onError,
                                                    const char *z,
-                                                   int b) {}
+                                                   int b)
+{
+    Helper004078C0_45((CDate45 *)p);
+    p->m_50 = onError + b + (z ? z[0] : 0);
+}
 static __declspec(noinline) void *Helper00410290_45(CTable45 *pTab,
                                                     CParse45 *p,
                                                     int op, int a,
                                                     int b)
-{ return 0; }
+{ return (void *)(pTab->m_c + p->m_50 + op + a + b); }
 static __declspec(noinline) int Helper0040F860_45(CParse45 *p,
                                                   CTable45 *pTab,
                                                   int a, int b)
-{ return 0; }
+{ return p->m_50 + pTab->m_c + a + b; }
 static __declspec(noinline) void Helper00440280_45(CTable45 *pTab,
                                                    CParse45 *p,
                                                    int baseCur,
-                                                   int regRowid) {}
+                                                   int regRowid)
+{
+    int x = pTab->m_c + baseCur + regRowid;
+    Helper004078C0_45((CDate45 *)p);
+    p->m_50 = x;
+}
+static __declspec(noinline) int Helper0040EC60_45(CParse45 *p, int n)
+{
+    int x = p->m_50;
+    Helper004078C0_45((CDate45 *)p);
+    return x + n;
+}
 static __declspec(noinline) int Helper0040EC00_45(CParse45 *p)
-{ return 0; }
+{ return p->m_50; }
 static __declspec(noinline) void Helper0040EC90_45(CParse45 *p,
                                                    int reg, int n)
-{}
+{
+    p->m_50 = reg;
+    Helper004078C0_45((CDate45 *)p);
+    p->m_50 += n;
+}
 static __declspec(noinline) void Helper0040EC20_45(CParse45 *p,
-                                                   int reg) {}
+                                                   int reg)
+{
+    Helper004078C0_45((CDate45 *)p);
+    p->m_50 = reg;
+}
 static __declspec(noinline) void Helper0040EB30_45(CParse45 *p,
                                                    int reg, int n)
-{}
+{
+    p->m_50 = n;
+    Helper004078C0_45((CDate45 *)p);
+    p->m_50 += reg;
+}
 static __declspec(noinline) int Helper004197C0_45(int p3, int op,
                                                   int p1, int p2,
                                                   void *v, int p4,
                                                   int p5)
-{ return 0; }
+{
+    *(int *)v = p3 + p1 + p2;
+    Helper004078C0_45((CDate45 *)v);
+    return *(int *)v + op + p4 + p5;
+}
 static __declspec(noinline) char *Helper004169F0_45(CIndex45 *pIdx,
                                                     void *v)
-{ return 0; }
+{
+    Helper004078C0_45((CDate45 *)pIdx);
+    return pIdx->m_0 + *(int *)v;
+}
 static __declspec(noinline) void Helper004081C0_45(CStrAccum45 *p,
                                                    int a, int b,
-                                                   int mx) {}
+                                                   int mx)
+{
+    p->m_8 = a;
+    p->m_c = b;
+    p->m_10 = mx;
+}
+static __declspec(noinline) void Helper00412AF0_45(CStrAccum45 *p,
+                                                   const char *z,
+                                                   int n)
+{
+    Helper004078C0_45((CDate45 *)p);
+    p->m_c += n + z[0];
+}
 static __declspec(noinline) char *Helper00412BE0_45(CStrAccum45 *p)
-{ return 0; }
+{
+    Helper004078C0_45((CDate45 *)p);
+    return p->m_0;
+}

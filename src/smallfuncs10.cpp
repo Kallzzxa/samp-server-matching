@@ -597,10 +597,11 @@ void CUnk00465EA0::Wrap(int id)
                 if (!e) {
                     continue;
                 }
-                if ((unsigned short)id >= 1000) {
-                    continue;
-                }
-                if (!e->m_flag[(unsigned short)id]) {
+                // R7: inline GetFlag method (orig e kept in
+                // ECX, cmp si,0x3e8, movzx eax,si, dl=flag,
+                // call with no mov; R6 open-coded checks
+                // landed e in EAX + mov ecx,eax, obj 95 vs 93).
+                if (!e->GetFlag((unsigned short)id)) {
                     continue;
                 }
                 e->Helper(id);
@@ -781,20 +782,15 @@ int CUnk00483690::Wrap(void *src)
     // R5: named p1/p2 with separate ifs (orig p1 in EBX
     // push/pop, cmp ax,0x7d0 repeated, p2 in EDI; R4 &&
     // form CSE'd the recheck and both materializations).
-    // R6: volatile p1 + volatile id re-read for the
-    // second bound check (orig push ebx/pop ebx around
-    // p1, cmp ax,0x7d0 repeated, movzx eax,ax again,
-    // p2 in EDI; R5 named p1/p2 CSE'd both, obj 98 vs
-    // orig 109).
-    void *volatile p1 = ((CPool00483690 *)pool)->Get1(id);
-    if (!p1) {
+    // R7: unnamed inline Gets in separate ifs, no volatile
+    // (orig push ebx/pop ebx around p1 test, cmp ax,0x7d0
+    // repeated, movzx eax,ax again, p2 in EDI; R6 volatile
+    // p1/id forced stack slots and a duplicated bound
+    // check, obj 138 vs orig 109; R5 named p1/p2 was 98).
+    if (!((CPool00483690 *)pool)->Get1(id)) {
         return 0;
     }
-    if (*(volatile unsigned short *)&id >= 2000) {
-        return 0;
-    }
-    void *p2 = ((CPool00483690 *)pool)->Get2(id);
-    if (!p2) {
+    if (!((CPool00483690 *)pool)->Get2(id)) {
         return 0;
     }
     memcpy(m_buf, src, 0x43);
@@ -830,7 +826,12 @@ struct CPool00463F80 {
 void __stdcall Func00463F80(int id)
 {
     int i = 0;
-    CPool00463F80 *pool = (CPool00463F80 *)g_pNetGame->m_8;
+    // R7: nested-&& shape of matched neighbor Func00463FF0
+    // with (unsigned short)i indexing (orig movzx eax,si
+    // index, e in EAX, ecx=movzx id, dl=flag, mov ecx,eax;
+    // R6 continue guards strength-reduced to pointer
+    // induction esi=&m_pp2[i] with e in ECX, obj 100 vs 97).
+    CPlayerPoolShared *pool = g_pNetGame->m_8;
     if (pool) {
         do {
             // Orig loads the element pointer into EAX, tests
@@ -849,23 +850,16 @@ void __stdcall Func00463F80(int id)
             // loads (orig e in EAX, ecx=movzx id, dl=flag,
             // mov ecx,eax; R5 inline-Get && form landed e
             // in ECX, obj 95 vs orig 97).
-            if ((unsigned short)i >= 1000) {
-                continue;
+            if ((unsigned short)i < 1000 &&
+                pool->m_pp[(unsigned short)i]) {
+                CElem00463F80 *e =
+                    (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
+                if (e && (unsigned short)id < 1024 &&
+                    *(unsigned char *)((char *)e +
+                                       (unsigned short)id + 0x14dd)) {
+                    e->Helper(id);
+                }
             }
-            if (!pool->m_pp[i]) {
-                continue;
-            }
-            CElem00463F80 *e = pool->m_pp2[i];
-            if (!e) {
-                continue;
-            }
-            if ((unsigned short)id >= 1024) {
-                continue;
-            }
-            if (!e->m_flag[(unsigned short)id]) {
-                continue;
-            }
-            e->Helper(id);
         } while (++i != 1000);
     }
 }
@@ -1367,15 +1361,12 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
         if (pe) {
         CElem004640F0 *e =
             (CElem004640F0 *)((char *)this + id * 0x21);
-        // Orig addresses the word store separately:
-        // lea edi,[eax+0x7d] / imul edi,0x21 / mov [edi+ecx],dx
-        // (0x7d*0x21 = 0x101d), then the three int stores
-        // serially through EDX with ECX (this) kept live.
-        *(unsigned short *)((char *)this + (id + 0x7d) * 0x21) =
-            a2;
-        e->m_8 = a3;
-        e->m_c = a4;
-        e->m_10 = a5;
+        // R7: inline Set method (orig lea edi,[eax+0x7d] /
+        // imul edi,0x21 / mov [edi+ecx],dx word store first,
+        // then three int stores through EDX with pool in
+        // EDI and ebx=movzx a2; R6 explicit (id+0x7d)*0x21
+        // store put pool in EBX and a2 in DI, obj 136 vs 133).
+        e->Set(a2, a3, a4, a5);
         Helper00463FF0(id);
         return 1;
         }
@@ -1591,16 +1582,16 @@ int Func004707E0(void *amx, int *params)
     v.m[1] = params[4];
     v.m[2] = params[5];
     CPool004707E0 *pool = (CPool004707E0 *)g_pNetGame->m_10;
-    // R6: named bool result (orig test ecx / jne call
-    // with xor eax,eax fallthrough; R5 goto and R4
-    // ternary both gave je to a trailing return-0
-    // block, same size 92).
-    bool ok = false;
-    if (pool) {
-        ok = pool->Helper(params[1], params[2], v.m[0], v.m[1],
-                          v.m[2], params[6]) != -1;
+    // R7: early return-0 + bool comparison return (orig
+    // test ecx/jne call with xor eax,eax/add esp,0xc/ret
+    // fallthrough, then xor ecx/cmp eax,-1/setnz cl/
+    // mov eax,ecx; R6 named bool gave setne al/movzx eax,al
+    // plus a trailing movzx eax,dl block, obj 94 vs 92).
+    if (!pool) {
+        return 0;
     }
-    return ok;
+    return pool->Helper(params[1], params[2], v.m[0], v.m[1],
+                        v.m[2], params[6]) != -1;
 }
 
 // 0x004891e0
@@ -1689,9 +1680,16 @@ extern int Helper0046D680(char *buf, int size, int a, void *amx,
 char *Func0046FD00(void *amx, int *params,
                                         int idx, int *out)
 {
+    // R7: params/amx copies declared in that order before
+    // the memset (orig edx=params loaded first, push esi,
+    // esi=amx, push edi, rep stosd, ecx=[edx+eax*4];
+    // R6 plain params put params in ESI and amx in EBX,
+    // same size 83, byte mismatch at +0).
+    int *p = params;
+    void *a = amx;
     memset(g_buf0046FD00, 0, 0x1000);
-    int r = Helper0046FCA0(amx, params[idx++]);
-    *out = Helper0046D680(g_buf0046FD00, 0xfff, r, amx, params, &idx);
+    int r = Helper0046FCA0(a, p[idx++]);
+    *out = Helper0046D680(g_buf0046FD00, 0xfff, r, a, p, &idx);
     return g_buf0046FD00;
 }
 
@@ -1857,9 +1855,14 @@ int Func00471C40(void *amx, int *params)
     // R6: amx copy declared first (orig edx=amx loaded
     // before ebx=params / ecx=params[2]; R5 v-first
     // loaded params into EAX first, obj 132 vs 130).
+    // R7: v loaded between the amx and params copies
+    // (orig push ecx len slot, edx=amx, ebx=params,
+    // ecx=params[2], lea eax,[ebp+0xc]; R6 a/p/v order
+    // reused the amx slot for len with no push ecx and
+    // params via EAX, obj 129 vs orig 130).
     void *a = amx;
+    int v = params[2];
     int *p = params;
-    int v = p[2];
     Helper00403100(a, v, (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
@@ -1887,9 +1890,13 @@ int Func004774C0(void *amx, int *params)
     // R5: v before alias (see 471c40).
     // R6: amx copy declared first (see 471c40; obj 137
     // vs orig 135).
+    // R7: v loaded between the amx and params copies
+    // (orig edx=amx, ebx=params, ecx=params[1]; R6 a/p/v
+    // order loaded params into EAX and copied to EBX with
+    // amx reloaded into EAX at the tail, obj 137 vs 135).
     void *a = amx;
+    int v = params[1];
     int *p = params;
-    int v = p[1];
     Helper00403100(a, v, (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {

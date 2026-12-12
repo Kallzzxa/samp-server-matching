@@ -58,6 +58,36 @@ int Func00419E40_R20(CUnk00419E40 *p)
     return 0;
 }
 
+// Round 7: R6 born-in-register second caller changed nothing
+// (obj 51 vs orig 46, flags still pushed on the stack). Every
+// round so far defined the Helper0040E4C0 dummy AFTER its
+// caller(s), so the static convention was tailored from the
+// call sites. Real 0x0040e4c0 (sqlite3.c amalgamation, /Ob1)
+// is defined BEFORE its callers and its own body fixes the
+// convention: test ecx,1 (flags) then mov ecx,[eax+8] (p).
+// Move the faithful dummy definition (unchanged body) ahead
+// of Func0040E500 so definition-side allocation seats
+// eax=p / ecx=flags first and the caller adapts (orig push
+// esi / mov eax,edx / call, ecx untouched). Second caller
+// and both bodies otherwise unchanged.
+struct CToken0040E4C0 {
+    char _pad[8];
+    void *m_8;
+    void *m_c;
+    void *m_10;
+    void *m_14;
+};
+
+static __declspec(noinline) int Helper0040E4C0(void *p, int flags)
+{
+    CToken0040E4C0 *t = (CToken0040E4C0 *)p;
+    if (!(flags & 1))
+        return 0x30;
+    if (t->m_8 || t->m_c || t->m_14 || t->m_10)
+        return 0x1018;
+    return 0x2008;
+}
+
 // 0x0040e500 (ecx flags, edx object)
 struct CUnk0040E500 {
     char _pad[3];
@@ -129,24 +159,6 @@ extern int Helper0040E2B0(void);
 // left the convention swapped (49). Faithful body + sole
 // caller is untried: orig convention eax=p, ecx=flags untouched
 // from the fastcall caller (push esi / mov eax,edx / call).
-struct CToken0040E4C0 {
-    char _pad[8];
-    void *m_8;
-    void *m_c;
-    void *m_10;
-    void *m_14;
-};
-
-static __declspec(noinline) int Helper0040E4C0(void *p, int flags)
-{
-    CToken0040E4C0 *t = (CToken0040E4C0 *)p;
-    if (!(flags & 1))
-        return 0x30;
-    if (t->m_8 || t->m_c || t->m_14 || t->m_10)
-        return 0x1018;
-    return 0x2008;
-}
-
 static __declspec(noinline) void Helper00415610(short dummy, short dummy2,
                                                 void *p)
 {

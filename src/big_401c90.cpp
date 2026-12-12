@@ -205,6 +205,27 @@
 //    If VC normalises the store order and the suffix stays
 //    merged, size is unchanged at 5092 and the de-merge
 //    route is dead for this family.
+//  - Batch 17 round 7: the de-merge worked but OVERSHOT
+//    (5092 -> 5208 vs orig 5176, +32; +116 for tails that
+//    are 41+22 B in orig, so ~60 B of the cost is diffuse
+//    -- allocation/scheduling shift or extra epilogue
+//    copies -- and the round-6 CI log has no obj hex to
+//    localise it).  Both de-merged tails stay (orig has
+//    them duplicated); instead trim the documented
+//    volatile-alt overshoot (round 5: alt loads 55 vs orig
+//    44, ~44 B, the same magnitude as the +32 overshoot).
+//    Orig loads alt once per CHKMEM_D check and computes
+//    each CHKMEM_END address once (STOR_I 0x40204a,
+//    MOVS 0x402918/0x40294f, FILL 0x402a2d/0x402a53), but
+//    the macros mentioned volatile alt three times each,
+//    forcing three loads (plus two extra adds at the
+//    MOVS/CMPS/FILL alt-end sites).  Both macros now bind
+//    the checked value to a temp once.  Expectation:
+//    -30..-70, landing ~5140-5180; if it undershoots,
+//    volatile hea (memory-only in orig, EDX-cached in
+//    obj) is the next lever, not combined here.  Risk:
+//    the temp takes a frame slot (orig frame is 0x30)
+//    instead of a register, shifting displacements.
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memcmp)
@@ -348,17 +369,31 @@ enum OPCODE {
             RETURN_ERROR(AMX_ERR_MEMACCESS); \
     } while (0)
 
+/* Round 7: bind the checked value once.  Orig loads alt a
+ * single time per check (STOR_I 0x40204a: mov eax,[esp+0x14]
+ * then cmp eax,hea/stk/stp; same in STRB_I/MOVS/CMPS/FILL),
+ * but the macro as written mentions volatile alt three
+ * times, so VC emits three volatile loads per site (the
+ * 55-vs-44 alt-load overshoot measured in round 5). */
 #define CHKMEM_D() do { \
-        if (((alt >= hea) && (alt < stk)) || \
-            ((ucell)alt >= (ucell)amx->stp)) \
+        cell _alt = alt; \
+        if (((_alt >= hea) && (_alt < stk)) || \
+            ((ucell)_alt >= (ucell)amx->stp)) \
             RETURN_ERROR(AMX_ERR_MEMACCESS); \
     } while (0)
 
 /* End-of-range check used by MOVS/CMPS/FILL: note the strict
  * inequalities, matching the asm (jle/ja around the error). */
+/* Round 7: same bind-once for the end address.  Orig
+ * computes it once (MOVS 0x402918 lea eax,[ecx+ebx];
+ * alt end 0x40294f add eax,ecx after the single alt load)
+ * and cmps that register three times; the old macro
+ * re-read volatile alt and re-added the length per mention
+ * at the MOVS/CMPS/FILL alt-end sites. */
 #define CHKMEM_END(addr, len) do { \
-        if ((((addr) + (len) > hea) && ((addr) + (len) < stk)) || \
-            ((ucell)((addr) + (len)) > (ucell)amx->stp)) \
+        cell _end = (addr) + (len); \
+        if (((_end > hea) && (_end < stk)) || \
+            ((ucell)_end > (ucell)amx->stp)) \
             RETURN_ERROR(AMX_ERR_MEMACCESS); \
     } while (0)
 

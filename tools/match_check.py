@@ -655,6 +655,11 @@ FUNCLET_SYMBOL_ALIASES = [
     # reached through the defined-target fallback below.
     (re.compile(r"^\?\?1CStrExc19@@QAE@XZ$"),
      "?Clear@CUnk00490740@@QAEXXZ"),
+    # Batch 17 round 7: smallfuncs22 CStr22 is the TU-local std::string
+    # rename (VC7.1 layout fixed this round); its dtor body is the
+    # matched string clear at 0x00490740, same as CStr46/CStrExc19.
+    (re.compile(r"^\?\?1CStr22@@QAE@XZ$"),
+     "?Clear@CUnk00490740@@QAEXXZ"),
 ]
 
 

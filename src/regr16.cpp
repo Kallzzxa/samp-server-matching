@@ -159,14 +159,22 @@ extern __declspec(dllimport) int __stdcall Import004B2058(
 // past the GetACP call (same-size byte mismatch, only the
 // prolog interleave differs). Revert-with-twist to the matched
 // 9570277 `str = s` alias body, with a TOP-LEVEL const
-// parameter (char *const s -- not mangled, unlike R3's pointee
-// const which went MISSING as QAD): a const parameter home is
-// loaded once into its callee-saved seat (EBP) in the prolog
-// interleave (push ebx/ebp, mov ebp,[esp+0xc], push esi/edi)
-// instead of being rematerialised after the call.
+// parameter (char *const s -- mangled QAD, units row updated
+// by coordinator R6): a const parameter home is loaded once
+// into its callee-saved seat (EBP) in the prolog interleave
+// (push ebx/ebp, mov ebp,[esp+0xc], push esi/edi) instead of
+// being rematerialised after the call.
+// Round 7: R6 const+alias still same-size mismatch at +0x2
+// (obj push esi where orig has mov ebp,[esp+0xc] -- load still
+// deferred past all four pushes). New lever: `register` on
+// the str alias local in both converters, signature/mangling
+// untouched. A register-hinted local live across three calls
+// should claim its callee-saved seat (EBP) at function entry
+// in the prolog interleave, not be rematerialised from the
+// parameter slot after the GetACP call.
 void *Func004092D0(char *const s)
 {
-    char *str = s;
+    register char *str = s;
     void *buf;
     int cp;
     int len;
@@ -186,7 +194,7 @@ void *Func004092D0(char *const s)
 
 void *Func00409340(unsigned short *const s)
 {
-    unsigned short *str = s;
+    register unsigned short *str = s;
     void *buf;
     int cp;
     int len;

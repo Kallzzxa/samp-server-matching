@@ -465,15 +465,12 @@ struct CNode0040FDA0 {
 void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
 {
     while (node) {
+        // Round 7: flag store first, child load after (child
+        // declared first let the flag RMW load/or/store
+        // through CL, +5; orig is or byte ptr [esi+2],1 with
+        // the child load scheduled ahead of it).
+        node->m_b2 |= 1;
         CNode0040FDA0 *child = node->m_8;
-        // Orig is `or byte ptr [esi+2],1` (memory-or).
-        // Plain member |= and bitfield forms both loaded/
-        // or'd/stored through CL (+5 bytes) so the child
-        // load could interleave; a reference local names
-        // the memory location itself and may keep the
-        // read-modify-write as a single memory-or.
-        unsigned char &flag = node->m_b2;
-        flag |= 1;
         node->m_w20 = value;
         Walk0040FDA0(child, value);
         node = node->m_c;
@@ -796,9 +793,8 @@ struct CUnk00497120 {
     char _pad[0x105];
     CElem00497120 **m_pp;
     unsigned int m_109;
-    CElem00497120 *Get(unsigned int i)
+    CElem00497120 *Get(unsigned int i, unsigned int n)
     {
-        unsigned int n = m_109;
         if (i < n) {
             return m_pp[i];
         }
@@ -818,10 +814,14 @@ int CUnk00497120::Find(int value)
     // the loop bound leaves Get reading the member, so
     // its bound copy materialises in edi per iteration
     // and value is pushed to ebx.
+    // Round 7: second count copy passed as Get's bound (orig
+    // keeps count in both ESI loop bound and EDI Get bound,
+    // value in EBX; one copy CSE'd away, obj 5 short).
     int v = value;
     unsigned int count = m_109;
+    unsigned int count2 = m_109;
     for (unsigned int i = 0; i != count; i++) {
-        CElem00497120 *elem = Get(i);
+        CElem00497120 *elem = Get(i, count2);
         if (elem->m_9 == v) {
             return elem->m_5;
         }
@@ -924,15 +924,11 @@ struct CUnk00483460 {
 
 void CUnk00483460::Dtor()
 {
-    // Orig loads ecx=[head] before pushing head, then
-    // pushes head, left, &tmp (lea eax).  Default-init +
-    // assignment pushed head first and lea'd &tmp into
-    // ecx.  Copy-initialising tmp from the Helper result
-    // (declared after left/head) may evaluate left into
-    // ecx ahead of the pushes and reuse eax for &tmp.
+    // Round 7: head passed field-form, no head local (orig
+    // eax=m_4, ecx=[eax] loaded before push eax/push ecx;
+    // named head pushed head first, left loaded after).
     CInner00483460 *left = m_4->m_0;
-    CInner00483460 *head = m_4;
-    CIterRet00483460 tmp = Helper(left, head);
+    CIterRet00483460 tmp = Helper(left, m_4);
     operator delete(m_4);
     m_4 = 0;
     m_8 = 0;
@@ -949,15 +945,11 @@ struct CUnk00491CB0 {
 
 void CUnk00491CB0::Dtor()
 {
-    // Orig loads ecx=[head] before pushing head, then
-    // pushes head, left, &tmp (lea eax).  Default-init +
-    // assignment pushed head first and lea'd &tmp into
-    // ecx.  Copy-initialising tmp from the Helper result
-    // (declared after left/head) may evaluate left into
-    // ecx ahead of the pushes and reuse eax for &tmp.
+    // Round 7: head passed field-form, no head local (orig
+    // eax=m_4, ecx=[eax] loaded before push eax/push ecx;
+    // named head pushed head first, left loaded after).
     CInner00483460 *left = m_4->m_0;
-    CInner00483460 *head = m_4;
-    CIterRet00483460 tmp = Helper(left, head);
+    CIterRet00483460 tmp = Helper(left, m_4);
     operator delete(m_4);
     m_4 = 0;
     m_8 = 0;
@@ -1366,11 +1358,10 @@ int __fastcall Compare00408450(const unsigned char *a,
     // ecx/edx with lookups into eax/ecx.  Declaring
     // cb,ca then the two table results rb,ra in orig
     // evaluation order may pin edx/eax throughout.
-    unsigned char cb = *b;
-    unsigned char ca = *a;
-    int rb = g_table00408450[cb];
-    int ra = g_table00408450[ca];
-    return ra - rb;
+    // Round 7: single subtraction expression (orig loads
+    // cb into EDX, ca into EAX, lookups back into EDX/EAX;
+    // named locals put ca in ECX and rb in ECX).
+    return g_table00408450[*a] - g_table00408450[*b];
 }
 
 // 0x004084a0
@@ -1886,23 +1877,22 @@ int Get0041D820(int index, int *out1, int *out2, int flag)
 }
 
 // 0x00410150
-void Free00410150(register void **p)
+void Free00410150(void **p)
 {
-    // Orig keeps p in edi from entry (push edi first,
-    // sub edi,4 for p--).  Early-return, plain-local and
-    // register-local forms all loaded p into eax for the
-    // null test and lea'd edi afterwards.  A register
-    // parameter hint on p itself, used directly with no
-    // copy local, may allocate edi at entry.
-    if (p) {
-        int count = (int)p[-1];
-        p--;
+    // Round 7: char* base copy tested/used exclusively
+    // (orig push edi first, edi=p, test edi, sub edi,4;
+    // register-param form still loaded p into EAX for the
+    // null test).
+    char *base = (char *)p;
+    if (base) {
+        int count = ((int *)base)[-1];
+        base -= 4;
         for (int i = 1; i < count; i++) {
-            if (p[i]) {
-                Helper004080D0(p[i]);
+            if (((void **)base)[i]) {
+                Helper004080D0(((void **)base)[i]);
             }
         }
-        Helper004080D0(p);
+        Helper004080D0(base);
     }
 }
 

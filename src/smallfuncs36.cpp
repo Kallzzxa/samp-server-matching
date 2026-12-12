@@ -1169,10 +1169,16 @@ __declspec(naked) int Func004A8A4B(int result, void *name,
         mov ax, word ptr [esp]
         cmp ax, 0x27f
         je done4a8a4b
-        and ax, 0x20
+        _emit 0x66 // and ax,0x20 imm8 form 66 83 e0 20 (R7; mnemonic emits imm16)
+        _emit 0x83
+        _emit 0xe0
+        _emit 0x20
         je fldcw4a8a4b
         fstsw ax
-        and ax, 0x20
+        _emit 0x66
+        _emit 0x83
+        _emit 0xe0
+        _emit 0x20
         je fldcw4a8a4b
         mov eax, 8
         call Helper004A8957
@@ -1353,10 +1359,12 @@ __declspec(noinline) static void *Func004A974D(
 {
     (void)dummyEdx;
     char frameBuf[8];
-    // Round 6: flag initialized at declaration (orig mov ebx,ecx
-    // first after the SEH prolog; R5 flag=0 store let the edi/esi
-    // param loads schedule ahead of the result=est copy).
-    int flag = 0;
+    // Round 6 flag-at-declaration still scheduled the
+    // edi/esi param loads ahead of mov ebx,ecx (same size,
+    // first diff +0xd; rest of the 452 B span identical).
+    // Round 7: flag uninitialized at declaration, result
+    // assignment sequenced before flag = 0 below.
+    int flag;
     void *saved80;
     void *saved7c;
     void *frameInfo;
@@ -1367,6 +1375,7 @@ __declspec(noinline) static void *Func004A974D(
     // Round 4: result/flag stores before savedCatch load
     // (orig mov [ebp-0x20],ebx / and [ebp-0x48],0 first).
     result = est;
+    flag = 0;
     savedCatch = *(void **)((char *)pCatch - 4);
     frameInfo = Helper004A165A(frameBuf, pExcept->m_18);
     saved7c = Helper004A577D()->m_7c;

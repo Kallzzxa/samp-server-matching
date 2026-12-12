@@ -197,6 +197,12 @@ extern "C" int __crtCompareStringA(int locale, int flags,
                                    const char *src2, int len2,
                                    int cp)
 {
+    // Round 7: one declared FIRST.  R6 one-last left the
+    // allocator flipped (obj xor esi/xor edi/inc edi,
+    // esi=0/edi=1 vs orig edi=0/esi=1, 892 vs 900 both
+    // rounds).  Declaration order is the remaining
+    // steering: one first should claim esi, zero edi.
+    int one = 1;
     int result;
     int alloc1;
     int alloc2;
@@ -206,13 +212,6 @@ extern "C" int __crtCompareStringA(int locale, int flags,
     unsigned short *pw2;
     char *converted1;
     char *converted2;
-    // Round 6: int one local, reintroduced as a twist -- it
-    // flipped the allocator to esi=0 / edi=1 in rounds 2-3,
-    // but the round-4 strncnt mirror flipped literal-1 code
-    // to that same esi=0 / edi=1 (obj 33f6 33ff 47 vs orig
-    // 33ff 33f6 46, edi=0 / esi=1), so the one local now
-    // steers against the current flip.
-    int one = 1;
 
     if (g_0051C6CCCB == 0) {
         if (Import004B2148CB(0, 0, (const unsigned short *)g_004C5074CB,
@@ -381,10 +380,18 @@ struct CUnicodeStringCB {
 extern "C" int _output(CFileCB *stream, const char *format,
                        char *arglist)
 {
-    int charsout = 0;
-    int textlen = 0;
-    char *mallocbuf = 0;
-    int state = 0;
+    // Round 7: chained zero assignment below.  R6
+    // prefix[2] fixed the frame (0x254) and size (2010 =
+    // inventory; judged 2042 includes the 32 B jump table
+    // in the .text gap -- coordinator table allowance,
+    // not a code-size gap), but obj kept esi=0 (mov
+    // [ebp-x],esi / cmp eax,esi) where orig has xor eax
+    // zero stores and and dword [ebp-x],0.  The chained
+    // store value should not become a zero register.
+    int charsout;
+    int textlen;
+    char *mallocbuf;
+    int state;
     int flags;
     int width;
     int precision;
@@ -403,6 +410,8 @@ extern "C" int _output(CFileCB *stream, const char *format,
     char tmpbuf[8];
     char ch;
 
+    charsout = textlen = state = 0;
+    mallocbuf = 0;
     while ((ch = *format++) != 0 && charsout >= 0) {
         int cls;
         if (ch >= ' ' && ch <= 'x')
@@ -799,15 +808,16 @@ extern "C" int _output(CFileCB *stream, const char *format,
 // with ch in esi, edi as the zero register and ebx for the flag
 // letter; obj promoted format to edi, ch to ebx and zero to esi
 // (3425 vs 3452).  Round-4 volatile parameters (both)
-// FALSIFIED: 3512 vs 3452.  Round 5 plain parameters +
-// malloc_flag declared late: still 3425, format promoted to
-// edi, zero in esi/ebx vs orig eax zero stores.  Round 6:
-// volatile format only -- orig reads/increments format in
-// its home slot (inc [ebp+0xc], mov esi,[ebp+0xc]) while
-// arglist advances in-register/home without reload storms;
-// the round-4 blowup is blamed on volatile arglist.
-extern "C" int _input(CFileCB *stream,
-                      const char *volatile format,
+// FALSIFIED: 3512.  Round 6 volatile format only also
+// FALSIFIED: 3511 vs 3452 and frame shrank 0x1cc->0x1c8.
+// Round 7: plain parameters again, but format/arglist
+// accessed through reference aliases (fmt/argref) --
+// address-taken parameters home in their slots (orig inc
+// dword [ebp+0xc], add [ebp+0x10],4) without the volatile
+// reload storm.  No optimize("t") trial was made on this
+// file in R6 (the file stayed optimize("s")); /Os shapes
+// (pop ecx) are orig, so "s" is kept.
+extern "C" int _input(CFileCB *stream, const char *format,
                       char *arglist)
 {
     char *rangeset = 0;
@@ -838,11 +848,13 @@ extern "C" int _input(CFileCB *stream,
     char buffer[352];
     char mbchar[2];
     unsigned short widebuf;
+    const char *&fmt = format;
+    char *&argref = arglist;
 
 loop_top:
-    if (*format == 0)
+    if (*fmt == 0)
         goto done;
-    if (Helper0049F86ECB((unsigned char)*format)) {
+    if (Helper0049F86ECB((unsigned char)*fmt)) {
         charsread--;
         do {
             charsread++;
@@ -851,11 +863,11 @@ loop_top:
         if (ch != -1)
             Helper0049F97ECB(ch, stream);
         do {
-            format++;
-        } while (Helper0049F86ECB((unsigned char)*format));
+            fmt++;
+        } while (Helper0049F86ECB((unsigned char)*fmt));
         goto loop_top;
     }
-    if (*format != '%')
+    if (*fmt != '%')
         goto literal;
 
     longvalue = 0;
@@ -872,7 +884,7 @@ loop_top:
     longflag = 1;
     longlong = 0;
     for (;;) {
-        int fc = (unsigned char)*++format;
+        int fc = (unsigned char)*++fmt;
         if (Helper0049F7F5CB(fc)) {
             widthflag++;
             width = width * 10 + fc - '0';
@@ -889,15 +901,15 @@ loop_top:
             longflag++;
             break;
         case 'I':
-            if (format[1] == '6' && format[2] == '4') {
-                format += 2;
+            if (fmt[1] == '6' && fmt[2] == '4') {
+                fmt += 2;
                 longlong++;
                 llvalue = 0;
-            } else if (format[1] == '3' && format[2] == '2') {
-                format += 2;
-            } else if (format[1] == 'd' || format[1] == 'i' ||
-                       format[1] == 'o' || format[1] == 'x' ||
-                       format[1] == 'X') {
+            } else if (fmt[1] == '3' && fmt[2] == '2') {
+                fmt += 2;
+            } else if (fmt[1] == 'd' || fmt[1] == 'i' ||
+                       fmt[1] == 'o' || fmt[1] == 'x' ||
+                       fmt[1] == 'X') {
             } else {
                 doneflag++;
             }
@@ -921,17 +933,17 @@ loop_top:
             break;
     }
     if (!suppress) {
-        arglist_saved = arglist;
-        pointer = *(void **)((arglist += 4) - 4);
+        arglist_saved = argref;
+        pointer = *(void **)((argref += 4) - 4);
     }
     doneflag = 0;
     if (!charflag) {
-        if (*format == 'S' || *format == 'C')
+        if (*fmt == 'S' || *fmt == 'C')
             charflag = 1;
         else
             charflag = -1;
     }
-    comchr = *format | 0x20;
+    comchr = *fmt | 0x20;
     if (comchr == 'n') {
     } else if (comchr == 'c' || comchr == '{') {
         charsread++;
@@ -971,11 +983,11 @@ loop_top:
     case '{':
         if (charflag > 0)
             widechar = 1;
-        format++;
-        format_saved = format;
-        if (*format == '^') {
-            format++;
-            format_saved = format;
+        fmt++;
+        format_saved = fmt;
+        if (*fmt == '^') {
+            fmt++;
+            format_saved = fmt;
             negative_rangeset = -1;
         }
         if (rangeset == 0) {
@@ -987,20 +999,20 @@ loop_top:
                 malloc_flag = 1;
             }
         }
-        format = format_saved;
+        fmt = format_saved;
         memset(rangeset, 0, 32);
-        if (*format == ']') {
+        if (*fmt == ']') {
             lastchar = ']';
-            format++;
+            fmt++;
             rangeset[0xb] |= 0x20;
         }
         for (;;) {
-            char fc = *format;
+            char fc = *fmt;
             if (fc == ']')
                 break;
-            format++;
-            if (fc == '-' && lastchar != 0 && *format != ']') {
-                unsigned char hi = (unsigned char)*format++;
+            fmt++;
+            if (fc == '-' && lastchar != 0 && *fmt != ']') {
+                unsigned char hi = (unsigned char)*fmt++;
                 unsigned char lo = (unsigned char)lastchar;
                 int i;
                 if (lo > hi) {
@@ -1021,7 +1033,7 @@ loop_top:
                     (char)(1 << (fc & 7));
             }
         }
-        if (*format == 0)
+        if (*fmt == 0)
             goto done;
         goto string_read;
     case 'e':
@@ -1112,10 +1124,10 @@ loop_top:
         longflag = 1;
         goto sign_digits;
     default:
-        if ((unsigned char)*format == ch) {
+        if ((unsigned char)*fmt == ch) {
             assigned--;
             if (!suppress)
-                arglist = arglist_saved;
+                argref = arglist_saved;
             goto next_conversion;
         }
         goto match_fail;
@@ -1337,16 +1349,16 @@ literal: {
     charsread++;
     ch = incCB(stream);
     first_ch = ch;
-    if ((unsigned char)*format == ch) {
-        format++;
+    if ((unsigned char)*fmt == ch) {
+        fmt++;
         if (((unsigned char *)g_004EC850CB)[(unsigned char)ch * 2 +
                                             1] &
             0x80) {
             int second_ch;
             charsread++;
             second_ch = incCB(stream);
-            if ((unsigned char)*format == second_ch) {
-                format++;
+            if ((unsigned char)*fmt == second_ch) {
+                fmt++;
                 charsread--;
                 goto check_eof;
             }
@@ -1362,11 +1374,11 @@ literal: {
 
 next_conversion:
     assigned++;
-    format++;
+    fmt++;
 check_eof:
     if (ch != -1)
         goto loop_top;
-    if (format[0] == '%' && format[1] == 'n')
+    if (fmt[0] == '%' && fmt[1] == 'n')
         goto loop_top;
     goto done;
 match_fail:

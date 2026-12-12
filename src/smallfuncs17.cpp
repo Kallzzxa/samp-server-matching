@@ -27,8 +27,9 @@ static unsigned char Helper00415810(void *a, unsigned char b);
 static int Helper00419710(int a8, int b); // EBX=a8, b on stack
 extern int Helper00443A410(void);
 static void Helper00414E70(int a, int b, int c, ...); // eax/ecx/edx, d stack
+static void Helper00414E70B(int a, int b, int c, ...); // clone for 41cd60
 static int Helper0040DE90(int a, int b, void *func, int zero); // EBX=a, rest stack
-static int Helper004127C0(void *a, int n); // sqlite3Realloc: EBX=p, n on stack
+static int Helper004127C0(void *a, int n, ...); // sqlite3Realloc: EBX=p, n stack
 extern void Helper00408130(void *a, void *b);
 extern void Helper0040FCE0(void *a, void *b);
 extern void *__fastcall Helper00412930(int size);
@@ -115,10 +116,12 @@ static __declspec(noinline) void Func0041CD60(void *pParse)
 {
     void *v = Helper0041C720(pParse);
     if (v) {
-        // sqlite3VdbeAddOp2(v, OP_Vacuum=0x78, 0, 0). R6: literal
-        // zeros (R5 p1/p2 locals gave mov edx,0x78 first; orig
-        // xor eax / xor ecx / mov edx,0x78).
-        Helper00414E70(0, 0, 0x78, v);
+        // sqlite3VdbeAddOp2(v, OP_Vacuum=0x78, 0, 0). R7: clone
+        // dummy whose body first-uses a,b before c (literal
+        // zeros and p1/p2 locals both scheduled mov edx,0x78
+        // first; orig xor eax / xor ecx / mov edx,0x78 last).
+        // Clone avoids cascade to matched 415bd0 (edx last).
+        Helper00414E70B(0, 0, 0x78, v);
     }
 }
 
@@ -256,18 +259,24 @@ int Func00412450(CUnk00412450 *node, int flag)
     n = node;
     Helper00407D30(n);
     {
-        // R6: flag tested directly (R5 makeDefault copy put it in
-        // ecx; orig mov eax,[flag] / test / mov eax,[head]) and
-        // the else-branch global store first (orig push lock /
-        // mov [n+0xc],eax / mov [g],esi scheduling).
-        CUnk00412450 *head = g_004ED468;
-        if (!flag && head) {
+        // R7: head loaded inside the condition after the flag
+        // test (R6 head-first put flag in ecx: obj mov ecx,
+        // [flag]/test ecx; orig mov eax,[flag]/test eax/mov
+        // eax,[g]/jnz/test eax) and the unlock+return duplicated
+        // per arm like the orig twin epilogues, so push edi
+        // schedules before the else stores (orig push edi /
+        // mov [esi+0xc],eax / mov [g],esi; R5/R6 store orders
+        // both put a store before the push).
+        CUnk00412450 *head;
+        if (!flag && (head = g_004ED468) != 0) {
             n->m_c = head->m_c;
             head->m_c = n;
-        } else {
-            g_004ED468 = n;
-            n->m_c = head;
+            Helper00407E90(lock);
+            return 0;
         }
+        head = g_004ED468;
+        n->m_c = head;
+        g_004ED468 = n;
     }
     Helper00407E90(lock);
     return 0;
@@ -642,18 +651,20 @@ int Func00419210(CUnk00419210 *s)
     if (pPager->m_5 != 2) {
         rc = Helper004191D0(pPager);
         if (rc == 0) {
-            // R6: offset mutated in place (orig add edi,4 /
-            // adc ebx,eax on the lo/hi pair; R5 offset+4
-            // recomputation duplicated the lo in edx) and
-            // s->m_0 loaded at each call (no pData local grabbing
-            // ecx for the OsWrite buf push; orig push eax).
+            // R7: pData local captured before write32bits (R6
+            // reload shrank obj to 117 vs orig=125; orig spills
+            // s->m_0 to the arg slot: mov eax,[ebp] / mov
+            // [esp+0x18],eax / later mov eax,[esp+0x14] / push
+            // eax = +8 over a reload). Offset still mutated in
+            // place (orig add edi,4 / adc ebx,eax).
+            void *pData = s->m_0;
             unsigned __int64 offset =
                 (unsigned int)(pPager->m_30 * (4 + pPager->m_84));
             rc = Helper0040B0A0((int)s->m_c, pPager->m_40,
                                  (int)offset, (int)(offset >> 32));
             if (rc == 0) {
                 offset += 4;
-                rc = Helper00407AF0(pPager->m_40, s->m_0,
+                rc = Helper00407AF0(pPager->m_40, pData,
                                      pPager->m_84, (int)offset,
                                      (int)(offset >> 32));
             }
@@ -687,7 +698,10 @@ struct CUnk004170E0 {
 __int64 Func004170E0(int a, void *b)
 {
     CUnk004170E0 *s = (CUnk004170E0 *)b;
-    __int64 mask = 0;
+    // R7: mask uninitialized (assigned from the first recursive
+    // call on every path that uses it; orig edi/ebx take
+    // eax/edx directly, no zeroing; obj=131 vs orig=129).
+    __int64 mask;
     if (s == 0)
         return 0;
     if (s->m_0 == 0x98) {
@@ -721,11 +735,13 @@ CUnk004123C0 *Func004123C0(char *name)
         return 0;
     lock = Helper00407E10(2);
     Helper00407E50(lock);
-    // R6: while-condition form (R5 head local + for loop loaded
-    // the head straight into edi; orig mov eax,[g] / test eax /
-    // mov edi,eax, i.e. the head value tested before it homes
-    // to the loop register).
-    node = (CUnk004123C0 *)g_004ED468;
+    // R7: head routed through a void* local (R6 direct assign
+    // loaded straight into edi: obj mov edi,[g]; orig mov
+    // eax,[g] / add esp,8 / test eax / mov edi,eax).
+    {
+        void *head = g_004ED468;
+        node = (CUnk004123C0 *)head;
+    }
     while (node && name && strcmp(name, node->m_10) != 0)
         node = node->m_c;
     Helper00407E90(lock);
@@ -832,11 +848,10 @@ struct CRes0041D1B0 {
 
 int Func0041D1B0(void *a, CNode0041D1B0 *node)
 {
-    // R6: R3 declaration order restored (db first, zErr=0 up
-    // front, rc last; R3 obj=177 vs R5 obj=196 / orig=178) with
-    // the twist in the Helper00409170/Helper00418B00 dummies
-    // below, not here. No pParse copies (R5 copies reloaded a
-    // from the stack in both ErrorMsg branches).
+    // R7: R3 declaration order and R3 dummy shapes (R3
+    // obj=177 vs orig=178; R5 obj=196, R6 dummy twists
+    // obj=190). No pParse copies (R5 copies reloaded a from
+    // the stack in both ErrorMsg branches).
     void *db = *(void **)a;
     const char *zMod;
     CRes0041D1B0 *pMod;
@@ -899,26 +914,27 @@ void Func0041B890(CUnk0041B890 *p)
     CVec0041B890 temp2;
     CVec0041B890 temp1;
     CNode0041B890 *pElem;
-    CUnk0041B890 *s = p;
-    temp1 = s->m_4;
-    temp2 = s->m_24;
-    Helper00408FE0(&s->m_24);
-    Helper00408FF0((char *)s + 0x14);
+    // R7: reference alias instead of the s=p copy local
+    // (obj=202 vs orig=198; orig ebp=p throughout with the
+    // in-place and byte ptr [ebp+0x4a],0xfe).
+    CUnk0041B890 &s = *p;
+    temp1 = s.m_4;
+    temp2 = s.m_24;
+    Helper00408FE0(&s.m_24);
+    Helper00408FF0((char *)&s + 0x14);
     for (pElem = temp2.m_8; pElem; pElem = pElem->m_0) {
         Helper00416C30(0, pElem->m_8);
     }
     Helper00408FF0(&temp2);
-    Helper00408FE0(&s->m_4);
+    Helper00408FE0(&s.m_4);
     for (pElem = temp1.m_8; pElem; pElem = pElem->m_0) {
         void *pTab = pElem->m_8;
         Func0041ACA0((CUnk0041ACA0 *)pTab);
     }
     Helper00408FF0(&temp1);
-    Helper00408FF0((char *)s + 0x34);
-    // R6: s-> form (R5 p-> gave mov al / and al / store; orig
-    // and byte ptr [ebp+0x4a],0xfe in place).
-    s->m_4a &= 0xfe;
-    s->m_44 = 0;
+    Helper00408FF0((char *)&s + 0x34);
+    s.m_4a &= 0xfe;
+    s.m_44 = 0;
 }
 
 extern int __fastcall Helper004080B0(void *a, void *b);
@@ -972,7 +988,12 @@ int Func00416FC0(CUnk00416FC0 *s, int val, int flag)
         s->m_18 = (int)((unsigned int)Helper004080B0(db, s->m_1c) /
                         sizeof(CElem00416FC0));
     }
-    pTerm = &s->m_1c[idx = s->m_14++];
+    // R7: idx load/increment split (obj=200 vs orig=201; orig
+    // mov eax,[ebp+0x14] / lea edx,[eax+eax*4] / lea ecx,
+    // [ecx+edx*8] / lea edx,[eax+1] / mov [ebp+0x14],edx).
+    idx = s->m_14;
+    s->m_14 = idx + 1;
+    pTerm = &s->m_1c[idx];
     pTerm->m_0 = val;
     pTerm->m_14 = s;
     pTerm->m_12 = (unsigned char)flag;
@@ -1136,15 +1157,23 @@ CUnk00415950 *Func00415950(void *a, void *b, void *c)
         return 0;
     }
     pOldItem = src->m_c;
-    for (i = 0; i < src->m_0; i++, pItem++, pOldItem++) {
-        void *pOldExpr = pOldItem->m_0;
-        pItem->m_0 = Helper00420310(db, pOldExpr, c);
-        pItem->m_4 = Helper00412A70(db, pOldItem->m_4);
-        pItem->m_8 = Helper00412A70(db, pOldItem->m_8);
-        pItem->m_c = pOldItem->m_c;
-        pItem->m_d = 0;
-        pItem->m_e = pOldItem->m_e;
-        pItem->m_10 = pOldItem->m_10;
+    // R7: i address-taken so it homes in a stack slot and the
+    // bound reloads src through the b arg slot (R6 db-first
+    // shrank obj to 224 vs orig=236; orig mov [esp+0x10],0 /
+    // mov edx,[esp+0x34] / mov ecx,[edx] / mov [esp+0x10],eax).
+    {
+        int *pi = &i;
+        for (*pi = 0; *pi < ((CUnk00415950 *)b)->m_0;
+             (*pi)++, pItem++, pOldItem++) {
+            void *pOldExpr = pOldItem->m_0;
+            pItem->m_0 = Helper00420310(db, pOldExpr, c);
+            pItem->m_4 = Helper00412A70(db, pOldItem->m_4);
+            pItem->m_8 = Helper00412A70(db, pOldItem->m_8);
+            pItem->m_c = pOldItem->m_c;
+            pItem->m_d = 0;
+            pItem->m_e = pOldItem->m_e;
+            pItem->m_10 = pOldItem->m_10;
+        }
     }
     return dst;
 }
@@ -1217,11 +1246,10 @@ int Func00415FE0(CUnk00415FE0 *a, CUnk00415FE0 *b)
     if (a->m_18 != b->m_18 || a->m_1c != b->m_1c)
         return 2;
     {
-    // R6: zero-int/ushort-store flags (R5 unsigned int init gave
-    // movzx edi; orig xor edi,edi / mov di,[ebp+2]) and ushort
-    // casts on the 0x100 compares (orig cmp ax,dx / test ax,ax).
-    int flags = 0;
-    *(unsigned short *)&flags = a->m_2;
+    // R7: plain unsigned short flags (R6 zero-int/ushort-store
+    // homed flags on the stack: obj=297; R5 unsigned int
+    // obj=278 vs orig=282 xor edi,edi / mov di,[ebp+2]).
+    unsigned short flags = a->m_2;
     if (flags & 0x400) {
         if ((b->m_2 & 0x400) == 0 || a->m_4 != b->m_4) {
             return 2;
@@ -1353,6 +1381,14 @@ static __declspec(noinline) void Helper00414E70(int a, int b, int c, ...)
 {
     Helper00414DD0(c, b, a, 0, 0);
 }
+// Clone for 41cd60 only: a and b first-used (copied) before c,
+// so the call-site setup order is eax, ecx, edx.
+static __declspec(noinline) void Helper00414E70B(int a, int b, int c, ...)
+{
+    int x = a;
+    int y = b;
+    Helper00414DD0(c, y, x, 0, 0);
+}
 // Real 0x004081c0 stores: EAX=buf, ECX=a, EDX=b, c on stack.
 static __declspec(noinline) void Helper004081C0(void *buf, void *a, int c,
                                                 int b)
@@ -1464,30 +1500,18 @@ static __declspec(noinline) int Helper004103B0(void *pTab, void *db)
 static __declspec(noinline) void *Helper00409170(int nKey, void *zKey,
                                                   void *pH)
 {
-    // R6: manual byte compare instead of memcmp (R5 memcmp call
-    // homed zKey/nKey on the stack and gave eax=pH / ebx=nKey at
-    // 41d1b0; orig eax=nKey, edi=zKey, esi=pH). nKey is consumed
-    // by the hash loop first, zKey/pH are dereferenced in the
-    // bucket walk after it.
+    // R7: R3 shape restored (obj=177 vs orig=178 then; R6
+    // manual-compare + va_start ErrorMsg twists gave obj=190).
     char *elem;
-    unsigned int h = 0;
+    int h = 0;
     const unsigned char *z = (const unsigned char *)zKey;
-    int i;
-    for (i = 0; i < nKey; i++)
-        h = h * 0x21 + z[i];
-    if (((void **)pH)[2])
-        h %= ((unsigned int *)pH)[1];
-    elem = ((char ***)pH)[2][h];
+    while (nKey-- > 0)
+        h = h * 0x21 + *z++;
+    elem = (char *)((void **)pH)[3];
     while (elem) {
-        if (*(int *)(elem + 4) == i) {
-            const unsigned char *q =
-                (const unsigned char *)*(void **)(elem + 0xc);
-            int j;
-            for (j = 0; j < i && q[j] == z[j]; j++) {
-            }
-            if (j == i)
-                return *(void **)(elem + 8);
-        }
+        if (*(int *)(elem + 4) == h &&
+            memcmp(*(void **)(elem + 0xc), zKey, h) == 0)
+            return *(void **)(elem + 8);
         elem = *(char **)elem;
     }
     return 0;
@@ -1498,20 +1522,11 @@ static __declspec(noinline) void Helper00418B00(void *pParse,
                                                  const char *fmt,
                                                  void *arg, ...)
 {
-    // R6: va_start homes fmt/arg on the stack (R5 address-taken
-    // fmt/arg also homed pParse itself: esi reload in both
-    // 41d1b0 branches; orig edi=pParse, fmt/arg pushed).
-    // pParse is copied, dereferenced and written after the call.
-    va_list ap;
-    void *p = pParse;
-    va_start(ap, arg);
-    if (((int *)p)[1] == 0)
-        Helper00408130(*(void **)p, (void *)fmt);
-    ((int *)p)[1]++;
-    if (arg)
-        Helper00407E90((void *)ap);
-    va_end(ap);
-    ((int *)p)[2] = (int)arg;
+    // R7: R3 shape restored (see Helper00409170 above).
+    if (((int *)pParse)[1] == 0)
+        Helper00408130(*(void **)pParse, arg);
+    ((int *)pParse)[1]++;
+    ((int *)pParse)[2] = (int)fmt;
 }
 static __declspec(noinline) void * Helper00409AB0(int a)
 {
@@ -1525,6 +1540,11 @@ extern int Helper004196B0(int a);
 // VdbeMemStringify(pVal, enc)).
 static __declspec(noinline) int Helper0041FE60(int a, unsigned char flag)
 {
+    // R7: enc passed on to the stringify helpers (R6 tested it
+    // only: dummy preserved ebx, so 41ffb0/41ffc0 tail-jumped,
+    // obj=11 vs orig=14 push ebx/mov bl/call/pop ebx). Passing
+    // bl onward makes this dummy clobber ebx like the real
+    // ValueText (FEF0 precedent: wrapper saves ebx+esi).
     // R6: every pVal field captured before any call and pVal
     // never touched again, enc never passed to a sub-helper
     // (only re-tested after the calls). R5 still passed p/enc
@@ -1547,12 +1567,12 @@ static __declspec(noinline) int Helper0041FE60(int a, unsigned char flag)
     if (w & 0x4000)
         Helper00407E50((void *)z); // expandBlob
     if (b1c & 2) {
-        Helper0041FE60Stringify((void *)z, 0);
+        Helper0041FE60Stringify((void *)z, flag);
         if ((flag & 8) != 0 && Helper004196B0(z) != 0)
             return 0;
         Helper00407E90((void *)z); // sqlite3VdbeMemNulTerminate
     } else {
-        Helper0041FC10((void *)z, 0); // sqlite3VdbeMemStringify
+        Helper0041FC10((void *)z, flag); // sqlite3VdbeMemStringify
     }
     if (b1f == (flag & ~8))
         return z;
@@ -1624,22 +1644,22 @@ static __declspec(noinline) int Helper0040DE90(int a, int b, void *func, int zer
 }
 // Real 0x004127c0 sqlite3Realloc(void *p, int n): EBX=p (freed /
 // returned, live across the alloc calls), n on the stack.
-static __declspec(noinline) int Helper004127C0(void *a, int n)
+static __declspec(noinline) int Helper004127C0(void *a, int n, ...)
 {
-    // R6: a parameter used directly (no p copy) live across the
-    // alloc/free calls, n address-taken for its stack home.
-    // R5 p copy + address-taken n homed both on the stack and
-    // 4128e0 tail-jumped (obj=17); orig ebx=p, n pushed,
-    // add esp,4. R4 plain shape gave eax=n / p stack (obj=30).
-    int *pn = &n;
+    // R7: variadic tail homes n on the stack (R6 address-taken
+    // n poisoned the whole convention: 4128e0 still tail-jumped
+    // obj=17 vs orig=32 ebx=p / push n). a itself is written
+    // through after the alloc call, like the 40e580/408ff0
+    // ebx-arg dummies, so a takes a callee-saved register.
     int nOld;
     void *pNew;
     if (a == 0)
-        return (int)Helper00407E10(*pn);
+        return (int)Helper00407E10(n);
     nOld = ((int *)a)[-1];
-    pNew = Helper00407E10(*pn);
+    pNew = Helper00407E10(n);
     if (pNew) {
-        memcpy(pNew, a, nOld < *pn ? nOld : *pn);
+        memcpy(pNew, a, nOld < n ? nOld : n);
+        ((int *)a)[-1] = nOld;
         Helper00407E90(a);
     }
     return (int)pNew;
@@ -1650,15 +1670,15 @@ static __declspec(noinline) int Helper004127C0(void *a, int n)
 static __declspec(noinline) void Helper0041DB50(void *pz, void *db,
                                                  const char *fmt, ...)
 {
-    // R6: no pz2/db2 copies. db is consumed by the first call
-    // only (eax=db), pz itself is dereferenced/stored after the
-    // calls (edi=pz), va_start homes fmt. R5 copies kept db
-    // live across both calls: esi=db at 41ff10 (orig eax=db
-    // loaded from [ecx], edi=pz, fmt pushed, no esi push).
+    // R7: db consumed by the very first call, before va_start
+    // (R6 va_start-first still gave obj=90 vs orig=88, i.e. an
+    // extra push/pop esi for db; orig eax=db from [ecx]).
+    // pz itself is dereferenced/stored after the calls
+    // (edi=pz), va_start homes fmt.
     va_list ap;
     int local;
-    va_start(ap, fmt);
     Helper00408130(db, (void *)fmt);
+    va_start(ap, fmt);
     Helper00408130((void *)ap, &local);
     va_end(ap);
     Helper00408130(0, *(void **)pz);
@@ -1829,14 +1849,15 @@ static __declspec(noinline) int Helper00414B80(int size, int preserve,
 static __declspec(noinline) void *Helper004129A0(void *db, void *sub,
                                                    int size, ...)
 {
-    // R6: db2/sub2 copies live across the alloc call grab the
-    // first register slots so size falls to edx (R5 address-
-    // taken db/sub alone gave lea ecx,[ebx*8+0x10] at 415510,
-    // the sole diff; orig lea edx,[ebx*8+0x10], db/sub pushed).
+    // R7: db/sub dereferenced into short-lived tags before
+    // size is first used, so the early locals take eax/ecx and
+    // size falls to edx (R6 db2/sub2 live across the alloc took
+    // callee-saved regs: obj still lea ecx,[ebx*8+0x10], the
+    // sole diff at +0x27; orig lea edx,[ebx*8+0x10]).
     void **pdb = &db;
     void **psub = &sub;
-    void *db2 = db;
-    void *sub2 = sub;
+    int dbTag = ((int *)*pdb)[0];
+    int subTag = *psub ? ((int *)*psub)[0] : 0;
     void *pNew = 0;
     if (size <= 0)
         return *psub;
@@ -1845,10 +1866,10 @@ static __declspec(noinline) void *Helper004129A0(void *db, void *sub,
         if (pNew && *psub) {
             memcpy(pNew, *psub,
                    *(unsigned short *)((char *)*pdb + 0xe8));
-            Helper00408130(db2, sub2);
+            Helper00408130(*pdb, *psub);
         }
     }
-    if (db2 == sub2)
+    if (dbTag == subTag)
         return pNew;
     return pNew;
 }

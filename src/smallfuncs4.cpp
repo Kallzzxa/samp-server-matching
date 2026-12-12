@@ -123,76 +123,72 @@ extern int g_last0049E360;
 // 0x0049e2a0
 int Throttle0049E2A0()
 {
-    // Orig loads ECX=[g_pNet] between test eax,eax and the
-    // jz (speculative).  Plain locals sink the load below
-    // the jz; comma-sequencing the pNet assignment into
-    // the condition's first operand makes it sequenced
-    // before the branch, so it cannot sink, while the
-    // scheduler may still place it after the test.
-    int last = g_last0049E2A0;
-    CNet0049E2A0 *pNet;
-    if ((pNet = g_pNet004FC438, last) &&
-        pNet->GetTick() - g_last0049E2A0 < 1) {
+    // Round 7: register pNet used for BOTH GetTick calls,
+    // no last local (comma-sequenced load still sank below
+    // the jz in R6, size 56/56).  Orig: test eax / mov ecx,
+    // [g_pNet] / jz tail-call (ecx reused), reload ecx only
+    // after the first call.  A register-allocated pNet live
+    // into both branches should hoist the load above the
+    // jz and force the post-call reload from the global.
+    register CNet0049E2A0 *pNet = g_pNet004FC438;
+    if (g_last0049E2A0 && pNet->GetTick() - g_last0049E2A0 < 1) {
         return 1;
     }
-    g_last0049E2A0 = g_pNet004FC438->GetTick();
+    g_last0049E2A0 = pNet->GetTick();
     return 0;
 }
 
 // 0x0049e2e0
 int Throttle0049E2E0()
 {
-    // Orig loads ECX=[g_pNet] between test eax,eax and the
-    // jz (speculative).  Plain locals sink the load below
-    // the jz; comma-sequencing the pNet assignment into
-    // the condition's first operand makes it sequenced
-    // before the branch, so it cannot sink, while the
-    // scheduler may still place it after the test.
-    int last = g_last0049E2E0;
-    CNet0049E2A0 *pNet;
-    if ((pNet = g_pNet004FC438, last) &&
-        pNet->GetTick() - g_last0049E2E0 < 2) {
+    // Round 7: register pNet used for BOTH GetTick calls,
+    // no last local (comma-sequenced load still sank below
+    // the jz in R6, size 56/56).  Orig: test eax / mov ecx,
+    // [g_pNet] / jz tail-call (ecx reused), reload ecx only
+    // after the first call.  A register-allocated pNet live
+    // into both branches should hoist the load above the
+    // jz and force the post-call reload from the global.
+    register CNet0049E2A0 *pNet = g_pNet004FC438;
+    if (g_last0049E2E0 && pNet->GetTick() - g_last0049E2E0 < 2) {
         return 1;
     }
-    g_last0049E2E0 = g_pNet004FC438->GetTick();
+    g_last0049E2E0 = pNet->GetTick();
     return 0;
 }
 
 // 0x0049e320
 int Throttle0049E320()
 {
-    // Orig loads ECX=[g_pNet] between test eax,eax and the
-    // jz (speculative).  Plain locals sink the load below
-    // the jz; comma-sequencing the pNet assignment into
-    // the condition's first operand makes it sequenced
-    // before the branch, so it cannot sink, while the
-    // scheduler may still place it after the test.
-    int last = g_last0049E320;
-    CNet0049E2A0 *pNet;
-    if ((pNet = g_pNet004FC438, last) &&
-        pNet->GetTick() - g_last0049E320 < 25) {
+    // Round 7: register pNet used for BOTH GetTick calls,
+    // no last local (comma-sequenced load still sank below
+    // the jz in R6, size 56/56).  Orig: test eax / mov ecx,
+    // [g_pNet] / jz tail-call (ecx reused), reload ecx only
+    // after the first call.  A register-allocated pNet live
+    // into both branches should hoist the load above the
+    // jz and force the post-call reload from the global.
+    register CNet0049E2A0 *pNet = g_pNet004FC438;
+    if (g_last0049E320 && pNet->GetTick() - g_last0049E320 < 25) {
         return 1;
     }
-    g_last0049E320 = g_pNet004FC438->GetTick();
+    g_last0049E320 = pNet->GetTick();
     return 0;
 }
 
 // 0x0049e360
 int Throttle0049E360()
 {
-    // Orig loads ECX=[g_pNet] between test eax,eax and the
-    // jz (speculative).  Plain locals sink the load below
-    // the jz; comma-sequencing the pNet assignment into
-    // the condition's first operand makes it sequenced
-    // before the branch, so it cannot sink, while the
-    // scheduler may still place it after the test.
-    int last = g_last0049E360;
-    CNet0049E2A0 *pNet;
-    if ((pNet = g_pNet004FC438, last) &&
-        pNet->GetTick() - g_last0049E360 < 25) {
+    // Round 7: register pNet used for BOTH GetTick calls,
+    // no last local (comma-sequenced load still sank below
+    // the jz in R6, size 56/56).  Orig: test eax / mov ecx,
+    // [g_pNet] / jz tail-call (ecx reused), reload ecx only
+    // after the first call.  A register-allocated pNet live
+    // into both branches should hoist the load above the
+    // jz and force the post-call reload from the global.
+    register CNet0049E2A0 *pNet = g_pNet004FC438;
+    if (g_last0049E360 && pNet->GetTick() - g_last0049E360 < 25) {
         return 1;
     }
-    g_last0049E360 = g_pNet004FC438->GetTick();
+    g_last0049E360 = pNet->GetTick();
     return 0;
 }
 
@@ -413,18 +409,24 @@ struct CUnk00489740 {
 
 unsigned char CUnk00489740::IsKind()
 {
-    // Orig: first cmp jnz skips an inline mov al,1/ret;
-    // the other three cmps jump BACK to it, then the
-    // 0x1c1 setz tail.  If/goto forms merged the return-1
-    // block at the end; an inverted ternary makes the
-    // first arm the fallthrough value block and the rest
-    // the jnz target, with the inner 1-arm jumping back.
-    return m_82 != 0x21a
-               ? (m_82 == 0x23a || m_82 == 0x219 ||
-                          m_82 == 0x239
-                      ? 1
-                      : m_82 == 0x1c1)
-               : 1;
+    // Round 7: else-if chain (R6 inverted ternary obj
+    // 56 vs orig 46).  Orig: cmp 0x21a / jnz / mov al,1 /
+    // ret inline, cmp 0x23a/0x219/0x239 je BACK to it,
+    // cmp 0x1c1 setz tail.  Nested else blocks may keep
+    // the first return-1 block as the fallthrough instead
+    // of merging it at the end (sequential ifs, goto and
+    // ternary forms all moved/merged it).
+    if (m_82 == 0x21a) {
+        return 1;
+    } else if (m_82 == 0x23a) {
+        return 1;
+    } else if (m_82 == 0x219) {
+        return 1;
+    } else if (m_82 == 0x239) {
+        return 1;
+    } else {
+        return m_82 == 0x1c1;
+    }
 }
 
 // 0x00489ae0
@@ -744,45 +746,38 @@ void Fill00469990(int *dst, int *end, int *src)
 struct CUnk0040BA20 {
     char _pad[0x58];
     volatile long long m_value;
-    static long long __fastcall SetValue(CUnk0040BA20 *self,
-                                         int dummy,
-                                         long long value, ...);
+    long long SetValue(long long value, ...);
 };
 
-// Orig: this in ECX, __int64 value on the stack, plain ret.
-// __fastcall alone gives ret 8 (+2); a variadic tail makes it
-// caller-cleanup (plain ret) while ECX/EDX stay register args.
-// R2-R5 free-function form was MISSING SYM every round despite
-// external linkage + noinline + an in-TU anchor caller: an
-// externally-linked definition is always emitted, so the
-// expected free-function mangling must not be what VC7.1
-// produces for variadic __fastcall (likely converted to
-// __cdecl YA... or a different ellipsis encoding).  Reshape
-// to a static member (out-of-line definition, definitely
-// emitted) and take its address in an extern data anchor.
-// Coordinator: units.csv mangling must become
-// ?SetValue@CUnk0040BA20@@SI_JPAU1@H_JZZ ; if still missing,
-// dump smallfuncs4 obj symbols (candidates: SA_JPAU1@H_JZZ
-// cdecl conversion, or YI_JPAUCUnk0040BA20@@H_JZ single-Z).
-__declspec(noinline) long long __fastcall
-CUnk0040BA20::SetValue(CUnk0040BA20 *self, int dummy,
-                       long long value, ...)
+// Round 7: variadic MEMBER function.  R6 static variadic
+// __fastcall emitted as __cdecl SA mangling (obj 48 vs
+// orig 33: self/dummy/value all on the stack).  Orig has
+// this in ECX, __int64 value at [esp+4]/[esp+8], plain
+// ret -- that is thiscall + ellipsis (caller cleanup),
+// i.e. a non-static member with a variadic tail.  The
+// >= -1 test is cmp high,-1 / jl skip / jg store /
+// cmp low,-1 / jb skip, stores to [ecx+0x58]/[ecx+0x5c],
+// volatile reload into eax/edx for the return.
+// COORDINATOR: units.csv mangling must change from
+// ?SetValue@CUnk0040BA20@@SA_JPAU1@H_JZZ to
+// ?SetValue@CUnk0040BA20@@QAE_J_JZZ .
+__declspec(noinline) long long
+CUnk0040BA20::SetValue(long long value, ...)
 {
     if (value >= -1) {
-        self->m_value = value;
+        m_value = value;
     }
-    return self->m_value;
+    return m_value;
 }
 
 long long Anchor0040BA20(CUnk0040BA20 *self, long long value)
 {
-    return CUnk0040BA20::SetValue(self, 0, value);
+    return self->SetValue(value);
 }
 
-// Address-taken in extern data: forces emission even if the
-// anchor call above is inlined away.
-extern void *g_anchor0040BA20;
-void *g_anchor0040BA20 = (void *)&CUnk0040BA20::SetValue;
+// No address anchor: cast of a member-function pointer to
+// void* is a VC7.1 compile risk; noinline + the anchor
+// caller above force the out-of-line emission.
 
 // 0x0046fdc0
 struct CUnk0046FDC0 {
@@ -886,21 +881,24 @@ struct CUnk00493310 {
 
 void CUnk00493310::Clear()
 {
-    // Orig: this in EAX, count ESI=4096 countdown, zero in
-    // ECX, cursor EDX=&m_b[i], stores [edx-0x4000]/[edx],
-    // final m_1c000 store from ECX.  Scalar zero stores
-    // (separate, chained, named local) all became imm
-    // stores with count in EDX.  Assigning a 4-byte struct
-    // value copies through a register: the zero should
-    // materialise in ECX once, pushing this to EAX and the
-    // countdown to ESI, as in orig.
-    CVal00493310 zero;
-    zero.m_0 = 0;
-    for (int i = 0; i < 4096; i++) {
-        m_a[i] = zero;
-        m_b[i] = zero;
+    // Round 7: two cursors, q=&m_b declared first (R6
+    // struct-value zero obj 49 vs orig 38).  Orig: this in
+    // EAX, push esi, lea edx,[eax+0x18000], esi=0x1000,
+    // xor ecx,ecx, loop stores [edx-0x4000]/[edx] from ECX,
+    // add edx,4, dec esi, final [eax+0x1c000]=ecx.  With
+    // p=&m_a[i] and q=&m_b[i] both live, strength
+    // reduction should collapse p to q-0x4000 keeping q in
+    // EDX, the countdown in ESI and a register zero in
+    // ECX (scalar imm stores took EDX for the count).
+    CVal00493310 *q = m_b;
+    CVal00493310 *p = m_a;
+    for (int i = 4096; i > 0; i--) {
+        p->m_0 = 0;
+        q->m_0 = 0;
+        p++;
+        q++;
     }
-    m_1c000 = zero.m_0;
+    m_1c000 = 0;
 }
 
 // 0x0040a3d0

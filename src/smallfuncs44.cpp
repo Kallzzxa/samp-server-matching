@@ -406,11 +406,13 @@ void Func00497EF0(CRpc44A *arg)
     CId44A sender = arg->m_8;
     CBit44A bsIn(arg->m_0, (length / 8) + 1, 0);
     CBit44A bsOut;
-    // Batch 17 R6: R5 per-branch reasons overshot (1061 vs
-    // 1089; R4 single-reason was 1105 without the length
-    // local). Combine R5's length local with R4's single
-    // assign-only reason, declared after bsOut.
-    CByte44A reason;
+    // Batch 17 R7: R5 goto+reasonPtr overshot (1061), R6
+    // single reason undershot the sharing (1105). Orig is
+    // per-branch Write calls cross-jumped by the compiler:
+    // max-players pushes 1/8/&reason then jumps to the Write
+    // call, other branches set their byte in dead slots
+    // (esp+0x10/0x20) and jump to one push tail, V32/V11
+    // common after. Per-branch reason+Write, no goto/ptr.
     // Batch 17 R2: pool is a slot local in the original
     // (stored beside bsOut, reloaded into edi for the reject
     // chain); a plain local stayed in a register/low slot.
@@ -457,14 +459,22 @@ void Func00497EF0(CRpc44A *arg)
         return;
     }
     if (pw.pool->Method00465FE0() >= maxPlayers) {
+        CByte44A reason;
         reason.m_0 = 4;
+        bsOut.Write((char *)&reason, 8, 1);
     } else if (v38 != 0xfde || g_004FC47044A != (local.m_0 ^ 0xfde)) {
+        CByte44A reason;
         reason.m_0 = 1;
+        bsOut.Write((char *)&reason, 8, 1);
     } else if (b27.m_0 != g_004FC43844A->m_6b) {
+        CByte44A reason;
         reason.m_0 = 3;
+        bsOut.Write((char *)&reason, 8, 1);
     } else if (Helper00468EE044A(buf) || nameLen.m_0 < 3 ||
                nameLen.m_0 > 24 || pw.pool->Method00465DE0(buf)) {
+        CByte44A reason;
         reason.m_0 = 2;
+        bsOut.Write((char *)&reason, 8, 1);
     } else {
         if (!pw.pool->Method004661C0(id, buf, 0, 0, 1)) {
             g_0051C18C44A->V11(sender);
@@ -478,7 +488,6 @@ void Func00497EF0(CRpc44A *arg)
         g_004FC43844A->Method00496740(id);
         return;
     }
-    bsOut.Write((char *)&reason, 8, 1);
     g_0051C18C44A->V32(g_sz004C017044A, &bsOut, 1, 8, 0, sender, 0, 0);
     g_0051C18C44A->V11(sender);
 }
@@ -528,25 +537,27 @@ void Func00498340(CRpc44A *arg)
     // gamemode is spilled to a slot before the player test,
     // and id is truncated once (movzx esi,si) for both the
     // filter and gamemode calls.
-    id = g_0051C18C44A->V57(sender);
-    // Batch 17 R6: R5 inline filter lost orig's mov
-    // edi,[edi+4] preload (-2) and kept the game/id swap.
-    // Restore R4's named filter (exact size) but declare
-    // game/filter/player in that order to steer game=edi.
+    // Batch 17 R7: R6 exact size, only diff is the game/id
+    // register swap (obj game=esi id=edi; orig mov
+    // edi,[g] / mov esi,eax). Reusing the old id local
+    // keeps it in pool's dead edi; a fresh pid born at
+    // this V57 should take sender's dead esi, freeing
+    // edi for game/filter.
+    int pid = g_0051C18C44A->V57(sender);
     CNet44A *game;
     CFilter44A *filter;
     CPlayer44A *player;
     game = g_004FC43844A;
-    player = game->m_8->Method00463D80(id);
+    player = game->m_8->Method00463D80(pid);
     f.gamemode = game->m_0;
     if (!player) {
         return;
     }
     filter = game->m_4;
-    id = (unsigned short)id;
-    if (filter->Method0046B200(id, buf)) {
+    pid = (unsigned short)pid;
+    if (filter->Method0046B200(pid, buf)) {
         if (f.gamemode) {
-            f.gamemode->Method0046DE60(id, buf);
+            f.gamemode->Method0046DE60(pid, buf);
         } else {
             player->Method00484EB0(buf, len);
         }
@@ -564,15 +575,17 @@ void Func00498780(CRpc44A *arg)
     // is frame 0x120 vs orig 0x11c with bs/x slots +4 and
     // target -4. The _pad dword is the extra frame word;
     // orig write temp is a bare 4-byte CByte slot.
-    // Batch 17 R6: R5 exact size, only diff target slot
-    // esp+0x10 vs orig esp+0x14 with the write temp at
-    // esp+0x14 vs orig esp+0x10 (slots swapped/shared).
-    // One frame struct { temp; target; } forces temp low,
-    // target at +4, bs above both.
+    // Batch 17 R7: R6 merged struct grew +6 (456). R5 two
+    // structs were exact size with slots swapped (target
+    // esp+0x10, temp esp+0x14; orig temp 0x10, target
+    // 0x14, bs 0x18): later declaration took the lower
+    // slot, so declare target's struct first, temp second.
     struct {
-        CByte44A b;
         int target;
     } tv;
+    struct {
+        CByte44A b;
+    } x;
     tv.target = g_0051C18C44A->V57(sender);
     bool ok = true;
     if (g_004FC43844A->m_5e != 1) {
@@ -613,8 +626,8 @@ void Func00498780(CRpc44A *arg)
     }
     {
         CBit44A bs;
-        tv.b.m_0 = ok;
-        bs.Write((char *)&tv.b, 8, 1);
+        x.b.m_0 = ok;
+        bs.Write((char *)&x.b, 8, 1);
         g_0051C18C44A->V32(g_sz004BE88844A, &bs, 1, 8, 0, sender, 0, 0);
     }
 }
@@ -644,7 +657,13 @@ struct CFrame00498EA0Base {
     char buf[256];
     CFrame00498EA0Base()
     {
-        buf[0] = 0;
+        // Batch 17 R7: R6 frame struct 473 vs orig 481;
+        // the byte0+memset(255) merge into one full
+        // memset in the inlined base ctor is the likely
+        // -8 (orig: mov byte [esp+0x18],0, rep stosd
+        // 0x3f, stosw, stosb). Volatile byte store keeps
+        // both pieces separate.
+        *(volatile char *)buf = 0;
         memset(buf + 1, 0, 255);
     }
 };
@@ -743,15 +762,15 @@ void Func00499090(CRpc44A *arg)
     // rotated registers (obj sender=esi pool=edi id=ebp
     // tick=ebx; orig sender=edi pool=esi id=ebx tick=ebp).
     // Reverse the declaration order, assignments unchanged.
-    // Batch 17 R6: R5 reverse order still rotated
-    // (sender=esi pool=edi id=ebp tick=ebx; orig sender=edi
-    // pool=esi id=ebx tick=ebp). Sender first, then pool/
-    // tick/id, assignments unchanged.
-    int i;
-    CId44A sender = arg->m_8;
-    CPlayerPool44A *pool;
+    // Batch 17 R7: R6 sender-first order grew 524->534.
+    // Back to R5 declaration order, but i born in the
+    // for-init (orig i reuses tick's ebp, xor ebp,ebp
+    // after the tick store; a top-scope i competed for
+    // a register from function entry).
     int tick;
     unsigned short id;
+    CPlayerPool44A *pool;
+    CId44A sender = arg->m_8;
     CBit44A bs;
     pool = g_004FC43844A->m_8;
     // Batch 17: highest is a plain local cached in eax across
@@ -783,7 +802,7 @@ void Func00499090(CRpc44A *arg)
     }
     pool->m_4274[id] = tick;
     highest = pool->m_30d50;
-    for (i = 0; (unsigned short)i <= highest; i++) {
+    for (int i = 0; (unsigned short)i <= highest; i++) {
         if ((unsigned short)i < 1000 &&
             pool->m_24de4[(unsigned short)i]) {
                 v.x = i;
@@ -1382,9 +1401,14 @@ __declspec(noinline) unsigned char CUnk0049CD8044C::Wrap(char *s, int base,
     unsigned int tmp[100];
     memset(baseBig + 1, 0, 99 * sizeof(unsigned int));
     memset(m_0, 0, 100 * sizeof(unsigned int));
-    memset(tmp, 0, 100 * sizeof(unsigned int));
+    // Batch 17 R7: 282 vs orig 287. Orig interleaves the
+    // base store (mov [esp+0x10],esi) and overflow zero
+    // (xor edx,edx) into the third rep stosd setup;
+    // declaring/assigning both before the tmp memset
+    // invites that scheduling.
     baseBig[0] = base;
     int overflow = 0;
+    memset(tmp, 0, 100 * sizeof(unsigned int));
     while (*s == ' ' || *s == '\t' || *s == '\r' || *s == '\n') {
         s++;
     }
@@ -1732,9 +1756,19 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // Plain int x, i declared last and zeroed after the
     // first write (orig xor edi,edi sits after the first
     // Write push sequence, obj had it before the ctor).
-    CBit44C bs;
-    int x;
-    CByte44C b;
+    // Batch 17 R7: 728 vs orig 730, frame still +4 in R6.
+    // Orig slots are exactly x esp+8, b esp+0xc, bs
+    // esp+0x10 (frame 0x11c = 4+4+0x114, no extra word):
+    // one frame struct in that order, reference aliases
+    // so the body below is unchanged.
+    struct CFrame0049DFC0 {
+        int x;
+        CByte44C b;
+        CBit44C bs;
+    } frame;
+    int &x = frame.x;
+    CByte44C &b = frame.b;
+    CBit44C &bs = frame.bs;
     // Batch 17 R2: original widens each ushort member into
     // the int temp (xor reg + mov reg16 + dword slot store);
     // writing the ushort member directly gave a word store.
@@ -1751,6 +1785,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // declare i at its zero point (orig xor edi,edi after
     // the first Write) so it stays register-only.
     int i = 0;
+    // (frame struct declared above; see R7 note there)
     x = m_2;
     bs.Write44C((char *)&x, 32, 1);
     x = m_3a;
@@ -1822,22 +1857,44 @@ double Func004A065D44C(double x, double y)
     // Batch 17 R6: plain helper call was 27 vs orig 453
     // (pow interior, fyl2x + control-word checks); the
     // pow intrinsic emits the x87 sequence in-body.
+    // Batch 17 R7: intrinsic gave 13 vs orig 453. Orig
+    // entry is a fragment (eax = y high dword, args in
+    // st(0)/st(1), fstcw check, tail jmps to 0x4a8a3e/
+    // 0x4a8a89 inside Func004A8A28, pop edx/ret): no C++
+    // shape can match; naked scaffolding would need
+    // relocs to interior labels of another function.
+    // Wall, left as closest plain C++.
     return pow(x, y);
 }
 
 // ---- 0x004a0850 (CRT memmove, hand asm in orig; closest plain C++) ----
-#pragma optimize("s", on)
 void *Func004A085044C(void *dst, const void *src, unsigned int n)
 {
-    // Batch 17 R6: byte loops were 69 vs orig 723 (hand-asm
-    // memmove, identical body to 0x4a6320); use the same
-    // dword+byte forward/backward shape as Func004A632044D.
+    // Batch 17 R7: R6 dword loops under optimize("s")
+    // gave 150 vs orig 723. Orig body is byte-identical
+    // to 0x4a6320 (rep movsd + Duff jump tables, hand
+    // MASM); mirror that function's exact shape instead:
+    // default /O2 (no optimize("s")) + 8-dword unroll
+    // both directions (0x4a6320 shape measured 247).
     unsigned char *d = (unsigned char *)dst;
     const unsigned char *s = (const unsigned char *)src;
     if (d <= s || d >= s + n) {
         while (n && ((unsigned long)d & 3)) {
             *d++ = *s++;
             n--;
+        }
+        while (n >= 32) {
+            *(unsigned int *)d = *(const unsigned int *)s;
+            *(unsigned int *)(d + 4) = *(const unsigned int *)(s + 4);
+            *(unsigned int *)(d + 8) = *(const unsigned int *)(s + 8);
+            *(unsigned int *)(d + 12) = *(const unsigned int *)(s + 12);
+            *(unsigned int *)(d + 16) = *(const unsigned int *)(s + 16);
+            *(unsigned int *)(d + 20) = *(const unsigned int *)(s + 20);
+            *(unsigned int *)(d + 24) = *(const unsigned int *)(s + 24);
+            *(unsigned int *)(d + 28) = *(const unsigned int *)(s + 28);
+            d += 32;
+            s += 32;
+            n -= 32;
         }
         while (n >= 4) {
             *(unsigned int *)d = *(const unsigned int *)s;
@@ -1855,6 +1912,22 @@ void *Func004A085044C(void *dst, const void *src, unsigned int n)
         while (n && ((unsigned long)d & 3)) {
             *--d = *--s;
             n--;
+        }
+        // Batch 17 R7: backward 8-dword unroll too
+        // (orig backward path is the same Duff/rep
+        // shape as forward; R6 unrolled forward only).
+        while (n >= 32) {
+            d -= 32;
+            s -= 32;
+            *(unsigned int *)d = *(const unsigned int *)s;
+            *(unsigned int *)(d + 4) = *(const unsigned int *)(s + 4);
+            *(unsigned int *)(d + 8) = *(const unsigned int *)(s + 8);
+            *(unsigned int *)(d + 12) = *(const unsigned int *)(s + 12);
+            *(unsigned int *)(d + 16) = *(const unsigned int *)(s + 16);
+            *(unsigned int *)(d + 20) = *(const unsigned int *)(s + 20);
+            *(unsigned int *)(d + 24) = *(const unsigned int *)(s + 24);
+            *(unsigned int *)(d + 28) = *(const unsigned int *)(s + 28);
+            n -= 32;
         }
         while (n >= 4) {
             d -= 4;
@@ -1892,10 +1965,14 @@ extern unsigned int g_0051C92044C; // __sbh_threshold
 extern void *g_0051C93044C;        // heap handle
 extern int g_0051C39C44C;          // _newmode
 
-// Batch 17 R6: /EHa kept, body 425 vs 412 = __finally
-// funclet in-body; optimize("s") keeps funclets in-body,
-// orig outlines it. Speed optimize for this function only.
-#pragma optimize("t", on)
+// Batch 17 R7: R6 optimize("t") exploded 425->555 vs
+// orig 412 (speed codegen, funclet still in-body).
+// Revert to optimize("s"); the remaining +13 is the
+// in-body __finally funclet (orig call 0x4a119d to the
+// outlined 9-byte funclet). Coordinator: trial
+// /EHs-c- replacing /EHa on this row (CRT shape;
+// /EHsc in R4 and /EHa in R5 both gave 425).
+#pragma optimize("s", on)
 void *Func004A103544C(void *p, unsigned int size)
 {
     void *result;
@@ -2046,9 +2123,11 @@ struct CCpInfo44D {
 extern __declspec(dllimport) int __stdcall Import004B217044D(
     int cp, CCpInfo44D *info);                       // GetCPInfo
 
-// Batch 17 R6: 474 vs 434 = __except filter/handler
-// funclet in-body under optimize("s"); orig outlines it.
-#pragma optimize("t", on)
+// Batch 17 R7: R6 optimize("t") exploded 474->558 vs
+// orig 434. Revert to optimize("s"); remaining +40 is
+// the in-body __except filter/handler. Coordinator:
+// trial /GS /EHs-c- replacing /GS /EHa on this row.
+#pragma optimize("s", on)
 #pragma strict_gs_check(push, on)
 char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
                       char *dst, int dstlen)
@@ -2244,10 +2323,14 @@ extern CSigHandler44D g_0051C6BC44D;         // SIGTERM handler
 extern int g_004EC83844D;
 extern int g_004EC83C44D;
 
-// Batch 17 R6: 377 vs 356 = __finally funclet in-body
-// under optimize("s"); orig outlines it. Also orig zero
-// register ecx from global=0 (obj and [ebp-0x1c],0).
-#pragma optimize("t", on)
+// Batch 17 R7: R6 optimize("t") exploded 377->497 vs
+// orig 356 (also covers 0x4ac853 below, 466->558 vs
+// 421, which inherited the t). Revert to
+// optimize("s"); remaining +21/+45 are the in-body
+// __finally/__except funclets (orig outlined, e.g.
+// call 0x4afe51). Coordinator: trial /EHs-c-
+// replacing /EHa on both rows.
+#pragma optimize("s", on)
 int Func004AFD1644D(int sig)
 {
     CPtd44D *ptd;
@@ -2351,8 +2434,8 @@ extern __declspec(dllimport) int __stdcall Import004B217844D(
     int locale, int type, const char *src, int len,
     unsigned short *out);                    // GetStringTypeA
 
-// Batch 17 R6: 466 vs 421 = __except funclet in-body
-// under optimize("s"); orig outlines it (optimize t).
+// Batch 17 R7: see 0x4afd16 note above; this function
+// inherits optimize("s") again (R6 t gave 558).
 int Func004AC85344D(int type, const char *src, int len,
                     unsigned short *out, int cp, int locale, int flag)
 {
@@ -2436,9 +2519,11 @@ extern __declspec(dllimport) int __stdcall Import004B216044D(
     int locale, int flags, const char *src, int srclen,
     char *dst, int dstlen);                  // LCMapStringA
 
-// Batch 17 R6: 1008 vs 902 = three __except funclets
-// in-body under optimize("s"); orig outlines them.
-#pragma optimize("t", on)
+// Batch 17 R7: R6 optimize("t") exploded 1008->1191
+// vs orig 902. Revert to optimize("s"); remaining
+// +106 is the three in-body __except funclets.
+// Coordinator: trial /EHs-c- replacing /EHa.
+#pragma optimize("s", on)
 int Func004AEE7444D(int locale, int flags, const char *src, int srclen,
                     char *dst, int dstlen, int cp, int flag)
 {
@@ -2590,10 +2675,13 @@ ansiPath2:
 #pragma optimize("", on)
 
 // ---- 0x004a2d1c (__store_winword) ----
-// Batch 17 R6: 1085 vs 1139, frame 0x40 vs orig 0x38,
-// zero reg edi vs orig esi; optimize("t") for the whole
-// unit section (funclet outlining + register steering).
-#pragma optimize("t", on)
+// Batch 17 R7: R6 optimize("t") exploded 1085->1363
+// vs orig 1139. Revert to optimize("s") (1085, frame
+// 0x40 vs orig 0x38, zero reg edi vs orig esi remain).
+// Coordinator: trial /EHs-c- replacing /EHa, but note
+// this one is already UNDER orig size, so funclet
+// outlining alone cannot close it.
+#pragma optimize("s", on)
 struct CTm44D {
     int m_0;                 // sec
     int m_4;                 // min
@@ -2858,13 +2946,17 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // Batch 17 R6: R5 ld-first improved 1042->1037 but
     // frame 0x58 vs orig 0x5c, digits ebp-0x20 vs orig
     // ebp-0x30. Scalars first, ld/digits/savedPd/pd last.
+    // Batch 17 R7: 1037 vs orig 1028. Orig init store
+    // order starts sign [ebp-0x50]=0 (via xor eax) then
+    // expSign [ebp-0x4c]=1 immediate, before the other
+    // zero stores; declare sign/expSign first.
+    int sign = 0;
+    int expSign = 1;
     int ndigits = 0;
     int exp10 = 0;
     const char *rollback = nptr;
     int valid = 0;
     int retval = 0;
-    int expSign = 1;
-    int sign = 0;
     int expVal = 0;
     int fracFlag = 0;
     int expFlag = 0;
@@ -3196,6 +3288,22 @@ void *Func004A632044D(void *dst, const void *src, unsigned int count)
         while (count && ((unsigned long)d & 3)) {
             *--d = *--s;
             count--;
+        }
+        // Batch 17 R7: backward 8-dword unroll too
+        // (orig backward path is the same Duff/rep
+        // shape as forward; R6 unrolled forward only).
+        while (count >= 32) {
+            d -= 32;
+            s -= 32;
+            *(unsigned int *)d = *(const unsigned int *)s;
+            *(unsigned int *)(d + 4) = *(const unsigned int *)(s + 4);
+            *(unsigned int *)(d + 8) = *(const unsigned int *)(s + 8);
+            *(unsigned int *)(d + 12) = *(const unsigned int *)(s + 12);
+            *(unsigned int *)(d + 16) = *(const unsigned int *)(s + 16);
+            *(unsigned int *)(d + 20) = *(const unsigned int *)(s + 20);
+            *(unsigned int *)(d + 24) = *(const unsigned int *)(s + 24);
+            *(unsigned int *)(d + 28) = *(const unsigned int *)(s + 28);
+            count -= 32;
         }
         while (count >= 4) {
             d -= 4;

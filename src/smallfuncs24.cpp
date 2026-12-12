@@ -427,45 +427,48 @@ void Func00452AA0(unsigned int *out)
     BIGMUL24(out, mult, tmp, 16, Helper004513E0, Helper004516C0)
 }
 
+// Explicit-inline dst/end copy (std::copy shape): the end
+// pointer computation is what leaves the dead lea edi,&tmp[N]
+// + xor ecx,ecx residue in orig 0x00452b50/0x00453390.
+template <int N>
+static inline void CopyBig24(unsigned int *dst, unsigned int *src)
+{
+    unsigned int *end = dst + N;
+    while (dst != end) {
+        *dst++ = *src++;
+    }
+}
+
 // 0x00452b50 (out[16] = a[16] * b[16])
 void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 {
     // Orig has a dead xor ecx,ecx + lea edi,&tmp[16] between
     // the rep movsd copy and the memset, plus the loop-head
-    // alignment lea (obj memcpy/struct-copy 9 short; indexed,
-    // dst<end, dst!=end and source-end copy loops all
-    // unrolled, round 4 source-end 144).  Round 5: tmp as a
-    // struct OBJECT (only tried at 0x00453390, where it was
-    // also 9 short) with memset sizeof(tmp) -- the object
-    // form is the one shape not yet tried here.  It landed
-    // 9 short again in round 5 (obj 130 vs orig 139; dead
-    // xor ecx,ecx + lea edi,&tmp[16] + lea ecx,[ecx] pad),
-    // as did 0x00453390 (146 vs 155).  Round 6: no source
-    // change -- coordinator to add /Ob1 rows for both
-    // functions in units.csv (per-unit flag effect is the
-    // remaining hypothesis; every copy form tried across
-    // rounds 1-5 leaves the same 9-byte residue).
-    CBig16_24 tmp;
-    tmp = *(CBig16_24 *)a;
+    // lea ecx,[ecx] pad (9-byte residue vs every memcpy /
+    // struct-copy / direct copy-loop form, rounds 1-5).
+    // R6 /Ob1 trial: size unchanged 130 vs orig 139 -- /Ob1
+    // was inert because the body had no explicit-inline
+    // function for it to inline (memcpy/memset intrinsics
+    // and extern helpers only). R7: copy through the
+    // explicit-inline dst/end CopyBig24 above (std::copy
+    // shape; end-pointer materialization is the residue
+    // source), keeping the /Ob1 row so the inline expands.
+    unsigned int tmp[16];
+    CopyBig24<16>(tmp, a);
     memset(out, 0, sizeof(tmp));
-    BIGMUL24(out, b, tmp.w, 16, Helper004513E0, Helper004516C0)
+    BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
 }
 
 // 0x00453390 (out[8] = a[8] * b[8])
 void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
 {
     // Same dead xor ecx,ecx + lea edi,&tmp[8] residue as
-    // 0x00452b50 (obj 9 short with struct-object copy;
-    // dst<end, dst!=end and round-4 countdown loops all
-    // unrolled to 190).  Round 5: plain memcpy into an
-    // array tmp -- the exact form of the matched neighbors
-    // 0x00452a10/0x00452aa0, not yet tried here (round 1
-    // was the struct object).  Still 9 short in round 5
-    // (146 vs 155).  Round 6: no source change --
-    // coordinator to add /Ob1 rows for both this function
-    // and 0x00452b50 (see there).
+    // 0x00452b50. R6 /Ob1 trial: size unchanged 146 vs orig
+    // 155 (inert, no explicit-inline callee in body). R7:
+    // explicit-inline dst/end CopyBig24<8> copy, /Ob1 row
+    // kept (see 0x00452b50).
     unsigned int tmp[8];
-    memcpy(tmp, a, sizeof(tmp));
+    CopyBig24<8>(tmp, a);
     memset(out, 0, sizeof(tmp));
     BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
 }
@@ -550,7 +553,14 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     y[2] = a[2];
     y[3] = a[3];
     memset(&y[4], 0, 16);
-    x[0] = 0;
+    // R7: duplicate x[0]=0 written through the y alias
+    // (y[8] is x[0] in the orig frame layout y/x/r). The
+    // plain x[0]=0 duplicate (R6) is provably dead and
+    // eliminated (obj 144 vs orig 147); through y the
+    // compiler cannot prove it redundant, so the store
+    // materializes -- orig has it between the argument
+    // pushes, through the ecx zero register.
+    y[8] = 0;
     Helper004528C0(x, y, r);
     *(CBig4_24 *)out = *(CBig4_24 *)r;
 }
@@ -686,7 +696,14 @@ struct CUnk0045B500 {
 
 void CUnk0045B500::Wrap()
 {
-    if (m_c) {
+    // R7: cap local first (orig mov edi,[esi+0xc] / test edi,
+    // cap CSE'd into the first Size() computation, then i
+    // reuses edi). Rounds 1-6 without cap: obj 189 vs orig
+    // 173, buf=EBP, newcap spilled, i=EBX, EDI cursor. With
+    // cap claiming EDI first, buf/newcap/i should fall to
+    // EBX/EBP/EDI as in orig.
+    unsigned int cap = m_c;
+    if (cap) {
         // Orig: newcap in EBP, buf in EBX, i in EDI, no
         // stack slot, Size() recomputed per iteration.
         // i placement (outside both orders, for-scoped)
@@ -707,7 +724,8 @@ void CUnk0045B500::Wrap()
         // (zeroed after the call, claims EDI) -- this exact
         // combination was not tried (for-scoped i was tried
         // with buf declared uninitialized up front).
-        while (newcap <= Size()) {
+        while (newcap <= (m_4 <= m_8 ? m_8 - m_4
+                                     : m_8 - m_4 + cap)) {
             newcap <<= 1;
         }
         CPair0045B500 *buf =
@@ -752,31 +770,21 @@ void CUnk0045B670::Wrap(void **val)
         m_8 = m_4;
     } else if (m_0 == 1) {
         m_8 = (CNode0045B670 *)Helper004A12F1(0xc);
-        // Orig loads *val last, after the link stores and
-        // before the final m_8 reload.  A v local (at the
-        // store, then right after the alloc) only moved
-        // the load earlier; a volatile deref at the store
-        // pins the load to that point.
+        // R7: plain value store BEFORE the last link store
+        // in source, no volatile anywhere in this branch.
+        // R6 (volatile link store, then volatile *val load)
+        // still hoisted the val parameter load above the
+        // link store (obj mov edx,[esp+0xc] at +0x65 where
+        // orig has mov [eax+8],ecx; same size 189). With
+        // both stores plain and independent, the scheduler
+        // is free to emit orig order (link store, then
+        // val/*val/m_8 loads) with orig registers
+        // (val=EAX, *val=ECX, m_8=EDX).
         m_4->m_8 = m_8;
         m_4->m_4 = m_8;
         m_8->m_4 = m_4;
-        // Obj hoists the val parameter load above this last
-        // link store (same size, 4 bytes swapped); a volatile
-        // store is the scheduling barrier that should keep
-        // the val load after it, as in orig.  Round 5: plain
-        // *val deref (volatile store kept).  Round 4 order
-        // was right but registers flipped (obj val=EDX,
-        // *val=EAX, m_8=ECX; orig val=EAX, *val=ECX,
-        // m_8=EDX) -- the volatile deref is what pinned
-        // *val to EAX; the volatile store alone should hold
-        // the scheduling.
-        *(CNode0045B670 *volatile *)&m_8->m_8 = m_4;
-        // Round 6: volatile deref of val as well.  Round 5
-        // (plain deref) hoisted the m_8 load above the val
-        // load (obj mov edx,[esi+8] before mov eax,[esp+c]);
-        // orig loads val first, then m_8.  The volatile load
-        // pins the val load to this statement.
-        m_8->m_0 = *(void *volatile *)val;
+        m_8->m_0 = *val;
+        m_8->m_8 = m_4;
         m_0 = 2;
         m_8 = m_4;
     } else {
@@ -1012,9 +1020,18 @@ int Func004708E0(void *amx, int *params)
             // call.  With no address-taken local live across
             // the test, the slot has no reason to claim the
             // callee-saved register name later uses.
+            // R7: name declared before id so name claims EDI
+            // at declaration and the pool-slot test value
+            // stays dead in ECX. R6 (id first, name after
+            // the virtual call) still coalesced the slot
+            // into EDI (push edi at entry, pop edi on the
+            // fail tail, obj 167 vs orig 166; orig tests
+            // the slot in ECX and pushes EDI only at the
+            // virtual call).
+            char *name;
             CId24 id;
             g_004FC438->m_40->Method004708E0(&id, params[1]);
-            char *name = g_004FC438->m_8->GetName(
+            name = g_004FC438->m_8->GetName(
                 *(unsigned short *)&params[1]);
             g_004FC438->Method004940E0(name, Import004B2258(id.m_0),
                                        g_sz004BE4E0);

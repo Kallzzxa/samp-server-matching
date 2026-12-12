@@ -396,3 +396,32 @@ char *anchor37_19820(char *buf, int n)
     return Func00419820_37C((CUnk00419820 *)Helper00419820_op_37B(),
                             buf, n);
 }
+
+// Round 7: R6 dedicated sole caller changed nothing (obj 508
+// vs orig 484 incl. 48-byte jump table; code 460 vs 436, type
+// still stack-seated with push/pop ebp in case exits). In the
+// real amalgamation sqlite3VdbeSerialGet has MANY callers and
+// the eax=type / ecx=buf / esi=out convention is the consensus
+// of all of them; every round here has had exactly one call
+// site. Add two more shaped callers (placed at the TU end,
+// after the matched 419820 anchor, to disturb it least):
+// (b) fastcall buf already in ECX untouched, out in EDX live
+// after the call (callee-saved seat), type born in EAX;
+// (c) type computed in EAX from an opaque return, buf loaded
+// straight into ECX from a field, out live across an opaque
+// call before and read after (ESI seat). No stack-forwarding
+// caller (that shape poisoned tailoring in earlier rounds).
+int __fastcall anchor37_da70b(const unsigned char *buf,
+                              CUnk0040DA70 *out)
+{
+    return Func0040DA70_37C(Helper0040DA70_type_37B(), buf, out)
+           + out->m_18;
+}
+
+int anchor37_da70c(CUnk0040DA70 *out, CUnk0040DA70 *src)
+{
+    int r = Helper00408340_37C(src->m_8);
+    r += Func0040DA70_37C(Helper0040DA70_type_37B() + 12,
+                          (const unsigned char *)src->m_14, out);
+    return r + out->m_18 + src->m_18;
+}

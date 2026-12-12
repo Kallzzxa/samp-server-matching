@@ -108,8 +108,9 @@ void CUnk00466880::Wrap(int to)
     CBit40a bs;
     CPool00466880_40a *pool = g_004FC438_40a->m_8;
     int highest = m_30d50;
-    if (highest >= 0) {
-        do {
+    // R7: for-loop form (orig jmp into body, inc/cmp/jle
+    // tail; if+do-while was +1).
+    for (; (int)i <= highest; ++i) {
             if (i < 1000 && m_24de4[i] == 1 &&
                 i != (unsigned short)to) {
                 unsigned char b;
@@ -133,7 +134,6 @@ void CUnk00466880::Wrap(int to)
                 ((CNet40a *volatile &)g_004FC438_40a)
                     ->Send00493C10(g_sz004BB2B8_40a, &bs, to, 2);
             }
-        } while (++i <= highest);
     }
 }
 
@@ -186,7 +186,9 @@ unsigned short CUnk00466C00::Wrap(int a, int b, const char *name)
     // R6: dst expression inline in memset (only diff was
     // xor eax,eax hoisted before lea edi,dst; orig lea
     // first, then xor).
-    memset(m_6000[i], 0, 1000);
+    // R7: &row[0] address form (orig lea edi,dst before
+    // xor eax,eax; plain row decay hoisted the xor).
+    memset(&m_6000[i][0], 0, 1000);
     p = (CObj00466C00_40a *)Helper004A1F7C_40a(1, 0x3f);
     s = (char *)Helper004A1F7C_40a(1, 0x401);
     if (!p || !s)
@@ -364,6 +366,9 @@ struct CPkt00467860_40a {
     unsigned char m_25;
     unsigned char m_26;
     unsigned char m_27;
+    // R7: tail slot for the missing frame dword (orig bs
+    // at esp+0x14c, obj esp+0x148, all else same size).
+    int m_28;
 };
 #pragma pack(pop)
 
@@ -703,9 +708,13 @@ void CUnk00468540::Process()
                     // mov esi,p / lea edi,szTmp / xor ecx,ecx
                     // / mov eax,edi / mov cl,[eax-1]; obj -8
                     // with the literal szTmp[-1] form).
-                    int tmpLen = strlen(szTmp);
-                    if (szTmp[tmpLen - 1] == '\r') {
-                        szTmp[tmpLen - 1] = 0;
+                    // R7: direct double-strlen expression
+                    // (tmpLen local emitted a full strlen
+                    // loop, +16; literal szTmp[-1] was -8;
+                    // orig lea edi,szTmp/xor ecx/mov
+                    // cl,[eax-1]/dec eax peeled form).
+                    if (szTmp[strlen(szTmp) - 1] == '\r') {
+                        szTmp[strlen(szTmp) - 1] = 0;
                     } else {
                         szTmp[0] = 0;
                     }
@@ -892,9 +901,11 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
         // Batch 17: s0 first -- orig loads w[i-15] (mov eax,
         // [edx-0x34]) before w[i-2] (mov ecx,[edx]); obj had
         // the two loads swapped at +0xa9.
-        unsigned int x15 = w[i - 15];
+        // R7: volatile loads pin x15 before x2 (obj hoisted
+        // mov ecx,[edx] ahead of mov eax,[edx-0x34]).
+        unsigned int x15 = ((volatile unsigned int *)w)[i - 15];
         unsigned int s0 = ROTR40B(x15, 18) ^ ROTR40B(x15, 7) ^ (x15 >> 3);
-        unsigned int x2 = w[i - 2];
+        unsigned int x2 = ((volatile unsigned int *)w)[i - 2];
         unsigned int s1 = ROTR40B(x2, 17) ^ ROTR40B(x2, 19) ^ (x2 >> 10);
         // R5: orig adds s0+s1 first (add edi,eax), then
         // w[i-16], w[i-7]; R4 canonical order computed
@@ -945,21 +956,21 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
     // int i + casts put it in EDX, 4 bytes differ).
     // R6: register hint + named memset dst (orig i=EAX,
     // lea edi after mov edx,ecx/shr; obj i=EDX, lea first).
-    register unsigned int i;
-    i = ctx->m_40;
+    // R7: i initialized in declaration, memset dst inline
+    // (register hint + dst local saved EDI at entry; orig
+    // push esi, i=EAX, push edi after inc eax).
+    unsigned int i = ctx->m_40;
     ctx->m_0[i] = 0x80;
     // R5: ++i merged into the inner tests (orig i in EAX,
     // inc eax between the two cmp 0x38; obj kept i in EDX
     // and hoisted the lea edi ahead of the memset setup).
     if (i < 0x38) {
         if (++i < 0x38) {
-            unsigned char *dst = &ctx->m_0[i];
-            memset(dst, 0, 0x38 - i);
+            memset(&ctx->m_0[i], 0, 0x38 - i);
         }
     } else {
         if (++i < 0x40) {
-            unsigned char *dst = &ctx->m_0[i];
-            memset(dst, 0, 0x40 - i);
+            memset(&ctx->m_0[i], 0, 0x40 - i);
         }
         Func00469140(ctx, ctx->m_0);
         memset(ctx->m_0, 0, 0x38);
@@ -1031,8 +1042,11 @@ void CUnk0046A1C0::Insert(int *pos, unsigned int count, const int &val)
     // back to capacity cached before the count test, but
     // capacity declared before v (orig push ecx v-slot,
     // eax=val, edx=begin, capacity in EAX).
-    unsigned int capacity = Capacity();
+    // R7: v copy before capacity (orig push ecx v-slot,
+    // eax=val, edx=begin, ecx=[eax] interleaved; capacity
+    // first put EBX save at entry).
     int v = val;
+    unsigned int capacity = Capacity();
     if (!count) {
         return;
     }
@@ -1316,7 +1330,9 @@ int CUnk0046C8A0::Method(int a1, int a2, int a3, CArg40c *s)
     int result;
     int v28 = s->m_28;
     result = 0;
-    for (int i = 0; i < 16; i++) {
+    // R7: i seeded from result (orig xor esi,esi shared
+    // for result store and loop i; obj +3 separate zero).
+    for (int i = result; i < 16; i++) {
         if (m_0[i] && !Helper00401710_40c(m_0[i], g_sz004BBF14_40c, &idx)) {
             Helper00401C50_40c(m_0[i], v28);
             Helper00401C50_40c(m_0[i], v24);
@@ -1390,7 +1406,9 @@ void Func0046D3A0(char *out, int size, double val, int width, int prec,
     if (sign)
         buf[i++] = '-';
     while (i < width && size) {
-        *p++ = (char)(zeropad ? '0' : ' ');
+        // R7: arithmetic pad char (orig setz/dec/and 0x10/
+        // add 0x20 branchless; ternary branched, +15 total).
+        *p++ = (char)(' ' + ((zeropad != 0) << 4));
         width--;
         size--;
     }
@@ -1453,10 +1471,10 @@ extern char g_sz004BC034_40c[];
 int Func0046D680(char *out, int size, int *fmt, void *amx, int *params,
                  int *paramidx)
 {
-    // R5: declaration in reverse orig slot order
-    // (remaining ebp-4, maxparam -8, prec -0xc, width
-    // -0x10, zeropad -0x14; obj had maxparam at -0xc,
-    // fmt in EBX instead of ECX, frame 4 smaller).
+    // R7: faithful while(*fmt) loop with shared fmt++ tail
+    // (orig conversion blocks jmp to fmt++ test, %/plain
+    // share remaining-- then fmt++, c decrements itself;
+    // for(;;)+continue form was +94, fmt in EBX not ECX).
     char buf[0x40];
     int len;
     int addr;
@@ -1469,118 +1487,116 @@ int Func0046D680(char *out, int size, int *fmt, void *amx, int *params,
     remaining = size;
     maxparam = (unsigned int)params[0] >> 2;
     idx = *paramidx;
-    // R6: explicit infinite loop with char/remaining tests
-    // at the head (orig cmp [fmt],0 / je end / jmp head,
-    // fmt=EBX, idx=ESI; obj peeled the first test, +78).
-    for (;;) {
-        if (!(char)*fmt)
-            break;
+    while ((char)*fmt) {
         if (remaining <= 0)
             break;
-        if ((char)*fmt != '%') {
-            *out++ = (char)*fmt;
-            remaining--;
+        if ((char)*fmt == '%') {
             fmt++;
-            continue;
-        }
-        fmt++;
-        if (!(char)*fmt) {
-            *out++ = '%';
-            break;
-        }
-        zeropad = 0;
-        width = 0;
-        prec = -1;
-        while ((char)*fmt == '0' || (char)*fmt == '-') {
-            if ((char)*fmt == '0')
-                zeropad = 1;
-            fmt++;
-            if (!(char)*fmt)
+            if (!(char)*fmt) {
+                *out++ = '%';
                 break;
-        }
-        if ((char)*fmt == '*') {
-            width = *(int *)Helper0046FCA0_40c(amx, params[idx++]);
-            fmt++;
-        } else if ((char)*fmt >= '0' && (char)*fmt <= '9') {
-            fmt = Helper0046D250_40c(fmt, &width);
-        }
-        if ((char)*fmt == '.') {
-            fmt++;
+            }
+            zeropad = 0;
+            width = 0;
+            prec = -1;
+            while ((char)*fmt == '0' || (char)*fmt == '-') {
+                if ((char)*fmt == '0')
+                    zeropad = 1;
+                fmt++;
+            }
             if ((char)*fmt == '*') {
-                prec = *(int *)Helper0046FCA0_40c(amx, params[idx++]);
+                width = *(int *)Helper0046FCA0_40c(amx, params[idx++]);
                 fmt++;
             } else if ((char)*fmt >= '0' && (char)*fmt <= '9') {
-                fmt = Helper0046D250_40c(fmt, &prec);
+                fmt = Helper0046D250_40c(fmt, &width);
             }
-        }
-        if (!(char)*fmt) {
-            *out++ = '%';
-            break;
-        }
-        if ((char)*fmt == 'd' || (char)*fmt == 'i') {
-            if (idx <= maxparam) {
-                Helper0046D4E0_40c(buf, 0x40,
-                    *(int *)Helper0046FCA0_40c(amx, params[idx]),
-                    width, zeropad);
-                COPYBUF40C();
-                idx++;
-            }
-        } else if ((char)*fmt == 'x' || (char)*fmt == 'h') {
-            if (idx <= maxparam) {
-                Helper0046D580_40c(buf, 0x40,
-                    *(int *)Helper0046FCA0_40c(amx, params[idx]),
-                    width, zeropad);
-                COPYBUF40C();
-                idx++;
-            }
-        } else if ((char)*fmt == 'b') {
-            if (idx <= maxparam) {
-                Helper0046D600_40c(buf, 0x40,
-                    *(int *)Helper0046FCA0_40c(amx, params[idx]),
-                    width, zeropad);
-                COPYBUF40C();
-                idx++;
-            }
-        } else if ((char)*fmt == 'f') {
-            if (idx <= maxparam) {
-                Func0046D3A0(buf, 0x40,
-                    (double)*(float *)Helper0046FCA0_40c(amx, params[idx]),
-                    width, prec, zeropad);
-                COPYBUF40C();
-                idx++;
-            }
-        } else if ((char)*fmt == 's') {
-            if (idx <= maxparam) {
-                Helper0046D2A0_40c(&out, &remaining,
-                    Helper0046FCA0_40c(amx, params[idx]), width, prec);
-                idx++;
-            }
-        } else if ((char)*fmt == 'q') {
-            if (idx <= maxparam) {
-                Helper00403100_40c(amx, params[idx], &addr);
-                Helper004031D0_40c(addr, &len);
-                if (len > 0) {
-                    char *str = (char *)_alloca(len + 1);
-                    if (str) {
-                        Helper00403350_40c(str, addr, 0, len + 1);
-                        char *esc = Helper004189D0_40c(g_sz004BC034_40c, str);
-                        Helper0046D320_40c(&out, &remaining, esc, width, prec);
-                        Helper004080D0_40c(esc);
-                    }
+            if ((char)*fmt == '.') {
+                fmt++;
+                if ((char)*fmt == '*') {
+                    prec = *(int *)Helper0046FCA0_40c(amx, params[idx++]);
+                    fmt++;
+                } else if ((char)*fmt >= '0' && (char)*fmt <= '9') {
+                    fmt = Helper0046D250_40c(fmt, &prec);
                 }
-                idx++;
             }
-        } else if ((char)*fmt == '%') {
-            *out++ = '%';
-            remaining--;
-        } else if ((char)*fmt == 'c') {
-            *out++ = *(char *)Helper0046FCA0_40c(amx, params[idx]);
-            remaining--;
-            idx++;
+            if (!(char)*fmt) {
+                *out++ = '%';
+                break;
+            }
+            if ((char)*fmt == 'd' || (char)*fmt == 'i') {
+                if (idx <= maxparam) {
+                    Helper0046D4E0_40c(buf, 0x40,
+                        *(int *)Helper0046FCA0_40c(amx, params[idx]),
+                        width, zeropad);
+                    COPYBUF40C();
+                    idx++;
+                }
+                goto next40c_fmt;
+            } else if ((char)*fmt == 'x' || (char)*fmt == 'h') {
+                if (idx <= maxparam) {
+                    Helper0046D580_40c(buf, 0x40,
+                        *(int *)Helper0046FCA0_40c(amx, params[idx]),
+                        width, zeropad);
+                    COPYBUF40C();
+                    idx++;
+                }
+                goto next40c_fmt;
+            } else if ((char)*fmt == 'b') {
+                if (idx <= maxparam) {
+                    Helper0046D600_40c(buf, 0x40,
+                        *(int *)Helper0046FCA0_40c(amx, params[idx]),
+                        width, zeropad);
+                    COPYBUF40C();
+                    idx++;
+                }
+                goto next40c_fmt;
+            } else if ((char)*fmt == 'f') {
+                if (idx <= maxparam) {
+                    Func0046D3A0(buf, 0x40,
+                        (double)*(float *)Helper0046FCA0_40c(amx, params[idx]),
+                        width, prec, zeropad);
+                    COPYBUF40C();
+                    idx++;
+                }
+                goto next40c_fmt;
+            } else if ((char)*fmt == 's') {
+                if (idx <= maxparam) {
+                    Helper0046D2A0_40c(&out, &remaining,
+                        Helper0046FCA0_40c(amx, params[idx]), width, prec);
+                    idx++;
+                }
+                goto next40c_fmt;
+            } else if ((char)*fmt == 'q') {
+                if (idx <= maxparam) {
+                    Helper00403100_40c(amx, params[idx], &addr);
+                    Helper004031D0_40c(addr, &len);
+                    if (len > 0) {
+                        char *str = (char *)_alloca(len + 1);
+                        if (str) {
+                            Helper00403350_40c(str, addr, 0, len + 1);
+                            char *esc = Helper004189D0_40c(g_sz004BC034_40c, str);
+                            Helper0046D320_40c(&out, &remaining, esc, width, prec);
+                            Helper004080D0_40c(esc);
+                        }
+                    }
+                    idx++;
+                }
+                goto next40c_fmt;
+            } else if ((char)*fmt == '%') {
+                *out++ = '%';
+            } else if ((char)*fmt == 'c') {
+                *out++ = *(char *)Helper0046FCA0_40c(amx, params[idx]);
+                remaining--;
+                idx++;
+                goto next40c_fmt;
+            } else {
+                *out++ = (char)*fmt;
+            }
         } else {
             *out++ = (char)*fmt;
-            remaining--;
         }
+        remaining--;
+    next40c_fmt:
         fmt++;
     }
     *out = 0;
@@ -1615,9 +1631,11 @@ int CUnk0046F310::Method(int a1, int a2, int a3, CArg40c *s)
     // R6: result assigned after the v28 load (orig v28 in
     // the dead param slot, result in the lowest local;
     // obj had the two slots exchanged).
-    int result;
     int v28 = s->m_28;
-    result = 0;
+    // R7: result initialized after v28 load (orig mov
+    // [esp+0x1c],0 interleaved after FindPublic pushes;
+    // obj stored v24 there first).
+    int result = 0;
     if (!Helper00401710_40c(this, g_sz004BBF14_40c, &idx)) {
         Helper00401C50_40c(this, v28);
         Helper00401C50_40c(this, v24);
@@ -1803,7 +1821,9 @@ unsigned short Func00470070(CObjArg40c *s)
         g_004FC438_40c->m_c->Method00467530(0x239, &vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
     }
-    return id & 0xffff;
+    // R7: ushort cast return (orig movzx eax,di; &0xffff
+    // emitted and eax,0xffff, +2).
+    return (unsigned short)id;
 }
 
 // ---- 0x004701c0 (create object, param timeout, attach if big) ----
@@ -1842,7 +1862,9 @@ unsigned short Func004701C0(CObjArg40c *s)
         g_004FC438_40c->m_c->Method00467530(0x239, &vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
     }
-    return id & 0xffff;
+    // R7: ushort cast return (orig movzx eax,di; &0xffff
+    // emitted and eax,0xffff, +2).
+    return (unsigned short)id;
 }
 
 // ---- 0x00470570 (set object text from script string) ----
@@ -1933,8 +1955,9 @@ int Func00474420(void *amx, int *params)
     }
     Helper00403100_40c(amx, params[2], &addr2);
     Helper004031D0_40c(addr2, &len2);
-    format = 0;
-    formatlen = 0;
+    // R7: format/formatlen zeroed only on the null path
+    // (orig xor eax,eax at 4565 shared tail; pre-init
+    // stores were +1).
     if (len2 > 0) {
         format = (char *)_alloca(len2 + 1);
         if (format) {
@@ -1942,7 +1965,11 @@ int Func00474420(void *amx, int *params)
             formatlen = strlen(format);
         } else {
             format = 0;
+            formatlen = 0;
         }
+    } else {
+        format = 0;
+        formatlen = 0;
     }
     result = 0;
     for (script = -1; script < 16; script++) {
@@ -2094,6 +2121,13 @@ struct CObjPool40d {
     char _pad[0xf46280];
     CObj40d *m_f46280[2000];
     CObj40d *Get_40d(unsigned short id);         // 0x004652e0
+    __forceinline CObj40d *GetInline_40d(unsigned short id)
+    {
+        if (id >= 2000) {
+            return 0;
+        }
+        return m_f46280[id];
+    }
 };
 
 struct CSub40d {
@@ -2234,10 +2268,13 @@ int Func004747D0_40d(void *amx, int *params)
     big[14] = 0;
     big[15] = 0;
     count = 0;
-    addrPtr = big;
-    p = &params[formatLen + 3];
-    i = formatLen;
+    // R7: addrPtr/p/i setup inside the formatLen test
+    // (orig test edi,edi before big zeroing, setup only
+    // on nonzero path; obj was -2 with setup hoisted).
     if (formatLen) {
+        addrPtr = big;
+        p = &params[formatLen + 3];
+        i = formatLen;
         do {
             i--;
             char c = format[i];
@@ -2265,13 +2302,16 @@ int Func004747D0_40d(void *amx, int *params)
                 }
                 if (str && strlen(str)) {
                     Helper40d_00403610(amx, addrPtr, 0, str, 0, 0);
+                    // R7: count/addrPtr advance only on the
+                    // non-empty path (orig empty-string
+                    // block jumps past the inc, as 474420).
+                    count++;
+                    addrPtr++;
                 } else {
                     str[0] = 1;
                     str[1] = 0;
                     Helper40d_00403610(amx, addrPtr, 0, str, 0, 0);
                 }
-                count++;
-                addrPtr++;
             } else {
                 Helper40d_00401C50(amx, *Helper40d_0046FCA0(amx, *p));
             }
@@ -2340,13 +2380,16 @@ int Func00474E80_40d(void *amx, int *params)
     } else {
         str2 = g_004FC400_40d;
     }
-    obj = id < 2000 ? pool->m_f46280[id] : 0;
+    // R7: inline pool get (orig cmp ax,2000/jc load/else
+    // store 0 to id slot) + color high byte via byte
+    // access below (orig movzx edx,byte[color+2]).
+    obj = pool->GetInline_40d(id);
     if (!str1 || strlen(str1) == 0 || strlen(str1) > 0x20 ||
         !str2 || strlen(str2) == 0 || strlen(str2) > 0x20 || !obj) {
         return 0;
     }
     obj->Method0049DB00_40d(a, b, str1, str2,
-                            (unsigned char)(color >> 16) |
+                            *(unsigned char *)((char *)&color + 2) |
                             ((color & 0xff) << 16) |
                             (color & 0xff00ff00));
     CPlayerPool40d *playerPool = g_004FC438_40d->m_8;
@@ -2430,19 +2473,15 @@ int Func00477ED0_40d(void *amx, int *params)
     // Orig slots: len2 ebp-0x10, len ebp-0xc, str1 ebp-8,
     // cell2 ebp-4, cell in dead params slot ebp+0xc, str2 EDI.
     // R4: cell declared last.
+    // R7: cell declared last, no zero inits (orig cell in
+    // dead params slot ebp+0xc, cell2 -4, str1 -8, len
+    // -0xc, len2 -0x10, str2=EDI; obj cell at ebp-4).
     int len2;
     int len;
-    // R5: permuted by observed slot position (cell takes
-    // the dead params slot ebp+0xc, str1 ebp-8, cell2
-    // ebp-4; R4 order gave cell -4, str1 +0xc, cell2 -8).
-    int cell;
-    // R6: str1/str2 zero-initialized in the declaration
-    // (obj put plain str1 in the dead params slot and
-    // address-taken cell at ebp-4; orig cell in the params
-    // slot, str1 ebp-8, cell2 ebp-4).
-    char *str1 = 0;
-    char *str2 = 0;
+    char *str1;
+    char *str2;
     int cell2;
+    int cell;
     Helper40d_00403100(amx, params[1], &cell);
     Helper40d_004031D0(cell, &len);
     if (len > 0) {
@@ -2499,8 +2538,14 @@ int Func00478240_40d(void *amx, int *params)
     char name[32];
     int len;
     int cell;
-    if (g_004FC438_40d->m_8 && (unsigned short)params[1] < 1000 &&
-        g_004FC438_40d->m_8->m_25d84[(unsigned short)params[1]]) {
+    // R7: pool cached in a local (orig ecx=pool tested
+    // once) and strlen test inverted below (orig jbe to
+    // success block, shared return-0 tail; early return
+    // form was +13). bs stays ebp-0x148 for funclet
+    // 4b15f0.
+    CPlayerPool40d *pool = g_004FC438_40d->m_8;
+    if (pool && (unsigned short)params[1] < 1000 &&
+        pool->m_25d84[(unsigned short)params[1]]) {
         Helper40d_00403100(amx, params[2], &cell);
         Helper40d_004031D0(cell, &len);
         char *str;
@@ -2517,14 +2562,14 @@ int Func00478240_40d(void *amx, int *params)
         // R6: early return on long name with bs declared
         // first (obj used lea ebp,[esp-0x70] frame and a
         // shared return tail, +13; orig plain ebp frame).
-        if (strlen(str) > 0x1f)
-            return 0;
-        strcpy(name, str);
-        bs.Write2_40d(str, 0x20);
-        ((CNet40du *)g_004FC438_40d)
-            ->Send00493C10_40d(g_sz004BE878_40d, &bs,
-                               (unsigned short)params[1], 2);
-        return 1;
+        if (strlen(str) <= 0x1f) {
+            strcpy(name, str);
+            bs.Write2_40d(str, 0x20);
+            ((CNet40du *)g_004FC438_40d)
+                ->Send00493C10_40d(g_sz004BE878_40d, &bs,
+                                   (unsigned short)params[1], 2);
+            return 1;
+        }
     }
     return 0;
 }
@@ -2550,8 +2595,11 @@ int Func004784B0_40d(void *amx, int *params)
     // R6: volatile params reload (orig re-tests cmp ax,1000
     // and stores 0 to the player slot; obj proved the guard
     // and dropped the retest, -20).
+    // R7: volatile pointee (R6 cast was volatile pointer,
+    // load not volatile, retest still proven away, -20;
+    // orig cmp ax,1000 twice, store 0 to player slot).
     player = pool->GetInline_40d(
-        (unsigned short)((int *volatile)params)[1]);
+        (unsigned short)((volatile int *)params)[1]);
     Helper40d_00403100(amx, params[2], &cell);
     Helper40d_004031D0(cell, &len);
     if (len > 0) {
@@ -2640,9 +2688,9 @@ int Func004793F0_40d(void *amx, int *params)
     if (!str1) {
         return 0;
     }
-    if (str3)
-        len = strlen(str3);
-    if (!str3 || !len) {
+    // R7: strlen direct in condition (orig test str3 /
+    // strlen / jnz skip flag; len-slot store was +2).
+    if (!str3 || strlen(str3) == 0) {
         flag = 1;
     }
     return g_004FC438_40d->m_38->Method004816D0_40d(p1, p2, str1, str2, 0,

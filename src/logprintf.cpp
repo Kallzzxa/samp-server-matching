@@ -71,6 +71,13 @@ void flogprintf(const char *szFormat, ...)
 }
 
 // 0x00492160
+// Round 7: optimize("a") scoped to this function.  R6
+// comma-store merged the static-init/steady x87 tails
+// (264 vs 272; R5 old-value form 268 stored prev before
+// the subtraction).  Orig duplicates fld st(1)/fsubrp/
+// fxch/fstp prev_time on both paths -- tail duplication
+// the aliasing assumption may license.  Restored after.
+#pragma optimize("a", on)
 double GetElapsedTime()
 {
     static BOOL perf_init = FALSE;
@@ -116,6 +123,7 @@ double GetElapsedTime()
     double result = cur_sec - prev_time;
     return (prev_time = cur_sec, result);
 }
+#pragma optimize("t", on)
 
 // 0x00492380
 void LoadLogFile()

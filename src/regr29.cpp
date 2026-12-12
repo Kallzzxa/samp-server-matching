@@ -88,17 +88,30 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
         // in its stack slot (orig ebp loaded from [esp+0x20],
         // push ebp / mov eax,ebp at the send/return), freeing
         // EDI for the recp materialisation.
+        // Round 7: R6 moved obj 106 -> 113 (orig 126), first
+        // progress in six rounds, so extend the same lever:
+        // port and host also address-taken (portp/hostp) and
+        // read through the pointers. Orig loads both from
+        // their stack slots at the point of use (mov
+        // eax,[esp+0x1c] / push eax before htons; mov
+        // edx,[esp+0x1c] / push edx at the send) with only
+        // amx register-seated (ESI); register-seating port/
+        // host in obj is what still folds the dead len/flags/
+        // recp materialisations (mov eax,0x10 / xor ecx,ecx /
+        // lea edi,rec, edi push/pop around htons).
         int len = sizeof(rec);
         int flags = 0;
         char *recp = (char *)&rec;
         int *sizep = &size;
+        int *portp = &port;
+        void **hostp = &host;
         rec.m_0 = 2;
-        rec.m_2 = (unsigned short)Helper0049F1A0((void *)port);
+        rec.m_2 = (unsigned short)Helper0049F1A0((void *)*portp);
         if (!amx)
             rec.m_4 = Helper0049F19A(-1);
         else
             rec.m_4 = Func00404B90(amx, 0);
-        if (Helper0049F194((void *)g_004ED060, host, *sizep, flags,
+        if (Helper0049F194((void *)g_004ED060, *hostp, *sizep, flags,
                            recp, len) != -1)
             return *sizep;
     }

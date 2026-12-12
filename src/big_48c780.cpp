@@ -392,33 +392,35 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
     data = GetData(p);
     curByte = data[0];
     repMaxIndex = 0;
-    // orig keeps i as a byte offset in a register here
-    // (eax = 0,4,8,12; reps/repLens addressed [esp+eax+disp],
-    // repMaxIndex byte-offset companion in a slot).  R4: the
-    // reps[i / 4] form made VC7.1 recompute i/4 into EDI every
-    // iteration (mov/shr + late push edi + alignment nop),
-    // which also pushed len into EDX, curByte out of DL, and
-    // state into EDI at the initial literal (spill/reload
-    // around the matched-literal call).  Char-offset stores
-    // address both arrays directly off the byte offset; the
-    // only i/4 left is repMaxIndex, in the rare taken branch
-    // (orig loads its index-counter slot there).
-    for (i = 0; i < kNumReps * 4; i += 4) {
+    // R7: plain index form (SDK source shape).  Orig strength-
+    // reduces it into THREE counters: byte offset in EAX
+    // (reps/repLens at [esp+eax+0x5c/0x6c]), index counter in
+    // slot [esp+0x28] (loaded into repMaxIndex slot [esp+0x34]
+    // in the taken branch, 0x48c8a6), repMaxIndex byte-offset
+    // companion in slot [esp+0x38] (0x48c898/0x48c8ae), plus a
+    // p->reps pointer in slot [esp+0x24] advanced by 4 each
+    // iteration (0x48c82d/0x48c8c8).  The R4 char-offset form
+    // removed the index/pointer counters and was the leaner
+    // initial rep loop (-58, R5 note); with the R6 anchor
+    // removing the +lit spill bloat that masked it, obj
+    // undershot by 85 (4463 vs orig 4548).  Plain index here
+    // plus pairIndex in the main match below (+27 documented
+    // for the index form) should restore ~85.
+    for (i = 0; i < kNumReps; i++) {
         unsigned char *repData;
         unsigned int len;
-        unsigned int rep = EU(p, 0x34 + i);
-        *(unsigned int *)((char *)reps + i) = rep;
-        repData = data - rep - 1;
+        reps[i] = EU(p, 0x34 + i * 4);
+        repData = data - reps[i] - 1;
         if (data[0] != repData[0] || data[1] != repData[1]) {
-            *(unsigned int *)((char *)repLens + i) = 0;
+            repLens[i] = 0;
             continue;
         }
         len = 2;
         while (len < numAvailableBytes && data[len] == repData[len])
             len++;
-        *(unsigned int *)((char *)repLens + i) = len;
+        repLens[i] = len;
         if (len > repLens[repMaxIndex])
-            repMaxIndex = i >> 2;
+            repMaxIndex = i;
     }
     repMaxLen = repLens[repMaxIndex];
     if (repMaxLen >= EU(p, 0x2c)) {
@@ -837,21 +839,26 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
             lenMain = numFastBytes;
         }
         if (lenMain >= newLen) {
-            // pointer-only pair walk: the index form made
-            // VC7.1 maintain pairIndex and a strength-reduced
-            // pair pointer in two slots (advance+compare+
-            // store both at the loop tail, obj seg +27);
-            // orig keeps only the index [ESP+0x80]
-            unsigned int *pair = (unsigned int *)EP(p, 0x30f34);
-            unsigned int *pairEnd = pair + numPairs;
+            // R7: plain pairIndex index form, as orig: index
+            // in slot [esp+0x80] (0x48d5c6/0x48d8a3), dist in
+            // slot [esp+0x30] (0x48d600/0x48d8c1), slot in
+            // [esp+0x24] recomputed only for dist >= 0x80 at
+            // the tail (0x48d8bc).  The pointer-only walk was
+            // leaner; the index form measured obj seg +27 in
+            // an earlier round (pre-anchor register pressure,
+            // when VC7.1 also kept a strength-reduced pair
+            // pointer) -- with the R6 anchor's smaller frame
+            // it may now allocate as orig.  Either way the
+            // +27 is part of the 85-byte undershoot budget.
+            unsigned int pairIndex = 0;
             unsigned int dist;
             unsigned int slot;
             unsigned int len;
             price = matchPrice + GetPrice(p, EW(p, 0x32588 + state * 2));
             EXTEND_OPTIMUM(cur + lenMain);
-            while (newLen > pair[0])
-                pair += 2;
-            dist = pair[1];
+            while (newLen > EU(p, 0x30f34 + pairIndex * 4))
+                pairIndex += 2;
+            dist = EU(p, 0x30f38 + pairIndex * 4);
             slot = GetPosSlot(p, dist);
             for (len = newLen;; len++) {
                 unsigned int price2 =
@@ -864,7 +871,7 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
                     p->optimum[cur + len].BackPrev = dist + 4;
                     p->optimum[cur + len].Prev1IsChar = 0;
                 }
-                if (len == pair[0]) {
+                if (len == EU(p, 0x30f34 + pairIndex * 4)) {
                     // match + literal + rep match
                     unsigned int limit = EU(p, 0x2c) + len + 1;
                     unsigned int len2 = len + 1;
@@ -927,10 +934,10 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
                             }
                         }
                     }
-                    pair += 2;
-                    if (pair == pairEnd)
+                    pairIndex += 2;
+                    if (pairIndex == numPairs)
                         break;
-                    dist = pair[1];
+                    dist = EU(p, 0x30f38 + pairIndex * 4);
                     if (dist >= 0x80)
                         slot = GetPosSlot(p, dist);
                 }

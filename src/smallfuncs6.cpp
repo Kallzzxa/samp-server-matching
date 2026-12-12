@@ -7,6 +7,8 @@
 
 extern void *__cdecl operator new(unsigned int size);
 extern void __cdecl operator delete(void *p);
+// Placement new for 0x00490a40 round 7 (only user in TU).
+inline void *operator new(unsigned int, void *p) { return p; }
 extern void __cdecl free(void *p);
 extern void *memmove(void *dst, const void *src, unsigned int size);
 
@@ -308,12 +310,19 @@ struct CUnk00490A40 {
 
 CUnk00490A40::CUnk00490A40(int a, int b, int c, CArg00490A40 *arg,
                            int unused)
-    : m_0(a), m_4(b), m_8(c), m_c(arg, 0, -1)
+    : m_0(a), m_4(b), m_8(c)
 {
-    // Mem-init form (round 4): orig keeps arg in EBP and &m_c in
-    // EDI across the inlined sub-ctor Assign call, then reads
-    // arg->m_1c through EBP; the manual-assign form lost both
-    // registers (obj 83 vs orig 87).  No sub-pointer local.
+    // Round 7: placement-new construction of m_c in the
+    // body (R6 mem-init + volatile m_14/m_18 obj 87/87 but
+    // push ebp / mov ecx,edi hoisted ahead of the m_14
+    // store at +0x2b).  Orig: push -1, m_4/m_0/m_8 stores,
+    // push 0, stores [edi+0x18]=15/[edi+0x14]=0, push ebp,
+    // mov ecx,edi, m_buf[0]=0, call Assign, arg in EBP and
+    // &m_c in EDI across the call.  Constructing m_c as a
+    // body statement after the scalar mem-inits may keep
+    // the Assign arg pushes interleaved with the init
+    // stores as in orig instead of hoisting push ebp.
+    new (&m_c) CSub00490A40(arg, 0, -1);
     m_b2c = (unsigned char)unused;
     m_b2d = 0;
 }
@@ -866,17 +875,16 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     // (obj 59 vs orig 67).
     CNode00407D30 *volatile *pp =
         (CNode00407D30 *volatile *)&p->m_c;
-    // Round 6: for-loop with p/pp update in the header (orig
-    // mov ecx,eax / mov esi,[ecx+0xc] / test esi / lea eax,
-    // [ecx+0xc]; while form scheduled esi=[eax+0xc] first and
-    // strength-reduced pp to add eax,0xc).
-    CNode00407D30 *next;
-    for (; *pp; p = next,
+    // Round 7: empty-body loop, both tests in the header
+    // (R6 for-form obj 67/67 but scheduled mov esi,[eax+0xc]
+    // before mov ecx,eax at +0x2b).  Orig loop bottom: mov
+    // ecx,eax / mov esi,[ecx+0xc] / test esi / lea eax,
+    // [ecx+0xc] / jnz body (mov eax,[eax] / cmp eax,edx /
+    // jz exit).  Putting *pp != node in the condition with
+    // p = *pp in the update makes the prefetch load depend
+    // on the p assignment, as in orig.
+    for (; *pp && *pp != node; p = *pp,
                pp = (CNode00407D30 *volatile *)&p->m_c) {
-        next = *pp;
-        if (next == node) {
-            break;
-        }
     }
     if (p->m_c == node) {
         p->m_c = node->m_c;
@@ -953,11 +961,16 @@ void __fastcall Fill0040F100(int dummy, CUnk0040F100 *p)
         arr[i] = 5;
         i--;
     }
-    // Round 5: separate j for the second loop (orig recomputes
-    // esi=11-i each iteration; reusing i strength-reduced to
-    // inc esi plus alignment, obj 77 vs 71).
+    // Round 7: eleven as a loop-body local under /Os (R6
+    // /Os obj 64 vs orig 71: strength-reduced 11-j to an
+    // inc).  Orig second loop: push esi, mov esi,0xb /
+    // sub esi,eax / mov [ecx+eax*4],esi / dec eax / cmp
+    // eax,1 / jge, esi recomputed every iteration.  A
+    // named eleven materialised inside the body may keep
+    // the mov esi,11/sub pair instead of the IV rewrite.
     for (int j = i; j >= 1; j--) {
-        arr[j] = 11 - j;
+        int eleven = 11;
+        arr[j] = eleven - j;
     }
     if (p->m_b18) {
         arr[p->m_4] = 1;
@@ -1005,15 +1018,17 @@ extern int __stdcall Helper0049B970(unsigned int *a, unsigned int *b,
 // a/b by one slot and added a mov ecx,eax (obj 74 vs orig 72).
 // Mangling becomes ?Wrap0049B9F0@@YGXHHPAUCStruct0049B9F0@@@Z
 // (units.csv must be updated to match).
-void __stdcall Wrap0049B9F0(volatile int a, int b,
+void __stdcall Wrap0049B9F0(int a, volatile int b,
                             CStruct0049B9F0 *out)
 {
-    // Round 5: bb local declared before local (orig edx=b loaded
-    // first, a reloaded into EAX after lea/push &local; bare
-    // params preloaded ecx=b/edx=a).
-    // Round 6: volatile a (top-level volatile is not mangled)
-    // forces the a reload into EAX after lea/push &local and
-    // lets bb take EDX (round 5 gave ecx=b, edx=a preloaded).
+    // Round 7: volatile b instead of a (R6 volatile a obj
+    // 72/72 but still ecx=b/edx=a preloaded at +0x1).  Orig:
+    // mov edx,[esp+8] (b) first, sub esp,0x18, lea/push
+    // &local, mov eax,[esp+0x20] (a reload), push edx,
+    // push eax, call.  A volatile b read for bb must load
+    // first into EDX; plain a then reloads into EAX after
+    // the lea/push.  Top-level volatile int is not mangled
+    // (R6 volatile a kept the SA/YG symbol).
     unsigned int *bb = (unsigned int *)b;
     CStruct0049B9F0 local;
     Helper0049B970((unsigned int *)a, bb,
@@ -1035,12 +1050,14 @@ extern int __stdcall Helper0049B8F0(unsigned int *a, unsigned int *b,
 // ECX/EDX interleaved copy.  Mangling becomes
 // ?Wrap0049BC40@@YGXHHPAUCStruct0049BC40@@@Z (units.csv must
 // be updated to match).
-void __stdcall Wrap0049BC40(volatile int a, int b,
+void __stdcall Wrap0049BC40(int a, volatile int b,
                             CStruct0049BC40 *out)
 {
-    // Round 5: bb local declared before local (same orig shape
-    // as 0x49b9f0: edx=b first, a reloaded into EAX late).
-    // Round 6: volatile a, same lever as 0x49b9f0.
+    // Round 7: volatile b instead of a (R6 volatile a obj
+    // 86/86 but ecx=b/edx=a preloaded at +0x1).  Orig: mov
+    // edx,[esp+8] (b) first, sub esp,0x20, lea/push &local,
+    // mov eax,[esp+0x28] (a reload), push edx, push eax.
+    // Same lever as 0x49b9f0.
     unsigned int *bb = (unsigned int *)b;
     CStruct0049BC40 local;
     Helper0049B8F0((unsigned int *)a, bb,
@@ -1283,7 +1300,7 @@ CNode0044AA10 *Find0044AA10(CUnk0044AA10 *p, int a, int b, int c)
 // 0x00463110
 struct CUnk00463110 {
     unsigned char Helper1(int a);
-    int Helper2(int a, int *flag);
+    int Helper2(int a, bool *flag);
     void Helper3(int a, int p);
     unsigned char Wrap(int a);
 };
@@ -1298,11 +1315,15 @@ unsigned char CUnk00463110::Wrap(int a)
     // Round 5: bool flag declared first (orig push ebx, flag in
     // the dead arg slot, mov bl,[esp+0x10], return bl; uchar
     // flag gave cl + stack reload).
-    // Round 6: int flag (bool/uchar flag took CL and reloaded
-    // from the stack for the return, obj 3 short; a full int
-    // live across Helper3 should take callee-saved EBX, mov
-    // bl,[esp+0x10] / test bl,bl / mov al,bl as orig).
-    int flag;
+    // Round 7: register bool flag, Helper2 takes bool*
+    // (R6 int flag obj 64/64 but lea eax,[esp+0xc] at
+    // +0x19: push ebx delayed past the Helper2 call).
+    // Orig slow path: push ebx / lea eax,[esp+0x10] (flag
+    // in the dead arg slot) / push eax / push edi / call
+    // Helper2 / mov bl,[esp+0x10] / test bl,bl.  The
+    // register hint may allocate flag to EBX from the
+    // start of the slow path so push ebx precedes the lea.
+    register bool flag;
     int aa = a;
     if (Helper1(aa)) {
         return 1;
@@ -1311,7 +1332,7 @@ unsigned char CUnk00463110::Wrap(int a)
     if (flag) {
         Helper3(aa, p);
     }
-    return (unsigned char)flag;
+    return flag;
 }
 
 // 0x00496b70
@@ -1384,13 +1405,16 @@ void CUnk0046A580::PushBack(const int *value)
         *end = *value;
         m_8 = end + 1;
     } else {
-        // Orig: edx=value, eax=m_8 (push edx/1/eax).  Round 5:
-        // end local only, value passed as the bare parameter
-        // (v/end pair gave eax=value, edx=end).
-        // Round 6: field-form m_8 inline, no end local (the end
-        // local loaded into EDX and value into EAX; inline
-        // field read should load value first into EDX).
-        Helper(m_8, 1, value);
+        // Round 7: end local declared BEFORE v (R6 inline
+        // m_8 obj 77/77 but eax=value/edx=m_8 at +0x3a; R4
+        // v-before-end also gave eax=value).  Orig tail: mov
+        // edx,[esp+8] (value) / mov eax,[ecx+8] (m_8) / push
+        // edx / push 1 / push eax.  Declaring end first may
+        // pin end to EAX (first Helper arg) and v to EDX,
+        // with the scheduler still loading value first.
+        int *end = m_8;
+        const int *v = value;
+        Helper(end, 1, v);
     }
 }
 

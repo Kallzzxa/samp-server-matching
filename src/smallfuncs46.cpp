@@ -231,16 +231,19 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     // (returned in st(0), fst to its slot only). Rounds
     // 1-3 named-local forms all spilled it (obj -32).
     if (time >= m_440) {
-        // Round 6: const ratio.  The plain local assignment
-        // spilled with fdivr + fstp slot + fstp st(0) and a
-        // mov slot,0 zero arm; orig keeps the ratio x87-
-        // resident across the now test (fdivrp, test dl,dl,
-        // fst slot only, fcomp 0.02f popping it).  A const
-        // local cannot be re-stored, so the compiler has no
-        // reason to spill-and-reload it at the join.
-        const float ratio = Ratio46(m_458, m_45c);
-
+        // Round 7: ratio copy-initialized inside each arm
+        // of the now test.  Const ratio before the test
+        // (round 6) still spilled (obj 1730 vs orig 1746:
+        // fdivr + fstp slot + fstp st(0), mov slot,0 zero
+        // arm, fld slot at the join).  Orig computes the
+        // ratio once before test dl,dl, stores it with
+        // fst (not fstp) to its slot, and pops it with
+        // the first fcomp 0.02f -- the shape of a common
+        // subexpression hoisted out of both arms while
+        // staying x87-resident for the first compare in
+        // each arm, with the slot copy for later uses.
         if ((unsigned char)now == 0) {
+            const float ratio = Ratio46(m_458, m_45c);
             if (ratio > 0.02f) {
                 m_468 = m_470;
                 // Orig: fcomp 0.2 / test ah,0x41 / jne to the
@@ -257,6 +260,7 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
                 m_470 = m_460 + (m_470 - m_460) * 0.5;
             }
         } else {
+            const float ratio = Ratio46(m_458, m_45c);
             if (ratio > 0.02f)
                 m_468 = m_470;
             else
@@ -372,7 +376,15 @@ struct CBit46s {
 struct CBsPair46 {
     CBit46s in;
     CBit46s out;
-    CBsPair46(char *data, int bytes)
+    // Round 7: __forceinline.  The plain inline pair ctor
+    // was emitted out-of-line and called (obj: one call
+    // with 2 args at lea esp+0x1b0, no bsOut ctor call in
+    // the body, EH state movl $3, name allocated before
+    // the pair at esp+0xa8).  Orig calls both BitStream
+    // ctors in the body (bsIn esp+0x64 with push 0 copy
+    // flag, bsOut esp+0x170, EH state byte 1), so the
+    // pair ctor must inline into the caller.
+    __forceinline CBsPair46(char *data, int bytes)
         : in(data, bytes, 0), out()
     {
     }
@@ -503,17 +515,16 @@ void Func0049CEA0(CPacket46 *packet)
     char gpci[0x100];
     char auth[0x100];
     CBig46 big;
-    // Round 4: s1/s2/s declared at function scope (before
-    // any goto), assigned at the auth-check below. Orig
-    // carries EH state for them (state bits in ebx, test
-    // bl,2 / and ebx,~2 / call ~CStr46 for s2, test bl,1
-    // for s1, after the reason decision); the inner-block
-    // declarations (rounds 1-3) let obj destroy them
-    // immediately at block end with no state tracking,
-    // part of the -97 byte deficit.
-    CStr46 s1;
-    CStr46 s2;
-    CStr46 s;
+    // Round 7: no function-scope CStr46 locals.  Orig
+    // copy-initializes s1/s2/s from the by-value return
+    // (hidden temp pointer pushed, result used in place,
+    // EH state bits in ebx, explicit ~CStr46 calls after
+    // the reason decision); the function-scope locals +
+    // assignment (rounds 4-6) emitted rep movsl copies
+    // plus temp destructor calls and pushed name/bs
+    // allocation off the orig layout (obj 1595 vs orig
+    // 1646).  The copy-init declarations are at the
+    // auth-check below.
 
     pool = g_004FC438_46->m_8;
     memset(name, 0, sizeof(name));
@@ -621,11 +632,11 @@ void Func0049CEA0(CPacket46 *packet)
             big.Method0049CD80(auth, 0x10, 0, 0);
             big.Method0049B4C0(0x3e9, &out);
             if (out == 0) {
-                s1 = big.Method0049B860(0x10);
+                CStr46 s1 = big.Method0049B860(0x10);
                 if (s1.m_14 > 0x28) {
                     reason = 1;
                 } else {
-                    s2 = big.Method0049B860(0x10);
+                    CStr46 s2 = big.Method0049B860(0x10);
                     reason = s2.m_14 > 1 ? 0 : 1;
                 }
             } else {
@@ -639,7 +650,7 @@ void Func0049CEA0(CPacket46 *packet)
             goto done;
         }
         {
-            s = big.Method0049B860(0x10);
+            CStr46 s = big.Method0049B860(0x10);
             char *authStr = s.m_18 < 0x10 ? s.m_buf : s.m_4;
             int ok = pool->AddPlayer46(playerId, name, authStr,
                                        gpci, 0);
@@ -918,6 +929,11 @@ struct CConsole46 {
 extern CConsole46 *g_004FC43C_46;
 
 struct CPool46b {
+    // Round 7: 0x466020 is a pool member call (orig mov
+    // ecx,pool / push i / call, no caller cleanup); the
+    // free-function declaration gave add esp,4 at both
+    // the 'c' and 'd' loop sites.
+    unsigned char Method00466020(int id);           // 0x00466020
     void *Get46(int id);                            // 0x00463da0
     char *GetName46(int id);                        // 0x00465c30
     int Count46();                                  // 0x00466b10
@@ -965,7 +981,6 @@ extern int Helper0049E2E0_46(unsigned int ip);
 extern int Helper0049E320_46(unsigned int ip);
 extern int Helper0049E360_46(unsigned int ip);
 extern void Helper0049E3A0_46(const char *msg);     // RCON reply
-extern unsigned char Helper00466020_46(int id);
 
 static int ClampLen46(char *str, unsigned int max)
 {
@@ -1009,6 +1024,23 @@ int Func0049E480(unsigned int ipIn, unsigned short port,
     // locals reuse a case slot instead of owning the
     // extra function-scope slot orig has.
     CPool46b *pool;
+    // Round 7: 'i'-case locals at function scope.  Obj
+    // frame is 0x18 vs orig 0x24 and data/len home in
+    // EDI/EBX swapped vs orig EBX=data / EDI=len; the
+    // case-block locals reuse slots instead of owning
+    // the extra function-scope slots orig has (hostname/
+    // gamemode/language pointers and the three lengths
+    // all have their own slots in orig).
+    char *hostname;
+    char *gamemode;
+    char *language;
+    int hostLen;
+    int gameLen;
+    int langLen;
+    int playersI;
+    int maxPlayers;
+    unsigned char password;
+    int total;
     if (len <= 4)
         return 0;
     if (*(int *)data != 0x504d4153)  // "SAMP"
@@ -1039,26 +1071,26 @@ int Func0049E480(unsigned int ipIn, unsigned short port,
             return 1;
         if (Helper0049E2E0_46(ip))
             return 1;
-        char *hostname = g_004FC43C_46->GetString46("hostname");
-        int hostLen = ClampLen46(hostname, 50);
-        char *gamemode = g_004FC43C_46->GetString46("gamemodetext");
-        int gameLen = ClampLen46(gamemode, 30);
-        char *language = g_004FC43C_46->GetString46("language");
-        int langLen = ClampLen46(language, 30);
+        hostname = g_004FC43C_46->GetString46("hostname");
+        hostLen = ClampLen46(hostname, 50);
+        gamemode = g_004FC43C_46->GetString46("gamemodetext");
+        gameLen = ClampLen46(gamemode, 30);
+        language = g_004FC43C_46->GetString46("language");
+        langLen = ClampLen46(language, 30);
         pool = g_004FC438_46c->m_8;
         if (!pool)
             return 1;
-        int players = pool->Count46();
-        int maxPlayers = g_004FC43C_46->GetInt46("maxplayers") -
-                         pool->NpcCount46();
-        unsigned char password =
+        playersI = pool->Count46();
+        maxPlayers = g_004FC43C_46->GetInt46("maxplayers") -
+                     pool->NpcCount46();
+        password =
             g_004FC43C_46->GetString46("password")[0] != 0;
-        int total = hostLen + gameLen + langLen + 0x1c;
+        total = hostLen + gameLen + langLen + 0x1c;
         buf = (char *)Helper004A12F1_46(total);
         memcpy(buf, data, 11);
         ptr = buf + 11;
         *ptr++ = password;
-        *(unsigned short *)ptr = (unsigned short)players;
+        *(unsigned short *)ptr = (unsigned short)playersI;
         ptr += 2;
         *(unsigned short *)ptr = (unsigned short)maxPlayers;
         ptr += 2;
@@ -1102,7 +1134,7 @@ int Func0049E480(unsigned int ipIn, unsigned short port,
                 continue;
             if (pool->m_2de6c[(unsigned short)i] != 0)
                 continue;
-            if (!Helper00466020_46(i))
+            if (!pool->Method00466020(i))
                 continue;
             char *name = pool->GetName46(i);
             unsigned char nameLen = (unsigned char)strlen(name);
@@ -1140,7 +1172,7 @@ int Func0049E480(unsigned int ipIn, unsigned short port,
                 continue;
             if (pool->m_2de6c[(unsigned short)i] != 0)
                 continue;
-            if (!Helper00466020_46(i))
+            if (!pool->Method00466020(i))
                 continue;
             *ptr++ = (char)i;
             char *name = pool->GetName46(i);

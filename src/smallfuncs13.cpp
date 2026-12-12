@@ -356,18 +356,22 @@ struct CUnk004845A0 {
 
 void CUnk004845A0::Wrap(float f)
 {
-    // Named int local for the scaled value: aliasing f itself
-    // (R5, obj 96 vs orig 92) made the compiler reload the
-    // clamped f (fld+fadd st(1) instead of orig fadd [mem])
-    // and fstp the leftover after the ftol call. Orig stores
-    // eax into a stack local after the pushes and leas it, so
-    // the value lives in its own int slot, not in f's slot.
+    // f updated in place in two steps, then cast: the fused
+    // expression into a named int local (R6, obj 96 vs orig
+    // 92) reloaded the addend (fld+fadd st(1)) and fstp'd
+    // the leftover after ftol. Orig keeps clamped f in st0,
+    // fadd [mem] / fmul [mem], ftol, then stores eax into
+    // the dead f slot after push 1 / push 16 and leas it.
+    // Separate += / *= statements keep f as the x87
+    // accumulator; v then reuses f's slot.
     if (f < g_004BEF1C) {
         f = g_004BEF1C;
     } else if (f > g_004BE484) {
         f = g_004BE484;
     }
-    int v = (int)((f + g_004BE484) * g_004BEF18);
+    f += g_004BE484;
+    f *= g_004BEF18;
+    int v = (int)f;
     Wrap2(&v, 16, 1);
 }
 
@@ -399,41 +403,31 @@ struct CUnk0049F070 {
 float CUnk004891B0::Wrap(int id)
 {
     int idx = Find(id);
-    // Switch on the type field: orig is jl default / cmp 3 /
-    // je success with the default fld as fallthrough and the
-    // success fld out-of-line. Nested-if (R1/R3), ternary
-    // (R2), two-goto (R4) and compound-goto (R5) all emitted
-    // jne-to-default with success inline (same size, 4
-    // bytes). A switch puts the case body out-of-line and
-    // merges the idx<0 return with the default return.
-    if (idx < 0)
-        return g_004B2700;
-    switch (m_arr[idx].m_2d) {
-    case 3:
+    // Compound && guard: the switch form (R6, same size)
+    // emitted jge/jne to an inline default with success
+    // fallthrough; orig is jl default / cmp 3 / je success
+    // with the default fld as fallthrough and success
+    // out-of-line. A single && condition makes the success
+    // return the then-branch (jumped to) and the default
+    // return the shared fallthrough.
+    if (idx >= 0 && m_arr[idx].m_2d == 3)
         return m_arr[idx].m_35;
-    default:
-        return g_004B2700;
-    }
+    return g_004B2700;
 }
 
 float CUnk0049F070::Wrap(int id)
 {
     int idx = Find(id);
-    // Switch on the type field: orig is jl default / cmp 3 /
-    // je success with the default fld as fallthrough and the
-    // success fld out-of-line. Nested-if (R1/R3), ternary
-    // (R2), two-goto (R4) and compound-goto (R5) all emitted
-    // jne-to-default with success inline (same size, 4
-    // bytes). A switch puts the case body out-of-line and
-    // merges the idx<0 return with the default return.
-    if (idx < 0)
-        return g_004B2700;
-    switch (m_arr[idx].m_2d) {
-    case 3:
+    // Compound && guard: the switch form (R6, same size)
+    // emitted jge/jne to an inline default with success
+    // fallthrough; orig is jl default / cmp 3 / je success
+    // with the default fld as fallthrough and success
+    // out-of-line. A single && condition makes the success
+    // return the then-branch (jumped to) and the default
+    // return the shared fallthrough.
+    if (idx >= 0 && m_arr[idx].m_2d == 3)
         return m_arr[idx].m_35;
-    default:
-        return g_004B2700;
-    }
+    return g_004B2700;
 }
 
 // 0x0048ed50 / 0x0048edc0 (vector bounds checks, cdecl)
@@ -872,22 +866,31 @@ int Func00481BE0(void *amx, int *params)
 // path, esi=[esp+0x10] after 3 pushes) and src from arg3
 // (ebx=[esp+0x10] after 1 push), so the real signature is
 // (dst, size-unused, src) as at the smallfuncs22 call sites.
-// i declared/zeroed before j: orig mov edx,0 (i) / mov
-// edi,eax (len) / mov eax,edx (j=i copy), giving i=edx,
-// j=eax, len=edi, dst=esi, src=ebx. Coordinator: units.csv
-// mangling becomes ?Func00496C30@@YGXPADHPAD@Z.
+// Guarded loop with duplicated terminator, j seeded from i:
+// the plain for loop (R6, obj 84 vs orig 93, backref
+// mangling now credited) put len in eax, j in esi (pushed
+// early) and dst in edi. Orig pushes edi early for len,
+// mov edx,0 (i) / mov edi,eax / mov eax,edx (j=i), je to a
+// separate empty path (dst[j]=0 via ecx), and only inside
+// the non-empty branch pushes esi for dst. An explicit
+// if (len) with dst[j]=0 on both paths mirrors that layout
+// and gives len/j/dst the edi/eax/esi allocation.
 void __stdcall Func00496C30(char *dst, int unused, char *src)
 {
     int len = strlen(src);
     int i = 0;
-    int j = 0;
-    for (; i != len; i++) {
-        char c = src[i];
-        if (c >= '-' && c <= 'z') {
-            dst[j++] = c;
+    int j = i;
+    if (len) {
+        for (; i != len; i++) {
+            char c = src[i];
+            if (c >= '-' && c <= 'z') {
+                dst[j++] = c;
+            }
         }
+        dst[j] = 0;
+    } else {
+        dst[j] = 0;
     }
-    dst[j] = 0;
 }
 
 // 0x0049b8f0 / 0x0049b970 (trim zero limbs, forward to core)
@@ -901,50 +904,59 @@ extern int __stdcall Helper0049B7C0(unsigned int *a, unsigned int *b,
 int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
-    // Trim loops written inline in the body with both pointer
-    // aliases: the forceinline-helper form (R5, obj 117 vs
-    // orig 119) allocated a=ebx, b=edi, na=esi, nc=ecx,
-    // ia=edx; orig is a=ebp (push/pop ebp + disp8 base in the
-    // ia loop = the 2 missing bytes), b=ebx, na=edi, nc=edx,
-    // ia=esi. Helper inlining gave the trim counters their
-    // own live ranges; body-inline loops in na/nc/ia/ic order
-    // change the allocation pressure.
-    unsigned int *aa = a;
-    unsigned int *bb = b;
+    // a/b cast to a struct-with-array type: plain unsigned*
+    // aliases inline (R6, obj 117 vs orig 119) allocated
+    // a=ebx, b=edi, na=esi, nc=ecx, ia=edx; orig is a=ebp
+    // (push/pop ebp + disp8 base in the ia loop = the 2
+    // missing bytes), b=ebx, na=edi, nc=edx, ia=esi. The
+    // struct-pointer type changes aa's allocator preference
+    // class so it takes the fourth callee-saved register.
+    struct CBig0049B8F0 {
+        unsigned int m_0[4];
+    };
+    CBig0049B8F0 *aa = (CBig0049B8F0 *)a;
+    CBig0049B8F0 *bb = (CBig0049B8F0 *)b;
     unsigned int na = 4;
-    while (na > 0 && aa[na - 1] == 0)
+    while (na > 0 && aa->m_0[na - 1] == 0)
         na--;
     unsigned int nc = 4;
-    while (nc > 0 && bb[nc - 1] == 0)
+    while (nc > 0 && bb->m_0[nc - 1] == 0)
         nc--;
     unsigned int ia = 0;
-    while (ia < na && aa[ia] == 0)
+    while (ia < na && aa->m_0[ia] == 0)
         ia++;
     unsigned int ic = 0;
-    while (ic < nc && bb[ic] == 0)
+    while (ic < nc && bb->m_0[ic] == 0)
         ic++;
-    return Helper0049B720(aa, bb, out, (int)ia, (int)na, (int)ic,
+    return Helper0049B720((unsigned int *)aa, (unsigned int *)bb,
+                          out, (int)ia, (int)na, (int)ic,
                           (int)nc);
 }
 
 int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
-    unsigned int *aa = a;
-    unsigned int *bb = b;
+    // Struct-with-array cast, as 0x0049b8f0: R6 a=ebx,
+    // orig a=ebp (+2 bytes).
+    struct CBig0049B970 {
+        unsigned int m_0[3];
+    };
+    CBig0049B970 *aa = (CBig0049B970 *)a;
+    CBig0049B970 *bb = (CBig0049B970 *)b;
     unsigned int na = 3;
-    while (na > 0 && aa[na - 1] == 0)
+    while (na > 0 && aa->m_0[na - 1] == 0)
         na--;
     unsigned int nc = 3;
-    while (nc > 0 && bb[nc - 1] == 0)
+    while (nc > 0 && bb->m_0[nc - 1] == 0)
         nc--;
     unsigned int ia = 0;
-    while (ia < na && aa[ia] == 0)
+    while (ia < na && aa->m_0[ia] == 0)
         ia++;
     unsigned int ic = 0;
-    while (ic < nc && bb[ic] == 0)
+    while (ic < nc && bb->m_0[ic] == 0)
         ic++;
-    return Helper0049B7C0(aa, bb, out, (int)ia, (int)na, (int)ic,
+    return Helper0049B7C0((unsigned int *)aa, (unsigned int *)bb,
+                          out, (int)ia, (int)na, (int)ic,
                           (int)nc);
 }
 
@@ -1427,15 +1439,16 @@ int Func004AF8A2(unsigned int a, unsigned int b, unsigned int *out)
 // 0x004ad56b (copy 12-byte mantissa)
 void Func004AD56B(int *dst, int *src)
 {
-    // Plain index loop: orig loads src (eax) then dst (ecx),
-    // push 3/pop edx, sub ecx,eax, loop mov esi,[eax] / mov
-    // [ecx+eax],esi / add eax,4 -- the strength-reduced form
-    // of dst[i]=src[i] with a countdown. Explicit diff forms
-    // (R4 pointer diff, R5 int diff declared first) both
-    // swapped the pair (base=eax, p=ecx, same size);
-    // *dst++=*src++ (R3) gave two walking pointers.
+    // Aliases declared src-first, loop over the aliases:
+    // the plain dst[i]=src[i] loop (R6, same size) loaded
+    // dst into eax (walking base) and src into ecx (diff);
+    // orig loads src (eax) then dst (ecx), sub ecx,eax,
+    // loop mov esi,[eax] / mov [ecx+eax],esi. Declaring
+    // the src alias first steers the walking base to src.
+    int *s = src;
+    int *d = dst;
     for (int i = 0; i < 3; i++)
-        dst[i] = src[i];
+        d[i] = s[i];
 }
 
 // 0x004a33de (amsg_exit)

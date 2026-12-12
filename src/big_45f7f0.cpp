@@ -289,17 +289,13 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     m_3c0++;
 
     CBit0045F7F0 bs((char *)data, (unsigned int)length, 0);
-    // R6 packet-in-ebp lever: orig stack-loads time ([esp+0x18]/
-    // [esp+0x1c]) at every use and never keeps time.hi in a
-    // callee-saved reg across the packet loop, so ebx is free for
-    // the hole-queue head/diff (orig 0x55c mov ebx,[esi+0x428];
-    // 0x57f movzx ebx,ax) and packet stays in ebp end to end.
-    // R5 obj instead promotes time.hi into ebx at the
-    // Method0045ECA0 call (obj 0x46c), forcing the queue head/
-    // diff into ebp (obj 0x542/0x565) and ~8 packet reloads
-    // mov ebp,[esp+0x10]. volatile time forces the orig
-    // stack-load pattern and should free ebx / pin packet=ebp.
-    volatile __int64 time = Func0044E970();
+    // R7: R6 volatile time overshot (2611 -> 2643) and orig
+    // does keep time.hi in ebx (0x45f923 mov ebx,edx; pushed as
+    // time.hi at 0x45fa3e/0x45fb0f), reloading [esp+0x18]/[esp+0x1c]
+    // only after ebx is clobbered (plugin addr copy 0x45fc36,
+    // hole head/diff 0x45fd4c/0x45fd6f, reload 0x45fe00). Plain
+    // __int64 restored.
+    __int64 time = Func0044E970();
     CRangeList0045F7F0 ackRanges;
 
     bs.ReadBit(&hasAcks);
@@ -412,21 +408,27 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             }
             *m_424.GetCircular((unsigned short)diff) = 0;
         } else {
-            // R6 frame lever: R5 frame is 0x15c vs orig 0x154
-            // (+8), shifting bs/EH/arg displacements +8. The
-            // separate expiry and zero __int64 locals take two
-            // 8-byte slots (obj expiry [esp+0x48], zero
-            // [esp+0x50]); reusing one local for both pushes
-            // removes one slot, targeting frame 0x154 and the
-            // orig bs [esp+0x50] / EH [esp+0x16c] displacements.
+            // R7 frame/slot lever: orig has TWO separate
+            // __int64 slots here, zero below expiry (zero lea
+            // [esp+0x40] 0x45fdea, expiry lea [esp+0x48]
+            // 0x45fdd8, bs [esp+0x50]), so R6 single-local reuse
+            // was wrong. R5 frame is 0x15c vs orig 0x154 with
+            // expiry [esp+0x48] / zero [esp+0x50] (zero above
+            // expiry, bs funclet ebp-0x120 credited but
+            // ackRanges pushed to ebp-0x158 vs orig ebp-0x150,
+            // funclet 0x4b126b uncredited). Declaring both
+            // locals up front, zero first, targets orig slot
+            // order zero < expiry < bs and frame 0x154 without
+            // an in-loop expiry initializer temp.
+            __int64 zero;
             __int64 expiry;
             while ((unsigned int)(unsigned short)diff >
                    m_424.Size()) {
                 expiry = time + (__int64)m_2e0 * 1000;
                 m_424.Push(&expiry);
             }
-            expiry = 0;
-            m_424.Push(&expiry);
+            zero = 0;
+            m_424.Push(&zero);
         }
         while (m_424.Size() > 0 && m_424.m_0[m_424.m_4] < time) {
             m_424.Pop();

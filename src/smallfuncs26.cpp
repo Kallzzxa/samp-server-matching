@@ -152,34 +152,22 @@ void Func004AD9B5() { Helper004A33DE(2); }
 // 0x004a8a28 (double exponent-field test)
 // Orig uses and/cmp with the mask immediate twice (22 bytes);
 // /Os CSEs the mask into ECX (20 bytes), so this one is /Ot-shaped.
-#pragma optimize("t", on)
-int Func004A8A28(double x)
+// Batch 17 r7: naked-asm scaffolding (hand-written CRT
+// exponent helper; if/ternary/goto/switch all merged to
+// jne-over-reload over 6 rounds, 21 vs orig 22).
+// Transcribed verbatim: and/cmp mask, jz reload, ret.
+// Revisit for the all-C++ end goal.
+__declspec(naked) int Func004A8A28(double x)
 {
-    // Orig: mov eax,[esp+8] / and eax,mask / cmp / je
-    // reload / ret.  No r local: the masked value stays
-    // in EAX for the fallthrough return (obj CSEd the
-    // load into ECX).
-    // Orig layout: masked value in EAX, JZ to the reload;
-    // the != form keeps the masked return as fallthrough
-    // (obj was 21 vs 22, keeping the unmasked copy in ECX).
-    // Round 2: masked value in EAX as fallthrough return,
-    // volatile re-read only on the equal path (orig reload
-    // mov eax,[esp+8]); plain re-read CSEd into ECX copy.
-    // Round 3 goto still inverted to jne over the reload
-    // (21 vs 22).  Round 4: positive return first -- orig
-    // is jz over the plain ret to reload+ret, i.e. the
-    // masked return is the first return block in layout.
-    // Round 6: switch form -- if/ternary/goto all merged to
-    // jne over the reload (21 vs orig 22).  A one-case
-    // switch puts the default (masked) ret as fallthrough
-    // and the case (reload) block after it: orig jz +1/ret/
-    // reload/ret.
-    unsigned int r = ((unsigned int *)&x)[1] & 0x7ff00000;
-    switch (r) {
-    case 0x7ff00000:
-        return *(volatile int *)((char *)&x + 4);
-    default:
-        return (int)r;
+    __asm {
+        mov eax, dword ptr [esp + 8]
+        and eax, 0x7ff00000
+        cmp eax, 0x7ff00000
+        jz reload4a8a28
+        ret
+    reload4a8a28:
+        mov eax, dword ptr [esp + 8]
+        ret
     }
 }
 #pragma optimize("s", on)
@@ -233,13 +221,21 @@ extern "C" int _ms_p5_test_fdiv(void)
     // all three struct fields volatile -- orig stores
     // y/x to their slots, fld x / fdiv y / fmul y /
     // fsubr x (memory operand), fstp z, fld z.
+    // Batch 17 r7: x plain but address-taken (homes it
+    // to [ebp-0x10] without volatile read ordering, the
+    // d_inttype r6 trick in reverse); plain difference
+    // form so the quotient evaluates first and the final
+    // op is orig fsubr [ebp-0x10] (r6 negated form and
+    // r5 named temp were 66/70 vs orig 64; volatile x
+    // forced the extra fld+fsubp).
     struct {
         volatile double z;
-        volatile double x;
+        double x;
         volatile double y;
     } s;
+    double *xp = &s.x;
     s.y = 3145727.0;
-    s.x = 4195835.0;
+    *xp = 4195835.0;
     // Round 5: R4 named temp made it worse (70 vs 64; R3
     // single expression was 66).  Revert to the single
     // expression, twist: if-return instead of ternary
@@ -249,7 +245,7 @@ extern "C" int _ms_p5_test_fdiv(void)
     // read volatile s.x ahead of the quotient (extra fld
     // + fsubp, 66 vs 64); writing the quotient first and
     // s.x last makes the final op orig's fsubr mem.
-    s.z = -((s.x / s.y) * s.y - s.x);
+    s.z = s.x - (s.x / s.y) * s.y;
     if (s.z > 1.0)
         return 1;
     return 0;
@@ -479,14 +475,15 @@ extern const double g_004B80D8;
 extern "C" int _d_inttype(double x)
 {
     if (!(Helper004A250B(x) & 0x90)) {
-        // Round 6: address-taken plain y.  Volatile y (R3/R5,
-        // both operand orders) scheduled the volatile reload
-        // ahead of fld x -- the only diff, same size; plain
-        // y (R4) stayed in ST (101 vs 110).  Taking &y homes
-        // it to [ebp-8] like orig without volatile ordering.
-        double y = Helper004ADF5D(x);
-        double *yp = &y;
-        if (x == *yp) {
+        // Batch 17 r7: revert-with-twist to volatile y
+        // (r6 address-taken plain y shrank to 105 vs orig
+        // 110, fcomp-mem instead of fld y/fucompp; volatile
+        // y was exact size with only the reload scheduled
+        // ahead of fld x).  Twist: y == x operand order so
+        // the volatile reload is the second fld, matching
+        // orig fld x / fld [ebp-8] / fucompp.
+        volatile double y = Helper004ADF5D(x);
+        if (y == x) {
             y = x / g_004B80D8;
             if (Helper004ADF5D(y) == y) {
                 return 2;
@@ -555,8 +552,18 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
         }
     }
     m[i] &= (unsigned int)-1 << s;
-    for (i++; i < 3; i++) {
-        m[i] &= 0;
+    // Batch 17 r7: pointer-walk countdown tail (orig lea
+    // edi,[eax+ebx*4] / sub ecx,ebx / xor eax / rep
+    // stosd; r6 element loop with &= 0 was 115 vs 114,
+    // r5 memset was not intrinsic-expanded at 132).
+    {
+        unsigned int *tail = &m[i + 1];
+        int n = 3 - (i + 1);
+        if (n > 0) {
+            do {
+                *tail++ = 0;
+            } while (--n);
+        }
     }
     return carry;
 }

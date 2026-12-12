@@ -223,18 +223,20 @@ void CPlugins::DoAmxUnload(void *pAmx)
 // Load for its test.  Volatile NULL stores (rounds 1-4) and
 // memset NULL stores (round 5) both gave the allocator a
 // reusable ebx=0 (345 vs 360; /Os pragma round 4: 309).
-// Round 6: NULL stores as int stores through a char*+offsetof
-// address, which alias analysis cannot prove redundant
-// against the inlined ctor zeroing (plain assignments were
-// elided, round 1) and which materialize as imm stores
-// without a reusable zero value, so ebx=0 should die.
+// Round 6 offsetof int stores still used ebx=0 (345 vs
+// 360, imm stores became mov [esi+0x18],ebx x3).  Round 7:
+// chained NULL assignment (AmxUnload = AmxLoad = NULL)
+// plus explicit == NULL / != NULL compares -- the chained
+// store value is not a reusable zero register candidate,
+// so orig imm stores / test compares should return and
+// ebx should die (orig pushes ecx/ebp/esi, no ebx).
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {
     // Orig zeroing shape (edx=this, ecx=0, esi after) is the
     // inlined PluginData_s constructor from a plain new.
     PluginData_s *pPluginData = new PluginData_s;
     pPluginData->hModule = LoadLibraryA(szPluginPath);
-    if (!pPluginData->hModule) {
+    if (pPluginData->hModule == NULL) {
         delete pPluginData;
         return FALSE;
     }
@@ -243,7 +245,8 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     pPluginData->Unload = (Unload_t)GetProcAddress(pPluginData->hModule, "Unload");
     pPluginData->Supports = (Supports_t)GetProcAddress(pPluginData->hModule, "Supports");
 
-    if (pPluginData->Load && pPluginData->Supports) {
+    if (pPluginData->Load != NULL &&
+        pPluginData->Supports != NULL) {
         pPluginData->dwSupportFlags = pPluginData->Supports();
         if ((int)(pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) {
             // Orig reloads dwSupportFlags for the log argument
@@ -258,17 +261,13 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
             pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
         } else {
-            *(int *)((char *)pPluginData +
-                     offsetof(PluginData_s, AmxLoad)) = 0;
-            *(int *)((char *)pPluginData +
-                     offsetof(PluginData_s, AmxUnload)) = 0;
+            pPluginData->AmxUnload = pPluginData->AmxLoad = NULL;
         }
 
         if (pPluginData->dwSupportFlags & SUPPORTS_PROCESS_TICK) {
             pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
         } else {
-            *(int *)((char *)pPluginData +
-                     offsetof(PluginData_s, ProcessTick)) = 0;
+            pPluginData->ProcessTick = NULL;
         }
 
         if (!pPluginData->Load(m_pPluginData)) {

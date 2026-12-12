@@ -163,10 +163,10 @@ int Func00403610(void *amx, int *addr, int **phys, char *str, int pack,
                  int useWchar)
 {
     // Orig: str in ebp, pack loaded straight into ebx and tested
-    // there, cell homed in pack's own slot.  savedPack declared
-    // uninitialized first and assigned in the pack test itself,
-    // so the load lands in ebx (R5 entry-init swapped ebp/ebx).
-    int savedPack;
+    // there, cell homed in pack's own slot.  R6 savedPack copy
+    // cost an extra mov ecx->ebx (+2): use pack itself for both
+    // the flag and the cell slot -- passing &pack forces the
+    // compiler to cache the flag value in ebx across the call.
     unsigned int len;
     if (useWchar) {
         len = Helper0049F1BE((unsigned short *)str);
@@ -174,7 +174,7 @@ int Func00403610(void *amx, int *addr, int **phys, char *str, int pack,
         len = strlen(str);
     }
     len++;
-    if ((savedPack = pack) != 0) {
+    if (pack) {
         len = (len + 3) >> 2;
     }
     int err = Helper00403150(amx, len, addr, (int **)&pack);
@@ -184,7 +184,7 @@ int Func00403610(void *amx, int *addr, int **phys, char *str, int pack,
     if (phys) {
         *phys = (int *)pack;
     }
-    Helper00403250(pack, str, savedPack, useWchar, 0x7fffffff);
+    Helper00403250(pack, str, pack, useWchar, 0x7fffffff);
     return Helper00401C50(amx, *addr);
 }
 
@@ -256,19 +256,20 @@ extern int __fastcall Helper00401B20(short dummy, char *name, void *list,
 int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
 {
     // Orig: err in ebp (xor ebp right after the idiv divisor
-    // use), count homed, list in ebx, arg reloaded from its
-    // slot at the call.  Volatile count homes it (R5) but ebp
-    // went to arg and err homed too; volatile reload of arg
-    // frees ebp for err.
+    // use), count homed only after the jle, list in ebx, arg
+    // reloaded from its slot at the call.  R6 volatile count
+    // stored+reloaded before the test and the goto seterr
+    // inverted the r branch (-2): plain count assigned in
+    // the test sinks the home store past the jle, and an
+    // if/else on r keeps the store fallthrough.
     int err;
     CInner00401BA0 *inner = s->m_0;
     struct {
-        volatile int count;
+        int count;
     } fr;
-    fr.count = (inner->m_28 - inner->m_24) / inner->m_a;
     err = 0;
-    char *p = (char *)inner + inner->m_24;
-    if (fr.count > 0) {
+    if ((fr.count = (inner->m_28 - inner->m_24) / inner->m_a) > 0) {
+        char *p = (char *)inner + inner->m_24;
         do {
             if (!*(int *)p) {
                 char *name;
@@ -282,9 +283,11 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
                 }
                 r = Helper00401B20(inner->m_a, name, list,
                                    *(int volatile *)&arg);
-                if (!r)
-                    goto seterr;
-                *(int *)p = r;
+                if (r) {
+                    *(int *)p = r;
+                } else {
+                    err = 0x13;
+                }
                 goto next;
             seterr:
                 err = 0x13;
@@ -447,20 +450,19 @@ void Func0040FFE0(int a, CUnk0040FFE0 *s, int b, int c)
     s->m_c = Helper00422300(a, s->m_c, b, c);
     Func0040FFE0(a, s->m_1c, b, c);
     CList0040FFE0 *list = s->m_8;
-    if (!list)
-        return;
     // Orig: jle on the movsx result before add esi,0x18 and
-    // the count store; assignment in the test sinks the store
-    // past the branch (R5 plain init stored before jle).
-    int count;
-    if ((count = list->m_0) <= 0)
-        return;
-    {
-        CElem0040FFE0 *p = list->m_18;
-        do {
-            Func0040FFE0(a, p->m_0, b, c);
-            p++;
-        } while (--count);
+    // the count store into the s slot.  R6 assignment in the
+    // test still stored before the jle; count scoped inside
+    // the count>0 branch sinks the home store past it.
+    if (list) {
+        int count = list->m_0;
+        if (count > 0) {
+            CElem0040FFE0 *p = list->m_18;
+            do {
+                Func0040FFE0(a, p->m_0, b, c);
+                p++;
+            } while (--count);
+        }
     }
 }
 
@@ -508,31 +510,29 @@ extern int Helper004016B0(void *amx, int index, char *out);
 
 int Func00401710(void *amx, char *name, int *out)
 {
-    // Orig: hi in ebx, lo in ebp materialized as mov ebp,0 after
-    // dec ebx (flags preserved for js).  lo declared before hi
-    // (R5 hi-first swapped the pair) but hi assigned first.
+    // Orig: hi in ebx, lo in ebp materialized as mov ebp,0
+    // after dec ebx (flags preserved for js).  R6 separate
+    // if/do-while swapped the pair and added test+jl: a for
+    // loop with lo=0 in the init lets the compiler prove the
+    // entry test is hi>=0 and sink lo's zeroing past dec.
     int count;
     int mid;
     int lo;
     int hi;
     char buf[32];
     Helper00401690(amx, &count);
-    hi = count - 1;
-    lo = 0;
-    if (hi >= 0) {
-        do {
-            mid = (hi + lo) / 2;
-            Helper004016B0(amx, mid, buf);
-            int cmp = strcmp(buf, name);
-            if (cmp > 0) {
-                hi = mid - 1;
-            } else if (cmp < 0) {
-                lo = mid + 1;
-            } else {
-                *out = mid;
-                return 0;
-            }
-        } while (lo <= hi);
+    for (lo = 0, hi = count - 1; lo <= hi;) {
+        mid = (hi + lo) / 2;
+        Helper004016B0(amx, mid, buf);
+        int cmp = strcmp(buf, name);
+        if (cmp > 0) {
+            hi = mid - 1;
+        } else if (cmp < 0) {
+            lo = mid + 1;
+        } else {
+            *out = mid;
+            return 0;
+        }
     }
     *out = 0x7fffffff;
     return 0x13;
@@ -559,21 +559,23 @@ struct CUnk0040CF30 {
 void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
                   unsigned short *sizes)
 {
-    // Orig: base in ebp, frame is only the 3 fr slots, ptr
-    // homed and reloaded at the loop head.  Volatile ptr
-    // forces the home/reload; b back in fr (R5 b local kept
-    // a 4th slot and ptr in ebp).
+    // Orig: base in ebp, ptr in esi homed in the first fr
+    // slot and reloaded only at the loop bottom (esi is the
+    // memcpy source), b in edi, b/start stores after the i
+    // test.  R6 volatile ptr put ptr in edx homed, b in esi
+    // and pushed edi inside the branch (+5): plain ptr --
+    // the memcpy esi conflict spills/reloads it naturally.
     char *base = s->m_40;
     struct {
-        char *volatile ptr;
+        char *ptr;
         int b;
         int start;
     } fr;
     int total = s->m_3c->m_18;
     fr.ptr = base + s->m_c + count * 2;
+    int i = count - 1;
     fr.b = s->m_5;
     fr.start = total;
-    int i = count - 1;
     if (i >= 0) {
         do {
             total -= sizes[i];
@@ -608,56 +610,57 @@ struct CUnk00404060 {
 
 int Func00404060(void *amx, CUnk00404060 *s)
 {
+    // Orig slots: len [ebp-4] cached in edi, buf [ebp-8],
+    // cell [ebp-c]; s reloaded from its arg slot at each use
+    // (no register left: i=esi, ch=ebx, len=edi).  R6 fr
+    // {cell,buf} + plain len + volatile s reloads cost +12:
+    // fr in orig slot order, plain s, and the orig loop
+    // control flow (ch==-1 test at the bottom, \r break
+    // straight to the newline, full break to the \r test).
     struct {
-        int *cell;
+        int len;
         char *buf;
+        int *cell;
     } fr;
     Helper00403990();
-    // Orig: len homed in the first frame slot and cached in
-    // edi, s reloaded from its slot at every use.  len is a
-    // plain local only (R5 fr.len + local duplicated the slot
-    // and grew the frame); volatile reloads of s keep edi
-    // free for len.
-    int len = s->m_8;
-    if (len <= 0) {
+    fr.len = s->m_8;
+    if (fr.len <= 0) {
         return 0;
     }
-    {
-        if ((*(CUnk00404060 *volatile *)&s)->m_c) {
-            len *= 4;
-        }
-        int i = 0;
-        fr.buf = (char *)_alloca(len);
-        if (fr.buf) {
-            int ch = Helper004B0AB8();
-            while (ch != -1) {
-                if (ch == '\r') {
+    if (s->m_c) {
+        fr.len *= 4;
+    }
+    int i = 0;
+    fr.buf = (char *)_alloca(fr.len);
+    if (fr.buf) {
+        int ch = Helper004B0AB8();
+        if (ch != -1) {
+            for (;;) {
+                if (ch == '\r')
+                    goto cr;
+                if (i >= fr.len - 1)
                     break;
-                }
-                if (i >= len - 1) {
-                    break;
-                }
                 fr.buf[i] = (char)ch;
                 i++;
                 Helper0049F565((signed char)ch);
                 Helper0049F334(&g_004EBE38);
-                if (i < len - 1) {
+                if (i < fr.len - 1) {
                     ch = Helper004B0AB8();
                 }
+                if (ch == -1)
+                    break;
             }
-            if (ch == '\r') {
-                Helper0049F565('\n');
-            }
-            fr.buf[i] = 0;
-            Helper00403100R(amx,
-                            (*(CUnk00404060 *volatile *)&s)->m_4,
-                            &fr.cell);
-            Helper00403250R(fr.cell, fr.buf,
-                            (*(CUnk00404060 *volatile *)&s)->m_c, 0,
-                            len);
+            if (ch != '\r')
+                goto done;
+        cr:
+            Helper0049F565('\n');
         }
-        return i;
+    done:
+        fr.buf[i] = 0;
+        Helper00403100R(amx, s->m_4, &fr.cell);
+        Helper00403250R(fr.cell, fr.buf, s->m_c, 0, fr.len);
     }
+    return i;
 }
 
 // 0x004078c0 (civil date from millisecond timestamp)
@@ -682,10 +685,11 @@ struct CUnk004078C0 {
 void Func004078C0(CUnk004078C0 *p)
 {
     // Orig: p in ebp, f in ebx, m_28 store duplicated after
-    // each m_8 store.  f declared before any p use; tail
-    // branches inverted so the stores do not merge (R4/R5
-    // merged m_28=1 ahead of the month test).
-    int f;
+    // each m_8 store, month cmp after the m_c store with c
+    // loaded before pop ebx.  R6 f declared first took ebp
+    // and p ebx, and the tail merged m_28 ahead of the cmp:
+    // f declared in the main path only, tail as explicit
+    // goto so both year/m_28 store pairs stay duplicated.
     if (p->m_28) {
         return;
     }
@@ -702,18 +706,19 @@ void Func004078C0(CUnk004078C0 *p)
     int c = (int)(((double)b - g_004B6A40) * g_004B6A38);
     int d = c * 36525 / 100;
     int e = b - d;
-    f = (int)((double)e * g_004B6A30);
+    int f = (int)((double)e * g_004B6A30);
     p->m_10 = b - (int)((double)f * g_004B6A28) - d;
     int month = f - 1;
     if (f >= 14)
         month = f - 13;
     p->m_c = month;
-    if (month <= 2) {
-        p->m_8 = c - 4715;
-        p->m_28 = 1;
-        return;
-    }
+    if (month <= 2)
+        goto le;
     p->m_8 = c - 4716;
+    p->m_28 = 1;
+    return;
+le:
+    p->m_8 = c - 4715;
     p->m_28 = 1;
 }
 
@@ -789,9 +794,11 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len, __int64 offset)
     // (explicit helper call duplicated in R4/R5).
     int remaining = len;
     CNode0040E190 *node;
+    // R6 goto-have tail-duplicated the modulo call into both
+    // node branches (+17) despite the % operator: plain
+    // if/else assignment, single rem computation after.
     if (p->m_18 == offset && offset) {
         node = p->m_20;
-        goto have;
     } else {
         __int64 pos = 0;
         node = p->m_4;
@@ -803,7 +810,6 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len, __int64 offset)
             node = node->m_0;
         }
     }
-have:
     int rem = (int)((unsigned __int64)offset % 0x3fc);
     for (;;) {
         int avail = 0x3fc - rem;
@@ -895,20 +901,20 @@ int Func00403420(char *buf, char **end, int maxlen, int value)
 __int64 Func0040D280(double d)
 {
     // Orig: shared return-min block physically between the
-    // two compares (test ah,41/jne proceed, then test ah,5/jnp
-    // back to it).  Explicit goto layout places the block
-    // there; sequential early returns sank it to the end.
+    // two compares (test ah,41/jne proceed, then test ah,5/
+    // jnp back to it).  R6 goto layout inverted the first
+    // branch to jp-to-end; a nested if keeps jne into the
+    // second compare with the min return fallthrough after.
     __int64 lim;
     lim = (__int64)0x8000000000000000;
-    if (d >= (double)lim)
-        goto second;
+    if (d >= (double)lim) {
+        lim = (__int64)0x7fffffffffffffff;
+        if (d > (double)lim)
+            goto ret;
+        return (__int64)d;
+    }
 ret:
     return (__int64)0x8000000000000000;
-second:
-    lim = (__int64)0x7fffffffffffffff;
-    if (d > (double)lim)
-        goto ret;
-    return (__int64)d;
 }
 
 // 0x00404c60 (PAWN native: UTF-8 string with BOM, optional
@@ -936,13 +942,15 @@ int Func00404C60(void *amx, int *params)
         int *cells;
     } fr;
     // Orig: s2 in esi (xor esi,esi before first call, reused
-    // as the buf-null return value), buf in edi, params in
-    // ebx, amx reloaded for the second call.  Returning s2 on
-    // the alloca-fail path makes the early zeroing live (R5
-    // dead s2 init was deleted, -23 bytes).
-    char *buf;
-    char *cursor;
+    // as the buf-null return value and in the shared tail
+    // epilogue), buf in edi, params in ebx, cursor homed in
+    // the params arg slot.  R6 buf/cursor/s2 decl order gave
+    // buf=esi, s2=edi=params and an inline fail epilogue
+    // (-23): s2 declared+zeroed first, cursor a reference
+    // alias of the params slot.
     char *s2 = 0;
+    char *buf;
+    char *&cursor = *(char **)&params;
     fr.code = 0x26ca;
     Helper00403100(amx, params[1], (int *)&fr.cells);
     Helper00403550(fr.cells, &fr.len);

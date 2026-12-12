@@ -92,17 +92,55 @@
  * untried ideas are then only balanced xor parenthesization
  * (predicted flattened by canonicalization), uniform unsigned
  * int * block pointer type, a __forceinline BLK helper, or a
- * per-TU /G scheduler-model flag (coordinator config change). */
-#define R1S(v,w,x,y,z,i) BLK(i); \
+ * per-TU /G scheduler-model flag (coordinator config change).
+ * Round-6 result (ci17r6e.log): obj 7195 = orig, ndiff still
+ * exactly 163, first diff +0x7b2 -- the statement split was a
+ * no-op (c2 re-merged it into the same expression tree), same
+ * class as the other expression-shape experiments.
+ * Round-7 hypothesis -- __forceinline BLK helper, scoped to the
+ * same 11 S rounds, split statement kept so this is the single
+ * change vs round 6: the four xor terms become function
+ * arguments.  Evidence/lever: every diff region is the disp0
+ * xor (%eax) consumed exactly one position earlier in obj than
+ * orig (pure swaps e.g. +0x9ab orig xor 0x14(%eax) then xor
+ * (%eax), obj reversed; preload swaps e.g. +0xc66 orig preloads
+ * (%eax) into ebx and xors it last, obj preloads 0x34(%eax)
+ * and xors (%eax) from memory).  That is a list-scheduler
+ * tie-break on IL node order, and argument lists are the one
+ * source construct whose IL node creation order differs from a
+ * plain expression: VC creates argument assignment nodes
+ * right-to-left, so the term order seen by the scheduler is
+ * reversed vs the macro expression, which should push the
+ * block[0] term one slot later as in orig.  Unlike rounds
+ * 2/3/5 there is no new local and no extra statement (helper
+ * body is the same xor/rol tree), so no slot-allocation or
+ * stack-cache cascade mechanism; the other 69 rounds keep the
+ * plain macros so matched rounds cannot regress.  If CI shows
+ * ndiff still 163, argument order is canonicalized too and the
+ * remaining untried levers are uniform unsigned int block/a..e
+ * types or a per-TU /G scheduler-model flag (coordinator);
+ * if it grows/cascades, revert to the plain baseline. */
+static __forceinline unsigned long BlkRol1(unsigned long a,
+                                          unsigned long b,
+                                          unsigned long c,
+                                          unsigned long d)
+{
+    return ROL(a ^ b ^ c ^ d, 1);
+}
+#define BLKS(i) (block[i&15] = BlkRol1(block[(i+13)&15], \
+                                       block[(i+8)&15], \
+                                       block[(i+2)&15], \
+                                       block[i&15]))
+#define R1S(v,w,x,y,z,i) BLKS(i); \
     z += ((w&(x^y))^y) + block[i&15] + 0x5A827999 + ROL(v,5); \
     w = ROL(w,30);
-#define R2S(v,w,x,y,z,i) BLK(i); \
+#define R2S(v,w,x,y,z,i) BLKS(i); \
     z += (w^x^y) + block[i&15] + 0x6ED9EBA1 + ROL(v,5); \
     w = ROL(w,30);
-#define R3S(v,w,x,y,z,i) BLK(i); \
+#define R3S(v,w,x,y,z,i) BLKS(i); \
     z += (((w|x)&y)|(w&x)) + block[i&15] + 0x8F1BBCDC + ROL(v,5); \
     w = ROL(w,30);
-#define R4S(v,w,x,y,z,i) BLK(i); \
+#define R4S(v,w,x,y,z,i) BLKS(i); \
     z += (w^x^y) + block[i&15] + 0xCA62C1D6 + ROL(v,5); \
     w = ROL(w,30);
 

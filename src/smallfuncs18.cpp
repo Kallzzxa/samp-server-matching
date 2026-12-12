@@ -87,6 +87,8 @@ static int Helper004340C0(void *db, int rc); // ApiExit: ESI=db, ECX=rc
 static int Helper00411540(int v);
 static void Helper0040D360(void *mem, int a, int b); // SetInt64: ESI=mem
 static void *Helper00416430(void *db, void *pName); // sqlite3NameFromToken: edx=db, eax=pName
+static void *Helper00412AB0(void *db, const char *z, int n); // sqlite3DbStrNDup: edx=db, eax=z, ebx=n
+extern void Helper004083A0(void *p); // sqlite3Dequote, edi=p in orig
 static int Helper004308F0(void *pParse, void *zName); // sqlite3LocateCollSeq: pParse stack, eax=zName
 extern void Helper00408130(void *a, void *b);
 extern void *Helper0041FF70(void *p);
@@ -278,13 +280,18 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // now that the SetString dummy convention is reshaped below
     // (edi=pz, eax=db, fmt stack); db param itself live across
     // both calls should take edi, rc esi.
-    int rc = Helper0042FC30(pStmt);
+    // R7: rc declared before the db copy so rc claims esi
+    // first and db falls to edi. R6 (db param direct, rc
+    // initialized by the call) gave db=esi / rc=edi, the
+    // exact swap of orig (mov edi,ecx / mov esi,eax), same
+    // size 41. Helper0041DB50 convention itself is already
+    // right (edi=pz, eax=db, fmt pushed).
+    int rc;
+    void *db2 = db;
+    rc = Helper0042FC30(pStmt);
     if (rc) {
-        // R6: pzErrMsg passed directly (R5 pz copy inert); the
-        // lever is the Helper0041DB50 dummy below (edi=pz,
-        // eax=db, fmt stack; orig edi=db / esi=rc in this body).
-        Helper0041DB50(pzErrMsg, db,
-                       (const char *)Helper00423080(db));
+        Helper0041DB50(pzErrMsg, db2,
+                       (const char *)Helper00423080(db2));
     }
     return rc;
 }
@@ -560,25 +567,29 @@ extern char g_sz004B8920[];
 
 int Func004374A0(CUnk004374A0 *obj, char *str)
 {
-    // sqlite3_wal_checkpoint: orig keeps iDb and rc in the same
-    // register (esi). R3: single variable again under the current
-    // ebx=db dummy conventions (R2 separate rc/iDb gave obj=118
-    // vs orig=116; the pre-R2 single-var shape was only judged
-    // with the old stack-arg dummy conventions).
-    CUnk004374A0 *db = obj;
-    int rc = 10;
-    Helper00407E50(db->m_44);
+    // sqlite3_wal_checkpoint upstream shape. R7: separate
+    // iDb/rc AND no db copy local (obj param used directly,
+    // ebx=obj as in orig). R6 single-variable + db copy and
+    // R2 separate-vars + db copy both gave obj=118 vs
+    // orig=116; this combination is untried. Orig: ebx=db,
+    // esi=iDb/rc coalesced, edi=str; EF20/251B0 ebx=db with
+    // stack arg, F990 eax=db stack rc/fmt/arg, 340C0
+    // esi=db ecx=rc. Helper0042F990 dummy untouched R7
+    // (cascade watch matched in R6 baseline).
+    int rc;
+    int iDb = 10;
+    Helper00407E50(obj->m_44);
     if (str && *str)
-        rc = Helper0040EF20(db, str);
-    if (rc < 0) {
+        iDb = Helper0040EF20(obj, str);
+    if (iDb < 0) {
         rc = 1;
         Helper0042F990(obj, rc, g_sz004B8920, str);
     } else {
-        rc = Helper004251B0(db, rc);
+        rc = Helper004251B0(obj, iDb);
         Helper0042F990(obj, rc, 0);
     }
-    rc = Helper004340C0(db, rc);
-    Helper00407E90(db->m_44);
+    rc = Helper004340C0(obj, rc);
+    Helper00407E90(obj->m_44);
     return rc;
 }
 
@@ -871,26 +882,26 @@ static __declspec(noinline) int Helper00434630(void *pStmt, int i,
     int *pnData = &nData;
     void **pxDel = &xDel;
     unsigned char *penc = &enc;
-    // R6: no ii copy at all; i parameter used directly and dead
-    // after the pVar computation (eax=i), stmt copy + db local
-    // live across both calls grab esi/ebx so pStmt falls to edi.
-    // R5 stmt+ii copies gave eax=nData / ecx=i / pStmt stack at
-    // 4346c0 (obj=34); orig edi=pStmt, eax=i, zData/nData/xDel/
-    // enc pushed.
-    void *stmt = pStmt;
-    void *db = *(void **)stmt;
-    int rc = Helper0042FD70(stmt, i);
+    // R7: no stmt/db locals at all; pStmt parameter used
+    // directly throughout (edi=pStmt as in orig bindText,
+    // db reloaded from [edi] at each use), i copied to ii
+    // first (ebx=ii in orig, i param dead early -> eax=i).
+    // R6 stmt+db locals gave eax=pStmt / edi=i, the exact
+    // swap of orig, same size 36 (R5 stmt+ii gave 34).
+    int ii = i;
+    int rc = Helper0042FD70(pStmt, ii);
     if (rc == 0) {
         if (*pzData != 0) {
-            char *pVar = *(char **)((char *)stmt + 0x3c) + (i - 1) * 40;
-            rc = Helper0042E460(pVar, (const char *)*pzData, *pnData,
-                                *penc, *pxDel);
+            char *pVar = *(char **)((char *)pStmt + 0x3c) +
+                         (ii - 1) * 40;
+            rc = Helper0042E460(pVar, (const char *)*pzData,
+                                *pnData, *penc, *pxDel);
             if (rc == 0 && *penc != 0)
                 rc = (int)Helper00423080(pVar);
-            Helper0042F990(db, rc, 0);
-            rc = Helper004340C0(db, rc);
+            Helper0042F990(*(void **)pStmt, rc, 0);
+            rc = Helper004340C0(*(void **)pStmt, rc);
         }
-        Helper00407E90(*(void **)((char *)db + 0x44));
+        Helper00407E90(*(void **)(*(char **)pStmt + 0x44));
     }
     return rc;
 }
@@ -907,29 +918,32 @@ static __declspec(noinline) int Helper00436060(void *db,
                                                void **ppStmt,
                                                const char **pzTail)
 {
-    // R6: ppStmt dereferenced/stored only after the second call
-    // and the mutex leave, so it stays callee-saved (esi=ppStmt).
-    // R5 stored *pp right after the prepare call and ppStmt went
-    // on the stack at 436170 (obj=37, extra push); orig eax=db,
-    // esi=ppStmt, zSql/nBytes/0/0/pzTail pushed. db dereferenced
-    // first and dead after the mutex grab (eax=db); the rest are
-    // address-taken stack homes.
-    void **pp = ppStmt;
+    // R7: faithful LockAndPrepare entry (*ppStmt = 0 first,
+    // as in orig mov [esi],0), db copied to db2 (ebx=db2 in
+    // orig, db param dead early -> eax=db), ppStmt parameter
+    // itself stored early and late (esi=ppStmt), remaining
+    // params address-taken stack homes. R5/R6 pp-copy shapes
+    // both gave obj=37 vs orig=38 at 436170 (ppStmt on the
+    // stack); plain early-store shape gave edi=ppStmt, the
+    // db2/mutex/rc grabbers should push it to esi.
+    void *db2 = db;
     const char **pz = &zSql;
     int *pnBytes = &nBytes;
     int *pflag = &saveSqlFlag;
     void **ppOld = &pOld;
     const char ***ppzTail = &pzTail;
-    void *mutex = *(void **)((char *)db + 0x44);
+    void *mutex;
     int rc;
+    *ppStmt = 0;
+    mutex = *(void **)((char *)db2 + 0x44);
     Helper00407E50(mutex);
     rc = Helper0041D7C0(*pnBytes + *pflag + (int)*pz);
     if (*ppzTail)
         **ppzTail = *pz + rc;
     rc = Helper0041D7C0(rc);
     Helper00407E90(mutex);
-    *pp = *ppOld;
-    if (*pp)
+    *ppStmt = *ppOld;
+    if (*ppStmt)
         rc++;
     return rc;
 }
@@ -1022,19 +1036,21 @@ static __declspec(noinline) int Helper0042E460(void *pMem,
 static __declspec(noinline) int Helper0042FC60(void *obj, void *z, int n,
                                                unsigned char enc, void *xDel)
 {
-    // setResultStrOrError upstream. Orig convention: esi=obj,
-    // ecx=n, al=enc, z/xDel on the stack.
-    // R6: no pMem/ctx locals; obj parameter itself live across
-    // the SetStr call and dereferenced after it, with a z-copy
-    // grabber live after the call taking edi. R3/R4/R5 pMem/ctx
-    // local shapes all gave edi=obj at 42fc90/42fcb0 (sole diff,
-    // same size).
-    void *z2 = z;
-    int rc = Helper0042E460((char *)obj + 8, (const char *)z, n, enc,
+    // setResultStrOrError upstream, faithful form. Orig
+    // convention: esi=obj, ecx=n, al=enc, z/xDel on the
+    // stack; real body lea ebx,[esi+8] (pMem in ebx, dead
+    // at the SetStr call), obj live across for the
+    // result_error_toobig push. R7: pMem local with NO
+    // post-call use and plain return rc. R3 pMem + post-call
+    // pMem[0] read kept pMem callee-saved and gave edi=obj;
+    // R6 z2 grabber gave obj on the stack / edi=z. Only
+    // callers are Func0042FC90/0042FCB0 (assigned).
+    char *pMem = (char *)obj + 8;
+    int rc = Helper0042E460(pMem, (const char *)z, n, enc,
                             xDel);
     if (rc == 0x12)
         Helper0042EA10(obj);
-    return rc + (((char *)obj)[8] != 0) + (z2 != 0);
+    return rc;
 }
 // sqlite3ExprCollSeq body shape: pParse used only in-loop
 // (db = pParse->db) and in the final CheckCollSeq (eax). Orig:
@@ -1100,27 +1116,48 @@ static __declspec(noinline) int Helper00411540(int v)
         return g_arr004B5C50[v];
     return 0x4b6bc4;
 }
+static __declspec(noinline) void *Helper00412AB0(void *db,
+                                                 const char *z,
+                                                 int n)
+{
+    // sqlite3DbStrNDup upstream: if (!z) return 0; zNew =
+    // sqlite3DbMallocRawNN(db, n+1); if (zNew) { memcpy;
+    // zNew[n] = 0; } Orig convention: eax=z (tested first,
+    // edi=z), ebx=n (lea ecx,[ebx+1]), edx=db (copied to
+    // esi after the z test, live across the alloc call).
+    if (!z)
+        return 0;
+    int nn = n + 1;
+    void *db2 = db;
+    char *r = (char *)Helper004154A0(db2, nn);
+    if (r) {
+        memcpy(r, z, n);
+        if (db2)
+            r[n] = 0;
+    }
+    return r;
+}
 static __declspec(noinline) void *Helper00416430(void *db, void *pName)
 {
-    // sqlite3NameFromToken upstream. Orig convention:
-    // eax=pName, edx=db.
-    // R6: db dereferenced in a byte loop after pName/z/n are
-    // extracted, so db is the third register value (edx).
-    // R5 address-taken db and R3/R4 z/n-local shapes all pushed
-    // db at 435c10 (sole diff, same size; orig mov edx,ebp).
-    void *zName = 0;
+    // sqlite3NameFromToken upstream, faithful form: if
+    // (pName) { zName = sqlite3DbStrNDup(db, pName->z,
+    // pName->n); sqlite3Dequote(zName); return zName; }
+    // Orig convention: eax=pName, edx=db -- db is a pure
+    // pass-through in edx to DbStrNDup (never dereferenced
+    // here), pName tested and its fields extracted (ebx=n,
+    // eax=z in the real body). R7: pass db through to the
+    // shaped DbStrNDup dummy above. R3-R6 shapes that
+    // dereferenced/address-taken db all pushed db at
+    // 435c10 (obj mov ecx,[esp+c] for pName, same size).
+    // Only caller is Func00435C10 (assigned).
     if (pName) {
-        const char *z = *(const char **)pName;
         int n = ((int *)pName)[1];
-        int i;
-        for (i = 0; i < n; i++) {
-            if (((char *)db)[i] == z[i])
-                break;
-        }
-        zName = Helper004154A0(db, n + (int)z + i - i);
-        Helper00407E90(zName);
+        const char *z = *(const char **)pName;
+        void *zName = Helper00412AB0(db, z, n);
+        Helper004083A0(zName);
+        return zName;
     }
-    return zName;
+    return 0;
 }
 
 // Dummy bodies for declaration-only static callees (C2129).

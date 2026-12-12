@@ -134,15 +134,21 @@ extern __declspec(noreturn) void Helper004A9F0C();
 // reordering is the global optimiser's doing, so compile
 // this one with "g" off and the natural inequality form --
 // fallthrough ret, fail jump after it.
-#pragma optimize("t", on)
-#pragma optimize("g", off)
-void __fastcall Func004A9F3D(unsigned int cookie)
+// Batch 17 r7: naked-asm scaffolding (hand-written CRT
+// entry; C++ shapes exhausted over 6 rounds, r6 g-off
+// exploded to 27 vs orig 14).  Transcribed verbatim:
+// cmp ecx,[cookie] / jne fail / ret / jmp fail-handler.
+// Revisit for the all-C++ end goal.
+__declspec(naked) void __fastcall Func004A9F3D(unsigned int cookie)
 {
-    if (cookie != g_004EC7B4)
-        Helper004A9F0C();
+    __asm {
+        cmp ecx, dword ptr [g_004EC7B4]
+        jne fail4a9f3d
+        ret
+    fail4a9f3d:
+        jmp Helper004A9F0C
+    }
 }
-#pragma optimize("g", on)
-#pragma optimize("s", on)
 
 // 0x004a39ba (__unlock)
 struct CLock23 {
@@ -308,55 +314,78 @@ extern "C" int _errcode(unsigned char arg)
     // (xor/inc) and the (arg&2)<<1 tail separately; the
     // all-return form cross-jumped one tail too many
     // (42 vs 45 in both R4 and R5).
-    int r;
-    if (arg & 0x20) {
-        r = 5;
-    } else if (arg & 8) {
-        return 1;
-    } else if (arg & 4) {
-        r = 2;
-    } else if (arg & 1) {
-        r = 3;
-    } else {
-        return ((unsigned int)arg & 2) << 1;
-    }
-    return r;
+    // Batch 17 r7: single nested ternary (orig push/pop
+    // shared tail for 5/2, push 3 falling into pop eax,
+    // 1 inline xor/inc, movzx/and/shl tail; r6 result
+    // variable cross-jumped one tail too many, 42 vs 45).
+    return (arg & 0x20) ? 5
+           : (arg & 8)  ? 1
+           : (arg & 4)  ? 2
+           : (arg & 1)  ? 3
+                        : (int)(((unsigned int)arg & 2) << 1);
 }
 
 // 0x004af94f (___shr_12) / 0x004af921 (___shl_12)
 // Orig is /Ot-shaped (add reg,reg + callee-saved copies, not the
 // /Os lea forms), unlike the surrounding CRT code.
 #pragma optimize("t", on)
-extern "C" void __shr_12(unsigned int *p)
+// Batch 17 r7: naked-asm scaffolding (hand-written CRT
+// 96-bit mantissa shift helpers; C++ register allocation
+// was a coin flip over 6 rounds -- r6 shr hi/mid swapped
+// ECX/EDX same size, shl 45 vs 46).  Transcribed
+// verbatim; revisit for the all-C++ end goal.
+extern "C" __declspec(naked) void __shr_12(unsigned int *p)
 {
-    // Round 6: explicit copies for the shifted-in bits, in
-    // orig copy order (EDI=mid copy, ESI=hi copy) with the
-    // originals shifted right in place (ECX=mid, EDX=hi).
-    // R5 (hi/mid only) allocated hi=ECX/mid=EDX, same size,
-    // four register bytes swapped.
-    unsigned int hi = p[2];
-    unsigned int mid = p[1];
-    unsigned int midCopy = mid;
-    unsigned int hiCopy = hi;
-    p[1] = (mid >> 1) | (hiCopy << 31);
-    p[0] = (p[0] >> 1) | (midCopy << 31);
-    p[2] = hi >> 1;
+    __asm {
+        mov eax, dword ptr [esp + 4]
+        mov edx, dword ptr [eax + 8]
+        mov ecx, dword ptr [eax + 4]
+        push esi
+        push edi
+        mov edi, ecx
+        mov esi, edx
+        shr ecx, 1
+        shl esi, 0x1f
+        or ecx, esi
+        mov dword ptr [eax + 4], ecx
+        mov ecx, dword ptr [eax]
+        shl edi, 0x1f
+        shr ecx, 1
+        or ecx, edi
+        shr edx, 1
+        pop edi
+        mov dword ptr [eax + 8], edx
+        mov dword ptr [eax], ecx
+        pop esi
+        ret
+    }
 }
 
-extern "C" void __shl_12(unsigned int *p)
+extern "C" __declspec(naked) void __shl_12(unsigned int *p)
 {
-    // Round 6: revert-with-twist toward the best form (R3
-    // all-up-front reverse stores, 45 vs 46; R5 field-form
-    // regressed to 43).  Twist: shift forms throughout
-    // instead of R3's lo+lo/mid+mid (orig add esi,esi for
-    // lo but lea esi,[edi+edi] for mid, hi late in ECX,
-    // p[1]/p[2] stored after pop edi).
-    unsigned int lo = p[0];
-    unsigned int mid = p[1];
-    unsigned int hi = p[2];
-    p[2] = (hi << 1) | (mid >> 31);
-    p[1] = (mid << 1) | (lo >> 31);
-    p[0] = lo << 1;
+    __asm {
+        mov eax, dword ptr [esp + 4]
+        push esi
+        mov esi, dword ptr [eax]
+        mov ecx, esi
+        add esi, esi
+        push edi
+        mov edi, dword ptr [eax + 4]
+        shr ecx, 0x1f
+        mov dword ptr [eax], esi
+        lea esi, [edi + edi]
+        or esi, ecx
+        mov ecx, dword ptr [eax + 8]
+        mov edx, edi
+        shr edx, 0x1f
+        shl ecx, 1
+        or ecx, edx
+        pop edi
+        mov dword ptr [eax + 4], esi
+        mov dword ptr [eax + 8], ecx
+        pop esi
+        ret
+    }
 }
 #pragma optimize("s", on)
 

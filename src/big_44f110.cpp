@@ -213,37 +213,50 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // Round 5 (named currentTime local) was exactly
         // neutral: the R5 obj hex is byte-identical to R4
         // (same 2341, ndiff 74, first diff +0x2d8), so it is
-        // reverted here to the inline GetTime form.
+        // reverted here to the inline GetTime form. Round 6
+        // (hoisting the two tail KBits/sec doubles into named
+        // locals before the call, sent-then-received) was
+        // likewise neutral: R6 baseline first diff is still
+        // +0x2d8 orig=8b obj=89, same size 2341. The hoisted
+        // locals are kept below so round 7 is a single-variable
+        // change from R6.
         //
-        // Sixth hypothesis, structural: hoist the two tail
-        // KBits/sec doubles out of the sprintf argument list
-        // into named locals computed before the call, in
-        // sent-then-received order. Three of the six clusters
-        // (+0x2d8, +0x310, +0x373) are the actualBitsReceived
-        // u64->double conversion staging (load [esi+0xe0] into
-        // ebx, store [esp+0x50], load [esi+0xe4]) and the
-        // messagesInInternalOutputQueue load [esi+0x108]
-        // rotating around that conversion's fmul: in orig the
-        // e0 load sits one staging-copy earlier and the 0x108
-        // load sinks after [esi+0x94]/[esi+0xe8], i.e. the
+        // Seventh hypothesis: division form. Orig computes
+        // the reciprocal once (fld 1.0 at +0x29c, fdiv st,st1
+        // at +0x2a9) and multiplies both conversions by it
+        // (fmul st1 at +0x378 and +0x3b2). That is exactly
+        // the shape VC7.1 /fp:fast reciprocal optimization
+        // produces from two divisions by the same named float
+        // elapsedTime, and division is the likely RakNet
+        // source form; an explicit inverseElapsedTime local
+        // (batch 16 through round 6) gives the scheduler
+        // multiply trees instead of division trees. Three of
+        // the six clusters (+0x2d8, +0x310, +0x373) are the
+        // actualBitsReceived u64->double conversion staging
+        // (load [esi+0xe0] into ebx, store [esp+0x50], load
+        // [esi+0xe4]) and the messagesInInternalOutputQueue
+        // load [esi+0x108] rotating around that conversion's
+        // fmul: in orig the e0 load sits one staging-copy
+        // earlier (before the [esp+0x48] store of
+        // messageDataBitsSent[3] low) and the 0x108 load
+        // sinks after [esi+0x94]/[esi+0xe8], i.e. the
         // conversion subtree outranks the plain field loads.
-        // As sprintf arguments the conversions are subtrees of
-        // the one huge call forest (rounds 1/2/5 reshaped
-        // subtrees or the block head and moved nothing); as
-        // preceding statements they enter the scheduler as
-        // their own trees, which is the untested lever. The
-        // locals are single-use, so they should stay on the
-        // x87 stack and fstp straight into the argument slots
-        // as now (same size); packetloss stays inline so the
-        // +0x4e6 cluster remains a control.
+        // A division node on that subtree raises its
+        // scheduling priority in a way operand swaps (R1),
+        // /8 (R2), block-head locals (R5) and statement
+        // hoisting (R6) did not. If the reciprocal transform
+        // fires, the instruction multiset is unchanged (same
+        // size); if it does not, expect fld 1.0/fdiv/fstp st
+        // to vanish (-10 bytes, two fdiv st,st1 instead of
+        // fmul st1), which is itself the signal to revert.
+        // Packetloss stays inline so the +0x4e6 cluster
+        // remains a control.
         float elapsedTime =
             (Helper0044E910() - s->connectionStartTime) * 0.001f;
-        double inverseElapsedTime = 1.0 / elapsedTime;
         double kbitsPerSecondSent =
-            (double)s->actualBitsSent * inverseElapsedTime * 0.001;
+            (double)s->actualBitsSent / elapsedTime * 0.001;
         double kbitsPerSecondReceived =
-            (double)s->actualBitsReceived * inverseElapsedTime *
-            0.001;
+            (double)s->actualBitsReceived / elapsedTime * 0.001;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"

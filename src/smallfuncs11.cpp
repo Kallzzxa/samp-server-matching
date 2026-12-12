@@ -708,7 +708,14 @@ void *Func0040AE90(void *p_)
     // incremented as a separate statement after the call.
     CNode0040AE30 *p = (CNode0040AE30 *)p_;
     CNode0040AE30 **nextp = &p->m_8;
-    CNode0040AE30 *pp = *nextp;
+    // Round 7: volatile pp.  R6 non-volatile pp stayed in
+    // EAX (85 vs 96: no param-slot reload, no lea nextp,
+    // p in EDI).  Orig homes pp in the param slot and
+    // reloads it for both tests (mov eax,[esp+0xc] /
+    // [esp+0x10]), p in ESI, &cur->m_8 in EDI.  Volatile
+    // forces the slot traffic; earlier double-load cost
+    // was in the pre-cur form.
+    CNode0040AE30 *volatile pp = *nextp;
     int i = 1;
     *nextp = 0;
     p->m_c = 0;

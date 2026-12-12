@@ -116,6 +116,27 @@
 // flag+buffer can pack into the single 8-byte slot and the
 // frame can drop 0x360 -> 0x35c. Else-if chain (R5),
 // lengthBits locals and parameter form untouched.
+// Batch 17 round 7 (R6 obj 3011 vs orig 2989, +15 over R5):
+// R6 obj hex vs R5 obj hex: buffer DID move to orig slot
+// [esp+0x18] and found accesses match orig exactly, but flag
+// landed [esp+0x23] (orig 0x1f), so first/bs/out/in stay +4
+// and frame stays 0x360. The +15 is not the found change
+// itself: +1 cookie xor (mov eax,[g] moffs -> mov edx,[g]
+// disp32, register flip) + 12 alignment pad inserted before
+// the final V08 loop + 2 pad in the ping V07 loop. Channel
+// char is inert here (call site push 0 identical R5/R6/orig
+// 0x4568d4). Seventh hypothesis: declaration order
+// buffer[7] BEFORE bool flag, with no `found` local -- never
+// tried in this combination (R1 buffer-first still had
+// `found`, which grouped flag/found at 0x1a/0x1b ahead of
+// buffer 0x1c; R6 flag-first/no-found puts array at 0x18 and
+// flag at top of the next 4-byte slot 0x23). Orig layout
+// buffer 0x18..0x1e + flag 0x1f + first 0x20 suggests flag
+// declared right after the 7-byte array packs into the same
+// 8-byte slot, dropping frame to 0x35c and shifting
+// first/timeHi/out/bs/in back -4 to orig offsets. Everything
+// else (buffer[0] found, else-if chain, lengthBits locals,
+// parameter form, channel char) untouched.
 // Round-3: round 2 inflated 3022 -> 3109. Byte-diff vs orig shows
 // the culprits were the systemAddress-field SendTo/throttle args
 // (banned+cookie sends no longer tail-merge into the shared
@@ -336,8 +357,8 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
     CIdB5 systemAddress;
     systemAddress.m_0 = binaryAddress;
     systemAddress.m_4 = port;
-    bool flag = false;
     char buffer[7];
+    bool flag = false;
 
     if (rakPeer->V28(rakPeer->V46(systemAddress))) {
         unsigned int i;

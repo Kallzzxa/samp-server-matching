@@ -36,6 +36,12 @@ void con_echo()
 // 0x0048fc00
 void con_kick()
 {
+    // Round 7: szPlayerName declared first in the function
+    // (orig lea ebx,[eax+ebx+0x26d24] overwrites the pool
+    // register before inet_ntoa; R6 inner declaration let
+    // the imul/lea sink past the call into ecx, 145 vs 147).
+    // Declaration order is the allocator steering left.
+    char *szPlayerName;
     char *szArg = strtok(NULL, " ");
     if (!szArg) {
         return;
@@ -61,7 +67,6 @@ void con_kick()
         // locals (rounds 4-5) and inline name (rounds 1-3) all
         // sank the imul past inet_ntoa as 3-operand imul
         // eax,esi,25 after it (145 vs 147).
-        char *szPlayerName;
         logprintf("%s <#%d - %s> has been kicked.", szPlayerName,
                   (int)wPlayerId,
                   (szPlayerName =
@@ -200,6 +205,11 @@ struct CRakPing {
 
 void con_players()
 {
+    // Round 7: szPlayerName declared first (orig imul
+    // esi,esi,25 / lea esi,[esi+ebp+0x26d24] before
+    // inet_ntoa; R6 inner declaration sank both past
+    // GetLastPing into edx, same size, first diff +0x5a).
+    char *szPlayerName;
     RakServerInterface *pRak = pNetGame->m_pRak;
     if (pRak->GetConnectedPlayers()) {
         CPlayerPool *pPlayerPool = pNetGame->m_pPlayerPool;
@@ -219,7 +229,6 @@ void con_players()
                 // it.  Inline args (rounds 1-3,5) sank imul/lea
                 // past both calls (same size, +0x5a); sequenced
                 // locals (round 4) exploded to 192.
-                char *szPlayerName;
                 logprintf("%d\t%s\t%d\t%s", i, szPlayerName,
                           ((CRakPing *)pRak)->GetLastPing(
                               *(CPlayerId6 *)&player_id),

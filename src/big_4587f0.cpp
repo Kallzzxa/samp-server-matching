@@ -11,6 +11,25 @@
 // convention); comments give the probable RakNet meaning. It is NOT
 // yet verified byte-identical in CI.
 //
+// Batch17 R7 (obj 4789 vs orig 4780, +9): R6 char channel
+// landed (xor+mov8 both sites, obj 0xf0/0x182 = orig shape)
+// but cost +8 via regalloc: obj zero-reg ebx + entry stores
+// of time/currentTimeMS (0x29-0x34) + &m_7f4 cached in edi
+// (lea+mov at 0x7f) + 8-byte alignment pad at buffered loop
+// head (0x98); drift +6 at the Send call, back to 0 at
+// Advance. Orig instead xors esi at entry, uses it for the
+// recv-loop error/result compares, and sinks the three zero
+// stores to 0x80 after the loop, keeping esi = time low
+// through the buffered/requested loops (edi = buffered,
+// ebx = &buffered->m_d, queue re-lea'd at the tail 0x1a1).
+// Hypothesis: declare time/currentTimeMS uninitialised and
+// assign 0 after the recv loop, so the zeroing can sink the
+// same way and free ebx/edi for the orig allocation.
+// Predicted -6..-11 (entry stores + queue cache + pad),
+// frame/bs slots unchanged (decl order kept), so credited
+// EH funclets should hold. Alignment pads elsewhere (e.g.
+// obj 13 bytes at packet-loop head 0x6b3 vs orig fallthrough
+// 0x6a2) will reshuffle with the size change.
 // Batch17 R6 (obj 4781 vs orig 4780, +1): channel param char
 // type, the R5 candidate. Method00453AC0 channel and
 // Method004564D0 c are now char (upstream RakNet
@@ -435,8 +454,8 @@ static void QueuePacket(CPacketQueue *queue, CPacket *packet)
 // ---- 0x004587f0 RakPeer::RunUpdateCycle ----
 bool CRakPeer::RunUpdateCycle()
 {
-    __int64 time = 0;
-    unsigned int currentTimeMS = 0;
+    __int64 time;
+    unsigned int currentTimeMS;
     int result;
     int i;
 
@@ -457,6 +476,9 @@ bool CRakPeer::RunUpdateCycle()
         if (m_4)
             return false;
     } while (result > 0);
+
+    time = 0;
+    currentTimeMS = 0;
 
     // Flush buffered packets.
     CBufferedPacket *buffered = m_7f4.First();
