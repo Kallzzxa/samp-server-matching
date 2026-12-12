@@ -75,7 +75,12 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef)
     // mismatched at the same size).
     register unsigned int pos = p->m_4;
     register unsigned int tmp = p->m_14;
-    unsigned int limit = (unsigned int)-1 - pos;
+    // B18R9: limit built in two steps (orig or ecx,-1 /
+    // sub ecx,ebx, ecx=limit / edx=diff; reference param
+    // B18R8 inert at same size, fused -1-pos init
+    // B18R2-R8 still mismatched).
+    unsigned int limit = (unsigned int)-1;
+    limit -= pos;
     diff -= tmp;
     if (diff < limit) {
         limit = diff;
@@ -112,6 +117,11 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef)
 
 // ---- 0x0048adc0 (eax = len in orig, 9 stack args; plain ret;
 //      LzFind GetMatchesSpec2 shape) ----
+// B18R9: de-volatilize matchPos, keep volatile
+// cutValue only (B18R8 both volatile overshot
+// 224 -> 234 vs orig 227; orig cutValue dec/store/
+// reload in its slot is the expensive shape,
+// matchPos slot store is a plain spill).
 // B18R8: volatile mutated parameters matchPos/cutValue
 // (orig matchPos stored back to its parameter slot,
 // cutValue dec/store in its slot at the loop head and
@@ -121,7 +131,7 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef)
 // leave the mangling unchanged).
 static __declspec(noinline) unsigned int *Func0048ADC0(
     unsigned int len, unsigned int lenLimit,
-    volatile unsigned int matchPos,
+    unsigned int matchPos,
     unsigned int pos, unsigned char *cur, unsigned int *son,
     unsigned int cyclicBufferPos, unsigned int cyclicBufferSize,
     volatile unsigned int cutValue, unsigned int *distances);
@@ -164,7 +174,7 @@ unsigned int *AnchorSmallfuncs33ADC0(void *p, void *q,
 
 static __declspec(noinline) unsigned int *Func0048ADC0(
     unsigned int len, unsigned int lenLimit,
-    volatile unsigned int matchPos,
+    unsigned int matchPos,
     unsigned int pos, unsigned char *cur, unsigned int *son,
     unsigned int cyclicBufferPos, unsigned int cyclicBufferSize,
     volatile unsigned int cutValue, unsigned int *distances)
@@ -325,7 +335,11 @@ extern void Helper0048B7A0_0048B030(
 // still mismatched, see round sizes in the report).
 // Reference p is the alternative shape to volatile
 // over-pinning, cf. 48d950/48e0b0.
-__declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
+// B18R9: volatile count parameter (orig dec count
+// in its stack slot at the loop tail; reference p
+// B18R8 inert, obj 161 vs orig 163.  Top-level
+// volatile scalar leaves mangling unchanged).
+__declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, volatile unsigned int count)
 {
     register CUnk0048B7A0 *p = &pRef;
     do {
@@ -447,7 +461,11 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
     // reloaded from the reused parameter slot for
     // the helper push; loop-local avail B18R5-R6
     // was 201 vs orig 213).
-    unsigned int avail;
+    // B18R9: volatile avail local (orig avail stored
+    // to the reused parameter slot at the loop head
+    // and reloaded for the helper push; reference p
+    // B18R8 inert, obj 201 vs orig 213).
+    volatile unsigned int avail;
     do {
         avail = p->m_10;
         if (avail < 4) {
@@ -581,12 +599,16 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // eax^=edx / ecx^=eax / ecx&=ebp / edx=eax;
             // copy-mutate forms still mismatched, obj
             // 169 vs orig 171).
-            unsigned int hash2Value =
+            // B18R9: register hash trio (orig edi=hash2
+            // copy / edx=hash3 copy / ecx=hash, all
+            // three live across the stores; reference p
+            // B18R8 inert, obj 159 vs orig 171).
+            register unsigned int hash2Value =
                 p->m_60[p->m_0[0]] ^ p->m_0[1];
             pos = p->m_4;
-            unsigned int hash3Value =
+            register unsigned int hash3Value =
                 hash2Value ^ ((unsigned int)p->m_0[2] << 8);
-            unsigned int hashValue =
+            register unsigned int hashValue =
                 hash3Value ^ (p->m_60[p->m_0[3]] << 5);
             hashValue &= mask;
             unsigned int *hash = p->m_24;

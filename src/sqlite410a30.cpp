@@ -56,8 +56,14 @@ static int Func00410A30_37C(register const char *z,
     (void)dummy1;
     (void)dummy2;
     register const char *zz = z;
-    int c;
-    int i;
+    // B18R9: register hints on c/i (register z param R8,
+    // parser-loop anchor R7 all inert 1726/1710, z in
+    // edx).  Orig seats c in esi (movzx esi,byte [ebx])
+    // and i in edi/eax across the switch; hinting the
+    // two switch locals speaks to that seating directly
+    // instead of the z convention.  Mangling unchanged.
+    register int c;
+    register int i;
     c = (unsigned char)zz[0];
     switch (c) {
     case '\t': case '\n': case '\f': case '\r': case ' ':

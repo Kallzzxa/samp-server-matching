@@ -239,14 +239,23 @@ __declspec(noinline) static void Func00401240(int len,
         // test EDX,jz entry / load+cmp stack[sp][0],jle exit /
         // dec EDX,jnz back to the load; the while form tests
         // count again at the top of every iteration).
+        // Round 9: goto queue loop with sp advanced before
+        // the buf store (orig load k / cmp k,len jle exit /
+        // load v / inc EBP + %64 fixup / mov [ECX+EDI],EBX /
+        // dec EDX jnz back to the k load; do-while+break
+        // form same-size mismatch, sp store after the buf
+        // store).
         if (count != 0) {
-            do {
-                if (stack[sp][0] <= len)
-                    break;
-                *(int *)(stack[sp][0] + buf) = stack[sp][1];
+            int k, v;
+        queue:
+            k = stack[sp][0];
+            if (k > len) {
+                v = stack[sp][1];
                 sp = (sp + 1) % 64;
-                count--;
-            } while (count != 0);
+                *(int *)(k + buf) = v;
+                if (--count != 0)
+                    goto queue;
+            }
         }
         // Round 7: dest round-trips through its parameter
         // slot each iteration (orig mov ECX,[dest slot] /
@@ -353,11 +362,19 @@ int Func00401320(CAmx29 *amx, char *hdr)
             register int dat2 = *(volatile int *)(hdr + 0x10);
             stk = *(int *)(hdr + 0x18) - dat2 - 4;
         }
-        amx->m_18 = amx->m_1c;
-        amx->m_24 = stk;
-        amx->m_20 = amx->m_24;
-        if (!amx->m_8)
-            amx->m_8 = 0x401070;
+        // Round 9: m_8 loaded into a named temp before the
+        // m_24/m_20 stores, conditional store after them
+        // (orig mov EAX,[EBX+8] / test EAX scheduled before
+        // mov [EBX+0x24],EDX / mov [EBX+0x20],ECX, jnz past
+        // the m_8 store after pop EDI; obj 223 vs orig 222).
+        {
+            int has = amx->m_8;
+            amx->m_18 = amx->m_1c;
+            amx->m_24 = stk;
+            amx->m_20 = amx->m_24;
+            if (!has)
+                amx->m_8 = 0x401070;
+        }
     }
     amx->m_4 = 0;
     Func004010D0(amx);
@@ -484,8 +501,8 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
         }
         do {
             *(i + buf) = (char)('0' + value % 10);
-            i++;
             value /= 10;
+            i++;
         } while (value > 0);
     } else {
         unsigned int v = (unsigned int)value;
@@ -502,18 +519,21 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
                 c += 7;
                 *(i + buf) = c;
             }
-            i++;
+            // Round 9: shift before inc (orig shr ECX,4 /
+            // inc ESI / test ECX; inc-first obj 189 vs 182),
+            // decimal arm likewise divides before inc.
             v >>= 4;
+            i++;
         } while (v);
     }
     {
-        register char pad;
-        if (w < 0) {
-            pad = '0';
+        // Round 9: pad selected by ternary before the w
+        // negation (orig mov AL,'0' / neg EBX on the w<0
+        // arm, mov AL,' ' fallthrough, cmp ESI,EBX after;
+        // if/else pad form obj 189 vs orig 182).
+        register char pad = (char)(w < 0 ? '0' : ' ');
+        if (w < 0)
             w = -w;
-        } else {
-            pad = ' ';
-        }
         if (i < w) {
             // Batch 18 R2: count computed in w itself (orig
             // sub EBX,ESI, n in EBX for the BL/BH pad copies)
@@ -570,12 +590,18 @@ __declspec(noinline) static int Func00403D30(int *state, char *sign,
     // Round 8: fill alias declared first (orig push EBP /
     // mov EBP,fill before the switch jump, state=ECX,
     // sign=EBX, width=EDI, prec=ESI; fill-last same-size).
+    // Round 9: state value cached before the fill alias
+    // (orig mov EDX,[ECX] / cmp EDX,3 / mov AL,c / push
+    // EBP / mov EBP,fill / ja default / jmp table; fill-
+    // alias-first form same-size mismatch, EBP load
+    // scheduled before the state load).
+    int st = *state;
     register char *fill2 = fill;
     register int *state2 = state;
     register char *sign2 = sign;
     register int *width2 = width;
     register int *prec2 = prec;
-    switch (*state2) {
+    switch (st) {
     case 0:
         if (c != '%')
             return -1;
@@ -885,10 +911,11 @@ int Func00405770(void *amx, void *nodep)
     // push and mov EDI,EAX into 0x404ef0; casting nodep
     // directly obj 204 vs orig 185).
     int *&cell = *(int **)&nodep;
-    // Round 8: pack hoisted into a local (obj 204 vs orig
-    // 185; orig reloads node->m_10 but the repeated field
-    // accesses here generate the surplus reloads/cleanups).
-    int pack = node->m_10;
+    // Round 9: pack de-hoisted, node->m_10 reloaded at
+    // each use (orig mov EAX,[ESI+0x10] test before the
+    // size shift, mov ECX,[ESI+0x10] retest after the
+    // alloca, mov ECX,[ESI+0x10] again for the 0x403250
+    // push; hoisted pack local same-size mismatch).
     size = node->m_c;
     // Round 6: shared zero epilogue (orig push EDI before
     // the size test, jle to the common return-0 epilogue
@@ -896,23 +923,23 @@ int Func00405770(void *amx, void *nodep)
     // the epilogue, obj 204 vs orig 185).
     if (size <= 0)
         goto zero;
-    if (pack)
+    if (node->m_10)
         size *= 4;
     Helper00403100(amx, node->m_8, &cell);
     buf = (char *)_alloca(size);
     if (!buf || !cell)
         goto fail;
     {
-        if (pack) {
+        if (node->m_10) {
             // Batch 18 R3: second dummy short copies the
             // pack already in ECX (orig ECX=node->m_10 from
             // the test load, EDX garbage at the 0x405340
             // call; the (short)amx dummy forced a stack
             // reload/movsx setup, obj 194 vs orig 185).
-            n = Func00405340(size, (short)pack,
-                             (short)pack,
+            n = Func00405340(size, (short)node->m_10,
+                             (short)node->m_10,
                              (char *)node->m_4, buf);
-            Func00403250((char *)cell, buf, pack, 0, size);
+            Func00403250((char *)cell, buf, node->m_10, 0, size);
             return n;
         }
         return Helper00404EF0(cell, (void *)node->m_4, size, 1);
@@ -1037,8 +1064,12 @@ int Func004062F0(void *amx, void *nodep)
     // lea EAX,[ECX-1]; R9 reversed comparison still seated
     // field=EAX/len=ECX, same size).
     {
-        register int cap = node->m_c;
-        if (len >= cap)
+        // Round 9: plain cap, len > cap - 1 clamp test
+        // (orig mov ECX,[ESI+0xc] / mov EAX,len / cmp
+        // EAX,ECX / jl skip / lea EAX,[ECX-1] / len slot
+        // store; register cap + len>=cap obj 162 vs 168).
+        int cap = node->m_c;
+        if (len > cap - 1)
             len = cap - 1;
     }
     // Round 5: inverted tests with goto (orig test
@@ -1122,7 +1153,11 @@ int Func00406850(void *amx, void *nodep)
     // Round 8: cell is a volatile reference (orig cell slot
     // reloaded mov EDX,[cell] at the packed-loop back edge
     // and before the unpacked loop; plain ref same-size).
-    int *volatile &cell = *(int *volatile *)&nodep;
+    // Round 9: cell de-volatilised (volatile ref same-
+    // size in R8, obj now 222 vs orig 214; orig cell
+    // slot reloads come from the 0x406170 calls and the
+    // unpacked loop's aliasing, not volatile pinning).
+    int *&cell = *(int **)&nodep;
     int len;
     register int start;
     int count;
@@ -1161,15 +1196,19 @@ int Func00406850(void *amx, void *nodep)
         }
         return 1;
     }
-    do {
-        i++;
-        // Round 6: plain count+i index (orig strength-
-        // reduced pointer loop lea ECX,[EDI+ESI] / shl
-        // ECX,2 / lea EAX,[ESI*4], src/dst offsets stepped
-        // by 4; subscript-address idx form same-size
-        // mismatch, blocked the induction).
-        cell[i] = cell[count + i];
-    } while (cell[i]);
+    // Round 9: explicit dst/src pointers stepped in the
+    // loop (orig lea ECX,[EDI+ESI] / lea EAX,[ESI*4] /
+    // shl ECX,2, then mov ESI,[ECX+EDX+4] / add ECX,4 /
+    // add EAX,4 / mov [EAX+EDX],ESI / cell reload / cmp
+    // [EAX+EDX],0; indexed cell[i]=cell[count+i] form
+    // obj 222 vs orig 214).
+    {
+        int *dst = cell + i;
+        int *srcp = cell + count + i;
+        do {
+            *++dst = *++srcp;
+        } while (*dst);
+    }
     return 1;
 }
 
@@ -1278,7 +1317,10 @@ __declspec(noinline) static int Func00406D10(int len, char *volatile dstp,
     // add with the 0x60 fallthrough; obj je to 0x60).
     t = n & 0x3f;
     *dst++ = (char)(t ? t + 0x20 : 0x60);
-    while (n > 0) {
+    // Round 9: guarded do-while (orig test ESI / jle exit
+    // before push EBP, bottom sub ESI,3 / test ESI / jg
+    // back to the byte loads; while form obj 249 vs 242).
+    if (n > 0) do {
         a = s[0] >> 2;
         b = s[0] << 4;
         // Round 8: nested n>2 inside n>1 (orig cmp ESI,2 /
@@ -1308,7 +1350,7 @@ __declspec(noinline) static int Func00406D10(int len, char *volatile dstp,
         s += 3;
         n -= 3;
         src = s;
-    }
+    } while (n > 0);
     *dst = 0;
     return 1;
 }
@@ -1363,6 +1405,11 @@ __declspec(noinline) static int Func004083A0(char *volatile strp)
     // Round 8: i zeroed before src is formed (orig push ESI /
     // lea ESI,[EDI+1] / xor EAX,EAX on the common switch exit;
     // src-first assignment order same-size mismatch).
+    // Round 9: ch preloaded from str[1] before i/src are
+    // formed (orig mov DL,[EDI+1] on the '[' arm and the
+    // common exit, then push ESI / lea ESI,[EDI+1] / xor
+    // EAX,EAX / test DL; i/src-first form same-size).
+    ch = str[1];
     i = 0;
     src = str + 1;
     // Round 4: ch preloaded before the loop and reloaded
@@ -1370,7 +1417,6 @@ __declspec(noinline) static int Func004083A0(char *volatile strp)
     // switch-exit path, mov DL,[ESI+1] before INC ESI at
     // the loop bottom, TEST DL,DL; while(*src) form with
     // ch=*src at the head same-size mismatch).
-    ch = *src;
     if (ch) {
         // Round 6: next = str + 2 (orig lea ebp,[edi+2];
         // R5 next=src+1 gave lea ebp,[esi+1] and quote in

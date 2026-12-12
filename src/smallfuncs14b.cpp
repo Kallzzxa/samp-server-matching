@@ -13,7 +13,7 @@
 extern void Helper00408130(void *a, void *b);
 extern void *Helper00407E50(void *p);
 static void Helper0040D1E0(void *p); // EAX = p
-static void *Helper0040FC60(void *a, void *p); // EAX = a, ESI = p
+static void *Helper0040FC60(void *p, void *a); // ESI = p, EAX = a (reversed, B18R9)
 
 // R9: dummy definitions moved BEFORE the callers (were at TU
 // end): with only declarations visible at the call sites VC7.1
@@ -63,7 +63,12 @@ extern void Helper0040FCE0X(void *a, void *field);
 // above (obj 32 vs orig 34 = missing mov eax,edi;
 // second arg orig in ESI, a callee-saved register
 // convention only available if no slot is pinned).
-static void *Helper0040FC60(void *a, void *p)
+// B18R9: dummy parameter order REVERSED (p first, a second;
+// orig EAX=a, ESI=p with p field-walked live across calls --
+// declaring the live-across-calls pointer first may seat it
+// in callee-saved ESI and a in EAX, where (a,p) order kept a
+// stack convention, obj 32 vs orig 34 = missing mov eax,edi).
+static void *Helper0040FC60(void *p, void *a)
 {
     // B18R8: shaped field-walking dummy body (mirrors the
     // real 0x40fc60 call pattern) but plain static without
@@ -116,11 +121,15 @@ int Func0040D250(CUnk0040D250 *p)
 void Func0040FCE0(void *a, void *p)
 {
     if (p) {
-        // B18R6: params used directly, no aa alias (orig
-        // mov esi,p / test esi / push edi / mov edi,a /
-        // mov eax,edi: a loaded only after the p test).
-        Helper0040FC60(a, p);
-        Helper00408130(a, p);
+        // B18R9: register alias aa declared inside the if
+        // (orig push esi / mov esi,p / test esi / push edi /
+        // mov edi,a / mov eax,edi: a seated in EDI only
+        // after the p test; direct params left a in its
+        // stack slot, obj 32 vs orig 34) + reversed dummy
+        // call order (p, aa) per the dummy above.
+        register void *aa = a;
+        Helper0040FC60(p, aa);
+        Helper00408130(aa, p);
     }
 }
 
@@ -191,9 +200,20 @@ void Func0046D320(register char **out, int *rem,
     // iteration, dec eax / store / dec ecx pad / store
     // space / test ecx / jg; separate if-break + pad--
     // after the store scheduled differently, same size).
-    for (; pad > 0 && *r != 0; pad--) {
-        (*r)--;
-        *p++ = ' ';
+    // B18R9: manual pad do-while, pad-- BEFORE the space
+    // store (orig entry test ecx,jle; loop mov eax,[esi] /
+    // test / jz done / dec eax / store / dec ecx / mov
+    // [edx],' ' / inc edx / test ecx / jg; for-form pad--
+    // after the store scheduled the decs differently,
+    // same size).
+    if (pad > 0) {
+        do {
+            if (!*r)
+                break;
+            (*r)--;
+            pad--;
+            *p++ = ' ';
+        } while (pad > 0);
     }
     *out = p;
 }

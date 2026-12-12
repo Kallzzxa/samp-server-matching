@@ -142,13 +142,16 @@ double GetElapsedTime()
     // prev_time on the static-init and steady paths;
     // an explicit first-call branch spelling both tails
     // should reproduce that duplication (+8).
-    static double prev_time;
-    static BOOL prev_init = FALSE;
-    if (!prev_init) {
-        prev_init = TRUE;
-        prev_time = cur_sec;
-        return cur_sec - prev_time;
-    }
+    // B18R9: static-init prev_time (manual prev_init
+    // branch R8 266/272; plain static-init forms were
+    // 264 but never combined with BOTH the register
+    // cur_sec hint R6 and the storing ElapsedDelta
+    // helper R7).  Orig is the compiler guard-bit
+    // sequence (mov eax,2 / test al,cl, or guard,2 on
+    // the init path) with the fld st(1)/fsubrp/fxch/
+    // fstp prev_time tail duplicated across the guard;
+    // the manual BOOL branch cannot emit that guard.
+    static double prev_time = cur_sec;
     // Batch 18 R2 plain delta/store/return under the new
     // /Ob1 unit flag was inert (264 vs orig 272, tails
     // still merged).  R3: delta through the forceinline

@@ -383,7 +383,14 @@ int CUnk0045C8F0::Pop()
     // the count-1 store has no register to fold into
     // and should emit orig dec dword [ecx+8].
     int result = *(m_p + count - 1);
-    m_count = count - 1;
+    // B18R9: volatile-cast decrement only (explicit
+    // m_count = count - 1 R8 and plain m_count-- forms
+    // all dec eax + store, 33/32; volatile member R7
+    // regressed 36 because the count READ was volatile
+    // too).  Plain read keeps count/result in eax and
+    // m_p in edx; the volatile RMW alone must emit orig
+    // dec dword [ecx+8] after the scaled load.
+    --*(volatile unsigned int *)&m_count;
     return result;
 }
 

@@ -78,6 +78,10 @@ static void Helper0040D330(void *mem, int n); // SetZeroBlob: ESI/EDI
 static void Helper0042E390(void *p); // VdbeFrameDelete: ESI=p
 static void Helper0040AC90(void *p); // RowSetClear: EDI=p
 static void Helper0042F990(void *db, int rc, const char *fmt, ...); // sqlite3Error: EAX=db
+static void Helper0042F990C(void *db, volatile int rc,
+                            const char *fmt, ...);
+                            // per-caller clone for 4374a0:
+                            // eax=db, rc/fmt/arg stack
 extern void Helper0042EA10(void *p);
 extern void Helper0042EA40(void *p);
 static void *Helper00412BE0(void *q, int a, void *b); // StrAccumFinish: EBX=q
@@ -227,8 +231,8 @@ int Func004346C0(int a, int b, int c, int d, int e)
 }
 
 // 0x00436170
-int Func00436170(void *a, const char *b, int c, void **d,
-                 const char **e)
+int Func00436170(void *a, const char *b, int c,
+                 register void **d, const char **e)
 {
     // B18R3: register ppStmt local in the wrapper itself
     // (obj 40 vs orig 38; orig push esi / mov esi,
@@ -280,6 +284,16 @@ int Func00436170(void *a, const char *b, int c, void **d,
     // sqlite3_prepare_v2 shape passes each argument
     // in its own type with no conversion node).
     // Mangling HHHHH -> PAXPBDHPAPAXPAPBD (report).
+    // B18R9: register hint on the wrapper's own ppStmt
+    // parameter (obj 40 vs orig 38; orig mov eax,
+    // [esp+14] pzTail / mov ecx,[esp+c] nBytes / mov
+    // edx,[esp+8] zSql / push esi / mov esi,[esp+14]
+    // ppStmt / push eax / mov eax,[esp+c] db / push
+    // 0/0/ecx/edx.  Register was tried on a wrapper
+    // local (R3) and on the dummy parameter (R2), not
+    // on the wrapper parameter itself; boosting d at
+    // its home slot should seat it in esi with the
+    // single late load and drop the extra mov).
     return Helper00436060(a, b, c, 0, 0, d, e);
 }
 
@@ -410,15 +424,25 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // so the allocator still dropped both callee-
     // saved registers.  With no valid home for db,
     // pz or rc, edi=db / esi=rc must be kept).
+    // B18R9: register db copy + register rc, pzErrMsg
+    // and pStmt used directly (obj 35 vs orig 41;
+    // orig push esi/edi / mov edi,ecx db / call
+    // finalize with eax=pStmt / mov esi,eax rc / jz
+    // epilogue / push edi / call errmsg / push eax
+    // fmt / mov eax,edi / mov edi,[esp+14] pzErrMsg
+    // / call SetString / add esp,8 / pop edi / mov
+    // eax,esi / pop esi.  Home-killing copies (R7/R8)
+    // still let the allocator reload db/pz and drop
+    // both callee-saved registers; register hints on
+    // exactly the two values orig keeps in edi/esi,
+    // with pzErrMsg left as the late stack reload
+    // into edi, is the untried combination).
     register void *db2 = db;
-    register void *pz2 = pzErrMsg;
-    db = pStmt;
-    pzErrMsg = db2;
-    int rc = Helper0042FC30(db);
+    register int rc = Helper0042FC30(pStmt);
     if (rc) {
         const char *fmt =
             (const char *)Helper00423080(db2);
-        Helper0041DB50(pz2, db2, fmt);
+        Helper0041DB50(pzErrMsg, db2, fmt);
     }
     return rc;
 }
@@ -755,7 +779,7 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
     // the esi store schedule inside the push sequence
     // of each arm, as in orig).
     if (iDb < 0) {
-        Helper0042F990(obj, iDb = 1, g_sz004B8920, str);
+        Helper0042F990C(obj, iDb = 1, g_sz004B8920, str);
     } else {
         // B18R3: nested checkpoint call inside the error
         // call's argument (obj 118 vs orig 116; orig push
@@ -765,8 +789,21 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
         // separately, its cleanup batches into the 42f990
         // add esp,0xc shared with the error arm).
         // B18R4: upstream two-statement rc form above.
-        Helper0042F990(obj, iDb = Helper004251B0(obj, iDb),
-                       0);
+        // B18R9: per-caller clone of the sqlite3Error
+        // dummy with a volatile rc parameter (obj 118
+        // vs orig 116; orig error arm push edi / mov
+        // esi,1 / push fmt / push esi, checkpoint arm
+        // push esi / call 4251b0 / mov esi,eax / push
+        // 0 / push esi, shared mov eax,ebx / call /
+        // add esp,c tail.  The shared dummy homes rc
+        // by address-take, which cost the extra mov
+        // at this call site; a volatile rc parameter
+        // is a homed stack slot by type, so esi is
+        // pushed directly, and the clone keeps the
+        // matched-caller cascade of the shared dummy
+        // untouched).
+        Helper0042F990C(obj, iDb = Helper004251B0(obj, iDb),
+                        0);
     }
     iDb = Helper004340C0(obj, iDb);
     Helper00407E90(obj->m_44);
@@ -1568,6 +1605,30 @@ static __declspec(noinline) void Helper0042F990(void *db, int rc,
     va_start(ap, fmt);
     if (db2) {
         *pErr = *prc;
+        if (fmt)
+            Helper00408130(db2, (void *)fmt);
+        Helper00408130((void *)ap, 0);
+    }
+    va_end(ap);
+}
+
+// Per-caller clone for Func004374A0 (B18R9): volatile rc
+// parameter is a homed stack slot by type (orig push esi
+// for rc in both arms), db consumed early into db2/pErr
+// so it travels in eax, va_start homes fmt/arg on the
+// stack.  Only caller is 4374a0, so reshaping it cannot
+// cascade into the matched callers of Helper0042F990.
+static __declspec(noinline) void Helper0042F990C(void *db,
+                                                 volatile int rc,
+                                                 const char *fmt,
+                                                 ...)
+{
+    va_list ap;
+    void *db2 = db;
+    int *pErr = db ? (int *)((char *)db + 0x14) : 0;
+    va_start(ap, fmt);
+    if (db2) {
+        *pErr = rc;
         if (fmt)
             Helper00408130(db2, (void *)fmt);
         Helper00408130((void *)ap, 0);

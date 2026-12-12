@@ -1379,6 +1379,9 @@ struct CTryEntry974D {
 // COORDINATOR units.csv:
 // ?Func004A974D@@YAPAXRAXPAXRAUCExcept36@@0H11H@Z ->
 // ?Func004A974D@@YAPAXRAXPAXPAUCExcept36@@1H11H@Z
+extern "C" void _ReadWriteBarrier(void);
+#pragma intrinsic(_ReadWriteBarrier)
+
 __declspec(noinline) static void *Func004A974D(
     void *volatile est, void *dummyEdx,
     CExcept36 *pExcept,
@@ -1429,6 +1432,15 @@ __declspec(noinline) static void *Func004A974D(
     // read at the declaration point, before flag/saved
     // Catch, so mov ebx,ecx precedes the param loads.
     register void *result = est;
+    // B18R9: compiler barrier after the result claim
+    // (slot-order decls R7, initializer R8, comma R4,
+    // volatile params R3 all same-size with edi/esi
+    // param loads scheduled ahead of mov ebx,ecx).
+    // The barrier forbids hoisting the pCatch/pExcept
+    // param loads above the est read, so orig order
+    // mov ebx,ecx / mov edi,[ebp+0xc] / mov esi,[ebp+8]
+    // should emit.  No code emitted; mangling unchanged.
+    _ReadWriteBarrier();
     flag = 0;
     savedCatch = *(void **)((char *)pCatch - 4);
     frameInfo = Helper004A165A(frameBuf, pExcept->m_18);

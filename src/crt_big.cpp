@@ -213,9 +213,19 @@ struct CCpInfoCB {
 extern __declspec(dllimport) int __stdcall Import004B2170CB(
     int cp, CCpInfoCB *info);          // GetCPInfo
 
+// B18R9: volatile len1/len2 parameters.  Orig keeps
+// both lengths in their parameter home slots (cmp
+// [len1],edi / push [len1] / mov [len1],eax after
+// strncnt, push [len1]/[len2] at the CompareStringA
+// and MultiByteToWideChar sites); plain parameters
+// promote to registers and drop the slot traffic
+// (obj 892 vs orig 900, -8).  extern "C" symbol
+// unchanged.
 extern "C" int __crtCompareStringA(int locale, int flags,
-                                   const char *src1, int len1,
-                                   const char *src2, int len2,
+                                   const char *src1,
+                                   volatile int len1,
+                                   const char *src2,
+                                   volatile int len2,
                                    int cp)
 {
     // Round 8 explicit zero-before-one was inert (892 vs
@@ -298,11 +308,11 @@ extern "C" int __crtCompareStringA(int locale, int flags,
         if (ansiCp == -1)
             return 0;
         if (ansiCp != useCp) {
-            converted1 = Helper004AF66DCB(useCp, ansiCp, src1, &len1,
+            converted1 = Helper004AF66DCB(useCp, ansiCp, src1, (int *)&len1,
                                           0, 0);
             if (converted1 == 0)
                 return 0;
-            converted2 = Helper004AF66DCB(useCp, ansiCp, src2, &len2,
+            converted2 = Helper004AF66DCB(useCp, ansiCp, src2, (int *)&len2,
                                           0, 0);
             if (converted2 == 0) {
                 Helper0049F666CB(converted1);
@@ -454,8 +464,16 @@ struct CUnicodeStringCB {
     char *m_4;                         // Buffer
 };
 
+// B18R9: volatile arglist parameter.  Orig keeps
+// arglist in its parameter home slot (add
+// [ebp+0x1e4],4 / mov eax,[ebp+0x1e4] / mov
+// eax,[eax-4] at every va_arg site); a plain
+// parameter promotes to a register and the sites
+// lose the slot update/reload pair (obj code 2010
+// = orig 2010, bytes differ at those sites).
+// extern "C" symbol unchanged.
 extern "C" int _output(CFileCB *stream, const char *format,
-                       char *arglist)
+                       char *volatile arglist)
 {
     // B18: obj code 2010 = orig code 2010; judged 2042
     // includes the 32 B jump table in the .text gap
@@ -932,18 +950,20 @@ extern "C" int _output(CFileCB *stream, const char *format,
 // both pragmas; expected back to the round-8 plain
 // form (~3425, format promoted to edi vs orig home
 // slot -- that register wall remains).
-// B18R8: volatile stream parameter.  Orig reloads
-// stream from its parameter home slot at every inc
-// site (mov edx,[ebp+8] before each __inc call,
-// stream in EDX) and never promotes it; volatile
-// format/arglist were falsified (rounds 4/6) but
-// stream was not tried.  Pinning stream to its home
-// slot should add the orig reload traffic (obj
-// 3425 vs orig 3452, -27) and free a register for
-// ch = esi / edi = zero.  extern "C" symbol
-// unchanged.
-extern "C" int _input(CFileCB *volatile stream,
-                      const char *format, char *arglist)
+// B18R9: volatile arglist only.  B18R8 volatile
+// stream overshot obj 3425 -> 3483 vs orig 3452
+// (+58: an inc-site reload at every site);
+// volatile format (round 6) and format+arglist
+// (round 4) were likewise falsified, but arglist
+// alone is untried.  Orig keeps arglist in its
+// parameter home slot (add [ebp+0x10],4 at the
+// pointer fetch, arglist_saved copy and restore
+// through the slot) while format/ch take esi/edi;
+// pinning only arglist adds that bounded slot
+// traffic.  extern "C" symbol unchanged.
+extern "C" int _input(CFileCB *stream,
+                      const char *format,
+                      char *volatile arglist)
 {
     // B18R4: declarations in reverse orig slot order
     // (the B18R2 pattern that moved __output and

@@ -535,10 +535,21 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
     // value folded, obj 130 vs orig 139).  The ctor
     // this/memcpy-end materialization is the residue
     // source not yet tried.
-    // R8: ClearRange24 end-pointer form (see helper).
+    // B18R9: end local kept live across the memset by
+    // __assume, memset value through a named zero (orig
+    // xor ecx,ecx / xor eax,eax / lea edi,&tmp[16] dead
+    // end / mov edi,out / rep stosd / lea ecx,[ecx] pad;
+    // ClearRange24 inline-helper form folded the end,
+    // obj 130 vs orig 139).  The assume should pin the
+    // end materialization in EDI without a store.
     unsigned int tmp[16];
     memcpy(tmp, a, sizeof(tmp));
-    ClearRange24(out, tmp, tmp + 16);
+    {
+        unsigned int *end = tmp + 16;
+        unsigned int zero = 0;
+        memset(out, zero, (char *)end - (char *)tmp);
+        __assume(end == tmp + 16);
+    }
     BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
 }
 
@@ -575,10 +586,19 @@ void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
     // eax,eax / rep movsd / xor ecx,ecx, unrolled out
     // stores, lea edi,&tmp[8] sunk between stores 6/7;
     // CopyRange24 form obj 146 vs orig 155).
-    // R8: ClearRange24 end-pointer form (see helper).
+    // B18R9: end local + named zero + __assume, as
+    // 0x00452b50 (orig xor eax,eax / rep movsd / xor
+    // ecx,ecx / unrolled out stores / lea edi,&tmp[8]
+    // sunk / lea ecx,[ecx] pad; ClearRange24 form
+    // folded the end, obj 146 vs orig 155).
     unsigned int tmp[8];
     memcpy(tmp, a, sizeof(tmp));
-    ClearRange24(out, tmp, tmp + 8);
+    {
+        unsigned int *end = tmp + 8;
+        unsigned int zero = 0;
+        memset(out, zero, (char *)end - (char *)tmp);
+        __assume(end == tmp + 8);
+    }
     BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
 }
 
@@ -652,75 +672,17 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // stores EAX/EDX, mov ecx,1 early, y[7] sunk between
     // pushes; clean memset form obj 148 vs orig 147,
     // brace-init with old y form was 144).
-    unsigned int x[8];
-    unsigned int y[8];
-    // R9: x[4]=1 first, through a register one and a
-    // volatile store, so it materializes early as
-    // mov ecx,1 / mov [esp+0x30],ecx amid the x zero
-    // stores (orig), instead of the late c744 imm32
-    // store (R6 obj 144 vs orig 147; R7 y[8]=0 grew the
-    // frame to 0x64, R8 r[-8]=0 overshot to 153 -- both
-    // reverted; the duplicate x[0]=0 below already
-    // materialized between the pushes in R6).
-    // B18: statements in orig store order with two zero
-    // register variables (z2 = z copy is orig mov edx,eax,
-    // x[6] stored through EDX, other x zeros through EAX)
-    // and explicit y[4..7] zero stores through a third
-    // zero register (orig xor ecx,ecx after the a loads,
-    // y[7] sunk between the argument pushes -- it is
-    // y[7], not a duplicate x[0]).  R9 was 144 vs orig
-    // 147 (missing mov edx,eax + scheduling).
-    // R2: B18 explicit store order, but a used direct
-    // (no ap copy -- orig ecx=[esp+0x64] once, loads
-    // [ecx]/[ecx+4]/[ecx+8]/[ecx+0xc] interleaved) and
-    // one declared with z/z2 at the top (orig xor eax,
-    // eax / mov edx,eax before the first store, mov
-    // ecx,1 after x[1]=0).  y high half via memset
-    // instead of four z3 stores (orig xor ecx,ecx,
-    // y[4]/y[5] stores, y[2], y[6], y[3], lea r,
-    // y[7] sunk between pushes -- memset expansion
-    // interleaves the same way without pinning z3).
-    // R4: clean memset/struct-copy form (orig scattered
-    // x zero stores through EAX/EDX with mov edx,eax,
-    // mov ecx,1 early for x[4], a loads interleaved, y
-    // high zeros through ECX with y[7] sunk between the
-    // pushes; explicit element stores in orig order
-    // were obj 142 vs orig 147).
-    // R6: y low half via memcpy (orig a loads interleaved
-    // with x stores, y[4..6] zero through ECX, y[7] sunk
-    // between pushes; struct-copy y + brace x obj 144/147).
-    // R7: explicit x stores in orig order (z2 = z copy
-    // is orig mov edx,eax, x[6] through EDX, one in ECX
-    // stored early) split around the y memcpy, y high
-    // half memset (orig y[4..6] zero through ECX, y[7]
-    // sunk between pushes; brace-init x + memcpy y
-    // obj 144 vs orig 147, all-explicit was 142).
-    // R8: independent zero variables per store group
-    // (orig xor eax,eax / mov edx,eax with x[6] through
-    // EDX, xor ecx,ecx for the y high zeros with y[7]
-    // sunk between the pushes; z2 = z copy CSE'd away
-    // and memset zero reused EAX, obj 144 vs orig 147).
-    // z2/z3 each materialize their own zero register.
-    {
-        unsigned int z = 0;
-        unsigned int one = 1;
-        x[5] = z;
-        x[7] = z;
-        x[0] = z;
-        x[1] = z;
-        x[4] = one;
-        memcpy(y, a, 16);
-        x[2] = z;
-        {
-            unsigned int z2 = 0;
-            x[6] = z2;
-        }
-        x[3] = z;
-    }
-    {
-        unsigned int z3 = 0;
-        memset(&y[4], z3, 16);
-    }
+    // B18R9: both arrays as brace initializers, y's low
+    // half initialized elementwise from a (orig xor eax,
+    // eax / mov edx,eax, x zero stores scattered through
+    // EAX/EDX, mov ecx,1 early for x[4], a loads
+    // interleaved with the x stores, xor ecx,ecx for the
+    // y high zeros with y[7] sunk between the argument
+    // pushes; explicit stores / memcpy y / memset y-high
+    // forms were obj 142-144 vs orig 147).  Two init
+    // lists give the scheduler both store groups at once.
+    unsigned int x[8] = {0, 0, 0, 0, 1, 0, 0, 0};
+    unsigned int y[8] = {a[0], a[1], a[2], a[3], 0, 0, 0, 0};
     Helper004528C0(x, y, r);
     *(CBig4_24 *)out = *(CBig4_24 *)r;
 }
@@ -858,6 +820,17 @@ struct CUnk0045B500 {
         }
         return m_8 - m_4 + m_c;
     }
+    // B18R9: grow-loop clone of Size in ternary form
+    // (orig grow loop diff-then-conditional-add with
+    // ecx=m_4/edx=m_8/edi=m_c hoisted, copy loop and
+    // tail branchy sub/sub+add; single if/return Size
+    // everywhere and single ternary Size everywhere
+    // both obj 189 vs orig 173).  Per-call-site clones
+    // let each expansion take its orig shape.
+    unsigned int SizeGrow()
+    {
+        return m_4 <= m_8 ? m_8 - m_4 : m_8 - m_4 + m_c;
+    }
     void Wrap();
 };
 
@@ -882,7 +855,7 @@ void CUnk0045B500::Wrap()
     // buf strength-reduced to an EDI cursor each time.
     if (m_c) {
         unsigned int newcap = 1;
-        while (newcap <= Size()) {
+        while (newcap <= SizeGrow()) {
             newcap <<= 1;
         }
         CPair0045B500 *buf =
@@ -916,30 +889,38 @@ struct CUnk0045B670 {
     // m_4->m_8 = m_4; volatile forced a second load.
     CNode0045B670 *m_4;
     CNode0045B670 *m_8;
-    void Wrap(void **val);
+    void Wrap(void *&val);
     // R8: second-insert as an inline member (orig link
     // stores, then mov eax,[esp+0xc] / mov ecx,[eax] /
     // mov edx,[esi+8] / mov [edx],ecx; barrier form
     // still hoisted the val load, same size 189).  The
     // inline boundary may preserve statement order.
-    __forceinline void InsertSecond(void **val)
+    __forceinline void InsertSecond(void *&val)
     {
         m_8 = (CNode0045B670 *)Helper004A12F1(0xc);
         m_4->m_8 = m_8;
         m_4->m_4 = m_8;
         m_8->m_4 = m_4;
         m_8->m_8 = m_4;
-        m_8->m_0 = *val;
+        m_8->m_0 = val;
         m_0 = 2;
         m_8 = m_4;
     }
 };
 
-void CUnk0045B670::Wrap(void **val)
+// B18R9: val as a reference parameter (list insert
+// const T& shape; orig push 0xc hoisted before the
+// m_0 test, *val loaded late in the second branch,
+// value-first else branch with inc ecx for m_0;
+// void** form same size 189, byte mismatch).  The
+// reference aliasing rules may reschedule the loads.
+// Symbol: ?Wrap@CUnk0045B670@@QAEXPAPAX@Z ->
+// ?Wrap@CUnk0045B670@@QAEXAAPAX@Z (coordinator).
+void CUnk0045B670::Wrap(void *&val)
 {
     if (!m_0) {
         m_4 = (CNode0045B670 *)Helper004A12F1(0xc);
-        m_4->m_0 = *val;
+        m_4->m_0 = val;
         m_4->m_8 = m_4;
         m_4->m_4 = m_4;
         m_0 = 1;
@@ -955,7 +936,7 @@ void CUnk0045B670::Wrap(void **val)
         // m_0). R6-R8 link-first order rotated the whole
         // else branch (obj m_8=ecx, val late, inc eax).
         {
-            void *value = *val;
+            void *value = val;
             node->m_0 = value;
         }
         node->m_4 = m_8;
@@ -963,7 +944,7 @@ void CUnk0045B670::Wrap(void **val)
         m_8->m_8->m_4 = node;
         m_8->m_8 = node;
         // Orig increments m_0 in ECX; m_0++ and m_0 = m_0 + 1
-        // both used EAX (else-branch val/*val/m_8 registers
+        // both used EAX (else-branch val/val/m_8 registers
         // are also rotated vs orig).  Round 5: pre-increment.
         ++m_0;
     }
@@ -1072,19 +1053,6 @@ struct CPool004708E0 {
         }
         return 0;
     }
-    // R8: unsigned short id passed by value (orig
-    // mov ax,[esi+4] / cmp ax,0x3e8 recheck after the
-    // virtual call, xor edi,edi on bound fail, lea
-    // edi,[eax+edx+0x26d24]; manual ternary in caller
-    // obj 163 vs orig 166, int-id GetName was 162).
-    // The by-value copy is a fresh unknown at inline.
-    char *GetName(unsigned short id)
-    {
-        if (id >= 1000) {
-            return 0;
-        }
-        return m_26d24[id];
-    }
 };
 
 struct CRak004708E0 {
@@ -1157,6 +1125,19 @@ struct CNet24 {
     void *m_18;
     char _pad3[0x40 - 0x1c];
     CRak004708E0 *m_40;
+    // B18R9: GetName as a CNet24 member, this = g
+    // (orig mov ax,[esi+4] / cmp ax,0x3e8 recheck after
+    // the virtual call, xor edi,edi on bound fail,
+    // ecx=g / edx=[ecx+8] / movzx eax,ax / imul eax,
+    // 0x19 / lea edi,[eax+edx+0x26d24]; pool-member
+    // GetName obj 163 vs orig 166, manual form 162).
+    char *GetName(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_8->m_26d24[id];
+    }
     void Method004940E0(char *name, char *ip, char *reason);
     void Method00494040(unsigned short playerid);
 };
@@ -1210,7 +1191,7 @@ int Func004708E0(void *amx, int *params)
     // eax,ax / imul eax,0x19 / lea edi,[eax+edx+
     // 0x26d24]; GetName method form obj 162 vs 166).
     // R8: by-value ushort GetName (see pool struct).
-    name = g_004FC438->m_8->GetName(
+    name = g_004FC438->GetName(
         *(unsigned short *)&params[1]);
     g_004FC438->Method004940E0(name, Import004B2258(id.m_0),
                                g_sz004BE4E0);

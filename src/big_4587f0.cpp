@@ -661,7 +661,31 @@ bool CRakPeer::RunUpdateCycle()
                     packet->m_2 = req->m_0.m_0;
                     packet->m_6 = req->m_0.m_4;
                     packet->m_0 = 0xffff;
-                    QueuePacket(&m_dd0, packet);
+                    // Round 9 fresh lever (R8 register
+                    // hints inert, obj 4789 vs orig 4780;
+                    // bufferedId inert, register packetId
+                    // inert, packetId macro regressed):
+                    // packet-queue local pointer at the
+                    // three QueuePacket sites, declared
+                    // after the packet fill. Orig caches
+                    // lea esi,[ebp+0xdd0] after the fill
+                    // and reuses mov ecx,esi for both
+                    // AllocNode and Push (0x458ab8 req
+                    // packet, 0x458d58 0x26 packet,
+                    // 0x459a35 disconnect packet); passing
+                    // &m_dd0 to the inline helper risks
+                    // re-lea [ebp+0xdd0] disp32 at each
+                    // of the two calls (+4/site). The
+                    // requested/buffered queue locals
+                    // (B18R1/R2, +8) were whole-loop
+                    // locals; this one is short-lived per
+                    // site, matching the orig lea point.
+                    // Predicted -6..-9 (2B x 3 sites plus
+                    // possible esi cascade); EH funclets
+                    // 4b0fc0..4b100d/4b1c20 scope
+                    // unchanged; no units.csv change.
+                    CPacketQueue *queue = &m_dd0;
+                    QueuePacket(queue, packet);
                 }
                 if (req == first) {
                     m_3c4.Advance();
@@ -733,7 +757,8 @@ bool CRakPeer::RunUpdateCycle()
                 packet->m_2 = id.m_0;
                 packet->m_6 = id.m_4;
                 packet->m_0 = (unsigned short)i;
-                QueuePacket(&m_dd0, packet);
+                CPacketQueue *queue = &m_dd0;
+                QueuePacket(queue, packet);
             }
             Method004564D0(id, 0, 1, 0);
             continue;
@@ -746,7 +771,8 @@ bool CRakPeer::RunUpdateCycle()
             packet->m_2 = id.m_0;
             packet->m_6 = id.m_4;
             packet->m_0 = (unsigned short)i;
-            QueuePacket(&m_dd0, packet);
+            CPacketQueue *queue = &m_dd0;
+            QueuePacket(queue, packet);
             continue;
         }
 

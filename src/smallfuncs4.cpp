@@ -849,8 +849,18 @@ struct CUnk0040BA20 {
 // reversed compare spelling (-1 <= value); orig cmp
 // edx,-1 / jl / jg / cmp eax,-1 / jb is the >= -1 test
 // with the constant on the left of the source compare.
-extern "C" long long __fastcall SetValue0040BA20(
-    CUnk0040BA20 *self, int dummy, long long value, ...)
+// B18R9: static dummy-first form (extern-C variadic
+// __fastcall R6/R8 judged 48/33: __fastcall ignored,
+// self on stack).  Orig ecx=self, __int64 at [esp+4],
+// plain ret is the VC7.1 static convention with a
+// dummy first argument in eax, self second in ecx and
+// the __int64 on the stack -- same dummy-arg pattern
+// as CallCatchBlock 0x004a974d.  Body/compare unchanged.
+// COORDINATOR units.csv: _SetValue0040BA20 ->
+// ?SetValue0040BA20@@YA_JHPAUCUnk0040BA20@@_J@Z
+static long long SetValue0040BA20(int dummy,
+                                  CUnk0040BA20 *self,
+                                  long long value)
 {
     (void)dummy;
     if (-1 <= value)
@@ -860,7 +870,7 @@ extern "C" long long __fastcall SetValue0040BA20(
 
 long long Anchor0040BA20(CUnk0040BA20 *self, long long value)
 {
-    return SetValue0040BA20(self, 0, value);
+    return SetValue0040BA20(0, self, value);
 }
 
 // 0x0046fdc0

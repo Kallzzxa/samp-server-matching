@@ -230,7 +230,12 @@ static void Func0048BFC0(CRange34 &rcRef, unsigned short &probsRef,
     // mismatched at the same size, so the callee-saved
     // seating is the remaining lever).
     register unsigned int mask = 0x100;
-    register unsigned int m = symbol | mask;
+    // B18R9: m copy then or in place (orig mov esi,eax /
+    // or esi,ebx, esi=m / ebx=mask / ebp=match / edi=prob;
+    // reference params B18R8 inert at same size, fused
+    // symbol|mask init B18R3-R8 still mismatched).
+    register unsigned int m = symbol;
+    m |= mask;
     do {
         // R7: m>>8 in its own local after index (orig
         // ecx=mask&match / edx=m / push bit / shr edx,8 /
@@ -315,8 +320,12 @@ static unsigned int Func0048C070(unsigned short &probsRef,
         // ebx=bit / neg ebx / sar ebx,4 / and ebx,0x7f;
         // unsigned bit + cast form B18R5-R6 was 63 vs
         // orig 64).
-        int bit = (symbol >> 7) & 1;
-        unsigned int prob = (&probsRef)[symbol >> 8];
+        // B18R9: register bit/prob (orig ebx=bit then
+        // ebx=price load, edi=prob/idx, eax=price,
+        // ecx=symbol; reference params B18R8 inert,
+        // obj 63 vs orig 64).
+        register int bit = (symbol >> 7) & 1;
+        register unsigned int prob = (&probsRef)[symbol >> 8];
         unsigned int idx = (prob >> 4) ^
                            (unsigned int)((-bit >> 4) & 0x7f);
         symbol <<= 1;
@@ -462,10 +471,14 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     unsigned int p0 = (&probsRef)[0];
     a = prices[p0 >> 4];
     unsigned int p1 = (&probsRef)[1];
-    unsigned int p1c = p1;
+    // B18R9: p1c copy local dropped, c computed from
+    // p1 directly (orig edi=p1 copy made by the
+    // allocator, ecx=p1^0x7f0 / eax=p0^0x7f0 / ebp=c;
+    // reference params B18R8 inert, obj 263 vs
+    // orig 261).
     b = prices[(p1 ^ 0x7f0) >> 4];
     unsigned int t = prices[(p0 ^ 0x7f0) >> 4];
-    c = prices[p1c >> 4];
+    c = prices[p1 >> 4];
     b += t;
     c += t;
     for (i = 0; i < 8; i++) {
@@ -668,7 +681,14 @@ static void Func0048C6A0(unsigned int index, CEnc34 &encRef, unsigned int *out)
     register unsigned int nextBack = EU(enc, cur * 0x30 + 0x550);
     EI(enc, 0x18) = (int)cur;
     do {
-        if (EU(enc, cur * 0x30 + 0x53c) != 0) {
+        // B18R9: curOpt base pointer local for the
+        // price/m_44/m_48 loads (orig edi=cur*0x30+enc,
+        // [edi+0x53c]/[edi+0x544]/[edi+0x548], eax=next
+        // base; reference enc B18R8 inert, obj 208 vs
+        // orig 209.  Partial form only -- all-opt
+        // array form B18R5 shrank to 176).
+        char *curOpt = (char *)enc + cur * 0x30;
+        if (*(unsigned int *)(curOpt + 0x53c) != 0) {
             EU(enc, next * 0x30 + 0x54c) = next - 1;
             EU(enc, next * 0x30 + 0x550) = 0xffffffff;
             EU(enc, next * 0x30 + 0x53c) = 0;
@@ -680,9 +700,9 @@ static void Func0048C6A0(unsigned int index, CEnc34 &encRef, unsigned int *out)
             if (EU(enc, (cur * 3 + 0x54) << 4) != 0) {
                 EU(enc, next * 0x30 + 0x50c) = 0;
                 EU(enc, next * 0x30 + 0x51c) =
-                    EU(enc, cur * 0x30 + 0x544);
+                    *(unsigned int *)(curOpt + 0x544);
                 EU(enc, next * 0x30 + 0x520) =
-                    EU(enc, cur * 0x30 + 0x548);
+                    *(unsigned int *)(curOpt + 0x548);
             }
         }
         {
@@ -713,9 +733,16 @@ __declspec(noinline) void Func0048DC50(CEnc34 &encRef, unsigned int posState)
     // ebx=len/value; plain rc B18R5-R6 still
     // mismatched at the same size).
     register CRange34 *rc = (CRange34 *)EP(enc, 0x98);
-    Func0048BF20(rc, EPROB(enc, 0x32408 + ((EU(enc, 0x44) << 4) +
-                                           posState) * 2), 1);
-    Func0048BF20(rc, EPROB(enc, 0x32588 + EU(enc, 0x44) * 2), 0);
+    // B18R9: prob pointer local reused for both
+    // BF20 calls (orig edi=prob temp, esi=rc,
+    // ebp=enc, ebx=len; reference enc B18R8 inert
+    // at same size, inline EPROB args B18R5-R8
+    // still mismatched).
+    unsigned short *prob =
+        EPROB(enc, 0x32408 + ((EU(enc, 0x44) << 4) + posState) * 2);
+    Func0048BF20(rc, prob, 1);
+    prob = EPROB(enc, 0x32588 + EU(enc, 0x44) * 2);
+    Func0048BF20(rc, prob, 0);
     // B18R5: state and len locals, check/prices inline
     // in the call (orig edx=state / eax=g[state], lea
     // ecx prices / push, m_64 test/setz dl, state
@@ -1112,19 +1139,30 @@ void Func0048F000(float w, float x, float y, float z,
     // ops (m10 fld wz / fadd xy, m02 wy+xz, m21
     // wx+yz; the xy+wz / xz+wy / yz+wx association
     // B18R7 still mismatched at the same size).
-    *p10 = (wz + xy) + (wz + xy);
+    // B18R9: named cross-sum locals, doubled from
+    // the local (orig fld st0 / fadd st2 / fadd
+    // st0,st0, second term reused on the x87 stack;
+    // inline (t)+(t) B18R7-R8 still mismatched at
+    // the same size, recomputation suspected).
+    float s10 = wz + xy;
+    *p10 = s10 + s10;
     float *p02 = m02;
-    *p01 = (xy - wz) + (xy - wz);
+    float s01 = xy - wz;
+    *p01 = s01 + s01;
     xz = x * z;
     wy = w * y;
-    *p20 = (xz - wy) + (xz - wy);
-    *p02 = (wy + xz) + (wy + xz);
+    float s20 = xz - wy;
+    *p20 = s20 + s20;
+    float s02 = wy + xz;
+    *p02 = s02 + s02;
     yz = y * z;
     wx = w * x;
     float *p21 = m21;
     float *p12 = m12;
-    *p21 = (wx + yz) + (wx + yz);
-    *p12 = (yz - wx) + (yz - wx);
+    float s21 = wx + yz;
+    *p21 = s21 + s21;
+    float s12 = yz - wx;
+    *p12 = s12 + s12;
 }
 
 // ---- SA-MP member with EH frame ----
@@ -1206,7 +1244,6 @@ void CUnk0048F600::Method()
             // head cmp si,1000; if (i <= count) guard
             // B18R6 was 271 vs orig 268).
             if (count >= 0) do {
-                void *player1;
                 void *player;
                 if ((unsigned short)i >= 1000) {
                     continue;
@@ -1216,8 +1253,13 @@ void CUnk0048F600::Method()
                 // loads; obj 271 vs orig 268 = the extra
                 // movzx from two (unsigned short)i casts).
                 unsigned int idx = (unsigned short)i;
-                player1 = *(void **)EP(pool, 0x24de4 + idx * 4);
-                if (!player1) {
+                // B18R9: player1 tested inline, no named
+                // local (orig ecx=player1 load/test/
+                // discard, eax=player2, edi=pool /
+                // esi=i / ebx=count / ebp=this;
+                // register pool B18R8 inert, obj 271
+                // vs orig 268).
+                if (!*(void **)EP(pool, 0x24de4 + idx * 4)) {
                     continue;
                 }
                 player = *(void **)EP(pool, 0x25d84 + idx * 4);

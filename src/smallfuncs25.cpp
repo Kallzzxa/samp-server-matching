@@ -332,8 +332,17 @@ int CUnk0049DCC0::Wrap(float t)
     // retval never claimed esi).  The combo should seat
     // retval in esi (orig push esi / xor esi,esi) while
     // copies go through edx.
-    register int retval = 0;
+    // B18R9: retval scoped inside the flag branch
+    // (register retval outside R8 161/166, plain R7
+    // 161, explicit else retval=0 R6 159; retval never
+    // claimed esi because the compiler rematerializes
+    // the known zero at the merged tail).  A branch-
+    // scoped retval live across the Method call must
+    // take a callee-saved register (orig push esi /
+    // xor esi,esi, mov eax,esi epilogue), with the
+    // outer path returning literal 0 into the same tail.
     if (flag & 1) {
+        register int retval = 0;
         t *= m_98;
         float d = Method0049D8D0();
         if (t >= d) {
@@ -358,8 +367,9 @@ int CUnk0049DCC0::Wrap(float t)
             m_3e = (m_8a - m_3e) * r + m_3e;
             m_42 = (m_8e - m_42) * r + m_42;
         }
+        return retval;
     }
-    return retval;
+    return 0;
 }
 
 // 0x0049e3a0 (build prefixed buffer and hand to import)

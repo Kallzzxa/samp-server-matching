@@ -93,7 +93,12 @@ int Func00401A00(void *amx, int v, char *out)
     // live, forcing the 5-byte mov; lo-first comma hoisted
     // xor edi,edi before dec, obj 118 vs orig 121).
     register int lo, hi;
-    for (hi = count - 1, lo = 0; lo <= hi;) {
+    // B18R9: comma sequence in the entry CONDITION, not the
+    // for-init (orig dec ebx / mov edi,0 / js: lo=0 sequenced
+    // between the dec and the flag-live branch, forcing the
+    // 5-byte mov; for-init comma orders hoisted xor edi,edi
+    // before dec + test, obj 118-120 vs orig 121).
+    if (hi = count - 1, lo = 0, lo <= hi) do {
         // B18R2: hi+lo addend order flipped vs B18 (orig
         // lea eax,[edi+ebx], lo=EDI/hi=EBX; addend order
         // drives base/index choice in the lea encoding).
@@ -105,7 +110,7 @@ int Func00401A00(void *amx, int v, char *out)
             return 0;
         else
             lo = mid + 1;
-    }
+    } while (lo <= hi);
     *out = 0;
     return 0x13;
 }
@@ -136,8 +141,12 @@ store:
 }
 
 // 0x00403550
-int Func00403550(int *cells, int *len)
+int Func00403550(register int *cells, register int *len)
 {
+    // B18R9: register params (orig push ebp / mov ebp,len /
+    // push esi / mov esi,cells interleaved prologue, cells=ESI
+    // incremented in-loop, len=EBP; plain params scheduled
+    // the loads/pushes differently, same size).
     // B18R4: decl order buf/end/err (orig frame err below
     // end below buf; &end escaping to Helper00403420 makes
     // the err slot reload after the loop, orig mov
@@ -512,26 +521,24 @@ int Func0040E030(CUnk0040E030 *volatile p,
     // push ebp / mov ebp,p / push edi / push edx) and
     // register pp with plain i (orig pp=EBP pushed first,
     // i=EDI xor after the lock call).
+    // B18R9: mutex loaded into a local BEFORE pp (orig mov
+    // eax,[a] / mov ecx,[eax] / mov edx,[ecx+0x44] / push
+    // ebp / mov ebp,p / push edi / push edx / call, xor
+    // edi,edi only after the call) + register i declared
+    // uninitialized, for-init after the lock (R8 i=0 before
+    // the call xor'd edi ahead of it, same size).
+    void *mutex = a->m_0->m_44;
     register CUnk0040E030 *pp = p;
-    // B18R8: register i initialized before the lock call
-    // (orig push ebp / mov ebp,p / push edi / push edx /
-    // call, xor edi,edi after: i live across the call so
-    // edi is pushed in the prologue; plain i assigned
-    // after the call pushed edi later, same size).
-    register int i = 0;
-    Helper00407E50(a->m_0->m_44);
+    register int i;
+    Helper00407E50(mutex);
     // B18R6: bound > i comparison form (orig entry cmp
     // word [ebp+0x3a],di / jle with bound as cmp left
     // operand, loop bottom movsx ecx,word / cmp edi,ecx).
     // B18R7: entry-if + do-while (orig xor edi,edi / cmp
     // word [ebp+0x3a],di / jle exit, bottom movsx ecx /
     // inc edi / cmp edi,ecx / jl; for form same size).
-    if (pp->m_3a > i) {
-        do {
-            Helper0040D400(&a->m_3c[i], &pp->m_3c[i]);
-            i++;
-        } while (i < pp->m_3a);
-    }
+    for (i = 0; pp->m_3a > i; i++)
+        Helper0040D400(&a->m_3c[i], &pp->m_3c[i]);
     Helper00407E90(a->m_0->m_44);
     return 0;
 }
@@ -543,8 +550,12 @@ struct CUnk0040E530 {
     CUnk0040E530 *m_c;
 };
 
-int Func0040E530(CUnk0040E530 *p, int v)
+int Func0040E530(register CUnk0040E530 *p, register int v)
 {
+    // B18R9: register params (orig push esi / mov esi,p /
+    // xor eax,eax / test esi, then push ebx / mov ebx,v /
+    // push edi after the null test; plain params scheduled
+    // the v load/push differently, same size).
     // B18R7: register r, plain rc (orig r=EDI mov edi,eax
     // after test bl,1, rc=EBP; register rc same size).
     register int r = 0;
@@ -582,9 +593,12 @@ int Func0040E530(CUnk0040E530 *p, int v)
             // uninitialized (orig mov ebp,eax delayed until
             // after the m_8 arg pushes; a decl-initialized
             // rc materialized ebp earlier, same size).
-            register int rc;
-            return (rc = Func0040E530(p->m_c, v),
-                    Func0040E530(p->m_8, v) + r + rc);
+            // B18R9: rc assigned in its own statement, second
+            // call inline in the return (orig mov ebp,eax
+            // between the m_8 arg pushes; comma form seated
+            // the rc store elsewhere, same size).
+            register int rc = Func0040E530(p->m_c, v);
+            return Func0040E530(p->m_8, v) + r + rc;
         }
     }
     return r;
@@ -1097,7 +1111,12 @@ char *CUnk0044EF80::Wrap(char flag)
         // strlen loop; the manual scan let the compiler
         // CSE the scan length into the strlen, obj 109
         // vs orig 120).
-        strcat(g_buf0044EF80, ":");
+        // B18R9: strcat nested inside the strlen below (orig
+        // mov ax,[":"] / mov [edi],ax word store, then a
+        // separate strlen loop eax=g_buf/edx=g_buf+1; a dst
+        // local / separate strcat statement hoisted the word
+        // load or CSE'd the scan, same size).
+        register int len = strlen(strcat(g_buf0044EF80, ":"));
         // B18R3: explicit len local (orig sub eax,edx /
         // movzx edx,word [esi+4] / push 10 / lea ecx,
         // [eax+g_buf]: port load scheduled before the
@@ -1111,7 +1130,6 @@ char *CUnk0044EF80::Wrap(char flag)
         // movzx edx,word [esi+4] port, push 10 / lea
         // ecx,[eax+g_buf] / push ecx / push edx).
         // (B18R4 port local superseded by B18R6.)
-        register int len = strlen(g_buf0044EF80);
         Helper004A1DB8(m_4, g_buf0044EF80 + len, 10);
     }
     return g_buf0044EF80;
@@ -1744,9 +1762,15 @@ void CUnk0045C490::Wrap(void *data, int a, int b, int c, unsigned char flag)
         // = entry+0x14 flag slot, lea eax,[esp+0x20];
         // a's slot is entry+0x8, disp would differ).
         void *&p = *(void **)&flag;
-        p = m_728.Method0045BD60();
+        // B18R9: register q holds the alloc result first
+        // (orig mov edi,eax / mov [flag slot],eax / rep
+        // movsd to edi; direct p=alloc stored the slot
+        // before seating edi, same size). q+flag-slot combo
+        // not tried (R2 q paired with a fresh p local).
+        register void *q = m_728.Method0045BD60();
+        p = q;
         struct CBlock0045C490 { int m_0[16]; };
-        *(CBlock0045C490 *)p = *(CBlock0045C490 *)data;
+        *(CBlock0045C490 *)q = *(CBlock0045C490 *)data;
         m_58.Method0044E2A0(&p);
     } else {
         m_58.Method0044E2A0(&data);
@@ -1855,12 +1879,18 @@ void CUnk0045DEF0::Wrap(CArg0045DEF0 *volatile arg)
     // ebx / mov ebx,arg / push esi / mov esi,ecx; a self
     // alias may schedule the esi load differently).
     register CArg0045DEF0 *a = arg;
-    if (a->m_10 < 0x20) {
+    // B18R9: register byte index local (orig mov cl,[ebx+0x10]
+    // CSE'd across cmp cl,0x20 / movzx eax,cl / push ecx for
+    // 0x45c470; plain byte local forced a slot, obj 134).
+    // Alloc path below still reads a->m_10 directly (orig
+    // rematerializes movzx ecx/edx,byte [ebx+0x10] there).
+    register unsigned char index = a->m_10;
+    if (index < 0x20) {
         // B18R8: register node (orig node merged in EAX on
         // both arms at the m_4 test; plain node seated the
         // merge elsewhere, same size).
         register CNode0045DEF0 *node;
-        if (a->m_10 < m_4 && (node = m_0[a->m_10]) != 0) {
+        if (index < m_4 && (node = m_0[index]) != 0) {
             if (node->m_0)
                 // B18R2: assign callee return (0x45c470 returns
                 // m_0[i] in EAX; orig merge at +0x69 uses EAX
@@ -1871,8 +1901,7 @@ void CUnk0045DEF0::Wrap(CArg0045DEF0 *volatile arg)
                 // eax,cl / push ecx: only CL is set, upper
                 // bytes are leftover this; uncast promotion
                 // may movzx ecx,byte instead, same size).
-                node = (CNode0045DEF0 *)Method0045C470(
-                    (unsigned char)a->m_10);
+                node = (CNode0045DEF0 *)Method0045C470(index);
         } else {
             CNode0045DEF0 *tmp = (CNode0045DEF0 *)Helper004A12F1(0xc);
             CNode0045DEF0 *fresh;

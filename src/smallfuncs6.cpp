@@ -297,7 +297,15 @@ struct CSub00490A40 {
     // as in orig (push -1, m_4 store, lea edi, m_0/m_8
     // stores, push 0, m_18=15, m_14=0, push ebp, mov
     // ecx,edi, m_buf[0]=0, call Assign).
-    void Assign(void *p, int a, int b);
+    // B18R9: variadic-tail Assign dummy (mem-init
+    // sub-ctor + plain m_18 R8 same size, diff).
+    // Orig push -1 / m_4 store / lea edi / m_0,m_8
+    // stores / push 0 / m_18=15 / m_14=0 / push ebp
+    // / mov ecx,edi / m_buf[0]=0 / call: a variadic
+    // tail evaluates the stack args without a typed
+    // prototype, which may interleave the pushes
+    // with the mem-init/body stores as in orig.
+    void Assign(void *p, ...);
     // B18R4: real sub-ctor invoked from the outer
     // mem-init list (inline Init method R3 same size,
     // diff; placement-new R7 obj 91 with null check).
@@ -898,8 +906,19 @@ int Wrap00481410(int a)
 // 0x00407d30
 struct CNode00407D30 {
     char _pad[0xc];
-    CNode00407D30 *m_c;
-    CNode00407D30 *&Next() { return m_c; }
+    CNode00407D30 *volatile m_c;
+    // B18R9: volatile reference Next() (plain Next()
+    // ref while R3 obj 61, volatile-field while 60,
+    // pp/goto/for forms 59-63, inner-break while R8
+    // obj 61 vs orig 67). Orig lea eax,[ecx+c] /
+    // push esi / cmp [eax],0 / mov eax,[eax] / cmp
+    // eax,edx / mov ecx,eax / mov esi,[ecx+c] test
+    // / lea eax,[ecx+c] / jnz body, then cmp
+    // [ecx+c],edx: the returned reference materialises
+    // &p->m_c and volatile forbids CSE of the two
+    // condition derefs and the advance load, forcing
+    // the reload + esi prefetch test.
+    CNode00407D30 *volatile &Next() { return m_c; }
 };
 
 extern CNode00407D30 *g_p00407D30;
@@ -1003,10 +1022,8 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     // test / lea eax,[ecx+c] / jnz, then cmp [ecx+c],
     // edx: two distinct m_c loads per iteration from
     // the outer while test and the inner break test.
-    while (p->m_c) {
-        if (p->m_c == node)
-            break;
-        p = p->m_c;
+    while (p->Next() && p->Next() != node) {
+        p = p->Next();
     }
     if (p->m_c == node) {
         p->m_c = node->m_c;
@@ -1177,9 +1194,6 @@ struct CStruct0049B9F0 {
     int m_arr[6];
 };
 
-extern int __stdcall Helper0049B970(unsigned int *a, unsigned int *b,
-                                    unsigned int &out);
-
 // 0x0049b9f0
 // Orig stack layout is three explicit args (a, b, out), not an
 // sret return: helper(a, b, &local), then local copied to *out
@@ -1217,6 +1231,17 @@ struct CUnk0049B9F0 {
     // QAEAAUCStruct0049B9F0@@PAI0AAU2@@Z.
     CStruct0049B9F0 &Wrap(unsigned int *a, unsigned int *b,
                            CStruct0049B9F0 &out);
+    // B18R9: Helper as a MEMBER dummy (free stdcall
+    // helper + array local R8 same size, diff). Orig
+    // mov edx,[esp+8] (b) / sub esp,18 / lea eax,
+    // [esp] / push eax / mov eax,[esp+20] (a) / push
+    // edx / push eax, ecx never touched before the
+    // copy: ecx holds this across the helper call,
+    // so b loads into edx and &local into eax. A
+    // thiscall helper reserves ecx that way; the
+    // free stdcall form leaves ecx free for &local.
+    int Helper0049B970(unsigned int *a, unsigned int *b,
+                       unsigned int &out);
 };
 
 CStruct0049B9F0 &CUnk0049B9F0::Wrap(unsigned int *a,
@@ -1294,9 +1319,6 @@ struct CStruct0049BC40 {
     int m_arr[8];
 };
 
-extern int __stdcall Helper0049B8F0(unsigned int *a, unsigned int *b,
-                                    unsigned int &out);
-
 // 0x0049bc40
 // Same explicit-out layout as 0x49b9f0 (helper(a, b, &local),
 // copy local -> *out).  Field assigns (not struct assign,
@@ -1327,6 +1349,14 @@ struct CUnk0049BC40 {
     // QAEAAUCStruct0049BC40@@PAI0AAU2@@Z.
     CStruct0049BC40 &Wrap(unsigned int *a, unsigned int *b,
                            CStruct0049BC40 &out);
+    // B18R9: member Helper dummy, twin of 49b9f0
+    // (free stdcall helper + ref arg R8 same size,
+    // diff). Orig mov edx,[esp+8] (b) / sub esp,20
+    // / lea eax,[esp] / push eax / mov eax,[esp+28]
+    // (a) / push edx / push eax: ecx=this is held
+    // across the call, forcing edx=b and lea eax.
+    int Helper0049B8F0(unsigned int *a, unsigned int *b,
+                       unsigned int &out);
 };
 
 CStruct0049BC40 &CUnk0049BC40::Wrap(unsigned int *a,
@@ -1809,7 +1839,19 @@ void CUnk0046A580::PushBack(const int &value)
     // sar2: begin is a named local kept in esi across
     // both size and capacity computations, which
     // also frees eax/edx for end/value in the arms.
-    if ((unsigned int)Size() < (unsigned int)Capacity()) {
+    // B18R9: named begin local + inline ternaries
+    // with the const-ref value (const ref + Size()/
+    // Capacity() methods R8 obj 75 vs orig 77; begin
+    // local was pre-const-ref R7 obj 74, inline
+    // ternaries pre-const-ref R4 obj 76). Orig push
+    // esi / mov esi,[ecx+4] / test esi / xor edx or
+    // edx=m_8-esi sar2 / test esi again / jz slow /
+    // eax=m_c-esi sar2 / cmp edx,eax / jnc slow:
+    // begin is a named local kept in esi across both
+    // ternary computations, adding push/pop esi.
+    int *begin = m_4;
+    if ((unsigned int)(!begin ? 0 : m_8 - begin) <
+        (unsigned int)(begin ? m_c - begin : 0)) {
         *m_8++ = value;
     } else {
         Helper(m_8, 1, &value);

@@ -672,7 +672,15 @@ void CUnk0045B070::Wrap(int a1, int a2, int a3, CArg0045B070 *a4)
     // conversion hoisted before the call, no spill).
     // Declaring ratio first seats it in the top frame
     // slot so the cast materialises on the dead spill.
-    double ratio;
+    // B18R9: volatile ratio, plain fr below (orig
+    // fstp qword ratio / call / fld qword / fst dword
+    // same slot / fcompp, frame 0xc; B18R8 volatile fr
+    // + plain ratio was 272 vs orig 266 -- the volatile
+    // float store/reload pair is the excess. Volatile
+    // on the double pins only the qword spill/reload
+    // across the call; the plain fr cast then
+    // materialises as fst dword on the dead spill).
+    volatile double ratio;
     int n;
     if (m_718 > 0.0) {
         // R7: plain double ratio (R6 volatile gave fld qword /
@@ -717,7 +725,7 @@ void CUnk0045B070::Wrap(int a1, int a2, int a3, CArg0045B070 *a4)
         // materialisation after the call, so ratio
         // must spill as a qword across it).
         double limit = Method0045AFE0();
-        volatile float fr = (float)ratio;
+        float fr = (float)ratio;
         if (fr > limit) {
             return;
         }
@@ -993,7 +1001,13 @@ void CUnk0045D840::Wrap()
             // only after this loop; B18R5 TryPop + cnt
             // local was 254 vs orig 251, the cnt slot
             // and its reload/store pair are the excess).
-            void **p = e->m_d0;
+            // B18R9: register p (orig ebx=&e->m_d0,
+            // push ebx / call / ebx+=4, ebp/ebx q-cache
+            // reloaded only after this loop; B18R8 plain
+            // p was 254 vs orig 251 -- p took a
+            // caller-saved seat and the q-cache reload
+            // pair landed inside the loop path).
+            register void **p = e->m_d0;
             for (int i = 0; i < e->m_4 + 1; i++) {
                 q.Method0044E2A0(p++);
             }
@@ -1631,8 +1645,15 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
         // xor dl,al / mov [ebp],dl -- dl is a distinct
         // accumulator from al; B18R7 compound-assign
         // h was same size 261, byte diffs).
+        // B18R9: shifted byte declared/computed first,
+        // plain byte second (orig mov al,[ctx.m_8] /
+        // mov dl,al / shl dl,4 / xor dl,al / mov [ebp],
+        // dl -- dl is the shifted accumulator, al the
+        // original; B18R8 h-then-d was same size 261,
+        // byte diffs, the declaration order seated the
+        // shifted value in al).
+        unsigned char d = (unsigned char)(ctx.m_8 << 4);
         unsigned char h = (unsigned char)ctx.m_8;
-        unsigned char d = (unsigned char)(h << 4);
         dst[0] = (unsigned char)(d ^ h);
     }
     for (i = 0; i < *out; i += 8) {
@@ -1675,7 +1696,12 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // slot; hdr reuses the src param slot [esp+20];
     // B18 hdr/pad decl swap missed, 253 vs orig 254).
     unsigned char hdr;
-    ctx.m_8 = 0;
+    // B18R9: ctx.m_8 seeded from i (orig xor esi,esi /
+    // cmp edi,esi / mov ebx,ecx / mov [ctx.m_8],esi --
+    // the i zero register is the store source; B18R8
+    // ctx.m_8 = 0 was 255 vs orig 254, the separate
+    // zero materialisation is the extra byte).
+    ctx.m_8 = i;
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;
     ctx.m_4 = 0x58bf;

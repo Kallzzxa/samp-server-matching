@@ -386,25 +386,26 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         // i.e. obj 2611 if allocation elsewhere is unchanged.
         // B18: plain pluginTime local (R9 union reverted,
         // see acksLimit note above).
-        // Round 8 fresh lever (R7 positive heap tail
-        // inert, obj 2611 vs orig 2613): guarded
-        // pluginTime assignment. Orig computes
-        // time/1000 only when the handler list is
-        // non-empty (test eax / jbe 0x45fc72 at
-        // 0x45fc0c, div call 0x45fc20, store
-        // [esp+0x30]), then enters the rotated loop;
-        // the unconditional local divides even for an
-        // empty list and lets VC fold the loop guard
-        // into the div path. Declaring pluginTime
-        // uninitialised and assigning under the Size()
-        // guard (local outside the guard, unlike the
-        // R4 block-scoped form) targets the orig
-        // test/div/store sequence. Predicted +1..+4
-        // toward orig; risk is a duplicated Size test
-        // if VC does not merge it with the loop guard.
-        int pluginTime;
-        if (messageHandlerList.Size())
-            pluginTime = (int)(time / 1000);
+        // Round 9: R8 guarded pluginTime REVERTED
+        // (obj 2677 vs orig 2613, +66 over R7 2611):
+        // unconditional local restored exactly as R7.
+        // Fresh +2 lever: volatile pluginTime. Orig
+        // stores the div result to its slot
+        // (mov [esp+0x30],eax at 0x45fc25) and reloads
+        // it inside every plugin-loop iteration
+        // (mov eax,[esp+0x30] at 0x45fc32, after the
+        // handler array load), never hoisting it into
+        // a callee-saved register (esi/ebp/edi/ebx all
+        // live). A plain local lets VC hoist the load
+        // above the loop or keep it in a caller-saved
+        // register across the div; volatile forces the
+        // orig store+reload-per-iteration shape.
+        // Predicted 2611 -> ~2613 (+2 store/reload);
+        // risk inert if VC already slot-reloads under
+        // register pressure, overshoot if it also
+        // blocks the loop rotation. Positive heap
+        // tail (R7, inert) kept as-is, not retried.
+        volatile int pluginTime = (int)(time / 1000);
         for (unsigned int i = 0;
              i < messageHandlerList.Size(); i++) {
             messageHandlerList.m_0[i]->OnReceive(

@@ -758,20 +758,21 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
         case OP_ALIGN_ALT:
             operand = *cip++;
             if ((ucell)operand < sizeof(cell))
-                /* Batch 18 round 5 (obj 5200 vs orig 5176, +24;
-                 * round-4 scoped-temp tail was inert): the four
-                 * alt RMW cases (ALIGN_ALT xor slot,edx 0x40217f,
-                 * SIGN_ALT or slot,imm 0x402770, INC_ALT inc slot
-                 * 0x402875, DEC_ALT dec slot 0x4028bb) are single
-                 * memory RMWs in orig, but volatile alt makes VC
-                 * emit load/op/store (+5..7 each, ~+24 total --
-                 * the whole overshoot).  Writing through a
-                 * non-volatile alias of the same slot restores
-                 * the folded RMW form (cf. INC_I pointer deref)
-                 * while every other alt mention stays volatile.
-                 * Expected -20..-28, landing ~5172-5180; risk:
-                 * taking &alt changes its slot allocation. */
-                *(cell *)&alt ^= sizeof(cell) - operand;
+                /* Batch 18 round 9 (obj 5184 vs orig 5176, +8):
+                 * the last RMW permutation.  Measured against
+                 * the alias-x4 form (5168): SIGN_ALT volatile
+                 * +0, DEC_ALT volatile +16, INC_ALT volatile
+                 * +16 (round 8, current obj), orig 5176 sits
+                 * +8 in the middle.  INC_ALT returns to the
+                 * alias form below and the single volatile
+                 * RMW moves here: ALIGN_ALT volatile alone
+                 * is the one permutation never measured.
+                 * Orig is xor slot,edx at 0x40217f; volatile
+                 * load/xor/store vs the alias folded xor is
+                 * the unmeasured cost -- +8 lands exactly
+                 * 5176, +0/+16 means the -8/+8 lives
+                 * elsewhere (SIGN+ALIGN volatile pair next). */
+                alt ^= sizeof(cell) - operand;
             break;
         case OP_LCTRL:
             operand = *cip++;
@@ -1193,16 +1194,10 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             pri = (alt == operand);
             break;
         case OP_INC_ALT:
-            /* Round 8: the single volatile RMW (see
-             * SIGN_ALT).  Orig is inc slot at 0x402875;
-             * volatile load/inc/store vs the alias folded
-             * inc is the unmeasured cost -- DEC volatile
-             * measured +16 and SIGN volatile 0 against
-             * the 5168 alias baseline, so INC landing
-             * +8 (5176) is the hope; +0/+16 means ALIGN_ALT
-             * volatile alone is the last RMW permutation,
-             * after which the -8 lives elsewhere. */
-            alt++;
+            /* Round 9: alias restored (see ALIGN_ALT);
+             * INC_ALT volatile measured +16 in round 8
+             * (5184), same as DEC_ALT volatile. */
+            (*(cell *)&alt)++;
             break;
         case OP_INC:
             (*(cell *)(data + *cip++))++;

@@ -538,10 +538,20 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
     // mov cl/or cl/mov; a reference bound to the byte
     // makes the or a store through an address, which
     // VC7.1 emits as the single memory-or).
+    // B18R9: named child local ahead of the reference
+    // flag (same-size diff; orig mov eax,[esi+8] / or
+    // byte ptr [esi+2],1 / push edi / push eax / mov
+    // [esi+20],di / call, node=[esi+c] before add
+    // esp,8, tail test.  The reference flag R8 reached
+    // orig size but the child load still scheduled
+    // after the or; naming the child first pins the
+    // eax load ahead of the memory-or, keeping the
+    // w20 argument-side store after both pushes).
     do {
+        CNode0040FDA0 *child = node->m_8;
         unsigned char &flag = node->m_b2;
         flag |= 1;
-        Walk0040FDA0(node->m_8, node->m_w20 = value);
+        Walk0040FDA0(child, node->m_w20 = value);
         node = node->m_c;
     } while (node);
 }
@@ -1484,16 +1494,36 @@ int __fastcall Compare00408450(const unsigned char *a,
     // [ecx+1] / inc ecx / inc edx / test al / jnz head.
     // The for-increment peek R7 rotated differently;
     // body-end c=a[1] then a++/b++ is the orig order).
-    while (c) {
+    // B18R9: explicit goto loop with a shared tail
+    // label (same-size diff; orig al=*a / test / jz
+    // tail before any push, push ebx/esi, jmp over
+    // the alignment pad to the 16-aligned head,
+    // mismatch jnz to the pops, peek/inc/inc/test/
+    // jnz head, tail movzx edx,[edx] / movzx eax,
+    // [ecx] / table lookups / sub eax,edx.  The
+    // while/for/do-while rotations all landed the
+    // head or tail test differently; the goto form
+    // makes the entry jz, the jmp-over-pad and the
+    // two pop-then-tail edges explicit block edges).
+    if (!c) {
+        goto tail;
+    }
+loop:
+    {
         int cb = *b;
         unsigned char tb = g_table00408450[cb];
         if (g_table00408450[c] != tb) {
-            break;
+            goto tail;
         }
-        c = a[1];
-        a++;
-        b++;
     }
+    c = a[1];
+    a++;
+    b++;
+    if (c) {
+        goto loop;
+    }
+tail:
+    ;
     // Orig tail: movzx edx,[b]; movzx eax,[a];
     // movzx edx,table[edx]; movzx eax,table[eax];
     // sub eax,edx.  Naming both table results rb then
@@ -2065,7 +2095,19 @@ void Free00410150(int p)
     // orig push edi / mov edi,[esp+8] / test edi / jz
     // pop-ret / mov ebx,[edi-4] / sub edi,4.
     // Mangling RAPAX -> H (report to coordinator).
-    void **base = (void **)p;
+    // B18R9: base/count/i all declared up front, in
+    // orig register order, assigned after the guard
+    // (same-size diff; orig push edi / mov edi,
+    // [esp+8] / test edi / jz pop-ret / push ebx /
+    // mov ebx,[edi-4] / sub edi,4 / push esi / mov
+    // esi,1 / cmp ebx,esi / jle done.  Every form so
+    // far declared count/i inside the guarded block,
+    // so the allocator coloured base only for the
+    // test; up-front declarations give base/count/i
+    // their edi/ebx/esi claims from entry).
+    void **base;
+    int count;
+    int i;
     // B18R7: whole body inside the if(base) block,
     // int param + goto loop kept (same-size diff;
     // orig push edi / mov edi,[esp+8] / test edi /
@@ -2084,9 +2126,10 @@ void Free00410150(int p)
     // done, head mov eax,[edi+esi*4].  R7 if-block+goto
     // and the early-return for/do forms all mismatched;
     // this combination is untried).
-    if (!base) {
+    if (!p) {
         return;
     }
+    base = (void **)p;
     {
     // B18R3: i declared/initialised before count
     // and the base-- (int-param form R2 same size
@@ -2104,7 +2147,7 @@ void Free00410150(int p)
     // mov eax,[edi+esi*4] / test eax / jz next / push
     // eax / call / add esp,4 / inc esi / cmp esi,ebx
     // / jl loop -- pretest count<=i, bottom i<count).
-    int count = (int)base[-1];
+    count = (int)base[-1];
     base--;
     // B18R5: for-loop, element inline (same-size diff;
     // orig cmp ebx,esi / jle done pretest, loop mov
@@ -2120,7 +2163,7 @@ void Free00410150(int p)
     // rotated differently; the goto form keeps the
     // pretest and the bottom jl as separate edges).
     {
-        int i = 1;
+        i = 1;
         if (count <= i)
             goto done;
     loop:

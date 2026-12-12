@@ -255,9 +255,15 @@ void *Func00409340(register unsigned short *s)
     // same size -- a register parameter should claim ebp
     // at entry while len claims ebx at its defining call).
     // Mangling unchanged (register is not mangled).
+    // Batch 18 round 9: cp/buf plain, only len register-
+    // hinted beside the register parameter s (orig len=ebx
+    // mov ebx,eax, s=ebp prolog load, cp=esi, buf=edi; the
+    // all-register form seated s=ebx/len=ebp at the same
+    // size -- hint competition, not live range, was seating
+    // s first).  Predict same size, seats flip.
     register int len;
-    register int cp;
-    register void *buf;
+    int cp;
+    void *buf;
     cp = Import004B205C() == 0;
     len = Import004B2058(cp, 0, s, -1, 0, 0, 0, 0);
     buf = Helper0049F654(len);

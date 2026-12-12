@@ -308,7 +308,21 @@ extern "C" int _ms_p5_test_fdiv(void)
     // of a volatile field keep the slot traffic of the
     // store while letting the scheduler pick the
     // memory-operand forms for the reads.
-    z = *(double *)&x - (*(double *)&x / y) * y;
+    // B18R9: y reads also cast plain (separate
+    // volatile doubles + plain-cast x reads +
+    // if/else returns same-size in R8). Orig fld
+    // [ebp-0x10] / fdiv [ebp-8] / fmul [ebp-8] /
+    // fsubr [ebp-0x10] / fstp [ebp-0x18] / fld
+    // [ebp-0x18] / fcomp 1.0: y is only ever a
+    // memory operand, never loaded into st(0) --
+    // the volatile y reads in R8 force a fld y
+    // with fdivr/fmulp-style register forms at
+    // the same size. Volatile y/x/z declarations
+    // keep the fstp slot stores and the fld z
+    // reload; plain-cast reads of both x and y
+    // let the scheduler pick the memory-operand
+    // fdiv/fmul/fsubr forms.
+    z = *(double *)&x - (*(double *)&x / *(double *)&y) * *(double *)&y;
     // Batch 18 R6: boolean return expression instead
     // of if-return (R5 form same-size diff). Orig
     // fld [ebp-0x18] / fcomp 1.0 / fnstsw / test
@@ -681,7 +695,20 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // in-place mask <<= s is the source shape of
     // xor/inc/shl in one register, kept live in
     // edx for the or -1 tail.
-    unsigned int mask = 1;
+    // B18R9: mask signed int instead of unsigned
+    // (obj 117 vs orig 114 through R8). Orig xor
+    // edx,edx / inc edx / mov ecx,esi / shl edx,cl
+    // for 1<<s and or edx,-1 / shl edx,cl for the
+    // tail: both are the signed-constant idioms --
+    // an unsigned mask materialises 1 and -1 as
+    // 5-byte immediate loads (mov edx,1 / mov
+    // edx,-1) where orig spends 3 bytes each,
+    // which is the persistent +3..+4 excess. A
+    // signed mask shifted in place should take
+    // xor/inc and or -1 in edx for both, with
+    // m[i] & mask / m[i] &= mask converting at
+    // the memory op only.
+    int mask = 1;
     mask <<= s;
     if (m[i] & mask) {
         if (!Helper004AD47A(m, b + 1)) {
@@ -710,7 +737,7 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // or-assign on the same variable is the source
     // form of that opcode and keeps mask in edx
     // for the in-place shl.
-    mask |= (unsigned int)-1;
+    mask |= -1;
     mask <<= s;
     m[i] &= mask;
     for (i++; i < 3; i++) {

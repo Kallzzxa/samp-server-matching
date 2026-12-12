@@ -40,7 +40,10 @@ extern int Helper0049F565(int c, ...);              // putchar-ish
 // is emitted at its call, the plain fflush cleanup is
 // the 1-byte pop at the epilogue; both-variadic obj 90
 // vs orig 93, cleanups batched into add ESP,8).
-extern int Helper0049F334(void *f);                 // fflush-ish
+// Round 9 (0x00404150): fflush variadic as well (see
+// Func00404150 note; Dummy00404BE0 below also calls it,
+// argument form unchanged).
+extern int Helper0049F334(void *f, ...);            // fflush-ish
 extern char *Helper0049F8C0(char *s, int c);        // strchr
 extern int Helper0049F7F5(int c);                   // isdigit-ish
 extern int Helper0049F7F0(const char *s);           // atoi
@@ -174,7 +177,13 @@ static int Dummy00404BE0(void *volatile buf0, ...)
 // (obj 90 vs orig 93: both call cleanups batched into one
 // add ESP,8 per case; orig add ESP,4 after putchar and
 // pop ECX after fflush, 1 byte more per case x3).
-#pragma optimize("t", off)
+// Round 9: optimize("t",off) dropped (obj collapsed to
+// 56 vs orig 93, case tails cross-jumped into one shared
+// block), both callees variadic and the col update
+// volatile per case (orig per case: push arg / putchar /
+// mov EAX,[ESI] / add ESP,4 / inc-or-dec EAX / push
+// stream / mov [ESI],EAX / fflush / pop ECX / ret --
+// separate cleanups, full tail duplicated per case).
 static void Func00404150(int ch, int *col)
 {
     // B18R4: putchar/fflush declared variadic (obj 90
@@ -193,22 +202,21 @@ static void Func00404150(int ch, int *col)
     switch (ch) {
     case 8:
         Helper0049F565(8);
-        *col -= 1;
+        *(volatile int *)col -= 1;
         Helper0049F334(g_004EBE38);
         return;
     case 13:
         Helper0049F565(10);
-        *col += 1;
+        *(volatile int *)col += 1;
         Helper0049F334(g_004EBE38);
         return;
     default:
         Helper0049F565((signed char)ch);
-        *col += 1;
+        *(volatile int *)col += 1;
         Helper0049F334(g_004EBE38);
         return;
     }
 }
-#pragma optimize("", on)
 
 // 0x00404910: register/find public variable
 // Round 5: orig inlines strlen (byte loop + len slot store);
@@ -264,9 +272,19 @@ int Func00404910(void *volatile amx, void *nodep)
     if (!found) {
         found = (CNode29 *)Dummy00404480((void **)g_004ED050);
         if (!found) {
+            // Round 9: return value homed in a named local
+            // loaded between the error call and the free
+            // (orig mov EDX,amx / push 0x10 / push EDX /
+            // call 0x4030f0 / mov ESI,amx / add ESP,8 /
+            // push EDI / call free / add ESP,4 / mov
+            // EAX,ESI; direct return (int)amx obj 225 vs
+            // orig 231, cleanups batched).
             Helper004030F0(amx, 0x10);
-            Helper0049F666(name);
-            return (int)amx;
+            {
+                int ret = (int)amx;
+                Helper0049F666(name);
+                return ret;
+            }
         }
     }
     old = found->m_c;
@@ -345,11 +363,19 @@ int Func00404DF0(void *amx, void *nodep)
         // jle shared xor esi,esi tail, lea edi,[eax+1]
         // only after the test, test esi,esi / jz to
         // the same tail).
-        buf = 0;
-        if (len > 0) {
+        // Round 9: goto nobuf/tail layout (orig test EAX /
+        // jle to the shared xor ESI,ESI at the function
+        // tail, test ESI,ESI / jz to the same xor, then
+        // jmp back to the BE0 call setup; buf=0-upfront
+        // if form obj 210 vs orig 216).
+        if (len <= 0)
+            goto nobuf;
+        {
             int size = len + 1;
             buf = (char *)_alloca(size);
-            if (buf) {
+            if (!buf)
+                goto nobuf;
+            {
             char *colon;
             Helper00403350(buf, (int)cell2, 0, size);
             colon = Helper0049F8C0(buf, ':');
@@ -372,6 +398,10 @@ int Func00404DF0(void *amx, void *nodep)
             }
         }
     }
+    goto tail;
+nobuf:
+    buf = 0;
+tail:
     return Dummy00404BE0(buf, port, cell, node->m_8 << 2) > 0;
 }
 

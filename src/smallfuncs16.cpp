@@ -274,10 +274,14 @@ struct CUnk00401BA0 {
 // stack push and left in eax at the call, ecx=stride,
 // edx=name; short dummy1 forced a movsx/setup of eax from
 // the short arg cast, obj 147 vs orig 143).
-static __declspec(noinline) void *Helper00401B20(short dummy2,
-                                                 char *name,
+// Batch 18 round 9: dummy parameter order fully reversed
+// (orig call site ecx=stride, edx=name, push arg / push list,
+// add esp,8; the forward-order dummy tailored with an extra
+// 2-byte setup, obj 145 vs orig 143).  Predict -2.
+static __declspec(noinline) void *Helper00401B20(int count,
                                                  char **list,
-                                                 int count)
+                                                 char *name,
+                                                 short stride)
 {
     struct CPair00401B20 {
         char *m_0;
@@ -359,9 +363,8 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
                 // push, ecx=stride, edx=name, push arg/list,
                 // add esp,8; the int dummy1 forced an extra
                 // eax setup, obj 147 vs orig 143).
-                r = (int)Helper00401B20(inner->m_a,
-                                        name, (char **)reg,
-                                        arg);
+                r = (int)Helper00401B20(arg, (char **)reg,
+                                        name, inner->m_a);
                 if (!r)
                     goto seterr;
                 *(int *)p = r;
@@ -635,10 +638,16 @@ int Func00401710(void *amx, char *name, int *out)
     register int hi;
     register int lo;
     register int mid;
-    hi = count;
-    hi--;
-    lo = 0;
-    if (hi >= 0) do {
+    // Batch 18 round 9: entry guard on count, hi born as
+    // count-1 inside the branch (orig dec ebx / mov ebp,0 /
+    // js fail -- the dec flags feed the entry test and lo's
+    // zeroing is the flag-preserving mov; every hi>=0-guarded
+    // form let the compiler xor-zero lo and re-test hi at the
+    // same size).  Predict same size, entry bytes flip.
+    if (count > 0) {
+        hi = count - 1;
+        lo = 0;
+        do {
         mid = (hi + lo) / 2;
         Helper004016B0(amx, mid, buf);
         int cmp = strcmp(buf, name);
@@ -650,7 +659,8 @@ int Func00401710(void *amx, char *name, int *out)
             *out = mid;
             return 0;
         }
-    } while (lo <= hi);
+        } while (lo <= hi);
+    }
     *out = 0x7fffffff;
     return 0x13;
 }
@@ -710,11 +720,16 @@ void Func0040CF30(CUnk0040CF30 *s, volatile int count, void **srcs,
     // tail because the loop clobbers both seats; plain
     // members were only tried with a plain count in R4,
     // volatile members + volatile count cost +2).
-    struct {
-        char *ptr;
-        int b;
-        int start;
-    } fr;
+    // Batch 18 round 9: ptr/b/start as separate locals
+    // declared start/b/ptr (orig slots ptr [esp+0x10] /
+    // b [esp+0x14] / start [esp+0x18], ptr homed only inside
+    // the loop, b/start homed after the i test and reloaded
+    // at the tail; the fr struct form cost a 2-byte struct
+    // addressing setup, obj 189 vs orig 187).  Reverse
+    // declaration order keeps the slot layout.  Predict -2.
+    int start;
+    int b;
+    char *ptr;
     // Batch 18 R2: register count copy first (orig
     // ebx=count loaded before ebp=base, lea esi ptr from
     // ebx*2, tail reloads ebx from count slot; R1 fr
@@ -731,16 +746,16 @@ void Func0040CF30(CUnk0040CF30 *s, volatile int count, void **srcs,
     // loop and dropped its tail reload, obj 180 vs 187).
     register char *base = s->m_40;
     int total = s->m_3c->m_18;
-    fr.ptr = base + s->m_c + count * 2;
-    fr.b = s->m_5;
+    ptr = base + s->m_c + count * 2;
+    b = s->m_5;
     int i = count - 1;
-    fr.start = total;
+    start = total;
     if (i >= 0) {
         do {
             total -= sizes[i];
-            fr.ptr -= 2;
-            fr.ptr[0] = (char)(total >> 8);
-            fr.ptr[1] = (char)total;
+            ptr -= 2;
+            ptr[0] = (char)(total >> 8);
+            ptr[1] = (char)total;
             memcpy(base + total, srcs[i], sizes[i]);
         } while (--i >= 0);
     }
@@ -753,11 +768,11 @@ void Func0040CF30(CUnk0040CF30 *s, volatile int count, void **srcs,
     // tail locals (orig reload block edi=b/ecx=s/ebx=count/
     // esi=start at loop exit, stores [edi+ebp+3/5/6/4]; the
     // register tail locals added home moves, obj 189 vs 187).
-    base[fr.b + 3] = (char)(count >> 8);
-    base[fr.b + 5] = (char)(total >> 8);
-    base[fr.b + 6] = (char)total;
-    base[fr.b + 4] = (char)count;
-    s->m_e += (short)(total - count * 2 - fr.start);
+    base[b + 3] = (char)(count >> 8);
+    base[b + 5] = (char)(total >> 8);
+    base[b + 6] = (char)total;
+    base[b + 4] = (char)count;
+    s->m_e += (short)(total - count * 2 - start);
     s->m_10 = (short)count;
 }
 
@@ -850,7 +865,12 @@ struct CUnk004078C0 {
 // volatile param + register p2 alias seated p=ebx/
 // f=ebp at the same size in R5, and direct volatile-p
 // reloaded every field in R4).  Mangling RAU->PAU.
-void Func004078C0(CUnk004078C0 *p)
+// Batch 18 round 9: register parameter p (orig ebp=p loaded
+// in the prolog interleave push ecx/push ebp/mov ebp,[esp+0xc],
+// ebx=f at its ftol; plain p seated ebx and f ebp at the same
+// size in every alias/decl-order form).  Mangling unchanged.
+// Predict same size, seats flip to ebp=p / ebx=f.
+void Func004078C0(register CUnk004078C0 *p)
 {
     // Round 8: register p copy declared first (orig ebp=p,
     // ebx=f; plain p took ebx and f ebp, swapping the tail
@@ -1051,7 +1071,13 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
         goto have_node;
     }
     {
-        __int64 pos = 0;
+        // Batch 18 round 9: register __int64 pos (orig pos
+        // lives only in eax/ecx through the walk -- add
+        // eax,0x3fc / adc ecx,0 / cmp ecx,esi / cmp eax,ebp,
+        // no home slot; the plain pos local homed and
+        // reloaded around the loop, obj 245 vs orig 228).
+        // Predict -17 toward orig.
+        register __int64 pos = 0;
         node = p->m_4;
         while (node) {
             pos += 0x3fc;
@@ -1188,7 +1214,12 @@ __int64 Func0040D280(double d)
             int hi;
         };
     } lim;
-    int hi = (int)0x80000000;
+    // Batch 18 round 9: register hi local (orig mov
+    // edx,0x80000000 / mov [esp],0 / mov [esp+4],edx -- the
+    // limit materialised in a register before the lo store;
+    // the plain hi local cost a 1-byte addressing form,
+    // obj 81 vs orig 80).  Predict -1.
+    register int hi = (int)0x80000000;
     lim.lo = 0;
     lim.hi = hi;
     // Batch 18 R3: explicit goto layout with the shared
@@ -1337,7 +1368,13 @@ int Func00404C60(void *amx, int *params)
     register char *s2 = 0;
     register char *buf;
     register int *params2 = params;
-    char *&cursor = *(char **)&params;
+    // Batch 18 round 9: cursor a volatile reference alias of
+    // the params slot (orig cursor homed in [ebp+0xc], reloaded
+    // into edx after the 0x403420 call and again for the
+    // strchr/atoi sequence; the plain reference kept cursor
+    // in a register across those points, obj 380 vs orig 386).
+    // Predict +6 from the two slot reloads.
+    char *volatile &cursor = *(char *volatile *)&params;
     fr.code = 0x26ca;
     Helper00403100(amx, params2[1], (int *)&fr.cells);
     Helper00403550(fr.cells, &fr.len);

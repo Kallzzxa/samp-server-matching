@@ -494,7 +494,27 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * register tightens allocation elsewhere. */
     volatile unsigned int numAvailableBytes;
     unsigned int state;
-    unsigned int posState;
+    /* Batch 18 round 9 (obj 4519 vs orig 4548, -29,
+     * /Ob1): alias EXTEND (+8) and volatile
+     * numAvailableBytes (+16) kept.  Fresh lever for
+     * the remaining +29: posState is now volatile,
+     * mirroring position/optimumEndIndex/
+     * numAvailableBytes.  Orig keeps it slot-resident
+     * (stored [esp+0x1c] at 0x48c990, reloaded after
+     * the literal call at 0x48c9e8 for the IsMatch
+     * index, and recomputed/reloaded per main-loop
+     * phase rather than held in a callee-saved
+     * register), while obj can CSE it in a caller-
+     * saved register across the price computations
+     * within each block.  ~12 mentions in GetOptimum
+     * (initial IsMatch/IsRep indices, short-rep and
+     * rep-price calls, posState*0x110 derivations,
+     * main-match price index), so expected +15..+35,
+     * landing ~4534-4554; risk: obj already slots it
+     * everywhere (inert, like the R5 table read) or
+     * the freed register tightens allocation
+     * elsewhere. */
+    volatile unsigned int posState;
     unsigned int price;
     unsigned int matchPrice;
     unsigned int repMatchPrice;

@@ -596,7 +596,28 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
                           minTime, systemAddress.ToString(1));
                 g_004ED728 = now;
             }
-            g_004ED718 = binaryAddress;
+            // Round 9 fresh lever (R8 partial raw-tail
+            // sharing inert, obj 2996 vs orig 2989;
+            // found-alias/lengthBits/plugins-pointer
+            // reverts kept): throttle/server-full
+            // systemAddress field loads. Orig reads
+            // [esp+0x10] disp8 at exactly these four
+            // sites -- g_004ED718 store (0x456c83),
+            // Method004507C0 arg (mov edi,[esp+0x10]
+            // 0x456d1a, edi also cmp g_004ED724 at
+            // 0x456d4f), g_004ED724 store (mov
+            // ecx,[esp+0x10] 0x456e0c) -- because edi
+            // (binaryAddress) is clobbered by minTime
+            // on this path. Parameter form reloads
+            // disp32 [esp+0x37c] (+3/site). All-field
+            // form (R2, +83) and SendTo-only field
+            // (R9, +41) also changed the cookie xor /
+            // SendTo tail-merge sites; those stay
+            // parameters here, isolating the four
+            // terminal throttle loads. Predicted
+            // 2996 -> ~2989 (-3 x up to 4 sites, minus
+            // any edi-cache already present).
+            g_004ED718 = systemAddress.m_0;
             return;
         }
         g_004ED718 = 0;
@@ -612,14 +633,14 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
                                   binaryAddress, port);
             }
         } else {
-            if (rakPeer->Method004507C0(binaryAddress) > 0x1e) {
+            if (rakPeer->Method004507C0(systemAddress.m_0) > 0x1e) {
                 logprintf("Blocking %s due to a 'server full' "
                           "attack (1)",
                           rakPeer->V46(systemAddress));
                 rakPeer->V25(rakPeer->V46(systemAddress), 0x1d4c0);
                 return;
             }
-            if (binaryAddress == (unsigned int)g_004ED724 &&
+            if (systemAddress.m_0 == (unsigned int)g_004ED724 &&
                 (unsigned int)(Func0044E910() - g_004ED720) <
                     0x7530) {
                 int maxConn = rakPeer->V16() - 1;
@@ -634,7 +655,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
             }
             if (!remote) {
                 if (rakPeer->Method00455C60(systemAddress, 6)) {
-                    g_004ED724 = binaryAddress;
+                    g_004ED724 = systemAddress.m_0;
                     g_004ED720 = Func0044E910();
                     CPacketB5 *packet = Alloc0044FD50(1);
                     packet->m_10[0] = 0x18;

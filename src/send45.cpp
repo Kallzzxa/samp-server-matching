@@ -156,11 +156,21 @@ static __forceinline unsigned int QueueSize45(CQueue45 *q)
     return q->m_c - q->m_4 + q->m_8;
 }
 
-static __forceinline CPacket45 *QueuePop45(CQueue45 *q)
+// B18R9: QueuePop takes the caller's zero value (i in
+// the resend loop, literal 0 in the priority loop).
+// Orig resend-loop pop stores/compares through the
+// ebx zero register (mov [edi+4],ebx wrap store, cmp
+// eax,ebx head test) while the priority pop uses imm
+// store / test eax,eax; spelling the resend zero uses
+// against i makes ebx=0 profitable through the loop
+// (obj 1590/1595, adc edx,0, imm wrap stores, frame
+// 0x28 vs orig 0x2c; i-zero shapes R1-R6 inert).
+static __forceinline CPacket45 *QueuePop45(CQueue45 *q,
+                                           unsigned int zero)
 {
     if (++q->m_4 == q->m_c)
-        q->m_4 = 0;
-    return q->m_0[q->m_4 == 0 ? q->m_c - 1 : q->m_4 - 1];
+        q->m_4 = zero;
+    return q->m_0[q->m_4 == zero ? q->m_c - 1 : q->m_4 - 1];
 }
 
 int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
@@ -290,15 +300,15 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     while (QueueSize45(&m_58) != i) {
         packet = m_58.m_0[m_58.m_4];
         if (packet->m_28 == 0) {
-            QueuePop45(&m_58);
-            if (packet->m_34)
+            QueuePop45(&m_58, i);
+            if (packet->m_34 != (void *)i)
                 Helper004A1368_45(packet->m_34);
             m_728.Release(packet);
             continue;
         }
         if (packet->m_28 > currentTime)
             break;
-        packet = QueuePop45(&m_58);
+        packet = QueuePop45(&m_58, i);
         if (GetPacketSize(packet) + packet->m_30 +
                 bitStream->m_0 > maxBits) {
             m_58.Insert(&packet, 0);
@@ -354,7 +364,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
         while (QueueSize45(q) != 0) {
             int size;
             unsigned char reliable;
-            packet = QueuePop45(q);
+            packet = QueuePop45(q, 0);
             size = GetPacketSize(packet);
             if (m_38 != 0 &&
                 (packet->m_c == 6 || packet->m_c == 7) &&

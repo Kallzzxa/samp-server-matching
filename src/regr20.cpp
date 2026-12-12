@@ -131,7 +131,16 @@ struct CUnk0040E500 {
     // orig test byte ptr [edx+3],4 after and esi,0xfff
     // (-1). Member volatile does not change mangling;
     // /Ob1 row unchanged.
-    unsigned char m_3;
+    // Batch 18 R9: volatile member restored ON TOP of
+    // the R8 reference parameter (R8 reference + plain
+    // member: obj 47 vs orig 46, mov al,[edx+3] still
+    // hoisted ahead of and esi,0xfff; volatile member
+    // was only tried with a pointer parameter, R4-R7).
+    // The volatile byte read through the reference
+    // should stay a memory test after the mask: orig
+    // and esi,0xfff / test byte ptr [edx+3],4 (-1).
+    // Mangling and /Ob1 row unchanged.
+    volatile unsigned char m_3;
     void *m_4;
 };
 

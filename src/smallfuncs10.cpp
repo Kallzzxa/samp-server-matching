@@ -572,6 +572,17 @@ struct CElem00465EA0 {
     void Helper(int id);
 };
 
+// B18R9: static dummy with reversed parameter order
+// (register-arg: arg1=id in EAX as movzx eax,si,
+// arg2=e in ECX as flag base, dl=[eax+ecx+0x155],
+// call with no mov; member CallIfFlag landed e in
+// EAX + mov ecx,eax, obj 95 vs orig 93).
+static __forceinline bool Flag00465EA0(int id, CElem00465EA0 *e)
+{
+    return (unsigned short)id < 1000 &&
+           e->m_flag[(unsigned short)id];
+}
+
 struct CUnk00465EA0 {
     char _pad[0x24de4];
     void *m_pp[1000];
@@ -650,11 +661,13 @@ void CUnk00465EA0::Wrap(int id)
                 // id, dl=[eax+ecx+0x155], call no mov;
                 // int e landed EAX + mov ecx,eax 95/93,
                 // typed e + m_flag[] also EAX earlier).
-                register CElem00465EA0 *e = m_pp2[i];
+                CElem00465EA0 *e = m_pp2[i];
                 if (!e) {
                     continue;
                 }
-                e->CallIfFlag(id);
+                if (Flag00465EA0(id, e)) {
+                    e->Helper(id);
+                }
             }
     }
 }
@@ -920,7 +933,11 @@ struct CPool00463F80 {
 // 0x14dd], mov ecx,eax before the call; direct flag
 // test landed e in ECX, obj 95 vs orig 97).  The
 // by-value e copy claims EAX, thiscall copies to ECX.
-__forceinline bool Flag00463F80(CElem00463F80 *e, int id)
+// B18R9: static dummy (register-arg convention for
+// static free functions: arg1=e in EAX, arg2=id in
+// ECX as movzx ecx,bx; non-static dummy still landed
+// e in ECX, obj 95 vs orig 97).
+static __forceinline bool Flag00463F80(CElem00463F80 *e, int id)
 {
     return *(unsigned char *)((char *)e +
                               (unsigned short)id + 0x14dd);
@@ -1500,8 +1517,13 @@ struct CPool004640F0 {
 // pop ebx, eax=movzx si retained for lea edi,[eax+
 // 0x7d]; register idx/pe obj 130 vs orig 133).  The
 // by-value copies may claim the callee-saved homes.
-__forceinline void *GetPe004640F0(CPool004640F0 *pool,
-                                  unsigned short a2)
+// B18R9: static dummy (register-arg copies may claim
+// the callee-saved homes: orig push ebx / movzx ebx,dx
+// / push ebp / ebp=pool->m_pp[a2] / test / pop ebp /
+// pop ebx, eax=movzx si retained; non-static dummy
+// obj 130 vs orig 133).
+static __forceinline void *GetPe004640F0(CPool004640F0 *pool,
+                                         unsigned short a2)
 {
     return pool->Get(a2);
 }
@@ -2080,20 +2102,24 @@ int Func00471C40(void *amx, int *params)
     // slot, ebx=params, edi=n, esi=str, eax=[ebx+4],
     // ecx=g, push esi/eax/ecx; str-before-len free-
     // tail form same size 130, byte mismatch).
+    // B18R9: register str initialized to the fallback
+    // buffer up front, no else assignments (orig ebx=
+    // params, edi=n, esi=str, mov esi,buf at the shared
+    // fail label, eax=[ebx+4], ecx=g, push esi/eax/ecx;
+    // plain str + else assignments same size 130, byte
+    // mismatch).  The initializer should sink to the
+    // fail path in ESI.
     int len;
-    char *str;
+    register char *str = g_buf00471C40;
     Helper00403100(amx, params[2], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
         int n = len + 1;
-        str = (char *)_alloca(n);
-        if (str) {
+        char *buf = (char *)_alloca(n);
+        if (buf) {
+            str = buf;
             Helper00403350(str, (int)params, 0, n);
-        } else {
-            str = g_buf00471C40;
         }
-    } else {
-        str = g_buf00471C40;
     }
     Helper00495CC0(g_pNetGame, params[1], str);
     return 1;
@@ -2144,7 +2170,12 @@ int Func004774C0(void *amx, int *params)
     // pushed before the console call; register str +
     // else assignments obj 137 vs orig 135).  The
     // initializer should sink to the fail path.
-    char *str = 0;
+    // B18R9: register str with the zero initializer
+    // (orig ebx=params, edi=n, esi=str, xor esi,esi at
+    // the fail label, [ebx+0xc] pushed before the
+    // console call, [ebx+8] after, add esp,0x10; plain
+    // zero-init str same size 135, byte mismatch).
+    register char *str = 0;
     int len;
     Helper00403100(amx, p[1], (int *)&params);
     Helper004031D0((int)params, &len);

@@ -122,17 +122,21 @@ void CUnk00466880::Wrap(int to)
     // B18R6: for-loop form (orig jmp into body, inc
     // ebp/movzx esi,bp/cmp esi,highest jle tail).
     for (; (unsigned short)i <= highest; ++i) {
+            // B18R9: ushort index casts on every array
+            // access (orig movzx esi,bp once, esi indexes
+            // m_24de4/m_2de6c/m_25d84 and imul esi,0x19
+            // for the name row).
             if ((unsigned short)i < 1000)
-            if (m_24de4[i] == 1)
+            if (m_24de4[(unsigned short)i] == 1)
             if ((unsigned short)i != (unsigned short)to) {
                 // R9: b setnz into its slot, byte Writes via
                 // x (orig setnz [esp+0x10], mov al,[b],
                 // mov [x],al, then mov [x],bl; R8 Write(&b)
                 // kept b in CL).
                 bs.Reset();
-                b = pool->m_2de6c[i] != 0;
-                int v = pool->m_25d84[i]->m_3024;
-                char *name = m_26d24[i];
+                b = pool->m_2de6c[(unsigned short)i] != 0;
+                int v = pool->m_25d84[(unsigned short)i]->m_3024;
+                char *name = m_26d24[(unsigned short)i];
                 // B18R8: unsigned-char len (orig len=EBX,
                 // byte store bl, movzx eax,bl Write2).
                 unsigned char len = (unsigned char)strlen(name);
@@ -196,10 +200,14 @@ unsigned short CUnk00466C00::Wrap(int a, int b, const char *name)
     unsigned short i = 0;
     CObj00466C00_40a *p;
     char *s;
-    for (; i < 2048; i++) {
+    // B18R9: do-while scan (orig loop head movzx
+    // ecx,ax / cmp [ebx+ecx*4],0 / jz out, inc eax /
+    // cmp ax,0x800 / jc back; no entry test).
+    do {
         if (!m_0[i])
             break;
-    }
+        i++;
+    } while (i < 2048);
     // B18R7: 0xffff return value (orig or ax,0xffff
     // on both failure paths, ax=i live).
     if (i == 2048)
@@ -441,10 +449,16 @@ void CUnk00467860::Wrap(int id, int to)
         // fld const/fadd mem).
         // B18R6: volatile compound adjust (orig fst,
         // fcomp, fld reload, fadd/fsub const, fstp).
-        if (pkt.m_12 < g_f004B2700_40a)
-            *(volatile float *)&pkt.m_12 += g_f004BB338_40a;
-        else if (pkt.m_12 >= g_f004BB338_40a)
-            *(volatile float *)&pkt.m_12 -= g_f004BB338_40a;
+        // B18R9: named ang local for the adjust (orig
+        // fst pkt.m_12 / fcomp 0 / fld reload held on
+        // the x87 stack for the second fcomp 360,
+        // fadd/fsub const / fstp; volatile compound
+        // B18R6 reloads per branch).
+        float ang = pkt.m_12;
+        if (ang < g_f004B2700_40a)
+            pkt.m_12 = ang + g_f004BB338_40a;
+        else if (ang >= g_f004BB338_40a)
+            pkt.m_12 = ang - g_f004BB338_40a;
     } else {
         pkt.m_12 = elem->m_92;
     }
@@ -808,14 +822,22 @@ void CUnk00468540::Process()
                         return;
                     }
                     bGotContentLen = 1;
+                    // B18R9: jump straight to the length
+                    // compare (orig jmp 874c cmp ebx,eax
+                    // with eax=atoi result; the flag test
+                    // at 8740 is only for the already-got-
+                    // header / no-length-field paths).
+                    goto check_len40b;
                 }
             }
         }
         // B18R6: nested content-length break test (orig
         // test flag byte, cmp ebx,iContentLen jge exit).
-        if (bGotContentLen)
+        if (bGotContentLen) {
+        check_len40b:
             if (iTotalLen >= iContentLen)
                 break;
+        }
         if (iTotalLen > 0x100000) {
             Method00468360();
             m_4 = 5;
@@ -1041,10 +1063,13 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
         b = a;
         a = t1 + t2;
     }
-    ctx->m_4c[0] += a;
+    // B18R9: final adds in orig order b/c/d/a/e/f/g/h
+    // (orig loads +0x50/+0x54/+0x58, stores +0x4c,
+    // then +0x5c/+0x60/+0x64/+0x68 with pops between).
     ctx->m_4c[1] += b;
     ctx->m_4c[2] += c;
     ctx->m_4c[3] += d;
+    ctx->m_4c[0] += a;
     ctx->m_4c[4] += e;
     ctx->m_4c[5] += f;
     ctx->m_4c[6] += g;
@@ -1106,9 +1131,13 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
     ctx->m_0[0x3c] = (unsigned char)(total >> 24);
     ctx->m_0[0x3d] = (unsigned char)(total >> 16);
     ctx->m_0[0x3b] = hi;
-    ctx->m_0[0x3a] = (unsigned char)(ctx->m_48 >> 8);
-    ctx->m_0[0x39] = (unsigned char)(ctx->m_48 >> 16);
-    ctx->m_0[0x38] = (unsigned char)(ctx->m_48 >> 24);
+    // B18R9: m_48 in a named local for the high bytes
+    // (orig mov eax,[ctx+0x48] once, ecx/edx copies
+    // shr 8/16, eax shr 0x18, stores after the pushes).
+    unsigned int hi32 = ctx->m_48;
+    ctx->m_0[0x3a] = (unsigned char)(hi32 >> 8);
+    ctx->m_0[0x39] = (unsigned char)(hi32 >> 16);
+    ctx->m_0[0x38] = (unsigned char)(hi32 >> 24);
     Func00469140(ctx, ctx->m_0);
     // B18R7: do-while output loop, int j (orig xor
     // eax,eax, inc eax before the last store, cmp
@@ -1210,12 +1239,16 @@ void CUnk0046A1C0::Insert(int *pos, unsigned int count,
                     posBytes),
             count, &v);
         Helper004A0850_40b(mid, pos, (m_8 - pos) * 4);
-        int size = SIZE40B() + count;
+        // B18R9: count reused as the new size (orig
+        // add edi,ecx size+count in the count register,
+        // lea ecx,[newBuf+edi*4] for m_8; named size
+        // local was a separate value).
+        count += SIZE40B();
         if (m_4) {
             Helper004A1368_40b(m_4);
         }
         m_c = (int *)((char *)newBuf + newBytes);
-        m_8 = newBuf + size;
+        m_8 = newBuf + count;
         m_4 = newBuf;
     } else if ((unsigned int)(m_8 - pos) < count) {
         Helper00469BC0_40b((char *)pos, (char *)m_8,
@@ -1583,14 +1616,17 @@ void Func0046D3A0(char *out, int size, double val, int width, int prec,
         if (i > 0x40)
             break;
     }
+    // B18R9: size pre-decremented after the dot, copy
+    // loop tests size at the tail (orig dec ebx / jz
+    // done, loop cmp eax,esi head, dec ebx / inc eax /
+    // test ebx tail; inner break form duplicated the
+    // size test).
     if (i > 0 && size) {
         *p++ = '.';
-        size--;
-        if (size) {
+        if (--size) {
             for (int j = 0; j < i; j++) {
                 *p++ = buf[j];
-                size--;
-                if (!size)
+                if (--size == 0)
                     break;
             }
         }
@@ -1636,7 +1672,12 @@ extern char g_sz004BC034_40c[];
 // (orig fmt=ECX cached with write-backs to its param
 // slot, params reloaded from [ebp+0x18] per use;
 // volatile fmt forced a reload per *fmt test, +115).
-int Func0046D680(char *out, int size, int *fmt, void *amx,
+// B18R9: out volatile pointer (orig out resident in
+// its param slot [ebp+8], reloaded/stored per copy
+// loop iteration and conversion; plain out cached
+// in a register). Coordinator: mangling out becomes
+// RAD: ?Func0046D680@@YAHRADHPAHPAXRAH1@Z.
+int Func0046D680(char *volatile out, int size, int *fmt, void *amx,
                  int *volatile params, int *paramidx)
 {
     // R7: faithful while(*fmt) loop with shared fmt++ tail
@@ -1848,7 +1889,10 @@ struct CPool40c {
     char _pad[0x2014];
     int m_2014[2000];
     CElem40c *m_3f54[2000];
-    int Method00467530(int model, CVec40c *pos, int rx, int ry,
+    // B18R9: true callee shape (units 0x467530 returns
+    // unsigned short, six int args; int return forced
+    // a movzx on the id assignment in both callers).
+    unsigned short Method00467530(int model, int pos, int rx, int ry,
                                   int rz, int timeout);
     CElem40c *Method00467470(int id);
     __forceinline CElem40c *Get(unsigned short id)
@@ -1986,21 +2030,21 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     // eax,di at return).
     unsigned short id;
     id = g_004FC438_40c->m_c->Method00467530(
-        s->m_4, (CVec40c *)vec, s->m_14, s->m_18, s->m_1c, 0x1d4c0);
+        s->m_4, (int)vec, s->m_14, s->m_18, s->m_1c, 0x1d4c0);
     if (s->m_4 == 0x21a) {
-        g_004FC438_40c->m_c->Method00467530(0x23a, (CVec40c *)vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x23a, (int)vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
-        g_004FC438_40c->m_c->Method00467530(0x23a, (CVec40c *)vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x23a, (int)vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
-        g_004FC438_40c->m_c->Method00467530(0x23a, (CVec40c *)vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x23a, (int)vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
     }
     if (s->m_4 == 0x219) {
-        g_004FC438_40c->m_c->Method00467530(0x239, (CVec40c *)vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x239, (int)vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
-        g_004FC438_40c->m_c->Method00467530(0x239, (CVec40c *)vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x239, (int)vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
-        g_004FC438_40c->m_c->Method00467530(0x239, (CVec40c *)vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x239, (int)vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
     }
     return id;
@@ -2030,24 +2074,24 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
     vec.m_0 = s->m_8;
     vec.m_8 = s->m_10;
     id = g_004FC438_40c->m_c->Method00467530(
-        s->m_4, &vec, s->m_14, s->m_18, s->m_1c, timeout);
+        s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c, timeout);
     if (id && id != 0xffff && size >= 9 &&
         s->m_24)
         g_004FC438_40c->m_c->Method00467470(id)->Method00489A60();
     if (s->m_4 == 0x21a) {
-        g_004FC438_40c->m_c->Method00467530(0x23a, &vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x23a, (int)&vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
-        g_004FC438_40c->m_c->Method00467530(0x23a, &vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x23a, (int)&vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
-        g_004FC438_40c->m_c->Method00467530(0x23a, &vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x23a, (int)&vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
     }
     if (s->m_4 == 0x219) {
-        g_004FC438_40c->m_c->Method00467530(0x239, &vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x239, (int)&vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
-        g_004FC438_40c->m_c->Method00467530(0x239, &vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x239, (int)&vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
-        g_004FC438_40c->m_c->Method00467530(0x239, &vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x239, (int)&vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
     }
     return id;
@@ -2129,7 +2173,9 @@ int Func00474420(void *amx, int *volatile params)
     int sz;
     int idx;
     void *arr;
-    int i;
+    // B18R9: no separate i local, len is the loop index
+    // (orig i in the len slot ebp-0x10, dec/store per
+    // iteration; addrPtr=EBX).
     int *addrPtr;
     int big[0x100];
     if ((unsigned int)params[0] < 8) {
@@ -2213,10 +2259,10 @@ int Func00474420(void *amx, int *volatile params)
         if (formatlen) {
             addrPtr = big;
             param = &params[formatlen + 3];
-            i = formatlen;
+            len = formatlen;
             do {
-                i--;
-                char c = format[i];
+                len--;
+                char c = format[len];
                 param--;
                 if (c == 'a') {
                     sz = *(int *)Helper0046FCA0_40c(amx, param[1]);
@@ -2254,7 +2300,7 @@ int Func00474420(void *amx, int *volatile params)
                     Helper00401C50_40c(target,
                         *(int *)Helper0046FCA0_40c(amx, param[0]));
                 }
-            } while (i);
+            } while (len);
         }
         Helper00401C90_40c(target, &result, idx);
         while (count)
@@ -2318,7 +2364,10 @@ struct CBit40d {
 struct CObj40d {
     // B18R5: byte/word first params (orig a/b pushed as
     // dword loads from their byte/word slots, no movzx).
-    void Method0049DB00_40d(unsigned char a, unsigned short b,
+    // B18R9: a/b as int dummy params (orig pushes the
+    // full dword a/b slots [ebp-0x28]/[ebp-0x24];
+    // byte/word params forced movzx loads).
+    void Method0049DB00_40d(int a, int b,
                             char *c, char *d, int e);
     void Method0049DBB0_40d(unsigned char a, const char *name,
                             unsigned char b, const char *c,
@@ -2358,12 +2407,16 @@ struct CPlayerPool40d {
     char _pad2[0x30d50 - 0x26d24];
     int m_30d50;
     void *GetPlayer_40d(int id);                 // 0x00463da0
-    __forceinline CPlayer40d *GetInline_40d(int id)
+    // B18R9: unsigned-short id (orig cmp ax,1000 twice
+    // with the player=0 branch kept, movzx eax,ax for
+    // the load; int id let the compiler drop the
+    // redundant check, -23).
+    __forceinline CPlayer40d *GetInline_40d(unsigned short id)
     {
-        if ((unsigned short)id >= 1000) {
+        if (id >= 1000) {
             return 0;
         }
-        return m_25d84[(unsigned short)id];
+        return m_25d84[id];
     }
 };
 
@@ -2434,12 +2487,16 @@ int Func004747D0_40d(void *amx, int *params)
     int len3;
     int idx;
     int len2;
-    int count;
     int formatLen;
-    int *p;
-    int i;
-    int *addrPtr;
+    // B18R9: count/addrPtr/i/p reuse the name/cell/len
+    // slots and the params slot (orig count stored at
+    // ebp-4 the name slot, addrPtr at ebp-8 the cell
+    // slot, i at ebp-0xc the len slot, p written back
+    // to [ebp+0xc]; separate locals were -21).
     int big[0x100];
+#define count40d (*(int *)&name)
+#define addrPtr40d (*(int **)&cell)
+#define i40d len
     if ((unsigned int)params[0] < 8) {
         Helper40d_00491FA0(g_sz004BE6EC_40d, params[0]);
         return 0;
@@ -2497,30 +2554,30 @@ int Func004747D0_40d(void *amx, int *params)
     big[13] = 0;
     big[14] = 0;
     big[15] = 0;
-    count = 0;
+    count40d = 0;
     // R7: addrPtr/p/i setup inside the formatLen test
     // (orig test edi,edi before big zeroing, setup only
     // on nonzero path; obj was -2 with setup hoisted).
     if (formatLen) {
-        addrPtr = big;
-        p = &params[formatLen + 3];
-        i = formatLen;
+        addrPtr40d = big;
+        params = &params[formatLen + 3];
+        i40d = formatLen;
         do {
-            i--;
-            char c = format[i];
-            p--;
+            i40d--;
+            char c = format[i40d];
+            params--;
             if (c == 'a') {
-                size = *Helper40d_0046FCA0(amx, p[1]);
-                if (Helper40d_00403150(amx, size, addrPtr, &dest) == 0) {
-                    memcpy(dest, Helper40d_0046FCA0(amx, *p),
+                size = *Helper40d_0046FCA0(amx, params[1]);
+                if (Helper40d_00403150(amx, size, addrPtr40d, &dest) == 0) {
+                    memcpy(dest, Helper40d_0046FCA0(amx, *params),
                            size * sizeof(int));
-                    Helper40d_00401C50(amx, *addrPtr);
-                    count++;
-                    addrPtr++;
+                    Helper40d_00401C50(amx, *addrPtr40d);
+                    count40d++;
+                    addrPtr40d++;
                 }
             } else if (c == 's') {
                 char *str;
-                Helper40d_00403100(amx, *p, &cell3);
+                Helper40d_00403100(amx, *params, &cell3);
                 Helper40d_004031D0(cell3, &len3);
                 str = 0;
                 if (len3 > 0) {
@@ -2532,29 +2589,32 @@ int Func004747D0_40d(void *amx, int *params)
                     }
                 }
                 if (str && (len3 = strlen(str)) != 0) {
-                    Helper40d_00403610(amx, addrPtr, 0, str, 0, 0);
+                    Helper40d_00403610(amx, addrPtr40d, 0, str, 0, 0);
                     // R7: count/addrPtr advance only on the
                     // non-empty path (orig empty-string
                     // block jumps past the inc, as 474420).
-                    count++;
-                    addrPtr++;
+                    count40d++;
+                    addrPtr40d++;
                 } else {
                     str[0] = 1;
                     str[1] = 0;
-                    Helper40d_00403610(amx, addrPtr, 0, str, 0, 0);
+                    Helper40d_00403610(amx, addrPtr40d, 0, str, 0, 0);
                 }
             } else {
-                Helper40d_00401C50(amx, *Helper40d_0046FCA0(amx, *p));
+                Helper40d_00401C50(amx, *Helper40d_0046FCA0(amx, *params));
             }
-        } while (i);
+        } while (i40d);
     }
     Helper40d_00401C90(amx, &retval, idx);
-    while (count) {
-        count--;
-        Helper40d_004031B0(amx, big[count]);
+    while (count40d) {
+        count40d--;
+        Helper40d_004031B0(amx, big[count40d]);
     }
     return retval;
 }
+#undef count40d
+#undef addrPtr40d
+#undef i40d
 
 // ---- 0x00474e80 (PAWN native: add object text/material, notify all) ----
 int Func00474E80_40d(void *amx, int *params)
@@ -2783,7 +2843,11 @@ int Func00477ED0_40d(void *amx, int *params)
         strcpy(host,
                g_004FC43C_40d->GetStringVariable_40d(g_sz004BE86C_40d));
     } else {
-        strcpy(host, g_sz004BAA98_40d);
+        // B18R9: 10-byte memcpy for the default host
+        // with the nonzero test kept (orig inline
+        // dword/dword/word copy from 0x4baa98; strcpy
+        // on both paths B18R8 was -16).
+        memcpy(host, g_sz004BAA98_40d, 10);
     }
     Helper40d_0049F710(buf, g_sz004BE84C_40d, host,
                        g_004FC43C_40d->GetIntVariable_40d(g_sz004BE864_40d),
@@ -2939,9 +3003,12 @@ int Func004793F0_40d(void *amx, int *params)
     // B18R3: p1/p2 loads before the flag byte-store
     // (orig p1 store ebp-0x18, p2 in ECX, flag byte
     // store after the pushes, p2 store ebp-0x14).
+    // B18R9: flag byte-store between the p1/p2 stores
+    // (orig p1 store, p2 in ECX, pushes, flag byte
+    // store, then p2 store ebp-0x14).
     p1 = params[1];
-    p2 = params[2];
     *(unsigned char *)&flag = 0;
+    p2 = params[2];
     Helper40d_00403100(amx, params[3], &cell);
     Helper40d_004031D0(cell, &len);
     if (len > 0) {

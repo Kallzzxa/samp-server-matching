@@ -425,6 +425,24 @@ int Anchor37F4_37B(void *p, int i)
            token;
 }
 
+// B18R9: second, loop-shaped caller for DA70 (combined
+// sum anchor + token-sourced type R8, register params
+// R7 all 508/484, type stack-seated in ebp).  A caller
+// that feeds type from a loop counter with buf/out
+// live across iterations changes the static-convention
+// inference so type takes eax (orig mov ebx,eax),
+// buf ecx, out esi.  Combined anchor and the matched
+// 419820 anchor below are untouched; mangling unchanged.
+int Anchor37B_DA70Loop(void *p, int i)
+{
+    int total = 0;
+    for (int k = 0; k < i; k++)
+        total += Func0040DA70_37C((unsigned int)k,
+                                  (const unsigned char *)p,
+                                  (CUnk0040DA70 *)p);
+    return total;
+}
+
 // Matched 419820 dedicated caller -- unchanged since R6,
 // do not disturb (see Round 9 note above).
 char *anchor37_19820(char *buf, int n)

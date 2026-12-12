@@ -153,7 +153,13 @@ int __fastcall Func0040E7C0(CUnk0040E7C0 *p, char c)
     // Orig jumps forward to the shared return-1 block (case
     // 0x83) when c == 0x62; an early return 1 was emitted
     // inline and the 0x81/0x98 tails cross-jumped wrongly.
-    if (c != 0x62) {
+    // B18R9: un-nested goto-one at the top (orig cmp dl,0x62 /
+    // jz one fallthrough into the walk, one block last;
+    // outer if(c!=0x62) nesting obj 183 vs orig 187).
+    if (c == 0x62) {
+        goto one;
+    }
+    {
     // B18: op assigned in the loop condition (single
     // al load per iteration) then reloaded after it.
     // B18R3: op as int (orig movzx eax,al / add eax,-0x5e
@@ -414,6 +420,9 @@ extern void Helper004158D0(int a, int b);
 static void Helper0040E580(void *x, int y);
 static void Helper0040F240(int a, ...);
 static void Helper0040F150(void *x, int y);
+// B18R9: clone dummy for the m_4 case only (orig esi=pb->m_4 /
+// ebx=pa->m_0 there, same pops/ret; shared dummy obj 284/280).
+static void Helper0040F150B(void *x, int y);
 static void Helper00416BD0(int a, ...);
 
 struct CNode004177F0 {
@@ -495,7 +504,7 @@ static void Func004177F0(CNode004177F0 *a, CNode004177F0 *b,
         Helper00416BD0(pa->m_0, pb->m_0);
         return;
     case 0x8c:
-        Helper0040F150((void *)pb->m_4, pa->m_0);
+        Helper0040F150B((void *)pb->m_4, pa->m_0);
         // B18R8: fall through to explicit default (orig
         // jump-table default entry is the pop esi/pop ebx/
         // ret right after this case's call, ja goes to the
@@ -616,7 +625,11 @@ static void Func00420800(CUnk00420800 *p, int a1, int a2, int a3, int a4,
     } else {
         db = *(void **)((char *)y + 0x18);
         Helper00416230(p, (void *)*(volatile int *)&a1, db, 1, fr.g);
-        if (a3) {
+        // B18R9: a3/a2 read volatile from their param slots
+        // (orig eax=[esp+0x3c] a3 after the 0x416230 call,
+        // ecx=[esp+0x28] a2 at the tail; plain a2/a3 with
+        // volatile a1 only obj 262 vs orig 268).
+        if (*(volatile int *)&a3) {
             Helper0041ABF0(g_004B7580, *(void **)entry, fr.g,
                            (void *)a3);
         } else {
@@ -628,7 +641,8 @@ static void Func00420800(CUnk00420800 *p, int a1, int a2, int a3, int a4,
             Helper00414E70((void *)*(volatile int *)&a1, db, 0x60, fr.x);
         }
     }
-    Helper00414DD0(fr.x, 0x27, a2, db, (void *)*(volatile int *)&a1);
+    Helper00414DD0(fr.x, 0x27, *(volatile int *)&a2, db,
+                   (void *)*(volatile int *)&a1);
     Helper00415110(-1, -14, 3, fr.x);
     Helper0040D660(fr.x, 0, fr.flag);
 }
@@ -1033,9 +1047,14 @@ __int64 Func0044E970()
     // stored into the counter-hi frame slot and reloaded
     // for q*1000, frame sub esp,8 only; separate q local
     // obj 171 vs orig 155).
-    counter = prod / g_004ED578;
+    // B18R9: freq through a reference alias (orig esi=freq
+    // hi / edi=freq lo loaded once after the first _allmul
+    // and kept across div/rem; global-at-each-use obj 161
+    // vs orig 155, freq local also 161).
+    __int64 &freq = g_004ED578;
+    counter = prod / freq;
     __int64 hiProd = t * 1000;
-    __int64 r = hiProd % g_004ED578;
+    __int64 r = hiProd % freq;
     return r + counter * 1000;
 }
 
@@ -1141,8 +1160,10 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
     // into the else-branch walk, edx=8 const there) and a
     // return in each branch (orig duplicated pop/mov
     // [ebp],bx epilogues; merged form obj 196 vs 213).
-    CEntry0044FF40 *list = m_33c;
-    if (list && m_4 != 1) {
+    // B18R9: no list local, guard load CSE'd into the else
+    // walk (orig eax=m_33c live into the else branch;
+    // list local obj 214 vs orig 213).
+    if (m_33c && m_4 != 1) {
         // R5: found aliases the count arg slot (orig
         // ebp=count, esi=out, edi=i, found zeroed in the
         // count slot; R4 plain local added push ecx and
@@ -1222,7 +1243,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
             *count = (unsigned short)found;
             return 0;
         } else {
-            CEntry0044FF40 *e = list;
+            CEntry0044FF40 *e = m_33c;
             int n = 0;
             int i = m_8;
             if (i > 0) {
@@ -1482,8 +1503,11 @@ void Func00451180(unsigned int *dst, unsigned int *src)
 //      right shift (previous value kept in a register).
 void Func004511E0(unsigned int *a, unsigned int bits)
 {
-    unsigned int words = bits >> 5;
+    // B18R9: rem computed before words (orig esi=bits,
+    // ecx=esi>>5 words, esi&=0x1f rem; words-first
+    // obj 211 vs orig 212).
     unsigned int rem = bits & 31;
+    unsigned int words = bits >> 5;
     if (words) {
         // B18R3: dst pointer decremented alongside i (orig
         // lea edi,[edx+(i+words)*4] once, store [edi],
@@ -1772,8 +1796,13 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // (push-count re-derived: ebx=a5 early, bx=a7 word
         // late, pushes a12..a8/id/a5/a4/a3/[a2+c]/[a2]/a1;
         // B18R7 id=(a6,a1) same size, wrong bytes).
-        id.m_0 = *(volatile unsigned int *)&a5;
-        id.m_4 = (unsigned short)*(volatile int *)&a7;
+        // B18R9: id=(a6, (unsigned short)a1) in both branches,
+        // a7 unused (push-count re-derived: ebx=[esp+0x28]=a6
+        // loaded before the a11 push, bx=word [esp+0x44]=a1
+        // loaded late; B18R8 id=(a5,a7)/(a6,a7) same size,
+        // wrong bytes).
+        id.m_0 = *(volatile unsigned int *)&a6;
+        id.m_4 = (unsigned short)*(volatile int *)&a1;
         // B18R6: volatile reads of the tail args a8..a12
         // (orig mov edi/eax,[esp+0x3c] / push reg for every
         // stack arg in both branches; plain args pushed
@@ -1796,7 +1825,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // id=(a5,ushort a7) + volatile tail only obj 166
         // vs orig 174).
         id.m_0 = a6;
-        id.m_4 = (unsigned short)*(volatile int *)&a7;
+        id.m_4 = (unsigned short)*(volatile int *)&a1;
         return V21(*(volatile int *)&a1, 0, 0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5, id,
@@ -1866,6 +1895,13 @@ void Func00452E40(void *a1, int a2, void *a3, void *a4, void *a5,
     unsigned int local2[8];
     unsigned int local1[8];
     unsigned int local4[4];
+    // B18R9: src/out locals with the corrected a4/a5 mapping,
+    // assigned at the orig load points (orig edi=a4 after the
+    // 0x4517f0 call, esi=a5 at the local4 copy, both kept to
+    // the tail; params-direct obj 271 vs orig 275, src/out
+    // locals only tried under the wrong mapping).
+    void *src;
+    void *out;
     // R4: 4-limb struct copy + chained zero stores with
     // the correct arg mapping (orig load/store pairs
     // ecx/edx interleaved with pushes, xor eax zero
@@ -1886,13 +1922,14 @@ void Func00452E40(void *a1, int a2, void *a3, void *a4, void *a5,
     // (copy/compare source); a6..a10 unused.  The
     // a6/a8/a10 mapping homed the wrong args, obj 267
     // vs orig 275.
-    local2[0] = ((unsigned int *)a4)[0];
-    local2[1] = ((unsigned int *)a4)[1];
+    src = a4;
+    local2[0] = ((unsigned int *)src)[0];
+    local2[1] = ((unsigned int *)src)[1];
     local2[4] = 0;
     local2[5] = 0;
-    local2[2] = ((unsigned int *)a4)[2];
+    local2[2] = ((unsigned int *)src)[2];
     local2[6] = 0;
-    local2[3] = ((unsigned int *)a4)[3];
+    local2[3] = ((unsigned int *)src)[3];
     local2[7] = 0;
     Helper004528C0(local1, local2, local1);
     // B18R2: explicit limb copies (orig local4 loads
@@ -1903,12 +1940,13 @@ void Func00452E40(void *a1, int a2, void *a3, void *a4, void *a5,
     // with a3/a5 loads, out via ebx sequential stores;
     // explicit limb copies obj 264 vs orig 275).
     *(C4Limbs30 *)local4 = *(C4Limbs30 *)local1;
-    *(C4Limbs30 *)a5 = *(C4Limbs30 *)a3;
+    out = a5;
+    *(C4Limbs30 *)out = *(C4Limbs30 *)a3;
     if (Helper00450FF0((unsigned int *)a3, local4)) {
-        Helper004510C0((unsigned int *)a5, local4);
+        Helper004510C0((unsigned int *)out, local4);
     } else {
-        Helper004510C0((unsigned int *)a5, local4);
-        Helper00451120((unsigned int *)a5, (unsigned int *)a4);
+        Helper004510C0((unsigned int *)out, local4);
+        Helper00451120((unsigned int *)out, (unsigned int *)src);
     }
 }
 
@@ -1935,6 +1973,13 @@ extern "C" int anchor30(void *p)
            (Inc004103A0((CUnk004103A0 *)p), 0) +
            (Func00414FB0(*(int *)p, *(void **)((char *)p + 4),
                          *(void **)((char *)p + 8)),
+           // B18R9: second call site with different p-derived
+           // args (orig push esi/edi, pop/pop/ret duplicated
+           // per case; single-caller form merged epilogues
+           // and tail-jumped, obj 150 vs orig 166).
+           Func00414FB0(((int *)p)[3],
+                        *(void **)((char *)p + 12),
+                        *(void **)((char *)p + 16)),
            0) +
            Func00415E40((CUnk00415E40 *)p) +
            (Func004177F0((CNode004177F0 *)p,
@@ -2016,6 +2061,17 @@ static __declspec(noinline) void Helper0040F150(void *x, int y)
         node = (int *)node[2];
     }
     Helper00408130(x, (void *)y);
+}
+static __declspec(noinline) void Helper0040F150B(void *x, int y)
+{
+    // B18R9 clone: y used first, x walked after (orig call
+    // site esi=x / ebx=y in the m_4 case).
+    Helper00408130((void *)y, 0);
+    void **node = (void **)x;
+    while (node) {
+        Helper00408130(node[0], 0);
+        node = (void **)node[2];
+    }
 }
 static __declspec(noinline) void Helper00416BD0(int a, ...)
 {

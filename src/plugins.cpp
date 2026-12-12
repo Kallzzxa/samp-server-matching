@@ -267,7 +267,14 @@ static __forceinline void ClearProcessTick(PluginData_s *pPluginData)
 // tests, dwSupportFlags) and breaks the zero CSE that
 // seats the ctor zero in ebx for the else-arm stores;
 // orig imm NULL stores / test compares, no ebx push.
-#pragma optimize("s", off)
+// B18R9: optimize("w",off) ALONE (w+s-off combo R7/R8
+// 345/360, ebx=0 zero register kept; s-off alone R1
+// also 345, w-off alone never judged).  The s-off
+// favor-speed half encourages keeping the ctor zero
+// in callee-saved ebx for the else-arm NULL stores;
+// dropping it while keeping w-off's reloads should
+// restore orig imm NULL stores / test compares with
+// no ebx push.
 #pragma optimize("w", off)
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {

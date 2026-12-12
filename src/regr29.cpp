@@ -249,7 +249,18 @@ static int Func00404B90(void *amx, int index)
 // appeared in the matched sole-caller TU context).
 static int Func00404BE0(void *amx, int port, void *host, int size)
 {
-    if (g_004ED060 >= 0) {
+    // Round 9: early-return guard + inverted amx test
+    // below (orig mov EAX,[g] / sub ESP,0x10 / test EAX /
+    // push EBP / mov EBP,size / jl shared or-EAX,-1
+    // epilogue; push EDI / mov EAX,0x10 / mov EAX,port /
+    // push EAX / xor ECX,ECX / lea EDI,rec / rec.m_0=2 /
+    // htons / test ESI,ESI / rec.m_2 store / pop EDI /
+    // jnz B90 arm, -1 call fallthrough; nested-if guard
+    // obj 106 vs orig 126, dead send-arg materialisations
+    // folded away).
+    if (g_004ED060 < 0)
+        return -1;
+    {
         // Round 7: volatile rec (orig dead materialisations
         // push EDI / mov EAX,0x10 / xor ECX,ECX / lea EDI,rec
         // before htons, pop EDI after, rec.m_0 store via
@@ -276,10 +287,10 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
         // [ESP+0x20] before the guard test branch).
         rec.m_0 = 2;
         rec.m_2 = (unsigned short)Helper0049F1A0((void *)port);
-        if (!amx)
-            rec.m_4 = Helper0049F19A(-1);
-        else
+        if (amx)
             rec.m_4 = Func00404B90(amx, 0);
+        else
+            rec.m_4 = Helper0049F19A(-1);
         if (Helper0049F194((void *)g_004ED060, host, size, 0, &rec, 0x10) != -1)
             return size;
     }

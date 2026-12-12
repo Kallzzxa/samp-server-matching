@@ -404,32 +404,35 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
          * 2341; ndiff/first-diff unchanged = declaration
          * order of FP locals canonicalized like the
          * round-9 kbits order swap. */
-        /* Batch 18 round 8 (obj 2341 = orig, first diff
-         * +0x2d8): round-7 declaration reorder was inert.
-         * Fresh forest perturbation aimed at that load:
-         * the +0xe0 field is bound through a named
-         * reference temp, so the received conversion's
-         * low/high loads enter the IL as deref-of-local
-         * nodes instead of member-offset nodes (cf. the
-         * SHA1 b0 / amx alt alias shapes).  Orig loads
-         * [esi+0xe0] into ebx at +0x2d8, one slot before
-         * obj's [esp+0x48] staging store; the reference
-         * node priority is the untried tie-break input
-         * (declaration order, hoists, operand swaps,
-         * /G6 all canonicalized/inert).  Same instruction
-         * multiset expected, size 2341; risk: the
-         * reference address materializes (lea esi+0xe0
-         * into a slot), growing the function -- then
-         * revert to direct member access. */
-        unsigned __int64 &actualBitsReceived =
-            s->actualBitsReceived;
+        /* Batch 18 round 9 (obj 2333 vs orig 2341, -8):
+         * round-8 reference temp SHRANK the function from
+         * the same-size 2341 form (first diff +0x2d8: orig
+         * mov ebx,[esi+0xe0] vs obj a slot store -- the
+         * reference let c2 keep the received low dword in
+         * a slot instead of staging it through ebx), so it
+         * is reverted to direct member access, restoring
+         * the round-6/7 exact-size forest.  New hoist-swap
+         * lever on that baseline: swap WHICH FP tree is
+         * hoisted -- instKbits goes back inline into the
+         * call and the (double)elapsedTime conversion is
+         * hoisted into a named local instead, declared
+         * before the kbits locals.  Every prior hoist
+         * permutation kept instKbits hoisted (R6 exact
+         * size, R7 reorder inert) or packetloss hoisted
+         * (+23 materialized); the elapsed conversion tree
+         * has never entered the forest as a named local,
+         * and it is the tree inverseElapsedTime depends
+         * on, so its forest position can flip the +0x2d8
+         * received-load tie-break.  Expected size back to
+         * 2341 (inst inline + elapsed local sinks like
+         * inst did); if it materializes like packetloss,
+         * size grows and inst-hoisted form returns. */
+        double elapsedSeconds = (double)elapsedTime;
         double kbitsPerSecondReceived =
-            (double)actualBitsReceived * inverseElapsedTime *
+            (double)s->actualBitsReceived * inverseElapsedTime *
             0.001;
         double kbitsPerSecondSent =
             (double)s->actualBitsSent * inverseElapsedTime * 0.001;
-        double instKbitsPerSecond =
-            s->bitsPerSecondOverLastSecond * 0.001;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"
@@ -526,8 +529,8 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->orderedMessagesInOrder,
             s->splitMessagesWaitingForReassembly,
             s->messagesInInternalOutputQueue,
-            instKbitsPerSecond,
-            (double)elapsedTime,
+            s->bitsPerSecondOverLastSecond * 0.001,
+            elapsedSeconds,
             kbitsPerSecondSent,
             kbitsPerSecondReceived);
     } else if (verbosityLevel == 4) {

@@ -448,7 +448,12 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
         n = remv;
     }
     *r = remv - n;
-    int pad = width - n;
+    // B18R9: width mutated in place, no pad local
+    // (orig edx=width reload / sub edx,eax / test edx
+    // / dec edx in the pad loop -- pad lives in the
+    // width register; B18R8 named pad was 128 vs orig
+    // 126, the pad slot store/reload is the excess).
+    width -= n;
     if (n != 0) {
         int i = n;
         do {
@@ -460,9 +465,9 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
     // store / dec pad / store ' ' / inc p / test pad,
     // jg head is the && rotation; B18's if-break inside
     // while costs an extra jump to the exit).
-    while (pad > 0 && *r != 0) {
+    while (width > 0 && *r != 0) {
         (*r)--;
-        pad--;
+        width--;
         *p++ = ' ';
     }
     *o = p;
@@ -737,7 +742,14 @@ int Func004715D0(void *amx, int *params)
         // passed in registers, 112 vs orig 121).
         volatile float x = *(float *)&p[2];
         volatile float y = *(float *)&p[3];
-        float z = *(float *)&p[4];
+        // B18R9: volatile z too (orig x->[esp+4] /
+        // y->[esp] / z in edx pushed AND stored to the
+        // params slot, fstp result into that slot;
+        // B18R8 plain z was 119 vs orig 121 -- z stayed
+        // in a register, the homed store/reload pair
+        // vanished. All three coords homed is the
+        // orig shape).
+        volatile float z = *(float *)&p[4];
         rr = obj->Wrap(x, y, z);
     }
     return *(int *)&rr;
@@ -974,15 +986,24 @@ __forceinline CIter004827F0 Ret004827F0(CIter004827F0 v)
 
 CIter004827F0 CUnk004827F0::Wrap(int *key)
 {
-    CNode004827F0 *x = m_4->m_parent;
-    CNode004827F0 *y = m_4;
+    // B18R9: register self/k/nil claimant set (orig
+    // ecx=this preserved through the loop, edi=key,
+    // esi=*key, ebx=nil byte pushed/tested both
+    // times, edx=y, eax=x -- all six registers live;
+    // B18R8 plain nil/this/key was 94 vs orig 104,
+    // this/key/nil took caller-saved seats and the
+    // ebx push + bl load/test pair collapsed).
+    register CUnk004827F0 *self = this;
+    register int *k = key;
+    CNode004827F0 *x = self->m_4->m_parent;
+    CNode004827F0 *y = self->m_4;
     // B18R8: named nil byte live across the loop,
     // reloaded at the tail (orig push ebx / mov
     // bl,[eax+0x15] / test bl,bl before the loop,
     // mov bl,[eax+0x15] / test bl,bl at the tail,
     // esi=*key, edi=key, edx=y, eax=x, ecx=this;
     // B18R7 volatile member was 94 vs orig 104).
-    bool nil = x->m_nil;
+    register bool nil = x->m_nil;
     while (!nil) {
         // B18R6: *key reloaded into a register local
         // each iteration (orig push esi / mov esi,
@@ -991,7 +1012,7 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
         // this preserved; B18R5 direct *key compare
         // was 94 vs orig 104 -- the key value never
         // claimed esi and the loop shrank).
-        register int kv = *key;
+        register int kv = *k;
         if ((unsigned int)x->m_key < (unsigned int)kv) {
             x = x->m_right;
         } else {
@@ -1009,8 +1030,8 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
     // distinct return locals, not one ternary temporary
     // merged through a shared copy. Testing the success
     // condition first keeps the p block fallthrough.
-    if (p.m_node != m_4 &&
-        (unsigned int)*key >=
+    if (p.m_node != self->m_4 &&
+        (unsigned int)*k >=
             (unsigned int)p.m_node->m_key) {
         return Ret004827F0(p);
     }
@@ -1019,7 +1040,7 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
     // eax,[esp+0xc] / load / copy to *retptr, mirroring
     // the p block; B18R3 return-temporary was elided
     // into *retptr, 81 vs orig 104).
-    CIter004827F0 e(m_4);
+    CIter004827F0 e(self->m_4);
     return Ret004827F0(e);
 }
 

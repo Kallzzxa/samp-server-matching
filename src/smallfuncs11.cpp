@@ -745,17 +745,20 @@ void *Func0040AE90(void *p_)
     // aligned loop head; the hint seats i in ebx from
     // the pre-test so the loop head aligns as orig.
     register int i = 1;
-    if (*pp) {
-        do {
-            CNode0040AE30 *cur = *pp;
-            CNode0040AE30 **nextp = &cur->m_8;
-            *pp = *nextp;
-            cur->m_c = p;
-            p = cur;
-            *nextp = (CNode0040AE30 *)Func0040AE30(
-                (CNode0040AE30 *)pp, i);
-            i++;
-        } while (*pp);
+    // B18R9: plain while (manual pre-test+do-while R7/R8
+    // 94/96).  Letting the compiler rotate the loop itself
+    // should reproduce orig push edi on the taken path,
+    // jmp to the 16-aligned head and its 3-byte pad
+    // (lea ecx,[ecx]) before mov edx,[eax+8].
+    while (*pp) {
+        CNode0040AE30 *cur = *pp;
+        CNode0040AE30 **nextp = &cur->m_8;
+        *pp = *nextp;
+        cur->m_c = p;
+        p = cur;
+        *nextp = (CNode0040AE30 *)Func0040AE30(
+            (CNode0040AE30 *)pp, i);
+        i++;
     }
     return p;
 }

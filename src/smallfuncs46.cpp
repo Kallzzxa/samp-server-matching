@@ -307,16 +307,19 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
                     if (m_460 < 144400.0)
                         m_460 = 144400.0;
                 }
-                // B18R8: no named x.  Orig keeps
-                // (m_468 - m_460) * 0.5 in ST(0)
-                // across the fcom 36100 test (jp
-                // straight to the fadd m_460 join,
-                // fstp only on the ratio-arm path,
-                // then recomputes it); a named double
-                // x invites a slot spill/reload pair
-                // (obj 1743 vs orig 1746, -3).  The
-                // duplicated expression lets the
-                // allocator CSE it in ST.
+                // B18R9: expression-first m_470 store.
+                // B18R8 duplicated expression regressed
+                // obj 1743 -> 1759 vs orig 1746: with
+                // m_470 = m_460 + expr the allocator
+                // materialises the sum separately
+                // instead of orig's shape (expr in
+                // ST(0) across fcom 36100, jp straight
+                // to the fadd m_460 join at 0x4607b3,
+                // fstp st(0) + recompute on the ratio
+                // path).  Writing the assignment as
+                // expr + m_460 makes fadd m_460 the
+                // final operation, so the tested ST
+                // value is the join value.
                 if ((m_468 - m_460) * 0.5 < 36100.0) {
                     if (ratio == 0.0f) {
                         m_468 *= 1.5;
@@ -328,7 +331,7 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
                             m_460 = 144400.0;
                     }
                 }
-                m_470 = m_460 + (m_468 - m_460) * 0.5;
+                m_470 = (m_468 - m_460) * 0.5 + m_460;
             } else {
                 m_470 = m_470 * 2.0;
             }
@@ -573,17 +576,11 @@ void Func0049CEA0(CPacket46 *packet)
     // bytes before the pair fills the small region in
     // orig order and should push bsIn/name/gpci/auth/
     // big and the s2 temp toward orig offsets.
-    // B18R8: volatile addr.  Orig reloads the addr
-    // ip/port from its frame slot at every by-value
-    // site (GetIndex/GetRemote/IsConnected/
-    // CloseConnection x6/SendRPC: sub esp,8 / mov
-    // [eax],ip / mov si,port / mov [eax+4],si each
-    // time, never a register-resident copy); a plain
-    // local lets the allocator keep addr in registers
-    // and share the construction (obj 1573 vs orig
-    // 1646, -73, structural).  Volatile pins addr to
-    // its slot and forces the orig reload shape.
-    volatile CAddr46 addr = packet->m_8;
+    // B18R9: plain addr again.  B18R8 volatile addr
+    // was inert (obj still 1573 vs orig 1646): every
+    // by-value site cast addr, stripping
+    // the volatile qualifier the lever relied on.
+    CAddr46 addr = packet->m_8;
     unsigned char reason;
     int version;
     int challenge = 0;
@@ -617,7 +614,7 @@ void Func0049CEA0(CPacket46 *packet)
     // GetAddress and the slot-taken log.  Ushort id
     // parameters on those four methods keep esi as
     // the pushed register (obj 1576 vs orig 1646).
-    unsigned short playerId = g_0051C18C_46->GetIndex46((CAddr46 &)addr);
+    unsigned short playerId = g_0051C18C_46->GetIndex46(addr);
     // Batch 18: discarded by-value return (orig push
     // playerId / lea eax,[esp+0x24] sret temp / call
     // [edx+0xe8], result never read).  A named addr2
@@ -643,15 +640,15 @@ void Func0049CEA0(CPacket46 *packet)
     if (!authLen) {
         Helper00491FA0_46("(0) Invalid client connecting from %s",
                           Helper004B2258_46(addr.m_0));
-        g_0051C18C_46->CloseConnection46((CAddr46 &)addr);
+        g_0051C18C_46->CloseConnection46(addr);
         goto done;
     }
     {
-        char *remote = (char *)g_0051C18C_46->GetRemote46((CAddr46 &)addr);
+        char *remote = (char *)g_0051C18C_46->GetRemote46(addr);
         if (!remote || remote[0xcb5] != 1) {
             Helper00491FA0_46("(1) Invalid client connecting from %s",
                               Helper004B2258_46(addr.m_0));
-            g_0051C18C_46->CloseConnection46((CAddr46 &)addr);
+            g_0051C18C_46->CloseConnection46(addr);
             goto done;
         }
     }
@@ -662,7 +659,7 @@ void Func0049CEA0(CPacket46 *packet)
         if (gpciLen > 0x18) {
             Helper00491FA0_46("Invalid client connecting from %s",
                               Helper004B2258_46(addr.m_0));
-            g_0051C18C_46->CloseConnection46((CAddr46 &)addr);
+            g_0051C18C_46->CloseConnection46(addr);
             goto done;
         }
     } else {
@@ -675,10 +672,10 @@ void Func0049CEA0(CPacket46 *packet)
         gpci[gpciLen] = 0;
     }
 
-    if (((CAddrMethod46 *)&g_004EBDD4_46)->Equals46((CAddr46 *)&addr)) {
+    if (((CAddrMethod46 *)&g_004EBDD4_46)->Equals46(&addr)) {
         Helper00491FA0_46("Invalid client connecting from %s",
                           Helper004B2258_46(addr.m_0));
-        g_0051C18C_46->CloseConnection46((CAddr46 &)addr);
+        g_0051C18C_46->CloseConnection46(addr);
         goto done;
     }
     if (pool->Get46(playerId)) {
@@ -694,7 +691,7 @@ void Func0049CEA0(CPacket46 *packet)
     // allocated after auth (esp+0x478, frame 0x710 vs orig
     // bsOut esp+0x170 right after bsIn, frame 0x748);
     // flattening may allocate it in declaration order.
-    if (!g_0051C18C_46->IsConnected46((CAddr46 &)addr) ||
+    if (!g_0051C18C_46->IsConnected46(addr) ||
             playerId > 1000) {
             reason = 4;
             goto reject;
@@ -736,18 +733,35 @@ void Func0049CEA0(CPacket46 *packet)
             // destructors to that join.
             reason = 1;
             if (out == 0) {
+                // B18R9: goto out of the s1 scope.
+                // Orig destructs s1/s2 at one shared
+                // join testing EH flag bits in ebx
+                // (test bl,2 / and ebx,~2 / ~s2, then
+                // test bl,1 / ~s1) before the reason
+                // test; the nested-if form (obj 1573
+                // vs orig 1646, -73) lets each
+                // destructor run on its own block-exit
+                // path with no flag tests.  Jumping
+                // over the s2 block to a label still
+                // inside s1's scope forces the
+                // compiler to emit the conditional-
+                // destructor flag handling at the join.
                 CStr46 s1 = big.Method0049B860(0x10);
-                if (s1.m_14 <= 0x28) {
+                if (s1.m_14 > 0x28)
+                    goto auth_join46;
+                {
                     CStr46 s2 = big.Method0049B860(0x10);
                     if (s2.m_14 > 1)
                         reason = 0;
                 }
+            auth_join46:
+                ;
             }
         }
         if (reason != 0) {
             Helper00491FA0_46("Invalid client connecting from %s",
                               Helper004B2258_46(addr.m_0));
-            g_0051C18C_46->CloseConnection46((CAddr46 &)addr);
+            g_0051C18C_46->CloseConnection46(addr);
             goto done;
         }
         {
@@ -763,10 +777,10 @@ void Func0049CEA0(CPacket46 *packet)
                                             authStr, gpci,
                                             0) == 0;
             if (failed) {
-                g_0051C18C_46->CloseConnection46((CAddr46 &)addr);
+                g_0051C18C_46->CloseConnection46(addr);
             } else {
                 char *remote =
-                    (char *)g_0051C18C_46->GetRemote46((CAddr46 &)addr);
+                    (char *)g_0051C18C_46->GetRemote46(addr);
                 if (remote) {
                     remote[0xcb6] = 1;
                     g_004FC438_46->OnPlayerConnect46(playerId);
@@ -779,9 +793,9 @@ reject:
         bsOut.WriteBits46((char *)&reason, 8, 1);
         g_0051C18C_46->SendRPC46(&g_004C0170_46,
                                  (CBit46 *)&bsOut, 1, 6, 0,
-                                 (CAddr46 &)addr, 0, 0, g_004EBDDC_46,
+                                 addr, 0, 0, g_004EBDDC_46,
                                  g_004EBDE0_46, 0);
-        g_0051C18C_46->CloseConnection46((CAddr46 &)addr);
+        g_0051C18C_46->CloseConnection46(addr);
 
 done:
     ;
@@ -1123,15 +1137,15 @@ int Func0049E480(unsigned int ip, unsigned short port,
     // swapped vs orig EBX=data / EDI=len; per-case pool
     // locals reuse a case slot instead of owning the
     // extra function-scope slot orig has.
-    // B18R8: volatile pool pointer.  Orig reloads
-    // pool from its frame slot at every use in the
-    // 'c'/'d' loops (mov ecx,[esp+0x44] before
-    // Score, mov esi,[esp+0x44] after, pool stored
-    // to the slot in each case); a plain local stays
-    // register-resident across the loop calls (obj
-    // 1974 vs orig 1986, -12).  Volatile pins pool
-    // to its slot.
-    CPool46b *volatile pool;
+    // B18R9: plain pool, re-read per loop iteration
+    // below.  B18R8 volatile pool overshot obj
+    // 1974 -> 2018 vs orig 1986 (+44: every pool use
+    // in all three cases reloads).  Orig reloads
+    // pool from its frame slot inside the 'c'/'d'
+    // loops only (mov ecx,[esp+0x44] before Score);
+    // re-reading the global at each loop top adds
+    // that load/store traffic only where orig has it.
+    CPool46b *pool;
     // Round 7: 'i'-case locals at function scope.  Obj
     // frame is 0x18 vs orig 0x24 and data/len home in
     // EDI/EBX swapped vs orig EBX=data / EDI=len; the
@@ -1257,6 +1271,7 @@ int Func0049E480(unsigned int ip, unsigned short port,
         *(unsigned short *)ptr = (unsigned short)players;
         ptr += 2;
         for (int i = 0; i < 1000; i++) {
+            pool = g_004FC438_46c->m_8;
             if (!pool->Get46(i))
                 continue;
             if (pool->m_2de6c[(unsigned short)i] != 0)
@@ -1295,6 +1310,7 @@ int Func0049E480(unsigned int ip, unsigned short port,
         *(unsigned short *)ptr = (unsigned short)players;
         ptr += 2;
         for (int i = 0; i < 1000; i++) {
+            pool = g_004FC438_46c->m_8;
             if (!pool->Get46(i))
                 continue;
             if (pool->m_2de6c[(unsigned short)i] != 0)

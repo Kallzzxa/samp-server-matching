@@ -52,13 +52,33 @@
  * written through the scalar reference local b0 instead of
  * the array subscript, in whichever xor position it falls
  * (BLKF i&15=3 first, BLKS i&15=8 second, BLKL i&15=0 last).
- * See the batch-18 note below. */
-#define BLKF(i) (block[i&15] = ROL(b0 ^ block[(i+8)&15] ^ \
-                                   block[(i+2)&15] ^ block[i&15],1))
-#define BLKS(i) (block[i&15] = ROL(block[(i+13)&15] ^ b0 ^ \
-                                   block[(i+2)&15] ^ block[i&15],1))
-#define BLKL(i) (block[i&15] = ROL(block[(i+13)&15] ^ block[(i+8)&15] ^ \
-                                   block[(i+2)&15] ^ b0,1))
+ * See the batch-18 note below.
+ * Batch-18 round 9 (same size 7195, first diff +0x7b2,
+ * orig 0x40 obj 0x2c): the 11-round XB form + register blk
+ * (round 8) is kept, but the block[i&15] store is split
+ * out of the BLKX expression: blk now takes the bare
+ * ROL(xor) value and the store is its own statement in
+ * the R*XB macros (block[i&15] = blk) between the blk
+ * assignment and the second z-add.  Every prior lever
+ * kept the store as a side effect inside the blk
+ * assignment RHS, so the store node entered the forest
+ * as part of the xor/rol tree; orig round 19 schedules
+ * the xor chain, the rol, the [eax+0xc] store and the
+ * stack-slot add as separate phases with the disp0 term
+ * consumed last.  A standalone store statement is the
+ * untried phase boundary (statement order R5, rotate
+ * placement R6, uniform XB R7 and register blk R8 were
+ * inert/regressed).  Same instruction multiset expected
+ * (store from the blk register instead of the rol
+ * result), size 7195; if a copy materializes per round
+ * or ndiff stays 163, store-splitting is canonicalized
+ * too and this is a permuter wall. */
+#define BLKF(i) ROL(b0 ^ block[(i+8)&15] ^ \
+                    block[(i+2)&15] ^ block[i&15],1)
+#define BLKS(i) ROL(block[(i+13)&15] ^ b0 ^ \
+                    block[(i+2)&15] ^ block[i&15],1)
+#define BLKL(i) ROL(block[(i+13)&15] ^ block[(i+8)&15] ^ \
+                    block[(i+2)&15] ^ b0,1)
 /* Batch-18 round-3 variants: BLK result materialized into the
  * named local blk before the z += statement (see note below).
  * Batch-18 round 4 (same size 7195, first diff +0x7b2): blk
@@ -127,18 +147,22 @@
  * only (see the register-blk note at the declaration). */
 #define R1XB(v,w,x,y,z,i,BLKX) z += ((w&(x^y))^y); \
                         blk = BLKX(i); \
+                        block[i&15] = blk; \
                         z += blk + 0x5A827999 + ROL(v,5); \
                         w = ROL(w,30);
 #define R2XB(v,w,x,y,z,i,BLKX) z += (w^x^y); \
                         blk = BLKX(i); \
+                        block[i&15] = blk; \
                         z += blk + 0x6ED9EBA1 + ROL(v,5); \
                         w = ROL(w,30);
 #define R3XB(v,w,x,y,z,i,BLKX) z += (((w|x)&y)|(w&x)); \
                         blk = BLKX(i); \
+                        block[i&15] = blk; \
                         z += blk + 0x8F1BBCDC + ROL(v,5); \
                         w = ROL(w,30);
 #define R4XB(v,w,x,y,z,i,BLKX) z += (w^x^y); \
                         blk = BLKX(i); \
+                        block[i&15] = blk; \
                         z += blk + 0xCA62C1D6 + ROL(v,5); \
                         w = ROL(w,30);
 

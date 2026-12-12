@@ -286,10 +286,19 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
     if (!flag)
         goto scan;
     {
-        int idx = m_340.Wrap(&id, (bool *)&flag);
+        // B18R9: reference alias for the sub-object
+        // (obj 165 vs orig 161; orig add esi,0x340
+        // once, mov ecx,esi for both the Wrap and Get
+        // calls.  Naming m_340 at each call site
+        // recomputes lea ecx,[esi+0x340] for Get, +4
+        // over mov ecx,esi; a reference bound once
+        // makes esi itself the sub-object address for
+        // both calls, as in orig).
+        CUnk00452300 &sub = m_340;
+        int idx = sub.Wrap(&id, (bool *)&flag);
         if (!flag)
             goto fail;
-        return m_340.Get(idx)->m_8;
+        return sub.Get(idx)->m_8;
     }
 fail:
     return -1;
@@ -482,7 +491,8 @@ struct CElem0045C3D0 {
     // mov+shl, -2.  A volatile pointer-to-int[2] field
     // makes the store a genuine address computation).
     // B18R8: char[8] pointer field (see store below).
-    char (*volatile m_30)[8];
+    // B18R9: plain volatile int field (see store).
+    volatile int m_30;
     char *m_34;
 };
 
@@ -542,7 +552,13 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // The multiply form shrank to mov+shl; indexing
     // an 8-byte-element array at a null base is the
     // scaled-lea-with-zero-displacement shape).
-    o->m_30 = &((char (*)[8])0)[size];
+    // B18R9: address-of-element cast to the int field
+    // (obj 151 vs orig 153; orig lea ecx,[esi*8+0]
+    // 7 bytes / mov [ebx+30],ecx.  Every pointer-
+    // typed destination R6-R8 shrank the null-base
+    // index to mov+shl; an int destination keeps
+    // the scaled address computation as a lea).
+    o->m_30 = (int)&((char (*)[8])0)[size];
     int uu = unused;
     o->m_28 = 0;
     o->m_2c = 0;
@@ -787,9 +803,18 @@ CUnk00463450::CUnk00463450()
     // only across the Method call should stay in eax
     // with no extra frame slot, unlike the R3 form
     // over separate key/val locals).
-    CObj00463450 *obj = new CObj00463450;
-    pair.val.p = obj;
-    obj->Method0044E700(g_obj004CE240);
+    // B18R9: assignment expression as the Method
+    // this-pointer, no obj local (same-size diff;
+    // orig raw allocation stored into the val slot,
+    // ctor on eax, push g_obj / mov ecx,eax /
+    // trylevel=0 / obj stored back into val / call
+    // Method.  The named obj local R7 stored val
+    // ahead of the push; the assignment-as-this
+    // form makes the val store part of the call
+    // setup, scheduling it after the argument push
+    // and ecx load as in orig).
+    (pair.val.p = new CObj00463450)
+        ->Method0044E700(g_obj004CE240);
     // B18R8: key re-zero as comma in the first
     // argument (same-size diff; orig lea edx,[esp+c]
     // push edx / lea eax,[esp+c] push eax / mov ecx,
@@ -973,14 +998,37 @@ void CUnk00465320::Wrap()
     // make each store an observable access through
     // its own computed address, keeping i/j, the
     // cursor and the zero live as in orig).
-    for (int i = 0; i < 2000; i++) {
-        m_a[i] = 0;
-        m_b[i] = 0;
-        m_c[i] = 0;
-        for (int j = 0; j < 1000; j++) {
-            m_w[j][i] = 0;
-            m_v[j][i] = 0;
-        }
+    // B18R9: single volatile cursor with negative
+    // offsets + explicit countdowns (obj 73 vs orig
+    // 92; orig push ebx/ebp/esi/edi, eax=this, lea
+    // esi,[eax+0xf46280] =&m_b[0], ebp=2000, ebx=0,
+    // jmp to the 16-aligned outer head, stores
+    // [esi-0x1f40]=m_a[i] / [esi]=m_b[i] /
+    // [esi-0x7a5080]=m_c[i], lea edx,[esi-0xf46280]
+    // =&m_w[0][i], edi=1000, aligned inner head
+    // [edx] / [edx+0x7a3140]=m_v[j][i], edx+=0x1f40,
+    // dec edi/jnz, esi+=4, dec ebp/jnz.  The cursor
+    // form R6/R7 was plain-element and the volatile
+    // form R8 was indexed for-loops; volatile cursor
+    // + countdowns is the untried combination, and
+    // each store is an observable access through
+    // the orig displacement).
+    {
+        volatile int *cursor = m_b;
+        int outer = 2000;
+        do {
+            cursor[-2000] = 0;
+            cursor[0] = 0;
+            cursor[-0x1e9420] = 0;
+            volatile int *inner = cursor - 0x3d18a0;
+            int count = 1000;
+            do {
+                inner[0] = 0;
+                inner[0x1ec4d0] = 0;
+                inner += 2000;
+            } while (--count);
+            cursor++;
+        } while (--outer);
     }
 }
 

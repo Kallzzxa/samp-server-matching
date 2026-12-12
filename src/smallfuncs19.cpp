@@ -758,8 +758,15 @@ check00468C80:
     if (!*s)
         return 0;
     q = sub;
-    d = Helper00468C60_19((unsigned char)*s);
-    if (d != Helper00468C60_19((unsigned char)*sub))
+    // B18R9: found recheck as ONE comparison
+    // expression (orig push eax / call / mov dl,al /
+    // push eax / call / add esp,8 / cmp dl,al -- the
+    // first result lives in DL and caller cleanup is
+    // deferred across both calls; B18R8 named d
+    // assignment + separate compare was 181 vs orig
+    // 152, d homed and each call cleaned up alone).
+    if (Helper00468C60_19((unsigned char)*s) !=
+        Helper00468C60_19((unsigned char)*sub))
         goto advance00468C80;
     // B18R8: named off hoisted before the inner
     // loop, in the goto shape (orig mov edi,esi /
@@ -769,17 +776,22 @@ check00468C80:
     // recomputed was 172 vs orig 152 -- the
     // subtraction/addressing rebuilt per iteration
     // and ecx/edx preservation collapsed).
-    {
-        int off = s - sub;
-    inner00468C80:
-        d = q[1];
-        q++;
-        if (!d)
-            return s;
-        if (Helper00468C60_19((unsigned char)q[off]) ==
-            Helper00468C60_19(d))
-            goto inner00468C80;
-    }
+    // B18R9: inner access q[s-sub] recomputed, no
+    // named off (orig mov edi,esi / sub edi,ebp / nop
+    // hoisted by the compiler itself, [edi+ecx] with
+    // q in ecx preserved, d in dl, result in bl;
+    // B18R8 named off local was 181 vs orig 152 --
+    // the named local homed and ecx/edx preservation
+    // collapsed; the recomputed form lets LICM hoist
+    // s-sub into edi).
+inner00468C80:
+    d = q[1];
+    q++;
+    if (!d)
+        return s;
+    if (Helper00468C60_19((unsigned char)q[s - sub]) ==
+        Helper00468C60_19(d))
+        goto inner00468C80;
 advance00468C80:
     c = *++s;
     if (c)
@@ -1126,7 +1138,18 @@ CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
     // callee-saved seats).
     register int aa = a;
     register int bb = b;
-    register CObj004910C0 *p = new CObj004910C0(aa, bb, c, d, e);
+    // B18R9: cc/dd as third/fourth register claimants
+    // live across operator new (orig ebx/esi/edi all
+    // pushed with only esi used, esp save [ebp-0x10],
+    // alloc temp [ebp-0x14], state 0, result temp
+    // [ebp-0x18], state byte 1, shared tail; B18R8
+    // aa/bb alone was 110 vs orig 114 -- exactly the
+    // ebx/edi push/pop pairs. Four arg locals live
+    // across the allocation call claim both seats).
+    register int cc = c;
+    register int dd = d;
+    register CObj004910C0 *p =
+        new CObj004910C0(aa, bb, cc, dd, e);
     return p;
 }
 #pragma optimize("y", on)
@@ -1194,7 +1217,17 @@ CIter0049AE60 CUnk0049AE60::Wrap(CIter0049AE60 first,
     CIter0049AE60 b = begin();
     int off = first.m_0 == 0 ? 0 : first.m_0 - b.m_0;
     Method00469A00(off, last.m_0 == 0 ? 0 : last.m_0 - first.m_0);
-    return CIter0049AE60(begin().m_0 + off);
+    // B18R9: second MyPtr expansion as explicit
+    // if/else return arms (orig cmp m_18,0x10 / jc /
+    // mov eax,[ebx] / lea ecx,[eax+esi] / retptr load
+    // / pops / store / ret, duplicated in the small
+    // arm with mov eax,ebx; B18R8 begin() ternary
+    // return was 80 vs orig 95 -- the tails merged
+    // through one shared lea/store/ret).
+    if (m_18 < 16) {
+        return CIter0049AE60((char *)&m_4 + off);
+    }
+    return CIter0049AE60(m_4 + off);
 }
 
 // 0x00482ec0 (remove list entries by id)
@@ -1311,7 +1344,22 @@ struct CUnk0049B000 : CExcBase19 {
 // CUnk0049B000 is exactly 0x28 bytes (vptr + 2 ints +
 // string), so m_28/m_2c sit right after it as derived
 // members.
-struct CUnk0049B060 : CUnk0049B000 {
+// B18R9: scalar pair as a second (non-polymorphic)
+// base initialised after the string-temp base (orig
+// temp string freed inline after the base call, then
+// m_2c/m_28 stores, vptr store last, NO EH state -1
+// store; B18R8 const mem-init members was 153 vs orig
+// 144 -- the 8-byte state -1 reset plus a byte. A
+// second base-init after the temp's lifetime ends
+// keeps an EH scope armed through the member stores,
+// so the reset is dead).
+struct CMem0049B060 {
+    int m_28;
+    int m_2c;
+    CMem0049B060(int a, int b) : m_28(a), m_2c(b) {}
+};
+
+struct CUnk0049B060 : CUnk0049B000, CMem0049B060 {
     // B18R8: throw() removed, B18R6 ctor form
     // restored (B18R7 throw() collapsed the EH
     // frame, 153 -> 101 vs orig 144, and likely
@@ -1324,8 +1372,6 @@ struct CUnk0049B060 : CUnk0049B000 {
     // the 8-byte state -1 reset plus a byte. Const
     // members are fully constructed by the
     // mem-inits, so the reset after them is dead).
-    const int m_28;
-    const int m_2c;
     CUnk0049B060(int a, int b);
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store
@@ -1369,7 +1415,8 @@ extern char g_sz004BB9B4[];
 // byte. An empty body after mem-inits is the shape
 // where the state reset is dead).
 CUnk0049B060::CUnk0049B060(int a, int b)
-    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)), m_28(a), m_2c(b)
+    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)),
+      CMem0049B060(a, b)
 {
 }
 

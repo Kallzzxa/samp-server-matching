@@ -291,27 +291,52 @@ static int Func00411CD0(const char *zMod,
         Helper004076B0_45(p);
         rc = 0;
         rRounder = r < 0 ? -0.5 : +0.5;
-        // B18R8: nested switch(n) dispatch.  B18R7's
-        // flat else-if chain repeating the n == 4 /
-        // n == 6 tests regressed obj 1757 -> 1773 vs
-        // orig 1757; orig tests n once per group
-        // (cmp edi,3 / 4 / 6 / 5, strcmp fail falls to
-        // the second compare in the group, then to
-        // the rc = 1 join).  A switch with the groups
-        // in orig order 3/4/6/5 is that shape.
-        switch (n) {
-        case 3:
-            if (strcmp(z, "day") == 0) {
-                p->m_0 += (__int64)(r * 86400000.0 + rRounder);
-            } else {
-                rc = 1;
-            }
-            break;
-        case 4:
-            if (strcmp(z, "hour") == 0) {
-                p->m_0 += (__int64)(r * (86400000.0 / 24.0) +
+        // B18R9: flat else-if chain in upstream order
+        // day/hour/minute/second/month/year, month y
+        // computed once.  B18R8 switch(n) regressed obj
+        // 1757 -> 1784 vs orig 1757 (per-case rc = 1
+        // stores + breaks defeat the orig cross-jumped
+        // tails: day/hour/minute/second share the
+        // fadd-rounder/ftol/add/clear/return tail at
+        // 0x412162, fail joins rc = 1 at 0x412311, and
+        // the hour strcmp fail falls straight to the
+        // year strcmp at 0x412294 with n == 4 already
+        // proven -- exactly what this chain lets the
+        // compiler prove).  Month arm: orig ftol(r)
+        // once into edi after computeYMD_HMS, adds it
+        // to m_c, stores edi to the y slot after
+        // computeJD for the fild compare; computing
+        // (int)r twice (m_c += and y =) invites a
+        // second ftol.  Expected back to ~1757 with
+        // the month arm byte-closer.
+        if (n == 3 && strcmp(z, "day") == 0) {
+            p->m_0 += (__int64)(r * 86400000.0 + rRounder);
+        } else if (n == 4 && strcmp(z, "hour") == 0) {
+            p->m_0 += (__int64)(r * (86400000.0 / 24.0) +
+                                rRounder);
+        } else if (n == 6 && strcmp(z, "minute") == 0) {
+            p->m_0 += (__int64)(r * (86400000.0 /
+                                     (24.0 * 60.0)) +
+                                rRounder);
+        } else if (n == 6 && strcmp(z, "second") == 0) {
+            p->m_0 += (__int64)(r * (86400000.0 /
+                                      (24.0 * 60.0 * 60.0)) +
+                                rRounder);
+        } else if (n == 5 && strcmp(z, "month") == 0) {
+            int x, y;
+            Helper00407A90_45(p);
+            y = (int)r;
+            p->m_c += y;
+            x = p->m_c > 0 ? (p->m_c - 1) / 12
+                           : (p->m_c - 12) / 12;
+            p->m_8 += x;
+            p->m_c -= x * 12;
+            p->m_2a = 0;
+            Helper004076B0_45(p);
+            if (y != r)
+                p->m_0 += (__int64)((r - y) * 30.0 * 86400000.0 +
                                     rRounder);
-            } else if (strcmp(z, "year") == 0) {
+        } else if (n == 4 && strcmp(z, "year") == 0) {
             int y = (int)r;
             Helper00407A90_45(p);
             p->m_8 += y;
@@ -320,45 +345,8 @@ static int Func00411CD0(const char *zMod,
             if (y != r)
                 p->m_0 += (__int64)((r - y) * 365.0 * 86400000.0 +
                                     rRounder);
-            } else {
-                rc = 1;
-            }
-            break;
-        case 6:
-            if (strcmp(z, "minute") == 0) {
-                p->m_0 += (__int64)(r * (86400000.0 /
-                                         (24.0 * 60.0)) +
-                                    rRounder);
-            } else if (strcmp(z, "second") == 0) {
-                p->m_0 += (__int64)(r * (86400000.0 /
-                                          (24.0 * 60.0 * 60.0)) +
-                                    rRounder);
-            } else {
-                rc = 1;
-            }
-            break;
-        case 5:
-            if (strcmp(z, "month") == 0) {
-            int x, y;
-            Helper00407A90_45(p);
-            p->m_c += (int)r;
-            x = p->m_c > 0 ? (p->m_c - 1) / 12
-                           : (p->m_c - 12) / 12;
-            p->m_8 += x;
-            p->m_c -= x * 12;
-            p->m_2a = 0;
-            Helper004076B0_45(p);
-            y = (int)r;
-            if (y != r)
-                p->m_0 += (__int64)((r - y) * 30.0 * 86400000.0 +
-                                    rRounder);
-            } else {
-                rc = 1;
-            }
-            break;
-        default:
+        } else {
             rc = 1;
-            break;
         }
         Helper00407AA0_45(p);
         break;
@@ -546,29 +534,29 @@ __declspec(noinline) void Func004402E0(
     nCol = pTab->m_c;
     regData = regRowid + 1;
 
-    // B18R8: column-pointer walk with a running
-    // register counter.  Orig maintains i, regData+i
-    // and the i*0x18 column offset in three slots,
-    // incremented together at the loop bottom (inc
-    // edx / inc esi / add ecx,0x18, all stored back);
-    // the indexed pTab->m_10[i] form recomputes the
-    // column address and regData + i at every use
-    // (obj 1684 vs orig 1636, +48, inert through the
-    // B18R4-R7 dummy-convention reorders).
+    // B18R9: byte-offset walk, not a column pointer.
+    // B18R8 pointer walk cut obj 1684 -> 1652 vs orig
+    // 1636, but orig's third slot is the i*0x18 byte
+    // offset itself (add ecx,0x18 stored back, fields
+    // read as [aCol + off + 0x14] / [aCol + off] /
+    // [aCol + off + 4]); a CColumn45* invites lea/
+    // pointer arithmetic at the m_0/m_4 sites instead
+    // of the orig base+offset addressing.
     {
-    CColumn45 *pCol = pTab->m_10;
+    char *aCol = (char *)pTab->m_10;
     int reg = regData;
-    for (i = 0; i < nCol; i++, reg++, pCol++) {
+    int off = 0;
+    for (i = 0; i < nCol; i++, reg++, off += 0x18) {
         if (i == pTab->m_8)
             continue;
-        onError = pCol->m_14;
+        onError = *(unsigned char *)(aCol + off + 0x14);
         if (onError == 0)
             continue;
         if (overrideError != 99)
             onError = overrideError;
         else if (onError == 99)
             onError = 2;
-        if (onError == 5 && pCol->m_4 == 0)
+        if (onError == 5 && *(void **)(aCol + off + 4) == 0)
             onError = 2;
         switch (onError) {
         case 2:
@@ -580,7 +568,7 @@ __declspec(noinline) void Func004402E0(
             zMsg = Helper00418920_45(pParse->m_0,
                                      "%s.%s may not be NULL",
                                      pTab->m_4,
-                                     pCol->m_0);
+                                     *(char **)(aCol + off));
             Helper00415110_45(-1, -1, zMsg, v);  // P4_DYNAMIC
             break;
         }
@@ -589,7 +577,7 @@ __declspec(noinline) void Func004402E0(
             break;
         default:
             j1 = Helper00414E50_45(reg, 74, v);
-            Helper00415DC0_45(pParse, pCol->m_4, reg);
+            Helper00415DC0_45(pParse, *(void **)(aCol + off + 4), reg);
             Helper0040D680_45(v, j1);
             break;
         }
