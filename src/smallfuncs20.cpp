@@ -712,7 +712,7 @@ int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2, void *c,
     // edi for m_2d/m_18 -- with ebx/ebp/esi taken (a38/b/flag) c
     // spills to its stack slot, as in the original (+12 bytes).
     void *a40 = &a->m_40;
-    int *a38 = &a->m_38;
+    int *a38 = a->m_38;
     if (memcmp(a40, &b->m_8, 8) != 0)
         return 0;
     c = Helper00408F80(b);

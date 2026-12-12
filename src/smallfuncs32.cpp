@@ -537,9 +537,9 @@ struct CStr32 {
     void Xlen();
     CStr32 &erase(unsigned int pos, unsigned int count);
     void _Copy(unsigned int newsize, unsigned int oldlen);
-    CStr32 &assign(const CStr32 &right, unsigned int pos,
+    __declspec(dllexport) CStr32 &assign(const CStr32 &right, unsigned int pos,
                    unsigned int count);
-    CStr32 &assign(const char *ptr, unsigned int count);
+    __declspec(dllexport) CStr32 &assign(const char *ptr, unsigned int count);
 };
 
 void CStr32::_Copy(unsigned int newsize, unsigned int oldlen)
@@ -680,7 +680,7 @@ void CUnk0046ACC0::Wrap(int id)
 // 0x0046ca20 (call a public in every loaded script)
 struct CUnk0046CA20 {
     void *m_pp[16];
-    int Wrap(int a, int b, int c, int d, int e, int f, int g, int h,
+    __declspec(dllexport) int Wrap(int a, int b, int c, int d, int e, int f, int g, int h,
              int i, int j);
 };
 
@@ -715,7 +715,7 @@ __declspec(dllexport) int CUnk0046CA20::Wrap(int a, int b, int c, int d, int e, 
 struct CUnk0046F1C0 {
     char _pad[0x68];
     unsigned char m_68;
-    int Wrap(int a, int b, int c, int d, int *e, int *f);
+    __declspec(dllexport) int Wrap(int a, int b, int c, int d, int *e, int *f);
 };
 
 __declspec(dllexport) int CUnk0046F1C0::Wrap(int a, int b, int c, int d, int *e, int *f)

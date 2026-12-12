@@ -764,12 +764,12 @@ __declspec(noinline) static int Func004A8A4B(int result, void *name,
 {
     if (cw != 0x27f) {
         if (cw & 0x20) {
-            unsigned short st;
+            unsigned short sw;
             __asm {
                 fstsw ax
-                mov st, ax
+                mov sw, ax
             }
-            if (st & 0x20) {
+            if (sw & 0x20) {
                 return Helper004A8957S(8, name, code);
             }
         }
