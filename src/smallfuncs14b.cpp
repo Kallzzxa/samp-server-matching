@@ -187,7 +187,12 @@ void Func0046D320(register char **out, int *rem,
                   const char *volatile s, int width, int prec)
 {
     register char *p = *out;
-    register const char *ss = s;
+    // B19R1: plain ss, no register hint (orig s=EDI,
+    // rem=ESI, out=EBX; register ss seated ESI, diff
+    // +0x7 push esi vs push edi / +0x9 esi vs edi --
+    // upstream %s helper takes s as a plain parameter
+    // copy mutated by the copy loop).
+    const char *ss = s;
     // B18R10: register n (orig xor eax,eax before the null
     // test, n=EAX through scan/clamp/pad-width; plain n
     // scheduled the xor/clamp differently, same size).

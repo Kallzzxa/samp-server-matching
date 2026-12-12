@@ -202,7 +202,19 @@ static __forceinline CPacket45 *QueuePop45(CQueue45 *q,
 // ebx,0 / xor ebx,ebx in the ACK arms, cmp eax,ebx +
 // mov [edi+4],ebx in the resend loop) and spills to
 // the i slot at priority entry (frame 0x2c).
-#pragma optimize("a", off)
+// B19: literal zero throughout the resend loop, i only
+// in the priority for-init, optimize("a",off) dropped
+// (a-off R14/w-off R13/register mtuSize R12/i-as-zero
+// R3-R11 all inert 1590/1595, frame 0x28, adc edx,0, no
+// ebx zero).  Orig mov ebx,0 in the Serialize arm / xor
+// ebx,ebx in the needWrite0 arm and at the resend
+// backedge, cmp eax,ebx, mov [edi+4],ebx wrap stores,
+// cmp ecx,ebx for m_34, ebx spilled to the i slot at
+// priority entry (frame 0x2c): the shape of a hoisted
+// zero-constant register, not a variable the compiler
+// proves zero.  Spelling every resend zero use as a
+// literal makes that hoist profitable; i then owns its
+// slot from the for-init alone.
 int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
                        unsigned char *isBuffered,
                        __int64 currentTime,
@@ -281,18 +293,15 @@ int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
             sent = 1;
             m_368 += m_1c.Serialize(bitStream,
                                     mtuSize * 8 - 0xe1, 1);
-            i = 0;
             if (m_1c.Size() == 0)
                 m_28 = currentTime;
             needWrite0 = 0;
         } else {
             m_28 = currentTime;
             needWrite0 = 1;
-            i = 0;
         }
     } else {
         needWrite0 = 1;
-        i = 0;
     }
     // Round 8: i = 0 in the priority for-init below, after
     // the resend loop.  Round 7 i = 0 before the resend
@@ -332,18 +341,18 @@ int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
     // an unsigned greater-than against the ebx zero, not
     // != (je exit); the > spelling also keeps i as the
     // loop bound value live in ebx through the loop.
-    while (QueueSize45(&m_58) > i) {
+    while (QueueSize45(&m_58) > 0) {
         packet = m_58.m_0[m_58.m_4];
         if (packet->m_28 == 0) {
-            QueuePop45(&m_58, i);
-            if (packet->m_34 != (void *)i)
+            QueuePop45(&m_58, 0);
+            if (packet->m_34 != 0)
                 Helper004A1368_45(packet->m_34);
             m_728.Release(packet);
             continue;
         }
         if (packet->m_28 > currentTime)
             break;
-        packet = QueuePop45(&m_58, i);
+        packet = QueuePop45(&m_58, 0);
         if (GetPacketSize(packet) + packet->m_30 +
                 bitStream->m_0 > maxBits) {
             m_58.Insert(&packet, 0);
@@ -470,5 +479,4 @@ done:
         m_6f8++;
     return sent;
 }
-#pragma optimize("", on)
 

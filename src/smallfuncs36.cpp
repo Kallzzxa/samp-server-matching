@@ -1431,7 +1431,16 @@ __declspec(noinline) static void *Func004A974D(
     // (orig mov ebx,ecx / mov edi,[ebp+0xc] / mov
     // esi,[ebp+8] / mov [ebp-0x20],ebx).  EH shape and
     // mangling unchanged.
-    register void *estReg = est;
+    // B19R1: estReg alias dropped, register result
+    // below initialized straight from the volatile
+    // est param (same size 452, first diff +0xd:
+    // obj mov edi,[ebp+0xc] / mov esi,[ebp+8] ahead
+    // of mov ebx,ecx.  optimize("a",off) R14 was
+    // never tried without the alias layer; the alias
+    // copy is a plain register move the scheduler
+    // can sink below the param loads, while the
+    // volatile read feeding the result slot store
+    // sequences at the declaration).
     char frameBuf[8];
     // Rounds 6-8 (flag-at-declaration, result-first
     // assignment, estSaved copy) all scheduled the edi/esi
@@ -1475,7 +1484,7 @@ __declspec(noinline) static void *Func004A974D(
     // slot order).  The initializer sequences the est
     // read at the declaration point, before flag/saved
     // Catch, so mov ebx,ecx precedes the param loads.
-    void *result = estReg;
+    register void *result = est;
     // B18R9: compiler barrier after the result claim
     // (slot-order decls R7, initializer R8, comma R4,
     // volatile params R3 all same-size with edi/esi

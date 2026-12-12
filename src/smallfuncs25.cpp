@@ -303,6 +303,15 @@ float CUnk0049DCC0::Method0049D8D0()
 // third copy load and store, mov eax,esi tail)
 // instead of rematerializing the known zero.
 // B18R15: s-on 163->158/166, pragma reverted
+// B19R1: optimize("g",off) scoped to Wrap (orig push
+// esi / xor esi,esi retval live across the Method call,
+// copies through edx, mov eax,1 between third load and
+// store, mov eax,esi tail; every source form 158-163
+// vs orig 166 because global opt rematerializes the
+// known-zero retval instead of seating esi. g-off is
+// the untried lever for this function -- s-on was the
+// only pragma tried).
+#pragma optimize("g", off)
 int CUnk0049DCC0::Wrap(float t)
 {
     // Orig: flag in DL, retval in ESI (push esi / xor esi),
@@ -412,6 +421,7 @@ int CUnk0049DCC0::Wrap(float t)
     }
     return retval;
 }
+#pragma optimize("g", on)
 
 // 0x0049e3a0 (build prefixed buffer and hand to import)
 extern int g_0051C1A0;

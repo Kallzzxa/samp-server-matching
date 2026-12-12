@@ -742,6 +742,10 @@ FUNCLET_SYMBOL_ALIASES = [
     # matched string clear at 0x00490740, same as CStr46/CStrExc19.
     (re.compile(r"^\?\?1CStr22@@QAE@XZ$"),
      "?Clear@CUnk00490740@@QAEXXZ"),
+    # Batch 19 round 1: smallfuncs22 CStr00481450 base-split string
+    # rename; dtor body is the matched string clear at 0x00490740.
+    (re.compile(r"^\?\?1CStr00481450@@QAE@XZ$"),
+     "?Clear@CUnk00490740@@QAEXXZ"),
     # Batch 18 round 1: compiler-generated / standard-library symbols
     # whose bodies are matched units under TU-local fake names. The
     # two uncredited eh_vector funclets (0x004b0eef, 0x004b11e4) push

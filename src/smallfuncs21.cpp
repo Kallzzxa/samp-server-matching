@@ -325,10 +325,17 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         // [esi+0x340] for Get; a self local advanced
         // in place is one value live across both
         // calls, seating esi itself as in orig).
-        void *self = this;
-        self = (char *)self + 0x340;
-        int idx = ((CUnk00452300 *)self)->Wrap(&id,
-                                               (bool *)&flag);
+        // B19R1: reference alias to this itself, mutated
+        // in place (obj 165 vs orig 161; orig add esi,
+        // 0x340 once, mov ecx,esi for both calls.  Every
+        // separate self/sub local R9-R14 kept esi as the
+        // unadjusted this and recomputed lea ecx,[esi+
+        // 0x340] for Get, +4; aliasing this makes esi
+        // itself the sub-object for both calls.  Scan
+        // path is reached before the mutation).
+        CUnk00452300 *&sub = (CUnk00452300 *&)this;
+        sub = (CUnk00452300 *)((char *)this + 0x340);
+        int idx = sub->Wrap(&id, (bool *)&flag);
         if (!flag)
             goto fail;
         // B18R13: Get explicitly qualified like Wrap
@@ -338,7 +345,7 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         // adjustment for the unqualified Get; naming
         // the same base for both calls makes the
         // adjusted this one value reused across them).
-        return ((CUnk00452300 *)self)->Get(idx)->m_8;
+        return sub->Get(idx)->m_8;
     }
 fail:
     return -1;
@@ -631,7 +638,12 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // multiply/shift/index-cast forms shrank to
     // mov+shl; &p[size] is the scaled-lea-with-
     // zero-displacement address computation).
-    o->m_30 = &((double *)0)[size];
+    // B19R1: unsigned multiply (obj 151 vs orig 153;
+    // orig lea ecx,[esi*8+0] 7 bytes.  Signed multiply/
+    // shift/index/cast forms R6-R14 all shrank to
+    // mov+shl; an unsigned scale is the untried
+    // strength-reduction input for the scaled lea).
+    o->m_30 = (double *)((unsigned int)size * 8u);
     int uu = unused;
     o->m_28 = 0;
     o->m_2c = 0;
@@ -915,7 +927,16 @@ CUnk00463450::CUnk00463450()
     // is the suspect for the two lost EH funclets, so
     // this round restores the R8 shape exactly to
     // recover them).
-    CObj00463450 *obj = new CObj00463450;
+    // B19R1: obj as reference alias to the val slot
+    // (CI diffs are frame 0x10 vs orig 0xc and slot
+    // displacements +4: the named obj local took the
+    // fourth frame slot, pair at +0x10/+0x14, this
+    // spill low.  Aliasing obj onto pair.val.p removes
+    // that slot, leaving pair+this-spill = orig 0xc
+    // frame with pair low / this high; comma val
+    // store in the Method argument kept).
+    CObj00463450 *&obj = pair.val.p;
+    obj = new CObj00463450;
     // B18R11: val store as comma in the Method
     // argument, obj local kept (same-size diff;
     // orig push g_obj / mov ecx,eax / trylevel=0 /
@@ -1016,11 +1037,24 @@ struct CUnk00465320 {
     // assignment over volatile elements would read
     // each just-stored element back; plain elements
     // let the single zero value flow store to store.
-    int m_w[1000][2000];
-    int m_c[2000];
-    int m_v[1000][2000];
-    int m_a[2000];
-    int m_b[2000];
+    // B19R1: element type with user-defined assignment
+    // (obj 73 vs orig 92; every plain/volatile/cursor/
+    // countdown/register form R1-R14 flattened to a
+    // 73-byte walk with no counters, zero register or
+    // alignment pads.  An inline operator= makes each
+    // store a call-shaped access the loop optimizer
+    // cannot flatten/interchange, keeping i/j counters,
+    // ebx zero and both aligned heads as in orig;
+    // layout and stores unchanged).
+    struct CInt {
+        int m_0;
+        CInt &operator=(int v) { m_0 = v; return *this; }
+    };
+    CInt m_w[1000][2000];
+    CInt m_c[2000];
+    CInt m_v[1000][2000];
+    CInt m_a[2000];
+    CInt m_b[2000];
     void Wrap();
 };
 

@@ -205,28 +205,34 @@ static int Func0040DA70_37C(const unsigned char *buf,
                    << 8 | buf[3];
         out->m_1c = 4;
         return 4;
+    // B19R1: upstream sqlite3VdbeSerialGet u64 x built
+    // in 16-bit chunks (orig case 5 lo bytes 2-5 via
+    // DH/DL, hi sign-extended, or-zero idioms; case 6/7
+    // AH/AL byte packing -- the hi/lo split form was
+    // 508 vs orig 484 with type stack-seated; x<<16
+    // decomposition is the upstream shape the orig
+    // byte packing comes from).  B18R15 revert of
+    // optimize("s") kept: s-on obj 441 dropped the
+    // jump table orig carries.
     case 5: {
-        __int64 hi = ((signed char)buf[0] << 8) | buf[1];
-        unsigned int lo = (((unsigned int)buf[2] << 8) | buf[3]) << 8
-                          | buf[4];
-        lo = (lo << 8) | buf[5];
-        out->m_0 = (hi << 32) | lo;
+        __int64 x = ((signed char)buf[0] << 8) | buf[1];
+        x = (x << 16) | (((unsigned short)buf[2] << 8) | buf[3]);
+        x = (x << 16) | (((unsigned short)buf[4] << 8) | buf[5]);
+        out->m_0 = x;
         out->m_1c = 4;
         return 6;
     }
     case 6:
     case 7: {
-        __int64 hi = ((((signed char)buf[0] << 8) | buf[1]) << 8
-                      | buf[2]) << 8 | buf[3];
-        unsigned int lo = (((unsigned int)buf[4] << 8) | buf[5]) << 8
-                          | buf[6];
-        lo = (lo << 8) | buf[7];
-        __int64 v = (hi << 32) | lo;
+        __int64 x = ((signed char)buf[0] << 8) | buf[1];
+        x = (x << 16) | (((unsigned short)buf[2] << 8) | buf[3]);
+        x = (x << 16) | (((unsigned short)buf[4] << 8) | buf[5]);
+        x = (x << 16) | (((unsigned short)buf[6] << 8) | buf[7]);
         if (type == 6) {
-            out->m_0 = v;
+            out->m_0 = x;
             out->m_1c = 4;
         } else {
-            *(__int64 *)&out->m_8 = v;
+            memcpy(&out->m_8, &x, 8);
             out->m_1c = (unsigned short)(Helper00408340_37C(out->m_8)
                                          ? 1 : 8);
         }

@@ -49,7 +49,7 @@ static int Helper00436060(void *db, const char *volatile zSql,
                           const char **volatile pzTail);
                           // sqlite3LockAndPrepare: eax=db, esi=ppStmt,
                           // zSql/nBytes/flag/pOld/pzTail stack
-static void Helper0041DB50(register void *pz, void *db,
+static void Helper0041DB50(void *pz, void *db,
                            const char *fmt, ...); // sqlite3SetString: edi=pz, eax=db, fmt stack
 static void *Helper0042FD10(void *obj, int idx); // columnMem: ESI/EDI
 static int Helper0042FD70(void *obj, int idx); // vdbeUnbind: EAX=idx, ESI=obj
@@ -321,6 +321,11 @@ int Func00436170(void *a, const char *b, int c,
     // boosting ee/cc/bb seats them in eax/ecx/edx
     // ahead of the esi load, leaving d/a as the
     // direct stack loads orig has).
+    // B19R1: dummy-side volatile db2 copy (see
+    // Helper00436060 body) breaks db/db2 coalescing
+    // so db enters in eax and ppStmt seats esi;
+    // caller form unchanged (obj 40 vs orig 38,
+    // prefix push ebx vs orig push esi).
     // B18R14: direct arguments again, volatile d
     // kept (obj 40 vs orig 38; orig mov eax,
     // [esp+14] pzTail / mov ecx,[esp+c] nBytes /
@@ -387,7 +392,7 @@ struct CUnk00432960 {
 // callee-saved registers were dropped; db as the
 // first parameter is the ecx candidate and pStmt
 // second the eax candidate, as in orig).
-static int Helper0042FC30C(register void *db, void *pStmt);
+static int Helper0042FC30C(void *pStmt);
 // Per-caller clone of the finalize dummy for 432960
 // (B18R10): db rides as a second parameter shaped to
 // seat edi in the dummy body, so the caller must load
@@ -493,7 +498,16 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // exactly the two values orig keeps in edi/esi,
     // with pzErrMsg left as the late stack reload
     // into edi, is the untried combination).
-    register void *db2 = db;
+    // B19R1: plain db2, register rc only, pzErrMsg
+    // passed directly (orig pz stays in its stack
+    // home until the late mov edi,[esp+14]).
+    // Finalize clone below now takes pStmt only
+    // (real 42fc30: eax=pStmt, no db argument at
+    // all) and the SetString dummy is reshaped to
+    // edi=pz/eax=db, so db2/rc are the only
+    // callee-saved claimants (orig edi=db, esi=rc;
+    // obj 35 vs orig 41).
+    void *db2 = db;
     // B18R14: register pzErrMsg copy declared
     // before the finalize call (obj 43 with the
     // R13 dummy store, 35 before it, vs orig 41;
@@ -505,7 +519,7 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // after db, forcing the callee-saved pair
     // instead of stack reloads of db/pz).
     /* B18R15: register pz 43->35/41, removed */
-    register int rc = Helper0042FC30C(db2, pStmt);
+    register int rc = Helper0042FC30C(pStmt);
     if (rc) {
         // B18R11: errmsg nested in the SetString
         // call, register db2/rc kept (obj 35 vs
@@ -794,7 +808,7 @@ struct CUnk004374A0 {
 
 extern char g_sz004B8920[];
 
-int Func004374A0(CUnk004374A0 *obj, register char *str)
+int Func004374A0(CUnk004374A0 *obj, char *str)
 {
     // B18R10: volatile str parameter (obj 120 vs orig
     // 116; orig ebx=db, mov esi,0xa / call enter, mov
@@ -877,6 +891,11 @@ int Func004374A0(CUnk004374A0 *obj, register char *str)
     // [edi],0.  Boosting str should seat it in
     // edi at its late load, dropping the extra
     // mov in the arm setup).
+    // B19R1: register str R14 reverted (120 vs the
+    // 118 plain-str form); fresh lever is the
+    // Helper0040EF20 dummy below (volatile n + late
+    // db use so db seats ebx there and the caller
+    // copy mov edx,ebx drops, 118 -> 116 hoped).
     register int iDb = 10;
     Helper00407E50(obj->m_44);
     if (str && *str)
@@ -1203,8 +1222,7 @@ static __declspec(noinline) int Helper0042FC30(void *obj)
 // vdbeUnbind call and dereference after it, forcing home/stack
 // slots for them (plain shape gave edx=pStmt, ecx=i, eax=zData);
 // pStmt/i stay register params, db local live across calls.
-static __declspec(noinline) int Helper0042FC30C(register void *db,
-                                                void *pStmt)
+static __declspec(noinline) int Helper0042FC30C(void *pStmt)
 {
     // Clone body: pStmt consumed early (eax=pStmt), db
     // dereferenced after the call and returned late so
@@ -1221,14 +1239,15 @@ static __declspec(noinline) int Helper0042FC30C(register void *db,
     // after the calls makes db a late-used
     // callee-saved value in the dummy, so the
     // caller must seat it in edi at entry).
+    // B19R1: pStmt only, consumed early (real
+    // finalize eax=pStmt, esi=pStmt, edi=rc, no db
+    // argument; the invented db parameter forced
+    // the caller to seat db for this call instead
+    // of keeping it in edi across errmsg/SetString).
     int v = *(int *)((char *)pStmt + 0x44);
     int r = Helper0041D7C0(v);
-    Helper00407E90(*(void **)((char *)db + 0x44));
-    // B18R14: R13 dummy deref store REVERTED
-    // (caller 35 -> 43 vs orig 41, regression);
-    // back to return r+(int)db, fresh lever is
-    // the register pz copy in the caller above.
-    return r + (int)db;
+    Helper00407E90((void *)v);
+    return r;
 }
 static __declspec(noinline) int Helper00434630(void *pStmt, int i,
                                                const void *volatile zData,
@@ -1319,7 +1338,15 @@ static __declspec(noinline) int Helper00436060(void *db,
     // [esp+0x14] after push esi) instead of edi/stack,
     // leaving edi=rc / ebx=db2 in the dummy.
     int rc = 0;
-    void *db2 = db;
+    // B19R1: volatile db2 copy cannot coalesce with
+    // the db parameter, so db is dead after the copy
+    // and enters in eax (orig mov ebx,eax in the
+    // real body), leaving rc/ppStmt as the only
+    // callee-saved claimants (orig edi=rc,
+    // esi=ppStmt; obj at 436170 was 40 vs orig 38
+    // with push ebx at +0xc, i.e. db/ppStmt seated
+    // in callee-saved registers at entry).
+    void *volatile db2 = db;
     *ppStmt = 0;
     Helper00407E50(*(void **)((char *)db2 + 0x44));
     rc = Helper0041D7C0(nBytes + saveSqlFlag + (int)zSql);
@@ -1334,7 +1361,7 @@ static __declspec(noinline) int Helper00436060(void *db,
         rc++;
     return rc;
 }
-static __declspec(noinline) void Helper0041DB50(register void *pz,
+static __declspec(noinline) void Helper0041DB50(void *pz,
                                                 void *db,
                                                 const char *fmt, ...)
 {
@@ -1361,11 +1388,20 @@ static __declspec(noinline) void Helper0041DB50(register void *pz,
     // mov edi,[esp+0x14] late, reusing edi after mov
     // eax,edi), db esi / z ebx in the dummy; only
     // caller is 432960.
+    // B19R1: volatile db2 copy (db dead early ->
+    // eax=db as in orig), plain pz used only after
+    // the calls, register z.  Real body: edi=pz,
+    // esi=db copy, ebx=z, fmt stack.  Claimants
+    // here are pz/z only, so pz should seat edi
+    // and z a higher callee-saved register; the
+    // register pz form seated pz first and forced
+    // caller copies at 432960 (obj 35 vs orig 41).
+    void *volatile db2 = db;
     va_list ap;
     va_start(ap, fmt);
     Helper00408130((void *)fmt, (void *)ap);
-    void *z = (void *)Helper0042FC30(db);
-    Helper00408130(db, *(void **)pz);
+    register void *z = (void *)Helper0042FC30(db2);
+    Helper00408130(db2, *(void **)pz);
     *(void **)pz = z;
     va_end(ap);
 }
@@ -1896,7 +1932,16 @@ static __declspec(noinline) int Helper0040EF20(register void *db,
     int i = -1;
     if (s) {
         char *pDb;
-        int n = (int)strlen(s);
+        // B19R1: volatile n (orig n in a stack slot
+        // [esp+0x10]) plus the late db deref below
+        // keep db live across the loop calls as a
+        // callee-saved claimant (orig ebx=db, i=esi,
+        // pDb=edi, s=ebp).  Plain n was a fourth
+        // claimant and db was dead after loop init,
+        // seating db in a caller-saved register and
+        // costing the 4374a0 caller a mov copy
+        // (118 vs orig 116 in the plain-str form).
+        volatile int n = (int)strlen(s);
         for (i = ((int *)db)[1] - 1,
              pDb = *(char **)((char *)db + 8) + i * 16;
              i >= 0; i--, pDb -= 16) {
@@ -1905,6 +1950,8 @@ static __declspec(noinline) int Helper0040EF20(register void *db,
                 break;
         }
     }
+    if (((int *)db)[1] < 0)
+        return -1;
     return i;
 }
 

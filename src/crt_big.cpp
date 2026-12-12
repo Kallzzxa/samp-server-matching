@@ -265,7 +265,17 @@ extern "C" int __crtCompareStringA(volatile int locale,
     // Declare+initialise converted1 first so it claims
     // edi at entry; zero should coalesce into edi and
     // one fall to esi.  Expected ~892, reg swap only.
-    char *converted1 = 0;
+    // B19R1: volatile converted1, no entry init
+    // (obj 895 vs orig 900).  Orig converted1 is a
+    // frame slot ([ebp-0x34], shared with pw1):
+    // zero store in the ANSI arm, mov slot,eax
+    // after ___convertcp, cmp slot,edi, mov
+    // eax,slot for src1, push slot at the free.
+    // The =0 declaration claimed edi (the zero
+    // register) and dropped that slot traffic
+    // (~-5, the whole gap); volatile forces the
+    // slot form and zero=0 below still forms edi.
+    char *volatile converted1;
     // B18R8: no named one.  Orig materialises 1 in
     // esi at entry (xor esi / inc esi, edi = 0) and
     // reuses it for the probe args, dispatch,
@@ -508,7 +518,20 @@ struct CUnicodeStringCB {
 // lose the slot update/reload pair (obj code 2010
 // = orig 2010, bytes differ at those sites).
 // extern "C" symbol unchanged.
-extern "C" int _output(CFileCB *stream, const char *format,
+// B19R1: volatile stream parameter (code size
+// already = orig 2010, 2042 judged with the jump
+// table).  Orig keeps stream in its parameter
+// home slot at every helper site (mov ecx,
+// [stream] write_char, push [stream]
+// write_multi_char, mov edi,[stream]
+// write_string) and never register-resident
+// across the loop; a plain stream can claim a
+// callee-saved register and rotate the
+// edi/esi/ebx assignment at those sites.
+// Bounded: eight helper sites.  extern "C"
+// symbol unchanged.
+extern "C" int _output(CFileCB *volatile stream,
+                       const char *format,
                        char *volatile arglist)
 {
     // B18: obj code 2010 = orig code 2010; judged 2042
@@ -1063,7 +1086,16 @@ extern "C" int _input(CFileCB *stream,
     // register, is the untried structural lever here.
     // Entry zero stores stay as statements in orig
     // order below (xor eax), not declaration inits.
-    char *arglist_saved;
+    // B19R1: volatile arglist_saved (on the R15
+    // range_count revert, expected obj ~3450 vs
+    // orig 3452).  Orig keeps arglist_saved in
+    // its frame slot (-0x1dc: store at the pointer
+    // fetch, reload at the default-arm restore);
+    // a plain pointer live across the whole
+    // conversion switch is a callee-saved claimant
+    // competing with ch/format and drops the slot
+    // store/reload pair.  Bounded: two sites.
+    char *volatile arglist_saved;
     // B18R13: volatile malloc_flag (tune on R12
     // volatile widthflag, obj 3450 vs orig 3452,
     // -2).  Orig keeps malloc_flag in its frame

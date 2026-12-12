@@ -324,8 +324,14 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
         // B18R14: R13 sendflags readback reverted (obj
         // 124 -> 129 vs orig 126; literal 0 flags at
         // the send restored, sendrec readback kept).
+        // B19R1: sendlen read back at the send (obj 124
+        // vs orig 126; sendflags readback R13 overshot
+        // to 129, all-literal R11 was 125, sendrec-only
+        // readback + cb local R14 is 124.  A volatile
+        // push of sendlen is +2 over push 0x10, landing
+        // orig size with the dead materialisations kept).
         if (Helper0049F194((void *)g_004ED060, host, size,
-                           0, sendrec, 0x10) != -1)
+                           0, sendrec, sendlen) != -1)
             return size;
     }
     return -1;

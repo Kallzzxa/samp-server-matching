@@ -44,7 +44,12 @@ extern int Helper0049F565(int c, ...);              // putchar-ish
 // Func00404150 note; Dummy00404BE0 below also calls it,
 // argument form unchanged).
 extern int Helper0049F334(void *f, ...);            // fflush-ish
-extern char *Helper0049F8C0(char *s, int c);        // strchr
+// B19R1 (0x00404DF0): strchr variadic (obj 212 vs
+// orig 216; orig add ESP,0x10 after getstring, then
+// push ':'/push buf/strchr/add ESP,8 -- separate
+// cleanups.  Plain strchr lets the compiler batch
+// getstring+strchr into one add ESP,0x18).
+extern char *Helper0049F8C0(char *s, int c, ...);   // strchr
 extern int Helper0049F7F5(int c);                   // isdigit-ish
 extern int Helper0049F7F0(const char *s);           // atoi
 
@@ -226,16 +231,24 @@ static int Func00404150(int ch, int *col)
     // store scheduled inside the fflush call setup;
     // separate store statement obj 90 vs orig 93,
     // cleanups batched into add ESP,8).
+    // B19R1: compound update inside the fflush argument
+    // comma, putchar result discarded, no v/ret temps
+    // (obj 90 vs orig 93; orig per case putchar /
+    // mov EAX,[ESI] / add ESP,4 / inc-or-dec EAX /
+    // push stream / mov [ESI],EAX / fflush / pop ECX.
+    // The side-effecting argument expression should
+    // flush the putchar cleanup before the stream
+    // push instead of batching add ESP,8).
     switch (ch) {
     case 8:
-        ch = Helper0049F565(8);
-        { int v = *col; int ret = Helper0049F334((*col = v - 1, g_004EBE38)); return ret; }
+        Helper0049F565(8);
+        return Helper0049F334((*col -= 1, g_004EBE38));
     case 13:
-        ch = Helper0049F565(10);
-        { int v = *col; int ret = Helper0049F334((*col = v + 1, g_004EBE38)); return ret; }
+        Helper0049F565(10);
+        return Helper0049F334((*col += 1, g_004EBE38));
     default:
-        ch = Helper0049F565((signed char)ch);
-        { int v = *col; int ret = Helper0049F334((*col = v + 1, g_004EBE38)); return ret; }
+        Helper0049F565((signed char)ch);
+        return Helper0049F334((*col += 1, g_004EBE38));
     }
 }
 
@@ -284,19 +297,22 @@ int Func00404910(void *volatile amx, void *nodep)
     // loop, jnz on EAX with no len reload; plain len
     // obj 211 vs orig 231, loop folded to a name[0]
     // test, volatile len = 0 obj 233).
-    int len;
-    // Round 12: cell zeroed, len not (orig mov dword
-    // [ESP+0x1c],0 inside the first call setup is the
-    // cell slot in the dead nodep arg slot; len slot
-    // [ESP+0x10] only stored after the strlen loop.
-    // Volatile len = 0 obj 233 vs orig 231).
+    // B19R1: len = 0 at declaration, cell NOT zeroed
+    // (obj 234 vs orig 231, prefix 8b vs orig 51 push
+    // ECX.  Re-reading orig offsets: lea EAX,[ESP+0x1c]
+    // before the arg pushes is &cell in the nodep slot,
+    // but mov [ESP+0x1c],0 AFTER the three pushes is
+    // the push-ECX len slot -- the zero is len, cell is
+    // only written by 0x403100.  The cell = 0 store is
+    // bytes orig does not have and its slot addressing
+    // hoists a mov ahead of push ECX).
+    int len = 0;
     // Round 7: cell lives in the nodep parameter slot
     // (orig lea EAX,[ESP+0x1c] &cell in the dead nodep
     // slot, mov EDI,[ESP+0x28] cell reload after each
     // 0x403100, len alone in the push-ECX slot; volatile
     // cell local obj 225 vs orig 231).
     int *&cell = *(int **)&nodep;
-    cell = 0;
     // B18R5: register locals in orig allocation order
     // (same-size diff; orig ebx=found, edi=name,
     // esi=old, ebp=node, push ebx/ebp/esi/edi).

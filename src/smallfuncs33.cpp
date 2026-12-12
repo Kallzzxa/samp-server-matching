@@ -574,7 +574,17 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // push edx: a byte local's initializer loads cl
     // ahead of the pushes and stores only the byte,
     // with no aggregate zero-fill of the pad bytes.
-    unsigned char y = params->m_c;
+    // B19R1: standalone CByte y (plain uchar y R6-R14
+    // same size, CI diff only +0x79/+0x7d: orig slot
+    // disp 0x0c vs obj 0x0f, i.e. plain byte temp at
+    // slot+3, orig byte at slot+0). A 4-byte struct
+    // temp puts the byte at the slot base, as in the
+    // matched CByte form at 486480 (load, pushes, lea
+    // slot, store byte sinks past the pushes); the
+    // earlier member-assign diff (R4) was inside a
+    // combined x/y struct, not standalone.
+    CByte0047B650 y;
+    y.m_0 = params->m_c;
     bs.Write0047B650_0044DF40((char *)&y, 8, 1);
     // B18R9: named net local at the Send (named x +
     // typed params R8 same size, diff). Orig mov
@@ -623,8 +633,10 @@ struct CByte0047B730 {
     char _pad[3];
 };
 struct CNet0047B730 {
+    // B19R1: id dummy param int, not unsigned short
+    // (see Send site below).
     void Send0047B730_00493C10(const char *rpc, CBit0047B730 *bs,
-                               unsigned short id, unsigned char type);
+                               int id, unsigned char type);
 };
 extern CNet0047B730 *g0047B730_004FC438;
 extern char g0047B730_004BE8E4[];
@@ -699,7 +711,11 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // B18R12: revert member Write8 (R11 obj 211 vs
     // orig 213, inert) to plain y; lever is id
     // declared before bs below, assigned at Send.
-    unsigned char y = params->m_10;
+    // B19R1: standalone CByte y, twin of 47b650
+    // (plain uchar y at slot+3, orig byte at slot+0;
+    // see 47b650 B19R1).
+    CByte0047B730 y;
+    y.m_0 = params->m_10;
     bs.Write0047B730_0044DF40((char *)&y, 8, 1);
     // B18R10: named id local declared just before the
     // Send (reversed Write16U R9 same size, diff; id
@@ -727,9 +743,16 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // (xor+mov ax) ahead of every Send arg push
     // and is converted back at the call, instead
     // of a reference deref or a kept ushort slot.
-    unsigned short &id = params->m_4; /* B18R15: int id same->211, ref restored */
+    // B19R1: Send id dummy is int, params->m_4 passed
+    // directly (ushort ref/int/ushort id locals all
+    // obj 211 vs orig 213). Orig xor eax,eax / mov
+    // ax,[esi+4] (6 bytes) before push 3: a ushort
+    // field converted to an int argument materialises
+    // that way, as in the Write16U by-value conversions
+    // above, whereas a ushort argument/local load is
+    // movzx eax,word [esi+4] (4 bytes, the missing 2).
     g0047B730_004FC438->Send0047B730_00493C10(
-        g0047B730_004BE8E4, &bs, id, 3);
+        g0047B730_004BE8E4, &bs, params->m_4, 3);
     return 1;
 }
 
@@ -822,10 +845,12 @@ struct CPool0047D7A0 {
 struct CNet0047D7A0 {
     char _pad[8];
     CPool0047D7A0 *m_8;
+    // B19R1: id dummy params int, not unsigned short
+    // (see send sites below).
     void SendC00493A40(const char *rpc, CBit0047D7A0 *bs,
-                       unsigned short id, unsigned char type);
+                       int id, unsigned char type);
     void Send00493C10(const char *rpc, CBit0047D7A0 *bs,
-                      unsigned short id, unsigned char type);
+                      int id, unsigned char type);
 };
 
 extern CNet0047D7A0 *g_p0047D7A0_004FC438;
@@ -948,6 +973,13 @@ int Func0047D7A0(void *amx, CParams0047D7A0 *params)
         // the register keyword pinning its allocation.
         int flag = params->m_8;
         Write16U0047D7A0(id, &bs);
+        // B19R1: both Send id dummies int (ushort id
+        // dummies obj 245 vs orig 250). Orig xor ecx /
+        // mov cx,[esi+4] and xor eax / mov ax,[esi+4]
+        // (6 bytes each) at the sends: ushort field to
+        // int argument conversion, vs movzx (4 bytes)
+        // for a ushort argument -- +2 per send, 245->249
+        // expected, remaining -1 elsewhere.
         if (flag || pool->m_2de6c[params->m_4]) {
             g_p0047D7A0_004FC438->SendC00493A40(
                 g_sz0047D7A0_004BE944, &bs, params->m_4, 2);
@@ -1101,7 +1133,18 @@ struct CBit00485DB0 {
     // evaluated after the pushes may schedule it.
     __forceinline void Write8(unsigned char v)
     {
-        unsigned char w = v;
+        // B19R1: CByte struct temp (plain uchar temp
+        // R13/R14 same size, CI diff only +0x61/+0x63/
+        // +0x64/+0x77: orig lea ecx,[esp+0x10] / mov
+        // byte [esp+0x14],0xce vs obj lea eax,[esp+0x13]
+        // / slot+3 store). Struct temp puts the byte at
+        // the slot base (matched form at 486480) and may
+        // restore the lea ecx choice.
+        struct CByte {
+            unsigned char m_0;
+            char _pad[3];
+        } w;
+        w.m_0 = v;
         Write((char *)&w, 8, 1);
     }
 };
@@ -1826,7 +1869,15 @@ void CUnk0048A230::Wrap(int a1, int model)
     // al, while the second write stores full ebx: a
     // ushort local m alongside the int model gives
     // the 16-bit compares and byte idx derivation.
-    unsigned short m = (unsigned short)model;
+    // B19R1: register m (plain m since R5, obj 260 vs
+    // orig 261; register idx R14 / register slot R13 /
+    // volatile+plain slot refs / int+uchar c / named a
+    // all 260, ushort model 264). Orig push ebx / ebx=
+    // model / cmp bx,3e8 / push edi / edi=this / cmp
+    // bx,4a9: register on m may claim ebx at entry and
+    // shift the edi push between the two compares,
+    // restoring the missing byte.
+    register unsigned short m = (unsigned short)model;
     if (m >= 0x3e8 && m <= 0x4a9) {
         // B18R2: int idx (orig mov al,bl / add al,18 /
         // movzx eax,al, idx kept in eax for the final

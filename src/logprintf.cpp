@@ -111,7 +111,24 @@ static __forceinline double ElapsedFallback()
     // fsubrp/fxch/fstp prev_time and the steady path
     // fld prev_time/fld st1/fsubrp/fxch/fstp, the
     // duplicated tail being the missing bytes.
-    static volatile double prev_time = cur_sec;
+    // B19R1: manual init guard with the tail duplicated
+    // in source (obj 261 vs orig 272; compiler static-
+    // init guard forms -- helpers, volatile prev_time,
+    // comma, register -- all cross-jumped the init and
+    // steady x87 tails into one shared copy, -11.
+    // Orig emits fld/fsubrp/fxch/fstp prev_time on both
+    // paths; an explicit branch with both tails written
+    // out forces that duplication, prev_time zero-init
+    // so no compiler guard remains).
+    static volatile double prev_time;
+    static bool prev_init = false;
+    if (!prev_init) {
+        prev_init = true;
+        prev_time = cur_sec;
+        double result = cur_sec - prev_time;
+        prev_time = cur_sec;
+        return result;
+    }
     double result = cur_sec - prev_time;
     prev_time = cur_sec;
     return result;

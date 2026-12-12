@@ -440,10 +440,18 @@ struct CSocketB5 {                   // SocketLayer singleton
 extern CSocketB5 g_004F6331;
 
 // ---- 0x00456650 RakNet::ProcessNetworkPacket ----
+// B19R1: register data parameter (orig ebx=data from
+// 0x456763, length in ecx/edi, disp8 systemAddress
+// loads; obj ebx=length with disp32 data reloads at
+// ~2996 vs orig 2989 after the B18R15 socket-local
+// revert kept below. Inline length*8 flipped ebx=data
+// but lost tail merges +63; register hint with
+// lengthBits locals kept is the untried combination.
+// Mangling unchanged).
 void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
                                     unsigned short port,
-                                    const char *data, int length,
-                                    CRakB5 *rakPeer)
+                                    register const char *data,
+                                    int length, CRakB5 *rakPeer)
 {
     CIdB5 systemAddress;
     systemAddress.m_0 = binaryAddress;

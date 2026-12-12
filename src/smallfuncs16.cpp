@@ -767,8 +767,15 @@ struct CUnk0040CF30 {
     char *m_40;
 };
 
+// B19R1: sizes a volatile-pointee param (orig reloads
+// sizes[i] twice per iteration: movzx ecx,[edi+edx*2]
+// for total, again movzx ecx,[edi+edx*2] for the memcpy
+// length; plain sizes caches it in a register, part of
+// the missing 11 at obj 176 vs orig 187, and the cached
+// seat blocks ptr's esi home/reload).  Mangling
+// PAG->PCG.  Predict +4 toward orig.
 void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
-                  unsigned short *sizes)
+                  volatile unsigned short *sizes)
 {
     // Orig: base in ebp, ptr in esi homed in the first fr
     // slot and reloaded only at the loop bottom (esi is the
@@ -964,132 +971,8 @@ int Func00404060(void *amx, CUnk00404060 *s)
     return i;
 }
 
-// 0x004078c0 (civil date from millisecond timestamp)
-extern double g_004B6A28;
-extern double g_004B6A30;
-extern double g_004B6A38;
-extern double g_004B6A40;
-extern double g_004B6A48;
-extern double g_004B6A50;
-
-struct CUnk004078C0 {
-    __int64 m_0;
-    int m_8;
-    int m_c;
-    int m_10;
-    char _pad[0x28 - 0x14];
-    unsigned char m_28;
-    char _pad2[1];
-    unsigned char m_2a;
-};
-
-// Round 6: plain param used directly, no p2 alias
-// (orig ebp=p load in the prolog interleave, ebx=f;
-// volatile param + register p2 alias seated p=ebx/
-// f=ebp at the same size in R5, and direct volatile-p
-// reloaded every field in R4).  Mangling RAU->PAU.
-// Batch 18 round 9: register parameter p (orig ebp=p loaded
-// in the prolog interleave push ecx/push ebp/mov ebp,[esp+0xc],
-// ebx=f at its ftol; plain p seated ebx and f ebp at the same
-// size in every alias/decl-order form).  Mangling unchanged.
-// Predict same size, seats flip to ebp=p / ebx=f.
-void Func004078C0(register CUnk004078C0 *p)
-{
-    // Round 8: register p copy declared first (orig ebp=p,
-    // ebx=f; plain p took ebx and f ebp, swapping the tail
-    // pops and sinking the m_28 store ahead of the month cmp).
-    // Round 9: register f declared first (unassigned), then
-    // register p2 (orig ebp=p pushed at entry, ebx=f pushed
-    // only in the main path; R8 p2-first gave ebx=p, ebp=f
-    // and merged the tail pops/stores).
-    // Batch 18 R3: p2 declared before f, now combined
-    // with the volatile param (orig ebp=p pushed at
-    // entry, ebx=f pushed in main path only; f-first
-    // with volatile param was same-size mismatch, and
-    // p2-first was only tried with a plain param in R8).
-    // Round 5: R4 direct volatile-p reverted (obj 328 vs
-    // orig 287: every field access reloaded p). Restore
-    // the register p2 alias, but keep R4's f born as a
-    // register initializer in the main path -- that
-    // combination was never tried (pre-R4 f was an
-    // unassigned register decl at the top, seating
-    // p=ebx/f=ebp; an initializer-born f should claim
-    // ebx at its defining ftol call, leaving ebp to p2).
-    // Orig: p in ebp, f in ebx, m_28 store duplicated after
-    // each m_8 store, month cmp after the m_c store with c
-    // loaded before pop ebx.  R6 f declared first took ebp
-    // and p ebx, and the tail merged m_28 ahead of the cmp:
-    // f declared in the main path only, tail as explicit
-    // goto so both year/m_28 store pairs stay duplicated.
-    if (p->m_28) {
-        return;
-    }
-    if (!p->m_2a) {
-        p->m_8 = 2000;
-        p->m_c = 1;
-        p->m_10 = 1;
-        p->m_28 = 1;
-        return;
-    }
-    int days = (int)((p->m_0 + 43200000) / 86400000);
-    int a = (int)(((double)days - g_004B6A50) * g_004B6A48);
-    // Round 10: register b/d beside register f (orig
-    // esi=b, edi=d, ebx=f, ebp=p; only f hinted seated
-    // b/d elsewhere at the same size).  Predict same
-    // size, seats flip to esi/edi.
-    register int b = days + a - a / 4 + 1525;
-    // Round 11: c a plain reference alias of p's dead arg
-    // slot (orig c homed [esp+0x18] = p slot, single
-    // reload mov eax,[esp+0x10] after pop edi/esi before
-    // the month cmp; plain c local in R10 was same-size
-    // mismatch, and only the volatile alias was tried
-    // before, obj 293).  Predict same size, home flips.
-    int &c = *(int *)&p;
-    c = (int)(((double)b - g_004B6A40) * g_004B6A38);
-    // Round 8: c a plain local used at the tail, no volatile
-    // alias of p's slot (orig c homed in the dead p arg slot
-    // [esp+0x18], one shared reload mov eax,[esp+0x10] after
-    // pop edi/esi before the month cmp; the volatile alias
-    // forced per-branch reloads, obj 293 vs orig 287).  The
-    // allocator should reuse the dead arg slot for plain c.
-    register int d = c * 36525 / 100;
-    int e = b - d;
-    register int f = (int)((double)e * g_004B6A30);
-    p->m_10 = b - (int)((double)f * g_004B6A28) - d;
-    // Batch 18 R2: ternary month (orig cmp ebx,0xe / lea
-    // eax,[ebx-1] / jl / lea eax,[ebx-0xd] -- both leas
-    // materialized; if-form sank one lea).
-    int month = f < 14 ? f - 1 : f - 13;
-    p->m_c = month;
-    // Round 12: volatile m_8/m_28 stores in both year arms
-    // (orig year/m_28 store pairs and epilogues duplicated
-    // at 0x4079c1 and 0x4079d0; plain stores let the
-    // compiler merge the arms into one store pair, obj 281
-    // vs orig 287).  Predict +6 toward orig.
-    // B18R13: volatile c read in each year arm (orig
-    // mov eax,[esp+0x10] c reload after the month cmp,
-    // year/m_28 pairs duplicated at 0x4079c1/0x4079d0;
-    // R12 volatile m_8/m_28 stores was inert at obj 281
-    // vs orig 287, arms merged arithmetically).  A
-    // per-arm volatile c read cannot merge into one
-    // conditional add.  Predict +6 toward orig.
-    // B18R14: R13 volatile c read REVERTED (obj 281->297,
-    // regression); plain c restored, volatile m_8/m_28
-    // stores kept.  Fresh lever: branch inverted to the
-    // orig layout written directly -- if (month > 2)
-    // year-4716 arm returns, month<=2 arm falls through
-    // after it (orig cmp eax,2 / jle 0x4079d0, gt arm
-    // fallthrough with duplicated pop/ret, le arm after;
-    // every goto-le form merged the arms at obj 281).
-    // Predict +6 toward orig 287.
-    if (month > 2) {
-        *(volatile int *)&p->m_8 = c - 4716;
-        *(volatile unsigned char *)&p->m_28 = 1;
-        return;
-    }
-    *(volatile int *)&p->m_8 = c - 4715;
-    *(volatile unsigned char *)&p->m_28 = 1;
-}
+// 0x004078c0 moved verbatim to src/smallfuncs16_4078c0.cpp
+// (TU-split experiment, batch 19 round 1: tail duplication flip).
 
 // 0x00409510 (seek + read exact length)
 extern __declspec(dllimport) int __stdcall Import004B2068R(void);
@@ -1410,7 +1293,13 @@ __int64 Func0040D280(double d)
     // every union-member/pointer-index form was obj 81
     // vs orig 80, the extra byte an addressing form).
     // Predict -1 toward orig.
-    __int64 lim;
+    // B19R1: lim a plain int[2] array (B18R14 whole
+    // hi<<32 assignment regressed 81->89, B18R16 back
+    // to pointer-index half stores; union/struct/
+    // pointer-index forms were all 81 -- an array
+    // local addresses [esp]/[esp+4] with no member or
+    // cast materialisation).  Predict -1 toward orig.
+    int lim[2];
     // Batch 18 round 9: register hi local (orig mov
     // edx,0x80000000 / mov [esp],0 / mov [esp+4],edx -- the
     // limit materialised in a register before the lo store;
@@ -1433,8 +1322,8 @@ __int64 Func0040D280(double d)
     // extra byte an addressing form on a half store; the
     // whole-assignment form was only tried volatile).
     // Predict -1 toward orig.
-    ((int *)&lim)[0] = 0; /* B18R16: lo store first */
-    ((int *)&lim)[1] = hi;
+    lim[0] = 0;
+    lim[1] = hi;
     // Batch 18 R3: explicit goto layout with the shared
     // return-0 block written between the compares (orig
     // test ah,0x41/jne over xor eax,eax/add esp,8/ret,
@@ -1447,14 +1336,14 @@ __int64 Func0040D280(double d)
     // Round 8: first test written !(lim>d) (orig fild lim/
     // fcomp d/test ah,0x41/jne proceed -- proceed iff not
     // lim>d, NaN included; the lim<=d form cost +1).
-    if (!((double)lim > d))
+    if (!((double)*(__int64 *)lim > d))
         goto second;
 ret0:
     return 0;
 second:
-    ((int *)&lim)[0] = -1;
-    ((int *)&lim)[1] = 0x7fffffff;
-    if (!((double)lim >= d))
+    lim[0] = -1;
+    lim[1] = 0x7fffffff;
+    if (!((double)*(__int64 *)lim >= d))
         goto ret0;
     return (__int64)d;
 }
@@ -1640,9 +1529,20 @@ int Func00404C60(void *amx, int *params)
             // level s2 stayed 0 on those paths, so the
             // compiler proved s2=0 redundant and dropped
             // both xor/jmp blocks, obj 380 vs orig 386).
-            s2 = (char *)fr.len;
+            // B19R1: separate register len temp, s2
+            // untouched in the loop (orig mov esi,
+            // [ebp-8] len at the loop head clobbers
+            // s2's esi seat, forcing xor esi,esi at
+            // entry and on the clear block; source-
+            // level s2=len reuse let the compiler
+            // track s2's value and fold both xors,
+            // obj 380 vs orig 386 -- separate temp
+            // was only tried pre-B18R14 s2-zero-statement
+            // and pre-R12 volatile fr reads).
+            // Predict +6 toward orig.
+            register int lenTemp = fr.len;
             Helper00403420(cursor, (char **)&cursor,
-                           (int)s2 - (cursor - buf),
+                           lenTemp - (cursor - buf),
                            *fr.cells);
             fr.cells++;
             cursor = *(char *volatile *)&params;

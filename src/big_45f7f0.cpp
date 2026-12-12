@@ -307,7 +307,20 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     int messagesLimit;
     int timeMs;
     int messageHoleLimit;
-    int acksLimit;
+    // B19R1: acksLimit as a reference alias of the
+    // packet slot (obj 2611 vs orig 2613, frame 0x15c
+    // vs orig 0x154; nested-scope packet R3 did not
+    // share, anonymous unions R9 falsified 2627).
+    // Orig shares acksLimit/packet at [esp+0x14]:
+    // acksLimit is dead after the ack loop and packet
+    // is first assigned after it, so declaring packet
+    // here (acksLimit's declaration position) and
+    // aliasing acksLimit onto its slot forces the
+    // sharing without union codegen. Expected frame
+    // 0x15c -> 0x158 and slot/pad reshuffle toward
+    // orig; risk register-allocation cascade.
+    CPacket0045F7F0 *packet;
+    int &acksLimit = *(int *)&packet;
     messageHoleLimit = Func00491DE0();
     messagesLimit = Func00491DF0();
     acksLimit = Func00491E00();
@@ -389,7 +402,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     }
 
     {
-    CPacket0045F7F0 *packet = DeserializePacket(&bs, time);
+    packet = DeserializePacket(&bs, time);
     if (!packet)
         return hasAcks;
 

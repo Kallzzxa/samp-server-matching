@@ -1035,7 +1035,15 @@ void CUnk0045D840::Wrap()
                     // call, shortening the loop tail).
                     q.Method0044E2A0(pp);
                     pp++;
-                } while (++i < e->m_4 + 1);
+                    // B19R1: volatile-cast count reload in
+                    // the loop condition only (obj 245 vs
+                    // orig 251: cached count+1 saves the
+                    // mov eax,[esi+4]/inc eax reload pair
+                    // and i never claims edi push/pop;
+                    // full volatile m_4 in the old TryPop
+                    // structure was 244, guard stays plain
+                    // edx load/inc/test/jle).
+                } while (++i < *(volatile int *)&e->m_4 + 1);
                 cap = q.m_c;
                 head = q.m_4;
             }
@@ -1634,7 +1642,17 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
     // al kept across rep-movs memcpy, reloaded only on
     // the memmove arm, lea edi,[ebp+1] / mov [edi],al;
     // B18 split store and |= form missed, 4 byte diffs).
-    pad = (unsigned char)((Helper0045AF90() << 4) | pad);
+    // B19R1: combined byte in a separate hdr local
+    // (same-size 261, pad accumulator seated in cl:
+    // mov cl,pad / or cl,al / mov pad-slot,cl vs orig
+    // mov dl,pad / shl al,4 / or al,dl / mov pad-slot,al,
+    // al kept across rep-movs, reloaded only on the
+    // memmove arm; direct/compound/hi-local pad forms
+    // all seated cl).  pad is dead after the combine,
+    // so hdr should reuse its slot with al as the
+    // accumulator.
+    unsigned char hdr =
+        (unsigned char)((Helper0045AF90() << 4) | pad);
     if (src == dst) {
         Helper004A0850(dst + 2 + padCount, src, len);
     } else {
@@ -1645,7 +1663,7 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
     // [edi],al / push edi; B18R2 *(dst+1) store with
     // dst+1 recomputed for the call, same size).
     unsigned char *p1 = dst + 1;
-    *p1 = pad;
+    *p1 = hdr;
     // B18R11: unsigned pad-loop counter, separate from
     // the signed final-loop i (orig xor esi,esi / test
     // ebx,ebx / jbe skip / call / store [esi+ebp+2] /
@@ -1773,7 +1791,13 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // 266 vs orig 254, regression): combined condition
     // restored, B18R11 form.
     if (!s || len < 8 || len % 8 != 0) {
-        return 0;
+        // B19R1: explicit unsigned char return casts
+        // (obj 255 vs orig 254, entry mov scheduled
+        // before push esi; orig mov al,1 in both copy
+        // tails between pop ebp/ebx and xor al,al on
+        // the fail tail -- plain int constants can
+        // materialise xor/inc eax, +1 in one tail).
+        return (unsigned char)0;
     }
     for (; i < len; i += 8) {
         Method004639C0(&s[i], &s[i + 4]);
@@ -1825,10 +1849,10 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     }
     if (s == d) {
         Helper004A0850(d, s + i + 2, *out);
-        return 1;
+        return (unsigned char)1;
     }
     memcpy(d, s + i + 2, *out);
-    return 1;
+    return (unsigned char)1;
 }
 
 // ---- 0x004645d0 (pool slot allocation) ----

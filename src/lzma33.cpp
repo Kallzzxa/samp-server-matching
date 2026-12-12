@@ -53,90 +53,34 @@ void AnchorSmallfuncs33AC50(void *p, void *q)
 static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef)
 {
     register CUnk0048AC50 *p = &pRef;
-    // B18R2: pos local cached in EBX as in orig
-    // (ebx=m_4, ecx=-1-ebx, edx=m_18-m_14 inline in
-    // the compare, esi=avail=m_c-ebx, final store
-    // m_8=ebx+ecx; B18R1 decl-swap still mismatched).
-    // Trial with /Ob1 row for this TU (see report).
-    // B18R3: diff local first (orig edx=m_18 / ebx=m_4 /
-    // edi=m_14, edx-=edi once, cmp edx,ecx; B18R2 pos
-    // local with m_18-m_14 written twice still
-    // mismatched, same size).
-    // B18R4: register tmp reused for m_14 then m_44
-    // (orig edi=m_14 / edx=m_18 / ebx=m_4, later
-    // edi=m_44; obj 77 vs orig 79 = the missing
-    // push/pop edi pair -- plain locals never took a
-    // callee-saved seat for the short-lived loads).
-    // B18R13: register diff (orig edx=diff/t,
-    // ecx=limit, edi=tmp; plain diff B18R3-R12
-    // obj 77 vs orig 79).
-    register unsigned int diff = p->m_18;
-    // B18R7: register pos/avail for the callee-saved
-    // seats (orig ebx=pos held to the final add,
-    // esi=avail clamped into m_10, edx=diff/t,
-    // ecx=limit; plain pos/avail B18R2-R6 still
-    // mismatched at the same size).
-    register unsigned int pos = p->m_4;
-    // B18R14: register avail predeclared before tmp,
-    // assigned at its orig load point below (orig
-    // edx=m_18 / push ebx / ebx=m_4 / push esi /
-    // push edi / edi=m_14, esi=avail loaded only
-    // after the first clamp; avail declared at the
-    // load B18R2-R13 obj 77 vs orig 79).
-    register unsigned int avail;
-    register unsigned int tmp = p->m_14;
-    // B18R9: limit built in two steps (orig or ecx,-1 /
-    // sub ecx,ebx, ecx=limit / edx=diff; reference param
-    // B18R8 inert at same size, fused -1-pos init
-    // B18R2-R8 still mismatched).
-    unsigned int limit = (unsigned int)-1;
-    limit -= pos;
-    diff -= tmp;
-    // B18R11: both limit clamps as min-ternary
-    // assignments (orig cmp edx,ecx / jnc / mov
-    // ecx,edx twice; if-form clamps B18R2-R10 obj
-    // 77 vs orig 79).
-    limit = diff < limit ? diff : limit;
-    // B18R5: avail load split from the subtraction
-    // (orig esi=m_c / edi=m_44 / esi-=ebx; B18R4
-    // fused avail=m_c-pos load still mismatched at
-    // the same size).
-    avail = p->m_c;
-    tmp = p->m_44;
-    avail -= pos;
-    // B18R10: t as nested ternary and the m_20 clamp
-    // through a cap local (orig edx=avail copy, cmp
-    // edx,edi / ja sub, test/jbe keep, mov edx,1;
-    // edx=m_20 / cmp esi,edx / jbe / mov esi,edx;
-    // if/else t + direct field clamp B18R2-R9 still
-    // mismatched at the same size).
-    // B18R12: t as if/else chain, ternary clamps
-    // kept (orig edx=avail copy / cmp edx,edi / ja
-    // sub / test edx / jbe keep / mov edx,1; nested
-    // ternary t B18R10-R11 obj 77 vs orig 79,
-    // if/else was only tried pre-ternary-clamps).
-    unsigned int t;
-    if (avail > tmp) {
-        t = avail - tmp;
-    } else if (avail != 0) {
+    // B19R1: plain upstream MatchFinder_SetLimits locals,
+    // no register hints (B18R2-R14 register pos/avail/tmp/
+    // diff + ternary clamps obj 77 vs orig 79, missing
+    // push/pop edi; plain limit/d/avail/t in the split TU
+    // with the reference parameter not tried -- compiler
+    // seats ebx=pos / esi=avail / edi=tmp itself, orig
+    // edx=m_18 / push ebx / ebx=m_4 / push esi / push edi
+    // / edi=m_14 / or ecx,-1 / sub ecx,ebx).
+    unsigned int limit = (unsigned int)-1 - p->m_4;
+    unsigned int d = p->m_18 - p->m_14;
+    if (d < limit) {
+        limit = d;
+    }
+    unsigned int avail = p->m_c - p->m_4;
+    unsigned int t = avail;
+    if (t > p->m_44) {
+        t -= p->m_44;
+    } else if (t != 0) {
         t = 1;
-    } else {
-        t = 0;
     }
-    limit = t < limit ? t : limit;
-    {
-        unsigned int cap = p->m_20;
-        if (avail > cap) {
-            avail = cap;
-        }
+    if (t < limit) {
+        limit = t;
     }
-    // B18R6: pos mutated in place before the stores
-    // (orig pop edi / add ebx,ecx / mov [m_10],esi /
-    // pop esi / mov [m_8],ebx; B18R5 p->m_8 = pos +
-    // limit still mismatched at the same size).
-    pos += limit;
+    if (avail > p->m_20) {
+        avail = p->m_20;
+    }
     p->m_10 = avail;
-    p->m_8 = pos;
+    p->m_8 = p->m_4 + limit;
     return p;
 }
 
@@ -228,12 +172,13 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     // at the tail; son store before ecx=pos-matchPos.
     // B18R5 for(;;) with head cut test was 224 vs
     // orig 227).
-    // B18R11: volatile distances local (orig edi=
-    // distances, stored back to its slot after the
-    // pair of writes and reloaded at the tail/exit;
-    // plain distances parameter B18R5-R10 obj 217
-    // vs orig 227 with volatile matchPos kept).
-    unsigned int *volatile dist = distances;
+    // B19R1: distances parameter mutated directly, no
+    // volatile dist local (orig edi=distances loaded at
+    // entry, stored back to its slot after the pair of
+    // writes, reloaded at tail/exit; volatile dist local
+    // + plain-copy writes B18R11-R14 obj 221 vs orig
+    // 227 -- upstream GetMatchesSpec2 mutates the
+    // distances parameter itself).
     son[cyclicBufferPos] = matchPos;
     unsigned int delta = pos - matchPos;
     while (cutValue-- != 0) {
@@ -241,11 +186,17 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
             break;
         }
         {
-            unsigned int *pair =
-                son + (cyclicBufferPos - delta +
-                       (cyclicBufferPos < delta ? cyclicBufferSize : 0));
+            // B19R1: upstream cyclicPos index form, pb
+            // first (orig edx=cur-delta, eax=cyclicPos
+            // reload / cmp eax,ecx / sbb edi,edi / and
+            // edi,esi / sub edi,ecx / add edi,eax / eax=
+            // son / eax=[eax+edi*4] store matchPos slot;
+            // pair pointer arithmetic B18R5-R14 obj 221
+            // vs orig 227).
             unsigned char *pb = cur - delta;
-            matchPos = *pair;
+            unsigned int cyclicPos = cyclicBufferPos - delta +
+                (cyclicBufferPos < delta ? cyclicBufferSize : 0);
+            matchPos = son[cyclicPos];
             if (pb[len] == cur[len] && pb[0] == cur[0]) {
                 {
                     int diff = (int)(pb - cur);
@@ -280,16 +231,14 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
                     // mov [slot],edi; indexed d[0]/d[1]
                     // + d+2 B18R12 obj 219 vs orig 227,
                     // *dist++ twice was 237).
-                    unsigned int *d = dist;
-                    *d++ = len2;
+                    *distances++ = len2;
                     // B18R14: delta pre-decremented in
                     // the write (orig add edi,4 / dec
                     // ecx / [edi]=ecx / add edi,4, delta
                     // recomputed at the tail; delta - 1
                     // expression B18R5-R13 obj 221 vs
                     // orig 227).
-                    *d++ = --delta;
-                    dist = d;
+                    *distances++ = --delta;
                     len = len2;
                     if (len2 == lenLimit) {
                         break;
@@ -299,7 +248,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
         }
         delta = pos - matchPos;
     }
-    return dist;
+    return distances;
 }
 
 
@@ -495,17 +444,15 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                 // inc ebx/edi/edx, mov eax,edx / cmp
                 // eax,ecx, stores, jnz; B18R4 direct
                 // field increments still mismatched).
-                register unsigned int cyc = p->m_14;
-                register unsigned char *buf = p->m_0;
-                register unsigned int pos2 = p->m_4;
-                unsigned int limit = p->m_8;
-                cyc++;
-                buf++;
-                pos2++;
-                p->m_14 = cyc;
-                p->m_0 = buf;
-                p->m_4 = pos2;
-                if (pos2 == limit) {
+                // B19R1: upstream MovePos field increments
+                // (orig ebx=m_14 / edi=m_0 / edx=m_4 / ecx=
+                // m_8 loads, inc ebx/edi/edx, mov eax,edx /
+                // cmp eax,ecx, stores after; register tail
+                // locals compared pos2 directly, missing
+                // the mov eax,edx copy = -2 bytes).
+                p->m_14++;
+                p->m_0++;
+                if (++p->m_4 == p->m_8) {
                     Func0048AD70((CUnk0048AD70 *)p);
                 }
             }
@@ -652,17 +599,15 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, volatile unsigned int
                 // inc ebx/edi/edx, mov eax,edx / cmp
                 // eax,ecx, stores, jnz; B18R4 direct
                 // field increments still mismatched).
-                register unsigned int cyc = p->m_14;
-                register unsigned char *buf = p->m_0;
-                register unsigned int pos2 = p->m_4;
-                unsigned int limit = p->m_8;
-                cyc++;
-                buf++;
-                pos2++;
-                p->m_14 = cyc;
-                p->m_0 = buf;
-                p->m_4 = pos2;
-                if (pos2 == limit) {
+                // B19R1: upstream MovePos field increments
+                // (orig ebx=m_14 / edi=m_0 / edx=m_4 / ecx=
+                // m_8 loads, inc ebx/edi/edx, mov eax,edx /
+                // cmp eax,ecx, stores after; register tail
+                // locals compared pos2 directly, missing
+                // the mov eax,edx copy = -2 bytes).
+                p->m_14++;
+                p->m_0++;
+                if (++p->m_4 == p->m_8) {
                     Func0048AD70((CUnk0048AD70 *)p);
                 }
             }
@@ -754,15 +699,20 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, volatile unsigned int
             // repeated p->m_0 indexing + crc/byte1
             // split B18R11 obj 164 vs orig 171).
             unsigned char *data = p->m_0;
-            register unsigned int crcValue = p->m_60[data[0]];
+            // B19R1: plain crc/hash trio, no register
+            // hints (register trio B18R9-R14 obj 164 vs
+            // orig 171; plain separate locals B18R5 were
+            // 169 -- orig edi=crc / edi=hash2 copy / edx=
+            // hash3 copy / ecx=hash seated by compiler).
+            unsigned int crcValue = p->m_60[data[0]];
             unsigned char byte1 = data[1];
             mask = p->m_2c;
             pos = p->m_4;
-            register unsigned int hash2Value =
+            unsigned int hash2Value =
                 crcValue ^ byte1;
-            register unsigned int hash3Value =
+            unsigned int hash3Value =
                 hash2Value ^ ((unsigned int)data[2] << 8);
-            register unsigned int hashValue =
+            unsigned int hashValue =
                 hash3Value ^ (p->m_60[data[3]] << 5);
             hashValue &= mask;
             // B18R10: register hash base (orig eax=m_24
@@ -805,17 +755,15 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, volatile unsigned int
                 // inc ebx/edi/edx, mov eax,edx / cmp
                 // eax,ecx, stores, jnz; B18R4 direct
                 // field increments still mismatched).
-                register unsigned int cyc = p->m_14;
-                register unsigned char *buf = p->m_0;
-                register unsigned int pos2 = p->m_4;
-                unsigned int limit = p->m_8;
-                cyc++;
-                buf++;
-                pos2++;
-                p->m_14 = cyc;
-                p->m_0 = buf;
-                p->m_4 = pos2;
-                if (pos2 == limit) {
+                // B19R1: upstream MovePos field increments
+                // (orig ebx=m_14 / edi=m_0 / edx=m_4 / ecx=
+                // m_8 loads, inc ebx/edi/edx, mov eax,edx /
+                // cmp eax,ecx, stores after; register tail
+                // locals compared pos2 directly, missing
+                // the mov eax,edx copy = -2 bytes).
+                p->m_14++;
+                p->m_0++;
+                if (++p->m_4 == p->m_8) {
                     Func0048AD70((CUnk0048AD70 *)p);
                 }
             }

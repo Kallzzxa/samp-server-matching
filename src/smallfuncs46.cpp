@@ -640,7 +640,17 @@ void Func0049CEA0(CPacket46 *volatile packet)
     // shape.  Cast at ReadBits strips volatile
     // for the unsigned char* convention.
     volatile unsigned char nameLen;
-    unsigned char modByte, authLen = 0, gpciLen = 0;
+    // B19R1: volatile modByte/authLen/gpciLen too
+    // (obj 1580 vs orig 1646, -66; volatile reason
+    // R11 and nameLen R14 each moved toward orig.
+    // Orig keeps all three length bytes in frame
+    // slots: zero stores before the reads, movzx
+    // reloads for the tests, ReadCompressed sizes
+    // and the NUL stores; plain bytes ride registers
+    // between sites and drop that traffic.  Casts
+    // at the ReadBits sites strip volatile for the
+    // unsigned char* convention).
+    volatile unsigned char modByte, authLen = 0, gpciLen = 0;
     CBsPair46 bs(data, dataLen / 8);
     CBit46s &bsIn = bs.in;
     CBit46s &bsOut = bs.out;
@@ -686,12 +696,12 @@ void Func0049CEA0(CPacket46 *volatile packet)
     // Orig read order is version, modByte, nameLen: the byte
     // at esp+0x2b (read second) is compared against m_6b,
     // the byte at esp+0x1e (read third) is the name length.
-    bsIn.ReadBits46(&modByte, 8, 1);
+    bsIn.ReadBits46((unsigned char *)&modByte, 8, 1);
     bsIn.ReadBits46((unsigned char *)&nameLen, 8, 1);
     bsIn.ReadCompressed46(name, nameLen);
     name[nameLen] = 0;
     bsIn.ReadBits46((unsigned char *)&challenge, 0x20, 1);
-    bsIn.ReadBits46(&authLen, 8, 1);
+    bsIn.ReadBits46((unsigned char *)&authLen, 8, 1);
 
     if (!authLen) {
         Helper00491FA0_46("(0) Invalid client connecting from %s",
@@ -711,7 +721,7 @@ void Func0049CEA0(CPacket46 *volatile packet)
     bsIn.ReadCompressed46(auth, authLen);
     auth[authLen] = 0;
     if (bsIn.m_0 - *(int *)((char *)&bsIn + 8) > 0) {
-        bsIn.ReadBits46(&gpciLen, 8, 1);
+        bsIn.ReadBits46((unsigned char *)&gpciLen, 8, 1);
         if (gpciLen > 0x18) {
             Helper00491FA0_46("Invalid client connecting from %s",
                               Helper004B2258_46(addr.m_0));
@@ -1215,13 +1225,23 @@ int Func0049E480(unsigned int ip, unsigned short port,
     char *gamemode;
     char *language;
     int hostLen;
+    // B19R1: register hints dropped from gameLen/
+    // maxPlayers/players/i together (same size, but
+    // obj frame 0x20 vs orig 0x24 and only ebx/ebp/esi
+    // saved vs orig ebx/ebp/esi/edi, first diff +0x2.
+    // Each hint alone was inert R11-R14; together they
+    // claim the callee-saved pool so len cannot home
+    // in edi and one local slot is shared away.
+    // Dropping all four should let len take edi
+    // (orig mov edi,len / cmp edi,4 first) and restore
+    // the fourth saved register + 0x24 frame).
     // B18R11: register gameLen (size already = orig;
     // orig homes gameLen in ebp across the language
     // strlen/clamp and the total computation -- mov
     // ebp,eax / cmp ebp,0x1e / mov ebp,0x1e -- while
     // hostLen/langLen own frame slots; a plain int
     // competes for a slot like its neighbours).
-    register int gameLen;
+    int gameLen;
     int langLen;
     int playersI;
     // B18R13: register maxPlayers (size already =
@@ -1232,7 +1252,7 @@ int Func0049E480(unsigned int ip, unsigned short port,
     // while playersI owns the esp+0x1c slot; a
     // plain int competes for a slot like its
     // neighbours.
-    register int maxPlayers;
+    int maxPlayers;
     // Batch 18 R2: bool password (orig byte store/test
     // in the 'i' case; unsigned char rounds left obj
     // frame 0x18-0x20 vs orig 0x24, data/len homes
@@ -1340,7 +1360,7 @@ int Func0049E480(unsigned int ip, unsigned short port,
         // alloc size, mov word [ptr],si); a plain
         // unsigned short competes for a frame
         // slot like buf/pool beside it.
-        register unsigned short players =
+        unsigned short players =
             (unsigned short)pool->Count46();
         if (players > 100)
             return 1;
@@ -1354,7 +1374,7 @@ int Func0049E480(unsigned int ip, unsigned short port,
         // loops -- xor ebx / inc ebx / cmp
         // ebx,1000 -- a plain int competes for a
         // frame slot).
-        for (register int i = 0; i < 1000; i++) {
+        for (int i = 0; i < 1000; i++) {
             pool = g_004FC438_46c->m_8;
             if (!pool->Get46(i))
                 continue;
@@ -1391,7 +1411,7 @@ int Func0049E480(unsigned int ip, unsigned short port,
         // alloc size, mov word [ptr],si); a plain
         // unsigned short competes for a frame
         // slot like buf/pool beside it.
-        register unsigned short players =
+        unsigned short players =
             (unsigned short)pool->Count46();
         if (players > 100)
             return 1;
@@ -1405,7 +1425,7 @@ int Func0049E480(unsigned int ip, unsigned short port,
         // loops -- xor ebx / inc ebx / cmp
         // ebx,1000 -- a plain int competes for a
         // frame slot).
-        for (register int i = 0; i < 1000; i++) {
+        for (int i = 0; i < 1000; i++) {
             pool = g_004FC438_46c->m_8;
             if (!pool->Get46(i))
                 continue;

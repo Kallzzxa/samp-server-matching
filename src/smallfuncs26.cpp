@@ -350,7 +350,18 @@ extern "C" int _ms_p5_test_fdiv(void)
     // the scheduler builds fdiv/fmul/fsubr
     // around, instead of loading y into st0
     // for a register multiply.
-    z = *(double *)&x - y * (*(double *)&x / y);
+    // B19R1: volatile dose on the quotient x read
+    // only, LHS stays plain-cast (same size 64, frame
+    // sub esp,0x10 vs orig 0x18, fst x-slot keeping x
+    // in st0 then fld y; both-plain-cast reads let the
+    // scheduler keep x live across the division, both
+    // volatile reads in old struct/quotient*y forms
+    // forced fld+fsubp at 66).  One volatile read
+    // should force fstp x after the constant store
+    // and orig fld x / fdiv y / fmul y / fsubr
+    // [ebp-0x10], the plain LHS taking the fsubr
+    // memory operand with no ordering constraint.
+    z = *(double *)&x - y * (x / y);
     // Batch 18 R6: boolean return expression instead
     // of if-return (R5 form same-size diff). Orig
     // fld [ebp-0x18] / fcomp 1.0 / fnstsw / test
@@ -868,8 +879,19 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     mask |= -1;
     mask <<= s;
     m[i] &= mask;
-    for (i++; i < 3; i++) {
-        m[i] = 0;
+    // B19R1: guarded do-while zero tail (obj 117 vs
+    // orig 114; orig push 3/pop ecx/cmp ebx,ecx/jge/
+    // lea edi,[eax+ebx*4]/sub ecx,ebx/xor eax/rep
+    // stosd is the guarded memset idiom -- the for
+    // rotation may keep an explicit store loop, +3.
+    // Guarded memset() call form regressed to 134 in
+    // B18R8; the do-while is the source shape the
+    // idiom recogniser turns into rep stosd).
+    i++;
+    if (i < 3) {
+        do {
+            m[i] = 0;
+        } while (++i < 3);
     }
     return carry;
 }

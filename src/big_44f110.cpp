@@ -543,9 +543,17 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         const double sentBits = (double)s->actualBitsSent;
         double elapsedSeconds = (double)elapsedTime;
         double instKbits = s->bitsPerSecondOverLastSecond * 0.001;
-        double kbitsPerSecondReceived =
+        // B19R1: const kbits locals too (same size,
+        // first diff moved +0x2d8 -> +0x386 under the
+        // B18R14 const conversion locals: orig mov
+        // [esp+0x78],ecx staging store before the
+        // received-kbits fmul 0.001, obj swaps them.
+        // Extending the qualifier lever to the kbits
+        // trees themselves is the single-variable
+        // follow-up; size should stay 2341).
+        const double kbitsPerSecondReceived =
             receivedBits * inverseElapsedTime * 0.001;
-        double kbitsPerSecondSent =
+        const double kbitsPerSecondSent =
             sentBits * inverseElapsedTime * 0.001;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"

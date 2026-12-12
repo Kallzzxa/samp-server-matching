@@ -231,10 +231,8 @@ int Func00404200(void *amx, int *volatile params) // B18R10: orig params slot re
     struct { volatile int value; } vs; // B18R14: volatile value slot (grow -15)
 #define value vs.value
     volatile int col; // B18R9: orig col slot reload after echo
-    struct { int ch; } chs; // B18R13: ch slot reloads (grow -15)
-#define ch chs.ch
-    struct { int digit; } dg; // B18R12: digit slot (grow -15)
-#define digit dg.digit
+    int ch; // B19R1: plain ch/digit (orig ebp/edi; struct
+    int digit; // slots overshot to +4)
     Helper00403990_37A();
     base = params[1];
     if (base < 2) // B18R7: orig separate jl/jg
@@ -307,9 +305,6 @@ letter37A:
         goto digitcheck37A;
     }
 }
-#undef digit
-#undef ch
-
 #undef value
 // ---- 0x00404ef0 (UTF-8 fgets into cells: edi = dst;
 //      stack file, size, utf8) ----
@@ -653,8 +648,10 @@ static char *Func004053D037B(char *src, char *dst, unsigned int size)
 // ---- 0x00405f60 (401 bytes): pack length chars from src cells
 // (packed or unpacked) into dst cells at char offset; src in eax,
 // dst in ecx, offset in edx, length on stack in orig. Returns 0.
-static int Func00405F6037B(int *src, int *dst, int offset, int length) // B18R7: plain length (orig ebp, +22 volatile)
+static int Func00405F6037B(int *src, int *dst, int offset, int lengthIn)
 {
+    int length = lengthIn; // B19R1: local copy steers length->ebp
+    // (orig push ebp/mov ebp,[len]; obj had ebx; volatile +22)
     // B18R2: decl order rem/count/shift/shift2 = orig slot order.
     int rem; // B18R6: rem slot reused as loop count (orig)
     int shift;
@@ -768,7 +765,10 @@ int Func004063A037B(void *amx, CUnk004063A0 *volatile params) // B18R10: orig pa
     Helper004031D037B(dst, &lenDst);
     // B18R4: branchy packed test + hoisted total (orig edi).
     // B18R6: single sbb/neg packed test (orig ebx).
-    packed = 0xffffff < (unsigned int)*(*dst ? dst : src);
+    { int pv = *dst; // B19R1: branchy load (orig test/jnz, two cmp)
+      if (!pv)
+          pv = *src;
+      packed = 0xffffff < (unsigned int)pv; }
     cap = params->m_c;
     total = lenDst + lenSrc;
     if (packed) {
@@ -814,8 +814,9 @@ struct CUnk004066C0 {
 
 int Func004066C037B(void *amx, CUnk004066C0 *params)
 {
-    // B18R7: struct count slot (revert R6 volatile overshoot).
-    struct { int count; int len; } cnt; // B18R9: len slot too (orig)
+    // B19R1: count/len share one slot in orig (len over params
+    // arg slot, count overwrites it; frame sub 8 not 12).
+    struct { union { int count; int len; }; } cnt;
 #define count cnt.count
 #define len cnt.len
     int *src;
@@ -936,12 +937,11 @@ int Func0040693037B(void *amx, CUnk00406930 *params)
             i--;
         } while (i > pos);
     }
-    { int *d = dst + pos; // B18R7: pointer walk (orig edi offset)
-      i = 0; // B18R12: while form (grow -1)
-      while (i < lenSrc) { // B18R15: pointer walk restored (463->461)
-          *d++ = Helper0040619037B(i, src, 0);
-          i++;
-      } }
+    i = 0; // B19R1: direct dst[pos+i] (orig edi=pos*4 offset,
+    while (i < lenSrc) { // ecx=dst slot reload per iter)
+        dst[pos + i] = Helper0040619037B(i, src, 0);
+        i++;
+    }
     return 1;
 }
 
@@ -1809,7 +1809,7 @@ int Func00424790_37D(CWalker37D *pWalker, CExpr37D *volatile pExpr) // B18R10: o
     const char *zId;
     CExprList37D *pList;
     int wrong_num_args; // B18R12: plain wrong_num_args (shrink +40)
-    volatile int no_such_func;
+    int no_such_func; // B19R1: plain (volatile dead store; shrink +36)
     unsigned char enc;
     struct { int n; int nId; } sl; // B18R9: orig n/nId slots
 #define n sl.n
@@ -1934,10 +1934,10 @@ int Func00424790_37D(CWalker37D *pWalker, CExpr37D *volatile pExpr) // B18R10: o
 void Func00434EF0_37D(CParse37D *pParse, CExpr37D *pExpr, int dest,
                       int jumpIfNull)
 {
-    void *v = pParse->m_c; // B18R10: no p alias (orig ebx=pParse)
+    int regFree1 = 0; // B19R1: regFree decl/init first (orig
+    int regFree2 = 0; // push-ecx slot + pParse arg slot, zeroed
+    void *v = pParse->m_c; // before v-null test; shrink +4)
     int op; // B18R14: REVERT R13 uchar op (724->736)
-    int regFree1 = 0; // B18R9: plain (struct slot overshot +12)
-    int regFree2 = 0;
     int r1;
     int r2;
     if (!v) // B18R12: orig separate guards/epilogues (revert R11 merge)
@@ -2108,13 +2108,9 @@ static void Helper0040EC20_37E(int regFree, void *pParse);
 void Func004351C0_37E(CParse37E *pParse, CExpr37E *pExpr, int dest,
                       volatile int jumpIfNull) // B18R14: REVERT R13 volatile dest (same->728)
 {
-    void *v = pParse->m_c; // B18R12: no p alias (orig ebx=pParse)
-    // B18R8: regFree struct slot pair (cf 434ef0), plain.
-    struct { int regFree1; int regFree2; } rf;
-    rf.regFree1 = 0;
-    rf.regFree2 = 0;
-#define regFree1 rf.regFree1
-#define regFree2 rf.regFree2
+    int regFree1 = 0; // B19R1: plain regFree pair decl-first
+    int regFree2 = 0; // (orig push ecx + arg slot; struct pair
+    void *v = pParse->m_c; // gave sub esp,8 prefix mismatch)
     int r1;
     int r2;
     if (!v)
@@ -2187,8 +2183,6 @@ void Func004351C0_37E(CParse37E *pParse, CExpr37E *pExpr, int dest,
     Helper0040EC20_37E(regFree1, pParse);
     Helper0040EC20_37E(regFree2, pParse);
 }
-#undef regFree1
-#undef regFree2
 
 // ---- shared Huffman tree shapes (0x0044e430 / 0x0044e700) ----
 struct CNode37E {
@@ -2275,8 +2269,7 @@ void CUnk0044E430::Method()
     struct { CNode37E *e; } es; // B18R13: e slot (grow -6)
 #define e es.e
     CEntry37E *entry;
-    struct { int i; } ic; // B18R12: revert R11 volatile (+36), i slot grow -6
-#define i ic.i
+    int i; // B19R1: plain i (orig edi countdown)
     q.Push((void **)&self->m_0);
     for (;;) { // B18R10: orig size test at loop head, break form
         if (q.Size() == 0)
@@ -2289,20 +2282,15 @@ void CUnk0044E430::Method()
         Helper004A1368_37E(e);
     }
     entry = &self->m_4[0];
-    // B18R8: orig esi=&m_4 walk +8, edi=0x100 countdown.
+    // B19R1: plain i/entry do-while (orig esi=&m_4 walk +8,
+    // edi=0x100 dec/jnz tail, no pp/i slots).
     i = 0x100;
-    { struct { void **pp; } pps; // B18R14: pp slot (grow -6)
-      pps.pp = &entry->m_0;
-#define pp pps.pp
-      while (i-- > 0) { // B18R9: orig dec/jnz with test (grow -6)
-        Helper004A1368_37E(*pp);
-        pp += 2;
-      }
-#undef pp
-    }
+    do {
+        Helper004A1368_37E(entry->m_0);
+        entry++;
+    } while (--i);
     self->m_0 = 0;
 }
-#undef i
 #undef e
 
 #undef self
@@ -2364,7 +2352,8 @@ void CUnk0044E700::Method(unsigned int *freq)
     en.entry = &m_4[0];
 #define entry en.entry
     for (int i = 0; i < 0x100; i++, entry++) {
-        depth = 0;
+        CNode37E *root = m_0; // B19R1: root reload per outer iter
+        depth = 0;             // (orig esi=[self] each iter)
         cur = nodes[i];
         do {
             CNode37E *parent = cur->m_10;
@@ -2375,7 +2364,7 @@ void CUnk0044E700::Method(unsigned int *freq)
                 bits[(unsigned short)depth] = 1;
             cur = parent;
             depth++;
-        } while (cur != m_0); // B18R9: no root local (shrink +5)
+        } while (cur != root); // B19R1: compare vs root local
         if ((unsigned short)depth > 0) { // B18R12: orig test cx/cx, movzx
             unsigned char *p = &bits[(unsigned short)depth];
             int n = (unsigned short)depth;
@@ -2528,7 +2517,7 @@ void CUnk004519C0::Method(char *name, int timeout)
     slot.self = this;
 #define self slot.self
     tick = Helper0044E910_37E();
-    if (!memcmp(name, g_sz004BAA98, 10))
+    if (!memcmp(g_sz004BAA98, name, 10)) // B19R1: arg swap (orig edi=global, esi=name)
         return;
     if (!name || !*name)
         return;

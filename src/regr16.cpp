@@ -218,7 +218,7 @@ void *Func004092D0(char *volatile s)
 // longest live range claims EBX, so shorten str's by
 // passing s directly to the first conversion call and
 // aliasing only for the second).  Mangling RAG->PAG.
-void *Func00409340(register unsigned short *s)
+void *Func00409340(unsigned short *volatile s)
 {
     // Batch 18 R3: R2 dead len=0 born-first inert (same
     // size, seats still flipped str=EBX/len=EBP). New
@@ -294,15 +294,26 @@ void *Func00409340(register unsigned short *s)
     // was same-size with seats flipped -- buf claiming
     // edi by declaration order is the untried seat lever
     // in this combination).  Predict same size, seats flip.
+    // B19R1: volatile param + buf/len register-first +
+    // plain str alias born before the GetACP call (orig
+    // push ebx/ebp, mov ebp,[esp+0xc], push esi/edi,
+    // len=ebx mov ebx,eax, cp=esi, buf=edi; B18R14
+    // buf-first with register param deferred the s load
+    // past all pushes+call, volatile-param forms seated
+    // str=ebx/len=ebp -- buf/len declared first should
+    // claim ebx/edi priority so the forced early
+    // volatile read seats str in ebp). Mangling
+    // PAG->RAG, coordinator row update.
     register void *buf;
     register int len;
+    unsigned short *str = s;
     register int cp = Import004B205C() == 0;
-    len = Import004B2058(cp, 0, s, -1, 0, 0, 0, 0);
+    len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
     buf = Helper0049F654(len);
     if (!buf) {
         return 0;
     }
-    if (!Import004B2058(cp, 0, s, -1, buf, len, 0, 0)) {
+    if (!Import004B2058(cp, 0, str, -1, buf, len, 0, 0)) {
         Helper0049F666(buf);
         buf = 0;
     }

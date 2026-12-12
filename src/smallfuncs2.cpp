@@ -326,7 +326,13 @@ struct CUnk0045C8F0 {
 // scoped to Pop only: orig dec dword [ecx+8] (3 B) is the
 // size-optimal form vs dec eax + store (4 B, obj 33/32);
 // favor-size should pick the in-memory dec.
-#pragma optimize("s", on)
+// B19R1: optimize("s") dropped (obj 31 vs orig 32
+// under s-on through R14: /Os pop-ecx call cleanup
+// saves 2 against orig add esp,4, so even the dec
+// dword [ecx+8] tail lands at 30-31; trailing
+// prefix --m_count with count/result locals was
+// only ever tried under s-on, pre-s forms were
+// subscript/comma/cast/reference shapes at 33).
 int CUnk0045C8F0::Pop()
 {
     // Orig: count in EAX, jnz to the success tail after
@@ -423,7 +429,6 @@ int CUnk0045C8F0::Pop()
     // the count-1 store has no register to fold into
     // and should emit orig dec dword [ecx+8].
 }
-#pragma optimize("", on)
 
 // 0x0046a890
 unsigned char Checksum0046A890(unsigned char *p, unsigned int len)

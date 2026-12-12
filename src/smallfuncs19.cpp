@@ -657,184 +657,7 @@ CUnk00468230::CUnk00468230(char *name)
     Helper0049F182(0x202, buf);
 }
 
-// 0x00468c80 (case-insensitive substring search)
-// Orig compares only AL/DL after each call (cmp al,dl /
-// cmp bl,al) and relies on ecx/edx surviving the helper
-// calls (first in DL, q in ECX): like Func00468D50 in
-// smallfuncs12, that needs the helper body visible in this
-// TU, int(char) signature, results cast to char.
-// Batch 17 r8 static-member copy regressed to 210 (c/d
-// homed, no ecx/edx preservation): reverted to the R7
-// non-static noinline char(char) copy (181, first in DL
-// preserved).  Batch 17 r9 keeps the two R8 structural
-// ideas on that linkage: scan condition helper(c) !=
-// helper(*sub) with no named first (LICM hoists
-// helper(*sub) into DL once per outer iteration, orig;
-// the found check then re-calls helper(*sub) instead of
-// CSE'ing against a named local, orig 468cc9), and inner
-// access q[s - sub] recomputed (orig edi = s - sub
-// hoisted, [edi + ecx] with q in ecx; the R7 named off
-// local rebuilt q via lea).
-// B18R3: int(char) signature -- orig helper returns
-// MOVSX EAX,AL (int), and callers compare only AL/DL
-// (cast to char at the call sites, already present).
-// char(char) forced byte-extension at every call
-// (obj 189 vs orig 152).
-// B18R4: back to char(char) as in matched 468d50
-// (smallfuncs12) + unsigned char locals/casts at the
-// call sites below (orig xor eax / mov al,[ebp] / push
-// eax zero-extended args, cmp al,dl / cmp bl,al byte
-// compares, ecx/edx preserved across calls; B18R3
-// int(char) was 189 vs orig 152, char(char) with
-// signed locals 181 -- the movsx arg extension is
-// the suspect bulk).
-// B18R10: int-return helper combined with the goto
-// shape (orig helper 0x00468c60 returns movsx eax,al,
-// callers push zero-extended bytes and compare al/dl/
-// bl only, ecx/edx preserved across calls; int(char)
-// was only tried in the structured form, B18R3 189,
-// char(char) in the goto shape B18R9 172 vs orig 152).
-// B18R11: char(char) helper restored (matched
-// 468d50 idiom) + register params (orig esi=s /
-// ebp=sub / edi=s-sub / cl=c / dl=first+d / bl=
-// result, ecx/edx preserved across calls; B18R10
-// int helper in goto shape was inert 172 vs orig
-// 152, char helper B18R9 also 172 -- register
-// params seating esi/ebp was never tried).
-__declspec(noinline) char Helper00468C60_19(char c)
-{
-    if (c > 0x60 && c < 0x7b)
-        return (char)(c - 0x20);
-    return c;
-}
-
-// B18R13: plain params again in the do-while shape
-// (orig esi=s / ebp=sub / edi=s-sub / cl=c / dl=first
-// / bl=result, ecx/edx preserved across the visible
-// helper calls; B18R12 do-while + register params
-// was 172 vs orig 152 -- register params were added
-// B18R11 in the goto shape and never dropped since;
-// plain params + do-while inner is untried).
-char *Func00468C80(char *s, char *sub)
-{
-    // B18R1: orig block shape exactly -- first computed
-    // once per outer iteration into DL and preserved
-    // across the scan calls (c in CL), found recheck
-    // re-calls both, inner walks p/q in lockstep (orig
-    // q in ECX preserved across calls, edi = s - sub
-    // addressing [edi+ecx]; d in DL, result in BL).
-    // R9 recomputed helper(*sub) in the scan condition
-    // and q[s-sub] in the inner loop: obj=189 vs orig
-    // 152. Named first + p/q should let the visible
-    // helper body preserve CL/DL/ECX as in 468d50.
-    // B18R2: hybrid never tried -- named first (R1 scan)
-    // + q[s - sub] inner (R9/R7 form). Lockstep p/q did
-    // not flip: p is an extra pointer claimant and
-    // addressing is [p], but orig is exactly edi=s-sub
-    // hoisted once (mov edi,esi / sub edi,ebp / nop)
-    // with [edi+ecx], q=ecx preserved across calls.
-    // q[s-sub] after q++ is the orig expression.
-    // B18R5: plain signed char locals, (unsigned char)
-    // cast only on direct deref arguments -- the exact
-    // matched 0x00468d50 idiom (orig c in CL pushed as
-    // whole ECX, first/d in DL, xor eax / mov al,[ptr]
-    // zero-extended args for *sub/*s/q[s-sub], cmp
-    // al,dl / cmp bl,al byte compares, ECX/EDX preserved
-    // across the visible helper calls; B18R4 unsigned
-    // char locals/casts everywhere was 189 vs orig 152,
-    // movzx extension at every load/compare).
-    // B18R6: explicit goto block shape mirroring orig
-    // control flow, q=sub assigned BEFORE the found
-    // recheck calls, register byte locals (orig c in
-    // CL preserved across the first call, first in DL
-    // across the scan, ecx=sub loaded before the
-    // recheck pair and preserved as q, edi=s-sub,
-    // d in DL / result in BL, scan-match and
-    // scan-exhausted merging at the *s test, advance
-    // tail jumping back to the first computation;
-    // B18R5 structured loops were 189 vs orig 152 --
-    // c/first/d homed and ecx/edx not preserved).
-    // B18R7: plain byte locals, no register hints, and
-    // no named r below (orig c in CL / first+d in DL /
-    // result in BL preserved across the visible helper
-    // calls by the allocator itself; B18R6 register
-    // byte locals in the goto shape was 172 vs orig
-    // 152 -- the hints forced homing/extension).
-    char c = *s;
-    char first;
-    char d;
-    // B18R14: register q alone (orig ecx=q loaded
-    // before the recheck pair and preserved across
-    // the visible helper calls, [edi+ecx] inner
-    // addressing, cl=c / dl=first+d / bl=result;
-    // B18R13 plain params + plain q in the do-while
-    // shape was 172 vs orig 152 -- register params
-    // and register byte locals were tried, register
-    // q seating ecx was not).
-    register char *q;
-    if (!c)
-        return 0;
-outer00468C80:
-    first = (char)Helper00468C60_19((unsigned char)*sub);
-scan00468C80:
-    if ((char)Helper00468C60_19(c) == first)
-        goto check00468C80;
-    c = *++s;
-    if (c)
-        goto scan00468C80;
-check00468C80:
-    if (!*s)
-        return 0;
-    q = sub;
-    // B18R9: found recheck as ONE comparison
-    // expression (orig push eax / call / mov dl,al /
-    // push eax / call / add esp,8 / cmp dl,al -- the
-    // first result lives in DL and caller cleanup is
-    // deferred across both calls; B18R8 named d
-    // assignment + separate compare was 181 vs orig
-    // 152, d homed and each call cleaned up alone).
-    if ((char)Helper00468C60_19((unsigned char)*s) !=
-        (char)Helper00468C60_19((unsigned char)*sub))
-        goto advance00468C80;
-    // B18R8: named off hoisted before the inner
-    // loop, in the goto shape (orig mov edi,esi /
-    // sub edi,ebp / nop, then [edi+ecx] with q in
-    // ecx preserved across calls, d in dl, result
-    // in bl; B18R7 plain locals + q[s-sub]
-    // recomputed was 172 vs orig 152 -- the
-    // subtraction/addressing rebuilt per iteration
-    // and ecx/edx preservation collapsed).
-    // B18R9: inner access q[s-sub] recomputed, no
-    // named off (orig mov edi,esi / sub edi,ebp / nop
-    // hoisted by the compiler itself, [edi+ecx] with
-    // q in ecx preserved, d in dl, result in bl;
-    // B18R8 named off local was 181 vs orig 152 --
-    // the named local homed and ecx/edx preservation
-    // collapsed; the recomputed form lets LICM hoist
-    // s-sub into edi).
-    // B18R12: inner loop as do-while, outer goto
-    // shape kept (orig dl=q[1] / inc ecx / test dl /
-    // jz return / helper(q[s-sub]) result bl / push
-    // edx / helper(d) / cmp bl,al / jz head -- a
-    // do-while condition, q in ecx and d in dl
-    // preserved across the visible helper calls;
-    // B18R11 goto inner + register params was 172
-    // vs orig 152).
-    do {
-        d = q[1];
-        q++;
-        if (!d)
-            return s;
-    } while ((char)Helper00468C60_19(
-                 (unsigned char)q[s - sub]) ==
-             (char)Helper00468C60_19(d));
-advance00468C80:
-    c = *++s;
-    if (c)
-        goto outer00468C80;
-    return 0;
-}
-
+// B19R1: Func00468C80 split to src/split19a.cpp.
 // 0x0046d4e0 (printf decimal int field)
 extern char *Helper00468DC0(int value, char *buf, int radix);
 extern char *Helper00468E60(int value, char *buf, int radix);
@@ -1083,168 +906,7 @@ done:
 // 0x00463580 above keeps its no-cleanup shape: the orig cleanup
 // funclet calls the global operator delete on the allocation temp.
 extern void __cdecl operator delete(void *p);
-
-struct CObj004910C0 {
-    char _pad[0x30];
-    CObj004910C0(int a, int b, int c, int d, int e);
-    ~CObj004910C0();
-};
-
-// Orig has the full EH frame: ebp frame, sub esp,0xc,
-// ebx/esi/edi pushed, esp save slot [ebp-0x10], alloc temp
-// [ebp-0x14], result temp [ebp-0x18], EH state 0 stored
-// between the two temp stores, state byte 1 before the
-// null test, single shared tail -- the compiler
-// new-expression cleanup shape, handler outlined as a
-// funclet.  R8 explicit try/catch gave the pushes/esp
-// slot but no result temp, no state-1, and the catch
-// handler inline in the COMDAT (129 vs 114): reverted to
-// the plain new-expression.  Batch 17 r9 combines the
-// two earlier partial levers never tried together:
-// optimize("y",off) (R7: ebp frame, 110) + a volatile
-// result local q (R4 volatile p alone; the homed q is
-// orig's [ebp-0x18] result temp, forcing the second temp
-// store and the shared tail).
-// B18R6: optimize("g",off) added to y-off + plain
-// named p below (orig ebp EH frame, ebx/esi/edi all
-// pushed with only esi used, esp save [ebp-0x10],
-// alloc temp [ebp-0x14], state 0, result temp
-// [ebp-0x18], state byte 1 before the null test,
-// shared tail; B18R5 volatile p was 102 vs orig 114,
-// B18R3 plain named p with y-off only 110 -- exactly
-// the ebx/edi push/pop pair short. Global-opt off
-// is the EH prologue shape lever).
-// B18R7: g-off dropped, y-off only + register p below
-// (orig ebp EH frame, ebx/esi/edi pushed, esp save
-// [ebp-0x10], alloc temp [ebp-0x14], state 0, result
-// temp [ebp-0x18], state byte 1, shared tail, arg
-// loads interleaved with pushes; B18R6 gy-off + plain
-// p was 131 vs orig 114, plain p y-off alone 110 --
-// register p should pull in the missing push/pop pair
-// without disabling global optimisation).
-// B18R10: forceinline dummy callee taking aa/bb after
-// the new-expression (orig ebx/esi/edi all pushed with
-// only esi used, esp save [ebp-0x10], alloc temp
-// [ebp-0x14], state 0, result temp [ebp-0x18], state
-// byte 1, shared tail; B18R9 four register arg locals
-// was inert 110 vs orig 114 -- the compiler saw they
-// died at the ctor call. aa/bb consumed after the
-// allocation must claim the ebx/edi seats; the dummy
-// inlines away).
-static __forceinline CObj004910C0 *Ret004910C0(
-    CObj004910C0 *p, int aa, int bb, int cc, int dd, int ee)
-{
-    (void)aa;
-    (void)bb;
-    (void)cc;
-    (void)dd;
-    (void)ee;
-    return p;
-}
-
-#pragma optimize("y", off)
-// B18R11: noinline added to y-off (orig ebx/esi/edi
-// all pushed with only esi used, esp save, alloc
-// temp, state 0, result temp, state byte 1, shared
-// tail; B18R10 dummy callee was inert 110 vs orig
-// 114 -- exactly the ebx/edi push/pop pairs. The
-// noinline frame shape is the untried lever).
-__declspec(noinline) CObj004910C0 *__stdcall Func004910C0(
-    int a, int b, int c, int d, int e)
-{
-    // B18R1: direct return of the new-expression (R9
-    // y-off + volatile q gave obj=102 vs orig 114;
-    // y-off alone was 110). Orig has both the alloc
-    // temp [ebp-0x14] and a separate result temp
-    // [ebp-0x18] with EH state 0 between the stores
-    // and state byte 1 before the null test -- the
-    // return-value temp shape, not a named local.
-    // B18R2: direct return-new inside try/catch-rethrow
-    // (combination untried: R8 try/catch had a named p,
-    // handler inline, 129; R1 direct return has no try).
-    // Orig pushes ebx/esi/edi + esp save [ebp-0x10] with
-    // only esi used -- the _TRY_BEGIN frame shape; a
-    // rethrow-only catch should outline as a funclet
-    // while the return temp/state-1 shape stays.
-    // B18R3: named result local, no try (try/rethrow
-    // handler outlined inline, obj 138 vs orig 114;
-    // direct return-new was 102-110, missing the
-    // result temp [ebp-0x18] + state byte 1).  The
-    // named p is that result temp; the new-expression
-    // cleanup supplies alloc temp/state 0/funclet.
-    // B18R4: named p assigned inside try/catch
-    // delete+rethrow, y-off kept (orig ebp frame,
-    // ebx/esi/edi pushes, esp save [ebp-0x10], alloc
-    // temp [ebp-0x14], state 0, result temp [ebp-0x18],
-    // state byte 1 before the null test, shared tail;
-    // B18R3 named p no-try was 110 vs orig 114, R8
-    // try/catch without y-off 129, B18R2 direct-return
-    // in try 138).
-    // B18R5: volatile result local initialised directly
-    // with the new-expression, no try (orig ebp frame,
-    // ebx/esi/edi pushes, esp save [ebp-0x10], alloc
-    // temp [ebp-0x14], EH state 0 between the temp
-    // stores, result temp [ebp-0x18], state byte 1
-    // before the null test, shared tail; B18R4
-    // try/catch delete+rethrow was 138 vs orig 114,
-    // handler inline, B18R3 plain named p 110 -- the
-    // homed volatile p is the [ebp-0x18] result temp
-    // and should pull in the ebx/edi EH pushes).
-    // B18R8: two register arg locals live across
-    // the allocation call (orig ebx/esi/edi all
-    // pushed with only esi used, esp save
-    // [ebp-0x10], alloc temp [ebp-0x14], state 0,
-    // result temp [ebp-0x18], state byte 1, shared
-    // tail; B18R7 register p alone was 110 vs orig
-    // 114 -- exactly the ebx/edi push/pop pairs.
-    // aa/bb live across operator new claim the two
-    // callee-saved seats).
-    register int aa = a;
-    register int bb = b;
-    // B18R13: cc/dd register locals consumed by the
-    // dummy after the allocation (orig ebx/esi/edi
-    // all pushed with only esi used, alloc temp
-    // [ebp-0x14], result temp [ebp-0x18], state
-    // byte 1, shared tail; B18R12 volatile p +
-    // aa/bb dummy was 110 vs orig 114 -- exactly
-    // the ebx/edi push/pop pairs. B18R9 cc/dd
-    // claimants died at the ctor call; consuming
-    // all four after the allocation keeps them
-    // live across operator new).
-    register int cc = c;
-    register int dd = d;
-    // B18R9: cc/dd as third/fourth register claimants
-    // live across operator new (orig ebx/esi/edi all
-    // pushed with only esi used, esp save [ebp-0x10],
-    // alloc temp [ebp-0x14], state 0, result temp
-    // [ebp-0x18], state byte 1, shared tail; B18R8
-    // aa/bb alone was 110 vs orig 114 -- exactly the
-    // ebx/edi push/pop pairs. Four arg locals live
-    // across the allocation call claim both seats).
-    // B18R12: volatile p in the current combination
-    // (orig ebx/esi/edi all pushed with only esi
-    // used, alloc temp [ebp-0x14], result temp
-    // [ebp-0x18], state byte 1, shared tail; B18R11
-    // noinline + register p was inert 110 vs orig
-    // 114 -- exactly the ebx/edi push/pop pairs.
-    // Volatile p was only tried alone, B18R5 102;
-    // with aa/bb/dummy/noinline the homed result
-    // temp should pull in both seats).
-    // B18R14: ee as fifth register claimant, all
-    // five args consumed by the dummy after the
-    // allocation (orig ebx/esi/edi all pushed with
-    // only esi used, alloc temp [ebp-0x14], result
-    // temp [ebp-0x18], state byte 1, shared tail;
-    // B18R13 four claimants aa-dd was 110 vs orig
-    // 114 -- exactly the ebx/edi push/pop pairs.
-    // e was the one arg never claimed).
-    register int ee = e;
-    volatile CObj004910C0 *p =
-        new CObj004910C0(aa, bb, cc, dd, ee);
-    return Ret004910C0((CObj004910C0 *)p, aa, bb, cc, dd, ee);
-}
-#pragma optimize("y", on)
-
+// B19R1: Func004910C0 split to src/split19a.cpp.
 // 0x0049ae60 (string erase iterator range)
 // Batch 17 r9: orig is basic_string::erase(iterator,
 // iterator) returning an iterator BY VALUE -- hidden
@@ -1260,6 +922,26 @@ __declspec(noinline) CObj004910C0 *__stdcall Func004910C0(
 struct CIter0049AE60 {
     char *m_0;
     CIter0049AE60(char *p) : m_0(p) {}
+    // B19R1: upstream Dinkumware iterator operators.
+    // Orig null guards are exactly operator-'s: first
+    // tested/jnz sub else xor esi (off), last tested/
+    // jz skip sub (count) -- manual buf/bp/off/count
+    // expansions (B18R10-R14) stuck at 87 vs orig 95
+    // with merged tails. Real operator-/operator+ plus
+    // _Myptr()/begin() below is the untried combination:
+    // lea ebx,[edi+4] CSE'd across the call, branchy
+    // jc/mov eax,[ebx]/mov eax,ebx expansions, esi=off,
+    // duplicated lea ecx,[eax+esi] ret tails.
+    int operator-(CIter0049AE60 rhs) const
+    {
+        if (m_0 == 0)
+            return 0;
+        return m_0 - rhs.m_0;
+    }
+    CIter0049AE60 operator+(int n) const
+    {
+        return CIter0049AE60(m_0 + n);
+    }
 };
 
 struct CUnk0049AE60 {
@@ -1268,16 +950,15 @@ struct CUnk0049AE60 {
     char _pad[0x14 - 8];
     int m_14;
     unsigned int m_18;
-    // B18R6: begin() returning an iterator by value
-    // (STL erase shape: off from first-begin(), return
-    // iterator(begin()+off) -- two full MyPtr
-    // expansions, cmp/lea ebx,[edi+4]/jc/mov eax,[ebx]
-    // or mov eax,ebx each, duplicated ret tails;
-    // B18R5 manual buf/off register expansion was
-    // 85 vs orig 95, expansions CSE-merged).
+    char *_Myptr()
+    {
+        if (m_18 < 16)
+            return (char *)&m_4;
+        return m_4;
+    }
     CIter0049AE60 begin()
     {
-        return CIter0049AE60(m_18 < 16 ? (char *)&m_4 : m_4);
+        return CIter0049AE60(_Myptr());
     }
     void Method00469A00(int off, int count);
     CIter0049AE60 Wrap(CIter0049AE60 first, CIter0049AE60 last);
@@ -1286,92 +967,9 @@ struct CUnk0049AE60 {
 CIter0049AE60 CUnk0049AE60::Wrap(CIter0049AE60 first,
                                  CIter0049AE60 last)
 {
-    // B18R3: buf local taken at entry (orig LEA
-    // EBX,[EDI+4] second instruction, EBX preserved
-    // across the call for the tail) and both MyPtr
-    // expansions written manually against buf; the
-    // MyPtr() form let the compiler merge/CSE the two
-    // expansions (obj 84 vs orig 95).
-    // B18R4: register buf/off + explicit ptr local for
-    // the first MyPtr expansion (orig lea ebx,[edi+4]
-    // second instruction, eax=ptr computed before the
-    // first load, esi=off preserved across the call;
-    // B18R3 plain buf + ternary off was 85 vs orig 95,
-    // expansions CSE-merged).
-    // B18R8: revert B18R7 (buf local + iterator per
-    // ternary arm regressed 89 -> 109 vs orig 95):
-    // B18R6 begin() form restored -- off from
-    // first-begin(), return iterator(begin()+off),
-    // two MyPtr expansions (cmp/lea ebx,[edi+4]/jc/
-    // mov eax,[ebx] or mov eax,ebx each, duplicated
-    // ret tails with lea ecx,[eax+esi] each).
-    // B18R10: named buf local + b ternary + if/else
-    // return arms (orig lea ebx,[edi+4] second
-    // instruction, ebx preserved across the call,
-    // both MyPtr expansions against ebx, duplicated
-    // tails; B18R9 begin()+if/else arms was 89 vs
-    // orig 95 -- begin() never seats buf in ebx).
-    // B18R11: register buf/off (orig lea ebx,[edi+4]
-    // second instruction, ebx preserved across the
-    // call for both MyPtr expansions, esi=off; B18R10
-    // plain buf+b was 87 vs orig 95, begin() form
-    // B18R9 89 -- register hints on buf/off in this
-    // shape were never tried together).
-    register char *buf = (char *)&m_4;
-    // B18R12: explicit if/else branches, no ternaries
-    // (orig cmp m_18,0x10 / lea ebx,[edi+4] / jc /
-    // mov eax,[ebx] / jmp / mov eax,ebx, then ecx=
-    // first / test / jnz / xor esi,esi / jmp / sub,
-    // eax=last / test / jz skip sub; B18R11 register
-    // buf/off + ternary b/off/count was 87 vs orig
-    // 95 -- the ternaries compile branchless and
-    // merge the expansions).
-    char *bp;
-    if (m_18 < 16) {
-        bp = buf;
-    } else {
-        bp = m_4;
-    }
-    register int off;
-    if (first.m_0 == 0) {
-        off = 0;
-    } else {
-        off = first.m_0 - bp;
-    }
-    // B18R14: register count (orig edi=this / ebx=
-    // buf / esi=off preserved across the call,
-    // eax=count loaded/tested/subtracted then
-    // pushed; B18R13 named iterator locals with
-    // plain count was 87 vs orig 95 -- register
-    // buf/off were tried, count is the unclaimed
-    // value live into the call).
-    register int count = (int)last.m_0;
-    if (count != 0) {
-        count -= (int)first.m_0;
-    }
-    Method00469A00(off, count);
-    // B18R9: second MyPtr expansion as explicit
-    // if/else return arms (orig cmp m_18,0x10 / jc /
-    // mov eax,[ebx] / lea ecx,[eax+esi] / retptr load
-    // / pops / store / ret, duplicated in the small
-    // arm with mov eax,ebx; B18R8 begin() ternary
-    // return was 80 vs orig 95 -- the tails merged
-    // through one shared lea/store/ret).
-    // B18R13: named iterator local in each return
-    // arm (orig cmp m_18,0x10 / jc small / mov eax,
-    // [ebx] / lea ecx,[eax+esi] / retptr load /
-    // pops / store / ret, duplicated in the small
-    // arm with mov eax,ebx; B18R12 explicit if/else
-    // with return-temporaries was 87 vs orig 95 --
-    // the tails still merged through one shared
-    // lea/store/ret. A named local per arm keeps
-    // the two tails distinct).
-    if (m_18 < 16) {
-        CIter0049AE60 r(buf + off);
-        return r;
-    }
-    CIter0049AE60 r(m_4 + off);
-    return r;
+    int off = first - begin();
+    Method00469A00(off, last - first);
+    return begin() + off;
 }
 
 // 0x00482ec0 (remove list entries by id)
@@ -1485,72 +1083,7 @@ struct CUnk0049B000 : CExcBase19 {
     CUnk0049B000(const CUnk0049B000 &other);
 };
 
-// CUnk0049B000 is exactly 0x28 bytes (vptr + 2 ints +
-// string), so m_28/m_2c sit right after it as derived
-// members.
-// B18R10: REVERT the B18R9 second base to the B18R8
-// const-member form (size was inert 153 vs orig 144
-// both rounds, but the second base is the suspect
-// for the two lost cleanup funclets -- a non-trivial
-// second base changes the EH scope/funclet set).
-struct CUnk0049B060 : CUnk0049B000 {
-    // B18R8: throw() removed, B18R6 ctor form
-    // restored (B18R7 throw() collapsed the EH
-    // frame, 153 -> 101 vs orig 144, and likely
-    // cost the credited cleanup funclets). Fresh
-    // non-EH idea: const scalar members, mem-init
-    // only (orig temp string freed inline after
-    // the base call, m_2c/m_28 stores, vptr store
-    // last, NO EH state -1 store; B18R6 plain
-    // mem-init + outlined virtual dtor was 153 --
-    // the 8-byte state -1 reset plus a byte. Const
-    // members are fully constructed by the
-    // mem-inits, so the reset after them is dead).
-    // B18R12: POD pair member + body assignments
-    // below (orig temp string freed inline after the
-    // base call, m_2c/m_28 stores, vptr store last,
-    // NO EH state -1 store; B18R11 base-body-visible
-    // const members was 153 vs orig 144 -- the
-    // 8-byte state -1 reset plus a byte. A trivially
-    // destructible pair subobject is not EH-tracked,
-    // so the reset after its stores is dead. Not the
-    // B18R9 second base).
-    struct CPair0049B060 {
-        int m_0;
-        int m_4;
-        // B18R14: pair ctor, mem-init below (orig
-        // temp string freed inline after the base
-        // call, m_2c/m_28 stores, vptr store last,
-        // NO EH state -1 store; B18R13 noinline
-        // derived ctor + POD pair body assignments
-        // was 153 vs orig 144 -- the 8-byte state
-        // -1 reset plus a byte. A mem-initialised
-        // pair subobject is fully constructed by
-        // the initializer, so the reset is dead.
-        // Not a second base, no throw()).
-        CPair0049B060(int a, int b)
-        {
-            m_4 = b;
-            m_0 = a;
-        }
-    } m_28;
-    CUnk0049B060(int a, int b);
-    // B18R3: virtual dtor declared (orig vptr store
-    // last, after m_2c/m_28, with no EH state -1 store
-    // after the temp-string free; without a virtual
-    // in the derived class obj kept the state -1
-    // store, 153 vs orig 144).
-    // B18R5: virtual dtor declared here, defined
-    // noinline after the ctor below (orig vptr store
-    // last after m_2c/m_28, temp string freed inline
-    // after the base call, no EH state -1 store;
-    // B18R4 inline empty virtual dtor and B18R3
-    // declared-only were both 153 vs orig 144 -- an
-    // outlined definition in this TU is the untried
-    // middle shape).
-    virtual ~CUnk0049B060();
-};
-
+// B19R1: CUnk0049B060 split to src/split19a.cpp.
 extern char g_sz004C0224[];
 extern char g_sz004BB9B4[];
 
@@ -1589,23 +1122,7 @@ __declspec(noinline) CUnk0049B000::CUnk0049B000(const CStrExc19 &s) : m_c(s)
 {
 }
 
-// B18R13: noinline on the derived ctor (orig temp
-// string freed inline after the base call, m_2c/m_28
-// stores, vptr store last, NO EH state -1 store;
-// B18R12 POD pair + body assignments was 153 vs
-// orig 144 -- the 8-byte state -1 reset plus a
-// byte. Base ctor and dtor here are noinline, the
-// derived ctor plain was the asymmetry; noinline
-// is the untried frame-shape lever, not EH-collapse).
-__declspec(noinline) CUnk0049B060::CUnk0049B060(int a, int b)
-    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)), m_28(a, b)
-{
-}
-
-__declspec(noinline) CUnk0049B060::~CUnk0049B060()
-{
-}
-
+// B19R1: derived ctor/dtor split to src/split19a.cpp.
 // 0x0046a0c0 (throw derived exception; orig calls base ctor
 // 0x0046a000 directly, then stores the derived vptr)
 struct CUnk0046A0C0 : CUnk0046A000 {
