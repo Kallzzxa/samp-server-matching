@@ -399,7 +399,7 @@ samp-server,0x00466d70,?SetPair@CUnk00466D70@@QAEXGHH@Z,src/smallfuncs4.cpp,
 samp-server,0x00488890,?SetPair@CUnk00488890@@QAEXGHH@Z,src/smallfuncs4.cpp,
 samp-server,0x004888c0,?SetPair@CUnk004888C0@@QAEXGHH@Z,src/smallfuncs4.cpp,
 samp-server,0x00469990,?Fill00469990@@YAXPAH00@Z,src/smallfuncs4.cpp,
-samp-server,0x0040ba20,?SetValue@CUnk0040BA20@@SI_JPAU1@H_JZZ,src/smallfuncs4.cpp,
+samp-server,0x0040ba20,?SetValue@CUnk0040BA20@@SA_JPAU1@H_JZZ,src/smallfuncs4.cpp,
 samp-server,0x0046fdc0,?SetName@CUnk0046FDC0@@QAEXGPBD@Z,src/smallfuncs4.cpp,
 samp-server,0x0048a950,?Check0048A950@@YA_NPAUCUnk0048A950@@@Z,src/smallfuncs4.cpp,
 samp-server,0x0048f870,?Get0048F870@@YAPAXF@Z,src/smallfuncs4.cpp,
@@ -1184,7 +1184,7 @@ samp-server,0x00465960,?Wrap@CUnk00465960@@QAEHH@Z,src/smallfuncs10.cpp,
 samp-server,0x004707e0,?Func004707E0@@YAHPAXPAH@Z,src/smallfuncs10.cpp,
 samp-server,0x004891e0,?Wrap@CUnk004891E0@@QAEHPAD@Z,src/smallfuncs10.cpp,
 samp-server,0x0049f0a0,?Wrap@CUnk0049F0A0@@QAEHPAD@Z,src/smallfuncs10.cpp,
-samp-server,0x0046fd00,?Func0046FD00@@YAPADPAXPAHHPAH@Z,src/smallfuncs10.cpp,
+samp-server,0x0046fd00,?Func0046FD00@@YAPADPAXPAHH1@Z,src/smallfuncs10.cpp,
 samp-server,0x004501a0,?Wrap@CUnk004501A0@@QAEXPAXI@Z,src/smallfuncs10.cpp,
 samp-server,0x004630c0,?Wrap@CUnk004630C0@@QAEHPAX@Z,src/smallfuncs10.cpp,
 samp-server,0x00477550,?Func00477550@@YAHPAXPAH@Z,src/smallfuncs10.cpp,
@@ -1639,8 +1639,8 @@ samp-server,0x00407d90,?Func00407D90@@YAXXZ,src/smallfuncs16.cpp,
 samp-server,0x00407da0,?Func00407DA0@@YAXXZ,src/smallfuncs16.cpp,
 samp-server,0x00408340,?Func00408340@@YAHN@Z,src/smallfuncs16.cpp,
 samp-server,0x00408b60,?Func00408B60@@YAHPADPAH@Z,src/smallfuncs16.cpp,
-samp-server,0x004092d0,?Func004092D0@@YAPAXPAD@Z,src/regr16.cpp,
-samp-server,0x00409340,?Func00409340@@YAPAXPAG@Z,src/regr16.cpp,
+samp-server,0x004092d0,?Func004092D0@@YAPAXQAD@Z,src/regr16.cpp,
+samp-server,0x00409340,?Func00409340@@YAPAXQAG@Z,src/regr16.cpp,
 samp-server,0x00409460,?Func00409460@@YAHPAUCUnk00409460@@PADH_J@Z,src/smallfuncs16.cpp,
 samp-server,0x00409510,?Func00409510@@YAHPAUCUnk00409510@@PADH_J@Z,src/smallfuncs16.cpp,
 samp-server,0x0040bde0,?Func0040BDE0@@YAEPAUCUnk0040BDE0@@PAIPAH@Z,src/smallfuncs16.cpp,
@@ -1761,7 +1761,7 @@ samp-server,0x0046a130,??0CUnk0046A000@@QAE@ABU0@@Z,src/smallfuncs19.cpp,
 samp-server,0x0046d4e0,?Func0046D4E0@@YAXPADHHHH@Z,src/smallfuncs19.cpp,
 samp-server,0x0046d600,?Func0046D600@@YAXPADHHHH@Z,src/smallfuncs19.cpp,
 samp-server,0x0046da90,?Wrap@CUnk0046DA90@@QAEXXZ,src/smallfuncs19.cpp,
-samp-server,0x00473f40,?Func00473F40@@YA?AUCRet00473F40@@PAUCObj00473F40@@Z,src/smallfuncs19.cpp,
+samp-server,0x00473f40,?Func00473F40@@YA?AUCRet00473F40@@PAUCObj00473F40@@@Z,src/smallfuncs19.cpp,
 samp-server,0x00475f70,?Func00475F70@@YAHHPAUCParams00475F70@@@Z,src/smallfuncs19.cpp,
 samp-server,0x00482ec0,?Wrap@CUnk00482EC0@@QAEXH@Z,src/smallfuncs19.cpp,
 samp-server,0x004910c0,?Func004910C0@@YGPAUCObj004910C0@@HHHHH@Z,src/smallfuncs19.cpp,/Ob1
@@ -2322,7 +2322,7 @@ samp-server,0x0040d690,_freeEphemeralFunction,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0040d6b0,_sqlite3VdbeProgramDelete,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0040d6f0,_sqlite3VdbeGetOp,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0040d720,_sqlite3VdbeUsesBtree,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d750,_releaseMemArray,src/sqlite/sqlite3.c,/Ob1
+samp-server,0x0040d750,?Wrap@CUnk0040D750@@QAEXPAUCVec0040D750@@0PAUCArg0040D750@@1@Z,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0040d7c0,_allocSpace,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0040d7f0,_sqlite3VdbeFrameRestore,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0040d840,_Cleanup,src/sqlite/sqlite3.c,/Ob1
@@ -3616,7 +3616,7 @@ samp-server,0x0049c1b0,?Wrap@CUnk0049C1B0@@QAEXPAI0000@Z,src/smallfuncs44.cpp,
 samp-server,0x0049c420,?Wrap@CUnk0049C420@@QAEXPAI0000@Z,src/smallfuncs44.cpp,
 samp-server,0x0049c6f0,?Wrap@CUnk0049C6F0@@QAEXPAI0000@Z,src/smallfuncs44.cpp,
 samp-server,0x0049c9f0,?Wrap@CUnk0049C9F044C@@QAEXPAI0000@Z,src/smallfuncs44.cpp,
-samp-server,0x0049cd80,?Wrap@CUnk0049CD8044C@@QAEEPADHPAEPAE@Z,src/smallfuncs44.cpp,
+samp-server,0x0049cd80,?Wrap@CUnk0049CD8044C@@QAEEPADHPAE1@Z,src/smallfuncs44.cpp,
 samp-server,0x0049d510,?Func0049D51044C@@YAXPAUCUnk0049D51044C@@@Z,src/smallfuncs44.cpp,
 samp-server,0x0049dd70,?Wrap0049DD70@CUnk0049DFC044C@@QAEXHPAUCBit44C@@@Z,src/smallfuncs44.cpp,
 samp-server,0x0049dfc0,?Wrap@CUnk0049DFC044C@@QAEXH@Z,src/smallfuncs44.cpp,
@@ -3633,7 +3633,7 @@ samp-server,0x004af66d,?Func004AF66D44D@@YAPADHHPBDPAHPADH@Z,src/smallfuncs44.cp
 samp-server,0x004afd16,?Func004AFD1644D@@YAHH@Z,src/smallfuncs44.cpp,/EHa
 samp-server,0x0045e610,?Send@CUnk0045E610@@QAEHPAUCBit45@@HPAE_JHHPAUCPlugins45@@@Z,src/smallfuncs45.cpp,
 samp-server,0x00411cd0,?Func00411CD0@@YAHQBDQAUCDate45@@@Z,src/smallfuncs45.cpp,/Ob1
-samp-server,0x004402e0,?Func004402E0@@YAXPAUCParse45@@PAUCTable45@@HHPAHHHH2@Z,src/smallfuncs45.cpp,/Ob1
+samp-server,0x004402e0,?Func004402E0@@YAXPAUCParse45@@PAUCTable45@@HHPAHHHHH2@Z,src/smallfuncs45.cpp,/Ob1
 samp-server,0x00460230,?Update@CUnk00460230@@QAEXHHGH_JPAUCPlugins46@@@Z,src/smallfuncs46.cpp,
 samp-server,0x0049cea0,?Func0049CEA0@@YAXPAUCPacket46@@@Z,src/smallfuncs46.cpp,
 samp-server,0x004868a0,?BroadcastSync@CUnk004868A0@@QAEXXZ,src/smallfuncs46.cpp,
