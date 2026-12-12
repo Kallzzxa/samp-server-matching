@@ -205,17 +205,23 @@ static int Func00404150(int ch, int *col)
     // fflush, pop ecx -- load/inc/store scheduled
     // around the two separate cleanups.  Postfix
     // (*col)++ batched both cleanups).
+    // Round 11: putchar result assigned back to ch per
+    // case (orig per case putchar / mov EAX,[ESI] /
+    // add ESP,4 / inc-or-dec EAX / push stream /
+    // mov [ESI],EAX / fflush / pop ECX -- separate
+    // cleanups; discarded result obj 90 vs orig 93,
+    // cleanups batched into add ESP,8).
     switch (ch) {
     case 8:
-        Helper0049F565(8);
+        ch = Helper0049F565(8);
         *(volatile int *)col -= 1;
         return Helper0049F334(g_004EBE38);
     case 13:
-        Helper0049F565(10);
+        ch = Helper0049F565(10);
         *(volatile int *)col += 1;
         return Helper0049F334(g_004EBE38);
     default:
-        Helper0049F565((signed char)ch);
+        ch = Helper0049F565((signed char)ch);
         *(volatile int *)col += 1;
         return Helper0049F334(g_004EBE38);
     }
@@ -260,7 +266,14 @@ int Func00404910(void *volatile amx, void *nodep)
     // is the push-ECX slot, stored after the strlen loop
     // and tested in EAX, never zeroed/reloaded; volatile
     // len = 0 with the R9 ret local obj 233 vs orig 231).
+    // Round 11: plain len, volatile accesses only (orig
+    // len slot zeroed mov [ESP+0x1c],0 inside the first
+    // call setup, mov [len slot],EAX after the strlen
+    // loop, jnz on EAX with no len reload; plain len
+    // obj 211 vs orig 231, loop folded to a name[0]
+    // test, volatile len = 0 obj 233).
     int len;
+    *(volatile int *)&len = 0;
     // Round 7: cell lives in the nodep parameter slot
     // (orig lea EAX,[ESP+0x1c] &cell in the dead nodep
     // slot, mov EDI,[ESP+0x28] cell reload after each
@@ -309,7 +322,7 @@ int Func00404910(void *volatile amx, void *nodep)
         do {
             p++;
         } while (p[-1]);
-        len = (int)(p - (name + 1));
+        *(volatile int *)&len = (int)(p - (name + 1));
         if (len == 0) {
             Helper0049F666(name);
             Helper00403100(amx, node->m_10, (int **)&cell);
@@ -412,7 +425,12 @@ int Func00404DF0(void *amx, void *nodep)
 nobuf:
     buf = 0;
 tail:
-    return Dummy00404BE0(buf, port, cell, node->m_8 << 2) > 0;
+    // Round 11: node reloaded from nodep at the tail
+    // (orig mov EDX,[EBP+0xc] / mov EAX,[EDX+8] /
+    // shl EAX,2 after EDI is reused for size/colon;
+    // node local obj 212 vs orig 216).
+    return Dummy00404BE0(buf, port, cell,
+                         ((CParams29 *)nodep)->m_8 << 2) > 0;
 }
 
 

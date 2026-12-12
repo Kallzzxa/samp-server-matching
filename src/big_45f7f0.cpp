@@ -282,16 +282,36 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     // (acksLimit dead there) and extracted inside the
     // ordering-heap block (pluginTime dead there).
     // Expected: frame 0x15c -> 0x154, size ~2611-2613.
-    int messageHoleLimit = Func00491DE0();
-    int messagesLimit = Func00491DF0();
     // B18: R9 anonymous unions (acksLimit/packet and
     // pluginTime/extracted, forcing orig slot sharings
     // [esp+0x14]/[esp+0x30]) FALSIFIED by CI: obj 2611 ->
     // 2627 vs orig 2613. Reverted to plain locals (R8 form);
     // expected back to ~2611, frame 0x15c vs orig 0x154
     // remains the wall (bs/ackRanges slots +8).
-    int acksLimit = Func00491E00();
-    int timeMs = Func0044E910();
+    // Round 11 fresh +2 lever (R10 int channel reverted
+    // below, back to 2611 vs orig 2613; pluginTime plain
+    // kept): scalar declaration order only. Orig slots
+    // are messagesLimit [esp+0x38], timeMs [0x34],
+    // messageHoleLimit [0x2c], acksLimit [0x14] (stores
+    // 0x45f83f/0x45f848/0x45f851/0x45f85c in call order
+    // hole/messages/acks/timeMs), i.e. descending slot
+    // order messages/timeMs/hole/acks if slots descend
+    // by declaration. The four scalars are now declared
+    // uninitialised in that order and assigned in the
+    // orig call order, so call/store sequence is
+    // unchanged; bs/ackRanges declaration, construction
+    // and EH scope are untouched (no frame-collapse EH
+    // change). Predicted 2611 -> ~2613 via slot/pad
+    // reshuffle toward the orig layout; risk inert like
+    // decl reorders elsewhere, watch frame 0x15c/0x154.
+    int messagesLimit;
+    int timeMs;
+    int messageHoleLimit;
+    int acksLimit;
+    messageHoleLimit = Func00491DE0();
+    messagesLimit = Func00491DF0();
+    acksLimit = Func00491E00();
+    timeMs = Func0044E910();
 
     Method0045B2D0();
 
@@ -564,18 +584,15 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 InsertOrderedPacket(packet);
                 goto nextPacket;
             }
-            // Round 10 fresh lever: int channel. Orig
-            // keeps channel in bl with a byte slot store
-            // (mov [esp+0x40],bl at 0x45ff7e, reload
-            // ecx for GetOrderingHeap, movzx eax,bl for
-            // the m_254 index); the unsigned char local
-            // lets VC reuse al/bl with no widening.
-            // Int channel forces a movzx load + dword
-            // slot store + dword index, predicted
-            // 2611 -> ~2613 (+2). GetOrderingHeap arg
-            // narrows back to unsigned char, no symbol
-            // change.
-            int channel = packet->m_10;
+            // Round 11: R10 int channel REVERTED (obj
+            // 2587 vs orig 2613, -24 from 2611 -- the
+            // dword channel cascaded register allocation
+            // instead of adding the predicted +2):
+            // unsigned char channel restored exactly as
+            // the 2611 shape. Fresh +2 lever is the
+            // scalar declaration order at the top;
+            // pluginTime plain local kept.
+            unsigned char channel = packet->m_10;
             m_3bc++;
             m_c.Push(&packet);
             m_254[channel]++;

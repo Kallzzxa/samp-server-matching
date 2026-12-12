@@ -758,21 +758,24 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
         case OP_ALIGN_ALT:
             operand = *cip++;
             if ((ucell)operand < sizeof(cell))
-                /* Batch 18 round 9 (obj 5184 vs orig 5176, +8):
-                 * the last RMW permutation.  Measured against
-                 * the alias-x4 form (5168): SIGN_ALT volatile
-                 * +0, DEC_ALT volatile +16, INC_ALT volatile
-                 * +16 (round 8, current obj), orig 5176 sits
-                 * +8 in the middle.  INC_ALT returns to the
-                 * alias form below and the single volatile
-                 * RMW moves here: ALIGN_ALT volatile alone
-                 * is the one permutation never measured.
-                 * Orig is xor slot,edx at 0x40217f; volatile
-                 * load/xor/store vs the alias folded xor is
-                 * the unmeasured cost -- +8 lands exactly
-                 * 5176, +0/+16 means the -8/+8 lives
-                 * elsewhere (SIGN+ALIGN volatile pair next). */
-                alt ^= sizeof(cell) - operand;
+                /* Batch 18 round 11 (obj 5184 vs orig 5176,
+                 * +8): round-10 SIGN+ALIGN volatile pair
+                 * stayed 5184, so that pair's costs are
+                 * additive (+0 +16).  ALIGN_ALT returns to
+                 * the alias form here and the volatile RMW
+                 * moves to INC_ALT below, making the pair
+                 * SIGN+INC volatile -- the next unmeasured
+                 * combination (singles: SIGN +0, INC +16;
+                 * alias-x4 5168, orig +8 in the middle).
+                 * INC_ALT is a bare inc with no operand/cip
+                 * traffic, unlike ALIGN_ALT, so its cascade
+                 * interaction with the SIGN_ALT load/xor-or
+                 * phase need not match ALIGN's; a -8
+                 * interaction lands exactly 5176.  If obj
+                 * stays 5184, every SIGN pair is additive
+                 * and SIGN+DEC / INC+DEC pairs or a non-RMW
+                 * +8 lever remain. */
+                *(cell *)&alt ^= sizeof(cell) - operand;
             break;
         case OP_LCTRL:
             operand = *cip++;
@@ -1150,10 +1153,10 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
                  * two RMW cases load/xor-or/store the alt
                  * slot), the pair can land at 5176 where
                  * every single-RMW form sits at 5168 or
-                 * 5184.  ALIGN_ALT stays volatile above;
-                 * INC/DEC stay alias.  If obj stays 5184,
-                 * costs are additive and the -8 must come
-                 * from a non-RMW lever. */
+                 * 5184.  (Round 11: pair stayed 5184,
+                 * costs additive; ALIGN_ALT reverted to
+                 * alias and INC_ALT is volatile instead,
+                 * the SIGN+INC pair.) */
                 alt |= ~0xff;
             break;
         case OP_EQ:
@@ -1201,10 +1204,11 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             pri = (alt == operand);
             break;
         case OP_INC_ALT:
-            /* Round 9: alias restored (see ALIGN_ALT);
-             * INC_ALT volatile measured +16 in round 8
-             * (5184), same as DEC_ALT volatile. */
-            (*(cell *)&alt)++;
+            /* Batch 18 round 11: INC_ALT volatile again,
+             * now paired with SIGN_ALT volatile (see
+             * ALIGN_ALT note); alone it measured +16 in
+             * round 8 (5184).  DEC_ALT stays alias. */
+            alt++;
             break;
         case OP_INC:
             (*(cell *)(data + *cip++))++;

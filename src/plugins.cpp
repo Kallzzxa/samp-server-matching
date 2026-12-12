@@ -355,14 +355,20 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
             pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
         } else {
-            pPluginData->AmxLoad = NULL;
-            pPluginData->AmxUnload = NULL;
+            // B18R11: clear via the forceinline helpers
+            // above under w-off + upstream shape (plain
+            // NULL stores R8/R10 still ebx=0, 345/360;
+            // helpers alone pre-w-off also kept ebx).
+            // Helper-body stores are not a reusable zero
+            // live range, so orig imm NULL stores / test
+            // compares with no ebx push should emit.
+            ClearAmxCallbacks(pPluginData);
         }
 
         if (pPluginData->dwSupportFlags & SUPPORTS_PROCESS_TICK) {
             pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
         } else {
-            pPluginData->ProcessTick = NULL;
+            ClearProcessTick(pPluginData);
         }
 
         if (pPluginData->Load(m_pPluginData)) {

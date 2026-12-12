@@ -487,19 +487,6 @@ struct CBig8Ctor24 {
     }
 };
 
-// R10: static dummy callee taking (end, zero): right-to-
-// left argument evaluation materializes xor ecx,ecx for
-// the zero then lea edi,&tmp[N] for the end, the dead
-// residue in orig 0x00452b50/0x00453390 (end local +
-// named zero + __assume folded, obj 130/146 vs orig
-// 139/155).  __assume keeps both parameters live.
-static __forceinline void DummyEnd24(unsigned int *end,
-                                     unsigned int zero)
-{
-    __assume(zero == 0);
-    __assume(end != 0);
-}
-
 // 0x00452b50 (out[16] = a[16] * b[16])
 void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 {
@@ -557,8 +544,17 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
     // end materialization in EDI without a store.
     unsigned int tmp[16];
     memcpy(tmp, a, sizeof(tmp));
-    DummyEnd24(tmp + 16, 0);
-    memset(out, 0, sizeof(tmp));
+    // R11: zero out through a pointer loop bounded by
+    // the tmp end (orig rep movsd / xor ecx,ecx /
+    // xor eax,eax / lea edi,&tmp[16] dead end / mov
+    // edi,out / mov ecx,0x10 / rep stosd / lea
+    // ecx,[ecx] pad; DummyEnd24 dummy folded, obj 130
+    // vs orig 139).  The loop counter zero and the
+    // tmp-end bound are the two dead materializations;
+    // idiom recognition should still emit rep stosd.
+    for (unsigned int *p = tmp; p < tmp + 16; p++) {
+        out[p - tmp] = 0;
+    }
     BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
 }
 
@@ -602,8 +598,20 @@ void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
     // folded the end, obj 146 vs orig 155).
     unsigned int tmp[8];
     memcpy(tmp, a, sizeof(tmp));
-    DummyEnd24(tmp + 8, 0);
-    memset(out, 0, sizeof(tmp));
+    // R11: zero out through a pointer loop bounded by
+    // an explicit tmp-end local with a != test (orig
+    // xor eax,eax / rep movsd / xor ecx,ecx / unrolled
+    // out stores / lea edi,&tmp[8] sunk between stores
+    // 6 and 7 / lea ecx,[ecx] pad; DummyEnd24 dummy
+    // folded, obj 146 vs orig 155).  Counter zero and
+    // end bound are the dead materializations; the
+    // stores should still unroll through ECX=out.
+    {
+        unsigned int *end = tmp + 8;
+        for (unsigned int *p = tmp; p != end; p++) {
+            out[p - tmp] = 0;
+        }
+    }
     BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
 }
 
@@ -694,6 +702,14 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // the argument pushes; brace-init pair alone obj
     // 142 vs orig 147).  Volatile keeps the store the
     // optimizer would otherwise prove redundant.
+    // R11: the volatile duplicate written twice (orig
+    // x[0] stored early through EAX, then re-stored
+    // through ECX between the argument pushes; a
+    // single volatile store merged with the brace-init
+    // x[0] store, obj 142 vs orig 147).  Two volatile
+    // stores cannot merge with each other or with the
+    // initializer store, forcing the duplicate.
+    *(volatile unsigned int *)x = 0;
     *(volatile unsigned int *)x = 0;
     Helper004528C0(x, y, r);
     *(CBig4_24 *)out = *(CBig4_24 *)r;
@@ -843,6 +859,20 @@ struct CUnk0045B500 {
     {
         return m_4 <= m_8 ? m_8 - m_4 : m_8 - m_4 + m_c;
     }
+    // R11: third per-site clone for the tail size
+    // (orig tail branchy sub/sub+add with the cap
+    // added from memory, add eax,[esi+0xc], while the
+    // copy loop loads the cap into EDX and the grow
+    // loop keeps it in EDI; grow-ternary + copy/tail
+    // sharing Size obj 189 vs orig 173).  A separate
+    // tail expansion may drop the cap register home.
+    __forceinline unsigned int SizeTail()
+    {
+        if (m_4 <= m_8) {
+            return m_8 - m_4;
+        }
+        return m_8 - m_4 + m_c;
+    }
     void Wrap();
 };
 
@@ -883,7 +913,7 @@ void CUnk0045B500::Wrap()
         for (i = 0; i < Size(); i++) {
             buf[i] = m_0[(m_4 + i) % m_c];
         }
-        m_8 = Size();
+        m_8 = SizeTail();
         m_c = newcap;
         m_4 = 0;
         Helper004A1368(m_0);
@@ -924,7 +954,16 @@ void CUnk0045B670::Wrap(void *&val)
 {
     if (!m_0) {
         m_4 = (CNode0045B670 *)Helper004A12F1(0xc);
-        m_4->m_0 = val;
+        // R11: value through an explicit local in the
+        // first branch too, mirroring the else branch
+        // (orig mov ecx,[esp+0xc] / mov [esi+4],eax /
+        // mov edx,[ecx] / mov [eax],edx, link stores
+        // reloading m_4; flattened second branch +
+        // reference val same size 189, byte mismatch).
+        {
+            void *value = val;
+            m_4->m_0 = value;
+        }
         m_4->m_8 = m_4;
         m_4->m_4 = m_4;
         m_0 = 1;
@@ -1201,7 +1240,13 @@ int Func004708E0(void *amx, int *params)
     // R5: name declared before id, assigned after the
     // virtual call (orig push edi at the call, name in
     // EDI; name declared at assignment obj 163/166).
-    char *name;
+    // R11: register name (orig push edi at the virtual
+    // call, name in EDI from the GetName lea / xor edi,
+    // edi bound fail, push edi for Method004940E0;
+    // plain name + member GetName + ip local obj 163
+    // vs orig 166).  The hint may claim the EDI home
+    // and its push placement.
+    register char *name;
     CId24 id;
     g_004FC438->m_40->Method004708E0(&id, params[1]);
     // R7: name computed manually in the caller (orig

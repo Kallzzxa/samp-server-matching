@@ -330,7 +330,16 @@ struct CSub00490A40 {
     // setup in the body) cannot hoist above m_18/m_14,
     // while the m_buf[0] body store may still sink
     // past them as in orig.
-    CSub00490A40(void *p, int a, int b) : m_18(15)
+    // B18R11: sub-ctor parameter order (b, p, a)
+    // (volatile m_buf R10 same size, diff; variadic
+    // Assign, mem-init m_18, store-order forms all
+    // same size). Orig push -1 first, then m_4 store
+    // / lea edi / m_0,m_8 stores / push 0 / m_18=15 /
+    // m_14=0 / push ebp / mov ecx,edi / m_buf[0]=0:
+    // declaring the -1 argument first may evaluate
+    // the outer mem-init pushes in that order and
+    // keep ebp=arg for the last push.
+    CSub00490A40(int b, void *p, int a) : m_18(15)
     {
         // B18R2: volatile swapped to m_18 only, m_14
         // plain literal 0. Both-volatile and m_14-only
@@ -385,7 +394,7 @@ struct CUnk00490A40 {
 
 CUnk00490A40::CUnk00490A40(int a, int b, int c, CArg00490A40 *arg,
                            int unused)
-    : m_0(a), m_4(b), m_8(c), m_c(arg, 0, -1)
+    : m_0(a), m_4(b), m_8(c), m_c(-1, arg, 0)
 {
     m_b2c = (unsigned char)unused;
     m_b2d = 0;
@@ -1040,8 +1049,17 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     // esi (discarded), and next=*pp reloads in the body
     // reusing eax for the advance mov ecx,eax.
     CNode00407D30 *volatile *pp = &p->m_c;
+    // B18R11: next declared before the loop, assigned
+    // inside (pp+next-inside R10 same size, diff;
+    // volatile-ref Next, goto/next, pp/for/while
+    // forms 59-63). Orig mov eax,[eax] / cmp eax,edx
+    // / mov ecx,eax / mov esi,[ecx+c] prefetch test /
+    // lea eax,[ecx+c] / jnz: a next whose lifetime
+    // spans the loop may keep the body reload in eax
+    // and the bottom prefetch in esi.
+    CNode00407D30 *next;
     while (*pp) {
-        CNode00407D30 *next = *pp;
+        next = *pp;
         if (next == node) {
             break;
         }
@@ -1186,7 +1204,15 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
             // esi,eax / store / pop esi): a v local live
             // only in this loop body claims shrink-wrapped
             // esi, freeing ecx for arr.
-            int v = 11 - i;
+            // B18R11: register v (named v R10 obj 77
+            // vs orig 71; register arr/i pre-v also
+            // 77). Orig ecx=arr / edx=p / eax=i, esi
+            // pushed only inside the second loop for
+            // mov esi,11 / sub esi,eax: register on
+            // the short-lived v may claim shrink-
+            // wrapped esi for v, freeing ecx for arr
+            // instead of a callee-saved arr.
+            register int v = 11 - i;
             arr[i] = v;
         } while (--i >= 1);
     }
@@ -1892,8 +1918,17 @@ void CUnk0046A580::PushBack(const int &value)
     // reserves eax, begin keeps esi (push/pop), and the
     // reference value loads into edx in each arm.
     int *end = m_8;
-    if ((unsigned int)(!begin ? 0 : end - begin) <
-        (unsigned int)(begin ? m_c - begin : 0)) {
+    // B18R11: named size/cap locals materialised
+    // before the branch (begin+end+inline ternaries
+    // R10 obj 68 vs orig 77: the condition collapsed
+    // to end<m_c). Orig esi=begin / xor edx or edx=
+    // m_8-esi sar2 / test esi / jz slow / eax=m_c-esi
+    // sar2 / cmp edx,eax / jnc slow: both diffs are
+    // computed values in edx/eax, as named locals
+    // evaluated before the test should force.
+    int size = !begin ? 0 : end - begin;
+    int cap = begin ? m_c - begin : 0;
+    if ((unsigned int)size < (unsigned int)cap) {
         *end = value;
         m_8 = end + 1;
     } else {

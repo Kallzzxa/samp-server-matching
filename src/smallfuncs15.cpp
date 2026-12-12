@@ -410,7 +410,13 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
     // edi=rem loaded at the clamp after the count,
     // *edi tested/decremented in the pad loop).
     // Symbol stays RAPADRAH (volatile pointers).
-    char *p = *o;
+    // B18R11: register p, r kept, plain s below (orig
+    // ebx=out / ecx=p / esi=s / edi=rem / ebp=copy
+    // counter; B18R10 register s alias shrank to 121
+    // vs orig 126, B18R9 plain form was same size --
+    // register p alone, with r kept, was never tried:
+    // B18R6 combined it with dropping r, 144).
+    register char *p = *o;
     int *r;
     int n = 0;
     // B18R10: register s alias used throughout (orig
@@ -418,8 +424,7 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
     // counter, width reloaded from its slot; B18R9
     // width-in-place was same size 126, byte diffs --
     // s itself is the unseated claimant).
-    register const int *sp = s;
-    if (!sp) {
+    if (!s) {
         return;
     }
     if (width >= 0) {
@@ -431,14 +436,14 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
         // while-&& + volatile rem was 128 vs orig 126).
         if (width > 0) {
             do {
-                if (!sp[n]) {
+                if (!s[n]) {
                     break;
                 }
                 n++;
             } while (n < width);
         }
     } else {
-        while (sp[n++]) {
+        while (s[n++]) {
         }
         n--;
     }
@@ -463,7 +468,7 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
     if (n != 0) {
         int i = n;
         do {
-            *p++ = (char)*sp++;
+            *p++ = (char)*s++;
         } while (--i != 0);
     }
     // B18R2: pad loop as while-&& (orig test pad,jle /
@@ -734,7 +739,14 @@ int Func004715D0(void *amx, int *params)
     // vs orig 121 -- id was freed/reloaded and e
     // took a caller-saved seat).
     register unsigned short id = (unsigned short)p[1];
-    CPool004715D0::CObj004715D0 *obj;
+    // B18R11: register obj claimant + plain float z
+    // below (orig eax=pool / ecx=id / edx=params live
+    // at the m_2014 load, dying e in esi push/pop,
+    // then ecx=obj; B18R10 int z was 110 vs orig 121,
+    // plain z B18R8 119 -- exactly the push/pop esi
+    // pair short. Register obj is the fourth live
+    // claimant forcing e into esi).
+    register CPool004715D0::CObj004715D0 *obj;
     // B18: checks inside inline Get (obj 123 vs orig
     // 121). Orig loads id into cx before the pool test,
     // cmp cx,2000 / movzx, push esi / mov esi,e / test /
@@ -764,8 +776,8 @@ int Func004715D0(void *amx, int *params)
         // plain drops the homing store. An int local
         // homes to the params slot without the
         // float reload).
-        int z = p[4];
-        rr = obj->Wrap(x, y, *(float *)&z);
+        float z = *(float *)&p[4];
+        rr = obj->Wrap(x, y, z);
     }
     return *(int *)&rr;
 }
@@ -978,9 +990,20 @@ struct CIter004827F0 {
     // 104 -- the return copies still elide/merge.
     // A volatile member forces both homing stores
     // and the lea/load tail copies).
-    CNode004827F0 *volatile m_node;
+    // B18R11: plain member again, volatile p/e locals
+    // in Wrap below (orig p homed in the key slot, e
+    // in the push-ecx slot, lea+load copy to *retptr
+    // in both tails; B18R10 volatile member was 118
+    // vs orig 104, plain member B18R9 94 -- volatile
+    // on the two return locals only should force the
+    // homing stores without the member reloads).
+    CNode004827F0 *m_node;
     CIter004827F0(CNode004827F0 *node) { m_node = node; }
     CIter004827F0(const CIter004827F0 &o) { m_node = o.m_node; }
+    CIter004827F0(const volatile CIter004827F0 &o)
+    {
+        m_node = o.m_node;
+    }
     // R9: user-defined (empty) dtor blocks return-copy elision
     // (orig push ecx slot, p homed in the key slot, e in the
     // ecx slot, lea+load copy to *retptr in both return blocks;
@@ -1044,7 +1067,7 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
         }
         nil = x->m_nil;
     }
-    CIter004827F0 p(y);
+    volatile CIter004827F0 p(y);
     // B18R3: inverted-condition if/return (B18R2 ternary
     // return, obj 113 vs orig 104). Orig je/jc to the
     // end block (e in the push-ecx slot) with the p copy
@@ -1063,7 +1086,7 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
     // eax,[esp+0xc] / load / copy to *retptr, mirroring
     // the p block; B18R3 return-temporary was elided
     // into *retptr, 81 vs orig 104).
-    CIter004827F0 e(self->m_4);
+    volatile CIter004827F0 e(self->m_4);
     return Ret004827F0(e);
 }
 

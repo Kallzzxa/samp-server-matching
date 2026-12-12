@@ -86,14 +86,15 @@ static __forceinline double ElapsedDelta(double cur_sec,
 }
 
 // 0x00492160
-// B18R10: optimize("p",on) scoped to GetElapsedTime only
-// (helper/comma/register/static-init forms all merged the
-// x87 tails, 264/272; manual guard R8 266).  Float-
-// consistency mode changes x87 stack scheduling/spilling,
-// which should stop the cross-jump that merges the
-// fld st(1)/fsubrp/fxch/fstp prev_time tail duplicated
-// on orig init/steady paths.
-#pragma optimize("p", on)
+// B18R11: REVERT R10 optimize("p",on) (regressed
+// 264 -> 293/272) back to the 264 form, fresh lever
+// optimize("s",off) scoped to GetElapsedTime only
+// (helper/comma/register/static-init forms all merged
+// the x87 tails, 264/272; manual guard R8 266).
+// Cross-jumping the fld st(1)/fsubrp/fxch/fstp
+// prev_time tail is a size optimization; favor-speed
+// should keep orig's duplicated init/steady tails.
+#pragma optimize("s", off)
 double GetElapsedTime()
 {
     static BOOL perf_init = FALSE;

@@ -296,7 +296,7 @@ extern void __stdcall Helper0040A180(void *a, int b, int *out);
 // this (b->m_a4) in ebx, a also in ecx
 static void Helper0040A180B(void *sub, void *pgno, int create,
                             void **pp); // ebx=sub, rest stack
-static void Helper0040A180C(void *sub, ...); // ebx=sub, variadic tail
+static void Helper0040A180C(void *sub, void *pgno, ...); // ebx=sub, pgno stack
 
 // B18R10: dummy definition moved BEFORE its caller
 // (B18R9 variadic clone defined after: obj 35 vs orig
@@ -309,11 +309,26 @@ static void Helper0040A180C(void *sub, ...); // ebx=sub, variadic tail
 // the sole named argument, dereferenced first and live
 // across both inner calls so it seats in ebx; the tail
 // (pgno/create/pp) is never named, hence stack-pushed.
-static __declspec(noinline) void Helper0040A180C(void *sub, ...)
+static __declspec(noinline) void Helper0040A180C(void *sub, void *pgno,
+                                                  ...)
 {
+    // B18R11: pgno named and address-taken in the dummy,
+    // create/pp left as the variadic tail (B18R10 dummy
+    // moved before caller inert: obj 35 vs orig 31, a
+    // cached in a second callee-saved register). With a
+    // pure variadic tail the static convention can seat
+    // pgno in a register, forcing ecx=a to move into the
+    // cache for both the seed and the pgno push; a named
+    // address-taken pgno must be stack-passed, so orig
+    // push ecx (seed) / push ebx / mov ebx,[edx+0xa4] /
+    // lea eax,[esp+4] / push eax / push 0 / push ecx
+    // should emit with a never leaving ecx. Dummy is
+    // sole-caller (0x0040b480); mangling unchanged.
+    void **ppgno = &pgno;
     if (!((void **)sub)[0x28 / 4])
         ((void **)sub)[0x28 / 4] = Helper004047D0();
-    Helper00407E90(sub);
+    if (*ppgno)
+        Helper00407E90(sub);
 }
 
 struct CUnk0040B480 {
@@ -477,8 +492,18 @@ int __fastcall Func0040B8C0(void *a, CUnk0040B8C0 *b)
     // is now tailored by this call site alone (same
     // size, bytes differ at B18R8) -- sub should seat
     // in ebx without the second caller's pull.
-    int local[1] = {(int)a};
+    // B18R11: sub declared before the local, in the
+    // dummy-definition-before-caller context (B18R10
+    // dummy move inert: same size, bytes differ; sub-
+    // first was last tried at B18R7, before the dummy
+    // moved and before it became sole-caller). Orig
+    // push ecx / push ebx / mov ebx,[edx+0xa4] / lea
+    // eax,[esp+4]: the ebx load is seated ahead of the
+    // slot address computation, which sub-first
+    // declaration order should restore now that the
+    // dummy body fixes ebx=sub from the definition side.
     register void *sub = b->m_a4;
+    int local[1] = {(int)a};
     // B18R7: zeroing folded into the pgno argument
     // (B18R6 dummy mirror: same size, bytes differ).
     // Orig stores the zero after all argument pushes
@@ -682,8 +707,17 @@ void Func00408010(void *a)
     __int64 v;
     if (!fn)
         return;
-    register void *saved = g_004ED544;
+    // B18R11: saved assigned after the Helper00407390
+    // call (B18R10 __int64 fn: same size, bytes differ;
+    // saved-before-call dates from B18R8's int-arg fn /
+    // reference-a context). Orig xor eax / call / mov
+    // edi,[0x004ed544] / cdq / mov ebx,eax: the saved
+    // load sits between the call and the cdq pair, so
+    // assigning it there in the __int64-fn context
+    // should seat edi=saved without disturbing ebx/ebp.
+    register void *saved;
     v = Helper00407390(0);
+    saved = g_004ED544;
     // B18R9: named lo/hi locals extracted from the
     // __int64 right after the call (B18R8 saved-before-
     // call: obj 99 vs orig 95). The fused (int)v /
@@ -775,9 +809,15 @@ static int Func00404A00(short dummy, COut00404A00 *out,
     // ebp=result; a volatile member must live in its
     // stack slot, so push ecx materialises as the
     // seed and the read-back is the volatile load.
-    struct CPrev00404A00 {
-        void *volatile m_0;
-    } prev = {(void *)out};
+    // B18R11: prev as a 1-element array seeded with out
+    // (B18R10 volatile struct member: obj 106 vs orig
+    // 102; plain struct prev was 96). The array slot is
+    // allocated by pushing its seed, exactly orig push
+    // ecx homes out and mov ecx,[esp+0x10] reads it back
+    // for Helper004044B0, with pop ecx last; the volatile
+    // member double-homed it (+4) and the plain struct
+    // merged into a register (-6). Mangling unchanged.
+    void *prev[1] = {(void *)out};
     register void *amxOld = amx;
     // B18R9: register hints on BOTH str and result
     // (B18R8 plain out + struct prev: obj 96 vs orig
@@ -800,7 +840,7 @@ static int Func00404A00(short dummy, COut00404A00 *out,
                           bOld->m_c, &b);
     if (node) {
         result = (int)((CUnk00404A00 *)node)->m_c;
-        Helper004044B0(node, prev.m_0, cell);
+        Helper004044B0(node, prev[0], cell);
     }
     Helper0049F666(str);
     return result;
@@ -963,7 +1003,16 @@ char *Func004056E0(void *amx, CUnk004056E0 &bRef)
     // struct len has its own push-ecx slot, so the
     // pamx address-take only costs the extra byte.
     // Mangling unchanged.
-    void *amxOld = amx;
+    // B18R11: amxOld as a reference alias to the amx
+    // parameter slot (B18R10 pamx dropped: obj 137 vs
+    // orig 143; B18R9 pamx indirection: 144). The alias
+    // reserves the amx slot so struct len keeps its own
+    // push-ecx slot at [ebp-4] with the lea esp,[ebp-0xc]
+    // epilogues (+6 over B18R10), but reading through it
+    // is the plain mov edx,[ebp+8] load, without the
+    // pamx dereference byte that overshot at 144.
+    // Mangling unchanged.
+    void *&amxOld = amx;
     register CUnk004056E0 *bOld = &bRef;
     CUnk004056E0 *b = bOld;
     Helper00403100(amxOld, bOld->m_8, (int *)&b);
@@ -1056,7 +1105,19 @@ int Func00409D30(void *dummy, unsigned int len, char *buf)
         // assignments were only tried pre-dst (R3, obj
         // 151, no mov ecx,ebx). Through the named dst
         // each pair should expand with the ecx temp.
-        memcpy(dst, &local, 16);
+        // B18R11: head copy as two __int64 assignments
+        // through dst (B18R10 register dst + memcpy-16:
+        // same size, bytes differ; struct assignment
+        // B18R8 and 8-byte pair assignments B18R9 also
+        // same-size/differ or 151). Orig loads edx/eax,
+        // mov ecx,ebx dest temp, then interleaves the
+        // remaining loads with stores through [ecx]/
+        // [ecx+4]/[ecx+8]/[ecx+0xc] -- a pair of 8-byte
+        // values through the named dst should expand
+        // with that ecx temp and interleave, where the
+        // memcpy-16 expansion stores through ebx.
+        *(__int64 *)dst = *(__int64 *)&local;
+        *((__int64 *)dst + 1) = *((__int64 *)&local + 1);
         n = 0x10;
     }
     if (len - n >= 4) {
@@ -1281,7 +1342,15 @@ int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2,
         // form tests the memory byte. A named char
         // local seats the dl load, flag then in esi.
         unsigned char c2d = aa->m_2d;
-        int flag = !c2d;
+        // B18R11: register flag (B18R10 register a38
+        // inert: same size, bytes differ). Orig computes
+        // the flag in ecx (xor ecx,ecx / test dl,dl /
+        // setz cl) then mov esi,ecx, flag live in esi
+        // across both Helper0040BAA0 calls (push esi
+        // twice); the plain flag can seat in a caller-
+        // saved register and recompute/reload. The hint
+        // should seat esi=flag via the ecx temp.
+        register int flag = !c2d;
         Helper0040BAA0(bOld, a38, 8, flag, a38);
         Helper0040BAA0(c, a38, (int)aa->m_18, flag, a38);
         if (a38[0] != (int)Helper00408F80(&bOld->m_8[2]))

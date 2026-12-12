@@ -443,6 +443,28 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
          * materializes like packetloss did and elapsed-
          * only (R9) returns; ndiff still ~74 = hoisting
          * fully canonicalized, permuter wall. */
+        /* Batch 18 round 11 (obj 2341 = orig, first diff
+         * +0x2d8 orig mov ebx,[esi+0xe0] vs obj slot
+         * store): round-10 instKbits+elapsedSeconds
+         * hoist pair was inert (same size, cluster
+         * unchanged).  Fresh hoist class: a non-FP
+         * staging argument.  The first sprintf argument,
+         * (actualBitsSent + 7) >> 3, is hoisted into a
+         * named u64 local declared BEFORE the FP pair,
+         * so its c0/c4 load/add/shrd tree enters the
+         * forest ahead of the received conversion --
+         * every prior hoist was an FP tree (packetloss
+         * materialized +23, inst/elapsed sink inert),
+         * while the +0x2d8/+0x310 clusters are integer
+         * staging copies interleaved with the e0 load.
+         * The local is used once, in the call, so it
+         * should sink to the argument slot like the FP
+         * locals did and size stays 2341; if it
+         * materializes an 8-byte store/load pair, size
+         * grows and the inline form returns.  ndiff
+         * still ~74 = integer hoisting canonicalized
+         * too, permuter wall. */
+        unsigned __int64 bytesSent = (s->actualBitsSent + 7) >> 3;
         double elapsedSeconds = (double)elapsedTime;
         double instKbits = s->bitsPerSecondOverLastSecond * 0.001;
         double kbitsPerSecondReceived =
@@ -487,7 +509,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             "Elapsed time (sec):\t\t\t%.1f\n"
             "KBits per second sent:\t\t\t%.1f\n"
             "KBits per second received:\t\t%.1f\n",
-            (s->actualBitsSent + 7) >> 3,
+            bytesSent,
             s->messageSendBuffer[0], s->messageSendBuffer[1],
             s->messageSendBuffer[2], s->messageSendBuffer[3],
             s->messagesSent[0], s->messagesSent[1],

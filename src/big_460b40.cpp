@@ -88,7 +88,24 @@
  * chain), while blk-first puts its subtree at the
  * head of the add forest.  Same instruction multiset,
  * size should stay 7195; ndiff still 163 = add order
- * canonicalized too. */
+ * canonicalized too.
+ * Batch-18 round 11 (obj 7195 = orig, first diff
+ * +0x7b2): round-10 blk-last-operand was inert (same
+ * size, cluster unchanged), so add operand order is
+ * canonicalized like xor order/topology.  Fresh
+ * perturbation: blk absorbs the const+ROL(v,5) add
+ * (blk += const + ROL(v,5); z += blk) instead of z
+ * consuming all three.  Orig's lea chain folds
+ * z+f+const and adds the BLK slot value late; here
+ * the const32 lea attaches to the blk tree and z's
+ * consumer becomes a plain add, changing which tree
+ * carries the lea and the blk slot's live range --
+ * a statement/consumer-shape change, not operand
+ * order.  Same instruction multiset expected (lea
+ * blk,[blk+const] + add z,blk vs lea z + add slot),
+ * size 7195; if a copy materializes per S round or
+ * ndiff stays 163, consumer shape is canonicalized
+ * too and this is a permuter wall. */
 #define BLKF(i) (block[i&15] = ROL(b0 ^ block[(i+8)&15] ^ \
                                    block[(i+2)&15] ^ block[i&15],1))
 #define BLKS(i) (block[i&15] = ROL(block[(i+13)&15] ^ b0 ^ \
@@ -163,19 +180,23 @@
  * only (see the register-blk note at the declaration). */
 #define R1XB(v,w,x,y,z,i,BLKX) z += ((w&(x^y))^y); \
                         blk = BLKX(i); \
-                        z += 0x5A827999 + ROL(v,5) + blk; \
+                        blk += 0x5A827999 + ROL(v,5); \
+                        z += blk; \
                         w = ROL(w,30);
 #define R2XB(v,w,x,y,z,i,BLKX) z += (w^x^y); \
                         blk = BLKX(i); \
-                        z += 0x6ED9EBA1 + ROL(v,5) + blk; \
+                        blk += 0x6ED9EBA1 + ROL(v,5); \
+                        z += blk; \
                         w = ROL(w,30);
 #define R3XB(v,w,x,y,z,i,BLKX) z += (((w|x)&y)|(w&x)); \
                         blk = BLKX(i); \
-                        z += 0x8F1BBCDC + ROL(v,5) + blk; \
+                        blk += 0x8F1BBCDC + ROL(v,5); \
+                        z += blk; \
                         w = ROL(w,30);
 #define R4XB(v,w,x,y,z,i,BLKX) z += (w^x^y); \
                         blk = BLKX(i); \
-                        z += 0xCA62C1D6 + ROL(v,5) + blk; \
+                        blk += 0xCA62C1D6 + ROL(v,5); \
+                        z += blk; \
                         w = ROL(w,30);
 
 /* Mega batch 17 scheduler experiment, round 6 (permuter-style).

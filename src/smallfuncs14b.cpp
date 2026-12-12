@@ -74,7 +74,13 @@ extern void Helper0040FCE0X(void *a, void *field);
 // noinline+shaped was only tried in the crowded TU, and
 // plain here; the combo may let VC7.1 pick the register
 // convention for a guaranteed out-of-line static callee).
-static __declspec(noinline) void *Helper0040FC60(void *p, void *a)
+// B18R11: register keyword on both dummy parameters
+// (orig mov eax,edi + esi=p at the 0x40fce0 call site,
+// 34 B; plain shaped reversed noinline dummy kept a
+// stack convention, obj 32 -- register params on the
+// static dummy definition itself not tried before).
+static __declspec(noinline) void *Helper0040FC60(register void *p,
+                                                 register void *a)
 {
     // B18R8: shaped field-walking dummy body (mirrors the
     // real 0x40fc60 call pattern) but plain static without
@@ -186,11 +192,16 @@ void Func0046D320(register char **out, int *rem,
         }
         n--;
     }
-    int *r = rem;
-    if (n > *r) {
-        n = *r;
+    // B18R11: rem parameter used directly, no r alias
+    // (orig push esi / mov esi,rem only after the scan,
+    // mov ecx,[esi] clamp, mov [esi],ecx store, pad loop
+    // reloads mov eax,[esi] each iteration; the r alias
+    // seated esi/scheduled the reloads differently,
+    // same size).
+    if (n > *rem) {
+        n = *rem;
     }
-    *r -= n;
+    *rem -= n;
     int pad = width - n;
     if (n != 0) {
         // B18R5: register copy counter (orig push ebp /
@@ -217,9 +228,9 @@ void Func0046D320(register char **out, int *rem,
     // same size).
     if (pad > 0) {
         do {
-            if (!*r)
+            if (!*rem)
                 break;
-            (*r)--;
+            (*rem)--;
             pad--;
             *p++ = ' ';
         } while (pad > 0);

@@ -373,6 +373,17 @@ int CUnk0049DCC0::Wrap(float t)
             m_42 = m_8e;
             retval = 1;
         } else {
+            // B18R11: explicit retval=0 in the else arm
+            // with the R10 retval=1 single-return form
+            // (R10 same size, byte diff; explicit else
+            // alone R6 was the early-return form,
+            // 159/166).  Assigning retval on both arms
+            // keeps it live across the Method call in
+            // esi (orig push esi / xor esi,esi, mov
+            // eax,1 between the third copy load/store,
+            // mov eax,esi tail) instead of rematerial-
+            // izing the known zero.
+            retval = 0;
             float r = 1.0f / (d / t);
             m_3a = (m_86 - m_3a) * r + m_3a;
             m_3e = (m_8a - m_3e) * r + m_3e;

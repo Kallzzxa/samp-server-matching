@@ -164,7 +164,14 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
         }
     }
 
-    double limit = (double)(mtu * 8 + 0xe0);
+    // B18R11: volatile limit (obj 1743 vs orig 1746,
+    // -3).  Orig stores limit to its frame slot
+    // (fst/fstp [esp+0x18]) and compares from the slot
+    // at the drain-loop head, loop bottom and the
+    // below-limit test (fcomp [esp+0x18] x3); a plain
+    // double can stay x87-resident across the loop
+    // test and drop one slot compare.
+    volatile double limit = (double)(mtu * 8 + 0xe0);
     if (limit > m_470)
         limit = m_470;
 
@@ -589,7 +596,19 @@ void Func0049CEA0(CPacket46 *volatile packet)
     // by-value site cast addr, stripping
     // the volatile qualifier the lever relied on.
     CAddr46 addr = packet->m_8;
-    unsigned char reason;
+    // B18R11: volatile reason (tune on top of R10
+    // volatile packet, obj 1573 -> 1578 vs orig 1646,
+    // still -68; packet volatile kept, it moved the
+    // right way).  Orig keeps reason in its byte slot
+    // at every site (mov byte [esp+0x10],imm on all
+    // reject arms and the auth decision, mov al,
+    // [esp+0x10] / test al,al before AddPlayer, lea
+    // for WriteBits); a plain unsigned char can ride
+    // a register between the goto arms and drop the
+    // slot store/test shape.  Cast at WriteBits keeps
+    // the char* convention; goto-out-of-s1 stays
+    // reverted (R10).
+    volatile unsigned char reason;
     int version;
     int challenge = 0;
     unsigned char nameLen, modByte, authLen = 0, gpciLen = 0;
@@ -786,7 +805,7 @@ void Func0049CEA0(CPacket46 *volatile packet)
         }
 
 reject:
-        bsOut.WriteBits46((char *)&reason, 8, 1);
+        bsOut.WriteBits46((char *)&reason, 8, 1);  // cast strips volatile
         g_0051C18C_46->SendRPC46(&g_004C0170_46,
                                  (CBit46 *)&bsOut, 1, 6, 0,
                                  addr, 0, 0, g_004EBDDC_46,
@@ -1153,7 +1172,13 @@ int Func0049E480(unsigned int ip, unsigned short port,
     char *gamemode;
     char *language;
     int hostLen;
-    int gameLen;
+    // B18R11: register gameLen (size already = orig;
+    // orig homes gameLen in ebp across the language
+    // strlen/clamp and the total computation -- mov
+    // ebp,eax / cmp ebp,0x1e / mov ebp,0x1e -- while
+    // hostLen/langLen own frame slots; a plain int
+    // competes for a slot like its neighbours).
+    register int gameLen;
     int langLen;
     int playersI;
     int maxPlayers;

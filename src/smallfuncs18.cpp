@@ -459,9 +459,20 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     register void *db2 = db;
     register int rc = Helper0042FC30C(pStmt, db2);
     if (rc) {
-        const char *fmt =
-            (const char *)Helper00423080(db2);
-        Helper0041DB50(pzErrMsg, db2, fmt);
+        // B18R11: errmsg nested in the SetString
+        // call, register db2/rc kept (obj 35 vs
+        // orig 41; orig push esi/edi / mov edi,ecx /
+        // call finalize / mov esi,eax / push edi /
+        // call errmsg / push eax / mov eax,edi /
+        // mov edi,[esp+14] pz / call SetString /
+        // add esp,8.  The named fmt local with
+        // register db2/rc R10 still dropped both
+        // callee-saved registers; the nested form
+        // was only tried without the register hints
+        // R4/R5, and makes fmt a pending push so
+        // db2/rc must stay in edi/esi).
+        Helper0041DB50(pzErrMsg, db2,
+                       (const char *)Helper00423080(db2));
     }
     return rc;
 }

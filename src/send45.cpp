@@ -364,7 +364,17 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // B18R7 explicit m_338 pointer local REGRESSED
     // 1590 -> 1627/1595: reverted to direct m_338[i]
     // below (B18R8, pure revert).
-    for (; i < 4; i++) {
+    // B18R11: i re-zeroed in the priority for-init
+    // (arm zeroing + >i test + QueuePop zero-param
+    // R9/R10 inert 1590/1595, frame 0x28, no ebx zero;
+    // for-init alone pre-R9 also inert, but never with
+    // i consumed as the resend-loop zero).  The second
+    // zeroing is the value orig materializes in ebx
+    // (mov ebx,0 / xor ebx,ebx in the ACK arms, cmp
+    // eax,ebx + mov [edi+4],ebx in the resend loop)
+    // and spills to the i slot at priority entry
+    // (frame 0x2c).
+    for (i = 0; i < 4; i++) {
         CQueue45 *q = &m_68[i];
         while (QueueSize45(q) != 0) {
             int size;

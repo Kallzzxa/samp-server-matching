@@ -153,7 +153,13 @@ static int Func00411CD0(const char *zMod,
     // the buffer; orig frame 0x68 with the copy loop
     // walking zMod in eax against a zBuf base in edi.
     char zBuf[30];
-    char *z = zBuf;
+    // B18R11: no named z pointer (size already = orig;
+    // orig addresses zBuf directly -- lea edi,[esp+0x20]
+    // copy base, lea esi,[esp+0x20] at every strcmp,
+    // movsx byte [esp+0x20] switch -- and owns no z
+    // slot/store; the char *z = zBuf local invites a
+    // slot plus reloads at each arm).  Arms that walk
+    // the string declare a local cursor from zBuf.
     // B18R5: pointer-walk copy loop.  Orig lea
     // edi,zBuf / sub edi,eax (zMod) / mov cl,[eax] /
     // inc esi (n) / mov [edi+eax],dl / inc eax / cmp
@@ -171,14 +177,14 @@ static int Func00411CD0(const char *zMod,
     // of the NUL test (obj 1753 vs orig 1757).
     n = 0;
     while (*zMod) {
-        z[n] = (char)g_UpperToLower45[(unsigned char)*zMod++];
+        zBuf[n] = (char)g_UpperToLower45[(unsigned char)*zMod++];
         if (++n >= 29)
             break;
     }
-    z[n] = 0;
-    switch (z[0]) {
+    zBuf[n] = 0;
+    switch (zBuf[0]) {
     case 'l': {
-        if (strcmp(z, "localtime") == 0) {
+        if (strcmp(zBuf, "localtime") == 0) {
             Helper004076B0_45(p);
             p->m_0 += Helper00411BA0_45(p);
             Helper00407AA0_45(p);
@@ -187,12 +193,12 @@ static int Func00411CD0(const char *zMod,
         break;
     }
     case 'u': {
-        if (strcmp(z, "unixepoch") == 0 && p->m_2a) {
+        if (strcmp(zBuf, "unixepoch") == 0 && p->m_2a) {
             p->m_0 = (p->m_0 + 43200) / 86400 +
                      21086676 * (__int64)10000000;
             Helper00407AA0_45(p);
             rc = 0;
-        } else if (strcmp(z, "utc") == 0) {
+        } else if (strcmp(zBuf, "utc") == 0) {
             __int64 c1;
             Helper004076B0_45(p);
             c1 = Helper00411BA0_45(p);
@@ -204,8 +210,8 @@ static int Func00411CD0(const char *zMod,
         break;
     }
     case 'w': {
-        if (strncmp(z, "weekday ", 8) == 0 &&
-            Helper004085D0_45(&z[8], (double *)&r) > 0 &&
+        if (strncmp(zBuf, "weekday ", 8) == 0 &&
+            Helper004085D0_45(&zBuf[8], (double *)&r) > 0 &&
             (n = (int)r) == r && n >= 0 && r < 7) {
             __int64 Z;
             Helper00407A90_45(p);
@@ -222,9 +228,9 @@ static int Func00411CD0(const char *zMod,
         break;
     }
     case 's': {
-        if (strncmp(z, "start of ", 9) != 0)
+        if (strncmp(zBuf, "start of ", 9) != 0)
             break;
-        z += 9;
+        char *z = zBuf + 9;
         Helper004078C0_45(p);
         p->m_29 = 1;
         p->m_14 = p->m_18 = 0;
@@ -256,6 +262,7 @@ static int Func00411CD0(const char *zMod,
         // (obj = orig 1757, bytes differ).  Same lever as
         // volatile r (R3), applied to the rounder slot.
         volatile double rRounder;
+        char *z = zBuf;
         n = Helper004085D0_45(z, (double *)&r);
         if (z[n] == ':') {
             const char *z2 = z;
@@ -520,7 +527,6 @@ __declspec(noinline) void Func004402E0(
     int onError;
     int j1;
     int j2 = 0, j3;
-    int regData;
     int iCur;
     CIndex45 *pIdx;
     int seenReplace = 0;
@@ -540,7 +546,14 @@ __declspec(noinline) void Func004402E0(
 
     v = Helper0041C720_45(pParse);
     nCol = pTab->m_c;
-    regData = regRowid + 1;
+    // B18R11: no named regData (obj 1652 vs orig 1636,
+    // +16).  Orig recomputes regRowid + 1 at every use
+    // (lea eax,[esi+1] for the reg slot, mov eax,
+    // [regRowid] / inc eax for ckBase, mov ecx,
+    // [regRowid] / inc ecx / add ecx,idx in the index
+    // loop) and owns no regData slot/register claim;
+    // the named local invites a cached copy plus slot
+    // traffic.  Inline regRowid + 1 at the three sites.
 
     // B18R10: revert R9 byte-offset walk (regressed
     // obj 1652 -> 1668 vs orig 1636) back to the R8
@@ -551,7 +564,7 @@ __declspec(noinline) void Func004402E0(
     // recycle into the switch arms.
     {
     pCol = pTab->m_10;
-    reg = regData;
+    reg = regRowid + 1;
     for (i = 0; i < nCol; i++, reg++, pCol++) {
         if (i == pTab->m_8)
             continue;
@@ -592,7 +605,7 @@ __declspec(noinline) void Func004402E0(
 
     if (pTab->m_2c && (pParse->m_0->m_c & 0x40000) == 0) {
         int allOk = Helper00414E90_45(v);
-        pParse->m_50 = regData;
+        pParse->m_50 = regRowid + 1;
         Helper00434EF0_45(pParse, pTab->m_2c, allOk, 8);
         onError = overrideError != 99 ? overrideError : 2;
         if (onError == 4)
@@ -667,7 +680,7 @@ __declspec(noinline) void Func004402E0(
             if (idx == pTab->m_8)
                 Helper00414E70_45(regRowid, regIdx + i, 15, v);
             else
-                Helper00414E70_45(regData + idx, regIdx + i,
+                Helper00414E70_45(regRowid + 1 + idx, regIdx + i,
                                   15, v);
         }
         Helper00414E70_45(regRowid, regIdx + i, 15, v);

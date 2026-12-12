@@ -267,9 +267,13 @@ void *Func00409340(register unsigned short *s)
     // unassigned register len beside register s was
     // same-size mismatch, seats still flipped).
     // Predict same size, seats flip.
-    int cp;
+    // Round 11: cp born as a register initializer at the
+    // GetACP call (orig cp=esi mov esi,eax / neg / sbb /
+    // inc in the push sequence, len=ebx, s=ebp prolog
+    // load, buf=edi; plain cp in R10 was same-size
+    // mismatch with seats flipped).  Predict seats flip.
+    register int cp = Import004B205C() == 0;
     void *buf;
-    cp = Import004B205C() == 0;
     register int len = Import004B2058(cp, 0, s, -1, 0, 0, 0, 0);
     buf = Helper0049F654(len);
     if (!buf) {

@@ -509,11 +509,11 @@ void Func00497EF0(CRpc44A *arg)
     } else if (v38 != 0xfde || g_004FC47044A != (local.m_0 ^ 0xfde)) {
         ((CBit44AWriteByte *)&bsOut)->WriteByte(1);
     } else if (b27.m_0 != g_004FC43844A->m_6b) {
-        // Batch 18 R8: serial branch plain Write own temp
-        // (orig byte esp+0x10, jmp to the version lea
-        // ecx tail; member helper took the 0x20 slot).
-        unsigned char reason = 3;
-        bsOut.Write((char *)&reason, 8, 1);
+        // Batch 18 R11: serial branch member WriteByte
+        // like version (orig serial byte esp+0x10 jmps
+        // to the version lea ecx tail at 0x4981f2; R8
+        // plain own temp duplicated the push tail).
+        ((CBit44AWriteByte *)&bsOut)->WriteByte(3);
     } else if (Helper00468EE044A(buf) || nameLen.m_0 < 3 ||
                nameLen.m_0 > 24 || pw.pool->Method00465DE0(buf)) {
         // Batch 18 R6: name branch plain Write own temp
@@ -639,7 +639,11 @@ void Func00498340(CRpc44A *arg)
         return;
     }
     f.gamemode = game->m_0;
-    CFilter44A *filter = game->m_4;
+    // Batch 18 R11: filter born into game's own local
+    // (orig mov edi,[edi+4], filter reuses game edi;
+    // a separate filter local competed for esi/ebx).
+    game = (CNet44A *)game->m_4;
+    CFilter44A *filter = (CFilter44A *)game;
     // Batch 18 R9: separate pid16 (orig movzx esi,si
     // after the filter load, pid full-width for the
     // 63D80 push; in-place truncation reused pid's reg
@@ -738,7 +742,9 @@ void Func00498780(CRpc44A *arg)
     if (!filter->Method0046B400(target16)) {
         ok = 0;
     }
-    CGamemode44A *gamemode = g_004FC43844A->m_0;
+    // Batch 18 R11: gamemode direct global deref
+    // (orig mov ecx,[g]/mov ecx,[ecx]/test/call ecx
+    // scratch; R5 named local kept it callee-saved).
     // Batch 18 R8: nested tests (orig gamemode jz and
     // ok jz both land on the ok pool test; the &&
     // chain merged the two zero branches).
@@ -747,10 +753,10 @@ void Func00498780(CRpc44A *arg)
     // write (0x4988be), gamemode absent falls into
     // the ok pool test at 0x498887; the nested form
     // merged both into one ok test.
-    if (gamemode) {
+    if (g_004FC43844A->m_0) {
         if (!ok)
             goto writeOk;
-        if (!gamemode->Method0046E0A0(target16)) {
+        if (!g_004FC43844A->m_0->Method0046E0A0(target16)) {
             ok = 0;
             goto writeOk;
         }
@@ -865,16 +871,18 @@ void Func00498EA0(CRpc44A *arg)
     // (orig id=esi, ebx=movzx si; predeclared id took a
     // slot in the allocation order, +3).
     int id = g_0051C18C44A->V57(sw.sender);
-    // Batch 18 R7: pool inlined through the global
-    // (orig pool only in ecx for the array + 66120
-    // call; the named local took a callee-saved reg).
+    // Batch 18 R11: named pool born after the V57
+    // (orig mov ecx,[g]/mov ecx,[ecx+8]/mov esi,eax,
+    // ecx kept for the array + 66120 this; R7 double
+    // global deref reloaded g/m_8 per use).
+    CPlayerPool44A *pool = g_004FC43844A->m_8;
     if ((unsigned short)id >= 1000) {
         return;
     }
-    if (!g_004FC43844A->m_8->m_24de4[(unsigned short)id]) {
+    if (!pool->m_24de4[(unsigned short)id]) {
         return;
     }
-    if (!g_004FC43844A->m_8->Method00466120(id)) {
+    if (!pool->Method00466120(id)) {
         return;
     }
     // Batch 18 R8: id16 widened once (orig ebx=movzx si
@@ -925,15 +933,16 @@ struct CPool00499090 {
 // Batch 18 R7: ushort param widened into the caller's
 // int slot (orig xor edx/mov dx/dword store at the
 // dead highest slot; block ushort w took its own).
-inline void WriteShort00499090(CBit44A *bs, int *x, unsigned short *v)
+// Batch 18 R11: Write16U idiom (proven smallfuncs22/33:
+// ushort value param + ushort local w whose address is
+// written emits xor reg/mov reg16/dword slot store;
+// R8/R9 pointer/volatile deref and R10 volatile member
+// all still widened movzx, -2).
+static __forceinline void Write16U00499090(CBit44A *bs,
+                                           unsigned short v)
 {
-    // Batch 18 R8: ushort pointer deref widening (orig
-    // xor edx/mov dx/dword store; value param movzx).
-    // Batch 18 R9: volatile ushort deref (plain deref
-    // still widened movzx, -2; volatile load forces
-    // the xor reg/mov reg16 pair).
-    *x = *(volatile unsigned short *)v;
-    bs->Write((char *)x, 16, 1);
+    unsigned short w = v;
+    bs->Write((char *)&w, 16, 1);
 }
 
 void Func00499090(CRpc44A *arg)
@@ -1039,12 +1048,10 @@ void Func00499090(CRpc44A *arg)
                 bs.Write((char *)&v.x, 32, 1);
             }
     }
-    // Batch 18 R10: volatile ushort member direct
-    // (orig xor edx/mov dx,[esi+0x30d54]/dword store
-    // at the highest slot; helper-param volatile
-    // deref still widened movzx, -2).
-    highest = *(volatile unsigned short *)&pool->m_30d54;
-    bs.Write((char *)&highest, 16, 1);
+    // Batch 18 R11: Write16U helper above (orig xor
+    // edx/mov dx,[esi+0x30d54]/dword store at the dead
+    // highest slot esp+0x14; w should reuse that slot).
+    Write16U00499090(&bs, pool->m_30d54);
     g_0051C18C44A->V32(g_sz004C00C444A, &bs, 1, 8, 0, sender, 0, 0);
 }
 
@@ -1997,6 +2004,15 @@ inline void WriteShort44C(CBit44C *bs, int *x, unsigned short v)
     bs->Write44C((char *)x, 16, 1);
 }
 
+// Batch 18 R11: Write16U idiom as in 0x499090 (ushort
+// value param + ushort local w; R10 volatile member
+// direct still widened movzx at all three sites, -6).
+static __forceinline void Write16U44C(CBit44C *bs, unsigned short v)
+{
+    unsigned short w = v;
+    bs->Write44C((char *)&w, 16, 1);
+}
+
 void CUnk0049DFC044C::Wrap(int playerid)
 {
     // Batch 17 R5: frame +4 / x slot +8 vs orig; the union
@@ -2062,8 +2078,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // all three short writes (orig xor reg/mov reg16/
     // dword store at x; reference-param helper still
     // widened movzx, -6 total).
-    x = *(volatile unsigned short *)&m_0;
-    bs.Write44C((char *)&x, 16, 1);
+    Write16U44C(&bs, m_0);
     // Batch 17 R6: R5 frame still +4 (sub 0x120 vs orig
     // 0x11c, bs +4) with i slot-allocated at top scope;
     // declare i at its zero point (orig xor edi,edi after
@@ -2088,10 +2103,8 @@ void CUnk0049DFC044C::Wrap(int playerid)
     bs.Write44C((char *)&x, 32, 1);
     b.m_0 = m_97;
     bs.Write44C((char *)&b, 8, 1);
-    x = *(volatile unsigned short *)&m_a4;
-    bs.Write44C((char *)&x, 16, 1);
-    x = *(volatile unsigned short *)&m_a6;
-    bs.Write44C((char *)&x, 16, 1);
+    Write16U44C(&bs, m_a4);
+    Write16U44C(&bs, m_a6);
     // Batch 17: original materializes 0xffff in eax once and
     // compares word ptr against ax; the literal form emitted
     // cmp word,-1 imm8 (-5 bytes).
@@ -2985,7 +2998,12 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
     int allocFlag;
     int savedLen;
     int single;
-    int wlen;
+    // Batch 18 R11: wlen in a slot struct (orig wlen
+    // slot [ebp-0x38] stored/reloaded, esi cache; a
+    // plain local stayed register-only beside srcLen).
+    struct {
+        int wlen;
+    } wv;
     char *result;
     result = 0;
     allocFlag = 0;
@@ -3026,53 +3044,53 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
         // wlen=srcLen first stored then overwrote.
         if (srcLen == -1)
             goto doStrlen;
-        wlen = srcLen;
+        wv.wlen = srcLen;
         goto haveWlen;
     doStrlen:
-        wlen = (int)strlen(src) + 1;
+        wv.wlen = (int)strlen(src) + 1;
     haveWlen:
         ;
     }
     if (!single) {
-        wlen = Import004B205444D(cpSrc, 1, src, srcLen, 0, 0);
-        if (!wlen)
+        wv.wlen = Import004B205444D(cpSrc, 1, src, srcLen, 0, 0);
+        if (!wv.wlen)
             return 0;
     }
     __try {
-        pw = (unsigned short *)_alloca(wlen * 2);
-        memset(pw, 0, wlen * 2);
+        pw = (unsigned short *)_alloca(wv.wlen * 2);
+        memset(pw, 0, wv.wlen * 2);
     } __except (_exception_code() == 0xc00000fdUL) {
         pw = 0;
         Helper004AB99944D();
     }
     if (!pw) {
-        pw = (unsigned short *)Helper004A1F7C44D(2, wlen);
+        pw = (unsigned short *)Helper004A1F7C44D(2, wv.wlen);
         if (!pw)
             return 0;
         allocFlag = 1;
     }
-    if (!Import004B205444D(cpSrc, 1, src, savedLen, pw, wlen))
+    if (!Import004B205444D(cpSrc, 1, src, savedLen, pw, wv.wlen))
         goto cleanup;
     if (dst) {
-        if (!Import004B205844D(cpDst, 0, pw, wlen, dst, dstlen, 0, 0))
+        if (!Import004B205844D(cpDst, 0, pw, wv.wlen, dst, dstlen, 0, 0))
             goto cleanup;
         result = dst;
         goto cleanup;
     }
     if (!single) {
-        wlen = Import004B205844D(cpDst, 0, pw, wlen, 0, 0, 0, 0);
-        if (!wlen)
+        wv.wlen = Import004B205844D(cpDst, 0, pw, wv.wlen, 0, 0, 0, 0);
+        if (!wv.wlen)
             goto cleanup;
     }
-    result = (char *)Helper004A1F7C44D(1, wlen);
+    result = (char *)Helper004A1F7C44D(1, wv.wlen);
     if (!result)
         goto cleanup;
     {
         // Batch 18 R5: converted assigned in the test
         // (orig eax cmp / *len=eax, no converted slot).
         int converted;
-        if (!(converted = Import004B205844D(cpDst, 0, pw, wlen,
-                                            result, wlen, 0, 0))) {
+        if (!(converted = Import004B205844D(cpDst, 0, pw, wv.wlen,
+                                            result, wv.wlen, 0, 0))) {
             Helper0049F66644D(result);
             result = 0;
             goto cleanup;
@@ -3326,7 +3344,12 @@ int Func004AFD1644D(int sig)
     else
         handler(sig);
     if (sig == 8 || sig == 11 || sig == 4) {
-        ptd->m_58 = saved58;
+        // Batch 18 R11: restore through a named tmp
+        // (orig mov ecx,[saved58]/mov [ebx+0x58],ecx
+        // then eax for saved5c; direct slot-to-field
+        // copies reloaded through a scratch pair).
+        int tmp = saved58;
+        ptd->m_58 = tmp;
         if (sig == 8)
             ptd->m_5c = saved5c;
     }
@@ -3386,9 +3409,13 @@ int Func004AC85344D(int type, const char *src, int len,
         wlen = Import004B205444D(cp, (flag != 0) * 8 + 1, src, len, 0, 0);
         if (!wlen)
             return 0;
+        // Batch 18 R11: named pwBytes (orig lea
+        // ebx,[edi+edi] once, alloca + memset push ebx;
+        // wlen*2 twice recomputed the lea per use).
+        int pwBytes = wlen * 2;
         __try {
-            pw = (unsigned short *)_alloca(wlen * 2);
-            memset(pw, 0, wlen * 2);
+            pw = (unsigned short *)_alloca(pwBytes);
+            memset(pw, 0, pwBytes);
         } __except (_exception_code() == 0xc00000fdUL) {
             pw = 0;
             Helper004AB99944D();
@@ -3550,7 +3577,10 @@ int Func004AEE7444D(int locale, int flags, const char *src, int srclen,
         result = Import004B215C44D(locale, flags, pw1, wlen, 0, 0);
         if (!result)
             goto cleanup1;
-        if (flags & 0x400) {
+        // Batch 18 R11: flags high-byte test (orig
+        // test byte ptr [ebp+0xd],0x4; flags & 0x400
+        // emitted a dword test/and in the prefix).
+        if (((unsigned char *)&flags)[1] & 4) {
             if (dstlen && result <= dstlen)
                 Import004B215C44D(locale, flags, pw1, wlen,
                                   (unsigned short *)dst, dstlen);
@@ -3761,8 +3791,14 @@ int Func004A2D1C44D(CWinLoc44D *loc, int type, CTm44D *tm,
     // Batch 18 R1: volatile format slot -- orig reloads
     // [ebp-0x20] at every use (frame 0x38, zero esi);
     // plain slot cached in ebx (-54, frame 0x40).
+    // Batch 18 R11: code byte inside the fv struct at
+    // format+7 (orig format [ebp-0x20], code byte
+    // [ebp-0x19] beside it; a loop-scope char local
+    // took its own slot beside flag).
     struct {
         const char *volatile format;
+        char _pad[3];
+        char code;
     } fv;
     switch (type) {
     case 0:
@@ -3846,7 +3882,8 @@ manual:
         // beside format, flag a dword slot [ebp-0x28]; declare
         // flag first so slot allocation separates them.
         int flag = 0;
-        char code = 0;
+        char &code = fv.code;
+        code = 0;
         // Batch 18 R6: run/next do-while from format
         // (orig eax=format, edx=0, inc eax/inc edx/cmp
         // *eax,cl/jz loop; next=format+1/run=1 while
@@ -4057,15 +4094,12 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // [ebp-0x34]; savedPd-first slotted pd, +11).
     char *pd = digits;
     char *savedPd = pd;
-    // Batch 18 R4: whitespace scan through c (orig
-    // mov cl,[edi] / cmp cl,0x20/9/0xa/0xd / inc edi
-    // loop, c=bl born before the state switch).
-    for (;;) {
-        c = *p;
-        if (c != ' ' && c != '\t' && c != '\n' && c != '\r')
-            break;
+    // Batch 18 R11: whitespace scan direct on *p
+    // (orig mov cl,[edi]/cmp cl,0x20/9/0xa/0xd/inc
+    // edi, c=bl only born at the switch load; R4
+    // scan through c kept bl live across the scan).
+    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')
         p++;
-    }
     for (;;) {
         c = *p++;
         switch (state) {

@@ -486,9 +486,22 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
     if (data[0] == 0x19 && (unsigned int)length <= 2) {
         unsigned int i;
         int lengthBits = length * 8;
-        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
-                                       systemAddress);
+        // Round 11 fresh lever (R10 found-alias reverted
+        // below, back to R8 2996 vs orig 2989): plugin-list
+        // local pointer in THIS loop only. Whole-function
+        // plugins local (B18R7) overshot to 2957 (-39 vs
+        // 2996) across five V07/V08 loops plus the Handle
+        // arg; a single-loop dose targets the remaining
+        // -7 (about -39/6 sites) without touching the
+        // banned/final/ping loops or the Handle arg, which
+        // stay member form. Local dies before the pending
+        // local below, so its esi cache is undisturbed.
+        // Funclets 4b0ea6/4b18db/4b1d10 scope unchanged;
+        // no units.csv change.
+        CPluginVecB5 *plugins = &rakPeer->m_3b8;
+        for (i = 0; i < plugins->m_4; i++)
+            plugins->m_0[i]->V08(data, lengthBits,
+                                 systemAddress);
         CPendingListB5 *pending = &rakPeer->m_3c4;
         CNodeB5 *first = pending->PopNode();
         CNodeB5 *node = first;
@@ -536,23 +549,18 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         // orig 2989, +15 over R4 2996): separate found
         // local restored exactly as R4, lengthBits revert
         // kept.
-        // Round 10 fresh lever (R9 field loads reverted
-        // above, back to R8 2996 vs orig 2989): found
-        // aliased to buffer[0] again, but now with the
-        // struct bf packed slot (B18R4) that R6 lacked
-        // -- R6 flag landed [esp+0x23] keeping frame
-        // 0x360 and +14 alignment pads; bf already packs
-        // buffer[0x18..0x1e]+flag[0x1f] like orig, so
-        // deleting the separate found slot targets the
-        // orig found accesses at [esp+0x18] exactly
-        // (init 0x45699f, set 0x4569cb, test 0x456a12,
-        // = buffer[0]) and a possible frame/pad drop.
-        // Predicted 2996 -> ~2989; risk R6 pads return.
-        buffer[0] = 0;
+        // Round 11: R10 found-alias to buffer[0] REVERTED
+        // (obj 3011 vs orig 2989, +15 over R8 2996, same
+        // as B18R6 -- the struct bf packed slot did not
+        // rescue it): separate bool found restored
+        // exactly as the 2996 shape. Fresh -7 lever is
+        // the single-loop plugins local in the 0x19
+        // block above.
+        bool found = false;
         while (node) {
             if (node->m_118 == 1 &&
                 node->m_0.Equal(&systemAddress)) {
-                buffer[0] = 1;
+                found = true;
                 if (node == first) {
                     pending->Advance();
                     first = pending->PopNode();
@@ -565,7 +573,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         }
         if (first)
             pending->SetHead(first);
-        if (buffer[0]) {
+        if (found) {
             CPacketB5 *packet = Alloc0044FD50(1);
             packet->m_10[0] = data[0];
             packet->m_c = 8;

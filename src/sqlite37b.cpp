@@ -136,6 +136,15 @@ struct CUnk0040DA70 {
 // convention assignment for that order, not (type,buf,
 // out).  Mangling ?Func0040DA70_37C@@YAHPBEIPAU
 // CUnk0040DA70@@@Z (coordinator row update).
+// B18R11: optimize("y",on) scoped to DA70 only
+// (upstream param order R10, loop caller R9, token
+// source R8, register hints R7 all 508/484, type
+// stack-seated in ebp with push/pop case exits).
+// Forcing frame-pointer omission removes the ebp
+// frame type seats in, so the static convention
+// should seat eax=type (orig mov ebx,eax) /
+// ecx=buf / esi=out.  Mangling unchanged.
+#pragma optimize("y", on)
 static int Func0040DA70_37C(const unsigned char *buf,
                             unsigned int type,
                             CUnk0040DA70 *out)
@@ -214,6 +223,7 @@ static int Func0040DA70_37C(const unsigned char *buf,
         return out->m_18;
     }
 }
+#pragma optimize("", on)
 
 
 

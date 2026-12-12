@@ -301,8 +301,14 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
             rec.m_4 = Func00404B90(amx, 0);
         else
             rec.m_4 = Helper0049F19A(-1);
+        // Round 11: send args recomputed as literals/&rec
+        // at the call, volatile locals only written before
+        // htons (orig push EDI / mov EAX,0x10 / xor ECX,ECX
+        // / lea EDI,rec dead materialisations, pop EDI
+        // after, then push 0x10 / lea ECX,rec / push 0 at
+        // the send; volatile readback obj 130 vs orig 126).
         if (Helper0049F194((void *)g_004ED060, host, size,
-                           sendflags, sendrec, sendlen) != -1)
+                           0, &rec, 0x10) != -1)
             return size;
     }
     return -1;

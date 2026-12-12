@@ -367,8 +367,14 @@ int CUnk0045C8F0::Pop()
     // allocator cannot fold into the count/result
     // register, so it should emit orig dec dword
     // [ecx+8] after mov eax,[edx+eax*4-4].
-    unsigned int count = m_count;
-    if (!count)
+    // B18R11: upstream form under optimize("s",on)
+    // (explicit store R10/R8 31/32, one byte short;
+    // pre-decrement subscript pre-s was dec eax +
+    // store, 33/32).  Favor-size should pick orig
+    // mov eax,[ecx+8] / mov edx,[ecx+4] / mov
+    // eax,[edx+eax*4-4] / dec dword [ecx+8] for the
+    // --m_count index, with no count local.
+    if (!m_count)
         return Fail004A12F1(0x154);
     // B18R4: decrement comma-sequenced in the return
     // expression (cast-this RMW R3 still dec eax + store,
@@ -388,9 +394,7 @@ int CUnk0045C8F0::Pop()
     // eax + store, 33/32).  With result occupying eax,
     // the count-1 store has no register to fold into
     // and should emit orig dec dword [ecx+8].
-    int result = *(m_p + count - 1);
-    m_count = count - 1;
-    return result;
+    return m_p[--m_count];
 }
 #pragma optimize("", on)
 

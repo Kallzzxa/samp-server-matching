@@ -531,11 +531,31 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * posState lesson repeats (freed register tightens
      * elsewhere and size falls). */
     unsigned int posState;
-    unsigned int price;
+    /* Batch 18 round 11 (obj 4809 vs orig 4548, +261,
+     * /Ob1): round-10 volatile cur was catastrophic
+     * (+290 over the 4519 form), so cur reverts to
+     * plain below and posState stays plain, restoring
+     * the 4519 form exactly.  Fresh +29 lever: price
+     * is now volatile.  Orig keeps price slot-resident
+     * (stored after the initial literal/short-rep
+     * computations, reloaded as optCur->Price in the
+     * main loop and consumed by the literal price2,
+     * matchPrice and main-match price derivations
+     * across calls), while obj can hold it in a
+     * callee-saved register across the literal calls
+     * and CSE it between the price2/matchPrice sites.
+     * ~20 mentions, most already slot traffic, so
+     * expected +15..+45 landing ~4534-4564; risk: the
+     * posState lesson repeats (freed register
+     * tightens allocation elsewhere, size falls) or
+     * the cur lesson (reload cascade overshoots) --
+     * then price reverts and volatile lenMain or the
+     * ascending optimum-init loop is next. */
+    volatile unsigned int price;
     unsigned int matchPrice;
     unsigned int repMatchPrice;
     volatile unsigned int optimumEndIndex;
-    volatile unsigned int cur;
+    unsigned int cur;
     unsigned int i;
     unsigned char *data;
     unsigned char curByte;

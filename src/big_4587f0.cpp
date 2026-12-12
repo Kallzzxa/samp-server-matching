@@ -716,28 +716,49 @@ bool CRakPeer::RunUpdateCycle()
             currentTimeMS = (unsigned int)(time / 1000);
         }
 
+        // Round 11 fresh lever (R10 user-packet tail-share
+        // reverted below, back to 4789 vs orig 4780):
+        // reliability-layer local pointer for the remote-
+        // loop head cluster only. Orig re-leas
+        // ecx,[edi+0x10] at every head call (DF80
+        // 0x458bda, B060 0x458c21, Update 0x458c5d, B280
+        // 0x458c66, D440 0x458c82, D4E0 0x458c97; B270
+        // lea ebx,[edi+0x10] 0x458d1f); a short-lived
+        // rel local targets
+        // mov ecx,reg at those seven sites, predicted
+        // -7..-9, the pending/queue sub-object idiom.
+        // Packet-loop member uses (BE10/C520/B060) stay
+        // member form so rel dies at the B270 test and
+        // cannot pressure the dispatch loop. EH funclets
+        // 4b0fc0..4b100d/4b1c20 scope unchanged; no
+        // units.csv change. Also channel 3 -> 0 in the
+        // lost-connection Send: orig pushes channel 0
+        // at 0x458bf9 (rel 8 at 0x458c04, prio 3 at
+        // 0x458c08); size-neutral correctness fix.
+        CReliability *rel = &remote->m_10;
+
         // Detect lost connections: no reliable data for 5 seconds
         // while connected and nothing in flight.
         if (currentTimeMS > (unsigned int)remote->m_780 &&
             currentTimeMS - remote->m_780 > 5000 &&
             remote->m_cb0 == 8) {
-            CStats *stats = remote->m_10.Method0045DF80(0);
+            CStats *stats = rel->Method0045DF80(0);
             if (!stats->m_a0) {
                 char c = 0x17;
-                Method00453AC0(&c, 8, 3, 8, 3, id, 0, 0, time);
-                remote->m_780 = remote->m_10.Method0045B060() +
+                Method00453AC0(&c, 8, 3, 8, 0, id, 0, 0, time);
+                remote->m_780 = rel->Method0045B060() +
                                 currentTimeMS;
             }
         }
 
-        remote->m_10.Update(m_c18, id, m_c0c, time, &m_3b8);
+        rel->Update(m_c18, id, m_c0c, time, &m_3b8);
 
         int state;
-        if (remote->m_10.Method0045B280() ||
+        if (rel->Method0045B280() ||
             ((remote->m_cb0 == 1 || remote->m_cb0 == 2) &&
-             !remote->m_10.Method0045D440()) ||
+             !rel->Method0045D440()) ||
             (remote->m_cb0 == 3 &&
-             !remote->m_10.Method0045D4E0()) ||
+             !rel->Method0045D4E0()) ||
             ((remote->m_cb0 == 4 || remote->m_cb0 == 5 ||
               remote->m_cb0 == 6 || remote->m_cb0 == 7) &&
              currentTimeMS > (unsigned int)remote->m_898 &&
@@ -764,7 +785,7 @@ bool CRakPeer::RunUpdateCycle()
             continue;
         }
 
-        if (remote->m_10.Method0045B270()) {
+        if (rel->Method0045B270()) {
             CPacket *packet = Alloc0044FD50(1);
             packet->m_c = 8;
             packet->m_10[0] = 0x26;
@@ -968,31 +989,24 @@ bool CRakPeer::RunUpdateCycle()
                 goto free_data;
             }
 
-            // Round 10 fresh lever (R9 queue locals inert,
-            // obj 4789 vs orig 4780): partial user-packet
-            // tail sharing. Orig shares the whole
-            // Alloc/fill/queue tail between 0x29 and the
-            // user packet (user jmp 0x459534 into the
-            // 0x29 Alloc block); source duplicated it.
-            // Full sharing risks the B18R3 close-tail
-            // overshoot (-23), so only the queue call +
-            // continue tail is shared via goto, packet
-            // hoisted so the goto crosses no
-            // initialization. Predicted -6..-11 if VC
-            // was not already cross-jumping the tail,
-            // inert if it was. EH funclets
-            // 4b0fc0..4b100d/4b1c20 scope unchanged; no
-            // units.csv change.
-            CPacket *packet;
+            // Round 11: R10 partial user-packet tail-share
+            // REVERTED (obj 4770 vs orig 4780, -19 from
+            // 4789 -- sharing only queue+continue still
+            // overshot, like B18R3 close-tail -23):
+            // duplicated Alloc/fill/queue/continue
+            // restored in both branches, back to the 4789
+            // shape. Fresh -9 lever is the rel local at
+            // the remote-loop head above.
             if (packetId == 0x29) {
                 remote->m_784.Reset();
                 remote->m_784.Write2(data + 1, bytes - 1);
-                packet = Alloc0044FD70(bytes, (int)data);
+                CPacket *packet = Alloc0044FD70(bytes, (int)data);
                 packet->m_c = bits;
                 packet->m_2 = id.m_0;
                 packet->m_6 = id.m_4;
                 packet->m_0 = (unsigned short)i;
-                goto queue_user_packet;
+                Method00452280(packet);
+                continue;
             }
 
             if (packetId == 0x0f && bytes == 0x39) {
@@ -1091,13 +1105,14 @@ bool CRakPeer::RunUpdateCycle()
             }
 
             // User packet: queue for Receive().
-            packet = Alloc0044FD70(bytes, (int)data);
+            {
+            CPacket *packet = Alloc0044FD70(bytes, (int)data);
             packet->m_c = bits;
             packet->m_2 = id.m_0;
             packet->m_6 = id.m_4;
             packet->m_0 = (unsigned short)i;
-        queue_user_packet:
             Method00452280(packet);
+            }
             continue;
         free_data:
             if (data)

@@ -150,6 +150,7 @@ static int Func00403AA0(int addr, char type, char sign, void *amx, int width)
         }
         return 1;
     }
+    case '%': // B18R11: orig switch range starts '%' (table +62)
     default:
         Helper0049F565_37A(type);
         return 0;
@@ -165,9 +166,10 @@ int Func00403E00(void *amx, int *cells, int *params, int max)
     char buf[100];
     int width;
     char ch;
-    int state = 0;
-    struct { int count; } cnt; // B18R7: struct slot, not volatile
+    struct { int count; int state; } cnt; // B18R11: count/state slot pair (orig)
+#define state cnt.state
     cnt.count = 0;
+    state = 0;
     char sign;
     char fill;
     int *p;
@@ -215,6 +217,7 @@ int Func00403E00(void *amx, int *cells, int *params, int max)
     }
     return cnt.count; // B18R8: orig returns count (edi 0) on both paths
 }
+#undef state
 
 // ---- 0x00404200 (console getvalue: stack amx, params;
 //      params[0] = byte count, params[1] = base, params[2..] =
@@ -313,7 +316,8 @@ static int Func00404EF0(int *dst, unsigned int size, volatile int utf8,
     CPos37A pos;
     volatile int cr; // B18R7: orig cr slot cmp/setz store
     volatile int minVal;
-    int max; // B18R7: revert R6 volatile max (overshoot)
+    struct { int max; } mx; // B18R11: max slot (orig cmp [slot]), not volatile
+#define max mx.max
     int index;
     int pending;
     int c;
@@ -418,6 +422,7 @@ term:
     dst[index] = 0;
     return index;
 }
+#undef max
 
 // ---- 0x00405120 (UTF-8 fputs from cells: eax = cells, esi = file;
 //      stack utf8) ----
@@ -710,11 +715,11 @@ static int Func00405F6037B(int *src, int *dst, int offset, int length) // B18R7:
             }
             offset++;
         }
-        if ((offset & 3) == 0) {
-            *dst = 0;
-        } else {
+        if (offset & 3) { // B18R11: orig nonzero block first, zero store last
             v <<= (4 - (offset & 3)) * 8;
             *dst = v;
+        } else {
+            *dst = 0;
         }
         return 0;
     }
@@ -830,7 +835,8 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
     if ((unsigned int)*src > 0xffffff) {
         start = params->m_c;
         done = 0;
-        while (start & 3) { // B18R10: while form (orig test/jz + jnz tail)
+        if (start & 3) // B18R11: orig pre-test + do-while tail test
+        do {
             char *s, *d;
             if (count <= 1)
                 break;
@@ -840,7 +846,7 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
             start++;
             done++;
             count--;
-        }
+        } while (start & 3);
         start = Func00405F6037B(src + ((unsigned int)start >> 2), dst, done,
                                    count);
     } else {
@@ -877,13 +883,15 @@ int Func0040693037B(void *amx, CUnk00406930 *params)
     Helper004031D037B(src, &lenSrc);
     pos = params->m_c;
     if (pos > lenDst)
-        return Helper004030F037B(amx, 10);
+        goto err37B; // B18R11: orig shared RaiseError block
     if ((unsigned int)*dst > 0xffffff)
         i = params->m_4 + (int)(((unsigned int)(lenSrc + lenDst + 4) >> 2) * 4) - 1;
     else
         i = params->m_4 + (lenSrc + lenDst) * 4 + 3;
-    if (Helper004061C037B(amx, i))
+    if (Helper004061C037B(amx, i)) {
+    err37B:
         return Helper004030F037B(amx, 10);
+    }
     if (*dst == 0) {
         if ((unsigned int)*src > 0xffffff)
             Func00405F6037B(src, dst, 0, lenSrc);
@@ -1075,9 +1083,12 @@ unsigned char Func004110C0_37C(const char *z)
                 break;
             }
             {
-                len = 1;
-                while (CT37C(z[len]) & mask)
-                    len++;
+                len = 1; // B18R11: orig tests z[1] first, edi=1 preset
+                if (CT37C(z[1]) & mask) {
+                    do
+                        len++;
+                    while (CT37C(z[len]) & mask);
+                }
                 // B18R8: orig blocks c/t/e, each lea z+=len-1 then
                 // jmp next; default token 2 shared tail.
                 switch (c) {
@@ -1498,6 +1509,8 @@ static int Func0041C8B0_37D(int regPrev, CParse37D *pParse,
     int addr; int iContinue; // B18R9: plain (struct slot overshot +16)
     int j1;
     int j2;
+    int r1; // B18R11: r1/r2 hoisted, reused across cases (orig regs)
+    int r2;
     v = pParse->m_c;
     addr = VdbeCurrentAddr37D(v);
     iContinue = VdbeMakeLabel37D(v);
@@ -1516,8 +1529,8 @@ static int Func0041C8B0_37D(int regPrev, CParse37D *pParse,
     switch (pDest->m_0) {
     case 8:                                                // SRT_Table
     case 9: {                                              // SRT_EphemTab
-        int r1 = GetTempReg37D(pParse);
-        int r2 = GetTempReg37D(pParse);
+        r1 = GetTempReg37D(pParse);
+        r2 = GetTempReg37D(pParse);
         VdbeAddOp337D(v, 30, pIn->m_8, pIn->m_c, r1);      // OP_MakeRecord
         VdbeAddOp2C8B0(r2, pDest->m_4, 54, v);              // OP_NewRowid
         VdbeAddOp337D(v, 55, pDest->m_4, r1, r2);          // OP_Insert
@@ -1527,7 +1540,6 @@ static int Func0041C8B0_37D(int regPrev, CParse37D *pParse,
         break;
     }
     case 7: {                                              // SRT_Set
-        int r1;
         p->m_5 = CompareAffinity37D(p->m_0->m_c[0].m_0, pDest->m_1, &p->m_5); // B18R5
         r1 = GetTempReg37D(pParse);
         VdbeAddOp437D(r1, 1, pIn->m_8, v, 30,
@@ -1891,9 +1903,7 @@ void Func00434EF0_37D(CParse37D *pParse, CExpr37D *pExpr, int dest,
     int regFree2 = 0;
     int r1;
     int r2;
-    if (!v)
-        return;
-    if (!pExpr)
+    if (!v || !pExpr) // B18R11: merged guard, one epilogue
         return;
     op = pExpr->m_0;
     switch (op) {
@@ -2067,18 +2077,17 @@ void Func004351C0_37E(CParse37E *pParse, CExpr37E *pExpr, int dest,
     rf.regFree2 = 0;
 #define regFree1 rf.regFree1
 #define regFree2 rf.regFree2
-    int op;
     int r1;
     int r2;
     if (!v)
         return;
     if (!pExpr)
         return;
-    op = pExpr->m_0;
     // B18R10: orig ebp transform computed upfront, used in
     // compare/isnull cases; switch on raw op byte.
-    int opT = ((op + 1) ^ 1) - 1;
-    switch (op) {
+    // B18R11: no op local (orig eax=op byte, ebp=opT).
+    int opT = ((pExpr->m_0 + 1) ^ 1) - 1;
+    switch (pExpr->m_0) {
     case 69:    // TK_AND
         Func004351C0_37E(p, pExpr->m_8, dest, jumpIfNull);
         Func004351C0_37E(p, pExpr->m_c, dest, jumpIfNull);
@@ -2227,7 +2236,7 @@ void CUnk0044E430::Method()
     CQueue37E q;
     CNode37E *e;
     CEntry37E *entry;
-    int i;
+    volatile int i; // B18R11: countdown slot (grow -6 undershoot)
     q.Push((void **)&self->m_0);
     for (;;) { // B18R10: orig size test at loop head, break form
         if (q.Size() == 0)
@@ -2302,7 +2311,7 @@ void CUnk0044E700::Method(unsigned int *freq)
     }
     node->m_10 = 0;
     CNode37E *cur;
-    unsigned short depth;
+    int depth; // B18R11: orig ecx depth, movzx only for index/test
     CBit37E bs;
     CEntry37E *entry = &m_4[0];
     for (int i = 0; i < 0x100; i++, entry++) {
@@ -2465,6 +2474,9 @@ void CUnk004519C0::Method(char *name, int timeout)
     CElem37E **vec;
     CMutex37E *mutex; // B18R9: plain ebp (volatile overshot +7)
     volatile int tick; // B18R6: orig tick slot loads
+    struct { CUnk004519C0 *self; } slot; // B18R11: orig this slot reloads
+    slot.self = this;
+#define self slot.self
     tick = Helper0044E910_37E();
     if (!memcmp(name, g_sz004BAA98, 10))
         return;
@@ -2475,10 +2487,10 @@ void CUnk004519C0::Method(char *name, int timeout)
     mutex = &m_394;
     i = 0;
     mutex->Lock();
-    count = m_3ac.m_4;
+    count = self->m_3ac.m_4;
     // B18R8: orig vec load inside count guard.
     if (count > 0) {
-    vec = m_3ac.m_0;
+    vec = self->m_3ac.m_0;
     for (cur = vec; i < count; i++, cur++) {
         if (strcmp(name, (*cur)->m_0) == 0) {
             if (!timeout) // B18R10: orig zero block first
@@ -2500,9 +2512,10 @@ void CUnk004519C0::Method(char *name, int timeout)
         elem->m_4 = tick + timeout;
     strcpy(copy, name);
     mutex->Lock();
-    m_3ac.Push(elem);
+    self->m_3ac.Push(elem);
     mutex->Unlock();
 }
+#undef self
 
 // CSVROWS
 // samp-server,0x004351c0,?Func004351C0_37E@@YAXPAUCParse37E@@PAUCExpr37E@@HH@Z,src/smallfuncs37.cpp,

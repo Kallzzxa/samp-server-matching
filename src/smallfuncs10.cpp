@@ -637,6 +637,17 @@ void CUnk00465EA0::Wrap(int id)
             // movzx id, dl=[eax+ecx+0x155], call no mov;
             // unnamed first load + typed e landed e in
             // EAX + mov ecx,eax, obj 95 vs orig 93).
+            // R11: element load before the m_pp test
+            // (orig ecx=m_pp[i] test, ecx=m_pp2[i] test,
+            // eax=movzx id, dl=[eax+ecx+0x155], call with
+            // no mov; p-first order + CallIf dummy landed
+            // e in EAX + mov ecx,eax, obj 95 vs orig 93).
+            // Loading e first may claim ECX for it and
+            // leave EAX for the p test and the movzx id.
+            CElem00465EA0 *e = m_pp2[i];
+            if (!e) {
+                continue;
+            }
             void *p = m_pp[i];
             if (!p) {
                 continue;
@@ -677,10 +688,6 @@ void CUnk00465EA0::Wrap(int id)
                 // id, dl=[eax+ecx+0x155], call no mov;
                 // int e landed EAX + mov ecx,eax 95/93,
                 // typed e + m_flag[] also EAX earlier).
-                CElem00465EA0 *e = m_pp2[i];
-                if (!e) {
-                    continue;
-                }
                 CallIf00465EA0(id, e);
             }
     }
@@ -1029,7 +1036,14 @@ void __stdcall Func00463F80(int id)
                 // folded, obj 95/97).
                 if (e && (unsigned short)id < 1024 &&
                     Flag00463F80(e, id, 0)) {
-                    e->Helper(id);
+                    // R11: call through an explicit self
+                    // copy (orig e in EAX, ecx=movzx id,
+                    // dl=[ecx+eax+0x14dd], push ebx, mov
+                    // ecx,eax, call; variadic dummy alone
+                    // obj 96 vs orig 97).  The copy is the
+                    // mov ecx,eax materialization.
+                    CElem00463F80 *self = e;
+                    self->Helper(id);
                 }
             }
         } while (++i != 1000);
@@ -1599,11 +1613,23 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
         // movzx ebx,dx / push ebp / ebp=pe / test /
         // pop ebp / pop ebx; plain idx/pe got no
         // callee-saved homes, obj 130 vs orig 133).
-        unsigned int idx = a1;
-        void *pe = GetPe004640F0((CPool004640F0 *)pool, a2, 0);
+        // R11: pe through an explicit ushort bound
+        // plus a widened index copy, a1 used direct so
+        // eax=movzx si stays live across the pe check
+        // (orig cmp dx,0x3e8 / push ebx / movzx ebx,dx /
+        // push ebp / ebp=[edi+ebx*4+0x24de4] / test /
+        // pop ebp / pop ebx, lea edi,[eax+0x7d] after;
+        // variadic dummy + idx local obj 125 vs orig
+        // 133).  With eax/ecx/dx all live, the index
+        // copy and pe must claim callee-saved homes.
+        void *pe = 0;
+        if (a2 < 1000) {
+            unsigned int idx2 = a2;
+            pe = ((CPool004640F0 *)pool)->m_pp[idx2];
+        }
         if (pe) {
         CElem004640F0 *e =
-            (CElem004640F0 *)((char *)this + idx * 0x21);
+            (CElem004640F0 *)((char *)this + a1 * 0x21);
         e->Set(a2, a3, a4, a5);
         Helper00463FF0(a1);
         // R5: pe live to the return test (orig push ebx /
@@ -2144,7 +2170,13 @@ int Func00471C40(void *amx, int *params)
     // orig 130).  The explicit label may place the
     // fallback store exactly at the fail target.
     int len;
-    char *str;
+    // R11: register str with the goto fail shape (orig
+    // ebx=params, edi=n, esi=str, mov esi,0x4fc400 at
+    // the fail label, eax=[ebx+4], ecx=g, push
+    // esi/eax/ecx; plain str + goto same size 130,
+    // byte mismatch).  The hint may claim the ESI
+    // home across the alloca and the tail call.
+    register char *str;
     Helper00403100(amx, params[2], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len <= 0) {
@@ -2241,8 +2273,14 @@ int Func004774C0(void *amx, int *params)
 fail:
     str = 0;
 done:;
-    return Helper0046FCB0(
-        amx, p[2],
-        ((CConsole004774C0 *)g_pConsole)->Helper(str),
-        p[3]);
+    // R11: console result split into a named local
+    // before the tail call, with the goto fail shape
+    // (orig [ebx+0xc] pushed before the console Helper
+    // call, [ebx+8] after, add esp,0x10; nested-call
+    // tail + goto obj 137 vs orig 135).  The named
+    // result may restore the push scheduling.
+    {
+        char *r = ((CConsole004774C0 *)g_pConsole)->Helper(str);
+        return Helper0046FCB0(amx, p[2], r, p[3]);
+    }
 }

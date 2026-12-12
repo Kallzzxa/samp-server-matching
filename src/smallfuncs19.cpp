@@ -694,14 +694,21 @@ CUnk00468230::CUnk00468230(char *name)
 // bl only, ecx/edx preserved across calls; int(char)
 // was only tried in the structured form, B18R3 189,
 // char(char) in the goto shape B18R9 172 vs orig 152).
-__declspec(noinline) int Helper00468C60_19(char c)
+// B18R11: char(char) helper restored (matched
+// 468d50 idiom) + register params (orig esi=s /
+// ebp=sub / edi=s-sub / cl=c / dl=first+d / bl=
+// result, ecx/edx preserved across calls; B18R10
+// int helper in goto shape was inert 172 vs orig
+// 152, char helper B18R9 also 172 -- register
+// params seating esi/ebp was never tried).
+__declspec(noinline) char Helper00468C60_19(char c)
 {
     if (c > 0x60 && c < 0x7b)
-        return c - 0x20;
+        return (char)(c - 0x20);
     return c;
 }
 
-char *Func00468C80(char *s, char *sub)
+char *Func00468C80(register char *s, register char *sub)
 {
     // B18R1: orig block shape exactly -- first computed
     // once per outer iteration into DL and preserved
@@ -1110,7 +1117,14 @@ static __forceinline CObj004910C0 *Ret004910C0(
 }
 
 #pragma optimize("y", off)
-CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
+// B18R11: noinline added to y-off (orig ebx/esi/edi
+// all pushed with only esi used, esp save, alloc
+// temp, state 0, result temp, state byte 1, shared
+// tail; B18R10 dummy callee was inert 110 vs orig
+// 114 -- exactly the ebx/edi push/pop pairs. The
+// noinline frame shape is the untried lever).
+__declspec(noinline) CObj004910C0 *__stdcall Func004910C0(
+    int a, int b, int c, int d, int e)
 {
     // B18R1: direct return of the new-expression (R9
     // y-off + volatile q gave obj=102 vs orig 114;
@@ -1241,9 +1255,15 @@ CIter0049AE60 CUnk0049AE60::Wrap(CIter0049AE60 first,
     // both MyPtr expansions against ebx, duplicated
     // tails; B18R9 begin()+if/else arms was 89 vs
     // orig 95 -- begin() never seats buf in ebx).
-    char *buf = (char *)&m_4;
+    // B18R11: register buf/off (orig lea ebx,[edi+4]
+    // second instruction, ebx preserved across the
+    // call for both MyPtr expansions, esi=off; B18R10
+    // plain buf+b was 87 vs orig 95, begin() form
+    // B18R9 89 -- register hints on buf/off in this
+    // shape were never tried together).
+    register char *buf = (char *)&m_4;
     CIter0049AE60 b(m_18 < 16 ? buf : m_4);
-    int off = first.m_0 == 0 ? 0 : first.m_0 - b.m_0;
+    register int off = first.m_0 == 0 ? 0 : first.m_0 - b.m_0;
     Method00469A00(off, last.m_0 == 0 ? 0 : last.m_0 - first.m_0);
     // B18R9: second MyPtr expansion as explicit
     // if/else return arms (orig cmp m_18,0x10 / jc /
@@ -1434,6 +1454,19 @@ extern char g_sz004BB9B4[];
 // vs orig 144 -- the 8-byte state -1 store plus a
 // byte. An empty body after mem-inits is the shape
 // where the state reset is dead).
+// B18R11: base ctor definition visible before the
+// derived ctor (orig temp string freed inline after
+// the base call, m_2c/m_28 stores, vptr store last,
+// NO EH state -1 store; B18R10 const-member form
+// was 153 vs orig 144 -- the 8-byte state -1 reset
+// plus a byte. With the base body visible the
+// compiler knows the base subobject state, so the
+// reset after the mem-inits is dead). Definition
+// text unchanged, still noinline.
+__declspec(noinline) CUnk0049B000::CUnk0049B000(const CStrExc19 &s) : m_c(s)
+{
+}
+
 CUnk0049B060::CUnk0049B060(int a, int b)
     : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)), m_28(a), m_2c(b)
 {
@@ -1459,10 +1492,6 @@ void Func0046A0C0()
 
 // 0x0046a000 / 0x0049b000 (exception ctor from string)
 __declspec(noinline) CUnk0046A000::CUnk0046A000(const CStrExc19 &s) : m_c(s)
-{
-}
-
-__declspec(noinline) CUnk0049B000::CUnk0049B000(const CStrExc19 &s) : m_c(s)
 {
 }
 

@@ -301,7 +301,14 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         // address for Get; a named pointer local is a
         // value the allocator can keep as esi itself
         // across both calls).
-        CUnk00452300 *sub = &m_340;
+        // B18R11: register hint on the sub-object
+        // pointer (obj 165 vs orig 161; orig add esi,
+        // 0x340 once, mov ecx,esi for both Wrap and
+        // Get.  The plain pointer local R10 still
+        // recomputed lea ecx,[esi+0x340] for Get;
+        // boosting sub's priority should seat it in
+        // esi itself across both calls).
+        register CUnk00452300 *sub = &m_340;
         int idx = sub->Wrap(&id, (bool *)&flag);
         if (!flag)
             goto fail;
@@ -571,7 +578,13 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // shrank to mov+shl; a sum of two scaled terms is
     // the strength reduction VC7.1 emits as the scaled
     // lea with zero displacement).
-    o->m_30 = size * 4 + size * 4;
+    // B18R11: shift form size<<3 (obj 151 vs orig
+    // 153; orig lea ecx,[esi*8+0] 7 bytes / mov
+    // [ebx+30],ecx.  Multiply, array-index,
+    // address-cast and scaled-sum forms all shrank
+    // to mov+shl; a shift of the esi-resident size
+    // is the untried strength-reduction input).
+    o->m_30 = size << 3;
     int uu = unused;
     o->m_28 = 0;
     o->m_2c = 0;
@@ -832,8 +845,16 @@ CUnk00463450::CUnk00463450()
     // this round restores the R8 shape exactly to
     // recover them).
     CObj00463450 *obj = new CObj00463450;
-    pair.val.p = obj;
-    obj->Method0044E700(g_obj004CE240);
+    // B18R11: val store as comma in the Method
+    // argument, obj local kept (same-size diff;
+    // orig push g_obj / mov ecx,eax / trylevel=0 /
+    // obj stored back into val / call Method.  The
+    // separate val store statement R10 scheduled
+    // ahead of the push; the comma form makes the
+    // store part of the call setup so it can sink
+    // after the push and ecx load, without the
+    // assignment-expression this of R9).
+    obj->Method0044E700((pair.val.p = obj, g_obj004CE240));
     // B18R8: key re-zero as comma in the first
     // argument (same-size diff; orig lea edx,[esp+c]
     // push edx / lea eax,[esp+c] push eax / mov ecx,
@@ -928,6 +949,17 @@ struct CUnk00465320 {
     void Wrap();
 };
 
+// B18R11: global optimizations off for this
+// function only (obj 73 vs orig 92; orig push ebx/
+// ebp/esi/edi, eax=this, lea esi,[eax+0xf46280],
+// ebp=2000, ebx=0, jmp over the outer pad, inner
+// edi=1000 / lea edx,[esi-0xf46280], dec/jnz
+// bottoms, pads at both heads.  Every source shape
+// R1-R10 strength-reduced/flattened to a 73-byte
+// walk under global optimization; disabling it
+// keeps the two-level counters, zero register and
+// alignment pads the orig block layout has).
+#pragma optimize("g", off)
 void CUnk00465320::Wrap()
 {
     // Orig: this copied to EAX, outer count EBP, zero EBX,
@@ -1069,6 +1101,7 @@ void CUnk00465320::Wrap()
             goto outer_loop;
     }
 }
+#pragma optimize("g", on)
 
 // 0x00467c60 (file CRC32, returns byte count)
 extern unsigned int Crc00467C20(unsigned int crc, unsigned char *buf,

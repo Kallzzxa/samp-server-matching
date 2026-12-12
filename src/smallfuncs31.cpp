@@ -733,8 +733,14 @@ void CUnk0045B070::Wrap(int a1, int a2, int a3, CArg0045B070 *a4)
         // 2-byte excess. Inline cast was only tried
         // with a plain ratio, B18R6, where the
         // conversion hoisted before the call).
-        double limit = Method0045AFE0();
-        if ((float)ratio > limit) {
+        // B18R11: callee call inline in the compare, no
+        // limit local, volatile ratio kept (orig fstp
+        // qword ratio / call / fld qword / fst dword
+        // same slot / fcompp, frame 0xc; B18R10 named
+        // limit local was 264 vs orig 266 -- the limit
+        // home/reload scheduling is the 2-byte gap.
+        // Inline call was only tried with plain ratio).
+        if ((float)ratio > Method0045AFE0()) {
             return;
         }
     }
@@ -966,69 +972,50 @@ struct CUnk0045D840 {
 
 void CUnk0045D840::Wrap()
 {
-    // R7: e declared before q, plain this (R6 volatile
-    // self reloaded this per use, q at [esp+0x10], no ebx,
-    // 254 vs orig 251; orig this spilled once at
-    // [esp+0x10], ebx=q.m_4 / ebp=q.m_c cached, esi=e).
-    // B18R2: field-form loop, no cap/head locals and no
-    // TryPop (orig ebp=q.m_c / ebx=q.m_4 cached by the
-    // compiler itself, tail reloaded per iteration,
-    // cap/head reloaded only on the inner-loop exit
-    // path; B18 explicit cache+reload missed) and a
-    // pointer-walk inner loop (orig ebx=&e->m_d0,
-    // push ebx / call / ebx+=4, edi=i).
+    // B18R11: size-test loop in Wrap itself, cap/head
+    // locals live across iterations and reloaded only
+    // after the inner loop (orig ebp=q.m_c / ebx=q.m_4
+    // loaded once, loop head reloads only ecx=tail,
+    // size test jz exit, pop arms in ebx, ebp/ebx
+    // reloaded only on the inner-loop exit path, tail
+    // jmp back to the tail reload; B18R10 while-assign
+    // TryPop + do-while inner was 256 vs orig 251 --
+    // the per-iteration TryPop reload/test pair is
+    // the excess. No e null test: size is the exit.
+    // Inert before: field-form outer 244, TryPop+cnt
+    // 254, register p for-loop 254, do-while 256).
     CElem0045D840 *e;
     CQueue0045D840 q;
     q.Method0044E2A0(m_10);
-    // B18R5: fused TryPop (register cap/head) combined
-    // with the B18R4 cnt-reload inner loop -- never
-    // tried together (orig ebp=q.m_c / ebx=q.m_4 cached
-    // from the size test through the pop arms, ecx=tail
-    // reloaded at the loop head, ebp/ebx reloaded only
-    // after the inner loop; B18R4 field-form outer was
-    // 244 vs orig 251, cap/head not cached).
-    // B18R8: assignment in the while condition
-    // (orig size test jz exit, loop tail jumps back
-    // to the tail reload with ebp/ebx q-cache live;
-    // B18R7 for+break was 254 vs orig 251 -- the
-    // separate break test is the excess).
-    while ((e = (CElem0045D840 *)q.TryPop()) != 0) {
+    unsigned int cap = q.m_c;
+    unsigned int head = q.m_4;
+    for (;;) {
+        unsigned int tail = q.m_8;
+        unsigned int size =
+            head > tail ? cap - head + tail : tail - head;
+        if (!size) {
+            break;
+        }
+        head++;
+        q.m_4 = head;
+        if (head == cap) {
+            e = (CElem0045D840 *)q.m_0[cap - 1];
+            q.m_4 = 0;
+            head = 0;
+        } else if (head == 0) {
+            e = (CElem0045D840 *)q.m_0[cap - 1];
+        } else {
+            e = (CElem0045D840 *)q.m_0[head - 1];
+        }
         if (!e->m_0) {
-            // B18R4: explicit cnt local reloaded after
-            // each call, non-volatile m_4 (orig edx=
-            // e->m_4 / inc / test / jle before lea ebx,
-            // then eax=e->m_4 / inc edi / ebx+=4 / inc
-            // eax / cmp edi,eax per iteration, ebp/ebx
-            // q-cache reloaded only on this path;
-            // B18R3 volatile m_4 was 244 vs orig 251).
-            // B18R6: field-condition for, no cnt local,
-            // TryPop kept (orig edx=e->m_4 / inc / test /
-            // jle initial check, then eax=e->m_4 reload /
-            // inc edi / ebx+=4 / inc eax / cmp edi,eax
-            // per iteration, ebp/ebx q-cache reloaded
-            // only after this loop; B18R5 TryPop + cnt
-            // local was 254 vs orig 251, the cnt slot
-            // and its reload/store pair are the excess).
-            // B18R9: register p (orig ebx=&e->m_d0,
-            // push ebx / call / ebx+=4, ebp/ebx q-cache
-            // reloaded only after this loop; B18R8 plain
-            // p was 254 vs orig 251 -- p took a
-            // caller-saved seat and the q-cache reload
-            // pair landed inside the loop path).
-            // B18R10: explicit pre-test + do-while
-            // (orig edx=e->m_4 / inc / test / jle skip,
-            // lea ebx,[esi+0xd0], loop push ebx / call /
-            // eax=e->m_4 / inc edi / ebx+=4 / inc eax /
-            // cmp edi,eax / jl, ebp/ebx q-cache reloaded
-            // only after; B18R9 register p in a for-loop
-            // was 254 vs orig 251 -- the for rotation
-            // keeps an extra test/reload in the path).
             if (e->m_4 + 1 > 0) {
-                register void **p = e->m_d0;
+                register void **pp = e->m_d0;
                 int i = 0;
                 do {
-                    q.Method0044E2A0(p++);
+                    q.Method0044E2A0(pp++);
                 } while (++i < e->m_4 + 1);
+                cap = q.m_c;
+                head = q.m_4;
             }
         }
         Method0045C910(e);
@@ -1637,8 +1624,14 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
     // dst+1 recomputed for the call, same size).
     unsigned char *p1 = dst + 1;
     *p1 = pad;
-    for (i = 0; i < padCount; i++) {
-        dst[2 + i] = Helper0045AF90();
+    // B18R11: unsigned pad-loop counter, separate from
+    // the signed final-loop i (orig xor esi,esi / test
+    // ebx,ebx / jbe skip / call / store [esi+ebp+2] /
+    // inc esi / cmp esi,ebx / jc -- unsigned compare
+    // and pre-test; signed i shared with the final
+    // loop was same size 261, byte diffs).
+    for (unsigned int j = 0; j < padCount; j++) {
+        dst[2 + j] = Helper0045AF90();
     }
     ctx.Method0044E170(p1, len + padCount + 1);
     {
@@ -1741,8 +1734,15 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     for (; i < len; i += 8) {
         Method004639C0(&s[i], &s[i + 4]);
     }
-    hdr = dst[0];
-    i = dst[1] & 0xf;
+    // B18R11: named dst alias taken after the decrypt
+    // loop (orig mov ebx,[esp+0x28] dst / mov al,[ebx]
+    // hdr / mov al,[ebx+1] pad, ebx=dst through the
+    // copy arms; B18R10 inline h check was 255 vs
+    // orig 254 -- dst itself is the unseated claimant
+    // reloaded per use).
+    unsigned char *d = dst;
+    hdr = d[0];
+    i = d[1] & 0xf;
     {
         // R9: len decremented in place, -2 separate
         // (orig sub ebp,esi / lea eax,[ebp-2] /
@@ -1773,11 +1773,11 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
                          (unsigned char)ctx.m_8) != hdr) {
         return 0;
     }
-    if (s == dst) {
-        Helper004A0850(dst, s + i + 2, *out);
+    if (s == d) {
+        Helper004A0850(d, s + i + 2, *out);
         return 1;
     }
-    memcpy(dst, s + i + 2, *out);
+    memcpy(d, s + i + 2, *out);
     return 1;
 }
 

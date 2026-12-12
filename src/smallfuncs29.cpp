@@ -211,7 +211,11 @@ __declspec(noinline) static void Func00401240(int len,
     // Round 8: c is a register char (orig mov BL,[EDI+EAX-1] /
     // and EBX,0x7f; int c with mask at the load same-size).
     register char c;
-    int tail = sp;
+    // Round 11: tail is volatile (orig tail homed in the
+    // [ESP+4] slot, mov [ESP+4],EBP zero store at entry,
+    // mov EBX,[ESP+0xc] load / mov [ESP+0xc],EBX store
+    // around each queue insert; plain tail same-size).
+    volatile int tail = sp;
     while (len > 0) {
         value = 0;
         shift = 0;
@@ -347,7 +351,10 @@ int Func00401320(CAmx29 *amx, char *hdr)
         // then dat reloaded into EDI for the stk sub).
         int dat = *(int *)(hdr + 0x10);
         int hlw = *(int *)(hdr + 0x14) - dat;
-        int stk;
+        // Round 11: register stk (orig stk=EDX, mov ECX,EDX
+        // copy for m_20 scheduled before the m_24/m_20
+        // stores; plain stk obj 223 vs orig 222).
+        register int stk;
         amx->m_1c = hlw;
         {
             // Batch 18 R3: volatile reload (orig mov EDI,
@@ -565,8 +572,16 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
             // in EBX for the BL/BH pad copies, count slot
             // store, EDX=count across REP, ESI+=EDX; named
             // n local obj 195 vs orig 182).
-            memset(i + buf, pad, w - i);
-            i = w;
+            // Round 11: named count, i += count after the
+            // memset (orig sub EBX,ESI count, count slot
+            // store, EDX=count across REP, add ESI,EAX
+            // after; inline w-i with i=w obj 189 vs 182,
+            // w kept live across the memset).
+            {
+                int count = w - i;
+                memset(i + buf, pad, count);
+                i += count;
+            }
         }
     }
     *(i + buf) = 0;
@@ -612,7 +627,10 @@ __declspec(noinline) static int Func00403D30(int *state, char *sign,
     // EBP / mov EBP,fill / ja default / jmp table; fill-
     // alias-first form same-size mismatch, EBP load
     // scheduled before the state load).
-    int st = *state;
+    // Round 11: unsigned state value (orig mov EDX,[ECX] /
+    // cmp EDX,3 / ja default, byte-table-free jump table;
+    // signed st same-size mismatch).
+    unsigned int st = (unsigned int)*state;
     // Round 10: c cached in a register char alias (orig
     // mov AL,[ESP+4] once before push EBP, cmp AL,imm in
     // every case, movsx EAX/EDX,AL for the digits; param-
@@ -948,8 +966,10 @@ int Func00405770(void *amx, void *nodep)
     // the epilogue, obj 204 vs orig 185).
     if (size <= 0)
         goto zero;
+    // Round 11: shift form (orig shl EBX,2 on the pack
+    // arm; size *= 4 obj 204 vs orig 185).
     if (pack)
-        size *= 4;
+        size <<= 2;
     Helper00403100(amx, node->m_8, &cell);
     buf = (char *)_alloca(size);
     if (!buf || !cell)
@@ -1117,7 +1137,15 @@ int Func004062F0(void *amx, void *nodep)
     return Helper004030F0(amx2, 10);
 unpack:
     Helper00403100(amx2, node->m_4, (int **)&cell2);
-    result = Func00406100(cell, len, cell2);
+    // Round 11: explicit src/dst temps (orig mov EDI,
+    // [cell] / mov EAX,[cell2] / mov EDX,[len] reload
+    // order into 0x406100; direct cell/len/cell2 args
+    // obj 162 vs orig 168).
+    {
+        int *src = cell;
+        int *dst = cell2;
+        result = Func00406100(src, len, dst);
+    }
     if (!result)
         return len;
     return Helper004030F0(amx2, result);
@@ -1217,7 +1245,14 @@ int Func00406850(void *amx, void *nodep)
             // [ESI+EDI] in B18R2).
             int idx = (int)&((char *)count)[i];
             c = *Func00406170(idx, (char *)cell);
-            *Func00406170(i, (char *)cell) = c;
+            // Round 11: named dst temp (orig mov EAX,ESI /
+            // call 0x406170 / test BL,BL / mov [EAX],BL,
+            // dst pointer in EAX across the test; direct
+            // *Func00406170 store same-size mismatch).
+            {
+                char *dst = Func00406170(i, (char *)cell);
+                *dst = c;
+            }
         } while (c);
         if (i == 0) {
             *cell = 0;
@@ -1330,7 +1365,11 @@ __declspec(noinline) static int Func00406D10(int len, char *volatile dstp,
     // entry, c=EBP, d in its own slot [esp+0x1c];
     // register a/b/c obj 239 vs orig 242, c home-slot
     // load folded away).
-    int c = 0;
+    // Round 11: c uninitialised (orig c home slot loaded
+    // push EBP / mov EBP,[ESP+0x18] at loop entry, c
+    // computed lea EBP,[ECX*4] only on the n>1 arm;
+    // c = 0 with c-before-d obj 249 vs orig 242).
+    int c;
     int d;
     // Round 6: c zero-initialised (orig c home slot in
     // the sub-0x10 frame, push EBP / mov EBP,[c slot] at
@@ -1431,13 +1470,17 @@ __declspec(noinline) static int Func004083A0(char *volatile strp)
     // and on the common quote arm, before push ESI /
     // lea ESI,[EDI+1] / xor EAX,EAX; single post-switch
     // preload same-size mismatch).
-    switch (quote) {
-    case '"':
-    case '\'':
-    case '`':
+    // Round 11: switch on quote - '"' (orig movsx EAX,CL /
+    // add EAX,-0x22 / cmp EAX,0x3e / ja default, byte
+    // table + jump table; plain switch (quote) same-size
+    // mismatch).
+    switch (quote - '"') {
+    case 0:
+    case '\'' - '"':
+    case '`' - '"':
         ch = str[1];
         break;
-    case '[':
+    case '[' - '"':
         quote = ']';
         ch = str[1];
         break;

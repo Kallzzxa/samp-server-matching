@@ -326,7 +326,19 @@ extern "C" int _ms_p5_test_fdiv(void)
     // obj 53 vs orig 64 (constant-folded through
     // the cast) -- reverted to the R8 volatile y
     // reads; return form changed below.
-    z = *(double *)&x - (*(double *)&x / y) * y;
+    // B18R11: z computed in two statements --
+    // quotient product first, then x - z in place
+    // (single expression same-size through R10).
+    // Orig fld [ebp-0x10] / fdiv [ebp-8] / fmul
+    // [ebp-8] / fsubr [ebp-0x10] / fstp [ebp-0x18]
+    // / fld [ebp-0x18]: the product stays in st0
+    // and fsubr takes x as its memory operand.
+    // Assigning the product to z first makes it
+    // the named subtrahend, so z = x - z is the
+    // in-place fsubr-memory form with z's slot
+    // written once by the final fstp.
+    z = (*(double *)&x / y) * y;
+    z = *(double *)&x - z;
     // Batch 18 R6: boolean return expression instead
     // of if-return (R5 form same-size diff). Orig
     // fld [ebp-0x18] / fcomp 1.0 / fnstsw / test
@@ -755,8 +767,19 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // or-assign on the same variable is the source
     // form of that opcode and keeps mask in edx
     // for the in-place shl.
-    mask |= -1;
-    mask <<= s;
+    // B18R11: tail mask as one -1 << s assignment
+    // (obj 117 vs orig 114; mask |= -1 / mask
+    // <<= s same-size excess through R10). Orig
+    // or edx,-1 / mov ecx,esi / shl edx,cl / push
+    // 3 / pop ecx / and [eax+ebx*4],edx: the -1
+    // is ORed into the edx the test mask occupied
+    // and shifted in place. A single mask = -1
+    // << s expression names that whole value at
+    // once, so the compiler can keep it in edx
+    // across the or/shl pair instead of treating
+    // the compound updates as two separate
+    // read-modify-writes of a live variable.
+    mask = -1 << s;
     m[i] &= mask;
     for (i++; i < 3; i++) {
         m[i] = 0;

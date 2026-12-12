@@ -24,6 +24,8 @@
 
 extern "C" void *_alloca(unsigned int size);
 #pragma intrinsic(_alloca)
+extern "C" void _ReadWriteBarrier(void);
+#pragma intrinsic(_ReadWriteBarrier)
 
 // ---- callees (9570277 smallfuncs20.cpp shared decls) ----
 static int Helper0040E4C0(void *p); // eax=p; ecx=flags implicit (R8)
@@ -187,6 +189,16 @@ int __fastcall Func0040E500(int flags, CUnk0040E500 &p)
     // Mangling and /Ob1 row unchanged.
     int n = Helper0040E4C0(&p); // ecx=flags left for callee
     n &= 0xfff;
+    // B18R11: compiler barrier between the mask and the
+    // m_3 test (B18R10 goto form inert: obj 47 vs orig
+    // 46, mov al,[edx+3] still hoisted ahead of and
+    // esi,0xfff; volatile member/reference/nested-if
+    // forms all hoisted the same way). The barrier
+    // forbids scheduling the byte load above the mask,
+    // so orig and esi,0xfff / test byte ptr [edx+3],4
+    // should emit (-1). No code emitted; mangling and
+    // /Ob1 row unchanged.
+    _ReadWriteBarrier();
     if (p.m_3 & 4)
         goto done;
     if (!p.m_4)

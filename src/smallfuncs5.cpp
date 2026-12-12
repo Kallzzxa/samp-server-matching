@@ -558,8 +558,17 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
     // store it can sink there while the child load
     // rises ahead of the memory-or).
     do {
-        node->m_w20 = value;
+        // B18R11: flag reference bound before the
+        // w20 store (same-size diff; orig mov eax,
+        // [esi+8] / or byte ptr [esi+2],1 / push edi
+        // / push eax / mov [esi+20],di / call.  R10
+        // stored w20 first and the child load still
+        // scheduled after the or; binding the flag
+        // address first pins node in esi ahead of
+        // both stores so the child load can rise
+        // ahead of the memory-or).
         unsigned char &flag = node->m_b2;
+        node->m_w20 = value;
         flag |= 1;
         Walk0040FDA0(node->m_8, value);
         node = node->m_c;
@@ -1576,7 +1585,16 @@ tail:
     // movzx edx,[edx] / movzx eax,[ecx] / movzx edx,
     // table[edx] / movzx eax,table[eax] / sub eax,edx;
     // named cb/ca locals put the a-side load in ecx).
-    return g_table00408450[*a] - g_table00408450[*b];
+    // B18R11: explicit int casts on both table
+    // results (same-size diff; orig tail movzx edx,
+    // [edx] / movzx eax,[ecx] / movzx edx,table[edx]
+    // / movzx eax,table[eax] / sub eax,edx.  The
+    // plain subtraction R5 and every named-local
+    // form coloured a side into ecx or byte loads;
+    // int-typed operands force both lookups to
+    // zero-extend into edx/eax for the subtraction).
+    return (int)g_table00408450[*a] -
+           (int)g_table00408450[*b];
 }
 
 // 0x004084a0
@@ -2151,10 +2169,18 @@ void Free00410150(int p)
     // done, head mov eax,[edi+esi*4].  R7 if-block+goto
     // and the early-return for/do forms all mismatched;
     // this combination is untried).
-    if (!p) {
+    // B18R11: base assigned before the guard and
+    // the guard tests base (same-size diff; orig
+    // push edi / mov edi,[esp+8] / test edi / jz
+    // pop-ret / push ebx / mov ebx,[edi-4] / sub
+    // edi,4.  Guarding on p loaded it into eax for
+    // the test and only then moved it to base;
+    // with base live from entry it should claim
+    // edi at the load itself).
+    base = (void **)p;
+    if (!base) {
         return;
     }
-    base = (void **)p;
     {
     // B18R3: i declared/initialised before count
     // and the base-- (int-param form R2 same size

@@ -443,12 +443,20 @@ void CUnk004845A0::Wrap(CArg004845A0 u)
     // compiler home u to a frame slot (+4) so &u.i
     // is ready before the pushes; &(u.i = t) makes
     // the store part of forming the first argument.
-    if (u.f < g_004BEF1C) {
-        u.f = g_004BEF1C;
-    } else if (u.f > g_004BE484) {
-        u.f = g_004BE484;
-    }
-    int t = (int)((u.f + g_004BE484) * g_004BEF18);
+    // B18R11: clamp as one ternary assignment
+    // (obj 96 vs orig 92; &(u.i = t) arg form kept).
+    // Orig fld [esp+4] / fcom min / jp / fstp st0 /
+    // fld min / jmp, else fcom max / jnz / fstp /
+    // fld max, then fadd/fmul/ftol with no slot
+    // traffic: the clamped value never leaves st0.
+    // Statement if/else assignments to u.f give the
+    // union a home the compiler materialises (+4);
+    // a single ?: expression feeding t directly
+    // keeps the clamp a pure st0 value with u only
+    // named again for the final &(u.i = t) store.
+    float f = u.f < g_004BEF1C ? g_004BEF1C
+              : u.f > g_004BE484 ? g_004BE484 : u.f;
+    int t = (int)((f + g_004BE484) * g_004BEF18);
     Wrap2(&(u.i = t), 16, 1);
 }
 
@@ -564,11 +572,23 @@ float CUnk004891B0::Wrap(volatile int id)
     // that load ahead of push esi. Top-level
     // volatile should not change the mangling
     // (?Wrap@CUnk004891B0@@QAEMH@Z).
+    // B18R11: explicit byte-offset arithmetic, no
+    // element type (twin A/B vs 0x0049f070's split
+    // idx declaration; nested t/e form same-size
+    // through R10). Orig imul eax,0x3d / mov
+    // ecx,[eax+esi+0x2d] / add eax,esi / cmp ecx,3
+    // / je / fld [eax+0x35]: the scaled offset is
+    // a standalone value used with base+offset for
+    // the m_2d load before add eax,esi forms the
+    // element base. Naming off = idx * 0x3d and
+    // loading through (char *)this + off + 0x2d,
+    // then (char *)this + off for the fld, writes
+    // that two-step address formation in source.
     if (idx >= 0) {
-        int t = m_arr[idx].m_2d;
-        CElem004891B0 *e = &m_arr[idx];
+        int off = idx * 0x3d;
+        int t = *(int *)((char *)this + off + 0x2d);
         if (t == 3) {
-            return e->m_35;
+            return *(float *)((char *)this + off + 0x35);
         }
     }
     return g_004B2700;
@@ -576,7 +596,20 @@ float CUnk004891B0::Wrap(volatile int id)
 
 float CUnk0049F070::Wrap(volatile int id)
 {
-    int idx = Find(id);
+    // B18R11: idx declared uninitialised, assigned
+    // in a separate statement (twin A/B vs
+    // 0x004891b0's byte-offset arithmetic; body
+    // same-size through R10, so the diff is the
+    // prologue/call scheduling). Orig mov
+    // eax,[esp+4] / push esi / push eax / mov
+    // esi,ecx / call Find / test eax,eax / jl:
+    // id loads before esi is saved and this is
+    // copied after the push. Splitting idx's
+    // declaration from the Find assignment moves
+    // its birth to the call, freeing the entry
+    // scheduling for that load/push/copy order.
+    int idx;
+    idx = Find(id);
     // B18R3: duplicate-default returns over a single
     // element pointer (twin A/B vs 0x004891b0's
     // negated-or index form). Orig mov ecx,[eax+esi+0x2d]
@@ -1252,14 +1285,29 @@ void CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         goto empty00496C30;
     }
     {
+        // B18R11: dst read once into a block-local
+        // d used for every loop store (volatile
+        // dst alone obj 88 vs orig 93, +5 from the
+        // R7 goto form's 83). Orig push esi / mov
+        // esi,[esp+0x10] only inside the non-empty
+        // branch, loop stores [eax+esi], terminator
+        // [eax+esi], empty path reloads ecx: dst is
+        // materialised exactly once, inside the
+        // branch, into esi. Reading the volatile
+        // dst into d at block entry writes that
+        // single late load in source; the loop and
+        // its terminator then store through d while
+        // the empty arm still reloads the bare
+        // volatile parameter.
+        char *d = dst;
         do {
             char c = src[i];
             if (c >= '-' && c <= 'z') {
-                dst[j++] = c;
+                d[j++] = c;
             }
             i++;
         } while (i != len);
-        dst[j] = 0;
+        d[j] = 0;
         return;
     }
 empty00496C30:
@@ -1327,9 +1375,21 @@ void __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
     // Naming aa first makes a's load the earliest
     // live range, claiming ebp at that point.
     unsigned int *aa = a;
-    unsigned int na;
-    for (na = 4; na > 0 && aa[na - 1] == 0; na--)
-        ;
+    // B18R11: while-loop trims and forward scans
+    // (twin A/B vs 0x0049b970's declaration-init
+    // counters; for-form same-size through R10).
+    // Orig lea eax,[ebp+0xc] / cmp [eax],0 / jne /
+    // dec edi / sub eax,4 / test edi,edi / ja is
+    // a pre-tested walking trim whose counter
+    // decrement sits inside the loop body, and
+    // the forward scans test edi before the first
+    // cmp [ebp+esi*4],0. while (na > 0 && ...)
+    // na--; writes the decrement as a body
+    // statement instead of a for-update, which
+    // reschedules the lea/cmp/dec/test rotation.
+    unsigned int na = 4;
+    while (na > 0 && aa[na - 1] == 0)
+        na--;
     // B18R9: plain bb alias born after the a-trim,
     // mirroring twin 0x0049b970's R8 shape exactly
     // (direct volatile out pass in R8 was obj 117
@@ -1341,15 +1401,15 @@ void __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
     // nothing names b before the a-trim, so its
     // load sinks past it.
     unsigned int *bb = b;
-    unsigned int nc;
-    for (nc = 4; nc > 0 && bb[nc - 1] == 0; nc--)
-        ;
-    unsigned int ia;
-    for (ia = 0; ia < na && aa[ia] == 0; ia++)
-        ;
-    unsigned int ic;
-    for (ic = 0; ic < nc && bb[ic] == 0; ic++)
-        ;
+    unsigned int nc = 4;
+    while (nc > 0 && bb[nc - 1] == 0)
+        nc--;
+    unsigned int ia = 0;
+    while (ia < na && aa[ia] == 0)
+        ia++;
+    unsigned int ic = 0;
+    while (ic < nc && bb[ic] == 0)
+        ic++;
     // B18R3: &out[0] at the call (twin A/B vs
     // 0x0049b970). Volatile out alone still pushed the
     // stack slot (obj 117 vs orig 119); orig push edx /
@@ -1483,8 +1543,19 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
     // zeroing still schedules at each scan.
     unsigned int ia;
     unsigned int ic;
-    unsigned int na;
-    for (na = 3; na > 0 && aa[na - 1] == 0; na--)
+    // B18R11: counters initialised at declaration,
+    // for loops without an init clause (twin A/B
+    // vs 0x0049b8f0's while-loop form; for-init
+    // form same-size through R10). Orig mov
+    // edi,3 right after the prologue pushes, lea
+    // eax,[ebp+8] trim, mov edx,3 after b's load:
+    // each count materialises as a standalone
+    // value before its loop, not as part of the
+    // loop header. Declaring na/nc with their
+    // initial values separates that birth from
+    // the trim rotation's scheduling.
+    unsigned int na = 3;
+    for (; na > 0 && aa[na - 1] == 0; na--)
         ;
     // B18R8: plain bb alias born after the a-trim
     // (twin A/B vs 0x0049b8f0's direct volatile
@@ -1498,8 +1569,8 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
     // alias used for the b-trim, ic scan and the
     // call is the untested form.
     unsigned int *bb = b;
-    unsigned int nc;
-    for (nc = 3; nc > 0 && bb[nc - 1] == 0; nc--)
+    unsigned int nc = 3;
+    for (; nc > 0 && bb[nc - 1] == 0; nc--)
         ;
     for (ia = 0; ia < na && aa[ia] == 0; ia++)
         ;
@@ -2135,13 +2206,25 @@ void Func004AD56B(int *dst, int *src)
     // sub ecx,eax / push esi: the count
     // materialises between the loads and the sub,
     // which n-first declaration should schedule.
-    int n = 3;
+    // B18R11: for-count loop instead of do-while
+    // (explicit-diff named-temp do-while same-size
+    // through R10). Orig mov eax,[esp+8] / mov
+    // ecx,[esp+4] / push 3 / pop edx / sub ecx,eax
+    // / push esi, loop mov esi,[eax] / mov
+    // [ecx+eax],esi / add eax,4 / dec edx / jne:
+    // the count is born before the sub and tested
+    // by the dec at the tail. for (n = 3; n; n--)
+    // declares the count in the loop header, so
+    // its push/pop materialisation schedules
+    // against the two loads and the sub as one
+    // header computation instead of a separate
+    // statement the scheduler can sink.
     int diff = (char *)dst - (char *)src;
-    do {
+    for (int n = 3; n; n--) {
         int t = *src;
         *(int *)((char *)src + diff) = t;
         src++;
-    } while (--n);
+    }
 }
 
 // 0x004a33de (amsg_exit)

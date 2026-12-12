@@ -1873,7 +1873,7 @@ samp-server,0x00495be0,?Wrap@CUnk00495BE0@@QAEXHHPAD@Z,src/smallfuncs22.cpp,
 samp-server,0x00495ae0,?Wrap@CUnk00495AE0@@QAAXHHPBDZZ,src/smallfuncs22.cpp,
 samp-server,0x00495cc0,?Wrap@CUnk00495CC0@@QAAXHPBDZZ,src/smallfuncs22.cpp,
 samp-server,0x00486580,?Wrap@CUnk00486580@@QAEXMMM@Z,src/smallfuncs22.cpp,
-samp-server,0x004844b0,?Wrap@CUnk004844B0@@QAEXMMMM@Z,src/smallfuncs22.cpp,
+samp-server,0x004844b0,?Wrap@CUnk004844B0@@QAEXMTMag004844B0@@MM@Z,src/smallfuncs22.cpp,
 samp-server,0x00487730,?Wrap@CUnk00487730@@QAEXXZ,src/smallfuncs22.cpp,
 samp-server,0x00483aa0,?Wrap@CUnk00483AA0@@QAEXHE@Z,src/smallfuncs22.cpp,
 samp-server,0x00489b60,?Wrap@CUnk00489B60@@QAEXH@Z,src/smallfuncs22.cpp,
@@ -3389,7 +3389,7 @@ samp-server,0x004063a0,?Func004063A037B@@YAHPAXRAUCUnk004063A0@@@Z,src/smallfunc
 samp-server,0x004066c0,?Func004066C037B@@YAHPAXPAUCUnk004066C0@@@Z,src/smallfuncs37.cpp,
 samp-server,0x00406930,?Func0040693037B@@YAHPAXPAUCUnk00406930@@@Z,src/smallfuncs37.cpp,
 samp-server,0x0040da70,?Func0040DA70_37C@@YAHPBEIPAUCUnk0040DA70@@@Z,src/sqlite37b.cpp,/Ob1
-samp-server,0x00410a30,?Func00410A30_37C@@YAHPBDHHPAH@Z,src/sqlite410a30.cpp,/Ob1
+samp-server,0x00410a30,?Func00410A30_37C@@YAHPBDPAH@Z,src/sqlite410a30.cpp,/Ob1
 samp-server,0x004110c0,?Func004110C0_37C@@YAEPBD@Z,src/smallfuncs37.cpp,/Ob1
 samp-server,0x00419820,?Func00419820_37C@@YAPADPAUCUnk00419820@@PADH@Z,src/sqlite37b.cpp,
 samp-server,0x0041c290,?Func0041C290_37C@@YAXPAUCUnk0041C290@@PAUCSelect37C@@PAXHRAUCDest37C@@@Z,src/smallfuncs37.cpp,/Ob1
@@ -3579,7 +3579,7 @@ samp-server,0x004905e0,?Method004905E0@CUnk004905E0@@QAEXXZ,src/smallfuncs43.cpp
 samp-server,0x00490770,?Method00490770@CUnk00490770@@QAEXHPBDPAXH@Z,src/smallfuncs43.cpp,
 samp-server,0x00490ce0,?Method00490CE0@CUnk00490CE0@@QAEXPBD@Z,src/smallfuncs43.cpp,
 samp-server,0x004913e0,?Method004913E0@CUnk004913E0@@QAE?AUCIter43b@@EPAUCNode43b@@PAUCPair43b@@@Z,src/smallfuncs43.cpp,
-samp-server,0x00491590,?Method00491590@CUnk00491590@@QAE?AUCIter43b@@PAUCNode43b@@@Z,src/smallfuncs43.cpp,
+samp-server,0x00491590,?Method00491590@CUnk00491590@@QAE?AUCIter43b@@U2@@Z,src/smallfuncs43.cpp,
 samp-server,0x00491870,?Method00491870@CUnk00491870@@QAE?AUCPairRet43b@@PAUCPair43b@@@Z,src/smallfuncs43.cpp,
 samp-server,0x00492f60,?Wrap@CUnk00492F60@@QAEXG@Z,src/smallfuncs43.cpp,
 samp-server,0x004935f0,?Wrap@CUnk004935F0@@QAEXH@Z,src/smallfuncs43.cpp,

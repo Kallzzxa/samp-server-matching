@@ -82,9 +82,11 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef)
     unsigned int limit = (unsigned int)-1;
     limit -= pos;
     diff -= tmp;
-    if (diff < limit) {
-        limit = diff;
-    }
+    // B18R11: both limit clamps as min-ternary
+    // assignments (orig cmp edx,ecx / jnc / mov
+    // ecx,edx twice; if-form clamps B18R2-R10 obj
+    // 77 vs orig 79).
+    limit = diff < limit ? diff : limit;
     // B18R5: avail load split from the subtraction
     // (orig esi=m_c / edi=m_44 / esi-=ebx; B18R4
     // fused avail=m_c-pos load still mismatched at
@@ -100,9 +102,7 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef)
     // mismatched at the same size).
     unsigned int t = avail > tmp ? avail - tmp
                                  : (avail != 0 ? 1 : 0);
-    if (t < limit) {
-        limit = t;
-    }
+    limit = t < limit ? t : limit;
     {
         unsigned int cap = p->m_20;
         if (avail > cap) {
@@ -207,6 +207,12 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     // at the tail; son store before ecx=pos-matchPos.
     // B18R5 for(;;) with head cut test was 224 vs
     // orig 227).
+    // B18R11: volatile distances local (orig edi=
+    // distances, stored back to its slot after the
+    // pair of writes and reloaded at the tail/exit;
+    // plain distances parameter B18R5-R10 obj 217
+    // vs orig 227 with volatile matchPos kept).
+    unsigned int *volatile dist = distances;
     son[cyclicBufferPos] = matchPos;
     unsigned int delta = pos - matchPos;
     while (cutValue-- != 0) {
@@ -237,8 +243,8 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
                     }
                 }
                 if (len < len2) {
-                    *distances++ = len2;
-                    *distances++ = delta - 1;
+                    *dist++ = len2;
+                    *dist++ = delta - 1;
                     len = len2;
                     if (len2 == lenLimit) {
                         break;
@@ -248,7 +254,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
         }
         delta = pos - matchPos;
     }
-    return distances;
+    return dist;
 }
 
 
@@ -375,10 +381,16 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             // ecx=m_24 / eax^=edi / edi=m_2c / edx^=eax
             // / edx&=edi; B18R2-R4 copy-mutate forms
             // still mismatched, obj 162 vs orig 163).
+            // B18R11: data pointer local for the byte
+            // loads (orig ecx=m_0 once, dl=[ecx] /
+            // eax=[ecx+1] / dh=[ecx+2], then ecx=m_24;
+            // repeated p->m_0 indexing B18R2-R10 obj
+            // 161 vs orig 163).
+            unsigned char *data = p->m_0;
             unsigned int hash2Value =
-                p->m_60[p->m_0[0]] ^ p->m_0[1];
+                p->m_60[data[0]] ^ data[1];
             unsigned int hashValue =
-                hash2Value ^ ((unsigned int)p->m_0[2] << 8);
+                hash2Value ^ ((unsigned int)data[2] << 8);
             {
                 unsigned int *hash = p->m_24;
                 // B18R10: register mask (orig ecx=hash /
@@ -534,7 +546,12 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, volatile unsigned int
             hash[hashValue + 0x10400] = pos;
             hash[(hash3Value & 0xffff) + 0x400] = pos;
             hash[hash2Value & 0x3ff] = pos;
-            Helper0048B850_0048B030(avail, oldPos, pos, p->m_0,
+            // B18R11: helper pos argument reloaded from
+            // the field (orig ebx=pos for the hash
+            // stores, then ecx=m_4 reloaded and pushed;
+            // pos local passed B18R5-R10 obj 208 vs
+            // orig 213).
+            Helper0048B850_0048B030(avail, oldPos, p->m_4, p->m_0,
                                     p->m_28, p->m_14, p->m_18, p->m_30);
             {
                 // B18R2: all four loads first, incs, cmp,
@@ -640,9 +657,16 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, volatile unsigned int
             // copy / edx=hash3 copy / ecx=hash, all
             // three live across the stores; reference p
             // B18R8 inert, obj 159 vs orig 171).
-            register unsigned int hash2Value =
-                p->m_60[p->m_0[0]] ^ p->m_0[1];
+            // B18R11: hash2 split around the pos
+            // loads (orig edi=crc[m_0[0]] / eax=m_0[1]
+            // / ebp=m_2c / ebx=m_4 / dh=m_0[2] / ecx=
+            // crc[m_0[3]] / eax^=edi; fused hash2 then
+            // pos B18R5-R10 obj 164 vs orig 171).
+            register unsigned int crcValue = p->m_60[p->m_0[0]];
+            unsigned char byte1 = p->m_0[1];
             pos = p->m_4;
+            register unsigned int hash2Value =
+                crcValue ^ byte1;
             register unsigned int hash3Value =
                 hash2Value ^ ((unsigned int)p->m_0[2] << 8);
             register unsigned int hashValue =

@@ -339,6 +339,15 @@ struct CSub00481510 {
 // per-string wrappers keep two EH units).
 struct CStrWrap00481450 {
     CStr22 m_s;
+    // Batch 18 R11: explicit nothrow forceinline wrapper
+    // ctor/dtor (orig this-spill sinks between the first
+    // string's size and buf[0] stores, state 0 inside the
+    // second string, state 1 byte store between push
+    // 0x7330 and the operator new call; implicit wrapper
+    // special members in R10 hoisted spill/state, same
+    // size).
+    __declspec(nothrow) __forceinline CStrWrap00481450() throw() {}
+    __declspec(nothrow) __forceinline ~CStrWrap00481450() throw() {}
 };
 
 #pragma pack(push, 1)
@@ -425,7 +434,14 @@ CUnk00481510::~CUnk00481510()
     CAlloc00481450 *&sub = m_0;
     if (sub) {
         ((CSub00481510 *)sub)->Method004688A0();
-        Helper004A1368(sub);
+        // Batch 18 R11: free through the throw() operator
+        // delete (orig one EH state 1 set before the null
+        // cmp and kept through both inline string
+        // destructions, no state stores around the free;
+        // the plain Helper004A1368 free decl in R10 left
+        // the body free looking potentially-throwing,
+        // 143 vs 142).  Same alias target 0x004a1368.
+        operator delete(sub);
         sub = 0;
     }
 }
@@ -915,6 +931,18 @@ void CUnk00486580::Wrap(float x, float y, float z)
 
 // 0x004844b0 (write sign bits + compressed magnitudes)
 
+// Batch 18 R11: b parameter as a float/int union (orig
+// all three magnitude temps live in the b parameter
+// slot: first store after push 1/0x10 + mov ecx,esi
+// before its lea, writes 2/3 lea/push that slot before
+// the store; a separate mag local in R8-R10 took its
+// own slot and kept one scheduling for all three, same
+// size).  Symbol changes, see report.
+union CMag004844B0 {
+    float f;
+    int i;
+};
+
 struct CUnk004844B0 {
     void Write(char *data, int bits, int a);
     void Write0();
@@ -943,10 +971,10 @@ struct CUnk004844B0 {
         *p = v;
         Write((char *)p, 16, 1);
     }
-    void Wrap(float a, float b, float c, float d);
+    void Wrap(float a, CMag004844B0 b, float c, float d);
 };
 
-void CUnk004844B0::Wrap(float a, float b, float c, float d)
+void CUnk004844B0::Wrap(float a, CMag004844B0 b, float c, float d)
 {
     // Round 9: first magnitude stored through the b param
     // slot itself (orig push 1/0x10, mov ecx,esi,
@@ -958,7 +986,7 @@ void CUnk004844B0::Wrap(float a, float b, float c, float d)
     } else {
         Write0();
     }
-    if (b < 0.0) {
+    if (b.f < 0.0) {
         Write1();
     } else {
         Write0();
@@ -1002,17 +1030,17 @@ void CUnk004844B0::Wrap(float a, float b, float c, float d)
     // after push 1/0x10 + mov ecx,esi before its lea,
     // writes 2/3 lea/push the slot before the store;
     // __assume in R9 kept one scheduling, same size).
-    volatile int mag = (int)(fabs(b) * 65535.0);
-    Write((char *)const_cast<int *>(&mag), 16, 1);
+    b.i = (int)(fabs(b.f) * 65535.0);
+    Write((char *)&b.i, 16, 1);
     // Batch 18 R5: writes 2/3 also through the b-slot mag
     // reference (orig lea ecx/edx,[esp+0x14] = b slot after
     // push 1/0x10, push lea, mov ecx,esi, then the mag store
     // into that slot; R4 Write16 helper param slot scheduled
     // the store ahead of the lea, same size 240).
-    mag = (int)(fabs(c) * 65535.0);
-    Write((char *)const_cast<int *>(&mag), 16, 1);
-    mag = (int)(fabs(d) * 65535.0);
-    Write((char *)const_cast<int *>(&mag), 16, 1);
+    b.i = (int)(fabs(c) * 65535.0);
+    Write((char *)&b.i, 16, 1);
+    b.i = (int)(fabs(d) * 65535.0);
+    Write((char *)&b.i, 16, 1);
 }
 
 // 0x00487730 (reset player state, respawn helpers)
@@ -1062,8 +1090,14 @@ void CUnk00487730::Wrap()
 {
     if (m_301b) {
         ((CPool00487730 *)g_p004FC438->m_8)->Method00465EA0(m_2d53);
-        for (int i = 0; i < 10; i++) {
-            if (m_2f61[i]) {
+        // Batch 18 R11: explicit slot-pointer walk (orig
+        // lea ebx,[esi+0x2f61] once, cmp dword [ebx],0,
+        // inc edi / add ebx,4 / cmp edi,0xa / jl; the
+        // indexed m_2f61[i] form in R10 recomputed the
+        // element address in the loop, 168 vs 166).
+        int *slot = m_2f61;
+        for (int i = 0; i < 10; i++, slot++) {
+            if (*slot) {
                 Method00486270(i);
             }
         }
@@ -1213,7 +1247,13 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     if (m_2cc9 > 0x2bc) {
         return;
     }
-    CVeh00483AA0 *obj = (CVeh00483AA0 *)pool.Get(uid);
+    // Batch 18 R11: Get keyed by the id parameter's low
+    // word (orig cmp bx,0x7d0 / jc with the pool load
+    // indexed by movzx'd edi, uid kept in edi for the
+    // byte index, both notify pushes and the inc;
+    // Get(uid) with int uid in R10 widened the bound
+    // cmp/load, 228 vs 224).
+    CVeh00483AA0 *obj = (CVeh00483AA0 *)pool.Get((unsigned short)id);
     if (flag) {
         float thr = g_f004EBCFC * g_f004EBCFC;
         if (!(obj->Method004899A0(m_2cfd, m_2d01) <= thr)) {
@@ -1742,7 +1782,15 @@ CPair00482A60 CUnk00482A60::Wrap(int *key)
         left = (unsigned int)*key < node->m_key;
         node = left ? node->m_left : node->m_right;
     }
-    CIter00482A60 p(parent);
+    // Batch 18 R11: iterator p aliased onto the key
+    // parameter slot (orig p slot is the key slot
+    // [esp+0x18], key itself kept in EBP, one lea
+    // ecx,[esp+0x18] shared as first-insert sret and
+    // decrement this, second-insert sret lea reuses the
+    // same slot; a separate p local in R10 duplicated
+    // the lea / slot, 189 vs 185).
+    CIter00482A60 &p = *(CIter00482A60 *)&key;
+    p.m_0 = parent;
     // Batch 18: &p local scoped inside the left block (orig
     // lea ecx,&p before the jne, shared as first-insert
     // sret and decrement this; function-scope pp in R9 and
@@ -1990,16 +2038,24 @@ CUnk00483490::~CUnk00483490()
     // eax / jz exit ahead of the body, jnz back at the
     // tail, no loop-head pad; for-form in R9 was 232
     // vs 231).
+    // Batch 18 R11: guard + do-while body loop (orig
+    // guard cmp edi,eax / jz exit, body head right
+    // after it with no pad, tail reloads head and it,
+    // cmp edi,eax / jnz back to the body head; the
+    // while form in R10 rotated with a pad/extra jump,
+    // 232 vs 231).
     CNode00482A60 *it = m_map.m_head->m_left;
-    while (it != m_map.m_head) {
-        Method00482540(it->m_value);
-        if (it->m_value) {
-            Helper004A1368((void *)it->m_value);
-            it->m_value = 0;
-        }
-        CIterInc00483490 tmp(it);
-        tmp.Method00482610();
-        it = tmp.m_0;
+    if (it != m_map.m_head) {
+        do {
+            Method00482540(it->m_value);
+            if (it->m_value) {
+                Helper004A1368((void *)it->m_value);
+                it->m_value = 0;
+            }
+            CIterInc00483490 tmp(it);
+            tmp.Method00482610();
+            it = tmp.m_0;
+        } while (it != m_map.m_head);
     }
     m_map.ClearInline();
 }
@@ -2040,7 +2096,10 @@ struct CUnk00490520 {
 // reuses the key param slot, reloaded into ECX in its own
 // back-edge block, kcap slot reloaded at the head; plain
 // key in R9 was 178 vs 180).
-CNode00490520 *CUnk00490520::Wrap(CKey00490520 *volatile key)
+// Batch 18 R11: volatile key parameter dropped, kbuf
+// aliased onto the key slot below instead (R10 was
+// 181 vs 180).
+CNode00490520 *CUnk00490520::Wrap(CKey00490520 *key)
 {
     // Round 9: node declared before result (orig node=EBP
     // pushed first, result in the stack slot, kcap reload
@@ -2071,8 +2130,17 @@ CNode00490520 *CUnk00490520::Wrap(CKey00490520 *volatile key)
         // kbuf slot reloaded into ECX on the back edge, kcap
         // reloaded at the loop head; R4 kcap-first decl was
         // 179 vs 180).
-        volatile const char *kbuf = key->m_str.m_buf;
+        // Batch 18 R11: kcap read first, then kbuf aliased
+        // onto the key parameter slot (orig kcap slot
+        // [esp+0x14] stored before the kbuf slot, which is
+        // the key slot [esp+0x1c] holding &key->m_str.m_buf,
+        // reloaded into ECX on the back edge; separate
+        // volatile kbuf/kcap locals in R10 took their own
+        // slots, 181 vs 180).
         volatile unsigned int kcap = key->m_str.m_cap;
+        volatile const char *&kbuf =
+            *(volatile const char **)&key;
+        kbuf = key->m_str.m_buf;
         // Batch 18 R9: for(;;)+break loop form (orig
         // back edge reloads the kbuf slot into ECX in its
         // own block before the loop head, result slot
@@ -2208,9 +2276,14 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b, int c, int d,
     elem->m_10 = d;
     elem->m_14 = e;
     elem->m_18 = h;
+    // Batch 18 R11: m_19 = -1 sequenced between the h
+    // store and the f/g stores (orig loads f into DX
+    // and g into AX, stores m_19 = -1, then stores
+    // f/g; f/g/-1 source order in R10 stored -1 after
+    // f/g with an extra reload, 209 vs 208).
+    elem->m_19 = -1;
     elem->m_1d = f;
     elem->m_1f = g;
-    elem->m_19 = -1;
     m_8400[id] = 1;
     Method00487CE0(id);
     return id;
@@ -2513,8 +2586,14 @@ CUnk00492E90::CUnk00492E90(char *s, int a, int c, unsigned char d,
     // flag +1 at the store in R8 was 199 vs 197).
     unsigned char flag = (unsigned char)((d == 2) + 1);
     m_1345 = cv;
+    // Batch 18 R11: f loaded into a named local after
+    // the c store (orig cmp d/sete/inc al, store c from
+    // ECX, load f into ECX, pop esi, then the
+    // 1351/1352/1353/f stores; direct m_134d = f in R10
+    // loaded f ahead of the byte stores, 199 vs 197).
+    int fv = f;
     m_1351 = flag;
     m_1352 = zero;
     m_1353 = zero;
-    m_134d = f;
+    m_134d = fv;
 }

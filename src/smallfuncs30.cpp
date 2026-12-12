@@ -248,8 +248,13 @@ int __fastcall Func0040E7C0(CUnk0040E7C0 *p, char c)
             return 0;
         }
         // fallthrough
+    // B18R11: case 0x83 returns 1 directly (orig jump
+    // table entry for 0x83 is the shared mov eax,1 block
+    // itself and 0x98 falls through into it; goto-one
+    // emitted a separate case block jumping to one,
+    // same size, wrong bytes).
     case 0x83:
-        goto one;
+        return 1;
     }
     }
 one:
@@ -361,6 +366,11 @@ static void Func00414FB0(int op, void *a, void *b)
         return;
     case 0x0:
         Helper0040D6B0(1);
+        // B18R11: fall through to explicit default (orig
+        // jz/ja target is the shared pop edi/pop esi/ret
+        // right after this case's call; return here plus
+        // no default duplicated those pops, obj 170/166).
+    default:
         return;
     }
     }
@@ -442,7 +452,12 @@ struct CNode004177F0 {
 // via [eax+8], ecx=b preserved into case loads, push
 // ebx/esi after the byte-table load; void* params +
 // macro pb obj 284 vs orig 280).
-static void Func004177F0(CNode004177F0 *a, CNode004177F0 *b,
+// B18R11: noinline combined with the anchor address
+// escape (orig push ebx/esi after the table load, pops/
+// ret per case, ja to bare ret; escape alone obj 284
+// vs orig 280, noinline alone predated the escape and
+// sank the esi save into the 0x40f150 cases).
+static __declspec(noinline) void Func004177F0(CNode004177F0 *a, CNode004177F0 *b,
                          unsigned char op)
 {
     // B18: return per case (orig pops/ret in every case,
@@ -616,9 +631,17 @@ static void Func00420800(CUnk00420800 *p, int a1, int a2, int a3, int a4,
     // R4: name load before entry add (orig edi=[db+8] /
     // esi=a1<<4 / eax=[esi+edi] / esi+=edi entry;
     // entry-first obj 272 vs orig 268).
-    char *base = (char *)*(void **)((char *)db + 8);
-    fr.name = *(void **)(base + a1 * 16);
-    char *entry = base + a1 * 16;
+    // B18R11: 16-byte struct indexing (orig esi=a1<<4 /
+    // eax=[esi+edi] name / esi+=edi entry; char* base +
+    // a1*16 strength-reduced to lea forms, obj 262/268).
+    struct CEntry00420800 {
+        void *name;
+        char _pad[12];
+    };
+    CEntry00420800 *base =
+        (CEntry00420800 *)*(void **)((char *)db + 8);
+    fr.name = base[a1].name;
+    char *entry = (char *)&base[a1];
     fr.g = (void *)g_004B30DC;
     void *y = (void *)Helper0040EDD0(db, fr.g, fr.name);
     if (!y) {
@@ -1043,8 +1066,15 @@ __int64 Func0044E970()
     // freq local (orig esi=freq hi/edi=freq lo loaded
     // after first _allmul and kept across div/rem;
     // freq local obj 161 vs orig 155).
-    __int64 t;
-    ((I64Parts *)&t)->lo = cp.hi;
+    // B18R11: t as a union with named parts (orig ecx=
+    // counter hi preserved across _allmul/_alldiv, ebx=
+    // uninit t hi pushed for the hi-mul; cast-set lo of
+    // a bare __int64 t homed t in a frame slot, 161/155).
+    union I64U {
+        __int64 v;
+        I64Parts p;
+    } t;
+    t.p.lo = cp.hi;
     // B18R10: fused prod/div and hiProd/rem below (orig
     // ecx=counter hi across _allmul/_alldiv, q lo in EBP
     // and q hi into the counter slot, hi-mul/rem before
@@ -1059,7 +1089,7 @@ __int64 Func0044E970()
     // vs orig 155, freq local also 161).
     __int64 &freq = g_004ED578;
     counter = (counter * 1000) / freq;
-    __int64 r = (t * 1000) % freq;
+    __int64 r = (t.v * 1000) % freq;
     return r + counter * 1000;
 }
 
@@ -1230,21 +1260,24 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
             // tail movzx m_8 / inc edi / add edx,0xcb8 /
             // cmp edi,eax / jl; else dec ecx / jnz;
             // for-loop form obj 195 vs orig 213).
-            if (i < m_8) {
-                do {
-                    CEntry0044FF40 *e =
-                        (CEntry0044FF40 *)((char *)m_33c + off);
-                    if (e->m_0 && e->m_cb0 == 8) {
-                        if (found < *count) {
-                            out->m_0 = e->m_1;
-                            out->m_4 = e->m_5;
-                        }
-                        found++;
-                        out++;
+            // B18R11: while loop (orig cmp word m_8,di /
+            // jbe shared epilogue precheck, loop tail
+            // movzx m_8 / inc edi / add edx,0xcb8 / cmp
+            // edi,eax / jl; prechecked do-while obj
+            // 214 vs orig 213).
+            while (i < m_8) {
+                CEntry0044FF40 *e =
+                    (CEntry0044FF40 *)((char *)m_33c + off);
+                if (e->m_0 && e->m_cb0 == 8) {
+                    if (found < *count) {
+                        out->m_0 = e->m_1;
+                        out->m_4 = e->m_5;
                     }
-                    i++;
-                    off += (int)sizeof(CEntry0044FF40);
-                } while (i < m_8);
+                    found++;
+                    out++;
+                }
+                i++;
+                off += (int)sizeof(CEntry0044FF40);
             }
             *count = (unsigned short)found;
             return 0;
@@ -1521,8 +1554,12 @@ void Func004511E0(unsigned int *a, unsigned int bits)
         // lea edi,[edx+(i+words)*4] once, store [edi],
         // sub edi,4 per iteration; a[i+words] indexing
         // obj 210 vs orig 212).
-        unsigned int *dst = &a[7];
-        for (int i = 7 - (int)words; i >= 0; i--, dst--) {
+        // B18R11: dst computed from i+words (orig lea
+        // edi,[eax+ecx] index then lea edi,[edx+edi*4];
+        // &a[7] folded to a single lea, obj 211/212).
+        int i = 7 - (int)words;
+        unsigned int *dst = &a[i + (int)words];
+        for (; i >= 0; i--, dst--) {
             *dst = a[i];
         }
         // R5: explicit zero loop (orig xor eax / edi=a /
@@ -1811,7 +1848,12 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // pushes is a3, bx=word [esp+0x44] after the id
         // sub is a7, sixth arg a5; B18R9 id=(a6,a1) same
         // size, wrong bytes).
-        id.m_0 = *(volatile unsigned int *)&a3;
+        // B18R11: id dword is a5 in both branches (push-count
+        // with esp tracked: ebx/esi=[esp+0x28] after the
+        // a12/a11 pushes is a5, bx/si word a7, sixth arg
+        // a5 reloaded for its push, a6 unused; B18R10
+        // id=(a3,a7) same size, wrong bytes).
+        id.m_0 = *(volatile unsigned int *)&a5;
         id.m_4 = (unsigned short)*(volatile int *)&a7;
         // B18R6: volatile reads of the tail args a8..a12
         // (orig mov edi/eax,[esp+0x3c] / push reg for every
@@ -1834,7 +1876,12 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // mov+push for every stack arg in both branches;
         // id=(a5,ushort a7) + volatile tail only obj 166
         // vs orig 174).
-        id.m_0 = *(volatile unsigned int *)&a3;
+        // B18R11: id dword is a5 in both branches (push-count
+        // with esp tracked: ebx/esi=[esp+0x28] after the
+        // a12/a11 pushes is a5, bx/si word a7, sixth arg
+        // a5 reloaded for its push, a6 unused; B18R10
+        // id=(a3,a7) same size, wrong bytes).
+        id.m_0 = *(volatile unsigned int *)&a5;
         id.m_4 = (unsigned short)*(volatile int *)&a7;
         return V21(*(volatile int *)&a1, 0, 0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
@@ -1902,9 +1949,16 @@ void Func00452E40(void *a1, int a2, void *a3, void *a4, void *a5,
     // layout local4 lowest, local1, local2 highest) +
     // explicit limb stores in orig order below (struct
     // copies obj 266 vs orig 275).
-    unsigned int local2[8];
-    unsigned int local1[8];
-    unsigned int local4[4];
+    // B18R11: struct-typed locals (orig load/store pairs
+    // ecx/edx interleaved with pushes, xor eax zero limbs,
+    // local4/out copies via ebx sequential stores; array
+    // locals obj 271 vs orig 275).
+    struct C8Limbs30 {
+        unsigned int v[8];
+    };
+    C8Limbs30 local2;
+    C8Limbs30 local1;
+    C4Limbs30 local4;
     // B18R9: src/out locals with the corrected a4/a5 mapping,
     // assigned at the orig load points (orig edi=a4 after the
     // 0x4517f0 call, esi=a5 at the local4 copy, both kept to
@@ -1916,15 +1970,15 @@ void Func00452E40(void *a1, int a2, void *a3, void *a4, void *a5,
     // the correct arg mapping (orig load/store pairs
     // ecx/edx interleaved with pushes, xor eax zero
     // limbs; explicit per-limb obj 264 vs orig 275).
-    local1[0] = ((unsigned int *)a1)[0];
-    local1[1] = ((unsigned int *)a1)[1];
-    local1[4] = 0;
-    local1[2] = ((unsigned int *)a1)[2];
-    local1[3] = ((unsigned int *)a1)[3];
-    local1[5] = 0;
-    local1[6] = 0;
-    local1[7] = 0;
-    Helper004517F0(local1, a2);
+    local1.v[0] = ((unsigned int *)a1)[0];
+    local1.v[1] = ((unsigned int *)a1)[1];
+    local1.v[4] = 0;
+    local1.v[2] = ((unsigned int *)a1)[2];
+    local1.v[3] = ((unsigned int *)a1)[3];
+    local1.v[5] = 0;
+    local1.v[6] = 0;
+    local1.v[7] = 0;
+    Helper004517F0(local1.v, a2);
     // B18R7: mapping re-derived with frame 0x50 and all
     // pushes counted: edi=[esp+0x74] at esp=frame-0x14
     // is a4 (local2/final-add source), esi=[esp+0x84]
@@ -1933,21 +1987,21 @@ void Func00452E40(void *a1, int a2, void *a3, void *a4, void *a5,
     // a6/a8/a10 mapping homed the wrong args, obj 267
     // vs orig 275.
     src = a4;
-    local2[0] = ((unsigned int *)src)[0];
-    local2[1] = ((unsigned int *)src)[1];
-    local2[4] = 0;
-    local2[5] = 0;
-    local2[2] = ((unsigned int *)src)[2];
-    local2[6] = 0;
-    local2[3] = ((unsigned int *)src)[3];
-    local2[7] = 0;
+    local2.v[0] = ((unsigned int *)src)[0];
+    local2.v[1] = ((unsigned int *)src)[1];
+    local2.v[4] = 0;
+    local2.v[5] = 0;
+    local2.v[2] = ((unsigned int *)src)[2];
+    local2.v[6] = 0;
+    local2.v[3] = ((unsigned int *)src)[3];
+    local2.v[7] = 0;
     // B18R10: third arg through an alias assigned before
     // the call (orig lea ecx,local1 / push ecx / lea edx,
     // local2 / push edx / mov eax,ecx / push eax; same
     // array for args 1 and 3 obj 271 vs orig 275).
     {
-        unsigned int *again = local1;
-        Helper004528C0(local1, local2, again);
+        unsigned int *again = local1.v;
+        Helper004528C0(local1.v, local2.v, again);
     }
     // B18R2: explicit limb copies (orig local4 loads
     // interleaved with a7/a5 loads, out copy via ebx/ecx
@@ -1956,13 +2010,13 @@ void Func00452E40(void *a1, int a2, void *a3, void *a4, void *a5,
     // local4 via ecx/edx/eax load-store pairs interleaved
     // with a3/a5 loads, out via ebx sequential stores;
     // explicit limb copies obj 264 vs orig 275).
-    *(C4Limbs30 *)local4 = *(C4Limbs30 *)local1;
+    local4 = *(C4Limbs30 *)local1.v;
     out = a5;
     *(C4Limbs30 *)out = *(C4Limbs30 *)a3;
-    if (Helper00450FF0((unsigned int *)a3, local4)) {
-        Helper004510C0((unsigned int *)out, local4);
+    if (Helper00450FF0((unsigned int *)a3, local4.v)) {
+        Helper004510C0((unsigned int *)out, local4.v);
     } else {
-        Helper004510C0((unsigned int *)out, local4);
+        Helper004510C0((unsigned int *)out, local4.v);
         Helper00451120((unsigned int *)out, (unsigned int *)src);
     }
 }

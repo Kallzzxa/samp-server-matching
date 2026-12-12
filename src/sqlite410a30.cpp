@@ -63,12 +63,20 @@ static int Helper00410990_37C(const char *z, int len)
 // static-convention seating directly: arg1 should take
 // eax (orig mov ebx,eax, tokenType ebp).  Mangling
 // unchanged.
+// B18R11: dummy params dropped, back to the orig
+// 2-param signature (dummies R4 + register z R8 +
+// register c/i R9 + helper-before R10 all inert
+// 1726/1710, z seated edx; 2-param alone pre-R4 was
+// also edx, but never with the helper defined
+// before + parser-loop anchor).  Orig push ebx /
+// push ebp / mov ebp,[esp+0xc] / mov ebx,eax: z in
+// eax, tokenType the first stack arg.
+// COORDINATOR units.csv:
+// ?Func00410A30_37C@@YAHPBDHHPAH@Z ->
+// ?Func00410A30_37C@@YAHPBDPAH@Z
 static int Func00410A30_37C(register const char *z,
-                            int dummy1, int dummy2,
                             int *token)
 {
-    (void)dummy1;
-    (void)dummy2;
     register const char *zz = z;
     // B18R9: register hints on c/i (register z param R8,
     // parser-loop anchor R7 all inert 1726/1710, z in
@@ -367,8 +375,7 @@ int Anchor37C10A30(const char *z, int seed)
     // Mangling unchanged.
     int total = 0;
     while (*z) {
-        int r = Func00410A30_37C(z, seed, seed + 1,
-                                 &tokenType);
+        int r = Func00410A30_37C(z, &tokenType);
         if (r <= 0)
             break;
         total += r;

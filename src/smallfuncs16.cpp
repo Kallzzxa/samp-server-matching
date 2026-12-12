@@ -284,8 +284,13 @@ struct CUnk00401BA0 {
 // the variadic list/count tail is forced to the stack
 // (push arg / push list, add esp,8).  R9 reversed-param
 // dummy was obj 145 vs orig 143.  Predict -2.
-static __declspec(noinline) void *Helper00401B20(char *name,
-                                                 short stride,
+// Round 11: variadic dummy named params swapped to
+// stride/name order (orig ecx=stride cx loaded before the
+// loop and cmp cx,8, edx=name formed in-branch; R10
+// name-first variadic dummy was obj 145 vs orig 143, the
+// extra 2 bytes a stride setup).  Predict -2.
+static __declspec(noinline) void *Helper00401B20(short stride,
+                                                 char *name,
                                                  ...)
 {
     struct CPair00401B20 {
@@ -293,7 +298,7 @@ static __declspec(noinline) void *Helper00401B20(char *name,
         char *m_4;
     };
     va_list ap;
-    va_start(ap, stride);
+    va_start(ap, name);
     CPair00401B20 *lst = va_arg(ap, CPair00401B20 *);
     int count = va_arg(ap, int);
     (void)stride;
@@ -372,7 +377,7 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
                 // push, ecx=stride, edx=name, push arg/list,
                 // add esp,8; the int dummy1 forced an extra
                 // eax setup, obj 147 vs orig 143).
-                r = (int)Helper00401B20(name, inner->m_a,
+                r = (int)Helper00401B20(inner->m_a, name,
                                         (char **)reg, arg);
                 if (!r)
                     goto seterr;
@@ -659,12 +664,20 @@ int Func00401710(void *amx, char *name, int *out)
     // entry test and lo's zeroing is flag-preserving mov;
     // R9 count>0 guard with hi=count-1 still same-size
     // mismatch).  Predict same size, entry bytes flip.
+    // Round 11: explicit goto loop layout, fail label
+    // after the bottom test (orig dec ebx / mov ebp,0 /
+    // js fail, cmp ebp,ebx / jle loop head, lea ebx,[ebx]
+    // pad before the strcmp loop; R10 if/do-while form
+    // was obj 169 vs orig 178, missing the pad and the
+    // flag-preserving mov).  Predict +9 toward orig.
     hi = count;
-    if (--hi >= 0) {
-        lo = 0;
-        do {
-        mid = (hi + lo) / 2;
-        Helper004016B0(amx, mid, buf);
+    if (--hi < 0)
+        goto fail;
+    lo = 0;
+loop:
+    mid = (hi + lo) / 2;
+    Helper004016B0(amx, mid, buf);
+    {
         int cmp = strcmp(buf, name);
         if (cmp > 0) {
             hi = mid - 1;
@@ -674,8 +687,10 @@ int Func00401710(void *amx, char *name, int *out)
             *out = mid;
             return 0;
         }
-        } while (lo <= hi);
     }
+    if (lo <= hi)
+        goto loop;
+fail:
     *out = 0x7fffffff;
     return 0x13;
 }
@@ -789,13 +804,21 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
     // stores; the volatile param forced a reload per
     // tail read, obj 189 vs orig 187).  Predict -2.
     {
+        // Round 11: s reloaded volatile from its arg slot
+        // in the tail block beside the count reload (orig
+        // exit reload block edi=b / ecx=s / ebx=count /
+        // esi=start; R10 count-only volatile reload was
+        // obj 176 vs orig 187, s kept live in a register
+        // across the loop).  Predict +4 toward orig.
+        register CUnk0040CF30 *s2 =
+            *(CUnk0040CF30 *volatile *)&s;
         register int count2 = *(volatile int *)&count;
         base[b + 3] = (char)(count2 >> 8);
         base[b + 5] = (char)(total >> 8);
         base[b + 6] = (char)total;
         base[b + 4] = (char)count2;
-        s->m_e += (short)(total - count2 * 2 - start);
-        s->m_10 = (short)count2;
+        s2->m_e += (short)(total - count2 * 2 - start);
+        s2->m_10 = (short)count2;
     }
 }
 
@@ -938,7 +961,14 @@ void Func004078C0(register CUnk004078C0 *p)
     // b/d elsewhere at the same size).  Predict same
     // size, seats flip to esi/edi.
     register int b = days + a - a / 4 + 1525;
-    int c = (int)(((double)b - g_004B6A40) * g_004B6A38);
+    // Round 11: c a plain reference alias of p's dead arg
+    // slot (orig c homed [esp+0x18] = p slot, single
+    // reload mov eax,[esp+0x10] after pop edi/esi before
+    // the month cmp; plain c local in R10 was same-size
+    // mismatch, and only the volatile alias was tried
+    // before, obj 293).  Predict same size, home flips.
+    int &c = *(int *)&p;
+    c = (int)(((double)b - g_004B6A40) * g_004B6A38);
     // Round 8: c a plain local used at the tail, no volatile
     // alias of p's slot (orig c homed in the dead p arg slot
     // [esp+0x18], one shared reload mov eax,[esp+0x10] after
@@ -1125,8 +1155,13 @@ have_node:
     // jz tail, jg loop head on remaining>0).
 loop:
     {
-        int avail = 0x3fc - rem;
-        int n = remaining < avail ? remaining : avail;
+        // Round 11: register avail/n in the copy loop
+        // (orig edx=avail, eax=n via cmp edi,edx / mov
+        // eax,edi / jl / mov eax,edx, ecx=n for rep movs;
+        // plain avail/n in R10 was obj 245 vs orig 228
+        // with home traffic for both).  Predict -17.
+        register int avail = 0x3fc - rem;
+        register int n = remaining < avail ? remaining : avail;
         memcpy(dest, (char *)node + 4 + rem, n);
         dest += n;
         remaining -= avail;
@@ -1256,8 +1291,13 @@ __int64 Func0040D280(double d)
     // limit materialised in a register before the lo store;
     // the plain hi local cost a 1-byte addressing form,
     // obj 81 vs orig 80).  Predict -1.
-    lim.lo = 0;
+    // Round 11: hi store written before lo store (orig
+    // mov edx,0x80000000 / mov [esp],0 / mov [esp+4],edx
+    // -- scheduler emits lo first from a hi-first source
+    // order; every lo-first form was obj 81 vs orig 80).
+    // Predict -1.
     lim.hi = hi;
+    lim.lo = 0;
     // Batch 18 R3: explicit goto layout with the shared
     // return-0 block written between the compares (orig
     // test ah,0x41/jne over xor eax,eax/add esp,8/ret,
@@ -1417,7 +1457,13 @@ int Func00404C60(void *amx, int *params)
     // 386 (plain was 380).  Predict +6 toward orig.
     char *&cursor = *(char **)&params;
     fr.code = 0x26ca;
-    Helper00403100(amx, params2[1], (int *)&fr.cells);
+    // Round 11: amx volatile-read at the FIRST call too
+    // (orig mov edx,[ebp+8] amx at entry and reloaded
+    // mov edx,[ebp+8] for the second 0x403100; R10 plain
+    // first read + volatile second was obj 380 vs orig
+    // 386).  Predict +6 toward orig.
+    Helper00403100(*(void *volatile *)&amx, params2[1],
+                   (int *)&fr.cells);
     Helper00403550(fr.cells, &fr.len);
     buf = (char *)_alloca(fr.len + 4);
     if (!buf) {

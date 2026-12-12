@@ -517,15 +517,24 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // xor eax/mov ax,[esi+4], xor edx/mov dx,[esi+8] --
     // genuine ushort lvalue loads, not int-cell casts;
     // par[2]/par[4] are the low words of params[1]/[2].
+    // B18R11: params reference alias (reversed
+    // Write16U + net local R10 same size, diff;
+    // typed params, named x, y forms all same
+    // size). Orig esi=params / xor eax / mov ax,
+    // [esi+4] / xor edx / mov dx,[esi+8] / mov cl,
+    // [esi+c]: binding par=*params may pin esi at
+    // entry and schedule the three field loads
+    // through it in orig order.
     CBit0047B650 bs;
+    CParams0047B650 &par = *params;
     // B18R8: named ushort x reused for both writes
     // (member Write16 temp + typed params R7 same
     // size, diff). Orig xor eax/mov ax,[esi+4] then
     // xor edx/mov dx,[esi+8], both stored dword to
     // the same slot above the byte slot, as one
     // named local in the matched int-x native shape.
-    Write16U0047B650(params->m_4, &bs);
-    Write16U0047B650(params->m_8, &bs);
+    Write16U0047B650(par.m_4, &bs);
+    Write16U0047B650(par.m_8, &bs);
     // B18R5: aggregate-init y (member-assign R4 same
     // size, diff). Orig mov cl,[esi+c] BEFORE push 1/8,
     // lea edx,[esp+c], mov [esp+c],cl: the byte load
@@ -538,7 +547,7 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // push edx: a byte local's initializer loads cl
     // ahead of the pushes and stores only the byte,
     // with no aggregate zero-fill of the pad bytes.
-    unsigned char y = params->m_c;
+    unsigned char y = par.m_c;
     bs.Write0047B650_0044DF40((char *)&y, 8, 1);
     // B18R9: named net local at the Send (named x +
     // typed params R8 same size, diff). Orig mov
@@ -566,6 +575,20 @@ struct CBit0047B730 {
     {
         unsigned short w = v;
         Write0047B730_0044DF40((char *)&w, 16, 1);
+    }
+    // B18R11: member Write8 by-value byte helper
+    // (named id before Send R10 obj 211 vs orig
+    // 213; reversed Write16U, typed params, plain
+    // y forms same size or -2). Orig mov cl,
+    // [esi+10] before push 1/8, lea edx,[esp+c],
+    // mov [esp+c],cl, push edx: a by-value uchar
+    // argument evaluated ahead of the Write pushes
+    // with its own temp slot may restore the
+    // missing 2 bytes.
+    __forceinline void Write8(unsigned char v)
+    {
+        unsigned char w = v;
+        Write0047B730_0044DF40((char *)&w, 8, 1);
     }
 };
 struct CByte0047B730 {
@@ -639,8 +662,7 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // Orig mov cl,[esi+10] / push 1/8 / lea edx,
     // [esp+c] / mov [esp+c],cl / push edx: byte
     // local initializer, no aggregate pad zero-fill.
-    unsigned char y = params->m_10;
-    bs.Write0047B730_0044DF40((char *)&y, 8, 1);
+    bs.Write8(params->m_10);
     // B18R10: named id local declared just before the
     // Send (reversed Write16U R9 same size, diff; id
     // local after bs R3 and inline params->m_4 R5 both
@@ -820,9 +842,24 @@ int Func0047D7A0(void *amx, CParams0047D7A0 *params)
     // reload word [esi+4] fresh. One id local bound
     // after the pool test and used only for Check
     // and Write16 should reproduce that reuse.
-    if (pool) {
+    // B18R11: early-return guards instead of nested
+    // ifs (reversed Write16U + id local R10 same
+    // size, diff; typed params/member Write16/par
+    // alias/flag forms all same size). Orig pool
+    // null test jumps straight to the return-1
+    // cleanup and Check failure likewise, with esi=
+    // params loaded only after the pool test: guard
+    // form may lay out those jumps and the params
+    // load as in orig.
+    if (!pool) {
+        return 1;
+    }
+    {
         unsigned short id = params->m_4;
-        if (pool->Check(id)) {
+        if (!pool->Check(id)) {
+            return 1;
+        }
+        {
         // B18R6: plain int flag, no register keyword
         // (par alias + Check + register flag R5 same
         // size, diff). Orig push edi only inside the
@@ -992,8 +1029,17 @@ extern CNet00485DB0 *g_p00485DB0_004FC438;
 // B18R2: Write16U by-value temp (orig xor edx,edx /
 // mov dx,[esi+2d53] / dword temp store; B18 plain ushort
 // local still missed, struct member gave movzx -1).
-static __forceinline void Write16U00485DB0(CBit00485DB0 *bs,
-                                           unsigned short v)
+// B18R11: reversed dummy parameter order
+// Write16U(v, bs), called instead of member
+// Write16 (member R10 same size, diff; free
+// Write16U(bs,v) R2, volatile m_307e, prev/y/w
+// forms all same size). Orig xor edx / mov dx,
+// [esi+2d53] / push 1/16 / lea eax,[esp+14] /
+// push eax / lea ecx,bs / mov [esp+18],edx:
+// value evaluated first, bs materialised last
+// after the temp-address push.
+static __forceinline void Write16U00485DB0(unsigned short v,
+                                           CBit00485DB0 *bs)
 {
     unsigned short w = v;
     bs->Write((char *)&w, 16, 1);
@@ -1066,7 +1112,7 @@ void CUnk00485DB0::Wrap(char *p)
         // may sink past the arg pushes as in orig.
         unsigned char y = 0xce;
         bs.Write((char *)&y, 8, 1);
-        bs.Write16(m_2d53);
+        Write16U00485DB0(m_2d53, &bs);
         bs.Write2(p, 0x28);
         g_p00485DB0_004FC438->Send00493D40(&bs, m_2d53, 0);
     }
@@ -1560,9 +1606,17 @@ int __fastcall Func0048966F(CUnk0048966F *self, CPool0048966F *pool)
             // ebx, dead after its test so bx reuses
             // ebx. The && chain lets the compiler put
             // it in eax and drop a byte of pad/code.
-            if (i < 1000) {
-                void *present = pool->m_pp[i];
-                if (present) {
+            // B18R11: ushort i with plain && chain,
+            // no present local (ushort i + present
+            // R10 obj 98 vs orig 96; present with int
+            // i R9 obj 95, all loop forms 95). Orig
+            // cmp si,3e8 / movzx eax,si / mov ebx,
+            // [edx+eax*4+24de4] / test ebx / mov eax,
+            // [edx+eax*4+25d84]: dropping the named
+            // present may shrink the overshoot by 2
+            // while ushort i keeps cmp si/movzx eax,si.
+            if (i < 1000 && pool->m_pp[i]) {
+                {
                 CElem0048966F *e = pool->m_pp2[i];
                 // B18R5: direct field compare, no id local
                 // (id local + do-while R4 obj 95 vs orig
@@ -1675,7 +1729,15 @@ void CUnk0048A230::Wrap(int a1, int model)
         // cl,[esi] / test cl,cl / jz / movzx edx,cl /
         // dec edx / cmp edx,eax: one byte load kept
         // in CL across both tests, as a named local.
-        unsigned char c = *slot;
+        // B18R11: int c local (volatile ptr-to-
+        // volatile slot + uchar c R10 obj 260 vs
+        // orig 261; volatile/plain slot ref also
+        // 260, ushort model 264). Orig mov cl,[esi]
+        // / test cl,cl / jz / movzx edx,cl / dec edx
+        // / cmp edx,eax: an int c materialises the
+        // byte once (movzx) and derives c-1 from it,
+        // which may restore the missing byte.
+        int c = *slot;
         if (c && c - 1 == idx) {
             // B18R4: union temp (separate w/w2 temps R3
             // and *(int*)&w pun R2 both same size, diff).
