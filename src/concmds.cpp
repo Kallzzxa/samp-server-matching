@@ -92,11 +92,11 @@ bool IsValidIP(char *szIP)
         szToken = strtok(NULL, ".");
     }
 
-    if (iParts == 4) {
-        memcpy(szIP, szIPCopy, sizeof(szIPCopy));
-        return true;
+    if (iParts != 4) {
+        return false;
     }
-    return false;
+    memcpy(szIP, szIPCopy, sizeof(szIPCopy));
+    return true;
 }
 
 // 0x0048fe10
@@ -287,8 +287,8 @@ void con_cmdlist()
 // 0x00490260
 void TrimTrailingSpaces(char *s)
 {
-    int i;
-    for (i = (int)strlen(s) - 1; i >= 0; i--) {
+    int i = (int)strlen(s);
+    while (i-- > 0) {
         if (s[i] == ' ' || s[i] == '\t') {
             s[i] = '\0';
         } else {

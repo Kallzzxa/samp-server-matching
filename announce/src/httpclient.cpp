@@ -63,8 +63,8 @@ CHttpClient::CHttpClient(char *szBindAddress)
 
     memset(&m_Request, 0, sizeof(HttpRequest));
     memset(&m_Response, 0, sizeof(HttpResponse));
-    memset(m_szBindAddress, 0, sizeof(m_szBindAddress));
     m_bHasBindAddress = 0;
+    memset(m_szBindAddress, 0, sizeof(m_szBindAddress));
 
     if (szBindAddress) {
         m_bHasBindAddress = 1;
@@ -120,7 +120,7 @@ void CHttpClient::InitRequest(int iType, const char *szURL, const char *szPostDa
     if (szReferer) {
         strcpy(m_Request.referer, szReferer);
     }
-    if (iType == HTTP_POST && szPostData) {
+    if (iType == HTTP_POST) {
         strcpy(m_Request.post_data, szPostData);
     }
 

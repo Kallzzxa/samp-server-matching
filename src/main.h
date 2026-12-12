@@ -67,7 +67,7 @@ public:
     void RemoveBan(const char *szIpMask); // 0x00494180
     void LoadBanList();       // 0x004942b0
     void SendClientMessage(WORD wPlayerId, DWORD dwColor, const char *szMessage); // 0x00495be0
-    void SendClientMessageToAll(DWORD dwColor, const char *szMessage); // 0x00495cc0
+    void __cdecl SendClientMessageToAll(DWORD dwColor, const char *szMessage); // 0x00495cc0
     void SetWeather(int iWeather); // 0x00496240
     void SetGravity(float fGravity); // 0x00496310
     void Process();           // 0x00496a90
