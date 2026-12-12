@@ -13,7 +13,6 @@
 #include <string.h>
 
 extern void __cdecl free(void *p);
-extern void *_alloca(unsigned int size);
 extern int Helper00403100(void *amx, int addr, int *phys);
 extern int Helper004031D0(int phys, int *len);
 extern int Helper00403350(char *str, int phys, int a, int len);
@@ -88,8 +87,7 @@ struct CUnk0045D810 {
 
 int Func0045D810(CUnk0045D810 *p)
 {
-    void *q = p->m_0;
-    return Helper0045CA80(q);
+    return Helper0045CA80(p->m_0);
 }
 
 // 0x0045d820
@@ -101,7 +99,8 @@ struct CUnk0045D820 {
 
 int Func0045D820(CUnk0045D820 *p)
 {
-    return Helper0045C990(*(void **)p);
+    void *q = *(void **)p;
+    return Helper0045C990(q);
 }
 
 // 0x00463350
@@ -145,6 +144,15 @@ struct CUnk0044EC30 {
     __declspec(noinline) CUnk0044EC30();
 };
 
+// 0x0044ee80
+struct CUnk0044EE80 : CUnk0044EC30 {
+    CUnk0044EE80();
+};
+
+CUnk0044EE80::CUnk0044EE80()
+{
+}
+
 CUnk0044EC30::CUnk0044EC30()
 {
     m_c = 0;
@@ -161,7 +169,7 @@ struct CUnk0045D4E0 {
 
 bool CUnk0045D4E0::Wrap()
 {
-    return Helper0045C5E0((char *)this + 0x1c) != 0;
+    return 0 < Helper0045C5E0((char *)this + 0x1c);
 }
 
 // 0x0044ec10
@@ -170,15 +178,6 @@ extern unsigned char __stdcall Helper0044F0B0(int x);
 unsigned char __stdcall Func0044EC10(int x)
 {
     return Helper0044F0B0(x) != 0;
-}
-
-// 0x0044ee80
-struct CUnk0044EE80 : CUnk0044EC30 {
-    CUnk0044EE80();
-};
-
-CUnk0044EE80::CUnk0044EE80()
-{
 }
 
 // 0x0045b2d0
@@ -351,7 +350,7 @@ struct CUnk00467690 {
 int CUnk00467690::Wrap()
 {
     int n = 0;
-    for (int i = 0; i < 0xd4; i++) {
+    for (int i = 0; i != 0xd4; i++) {
         if (m[i] > 0)
             n++;
     }
@@ -420,7 +419,7 @@ struct CUnk00464950 {
 
 CUnk00464950 *CUnk00464950::Wrap()
 {
-    memset((char *)this + 0x4000, 0, 0x1000);
+    memset(m_4000, 0, sizeof(m_4000));
     return this;
 }
 
@@ -479,10 +478,9 @@ struct CUnk0045C470 {
 
 void *CUnk0045C470::Wrap(unsigned char i)
 {
-    void *r = 0;
-    if (i < m_4)
-        r = m_arr[i];
-    return r;
+    if (i >= m_4)
+        return 0;
+    return m_arr[i];
 }
 
 // 0x004683b0
@@ -594,12 +592,11 @@ struct CElem0045BDC0 {
 
 int Func0045BDC0(unsigned short *key, void **elem)
 {
-    CSub0045BDC0 *s = &((CElem0045BDC0 *)*elem)->m_8;
+    CSub0045BDC0 *s = (CSub0045BDC0 *)((char *)*elem + 8);
     CNode0045BDC0 *n = *s->Get(0);
-    unsigned short k = *key;
-    if (k < n->m_14)
+    if (*key < n->m_14)
         return -1;
-    return k != (*s->Get(0))->m_14;
+    return *key != (*s->Get(0))->m_14;
 }
 
 // 0x00465820
@@ -637,8 +634,8 @@ struct CUnk00466030 {
 
 void CUnk00466030::Wrap()
 {
-    int highest = m_highest;
     CNode00466030 **pp = m_pp2;
+    int highest = m_highest;
     for (unsigned short i = 0; i <= highest; i++, pp++) {
         if (i < 1000 && m_pp[i] && *pp)
             (*pp)->Call();
@@ -646,7 +643,6 @@ void CUnk00466030::Wrap()
 }
 
 // 0x00451050
-#pragma optimize("s", on)
 void Func00451050(int *p)
 {
     for (int i = 0; i < 16; i += 4) {
@@ -661,7 +657,6 @@ void Func00451050(int *p)
             return;
     }
 }
-#pragma optimize("", on)
 
 // Pool element shape shared by 0x450730 / 0x4507c0 (0xcb8 bytes).
 #pragma pack(push, 1)
@@ -700,7 +695,7 @@ unsigned short CUnk00450730::Wrap()
 {
     if (m_33c && m_4 != 1) {
         int n = 0;
-        for (int i = 0; i < m_8; i++) {
+        for (unsigned short i = 0; i < m_8; i++) {
             if (m_33c[i].m_0 && !m_33c[i].m_748 && m_33c[i].m_cb0 == 8)
                 n++;
         }
@@ -724,7 +719,7 @@ unsigned short CUnk004507C0::Wrap(int a)
 {
     if (m_33c && m_4 != 1) {
         int n = 0;
-        for (int i = 0; i < m_8; i++) {
+        for (unsigned short i = 0; i < m_8; i++) {
             if (m_33c[i].m_0 && m_33c[i].m_1 == a &&
                 (m_33c[i].m_cb0 == 6 || !m_33c[i].m_cb6))
                 n++;
@@ -752,9 +747,9 @@ void *CUnk0045BD60::Wrap()
         m_4++;
         if (m_4 == m_c)
             m_4 = 0;
-        if (m_4)
-            return m_arr[m_4 - 1];
-        return m_arr[m_c - 1];
+        if (!m_4)
+            return m_arr[m_c - 1];
+        return m_arr[m_4 - 1];
     }
     return Helper004A12F1(0x40);
 }
@@ -924,10 +919,9 @@ int Func00468D50(const char *a, const char *b, unsigned int n)
     if (!n)
         return 0;
     do {
-        char b0 = *b;
         unsigned char a0 = (unsigned char)*a;
         char ca = Helper00468C60(a0);
-        char cb = Helper00468C60((unsigned char)b0);
+        char cb = Helper00468C60((unsigned char)*b);
         b++;
         if (ca != cb)
             return Helper00468C60((unsigned char)*a) -
@@ -1002,7 +996,7 @@ void CUnk00465F60::Wrap()
 }
 
 // 0x0046fef0
-#pragma intrinsic(_alloca)
+#include <malloc.h>
 
 struct CConsole0046FEF0 {
     void Helper(const char *name, char *str);

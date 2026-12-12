@@ -351,11 +351,10 @@ struct CUnk0049F040 {
 int CUnk0049F040::GetValue(int value)
 {
     int index = Find(value);
-    if (index < 0) {
-        return 0;
-    }
-    if (*(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
-        return *(int *)((char *)this + index * 0x3d + 0x39);
+    if (index >= 0) {
+        if (*(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
+            return *(int *)((char *)this + index * 0x3d + 0x39);
+        }
     }
     return 0;
 }
@@ -870,7 +869,9 @@ struct CUnk00483460 {
 void CUnk00483460::Dtor()
 {
     void *local;
-    Helper(&local, m_4->m_0, m_4);
+    CInner00483460 *p = m_4;
+    int v = p->m_0;
+    Helper(&local, v, p);
     free(m_4);
     m_4 = 0;
     m_8 = 0;
@@ -888,7 +889,9 @@ struct CUnk00491CB0 {
 void CUnk00491CB0::Dtor()
 {
     void *local;
-    Helper(&local, m_4->m_0, m_4);
+    CInner00483460 *p = m_4;
+    int v = p->m_0;
+    Helper(&local, v, p);
     free(m_4);
     m_4 = 0;
     m_8 = 0;

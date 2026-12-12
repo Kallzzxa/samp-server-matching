@@ -1,0 +1,1605 @@
+// Decompiled small self-contained functions from samp-server.exe
+// (SA-MP 0.3.DL-R1), batch 15: unchecked functions in
+// 0x00460000-0x004BFFFF (samp-server focus). Class names are
+// placeholders encoding the function address; owning modules are not
+// identified yet. Each function is verified byte-identical against
+// asm/text/func_XXXXXXXX.s in CI before it is recorded in
+// config/matched.txt.
+//
+// Families: RakNet bind/hostname helpers, player-pool ctor/distance,
+// config value extraction, itoa, printf %s/%c/int field helpers,
+// PAWN natives (amx_GetAddr/StrLen/GetString + alloca string),
+// console-variable natives, map lower_bound, token switch, pool
+// ctors, vehicle-model info table, packet builders, and CRT-shaped
+// code under #pragma optimize("s") at the bottom.
+#include <string.h>
+
+extern "C" double sqrt(double x);
+extern void *_alloca(unsigned int size);
+extern int Helper00403100(void *amx, int addr, int *out);
+extern int Helper004031D0(int addr, int *len);
+extern int Helper00403350(char *buf, int addr, int pack, int size);
+
+// ---- shared netgame / raknet shapes ----
+#pragma pack(push, 1)
+struct CId00493C10 {
+    unsigned int m_0;
+    unsigned short m_4;
+};
+#pragma pack(pop)
+
+struct CRak00493C10 {
+    virtual void V0();
+    virtual void V1();
+    virtual void V2();
+    virtual void V3();
+    virtual void V4();
+    virtual void V5();
+    virtual void V6();
+    virtual void V7();
+    virtual void V8();
+    virtual void V9();
+    virtual void V10();
+    virtual void V11();
+    virtual void V12();
+    virtual void V13();
+    virtual void V14();
+    virtual void V15();
+    virtual void V16();
+    virtual void V17();
+    virtual void V18();
+    virtual void V19();
+    virtual void V20();
+    virtual void V21();
+    virtual void V22();
+    virtual void V23();
+    virtual void V24();
+    virtual void V25();
+    virtual void V26();
+    virtual void V27();
+    virtual void V28();
+    virtual void V29();
+    virtual void V30();
+    virtual void V31();
+    virtual void Send00493C10(int a, int b, int c, int d, unsigned char e,
+                              CId00493C10 id, int f, int g);
+    virtual void V33();
+    virtual void V34();
+    virtual void V35();
+    virtual void V36();
+    virtual void V37();
+    virtual void V38();
+    virtual void V39();
+    virtual void V40();
+    virtual void V41();
+    virtual void V42();
+    virtual void V43();
+    virtual void V44();
+    virtual void V45();
+    virtual void V46();
+    virtual void V47();
+    virtual void V48();
+    virtual void V49();
+    virtual void V50();
+    virtual void V51();
+    virtual void V52();
+    virtual void V53();
+    virtual void V54();
+    virtual void V55();
+    virtual void V56();
+    virtual void V57();
+    virtual CId00493C10 *GetId(CId00493C10 *out, int id);
+    virtual void V59();
+    virtual void Send004940E0(int a, int b);
+};
+
+struct CPool004715D0 {
+    char _pad[0x2014];
+    void *m_2014[2000];
+    char _pad2[0x3f54 - (0x2014 + 2000 * 4)];
+    struct CObj004715D0 {
+        float Wrap(float x, float y, float z);
+    } * m_3f54[2000];
+};
+
+struct CPlayerPool00472FB0 {
+    char _pad[0x24de4];
+    void *m_24de4[1000];
+    char _pad2[0x25d84 - (0x24de4 + 1000 * 4)];
+    void *m_25d84[1000];
+};
+
+struct CSub00473190 {
+    int Helper(char *str, int a, int b, void *amx);
+};
+
+struct CNetGame004FC438 {
+    char _pad[8];
+    CPlayerPool00472FB0 *m_8;
+    CPool004715D0 *m_c;
+    char _pad2[0x3c - 0x10];
+    CSub00473190 *m_3c;
+    CRak00493C10 *m_40;
+    char _pad3[0x59 - 0x44];
+    unsigned char m_59;
+    void *Helper004933A0();
+    void Helper004943D0(void *packet);
+    void Helper004940C0(char *str, int a);
+    void Helper004940D0(char *str);
+};
+
+extern CNetGame004FC438 *g_004FC438;
+
+// 0x00462c60 (bind-like retry loop)
+struct CSockAddr00462C60 {
+    short m_family;
+    unsigned short m_port;
+    int m_addr;
+    char m_zero[8];
+};
+
+extern __declspec(dllimport) unsigned short __stdcall Import004B225C(
+    unsigned short v);
+extern __declspec(dllimport) int __stdcall Import004B2264(int s, void *a,
+                                                           void *b, int c,
+                                                           void *addr,
+                                                           int len);
+extern __declspec(dllimport) int __stdcall Import004B2244();
+
+int __stdcall Func00462C60(int s, void *a, void *b, int addr,
+                           unsigned short port)
+{
+    CSockAddr00462C60 sa;
+    if (s == -1) {
+        return -1;
+    }
+    sa.m_port = Import004B225C(port);
+    sa.m_addr = addr;
+    sa.m_family = 2;
+    int r;
+    do {
+        r = Import004B2264(s, a, b, 0, &sa, 16);
+    } while (r == 0);
+    if (r == -1) {
+        return Import004B2244();
+    }
+    return 0;
+}
+
+// 0x00462d10 (local host addresses as strings)
+struct CHostEnt00462D10 {
+    char _pad[0xc];
+    char **m_c;
+};
+
+extern __declspec(dllimport) int __stdcall Import004B2240(char *buf, int len);
+extern __declspec(dllimport) CHostEnt00462D10 *__stdcall Import004B227C(
+    char *name);
+extern __declspec(dllimport) char *__stdcall Import004B2258(int addr);
+
+void __stdcall Func00462D10(char *out)
+{
+    char buf[80];
+    if (Import004B2240(buf, 80) == -1) {
+        return;
+    }
+    CHostEnt00462D10 *host = Import004B227C(buf);
+    if (!host || !host->m_c || !host->m_c[0]) {
+        return;
+    }
+    for (int i = 0; i < 10; i++) {
+        strcpy(out, Import004B2258(*(int *)host->m_c[i]));
+        out += 16;
+        if (!host->m_c[i + 1]) {
+            break;
+        }
+    }
+}
+
+// 0x00465cb0 (player pool ctor)
+struct CUnk00465CB0 {
+    char _pad[0x1388];
+    void *m_1388;
+    int m_138c;
+    int m_1390;
+    char _pad2[0x4274 - 0x1394];
+    void *m_4274[1000];
+    char _pad3[0x23e44 - (0x4274 + 1000 * 4)];
+    int m_23e44[1000];
+    int m_24de4[1000];
+    int m_25d84[1000];
+    char _pad4[0x30d4c - (0x25d84 + 1000 * 4)];
+    int m_30d4c;
+    int m_30d50;
+    int m_30d54;
+    CUnk00465CB0();
+};
+
+CUnk00465CB0::CUnk00465CB0()
+{
+    for (int i = 0; i < 1000; i++) {
+        m_24de4[i] = 0;
+        m_25d84[i] = 0;
+        m_23e44[i] = 0;
+        m_4274[i] = g_004FC438->Helper004933A0();
+    }
+    m_30d4c = 0;
+    m_30d50 = 0;
+    m_1388 = g_004FC438->Helper004933A0();
+    m_138c = 0;
+    m_1390 = 0;
+    m_30d54 = 0;
+}
+
+// 0x00465d60 (distance between two players)
+#pragma pack(push, 1)
+struct CPlayer00465D60 {
+    char _pad[0x2cfd];
+    float m_x;
+    float m_y;
+    float m_z;
+};
+#pragma pack(pop)
+
+struct CUnk00465D60 {
+    char _pad[0x25d84];
+    CPlayer00465D60 *m_pp[1000];
+    float Wrap(unsigned short id1, unsigned short id2);
+};
+
+float CUnk00465D60::Wrap(unsigned short id1, unsigned short id2)
+{
+    CPlayer00465D60 *p1 = id1 < 1000 ? m_pp[id1] : 0;
+    CPlayer00465D60 *p2 = id2 < 1000 ? m_pp[id2] : 0;
+    float dz = p2->m_z - p1->m_z;
+    float dy = p2->m_y - p1->m_y;
+    float dx = p2->m_x - p1->m_x;
+    return (float)sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+// 0x004682d0 (extract value after key in config text)
+extern char *Helper00468C80(char *text, char *key);
+extern char *Helper0049F8C0(char *s, int c);
+
+#pragma pack(push, 1)
+struct CUnk004682D0 {
+    char _pad[0x7213];
+    char *m_7213;
+    unsigned char Wrap(char *key, char *out, int maxlen);
+};
+#pragma pack(pop)
+
+unsigned char CUnk004682D0::Wrap(char *key, char *out, int maxlen)
+{
+    char *found = Helper00468C80(m_7213, key);
+    if (found) {
+        char *start = found + strlen(key) + 1;
+        char *end = Helper0049F8C0(start, '\n');
+        if (!end) {
+            end = m_7213 + strlen(m_7213);
+        }
+        int len = end - start;
+        if (maxlen >= len) {
+            memcpy(out, start, len);
+            out[len] = 0;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// 0x00468dc0 (itoa)
+char *Func00468DC0(int value, char *buf, int radix)
+{
+    char *p = buf;
+    int neg = 0;
+    if (radix < 0 || radix > 35) {
+        *p = 0;
+        return buf;
+    }
+    if (radix == 0) {
+        radix = 10;
+    }
+    if (value == 0) {
+        *p++ = '0';
+        *p = 0;
+        return buf;
+    }
+    if (value < 0) {
+        neg = 1;
+        value = -value;
+    }
+    while (value > 0) {
+        int d = value % radix;
+        value /= radix;
+        if (d > 9) {
+            d += 7;
+        }
+        *p++ = (char)(d + '0');
+    }
+    if (neg) {
+        *p++ = '-';
+    }
+    *p = 0;
+    for (char *a = buf, *b = p - 1; b > a; a++, b--) {
+        char t = *a;
+        *a = *b;
+        *b = t;
+    }
+    return buf;
+}
+
+// 0x0046d1c0 (find named slot, activate it)
+struct CUnk0046D1C0 {
+    int *m_0[16];
+    char m_40[16][255];
+    void Helper(int i);
+    unsigned char Wrap(char *name);
+};
+
+unsigned char CUnk0046D1C0::Wrap(char *name)
+{
+    int i;
+    for (i = 0; i < 16; i++) {
+        if (strcmp(name, m_40[i]) == 0) {
+            break;
+        }
+    }
+    if (i != 16 && m_0[i]) {
+        Helper(i);
+        return 1;
+    }
+    return 0;
+}
+
+// 0x0046d2a0 / 0x0046d320 (printf wide/narrow string field)
+void Func0046D2A0(char **out, int *rem, const int *s, int width)
+{
+    if (!s) {
+        return;
+    }
+    int n = 0;
+    if (width < 0) {
+        while (s[n]) {
+            n++;
+        }
+    } else {
+        while (n < width && s[n]) {
+            n++;
+        }
+    }
+    if (n > *rem) {
+        n = *rem;
+    }
+    *rem -= n;
+    width -= n;
+    char *p = *out;
+    for (int i = n; i != 0; i--) {
+        *p++ = (char)*s++;
+    }
+    while (width > 0) {
+        if (*rem == 0) {
+            break;
+        }
+        (*rem)--;
+        width--;
+        *p++ = ' ';
+    }
+    *out = p;
+}
+
+void Func0046D320(char **out, int *rem, const char *s, int width)
+{
+    if (!s) {
+        return;
+    }
+    int n = 0;
+    if (width < 0) {
+        while (s[n]) {
+            n++;
+        }
+    } else {
+        while (n < width && s[n]) {
+            n++;
+        }
+    }
+    if (n > *rem) {
+        n = *rem;
+    }
+    *rem -= n;
+    width -= n;
+    char *p = *out;
+    for (int i = n; i != 0; i--) {
+        *p++ = *s++;
+    }
+    while (width > 0) {
+        if (*rem == 0) {
+            break;
+        }
+        (*rem)--;
+        width--;
+        *p++ = ' ';
+    }
+    *out = p;
+}
+
+// 0x0046d580 (printf hex int field)
+extern char *Helper00468E60(int value, char *buf, int radix);
+
+void Func0046D580(char *out, int rem, int value, int width, int flag)
+{
+    char buf[68];
+    Helper00468E60(value, buf, 16);
+    int len = strlen(buf);
+    if (len < width) {
+        while (len < width) {
+            if (!rem) {
+                break;
+            }
+            *out++ = flag == 0 ? ' ' : '0';
+            width--;
+            rem--;
+        }
+    }
+    for (int i = 0; i < len; i++) {
+        if (!rem) {
+            break;
+        }
+        *out++ = buf[i];
+        rem--;
+    }
+    *out = 0;
+}
+
+// 0x0046db30 (timed float decay / respawn check)
+extern float g_004B2700;
+extern float g_004BA5DC;
+extern int Helper00401C90(void *p, int *arg, int mode);
+extern void Helper0046FC70(void *a, void *b, int r);
+
+#pragma pack(push, 1)
+struct CUnk0046DB30 {
+    char _pad[0x68];
+    unsigned char m_68;
+    unsigned char m_69;
+    float m_6a;
+    void Wrap(int arg);
+};
+#pragma pack(pop)
+
+void CUnk0046DB30::Wrap(int arg)
+{
+    if (m_68 && m_69) {
+        if (m_6a > g_004B2700) {
+            m_6a -= *(float *)&arg;
+        } else {
+            int r = Helper00401C90(this, &arg, -2);
+            if (r == 12) {
+                m_69 = 1;
+                m_6a = (float)arg * g_004BA5DC;
+            } else {
+                m_69 = 0;
+                Helper0046FC70(this, this, r);
+            }
+        }
+    }
+}
+
+// 0x0046ff70 / 0x0046fff0 (build packet struct, send)
+#pragma pack(push, 1)
+struct CPacket0046FF70 {
+    unsigned char m_0;
+    int m_1;
+    int m_5;
+    char _pad[1];
+    int m_a;
+    int m_e;
+    int m_12;
+    int m_16;
+    int m_1a;
+    int m_1e;
+    int m_22;
+    int m_26;
+    int m_2a;
+    int m_2e;
+};
+
+struct CSrc0046FF70 {
+    char _pad[4];
+    int m_4;
+    int m_8;
+    int m_c;
+    int m_10;
+    int m_14;
+    int m_18;
+    int m_1c;
+    int m_20;
+    int m_24;
+    int m_28;
+    int m_2c;
+};
+
+struct CSrc0046FFF0 {
+    char _pad[4];
+    unsigned char m_4;
+    char _pad2[3];
+    int m_8;
+    int m_c;
+    int m_10;
+    int m_14;
+    int m_18;
+    int m_1c;
+    int m_20;
+    int m_24;
+    int m_28;
+    int m_2c;
+    int m_30;
+};
+#pragma pack(pop)
+
+void Func0046FF70(CSrc0046FF70 *s)
+{
+    CPacket0046FF70 d;
+    d.m_1 = s->m_4;
+    d.m_e = s->m_c;
+    d.m_a = s->m_8;
+    d.m_16 = s->m_14;
+    d.m_12 = s->m_10;
+    d.m_26 = s->m_1c;
+    d.m_1a = s->m_18;
+    d.m_2a = s->m_24;
+    d.m_1e = s->m_20;
+    d.m_0 = 0xff;
+    d.m_5 = 0;
+    d.m_22 = s->m_28;
+    d.m_2e = s->m_2c;
+    g_004FC438->Helper004943D0(&d);
+}
+
+void Func0046FFF0(CSrc0046FFF0 *s)
+{
+    CPacket0046FF70 d;
+    d.m_0 = s->m_4;
+    d.m_1 = s->m_8;
+    d.m_a = s->m_c;
+    d.m_e = s->m_10;
+    d.m_12 = s->m_14;
+    d.m_16 = s->m_18;
+    d.m_1a = s->m_1c;
+    d.m_1e = s->m_24;
+    d.m_26 = s->m_20;
+    d.m_2a = s->m_28;
+    d.m_22 = s->m_2c;
+    d.m_5 = 0;
+    d.m_2e = s->m_30;
+    g_004FC438->Helper004943D0(&d);
+}
+
+// 0x00470390 (PAWN native: vehicle model info to cells)
+extern int *Helper004892A0(int model, int type);
+
+int Func00470390(void *amx, int *params)
+{
+    if (params[1] < 400 || params[1] > 611) {
+        return 0;
+    }
+    int *v = Helper004892A0(params[1], params[2]);
+    if (!v) {
+        return 0;
+    }
+    Helper00403100(amx, params[3], &params[3]);
+    *(int *)params[3] = v[0];
+    Helper00403100(amx, params[4], &params[4]);
+    *(int *)params[4] = v[1];
+    Helper00403100(amx, params[5], &params[5]);
+    *(int *)params[5] = v[2];
+    return 1;
+}
+
+// 0x00470aa0 / 0x00470b30 (PAWN natives with string arg)
+int Func00470AA0(void *amx, int *params)
+{
+    if (!g_004FC438) {
+        return 0;
+    }
+    int len;
+    Helper00403100(amx, params[1], &params[1]);
+    Helper004031D0(params[1], &len);
+    if (len > 0) {
+        char *str = (char *)_alloca(len + 1);
+        if (str) {
+            Helper00403350(str, params[1], 0, len + 1);
+            g_004FC438->Helper004940C0(str, params[2]);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int Func00470B30(void *amx, int *params)
+{
+    if (!g_004FC438) {
+        return 0;
+    }
+    int len;
+    Helper00403100(amx, params[1], &params[1]);
+    Helper004031D0(params[1], &len);
+    if (len > 0) {
+        char *str = (char *)_alloca(len + 1);
+        if (str) {
+            Helper00403350(str, params[1], 0, len + 1);
+            g_004FC438->Helper004940D0(str);
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// 0x004715d0 (PAWN native: distance to object)
+int Func004715D0(void *amx, int *params)
+{
+    float f = 0;
+    CPool004715D0 *pool = g_004FC438->m_c;
+    unsigned short id = (unsigned short)params[1];
+    if (pool && id < 2000 && pool->m_2014[id] && pool->m_3f54[id]) {
+        f = pool->m_3f54[id]->Wrap(*(float *)&params[2],
+                                   *(float *)&params[3],
+                                   *(float *)&params[4]);
+    }
+    return *(int *)&f;
+}
+
+// 0x00472fb0 (PAWN native: player time to cells)
+#pragma pack(push, 1)
+struct CPlayer00472FB0 {
+    char _pad[0x30a7];
+    unsigned char m_30a7;
+    float m_30a8;
+};
+#pragma pack(pop)
+
+int Func00472FB0(void *amx, int *params)
+{
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000) {
+        return 0;
+    }
+    CPlayer00472FB0 *player =
+        (CPlayer00472FB0 *)g_004FC438->m_8->m_25d84[id];
+    if (!player) {
+        return 0;
+    }
+    int t;
+    if (player->m_30a7) {
+        t = (int)player->m_30a8;
+    } else {
+        t = g_004FC438->m_59 * 60;
+    }
+    Helper00403100(amx, params[2], &params[2]);
+    *(int *)params[2] = t / 60;
+    Helper00403100(amx, params[3], &params[3]);
+    *(int *)params[3] = t % 60;
+    return 1;
+}
+
+// 0x00473190 (PAWN native: string arg or NULL)
+int Func00473190(void *amx, int *params)
+{
+    char *str = 0;
+    int len;
+    Helper00403100(amx, params[1], &params[1]);
+    Helper004031D0(params[1], &len);
+    if (len > 0) {
+        str = (char *)_alloca(len + 1);
+        if (str) {
+            Helper00403350(str, params[1], 0, len + 1);
+        }
+    }
+    return g_004FC438->m_3c->Helper(str, params[2], params[3], amx);
+}
+
+// 0x00478b80..0x00478fa0 (PAWN console-variable natives)
+struct CConsole004FC480 {
+    int Helper0049EEB0(char *name, int a, int b);
+    int Helper0049EFB0(char *name, int a, int b);
+    int Helper0049F010(char *name);
+    float Helper0049F070(char *name);
+    void *Helper0049F040(char *name);
+    int Helper0049F0A0(char *name);
+    int Helper0049F100(char *name);
+};
+
+extern CConsole004FC480 g_004FC480;
+extern int Helper0046FCB0(void *amx, int a, void *r, int b);
+
+int Func00478B80(void *amx, int *params)
+{
+    int len;
+    Helper00403100(amx, params[1], &params[1]);
+    Helper004031D0(params[1], &len);
+    if (len > 0) {
+        char *str = (char *)_alloca(len + 1);
+        if (str) {
+            Helper00403350(str, params[1], 0, len + 1);
+            return g_004FC480.Helper0049EEB0(str, params[2], 0) != 0;
+        }
+    }
+    return 0;
+}
+
+int Func00478CF0(void *amx, int *params)
+{
+    int len;
+    Helper00403100(amx, params[1], &params[1]);
+    Helper004031D0(params[1], &len);
+    if (len > 0) {
+        char *str = (char *)_alloca(len + 1);
+        if (str) {
+            Helper00403350(str, params[1], 0, len + 1);
+            return g_004FC480.Helper0049EFB0(str, params[2], 0) != 0;
+        }
+    }
+    return 0;
+}
+
+int Func00478D80(void *amx, int *params)
+{
+    int len;
+    Helper00403100(amx, params[1], &params[1]);
+    Helper004031D0(params[1], &len);
+    if (len > 0) {
+        char *str = (char *)_alloca(len + 1);
+        if (str) {
+            Helper00403350(str, params[1], 0, len + 1);
+            return g_004FC480.Helper0049F010(str);
+        }
+    }
+    return 0;
+}
+
+int Func00478E00(void *amx, int *params)
+{
+    int len;
+    Helper00403100(amx, params[1], &params[1]);
+    Helper004031D0(params[1], &len);
+    if (len > 0) {
+        char *str = (char *)_alloca(len + 1);
+        if (str) {
+            Helper00403350(str, params[1], 0, len + 1);
+            float f = g_004FC480.Helper0049F070(str);
+            return *(int *)&f;
+        }
+    }
+    return 0;
+}
+
+int Func00478E80(void *amx, int *params)
+{
+    int len;
+    Helper00403100(amx, params[1], &params[1]);
+    Helper004031D0(params[1], &len);
+    if (len > 0) {
+        char *str = (char *)_alloca(len + 1);
+        if (str) {
+            Helper00403350(str, params[1], 0, len + 1);
+            void *r = g_004FC480.Helper0049F040(str);
+            if (r) {
+                return Helper0046FCB0(amx, params[2], r, params[3]);
+            }
+        }
+    }
+    return 0;
+}
+
+int Func00478F20(void *amx, int *params)
+{
+    int len;
+    Helper00403100(amx, params[1], &params[1]);
+    Helper004031D0(params[1], &len);
+    if (len > 0) {
+        char *str = (char *)_alloca(len + 1);
+        if (str) {
+            Helper00403350(str, params[1], 0, len + 1);
+            return g_004FC480.Helper0049F0A0(str);
+        }
+    }
+    return 0;
+}
+
+int Func00478FA0(void *amx, int *params)
+{
+    int len;
+    Helper00403100(amx, params[1], &params[1]);
+    Helper004031D0(params[1], &len);
+    if (len > 0) {
+        char *str = (char *)_alloca(len + 1);
+        if (str) {
+            Helper00403350(str, params[1], 0, len + 1);
+            return g_004FC480.Helper0049F100(str);
+        }
+    }
+    return 0;
+}
+
+// 0x004827f0 (map lower_bound)
+struct CNode004827F0 {
+    CNode004827F0 *m_left;
+    CNode004827F0 *m_parent;
+    CNode004827F0 *m_right;
+    int m_key;
+    char _pad[0x15 - 0x10];
+    unsigned char m_nil;
+};
+
+struct CIter004827F0 {
+    CNode004827F0 *m_node;
+};
+
+struct CUnk004827F0 {
+    char _pad[4];
+    CNode004827F0 *m_4;
+    CIter004827F0 Wrap(int *key);
+};
+
+CIter004827F0 CUnk004827F0::Wrap(int *key)
+{
+    CNode004827F0 *x = m_4->m_parent;
+    CNode004827F0 *y = m_4;
+    while (!x->m_nil) {
+        if (x->m_key < *key) {
+            x = x->m_right;
+        } else {
+            y = x;
+            x = x->m_left;
+        }
+    }
+    CIter004827F0 it;
+    if (y == m_4 || *key < y->m_key) {
+        it.m_node = m_4;
+    } else {
+        it.m_node = y;
+    }
+    return it;
+}
+
+// 0x004841a0 (token class switch)
+int __stdcall Func004841A0(unsigned char c)
+{
+    switch (c) {
+    case 0:
+    case 1:
+        return 0;
+    case 2:
+    case 3:
+    case 4:
+    case 5:
+    case 6:
+    case 7:
+    case 8:
+    case 9:
+        return 1;
+    case 10:
+    case 11:
+    case 12:
+    case 13:
+    case 14:
+    case 15:
+        return 2;
+    case 16:
+    case 17:
+    case 18:
+    case 39:
+        return 3;
+    case 22:
+    case 23:
+    case 24:
+        return 4;
+    case 25:
+    case 26:
+    case 27:
+        return 5;
+    case 28:
+    case 29:
+    case 32:
+        return 6;
+    case 30:
+    case 31:
+        return 7;
+    case 33:
+    case 34:
+        return 8;
+    case 35:
+    case 36:
+    case 37:
+    case 38:
+        return 9;
+    case 40:
+        return 10;
+    case 41:
+    case 42:
+    case 43:
+        return 11;
+    case 44:
+    case 45:
+    case 46:
+        return 12;
+    default:
+        return -1;
+    }
+}
+
+// 0x00487bd0 (1024-slot table ctor)
+struct CUnk00487BD0 {
+    char m_0[1024][33];
+    int m_8400[1024];
+    unsigned char m_9400[1024];
+    short m_9800;
+    CUnk00487BD0();
+};
+
+CUnk00487BD0::CUnk00487BD0()
+{
+    m_9800 = -1;
+    for (int i = 0; i < 1024; i++) {
+        memset(m_0[i], 0, 33);
+        m_8400[i] = 0;
+        m_9400[i] = 0;
+    }
+}
+
+// 0x004892a0 (vehicle model info table)
+struct CElem004892A0 {
+    char _pad[0x54];
+    int m_54;
+    int m_58;
+};
+
+extern CElem004892A0 g_004CFCE8[];
+extern int g_004FC41C[3];
+
+int *Func004892A0(int model, int type)
+{
+    if (model < 400 || model > 611) {
+        return 0;
+    }
+    CElem004892A0 *e = &g_004CFCE8[model - 400];
+    switch (type) {
+    case 1:
+        return (int *)((char *)e + 0xc);
+    case 2:
+        return (int *)((char *)e + 0x18);
+    case 3:
+        return (int *)((char *)e + 0x24);
+    case 4:
+        return (int *)((char *)e + 0x30);
+    case 5:
+        return (int *)((char *)e + 0x3c);
+    case 6:
+        return (int *)((char *)e + 0x48);
+    case 7:
+        g_004FC41C[0] = 0;
+        g_004FC41C[1] = 0;
+        g_004FC41C[2] = 0;
+        g_004FC41C[2] = e->m_54;
+        return g_004FC41C;
+    case 8:
+        g_004FC41C[0] = 0;
+        g_004FC41C[1] = 0;
+        g_004FC41C[2] = 0;
+        g_004FC41C[2] = e->m_58;
+        return g_004FC41C;
+    default:
+        return 0;
+    }
+}
+
+// 0x0048bbd0 (fill length-prefix table)
+void Func0048BBD0(char *buf)
+{
+    buf[0] = 0;
+    buf[1] = 1;
+    char *p = buf + 2;
+    for (int i = 2; i < 0x16; i++) {
+        int n = 1 << ((i >> 1) - 1);
+        if (n > 0) {
+            memset(p, i, n);
+        }
+        p += n;
+    }
+}
+
+// 0x00493c10 (send packet to player)
+struct CUnk00493C10 {
+    char _pad[8];
+    CPlayerPool00472FB0 *m_8;
+    char _pad2[0x40 - 0xc];
+    CRak00493C10 *m_40;
+    void Wrap(unsigned short id, unsigned char type, int a, int b);
+};
+
+void CUnk00493C10::Wrap(unsigned short id, unsigned char type, int a, int b)
+{
+    if (m_8 && id < 1000 && m_8->m_24de4[id]) {
+        CId00493C10 pid;
+        pid = *m_40->GetId(&pid, id);
+        m_40->Send00493C10(a, b, 1, type == 3 ? 8 : 9, type, pid, 0, 0);
+    }
+}
+
+// 0x004940e0 (log ban to file)
+extern int Helper0049F6D7(int *t);
+extern void *Helper004A0B8D(int *t);
+extern char *Helper004A22FB(int n);
+extern unsigned int Helper004A329D(char *buf, unsigned int n,
+                                   const char *fmt, void *tm);
+extern void *Helper0049FBE9(const char *name, const char *mode);
+extern int Helper004A29BF(void *f, const char *fmt, ...);
+extern int Helper0049FC48(void *f);
+extern void Helper004A2241(void *p);
+
+struct CUnk004940E0 {
+    char _pad[0x40];
+    CRak00493C10 *m_40;
+    void Wrap(int a, int b, int c);
+};
+
+void CUnk004940E0::Wrap(int a, int b, int c)
+{
+    int t = Helper0049F6D7(0);
+    void *tm = Helper004A0B8D(&t);
+    char *buf = Helper004A22FB(256);
+    Helper004A329D(buf, 256, "x", tm);
+    m_40->Send004940E0(a, 0);
+    void *f = Helper0049FBE9("x", "x");
+    if (f) {
+        Helper004A29BF(f, "x", a, buf, b, c);
+        Helper0049FC48(f);
+        Helper004A2241(buf);
+    }
+}
+
+// 0x004963f0 (per-player tick over pool)
+struct CSub004963F0 {
+    void Helper0046DBF0(int i);
+};
+
+struct CSub2_004963F0 {
+    void Helper0046AE10(int i);
+};
+
+struct CSub3_004963F0 {
+    void Helper00465760(int i);
+};
+
+struct CUnk004963F0 {
+    CSub004963F0 *m_0;
+    CSub2_004963F0 *m_4;
+    CPlayerPool00472FB0 *m_8;
+    char _pad[0x14 - 0xc];
+    CSub3_004963F0 *m_14;
+    void Helper004935F0(int a);
+    void Helper00495DC0(int i);
+    void Wrap();
+};
+
+void CUnk004963F0::Wrap()
+{
+    Helper004935F0(0);
+    for (unsigned short i = 0; i < 1000; i++) {
+        if (m_8->m_24de4[i]) {
+            m_14->Helper00465760(i);
+            Helper00495DC0(i);
+            m_4->Helper0046AE10(i);
+            if (m_0) {
+                m_0->Helper0046DBF0(i);
+            }
+        }
+    }
+}
+
+// ---- CRT-shaped (/Os) ----
+
+#pragma optimize("s", on)
+
+struct CFile0049F1D4 {
+    char *m_0;
+    int m_4;
+    char *m_8;
+    int m_c;
+    int m_10;
+    char _pad[0x1c - 0x14];
+    void *m_1c;
+};
+
+struct CLoc0049F768 {
+    char _pad[4];
+    int m_4;
+    char _pad2[0x14 - 8];
+    int m_14;
+    char _pad3[0x28 - 0x18];
+    int m_28;
+    char _pad4[0x48 - 0x2c];
+    unsigned short *m_48;
+};
+
+struct CPtd0049F768 {
+    char _pad[0x14];
+    unsigned int m_14;
+    char _pad2[0x54 - 0x18];
+    void *m_54;
+    char _pad3[0x64 - 0x58];
+    CLoc0049F768 *m_64;
+};
+
+extern CPtd0049F768 *Helper004A577D();
+extern CLoc0049F768 *Helper004A5709();
+extern CLoc0049F768 *g_004EC39C;
+extern int Helper004A5501(CLoc0049F768 *loc, int c, int mask);
+extern void *Helper0049F654(unsigned int n);
+extern void Helper0049F666(void *p);
+
+// 0x0049f1be (wcslen)
+int Func0049F1BE(unsigned short *s)
+{
+    unsigned short *p = s;
+    while (*p) {
+        p++;
+    }
+    return p - s;
+}
+
+// 0x0049f1d4 (__flush)
+extern int Helper004A37B5(int fd, char *buf, int n);
+
+__declspec(noinline) int Func0049F1D4(CFile0049F1D4 *f)
+{
+    int r = 0;
+    if ((f->m_c & 3) == 2 && (f->m_c & 0x108)) {
+        int n = f->m_0 - f->m_8;
+        if (n > 0) {
+            if (Helper004A37B5(f->m_10, f->m_8, n) != n) {
+                f->m_c |= 0x20;
+                r = -1;
+            } else if (f->m_c < 0) {
+                f->m_c &= ~2;
+            }
+        }
+    }
+    f->m_4 = 0;
+    f->m_0 = f->m_8;
+    return r;
+}
+
+// 0x0049f231 (__fflush_lk)
+extern int Helper004A3860(int fd);
+
+int Func0049F231(CFile0049F1D4 *f)
+{
+    if (Func0049F1D4(f)) {
+        return -1;
+    }
+    if (((unsigned char *)&f->m_c)[1] & 0x40) {
+        return Helper004A3860(f->m_10) ? -1 : 0;
+    }
+    return 0;
+}
+
+// 0x0049f628 (__nh_malloc)
+extern void *Helper0049F5AD(unsigned int n);
+extern int Helper004A5356(unsigned int n);
+
+void *Func0049F628(unsigned int n, int flag)
+{
+    while (n <= 0xffe0) {
+        void *p = Helper0049F5AD(n);
+        if (p || !flag) {
+            return p;
+        }
+        if (!Helper004A5356(n)) {
+            break;
+        }
+    }
+    return 0;
+}
+
+// 0x0049f6d7 (time)
+extern __declspec(dllimport) void __stdcall Import004B20C4(void *ft);
+extern unsigned __int64 __stdcall Helper004A5380(unsigned __int64 a,
+                                                 unsigned __int64 b);
+
+int Func0049F6D7(int *out)
+{
+    __int64 ft;
+    Import004B20C4(&ft);
+    int r = (int)Helper004A5380(
+        (unsigned __int64)(ft - 116444736000000000i64), 10000000);
+    if (out) {
+        *out = r;
+    }
+    return r;
+}
+
+// 0x0049f710 (sprintf) / 0x004a3359 (vsprintf)
+struct CFile0049F710 {
+    char *m_0;
+    int m_4;
+    char *m_8;
+    int m_c;
+    char _pad[0x20 - 0x10];
+};
+
+extern int Helper004A3FCE(CFile0049F710 *f, const char *fmt, void *args);
+extern int Helper004A53E8(int c, CFile0049F710 *f);
+
+int Func0049F710(char *buf, const char *fmt, ...)
+{
+    CFile0049F710 f;
+    f.m_4 = 0x7fffffff;
+    f.m_c = 0x42;
+    f.m_8 = buf;
+    f.m_0 = buf;
+    int r = Helper004A3FCE(&f, fmt, &fmt + 1);
+    if (buf) {
+        if (--f.m_4 < 0) {
+            Helper004A53E8(0, &f);
+        } else {
+            *f.m_0 = 0;
+        }
+    }
+    return r;
+}
+
+int Func004A3359(char *buf, const char *fmt, void *args)
+{
+    CFile0049F710 f;
+    f.m_4 = 0x7fffffff;
+    f.m_c = 0x42;
+    f.m_8 = buf;
+    f.m_0 = buf;
+    int r = Helper004A3FCE(&f, fmt, args);
+    if (buf) {
+        if (--f.m_4 < 0) {
+            Helper004A53E8(0, &f);
+        } else {
+            *f.m_0 = 0;
+        }
+    }
+    return r;
+}
+
+// 0x0049f768 (atol)
+long Func0049F768(const char *str)
+{
+    CLoc0049F768 *loc = Helper004A577D()->m_64;
+    if (loc != g_004EC39C) {
+        loc = Helper004A5709();
+    }
+    const unsigned char *s = (const unsigned char *)str;
+    for (;;) {
+        int c = *s;
+        int r;
+        if (loc->m_28 > 1) {
+            r = Helper004A5501(loc, c, 8);
+        } else {
+            r = (unsigned char)loc->m_48[c] & 8;
+        }
+        if (!r) {
+            break;
+        }
+        s++;
+    }
+    int sign = *s++;
+    int c;
+    if (sign == '-' || sign == '+') {
+        c = *s++;
+    } else {
+        c = sign;
+    }
+    long r = 0;
+    while (c >= '0' && c <= '9') {
+        r = r * 10 + (c - '0');
+        c = *s++;
+    }
+    if (sign == '-') {
+        r = -r;
+    }
+    return r;
+}
+
+// 0x0049f82f (isxdigit)
+int Func0049F82F(int c)
+{
+    CLoc0049F768 *loc = Helper004A577D()->m_64;
+    if (loc != g_004EC39C) {
+        loc = Helper004A5709();
+    }
+    if (loc->m_28 > 1) {
+        return Helper004A5501(loc, c, 0x80);
+    }
+    return (unsigned char)loc->m_48[c] & 0x80;
+}
+
+// 0x0049f97e (__ungetc_lk)
+extern void Helper004A5A53(CFile0049F1D4 *f);
+
+int Func0049F97E(int c, CFile0049F1D4 *f)
+{
+    if (c == -1) {
+        return -1;
+    }
+    if (!(f->m_c & 1)) {
+        if (!(f->m_c & 0x80) || (f->m_c & 2)) {
+            return -1;
+        }
+    }
+    if (!f->m_8) {
+        Helper004A5A53(f);
+    }
+    if (f->m_0 == f->m_8) {
+        if (f->m_4 != 0) {
+            return -1;
+        }
+        f->m_0++;
+    }
+    f->m_0--;
+    if (f->m_c & 0x40) {
+        if (*f->m_0 != (char)c) {
+            f->m_0++;
+            return -1;
+        }
+    } else {
+        *f->m_0 = (char)c;
+    }
+    f->m_4++;
+    f->m_c = (f->m_c & ~0x10) | 1;
+    return c & 0xff;
+}
+
+// 0x0049fa97 (fgetpos)
+struct CPos0049FA97 {
+    int m_0;
+    int m_4;
+};
+
+extern __int64 Helper004A5DEC(void *f);
+
+int Func0049FA97(void *f, CPos0049FA97 *pos)
+{
+    __int64 r = Helper004A5DEC(f);
+    pos->m_4 = (int)(r >> 32);
+    pos->m_0 = (int)r;
+    return ((int)r & pos->m_4) == -1 ? -1 : 0;
+}
+
+// 0x0049fb60 (strrchr)
+char *Func0049FB60(const char *s, int c)
+{
+    int n = strlen(s) + 1;
+    const char *p = s + n - 1;
+    while (n-- > 0) {
+        if (*p == (char)c) {
+            return (char *)p;
+        }
+        p--;
+    }
+    return 0;
+}
+
+// 0x0049fbfc (__fclose_lk)
+extern void Helper004A6260(CFile0049F1D4 *f);
+extern int Helper004A61C5(int fd);
+
+int Func0049FBFC(CFile0049F1D4 *f)
+{
+    int r = -1;
+    if (f->m_c & 0x83) {
+        r = Func0049F1D4(f);
+        Helper004A6260(f);
+        if (Helper004A61C5(f->m_10) < 0) {
+            r = -1;
+        } else if (f->m_1c) {
+            Helper0049F666(f->m_1c);
+            f->m_1c = 0;
+        }
+    }
+    f->m_c = 0;
+    return r;
+}
+
+// 0x0049ff92 (init_namebuf)
+extern char g_0051C1C0;
+extern char g_0051C1D0;
+extern char *Helper004A68F0(char *dst, const char *src);
+extern char *Helper004A6900(char *dst, const char *src);
+extern int Helper004A69E8();
+extern char *Helper004A1DE2(unsigned int v, char *buf, int radix);
+
+void Func0049FF92(int a, int b)
+{
+    char *buf = a ? &g_0051C1D0 : &g_0051C1C0;
+    Helper004A68F0(buf, "x");
+    char *p = buf + strlen(buf);
+    if (p[-1] != '\\' && p[-1] != '/') {
+        *p++ = '\\';
+    }
+    *p++ = b ? 't' : 's';
+    Helper004A1DE2(Helper004A69E8(), p, 0x20);
+    Helper004A6900(buf, "x");
+}
+
+// 0x0049fff3 (genfname)
+extern char *Helper004A69EE(const char *s, int c);
+extern unsigned long Helper004A21F6(const char *s, char **end, int base);
+
+int Func0049FFF3(char *s)
+{
+    char *p = Helper004A69EE(s, '.') + 1;
+    int n = Helper004A21F6(p, 0, 0x20) + 1;
+    if ((unsigned int)n >= 0x7fff) {
+        return -1;
+    }
+    char buf[4];
+    Helper004A68F0(p, Helper004A1DE2(n, buf, 0x20));
+    return 0;
+}
+
+// 0x004a0154 (__fseek_lk)
+extern int *Helper004A5F9B();
+extern int Helper004A1B26(CFile0049F1D4 *f);
+extern int Helper004A6F1C(int fd, int offset, int whence);
+
+int Func004A0154(CFile0049F1D4 *f, int offset, int whence)
+{
+    if (!(f->m_c & 0x83) || (whence != 0 && whence != 1 && whence != 2)) {
+        *Helper004A5F9B() = 0x16;
+        return -1;
+    }
+    f->m_c &= ~0x10;
+    if (whence == 1) {
+        offset += Helper004A1B26(f);
+        whence = 0;
+    }
+    Func0049F1D4(f);
+    if (f->m_c < 0) {
+        f->m_c &= ~3;
+    } else if ((f->m_c & 1) && (f->m_c & 8) && !(f->m_c & 0x400)) {
+        ((int *)f)[6] = 0x200;
+    }
+    return Helper004A6F1C(f->m_10, offset, whence) == -1 ? -1 : 0;
+}
+
+// 0x004a02ad (atof)
+extern int Helper0049F86E(int c);
+extern unsigned int Helper004A6290(const char *s);
+
+struct CFloat004A02AD {
+    char _pad[0x10];
+    double m_10;
+};
+
+extern CFloat004A02AD *Helper004A7441(CFloat004A02AD *out, const char *s,
+                                      unsigned int n, int a, int b);
+
+double Func004A02AD(const char *str)
+{
+    const char *s = str;
+    while (Helper0049F86E((unsigned char)*s)) {
+        s++;
+    }
+    CFloat004A02AD local;
+    return Helper004A7441(&local, s, Helper004A6290(s), 0, 0)->m_10;
+}
+
+// 0x004a0ee0 (strncmp)
+int Func004A0EE0(const char *a, const char *b, unsigned int n)
+{
+    if (n == 0) {
+        return 0;
+    }
+    while (--n && *a && *a == *b) {
+        a++;
+        b++;
+    }
+    return (unsigned char)*a - (unsigned char)*b;
+}
+
+// 0x004a12ff (__stricmp)
+extern int Helper004A9560(const char *a, const char *b);
+extern int Helper004A9474(CLoc0049F768 *loc, int c);
+
+int Func004A12FF(const char *a, const char *b)
+{
+    CLoc0049F768 *loc = Helper004A577D()->m_64;
+    if (loc != g_004EC39C) {
+        loc = Helper004A5709();
+    }
+    if (!loc->m_14) {
+        return Helper004A9560(a, b);
+    }
+    int ca, cb;
+    do {
+        ca = Helper004A9474(loc, (unsigned char)*a);
+        cb = Helper004A9474(loc, (unsigned char)*b);
+        a++;
+        b++;
+    } while (ca && ca == cb);
+    return ca - cb;
+}
+
+// 0x004a1e09 (rand)
+int Func004A1E09()
+{
+    CPtd0049F768 *ptd = Helper004A577D();
+    ptd->m_14 = ptd->m_14 * 0x343fd + 0x269ec3;
+    return (ptd->m_14 >> 16) & 0x7fff;
+}
+
+// 0x004a23d1 (exception copy ctor)
+struct CUnk004A23D1 {
+    virtual ~CUnk004A23D1();
+    char *m_4;
+    int m_8;
+    CUnk004A23D1(const CUnk004A23D1 &other);
+};
+
+CUnk004A23D1::CUnk004A23D1(const CUnk004A23D1 &other)
+{
+    m_8 = other.m_8;
+    if (m_8) {
+        m_4 = (char *)Helper0049F654(Helper004A6290(other.m_4) + 1);
+        if (m_4) {
+            Helper004A68F0(m_4, other.m_4);
+        }
+    } else {
+        m_4 = other.m_4;
+    }
+}
+
+// 0x004a2952 (exit) / 0x004a2963 (_exit)
+extern void Helper004A288F(int code, int a, int b);
+
+void Func004A2952(int code)
+{
+    Helper004A288F(code, 0, 0);
+}
+
+void Func004A2963(int code)
+{
+    Helper004A288F(code, 1, 0);
+}
+
+// 0x004a576a (__initptd)
+extern char g_004EC7C0;
+
+void Func004A576A(CPtd0049F768 *ptd)
+{
+    ptd->m_54 = &g_004EC7C0;
+    ptd->m_14 = 1;
+}
+
+// 0x004a6260 (__freebuf)
+void Func004A6260(CFile0049F1D4 *f)
+{
+    if ((f->m_c & 0x83) && (f->m_c & 8)) {
+        Helper0049F666(f->m_8);
+        f->m_c &= ~0x408;
+        f->m_0 = 0;
+        f->m_8 = 0;
+        f->m_4 = 0;
+    }
+}
+
+// 0x004a6b41 (__strdup)
+char *Func004A6B41(const char *s)
+{
+    if (!s) {
+        return 0;
+    }
+    char *p = (char *)Helper0049F654(Helper004A6290(s) + 1);
+    if (!p) {
+        return 0;
+    }
+    return Helper004A68F0(p, s);
+}
+
+#pragma optimize("t", on)

@@ -123,40 +123,44 @@ extern int g_last0049E360;
 // 0x0049e2a0
 int Throttle0049E2A0()
 {
-    if (g_last0049E2A0 && g_pNet004FC438->GetTick() - g_last0049E2A0 < 1) {
+    CNet0049E2A0 *p = g_pNet004FC438;
+    if (g_last0049E2A0 && p->GetTick() - g_last0049E2A0 < 1) {
         return 1;
     }
-    g_last0049E2A0 = g_pNet004FC438->GetTick();
+    g_last0049E2A0 = p->GetTick();
     return 0;
 }
 
 // 0x0049e2e0
 int Throttle0049E2E0()
 {
-    if (g_last0049E2E0 && g_pNet004FC438->GetTick() - g_last0049E2E0 < 2) {
+    CNet0049E2A0 *p = g_pNet004FC438;
+    if (g_last0049E2E0 && p->GetTick() - g_last0049E2E0 < 2) {
         return 1;
     }
-    g_last0049E2E0 = g_pNet004FC438->GetTick();
+    g_last0049E2E0 = p->GetTick();
     return 0;
 }
 
 // 0x0049e320
 int Throttle0049E320()
 {
-    if (g_last0049E320 && g_pNet004FC438->GetTick() - g_last0049E320 < 25) {
+    CNet0049E2A0 *p = g_pNet004FC438;
+    if (g_last0049E320 && p->GetTick() - g_last0049E320 < 25) {
         return 1;
     }
-    g_last0049E320 = g_pNet004FC438->GetTick();
+    g_last0049E320 = p->GetTick();
     return 0;
 }
 
 // 0x0049e360
 int Throttle0049E360()
 {
-    if (g_last0049E360 && g_pNet004FC438->GetTick() - g_last0049E360 < 25) {
+    CNet0049E2A0 *p = g_pNet004FC438;
+    if (g_last0049E360 && p->GetTick() - g_last0049E360 < 25) {
         return 1;
     }
-    g_last0049E360 = g_pNet004FC438->GetTick();
+    g_last0049E360 = p->GetTick();
     return 0;
 }
 
@@ -1289,11 +1293,10 @@ struct CUnk00489180 {
 int CUnk00489180::GetValue(int value)
 {
     int index = Find(value);
-    if (index < 0) {
-        return 0;
-    }
-    if (*(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
-        return *(int *)((char *)this + index * 0x3d + 0x39);
+    if (index >= 0) {
+        if (*(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
+            return *(int *)((char *)this + index * 0x3d + 0x39);
+        }
     }
     return 0;
 }
@@ -1307,11 +1310,10 @@ struct CUnk0049F010 {
 int CUnk0049F010::GetValue(int value)
 {
     int index = Find(value);
-    if (index < 0) {
-        return 0;
-    }
-    if (*(int *)((char *)this + index * 0x3d + 0x2d) == 1) {
-        return *(int *)((char *)this + index * 0x3d + 0x31);
+    if (index >= 0) {
+        if (*(int *)((char *)this + index * 0x3d + 0x2d) == 1) {
+            return *(int *)((char *)this + index * 0x3d + 0x31);
+        }
     }
     return 0;
 }

@@ -113,7 +113,7 @@ int Func004031B0(CUnk004031B0 *p, int v)
 }
 
 // 0x00407e30
-extern __declspec(dllimport) void *__stdcall Import004CA16C(void *p);
+extern __declspec(dllimport) void *__cdecl Import004CA16C(void *p);
 
 void *Func00407E30(void *p)
 {
@@ -123,7 +123,7 @@ void *Func00407E30(void *p)
 }
 
 // 0x00407e50
-extern __declspec(dllimport) void *__stdcall Import004CA170(void *p);
+extern __declspec(dllimport) void *__cdecl Import004CA170(void *p);
 
 void *Func00407E50(void *p)
 {
@@ -133,7 +133,7 @@ void *Func00407E50(void *p)
 }
 
 // 0x00407e90
-extern __declspec(dllimport) void *__stdcall Import004CA178(void *p);
+extern __declspec(dllimport) void *__cdecl Import004CA178(void *p);
 
 void *Func00407E90(void *p)
 {
@@ -143,7 +143,7 @@ void *Func00407E90(void *p)
 }
 
 // 0x00407e70
-extern __declspec(dllimport) int __stdcall Import004CA174(void *p);
+extern __declspec(dllimport) int __cdecl Import004CA174(void *p);
 
 int Func00407E70(void *p)
 {
@@ -233,12 +233,13 @@ struct CUnk0040D4E0 {
 
 void *__fastcall Func0040D4E0(CUnk0040D4E0 *p, int i)
 {
-    if (p->m_20) {
-        void **q = (void **)((char *)p->m_20 - i * 4 - 4);
+    void *r = p->m_20;
+    if (r) {
+        void **q = (void **)((char *)r - i * 4 - 4);
         *q = p->m_c;
         return q;
     }
-    return 0;
+    return r;
 }
 
 // 0x004108d0
@@ -271,10 +272,9 @@ struct CUnk004300C0 {
 
 int Func004300C0(CUnk004300C0 *p)
 {
-    CUnk004300C0 *q = p;
     Helper0042FF90();
-    q->Method();
-    return q->m_1e;
+    p->Method();
+    return p->m_1e;
 }
 
 // 0x00407370
@@ -339,8 +339,7 @@ struct CUnk0040D070 {
 
 unsigned char CUnk0040D070::Wrap()
 {
-    unsigned char c = m_8;
-    return c != 0;
+    return m_8 != 0;
 }
 
 // 0x0040d080
@@ -352,8 +351,7 @@ struct CUnk0040D080 {
 
 unsigned char CUnk0040D080::Wrap()
 {
-    void *q = m_10;
-    return q != 0;
+    return m_10 != 0;
 }
 
 // 0x0040e2a0
@@ -366,8 +364,7 @@ struct CUnk0040E2A0 {
 
 unsigned char CUnk0040E2A0::Wrap()
 {
-    void *q = m_0;
-    return q == (void *)g_vtbl0040E2A0;
+    return m_0 == (void *)g_vtbl0040E2A0;
 }
 
 // 0x00410660
@@ -433,7 +430,9 @@ void Func004167E0(int a)
 {
     __int64 v;
     Helper00412DE0(8, &v);
-    Helper0040DDD0(a, v < 0 ? -v : v);
+    if (v < 0)
+        v = -v;
+    Helper0040DDD0(a, v);
 }
 
 // 0x00409410
@@ -566,10 +565,10 @@ void *Func0041D8C0(void *p, int size)
     void *q = Helper004A1035((char *)p - 8, size + 8);
     if (q) {
         *(__int64 *)q = size;
-        return (char *)q + 8;
+        q = (char *)q + 8;
+    } else {
+        Helper00418AB0(7, g_sz0041D8C0, Helper00407DC0(p, size));
     }
-    int err = Helper00407DC0(p, size);
-    Helper00418AB0(7, g_sz0041D8C0, err);
     return q;
 }
 
@@ -584,25 +583,24 @@ __declspec(noinline) void *Func0040AE30(void *ppp, int n)
 {
     CNode0040AE30 **pp = (CNode0040AE30 **)ppp;
     CNode0040AE30 *node = *pp;
-    if (node) {
-        if (n == 1) {
-            *pp = node->m_8;
-            node->m_8 = 0;
-            node->m_c = 0;
-            return node;
-        }
-        int m = n - 1;
-        CNode0040AE30 *r = (CNode0040AE30 *)Func0040AE30(pp, m);
-        CNode0040AE30 *cur = *pp;
-        if (!cur)
-            return r;
-        CNode0040AE30 *next = cur->m_8;
-        cur->m_c = r;
-        *pp = next;
-        cur->m_8 = (CNode0040AE30 *)Func0040AE30(pp, m);
-        return cur;
+    if (!node)
+        return node;
+    if (n == 1) {
+        *pp = node->m_8;
+        node->m_8 = 0;
+        node->m_c = 0;
+        return node;
     }
-    return node;
+    int m = n - 1;
+    CNode0040AE30 *r = (CNode0040AE30 *)Func0040AE30(pp, m);
+    CNode0040AE30 *cur = *pp;
+    if (!cur)
+        return r;
+    CNode0040AE30 *next = cur->m_8;
+    cur->m_c = r;
+    *pp = next;
+    cur->m_8 = (CNode0040AE30 *)Func0040AE30(pp, m);
+    return cur;
 }
 
 // 0x00403930
@@ -642,16 +640,16 @@ void Func00403930(int x, int y)
 void *Func0040AE90(void *pp)
 {
     CNode0040AE30 *p = (CNode0040AE30 *)pp;
-    CNode0040AE30 *cur = p->m_8;
+    CNode0040AE30 *next = p->m_8;
     p->m_8 = 0;
     p->m_c = 0;
     int i = 1;
-    while (cur) {
-        CNode0040AE30 *next = cur->m_8;
+    while (next) {
+        CNode0040AE30 *cur = next;
+        next = cur->m_8;
         cur->m_c = p;
         p = cur;
         cur->m_8 = (CNode0040AE30 *)Func0040AE30(&next, i);
-        cur = next;
         i++;
     }
     return p;
@@ -690,12 +688,9 @@ int Func004031D0(int *cells, int *out)
         *out = 0;
         return 0x19;
     }
-    int len;
+    unsigned int len;
     if ((unsigned int)cells[0] > 0xffffff) {
-        char *p = (char *)cells;
-        while (*p++)
-            ;
-        len = p - (char *)cells - 1;
+        len = strlen((char *)cells);
         int last = cells[len >> 2];
         len -= len & 3;
         while (last & 0xff000000) {
@@ -733,8 +728,9 @@ int Func00401970(void *pp, int idx, char *out, int *out2)
         return 0x12;
     }
     int off = h->m_30;
-    int base = h->m_6 >= 7 ? h->m_34 : h->m_c;
-    if (idx >= (base - off) / h->m_a)
+    int rec = h->m_a;
+    int base = h->m_6 < 7 ? h->m_c : h->m_34;
+    if (idx >= (base - off) / rec)
         return 0x14;
     char *e = (char *)h + (off + h->m_a * idx);
     char *s = h->m_a == 8 ? (char *)h + *(int *)(e + 4) : e + 4;
