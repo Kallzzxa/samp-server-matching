@@ -261,11 +261,16 @@ void *Func00409340(register unsigned short *s)
     // all-register form seated s=ebx/len=ebp at the same
     // size -- hint competition, not live range, was seating
     // s first).  Predict same size, seats flip.
-    register int len;
+    // Round 10: len born as a register initializer at
+    // its defining call, after cp (orig len=ebx mov
+    // ebx,eax, s=ebp prolog load, cp=esi, buf=edi; R9
+    // unassigned register len beside register s was
+    // same-size mismatch, seats still flipped).
+    // Predict same size, seats flip.
     int cp;
     void *buf;
     cp = Import004B205C() == 0;
-    len = Import004B2058(cp, 0, s, -1, 0, 0, 0, 0);
+    register int len = Import004B2058(cp, 0, s, -1, 0, 0, 0, 0);
     buf = Helper0049F654(len);
     if (!buf) {
         return 0;

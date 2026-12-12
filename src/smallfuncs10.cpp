@@ -583,6 +583,22 @@ static __forceinline bool Flag00465EA0(int id, CElem00465EA0 *e)
            e->m_flag[(unsigned short)id];
 }
 
+// R10: static dummy with reversed parameter order doing
+// bound+flag+Helper in one body (orig e in ECX as flag
+// base, cmp si,0x3e8, eax=movzx id, dl=[eax+ecx+0x155],
+// call with no mov; Flag(id,e) test-only dummy still
+// landed e in EAX + mov ecx,eax, obj 95 vs orig 93).
+// Including the thiscall in the dummy body may keep e
+// in ECX from the load through the call.
+static __forceinline void CallIf00465EA0(int id,
+                                         CElem00465EA0 *e)
+{
+    if ((unsigned short)id < 1000 &&
+        e->m_flag[(unsigned short)id]) {
+        e->Helper(id);
+    }
+}
+
 struct CUnk00465EA0 {
     char _pad[0x24de4];
     void *m_pp[1000];
@@ -665,9 +681,7 @@ void CUnk00465EA0::Wrap(int id)
                 if (!e) {
                     continue;
                 }
-                if (Flag00465EA0(id, e)) {
-                    e->Helper(id);
-                }
+                CallIf00465EA0(id, e);
             }
     }
 }
@@ -937,7 +951,14 @@ struct CPool00463F80 {
 // static free functions: arg1=e in EAX, arg2=id in
 // ECX as movzx ecx,bx; non-static dummy still landed
 // e in ECX, obj 95 vs orig 97).
-static __forceinline bool Flag00463F80(CElem00463F80 *e, int id)
+// R10: variadic-tail dummy (orig e in EAX, ecx=movzx
+// id, dl=[ecx+eax+0x14dd], push ebx, mov ecx,eax for
+// the thiscall; plain static dummy landed e in ECX
+// with no mov, obj 95 vs orig 97).  The variadic tail
+// argument may claim ECX for the id copy and leave e
+// in EAX.
+static __forceinline bool Flag00463F80(CElem00463F80 *e,
+                                       int id, ...)
 {
     return *(unsigned char *)((char *)e +
                               (unsigned short)id + 0x14dd);
@@ -1007,7 +1028,7 @@ void __stdcall Func00463F80(int id)
                 // 0x14dd], push ebx, mov ecx,eax; e2 copy
                 // folded, obj 95/97).
                 if (e && (unsigned short)id < 1024 &&
-                    Flag00463F80(e, id)) {
+                    Flag00463F80(e, id, 0)) {
                     e->Helper(id);
                 }
             }
@@ -1522,8 +1543,14 @@ struct CPool004640F0 {
 // / push ebp / ebp=pool->m_pp[a2] / test / pop ebp /
 // pop ebx, eax=movzx si retained; non-static dummy
 // obj 130 vs orig 133).
+// R10: variadic-tail dummy (orig push ebx / movzx ebx,
+// dx / push ebp / ebp=pool->m_pp[a2] / test / pop ebp /
+// pop ebx, eax=movzx si retained; plain static dummy
+// obj 130 vs orig 133).  The variadic tail may force
+// the callee-saved homes for the a2 copy and pe.
 static __forceinline void *GetPe004640F0(CPool004640F0 *pool,
-                                         unsigned short a2)
+                                         unsigned short a2,
+                                         ...)
 {
     return pool->Get(a2);
 }
@@ -1573,7 +1600,7 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
         // pop ebp / pop ebx; plain idx/pe got no
         // callee-saved homes, obj 130 vs orig 133).
         unsigned int idx = a1;
-        void *pe = GetPe004640F0((CPool004640F0 *)pool, a2);
+        void *pe = GetPe004640F0((CPool004640F0 *)pool, a2, 0);
         if (pe) {
         CElem004640F0 *e =
             (CElem004640F0 *)((char *)this + idx * 0x21);
@@ -2109,18 +2136,32 @@ int Func00471C40(void *amx, int *params)
     // plain str + else assignments same size 130, byte
     // mismatch).  The initializer should sink to the
     // fail path in ESI.
+    // R10: goto fail label shape, plain str (orig ebx=
+    // params, edi=n, esi=str, mov esi,0x4fc400 only at
+    // the shared fail label, jmp over it on success,
+    // eax=[ebx+4], ecx=g, push esi/eax/ecx; register
+    // str pre-initialized to the buffer obj 131 vs
+    // orig 130).  The explicit label may place the
+    // fallback store exactly at the fail target.
     int len;
-    register char *str = g_buf00471C40;
+    char *str;
     Helper00403100(amx, params[2], (int *)&params);
     Helper004031D0((int)params, &len);
-    if (len > 0) {
-        int n = len + 1;
-        char *buf = (char *)_alloca(n);
-        if (buf) {
-            str = buf;
-            Helper00403350(str, (int)params, 0, n);
-        }
+    if (len <= 0) {
+        goto fail;
     }
+    {
+        int n = len + 1;
+        str = (char *)_alloca(n);
+        if (!str) {
+            goto fail;
+        }
+        Helper00403350(str, (int)params, 0, n);
+        goto done;
+    }
+fail:
+    str = g_buf00471C40;
+done:
     Helper00495CC0(g_pNetGame, params[1], str);
     return 1;
 }
@@ -2175,17 +2216,31 @@ int Func004774C0(void *amx, int *params)
     // the fail label, [ebx+0xc] pushed before the
     // console call, [ebx+8] after, add esp,0x10; plain
     // zero-init str same size 135, byte mismatch).
-    register char *str = 0;
+    // R10: goto fail label shape, plain str (orig ebx=
+    // params, edi=n, esi=str, xor esi,esi only at the
+    // shared fail label, jmp over it on success,
+    // [ebx+0xc] pushed before the console Helper call,
+    // [ebx+8] after, add esp,0x10; register str with
+    // zero initializer same size 135, byte mismatch).
+    char *str;
     int len;
     Helper00403100(amx, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
-    if (len > 0) {
+    if (len <= 0) {
+        goto fail;
+    }
+    {
         int n = len + 1;
         str = (char *)_alloca(n);
-        if (str) {
-            Helper00403350(str, (int)params, 0, n);
+        if (!str) {
+            goto fail;
         }
+        Helper00403350(str, (int)params, 0, n);
+        goto done;
     }
+fail:
+    str = 0;
+done:;
     return Helper0046FCB0(
         amx, p[2],
         ((CConsole004774C0 *)g_pConsole)->Helper(str),

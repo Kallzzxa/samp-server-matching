@@ -172,12 +172,16 @@ int __fastcall Func0040E7C0(CUnk0040E7C0 *p, char c)
     // 0x9d je advance/cmp 0x9c jne exit/advance/jmp load,
     // then reload; while-condition form obj 183 vs 187).
     unsigned char op;
+    // B18R10: positive advance test (orig cmp al,0x9d / jz
+    // advance / cmp al,0x9c / jnz exit / advance / jmp load;
+    // negative break test same size, wrong branch shape).
     for (;;) {
         op = p->m_0;
-        if (op != 0x9d && op != 0x9c) {
-            break;
+        if (op == 0x9d || op == 0x9c) {
+            p = p->m_8;
+            continue;
         }
-        p = p->m_8;
+        break;
     }
     op = p->m_0;
     if (op == 0x84) {
@@ -625,11 +629,10 @@ static void Func00420800(CUnk00420800 *p, int a1, int a2, int a3, int a4,
     } else {
         db = *(void **)((char *)y + 0x18);
         Helper00416230(p, (void *)*(volatile int *)&a1, db, 1, fr.g);
-        // B18R9: a3/a2 read volatile from their param slots
-        // (orig eax=[esp+0x3c] a3 after the 0x416230 call,
-        // ecx=[esp+0x28] a2 at the tail; plain a2/a3 with
-        // volatile a1 only obj 262 vs orig 268).
-        if (*(volatile int *)&a3) {
+        // B18R10: a3 plain again, a2 volatile kept (orig
+        // eax=a3 load for the test, ecx=a2 load at the tail;
+        // both volatile obj 272 vs orig 268, neither 262).
+        if (a3) {
             Helper0041ABF0(g_004B7580, *(void **)entry, fr.g,
                            (void *)a3);
         } else {
@@ -1042,7 +1045,10 @@ __int64 Func0044E970()
     // freq local obj 161 vs orig 155).
     __int64 t;
     ((I64Parts *)&t)->lo = cp.hi;
-    __int64 prod = counter * 1000;
+    // B18R10: fused prod/div and hiProd/rem below (orig
+    // ecx=counter hi across _allmul/_alldiv, q lo in EBP
+    // and q hi into the counter slot, hi-mul/rem before
+    // q-mul; named prod/hiProd temps obj 161 vs orig 155).
     // B18R3: quotient reuses the counter slot (orig q hi
     // stored into the counter-hi frame slot and reloaded
     // for q*1000, frame sub esp,8 only; separate q local
@@ -1052,9 +1058,8 @@ __int64 Func0044E970()
     // and kept across div/rem; global-at-each-use obj 161
     // vs orig 155, freq local also 161).
     __int64 &freq = g_004ED578;
-    counter = prod / freq;
-    __int64 hiProd = t * 1000;
-    __int64 r = hiProd % freq;
+    counter = (counter * 1000) / freq;
+    __int64 r = (t * 1000) % freq;
     return r + counter * 1000;
 }
 
@@ -1160,10 +1165,11 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
     // into the else-branch walk, edx=8 const there) and a
     // return in each branch (orig duplicated pop/mov
     // [ebp],bx epilogues; merged form obj 196 vs 213).
-    // B18R9: no list local, guard load CSE'd into the else
-    // walk (orig eax=m_33c live into the else branch;
-    // list local obj 214 vs orig 213).
-    if (m_33c && m_4 != 1) {
+    // B18R10: list local restored (orig eax=m_33c live
+    // into the else-branch walk; R9 no-list form obj 225
+    // vs orig 213, list form was 214).
+    CEntry0044FF40 *list = m_33c;
+    if (list && m_4 != 1) {
         // R5: found aliases the count arg slot (orig
         // ebp=count, esi=out, edi=i, found zeroed in the
         // count slot; R4 plain local added push ecx and
@@ -1243,7 +1249,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
             *count = (unsigned short)found;
             return 0;
         } else {
-            CEntry0044FF40 *e = m_33c;
+            CEntry0044FF40 *e = list;
             int n = 0;
             int i = m_8;
             if (i > 0) {
@@ -1503,11 +1509,13 @@ void Func00451180(unsigned int *dst, unsigned int *src)
 //      right shift (previous value kept in a register).
 void Func004511E0(unsigned int *a, unsigned int bits)
 {
-    // B18R9: rem computed before words (orig esi=bits,
-    // ecx=esi>>5 words, esi&=0x1f rem; words-first
-    // obj 211 vs orig 212).
-    unsigned int rem = bits & 31;
+    // B18R10: bits param itself masked in place as the
+    // remainder (orig esi=bits, ecx=esi>>5 words, then
+    // esi&=0x1f; separate rem local obj 213 vs orig 212,
+    // words-first rem local was 211).
     unsigned int words = bits >> 5;
+    bits &= 31;
+#define rem bits
     if (words) {
         // B18R3: dst pointer decremented alongside i (orig
         // lea edi,[edx+(i+words)*4] once, store [edi],
@@ -1600,6 +1608,7 @@ void Func004511E0(unsigned int *a, unsigned int bits)
         unsigned int l7 = a[7];
         a[7] = (l7 << rem) | (l6 >> rev);
     }
+#undef rem
 }
 
 void Func00451340(unsigned int *dst, unsigned int *src)
@@ -1796,13 +1805,14 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // (push-count re-derived: ebx=a5 early, bx=a7 word
         // late, pushes a12..a8/id/a5/a4/a3/[a2+c]/[a2]/a1;
         // B18R7 id=(a6,a1) same size, wrong bytes).
-        // B18R9: id=(a6, (unsigned short)a1) in both branches,
-        // a7 unused (push-count re-derived: ebx=[esp+0x28]=a6
-        // loaded before the a11 push, bx=word [esp+0x44]=a1
-        // loaded late; B18R8 id=(a5,a7)/(a6,a7) same size,
-        // wrong bytes).
-        id.m_0 = *(volatile unsigned int *)&a6;
-        id.m_4 = (unsigned short)*(volatile int *)&a1;
+        // B18R10: id=(a3, (unsigned short)a7) in both
+        // branches, a6 unused (push-count re-derived with
+        // esp tracked per push: ebx=[esp+0x28] after two
+        // pushes is a3, bx=word [esp+0x44] after the id
+        // sub is a7, sixth arg a5; B18R9 id=(a6,a1) same
+        // size, wrong bytes).
+        id.m_0 = *(volatile unsigned int *)&a3;
+        id.m_4 = (unsigned short)*(volatile int *)&a7;
         // B18R6: volatile reads of the tail args a8..a12
         // (orig mov edi/eax,[esp+0x3c] / push reg for every
         // stack arg in both branches; plain args pushed
@@ -1824,8 +1834,8 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // mov+push for every stack arg in both branches;
         // id=(a5,ushort a7) + volatile tail only obj 166
         // vs orig 174).
-        id.m_0 = a6;
-        id.m_4 = (unsigned short)*(volatile int *)&a1;
+        id.m_0 = *(volatile unsigned int *)&a3;
+        id.m_4 = (unsigned short)*(volatile int *)&a7;
         return V21(*(volatile int *)&a1, 0, 0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5, id,
@@ -1931,7 +1941,14 @@ void Func00452E40(void *a1, int a2, void *a3, void *a4, void *a5,
     local2[6] = 0;
     local2[3] = ((unsigned int *)src)[3];
     local2[7] = 0;
-    Helper004528C0(local1, local2, local1);
+    // B18R10: third arg through an alias assigned before
+    // the call (orig lea ecx,local1 / push ecx / lea edx,
+    // local2 / push edx / mov eax,ecx / push eax; same
+    // array for args 1 and 3 obj 271 vs orig 275).
+    {
+        unsigned int *again = local1;
+        Helper004528C0(local1, local2, again);
+    }
     // B18R2: explicit limb copies (orig local4 loads
     // interleaved with a7/a5 loads, out copy via ebx/ecx
     // sequential stores; struct copies grouped differently).
@@ -1985,6 +2002,14 @@ extern "C" int anchor30(void *p)
            (Func004177F0((CNode004177F0 *)p,
                          (CNode004177F0 *)((char *)p + 4),
                          *(unsigned char *)p), 0) +
+           // B18R10: addresses of the two static switch
+           // functions escape through the anchor (orig
+           // push esi/edi resp. ebx/esi with pops/ret
+           // duplicated per case; single-TU callers let
+           // the compiler deliver a/b in the saved regs
+           // and merge epilogues, obj 150/166 and 268/280).
+           (int)(void *)Func00414FB0 +
+           (int)(void *)Func004177F0 +
            (Func00420800(*(CUnk00420800 **)((char *)p + 8),
                          *(int *)p, ((int *)p)[1],
                          ((int *)p)[2], ((int *)p)[3],

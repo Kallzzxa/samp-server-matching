@@ -413,7 +413,13 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
     char *p = *o;
     int *r;
     int n = 0;
-    if (!s) {
+    // B18R10: register s alias used throughout (orig
+    // ebx=out / ecx=p / esi=s / edi=rem / ebp=copy
+    // counter, width reloaded from its slot; B18R9
+    // width-in-place was same size 126, byte diffs --
+    // s itself is the unseated claimant).
+    register const int *sp = s;
+    if (!sp) {
         return;
     }
     if (width >= 0) {
@@ -425,14 +431,14 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
         // while-&& + volatile rem was 128 vs orig 126).
         if (width > 0) {
             do {
-                if (!s[n]) {
+                if (!sp[n]) {
                     break;
                 }
                 n++;
             } while (n < width);
         }
     } else {
-        while (s[n++]) {
+        while (sp[n++]) {
         }
         n--;
     }
@@ -457,7 +463,7 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
     if (n != 0) {
         int i = n;
         do {
-            *p++ = (char)*s++;
+            *p++ = (char)*sp++;
         } while (--i != 0);
     }
     // B18R2: pad loop as while-&& (orig test pad,jle /
@@ -749,8 +755,17 @@ int Func004715D0(void *amx, int *params)
         // in a register, the homed store/reload pair
         // vanished. All three coords homed is the
         // orig shape).
-        volatile float z = *(float *)&p[4];
-        rr = obj->Wrap(x, y, z);
+        // B18R10: z as int bitcast local (orig x->
+        // [esp+4] / y->[esp] homed and reloaded as
+        // args, z in edx pushed AND stored to the
+        // params slot, fstp result into that slot;
+        // B18R9 volatile z was 125 vs orig 121, plain
+        // z B18R8 119 -- volatile forces a reload,
+        // plain drops the homing store. An int local
+        // homes to the params slot without the
+        // float reload).
+        int z = p[4];
+        rr = obj->Wrap(x, y, *(float *)&z);
     }
     return *(int *)&rr;
 }
@@ -955,7 +970,15 @@ struct CNode004827F0 {
 };
 
 struct CIter004827F0 {
-    CNode004827F0 *m_node;
+    // B18R10: volatile member (orig push ecx slot,
+    // p homed in the key slot, e in the ecx slot,
+    // lea+load copy to *retptr in both tails, bl=nil
+    // byte, esi=*key, edi=key, ecx=this preserved;
+    // B18R9 register claimant set was 94 vs orig
+    // 104 -- the return copies still elide/merge.
+    // A volatile member forces both homing stores
+    // and the lea/load tail copies).
+    CNode004827F0 *volatile m_node;
     CIter004827F0(CNode004827F0 *node) { m_node = node; }
     CIter004827F0(const CIter004827F0 &o) { m_node = o.m_node; }
     // R9: user-defined (empty) dtor blocks return-copy elision

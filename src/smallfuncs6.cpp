@@ -273,7 +273,14 @@ struct CArg00490A40 {
 
 struct CSub00490A40 {
     int m_0;
-    char m_buf[16];
+    // B18R10: volatile m_buf (variadic Assign R9 obj 89
+    // vs orig 87, caller-cleanup add esp; typed Assign
+    // + plain m_18 R8 same size, scheduling diff).
+    // Orig push 0 / m_18=15 / m_14=0 / push ebp / mov
+    // ecx,edi / m_buf[0]=0 / call: the volatile byte
+    // store may sink past the arg push + ecx=edi while
+    // the plain m_14 store stays ahead of push ebp.
+    volatile char m_buf[16];
     // Round 6: m_14/m_18 volatile so the init stores act as a
     // scheduling barrier (orig push 0 / stores m_18=15,m_14=0 /
     // push ebp / mov ecx,edi / m_buf[0]=0; plain fields let the
@@ -305,7 +312,7 @@ struct CSub00490A40 {
     // tail evaluates the stack args without a typed
     // prototype, which may interleave the pushes
     // with the mem-init/body stores as in orig.
-    void Assign(void *p, ...);
+    void Assign(void *p, int a, int b);
     // B18R4: real sub-ctor invoked from the outer
     // mem-init list (inline Init method R3 same size,
     // diff; placement-new R7 obj 91 with null check).
@@ -1022,8 +1029,24 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     // test / lea eax,[ecx+c] / jnz, then cmp [ecx+c],
     // edx: two distinct m_c loads per iteration from
     // the outer while test and the inner break test.
-    while (p->Next() && p->Next() != node) {
-        p = p->Next();
+    // B18R10: pp-pointer + named next inside while(*pp)
+    // (volatile-ref Next() while R9 obj 60 vs orig 67;
+    // pp-only/while/for/goto forms 59-63). Orig lea
+    // eax,[ecx+c] / cmp [eax],0 entry, mov eax,[eax] /
+    // cmp eax,edx body, mov ecx,eax, mov esi,[ecx+c]
+    // prefetch test / lea eax,[ecx+c] / jnz body, then
+    // cmp [ecx+c],edx: pp=&p->m_c materialises the lea,
+    // the volatile *pp test reloads at the bottom into
+    // esi (discarded), and next=*pp reloads in the body
+    // reusing eax for the advance mov ecx,eax.
+    CNode00407D30 *volatile *pp = &p->m_c;
+    while (*pp) {
+        CNode00407D30 *next = *pp;
+        if (next == node) {
+            break;
+        }
+        p = next;
+        pp = &p->m_c;
     }
     if (p->m_c == node) {
         p->m_c = node->m_c;
@@ -1155,7 +1178,16 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
     }
     if (i >= 1) {
         do {
-            arr[i] = 11 - i;
+            // B18R10: named v for 11-i (member fastcall +
+            // guarded do-while R9 obj 77 vs orig 71; arr
+            // took a callee-saved reg). Orig ecx=arr /
+            // edx=p / eax=i throughout, esi pushed only
+            // inside the second loop (mov esi,11 / sub
+            // esi,eax / store / pop esi): a v local live
+            // only in this loop body claims shrink-wrapped
+            // esi, freeing ecx for arr.
+            int v = 11 - i;
+            arr[i] = v;
         } while (--i >= 1);
     }
     if (p->m_b18) {
@@ -1850,11 +1882,22 @@ void CUnk0046A580::PushBack(const int &value)
     // begin is a named local kept in esi across both
     // ternary computations, adding push/pop esi.
     int *begin = m_4;
-    if ((unsigned int)(!begin ? 0 : m_8 - begin) <
+    // B18R10: begin AND end locals with const-ref value
+    // (begin-only + const ref R9 obj 74 vs orig 77;
+    // end+v pre-const-ref 76, end-only 77 reg-swapped).
+    // Orig esi=begin across both ternaries, fast eax=
+    // [ecx+8] / edx=[esp+8] / edx=[edx] / [eax]=edx /
+    // eax+=4 / [ecx+8]=eax, slow edx=[esp+8] / eax=
+    // [ecx+8] / push edx/1/eax: end live into both arms
+    // reserves eax, begin keeps esi (push/pop), and the
+    // reference value loads into edx in each arm.
+    int *end = m_8;
+    if ((unsigned int)(!begin ? 0 : end - begin) <
         (unsigned int)(begin ? m_c - begin : 0)) {
-        *m_8++ = value;
+        *end = value;
+        m_8 = end + 1;
     } else {
-        Helper(m_8, 1, &value);
+        Helper(end, 1, &value);
     }
 }
 

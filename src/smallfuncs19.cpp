@@ -688,10 +688,16 @@ CUnk00468230::CUnk00468230(char *name)
 // int(char) was 189 vs orig 152, char(char) with
 // signed locals 181 -- the movsx arg extension is
 // the suspect bulk).
-__declspec(noinline) char Helper00468C60_19(char c)
+// B18R10: int-return helper combined with the goto
+// shape (orig helper 0x00468c60 returns movsx eax,al,
+// callers push zero-extended bytes and compare al/dl/
+// bl only, ecx/edx preserved across calls; int(char)
+// was only tried in the structured form, B18R3 189,
+// char(char) in the goto shape B18R9 172 vs orig 152).
+__declspec(noinline) int Helper00468C60_19(char c)
 {
     if (c > 0x60 && c < 0x7b)
-        return (char)(c - 0x20);
+        return c - 0x20;
     return c;
 }
 
@@ -747,9 +753,9 @@ char *Func00468C80(char *s, char *sub)
     if (!c)
         return 0;
 outer00468C80:
-    first = Helper00468C60_19((unsigned char)*sub);
+    first = (char)Helper00468C60_19((unsigned char)*sub);
 scan00468C80:
-    if (Helper00468C60_19(c) == first)
+    if ((char)Helper00468C60_19(c) == first)
         goto check00468C80;
     c = *++s;
     if (c)
@@ -765,8 +771,8 @@ check00468C80:
     // deferred across both calls; B18R8 named d
     // assignment + separate compare was 181 vs orig
     // 152, d homed and each call cleaned up alone).
-    if (Helper00468C60_19((unsigned char)*s) !=
-        Helper00468C60_19((unsigned char)*sub))
+    if ((char)Helper00468C60_19((unsigned char)*s) !=
+        (char)Helper00468C60_19((unsigned char)*sub))
         goto advance00468C80;
     // B18R8: named off hoisted before the inner
     // loop, in the goto shape (orig mov edi,esi /
@@ -789,8 +795,8 @@ inner00468C80:
     q++;
     if (!d)
         return s;
-    if (Helper00468C60_19((unsigned char)q[s - sub]) ==
-        Helper00468C60_19(d))
+    if ((char)Helper00468C60_19((unsigned char)q[s - sub]) ==
+        (char)Helper00468C60_19(d))
         goto inner00468C80;
 advance00468C80:
     c = *++s;
@@ -1086,6 +1092,23 @@ struct CObj004910C0 {
 // p was 131 vs orig 114, plain p y-off alone 110 --
 // register p should pull in the missing push/pop pair
 // without disabling global optimisation).
+// B18R10: forceinline dummy callee taking aa/bb after
+// the new-expression (orig ebx/esi/edi all pushed with
+// only esi used, esp save [ebp-0x10], alloc temp
+// [ebp-0x14], state 0, result temp [ebp-0x18], state
+// byte 1, shared tail; B18R9 four register arg locals
+// was inert 110 vs orig 114 -- the compiler saw they
+// died at the ctor call. aa/bb consumed after the
+// allocation must claim the ebx/edi seats; the dummy
+// inlines away).
+static __forceinline CObj004910C0 *Ret004910C0(
+    CObj004910C0 *p, int aa, int bb)
+{
+    (void)aa;
+    (void)bb;
+    return p;
+}
+
 #pragma optimize("y", off)
 CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
@@ -1146,11 +1169,9 @@ CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
     // aa/bb alone was 110 vs orig 114 -- exactly the
     // ebx/edi push/pop pairs. Four arg locals live
     // across the allocation call claim both seats).
-    register int cc = c;
-    register int dd = d;
     register CObj004910C0 *p =
-        new CObj004910C0(aa, bb, cc, dd, e);
-    return p;
+        new CObj004910C0(aa, bb, c, d, e);
+    return Ret004910C0(p, aa, bb);
 }
 #pragma optimize("y", on)
 
@@ -1214,7 +1235,14 @@ CIter0049AE60 CUnk0049AE60::Wrap(CIter0049AE60 first,
     // two MyPtr expansions (cmp/lea ebx,[edi+4]/jc/
     // mov eax,[ebx] or mov eax,ebx each, duplicated
     // ret tails with lea ecx,[eax+esi] each).
-    CIter0049AE60 b = begin();
+    // B18R10: named buf local + b ternary + if/else
+    // return arms (orig lea ebx,[edi+4] second
+    // instruction, ebx preserved across the call,
+    // both MyPtr expansions against ebx, duplicated
+    // tails; B18R9 begin()+if/else arms was 89 vs
+    // orig 95 -- begin() never seats buf in ebx).
+    char *buf = (char *)&m_4;
+    CIter0049AE60 b(m_18 < 16 ? buf : m_4);
     int off = first.m_0 == 0 ? 0 : first.m_0 - b.m_0;
     Method00469A00(off, last.m_0 == 0 ? 0 : last.m_0 - first.m_0);
     // B18R9: second MyPtr expansion as explicit
@@ -1225,7 +1253,7 @@ CIter0049AE60 CUnk0049AE60::Wrap(CIter0049AE60 first,
     // return was 80 vs orig 95 -- the tails merged
     // through one shared lea/store/ret).
     if (m_18 < 16) {
-        return CIter0049AE60((char *)&m_4 + off);
+        return CIter0049AE60(buf + off);
     }
     return CIter0049AE60(m_4 + off);
 }
@@ -1344,22 +1372,12 @@ struct CUnk0049B000 : CExcBase19 {
 // CUnk0049B000 is exactly 0x28 bytes (vptr + 2 ints +
 // string), so m_28/m_2c sit right after it as derived
 // members.
-// B18R9: scalar pair as a second (non-polymorphic)
-// base initialised after the string-temp base (orig
-// temp string freed inline after the base call, then
-// m_2c/m_28 stores, vptr store last, NO EH state -1
-// store; B18R8 const mem-init members was 153 vs orig
-// 144 -- the 8-byte state -1 reset plus a byte. A
-// second base-init after the temp's lifetime ends
-// keeps an EH scope armed through the member stores,
-// so the reset is dead).
-struct CMem0049B060 {
-    int m_28;
-    int m_2c;
-    CMem0049B060(int a, int b) : m_28(a), m_2c(b) {}
-};
-
-struct CUnk0049B060 : CUnk0049B000, CMem0049B060 {
+// B18R10: REVERT the B18R9 second base to the B18R8
+// const-member form (size was inert 153 vs orig 144
+// both rounds, but the second base is the suspect
+// for the two lost cleanup funclets -- a non-trivial
+// second base changes the EH scope/funclet set).
+struct CUnk0049B060 : CUnk0049B000 {
     // B18R8: throw() removed, B18R6 ctor form
     // restored (B18R7 throw() collapsed the EH
     // frame, 153 -> 101 vs orig 144, and likely
@@ -1372,6 +1390,8 @@ struct CUnk0049B060 : CUnk0049B000, CMem0049B060 {
     // the 8-byte state -1 reset plus a byte. Const
     // members are fully constructed by the
     // mem-inits, so the reset after them is dead).
+    const int m_28;
+    const int m_2c;
     CUnk0049B060(int a, int b);
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store
@@ -1415,8 +1435,7 @@ extern char g_sz004BB9B4[];
 // byte. An empty body after mem-inits is the shape
 // where the state reset is dead).
 CUnk0049B060::CUnk0049B060(int a, int b)
-    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)),
-      CMem0049B060(a, b)
+    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)), m_28(a), m_2c(b)
 {
 }
 

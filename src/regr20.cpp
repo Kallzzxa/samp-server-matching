@@ -174,12 +174,25 @@ int __fastcall Func0040E500(int flags, CUnk0040E500 &p)
     // hoist. Mangling: ?Func0040E500@@YIHHPAUCUnk0040E500@@@Z
     // -> ?Func0040E500@@YIHHAAUCUnk0040E500@@@Z; /Ob1
     // row unchanged.
+    // B18R10: positive-test goto form (B18R9 volatile
+    // member + reference: obj 47 vs orig 46, mov
+    // al,[edx+3] still hoisted ahead of and esi,0xfff).
+    // Orig is and esi,0xfff / test byte ptr [edx+3],4
+    // / jnz done / mov ecx,[edx+4] / test ecx,ecx / jz
+    // done -- both branches jump forward to the common
+    // tail. The nested negative ifs let the scheduler
+    // fill the mask slot with the byte load; explicit
+    // forward gotos in orig polarity should keep the
+    // volatile byte as a memory test after the mask.
+    // Mangling and /Ob1 row unchanged.
     int n = Helper0040E4C0(&p); // ecx=flags left for callee
     n &= 0xfff;
-    if (!(p.m_3 & 4)) {
-        if (p.m_4)
-            n += Helper00408380(p.m_4) + 1;
-    }
+    if (p.m_3 & 4)
+        goto done;
+    if (!p.m_4)
+        goto done;
+    n += Helper00408380(p.m_4) + 1;
+done:
     return (n + 7) & ~7;
 }
 

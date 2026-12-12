@@ -23,7 +23,7 @@
 // VC7.1 /O2 /Ob2 /GF /Gy /MT /EHsc; CI is the judge.
 //
 // CSVROWS
-// samp-server,0x0040da70,?Func0040DA70_37C@@YAHIPBEPAUCUnk0040DA70@@@Z,src/sqlite37b.cpp,
+// samp-server,0x0040da70,?Func0040DA70_37C@@YAHPBEIPAUCUnk0040DA70@@@Z,src/sqlite37b.cpp,/Ob1
 // samp-server,0x00419820,?Func00419820_37C@@YAPADPAUCUnk00419820@@PADH@Z,src/sqlite37b.cpp,
 #include <string.h>
 #pragma intrinsic(memcpy)
@@ -128,9 +128,17 @@ struct CUnk0040DA70 {
 // register parameter hint speaks to the static
 // convention seating directly, unlike body aliases.
 // Mangling unchanged.
-static int Func0040DA70_37C(register unsigned int type,
-                                                  register const unsigned char *buf,
-                                                  register CUnk0040DA70 *out)
+// B18R10: upstream sqlite3VdbeSerialGet parameter order
+// (buf, type, out), plain params (register hints R7,
+// loop caller R9, token-sourced type R8 all 508/484,
+// type stack-seated in ebp).  Orig seating ecx=buf /
+// eax=type (mov ebx,eax) / esi=out is the static-
+// convention assignment for that order, not (type,buf,
+// out).  Mangling ?Func0040DA70_37C@@YAHPBEIPAU
+// CUnk0040DA70@@@Z (coordinator row update).
+static int Func0040DA70_37C(const unsigned char *buf,
+                            unsigned int type,
+                            CUnk0040DA70 *out)
 {
     // Batch 18 R3: R2 register aliases inert (508/484).
     // Drop register from the buf alias only: orig buf
@@ -417,8 +425,8 @@ int Anchor37F4_37B(void *p, int i)
            // takes eax (orig mov ebx,eax), buf ecx,
            // out esi.  Mangling unchanged; 419820 anchor
            // untouched.
-           Func0040DA70_37C((unsigned int)token,
-                            (const unsigned char *)p,
+           Func0040DA70_37C((const unsigned char *)p,
+                            (unsigned int)token,
                             (CUnk0040DA70 *)p) +
            Dummy00410A30_37B((const char *)p, &token) +
            Dummy0041C8B0_37B(i, p, p, p, p, i, p, i, i) +
@@ -437,8 +445,8 @@ int Anchor37B_DA70Loop(void *p, int i)
 {
     int total = 0;
     for (int k = 0; k < i; k++)
-        total += Func0040DA70_37C((unsigned int)k,
-                                  (const unsigned char *)p,
+        total += Func0040DA70_37C((const unsigned char *)p,
+                                  (unsigned int)k,
                                   (CUnk0040DA70 *)p);
     return total;
 }

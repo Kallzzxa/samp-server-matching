@@ -307,20 +307,17 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
                     if (m_460 < 144400.0)
                         m_460 = 144400.0;
                 }
-                // B18R9: expression-first m_470 store.
-                // B18R8 duplicated expression regressed
-                // obj 1743 -> 1759 vs orig 1746: with
-                // m_470 = m_460 + expr the allocator
-                // materialises the sum separately
-                // instead of orig's shape (expr in
-                // ST(0) across fcom 36100, jp straight
-                // to the fadd m_460 join at 0x4607b3,
-                // fstp st(0) + recompute on the ratio
-                // path).  Writing the assignment as
-                // expr + m_460 makes fadd m_460 the
-                // final operation, so the tested ST
-                // value is the join value.
-                if ((m_468 - m_460) * 0.5 < 36100.0) {
+                // B18R10: restore named x (pre-R8 form,
+                // obj 1743 vs orig 1746); R8 duplicated
+                // expression and R9 expression-first
+                // store both sat at 1759.  On top of x,
+                // m_470 = x + m_460 (untried order with
+                // named x) makes fadd m_460 the final
+                // op, matching orig's join at 0x4607b3
+                // where the tested ST value takes
+                // fadd m_460 directly.
+                double x = (m_468 - m_460) * 0.5;
+                if (x < 36100.0) {
                     if (ratio == 0.0f) {
                         m_468 *= 1.5;
                     } else if (ratio < 0.02f) {
@@ -330,8 +327,9 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
                         if (m_460 < 144400.0)
                             m_460 = 144400.0;
                     }
+                    x = (m_468 - m_460) * 0.5;
                 }
-                m_470 = (m_468 - m_460) * 0.5 + m_460;
+                m_470 = x + m_460;
             } else {
                 m_470 = m_470 * 2.0;
             }
@@ -522,7 +520,17 @@ struct CAddrMethod46 {
     char *ToString46(char flag);                 // 0x0044ef80
 };
 
-void Func0049CEA0(CPacket46 *packet)
+// B18R10: volatile packet parameter.  Orig loads
+// packet into ecx once and reads m_4/m_0/m_8 through
+// it (mov ecx,[ebp+8] / mov eax,[ecx+4] / mov
+// edi,[ecx] / add ecx,8 addr copy) with the parameter
+// in its home slot; a plain parameter lets the
+// allocator promote/cache the field loads.  The
+// volatile read pins the home-slot load shape.
+// Coordinator: units.csv mangling changes
+// ?Func0049CEA0@@YAXPAUCPacket46@@@Z ->
+// ?Func0049CEA0@@YAXRAUCPacket46@@@Z (PAU -> RAU).
+void Func0049CEA0(CPacket46 *volatile packet)
 {
     // Orig zeroes esi and the pool slot before the packet
     // check (xor esi,esi / mov [esp+0x2c],esi / cmp edi,esi),
@@ -733,29 +741,17 @@ void Func0049CEA0(CPacket46 *packet)
             // destructors to that join.
             reason = 1;
             if (out == 0) {
-                // B18R9: goto out of the s1 scope.
-                // Orig destructs s1/s2 at one shared
-                // join testing EH flag bits in ebx
-                // (test bl,2 / and ebx,~2 / ~s2, then
-                // test bl,1 / ~s1) before the reason
-                // test; the nested-if form (obj 1573
-                // vs orig 1646, -73) lets each
-                // destructor run on its own block-exit
-                // path with no flag tests.  Jumping
-                // over the s2 block to a label still
-                // inside s1's scope forces the
-                // compiler to emit the conditional-
-                // destructor flag handling at the join.
+                // B18R10: revert R9 goto out of the s1
+                // scope -- inert (obj still 1573 vs
+                // orig 1646) and suspected of costing
+                // the 2 EH funclets.  Back to the
+                // nested-if form as the base.
                 CStr46 s1 = big.Method0049B860(0x10);
-                if (s1.m_14 > 0x28)
-                    goto auth_join46;
-                {
+                if (s1.m_14 <= 0x28) {
                     CStr46 s2 = big.Method0049B860(0x10);
                     if (s2.m_14 > 1)
                         reason = 0;
                 }
-            auth_join46:
-                ;
             }
         }
         if (reason != 0) {
@@ -1270,7 +1266,12 @@ int Func0049E480(unsigned int ip, unsigned short port,
         ptr = buf + 11;
         *(unsigned short *)ptr = (unsigned short)players;
         ptr += 2;
-        for (int i = 0; i < 1000; i++) {
+        // B18R10: register i (size already = orig;
+        // orig homes the counter in ebx in both
+        // loops -- xor ebx / inc ebx / cmp
+        // ebx,1000 -- a plain int competes for a
+        // frame slot).
+        for (register int i = 0; i < 1000; i++) {
             pool = g_004FC438_46c->m_8;
             if (!pool->Get46(i))
                 continue;
@@ -1309,7 +1310,12 @@ int Func0049E480(unsigned int ip, unsigned short port,
         ptr = buf + 11;
         *(unsigned short *)ptr = (unsigned short)players;
         ptr += 2;
-        for (int i = 0; i < 1000; i++) {
+        // B18R10: register i (size already = orig;
+        // orig homes the counter in ebx in both
+        // loops -- xor ebx / inc ebx / cmp
+        // ebx,1000 -- a plain int competes for a
+        // frame slot).
+        for (register int i = 0; i < 1000; i++) {
             pool = g_004FC438_46c->m_8;
             if (!pool->Get46(i))
                 continue;

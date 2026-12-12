@@ -324,15 +324,21 @@ static int Func00411CD0(const char *zMod,
                                 rRounder);
         } else if (n == 5 && strcmp(z, "month") == 0) {
             int x, y;
+            // B18R10: revert R9 month y-once.  It
+            // overshot obj 1757 -> 1749 vs orig 1757
+            // (flat chain itself kept); the pre-R7
+            // double-(int)r month form was size-exact,
+            // so restore it as the base for the next
+            // lever instead of stacking on -8.
             Helper00407A90_45(p);
-            y = (int)r;
-            p->m_c += y;
+            p->m_c += (int)r;
             x = p->m_c > 0 ? (p->m_c - 1) / 12
                            : (p->m_c - 12) / 12;
             p->m_8 += x;
             p->m_c -= x * 12;
             p->m_2a = 0;
             Helper004076B0_45(p);
+            y = (int)r;
             if (y != r)
                 p->m_0 += (__int64)((r - y) * 30.0 * 86400000.0 +
                                     rRounder);
@@ -529,34 +535,34 @@ __declspec(noinline) void Func004402E0(
     // round-9 transcription fixes is untried together.
     int regOldRowid = (rowidChng && isUpdate) ? rowidChng
                                              : regRowid;
+    CColumn45 *pCol;         // B18R10: function scope
+    int reg;
 
     v = Helper0041C720_45(pParse);
     nCol = pTab->m_c;
     regData = regRowid + 1;
 
-    // B18R9: byte-offset walk, not a column pointer.
-    // B18R8 pointer walk cut obj 1684 -> 1652 vs orig
-    // 1636, but orig's third slot is the i*0x18 byte
-    // offset itself (add ecx,0x18 stored back, fields
-    // read as [aCol + off + 0x14] / [aCol + off] /
-    // [aCol + off + 4]); a CColumn45* invites lea/
-    // pointer arithmetic at the m_0/m_4 sites instead
-    // of the orig base+offset addressing.
+    // B18R10: revert R9 byte-offset walk (regressed
+    // obj 1652 -> 1668 vs orig 1636) back to the R8
+    // column-pointer walk, plus pCol/reg declared at
+    // function scope above so they own frame slots
+    // like orig's three loop slots (i / reg / offset)
+    // instead of block-scope slots the allocator can
+    // recycle into the switch arms.
     {
-    char *aCol = (char *)pTab->m_10;
-    int reg = regData;
-    int off = 0;
-    for (i = 0; i < nCol; i++, reg++, off += 0x18) {
+    pCol = pTab->m_10;
+    reg = regData;
+    for (i = 0; i < nCol; i++, reg++, pCol++) {
         if (i == pTab->m_8)
             continue;
-        onError = *(unsigned char *)(aCol + off + 0x14);
+        onError = pCol->m_14;
         if (onError == 0)
             continue;
         if (overrideError != 99)
             onError = overrideError;
         else if (onError == 99)
             onError = 2;
-        if (onError == 5 && *(void **)(aCol + off + 4) == 0)
+        if (onError == 5 && pCol->m_4 == 0)
             onError = 2;
         switch (onError) {
         case 2:
@@ -568,7 +574,7 @@ __declspec(noinline) void Func004402E0(
             zMsg = Helper00418920_45(pParse->m_0,
                                      "%s.%s may not be NULL",
                                      pTab->m_4,
-                                     *(char **)(aCol + off));
+                                     pCol->m_0);
             Helper00415110_45(-1, -1, zMsg, v);  // P4_DYNAMIC
             break;
         }
@@ -577,7 +583,7 @@ __declspec(noinline) void Func004402E0(
             break;
         default:
             j1 = Helper00414E50_45(reg, 74, v);
-            Helper00415DC0_45(pParse, *(void **)(aCol + off + 4), reg);
+            Helper00415DC0_45(pParse, pCol->m_4, reg);
             Helper0040D680_45(v, j1);
             break;
         }

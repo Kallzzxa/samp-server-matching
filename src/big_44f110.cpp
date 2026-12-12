@@ -427,7 +427,24 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
          * 2341 (inst inline + elapsed local sinks like
          * inst did); if it materializes like packetloss,
          * size grows and inst-hoisted form returns. */
+        /* Batch 18 round 10 (obj 2341 = orig, first diff
+         * +0x2d8 orig mov ebx,[esi+0xe0] vs obj slot store):
+         * round-9 elapsedSeconds hoist was inert (exact
+         * size restored, cluster unchanged).  New hoist
+         * combination: instKbits is hoisted back (round
+         * 6/7 exact-size form) WHILE elapsedSeconds stays
+         * hoisted -- both FP locals present at once is
+         * never measured (R6 inst only, R9 elapsed only,
+         * R2/R3 packetloss+inst materialized +23).
+         * Each sinks alone; together their trees precede
+         * the received conversion in the forest, the
+         * tie-break input for the +0x2d8 e0-load slot.
+         * Expected size 2341; if it grows, the pair
+         * materializes like packetloss did and elapsed-
+         * only (R9) returns; ndiff still ~74 = hoisting
+         * fully canonicalized, permuter wall. */
         double elapsedSeconds = (double)elapsedTime;
+        double instKbits = s->bitsPerSecondOverLastSecond * 0.001;
         double kbitsPerSecondReceived =
             (double)s->actualBitsReceived * inverseElapsedTime *
             0.001;
@@ -529,7 +546,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->orderedMessagesInOrder,
             s->splitMessagesWaitingForReassembly,
             s->messagesInInternalOutputQueue,
-            s->bitsPerSecondOverLastSecond * 0.001,
+            instKbits,
             elapsedSeconds,
             kbitsPerSecondSent,
             kbitsPerSecondReceived);

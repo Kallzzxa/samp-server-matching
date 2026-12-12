@@ -1382,6 +1382,13 @@ struct CTryEntry974D {
 extern "C" void _ReadWriteBarrier(void);
 #pragma intrinsic(_ReadWriteBarrier)
 
+// B18R10: optimize("t",on) scoped to Func004A974D only,
+// restored to "s" after (barrier R9, slot-order decls
+// R7/R8, comma R4, volatile params R3 all same-size with
+// edi/esi param loads ahead of mov ebx,ecx).  Favor-speed
+// scheduling should claim ebx from ecx before the param
+// loads as in orig; /Os cleanups are the risk to watch.
+#pragma optimize("t", on)
 __declspec(noinline) static void *Func004A974D(
     void *volatile est, void *dummyEdx,
     CExcept36 *pExcept,
@@ -1506,6 +1513,7 @@ __declspec(noinline) static void *Func004A974D(
     }
     return result;
 }
+#pragma optimize("s", on)
 
 // ---- 0x004a98a2 (__finally funclet of CallCatchBlock) ----
 // Original reads edi/esi and the parent ebp locals; standalone

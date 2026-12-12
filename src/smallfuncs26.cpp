@@ -322,7 +322,11 @@ extern "C" int _ms_p5_test_fdiv(void)
     // reload; plain-cast reads of both x and y
     // let the scheduler pick the memory-operand
     // fdiv/fmul/fsubr forms.
-    z = *(double *)&x - (*(double *)&x / *(double *)&y) * *(double *)&y;
+    // B18R10: R9 plain-cast y reads regressed to
+    // obj 53 vs orig 64 (constant-folded through
+    // the cast) -- reverted to the R8 volatile y
+    // reads; return form changed below.
+    z = *(double *)&x - (*(double *)&x / y) * y;
     // Batch 18 R6: boolean return expression instead
     // of if-return (R5 form same-size diff). Orig
     // fld [ebp-0x18] / fcomp 1.0 / fnstsw / test
@@ -341,11 +345,16 @@ extern "C" int _ms_p5_test_fdiv(void)
     // fallthrough, a layout neither the
     // materialised boolean nor the early-return
     // form reproduced.
-    if (z > 1.0) {
-        return 1;
-    } else {
-        return 0;
-    }
+    // B18R10: ternary return (if/else same-size in
+    // R7/R8, boolean expression R6, if-return
+    // before that). Orig fld [ebp-0x18] / fcomp
+    // 1.0 / fnstsw / test ah,0x41 / jnz to the
+    // out-of-line xor eax,eax, xor eax,eax / inc
+    // eax fallthrough: the ?: materialises 1 on
+    // the fallthrough arm and 0 as the jump
+    // target, the layout the statement forms did
+    // not reproduce.
+    return z > 1.0 ? 1 : 0;
 }
 #pragma optimize("y", on)
 
@@ -654,7 +663,16 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // lea eax,[edi+1] for idiv, lea ecx,[edi+1] first
     // call, push edi _IncMan; R1 bit-only lost edi, R9
     // (b+1) div/mod was 117 vs 114).
-    int b = bit - 1;
+    // B18R10: b copied then decremented in place
+    // (obj 117 vs orig 114 through R9). Orig mov
+    // edi,[ebp+0xc] / dec edi, then lea eax,[edi+1]
+    // for the idiv and lea ecx,[edi+1] for the
+    // first call, push edi for _IncMan: bit-1 is
+    // formed by dec on the loaded register, not
+    // by a subtract the scheduler can fold into
+    // the load or the lea forms.
+    int b = bit;
+    b--;
     // Batch 18 R6: s declared before i (obj 117 vs
     // orig 114 in R3/R4/R5). Orig idiv, then push
     // 0x1f / pop esi / sub esi,edx (s from the

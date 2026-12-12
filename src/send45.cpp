@@ -297,7 +297,12 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // materializes in EBX (orig cmp eax,ebx, mov
     // [edi+4],ebx wrap stores) and spills to the i slot
     // at priority entry (frame 0x2c).
-    while (QueueSize45(&m_58) != i) {
+    // B18R10: resend test spelled > i (QueuePop zero-param
+    // R9 inert 1590/1595).  Orig cmp eax,ebx / jbe exit is
+    // an unsigned greater-than against the ebx zero, not
+    // != (je exit); the > spelling also keeps i as the
+    // loop bound value live in ebx through the loop.
+    while (QueueSize45(&m_58) > i) {
         packet = m_58.m_0[m_58.m_4];
         if (packet->m_28 == 0) {
             QueuePop45(&m_58, i);

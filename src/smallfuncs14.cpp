@@ -92,7 +92,13 @@ int Func00401A00(void *amx, int v, char *out)
     // mov edi,0 / js: lo materialized after dec with flags
     // live, forcing the 5-byte mov; lo-first comma hoisted
     // xor edi,edi before dec, obj 118 vs orig 121).
-    register int lo, hi;
+    // B18R10: volatile lo (orig dec ebx / mov edi,0 / js:
+    // lo=0 materialized flag-preserving between dec and js;
+    // plain lo hoisted xor edi,edi + test ebx,ebx, obj 120
+    // vs orig 121 -- a volatile lo cannot be hoisted/xor'd
+    // across the dec, forcing the 5-byte mov form).
+    register volatile int lo;
+    register int hi;
     // B18R9: comma sequence in the entry CONDITION, not the
     // for-init (orig dec ebx / mov edi,0 / js: lo=0 sequenced
     // between the dec and the flag-live branch, forcing the
@@ -176,13 +182,14 @@ int Func00403550(register int *cells, register int *len)
         // the bottom, err reloaded mov eax,[esp+0x14] only
         // on the loop-ran path before *len store).
         register int total = 0;
-        for (register int i = *len; i > 0; i--) {
+        // B18R10: cells++ moved into the for-update clause
+        // (orig loop bottom add esi,4 / add edi,edx / dec
+        // ebx / jnz: cells advance sequenced with the i
+        // decrement at the bottom, edx=end-buf computed
+        // before both; in-body cells++ scheduled the adds
+        // differently, same size).
+        for (register int i = *len; i > 0; i--, cells++) {
             Helper00403420(buf, &end, 10, *cells);
-            // B18R8: cells++ before the total accumulation
-            // (orig add esi,4 before add edi,edx at the loop
-            // bottom; total-first statement order scheduled
-            // the adds the other way, same size).
-            cells++;
             total += end - buf;
         }
         *len = total;
@@ -537,8 +544,16 @@ int Func0040E030(CUnk0040E030 *volatile p,
     // B18R7: entry-if + do-while (orig xor edi,edi / cmp
     // word [ebp+0x3a],di / jle exit, bottom movsx ecx /
     // inc edi / cmp edi,ecx / jl; for form same size).
-    for (i = 0; pp->m_3a > i; i++)
+    // B18R10: while-loop form, i++ in body after the call
+    // (orig entry cmp word [ebp+0x3a],di / jle, bottom
+    // movsx ecx,word / inc edi / add esi,0x28 / cmp
+    // edi,ecx / jl; for form scheduled inc/cmp
+    // differently, same size).
+    i = 0;
+    while (i < pp->m_3a) {
         Helper0040D400(&a->m_3c[i], &pp->m_3c[i]);
+        i++;
+    }
     Helper00407E90(a->m_0->m_44);
     return 0;
 }
@@ -559,11 +574,20 @@ int Func0040E530(register CUnk0040E530 *p, register int v)
     // B18R7: register r, plain rc (orig r=EDI mov edi,eax
     // after test bl,1, rc=EBP; register rc same size).
     register int r = 0;
-    if (p) {
+    // B18R10: early-return structure (orig xor eax,eax /
+    // test esi / jz ret0, even arm mov eax,edi separate
+    // epilogue, odd arm direct sum epilogue; nested-if
+    // merge scheduled the epilogues differently, same
+    // size).
+    if (!p)
+        return r;
+    {
         // B18: params used directly, no pp/vv locals (orig
         // mov ecx,ebx / mov edx,esi fastcall setup; locals
         // emitted the 2-byte swap edx first at +0x12/+0x14).
         r = Helper0040E500(v, p);
+        if (!(v & 1))
+            return r;
         if (v & 1) {
             // B18R2: (F(m_8)+r)+F(m_c) parse tree, R-to-L eval
             // (orig calls m_c first->EBP, m_8 second->EAX, then
@@ -1111,12 +1135,13 @@ char *CUnk0044EF80::Wrap(char flag)
         // strlen loop; the manual scan let the compiler
         // CSE the scan length into the strlen, obj 109
         // vs orig 120).
-        // B18R9: strcat nested inside the strlen below (orig
-        // mov ax,[":"] / mov [edi],ax word store, then a
-        // separate strlen loop eax=g_buf/edx=g_buf+1; a dst
-        // local / separate strcat statement hoisted the word
-        // load or CSE'd the scan, same size).
-        register int len = strlen(strcat(g_buf0044EF80, ":"));
+        // B18R10: REVERT B18R9 nested strlen(strcat(...)):
+        // obj 110 vs orig 120 (compiler CSE'd the strcat
+        // scan into the strlen, dropping the second loop).
+        // Separate strcat statement + register len from a
+        // fresh strlen(g_buf) (R8 form, same size) restored.
+        strcat(g_buf0044EF80, ":");
+        register int len = strlen(g_buf0044EF80);
         // B18R3: explicit len local (orig sub eax,edx /
         // movzx edx,word [esi+4] / push 10 / lea ecx,
         // [eax+g_buf]: port load scheduled before the
@@ -1769,8 +1794,13 @@ void CUnk0045C490::Wrap(void *data, int a, int b, int c, unsigned char flag)
         // not tried (R2 q paired with a fresh p local).
         register void *q = m_728.Method0045BD60();
         p = q;
-        struct CBlock0045C490 { int m_0[16]; };
-        *(CBlock0045C490 *)q = *(CBlock0045C490 *)data;
+        // B18R10: memcpy intrinsic with the q + flag-slot
+        // combo (orig mov esi,data after the alloc call /
+        // mov edi,eax / mov [flag slot],eax / mov ecx,0x10
+        // / lea eax,[flag slot] / rep movsd / push eax;
+        // struct assignment scheduled esi/lea differently,
+        // same size; memcpy was only tried pre-q/flag-slot).
+        memcpy(q, data, 0x40);
         m_58.Method0044E2A0(&p);
     } else {
         m_58.Method0044E2A0(&data);
@@ -1879,12 +1909,14 @@ void CUnk0045DEF0::Wrap(CArg0045DEF0 *volatile arg)
     // ebx / mov ebx,arg / push esi / mov esi,ecx; a self
     // alias may schedule the esi load differently).
     register CArg0045DEF0 *a = arg;
-    // B18R9: register byte index local (orig mov cl,[ebx+0x10]
-    // CSE'd across cmp cl,0x20 / movzx eax,cl / push ecx for
-    // 0x45c470; plain byte local forced a slot, obj 134).
-    // Alloc path below still reads a->m_10 directly (orig
-    // rematerializes movzx ecx/edx,byte [ebx+0x10] there).
-    register unsigned char index = a->m_10;
+    // B18R10: REVERT B18R9 register byte index (obj 144 vs
+    // orig 135, +9 regression). Index bound by reference
+    // instead: reads go through a->m_10 each use (orig
+    // mov cl,[ebx+0x10] CSE'd across cmp cl,0x20 / movzx
+    // eax,cl / push ecx for 0x45c470, rematerialized
+    // movzx ecx/edx,byte [ebx+0x10] in the alloc path;
+    // plain byte local forced a slot, obj 134).
+    unsigned char &index = a->m_10;
     if (index < 0x20) {
         // B18R8: register node (orig node merged in EAX on
         // both arms at the m_4 test; plain node seated the

@@ -68,7 +68,13 @@ extern void Helper0040FCE0X(void *a, void *field);
 // declaring the live-across-calls pointer first may seat it
 // in callee-saved ESI and a in EAX, where (a,p) order kept a
 // stack convention, obj 32 vs orig 34 = missing mov eax,edi).
-static void *Helper0040FC60(void *p, void *a)
+// B18R10: noinline on the shaped reversed dummy in this
+// split TU (orig mov eax,edi + esi=p, 34 B; plain shaped
+// reversed dummy kept a stack convention, obj 32 --
+// noinline+shaped was only tried in the crowded TU, and
+// plain here; the combo may let VC7.1 pick the register
+// convention for a guaranteed out-of-line static callee).
+static __declspec(noinline) void *Helper0040FC60(void *p, void *a)
 {
     // B18R8: shaped field-walking dummy body (mirrors the
     // real 0x40fc60 call pattern) but plain static without
@@ -155,7 +161,10 @@ void Func0046D320(register char **out, int *rem,
 {
     register char *p = *out;
     register const char *ss = s;
-    int n = 0;
+    // B18R10: register n (orig xor eax,eax before the null
+    // test, n=EAX through scan/clamp/pad-width; plain n
+    // scheduled the xor/clamp differently, same size).
+    register int n = 0;
     if (!ss) {
         return;
     }

@@ -232,8 +232,16 @@ int Func004346C0(int a, int b, int c, int d, int e)
 
 // 0x00436170
 int Func00436170(void *a, const char *b, int c,
-                 register void **d, const char **e)
+                 void **volatile d, const char **e)
 {
+    // B18R10: volatile ppStmt parameter (obj 40 vs orig
+    // 38; orig mov eax,[esp+14] pzTail / mov ecx,[esp+c]
+    // nBytes / mov edx,[esp+8] zSql / push esi / mov esi,
+    // [esp+14] ppStmt / push eax / mov eax,[esp+c] db /
+    // push 0/0/ecx/edx.  Register d R9 was inert; a
+    // volatile parameter is a homed stack slot by type,
+    // so ppStmt loads late into esi straight from its
+    // home after the push, dropping the extra mov).
     // B18R3: register ppStmt local in the wrapper itself
     // (obj 40 vs orig 38; orig push esi / mov esi,
     // [esp+0x14] for ppStmt, eax=db, zSql/nBytes/0/0/
@@ -342,6 +350,17 @@ struct CUnk00432960 {
     void Method0041DB50(void *q, void *self);
 };
 
+static int Helper0042FC30C(void *pStmt, register void *db);
+// Per-caller clone of the finalize dummy for 432960
+// (B18R10): db rides as a second parameter shaped to
+// seat edi in the dummy body, so the caller must load
+// edi=db at entry (orig push esi/edi / mov edi,ecx /
+// call finalize eax=pStmt / mov esi,eax rc) and keep
+// it callee-saved across errmsg/SetString instead of
+// reloading db/pz from stack homes (obj 35 vs orig
+// 41).  Only caller is Func00432960; the shared
+// Helper0042FC30 dummy (used by the SetString dummy)
+// is untouched.
 static __declspec(noinline) int Func00432960(void *db, void *pStmt,
                                              void *pzErrMsg)
 {
@@ -438,7 +457,7 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // with pzErrMsg left as the late stack reload
     // into edi, is the untried combination).
     register void *db2 = db;
-    register int rc = Helper0042FC30(pStmt);
+    register int rc = Helper0042FC30C(pStmt, db2);
     if (rc) {
         const char *fmt =
             (const char *)Helper00423080(db2);
@@ -716,8 +735,15 @@ struct CUnk004374A0 {
 
 extern char g_sz004B8920[];
 
-int Func004374A0(CUnk004374A0 *obj, char *str)
+int Func004374A0(CUnk004374A0 *obj, char *volatile str)
 {
+    // B18R10: volatile str parameter (obj 120 vs orig
+    // 116; orig ebx=db, mov esi,0xa / call enter, mov
+    // edi,[esp+0x18] str loaded after the enter call,
+    // test edi / cmp byte [edi],0.  A volatile parameter
+    // is a homed stack slot by type, so str loads late
+    // into edi from its home instead of being carried
+    // in a register from entry with an extra copy).
     // sqlite3_wal_checkpoint upstream shape. R7: separate
     // iDb/rc AND no db copy local (obj param used directly,
     // ebx=obj as in orig). R6 single-variable + db copy and
@@ -1090,6 +1116,19 @@ static __declspec(noinline) int Helper0042FC30(void *obj)
 // vdbeUnbind call and dereference after it, forcing home/stack
 // slots for them (plain shape gave edx=pStmt, ecx=i, eax=zData);
 // pStmt/i stay register params, db local live across calls.
+static __declspec(noinline) int Helper0042FC30C(void *pStmt,
+                                                register void *db)
+{
+    // Clone body: pStmt consumed early (eax=pStmt), db
+    // dereferenced after the call and returned late so
+    // it lives across the call in a callee-saved
+    // register (edi at the 432960 call site, orig mov
+    // edi,ecx before the finalize call).
+    int v = *(int *)((char *)pStmt + 0x44);
+    int r = Helper0041D7C0(v);
+    Helper00407E90(*(void **)((char *)db + 0x44));
+    return r + (int)db;
+}
 static __declspec(noinline) int Helper00434630(void *pStmt, int i,
                                                const void *volatile zData,
                                                volatile int nData,

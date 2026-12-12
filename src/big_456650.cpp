@@ -536,11 +536,23 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         // orig 2989, +15 over R4 2996): separate found
         // local restored exactly as R4, lengthBits revert
         // kept.
-        bool found = false;
+        // Round 10 fresh lever (R9 field loads reverted
+        // above, back to R8 2996 vs orig 2989): found
+        // aliased to buffer[0] again, but now with the
+        // struct bf packed slot (B18R4) that R6 lacked
+        // -- R6 flag landed [esp+0x23] keeping frame
+        // 0x360 and +14 alignment pads; bf already packs
+        // buffer[0x18..0x1e]+flag[0x1f] like orig, so
+        // deleting the separate found slot targets the
+        // orig found accesses at [esp+0x18] exactly
+        // (init 0x45699f, set 0x4569cb, test 0x456a12,
+        // = buffer[0]) and a possible frame/pad drop.
+        // Predicted 2996 -> ~2989; risk R6 pads return.
+        buffer[0] = 0;
         while (node) {
             if (node->m_118 == 1 &&
                 node->m_0.Equal(&systemAddress)) {
-                found = true;
+                buffer[0] = 1;
                 if (node == first) {
                     pending->Advance();
                     first = pending->PopNode();
@@ -553,7 +565,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         }
         if (first)
             pending->SetHead(first);
-        if (found) {
+        if (buffer[0]) {
             CPacketB5 *packet = Alloc0044FD50(1);
             packet->m_10[0] = data[0];
             packet->m_c = 8;
@@ -617,7 +629,13 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
             // terminal throttle loads. Predicted
             // 2996 -> ~2989 (-3 x up to 4 sites, minus
             // any edi-cache already present).
-            g_004ED718 = systemAddress.m_0;
+            // Round 10: R9 throttle field loads REVERTED
+            // (obj 3118 vs orig 2989, +122 over R8 2996):
+            // binaryAddress parameter restored at all
+            // four sites (g_004ED718, Method004507C0,
+            // g_004ED724 cmp/store). Fresh -7 lever at
+            // the found flag above.
+            g_004ED718 = binaryAddress;
             return;
         }
         g_004ED718 = 0;
@@ -633,14 +651,14 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
                                   binaryAddress, port);
             }
         } else {
-            if (rakPeer->Method004507C0(systemAddress.m_0) > 0x1e) {
+            if (rakPeer->Method004507C0(binaryAddress) > 0x1e) {
                 logprintf("Blocking %s due to a 'server full' "
                           "attack (1)",
                           rakPeer->V46(systemAddress));
                 rakPeer->V25(rakPeer->V46(systemAddress), 0x1d4c0);
                 return;
             }
-            if (systemAddress.m_0 == (unsigned int)g_004ED724 &&
+            if (binaryAddress == (unsigned int)g_004ED724 &&
                 (unsigned int)(Func0044E910() - g_004ED720) <
                     0x7530) {
                 int maxConn = rakPeer->V16() - 1;
@@ -655,7 +673,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
             }
             if (!remote) {
                 if (rakPeer->Method00455C60(systemAddress, 6)) {
-                    g_004ED724 = systemAddress.m_0;
+                    g_004ED724 = binaryAddress;
                     g_004ED720 = Func0044E910();
                     CPacketB5 *packet = Alloc0044FD50(1);
                     packet->m_10[0] = 0x18;

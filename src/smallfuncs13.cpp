@@ -432,13 +432,24 @@ void CUnk004845A0::Wrap(CArg004845A0 u)
     // still homed f to a frame slot (+4) -- so the
     // clamp should stay in st0 and the store/lea
     // should land on the param slot.
+    // B18R10: scaled int in t, stored into u.i as
+    // the Wrap2 argument itself (union form obj 96
+    // vs orig 92). Orig ftol, push 1 / push 16, mov
+    // ecx,esi, mov [esp+0x10],eax, lea that slot,
+    // push it: the store into the param slot happens
+    // during right-to-left argument evaluation,
+    // after the two immediate pushes. A separate
+    // u.i = ... statement before the call lets the
+    // compiler home u to a frame slot (+4) so &u.i
+    // is ready before the pushes; &(u.i = t) makes
+    // the store part of forming the first argument.
     if (u.f < g_004BEF1C) {
         u.f = g_004BEF1C;
     } else if (u.f > g_004BE484) {
         u.f = g_004BE484;
     }
-    u.i = (int)((u.f + g_004BE484) * g_004BEF18);
-    Wrap2(&u.i, 16, 1);
+    int t = (int)((u.f + g_004BE484) * g_004BEF18);
+    Wrap2(&(u.i = t), 16, 1);
 }
 
 // 0x004891b0 / 0x0049f070 (pool element float getter, element size 0x3d)
@@ -456,7 +467,7 @@ struct CElem004891B0 {
 struct CUnk004891B0 {
     CElem004891B0 m_arr[1];
     int Find(int id);
-    float Wrap(int id);
+    float Wrap(volatile int id);
 };
 
 struct CUnk0049F070 {
@@ -466,7 +477,7 @@ struct CUnk0049F070 {
 };
 #pragma pack(pop)
 
-float CUnk004891B0::Wrap(int id)
+float CUnk004891B0::Wrap(volatile int id)
 {
     int idx = Find(id);
     // B18R3: single negated-or default return (twin A/B
@@ -542,11 +553,25 @@ float CUnk004891B0::Wrap(int id)
     // the value live across both tests, so the
     // fallthrough loads it and the je target loads
     // m_35 into the same return slot.
-    float r = g_004B2700;
-    if (idx >= 0 && m_arr[idx].m_2d == 3) {
-        r = m_arr[idx].m_35;
+    // B18R10: R9 result variable regressed to obj
+    // 46 vs orig 48 (shared tail merged the two
+    // pop esi / ret 4 exits) -- reverted to the R8
+    // nested t-first body, plus volatile id (twin
+    // A/B vs 0x0049f070's body cross below). Orig
+    // mov eax,[esp+4] / push esi / push eax / mov
+    // esi,ecx: id loaded before esi is saved; the
+    // volatile read at the Find call should pull
+    // that load ahead of push esi. Top-level
+    // volatile should not change the mangling
+    // (?Wrap@CUnk004891B0@@QAEMH@Z).
+    if (idx >= 0) {
+        int t = m_arr[idx].m_2d;
+        CElem004891B0 *e = &m_arr[idx];
+        if (t == 3) {
+            return e->m_35;
+        }
     }
-    return r;
+    return g_004B2700;
 }
 
 float CUnk0049F070::Wrap(volatile int id)
@@ -629,11 +654,21 @@ float CUnk0049F070::Wrap(volatile int id)
     // volatile should not change the mangling
     // (?Wrap@CUnk0049F070@@QAEMH@Z); coordinator
     // verify units row if CI reports missing sym.
+    // B18R10: body crossed to twin 0x004891b0's R8
+    // shape -- t loaded through the index first, e
+    // materialised second, m_35 returned through e
+    // (twin A/B vs 0x004891b0's volatile id on its
+    // own R8 body; volatile id + e-first/index-
+    // return same-size in R9). Orig imul eax,0x3d /
+    // mov ecx,[eax+esi+0x2d] / add eax,esi / cmp
+    // ecx,3 / je success / fld [eax+0x35]: the m_2d
+    // value completes in ecx before add eax,esi
+    // forms the element base the success fld uses.
     if (idx >= 0) {
+        int t = m_arr[idx].m_2d;
         CElem004891B0 *e = &m_arr[idx];
-        int t = e->m_2d;
         if (t == 3) {
-            return m_arr[idx].m_35;
+            return e->m_35;
         }
     }
     return g_004B2700;
@@ -1281,8 +1316,19 @@ void __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
     // lea eax,[ebp+0xc] walking trim, and the
     // volatile read into o is the mov eax,[esp+0x24]
     // between the ic and na pushes.
+    // B18R10: plain aa alias as the very first
+    // statement, mirroring twin 0x0049b970's R9
+    // shape (bb + split-o alone same-size in R9;
+    // twin A/B vs 0x0049b970's ia/ic declared up
+    // front). Orig push ebx / push ebp / mov
+    // ebp,[esp+0xc] (a) / push esi / push edi /
+    // mov edi,4: a's load interleaves between the
+    // callee-saved pushes, before na materialises.
+    // Naming aa first makes a's load the earliest
+    // live range, claiming ebp at that point.
+    unsigned int *aa = a;
     unsigned int na;
-    for (na = 4; na > 0 && a[na - 1] == 0; na--)
+    for (na = 4; na > 0 && aa[na - 1] == 0; na--)
         ;
     // B18R9: plain bb alias born after the a-trim,
     // mirroring twin 0x0049b970's R8 shape exactly
@@ -1299,7 +1345,7 @@ void __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
     for (nc = 4; nc > 0 && bb[nc - 1] == 0; nc--)
         ;
     unsigned int ia;
-    for (ia = 0; ia < na && a[ia] == 0; ia++)
+    for (ia = 0; ia < na && aa[ia] == 0; ia++)
         ;
     unsigned int ic;
     for (ic = 0; ic < nc && bb[ic] == 0; ic++)
@@ -1367,7 +1413,7 @@ void __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
     // (117 vs 119).
     unsigned int *o;
     o = out;
-    Helper0049B720(a, bb, o, ia, na, ic, nc);
+    Helper0049B720(aa, bb, o, ia, na, ic, nc);
 }
 
 int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
@@ -1423,6 +1469,20 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
     // it should claim ebp at that point instead of
     // after all four pushes.
     unsigned int *aa = a;
+    // B18R10: ia/ic declared (uninitialised) up
+    // front, before the trims (twin A/B vs
+    // 0x0049b8f0's aa-first mirror; aa + bb +
+    // split-o same-size in R9, staggered counter
+    // declarations same-size through R8). Orig
+    // xor esi,esi only after the b-trim and xor
+    // eax,eax after the ia scan, but ia=esi /
+    // ic=eax are the registers the prologue push
+    // order (ebx/ebp/esi/edi) already reserves:
+    // declaring both counters before na lets the
+    // allocator assign esi/eax at entry while the
+    // zeroing still schedules at each scan.
+    unsigned int ia;
+    unsigned int ic;
     unsigned int na;
     for (na = 3; na > 0 && aa[na - 1] == 0; na--)
         ;
@@ -1441,10 +1501,8 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
     unsigned int nc;
     for (nc = 3; nc > 0 && bb[nc - 1] == 0; nc--)
         ;
-    unsigned int ia;
     for (ia = 0; ia < na && aa[ia] == 0; ia++)
         ;
-    unsigned int ic;
     for (ic = 0; ic < nc && bb[ic] == 0; ic++)
         ;
     // B18R3: cast out through int at the call (twin
@@ -2066,10 +2124,24 @@ void Func004AD56B(int *dst, int *src)
     // as the diff -- the shape every hand-written
     // loop variant approximated but scheduled
     // differently. Params stay int * (PAH0).
-    struct CMan004AD56B {
-        int w[3];
-    };
-    *(CMan004AD56B *)dst = *(CMan004AD56B *)src;
+    // B18R10: R9 struct assignment regressed to
+    // obj 16 vs orig 27 (rep movsd collapse) --
+    // reverted to the R8 explicit-diff + named-temp
+    // do-while, with n declared before diff (the
+    // n-first order was only tried with the folded
+    // *src++ form in R6; diff-first + named temp
+    // same-size in R8). Orig mov eax,[esp+8] (src)
+    // / mov ecx,[esp+4] (dst) / push 3 / pop edx /
+    // sub ecx,eax / push esi: the count
+    // materialises between the loads and the sub,
+    // which n-first declaration should schedule.
+    int n = 3;
+    int diff = (char *)dst - (char *)src;
+    do {
+        int t = *src;
+        *(int *)((char *)src + diff) = t;
+        src++;
+    } while (--n);
 }
 
 // 0x004a33de (amsg_exit)

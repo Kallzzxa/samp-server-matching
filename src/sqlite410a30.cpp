@@ -20,7 +20,21 @@
 #pragma intrinsic(strncmp)
 
 extern unsigned char g_004B29C8_37C[];          // sqlite3CtypeMap
-static int Helper00410990_37C(const char *z, int len); // sqlite3KeywordCode
+// B18R10: Helper (sqlite3KeywordCode) defined BEFORE
+// GetToken, body shaped like its orig entry (cmp edi,2 /
+// movzx ecx,[ebx] / movzx eax,[ebx+edi-1]: len in edi,
+// z in ebx, called from GetToken with no arg setup).
+// It was declared before but defined after with a plain
+// sum body; the static-convention seating is TU-wide, so
+// the callee's ebx/edi claim should seat GetToken's z in
+// ebx (orig mov ebx,eax) instead of edx (obj 1726/1710;
+// register hints/dummies/anchors R3-R9 all inert).
+static int Helper00410990_37C(const char *z, int len)
+{
+    if (len < 2)
+        return 0x1a;
+    return (unsigned char)z[0] + (unsigned char)z[len - 1] + len;
+}
 
 #define CT37C(c) g_004B29C8_37C[(unsigned char)(c)]
 
@@ -363,8 +377,3 @@ int Anchor37C10A30(const char *z, int seed)
     return total + tokenType;
 }
 
-
-static __declspec(noinline) int Helper00410990_37C(const char *z, int len)
-{
-    return z[0] + z[len - 1] + len;
-}

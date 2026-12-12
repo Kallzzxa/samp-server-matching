@@ -491,11 +491,13 @@ void Func00497EF0(CRpc44A *arg)
     CRemote44A *remote = g_0051C18C44A->V36(sender);
     if (!remote || remote->m_cb5 != 2) {
         Helper00491FA044A(g_sz004C013044A, sender.ToString44A(1));
-        // Batch 18 R9: orig remote-fail logs then jumps
-        // to the shared V11 tail (sub esp,8 pre-allocated
-        // sender copy at 0x498252), as does the 661C0
-        // fail; separate V11 copies cost the +23 excess.
-        goto kickTail;
+        // Batch 18 R10: R9 goto kickTail from here
+        // regressed (1131); revert this site to its own
+        // V11 copy, keep only the 661C0-fail goto below
+        // (orig sub esp,8 before the 661C0 test, jz into
+        // the shared tail at 0x49825c).
+        g_0051C18C44A->V11(sender);
+        return;
     }
     if (pw.pool->Method00465FE0() >= maxPlayers) {
         // Batch 18 R5: max branch plain Write own temp
@@ -642,7 +644,10 @@ void Func00498340(CRpc44A *arg)
     // after the filter load, pid full-width for the
     // 63D80 push; in-place truncation reused pid's reg
     // assignment for both widths).
-    int pid16 = (unsigned short)pid;
+    // Batch 18 R10: pid16 as unsigned short (orig
+    // movzx esi,si in place; int pid16 took its own
+    // register assignment beside pid).
+    unsigned short pid16 = (unsigned short)pid;
     if (filter->Method0046B200(pid16, f.buf)) {
         if (f.gamemode) {
             f.gamemode->Method0046DE60(pid16, f.buf);
@@ -694,7 +699,10 @@ void Func00498780(CRpc44A *arg)
         CByte44A b;
         int target;
     } f;
-    f.target = g_0051C18C44A->V57(sender);
+    // Batch 18 R10: target V57 copy from arg->m_8
+    // direct (orig ebp=[arg+8]/ax=word[arg+0xc] for
+    // this copy, esi/di sender for the later ones).
+    f.target = g_0051C18C44A->V57(arg->m_8);
     if (g_004FC43844A->m_5e != 1) {
         return;
     }
@@ -805,7 +813,11 @@ struct CFrame00498EA0 : CFrame00498EA0Base {
 void Func00498EA0(CRpc44A *arg)
 {
     int length = arg->m_4;
-    if (!arg->m_0 || !length) {
+    // Batch 18 R10: named data local (orig esi=[arg]
+    // test, pushed to the bs ctor; arg->m_0 deref at
+    // the frame ctor differed, cf. 0x498340 R8).
+    char *data = arg->m_0;
+    if (!data || !length) {
         return;
     }
     // Batch 18 R2: sender in a slot struct (orig sender
@@ -844,7 +856,7 @@ void Func00498EA0(CRpc44A *arg)
     len = 0;
     // Batch 18 R1: direct frame.buf/frame.bs access (the
     // reference/pointer aliases cost +3 in lea reloads).
-    CFrame00498EA0 frame(arg->m_0, (length / 8) + 1);
+    CFrame00498EA0 frame(data, (length / 8) + 1);
     int state = g_004FC43844A->m_5e;
     if (state != 1) {
         return;
@@ -1027,7 +1039,12 @@ void Func00499090(CRpc44A *arg)
                 bs.Write((char *)&v.x, 32, 1);
             }
     }
-    WriteShort00499090(&bs, &highest, &pool->m_30d54);
+    // Batch 18 R10: volatile ushort member direct
+    // (orig xor edx/mov dx,[esi+0x30d54]/dword store
+    // at the highest slot; helper-param volatile
+    // deref still widened movzx, -2).
+    highest = *(volatile unsigned short *)&pool->m_30d54;
+    bs.Write((char *)&highest, 16, 1);
     g_0051C18C44A->V32(g_sz004C00C444A, &bs, 1, 8, 0, sender, 0, 0);
 }
 
@@ -2041,7 +2058,12 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // (xor reg/mov reg16/dword store at x). Plain
     // x=m_0 assignment (no U16_44) is that shape and
     // removes the w home slot.
-    frame.WriteShort(m_0);
+    // Batch 18 R10: volatile ushort member direct at
+    // all three short writes (orig xor reg/mov reg16/
+    // dword store at x; reference-param helper still
+    // widened movzx, -6 total).
+    x = *(volatile unsigned short *)&m_0;
+    bs.Write44C((char *)&x, 16, 1);
     // Batch 17 R6: R5 frame still +4 (sub 0x120 vs orig
     // 0x11c, bs +4) with i slot-allocated at top scope;
     // declare i at its zero point (orig xor edi,edi after
@@ -2066,8 +2088,10 @@ void CUnk0049DFC044C::Wrap(int playerid)
     bs.Write44C((char *)&x, 32, 1);
     b.m_0 = m_97;
     bs.Write44C((char *)&b, 8, 1);
-    frame.WriteShort(m_a4);
-    frame.WriteShort(m_a6);
+    x = *(volatile unsigned short *)&m_a4;
+    bs.Write44C((char *)&x, 16, 1);
+    x = *(volatile unsigned short *)&m_a6;
+    bs.Write44C((char *)&x, 16, 1);
     // Batch 17: original materializes 0xffff in eax once and
     // compares word ptr against ax; the literal form emitted
     // cmp word,-1 imm8 (-5 bytes).
@@ -2968,11 +2992,11 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
     int srcLen = *len;
     savedLen = srcLen;
     single = 0;
-    // Batch 18 R8: cp local (orig eax=[cpSrc] cmp
-    // [cpDst], eax pushed to the first GetCPInfo;
-    // param reloads at both sites differed).
-    int cp = cpSrc;
-    if (cp == cpDst)
+    // Batch 18 R10: cpSrc param direct (orig eax=
+    // [cpSrc] cmp [cpDst], eax pushed to the first
+    // GetCPInfo, param slot pushed to MB2WC; the R8
+    // cp local cached in a callee-saved register).
+    if (cpSrc == cpDst)
         goto cleanup;
     {
         CCpInfo44D info;
@@ -2981,7 +3005,7 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
         // dllimport calls reloaded the IAT slot).
         int (__stdcall *getCpInfo)(int, CCpInfo44D *) =
             Import004B217044D;
-        if (getCpInfo(cp, &info) && info.m_0 == 1 &&
+        if (getCpInfo(cpSrc, &info) && info.m_0 == 1 &&
             getCpInfo(cpDst, &info) && info.m_0 == 1)
             single = 1;
     }
@@ -3192,6 +3216,10 @@ int Func004AFD1644D(int sig)
     // handler -0x20 / global -0x1c (ptd-first rotated).
     int saved5c;
     int saved58;
+    // Batch 18 R10: i declared in orig slot order
+    // (i -0x28 between saved58 -0x2c and ptd -0x24;
+    // inner-scope i took a different slot).
+    int i;
     CPtd44D *ptd;
     // Batch 18 R8: slot declared before handler (orig
     // slot=esi born as the address, handler=edi;
@@ -3280,7 +3308,6 @@ int Func004AFD1644D(int sig)
             // Batch 18 R5: plain int i (orig i=eax with
             // one slot store, globals reloaded, signed
             // jge; slot-struct i reloaded per iteration).
-            int i;
             // Batch 18 R7: bound addends swapped (orig
             // edx=[83c] / esi=[838] / add edx,esi).
             for (i = g_004EC83844D;
@@ -3375,8 +3402,11 @@ int Func004AC85344D(int type, const char *src, int len,
         // Batch 18 R5: second call length is the first
         // call's return in eax (orig push eax; wlen slot
         // reload differed).
-        int n = Import004B205444D(cp, 1, src, len, pw, wlen);
-        if (n)
+        // Batch 18 R10: n assigned in the test (orig
+        // test eax/jz, push eax; named n took a slot
+        // reload in the prefix).
+        int n;
+        if ((n = Import004B205444D(cp, 1, src, len, pw, wlen)))
             result = Import004B217444D(type, pw, n, out);
         if (allocFlag)
             Helper0049F66644D(pw);
@@ -3466,13 +3496,17 @@ int Func004AEE7444D(int locale, int flags, const char *src, int srclen,
             if (!*p)
                 break;
             p++;
-            // Batch 18 R7: exhausted n stays 0 (orig
-            // or eax,-1/sub eax,ecx adjustment trims
-            // the last char when no NUL in srclen).
-            if (!n)
+            // Batch 18 R10: exhausted n=-1 and the
+            // adjustment as srclen += -1-n (orig or
+            // ecx,-1 / or eax,-1 / sub eax,ecx / add
+            // [srclen],eax; srclen -= n+1 emitted a
+            // negated slot arithmetic instead).
+            if (!n) {
+                n = -1;
                 break;
+            }
         }
-        srclen -= n + 1;
+        srclen += -1 - n;
     }
     // Batch 17 R3: same goto dispatch as 0x4ac853 (R2 switch
     // grew +4; orig cmp 2/0/1, wide block first).
@@ -3839,14 +3873,21 @@ manual:
             break;
         }
         case 'M':
-            if (run == 1) { flag = 1; code = 'm'; }
-            else if (run == 2) code = 'm';
-            else if (run == 3) code = 'b';
-            else if (run == 4) code = 'B';
+            // Batch 18 R10: switch(run) dec chains (orig
+            // mov ecx,edx/dec/jz per run case; the
+            // if-chain emitted cmp ecx,imm per case, -7).
+            switch (run) {
+            case 1: flag = 1; code = 'm'; break;
+            case 2: code = 'm'; break;
+            case 3: code = 'b'; break;
+            case 4: code = 'B'; break;
+            }
             break;
         case 'H':
-            if (run == 1) { flag = 1; code = 'H'; }
-            else if (run == 2) code = 'H';
+            switch (run) {
+            case 1: flag = 1; code = 'H'; break;
+            case 2: code = 'H'; break;
+            }
             break;
         case '\'':
             fv.format += run;
@@ -3863,22 +3904,30 @@ manual:
             }
             continue;
         case 'd':
-            if (run == 1) { flag = 1; code = 'd'; }
-            else if (run == 2) code = 'd';
-            else if (run == 3) code = 'a';
-            else if (run == 4) code = 'A';
+            switch (run) {
+            case 1: flag = 1; code = 'd'; break;
+            case 2: code = 'd'; break;
+            case 3: code = 'a'; break;
+            case 4: code = 'A'; break;
+            }
             break;
         case 'h':
-            if (run == 1) { flag = 1; code = 'I'; }
-            else if (run == 2) code = 'I';
+            switch (run) {
+            case 1: flag = 1; code = 'I'; break;
+            case 2: code = 'I'; break;
+            }
             break;
         case 'm':
-            if (run == 1) { flag = 1; code = 'M'; }
-            else if (run == 2) code = 'M';
+            switch (run) {
+            case 1: flag = 1; code = 'M'; break;
+            case 2: code = 'M'; break;
+            }
             break;
         case 's':
-            if (run == 1) { flag = 1; code = 'S'; }
-            else if (run == 2) code = 'S';
+            switch (run) {
+            case 1: flag = 1; code = 'S'; break;
+            case 2: code = 'S'; break;
+            }
             break;
         case 't': {
             const char *ampm = tm->m_8 > 11 ? tim->m_9c : tim->m_98;
@@ -3897,8 +3946,10 @@ manual:
             continue;
         }
         case 'y':
-            if (run == 2) code = 'y';
-            else if (run == 4) code = 'Y';
+            switch (run) {
+            case 2: code = 'y'; break;
+            case 4: code = 'Y'; break;
+            }
             break;
         default:
             break;
@@ -4294,8 +4345,11 @@ finish:
     // (orig ld fields land in edx/ebx/esi/eax and
     // or eax,[sign] before the word store; per-field
     // copies reloaded each ld field from its slot).
+    // Batch 18 R10: sign OR on ld.m_a before the copy
+    // (orig eax=ld.m_a, or eax,[sign], word store;
+    // OR through out reloaded the stored field).
+    ld.m_a = (unsigned short)(ld.m_a | sign);
     *out = ld;
-    out->m_a = (unsigned short)(out->m_a | sign);
     return retval;
 }
 #pragma optimize("", on)

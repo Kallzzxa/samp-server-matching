@@ -265,7 +265,15 @@ static void Func0048BFC0(CRange34 &rcRef, unsigned short &probsRef,
             &probsRef + ((mask & match) + mask + (m >> 8));
         Func0048BF20(&rcRef, prob, bit);
         m <<= 1;
-        mask &= ~(m ^ match);
+        // B18R10: mask update through a named keep
+        // local (orig ecx=m / xor ecx,ebp / not ecx /
+        // and ebx,ecx after the add esp,4; fused
+        // mask &= ~(m ^ match) B18R3-R9 still
+        // mismatched at the same size).
+        {
+            unsigned int keep = ~(m ^ match);
+            mask &= keep;
+        }
     } while (m < 0x10000);
 }
 
@@ -325,8 +333,12 @@ static unsigned int Func0048C070(unsigned short &probsRef,
         // ecx=symbol; reference params B18R8 inert,
         // obj 63 vs orig 64).
         register int bit = (symbol >> 7) & 1;
-        register unsigned int prob = (&probsRef)[symbol >> 8];
-        unsigned int idx = (prob >> 4) ^
+        // B18R10: plain prob, register idx (orig edi=
+        // prob then edi=idx, ebx=bit then ebx=prices
+        // load, eax=price, ecx=symbol; register prob
+        // + plain idx B18R9 obj 63 vs orig 64).
+        unsigned int prob = (&probsRef)[symbol >> 8];
+        register unsigned int idx = (prob >> 4) ^
                            (unsigned int)((-bit >> 4) & 0x7f);
         symbol <<= 1;
         price += (&pricesRef)[idx];
@@ -490,13 +502,20 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
             3, i, prices) + a;
     }
     if (i < 0x10) {
+        // B18R10: base2 pre-offset by 0x104, stored
+        // once before loop 2 (orig eax=posState<<4 /
+        // add eax,edx / mov [slot],eax, then edi=
+        // [slot] / add edi,0x104 every iteration;
+        // base2 + 0x82 at the call B18R6-R9 obj 263
+        // vs orig 261).
         unsigned short *base2 =
-            (unsigned short *)((char *)&probsRef + (posState << 4));
+            (unsigned short *)((char *)&probsRef + (posState << 4) +
+                               0x104);
         for (; i < 0x10; i++) {
             if (i >= num) {
                 return;
             }
-            out[i] = Func0048C1A0(base2 + 0x82, 3,
+            out[i] = Func0048C1A0(base2, 3,
                                   i - 8, prices) + c;
         }
     }
@@ -706,15 +725,24 @@ static void Func0048C6A0(unsigned int index, CEnc34 &encRef, unsigned int *out)
             }
         }
         {
+            // B18R10: oldNext local, loop test on it
+            // (orig edi=next / test edi,edi before the
+            // nn/nnBack loads, esi=edi, jnz at the
+            // tail; test on cur after the rotation
+            // B18R6-R9 obj 208 vs orig 209).
+            unsigned int oldNext = next;
             unsigned int nn = EU(enc, next * 0x30 + 0x54c);
             unsigned int nnBack = EU(enc, next * 0x30 + 0x550);
             EU(enc, next * 0x30 + 0x54c) = cur;
             EU(enc, next * 0x30 + 0x550) = nextBack;
-            cur = next;
+            cur = oldNext;
             next = nn;
             nextBack = nnBack;
+            if (oldNext == 0) {
+                break;
+            }
         }
-    } while (cur != 0);
+    } while (1);
     *out = EU(enc, 0x550);
     EI(enc, 0x1c) = (int)EU(enc, 0x54c);
 }
@@ -750,10 +778,16 @@ __declspec(noinline) void Func0048DC50(CEnc34 &encRef, unsigned int posState)
     // B18R4 prices local + check local still
     // mismatched at the same size).
     {
+        // B18R10: named check local computed before
+        // the state store (orig ecx=m_64 / xor edx /
+        // test ecx / setz dl, state store after, ebx=
+        // len lea, xor eax; check inline in the call
+        // B18R5-R9 still mismatched at the same size).
+        int check = EI(enc, 0x64) == 0;
         unsigned int state = EU(enc, 0x44);
         EU(enc, 0x44) = g_004BF16C[state];
         CLen34 *len = (CLen34 *)EP(enc, 0x32a6c);
-        Func0048C490(0, posState, len, rc, EI(enc, 0x64) == 0,
+        Func0048C490(0, posState, len, rc, check,
                      (unsigned int *)EP(enc, 0x30d34));
     }
     Func0048C110(6, rc, EPROB(enc, 0x32768), 0x3f);
@@ -1124,7 +1158,11 @@ void Func0048F000(float w, float x, float y, float z,
     float *p10 = m10;
     *p11 = yy - xx - zz + ww;
     float *p01 = m01;
-    *p22 = zz - (yy + xx) + ww;
+    // B18R10: m22 associated as xx - (yy + zz) + ww
+    // (orig fxch / fadd st2 / fsubr st1 / fadd st3;
+    // zz - (yy + xx) + ww B18R5-R9 still mismatched
+    // at the same size).
+    *p22 = xx - (yy + zz) + ww;
     float *p20 = m20;
     xy = x * y;
     wz = w * z;
@@ -1244,7 +1282,7 @@ void CUnk0048F600::Method()
             // head cmp si,1000; if (i <= count) guard
             // B18R6 was 271 vs orig 268).
             if (count >= 0) do {
-                void *player;
+                register void *player;
                 if ((unsigned short)i >= 1000) {
                     continue;
                 }
@@ -1262,6 +1300,11 @@ void CUnk0048F600::Method()
                 if (!*(void **)EP(pool, 0x24de4 + idx * 4)) {
                     continue;
                 }
+                // B18R10: register player (orig eax=
+                // player2 held for the flag load, edi=
+                // pool / esi=i / ebx=count / ebp=this;
+                // plain player B18R3-R9 obj 271 vs
+                // orig 268).
                 player = *(void **)EP(pool, 0x25d84 + idx * 4);
                 if (!player) {
                     continue;

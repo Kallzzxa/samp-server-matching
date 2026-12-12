@@ -294,11 +294,18 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         // over mov ecx,esi; a reference bound once
         // makes esi itself the sub-object address for
         // both calls, as in orig).
-        CUnk00452300 &sub = m_340;
-        int idx = sub.Wrap(&id, (bool *)&flag);
+        // B18R10: pointer sub-object local instead of
+        // the reference (obj 165 vs orig 161; orig add
+        // esi,0x340 once, mov ecx,esi for both Wrap and
+        // Get.  The reference R9 still recomputed the
+        // address for Get; a named pointer local is a
+        // value the allocator can keep as esi itself
+        // across both calls).
+        CUnk00452300 *sub = &m_340;
+        int idx = sub->Wrap(&id, (bool *)&flag);
         if (!flag)
             goto fail;
-        return sub.Get(idx)->m_8;
+        return sub->Get(idx)->m_8;
     }
 fail:
     return -1;
@@ -558,7 +565,13 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // typed destination R6-R8 shrank the null-base
     // index to mov+shl; an int destination keeps
     // the scaled address computation as a lea).
-    o->m_30 = (int)&((char (*)[8])0)[size];
+    // B18R10: size*4+size*4 (obj 151 vs orig 153; orig
+    // lea ecx,[esi*8+0] 7 bytes / mov [ebx+30],ecx.  The
+    // multiply, array-index and address-cast forms all
+    // shrank to mov+shl; a sum of two scaled terms is
+    // the strength reduction VC7.1 emits as the scaled
+    // lea with zero displacement).
+    o->m_30 = size * 4 + size * 4;
     int uu = unused;
     o->m_28 = 0;
     o->m_2c = 0;
@@ -813,8 +826,14 @@ CUnk00463450::CUnk00463450()
     // form makes the val store part of the call
     // setup, scheduling it after the argument push
     // and ecx load as in orig).
-    (pair.val.p = new CObj00463450)
-        ->Method0044E700(g_obj004CE240);
+    // B18R10: assignment-expression this R9 reverted
+    // to the R8 obj-local form (same size; the R9 form
+    // is the suspect for the two lost EH funclets, so
+    // this round restores the R8 shape exactly to
+    // recover them).
+    CObj00463450 *obj = new CObj00463450;
+    pair.val.p = obj;
+    obj->Method0044E700(g_obj004CE240);
     // B18R8: key re-zero as comma in the first
     // argument (same-size diff; orig lea edx,[esp+c]
     // push edx / lea eax,[esp+c] push eax / mov ecx,
@@ -1013,22 +1032,41 @@ void CUnk00465320::Wrap()
     // + countdowns is the untried combination, and
     // each store is an observable access through
     // the orig displacement).
+    // B18R10: register hints on cursor/zero/outer/
+    // inner/count, named zero stored everywhere, and
+    // explicit goto countdowns (obj 73 vs orig 92;
+    // orig push ebx/ebp/esi/edi, eax=this, lea esi,
+    // [eax+0xf46280], ebp=2000, ebx=0, jmp to the
+    // 16-aligned outer head, inner edi=1000 / lea edx,
+    // [esi-0xf46280], dec/jnz bottoms, pads at both
+    // heads.  The plain volatile-cursor do-while R9
+    // strength-reduced to a flat walk with no counters,
+    // zero register or pads; register-boosted named
+    // counters and zero live across every store, and
+    // the goto form keeps the entry jmp over the outer
+    // pad as an explicit edge).
     {
-        volatile int *cursor = m_b;
-        int outer = 2000;
-        do {
-            cursor[-2000] = 0;
-            cursor[0] = 0;
-            cursor[-0x1e9420] = 0;
-            volatile int *inner = cursor - 0x3d18a0;
-            int count = 1000;
-            do {
-                inner[0] = 0;
-                inner[0x1ec4d0] = 0;
-                inner += 2000;
-            } while (--count);
-            cursor++;
-        } while (--outer);
+        register volatile int *cursor = m_b;
+        register int zero = 0;
+        register int outer = 2000;
+    outer_loop:
+        cursor[-2000] = zero;
+        cursor[0] = zero;
+        cursor[-0x1e9420] = zero;
+        {
+            register volatile int *inner =
+                cursor - 0x3d18a0;
+            register int count = 1000;
+        inner_loop:
+            inner[0] = zero;
+            inner[0x1ec4d0] = zero;
+            inner += 2000;
+            if (--count)
+                goto inner_loop;
+        }
+        cursor++;
+        if (--outer)
+            goto outer_loop;
     }
 }
 

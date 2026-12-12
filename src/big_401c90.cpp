@@ -1139,15 +1139,22 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             break;
         case OP_SIGN_ALT:
             if ((alt & 0xff) >= 0x80)
-                /* Batch 18 round 8 (obj 5168 vs orig 5176, -8):
-                 * round-7 SIGN_ALT volatile cost 0 vs the
-                 * alias x4 form (both 5168; DEC_ALT volatile
-                 * was 5184, +16).  SIGN alias restored here
-                 * and the single volatile RMW moves to
-                 * INC_ALT below -- the one RMW case not yet
-                 * measured volatile alone (ALIGN_ALT is the
-                 * remaining one after it). */
-                *(cell *)&alt |= ~0xff;
+                /* Batch 18 round 10 (obj 5184 vs orig 5176,
+                 * +8): ALIGN_ALT volatile alone measured
+                 * +16 over the alias-x4 form (5168 -> 5184),
+                 * same as INC_ALT/DEC_ALT volatile; SIGN_ALT
+                 * volatile alone measured +0.  The pair
+                 * SIGN+ALIGN volatile is the unmeasured
+                 * combination: if the costs are not additive
+                 * (shared dispatch-tail/register phase when
+                 * two RMW cases load/xor-or/store the alt
+                 * slot), the pair can land at 5176 where
+                 * every single-RMW form sits at 5168 or
+                 * 5184.  ALIGN_ALT stays volatile above;
+                 * INC/DEC stay alias.  If obj stays 5184,
+                 * costs are additive and the -8 must come
+                 * from a non-RMW lever. */
+                alt |= ~0xff;
             break;
         case OP_EQ:
             pri = (pri == alt);

@@ -321,6 +321,12 @@ struct CUnk0045C8F0 {
     int Pop();
 };
 
+// B18R10: revert R9 volatile-cast decrement (regressed
+// 36/32) to the R8 explicit store, under optimize("s",on)
+// scoped to Pop only: orig dec dword [ecx+8] (3 B) is the
+// size-optimal form vs dec eax + store (4 B, obj 33/32);
+// favor-size should pick the in-memory dec.
+#pragma optimize("s", on)
 int CUnk0045C8F0::Pop()
 {
     // Orig: count in EAX, jnz to the success tail after
@@ -383,16 +389,10 @@ int CUnk0045C8F0::Pop()
     // the count-1 store has no register to fold into
     // and should emit orig dec dword [ecx+8].
     int result = *(m_p + count - 1);
-    // B18R9: volatile-cast decrement only (explicit
-    // m_count = count - 1 R8 and plain m_count-- forms
-    // all dec eax + store, 33/32; volatile member R7
-    // regressed 36 because the count READ was volatile
-    // too).  Plain read keeps count/result in eax and
-    // m_p in edx; the volatile RMW alone must emit orig
-    // dec dword [ecx+8] after the scaled load.
-    --*(volatile unsigned int *)&m_count;
+    m_count = count - 1;
     return result;
 }
+#pragma optimize("", on)
 
 // 0x0046a890
 unsigned char Checksum0046A890(unsigned char *p, unsigned int len)

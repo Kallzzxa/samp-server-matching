@@ -547,11 +547,21 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
     // after the or; naming the child first pins the
     // eax load ahead of the memory-or, keeping the
     // w20 argument-side store after both pushes).
+    // B18R10: named child R9 reverted (52 vs orig 47);
+    // back to the R8 reference-flag/inline-child form
+    // (orig size, child load after the or), with the
+    // w20 store as a plain statement ahead of the flag
+    // or and value passed plain (orig mov eax,[esi+8] /
+    // or byte ptr [esi+2],1 / push edi / push eax / mov
+    // [esi+20],di / call -- the w20 store schedules
+    // after both pushes, so as an early independent
+    // store it can sink there while the child load
+    // rises ahead of the memory-or).
     do {
-        CNode0040FDA0 *child = node->m_8;
+        node->m_w20 = value;
         unsigned char &flag = node->m_b2;
         flag |= 1;
-        Walk0040FDA0(child, node->m_w20 = value);
+        Walk0040FDA0(node->m_8, value);
         node = node->m_c;
     } while (node);
 }
@@ -1510,9 +1520,16 @@ int __fastcall Compare00408450(const unsigned char *a,
     }
 loop:
     {
+        // B18R10: named a-side table result too (same-size
+        // diff; orig movzx esi,[edx] / mov bl,table[esi] /
+        // movzx eax,al / mov al,table[eax] / cmp al,bl --
+        // both lookups named in orig order, tb in bl and
+        // ta in al, instead of the a-side inline in the
+        // comparison).
         int cb = *b;
         unsigned char tb = g_table00408450[cb];
-        if (g_table00408450[c] != tb) {
+        unsigned char ta = g_table00408450[c];
+        if (ta != tb) {
             goto tail;
         }
     }
@@ -2105,9 +2122,17 @@ void Free00410150(int p)
     // so the allocator coloured base only for the
     // test; up-front declarations give base/count/i
     // their edi/ebx/esi claims from entry).
-    void **base;
-    int count;
-    int i;
+    // B18R10: register hints on all three up-front
+    // locals (same-size diff; orig push edi / mov edi,
+    // [esp+8] / test edi / jz pop-ret / push ebx / mov
+    // ebx,[edi-4] / sub edi,4 / push esi / mov esi,1 /
+    // cmp ebx,esi / jle done.  The plain up-front
+    // declarations R9 still coloured base for the test
+    // only; register hints boost base/count/i to their
+    // edi/ebx/esi claims from entry).
+    register void **base;
+    register int count;
+    register int i;
     // B18R7: whole body inside the if(base) block,
     // int param + goto loop kept (same-size diff;
     // orig push edi / mov edi,[esp+8] / test edi /

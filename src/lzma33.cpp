@@ -92,17 +92,22 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef)
     register unsigned int avail = p->m_c;
     tmp = p->m_44;
     avail -= pos;
-    unsigned int t = avail;
-    if (t > tmp) {
-        t -= tmp;
-    } else if (t != 0) {
-        t = 1;
-    }
+    // B18R10: t as nested ternary and the m_20 clamp
+    // through a cap local (orig edx=avail copy, cmp
+    // edx,edi / ja sub, test/jbe keep, mov edx,1;
+    // edx=m_20 / cmp esi,edx / jbe / mov esi,edx;
+    // if/else t + direct field clamp B18R2-R9 still
+    // mismatched at the same size).
+    unsigned int t = avail > tmp ? avail - tmp
+                                 : (avail != 0 ? 1 : 0);
     if (t < limit) {
         limit = t;
     }
-    if (avail > p->m_20) {
-        avail = p->m_20;
+    {
+        unsigned int cap = p->m_20;
+        if (avail > cap) {
+            avail = cap;
+        }
     }
     // B18R6: pos mutated in place before the stores
     // (orig pop edi / add ebx,ecx / mov [m_10],esi /
@@ -122,6 +127,12 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef)
 // 224 -> 234 vs orig 227; orig cutValue dec/store/
 // reload in its slot is the expensive shape,
 // matchPos slot store is a plain spill).
+// B18R10: volatile matchPos only, cutValue plain
+// (B18R9 volatile cutValue alone obj 233 vs orig
+// 227, plain both 224; orig matchPos stored to its
+// parameter slot every iteration, cutValue dec/
+// store/reload in its slot -- the cheaper of the
+// two volatile shapes is the untested one).
 // B18R8: volatile mutated parameters matchPos/cutValue
 // (orig matchPos stored back to its parameter slot,
 // cutValue dec/store in its slot at the loop head and
@@ -131,10 +142,10 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef)
 // leave the mangling unchanged).
 static __declspec(noinline) unsigned int *Func0048ADC0(
     unsigned int len, unsigned int lenLimit,
-    unsigned int matchPos,
+    volatile unsigned int matchPos,
     unsigned int pos, unsigned char *cur, unsigned int *son,
     unsigned int cyclicBufferPos, unsigned int cyclicBufferSize,
-    volatile unsigned int cutValue, unsigned int *distances);
+    unsigned int cutValue, unsigned int *distances);
 
 // R8: shaped anchor BEFORE the callee body (as 48ac50), len
 // computed as the orig caller 48b560 does (avail clamped to
@@ -174,10 +185,10 @@ unsigned int *AnchorSmallfuncs33ADC0(void *p, void *q,
 
 static __declspec(noinline) unsigned int *Func0048ADC0(
     unsigned int len, unsigned int lenLimit,
-    unsigned int matchPos,
+    volatile unsigned int matchPos,
     unsigned int pos, unsigned char *cur, unsigned int *son,
     unsigned int cyclicBufferPos, unsigned int cyclicBufferSize,
-    volatile unsigned int cutValue, unsigned int *distances)
+    unsigned int cutValue, unsigned int *distances)
 {
     // B18R5: delta computed before the loop and
     // recomputed at the tail, plain diff local for
@@ -339,7 +350,10 @@ extern void Helper0048B7A0_0048B030(
 // in its stack slot at the loop tail; reference p
 // B18R8 inert, obj 161 vs orig 163.  Top-level
 // volatile scalar leaves mangling unchanged).
-__declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, volatile unsigned int count)
+// B18R10: plain count again (volatile count B18R9
+// overshot 161 -> 166 vs orig 163) with register
+// mask below for the edi seat.
+__declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
 {
     register CUnk0048B7A0 *p = &pRef;
     do {
@@ -367,7 +381,12 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, volatile unsigned int
                 hash2Value ^ ((unsigned int)p->m_0[2] << 8);
             {
                 unsigned int *hash = p->m_24;
-                unsigned int mask = p->m_2c;
+                // B18R10: register mask (orig ecx=hash /
+                // edi=mask, then edi=pos for both hash
+                // stores, ebx=oldPos, ebp=avail; plain
+                // mask B18R2-R9, volatile count overshot
+                // to 166 vs orig 163).
+                register unsigned int mask = p->m_2c;
                 hashValue &= mask;
                 register unsigned int oldPos = hash[hashValue + 0x400];
                 // B18R7: register pos (orig edi=mask,
@@ -453,7 +472,12 @@ extern void Helper0048B850_0048B030(
 // still mismatched, see round sizes in the report).
 // Reference p is the alternative shape to volatile
 // over-pinning, cf. 48d950/48e0b0.
-__declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
+// B18R10: volatile count parameter (orig dec count
+// in its stack slot at the loop tail; plain count +
+// volatile avail B18R9 obj 203 vs orig 213, volatile
+// count added +5 in 48b7a0.  Top-level volatile
+// scalar leaves mangling unchanged).
+__declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, volatile unsigned int count)
 {
     register CUnk0048B850 *p = &pRef;
     // B18R7: avail declared outside the loop (orig
@@ -496,9 +520,17 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             unsigned int hashValue =
                 hash3Value ^ (p->m_60[p->m_0[3]] << 5);
             hashValue &= mask;
-            unsigned int *hash = p->m_24;
+            // B18R10: register hash base (orig eax=m_24
+            // held across the three hash stores, ebp=
+            // mask then oldPos, ebx=pos; plain hash
+            // base B18R5-R9 obj 159 vs orig 171).
+            register unsigned int *hash = p->m_24;
             register unsigned int oldPos = hash[hashValue + 0x10400];
-            unsigned int pos = p->m_4;
+            // B18R10: register pos (orig ebx=mask, then
+            // ebx=pos held across the three hash stores
+            // and pushed to the helper, ebp=oldPos;
+            // plain pos B18R5-R9 obj 203 vs orig 213).
+            register unsigned int pos = p->m_4;
             hash[hashValue + 0x10400] = pos;
             hash[(hash3Value & 0xffff) + 0x400] = pos;
             hash[hash2Value & 0x3ff] = pos;
@@ -572,7 +604,12 @@ struct CUnk0048B930 {
 // still mismatched, see round sizes in the report).
 // Reference p is the alternative shape to volatile
 // over-pinning, cf. 48d950/48e0b0.
-__declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
+// B18R10: volatile count parameter (orig dec count
+// in its stack slot at the loop tail; plain count +
+// register hash trio B18R9 obj 159 vs orig 171,
+// volatile count added +5 in 48b7a0.  Top-level
+// volatile scalar leaves mangling unchanged).
+__declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, volatile unsigned int count)
 {
     register CUnk0048B930 *p = &pRef;
     do {
@@ -611,7 +648,11 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             register unsigned int hashValue =
                 hash3Value ^ (p->m_60[p->m_0[3]] << 5);
             hashValue &= mask;
-            unsigned int *hash = p->m_24;
+            // B18R10: register hash base (orig eax=m_24
+            // held across the three hash stores, ebp=
+            // mask then oldPos, ebx=pos; plain hash
+            // base B18R5-R9 obj 159 vs orig 171).
+            register unsigned int *hash = p->m_24;
             // B18R7: register oldPos (orig ebp=mask,
             // then ebp=oldPos held across the three
             // hash stores into son[cyc], ebx=pos;

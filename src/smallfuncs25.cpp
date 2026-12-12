@@ -341,8 +341,19 @@ int CUnk0049DCC0::Wrap(float t)
     // take a callee-saved register (orig push esi /
     // xor esi,esi, mov eax,esi epilogue), with the
     // outer path returning literal 0 into the same tail.
+    // B18R10: retval=1 in the t>=d arm + single return
+    // retval, with the R7 plain float copies (early
+    // return 1 forms R3/R7-R9 all 161/166 = orig minus
+    // push esi/xor esi/mov eax,esi; compiler rematerializes
+    // the known zero).  B17 single-return retval=1 claimed
+    // esi but copies interleaved; plain copies + retval=1
+    // merged tail is the untried combo -- retval live
+    // across the Method call and assigned 1 cannot be
+    // rematerialized, so it must take esi, while the
+    // known-1 path still emits mov eax,1 between the
+    // third copy load and store as in orig.
+    register int retval = 0;
     if (flag & 1) {
-        register int retval = 0;
         t *= m_98;
         float d = Method0049D8D0();
         if (t >= d) {
@@ -360,16 +371,15 @@ int CUnk0049DCC0::Wrap(float t)
             m_3a = m_86;
             m_3e = m_8a;
             m_42 = m_8e;
-            return 1;
+            retval = 1;
         } else {
             float r = 1.0f / (d / t);
             m_3a = (m_86 - m_3a) * r + m_3a;
             m_3e = (m_8a - m_3e) * r + m_3e;
             m_42 = (m_8e - m_42) * r + m_42;
         }
-        return retval;
     }
-    return 0;
+    return retval;
 }
 
 // 0x0049e3a0 (build prefixed buffer and hand to import)

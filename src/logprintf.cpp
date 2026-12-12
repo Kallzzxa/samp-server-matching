@@ -86,6 +86,14 @@ static __forceinline double ElapsedDelta(double cur_sec,
 }
 
 // 0x00492160
+// B18R10: optimize("p",on) scoped to GetElapsedTime only
+// (helper/comma/register/static-init forms all merged the
+// x87 tails, 264/272; manual guard R8 266).  Float-
+// consistency mode changes x87 stack scheduling/spilling,
+// which should stop the cross-jump that merges the
+// fld st(1)/fsubrp/fxch/fstp prev_time tail duplicated
+// on orig init/steady paths.
+#pragma optimize("p", on)
 double GetElapsedTime()
 {
     static BOOL perf_init = FALSE;
@@ -178,6 +186,7 @@ double GetElapsedTime()
     // paths as in orig.
     return ElapsedDelta(cur_sec, prev_time);
 }
+#pragma optimize("", on)
 
 // 0x00492380
 void LoadLogFile()

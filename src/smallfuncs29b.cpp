@@ -184,7 +184,13 @@ static int Dummy00404BE0(void *volatile buf0, ...)
 // mov EAX,[ESI] / add ESP,4 / inc-or-dec EAX / push
 // stream / mov [ESI],EAX / fflush / pop ECX / ret --
 // separate cleanups, full tail duplicated per case).
-static void Func00404150(int ch, int *col)
+// Round 10: int return, fflush result returned per case
+// (orig per case add ESP,4 after putchar, col load/inc,
+// push stream, store, fflush, pop ECX, ret -- separate
+// cleanups; void form obj 90 vs orig 93, cleanups batched
+// into add ESP,8 despite variadic callees + volatile col).
+// Symbol: ?Func00404150@@YAXHPAH@Z -> ?Func00404150@@YAHHPAH@Z.
+static int Func00404150(int ch, int *col)
 {
     // B18R4: putchar/fflush declared variadic (obj 90
     // vs orig 93; orig add esp,4 after putchar, col
@@ -203,18 +209,15 @@ static void Func00404150(int ch, int *col)
     case 8:
         Helper0049F565(8);
         *(volatile int *)col -= 1;
-        Helper0049F334(g_004EBE38);
-        return;
+        return Helper0049F334(g_004EBE38);
     case 13:
         Helper0049F565(10);
         *(volatile int *)col += 1;
-        Helper0049F334(g_004EBE38);
-        return;
+        return Helper0049F334(g_004EBE38);
     default:
         Helper0049F565((signed char)ch);
         *(volatile int *)col += 1;
-        Helper0049F334(g_004EBE38);
-        return;
+        return Helper0049F334(g_004EBE38);
     }
 }
 
@@ -253,7 +256,11 @@ int Func00404910(void *volatile amx, void *nodep)
     // loop, amx reloaded from its arg slot in the
     // error and empty-name arms -- all three homed
     // in stack slots, none register-resident).
-    volatile int len = 0;
+    // Round 10: len plain uninitialised (orig len slot
+    // is the push-ECX slot, stored after the strlen loop
+    // and tested in EAX, never zeroed/reloaded; volatile
+    // len = 0 with the R9 ret local obj 233 vs orig 231).
+    int len;
     // Round 7: cell lives in the nodep parameter slot
     // (orig lea EAX,[ESP+0x1c] &cell in the dead nodep
     // slot, mov EDI,[ESP+0x28] cell reload after each
@@ -376,7 +383,10 @@ int Func00404DF0(void *amx, void *nodep)
             if (!buf)
                 goto nobuf;
             {
-            char *colon;
+            // Round 10: register colon/rest (orig colon=EDI
+            // from strchr, rest=EBX lea [EDI+1] live across
+            // isdigit into atoi; plain locals obj 212 vs 216).
+            register char *colon;
             Helper00403350(buf, (int)cell2, 0, size);
             colon = Helper0049F8C0(buf, ':');
         // Round 7: named rest = colon + 1 (obj 211 vs orig
@@ -389,7 +399,7 @@ int Func00404DF0(void *amx, void *nodep)
                 // / push ECX isdigit / push EBX / mov byte
                 // [EDI],0 / atoi; colon[1] form obj 210 vs
                 // orig 216).
-                char *rest = colon + 1;
+                register char *rest = colon + 1;
                 if (Helper0049F7F5((signed char)*rest)) {
                     *colon = 0;
                     port = Helper0049F7F0(rest);

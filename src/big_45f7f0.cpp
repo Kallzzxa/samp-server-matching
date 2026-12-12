@@ -405,7 +405,11 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         // register pressure, overshoot if it also
         // blocks the loop rotation. Positive heap
         // tail (R7, inert) kept as-is, not retried.
-        volatile int pluginTime = (int)(time / 1000);
+        // Round 10: R9 volatile pluginTime REVERTED
+        // (obj 2627 vs orig 2613, overshot R7 2611):
+        // plain unconditional local restored. Fresh +2
+        // lever at the ordered channel below.
+        int pluginTime = (int)(time / 1000);
         for (unsigned int i = 0;
              i < messageHandlerList.Size(); i++) {
             messageHandlerList.m_0[i]->OnReceive(
@@ -560,7 +564,18 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 InsertOrderedPacket(packet);
                 goto nextPacket;
             }
-            unsigned char channel = packet->m_10;
+            // Round 10 fresh lever: int channel. Orig
+            // keeps channel in bl with a byte slot store
+            // (mov [esp+0x40],bl at 0x45ff7e, reload
+            // ecx for GetOrderingHeap, movzx eax,bl for
+            // the m_254 index); the unsigned char local
+            // lets VC reuse al/bl with no widening.
+            // Int channel forces a movzx load + dword
+            // slot store + dword index, predicted
+            // 2611 -> ~2613 (+2). GetOrderingHeap arg
+            // narrows back to unsigned char, no symbol
+            // change.
+            int channel = packet->m_10;
             m_3bc++;
             m_c.Push(&packet);
             m_254[channel]++;

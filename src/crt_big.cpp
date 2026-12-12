@@ -221,12 +221,20 @@ extern __declspec(dllimport) int __stdcall Import004B2170CB(
 // promote to registers and drop the slot traffic
 // (obj 892 vs orig 900, -8).  extern "C" symbol
 // unchanged.
+// B18R10: volatile cp too (R9 volatile len1/len2
+// moved obj 892 -> 895 vs orig 900).  Orig keeps cp
+// in its home slot as well (cmp [ebp+0x20],edi /
+// mov [ebp+0x20],eax default store / push [ebp+0x20]
+// at the GetCPInfo and all four MultiByteToWideChar
+// sites); a plain cp promotes to a register and
+// drops that push-from-slot shape.  extern "C"
+// symbol unchanged.
 extern "C" int __crtCompareStringA(int locale, int flags,
                                    const char *src1,
                                    volatile int len1,
                                    const char *src2,
                                    volatile int len2,
-                                   int cp)
+                                   volatile int cp)
 {
     // Round 8 explicit zero-before-one was inert (892 vs
     // 900, obj still xor esi / xor edi / inc edi: esi=0,
@@ -506,7 +514,16 @@ extern "C" int _output(CFileCB *stream, const char *format,
     char *mallocbuf;
     int doneflag;
     int radixchar;
-    int cap;
+    // B18R10: volatile cap.  R9 volatile arglist
+    // moved obj code 2010 -> 2008 vs orig 2010
+    // (2042 judged with jump table) but keeps the
+    // orig va_arg home-slot shape, so keep it and
+    // recover the 2 bytes here: orig stores cap to
+    // its slot [ebp-0x6c] in ST_PERCENT and the
+    // 'E'/'G' arm and pushes it from the slot at
+    // the __cfltcvt call; a plain cap can ride a
+    // register across the switch.
+    volatile int cap;
     int state;
     // Orig prefix is 2 bytes (only [0]/[1] ever written;
     // prefix[8] cost a whole extra frame slot, round 6).
@@ -992,7 +1009,16 @@ extern "C" int _input(CFileCB *stream,
     char mbchar[2];
     int comchr;
     char *rangeset;
-    int nassigned;
+    // B18R10: volatile nassigned.  R9 volatile
+    // arglist moved obj 3425 -> 3426 vs orig 3452;
+    // orig keeps nassigned in its frame slot
+    // (-0x1b8: zero store at entry, inc dword slot
+    // at the float/string/int assignment sites, cmp
+    // slot at the EOF test, mov eax,slot return).
+    // A plain int can cache in a register across
+    // the conversion switch and drop the slot
+    // inc/reload pairs.
+    volatile int nassigned;
     int widthflag;
     void *pointer;
     unsigned __int64 llvalue;

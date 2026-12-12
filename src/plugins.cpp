@@ -309,9 +309,20 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     // force orig's reloads (Load/Supports tests, hModule
     // per GetProcAddress, dwSupportFlags) and imm NULL
     // stores with no ebx zero register.
+    // B18R10: upstream control-flow shape under w-off
+    // (w-off alone R9 still 345/360, ebx=0 zero register;
+    // guard-clause/goto form R3 kept a zero use alive on
+    // the conform path).  Inline cleanups on the conform/
+    // version arms and positive Load test with fallthrough
+    // cleanup (orig test al,al / jnz push_back block,
+    // cleanup tail shared by cross-jump) remove the merged
+    // goto tail that kept the ctor zero profitable in ebx;
+    // orig imm NULL stores / test compares, no ebx push.
     if (!pPluginData->Load || !pPluginData->Supports) {
         logprintf("  Plugin does not conform to architecture.");
-        goto cleanup;
+        FreeLibrary(pPluginData->hModule);
+        delete pPluginData;
+        return FALSE;
     }
     {
         pPluginData->dwSupportFlags = pPluginData->Supports();
@@ -322,7 +333,9 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             // volatile forces that reload.
             logprintf("  Unsupported version - This plugin requires version %x.",
                       pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK);
-            goto cleanup;
+            FreeLibrary(pPluginData->hModule);
+            delete pPluginData;
+            return FALSE;
         }
         // Batch 18 R2: volatile flags loads force orig
         // test dword ptr [esi+4],0x10000 / 0x20000 memory
@@ -352,23 +365,14 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             pPluginData->ProcessTick = NULL;
         }
 
-        if (!pPluginData->Load(m_pPluginData)) {
-            // Orig duplicates the cleanup here and cross-jumps
-            // to the shared FreeLibrary push; goto cleanup
-            // shrank obj 345 -> 340 (orig 360).  Volatile load
-            // forces orig's mov edx,[esi] / push edx shape.
-            FreeLibrary(pPluginData->hModule);
-            delete pPluginData;
-            return FALSE;
+        if (pPluginData->Load(m_pPluginData)) {
+            m_Plugins.push_back(pPluginData);
+            return TRUE;
         }
-        m_Plugins.push_back(pPluginData);
-        return TRUE;
+        FreeLibrary(pPluginData->hModule);
+        delete pPluginData;
+        return FALSE;
     }
-
-cleanup:
-    FreeLibrary(pPluginData->hModule);
-    delete pPluginData;
-    return FALSE;
 }
 
 #pragma optimize("", on)

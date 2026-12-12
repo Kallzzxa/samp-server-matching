@@ -968,16 +968,31 @@ bool CRakPeer::RunUpdateCycle()
                 goto free_data;
             }
 
+            // Round 10 fresh lever (R9 queue locals inert,
+            // obj 4789 vs orig 4780): partial user-packet
+            // tail sharing. Orig shares the whole
+            // Alloc/fill/queue tail between 0x29 and the
+            // user packet (user jmp 0x459534 into the
+            // 0x29 Alloc block); source duplicated it.
+            // Full sharing risks the B18R3 close-tail
+            // overshoot (-23), so only the queue call +
+            // continue tail is shared via goto, packet
+            // hoisted so the goto crosses no
+            // initialization. Predicted -6..-11 if VC
+            // was not already cross-jumping the tail,
+            // inert if it was. EH funclets
+            // 4b0fc0..4b100d/4b1c20 scope unchanged; no
+            // units.csv change.
+            CPacket *packet;
             if (packetId == 0x29) {
                 remote->m_784.Reset();
                 remote->m_784.Write2(data + 1, bytes - 1);
-                CPacket *packet = Alloc0044FD70(bytes, (int)data);
+                packet = Alloc0044FD70(bytes, (int)data);
                 packet->m_c = bits;
                 packet->m_2 = id.m_0;
                 packet->m_6 = id.m_4;
                 packet->m_0 = (unsigned short)i;
-                Method00452280(packet);
-                continue;
+                goto queue_user_packet;
             }
 
             if (packetId == 0x0f && bytes == 0x39) {
@@ -1076,14 +1091,13 @@ bool CRakPeer::RunUpdateCycle()
             }
 
             // User packet: queue for Receive().
-            {
-            CPacket *packet = Alloc0044FD70(bytes, (int)data);
+            packet = Alloc0044FD70(bytes, (int)data);
             packet->m_c = bits;
             packet->m_2 = id.m_0;
             packet->m_6 = id.m_4;
             packet->m_0 = (unsigned short)i;
+        queue_user_packet:
             Method00452280(packet);
-            }
             continue;
         free_data:
             if (data)

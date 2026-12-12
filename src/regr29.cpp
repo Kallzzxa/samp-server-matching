@@ -285,13 +285,24 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
         // form obj 106 vs orig 126) plus register sz alias
         // below for size=EBP (orig push EBP / mov EBP,
         // [ESP+0x20] before the guard test branch).
+        // Round 10: volatile send-arg locals assigned
+        // before htons, read back at the send call (orig
+        // push EDI / mov EAX,0x10 / xor ECX,ECX / lea
+        // EDI,rec dead materialisations before htons,
+        // pop EDI after, args recomputed at the send;
+        // plain/register locals inert obj 106 vs 126,
+        // volatile rec alone 105).
+        volatile int sendlen = 0x10;
+        volatile int sendflags = 0;
+        void *volatile sendrec = &rec;
         rec.m_0 = 2;
         rec.m_2 = (unsigned short)Helper0049F1A0((void *)port);
         if (amx)
             rec.m_4 = Func00404B90(amx, 0);
         else
             rec.m_4 = Helper0049F19A(-1);
-        if (Helper0049F194((void *)g_004ED060, host, size, 0, &rec, 0x10) != -1)
+        if (Helper0049F194((void *)g_004ED060, host, size,
+                           sendflags, sendrec, sendlen) != -1)
             return size;
     }
     return -1;

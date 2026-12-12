@@ -750,13 +750,19 @@ void *Func0040AE90(void *p_)
     // should reproduce orig push edi on the taken path,
     // jmp to the 16-aligned head and its 3-byte pad
     // (lea ecx,[ecx]) before mov edx,[eax+8].
+    // B18R10: no named nextp (plain while R9, manual
+    // do-while R7/R8 all 94/96).  nextp was added when pp
+    // still seated in a register (83/96); pp homing is now
+    // forced by the &p_ alias, so direct cur->m_8 accesses
+    // should still put &cur->m_8 in edi across the call
+    // (orig lea edi,[eax+8] / mov [edi],eax) with orig
+    // scheduling of the pp store after push ebx.
     while (*pp) {
         CNode0040AE30 *cur = *pp;
-        CNode0040AE30 **nextp = &cur->m_8;
-        *pp = *nextp;
+        *pp = cur->m_8;
         cur->m_c = p;
         p = cur;
-        *nextp = (CNode0040AE30 *)Func0040AE30(
+        cur->m_8 = (CNode0040AE30 *)Func0040AE30(
             (CNode0040AE30 *)pp, i);
         i++;
     }

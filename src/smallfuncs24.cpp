@@ -487,6 +487,19 @@ struct CBig8Ctor24 {
     }
 };
 
+// R10: static dummy callee taking (end, zero): right-to-
+// left argument evaluation materializes xor ecx,ecx for
+// the zero then lea edi,&tmp[N] for the end, the dead
+// residue in orig 0x00452b50/0x00453390 (end local +
+// named zero + __assume folded, obj 130/146 vs orig
+// 139/155).  __assume keeps both parameters live.
+static __forceinline void DummyEnd24(unsigned int *end,
+                                     unsigned int zero)
+{
+    __assume(zero == 0);
+    __assume(end != 0);
+}
+
 // 0x00452b50 (out[16] = a[16] * b[16])
 void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 {
@@ -544,12 +557,8 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
     // end materialization in EDI without a store.
     unsigned int tmp[16];
     memcpy(tmp, a, sizeof(tmp));
-    {
-        unsigned int *end = tmp + 16;
-        unsigned int zero = 0;
-        memset(out, zero, (char *)end - (char *)tmp);
-        __assume(end == tmp + 16);
-    }
+    DummyEnd24(tmp + 16, 0);
+    memset(out, 0, sizeof(tmp));
     BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
 }
 
@@ -593,12 +602,8 @@ void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
     // folded the end, obj 146 vs orig 155).
     unsigned int tmp[8];
     memcpy(tmp, a, sizeof(tmp));
-    {
-        unsigned int *end = tmp + 8;
-        unsigned int zero = 0;
-        memset(out, zero, (char *)end - (char *)tmp);
-        __assume(end == tmp + 8);
-    }
+    DummyEnd24(tmp + 8, 0);
+    memset(out, 0, sizeof(tmp));
     BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
 }
 
@@ -683,6 +688,13 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // lists give the scheduler both store groups at once.
     unsigned int x[8] = {0, 0, 0, 0, 1, 0, 0, 0};
     unsigned int y[8] = {a[0], a[1], a[2], a[3], 0, 0, 0, 0};
+    // R10: volatile duplicate x[0]=0 store just before
+    // the call (orig xor ecx,ecx for the y high zeros,
+    // then mov [esp+0x20],ecx re-storing x[0] between
+    // the argument pushes; brace-init pair alone obj
+    // 142 vs orig 147).  Volatile keeps the store the
+    // optimizer would otherwise prove redundant.
+    *(volatile unsigned int *)x = 0;
     Helper004528C0(x, y, r);
     *(CBig4_24 *)out = *(CBig4_24 *)r;
 }
@@ -813,7 +825,7 @@ struct CUnk0045B500 {
     // conditional-add, copy/tail branchy sub/sub+add
     // with ecx=m_4 shared into the modulo; ternary
     // Size obj 189 vs orig 173).
-    unsigned int Size()
+    __forceinline unsigned int Size()
     {
         if (m_4 <= m_8) {
             return m_8 - m_4;
@@ -827,7 +839,7 @@ struct CUnk0045B500 {
     // everywhere and single ternary Size everywhere
     // both obj 189 vs orig 173).  Per-call-site clones
     // let each expansion take its orig shape.
-    unsigned int SizeGrow()
+    __forceinline unsigned int SizeGrow()
     {
         return m_4 <= m_8 ? m_8 - m_4 : m_8 - m_4 + m_c;
     }
@@ -854,13 +866,21 @@ void CUnk0045B500::Wrap()
     // tail block -- buf landed EBP, newcap spilled, or
     // buf strength-reduced to an EDI cursor each time.
     if (m_c) {
-        unsigned int newcap = 1;
+        // R10: all three locals register + __forceinline
+        // Size clones (orig esi=this, edi=cap then i,
+        // ebp=newcap, ebx=buf, no spills; plain locals
+        // with per-site Size clones obj 189 vs orig
+        // 173).  Register hints for buf alone and i
+        // placements alone were inert; the full set may
+        // claim the callee-saved homes together.
+        register unsigned int newcap = 1;
         while (newcap <= SizeGrow()) {
             newcap <<= 1;
         }
-        CPair0045B500 *buf =
+        register CPair0045B500 *buf =
             (CPair0045B500 *)Helper004A12F1(newcap * 8);
-        for (unsigned int i = 0; i < Size(); i++) {
+        register unsigned int i;
+        for (i = 0; i < Size(); i++) {
             buf[i] = m_0[(m_4 + i) % m_c];
         }
         m_8 = Size();
@@ -890,22 +910,6 @@ struct CUnk0045B670 {
     CNode0045B670 *m_4;
     CNode0045B670 *m_8;
     void Wrap(void *&val);
-    // R8: second-insert as an inline member (orig link
-    // stores, then mov eax,[esp+0xc] / mov ecx,[eax] /
-    // mov edx,[esi+8] / mov [edx],ecx; barrier form
-    // still hoisted the val load, same size 189).  The
-    // inline boundary may preserve statement order.
-    __forceinline void InsertSecond(void *&val)
-    {
-        m_8 = (CNode0045B670 *)Helper004A12F1(0xc);
-        m_4->m_8 = m_8;
-        m_4->m_4 = m_8;
-        m_8->m_4 = m_4;
-        m_8->m_8 = m_4;
-        m_8->m_0 = val;
-        m_0 = 2;
-        m_8 = m_4;
-    }
 };
 
 // B18R9: val as a reference parameter (list insert
@@ -926,7 +930,22 @@ void CUnk0045B670::Wrap(void *&val)
         m_0 = 1;
         m_8 = m_4;
     } else if (m_0 == 1) {
-        InsertSecond(val);
+        // R10: second insert flattened into Wrap with
+        // the reference parameter (orig link stores with
+        // per-statement m_4/m_8 reloads, then mov eax,
+        // [esp+0xc] / mov ecx,[eax] / mov edx,[esi+8] /
+        // mov [edx],ecx, add esp,4 before m_0=2; inline
+        // member InsertSecond + reference val same size
+        // 189, byte mismatch).  Removing the inline
+        // boundary may reschedule the reloads.
+        m_8 = (CNode0045B670 *)Helper004A12F1(0xc);
+        m_4->m_8 = m_8;
+        m_4->m_4 = m_8;
+        m_8->m_4 = m_4;
+        m_8->m_8 = m_4;
+        m_8->m_0 = val;
+        m_0 = 2;
+        m_8 = m_4;
     } else {
         CNode0045B670 *node =
             (CNode0045B670 *)Helper004A12F1(0xc);
@@ -1193,8 +1212,16 @@ int Func004708E0(void *amx, int *params)
     // R8: by-value ushort GetName (see pool struct).
     name = g_004FC438->GetName(
         *(unsigned short *)&params[1]);
-    g_004FC438->Method004940E0(name, Import004B2258(id.m_0),
-                               g_sz004BE4E0);
+    // R10: Import result in a named ip local before the
+    // Method004940E0 call (orig mov eax,[esp+8] id /
+    // push g_sz / push eax / call Import / mov ecx,g /
+    // push eax / push edi name / call; nested-call form
+    // with member GetName obj 163 vs orig 166).  The
+    // named local may restore the push scheduling.
+    {
+        char *ip = Import004B2258(id.m_0);
+        g_004FC438->Method004940E0(name, ip, g_sz004BE4E0);
+    }
     // Orig xor ecx,ecx / mov cx,[params+4]: unsigned
     // short callee parameter produces it.
     g_004FC438->Method00494040(*(unsigned short *)&params[1]);

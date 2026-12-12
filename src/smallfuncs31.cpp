@@ -724,9 +724,17 @@ void CUnk0045B070::Wrap(int a1, int a2, int a3, CArg0045B070 *a4)
         // The volatile store pins the cast
         // materialisation after the call, so ratio
         // must spill as a qword across it).
+        // B18R10: inline cast in the compare, no fr
+        // local, volatile ratio kept (orig fstp qword
+        // ratio / call / fld qword / fst dword same
+        // slot / fcompp, frame 0xc; B18R9 volatile
+        // ratio + named plain fr was 268 vs orig 266
+        // -- the fr materialisation pair is the
+        // 2-byte excess. Inline cast was only tried
+        // with a plain ratio, B18R6, where the
+        // conversion hoisted before the call).
         double limit = Method0045AFE0();
-        float fr = (float)ratio;
-        if (fr > limit) {
+        if ((float)ratio > limit) {
             return;
         }
     }
@@ -1007,9 +1015,20 @@ void CUnk0045D840::Wrap()
             // p was 254 vs orig 251 -- p took a
             // caller-saved seat and the q-cache reload
             // pair landed inside the loop path).
-            register void **p = e->m_d0;
-            for (int i = 0; i < e->m_4 + 1; i++) {
-                q.Method0044E2A0(p++);
+            // B18R10: explicit pre-test + do-while
+            // (orig edx=e->m_4 / inc / test / jle skip,
+            // lea ebx,[esi+0xd0], loop push ebx / call /
+            // eax=e->m_4 / inc edi / ebx+=4 / inc eax /
+            // cmp edi,eax / jl, ebp/ebx q-cache reloaded
+            // only after; B18R9 register p in a for-loop
+            // was 254 vs orig 251 -- the for rotation
+            // keeps an extra test/reload in the path).
+            if (e->m_4 + 1 > 0) {
+                register void **p = e->m_d0;
+                int i = 0;
+                do {
+                    q.Method0044E2A0(p++);
+                } while (++i < e->m_4 + 1);
             }
         }
         Method0045C910(e);
@@ -1652,9 +1671,15 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
         // original; B18R8 h-then-d was same size 261,
         // byte diffs, the declaration order seated the
         // shifted value in al).
-        unsigned char d = (unsigned char)(ctx.m_8 << 4);
+        // B18R10: h ^= h<<4 compound (orig mov
+        // al,[ctx.m_8] / mov dl,al / shl dl,4 / xor
+        // dl,al / mov [ebp],dl -- dl accumulates the
+        // shifted copy, al keeps the original; B18R9
+        // d-then-h two locals was same size 261, byte
+        // diffs, the shifted value seated in al).
         unsigned char h = (unsigned char)ctx.m_8;
-        dst[0] = (unsigned char)(d ^ h);
+        h ^= (unsigned char)(h << 4);
+        dst[0] = h;
     }
     for (i = 0; i < *out; i += 8) {
         Method00463840(dst + i, dst + i + 4);
@@ -1705,7 +1730,6 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;
     ctx.m_4 = 0x58bf;
-    unsigned char h;
     // B18R4: early returns + duplicated return 1 in
     // both copy arms (orig mov al,1 inside both tails,
     // between pop ebp and pop ebx; B18R3 goto-fail
@@ -1740,8 +1764,13 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         *out = outLen;
         ctx.Method0044E170(s + 1, outLen + i + 1);
     }
-    h = (unsigned char)ctx.m_8;
-    if ((unsigned char)((h << 4) ^ h) != hdr) {
+    // B18R10: no h local, header check inline (orig
+    // mov al,[ctx.m_8] / mov cl,al / shl cl,4 / xor
+    // cl,al / cmp cl,hdr slot; B18R9 named h was 255
+    // vs orig 254 -- the h slot materialisation is
+    // the extra byte).
+    if ((unsigned char)(((unsigned char)ctx.m_8 << 4) ^
+                         (unsigned char)ctx.m_8) != hdr) {
         return 0;
     }
     if (s == dst) {

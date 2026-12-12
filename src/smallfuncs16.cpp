@@ -17,6 +17,7 @@
 // seek+read helpers, name binary search, packet packer, civil-date
 // conversion, node-chain read, UTF-8 encoder.
 #include <string.h>
+#include <stdarg.h>
 #pragma intrinsic(memcpy)
 
 extern "C" double log(double x);
@@ -278,16 +279,24 @@ struct CUnk00401BA0 {
 // (orig call site ecx=stride, edx=name, push arg / push list,
 // add esp,8; the forward-order dummy tailored with an extra
 // 2-byte setup, obj 145 vs orig 143).  Predict -2.
-static __declspec(noinline) void *Helper00401B20(int count,
-                                                 char **list,
-                                                 char *name,
-                                                 short stride)
+// Round 10: variadic-tail dummy -- named name/stride take
+// the register seats (edx/ecx as at the orig call site),
+// the variadic list/count tail is forced to the stack
+// (push arg / push list, add esp,8).  R9 reversed-param
+// dummy was obj 145 vs orig 143.  Predict -2.
+static __declspec(noinline) void *Helper00401B20(char *name,
+                                                 short stride,
+                                                 ...)
 {
     struct CPair00401B20 {
         char *m_0;
         char *m_4;
     };
-    CPair00401B20 *lst = (CPair00401B20 *)list;
+    va_list ap;
+    va_start(ap, stride);
+    CPair00401B20 *lst = va_arg(ap, CPair00401B20 *);
+    int count = va_arg(ap, int);
+    (void)stride;
     int i;
     for (i = 0; lst[i].m_0; i++) {
         if (i >= count && count != -1)
@@ -363,8 +372,8 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
                 // push, ecx=stride, edx=name, push arg/list,
                 // add esp,8; the int dummy1 forced an extra
                 // eax setup, obj 147 vs orig 143).
-                r = (int)Helper00401B20(arg, (char **)reg,
-                                        name, inner->m_a);
+                r = (int)Helper00401B20(name, inner->m_a,
+                                        (char **)reg, arg);
                 if (!r)
                     goto seterr;
                 *(int *)p = r;
@@ -644,8 +653,14 @@ int Func00401710(void *amx, char *name, int *out)
     // zeroing is the flag-preserving mov; every hi>=0-guarded
     // form let the compiler xor-zero lo and re-test hi at the
     // same size).  Predict same size, entry bytes flip.
-    if (count > 0) {
-        hi = count - 1;
+    // Round 10: hi decremented in the guard itself, lo
+    // born inside the branch (orig mov ebx,[count] /
+    // dec ebx / mov ebp,0 / js fail -- dec flags feed the
+    // entry test and lo's zeroing is flag-preserving mov;
+    // R9 count>0 guard with hi=count-1 still same-size
+    // mismatch).  Predict same size, entry bytes flip.
+    hi = count;
+    if (--hi >= 0) {
         lo = 0;
         do {
         mid = (hi + lo) / 2;
@@ -683,7 +698,7 @@ struct CUnk0040CF30 {
     char *m_40;
 };
 
-void Func0040CF30(CUnk0040CF30 *s, volatile int count, void **srcs,
+void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
                   unsigned short *sizes)
 {
     // Orig: base in ebp, ptr in esi homed in the first fr
@@ -768,12 +783,20 @@ void Func0040CF30(CUnk0040CF30 *s, volatile int count, void **srcs,
     // tail locals (orig reload block edi=b/ecx=s/ebx=count/
     // esi=start at loop exit, stores [edi+ebp+3/5/6/4]; the
     // register tail locals added home moves, obj 189 vs 187).
-    base[b + 3] = (char)(count >> 8);
-    base[b + 5] = (char)(total >> 8);
-    base[b + 6] = (char)total;
-    base[b + 4] = (char)count;
-    s->m_e += (short)(total - count * 2 - start);
-    s->m_10 = (short)count;
+    // Round 10: plain count param, one volatile reload
+    // at the tail (orig ebx=count reloaded [esp+0x24] in
+    // the exit reload block and reused for all tail
+    // stores; the volatile param forced a reload per
+    // tail read, obj 189 vs orig 187).  Predict -2.
+    {
+        register int count2 = *(volatile int *)&count;
+        base[b + 3] = (char)(count2 >> 8);
+        base[b + 5] = (char)(total >> 8);
+        base[b + 6] = (char)total;
+        base[b + 4] = (char)count2;
+        s->m_e += (short)(total - count2 * 2 - start);
+        s->m_10 = (short)count2;
+    }
 }
 
 // 0x00404060 (console line input into PAWN string)
@@ -910,7 +933,11 @@ void Func004078C0(register CUnk004078C0 *p)
     }
     int days = (int)((p->m_0 + 43200000) / 86400000);
     int a = (int)(((double)days - g_004B6A50) * g_004B6A48);
-    int b = days + a - a / 4 + 1525;
+    // Round 10: register b/d beside register f (orig
+    // esi=b, edi=d, ebx=f, ebp=p; only f hinted seated
+    // b/d elsewhere at the same size).  Predict same
+    // size, seats flip to esi/edi.
+    register int b = days + a - a / 4 + 1525;
     int c = (int)(((double)b - g_004B6A40) * g_004B6A38);
     // Round 8: c a plain local used at the tail, no volatile
     // alias of p's slot (orig c homed in the dead p arg slot
@@ -918,7 +945,7 @@ void Func004078C0(register CUnk004078C0 *p)
     // pop edi/esi before the month cmp; the volatile alias
     // forced per-branch reloads, obj 293 vs orig 287).  The
     // allocator should reuse the dead arg slot for plain c.
-    int d = c * 36525 / 100;
+    register int d = c * 36525 / 100;
     int e = b - d;
     register int f = (int)((double)e * g_004B6A30);
     p->m_10 = b - (int)((double)f * g_004B6A28) - d;
@@ -1055,6 +1082,11 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // Plain dest was only tried with plain remaining/dest2
     // locals, never with register remaining).
     // Mangling RAD->PAD (volatile dest dropped).
+    // Round 10: register node/rem beside register
+    // remaining (orig ebx=node, esi=rem, edi=remaining
+    // homed [esp+0x10]; R9 register pos was inert at
+    // obj 245 vs orig 228).  Predict seats flip.
+    register CNode0040E190 *node;
     register int remaining = len;
     // Batch 18 R3: dest2 aliases dest's own slot (orig
     // dest homed/updated in [esp+0x1c] = dest slot,
@@ -1065,7 +1097,6 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // slot and reloaded into edi at the loop head; the
     // reference forced a slot reload+store pair around
     // every use, obj 245 vs orig 228).
-    CNode0040E190 *node;
     if (p->m_18 == offset && offset) {
         node = p->m_20;
         goto have_node;
@@ -1088,7 +1119,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
         }
     }
 have_node:
-    int rem = (int)((unsigned __int64)offset % 0x3fc);
+    register int rem = (int)((unsigned __int64)offset % 0x3fc);
     // Round 4: explicit goto loop with the orig bottom
     // test order (js tail on remaining<0, node=node->m_0,
     // jz tail, jg loop head on remaining>0).
@@ -1207,6 +1238,12 @@ __int64 Func0040D280(double d)
     // __int64 whole-assignment form converted via helper
     // call, obj 113 vs orig 80, and the lo/hi struct +
     // cast form cost an address materialisation, 81).
+    // Round 10: register hi declared BEFORE the lim
+    // union (orig mov edx,0x80000000 / mov [esp],0 /
+    // mov [esp+4],edx with lim at [esp]; every hi-after-
+    // lim form was obj 81 vs orig 80, the extra byte an
+    // addressing form).  Predict -1.
+    register int hi = (int)0x80000000;
     union {
         __int64 v;
         struct {
@@ -1219,7 +1256,6 @@ __int64 Func0040D280(double d)
     // limit materialised in a register before the lo store;
     // the plain hi local cost a 1-byte addressing form,
     // obj 81 vs orig 80).  Predict -1.
-    register int hi = (int)0x80000000;
     lim.lo = 0;
     lim.hi = hi;
     // Batch 18 R3: explicit goto layout with the shared
@@ -1374,7 +1410,12 @@ int Func00404C60(void *amx, int *params)
     // strchr/atoi sequence; the plain reference kept cursor
     // in a register across those points, obj 380 vs orig 386).
     // Predict +6 from the two slot reloads.
-    char *volatile &cursor = *(char *volatile *)&params;
+    // Round 10: plain cursor reference again, volatile
+    // reads only at the orig reload points (edx after the
+    // 0x403420 call, ecx/eax in the strchr block); the R9
+    // fully-volatile cursor overshot to obj 396 vs orig
+    // 386 (plain was 380).  Predict +6 toward orig.
+    char *&cursor = *(char **)&params;
     fr.code = 0x26ca;
     Helper00403100(amx, params2[1], (int *)&fr.cells);
     Helper00403550(fr.cells, &fr.len);
@@ -1406,6 +1447,7 @@ int Func00404C60(void *amx, int *params)
                            (int)s2 - (cursor - buf),
                            *fr.cells);
             fr.cells++;
+            cursor = *(char *volatile *)&params;
         }
         *cursor = 0;
     }
@@ -1432,8 +1474,8 @@ int Func00404C60(void *amx, int *params)
         cursor = Helper0049F8C0(s2, ':');
         if (cursor) {
             if (Helper0049F7F5(cursor[1])) {
-                *cursor = 0;
-                cursor++;
+                **(char *volatile *)&params = 0;
+                cursor = *(char *volatile *)&params + 1;
                 fr.code = Helper0049F7F0(cursor);
             }
         }

@@ -478,6 +478,21 @@ extern CNet0047B650 *g0047B650_004FC438;
 // now unsigned short and assigned directly.
 extern char g0047B650_004BE8E4[];
 
+// B18R10: reversed dummy parameter order Write16U(v, bs)
+// (named x reused + net local R9 same size, diff; member
+// Write16 R3, free Write16U(bs,v) earlier also diff).
+// Orig xor eax/mov ax,[esi+4] / push 1/16 / lea ecx,
+// [esp+10] / push ecx / lea ecx,bs / SEH=0 / mov
+// [slot],eax, second write xor edx/mov dx,[esi+8]:
+// value evaluated first, bs/this materialised last
+// after the temp-address push.
+static __forceinline void Write16U0047B650(unsigned short v,
+                                           CBit0047B650 *bs)
+{
+    unsigned short w = v;
+    bs->Write0047B650_0044DF40((char *)&w, 16, 1);
+}
+
 // B18R7: typed params struct (ushort* par alias +
 // plain uchar y R6 same size, diff). Orig esi=params
 // / xor eax / mov ax,[esi+4] / xor edx / mov dx,
@@ -509,10 +524,8 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // xor edx/mov dx,[esi+8], both stored dword to
     // the same slot above the byte slot, as one
     // named local in the matched int-x native shape.
-    unsigned short x = params->m_4;
-    bs.Write0047B650_0044DF40((char *)&x, 16, 1);
-    x = params->m_8;
-    bs.Write0047B650_0044DF40((char *)&x, 16, 1);
+    Write16U0047B650(params->m_4, &bs);
+    Write16U0047B650(params->m_8, &bs);
     // B18R5: aggregate-init y (member-assign R4 same
     // size, diff). Orig mov cl,[esi+c] BEFORE push 1/8,
     // lea edx,[esp+c], mov [esp+c],cl: the byte load
@@ -628,8 +641,16 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // local initializer, no aggregate pad zero-fill.
     unsigned char y = params->m_10;
     bs.Write0047B730_0044DF40((char *)&y, 8, 1);
+    // B18R10: named id local declared just before the
+    // Send (reversed Write16U R9 same size, diff; id
+    // local after bs R3 and inline params->m_4 R5 both
+    // diff). Orig xor eax/mov ax,[esi+4] BEFORE push 3,
+    // lea ecx,bs / push eax / push ecx / mov ecx,net /
+    // push rpc: the id initializer evaluates ahead of
+    // every Send arg push, net still loads late.
+    unsigned short id = params->m_4;
     g0047B730_004FC438->Send0047B730_00493C10(
-        g0047B730_004BE8E4, &bs, params->m_4, 3);
+        g0047B730_004BE8E4, &bs, id, 3);
     return 1;
 }
 
@@ -734,8 +755,15 @@ extern char g_sz0047D7A0_004BE944[];
 // B18R2: Write16U by-value temp (orig mov ax,[esi+4] into
 // eax still holding the netgame ptr, dword temp store --
 // no xor, no movzx; plain ushort w local missed).
-static __forceinline void Write16U0047D7A0(CBit0047D7A0 *bs,
-                                           unsigned short v)
+// B18R10: reversed dummy parameter order (member
+// Write16 + id local R9 same size, diff; free
+// Write16U(bs,v) R7 also diff). Orig push edi / mov
+// edi,[esi+8] / push 1/16 / lea edx,[esp+14] / push
+// edx / lea ecx,bs / mov [esp+18],eax: id value in
+// eax first, bs/this materialised after the temp
+// address push.
+static __forceinline void Write16U0047D7A0(unsigned short v,
+                                           CBit0047D7A0 *bs)
 {
     unsigned short w = v;
     bs->Write((char *)&w, 16, 1);
@@ -803,7 +831,7 @@ int Func0047D7A0(void *amx, CParams0047D7A0 *params)
         // may shrink-wrap edi to that region instead
         // of pinning it for the whole function.
         int flag = params->m_8;
-        bs.Write16(id);
+        Write16U0047D7A0(id, &bs);
         if (flag || pool->m_2de6c[params->m_4]) {
             g_p0047D7A0_004FC438->SendC00493A40(
                 g_sz0047D7A0_004BE944, &bs, params->m_4, 2);
@@ -935,6 +963,17 @@ struct CBit00485DB0 {
     ~CBit00485DB0();
     void Write(char *data, int bits, int flag);
     void Write2(char *data, int len);
+    // B18R10: member Write16 (direct w local init
+    // before y + volatile m_307e R9 same size, diff).
+    // Orig push 1/16 / lea eax,[esp+14] / push eax /
+    // lea ecx,bs / mov [esp+18],edx: ecx=this is set
+    // up after the temp-address push, as a member
+    // helper's this evaluation may be.
+    __forceinline void Write16(unsigned short v)
+    {
+        unsigned short w = v;
+        Write((char *)&w, 16, 1);
+    }
 };
 
 struct CByte00485DB0 {
@@ -1018,7 +1057,6 @@ void CUnk00485DB0::Wrap(char *p)
         // the byte write: an initializer whose store
         // the scheduler delays past the first Write,
         // rather than a separate assignment statement.
-        unsigned short w = m_2d53;
         // B18R6: plain unsigned char y initialized
         // in place (struct member-assign R5 same
         // size, diff; w slot above y slot kept).
@@ -1028,7 +1066,7 @@ void CUnk00485DB0::Wrap(char *p)
         // may sink past the arg pushes as in orig.
         unsigned char y = 0xce;
         bs.Write((char *)&y, 8, 1);
-        bs.Write((char *)&w, 16, 1);
+        bs.Write16(m_2d53);
         bs.Write2(p, 0x28);
         g_p00485DB0_004FC438->Send00493D40(&bs, m_2d53, 0);
     }
@@ -1477,7 +1515,14 @@ int __fastcall Func0048966F(CUnk0048966F *self, CPool0048966F *pool)
     // highest alone, which should also restore the
     // 2-byte loop-head pad the for form dropped.
     int highest = pool->m_highest;
-    int i = 0;
+    // B18R10: unsigned short i (named present + nested
+    // test R9 obj 95 vs orig 96; all loop forms 95).
+    // Orig xor esi / cmp si,3e8 head / movzx eax,si
+    // index / inc esi / cmp esi,edi / jle head: i is a
+    // genuine ushort local kept zero-extended in esi,
+    // so the <1000 test and index use si directly with
+    // no cast materialisation.
+    unsigned short i = 0;
     // B18R7: plain while(i<=highest) with i++ at the
     // body end (for(;;)+bottom break R6, do-while
     // R4/R5 and for R3 all obj 95 vs orig 96). Orig
@@ -1515,10 +1560,10 @@ int __fastcall Func0048966F(CUnk0048966F *self, CPool0048966F *pool)
             // ebx, dead after its test so bx reuses
             // ebx. The && chain lets the compiler put
             // it in eax and drop a byte of pad/code.
-            if ((unsigned short)i < 1000) {
-                void *present = pool->m_pp[(unsigned short)i];
+            if (i < 1000) {
+                void *present = pool->m_pp[i];
                 if (present) {
-                CElem0048966F *e = pool->m_pp2[(unsigned short)i];
+                CElem0048966F *e = pool->m_pp2[i];
                 // B18R5: direct field compare, no id local
                 // (id local + do-while R4 obj 95 vs orig
                 // 96). Orig mov bx,[eax+3022] / cmp bx,
@@ -1614,15 +1659,23 @@ void CUnk0048A230::Wrap(int a1, int model)
         // and the final store go through esi as
         // volatile accesses that cannot be merged
         // or hoisted, which may restore the byte.
-        volatile unsigned char &slot =
-            ((unsigned char *)this)[0xb7 + g_table0048A230[idx]];
+        // B18R10: volatile pointer-to-volatile slot
+        // (volatile reference R9 obj 260 vs orig 261;
+        // plain reference R7 also 260). Orig push esi /
+        // lea esi,[ecx+edi+b7] / mov cl,[esi] / test cl
+        // / movzx edx,cl / dec edx / cmp edx,eax, and
+        // lea ecx,bs / mov byte [esi],0 / SEH=-1 after
+        // the Send: a named pointer local keeps esi as
+        // the slot address across both volatile accesses.
+        volatile unsigned char *slot =
+            &((unsigned char *)this)[0xb7 + g_table0048A230[idx]];
         // B18R6: named byte c for the slot test
         // (direct *p tests + m local R5 obj 260 vs
         // orig 261; cast form R4 also 260). Orig mov
         // cl,[esi] / test cl,cl / jz / movzx edx,cl /
         // dec edx / cmp edx,eax: one byte load kept
         // in CL across both tests, as a named local.
-        unsigned char c = slot;
+        unsigned char c = *slot;
         if (c && c - 1 == idx) {
             // B18R4: union temp (separate w/w2 temps R3
             // and *(int*)&w pun R2 both same size, diff).
@@ -1643,7 +1696,7 @@ void CUnk0048A230::Wrap(int a1, int model)
             bs.Method0044DF40((char *)&v.x, 16, 1);
             g_pNetGame0048A230->Send00493B20(g_sz0048A230, &bs,
                                              m_64, a1, 2);
-            slot = 0;
+            *slot = 0;
         }
     }
 }

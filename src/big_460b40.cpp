@@ -72,13 +72,29 @@
  * (store from the blk register instead of the rol
  * result), size 7195; if a copy materializes per round
  * or ndiff stays 163, store-splitting is canonicalized
- * too and this is a permuter wall. */
-#define BLKF(i) ROL(b0 ^ block[(i+8)&15] ^ \
-                    block[(i+2)&15] ^ block[i&15],1)
-#define BLKS(i) ROL(block[(i+13)&15] ^ b0 ^ \
-                    block[(i+2)&15] ^ block[i&15],1)
-#define BLKL(i) ROL(block[(i+13)&15] ^ block[(i+8)&15] ^ \
-                    block[(i+2)&15] ^ b0,1)
+ * too and this is a permuter wall.
+ * Batch-18 round 10 (obj 7236 vs orig 7195, +41):
+ * round-9 store-split REGRESSED (a copy materialized
+ * per S round), so it is reverted verbatim to the
+ * round-8 form (store inside the BLKX expression,
+ * register blk, exact size 7195, first diff +0x7b2).
+ * New perturbation on that baseline: in the R*XB
+ * second z-add, blk moves from first to LAST operand
+ * (z += const + ROL(v,5) + blk).  Xor operand order
+ * and topology are proven canonicalized, but the ADD
+ * tree operand order in the XB rounds was never
+ * varied; orig consumes the BLK value late (round 19:
+ * slot store, then add ebp,[esp+0x50] after the lea
+ * chain), while blk-first puts its subtree at the
+ * head of the add forest.  Same instruction multiset,
+ * size should stay 7195; ndiff still 163 = add order
+ * canonicalized too. */
+#define BLKF(i) (block[i&15] = ROL(b0 ^ block[(i+8)&15] ^ \
+                                   block[(i+2)&15] ^ block[i&15],1))
+#define BLKS(i) (block[i&15] = ROL(block[(i+13)&15] ^ b0 ^ \
+                                   block[(i+2)&15] ^ block[i&15],1))
+#define BLKL(i) (block[i&15] = ROL(block[(i+13)&15] ^ block[(i+8)&15] ^ \
+                                   block[(i+2)&15] ^ b0,1))
 /* Batch-18 round-3 variants: BLK result materialized into the
  * named local blk before the z += statement (see note below).
  * Batch-18 round 4 (same size 7195, first diff +0x7b2): blk
@@ -147,23 +163,19 @@
  * only (see the register-blk note at the declaration). */
 #define R1XB(v,w,x,y,z,i,BLKX) z += ((w&(x^y))^y); \
                         blk = BLKX(i); \
-                        block[i&15] = blk; \
-                        z += blk + 0x5A827999 + ROL(v,5); \
+                        z += 0x5A827999 + ROL(v,5) + blk; \
                         w = ROL(w,30);
 #define R2XB(v,w,x,y,z,i,BLKX) z += (w^x^y); \
                         blk = BLKX(i); \
-                        block[i&15] = blk; \
-                        z += blk + 0x6ED9EBA1 + ROL(v,5); \
+                        z += 0x6ED9EBA1 + ROL(v,5) + blk; \
                         w = ROL(w,30);
 #define R3XB(v,w,x,y,z,i,BLKX) z += (((w|x)&y)|(w&x)); \
                         blk = BLKX(i); \
-                        block[i&15] = blk; \
-                        z += blk + 0x8F1BBCDC + ROL(v,5); \
+                        z += 0x8F1BBCDC + ROL(v,5) + blk; \
                         w = ROL(w,30);
 #define R4XB(v,w,x,y,z,i,BLKX) z += (w^x^y); \
                         blk = BLKX(i); \
-                        block[i&15] = blk; \
-                        z += blk + 0xCA62C1D6 + ROL(v,5); \
+                        z += 0xCA62C1D6 + ROL(v,5) + blk; \
                         w = ROL(w,30);
 
 /* Mega batch 17 scheduler experiment, round 6 (permuter-style).

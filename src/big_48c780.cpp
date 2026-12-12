@@ -514,12 +514,28 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * everywhere (inert, like the R5 table read) or
      * the freed register tightens allocation
      * elsewhere. */
-    volatile unsigned int posState;
+    /* Batch 18 round 10 (obj 4444 vs orig 4548, -104,
+     * /Ob1): round-9 volatile posState REGRESSED -75
+     * from the 4519 form (freed register tightened
+     * allocation elsewhere), so posState reverts to
+     * plain, restoring 4519.  New +29 lever: cur is
+     * now volatile.  Orig keeps cur slot-resident --
+     * restored from its slot after every EXTEND site
+     * and reloaded to derive &optimum[cur] per main-
+     * loop phase -- while obj can hold it in a callee-
+     * saved register and strength-reduce the optimum
+     * pointer derivations across phases.  ~50 mentions
+     * (29 optimum[cur...] sites), most already slot
+     * loads if obj slots it, so expected +15..+45
+     * landing ~4534-4564; risk: overshoot, or the
+     * posState lesson repeats (freed register tightens
+     * elsewhere and size falls). */
+    unsigned int posState;
     unsigned int price;
     unsigned int matchPrice;
     unsigned int repMatchPrice;
     volatile unsigned int optimumEndIndex;
-    unsigned int cur;
+    volatile unsigned int cur;
     unsigned int i;
     unsigned char *data;
     unsigned char curByte;
