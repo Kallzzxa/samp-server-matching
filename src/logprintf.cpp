@@ -76,9 +76,6 @@ double GetElapsedTime()
     static BOOL perf_init = FALSE;
     static BOOL has_perf_freq = FALSE;
     static LARGE_INTEGER perf_freq;
-    static int init_flags = 0;
-    static LARGE_INTEGER prev_counter;
-    static double prev_time = 0.0;
 
     if (!perf_init) {
         LARGE_INTEGER freq;
@@ -92,28 +89,17 @@ double GetElapsedTime()
     if (has_perf_freq) {
         LARGE_INTEGER cur;
         QueryPerformanceCounter(&cur);
-        LARGE_INTEGER prev;
-        if (!(init_flags & 1)) {
-            init_flags |= 1;
-            prev = cur;
-        } else {
-            prev = prev_counter;
-        }
-        __int64 delta = cur.QuadPart - prev.QuadPart;
+        static LARGE_INTEGER prev_counter = cur;
+        __int64 delta = cur.QuadPart - prev_counter.QuadPart;
         double result = (double)delta;
         prev_counter = cur;
         return result / (double)perf_freq.QuadPart;
     } else {
         double cur_sec = (double)timeGetTime() * 0.001;
-        double prev;
-        if (!(init_flags & 2)) {
-            init_flags |= 2;
-            prev = cur_sec;
-        } else {
-            prev = prev_time;
-        }
+        static double prev_time = cur_sec;
+        double result = cur_sec - prev_time;
         prev_time = cur_sec;
-        return cur_sec - prev;
+        return result;
     }
 }
 

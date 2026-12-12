@@ -162,9 +162,9 @@ done:
 // ---- 0x00452770 (16-word remainder: r = a % b) ----
 void Func00452770(CBig16 *a, CBig16 *b, CBig16 *r)
 {
-    int bits = 1;
     CBig16 t = *b;
     *r = *a;
+    int bits = 1;
     if (!(t.m[15] & 0x80000000)) {
         if (Helper004513A0(r, &t)) {
             int i;
@@ -212,9 +212,9 @@ done:
 // ---- 0x004528c0 (8-word remainder) ----
 void Func004528C0(CBig8 *a, CBig8 *b, CBig8 *r)
 {
-    int bits = 1;
     CBig8 t = *b;
     *r = *a;
+    int bits = 1;
     if (!(t.m[7] & 0x80000000)) {
         if (Helper004512C0(r, &t)) {
             int i;
@@ -264,8 +264,8 @@ void Func00452CA0(CBig4 *a, CBig4 *b, CBig4 *q, CBig4 *r)
 {
     CBig4 t = *b;
     *r = *a;
-    memset(q, 0, sizeof(CBig4));
     int bits = 1;
+    memset(q, 0, sizeof(CBig4));
     if (!(t.m[3] & 0x80000000)) {
         if (Helper00450FF0(r, &t)) {
             int i;
@@ -384,9 +384,9 @@ done:
 // ---- 0x004530f0 (4-word remainder) ----
 void Func004530F0(CBig4 *a, CBig4 *b, CBig4 *r)
 {
-    int bits = 1;
     CBig4 t = *b;
     *r = *a;
+    int bits = 1;
     if (!(t.m[3] & 0x80000000)) {
         if (Helper00450FF0(r, &t)) {
             int i;
@@ -812,10 +812,10 @@ void CUnk00458060::Wrap(CBig4 *a, CBig4 *b)
     CBig4 y = m_f4;
     Helper00451030(&y);
     Helper00452530(&x, &y, &m_a4);
-    Func00454160((CBig8 *)this, (CBig8 *)&m_a4);
+    Func00454160((CBig8 *)&m_a4, (CBig8 *)this);
     Helper00457600((CBig8 *)this, (CBig8 *)&m_a4, (CBig8 *)&m_84);
     Func00454240(&m_c4, &m_f4, &m_124);
-    Helper00452530(&m_20, &m_f4, &m_c4);
+    Helper00452530(&m_c4, &m_f4, &m_20);
     Func00457200((CBig8 *)&m_20, (CBig8 *)&m_40);
     Func00453EF0((CBig8 *)&m_20, (CBig8 *)&m_60);
     Func00457610(&m_c4, &m_d4);
@@ -1604,11 +1604,8 @@ void CRak38::Method004560F0(CId38 id)
     sha.Update((char *)&id + 4, 2);
     sha.Update((char *)this + 0xd9c, 0x14);
     sha.Final();
-    {
-        int v = *(int *)((char *)this + 0xc3c);
-        memcpy(buf + 1, sha.Digest(), 0x14);
-        *(int *)(buf + 0x15) = v;
-    }
+    memcpy(buf + 1, sha.Digest(), 0x14);
+    *(int *)(buf + 0x15) = *(int *)((char *)this + 0xc3c);
     memcpy(buf + 0x19, (char *)this + 0xc5c, 0x20);
     Method00453AC0(buf, 0x1c8, 0, 6, 0, id, 0, 0, Helper0044E910());
 }
@@ -1677,12 +1674,13 @@ void CRak38::Method004564D0(CId38 id, unsigned char a, unsigned char b,
 // ---- 0x00457a30 (Shutdown) ----
 void CRak38::Method00457A30(int a, int b)
 {
-    int count = m_8;
-    if (a > 0) {
+    unsigned short w = m_8;
+    int count = w;
+    if ((unsigned int)a > 0) {
         for (unsigned short i = 0; i < count; i++)
             Method00455B00(m_33c[i].m_1, 0, a);
         int start = Helper0044E910();
-        if (b > 0) {
+        if ((unsigned int)b > 0) {
             while (1) {
                 unsigned short i;
                 for (i = 0; i < count; i++) {

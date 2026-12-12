@@ -86,11 +86,11 @@ void CBit21::Method0044DF40(char *data, int bits, int flag)
         if (bits < 8 && (unsigned char)flag)
             byte = (unsigned char)(byte << (8 - bits));
         if (offset == 0) {
-            m_c[m_0 >> 3] = byte;
+            (m_0 >> 3)[m_c] = byte;
         } else {
             m_c[m_0 >> 3] |= (unsigned char)(byte >> offset);
             if (8 - offset < 8 && 8 - offset < bits)
-                m_c[(m_0 >> 3) + 1] =
+                ((m_0 >> 3) + 1)[m_c] =
                     (unsigned char)(byte << (8 - offset));
         }
         if (bits >= 8)
@@ -114,9 +114,9 @@ void CBit21::Method0044E080(unsigned char *data, int bits,
                             unsigned char flag)
 {
     int i = (bits >> 3) - 1;
-    unsigned char byteMatch = (unsigned char)((flag != 0) - 1);
+    int byteMatch = (unsigned char)((flag != 0) - 1);
     for (; i > 0; i--) {
-        if (data[i] == byteMatch) {
+        if (i[data] == byteMatch) {
             Method0044DE90();
         } else {
             Method0044DE70();
@@ -230,8 +230,9 @@ __declspec(noinline) int CUnk00452300::Wrap(CId21 *key, bool *found)
             goto notfound;
         r = Helper0044FD20(key, &m_0[mid]);
     }
+    int result = mid;
     *found = true;
-    return mid;
+    return result;
 notfound:
     *found = false;
     return lo;
@@ -270,7 +271,7 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         return -1;
     }
     for (unsigned int i = 0; i < m_8; i++) {
-        if (m_33c[i].m_0.m_0 && m_33c[i].m_0.m_1.Equal(&id))
+        if (i[m_33c].m_0.m_0 && i[m_33c].m_0.m_1.Equal(&id))
             return i;
     }
     return -1;
@@ -434,8 +435,9 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
 {
     CElem0045C3D0 *o = m_728.Method0045BD60();
     if (size > 0) {
-        o->m_34 = (char *)operator new(size);
-        memcpy(o->m_34, src->m_34 + offset, size);
+        char *buf = (char *)operator new(size);
+        o->m_34 = buf;
+        memcpy(buf, src->m_34 + offset, size);
     } else {
         o->m_34 = 0;
     }
@@ -618,17 +620,15 @@ struct CUnk00463450 : CBase00463450 {
 
 CUnk00463450::CUnk00463450()
 {
-    struct CPair00463450 {
-        int key;
-        CObj00463450 *val;
-    } pair;
-    pair.key = 0;
-    pair.val = 0;
-    Helper00462DE0((int *)&pair.val, &pair.key);
-    pair.val = new CObj00463450;
-    pair.val->Method0044E700(g_obj004CE240);
-    pair.key = 0;
-    Method004633B0(&pair.key, (int *)&pair.val);
+    int key;
+    CObj00463450 *val;
+    key = 0;
+    val = 0;
+    Helper00462DE0((int *)&val, &key);
+    val = new CObj00463450;
+    val->Method0044E700(g_obj004CE240);
+    key = 0;
+    Method004633B0(&key, (int *)&val);
 }
 
 // 0x004636c0 (ctor: member subobject ctor at +0)

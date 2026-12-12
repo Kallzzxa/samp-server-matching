@@ -271,8 +271,9 @@ int Func004300C0(CUnk004300C0 &r)
 {
     CUnk004300C0 *p = &r;
     Helper0042FF90();
-    p->Method();
-    return p->m_1e;
+    CUnk004300C0 *q = p;
+    q->Method();
+    return q->m_1e;
 }
 
 // 0x00407370
@@ -428,7 +429,9 @@ void Func004167E0(int a)
 {
     __int64 v;
     Helper00412DE0(8, &v);
-    Helper0040DDD0(a, v >= 0 ? v : -v);
+    if (v < 0)
+        v = -v;
+    Helper0040DDD0(a, v);
 }
 
 // 0x00409410
@@ -593,9 +596,8 @@ __declspec(noinline) void *Func0040AE30(void *ppp, int n)
     CNode0040AE30 *cur = *pp;
     if (!cur)
         return r;
-    CNode0040AE30 *next = cur->m_8;
+    *pp = cur->m_8;
     cur->m_c = r;
-    *pp = next;
     cur->m_8 = (CNode0040AE30 *)Func0040AE30(pp, m);
     return cur;
 }
@@ -637,16 +639,15 @@ void Func00403930(int x, int y)
 void *Func0040AE90(void *pp)
 {
     CNode0040AE30 *p = (CNode0040AE30 *)pp;
-    CNode0040AE30 *next = p->m_8;
+    pp = p->m_8;
     int i = 1;
     p->m_8 = 0;
     p->m_c = 0;
-    while (next) {
-        CNode0040AE30 *cur = next;
-        CNode0040AE30 **slot = &cur->m_8;
-        next = cur->m_8;
+    while (pp) {
+        CNode0040AE30 *cur = (CNode0040AE30 *)pp;
+        pp = cur->m_8;
         cur->m_c = p;
-        *slot = (CNode0040AE30 *)Func0040AE30((void *)&next, i);
+        cur->m_8 = (CNode0040AE30 *)Func0040AE30(&pp, i);
         p = cur;
         i++;
     }

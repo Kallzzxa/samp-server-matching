@@ -123,8 +123,7 @@ extern int g_last0049E360;
 // 0x0049e2a0
 int Throttle0049E2A0()
 {
-    CNet0049E2A0 *net = g_pNet004FC438;
-    if (g_last0049E2A0 && net->GetTick() - g_last0049E2A0 < 1) {
+    if (g_last0049E2A0 && g_pNet004FC438->GetTick() - g_last0049E2A0 < 1) {
         return 1;
     }
     g_last0049E2A0 = g_pNet004FC438->GetTick();
@@ -134,8 +133,7 @@ int Throttle0049E2A0()
 // 0x0049e2e0
 int Throttle0049E2E0()
 {
-    CNet0049E2A0 *net = g_pNet004FC438;
-    if (g_last0049E2E0 && net->GetTick() - g_last0049E2E0 < 2) {
+    if (g_last0049E2E0 && g_pNet004FC438->GetTick() - g_last0049E2E0 < 2) {
         return 1;
     }
     g_last0049E2E0 = g_pNet004FC438->GetTick();
@@ -145,8 +143,7 @@ int Throttle0049E2E0()
 // 0x0049e320
 int Throttle0049E320()
 {
-    CNet0049E2A0 *net = g_pNet004FC438;
-    if (g_last0049E320 && net->GetTick() - g_last0049E320 < 25) {
+    if (g_last0049E320 && g_pNet004FC438->GetTick() - g_last0049E320 < 25) {
         return 1;
     }
     g_last0049E320 = g_pNet004FC438->GetTick();
@@ -156,8 +153,7 @@ int Throttle0049E320()
 // 0x0049e360
 int Throttle0049E360()
 {
-    CNet0049E2A0 *net = g_pNet004FC438;
-    if (g_last0049E360 && net->GetTick() - g_last0049E360 < 25) {
+    if (g_last0049E360 && g_pNet004FC438->GetTick() - g_last0049E360 < 25) {
         return 1;
     }
     g_last0049E360 = g_pNet004FC438->GetTick();
@@ -168,7 +164,8 @@ int Throttle0049E360()
 
 struct CParams00476500 {
     int m_0;
-    int m_player;
+    unsigned short m_player;
+    char _pad[2];
     int m_other;
 };
 
@@ -201,18 +198,24 @@ extern CNet00476500 *g_pNet00476500;
 // 0x00476500
 int Check00476500(void *amx, CParams00476500 *params)
 {
-    unsigned short player = (unsigned short)params->m_player;
+    unsigned short player = params->m_player;
     unsigned short other;
     CNet00476500 *net;
+    CPool2_00476500 *pool;
     if (player >= 1000)
         goto fail;
     net = g_pNet00476500;
     if (!net->m_players->m_pp[player])
         goto fail;
-    other = (unsigned short)params->m_other;
-    if (!net->m_pool || other >= 0x800 || !net->m_pool->m_pp[other])
+    pool = net->m_pool;
+    if (!pool)
         goto fail;
-    net->m_pool->Helper(player, other);
+    other = (unsigned short)params->m_other;
+    if (other >= 0x800)
+        goto fail;
+    if (!pool->m_pp[other])
+        goto fail;
+    pool->Helper(player, other);
     return 1;
 fail:
     return 0;
@@ -243,18 +246,24 @@ extern CNet004772D0 *g_pNet004772D0;
 // 0x004772d0
 int Check004772D0(void *amx, CParams00476500 *params)
 {
-    unsigned short player = (unsigned short)params->m_player;
+    unsigned short player = params->m_player;
     unsigned short other;
     CNet004772D0 *net;
+    CPool2_004772D0 *pool;
     if (player >= 1000)
         goto fail;
     net = g_pNet004772D0;
     if (!net->m_players->m_pp[player])
         goto fail;
-    other = (unsigned short)params->m_other;
-    if (!net->m_pool || other >= 0x400 || !net->m_pool->m_pp[other])
+    pool = net->m_pool;
+    if (!pool)
         goto fail;
-    net->m_pool->Helper(player, other);
+    other = (unsigned short)params->m_other;
+    if (other >= 0x400)
+        goto fail;
+    if (!pool->m_pp[other])
+        goto fail;
+    pool->Helper(player, other);
     return 1;
 fail:
     return 0;
@@ -382,15 +391,19 @@ struct CUnk00489740 {
 unsigned char CUnk00489740::IsKind()
 {
     int kind = m_82;
-    switch (kind) {
-    case 0x21a:
-    case 0x23a:
-    case 0x219:
-    case 0x239:
+    if (kind == 0x21a) {
         return 1;
-    default:
-        return kind == 0x1c1;
     }
+    if (kind == 0x23a) {
+        return 1;
+    }
+    if (kind == 0x219) {
+        return 1;
+    }
+    if (kind == 0x239) {
+        return 1;
+    }
+    return kind == 0x1c1;
 }
 
 // 0x00489ae0
@@ -715,7 +728,7 @@ struct CUnk0040BA20 {
 
 long long __fastcall CUnk0040BA20::SetValue(long long value)
 {
-    if (!(value < -1)) {
+    if (value >= -1) {
         m_value = value;
     }
     return m_value;
@@ -819,14 +832,13 @@ struct CUnk00493310 {
 
 void CUnk00493310::Clear()
 {
-    int zero = 0;
     int *p = m_b;
     for (int i = 0x1000; i != 0; i--) {
-        p[-0x1000] = zero;
-        p[0] = zero;
+        p[-0x1000] = 0;
+        *p = 0;
         p++;
     }
-    m_1c000 = zero;
+    m_1c000 = 0;
 }
 
 // 0x0040a3d0
@@ -933,8 +945,9 @@ void Release0048A740(void *p)
 {
     if (!p) {
         return;
+    } else {
+        g_pfn0048A740(0, p, 0x1000, 4);
     }
-    g_pfn0048A740(0, p, 0x1000, 4);
 }
 
 // 0x0040c620
@@ -999,7 +1012,6 @@ void CUnk00466B60::ClearAll()
 }
 
 // 0x00457e60
-#pragma pack(push, 1)
 struct CId00457E60 {
     int m_0;
     unsigned short m_4;
@@ -1007,7 +1019,6 @@ struct CId00457E60 {
     {
     }
 };
-#pragma pack(pop)
 
 struct CUnk00457E60 {
     void Helper(CId00457E60 id, int flag);
@@ -1315,16 +1326,12 @@ struct CUnk00489180 {
 int CUnk00489180::GetValue(int value)
 {
     int index = Find(value);
-    if (index < 0) {
-        goto zero;
+    if (index >= 0) {
+        if (*(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
+            return *(int *)((char *)this + index * 0x3d + 0x39);
+        }
     }
-    if (*(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
-        goto found;
-    }
-zero:
     return 0;
-found:
-    return *(int *)((char *)this + index * 0x3d + 0x39);
 }
 
 // 0x0049f010
@@ -1336,16 +1343,12 @@ struct CUnk0049F010 {
 int CUnk0049F010::GetValue(int value)
 {
     int index = Find(value);
-    if (index < 0) {
-        goto zero;
+    if (index >= 0) {
+        if (*(int *)((char *)this + index * 0x3d + 0x2d) == 1) {
+            return *(int *)((char *)this + index * 0x3d + 0x31);
+        }
     }
-    if (*(int *)((char *)this + index * 0x3d + 0x2d) == 1) {
-        goto found;
-    }
-zero:
     return 0;
-found:
-    return *(int *)((char *)this + index * 0x3d + 0x31);
 }
 
 // 0x0045c5f0
@@ -1462,9 +1465,11 @@ struct CUnk00465160 {
 
 CUnk00465160::CUnk00465160()
 {
-    for (int i = 0; i < 128; i++) {
-        m_b[i] = 0;
-        m_a[i] = 0;
+    int *p = m_a;
+    for (int i = 128; i != 0; i--) {
+        p[128] = 0;
+        *p = 0;
+        p++;
     }
     memset(m_c, -1, 1000);
 }

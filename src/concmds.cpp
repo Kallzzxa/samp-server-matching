@@ -41,8 +41,9 @@ void con_kick()
         return;
     }
 
+    WORD wPlayerId;
     CPlayerPool *pPlayerPool = pNetGame->m_pPlayerPool;
-    WORD wPlayerId = (WORD)atoi(szArg);
+    wPlayerId = (WORD)atoi(szArg);
     if (wPlayerId < 1000 && pPlayerPool->m_bPlayerSlotState[wPlayerId]) {
         PlayerID player_id;
         pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, (int)wPlayerId);
@@ -171,19 +172,17 @@ void con_players()
     pPlayerPool = pNetGame->m_pPlayerPool;
     logprintf("ID\tName\tPing\tIP");
 
-    int i = 0;
-    while ((unsigned short)i < 1000) {
-        if (pPlayerPool->m_bPlayerSlotState[(unsigned short)i] == 1) {
+    for (unsigned short i = 0; i < 1000; i++) {
+        if (pPlayerPool->m_bPlayerSlotState[i] == 1) {
             PlayerID player_id;
-            pRak->GetPlayerIDFromIndex(&player_id, (unsigned short)i);
+            pRak->GetPlayerIDFromIndex(&player_id, i);
             PlayerID player_id_copy = player_id;
             char *szIp = inet_ntoa(*(struct in_addr *)&player_id_copy);
             int iPing = pRak->GetLastPing(player_id_copy);
-            logprintf("%d\t%s\t%d\t%s", (unsigned short)i,
-                      pPlayerPool->m_szPlayerName[(unsigned short)i],
+            logprintf("%d\t%s\t%d\t%s", i,
+                      pPlayerPool->m_szPlayerName[i],
                       iPing, szIp);
         }
-        i++;
     }
 }
 

@@ -531,16 +531,17 @@ struct CUnk00466080 {
 
 void CUnk00466080::Wrap()
 {
-    int i = 0;
+    unsigned short i = 0;
     int max;
     g_i004F6348 = 0;
     memset(g_arr004F6350, 0, sizeof(g_arr004F6350));
     max = m_30d50;
     m_30d54 = 0;
-    for (; (unsigned short)i <= max; i++) {
-        if (Get((unsigned short)i)) {
+    if (max >= 0) {
+    do {
+        if (Get(i)) {
             CId19 id;
-            g_p004FC438->m_40->GetId(&id, (unsigned short)i);
+            g_p004FC438->m_40->GetId(&id, i);
             int addr = (int)id.m_0;
             int n = g_i004F6348;
             int j = 0;
@@ -555,6 +556,7 @@ void CUnk00466080::Wrap()
             m_30d54++;
         }
     next: ;
+    } while (++i <= max);
     }
 }
 
@@ -623,13 +625,12 @@ CUnk00468230::CUnk00468230(char *name)
 {
     char buf[0x190];
     memset(m_8, 0, 0x720b);
-    int *q = m_7213;
-    q[0] = 0;
-    q[1] = 0;
-    q[2] = 0;
-    q[3] = 0;
-    q[4] = 0;
-    q[5] = 0;
+    m_7213[0] = 0;
+    m_7213[1] = 0;
+    m_7213[2] = 0;
+    m_7213[3] = 0;
+    m_7213[4] = 0;
+    m_7213[5] = 0;
     memset(m_722b, 0, 0x100);
     if (name) {
         m_732c = 1;
@@ -936,7 +937,8 @@ struct CObj004910C0 {
 #pragma optimize("y", off)
 CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
-    return new CObj004910C0(a, b, c, d, e);
+    CObj004910C0 *o = new CObj004910C0(a, b, c, d, e);
+    return o;
 }
 #pragma optimize("", on)
 
@@ -961,7 +963,11 @@ char **CUnk0049AE60::Wrap(char **out, char *first, char *last)
     int off = first ? first - p : 0;
     int count = last ? last - first : 0;
     Method00469A00(off, count);
-    *out = MyPtr() + off;
+    if (m_18 < 16) {
+        *out = (char *)&m_4 + off;
+        return out;
+    }
+    *out = m_4 + off;
     return out;
 }
 
@@ -1090,14 +1096,15 @@ extern char g_sz004BB9B4[];
 CUnk0049B060::CUnk0049B060(int a, int b)
     : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe))
 {
-    m_2c = b;
     m_28 = a;
+    m_2c = b;
 }
 
 // 0x0046a0c0 (throw exception; orig calls 0x0046a000 directly)
 void Func0046A0C0()
 {
-    throw CUnk0046A000(CStrExc19(g_sz004BB9B4, 0x12));
+    CStrExc19 s(g_sz004BB9B4, 0x12);
+    throw CUnk0046A000(s);
 }
 
 // 0x0046a000 / 0x0049b000 (exception ctor from string)

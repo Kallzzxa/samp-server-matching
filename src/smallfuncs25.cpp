@@ -293,8 +293,8 @@ float CUnk0049DCC0::Method0049D8D0()
 
 int CUnk0049DCC0::Wrap(float t)
 {
-    int retval = 0;
     unsigned char flag = m_96;
+    int retval = 0;
     if (flag & 1) {
         t *= m_98;
         float d = Method0049D8D0();
@@ -327,15 +327,14 @@ extern __declspec(dllimport) void __stdcall Import004B2264(
 void Func0049E3A0(const char *s)
 {
     if (g_0051C1A0) {
-        const char *str = s;
-        char *buf = Helper0049F654(strlen(str) + g_0051C1A8 + 2);
+        char *buf = Helper0049F654(strlen(s) + g_0051C1A8 + 2);
         char *p;
         memcpy(buf, g_0051C1A4, g_0051C1A8);
         p = buf + g_0051C1A8;
-        *(unsigned short *)p = (unsigned short)strlen(str);
+        *(unsigned short *)p = (unsigned short)strlen(s);
         p += 2;
-        memcpy(p, str, strlen(str));
-        Import004B2264(g_004EBDF4, buf, (p - buf) + strlen(str), 0,
+        memcpy(p, s, strlen(s));
+        Import004B2264(g_004EBDF4, buf, (p - buf) + strlen(s), 0,
                        g_0051C190, 0x10);
         Helper0049F666(buf);
     }

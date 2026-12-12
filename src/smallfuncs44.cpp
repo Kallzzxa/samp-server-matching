@@ -30,8 +30,8 @@ extern void *memmove(void *dst, const void *src, unsigned int size);
 struct CId44A {
     unsigned int m_0;
     unsigned short m_4;
-    int Equal44A(CId44A *other);       // 0x44eec0
-    int NotEqual44A(CId44A *other);    // 0x44eef0
+    bool Equal44A(CId44A *other);      // 0x44eec0
+    bool NotEqual44A(CId44A *other);   // 0x44eef0
     char *ToString44A(char flag);      // 0x44ef80
 };
 #pragma pack(pop)
@@ -314,7 +314,7 @@ void Func00497750(CRpc44A *arg)
     if (player->m_2fea < 0 || player->m_2fea > 0x13f) {
         return;
     }
-    if (!pool->m_2de6c[id] && !player->m_2cf5) {
+    if (!pool->m_2de6c[(unsigned short)id] && !player->m_2cf5) {
         if (sender.NotEqual44A(&g_004EBDD444A)) {
             CRak44A *rak = g_004FC43844A->m_40;
             rak->V60(Import004B225844A(*(CInAddr44A *)&sender.m_0), 600000);
@@ -512,7 +512,7 @@ void Func00498340(CRpc44A *arg)
     if (!player) {
         return;
     }
-    if (g_004FC43844A->m_4->Method0046B200(id, buf)) {
+    if (g_004FC43844A->m_4->Method0046B200((unsigned short)id, buf)) {
         if (gamemode) {
             gamemode->Method0046DE60(id, buf);
         } else {
@@ -524,8 +524,8 @@ void Func00498340(CRpc44A *arg)
 // ---- 0x00498780 (RPC: request class / spawn flag) ----
 void Func00498780(CRpc44A *arg)
 {
+    int target = g_0051C18C44A->V57(arg->m_8);
     CId44A sender = arg->m_8;
-    int target = g_0051C18C44A->V57(sender);
     if (g_004FC43844A->m_5e != 1) {
         return;
     }
@@ -573,8 +573,7 @@ void Func00498EA0(CRpc44A *arg)
         return;
     }
     CId44A sender = arg->m_8;
-    char buf[256];
-    memset(buf, 0, sizeof(buf));
+    char buf[256] = {0};
     CBit44A bs(arg->m_0, (arg->m_4 >> 3) + 1, 0);
     int len = 0;
     if (g_004FC43844A->m_5e != 1) {
@@ -615,6 +614,8 @@ void Func00498EA0(CRpc44A *arg)
 }
 
 // ---- 0x00499090 (RPC: player list / ping request) ----
+inline int U16_44(unsigned short v) { return v; }
+
 void Func00499090(CRpc44A *arg)
 {
     CId44A sender = arg->m_8;
@@ -637,23 +638,22 @@ void Func00499090(CRpc44A *arg)
     }
     pool->m_4274[id] = tick;
     int highest = pool->m_30d50;
-    int i = 0;
+    unsigned short i = 0;
     if (highest >= 0) {
         do {
-            if ((unsigned short)i < 1000 &&
-                pool->m_24de4[(unsigned short)i]) {
+            if (i < 1000 && pool->m_24de4[i]) {
                 x = i;
                 bs.Write((char *)&x, 16, 1);
-                x = pool->m_1394[(unsigned short)i];
+                x = pool->m_1394[i];
                 bs.Write((char *)&x, 32, 1);
                 CId44A pid;
                 x = g_0051C18C44A->V19(
-                    *g_0051C18C44A->V58(&pid, (unsigned short)i));
+                    *g_0051C18C44A->V58(&pid, i));
                 bs.Write((char *)&x, 32, 1);
             }
         } while (++i <= highest);
     }
-    x = pool->m_30d54;
+    x = U16_44(pool->m_30d54);
     bs.Write((char *)&x, 16, 1);
     g_0051C18C44A->V32(g_sz004C00C444A, &bs, 1, 8, 0, sender, 0, 0);
 }
@@ -1104,6 +1104,7 @@ void Func00499D50(CPacket44B *packet)
     }
     CBit44B bs(data, length / 8 + 1, 0);
     CPlayerPool44B *pool = g_004FC43844B->m_8;
+    int pid = playerid;
     if (pool && playerid < 1000 && pool->m_24de4[playerid] &&
         pool->Method00466120(playerid)) {
         unsigned short dialogid;
@@ -1123,12 +1124,12 @@ void Func00499D50(CPacket44B *packet)
         if (player && player->m_2d45 == dialogid) {
             if (g_004FC43844B->m_4) {
                 g_004FC43844B->m_4->Method0046C2A0(
-                    playerid, dialogid, response,
+                    pid, dialogid, response,
                     listitem, inputtext);
             }
             if (g_004FC43844B->m_0) {
                 g_004FC43844B->m_0->Method0046EE60(
-                    playerid, dialogid, response,
+                    pid, dialogid, response,
                     listitem, inputtext);
             }
         }
@@ -1494,41 +1495,40 @@ void CUnk0049DFC044C::Wrap0049DD70(int idx, CBit44C *bs)
 {
     int x;
     CByte44C b;
-    CEntry44C *e = &m_c5[idx];
-    if (e->m_0 == 1) {
-        b.m_0 = e->m_0;
+    if (m_c5[idx].m_0 == 1) {
+        b.m_0 = m_c5[idx].m_0;
         bs->Write44C((char *)&b, 8, 1);
-        b.m_0 = e->m_1;
+        b.m_0 = m_c5[idx].m_1;
         bs->Write44C((char *)&b, 8, 1);
-        x = e->m_2;
+        x = m_c5[idx].m_2;
         bs->Write44C((char *)&x, 16, 1);
-        b.m_0 = (unsigned char)strlen(e->m_8);
+        b.m_0 = (unsigned char)strlen(m_c5[idx].m_8);
         bs->Write44C((char *)&b, 8, 1);
-        bs->Write244C(e->m_8, b.m_0);
-        b.m_0 = (unsigned char)strlen(e->m_49);
+        bs->Write244C(m_c5[idx].m_8, b.m_0);
+        b.m_0 = (unsigned char)strlen(m_c5[idx].m_49);
         bs->Write44C((char *)&b, 8, 1);
-        bs->Write244C(e->m_49, b.m_0);
-        x = e->m_4;
+        bs->Write244C(m_c5[idx].m_49, b.m_0);
+        x = m_c5[idx].m_4;
         bs->Write44C((char *)&x, 32, 1);
-    } else if (e->m_0 == 2) {
-        b.m_0 = e->m_0;
+    } else if (m_c5[idx].m_0 == 2) {
+        b.m_0 = m_c5[idx].m_0;
         bs->Write44C((char *)&b, 8, 1);
-        b.m_0 = e->m_1;
+        b.m_0 = m_c5[idx].m_1;
         bs->Write44C((char *)&b, 8, 1);
-        b.m_0 = e->m_8a;
+        b.m_0 = m_c5[idx].m_8a;
         bs->Write44C((char *)&b, 8, 1);
-        b.m_0 = (unsigned char)strlen(e->m_8b);
+        b.m_0 = (unsigned char)strlen(m_c5[idx].m_8b);
         bs->Write44C((char *)&b, 8, 1);
-        bs->Write244C(e->m_8b, b.m_0);
-        b.m_0 = e->m_cc;
+        bs->Write244C(m_c5[idx].m_8b, b.m_0);
+        b.m_0 = m_c5[idx].m_cc;
         bs->Write44C((char *)&b, 8, 1);
-        b.m_0 = e->m_cd;
+        b.m_0 = m_c5[idx].m_cd;
         bs->Write44C((char *)&b, 8, 1);
-        x = e->m_ce;
+        x = m_c5[idx].m_ce;
         bs->Write44C((char *)&x, 32, 1);
-        x = e->m_d2;
+        x = m_c5[idx].m_d2;
         bs->Write44C((char *)&x, 32, 1);
-        b.m_0 = e->m_d6;
+        b.m_0 = m_c5[idx].m_d6;
         bs->Write44C((char *)&b, 8, 1);
         Helper00462DD044C(m_e35[idx], strlen(m_e35[idx]) + 1, bs, 0)
             ->Method0046322044C();
@@ -1540,9 +1540,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
     CBit44C bs;
     int x;
     CByte44C b;
-    unsigned short w;
-    w = m_0;
-    x = w;
+    x = U16_44(m_0);
     bs.Write44C((char *)&x, 16, 1);
     x = m_2;
     bs.Write44C((char *)&x, 32, 1);
@@ -1562,11 +1560,9 @@ void CUnk0049DFC044C::Wrap(int playerid)
     bs.Write44C((char *)&x, 32, 1);
     b.m_0 = m_97;
     bs.Write44C((char *)&b, 8, 1);
-    w = m_a4;
-    x = w;
+    x = U16_44(m_a4);
     bs.Write44C((char *)&x, 16, 1);
-    w = m_a6;
-    x = w;
+    x = U16_44(m_a6);
     bs.Write44C((char *)&x, 16, 1);
     if (m_a4 != 0xffff || m_a6 != 0xffff) {
         x = m_a8;

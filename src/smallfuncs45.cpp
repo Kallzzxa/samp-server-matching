@@ -168,7 +168,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                        CPlugins45 *plugins)
 {
     int sent = 0;
-    __int64 ackBits = 0;
+    int ackBits = 0;
     int maxBits;
     unsigned char needWrite0;
     CPacket45 *packet;
@@ -333,7 +333,7 @@ static __int64 Helper00411BA0_45(CDate45 *p);    // localtimeOffset (eax=p)
 static void Helper00407AA0_45(CDate45 *p);       // clearYMD_HMS_TZ (eax=p)
 static void Helper00407A90_45(CDate45 *p);       // computeYMD_HMS (esi=p)
 extern void Helper004078C0_45(CDate45 *p);       // computeYMD (stack p)
-static int Helper004085D0_45(const char *z, double *r); // getValue
+static int Helper004085D0_45(const char *z, ...); // getValue (z=EAX, &r stack)
 static int Helper00407580_45(const char *z, CDate45 *p); // parseHhMmSs
 extern int __fastcall Helper00408380_45(const char *z);  // sqlite3Strlen30
 
@@ -805,25 +805,75 @@ void Func004402E0(CParse45 *pParse, CTable45 *pTab, int baseCur,
 }
 
 // Anchor: keep the static register-arg function emitted.
-int Anchor45(void *p, int i)
+int Anchor45(const char *z, CDate45 *p, int i)
 {
-    return Func00411CD0((const char *)p, (CDate45 *)p) + i;
+    int rc = Func00411CD0(z, p);
+    return rc + i + p->m_8;
 }
 
 // Declaration-only static callees need bodies for modern MSVC
 // (C2129); noinline dummy bodies are not units and never
 // inlined into callers.
-static __declspec(noinline) void Helper004076B0_45(CDate45 *p) {}
+// Shaped dummies for parseModifier's static callees: orig arg
+// registers are computeJD/computeYMD_HMS p=ESI, clearYMD_HMS_TZ
+// and localtimeOffset p=EAX, getValue z=EAX with &r on stack,
+// parseHhMmSs z=EAX p=EDI. Bodies mimic the real parameter use
+// (live across calls) so VC7.1 picks those conventions.
+static __declspec(noinline) void Helper004076B0_45(CDate45 *p)
+{
+    if (p->m_2a)
+        return;
+    Helper004078C0_45(p);
+    p->m_0 = (__int64)p->m_8 * 86400000 + p->m_14 * 3600000 +
+             p->m_18 * 60000 + (__int64)(p->m_20 * 1000.0);
+    p->m_2a = 1;
+}
 static __declspec(noinline) __int64 Helper00411BA0_45(CDate45 *p)
-{ return 0; }
-static __declspec(noinline) void Helper00407AA0_45(CDate45 *p) {}
-static __declspec(noinline) void Helper00407A90_45(CDate45 *p) {}
+{
+    CDate45 x = *p;
+    Helper00407A90_45(&x);
+    Helper004076B0_45(&x);
+    return x.m_0 - p->m_0;
+}
+static __declspec(noinline) void Helper00407AA0_45(CDate45 *p)
+{
+    p->m_28 = 0;
+    p->m_29 = 0;
+    p->m_2b = 0;
+}
+static __declspec(noinline) void Helper00407A90_45(CDate45 *p)
+{
+    Helper004078C0_45(p);
+    p->m_14 = (int)(p->m_0 / 3600000) % 24;
+    p->m_18 = (int)(p->m_0 / 60000) % 60;
+    p->m_29 = 1;
+}
 static __declspec(noinline) int Helper004085D0_45(const char *z,
-                                                  double *r)
-{ return 0; }
+                                                  ...)
+{
+    double *r = (double *)((char *)&z + 4);
+    int n = 0;
+    while (g_CtypeMap45[(unsigned char)z[n]] & 4)
+        n++;
+    if (n)
+        *r = Helper00411BA0_45((CDate45 *)z) * 1.0;
+    return n;
+}
 static __declspec(noinline) int Helper00407580_45(const char *z,
                                                   CDate45 *p)
-{ return 0; }
+{
+    int h = 0, m = 0;
+    if (Helper004085D0_45(z, &h) == 0)
+        return 1;
+    Helper004076B0_45(p);
+    p->m_14 = h;
+    p->m_18 = m;
+    p->m_20 = 0.0;
+    p->m_29 = 1;
+    p->m_2a = 0;
+    p->m_2b = (char)(z[0] == '-');
+    return 0;
+}
 static __declspec(noinline) void *Helper0041C720_45(CParse45 *p)
 { return 0; }
 static __declspec(noinline) int Helper00414DD0_45(void *v, int op,

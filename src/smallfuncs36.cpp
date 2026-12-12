@@ -97,10 +97,12 @@ extern void Helper004A1768();                   // _except_handler3
 
 int Func004A17F2()
 {
+    int retval = 0;
     CExcReg36 *p = g_pExcChain36;
-    return (p->m_4 == (void *)&Helper004A1768 && p->m_c[3] == p->m_8)
-               ? 1
-               : 0;
+    if (p->m_4 == (void *)&Helper004A1768 && p->m_c[3] == p->m_8) {
+        retval = 1;
+    }
+    return retval;
 }
 
 // ---- 0x004a1815 (__NLG_Notify1) ----
@@ -120,10 +122,15 @@ void __stdcall Func004A184A(void *ptr, unsigned int size, int count,
 {
     volatile int _reserved[6];
     __try {
-        while (--count >= 0) {
-            ptr = (char *)ptr - size;
-            dtor(ptr);
+    loop:
+        if (--count < 0) {
+            goto done;
         }
+        ptr = (char *)ptr - size;
+        dtor(ptr);
+        goto loop;
+    done:
+        ;
     } __finally {
     }
 }
@@ -599,11 +606,11 @@ struct CExcept36 {
 void Func004A96E9(CExcept36 *pExcept, int flag)
 {
     (void)flag;
-    if (pExcept && pExcept->m_1c->m_4) {
-        __try {
+    __try {
+        if (pExcept && pExcept->m_1c->m_4) {
             Helper004A139D(pExcept->m_18, pExcept->m_1c->m_4);
-        } __finally {
         }
+    } __finally {
     }
 }
 
@@ -679,9 +686,7 @@ extern __declspec(dllimport) void *__stdcall Import004B20AC(
 
 extern "C" int __crtInitCritSecAndSpinCount(void *p, int spin)
 {
-    volatile int reserved[2];
     void *module;
-    int r;
     if (!g_0051C5BC) {
         if (g_0051C1F0 != 1) {
             module = Import004B21C8(g_004C0A2C);
@@ -697,10 +702,9 @@ extern "C" int __crtInitCritSecAndSpinCount(void *p, int spin)
     }
 call:
     __try {
-        r = g_0051C5BC(p, spin);
+        return g_0051C5BC(p, spin);
     } __finally {
     }
-    return r;
 }
 
 #pragma optimize("t", on)

@@ -149,10 +149,10 @@ extern float g_004BE954_A41;
 // ---- 0x004798d0 (PAWN native: two strings + int + 4 bools + int) ----
 int Func004798D0(void *amx, int *params)
 {
-    char *str1;
-    int cell;
-    int len;
     CPool28A41 *pool = g_004FC438_A41->m_28;
+    int len;
+    int cell;
+    char *str1;
     char *str2;
     if (!pool)
         return 0;
@@ -196,11 +196,11 @@ int Func004798D0(void *amx, int *params)
 // ---- 0x0047a230 (PAWN native: 4 dword/float values to player) ----
 int Func0047A230(void *amx, int *params)
 {
-    CBitA41 bs;
     float x;
     int y;
     int z;
     int w;
+    CBitA41 bs;
     if ((unsigned short)params[1] < 1000 &&
         g_004FC438_A41->m_8->m_25d84[(unsigned short)params[1]]) {
         x = *(float *)&params[2];
@@ -248,22 +248,21 @@ int Func0047A490(void *amx, int *params)
     if (Helper00468EE0(str))
         return -1;
     unsigned short id = (unsigned short)params[1];
-    unsigned char slen = (unsigned char)strlen(str);
-    if (slen > 0x18)
+    int slen = strlen(str);
+    if ((unsigned char)slen > 0x18)
         return -1;
     Helper004A1970(oldname, g_004FC438_A41->m_8->GetName(id), 0x18);
-    unsigned char success = 0;
-    if (slen) {
-        success = 1;
-        if (!g_004FC438_A41->m_8->Method00465DE0(str))
-            success = 0;
-    }
+    unsigned char success =
+        ((unsigned char)slen &&
+         !g_004FC438_A41->m_8->Method00465DE0(str))
+            ? 1
+            : 0;
     CBitA41 bs;
     x = U16_A41(id);
     bs.Write((char *)&x, 16, 1);
-    b.m_0 = slen;
+    b.m_0 = (unsigned char)slen;
     bs.Write((char *)&b, 8, 1);
-    bs.Write2(str, slen);
+    bs.Write2(str, (unsigned char)slen);
     bs.Write((char *)&success, 8, 1);
     if (success) {
         g_004FC438_A41->m_8->Method0046FDC0(id, str);
@@ -298,13 +297,13 @@ int Func0047B370(void *amx, int *params)
     } else {
         str = g_004FC400_A41;
     }
-    unsigned char slen = (unsigned char)strlen(str);
+    int slen = strlen(str);
     CBitA41 bs;
     params = (int *)U16_A41((unsigned short)p[2]);
     bs.Write((char *)&params, 16, 1);
-    ((unsigned char *)&params)[3] = slen;
+    ((unsigned char *)&params)[3] = (unsigned char)slen;
     bs.Write((char *)&params + 3, 8, 1);
-    bs.Write2(str, slen);
+    bs.Write2(str, (unsigned char)slen);
     ((CNetA41u *)g_004FC438_A41)
         ->Send00493C10(g_sz004BE8E0_A41, &bs, (unsigned short)p[1], 3);
     return 1;
@@ -332,13 +331,13 @@ int Func0047B4F0(void *amx, int *params)
     } else {
         str = g_004FC400_A41;
     }
-    unsigned char slen = (unsigned char)strlen(str);
+    int slen = strlen(str);
     CBitA41 bs;
     params = (int *)U16_A41((unsigned short)p[1]);
     bs.Write((char *)&params, 16, 1);
-    ((unsigned char *)&params)[3] = slen;
+    ((unsigned char *)&params)[3] = (unsigned char)slen;
     bs.Write((char *)&params + 3, 8, 1);
-    bs.Write2(str, slen);
+    bs.Write2(str, (unsigned char)slen);
     ((CNetA41u *)g_004FC438_A41)
         ->SendAll00493960(g_sz004BE8E0_A41, &bs, 0xffff, 3);
     return 1;
@@ -350,9 +349,9 @@ int Func0047B4F0(void *amx, int *params)
 int Func0047B810(void *amx, int *params)
 {
     int *p = params;
-    int time = p[2];
-    int style = p[3];
     int len;
+    int time;
+    int style;
     Helper00403100(amx, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
     char *str;
@@ -365,6 +364,8 @@ int Func0047B810(void *amx, int *params)
     } else {
         str = 0;
     }
+    time = p[2];
+    style = p[3];
     if (!str)
         str = g_004FC400_A41;
     int slen = strlen(str);
@@ -390,10 +391,11 @@ int Func0047B970(void *amx, int *params)
     int style;
     int cell;
     int len;
-    if (!g_004FC438_A41->m_8)
+    CPlayerPoolA41 *pool = g_004FC438_A41->m_8;
+    if (!pool)
         return 0;
     if ((unsigned short)params[1] >= 1000 ||
-        !g_004FC438_A41->m_8->m_24de4[(unsigned short)params[1]])
+        !pool->m_24de4[(unsigned short)params[1]])
         return 0;
     Helper00403100(amx, params[2], &cell);
     Helper004031D0(cell, &len);
@@ -1111,30 +1113,30 @@ struct CUnk004815A0 {
 void CUnk004815A0::Wrap()
 {
     for (int i = 0; i < 200; i++) {
-        CElemB41 *elem = m_pp[i];
-        if (elem && elem->m_4 == 3 && !elem->m_48 && elem->m_49) {
+        if (m_pp[i] && m_pp[i]->m_4 == 3 && !m_pp[i]->m_48 &&
+            m_pp[i]->m_49) {
             int addr;
             int phys;
             int idx;
             int retval = 0;
             char empty = 0;
-            if (Helper00401710(elem->m_49, elem->m_4d, &idx) == 0) {
-                if (elem->m_0->m_4) {
-                    Helper00403610(elem->m_49, &addr, &phys, &empty, 0, 0);
-                    Helper00401C50(elem->m_49, elem->m_0->m_4);
+            if (Helper00401710(m_pp[i]->m_49, m_pp[i]->m_4d, &idx) == 0) {
+                if (m_pp[i]->m_0->m_4) {
+                    Helper00403610(m_pp[i]->m_49, &addr, &phys, &empty, 0, 0);
+                    Helper00401C50(m_pp[i]->m_49, m_pp[i]->m_0->m_4);
                 } else {
-                    Helper00403610(elem->m_49, &addr, &phys,
-                                   elem->m_0->m_7217, 0, 0);
-                    Helper00401C50(elem->m_49, elem->m_0->m_7223);
+                    Helper00403610(m_pp[i]->m_49, &addr, &phys,
+                                   m_pp[i]->m_0->m_7217, 0, 0);
+                    Helper00401C50(m_pp[i]->m_49, m_pp[i]->m_0->m_7223);
                 }
-                Helper00401C50(elem->m_49, elem->m_8);
-                Helper00401C90(elem->m_49, &retval, idx);
-                Helper004031B0(elem->m_49, addr);
+                Helper00401C50(m_pp[i]->m_49, m_pp[i]->m_8);
+                Helper00401C90(m_pp[i]->m_49, &retval, idx);
+                Helper004031B0(m_pp[i]->m_49, addr);
             }
         }
-        if (elem) {
-            elem->~CElemB41();
-            Helper004A1368(elem);
+        if (m_pp[i]) {
+            m_pp[i]->~CElemB41();
+            Helper004A1368(m_pp[i]);
         }
         m_pp[i] = 0;
     }
@@ -1153,8 +1155,9 @@ int CUnk004816D0::Wrap(float a, float b, const char *str1,
                        void *amx, const char *cbname)
 {
     int i;
-    for (i = 0; i < 200; i++) {
-        if (!m_pp[i])
+    CElemB41 **pp = m_pp;
+    for (i = 0; i < 200; i++, pp++) {
+        if (!*pp)
             break;
     }
     if (i == 200)
@@ -1278,7 +1281,7 @@ int Func00481C60(void *amx, int *params)
     if (count > 0) {
         char **arr = e->m_8;
         char **p = arr;
-        for (;;) {
+        for (; i < count; i++, p++) {
             if (!strcmp(str, *p)) {
                 if (i >= 0 && i < count) {
                     char *value = arr[(e->m_10 + 1) * count + i];
@@ -1290,11 +1293,6 @@ int Func00481C60(void *amx, int *params)
                     }
                     return 1;
                 }
-                break;
-            }
-            i++;
-            p++;
-            if (i >= count) {
                 break;
             }
         }
@@ -1332,7 +1330,7 @@ int Func00481DF0(void *amx, int *params)
     if (count > 0) {
         char **arr = e->m_8;
         char **p = arr;
-        for (;;) {
+        for (; i < count; i++, p++) {
             if (!strcmp(str, *p)) {
                 if (i >= 0 && i < count) {
                     char *value = arr[(e->m_10 + 1) * count + i];
@@ -1341,11 +1339,6 @@ int Func00481DF0(void *amx, int *params)
                     }
                 }
                 return 0;
-            }
-            i++;
-            p++;
-            if (i >= count) {
-                break;
             }
         }
     }
@@ -1382,7 +1375,7 @@ int Func00481F40(void *amx, int *params)
     if (count > 0) {
         char **arr = e->m_8;
         char **p = arr;
-        for (;;) {
+        for (; i < count; i++, p++) {
             if (!strcmp(str, *p)) {
                 if (i >= 0 && i < count) {
                     char *value = arr[(e->m_10 + 1) * count + i];
@@ -1391,11 +1384,6 @@ int Func00481F40(void *amx, int *params)
                     }
                 }
                 return *(int *)&f;
-            }
-            i++;
-            p++;
-            if (i >= count) {
-                break;
             }
         }
     }
@@ -1420,36 +1408,35 @@ int Func00482190(void *amx, int *params)
     if (str == g_sz004B6404_C41 || str[0] == '\\' || str[0] == '/') {
         return 0;
     }
-    for (int i = 1; str[i]; i++) {
-        if (str[i - 1] == '.' && str[i] == '.') {
+    for (char *p = str + 1; *p; p++) {
+        if (p[-1] == '.' && *p == '.') {
             return 0;
         }
     }
-    for (int i = 0; str[i]; i++) {
-        if (str[i] == ':') {
+    for (char *p = str; *p; p++) {
+        if (*p == ':') {
             return 0;
         }
     }
     char buf[256];
-    int idx;
-    int retval = 0;
     Helper0049F710(buf, g_sz004BED0C_C41, str);
     if (!Helper0043A910(buf, &db)) {
-        idx = g_004FC40C_C41.Method00482100(db);
+        int idx = g_004FC40C_C41.Method00482100(db);
         if (idx >= 0)
-            retval = idx + 1;
+            return idx + 1;
     } else {
         if (g_004FC464_C41) {
             Helper00491FA0(g_sz004BECE4_C41, buf);
         }
         Helper004334E0(db);
     }
-    return retval;
+    return 0;
 }
 
 // ---- 0x00482330 (db_query) ----
 int Func00482330(void *amx, int *params)
 {
+    char buf[1025];
     int id = params[1];
     void *db;
     if ((unsigned int)(id - 1) >= g_004FC40C_C41.m_count ||
@@ -1472,7 +1459,6 @@ int Func00482330(void *amx, int *params)
     CElemC41 *result = (CElemC41 *)Helper004A1F7C(1, 0x14);
     result->m_10 = 0;
     if (g_004FC468_C41) {
-        char buf[1025];
         memset(buf, 0, sizeof(buf));
         Helper004A1970(buf, str, 0x400);
         Helper00491FA0(g_sz004BED74_C41, buf);
@@ -1492,10 +1478,10 @@ int Func00482330(void *amx, int *params)
         return 0;
     }
     int idx = g_004FC404_C41.Method00482100(result);
-    if (idx < 0) {
-        return 0;
+    if (idx >= 0) {
+        return idx + 1;
     }
-    return idx + 1;
+    return 0;
 }
 
 // ---- _Tree shared types (VC7.1 std::map<int, void *>) ----
@@ -1664,9 +1650,9 @@ CIterC41 CUnk00482B20::Method(CNodeC41 *node)
     CIterC41 it;
     it.m_0 = node;
     it.Method00482610();
-    CNodeC41 *erased = node;
     CNodeC41 *fixnode;
     CNodeC41 *fixparent;
+    CNodeC41 *erased = node;
     CNodeC41 *pnode = erased;
     if (erased->m_left->m_isnil) {
         fixnode = erased->m_right;
@@ -1817,7 +1803,6 @@ struct CUnk00482FD0 {
 int CUnk00482FD0::Method(char *name, int interval, int repeat, int *params,
                          void *amx)
 {
-    int arr[256];
     ++m_c;
     CTimerC41 *timer = (CTimerC41 *)Helper004A12F1(0x11b);
     Helper004A1970(timer->m_0, name, 0xff);
@@ -1839,6 +1824,7 @@ int CUnk00482FD0::Method(char *name, int interval, int repeat, int *params,
             fmtlen = (int)strlen(format);
         }
     }
+    int arr[256];
     int count = 0;
     if (fmtlen) {
         int *out = arr;
@@ -2128,29 +2114,27 @@ void CUnk00483320::Wrap(int elapsed)
     if (it.m_0 == m_4)
         return;
     do {
-        CObjD41 *obj = it.m_0->m_10;
-        obj->m_103 -= elapsed;
-        if (obj->m_103 <= 0) {
+        it.m_0->m_10->m_103 -= elapsed;
+        if (it.m_0->m_10->m_103 <= 0) {
             it.Inc();
             CNodeD41 *saved = it.m_0;
             it.Dec();
-            CObjD41 *o = it.m_0->m_10;
-            if (o->m_10b == 0 && g_004FC438_D41->m_0 && o->m_10f) {
-                void *p = o->m_10f;
+            if (it.m_0->m_10->m_10b == 0 && g_004FC438_D41->m_0 &&
+                it.m_0->m_10->m_10f) {
+                void *p = it.m_0->m_10->m_10f;
                 int out;
-                if (Helper00401710(p, o, &out) == 0) {
-                    int n = o->m_113;
+                if (Helper00401710(p, it.m_0->m_10, &out) == 0) {
+                    int n = it.m_0->m_10->m_113;
                     for (int i = 0; i < n; i++)
-                        Helper00401C50(p, o->m_117[i]);
+                        Helper00401C50(p, it.m_0->m_10->m_117[i]);
                     int local;
                     Helper00401C90(p, &local, out);
                 }
             }
-            o = it.m_0->m_10;
-            if (o->m_107)
-                o->m_103 = o->m_ff;
+            if (it.m_0->m_10->m_107)
+                it.m_0->m_10->m_103 = it.m_0->m_10->m_ff;
             else {
-                Method482540(o);
+                Method482540(it.m_0->m_10);
                 Method4832C0(it.m_0->m_c);
             }
             it.m_0 = saved;
@@ -2195,10 +2179,11 @@ struct CUnk004838C0 : CPlayerD41 {
 void CUnk004838C0::Wrap(CPktD41 *pkt)
 {
     if (g_004FC438_D41->m_c) {
-        bool ok = (m_2f95 == 2);
-        memcpy((char *)this + 0x117, pkt, 0x36);
-        if (!ok)
+        if (m_2f95 != 2) {
+            memcpy((char *)this + 0x117, pkt, 0x36);
             return;
+        }
+        memcpy((char *)this + 0x117, pkt, 0x36);
         if (pkt->m_0 != m_60)
             return;
         if (pkt->m_0 >= 2000)
@@ -2238,8 +2223,8 @@ int CUnk00483F20::Wrap(int a, const char *name)
         return 0;
     char buf[0x100];
     memset(buf, 0, 0x100);
-    int i = 0;
-    const char *p = name;
+    unsigned int i = 0;
+    char *p = (char *)name;
     char c = *p;
     if (c) {
         do {
@@ -2484,12 +2469,12 @@ void CUnk00484C20::Wrap()
                 if (other->m_2f95 != 0 && other->m_2f95 != 9 &&
                     pool->m_pp[i] == player && !far) {
                     bs.Write1();
-                    v.m_0 = (short)other->m_2cfd;
+                    v.m_0 = (int)other->m_2cfd;
                     bs.Write((char *)&v, 16, 1);
-                    v.m_0 = (short)other->m_2d01;
+                    v.m_0 = (int)other->m_2d01;
                     bs.Write((char *)&v, 16, 1);
                     CValD41 v2;
-                    v2.m_0 = (short)other->m_2d05;
+                    v2.m_0 = (int)other->m_2d05;
                     bs.Write((char *)&v2, 16, 1);
                 } else {
                     bs.Write0();
@@ -2518,11 +2503,16 @@ void CUnk00484EB0::Wrap(char *str, unsigned char a)
     if (g_004FC438_D41->m_6c) {
         CPoolD41 *pool = g_004FC438_D41->m_8;
         float dist = g_004FC438_D41->m_6e;
-        for (unsigned short i = 0; i < 1000; i++) {
-            if (i != m_2d53 && i < 1000 && pool->m_24de4[i] &&
-                pool->Method465D60(m_2d53, i) > dist)
-                g_004FC438_D41->Wrap493C10(g_004BE8E0_D41, &bs, i, 3);
-        }
+        int i = 0;
+        do {
+            if ((unsigned short)i != m_2d53 &&
+                (unsigned short)i < 1000 &&
+                pool->m_24de4[(unsigned short)i] &&
+                pool->Method465D60(m_2d53, (unsigned short)i) > dist)
+                g_004FC438_D41->Wrap493C10(g_004BE8E0_D41, &bs,
+                                           (unsigned short)i, 3);
+            i++;
+        } while ((unsigned short)i != 1000);
         g_004FC438_D41->Wrap493C10(g_004BE8E0_D41, &bs, m_2d53, 3);
     } else {
         g_004FC438_D41->Wrap493960(g_004BE8E0_D41, &bs, 0xffff, 3);
@@ -2538,11 +2528,9 @@ void CUnk00485020::Wrap(unsigned char a, unsigned short b)
 {
     CBitD41 bs;
     Method483630(7);
-    int av = a;
-    int bv = b;
-    g_004FC438_D41->m_4->Method46B080(m_2d53, bv, av);
+    g_004FC438_D41->m_4->Method46B080(m_2d53, b, a);
     if (g_004FC438_D41->m_0)
-        g_004FC438_D41->m_0->Method46DD10(m_2d53, bv, av);
+        g_004FC438_D41->m_0->Method46DD10(m_2d53, b, a);
     CValD41 v;
     v.m_0 = m_2d53;
     bs.Write((char *)&v, 16, 1);
@@ -2550,12 +2538,12 @@ void CUnk00485020::Wrap(unsigned char a, unsigned short b)
     if (g_004FC43C_D41 && g_004FC43C_D41->GetIntVariable(g_004BE8B0_D41)) {
         if (b == 0xffff) {
             Helper00491FA0(g_004BEF3C_D41,
-                           g_004FC438_D41->m_8->GetName(m_2d53), (int)a);
+                           g_004FC438_D41->m_8->GetName(m_2d53), a);
         } else {
             Helper00491FA0(g_004BEF24_D41,
                            g_004FC438_D41->m_8->GetName(b),
                            g_004FC438_D41->m_8->GetName(m_2d53),
-                           g_004FC438_D41->Method494420(a), (int)a);
+                           g_004FC438_D41->Method494420(a), a);
         }
     }
     Method483DA0();

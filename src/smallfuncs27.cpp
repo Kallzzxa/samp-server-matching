@@ -54,6 +54,7 @@ extern void Helper004AFE8F(CLd27 *p, const CLd27 *q);
 extern "C" void __multtenpow12(CLd27 *p, int power, int flag)
 {
     unsigned int cookie = g_004EC7B4;
+    {
     const CLd27 *table = g_004ECD78 - 8;
     if (power != 0) {
     CLd27 tmp;
@@ -78,6 +79,7 @@ extern "C" void __multtenpow12(CLd27 *p, int power, int flag)
                 Helper004AFE8F(p, e);
             }
         }
+    }
     }
     __security_check_cookie(cookie);
 }
@@ -158,7 +160,7 @@ extern "C" char *_mbschr(const unsigned char *s, unsigned int c)
     if (loc->m_8 == 0) {
         return Helper0049F8C0((const char *)s, c);
     }
-    int ch;
+    unsigned short ch;
     while ((ch = *s) != 0) {
         if (loc->m_1c[(unsigned char)ch + 1] & 4) {
             s++;
@@ -185,24 +187,39 @@ struct CUnk004B094A {
     unsigned int m_c;
 };
 
-extern char g_004C5398[];
-extern char g_004C5410[];
+struct CEntry004B094A {
+    unsigned short m_0;
+    char m_2[2];
+    char m_4[2];
+    char m_6[2];
+    char m_8[2];
+};
+
+struct CEntry2_004B094A {
+    char m_0[2];
+    char m_2[2];
+    char m_4[2];
+    char m_6[2];
+};
+
+extern CEntry004B094A g_004C5398[];
+extern CEntry2_004B094A g_004C5410[];
 
 char *Func004B094A(CUnk004B094A *k)
 {
     unsigned short code = k->m_8;
     unsigned int state = k->m_c;
     if (state & 0x100) {
-        for (unsigned int i = 0; i < 120; i += 10) {
-            if (*(unsigned short *)(g_004C5398 + i) == code) {
+        for (int i = 0; i < 12; i++) {
+            if (g_004C5398[i].m_0 == code) {
                 if (state & 3) {
-                    return g_004C5398 + i + 8;
+                    return g_004C5398[i].m_8;
                 } else if (state & 0xc) {
-                    return g_004C5398 + i + 6;
+                    return g_004C5398[i].m_6;
                 } else if (state & 0x10) {
-                    return g_004C5398 + i + 4;
+                    return g_004C5398[i].m_4;
                 } else {
-                    return g_004C5398 + i + 2;
+                    return g_004C5398[i].m_2;
                 }
             }
         }
@@ -211,13 +228,13 @@ char *Func004B094A(CUnk004B094A *k)
         unsigned int idx = k->m_8;
         char *result;
         if (state & 3) {
-            result = g_004C5410 + idx * 8 + 6;
+            result = g_004C5410[idx].m_6;
         } else if (state & 0xc) {
-            result = g_004C5410 + idx * 8 + 4;
+            result = g_004C5410[idx].m_4;
         } else if (state & 0x10) {
-            result = g_004C5410 + idx * 8 + 2;
+            result = g_004C5410[idx].m_2;
         } else {
-            result = g_004C5410 + idx * 8;
+            result = g_004C5410[idx].m_0;
         }
         if (!((result[0] == 0 || result[0] == (char)0xe0) &&
               result[1] != 0)) {

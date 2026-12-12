@@ -431,7 +431,7 @@ void Func00452AA0(unsigned int *out)
 void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 {
     unsigned int tmp[16];
-    memcpy(tmp, a, 64);
+    *(CBig16_24 *)tmp = *(CBig16_24 *)a;
     memset(out, 0, 64);
     BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
 }
@@ -440,7 +440,7 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
 {
     unsigned int tmp[8];
-    memcpy(tmp, a, 32);
+    *(CBig8_24 *)tmp = *(CBig8_24 *)a;
     memset(out, 0, 32);
     BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
 }
@@ -492,8 +492,8 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     unsigned int r[8];
     memset(x, 0, sizeof(x));
     x[4] = 1;
-    memcpy(y, a, 16);
-    memset(y + 4, 0, 16);
+    *(CBig4_24 *)y = *(CBig4_24 *)a;
+    memset(&y[4], 0, 16);
     Helper004528C0(x, y, r);
     *(CBig4_24 *)out = *(CBig4_24 *)r;
 }
@@ -626,17 +626,13 @@ void CUnk0045B500::Wrap()
 {
     if (m_c) {
         unsigned int newcap = 1;
-        for (;;) {
-            if (newcap > Size()) {
-                break;
-            }
+        while (newcap <= Size()) {
             newcap <<= 1;
         }
         CPair0045B500 *buf =
             (CPair0045B500 *)Helper004A12F1(newcap * 8);
         for (unsigned int i = 0; i < Size(); i++) {
-            buf[i].m_0 = m_0[(m_4 + i) % m_c].m_0;
-            buf[i].m_4 = m_0[(m_4 + i) % m_c].m_4;
+            buf[i] = m_0[(m_4 + i) % m_c];
         }
         m_8 = Size();
         m_c = newcap;
@@ -655,8 +651,8 @@ struct CNode0045B670 {
 
 struct CUnk0045B670 {
     int m_0;
-    CNode0045B670 *m_4;
-    CNode0045B670 *m_8;
+    CNode0045B670 *volatile m_4;
+    CNode0045B670 *volatile m_8;
     void Wrap(void **val);
 };
 
@@ -879,14 +875,15 @@ extern __declspec(dllimport) char *__stdcall Import004B2258(int ip);
 // 0x004708e0
 int Func004708E0(void *amx, int *params)
 {
-    unsigned short pid = (unsigned short)params[1];
-    if (pid < 1000 && g_004FC438->m_8->m_24de4[pid]) {
+    if ((unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
         CId24 id;
         g_004FC438->m_40->Method004708E0(&id, params[1]);
-        char *name = g_004FC438->m_8->GetName(pid);
+        char *name = g_004FC438->m_8->GetName(
+            (unsigned short)params[1]);
         g_004FC438->Method004940E0(name, Import004B2258(id.m_0),
                                    g_sz004BE4E0);
-        g_004FC438->Method00494040(pid);
+        g_004FC438->Method00494040((unsigned short)params[1]);
         return 1;
     }
     return 0;
@@ -949,10 +946,10 @@ struct CUnk0048EAD0 {
 int Func0048EAD0(CUnk0048EAD0 *s, unsigned char *out,
                  unsigned int *size)
 {
+    unsigned int dict = s->m_8c;
     if (*size < 5) {
         return 5;
     }
-    unsigned int dict = s->m_8c;
     *size = 5;
     out[0] = (s->m_50 * 5 + s->m_4c) * 9 + s->m_48;
     if (dict >= 0x400000) {

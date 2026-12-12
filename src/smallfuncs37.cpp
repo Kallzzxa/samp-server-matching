@@ -519,6 +519,7 @@ extern char g_004B257437B[];
 static char *Func004053D037B(char *src, char *dst, unsigned int size)
 {
     char *p = src;
+    char set[3];
     char *env = Helper004053A037B(g_004B258837B);
     if (!env)
         env = Helper004053A037B(g_004B258437B);
@@ -554,7 +555,6 @@ static char *Func004053D037B(char *src, char *dst, unsigned int size)
         }
         if (*p == '\\' || *p == '/') {
             if (p[1] == '\\' || p[1] == '/') {
-                char set[3];
                 char *sep;
                 set[0] = '\\';
                 set[1] = '/';
@@ -647,8 +647,7 @@ static int Func00405F6037B(int *src, int *dst, int offset, int length)
             rem = offset & 3;
             v = (int)(~(0xffffffffu >> (rem * 8)) &
                       (unsigned int)*cell);
-            if (rem != 0)
-                v >>= (4 - rem) * 8;
+            v >>= (4 - rem) * 8;
         }
         length += rem;
         i = rem;
@@ -2740,9 +2739,13 @@ void CUnk004519C0::Method(char *name, int timeout)
     CMutex37E *mutex = &m_394;
     mutex->Lock();
     CElem37E **vec = m_3ac.m_0;
-    for (unsigned int i = 0; i < m_3ac.m_4; i++) {
-        if (strcmp(name, vec[i]->m_0) == 0) {
-            vec[i]->m_4 = timeout ? tick + timeout : 0;
+    CElem37E **cur = vec;
+    for (unsigned int i = 0; i < m_3ac.m_4; i++, cur++) {
+        if (strcmp(name, (*cur)->m_0) == 0) {
+            if (timeout)
+                vec[i]->m_4 = tick + timeout;
+            else
+                vec[i]->m_4 = 0;
             mutex->Unlock();
             return;
         }
@@ -2751,7 +2754,10 @@ void CUnk004519C0::Method(char *name, int timeout)
     CElem37E *elem = (CElem37E *)operator new(8);
     char *copy = (char *)operator new(0x10);
     elem->m_0 = copy;
-    elem->m_4 = timeout ? tick + timeout : 0;
+    if (timeout)
+        elem->m_4 = tick + timeout;
+    else
+        elem->m_4 = 0;
     strcpy(copy, name);
     mutex->Lock();
     m_3ac.Push(elem);

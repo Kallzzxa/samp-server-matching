@@ -79,7 +79,7 @@ extern int Helper004AD4AC(unsigned int *m, int bit);
 extern double Helper004AB6D7(int a, int b, double x, double y,
                              double z, int c);
 extern int Helper004AB897(int a, int b);
-extern int Helper004A250B(double x);
+extern unsigned char Helper004A250B(double x);
 extern double Helper004ADF5D(double x);
 extern void Helper004AD79E(double *out, const char *s);
 extern void Helper004AD7DB(int *out, const char *s);
@@ -152,10 +152,11 @@ void Func004AD9B5() { Helper004A33DE(2); }
 // 0x004a8a28 (double exponent-field test)
 int Func004A8A28(double x)
 {
-    if ((((int *)&x)[1] & 0x7ff00000) == 0x7ff00000) {
-        return ((int *)&x)[1];
+    int r = ((int *)&x)[1] & 0x7ff00000;
+    if (r != 0x7ff00000) {
+        return r;
     }
-    return ((int *)&x)[1] & 0x7ff00000;
+    return ((int *)&x)[1];
 }
 #pragma optimize("s", on)
 
@@ -201,9 +202,9 @@ extern "C" int _ms_p5_test_fdiv(void)
     y = 3145727.0;
     z = x - (x / y) * y;
     if (z > 1.0) {
-        return 0;
+        return 1;
     }
-    return 1;
+    return 0;
 }
 #pragma optimize("y", on)
 
@@ -428,15 +429,14 @@ extern "C" int _d_inttype(double x)
         return 0;
     }
     double y = Helper004ADF5D(x);
-    if (x == y) {
-        static const double two = 2.0;
-        y = x / two;
-        if (y == Helper004ADF5D(y)) {
-            return 2;
-        }
+    if (x != y) {
+        return 0;
+    }
+    y = x / 2.0;
+    if (y != Helper004ADF5D(y)) {
         return 1;
     }
-    return 0;
+    return 2;
 }
 #pragma optimize("y", on)
 
@@ -464,12 +464,13 @@ extern "C" CPtd26 *_getptd(void)
 #pragma optimize("y", off)
 extern "C" int _RoundMan(unsigned int *m, int bit)
 {
-    int i = bit / 32;
+    int bitm1 = bit - 1;
+    int i = (bitm1 + 1) / 32;
     int carry = 0;
-    int s = 31 - bit % 32;
+    int s = 31 - (bitm1 + 1) % 32;
     if (m[i] & (1u << s)) {
-        if (!Helper004AD47A(m, bit)) {
-            carry = Helper004AD4AC(m, bit - 1);
+        if (!Helper004AD47A(m, bitm1 + 1)) {
+            carry = Helper004AD4AC(m, bitm1);
         }
     }
     m[i] &= (unsigned int)-1 << s;
@@ -589,16 +590,22 @@ extern "C" int _free_osfhnd(int fd)
 #pragma optimize("y", off)
 extern "C" void _ShrMan(unsigned int *m, int bit)
 {
-    int i;
+    unsigned int carry;
+    int words;
     unsigned int tmp;
-    int words = bit / 32;
-    unsigned int carry = 0;
-    for (i = 0; i < 3; i++) {
-        tmp = m[i] & ~((unsigned int)-1 << bit);
-        m[i] = (m[i] >> bit) | carry;
-        carry = tmp << bit;
+    words = bit / 32;
+    {
+        int r = bit % 32;
+        unsigned int mask = ~((unsigned int)-1 << r);
+        bit = 32 - r;
+        carry = 0;
+        for (int i = 0; i < 3; i++) {
+            tmp = m[i] & mask;
+            m[i] = (m[i] >> r) | carry;
+            carry = tmp << bit;
+        }
     }
-    for (i = 2; i >= 0; i--) {
+    for (int i = 2; i >= 0; i--) {
         if (i >= words) {
             m[i] = m[i - words];
         } else {

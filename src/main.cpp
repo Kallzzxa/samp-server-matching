@@ -145,7 +145,6 @@ DWORD WINAPI ConsoleInputThread(LPVOID lpThreadParameter)
         pConsole->Execute(buf);
         SetEvent(hConsoleExecuteEvent);
     }
-    return 0;
 }
 
 // 0x00492420

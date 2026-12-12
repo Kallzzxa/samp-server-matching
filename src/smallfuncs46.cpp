@@ -49,10 +49,11 @@ struct CBit46 {
     int m_0;                 // bits written / read offset base
     char _pad[0xc - 0x4];
     char *m_c;               // data
-    void Ctor46();                               // 0x0044d8a0
-    CBit46 *Wrap46(char *data, unsigned int bytes,
-                   unsigned char copy);          // 0x0044d930
-    void Free46();                               // 0x0044d9b0
+    char _pad2[0x10c - 0x10];
+    CBit46();                                    // 0x0044d8a0
+    CBit46(char *data, unsigned int bytes,
+           unsigned char copy);                  // 0x0044d930
+    ~CBit46();                                   // 0x0044d9b0
     void Reset46();                              // 0x0044d9d0
     unsigned char ReadBits46(unsigned char *out, int bits,
                              unsigned char align); // 0x0044da70
@@ -79,7 +80,7 @@ struct CUnk00460230 {
     } m_40;
     __int64 m_b8;            // last receive time (timeout check)
     CBit46 m_c0;             // outgoing BitStream
-    char _pad3[0x2d4 - 0xd0];
+    char _pad3[0x2d4 - (0xc0 + 0x10c)];
     unsigned char m_2d4;     // timed out flag
     char _pad4[0x2d8 - 0x2d5];
     int m_2d8;               // ping (ms)
@@ -176,8 +177,8 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     }
 
     unsigned char was = m_480;
-    int now = m_478 < limit ? 1 : 0;
-    m_480 = (unsigned char)now;
+    unsigned char now = m_478 < limit ? 1 : 0;
+    m_480 = now;
     if (now == 1 && was == 0) {
         __int64 t = time + (unsigned int)(m_2d8 * 2000);
         m_458 = 0;
@@ -353,10 +354,8 @@ void Func0049CEA0(CPacket46 *packet)
         return;
 
     CAddr46 addr = packet->m_8;
-    CBit46 bsIn;
-    bsIn.Wrap46(packet->m_0, (packet->m_4 + 7) >> 3, 0);
+    CBit46 bsIn(packet->m_0, (packet->m_4 + 7) >> 3, 0);
     CBit46 bsOut;
-    bsOut.Ctor46();
 
     CPool46 *pool = g_004FC438_46->m_8;
     char name[0x100];
@@ -503,8 +502,7 @@ reject:
     }
 
 done:
-    bsOut.Free46();
-    bsIn.Free46();
+    ;
 }
 
 // =====================================================================
@@ -524,8 +522,7 @@ static void WriteByte46(CBit46 *bs, unsigned char value)
 }
 static void WriteWord46(CBit46 *bs, unsigned short value)
 {
-    int temp = value;
-    bs->WriteBits46((char *)&temp, 16, 1);
+    bs->WriteBits46((char *)&value, 16, 1);
 }
 static void WriteDword46(CBit46 *bs, int value)
 {
@@ -601,11 +598,8 @@ struct CUnk004868A0 {
 void CUnk004868A0::BroadcastSync()
 {
     CBit46 bs;
-    bs.Ctor46();
-    if (m_2cdd != 0) {
-        bs.Free46();
+    if (m_2cdd != 0)
         return;
-    }
 
     if (m_2f95 == 1 && m_2d55 == 1) {
         // Onfoot sync.
@@ -732,7 +726,6 @@ void CUnk004868A0::BroadcastSync()
             &bs, *(unsigned short *)m_c2, m_2d53);
         m_2f91 = 0;
     }
-    bs.Free46();
 }
 
 // =====================================================================
@@ -861,8 +854,7 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
         return 1;
     }
 
-    case 'c':
-    case 'd': {
+    case 'c': {
         if (!g_004FC43C_46->GetBool46("query"))
             return 1;
         if (Helper0049E360_46(ip))
@@ -873,8 +865,7 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
         int players = pool->Count46();
         if (players > 100)
             return 1;
-        char *buf = (char *)Helper004A12F1_46(
-            players * (data[10] == 'c' ? 0x1d : 0x22) + 0xd);
+        char *buf = (char *)Helper004A12F1_46(players * 0x1d + 0xd);
         memcpy(buf, data, 11);
         char *ptr = buf + 11;
         *(unsigned short *)ptr = (unsigned short)players;
@@ -886,8 +877,6 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
                 continue;
             if (!Helper00466020_46((unsigned short)i))
                 continue;
-            if (data[10] == 'd')
-                *ptr++ = (char)i;
             char *name = pool->GetName46((unsigned short)i);
             unsigned char nameLen = (unsigned char)strlen(name);
             *ptr++ = nameLen;
@@ -895,7 +884,45 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
             ptr += nameLen;
             *(int *)ptr = pool->Score46((unsigned short)i);
             ptr += 4;
-            if (data[10] == 'd') {
+        }
+        Helper004B2264_46(sock, buf, ptr - buf, 0,
+                          &g_0051C190_46, 16);
+        Helper004A1368_46(buf);
+        return 1;
+    }
+
+    case 'd': {
+        if (!g_004FC43C_46->GetBool46("query"))
+            return 1;
+        if (Helper0049E360_46(ip))
+            return 1;
+        CPool46b *pool = g_004FC438_46c->m_8;
+        if (!pool)
+            return 1;
+        int players = pool->Count46();
+        if (players > 100)
+            return 1;
+        char *buf = (char *)Helper004A12F1_46(players * 0x22 + 0xd);
+        memcpy(buf, data, 11);
+        char *ptr = buf + 11;
+        *(unsigned short *)ptr = (unsigned short)players;
+        ptr += 2;
+        for (int i = 0; i < 1000; i++) {
+            if (!pool->Get46((unsigned short)i))
+                continue;
+            if (pool->m_2de6c[i] != 0)
+                continue;
+            if (!Helper00466020_46((unsigned short)i))
+                continue;
+            *ptr++ = (char)i;
+            char *name = pool->GetName46((unsigned short)i);
+            unsigned char nameLen = (unsigned char)strlen(name);
+            *ptr++ = nameLen;
+            memcpy(ptr, name, nameLen);
+            ptr += nameLen;
+            *(int *)ptr = pool->Score46((unsigned short)i);
+            ptr += 4;
+            {
                 CAddr46 addr =
                     g_0051C18C_46->GetAddress46((unsigned short)i);
                 *(int *)ptr = g_0051C18C_46->GetPing46(addr);

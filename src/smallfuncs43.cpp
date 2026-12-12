@@ -611,6 +611,10 @@ struct CPool43a {
     int m_30d50;
 };
 
+// Ushort-parameter conversion emits xor reg,reg; mov reg16,[src]
+// (proven idiom, batch 11/12); int x = ushort member emits movzx.
+inline int U16_43a(unsigned short v) { return v; }
+
 // ---- 0x0048f2f0 (set m_b0, broadcast id+value) ----
 #pragma pack(push, 1)
 struct CUnk0048F2F0 {
@@ -629,7 +633,7 @@ void CUnk0048F2F0::Method(int v)
     pool = (CPool43a *)POOL43a();
     if (pool) {
         CBit43a bs;
-        int x = m_d5;
+        int x = U16_43a(m_d5);
         unsigned short i = 0;
         int highest;
         void *player;
@@ -666,16 +670,16 @@ void CUnk0048F420::Method(int id, CData43a *data)
     CBit43a bs;
     int len = strlen(data->m_0);
     int len2 = strlen(data->m_41);
-    int x = (unsigned short)m_d5;
+    int x = U16_43a(m_d5);
     CByte43a b;
     void *pool;
     bs.Write((char *)&x, 0x10, 1);
     b.m_0 = (unsigned char)len;
     bs.Write((char *)&b, 8, 1);
-    bs.Write2(data->m_0, len);
+    bs.Write2(data->m_0, (unsigned char)len);
     b.m_0 = (unsigned char)len2;
     bs.Write((char *)&b, 8, 1);
-    bs.Write2(data->m_41, len2);
+    bs.Write2(data->m_41, (unsigned char)len2);
     x = data->m_82;
     bs.Write((char *)&x, 0x20, 1);
     if (data->m_86)
@@ -735,9 +739,9 @@ void CUnk0048F710::Method(char *name, char *name2, int v,
     local.m_8a = w;
     CPool43a *pool = (CPool43a *)POOL43a();
     if (pool) {
+        unsigned short i = 0;
         int highest = pool->m_30d50;
         void *player;
-        unsigned short i = 0;
         if (highest >= 0) {
             do {
                 if (i < 1000 && pool->m_24de4[i] &&
@@ -1023,6 +1027,8 @@ struct CNet43b {
 };
 extern CNet43b *g_004FC438_43b;             // pNetGame
 
+inline int U16_43b(unsigned short v) { return v; }
+
 // ---- 0x0048f8a0 (send join packet: id 0x22, PlayerID, index, time) ----
 void Func0048F8A0(CPlayer43b *player)
 {
@@ -1035,7 +1041,7 @@ void Func0048F8A0(CPlayer43b *player)
     bs.Write((char *)&b, 8, 1);
     x = p->m_1.m_0;
     bs.Write((char *)&x, 32, 1);
-    x = (unsigned short)p->m_1.m_4;
+    x = U16_43b(p->m_1.m_4);
     bs.Write((char *)&x, 16, 1);
     x = g_0051C18C_43b->V57(p->m_1);
     bs.Write((char *)&x, 16, 1);
@@ -1947,10 +1953,10 @@ void CUnk00492F60::Wrap(unsigned short id)
         b.m_0 = count;
         bs.Write((char *)&b, 8, 1);
         if (count) {
-            CEntry00492F60 *e = m_21;
-            for (int i = count; i != 0; i--) {
-                bs.Write2(e->m_0, 0x20);
-                e++;
+            char *e = m_21[0].m_0;
+            for (unsigned int i = count; i != 0; i--) {
+                bs.Write2(e, 0x20);
+                e += 0x40;
             }
         }
         if (m_1351 == 2) {
@@ -1959,10 +1965,10 @@ void CUnk00492F60::Wrap(unsigned short id)
             b.m_0 = count;
             bs.Write((char *)&b, 8, 1);
             if (count) {
-                CEntry00492F60 *e = m_21;
-                for (int i = count; i != 0; i--) {
-                    bs.Write2(e->m_20, 0x20);
-                    e++;
+                char *e = m_21[0].m_20;
+                for (unsigned int i = count; i != 0; i--) {
+                    bs.Write2(e, 0x20);
+                    e += 0x40;
                 }
             }
         }
@@ -2059,7 +2065,8 @@ void CUnk004942B0::Wrap()
                 if (len > 0 && buf[len - 1] == '\r') {
                     buf[len - 2] = 0;
                 }
-                if (buf[0] && buf[0] != '#') {
+                char c = buf[0];
+                if (c && c != '#') {
                     m_40->V60(Helper004A2246(buf, " \t"), 0);
                 }
             }
@@ -2324,9 +2331,11 @@ void CUnk00494DC0::Wrap(CPacket43c *packet)
         if (player && Helper0048EDC0(buf + 0x26) &&
             Helper0048ED50(buf + 6)) {
             player->Method00487040(buf, 0);
-            if (m_4 && m_0) {
-                if (!m_4->Method0046BF30(packet->m_0) ||
-                    !m_0->Method0046EB60(packet->m_0)) {
+            CFilterScripts43c *fs = m_4;
+            CGameMode43c *gm = m_0;
+            if (fs && gm) {
+                if (!fs->Method0046BF30(packet->m_0) ||
+                    !gm->Method0046EB60(packet->m_0)) {
                     if (pool->Method00463DA0(packet->m_0)) {
                         player->m_2d55 = 0;
                     }
@@ -2802,8 +2811,11 @@ void CUnk004956D0::Wrap(CPacket43d *packet)
         return;
     }
     unsigned char a;
-    CPlayerPool43d *pool = m_8;
-    CPlayer43d *player = pool->Get(packet->m_0);
+    struct {
+        CPlayer43d *m_0;
+    } ploc;
+    ploc.m_0 = m_8->Get(packet->m_0);
+    CPlayer43d *player = ploc.m_0;
     char buf[0x28];
     CBit43d bs(packet->m_10, packet->m_8, 0);
     if (player) {
@@ -2830,7 +2842,7 @@ void CUnk004956D0::Wrap(CPacket43d *packet)
                                  buf + 0x1b)) {
             return;
         }
-        player->Method00485DB0(buf);
+        ploc.m_0->Method00485DB0(buf);
     }
 }
 
@@ -2961,7 +2973,7 @@ void CUnk00495DC0::Wrap(int id)
         loc.x = len;
         loc.b = (unsigned char)len;
         bs.Write((char *)&loc.b, 8, 1);
-        bs.Write2(s, loc.b);
+        bs.Write2(s, (unsigned char)loc.x);
     } else {
         loc.b = 0;
         bs.Write((char *)&loc.b, 8, 1);
@@ -3123,7 +3135,7 @@ void CUnk00496CE0::Wrap(int id)
         int x;
     } loc;
     if (m_109) {
-        int i = 0;
+        unsigned int i = 0;
         int pid = id;
         do {
             CElem43d *elem = Get(i);

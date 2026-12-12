@@ -117,14 +117,13 @@ extern "C" int __stdcall __crtInitCritSecNoSpinCount(void *p, int spin)
 
 // 0x004a9f3d (__security_check_cookie, fastcall cookie in ecx)
 extern unsigned int g_004EC7B4;
-extern void Helper004A9F0C();
+extern __declspec(noreturn) void Helper004A9F0C();
 
 void __fastcall Func004A9F3D(unsigned int cookie)
 {
-    if (cookie == g_004EC7B4) {
-    } else {
-        Helper004A9F0C();
-    }
+    if (cookie == g_004EC7B4)
+        return;
+    Helper004A9F0C();
 }
 
 // 0x004a39ba (__unlock)
@@ -246,47 +245,56 @@ extern "C" void *CreateFrameInfo(void *frame, void *exc)
     return frame;
 }
 
-// 0x004a1db8 (__itoa; xtoa takes value in eax, buffer in ecx,
-// radix/is_neg on the stack, caller cleans)
-struct CXtoa23 {
-    void Method(int radix, int neg);
-};
+// 0x004a1db8 (__itoa; xtoa is a static free function: value in eax,
+// buffer in ecx, radix/is_neg on the stack, caller cleans; shaped
+// noinline dummy so VC7.1 sets up the register convention, /Ot
+// because /Os kills the static register convention)
+#pragma optimize("t", on)
+static __declspec(noinline) void Helper004A1D7A(int val, char *buf,
+                                                int radix, int neg)
+{
+    buf[0] = (char)(val % radix);
+    buf[1] = (char)neg;
+    buf[2] = 0;
+}
 
+#pragma optimize("y", off)
 extern "C" char *_itoa(int val, char *buf, int radix)
 {
     if (radix == 10 && val < 0) {
-        ((CXtoa23 *)buf)->Method(10, 1);
+        Helper004A1D7A(val, buf, 10, 1);
     } else {
-        ((CXtoa23 *)buf)->Method(radix, 0);
+        Helper004A1D7A(val, buf, radix, 0);
     }
     return buf;
 }
+#pragma optimize("y", on)
+#pragma optimize("s", on)
 
 // 0x004ab6aa (__errcode)
 extern "C" int _errcode(int arg)
 {
     unsigned char c = (unsigned char)arg;
+    int r;
     if (c & 0x20) {
-        return 5;
-    }
-    if (c & 8) {
+        r = 5;
+    } else if (c & 8) {
         return 1;
+    } else if (c & 4) {
+        r = 2;
+    } else if (c & 1) {
+        r = 3;
+    } else {
+        return (c & 2) << 1;
     }
-    if (c & 4) {
-        return 2;
-    }
-    if (c & 1) {
-        return 3;
-    }
-    int r = c;
-    return (r & 2) << 1;
+    return r;
 }
 
 // 0x004af94f (___shr_12) / 0x004af921 (___shl_12)
 extern "C" void __shr_12(unsigned int *p)
 {
-    unsigned int hi = p[2];
     unsigned int mid = p[1];
+    unsigned int hi = p[2];
     p[1] = (mid >> 1) | (hi << 31);
     p[0] = (p[0] >> 1) | (mid << 31);
     p[2] = hi >> 1;
@@ -295,10 +303,11 @@ extern "C" void __shr_12(unsigned int *p)
 extern "C" void __shl_12(unsigned int *p)
 {
     unsigned int lo = p[0];
-    p[0] = lo + lo;
     unsigned int mid = p[1];
-    p[1] = (mid + mid) | (lo >> 31);
-    p[2] = (p[2] << 1) | (mid >> 31);
+    unsigned int hi = p[2];
+    p[0] = lo << 1;
+    p[1] = (mid << 1) | (lo >> 31);
+    p[2] = (hi << 1) | (mid >> 31);
 }
 
 // 0x004a24dd (__isnan)
@@ -306,10 +315,11 @@ extern "C" void __shl_12(unsigned int *p)
 extern "C" int _isnan(double x)
 {
     unsigned short w = *(int *)((char *)&x + 6) & 0x7ff8;
-    return (w == 0x7ff0 &&
-            ((((unsigned int *)&x)[1] & 0x7ffff) != 0 ||
-             ((unsigned int *)&x)[0] != 0)) ||
-           w == 0x7ff8;
+    if (w == 0x7ff0 &&
+        ((((unsigned int *)&x)[1] & 0x7ffff) != 0 ||
+         ((unsigned int *)&x)[0] != 0))
+        return 1;
+    return w == 0x7ff8;
 }
 #pragma optimize("s", on)
 
@@ -370,7 +380,7 @@ extern __declspec(dllimport) __declspec(noreturn) void __stdcall
 Import004B21C4(int code);
 
 #pragma optimize("g", off)
-extern "C" __declspec(noreturn) void __crtExitProcess(int code)
+extern "C" void __crtExitProcess(int code)
 {
     void *mod = Import004B21C8(g_sz004C060C);
     if (mod) {
@@ -507,7 +517,7 @@ extern __declspec(dllimport) __declspec(noreturn) void __stdcall
 Import004B21B8(unsigned int code);
 
 #pragma optimize("g", off)
-extern "C" __declspec(noreturn) void _endthreadex(unsigned int code)
+extern "C" void _endthreadex(unsigned int code)
 {
     if (g_004EC0B0) {
         g_004EC0B0();

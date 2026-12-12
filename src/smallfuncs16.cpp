@@ -145,14 +145,13 @@ extern __declspec(dllimport) int __stdcall Import004B2058(
 
 void *Func004092D0(char *s)
 {
-    char *str = s;
-    int cp = Import004B205C() == 0;
-    int len = Import004B2054(cp, 0, str, -1, 0, 0);
     void *buf;
+    int cp = Import004B205C() == 0;
+    int len = Import004B2054(cp, 0, s, -1, 0, 0);
     len *= 2;
     buf = Helper0049F654(len * 2);
     if (buf) {
-        if (!Import004B2054(cp, 0, str, -1, buf, len)) {
+        if (!Import004B2054(cp, 0, s, -1, buf, len)) {
             Helper0049F666(buf);
             buf = 0;
         }
@@ -162,12 +161,12 @@ void *Func004092D0(char *s)
 
 void *Func00409340(unsigned short *s)
 {
-    unsigned short *str = s;
+    void *buf;
     int cp = Import004B205C() == 0;
-    int len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
-    void *buf = Helper0049F654(len);
+    int len = Import004B2058(cp, 0, s, -1, 0, 0, 0, 0);
+    buf = Helper0049F654(len);
     if (buf) {
-        if (!Import004B2058(cp, 0, str, -1, buf, len, 0, 0)) {
+        if (!Import004B2058(cp, 0, s, -1, buf, len, 0, 0)) {
             Helper0049F666(buf);
             buf = 0;
         }
@@ -206,7 +205,6 @@ extern int Helper0049F1BE(unsigned short *s);
 int Func00403610(void *amx, int *addr, int **phys, char *str, int pack,
                  int useWchar)
 {
-    int *ptr;
     unsigned int len;
     if (useWchar) {
         len = Helper0049F1BE((unsigned short *)str);
@@ -217,13 +215,14 @@ int Func00403610(void *amx, int *addr, int **phys, char *str, int pack,
     if (pack) {
         len = (len + 3) >> 2;
     }
-    if (int err = Helper00403150(amx, len, addr, &ptr)) {
+    int savedPack = pack;
+    if (int err = Helper00403150(amx, len, addr, (int **)&pack)) {
         return err;
     }
     if (phys) {
-        *phys = ptr;
+        *phys = (int *)pack;
     }
-    Helper00403250((int)ptr, str, pack, useWchar, 0x7fffffff);
+    Helper00403250(pack, str, savedPack, useWchar, 0x7fffffff);
     return Helper00401C50(amx, *addr);
 }
 
@@ -244,9 +243,9 @@ struct CUnk0040BDE0 {
 
 unsigned char Func0040BDE0(CUnk0040BDE0 *s, unsigned int *out, int *out2)
 {
-    unsigned int best = 0xffffffff;
     unsigned int threshold = s->m_0;
     int count = s->m_4 - 1;
+    unsigned int best = 0xffffffff;
     if (count >= 0) {
         CElem0040BDE0 *e = &s->m_8[count];
         count++;
@@ -291,24 +290,23 @@ extern int __fastcall Helper00401B20(short dummy, char *name, void *list,
 
 int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
 {
-    int err = 0;
     CInner00401BA0 *inner = s->m_0;
-    void *lst = list;
     int count = (inner->m_28 - inner->m_24) / inner->m_a;
     char *p = (char *)inner + inner->m_24;
+    int err = 0;
     if (count > 0) {
         do {
             if (!*(int *)p) {
                 char *name;
                 int r;
-                if (!lst)
+                if (!list)
                     goto seterr;
                 if (inner->m_a == 8) {
                     name = (char *)inner + *(int *)(p + 4);
                 } else {
                     name = p + 4;
                 }
-                r = Helper00401B20(inner->m_a, name, lst, arg);
+                r = Helper00401B20(inner->m_a, name, list, arg);
                 if (!r)
                     goto seterr;
                 *(int *)p = r;
@@ -473,10 +471,10 @@ void Func0040FFE0(int a, CUnk0040FFE0 *s, int b, int c)
     s->m_14 = Helper00422300(a, s->m_14, b, c);
     s->m_c = Helper00422300(a, s->m_c, b, c);
     Func0040FFE0(a, s->m_1c, b, c);
-    CList0040FFE0 *list = s->m_8;
-    if (list) {
-        CElem0040FFE0 *p = list->m_18;
-        int count = list->m_0;
+    s = (CUnk0040FFE0 *)s->m_8;
+    if (s) {
+        CElem0040FFE0 *p = ((CList0040FFE0 *)s)->m_18;
+        int count = ((CList0040FFE0 *)s)->m_0;
         if (count > 0) {
             do {
                 Func0040FFE0(a, p->m_0, b, c);
@@ -533,8 +531,8 @@ int Func00401710(void *amx, char *name, int *out)
     int count;
     char buf[32];
     Helper00401690(amx, &count);
-    int hi = count - 1;
     int lo = 0;
+    int hi = count - 1;
     int mid;
     if (hi >= 0) {
         do {

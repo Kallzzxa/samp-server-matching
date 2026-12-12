@@ -204,7 +204,7 @@ samp-server,0x0044f050,?Greater@CId0044F050@@QAE_NPAU1@@Z,src/smallfuncs3.cpp,
 samp-server,0x0044f0b0,?Less@CId0044F0B0@@QAE_NPAU1@@Z,src/smallfuncs3.cpp,
 samp-server,0x00450060,?Dispatch@CUnk00450060@@QAEXPADPAX@Z,src/smallfuncs3.cpp,
 samp-server,0x00450090,?Dispatch@CUnk00450090@@QAEXPADPAX@Z,src/smallfuncs3.cpp,
-samp-server,0x004500d0,?GetId@CUnk004500D0@@QAEXPAUCId004500D0@@H@Z,src/smallfuncs3.cpp,
+samp-server,0x004500d0,?GetId@CUnk004500D0@@QAE?AUCId004500D0@@H@Z,src/smallfuncs3.cpp,
 samp-server,0x00450130,?GetId@CUnk00450130@@QAE?AUCId00450130@@H@Z,src/smallfuncs3.cpp,
 samp-server,0x004502d0,?SetClamp@CUnk004502D0@@QAEEH@Z,src/smallfuncs3.cpp,
 samp-server,0x00450630,?ClearIf@CUnk00450630@@QAEXPAX@Z,src/smallfuncs3.cpp,
@@ -3642,3 +3642,8 @@ samp-server,0x00460230,?Update@CUnk00460230@@QAEXHHGH_JPAUCPlugins46@@@Z,src/sma
 samp-server,0x0049cea0,?Func0049CEA0@@YAXPAUCPacket46@@@Z,src/smallfuncs46.cpp,
 samp-server,0x004868a0,?BroadcastSync@CUnk004868A0@@QAEXXZ,src/smallfuncs46.cpp,
 samp-server,0x0049e480,?Func0049E480@@YAHIGPADHH@Z,src/smallfuncs46.cpp,
+samp-server,0x00417bf0,_sqlite3VXPrintf,src/sqlite/sqlite3.c,/Ob1
+samp-server,0x00437710,_sqlite3ExprCodeTarget,src/sqlite/sqlite3.c,/Ob1
+samp-server,0x0043b030,_sqlite3VdbeExec,src/sqlite/sqlite3.c,/Ob1
+samp-server,0x00447960,_sqlite3Pragma,src/sqlite/sqlite3.c,/Ob1
+samp-server,0x0044b600,_yy_reduce,src/sqlite/sqlite3.c,/Ob1

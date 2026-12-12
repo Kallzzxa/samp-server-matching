@@ -221,9 +221,8 @@ void CPlugins::DoAmxUnload(void *pAmx)
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {
     PluginData_s *pPluginData = new PluginData_s;
-    HMODULE hModule = LoadLibraryA(szPluginPath);
-    pPluginData->hModule = hModule;
-    if (!hModule) {
+    pPluginData->hModule = LoadLibraryA(szPluginPath);
+    if (!pPluginData->hModule) {
         delete pPluginData;
         return FALSE;
     }

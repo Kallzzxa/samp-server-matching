@@ -96,8 +96,8 @@ struct CUnk00466880 {
 
 void CUnk00466880::Wrap(int to)
 {
-    CBit40a bs;
     unsigned short i = 0;
+    CBit40a bs;
     CPool00466880_40a *pool = g_004FC438_40a->m_8;
     int highest = m_30d50;
     {
@@ -215,12 +215,14 @@ struct CUnk00466ED0 {
     void *m_2000[2048];
     char *m_4000[2048];
     unsigned char m_6000[2048][1000];
-    void Wrap(int id, int playerid);
+    void Wrap(int playerid, int id);
 };
 
-void CUnk00466ED0::Wrap(int id, int playerid)
+void CUnk00466ED0::Wrap(int playerid, int id)
 {
-    if ((unsigned short)id < 2048 && m_0[(unsigned short)id]) {
+    if ((unsigned short)id < 2048) {
+        void *elem = m_0[(unsigned short)id];
+        if (elem) {
         CBit40a bs;
         int x;
         int len = strlen(m_4000[(unsigned short)id]);
@@ -232,6 +234,7 @@ void CUnk00466ED0::Wrap(int id, int playerid)
         bs.Write2(m_4000[(unsigned short)id], (unsigned short)len);
         g_004FC438_40a->Send00493C10(g_sz004BB320_40a, &bs, playerid, 2);
         m_6000[(unsigned short)id][(unsigned short)playerid] = 1;
+        }
     }
 }
 
@@ -246,7 +249,9 @@ struct CUnk00467000 {
 
 void CUnk00467000::Wrap(int id)
 {
-    if ((unsigned short)id < 2048 && m_0[(unsigned short)id]) {
+    if ((unsigned short)id < 2048) {
+        void *elem = m_0[(unsigned short)id];
+        if (elem) {
         CBit40a bs;
         int x;
         int len = strlen(m_4000[(unsigned short)id]);
@@ -258,6 +263,7 @@ void CUnk00467000::Wrap(int id)
         bs.Write2(m_4000[(unsigned short)id], (unsigned short)len);
         g_004FC438_40a->SendAll00493960(g_sz004BB320_40a, &bs, 0xffff, 2);
         memset(m_6000[(unsigned short)id], 1, 1000);
+        }
     }
 }
 
@@ -908,13 +914,13 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
 {
     unsigned int i = ctx->m_40;
     ctx->m_0[i] = 0x80;
-    if ((unsigned int)i < 0x38) {
-        i++;
+    int small = (unsigned int)i < 0x38;
+    i++;
+    if (small) {
         if ((unsigned int)i < 0x38) {
             memset(&ctx->m_0[i], 0, 0x38 - i);
         }
     } else {
-        i++;
         if ((unsigned int)i < 0x40) {
             memset(&ctx->m_0[i], 0, 0x40 - i);
         }
@@ -1630,7 +1636,7 @@ unsigned short Func00470070(CObjArg40c *s)
     vec.m_8 = s->m_10;
     vec.m_0 = s->m_8;
     vec.m_4 = s->m_c;
-    int id = g_004FC438_40c->m_c->Method00467530(
+    unsigned short id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, &vec, s->m_14, s->m_18, s->m_1c, 0x1d4c0);
     if (s->m_4 == 0x21a) {
         g_004FC438_40c->m_c->Method00467530(0x23a, &vec, s->m_14, s->m_18,
@@ -1662,7 +1668,7 @@ unsigned short Func004701C0(CObjArg40c *s)
     vec.m_8 = s->m_10;
     vec.m_0 = s->m_8;
     vec.m_4 = s->m_c;
-    int id = g_004FC438_40c->m_c->Method00467530(
+    unsigned short id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, &vec, s->m_14, s->m_18, s->m_1c, timeout);
     if (id && id != 0xffff && size >= 9 && s->m_24)
         g_004FC438_40c->m_c->Method00467470(id)->Method00489A60();
