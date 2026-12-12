@@ -1212,7 +1212,8 @@ void CUnk00487A50::Wrap422(float a)
         if (m_30a7 && m_30a8 - g422_004FC414 >= g422_004BEF84) {
             if (m_30a8 >= g422_004BEF80)
                 m_30a8 -= g422_004BEF80;
-            int t = (int)(g422_004FC414 = m_30a8);
+            int t = (int)m_30a8;
+            g422_004FC414 = m_30a8;
             CBit422 bs;
             CByte422 y;
             y.m_0 = (unsigned char)(t / 60);
@@ -1882,11 +1883,11 @@ struct CUnk0048A340 {
     unsigned short m_64;
     char _pad66[0x5f];
     unsigned char m_c5;
-    void Wrap(unsigned char slot, int to);
+    void Wrap(int to, unsigned char slot);
 };
 #pragma pack(pop)
 
-void CUnk0048A340::Wrap(unsigned char slot, int to)
+void CUnk0048A340::Wrap(int to, unsigned char slot)
 {
     if ((unsigned short)to != 0xffff) {
         CSubA423 *p0 = g423_004FC438->m_0;

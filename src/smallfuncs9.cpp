@@ -173,12 +173,12 @@ int CUnk0046E0A0::Wrap(int a1)
     if (!m_b68) {
         return 0;
     }
+    int idx;
     int retval = 1;
     if ((unsigned short)a1 >= 1000 ||
         !g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
         return retval;
     }
-    int idx;
     if (!Helper00401710(this, g_sz0046E0A0, &idx)) {
     Helper00401C50(this, a1);
         Helper00401C90(this, &retval, idx);
@@ -1174,8 +1174,8 @@ int CUnk0046BE60::Wrap(const char *a1, const char *a2, int a3)
                 int addr2;
                 int addr1;
                 Helper00401C50(m_pp[i], a3);
-                Helper00403610(m_pp[i], &addr1, &phys, a2, 0, 0);
-                Helper00403610(m_pp[i], &addr2, &phys, a1, 0, 0);
+                Helper00403610(m_pp[i], &addr2, &phys, a2, 0, 0);
+                Helper00403610(m_pp[i], &addr1, &phys, a1, 0, 0);
                 Helper00401C90(m_pp[i], &retval, idx);
                 Helper004031B0(m_pp[i], addr2);
                 Helper004031B0(m_pp[i], addr1);
@@ -1206,8 +1206,8 @@ int CUnk0046EAB0::Wrap(const char *a1, const char *a2, int a3)
     if (!Helper00401710(this, g_sz0046EAB0, &idx)) {
         Helper00401C50(this, a3);
         int phys;
-        Helper00403610(this, &addr1, &phys, a2, 0, 0);
-        Helper00403610(this, &addr2, &phys, a1, 0, 0);
+        Helper00403610(this, &addr2, &phys, a2, 0, 0);
+        Helper00403610(this, &addr1, &phys, a1, 0, 0);
         Helper00401C90(this, &retval, idx);
         Helper004031B0(this, addr2);
         Helper004031B0(this, addr1);
@@ -1361,11 +1361,10 @@ int CUnk0046DE60::Wrap(int a1, char *a2)
         Helper00403350(a2, phys, 0, len + 1);
         Helper004031B0(this, addr);
     }
-    unsigned short id = (unsigned short)a1;
-    if (retval && id < 1000) {
+    if (retval && (unsigned short)a1 < 1000) {
         CPool0046DE60 *pool = g_p0046DE60->m_8;
-        if (pool->m_pp[id]) {
-            pool->m_pp2[id]->Helper(a2, (int)strlen(a2));
+        if (pool->m_pp[(unsigned short)a1]) {
+            pool->m_pp2[(unsigned short)a1]->Helper(a2, (int)strlen(a2));
         }
     }
     return retval;
@@ -1778,7 +1777,13 @@ struct CUnk00467640 {
     int m_2014[2000];
     CElem00467640 *m_3f54[2000];
     int m_5e94;
-    CElem00467640 *Get(unsigned short i) { return m_3f54[i]; }
+    CElem00467640 *Get(unsigned short i)
+    {
+        if (i < 2000) {
+            return m_3f54[i];
+        }
+        return 0;
+    }
     void Wrap(int a1);
 };
 

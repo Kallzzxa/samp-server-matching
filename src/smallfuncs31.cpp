@@ -409,17 +409,17 @@ void CUnk004563B0::Method(CId31 id, unsigned char flag)
 {
     if (!V10())
         return;
-    int t;
     struct {
         unsigned char m_0;
         char _pad[3];
+        int m_4;
     } b;
     CBit31 bs(5);
     b.m_0 = 6;
     bs.Write((char *)&b, 8, 1);
     __int64 time = Helper0044E970();
-    t = Helper0044E910();
-    bs.Write((char *)&t, 32, 1);
+    b.m_4 = Helper0044E910();
+    bs.Write((char *)&b.m_4, 32, 1);
     if (flag)
         Method00453AC0(bs.m_c, bs.m_0, 0, 6, 0, id, 0, 0, time);
     else
@@ -1172,9 +1172,8 @@ void CUnk00462830::Wrap()
         m_60[i] = (unsigned char)(m_4[i >> 2] >> ((3 - (i & 3)) * 8));
     }
     memset(m_20, 0, 0x40);
-    m_18 = 0;
     memset(m_4, 0, 20);
-    m_1c = 0;
+    m_18 = m_1c = 0;
     Method00460B40(m_4, m_20);
 }
 
@@ -1259,15 +1258,11 @@ int __stdcall Func00462B50(int s, void *arg2, int *arg3)
     n = Import004B2284(s, buf, 0x5d4, 0, &sa, &len);
     if (n != -1) {
         int port = Import004B2254(*(int *)((char *)&sa + 2));
-        if (n > 0) {
-            if (Helper0049E480(sa.m_addr, port, buf, n, s) == 0) {
-                if (Helper0046A910(g_004F2330, buf, &n) == 0) {
-                    *arg3 = 0;
-                } else {
-                    Helper00456650(sa.m_addr, port, g_004F2330, n, arg2);
-                    return 1;
-                }
-            }
+        if (n > 0 && Helper0049E480(sa.m_addr, port, buf, n, s) == 0 &&
+            Helper0046A910(g_004F2330, buf, &n) == 0) {
+            *arg3 = 0;
+        } else {
+            Helper00456650(sa.m_addr, port, g_004F2330, n, arg2);
         }
         return 1;
     }

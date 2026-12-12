@@ -324,24 +324,54 @@ struct CUnk0042FF10 {
     void *Helper();
 };
 
-static __declspec(noinline) void *Helper0042FD70(CArg0042FF10 *p, void *q)
+extern void Helper00408130(void *a, void *b);
+extern void Helper0040D250(void *p);
+
+static __declspec(noinline) void Helper0042F990(void *db, int rc,
+                                                const char *fmt, ...)
 {
-    if (!q) {
-        return p->m_0->m_44;
+    char *p = (char *)db;
+    if (p) {
+        *(int *)(p + 0x14) = rc;
+        if (fmt)
+            Helper00408130(p, (void *)fmt);
     }
-    if ((int)q < 1) {
-        return 0;
+}
+
+// vdbeUnbind shape (same dummy as smallfuncs18): EAX=idx, ESI=obj
+static __declspec(noinline) int Helper0042FD70(void *obj, int idx)
+{
+    char *p = (char *)obj;
+    char *mem;
+    if (!p)
+        return 7;
+    Helper00407E50(*(void **)(*(char **)p + 0x44));
+    if (*(int *)(p + 0x44) != (int)0xbdf20da3 ||
+        *(int *)(p + 0x54) >= 0) {
+        Helper0042F990(*(void **)p, 21, 0);
+        Helper00407E90(*(void **)(*(char **)p + 0x44));
+        return 7;
     }
-    return (void *)((char *)p->m_0 + (int)q);
+    if (idx < 1 || idx > *(short *)(p + 0x3a)) {
+        Helper0042F990(*(void **)p, 25, 0);
+        Helper00407E90(*(void **)(*(char **)p + 0x44));
+        return 25;
+    }
+    idx--;
+    mem = *(char **)(p + 0x3c) + idx * 40;
+    Helper0040D250(mem);
+    *(unsigned short *)(mem + 0x1c) = 1;
+    Helper0042F990(*(void **)p, 0, 0);
+    return 0;
 }
 
 void *Wrap(CArg0042FF10 *p, void *q)
 {
-    void *result = Helper0042FD70(p, q);
+    int result = Helper0042FD70(p, (int)q);
     if (!result) {
         Helper00407E90(p->m_0->m_44);
     }
-    return result;
+    return (void *)result;
 }
 
 // 0x00462ce0
@@ -928,14 +958,12 @@ struct CStruct0049B9F0 {
     int m_arr[6];
 };
 
-extern void __stdcall Helper0049B970(int a, int b, CStruct0049B9F0 *out);
+extern CStruct0049B9F0 __stdcall Helper0049B970(int a, int b);
 
 // 0x0049b9f0
 void __stdcall Wrap0049B9F0(int a, int b, CStruct0049B9F0 *out)
 {
-    int bb = b;
-    CStruct0049B9F0 local;
-    Helper0049B970(a, bb, &local);
+    CStruct0049B9F0 local = Helper0049B970(a, b);
     out->m_arr[0] = local.m_arr[0];
     out->m_arr[1] = local.m_arr[1];
     out->m_arr[2] = local.m_arr[2];
@@ -948,14 +976,12 @@ struct CStruct0049BC40 {
     int m_arr[8];
 };
 
-extern void __stdcall Helper0049B8F0(int a, int b, CStruct0049BC40 *out);
+extern CStruct0049BC40 __stdcall Helper0049B8F0(int a, int b);
 
 // 0x0049bc40
 void __stdcall Wrap0049BC40(int a, int b, CStruct0049BC40 *out)
 {
-    int bb = b;
-    CStruct0049BC40 local;
-    Helper0049B8F0(a, bb, &local);
+    CStruct0049BC40 local = Helper0049B8F0(a, b);
     out->m_arr[0] = local.m_arr[0];
     out->m_arr[1] = local.m_arr[1];
     out->m_arr[2] = local.m_arr[2];
@@ -1196,8 +1222,8 @@ CNode0044AA10 *Find0044AA10(CUnk0044AA10 *p, int a, int b, int c)
 // 0x00463110
 struct CUnk00463110 {
     unsigned char Helper1(int a);
-    void *Helper2(int a, unsigned char *flag);
-    void Helper3(int a, void *p);
+    int Helper2(int a, unsigned char *flag);
+    void Helper3(int a, int p);
     unsigned char Wrap(int a);
 };
 
@@ -1206,9 +1232,8 @@ unsigned char CUnk00463110::Wrap(int a)
     if (Helper1(a)) {
         return 1;
     }
-    void *p;
     unsigned char flag;
-    p = Helper2(a, &flag);
+    int p = Helper2(a, &flag);
     if (flag) {
         Helper3(a, p);
     }
@@ -1280,12 +1305,11 @@ struct CUnk0046A580 {
 
 void CUnk0046A580::PushBack(const int *value)
 {
-    int *end = m_8;
     if ((unsigned int)Size() < (unsigned int)Capacity()) {
-        *end = *value;
-        m_8 = end + 1;
+        *m_8 = *value;
+        ++m_8;
     } else {
-        Helper(end, 1, value);
+        Helper(m_8, 1, value);
     }
 }
 
@@ -1395,18 +1419,8 @@ struct CObj00437520 {
     int Helper();
 };
 
-static __declspec(noinline) int Helper004338A0(void *db, int zName,
-                                               int enc, ...)
-{
-    int n = 0;
-    while (((char *)zName)[n]) {
-        n++;
-    }
-    if (enc > 3) {
-        return n;
-    }
-    return n + *(int *)db;
-}
+extern int Helper004338A0(void *db, int a, int b, int c, int d, int e,
+                          int f);
 
 extern int __fastcall Helper004340C0(int rc);
 

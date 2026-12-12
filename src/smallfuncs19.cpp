@@ -543,7 +543,7 @@ void CUnk00466080::Wrap()
             CId19 id;
             g_p004FC438->m_40->GetId(&id, i);
             int addr = (int)id.m_0;
-            int j = 0;
+            register int j = 0;
             int n = g_i004F6348;
             while (j != n) {
                 if (g_arr004F6350[j] == addr) {

@@ -54,6 +54,7 @@ extern void Helper004AFE8F(CLd27 *p, const CLd27 *q);
 extern "C" void __multtenpow12(CLd27 *p, int power, int flag)
 {
     unsigned int cookie = g_004EC7B4;
+    {
     const CLd27 *table = g_004ECD78 - 8;
     CLd27 tmp;
     if (power != 0) {
@@ -79,7 +80,8 @@ extern "C" void __multtenpow12(CLd27 *p, int power, int flag)
             }
         }
     }
-    return __security_check_cookie(cookie);
+    }
+    __security_check_cookie(cookie);
 }
 #pragma optimize("y", on)
 

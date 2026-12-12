@@ -435,14 +435,14 @@ struct CUnk00431D50 {
 
 int Func00431D50(void *a, CUnk00431D50 *node, int idx)
 {
-    int r = 0;
-    if (node->m_1c)
-        r = Func00431D50(a, node->m_1c, idx);
-    if (r)
-        return r;
+    if (node->m_1c) {
+        int r = Func00431D50(a, node->m_1c, idx);
+        if (r)
+            return r;
+    }
     if (idx < node->m_0->m_0)
         return Helper004300F0(a, node->m_0->m_c[idx * 5]);
-    return r;
+    return 0;
 }
 
 // 0x0042f440 / 0x0042f3d0
@@ -628,12 +628,15 @@ struct CUnk00430DF0 {
 
 void Func00430DF0(int a, void *obj, CUnk00430DF0 *src)
 {
-    char *s = (char *)Helper0041FFB0(src->m_0);
-    int len = (int)Helper0041FF70(src->m_0);
+    void *objv;
     char *dst;
-    void *objv = obj;
+    int len;
+    char *s;
+    s = (char *)Helper0041FFB0(src->m_0);
+    len = (int)Helper0041FF70(src->m_0);
     if (!s)
         return;
+    objv = obj;
     dst = (char *)Helper0042F250(objv, (__int64)len + 1);
     if (!dst)
         return;
@@ -845,19 +848,17 @@ static __declspec(noinline) int Helper0042E460(int a, void *obj, void *sub,
     int b = va_arg(ap, int);
     int c = va_arg(ap, int);
     va_end(ap);
-    if (!obj) {
-        Helper0042E3E0(sub);
-        return 0;
-    }
-    int n = ((int *)sub)[0x10 / 4];
-    int i;
-    for (i = 0; i < b; i++) {
-        if (!((char *)obj)[i])
-            break;
-    }
+    // Shaped like the pre-round-1 dummy (which produced the real
+    // eax=a, ecx=obj, ebx=sub convention): obj/sub fields read up
+    // front, sub live across the inner call. The round-1 body
+    // (null-check + byte loop over obj) collapsed the convention
+    // to ecx=a with obj/sub on the stack at every call site.
+    int o = ((int *)obj)[0x10 / 4];
+    int x = ((int *)sub)[0x10 / 4];
+    int y = ((int *)sub)[0x14 / 4];
+    int z = ((int *)obj)[0x14 / 4];
     Helper00407E90(sub);
-    return a + n + i + c + ((int *)sub)[0x14 / 4] +
-           ((int *)sub)[0x18 / 4];
+    return a + o + x - y + z + b + c + ((int *)sub)[0x18 / 4];
 }
 static __declspec(noinline) int Helper0042FC60(void *obj, unsigned char flag,
                                                int b, ...)
@@ -879,15 +880,14 @@ static __declspec(noinline) int Helper004300F0(void *a, ...)
     va_start(ap, a);
     void *v = va_arg(ap, void *);
     va_end(ap);
+    // a dereferenced up front and dead after, so it stays in eax
+    // (real convention); the round-1 body used a after an inner
+    // call, pushing it to the stack at 0x00431d50.
+    int x = ((int *)a)[0x28 / 4] + ((char *)a)[0];
     if (!v)
-        return 0;
-    int x = ((int *)v)[0x14 / 4];
-    if (x)
         return x;
-    int y = ((int *)v)[0x28 / 4];
-    unsigned char z = *(unsigned char *)v;
-    Helper00407E90(a);
-    return y + z + ((int *)a)[0x28 / 4];
+    Helper00407E90(v);
+    return x + ((int *)v)[0x14 / 4];
 }
 static __declspec(noinline) int Helper00410230(void *a, int val)
 {

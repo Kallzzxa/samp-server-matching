@@ -335,12 +335,16 @@ struct CUnk00484B70 {
 };
 #pragma pack(pop)
 
+static __forceinline void Write32_00484B70(CBit22 *bs, int v)
+{
+    bs->Write((char *)&v, 32, 1);
+}
+
 void CUnk00484B70::Wrap()
 {
-    int x;
-    x = g_p004FC438->Method004933A0();
+    int x = g_p004FC438->Method004933A0();
     CBit22 bs;
-    bs.Write((char *)&x, 32, 1);
+    Write32_00484B70(&bs, x);
     ((CNet22S *)g_p004FC438)->Send00493C10(g_sz004BEF20, &bs, m_2d53, 2);
 }
 
@@ -438,12 +442,17 @@ struct CUnk00487C30 {
 };
 #pragma pack(pop)
 
+static __forceinline void Write16_00487C30(CBit22 *bs, int v)
+{
+    bs->Write((char *)&v, 16, 1);
+}
+
 void CUnk00487C30::Wrap(int id)
 {
-    int x = id + 0x400;
     CBit22 bs;
+    int x = id + 0x400;
     if (m_8400[(unsigned short)id]) {
-        bs.Write((char *)&x, 16, 1);
+        Write16_00487C30(&bs, x);
         ((CNet22S *)g_p004FC438)->Send00493C10(g_sz004B9FC0, &bs, m_9800, 2);
     }
 }
@@ -788,6 +797,11 @@ struct CUnk004844B0 {
     void Wrap(float a, float b, float c, float d);
 };
 
+static __forceinline void Write16_004844B0(CUnk004844B0 *bs, int v)
+{
+    bs->Write((char *)&v, 16, 1);
+}
+
 void CUnk004844B0::Wrap(float a, float b, float c, float d)
 {
     if (a < 0.0) {
@@ -810,18 +824,9 @@ void CUnk004844B0::Wrap(float a, float b, float c, float d)
     } else {
         Write0();
     }
-    {
-        int x = (int)(fabs(b) * 65535.0);
-        Write((char *)&x, 16, 1);
-    }
-    {
-        int x = (int)(fabs(c) * 65535.0);
-        Write((char *)&x, 16, 1);
-    }
-    {
-        int x = (int)(fabs(d) * 65535.0);
-        Write((char *)&x, 16, 1);
-    }
+    Write16_004844B0(this, (int)(fabs(b) * 65535.0));
+    Write16_004844B0(this, (int)(fabs(c) * 65535.0));
+    Write16_004844B0(this, (int)(fabs(d) * 65535.0));
 }
 
 // 0x00487730 (reset player state, respawn helpers)
@@ -899,7 +904,7 @@ struct CPool00483AA0 {
             return 0;
         return m_3f54[id];
     }
-    void Method00467860(int id, unsigned short playerid);
+    void Method00467860(int id, int playerid);
 };
 
 struct CNet00483AA0 {
@@ -952,11 +957,15 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     CVeh00483AA0 *obj = (CVeh00483AA0 *)pool->Get(uid);
     if (flag) {
         float thr = g_f004EBCFC * g_f004EBCFC;
-        if (obj->Method004899A0(m_2cfd, m_2d01) > thr) {
+        if (!(obj->Method004899A0(m_2cfd, m_2d01) <= thr)) {
             return;
         }
     }
-    pool->Method00467860(id, m_2d53);
+    {
+        unsigned short pid = m_2d53;
+        int playerid = pid;
+        pool->Method00467860(id, playerid);
+    }
     m_53d[uid]++;
     m_2cc9++;
     CSub22B *subB = g_pNet00483AA0->m_4;
@@ -1804,8 +1813,8 @@ done:;
     m_15 = b;
     m_bc = p->m_0;
     m_c0 = p->m_4;
-    m_c4 = p->m_8;
     m_b8 = b;
+    m_c4 = p->m_8;
     m_b4 = 0;
     m_1d = 0;
     m_21 = 0;

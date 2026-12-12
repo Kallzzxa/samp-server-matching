@@ -862,16 +862,18 @@ struct CUnk00486480 {
 void CUnk00486480::Wrap(unsigned char a, int b, int c, int d)
 {
     CBit00486480 bs;
-    int x;
-    CByte00486480 y;
-    y.m_0 = a;
-    bs.Write((char *)&y, 8, 1);
-    x = b;
-    bs.Write((char *)&x, 32, 1);
-    x = c;
-    bs.Write((char *)&x, 16, 1);
-    x = d;
-    bs.Write((char *)&x, 16, 1);
+    union {
+        int x;
+        CByte00486480 y;
+    } u;
+    u.y.m_0 = a;
+    bs.Write((char *)&u.y, 8, 1);
+    u.x = b;
+    bs.Write((char *)&u.x, 32, 1);
+    u.x = c;
+    bs.Write((char *)&u.x, 16, 1);
+    u.x = d;
+    bs.Write((char *)&u.x, 16, 1);
     g_p00486480_004FC438->Send00493C10(g_sz00486480_004BEF78, &bs,
                                        m_2d53, 2);
 }
@@ -1441,22 +1443,17 @@ static __declspec(noinline) void Func0048AC50(CUnk0048AC50 *p)
     unsigned int d = p->m_18;
     unsigned int base = p->m_4;
     unsigned int start = p->m_14;
-    unsigned int limit = (unsigned int)-1;
-    limit -= base;
+    unsigned int limit = (unsigned int)-1 - base;
     d -= start;
     if (d < limit) {
         limit = d;
     }
-    unsigned int avail = p->m_c;
-    unsigned int cap = p->m_44;
-    avail -= base;
+    unsigned int avail = p->m_c - base;
     unsigned int t = avail;
-    if (t <= cap) {
-        if (t != 0) {
-            t = 1;
-        }
-    } else {
-        t -= cap;
+    if (t > p->m_44) {
+        t -= p->m_44;
+    } else if (t > 0) {
+        t = 1;
     }
     if (t < limit) {
         limit = t;

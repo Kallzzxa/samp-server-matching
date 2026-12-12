@@ -123,7 +123,8 @@ extern int g_last0049E360;
 // 0x0049e2a0
 int Throttle0049E2A0()
 {
-    if (!g_last0049E2A0 || g_pNet004FC438->GetTick() - g_last0049E2A0 >= 1) {
+    CNet0049E2A0 *net = g_pNet004FC438;
+    if (!g_last0049E2A0 || net->GetTick() - g_last0049E2A0 >= 1) {
         g_last0049E2A0 = g_pNet004FC438->GetTick();
         return 0;
     }
@@ -133,7 +134,8 @@ int Throttle0049E2A0()
 // 0x0049e2e0
 int Throttle0049E2E0()
 {
-    if (!g_last0049E2E0 || g_pNet004FC438->GetTick() - g_last0049E2E0 >= 2) {
+    CNet0049E2A0 *net = g_pNet004FC438;
+    if (!g_last0049E2E0 || net->GetTick() - g_last0049E2E0 >= 2) {
         g_last0049E2E0 = g_pNet004FC438->GetTick();
         return 0;
     }
@@ -143,7 +145,8 @@ int Throttle0049E2E0()
 // 0x0049e320
 int Throttle0049E320()
 {
-    if (!g_last0049E320 || g_pNet004FC438->GetTick() - g_last0049E320 >= 25) {
+    CNet0049E2A0 *net = g_pNet004FC438;
+    if (!g_last0049E320 || net->GetTick() - g_last0049E320 >= 25) {
         g_last0049E320 = g_pNet004FC438->GetTick();
         return 0;
     }
@@ -153,7 +156,8 @@ int Throttle0049E320()
 // 0x0049e360
 int Throttle0049E360()
 {
-    if (!g_last0049E360 || g_pNet004FC438->GetTick() - g_last0049E360 >= 25) {
+    CNet0049E2A0 *net = g_pNet004FC438;
+    if (!g_last0049E360 || net->GetTick() - g_last0049E360 >= 25) {
         g_last0049E360 = g_pNet004FC438->GetTick();
         return 0;
     }
@@ -1320,11 +1324,13 @@ struct CUnk00489180 {
 int CUnk00489180::GetValue(int value)
 {
     int index = Find(value);
-    if (index < 0) {
-        return 0;
+    if (index >= 0) {
+        char *base = (char *)this + index * 0x3d;
+        if (*(int *)(base + 0x2d) == 2) {
+            return *(int *)(base + 0x39);
+        }
     }
-    char *base = (char *)this + index * 0x3d;
-    return *(int *)(base + 0x2d) == 2 ? *(int *)(base + 0x39) : 0;
+    return 0;
 }
 
 // 0x0049f010
@@ -1336,11 +1342,13 @@ struct CUnk0049F010 {
 int CUnk0049F010::GetValue(int value)
 {
     int index = Find(value);
-    if (index < 0) {
-        return 0;
+    if (index >= 0) {
+        char *base = (char *)this + index * 0x3d;
+        if (*(int *)(base + 0x2d) == 1) {
+            return *(int *)(base + 0x31);
+        }
     }
-    char *base = (char *)this + index * 0x3d;
-    return *(int *)(base + 0x2d) == 1 ? *(int *)(base + 0x31) : 0;
+    return 0;
 }
 
 // 0x0045c5f0

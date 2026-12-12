@@ -357,10 +357,8 @@ struct CUnk0049F040 {
 int CUnk0049F040::GetValue(int value)
 {
     int index = Find(value);
-    if (index >= 0) {
-        if (*(int *)((char *)this + index * 0x3d + 0x2d) != 2) {
-            return 0;
-        }
+    if (index >= 0 &&
+        *(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
         return *(int *)((char *)this + index * 0x3d + 0x39);
     }
     return 0;
@@ -889,8 +887,8 @@ struct CUnk00483460 {
 void CUnk00483460::Dtor()
 {
     void *local;
+    int v = m_4->m_0;
     CInner00483460 *p = m_4;
-    int v = p->m_0;
     Helper(&local, v, p);
     free(m_4);
     m_4 = 0;
@@ -909,8 +907,8 @@ struct CUnk00491CB0 {
 void CUnk00491CB0::Dtor()
 {
     void *local;
+    int v = m_4->m_0;
     CInner00483460 *p = m_4;
-    int v = p->m_0;
     Helper(&local, v, p);
     free(m_4);
     m_4 = 0;
@@ -1187,13 +1185,8 @@ CNode004827B0 * __stdcall Create00482770(int a, int b, int c,
 struct CId00455670 {
     int m_0;
     unsigned short m_4;
-    CId00455670()
+    CId00455670(int ip, unsigned short port) : m_0(ip), m_4(port)
     {
-    }
-    CId00455670(int ip, unsigned short port)
-    {
-        m_0 = ip;
-        m_4 = port;
     }
 };
 #pragma pack(pop)
@@ -1211,10 +1204,7 @@ extern CObj00455670 *__stdcall Helper00453950(CId00455670 id, int a, int b);
 
 void __stdcall Wrap00455670(int value, int ip, unsigned short port)
 {
-    CId00455670 id;
-    id.m_0 = ip;
-    id.m_4 = port;
-    CObj00455670 *obj = Helper00453950(id, 0, 1);
+    CObj00455670 *obj = Helper00453950(CId00455670(ip, port), 0, 1);
     if (obj) {
         obj->m_10.Set(value);
     }
@@ -1321,27 +1311,35 @@ int __fastcall Compare00408450(const unsigned char *a,
         a++;
         b++;
     }
-    return g_table00408450[*a] - g_table00408450[*b];
+    int cb = g_table00408450[*b];
+    int ca = g_table00408450[*a];
+    return ca - cb;
 }
 
 // 0x004084a0
 int Compare004084A0(const unsigned char *a, const unsigned char *b, int n)
 {
-    while (n > 0) {
-        unsigned char c = *a;
-        n--;
-        if (!c || g_table00408450[c] != g_table00408450[*b]) {
-            goto done;
-        }
-        a++;
-        b++;
+    if (n > 0) {
+        do {
+            unsigned char c = *a;
+            n--;
+            if (!c || g_table00408450[c] != g_table00408450[*b]) {
+                goto done;
+            }
+            a++;
+            b++;
+        } while (n > 0);
     }
     n--;
 done:
     if (n < 0) {
         return 0;
     }
-    return g_table00408450[*a] - g_table00408450[*b];
+    {
+        int cb = g_table00408450[*b];
+        int ca = g_table00408450[*a];
+        return ca - cb;
+    }
 }
 
 // 0x00463630
@@ -1402,12 +1400,12 @@ extern void *Helper00409270();
 void *Wrap004093B0(void *a)
 {
     void *p = Helper004092D0(a);
-    if (p) {
-        void *q = Helper00409270();
-        free(p);
-        return q;
+    if (!p) {
+        return p;
     }
-    return p;
+    void *q = Helper00409270();
+    free(p);
+    return q;
 }
 
 // 0x004717a0

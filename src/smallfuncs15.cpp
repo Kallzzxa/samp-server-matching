@@ -186,17 +186,18 @@ void __stdcall Func00462D10(char *out)
     if (!host || !host->m_c[0]) {
         return;
     }
-    for (int i = 0;;) {
-        if (i >= 10) {
-            break;
-        }
-        strcpy(out, Import004B2258(*(int *)host->m_c[i]));
-        out += 16;
-        i++;
-        if (!host->m_c[i]) {
-            break;
-        }
+    int i = 0;
+loop00462D10:
+    if (i >= 10) {
+        goto done00462D10;
     }
+    strcpy(out, Import004B2258(*(int *)host->m_c[i]));
+    out += 16;
+    i++;
+    if (host->m_c[i]) {
+        goto loop00462D10;
+    }
+done00462D10:;
 }
 
 // 0x00465cb0 (player pool ctor)
@@ -807,8 +808,8 @@ int Func00478E00(void *amx, int *params)
 
 int Func00478E80(void *amx, int *params)
 {
+    register int *p = params;
     int len;
-    int *p = params;
     Helper00403100(amx, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
@@ -816,7 +817,7 @@ int Func00478E80(void *amx, int *params)
         if (str) {
             Helper00403350(str, (int)params, 0, len + 1);
             void *r = g_004FC480.Helper0049F040(str);
-            return r ? Helper0046FCB0(amx, p[2], r, p[3]) : 0;
+            return !r ? 0 : Helper0046FCB0(amx, p[2], r, p[3]);
         }
     }
     return 0;
@@ -1317,11 +1318,11 @@ int Func004A3359(char *buf, const char *fmt, void *args)
 // 0x0049f768 (atol)
 long Func0049F768(const char *str)
 {
+    register const unsigned char *s = (const unsigned char *)str;
     CLoc0049F768 *loc = Helper004A577D()->m_64;
     if (loc != g_004EC39C) {
         loc = Helper004A5709();
     }
-    const unsigned char *s = (const unsigned char *)str;
     for (;;) {
         int c = *s;
         int r;

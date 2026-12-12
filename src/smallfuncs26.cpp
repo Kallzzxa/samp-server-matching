@@ -195,11 +195,11 @@ extern "C" void _fassign(int flag, void *dest, const char *value)
 #pragma optimize("y", off)
 extern "C" int _ms_p5_test_fdiv(void)
 {
-    volatile double z;
     volatile double y;
     volatile double x;
-    x = 4195835.0;
+    double z;
     y = 3145727.0;
+    x = 4195835.0;
     z = x - (x / y) * y;
     return (z > 1.0) ? 1 : 0;
 }
@@ -460,13 +460,12 @@ extern "C" CPtd26 *_getptd(void)
 #pragma optimize("y", off)
 extern "C" int _RoundMan(unsigned int *m, int bit)
 {
-    bit--;
-    int i = (bit + 1) / 32;
     int carry = 0;
-    int s = 31 - (bit + 1) % 32;
+    int i = bit / 32;
+    int s = 31 - bit % 32;
     if (m[i] & (1u << s)) {
-        if (!Helper004AD47A(m, bit + 1)) {
-            carry = Helper004AD4AC(m, bit);
+        if (!Helper004AD47A(m, bit)) {
+            carry = Helper004AD4AC(m, bit - 1);
         }
     }
     m[i] &= (unsigned int)-1 << s;
@@ -586,9 +585,9 @@ extern "C" int _free_osfhnd(int fd)
 #pragma optimize("y", off)
 extern "C" void _ShrMan(unsigned int *m, int bit)
 {
-    unsigned int tmp;
-    int words;
     unsigned int carry;
+    int words;
+    unsigned int tmp;
     words = bit / 32;
     bit %= 32;
     carry = 0;

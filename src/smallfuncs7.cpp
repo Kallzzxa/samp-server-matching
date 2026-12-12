@@ -832,7 +832,7 @@ extern void Helper004A1970(char *dst, const char *src, int size);
 struct CUnk00482F40 {
     char _pad[0xc];
     int m_c;
-    void Helper(int *a, CLocal00482F40 *local);
+    void Helper(CLocal00482F40 *local, int *a);
     int Wrap(const char *name, int a, int b, int c);
 };
 
@@ -851,7 +851,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
-    Helper(&local.m_8, &local);
+    Helper(&local, &local.m_8);
     return m_c;
 }
 
@@ -1184,13 +1184,12 @@ void *CUnk00453A50::Wrap(int a, unsigned short b)
     int i = 0;
     CItem00453A50 *item = obj->m_items;
     for (; i < 5; i++, item++) {
-        unsigned short w = item->m_w0;
-        if (w == 0xffff) {
+        if (item->m_w0 == 0xffff) {
             break;
         }
-        if (w < best) {
+        if (item->m_w0 < best) {
             result = item->m_4;
-            best = w;
+            best = item->m_w0;
         }
     }
     return result;
@@ -1878,11 +1877,14 @@ void CUnk0044EAF0::Clear()
         m_4 = next;
         if (next == m_c) {
             m_4 = 0;
-            operator delete(m_0[m_c - 1]);
+            void *p = m_0[m_c - 1];
+            operator delete(p);
         } else if (!next) {
-            operator delete(m_0[m_c - 1]);
+            void *p = m_0[m_c - 1];
+            operator delete(p);
         } else {
-            operator delete(*(m_0 + next - 1));
+            void *p = m_0[next - 1];
+            operator delete(p);
         }
     }
 }
@@ -2291,13 +2293,11 @@ extern void Helper0040DDD0(void *p, int a, int b);
 void Wrap004168E0(void *p)
 {
     CPair004168E0 *pair = Helper004154A0(p, 0);
-    int a = 0;
-    int b = 0;
     if (pair) {
-        a = pair->m_0;
-        b = pair->m_4;
+        Helper0040DDD0(p, pair->m_0, pair->m_4);
+    } else {
+        Helper0040DDD0(p, 0, 0);
     }
-    Helper0040DDD0(p, a, b);
 }
 
 // 0x00477220

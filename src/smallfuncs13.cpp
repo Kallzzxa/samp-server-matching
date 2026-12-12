@@ -361,7 +361,9 @@ void CUnk004845A0::Wrap(float f)
     } else if (f > g_004BE484) {
         f = g_004BE484;
     }
-    int v = (int)((f + g_004BE484) * g_004BEF18);
+    f += g_004BE484;
+    f *= g_004BEF18;
+    int v = (int)f;
     Wrap2(&v, 16, 1);
 }
 
@@ -393,13 +395,23 @@ struct CUnk0049F070 {
 float CUnk004891B0::Wrap(int id)
 {
     int idx = Find(id);
-    return idx >= 0 && m_arr[idx].m_2d == 3 ? m_arr[idx].m_35 : g_004B2700;
+    if (idx >= 0) {
+        if (m_arr[idx].m_2d == 3) {
+            return m_arr[idx].m_35;
+        }
+    }
+    return g_004B2700;
 }
 
 float CUnk0049F070::Wrap(int id)
 {
     int idx = Find(id);
-    return idx >= 0 && m_arr[idx].m_2d == 3 ? m_arr[idx].m_35 : g_004B2700;
+    if (idx >= 0) {
+        if (m_arr[idx].m_2d == 3) {
+            return m_arr[idx].m_35;
+        }
+    }
+    return g_004B2700;
 }
 
 // 0x0048ed50 / 0x0048edc0 (vector bounds checks, cdecl)
@@ -653,7 +665,7 @@ void CUnk00487FE0::Wrap(unsigned short id, int v, char *str)
     if (id >= 0x400 || !m_pp[id]) {
         return;
     }
-    CElem00487FE0 *e = (CElem00487FE0 *)((char *)m_arr + id * 0x21);
+    CElem00487FE0 *e = &m_arr[id];
     if (e->m_0) {
         Helper0049F666(e->m_0);
     }

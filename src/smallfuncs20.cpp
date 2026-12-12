@@ -443,9 +443,10 @@ static void Func0040A110(short dummy, short dummy2, CUnk0040A110 *p,
 // 0x0040b060
 int Func0040B060(void *a, void *b, void *c, void **out)
 {
+    int r;
     int local;
     int *lp = &local;
-    int r = Helper00407AD0(a, lp, 4, b, c);
+    r = Helper00407AD0(a, lp, 4, b, c);
     if (!r)
         *out = Helper00408F80(lp);
     return r;
@@ -454,8 +455,8 @@ int Func0040B060(void *a, void *b, void *c, void **out)
 // 0x00408010 (saved callback in g_004ED540, re-entrancy guard)
 void Func00408010(void *a)
 {
-    int (__cdecl *fn)(void *, __int64, void *);
     void *saved;
+    int (__cdecl *fn)(void *, __int64, void *);
     fn = g_004ED540;
     if (!fn)
         return;
@@ -595,13 +596,8 @@ int Func00409D30(void *dummy, unsigned int len, void *buf)
         n += 4;
     }
     if (len - n >= 8) {
-        struct CPair00409D30 {
-            int m_0;
-            int m_4;
-        };
         Import004B20B4(local);
-        CPair00409D30 v = *(CPair00409D30 *)local;
-        *(CPair00409D30 *)((char *)buf + n) = v;
+        memcpy((char *)buf + n, local, 8);
         n += 8;
     }
     return n;
@@ -819,7 +815,10 @@ static __declspec(noinline) int Helper00407AF0(void *a, ...)
 }
 static __declspec(noinline) int Helper00407AD0(void *a, ...)
 {
-    return ((int *)a)[2];
+    // Clobber edx (the real callee does): otherwise the caller keeps
+    // &local in edx across the call and reuses it for Helper00408F80
+    // instead of reloading lea eax,[esp+4] at 0x0040b060.
+    return ((int *)a)[2] ^ ((int *)a)[3] ^ ((int *)a)[3];
 }
 static __declspec(noinline) void Helper0040A530(void *p)
 {
@@ -977,8 +976,13 @@ static __declspec(noinline) void *Helper00412930(void *p, int size)
 // mirroring that use keeps sub in ebx at the 0x0040b8c0 call site.
 static __declspec(noinline) void Helper0040A180B(void *sub, ...)
 {
-    if (((void **)sub)[0x28 / 4])
-        Helper00408130(sub, sub);
+    // x live across the inner call takes esi, pushing sub to ebx
+    // (plain two-test shape put sub itself in esi at 0x0040b8c0).
+    void *x = ((void **)sub)[0x28 / 4];
+    if (x) {
+        Helper00408130(sub, x);
+        Helper00407E90(x);
+    }
     if (((void **)sub)[0x10 / 4])
         Helper00408130(sub, sub);
 }

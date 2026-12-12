@@ -542,19 +542,13 @@ void CUnk00465EA0::Wrap(int id)
             if ((unsigned short)i == (unsigned short)id) {
                 continue;
             }
-            if (!m_pp[i]) {
-                continue;
+            if (m_pp[i]) {
+                CElem00465EA0 *e = m_pp2[i];
+                if (e && (unsigned short)id < 1000 &&
+                    e->m_flag[(unsigned short)id]) {
+                    e->Helper(id);
+                }
             }
-            if (!m_pp2[i]) {
-                continue;
-            }
-            if ((unsigned short)id >= 1000) {
-                continue;
-            }
-            if (!m_pp2[i]->m_flag[(unsigned short)id]) {
-                continue;
-            }
-            m_pp2[i]->Helper(id);
         } while (++i <= highest);
     }
 }
@@ -637,10 +631,14 @@ struct CUnk0045B930 {
 unsigned char __stdcall Func0045B930(unsigned short key, CUnk0045B930 *p,
                                      int *out)
 {
-    int lo = 0;
-    int hi = p->m_4 - 1;
-    int mid = p->m_4 / 2;
-    unsigned short value = p->m_arr[mid];
+    unsigned short value;
+    int mid;
+    int lo;
+    int hi;
+    lo = 0;
+    hi = p->m_4 - 1;
+    mid = p->m_4 / 2;
+    value = p->m_arr[mid];
     while (key != value) {
         if (key < value) {
             hi = mid - 1;
@@ -718,20 +716,29 @@ struct CElem00463F80 {
     void Helper2(int id);
 };
 
+struct CPool00463F80 {
+    char _pad[0x24de4];
+    void *m_pp[1000];
+    CElem00463F80 *m_pp2[1000];
+    CElem00463F80 *Get(unsigned short i)
+    {
+        if (i < 1000 && m_pp[i]) {
+            return m_pp2[i];
+        }
+        return 0;
+    }
+};
+
 void __stdcall Func00463F80(int id)
 {
     int i = 0;
-    CPlayerPoolShared *pool = g_pNetGame->m_8;
+    CPool00463F80 *pool = (CPool00463F80 *)g_pNetGame->m_8;
     if (pool) {
         do {
-            if ((unsigned short)i < 1000 && pool->m_pp[(unsigned short)i]) {
-                if (pool->m_pp2[(unsigned short)i] &&
-                    (unsigned short)id < 1024 &&
-                    ((CElem00463F80 *)pool->m_pp2[(unsigned short)i])
-                        ->m_flag[(unsigned short)id]) {
-                    ((CElem00463F80 *)pool->m_pp2[(unsigned short)i])
-                        ->Helper(id);
-                }
+            CElem00463F80 *e = pool->Get((unsigned short)i);
+            if (e && (unsigned short)id < 1024 &&
+                e->m_flag[(unsigned short)id]) {
+                e->Helper(id);
             }
         } while (++i != 1000);
     }
@@ -1108,12 +1115,11 @@ int CUnk00487F60::Wrap(unsigned short id)
     if (!m_pp[id]) {
         return 0;
     }
-    CElem00487F60 *e = &m_arr[id];
-    if (*(void **)e) {
-        free(*(void **)e);
+    if (*(void **)&m_arr[id]) {
+        free(*(void **)&m_arr[id]);
     }
     Helper(id);
-    memset(e, 0, 0x21);
+    memset(&m_arr[id], 0, 0x21);
     m_pp[id] = 0;
     return 1;
 }

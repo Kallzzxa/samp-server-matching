@@ -904,7 +904,8 @@ int Func00471B70(void *amx, int *params)
     }
     str = g_004FC400;
 done:
-    Helper00495AE0(g_004FC438, (unsigned short)params[1], params[2], str);
+    Helper00495AE0(g_004FC438, *(unsigned short *)&params[1], params[2],
+                   str);
     return 1;
 }
 
@@ -912,10 +913,10 @@ done:
 int Func00472B70(void *amx, int *params)
 {
     CBit32 bs;
-    unsigned short id = (unsigned short)params[1];
-    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
-        g_004FC438->m_8->m_2334[id] = 0;
-        g_004FC438->Send00493C10(g_sz004BE528, &bs, id, 2);
+    if ((unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        g_004FC438->m_8->m_2334[(unsigned short)params[1]] = 0;
+        g_004FC438->Send00493C10(g_sz004BE528, &bs, params[1], 2);
         return 1;
     }
     return 0;

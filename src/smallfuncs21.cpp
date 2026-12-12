@@ -220,20 +220,22 @@ __declspec(noinline) int CUnk00452300::Wrap(CId21 *key, bool *found)
     int mid = m_4 / 2;
     int lo = 0;
     int r = Helper0044FD20(key, &m_0[mid]);
-    while (r != 0) {
+    for (;;) {
+        if (r == 0) {
+            *found = true;
+            return mid;
+        }
         if (r < 0)
             hi = mid - 1;
         else
             lo = mid + 1;
         mid = (hi - lo) / 2 + lo;
         if (lo > hi)
-            goto notfound;
+            break;
         r = Helper0044FD20(key, &m_0[mid]);
     }
-    *found = true;
-    return mid;
-notfound:
-    return (*found = false, lo);
+    *found = false;
+    return lo;
 }
 
 // 0x004538a0 (ID lookup: binary search or linear scan)
@@ -269,7 +271,7 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         return -1;
     }
     for (unsigned int i = 0; i < m_8; i++) {
-        if ((*(m_33c + i)).m_0.m_0 && (*(m_33c + i)).m_0.m_1.Equal(&id))
+        if (i[m_33c].m_0.m_0 && i[m_33c].m_0.m_1.Equal(&id))
             return i;
     }
     return -1;
@@ -617,15 +619,15 @@ struct CUnk00463450 : CBase00463450 {
 
 CUnk00463450::CUnk00463450()
 {
-    int val;
     int key;
+    CObj00463450 *val;
     key = 0;
     val = 0;
-    Helper00462DE0(&val, &key);
-    val = (int)new CObj00463450;
-    ((CObj00463450 *)val)->Method0044E700(g_obj004CE240);
+    Helper00462DE0((int *)&val, &key);
+    val = new CObj00463450;
+    val->Method0044E700(g_obj004CE240);
     key = 0;
-    Method004633B0(&key, &val);
+    Method004633B0(&key, (int *)&val);
 }
 
 // 0x004636c0 (ctor: member subobject ctor at +0)

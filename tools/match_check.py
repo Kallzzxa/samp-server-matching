@@ -214,6 +214,9 @@ def main():
                 print(f"    orig: {orig_bytes.hex()}")
                 print(f"    obj:  {found[0].hex()}")
                 print(f"    relocs: {sorted(found[1])}")
+                dir32 = {o: v for o, v in sorted(found[1].items()) if v[0] == 0x0006 and v[2] == found[2]}
+                if dir32:
+                    print(f"    dir32_same_sec: {dir32}")
 
     if not args.compile_only:
         print(f"\nByte-match summary: {matched_count}/{total_checked} matched, {mismatches} mismatched/missing")

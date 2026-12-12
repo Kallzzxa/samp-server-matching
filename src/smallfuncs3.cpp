@@ -1443,10 +1443,10 @@ struct CElem00463DE0 {
 struct CUnk00463DE0 {
     void *m_pp[1024];
     CElem00463DE0 m_elem[1024];
-    void ZeroPool();
+    CUnk00463DE0();
 };
 
-void CUnk00463DE0::ZeroPool()
+CUnk00463DE0::CUnk00463DE0()
 {
     void **pp = m_pp;
     CElem00463DE0 *e = m_elem;
@@ -1462,10 +1462,10 @@ struct CUnk004645A0 {
     void *m_pp1[1000];
     void *m_pp2[1000];
     int m_2ee0;
-    void ZeroArrays();
+    CUnk004645A0();
 };
 
-void CUnk004645A0::ZeroArrays()
+CUnk004645A0::CUnk004645A0()
 {
     for (int i = 0; i < 1000; i++) {
         m_pp1[i] = 0;
@@ -1598,10 +1598,10 @@ struct CUnk00466B80 {
     void *m_pp0[2048];
     void *m_pp1[2048];
     void *m_pp2[2048];
-    void ZeroArrays();
+    CUnk00466B80();
 };
 
-void CUnk00466B80::ZeroArrays()
+CUnk00466B80::CUnk00466B80()
 {
     for (int i = 0; i < 2048; i++) {
         m_pp0[i] = 0;

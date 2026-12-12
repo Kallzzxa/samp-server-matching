@@ -575,28 +575,27 @@ struct CNode0040AE30 {
     CNode0040AE30 *m_c;
 };
 
-__declspec(noinline) void *Func0040AE30(void *ppp, int n)
+__declspec(noinline) void *Func0040AE30(CNode0040AE30 **pp, int n)
 {
-    CNode0040AE30 **pp = (CNode0040AE30 **)ppp;
     CNode0040AE30 *node = *pp;
     if (!node) {
         return node;
-    }
-    if (n == 1) {
+    } else if (n == 1) {
         *pp = node->m_8;
         node->m_8 = 0;
         node->m_c = 0;
         return node;
+    } else {
+        int m = n - 1;
+        CNode0040AE30 *r = (CNode0040AE30 *)Func0040AE30(pp, m);
+        CNode0040AE30 *cur = *pp;
+        if (!cur)
+            return r;
+        cur->m_c = r;
+        *pp = cur->m_8;
+        cur->m_8 = (CNode0040AE30 *)Func0040AE30(pp, m);
+        return cur;
     }
-    int m = n - 1;
-    CNode0040AE30 *r = (CNode0040AE30 *)Func0040AE30(pp, m);
-    CNode0040AE30 *cur = *pp;
-    if (!cur)
-        return r;
-    cur->m_c = r;
-    *pp = cur->m_8;
-    cur->m_8 = (CNode0040AE30 *)Func0040AE30(pp, m);
-    return cur;
 }
 
 // 0x00403930
@@ -633,18 +632,20 @@ void Func00403930(int x, int y)
 }
 
 // 0x0040ae90
-void *Func0040AE90(void *pp)
+void *Func0040AE90(void *p_)
 {
-    CNode0040AE30 *p = (CNode0040AE30 *)pp;
-    pp = p->m_8;
+    CNode0040AE30 *p = (CNode0040AE30 *)p_;
+    CNode0040AE30 *pp = p->m_8;
     p->m_8 = 0;
     p->m_c = 0;
-    for (int i = 1; pp; i++) {
-        CNode0040AE30 *cur = (CNode0040AE30 *)pp;
+    int i = 1;
+    while (pp) {
+        CNode0040AE30 *cur = pp;
         pp = cur->m_8;
         cur->m_c = p;
-        cur->m_8 = (CNode0040AE30 *)Func0040AE30(&pp, i);
         p = cur;
+        cur->m_8 = (CNode0040AE30 *)Func0040AE30(&pp, i);
+        i++;
     }
     return p;
 }

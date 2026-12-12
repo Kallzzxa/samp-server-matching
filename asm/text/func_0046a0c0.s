@@ -22,3 +22,6 @@
 0046a11b  51                       PUSH ECX
 0046a11c  c7 44 24 24 58 53 4c 00  MOV dword ptr [ESP + 0x24],0x4c5358
 0046a124  e8 d7 81 03 00           CALL 0x004a2300
+; COMDAT tail: 1 byte (int3 after noreturn throw) from original .text
+; immediately after the inventory range; verified batch 14.
+0046a129  cc 
