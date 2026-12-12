@@ -1019,7 +1019,7 @@ __declspec(noinline) static int Func00406C90(char *dst, const char *src)
     int n = ((unsigned char)*src - 0x20) & 0x3f;
     int count = n;
     src++;
-    while (len > 0) {
+    while (n > 0) {
         if (n-- > 0)
             *dst++ = (char)(((src[0] - 0x20) << 2) |
                             (((src[1] - 0x20) >> 4) & 3));
