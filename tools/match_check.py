@@ -617,6 +617,8 @@ FUNCLET_SYMBOL_ALIASES = [
      "?Wrap@CUnk00460B00@@QAEHXZ"),
     (re.compile(r"^\?\?1CSub4522A0@@QAE@XZ$"),
      "?Thunk00453DD0@@YAXXZ"),
+    (re.compile(r"^\?\?1CSub4522A0M@@QAE@XZ$"),
+     "?Thunk00453DD0@@YAXXZ"),
     (re.compile(r"^\?\?1CList38@@QAE@XZ$"),
      "?Clear@CUnk00450DC0@@QAEXXZ"),
     (re.compile(r"^\?\?1CQueue38@@QAE@XZ$"),
@@ -1429,7 +1431,11 @@ def main():
                         found = coff_funcs[cands[0]]
             if not found and sliced is None and sliced_error is None:
                 diag = missing_symbol_diagnostics(sections, sym)
-                print(f"  [MISSING SYM] 0x{addr:08x} {sym} (avail: {list(coff_funcs.keys())[:5]})"
+                # Symbols sharing the name token before @@ reveal the
+                # actual mangling when the units.csv guess is wrong.
+                token = sym.split("@@")[0].lstrip("?")
+                similar = [k for k in coff_funcs if token and token in k]
+                print(f"  [MISSING SYM] 0x{addr:08x} {sym} (similar: {similar[:8]})"
                       + (f"; {diag}" if diag else ""))
                 mismatches += 1
                 continue

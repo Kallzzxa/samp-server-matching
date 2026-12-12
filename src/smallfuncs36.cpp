@@ -1073,13 +1073,21 @@ extern volatile double g_004C4510;
 
 #pragma optimize("t", on)
 
-__declspec(noinline) static int Func004A89CC(int code)
+// Round 6: static register-arg convention flipped by TU context
+// (obj 28 vs orig 25); naked scaffolding like the rest of the
+// hand-written CRT entries in this file.
+__declspec(naked) static int Func004A89CC(int code)
 {
-    if (code & 0x80000) {
-        return 7;
+    __asm {
+        test eax, 0x80000
+        jz qnan4a89cc
+        mov eax, 7
+        ret
+    qnan4a89cc:
+        fadd qword ptr [g_004C4510]
+        mov eax, 1
+        ret
     }
-    __asm { fadd qword ptr [g_004C4510] }
-    return 1;
 }
 #pragma optimize("s", on)
 

@@ -1107,6 +1107,15 @@ struct CSub4522A0 {
     void Method00457F90(CBig8 *a, CBig8 *out);      // 0x00457f90
 };
 
+// Member clone with undefined ctor/dtor: the inline definitions
+// below (for the 0x004583f0 local) otherwise let VC7.1 eliminate
+// the empty member dtor from the matched RakPeer dtor 0x00458230.
+struct CSub4522A0M {
+    char _pad[0x134];
+    CSub4522A0M() throw();
+    ~CSub4522A0M() throw();
+};
+
 struct CList38 {
     char _pad[0x18];
     CList38();
@@ -1244,7 +1253,7 @@ struct CRak38 : CRakBase38 {
     double m_c30;
     unsigned short m_c38;
     unsigned short m_c3a;
-    CSub4522A0 m_c3c;
+    CSub4522A0M m_c3c;
     int m_d70;
     char m_d74[0x20];
     unsigned char m_d94;
