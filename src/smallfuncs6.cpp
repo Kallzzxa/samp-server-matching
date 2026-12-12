@@ -1408,7 +1408,7 @@ static __declspec(noinline) int Helper004338A0(void *db, int zName,
     return n + *(int *)db;
 }
 
-extern __fastcall int Helper004340C0(int rc);
+extern int __fastcall Helper004340C0(int rc);
 
 int Wrap00437520(CArg00437520 *p, int a, int b, int c, int d, int e)
 {
