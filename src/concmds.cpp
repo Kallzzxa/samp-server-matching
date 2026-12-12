@@ -1,20 +1,14 @@
 // Decompiled from samp-server.exe (SA-MP 0.3.DL-R1), console commands (0x0048fbc0..0x00490295)
 #include "main.h"
+#include "concmds.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-extern void con_exec();    // 0x00491150 (pending)
-extern void con_varlist(); // 0x004909c0 (pending)
-
-#pragma pack(push, 1)
-struct ConsoleCommand_s {
-    char szCmd[255];         // +0x000
-    BYTE bFlags;             // +0x0ff
-    void (*pfnCmd)(void);    // +0x103
-}; // wait: 255 + 4? No: 0x107 total = 255 + 4-byte flags? Let's verify: 0xff + 4 + 4 = 0x107!
-#pragma pack(pop)
+extern void con_exec();
+extern void con_varlist();
+extern void con_cmdlist();
 
 // 0x0048fbc0
 void con_exit()
@@ -267,6 +261,20 @@ void con_unloadfs()
     }
 }
 
+// 0x00490200
+void con_cmdlist()
+{
+    logprintf("Console Commands:");
+    for (int i = 0; i < 20; i++) {
+        logprintf(
+            "  %s%s",
+            ConsoleCommands[i].szCmd,
+            (ConsoleCommands[i].dwFlags & CON_VARFLAG_DEBUG) ? " (DEBUG)" : ""
+        );
+    }
+    logprintf("");
+}
+
 // 0x00490260
 void TrimTrailingSpaces(char *s)
 {
@@ -279,3 +287,94 @@ void TrimTrailingSpaces(char *s)
         }
     }
 }
+
+// 0x004909c0
+void con_varlist()
+{
+    pConsole->PrintVariableList();
+}
+
+// 0x00491150
+void con_exec()
+{
+    char *szFile = strtok(NULL, " ");
+    if (!szFile) {
+        logprintf("Usage:");
+        logprintf("  exec <filename>");
+        return;
+    }
+
+    char szFilename[1024];
+    sprintf(szFilename, "%s.cfg", szFile);
+    FILE *f = fopen(szFilename, "r");
+    if (!f) {
+        logprintf("Unable to exec file '%s'.", szFilename);
+        return;
+    }
+
+    char szLine[1025];
+    char szVar[1025];
+    memset(szLine, 0, sizeof(szLine));
+    while (fgets(szLine, 1024, f)) {
+        int len = (int)strlen(szLine);
+        if (len > 1024) {
+            memset(szLine, 0, sizeof(szLine));
+            continue;
+        }
+        if (len > 0 && szLine[len - 1] == '\n') {
+            szLine[len - 1] = '\0';
+        }
+        len = (int)strlen(szLine);
+        if (len > 0 && szLine[len - 1] == '\r') {
+            szLine[len - 1] = '\0';
+        }
+        if (!szLine[0]) {
+            continue;
+        }
+
+        int lineLen = (int)strlen(szLine);
+        for (int i = 0; i < lineLen - 1; i++) {
+            if ((szLine[i] == '/' && szLine[i + 1] == '/') || szLine[i] == '#') {
+                szLine[i] = '\0';
+                break;
+            }
+        }
+
+        if (strlen(szLine) > 2 && szLine[0] != '/' && szLine[1] != '/') {
+            memset(szVar, 0, sizeof(szVar));
+            for (int i = 0; szLine[i] != '\0' && szLine[i] != ' '; i++) {
+                szVar[i] = szLine[i];
+            }
+            if (pConsole->FindVariable(szVar)) {
+                pConsole->Execute(szLine);
+            }
+        }
+        memset(szLine, 0, sizeof(szLine));
+    }
+
+    fclose(f);
+}
+
+// 0x004ea848
+ConsoleCommand_s ConsoleCommands[20] = {
+    { "echo",       0, con_echo },
+    { "exec",       0, con_exec },
+    { "cmdlist",    0, con_cmdlist },
+    { "varlist",    0, con_varlist },
+    { "exit",       0, con_exit },
+    { "kick",       0, con_kick },
+    { "ban",        0, con_ban },
+    { "gmx",        0, con_gmx },
+    { "changemode", 0, con_changemode },
+    { "say",        0, con_say },
+    { "reloadbans", 0, con_reloadbans },
+    { "reloadlog",  0, con_reloadlog },
+    { "players",    0, con_players },
+    { "banip",      0, con_banip },
+    { "unbanip",    0, con_unbanip },
+    { "gravity",    0, con_gravity },
+    { "weather",    0, con_weather },
+    { "loadfs",     0, con_loadfs },
+    { "unloadfs",   0, con_unloadfs },
+    { "reloadfs",   0, con_reloadfs },
+};

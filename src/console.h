@@ -42,7 +42,9 @@ public:
     void SetIntVariable(const char *pVarName, int iInt);   // 0x00490ca0
     bool GetBoolVariable(const char *pVarName);            // 0x00490cc0
 
-    void Execute(const char *pExecLine);                   // 0x00490ce0 (pending)
+    void Execute(const char *pExecLine);                   // 0x00490ce0
+    void PrintVariableList();                              // 0x004905e0
+    void SendRules(SOCKET s, const char *data, struct sockaddr_in *to, int tolen); // 0x00490770
     void ModifyVariable(const char *pVarName, const char *pVarValue); // 0x004910c0 (pending)
 
     void AddVariable(const char *pVarName, CON_VARTYPE VarType, DWORD VarFlags,
