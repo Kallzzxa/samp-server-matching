@@ -305,17 +305,30 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         // tests (imm NULL stores in the else branches then
         // have no cmp-reg,ebx zero-register use keeping
         // ebx=0 alive; obj 345 vs orig 360).
+        // B18R4: callback fields bound as references before
+        // the flag tests (forceinline clear helpers round 9,
+        // volatile flag tests R2, guard clause R3 all kept
+        // ebx=0 alive for mov [esi+0x18],ebx stores, obj
+        // 346/360).  Stores through a reference alias are
+        // addressed stores with no reusable zero-register
+        // candidate, so the else arms should emit orig imm
+        // NULL stores (mov [esi+0x18],0 etc.), the ctor zero
+        // dies in ecx, and no ebx push remains.
+        AmxLoad_t &amxLoad = pPluginData->AmxLoad;
+        AmxUnload_t &amxUnload = pPluginData->AmxUnload;
+        ProcessTick_t &processTick = pPluginData->ProcessTick;
         if (*(volatile DWORD *)&pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES) {
-            pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
-            pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
+            amxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
+            amxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
         } else {
-            ClearAmxCallbacks(pPluginData);
+            amxLoad = NULL;
+            amxUnload = NULL;
         }
 
         if (*(volatile DWORD *)&pPluginData->dwSupportFlags & SUPPORTS_PROCESS_TICK) {
-            pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
+            processTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
         } else {
-            ClearProcessTick(pPluginData);
+            processTick = NULL;
         }
 
         if (!pPluginData->Load(m_pPluginData)) {

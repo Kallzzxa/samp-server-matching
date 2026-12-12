@@ -480,11 +480,17 @@ extern char g0047B650_004BE8E4[];
 
 int Func0047B650(void *amx, int *params)
 {
+    // B18R4: ushort* alias over params (member Write16 +
+    // (ushort)params[i] casts R3 same size, diff). Orig
+    // xor eax/mov ax,[esi+4], xor edx/mov dx,[esi+8] --
+    // genuine ushort lvalue loads, not int-cell casts;
+    // par[2]/par[4] are the low words of params[1]/[2].
     CBit0047B650 bs;
-    bs.Write16((unsigned short)params[1]);
-    bs.Write16((unsigned short)params[2]);
+    unsigned short *par = (unsigned short *)params;
+    bs.Write16(par[2]);
+    bs.Write16(par[4]);
     CByte0047B650 y;
-    y.m_0 = *(unsigned char *)&params[3];
+    y.m_0 = ((unsigned char *)par)[12];
     bs.Write0047B650_0044DF40((char *)&y, 8, 1);
     g0047B650_004FC438->SendAll0047B650_00493960(g0047B650_004BE8E4, &bs,
                                                  0xffff, 3);
@@ -522,12 +528,18 @@ int Func0047B730(void *amx, int *params)
     // B18R3: named id local declared after bs (orig xor
     // eax,eax / mov ax,[esi+4] only at the Send; B18R2
     // *(ushort*)&params[1] inline same size, diff).
+    // B18R4: ushort* alias as at 47b650 (id local +
+    // casts R3 same size, diff). Orig xor eax/mov ax,
+    // [esi+8] / xor edx/mov dx,[esi+c] for the writes
+    // and xor eax/mov ax,[esi+4] at the Send: all three
+    // are ushort lvalue loads par[4]/par[6]/par[2].
     CBit0047B730 bs;
-    unsigned short id = (unsigned short)params[1];
-    Write16U0047B730(&bs, (unsigned short)params[2]);
-    Write16U0047B730(&bs, (unsigned short)params[3]);
+    unsigned short *par = (unsigned short *)params;
+    unsigned short id = par[2];
+    Write16U0047B730(&bs, par[4]);
+    Write16U0047B730(&bs, par[6]);
     CByte0047B730 y;
-    y.m_0 = *(unsigned char *)&params[4];
+    y.m_0 = ((unsigned char *)par)[16];
     bs.Write0047B730_0044DF40((char *)&y, 8, 1);
     g0047B730_004FC438->Send0047B730_00493C10(
         g0047B730_004BE8E4, &bs, id, 3);
@@ -602,6 +614,10 @@ struct CPool0047D7A0 {
     void *m_24de4[1];
     char _pad2[0x2de6c - 0x24de8];
     void *m_2de6c[1];
+    int Check(unsigned short id)
+    {
+        return id < 1000 && m_24de4[id] != 0;
+    }
 };
 #pragma pack(pop)
 
@@ -632,10 +648,16 @@ int Func0047D7A0(void *amx, int *params)
     // B18R3: no par alias, params direct (orig esi=params
     // loaded only after the pool null test; B18R2 plain
     // par alias same size, scheduling diff).
+    // B18R4: pool->Check(id) inline method (direct &&
+    // chain R3 same size, diff). Orig mov ax,[esi+4]
+    // (partial, eax=netgame) / cmp ax,3e8 / movzx ecx,
+    // ax / mov edx,[ebx+ecx*4+24de4]: the id is
+    // materialised in AX as a by-value ushort argument
+    // and reused as the index, as in the matched
+    // natives' Check/Get pool helpers.
     CBit0047D7A0 bs;
     CPool0047D7A0 *pool = g_p0047D7A0_004FC438->m_8;
-    if (pool && (unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
+    if (pool && pool->Check((unsigned short)params[1])) {
         register int flag = params[2];
         Write16U0047D7A0(&bs, (unsigned short)params[1]);
         if (flag ||
@@ -818,11 +840,22 @@ void CUnk00485DB0::Wrap(char *p)
     char *pp = p;
     m_307e = m_3075;
     if (Method004842C0(pp)) {
+        // B18R4: named ushort w declared BEFORE y and
+        // written directly (helper temp created after y
+        // R3 same size, diff). Orig slot order is bs /
+        // w / y descending (w lea [esp+14], y lea
+        // [esp+10] after the arg pushes): the Write16
+        // temp slot sits ABOVE the byte slot even
+        // though y is written first, so w must be
+        // declared (allocated) before y, as in the
+        // matched direct-w form at 48a640.
         CBit00485DB0 bs;
+        unsigned short w;
         CByte00485DB0 y;
         y.m_0 = 0xce;
         bs.Write((char *)&y, 8, 1);
-        Write16U00485DB0(&bs, m_2d53);
+        w = m_2d53;
+        bs.Write((char *)&w, 16, 1);
         bs.Write2(pp, 0x28);
         g_p00485DB0_004FC438->Send00493D40(&bs, m_2d53, 0);
     }
@@ -1262,23 +1295,30 @@ struct CUnk0048966F {
 };
 int __fastcall Func0048966F(CUnk0048966F *self, CPool0048966F *pool)
 {
-    // B18R3: for loop with the ushort id local kept (orig
-    // test edi,edi / jl exit / mov edi,edi pad / head
-    // cmp si,0x3e8; B18R2 guard+goto was 99 vs orig 96 --
-    // earlier for attempts predated the id local).
+    // B18R4: guarded do-while (for form R3 obj 95 vs
+    // orig 96). Orig edi=highest / xor esi / test edi
+    // / jl exit / mov edi,edi alignment pad / head cmp
+    // si,3e8, bottom inc esi / cmp esi,edi / jle head:
+    // a do-while rotation with the i<=highest test
+    // only at the bottom and the signed pre-guard on
+    // highest alone, which should also restore the
+    // 2-byte loop-head pad the for form dropped.
     int highest = pool->m_highest;
-    for (int i = 0; i <= highest; i++) {
-        if ((unsigned short)i < 1000 &&
-            pool->m_pp[(unsigned short)i]) {
-            CElem0048966F *e = pool->m_pp2[(unsigned short)i];
-            if (e) {
-                unsigned short id = e->m_3022;
-                if (id == self->m_64 &&
-                    (e->m_2f95 == 2 || e->m_2f95 == 3)) {
-                    return 1;
+    int i = 0;
+    if (highest >= 0) {
+        do {
+            if ((unsigned short)i < 1000 &&
+                pool->m_pp[(unsigned short)i]) {
+                CElem0048966F *e = pool->m_pp2[(unsigned short)i];
+                if (e) {
+                    unsigned short id = e->m_3022;
+                    if (id == self->m_64 &&
+                        (e->m_2f95 == 2 || e->m_2f95 == 3)) {
+                        return 1;
+                    }
                 }
             }
-        }
+        } while (++i <= highest);
     }
     return 0;
 }
@@ -1326,15 +1366,23 @@ void CUnk0048A230::Wrap(int a1, int model)
         register unsigned char *p =
             (unsigned char *)this + 0xb7 + g_table0048A230[idx];
         if (*p && *p - 1 == idx) {
-            // B18R3: by-value ushort temp for m_64 plus a
-            // separate int temp for model (orig xor eax /
-            // mov ax,[edi+64] / dword store, then mov
-            // [same slot],ebx; B18R2 shared ushort w with
-            // *(int*)&w=model same size, diff).
+            // B18R4: union temp (separate w/w2 temps R3
+            // and *(int*)&w pun R2 both same size, diff).
+            // Orig both writes use the SAME slot (lea
+            // ecx,[esp+14] then lea edx,[esp+14] after
+            // the pushes): xor eax/mov ax,[edi+64]/mov
+            // [slot],eax, then mov [slot],ebx. A union
+            // {ushort w; int x;} forces one slot with
+            // typed stores instead of a cast pun.
             CBit0048A230 bs;
-            Write16U0048A230(&bs, m_64);
-            int w2 = model;
-            bs.Method0044DF40((char *)&w2, 16, 1);
+            union {
+                unsigned short w;
+                int x;
+            } v;
+            v.w = m_64;
+            bs.Method0044DF40((char *)&v.w, 16, 1);
+            v.x = model;
+            bs.Method0044DF40((char *)&v.x, 16, 1);
             g_pNetGame0048A230->Send00493B20(g_sz0048A230, &bs,
                                              m_64, a1, 2);
             *p = 0;

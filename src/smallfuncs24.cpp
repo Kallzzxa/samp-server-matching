@@ -437,6 +437,17 @@ void Func00452AA0(unsigned int *out)
 // edi,&tmp[N] + lea ecx,[ecx] loop pad = the 9 missing
 // bytes).
 
+// R4: copy returning the end pointer (std::copy shape);
+// the returned end sizes the memset, materializing the
+// dead lea edi,&tmp[N] + xor ecx,ecx residue in orig.
+__forceinline unsigned int *CopyEnd24(unsigned int *dst,
+                                      unsigned int *src,
+                                      unsigned int n)
+{
+    memcpy(dst, src, n * 4);
+    return dst + n;
+}
+
 // 0x00452b50 (out[16] = a[16] * b[16])
 void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 {
@@ -468,9 +479,10 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
     // movsd, dead xor ecx,ecx + lea edi,&tmp[16], lea
     // ecx,[ecx] loop pad; memcpy + end-diff memset
     // folded the residue, obj 130 vs orig 139).
-    CBig16_24 tmp = *(CBig16_24 *)a;
-    memset(out, 0, sizeof(tmp));
-    BIGMUL24(out, b, tmp.w, 16, Helper004513E0, Helper004516C0)
+    unsigned int tmp[16];
+    unsigned int *end = CopyEnd24(tmp, a, 16);
+    memset(out, 0, (char *)end - (char *)tmp);
+    BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
 }
 
 // 0x00453390 (out[8] = a[8] * b[8])
@@ -493,9 +505,10 @@ void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
     // stores, lea edi,&tmp[8] sunk between stores 6
     // and 7, lea ecx,[ecx] pad; memcpy + end-diff
     // memset folded the residue, obj 146 vs orig 155).
-    CBig8_24 tmp = *(CBig8_24 *)a;
-    memset(out, 0, sizeof(tmp));
-    BIGMUL24(out, b, tmp.w, 8, Helper004511E0, Helper00451180)
+    unsigned int tmp[8];
+    unsigned int *end = CopyEnd24(tmp, a, 8);
+    memset(out, 0, (char *)end - (char *)tmp);
+    BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
 }
 
 // ---- modular-arithmetic wrappers ----
@@ -591,35 +604,16 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // y[4]/y[5] stores, y[2], y[6], y[3], lea r,
     // y[7] sunk between pushes -- memset expansion
     // interleaves the same way without pinning z3).
-    register unsigned int z = 0;
-    register unsigned int z2 = z;
-    register unsigned int one = 1;
-    x[5] = z;
-    x[7] = z;
-    x[0] = z;
-    x[1] = z;
-    x[4] = one;
-    x[2] = z;
-    x[6] = z2;
-    unsigned int a0 = a[0];
-    x[3] = z;
-    unsigned int a1 = a[1];
-    y[0] = a0;
-    unsigned int a2 = a[2];
-    y[1] = a1;
-    unsigned int a3 = a[3];
-    y[2] = a2;
-    y[3] = a3;
-    // R3: explicit y[4..7] stores through a third zero
-    // register declared at this point, a direct (orig
-    // xor ecx,ecx after the a loads, y[4]/y[5], y[2]
-    // store, y[6], lea r, y[3], y[7] sunk between the
-    // argument pushes; R2 memset(&y[4]) was 144/147).
-    register unsigned int z3 = 0;
-    y[4] = z3;
-    y[5] = z3;
-    y[6] = z3;
-    y[7] = z3;
+    // R4: clean memset/struct-copy form (orig scattered
+    // x zero stores through EAX/EDX with mov edx,eax,
+    // mov ecx,1 early for x[4], a loads interleaved, y
+    // high zeros through ECX with y[7] sunk between the
+    // pushes; explicit element stores in orig order
+    // were obj 142 vs orig 147).
+    memset(x, 0, sizeof(x));
+    x[4] = 1;
+    *(CBig4_24 *)y = *(CBig4_24 *)a;
+    memset(&y[4], 0, 16);
     Helper004528C0(x, y, r);
     *(CBig4_24 *)out = *(CBig4_24 *)r;
 }
@@ -775,8 +769,11 @@ void CUnk0045B500::Wrap()
         // (orig edi=cap, ecx=m_4, edx=m_8, push ebx/ebp,
         // ebp=1, size recomputed from ecx/edx/edi, buf
         // EBX, i EDI; duplicated lo/hi was obj 190/173).
-        unsigned int lo = m_4;
-        unsigned int hi = m_8;
+        // R4: no lo/hi locals, Size() in the while
+        // condition (orig ecx=m_4/edx=m_8/edi=cap in
+        // caller-saved regs, newcap EBP, buf EBX, i EDI;
+        // named lo/hi claimed callee-saved regs and
+        // spilled newcap, obj 190 vs orig 173).
         unsigned int newcap = 1;
         // B18: hoist m_4/m_8 into lo/hi for the grow loop
         // (orig ecx=m_4/edx=m_8 loaded once before the
@@ -797,8 +794,7 @@ void CUnk0045B500::Wrap()
         // (zeroed after the call, claims EDI) -- this exact
         // combination was not tried (for-scoped i was tried
         // with buf declared uninitialized up front).
-        while (newcap <= (lo <= hi ? hi - lo
-                                   : hi - lo + cap)) {
+        while (newcap <= Size()) {
             newcap <<= 1;
         }
         // R8: i declared before the alloc but initialized
@@ -826,11 +822,12 @@ void CUnk0045B500::Wrap()
         // named before the member stores (orig push edx
         // =m_0 before m_8/m_c/m_4 stores, free, then
         // mov [esi],ebx after pop ebp).
-        for (i = 0; i < Size();) {
+        // R4: pair copy via memcpy (orig inc edi before
+        // the pair loads, stores [ebx+edi*8-8]/-4 through
+        // eax/ecx; elementwise copy was obj 190/173).
+        for (i = 0; i < Size(); i++) {
             unsigned int idx = (m_4 + i) % m_c;
-            ++i;
-            buf[i - 1].m_0 = m_0[idx].m_0;
-            buf[i - 1].m_4 = m_0[idx].m_4;
+            memcpy(&buf[i], &m_0[idx], 8);
         }
         {
             CPair0045B500 *old = m_0;
@@ -895,21 +892,12 @@ void CUnk0045B670::Wrap(void **val)
         // orig order (mov eax,[esp+0xc] / mov ecx,[eax] /
         // mov edx,[esi+8]); R8 plain store loaded m_8 to
         // edx before val at +0x68, same size.
-        {
-            // R2: tail named after the value load, no
-            // volatile (orig mov eax,[esp+0xc] /
-            // mov ecx,[eax] / mov edx,[esi+8] /
-            // mov [edx],ecx; B18 volatile *val pinned the
-            // load but rotated the store registers).
-            // R3: volatile deref pins the *val load after
-            // the last link store (orig mov [eax+8],ecx /
-            // mov eax,[esp+0xc] / mov ecx,[eax] / mov
-            // edx,[esi+8]; plain locals hoisted the val
-            // load above the link store, same size 189).
-            void *value = *(void *volatile *)val;
-            CNode0045B670 *tail = m_8;
-            tail->m_0 = value;
-        }
+        // R4: direct volatile-deref store, no locals
+        // (orig mov [eax+8],ecx / mov eax,[esp+0xc] /
+        // mov ecx,[eax] / mov edx,[esi+8] / mov [edx],ecx;
+        // volatile value+tail locals rotated registers,
+        // same size 189).
+        m_8->m_0 = *(void *volatile *)val;
         m_0 = 2;
         m_8 = m_4;
     } else {
@@ -1147,10 +1135,17 @@ int Func004708E0(void *amx, int *params)
     // eax=g retained for the m_40 load, both failures
     // to one fail tail; inline GetPlayer loaded the
     // pool first, obj 162 vs orig 166).
-    if (*(unsigned short *)&params[1] >= 1000 ||
-        !g_004FC438->m_8->m_24de4[*(unsigned short *)&params[1]]) {
-        return 0;
+    // R4: split checks to one goto fail tail (orig both
+    // failures jump to one shared xor eax,eax tail, push
+    // edi only at the virtual call; combined || was
+    // obj 167 vs orig 166, separate returns 170).
+    if (*(unsigned short *)&params[1] >= 1000) {
+        goto fail;
     }
+    if (!g_004FC438->m_8->m_24de4[*(unsigned short *)&params[1]]) {
+        goto fail;
+    }
+    {
     CId24 id;
     g_004FC438->m_40->Method004708E0(&id, params[1]);
     char *name = g_004FC438->m_8->GetName(
@@ -1161,6 +1156,9 @@ int Func004708E0(void *amx, int *params)
     // short callee parameter produces it.
     g_004FC438->Method00494040(*(unsigned short *)&params[1]);
     return 1;
+    }
+fail:
+    return 0;
 }
 
 // 0x00475c10

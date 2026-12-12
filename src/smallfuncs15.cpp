@@ -407,13 +407,19 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
         return;
     }
     if (width >= 0) {
-        // B18: while-&& count form (obj 128 vs orig 126).
-        // Orig pre-checks width<=0 (jle), then loop head
-        // is cmp [esi+eax*4],0 / je done / inc / cmp width
-        // / jl -- the rotation of while (n<width && s[n])
-        // n++; the for+break form costs 2 extra bytes.
-        while (n < width && s[n]) {
-            n++;
+        // B18R4: explicit width>0 guard + do-while count
+        // (orig test edx / jl neg / test edx / jle done /
+        // nop pad / cmp [esi+eax*4],0 / je / inc / cmp
+        // width / jl -- the double test is a nested
+        // guard, not the while-&& rotation; B18R3
+        // while-&& + volatile rem was 128 vs orig 126).
+        if (width > 0) {
+            do {
+                if (!s[n]) {
+                    break;
+                }
+                n++;
+            } while (n < width);
         }
     } else {
         while (s[n++]) {
@@ -684,8 +690,13 @@ int Func004715D0(void *amx, int *params)
     // pop esi / jz, then obj load+test -- the shape of a
     // getter whose e temporary dies before the obj load.
     if (pool && (obj = pool->Get(id))) {
-        float x = *(float *)&params[2];
-        float y = *(float *)&params[3];
+        // B18R4: volatile x/y homed in the frame slots
+        // (orig x->[esp+4], y->[esp] over the rr zero,
+        // z in edx pushed + stored to the params slot,
+        // fstp result->[esp+4] slot; B18R3 plain locals
+        // passed in registers, 112 vs orig 121).
+        volatile float x = *(float *)&params[2];
+        volatile float y = *(float *)&params[3];
         float z = *(float *)&params[4];
         rr = obj->Wrap(x, y, z);
     }
@@ -928,7 +939,13 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
             (unsigned int)p.m_node->m_key) {
         return p;
     }
-    return CIter004827F0(m_4);
+    // B18R4: named e local constructed in the end block
+    // (orig push ecx slot homed with m_4 there, lea
+    // eax,[esp+0xc] / load / copy to *retptr, mirroring
+    // the p block; B18R3 return-temporary was elided
+    // into *retptr, 81 vs orig 104).
+    CIter004827F0 e(m_4);
+    return e;
 }
 
 // 0x004841a0 (token class switch)
@@ -1407,9 +1424,18 @@ long Func0049F768(const char *str)
     if (c == '-' || c == '+') {
         c = *s++;
     }
-    long r = 0;
+    // B18R4: explicit if/else digit conversion +
+    // register r (orig cmp ecx,'0' / jl / cmp '9' / jg
+    // / sub ecx,'0' / jmp / or ecx,-1 / cmp -1 / jz,
+    // lea eax,[eax+eax*4] / lea eax,[ecx+eax*2];
+    // B18R3 ternary form same size, byte diffs).
+    register long r = 0;
     for (;;) {
-        c = (c >= '0' && c <= '9') ? c - '0' : -1;
+        if (c >= '0' && c <= '9') {
+            c -= '0';
+        } else {
+            c = -1;
+        }
         if (c == -1) {
             break;
         }

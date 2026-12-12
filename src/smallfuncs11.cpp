@@ -713,21 +713,28 @@ void *Func0040AE90(void *p_)
     // through *nextp) should push pp back into its stack
     // slot with reloads for both tests.  nextp on the R1
     // base rotated p to EDI; retrying on the R2 base.
-    CNode0040AE30 *pp;
+    // B18R4: pp as a 1-element array local (named nextp
+    // R3 still 83/96, pp register-seated, no slot homing).
+    // An array local's address is the value passed to the
+    // recursive call, so pp must own a stack slot (orig
+    // param slot [esp+0xc]) with reloads for both tests
+    // and the next store after push ebx, while &cur->m_8
+    // stays in edi across the call.
+    CNode0040AE30 *pp[1];
     CNode0040AE30 *p = (CNode0040AE30 *)p_;
     CNode0040AE30 **head = &p->m_8;
-    pp = *head;
+    pp[0] = *head;
     *head = 0;
     p->m_c = 0;
     int i = 1;
-    while (pp) {
-        CNode0040AE30 *cur = pp;
+    while (pp[0]) {
+        CNode0040AE30 *cur = pp[0];
         CNode0040AE30 **nextp = &cur->m_8;
-        pp = *nextp;
+        pp[0] = *nextp;
         cur->m_c = p;
         p = cur;
         *nextp = (CNode0040AE30 *)Func0040AE30(
-            (CNode0040AE30 *)&pp, i++);
+            (CNode0040AE30 *)pp, i++);
     }
     return p;
 }

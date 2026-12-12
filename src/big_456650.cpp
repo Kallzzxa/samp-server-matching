@@ -448,8 +448,15 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
     CIdB5 systemAddress;
     systemAddress.m_0 = binaryAddress;
     systemAddress.m_4 = port;
-    bool flag = false;
-    char buffer[7];
+    // Round 4: buffer+flag as one struct local. Orig packs
+    // buffer[esp+0x18..0x1e]+flag[0x1f] in a single 8-byte
+    // slot (frame 0x35c); separate locals gave flag 0x1a/
+    // buffer 0x1c frame 0x360 (R5 2996) and buffer[8] alias
+    // regressed. A struct {char[7]; bool;} forces adjacency.
+    struct { char buffer[7]; bool flag; } bf;
+    bf.flag = false;
+#define buffer bf.buffer
+#define flag bf.flag
 
     if (rakPeer->V28(rakPeer->V46(systemAddress))) {
         unsigned int i;
@@ -705,26 +712,34 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
                            systemAddress.m_4);
         return;
     }
-    CPacketB5 *packet;
+    // Round 4: duplicated raw tail restored. B18R3 goto
+    // shared arg setup too (2974, -15): orig duplicates
+    // push/sub/id-copy setup in both branches (0x457145/
+    // 0x4571b6) and tail-merges only call+queue at
+    // 0x4571d0, so source must duplicate and let VC merge.
     if (data[0] == 0x27 && (unsigned int)length >= 5 &&
         (unsigned int)length < 0x195) {
-        packet = Alloc0044FD50(length);
+        CPacketB5 *packet = Alloc0044FD50(length);
         memcpy(packet->m_10, data, length);
         packet->m_c = length * 8;
         packet->m_2.m_0 = systemAddress.m_0;
         packet->m_2.m_4 = systemAddress.m_4;
-        goto queue_raw_packet;
-    }
-    if (data[0] == 0x37 && length >= 2 && length < 0x192) {
-        packet = Alloc0044FD50(length);
-        memcpy(packet->m_10, data, length);
-        packet->m_c = length * 8;
-        packet->m_2.m_0 = systemAddress.m_0;
-        packet->m_2.m_4 = systemAddress.m_4;
-    queue_raw_packet:
         packet->m_0 = (unsigned short)
             rakPeer->Method004538A0(systemAddress, 1);
         rakPeer->QueuePacket(packet);
         return;
     }
+    if (data[0] == 0x37 && length >= 2 && length < 0x192) {
+        CPacketB5 *packet = Alloc0044FD50(length);
+        memcpy(packet->m_10, data, length);
+        packet->m_c = length * 8;
+        packet->m_2.m_0 = systemAddress.m_0;
+        packet->m_2.m_4 = systemAddress.m_4;
+        packet->m_0 = (unsigned short)
+            rakPeer->Method004538A0(systemAddress, 1);
+        rakPeer->QueuePacket(packet);
+        return;
+    }
+#undef buffer
+#undef flag
 }

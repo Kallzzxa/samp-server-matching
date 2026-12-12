@@ -33,8 +33,20 @@ static int Helper00410990_37C(const char *z, int len); // sqlite3KeywordCode
 // whole switch; R8's zz copy ran only in the combined
 // TU (z landed EDX), never in this split TU with the
 // parser anchor.
-static int Func00410A30_37C(const char *z, int *token)
+// B18R4: two dummy int parameters between z and token
+// (register zz alias R3 inert 1726/1710, z in edx).  Orig
+// seats z in eax (mov ebx,eax) and tokenType on the stack
+// (mov ebp,[esp+0xc]); in the VC7.1 static convention
+// arg1=eax/arg2=ecx/arg3=edx/rest stack, so token in the
+// 4th slot is the shape that puts it on the stack and
+// frees eax for z.  Dummies unused.
+// COORDINATOR units.csv: ?Func00410A30_37C@@YAHPBDPAH@Z
+// -> ?Func00410A30_37C@@YAHPBDHHPAH@Z
+static int Func00410A30_37C(const char *z, int dummy1,
+                            int dummy2, int *token)
 {
+    (void)dummy1;
+    (void)dummy2;
     register const char *zz = z;
     int c;
     int i;
@@ -311,7 +323,8 @@ extern const char *Helper00410A30_z(void);
 int Anchor37C10A30(int seed)
 {
     int tokenType = seed;
-    int r = Func00410A30_37C(Helper00410A30_z(), &tokenType);
+    int r = Func00410A30_37C(Helper00410A30_z(), seed,
+                             seed + 1, &tokenType);
     return r + tokenType;
 }
 

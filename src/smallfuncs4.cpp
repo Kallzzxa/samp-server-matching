@@ -816,7 +816,15 @@ struct CUnk0040BA20 {
 // COORDINATOR units.csv: ?SetValue0040BA20@@YI_JPAUCUnk0040BA20@@H_J@Z
 // -> member symbol, confirm mangling from obj
 // (expected ?SetValue@CUnk0040BA20@@QI_J_JZZ)
-long long CUnk0040BA20::SetValue(long long value, ...)
+// B18R4: __fastcall spelled on the definition as well as
+// the declaration (R3 member form had it only in the
+// struct declaration; obj 48/33, this on stack, QAA cdecl
+// mangling).  If VC7.1 honors it on the definition, this
+// stays in ecx while the ellipsis keeps plain ret --
+// orig mov edx,[esp+8] / cmp edx,-1 shape, 33 bytes.
+// COORDINATOR units.csv: ?SetValue@CUnk0040BA20@@QAA_J_JZZ
+// -> confirm mangling from obj (expected QI_J_JZZ form).
+long long __fastcall CUnk0040BA20::SetValue(long long value, ...)
 {
     if (value >= -1) {
         m_value = value;

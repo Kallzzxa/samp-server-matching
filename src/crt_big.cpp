@@ -219,6 +219,16 @@ extern "C" int __crtCompareStringA(int locale, int flags,
     char *converted1 = 0;
     int one = 1;
     int zero = 0;
+    // B18R4: named two.  Orig materialises ebx=2 at the
+    // state dispatch (push 2 / pop ebx / cmp ecx,ebx) and
+    // reuses it for the empty-string return (mov eax,ebx),
+    // both LeadByte returns, the MaxCharSize compares
+    // (cmp [ebp-0x30],ebx / jb) and the LeadByte walk step
+    // (add eax,ebx).  Literal 2s let obj fold each site
+    // shorter (892 vs 900); a named two live across the
+    // GetCPInfo call should claim callee-saved ebx at the
+    // dispatch and be reused at every site below.
+    int two = 2;
     // B18R2: declarations in reverse orig slot order
     // (pw1 [ebp-0x34], converted2 -0x38, alloc1 -0x3c,
     // result -0x40, alloc2 -0x44, wlen1 -0x48, wlen2
@@ -246,7 +256,7 @@ extern "C" int __crtCompareStringA(int locale, int flags,
     if (len2 > 0)
         len2 = strncntCB(src2, len2);
 
-    if (g_0051C6CCCB == 2 || g_0051C6CCCB == zero) {
+    if (g_0051C6CCCB == two || g_0051C6CCCB == zero) {
         int ansiCp;
         int useCp;
         converted1 = (char *)zero;
@@ -303,7 +313,7 @@ extern "C" int __crtCompareStringA(int locale, int flags,
         // cast char operands, which promoted to signed int).
         const unsigned char *p;
         if (len1 == len2)
-            return 2;
+            return two;
         else if (len2 > one)
             return one;
         else if (len1 > one)
@@ -311,26 +321,26 @@ extern "C" int __crtCompareStringA(int locale, int flags,
         else if (Import004B2170CB(cp, &info) == 0)
             return 0;
         if (len1 > 0) {
-            if (info.m_0 < 2)
+            if (info.m_0 < two)
                 return 3;
-            for (p = info.m_6; *p != 0; p += 2) {
+            for (p = info.m_6; *p != 0; p += two) {
                 if (p[1] == 0)
                     return 3;
                 if ((unsigned char)src1[0] >= p[0] &&
                     (unsigned char)src1[0] <= p[1])
-                    return 2;
+                    return two;
             }
             return 3;
         }
         if (len2 > 0) {
-            if (info.m_0 < 2)
+            if (info.m_0 < two)
                 return one;
-            for (p = info.m_6; *p != 0; p += 2) {
+            for (p = info.m_6; *p != 0; p += two) {
                 if (p[1] == 0)
                     return one;
                 if ((unsigned char)src2[0] >= p[0] &&
                     (unsigned char)src2[0] <= p[1])
-                    return 2;
+                    return two;
             }
             return one;
         }
@@ -542,7 +552,17 @@ extern "C" int _output(CFileCB *stream, const char *format,
                 flags |= 0x800;
                 break;
             default:
-                goto normal;
+                // B18R4: ST_SIZE default is a plain break,
+                // not goto normal.  Orig cmp 'w' / jne
+                // loop-tail (0x4a415d -> 0x4a477f): an
+                // unrecognised size char is consumed and
+                // the state machine continues; only the
+                // invalid-'I' path falls into the normal
+                // body (and state,0 store at 0x4a41e6).
+                // The goto-normal default shared the
+                // normal body for both arms (obj 2010 =
+                // orig 2010, bytes differ in this arm).
+                break;
             }
             break;
         normal:
@@ -863,40 +883,60 @@ extern "C" int _output(CFileCB *stream, const char *format,
 extern "C" int _input(CFileCB *stream, const char *format,
                       char *arglist)
 {
-    // B18R2: declaration initializers in orig entry
-    // store order: rangeset [ebp-0x1bc], malloc_flag
-    // -0x1d8, pointer -0x1b0, ch -0x194, assigned
-    // -0x195 (byte), charsread -0x184, nassigned -0x1b8
-    // (xor eax stores).  malloc_flag was declared last.
-    char *rangeset = 0;
-    int malloc_flag = 0;
-    void *pointer = 0;
-    int ch = 0;
-    char assigned = 0;
-    int charsread = 0;
-    int nassigned = 0;
-    int zero;
-    int width;
-    int widthflag;
-    int count;
-    int longvalue;
-    int longlong;
-    int comchr;
-    int range_count;
-    unsigned __int64 llvalue;
+    // B18R4: declarations in reverse orig slot order
+    // (the B18R2 pattern that moved __output and
+    // ___crtCompareStringA): arglist_saved -0x1dc,
+    // malloc_flag -0x1d8, range_count -0x1d4,
+    // format_saved -0x1d0, widebuf -0x1cc, longlong
+    // -0x1c8, mbchar -0x1c4, comchr -0x1c0, rangeset
+    // -0x1bc, nassigned -0x1b8, widthflag -0x1b4,
+    // pointer -0x1b0, llvalue -0x1ac,
+    // negative_rangeset -0x1a1, longvalue -0x1a0, count
+    // -0x19c, lastchar -0x198, negative -0x197,
+    // widechar -0x196, assigned -0x195, ch -0x194,
+    // suppress -0x18e, longflag -0x18d, width -0x18c,
+    // charflag -0x185, charsread -0x184, doneflag
+    // -0x17d, buffer -0x17c.  R3's named zero was inert
+    // (3425 vs 3452); slot allocation, not the zero
+    // register, is the untried structural lever here.
+    // Entry zero stores stay as statements in orig
+    // order below (xor eax), not declaration inits.
     char *arglist_saved;
+    int malloc_flag;
+    int range_count;
     const char *format_saved;
-    char suppress;
+    unsigned short widebuf;
+    int longlong;
+    char mbchar[2];
+    int comchr;
+    char *rangeset;
+    int nassigned;
+    int widthflag;
+    void *pointer;
+    unsigned __int64 llvalue;
+    char negative_rangeset;
+    int longvalue;
+    int count;
+    char lastchar;
     char negative;
     char widechar;
-    char doneflag;
+    char assigned;
+    int ch;
+    char suppress;
     char longflag;
+    int width;
     char charflag;
-    char negative_rangeset;
-    char lastchar;
+    int charsread;
+    char doneflag;
     char buffer[352];
-    char mbchar[2];
-    unsigned short widebuf;
+    int zero;
+    rangeset = 0;
+    malloc_flag = 0;
+    pointer = 0;
+    ch = 0;
+    assigned = 0;
+    charsread = 0;
+    nassigned = 0;
 
 loop_top:
     if (*format == 0)

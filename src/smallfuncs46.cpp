@@ -98,7 +98,14 @@ struct CUnk00460230 {
     double m_468;            // max window
     double m_470;            // congestion window
     double m_478;            // available window
-    unsigned char m_480;     // was below limit
+    // B18R4: bool member (upstream wasBelowLimit is a
+    // bool).  Orig mov cl,[ebx+0x480] / cmp dl,1 / mov
+    // [ebx+0x480],dl / test cl,cl: the member is loaded
+    // as a byte into cl and stored from the materialised
+    // bool in dl.  An unsigned char member with
+    // was = m_480 != 0 (obj = orig 1746, bytes differ)
+    // invites a compare/setne for was instead.
+    bool m_480;              // was below limit
     char _pad7[0x70c - 0x481];
     char **m_70c;            // delayed packet list
     unsigned int m_710;      // delayed list size
@@ -208,7 +215,7 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     // compares all plateaued at obj 1730 vs orig 1746;
     // a bool comparison result is the form VC7.1
     // materializes as full-dword mov/xor with byte tests.
-    bool was = m_480 != 0;
+    bool was = m_480;
     bool now = m_478 < limit;
     m_480 = now;
     if (now && !was) {
@@ -667,30 +674,31 @@ void Func0049CEA0(CPacket46 *packet)
             unsigned int out = 0;
             big.Method0049CD80(auth, 0x10, 0, 0);
             big.Method0049B4C0(0x3e9, &out);
-            // Batch 18: named s1/s2 locals in nested scopes.
-            // Round-9 expression temporaries regressed obj
-            // 1595 -> 1553 (orig 1646): the compiler dropped
-            // the EH cleanup-flag sequence.  Orig flags in
-            // ebx (=1 after first B860, =3 after second),
-            // shared join testing bl,2 / bl,1 before each
-            // ~CStr46, reason stored as a byte per arm, s1
-            // temp at esp+0x3c, s2 at esp+0x28c -- the shape
-            // of two scoped string locals, the second
-            // constructed only in the else arm, both live
-            // across the reason decision.  Orig compares
-            // the second size against 0 (cmp [eax+0x14],ebx
-            // / jbe reason=1).
-            if (out == 0) {
-                CStr46 s1 = big.Method0049B860(0x10);
-                if (s1.m_14 > 0x28) {
-                    reason = 1;
-                } else {
-                    CStr46 s2 = big.Method0049B860(0x10);
-                    reason = s2.m_14 > 0 ? 0 : 1;
-                }
-            } else {
+            // B18R4: expression temporaries, nested
+            // ternary.  Named s1/s2 locals (B18) left obj
+            // 1537 vs orig 1646 (-109): the scoped locals
+            // let the compiler destroy each string at its
+            // scope exit and drop the shared cleanup-flag
+            // join.  Orig flags in ebx (=1 after first
+            // B860, =3 after second, slot esp+0x30), shared
+            // join testing bl,2 / bl,1 before each ~CStr46,
+            // reason byte stored per arm, s1 temp at
+            // esp+0x3c, s2 at esp+0x28c, second size
+            // compared against ebx=1 (cmp [eax+0x14],ebx /
+            // jbe reason=1) -- both temporaries live across
+            // the whole reason decision, the shape of one
+            // full expression, not nested scopes.  (Round-9
+            // temporaries in the old layout were 1553 vs
+            // named 1595; with the current layout/bool
+            // failed the flag join is the missing ~100 B.)
+            if (out == 0)
+                reason = big.Method0049B860(0x10).m_14 > 0x28
+                             ? 1
+                             : (big.Method0049B860(0x10).m_14 > 0
+                                    ? 0
+                                    : 1);
+            else
                 reason = 1;
-            }
         }
         if (reason != 0) {
             Helper00491FA0_46("Invalid client connecting from %s",
@@ -1275,7 +1283,15 @@ int Func0049E480(unsigned int ip, unsigned short port,
         if (len >= 13) {
             int passLen = *(unsigned short *)p;
             p += 2;
-            if (len >= passLen + 13) {
+            // B18R4: named passEnd.  Orig stores
+            // passLen+13 to a frame slot (mov [esp+0x28],
+            // eax) at this check and reloads it for the
+            // command check (mov eax,[esp+0x28] / add
+            // eax,2); recomputing passLen+15 kept it in a
+            // register (obj 1978 vs orig 1986, -8 = the
+            // slot store + reload).
+            int passEnd = passLen + 13;
+            if (len >= passEnd) {
                 char *pass =
                     (char *)Helper004A12F1_46(passLen + 1);
                 memcpy(pass, p, passLen);
@@ -1283,7 +1299,7 @@ int Func0049E480(unsigned int ip, unsigned short port,
                 p += passLen;
                 if (strcmp(pass, g_004FC43C_46->GetString46(
                                      "rcon_password")) == 0) {
-                    int cmdOff = passLen + 15;
+                    int cmdOff = passEnd + 2;
                     if (len >= cmdOff) {
                         int cmdLen = *(unsigned short *)p;
                         p += 2;

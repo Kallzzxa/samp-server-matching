@@ -559,8 +559,20 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         return 1;
     }
     p->optimum[1].PosPrev = 0;
-    for (i = 0; i < kNumReps; i++)
-        p->optimum[0].Backs[i] = reps[i];
+    // Batch 18 round 4 (obj 4470 vs orig 4548, -78):
+    // both Backs copies written as explicit 4-element
+    // unrolls, as in orig (0x48cacd-0x48cafb for
+    // optimum[0].Backs, 0x48cea3-0x48ced5 for
+    // optCur->Backs; no loop counter/indexed access).
+    // If VC7.1 kept either for loop rolled at /Ob1
+    // that is ~30-40 B per site of the -78 gap.
+    // Expected +40..+80, landing ~4510-4550; if
+    // neutral, VC already unrolled and the gap is in
+    // EXTEND/reconstruction allocation.
+    p->optimum[0].Backs[0] = reps[0];
+    p->optimum[0].Backs[1] = reps[1];
+    p->optimum[0].Backs[2] = reps[2];
+    p->optimum[0].Backs[3] = reps[3];
     for (i = optimumEndIndex; i >= 2; i--)
         p->optimum[i].Price = kInfinityPrice;
 
@@ -710,8 +722,10 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
             }
         }
         optCur->State = state;
-        for (i = 0; i < kNumReps; i++)
-            optCur->Backs[i] = reps[i];
+        optCur->Backs[0] = reps[0];
+        optCur->Backs[1] = reps[1];
+        optCur->Backs[2] = reps[2];
+        optCur->Backs[3] = reps[3];
         price = optCur->Price;
         newLen = 0;
 

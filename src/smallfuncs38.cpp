@@ -166,8 +166,10 @@ void Func00452770(CBig16 *a, CBig16 *b, CBig16 *r)
     int bits = 1;
     CBig16 t = *b;
     *r = *a;
-    if (!(t.m[15] & 0x80000000)) {
-        if (Helper004513A0(r, &t)) {
+    if ((t.m[15] & 0x80000000) || !Helper004513A0(r, &t)) {
+        if (Helper004513A0(&t, r))
+            return;
+    } else {
             int i;
             for (i = 15; i >= 0; i--) {
                 if (r->m[i])
@@ -195,12 +197,7 @@ void Func00452770(CBig16 *a, CBig16 *b, CBig16 *r)
                     bits--;
                 } while (Helper004513A0(&t, r));
             }
-            goto done;
-        }
     }
-    if (Helper004513A0(&t, r))
-        return;
-done:
     while (bits) {
         if (!Helper004513A0(&t, r))
             Helper004514D0(r, &t);
@@ -215,8 +212,10 @@ void Func004528C0(CBig8 *a, CBig8 *b, CBig8 *r)
     int bits = 1;
     CBig8 t = *b;
     *r = *a;
-    if (!(t.m[7] & 0x80000000)) {
-        if (Helper004512C0(r, &t)) {
+    if ((t.m[7] & 0x80000000) || !Helper004512C0(r, &t)) {
+        if (Helper004512C0(&t, r))
+            return;
+    } else {
             int i;
             for (i = 7; i >= 0; i--) {
                 if (r->m[i])
@@ -244,12 +243,7 @@ void Func004528C0(CBig8 *a, CBig8 *b, CBig8 *r)
                     bits--;
                 } while (Helper004512C0(&t, r));
             }
-            goto done;
-        }
     }
-    if (Helper004512C0(&t, r))
-        return;
-done:
     while (bits) {
         if (!Helper004512C0(&t, r))
             Helper00451340(r, &t);
@@ -266,8 +260,12 @@ void Func00452CA0(CBig4 *a, CBig4 *b, CBig4 *q, CBig4 *r)
     *r = *a;
     memset(q, 0, sizeof(CBig4));
     int bits = 1;
-    if ((int)t.m[3] >= 0) {
-        if (Helper00450FF0(r, &t)) {
+    if ((int)t.m[3] < 0 || !Helper00450FF0(r, &t)) {
+        if (Helper00450FF0(&t, r)) {
+            Helper00451300(&t);
+            bits = 0;
+        }
+    } else {
             int i;
             for (i = 3; i >= 0; i--) {
                 if (r->m[i])
@@ -295,14 +293,7 @@ void Func00452CA0(CBig4 *a, CBig4 *b, CBig4 *q, CBig4 *r)
                     bits--;
                 } while (Helper00450FF0(&t, r));
             }
-            goto done;
-        }
     }
-    if (Helper00450FF0(&t, r)) {
-        Helper00451300(&t);
-        bits = 0;
-    }
-done:
     {
         shift = 0;
         while (bits) {
@@ -387,8 +378,10 @@ void Func004530F0(CBig4 *a, CBig4 *b, CBig4 *r)
     int bits = 1;
     CBig4 t = *b;
     *r = *a;
-    if ((int)t.m[3] >= 0) {
-        if (Helper00450FF0(r, &t)) {
+    if ((int)t.m[3] < 0 || !Helper00450FF0(r, &t)) {
+        if (Helper00450FF0(&t, r))
+            return;
+    } else {
             int i;
             for (i = 3; i >= 0; i--) {
                 if (r->m[i])
@@ -416,12 +409,7 @@ void Func004530F0(CBig4 *a, CBig4 *b, CBig4 *r)
                     bits--;
                 } while (Helper00450FF0(&t, r));
             }
-            goto done;
-        }
     }
-    if (Helper00450FF0(&t, r))
-        return;
-done:
     while (bits) {
         if (!Helper00450FF0(&t, r))
             Helper004510C0(r, &t);
@@ -609,9 +597,9 @@ phaseA:
 // ---- 0x00454580 (8-word inverse) ----
 void Func00454580(CBig8 *a, CBig8 *out)
 {
-    CBig8 s2;
     CBig8 s1 = { 1 };
     CBig8 s3;
+    CBig8 s2;
     CBig8 s5;
     CBig8 s0;
     CBig8 s4;
@@ -723,8 +711,8 @@ void Func00454CD0(CBig4 *a, CBig4 *out)
     CBig4 s1 = { 1 };
     CBig4 s2;
     CBig4 s3;
-    CBig4 s5;
     CBig4 s4;
+    CBig4 s5;
     Helper004544E0(a, &s2);
     Func00452CA0(a, &s2, &s3, &s5);
     if (IsZero4(&s5)) {
@@ -842,7 +830,6 @@ unsigned char Func004576D0(CBig4 *p, int rounds)
     CBig4 base;
     CBig4 r;
     CBig8 sq;
-    CBig8 p8;
     int shift;
     int j;
     for (unsigned int i = 0; i < 0x200; i += 2) {
@@ -863,8 +850,6 @@ unsigned char Func004576D0(CBig4 *p, int rounds)
     }
     memset(&one, 0, sizeof(one));
     one.m[0] = 1;
-    p8.lo = *p;
-    memset(&p8.hi, 0, sizeof(CBig4));
     while (rounds > 0) {
         rounds--;
         for (int i = 0; i < 4; i++)
@@ -879,7 +864,7 @@ unsigned char Func004576D0(CBig4 *p, int rounds)
             if (memcmp(&pm1, &r, sizeof(r)) == 0)
                 goto next;
             Helper00452530(&r, &r, (CBig4 *)&sq);
-            Func004528C0(&sq, &p8, &sq);
+            Func004528C0(&sq, (CBig8 *)p, &sq);
             r = sq.lo;
             if (memcmp(&one, &r, sizeof(r)) == 0)
                 return 0;
@@ -1337,7 +1322,8 @@ CRak38::CRak38()
     m_5 = 0;
     m_6 = 0;
     m_c18 = -1;
-    m_234 = g_004CAC3C;
+    m_234.m_0 = g_004CAC3C.m_0;
+    m_234.m_4 = g_004CAC3C.m_4;
     *(char *)((char *)this + 0xdc4) = 0;
     m_c27 = 0;
     m_33a = 0;
@@ -1402,7 +1388,6 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
 {
     CBit38 bs(data, len, 0);
     CRpc38 rpc;
-    unsigned char result = 0;
     rpc.m_8 = id;
     rpc.m_e = this;
     bs.IgnoreBits(8);
@@ -1417,10 +1402,12 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
             if (rpc.m_4 == 0) {
                 rpc.m_0 = 0;
                 ((void (*)(CRpc38 *))fn[1])(&rpc);
-                result = 1;
+                return 1;
             } else {
                 int diff = bs.m_0 - bs.m_8;
-                if (diff) {
+                if (!diff)
+                    return 0;
+                {
                     int bytes = (diff + 7) >> 3;
                     char *buf;
                     unsigned char onStack = 0;
@@ -1435,13 +1422,13 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
                         ((void (*)(CRpc38 *))fn[1])(&rpc);
                         if (!onStack && buf)
                             Helper004A1368(buf);
-                        result = 1;
+                        return 1;
                     }
                 }
             }
         }
     }
-    return result;
+    return 0;
 }
 
 // ---- 0x00453750 (is IP banned, with expiry cleanup) ----
@@ -1453,44 +1440,42 @@ unsigned char CRak38::Method00453750(char *ip)
         return 0;
     if (strlen(ip) > 0xf)
         return 0;
+    unsigned int i = 0;
     if (m_3ac.m_4 == 0)
         return 0;
     unsigned int time = Helper0044E910();
     CMutex38 *mutex = &m_394;
-    CVec38 *vec = &m_3ac;
     mutex->Lock();
-    for (unsigned int i = 0; i < vec->m_4;) {
-        CBan38 *ban = ((CBan38 **)vec->m_0)[i];
-        if (ban->m_4 > 0 && ban->m_4 < time) {
-            ((CBan38 **)vec->m_0)[i] =
-                ((CBan38 **)vec->m_0)[vec->m_4 - 1];
-            vec->Resize(vec->m_4 - 1);
+    if (i < m_3ac.m_4) do {
+        CBan38 *ban = ((CBan38 **)m_3ac.m_0)[i];
+        if (ban->m_4 != 0 && ban->m_4 < time) {
+            ((CBan38 **)m_3ac.m_0)[i] =
+                ((CBan38 **)m_3ac.m_0)[m_3ac.m_4 - 1];
+            m_3ac.Resize(m_3ac.m_4 - 1);
             Helper004A1368(ban->m_0);
             Helper004A1368(ban);
-            continue;
-        }
-        const char *s = ban->m_0;
-        int j;
-        for (j = 0; s[j] == ip[j]; j++) {
-            if (!ip[j]) {
+        } else {
+            const char *s = ban->m_0;
+            int j = 0;
+            while (s[j] == ip[j]) {
+                if (!ip[j]) {
+                    mutex->Unlock();
+                    return 1;
+                }
+                j++;
+            }
+            if (s[j] && ip[j] && s[j] == '*') {
                 mutex->Unlock();
                 return 1;
             }
+            i++;
         }
-        if (s[j] && ip[j] && s[j] == '*') {
-            mutex->Unlock();
-            return 1;
-        }
-        i++;
-    }
+    } while (i < m_3ac.m_4);
     mutex->Unlock();
     return 0;
 }
 
 // ---- 0x00453ac0 (RakPeer::Send core) ----
-struct CHuff38 {
-    void Encode(char *data, int len, CBit38 *bs);
-};
 unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                                      int rel, char channel, CId38 id,
                                      unsigned char broadcast, int a,
@@ -1522,7 +1507,6 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
             return 0;
     }
     for (unsigned int i = 0; i < count; i++) {
-        CRemote38 *remote = &m_33c[indices[i]];
         if (m_c10) {
             for (unsigned int j = 0; j < (unsigned int)bytes; j++)
                 m_3c4.m_18[(unsigned char)data[j]]++;
@@ -1530,20 +1514,20 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
         }
         if (m_3c4.m_41c) {
             CBit38 bs(bytes);
-            ((CHuff38 *)m_3c4.m_41c)->Encode(data, bytes, &bs);
+            Helper0044E570(data, bytes, &bs);
             m_3c4.m_428 += (bs.m_0 + 7) >> 3;
-            remote->m_10.Send(bs.m_c, bs.m_0, prio, rel,
+            m_33c[indices[i]].m_10.Send(bs.m_c, bs.m_0, prio, rel,
                               *(int *)&channel, 1, m_c0c, time);
         } else {
             unsigned char last =
                 ((unsigned char)a && !flag && i + 1 == count) ? 1 : 0;
-            remote->m_10.Send(data, bits, prio, rel, *(int *)&channel,
-                              !last, m_c0c, time);
+            m_33c[indices[i]].m_10.Send(data, bits, prio, rel,
+                              *(int *)&channel, !last, m_c0c, time);
             if (last)
                 flag = 1;
         }
         if (rel == 8 || rel == 9 || rel == 10) {
-            remote->m_780 =
+            m_33c[indices[i]].m_780 =
                 Helper004A0D10((int)time, (int)(time >> 32), 1000, 0);
         }
     }
@@ -1563,13 +1547,6 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
     unsigned int count = 0;
     unsigned char usePlugin = 0;
     int *indices;
-    union {
-        struct {
-            char _pad[3];
-            unsigned char m_0;
-        } b;
-        int x;
-    };
     if (!broadcast) {
         indices = (int *)_alloca(4);
         int idx = Method004538A0(id, 0);
@@ -1594,16 +1571,16 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
     for (unsigned int i = 0; i < count; i++) {
         bs.Reset();
         if (flag) {
-            b.m_0 = 0x28;
-            bs.Write((char *)&b.m_0, 8, 1);
-            x = Helper0044E910();
-            bs.Write((char *)&x, 32, 1);
+            *(unsigned char *)((char *)&broadcast + 3) = 0x28;
+            bs.Write((char *)&broadcast + 3, 8, 1);
+            *(int *)&broadcast = Helper0044E910();
+            bs.Write((char *)&broadcast, 32, 1);
         }
-        b.m_0 = 0x14;
-        bs.Write((char *)&b.m_0, 8, 1);
+        *(unsigned char *)((char *)&broadcast + 3) = 0x14;
+        bs.Write((char *)&broadcast + 3, 8, 1);
         bs.Write2(data, 1);
-        x = bits;
-        bs.WriteC((char *)&x, 32, 1);
+        *(int *)&broadcast = bits;
+        bs.WriteC((char *)&broadcast, 32, 1);
         if ((unsigned int)bits > 0) {
             bs.Write(data2, bits, 0);
         } else {
@@ -1628,7 +1605,6 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     union {
         struct {
             unsigned char m_0;
-            char _pad[3];
         } b;
         int x;
     };
@@ -1669,8 +1645,9 @@ void CRak38::Method00455B00(CId38 id, unsigned char a, int b)
 {
     if (id.Equal(&g_004CAC3C))
         return;
+    unsigned char v;
     CBit38 bs(1);
-    unsigned char v = 0x20;
+    v = 0x20;
     bs.Write((char *)&v, 8, 1);
     if (a) {
         CRemote38 *remote = Method00453950(id, 0, 1);
@@ -1695,13 +1672,13 @@ CRemote38 *CRak38::Method00455C60(CId38 id, int state)
 {
     unsigned int time = Helper0044E910();
     unsigned int i;
-    for (i = 0; i < m_8; i++) {
-        if (!m_33c[i].m_0)
+    CRemote38 *remote = m_33c;
+    for (i = 0; i < m_8; i++, remote++) {
+        if (!remote->m_0)
             break;
     }
     if (i >= m_8)
         return 0;
-    CRemote38 *remote = &m_33c[i];
     ((CSub460A80 *)remote->m_8b0)->Method00460A80();
     remote->m_1.m_0 = id.m_0;
     remote->m_1.m_4 = id.m_4;
@@ -1742,8 +1719,10 @@ unsigned char CRak38::Method00455EC0(char *data, char *data2, int bits,
 {
     if (!data)
         return 0;
-    unsigned char b;
-    int x;
+    union {
+        unsigned char b;
+        int x;
+    };
     CBit38 bs;
     if (broadcast) {
         b = 0x28;
@@ -1783,8 +1762,8 @@ void CRak38::Method004560F0(CId38 id)
     char buf[0x3c];
     CSha38 sha;
     buf[0] = 0xf;
-    if ((unsigned int)Helper0044E910() >
-        (unsigned int)*(int *)((char *)this + 0xd98))
+    if ((unsigned int)*(int *)((char *)this + 0xd98) <
+        (unsigned int)Helper0044E910())
         Method004508E0();
     sha.Init();
     sha.Update((char *)&id, 4);
@@ -1807,8 +1786,9 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
     b = 0x29;
     bs.Write((char *)&b, 8, 1);
     bs.Write2(m_c.m_c, (m_c.m_0 + 7) >> 3);
+    unsigned char eq = id.Equal(&g_004CAC3C);
     if (broadcast) {
-        if (id.Equal(&g_004CAC3C)) {
+        if (eq) {
             Method00453AC0(bs.m_c, bs.m_0, 0, 8, 0, id, 1, 0,
                            (unsigned int)Helper0044E910());
         } else {
@@ -1816,7 +1796,7 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                            (unsigned int)Helper0044E910());
         }
     } else {
-        if (id.Equal(&g_004CAC3C)) {
+        if (eq) {
             V12(&bs, 0, 8, 0, id, 1);
         } else {
             V12(&bs, 0, 8, 0, id, 0);
@@ -1837,12 +1817,13 @@ void CRak38::Method004564D0(CId38 id, unsigned char a, unsigned char b,
     if (a) {
         Method00455B00(id, b, *(int *)&c);
     } else if (b) {
-        for (unsigned int i = 0; i < m_8; i++) {
-            if (m_33c[i].m_0 && m_33c[i].m_1.Equal(&id)) {
-                m_33c[i].m_0 = 0;
+        CRemote38 *remote = m_33c;
+        for (unsigned int i = 0; i < m_8; i++, remote++) {
+            if (remote->m_0 && remote->m_1.Equal(&id)) {
+                remote->m_0 = 0;
                 for (unsigned int j = 0; j < m_3b8.m_4; j++)
                     ((CPlugin38 **)m_3b8.m_0)[j]->V06(this, id);
-                m_33c[i].m_10.Reset(0);
+                remote->m_10.Reset(0);
                 m_340.Erase(&id);
                 return;
             }
@@ -1922,8 +1903,11 @@ void CRak38::Method00457A30(int a, int b)
     m_36c = 0;
     m_368 = 0;
     Method00452240();
-    delete[] m_33c;
-    m_33c = 0;
+    {
+        CRemote38 *remotes = m_33c;
+        m_33c = 0;
+        delete[] remotes;
+    }
 }
 
 // ---- 0x00457ca0 (Receive) ----
@@ -1958,21 +1942,17 @@ void *CRak38::Method00457CA0()
             V15(packet);
             continue;
         }
-        unsigned char consumed = 0;
         for (unsigned int i = 0; i < m_3b8.m_4; i++) {
             int r = ((CPlugin38 **)m_3b8.m_0)[i]->V04(this, packet);
             if (r == 0) {
                 V15(packet);
-                consumed = 1;
-                break;
+                goto next;
             }
-            if (r == 2) {
-                consumed = 1;
-                break;
-            }
+            if (r == 2)
+                goto next;
         }
-        if (!consumed)
-            return packet;
+        return packet;
+    next:;
     }
 }
 
@@ -1990,6 +1970,43 @@ struct CBig8Z {
     unsigned int m[8];
     CBig8Z() { memset(m, 0, sizeof(m)); }
     ~CBig8Z() {}
+    __forceinline void Clear() { memset(m, 0, sizeof(m)); }
+};
+
+struct CBig4Z {
+    unsigned int m[4];
+    CBig4Z() { memset(m, 0, sizeof(m)); }
+    ~CBig4Z() {}
+    __forceinline void Clear() { memset(m, 0, sizeof(m)); }
+};
+
+// Member-subobject model for the 0x004583f0 local only: the
+// zeroed fields are CBig8Z/CBig4Z members, so construction and
+// Clear() both expand to the same member zeroing. Isolated from
+// CSub4522A0 so the RakPeer ctor/dtor keep their out-of-line
+// member ctor/dtor calls.
+struct CKey583 {
+    char _pad[0x80];
+    unsigned char m_80;
+    char _pad2[3];
+    CBig8Z m_84;
+    char _pad3[0xc4 - 0xa4];
+    CBig4Z m_c4;
+    char _pad4[0xf4 - 0xd4];
+    CBig4Z m_f4;
+    char _pad5[0x124 - 0x104];
+    CBig4Z m_124;
+    CKey583() { m_80 = 0; }
+    ~CKey583() {}
+    __forceinline void Clear()
+    {
+        m_84.Clear();
+        m_c4.Clear();
+        m_f4.Clear();
+        m_124.Clear();
+        m_80 = 0;
+    }
+    void Method00457F90(CBig8 *a, CBig8 *out);
 };
 
 // Inline definitions placed after the RakPeer ctor/dtor so those
@@ -2019,7 +2036,7 @@ __forceinline CSub4522A0::~CSub4522A0() {}
 
 void CRak38::Method004583F0(CRemote38 *remote, char *packet)
 {
-    CSub4522A0 keyObj;
+    CKey583 keyObj;
     char buf[0x48];
     CBig8E in;
     CBig8E res;

@@ -30,7 +30,7 @@ static int Helper00415B70(int mode, void *p);
 struct CVal0040D620 {
     int m_0;
 };
-static int Helper0040D620(void *self, int addr, CVal0040D620 val);
+static int Helper0040D620(void *self, int addr, int val);
 static void Helper0040D330(void *mem, int n); // esi=mem, edi=n
 extern void Helper00416F40(void *p);
 extern void Helper00408130(void *a, void *b);
@@ -165,15 +165,14 @@ struct CUnk0040D680 {
 
 int CUnk0040D680::Method0040D680(int addr, ...)
 {
-    // B18R3: val passed as a 4-byte struct by value (B18R2
-    // plain int val, obj 21 vs orig 15). A struct argument
-    // is always stack-passed, so the static convention
-    // cannot pull val into edx: orig mov eax,[ecx+0xc] /
-    // push eax is the struct copy, addr then loads eax
-    // from its slot, self stays in ecx, pop ecx cleanup.
-    CVal0040D620 val;
-    val.m_0 = (int)m_c;
-    return Helper0040D620(this, addr, val);
+    // B18R4: plain int val again, but the dummy body now
+    // address-takes val (B18R3 struct-by-value also 21 vs
+    // orig 15; B18R2 plain int 21 with the old dummy).
+    // &val homes val in its stack slot in the dummy, so
+    // the static convention must stack-pass it at this
+    // call site: push eax ([ecx+0xc]), addr loads eax
+    // from [esp+8], self stays in ecx, pop ecx cleanup.
+    return Helper0040D620(this, addr, (int)m_c);
 }
 
 // 0x0040ddf0
@@ -296,6 +295,9 @@ int __fastcall Func0040B480(void *a, CUnk0040B480 *b)
     // plain uninitialised local never materialises (obj
     // presumably mov eax,esp, -4 with the missing
     // push/pop ecx pair).
+    // B18R4: call site unchanged (same size, bytes
+    // differ); lever is the dummy body (volatile pPage)
+    // seating sub in ebx instead of esi.
     void *local[1] = {a};
     register void *sub = b->m_a4;
     Helper0040A180B(sub, a, 0, local);
@@ -351,6 +353,10 @@ int __fastcall Func0040B8C0(void *a, CUnk0040B8C0 *b)
     // / lea eax,[esp+4] / pushes / mov [esp+0x10],0: the
     // slot comes from pushing the ecx seed, the zero
     // store lands after the argument pushes.
+    // B18R4: call site unchanged (obj 35 vs orig 39);
+    // lever is the dummy body (volatile pPage) seating
+    // sub in ebx, which should also restore the push
+    // ecx slot allocation the dead seed never made.
     int local[1] = {(int)a};
     register void *sub = b->m_a4;
     local[0] = 0;
@@ -493,25 +499,25 @@ void Func00408010(void *a)
     // across both calls should take ebx/ebp in declaration
     // order, leaving esi/edi for fn/saved in first-use
     // order; hi = lo >> 31 is the cdq.
-    // B18R3: hi computed after the saved load and the
-    // guard clear (B18R2 hi immediately after the call,
-    // obj 94 vs orig 95). Orig interleaves mov edi,saved
-    // / mov ebx,eax / push g_004ED530 / mov ebp,edx (cdq)
-    // / mov g_004ED540,0, so the cdq is scheduled late;
-    // delaying the hi expression in source should pull
-    // the same scheduling (and the missing byte) back.
+    // B18R4: back to a single __int64 v (B18R3 delayed
+    // hi=lo>>31: obj 94 vs orig 95; B18R2 split lo/hi
+    // also 94). The split form lets the compiler fold
+    // the sign extension into a shift/move pair one byte
+    // shorter than orig; a genuine __int64 cast of the
+    // int return forces the cdq (orig: mov edi,saved /
+    // cdq / mov ebx,eax / push g_004ED530 / mov ebp,edx)
+    // with ebx/ebp as the lo/hi pair. fn keeps the
+    // 4-int-arg type and first declaration from B18R2.
     int (__cdecl *fn)(void *, int, int, void *) = g_004ED540;
-    int lo;
-    int hi;
+    __int64 v;
     void *saved;
     if (!fn)
         return;
-    lo = Helper00407390(0);
+    v = Helper00407390(0);
     saved = g_004ED544;
     g_004ED540 = 0;
-    hi = lo >> 31;
     Helper00407E90(g_004ED530);
-    fn(saved, lo, hi, a);
+    fn(saved, (int)v, (int)(v >> 32), a);
     Helper00407E50(g_004ED530);
     g_004ED544 = saved;
     g_004ED540 = fn;
@@ -545,14 +551,15 @@ static int Func00404A00(short dummy, COut00404A00 *out, short dummy2,
     // result zeroed early / ebx=str). A struct local cannot
     // merge into the parameter slot, so push ecx materialises
     // as its allocation+init.
-    // B18R3: prev as a volatile pointer local (B18R2
-    // 1-element array, obj 100 vs orig 102). Orig push
-    // ecx first, prev read back mov ecx,[esp+0x10], pop
-    // ecx last: exactly the missing push/pop pair. A
-    // volatile local must home in its own stack slot
-    // seeded from ecx, unlike the array/struct forms
-    // that merged into out's register.
-    void *volatile prev = out;
+    // B18R4: no prev copy at all -- out itself is
+    // address-taken and dereferenced at the 0x004044b0
+    // call (B18R3 volatile prev overshot: obj 106 vs
+    // orig 102; array/struct/plain copies merged into
+    // out's register, 100). &out forces a stack home for
+    // the ecx parameter (push ecx first, mov ecx,
+    // [esp+0x10] read-back, pop ecx last, as orig)
+    // without a second variable to keep in a register.
+    COut00404A00 **pout = &out;
     void *str;
     int result = 0;
     CUnk00404A00 *bOld = b;
@@ -566,7 +573,7 @@ static int Func00404A00(short dummy, COut00404A00 *out, short dummy2,
                           bOld->m_c, &b);
     if (node) {
         result = (int)((CUnk00404A00 *)node)->m_c;
-        Helper004044B0(node, prev, cell);
+        Helper004044B0(node, *pout, cell);
     }
     Helper0049F666(str);
     return result;
@@ -680,10 +687,17 @@ char *Func004056E0(void *amx, CUnk004056E0 *volatile b)
     // matched 0x00405a40/0x00405ae0 sibling shape); result
     // declared first seats esi=result zeroed before the
     // first call, edi=bOld.
-    char *result = 0;
+    // B18R4: register hints on result and bOld (B18R3
+    // volatile b: obj 141 vs orig 143, -2 = one push/pop
+    // pair). Volatile b lets the compiler drop bOld's
+    // callee-saved register and reload b from its slot
+    // for the m_4 loads; orig keeps edi=bOld across both
+    // calls with esi=result. Hints in declaration order
+    // should seat esi/edi and restore the pair.
+    register char *result = 0;
     int len;
     int *plen = &len;
-    CUnk004056E0 *bOld = b;
+    register CUnk004056E0 *bOld = b;
     Helper00403100(amx, bOld->m_8, (int *)&b);
     Helper004031D0(b, plen);
     if (!len)
@@ -702,13 +716,15 @@ char *Func004056E0(void *amx, CUnk004056E0 *volatile b)
 // 0x00409d30 (fill buf from import chunks: 16, then 4, 4, 8)
 int Func00409D30(void *dummy, unsigned int len, void *buf)
 {
-    // B18R3: the 16-byte copy as two 8-byte pair
-    // assignments (B18R2 one 16-byte struct assignment,
-    // same size, bytes differ). Orig is two load-pair /
-    // store-pair groups (edx/eax, edx/eax), the shape of
-    // two independent 8-byte value copies; one 16-byte
-    // copy lets the scheduler pick different registers
-    // for the four words.
+    // B18R4: the 16-byte copy as memcpy intrinsic
+    // (B18R3 two 8-byte pair assignments: obj 151 vs
+    // orig 153; B18R2 one struct assignment same size,
+    // bytes differ). Orig materialises mov ecx,ebx and
+    // stores through [ecx]/[ecx+4]/[ecx+8]/[ecx+0xc]
+    // interleaved with the edx/eax loads -- the VC7.1
+    // memcpy-16 expansion with ecx as dest temp. The
+    // pair assignments store through ebx directly,
+    // saving exactly the mov ecx,ebx (-2).
     struct CLocal00409D30 {
         int m_0;
         int m_4;
@@ -722,9 +738,7 @@ int Func00409D30(void *dummy, unsigned int len, void *buf)
     int n = 0;
     if (len >= 0x10) {
         Import004B20C0(&local);
-        ((CPair00409D30 *)buf)[0] = *(CPair00409D30 *)&local;
-        ((CPair00409D30 *)buf)[1] =
-            *(CPair00409D30 *)((char *)&local + 8);
+        memcpy(buf, &local, 0x10);
         n = 0x10;
     }
     if (len - n >= 4) {
@@ -856,16 +870,19 @@ struct CUnk0040BC20 {
 };
 
 int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2,
-                 void *volatile c, CUnk0040BC20 *volatile b,
-                 void *e)
+                 void *c, CUnk0040BC20 *volatile b, void *e)
 {
-    // B18R3: volatile c param pins c to its stack slot
-    // (B18R2 volatile b only, obj 169 vs orig 165). Orig
-    // loads c once, mov eax,[esp+0x28], for the second
-    // checksum and pushes only ebx/ebp/esi/edi; plain c
-    // is kept in a callee-saved register across the
-    // first checksum (extra push/pop + moves).
-    // Mangling: ...PAPAX1PAXRAU1@2@Z -> ...PAPAX1QAXRAU1@2@Z.
+    // B18R4: aa copy dropped, a used directly, c plain
+    // again (B18R3 volatile c: obj 169 vs orig 165, same
+    // as B18R2 volatile-b-only). Orig reloads a from its
+    // stack slot (mov edi,[esp+0x14]) only after the hash
+    // store, edi first serving as the cmpsd dest; the aa
+    // copy caches a in a callee-saved register from entry
+    // and costs the extra push/pop + moves (+4). With a
+    // direct, a38=ebx / bOld=ebp / flag=esi / a reloaded
+    // to edi matches orig, and plain c loads once from
+    // [esp+0x28] for the second checksum.
+    // Mangling: ...PAPAX1RAXRAU1@PAX@Z -> ...PAPAX1PAXRAU1@PAX@Z.
     // R8: hash stored into b's own parameter slot, c untouched
     // (orig mov [esp+0x24],eax is b's slot after the pushes,
     // second checksum loads eax from c's slot, *out1 reloads
@@ -882,17 +899,16 @@ int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2,
     // homes b to its stack slot (orig hash store/reload via
     // [esp+0x24]) and pins bOld=ebp, aa reloaded to edi.
     register CUnk0040BC20 *bOld = b;
-    CUnk0040BC20 *aa = a;
-    int *a38 = aa->m_38;
-    if (memcmp(&aa->m_40, &bOld->m_8, 8) != 0)
+    int *a38 = a->m_38;
+    if (memcmp(&a->m_40, &bOld->m_8, 8) != 0)
         goto fail;
     *(void **)&b = Helper00408F80(bOld);
     if (!b)
         goto fail;
     {
-        int flag = !aa->m_2d;
+        int flag = !a->m_2d;
         Helper0040BAA0(bOld, a38, 8, flag, a38);
-        Helper0040BAA0(c, a38, (int)aa->m_18, flag, a38);
+        Helper0040BAA0(c, a38, (int)a->m_18, flag, a38);
         if (a38[0] != (int)Helper00408F80(&bOld->m_8[2]))
             goto fail;
         if (a38[1] != (int)Helper00408F80(&bOld->m_8[3]))
@@ -991,15 +1007,15 @@ static __declspec(noinline) int Helper00415B70(int mode, void *p)
     return local.m_8;
 }
 static __declspec(noinline) int Helper0040D620(void *self, int addr,
-                                                CVal0040D620 val)
+                                                int val)
 {
-    // B18R3: mirror real sqlite3VdbeChangeP2(p, addr, val):
-    // p dereferenced (ecx), addr compared (eax), val a
-    // by-value struct so it stays in its stack slot (real
-    // callee reads it from [esp+4]). Return addr so the
-    // caller's eax passes through as in orig.
-    int *vp = &val.m_0;
-    if (addr < ((int *)self)[0xc / 4])
+    // B18R4: mirror real sqlite3VdbeChangeP2(p, addr, val)
+    // in first-use order: cmp [ecx+0xc],eax (self deref
+    // first, addr second), val read from [esp+4]. &val
+    // homes val to its stack slot so the convention
+    // stack-passes it; return addr (eax passes through).
+    int *vp = &val;
+    if (((int *)self)[0xc / 4] > addr)
         ((void **)((char *)self + 0x14))[addr * 5 + 2] =
             (void *)*vp;
     return addr;
@@ -1233,7 +1249,16 @@ static __declspec(noinline) void Helper0040A180B(void *sub,
     // createFlag, pgno only in the nByte product (ebp copy
     // of a stack arg in orig). pgno/create/pp address-taken
     // so they stay on the stack at the call sites.
-    void *pPage = 0;
+    // B18R4: pPage volatile (call-site array-seed shapes
+    // B18R3: 0x0040b480 same size bytes differ, 0x0040b8c0
+    // obj 35 vs orig 39). Plain pPage declared first takes
+    // the first callee-saved register in the dummy and
+    // pushes sub to esi at both call sites (orig ebx);
+    // a volatile pPage homes on the dummy's stack, so sub
+    // is the first callee-saved value and should take ebx,
+    // restoring push ecx / push ebx / lea eax,[esp+4] and
+    // the zero store at [esp+0x10] in 0x0040b8c0.
+    void *volatile pPage = 0;
     int eCreate;
     void **ppgno = &pgno;
     int *pcreate = &create;

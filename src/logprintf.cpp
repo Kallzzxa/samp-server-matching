@@ -133,7 +133,15 @@ double GetElapsedTime()
     // static-init guard (orig fld st(1)/fsubrp/fxch/fstp
     // prev_time on both paths) instead of merging into
     // a spill.
-    return ElapsedDelta(cur_sec, prev_time);
+    // B18R4: comma-sequenced prev_time store in the return
+    // expression (helper form R3/round 9 and volatile
+    // round 8 both merged the tails, 264/272).  The result
+    // value must stay on the x87 stack while cur_sec is
+    // stored to prev_time, forcing fld st(1) / fsubrp /
+    // fxch / fstp prev_time duplicated on the static-init
+    // and steady paths as in orig.
+    double result = cur_sec - prev_time;
+    return (prev_time = cur_sec, result);
 }
 
 // 0x00492380

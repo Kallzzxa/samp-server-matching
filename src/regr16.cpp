@@ -220,7 +220,13 @@ void *Func00409340(unsigned short *volatile s)
     // value is the call result in EAX should claim EBX
     // (orig mov ebx,eax) ahead of the str alias, which
     // then takes EBP (orig mov ebp,[esp+0xc] prolog).
-    register unsigned short *str = s;
+    // Round 4: str alias WITHOUT register (orig str=EBP,
+    // len=EBX, cp=ESI, buf=EDI; register str claimed EBX
+    // ahead of the register len initializer in R3, same
+    // size seats flipped).  The volatile read still
+    // forces the prolog load; a plain alias should take
+    // the second seat EBP while register len takes EBX.
+    unsigned short *str = s;
     void *buf;
     int cp;
     cp = Import004B205C() == 0;

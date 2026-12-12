@@ -294,10 +294,20 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // too; remaining levers are then packetloss hoisting
         // and a per-unit /G7 scheduler-model trial (/G6 was
         // inert, round 8).
-        unsigned __int64 * const messageDataBitsSent =
-            s->messageDataBitsSent;
-        unsigned __int64 * const messageTotalBitsSent =
-            s->messageTotalBitsSent;
+        // Batch 18 round 4 (obj 2364 vs orig 2341, +23,
+        // /G7 reverted): round-1 base-pointer locals
+        // removed, restoring direct s->member access.
+        // Orig has zero LEA and every staging load is
+        // [esi+disp] (s in ESI); a retained const base
+        // pointer is the one construct that can
+        // materialize lea/register traffic in the
+        // +0x2d8/+0x310 staging clusters, and its verdict
+        // was confounded by /G7 in rounds 1-3 (never
+        // measured alone, blended model).  Packetloss/
+        // instKbits hoists kept.  Expected -15..-25 if
+        // pointers materialized, landing ~2341; if size
+        // stays 2364, the +23 is the hoists and
+        // instKbits (R3) is next to inline back.
         // Batch 18 round 2: packetloss hoist (the lever named
         // at the end of the round-1 note). The /G7 row and the
         // round-1 base pointers are both kept, so this is the
@@ -408,22 +418,22 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->messageSendBuffer[2], s->messageSendBuffer[3],
             s->messagesSent[0], s->messagesSent[1],
             s->messagesSent[2], s->messagesSent[3],
-            (messageDataBitsSent[0] + 7) >> 3,
-            (messageDataBitsSent[1] + 7) >> 3,
-            (messageDataBitsSent[2] + 7) >> 3,
-            (messageDataBitsSent[3] + 7) >> 3,
-            ((messageTotalBitsSent[0] - messageDataBitsSent[0]) +
+            (s->messageDataBitsSent[0] + 7) >> 3,
+            (s->messageDataBitsSent[1] + 7) >> 3,
+            (s->messageDataBitsSent[2] + 7) >> 3,
+            (s->messageDataBitsSent[3] + 7) >> 3,
+            ((s->messageTotalBitsSent[0] - s->messageDataBitsSent[0]) +
              7) >> 3,
-            ((messageTotalBitsSent[1] - messageDataBitsSent[1]) +
+            ((s->messageTotalBitsSent[1] - s->messageDataBitsSent[1]) +
              7) >> 3,
-            ((messageTotalBitsSent[2] - messageDataBitsSent[2]) +
+            ((s->messageTotalBitsSent[2] - s->messageDataBitsSent[2]) +
              7) >> 3,
-            ((messageTotalBitsSent[3] - messageDataBitsSent[3]) +
+            ((s->messageTotalBitsSent[3] - s->messageDataBitsSent[3]) +
              7) >> 3,
-            (messageTotalBitsSent[0] + 7) >> 3,
-            (messageTotalBitsSent[1] + 7) >> 3,
-            (messageTotalBitsSent[2] + 7) >> 3,
-            (messageTotalBitsSent[3] + 7) >> 3,
+            (s->messageTotalBitsSent[0] + 7) >> 3,
+            (s->messageTotalBitsSent[1] + 7) >> 3,
+            (s->messageTotalBitsSent[2] + 7) >> 3,
+            (s->messageTotalBitsSent[3] + 7) >> 3,
             (s->actualBitsReceived + s->badBitsReceived + 7) >> 3,
             (s->actualBitsReceived + 7) >> 3,
             (s->badBitsReceived + 7) >> 3,

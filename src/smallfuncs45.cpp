@@ -229,7 +229,14 @@ static int Func00411CD0(const char *zMod,
     case '-':
     case '0': case '1': case '2': case '3': case '4':
     case '5': case '6': case '7': case '8': case '9': {
-        double rRounder;
+        // B18R4: volatile rRounder.  Orig fstp
+        // [esp+0x18] after the sign select and fadd
+        // [esp+0x18] in every unit arm (day/hour/minute/
+        // second/month/year); a plain double lets the
+        // allocator keep it on the x87 stack across arms
+        // (obj = orig 1757, bytes differ).  Same lever as
+        // volatile r (R3), applied to the rounder slot.
+        volatile double rRounder;
         n = Helper004085D0_45(z, (double *)&r);
         if (z[n] == ':') {
             const char *z2 = z;
@@ -370,11 +377,19 @@ struct CStrAccum45 {
 static void *Helper0041C720_45(CParse45 *p);     // sqlite3GetVdbe
 extern void __fastcall Helper0040F330_45(CParse45 *p); // sqlite3MayAbort
 static int Helper00414DD0_45(void *v, int op, int a, int b, int c);
-static int Helper00414E70_45(void *v, int op, int p1, int p2);
-static int Helper00414E50_45(void *v, int op, int p1);
+// B18R4: reversed dummy parameter order for AddOp2/
+// AddOp1/ChangeP4.  Orig conventions are AddOp2
+// p2=EAX/p1=ECX/op=EDX/v=stack, AddOp1 p1=EAX/op=ECX/
+// v=stack, ChangeP4 type=EAX/addr=ECX/z=EDX/v=stack;
+// MSVC static register assignment follows parameter
+// order, so declaring (p2,p1,op,v) etc. should claim
+// exactly those registers and drop the call-site
+// shuffling that leaves obj 1684 vs orig 1636 (+48).
+static int Helper00414E70_45(int p2, int p1, int op, void *v);
+static int Helper00414E50_45(int p1, int op, void *v);
 static int Helper00414E90_45(void *v);           // MakeLabel (eax=v)
 static char *Helper00418920_45(void *db, const char *fmt, ...);
-static void Helper00415110_45(void *v, int a, char *z, int b);
+static void Helper00415110_45(int b, int a, char *z, void *v);
 static int Helper00415DC0_45(CParse45 *p, void *pExpr,
                              int target);  // sqlite3ExprCode
 extern void __fastcall Helper0040D680_45(void *v, int addr);
@@ -490,14 +505,14 @@ __declspec(noinline) void Func004402E0(
                                      "%s.%s may not be NULL",
                                      pTab->m_4,
                                      pTab->m_10[i].m_0);
-            Helper00415110_45(v, -1, zMsg, -1);  // P4_DYNAMIC
+            Helper00415110_45(-1, -1, zMsg, v);  // P4_DYNAMIC
             break;
         }
         case 4:
-            Helper00414E70_45(v, 73, regData + i, ignoreDest);
+            Helper00414E70_45(ignoreDest, regData + i, 73, v);
             break;
         default:
-            j1 = Helper00414E50_45(v, 74, regData + i);
+            j1 = Helper00414E50_45(regData + i, 74, v);
             Helper00415DC0_45(pParse, pTab->m_10[i].m_4,
                               regData + i);
             Helper0040D680_45(v, j1);
@@ -511,7 +526,7 @@ __declspec(noinline) void Func004402E0(
         Helper00434EF0_45(pParse, pTab->m_2c, allOk, 8);
         onError = overrideError != 99 ? overrideError : 2;
         if (onError == 4)
-            Helper00414E70_45(v, 1, 0, ignoreDest);
+            Helper00414E70_45(ignoreDest, 0, 1, v);
         else
             Helper00420EE0_45(pParse, onError, 0, 0);
         Helper0040D4E0_45(v, allOk);
@@ -555,7 +570,7 @@ __declspec(noinline) void Func004402E0(
             break;
         }
         case 4:
-            Helper00414E70_45(v, 1, 0, ignoreDest);
+            Helper00414E70_45(ignoreDest, 0, 1, v);
             break;
         }
         Helper0040D680_45(v, j3);
@@ -573,15 +588,15 @@ __declspec(noinline) void Func004402E0(
         for (i = 0; i < pIdx->m_4; i++) {
             int idx = pIdx->m_8[i];
             if (idx == pTab->m_8)
-                Helper00414E70_45(v, 15, regIdx + i, regRowid);
+                Helper00414E70_45(regRowid, regIdx + i, 15, v);
             else
-                Helper00414E70_45(v, 15, regIdx + i,
-                                  regData + idx);
+                Helper00414E70_45(regData + idx, regIdx + i,
+                                  15, v);
         }
-        Helper00414E70_45(v, 15, regIdx + i, regRowid);
+        Helper00414E70_45(regRowid, regIdx + i, 15, v);
         Helper00414DD0_45(v, 30, regIdx, pIdx->m_4 + 1,
                           aRegIdx[iCur]);
-        Helper00415110_45(v, -1, Helper004169F0_45(pIdx, v), 0);
+        Helper00415110_45(0, -1, Helper004169F0_45(pIdx, v), v);
         Helper0040EB30_45(pParse, regIdx, pIdx->m_4 + 1);
         onError = pIdx->m_18;
         if (onError == 0) {
@@ -599,7 +614,7 @@ __declspec(noinline) void Func004402E0(
                 onError = 2;
         }
         regR = Helper0040EC00_45(pParse);
-        Helper00414E70_45(v, 15, regR, regOldRowid);
+        Helper00414E70_45(regOldRowid, regR, 15, v);
         j3 = Helper004197C0_45(v, 51, baseCur + iCur + 1, 0,
                                regR, regIdx, -14);
         Helper0040EC90_45(pParse, regIdx, pIdx->m_4 + 1);
@@ -631,7 +646,7 @@ __declspec(noinline) void Func004402E0(
             break;
         }
         case 4:
-            Helper00414E70_45(v, 1, 0, ignoreDest);
+            Helper00414E70_45(ignoreDest, 0, 1, v);
             break;
         default: {
             // Round 7: orig calls generateRowIndexDelete
@@ -795,15 +810,15 @@ static __declspec(noinline) int Helper00414DD0_45(void *v, int op,
     Helper004078C0_45((CDate45 *)v);
     return x + *(int *)v;
 }
-static __declspec(noinline) int Helper00414E70_45(void *v, int op,
-                                                  int p1, int p2)
+static __declspec(noinline) int Helper00414E70_45(int p2, int p1,
+                                                  int op, void *v)
 {
     int x = op + p1 + p2;
     Helper004078C0_45((CDate45 *)v);
     return x + *(int *)v;
 }
-static __declspec(noinline) int Helper00414E50_45(void *v, int op,
-                                                  int p1)
+static __declspec(noinline) int Helper00414E50_45(int p1, int op,
+                                                  void *v)
 {
     int x = op + p1;
     Helper004078C0_45((CDate45 *)v);
@@ -822,8 +837,8 @@ static __declspec(noinline) char *Helper00418920_45(void *db,
     Helper004078C0_45((CDate45 *)db);
     return (char *)db + fmt[0];
 }
-static __declspec(noinline) void Helper00415110_45(void *v, int a,
-                                                   char *z, int b)
+static __declspec(noinline) void Helper00415110_45(int b, int a,
+                                                   char *z, void *v)
 {
     int x = a + b + z[0];
     Helper004078C0_45((CDate45 *)v);

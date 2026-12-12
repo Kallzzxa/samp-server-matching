@@ -203,9 +203,12 @@ __declspec(noinline) static void Func00401240(int len,
     register int sp = 0;
     register int count = 0;
     int stack[64][2];
-    int value;
-    int shift;
-    unsigned char c;
+    // Round 4: register value/shift/c (orig value=ESI,
+    // shift=ECX for SHL CL, c=BL zeroed via XOR EBX each
+    // outer iteration; plain locals same-size mismatch).
+    register int value;
+    register int shift;
+    register int c;
     int tail = sp;
     while (len > 0) {
         value = 0;
@@ -266,11 +269,17 @@ int Func00401320(CAmx29 *amx, char *hdr)
         // and sorted cases 8 before 0x18, obj 215 vs orig 222;
         // orig cmp AX,0x18 je / cmp AX,8 je to the recheck,
         // shared 0x11 fail block the magic jne also targets).
-        if (cellsize != 0x18 && cellsize != 8)
+        // Round 4: positive nested form (orig cmp AX,0x18
+        // je recheck / cmp AX,8 je body / shared 0x11 fail /
+        // recheck cmp AX,8 jne skip; the negative && form
+        // merged the recheck away, obj 212 vs orig 222).
+        if (cellsize == 0x18 || cellsize == 8) {
+            if (cellsize == 8 &&
+                *(unsigned short *)(hdr + *(int *)(hdr + 0x34)) > 0x1f)
+                return 0x11;
+        } else {
             return 0x11;
-        if (cellsize == 8 &&
-            *(unsigned short *)(hdr + *(int *)(hdr + 0x34)) > 0x1f)
-            return 0x11;
+        }
     }
     if (*(int *)(hdr + 0x18) <= 0)
         return 0x11;
@@ -361,8 +370,11 @@ __declspec(noinline) int Func00403250(char *dst, const char *src, int pack, int 
 // 0x004039B0: reverse string (esi = buf, ecx = len in orig)
 __declspec(noinline) static char *Func004039B0(char *s, int len)
 {
-    int i = 0;
-    int j = len - 1;
+    // Round 4: register i/j (orig i=EDX xor first, j=ECX
+    // param dec) and single-temp swap below (orig loads
+    // AL/BL before both stores; two-temp form same-size).
+    register int i = 0;
+    register int j = len - 1;
     // Round 9: explicit *(s + j) (R8 subscript s[j] still
     // encoded [ECX+ESI] at +0x15/+0x1b, canonicalised to
     // *(j + s); orig [ESI+ECX] has s as base, matching the
@@ -375,8 +387,7 @@ __declspec(noinline) static char *Func004039B0(char *s, int len)
         struct CRev29 { char c[1]; };
         while (j - i > 0) {
             char t = *(i + s);
-            char u = ((CRev29 *)s)->c[j];
-            *(i + s) = u;
+            *(i + s) = ((CRev29 *)s)->c[j];
             ((CRev29 *)s)->c[j] = t;
             i++;
             j--;
@@ -400,8 +411,13 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
     // w/buf (orig neg=EDI/i=ESI, xor EDI before xor ESI,
     // neg homed in the buf param slot around memset;
     // obj 193 vs orig 182 with plain neg/i).
-    register int neg = 0;
+    // Round 4: neg homed in the bufp parameter slot (orig
+    // xor EDI,EDI / mov [buf slot],EDI at entry and after
+    // neg=1, reload from that slot after the memset REP
+    // clobbers EDI; register neg/i obj 193 vs orig 182).
+    int &neg = *(int *)&bufp;
     register int i = 0;
+    neg = 0;
     if (!hex) {
         if (value < 0) {
             // Round 6: chained assignment (orig mov esi,1 /
@@ -473,20 +489,23 @@ __declspec(noinline) static int Func00403D30(int *state, char *sign,
                                              int *width, int *prec,
                                              char c, char *fill)
 {
-    // Batch 18 R3: no register aliases -- use the natural
-    // parameters directly (orig state=ECX, sign=EBX,
-    // width=EDI, prec=ESI, c on stack, fill loaded to EBP;
-    // alias orders in B18R1/R2 both same-size mismatch,
-    // aliases may be reseating width/prec).
+    // Round 4: register aliases declared prec/width/sign
+    // (orig prec=ESI, width=EDI, sign=EBX, state=ECX, c on
+    // stack, fill loaded to EBP; natural-parameter form
+    // B18R3 same-size mismatch, earlier alias orders were
+    // sign-first).
+    register int *prec2 = prec;
+    register int *width2 = width;
+    register char *sign2 = sign;
     switch (*state) {
     case 0:
         if (c != '%')
             return -1;
         *state = 1;
         *fill = 0;
-        *sign = '.';
-        *width = 0;
-        *prec = 3;
+        *sign2 = '.';
+        *width2 = 0;
+        *prec2 = 3;
         return 0;
     case 1:
         if (c == '+' || c == ' ') {
@@ -494,27 +513,27 @@ __declspec(noinline) static int Func00403D30(int *state, char *sign,
             return 0;
         }
         if (c >= '0' && c <= '9') {
-            *width = c - '0';
+            *width2 = c - '0';
             *state = 2;
             return 0;
         }
         goto checkdot;
     case 2:
         if (c >= '0' && c <= '9') {
-            *width = *width * 10 + (c - '0');
+            *width2 = *width2 * 10 + (c - '0');
             return 0;
         }
     checkdot:
         if (c == '.' || c == ',') {
-            *sign = c;
-            *prec = 0;
+            *sign2 = c;
+            *prec2 = 0;
             *state = 3;
             return 0;
         }
         return 1;
     case 3:
         if (c >= '0' && c <= '9') {
-            *prec = *prec * 10 + (c - '0');
+            *prec2 = *prec2 * 10 + (c - '0');
             return 0;
         }
         return 1;
@@ -768,10 +787,14 @@ int Func00405770(void *amx, void *nodep)
     // Batch 18 R2: declaration order n/size/node/buf for
     // orig push ECX(n slot)/EBX(size)/ESI(node), EDI(buf)
     // pushed after the size test (B18R1 n/node/size/buf).
+    // Round 4: plain locals declared node/size/buf/n
+    // (orig push ECX n slot / EBX size / ESI node, EDI buf
+    // after the size test; register-alias form obj 204 vs
+    // orig 185, worse than R9 plain 194).
+    CParams29 *node = (CParams29 *)nodep;
+    int size;
+    char *buf;
     int n;
-    register int size;
-    register CParams29 *node = (CParams29 *)nodep;
-    register char *buf;
     size = node->m_c;
     if (size <= 0)
         return 0;
@@ -882,6 +905,10 @@ int Func004062F0(void *amx, void *nodep)
     // Batch 18 R3: register node alias (orig node=ESI
     // pushed after amx=EBX, len temp=EDI; plain node
     // local same-size mismatch in B18R2).
+    // Round 4: register amx alias declared before node
+    // (orig push EBX amx first, then ESI node, EDI later;
+    // node-only alias same-size mismatch).
+    register void *amx2 = amx;
     register CParams29 *node = (CParams29 *)nodep;
     int *cell;
     int *cell2;
@@ -891,7 +918,7 @@ int Func004062F0(void *amx, void *nodep)
     // cell/cell2 only).
     int &len = *(int *)&nodep;
     int result;
-    Helper00403100(amx, node->m_8, &cell);
+    Helper00403100(amx2, node->m_8, &cell);
     Helper004031D0((int)cell, &len);
     // Batch 18: cap local loaded first (orig mov
     // ECX,[ESI+0xc] / mov EAX,len / cmp EAX,ECX / jl past
@@ -902,12 +929,12 @@ int Func004062F0(void *amx, void *nodep)
         if (len >= cap)
             len = cap - 1;
     }
-    if (Func004061C0(amx, node->m_4 + len * 4 + 3))
-        return Helper004030F0(amx, 10);
-    Helper00403100(amx, node->m_4, &cell2);
+    if (Func004061C0(amx2, node->m_4 + len * 4 + 3))
+        return Helper004030F0(amx2, 10);
+    Helper00403100(amx2, node->m_4, &cell2);
     result = Func00406100(cell, len, cell2);
     if (result)
-        return Helper004030F0(amx, result);
+        return Helper004030F0(amx2, result);
     return len;
 }
 
@@ -959,15 +986,18 @@ int Func00406540(void *amx, void *nodep)
 // 0x00406850: delete substring from AMX string
 int Func00406850(void *amx, void *nodep)
 {
-    CParams29 *node = (CParams29 *)nodep;
+    // Round 4: register node/start aliases, count plain
+    // (orig EDI=node then count, ESI=start coalesced with
+    // i via DEC ESI; count-only register same-size).
+    register CParams29 *node = (CParams29 *)nodep;
     // Batch 18 R2: cell lives in the nodep parameter slot
     // (orig lea EAX,[node slot] for &cell, cell reloaded
     // from that slot around the 0x406170 calls; the
     // push ECX slot is len).
     int *&cell = *(int **)&nodep;
     int len;
-    int start;
-    register int count;
+    register int start;
+    int count;
     int i;
     Helper00403100(amx, node->m_4, &cell);
     Helper004031D0((int)cell, &len);
@@ -1087,7 +1117,9 @@ __declspec(noinline) static int Func00406D10(int len, char *volatile dstp,
     // Batch 18 R3: register c (orig c=EBP, push EBP only
     // on the loop path with a home-slot load, d in its
     // stack slot; plain a,b,c,d obj 239 vs orig 242).
-    int a, b;
+    // Round 4: register a/b too (orig a=EDX, b=EAX, c=EBP,
+    // d stack slot; plain a/b obj 239 vs orig 242).
+    register int a, b;
     register int c;
     int d;
     if (n > 0x3f)
@@ -1162,13 +1194,18 @@ __declspec(noinline) static int Func004083A0(char *volatile strp)
     }
     src = str + 1;
     i = 0;
-    if (*src) {
+    // Round 4: ch preloaded before the loop and reloaded
+    // at the bottom (orig mov DL,[EDI+1] on the common
+    // switch-exit path, mov DL,[ESI+1] before INC ESI at
+    // the loop bottom, TEST DL,DL; while(*src) form with
+    // ch=*src at the head same-size mismatch).
+    ch = *src;
+    if (ch) {
         // Round 6: next = str + 2 (orig lea ebp,[edi+2];
         // R5 next=src+1 gave lea ebp,[esi+1] and quote in
         // DL instead of orig CL).
         next = str + 2;
-        while (*src) {
-            ch = *src;
+        do {
             if (ch == quote) {
                 if (*next != quote)
                     break;
@@ -1184,7 +1221,8 @@ __declspec(noinline) static int Func004083A0(char *volatile strp)
             }
             next++;
             src++;
-        }
+            ch = *src;
+        } while (ch);
     }
     *(i + str) = 0;
     return i;

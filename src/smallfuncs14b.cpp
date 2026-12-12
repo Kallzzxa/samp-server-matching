@@ -40,24 +40,37 @@ extern void Helper0040D250X(void *p); // stand-in: mutual recursion breaks stati
 // eax,esi). Register alias inside kept.
 static void Helper0040D1E0(void *p0)
 {
+    // B18R4: two extra pointers (r, fn) kept live across
+    // the branch calls so p itself is seated in EBX inside
+    // the dummy (real 0x40d1e0: EAX=p copied to EBX, q in
+    // ESI); that register pressure is what should make
+    // VC7.1 pick the EAX first-param convention at the
+    // 0x40d250 call site (orig mov eax,esi, obj 39 vs 41).
     register void *p = p0;
     unsigned short w = ((unsigned short *)p)[0xe];
     void *q = *(void **)p;
+    void *r = ((void **)p)[5];
+    void *fn = ((void **)p)[8];
     if (!(w & 0x2460))
         return;
     if (w & 0x2000) {
         Helper0040D170(q);
         Helper0040D250X(q);
+        if (r)
+            Helper0040AC90(r);
     } else if (w & 0x400) {
-        void *fn = ((void **)p)[8];
         if (fn) {
-            ((void (*)(void *))fn)(((void **)p)[5]);
+            ((void (*)(void *))fn)(r);
             ((void **)p)[8] = 0;
         }
     } else if (w & 0x20) {
         Helper0040AC90(q);
+        if (fn)
+            Helper0040D170(fn);
     } else if (w & 0x40) {
         Helper0042E3E0(q);
+        if (r)
+            Helper0040D170(r);
     }
 }
 // Real 0x0040fc60: EAX=a (copied to EDI), ESI=p (fields
@@ -78,9 +91,16 @@ extern void Helper0040FCE0X(void *a, void *field);
 // convention only available if no slot is pinned).
 static void *Helper0040FC60(void *a, void *p0)
 {
-    register void *p = p0;
-    Helper0040E580(((void **)p)[0]);
+    // B18R4: aa register alias declared first and a third
+    // pointer (keep) kept live to the end so aa is seated
+    // in EDI inside the dummy (real 0x40fc60: EAX=a copied
+    // to EDI, ESI=p); that pressure should make VC7.1 pick
+    // the EAX/ESI param convention at the 0x40fce0 call
+    // site (orig mov eax,edi, obj 32 vs 34).
     register void *aa = a;
+    register void *p = p0;
+    void *keep = ((void **)p)[1];
+    Helper0040E580(((void **)p)[0]);
     Helper0040F240(aa, ((void **)p)[2]);
     Helper004158D0(aa, ((void **)p)[3]);
     Helper0040E580(((void **)p)[4]);
@@ -89,6 +109,8 @@ static void *Helper0040FC60(void *a, void *p0)
     Helper0040FCE0X(aa, ((void **)p)[7]);
     Helper004158D0(aa, ((void **)p)[0xa]);
     Helper004158D0(aa, ((void **)p)[0xb]);
+    if (keep)
+        Helper0040F240(aa, keep);
     return aa;
 }
 static void Helper0040E580(void *field)
@@ -134,16 +156,18 @@ void Func0040FCE0(void *a, void *p)
 // update) + register alias ss (orig s=EDI,width reloaded in
 // ECX,rem=ESI,copy counter EBP pushed in-loop; obj s=EBP,
 // width cached in EDI). Register out kept (orig out=EBX).
-// Batch 18 r2: volatile width param (orig width
-// loaded ECX from stack for the scan, reloaded from
-// the stack slot for pad; r1 w local cached it).
-// Mangling: ...RBDH -> ...RBDRH (coordinator row).
+// B18R4: volatile dropped from width (mangling back to
+// the units.csv row ...RBDH; &width taken below for the
+// prec slot already pins width to its stack slot, orig
+// mov ecx,[esp+0x1c] reload for the pad) + decl order
+// p/ss/n (orig mov edx,[ebx] p, mov edi,s, xor eax,eax n
+// before the null test, same size).
 void Func0046D320(register char **out, int *rem,
-                  const char *volatile s, volatile int width)
+                  const char *volatile s, int width)
 {
+    register char *p = *out;
     register const char *ss = s;
     int n = 0;
-    register char *p = *out;
     if (!ss) {
         return;
     }

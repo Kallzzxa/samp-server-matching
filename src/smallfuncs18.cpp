@@ -236,9 +236,19 @@ int Func00436170(int a, int b, int c, int d, int e)
     // volatile/register shaping (B18R1/R2) left obj at 40;
     // boosting ppStmt at the call site should seat it in
     // esi with a single push/pop pair and no extra mov.
-    register void **ppStmt = (void **)d;
-    return Helper00436060((void *)a, (const char *)b, c, 0, 0,
-                          ppStmt, (const char **)e);
+    // B18R4: named locals loaded in orig order e/c/b/d
+    // (obj 40 vs orig 38; orig mov eax,[esp+0x14] pzTail
+    // / mov ecx,[esp+0xc] nBytes / mov edx,[esp+8] zSql
+    // / push esi / mov esi,[esp+0x14] ppStmt / push eax
+    // / mov eax,[esp+0xc] db / push 0/0/ecx/edx.  The
+    // register ppStmt local alone still cost two extra
+    // movs in the argument setup).
+    const char **pzTail = (const char **)e;
+    int nBytes = c;
+    const char *zSql = (const char *)b;
+    void **ppStmt = (void **)d;
+    return Helper00436060((void *)a, zSql, nBytes, 0, 0,
+                          ppStmt, pzTail);
 }
 
 // 0x0042e970
@@ -321,11 +331,19 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // vacuumFinalize shape, rc returned on both paths).
     // The R9 early-return tail let the compiler shrink
     // the zero path by a byte.
-    register void *db2 = db;
-    int rc = Helper0042FC30(pStmt);
+    // B18R4: exact upstream vacuumFinalize shape --
+    // rc declared uninitialised, errmsg nested in the
+    // SetString call, db parameter used directly
+    // (obj 35 vs orig 41; orig push esi/edi, edi=db,
+    // call finalize, esi=rc, push edi / call errmsg /
+    // push eax / mov eax,edi / mov edi,pzErrMsg / call
+    // SetString / add esp,8.  The register db alias +
+    // named fmt form shrank/cross-jumped the tail).
+    int rc;
+    rc = Helper0042FC30(pStmt);
     if (rc) {
-        const char *fmt = (const char *)Helper00423080(db2);
-        Helper0041DB50(pzErrMsg, db2, fmt);
+        Helper0041DB50(pzErrMsg, db,
+                       (const char *)Helper00423080(db));
     }
     return rc;
 }
@@ -615,13 +633,22 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
     // R7 sep+nocopy all obj=118 vs orig=116, registers
     // rotated ebx/esi/edi). Orig esi holds iDb then rc
     // coalesced, ebx=db, edi=str.
+    // B18R4: exact upstream declaration/assignment
+    // shape -- rc declared first uninitialised, iDb
+    // second, rc (not iDb) assigned in both arms and
+    // at ApiExit (obj 118 vs orig 116; orig esi holds
+    // iDb then rc coalesced, error arm push str /
+    // mov esi,1 / push fmt / push esi sharing the
+    // F990 tail with the checkpoint arm).  Earlier
+    // separate-var forms assigned iDb in the arms.
+    int rc;
     int iDb = 10;
     Helper00407E50(obj->m_44);
     if (str && *str)
         iDb = Helper0040EF20(obj, str);
     if (iDb < 0) {
-        iDb = 1;
-        Helper0042F990(obj, iDb, g_sz004B8920, str);
+        rc = 1;
+        Helper0042F990(obj, rc, g_sz004B8920, str);
     } else {
         // B18R3: nested checkpoint call inside the error
         // call's argument (obj 118 vs orig 116; orig push
@@ -629,13 +656,14 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
         // esi / mov eax,ebx / call 42f990 / add esp,0xc --
         // the 4251b0 argument slot is never cleaned
         // separately, its cleanup batches into the 42f990
-        // add esp,0xc shared with the error arm).  The
-        // two-statement form cleans each call separately.
-        Helper0042F990(obj, iDb = Helper004251B0(obj, iDb), 0);
+        // add esp,0xc shared with the error arm).
+        // B18R4: upstream two-statement rc form above.
+        rc = Helper004251B0(obj, iDb);
+        Helper0042F990(obj, rc, 0);
     }
-    iDb = Helper004340C0(obj, iDb);
+    rc = Helper004340C0(obj, rc);
     Helper00407E90(obj->m_44);
-    return iDb;
+    return rc;
 }
 
 // 0x00423080

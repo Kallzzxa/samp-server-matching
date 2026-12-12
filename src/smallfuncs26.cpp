@@ -270,8 +270,18 @@ extern "C" int _ms_p5_test_fdiv(void)
     // difference kept x in st(1) with fst/fstp st(0),
     // negated form cost fchs +2).  q stays in st(0), so
     // s.x - q is the single fsubr memory op.
-    double q = (s.x / s.y) * s.y;
-    s.z = s.x - q;
+    // Batch 18 R4: single expression again, now on the
+    // R3 volatile-cast-write / plain-read x (named q
+    // obj 68 vs orig 64 -- q was homed or kept x live
+    // across the division).  Plain-read s.x has no
+    // volatile read ordering, so the scheduler is free
+    // to evaluate the quotient first and finish with
+    // the single fsubr [ebp-0x10] memory op, exactly
+    // orig fld x / fdiv y / fmul y / fsubr x / fstp z;
+    // the earlier plain-difference attempts either had
+    // volatile x reads (extra fld + fsubp) or the xp
+    // pointer local (+4).
+    s.z = s.x - (s.x / s.y) * s.y;
     if (s.z > 1.0)
         return 1;
     return 0;
@@ -591,12 +601,23 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // EDX dead so tail -1<<s reuses it via or edx,-1/
     // shl edx,cl; R2 named mask stayed live across the
     // calls and forced extra tail traffic, +3).
-    if (m[i] & (1u << s)) {
+    // Batch 18 R4: named mask, but reassigned to -1 for
+    // the tail (unnamed form obj 117 vs orig 114: the
+    // tail -1<<s materialised as mov edx,-1, 5 bytes,
+    // where orig has or edx,-1, 3 bytes).  Reassigning
+    // mask kills its liveness across the calls -- no
+    // spill, unlike R2's live mask -- and mask = -1 in
+    // the same edx the test mask occupied is the /Os
+    // or edx,-1 idiom, then shl edx,cl with cl = s and
+    // and [eax+ebx*4],edx, matching orig's tail.
+    unsigned int mask = 1u << s;
+    if (m[i] & mask) {
         if (!Helper004AD47A(m, b + 1)) {
             carry = Helper004AD4AC(m, b);
         }
     }
-    m[i] &= (unsigned int)-1 << s;
+    mask = (unsigned int)-1;
+    m[i] &= mask << s;
     for (i++; i < 3; i++) {
         m[i] = 0;
     }

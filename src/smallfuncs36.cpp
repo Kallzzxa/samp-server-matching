@@ -1386,9 +1386,17 @@ __declspec(noinline) static void *Func004A974D(
     // EBX before the edi/esi param loads (orig mov EBX,ECX
     // / mov EDI,[EBP+0xc] / mov ESI,[EBP+8]; R9 obj loaded
     // edi/esi first, same size, first diff +0xd).
-    register void *result = est;
-    register void *pCat = pCatch;
-    register CExcept36 *pExc = pExcept;
+    // B18R4: comma-sequenced alias assignments in one
+    // statement (volatile params R3 still scheduled
+    // edi/esi param loads ahead of mov ebx,ecx, 457/452).
+    // Separate declarations are independent IR nodes the
+    // scheduler reorders; a comma chain sequences the est
+    // read first, so mov ebx,ecx precedes mov edi,[ebp+0xc]
+    // / mov esi,[ebp+8] as in orig.  Mangling unchanged.
+    register void *result;
+    register void *pCat;
+    register CExcept36 *pExc;
+    result = est, pCat = pCatch, pExc = pExcept;
     int flag;
     void *saved80;
     void *saved7c;

@@ -710,7 +710,8 @@ bool CRakPeer::RunUpdateCycle()
                 packet->m_0 = (unsigned short)i;
                 QueuePacket(&m_dd0, packet);
             }
-            goto close_remote;
+            Method004564D0(id, 0, 1, 0);
+            continue;
         }
 
         if (remote->m_10.Method0045B270()) {
@@ -727,7 +728,11 @@ bool CRakPeer::RunUpdateCycle()
         state = remote->m_cb0;
         if ((state == 1 || state == 2) &&
             currentTimeMS - remote->m_780 > 20000) {
-        close_remote:
+            // Round 4: duplicated close call restored.
+            // B18R3 goto shared setup+call (4757, -23);
+            // orig duplicates id-copy setup (0x458d9b and
+            // 0x459a4e) and tail-merges only the call at
+            // 0x459a68 + loop increment.
             Method004564D0(id, 0, 1, 0);
             continue;
         }
@@ -783,7 +788,9 @@ bool CRakPeer::RunUpdateCycle()
                 bytes = (bits + 7) >> 3;
             }
 
-            unsigned char packetId = (unsigned char)data[0];
+            // Round 4: no packetId local (orig cl only, no
+            // slot); inline data[0] tests, CSE in register.
+#define packetId ((unsigned char)data[0])
             state = remote->m_cb0;
 
             if (state == 6) {
@@ -1024,5 +1031,6 @@ bool CRakPeer::RunUpdateCycle()
         }
     }
 
+#undef packetId
     return true;
 }

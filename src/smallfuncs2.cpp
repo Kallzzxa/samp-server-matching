@@ -348,9 +348,14 @@ int CUnk0045C8F0::Pop()
     // with result in EAX and m_p in EDX.
     if (!m_count)
         return Fail004A12F1(0x154);
+    // B18R4: decrement comma-sequenced in the return
+    // expression (cast-this RMW R3 still dec eax + store,
+    // 33/32).  With result already in eax and this in ecx
+    // at the return, the count decrement has no register
+    // to fold into and should emit orig dec dword [ecx+8]
+    // after mov eax,[edx+eax*4-4].
     int result = m_p[m_count - 1];
-    ((unsigned int *)this)[2]--;
-    return result;
+    return (m_count--, result);
 }
 
 // 0x0046a890

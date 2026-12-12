@@ -60,18 +60,35 @@
 #define BLKL(i) (block[i&15] = ROL(block[(i+13)&15] ^ block[(i+8)&15] ^ \
                                    block[(i+2)&15] ^ b0,1))
 /* Batch-18 round-3 variants: BLK result materialized into the
- * named local blk before the z += statement (see note below). */
+ * named local blk before the z += statement (see note below).
+ * Batch-18 round 4 (same size 7195, first diff +0x7b2): blk
+ * was inert, so the S-round add is split into two
+ * statements, z += f first, then z += blk+const+ROL(v,5).
+ * Every prior lever perturbed the xor tree; this perturbs
+ * the ADD tree/statement forest -- orig interleaves the
+ * f/ROL(v,5)/const lea chain with the BLK xor chain, and
+ * a two-statement add sequences the f subtree before the
+ * blk consumer, which can delay the disp0 xor term by
+ * the one slot it is early in obj.  Distinct from round 6
+ * (BLK split, re-merged) and blk materialization
+ * (inert).  Risk: extra add per S round (+11..+22) if
+ * the lea chain cannot fold both statements; then
+ * revert to single-add blk form (7195, ndiff 163). */
 #define R1XB(v,w,x,y,z,i,BLKX) blk = BLKX(i); \
-                        z += ((w&(x^y))^y) + blk + 0x5A827999 + ROL(v,5); \
+                        z += ((w&(x^y))^y); \
+                        z += blk + 0x5A827999 + ROL(v,5); \
                         w = ROL(w,30);
 #define R2XB(v,w,x,y,z,i,BLKX) blk = BLKX(i); \
-                        z += (w^x^y) + blk + 0x6ED9EBA1 + ROL(v,5); \
+                        z += (w^x^y); \
+                        z += blk + 0x6ED9EBA1 + ROL(v,5); \
                         w = ROL(w,30);
 #define R3XB(v,w,x,y,z,i,BLKX) blk = BLKX(i); \
-                        z += (((w|x)&y)|(w&x)) + blk + 0x8F1BBCDC + \
-                             ROL(v,5); w = ROL(w,30);
+                        z += (((w|x)&y)|(w&x)); \
+                        z += blk + 0x8F1BBCDC + ROL(v,5); \
+                        w = ROL(w,30);
 #define R4XB(v,w,x,y,z,i,BLKX) blk = BLKX(i); \
-                        z += (w^x^y) + blk + 0xCA62C1D6 + ROL(v,5); \
+                        z += (w^x^y); \
+                        z += blk + 0xCA62C1D6 + ROL(v,5); \
                         w = ROL(w,30);
 
 /* Mega batch 17 scheduler experiment, round 6 (permuter-style).

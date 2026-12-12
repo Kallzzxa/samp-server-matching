@@ -680,10 +680,18 @@ CUnk00468230::CUnk00468230(char *name)
 // (cast to char at the call sites, already present).
 // char(char) forced byte-extension at every call
 // (obj 189 vs orig 152).
-__declspec(noinline) int Helper00468C60_19(char c)
+// B18R4: back to char(char) as in matched 468d50
+// (smallfuncs12) + unsigned char locals/casts at the
+// call sites below (orig xor eax / mov al,[ebp] / push
+// eax zero-extended args, cmp al,dl / cmp bl,al byte
+// compares, ecx/edx preserved across calls; B18R3
+// int(char) was 189 vs orig 152, char(char) with
+// signed locals 181 -- the movsx arg extension is
+// the suspect bulk).
+__declspec(noinline) char Helper00468C60_19(char c)
 {
     if (c > 0x60 && c < 0x7b)
-        return c - 0x20;
+        return (char)(c - 0x20);
     return c;
 }
 
@@ -706,32 +714,38 @@ char *Func00468C80(char *s, char *sub)
     // hoisted once (mov edi,esi / sub edi,ebp / nop)
     // with [edi+ecx], q=ecx preserved across calls.
     // q[s-sub] after q++ is the orig expression.
-    char c = *s;
+    unsigned char c = (unsigned char)*s;
     if (!c)
         return 0;
     for (;;) {
-        char first = (char)Helper00468C60_19(*sub);
-        while ((char)Helper00468C60_19(c) != first) {
-            c = *++s;
+        unsigned char first =
+            (unsigned char)Helper00468C60_19(
+                (char)(unsigned char)*sub);
+        while ((unsigned char)Helper00468C60_19((char)c) !=
+               first) {
+            c = (unsigned char)*++s;
             if (!c)
                 break;
         }
         if (!*s)
             return 0;
-        if ((char)Helper00468C60_19(*s) ==
-            (char)Helper00468C60_19(*sub)) {
+        if ((unsigned char)Helper00468C60_19(
+                (char)(unsigned char)*s) ==
+            (unsigned char)Helper00468C60_19(
+                (char)(unsigned char)*sub)) {
             char *q = sub;
             for (;;) {
-                char d = q[1];
+                unsigned char d = (unsigned char)q[1];
                 q++;
                 if (!d)
                     return s;
-                if ((char)Helper00468C60_19(q[s - sub]) !=
-                    (char)Helper00468C60_19(d))
+                if ((unsigned char)Helper00468C60_19(
+                        (char)(unsigned char)q[s - sub]) !=
+                    (unsigned char)Helper00468C60_19((char)d))
                     break;
             }
         }
-        c = *++s;
+        c = (unsigned char)*++s;
         if (!c)
             return 0;
     }
@@ -1030,7 +1044,21 @@ CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
     // result temp [ebp-0x18] + state byte 1).  The
     // named p is that result temp; the new-expression
     // cleanup supplies alloc temp/state 0/funclet.
-    CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
+    // B18R4: named p assigned inside try/catch
+    // delete+rethrow, y-off kept (orig ebp frame,
+    // ebx/esi/edi pushes, esp save [ebp-0x10], alloc
+    // temp [ebp-0x14], state 0, result temp [ebp-0x18],
+    // state byte 1 before the null test, shared tail;
+    // B18R3 named p no-try was 110 vs orig 114, R8
+    // try/catch without y-off 129, B18R2 direct-return
+    // in try 138).
+    CObj004910C0 *p = 0;
+    try {
+        p = new CObj004910C0(a, b, c, d, e);
+    } catch (...) {
+        delete p;
+        throw;
+    }
     return p;
 }
 #pragma optimize("y", on)
@@ -1075,9 +1103,15 @@ CIter0049AE60 CUnk0049AE60::Wrap(CIter0049AE60 first,
     // expansions written manually against buf; the
     // MyPtr() form let the compiler merge/CSE the two
     // expansions (obj 84 vs orig 95).
-    char *buf = (char *)&m_4;
-    int off = first.m_0 == 0 ? 0
-              : first.m_0 - (m_18 < 16 ? buf : m_4);
+    // B18R4: register buf/off + explicit ptr local for
+    // the first MyPtr expansion (orig lea ebx,[edi+4]
+    // second instruction, eax=ptr computed before the
+    // first load, esi=off preserved across the call;
+    // B18R3 plain buf + ternary off was 85 vs orig 95,
+    // expansions CSE-merged).
+    register char *buf = (char *)&m_4;
+    char *ptr = m_18 < 16 ? buf : m_4;
+    register int off = first.m_0 == 0 ? 0 : first.m_0 - ptr;
     Method00469A00(off, last.m_0 == 0 ? 0 : last.m_0 - first.m_0);
     // B18R1: explicit if/else returns so each MyPtr
     // branch carries its own lea/store/pop/ret tail
@@ -1218,7 +1252,12 @@ struct CUnk0049B060 : CUnk0049B000 {
     // after the temp-string free; without a virtual
     // in the derived class obj kept the state -1
     // store, 153 vs orig 144).
-    virtual ~CUnk0049B060();
+    // B18R4: inline empty virtual dtor definition
+    // (orig vptr store last, no EH state -1 store
+    // after the temp-string free; B18R3 declared-only
+    // virtual dtor was 153 vs orig 144 -- the outlined
+    // dtor keeps the cleanup state armed).
+    virtual ~CUnk0049B060() {}
 };
 
 extern char g_sz004C0224[];

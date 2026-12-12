@@ -243,6 +243,7 @@ static int Func00404B90(void *amx, int index)
 // pop edi after; obj 106 vs orig 126 at R9).
 static int Func00404BE0(void *amx, int port, void *host, int size)
 {
+    register int sz = size;
     if (g_004ED060 >= 0) {
         struct {
             unsigned short m_0;
@@ -256,17 +257,24 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
         // push edi / lea edi,rec; len=EAX 0x10; flags=ECX
         // 0) so the dead pre-htons materialisations and
         // push/pop edi return.
-        register void *recp = &rec;
-        register int len = 0x10;
-        register int flags = 0;
+        // Round 4: plain len/flags/recp initialised before
+        // the rec stores (orig dead materialisations push
+        // EDI / mov EAX,0x10 / xor ECX,ECX / lea EDI,rec
+        // before htons, pop EDI after; register-hinted
+        // form obj 106 vs orig 126) plus register sz alias
+        // below for size=EBP (orig push EBP / mov EBP,
+        // [ESP+0x20] before the guard test branch).
+        int len = 0x10;
+        int flags = 0;
+        void *recp = &rec;
         rec.m_0 = 2;
         rec.m_2 = (unsigned short)Helper0049F1A0((void *)port);
         if (!amx)
             rec.m_4 = Helper0049F19A(-1);
         else
             rec.m_4 = Func00404B90(amx, 0);
-        if (Helper0049F194((void *)g_004ED060, host, size, flags, recp, len) != -1)
-            return size;
+        if (Helper0049F194((void *)g_004ED060, host, sz, flags, recp, len) != -1)
+            return sz;
     }
     return -1;
 }

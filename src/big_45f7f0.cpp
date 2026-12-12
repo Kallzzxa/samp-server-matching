@@ -403,7 +403,11 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             m_434 = 0;
             m_436 = 0;
         }
-        short diff = (short)(packet->m_0 - m_434);
+        // Round 4: no diff local (orig ax/ecx register only,
+        // 0x45fcc6..0x45fcec, no slot); a named short likely
+        // takes one of the two extra low slots pushing
+        // zero/expiry/bs +8 (frame 0x15c vs orig 0x154).
+#define diff ((short)(packet->m_0 - m_434))
         if (diff > messageHoleLimit ||
             diff < -messageHoleLimit) {
             Func00491FA0(
@@ -582,6 +586,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         goto nextPacket;
     }
 
+#undef diff
     m_6fc++;
     return true;
     }

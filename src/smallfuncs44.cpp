@@ -476,9 +476,14 @@ void Func00497EF0(CRpc44A *arg)
         CByte44A reason;
         reason.m_0 = 4;
         bsOut.Write((char *)&reason, 8, 1);
-        g_0051C18C44A->V32(g_sz004C017044A, &bsOut, 1, 8, 0, sender, 0, 0);
-        g_0051C18C44A->V11(sender);
-        Helper00491FA044A(g_sz004C010044A, sender.ToString44A(1));
+        // Batch 18 R4: distinct sender copy for the early
+        // tail -- plain Write (R3) still cross-jumped the
+        // identical V32 sequence into the chain tail (-33);
+        // a separate copy object should keep both copies.
+        CId44A sender2 = sender;
+        g_0051C18C44A->V32(g_sz004C017044A, &bsOut, 1, 8, 0, sender2, 0, 0);
+        g_0051C18C44A->V11(sender2);
+        Helper00491FA044A(g_sz004C010044A, sender2.ToString44A(1));
         return;
     }
     CRemote44A *remote = g_0051C18C44A->V36(sender);
@@ -591,9 +596,11 @@ void Func00498340(CRpc44A *arg)
     // player=ebx is the third callee-saved pick after
     // game=edi/pid=esi; declaring it after rotated ebx).
     CPlayer44A *player;
-    CNet44A *game;
+    // Batch 18 R4: game born by initializer after pid
+    // (orig game=edi pool's dead reg, pid=esi sender's;
+    // separate assignment after declaration rotated them).
     int pid = g_0051C18C44A->V57(sender);
-    game = g_004FC43844A;
+    CNet44A *game = g_004FC43844A;
     player = game->m_8->Method00463D80(pid);
     f.gamemode = game->m_0;
     if (!player) {
@@ -641,15 +648,15 @@ void Func00498780(CRpc44A *arg)
     // Batch 18 R2: ok born before the target V57 (orig
     // bl=1 is scheduled after the state cmp; a late-born
     // ok competed with target/pool for callee-saved regs).
+    // Batch 18 R4: ok is an unsigned char born before
+    // the frame struct (orig bl, xor bl,bl / test bl;
+    // bool born after the target V57 cost +6).
+    unsigned char ok = 1;
     struct {
         CByte44A b;
         int target;
     } f;
     f.target = g_0051C18C44A->V57(sender);
-    // Batch 18 R3: ok born after the target V57 (orig ebx
-    // is the sender-arg temp first, then bl=1 after the
-    // state cmp; R2 early ok reserved ebx, +15).
-    bool ok = true;
     if (g_004FC43844A->m_5e != 1) {
         return;
     }
@@ -674,11 +681,11 @@ void Func00498780(CRpc44A *arg)
         return;
     }
     if (!g_004FC43844A->m_4->Method0046B400((unsigned short)f.target)) {
-        ok = false;
+        ok = 0;
     }
     if (g_004FC43844A->m_0 && ok &&
         !g_004FC43844A->m_0->Method0046E0A0((unsigned short)f.target)) {
-        ok = false;
+        ok = 0;
     }
     if (ok) {
         pool = g_004FC43844A->m_8;
@@ -774,12 +781,14 @@ void Func00498EA0(CRpc44A *arg)
     // Batch 18 R1: direct frame.buf/frame.bs access (the
     // reference/pointer aliases cost +3 in lea reloads).
     CFrame00498EA0 frame(arg->m_0, (length / 8) + 1);
-    int id;
     int state = g_004FC43844A->m_5e;
     if (state != 1) {
         return;
     }
-    id = g_0051C18C44A->V57(sender);
+    // Batch 18 R4: id born by initializer at the V57
+    // (orig id=esi, ebx=movzx si; predeclared id took a
+    // slot in the allocation order, +3).
+    int id = g_0051C18C44A->V57(sender);
     CPlayerPool44A *pool = g_004FC43844A->m_8;
     if ((unsigned short)id >= 1000) {
         return;
@@ -867,8 +876,10 @@ void Func00499090(CRpc44A *arg)
     // Batch 18 R3: bs declared before pool (EH object
     // allocation order; orig bs esp+0x28, pool=esi).
     CBit44A bs;
-    CPlayerPool44A *pool;
-    pool = g_004FC43844A->m_8;
+    // Batch 18 R4: pool born by initializer (orig
+    // pool=esi, sender=edi/bx; separate assignment
+    // rotated sender/pool at exact size).
+    CPlayerPool44A *pool = g_004FC43844A->m_8;
     // Batch 17: highest is a plain local cached in eax across
     // the loop (reloaded only after the Write calls, not on
     // the skip path); as a struct member it reloaded every
@@ -1870,10 +1881,14 @@ void CUnk0049DFC044C::Wrap0049DD70(int idx, CBit44C *bs)
 // Batch 18 R2: ushort param widened into an int temp
 // (orig xor reg/mov reg16/dword slot store at x; R1's
 // x=0 + partial ushort store kept both stores separate).
-inline void WriteShort44C(CBit44C *bs, unsigned short v)
+inline void WriteShort44C(CBit44C *bs, int *x, unsigned short v)
 {
-    int x = v;
-    bs->Write44C((char *)&x, 16, 1);
+    // Batch 18 R4: widen into the caller's frame x slot
+    // (orig all three ushort writes store to the same
+    // esp+8 temp as the int writes; helper-local x took
+    // its own slot, -6).
+    *x = v;
+    bs->Write44C((char *)x, 16, 1);
 }
 
 void CUnk0049DFC044C::Wrap(int playerid)
@@ -1917,7 +1932,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // (xor reg/mov reg16/dword store at x). Plain
     // x=m_0 assignment (no U16_44) is that shape and
     // removes the w home slot.
-    WriteShort44C(&bs, m_0);
+    WriteShort44C(&bs, &x, m_0);
     // Batch 17 R6: R5 frame still +4 (sub 0x120 vs orig
     // 0x11c, bs +4) with i slot-allocated at top scope;
     // declare i at its zero point (orig xor edi,edi after
@@ -1942,8 +1957,8 @@ void CUnk0049DFC044C::Wrap(int playerid)
     bs.Write44C((char *)&x, 32, 1);
     b.m_0 = m_97;
     bs.Write44C((char *)&b, 8, 1);
-    WriteShort44C(&bs, m_a4);
-    WriteShort44C(&bs, m_a6);
+    WriteShort44C(&bs, &x, m_a4);
+    WriteShort44C(&bs, &x, m_a6);
     // Batch 17: original materializes 0xffff in eax once and
     // compares word ptr against ax; the literal form emitted
     // cmp word,-1 imm8 (-5 bytes).
@@ -2814,17 +2829,17 @@ extern __declspec(dllimport) int __stdcall Import004B217044D(
 char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
                       char *dst, int dstlen)
 {
+    // Batch 18 R4: locals declared in orig slot order
+    // result -0x34 / wlen -0x38 / single -0x3c /
+    // savedLen -0x40 / allocFlag -0x44 / pw -0x48;
+    // srcLen stays in ebx, savedLen its slot copy.
     char *result = 0;
-    int allocFlag = 0;
+    int wlen;
+    int single = 0;
     int srcLen = *len;
     int savedLen = srcLen;
-    // Batch 18 R3: pw declared before single/wlen (orig
-    // pw slot ebp-0x48 below result -0x34/single -0x3c/
-    // savedLen -0x40/allocFlag -0x44; declaration order
-    // drives the slot stack for the scope funclet frame).
+    int allocFlag = 0;
     unsigned short *pw;
-    int single = 0;
-    int wlen;
     if (cpSrc == cpDst)
         goto cleanup;
     {
@@ -3040,6 +3055,9 @@ int Func004AFD1644D(int sig)
     // is born as an address, not inside the deref.
     // Remaining +21 is the in-body __finally funclet
     // (orig outlined at 0x4afe51, called).
+    // Batch 18 R4: handler loaded before slot address
+    // in the global cases (orig mov esi,addr / mov
+    // edi,[addr]; slot-first emitted mov edi,[esi]).
     // Batch 18 R3: plain global=0 (orig xor ecx zero reg
     // lives to the __finally funclet: cmp [global],ecx /
     // push ecx; the named zero local killed it, +21 tail
@@ -3052,18 +3070,18 @@ int Func004AFD1644D(int sig)
     // (+~25 bytes) and different register picks.
     switch (sig) {
     case 22:
+        handler = g_0051C6B844D;
         slot = &g_0051C6B844D;
-        handler = *slot;
         global = 1;
         break;
     case 21:
+        handler = g_0051C6B444D;
         slot = &g_0051C6B444D;
-        handler = *slot;
         global = 1;
         break;
     case 15:
+        handler = g_0051C6BC44D;
         slot = &g_0051C6BC44D;
-        handler = *slot;
         global = 1;
         break;
     case 4:
@@ -3074,8 +3092,8 @@ int Func004AFD1644D(int sig)
                         Helper004AFCE844D(ptd->m_54, sig) + 2));
         break;
     case 2:
+        handler = g_0051C6B044D;
         slot = &g_0051C6B044D;
-        handler = *slot;
         global = 1;
         break;
     default:
@@ -3157,12 +3175,17 @@ int Func004AC85344D(int type, const char *src, int len,
     if (g_0051C60C44D == 2 || g_0051C60C44D == 0)
         goto ansiPath;
     if (g_0051C60C44D == 1) {
+        // Batch 18 R4: wide locals declared in orig slot
+        // order pw -0x2c / wlen -0x28 / result -0x24 /
+        // allocFlag -0x20 (frame 0x1c; result/alloc-first
+        // split the pw/wlen slots).
+        unsigned short *pw;
+        int wlen;
         int result = 0;
         int allocFlag = 0;
-        unsigned short *pw;
         if (!cp)
             cp = g_0051C65844D;
-        int wlen = Import004B205444D(cp, flag ? 9 : 1, src, len, 0, 0);
+        wlen = Import004B205444D(cp, flag ? 9 : 1, src, len, 0, 0);
         if (!wlen)
             return 0;
         __try {
@@ -3342,22 +3365,24 @@ ansiPath2:
         char *buf = 0;
         int allocFlag = 0;
         int result;
-        // Batch 18 R3: locale/cp register locals (orig
-        // ansi block keeps them in callee-saved regs, not
-        // param-slot overwrites) -- parent-frame shape for
-        // the scope-table funclets.
-        int localeLocal = locale ? locale : g_0051C64844D;
-        int cpLocal = cp ? cp : g_0051C65844D;
-        int ansiCp = Helper004AF62A44D(localeLocal);
+        // Batch 18 R4: locale/cp overwritten in their
+        // param slots (orig cmp/push [ebp+0x20] cp and
+        // [ebp+0x8] locale directly in the ansi block;
+        // R3 register locals cost +4 over the R1 form).
+        if (!locale)
+            locale = g_0051C64844D;
+        if (!cp)
+            cp = g_0051C65844D;
+        int ansiCp = Helper004AF62A44D(locale);
         if (ansiCp == -1)
             return 0;
-        if (ansiCp == cpLocal)
-            return Import004B216044D(localeLocal, flags, src, srclen,
+        if (ansiCp == cp)
+            return Import004B216044D(locale, flags, src, srclen,
                                      dst, dstlen);
-        buf = Func004AF66D44D(cpLocal, ansiCp, src, &srclen, 0, 0);
+        buf = Func004AF66D44D(cp, ansiCp, src, &srclen, 0, 0);
         if (!buf)
             return 0;
-        int mlen = Import004B216044D(localeLocal, flags, buf, srclen, 0, 0);
+        int mlen = Import004B216044D(locale, flags, buf, srclen, 0, 0);
         if (!mlen) {
             Helper0049F66644D(buf);
             return result;   // original returns an uninitialised local here
@@ -3380,12 +3405,12 @@ ansiPath2:
                 memset(buf2, 0, mlen);
                 allocFlag = 1;
             }
-            mlen = Import004B216044D(localeLocal, flags, buf, srclen,
+            mlen = Import004B216044D(locale, flags, buf, srclen,
                                      buf2, mlen);
             if (!mlen) {
                 result = 0;
             } else {
-                result = Func004AF66D44D(ansiCp, cpLocal, buf2, &mlen,
+                result = Func004AF66D44D(ansiCp, cp, buf2, &mlen,
                                          dst, dstlen) != 0;
             }
             if (allocFlag)
@@ -3532,12 +3557,15 @@ int Func004A2D1C44D(CWinLoc44D *loc, int type, CTm44D *tm,
         // aliases (aliases cost lea reloads, +7 over orig).
         fr.fn = type == 2 ? Import004B21D444D
                           : Import004B21D844D;
-        fr.st.m_0 = (unsigned short)(tm->m_14 + 1900);
-        fr.st.m_2 = (unsigned short)(tm->m_10 + 1);
-        fr.st.m_6 = (unsigned short)tm->m_c;
-        fr.st.m_8 = (unsigned short)tm->m_8;
-        fr.st.m_a = (unsigned short)tm->m_4;
-        fr.st.m_c = (unsigned short)tm->m_0;
+        // Batch 18 R4: no ushort casts -- orig loads the
+        // tm fields as words (mov dx,[ebx+0x14] / add
+        // dx,0x76c / inc dx); casts forced dword loads.
+        fr.st.m_0 = tm->m_14 + 1900;
+        fr.st.m_2 = tm->m_10 + 1;
+        fr.st.m_6 = tm->m_c;
+        fr.st.m_8 = tm->m_8;
+        fr.st.m_a = tm->m_4;
+        fr.st.m_c = tm->m_0;
         fr.st.m_e = 0;
         fr.len = fr.fn(tim->m_ac, 0, &fr.st, fv.format, 0, 0);
         if (fr.len) {
@@ -3741,8 +3769,15 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     CLd12_44D &ld = fr.ld;
     char *savedPd = digits;
     char *pd = savedPd;
-    while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')
+    // Batch 18 R4: whitespace scan through c (orig
+    // mov cl,[edi] / cmp cl,0x20/9/0xa/0xd / inc edi
+    // loop, c=bl born before the state switch).
+    for (;;) {
+        c = *p;
+        if (c != ' ' && c != '\t' && c != '\n' && c != '\r')
+            break;
         p++;
+    }
     for (;;) {
         c = *p++;
         switch (state) {

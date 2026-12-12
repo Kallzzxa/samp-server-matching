@@ -124,7 +124,14 @@ struct CUnk0040E500 {
     // test-byte-ptr idiom form) and restructure the
     // branch as goto-done below so scheduling cannot
     // hoist mov al,[edx+3] ahead of and esi,0xfff.
-    unsigned char m_3;
+    // Batch 18 R4: goto form also 47/46 (load still
+    // hoisted). m_3 as a volatile member: the volatile
+    // byte read cannot be hoisted ahead of the mask or
+    // split into mov al/test al, so it should emit
+    // orig test byte ptr [edx+3],4 after and esi,0xfff
+    // (-1). Member volatile does not change mangling;
+    // /Ob1 row unchanged.
+    volatile unsigned char m_3;
     void *m_4;
 };
 

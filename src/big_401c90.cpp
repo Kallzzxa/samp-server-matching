@@ -514,14 +514,29 @@ enum OPCODE {
  * routed through the operand slot (orig third tail
  * 0x402db7 uses the eax/ecx pair instead of d15's
  * eax/edx; the slot store is what keeps this copy from
- * cross-jumping into either sibling). */
+ * cross-jumping into either sibling).
+ * Batch 18 round 4 (obj 5200 vs orig 5176, +24): the
+ * operand-slot routing overshot -- R3 predicted
+ * +54..+58 for the two extra tails, actual +84, and
+ * the excess is the slot store+reload at each of the
+ * 5 CHKMEM_END sites (MOVS x2, CMPS x2, FILL), which
+ * orig does not have (its db7 tail loads reset_stk
+ * straight into eax).  Fresh form: bind reset_stk in
+ * a scoped temp BEFORE the hea store, so the tail
+ * keeps a distinct load order/register pair from
+ * CHKMEM's hea-first RETURN_ERROR (d15 eax/edx) and
+ * CHKMEM_D's stk-first form (d30 ecx/edx) without
+ * slot traffic.  Expected -20..-30 (5 sites x ~5 B),
+ * landing ~5170-5180; risk: VC cross-jumps this tail
+ * into d15 anyway (then -27 more, ~5146, and the
+ * distinctness must come from elsewhere). */
 #define CHKMEM_END(addr, len) do { \
         cell _end = (addr) + (len); \
         if (((_end > hea) && (_end < stk)) || \
             ((ucell)_end > (ucell)amx->stp)) { \
-            operand = reset_stk; \
+            cell _reset_stk = reset_stk; \
             amx->hea = reset_hea; \
-            amx->stk = operand; \
+            amx->stk = _reset_stk; \
             return AMX_ERR_MEMACCESS; \
         } \
     } while (0)

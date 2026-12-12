@@ -368,14 +368,23 @@ void CUnk004845A0::Wrap(float f)
     // slot (orig mov [esp+0x10],eax / lea that slot after
     // push 1 / push 16, no frame slot; B18R2 obj 96 vs
     // orig 92 with v declared at the assignment).
-    int v;
+    // B18R4: no v at all -- write the scaled int back
+    // through (int *)&f and pass that pointer. Declaring
+    // v before the clamp (R3) still obj 96: VC7.1 gives
+    // the address-taken v its own frame slot instead of
+    // reusing f's dead param slot. Orig stores eax into
+    // f's own slot ([esp+0x10] after push esi/1/16) and
+    // lea's it, which is exactly the param slot reused
+    // in source. Unlike B18's g-copy form, f itself is
+    // clamped in st0 and its address is taken only after
+    // the ftol, so no fstp/reload of f should appear.
     if (f < g_004BEF1C) {
         f = g_004BEF1C;
     } else if (f > g_004BE484) {
         f = g_004BE484;
     }
-    v = (int)((f + g_004BE484) * g_004BEF18);
-    Wrap2(&v, 16, 1);
+    *(int *)&f = (int)((f + g_004BE484) * g_004BEF18);
+    Wrap2((int *)&f, 16, 1);
 }
 
 // 0x004891b0 / 0x0049f070 (pool element float getter, element size 0x3d)
@@ -413,10 +422,21 @@ float CUnk004891B0::Wrap(int id)
     // [eax+0x35] out-of-line is exactly
     // if (idx < 0 || m_2d != 3) return default; the
     // B18R2 duplicate-default form was same-size diff.
-    if (idx < 0 || m_arr[idx].m_2d != 3) {
-        return g_004B2700;
+    // B18R4: positive && form, element indexed twice
+    // (twin A/B vs 0x0049f070's nested elem-pointer
+    // form). Orig jl default / je success with the
+    // default fld as fallthrough and success fld
+    // out-of-line after it is the layout of
+    // if (idx >= 0 && m_2d == 3) return m_35; return
+    // default; -- the negated-or form (R3, same size)
+    // inverts the second branch. Indexing m_arr[idx]
+    // separately for m_2d and m_35 lets the m_2d load
+    // use [eax+esi+0x2d] before add eax,esi materialises
+    // the element base for [eax+0x35].
+    if (idx >= 0 && m_arr[idx].m_2d == 3) {
+        return m_arr[idx].m_35;
     }
-    return m_arr[idx].m_35;
+    return g_004B2700;
 }
 
 float CUnk0049F070::Wrap(int id)
@@ -429,12 +449,21 @@ float CUnk0049F070::Wrap(int id)
     // success path: one elem pointer live across the
     // m_2d test lets the scheduler load m_2d through
     // base+offset before materialising elem in eax.
-    if (idx < 0) {
-        return g_004B2700;
-    }
-    CElem004891B0 *elem = &m_arr[idx];
-    if (elem->m_2d == 3) {
-        return elem->m_35;
+    // B18R4: nested positive form, single default return
+    // (twin A/B vs 0x004891b0's positive-&& index form).
+    // R3's early duplicate default (same size) puts a
+    // default fld on the idx<0 path; orig has one default
+    // block reached by jl and by fallthrough past je
+    // success, i.e. both tests guard the success return
+    // and the default is the shared tail. Nesting the
+    // elem test inside idx >= 0 keeps elem live across
+    // the m_2d load for the [eax+esi+0x2d] / add eax,esi
+    // / [eax+0x35] scheduling.
+    if (idx >= 0) {
+        CElem004891B0 *elem = &m_arr[idx];
+        if (elem->m_2d == 3) {
+            return elem->m_35;
+        }
     }
     return g_004B2700;
 }
@@ -916,17 +945,30 @@ void CUnk00496C30::Wrap(char *dst, int unused, char *src)
     // inside the branch, loop bottom inc edx / cmp
     // edx,edi / jne, terminator store duplicated on
     // both paths; B18R2 plain for-loop obj 84 vs 93).
+    // B18R4: empty case as an early return with its own
+    // terminator store (obj 84 vs orig 93 in R3). Orig's
+    // empty path is a full second epilogue -- mov
+    // ecx,[esp+0xc] (dst reload) / pop edi / mov
+    // [eax+ecx],0 / pop ebx / ret 0xc -- not a merge
+    // into the main terminator store, and esi is pushed
+    // only on the non-empty path. if (!len) { dst[j] = 0;
+    // return; } duplicates store+epilogue, keeps dst a
+    // bare parameter reload (ecx) on the empty path and
+    // the esi load inside the loop path, and dst[j] with
+    // j in eax gives the [eax+ecx] addressing.
     int len = strlen(src);
     int i = 0;
     int j = i;
-    if (len) {
-        do {
-            char c = src[i];
-            if (c >= '-' && c <= 'z') {
-                dst[j++] = c;
-            }
-        } while (++i != len);
+    if (!len) {
+        dst[j] = 0;
+        return;
     }
+    do {
+        char c = src[i];
+        if (c >= '-' && c <= 'z') {
+            dst[j++] = c;
+        }
+    } while (++i != len);
     dst[j] = 0;
 }
 
@@ -939,7 +981,7 @@ extern int __stdcall Helper0049B7C0(unsigned int *a, unsigned int *b,
                                     int ic, int nc);
 
 int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
-                           unsigned int *volatile out)
+                           unsigned int *out)
 {
     // B18: volatile out (units row -> PAI0RAI). Obj 117
     // vs orig 119: orig loads out with mov eax,[esp+24]
@@ -988,7 +1030,19 @@ int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
     // esi / push eax loads out into eax once ic is
     // pushed. &out[0] must materialise the pointer
     // value in a register to form the address.
-    return Helper0049B720(a, b, &out[0], (int)ia, (int)na,
+    // B18R4: volatile-cast read into a late local o,
+    // volatile dropped from the parameter (units row
+    // ?Func0049B8F0@@YGHPAI0RAI@Z ->
+    // ?Func0049B8F0@@YGHPAI00@Z; twin A/B vs
+    // 0x0049b970's volatile param + plain o copy).
+    // &out[0] (R3) still copy-propagated to push-slot,
+    // obj 117 vs orig 119. A volatile read of out's
+    // slot cannot be folded into the push: it must
+    // materialise in eax (mov eax,[esp+0x24] / push
+    // eax) at the point o is born, just before the
+    // call, after ic has freed eax.
+    unsigned int *o = *(unsigned int *volatile *)&out;
+    return Helper0049B720(a, b, o, (int)ia, (int)na,
                           (int)ic, (int)nc);
 }
 
@@ -1033,9 +1087,19 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
     // 119); orig mov eax,[esp+0x24] between the ic and
     // na pushes, then push eax. The int cast forces
     // the value through eax.
-    return Helper0049B7C0(a, b,
-                          (unsigned int *)(int)out, (int)ia,
-                          (int)na, (int)ic, (int)nc);
+    // B18R4: plain local o copied from the volatile
+    // parameter just before the call (twin A/B vs
+    // 0x0049b8f0's volatile-cast read; units row
+    // unchanged). The (int)out cast (R3) still
+    // copy-propagated to push-slot, obj 117 vs orig
+    // 119. Reading the volatile out into o is a real
+    // load that must land in a register -- eax, freed
+    // by the ic push -- and o is then pushed from
+    // there: mov eax,[esp+0x24] / push edi / push esi
+    // / push eax.
+    unsigned int *o = out;
+    return Helper0049B7C0(a, b, o, (int)ia, (int)na,
+                          (int)ic, (int)nc);
 }
 
 // 0x00494040 (resolve player id, kick if matched, notify pool)
@@ -1553,7 +1617,24 @@ void Func004AD56B(int *volatile dst, int *src)
     // expansion; B18R2 explicit alias do-while was
     // same-size diff). Volatile dst kept, cast away
     // for the call.
-    memcpy((void *)dst, src, 12);
+    // B18R4: explicit diff pointer arithmetic (memcpy
+    // collapsed to a 16-byte rep movsd form vs orig 27
+    // even under optimize("s")). Orig is src walking in
+    // eax with dst held only as the ecx diff -- every
+    // alias/index form let the compiler choose which
+    // pointer walks and it chose dst. Writing the diff
+    // in source pins the roles: diff = dst - src (sub
+    // ecx,eax after the two loads), store through
+    // (char *)src + diff ([ecx+eax]), src += 4, count
+    // n = 3 materialised push 3 / pop edx under /Os,
+    // dec edx / jne tail. Volatile dst kept for the
+    // single delayed load behind src's.
+    int n = 3;
+    int diff = (char *)dst - (char *)src;
+    do {
+        *(int *)((char *)src + diff) = *src;
+        src++;
+    } while (--n);
 }
 
 // 0x004a33de (amsg_exit)

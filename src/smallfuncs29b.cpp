@@ -33,8 +33,8 @@ extern int Helper004031D0(int addr, int *len);
 extern int Helper00403350(char *buf, int addr, int pack, unsigned int size);
 extern int Helper004030F0(void *amx, int code);
 extern int Helper004A12FF(const char *a, const char *b); // strcmp
-extern int Helper0049F565(int c);                   // putchar-ish
-extern int Helper0049F334(void *f);                 // fflush-ish
+extern int Helper0049F565(int c, ...);              // putchar-ish
+extern int Helper0049F334(void *f, ...);            // fflush-ish
 extern char *Helper0049F8C0(char *s, int c);        // strchr
 extern int Helper0049F7F5(int c);                   // isdigit-ish
 extern int Helper0049F7F0(const char *s);           // atoi
@@ -166,6 +166,13 @@ static int Dummy00404BE0(void *volatile buf0, ...)
 // common epilogue).
 static void Func00404150(int ch, int *col)
 {
+    // B18R4: putchar/fflush declared variadic (obj 90
+    // vs orig 93; orig add esp,4 after putchar, col
+    // load/inc, push stream, store, fflush, pop ecx
+    // -- each call cleaned separately.  Plain cdecl
+    // declarations let the compiler batch both
+    // cleanups into one add esp,8; variadic calls are
+    // cleaned at the call site).
     switch (ch) {
     case 8:
         Helper0049F565(8);
@@ -189,7 +196,7 @@ static void Func00404150(int ch, int *col)
 // Round 5: orig inlines strlen (byte loop + len slot store);
 // obj called it (215 vs 231).  Intrinsic only for this body.
 #pragma intrinsic(strlen)
-int Func00404910(void *amx, void *nodep)
+int Func00404910(void *volatile amx, void *nodep)
 {
     CParams29 *node = (CParams29 *)nodep;
     // Round 9: cell uninitialised, separate len = 0 local
@@ -211,13 +218,22 @@ int Func00404910(void *amx, void *nodep)
     // [esp+0x2c] again in the empty-name arm -- cell
     // is homed in a stack slot and reloaded at every
     // use, never register-resident across the calls).
-    int len = 0;
-    int *volatile cell;
+    // B18R4: cell is a volatile int (not int*), len
+    // volatile, amx volatile parameter (obj 213 vs
+    // orig 231; orig push ecx len slot zeroed inside
+    // the first call setup, &cell in the dead nodep
+    // arg slot with cell reloaded into edi after each
+    // 403100, len stored to its slot after the strlen
+    // loop, amx reloaded from its arg slot in the
+    // error and empty-name arms -- all three homed
+    // in stack slots, none register-resident).
+    volatile int len = 0;
+    volatile int cell;
     char *name;
     CNode29 *found;
     int old;
     Helper00403100(amx, node->m_8, (int **)&cell);
-    name = Dummy004047D0((int)cell);
+    name = Dummy004047D0(cell);
     found = (CNode29 *)Dummy00404530((void **)g_004ED050, name, node->m_4, node->m_c, 0);
     if (!found) {
         found = (CNode29 *)Dummy00404480((void **)g_004ED050);
@@ -244,7 +260,7 @@ int Func00404910(void *amx, void *nodep)
         if (len == 0) {
             Helper0049F666(name);
             Helper00403100(amx, node->m_10, (int **)&cell);
-            name = Dummy004047D0((int)cell);
+            name = Dummy004047D0(cell);
         }
     }
     Dummy004044D0(found, name, node->m_4, node->m_c);
@@ -256,11 +272,18 @@ int Func00404910(void *amx, void *nodep)
 // 0x00404DF0: parse "host:port" and register
 int Func00404DF0(void *amx, void *nodep)
 {
+    // B18R4: volatile port, locals
+    // declared cell2/port/len/cell (obj 211 vs orig
+    // 216; orig slots cell2=[ebp-4], port=[ebp-8]
+    // homed and stored after atoi, len=[ebp-0xc],
+    // cell=[ebp-0x10], node reloaded from [ebp+0xc]
+    // at the tail after edi is reused for size/colon,
+    // amx in esi reused for buf).
     CParams29 *node = (CParams29 *)nodep;
-    int *cell;
-    int len;
-    int port = 0x26ca;
     int *cell2;
+    volatile int port = 0x26ca;
+    int len;
+    int *cell;
     char *buf;
     Helper00403100(amx, node->m_4, &cell);
     Helper00403100(amx, node->m_c, &cell2);

@@ -587,8 +587,7 @@ void CUnk00465EA0::Wrap(int id)
             // m_pp2[i] test, eax=movzx id, dl=flag, call
             // with no mov; char* e only for the second
             // load landed in EAX + mov ecx,eax, 95/93).
-            void *e = m_pp[i];
-            if (!e) {
+            if (!m_pp[i]) {
                 continue;
             }
             {
@@ -617,14 +616,19 @@ void CUnk00465EA0::Wrap(int id)
                 // B18 uid-before-e stole EAX from the
                 // i index and typed e landed in EAX).
                 // Cast to CElem* only at the call.
-                e = m_pp2[i];
+                // R4: int e for the second load only,
+                // first load unnamed (int element landed
+                // in ECX in Func00463F80; reused void* e
+                // was obj 95 vs orig 93, e in ECX as flag
+                // base, eax=movzx id, call with no mov).
+                int e = (int)m_pp2[i];
                 if (!e) {
                     continue;
                 }
                 if ((unsigned short)id >= 1000) {
                     continue;
                 }
-                if (!*(unsigned char *)((char *)e +
+                if (!*(unsigned char *)(e +
                                         (unsigned short)id +
                                         0x155)) {
                     continue;
@@ -840,16 +844,17 @@ int CUnk00483690::Wrap(void *src)
     // branch (orig p1 in EBX push/pop around its test,
     // cmp ax,0x7d0 repeated, movzx eax,ax, p2 in EDI;
     // &&-assignment form CSE'd the recheck, obj 98/109).
-    void *p1 = ((CPool00483690 *)pool)->Get1(id);
-    if (p1) {
-        void *p2 = ((CPool2_00483690 *)pool)->Get2(id);
-        if (p2) {
-            memcpy(m_buf, src, 0x43);
-            m_2f91 = 1;
-            return 1;
-        }
+    // R4: inverted || early return, both Gets unnamed
+    // (orig push ebx/pop ebx around p1 test, cmp ax,0x7d0
+    // repeated, movzx eax,ax, p2 in EDI; nested named
+    // p1/p2 CSE'd the recheck, obj 98 vs orig 109).
+    if (!((CPool00483690 *)pool)->Get1(id) ||
+        !((CPool2_00483690 *)pool)->Get2(id)) {
+        return 0;
     }
-    return 0;
+    memcpy(m_buf, src, 0x43);
+    m_2f91 = 1;
+    return 1;
 }
 
 // 0x00463f80
@@ -886,6 +891,10 @@ void __stdcall Func00463F80(int id)
     // R6 continue guards strength-reduced to pointer
     // induction esi=&m_pp2[i] with e in ECX, obj 100 vs 97).
     CPlayerPoolShared *pool = g_pNetGame->m_8;
+    // R4: e declared outside the loop and reused (orig
+    // e in EAX, ecx=movzx id, dl=flag, mov ecx,eax;
+    // per-iteration e landed in ECX, obj 95 vs orig 97).
+    CElem00463F80 *e = 0;
     if (pool) {
         do {
             // Orig loads the element pointer into EAX, tests
@@ -928,8 +937,7 @@ void __stdcall Func00463F80(int id)
             if ((unsigned short)i < 1000 &&
                 pool->m_pp[(unsigned short)i] &&
                 (unsigned short)id < 1024) {
-                CElem00463F80 *e =
-                    (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
+                e = (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
                 if (e && e->m_flag[(unsigned short)id]) {
                     e->Helper(id);
                 }
@@ -1422,6 +1430,18 @@ struct CUnk004640F0 {
     int Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int a5);
 };
 
+struct CPool004640F0 {
+    char _pad[0x24de4];
+    void *m_pp[1000];
+    void *Get(unsigned short i)
+    {
+        if (i < 1000) {
+            return m_pp[i];
+        }
+        return 0;
+    }
+};
+
 int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int a5)
 {
     // Orig: esi=a1, edi=pool, dx=a2, eax=movzx a1; the pe
@@ -1451,8 +1471,12 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
     // push ebp / ebp=pool->m_pp[a2] / test / pop ebp /
     // pop ebx; B18 unnamed pe in the && gave pe/ebx
     // no push/pop homes, R6 named pe had the id copy).
-    if (Get(a1) && pool && a2 < 1000) {
-        void *pe = pool->m_pp[a2];
+    // R4: pe via inline pool Get (bound inside), like
+    // the Get(a1) check (orig push ebx / movzx ebx,dx /
+    // push ebp / ebp=m_pp[a2] / test / pop ebp / pop ebx;
+    // manual bound+load was obj 130 vs orig 133).
+    if (Get(a1) && pool) {
+        void *pe = ((CPool004640F0 *)pool)->Get(a2);
         if (pe) {
         CElem004640F0 *e =
             (CElem004640F0 *)((char *)this + a1 * 0x21);
@@ -1957,9 +1981,13 @@ int Func00471C40(void *amx, int *params)
     // overwrites params, no p copy (orig ebx=params,
     // ecx=[ebx+8], tail eax=[ebx+4]; p copy was
     // obj 132 vs orig 130).
+    // R4: direct params with the nested n=len+1 form
+    // (orig ebx=params retained for tail [ebx+4] despite
+    // &params written by Helper00403100; playerid scalar
+    // was same size 130, byte mismatch; direct+combined
+    // && was 129, p copy+nested was 132).
     char *str;
     int len;
-    int playerid = params[1];
     Helper00403100(amx, params[2], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
@@ -1973,7 +2001,7 @@ int Func00471C40(void *amx, int *params)
     } else {
         str = g_buf00471C40;
     }
-    Helper00495CC0(g_pNetGame, playerid, str);
+    Helper00495CC0(g_pNetGame, params[1], str);
     return 1;
 }
 
@@ -2002,10 +2030,13 @@ int Func004774C0(void *amx, int *params)
     // ebx=params, [ebx+0xc] pushed before the console
     // Helper call, [ebx+8] after; p copy was
     // obj 137 vs orig 135).
+    // R4: direct params with the nested n=len+1 form,
+    // tail args read from params in the call expression
+    // (orig ebx=params, [ebx+0xc] pushed before the
+    // console Helper call, [ebx+8] after; a/b scalars
+    // were obj 143 vs orig 135, direct+combined 137).
     char *str;
     int len;
-    int a = params[2];
-    int b = params[3];
     Helper00403100(amx, params[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
@@ -2019,7 +2050,7 @@ int Func004774C0(void *amx, int *params)
     } else {
         str = 0;
     }
-    return Helper0046FCB0(amx, a,
+    return Helper0046FCB0(amx, params[2],
                            ((CConsole004774C0 *)g_pConsole)->Helper(str),
-                           b);
+                           params[3]);
 }

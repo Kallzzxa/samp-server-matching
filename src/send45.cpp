@@ -262,8 +262,18 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // -- the shape of a for-init assignment after the
     // resend loop whose constant the allocator hoists into
     // the dead mtuSize register EBX across both loops.
+    // B18R4: unsigned queue/plugin counts tested != 0
+    // instead of > 0 (i-zero shapes rounds 4-9/R1-R3 all
+    // inert 1590/1595, frame 0x28, adc edx,0).  Orig ebx=0
+    // is a hoisted zero-constant register serving cmp
+    // eax,ebx (QueueSize), mov [edi+4],ebx wrap stores and
+    // packet->m_28 == 0 through the resend loop, spilled
+    // as i at priority entry; spelling every zero test in
+    // the loop as an equality makes the zero register
+    // profitable enough to materialize (mov ebx,0 in the
+    // Serialize arm / xor ebx,ebx in the needWrite0 arm).
     // Drain the resend queue.
-    while (QueueSize45(&m_58) > 0) {
+    while (QueueSize45(&m_58) != 0) {
         packet = m_58.m_0[m_58.m_4];
         if (packet->m_28 == 0) {
             QueuePop45(&m_58);
@@ -285,7 +295,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
             // reverse the priority loop to a countdown.
             goto done;
         }
-        if (plugins->m_4 > 0) {
+        if (plugins->m_4 != 0) {
             // Orig zeroes edi (j) before the division and
             // pushes it as the __aulldiv high word (xor
             // edi,edi / push edi / push 0x3e8); declaring j
@@ -324,7 +334,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // [esp+0x2c],ebx, frame 0x2c, inc/cmp 4/jb tail).
     for (; i < 4; i++) {
         CQueue45 *q = &m_68[i];
-        while (QueueSize45(q) > 0) {
+        while (QueueSize45(q) != 0) {
             int size;
             unsigned char reliable;
             packet = QueuePop45(q);
@@ -352,7 +362,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
             if (reliable)
                 m_308[i]++;
             m_318[i] += packet->m_30;
-            if (plugins->m_4 > 0) {
+            if (plugins->m_4 != 0) {
                 int timeMs = (int)(currentTime / 1000);
                 CAddr45 addr;
                 addr.m_0 = addrIp;

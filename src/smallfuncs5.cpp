@@ -496,9 +496,18 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
     // mov [esi+20],di / call -- the store schedules
     // after both arg pushes, as an argument-side
     // assignment evaluated around the pushes would.
+    // B18R4: named child + separate w20 store before
+    // the call (obj 51 vs orig 47; orig mov eax,[esi+8]
+    // / or byte ptr [esi+2],1 / push edi / push eax /
+    // mov [esi+0x20],di / call, then node=[esi+0xc]
+    // tail test.  The w20-as-argument assignment form
+    // split the volatile flag RMW; a plain store
+    // statement schedules after the arg pushes).
     do {
+        CNode0040FDA0 *child = node->m_8;
         node->m_b2 |= 1;
-        Walk0040FDA0(node->m_8, node->m_w20 = value);
+        node->m_w20 = value;
+        Walk0040FDA0(child, value);
         node = node->m_c;
     } while (node);
 }
@@ -1413,14 +1422,25 @@ extern unsigned char g_table00408450[];
 int __fastcall Compare00408450(const unsigned char *a,
                                const unsigned char *b)
 {
+    // B18R4: guarded do-while with named b-side table
+    // result (same-size diff; orig al=*a test/jz tail,
+    // push ebx/esi, loop movzx esi,[edx] / mov bl,
+    // table[esi] / movzx eax,al / mov al,table[eax] /
+    // cmp al,bl / jnz exit, al=[ecx+1] / inc ecx/edx /
+    // test al / jnz loop -- b-side lookup first into
+    // bl, a-side in al, entry test separate from the
+    // loop tail test).
     unsigned char c = *a;
-    while (c) {
-        if (g_table00408450[c] != g_table00408450[*b]) {
-            break;
-        }
-        c = a[1];
-        a++;
-        b++;
+    if (c) {
+        do {
+            unsigned char tb = g_table00408450[*b];
+            if (g_table00408450[c] != tb) {
+                break;
+            }
+            c = a[1];
+            a++;
+            b++;
+        } while (c);
     }
     // Orig tail: movzx edx,[b]; movzx eax,[a];
     // movzx edx,table[edx]; movzx eax,table[eax];
@@ -1453,8 +1473,8 @@ int __fastcall Compare00408450(const unsigned char *a,
     // movzx eax,table[eax] / sub eax,edx -- naming
     // the raw bytes as ints should load edx=b-byte
     // then eax=a-byte before either table lookup.
-    int cb = *b;
-    int ca = *a;
+    unsigned char cb = *b;
+    unsigned char ca = *a;
     return g_table00408450[ca] - g_table00408450[cb];
 }
 
@@ -2003,13 +2023,24 @@ void Free00410150(int p)
     // push esi / mov esi,1. Naming i ahead of count
     // may fix allocation order edi=base, ebx=count,
     // esi=i from entry instead of eax-then-move.
-    int i = 1;
+    // B18R4: count/base--/i in orig order, guarded
+    // do-while, named element (same-size diff; orig
+    // push ebx / mov ebx,[edi-4] / sub edi,4 / push
+    // esi / mov esi,1 / cmp ebx,esi / jle done, loop
+    // mov eax,[edi+esi*4] / test eax / jz next / push
+    // eax / call / add esp,4 / inc esi / cmp esi,ebx
+    // / jl loop -- pretest count<=i, bottom i<count).
     int count = (int)base[-1];
     base--;
-    for (; i < count; i++) {
-        if (base[i]) {
-            Helper004080D0(base[i]);
-        }
+    int i = 1;
+    if (i < count) {
+        do {
+            void *e = base[i];
+            if (e) {
+                Helper004080D0(e);
+            }
+            i++;
+        } while (i < count);
     }
     Helper004080D0(base);
 }

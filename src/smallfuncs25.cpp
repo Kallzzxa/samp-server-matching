@@ -323,12 +323,16 @@ int CUnk0049DCC0::Wrap(float t)
         if (t >= d) {
             flag &= ~1;
             m_96 = flag;
-            int tmp = *(int *)&m_86;
-            *(int *)&m_3a = tmp;
-            tmp = *(int *)&m_8a;
-            *(int *)&m_3e = tmp;
-            tmp = *(int *)&m_8e;
-            *(int *)&m_42 = tmp;
+            // B18R4: single 12-byte memcpy for the vec copy
+            // (int tmp copies R2/R3 161/166, copies through
+            // eax, retval never claimed esi).  The intrinsic
+            // expansion is one block sequenced after the
+            // flag store; with eax reserved for the return
+            // 1 it should copy through edx (orig three
+            // load/store pairs through edx, mov eax,1
+            // between the third load and store) and leave
+            // esi for retval.
+            memcpy(&m_3a, &m_86, 12);
             return 1;
         } else {
             float r = 1.0f / (d / t);

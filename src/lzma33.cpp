@@ -55,16 +55,24 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 *p)
     // edi=m_14, edx-=edi once, cmp edx,ecx; B18R2 pos
     // local with m_18-m_14 written twice still
     // mismatched, same size).
-    unsigned int diff = p->m_18 - p->m_14;
+    // B18R4: register tmp reused for m_14 then m_44
+    // (orig edi=m_14 / edx=m_18 / ebx=m_4, later
+    // edi=m_44; obj 77 vs orig 79 = the missing
+    // push/pop edi pair -- plain locals never took a
+    // callee-saved seat for the short-lived loads).
+    unsigned int diff = p->m_18;
     unsigned int pos = p->m_4;
+    register unsigned int tmp = p->m_14;
     unsigned int limit = (unsigned int)-1 - pos;
+    diff -= tmp;
     if (diff < limit) {
         limit = diff;
     }
     unsigned int avail = p->m_c - pos;
+    tmp = p->m_44;
     unsigned int t = avail;
-    if (t > p->m_44) {
-        t -= p->m_44;
+    if (t > tmp) {
+        t -= tmp;
     } else if (t != 0) {
         t = 1;
     }
@@ -130,20 +138,23 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     unsigned int cyclicBufferPos, unsigned int cyclicBufferSize,
     unsigned int cutValue, unsigned int *distances)
 {
-    // B18R2: delta hoisted out of the loop and updated
-    // at the tail (orig ecx=delta computed in the
-    // prologue, cutValue tested before entry, dec in
-    // the body; B18R1 anchor reshape still
-    // mismatched).  Inner compare via pb/cur pointers
-    // (orig edi=cur+1, edx=pb-cur in a stack slot,
-    // inc esi/edi).  Distance stores before len=len2
-    // (orig store len2, dec ecx, store delta-1, cmp
-    // len2/lenLimit, mov ebx,esi).
+    // B18R4: delta assigned at the loop head after the
+    // cut test, inner compare as pb[len2]/cur[len2]
+    // (orig ecx=pos-matchPos recomputed at the tail
+    // with pos/matchPos/cutValue/cyclicSize/cyclicPos
+    // all reloaded from stack, diff=pb-cur spilled to
+    // the push-ecx slot, edi=cur+1, dl=[edx+edi] cmp
+    // dl,[edi]; B18R2 hoisted delta + B18R3 volatile
+    // diff gave obj 206 vs orig 227).
     unsigned int len2;
-    unsigned int delta = pos - matchPos;
+    unsigned int delta;
     son[cyclicBufferPos] = matchPos;
     for (;;) {
-        if (cutValue-- == 0 || delta >= cyclicBufferSize) {
+        if (cutValue-- == 0) {
+            return distances;
+        }
+        delta = pos - matchPos;
+        if (delta >= cyclicBufferSize) {
             return distances;
         }
         {
@@ -153,19 +164,10 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
             unsigned char *pb = cur - delta;
             matchPos = *pair;
             if (pb[len] == cur[len] && pb[0] == cur[0]) {
-                // B18R3: volatile diff slot (orig push ecx
-                // slot, edx=pb-cur stored, reloaded at the
-                // inner-loop head, edi=cur+1, dl=[edx+edi]
-                // cmp dl,[edi]; B18R2 pb1/cur1 pointer pair
-                // kept diff in a register, obj 216 vs
-                // orig 227).
-                unsigned char *cur1 = cur + 1;
-                volatile int diff = (int)(pb - cur);
                 for (len2 = 1; len2 != lenLimit; len2++) {
-                    if (cur1[diff] != *cur1) {
+                    if (pb[len2] != cur[len2]) {
                         break;
                     }
-                    cur1++;
                 }
                 if (len < len2) {
                     *distances++ = len2;
@@ -177,7 +179,6 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
                 }
             }
         }
-        delta = pos - matchPos;
     }
 }
 
@@ -307,17 +308,16 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 *p, unsigned int count)
                 // ecx=m_8, inc ebx/edi/edx, eax=edx cmp
                 // eax,ecx, stores after; B18R2 load+1
                 // locals folded toward memory incs).
-                register unsigned int cyc = p->m_14;
-                register unsigned char *buf = p->m_0;
-                register unsigned int pos2 = p->m_4;
-                unsigned int limit = p->m_8;
-                cyc++;
-                buf++;
-                pos2++;
-                p->m_14 = cyc;
-                p->m_0 = buf;
-                p->m_4 = pos2;
-                if (pos2 == limit) {
+                // B18R4: direct field increments with
+                // ++p->m_4 in the test (orig ebx=m_14 /
+                // edi=m_0 / edx=m_4 / ecx=m_8 loads,
+                // inc ebx/edi/edx, mov eax,edx / cmp
+                // eax,ecx, then all three stores;
+                // B18R3 register locals compared pos2
+                // directly and skipped the eax copy).
+                p->m_14++;
+                p->m_0++;
+                if (++p->m_4 == p->m_8) {
                     Func0048AD70((CUnk0048AD70 *)p);
                 }
             }
@@ -388,17 +388,16 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 *p, unsigned int count)
                 // ecx=m_8, inc ebx/edi/edx, eax=edx cmp
                 // eax,ecx, stores after; B18R2 load+1
                 // locals folded toward memory incs).
-                register unsigned int cyc = p->m_14;
-                register unsigned char *buf = p->m_0;
-                register unsigned int pos2 = p->m_4;
-                unsigned int limit = p->m_8;
-                cyc++;
-                buf++;
-                pos2++;
-                p->m_14 = cyc;
-                p->m_0 = buf;
-                p->m_4 = pos2;
-                if (pos2 == limit) {
+                // B18R4: direct field increments with
+                // ++p->m_4 in the test (orig ebx=m_14 /
+                // edi=m_0 / edx=m_4 / ecx=m_8 loads,
+                // inc ebx/edi/edx, mov eax,edx / cmp
+                // eax,ecx, then all three stores;
+                // B18R3 register locals compared pos2
+                // directly and skipped the eax copy).
+                p->m_14++;
+                p->m_0++;
+                if (++p->m_4 == p->m_8) {
                     Func0048AD70((CUnk0048AD70 *)p);
                 }
             }
@@ -463,17 +462,16 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 *p, unsigned int count)
                 // ecx=m_8, inc ebx/edi/edx, eax=edx cmp
                 // eax,ecx, stores after; B18R2 load+1
                 // locals folded toward memory incs).
-                register unsigned int cyc = p->m_14;
-                register unsigned char *buf = p->m_0;
-                register unsigned int pos2 = p->m_4;
-                unsigned int limit = p->m_8;
-                cyc++;
-                buf++;
-                pos2++;
-                p->m_14 = cyc;
-                p->m_0 = buf;
-                p->m_4 = pos2;
-                if (pos2 == limit) {
+                // B18R4: direct field increments with
+                // ++p->m_4 in the test (orig ebx=m_14 /
+                // edi=m_0 / edx=m_4 / ecx=m_8 loads,
+                // inc ebx/edi/edx, mov eax,edx / cmp
+                // eax,ecx, then all three stores;
+                // B18R3 register locals compared pos2
+                // directly and skipped the eax copy).
+                p->m_14++;
+                p->m_0++;
+                if (++p->m_4 == p->m_8) {
                     Func0048AD70((CUnk0048AD70 *)p);
                 }
             }

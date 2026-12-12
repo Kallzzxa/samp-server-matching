@@ -677,9 +677,15 @@ void CUnk0045B070::Wrap(int a1, int a2, int a3, CArg0045B070 *a4)
         // fst dword same slot / fcompp, frame 0xc;
         // B18R2 cast+call inline was 260 vs orig 266,
         // named/volatile d+limit locals 260-264).
-        struct CRatio0045B070 { double m_0; } ratio;
-        ratio.m_0 = m_470 / m_718;
-        if ((float)ratio.m_0 > Method0045AFE0()) {
+        // B18R4: union ratio -- (float) cast materialises
+        // into the float member sharing the double spill
+        // slot (orig fstp qword [esp+8] / call / fld qword
+        // / fst dword same slot / fcompp; B18R3 struct
+        // member was 260 vs orig 266, conversion still
+        // hoisted before the call).
+        union CRatio0045B070 { double m_d; float m_f; } ratio;
+        ratio.m_d = m_470 / m_718;
+        if ((float)ratio.m_d > Method0045AFE0()) {
             return;
         }
     }
@@ -735,9 +741,14 @@ void CUnk0045B3F0::Wrap(CPair0045B3F0 *v)
         // eax,eax / jbe exit / push ebp / lea ecx,[ecx]
         // pad / head; B18R2 for+register f0 was 215 vs
         // orig 214).
-        unsigned int i = 0;
-        if (m_c) {
-        do {
+        // B18R4: plain for + __int64 element copy below
+        // (orig inc ecx before the loads, stores at
+        // [edi+ecx*8-8], ebp=f0 across the f1 load with
+        // m_0 in eax; B18R3 do-while+register f0 was 217
+        // vs orig 214, for+register f0 215, whole-struct
+        // copy 215 -- the 8-byte scalar copy keeps both
+        // halves live across each other).
+        for (unsigned int i = 0; i < m_c; i++) {
             unsigned int src = (m_4 + i) % m_c;
             // R9: both fields loaded before either store
             // (orig push ebp / ebp=m_0[src].m_0 / store /
@@ -752,10 +763,7 @@ void CUnk0045B3F0::Wrap(CPair0045B3F0 *v)
             // edx=m_0[src].m_4 / store, m_0 kept in eax;
             // B18 whole-struct copy and plain f0/f1 locals
             // both missed, 215 vs orig 214).
-            register int f0 = m_0[src].m_0;
-            buf[i].m_0 = f0;
-            buf[i].m_4 = m_0[src].m_4;
-        } while (++i < m_c);
+            *(__int64 *)&buf[i] = *(__int64 *)&m_0[src];
         }
         m_8 = m_c;
         m_4 = 0;
@@ -849,7 +857,7 @@ struct CElem0045D840 {
     // inner iteration -- mov eax,[esi+4] / inc eax /
     // cmp edi,eax -- plus the initial edx load/test;
     // B18R2 field form cached it, 244 vs orig 251).
-    volatile int m_4;
+    int m_4;
     char _pad2[0xd0 - 8];
     void *m_d0[1];
 };
@@ -933,9 +941,20 @@ void CUnk0045D840::Wrap()
             e = (CElem0045D840 *)q.m_0[q.m_4 - 1];
         }
         if (!e->m_0) {
+            // B18R4: explicit cnt local reloaded after
+            // each call, non-volatile m_4 (orig edx=
+            // e->m_4 / inc / test / jle before lea ebx,
+            // then eax=e->m_4 / inc edi / ebx+=4 / inc
+            // eax / cmp edi,eax per iteration, ebp/ebx
+            // q-cache reloaded only on this path;
+            // B18R3 volatile m_4 was 244 vs orig 251).
             void **p = e->m_d0;
-            for (int i = 0; i < e->m_4 + 1; i++) {
+            int i = 0;
+            int cnt = e->m_4 + 1;
+            while (i < cnt) {
                 q.Method0044E2A0(p++);
+                i++;
+                cnt = e->m_4 + 1;
             }
         }
         Method0045C910(e);
@@ -1549,10 +1568,14 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
     }
     ctx.Method0044E170(p1, len + padCount + 1);
     {
-        // R9: header byte reuses pad (orig mov dl,al /
-        // shl dl,4 / xor dl,al; R8 hi local took cl).
-        pad = (unsigned char)ctx.m_8;
-        dst[0] = (unsigned char)((pad << 4) ^ pad);
+        // B18R4: header byte as direct double-read
+        // expression, no pad reuse (orig mov al,[ctx.m_8]
+        // / mov dl,al / shl dl,4 / xor dl,al / mov
+        // [ebp],dl, pad slot untouched; R9 pad reuse
+        // same size, byte diffs -- the pad store/reload
+        // is the suspect).
+        dst[0] = (unsigned char)(((unsigned char)ctx.m_8 << 4) ^
+                                 (unsigned char)ctx.m_8);
     }
     for (i = 0; i < *out; i += 8) {
         Method00463840(dst + i, dst + i + 4);
@@ -1589,11 +1612,13 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     ctx.m_2 = 0xce6d;
     ctx.m_4 = 0x58bf;
     unsigned char h;
-    // B18R3: goto-fail single exit (orig jz/jl/jnz all
-    // to the xor al,al tail, success tails duplicated;
-    // B18R2 nested-if was 255 vs orig 254).
+    // B18R4: early returns + duplicated return 1 in
+    // both copy arms (orig mov al,1 inside both tails,
+    // between pop ebp and pop ebx; B18R3 goto-fail
+    // single exit was 255 vs orig 254 -- the shared
+    // success tail costs the extra jump).
     if (!s || len < 8 || len % 8 != 0) {
-        goto fail;
+        return 0;
     }
     for (; i < len; i += 8) {
         Method004639C0(&s[i], &s[i + 4]);
@@ -1611,16 +1636,14 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     }
     h = (unsigned char)ctx.m_8;
     if ((unsigned char)((h << 4) ^ h) != hdr) {
-        goto fail;
+        return 0;
     }
     if (s == dst) {
         Helper004A0850(dst, s + i + 2, *out);
-    } else {
-        memcpy(dst, s + i + 2, *out);
+        return 1;
     }
+    memcpy(dst, s + i + 2, *out);
     return 1;
-fail:
-    return 0;
 }
 
 // ---- 0x004645d0 (pool slot allocation) ----

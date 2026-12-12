@@ -304,9 +304,17 @@ scan:
     // lea eax,[edx+edi]; r1 signed do-while over an
     // explicit offset local still mismatched).
     {
+    // B18R4: named element pointer per iteration (obj
+    // 165 vs orig 161; orig mov edx,[esi+0x33c] / mov
+    // cl,[edx+edi] / lea eax,[edx+edi] / lea ecx,[eax+1]
+    // -- one element address computed once and reused
+    // for the flag test and the Equal this pointer.
+    // The double m_33c[i] subscript form recomputes or
+    // reloads around the &&, +4).
     unsigned int i = 0;
     while (i < (unsigned int)m_8) {
-        if (m_33c[i].m_0.m_0 && m_33c[i].m_0.m_1.Equal(&id))
+        CElem004538A0 *e = &m_33c[i].m_0;
+        if (e->m_0 && e->m_1.Equal(&id))
             return i;
         i++;
     }
@@ -468,11 +476,12 @@ struct CUnk0045C3D0 {
     char _pad[0x728];
     CSub0045C3D0 m_728;
     CElem0045C3D0 *Wrap(CElem0045C3D0 *src, int offset, int size,
-                        int v, int unused);
+                        volatile int v, volatile int unused);
 };
 
 CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
-                                  int size, int v, int unused)
+                                  int size, volatile int v,
+                                  volatile int unused)
 {
     CElem0045C3D0 *o = m_728.Method0045BD60();
     if (size > 0) {
@@ -494,11 +503,21 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // [ebx+0x24],ecx: v and unused are loaded straight
     // from their param slots around the volatile m_30
     // store; B18R2 vv/uu locals were same-size diff).
+    // B18R4: volatile v/unused parameters read into
+    // vv/uu around the volatile m_30 store (same-size
+    // diff; orig mov edx,[esp+0x1c] v / lea ecx,[esi*8]
+    // / mov [ebx+0x30],ecx / mov ecx,[esp+0x20] unused
+    // / zero m_28/m_2c / mov [ebx+0x20],edx / mov
+    // [ebx+0x24],ecx.  Plain-param vv/uu loads floated
+    // across the store; volatile parameter reads are
+    // sequenced against the volatile field stores).
+    int vv = v;
     o->m_30 = size * 8;
+    int uu = unused;
     o->m_28 = 0;
     o->m_2c = 0;
-    o->m_20 = v;
-    o->m_24 = unused;
+    o->m_20 = vv;
+    o->m_24 = uu;
     o->m_12 = src->m_12;
     o->m_10 = src->m_10;
     o->m_0 = src->m_0;
@@ -657,6 +676,7 @@ struct CObj00463450 {
 };
 
 extern char g_obj004CE240[];
+extern void *operator new(unsigned int size, void *p);
 
 struct CBase00463450 {
     CBase00463450();
@@ -701,7 +721,14 @@ CUnk00463450::CUnk00463450()
     int val = 0;
     int key = 0;
     Helper00462DE0(&val, &key);
-    CObj00463450 *obj = new CObj00463450;
+    // B18R4: split allocation/ctor (same-size diff; orig
+    // raw allocation stored into the val slot before the
+    // null test, ctor on eax, constructed pointer stored
+    // back into val after the Method argument push.
+    // The single new-expression assigned through an obj
+    // local stores val only once, after construction).
+    val = (int)operator new(0x804);
+    CObj00463450 *obj = val ? new ((void *)val) CObj00463450 : 0;
     val = (int)obj;
     obj->Method0044E700(g_obj004CE240);
     key = 0;
@@ -821,26 +848,30 @@ void CUnk00465320::Wrap()
     // keeps j/q as named locals live across the inner
     // stores instead of strength-reducing to an end
     // pointer.
+    // B18R4: explicit 2D indexing with i/j in the
+    // address expressions (obj 73 vs orig 92; orig
+    // outer count EBP, zero EBX, cursor ESI, inner
+    // count EDI, inner cursor EDX = base+i*4 walking
+    // stride 0x1f40, both heads 16-aligned.  Pointer-
+    // walk forms strength-reduce to ECX/EDI/EDX/ESI
+    // with no zero register and no alignment pads;
+    // indexing w[j][i] keeps both counters and the
+    // cursor live, forcing the callee-saved set).
     char *base = (char *)this;
-    register int zero = 0;
-    register int i = 2000;
-    register int *p = (int *)(base + 0xf46280);
-    do {
-        p[-0x1f40 / 4] = zero;
-        p[0] = zero;
-        p[-0x7a5080 / 4] = zero;
-        {
-            register int j = 1000;
-            register int *q = p - 0xf46280 / 4;
-        inner:
-            q[0] = zero;
-            q[0x7a3140 / 4] = zero;
-            q += 0x1f40 / 4;
-            if (--j != 0)
-                goto inner;
+    int *a = (int *)(base + 0xf44340);
+    int *b = (int *)(base + 0xf46280);
+    int *c = (int *)(base + 0x7a1200);
+    int (*w)[2000] = (int (*)[2000])base;
+    int (*v)[2000] = (int (*)[2000])(base + 0x7a3140);
+    for (int i = 0; i < 2000; i++) {
+        a[i] = 0;
+        b[i] = 0;
+        c[i] = 0;
+        for (int j = 0; j < 1000; j++) {
+            w[j][i] = 0;
+            v[j][i] = 0;
         }
-        p++;
-    } while (--i != 0);
+    }
 }
 
 // 0x00467c60 (file CRC32, returns byte count)

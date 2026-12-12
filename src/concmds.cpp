@@ -101,8 +101,19 @@ void con_kick()
         // call inet_ntoa, as orig (lea ebx,[eax+ebx+
         // 0x26d24] before the call, push ecx ip first).
         struct in_addr in = *(struct in_addr *)&player_id;
+        // B18R4: name bound as a reference to the 25-byte
+        // array element (R1 register hint, R2 direct expr,
+        // R3 forceinline helper all inert 145/147: a plain
+        // char* lea sinks past inet_ntoa).  A reference
+        // binding is an address materialization the front
+        // end sequences at the declaration, before the
+        // logprintf argument pushes, so mov eax,esi / imul
+        // eax,eax,25 / lea ebx,[eax+ebx+0x26d24] should land
+        // before push ecx / call inet_ntoa as in orig.
+        char (&szPlayerName)[25] =
+            pPlayerPool->m_szPlayerName[wPlayerId];
         logprintf("%s <#%d - %s> has been kicked.",
-                  PlayerName45(pPlayerPool, wPlayerId),
+                  szPlayerName,
                   (int)wPlayerId, inet_ntoa(in));
         pNetGame->KickPlayer(wPlayerId);
     }
@@ -270,9 +281,14 @@ void con_players()
                 // esi,[esi+ebp+0x26d24] before inet_ntoa,
                 // inet result pushed before the GetLastPing
                 // by-value copy.
+                // B18R4: reference-to-array name binding
+                // (see con_kick); orig imul esi,esi,25 / lea
+                // esi,[esi+ebp+0x26d24] before inet_ntoa.
+                char (&szPlayerName)[25] =
+                    pPlayerPool->m_szPlayerName[
+                        (unsigned short)i];
                 logprintf("%d\t%s\t%d\t%s", i,
-                          PlayerName45(pPlayerPool,
-                                       (unsigned short)i),
+                          szPlayerName,
                           ((CRakPing *)pRak)->GetLastPing(
                               *(CPlayerId6 *)&player_id),
                           inet_ntoa(
