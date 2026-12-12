@@ -91,27 +91,24 @@ struct CUnk0040DA70 {
     void *m_20;                 // zMalloc
 };
 
-// Round 8: R7 three shaped callers inert (obj 508 vs orig
-// 484 incl. jump table; type stack-seated in EBP with
-// push/pop ebp in every case exit, case 4/6-7 movsx form).
-// Orig copies type EAX -> EBX at entry (push ebx / mov
-// ebx,eax / cmp ebx,0xb) and never reloads it, even across
-// the IsNaN call in case 7 (cmp ebx,6) -- a single early
-// read into a callee-saved seat. Make type top-level
-// VOLATILE (mangling stays I, cf. volatile int = H at
-// matched 0x489c40): the volatile parameter home cannot be
-// rematerialised per exit, forcing one prolog read into
-// EBX and dropping the ebp push/pop pairs (~24 bytes =
-// the whole size delta). Copied once to plain local t so
-// case 7/8-9/default reuse the register seat instead of
-// re-reading the volatile home. Buf/out, callers and the
-// matched 419820 below are untouched.
-static int Func0040DA70_37C(volatile unsigned int type,
+// Round 9: R8 volatile type inert (obj still 508 vs orig
+// 484; type stack-seated in EBP, push/pop ebp in case
+// exits, case 4/6-7 movsx form vs orig xor eax,eax /
+// mov ah,[ecx] / mov al,[ecx+1]). Revert to the exact
+// matched 9570277 body (plain type, switch(type) direct).
+// New lever is the caller apparatus below: sole caller is
+// again the combined Anchor37F4_37B sum with the DA70 term
+// in its original position and same-value (i,p,p) args --
+// that combination has not run under the /Ob1 unit flag
+// (R2 combined anchor was /Ob2; /Ob1 arrived R5, after
+// which every round used dedicated/born-in-eax callers).
+// Orig convention eax=type / ecx=buf / esi=out, type
+// copied EAX->EBX once at entry and never reloaded.
+static int Func0040DA70_37C(unsigned int type,
                                                   const unsigned char *buf,
                                                   CUnk0040DA70 *out)
 {
-    unsigned int t = type;
-    switch (t) {
+    switch (type) {
     case 0:
     case 10:
     case 11:
@@ -151,7 +148,7 @@ static int Func0040DA70_37C(volatile unsigned int type,
                           | buf[6];
         lo = (lo << 8) | buf[7];
         __int64 v = (hi << 32) | lo;
-        if (t == 6) {
+        if (type == 6) {
             out->m_0 = v;
             out->m_1c = 4;
         } else {
@@ -163,14 +160,14 @@ static int Func0040DA70_37C(volatile unsigned int type,
     }
     case 8:
     case 9:
-        out->m_0 = t - 8;
+        out->m_0 = type - 8;
         out->m_1c = 4;
         return 0;
     default:
         out->m_14 = (void *)buf;
-        out->m_18 = (t - 12) >> 1;
+        out->m_18 = (type - 12) >> 1;
         out->m_20 = 0;
-        out->m_1c = (unsigned short)((t & 1) ? 0x1002 : 0x1010);
+        out->m_1c = (unsigned short)((type & 1) ? 0x1002 : 0x1010);
         return out->m_18;
     }
 }
@@ -358,86 +355,36 @@ static __declspec(noinline) int Dummy0041C8B0_37B(int regPrev,
     return regReturn - iBreak;
 }
 
-// Round 4 anchor: arg1 of both callees is BORN IN EAX (return
-// value of an opaque helper passed straight through) -- R1
-// same-value (p,p) and R3 distinct derived anchor parameters
-// both left DA70 arg1 on the stack (obj ebp=[esp+0xc], out in
-// esi vs orig eax=type, ecx=buf, edi=out) and 19820 internal
-// allocation flipped. A value born in eax and dead after the
-// call is the cheapest possible arg1=eax tailoring; buf/out/
-// zTemp stay distinct derived values, dead after their call
-// (no trailing liveness terms forcing callee-saved seats).
-// Dummy terms keep the 9570277 Anchor37F4 order/context.
-extern unsigned int Helper0040DA70_type_37B(void);
+// Round 9 anchor: exact 9570277 Anchor37F4 shape restored
+// for DA70 (combined sum, DA70 term in its original
+// position between the 405F60 and 410A30 terms, same-value
+// (i,p,p) arguments, token local), now under the /Ob1 unit
+// flag -- a combination not yet run (see DA70 note above).
+// The 419820 term is NOT restored here: matched 419820
+// keeps its dedicated anchor37_19820 caller below as its
+// sole caller, untouched. R6/R7 dedicated DA70 callers
+// (anchor37_da70/b/c, born-in-eax type) deleted: they left
+// obj at 508 in both rounds.
 extern void *Helper00419820_op_37B(void);
 
-int Anchor37F4_37B(void *p, void *q, int i)
+int Anchor37F4_37B(void *p, int i)
 {
     int token = i;
-    const unsigned char *buf = (const unsigned char *)p + i;
-    CUnk0040DA70 *out = (CUnk0040DA70 *)q;
-    char *zTemp = (char *)q + i;
-    int r = Dummy00403AA0_37B(i, (char)i, (char)i, p, i) +
-            Dummy00405120_37B((int *)p, p, i) +
-            (Dummy004053D0_37B((char *)p, (char *)p, (unsigned int)i) != 0) +
-            Dummy00405F60_37B((int *)p, (int *)p, i, i);
-    r += Dummy00410A30_37B((const char *)p, &token);
-    r += Dummy0041C8B0_37B(i, p, q, p, q, i, p, i, i) + token;
-    (void)buf; (void)out; (void)zTemp;
-    return r;
+    return Dummy00403AA0_37B(i, (char)i, (char)i, p, i) +
+           Dummy00405120_37B((int *)p, p, i) +
+           (Dummy004053D0_37B((char *)p, (char *)p, (unsigned int)i) != 0) +
+           Dummy00405F60_37B((int *)p, (int *)p, i, i) +
+           Func0040DA70_37C((unsigned int)i, (const unsigned char *)p,
+                            (CUnk0040DA70 *)p) +
+           Dummy00410A30_37B((const char *)p, &token) +
+           Dummy0041C8B0_37B(i, p, p, p, p, i, p, i, i) +
+           token;
 }
 
-// Round 6: dedicated sole-caller anchors per callee (TU-split
-// within the file). Every combined-anchor shape R1-R5 left
-// DA70 type on the stack (obj 508 = 460 code + 48 jump table
-// vs orig 436 code; push/pop ebp in every case exit, ebp
-// pressure also flips case 4/6-7 to movsx form vs orig
-// xor eax,eax / mov ah,[ecx] / mov al,[ecx+1]). Here type is
-// born in EAX, buf is loaded straight into ECX, and out is
-// live across opaque calls before/after (callee-saved ESI
-// seat) -- the orig eax=type / ecx=buf / esi=out convention
-// is free at the sole call site. 19820 gets the mirror shape:
-// op born in EAX, buf/n forwarded stack-to-stack (orig
-// eax=op, zTemp/nTemp on the stack, ebp=zTemp).
-int anchor37_da70(CUnk0040DA70 *out)
-{
-    int r = Helper00408340_37C(out->m_8);
-    r += Func0040DA70_37C(Helper0040DA70_type_37B(),
-                          (const unsigned char *)out->m_14, out);
-    return r + out->m_18;
-}
-
+// Matched 419820 dedicated caller -- unchanged since R6,
+// do not disturb (see Round 9 note above).
 char *anchor37_19820(char *buf, int n)
 {
     return Func00419820_37C((CUnk00419820 *)Helper00419820_op_37B(),
                             buf, n);
-}
-
-// Round 7: R6 dedicated sole caller changed nothing (obj 508
-// vs orig 484 incl. 48-byte jump table; code 460 vs 436, type
-// still stack-seated with push/pop ebp in case exits). In the
-// real amalgamation sqlite3VdbeSerialGet has MANY callers and
-// the eax=type / ecx=buf / esi=out convention is the consensus
-// of all of them; every round here has had exactly one call
-// site. Add two more shaped callers (placed at the TU end,
-// after the matched 419820 anchor, to disturb it least):
-// (b) fastcall buf already in ECX untouched, out in EDX live
-// after the call (callee-saved seat), type born in EAX;
-// (c) type computed in EAX from an opaque return, buf loaded
-// straight into ECX from a field, out live across an opaque
-// call before and read after (ESI seat). No stack-forwarding
-// caller (that shape poisoned tailoring in earlier rounds).
-int __fastcall anchor37_da70b(const unsigned char *buf,
-                              CUnk0040DA70 *out)
-{
-    return Func0040DA70_37C(Helper0040DA70_type_37B(), buf, out)
-           + out->m_18;
-}
-
-int anchor37_da70c(CUnk0040DA70 *out, CUnk0040DA70 *src)
-{
-    int r = Helper00408340_37C(src->m_8);
-    r += Func0040DA70_37C(Helper0040DA70_type_37B() + 12,
-                          (const unsigned char *)src->m_14, out);
-    return r + out->m_18 + src->m_18;
 }

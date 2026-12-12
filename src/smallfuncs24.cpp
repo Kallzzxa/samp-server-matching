@@ -427,24 +427,15 @@ void Func00452AA0(unsigned int *out)
     BIGMUL24(out, mult, tmp, 16, Helper004513E0, Helper004516C0)
 }
 
-// Explicit-inline dst/end copy (std::copy shape): the end
-// pointer computation is what leaves the dead lea edi,&tmp[N]
-// + xor ecx,ecx residue in orig 0x00452b50/0x00453390.
-// R8: runtime count, not a template constant. R7
-// CopyBig24<16>/<8> inlined as fully unrolled element
-// copies (obj 235/190 vs orig 139/155); orig is rep
-// movsd plus the dead lea edi,&tmp[N] + xor ecx,ecx
-// residue. With n a runtime parameter the dst/end loop
-// is the memcpy-idiom shape VC7.1 turns into rep movsd,
-// and the end pointer still materializes.
-static inline void CopyBig24(unsigned int *dst, unsigned int *src,
-                             int n)
-{
-    unsigned int *end = dst + n;
-    while (dst != end) {
-        *dst++ = *src++;
-    }
-}
+// R9: CopyBig24 removed. R7 template and R8 runtime-n
+// inline copy both unrolled to element copies (obj
+// 235/190 vs orig 139/155) because the count constant-
+// propagates through the /Ob1 inline. Revert to memcpy
+// (rep movsd, R6 obj 130/146) plus an end pointer whose
+// difference sizes the memset, materializing the dead
+// lea edi,&tmp[N] residue (orig xor ecx,ecx + lea
+// edi,&tmp[N] + lea ecx,[ecx] loop pad = the 9 missing
+// bytes).
 
 // 0x00452b50 (out[16] = a[16] * b[16])
 void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
@@ -461,8 +452,9 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
     // shape; end-pointer materialization is the residue
     // source), keeping the /Ob1 row so the inline expands.
     unsigned int tmp[16];
-    CopyBig24(tmp, a, 16);
-    memset(out, 0, sizeof(tmp));
+    unsigned int *end = tmp + 16;
+    memcpy(tmp, a, sizeof(tmp));
+    memset(out, 0, (end - tmp) * 4);
     BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
 }
 
@@ -475,8 +467,9 @@ void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
     // explicit-inline dst/end CopyBig24<8> copy, /Ob1 row
     // kept (see 0x00452b50).
     unsigned int tmp[8];
-    CopyBig24(tmp, a, 8);
-    memset(out, 0, sizeof(tmp));
+    unsigned int *end = tmp + 8;
+    memcpy(tmp, a, sizeof(tmp));
+    memset(out, 0, (end - tmp) * 4);
     BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
 }
 
@@ -547,11 +540,20 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // can sink it between the pushes.
     unsigned int x[8];
     unsigned int y[8];
+    // R9: x[4]=1 first, through a register one and a
+    // volatile store, so it materializes early as
+    // mov ecx,1 / mov [esp+0x30],ecx amid the x zero
+    // stores (orig), instead of the late c744 imm32
+    // store (R6 obj 144 vs orig 147; R7 y[8]=0 grew the
+    // frame to 0x64, R8 r[-8]=0 overshot to 153 -- both
+    // reverted; the duplicate x[0]=0 below already
+    // materialized between the pushes in R6).
+    register unsigned int one = 1;
+    *(volatile unsigned int *)&x[4] = one;
     x[5] = 0;
     x[7] = 0;
     x[0] = 0;
     x[1] = 0;
-    x[4] = 1;
     x[2] = 0;
     x[6] = 0;
     y[0] = a[0];
@@ -567,13 +569,8 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // compiler cannot prove it redundant, so the store
     // materializes -- orig has it between the argument
     // pushes, through the ecx zero register.
-    // R8: duplicate store through r[-8] (x[0] in the
-    // y/x/r frame layout) instead of y[8]. R7 y[8]=0
-    // materialized the store but grew the frame to
-    // 0x64 (obj 148 vs orig 147, sub esp,60); a negative
-    // index into the highest array should not extend
-    // the frame.
-    r[-8] = 0;
+    // R9: plain duplicate x[0]=0 again (see above).
+    x[0] = 0;
     Helper004528C0(x, y, r);
     *(CBig4_24 *)out = *(CBig4_24 *)r;
 }
@@ -748,12 +745,20 @@ void CUnk0045B500::Wrap()
         // reduced to an EDI cursor (add edi,8). Orig
         // ebx=buf, ebp=newcap, edi=i indexed
         // [ebx+edi*8-8], pair moved through eax/ecx.
+        // R9: register buf, src pointer computed once
+        // (R8 elementwise copy recomputed the modulo
+        // twice, obj 185), pre-increment before the
+        // struct copy (orig inc edi / mov [ebx+edi*8-8]).
+        // buf/i priority boosted over newcap so newcap
+        // falls to ebp and buf/i take ebx/edi as in orig
+        // (R8 ebx=newcap, edi=buf, ecx=i).
         unsigned int i;
-        CPair0045B500 *buf =
+        register CPair0045B500 *buf =
             (CPair0045B500 *)Helper004A12F1(newcap * 8);
-        for (i = 0; i < Size(); ++i) {
-            buf[i].m_0 = m_0[(m_4 + i) % m_c].m_0;
-            buf[i].m_4 = m_0[(m_4 + i) % m_c].m_4;
+        for (i = 0; i < Size();) {
+            CPair0045B500 *src = &m_0[(m_4 + i) % m_c];
+            ++i;
+            buf[i - 1] = *src;
         }
         m_8 = Size();
         m_c = newcap;
@@ -811,23 +816,31 @@ void CUnk0045B670::Wrap(void **val)
         m_4->m_4 = m_8;
         m_8->m_4 = m_4;
         m_8->m_8 = m_4;
-        m_8->m_0 = *val;
+        // R9: value loaded through explicit locals in
+        // orig order (mov eax,[esp+0xc] / mov ecx,[eax] /
+        // mov edx,[esi+8]); R8 plain store loaded m_8 to
+        // edx before val at +0x68, same size.
+        {
+            void **v = val;
+            void *value = *v;
+            m_8->m_0 = value;
+        }
         m_0 = 2;
         m_8 = m_4;
     } else {
         CNode0045B670 *node =
             (CNode0045B670 *)Helper004A12F1(0xc);
-        // Round 6: link stores before the value store.
-        // Same size in round 5 but the else-branch registers
-        // rotated (obj val=ECX, *val=EDX, m_8=ECX/ECX...;
-        // orig val=EDX, *val=ECX, m_8=EDX/ECX alternating).
-        // Writing m_4/m_8 first changes the allocation order
-        // of the val/m_8 loads; the compiler is free to
-        // re-schedule the independent node stores back to
-        // orig order (m_0 first).
+        // R9: value store first through an explicit local
+        // (orig mov edx,[esp+0xc] / mov ecx,[edx] /
+        // mov [eax],ecx, then link stores, inc ecx for
+        // m_0). R6-R8 link-first order rotated the whole
+        // else branch (obj m_8=ecx, val late, inc eax).
+        {
+            void *value = *val;
+            node->m_0 = value;
+        }
         node->m_4 = m_8;
         node->m_8 = m_8->m_8;
-        node->m_0 = *val;
         m_8->m_8->m_4 = node;
         m_8->m_8 = node;
         // Orig increments m_0 in ECX; m_0++ and m_0 = m_0 + 1
@@ -1037,7 +1050,14 @@ int Func004708E0(void *amx, int *params)
     // after the test) and pushes EDI only at the virtual
     // call, both failures sharing the xor eax,eax tail.
     if (*(unsigned short *)&params[1] < 1000) {
-        if (g_004FC438->m_8->m_24de4[*(unsigned short *)&params[1]]) {
+        // R9: volatile slot load so the test value stays
+        // dead in ecx (orig test ecx, push edi only at
+        // the virtual call); R6-R8 plain load coalesced
+        // the slot into edi (name's register), push edi
+        // at entry + pop edi on the fail tail, obj 167
+        // vs orig 166.
+        if (*(void *volatile *)&g_004FC438->m_8
+                  ->m_24de4[*(unsigned short *)&params[1]]) {
             // Round 6: id declared inside the taken branch.
             // Round 5 (id at function scope, inline slot
             // expression) still coalesced the pool slot into

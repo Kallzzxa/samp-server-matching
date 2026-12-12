@@ -211,25 +211,29 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     }
 
     if (time >= m_440) {
-        // Round 8: one ratio, assignment form (declared
-        // uninitialized, if/else assignment), before the
-        // now test.  Round 7 per-arm copy-init duplicated
-        // the computation in both arms (obj 1815 vs orig
-        // 1746, now in eax not edx); round 6 const
-        // copy-init before the test spilled it (obj 1730:
-        // fstp slot + fstp st(0), mov slot,0 zero arm).
-        // Orig computes it once (fild m_458 / fild m_45c /
-        // fadd st(1) / fdivp st(1), fld 0.0f zero arm),
-        // test dl,dl, fst (not fstp) to its slot, then
-        // fcomp 0.02f pops it in each arm and later uses
-        // fld the slot -- a plain assigned local whose
-        // first use in both arms is the compare.
-        float ratio;
-        if (m_458 + m_45c != 0)
-            ratio = (float)m_458 /
-                    ((float)m_458 + (float)m_45c);
-        else
-            ratio = 0.0f;
+        // Round 9: non-const ternary copy-init.  Round 8
+        // assignment form (declared uninitialized, if/else
+        // assignment) gave obj 1730 vs orig 1746: fdivr
+        // st(1) + fstp slot + fstp st(0), mov slot,0 zero
+        // arm, fld slot before every compare, fstp
+        // m_468 and a cross-jump over the m_470 update.
+        // Orig: fdivp st(1), fld 0.0f zero arm, test
+        // dl,dl, fst (not fstp) slot -- ratio stays in
+        // ST(0) for the first compare in both arms
+        // (fcomp 0.02f pops it in the now==0 arm, fcom
+        // keeps it in the now!=0 arm through the
+        // m_460/m_468 store and fld st(0) dup for the
+        // ratio==0 test), m_470 likewise held in ST
+        // across the now==0 block (fst m_468, fsub
+        // m_460, fmul 0.5, fadd m_460 inline).  A single
+        // ternary initialization is one assignment, so
+        // the allocator can keep ratio ST-resident with
+        // an fst spill for the later fld-slot uses;
+        // round 6 tried this only as const, which
+        // materialised to the slot (mov slot,0).
+        float ratio = (m_458 + m_45c != 0)
+            ? (float)m_458 / ((float)m_458 + (float)m_45c)
+            : 0.0f;
         if ((unsigned char)now == 0) {
             if (ratio > 0.02f) {
                 m_468 = m_470;
@@ -493,28 +497,34 @@ void Func0049CEA0(CPacket46 *packet)
     // declarations let the allocator interleave the arrays
     // between the two EH objects.  One declaration should
     // allocate them adjacently in declaration order.
+    // Round 9 layout: small locals declared BEFORE the
+    // bs pair, pad46 dropped.  Round 8 (addr/reason after
+    // the pair + volatile char pad46[0x2c]) was inert:
+    // obj still 1539, frame 0x710 vs orig 0x748, bsIn
+    // esp+0x7c vs orig 0x64, name 0x288 vs 0x2a8, big
+    // 0x590 vs 0x5c0 -- the unused volatile array was
+    // not allocated.  Orig copies addr out of the packet
+    // BEFORE the bsIn ctor (add ecx,8 / mov edx,[ecx] /
+    // mov cx,[ecx+4] stored to the addr slot, then push
+    // 0 / push len/8 / push data / lea ecx,[esp+0x64]
+    // ctor), reason sits at esp+0x10, and the small
+    // region esp+0x10..0x64 is fully occupied (reason,
+    // addr, pool, challenge, version, length bytes, s1
+    // temp at esp+0x3c), which is why the s2 temp
+    // allocates in the 0x2c gap after bsOut (esp+0x28c)
+    // instead of the small region (obj esp+0x30).
+    // Declaring addr/reason/version/challenge/length
+    // bytes before the pair fills the small region in
+    // orig order and should push bsIn/name/gpci/auth/
+    // big and the s2 temp toward orig offsets.
+    CAddr46 addr = packet->m_8;
+    unsigned char reason;
+    int version;
+    int challenge = 0;
+    unsigned char nameLen, modByte, authLen = 0, gpciLen = 0;
     CBsPair46 bs(data, dataLen / 8);
     CBit46s &bsIn = bs.in;
     CBit46s &bsOut = bs.out;
-    // Round 8 layout: addr copy and reason declared after
-    // the bs pair (reason before the arrays), plus the
-    // 0x2c gap orig has between bsOut (esp+0x170+0x10c=
-    // 0x27c) and name (esp+0x2a8) -- that gap holds the
-    // s2 CStr temp at esp+0x28c.  Round 7 obj: frame
-    // 0x710 vs orig 0x748, bsIn esp+0x7c vs 0x64, name
-    // esp+0x288 vs 0x2a8, gpci 0x38c vs 0x3b4, auth
-    // 0x488 vs 0x4b8, big 0x590 vs 0x5c0, reason packed
-    // at esp+0x13 vs orig esp+0x10, s2 temp in the small
-    // region (esp+0x34) instead of the gap, and the
-    // reason decision simplified to sbb with direct dtor
-    // calls vs orig ebx EH-cleanup flags (test bl,2 /
-    // test bl,1) destroying s2/s1 at the join.  Reserving
-    // the gap and moving addr/reason declaration order
-    // shifts name/gpci/auth/big toward orig offsets and
-    // gives the s2 temp its orig region to allocate in.
-    volatile char pad46[0x2c];
-    CAddr46 addr = packet->m_8;
-    unsigned char reason;
     char name[0x100];
     char gpci[0x100];
     char auth[0x100];
@@ -538,11 +548,9 @@ void Func0049CEA0(CPacket46 *packet)
     memset(auth, 0, sizeof(auth));
     memset(gpci, 0, sizeof(gpci));
 
-    int version;
-    // Orig zeroes the challenge slot ([esp+0x34]) and the
-    // authLen/gpciLen bytes before the reads.
-    unsigned char nameLen, modByte, authLen = 0, gpciLen = 0;
-    int challenge = 0;
+    // Orig zeroes the challenge slot and the
+    // authLen/gpciLen bytes before the reads (declared
+    // before the bs pair in round 9, see above).
     bsIn.ReadBits46((unsigned char *)&version, 0x20, 1);
     // Orig read order is version, modByte, nameLen: the byte
     // at esp+0x2b (read second) is compared against m_6b,
@@ -634,17 +642,29 @@ void Func0049CEA0(CPacket46 *packet)
             unsigned int out = 0;
             big.Method0049CD80(auth, 0x10, 0, 0);
             big.Method0049B4C0(0x3e9, &out);
-            if (out == 0) {
-                CStr46 s1 = big.Method0049B860(0x10);
-                if (s1.m_14 > 0x28) {
-                    reason = 1;
-                } else {
-                    CStr46 s2 = big.Method0049B860(0x10);
-                    reason = s2.m_14 > 1 ? 0 : 1;
-                }
-            } else {
+            // Round 9: strings as expression temporaries.
+            // Named s1/s2 locals (rounds 7-8) gave direct
+            // dtor calls and an sbb reason decision; orig
+            // destroys both at a shared join under EH
+            // cleanup flags in ebx (flags slot =1 after
+            // the first B860, =3 after the second, test
+            // bl,2 / and ebx,~2 / call ~CStr46 on the s2
+            // temp at esp+0x28c, test bl,1 / call ~CStr46
+            // on the s1 temp at esp+0x3c, EH state back
+            // to 1), with reason stored as a byte in each
+            // arm -- the shape of temporaries living to
+            // the end of one full expression, the second
+            // constructed only in the ternary's else arm.
+            // Also orig compares the second size against
+            // 0 (cmp [eax+0x14],ebx / jbe reason=1), not
+            // > 1 as transcribed.
+            if (out == 0)
+                reason = big.Method0049B860(0x10).m_14 > 0x28
+                    ? 1
+                    : (big.Method0049B860(0x10).m_14 > 0
+                           ? 0 : 1);
+            else
                 reason = 1;
-            }
         }
         if (reason != 0) {
             Helper00491FA0_46("Invalid client connecting from %s",
@@ -998,21 +1018,26 @@ static int ClampLen46(char *str, unsigned int max)
 int Func0049E480(unsigned int ipIn, unsigned short port,
                  char *dataIn, int lenIn, int sock)
 {
-    // Orig is data=EBX, ip=ESI, len=EDI, with EBP for the
-    // gamemode/pool values in the 'i' case and frame
-    // 0x24.  Rounds 5-7 copy orders (data,len and
-    // ip,data,len, plus round-7 function-scope 'i' locals)
-    // all gave obj 1994, frame 0x18, len=EBX / data=EDI
-    // swapped, no EBP at entry (ebx reused for gamemode
-    // in the 'i' arm, pool in ebp there only).  Round 8:
-    // copies declared data, ip, len -- the orig callee-
-    // saved assignment order ebx,esi,edi -- so len homes
-    // in EDI (kept across the 'i' arm in orig, forcing
-    // gamemode into EBP) instead of EBX.  (Parameter
-    // names only; mangling unchanged.)
-    char *data = dataIn;
-    unsigned int ip = ipIn;
-    int len = lenIn;
+    // Orig is data=EBX, ip=ESI, len=EDI, with EBP pushed
+    // at entry for the gamemode strlen walk in the 'i'
+    // case and frame 0x24 (push ebx/ebp/esi/edi, mov
+    // edi,len, cmp edi,4, mov ebx,data).  Rounds 5-8
+    // copy orders (data,len; ip,data,len; round-7
+    // function-scope 'i' locals; round-8 data,ip,len)
+    // were all inert: obj 1994 vs orig 1986, frame 0x18,
+    // len=EBX loaded before the ebp/esi/edi pushes,
+    // data=EDI, gamemode walk reusing EBX in the 'i'
+    // arm.  Round 9: register hints on the three copies
+    // in orig assignment order (data, ip, len ->
+    // ebx, esi, edi).  The allocator currently seats
+    // the first-tested copy (len) in EBX; a register
+    // hint is the remaining lever that speaks directly
+    // to callee-saved seating order without changing
+    // live ranges.  If data/ip/len seat as orig, the
+    // 'i' arm walk is forced into EBP as in orig.
+    register char *data = dataIn;
+    register unsigned int ip = ipIn;
+    register int len = lenIn;
     // Round 3: buf/ptr shared across the 'i'/'c'/'d'
     // cases (orig cross-jumps the c/d sendto+free tail
     // and the shared return-1 epilogue at the end; per-

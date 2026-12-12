@@ -1359,28 +1359,24 @@ __declspec(noinline) static void *Func004A974D(
 {
     (void)dummyEdx;
     char frameBuf[8];
-    // Round 6 flag-at-declaration and round 7 result-first
-    // both scheduled the edi/esi param loads ahead of
-    // mov ebx,ecx (same size, first diff +0xd; rest of the
-    // 452 B span identical).  Round 8: est copied to a
-    // named local as the first statement and that local
-    // used for both result and the catch call -- orig
-    // mov ebx,ecx is the establisher claiming its
-    // callee-saved register before the edi/esi param loads,
-    // which a direct result = est store does not force
-    // (result is memory, est only re-read at the call).
-    void *estSaved = est;
+    // Rounds 6-8 (flag-at-declaration, result-first
+    // assignment, estSaved copy) all scheduled the edi/esi
+    // param loads ahead of mov ebx,ecx (same size, first
+    // diff +0xd; rest of the 452 B span identical).  Orig
+    // mov ebx,ecx / mov edi,[ebp+0xc] / mov esi,[ebp+8] /
+    // mov [ebp-0x20],ebx: the establisher claims ebx before
+    // the param loads.  Round 9: result declared first and
+    // initialized from est at the declaration, so the
+    // ebx claim is tied to the first local's initializer
+    // instead of a later assignment statement.
+    void *result = est;
     int flag;
     void *saved80;
     void *saved7c;
     void *frameInfo;
     void *savedCatch;
     int excFlag;
-    void *result;
     CExcept36 *excTmp;
-    // Round 4: result/flag stores before savedCatch load
-    // (orig mov [ebp-0x20],ebx / and [ebp-0x48],0 first).
-    result = estSaved;
     flag = 0;
     savedCatch = *(void **)((char *)pCatch - 4);
     frameInfo = Helper004A165A(frameBuf, pExcept->m_18);
@@ -1390,7 +1386,7 @@ __declspec(noinline) static void *Func004A974D(
     Helper004A577D()->m_80 = (void *)a;
     __try {
         __try {
-            result = Helper004A16EF(pCatch, b, estSaved, c, d);
+            result = Helper004A16EF(pCatch, b, est, c, d);
         } __except ((excTmp = ((CExcPtrs36 *)_exception_info())->m_0)
                         ->m_0 == (int)0xe06d7363 &&
                     excTmp->m_10 == 3 &&

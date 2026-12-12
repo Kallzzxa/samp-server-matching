@@ -554,24 +554,24 @@ void CUnk00466080::Wrap()
             // Orig load order: mov ecx,[g_i] / mov edx,addr /
             // xor eax,eax, then test ecx / jz store, scan
             // falls through into the body, inc eax /
-            // cmp eax,ecx / jnz at the bottom.  R7 for-loop
-            // swapped n/j (n=eax, j=ecx, signed jle + jmp to
-            // the bottom test, 157 vs 158); R6 do-while had
-            // j declared first.  Batch 17 r8: declaration
-            // order n, addr, j matching the orig load order,
-            // guarded do-while with ++j != n exit.
-            int n = g_i004F6348;
-            int addr = (int)id.m_0;
+            // cmp eax,ecx / jnz at the bottom.  R8 named n
+            // still took eax (j=ecx, jmp+lea align, 157 vs
+            // 158): the named local is allocated first.
+            // Batch 17 r9: no named n -- j declared first
+            // (eax), the global itself read in the guard /
+            // loop exit / store so its cached copy takes
+            // ecx, addr in edx.
             int j = 0;
-            if (n) {
+            int addr = (int)id.m_0;
+            if (g_i004F6348) {
                 do {
                     if (g_arr004F6350[j] == addr) {
                         goto next;
                     }
-                } while (++j != n);
+                } while (++j != g_i004F6348);
             }
-            g_arr004F6350[n] = addr;
-            g_i004F6348 = n + 1;
+            g_arr004F6350[g_i004F6348] = addr;
+            g_i004F6348++;
             m_30d54++;
         }
     next: ;
@@ -663,29 +663,24 @@ CUnk00468230::CUnk00468230(char *name)
 // calls (first in DL, q in ECX): like Func00468D50 in
 // smallfuncs12, that needs the helper body visible in this
 // TU, int(char) signature, results cast to char.
-// Batch 17 r8: R7 non-static noinline copy still homed c
-// and d in stack slots, CSE'd the found-check helper(*sub)
-// against the named first, and rebuilt q from off
-// (181 vs 152) -- external linkage loses the IPA register
-// preservation.  A static MEMBER copy keeps the plain
-// cdecl stack-arg call (static free copy turned
-// register-arg, R4/R5) with the body visible for IPA
-// (ecx/edx survive, as in smallfuncs7's shaped dummy).
-// Scan condition written helper(c) != helper(*sub) with
-// no named first: LICM hoists helper(*sub) into DL once
-// per outer iteration (orig), and the found check then
-// re-calls helper(*sub) instead of CSE'ing against a
-// named local.  Inner access q[s - sub] recomputed (orig
-// edi = s - sub hoisted, [edi + ecx] with q in ecx; the
-// named off local rebuilt q via lea in R7).
-struct CToUpper19 {
-    static __declspec(noinline) char Call(char c)
-    {
-        if (c > 0x60 && c < 0x7b)
-            return (char)(c - 0x20);
-        return c;
-    }
-};
+// Batch 17 r8 static-member copy regressed to 210 (c/d
+// homed, no ecx/edx preservation): reverted to the R7
+// non-static noinline char(char) copy (181, first in DL
+// preserved).  Batch 17 r9 keeps the two R8 structural
+// ideas on that linkage: scan condition helper(c) !=
+// helper(*sub) with no named first (LICM hoists
+// helper(*sub) into DL once per outer iteration, orig;
+// the found check then re-calls helper(*sub) instead of
+// CSE'ing against a named local, orig 468cc9), and inner
+// access q[s - sub] recomputed (orig edi = s - sub
+// hoisted, [edi + ecx] with q in ecx; the R7 named off
+// local rebuilt q via lea).
+__declspec(noinline) char Helper00468C60_19(char c)
+{
+    if (c > 0x60 && c < 0x7b)
+        return (char)(c - 0x20);
+    return c;
+}
 
 char *Func00468C80(char *s, char *sub)
 {
@@ -693,24 +688,24 @@ char *Func00468C80(char *s, char *sub)
     if (!c)
         return 0;
     for (;;) {
-        while ((char)CToUpper19::Call(c) !=
-               (char)CToUpper19::Call(*sub)) {
+        while ((char)Helper00468C60_19(c) !=
+               (char)Helper00468C60_19(*sub)) {
             c = *++s;
             if (!c)
                 break;
         }
         if (!*s)
             return 0;
-        if ((char)CToUpper19::Call(*s) ==
-            (char)CToUpper19::Call(*sub)) {
+        if ((char)Helper00468C60_19(*s) ==
+            (char)Helper00468C60_19(*sub)) {
             char *q = sub;
             for (;;) {
                 char d = q[1];
                 q++;
                 if (!d)
                     return s;
-                if ((char)CToUpper19::Call(q[s - sub]) !=
-                    (char)CToUpper19::Call(d))
+                if ((char)Helper00468C60_19(q[s - sub]) !=
+                    (char)Helper00468C60_19(d))
                     break;
             }
         }
@@ -977,38 +972,45 @@ struct CObj004910C0 {
 
 // Orig has the full EH frame: ebp frame, sub esp,0xc,
 // ebx/esi/edi pushed, esp save slot [ebp-0x10], alloc temp
-// [ebp-0x14], result temp [ebp-0x18], EH state byte 0 -> 1
-// before the null test, single shared tail.  R7
-// optimize("y",off) on the plain new-expression gave the
-// ebp frame but no callee-saved pushes, no esp slot, a
-// state dword store and a duplicated null tail (110 vs
-// 114); R6 /Ob1 was esp-relative (115).  Batch 17 r8: this
-// is the Dinkumware _Buynode shape -- allocate, then
-// construct inside _TRY_BEGIN/_CATCH_ALL (deallocate +
-// reraise), which is what forces the ebp frame, saved
-// regs, esp slot and the state-1 transition during the
-// ctor call.  Written manually: operator new + placement
-// construct + catch(...) { operator delete; throw; }.
-extern void *__cdecl operator new(unsigned int size);
-inline void *operator new(unsigned int, void *p)
-{
-    return p;
-}
-
+// [ebp-0x14], result temp [ebp-0x18], EH state 0 stored
+// between the two temp stores, state byte 1 before the
+// null test, single shared tail -- the compiler
+// new-expression cleanup shape, handler outlined as a
+// funclet.  R8 explicit try/catch gave the pushes/esp
+// slot but no result temp, no state-1, and the catch
+// handler inline in the COMDAT (129 vs 114): reverted to
+// the plain new-expression.  Batch 17 r9 combines the
+// two earlier partial levers never tried together:
+// optimize("y",off) (R7: ebp frame, 110) + a volatile
+// result local q (R4 volatile p alone; the homed q is
+// orig's [ebp-0x18] result temp, forcing the second temp
+// store and the shared tail).
+#pragma optimize("y", off)
 CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
-    CObj004910C0 *p = (CObj004910C0 *)operator new(0x30);
-    try {
-        if (p)
-            new (p) CObj004910C0(a, b, c, d, e);
-    } catch (...) {
-        operator delete(p);
-        throw;
-    }
-    return p;
+    CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
+    CObj004910C0 *volatile q = p;
+    return q;
 }
+#pragma optimize("y", on)
 
 // 0x0049ae60 (string erase iterator range)
+// Batch 17 r9: orig is basic_string::erase(iterator,
+// iterator) returning an iterator BY VALUE -- hidden
+// return ptr at [esp+0x10], first/last iterator values at
+// [esp+0x14]/[esp+0x18], ret 0xc.  The R6-R8 char**
+// out-param model (89 vs 95) preloaded out into eax
+// before the jb and merged the tails (mov ecx,[ebx] /
+// add ecx,esi).  A real UDT return duplicates both tails
+// (mov eax,[ebx] or mov eax,ebx / lea ecx,[eax+esi] /
+// mov eax,[esp+0x10] / pops / mov [eax],ecx, orig).
+// COORDINATOR: mangling becomes
+// ?Wrap@CUnk0049AE60@@QAE?AUCIter0049AE60@@U2@0@Z
+struct CIter0049AE60 {
+    char *m_0;
+    CIter0049AE60(char *p) : m_0(p) {}
+};
+
 struct CUnk0049AE60 {
     int m_0;
     char *m_4;
@@ -1020,42 +1022,15 @@ struct CUnk0049AE60 {
         return m_18 < 16 ? (char *)&m_4 : m_4;
     }
     void Method00469A00(int off, int count);
-    char **Wrap(char **out, char *first, char *last);
+    CIter0049AE60 Wrap(CIter0049AE60 first, CIter0049AE60 last);
 };
 
-char **CUnk0049AE60::Wrap(char **out, char *first, char *last)
+CIter0049AE60 CUnk0049AE60::Wrap(CIter0049AE60 first,
+                                 CIter0049AE60 last)
 {
-    // Orig keeps ebx = &m_4 across the call and duplicates
-    // both return tails (lea ecx,[eax+esi], out loaded per
-    // tail after the lea, pops, store, ret 0xc).  R6 MyPtr()
-    // at the return merged to one tail with mov ebx,eax
-    // before the jb (80 vs 95): explicit if/else tails
-    // written against the member directly (no reference
-    // alias, no MyPtr) so the m_4 load vs lea ebx arms
-    // stay separate return sequences.
-    char *p;
-    if (m_18 >= 16)
-        p = m_4;
-    else
-        p = (char *)&m_4;
-    int off = first == 0 ? 0 : first - p;
-    Method00469A00(off, last == 0 ? 0 : last - first);
-    // Batch 17 r8: R7 direct *out = ptr + off arms (89 vs
-    // 95) preloaded out into eax before the jb and used
-    // mov ecx,[ebx] / add ecx,esi + lea edx,[esi+edi+4].
-    // Orig per tail: mov eax,[ebx] (or mov eax,ebx) /
-    // lea ecx,[eax+esi] / mov eax,[esp+0x10] / pops /
-    // mov [eax],ecx.  Splitting each arm into a named q
-    // computed before the *out store is meant to keep the
-    // ptr in eax for the lea and delay the out load.
-    if (m_18 >= 16) {
-        char *q = m_4 + off;
-        *out = q;
-        return out;
-    }
-    char *q = (char *)&m_4 + off;
-    *out = q;
-    return out;
+    int off = first.m_0 == 0 ? 0 : first.m_0 - MyPtr();
+    Method00469A00(off, last.m_0 == 0 ? 0 : last.m_0 - first.m_0);
+    return CIter0049AE60(MyPtr() + off);
 }
 
 // 0x00482ec0 (remove list entries by id)
@@ -1169,42 +1144,34 @@ struct CUnk0049B000 : CExcBase19 {
     CUnk0049B000(const CUnk0049B000 &other);
 };
 
-struct CUnk0049B060 {
-    void *m_vptr;
-    char _pad[0x28 - 4];
+// CUnk0049B000 is exactly 0x28 bytes (vptr + 2 ints +
+// string), so m_28/m_2c sit right after it as derived
+// members.
+struct CUnk0049B060 : CUnk0049B000 {
     int m_28;
     int m_2c;
     CUnk0049B060(int a, int b);
-};
-
-struct CCall0049B060 {
-    void Base(const CStrExc19 &s);
 };
 
 extern char g_sz004C0224[];
 extern char g_sz004BB9B4[];
 
 // 0x0049b060 (derived exception ctor)
-// Orig: temp string freed right after the base-ctor call,
-// then m_2c/m_28 stores, vptr store last, no extra EH state
-// transitions -- written manually instead of derived-init.
+// Orig: temp string freed right after the base-ctor call
+// (49b000), then m_2c/m_28 stores, vptr store last, no EH
+// state -1 store.  R8 unnamed-temporary manual base call
+// still emitted the 8-byte state -1 store before the temp
+// free (152 vs 144; funclet 4b1ca0 recovered, 4b1d25
+// still uncredited).  Batch 17 r9: real derived ctor --
+// base-init with the temporary string + member inits.
+// The base-initializer temporary's cleanup is the orig
+// shape (state 0 armed for the base call, temp freed
+// inline after it, no scope-exit state store), and the
+// second cleanup funclet (4b1d25, base subobject) only
+// exists in the derived form.
 CUnk0049B060::CUnk0049B060(int a, int b)
+    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)), m_28(a), m_2c(b)
 {
-    // Orig: temp freed right after the base call, then
-    // m_2c/m_28 stores, vptr last, no EH state -1 store.
-    // R7 placement-temp overshot (101 vs 144, lost funclets
-    // 4b1ca0/4b1d25): reverted to the R6 form (152 vs 144,
-    // funclets credited, only diff the 8-byte state -1
-    // store at the named temp's scope exit).  Batch 17 r8
-    // smaller lever: pass the string as an unnamed
-    // temporary argument -- its lifetime ends at the end of
-    // the full expression (free right after the base call,
-    // as orig) without a named automatic object's scope-
-    // exit EH state transition.
-    ((CCall0049B060 *)this)->Base(CStrExc19(g_sz004C0224, 0xe));
-    m_2c = b;
-    m_28 = a;
-    m_vptr = (void *)0x004c021c;
 }
 
 // 0x0046a0c0 (throw derived exception; orig calls base ctor

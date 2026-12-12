@@ -544,13 +544,15 @@ void CUnk00465F00::Wrap(int id)
 struct CElem00465EA0 {
     char _pad[0x155];
     unsigned char m_flag[1];
-    bool GetFlag(unsigned short id)
+    bool GetFlag(int id)
     {
-        // R8: reversed subscript (orig e in ECX as base,
-        // eax=movzx id as index, dl=[eax+ecx+0x155], call
-        // with no mov; R7 m_flag[id] landed e in EAX with
-        // ecx=movzx id + mov ecx,eax, obj 95 vs orig 93).
-        return id < 1000 && id[m_flag];
+        // R9: int id param + plain subscript (orig e in
+        // ECX as base, cmp si,0x3e8, eax=movzx id, dl=
+        // [eax+ecx+0x155], call with no mov; R8 reversed
+        // subscript with ushort id was inert, e in EAX
+        // with ecx=movzx id + mov ecx,eax, obj 95 vs 93).
+        return (unsigned short)id < 1000 &&
+               m_flag[(unsigned short)id];
     }
     void Helper(int id);
 };
@@ -605,7 +607,8 @@ void CUnk00465EA0::Wrap(int id)
                 // ECX, cmp si,0x3e8, movzx eax,si, dl=flag,
                 // call with no mov; R6 open-coded checks
                 // landed e in EAX + mov ecx,eax, obj 95 vs 93).
-                if (!e->GetFlag((unsigned short)id)) {
+                bool flag = e->GetFlag(id);
+                if (!flag) {
                     continue;
                 }
                 e->Helper(id);
@@ -749,14 +752,8 @@ struct CUnk00483690 {
 #pragma pack(pop)
 
 struct CPool00483690 {
-    // R8: natural array members (orig movzx edi,ax /
-    // push ebx / ebx=m1[id] / test / pop ebx, cmp ax
-    // repeated, movzx eax,ax, edi=m2[id]; R7 char*
-    // arithmetic Gets CSE'd the bound check and movzx
-    // with p1 in EDI, obj 98 vs orig 109).
     char _pad[0x2014];
     void *m1[2000];
-    void *m2[2000];
     void *Get1(unsigned short id)
     {
         if (id < 2000) {
@@ -764,6 +761,14 @@ struct CPool00483690 {
         }
         return 0;
     }
+};
+// R9: second array on a distinct pool type (orig cmp
+// ax,0x7d0 repeated, movzx edi,ax then movzx eax,ax,
+// p1 in EBX push/pop, p2 in EDI; R8 same-type Get1/Get2
+// CSE'd the bound check and movzx, obj 98 vs orig 109).
+struct CPool2_00483690 {
+    char _pad[0x3f54];
+    void *m2[2000];
     void *Get2(unsigned short id)
     {
         if (id < 2000) {
@@ -799,15 +804,18 @@ int CUnk00483690::Wrap(void *src)
     // repeated, movzx eax,ax again, p2 in EDI; R6 volatile
     // p1/id forced stack slots and a duplicated bound
     // check, obj 138 vs orig 109; R5 named p1/p2 was 98).
-    if (!((CPool00483690 *)pool)->Get1(id)) {
-        return 0;
+    // R9: named p1/p2 in a single && (p1 live across the
+    // Get2 check, orig push ebx/pop ebx around its test;
+    // R8 separate early returns materialized neither,
+    // obj 98 vs orig 109).
+    void *p1 = ((CPool00483690 *)pool)->Get1(id);
+    void *p2 = ((CPool2_00483690 *)pool)->Get2(id);
+    if (p1 && p2) {
+        memcpy(m_buf, src, 0x43);
+        m_2f91 = 1;
+        return 1;
     }
-    if (!((CPool00483690 *)pool)->Get2(id)) {
-        return 0;
-    }
-    memcpy(m_buf, src, 0x43);
-    m_2f91 = 1;
-    return 1;
+    return 0;
 }
 
 // 0x00463f80
@@ -862,20 +870,16 @@ void __stdcall Func00463F80(int id)
             // loads (orig e in EAX, ecx=movzx id, dl=flag,
             // mov ecx,eax; R5 inline-Get && form landed e
             // in ECX, obj 95 vs orig 97).
-            if ((unsigned short)i < 1000 &&
-                pool->m_pp[(unsigned short)i]) {
-                CElem00463F80 *e =
-                    (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
-                // R8: id-first flag address (orig e in EAX,
-                // ecx=movzx id, dl=[ecx+eax+0x14dd],
-                // mov ecx,eax; R7 e-first landed e in ECX
-                // with edx=movzx id and no mov, obj 95
-                // vs orig 97).
-                if (e && (unsigned short)id < 1024 &&
-                    *(unsigned char *)((unsigned short)id +
-                                       (char *)e + 0x14dd)) {
-                    e->Helper(id);
-                }
+            // R9: e from the inline pool Get (bound + m_pp
+            // check inside) and flag via the GetFlag method
+            // (orig e in EAX, cmp bx,0x400, ecx=movzx id,
+            // dl=[ecx+eax+0x14dd], mov ecx,eax; R8 manual
+            // loads + id-first address landed e in ECX with
+            // edx=movzx id and no mov, obj 95 vs orig 97).
+            CElem00463F80 *e =
+                ((CPool00463F80 *)pool)->Get((unsigned short)i);
+            if (e && e->GetFlag((unsigned short)id)) {
+                e->Helper(id);
             }
         } while (++i != 1000);
     }
@@ -1322,27 +1326,19 @@ extern void __stdcall Helper00463FF0(unsigned short id);
 
 #pragma pack(push, 1)
 struct CElem004640F0 {
-    // R8: natural 0x21-byte element (orig lea
-    // edi,[eax+0x7d] / imul edi,0x21 / mov [edi+ecx],dx
-    // word store, then int stores at [eax+0x1008..];
-    // R7 flat (char*)this+id*0x21 element with fields
-    // at 0x1008 folded the word store to [eax+0x101d],
-    // obj 130 vs orig 133).
-    char _pad[8];
+    // R9: revert R8 natural element (obj 123) to the
+    // 464180 flat form (fields at 0x1008, word at 0x101d
+    // of a (char*)this+id*0x21 base; R7 flat was 130 vs
+    // orig 133) with the word store addressed explicitly
+    // as (id+0x7d)*0x21 below (orig lea edi,[eax+0x7d] /
+    // imul edi,0x21 / mov [edi+ecx],dx, then int stores
+    // through eax=this+id*0x21 at +0x1008/+0x100c/+0x1010).
+    char _pad[0x1008];
     int m_8;
     int m_c;
     int m_10;
-    char _pad2[0x1d - 0x14];
+    char _pad2[0x101d - 0x1010 - 4];
     unsigned short m_word;
-    char _pad3[2];
-    __forceinline void Set(unsigned short w, int x, int y,
-                           int z)
-    {
-        m_word = w;
-        m_8 = x;
-        m_c = y;
-        m_10 = z;
-    }
 };
 #pragma pack(pop)
 
@@ -1382,13 +1378,13 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
     if (Get(id) && pool && a2 < 1000) {
         void *pe = pool->m_pp[a2];
         if (pe) {
-        CElem004640F0 *e = &m_elem[id];
-        // R7: inline Set method (orig lea edi,[eax+0x7d] /
-        // imul edi,0x21 / mov [edi+ecx],dx word store first,
-        // then three int stores through EDX with pool in
-        // EDI and ebx=movzx a2; R6 explicit (id+0x7d)*0x21
-        // store put pool in EBX and a2 in DI, obj 136 vs 133).
-        e->Set(a2, a3, a4, a5);
+        CElem004640F0 *e =
+            (CElem004640F0 *)((char *)this + id * 0x21);
+        *(unsigned short *)((char *)this + (id + 0x7d) * 0x21) =
+            a2;
+        e->m_8 = a3;
+        e->m_c = a4;
+        e->m_10 = a5;
         Helper00463FF0(id);
         return 1;
         }
@@ -1873,8 +1869,8 @@ extern void Helper00495CC0(void *net, int v, const char *str);
 
 int Func00471C40(void *amx, int *params)
 {
-    char *str;
     int len;
+    char *str;
     // Orig prolog: push ecx (len slot), edx=amx, ebx=params,
     // ecx=params[2], lea eax,[ebp+0xc].  The amx copy made
     // params load into EAX and copy to EBX, and len reused
@@ -1896,8 +1892,14 @@ int Func00471C40(void *amx, int *params)
     // ebx=params, ecx=params[2], lea eax,[ebp+0xc];
     // R7 a/v/p copies loaded params into EAX first and
     // reused the amx slot for len, obj 129 vs orig 130).
-    int *p;
-    Helper00403100(amx, (p = params)[2], (int *)&params);
+    // R9: len declared first, amx/params copies before
+    // the call (orig push ecx len slot, edx=amx,
+    // ebx=params, ecx=params[2], lea eax,[ebp+0xc],
+    // pushes eax/ecx/edx; R8 p-in-arg loaded params into
+    // EAX first with edx=params[2], obj 132 vs orig 130).
+    void *a = amx;
+    int *p = params;
+    Helper00403100(a, p[2], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
         Helper00403350(str, (int)params, 0, len + 1);
@@ -1932,8 +1934,13 @@ int Func004774C0(void *amx, int *params)
     // direct (orig edx=amx, ebx=params, ecx=params[1],
     // lea eax,[ebp+0xc]; R7 a/v/p copies loaded params
     // into EAX first, obj 137 vs orig 135).
-    int *p;
-    Helper00403100(amx, (p = params)[1], (int *)&params);
+    // R9: amx/params copies before the call, len first
+    // (orig push ecx len slot, edx=amx, ebx=params,
+    // ecx=params[1], lea eax,[ebp+0xc]; R8 p-in-arg
+    // loaded params into EAX first, obj 137 vs orig 135).
+    void *a = amx;
+    int *p = params;
+    Helper00403100(a, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
         Helper00403350(str, (int)params, 0, len + 1);

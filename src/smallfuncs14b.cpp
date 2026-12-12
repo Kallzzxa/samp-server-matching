@@ -15,81 +15,11 @@ extern void *Helper00407E50(void *p);
 static void Helper0040D1E0(void *p); // EAX = p
 static void *Helper0040FC60(void *a, void *p); // EAX = a, ESI = p
 
-// 0x0040d250
-struct CUnk0040D250 {
-    char _pad[0x10];
-    void *m_10;
-    int m_14;
-    char _pad2[0x20 - 0x18];
-    int m_20;
-    void *m_24;
-};
-
-int Func0040D250(CUnk0040D250 *p)
-{
-    Helper0040D1E0(p);
-    register void *x = p->m_24;
-    register void *y = p->m_10;
-    Helper00408130(y, x);
-    p->m_14 = 0;
-    p->m_24 = 0;
-    p->m_20 = 0;
-    return 0;
-}
-
-// 0x0040fce0
-void Func0040FCE0(void *a, void *p)
-{
-    if (p) {
-        register void *aa = a;
-        Helper0040FC60(aa, p);
-        Helper00408130(aa, p);
-    }
-}
-
-// 0x0046d320 (printf narrow string field)
-void Func0046D320(register char **out, int *rem,
-                  register const char *s, int width)
-{
-    int n = 0;
-    register char *p = *out;
-    if (!s) {
-        return;
-    }
-    if (width >= 0) {
-        for (; n < width; n++) {
-            if (!s[n]) {
-                break;
-            }
-        }
-    } else {
-        while (s[n++]) {
-        }
-        n--;
-    }
-    int *r = rem;
-    if (n > *r) {
-        n = *r;
-    }
-    *r -= n;
-    int pad = width - n;
-    if (n != 0) {
-        int i = n;
-        do {
-            *p++ = *s++;
-        } while (--i != 0);
-    }
-    while (pad > 0) {
-        if (*r == 0) {
-            break;
-        }
-        (*r)--;
-        pad--;
-        *p++ = ' ';
-    }
-    *out = p;
-}
-
+// R9: dummy definitions moved BEFORE the callers (were at TU
+// end): with only declarations visible at the call sites VC7.1
+// used a stack convention and dropped orig mov eax,esi (40d250)
+// / mov eax,edi (40fce0); seeing the bodies first should let it
+// pick the register-argument convention. /Ob1 split was inert.
 // Declaration-only static callees need bodies for modern MSVC
 // (C2129); noinline dummy bodies are not units and never inlined
 // into callers. Replicated verbatim from smallfuncs14.cpp.
@@ -148,3 +78,84 @@ static __declspec(noinline) void Helper0040E580(void *field)
     if (field)
         Helper00407E50(((void **)field)[1]);
 }
+
+// 0x0040d250
+struct CUnk0040D250 {
+    char _pad[0x10];
+    void *m_10;
+    int m_14;
+    char _pad2[0x20 - 0x18];
+    int m_20;
+    void *m_24;
+};
+
+int Func0040D250(CUnk0040D250 *p)
+{
+    Helper0040D1E0(p);
+    register void *x = p->m_24;
+    register void *y = p->m_10;
+    Helper00408130(y, x);
+    p->m_14 = 0;
+    p->m_24 = 0;
+    p->m_20 = 0;
+    return 0;
+}
+
+// 0x0040fce0
+void Func0040FCE0(void *a, void *p)
+{
+    if (p) {
+        register void *aa = a;
+        Helper0040FC60(aa, p);
+        Helper00408130(aa, p);
+    }
+}
+
+// 0x0046d320 (printf narrow string field)
+// R9: top-level volatile s (mangling RBD, coordinator row
+// update) + register alias ss (orig s=EDI,width reloaded in
+// ECX,rem=ESI,copy counter EBP pushed in-loop; obj s=EBP,
+// width cached in EDI). Register out kept (orig out=EBX).
+void Func0046D320(register char **out, int *rem,
+                  const char *volatile s, int width)
+{
+    register const char *ss = s;
+    int n = 0;
+    register char *p = *out;
+    if (!ss) {
+        return;
+    }
+    if (width >= 0) {
+        for (; n < width; n++) {
+            if (!ss[n]) {
+                break;
+            }
+        }
+    } else {
+        while (ss[n++]) {
+        }
+        n--;
+    }
+    int *r = rem;
+    if (n > *r) {
+        n = *r;
+    }
+    *r -= n;
+    int pad = width - n;
+    if (n != 0) {
+        int i = n;
+        do {
+            *p++ = *ss++;
+        } while (--i != 0);
+    }
+    while (pad > 0) {
+        if (*r == 0) {
+            break;
+        }
+        (*r)--;
+        pad--;
+        *p++ = ' ';
+    }
+    *out = p;
+}
+

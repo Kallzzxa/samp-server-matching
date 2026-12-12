@@ -208,7 +208,11 @@ struct CStr22 {
     };
     unsigned int m_size;
     unsigned int m_cap;
-    __forceinline CStr22() {
+    // Round 9: throw() string ctor (orig 481450 sinks the
+    // this-spill after the first string's cap/size stores and
+    // the state-0 store after the second string's cap/size;
+    // obj R8 stored spill/state-0 up front, same size).
+    __forceinline CStr22() throw() {
         m_cap = 15;
         m_size = 0;
         m_buf[0] = 0;
@@ -327,11 +331,14 @@ struct CUnk00481510 {
     int m_c;
     CStr22 m_10;
     CStr22 m_2c;
-    ~CUnk00481510();
+    // Round 9: throw() dtor (orig keeps EH state 1 through
+    // both inline string destructions with no state 0/-1
+    // stores; obj R8 tracked them, +12).
+    ~CUnk00481510() throw();
 };
 #pragma pack(pop)
 
-CUnk00481510::~CUnk00481510()
+CUnk00481510::~CUnk00481510() throw()
 {
     CSub00481510 *sub = (CSub00481510 *)m_0;
     if (sub) {
@@ -845,10 +852,10 @@ struct CUnk004844B0 {
 
 void CUnk004844B0::Wrap(float a, float b, float c, float d)
 {
-    // Round 8: first magnitude temp declared at its point of
-    // use (orig temp reuses the b param slot: push 1/0x10,
-    // mov ecx,esi, mov [esp+0x14],eax, lea eax,[esp+0x14];
-    // the R7 early-declared x took the a slot and stored
+    // Round 9: first magnitude stored through the b param
+    // slot itself (orig push 1/0x10, mov ecx,esi,
+    // mov [esp+0x14],eax = b slot, lea eax,[esp+0x14];
+    // the R8 point-of-use local took the a slot and stored
     // ahead of push 0x10). Writes 2/3 keep the helper.
     if (a < 0.0) {
         Write1();
@@ -870,8 +877,8 @@ void CUnk004844B0::Wrap(float a, float b, float c, float d)
     } else {
         Write0();
     }
-    int x = (int)(fabs(b) * 65535.0);
-    Write((char *)&x, 16, 1);
+    *(int *)&b = (int)(fabs(b) * 65535.0);
+    Write((char *)&b, 16, 1);
     Write16((int)(fabs(c) * 65535.0));
     Write16((int)(fabs(d) * 65535.0));
 }
@@ -928,13 +935,20 @@ void CUnk00487730::Wrap()
                 Method00486270(i);
             }
         }
-        // Round 8: whole-vec struct copies (orig loads
-        // 2ffb->ECX, 2ff3->EDX, 2ff7->EAX, stores 8c/2d05,
-        // push 0/mov ecx,esi, then 84/88/2cfd/2d01; named
-        // locals in R6/R7 loaded 2ff3 first and stored the
-        // y pair first, same size, diff at +0x4b).
-        m_84 = m_2ff3;
-        m_2cfd = m_2ff3;
+        // Round 9: named locals declared z/x/y, z pair stored
+        // first (orig loads 2ffb->ECX, 2ff3->EDX, 2ff7->EAX,
+        // stores 8c/2d05, push 0/mov ecx,esi, then
+        // 84/88/2cfd/2d01; R8 struct copies went through lea
+        // pointers sequentially, -2).
+        int z = m_2ff3.m_8;
+        int x = m_2ff3.m_0;
+        int y = m_2ff3.m_4;
+        m_84.m_8 = z;
+        m_2cfd.m_8 = z;
+        m_84.m_0 = x;
+        m_84.m_4 = y;
+        m_2cfd.m_0 = x;
+        m_2cfd.m_4 = y;
         m_3022 = 0;
         m_2cf9 = 1;
         Method00484290(0);
@@ -997,7 +1011,11 @@ struct CUnk00483AA0 {
 
 void CUnk00483AA0::Wrap(int id, unsigned char flag)
 {
-    CPool00483AA0 *pool = g_pNet00483AA0->m_c;
+    // Round 9: pool/subA as references (orig mov ecx,ebp /
+    // mov ecx,ebx sit between the arg pushes at both notify
+    // sites; pointer locals in R8 scheduled mov ecx after
+    // both pushes, same size).
+    CPool00483AA0 &pool = *g_pNet00483AA0->m_c;
     if (m_30b5) {
         return;
     }
@@ -1008,7 +1026,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     if (m_2cc9 > 0x2bc) {
         return;
     }
-    CVeh00483AA0 *obj = (CVeh00483AA0 *)pool->Get(uid);
+    CVeh00483AA0 *obj = (CVeh00483AA0 *)pool.Get(uid);
     if (flag) {
         float thr = g_f004EBCFC * g_f004EBCFC;
         if (!(obj->Method004899A0(m_2cfd, m_2d01) <= thr)) {
@@ -1023,7 +1041,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // Get site and added reloads, 234 vs 224.  R6 locals
     // still had the pid local, which scheduled mov ecx
     // after both pushes).
-    pool->Method00467860(id, m_2d53);
+    pool.Method00467860(id, m_2d53);
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -1035,7 +1053,8 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         subB->Method0046C0A0(uid, m_2d53);
     }
     if (subA) {
-        subA->Method0046ECA0(uid, m_2d53);
+        CSub00483AA0A &a = *subA;
+        a.Method0046ECA0(uid, m_2d53);
     }
 }
 
@@ -1164,11 +1183,10 @@ struct CUnk00493520 {
 
 int CUnk00493520::Wrap(char *name)
 {
-    // Round 8: null path first, named path as fallthrough
-    // after it (orig jne to the named block at the end,
-    // shared return-0 right after the Method00493460 test,
-    // named load-fail is a long je back to it, +4 over the
-    // R7 named-first form at 201 vs 205).
+    // Round 9: shared goto fail inside the null block (orig
+    // return-0 block sits right after the Method00493460
+    // test, both load-fails je to it, named one long; R8
+    // plain returns merged return-0 at the end, 201 vs 205).
     int n = 0;
     char buf[64];
     if (!name) {
@@ -1177,12 +1195,12 @@ int CUnk00493520::Wrap(char *name)
         }
         name = Method00493460();
         if (!name) {
-            return 0;
+            goto fail;
         }
         Helper004A220D(name, g_sz004BFA60, buf, &n);
         Helper0049F710(g_buf0051C080, g_sz004BFA4C, buf);
         if (!Helper00469110(g_buf0051C080)) {
-            return 0;
+            goto fail;
         }
         if (!m_30) {
             m_30 = n;
@@ -1190,10 +1208,12 @@ int CUnk00493520::Wrap(char *name)
         m_30--;
         m_34 = 1;
         return 1;
+    fail:
+        return 0;
     }
     Helper0049F710(g_buf0051C080, g_sz004BFA4C, name);
     if (!Helper00469110(g_buf0051C080)) {
-        return 0;
+        goto fail;
     }
     m_30 = 0;
     return 1;
@@ -1454,6 +1474,11 @@ CPair00482A60 CUnk00482A60::Wrap(int *key)
         node = left ? node->m_left : node->m_right;
     }
     CIter00482A60 p(parent);
+    // Round 9: explicit &p local (orig lea ecx,&p hoisted
+    // above the jne, shared as first-insert sret and the
+    // decrement this; obj R8 duplicated the lea in both
+    // branches, +4).
+    CIter00482A60 *pp = &p;
     if (left) {
         if (parent == m_head->m_left) {
             // Round 8: direct temp return at BOTH inserts
@@ -1465,7 +1490,7 @@ CPair00482A60 CUnk00482A60::Wrap(int *key)
             // left slot for the first sret, 189 vs 185).
             return CPair00482A60(Method004828B0(1, parent, key), 1);
         }
-        p.Method00482670();
+        pp->Method00482670();
     }
     if (p.m_0->m_key < (unsigned int)*key) {
         // Round 7: direct temp return at the second insert
@@ -1618,8 +1643,11 @@ struct CMap00483490 {
         // m_head->m_left into ECX before the pushes and leas
         // the sret slot into EAX; field-form args in R1-R5
         // put left in EAX and the sret lea in ECX).
+        // Round 9: begin declared before end (orig loads
+        // begin into ECX, push end/push ecx; R8 end-first
+        // put begin in EDX).
+        CNode00482A60 *begin = m_head->m_left;
         CNode00482A60 *end = m_head;
-        CNode00482A60 *begin = end->m_left;
         Method00482E00(begin, end);
         Helper004A1368(m_head);
         m_head = 0;
@@ -1641,19 +1669,22 @@ struct CIterInc00483490 {
 
 CUnk00483490::~CUnk00483490()
 {
-    // Round 8: ctor-initialized iterator, increment in the
-    // for-update (orig keeps it.m_0 in EDI across the calls,
-    // reloads edi from the it slot after each ++ for
-    // cmp edi,[esi+4]; the R7 default-ctor + assignment +
-    // while form reloaded the slot every iteration and the
-    // EraseInline loop gained alignment padding, 243 vs 231).
-    for (CIterInc00483490 it(m_map.m_head->m_left);
-         it.m_0 != m_map.m_head; it.Method00482610()) {
-        Method00482540(it.m_0->m_value);
-        if (it.m_0->m_value) {
-            Helper004A1368((void *)it.m_0->m_value);
-            it.m_0->m_value = 0;
+    // Round 9: plain node pointer, increment through a
+    // temporary iterator at the body end (orig keeps the
+    // node in EDI across the calls, lea ecx,[esp+0x10] for
+    // the ++ call, reloads edi from that slot; R8 iterator
+    // object reloaded its slot every use and the erase loop
+    // gained alignment padding, 243 vs 231).
+    for (CNode00482A60 *it = m_map.m_head->m_left;
+         it != m_map.m_head;) {
+        Method00482540(it->m_value);
+        if (it->m_value) {
+            Helper004A1368((void *)it->m_value);
+            it->m_value = 0;
         }
+        CIterInc00483490 tmp(it);
+        tmp.Method00482610();
+        it = tmp.m_0;
     }
     m_map.ClearInline();
 }
@@ -1682,8 +1713,12 @@ struct CUnk00490520 {
 
 CNode00490520 *CUnk00490520::Wrap(CKey00490520 *key)
 {
+    // Round 9: node declared before result (orig node=EBP
+    // pushed first, result in the stack slot, kcap reload
+    // into ESI with EDX=0x10; R8 result-first colored
+    // node=EBX, size copy in EBP, 177 vs 180).
+    CNode00490520 *node = m_head->m_parent;
     CNode00490520 *result = m_head;
-    CNode00490520 *node = result->m_parent;
     if (!node->m_isnil) {
         // Round 6: manual compare (R4 shape, 171) with the key
         // cap/buf in volatile locals so they home to stack
@@ -1697,8 +1732,8 @@ CNode00490520 *CUnk00490520::Wrap(CKey00490520 *key)
         volatile const char *kbuf = key->m_str.m_buf;
         do {
             const char *kptr =
-                kcap < 0x10 ? (const char *)kbuf
-                            : *(char *const *)kbuf;
+                kcap >= 0x10 ? *(char *const *)kbuf
+                             : (const char *)kbuf;
             // Round 7: faithful compare(0,size,key) shape --
             // orig keeps the dead min(size,size) clamp
             // (mov ecx,ebx / cmp ecx,ebx / jnc) before the
@@ -1746,13 +1781,11 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b, int c, int d,
                                   int e, unsigned short f,
                                   unsigned short g, unsigned char h)
 {
-    // Round 5: R4 elem pointer made it much worse (224 vs 208:
-    // this spilled to a stack slot); revert to m_elem[id]
-    // indexing with id declared before the str copy, steering
-    // id->ESI / str->EDI as in orig (R3 indexing had id->EBP,
-    // s->ESI, 206 vs 208).
+    // Round 9: no str local, s loaded from its param slot
+    // after the scan (orig this=EBX, id=ESI, s=EDI loaded
+    // at +0x38; R8 str local + early elem spilled this to
+    // a stack slot, 224 vs 208).
     unsigned short id = 0;
-    char *str = s;
     do {
         if (!m_8400[id]) {
             break;
@@ -1762,17 +1795,17 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b, int c, int d,
     if (id == 1024) {
         return 0xffff;
     }
-    // Round 8: elem pointer taken before the calloc and the
-    // result stored through it, no widened idx local (orig
-    // movzx ebp,si after the calloc, ecx = ebp*0x21+this
-    // computed once, mov [ecx],eax, ebp kept for the
-    // m_8400 store; R7 indexing store + late elem computed
-    // the element address twice, 219 vs 208).  m_19 = -1
-    // written last (orig stores it between the f/g loads
-    // and their stores).
+    // Round 9: calloc result in a buf local, elem taken
+    // after the calloc (orig movzx ebp,si after the calloc,
+    // ecx = ebp*0x21+this computed once, mov [ecx],eax, ebp
+    // kept for the m_8400 store; R7 indexing store computed
+    // the element address twice, R8 early elem spilled
+    // this).  m_19 = -1 written last (orig stores it between
+    // the f/g loads and their stores).
+    char *buf = (char *)Helper004A1F7C(1, strlen(s) + 1);
     CElem00487E90 *elem = &m_elem[id];
-    elem->m_0 = (char *)Helper004A1F7C(1, strlen(str) + 1);
-    strcpy(elem->m_0, str);
+    elem->m_0 = buf;
+    strcpy(elem->m_0, s);
     elem->m_4 = a;
     elem->m_8 = b;
     elem->m_c = c;
@@ -2019,11 +2052,6 @@ CUnk00492E90::CUnk00492E90(char *s, int a, int c, unsigned char d,
                            int e, int f)
 {
     CUnk00492E90 *self = this;
-    // Round 8: s used directly, no str local (orig s in EDI
-    // pushed after the clear loop, strcpy dest-src in ESI
-    // via lea esi,[edx+1]/sub esi,edi; the R7 str local
-    // reused the loop counter's ESI and computed dest-src
-    // through ECX, same size).
     self->Method00492DA0();
     int i;
     unsigned char zero = 0;
@@ -2036,22 +2064,27 @@ CUnk00492E90::CUnk00492E90(char *s, int a, int c, unsigned char d,
         q += 0x40;
         r++;
     }
+    // Round 9: str local declared after the clear loop
+    // (orig push edi / mov edi,s right after the loop,
+    // strcpy dest-src in ESI via lea esi,[edx+1]/sub
+    // esi,edi, pop edi before the copy loop; R8 direct s
+    // took ESI and pushed edi inside the strlen setup,
+    // same size).
+    char *str = s;
     self->m_1301 = 1;
     self->m_321 = zero;
     self->m_341 = zero;
-    if (strlen(s) >= 32) {
-        s[31] = zero;
+    if (strlen(str) >= 32) {
+        str[31] = zero;
     }
-    strcpy(self->m_1, s);
-    // Round 8: tail assignments direct, in orig store order
-    // (orig loads a/c into EAX/ECX up front, stores a,
-    // loads/stores e, cmp d / sete / inc, stores c from
-    // ECX, loads f, stores 1351/1352/1353, stores f; the
-    // R7 av/cv locals let the c load sink past the sete).
+    strcpy(self->m_1, str);
+    // Round 9: c stored before m_1351 (orig loads a/c up
+    // front, stores a, load/store e, cmp d/sete/inc, stores
+    // c from ECX, loads f, then 1351/1352/1353/f).
     self->m_1341 = a;
     self->m_1349 = e;
-    self->m_1351 = (d == 2) + 1;
     self->m_1345 = c;
+    self->m_1351 = (d == 2) + 1;
     self->m_1352 = zero;
     self->m_1353 = zero;
     self->m_134d = f;

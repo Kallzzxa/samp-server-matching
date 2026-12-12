@@ -103,6 +103,19 @@ static __declspec(noinline) int Helper0040E4C0(void *p)
     return 0x2008;
 }
 
+// Round 9: R8 one-parameter dummy nearly closed it (obj 47
+// vs orig 46; eax=p / ecx=flags now exact). Sole remaining
+// diff is scheduling: obj hoists the m_3 byte load ahead of
+// the mask (mov al,[edx+3] / and esi,0xfff / test al,4),
+// orig keeps the memory test after the mask (and esi,0xfff
+// / test byte ptr [edx+3],4) -- net +1 byte. This is SQLite
+// amalgamation code (callee 0x40e4c0), and SQLite units
+// compile /Ob1 per-unit in this project while this TU is
+// still /Ob2. Hypothesis is the coordinator flag row:
+// src/regr20.cpp unit 0x0040e500 gets /Ob1 (mangling
+// unchanged); source body deliberately unchanged so the
+// flag is the only variable. /Ob1's weaker scheduling
+// should leave the byte test as a memory operand.
 // 0x0040e500 (ecx flags, edx object)
 struct CUnk0040E500 {
     char _pad[3];

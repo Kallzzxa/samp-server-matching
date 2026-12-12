@@ -363,10 +363,16 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 }
 
 // 0x0046d2a0 / 0x0046d320 (printf wide/narrow string field)
-void Func0046D2A0(char **out, int *rem, const int *s, int width)
+// R9: top-level volatile out (mangling RAPAD, coordinator row
+// update) + register alias o seated in EBX (orig push ebx /
+// mov ebx,[esp+8], width reloaded in EDX, rem in EDI; obj kept
+// width in EBX and reloaded out at the end). R8 dropping the
+// register params was inert (128 both rounds).
+void Func0046D2A0(char **volatile out, int *rem, const int *s, int width)
 {
+    register char **o = out;
     int n = 0;
-    register char *p = *out;
+    register char *p = *o;
     if (!s) {
         return;
     }
@@ -401,7 +407,7 @@ void Func0046D2A0(char **out, int *rem, const int *s, int width)
         pad--;
         *p++ = ' ';
     }
-    *out = p;
+    *o = p;
 }
 
 // Func0046D320 moved to src/smallfuncs14b.cpp (batch 17 round 8
@@ -638,8 +644,12 @@ int Func004715D0(void *amx, int *params)
             float x = *(float *)&params[2];
             float y = *(float *)&params[3];
             float z = *(float *)&params[4];
-            r = obj->Wrap(x, y, z);
-            return *(int *)&r;
+            // R9: separate rr for the success return (orig fstp
+            // to the params slot + own load/ret, fail path loads
+            // r=0 from [esp]; plain r merged both returns, 112,
+            // volatile x/y/z overshot with fld/fstp pushes, 125).
+            float rr = obj->Wrap(x, y, z);
+            return *(int *)&rr;
         }
     }
     return *(int *)&r;
@@ -842,6 +852,11 @@ struct CIter004827F0 {
     CNode004827F0 *m_node;
     CIter004827F0(CNode004827F0 *node) { m_node = node; }
     CIter004827F0(const CIter004827F0 &o) { m_node = o.m_node; }
+    // R9: user-defined (empty) dtor blocks return-copy elision
+    // (orig push ecx slot, p homed in the key slot, e in the
+    // ecx slot, lea+load copy to *retptr in both return blocks;
+    // obj elided to a direct store, 81 vs 104).
+    ~CIter004827F0() {}
 };
 
 struct CUnk004827F0 {
@@ -1123,8 +1138,12 @@ void CUnk004963F0::Wrap()
     Helper004935F0(0);
     unsigned short i = 0;
     int j = 0;
+    // R9: bound check on i but array indexed by j (i==j), so
+    // the strength-reduced offset bump schedules after inc ebx
+    // (orig inc edi/inc ebx/add ebp,4; R7 i++,j++ gave
+    // edi/ebp/ebx, R8 j++,i++ gave ebx/edi/ebp).
     do {
-        if (((CPool004963F0 *)m_8)->IsConn(i)) {
+        if (i < 1000 && ((CPool004963F0 *)m_8)->m_24de4[j]) {
             m_14->Helper00465760(i);
             Helper00495DC0(i);
             m_4->Helper0046AE10(j);
@@ -1132,7 +1151,7 @@ void CUnk004963F0::Wrap()
                 m_0->Helper0046DBF0(j);
             }
         }
-        j++, i++;
+        i++, j++;
     } while (i != 1000);
 }
 
@@ -1316,7 +1335,9 @@ long Func0049F768(const char *str)
     if (loc != g_004EC39C) {
         loc = Helper004A5709();
     }
-    register const unsigned char *s = (const unsigned char *)str;
+    // R9: s plain, loc keeps the only register hint (orig
+    // loc=EDI,s=ESI; obj swapped in both decl orders R7/R8).
+    const unsigned char *s = (const unsigned char *)str;
     for (;;) {
         int c = *s;
         int r;

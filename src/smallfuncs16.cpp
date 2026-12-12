@@ -185,7 +185,11 @@ int Func00403610(void *amx, int *addr, int **phys, char *str, int pack,
     if (pack2) {
         len = (len + 3) >> 2;
     }
-    int cell;
+    // Round 9: cell aliases pack's own slot (orig lea
+    // ecx,[esp+0x24] = pack slot, cell reloaded from there;
+    // R8 separate cell local reused str's slot [esp+0x20],
+    // the only two differing bytes).
+    int &cell = *(int *)&pack;
     int err = Helper00403150(amx, len, addr, (int **)&cell);
     if (err) {
         return err;
@@ -257,10 +261,18 @@ struct CUnk00401BA0 {
     int m_28;
 };
 
-// EDX carries the name, ECX is ignored by the callee; the short dummy
-// makes VC7.1 set only CX (already holding inner->m_a) at the call.
-extern int __fastcall Helper00401B20(short dummy, char *name, void *list,
-                                     int arg);
+// Round 9: shaped static dummy -- orig call site has ecx=cx
+// (inner->m_a), edx=name, list/arg on the stack and caller
+// cleanup (add esp,8), i.e. register-arg (unused EAX, dummy
+// ECX, name EDX), not __fastcall (R8 obj had no add esp,8).
+static __declspec(noinline) int Helper00401B20(int unused, short dummy,
+                                               char *name, void *list,
+                                               int arg)
+{
+    if (!name || !list)
+        return 0;
+    return arg + dummy + unused;
+}
 
 int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
 {
@@ -276,17 +288,18 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
     // ebx=s then ebx=list, ebp=err, edi=p with add edi,esi
     // before the jle, count stored to its slot after the jle;
     // plain forms kept count in ebx and list on the stack).
-    register CUnk00401BA0 *s2 = s;
-    register int err;
-    CInner00401BA0 *inner = s2->m_0;
-    register void *list2 = list;
-    struct {
-        int count;
-    } fr;
-    int *pcount = &fr.count;
+    // Round 9: plain count homed in its stack slot, list
+    // copied inside the count>0 branch (orig push ecx count
+    // slot, ebx=s then ebx=list reloaded after the jle,
+    // count stored after the jle and dec/stored at the loop
+    // bottom, s reloaded for the m_28 or; R8 register copies
+    // kept count in ebx and list on the stack, obj 13 short).
+    CInner00401BA0 *inner = s->m_0;
     char *p = (char *)inner + inner->m_24;
-    err = 0;
-    if ((*pcount = (inner->m_28 - inner->m_24) / inner->m_a) > 0) {
+    int count = (inner->m_28 - inner->m_24) / inner->m_a;
+    int err = 0;
+    if (count > 0) {
+        void *list2 = list;
         do {
             if (!*(int *)p) {
                 char *name;
@@ -298,8 +311,8 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
                 } else {
                     name = p + 4;
                 }
-                r = Helper00401B20(inner->m_a, name, list2,
-                                   *(int volatile *)&arg);
+                r = Helper00401B20(arg, inner->m_a, name, list2,
+                                   arg);
                 if (r) {
                     *(int *)p = r;
                 } else {
@@ -311,7 +324,7 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
             next:;
             }
             p += inner->m_a;
-        } while (--*pcount);
+        } while (--count);
     }
     if (!err) {
         s->m_28 |= 0x1000;
@@ -538,14 +551,19 @@ int Func00401710(void *amx, char *name, int *out)
     // entry test is hi>=0 and sink lo's zeroing past dec.
     int count;
     int mid;
-    // Round 8: hi declared before lo (orig ebx=hi, ebp=lo
-    // materialised mov ebp,0 after dec ebx; lo-first decl
-    // swapped them and xor-zeroed lo, obj 9 short).
-    int hi;
-    int lo;
+    // Round 9: register hi/lo, hi assigned before lo, guarded
+    // do-while (orig ebx=hi dec, mov ebp,0 lo preserving the
+    // dec flags for js, cmp ebp,ebx at the loop bottom, plus
+    // the lea ebx,[ebx] alignment pad before the strcmp loop
+    // = the 9 missing bytes; R8 for-init swapped hi/lo into
+    // ebp/ebx with xor-zeroed lo and no pad).
+    register int hi;
+    register int lo;
     char buf[32];
     Helper00401690(amx, &count);
-    for (lo = 0, hi = count - 1; lo <= hi;) {
+    hi = count - 1;
+    lo = 0;
+    if (lo <= hi) do {
         mid = (hi + lo) / 2;
         Helper004016B0(amx, mid, buf);
         int cmp = strcmp(buf, name);
@@ -557,7 +575,7 @@ int Func00401710(void *amx, char *name, int *out)
             *out = mid;
             return 0;
         }
-    }
+    } while (lo <= hi);
     *out = 0x7fffffff;
     return 0x13;
 }
@@ -594,11 +612,16 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
     // the memcpy, edi=b homed, 3 frame slots; plain locals
     // gave edi=base homed, ebp=ptr, esi=b, 4 slots, obj 7
     // short).
+    // Round 9: register base/b only, ptr plain and b loaded
+    // after ptr is formed (orig ebp=base, esi=ptr homed and
+    // reloaded around the memcpy, edi=b homed; R8 register
+    // ptr rotated base/ptr/b to edi/ebp/eax, obj 7 short).
     register char *base = s->m_40;
-    register char *ptr;
-    register int b = s->m_5;
+    char *ptr;
+    register int b;
     int total = s->m_3c->m_18;
     ptr = base + s->m_c + count * 2;
+    b = s->m_5;
     int i = count - 1;
     int start = total;
     if (i >= 0) {
@@ -642,15 +665,20 @@ int Func00404060(void *amx, CUnk00404060 *s)
     // s: i=esi, ch=ebx, len=edi; plain s took edi), and a
     // while loop (orig ch==-1/cr/full tests at the loop head
     // with len reloaded into edi each iteration).
+    // Round 9: plain s (orig eax=s retained for the m_c test,
+    // ecx=s reloaded at the tail; R8 volatile reloads added
+    // mov ecx,[ebp+0xc]/mov eax,[ecx+0xc] and a lea ebx,[ebx]
+    // loop pad, obj 9 long).  No callee-saved register is
+    // free for s (ebx=ch, esi=i, edi=len), so it reloads.
     int len;
     char *buf;
     int *cell;
     Helper00403990();
-    len = (*(CUnk00404060 *volatile *)&s)->m_8;
+    len = s->m_8;
     if (len <= 0) {
         return 0;
     }
-    if ((*(CUnk00404060 *volatile *)&s)->m_c) {
+    if (s->m_c) {
         len *= 4;
     }
     int i = 0;
@@ -670,10 +698,10 @@ int Func00404060(void *amx, CUnk00404060 *s)
             Helper0049F565('\n');
         }
         buf[i] = 0;
-        Helper00403100R(amx, (*(CUnk00404060 *volatile *)&s)->m_4,
+        Helper00403100R(amx, s->m_4,
                         &cell);
         Helper00403250R(cell, buf,
-                        (*(CUnk00404060 *volatile *)&s)->m_c, 0, len);
+                        s->m_c, 0, len);
     }
     return i;
 }
@@ -702,6 +730,11 @@ void Func004078C0(CUnk004078C0 *p)
     // Round 8: register p copy declared first (orig ebp=p,
     // ebx=f; plain p took ebx and f ebp, swapping the tail
     // pops and sinking the m_28 store ahead of the month cmp).
+    // Round 9: register f declared first (unassigned), then
+    // register p2 (orig ebp=p pushed at entry, ebx=f pushed
+    // only in the main path; R8 p2-first gave ebx=p, ebp=f
+    // and merged the tail pops/stores).
+    register int f;
     register CUnk004078C0 *p2 = p;
     // Orig: p in ebp, f in ebx, m_28 store duplicated after
     // each m_8 store, month cmp after the m_c store with c
@@ -725,7 +758,7 @@ void Func004078C0(CUnk004078C0 *p)
     int c = (int)(((double)b - g_004B6A40) * g_004B6A38);
     int d = c * 36525 / 100;
     int e = b - d;
-    int f = (int)((double)e * g_004B6A30);
+    f = (int)((double)e * g_004B6A30);
     p2->m_10 = b - (int)((double)f * g_004B6A28) - d;
     int month = f - 1;
     if (f >= 14)
@@ -804,21 +837,6 @@ struct CUnk0040E190 {
     CNode0040E190 *m_20;
 };
 
-static __inline CNode0040E190 *Walk0040E190(CUnk0040E190 *p,
-                                            __int64 offset)
-{
-    __int64 pos = 0;
-    CNode0040E190 *node = p->m_4;
-    while (node) {
-        pos += 0x3fc;
-        if (pos > offset) {
-            break;
-        }
-        node = node->m_0;
-    }
-    return node;
-}
-
 int Func0040E190(CUnk0040E190 *p, char *dest, int len, __int64 offset)
 {
     // Orig: node in ebx, remaining in edi, offset lo/hi in
@@ -832,13 +850,29 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len, __int64 offset)
     // modulo call after the join; if/else assignment swapped
     // node/remaining and tail-duplicated the modulo call
     // into both branches, obj 17 long).
-    CNode0040E190 *node;
+    // Round 9: remaining declared first, walk inlined with a
+    // goto join (orig ebx=node, edi=remaining homed, single
+    // modulo call after the join; R8 inline-helper form
+    // rotated node/remaining and duplicated the walk join,
+    // obj 17 long).
     int remaining = len;
+    CNode0040E190 *node;
     if (p->m_18 == offset && offset) {
         node = p->m_20;
-    } else {
-        node = Walk0040E190(p, offset);
+        goto have_node;
     }
+    {
+        __int64 pos = 0;
+        node = p->m_4;
+        while (node) {
+            pos += 0x3fc;
+            if (pos > offset) {
+                break;
+            }
+            node = node->m_0;
+        }
+    }
+have_node:
     int rem = (int)((unsigned __int64)offset % 0x3fc);
     for (;;) {
         int avail = 0x3fc - rem;
@@ -938,17 +972,19 @@ __int64 Func0040D280(double d)
     // between the compares (orig jne into the second compare,
     // min return fallthrough, jnp back to it; nested if sank
     // the min block to the end with jp/jnp forward).
+    // Round 9: shared block returns 0, not INT64_MIN (orig
+    // test ah,0x41/jne over xor eax,eax/add esp,8/ret in the
+    // middle, test ah,5/jnp back to it, fld/jmp ftol last;
+    // R8 goto layout sank the xor block to the end).
     __int64 lim;
     lim = (__int64)0x8000000000000000;
-    if (d >= (double)lim) {
-        goto second;
+    if (d < (double)lim) {
+        return 0;
     }
-ret:
-    return (__int64)0x8000000000000000;
-second:
     lim = (__int64)0x7fffffffffffffff;
-    if (d > (double)lim)
-        goto ret;
+    if (d > (double)lim) {
+        return 0;
+    }
     return (__int64)d;
 }
 
@@ -988,10 +1024,15 @@ int Func00404C60(void *amx, int *params)
     // edi=buf; plain locals gave esi=buf, edi=s2, params on
     // the stack and an inline return-0, obj 20 short) and a
     // goto fail tail (orig je to mov eax,esi shared epilogue).
-    register int *params2 = params;
+    // Round 9: register s2/buf/params in that order and no
+    // out local (orig ebx=params, esi=s2 xor-zeroed before
+    // the first call, edi=buf, je to the shared mov eax,esi
+    // fail epilogue; R8 params-first rotated params/buf to
+    // edi/esi, folded the s2 zero into an inline return-0,
+    // obj 21 short).
     register char *s2 = 0;
     register char *buf;
-    char *out;
+    register int *params2 = params;
     char *&cursor = *(char **)&params;
     fr.code = 0x26ca;
     Helper00403100(amx, params2[1], (int *)&fr.cells);
@@ -1003,9 +1044,8 @@ int Func00404C60(void *amx, int *params)
     buf[0] = (char)0xef;
     buf[1] = (char)0xbb;
     buf[2] = (char)0xbf;
-    out = buf + 3;
     if ((unsigned int)*fr.cells <= 0xffffff) {
-        cursor = out;
+        cursor = buf + 3;
         while (*fr.cells) {
             Helper00403420(cursor, &cursor,
                            fr.len - (cursor - buf),
@@ -1014,7 +1054,7 @@ int Func00404C60(void *amx, int *params)
         }
         *cursor = 0;
     } else {
-        Helper00403350(out, (int)fr.cells, 0, 0x7fffffff);
+        Helper00403350(buf + 3, (int)fr.cells, 0, 0x7fffffff);
     }
     Helper00403100(*(void *volatile *)&amx, params2[2],
                    (int *)&fr.cells2);

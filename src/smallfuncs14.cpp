@@ -66,8 +66,10 @@ int Func00401A00(void *amx, int v, char *out)
 {
     int count;
     Helper00401920(amx, &count);
-    int hi;
-    int lo;
+    // R9: register lo/hi, lo declared first (orig lo=EDI via
+    // mov edi,0 after dec hi=EBX; obj had them swapped + xor/test).
+    register int lo;
+    register int hi;
     hi = count - 1;
     lo = 0;
     if (hi >= 0) do {
@@ -117,8 +119,12 @@ int Func00403550(int *cells, int *len)
     char *end;
     err = Helper004031D0(cells, len);
     if (!err && (unsigned int)*cells <= 0xffffff) {
-        register int i = *len;
-        int total = 0;
+        // R9: total declared before i (orig i=EBX,total=EDI;
+        // obj swapped). Assignment order kept: i load, then 0.
+        register int total;
+        register int i;
+        i = *len;
+        total = 0;
         if (i > 0) do {
             Helper00403420(buf, &end, 10, *cells);
             cells++;
@@ -441,7 +447,11 @@ struct CUnk0040E030 {
     CElem0040E030 *m_3c;
 };
 
-int Func0040E030(CUnk0040E030 *p, CUnk0040E030 *a)
+// R9: top-level volatile p (mangling RAU, coordinator row update)
+// + register alias: the volatile read cannot sink past the
+// Helper00407E50 call (orig mov ebp,[esp+8] before push edi/call;
+// obj loaded pp after the call). R8 register alias alone inert.
+int Func0040E030(CUnk0040E030 *volatile p, CUnk0040E030 *a)
 {
     register CUnk0040E030 *pp = p;
     int i;
@@ -464,8 +474,10 @@ int Func0040E530(CUnk0040E530 *p, int v)
 {
     int r = 0;
     if (p) {
+        // R9: register pp seated before vv (orig mov ecx,ebx /
+        // mov edx,esi for the fastcall; obj emitted edx first).
+        register CUnk0040E530 *pp = p;
         int vv = v;
-        CUnk0040E530 *pp = p;
         r = Helper0040E500(vv, pp);
         if (vv & 1)
             r = Func0040E530(pp->m_c, vv) + Func0040E530(pp->m_8, vv) + r;
@@ -871,10 +883,14 @@ struct CList0044E610 {
 };
 
 struct CUnk0044E610 {
-    void Wrap(CNode0044E610 *arg, CList0044E610 *s);
+    void Wrap(CNode0044E610 *volatile arg, CList0044E610 *s);
 };
 
-void CUnk0044E610::Wrap(CNode0044E610 *arg, CList0044E610 *s)
+// R9: top-level volatile arg (mangling RAU for first param,
+// coordinator row update) + register alias a declared before i.
+// R8 removing the alias worsened 139->142 (arg reloaded from slot);
+// pre-R8 alias gave a=EDI+4,i=EBX vs orig a=EBX,i=EDI.
+void CUnk0044E610::Wrap(CNode0044E610 *volatile arg, CList0044E610 *s)
 {
     if (!s->m_0) {
         s->Method0044E360(&arg);
@@ -882,8 +898,9 @@ void CUnk0044E610::Wrap(CNode0044E610 *arg, CList0044E610 *s)
     }
     if (s->m_4)
         s->m_8 = (CNode0044E610 **)s->m_4;
+    register CNode0044E610 *a = arg;
     int i = 0;
-    while ((*s->m_8)->m_4 < arg->m_4) {
+    while ((*s->m_8)->m_4 < a->m_4) {
         s->Method0045BA80();
         if (++i == s->m_0) {
             if (s->m_4)
@@ -958,8 +975,11 @@ char *CUnk0044EF80::Wrap(char flag)
     strcpy(g_buf0044EF80, Import004B2258(m_0));
     if (flag) {
         strcat(g_buf0044EF80, ":");
-        int len = strlen(g_buf0044EF80);
-        Helper004A1DB8(m_4, g_buf0044EF80 + len, 10);
+        // R9: dst pointer local instead of len (orig mov ax,[g_w],
+        // lea ecx,[eax+g_buf] with m_4 in EDX; obj used CX + EAX).
+        char *dst = g_buf0044EF80;
+        dst += strlen(g_buf0044EF80);
+        Helper004A1DB8(m_4, dst, 10);
     }
     return g_buf0044EF80;
 }
@@ -1194,7 +1214,10 @@ void CUnk00452170::Wrap(char *data, int a, int b, int c, unsigned char d,
                         int e, unsigned short f, unsigned char g, int h)
 {
     CInner00452170 *inner = &m_7f4;
-    CElem00452170 *elem = inner->Method00450C40();
+    // R9: volatile pointee pins store order to field order
+    // (orig interleaves param loads between stores a..h; R8
+    // moving m_11 earlier only rescheduled the block).
+    volatile CElem00452170 *elem = inner->Method00450C40();
     int len = (a + 7) >> 3;
     char *buf = (char *)Helper004A12F1(len);
     elem->m_24 = buf;
@@ -1202,9 +1225,9 @@ void CUnk00452170::Wrap(char *data, int a, int b, int c, unsigned char d,
     elem->m_0 = a;
     elem->m_4 = b;
     elem->m_8 = c;
-    elem->m_11 = f;
     elem->m_c = d;
     elem->m_d = e;
+    elem->m_11 = f;
     elem->m_13 = g;
     elem->m_14 = h;
     elem->m_28 = 0;
@@ -1556,8 +1579,11 @@ void CUnk0045C490::Wrap(void *data, int a, int b, int c, unsigned char flag)
         }
     }
     if ((unsigned char)c) {
-        register void *p = m_728.Method0045BD60();
-        memcpy(p, data, 0x40);
+        // R9: q alias for the memcpy dst (orig mov edi,eax then
+        // mov [esp+0x20],eax for &p; obj stored the slot first).
+        void *p = m_728.Method0045BD60();
+        void *q = p;
+        memcpy(q, data, 0x40);
         m_58.Method0044E2A0(&p);
     } else {
         m_58.Method0044E2A0(&data);
@@ -1643,18 +1669,23 @@ struct CUnk0045DEF0 {
     unsigned int m_4;
     void Method0045C470(unsigned char index);
     void Method0045B310(CNode0045DEF0 *node, int a, int index);
-    void Wrap(CArg0045DEF0 *arg);
+    void Wrap(CArg0045DEF0 *volatile arg);
 };
 
 extern void Helper0045B660(void);
 
-void CUnk0045DEF0::Wrap(CArg0045DEF0 *arg)
+// R9: top-level volatile arg (mangling RAU, coordinator row
+// update) + register alias a; &arg kept for the final call.
+// R8 removing the alias worsened 135->141 (arg reloaded);
+// pre-R8 alias strength-reduced to &arg->m_10 in EBX.
+void CUnk0045DEF0::Wrap(CArg0045DEF0 *volatile arg)
 {
-    if (arg->m_10 < 0x20) {
+    register CArg0045DEF0 *a = arg;
+    if (a->m_10 < 0x20) {
         CNode0045DEF0 *node;
-        if (arg->m_10 < m_4 && (node = m_0[arg->m_10]) != 0) {
+        if (a->m_10 < m_4 && (node = m_0[a->m_10]) != 0) {
             if (node->m_0)
-                Method0045C470(arg->m_10);
+                Method0045C470(a->m_10);
         } else {
             CNode0045DEF0 *tmp = (CNode0045DEF0 *)Helper004A12F1(0xc);
             CNode0045DEF0 *fresh;
@@ -1664,8 +1695,8 @@ void CUnk0045DEF0::Wrap(CArg0045DEF0 *arg)
             } else {
                 fresh = 0;
             }
-            Method0045B310(fresh, 0, arg->m_10);
-            node = m_0[arg->m_10];
+            Method0045B310(fresh, 0, a->m_10);
+            node = m_0[a->m_10];
         }
         if (node->m_4)
             node->m_8 = node->m_4->m_4;

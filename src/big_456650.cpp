@@ -154,6 +154,28 @@
 // 31 yet is 7 smaller (45 vs 36 disp32 esp accesses).
 // Else-if chain and parameter form untouched; funclets
 // 4b0ea6/4b18db/4b1d10 (CBitB5 dtor) must stay credited.
+// Batch 17 round 9 (R8 obj 3069 vs orig 2989, inline
+// length*8 + else-if combo worse than R5 best 2996):
+// revert to pure R5 shape (lengthBits locals in all three
+// V08 loops, flag before buffer[7], separate `found`,
+// else-if chain; channel char kept -- correct D mangling,
+// proven inert R7), then ONE new lever: SendTo-only
+// systemAddress field args. Orig SendTo pushes are disp8
+// field loads at all four sites (banned 0x456754
+// ecx=[esp+0x14]/edx=[esp+0x10] jmp shared tail; cookie
+// reply 0x456c08; 0x1d send 0x456ce9; final send
+// 0x456e85 edx=[esp+0x14], edi=[esp+0x10] loaded
+// 0x456e71), while R5 reloads params disp32 there
+// (banned +6, cookie port +3, 0x1d +6, final port +3).
+// R2 field form (+83) changed EVERY use -- cookie xor,
+// throttle g_004ED718, Method004507C0, g_004ED724 --
+// killing the edi=binaryAddress register copy orig keeps
+// (prologue 0x456681, cookie xor 0x456bd6). This round
+// those four uses stay parameters; only the terminal
+// SendTo args (banned/cookie/0x1d/final) read
+// systemAddress.m_0/m_4, isolating the disp8/tail-merge
+// gain from the R2 allocation cascade. Funclets
+// 4b0ea6/4b18db/4b1d10 (CBitB5 dtor) must stay credited.
 // Round-3: round 2 inflated 3022 -> 3109. Byte-diff vs orig shows
 // the culprits were the systemAddress-field SendTo/throttle args
 // (banned+cookie sends no longer tail-merge into the shared
@@ -379,22 +401,24 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
 
     if (rakPeer->V28(rakPeer->V46(systemAddress))) {
         unsigned int i;
+        int lengthBits = length * 8;
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V08(data, length * 8,
+            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
                                        systemAddress);
         buffer[0] = 0x24;
         buffer[1] = 0;
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V07(buffer, 16, systemAddress);
         g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
-                          binaryAddress, port);
+                          systemAddress.m_0, systemAddress.m_4);
         return;
     }
 
     if (data[0] == 0x19 && (unsigned int)length <= 2) {
         unsigned int i;
+        int lengthBits = length * 8;
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V08(data, length * 8,
+            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
                                        systemAddress);
         CPendingListB5 *pending = &rakPeer->m_3c4;
         CNodeB5 *first = pending->PopNode();
@@ -481,7 +505,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
                 *(unsigned short *)(buffer + 1) =
                     (unsigned short)(binaryAddress ^ g_004FC474);
                 g_004F6331.SendTo(rakPeer->m_c18, buffer, 3,
-                                  binaryAddress, port);
+                                  systemAddress.m_0, systemAddress.m_4);
                 return;
             }
         }
@@ -512,7 +536,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
                 buffer[0] = 0x1d;
                 buffer[1] = 0;
                 g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
-                                  binaryAddress, port);
+                                  systemAddress.m_0, systemAddress.m_4);
             }
         } else {
             if (rakPeer->Method004507C0(binaryAddress) > 0x1e) {
@@ -556,7 +580,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
             }
             buffer[1] = 0;
             g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
-                              binaryAddress, port);
+                              systemAddress.m_0, systemAddress.m_4);
             return;
         }
     }
@@ -594,8 +618,9 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
     }
 
     unsigned int i;
+    int lengthBits = length * 8;
     for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-        rakPeer->m_3b8.m_0[i]->V08(data, length * 8, systemAddress);
+        rakPeer->m_3b8.m_0[i]->V08(data, lengthBits, systemAddress);
     if (length > 0x200) {
         rakPeer->V25(rakPeer->V46(systemAddress), 0x2710);
         return;

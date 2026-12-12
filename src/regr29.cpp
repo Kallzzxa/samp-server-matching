@@ -43,7 +43,168 @@ extern int Helper0049F7F5(int c);                   // isdigit-ish
 extern int Helper0049F7F0(const char *s);           // atoi
 extern int g_004ED060;
 
+// Round 9 neighbor-context decls (9570277 smallfuncs29.cpp).
+extern void *Helper0049F654(unsigned int n);        // malloc
+extern void Helper0049F666(void *p);                // free
+extern int Helper004030F0(void *amx, int code);
+extern int Helper004A12FF(const char *a, const char *b); // strcmp
+extern int Func00403250(char *dst, const char *src, int pack, int wide,
+                        unsigned int size);
+extern int Func004061C0_R29(void *amx, int addr);
+extern char g_004ED050[];
+extern int Helper0049FA47_R29(void *f);
+extern int Helper0049F9EA_R29(int c, void *f);
+
+struct CNode29 { CNode29 *m_0; int m_4; char *m_8; int m_c; int m_10; };
 struct CParams29 { int m_0; int m_4; int m_8; int m_c; int m_10; };
+
+// Round 9: R8 volatile params overshot and shrank obj
+// 113 -> 106 (sz seated ESI, amx pushed to EDI, push-ebp
+// size copy and dead len/flags/recp materialisations all
+// folded). Revert BE0 body + DF0 caller to the exact
+// matched 9570277 form (plain params, direct 0/&rec/0x10
+// send args, node->m_8 << 2 at the call; mangling back to
+// ?Func00404BE0@@YAHPAXH0H@Z, coordinator row revert) and
+// restore the preceding 9570277 TU neighbors verbatim
+// (renamed _R29) plus following 0x405340 after DF0. The
+// orig dead materialisations (push edi / mov eax,0x10 /
+// xor ecx,ecx / lea edi,rec before htons, pop edi after,
+// size in EBP, amx in ESI) appeared only in that full TU
+// context; eight rounds of locals/address-taken/volatile
+// in the bare split TU never produced them.
+// 0x00404480: allocate list node (esi = head ptr in orig)
+__declspec(noinline) static void *Func00404480_R29(void **headp)
+{
+    CNode29 **head = (CNode29 **)headp;
+    CNode29 *node = (CNode29 *)Helper0049F654(0x10);
+    if (!node)
+        return 0;
+    node->m_8 = 0;
+    node->m_4 = 0;
+    node->m_c = 0;
+    node->m_0 = *head;
+    *head = node;
+    return node;
+}
+
+// 0x004044B0: unlink/free node (esi = node, ecx = out in orig)
+static void Func004044B0_R29(void *nodep, void **outp)
+{
+    CNode29 *node = (CNode29 *)nodep;
+    CNode29 **out = (CNode29 **)outp;
+    *out = node->m_0;
+    Helper0049F666(node->m_8);
+    Helper0049F666(node);
+}
+
+// 0x004044D0: set node string (edi = str, ebx = node in orig)
+__declspec(noinline) static void Func004044D0_R29(void *nodep, const char *str, int a, int b)
+{
+    CNode29 *node = (CNode29 *)nodep;
+    int len = (int)strlen(str) + 1;
+    char *copy = (char *)Helper0049F654(len);
+    if (!copy)
+        return;
+    if (node->m_8)
+        Helper0049F666(node->m_8);
+    strcpy(copy, str);
+    node->m_8 = copy;
+    node->m_4 = a;
+    node->m_c = b;
+}
+
+// 0x00404530: find node (eax = head ptr, ebx = str in orig)
+__declspec(noinline) static void *Func00404530_R29(void **headp, const char *str, int type, int code, void **outp)
+{
+    CNode29 **head = (CNode29 **)headp;
+    CNode29 **out = (CNode29 **)outp;
+    CNode29 *prev = (CNode29 *)head;
+    CNode29 *node = *head;
+    int len = (int)strlen(str);
+    if (len) {
+        while (node) {
+            if (node->m_4 == type && Helper004A12FF(node->m_8, str) == 0)
+                break;
+            prev = node;
+            node = node->m_0;
+        }
+    } else {
+        while (node) {
+            if (node->m_4 == type && node->m_c == code)
+                break;
+            prev = node;
+            node = node->m_0;
+        }
+    }
+    if (out)
+        *out = prev;
+    return node;
+}
+
+// 0x004047D0: duplicate AMX string (edi = addr in orig)
+static char *Func004047D0_R29(int addr)
+{
+    int len;
+    Helper004031D0(addr, &len);
+    char *buf = (char *)Helper0049F654(len + 4);
+    Helper00403350(buf, addr, 0, 0x7fffffff);
+    return buf;
+}
+
+// 0x00404810: get public variable value
+int Func00404810_R29(void *amx, void *nodep)
+{
+    CParams29 *node = (CParams29 *)nodep;
+    int *cell;
+    char *name;
+    CNode29 *found;
+    Helper00403100(amx, node->m_8, &cell);
+    name = Func004047D0_R29(*cell);
+    found = (CNode29 *)Func00404530_R29((void **)g_004ED050, name, node->m_4, node->m_c, 0);
+    if (found && found->m_c == node->m_c && strlen(name) == 0) {
+        int len = (int)strlen(found->m_8);
+        if (Func004061C0_R29(amx, ((len + 3) >> 2) + node->m_10)) {
+            Helper0049F666(name);
+            return 0;
+        }
+        Helper00403100(amx, node->m_10, &cell);
+        Func00403250((char *)cell, found->m_8, 1, 0, 0x7fffffff);
+    }
+    Helper0049F666(name);
+    if (found)
+        return found->m_c;
+    return 0;
+}
+
+// 0x00404910: register/find public variable
+int Func00404910_R29(void *amx, void *nodep)
+{
+    CParams29 *node = (CParams29 *)nodep;
+    int *cell = 0;
+    char *name;
+    CNode29 *found;
+    int old;
+    Helper00403100(amx, node->m_8, &cell);
+    name = Func004047D0_R29(*cell);
+    found = (CNode29 *)Func00404530_R29((void **)g_004ED050, name, node->m_4, node->m_c, 0);
+    if (!found) {
+        found = (CNode29 *)Func00404480_R29((void **)g_004ED050);
+        if (!found) {
+            Helper004030F0(amx, 0x10);
+            Helper0049F666(name);
+            return (int)amx;
+        }
+    }
+    old = found->m_c;
+    if (strlen(name) == 0) {
+        Helper0049F666(name);
+        Helper00403100(amx, node->m_10, &cell);
+        name = Func004047D0_R29(*cell);
+    }
+    Func004044D0_R29(found, name, node->m_4, node->m_c);
+    Helper0049F666(name);
+    return old;
+}
 
 // 0x00404B90: get native address by index (eax = amx, ebx = index)
 static int Func00404B90(void *amx, int index)
@@ -68,25 +229,11 @@ static int Func00404B90(void *amx, int index)
 }
 
 // 0x00404BE0: register callback (esi/ebx register args in orig)
-// Round 8: R7 address-taken port/host/size moved obj only
-// 106 -> 113 (orig 126): size still seats EDI, the dead
-// len/flags/recp materialisations (mov eax,0x10 / xor
-// ecx,ecx / lea edi,rec + edi push/pop = exactly the 13
-// missing bytes) still fold. Orig evidence: size is copied
-// to EBP unconditionally before the guard branch (push ebp /
-// mov ebp,[esp+0x20] / jl), while port and host are reloaded
-// from their stack slots at each point of use (mov
-// eax,[esp+0x1c] before htons, mov edx,[esp+0x1c] at the
-// send). That is volatile-parameter semantics: port/size
-// volatile int (mangling stays H, cf. matched 0x489c40),
-// host void *volatile (mangling RAX -- coordinator row:
-// ?Func00404BE0@@YAHPAXHRAXH@Z). Size is copied once to sz
-// before the guard (EBP seat, freeing EDI for the recp
-// materialisation); address-taken pointers dropped.
-static int Func00404BE0(void *amx, volatile int port,
-                        void *volatile host, volatile int size)
+// Round 9: exact 9570277 body restored (see neighbor-context
+// note above); R6-R8 locals/address-taken/volatile forms
+// dropped.
+static int Func00404BE0(void *amx, int port, void *host, int size)
 {
-    int sz = size;
     if (g_004ED060 >= 0) {
         struct {
             unsigned short m_0;
@@ -94,40 +241,14 @@ static int Func00404BE0(void *amx, volatile int port,
             int m_4;
             char m_8[8];
         } rec;
-        // Round 6: R5 field-form sole caller still tailored
-        // size into EDI (obj 106 vs orig 126, every round).
-        // New combination: len/flags/recp locals materialised
-        // before htons (orig dead mov eax,0x10 / xor ecx,ecx /
-        // lea edi,rec, edi pushed/popped around the call --
-        // R2/R4 locals alone folded away) PLUS size made
-        // address-taken (sizep): a register-seated size would
-        // need a spill home, so tailoring should leave size
-        // in its stack slot (orig ebp loaded from [esp+0x20],
-        // push ebp / mov eax,ebp at the send/return), freeing
-        // EDI for the recp materialisation.
-        // Round 7: R6 moved obj 106 -> 113 (orig 126), first
-        // progress in six rounds, so extend the same lever:
-        // port and host also address-taken (portp/hostp) and
-        // read through the pointers. Orig loads both from
-        // their stack slots at the point of use (mov
-        // eax,[esp+0x1c] / push eax before htons; mov
-        // edx,[esp+0x1c] / push edx at the send) with only
-        // amx register-seated (ESI); register-seating port/
-        // host in obj is what still folds the dead len/flags/
-        // recp materialisations (mov eax,0x10 / xor ecx,ecx /
-        // lea edi,rec, edi push/pop around htons).
-        int len = sizeof(rec);
-        int flags = 0;
-        char *recp = (char *)&rec;
         rec.m_0 = 2;
         rec.m_2 = (unsigned short)Helper0049F1A0((void *)port);
         if (!amx)
             rec.m_4 = Helper0049F19A(-1);
         else
             rec.m_4 = Func00404B90(amx, 0);
-        if (Helper0049F194((void *)g_004ED060, host, sz, flags,
-                           recp, len) != -1)
-            return sz;
+        if (Helper0049F194((void *)g_004ED060, host, size, 0, &rec, 0x10) != -1)
+            return size;
     }
     return -1;
 }
@@ -156,10 +277,33 @@ int anchor29_df0(void *amx, void *nodep)
     } else {
         buf = 0;
     }
-    // Round 5: size stored back to the node field and read
-    // field-form at the call (memory-resident sole-caller arg).
-    node->m_8 <<= 2;
-    return Func00404BE0(buf, port, cell, node->m_8) > 0;
+    // Round 9: exact 9570277 call expression restored
+    // (R5 field-form store-back dropped).
+    return Func00404BE0(buf, port, cell, node->m_8 << 2) > 0;
+}
+
+// Round 9 following neighbor (verbatim 9570277, renamed;
+// non-static so it emits without its 0x405770 caller).
+int Func00405340_R29(int size, char *buf, void *file)
+{
+    int i = 0;
+    int cr = 0;
+    int limit = size - 1;
+    while (i != limit) {
+        int c = Helper0049FA47_R29(file);
+        if (c == -1)
+            break;
+        buf[i++] = (char)c;
+        if (c == 10)
+            break;
+        if (cr) {
+            Helper0049F9EA_R29(c, file);
+            break;
+        }
+        cr = (c == 13);
+    }
+    buf[i] = 0;
+    return i;
 }
 
 // Anchor: reference the converted statics so their COMDATs are

@@ -404,6 +404,16 @@ void Func00497EF0(CRpc44A *arg)
         return;
     }
     CId44A sender = arg->m_8;
+    // Batch 17 R9: R8 per-branch plain reasons still
+    // 1134 (same as R7 CByte): each branch duplicates
+    // the push 1/8/lea/mov/push tail, orig cross-jumps
+    // to one push tail with &reason in ecx (max branch
+    // pushes then jumps to the Write call; serial/
+    // version/name set the byte in dead slots 0x10/
+    // 0x10/0x20 and lea ecx). Single top-scope reason
+    // assigned per branch, one Write after the chain
+    // (R6 single-reason was 1105; R5 goto+ptr 1061).
+    unsigned char reason;
     CBit44A bsIn(arg->m_0, (length / 8) + 1, 0);
     CBit44A bsOut;
     // Batch 17 R7: R5 goto+reasonPtr overshot (1061), R6
@@ -444,7 +454,6 @@ void Func00497EF0(CRpc44A *arg)
         return;
     }
     if (!g_0051C18C44A->V64(sender) || (unsigned short)id > 1000) {
-        unsigned char reason;
         reason = 4;
         bsOut.Write((char *)&reason, 8, 1);
         g_0051C18C44A->V32(g_sz004C017044A, &bsOut, 1, 8, 0, sender, 0, 0);
@@ -459,22 +468,14 @@ void Func00497EF0(CRpc44A *arg)
         return;
     }
     if (pw.pool->Method00465FE0() >= maxPlayers) {
-        unsigned char reason;
         reason = 4;
-        bsOut.Write((char *)&reason, 8, 1);
     } else if (v38 != 0xfde || g_004FC47044A != (local.m_0 ^ 0xfde)) {
-        unsigned char reason;
         reason = 1;
-        bsOut.Write((char *)&reason, 8, 1);
     } else if (b27.m_0 != g_004FC43844A->m_6b) {
-        unsigned char reason;
         reason = 3;
-        bsOut.Write((char *)&reason, 8, 1);
     } else if (Helper00468EE044A(buf) || nameLen.m_0 < 3 ||
                nameLen.m_0 > 24 || pw.pool->Method00465DE0(buf)) {
-        unsigned char reason;
         reason = 2;
-        bsOut.Write((char *)&reason, 8, 1);
     } else {
         // Batch 17 R8: orig hoists the sub esp,8 sender-arg
         // slot before the 661C0 result test and shares it
@@ -496,6 +497,7 @@ void Func00497EF0(CRpc44A *arg)
         }
         return;
     }
+    bsOut.Write((char *)&reason, 8, 1);
     g_0051C18C44A->V32(g_sz004C017044A, &bsOut, 1, 8, 0, sender, 0, 0);
     g_0051C18C44A->V11(sender);
 }
@@ -551,22 +553,23 @@ void Func00498340(CRpc44A *arg)
     // keeps it in pool's dead edi; a fresh pid born at
     // this V57 should take sender's dead esi, freeing
     // edi for game/filter.
-    // Batch 17 R8: orig game=edi (pool's dead reg),
-    // pid=esi (sender's dead reg); R7 pid-first gave
-    // pid=edi/game=esi. Assign game before the V57 call
-    // so its live range crosses the call (load can still
-    // schedule after it, as orig mov edi,[g] does).
-    CNet44A *game;
+    // Batch 17 R8: game-before-V57 regressed 543->553
+    // (sender regs rotated + spill). Batch 17 R9:
+    // revert to pid-first, but no named game local --
+    // orig mov edi,[g] once after the V57 call, then
+    // [edi+8]/[edi]/[edi+4] is CSE of the global load;
+    // the named local took esi (pid edi). Direct
+    // global derefs let CSE pick pool's dead edi and
+    // pid sender's dead esi.
     CFilter44A *filter;
     CPlayer44A *player;
-    game = g_004FC43844A;
     int pid = g_0051C18C44A->V57(sender);
-    player = game->m_8->Method00463D80(pid);
-    f.gamemode = game->m_0;
+    player = g_004FC43844A->m_8->Method00463D80(pid);
+    f.gamemode = g_004FC43844A->m_0;
     if (!player) {
         return;
     }
-    filter = game->m_4;
+    filter = g_004FC43844A->m_4;
     pid = (unsigned short)pid;
     if (filter->Method0046B200(pid, buf)) {
         if (f.gamemode) {
@@ -593,16 +596,18 @@ void Func00498780(CRpc44A *arg)
     // esp+0x10, temp esp+0x14; orig temp 0x10, target
     // 0x14, bs 0x18): later declaration took the lower
     // slot, so declare target's struct first, temp second.
-    // Batch 17 R8: orig temp esp+0x10, target esp+0x14,
-    // bs esp+0x18; R7 two structs gave target 0x10/temp
-    // 0x14 (decl order was a no-op). One struct with the
-    // temp unioned into the pad word before target
-    // forces temp<target<bs layout.
+    // Batch 17 R8: union struct regressed 450->456
+    // (target slot fixed but ebp cache lost, movzx eax
+    // per use + g reloads). Batch 17 R9: back to R7
+    // two structs (exact size, slots swapped target
+    // 0x10/temp 0x14 vs orig temp 0x10/target 0x14)
+    // with declaration order swapped -- R7 declared
+    // tv first and target took the lower slot, so
+    // x first should put temp low.
     struct {
-        union {
-            CByte44A b;
-            int _pad;
-        };
+        CByte44A b;
+    } x;
+    struct {
         int target;
     } tv;
     tv.target = g_0051C18C44A->V57(sender);
@@ -645,8 +650,8 @@ void Func00498780(CRpc44A *arg)
     }
     {
         CBit44A bs;
-        tv.b.m_0 = ok;
-        bs.Write((char *)&tv.b, 8, 1);
+        x.b.m_0 = ok;
+        bs.Write((char *)&x.b, 8, 1);
         g_0051C18C44A->V32(g_sz004BE88844A, &bs, 1, 8, 0, sender, 0, 0);
     }
 }
@@ -709,15 +714,18 @@ void Func00498EA0(CRpc44A *arg)
     // buf esp+0x18 / bs esp+0x118). Base/derived frame
     // struct: base ctor zeroes buf first, derived bs member
     // constructs second, layout buf then bs by construction.
+    // Batch 17 R8: volatile len store was inert size
+    // (473): it scheduled after the bs ctor and the
+    // zero register edi stayed for EH-state/pool cmp.
+    // Batch 17 R9: orig len=0 immediate store sits
+    // inside the bs ctor push sequence (push 0/push
+    // len8/push data/lea bs/mov [len],0/call), EH
+    // state immediate after -- len declared and
+    // zeroed before the frame construction, plain.
+    int len = 0;
     CFrame00498EA0 frame(arg->m_0, (length / 8) + 1);
     char *buf = frame.buf;
     CBit44A &bs = frame.bs;
-    // Batch 17 R8: obj -8 is a kept zero register (xor
-    // edi; push edi; mov [len],edi; mov [ehstate],edi)
-    // vs orig push 0 + immediate len/EH-state stores.
-    // Volatile len store forces the immediate form.
-    int len;
-    *(volatile int *)&len = 0;
     int id;
     int state = g_004FC43844A->m_5e;
     if (state != 1) {
@@ -791,10 +799,14 @@ void Func00499090(CRpc44A *arg)
     // for-init (orig i reuses tick's ebp, xor ebp,ebp
     // after the tick store; a top-scope i competed for
     // a register from function entry).
+    // Batch 17 R9: obj sender=esi/pool=edi vs orig
+    // sender=edi/pool=esi (whole-function reg swap,
+    // -2 is the final widening below). Sender declared
+    // before pool this round.
     int tick;
     int id;
-    CPlayerPool44A *pool;
     CId44A sender = arg->m_8;
+    CPlayerPool44A *pool;
     CBit44A bs;
     pool = g_004FC43844A->m_8;
     // Batch 17: highest is a plain local cached in eax across
@@ -848,12 +860,13 @@ void Func00499090(CRpc44A *arg)
             }
     }
     {
-        // Batch 17 R6: R5 int-lvalue view emitted a dword
-        // load (mov edx,[pool+0x30d54], -1); orig xor edx +
-        // mov dx is the zero-int/ushort-store idiom into
-        // the dead highest slot.
-        highest = pool->m_30d54;
-        bs.Write((char *)&highest, 16, 1);
+        // Batch 17 R9: plain highest=m_30d54 emitted
+        // movzx edx,word (obj -2); orig xor edx/mov dx/
+        // dword slot store is the Write16U shape --
+        // block-scope unsigned short written directly,
+        // reusing the dead highest slot.
+        unsigned short w = pool->m_30d54;
+        bs.Write((char *)&w, 16, 1);
     }
     g_0051C18C44A->V32(g_sz004C00C444A, &bs, 1, 8, 0, sender, 0, 0);
 }
@@ -1421,17 +1434,20 @@ struct CUnk0049CD8044C {
     unsigned int m_0[100];
     int Method0049CD2044C(unsigned int *a);
     int Method00497E7044C(unsigned int *src, int carryIn);
-    bool Wrap(char *s, int base,
-              unsigned char *endptr, unsigned char *flag);
+    int Wrap(char *s, int base,
+             unsigned char *endptr, unsigned char *flag);
 };
 
-// Batch 17 R8: orig return is bool (xor eax/setne al,
-// mov eax,1 early) not unsigned char (obj setne al
-// alone, mov al,1, -5); digit tests are unsigned
-// (jb/ja, sub eax,imm, jae vs obj jl/jg, add -imm).
-// Coordinator: units.csv mangling E -> _N
-// (?Wrap@CUnk0049CD8044C@@QAE_NPADHPAE1@Z).
-__declspec(noinline) bool CUnk0049CD8044C::Wrap(char *s, int base,
+// Batch 17 R8: digit tests are unsigned (jb/ja, jae).
+// Batch 17 R9: return is int, not bool -- orig early
+// return is mov eax,1 (bool obj mov al,1, -3) while
+// the main return is xor eax/setne al (bool expr
+// widened to int). c is signed (orig movsx eax,byte
+// + sub eax,imm; unsigned c gave movzx + add -imm):
+// signed c, unsigned casts only on the range tests.
+// Coordinator: units.csv mangling _N -> H
+// (?Wrap@CUnk0049CD8044C@@QAEHPADHPAE1@Z).
+__declspec(noinline) int CUnk0049CD8044C::Wrap(char *s, int base,
                                     unsigned char *endptr,
                                     unsigned char *flag)
 {
@@ -1461,12 +1477,14 @@ __declspec(noinline) bool CUnk0049CD8044C::Wrap(char *s, int base,
     }
     for (;;) {
         unsigned int v;
-        unsigned int c = (unsigned char)*s;
-        if (c >= '0' && c <= '9') {
+        int c = *s;
+        if ((unsigned int)c >= '0' && (unsigned int)c <= '9') {
             v = c - '0';
-        } else if (c >= 'a' && c <= 'z') {
+        } else if ((unsigned int)c >= 'a' &&
+                   (unsigned int)c <= 'z') {
             v = c - 0x57;
-        } else if (c >= 'A' && c <= 'Z') {
+        } else if ((unsigned int)c >= 'A' &&
+                   (unsigned int)c <= 'Z') {
             v = c - 0x37;
         } else {
             break;
@@ -1495,7 +1513,7 @@ __declspec(noinline) bool CUnk0049CD8044C::Wrap(char *s, int base,
 // anchor inlines/drops with Wrap). Address-taken anchor
 // with a distinct arg: returning &Wrap forces a standalone
 // Wrap symbol the checker can slice; no mangling change.
-typedef bool (CUnk0049CD8044C::*CWrapPtr44C)(
+typedef int (CUnk0049CD8044C::*CWrapPtr44C)(
     char *s, int base, unsigned char *endptr, unsigned char *flag);
 CWrapPtr44C Anchor0049CD8044C(int distinct)
 {
@@ -1799,12 +1817,21 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // esp+0x10 (frame 0x11c = 4+4+0x114, no extra word):
     // one frame struct in that order, reference aliases
     // so the body below is unchanged.
+    // Batch 17 R9: R8 x=m_ushort emitted movzx (-3 over
+    // the three ushort writes, 724); R7 block ushort w
+    // locals widened xor+mov16 but took a home slot
+    // (frame +4, 728). Union w over the x slot in the
+    // frame struct: Write16U widening, no extra slot.
     struct CFrame0049DFC0 {
-        int x;
+        union {
+            int x;
+            unsigned short w;
+        };
         CByte44C b;
         CBit44C bs;
     } frame;
     int &x = frame.x;
+    unsigned short &w = frame.w;
     CByte44C &b = frame.b;
     CBit44C &bs = frame.bs;
     // Batch 17 R2: original widens each ushort member into
@@ -1819,8 +1846,8 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // (xor reg/mov reg16/dword store at x). Plain
     // x=m_0 assignment (no U16_44) is that shape and
     // removes the w home slot.
-    x = m_0;
-    bs.Write44C((char *)&x, 16, 1);
+    w = m_0;
+    bs.Write44C((char *)&w, 16, 1);
     // Batch 17 R6: R5 frame still +4 (sub 0x120 vs orig
     // 0x11c, bs +4) with i slot-allocated at top scope;
     // declare i at its zero point (orig xor edi,edi after
@@ -1845,10 +1872,10 @@ void CUnk0049DFC044C::Wrap(int playerid)
     bs.Write44C((char *)&x, 32, 1);
     b.m_0 = m_97;
     bs.Write44C((char *)&b, 8, 1);
-    x = m_a4;
-    bs.Write44C((char *)&x, 16, 1);
-    x = m_a6;
-    bs.Write44C((char *)&x, 16, 1);
+    w = m_a4;
+    bs.Write44C((char *)&w, 16, 1);
+    w = m_a6;
+    bs.Write44C((char *)&w, 16, 1);
     // Batch 17: original materializes 0xffff in eax once and
     // compares word ptr against ax; the literal form emitted
     // cmp word,-1 imm8 (-5 bytes).
@@ -1871,7 +1898,13 @@ void CUnk0049DFC044C::Wrap(int playerid)
         bs.Write44C((char *)&b, 8, 1);
         }
     }
-    b.m_0 = *(unsigned char *)&m_c1;
+    // Batch 17 R9: orig guard is mov eax,[m_c1]/cmp
+    // eax,edi/jle; count local after the byte write
+    // (R8) was inert (cmp mem). Count born before the
+    // byte write and feeding it, so its reload lands
+    // in eax for the guard.
+    int count = m_c1;
+    b.m_0 = *(unsigned char *)&count;
     bs.Write44C((char *)&b, 8, 1);
     // Batch 17 R5: R4 while-form still cmp-mem guard + jl
     // bottom (-2); orig reloads m_c1 into eax for the guard
@@ -1880,7 +1913,6 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // Batch 17 R8: orig guard loads m_c1 into eax
     // (cmp eax,edi/jle); obj cmp mem,edi (-2 total).
     {
-        int count = m_c1;
         if (count > i) {
         do {
             Wrap0049DD70(i, &bs);
@@ -2028,7 +2060,10 @@ __declspec(naked) double Func004A065D44C(double x, double y)
         test dword ptr [esp+0x17], 0x80
         jz L4a07e344C
         fld tbyte ptr [g_004EC67044C]
-        test ch,cl
+        ; Batch 17 R9: VC7.1 encodes test ch,cl as
+        ; 84 e9 (reg/rm swapped); orig is 84 cd.
+        _emit 0x84
+        _emit 0xcd
         jz L4a07d944C
         fchs
     L4a07d944C:
@@ -2036,7 +2071,8 @@ __declspec(naked) double Func004A065D44C(double x, double y)
         jmp L4a06d544C
     L4a07e344C:
         fldz
-        test ch,cl
+        _emit 0x84
+        _emit 0xcd
         jz Helper004A8A3E44C
         fchs
         jmp Helper004A8A3E44C
@@ -2542,10 +2578,10 @@ extern int g_0051C39C44C;          // _newmode
 // instruction-identical to orig; only the __finally
 // funclet placement differs (obj appended in-symbol,
 // orig in the mid-function gap at 0x4a119d, called).
-// Trial optimize("g",off): global-opt block reordering
-// is what moves the funclet to the end.
+// Batch 17 R9: optimize("g",off) trial exploded
+// 425 -> 615; reverted. Funclet placement is the
+// coordinator funclet-slice question, not a pragma.
 #pragma optimize("s", on)
-#pragma optimize("g", off)
 void *Func004A103544C(void *p, unsigned int size)
 {
     void *result;
@@ -2656,7 +2692,6 @@ void *Func004A103544C(void *p, unsigned int size)
         }
     }
 }
-#pragma optimize("g", on)
 #pragma optimize("", on)
 
 // Worker 44D, batch 10: CRT EH/libm internals 0x4a17f2-0x4afe51.
@@ -2727,13 +2762,11 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
     if (single) {
         // Batch 17 R4: orig je to the strlen block with the
         // wlen=srcLen fallthrough; if/else inverted the layout.
-        // Batch 17 R8: orig je to the strlen block with
-        // wlen=srcLen fallthrough after; obj hoisted the
-        // wlen store before the test. Invert the branch.
-        if (srcLen == -1)
-            wlen = (int)strlen(src) + 1;
-        else
-            wlen = srcLen;
+        // Batch 17 R8 if/else inverted the layout (jne
+        // to srcLen fallthrough; orig je to strlen
+        // block, wlen=srcLen fallthrough, wlen slot
+        // store after the merge). Batch 17 R9: ternary.
+        wlen = srcLen == -1 ? (int)strlen(src) + 1 : srcLen;
     }
     if (!single) {
         wlen = Import004B205444D(cpSrc, 1, src, srcLen, 0, 0);
@@ -2921,10 +2954,15 @@ int Func004AFD1644D(int sig)
     // global init through the handler/global tests and the
     // _lock(0)/slot stores; the declaration initializer
     // emitted and [ebp-0x1c],0 with no zero register.
-    // Batch 17 R8: orig xor ecx,ecx zero reg reused for
-    // global store, handler==0 cmp, global test and
-    // _lock(0) push; obj and [global],0 + imm cmps.
-    // Named zero used at all four sites.
+    // Batch 17 R8: named zero was inert (377, obj and
+    // [global],0 + test handler; orig xor ecx zero reg
+    // + cmp handler,ecx). Batch 17 R9: orig regs are
+    // slot=esi (mov esi,addr) handler=edi ptd=ebx, obj
+    // slot=ebx handler=esi ptd=edi -- split slot and
+    // handler assignments in the global cases so slot
+    // is born as an address, not inside the deref.
+    // Remaining +21 is the in-body __finally funclet
+    // (orig outlined at 0x4afe51, called).
     int zero = 0;
     global = zero;
     // Batch 16: original is a switch -- dec/sub test chain in
@@ -2934,15 +2972,18 @@ int Func004AFD1644D(int sig)
     // (+~25 bytes) and different register picks.
     switch (sig) {
     case 22:
-        handler = *(slot = &g_0051C6B844D);
+        slot = &g_0051C6B844D;
+        handler = *slot;
         global = 1;
         break;
     case 21:
-        handler = *(slot = &g_0051C6B444D);
+        slot = &g_0051C6B444D;
+        handler = *slot;
         global = 1;
         break;
     case 15:
-        handler = *(slot = &g_0051C6BC44D);
+        slot = &g_0051C6BC44D;
+        handler = *slot;
         global = 1;
         break;
     case 4:
@@ -2953,7 +2994,8 @@ int Func004AFD1644D(int sig)
                         Helper004AFCE844D(ptd->m_54, sig) + 2));
         break;
     case 2:
-        handler = *(slot = &g_0051C6B044D);
+        slot = &g_0051C6B044D;
+        handler = *slot;
         global = 1;
         break;
     default:
@@ -3067,25 +3109,25 @@ ansiPath:
     {
         const char *buf = src;
         char *converted = 0;
-        // Batch 17 R8: orig ansi path keeps locale in ebx
-        // (param reload, default into ebx) and cp in its
-        // param slot; R4 cpLocal inverted that. Named
-        // locale local, cp param modified in place.
-        int localeLocal = locale;
-        if (!localeLocal)
-            localeLocal = g_0051C64844D;
-        if (!cp)
-            cp = g_0051C65844D;
-        int ansiCp = Helper004AF62A44D(localeLocal);
+        // Batch 17 R9: R8 localeLocal regressed 466->471
+        // (frame push 0x20 vs orig 0x1c, extra slot).
+        // Revert to R7 cpLocal form; remaining +45 is
+        // the in-body __except funclet (orig outlined).
+        if (!locale)
+            locale = g_0051C64844D;
+        int cpLocal = cp;
+        if (!cpLocal)
+            cpLocal = g_0051C65844D;
+        int ansiCp = Helper004AF62A44D(locale);
         if (ansiCp == -1)
             return 0;
-        if (ansiCp != cp) {
-            converted = Func004AF66D44D(cp, ansiCp, src, &len, 0, 0);
+        if (ansiCp != cpLocal) {
+            converted = Func004AF66D44D(cpLocal, ansiCp, src, &len, 0, 0);
             if (!converted)
                 return 0;
             buf = converted;
         }
-        int result = Import004B217844D(localeLocal, type, buf, len, out);
+        int result = Import004B217844D(locale, type, buf, len, out);
         if (converted)
             Helper0049F66644D(converted);
         return result;
@@ -3122,21 +3164,19 @@ int Func004AEE7444D(int locale, int flags, const char *src, int srclen,
         // slot, n in ecx, p in eax, adjustment via or eax,-1 /
         // sub eax,ecx; the while-form cached srclen in esi and
         // rechecked *p after the loop.
-        // Batch 17 R8: orig trim keeps srclen in its param
-        // slot, n=ecx, p=eax, adjustment or eax,-1/sub;
-        // obj cached srclen in esi (p=ecx, n=eax). Slot-
-        // struct copy for the trim, assigned back after.
-        struct {
-            int srclen;
-        } sv;
-        sv.srclen = srclen;
-        const char *p;
-        int n;
-        for (p = src, n = sv.srclen - 1; n > 0 && *p; p++, n--)
-            ;
+        // Batch 17 R8 slot-struct trim improved
+        // 1008->1000 but obj still caches srclen in edi
+        // with a rotated loop. Batch 17 R9: orig loop
+        // is dec ecx/cmp *eax,0/je/inc eax/cmp ecx,0/
+        // jne with srclen adjusted in its param slot
+        // (add [srclen],-1-n) -- the pre-decrement
+        // while form, srclen param direct.
+        const char *p = src;
+        int n = srclen;
+        while (--n >= 0 && *p)
+            p++;
         if (!*p)
-            sv.srclen -= n + 1;
-        srclen = sv.srclen;
+            srclen -= n + 1;
     }
     // Batch 17 R3: same goto dispatch as 0x4ac853 (R2 switch
     // grew +4; orig cmp 2/0/1, wide block first).
@@ -3363,6 +3403,10 @@ int Func004A2D1C44D(CWinLoc44D *loc, int type, CTm44D *tm,
     // zero reg esi, frame 0x38); obj cached format in
     // ebx + tim in esi, zero edi, frame 0x40, -54.
     // Slot-struct format forces the reload shape.
+    // Batch 17 R9: R8 reference alias was inert (1085,
+    // format cached ebx, tim esi, zero edi, frame
+    // 0x40 vs orig 0x38). Use fv.format directly at
+    // every site so each access reloads the slot.
     struct {
         const char *format;
     } fv;
@@ -3377,7 +3421,6 @@ int Func004A2D1C44D(CWinLoc44D *loc, int type, CTm44D *tm,
         fv.format = tim->m_a8;
         break;
     }
-    const char *&format = fv.format;
     if (tim->m_b0 != 1) {
         CDateFmt44D fn = type == 2 ? Import004B21D444D
                                    : Import004B21D844D;
@@ -3389,7 +3432,7 @@ int Func004A2D1C44D(CWinLoc44D *loc, int type, CTm44D *tm,
         st.m_a = (unsigned short)tm->m_4;
         st.m_c = (unsigned short)tm->m_0;
         st.m_e = 0;
-        int len = fn(tim->m_ac, 0, &st, format, 0, 0);
+        int len = fn(tim->m_ac, 0, &st, fv.format, 0, 0);
         if (len) {
             int allocFlag = 0;
             char *buf;
@@ -3407,7 +3450,7 @@ int Func004A2D1C44D(CWinLoc44D *loc, int type, CTm44D *tm,
             }
             {
                 char *p = buf;
-                int n = fn(tim->m_ac, 0, &st, format, buf, len) - 1;
+                int n = fn(tim->m_ac, 0, &st, fv.format, buf, len) - 1;
                 while (n > 0 && *count > 0) {
                     **out = *p++;
                     (*out)++;
@@ -3421,7 +3464,7 @@ int Func004A2D1C44D(CWinLoc44D *loc, int type, CTm44D *tm,
         }
     }
 manual:
-    while (*format) {
+    while (*fv.format) {
         if (!*count)
             return 1;
         // Batch 17 R3: orig code is a byte slot at [ebp-0x19]
@@ -3429,19 +3472,19 @@ manual:
         // flag first so slot allocation separates them.
         int flag = 0;
         char code = 0;
-        const char *next = format + 1;
+        const char *next = fv.format + 1;
         int run = 1;
-        while (*next == *format) {
+        while (*next == *fv.format) {
             next++;
             run++;
         }
-        switch (*format) {
+        switch (*fv.format) {
         case 'a':
         case 'A':
-            if (!Helper004A956044D(format, g_004C076444D))
-                next = format + 5;
-            else if (!Helper004A956044D(format, g_004C076044D))
-                next = format + 3;
+            if (!Helper004A956044D(fv.format, g_004C076444D))
+                next = fv.format + 5;
+            else if (!Helper004A956044D(fv.format, g_004C076044D))
+                next = fv.format + 3;
             code = 'p';
             break;
         case 'M':
@@ -3455,17 +3498,17 @@ manual:
             else if (run == 2) code = 'H';
             break;
         case '\'':
-            format += run;
+            fv.format += run;
             if (!(run & 1))
                 continue;
-            while (*format) {
+            while (*fv.format) {
                 if (!*count)
                     return 1;
-                if (*format == '\'') {
-                    format++;
+                if (*fv.format == '\'') {
+                    fv.format++;
                     break;
                 }
-                COPYCHAR44D(format);
+                COPYCHAR44D(fv.format);
             }
             continue;
         case 'd':
@@ -3497,7 +3540,7 @@ manual:
                 else
                     ampm++;
             }
-            format = next;
+            fv.format = next;
             continue;
         }
         case 'y':
@@ -3510,10 +3553,10 @@ manual:
         if (code) {
             if (!Helper004A2AB644D(out, code, loc, tm, tim, flag))
                 return 0;
-            format = next;
+            fv.format = next;
             continue;
         }
-        COPYCHAR44D(format);
+        COPYCHAR44D(fv.format);
     }
     return 1;
 }
@@ -3562,8 +3605,14 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     int fracFlag = 0;
     int expFlag = 0;
     const char *p = nptr;
+    // Batch 17 R9: orig pushes ebx/esi/edi up front
+    // (c=bl, pd=esi, p=edi, state=eax); obj p=esi and
+    // ebx pushed late at the switch. c/state declared
+    // and c zeroed before the whitespace scan so c is
+    // born early. Remaining +9: GS cookie + jump
+    // table after function end (orig), digits slot.
     int state = 0;
-    char c;
+    char c = 0;
     CLd12_44D ld;
     // Batch 17 R8: orig frame 0x5c, digits at ebp-0x30;
     // obj frame 0x58, digits ebp-0x20, p=esi vs orig
@@ -3849,9 +3898,15 @@ finish:
 
 // ---- 0x004a6320 (_memcpy, actually memmove impl) ----
 // Batch 17 R8: naked-asm scaffolding, same decision
-// and evidence as 0x4a0850 above (identical 723B hand
+// and evidence as 0x4a0850 above (identical hand
 // MASM body; C++ unroll was 327). Transcribed verbatim
 // incl. Duff jump tables; revisit for all-C++ goal.
+// Batch 17 R9: body extent is 829B (0x4a6320..0x4a665d,
+// next function), not 723 -- same for 0x4a0850
+// (..0x4a0b8d); obj 829 is byte-exact for 0850 modulo
+// relocs. Table _emit entries here must carry this
+// copy's VAs (0850 entries + 0x5ad0), not 0850's.
+// Coordinator: functions.csv size 723 -> 829 both rows.
 __declspec(naked) void *Func004A632044D(void *dst, const void *src,
                                         unsigned int count)
 {
@@ -3894,16 +3949,16 @@ __declspec(naked) void *Func004A632044D(void *dst, const void *src,
         jmp dword ptr [ecx*4+tblDuffF44D]
         _emit 0x90
     tblAlignF44D:
-        _emit 0xc0
-        _emit 0x08
+        _emit 0x90
+        _emit 0x63
         _emit 0x4a
         _emit 0x00
-        _emit 0xec
-        _emit 0x08
+        _emit 0xbc
+        _emit 0x63
         _emit 0x4a
         _emit 0x00
-        _emit 0x10
-        _emit 0x09
+        _emit 0xe0
+        _emit 0x63
         _emit 0x4a
         _emit 0x00
     L4a08c044D:
@@ -3953,36 +4008,36 @@ __declspec(naked) void *Func004A632044D(void *dst, const void *src,
         _emit 0x49
         _emit 0x00
     tblDuffF44D:
-        _emit 0x93
-        _emit 0x09
-        _emit 0x4a
-        _emit 0x00
-        _emit 0x80
-        _emit 0x09
-        _emit 0x4a
-        _emit 0x00
-        _emit 0x78
-        _emit 0x09
-        _emit 0x4a
-        _emit 0x00
-        _emit 0x70
-        _emit 0x09
-        _emit 0x4a
-        _emit 0x00
-        _emit 0x68
-        _emit 0x09
-        _emit 0x4a
-        _emit 0x00
-        _emit 0x60
-        _emit 0x09
-        _emit 0x4a
-        _emit 0x00
-        _emit 0x58
-        _emit 0x09
+        _emit 0x63
+        _emit 0x64
         _emit 0x4a
         _emit 0x00
         _emit 0x50
-        _emit 0x09
+        _emit 0x64
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x48
+        _emit 0x64
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x40
+        _emit 0x64
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x38
+        _emit 0x64
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x30
+        _emit 0x64
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x28
+        _emit 0x64
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x20
+        _emit 0x64
         _emit 0x4a
         _emit 0x00
     L4a095044D:
@@ -4014,20 +4069,20 @@ __declspec(naked) void *Func004A632044D(void *dst, const void *src,
         _emit 0x8b
         _emit 0xff
     tblTailF44D:
-        _emit 0xac
-        _emit 0x09
+        _emit 0x7c
+        _emit 0x64
         _emit 0x4a
         _emit 0x00
-        _emit 0xb4
-        _emit 0x09
+        _emit 0x84
+        _emit 0x64
         _emit 0x4a
         _emit 0x00
-        _emit 0xc0
-        _emit 0x09
+        _emit 0x90
+        _emit 0x64
         _emit 0x4a
         _emit 0x00
-        _emit 0xd4
-        _emit 0x09
+        _emit 0xa4
+        _emit 0x64
         _emit 0x4a
         _emit 0x00
     L4a09ac44D:
@@ -4105,16 +4160,16 @@ __declspec(naked) void *Func004A632044D(void *dst, const void *src,
         jmp dword ptr [ecx*4+tblTailB44D]
         _emit 0x90
     tblAlignB44D:
-        _emit 0x4c
-        _emit 0x0a
+        _emit 0x1c
+        _emit 0x65
         _emit 0x4a
         _emit 0x00
-        _emit 0x70
-        _emit 0x0a
+        _emit 0x40
+        _emit 0x65
         _emit 0x4a
         _emit 0x00
-        _emit 0x98
-        _emit 0x0a
+        _emit 0x68
+        _emit 0x65
         _emit 0x4a
         _emit 0x00
     L4a0a4c44D:
@@ -4170,36 +4225,36 @@ __declspec(naked) void *Func004A632044D(void *dst, const void *src,
         _emit 0x49
         _emit 0x00
     tblDuffB44D:
+        _emit 0xbc
+        _emit 0x65
+        _emit 0x4a
+        _emit 0x00
+        _emit 0xc4
+        _emit 0x65
+        _emit 0x4a
+        _emit 0x00
+        _emit 0xcc
+        _emit 0x65
+        _emit 0x4a
+        _emit 0x00
+        _emit 0xd4
+        _emit 0x65
+        _emit 0x4a
+        _emit 0x00
+        _emit 0xdc
+        _emit 0x65
+        _emit 0x4a
+        _emit 0x00
+        _emit 0xe4
+        _emit 0x65
+        _emit 0x4a
+        _emit 0x00
         _emit 0xec
-        _emit 0x0a
+        _emit 0x65
         _emit 0x4a
         _emit 0x00
-        _emit 0xf4
-        _emit 0x0a
-        _emit 0x4a
-        _emit 0x00
-        _emit 0xfc
-        _emit 0x0a
-        _emit 0x4a
-        _emit 0x00
-        _emit 0x04
-        _emit 0x0b
-        _emit 0x4a
-        _emit 0x00
-        _emit 0x0c
-        _emit 0x0b
-        _emit 0x4a
-        _emit 0x00
-        _emit 0x14
-        _emit 0x0b
-        _emit 0x4a
-        _emit 0x00
-        _emit 0x1c
-        _emit 0x0b
-        _emit 0x4a
-        _emit 0x00
-        _emit 0x2f
-        _emit 0x0b
+        _emit 0xff
+        _emit 0x65
         _emit 0x4a
         _emit 0x00
     L4a0aec44D:
@@ -4231,20 +4286,20 @@ __declspec(naked) void *Func004A632044D(void *dst, const void *src,
         _emit 0x8b
         _emit 0xff
     tblTailB44D:
-        _emit 0x48
-        _emit 0x0b
+        _emit 0x18
+        _emit 0x66
         _emit 0x4a
         _emit 0x00
-        _emit 0x50
-        _emit 0x0b
+        _emit 0x20
+        _emit 0x66
         _emit 0x4a
         _emit 0x00
-        _emit 0x60
-        _emit 0x0b
+        _emit 0x30
+        _emit 0x66
         _emit 0x4a
         _emit 0x00
-        _emit 0x74
-        _emit 0x0b
+        _emit 0x44
+        _emit 0x66
         _emit 0x4a
         _emit 0x00
     L4a0b4844D:

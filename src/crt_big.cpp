@@ -197,18 +197,18 @@ extern "C" int __crtCompareStringA(int locale, int flags,
                                    const char *src2, int len2,
                                    int cp)
 {
-    // Round 8: explicit zero local declared before one and
-    // used for the compares/alloc inits/zero pushes.  Orig
-    // xor edi,edi / xor esi,esi / inc esi (edi=0, esi=1,
-    // both persistent: push edi for MB2WC null args, mov
-    // [ebp-x],edi alloc inits); obj flipped esi=0/edi=1 in
-    // rounds 6-7 (one last, then one first -- declaration
-    // order alone is a no-op) and re-materialized both
-    // constants in the alloc blocks (892 vs 900).  A named
-    // zero with its own live range, claimed first, is the
-    // allocator steering left.
-    int zero = 0;
+    // Round 8 explicit zero-before-one was inert (892 vs
+    // 900, obj still xor esi / xor edi / inc edi: esi=0,
+    // edi=1).  Orig xor edi,edi / xor esi,esi / inc esi
+    // (edi=0, esi=1, both persistent: push edi for MB2WC
+    // null args, mov [ebp-x],edi alloc inits, mov
+    // [ebp-x],esi alloc flags).  Round 9: both locals kept
+    // but one declared first -- in rounds 6-7 one-first had
+    // zero as a bare literal (the constant claimed esi);
+    // with zero as a named local declared second, one
+    // should claim esi first and zero fall to edi.
     int one = 1;
+    int zero = 0;
     int result;
     int alloc1;
     int alloc2;
@@ -386,18 +386,23 @@ struct CUnicodeStringCB {
 extern "C" int _output(CFileCB *stream, const char *format,
                        char *arglist)
 {
-    // Round 7: chained zero assignment below.  R6
-    // prefix[2] fixed the frame (0x254) and size (2010 =
-    // inventory; judged 2042 includes the 32 B jump table
-    // in the .text gap -- coordinator table allowance,
-    // not a code-size gap), but obj kept esi=0 (mov
+    // Round 8 write_char ternary was inert (2010 code =
+    // orig code; judged 2042 includes the 32 B jump table
+    // in the .text gap -- coordinator table allowance, not
+    // a code-size gap).  Obj still keeps esi=0 (mov
     // [ebp-x],esi / cmp eax,esi) where orig has xor eax
-    // zero stores and and dword [ebp-x],0.  The chained
-    // store value should not become a zero register.
-    int charsout;
-    int textlen;
-    char *mallocbuf;
-    int state;
+    // zero stores and and dword [ebp-x],0, and the slot map
+    // is shifted (obj chained stores [ebp-0x44]/-0x4c/
+    // -0x64, orig [ebp-0x48]/-0x4c/-0x60 = textlen/
+    // charsout/mallocbuf, state zero in ecx).  Round 9:
+    // declaration initializers instead of the round-7
+    // chained assignment -- initializer order is the slot
+    // steering, and state=0 at declaration keeps it in ecx
+    // at loop entry as orig.
+    int charsout = 0;
+    int textlen = 0;
+    char *mallocbuf = 0;
+    int state = 0;
     int flags;
     int width;
     int precision;
@@ -416,8 +421,6 @@ extern "C" int _output(CFileCB *stream, const char *format,
     char tmpbuf[8];
     char ch;
 
-    charsout = textlen = state = 0;
-    mallocbuf = 0;
     while ((ch = *format++) != 0 && charsout >= 0) {
         int cls;
         if (ch >= ' ' && ch <= 'x')
@@ -817,17 +820,18 @@ extern "C" int _output(CFileCB *stream, const char *format,
 // FALSIFIED: 3512.  Round 6 volatile format only also
 // FALSIFIED: 3511 vs 3452 and frame shrank 0x1cc->0x1c8.
 // Round 7 reference aliases FALSIFIED: 3589 vs 3452 (plain
-// parameters were 3425).  Round 8: plain parameters again
-// plus optimize("a",off) scoped to _input.  Orig keeps
-// format/arglist in their parameter home slots (inc dword
-// [ebp+0xc], mov esi,[ebp+0xc] reload after inc calls,
-// add [ebp+0x10],4) with ch in esi and edi as zero; obj
-// promoted format to edi across calls under the aliasing
-// assumption.  Aliasing off forces the home-slot reloads
-// without the volatile storm (rounds 4/6: 3511-3512).
-// /Os shapes (pop ecx) are orig, so "s" is kept; this is
-// the last function in the file, no restore needed.
-#pragma optimize("a", off)
+// parameters were 3425).  Round 8 optimize("a",off) was
+// inert (3425, format still promoted to edi, ch in ebx,
+// esi/ebx zero registers).  Orig keeps format/arglist in
+// their parameter home slots (inc dword [ebp+0xc], mov
+// esi,[ebp+0xc] reload after inc calls, add [ebp+0x10],4)
+// with ch in esi, edi as zero, xor eax zero stores at
+// entry -- no global promotion/CSE.  Round 9:
+// optimize("g",off) scoped to _input (SEH frame already
+// ebp-based, so the g-off frame cost does not apply);
+// /Os shapes (pop ecx) are orig, so "s" stays on.  This
+// is the last function in the file, no restore needed.
+#pragma optimize("g", off)
 extern "C" int _input(CFileCB *stream, const char *format,
                       char *arglist)
 {

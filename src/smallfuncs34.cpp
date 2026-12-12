@@ -220,13 +220,14 @@ static void Func0048BFC0(unsigned int symbol, CRange34 *rc,
         unsigned int bit = m >> 7;
         match <<= 1;
         bit &= 1;
-        // R8: +mask folded into index (orig ecx=mask&match
-        // / edx=m / push bit / shr edx,8 / ecx+=mask /
-        // edx+=ecx; R7 index+mask+hi computed hi first
-        // into ecx and index into edx, same size).
-        unsigned int index = (mask & match) + mask;
-        unsigned int hi = m >> 8;
-        Func0048BF20(rc, probs + (index + hi), bit);
+        // R9: single index expression, tree shaped as
+        // orig adds (orig ecx=mask&match / edx=m /
+        // push bit / shr edx,8 / ecx+=mask / edx+=ecx;
+        // R8 index/hi locals were inert -- hi computed
+        // first into ecx, index into edx, and bit&=1
+        // scheduled before match<<=1, same size).
+        unsigned int index = (m >> 8) + ((mask & match) + mask);
+        Func0048BF20(rc, probs + index, bit);
         m <<= 1;
         mask &= ~(m ^ match);
     } while (m < 0x10000);
@@ -259,16 +260,15 @@ static unsigned int Func0048C070(unsigned int symbol, unsigned short *probs,
     unsigned int price = 0;
     symbol |= 0x100;
     do {
-        // R7: idx declared before prob (orig ebx=bit part
-        // computed first, edi=prob, xor edi,ebx; R6
-        // prob-first swapped ebx/edi, same size).
-        unsigned int idx =
-            (unsigned int)((-(int)((symbol >> 7) & 1) >> 4) & 0x7f);
-        // R8: prob unshifted, >>4 in the index expression
-        // (orig ebx=idx part / edi=prob / and ebx,0x7f /
-        // shr edi,4 / xor edi,ebx; R7 prob>>4 local swapped
-        // ebx/edi, same size).
-        unsigned int prob = probs[symbol >> 8];
+        // R9: register idx/prob, idx built in two steps
+        // around the prob load (orig ebx=symbol>>7 /
+        // and ebx,1 / edi=symbol>>8 / movzx edi,prob /
+        // neg ebx / sar ebx,4 / and ebx,0x7f / shr edi,4
+        // / xor edi,ebx; R8 unshifted prob was inert --
+        // edi=idx / ebx=prob swap persisted, same size).
+        register unsigned int idx = (symbol >> 7) & 1;
+        register unsigned int prob = probs[symbol >> 8];
+        idx = (unsigned int)((-(int)idx >> 4) & 0x7f);
         price += prices[(prob >> 4) ^ idx];
         symbol <<= 1;
     } while (symbol < 0x10000);
@@ -387,10 +387,21 @@ static void Func0048C270(unsigned short *probs, CRange34 *rc,
 }
 
 // 0x0048c320
-__declspec(noinline) static void Func0048C320(unsigned int *prices, unsigned short *probs,
+__declspec(noinline) static void Func0048C320(unsigned int *prices,
+                  unsigned short *volatile probs,
                   unsigned int posState, unsigned int num,
                   unsigned int *out)
 {
+    // R9: volatile probs parameter (orig edx=probs from
+    // the stack slot before the pushes, push edi after
+    // the p1 load, edi=p1 copy, ecx=p1^0x7f0, a/b in
+    // ecx, probs reloaded from [esp+0x1c] in the loops;
+    // R8 p1c copy was inert -- probs still took edi in
+    // the prologue and p1/b took ecx/edx, same size).
+    // Coordinator: mangling PAG -> RAG, i.e.
+    // ?Func0048C320@@YAXPAIRAGII0@Z (volatile-pointer
+    // param, cf. 4092d0 RAD).  Caller 48c430 is matched;
+    // stack-arg call shape should not change.
     // R7: interleaved loads with shared t (orig a stored
     // first, then prices[(p1^0x7f0)>>4] in ecx,
     // prices[(p0^0x7f0)>>4] in eax, prices[p1>>4] in ebp,
@@ -589,16 +600,20 @@ static void Func0048C6A0(unsigned int index, CEnc34 *enc, unsigned int *out)
     // tests cur+4 (cmp [48*cur+enc+0x540],0), not cur+1 price.
     // Struct-cast access each time (no hoisted base, no macro
     // recompute): orig index=EAX->ESI, enc=ECX throughout.
-    // R8: cur declared first, enc plain (orig index
-    // eax->esi=cur, ecx=enc throughout, no calls; R7
-    // register enc forced esi=enc / ecx=cur, 208 vs
-    // orig 209).
-    unsigned int cur = index;
-    CEnc34 *e = enc;
-#define OPT(i) (((COpt34 *)EP(e, 0x53c))[i])
+    // R9: register cur, enc parameter used directly
+    // with no alias local (orig push ebx/ebp/esi /
+    // mov esi,eax / lea eax,[esi+esi*2] / edx=next /
+    // ebp=nextBack with ecx=enc throughout, no calls;
+    // R8 cur-first + e alias was inert, 208 vs orig
+    // 209 -- ecx=cur / esi=enc flip persisted, the
+    // alias gave enc a callee-saved seat.  R6 register
+    // cur alone also flipped, but that was with the
+    // alias present).
+    register unsigned int cur = index;
+#define OPT(i) (((COpt34 *)EP(enc, 0x53c))[i])
     unsigned int next = OPT(cur).m_10;
     unsigned int nextBack = OPT(cur).m_14;
-    EI(e, 0x18) = (int)cur;
+    EI(enc, 0x18) = (int)cur;
     do {
         if (OPT(cur).m_0 != 0) {
             OPT(next).m_10 = next - 1;
@@ -621,7 +636,7 @@ static void Func0048C6A0(unsigned int index, CEnc34 *enc, unsigned int *out)
         }
     } while (cur != 0);
     *out = OPT(0).m_14;
-    EI(e, 0x1c) = (int)OPT(0).m_10;
+    EI(enc, 0x1c) = (int)OPT(0).m_10;
 #undef OPT
 }
 
@@ -636,16 +651,15 @@ __declspec(noinline) void Func0048DC50(CEnc34 *enc, unsigned int posState)
     Func0048C490(0, posState, (CLen34 *)EP(enc, 0x32a6c), rc,
                  EI(enc, 0x64) == 0, (unsigned int *)EP(enc, 0x30d34));
     Func0048C110(6, rc, EPROB(enc, 0x32768), 0x3f);
-    // R7: count and value locals assigned in order (orig
-    // mov eax,0x1a / mov ebx,0x3ffffff; R6 count-in-arg
-    // scheduled ebx first, same size).
     {
-        // R8: value declared before count (orig mov
-        // eax,0x1a / mov ebx,0x3ffffff; R7 count-first
-        // locals still scheduled ebx first, same size).
-        unsigned int value = 0x3ffffff;
+        // R9: count local only, value as literal argument
+        // (orig mov eax,0x1a / mov ebx,0x3ffffff; R8
+        // value-before-count locals were inert, ebx still
+        // loaded first, same size -- both constants were
+        // freely schedulable locals.  A named count with
+        // a literal value arg changes the live ranges).
         unsigned int count = 0x1a;
-        Func0048BED0(count, value, rc);
+        Func0048BED0(count, 0x3ffffff, rc);
     }
     Func0048C150(4, rc, EPROB(enc, 0x32a4c), 0xf);
 }
@@ -928,6 +942,22 @@ int __stdcall Func0048ECC0(int a1, int a2, int a3, int a4, int a5,
 }
 
 // 0x0048f000 (quaternion to 3x3 matrix, 9 out pointers)
+// R9: squares through a forceinline helper (orig fld w /
+// mov eax,m00 / fld st(0) / mov ecx,m11 / fmulp st(1) per
+// square, paired m21/m02 loads late; R8 /Ob2 trial --
+// TU compiled separately for this unit, flags blank --
+// still gave fld w / fmul dword [esp+4] per square and
+// split m21/m02 loads, same size 205.  w*w references
+// the stack parameter twice, so VC7.1 folds the second
+// operand into fmul [mem]; a helper parameter copy is
+// already in st(0), so v*v should duplicate it with
+// fld st(0) / fmulp.  Keep the blank-flag /Ob2 unit;
+// reverting to /Ob1 would only re-test the R6 shape).
+static __forceinline float Sq0048F000(float v)
+{
+    return v * v;
+}
+
 void Func0048F000(float w, float x, float y, float z,
                   float *m00, float *m01, float *m02,
                   float *m10, float *m11, float *m12,
@@ -941,13 +971,13 @@ void Func0048F000(float w, float x, float y, float z,
     // mov edx,m02 together; obj loaded each after the
     // previous store).  If fld st(0) still absent, this
     // unit wants /Ob2 (coordinator trial, see report).
-    float ww = w * w;
+    float ww = Sq0048F000(w);
     float *p00 = m00;
-    float xx = x * x;
+    float xx = Sq0048F000(x);
     float *p11 = m11;
-    float yy = y * y;
+    float yy = Sq0048F000(y);
     float *p22 = m22;
-    float zz = z * z;
+    float zz = Sq0048F000(z);
     float *p21 = m21;
     float *p02 = m02;
     float xy;
@@ -1011,12 +1041,17 @@ struct CUnk0048F600 {
 
 void CUnk0048F600::Method()
 {
-    // R8: register i, plain count, flag initialised at declaration (orig
-    // esi=i zeroed before the pool test, ebx=count,
-    // mov dl,flag / test dl, frame 0x118; R7 register
-    // count spilled to the stack, flag compared in
-    // memory, frame 0x11c, 282 vs orig 268).
+    // R9: register i AND register count (orig esi=i
+    // zeroed before the pool test, cmp edi,esi, ebx=
+    // count pushed after the pool test, mov dl,flag /
+    // test dl, frame 0x118; R8 register i alone was
+    // inert for count -- still spilled to [esp+0xc],
+    // i zeroed late, flag compared in memory, frame
+    // 0x11c, 282 vs orig 268.  R7 register count alone
+    // also spilled; both together should take esi/ebx
+    // and drop the spill slot).
     register int i = 0;
+    register int count;
     CEnc34 *pool = (CEnc34 *)(*(void **)EP(g_004FC438, 8));
     if (!pool) {
         return;
@@ -1032,9 +1067,8 @@ void CUnk0048F600::Method()
         unsigned short x = m_d5;
         bs.Method0044DF40((char *)&x, 0x10, 1);
         {
-            int count =
-                EI(*(void **)EP(g_004FC438, 8), 0x30d50);
-            for (i = 0; i <= count; i++) {
+            count = EI(*(void **)EP(g_004FC438, 8), 0x30d50);
+            for (; i <= count; i++) {
                 void *player;
                 if ((unsigned short)i >= 1000) {
                     continue;
@@ -1052,7 +1086,8 @@ void CUnk0048F600::Method()
                 if (m_d5 >= 1000) {
                     continue;
                 }
-                unsigned char flag = EB(player, 0x28dd + m_d5);
+                register unsigned char flag =
+                    EB(player, 0x28dd + m_d5);
                 if (!flag) {
                     continue;
                 }

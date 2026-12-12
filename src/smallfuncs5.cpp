@@ -464,21 +464,21 @@ struct CNode0040FDA0 {
 
 void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
 {
-    while (node) {
-        // Child passed as a call-argument expression, no
-        // child local: with a named child (declared before
-        // or after the flag store, R6/R7, obj 52 vs orig
-        // 47) the flag RMW split into mov cl,[esi+2] / or
-        // cl,1 / mov [esi+2],cl interleaved with the child
-        // load and pushes. Orig is mov eax,[esi+8] / or
-        // byte ptr [esi+2],1 / push edi / push eax / mov
-        // [esi+0x20],di / call. Evaluating m_8 only as the
-        // argument lets the scheduler hoist its load ahead
-        // of a single memory-or, with nothing to interleave.
+    // For-loop form, child as call-argument expression:
+    // the while form (R8, obj 52 vs orig 47) still split
+    // the flag RMW into mov cl,[esi+2] / mov eax,[esi+8]
+    // / or cl,1 / pushes / mov [esi+2],cl, as did named
+    // child locals (R6/R7). Orig is mov eax,[esi+8] / or
+    // byte ptr [esi+2],1 / push edi / push eax / mov
+    // [esi+0x20],di / call, then node = [esi+0xc] with
+    // the test at the tail -- a for loop whose increment
+    // is node = node->m_c, so the child load, memory-or
+    // and value store schedule as one block with no
+    // separate next-pointer statement to interleave.
+    for (; node; node = node->m_c) {
         node->m_b2 |= 1;
         node->m_w20 = value;
         Walk0040FDA0(node->m_8, value);
-        node = node->m_c;
     }
 }
 
@@ -816,21 +816,21 @@ struct CUnk00497120 {
 
 int CUnk00497120::Find(int value)
 {
-    // List sub-object at +0x105 with its own Get, mirroring
-    // the matched 0x00496ee0/0x00496f20 finders: flat
-    // pp/count members with a count local, a member-read
-    // bound, or a second count copy (R6/R7, obj 61 vs
-    // orig 66) all CSE'd the Get bound into the loop-bound
-    // register esi and put value in edi. Orig keeps two
-    // count copies (esi loop bound, edi = esi for the
-    // inlined Get cmp eax,edi/jb with xor edx fallthrough)
-    // and value in ebx. Get on the sub-object (this+0x105,
-    // count at +0x109) is the shape that materialised the
-    // second copy in the matched neighbors.
+    // List sub-object at +0x105 with its own Get, as the
+    // matched 0x00496ee0/0x00496f20 finders: that shape
+    // (R8) is byte-identical except the compare -- obj
+    // cmp ebx,[edx+9] (3b 5a 09) vs orig cmp [edx+9],ebx
+    // (39 5a 09). The matched neighbors compare k ==
+    // elem->field and return elem; here the return is
+    // elem->m_5, which flips the operand the scheduler
+    // puts in the reg field. Writing the element field
+    // first, elem->m_9 == k, should emit the memory-
+    // destination cmp orig has, with everything else
+    // (two count copies esi/edi, value in ebx) unchanged.
     int k = value;
     for (unsigned int i = 0; i != (unsigned int)m_list.m_count; i++) {
         CElem00497120 *elem = m_list.Get(i);
-        if (k == elem->m_9) {
+        if (elem->m_9 == k) {
             return elem->m_5;
         }
     }
@@ -932,45 +932,54 @@ struct CUnk00483460 {
 
 void CUnk00483460::Dtor()
 {
-    // tmp default-declared before left, assigned from the
-    // Helper result: copy-initialisation with left/head
-    // locals (R6) and field-form head (R7) both emitted
-    // push eax (head) / mov eax,[eax] (left) / push eax /
-    // lea ecx,&tmp. Orig loads ecx=[eax] before any push,
-    // then push eax / push ecx / lea eax,&tmp / push eax.
-    // Declaring the return slot first, ahead of left, may
-    // evaluate left into ecx up front and free eax for
-    // the &tmp lea.
-    CIterRet00483460 tmp;
+    // Left local only, head read as the bare member in
+    // the call, tmp copy-initialised: tmp-first assign
+    // (R8) and the reference-head twin both emitted push
+    // eax (head) / mov eax,[eax] (left) / push eax / lea
+    // ecx,&tmp, as did left/head locals (R6) and field
+    // head with assignment (R7). Orig is mov eax,[esi+4]
+    // / mov ecx,[eax] / push eax / push ecx / lea
+    // eax,&tmp / push eax -- left materialised in ecx
+    // before any push, eax free for the &tmp lea once
+    // head is pushed. With left the only named local and
+    // m_4 re-read for the second argument, the scheduler
+    // has no head local to push first.
     CInner00483460 *left = m_4->m_0;
-    tmp = Helper(left, m_4);
+    CIterRet00483460 tmp = Helper(left, m_4);
     operator delete(m_4);
     m_4 = 0;
     m_8 = 0;
 }
 
 // 0x00491cb0
+struct CIter00491CB0 {
+    CInner00483460 *m_0;
+};
+
 struct CUnk00491CB0 {
     char _pad[4];
     CInner00483460 *m_4;
     int m_8;
-    CIterRet00483460 Helper(CInner00483460 *a, CInner00483460 *b);
+    CIterRet00483460 Helper(CIter00491CB0 a, CIter00491CB0 b);
     void Dtor();
 };
 
 void CUnk00491CB0::Dtor()
 {
-    // Twin A/B against 0x00483460: head bound as a
-    // reference to the member, left loaded through it.
-    // Copy-initialisation forms (R6/R7) pushed head
-    // before loading left into eax and lea'd &tmp into
-    // ecx. Orig is mov eax,[esi+4] / mov ecx,[eax] /
-    // push eax / push ecx / lea eax,&tmp. A reference
-    // head forces the member load into eax first and
-    // left through it into ecx, before the pushes.
-    CInner00483460 *&head = m_4;
-    CInner00483460 *left = head->m_0;
-    CIterRet00483460 tmp = Helper(left, head);
+    // Twin A/B against 0x00483460: iterator arguments by
+    // value, as an STL erase(begin, end) call. Pointer
+    // forms (R6/R7, reference head R8) all pushed head
+    // in eax before loading left into eax and lea'd
+    // &tmp into ecx. Orig is mov eax,[esi+4] / mov
+    // ecx,[eax] / push eax / push ecx / lea eax,&tmp /
+    // push eax. Passing 4-byte iterator values (left
+    // reinterpreted from m_4->m_0, head from m_4) makes
+    // both arguments value loads the scheduler must
+    // materialise in ecx/eax before the pushes, freeing
+    // eax for the &tmp lea.
+    CIterRet00483460 tmp =
+        Helper(*(CIter00491CB0 *)&m_4->m_0,
+               *(CIter00491CB0 *)&m_4);
     operator delete(m_4);
     m_4 = 0;
     m_8 = 0;
@@ -1375,18 +1384,19 @@ int __fastcall Compare00408450(const unsigned char *a,
     }
     // Orig tail: movzx edx,[b]; movzx eax,[a];
     // movzx edx,table[edx]; movzx eax,table[eax];
-    // sub eax,edx.  The single subtraction expression
-    // (R7) evaluated *a first into ecx and put the b
-    // lookup in ecx; cb/ca char locals plus rb/ra (R6)
-    // also landed ca/rb in ecx.  Naming only the two
-    // table results, rb (from *b) declared before ra
-    // (from *a) with no char locals, should evaluate
-    // the b side first into edx and the a side into
-    // eax, with the scheduler interleaving the loads
-    // ahead of the lookups as in orig.
-    int rb = g_table00408450[*b];
+    // sub eax,edx.  Naming both table results rb then
+    // ra (R8) put *a in ecx and the b lookup in ecx
+    // (movzx ecx,[ecx] / movzx edx,[edx] / movzx
+    // eax,table[ecx] / movzx ecx,table[edx] / sub
+    // eax,ecx); the single subtraction (R7) and cb/ca
+    // char locals (R6) also landed in ecx.  Naming only
+    // the a-side result and leaving the b lookup inline
+    // in the return expression should pin ra to eax
+    // (the subtraction result) and let the inline b
+    // side take edx, with the scheduler interleaving
+    // the char loads ahead of the table lookups.
     int ra = g_table00408450[*a];
-    return ra - rb;
+    return ra - g_table00408450[*b];
 }
 
 // 0x004084a0
@@ -1904,28 +1914,28 @@ int Get0041D820(int index, int *out1, int *out2, int flag)
 // 0x00410150
 void Free00410150(void **p)
 {
-    // Unconditional void** copy of p, decremented in
-    // place: base=p-1, p-- on the parameter, register
-    // param/local, and char* base-=4 (R7) all loaded p
-    // into eax for the null test, pushed ebx/esi/edi
-    // inside the branch and lea'd edi,[eax-4]. Orig
-    // pushes edi first, mov edi,[esp+8], test edi, then
-    // mov ebx,[edi-4] / sub edi,4. A plain copy local
-    // that is itself tested, decremented and passed to
-    // the final Helper call is the value that must live
-    // in edi from entry; count read through base[-1]
-    // before the decrement keeps the load order.
+    // Early-return guard on a copy of p: the if(base)
+    // block form (R8) loaded p into eax for the null
+    // test, pushed ebx/esi/edi inside the branch and
+    // lea'd edi,[eax-4], as did base=p-1, p-- on the
+    // parameter, register param/local and char*
+    // base-=4 (R7). Orig pushes edi first, mov
+    // edi,[esp+8], test edi, jz to the pop/ret, then
+    // mov ebx,[edi-4] / sub edi,4 / push esi. An
+    // early return makes base live from entry to the
+    // final Helper call on every path, so it should
+    // claim edi at entry instead of eax for the test.
     void **base = p;
-    if (base) {
-        int count = (int)base[-1];
-        base--;
-        for (int i = 1; i < count; i++) {
-            if (base[i]) {
-                Helper004080D0(base[i]);
-            }
+    if (!base)
+        return;
+    int count = (int)base[-1];
+    base--;
+    for (int i = 1; i < count; i++) {
+        if (base[i]) {
+            Helper004080D0(base[i]);
         }
-        Helper004080D0(base);
     }
+    Helper004080D0(base);
 }
 
 // ---- CRT-shaped (/Os) ----

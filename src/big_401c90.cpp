@@ -246,6 +246,36 @@
 //    volatile-blocked RMW forms (INC/DEC_ALT, ALIGN_ALT,
 //    SIGN_ALT: orig inc/xor/or on the alt slot, obj
 //    load/op/store, +5..+7 each).
+//  - Batch 17 round 9 (obj 5176 = orig 5176, byte
+//    mismatch; SDIV bind landed exactly): the mapped pair.
+//    Bind alt once in UDIV and UDIV_ALT (orig loads alt a
+//    single time -- ecx at 0x402630, eax at 0x402659 --
+//    and each divmod merges to one div, remainder edx
+//    straight to the alt slot; obj mentions volatile alt
+//    four times per case, so it emits two divs against
+//    the slot plus operand-slot spill/reload: blocks
+//    51/47 B vs orig 33/31 B, -34 combined, partly offset
+//    by a stk reload after UDIV since ecx holds obj's
+//    cached stk, cf. SDIV).  The remainder goes through a
+//    scoped temp, not operand, matching orig's lack of an
+//    operand-slot store in both blocks.  Add-back:
+//    hea is now volatile, mirroring alt (round 4).  Orig
+//    keeps hea memory-only (17 slot loads, 5 stores, 2
+//    folded cmps); obj R8 still folds 7 cmps against the
+//    hea slot and caches it between mentions, so forcing
+//    a load per mention should add roughly +20..+40
+//    (hea is read ~25x across CHKMEM/CHKMEM_D/
+//    CHKMEM_END/CHKSTACK/HEAP/SAVE_STATE), landing near
+//    5176 again with both changes orig-faithful.  Risk:
+//    the freed register caches frm instead and offsets
+//    the add-back, or volatile hea overshoots like
+//    volatile stk did in round 6 (hea mentions are ~1/3
+//    of stk's, so a +220-style blowup is not expected).
+//    Remaining known clusters, not touched: amx/data
+//    register swap (obj amx=ESI/data=EDI, orig reverse),
+//    operand/code/data slot rotation (obj 0x2c/0x30/0x34,
+//    orig 0x34/0x2c/0x30), pri not the early zero
+//    register, alt RMW forms, shared dispatch tails.
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memcmp)
@@ -441,7 +471,7 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
     cell operand;
     unsigned char *data;
     unsigned char *code;
-    cell hea;
+    volatile cell hea;
     cell frm;
     cell reset_hea;
     cell reset_stk;
@@ -912,20 +942,38 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
         case OP_UMUL:
             pri *= alt;
             break;
-        case OP_UDIV:
-            if (alt == 0)
+        case OP_UDIV: {
+            /* Round 9: bind alt once, as in orig (0x402630:
+             * mov ecx,[esp+0x14]; test ecx,ecx; mov eax,ebx;
+             * xor edx,edx; div ecx; remainder edx stored
+             * straight to the alt slot).  Mentioning volatile
+             * alt four times made obj emit two divs against
+             * the memory slot plus an operand spill/reload
+             * (block 51 B vs orig 33 B).  The remainder temp
+             * is scoped, not operand: orig has no operand-
+             * slot store in this block. */
+            cell _alt = alt;
+            if (_alt == 0)
                 RETURN_ERROR(AMX_ERR_DIVIDE);
-            operand = (ucell)pri % (ucell)alt;
-            pri = (ucell)pri / (ucell)alt;
-            alt = operand;
+            ucell _rem = (ucell)pri % (ucell)_alt;
+            pri = (ucell)pri / (ucell)_alt;
+            alt = (cell)_rem;
             break;
-        case OP_UDIV_ALT:
+        }
+        case OP_UDIV_ALT: {
+            /* Round 9: same bind-once.  Orig (0x402659)
+             * loads alt once into eax and divs by ebx once;
+             * obj re-read volatile alt per mention and
+             * emitted two divs plus operand spill/reload
+             * (block 47 B vs orig 31 B). */
+            cell _alt = alt;
             if (pri == 0)
                 RETURN_ERROR(AMX_ERR_DIVIDE);
-            operand = (ucell)alt % (ucell)pri;
-            pri = (ucell)alt / (ucell)pri;
-            alt = operand;
+            ucell _rem = (ucell)_alt % (ucell)pri;
+            pri = (ucell)_alt / (ucell)pri;
+            alt = (cell)_rem;
             break;
+        }
         case OP_SUB:
             pri -= alt;
             break;

@@ -662,15 +662,19 @@ void CUnk0045B070::Wrap(int a1, int a2, int a3, CArg0045B070 *a4)
         // fcomp st(1) / fstp st(0), 264 vs orig 266; orig
         // fst dword same slot + fcompp is the (float) cast
         // materialisation on a non-volatile spill).
-        double d = m_470 / m_718;
+        // R9: volatile double spill + cast in the compare
+        // (orig fstp qword [esp+8] / call / fld qword /
+        // fst dword same slot / fcompp, frame 0xc; R8 fd
+        // local was inert -- compiler still converted
+        // before the call, fstp dword / fcomp dword,
+        // frame 8, 260 vs orig 266.  R6 volatile without
+        // the cast gave fld qword / fcomp st(1) / fstp
+        // st(0), 264; volatile pins the spill/reload
+        // across the call, the cast adds the fst dword
+        // materialisation on the dead spill slot).
+        volatile double d = m_470 / m_718;
         float limit = Method0045AFE0();
-        // R8: float copy materialised after the call, then
-        // compared (orig fstp qword d across the call / fld
-        // d / fst dword same slot / fcompp, frame 0xc; R7
-        // cast-in-compare converted before the call:
-        // fstp dword / fcomp dword, frame 8, 260 vs 266).
-        float fd = (float)d;
-        if (fd > limit) {
+        if ((float)d > limit) {
             return;
         }
     }
@@ -724,13 +728,17 @@ void CUnk0045B3F0::Wrap(CPair0045B3F0 *v)
         // reloaded m_0, 215 vs orig 214).
         for (unsigned int i = 0; i < m_c; i++) {
             unsigned int src = (m_4 + i) % m_c;
+            // R9: both fields loaded before either store
+            // (orig push ebp / ebp=m_0[src].m_0 / store /
+            // edx=m_0[src].m_4 with m_0 kept in eax; R8
+            // store-between-loads was inert, 215 vs orig
+            // 214 -- f0 died at its store, so it took eax
+            // and m_0 was reloaded for f1, lea-esp nop
+            // instead of push ebp.  f0 live across the f1
+            // load forces a callee-saved seat).
             int f0 = m_0[src].m_0;
-            buf[i].m_0 = f0;
-            // R8: second field via named local too (orig
-            // push ebp / ebp=f0 / m_0 kept in eax for the
-            // m_4 load; R7 unnamed m_4 reloaded m_0 and
-            // used a 4-byte lea-esp nop, 215 vs orig 214).
             int f1 = m_0[src].m_4;
+            buf[i].m_0 = f0;
             buf[i].m_4 = f1;
         }
         m_8 = m_c;
@@ -834,23 +842,29 @@ struct CQueue0045D840 {
     CQueue0045D840();
     ~CQueue0045D840();
     void Method0044E2A0(void *p);
-    __forceinline unsigned int Size()
+    // R9: Size+Pop fused into one inline with register
+    // cap/head locals (orig ebp=q.m_c / ebx=q.m_4 loaded
+    // before the size test and cached through Pop, this
+    // spilled once at [esp+0x10], esi=e, edi=i; R8 split
+    // Size()/Pop() was inert, 246 vs orig 251 -- head/cap
+    // only lived inside Pop, so they took ecx/esi and
+    // this kept ebp, no ebx.  Fused, cap/head live from
+    // the size test through the pop arms).
+    __forceinline void *TryPop()
     {
-        // R7: ternary (orig cmp m_4,m_8 / ja to the wrap
-        // arm, fallthrough m_8-m_4; if/else inverted it).
-        return m_4 > m_8 ? m_c - m_4 + m_8 : m_8 - m_4;
-    }
-    __forceinline void *Pop()
-    {
-        // R8: head/cap locals (orig ebx=q.m_4 / ebp=q.m_c
-        // cached through Pop, this spilled once; R7 field
-        // form kept this in ebp and q fields in volatile
-        // regs, 246 vs orig 251, no ebx).
-        unsigned int head = ++m_4;
-        unsigned int cap = m_c;
+        register unsigned int cap = m_c;
+        register unsigned int head = m_4;
+        unsigned int size =
+            head > m_8 ? cap - head + m_8 : m_8 - head;
+        if (!size) {
+            return 0;
+        }
+        head++;
+        m_4 = head;
         if (head == cap) {
+            void *p = m_0[cap - 1];
             m_4 = 0;
-            return m_0[cap - 1];
+            return p;
         } else if (head == 0) {
             return m_0[cap - 1];
         } else {
@@ -875,8 +889,7 @@ void CUnk0045D840::Wrap()
     CElem0045D840 *e;
     CQueue0045D840 q;
     q.Method0044E2A0(m_10);
-    while (q.Size()) {
-        e = (CElem0045D840 *)q.Pop();
+    while ((e = (CElem0045D840 *)q.TryPop()) != 0) {
         if (!e->m_0) {
             for (int i = 0; i < e->m_4 + 1; i++) {
                 q.Method0044E2A0(&e->m_d0[i]);
@@ -1463,14 +1476,14 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
     // temp form swapped to or cl,al with pad in cl, and
     // the p local hoisted the this reload in the tail
     // loop ahead of the lea/push pair).
-    // R8: shifted random byte in its own local (orig
-    // shl al,4 / or al,dl with pad in dl, al kept for
-    // dst[1] across the memcpy; R7 inline form put pad
-    // in cl / or cl,al and reloaded it, same size).
-    {
-        unsigned char hi = (unsigned char)(Helper0045AF90() << 4);
-        pad = (unsigned char)(hi | pad);
-    }
+    // R9: compound-assign pad (orig mov dl,pad / shl
+    // al,4 / or al,dl / mov pad,al, al kept for dst[1]
+    // across the memcpy and reloaded only on the
+    // memmove arm; R8 hi local was inert -- pad still
+    // took cl, or cl,al, reloaded after the memcpy,
+    // same size, 4 byte diffs).  |= keeps the shifted
+    // random byte in al as the accumulator.
+    pad |= (unsigned char)(Helper0045AF90() << 4);
     if (src == dst) {
         Helper004A0850(dst + 2 + padCount, src, len);
     } else {
@@ -1482,9 +1495,10 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
     }
     ctx.Method0044E170(dst + 1, len + padCount + 1);
     {
-        unsigned char h = (unsigned char)ctx.m_8;
-        unsigned char hi = (unsigned char)(h << 4);
-        dst[0] = (unsigned char)(hi ^ h);
+        // R9: header byte reuses pad (orig mov dl,al /
+        // shl dl,4 / xor dl,al; R8 hi local took cl).
+        pad = (unsigned char)ctx.m_8;
+        dst[0] = (unsigned char)((pad << 4) ^ pad);
     }
     for (i = 0; i < *out; i += 8) {
         Method00463840(dst + i, dst + i + 4);
@@ -1500,40 +1514,46 @@ struct CUnk00463C60 {
 unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
                                  unsigned char *dst, int *out)
 {
-    // R8: len param used directly, pad is int (orig
-    // edi=src / esi=i / ebp=len, movzx esi,pad /
-    // sub ebp,esi / lea eax,[ebp-2]; R7 n copy gave
-    // ebp=src / edi=i / esi=len and folded the -2 into
-    // the subtraction, 253 vs orig 254).
-    int i = 0;
+    // R9: register src alias + register i, pad back to
+    // unsigned char (orig edi=src / esi=i / ebp=len /
+    // ebx=this-then-dst, al=dst[1] / and al,0xf /
+    // movzx esi,al / sub ebp,esi / lea eax,[ebp-2];
+    // R8 len-direct + int pad was worse, 255 vs orig
+    // 254 -- ebp=src / edi=i / esi=len rotation plus
+    // xor ecx,ecx / mov cl / and ecx,0xf pad widening.
+    // R7 n-copy was 253 with the same rotation).
+    register unsigned char *s = src;
+    register int i = 0;
     CLocal00463B50 ctx;
-    int pad;
+    unsigned char pad;
     unsigned char hdr;
     ctx.m_8 = 0;
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;
     ctx.m_4 = 0x58bf;
-    if (src && len >= 8 && len % 8 == 0) {
+    if (s && len >= 8 && len % 8 == 0) {
     for (; i < len; i += 8) {
-        Method004639C0(&src[i], &src[i + 4]);
+        Method004639C0(&s[i], &s[i + 4]);
     }
     hdr = dst[0];
-    pad = dst[1] & 0xf;
-    // R5: revert R4 *out-inline (253->251, orig 254), keep
-    // &src[i] form; pad/hdr declaration order swapped.
+    pad = (unsigned char)(dst[1] & 0xf);
     {
-        int outLen = len - pad - 2;
+        // R9: len decremented in place, -2 separate
+        // (orig sub ebp,esi / lea eax,[ebp-2] /
+        // lea ecx,[eax+esi+1] for the ctx call length).
+        len -= pad;
+        int outLen = len - 2;
         *out = outLen;
-        ctx.Method0044E170(src + 1, outLen + pad + 1);
+        ctx.Method0044E170(s + 1, outLen + pad + 1);
     }
     unsigned char h = (unsigned char)ctx.m_8;
     if ((unsigned char)((h << 4) ^ h) != hdr) {
         return 0;
     }
-    if (src == dst) {
-        Helper004A0850(dst, src + pad + 2, *out);
+    if (s == dst) {
+        Helper004A0850(dst, s + pad + 2, *out);
     } else {
-        memcpy(dst, src + pad + 2, *out);
+        memcpy(dst, s + pad + 2, *out);
     }
     return 1;
     }

@@ -233,36 +233,51 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // inverseElapsedTime form is restored verbatim below
         // (the round-6 code shape).
         //
-        // Eighth hypothesis is therefore not a source change
-        // but a per-unit flag trial the coordinator applies:
-        // /G6 (Pentium Pro scheduling model instead of the
-        // default blended /GB). All six remaining clusters
-        // (+0x2d8/+0x310 actualBitsReceived staging placement,
-        // +0x373 load rotation, +0x4e6 packetloss conversion
-        // order, +0x60e high-dword load vs add 7, +0x72c
-        // push/shr interleave) are same-multiset instruction
-        // reorders that survived operand swaps (R1), /8 (R2),
-        // block-head locals (R5), statement hoisting (R6)
-        // and division trees (R7, at a size cost). A different
-        // processor scheduling model is the remaining lever
-        // that reorders without changing the multiset: orig
-        // consistently schedules the u64->double conversion
-        // staging (load [esi+0xe0] into ebx at +0x2d8, before
-        // the [esp+0x48] store of messageDataBitsSent[3] low;
-        // [esi+0x108] load sunk after [esi+0x94]/[esi+0xe8])
-        // as if conversion subtrees outrank plain field loads,
-        // which is a latency-model difference, not a source
-        // shape difference. If /G6 is neutral or worse, this
-        // restored form is the same-size ndiff-74 baseline to
-        // keep. Packetloss stays inline as a control cluster.
+        // Round 8 (/G6 per-unit flag trial on this restored
+        // round-6 source) was exactly inert: the R8 obj hex
+        // is byte-identical to the R6 obj (same size 2341,
+        // ndiff 74, same six clusters +0x2d8/+0x310/+0x373/
+        // +0x4e6/+0x60e/+0x72c), so the Pentium Pro scheduling
+        // model does not perturb this block at all and the
+        // coordinator should revert the /G6 flag to the
+        // default blended model. That revert is not a codegen
+        // variable, which keeps round 9 single-variable.
+        //
+        // Ninth hypothesis, structural: declare the received
+        // KBits/sec local BEFORE the sent one (round 6 hoisted
+        // them sent-then-received; the reverse order is
+        // untested). Orig evaluates the received conversion
+        // first despite the argument order: load [esi+0xe0]
+        // into ebx at +0x2d8 and fild [esp+0x50] at +0x335,
+        // while the sent conversion's [esi+0xc0] load waits
+        // until +0x329 and its fild until +0x39a, after the
+        // received result is already fstp'd to its argument
+        // slot at +0x396. Three of the six clusters are that
+        // received subtree's staging placement (+0x2d8 e0 load
+        // before the [esp+0x48] store of messageDataBitsSent[3]
+        // low, +0x310 [esp+0x50] store before the [esp+0x2c]
+        // store / [esi+0xe4] load, +0x373 [esi+0x108] load
+        // sunk after [esi+0x94]/[esi+0xe8] around the fmul at
+        // +0x378): in obj each of those instructions sits one
+        // slot later, as if the received tree entered the
+        // scheduler's forest after the plain staging copies.
+        // Declaring received first puts its tree first in the
+        // statement forest, which is the tie-break input the
+        // earlier levers never changed (operand swaps R1, /8
+        // R2, block-head local R5, sent-first hoisting R6,
+        // division trees R7, /G6 R8). The instruction multiset
+        // is unchanged, so size should stay 2341; packetloss
+        // stays inline so +0x4e6 remains a control cluster,
+        // and +0x60e/+0x72c are downstream coin-flips of the
+        // same forest perturbation.
         float elapsedTime =
             (Helper0044E910() - s->connectionStartTime) * 0.001f;
         double inverseElapsedTime = 1.0 / elapsedTime;
-        double kbitsPerSecondSent =
-            (double)s->actualBitsSent * inverseElapsedTime * 0.001;
         double kbitsPerSecondReceived =
             (double)s->actualBitsReceived * inverseElapsedTime *
             0.001;
+        double kbitsPerSecondSent =
+            (double)s->actualBitsSent * inverseElapsedTime * 0.001;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"

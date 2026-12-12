@@ -2843,7 +2843,7 @@ address,size,name
 0x004a0600,84,FUN_004a0600
 0x004a065d,453,FUN_004a065d
 0x004a0822,40,FUN_004a0822
-0x004a0850,723,_memmove
+0x004a0850,829,_memmove
 0x004a0b8d,384,_localtime
 0x004a0d10,170,__alldiv
 0x004a0dc0,178,__allrem
@@ -3004,7 +3004,7 @@ address,size,name
 0x004a623c,8,FUN_004a623c
 0x004a6260,43,__freebuf
 0x004a6290,139,_strlen
-0x004a6320,723,_memcpy
+0x004a6320,829,_memcpy
 0x004a665d,475,__read_lk
 0x004a6838,171,__read
 0x004a68bf,8,FUN_004a68bf

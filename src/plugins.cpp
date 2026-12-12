@@ -230,23 +230,35 @@ void CPlugins::DoAmxUnload(void *pAmx)
 // store value is not a reusable zero register candidate,
 // so orig imm stores / test compares should return and
 // ebx should die (orig pushes ecx/ebp/esi, no ebx).
-// Round 8: optimize("a",off) scoped to this function (R7
-// chained assignment still gave ebx=0, 345 vs 360).  Orig
-// reloads every field (Load for its test, hModule for each
-// GetProcAddress, dwSupportFlags for the log arg) and uses
-// imm NULL stores / test compares with no zero register --
-// the aliasing assumption is what lets obj CSE the ctor
-// zero into ebx and reuse it for NULL stores/compares.
-// Restored immediately after so matched LoadPlugins and
-// the rest of the TU are untouched.
-#pragma optimize("a", off)
+// Round 8 optimize("a",off) was inert (345 vs 360, ebx=0
+// unchanged).  Orig reloads every field (Load for its
+// test, hModule for each GetProcAddress, dwSupportFlags
+// for the log arg) and uses imm NULL stores / test
+// compares with no zero register.  Round 9: revert the
+// pragma and the explicit == NULL / != NULL compares
+// (cmp eax,ebx form) to plain ! tests, and clear the
+// Amx/ProcessTick callbacks through forceinline helpers
+// so the NULL stores are not a reusable zero live range
+// -- with no later zero use, the ctor zero should die in
+// ecx (orig xor ecx / mov edx,eax) and ebx should die.
+static __forceinline void ClearAmxCallbacks(PluginData_s *pPluginData)
+{
+    pPluginData->AmxLoad = NULL;
+    pPluginData->AmxUnload = NULL;
+}
+
+static __forceinline void ClearProcessTick(PluginData_s *pPluginData)
+{
+    pPluginData->ProcessTick = NULL;
+}
+
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {
     // Orig zeroing shape (edx=this, ecx=0, esi after) is the
     // inlined PluginData_s constructor from a plain new.
     PluginData_s *pPluginData = new PluginData_s;
     pPluginData->hModule = LoadLibraryA(szPluginPath);
-    if (pPluginData->hModule == NULL) {
+    if (!pPluginData->hModule) {
         delete pPluginData;
         return FALSE;
     }
@@ -255,8 +267,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     pPluginData->Unload = (Unload_t)GetProcAddress(pPluginData->hModule, "Unload");
     pPluginData->Supports = (Supports_t)GetProcAddress(pPluginData->hModule, "Supports");
 
-    if (pPluginData->Load != NULL &&
-        pPluginData->Supports != NULL) {
+    if (pPluginData->Load && pPluginData->Supports) {
         pPluginData->dwSupportFlags = pPluginData->Supports();
         if ((int)(pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) {
             // Orig reloads dwSupportFlags for the log argument
@@ -271,13 +282,13 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
             pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
         } else {
-            pPluginData->AmxUnload = pPluginData->AmxLoad = NULL;
+            ClearAmxCallbacks(pPluginData);
         }
 
         if (pPluginData->dwSupportFlags & SUPPORTS_PROCESS_TICK) {
             pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
         } else {
-            pPluginData->ProcessTick = NULL;
+            ClearProcessTick(pPluginData);
         }
 
         if (!pPluginData->Load(m_pPluginData)) {
@@ -300,7 +311,6 @@ cleanup:
     delete pPluginData;
     return FALSE;
 }
-#pragma optimize("a", on)
 
 // 0x0046a740
 void CPlugins::LoadPlugins(const char *szSearchPath)

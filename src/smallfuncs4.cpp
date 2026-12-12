@@ -782,7 +782,7 @@ void Fill00469990(int *dst, int *end, int *src)
 struct CUnk0040BA20 {
     char _pad[0x58];
     volatile long long m_value;
-    long long SetValue(long long value, ...);
+    long long __fastcall SetValue(long long value, ...);
 };
 
 // Round 7: variadic MEMBER function.  R6 static variadic
@@ -794,10 +794,19 @@ struct CUnk0040BA20 {
 // >= -1 test is cmp high,-1 / jl skip / jg store /
 // cmp low,-1 / jb skip, stores to [ecx+0x58]/[ecx+0x5c],
 // volatile reload into eax/edx for the return.
-// COORDINATOR: units.csv mangling must change from
-// ?SetValue@CUnk0040BA20@@SA_JPAU1@H_JZZ to
-// ?SetValue@CUnk0040BA20@@QAE_J_JZZ .
-__declspec(noinline) long long
+// Round 9: R8 variadic member emitted QAA __cdecl
+// member (obj 48 vs orig 33: this on the stack at
+// [esp+4], value at [esp+8]/[esp+0xc], duplicated
+// tail).  Orig: this in ECX, value at [esp+4]/[esp+8],
+// PLAIN ret, and the sole caller (0x447f82: push edx /
+// push ecx / mov ecx,esi / call) does no cleanup --
+// caller-cleanup with this in ECX.  That is a variadic
+// __fastcall member: this stays in ECX, the __int64
+// goes on the stack, ellipsis makes it caller-cleanup.
+// COORDINATOR: mangling ?SetValue@CUnk0040BA20@@QAI_J_JZZ
+// RISK: if VC7.1 rejects __fastcall+ellipsis this TU
+// fails to compile -- revert to the R8 form then.
+__declspec(noinline) long long __fastcall
 CUnk0040BA20::SetValue(long long value, ...)
 {
     if (value >= -1) {
@@ -928,13 +937,27 @@ void CUnk00493310::Clear()
     // of the matched 0x465160/0x4674f0 constructors in
     // this TU; the trailing m_1c000 = 0 shares the zero
     // register with the loop stores.
+    // Round 9: named zero local + i != 0 (R8 obj 49 vs
+    // orig 38: lea eax,[ecx+0x18000] cursor, edx=count,
+    // entry jmp + lea ecx,[ecx] pad, imm-0 stores --
+    // ECX held this for the trailing store so no zero
+    // register was free).  Orig: mov eax,ecx (this) /
+    // push esi / lea edx,[eax+0x18000] / mov esi,0x1000
+    // / xor ecx,ecx / reg stores / mov [eax+0x1c000],ecx.
+    // A zero variable live across the loop and the
+    // trailing store is the fourth live value (this,
+    // cursor, count, zero) forcing count into pushed
+    // ESI and zero into ECX with this in EAX; i != 0
+    // (as in matched 0x465160/0x4674f0) drops the entry
+    // test the signed i > 0 form emitted.
+    int zero = 0;
     int *p = (int *)m_b;
-    for (int i = 4096; i > 0; i--) {
-        p[-4096] = 0;
-        *p = 0;
+    for (int i = 4096; i != 0; i--) {
+        p[-4096] = zero;
+        *p = zero;
         p++;
     }
-    m_1c000 = 0;
+    m_1c000 = zero;
 }
 
 // 0x0040a3d0

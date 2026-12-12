@@ -70,6 +70,15 @@ void flogprintf(const char *szFormat, ...)
     fflush(pLogFile);
 }
 
+// Round 9 helper for GetElapsedTime (see below).
+static __forceinline double ElapsedDelta(double cur_sec,
+                                         double &prev_time)
+{
+    double result = cur_sec - prev_time;
+    prev_time = cur_sec;
+    return result;
+}
+
 // 0x00492160
 double GetElapsedTime()
 {
@@ -102,20 +111,19 @@ double GetElapsedTime()
     }
 
     double cur_sec = (double)timeGetTime() * 0.001;
-    // Round 8: volatile prev_time.  Orig duplicates the
-    // fld st(1)/fsubrp/fxch/fstp prev_time tail on the
-    // static-init and steady paths (272), cur_sec kept under
-    // the difference on the x87 stack.  Plain result local
-    // (1-3), compound assignment (4), old-value local (5,
-    // 268), comma-store (6) and optimize("a") (7) all merged
-    // the tails into a stack spill (264).  Volatile load/store
-    // of prev_time are sequenced accesses the compiler cannot
-    // merge across the init-flag branch, and emit the same
-    // fld/fstp instructions orig has.
-    static volatile double prev_time = cur_sec;
-    double result = cur_sec - prev_time;
-    prev_time = cur_sec;
-    return result;
+    // Round 8 volatile prev_time was worse (262 vs 272,
+    // plain was 264): obj fst prev_time / fld prev_time /
+    // fsubr / stack spill, tails still merged.  Orig
+    // duplicates the fld st(1)/fsubrp/fxch/fstp prev_time
+    // tail on the static-init and steady paths, cur_sec
+    // kept under the difference on the x87 stack.  Round 9:
+    // revert volatile, delta computation in a forceinline
+    // helper taking prev_time by reference -- the inlined
+    // helper body is a separate block the tail merger
+    // should duplicate across the init-guard branch instead
+    // of cross-jumping into a spill.
+    static double prev_time = cur_sec;
+    return ElapsedDelta(cur_sec, prev_time);
 }
 
 // 0x00492380

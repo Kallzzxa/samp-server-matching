@@ -198,6 +198,9 @@ int Func00478C10(void *amx, int *params)
     }
     if (!str)
         return 0;
+    // R9: second extraction is plain macro + post fallback
+    // (single str2 assignment site; R8 nested double-else gave
+    // len=EDI/inc edi, orig len=EAX/lea edi,[eax+1], -2 bytes).
     {
         int cell;
         int len;
@@ -207,12 +210,12 @@ int Func00478C10(void *amx, int *params)
             str2 = (char *)_alloca(len + 1);
             if (str2)
                 Helper00403350(str2, cell, 0, len + 1);
-            else
-                str2 = g00478C10_004FC400;
         } else {
-            str2 = g00478C10_004FC400;
+            str2 = 0;
         }
     }
+    if (!str2)
+        str2 = g00478C10_004FC400;
     return g00478C10_004FC480.Method00478C10_0049EF10(str, str2, 0) != 0;
 }
 
@@ -460,10 +463,11 @@ struct CNet0047B650 {
 };
 extern CNet0047B650 *g0047B650_004FC438;
 
-// R8: widening through a ushort parameter emits xor reg,reg /
-// mov reg16 (orig at 47b650/47b730/485db0); direct int w =
-// ushort load emitted movzx (-2 per site in R7).
-static __forceinline int U16_0047B650(unsigned short v) { return v; }
+// R9: Write16U idiom -- ushort local/member whose address is
+// written emits xor reg,reg / mov reg16 / mov [slot],reg
+// (orig at 47b650/47b730/485db0). R8 U16() returning int into
+// an int slot was inert (still movzx, -2 per site), so v.w is
+// now unsigned short and assigned directly.
 extern char g0047B650_004BE8E4[];
 
 int Func0047B650(void *amx, int *params)
@@ -471,11 +475,11 @@ int Func0047B650(void *amx, int *params)
     CBit0047B650 bs;
     struct {
         CByte0047B650 y;
-        int w;
+        unsigned short w;
     } v;
-    v.w = U16_0047B650((unsigned short)params[1]);
+    v.w = (unsigned short)params[1];
     bs.Write0047B650_0044DF40((char *)&v.w, 16, 1);
-    v.w = U16_0047B650((unsigned short)params[2]);
+    v.w = (unsigned short)params[2];
     bs.Write0047B650_0044DF40((char *)&v.w, 16, 1);
     v.y.m_0 = *(unsigned char *)&params[3];
     bs.Write0047B650_0044DF40((char *)&v.y, 8, 1);
@@ -507,11 +511,11 @@ int Func0047B730(void *amx, int *params)
     CBit0047B730 bs;
     struct {
         CByte0047B730 y;
-        int w;
+        unsigned short w;
     } v;
-    v.w = U16_0047B650((unsigned short)params[2]);
+    v.w = (unsigned short)params[2];
     bs.Write0047B730_0044DF40((char *)&v.w, 16, 1);
-    v.w = U16_0047B650((unsigned short)params[3]);
+    v.w = (unsigned short)params[3];
     bs.Write0047B730_0044DF40((char *)&v.w, 16, 1);
     v.y.m_0 = *(unsigned char *)&params[4];
     bs.Write0047B730_0044DF40((char *)&v.y, 8, 1);
@@ -605,12 +609,14 @@ extern char g_sz0047D7A0_004BE944[];
 
 int Func0047D7A0(void *amx, int *params)
 {
+    // R9: par declared+initialised BEFORE bs so it is live
+    // across the bs ctor in source order (orig push esi before
+    // lea ecx,bs, params load sunk past pool test; R8 par after
+    // bs still sank push esi into the pool branch, bs/w slots
+    // shifted by 4, same size).
+    int *par = params;
     unsigned short w;
     CBit0047D7A0 bs;
-    // R8: params alias local live across the bs ctor (orig push
-    // esi before lea ecx,bs; R7 saved esi lazily after pool test,
-    // shifting bs/w slots by 4).
-    int *par = params;
     CPool0047D7A0 *pool = g_p0047D7A0_004FC438->m_8;
     if (pool && (unsigned short)par[1] < 1000 &&
         pool->m_24de4[(unsigned short)par[1]]) {
@@ -786,11 +792,11 @@ void CUnk00485DB0::Wrap(char *p)
         CBit00485DB0 bs;
         struct {
             CByte00485DB0 y;
-            int w;
+            unsigned short w;
         } v;
         v.y.m_0 = 0xce;
         bs.Write((char *)&v.y, 8, 1);
-        v.w = U16_0047B650(m_2d53);
+        v.w = m_2d53;
         bs.Write((char *)&v.w, 16, 1);
         bs.Write2(p, 0x28);
         g_p00485DB0_004FC438->Send00493D40(&bs, m_2d53, 0);
@@ -1270,21 +1276,23 @@ struct CUnk0048A230 {
 };
 void CUnk0048A230::Wrap(int a1, int model)
 {
-    // R8: p declared in-branch with initializer (orig this=EDI,
-    // p=ESI; R7 function-scope p swapped them).
+    // R9: explicit self alias (orig this=EDI, p=ESI; R7/R8
+    // implicit this took ESI and p EDI, same size). Alias is
+    // the first long-lived local after model=EBX.
+    CUnk0048A230 *self = this;
     if ((unsigned short)model >= 0x3e8 &&
         (unsigned short)model <= 0x4a9) {
         unsigned char idx = (unsigned char)(model + 0x18);
         unsigned char *p =
-            (unsigned char *)this + 0xb7 + g_table0048A230[idx];
+            (unsigned char *)self + 0xb7 + g_table0048A230[idx];
         if (*p && *p - 1 == idx) {
             CBit0048A230 bs;
-            unsigned short w = m_64;
+            unsigned short w = self->m_64;
             bs.Method0044DF40((char *)&w, 16, 1);
             *(int *)&w = model;
             bs.Method0044DF40((char *)&w, 16, 1);
             g_pNetGame0048A230->Send00493B20(g_sz0048A230, &bs,
-                                             m_64, a1, 2);
+                                             self->m_64, a1, 2);
             *p = 0;
         }
     }
@@ -1522,32 +1530,9 @@ void AnchorSmallfuncs33AC50(void *p, void *q)
     Func0048AC50((CUnk0048AC50 *)((char *)q + *(int *)p));
 }
 
-static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 *p)
-{
-    // R8: limit declared before d (orig limit=ECX, d=EDX,
-    // interleaved loads; R7 d-first gave limit=EDX/d=ECX).
-    unsigned int limit = (unsigned int)-1 - p->m_4;
-    unsigned int d = p->m_18 - p->m_14;
-    if (d < limit) {
-        limit = d;
-    }
-    unsigned int avail = p->m_c - p->m_4;
-    unsigned int t = avail;
-    if (t > p->m_44) {
-        t -= p->m_44;
-    } else if (t != 0) {
-        t = 1;
-    }
-    if (t < limit) {
-        limit = t;
-    }
-    if (avail > p->m_20) {
-        avail = p->m_20;
-    }
-    p->m_10 = avail;
-    p->m_8 = p->m_4 + limit;
-    return p;
-}
+// R9: definition moved to src/lzma33.cpp (TU-split);
+// declaration + anchor stay here so matched callers
+// 48aca0/48ad70 keep their eax=p call convention.
 
 // ---- 0x0048aca0 (stack args; tail-jmp 0x0048ac50 in orig) ----
 struct CUnk0048ACA0 {
@@ -1638,79 +1623,7 @@ static __declspec(noinline) void Func0048AD70(CUnk0048AD70 *p)
     Func0048AC50((CUnk0048AC50 *)p);
 }
 
-// ---- 0x0048adc0 (eax = len in orig, 9 stack args; plain ret;
-//      LzFind GetMatchesSpec2 shape) ----
-static __declspec(noinline) unsigned int *Func0048ADC0(
-    unsigned int len, unsigned int lenLimit, unsigned int matchPos,
-    unsigned int pos, unsigned char *cur, unsigned int *son,
-    unsigned int cyclicBufferPos, unsigned int cyclicBufferSize,
-    unsigned int cutValue, unsigned int *distances);
-
-// R8: shaped anchor BEFORE the callee body (as 48ac50), len
-// computed as the orig caller 48b560 does (avail clamped to
-// >= 3 in EAX); R7 end-of-TU anchor with plain load gave
-// len=ECX.
-struct CAnchor0048ADC0 {
-    unsigned char *m_0;
-    unsigned int m_4;
-    char _pad[8];
-    unsigned int m_10;
-    unsigned int m_14;
-    unsigned int m_18;
-    char _pad2[8];
-    unsigned int *m_24;
-    unsigned int *m_28;
-    unsigned int m_2c;
-    unsigned int m_30;
-};
-unsigned int *AnchorSmallfuncs33ADC0(void *p, void *q)
-{
-    CAnchor0048ADC0 *mf = (CAnchor0048ADC0 *)p;
-    unsigned int len = *(unsigned int *)q;
-    if (len < 3)
-        len = 3;
-    return Func0048ADC0(len, mf->m_10, mf->m_24[0], mf->m_4,
-                        mf->m_0, mf->m_28, mf->m_14, mf->m_18,
-                        mf->m_30, (unsigned int *)q);
-}
-
-static __declspec(noinline) unsigned int *Func0048ADC0(
-    unsigned int len, unsigned int lenLimit, unsigned int matchPos,
-    unsigned int pos, unsigned char *cur, unsigned int *son,
-    unsigned int cyclicBufferPos, unsigned int cyclicBufferSize,
-    unsigned int cutValue, unsigned int *distances)
-{
-    unsigned int len2;
-    son[cyclicBufferPos] = matchPos;
-    for (;;) {
-        unsigned int delta = pos - matchPos;
-        if (cutValue-- == 0 || delta >= cyclicBufferSize) {
-            return distances;
-        }
-        {
-            unsigned int *pair =
-                son + (cyclicBufferPos - delta +
-                       (cyclicBufferPos < delta ? cyclicBufferSize : 0));
-            unsigned char *pb = cur - delta;
-            matchPos = *pair;
-            if (pb[len] == cur[len] && pb[0] == cur[0]) {
-                for (len2 = 1; len2 != lenLimit; len2++) {
-                    if (pb[len2] != cur[len2]) {
-                        break;
-                    }
-                }
-                if (len < len2) {
-                    *distances++ = len2;
-                    len = len2;
-                    *distances++ = delta - 1;
-                    if (len2 == lenLimit) {
-                        return distances;
-                    }
-                }
-            }
-        }
-    }
-}
+// ---- 0x0048adc0: moved to src/lzma33.cpp in R9 ----
 
 // ---- 0x0048b160 (eax = p in orig; tail-jmp 0x0048ad70 when limit hit) ----
 struct CUnk0048B160 {
@@ -1780,166 +1693,8 @@ __declspec(noinline) int Func0048B180(CUnk0048B180 *p, unsigned int *out)
     return ret;
 }
 
-// ---- 0x0048b7a0 (stack args, cdecl; bt3 skip loop) ----
-struct CUnk0048B7A0 {
-    unsigned char *m_0;
-    unsigned int m_4;
-    unsigned int m_8;
-    char _pad[4];
-    unsigned int m_10;
-    unsigned int m_14;
-    unsigned int m_18;
-    char _pad2[8];
-    unsigned int *m_24;
-    unsigned int *m_28;
-    unsigned int m_2c;
-    unsigned int m_30;
-    char _pad3[0x60 - 0x34];
-    unsigned int m_60[256];
-};
-
-extern void Helper0048B7A0_0048B030(
-    unsigned int avail, unsigned int oldPos, unsigned int pos,
-    unsigned char *data, unsigned int *son, unsigned int cyclicPos,
-    unsigned int cyclicSize, unsigned int cutValue);
-
-__declspec(noinline) void Func0048B7A0(CUnk0048B7A0 *p, unsigned int count)
-{
-    do {
-        unsigned int avail = p->m_10;
-        if (avail < 3) {
-            Func0048B160((CUnk0048B160 *)p);
-        } else {
-            unsigned int hashValue = p->m_60[p->m_0[0]] ^ p->m_0[1];
-            unsigned int hash2Value = hashValue & 0x3ff;
-            hashValue ^= (unsigned int)p->m_0[2] << 8;
-            hashValue &= p->m_2c;
-            {
-                // R8: hash/pos locals at the oldPos point only
-                // (orig ecx=hash base, ebx=oldPos, edi=pos, count
-                // dec in stack slot; R7 direct member access
-                // lea'd the slot address and kept count in EBX).
-                unsigned int *hash = p->m_24;
-                unsigned int oldPos = hash[hashValue + 0x400];
-                unsigned int pos = p->m_4;
-                hash[hashValue + 0x400] = pos;
-                hash[hash2Value] = pos;
-                Helper0048B7A0_0048B030(avail, oldPos, pos, p->m_0,
-                                        p->m_28, p->m_14, p->m_18, p->m_30);
-            }
-            p->m_14++;
-            p->m_0++;
-            if (++p->m_4 == p->m_8) {
-                Func0048AD70((CUnk0048AD70 *)p);
-            }
-        }
-    } while (--count != 0);
-}
-
-// ---- 0x0048b850 (stack args, cdecl; bt4 skip loop) ----
-struct CUnk0048B850 {
-    unsigned char *m_0;
-    unsigned int m_4;
-    unsigned int m_8;
-    char _pad[4];
-    unsigned int m_10;
-    unsigned int m_14;
-    unsigned int m_18;
-    char _pad2[8];
-    unsigned int *m_24;
-    unsigned int *m_28;
-    unsigned int m_2c;
-    unsigned int m_30;
-    char _pad3[0x60 - 0x34];
-    unsigned int m_60[256];
-};
-
-extern void Helper0048B850_0048B030(
-    unsigned int avail, unsigned int oldPos, unsigned int pos,
-    unsigned char *data, unsigned int *son, unsigned int cyclicPos,
-    unsigned int cyclicSize, unsigned int cutValue);
-
-__declspec(noinline) void Func0048B850(CUnk0048B850 *p, unsigned int count)
-{
-    do {
-        unsigned int avail = p->m_10;
-        if (avail < 4) {
-            Func0048B160((CUnk0048B160 *)p);
-        } else {
-            unsigned int hashValue = p->m_60[p->m_0[0]] ^ p->m_0[1];
-            unsigned int hash2Value = hashValue & 0x3ff;
-            hashValue ^= (unsigned int)p->m_0[2] << 8;
-            unsigned int hash3Value = hashValue & 0xffff;
-            hashValue ^= p->m_60[p->m_0[3]] << 5;
-            hashValue &= p->m_2c;
-            // R8: hash/pos locals (orig eax=hash base, ebp=oldPos,
-            // ebx=pos, avail in the p arg slot; R7 lea + avail=EBP).
-            unsigned int *hash = p->m_24;
-            unsigned int oldPos = hash[hashValue + 0x10400];
-            unsigned int pos = p->m_4;
-            hash[hashValue + 0x10400] = pos;
-            hash[hash3Value + 0x400] = pos;
-            hash[hash2Value] = pos;
-            Helper0048B850_0048B030(avail, oldPos, pos, p->m_0,
-                                    p->m_28, p->m_14, p->m_18, p->m_30);
-            p->m_14++;
-            p->m_0++;
-            if (++p->m_4 == p->m_8) {
-                Func0048AD70((CUnk0048AD70 *)p);
-            }
-        }
-    } while (--count != 0);
-}
-
-// ---- 0x0048b930 (stack args, cdecl; bt4 hash-only skip loop) ----
-struct CUnk0048B930 {
-    unsigned char *m_0;
-    unsigned int m_4;
-    unsigned int m_8;
-    char _pad[4];
-    unsigned int m_10;
-    unsigned int m_14;
-    unsigned int m_18;
-    char _pad2[8];
-    unsigned int *m_24;
-    unsigned int *m_28;
-    unsigned int m_2c;
-    unsigned int m_30;
-    char _pad3[0x60 - 0x34];
-    unsigned int m_60[256];
-};
-
-__declspec(noinline) void Func0048B930(CUnk0048B930 *p, unsigned int count)
-{
-    do {
-        if (p->m_10 < 4) {
-            Func0048B160((CUnk0048B160 *)p);
-        } else {
-            // R8: mask/pos locals before the hash calc (orig
-            // ebp=mask then oldPos, ebx=pos; R7 no ebp push,
-            // mask as mem operand, lea slot address).
-            unsigned int mask = p->m_2c;
-            unsigned int pos = p->m_4;
-            unsigned int hashValue = p->m_60[p->m_0[0]] ^ p->m_0[1];
-            unsigned int hash2Value = hashValue & 0x3ff;
-            hashValue ^= (unsigned int)p->m_0[2] << 8;
-            unsigned int hash3Value = hashValue & 0xffff;
-            hashValue ^= p->m_60[p->m_0[3]] << 5;
-            hashValue &= mask;
-            unsigned int *hash = p->m_24;
-            unsigned int oldPos = hash[hashValue + 0x10400];
-            hash[hashValue + 0x10400] = pos;
-            hash[hash3Value + 0x400] = pos;
-            hash[hash2Value] = pos;
-            p->m_28[p->m_14] = oldPos;
-            p->m_14++;
-            p->m_0++;
-            if (++p->m_4 == p->m_8) {
-                Func0048AD70((CUnk0048AD70 *)p);
-            }
-        }
-    } while (--count != 0);
-}
+// ---- 0x0048b7a0 / 0x0048b850 / 0x0048b930: moved to
+// src/lzma33.cpp in R9 (TU-split, see that file) ----
 
 // ---- 0x0048bc40 (stack args, cdecl; LZMA props validate/store) ----
 struct CProps0048BC40 {

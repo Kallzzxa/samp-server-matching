@@ -33,6 +33,17 @@ void con_echo()
     }
 }
 
+// Round 9 helper for con_kick/con_players: the name pointer
+// is passed through the inet_ntoa call so its live range
+// crosses that call in the IR (see con_kick).  Forceinline
+// so no call remains; the dummy argument is the point.
+static __forceinline char *InetNtoaNamed(char *szPlayerName,
+                                         struct in_addr in)
+{
+    (void)szPlayerName;
+    return inet_ntoa(in);
+}
+
 // 0x0048fc00
 void con_kick()
 {
@@ -48,26 +59,26 @@ void con_kick()
     // the id for the name imul, then calls inet_ntoa; a szIP local
     // let the scheduler call inet_ntoa first with a 3-operand imul).
     if (wPlayerId < 1000 && pPlayerPool->m_bPlayerSlotState[wPlayerId]) {
-        // Round 8: name assigned BEFORE GetPlayerIDFromIndex.
-        // Orig lea ebx,[eax+ebx+0x26d24] sits between that call
-        // and inet_ntoa, overwriting the pool register (ebx)
-        // while esi keeps the id for the %d push -- the name
-        // pointer is live across both calls in a callee-saved
-        // register, as in matched con_ban where it is reused
-        // after logprintf.  Every shape with the assignment
-        // after GetPlayerID (inline rounds 1-3, sequenced
-        // locals 4-5, comma-assignment 6-7) sank the imul/lea
-        // past inet_ntoa into ecx (145 vs 147).  Assigning
-        // before the first call makes the live range start
-        // there; the pure lea can sink past GetPlayerID but
-        // the ebx allocation should pin it before inet_ntoa.
-        char *szPlayerName = pPlayerPool->m_szPlayerName[wPlayerId];
+        // Round 8 name-before-GetPlayerID was inert (145 vs
+        // 147, imul/lea still sank past inet_ntoa into ecx):
+        // a pure lea whose only use is the logprintf push is
+        // always sinkable, wherever it is sequenced.  Orig
+        // mov eax,esi / imul eax,eax,25 / push ecx /
+        // lea ebx,[eax+ebx+0x26d24] / call inet_ntoa has the
+        // name in callee-saved ebx (pool register reused)
+        // live across inet_ntoa, as in matched con_ban where
+        // the name is reused after logprintf.  Round 9: name
+        // assigned after GetPlayerID (orig order) and passed
+        // through the forceinline inet_ntoa wrapper, so the
+        // name value itself crosses the call and must claim
+        // ebx before it.
         PlayerID player_id;
         pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, (int)wPlayerId);
+        char *szPlayerName = pPlayerPool->m_szPlayerName[wPlayerId];
 
         struct in_addr in = *(struct in_addr *)&player_id;
         logprintf("%s <#%d - %s> has been kicked.", szPlayerName,
-                  (int)wPlayerId, inet_ntoa(in));
+                  (int)wPlayerId, InetNtoaNamed(szPlayerName, in));
         pNetGame->KickPlayer(wPlayerId);
     }
 }
@@ -209,22 +220,26 @@ void con_players()
         for (int i = 0; i < 1000; i++) {
             if ((unsigned short)i < 1000 &&
                 pPlayerPool->m_bPlayerSlotState[(unsigned short)i] == 1) {
-                // Round 8: name assigned BEFORE
-                // GetPlayerIDFromIndex (as con_kick).  Orig
-                // imul esi,esi,25 / lea esi,[esi+ebp+0x26d24]
-                // sits between that call and inet_ntoa, name
-                // live across inet_ntoa + GetLastPing in esi
-                // (edi keeps i).  Assignment after the call
-                // (inline/comma rounds 1-7) sank imul/lea past
-                // both calls into edx (same size, +0x5a).
-                char *szPlayerName =
-                    pPlayerPool->m_szPlayerName[(unsigned short)i];
+                // Round 8 name-before-GetPlayerID was inert
+                // (same size, first diff +0x5a: imul/lea still
+                // sank past inet_ntoa + GetLastPing into edx).
+                // Orig imul esi,esi,25 / lea esi,[esi+ebp+
+                // 0x26d24] sits between GetPlayerID and
+                // inet_ntoa, name live across both calls in
+                // esi (edi keeps i).  Round 9: name assigned
+                // after GetPlayerID (orig order) and passed
+                // through the forceinline inet_ntoa wrapper
+                // (as con_kick), so the name value crosses
+                // inet_ntoa and must claim esi before it.
                 PlayerID player_id;
                 pRak->GetPlayerIDFromIndex(&player_id, i);
+                char *szPlayerName =
+                    pPlayerPool->m_szPlayerName[(unsigned short)i];
                 logprintf("%d\t%s\t%d\t%s", i, szPlayerName,
                           ((CRakPing *)pRak)->GetLastPing(
                               *(CPlayerId6 *)&player_id),
-                          inet_ntoa(
+                          InetNtoaNamed(
+                              szPlayerName,
                               *(struct in_addr *)&player_id));
             }
         }

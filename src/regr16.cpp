@@ -202,12 +202,21 @@ void *Func004092D0(char *volatile s)
     return buf;
 }
 
+// Round 9 (9340 only; matched 92d0 above untouched): R8
+// volatile param forced the early load but flipped the seats
+// -- obj str=EBX (push ebx / mov ebx,[esp+8]) and len=EBP,
+// orig str=EBP (push ebx/ebp / mov ebp,[esp+0xc]) and
+// len=EBX (mov ebx,eax / push ebx to malloc). Same size,
+// only the EBX/EBP seat assignment differs. Declare len as
+// the FIRST register local, ahead of the str alias, so
+// register-seat priority gives len EBX and str the next
+// seat EBP (cp=ESI, buf=EDI unchanged in both).
 void *Func00409340(unsigned short *volatile s)
 {
+    register int len;
     register unsigned short *str = s;
     void *buf;
     int cp;
-    int len;
     cp = Import004B205C() == 0;
     len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
     buf = Helper0049F654(len);

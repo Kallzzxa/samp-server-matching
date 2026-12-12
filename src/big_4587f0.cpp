@@ -11,6 +11,32 @@
 // convention); comments give the probable RakNet meaning. It is NOT
 // yet verified byte-identical in CI.
 //
+// Batch17 R9 (obj 4789 vs orig 4780, +9): R8 volatile
+// `first` was inert on size and worse in shape (naive byte
+// diff vs orig 4064 -> 4343; obj first slot 0x20 vs orig
+// 0x3c, double load mov eax,[esp+0x20] at obj 0x339/0x341
+// before Remove vs orig single load at 0x32e; zero/time
+// still ebx and buffered/req/remote still esi, queue
+// still lea ebx repeated at obj 0x2f3/0x322 vs orig esi
+// cache, resend still load/inc/store at obj 0x23f vs orig
+// inc byte ptr [edi+0xc] at 0x241). Reverted to the R7
+// chain form (req = first = Next()), which had first at
+// orig slot 0x3c. New lever from slot evidence: orig
+// time=[esp+0x28/0x2c], i=[esp+0x24], currentTimeMS=
+// [esp+0x20] (zero stores 0x346-0x352, i reload 0x370/
+// 0x127f, current reload 0x209/0x3cf), while obj has
+// i=0x20 and currentTimeMS=0x24 swapped -- exactly the
+// declaration order time,currentTimeMS,result,i vs a
+// time,i,currentTimeMS order if slots descend by decl.
+// Reordered the top declarations to time,i,currentTimeMS,
+// result. This is a slot-changing decl reorder (not a
+// permuter no-op): predicted i/current slots swap to
+// orig, with possible regalloc cascade (currentTimeMS
+// slot-only in orig req loop at 0x209/0x244 vs obj edi-
+// cached with reload at 0x2e9; pointers edi vs esi).
+// Risk: result slot/live range may reshuffle the recv
+// loop; EH funclets 4b0fc0..4b100d/4b1c20 have no scope
+// change, watch in CI.
 // Batch17 R8 (obj 4789 vs orig 4780, +9, unchanged): R7
 // sink-zeroing landed (zero stores at obj 0x80 = orig) but
 // the zero/time register is edi in obj vs esi in orig, and
@@ -479,9 +505,9 @@ static void QueuePacket(CPacketQueue *queue, CPacket *packet)
 bool CRakPeer::RunUpdateCycle()
 {
     __int64 time;
+    int i;
     unsigned int currentTimeMS;
     int result;
-    int i;
 
     // Drain the socket; each successful receive is dispatched into
     // the reliability layers by the socket layer helper.
@@ -530,9 +556,8 @@ bool CRakPeer::RunUpdateCycle()
 
     // Service the requested-connection queue: resend the connection
     // request once a second, give up after 6 requests.
-    CRequestedConnection * volatile first;
-    CRequestedConnection *req = m_3c4.Next();
-    first = req;
+    CRequestedConnection *first;
+    CRequestedConnection *req = first = m_3c4.Next();
     while (req) {
         if (time == 0) {
             time = Helper0044E970();
@@ -564,8 +589,8 @@ bool CRakPeer::RunUpdateCycle()
                 }
                 if (req == first) {
                     m_3c4.Advance();
-                    req = m_3c4.Next();
-                    first = req;
+                    first = m_3c4.Next();
+                    req = first;
                     continue;
                 }
                 req->m_0 = g_004CAC3C;

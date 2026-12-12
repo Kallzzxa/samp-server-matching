@@ -198,26 +198,28 @@ void CUnk00482860::Wrap(int arg)
 struct CArg004061F0 {
     char _pad[4];
     int m_4;
-    int Wrap(int a, int dummy);
 };
 
 extern int Helper00403100(int a, int b, CArg004061F0 **pp);
 // Orig pushes &local first, then p: the callee takes (p, &local).
 extern void Helper004031D0(CArg004061F0 *p, int *out);
 
-int CArg004061F0::Wrap(int a, int dummy)
+int Wrap004061F0(int a, CArg004061F0 *volatile p)
 {
-    // Round 8: orig ecx=p at entry is a thiscall this, and the
-    // lea eax,[esp+0xc] is the second stack slot homing a local
-    // p=this copy passed by address (free-function forms put p
-    // in EAX and m_4 through it).  Mangling becomes
-    // ?Wrap@CArg004061F0@@QAEHHH@Z (coordinator updates units).
+    // Round 9: R8 thiscall was wrong -- orig ends in plain ret
+    // and reads p from the second stack slot ([esp+0xc] after
+    // push ecx), so it is cdecl (a, p) with &p passed to the
+    // helper and p reloaded from its slot for the second call.
+    // Volatile p + register alias for the m_4 read (orig
+    // ecx=p, edx=p->m_4, lea eax,&p, eax=a reloaded, local=0
+    // stored after the pushes; plain/getter forms rotated
+    // p/m_4/a into eax/eax/edx).  Mangling becomes
+    // ?Wrap004061F0@@YAHHRAUCArg004061F0@@@Z (coordinator).
     int local[1];
-    CArg004061F0 *&p = *(CArg004061F0 **)&dummy;
-    p = this;
-    int m4 = p->m_4;
+    register CArg004061F0 *p2 = p;
+    int m4 = p2->m_4;
     local[0] = 0;
-    if (!Helper00403100(a, m4, &p)) {
+    if (!Helper00403100(a, m4, (CArg004061F0 **)&p)) {
         Helper004031D0(p, &local[0]);
     }
     return local[0];
@@ -973,14 +975,19 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     node->m_ff = a;
     node->m_103 = a;
     CPair00482F40 result;
+    // Round 9: value default-declared here, both fields
+    // assigned after the zero stores (orig lea/push &value
+    // before the m_113/m_10b/m_117 zero stores, m_0/m_4
+    // stores last before the call, add esp cleanup before
+    // m_10f; R8 ctor-at-call sank lea/push past the zeros
+    // and m_10f ahead of the cleanup).
+    CPair00482F40 value;
     node->m_10f = c;
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
-    // Round 8: value ctor-initialised at the call point (orig
-    // lea/push &value, then m_0/m_4 stores last; default-ctor
-    // plus assigns hoisted the m_4 store ahead of lea/push).
-    CPair00482F40 value(m_c, node);
+    value.m_0 = m_c;
+    value.m_4 = node;
     // Orig constructs the value pair at the call site (m_c
     // loaded after lea/push &value, stores right before the
     // call) and delays xor eax/add esp cleanup + m_10f store
@@ -1299,7 +1306,14 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     // the checks and the success block (orig jnc/jz into the
     // middle fail block, m_18 test jne over it; if/else forms
     // sank the merged fail block to the end).
-    if (w >= 1000 || !g_p00475D30->GetPlayer(w)) {
+    // Round 9: separate goto ifs (orig jae and je both target
+    // the middle fail block, m_18 jne over it; the combined
+    // || in R8 let the compiler sink fail to the end and
+    // invert the m_18 test to je).
+    if (w >= 1000) {
+        goto fail;
+    }
+    if (!g_p00475D30->GetPlayer(w)) {
         goto fail;
     }
     if (g_p00475D30->m_18) {
@@ -1357,9 +1371,11 @@ void *CUnk00453A50::Wrap(int a, unsigned short b)
     // reloaded after the pushes; bare params gave eax=a, dx=b
     // early, esi=esp) and w declared outside the loop (orig
     // dx=w / cmp dx,0xffff; in-loop w took AX, obj 1 short).
+    // Round 9: aa local only, b read straight from its slot
+    // (orig edx=a first, eax=esp temp, dx=b reloaded after
+    // the pushes; aa+bb preloaded eax=a/dx=b, temp in esi).
     int aa = a;
-    unsigned short bb = b;
-    CObj00453A50 *obj = Helper(CId00453A50(aa, bb), 1, 1);
+    CObj00453A50 *obj = Helper(CId00453A50(aa, b), 1, 1);
     if (!obj) {
         return 0;
     }
@@ -1367,16 +1383,19 @@ void *CUnk00453A50::Wrap(int a, unsigned short b)
     int best = 0xffff;
     int i = 0;
     CItem00453A50 *item = obj->m_items;
-    // Round 8: direct field reads, no w local (orig dx=item->m_w0,
-    // cmp dx,0xffff, movzx edx,dx; the w local took AX and
-    // cmp ax,0xffff was 1 byte short).
+    // Round 9: unsigned short w local with explicit int cast
+    // in the best compare (orig dx=item->m_w0, cmp dx,0xffff,
+    // movzx edx,dx, cmp edx,esi; R8 direct field reads and
+    // the plain w local both took AX, obj 1 short).
+    unsigned short w;
     do {
-        if (item->m_w0 == 0xffff) {
+        w = item->m_w0;
+        if (w == 0xffff) {
             break;
         }
-        if (item->m_w0 < best) {
+        if ((int)w < best) {
             result = item->m_4;
-            best = item->m_w0;
+            best = w;
         }
         i++;
         item++;
@@ -1548,10 +1567,13 @@ struct CArg004909D0 {
 };
 
 struct CIter004909D0 {
-    // Round 8: trivial type, no user ctor/dtor/copy (the user
-    // copy ctor + dtor made the array locals EH-tracked and
-    // obj exploded to 277 vs orig 103 with no EH at all).
+    // Round 9: user copy ctor but NO dtor (orig lea &local /
+    // load / store copy into sret on both paths with no EH;
+    // R7 copy+dtor EH-tracked the locals, obj 277, R8 trivial
+    // + volatile locals optimised the lea away, obj 87).
     void *m_0;
+    CIter004909D0() {}
+    CIter004909D0(const CIter004909D0 &o) : m_0(o.m_0) {}
 };
 
 struct CUnk004909D0 {
@@ -1578,22 +1600,22 @@ CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
     // order (ecx=m_20 before the str branch, eax=str).
     // Volatile local forces the stack slot + lea/load/store
     // copy into sret on both paths without EH tracking.
-    volatile CIter004909D0 local;
-    local.m_0 = Helper(p);
-    CStr004909D0 *node = (CStr004909D0 *)local.m_0;
+    CIter004909D0 local;
+    CStr004909D0 *node = Helper(p);
+    local.m_0 = node;
     if (node != (CStr004909D0 *)m_4) {
         int cnt = node->m_20;
         const char *str = node->m_24 >= 0x10
                               ? node->m_10
                               : (const char *)node + 0x10;
         if (p->Helper2(0, p->m_14, str, cnt) >= 0) {
-            return *(CIter004909D0 *)&local;
+            return local;
         }
     }
     {
-        volatile CIter004909D0 local2;
+        CIter004909D0 local2;
         local2.m_0 = m_4;
-        return *(CIter004909D0 *)&local2;
+        return local2;
     }
 }
 
@@ -2085,7 +2107,6 @@ struct CNode0040C470 {
 struct CUnk0040C470 {
     int m_0;
     CNode0040C470 *m_pp[1];
-    void Insert(struct CArg0040C470 arg);
 };
 
 struct CArg0040C470 {
@@ -2103,37 +2124,44 @@ struct CArg0040C470 {
 // arg stays on the stack.  Mangling becomes
 // ?Insert0040C470@@YAXHPAUCUnk0040C470@@UCArg0040C470@@@Z
 // (units.csv must be updated to match).
-void CUnk0040C470::Insert(CArg0040C470 arg)
+static __declspec(noinline) void Insert0040C470(CArg0040C470 arg,
+                                                CUnk0040C470 *self)
 {
-    // Round 8: orig ecx=self throughout, struct arg on the
-    // stack, plain ret -- a thiscall member, not a static
-    // register-arg function with a dummy (dummy forms shifted
-    // self to EDX and node/key to EBX/EBP, obj 8 short).
-    // Mangling becomes
-    // ?Insert@CUnk0040C470@@QAEXUCArg0040C470@@@Z
-    // (coordinator updates units; Anchor7C470 removed).
+    // Round 9: orig plain ret with ecx=self and the struct
+    // arg on the stack -- static register-arg with arg first
+    // (stack) and self second (ECX); R8 thiscall member gave
+    // ret 4 and rotated node/key/pos to ebx/ebp/eax, the R7
+    // dummy-first form put self in EDX.  Mangling becomes
+    // ?Insert0040C470@@YAXUCArg0040C470@@PAUCUnk0040C470@@@Z
+    // (coordinator updates units).
     if (arg.m_0 && arg.m_0->m_b9) {
         unsigned int key = arg.m_0->m_4;
         int pos = 0;
-        CNode0040C470 **pp = m_pp;
-        int n = m_0;
+        CNode0040C470 **pp = self->m_pp;
+        int n = self->m_0;
         if (pos < n) {
             do {
                 if ((*pp)->m_4 > key) {
                     for (int i = n; i > pos; i--) {
-                        m_pp[i] = m_pp[i - 1];
+                        self->m_pp[i] = self->m_pp[i - 1];
                     }
-                    m_pp[pos] = arg.m_0;
-                    m_0++;
+                    self->m_pp[pos] = arg.m_0;
+                    self->m_0++;
                     return;
                 }
                 pos++;
                 pp++;
-            } while (pos < m_0);
+            } while (pos < self->m_0);
         }
-        m_pp[n] = arg.m_0;
-        m_0++;
+        self->m_pp[n] = arg.m_0;
+        self->m_0++;
     }
+}
+
+int Anchor7C470(CArg0040C470 arg, CUnk0040C470 *self)
+{
+    Insert0040C470(arg, self);
+    return self->m_0;
 }
 
 // 0x0044eaf0
@@ -2147,10 +2175,10 @@ struct CUnk0044EAF0 {
 
 void CUnk0044EAF0::Clear()
 {
-    // Round 8: one elem declared before the loop (orig loads
-    // elem into EAX for push eax in every branch; per-branch
-    // locals took ECX/EDX in the first two branches).
-    void *elem;
+    // Round 9: no elem local, delete argument is the field
+    // expression directly (orig mov eax,base / mov eax,
+    // [eax+ecx*4-4] / push eax in the first two branches;
+    // shared and per-branch elem locals both took ecx/edx).
     for (;;) {
         unsigned int count;
         if (m_4 <= m_8) {
@@ -2169,14 +2197,11 @@ void CUnk0044EAF0::Clear()
         // push eax in every branch).
         if (next == m_c) {
             m_4 = 0;
-            elem = m_0[m_c - 1];
-            operator delete(elem);
+            operator delete(m_0[m_c - 1]);
         } else if (!next) {
-            elem = m_0[m_c - 1];
-            operator delete(elem);
+            operator delete(m_0[m_c - 1]);
         } else {
-            elem = m_0[next - 1];
-            operator delete(elem);
+            operator delete(m_0[next - 1]);
         }
     }
 }
@@ -2228,14 +2253,15 @@ struct CStr004903A0 {
 
 struct CUnk004903A0 {
     CStr004903A0 m_0;
-    int Compare(unsigned int pos, unsigned int count, const char *str,
-                unsigned int n) const;
+    int Compare(volatile unsigned int pos, unsigned int count,
+                const char *str, volatile unsigned int n) const;
 };
 
 extern void Helper004B08C3();
 
-int CUnk004903A0::Compare(unsigned int pos, unsigned int count,
-                          const char *str, unsigned int n) const
+int CUnk004903A0::Compare(volatile unsigned int pos,
+                          unsigned int count, const char *str,
+                          volatile unsigned int n) const
 {
     // STL basic_string::compare shape: _Num local instead of
     // mutating count (orig ebp=pos, esi=this, ebx=n loaded late,
@@ -2258,6 +2284,9 @@ int CUnk004903A0::Compare(unsigned int pos, unsigned int count,
     // Round 8: pp declared first, nn second (round 7 order
     // gave ebx=pos/ebp=n; orig ebp=pos, ebx=n loaded late --
     // first register decl takes EBP, second EBX here).
+    // Round 9: volatile pos/n params (orig ebp=pos loaded at
+    // entry, ebx=n loaded late at the num test; every decl
+    // order of plain/register pp/nn gave ebx=pos, ebp=n).
     register unsigned int pp = pos;
     register unsigned int nn;
     unsigned int num;
@@ -2394,10 +2423,13 @@ void CUnk0044DC30::Reserve(int bits)
         // and need/cur locals declared need-first (orig
         // edx=cur, eax=need, cmp edx,eax; inline forms swapped
         // them and used mov/add for capacity, obj 1 short).
-        int used = m_0;
-        int capacity = used + bits;
-        int need = (capacity - 1) & ~7;
+        // Round 9: field-form capacity with cur declared
+        // before need (orig ecx=m_0, lea ebp,[ecx+eax],
+        // edx=cur, eax=need, cmp edx,eax; R8 used local gave
+        // ebp=m_0/add and eax=cur/ecx=need, obj 1 short).
+        int capacity = m_0 + bits;
         int cur = (m_4 - 1) & ~7;
+        int need = (capacity - 1) & ~7;
         if (capacity > 0 && cur < need) {
             capacity *= 2;
             int bytes = (capacity + 7) >> 3;
@@ -2697,13 +2729,13 @@ static __declspec(noinline) void *Func00416450(void *pName, void *db)
 // away (MISSING SYM in round 5).  Func stays static so the
 // register convention (pName=EAX, db=ECX) is preserved, unlike
 // de-static which would switch to cdecl stack args.
-struct CAnchor00416450 {
-    int M(void *q);
-};
-
-int CAnchor00416450::M(void *q)
+// Round 9: free anchor with distinct params (orig ebx=db
+// saved from ECX at entry, esi=zName, edi=i, push ebx/esi/
+// edi; the member anchor tailored db into ESI at the call
+// site, rotating obj to esi=db/edi=zName/ebx=i, obj 2 short).
+int Anchor00416450(void *q, void *db)
 {
-    return Func00416450(q, this) != 0;
+    return Func00416450(q, db) != 0;
 }
 
 
@@ -2909,7 +2941,7 @@ int CUnk004890F0::Wrap(int a, int b, int c)
 
 // ---- CRT-shaped (/Os) ----
 
-#pragma optimize("s", on)
+#pragma optimize("t", on)
 
 // 0x004a6afb
 extern __declspec(dllimport) int __stdcall Import004A6AFB(int a);
@@ -2937,20 +2969,19 @@ int Wrap004A6AFB(int a, int b)
     // between the branches (orig or eax,-1/ret inline after
     // branch 1, branch 2 jmps back to it; return forms merged
     // it to the end with a forward jmp from branch 1).
-    if (result != -1) {
-        goto second;
+    // Round 9: natural sequential ifs under optimize("t")
+    // (orig jne over the import/or eax,-1 block in the
+    // middle, second branch jmps back to or eax,-1, xor
+    // return-0 last; R8 goto layout under /Os inverted to
+    // je-to-end with the import block sunk last).
+    if (result == -1) {
+        Helper004A5FAD(Import004A6AFC());
+        return -1;
     }
-    Helper004A5FAD(Import004A6AFC());
-fail:
-    return -1;
-second:
-    // Round 7: explicit return -1 inside the second branch,
-    // no trailing return (trailing form merged both -1 blocks
-    // to the end with a forward jmp, obj 2 short in branch 1).
     if ((result & 1) && (b & 2)) {
         *Helper004A5F9B() = 13;
         *Helper004A5FA4() = 5;
-        goto fail;
+        return -1;
     }
     return 0;
 }

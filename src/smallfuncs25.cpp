@@ -310,28 +310,24 @@ int CUnk0049DCC0::Wrap(float t)
         if (t >= d) {
             flag &= ~1;
             m_96 = flag;
-            // Round 4 volatile on both sides of each copy
-            // fixed the order but flipped registers; round 5
-            // volatile only on the first copy interleaved
-            // the loads.  Round 6 keeps the first-copy
-            // volatile barrier (stops the hoist above the
-            // flag store, round 3 failure) and returns 1
-            // directly (see below).
+            // Round 8 single-return form fixed the size
+            // (166) and the ESI retval, but the copies
+            // interleaved through EAX/EDX (load 86, load 8a,
+            // store 3a, load 8e, store 42, store 3e, mov
+            // eax,1 last).  Orig is strict load/store through
+            // EDX x3 with mov eax,1 between the third load
+            // and store.  Round 9: volatile on both sides of
+            // all three copies (round 4 fixed the order but
+            // flipped registers when retval was not yet in
+            // ESI; now ESI is claimed and DL is dead after
+            // the flag store, so EDX is the copy register),
+            // retval = 1 sequenced inside the third copy's
+            // comma so mov eax,1 lands between its volatile
+            // load and store.  Single return kept.
             *(volatile int *)&m_3a = *(volatile int *)&m_86;
-            *(int *)&m_3e = *(int *)&m_8a;
-            // Round 8: no early return -- retval = 1 after
-            // the copies, single return at the end.  Orig
-            // push esi / xor esi,esi keeps retval in ESI
-            // across Method0049D8D0 and the x87 else path
-            // (mov eax,esi at the shared epilogue), with
-            // mov eax,1 between the third copy load/store
-            // on the taken path.  Early return retval
-            // (rounds 5-7) let the compiler fold retval to
-            // constants and kill ESI (161 vs 166); a single
-            // return makes the initial 0 live through both
-            // branches, which is the ESI allocation.
-            *(int *)&m_42 = *(int *)&m_8e;
-            retval = 1;
+            *(volatile int *)&m_3e = *(volatile int *)&m_8a;
+            *(volatile int *)&m_42 =
+                (retval = 1, *(volatile int *)&m_8e);
         } else {
             float r = 1.0f / (d / t);
             m_3a = (m_86 - m_3a) * r + m_3a;

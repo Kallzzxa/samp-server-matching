@@ -563,21 +563,25 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
         // Prev1IsChar+Prev2 case reassigns posPrev/backPrev to
         // PosPrev2/BackPrev2 and shares the reps rotation below
         // (orig has a single rep-movsd rotation, at 0x48ce87).
-        // R8: explicit optCur/optPrev pointers.  Orig keeps
-        // &optimum[cur] in EBX for the whole reconstruction
-        // (Prev1IsChar [ebx+0x53c], Prev2 [ebx+0x540],
-        // PosPrev2 [ebx+0x544], BackPrev2 [ebx+0x548],
-        // BackPrev [ebx+0x550], then State/Backs/Price at
-        // 0x48ceb3-0x48ced5 via the same base) and
-        // &optimum[posPrev] in EDX for the reps rotation
-        // (rep movsd from [edx+0x20], 0x48ce6e).  The R7 obj
-        // instead recomputes optimum[cur].Prev2 from cur
-        // twice (lea/shl at obj 0x5b2 and 0x657), stores a
-        // posPrev*12 companion slot for the rotation
-        // (obj 0x69d) and recomputes cur*12 for the Backs
-        // copy (obj 0x736); that segment (ReadMatchDistances
-        // call to GetPointerToCurrentPos call) is obj +27
-        // over orig, the largest single excess left.
+        // R8: explicit optCur/optPrev pointers shrank obj
+        // 4545 -> 4491 (orig 4548): the reconstruction segment
+        // itself got closer (EBX base, EDI = Prev1IsChar as in
+        // orig 0x48cd20, no Prev2 recomputes), but the freed
+        // registers cascaded into tighter allocation elsewhere
+        // (EDI/ESI mentions 161/168 -> 131/142, frame still
+        // 0x68 vs orig 0x6c).  R9 partial revert: keep optCur
+        // only (orig keeps &optimum[cur] in EBX for the whole
+        // reconstruction: Prev1IsChar [ebx+0x53c], Prev2
+        // [ebx+0x540], PosPrev2 [ebx+0x544], BackPrev2
+        // [ebx+0x548], BackPrev [ebx+0x550], then
+        // State/Backs/Price at 0x48ceb3-0x48ced5 via the same
+        // base), but restore the R7 index form for the reps
+        // rotation below.  That restores the posPrev*12
+        // companion slot (R7 obj 0x69d, [esp+0x7c]) and the
+        // rotation recomputes, testing whether optPrev was
+        // the half that cascaded; orig rotation instead keeps
+        // &optimum[posPrev] in EDX (rep movsd from [edx+0x20],
+        // 0x48ce6e) with backPrev in slot [esp+0x80].
         COptimum *optCur = &p->optimum[cur];
         {
             unsigned int posPrev = optCur->PosPrev;
@@ -612,20 +616,17 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
                 } else {
                     state = g_004BF16C[state];
                 }
-                {
-                    COptimum *optPrev = &p->optimum[posPrev];
-                    if (backPrev < kNumReps) {
-                        reps[0] = optPrev->Backs[backPrev];
-                        for (i = 1; i <= backPrev; i++)
-                            reps[i] = optPrev->Backs[i - 1];
-                        for (i = backPrev + 1; i < kNumReps; i++)
-                            reps[i] = optPrev->Backs[i];
-                    } else {
-                        reps[0] = backPrev - kNumReps;
-                        reps[1] = optPrev->Backs[0];
-                        reps[2] = optPrev->Backs[1];
-                        reps[3] = optPrev->Backs[2];
-                    }
+                if (backPrev < kNumReps) {
+                    reps[0] = p->optimum[posPrev].Backs[backPrev];
+                    for (i = 1; i <= backPrev; i++)
+                        reps[i] = p->optimum[posPrev].Backs[i - 1];
+                    for (i = backPrev + 1; i < kNumReps; i++)
+                        reps[i] = p->optimum[posPrev].Backs[i];
+                } else {
+                    reps[0] = backPrev - kNumReps;
+                    reps[1] = p->optimum[posPrev].Backs[0];
+                    reps[2] = p->optimum[posPrev].Backs[1];
+                    reps[3] = p->optimum[posPrev].Backs[2];
                 }
             }
         }

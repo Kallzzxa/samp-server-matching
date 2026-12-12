@@ -1,0 +1,361 @@
+// Decompiled function from samp-server.exe (SA-MP 0.3.DL-R1).
+// Batch 17 round 9: TU-split of ReliabilityLayer::Send out of
+// src/smallfuncs45.cpp.  Send was compiled /Ob2 (no flag on
+// its units.csv row) but in a TU shared with the two SQLite
+// transcriptions, their anchors and ~25 shaped dummy bodies;
+// orig Send lived in the RakNet ReliabilityLayer TU.  Obj was
+// 1590 vs orig 1595, frame 0x28 vs orig 0x2c, no EBX zero
+// register (adc edx,0 vs orig mov ebx,0 / adc edx,ebx, xor
+// ebx,ebx in the needWrite0 arm, cmp eax,ebx / mov [edi+4],ebx
+// wrap stores through the resend loop, i spilled only at
+// priority-loop entry).  Eight rounds of i/ackBits source
+// shapes in the shared TU never produced the EBX zero or the
+// i slot, so round 9 tests TU context alone: body below is
+// byte-identical source to the round-8 smallfuncs45.cpp
+// version.  Coordinator: point the 0x0045e610 units.csv row
+// at src/send45.cpp (no flag, default /Ob2); the two SQLite
+// rows stay on src/smallfuncs45.cpp with /Ob1.
+#include <string.h>
+#pragma intrinsic(memcpy)
+#pragma intrinsic(memset)
+#pragma intrinsic(strlen)
+#pragma intrinsic(strcmp)
+#pragma intrinsic(strncmp)
+#pragma intrinsic(memcmp)
+
+extern void Helper004A1368_45(void *p);          // 0x004a1368 free
+
+// =====================================================================
+// 0x0045e610 RakNet ReliabilityLayer::Send
+// =====================================================================
+struct CPacket45 {
+    unsigned short m_0;      // sequence number
+    char _pad[2];
+    int m_4;                 // datagram sequence when sent
+    char _pad2[0xc - 0x8];
+    int m_c;                 // reliability type
+    char _pad3[0x20 - 0x10];
+    __int64 m_20;            // creation time (priority queues)
+    __int64 m_28;            // next resend time (resend queue)
+    unsigned int m_30;       // data length in bits (batch 16:
+                             // orig adc 0, not cdq, on += m_30)
+    void *m_34;              // data
+    int m_38;                // resend count epoch
+};
+
+struct CBit45 {
+    int m_0;                 // bits written
+    void Write0();           // 0x0044de70
+    void Write1();           // 0x0044de90
+};
+
+struct CRange45 {
+    char _pad[0xc];
+    unsigned int Size();                           // 0x0045c5e0
+    // Batch 16: unsigned return (orig adc with a zeroed reg,
+    // not cdq, when adding to m_368).
+    unsigned int Serialize(CBit45 *out, int maxBits,
+                           unsigned char clear);   // 0x0045d560
+};
+
+struct CQueue45 {
+    CPacket45 **m_0;         // data
+    unsigned int m_4;        // head
+    unsigned int m_8;        // tail
+    unsigned int m_c;        // capacity
+    void Insert(CPacket45 **packet, int pos);      // 0x00450f10
+    void InsertSequenced(unsigned short seq,
+                         CPacket45 **packet);      // 0x0045e4b0
+};
+
+struct CSec45 {
+    char _pad[0x258];
+    unsigned char m_258;
+    unsigned char Get();                           // 0x00463810
+};
+
+#pragma pack(push, 1)
+struct CAddr45 {
+    int m_0;                 // ip
+    unsigned short m_4;      // port
+};
+#pragma pack(pop)
+
+#define V45(n) virtual void V##n();
+struct CPlugin45 {
+    V45(0) V45(1) V45(2) V45(3) V45(4) V45(5) V45(6) V45(7) V45(8)
+    virtual void V9(CPacket45 *packet, int seq, CAddr45 addr,
+                    int timeMs, int flag);         // slot 0x24
+};
+
+struct CPlugins45 {
+    CPlugin45 **m_0;
+    unsigned int m_4;
+};
+
+struct CPool45 {
+    void Release(CPacket45 *packet);               // 0x0044eb60 stdcall
+};
+
+struct CUnk0045E610 {
+    char _pad[0x1c];
+    CRange45 m_1c;           // pending ACKs (0xc bytes)
+    // Batch 16: m_28 is at +0x28 in orig; the old _pad2[8]
+    // after the 0xc-byte m_1c put it at +0x30 (and m_38 stayed
+    // at +0x38 only by accident of the same shift).
+    __int64 m_28;            // last ACK time
+    char _pad2[0x38 - 0x30];
+    __int64 m_38;            // packet timeout (0 = none)
+    CQueue45 m_40;           // sequenced queue (insert by seq)
+    char _pad4[0x58 - 0x50];
+    CQueue45 m_58;           // resend queue
+    CQueue45 m_68[4];        // priority queues
+    char _pad5[0x2f8 - 0xa8];
+    int m_2f8[4];            // packets sent per priority
+    int m_308[4];            // reliable packets per priority
+    __int64 m_318[4];        // data bits per priority
+    __int64 m_338[4];        // total bits per priority
+    char _pad7[0x368 - 0x358];
+    __int64 m_368;           // ACK bits sent
+    int m_370;               // resends
+    int m_374;               // packets sent from resend queue
+    __int64 m_378;           // resend data bits
+    __int64 m_380;           // resend total bits
+    char _pad8[0x448 - 0x388];
+    __int64 m_448;
+    int m_450;
+    char _pad9[0x458 - 0x454];
+    int m_458;
+    char _pad10[0x484 - 0x45c];
+    CSec45 m_484;            // security flag at +0x6dc
+    char _pad11[0x6f8 - (0x484 + 0x259)];
+    int m_6f8;               // datagram sequence
+    char _pad12[0x700 - 0x6fc];
+    __int64 m_700;           // resend delay
+    char _pad13[0x728 - 0x708];
+    CPool45 m_728;           // packet pool
+
+    int GetPacketSize(CPacket45 *packet);          // 0x0045b1f0
+    int WritePacket(CBit45 *bs, CPacket45 *packet); // 0x0045be90
+    // Orig pushes currentTime as one __int64 (push hi / push
+    // lo); split int lo/hi made obj recompute hi with sar.
+    void AddResend(CPacket45 *packet, __int64 time,
+                   int c, unsigned char flag);     // 0x0045c490
+    int Send(CBit45 *bitStream, int mtuSize,
+             unsigned char *isBuffered, __int64 currentTime,
+             int addrIp, int addrPort, CPlugins45 *plugins);
+};
+
+// __forceinline: orig reloads q->m_4 inside Pop instead of
+// reusing Size's head register; a plain static also emitted
+// an out-of-line QueueSize45 copy in the obj.
+static __forceinline unsigned int QueueSize45(CQueue45 *q)
+{
+    if (q->m_4 <= q->m_8)
+        return q->m_8 - q->m_4;
+    return q->m_c - q->m_4 + q->m_8;
+}
+
+static __forceinline CPacket45 *QueuePop45(CQueue45 *q)
+{
+    if (++q->m_4 == q->m_c)
+        q->m_4 = 0;
+    return q->m_0[q->m_4 == 0 ? q->m_c - 1 : q->m_4 - 1];
+}
+
+int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
+                       unsigned char *isBuffered,
+                       __int64 currentTime,
+                       int addrIp, int addrPort,
+                       CPlugins45 *plugins)
+{
+    int sent = 0;
+    // Orig keeps the never-read ackBits in its own slot
+    // (zeroed at entry, load/add/store in the reliable
+    // branch, frame 0x2c); plain int was dead-eliminated
+    // (frame 0x24). volatile forces the slot + RMW shape.
+    volatile int ackBits = 0;
+    int maxBits;
+    unsigned char needWrite0;
+    CPacket45 *packet;
+    // Orig i is unsigned: it lives in ebx as the zero
+    // register through the resend loop (mov ebx,0 / adc
+    // edx,ebx on the Serialize add, xor ebx,ebx, cmp
+    // eax,ebx), is spilled to its slot at the priority
+    // loop (mov [esp+0x2c],ebx) and compared unsigned
+    // (cmp eax,4 / jb). int i gave a countdown slot and
+    // adc edx,0 (frame 0x28 vs orig 0x2c).
+    // Round 4 volatile i made it WORSE (1586 vs orig 1595,
+    // frame shrank to 0x20; round 3 plain was 1590/0x28).
+    // Round 5 i initialized at declaration also failed
+    // (1590, frame 0x28 vs orig 0x2c): the compiler proved
+    // i zero, so no EBX zero register (adc edx,0), no i
+    // slot, and QueuePop stored the wrapped head with a
+    // c7 imm32 instead of mov [edi+4],ebx.  Orig
+    // materializes the zero twice: mov ebx,0 in the
+    // Serialize arm (before adc edx,ebx) and xor ebx,ebx
+    // in the needWrite0=1 arm.  Round 6: i declared
+    // uninitialized and assigned i = 0 inside each arm of
+    // the ACK branch (see below), so the zero is
+    // materialized per-arm in EBX and i owns a slot.
+    unsigned int i;
+
+    maxBits = mtuSize - 0x1c;
+    if (m_484.Get())
+        maxBits -= 8;
+    *isBuffered = 0;
+    maxBits <<= 3;
+
+    if (currentTime > m_28) {
+        if (m_1c.Size() > 0) {
+            bitStream->Write1();
+            sent = 1;
+            m_368 += m_1c.Serialize(bitStream,
+                                    mtuSize * 8 - 0xe1, 1);
+            if (m_1c.Size() == 0)
+                m_28 = currentTime;
+            needWrite0 = 0;
+        } else {
+            m_28 = currentTime;
+            needWrite0 = 1;
+        }
+    } else {
+        needWrite0 = 1;
+    }
+    // Round 8: i = 0 in the priority for-init below, after
+    // the resend loop.  Round 7 i = 0 before the resend
+    // loop still gave obj 1590/frame 0x28, no EBX zero
+    // register, countdown slot at priority entry.  Orig
+    // materializes the zero in EBX inside the ACK arms
+    // (mov ebx,0 before adc edx,ebx in the Serialize arm,
+    // xor ebx,ebx in the needWrite0=1 arm), keeps EBX=0
+    // through the resend loop (cmp eax,ebx, mov [edi+4],ebx
+    // wrap stores, jmp back to xor ebx,ebx), and spills
+    // EBX to the i slot only at priority-loop entry
+    // (mov [esp+0x2c],ebx, then inc/cmp 4/jb at the tail)
+    // -- the shape of a for-init assignment after the
+    // resend loop whose constant the allocator hoists into
+    // the dead mtuSize register EBX across both loops.
+    // Drain the resend queue.
+    while (QueueSize45(&m_58) > 0) {
+        packet = m_58.m_0[m_58.m_4];
+        if (packet->m_28 == 0) {
+            QueuePop45(&m_58);
+            if (packet->m_34)
+                Helper004A1368_45(packet->m_34);
+            m_728.Release(packet);
+            continue;
+        }
+        if (packet->m_28 > currentTime)
+            break;
+        packet = QueuePop45(&m_58);
+        if (GetPacketSize(packet) + packet->m_30 +
+                bitStream->m_0 > maxBits) {
+            m_58.Insert(&packet, 0);
+            // Orig jumps straight to the epilogue check here
+            // (jmp +0x61e), skipping the priority queues; the
+            // goto-into-the-for form also let obj eliminate
+            // ackBits, shrink the frame 0x2c -> 0x24, and
+            // reverse the priority loop to a countdown.
+            goto done;
+        }
+        if (plugins->m_4 > 0) {
+            // Orig zeroes edi (j) before the division and
+            // pushes it as the __aulldiv high word (xor
+            // edi,edi / push edi / push 0x3e8); declaring j
+            // after the division gave push 0.
+            unsigned int j = 0;
+            int timeMs = (int)(currentTime / 1000);
+            CAddr45 addr;
+            addr.m_0 = addrIp;
+            addr.m_4 = (unsigned short)addrPort;
+            for (; j < plugins->m_4; j++)
+                plugins->m_0[j]->V9(packet, m_6f8, addr,
+                                    timeMs, 1);
+        }
+        m_374++;
+        m_378 += packet->m_30;
+        if (needWrite0) {
+            bitStream->Write0();
+            needWrite0 = 0;
+        }
+        m_380 += WritePacket(bitStream, packet);
+        packet->m_4 = m_6f8;
+        *isBuffered = 1;
+        sent++;
+        m_370++;
+        packet->m_28 = m_700 + currentTime;
+        if (currentTime >= m_448 && packet->m_38 == m_450)
+            m_458++;
+        packet->m_38 = m_450;
+        AddResend(packet, currentTime, 0, 0);
+    }
+
+    // Drain the 4 priority queues.
+    for (i = 0; i < 4; i++) {
+        CQueue45 *q = &m_68[i];
+        while (QueueSize45(q) > 0) {
+            int size;
+            unsigned char reliable;
+            packet = QueuePop45(q);
+            size = GetPacketSize(packet);
+            if (m_38 != 0 &&
+                (packet->m_c == 6 || packet->m_c == 7) &&
+                packet->m_20 + m_38 < currentTime) {
+                if (packet->m_34)
+                    Helper004A1368_45(packet->m_34);
+                m_728.Release(packet);
+                continue;
+            }
+            if (size + bitStream->m_0 > maxBits) {
+                q->Insert(&packet, 0);
+                break;
+            }
+            reliable = (packet->m_c == 8 || packet->m_c == 10 ||
+                        packet->m_c == 9) ? 1 : 0;
+            // Orig zeroes edi (j) inside the m_318 add
+            // (mov edi,0 / adc ecx,edi) before the plugin
+            // loop; j declared in the for-init gave
+            // adc ecx,0 and xor edi,edi after the division.
+            unsigned int j = 0;
+            m_2f8[i]++;
+            if (reliable)
+                m_308[i]++;
+            m_318[i] += packet->m_30;
+            if (plugins->m_4 > 0) {
+                int timeMs = (int)(currentTime / 1000);
+                CAddr45 addr;
+                addr.m_0 = addrIp;
+                addr.m_4 = (unsigned short)addrPort;
+                for (; j < plugins->m_4; j++)
+                    plugins->m_0[j]->V9(packet, m_6f8, addr,
+                                        timeMs, 1);
+            }
+            if (needWrite0) {
+                bitStream->Write0();
+                needWrite0 = 0;
+            }
+            m_338[i] += WritePacket(bitStream, packet);
+            packet->m_4 = m_6f8;
+            sent++;
+            if (reliable) {
+                ackBits += packet->m_30;
+                packet->m_28 = m_700 + currentTime;
+                packet->m_38 = m_450;
+                m_40.InsertSequenced(packet->m_0, &packet);
+                AddResend(packet, currentTime, 0, 1);
+                *isBuffered = 1;
+            } else {
+                if (packet->m_34)
+                    Helper004A1368_45(packet->m_34);
+                m_728.Release(packet);
+            }
+        }
+    }
+
+done:
+    if (bitStream->m_0 > 0)
+        m_6f8++;
+    return sent;
+}
+

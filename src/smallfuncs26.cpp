@@ -248,11 +248,15 @@ extern "C" int _ms_p5_test_fdiv(void)
     // expression, twist: if-return instead of ternary
     // (orig fcomp / test ah,41 / jnz to xor eax, fallthrough
     // xor+inc).
-    // Round 6: negated-difference form.  The plain form
-    // read volatile s.x ahead of the quotient (extra fld
-    // + fsubp, 66 vs 64); writing the quotient first and
-    // s.x last makes the final op orig's fsubr mem.
-    s.z = s.x - (s.x / s.y) * s.y;
+    // Batch 17 r8 plain form s.x - quotient: same size
+    // (64) but x kept in st(1) (fst x, fld y, fdivr st(1),
+    // fmul y, fsubr st(1), fstp z, fstp st(0)) vs orig
+    // fstp x / fld x / fdiv y / fmul y / fsubr [ebp-0x10].
+    // Batch 17 r9: negated-difference form on the R8
+    // volatile-write/plain-read x -- quotient evaluates
+    // first from memory, final op is fsubr mem, no x
+    // held across the division.
+    s.z = -((s.x / s.y) * s.y - s.x);
     if (s.z > 1.0)
         return 1;
     return 0;
@@ -540,37 +544,34 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // local was obj 116 vs orig 114.
     // Round 2: orig entry is and [ebp-4],0; volatile init
     // emitted mov [ebp-4],0 later (+3).
-    // Round 6: revert-with-twist toward R3 (parameter
-    // decrement + element loop, 115 vs 114; R5 memset was
-    // not intrinsic-expanded and regressed to 132).  Twist:
-    // tail loop stores with &= 0 (orig xor eax / rep stosd
-    // idiom) instead of plain = 0.
+    // Batch 17 r8 guarded memset regressed to 134 (byte-
+    // count expansion shl/shr/rep stosb, carry init late,
+    // mask in eax): reverted to the element-loop tail
+    // (R6 115 vs 114).  Batch 17 r9: separate local b =
+    // bit - 1 instead of decrementing the parameter in its
+    // slot (R8 dec [ebp+0xc] + push [ebp+0xc] for _IncMan;
+    // orig edi = bit-1 throughout, lea edi+1 for the
+    // division and first call, push edi for _IncMan), and
+    // plain = 0 tail stores (R6 &= 0 twist was the extra
+    // byte; orig inc ebx / cmp ebx,3 / jge / lea
+    // edi,[eax+ebx*4] / sub ecx,ebx / xor eax / rep stosd
+    // is the idiom-recognized zero loop).
     volatile int carry;
     carry &= 0;
-    bit -= 1;
-    int i = (bit + 1) / 32;
-    int s = 31 - (bit + 1) % 32;
+    int b = bit - 1;
+    int i = (b + 1) / 32;
+    int s = 31 - (b + 1) % 32;
     // Named mask: orig keeps 1<<s in EDX across the calls
     // and reuses it (or edx,-1; shl) for the tail mask.
     unsigned int mask = 1u << s;
     if (m[i] & mask) {
-        if (!Helper004AD47A(m, bit + 1)) {
-            carry = Helper004AD4AC(m, bit);
+        if (!Helper004AD47A(m, b + 1)) {
+            carry = Helper004AD4AC(m, b);
         }
     }
     m[i] &= (unsigned int)-1 << s;
-    // Batch 17 r8: R7 pointer-walk countdown regressed to
-    // 125 (and [esi],0 loop, carry init moved late, extra
-    // i slot).  Revert toward R6 element loop (115 vs 114)
-    // with the orig tail shape as the twist: orig inc ebx
-    // (i+1) / push 3 / pop ecx / cmp ebx,ecx / jge end /
-    // lea edi,[eax+ebx*4] / sub ecx,ebx / xor eax /
-    // rep stosd -- a guarded memset after pre-incrementing
-    // i, count (3 - i) dwords (R5 unguarded memset was not
-    // intrinsic-expanded, 132; the guard + pre-increment
-    // is the missing shape).
-    if (++i < 3) {
-        memset(&m[i], 0, (3 - i) * sizeof(unsigned int));
+    for (i++; i < 3; i++) {
+        m[i] = 0;
     }
     return carry;
 }

@@ -394,28 +394,28 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // best=i) and spilled this; orig i is one register
     // (EDI: cmp di,1000, inc edi, movzx eax,di for the
     // index and count compare, best=edi dword store).
-    // Round 8: early-return guard on the ushort id
-    // itself.  Orig loads pool=ESI, CMP AX,2000, EBP=this,
-    // dword best=0xffff store, then short JAE/JE to a
-    // cold OR AX,0xffff block right after the guard and
-    // only then MOVZX EBX,AX for the index; R7 unsigned
-    // int oid widened before the guard (MOVZX EBX early,
-    // CMP EBX,2000, long jumps to the final epilogue,
-    // best register-promoted to EDX, obj 235 vs 233).
+    // Round 9: positive guard with the main body inside
+    // and return 0xffff after it; i declared/zeroed
+    // before the count test.  Orig cold OR AX,0xffff
+    // block sits right after the guard (short JAE/JE,
+    // JNE over it into main) and PUSH EDI/XOR EDI,EDI
+    // precede TEST count, with the bestdist/count
+    // stores sunk after the test; R8 early-return guard
+    // put the cold block at the end (long JAE/JE/JE,
+    // obj 246 vs orig 233) and pushed EDI only inside
+    // count>=0.  Main body otherwise matched orig
+    // except obj-ptr EDX vs orig ECX.
     int best;
     int count;
     float bestdist;
     CPlayerPool32 *pool = g_004FC438->m_8;
     best = 0xffff;
-    if (id >= 2000 || !m_2014[id] || !pool) {
-        return 0xffff;
-    }
-    {
+    if (id < 2000 && m_2014[id] && pool) {
         unsigned int oid = id;
         bestdist = 100000.0f;
         count = pool->m_30d50;
+        int i = 0;
         if (count >= 0) {
-            int i = 0;
             do {
                 if ((unsigned short)i < 1000 &&
                     pool->m_24de4[(unsigned short)i] &&
@@ -437,8 +437,9 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
                 i++;
             } while ((unsigned short)i <= count);
         }
+        return (unsigned short)best;
     }
-    return (unsigned short)best;
+    return 0xffff;
 }
 
 // 0x00467e90 (module name containing an address)
@@ -635,43 +636,41 @@ void CStr32::_Copy(unsigned int newsize, unsigned int oldlen)
         }
     }
     char *newptr;
-    // Round 8: nested try (Dinkumware _Copy outline).
-    // Orig handler at +0x73 stores ESP->[ebp-0x10] and
-    // state byte=2 before the retry allocate, the
-    // continuation at +0x93 reloads EBX/ESI/EDX with NO
-    // state=-1 reset, and the catch-all funclet at
-    // +0x10b inlines _Tidy (cap test/free, push 0,
-    // cap=15, size=0, push 0, buf[0]=0, rethrow).  R7
-    // single try/catch(bad_alloc&)/catch(...) emitted
-    // none of the ESP-save/state=2, added a state=-1
-    // reset at the continuation, and outlined _Tidy as
-    // a call (obj 285 vs orig 320 incl. int3 tail).
-    // Inner catch(bad_alloc) inside an outer
-    // try/catch(...) covering the whole tail is the
-    // shape that produces state 0 -> handler state 2
-    // with the outer handler still armed afterwards.
+    // Round 9: single try with two catch clauses
+    // (Dinkumware _TRY_BEGIN/_CATCH(bad_alloc)/
+    // _CATCH_ALL/_CATCH_END outline), tail outside the
+    // try.  Orig state=0 store sunk after PUSH newcap+1
+    // at the first allocate, bad_alloc handler +0x73
+    // saves ESP->[ebp-0x10] and sets state byte=2
+    // before the retry allocate, continuation +0x93
+    // has NO state reset, catch-all handler +0x10b
+    // inlines _Tidy with PUSH 0 interleaved between
+    // the cap/size stores.  R8 nested try emitted
+    // state=0 then state=1 at the first allocate, no
+    // ESP-save/state=2 in the handler, a state=0 reset
+    // at the continuation, and both throw PUSH 0s
+    // hoisted before the _Tidy stores (obj 320, same
+    // size, only those state/scheduling diffs).
     try {
-        try {
-            newptr = (char *)operator new(newcap + 1);
-        } catch (CBadAlloc32 &) {
-            newcap = newsize;
-            newptr = (char *)operator new(newcap + 1);
-        }
-        if (oldlen > 0) {
-            memcpy(newptr, MyPtr(), oldlen);
-        }
-        if (m_cap >= 16) {
-            Helper004A1368(m_ptr);
-        }
-        m_buf[0] = 0;
-        m_ptr = newptr;
-        m_cap = newcap;
-        m_size = oldlen;
-        MyPtr()[oldlen] = 0;
+        newptr = (char *)operator new(newcap + 1);
+    } catch (CBadAlloc32 &) {
+        newcap = newsize;
+        newptr = (char *)operator new(newcap + 1);
     } catch (...) {
         _Tidy();
         throw;
     }
+    if (oldlen > 0) {
+        memcpy(newptr, MyPtr(), oldlen);
+    }
+    if (m_cap >= 16) {
+        Helper004A1368(m_ptr);
+    }
+    m_buf[0] = 0;
+    m_ptr = newptr;
+    m_cap = newcap;
+    m_size = oldlen;
+    MyPtr()[oldlen] = 0;
 }
 
 CStr32 &CStr32::Assign00469D40(const CStr32 &right, unsigned int pos,
@@ -691,22 +690,26 @@ CStr32 &CStr32::Assign00469D40(const CStr32 &right, unsigned int pos,
         if (rlen > 0xfffffffe) {
             Method004B0903();
         }
-        // Round 8: rlen <= 0 (unsigned) both places.
-        // Orig after _Copy: TEST EBP,EBP / JBE return,
-        // and the else-if TEST/JNE jumps back to that
-        // JBE test; R7 rlen == 0 gave JE and JNE to the
-        // memcpy entry (only diffs +0x6b/+0x81).
+        // Round 9: Dinkumware assign outline -- else-if
+        // (rlen == 0) clear branch storing m_size = rlen
+        // (orig MOV [ebx+0x14],EBP, 3 bytes), then
+        // if (0 < rlen) memcpy with the m_size/MyPtr
+        // tail unconditional (orig TEST/JBE skips only
+        // the memcpy to the shared tail store; else-if
+        // TEST/JNE jumps back to that JBE).  R8 early
+        // returns + m_size = 0 emitted MOV [ebx+0x14],0
+        // (7 bytes) and JA instead of JNE (obj 231 vs
+        // orig 227, the only diffs).
         if (m_cap < rlen) {
             _Copy(rlen, m_size);
-            if (rlen <= 0) {
-                return *this;
-            }
-        } else if (rlen <= 0) {
-            m_size = 0;
+        } else if (rlen == 0) {
+            m_size = rlen;
             *MyPtr() = 0;
             return *this;
         }
-        memcpy(MyPtr(), ((CStr32 &)right).MyPtr() + pos, rlen);
+        if (0 < rlen) {
+            memcpy(MyPtr(), ((CStr32 &)right).MyPtr() + pos, rlen);
+        }
         m_size = rlen;
         MyPtr()[rlen] = 0;
     }
@@ -715,12 +718,14 @@ CStr32 &CStr32::Assign00469D40(const CStr32 &right, unsigned int pos,
 
 CStr32 &CStr32::Assign00469E30(const char *ptr, unsigned int count)
 {
-    // Round 8: end > ptr form + count <= 0 below.
-    // Orig range test: CMP ESI,EAX/JB out, then
-    // CMP EDI,ESI/JBE out (end <= ptr); R7 ptr < end
-    // emitted CMP ESI,EDI/JAE.  Count test orig
-    // TEST EBP,EBP/JBE with else-if JNE back to it,
-    // R7 == 0 gave JE/JNE-to-memcpy (+0x77/+0x87).
+    // Round 9: Dinkumware assign outline as in
+    // Assign00469D40 -- else-if (count == 0) storing
+    // m_size = count (orig MOV [ebx+0x14],EBP), then
+    // if (0 < count) memcpy, unconditional tail.
+    // R8 early returns + m_size = 0 emitted the
+    // 7-byte imm store and JA vs orig JNE back to
+    // the TEST/JBE (obj 238 vs orig 234).  Range
+    // test form from R8 kept (matched orig).
     if (ptr >= MyPtr() && MyPtr() + m_size > ptr) {
         return Assign00469D40(*this,
                               (unsigned int)(ptr - MyPtr()), count);
@@ -730,15 +735,14 @@ CStr32 &CStr32::Assign00469E30(const char *ptr, unsigned int count)
     }
     if (m_cap < count) {
         _Copy(count, m_size);
-        if (count <= 0) {
-            return *this;
-        }
-    } else if (count <= 0) {
-        m_size = 0;
+    } else if (count == 0) {
+        m_size = count;
         *MyPtr() = 0;
         return *this;
     }
-    memcpy(MyPtr(), ptr, count);
+    if (0 < count) {
+        memcpy(MyPtr(), ptr, count);
+    }
     m_size = count;
     MyPtr()[count] = 0;
     return *this;
@@ -835,27 +839,27 @@ struct CUnk0046F1C0 {
     int Wrap0046F1C0(int a, int b, int c, int d, int *e, int *f);
 };
 
-// Round 8: local slot order idx/e0/ret, ret=1 before
-// the e1/e2 loads.  Orig locals (sub 0xc): idx highest,
-// e0 middle, ret lowest; e1/e2 spill to the dead e/f
+// Round 9: sequential declaration-initialization
+// (idx, e0, ret=1, e1, e2 in source order after the
+// f loads).  Orig locals (sub 0xc): idx highest, e0
+// middle, ret lowest; e1/e2 spill to the dead e/f
 // arg slots; store order e0, ret=1 (sunk between the
-// lookup pushes), e1, e2.  R7 idx/ret decl put ret in
-// the f arg slot and e1 in a local, stores e1/e2/ret
-// (only diffs +0x40..+0x45 and the slot reloads).
+// lookup pushes), e1, e2.  R8 separate decls +
+// assignments rotated the spill slots (ret in the f
+// arg slot, e1 in the ret local, e2 in the e arg
+// slot; same size, only slot-offset diffs).
 int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
                                int *f)
 {
     if (!m_68) {
         return 0;
     }
-    int idx;
-    int e0;
-    int ret;
     int f0 = f[0];
     int f1 = f[1];
     int f2 = f[2];
-    e0 = e[0];
-    ret = 1;
+    int idx;
+    int e0 = e[0];
+    int ret = 1;
     int e1 = e[1];
     int e2 = e[2];
     if (Helper00401710(this, g_sz004BBEE4, &idx) == 0) {
@@ -909,40 +913,42 @@ int Func0046FA70(void *out, char *name)
 // 0x00470990 (PAWN native: player IP / name message)
 int Func00470990(void *amx, int *params)
 {
-    // Round 8: guard through an id local so params'
-    // live range starts at the GetId call, after
-    // size/str are in the interference graph.  Orig
-    // size/name=EBX, str=ESI, params=EDI (pushes all
-    // before MOV EDI,params); R6/R7 decl-order variants
-    // kept params=EBX/size+name=EDI at the same 264
-    // size.  Later params[1] reloads (GetName guard,
-    // KickPlayer) stay as-is, matching orig reloads.
+    // Round 9: amx_StrParam macro-block extraction
+    // (block-scoped cell/len, str assigned directly
+    // from _alloca(len + 1), no size/tmp/goto), the
+    // form that matched 479bf0/479cf0/479df0 in R8.
+    // Orig len+1 temp/name=EBX, str=ESI, params=EDI
+    // (all pushes before MOV EDI,params, slot test in
+    // ECX); R8 explicit size local + tmp + goto kept
+    // params=EBX, size/name=EDI, slot test in ESI at
+    // the same 264 size.  Later params[1] reloads
+    // (GetName guard, KickPlayer) stay as-is.
     char *name;
-    int size;
     char *str;
-    int len;
     volatile unsigned int ip; // orig ip slot [ebp-8], reload at inet_ntoa
     CId32 pid;
-    int *cell;
     unsigned short id = (unsigned short)params[1];
     if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
         return 0;
     }
     g_004FC438->m_40->GetId(&pid, params[1]);
     ip = pid.m_0;
-    Helper00403100(amx, params[2], (int *)&cell);
-    Helper004031D0((int)cell, &len);
-    if (len > 0) {
-        size = len + 1;
-        char *tmp = (char *)_alloca(size);
-        if (tmp) {
-            Helper00403350(tmp, (int)cell, 0, size);
-            str = tmp;
-            goto done;
+    {
+        int *cell;
+        int len;
+        Helper00403100(amx, params[2], (int *)&cell);
+        Helper004031D0((int)cell, &len);
+        if (len > 0) {
+            str = (char *)_alloca(len + 1);
+            if (str) {
+                Helper00403350(str, (int)cell, 0, len + 1);
+            } else {
+                str = 0;
+            }
+        } else {
+            str = 0;
         }
     }
-    str = 0;
-done:;
     name = g_004FC438->m_8->GetName((unsigned short)params[1]);
     g_004FC438->Method004940E0(name, Import004B2258(*(CInAddr32 *)&ip),
                                str);
@@ -994,18 +1000,19 @@ struct CDef004717E0 {
 
 int Func004717E0(CDef004717E0 *s)
 {
-    // Round 8: model declared before respawn (with the
-    // int-return callee view above, id needs a full
-    // callee-saved reg; orig model=EBX then id reuses
-    // EBX, respawn=EBP, s=ESI, n=EDI).  Load order in
-    // orig is still respawn first (EBP=s->m_20, imul,
-    // EBX=s->m_4) -- declaration order only.
-    int model;
+    // Round 9: model and the created id are the same
+    // local (model = Create(model, ...)), extending
+    // its live range across the call.  Orig respawn=
+    // EBP, model/id=EBX (MOV EBX,EAX after the call),
+    // s=ESI, n=EDI, vec.m_4 loaded early into ECX;
+    // R8 separate model/id locals gave respawn=EBX,
+    // model=ECX, no PUSH EBP, vec.m_4 load sunk after
+    // the vec.m_0 store (obj 193 vs orig 195).
     int respawn = s->m_20;
     if (respawn != -1) {
         respawn *= 1000;
     }
-    model = s->m_4;
+    int model = s->m_4;
     if (model == 0x21a || model == 0x219) {
         Helper00491FA0(g_sz004BE4F8);
         return 0;
@@ -1015,15 +1022,15 @@ int Func004717E0(CDef004717E0 *s)
     vec.m_0 = s->m_8;
     vec.m_8 = s->m_10;
     vec.m_4 = s->m_c;
-    int id = ((CPool004717E0 *)g_004FC438->m_c)
-                 ->Create00467530(model, (int)&vec, s->m_14,
-                                  s->m_18, s->m_1c, respawn);
-    if ((unsigned short)id != 0 && (unsigned short)id != 0xffff &&
-        n >= 9 && s->m_24) {
-        g_004FC438->m_c->Method00467470((unsigned short)id)
+    model = ((CPool004717E0 *)g_004FC438->m_c)
+                ->Create00467530(model, (int)&vec, s->m_14,
+                                 s->m_18, s->m_1c, respawn);
+    if ((unsigned short)model != 0 &&
+        (unsigned short)model != 0xffff && n >= 9 && s->m_24) {
+        g_004FC438->m_c->Method00467470((unsigned short)model)
             ->Method00489A60();
     }
-    return (unsigned short)id;
+    return (unsigned short)model;
 }
 
 // 0x00471a80 (PAWN native: player string)
@@ -1164,16 +1171,16 @@ int Func00473B70(void *amx, int *params)
 // 0x00473c80 (PAWN native: string with parameter-count checks)
 int Func00473C80(void *amx, int *params)
 {
-    // Round 8: count checks through an n local so
-    // params' live range starts at the GetAddr call.
-    // Orig size=EBX, str=ESI, params=EDI (all pushes
+    // Round 9: amx_StrParam macro-block extraction
+    // (block-scoped cell/len, str from _alloca(len+1)
+    // directly), as in Func00470990.  Orig len+1
+    // temp=EBX, str=ESI, params=EDI (all pushes
     // before MOV EDI,params; final call loads g/m_3c
-    // before params fields); R6/R7 decl-order variants
-    // kept params=EBX/size=EDI at the same 195 size.
-    int size;
+    // into ECX before the params fields); R8 explicit
+    // size/tmp/goto kept params=EBX, size=EDI and
+    // loaded params fields before g/m_3c at the same
+    // 195 size.  Count checks through n kept.
     char *str;
-    int len;
-    int *cell;
     unsigned int n = (unsigned int)params[0];
     if (n < 16) {
         Helper00491FA0(g_sz004BE5C8, n);
@@ -1183,19 +1190,22 @@ int Func00473C80(void *amx, int *params)
         Helper00491FA0(g_sz004BE59C, n);
         return 0;
     }
-    Helper00403100(amx, params[1], (int *)&cell);
-    Helper004031D0((int)cell, &len);
-    if (len > 0) {
-        size = len + 1;
-        char *tmp = (char *)_alloca(size);
-        if (tmp) {
-            Helper00403350(tmp, (int)cell, 0, size);
-            str = tmp;
-            goto done;
+    {
+        int *cell;
+        int len;
+        Helper00403100(amx, params[1], (int *)&cell);
+        Helper004031D0((int)cell, &len);
+        if (len > 0) {
+            str = (char *)_alloca(len + 1);
+            if (str) {
+                Helper00403350(str, (int)cell, 0, len + 1);
+            } else {
+                str = 0;
+            }
+        } else {
+            str = 0;
         }
     }
-    str = 0;
-done:
     return g_004FC438->m_3c->Method00482FD0(str, params[2], params[3],
                                            params, amx);
 }
@@ -1249,19 +1259,19 @@ int Func00473FF0(void *amx, int *params)
 // 0x00474240 (PAWN native: split a player string at ':')
 int Func00474240(void *amx, int *params)
 {
-    // Round 8: int[8] buffers declared/initialized
-    // BEFORE the s lookup, colon inside the if.  Orig
-    // params=EBX, s=ESI, colon=EDI; the lookup call is
-    // hoisted above the interleaved ECX/EDX dword zero
-    // stores (b1/b2 32 apart, MOV ESI,EAX sunk into the
-    // store sequence, last two stores after TEST ESI).
-    // R7 char[32]={0} after s gave misaligned +1 dword
-    // stores plus byte/word tail stores and params=EBP
-    // (obj 237 vs orig 220); R6 struct form after s was
-    // 222 with params=EBP.
+    // Round 9: int[8] buffers declared/initialized
+    // AFTER the s lookup, before the if (s).  Orig
+    // params=EBX, s=ESI, colon=EDI; lookup call first,
+    // then interleaved ECX/EDX dword zero stores
+    // (b1/b2 32 apart, MOV ESI,EAX and TEST ESI sunk
+    // into the store sequence, last stores after the
+    // test).  R8 buffers-before-lookup zeroed before
+    // the call with EAX/ECX plus an imm-0 store and
+    // params=EBP (obj 222 vs orig 220); R7 char[32]
+    // after s was 237, R6 struct after s 222/EBP.
+    char *s = Helper0048F870((unsigned short)params[1]);
     int b1[8] = {0};
     int b2[8] = {0};
-    char *s = Helper0048F870((unsigned short)params[1]);
     if (s) {
         char *colon = Helper0049F8C0(s, ':');
         if (colon) {
@@ -1279,19 +1289,21 @@ int Func00474240(void *amx, int *params)
 int Func004756B0(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    // Round 8: flat early-return guard + no dist local
-    // (params[9] passed directly).  Orig cold return-0
-    // block sits right after the guard (short JAE, slot
-    // tested in EDX, JNE main), ECX=g survives into
-    // MOV ECX,[ECX+0x14], vec stores all via EDX before
-    // PUSH dist + home-slot store, then LEA/PUSH v2/v1.
-    // R7 nested guard put the cold block at the end,
-    // slot in push/pop EBX, dist pushed before the vec
-    // stores, m_14 loaded late (obj 207 vs orig 200).
-    // The R7 pid-local tail already matches orig shape.
-    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
-        return 0;
-    }
+    // Round 9: positive guard with the main body inside
+    // and return 0 after it, dist in a local.  Orig
+    // cold return-0 block sits right after the guard
+    // (short JAE, slot tested in EDX, JNE main),
+    // ECX=g survives into MOV ECX,[ECX+0x14] at main
+    // entry, vec stores all via EDX before PUSH dist
+    // + its home-slot store, then LEA/PUSH v2/v1.
+    // R8 flat early-return + no dist local put the
+    // cold block at the end (long JAE/JE), slot in
+    // push/pop EBX, m_14 load sunk after the vec
+    // stores, no dist home store (obj 206 vs orig
+    // 200); R7 nested guard + dist was 207 with the
+    // cold block also at the end.  Pid-local tail
+    // below already matches orig shape.
+    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
     struct CVec004756B0 { int m_0; int m_4; int m_8; } v1, v2;
     v1.m_0 = params[3];
     v1.m_4 = params[4];
@@ -1299,9 +1311,10 @@ int Func004756B0(void *amx, int *params)
     v2.m_0 = params[6];
     v2.m_4 = params[7];
     v2.m_8 = params[8];
+    int dist = params[9];
     unsigned short oid =
         (unsigned short)g_004FC438->m_14->Method00465460(
-            id, params[2], &v1, &v2, params[9]);
+            id, params[2], &v1, &v2, dist);
     // Round 7: pid local loaded after the oid tests
     // (orig CMP DI,0xffff / CMP DI,2000, then MOV
     // SI,[params+4] reusing ESI, CMP SI,1000, MOVZX
@@ -1319,6 +1332,8 @@ int Func004756B0(void *amx, int *params)
         }
     }
     return oid;
+    }
+    return 0;
 }
 
 // 0x00475830 (PAWN native: per-player object position to cells)
@@ -1336,31 +1351,37 @@ int Func00475830(void *amx, int *params)
     // obj 188 vs orig 197) and put the slot in EDI with
     // an early push; orig tests the slot in ECX and
     // pushes EDI only for amx after the vec call.
-    // Round 8: cell declared inside the obj block,
-    // after the vec call.  Orig tests the slot in ECX,
-    // PUSH EDI only after the obj test (EDI=amx loaded
-    // from its arg slot after the vec call, cell reuses
-    // that slot); R7 cell-before-guard enregistred amx
-    // early (PUSH EDI at +0xe, slot in EDI, extra POP
-    // EDI in the cold block, obj 198 vs orig 197 --
+    // Round 9: flat early-return guard (orig cold
+    // return-0 block is at the END here, long JAE/JE
+    // to it, unlike 4676e0/4756b0), fresh params[1]
+    // reload passed to Get so its id>=1000 re-check
+    // survives.  Orig tests the slot in ECX, PUSH EDI
+    // only after the obj test (EDI=amx loaded from
+    // its arg slot after the vec call, cell reuses
+    // that slot); R8 positive nested guard put the
+    // slot in EDI with PUSH EDI at +0xe and an extra
+    // POP EDI in the cold block (obj 198 vs orig 197,
     // the only diffs).
     unsigned short id = (unsigned short)params[1];
-    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
-        CObj00475830 *obj = (CObj00475830 *)g_004FC438->m_14->Get(
-            (unsigned short)params[1], (unsigned short)params[2]);
-        if (obj) {
-            int *vec = obj->Method0049D8C0();
-            int *cell;
-            Helper00403100(amx, params[3], (int *)&cell);
-            *cell = vec[0];
-            Helper00403100(amx, params[4], (int *)&cell);
-            *cell = vec[1];
-            Helper00403100(amx, params[5], (int *)&cell);
-            *cell = vec[2];
-            return 1;
-        }
+    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
+        return 0;
     }
-    return 0;
+    CObj00475830 *obj = (CObj00475830 *)g_004FC438->m_14->Get(
+        (unsigned short)params[1], (unsigned short)params[2]);
+    if (!obj) {
+        return 0;
+    }
+    {
+        int *vec = obj->Method0049D8C0();
+        int *cell;
+        Helper00403100(amx, params[3], (int *)&cell);
+        *cell = vec[0];
+        Helper00403100(amx, params[4], (int *)&cell);
+        *cell = vec[1];
+        Helper00403100(amx, params[5], (int *)&cell);
+        *cell = vec[2];
+        return 1;
+    }
 }
 
 // 0x00475a70 (PAWN native: create vehicle-like object)

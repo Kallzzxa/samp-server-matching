@@ -1,5 +1,7 @@
 // Decompiled function from samp-server.exe (SA-MP 0.3.DL-R1):
-// TU-split (batch 17 round 8) for 0x00410a30 sqlite3GetToken,
+// TU-split (batch 17 round 8, inert: z still EDX obj 1726) for
+// 0x00410a30 sqlite3GetToken; round 9 volatile-param z + zz copy
+// removed (orig z in EAX, ebx=z, tokenType stack in ebp),
 // moved verbatim from src/smallfuncs37.cpp part C with its
 // sole-caller anchor Anchor37C10A30. In the combined TU z landed
 // in EDX (obj 1726 vs orig 1710, z in EAX, tokenType on stack in
@@ -23,12 +25,10 @@ static int Helper00410990_37C(const char *z, int len); // sqlite3KeywordCode
 #define CT37C(c) g_004B29C8_37C[(unsigned char)(c)]
 
 // ---- 0x00410a30 (sqlite3GetToken; eax=z, stack tokenType) ----
-static int Func00410A30_37C(const char *z, int *token)
+static int Func00410A30_37C(const char *volatile z, int *token)
 {
-    const char *zz = z;
     int c;
     int i;
-    z = zz;
     c = (unsigned char)z[0];
     switch (c) {
     case '\t': case '\n': case '\f': case '\r': case ' ':
@@ -294,7 +294,8 @@ static int Func00410A30_37C(const char *z, int *token)
 // combined anchor above whose sum poisoned z into EDX.
 int Anchor37C10A30(const char *z, int *tokenType)
 {
-    return Func00410A30_37C(z, tokenType) + *tokenType;
+    int r = Func00410A30_37C(z, tokenType);
+    return r + *tokenType;
 }
 
 

@@ -1,0 +1,271 @@
+// Batch 17 round 9 TU-split: 0x00404150 / 0x00404910 /
+// 0x00404DF0 moved verbatim from src/smallfuncs29.cpp for an
+// /Ob1 trial against the cleanup-batching wall (R8 obj
+// batches add ESP,8/0xC/0x18 across consecutive calls where
+// orig cleans each call separately: 404150 add ESP,4 + pop
+// ECX, 404910 add ESP,8 then push/call/add ESP,4 in the
+// error path and tail, 404DF0 add ESP,0x10 after getstring
+// and add ESP,8 after strchr). /Oi was rejected: every
+// callee here is an extern Helper, so intrinsics cannot
+// change the scheduling. Static callees that stayed in
+// smallfuncs29.cpp are mirrored by shaped noinline dummies
+// below (renamed, not units) so the register conventions at
+// the call sites survive the split: Dummy004047D0 addr=EDI,
+// Dummy00404530 head=EAX/str=EBX, Dummy00404480 headp=ESI,
+// Dummy004044D0 node=EBX/str=EDI, Dummy00404BE0 buf=ESI
+// with port/cell/size on the stack (variadic tail).
+//
+// CSVROWS (coordinator: repoint these three rows here,
+// flags /Ob1)
+// samp-server,0x00404150,?Func00404150@@YAXHPAH@Z,src/smallfuncs29b.cpp,/Ob1
+// samp-server,0x00404910,?Func00404910@@YAHPAX0@Z,src/smallfuncs29b.cpp,/Ob1
+// samp-server,0x00404df0,?Func00404DF0@@YAHPAX0@Z,src/smallfuncs29b.cpp,/Ob1
+#include <string.h>
+#pragma intrinsic(memcpy)
+#pragma intrinsic(memset)
+extern "C" void *_alloca(unsigned int size);
+#pragma intrinsic(_alloca)
+
+extern void *Helper0049F654(unsigned int n);        // malloc
+extern void Helper0049F666(void *p);                // free
+extern int Helper00403100(void *amx, int addr, int **out);
+extern int Helper004031D0(int addr, int *len);
+extern int Helper00403350(char *buf, int addr, int pack, unsigned int size);
+extern int Helper004030F0(void *amx, int code);
+extern int Helper004A12FF(const char *a, const char *b); // strcmp
+extern int Helper0049F565(int c);                   // putchar-ish
+extern int Helper0049F334(void *f);                 // fflush-ish
+extern char *Helper0049F8C0(char *s, int c);        // strchr
+extern int Helper0049F7F5(int c);                   // isdigit-ish
+extern int Helper0049F7F0(const char *s);           // atoi
+
+extern char g_004EBE38[];
+extern char g_004ED050[];
+
+struct CNode29 { CNode29 *m_0; int m_4; char *m_8; int m_c; int m_10; };
+struct CParams29 { int m_0; int m_4; int m_8; int m_c; int m_10; };
+
+// Shaped dummy for 0x004047D0 (edi = addr in orig).
+__declspec(noinline) static char *Dummy004047D0(int addr)
+{
+    int len;
+    Helper004031D0(addr, &len);
+    char *buf = (char *)Helper0049F654(len + 4);
+    Helper00403350(buf, addr, 0, 0x7fffffff);
+    return buf;
+}
+
+// Shaped dummy for 0x00404480 (esi = head ptr in orig).
+__declspec(noinline) static void *Dummy00404480(void **headp)
+{
+    CNode29 **head = (CNode29 **)headp;
+    CNode29 *node = (CNode29 *)Helper0049F654(0x10);
+    if (!node)
+        return 0;
+    node->m_8 = 0;
+    node->m_4 = 0;
+    node->m_c = 0;
+    node->m_0 = *head;
+    *head = node;
+    return node;
+}
+
+// Shaped dummy for 0x004044D0 (ebx = node, edi = str in orig).
+__declspec(noinline) static void Dummy004044D0(void *nodep, const char *str,
+                                               int a, int b)
+{
+    CNode29 *node = (CNode29 *)nodep;
+    int len = (int)strlen(str) + 1;
+    char *copy = (char *)Helper0049F654(len);
+    if (!copy)
+        return;
+    if (node->m_8)
+        Helper0049F666(node->m_8);
+    strcpy(copy, str);
+    node->m_8 = copy;
+    node->m_4 = a;
+    node->m_c = b;
+}
+
+// Shaped dummy for 0x00404530 (eax = head ptr, ebx = str).
+__declspec(noinline) static void *Dummy00404530(void **headp, const char *str,
+                                                int type, int code,
+                                                void **outp)
+{
+    CNode29 **head = (CNode29 **)headp;
+    CNode29 **out = (CNode29 **)outp;
+    CNode29 *prev = (CNode29 *)head;
+    CNode29 *node = *head;
+    int len = (int)strlen(str);
+    if (len) {
+        while (node) {
+            if (node->m_4 == type && Helper004A12FF(node->m_8, str) == 0)
+                break;
+            prev = node;
+            node = node->m_0;
+        }
+    } else {
+        while (node) {
+            if (node->m_4 == type && node->m_c == code)
+                break;
+            prev = node;
+            node = node->m_0;
+        }
+    }
+    if (out)
+        *out = prev;
+    return node;
+}
+
+// Shaped dummy for 0x00404BE0 (esi = buf, port/host/size on
+// stack in orig; variadic tail forces them to the stack).
+__declspec(noinline) static int Dummy00404BE0(void *buf, ...)
+{
+    if (buf && ((char *)buf)[0])
+        return Helper0049F334(buf);
+    return -1;
+}
+
+// 0x00404150: console putchar with column tracking (eax = ch, esi = col)
+// Round 8: postfix (*col)--/++ (R7 obj 90 vs orig 93 batched
+// add ESP,8 cleanup; orig add ESP,4 after putchar, col load
+// EAX,[ESI] before it, pop ECX after fflush -- separate
+// cleanups a postfix update may schedule).
+// Round 7: switch form with *col = *col +- 1 and no optimize
+// pragma (R6 if/else chain obj 90 vs orig 93; orig compares
+// 8 then 13 up front, lays default/13/8 blocks out in that
+// order, and cleans each call separately, pop ecx after
+// fflush -- the switch layout, without the /Ot cleanup
+// batching that sank the earlier switch attempt).
+__declspec(noinline) static void Func00404150(int ch, int *col)
+{
+    switch (ch) {
+    case 8:
+        Helper0049F565(8);
+        (*col)--;
+        Helper0049F334(g_004EBE38);
+        break;
+    case 13:
+        Helper0049F565(10);
+        (*col)++;
+        Helper0049F334(g_004EBE38);
+        break;
+    default:
+        Helper0049F565((signed char)ch);
+        (*col)++;
+        Helper0049F334(g_004EBE38);
+        break;
+    }
+}
+
+// 0x00404910: register/find public variable
+// Round 5: orig inlines strlen (byte loop + len slot store);
+// obj called it (215 vs 231).  Intrinsic only for this body.
+#pragma intrinsic(strlen)
+int Func00404910(void *amx, void *nodep)
+{
+    CParams29 *node = (CParams29 *)nodep;
+    // Round 9: cell uninitialised, separate len = 0 local
+    // (R8 obj &cell = push-ECX slot, len stored into that
+    // same slot, 213 vs orig 231; orig &cell reuses the
+    // dead nodep arg slot [ESP+0x1C] lea / [ESP+0x28] load,
+    // len slot is the push-ECX slot zeroed inside the first
+    // call setup, lea EDX,[name+1] before the strlen loop,
+    // sub EAX,EDX / mov [len slot],EAX after it).
+    int *cell;
+    char *name;
+    CNode29 *found;
+    int old;
+    int len = 0;
+    Helper00403100(amx, node->m_8, &cell);
+    name = Dummy004047D0((int)cell);
+    found = (CNode29 *)Dummy00404530((void **)g_004ED050, name, node->m_4, node->m_c, 0);
+    if (!found) {
+        found = (CNode29 *)Dummy00404480((void **)g_004ED050);
+        if (!found) {
+            Helper004030F0(amx, 0x10);
+            Helper0049F666(name);
+            return (int)amx;
+        }
+    }
+    old = found->m_c;
+    // Round 7: manual strlen loop (obj 215 vs orig 231 in R5
+    // and R6: #pragma intrinsic(strlen) never inlined here,
+    // the 16-byte gap is exactly orig's inline loop
+    // mov cl,[eax]/inc eax/test cl/jnz with lea edx,[eax+1]
+    // before and sub eax,edx + len slot store after).
+    {
+        char *p = name;
+        char ch;
+        do {
+            ch = *p;
+            p++;
+        } while (ch);
+        len = (int)(p - (name + 1));
+        if (len == 0) {
+            Helper0049F666(name);
+            Helper00403100(amx, node->m_10, &cell);
+            name = Dummy004047D0((int)cell);
+        }
+    }
+    Dummy004044D0(found, name, node->m_4, node->m_c);
+    Helper0049F666(name);
+    return old;
+}
+#pragma function(strlen)
+
+// 0x00404DF0: parse "host:port" and register
+int Func00404DF0(void *amx, void *nodep)
+{
+    CParams29 *node = (CParams29 *)nodep;
+    int *cell;
+    int len;
+    int port = 0x26ca;
+    int *cell2;
+    char *buf;
+    Helper00403100(amx, node->m_4, &cell);
+    Helper00403100(amx, node->m_c, &cell2);
+    Helper004031D0((int)cell2, &len);
+    // Round 5: buf assigned by ternary first, then tested
+    // (orig len<=0 / alloca-null both fall to xor esi,esi at
+    // the tail; obj 209 vs orig 216).
+    // Round 8: named size=len+1 live across alloca/getstring
+    // (R7 obj len=EDI inc EDI, batched add ESP,0x18 cleanup,
+    // 211 vs orig 216; orig test EAX=len / lea EDI,[EAX+1],
+    // add ESP,0x10 after getstring, add ESP,8 after strchr).
+    if (len > 0) {
+        int size = len + 1;
+        buf = (char *)_alloca(size);
+        if (buf) {
+            char *colon;
+            Helper00403350(buf, (int)cell2, 0, size);
+            colon = Helper0049F8C0(buf, ':');
+        // Round 7: named rest = colon + 1 (obj 211 vs orig
+        // 216; orig lea ebx,[edi+1] before the isdigit call
+        // and pushes EBX to atoi, keeping rest live across
+        // the call in a callee-saved register).
+            if (colon) {
+                char *rest = colon + 1;
+                if (Helper0049F7F5((signed char)*rest)) {
+                    *colon = 0;
+                    port = Helper0049F7F0(rest);
+                }
+            }
+        } else {
+            buf = 0;
+        }
+    } else {
+        buf = 0;
+    }
+    return Dummy00404BE0(buf, port, cell, node->m_8 << 2) > 0;
+}
+
+
+// Anchor: emit the static 0x00404150 with distinct args.
+extern "C" int anchor29b(void *p)
+{
+    int r = 0;
+    int r2 = r + 1, r3 = r + 2;
+    Func00404150(r2, &r3);
+    return r + r3;
+}

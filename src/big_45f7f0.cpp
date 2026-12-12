@@ -272,7 +272,28 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     bool hasAcks = false;
     int messageHoleLimit = Func00491DE0();
     int messagesLimit = Func00491DF0();
-    int acksLimit = Func00491E00();
+    // R9 slot-sharing lever: R8 confined pluginTime block was
+    // inert (obj still 2611, frame 0x15c, pluginTime/channel/
+    // extracted at [esp+0x3c/0x40/0x44], bs [esp+0x58]).
+    // Orig frame is 0x154 with exactly two sharings obj lacks:
+    // acksLimit [esp+0x14] (store 0x45f851) is reused by packet
+    // (store 0x45fb21, lea &packet 0x45ff75) and by the heap
+    // count (decl [esp+0x14] 0x460016), and pluginTime
+    // [esp+0x30] (store 0x45fc25) is reused by extracted
+    // (lea [esp+0x30] 0x45fff6). Obj instead gives packet its
+    // own [esp+0x10] (hasAcks pushed to 0x17) and extracted
+    // its own [esp+0x44]: +8 frame, bs at 0x58 vs orig 0x50,
+    // ackRanges funclet ebp-0x158 vs orig ebp-0x150 (4b126b
+    // uncredited). VC7.1 does not merge these named locals on
+    // disjoint live ranges alone (R5-R8 all 2611/0x15c), so
+    // force the two sharings with anonymous unions; both pairs
+    // are genuinely disjoint (acksLimit dead once packet is
+    // assigned, pluginTime dead once extracted is assigned).
+    union {
+        int acksLimit;
+        CPacket0045F7F0 *packet;
+    };
+    acksLimit = Func00491E00();
     int timeMs = Func0044E910();
 
     Method0045B2D0();
@@ -350,7 +371,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         }
     }
 
-    CPacket0045F7F0 *packet = DeserializePacket(&bs, time);
+    packet = DeserializePacket(&bs, time);
     if (!packet)
         return hasAcks;
 
@@ -365,31 +386,21 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         // ret 8); that segment is 18 bytes in orig and in the
         // R3 obj, 19 in R2 (cdecl add esp,8) -- predicted -1,
         // i.e. obj 2611 if allocation elsewhere is unchanged.
-        // R8 slot-reuse lever: orig pluginTime slot [esp+0x30]
-        // (store 0x45fc25) is reused by the ordered-heap
-        // extracted packet (lea [esp+0x30] 0x45fff6, store
-        // [esp+0x34] after push), and channel sits at
-        // [esp+0x3c] with zero/expiry/bs at 0x40/0x48/0x50.
-        // R7 obj instead keeps pluginTime at [esp+0x3c],
-        // channel at [esp+0x40] and extracted at [esp+0x44]
-        // because pluginTime's scope spans the whole packet
-        // loop iteration, reserving its slot against the
-        // later locals and inflating the frame to 0x15c
-        // (bs [esp+0x58], ackRanges funclet ebp-0x158 vs
-        // orig ebp-0x150). Confining pluginTime to this
-        // block (div still unconditional, unlike the R4
-        // Size()>0 guard) ends its live range before the
-        // ordered section so extracted can reuse the slot,
-        // targeting frame 0x154 with bs state0 unchanged
-        // from the frame top.
-        {
-            int pluginTime = (int)(time / 1000);
-            for (unsigned int i = 0;
-                 i < messageHandlerList.Size(); i++) {
-                messageHandlerList.m_0[i]->OnReceive(
-                    packet, m_6fc, systemAddress,
-                    pluginTime, 0);
-            }
+        // R9: pluginTime/extracted anonymous union (see the
+        // acksLimit/packet union above); R8's confined block
+        // was inert, so the div is back to the plain
+        // unconditional local form, now sharing its slot with
+        // the ordered-heap extracted packet below.
+        union {
+            int pluginTime;
+            CPacket0045F7F0 *extracted;
+        };
+        pluginTime = (int)(time / 1000);
+        for (unsigned int i = 0;
+             i < messageHandlerList.Size(); i++) {
+            messageHandlerList.m_0[i]->OnReceive(
+                packet, m_6fc, systemAddress,
+                pluginTime, 0);
         }
 
         if (packet->m_c == 10 || packet->m_c == 9 ||
@@ -550,7 +561,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                     while (count-- != 0) {
                         CPacket0045F7F0 *queued = heap->m_8->m_0;
                         if (queued->m_12 == m_254[channel]) {
-                            CPacket0045F7F0 *extracted =
+                            extracted =
                                 (CPacket0045F7F0 *)
                                     heap->Extract();
                             m_c.Push(&extracted);

@@ -695,22 +695,24 @@ void Func00403930(int x, int y)
 // 0x0040ae90
 void *Func0040AE90(void *p_)
 {
-    // Round 8: plain form, no nextp/cnextp/oldp locals and
-    // pp non-volatile.  Orig: p in ESI, pp homed in the
-    // param slot (mov [esp+0xc],ecx / reloads for both
-    // tests -- &pp is passed to the recursive call, so pp
-    // homes anyway), &cur->m_8 in EDI across the call, next
-    // in EDX stored to the pp slot after push ebx,
-    // cur->m_c store after the arg pushes, inc ebx after
-    // the call.  Rounds 3-7 nextp/cnextp reference locals
-    // put p in EDI and &cur->m_8 on the stack (98 vs 96);
-    // R1-2 plain forms had volatile pp (double loads) and
-    // i declared before pp.  Statement order here follows
-    // orig load/store order exactly.
+    // Round 8 plain form shrank to 83 vs orig 96 (p in EDI,
+    // pp in EAX, no param-slot reloads, no lea &p->m_8).
+    // Orig: p in ESI, pp homed in the param slot (mov
+    // [esp+0xc],ecx / reloads for both tests), lea eax,
+    // [esi+8] / mov [eax],0, &cur->m_8 in EDI across the
+    // call, next in EDX stored to the pp slot after push
+    // ebx, cur->m_c store after the arg pushes, inc ebx
+    // after the call.  Round 9: hybrid -- nextp + volatile
+    // pp from the round-7 form (98 vs 96, which had the
+    // slot traffic but p in EDI via next/cnextp/oldp
+    // locals) with the round-8 plain loop body (no
+    // next/cnextp/oldp), so p/cur coalesce in ESI and
+    // &cur->m_8 must claim EDI across the call.
     CNode0040AE30 *p = (CNode0040AE30 *)p_;
-    CNode0040AE30 *pp = p->m_8;
+    CNode0040AE30 **nextp = &p->m_8;
+    CNode0040AE30 *volatile pp = *nextp;
     int i = 1;
-    p->m_8 = 0;
+    *nextp = 0;
     p->m_c = 0;
     while (pp) {
         CNode0040AE30 *cur = pp;

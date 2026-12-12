@@ -48,6 +48,18 @@
 #define R4(v,w,x,y,z,i) z += (w^x^y) + BLK(i) + 0xCA62C1D6 + ROL(v,5); \
                         w = ROL(w,30);
 
+/* Round-9 S-round variants: balanced xor tree, see below. */
+#define BLKB(i) (block[i&15] = ROL((block[(i+13)&15] ^ block[(i+8)&15]) ^ \
+                                   (block[(i+2)&15] ^ block[i&15]),1))
+#define R1B(v,w,x,y,z,i) z += ((w&(x^y))^y) + BLKB(i) + 0x5A827999 + ROL(v,5); \
+                        w = ROL(w,30);
+#define R2B(v,w,x,y,z,i) z += (w^x^y) + BLKB(i) + 0x6ED9EBA1 + ROL(v,5); \
+                        w = ROL(w,30);
+#define R3B(v,w,x,y,z,i) z += (((w|x)&y)|(w&x)) + BLKB(i) + 0x8F1BBCDC + \
+                             ROL(v,5); w = ROL(w,30);
+#define R4B(v,w,x,y,z,i) z += (w^x^y) + BLKB(i) + 0xCA62C1D6 + ROL(v,5); \
+                        w = ROL(w,30);
+
 /* Mega batch 17 scheduler experiment, round 6 (permuter-style).
  * Baseline (batch 16 / round 1): same size 7195, ndiff 163, all in
  * the BLK xor chain of rounds 19/24/32/35/40/48/51/56/64/67/72 --
@@ -152,7 +164,39 @@
  * shows ndiff still 163 at size 7195, type identity is
  * canonicalized too and the source-form space is exhausted:
  * remaining lever is coordinator-side per-TU scheduler-model
- * flag trial (/G6, then /G7) on this TU only. */
+ * flag trial (/G6, then /G7) on this TU only.
+ * Round-8 result (ci17r8b.log): INERT -- obj 7195, ndiff 163,
+ * first diff +0x7b2, obj bytes byte-identical to the round-6
+ * baseline dump.  Type identity is canonicalized too.
+ * Round-9 hypothesis -- revert uniform-uint to the exact
+ * unsigned long baseline (free, proven byte-identical), then
+ * the last untried source lever from the round-6 list:
+ * balanced xor parenthesization in the same 11 S rounds only
+ * (BLKB: ((t13^t8)^(t2^t0)) instead of (((t13^t8)^t2)^t0)).
+ * Evidence/lever: every residual diff is the disp0 [eax] xor
+ * term consumed one scheduler slot early in obj (e.g. round
+ * 19 orig preloads [esp+0x40] at +0x7b2 and xors [eax] last
+ * at 0x46130f, obj preloads [esp+0x2c] and consumes [eax]
+ * one position earlier; rounds 32/72 are pure xor-order
+ * swaps).  All within-node operand-order, statement-split,
+ * argument-list and type-identity forms are proven
+ * canonicalized/inert or explosive, but tree TOPOLOGY is a
+ * different class: in the left-deep tree the last term is
+ * depth-1 from the xor root (shortest critical path, ready
+ * first), while the balanced tree puts every term at depth
+ * 2 and pairs t2 with t0, so the disp0 term's subtree cannot
+ * complete until its pair is scheduled -- a mechanism that
+ * delays exactly the early-consumed term by one slot.  Note
+ * ROL duplicates the xor tree (<<1 and >>31 copies), so the
+ * topology is present twice in the IL.  No new local,
+ * statement or call, so no slot/stack-cache cascade
+ * mechanism; the other 69 rounds keep plain macros.  If CI
+ * shows ndiff still 163 at 7195, c2 flattens associative
+ * xor topology as well and the source-form space is
+ * exhausted: remaining lever is coordinator-side per-TU
+ * scheduler-model flag trial (/G6 first, then /G7) on this
+ * TU only, ideally sequenced separately from this hunk so
+ * the verdict is attributable. */
 
 namespace RakNet {
 
@@ -166,7 +210,7 @@ private:
     unsigned long m_count[2];       /* +0x18 */
     unsigned char m_buffer[64];     /* +0x20 */
     unsigned char m_digest[20];     /* +0x60 */
-    unsigned int block[16];         /* +0x74 */
+    unsigned long block[16];        /* +0x74 */
 };
 
 void SHA1::Transform(unsigned long * const state,
@@ -178,8 +222,8 @@ void SHA1::Transform(unsigned long * const state,
        (this+0x7c..0xb0) and inflates the function by ~1 KB.
        Declared before a..e (decl-order swap was a proven no-op
        for the remaining disp0 scheduling diff). */
-    unsigned int *block = this->block;
-    unsigned int a, b, c, d, e;
+    unsigned long *block = this->block;
+    unsigned long a, b, c, d, e;
 
     /* Copy buffer to block */
     memcpy(block, buffer, 64);
@@ -211,12 +255,12 @@ void SHA1::Transform(unsigned long * const state,
     R1(e,a,b,c,d,16);
     R1(d,e,a,b,c,17);
     R1(c,d,e,a,b,18);
-    R1(b,c,d,e,a,19);
+    R1B(b,c,d,e,a,19);
     R2(a,b,c,d,e,20);
     R2(e,a,b,c,d,21);
     R2(d,e,a,b,c,22);
     R2(c,d,e,a,b,23);
-    R2(b,c,d,e,a,24);
+    R2B(b,c,d,e,a,24);
     R2(a,b,c,d,e,25);
     R2(e,a,b,c,d,26);
     R2(d,e,a,b,c,27);
@@ -224,15 +268,15 @@ void SHA1::Transform(unsigned long * const state,
     R2(b,c,d,e,a,29);
     R2(a,b,c,d,e,30);
     R2(e,a,b,c,d,31);
-    R2(d,e,a,b,c,32);
+    R2B(d,e,a,b,c,32);
     R2(c,d,e,a,b,33);
     R2(b,c,d,e,a,34);
-    R2(a,b,c,d,e,35);
+    R2B(a,b,c,d,e,35);
     R2(e,a,b,c,d,36);
     R2(d,e,a,b,c,37);
     R2(c,d,e,a,b,38);
     R2(b,c,d,e,a,39);
-    R3(a,b,c,d,e,40);
+    R3B(a,b,c,d,e,40);
     R3(e,a,b,c,d,41);
     R3(d,e,a,b,c,42);
     R3(c,d,e,a,b,43);
@@ -240,15 +284,15 @@ void SHA1::Transform(unsigned long * const state,
     R3(a,b,c,d,e,45);
     R3(e,a,b,c,d,46);
     R3(d,e,a,b,c,47);
-    R3(c,d,e,a,b,48);
+    R3B(c,d,e,a,b,48);
     R3(b,c,d,e,a,49);
     R3(a,b,c,d,e,50);
-    R3(e,a,b,c,d,51);
+    R3B(e,a,b,c,d,51);
     R3(d,e,a,b,c,52);
     R3(c,d,e,a,b,53);
     R3(b,c,d,e,a,54);
     R3(a,b,c,d,e,55);
-    R3(e,a,b,c,d,56);
+    R3B(e,a,b,c,d,56);
     R3(d,e,a,b,c,57);
     R3(c,d,e,a,b,58);
     R3(b,c,d,e,a,59);
@@ -256,15 +300,15 @@ void SHA1::Transform(unsigned long * const state,
     R4(e,a,b,c,d,61);
     R4(d,e,a,b,c,62);
     R4(c,d,e,a,b,63);
-    R4(b,c,d,e,a,64);
+    R4B(b,c,d,e,a,64);
     R4(a,b,c,d,e,65);
     R4(e,a,b,c,d,66);
-    R4(d,e,a,b,c,67);
+    R4B(d,e,a,b,c,67);
     R4(c,d,e,a,b,68);
     R4(b,c,d,e,a,69);
     R4(a,b,c,d,e,70);
     R4(e,a,b,c,d,71);
-    R4(d,e,a,b,c,72);
+    R4B(d,e,a,b,c,72);
     R4(c,d,e,a,b,73);
     R4(b,c,d,e,a,74);
     R4(a,b,c,d,e,75);

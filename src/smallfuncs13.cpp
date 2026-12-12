@@ -356,27 +356,26 @@ struct CUnk004845A0 {
 
 void CUnk004845A0::Wrap(float f)
 {
-    // Clamped value in a distinct float local, scaled in one
-    // expression: every form that assigns back into the
-    // parameter f (alias R5, fused R6, +=/*= R7, all obj 96
-    // vs orig 92) emitted fld addend / fadd st(1) and an
-    // fstp of the leftover clamped value after ftol. Orig
-    // keeps the clamped value in st0 and does fadd [mem] /
-    // fmul [mem] / ftol, then stores eax into the dead f
-    // slot after push 1 / push 16. A separate local `a`
-    // that is never stored to memory should stay the x87
-    // accumulator, so (a + hi) * scale is fadd/fmul [mem]
-    // with no leftover to pop; v reuses f's slot.
-    float a;
+    // Clamp in f, then overwrite f's own slot with the
+    // scaled int and pass &f: the distinct-local form
+    // (R8, obj 102 vs orig 92) was worse than assigning
+    // back into f with a separate int v (R5-R7, obj 96),
+    // which still emitted fld addend / fadd st(1) plus an
+    // fstp of the leftover clamped value after ftol.
+    // Orig keeps the clamped value in st0, does fadd
+    // [mem] / fmul [mem] / ftol, then stores eax into
+    // f's slot after push 1 / push 16 and lea's that
+    // slot. If the int result is stored through
+    // (int *)&f, the clamped float is dead the moment
+    // fadd/fmul consume it, so there is no leftover to
+    // pop and no second slot for v.
     if (f < g_004BEF1C) {
-        a = g_004BEF1C;
+        f = g_004BEF1C;
     } else if (f > g_004BE484) {
-        a = g_004BE484;
-    } else {
-        a = f;
+        f = g_004BE484;
     }
-    int v = (int)((a + g_004BE484) * g_004BEF18);
-    Wrap2(&v, 16, 1);
+    *(int *)&f = (int)((f + g_004BE484) * g_004BEF18);
+    Wrap2((int *)&f, 16, 1);
 }
 
 // 0x004891b0 / 0x0049f070 (pool element float getter, element size 0x3d)
@@ -407,32 +406,45 @@ struct CUnk0049F070 {
 float CUnk004891B0::Wrap(int id)
 {
     int idx = Find(id);
-    // Result local initialised to the default: nested-if,
-    // ternary, goto, switch and compound-&& return forms
-    // (R1-R7, same size) all emitted jne-to-default with
-    // the success fld inline. Orig is jl default / cmp 3 /
-    // je success with the default fld as fallthrough and
-    // the success fld out-of-line, each with its own
-    // pop/ret. Assigning into a result local (default
-    // sunk to the fallthrough, success assignment jumped
-    // to, epilogue duplicated) predicts exactly that.
-    float result = g_004B2700;
-    if (idx >= 0 && m_arr[idx].m_2d == 3)
-        result = m_arr[idx].m_35;
-    return result;
+    // Nested if with the element bound as a reference
+    // inside the idx guard: the result-local form (R8,
+    // obj 46 vs orig 48) fld'd the default right after
+    // Find and jne'd to an inline success fld with an
+    // fstp, one shared epilogue. Orig is jl default /
+    // imul / cmp type,3 / je success, default fld as
+    // fallthrough, success fld out-of-line, each with
+    // its own pop/ret -- the layout of a success return
+    // nested inside the guard, with the reference giving
+    // the [eax+esi+0x2d] load + add eax,esi base reuse
+    // for the [eax+0x35] success load.
+    if (idx >= 0) {
+        CElem004891B0 &elem = m_arr[idx];
+        if (elem.m_2d == 3)
+            return elem.m_35;
+    }
+    return g_004B2700;
 }
 
 float CUnk0049F070::Wrap(int id)
 {
     int idx = Find(id);
-    // Result local initialised to the default, as
-    // 0x004891b0: all direct-return forms (R1-R7) put the
-    // success fld inline; orig je's to it out-of-line with
-    // the default fld as fallthrough.
-    float result = g_004B2700;
-    if (idx >= 0 && m_arr[idx].m_2d == 3)
-        result = m_arr[idx].m_35;
-    return result;
+    // Twin A/B against 0x004891b0: explicit goto layout
+    // mirroring orig block order. The result-local form
+    // (R8, obj 46 vs orig 48) fld'd the default after
+    // Find and jne'd to an inline success fld. Orig is
+    // jl default / cmp type,3 / je success with the
+    // default fld as fallthrough and success fld
+    // out-of-line, each with its own pop/ret; naming
+    // both targets as labels in that order should keep
+    // the compiler from inverting the je into a jne.
+    if (idx < 0)
+        goto def;
+    if (m_arr[idx].m_2d == 3)
+        goto succ;
+def:
+    return g_004B2700;
+succ:
+    return m_arr[idx].m_35;
 }
 
 // 0x0048ed50 / 0x0048edc0 (vector bounds checks, cdecl)
@@ -871,35 +883,37 @@ int Func00481BE0(void *amx, int *params)
 // path, esi=[esp+0x10] after 3 pushes) and src from arg3
 // (ebx=[esp+0x10] after 1 push), so the real signature is
 // (dst, size-unused, src) as at the smallfuncs22 call sites.
-// dst copied to a named local before strlen, i/j zeroed
-// before len: the guarded loop (R7, obj 83 vs orig 93)
-// still put len in eax, j in esi (pushed early) and dst
-// in edi inside the branch, and folded the empty-path
-// terminator to mov [eax],0. Orig pushes edi early for
-// len, mov edx,0 (i) / mov edi,eax (len) / mov eax,edx
-// (j), je to an empty path that reloads dst into ecx and
-// stores [eax+ecx]=0, and only inside the branch pushes
-// esi for dst; the loop head is 16-aligned with a 7-byte
-// lea esp,[esp] pad. Naming dst first (live range from
-// entry, load sunk into the branch) should take esi,
-// pushing len to edi and j to eax, which also restores
-// the size the alignment pad needs.
+// len declared first (from strlen), then i, then j
+// copied from i, dst used as the bare parameter: the
+// dst-copy + i/j-before-len form (R8, obj 77 vs orig
+// 93) was worse than the guarded loop (R7, obj 83) --
+// j took esi, len stayed in eax, dst loaded into edi
+// inside the branch and the empty terminator folded to
+// mov [eax],0. Orig pushes edi early for len, then
+// mov edx,0 (i) / mov edi,eax (len) / mov eax,edx
+// (j = i, not a second zeroing), je to an empty path
+// that reloads dst into ecx and stores [eax+ecx]=0,
+// and only inside the branch pushes esi for dst; the
+// loop head is 16-aligned with a 7-byte lea esp,[esp]
+// pad. Giving len the earliest live range should claim
+// edi, j = i the mov eax,edx copy into the volatile
+// register, and the bare dst parameter the late
+// esi/ecx reloads.
 void __stdcall Func00496C30(char *dst, int unused, char *src)
 {
-    char *d = dst;
-    int i = 0;
-    int j = 0;
     int len = strlen(src);
+    int i = 0;
+    int j = i;
     if (len) {
         for (; i != len; i++) {
             char c = src[i];
             if (c >= '-' && c <= 'z') {
-                d[j++] = c;
+                dst[j++] = c;
             }
         }
-        d[j] = 0;
+        dst[j] = 0;
     } else {
-        d[j] = 0;
+        dst[j] = 0;
     }
 }
 
@@ -914,64 +928,59 @@ extern int __stdcall Helper0049B7C0(unsigned int *a, unsigned int *b,
 int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
-    // All four counters declared/initialised up front, in
-    // na/nc/ia/ic order: staggered declarations (plain
-    // aliases R6, struct cast R7, both obj 117 vs orig
-    // 119) allocated a=ebx, b=edi, na=esi, nc=ecx, ia=edx
-    // (three callee-saved). Orig uses four: a=ebp (push/pop
-    // ebp + disp8 base in the ia loop = the 2 missing
-    // bytes), b=ebx, na=edi, nc=edx, ia=esi, ic=eax.
-    // Initialising ia/ic before the trim loops extends
-    // their live ranges across both trims, raising the
-    // callee-saved pressure so a takes ebp and ia esi.
-    struct CBig0049B8F0 {
-        unsigned int m_0[4];
-    };
-    CBig0049B8F0 *aa = (CBig0049B8F0 *)a;
-    CBig0049B8F0 *bb = (CBig0049B8F0 *)b;
+    // Plain parameters, each counter declared just
+    // before its own loop: all four counters up front
+    // (R8, obj 115 vs orig 119) was worse than staggered
+    // aliases (R6/R7, obj 117) -- ia/ic live across the
+    // trims took edi/esi and pushed na/nc to edx/ecx.
+    // Orig loads a=ebp first, na=edi, trims a, only then
+    // loads b=ebx, nc=edx, trims b, then zeroes ia=esi
+    // and ic=eax. With no aa/bb aliases and each counter
+    // born at its loop, b's load should sink past the
+    // first trim and ic should stay in volatile eax.
     unsigned int na = 4;
-    unsigned int nc = 4;
-    unsigned int ia = 0;
-    unsigned int ic = 0;
-    while (na > 0 && aa->m_0[na - 1] == 0)
+    while (na > 0 && a[na - 1] == 0)
         na--;
-    while (nc > 0 && bb->m_0[nc - 1] == 0)
+    unsigned int nc = 4;
+    while (nc > 0 && b[nc - 1] == 0)
         nc--;
-    while (ia < na && aa->m_0[ia] == 0)
+    unsigned int ia = 0;
+    while (ia < na && a[ia] == 0)
         ia++;
-    while (ic < nc && bb->m_0[ic] == 0)
+    unsigned int ic = 0;
+    while (ic < nc && b[ic] == 0)
         ic++;
-    return Helper0049B720((unsigned int *)aa, (unsigned int *)bb,
-                          out, (int)ia, (int)na, (int)ic,
-                          (int)nc);
+    return Helper0049B720(a, b, out, (int)ia, (int)na,
+                          (int)ic, (int)nc);
 }
 
 int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
-    // Twin A/B against 0x0049b8f0: all four counters up
-    // front but declared ia/ic first, then na/nc (loops
-    // still na/nc/ia/ic). Staggered declarations (R6/R7,
-    // obj 117 vs orig 119) gave a=ebx, b=edi, na=esi,
-    // nc=ecx, ia=edx; orig is a=ebp, b=ebx, na=edi,
-    // nc=edx, ia=esi. Declaring the leading-zero counters
-    // first gives ia the earliest live range of the four,
-    // which should claim esi and push a into ebp.
+    // Twin A/B against 0x0049b8f0: struct-cast aliases
+    // but bb declared only after the first trim, each
+    // counter born at its own loop. All counters up
+    // front (R8, obj 115 vs orig 119) let ia/ic steal
+    // edi/esi from na/nc; staggered aliases (R6/R7,
+    // obj 117) still loaded b early. Orig loads a=ebp,
+    // na=edi, trims a, then b=ebx, nc=edx, trims b,
+    // then ia=esi, ic=eax zeroed late. Declaring bb
+    // after the a-trim should sink b's load to match.
     struct CBig0049B970 {
         unsigned int m_0[3];
     };
     CBig0049B970 *aa = (CBig0049B970 *)a;
-    CBig0049B970 *bb = (CBig0049B970 *)b;
-    unsigned int ia = 0;
-    unsigned int ic = 0;
     unsigned int na = 3;
-    unsigned int nc = 3;
     while (na > 0 && aa->m_0[na - 1] == 0)
         na--;
+    CBig0049B970 *bb = (CBig0049B970 *)b;
+    unsigned int nc = 3;
     while (nc > 0 && bb->m_0[nc - 1] == 0)
         nc--;
+    unsigned int ia = 0;
     while (ia < na && aa->m_0[ia] == 0)
         ia++;
+    unsigned int ic = 0;
     while (ic < nc && bb->m_0[ic] == 0)
         ic++;
     return Helper0049B7C0((unsigned int *)aa, (unsigned int *)bb,
@@ -1458,17 +1467,24 @@ int Func004AF8A2(unsigned int a, unsigned int b, unsigned int *out)
 // 0x004ad56b (copy 12-byte mantissa)
 void Func004AD56B(int *dst, int *src)
 {
-    // dst indexed, src walked: index/index (R6) and
-    // src-first aliases (R7) both loaded dst into eax as
-    // the walking base with src as the ecx diff, loop
-    // mov esi,[ecx+eax] / mov [eax],esi; *dst++=*src++
-    // (R3) gave two walking pointers. Orig loads src
-    // (eax) then dst (ecx), sub ecx,eax, loop
-    // mov esi,[eax] / mov [ecx+eax],esi -- src is the
-    // walking base and dst the diff, which is the
-    // strength-reduced form of dst[i] = *src++.
-    for (int i = 0; i < 3; i++)
-        dst[i] = *src++;
+    // Do-while with a decrementing count: dst[i] =
+    // *src++ (R8, same size) kept dst as the esi base
+    // with i in eax (mov edx,[ecx] / mov [esi+eax*4],edx
+    // / cmp eax,3 / jl); index/index (R6) and src-first
+    // aliases (R7) walked dst in eax with src as diff;
+    // *dst++ = *src++ under a for-count (R3) gave two
+    // walking pointers. Orig loads src (eax) then dst
+    // (ecx), push 3 / pop edx, sub ecx,eax, loop mov
+    // esi,[eax] / mov [ecx+eax],esi / add eax,4 / dec
+    // edx / jne -- src walking, dst as diff, count
+    // tested by dec at the loop tail. A do-while whose
+    // condition is --n is the form that strength-reduces
+    // dst to the diff and materialises the count in edx
+    // via push/pop under optimize("s").
+    int n = 3;
+    do {
+        *dst++ = *src++;
+    } while (--n);
 }
 
 // 0x004a33de (amsg_exit)
