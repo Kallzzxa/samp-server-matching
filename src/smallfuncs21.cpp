@@ -81,19 +81,18 @@ void CBit21::Method0044DF40(char *data, int bits, int flag)
         return;
     Method0044DC30(bits);
     int offset = m_0 & 7;
+    unsigned char byte;
     while (bits > 0) {
-        unsigned char byte = (unsigned char)*data;
+        byte = (unsigned char)*data;
         if (bits < 8 && (unsigned char)flag)
             byte = (unsigned char)(byte << (8 - bits));
         if (offset == 0) {
             m_c[m_0 >> 3] = byte;
         } else {
-            unsigned char *buf = m_c + (m_0 >> 3);
-            unsigned char tmp = byte;
-            *buf |= (unsigned char)(tmp >> offset);
+            m_c[m_0 >> 3] |= (unsigned char)(byte >> offset);
             if (8 - offset < 8 && 8 - offset < bits)
                 m_c[(m_0 >> 3) + 1] =
-                    (unsigned char)(tmp << (8 - offset));
+                    (unsigned char)(byte << (8 - offset));
         }
         if (bits < 8)
             m_0 += bits;
@@ -114,8 +113,8 @@ void Func0044E070()
 // 0x0044e080 (BitStream write compressed)
 void CBit21::Method0044E080(char *data, int bits, unsigned char flag)
 {
-    unsigned char byteMatch = flag ? 0x00 : 0xff;
     int i = (bits >> 3) - 1;
+    unsigned char byteMatch = flag ? 0x00 : 0xff;
     for (; i > 0; i--) {
         if ((unsigned char)data[i] != byteMatch) {
             Method0044DE70();
@@ -223,16 +222,17 @@ __declspec(noinline) int CUnk00452300::Wrap(CId21 *key, unsigned char *found)
         else
             lo = mid + 1;
         mid = (hi - lo) / 2 + lo;
-        if (lo > hi) {
-            *found = 0;
-            return lo;
-        }
+        if (lo > hi)
+            goto notfound;
         r = Helper0044FD20(key, &m_0[mid]);
         if (r == 0)
             break;
     }
     *found = 1;
     return mid;
+notfound:
+    *found = 0;
+    return lo;
 }
 
 // 0x004538a0 (ID lookup: binary search or linear scan)
@@ -243,11 +243,16 @@ struct CElem004538A0 {
 };
 #pragma pack(pop)
 
+struct CBig004538A0 {
+    CElem004538A0 m_0;
+    char _pad[0xcb8 - 7];
+};
+
 struct CUnk004538A0 {
     char _pad[8];
     unsigned short m_8;
     char _pad2[0x33c - 0x0a];
-    char *m_33c;
+    CBig004538A0 *m_33c;
     CUnk00452300 m_340;
     int Wrap(CId21 id, unsigned char flag);
 };
@@ -263,8 +268,7 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         return -1;
     }
     for (unsigned int i = 0; i < m_8; i++) {
-        if (((CElem004538A0 *)(m_33c + i * 0xcb8))->m_0 &&
-            ((CElem004538A0 *)(m_33c + i * 0xcb8))->m_1.Equal(&id))
+        if (m_33c[i].m_0.m_0 && m_33c[i].m_0.m_1.Equal(&id))
             return i;
     }
     return -1;
@@ -273,7 +277,7 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
 // 0x00455190 (is byte at +4 zero)
 struct CUnk00455190 {
     char _pad[4];
-    unsigned char m_4;
+    bool m_4;
     unsigned char Wrap();
 };
 
@@ -320,7 +324,7 @@ struct CUnk0045B3B0 {
 
 unsigned char CUnk0045B3B0::Wrap()
 {
-    return !m_10;
+    return m_10 == 0;
 }
 
 // 0x0045b660 (ctor: zero three fields, order 4/8/0)
@@ -371,8 +375,8 @@ void __stdcall Func0045BB00(CPool21 *pool, int idx, unsigned short *out)
         a->m_8[i] = a->m_8[i - 1];
         a->m_48[i] = a->m_48[i - 1];
     }
-    a->m_8[0] = c->m_6[c->m_4];
-    a->m_48[0] = c->m_44[c->m_4];
+    a->m_8[0] = c->m_6[c->m_4 - 1];
+    a->m_48[0] = c->m_44[c->m_4 - 1];
     a->m_4++;
     c->m_4--;
     pool->m_8[idx] = a->m_8[0];
@@ -419,12 +423,12 @@ struct CSub0045C3D0 {
 struct CUnk0045C3D0 {
     char _pad[0x728];
     CSub0045C3D0 m_728;
-    CElem0045C3D0 *Wrap(CElem0045C3D0 *src, int unused, int size,
-                        int offset, int v);
+    CElem0045C3D0 *Wrap(CElem0045C3D0 *src, int offset, int size,
+                        int v, int unused);
 };
 
-CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int unused,
-                                  int size, int offset, int v)
+CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
+                                  int size, int v, int unused)
 {
     CElem0045C3D0 *o = m_728.Method0045BD60();
     if (size > 0) {
@@ -606,12 +610,12 @@ struct CUnk00463450 : CBase00463450 {
 CUnk00463450::CUnk00463450()
 {
     int key = 0;
-    int val = 0;
-    Helper00462DE0(&val, &key);
-    val = (int)new CObj00463450;
-    ((CObj00463450 *)val)->Method0044E700(g_obj004CE240);
+    CObj00463450 *val = 0;
+    Helper00462DE0((int *)&val, &key);
+    val = new CObj00463450;
+    val->Method0044E700(g_obj004CE240);
     key = 0;
-    Method004633B0(&key, &val);
+    Method004633B0(&key, (int *)&val);
 }
 
 // 0x004636c0 (ctor: member subobject ctor at +0)
@@ -693,18 +697,21 @@ struct CUnk00465320 {
 void CUnk00465320::Wrap()
 {
     int *p = (int *)((char *)this + 0xf46280);
-    for (int i = 0; i < 2000; i++) {
-        p[-0x1f40 / 4] = 0;
-        p[0] = 0;
-        p[-0x7a5080 / 4] = 0;
+    int i = 2000;
+    int zero = 0;
+    do {
+        p[-0x1f40 / 4] = zero;
+        p[0] = zero;
+        p[-0x7a5080 / 4] = zero;
         int *q = p - 0xf46280 / 4;
-        for (int j = 0; j < 1000; j++) {
-            q[0] = 0;
-            q[0x7a3140 / 4] = 0;
+        int j = 1000;
+        do {
+            q[0] = zero;
+            q[0x7a3140 / 4] = zero;
             q += 0x1f40 / 4;
-        }
+        } while (--j);
         p++;
-    }
+    } while (--i);
 }
 
 // 0x00467c60 (file CRC32, returns byte count)

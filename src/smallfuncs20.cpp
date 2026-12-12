@@ -153,8 +153,9 @@ struct CUnk0040D680 {
 
 int __cdecl CUnk0040D680::Method0040D680(int a)
 {
+    void *sub = m_c;
     int r = a;
-    r = Helper0040D620(m_c);
+    r = Helper0040D620(sub);
     return r;
 }
 
@@ -178,7 +179,7 @@ void Func004106A0(void *a, void *b)
 }
 
 // 0x00418ae0 (edx + stack, second stack slot passed by address)
-int __fastcall Func00418AE0(short dummy, void *p, int a, int b, ...)
+int __fastcall Func00418AE0(short dummy, void *p, int a, int b)
 {
     return Helper00417BF0(p, 1, a, &b);
 }
@@ -262,7 +263,7 @@ struct CUnk0040B480 {
     void *m_a4;
 };
 
-int __fastcall Func0040B480(void *a, CUnk0040B480 *b, int c, int d, ...)
+int __fastcall Func0040B480(void *a, CUnk0040B480 *b)
 {
     int local = (int)a;
     void *sub = b->m_a4;
@@ -285,7 +286,7 @@ void __fastcall Func00415610(short dummy, CUnk00415610 *p)
 }
 
 // 0x00406190 (edx cells, eax index in the original, stack flag)
-int __fastcall Func00406190(int idx, int *cells, int flag, ...)
+int __fastcall Func00406190(int idx, int *cells, int flag)
 {
     int v;
     if ((unsigned int)*cells > 0xffffff)
@@ -315,8 +316,9 @@ struct CUnk0040B8C0 {
 
 int __fastcall Func0040B8C0(void *a, CUnk0040B8C0 *b)
 {
-    int local = 0;
+    int local = (int)a;
     void *sub = b->m_a4;
+    local = 0;
     Helper0040A180(a, 0, &local);
     if (sub)
         return local;
@@ -388,7 +390,8 @@ int Func00419E40(CUnk00419E40 *p)
         n = *(void **)n;
         Helper004080D0(cur);
     }
-    Helper00415610(0, p);
+    short dummy;
+    Helper00415610(dummy, p);
     return 0;
 }
 
@@ -420,7 +423,7 @@ struct CUnk0040A110 {
 };
 
 void __fastcall Func0040A110(short dummy, CUnk0040A110 *p, int a, int b,
-                              int c, int d, int e, ...)
+                              int c, int d, int e)
 {
     memset(p, 0, 0x30);
     p->m_14 = a;
@@ -448,12 +451,13 @@ int Func0040B060(void *a, void *b, void *c, void **out)
 // 0x00408010 (saved callback in g_004ED540, re-entrancy guard)
 void Func00408010(void *a)
 {
+    void *saved;
     int (__cdecl *fn)(void *, __int64, void *) = g_004ED540;
     if (!fn)
         return;
     __int64 v = 0;
     v = Helper00407390();
-    void *saved = g_004ED544;
+    saved = g_004ED544;
     g_004ED540 = 0;
     Helper00407E90(g_004ED530);
     fn(saved, v, a);
@@ -471,7 +475,7 @@ struct CUnk00404A00 {
 };
 
 int __fastcall Func00404A00(void *out, short dummy, void *amx,
-                            CUnk00404A00 *b, ...)
+                            CUnk00404A00 *b)
 {
     void *outLocal = out;
     int result = 0;
@@ -586,7 +590,8 @@ int Func00409D30(void *dummy, unsigned int len, void *buf)
             int a;
             int b;
         };
-        *(CPair00409D30 *)((char *)buf + n) = *(CPair00409D30 *)local;
+        CPair00409D30 pair = *(CPair00409D30 *)local;
+        *(CPair00409D30 *)((char *)buf + n) = pair;
         n += 8;
     }
     return n;
@@ -652,7 +657,7 @@ struct CUnk004129A0 {
 };
 
 void *__fastcall Func004129A0(short dummy, int size, CUnk004129A0 *a,
-                              void *b, ...)
+                              void *b)
 {
     void *result = 0;
     if (!a->m_1e) {

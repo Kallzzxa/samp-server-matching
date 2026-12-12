@@ -93,7 +93,6 @@ extern "C" unsigned int _clear87(void);
 #pragma intrinsic(_status87)
 #pragma intrinsic(_clear87)
 
-#pragma optimize("t", on)
 extern "C" unsigned int _statfp(void)
 {
     return _status87();
@@ -103,7 +102,6 @@ extern "C" unsigned int _clrfp(void)
 {
     return _clear87();
 }
-#pragma optimize("s", on)
 
 // 0x004ac4de (___crtInitCritSecNoSpinCount)
 extern __declspec(dllimport) void __stdcall Import004B203C(void *p);
@@ -121,10 +119,9 @@ extern __declspec(noreturn) void Helper004A9F0C();
 
 void __fastcall Func004A9F3D(unsigned int cookie)
 {
-    if (cookie == g_004EC7B4) {
-        return;
+    if (cookie != g_004EC7B4) {
+        Helper004A9F0C();
     }
-    Helper004A9F0C();
 }
 
 // 0x004a39ba (__unlock)
@@ -266,7 +263,7 @@ extern "C" char *_itoa(int val, char *buf, int radix)
 #pragma optimize("y", on)
 
 // 0x004ab6aa (__errcode)
-extern "C" int _errcode(unsigned char c)
+extern "C" int _errcode(int c)
 {
     if (c & 0x20) {
         return 5;
@@ -289,20 +286,22 @@ extern "C" void __shr_12(unsigned int *p)
     unsigned int hi = p[2];
     unsigned int mid = p[1];
     p[1] = (hi << 31) | (mid >> 1);
-    p[2] = hi >> 1;
     p[0] = (mid << 31) | (p[0] >> 1);
+    p[2] = hi >> 1;
 }
 
 extern "C" void __shl_12(unsigned int *p)
 {
     unsigned int lo = p[0];
+    unsigned int hi = p[2];
     unsigned int mid = p[1];
-    p[0] = lo << 1;
-    p[1] = (mid << 1) | (lo >> 31);
-    p[2] = (p[2] << 1) | (mid >> 31);
+    p[0] = lo + lo;
+    p[1] = (hi + hi) | (lo >> 31);
+    p[2] = (mid << 1) | (hi >> 31);
 }
 
 // 0x004a24dd (__isnan)
+#pragma optimize("t", on)
 extern "C" int _isnan(double x)
 {
     int w = *(int *)((char *)&x + 6) & 0x7ff8;
@@ -315,6 +314,7 @@ extern "C" int _isnan(double x)
     }
     return 0;
 }
+#pragma optimize("s", on)
 
 // 0x004af506 (_mbtowc)
 extern int Helper004AF446(CLoc23 *loc, unsigned short *pwc,
@@ -371,7 +371,7 @@ extern __declspec(dllimport) void *__stdcall Import004B20AC(void *mod,
                                                             const char *s);
 extern __declspec(dllimport) __declspec(noreturn) void __stdcall Import004B21C4(int code);
 
-extern "C" __declspec(noreturn) void __crtExitProcess(int code)
+extern "C" void __crtExitProcess(int code)
 {
     void *mod = Import004B21C8(g_sz004C060C);
     if (mod) {
@@ -506,7 +506,7 @@ extern void Helper004A33DE(int n);
 extern void Helper004A5935(void *p);
 extern __declspec(dllimport) __declspec(noreturn) void __stdcall Import004B21B8(unsigned int code);
 
-extern "C" __declspec(noreturn) void _endthreadex(unsigned int code)
+extern "C" void _endthreadex(unsigned int code)
 {
     if (g_004EC0B0) {
         g_004EC0B0();
