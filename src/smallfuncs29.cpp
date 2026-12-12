@@ -212,7 +212,7 @@ int Func00401320(CAmx29 *amx, char *hdr)
 }
 
 // 0x00403250: amx_SetString-like
-int Func00403250(char *dst, const char *src, int pack, int wide, unsigned int size)
+__declspec(noinline) int Func00403250(char *dst, const char *src, int pack, int wide, unsigned int size)
 {
     int len;
     int i;
