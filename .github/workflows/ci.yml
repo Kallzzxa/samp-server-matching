@@ -40,7 +40,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .vc71
-          key: vc71-vs2003-v5
+          key: vc71-vs2003-v6
 
       - name: Fetch VC7.1 toolchain (VS.NET 2003 Disc 1, archive.org)
         if: steps.vc71-cache.outputs.cache-hit != 'true'
@@ -89,9 +89,21 @@ jobs:
             $winH2 = Get-ChildItem -Path $disc2 -Recurse -Filter "windows.h" | Select-Object -First 3
             foreach ($w in $winH2) { Write-Host "disc2 windows.h: $($w.FullName)" }
             if (-not $winH2) {
-              Get-ChildItem $disc2 | Select-Object Name
-              throw "windows.h not found on Disc 2 either"
+              # PlatformSDK files live inside the setup MSI cabinets.
+              foreach ($srcDisc in $disc, $disc2) {
+                $msi = Join-Path $srcDisc "vs_setup.msi"
+                if (Test-Path $msi) {
+                  $msiOut = "$env:RUNNER_TEMP\msi-$([IO.Path]::GetFileName($srcDisc))"
+                  Write-Host "extracting $msi -> $msiOut"
+                  & "C:\Program Files\7-Zip\7z.exe" x $msi "-o$msiOut" -y | Select-Object -Last 3
+                  $winH2 = Get-ChildItem -Path $msiOut -Recurse -Filter "windows.h" | Select-Object -First 3
+                  foreach ($w in $winH2) { Write-Host "msi windows.h: $($w.FullName)" }
+                  if ($winH2) { break }
+                  Get-ChildItem $msiOut | Select-Object -First 20 Name
+                }
+              }
             }
+            if (-not $winH2) { throw "windows.h not found loose or in MSI cabinets" }
             $sdkRoot = $winH2[0].Directory.Parent.FullName
             Write-Host "copying PlatformSDK from $sdkRoot"
             robocopy $sdkRoot "$dest\Vc7\PlatformSDK" /E /NFL /NDL /NJH /NJS /NP | Out-Null
