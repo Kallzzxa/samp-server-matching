@@ -18,7 +18,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_VC71_FLAGS = ["/nologo", "/c", "/O2", "/Ob2", "/GF", "/Gy", "/MT", "/GS-", "/EHsc"]
+DEFAULT_VC71_FLAGS = ["/nologo", "/c", "/O2", "/Ob2", "/GF", "/Gy", "/MT", "/EHsc", "/GS-"]
 
 
 def load_asm_bytes(asm_path):
@@ -147,7 +147,9 @@ def main():
         obj_name = src_rel.replace("/", "_").replace("\\", "_") + ".obj"
         out_obj = os.path.join(args.build_dir, obj_name)
 
-        rc, out = run_cl(args.cl, src_path, out_obj, flags + unit_flags.split() if unit_flags else flags)
+        use_flags = flags + unit_flags.split() if unit_flags else flags
+        print(f"[FLAGS] {src_rel}: {' '.join(use_flags)}")
+        rc, out = run_cl(args.cl, src_path, out_obj, use_flags)
         if rc != 0:
             print(f"[FAIL COMPILE] {src_rel}\n{out}", file=sys.stderr)
             compile_failures += 1
