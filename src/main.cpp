@@ -80,8 +80,8 @@ void ServerMaxPlayersChanged()
         }
         // pNetGame->m_pRak->SetAllowedPlayers(pConsole->GetIntVariable("maxplayers"));
         void **vtable = *(void ***)pNetGame->m_pRak;
-        typedef void (__thiscall *SetAllowedPlayersFn)(void *, unsigned short);
-        ((SetAllowedPlayersFn)vtable[0x34 / 4])(pNetGame->m_pRak, (unsigned short)pConsole->GetIntVariable("maxplayers"));
+        typedef void (__fastcall *SetAllowedPlayersFn)(void *, void *, unsigned short);
+        ((SetAllowedPlayersFn)vtable[0x34 / 4])(pNetGame->m_pRak, 0, (unsigned short)pConsole->GetIntVariable("maxplayers"));
     }
 }
 
@@ -118,15 +118,15 @@ void ServerPasswordChanged()
 
     char *szPass = pConsole->GetStringVariable("password");
     void **vtable = *(void ***)pNetGame->m_pRak;
-    typedef void (__thiscall *SetPasswordFn)(void *, const char *);
+    typedef void (__fastcall *SetPasswordFn)(void *, void *, const char *);
 
     if (szPass && szPass[0] != '\0' && szPass[0] != '0') {
         logprintf("Setting server password to: \"%s\"", szPass);
-        ((SetPasswordFn)vtable[0x10 / 4])(pNetGame->m_pRak, szPass);
+        ((SetPasswordFn)vtable[0x10 / 4])(pNetGame->m_pRak, 0, szPass);
     } else {
         logprintf("Server password has been removed.");
         pConsole->SetStringVariable("password", "");
-        ((SetPasswordFn)vtable[0x10 / 4])(pNetGame->m_pRak, NULL);
+        ((SetPasswordFn)vtable[0x10 / 4])(pNetGame->m_pRak, 0, NULL);
     }
 }
 

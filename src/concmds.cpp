@@ -40,8 +40,8 @@ void con_kick()
     if (wPlayerId < 1000 && pPlayerPool->m_bPlayerSlotState[wPlayerId]) {
         unsigned char player_id[8] = {0};
         void **vtable = *(void ***)pNetGame->m_pRak;
-        typedef void (__thiscall *GetPlayerIDFromIndexFn)(void *, void *, int);
-        ((GetPlayerIDFromIndexFn)vtable[0xe8 / 4])(pNetGame->m_pRak, player_id, (int)wPlayerId);
+        typedef void (__fastcall *GetPlayerIDFromIndexFn)(void *, void *, void *, int);
+        ((GetPlayerIDFromIndexFn)vtable[0xe8 / 4])(pNetGame->m_pRak, 0, player_id, (int)wPlayerId);
 
         struct in_addr in;
         in.S_un.S_addr = *(unsigned long *)player_id;
@@ -63,8 +63,8 @@ void con_ban()
     if (wPlayerId < 1000 && pPlayerPool->m_bPlayerSlotState[wPlayerId]) {
         unsigned char player_id[8] = {0};
         void **vtable = *(void ***)pNetGame->m_pRak;
-        typedef void (__thiscall *GetPlayerIDFromIndexFn)(void *, void *, int);
-        ((GetPlayerIDFromIndexFn)vtable[0xe8 / 4])(pNetGame->m_pRak, player_id, (int)wPlayerId);
+        typedef void (__fastcall *GetPlayerIDFromIndexFn)(void *, void *, void *, int);
+        ((GetPlayerIDFromIndexFn)vtable[0xe8 / 4])(pNetGame->m_pRak, 0, player_id, (int)wPlayerId);
 
         struct in_addr in;
         in.S_un.S_addr = *(unsigned long *)player_id;
@@ -160,11 +160,11 @@ void con_players()
 {
     void *pRak = pNetGame->m_pRak;
     void **vtable = *(void ***)pRak;
-    typedef WORD (__thiscall *GetConnectedPlayersFn)(void *);
-    typedef void (__thiscall *GetPlayerIDFromIndexFn)(void *, void *, int);
-    typedef int (__thiscall *GetLastPingFn)(void *, DWORD, WORD);
+    typedef WORD (__fastcall *GetConnectedPlayersFn)(void *, void *);
+    typedef void (__fastcall *GetPlayerIDFromIndexFn)(void *, void *, void *, int);
+    typedef int (__fastcall *GetLastPingFn)(void *, void *, DWORD, WORD);
 
-    if (((GetConnectedPlayersFn)vtable[0x3c / 4])(pRak) == 0) {
+    if (((GetConnectedPlayersFn)vtable[0x3c / 4])(pRak, 0) == 0) {
         return;
     }
 
@@ -174,10 +174,10 @@ void con_players()
     for (int i = 0; i < 1000; i++) {
         if (pPlayerPool->m_bPlayerSlotState[i] == 1) {
             unsigned char player_id[8] = {0};
-            ((GetPlayerIDFromIndexFn)vtable[0xe8 / 4])(pRak, player_id, i);
+            ((GetPlayerIDFromIndexFn)vtable[0xe8 / 4])(pRak, 0, player_id, i);
             struct in_addr in;
             in.S_un.S_addr = *(unsigned long *)player_id;
-            int ping = ((GetLastPingFn)vtable[0x4c / 4])(pRak, *(DWORD *)player_id, *(WORD *)(player_id + 4));
+            int ping = ((GetLastPingFn)vtable[0x4c / 4])(pRak, 0, *(DWORD *)player_id, *(WORD *)(player_id + 4));
             logprintf("%d\t%s\t%d\t%s", i, pPlayerPool->m_szPlayerName[i], ping, inet_ntoa(in));
         }
     }
