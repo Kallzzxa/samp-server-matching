@@ -460,22 +460,14 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
 
     if (rakPeer->V28(rakPeer->V46(systemAddress))) {
         unsigned int i;
-        // Round 5: guard-sunk lengthBits, isolated on the
-        // struct-bf base (B18R2 tried it bundled with the
-        // buffer[8] alias, +100 together, never isolated).
-        // Orig tests plugin count / jbe-skips BEFORE the
-        // shift in all three V08 loops (banned guard
-        // 0x4566b9/shl edi,3 0x4566cc; 0x19 guard
-        // 0x456784/lea esi,[ecx*8] 0x456790; final guard
-        // 0x456ec0/shl esi,3 0x456ed3); unconditional
-        // locals (R4 obj 2996 vs orig 2989) compute/spill
-        // lengthBits on the zero-plugin path too.
-        if (rakPeer->m_3b8.m_4) {
-            int lengthBits = length * 8;
-            for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-                rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
-                                           systemAddress);
-        }
+        // Round 6: R5 guard-sunk lengthBits REVERTED
+        // (obj 3117 vs orig 2989, +121 over R4 2996):
+        // unconditional lengthBits locals restored in
+        // all three V08 loops exactly as R4.
+        int lengthBits = length * 8;
+        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
+                                       systemAddress);
         buffer[0] = 0x24;
         buffer[1] = 0;
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
@@ -487,12 +479,10 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
 
     if (data[0] == 0x19 && (unsigned int)length <= 2) {
         unsigned int i;
-        if (rakPeer->m_3b8.m_4) {
-            int lengthBits = length * 8;
-            for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-                rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
-                                           systemAddress);
-        }
+        int lengthBits = length * 8;
+        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
+                                       systemAddress);
         CPendingListB5 *pending = &rakPeer->m_3c4;
         CNodeB5 *first = pending->PopNode();
         CNodeB5 *node = first;
@@ -536,11 +526,21 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         CPendingListB5 *pending = &rakPeer->m_3c4;
         CNodeB5 *first = pending->PopNode();
         CNodeB5 *node = first;
-        bool found = false;
+        // Round 6 fresh lever: found aliased to buffer[0]
+        // ON the struct-bf base. Orig found init/set/test
+        // are byte accesses at [esp+0x18] = buffer[0]
+        // (0x45699f/0x4569cb/0x456a12), no separate slot.
+        // B17R6 buffer[0]-found (+15) predated struct bf:
+        // buffer landed orig slot but flag went to 0x23
+        // (orig 0x1f), frame stayed 0x360, pads +14. The
+        // struct forces buffer[0x18..0x1e]+flag[0x1f], so
+        // deleting the found local now targets the exact
+        // orig layout with no extra byte local.
+        buffer[0] = 0;
         while (node) {
             if (node->m_118 == 1 &&
                 node->m_0.Equal(&systemAddress)) {
-                found = true;
+                buffer[0] = 1;
                 if (node == first) {
                     pending->Advance();
                     first = pending->PopNode();
@@ -553,7 +553,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         }
         if (first)
             pending->SetHead(first);
-        if (found) {
+        if (buffer[0]) {
             CPacketB5 *packet = Alloc0044FD50(1);
             packet->m_10[0] = data[0];
             packet->m_c = 8;
@@ -691,12 +691,9 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
     }
 
     unsigned int i;
-    if (rakPeer->m_3b8.m_4) {
-        int lengthBits = length * 8;
-        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
-                                       systemAddress);
-    }
+    int lengthBits = length * 8;
+    for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+        rakPeer->m_3b8.m_0[i]->V08(data, lengthBits, systemAddress);
     if (length > 0x200) {
         rakPeer->V25(rakPeer->V46(systemAddress), 0x2710);
         return;

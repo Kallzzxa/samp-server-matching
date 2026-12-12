@@ -193,8 +193,17 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
             char *buf = (char *)Helper004A12F1_46(0x5e0);
             memcpy(buf, m_c0.m_c, (m_c0.m_0 + 7) >> 3);
             *(int *)(buf + 0x5d4) = (m_c0.m_0 + 7) >> 3;
+            // B18R6: 32-bit delay product (the B18R5
+            // timeout pattern at the delayed-send
+            // site).  Orig mov eax,m_720 / mov
+            // edx,1000 / mul edx / add eax,esi(time lo)
+            // / adc edx,ecx(time hi): the product is
+            // 32-bit unsigned, zero-extended into the
+            // __int64 add.  The (unsigned __int64)
+            // m_720 cast invites 64-bit widening of
+            // the multiply (obj 1743 vs orig 1746).
             *(__int64 *)(buf + 0x5d8) =
-                time + (unsigned __int64)m_720 * 1000;
+                time + (unsigned __int64)(m_720 * 1000);
             if (m_724 > 0)
                 *(__int64 *)(buf + 0x5d8) +=
                     Helper0045AF90_46() % m_724;
@@ -681,27 +690,29 @@ void Func0049CEA0(CPacket46 *packet)
             unsigned int out = 0;
             big.Method0049CD80(auth, 0x10, 0, 0);
             big.Method0049B4C0(0x3e9, &out);
-            // B18R5: named s1 + expression-temporary s2,
-            // second compare > 1.  B18R4 nested-ternary
-            // temporaries left obj 1555 vs orig 1646 and
-            // compared the second size > 0; orig cmp
-            // [eax+0x14],ebx (ebx=1) / jbe reason=1, i.e.
-            // size <= 1 rejects.  Orig flags ebx=1 after
-            // the first B860 (slot esp+0x30), slot=3
-            // before the second, shared join testing
-            // bl,2 / bl,1: s1 named (live across the
-            // whole decision) with s2 a short-circuit
-            // temporary in the condition is the shape
-            // that keeps both EH flags in one join.
+            // B18R6: nested named s2.  B18R5's
+            // expression-temporary s2 left obj 1566 vs
+            // orig 1646: a temporary destructs at the
+            // end of the condition, but orig keeps both
+            // strings alive past the reason decision --
+            // EH flags ebx=1 after the first B860,
+            // slot=3 before the second, then a shared
+            // join testing bl,2 / bl,1 with explicit
+            // ~CStr46 calls (s2 temp at esp+0x28c, s1
+            // at esp+0x3c) before the reason test.
+            // Two named locals in nested scopes, reason
+            // preset to 1 and cleared only when both
+            // sizes pass, is the shape that defers both
+            // destructors to that join.
+            reason = 1;
             if (out == 0) {
                 CStr46 s1 = big.Method0049B860(0x10);
-                if (s1.m_14 > 0x28 ||
-                    big.Method0049B860(0x10).m_14 <= 1)
-                    reason = 1;
-                else
-                    reason = 0;
-            } else
-                reason = 1;
+                if (s1.m_14 <= 0x28) {
+                    CStr46 s2 = big.Method0049B860(0x10);
+                    if (s2.m_14 > 1)
+                        reason = 0;
+                }
+            }
         }
         if (reason != 0) {
             Helper00491FA0_46("Invalid client connecting from %s",
@@ -1048,6 +1059,15 @@ extern int Helper0049E2E0_46(unsigned int ip);
 extern int Helper0049E320_46(unsigned int ip);
 extern int Helper0049E360_46(unsigned int ip);
 extern void Helper0049E3A0_46(const char *msg);     // RCON reply
+// B18R6: this handler's allocator is the CRT
+// malloc/free pair (orig call 0x0049f654 / 0x0049f666
+// at every buf/pass/cmd site), not the 0x004a12f1 /
+// 0x004a1368 pair Update and Packet_ClientJoin use.
+// The shared Helper004A12F1_46/Helper004A1368_46
+// declarations put the wrong reloc target at all
+// seven sites here (obj 1974 vs orig 1986).
+extern void *Helper0049F654_46(unsigned int size);  // 0x0049f654 malloc
+extern void Helper0049F666_46(void *p);             // 0x0049f666 free
 
 static int ClampLen46(char *str, unsigned int max)
 {
@@ -1150,7 +1170,7 @@ int Func0049E480(unsigned int ip, unsigned short port,
         password =
             g_004FC43C_46->GetString46("password")[0] != 0;
         total = hostLen + gameLen + langLen + 0x1c;
-        buf = (char *)Helper004A12F1_46(total);
+        buf = (char *)Helper0049F654_46(total);
         memcpy(buf, data, 11);
         ptr = buf + 11;
         *ptr++ = password;
@@ -1170,7 +1190,7 @@ int Func0049E480(unsigned int ip, unsigned short port,
         ptr += 4;
         memcpy(ptr, language, langLen);
         Helper004B2264_46(sock, buf, total, 0, &g_0051C190_46, 16);
-        Helper004A1368_46(buf);
+        Helper0049F666_46(buf);
         break;
     }
 
@@ -1188,7 +1208,7 @@ int Func0049E480(unsigned int ip, unsigned short port,
             (unsigned short)pool->Count46();
         if (players > 100)
             return 1;
-        buf = (char *)Helper004A12F1_46(players * 0x1d + 0xd);
+        buf = (char *)Helper0049F654_46(players * 0x1d + 0xd);
         memcpy(buf, data, 11);
         ptr = buf + 11;
         *(unsigned short *)ptr = (unsigned short)players;
@@ -1210,7 +1230,7 @@ int Func0049E480(unsigned int ip, unsigned short port,
         }
         Helper004B2264_46(sock, buf, ptr - buf, 0,
                           &g_0051C190_46, 16);
-        Helper004A1368_46(buf);
+        Helper0049F666_46(buf);
         break;
     }
 
@@ -1226,7 +1246,7 @@ int Func0049E480(unsigned int ip, unsigned short port,
             (unsigned short)pool->Count46();
         if (players > 100)
             return 1;
-        buf = (char *)Helper004A12F1_46(players * 0x22 + 0xd);
+        buf = (char *)Helper0049F654_46(players * 0x22 + 0xd);
         memcpy(buf, data, 11);
         ptr = buf + 11;
         *(unsigned short *)ptr = (unsigned short)players;
@@ -1255,7 +1275,7 @@ int Func0049E480(unsigned int ip, unsigned short port,
         }
         Helper004B2264_46(sock, buf, ptr - buf, 0,
                           &g_0051C190_46, 16);
-        Helper004A1368_46(buf);
+        Helper0049F666_46(buf);
         break;
     }
 
@@ -1303,7 +1323,7 @@ int Func0049E480(unsigned int ip, unsigned short port,
             int passEnd = passLen + 13;
             if (len >= passEnd) {
                 char *pass =
-                    (char *)Helper004A12F1_46(passLen + 1);
+                    (char *)Helper0049F654_46(passLen + 1);
                 memcpy(pass, p, passLen);
                 pass[passLen] = 0;
                 p += passLen;
@@ -1316,7 +1336,7 @@ int Func0049E480(unsigned int ip, unsigned short port,
                         p += 2;
                         if (len >= cmdOff + cmdLen) {
                             char *cmd = (char *)
-                                Helper004A12F1_46(cmdLen + 1);
+                                Helper0049F654_46(cmdLen + 1);
                             memcpy(cmd, p, cmdLen);
                             cmd[cmdLen] = 0;
                             if (g_004FC43C_46) {
@@ -1324,7 +1344,7 @@ int Func0049E480(unsigned int ip, unsigned short port,
                                 g_004FC43C_46->Method00490CE0(cmd);
                                 g_0051C1A0_46 = 0;
                             }
-                            Helper004A1368_46(cmd);
+                            Helper0049F666_46(cmd);
                         }
                     }
                 } else {
@@ -1341,7 +1361,7 @@ int Func0049E480(unsigned int ip, unsigned short port,
                 // no pass = 0 stores -- the else-arm
                 // free+null and the if (pass) guard are
                 // bytes orig does not have).
-                Helper004A1368_46(pass);
+                Helper0049F666_46(pass);
             }
         }
         g_0051C1A8_46 = 0;

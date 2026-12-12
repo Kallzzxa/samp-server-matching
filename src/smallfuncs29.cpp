@@ -247,13 +247,17 @@ __declspec(noinline) static void Func00401240(int len,
             } while (count != 0);
         }
         dest -= 4;
-        if (dest > len || (dest == len && dest == 0)) {
-            *(int *)(buf + dest) = value;
-        } else {
+        // Round 6: queue block first, write block after
+        // (orig jg/jz to the write at the loop tail, queue
+        // fallthrough then jmp over the write; write-first
+        // if/else same-size mismatch).
+        if (dest <= len && (dest != len || dest != 0)) {
             stack[tail][0] = dest;
             stack[tail][1] = value;
             tail = (tail + 1) % 64;
             count++;
+        } else {
+            *(int *)(buf + dest) = value;
         }
     }
 }
@@ -277,9 +281,16 @@ int Func00401320(CAmx29 *amx, char *hdr)
         // je recheck / cmp AX,8 je body / shared 0x11 fail /
         // recheck cmp AX,8 jne skip; the negative && form
         // merged the recheck away, obj 212 vs orig 222).
-        if (cellsize == 0x18 || cellsize == 8) {
+        // Round 6: check duplicated per branch (orig cmp
+        // AX,0x18 je recheck cmp AX,8 jnz body / cmp AX,8
+        // je shared check; single nested check merged the
+        // recheck, obj 212 vs orig 222).
+        if (cellsize == 0x18) {
             if (cellsize == 8 &&
                 *(unsigned short *)(hdr + *(int *)(hdr + 0x34)) > 0x1f)
+                return 0x11;
+        } else if (cellsize == 8) {
+            if (*(unsigned short *)(hdr + *(int *)(hdr + 0x34)) > 0x1f)
                 return 0x11;
         } else {
             return 0x11;
@@ -401,15 +412,19 @@ __declspec(noinline) static char *Func004039B0(char *s, int len)
         // dec ECX / test ECX / jle exit before push EBX,
         // bottom mov EAX,ECX / sub EAX,EDX / test / jg;
         // rotated while(j-i>0) same-size mismatch).
-        if (j > 0) {
-            do {
-                char t = *(i + s);
-                *(i + s) = ((CRev29 *)s)->c[j];
-                ((CRev29 *)s)->c[j] = t;
-                i++;
-                j--;
-            } while (j - i > 0);
-        }
+        // Round 6: early-return guard (orig dec ECX / test
+        // / jle to the shared mov EAX,ESI return, push EBX
+        // only on the loop path; guard-around-loop form
+        // same-size mismatch).
+        if (j <= 0)
+            return s;
+        do {
+            char t = *(i + s);
+            *(i + s) = ((CRev29 *)s)->c[j];
+            ((CRev29 *)s)->c[j] = t;
+            i++;
+            j--;
+        } while (j - i > 0);
     }
     return s;
 }
@@ -483,9 +498,15 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
             // sub EBX,ESI, n in EBX for the BL/BH pad copies)
             // and i + buf memset destination (orig
             // lea EDI,[ESI+EBP], i base / buf index).
-            w -= i;
-            memset(i + buf, pad, w);
-            i += w;
+            // Round 6: separate count local (orig sub
+            // EBX,ESI / mov ECX,EBX / count saved to the
+            // push-ECX slot, EDX=count across REP, ESI+=EDX
+            // after; w-=i form obj 193 vs orig 182).
+            {
+                int n = w - i;
+                memset(i + buf, pad, n);
+                i += n;
+            }
         }
     }
     *(i + buf) = 0;
@@ -520,10 +541,13 @@ __declspec(noinline) static int Func00403D30(int *state, char *sign,
     // (orig state=ECX loaded [ECX] at entry, sign=EBX,
     // width=EDI, prec=ESI, fill=EBP; param-direct state
     // same-size mismatch).
+    // Round 6: aliases in orig register order state/sign/
+    // width/prec (ECX/EBX/EDI/ESI; prec/width/sign order
+    // same-size mismatch, width/prec seats swapped).
     register int *state2 = state;
-    register int *prec2 = prec;
-    register int *width2 = width;
     register char *sign2 = sign;
+    register int *width2 = width;
+    register int *prec2 = prec;
     switch (*state2) {
     case 0:
         if (c != '%')
@@ -829,8 +853,12 @@ int Func00405770(void *amx, void *nodep)
     int size;
     char *buf;
     size = node->m_c;
+    // Round 6: shared zero epilogue (orig push EDI before
+    // the size test, jle to the common return-0 epilogue
+    // the fail path falls into; early return duplicated
+    // the epilogue, obj 204 vs orig 185).
     if (size <= 0)
-        return 0;
+        goto zero;
     if (node->m_10)
         size *= 4;
     Helper00403100(amx, node->m_8, (int **)&nodep);
@@ -854,6 +882,7 @@ int Func00405770(void *amx, void *nodep)
     }
 fail:
     Helper004030F0(amx, 10);
+zero:
     return 0;
 }
 
@@ -970,8 +999,14 @@ int Func004062F0(void *amx, void *nodep)
     // test result / jz return-len, three separate
     // epilogues; positive-return form obj 160 vs orig
     // 168, epilogues cross-jumped/merged).
-    if (!Func004061C0(amx2, node->m_4 + len * 4 + 3))
-        goto unpack;
+    // Round 6: explicit addr local (orig mov ECX,node->m_4
+    // / lea ECX,[ECX+EAX*4+3] addr in ECX, mov EDI,EBX
+    // amx; inline expression obj 160 vs orig 168).
+    {
+        int addr = node->m_4 + len * 4 + 3;
+        if (!Func004061C0(amx2, addr))
+            goto unpack;
+    }
     return Helper004030F0(amx2, 10);
 unpack:
     Helper00403100(amx2, node->m_4, &cell2);
@@ -1074,12 +1109,13 @@ int Func00406850(void *amx, void *nodep)
         return 1;
     }
     do {
-        int idx;
         i++;
-        // Batch 18 R3: same subscript-address form (orig
-        // lea ECX,[EDI+ESI] at the unpacked loop head).
-        idx = (int)&((char *)count)[i];
-        cell[i] = cell[idx];
+        // Round 6: plain count+i index (orig strength-
+        // reduced pointer loop lea ECX,[EDI+ESI] / shl
+        // ECX,2 / lea EAX,[ESI*4], src/dst offsets stepped
+        // by 4; subscript-address idx form same-size
+        // mismatch, blocked the induction).
+        cell[i] = cell[count + i];
     } while (cell[i]);
     return 1;
 }
@@ -1172,7 +1208,11 @@ __declspec(noinline) static int Func00406D10(int len, char *volatile dstp,
     // register a/b/c obj 239 vs orig 242, c home-slot
     // load folded away).
     int d;
-    int c;
+    // Round 6: c zero-initialised (orig c home slot in
+    // the sub-0x10 frame, push EBP / mov EBP,[c slot] at
+    // loop entry, d slot beside it; uninitialised c obj
+    // 239 vs orig 242, home-slot load folded).
+    int c = 0;
     if (n > 0x3f)
         return 0;
     // Round 6: inverted ternary (orig and/jne to the +0x20
@@ -1274,9 +1314,13 @@ __declspec(noinline) static int Func004083A0(char *volatile strp)
                 *(i + str) = ch;
                 i++;
             }
+            // Round 6: ch preloaded from src[1] before the
+            // increments (orig mov DL,[ESI+1] / inc EBP /
+            // inc ESI / test DL; reload-after-inc form
+            // same-size mismatch).
+            ch = src[1];
             next++;
             src++;
-            ch = *src;
         } while (ch);
     }
     *(i + str) = 0;

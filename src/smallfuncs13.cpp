@@ -387,15 +387,27 @@ void CUnk004845A0::Wrap(float f)
     // A block-scope v whose lifetime starts only once
     // f is dead is the allocation shape that can reuse
     // the param slot instead of homing to the frame.
+    // B18R6: int reference bound to f's own slot
+    // (obj 96 vs orig 92 for every distinct-v form and
+    // for direct *(int *)&f). Orig stores eax into
+    // [esp+0x10] -- f's dead param slot after push
+    // esi/1/16 -- and lea's that slot, with no frame
+    // slot. A reference alias v = *(int *)&f makes
+    // the assignment and &v both name the param slot
+    // itself in source, so no separate home for v
+    // should be allocated; f is clamped in st0, the
+    // ftol result lands in t (eax), and the alias is
+    // only bound afterwards, so no fstp/reload of f
+    // appears before the fadd/fmul.
     if (f < g_004BEF1C) {
         f = g_004BEF1C;
     } else if (f > g_004BE484) {
         f = g_004BE484;
     }
-    {
-        int v = (int)((f + g_004BE484) * g_004BEF18);
-        Wrap2(&v, 16, 1);
-    }
+    int t = (int)((f + g_004BE484) * g_004BEF18);
+    int &v = *(int *)&f;
+    v = t;
+    Wrap2(&v, 16, 1);
 }
 
 // 0x004891b0 / 0x0049f070 (pool element float getter, element size 0x3d)
@@ -454,8 +466,23 @@ float CUnk004891B0::Wrap(int id)
     // the true arm while the m_2d test still loads
     // through [eax+esi+0x2d], and lays the false arm
     // (default) as the fallthrough.
-    return idx >= 0 && m_arr[idx].m_2d == 3 ? m_arr[idx].m_35
-                                            : g_004B2700;
+    // B18R6: explicit if/else returns (twin A/B vs
+    // 0x0049f070's negated-or ternary; R5 positive
+    // ternary and R4 positive-&& if-return were both
+    // same-size diff). Orig jl default / imul / mov
+    // ecx,[eax+esi+0x2d] / add eax,esi / cmp ecx,3 /
+    // je success, default fld fallthrough, success
+    // fld [eax+0x35] out-of-line: an else arm makes
+    // the default the fallthrough block and the
+    // success return the out-of-line je target,
+    // while the double index keeps the m_2d load
+    // through [eax+esi+0x2d] before add eax,esi
+    // materialises the element base.
+    if (idx >= 0 && m_arr[idx].m_2d == 3) {
+        return m_arr[idx].m_35;
+    } else {
+        return g_004B2700;
+    }
 }
 
 float CUnk0049F070::Wrap(int id)
@@ -488,17 +515,20 @@ float CUnk0049F070::Wrap(int id)
     // that shared tail a single block the jl can target
     // directly, while elem stays live across the m_2d
     // load for the add eax,esi / [eax+0x35] scheduling.
-    if (idx < 0) {
-        goto def0049F070;
-    }
-    {
-        CElem004891B0 *elem = &m_arr[idx];
-        if (elem->m_2d == 3) {
-            return elem->m_35;
-        }
-    }
-def0049F070:
-    return g_004B2700;
+    // B18R6: negated-or ternary over the double index
+    // (twin A/B vs 0x004891b0's if/else; R5 goto tail
+    // and R4 nested elem-pointer form were same-size
+    // diff). Orig jl default / imul / mov
+    // ecx,[eax+esi+0x2d] / add eax,esi / cmp ecx,3 /
+    // je success, default fld fallthrough, success
+    // fld [eax+0x35] out-of-line. Writing the default
+    // as the ternary's true arm under the negated
+    // condition lays it as the fallthrough both tests
+    // reach, with the success arm as the je target;
+    // the double index keeps m_2d loading through
+    // [eax+esi+0x2d] before add eax,esi.
+    return idx < 0 || m_arr[idx].m_2d != 3 ? g_004B2700
+                                           : m_arr[idx].m_35;
 }
 
 // 0x0048ed50 / 0x0048edc0 (vector bounds checks, cdecl)
@@ -1007,17 +1037,38 @@ void CUnk00496C30::Wrap(char *dst, int unused, char *src)
     // compiler test len separately and merge the
     // epilogues, losing the mov-0, the pad and the
     // duplicated tail.
+    // B18R6: if (len) block with its own dst copy and
+    // terminator store, else terminator on the bare
+    // parameter (obj 84 vs orig 93 for the R5 while
+    // form). Orig mov edx,0 / mov edi,eax (len) / mov
+    // eax,edx (j = i) / jz empty on the strlen sub
+    // flags, push esi + mov esi,[esp+0x10] (dst) only
+    // inside the non-empty path, 7-byte lea pad at
+    // the 16-aligned loop head, bottom inc edx / cmp
+    // edx,edi / jne, terminator mov [eax+esi],0 with
+    // pop esi/edi/ebx, and a second full epilogue on
+    // the empty path (mov ecx,[esp+0xc] dst reload /
+    // pop edi / mov [eax+ecx],0 / pop ebx). A dst
+    // copy born inside if (len) is exactly the late
+    // esi push/load, the duplicated terminator stores
+    // are the two arms, and the do-while gives the
+    // bottom inc/cmp/jne with the pad at its head.
     int len = strlen(src);
     int i = 0;
     int j = i;
-    while (i != len) {
-        char c = src[i];
-        if (c >= '-' && c <= 'z') {
-            dst[j++] = c;
-        }
-        i++;
+    if (len) {
+        char *d = dst;
+        do {
+            char c = src[i];
+            if (c >= '-' && c <= 'z') {
+                d[j++] = c;
+            }
+            i++;
+        } while (i != len);
+        d[j] = 0;
+    } else {
+        dst[j] = 0;
     }
-    dst[j] = 0;
 }
 
 // 0x0049b8f0 / 0x0049b970 (trim zero limbs, forward to core)
@@ -1029,7 +1080,7 @@ extern int __stdcall Helper0049B7C0(unsigned int *a, unsigned int *b,
                                     int ic, int nc);
 
 int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
-                           register unsigned int *out)
+                           unsigned int *volatile out)
 {
     // B18: volatile out (units row -> PAI0RAI). Obj 117
     // vs orig 119: orig loads out with mov eax,[esp+24]
@@ -1053,24 +1104,32 @@ int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
     // sub eax,4 / test edi / ja is a walking pointer,
     // not an index strength reduction; B18's a[na-1]
     // index form still mismatched. Volatile out kept.
-    unsigned int na = 4;
-    unsigned int *pa = a + 3;
-    while (na > 0 && *pa == 0) {
-        na--;
-        pa--;
-    }
-    unsigned int nc = 4;
-    unsigned int *pb = b + 3;
-    while (nc > 0 && *pb == 0) {
-        nc--;
-        pb--;
-    }
-    unsigned int ia = 0;
-    while (ia < na && a[ia] == 0)
-        ia++;
-    unsigned int ic = 0;
-    while (ic < nc && b[ic] == 0)
-        ic++;
+    // B18R6: mirror twin 0x0049b970's exact shape
+    // with 4-limb constants (obj 117 vs orig 119;
+    // units row ?Func0049B8F0@@YGHPAI00@Z ->
+    // ?Func0049B8F0@@YGHPAI0RAI@Z). The twins' orig
+    // differ only in na/nc init (4 vs 3), lea offset
+    // (+0xc vs +8) and call target, so one source
+    // shape serves both; the twin's for-loop counters
+    // + volatile out + split o is same-size there,
+    // while this function's end-pointer walks +
+    // register out cost -2. for (na = 4; na > 0 &&
+    // a[na-1] == 0; na--) strength-reduces to orig
+    // lea eax,[ebp+0xc] walking trim, and the
+    // volatile read into o is the mov eax,[esp+0x24]
+    // between the ic and na pushes.
+    unsigned int na;
+    for (na = 4; na > 0 && a[na - 1] == 0; na--)
+        ;
+    unsigned int nc;
+    for (nc = 4; nc > 0 && b[nc - 1] == 0; nc--)
+        ;
+    unsigned int ia;
+    for (ia = 0; ia < na && a[ia] == 0; ia++)
+        ;
+    unsigned int ic;
+    for (ic = 0; ic < nc && b[ic] == 0; ic++)
+        ;
     // B18R3: &out[0] at the call (twin A/B vs
     // 0x0049b970). Volatile out alone still pushed the
     // stack slot (obj 117 vs orig 119); orig push edx /
@@ -1101,7 +1160,9 @@ int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
     // remaining source shape that asks for out in a
     // register at its single use without a live local
     // copy crossing the trim loops.
-    return Helper0049B720(a, b, out, (int)ia, (int)na,
+    unsigned int *o;
+    o = out;
+    return Helper0049B720(a, b, o, (int)ia, (int)na,
                           (int)ic, (int)nc);
 }
 
@@ -1128,12 +1189,28 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
     // which should keep na=edi, nc=edx, ia=esi, ic=eax
     // and sink b's load past the first trim. Volatile
     // out kept for the mov+push at the call.
-    unsigned int na;
-    for (na = 3; na > 0 && a[na - 1] == 0; na--)
-        ;
-    unsigned int nc;
-    for (nc = 3; nc > 0 && b[nc - 1] == 0; nc--)
-        ;
+    // B18R6: end-pointer walks for the trims (twin
+    // cross vs 0x0049b8f0 adopting this function's
+    // for-form; for-loop form here was same-size
+    // diff). Orig lea eax,[ebp+8] / cmp [eax],0 / jne
+    // / dec edi / sub eax,4 / test edi / ja, with the
+    // 7-byte lea pad before the second trim loop at
+    // its 16-aligned head, is a walking pointer born
+    // at a+2 with na = 3; the index form may schedule
+    // the lea/cmp/dec differently even at equal size.
+    // Forward scans and volatile out + split o kept.
+    unsigned int na = 3;
+    unsigned int *pa = a + 2;
+    while (na > 0 && *pa == 0) {
+        na--;
+        pa--;
+    }
+    unsigned int nc = 3;
+    unsigned int *pb = b + 2;
+    while (nc > 0 && *pb == 0) {
+        nc--;
+        pb--;
+    }
     unsigned int ia;
     for (ia = 0; ia < na && a[ia] == 0; ia++)
         ;
@@ -1714,11 +1791,21 @@ void Func004AD56B(int *dst, int *src)
     // scheduling. Plain dst with the diff written in
     // source should load src first for the sub's eax
     // operand and dst into ecx.
+    // B18R6: post-increment folded into the load
+    // (explicit diff + plain dst was same-size diff;
+    // both params stay int * for the PAH0 backref).
+    // Orig mov eax,[esp+8] (src) / mov ecx,[esp+4]
+    // (dst) / push 3 / pop edx / sub ecx,eax / push
+    // esi, loop mov esi,[eax] / mov [ecx+eax],esi /
+    // add eax,4 / dec edx / jne. Writing *src++ in
+    // the store's right-hand side ties the add eax,4
+    // to the load as one post-increment, instead of
+    // a separate src++ statement the scheduler can
+    // move across the store or the dec.
     int n = 3;
     int diff = (char *)dst - (char *)src;
     do {
-        *(int *)((char *)src + diff) = *src;
-        src++;
+        *(int *)((char *)src + diff) = *src++;
     } while (--n);
 }
 

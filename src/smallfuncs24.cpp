@@ -448,6 +448,16 @@ __forceinline unsigned int *CopyEnd24(unsigned int *dst,
     return dst + n;
 }
 
+// R6: first/last/dest copy (std::copy shape): the
+// returned dest end is the dead lea edi,&tmp[N] in orig
+// and the memset zero materializes in ECX first.
+template <class T>
+__forceinline T *CopyRange24(T *first, T *last, T *dest)
+{
+    memcpy(dest, first, (char *)last - (char *)first);
+    return dest + (last - first);
+}
+
 // 0x00452b50 (out[16] = a[16] * b[16])
 void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 {
@@ -484,13 +494,14 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
     // lea ecx,[ecx] pad; CopyEnd24+memset-diff folded
     // the residue, obj 130 vs orig 139).  Idiom
     // recognition should leave the end in EDI.
+    // R6: pointer-loop unrolled fully (obj 235/139).
+    // Revert to rep-movsd copy via first/last/dest
+    // CopyRange24 (orig rep movsd / xor ecx,ecx /
+    // xor eax,eax / lea edi,&tmp[16] dead end / rep
+    // stosd memset / lea ecx,[ecx] pad; memcpy form
+    // obj 130, missing exactly xor+lea+pad = 9).
     unsigned int tmp[16];
-    unsigned int *dst = tmp;
-    unsigned int *srcp = a;
-    unsigned int *end = tmp + 16;
-    while (dst != end) {
-        *dst++ = *srcp++;
-    }
+    CopyRange24(a, a + 16, tmp);
     memset(out, 0, sizeof(tmp));
     BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
 }
@@ -519,13 +530,13 @@ void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
     // eax,eax / rep movsd / xor ecx,ecx, unrolled out
     // stores, lea edi,&tmp[8] sunk between stores 6/7;
     // CopyEnd24 form obj 146 vs orig 155).
+    // R6: pointer-loop unrolled (obj 190/155); first/
+    // last/dest CopyRange24 as 0x00452b50 (orig xor
+    // eax,eax / rep movsd / xor ecx,ecx / unrolled
+    // out stores, lea edi,&tmp[8] sunk, lea pad;
+    // memcpy form obj 146, missing 9).
     unsigned int tmp[8];
-    unsigned int *dst = tmp;
-    unsigned int *srcp = a;
-    unsigned int *end = tmp + 8;
-    while (dst != end) {
-        *dst++ = *srcp++;
-    }
+    CopyRange24(a, a + 8, tmp);
     memset(out, 0, sizeof(tmp));
     BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
 }
@@ -634,7 +645,10 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // high zeros through ECX with y[7] sunk between the
     // pushes; explicit element stores in orig order
     // were obj 142 vs orig 147).
-    *(CBig4_24 *)y = *(CBig4_24 *)a;
+    // R6: y low half via memcpy (orig a loads interleaved
+    // with x stores, y[4..6] zero through ECX, y[7] sunk
+    // between pushes; struct-copy y + brace x obj 144/147).
+    memcpy(y, a, 16);
     memset(&y[4], 0, 16);
     Helper004528C0(x, y, r);
     *(CBig4_24 *)out = *(CBig4_24 *)r;
@@ -816,8 +830,18 @@ void CUnk0045B500::Wrap()
         // (zeroed after the call, claims EDI) -- this exact
         // combination was not tried (for-scoped i was tried
         // with buf declared uninitialized up front).
-        while (newcap <= Size()) {
-            newcap <<= 1;
+        // R6: grow loop over scoped lo/hi/cap locals (orig
+        // edi=cap, ecx=m_4, edx=m_8 loaded once, eax=edx-ecx
+        // then add edi if wrapped, ebp=newcap; Size() grow
+        // reloads members per iteration, obj 189/173).
+        // Locals die before the alloc, freeing edi for i.
+        {
+            unsigned int lo = m_4;
+            unsigned int hi = m_8;
+            while (newcap <=
+                   (lo <= hi ? hi - lo : hi - lo + cap)) {
+                newcap <<= 1;
+            }
         }
         // R8: i declared before the alloc but initialized
         // after it, and the pair copied elementwise.
@@ -926,7 +950,11 @@ void CUnk0045B670::Wrap(void **val)
         // [esp+0xc] / mov ecx,[eax] / mov edx,[esi+8]
         // after the link stores; volatile-deref form
         // hoisted the val load, same size 189).
-        m_8->m_0 = val[0];
+        // R6: value store via memcpy (orig link stores,
+        // then mov eax,[esp+0xc] / mov ecx,[eax] /
+        // mov edx,[esi+8] / mov [edx],ecx; plain/subscript
+        // store hoisted the val load, same size 189).
+        memcpy(m_8, val, 4);
         m_0 = 2;
         m_8 = m_4;
     } else {
@@ -1055,12 +1083,16 @@ struct CPool004708E0 {
         }
         return 0;
     }
-    char *GetName(unsigned short id)
+    // R6: int id (orig rechecks mov ax,[esi+4] /
+    // cmp ax,0x3e8 after the virtual call; ushort
+    // param let the earlier bound check fold this
+    // one away, obj 163/166).
+    char *GetName(int id)
     {
-        if (id >= 1000) {
+        if ((unsigned short)id >= 1000) {
             return 0;
         }
-        return m_26d24[id];
+        return m_26d24[(unsigned short)id];
     }
 };
 
@@ -1181,8 +1213,7 @@ int Func004708E0(void *amx, int *params)
     char *name;
     CId24 id;
     g_004FC438->m_40->Method004708E0(&id, params[1]);
-    name = g_004FC438->m_8->GetName(
-        *(unsigned short *)&params[1]);
+    name = g_004FC438->m_8->GetName(params[1]);
     g_004FC438->Method004940E0(name, Import004B2258(id.m_0),
                                g_sz004BE4E0);
     // Orig xor ecx,ecx / mov cx,[params+4]: unsigned

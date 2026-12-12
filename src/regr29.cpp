@@ -351,6 +351,12 @@ extern "C" int anchor29_b90(void *p)
     int r = 0;
     r += Helper0049F7F0((char *)p);
     r += Helper0049F7F5(r);
+    // Round 6: second BE0 caller with distinct live args
+    // (sole DF0 caller lets the convention specialise and
+    // fold the dead send-arg materialisations push EDI /
+    // mov EAX,0x10 / xor ECX,ECX / lea EDI,rec; obj 106
+    // vs orig 126, volatile size inert in R5).
+    r += Func00404BE0(p, r + 1, (char *)p + 1, r + 2);
     r += Func00404B90(p, r);
     r += Helper0049F7F5(r);
     return r;

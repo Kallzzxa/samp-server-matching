@@ -506,7 +506,13 @@ void Func00497EF0(CRpc44A *arg)
         ((CBit44AWriteByte *)&bsOut)->WriteByte(3);
     } else if (Helper00468EE044A(buf) || nameLen.m_0 < 3 ||
                nameLen.m_0 > 24 || pw.pool->Method00465DE0(buf)) {
-        ((CBit44AWriteByte *)&bsOut)->WriteByte(2);
+        // Batch 18 R6: name branch plain Write own temp
+        // (orig byte in dead slot esp+0x20, lea ecx then
+        // jmp push tail; member helper shared the 0x10
+        // slot with version/serial, -4).
+        CByte44A reason;
+        reason.m_0 = 2;
+        bsOut.Write((char *)&reason, 8, 1);
     } else {
         // Batch 17 R8: orig hoists the sub esp,8 sender-arg
         // slot before the 661C0 result test and shares it
@@ -545,20 +551,23 @@ void Func00498340(CRpc44A *arg)
     // Batch 17 R3: R2 two-member struct grew +2 (541); orig
     // has only gamemode in a slot ([esp+0x14] store/reload),
     // game lives in edi. Force only the gamemode slot.
+    // Batch 18 R6: frame struct len/gamemode/buf in orig
+    // slot order (len esp+0x10, gamemode 0x14, buf 0x18,
+    // bs 0x118); separate locals rotated len/buf slots.
     struct {
+        int len;
         CGamemode44A *gamemode;
+        char buf[256];
     } f;
-    char buf[256];
-    memset(buf, 0, sizeof(buf));
+    memset(f.buf, 0, sizeof(f.buf));
     CPlayerPool44A *pool = g_004FC43844A->m_8;
     CBit44A bs(arg->m_0, (length / 8) + 1, 0);
-    int len;
-    bs.ReadBits((char *)&len, 8, 1);
-    if ((unsigned char)len > 0x80) {
+    bs.ReadBits((char *)&f.len, 8, 1);
+    if ((unsigned char)f.len > 0x80) {
         return;
     }
-    bs.Read(buf, (unsigned char)len);
-    buf[(unsigned char)len] = 0;
+    bs.Read(f.buf, (unsigned char)f.len);
+    f.buf[(unsigned char)f.len] = 0;
     int id = g_0051C18C44A->V57(sender);
     if ((unsigned short)id >= 1000 || !pool->m_24de4[(unsigned short)id]) {
         return;
@@ -566,11 +575,11 @@ void Func00498340(CRpc44A *arg)
     if (!pool->Method00466120(g_0051C18C44A->V57(sender))) {
         return;
     }
-    Helper004690D044A(buf);
+    Helper004690D044A(f.buf);
     if (g_004FC43C44A && g_004FC43C44A->GetIntVariable44A(g_sz004BE8B044A)) {
         Helper00491FA044A(g_sz004C01A444A,
                           pool->Method00465C30(g_0051C18C44A->V57(sender)),
-                          buf);
+                          f.buf);
     }
     // Batch 17: original reloads pool/gamemode/filter fresh
     // through g_004FC438 (pool cached edi is dropped here),
@@ -617,11 +626,11 @@ void Func00498340(CRpc44A *arg)
     f.gamemode = game->m_0;
     CFilter44A *filter = game->m_4;
     pid = (unsigned short)pid;
-    if (filter->Method0046B200(pid, buf)) {
+    if (filter->Method0046B200(pid, f.buf)) {
         if (f.gamemode) {
-            f.gamemode->Method0046DE60(pid, buf);
+            f.gamemode->Method0046DE60(pid, f.buf);
         } else {
-            player->Method00484EB0(buf, len);
+            player->Method00484EB0(f.buf, f.len);
         }
     }
 }
@@ -692,13 +701,17 @@ void Func00498780(CRpc44A *arg)
     // Batch 18 R5: named filter/gamemode locals (orig
     // loads m_4/m_0 once into ecx, test+call same reg;
     // double deref reloaded g/m_0, +15).
+    // Batch 18 R6: target widened once into ebp (orig
+    // movzx ebp,word [target] feeding both script calls;
+    // per-use casts re-widened, pool calls keep dword).
+    int target16 = (unsigned short)f.target;
     CFilter44A *filter = g_004FC43844A->m_4;
-    if (!filter->Method0046B400((unsigned short)f.target)) {
+    if (!filter->Method0046B400(target16)) {
         ok = 0;
     }
     CGamemode44A *gamemode = g_004FC43844A->m_0;
     if (gamemode && ok &&
-        !gamemode->Method0046E0A0((unsigned short)f.target)) {
+        !gamemode->Method0046E0A0(target16)) {
         ok = 0;
     }
     if (ok) {
@@ -824,7 +837,11 @@ void Func00498EA0(CRpc44A *arg)
     if (strlen(frame.buf) < 2) {
         return;
     }
-    if (g_004FC43844A->m_4->Method0046B2D0((unsigned short)id, frame.buf)) {
+    // Batch 18 R6: named filter (orig mov eax,[g] /
+    // mov ecx,[eax+4] / call ecx once, as gamemode R5;
+    // double deref reloaded, +3).
+    CFilter44A *filter = g_004FC43844A->m_4;
+    if (filter->Method0046B2D0((unsigned short)id, frame.buf)) {
         return;
     }
     // Batch 18 R5: named gamemode (orig mov eax,[g] /
@@ -925,8 +942,10 @@ void Func00499090(CRpc44A *arg)
     if (!pool->Method00466120((unsigned short)id)) {
         return;
     }
-    int last = pool->m_4274[(unsigned short)id];
-    if (tick - last < 2000) {
+    // Batch 18 R6: last inlined into the tick test (orig
+    // m_4274 load to eax, tick-last in ecx; named last
+    // competed for a callee-saved reg at exact size).
+    if (tick - pool->m_4274[(unsigned short)id] < 2000) {
         return;
     }
     pool->m_4274[(unsigned short)id] = tick;
@@ -2027,10 +2046,15 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // do-while with != bottom.
     // Batch 17 R8: orig guard loads m_c1 into eax
     // (cmp eax,edi/jle); obj cmp mem,edi (-2 total).
-    {
-        for (; i < m_c1; i++) {
+    // Batch 18 R6: guarded do-while with != bottom (orig
+    // cmp eax,edi/jle guard, inc edi/cmp edi,eax/jne
+    // bottom with m_c1 reloaded; for-form bottom was
+    // signed jl, -5).
+    if (i < m_c1) {
+        do {
             Wrap0049DD70(i, &bs);
-        }
+            i++;
+        } while (i != m_c1);
     }
     g_004FC43844C->Send44C(g_004B705044C, &bs, playerid, 2);
 }
@@ -2702,9 +2726,12 @@ extern int g_0051C39C44C;          // _newmode
 #pragma optimize("s", on)
 void *Func004A103544C(void *p, unsigned int size)
 {
-    void *result;
-    void *block;
+    // Batch 18 R6: locals declared in orig slot order
+    // oldSize -0x24 / block -0x20 / result -0x1c
+    // (result-first rotated the three slots).
     unsigned int oldSize;
+    void *block;
+    void *result;
     if (!p) {
         return Helper0049F65444C(size);
     }
@@ -2882,8 +2909,13 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
         goto cleanup;
     {
         CCpInfo44D info;
-        if (Import004B217044D(cpSrc, &info) && info.m_0 == 1 &&
-            Import004B217044D(cpDst, &info) && info.m_0 == 1)
+        // Batch 18 R6: GetCPInfo pointer in a named local
+        // (orig mov esi,[IAT] once, call esi twice; direct
+        // dllimport calls reloaded the IAT slot).
+        int (__stdcall *getCpInfo)(int, CCpInfo44D *) =
+            Import004B217044D;
+        if (getCpInfo(cpSrc, &info) && info.m_0 == 1 &&
+            getCpInfo(cpDst, &info) && info.m_0 == 1)
             single = 1;
     }
     // Batch 17 R3: orig tests single twice (cmp [ebp-0x3c],0
@@ -3076,12 +3108,15 @@ extern int g_004EC83C44D;
 #pragma optimize("s", on)
 int Func004AFD1644D(int sig)
 {
-    CPtd44D *ptd;
-    CSigHandler44D *slot;
-    CSigHandler44D handler;
-    int saved58;
+    // Batch 18 R6: locals declared in orig slot order
+    // saved5c -0x30 / saved58 -0x2c / ptd -0x24 /
+    // handler -0x20 / global -0x1c (ptd-first rotated).
     int saved5c;
+    int saved58;
+    CPtd44D *ptd;
+    CSigHandler44D handler;
     int global;
+    CSigHandler44D *slot;
     // Batch 17 R4: orig keeps a zero register in ecx from the
     // global init through the handler/global tests and the
     // _lock(0)/slot stores; the declaration initializer
@@ -3200,6 +3235,10 @@ extern __declspec(dllimport) int __stdcall Import004B217844D(
 int Func004AC85344D(int type, const char *src, int len,
                     unsigned short *out, int cp, int locale, int flag)
 {
+    // Batch 18 R6: converted born at entry (orig xor esi
+    // zero reg is converted, also storing result/alloc;
+    // ansi-block local took a slot instead).
+    char *converted = 0;
     if (!g_0051C60C44D) {
         unsigned short probe;
         if (Import004B217444D(1, g_004C507444D, 1, &probe))
@@ -3256,7 +3295,6 @@ ansiPath:
         // the ansi block (orig locale=ebx, cp=edi, converted
         // =esi, buf overwrites the src param slot); param
         // overwrites + buf/converted locals kept slots.
-        char *converted = 0;
         // Batch 17 R9: R8 localeLocal regressed 466->471
         // (frame push 0x20 vs orig 0x1c, extra slot).
         // Revert to R7 cpLocal form; remaining +45 is
@@ -3411,9 +3449,17 @@ int Func004AEE7444D(int locale, int flags, const char *src, int srclen,
     return 0;
 ansiPath2:
     {
-        char *buf = 0;
-        int allocFlag = 0;
+        // Batch 18 R6: ansi locals declared in orig slot
+        // order buf2 -0x44 / ansiCp -0x40 / allocFlag
+        // -0x3c / buf -0x28 / mlen -0x24, inits after.
+        char *buf2;
+        int ansiCp;
+        int allocFlag;
+        char *buf;
+        int mlen;
         int result;
+        buf = 0;
+        allocFlag = 0;
         // Batch 18 R4: locale/cp overwritten in their
         // param slots (orig cmp/push [ebp+0x20] cp and
         // [ebp+0x8] locale directly in the ansi block;
@@ -3422,7 +3468,7 @@ ansiPath2:
             locale = g_0051C64844D;
         if (!cp)
             cp = g_0051C65844D;
-        int ansiCp = Helper004AF62A44D(locale);
+        ansiCp = Helper004AF62A44D(locale);
         if (ansiCp == -1)
             return 0;
         if (ansiCp == cp)
@@ -3431,13 +3477,12 @@ ansiPath2:
         buf = Func004AF66D44D(cp, ansiCp, src, &srclen, 0, 0);
         if (!buf)
             return 0;
-        int mlen = Import004B216044D(locale, flags, buf, srclen, 0, 0);
+        mlen = Import004B216044D(locale, flags, buf, srclen, 0, 0);
         if (!mlen) {
             Helper0049F66644D(buf);
             return result;   // original returns an uninitialised local here
         }
         {
-            char *buf2;
             __try {
                 buf2 = (char *)_alloca(mlen);
                 memset(buf2, 0, mlen);
@@ -3662,12 +3707,16 @@ manual:
         // flag first so slot allocation separates them.
         int flag = 0;
         char code = 0;
-        const char *next = fv.format + 1;
-        int run = 1;
-        while (*next == *fv.format) {
+        // Batch 18 R6: run/next do-while from format
+        // (orig eax=format, edx=0, inc eax/inc edx/cmp
+        // *eax,cl/jz loop; next=format+1/run=1 while
+        // form rotated the loop, +6).
+        const char *next = fv.format;
+        int run = 0;
+        do {
             next++;
             run++;
-        }
+        } while (*next == *fv.format);
         switch (*fv.format) {
         case 'a':
         case 'A':
@@ -3784,17 +3833,33 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // order starts sign [ebp-0x50]=0 (via xor eax) then
     // expSign [ebp-0x4c]=1 immediate, before the other
     // zero stores; declare sign/expSign first.
-    int sign = 0;
-    int expSign = 1;
-    int ndigits = 0;
-    int exp10 = 0;
-    const char *rollback = nptr;
-    int valid = 0;
-    int retval = 0;
-    int expVal = 0;
-    int fracFlag = 0;
-    int expFlag = 0;
-    const char *p = nptr;
+    // Batch 18 R6: scalars declared in orig slot order
+    // expFlag -0x5c / fracFlag -0x58 / expVal -0x54 /
+    // sign -0x50 / expSign -0x4c / retval -0x48 /
+    // valid -0x44 / rollback -0x40 / exp10 -0x3c /
+    // ndigits -0x38, inits in orig store order after.
+    int expFlag;
+    int fracFlag;
+    int expVal;
+    int sign;
+    int expSign;
+    int retval;
+    int valid;
+    const char *rollback;
+    int exp10;
+    int ndigits;
+    const char *p;
+    sign = 0;
+    expSign = 1;
+    ndigits = 0;
+    valid = 0;
+    fracFlag = 0;
+    expFlag = 0;
+    expVal = 0;
+    exp10 = 0;
+    retval = 0;
+    rollback = nptr;
+    p = nptr;
     // Batch 17 R9: orig pushes ebx/esi/edi up front
     // (c=bl, pd=esi, p=edi, state=eax); obj p=esi and
     // ebx pushed late at the switch. c/state declared

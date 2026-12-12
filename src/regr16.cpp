@@ -211,7 +211,14 @@ void *Func004092D0(char *volatile s)
 // the FIRST register local, ahead of the str alias, so
 // register-seat priority gives len EBX and str the next
 // seat EBP (cp=ESI, buf=EDI unchanged in both).
-void *Func00409340(unsigned short *volatile s)
+// Round 6 (batch 18): plain param again, str alias born
+// AFTER len (orig str=EBP prolog load, len=EBX mov ebx,eax,
+// cp=ESI, buf=EDI; every form with the str alias born at
+// entry seated str=EBX/len=EBP at the same size -- the
+// longest live range claims EBX, so shorten str's by
+// passing s directly to the first conversion call and
+// aliasing only for the second).  Mangling RAG->PAG.
+void *Func00409340(unsigned short *s)
 {
     // Batch 18 R3: R2 dead len=0 born-first inert (same
     // size, seats still flipped str=EBX/len=EBP). New
@@ -234,12 +241,11 @@ void *Func00409340(unsigned short *volatile s)
     // len=ebp at the same size -- declaration order of
     // the register local is the untried lever combined
     // with the plain alias).
-    register int len;
-    unsigned short *str = s;
     void *buf;
     int cp;
     cp = Import004B205C() == 0;
-    len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
+    register int len = Import004B2058(cp, 0, s, -1, 0, 0, 0, 0);
+    unsigned short *str = s;
     buf = Helper0049F654(len);
     if (!buf) {
         return 0;

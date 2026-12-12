@@ -257,7 +257,15 @@ static __forceinline void ClearProcessTick(PluginData_s *pPluginData)
 // ebx=0 zero register; obj 345 vs 360) plus volatile loads
 // for the Load/Supports tests below so no cmp reg,ebx use
 // keeps the zero register alive. LoadPlugins untouched.
+// B18R6: optimize("g",off) added (cast zero stores R5,
+// reference alias R4, guard clause R3, volatile flags R2,
+// favor-speed R1 all kept ebx=0, 346/360).  Disabling
+// global optimizations kills the cross-block zero CSE
+// that seats the ctor zero in ebx for the else-arm
+// stores; orig imm NULL stores / test compares with no
+// ebx push should return.
 #pragma optimize("s", off)
+#pragma optimize("g", off)
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {
     // Orig zeroing shape (edx=this, ecx=0, esi after) is the

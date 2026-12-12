@@ -279,7 +279,15 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // profitable enough to materialize (mov ebx,0 in the
     // Serialize arm / xor ebx,ebx in the needWrite0 arm).
     // Drain the resend queue.
-    while (QueueSize45(&m_58) != 0) {
+    // B18R6: resend-loop test against i itself (register
+    // hint R5, zero-test spelling R4, arm zeroing R3,
+    // for-scoped R2 all inert 1590/1595, frame 0x28, no
+    // EBX zero).  i is zero here; testing QueueSize
+    // against i makes the zero a live loop value, so it
+    // materializes in EBX (orig cmp eax,ebx, mov
+    // [edi+4],ebx wrap stores) and spills to the i slot
+    // at priority entry (frame 0x2c).
+    while (QueueSize45(&m_58) != i) {
         packet = m_58.m_0[m_58.m_4];
         if (packet->m_28 == 0) {
             QueuePop45(&m_58);

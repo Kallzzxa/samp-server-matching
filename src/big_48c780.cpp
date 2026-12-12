@@ -101,16 +101,33 @@ extern unsigned int g_004BF1CC[]; // kStateUpdateShortRep
  * total, landing ~4510-4545.  Risk: VC strength-reduces
  * it back to the same pointer loop (inert, like the
  * unrolls), then the gap is reconstruction allocation. */
+/* Batch 18 round 6 (obj 4477 vs orig 4548, -71, /Ob1):
+ * round-5 index do-while EXTEND gained only +7 -- VC
+ * strength-reduced it leaner than orig at all 5 sites.
+ * Orig's per-site shape (0x48d176-0x48d1af: oe load,
+ * cmp target, lea &optimum[oe], pointer stored to the
+ * dead p-arg scratch slot [esp+0x80], count =
+ * target - oe, oe advanced and stored up front,
+ * pointer reloaded, add-0x30/dec-count/store loop,
+ * len restored from its slot) is VC's loop transform
+ * of the upstream while form
+ *   while (oe < target) optimum[++oe].Price = INF;
+ * not of a hand-bound do-while.  Write exactly that
+ * (local bind only because optimumEndIndex is
+ * volatile; target bound once as orig computes it in
+ * a register): the pre-increment subscript is what
+ * lets VC derive count+pointer and advance oe up
+ * front.  Expected +8..14 per site, +40..70 total,
+ * landing ~4517-4547; if inert, the -71 is
+ * reconstruction/main-loop allocation. */
 #define EXTEND_OPTIMUM(target)                                     \
     do {                                                           \
         unsigned int _tgt = (target);                              \
         unsigned int _oe = optimumEndIndex;                        \
         if (_oe < _tgt) {                                          \
-            optimumEndIndex = _tgt;                                \
-            do {                                                   \
-                _oe++;                                             \
-                p->optimum[_oe].Price = kInfinityPrice;            \
-            } while (_oe < _tgt);                                  \
+            while (_oe < _tgt)                                     \
+                p->optimum[++_oe].Price = kInfinityPrice;          \
+            optimumEndIndex = _oe;                                 \
         }                                                          \
     } while (0)
 

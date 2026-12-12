@@ -833,9 +833,18 @@ struct CUnk0040BA20 {
 // kept for the member name; definition is free.
 // COORDINATOR units.csv: ?SetValue@CUnk0040BA20@@QAA_J_JZZ
 // -> ?SetValue0040BA20@@YI_JPAUCUnk0040BA20@@H_J@Z
-long long __fastcall SetValue0040BA20(CUnk0040BA20 *self,
-                                      int dummy,
-                                      long long value)
+// B18R6: extern "C" __fastcall variadic form (free
+// __fastcall R5 judged 35/33, body exact, ret 8 vs orig
+// plain ret; C++ variadic __fastcall/member forms R3/R4
+// ignored __fastcall).  Untested combination: C linkage
+// may honor __fastcall with the ellipsis, keeping self
+// in ECX, dummy in EDX, __int64 at [esp+4] and caller
+// cleanup (plain ret) exactly as orig/caller 0x447f82.
+// COORDINATOR units.csv: ?SetValue0040BA20@@YI_JPAUCUnk0040BA20@@H_J@Z
+// -> extern-C fastcall symbol, confirm from obj
+// (expected @_SetValue0040BA20@12 or _SetValue0040BA20)
+extern "C" long long __fastcall SetValue0040BA20(
+    CUnk0040BA20 *self, int dummy, long long value, ...)
 {
     (void)dummy;
     if (value >= -1) {

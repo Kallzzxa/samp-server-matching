@@ -327,16 +327,16 @@ struct CSub00490A40 {
         // precedes the m_18 store, may pull the m_14
         // store ahead of the push ebp arg evaluation;
         // constant propagation still emits the imm store.
-        m_buf[0] = 0;
-        // B18R5: m_14 = a, the 0 Assign argument (m_14
-        // = 0 literal + mem-init sub-ctor R4 same size,
-        // diff). Orig push 0 / m_18=15 / m_14=0 / push
-        // ebp / mov ecx,edi / m_buf[0]=0: tying the
-        // store value to a, whose push 0 already
-        // precedes the m_18 store, may pull the m_14
-        // store ahead of push ebp; constant propagation
-        // still emits the immediate store.
+        // B18R6: stores written in orig order m_18,
+        // m_14 (=a), m_buf[0] with the mem-init
+        // sub-ctor (m_buf-before-m_14 R3/R5 same size,
+        // diff; orig-order literal m_14 was pre-mem-
+        // init). Orig push 0 / m_18=15 / m_14=0 / push
+        // ebp / mov ecx,edi / m_buf[0]=0 / call: the
+        // byte store written last may sink past the
+        // arg push + ecx=edi while m_14 stays ahead.
         m_14 = a;
+        m_buf[0] = 0;
         Assign(p, a, b);
         // Round 5: m_1c store inside the sub-ctor (orig edi=&m_c
         // and ebp=arg across Assign, store via [edi+0x1c]; the
@@ -960,15 +960,17 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     // two separate break tests keep both *pp loads
     // (entry cmp via pp, body reload) and the bottom
     // prefetch, instead of one CSE'd while condition.
-    CNode00407D30 **pp = &p->m_c;
-    for (;;) {
-        if (!*pp)
-            break;
-        if (*pp == node)
-            break;
-        p = *pp;
-        pp = &p->m_c;
-    }
+    // B18R6: empty-body for with both tests in the
+    // condition and the advance in the increment
+    // (pp for(;;) two-break R5 obj 59 vs orig 67;
+    // while/for+break/volatile/ref forms 59-61).
+    // Orig lea eax,[ecx+c] / cmp [eax],0 entry, body
+    // mov eax,[eax] / cmp eax,edx, bottom mov esi,
+    // [ecx+c] prefetch test / lea eax,[ecx+c] / jnz,
+    // then cmp [ecx+c],edx: the for rotation should
+    // materialise &p->m_c and the esi prefetch.
+    for (; p->m_c && p->m_c != node; p = p->m_c)
+        ;
     if (p->m_c == node) {
         p->m_c = node->m_c;
     }
@@ -1064,14 +1066,26 @@ void __fastcall Fill0040F100(int dummy, CUnk0040F100 *p)
     // loop (mov esi,11 / sub esi,eax): the for
     // increment placement may keep arr in ecx instead
     // of a callee-saved register.
+    // B18R6: guarded do-while loops (register arr/i
+    // for R5 and while R4 obj 77 vs orig 71). Orig
+    // ecx=arr / edx=p / eax=i throughout, cmp eax,5
+    // jl / body / dec eax / cmp eax,5 jge, then cmp
+    // eax,1 jl / push esi / mov esi,11 / sub esi,eax
+    // / store / dec / cmp eax,1 jge / pop esi: the
+    // guard+do-while shape mirrors that rotation and
+    // keeps esi shrink-wrapped inside the 2nd loop.
     register int *arr = p->m_c;
     arr[0] = 1000000;
-    register int i;
-    for (i = p->m_4; i >= 5; i--) {
-        arr[i] = 5;
+    register int i = p->m_4;
+    if (i >= 5) {
+        do {
+            arr[i] = 5;
+        } while (--i >= 5);
     }
-    for (; i >= 1; i--) {
-        arr[i] = 11 - i;
+    if (i >= 1) {
+        do {
+            arr[i] = 11 - i;
+        } while (--i >= 1);
     }
     if (p->m_b18) {
         arr[p->m_4] = 1;
@@ -1110,7 +1124,7 @@ struct CStruct0049B9F0 {
 };
 
 extern int __stdcall Helper0049B970(unsigned int *a, unsigned int *b,
-                                    unsigned int *out);
+                                    unsigned int &out);
 
 // 0x0049b9f0
 // Orig stack layout is three explicit args (a, b, out), not an
@@ -1184,9 +1198,18 @@ CStruct0049B9F0 *CUnk0049B9F0::Wrap(unsigned int *a,
     // edx / push eax: bb's initialisation ahead of
     // local's declaration loads b into edx first,
     // leaving a to reload into eax after the lea.
-    unsigned int *bb = b;
+    // B18R6: no bb local; helper third arg as the
+    // reference its symbol carries (PAI0RAI), bound
+    // to local's first word (bb local R5 same size,
+    // diff; volatile a/b and direct casts also diff).
+    // Orig mov edx,[esp+8] (b) / sub esp,18 / lea
+    // eax,[esp] / push eax / mov eax,[esp+20] (a) /
+    // push edx / push eax: plain RTL arg evaluation
+    // with the reference binding may sequence the
+    // lea/push between the b and a loads. Wrap param
+    // types unchanged (PAI0 backref kept).
     CStruct0049B9F0 local;
-    Helper0049B970(a, bb, (unsigned int *)&local);
+    Helper0049B970(a, b, *(unsigned int *)&local);
     out->m_arr[0] = local.m_arr[0];
     out->m_arr[1] = local.m_arr[1];
     out->m_arr[2] = local.m_arr[2];
@@ -1255,9 +1278,17 @@ CStruct0049BC40 *CUnk0049BC40::Wrap(unsigned int *a,
     // Orig mov edx,[esp+8] (b) first, sub esp,20,
     // lea eax,[esp] / push eax, mov eax,[esp+28]
     // (a), push edx / push eax.
-    unsigned int *bb = b;
+    // B18R6: no bb local, plain direct args with
+    // return-out kept (bb local R5 same size, diff;
+    // direct casts were pre-return-out with int
+    // params). Orig mov edx,[esp+8] (b) / sub esp,20
+    // / lea eax,[esp] / push eax / mov eax,[esp+28]
+    // (a) / push edx / push eax: RTL evaluation of
+    // Helper(a, b, &local) may load b into edx first
+    // and reload a into eax after the lea/push.
+    // Wrap param types unchanged (PAI0 backref).
     CStruct0049BC40 local;
-    Helper0049B8F0(a, bb, (unsigned int *)&local);
+    Helper0049B8F0(a, b, (unsigned int *)&local);
     out->m_arr[0] = local.m_arr[0];
     out->m_arr[1] = local.m_arr[1];
     out->m_arr[2] = local.m_arr[2];
@@ -1668,13 +1699,20 @@ void CUnk0046A580::PushBack(const int *value)
     // [esp+8] / eax=[ecx+8] / push edx/1/eax: value
     // loads straight from its arg slot into edx in
     // both arms, end rematerialised in eax.
-    int *end = m_8;
+    // B18R6: v local + post-increment store, no end
+    // local, inline ternaries kept (end-only +
+    // ternaries R5 obj 76 vs orig 77; end-only with
+    // Size()/Capacity() 77/77 reg-swapped). Orig fast
+    // eax=[ecx+8] / edx=[esp+8] / edx=[edx] / [eax]=
+    // edx / eax+=4 / [ecx+8]=eax; slow edx=[esp+8] /
+    // eax=[ecx+8] / push edx/1/eax: v claims edx in
+    // both arms, m_8 rematerialises in eax.
+    const int *v = value;
     if ((unsigned int)(m_4 ? m_8 - m_4 : 0) <
         (unsigned int)(m_4 ? m_c - m_4 : 0)) {
-        *end = *value;
-        m_8 = end + 1;
+        *m_8++ = *v;
     } else {
-        Helper(end, 1, value);
+        Helper(m_8, 1, v);
     }
 }
 

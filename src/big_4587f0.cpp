@@ -788,17 +788,19 @@ bool CRakPeer::RunUpdateCycle()
                 bytes = (bits + 7) >> 3;
             }
 
-            // Round 5: R4 packetId macro reverted (obj 4783
-            // vs orig 4780) -- same recompute trap as the
-            // 45f7f0 diff macro (+42 there): data[0] was
-            // reloaded per test. Orig loads cl once
-            // (0x459009 mov cl,[eax]) after state in edx
-            // (0x458ffc) and cmp cl,imm at every dispatch
-            // test, so the local is declared AFTER state
-            // (pre-R4 order was packetId-then-state, never
-            // tried state-then-packetId).
+            // Round 6: R5 plain packetId local (obj 4789
+            // vs orig 4780, +9; R4 macro was 4783) -- the
+            // plain local likely takes a stack slot with
+            // store/reloads, while orig has cl only, no
+            // slot (0x459009 mov cl,[eax], cmp cl,imm at
+            // every dispatch test, state in edx from
+            // 0x458ffc). Fresh lever: register hint on
+            // packetId, state-then-packetId order kept,
+            // targeting cl-resident with no slot store.
+            // Predicted 4789 -> ~4783 if the slot goes.
             state = remote->m_cb0;
-            unsigned char packetId = (unsigned char)data[0];
+            register unsigned char packetId =
+                (unsigned char)data[0];
 
             if (state == 6) {
                 if (packetId == 0x0b) {

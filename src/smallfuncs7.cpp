@@ -240,10 +240,13 @@ int CUnk004061F0::Wrap(int a, CArg004061F0 *volatile p, ...)
     // uninitialised first, assigned after m4 (orig ecx=p,
     // edx=m_4, lea/push &p, eax=a, local=0 after the pushes;
     // init-declared local let the store float ahead of lea).
+    // Round 6: m_4 read inline in the call with local declared
+    // uninitialised first (orig ecx=p, edx=p->m_4, lea/push
+    // &p, eax=a reloaded, local=0 after the pushes; the named
+    // m4 local rotated the load order at the same size).
     int local;
-    int m4 = p->GetM4();
     local = 0;
-    if (!Helper00403100(a, m4, (CArg004061F0 **)&p)) {
+    if (!Helper00403100(a, p->m_4, (CArg004061F0 **)&p)) {
         Helper004031D0(p, &local);
     }
     return local;
@@ -1020,8 +1023,11 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // &value, value stores right before the call; the named
     // value local's assigns were hoisted ahead of the lea/push
     // pair).  Result keeps the low slot, temp the high slot.
-    CPair00482F40 value;
-    CPair00482F40 result;
+    // Round 6: result/value as one pair array (orig lea/push
+    // &result at [esp+8], zero stores, eax=m_c, lea/push
+    // &value at [esp+0x10], value stores; separate named
+    // pairs rotated the lea/store order at the same size).
+    CPair00482F40 pair[2];
     node->m_10f = cc;
     node->m_113 = 0;
     node->m_10b = 0;
@@ -1033,8 +1039,8 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // Round 5: value filled by ctor assignment (orig eax=m_c
     // loaded before lea/push &value, ecx=this, then the two
     // value stores; field assigns hoisted the m_c load).
-    value = CPair00482F40(m_c, node);
-    Helper(value, &result);
+    pair[1] = CPair00482F40(m_c, node);
+    Helper(pair[1], &pair[0]);
     return m_c;
 }
 
@@ -1372,18 +1378,28 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     // pool, player load through it, pop edi before the m_18
     // load; direct m_8->m_pp[w] dropped the edi save,
     // obj 92 vs 98).
+    // Round 6: nested checks with goto success over the
+    // middle return-0 block, global in a named local and the
+    // register pool scoped to the player test (orig ecx=
+    // global kept, push edi/edi=pool, player load, pop edi,
+    // eax=m_18, jne over the fail block; the flat && chain
+    // dropped the edi save, obj 92 vs 98).
     CSub00475D30 *sub;
-    register CPool00475D30 *pool;
-    if (w < 1000 && (pool = g_p00475D30->m_8)->m_pp[w] &&
-        (sub = g_p00475D30->m_18) != 0) {
-        if (p->m_b4 >= 0x80) {
-            ((CObj00475D30 *)0)->Helper(w);
-            return 1;
+    if (w < 1000) {
+        CGlobal00475D30 *g = g_p00475D30;
+        register CPool00475D30 *pool = g->m_8;
+        if (pool->m_pp[w] && (sub = g->m_18) != 0) {
+            goto success;
         }
-        sub->m_pp[p->m_b4]->Helper(w);
-        return 1;
     }
     return 0;
+success:
+    if (p->m_b4 >= 0x80) {
+        ((CObj00475D30 *)0)->Helper(w);
+        return 1;
+    }
+    sub->m_pp[p->m_b4]->Helper(w);
+    return 1;
 }
 
 // 0x00453a50
@@ -1392,7 +1408,9 @@ struct CId00453A50 {
     int m_0;
     unsigned short m_w4;
     CId00453A50(int a, unsigned short b) : m_0(a), m_w4(b) {}
-    ~CId00453A50() {}
+    // Round 6: no user dtor on the id temp (orig sub esp,8 /
+    // eax=esp temp stores / call with no EH or cleanup;
+    // the empty dtor kept obj 1 short of the align pad).
 };
 #pragma pack(pop)
 
@@ -1661,10 +1679,17 @@ struct CUnk004909D0 {
     // Orig stack layout (sret at [esp+0x10], p at [esp+0x14] after the
     // pushes, lea &local + struct copy into sret on both paths) is a
     // by-value iterator return, not void Wrap(p, out).
-    CIter004909D0 Wrap(CArg004909D0 *p);
+    // Round 6: explicit sret out parameter + memcpy copy
+    // (orig sret first stack arg, p second, ret 8, lea
+    // &local/load/store copy into sret on both paths;
+    // by-value return NRVO-elided the copy, obj 85 vs 103).
+    // Mangling becomes
+    // ?Wrap@CUnk004909D0@@QAEXPAUCIter004909D0@@PAUCArg004909D0@@@Z
+    // (coordinator).
+    void Wrap(CIter004909D0 *out, CArg004909D0 *p);
 };
 
-CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
+void CUnk004909D0::Wrap(CIter004909D0 *out, CArg004909D0 *p)
 {
     // Ctor-initialized named local: orig keeps the iterator in a
     // stack slot (push ecx frame, result stored to [esp+0x14]) and
@@ -1704,11 +1729,12 @@ CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
                               : (const char *)node + 0x10;
         if (p->Helper2(0, p->m_14, str, cnt) >= 0) {
             CIter004909D0 it(node);
-            return it;
+            memcpy(out, &it, sizeof(it));
+            return;
         }
     }
     CIter004909D0 e(m_4);
-    return e;
+    memcpy(out, &e, sizeof(e));
 }
 
 // 0x00409750
@@ -2235,27 +2261,36 @@ void CUnk0040C470::Insert(CArg0040C470 arg, ...)
     if (arg.m_0 && arg.m_0->m_b9) {
         int n = m_0;
         unsigned int key = arg.m_0->m_4;
-        // Round 5: named base local (orig edi=&m_pp kept for
-        // the shift store [edi+eax*4] while the load reads
-        // [ecx+eax*4] through this; pp=m_pp alone rotated
-        // edi/esi).
         CNode0040C470 **base = m_pp;
         CNode0040C470 **pp = base;
-        // Round 4: for loop with pos/pp increments in the
-        // update clause (orig edx=pos, esi=pp, ebp=m_0 reloaded
-        // for the bottom test, eax=n kept for shift/append;
-        // do-while+guard form rotated the test/reload order).
-        for (int pos = 0; pos < m_0; pos++, pp++) {
-            if ((*pp)->m_4 > key) {
-                for (int i = n; i > pos; i--) {
-                    base[i] = m_pp[i - 1];
+        int pos = 0;
+        // Round 6: guarded do-while search with the insert
+        // block written after the append tail via goto (orig
+        // eax=n/test/jle append, edx=pos/esi=pp cursor,
+        // ebp=m_0 reloaded for the bottom jl, ja to the
+        // trailing insert/shift block; the for loop with the
+        // insert inline was obj 116 vs 109).
+        if (n > 0) {
+            do {
+                if ((*pp)->m_4 > key) {
+                    goto insert;
                 }
-                m_pp[pos] = arg.m_0;
-                m_0++;
-                return;
-            }
+                pos++;
+                pp++;
+            } while (pos < m_0);
         }
         m_pp[n] = arg.m_0;
+        m_0++;
+        return;
+    insert:
+        if (n > pos) {
+            int i = n;
+            do {
+                base[i] = m_pp[i - 1];
+                i--;
+            } while (i > pos);
+        }
+        m_pp[pos] = arg.m_0;
         m_0++;
     }
 }
@@ -2304,10 +2339,25 @@ void CUnk0044EAF0::Clear()
         // delete tails: next==cap and next==0 both delete
         // base[cap-1], else base[next-1], elem in EAX;
         // explicit per-branch base locals rotated them).
+        // Round 6: three explicit delete tails in orig order
+        // (orig next==cap: eax=base/m_4=0/elem=[eax+cap*4-4],
+        // next==0: eax=base/elem=[eax+cap*4-4], else ecx=
+        // base/elem=[ecx+next*4-4], each push/call/jmp head;
+        // the single merged delete was obj 77 vs 107).
         if (next == cap) {
+            void **base = m_0;
             m_4 = 0;
+            operator delete(base[cap - 1]);
+            continue;
         }
-        operator delete(m_0[(m_4 ? m_4 : cap) - 1]);
+        if (next == 0) {
+            operator delete(m_0[cap - 1]);
+            continue;
+        }
+        {
+            void **base2 = m_0;
+            operator delete(base2[next - 1]);
+        }
     }
 }
 
@@ -2552,7 +2602,14 @@ void CUnk0044DC30::Reserve(int bits)
             // Round 5: else-if realloc arm (orig cmp ecx,esi/
             // jnz realloc, cmp eax,0x100/jle exit; nested
             // if-inside-if came up 1 short, obj 131 vs 132).
-            if (m_c == src && bytes > 0x100) {
+            // Round 6: goto layout mirroring orig branches
+            // (cmp ecx,esi/jnz realloc, cmp eax,0x100/jle
+            // final; the else-if retest of m_c != src was
+            // obj 135 vs 132).
+            if (m_c != src) {
+                goto realloc;
+            }
+            if (bytes > 0x100) {
                 // Round 7: named buf, m_c stored after the
                 // memcpy (orig stores m_c between the size
                 // calc and rep movsd; obj was 1 short).
@@ -2568,9 +2625,11 @@ void CUnk0044DC30::Reserve(int bits)
                 int copy = (m_4 + 7) >> 3;
                 m_c = buf;
                 memcpy(buf, src, copy);
-            } else if (m_c != src) {
-                m_c = (char *)Helper004A1035(m_c, bytes);
             }
+            goto done;
+        realloc:
+            m_c = (char *)Helper004A1035(m_c, bytes);
+        done:;
             }
         }
         if (capacity > m_4) {
@@ -2820,18 +2879,11 @@ static __declspec(noinline) int Helper0040EF20(void *db, char *s)
     return i;
 }
 
-// Round 5: shaped __cdecl DbFree dummy defined in this TU
-// (orig push zName/push db stack args, i kept in EDI across
-// the call, combined add esp,0xc cleanup; extern decl left
-// i stack-saved, obj 36 vs 38).
-static __declspec(noinline) void __cdecl Helper00408130_7b(void *db,
-                                                          void *p)
-{
-    if (p) {
-        Helper0049F666(p);
-    }
-    (void)db;
-}
+// Round 6: extern DbFree declaration (orig push zName/push
+// db, i in EDI across the unknown call, combined add
+// esp,0xc; the shaped dummy let the compiler reuse a saved
+// register for i and drop push/pop edi, obj 36 vs 38).
+extern void Helper00408130_7b(void *db, void *p);
 
 static __declspec(noinline) void *Func00416450(void *pName, void *db)
 {
@@ -3107,7 +3159,16 @@ extern int *Helper004A5FA4();
 // [esp+8],2 with no load of b; int b + cast loaded it
 // into a register first).  Mangling becomes
 // ?Wrap004A6AFB@@YAHHE@Z (coordinator).
-int Wrap004A6AFB(int a, unsigned char b)
+// Round 6: b as a by-value struct (orig test byte ptr
+// [esp+8],2 straight from the stack slot; the unsigned
+// char parameter was loaded first at the same size).
+// Mangling becomes ?Wrap004A6AFB@@YAHHUCArg004A6AFB@@@Z
+// (coordinator).
+struct CArg004A6AFB {
+    unsigned char m_0;
+};
+
+int Wrap004A6AFB(int a, CArg004A6AFB b)
 {
     int result = Import004A6AFB(a);
     // Sequential ifs with explicit return -1 in both: orig
@@ -3146,7 +3207,7 @@ int Wrap004A6AFB(int a, unsigned char b)
     // test al,1/jz xor-return-0, test byte [esp+8],2/jz
     // xor, stores, jmp back to the middle or eax,-1;
     // nested positive ifs merged the exits differently).
-    if (!((unsigned char)result & 1) || !(b & 2)) {
+    if (!((unsigned char)result & 1) || !(b.m_0 & 2)) {
         return 0;
     }
     *Helper004A5F9B() = 13;

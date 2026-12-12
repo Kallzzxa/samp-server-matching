@@ -304,25 +304,32 @@ scan:
     // lea eax,[edx+edi]; r1 signed do-while over an
     // explicit offset local still mismatched).
     {
-    // B18R5: explicit byte offset + index, guarded
-    // do-while (obj 165 vs orig 161; orig ebx=i,
-    // edi=offset, cmp word [esi+8],bx / jbe entry,
-    // mov edx,[esi+0x33c] / mov cl,[edx+edi] / lea
-    // eax,[edx+edi] in the loop, movzx+inc ebx+add
-    // edi,0xcb8+cmp+jc at the bottom.  The m_33c[i]
-    // subscript recomputes i*0xcb8 around the &&).
+    // B18R6: explicit goto loop mirroring orig flow
+    // (obj 165 vs orig 161; orig push ebx / xor ebx /
+    // cmp word [esi+8],bx / push edi / jbe done /
+    // xor edi, loop head 16-aligned, bottom movzx
+    // edx,[esi+8] / inc ebx / add edi,0xcb8 / cmp
+    // ebx,edx / jc loop, second -1 tail after pops.
+    // The guarded do-while form duplicated the entry
+    // test; a pre-test goto with the bottom jc as the
+    // only back-edge matches the orig block layout).
     unsigned int i = 0;
     int offset = 0;
-    if (m_8) {
-        do {
-            CElem004538A0 *e =
-                (CElem004538A0 *)((char *)m_33c + offset);
-            if (e->m_0 && e->m_1.Equal(&id))
-                return i;
-            i++;
-            offset += 0xcb8;
-        } while (i < (unsigned int)m_8);
+    if (i >= (unsigned int)m_8)
+        goto done;
+loop:
+    {
+        CElem004538A0 *e =
+            (CElem004538A0 *)((char *)m_33c + offset);
+        if (e->m_0 && e->m_1.Equal(&id))
+            return i;
     }
+    i++;
+    offset += 0xcb8;
+    if (i < (unsigned int)m_8)
+        goto loop;
+done:
+    ;
     }
     return -1;
 }
@@ -469,7 +476,12 @@ struct CElem0045C3D0 {
     volatile int m_24;
     volatile int m_28;
     volatile int m_2c;
-    volatile int m_30;
+    // B18R6: pointer-to-array field type (obj 151 vs
+    // orig 153; orig lea ecx,[esi*8+0] 7 bytes for the
+    // m_30 store, the int-cast address form shrank to
+    // mov+shl, -2.  A volatile pointer-to-int[2] field
+    // makes the store a genuine address computation).
+    int (*volatile m_30)[2];
     char *m_34;
 };
 
@@ -517,10 +529,7 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // across the store; volatile parameter reads are
     // sequenced against the volatile field stores).
     int vv = v;
-    // B18R5: address-form size*8 (obj 151 vs orig 153;
-    // orig lea ecx,[esi*8] 7 bytes, plain size*8
-    // shrank to mov+shl, -2).
-    o->m_30 = (int)&((int (*)[2])0)[size];
+    o->m_30 = &((int (*)[2])0)[size];
     int uu = unused;
     o->m_28 = 0;
     o->m_2c = 0;
@@ -735,17 +744,30 @@ CUnk00463450::CUnk00463450()
     // fourth slot; a union gives the new-expression
     // a typed destination in the same slot Helper
     // and Method004633B0 see as int).
-    union {
-        int i;
-        CObj00463450 *p;
-    } val;
-    int key = 0;
-    val.i = 0;
-    Helper00462DE0(&val.i, &key);
-    val.p = new CObj00463450;
-    val.p->Method0044E700(g_obj004CE240);
-    key = 0;
-    Method004633B0(&key, &val.i);
+    // B18R6: pair struct, key first, union val member
+    // (same-size diff; orig frame 0xc key low / val
+    // high / this spill, zero stores trylevel/key/val,
+    // raw allocation stored into the val slot, ctor
+    // on eax, obj stored back into val after the
+    // Method argument push, key=0 stored after both
+    // Method004633B0 arg pushes.  The loose union +
+    // separate key local left the slot order and zero
+    // schedule to the allocator; the pair struct pins
+    // key/val adjacency in orig order).
+    struct {
+        int key;
+        union {
+            int i;
+            CObj00463450 *p;
+        } val;
+    } pair;
+    pair.key = 0;
+    pair.val.i = 0;
+    Helper00462DE0(&pair.val.i, &pair.key);
+    pair.val.p = new CObj00463450;
+    pair.val.p->Method0044E700(g_obj004CE240);
+    pair.key = 0;
+    Method004633B0(&pair.key, &pair.val.i);
 }
 
 // 0x004636c0 (ctor: member subobject ctor at +0)
@@ -883,14 +905,28 @@ void CUnk00465320::Wrap()
     // edi=1000, ebx=0, both heads 16-aligned.  Five
     // separate base pointers kept five cursors and
     // recomputed j*2000 in the inner address).
+    // B18R6: single cursor with negative offsets
+    // (obj 73 vs orig 92; orig esi=&m_b[i] cursor,
+    // stores [esi-0x1f40]=m_a[i] / [esi]=m_b[i] /
+    // [esi-0x7a5080]=m_c[i], edx=esi-0xf46280=
+    // &m_w[0][i] walking stride 0x1f40, [edx+0x7a3140]
+    // =m_v[j][i], ebp=2000, edi=1000, ebx=0, both
+    // heads 16-aligned.  Member-array indexing
+    // strength-reduced to a flat walk at 73; one
+    // cursor plus orig negative displacements keeps
+    // the two-level structure the allocator used).
+    int *p = &m_b[0];
     for (int i = 0; i < 2000; i++) {
-        m_a[i] = 0;
-        m_b[i] = 0;
-        m_c[i] = 0;
+        p[-2000] = 0;
+        p[0] = 0;
+        p[-0x1e9420] = 0;
+        int *q = p - 0x3d89a0;
         for (int j = 0; j < 1000; j++) {
-            m_w[j][i] = 0;
-            m_v[j][i] = 0;
+            q[0] = 0;
+            q[0x1e8c50] = 0;
+            q += 2000;
         }
+        p++;
     }
 }
 

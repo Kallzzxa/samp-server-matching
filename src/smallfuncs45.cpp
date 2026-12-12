@@ -163,8 +163,18 @@ static int Func00411CD0(const char *zMod,
     // differ) keeps a separate index addressing mode;
     // walking the parameter is the upstream shape
     // once zMod is a mutable pointer.
-    for (n = 0; n < 29 && *zMod; n++)
+    // B18R6: bound test at the loop bottom.  Orig
+    // tests *zMod first (mov cl,[eax] / test / jz out),
+    // inc esi (n) before the store, then cmp esi,29 /
+    // jl top -- the 29 bound is only checked after a
+    // character is copied, not in the loop head ahead
+    // of the NUL test (obj 1753 vs orig 1757).
+    n = 0;
+    while (*zMod) {
         z[n] = (char)g_UpperToLower45[(unsigned char)*zMod++];
+        if (++n >= 29)
+            break;
+    }
     z[n] = 0;
     switch (z[0]) {
     case 'l': {
@@ -576,12 +586,19 @@ __declspec(noinline) void Func004402E0(
             if (pTrigger ||
                 Helper0040F860_45(pParse, pTab, 0, 0)) {
                 Helper0040F310_45(pParse);
-                Helper00440280_45(pTab, pParse, baseCur,
-                                  regRowid);
+                // B18R6: rowid-replace arm argument
+                // transcription.  Orig generateRowDelete
+                // stack args are (baseCur, 0) -- push 0 /
+                // push baseCur, pTab=EAX, pParse=EBX --
+                // while generateRowIndexDelete below
+                // pushes regRowid (mov ecx,[regRowid]
+                // slot), not 0.  The two were swapped in
+                // transcription (obj 1684 vs orig 1636).
+                Helper00440280_45(pTab, pParse, baseCur, 0);
             } else if (pTab->m_14) {
                 Helper0040F310_45(pParse);
-                Helper0044AB70_45(pParse, pTab, baseCur, 0, 0,
-                                  pTrigger, 5);
+                Helper0044AB70_45(pParse, pTab, baseCur,
+                                  regRowid, 0, pTrigger, 5);
             }
             seenReplace = 1;
             break;

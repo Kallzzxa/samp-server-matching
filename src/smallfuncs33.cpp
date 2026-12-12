@@ -494,7 +494,14 @@ int Func0047B650(void *amx, int *params)
     // lea edx,[esp+c], mov [esp+c],cl: the byte load
     // is evaluated ahead of the Write arg pushes, as
     // an initializer evaluated at declaration may be.
-    CByte0047B650 y = { ((unsigned char *)par)[12] };
+    // B18R6: plain unsigned char y (aggregate-init
+    // struct R5 obj 222 vs orig 211; member-assign
+    // struct R4 same size, diff). Orig mov cl,[esi+c]
+    // / push 1/8 / lea edx,[esp+c] / mov [esp+c],cl /
+    // push edx: a byte local's initializer loads cl
+    // ahead of the pushes and stores only the byte,
+    // with no aggregate zero-fill of the pad bytes.
+    unsigned char y = ((unsigned char *)par)[12];
     bs.Write0047B650_0044DF40((char *)&y, 8, 1);
     g0047B650_004FC438->SendAll0047B650_00493960(g0047B650_004BE8E4, &bs,
                                                  0xffff, 3);
@@ -549,7 +556,12 @@ int Func0047B730(void *amx, int *params)
     // be evaluated there, not hoisted with a local.
     // Aggregate-init y as at 47b650 (mov cl,[esi+10]
     // before the push 1/8 arg pushes).
-    CByte0047B730 y = { ((unsigned char *)par)[16] };
+    // B18R6: plain unsigned char y, twin of 47b650
+    // (aggregate-init struct R5 obj 224 vs orig 213).
+    // Orig mov cl,[esi+10] / push 1/8 / lea edx,
+    // [esp+c] / mov [esp+c],cl / push edx: byte
+    // local initializer, no aggregate pad zero-fill.
+    unsigned char y = ((unsigned char *)par)[16];
     bs.Write0047B730_0044DF40((char *)&y, 8, 1);
     g0047B730_004FC438->Send0047B730_00493C10(
         g0047B730_004BE8E4, &bs, par[2], 3);
@@ -678,7 +690,14 @@ int Func0047D7A0(void *amx, int *params)
     // ushort lvalue loads par[2], never a kept id.
     unsigned short *par = (unsigned short *)params;
     if (pool && pool->Check(par[2])) {
-        register int flag = params[2];
+        // B18R6: plain int flag, no register keyword
+        // (par alias + Check + register flag R5 same
+        // size, diff). Orig push edi only inside the
+        // Check branch, edi=[esi+8], test edi / pop
+        // edi right after the write: a plain local
+        // may shrink-wrap edi to that region instead
+        // of pinning it for the whole function.
+        int flag = params[2];
         Write16U0047D7A0(&bs, par[2]);
         if (flag || pool->m_2de6c[par[2]]) {
             g_p0047D7A0_004FC438->SendC00493A40(
@@ -876,8 +895,14 @@ void CUnk00485DB0::Wrap(char *p)
         // the scheduler delays past the first Write,
         // rather than a separate assignment statement.
         unsigned short w = m_2d53;
-        CByte00485DB0 y;
-        y.m_0 = 0xce;
+        // B18R6: plain unsigned char y initialized
+        // in place (struct member-assign R5 same
+        // size, diff; w slot above y slot kept).
+        // Orig push 1/8 / lea ecx,[esp+10] / push ecx
+        // / lea ecx,bs / SEH state=0 / mov byte
+        // [esp+14],0xce: the byte initializer store
+        // may sink past the arg pushes as in orig.
+        unsigned char y = 0xce;
         bs.Write((char *)&y, 8, 1);
         bs.Write((char *)&w, 16, 1);
         bs.Write2(pp, 0x28);
@@ -1330,7 +1355,14 @@ int __fastcall Func0048966F(CUnk0048966F *self, CPool0048966F *pool)
     int highest = pool->m_highest;
     int i = 0;
     if (highest >= 0) {
-        do {
+        // B18R6: for(;;) with bottom break test
+        // (do-while R4/R5 and for R3 obj 95 vs orig
+        // 96). Orig edi=highest / xor esi / test edi
+        // / jl exit / mov edi,edi pad / head cmp si,
+        // 3e8, bottom inc esi / cmp esi,edi / jle
+        // head: the explicit break rotation may
+        // restore the loop-head alignment pad.
+        for (;;) {
             if ((unsigned short)i < 1000 &&
                 pool->m_pp[(unsigned short)i]) {
                 CElem0048966F *e = pool->m_pp2[(unsigned short)i];
@@ -1346,7 +1378,9 @@ int __fastcall Func0048966F(CUnk0048966F *self, CPool0048966F *pool)
                     return 1;
                 }
             }
-        } while (++i <= highest);
+            if (++i > highest)
+                break;
+        }
     }
     return 0;
 }
@@ -1400,7 +1434,14 @@ void CUnk0048A230::Wrap(int a1, int model)
         int idx = (unsigned char)(m + 0x18);
         register unsigned char *p =
             (unsigned char *)this + 0xb7 + g_table0048A230[idx];
-        if (*p && *p - 1 == idx) {
+        // B18R6: named byte c for the slot test
+        // (direct *p tests + m local R5 obj 260 vs
+        // orig 261; cast form R4 also 260). Orig mov
+        // cl,[esi] / test cl,cl / jz / movzx edx,cl /
+        // dec edx / cmp edx,eax: one byte load kept
+        // in CL across both tests, as a named local.
+        unsigned char c = *p;
+        if (c && c - 1 == idx) {
             // B18R4: union temp (separate w/w2 temps R3
             // and *(int*)&w pun R2 both same size, diff).
             // Orig both writes use the SAME slot (lea

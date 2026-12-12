@@ -108,7 +108,14 @@ double GetElapsedTime()
         return (double)delta.QuadPart / (double)perf_freq.QuadPart;
     }
 
-    double cur_sec = (double)timeGetTime() * 0.001;
+    // B18R6: register hint on cur_sec (by-value helper
+    // R5, comma store R4, by-ref helper R3, volatile
+    // round 8 all merged the tails, 264/272).  The hint
+    // keeps cur_sec on the x87 stack under the
+    // difference instead of spilling it to merge the
+    // static-init/steady tails, so fld st(1)/fsubrp/
+    // fxch/fstp prev_time duplicates as in orig.
+    register double cur_sec = (double)timeGetTime() * 0.001;
     // Round 8 volatile prev_time was worse (262 vs 272,
     // plain was 264): obj fst prev_time / fld prev_time /
     // fsubr / stack spill, tails still merged.  Orig

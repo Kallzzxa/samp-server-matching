@@ -346,7 +346,15 @@ int CUnk0045C8F0::Pop()
     // is a memory operation the allocator cannot fold into
     // the count register, so it should emit DEC [ECX+8]
     // with result in EAX and m_p in EDX.
-    if (!m_count)
+    // B18R6: count bound as a reference alias (pointer
+    // deref R5, comma R4, cast-this R3, subscript forms
+    // R2/R9 all dec eax + store, 33/32).  Decrementing
+    // through the reference is an addressed RMW the
+    // allocator cannot fold into the count/result
+    // register, so it should emit orig dec dword
+    // [ecx+8] after mov eax,[edx+eax*4-4].
+    unsigned int &count = m_count;
+    if (!count)
         return Fail004A12F1(0x154);
     // B18R4: decrement comma-sequenced in the return
     // expression (cast-this RMW R3 still dec eax + store,
@@ -360,8 +368,8 @@ int CUnk0045C8F0::Pop()
     // subscript ties count to the result register; a
     // deref of m_p+m_count-1 frees eax for the result
     // load so m_count-- emits orig dec dword [ecx+8].
-    int result = *(m_p + m_count - 1);
-    m_count--;
+    int result = *(m_p + count - 1);
+    count--;
     return result;
 }
 

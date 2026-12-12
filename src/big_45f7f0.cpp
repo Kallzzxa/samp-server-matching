@@ -547,7 +547,13 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             m_254[channel]++;
             {
                 CHeap0045F7F0 *heap = GetOrderingHeap(channel);
-                if (!heap || heap->m_0 == 0)
+                // Round 6 (obj 2611 vs orig 2613, -2):
+                // orig tests heap size with cmp dword
+                // [edi],0 / jbe (0x45ffb5), i.e. unsigned
+                // <= 0, not == 0 (test/jz, shorter).
+                // Fresh lever: <= form on the unsigned
+                // m_0, predicted +1..+2 toward orig.
+                if (!heap || heap->m_0 <= 0)
                     goto nextPacket;
                 for (;;) {
                     if (heap->m_4)

@@ -238,9 +238,14 @@ static void Func0048BFC0(CRange34 *rc, unsigned short *probs,
         // lea edi,[probs+edx*2]; the sequential chain
         // B18R2-R4 still mismatched at the same size,
         // single-expression was only tried pre-reorder).
+        // B18R6: index re-associated as
+        // ((mask & match) + mask) + (m >> 8) so the
+        // mask term is built first in ECX (mov ecx,ebx /
+        // and ecx,ebp / add ecx,ebx) and m>>8 joins it
+        // in EDX last; B18R5 association led with m>>8.
         bit &= 1;
-        Func0048BF20(rc, probs + ((m >> 8) + mask +
-                                  (mask & match)),
+        Func0048BF20(rc, probs + ((mask & match) + mask +
+                                  (m >> 8)),
                      bit);
         m <<= 1;
         mask &= ~(m ^ match);
@@ -286,11 +291,16 @@ static unsigned int Func0048C070(unsigned short *probs,
     // only tried pre-reorder without register price.
     symbol |= 0x100;
     do {
+        // B18R6: symbol shifted before the price add
+        // (orig ebx=prices[idx] / shl ecx,1 / add
+        // eax,ebx / cmp ecx,0x10000; B18R5 add-then-
+        // shift still mismatched at the same size).
         unsigned int bit = (symbol >> 7) & 1;
         unsigned int prob = probs[symbol >> 8];
-        price += prices[(prob >> 4) ^
-                        (unsigned int)((-(int)bit >> 4) & 0x7f)];
+        unsigned int idx = (prob >> 4) ^
+                           (unsigned int)((-(int)bit >> 4) & 0x7f);
         symbol <<= 1;
+        price += prices[idx];
     } while (symbol < 0x10000);
     return price;
 }
@@ -412,78 +422,50 @@ __declspec(noinline) static void Func0048C320(unsigned int *prices,
                   unsigned int posState, unsigned int num,
                   unsigned int *out)
 {
-    // B18R1: volatile probs (R9) reverted -- it shrank
-    // obj to 257 vs orig 261 (alignment pads).  Plain
-    // probs restored (R8 size 261, probs=EDI/p1=ECX
-    // swap); declaration order p1/a/b/c/i below is the
-    // new lever for orig probs=EDX / p1=EDI / a,b=ECX.
-    // Coordinator: mangling RAG -> PAG, i.e.
-    // ?Func0048C320@@YAXPAIPAGII0@Z.  Caller 48c430 is
-    // matched; stack-arg call shape unchanged.
-    // R7: interleaved loads with shared t (orig a stored
-    // first, then prices[(p1^0x7f0)>>4] in ecx,
-    // prices[(p0^0x7f0)>>4] in eax, prices[p1>>4] in ebp,
-    // ecx+=eax stored as b, ebp+=eax is c in ebp for the
-    // second loop; R6 kept b in ebp and c on the stack,
-    // 263 vs orig 261).
-    // B18R5: a/b/base2/base3 in one struct declared
-    // up front, a/base2 sharing a union slot (orig a
-    // stored in the reused probs stack slot, base2
-    // later stored in that same a slot and reloaded
-    // into EDI +0x104 each iteration, b on the stack,
-    // base3 hoisted in EDI before loop 3; B18R4
-    // two-field struct declared at loop 2 was
-    // promoted, obj 257 vs orig 261).
-    struct {
-        union {
-            unsigned int a;
-            unsigned short *base2;
-        };
-        unsigned int b;
-        unsigned short *base3;
-    } bases;
-    unsigned int p1;
-    unsigned int c;
-    unsigned int i;
+    // B18R6: plain b/a locals (b declared first, orig
+    // b in the upper local slot, a below it, frame 8),
+    // register c/i (orig ebp=c, ebx=i), and call-first
+    // addition order out[i] = Func(...) + a/c/b (orig
+    // eax=result / edx=a reload / eax+=edx; loop2
+    // eax+=ebp, loop3 eax+=[b]).  B18R5 struct/union
+    // bases shrank obj to 257 vs orig 261.
+    unsigned int b;
+    unsigned int a;
+    register unsigned int c;
+    register unsigned int i;
     unsigned int p0 = probs[0];
-    bases.a = prices[p0 >> 4];
-    p1 = probs[1];
-    // R8: explicit p1 copy for the c index (orig probs
-    // in edx, push edi after the p1 load, edi=p1 copy /
-    // ecx=p1^0x7f0, a/b in ecx; R7 kept probs in edi
-    // from the prologue and p1 in ecx, same size).
+    a = prices[p0 >> 4];
+    unsigned int p1 = probs[1];
     unsigned int p1c = p1;
-    bases.b = prices[(p1 ^ 0x7f0) >> 4];
+    b = prices[(p1 ^ 0x7f0) >> 4];
     unsigned int t = prices[(p0 ^ 0x7f0) >> 4];
     c = prices[p1c >> 4];
-    bases.b += t;
+    b += t;
     c += t;
     for (i = 0; i < 8; i++) {
         if (i >= num) {
             return;
         }
-        out[i] = bases.a + Func0048C1A0(
+        out[i] = Func0048C1A0(
             (unsigned short *)((char *)probs + 4 + (posState << 4)),
-            3, i, prices);
+            3, i, prices) + a;
     }
-    // B18R2: hoisted loop bases as in orig (second
-    // loop stores probs+(posState<<4) in the reused
-    // a slot, edi=base+0x104 per iteration; third
-    // loop edi=probs+0x204 hoisted before the loop).
-    {
-        bases.base2 =
+    if (i < 0x10) {
+        unsigned short *base2 =
             (unsigned short *)((char *)probs + (posState << 4));
-        bases.base3 = probs + 0x102;
         for (; i < 0x10; i++) {
             if (i >= num) {
                 return;
             }
-            out[i] = c + Func0048C1A0(bases.base2 + 0x82, 3,
-                                      i - 8, prices);
+            out[i] = Func0048C1A0(base2 + 0x82, 3,
+                                  i - 8, prices) + c;
         }
+    }
+    if (i < num) {
+        unsigned short *base3 = probs + 0x102;
         for (; i < num; i++) {
-            out[i] = bases.b + Func0048C1A0(bases.base3, 8, i - 0x10,
-                                      prices);
+            out[i] = Func0048C1A0(base3, 8, i - 0x10,
+                                  prices) + b;
         }
     }
 }
@@ -635,42 +617,45 @@ struct COpt34 {
 
 static void Func0048C6A0(unsigned int index, CEnc34 *enc, unsigned int *out)
 {
-    // B18R5: opt array-pointer local with the register
-    // cur/next/nextBack trio (orig [cur*0x30+enc+0x54c]
-    // loads, edi=cur*0x30+enc with [edi+0x53c] price,
-    // eax=next*0x30+enc with next-1 stores at
-    // +0x50c/+0x51c/+0x520, ebx=(cur*3+0x54)<<4 for the
-    // m_4 test; B18R4 all-indexed form was 208 vs orig
-    // 209, base-pointer was only tried without the
-    // register trio).
-    COpt34 *opt = (COpt34 *)EP(enc, 0x53c);
+    // B18R6: all accesses indexed off enc as
+    // EU(enc, idx * 0x30 + disp) (orig lea eax,
+    // [esi+esi*2] / shl eax,4 / mov edx,[eax+ecx+
+    // 0x54c], edi=cur*0x30+enc with [edi+0x53c]
+    // price, eax=next*0x30+enc with next-1 stores
+    // at +0x50c/+0x51c/+0x520, ebx=(cur*3+0x54)<<4
+    // for the m_4 test); register cur/nextBack,
+    // plain next (orig esi/ebp/edx).  B18R5 opt
+    // array-pointer form shrank obj to 176 vs
+    // orig 209; B18R4 all-indexed was 208.
     register unsigned int cur = index;
-    register unsigned int next = opt[cur].m_10;
-    register unsigned int nextBack = opt[cur].m_14;
+    unsigned int next = EU(enc, cur * 0x30 + 0x54c);
+    register unsigned int nextBack = EU(enc, cur * 0x30 + 0x550);
     EI(enc, 0x18) = (int)cur;
     do {
-        if (opt[cur].m_0 != 0) {
-            opt[next].m_10 = next - 1;
-            opt[next].m_14 = 0xffffffff;
-            opt[next].m_0 = 0;
-            if (opt[cur].m_4 != 0) {
-                opt[next - 1].m_0 = 0;
-                opt[next - 1].m_8 = opt[cur].m_8;
-                opt[next - 1].m_c = opt[cur].m_c;
+        if (EU(enc, cur * 0x30 + 0x53c) != 0) {
+            EU(enc, next * 0x30 + 0x54c) = next - 1;
+            EU(enc, next * 0x30 + 0x550) = 0xffffffff;
+            EU(enc, next * 0x30 + 0x53c) = 0;
+            if (EU(enc, cur * 0x30 + 0x540) != 0) {
+                EU(enc, next * 0x30 + 0x50c) = 0;
+                EU(enc, next * 0x30 + 0x51c) =
+                    EU(enc, cur * 0x30 + 0x544);
+                EU(enc, next * 0x30 + 0x520) =
+                    EU(enc, cur * 0x30 + 0x548);
             }
         }
         {
-            unsigned int nn = opt[next].m_10;
-            unsigned int nnBack = opt[next].m_14;
-            opt[next].m_10 = cur;
-            opt[next].m_14 = nextBack;
+            unsigned int nn = EU(enc, next * 0x30 + 0x54c);
+            unsigned int nnBack = EU(enc, next * 0x30 + 0x550);
+            EU(enc, next * 0x30 + 0x54c) = cur;
+            EU(enc, next * 0x30 + 0x550) = nextBack;
             cur = next;
             next = nn;
             nextBack = nnBack;
         }
     } while (cur != 0);
-    *out = opt[0].m_14;
-    EI(enc, 0x1c) = (int)opt[0].m_10;
+    *out = EU(enc, 0x550);
+    EI(enc, 0x1c) = (int)EU(enc, 0x54c);
 }
 
 // 0x0048dc50 (write end marker)
@@ -695,7 +680,12 @@ __declspec(noinline) void Func0048DC50(CEnc34 *enc, unsigned int posState)
     }
     Func0048C110(6, rc, EPROB(enc, 0x32768), 0x3f);
     Func0048BED0(0x1a, 0x3ffffff, rc);
-    Func0048C150(4, rc, EPROB(enc, 0x32a4c), 0xf);
+    // B18R6: enc parameter mutated to the probs base
+    // for the last call (orig add ebp,0x32a4c / push
+    // ebp, enc dead after BED0; B18R5 EPROB arg form
+    // still mismatched at the same size).
+    enc = (CEnc34 *)EP(enc, 0x32a4c);
+    Func0048C150(4, rc, (unsigned short *)enc, 0xf);
 }
 
 extern void __fastcall Helper0048DD00(CEnc34 *enc);
@@ -1031,6 +1021,17 @@ void Func0048F000(float w, float x, float y, float z,
     // square, cross fld st0 / fadd st2 / fadd st0,st0;
     // self-assign squares B18R2-R4 and (t)+(t) cross
     // B18R4 still mismatched at the same size).
+    // B18R6: pointer locals for every store, declared
+    // at the orig load points (m00/m11/m22 around the
+    // ww square, m10 after the m00 store, m01 after
+    // m11, m20 after m22, m02 after m10, m21/m12
+    // paired after yz+wx is computed); plain squares
+    // and 2*(...) cross terms kept from B18R5.
+    // Interleaved pointer locals were only tried with
+    // the const-ref square helper (B18R1).
+    float *p00 = m00;
+    float *p11 = m11;
+    float *p22 = m22;
     float ww = w * w;
     float xx = x * x;
     float yy = y * y;
@@ -1041,23 +1042,20 @@ void Func0048F000(float w, float x, float y, float z,
     float wy;
     float yz;
     float wx;
-    // B18R4: cross terms as doubled sum/difference
-    // expressions, no t local (orig xy/wz kept on the
-    // x87 stack across both stores: fld st0 / fadd st2 /
-    // fadd st0,st0 for m10, fxch / fsub st1 / fadd
-    // st0,st0 for m01, likewise xz/wy and yz/wx;
-    // B18R3 t+t form still mismatched, same size).
-    *m00 = xx - yy - zz + ww;
-    *m11 = yy - xx - zz + ww;
-    *m22 = zz - (yy + xx) + ww;
+    *p00 = xx - yy - zz + ww;
+    float *p10 = m10;
+    *p11 = yy - xx - zz + ww;
+    float *p01 = m01;
+    *p22 = zz - (yy + xx) + ww;
+    float *p20 = m20;
     xy = x * y;
     wz = w * z;
-    *m10 = 2.0f * (xy + wz);
+    *p10 = 2.0f * (xy + wz);
     float *p02 = m02;
-    *m01 = 2.0f * (xy - wz);
+    *p01 = 2.0f * (xy - wz);
     xz = x * z;
     wy = w * y;
-    *m20 = 2.0f * (xz - wy);
+    *p20 = 2.0f * (xz - wy);
     *p02 = 2.0f * (xz + wy);
     yz = y * z;
     wx = w * x;
@@ -1134,7 +1132,11 @@ void CUnk0048F600::Method()
         bs.Method0044DF40((char *)&x, 0x10, 1);
         {
             count = EI(*(void **)EP(g_004FC438, 8), 0x30d50);
-            for (; i <= count; i++) {
+            // B18R6: guard + do-while loop shape (orig
+            // test ebx,ebx / jl exit with i=0 known,
+            // body, inc esi / cmp esi,ebx / jle; the
+            // for form B18R1-R5 was 271 vs orig 268).
+            if (i <= count) do {
                 void *player1;
                 void *player;
                 if ((unsigned short)i >= 1000) {
@@ -1167,7 +1169,7 @@ void CUnk0048F600::Method()
                     continue;
                 }
                 g_004FC438->Send00493C10(g_sz004BF210, &bs, i, 2);
-            }
+            } while (++i <= count);
         }
         EB(this, 0x21) = 0;
         memset(EP(this, 0x22), 0, 0x23 * 4 + 2);

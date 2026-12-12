@@ -333,28 +333,42 @@ extern "C" int __crtCompareStringA(int locale, int flags,
             return 3;
         else if (Import004B2170CB(cp, &info) == 0)
             return 0;
+        // B18R6: do-while LeadByte walks.  Orig checks
+        // *p once before the loop, then the loop bottom
+        // is add p,ebx / cmp byte [p],0 / jne body --
+        // the terminator test is at the bottom, not a
+        // for-loop head test re-entered per pair (obj
+        // 892 vs orig 900, -8 across the two walks).
         if (len1 > 0) {
             if (info.m_0 < two)
                 return 3;
-            for (p = info.m_6; *p != 0; p += two) {
+            p = info.m_6;
+            if (*p == 0)
+                return 3;
+            do {
                 if (p[1] == 0)
                     return 3;
                 if ((unsigned char)src1[0] >= p[0] &&
                     (unsigned char)src1[0] <= p[1])
                     return two;
-            }
+                p += two;
+            } while (*p != 0);
             return 3;
         }
         if (len2 > 0) {
             if (info.m_0 < two)
                 return one;
-            for (p = info.m_6; *p != 0; p += two) {
+            p = info.m_6;
+            if (*p == 0)
+                return one;
+            do {
                 if (p[1] == 0)
                     return one;
                 if ((unsigned char)src2[0] >= p[0] &&
                     (unsigned char)src2[0] <= p[1])
                     return two;
-            }
+                p += two;
+            } while (*p != 0);
             return one;
         }
     }
@@ -471,7 +485,17 @@ extern "C" int _output(CFileCB *stream, const char *format,
     charsout = 0;
     mallocbuf = 0;
     state = 0;
-    while ((ch = *format++) != 0 && charsout >= 0) {
+    // B18R6: charsout test inside the loop.  Orig reads
+    // the first ch before the loop, then at the loop top
+    // increments format, stores it to its home slot and
+    // cmp charsout,0 / jl exit -- the error test is
+    // after consuming ch, not a second while condition
+    // tested before the next read (obj = orig 2010 code,
+    // bytes differ).  The tail reloads format/ch and
+    // re-enters with state reloaded from its slot.
+    while ((ch = *format++) != 0) {
+        if (charsout < 0)
+            break;
         int cls;
         if (ch >= ' ' && ch <= 'x')
             cls = g_004C07C0CB[ch] & 0xf;
@@ -1048,7 +1072,12 @@ loop_top:
         else
             charflag = -1;
     }
-    comchr = *format | 0x20;
+    // B18R6: unsigned comchr.  Orig movzx edi,byte
+    // [esi] / or edi,0x20 / mov comchr,edi; the signed
+    // char promotion in *format | 0x20 invites movsx
+    // (obj 3425 vs orig 3452).  The conversion letter
+    // is an unsigned byte in the real source shape.
+    comchr = (unsigned char)*format | 0x20;
     if (comchr == 'n') {
     } else if (comchr == 'c' || comchr == '{') {
         charsread++;

@@ -1200,7 +1200,16 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             pri--;
             break;
         case OP_DEC_ALT:
-            (*(cell *)&alt)--; /* round 5: see ALIGN_ALT */
+            /* Batch 18 round 6 (obj 5168 vs orig 5176, -8):
+             * round-5 alias on all four RMW cases saved 32
+             * (5200 -> 5168), overshooting by 8 -- exactly
+             * one case's share.  Keep the alias on ALIGN_ALT /
+             * SIGN_ALT / INC_ALT and revert DEC_ALT alone to
+             * the volatile load/dec/store form: expected
+             * +5..+9, landing ~5173-5177.  If it lands exact
+             * but ndiff grows at DEC_ALT, the -8 lives
+             * elsewhere and all four aliases return. */
+            alt--;
             break;
         case OP_DEC:
             (*(cell *)(data + *cip++))--;

@@ -120,6 +120,15 @@ void con_kick()
         // ebx (orig lea ebx,[eax+ebx+0x26d24] pre-call).
         char *szPlayerName = (char *)pPlayerPool + 0x26d24 +
                              (int)wPlayerId * 25;
+        // B18R6: __assume use of the name before the
+        // logprintf call (byte arithmetic R5, reference
+        // R4, helper R3, direct R2, register R1 all inert
+        // 145/147, lea sank past inet_ntoa).  __assume is
+        // a sequenced use with no codegen: the name value
+        // must be materialized (mov eax,esi / imul
+        // eax,eax,25 / lea ebx,[eax+ebx+0x26d24]) before
+        // push ecx / call inet_ntoa, as in orig.
+        __assume(szPlayerName);
         logprintf("%s <#%d - %s> has been kicked.",
                   szPlayerName,
                   (int)wPlayerId, inet_ntoa(in));
@@ -298,6 +307,11 @@ void con_players()
                 char *szPlayerName =
                     (char *)pPlayerPool + 0x26d24 +
                     (unsigned short)i * 25;
+                // B18R6: __assume use before logprintf
+                // (see con_kick); orig imul esi,esi,25 /
+                // lea esi,[esi+ebp+0x26d24] before
+                // inet_ntoa/GetLastPing.
+                __assume(szPlayerName);
                 logprintf("%d\t%s\t%d\t%s", i,
                           szPlayerName,
                           ((CRakPing *)pRak)->GetLastPing(

@@ -103,9 +103,11 @@ int Func0040D250(CUnk0040D250 *p)
 void Func0040FCE0(void *a, void *p)
 {
     if (p) {
-        register void *aa = a;
-        Helper0040FC60(aa, p);
-        Helper00408130(aa, p);
+        // B18R6: params used directly, no aa alias (orig
+        // mov esi,p / test esi / push edi / mov edi,a /
+        // mov eax,edi: a loaded only after the p test).
+        Helper0040FC60(a, p);
+        Helper00408130(a, p);
     }
 }
 
@@ -120,8 +122,14 @@ void Func0040FCE0(void *a, void *p)
 // mov ecx,[esp+0x1c] reload for the pad) + decl order
 // p/ss/n (orig mov edx,[ebx] p, mov edi,s, xor eax,eax n
 // before the null test, same size).
+// B18R6: prec as a real fifth parameter (orig scan limit
+// mov ecx,[esp+0x1c] = entry+0x14 prec, pad width reload
+// entry+0x10; the (&width)[1] hack address-takes width,
+// pinning/scheduling it differently). Mangling
+// ?Func0046D320@@YAXPAPADPAHRBDH@Z ->
+// ?Func0046D320@@YAXPAPADPAHRBDHH@Z (coordinator row).
 void Func0046D320(register char **out, int *rem,
-                  const char *volatile s, int width)
+                  const char *volatile s, int width, int prec)
 {
     register char *p = *out;
     register const char *ss = s;
@@ -138,7 +146,6 @@ void Func0046D320(register char **out, int *rem,
     // after volatile width. Scan as while-&& rotation
     // (orig test ecx,ecx/jl strlen, test ecx,ecx/jle
     // done, loop cmp byte [eax+edi],0/inc/cmp/jl).
-    int prec = (&width)[1];
     if (prec >= 0) {
         while (n < prec && ss[n]) {
             n++;

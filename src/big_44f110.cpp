@@ -336,8 +336,17 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // permuter wall at same-size/ndiff~74; if it grows,
         // the local materialized a store/load pair -- revert
         // to the inline form.
-        double packetloss = s->reliableMessageTotalBitsResent *
-                            100.0f / s->actualBitsSent;
+        /* Batch 18 round 6 (obj 2364 vs orig 2341, +23):
+         * round-5 instKbits inline was inert, so the
+         * packetloss local (round 2) is the materialized
+         * +23.  Swap which FP value is hoisted: packetloss
+         * goes back inline into the call (exact-size form)
+         * and instKbits is hoisted instead -- a combination
+         * never measured (round 3 hoisted instKbits only
+         * alongside packetloss).  Expected back to ~2341
+         * with the +0x373 cluster's forest perturbed by
+         * the instKbits local alone; if size stays 2364,
+         * any FP local materializes and both inline. */
         float elapsedTime =
             (Helper0044E910() - s->connectionStartTime) * 0.001f;
         double inverseElapsedTime = 1.0 / elapsedTime;
@@ -380,6 +389,8 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
          * ~2341-2354; if size stays 2364, packetloss is the
          * materialized one and it inlines next, restoring
          * the exact-size ndiff-74 form. */
+        double instKbitsPerSecond =
+            s->bitsPerSecondOverLastSecond * 0.001;
         double kbitsPerSecondReceived =
             (double)s->actualBitsReceived * inverseElapsedTime *
             0.001;
@@ -457,7 +468,8 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->messagesReceivedValid,
             s->messagesReceivedInvalid,
             s->duplicateMessagesReceived,
-            packetloss,
+            s->reliableMessageTotalBitsResent * 100.0f /
+                s->actualBitsSent,
             s->packetsSent,
             s->acksSent,
             s->acksInSendBuffer,
@@ -480,7 +492,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->orderedMessagesInOrder,
             s->splitMessagesWaitingForReassembly,
             s->messagesInInternalOutputQueue,
-            s->bitsPerSecondOverLastSecond * 0.001,
+            instKbitsPerSecond,
             (double)elapsedTime,
             kbitsPerSecondSent,
             kbitsPerSecondReceived);

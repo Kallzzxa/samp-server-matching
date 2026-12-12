@@ -723,36 +723,52 @@ char *Func00468C80(char *s, char *sub)
     // across the visible helper calls; B18R4 unsigned
     // char locals/casts everywhere was 189 vs orig 152,
     // movzx extension at every load/compare).
-    char c = *s;
+    // B18R6: explicit goto block shape mirroring orig
+    // control flow, q=sub assigned BEFORE the found
+    // recheck calls, register byte locals (orig c in
+    // CL preserved across the first call, first in DL
+    // across the scan, ecx=sub loaded before the
+    // recheck pair and preserved as q, edi=s-sub,
+    // d in DL / result in BL, scan-match and
+    // scan-exhausted merging at the *s test, advance
+    // tail jumping back to the first computation;
+    // B18R5 structured loops were 189 vs orig 152 --
+    // c/first/d homed and ecx/edx not preserved).
+    register char c = *s;
+    register char first;
+    register char d;
+    register char r;
+    char *q;
     if (!c)
         return 0;
-    for (;;) {
-        char first = Helper00468C60_19((unsigned char)*sub);
-        while (Helper00468C60_19(c) != first) {
-            c = *++s;
-            if (!c)
-                break;
-        }
-        if (!*s)
-            return 0;
-        if (Helper00468C60_19((unsigned char)*s) ==
-            Helper00468C60_19((unsigned char)*sub)) {
-            char *q = sub;
-            for (;;) {
-                char d = q[1];
-                q++;
-                if (!d)
-                    return s;
-                if (Helper00468C60_19(
-                        (unsigned char)q[s - sub]) !=
-                    Helper00468C60_19(d))
-                    break;
-            }
-        }
-        c = *++s;
-        if (!c)
-            return 0;
-    }
+outer00468C80:
+    first = Helper00468C60_19((unsigned char)*sub);
+scan00468C80:
+    if (Helper00468C60_19(c) == first)
+        goto check00468C80;
+    c = *++s;
+    if (c)
+        goto scan00468C80;
+check00468C80:
+    if (!*s)
+        return 0;
+    q = sub;
+    d = Helper00468C60_19((unsigned char)*s);
+    if (d != Helper00468C60_19((unsigned char)*sub))
+        goto advance00468C80;
+inner00468C80:
+    d = q[1];
+    q++;
+    if (!d)
+        return s;
+    r = Helper00468C60_19((unsigned char)q[s - sub]);
+    if (r == Helper00468C60_19(d))
+        goto inner00468C80;
+advance00468C80:
+    c = *++s;
+    if (c)
+        goto outer00468C80;
+    return 0;
 }
 
 // 0x0046d4e0 (printf decimal int field)
@@ -1025,7 +1041,16 @@ struct CObj004910C0 {
 // result local q (R4 volatile p alone; the homed q is
 // orig's [ebp-0x18] result temp, forcing the second temp
 // store and the shared tail).
-#pragma optimize("y", off)
+// B18R6: optimize("g",off) added to y-off + plain
+// named p below (orig ebp EH frame, ebx/esi/edi all
+// pushed with only esi used, esp save [ebp-0x10],
+// alloc temp [ebp-0x14], state 0, result temp
+// [ebp-0x18], state byte 1 before the null test,
+// shared tail; B18R5 volatile p was 102 vs orig 114,
+// B18R3 plain named p with y-off only 110 -- exactly
+// the ebx/edi push/pop pair short. Global-opt off
+// is the EH prologue shape lever).
+#pragma optimize("gy", off)
 CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
     // B18R1: direct return of the new-expression (R9
@@ -1066,10 +1091,10 @@ CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
     // handler inline, B18R3 plain named p 110 -- the
     // homed volatile p is the [ebp-0x18] result temp
     // and should pull in the ebx/edi EH pushes).
-    CObj004910C0 *volatile p = new CObj004910C0(a, b, c, d, e);
+    CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
     return p;
 }
-#pragma optimize("y", on)
+#pragma optimize("gy", on)
 
 // 0x0049ae60 (string erase iterator range)
 // Batch 17 r9: orig is basic_string::erase(iterator,
@@ -1094,9 +1119,16 @@ struct CUnk0049AE60 {
     char _pad[0x14 - 8];
     int m_14;
     unsigned int m_18;
-    char *MyPtr()
+    // B18R6: begin() returning an iterator by value
+    // (STL erase shape: off from first-begin(), return
+    // iterator(begin()+off) -- two full MyPtr
+    // expansions, cmp/lea ebx,[edi+4]/jc/mov eax,[ebx]
+    // or mov eax,ebx each, duplicated ret tails;
+    // B18R5 manual buf/off register expansion was
+    // 85 vs orig 95, expansions CSE-merged).
+    CIter0049AE60 begin()
     {
-        return m_18 < 16 ? (char *)&m_4 : m_4;
+        return CIter0049AE60(m_18 < 16 ? (char *)&m_4 : m_4);
     }
     void Method00469A00(int off, int count);
     CIter0049AE60 Wrap(CIter0049AE60 first, CIter0049AE60 last);
@@ -1117,32 +1149,9 @@ CIter0049AE60 CUnk0049AE60::Wrap(CIter0049AE60 first,
     // first load, esi=off preserved across the call;
     // B18R3 plain buf + ternary off was 85 vs orig 95,
     // expansions CSE-merged).
-    register char *buf = (char *)&m_4;
-    // B18R5: no ptr local -- MyPtr ternary inline in the
-    // off expression, register buf/off kept (orig cmp
-    // [edi+0x18],0x10 / lea ebx,[edi+4] / jc small /
-    // mov eax,[ebx] / jmp / mov eax,ebx, then ecx=first
-    // test, esi=off; B18R4 named ptr local was 87 vs
-    // orig 95, the two expansions CSE-merged through
-    // ptr -- inline, the first expansion must
-    // materialise in eax before the first load).
-    register int off =
-        first.m_0 == 0 ? 0 : first.m_0 - (m_18 < 16 ? buf : m_4);
+    int off = first.m_0 == 0 ? 0 : first.m_0 - begin().m_0;
     Method00469A00(off, last.m_0 == 0 ? 0 : last.m_0 - first.m_0);
-    // B18R1: explicit if/else returns so each MyPtr
-    // branch carries its own lea/store/pop/ret tail
-    // (orig duplicated tails, jc to the small-string
-    // tail; merged MyPtr()+off return gave obj=89 vs
-    // orig 95).
-    // B18R2: condition inverted to orig block layout --
-    // cmp [edi+0x18],0x10 / jc small-string tail, large
-    // tail fallthrough first (mov eax,[ebx] / lea ecx,
-    // [eax+esi] / ... / ret 0xc), small tail after it.
-    // R1 if(<16) puts the small tail first / jumps over
-    // the large one, the mirror layout.
-    if (m_18 >= 16)
-        return CIter0049AE60(m_4 + off);
-    return CIter0049AE60(buf + off);
+    return CIter0049AE60(begin().m_0 + off);
 }
 
 // 0x00482ec0 (remove list entries by id)
@@ -1295,23 +1304,18 @@ extern char g_sz004BB9B4[];
 // inline after it, no scope-exit state store), and the
 // second cleanup funclet (4b1d25, base subobject) only
 // exists in the derived form.
+// B18R6: mem-init scalar members + empty body,
+// combined with the outlined virtual dtor above
+// (orig temp string freed inline after the base
+// call, then m_2c/m_28 stores, vptr store last, NO
+// EH state -1 store; B18R5 body assignments with
+// bb/aa locals and B18R1 plain body were both 153
+// vs orig 144 -- the 8-byte state -1 store plus a
+// byte. An empty body after mem-inits is the shape
+// where the state reset is dead).
 CUnk0049B060::CUnk0049B060(int a, int b)
-    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe))
+    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)), m_28(a), m_2c(b)
 {
-    // B18R1: scalar members assigned in the body in
-    // orig store order (m_2c=b, then m_28=a, vptr
-    // store last; no EH state -1 store after the temp
-    // string free). Mem-init form gave obj=153 vs
-    // orig 144 (+9, the state -1 store class).
-    // B18R2: both params pre-loaded into locals (bb
-    // first) before either store -- orig loads eax=b,
-    // edx=a, ecx=SEH-prev, then stores m_2c/m_28/vptr
-    // back to back. Plain body assignments let the
-    // scheduler interleave load/store pairs.
-    int bb = b;
-    int aa = a;
-    m_2c = bb;
-    m_28 = aa;
 }
 
 __declspec(noinline) CUnk0049B060::~CUnk0049B060()

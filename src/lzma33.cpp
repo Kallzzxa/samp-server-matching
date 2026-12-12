@@ -87,8 +87,13 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 *p)
     if (avail > p->m_20) {
         avail = p->m_20;
     }
+    // B18R6: pos mutated in place before the stores
+    // (orig pop edi / add ebx,ecx / mov [m_10],esi /
+    // pop esi / mov [m_8],ebx; B18R5 p->m_8 = pos +
+    // limit still mismatched at the same size).
+    pos += limit;
     p->m_10 = avail;
-    p->m_8 = pos + limit;
+    p->m_8 = pos;
     return p;
 }
 
@@ -153,14 +158,18 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     // delta + pb[len2] compare was 228 vs orig 227,
     // volatile diff B18R3 gave 206).
     unsigned int len2;
-    unsigned int delta = pos - matchPos;
+    // B18R6: upstream while (cutValue-- != 0) loop
+    // with the son store before delta is computed
+    // (orig initial test cutValue / jz exit, dec at
+    // the loop head, test of the decremented value
+    // at the tail; son store before ecx=pos-matchPos.
+    // B18R5 for(;;) with head cut test was 224 vs
+    // orig 227).
     son[cyclicBufferPos] = matchPos;
-    for (;;) {
-        if (cutValue-- == 0) {
-            return distances;
-        }
+    unsigned int delta = pos - matchPos;
+    while (cutValue-- != 0) {
         if (delta >= cyclicBufferSize) {
-            return distances;
+            break;
         }
         {
             unsigned int *pair =
@@ -182,13 +191,14 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
                     *distances++ = delta - 1;
                     len = len2;
                     if (len2 == lenLimit) {
-                        return distances;
+                        break;
                     }
                 }
             }
         }
         delta = pos - matchPos;
     }
+    return distances;
 }
 
 
@@ -283,7 +293,11 @@ extern void Helper0048B7A0_0048B030(
 __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 *p, unsigned int count)
 {
     do {
-        unsigned int avail = p->m_10;
+        // B18R6: register avail/oldPos for the
+        // callee-saved seats (orig ebp=avail pushed
+        // last to the helper, ebx=oldPos; B18R5 plain
+        // locals shrank obj to 156 vs orig 163).
+        register unsigned int avail = p->m_10;
         if (avail < 3) {
             Func0048B160((CUnk0048B160 *)p);
         } else {
@@ -305,11 +319,11 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 *p, unsigned int count)
                 unsigned int *hash = p->m_24;
                 unsigned int mask = p->m_2c;
                 hashValue &= mask;
-                unsigned int oldPos = hash[hashValue + 0x400];
+                register unsigned int oldPos = hash[hashValue + 0x400];
                 unsigned int pos = p->m_4;
                 hash[hashValue + 0x400] = pos;
                 hash[hash2Value & 0x3ff] = pos;
-                Helper0048B7A0_0048B030(avail, oldPos, pos, p->m_0,
+                Helper0048B7A0_0048B030(avail, oldPos, p->m_4, p->m_0,
                                         p->m_28, p->m_14, p->m_18, p->m_30);
             }
             {
@@ -401,14 +415,18 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 *p, unsigned int count)
             // mismatched, obj 208 vs orig 213).
             unsigned int hash2Value =
                 p->m_60[p->m_0[0]] ^ p->m_0[1];
-            unsigned int mask = p->m_2c;
+            // B18R6: register mask/oldPos for the
+            // callee-saved seats (orig ebx=mask, later
+            // ebx=pos, ebp=oldPos; B18R5 plain locals
+            // shrank obj to 201 vs orig 213).
+            register unsigned int mask = p->m_2c;
             unsigned int hash3Value =
                 hash2Value ^ ((unsigned int)p->m_0[2] << 8);
             unsigned int hashValue =
                 hash3Value ^ (p->m_60[p->m_0[3]] << 5);
             hashValue &= mask;
             unsigned int *hash = p->m_24;
-            unsigned int oldPos = hash[hashValue + 0x10400];
+            register unsigned int oldPos = hash[hashValue + 0x10400];
             unsigned int pos = p->m_4;
             hash[hashValue + 0x10400] = pos;
             hash[(hash3Value & 0xffff) + 0x400] = pos;
@@ -486,8 +504,12 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 *p, unsigned int count)
             // R8: mask/pos locals before the hash calc (orig
             // ebp=mask then oldPos, ebx=pos; R7 no ebp push,
             // mask as mem operand, lea slot address).
-            unsigned int mask = p->m_2c;
-            unsigned int pos;
+            // B18R6: register mask/pos for the
+            // callee-saved seats (orig ebp=mask,
+            // ebx=pos; B18R5 plain locals shrank obj
+            // to 159 vs orig 171).
+            register unsigned int mask = p->m_2c;
+            register unsigned int pos;
             // B18R2: hash2/hash3 as unmasked copies,
             // masked at the stores (orig and edx,0xffff
             // / and edi,0x3ff after the main store).

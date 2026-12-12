@@ -544,6 +544,21 @@ void CUnk00465F00::Wrap(int id)
 struct CElem00465EA0 {
     char _pad[0x155];
     unsigned char m_flag[1];
+    // R6: bound+flag+Helper inside one member so the
+    // element stays in ECX (this) for the flag load and
+    // the call (orig ecx=e, cmp si,0x3e8, eax=movzx id,
+    // dl=[eax+ecx+0x155], call no mov; caller-side flag
+    // check landed e in EAX + mov ecx,eax, obj 95/93).
+    void CallIfFlag(int id)
+    {
+        if ((unsigned short)id >= 1000) {
+            return;
+        }
+        if (!m_flag[(unsigned short)id]) {
+            return;
+        }
+        Helper(id);
+    }
     bool GetFlag(int id)
     {
         // R9: int id param + plain subscript (orig e in
@@ -630,15 +645,7 @@ void CUnk00465EA0::Wrap(int id)
                 if (!e) {
                     continue;
                 }
-                if ((unsigned short)id >= 1000) {
-                    continue;
-                }
-                if (!*(unsigned char *)((char *)e +
-                                        (unsigned short)id +
-                                        0x155)) {
-                    continue;
-                }
-                e->Helper(id);
+                e->CallIfFlag(id);
             }
         } while (++i <= highest);
     }
@@ -861,13 +868,18 @@ int CUnk00483690::Wrap(void *src)
     if (!p1) {
         return 0;
     }
-    void *p2 = ((CPool2_00483690 *)pool)->Get2(id);
+    // R6: id reloaded from src for the second Get (orig
+    // cmp ax,0x7d0 repeated, movzx eax,ax, p2 in EDI,
+    // p1 in EBX push/pop dead after its test; same id
+    // local CSE'd the recheck, obj 98/109).
+    void *p2 = ((CPool2_00483690 *)pool)->Get2(
+        *(unsigned short *)src);
     if (!p2) {
         return 0;
     }
     memcpy(m_buf, src, 0x43);
     m_2f91 = 1;
-    return p1 && p2 ? 1 : 0;
+    return 1;
 }
 
 // 0x00463f80
@@ -951,14 +963,16 @@ void __stdcall Func00463F80(int id)
                 pool->m_pp[(unsigned short)i] &&
                 (unsigned short)id < 1024) {
                 e = (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
-                if (e && e->m_flag[(unsigned short)id]) {
-                    // R5: call through a copy e2 so e stays
-                    // in EAX for the flag load and e2 is
-                    // the mov ecx,eax (orig exactly that;
-                    // direct e->Helper landed e in ECX,
-                    // obj 95 vs orig 97).
-                    CElem00463F80 *e2 = e;
-                    e2->Helper(id);
+                // R6: flag via char* subscript, matched
+                // 0x00463ff0 form (orig e in EAX, cmp
+                // bx,0x400, ecx=movzx id, dl=[ecx+eax+
+                // 0x14dd], push ebx, mov ecx,eax; e2 copy
+                // folded, obj 95/97).
+                if (e &&
+                    *(unsigned char *)((char *)e +
+                                       (unsigned short)id +
+                                       0x14dd)) {
+                    e->Helper(id);
                 }
             }
         } while (++i != 1000);
@@ -1495,10 +1509,16 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
     // push ebp / ebp=m_pp[a2] / test / pop ebp / pop ebx;
     // manual bound+load was obj 130 vs orig 133).
     if (Get(a1) && pool) {
+        // R6: widened a1 local live across the pe check
+        // (orig eax=movzx si retained for lea edi,
+        // [eax+0x7d], pe check push ebx/movzx ebx,dx/
+        // push ebp/ebp=pe/pop ebp/pop ebx; pe-live-to-
+        // return created no callee-saved home, 130/133).
+        unsigned int idx = a1;
         void *pe = ((CPool004640F0 *)pool)->Get(a2);
         if (pe) {
         CElem004640F0 *e =
-            (CElem004640F0 *)((char *)this + a1 * 0x21);
+            (CElem004640F0 *)((char *)this + idx * 0x21);
         e->Set(a2, a3, a4, a5);
         Helper00463FF0(a1);
         // R5: pe live to the return test (orig push ebx /
@@ -2013,7 +2033,10 @@ int Func00471C40(void *amx, int *params)
     // &params written by Helper00403100; playerid scalar
     // was same size 130, byte mismatch; direct+combined
     // && was 129, p copy+nested was 132).
-    char *str;
+    // R6: register str + free-function tail below (orig
+    // ebx=params, esi=str, eax=[ebx+4], ecx=g, push
+    // esi/eax/ecx, call; member-call tail obj 127/130).
+    register char *str;
     int len;
     Helper00403100(amx, params[2], (int *)&params);
     Helper004031D0((int)params, &len);
@@ -2028,11 +2051,7 @@ int Func00471C40(void *amx, int *params)
     } else {
         str = g_buf00471C40;
     }
-    // R5: tail as member call on the net game object
-    // (orig ebx=params retained, eax=[ebx+4], ecx=g,
-    // push esi/eax/ecx; free-function form same size
-    // 130 but params/str registers rotated).
-    ((CNet00471C40 *)g_pNetGame)->Helper(params[1], str);
+    Helper00495CC0(g_pNetGame, params[1], str);
     return 1;
 }
 
@@ -2066,9 +2085,14 @@ int Func004774C0(void *amx, int *params)
     // (orig ebx=params, [ebx+0xc] pushed before the
     // console Helper call, [ebx+8] after; a/b scalars
     // were obj 143 vs orig 135, direct+combined 137).
+    // R6: p copy retained in EBX + nested tail below
+    // (orig [ebx+0xc] pushed before the console call,
+    // [ebx+8] after, add esp,0x10; split-result form
+    // same size but params3 pushed after the call).
+    int *p = params;
     char *str;
     int len;
-    Helper00403100(amx, params[1], (int *)&params);
+    Helper00403100(amx, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
         int n = len + 1;
@@ -2081,10 +2105,8 @@ int Func004774C0(void *amx, int *params)
     } else {
         str = 0;
     }
-    // R5: console result split into its own statement
-    // (orig ebx=params, [ebx+0xc] pushed before the
-    // console Helper call, [ebx+8] after; nested call
-    // expression obj 138 vs orig 135).
-    char *r = ((CConsole004774C0 *)g_pConsole)->Helper(str);
-    return Helper0046FCB0(amx, params[2], r, params[3]);
+    return Helper0046FCB0(
+        amx, p[2],
+        ((CConsole004774C0 *)g_pConsole)->Helper(str),
+        p[3]);
 }

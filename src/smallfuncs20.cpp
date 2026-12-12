@@ -162,18 +162,19 @@ struct CUnk0040D680 {
     void *m_c;
 };
 
-static int Func0040D680(short dummy, CUnk0040D680 *self, int addr)
+static int Func0040D680(short dummy, CUnk0040D680 *self,
+                        short dummy2, int addr)
 {
-    // B18R5: static dummy shape instead of a variadic
-    // thiscall method (B18R4 method + &val dummy: obj 21
-    // vs orig 15). The short dummy occupies eax, self
-    // lands in ecx, addr is the first stack argument and
-    // the return is a plain ret -- exactly orig mov
-    // eax,[ecx+0xc] / push eax / mov eax,[esp+8] / call /
-    // pop ecx. The method shape kept materialising a
-    // this-save/cleanup pair the original never had.
-    // Mangling: ?Method0040D680@CUnk0040D680@@QAAHHZZ ->
-    // ?Func0040D680@@YAHFPAUCUnk0040D680@@H@Z.
+    // B18R6: second short dummy added (B18R5 one dummy:
+    // obj 17 vs orig 15). The static convention seats
+    // three register arguments (eax/ecx/edx), so with
+    // only dummy+self the addr argument landed in edx
+    // and needed a register move pair; dummy2 occupies
+    // edx and addr becomes the first stack argument,
+    // giving orig mov eax,[ecx+0xc] / push eax / mov
+    // eax,[esp+8] / call / pop ecx.
+    // Mangling: ?Func0040D680@@YAHFPAUCUnk0040D680@@H@Z
+    // -> ?Func0040D680@@YAHFPAUCUnk0040D680@@FH@Z.
     return Helper0040D620(self, addr, (int)self->m_c);
 }
 
@@ -300,8 +301,15 @@ int __fastcall Func0040B480(void *a, CUnk0040B480 *b)
     // B18R4: call site unchanged (same size, bytes
     // differ); lever is the dummy body (volatile pPage)
     // seating sub in ebx instead of esi.
-    void *local[1] = {a};
+    // B18R6: sub declared before the local, mirroring
+    // 0x0040b8c0's B18R5 shape which reached same size
+    // (B18R5 here: obj 35 vs orig 31). Local-first lets
+    // the compiler cache a in a second callee-saved
+    // register for the seed+pgno double use (+4);
+    // loading sub first seats mov ebx,[edx+0xa4] ahead
+    // of the push ecx slot seed, as in orig.
     register void *sub = b->m_a4;
+    void *local[1] = {a};
     Helper0040A180B(sub, a, 0, local);
     return (int)local[0];
 }
@@ -525,9 +533,15 @@ void Func00408010(void *volatile a)
     // cdq / mov ebx,eax / push g_004ED530 / mov ebp,edx)
     // with ebx/ebp as the lo/hi pair. fn keeps the
     // 4-int-arg type and first declaration from B18R2.
+    // B18R6: saved declared before v (B18R5 volatile a:
+    // same size, bytes differ). Orig seats fn=esi /
+    // saved=edi with the ebx/ebp lo/hi pair between
+    // them; declaring saved ahead of the __int64 pair
+    // gives the allocator fn, saved, then the pair in
+    // that order instead of fn, pair, saved.
     int (__cdecl *fn)(void *, int, int, void *) = g_004ED540;
-    __int64 v;
     void *saved;
+    __int64 v;
     if (!fn)
         return;
     v = Helper00407390(0);
@@ -580,13 +594,20 @@ static int Func00404A00(short dummy, COut00404A00 *volatile out,
     // ecx last, with no second variable to keep alive.
     // Mangling: ...FPAUCOut00404A00@@... ->
     // ...FQAUCOut00404A00@@...
+    // B18R6: pamx indirection dropped, amx passed
+    // directly (B18R5 volatile out: same size, bytes
+    // differ). pamx dates from the pre-dummy2 shape
+    // where amx could arrive in edx; now dummy2 holds
+    // edx and amx is a stack parameter, so the plain
+    // load seats orig mov edx,[esp+8] right after the
+    // push ecx volatile home, before the callee-saved
+    // pushes.
     void *str;
     int result = 0;
     CUnk00404A00 *bOld = b;
     register void *cell;
     void *node;
-    void **pamx = &amx;
-    Helper00403100(*pamx, (int)bOld->m_8, (int *)&b);
+    Helper00403100(amx, (int)bOld->m_8, (int *)&b);
     cell = b;
     str = Helper004047D0();
     node = Helper00404530((void *)&g_004ED050, bOld->m_4,
@@ -731,15 +752,23 @@ char *Func004056E0(void *amx, CUnk004056E0 *volatile b)
     register CUnk004056E0 *bOld = b;
     Helper00403100(amxOld, bOld->m_8, (int *)&b);
     Helper004031D0(b, plen);
-    if (!len)
-        return 0;
-    if (*(unsigned int *)b > 0xffffff) {
-        char *buf = (char *)_alloca(len + 1);
-        if (buf) {
-            result = Helper0049FC99(buf, bOld->m_4);
+    // B18R6: single-exit form, early return dropped
+    // (B18R5 pamx+plen: obj 141 vs orig 143, -2 = one
+    // push/pop pair). Orig zeroes esi=result before
+    // the first call and returns it through mov
+    // eax,esi on the fall-through path, the shape of
+    // a result variable live across both calls with
+    // one return; the early return 0 lets the compiler
+    // drop result's callee-saved register entirely.
+    if (len) {
+        if (*(unsigned int *)b > 0xffffff) {
+            char *buf = (char *)_alloca(len + 1);
+            if (buf) {
+                result = Helper0049FC99(buf, bOld->m_4);
+            }
+        } else {
+            result = Helper00405120(b, (int *)bOld->m_4, 1);
         }
-    } else {
-        result = Helper00405120(b, (int *)bOld->m_4, 1);
     }
     return result;
 }
@@ -769,7 +798,16 @@ int Func00409D30(void *dummy, unsigned int len, void *buf)
     int n = 0;
     if (len >= 0x10) {
         Import004B20C0(&local);
-        memcpy(buf, &local, 0x10);
+        // B18R6: head copy through a named char* dest
+        // (B18R5 memcpy-16 head + memcpy-8 tail: same
+        // size, bytes differ). Orig interleaves the
+        // loads with mov ecx,ebx and stores through
+        // [ecx]/[ecx+4]/[ecx+8]/[ecx+0xc]; a named dest
+        // local gives the memcpy expansion its own
+        // ecx dest temp instead of expanding straight
+        // through the ebx buf register.
+        char *dst = (char *)buf;
+        memcpy(dst, &local, 0x10);
         n = 0x10;
     }
     if (len - n >= 4) {
@@ -947,10 +985,18 @@ int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2,
     // it in eax for the test while still storing it
     // into b's parameter slot for the later reloads.
     {
+        // B18R6: test before the slot store (B18R5
+        // store-then-test: same size, bytes differ).
+        // Orig is test eax,eax / mov [esp+0x24],eax /
+        // jz fail; with the store written first the
+        // scheduler emits the store ahead of the test.
+        // Testing first lets it hoist the (fail-path
+        // dead) store between the test and the branch,
+        // as in orig.
         void *hash = Helper00408F80(bOld);
-        *(void **)&b = hash;
         if (!hash)
             goto fail;
+        *(void **)&b = hash;
     }
     {
         int flag = !a->m_2d;
@@ -1017,7 +1063,8 @@ int Anchor20F4(void *p, int i)
     int r = Func00406190(i, (short)i, (int *)p, i) +
             Func004080B0((CUnk004080B0 *)p, p) +
             Func00418AE0((short)i, (short)i, p, i, i) +
-            Func0040D680((short)i, (CUnk0040D680 *)p, i + 3) +
+            Func0040D680((short)i, (CUnk0040D680 *)p,
+                         (short)(i + 3), i + 3) +
             Func00404A00((short)(i + 4), (COut00404A00 *)p,
                          (short)(i + 5), (char *)p + 1,
                          (CUnk00404A00 *)((char *)p + 2)) +
@@ -1284,22 +1331,26 @@ static __declspec(noinline) void Helper0040A180B(void *sub,
                                                   void *pgno,
                                                   int create, void **pp)
 {
-    // B18R5: truly minimal dummy -- no pPage/eCreate
-    // locals at all (B18R4 volatile pPage: 0x0040b480
-    // obj 35 vs orig 31, 0x0040b8c0 same size; every
-    // mirror body left sub in esi at the call sites).
-    // sub is the only callee-saved value, live across
-    // both calls and used after them, so it should take
-    // ebx (first callee-saved) as in orig; pgno/create/
-    // pp stay address-taken on the stack.
+    // B18R6: mirror the real 0x0040a180 register set
+    // (B18R5 minimal dummy: 0x0040b8c0 same size, bytes
+    // differ; 0x0040b480 obj 35 vs orig 31). Real body
+    // seats ebx=sub (deref [ebx+0x28] first), ebp=
+    // createFlag loaded from its stack slot, esi=pPage
+    // zeroed early, all live across inner calls. The
+    // minimal dummy's lone callee-saved value took esi
+    // at the call sites; adding the ebp/esi values in
+    // real-body order should seat sub in ebx. pgno/
+    // create/pp stay address-taken on the stack.
     void **ppgno = &pgno;
     int *pcreate = &create;
     void ***ppp = &pp;
-    if (!((void **)sub)[0x28 / 4] && *pcreate)
+    void *pPage = 0;
+    int eCreate = *pcreate;
+    if (!((void **)sub)[0x28 / 4] && eCreate)
         ((void **)sub)[0x28 / 4] = Helper004047D0();
     if (*ppgno)
         Helper00407E90(sub);
-    **ppp = *pcreate ? sub : 0;
+    **ppp = eCreate ? sub : pPage;
 }
 // Real 0x004044b0: prev in ecx (tested/used first), node in esi
 // and cell in edi (both live across inner calls). Mirroring that

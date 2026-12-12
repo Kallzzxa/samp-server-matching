@@ -349,6 +349,15 @@ int CUnk0049DCC0::Wrap(float t)
             m_3a = (m_86 - m_3a) * r + m_3a;
             m_3e = (m_8a - m_3e) * r + m_3e;
             m_42 = (m_8e - m_42) * r + m_42;
+            // B18R6: explicit retval = 0 in the else arm
+            // (register retval + struct copy R5 159/166,
+            // memcpy R4 159, int tmp R2/R3 161; retval
+            // never claimed esi).  A post-call assignment
+            // makes retval live across Method0049D8D0, so
+            // it claims callee-saved esi (orig push esi /
+            // xor esi,esi / mov eax,esi epilogue) and the
+            // vec copy goes through edx.
+            retval = 0;
         }
     }
     return retval;

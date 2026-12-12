@@ -296,9 +296,15 @@ extern "C" int _ms_p5_test_fdiv(void)
     // store while letting the scheduler pick the
     // memory-operand forms for the reads.
     s.z = *(double *)&s.x - (*(double *)&s.x / s.y) * s.y;
-    if (s.z > 1.0)
-        return 1;
-    return 0;
+    // Batch 18 R6: boolean return expression instead
+    // of if-return (R5 form same-size diff). Orig
+    // fld [ebp-0x18] / fcomp 1.0 / fnstsw / test
+    // ah,0x41 / jnz to the out-of-line xor eax,eax,
+    // with xor eax,eax / inc eax as the fallthrough:
+    // that is the materialised (z > 1.0) value, 1 on
+    // the fallthrough and 0 as the jump target, not
+    // an if (z > 1.0) return 1; return 0; layout.
+    return s.z > 1.0;
 }
 #pragma optimize("y", on)
 
@@ -608,8 +614,19 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // call, push edi _IncMan; R1 bit-only lost edi, R9
     // (b+1) div/mod was 117 vs 114).
     int b = bit - 1;
-    int i = bit / 32;
+    // Batch 18 R6: s declared before i (obj 117 vs
+    // orig 114 in R3/R4/R5). Orig idiv, then push
+    // 0x1f / pop esi / sub esi,edx (s from the
+    // remainder) and the 1<<s mask in edx, only then
+    // mov ebx,eax (i) / mov eax,[ebp+8] / test
+    // [eax+ebx*4],edx, and tail or edx,-1 / mov
+    // ecx,esi / shl edx,cl. Declaring s first makes
+    // the remainder the primary idiv result the
+    // scheduler materialises first, with i's quotient
+    // parked until the test, matching that order and
+    // keeping mask in edx for the or -1 tail.
     int s = 31 - bit % 32;
+    int i = bit / 32;
     // Batch 18 R3: mask unnamed, scoped to the test
     // (orig 1<<s in EDX for test [eax+ebx*4],edx, then
     // EDX dead so tail -1<<s reuses it via or edx,-1/

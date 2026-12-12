@@ -650,7 +650,15 @@ struct CUnk0045B070 {
     CSub0045B070 m_484;
     char _pad5[0x718 - 0x485];
     double m_718;
-    float Method0045AFE0();
+    // B18R6: callee returns double (0x0045afe0 fild /
+    // fadd double / fmul double, matched as double in
+    // smallfuncs19), not float. With a float return the
+    // (float) cast was hoisted before the call and the
+    // ratio never spilled as a qword (260 vs orig 266);
+    // double return keeps ratio double across the call:
+    // fstp qword / call / fld qword / fst dword (cast
+    // materialisation) / fcompp, frame 0xc.
+    double Method0045AFE0();
     void Wrap(int a1, int a2, int a3, CArg0045B070 *a4);
 };
 
@@ -952,13 +960,17 @@ void CUnk0045D840::Wrap()
             // eax / cmp edi,eax per iteration, ebp/ebx
             // q-cache reloaded only on this path;
             // B18R3 volatile m_4 was 244 vs orig 251).
+            // B18R6: field-condition for, no cnt local,
+            // TryPop kept (orig edx=e->m_4 / inc / test /
+            // jle initial check, then eax=e->m_4 reload /
+            // inc edi / ebx+=4 / inc eax / cmp edi,eax
+            // per iteration, ebp/ebx q-cache reloaded
+            // only after this loop; B18R5 TryPop + cnt
+            // local was 254 vs orig 251, the cnt slot
+            // and its reload/store pair are the excess).
             void **p = e->m_d0;
-            int i = 0;
-            int cnt = e->m_4 + 1;
-            while (i < cnt) {
+            for (int i = 0; i < e->m_4 + 1; i++) {
                 q.Method0044E2A0(p++);
-                i++;
-                cnt = e->m_4 + 1;
             }
         }
         Method0045C910(e);
@@ -1579,7 +1591,12 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
         // B18R4 direct double-read expression was same
         // size 261, byte diffs -- the second ctx.m_8
         // read is the suspect).
-        unsigned char h = (unsigned char)ctx.m_8;
+        // B18R6: signed char h (orig mov al,[ctx.m_8] /
+        // mov dl,al / shl dl,4 / xor dl,al / mov [ebp],
+        // dl -- pure byte-register arithmetic; B18R5
+        // unsigned char h was same size 261, byte diffs,
+        // the zero-extension promotion is the suspect).
+        char h = (char)ctx.m_8;
         dst[0] = (unsigned char)((h << 4) ^ h);
     }
     for (i = 0; i < *out; i += 8) {
@@ -1639,10 +1656,15 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         // R9: len decremented in place, -2 separate
         // (orig sub ebp,esi / lea eax,[ebp-2] /
         // lea ecx,[eax+esi+1] for the ctx call length).
+        // B18R6: no outLen local -- *out stored from
+        // len-2 directly and the ctx length written as
+        // len-1+i (orig sub ebp,esi / lea eax,[ebp-2] /
+        // lea ecx,[eax+esi+1] / mov [out],eax before
+        // the call; B18R5 named outLen was 255 vs orig
+        // 254, the extra materialisation is the byte).
         len -= i;
-        int outLen = len - 2;
-        *out = outLen;
-        ctx.Method0044E170(s + 1, outLen + i + 1);
+        *out = len - 2;
+        ctx.Method0044E170(s + 1, len - 1 + i);
     }
     h = (unsigned char)ctx.m_8;
     if ((unsigned char)((h << 4) ^ h) != hdr) {

@@ -250,10 +250,18 @@ int Func00436170(int a, int b, int c, int d, int e)
     // eax,[esp+0xc] db / push 0/0/ecx/edx -- db is
     // loaded after the pzTail push, as a last-declared
     // local would be).
+    // B18R6: ppStmt local declared first, db last
+    // (obj 40 vs orig 38; orig mov eax,[esp+0x14]
+    // pzTail / mov ecx,[esp+0xc] nBytes / mov edx,
+    // [esp+8] zSql / push esi / mov esi,[esp+0x14]
+    // ppStmt / push eax / mov eax,[esp+0xc] db /
+    // push 0/0/ecx/edx.  Declaring ppStmt first
+    // gives it first claim on esi; the e/c/b/d/a
+    // order left one extra mov in the setup).
+    void **ppStmt = (void **)d;
     const char **pzTail = (const char **)e;
     int nBytes = c;
     const char *zSql = (const char *)b;
-    void **ppStmt = (void **)d;
     void *db = (void *)a;
     return Helper00436060(db, zSql, nBytes, 0, 0,
                           ppStmt, pzTail);
@@ -355,11 +363,22 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // edi,pzErrMsg / call SetString / add esp,8.
     // The plain upstream form let db/pz stay stack
     // reloads and dropped both callee-saved regs).
+    // B18R6: named fmt local + register db + unified
+    // return (obj 35 vs orig 41; orig push esi/edi,
+    // edi=db from ecx, call finalize, esi=rc, jz
+    // shared epilogue, push edi / call errmsg /
+    // push eax / mov eax,edi / mov edi,pzErrMsg /
+    // call SetString / add esp,8, mov eax,esi.  The
+    // nested errmsg call let db/pz stay stack
+    // reloads; a named fmt live across the SetString
+    // argument setup forces db into edi and pz into
+    // edi late, with rc in esi).
     register void *db2 = db;
     int rc = Helper0042FC30(pStmt);
     if (rc) {
-        Helper0041DB50(pzErrMsg, db2,
-                       (const char *)Helper00423080(db2));
+        const char *fmt =
+            (const char *)Helper00423080(db2);
+        Helper0041DB50(pzErrMsg, db2, fmt);
     }
     return rc;
 }
@@ -663,12 +682,24 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
     // / cmp byte [edi],0 / push edi / call EF20 with
     // esi=result, error arm mov esi,1 sharing the
     // F990 tail).
-    int rc;
+    // B18R6: single iDb/rc variable preset to 10
+    // before the mutex enter, if-assign form
+    // (same-size diff; orig mov esi,0xa before the
+    // enter call, edi=str loaded after it, test edi
+    // / cmp byte [edi],0 / push edi / call EF20,
+    // esi=result, error arm push edi / mov esi,1 /
+    // push fmt / push esi sharing the F990 tail,
+    // checkpoint arm push esi / call 4251b0 / mov
+    // esi,eax / push 0 / push esi.  The ternary form
+    // loaded str before the enter and kept iDb/rc
+    // as separate variables).
+    int iDb = 10;
     Helper00407E50(obj->m_44);
-    int iDb = (str && *str) ? Helper0040EF20(obj, str) : 10;
+    if (str && *str)
+        iDb = Helper0040EF20(obj, str);
     if (iDb < 0) {
-        rc = 1;
-        Helper0042F990(obj, rc, g_sz004B8920, str);
+        iDb = 1;
+        Helper0042F990(obj, iDb, g_sz004B8920, str);
     } else {
         // B18R3: nested checkpoint call inside the error
         // call's argument (obj 118 vs orig 116; orig push
@@ -678,12 +709,12 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
         // separately, its cleanup batches into the 42f990
         // add esp,0xc shared with the error arm).
         // B18R4: upstream two-statement rc form above.
-        rc = Helper004251B0(obj, iDb);
-        Helper0042F990(obj, rc, 0);
+        iDb = Helper004251B0(obj, iDb);
+        Helper0042F990(obj, iDb, 0);
     }
-    rc = Helper004340C0(obj, rc);
+    iDb = Helper004340C0(obj, iDb);
     Helper00407E90(obj->m_44);
-    return rc;
+    return iDb;
 }
 
 // 0x00423080

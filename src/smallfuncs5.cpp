@@ -510,11 +510,19 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
     // write, split into mov cl/or cl/mov; the plain
     // byte with named child + w20 store before the
     // call is the untried combination).
+    // B18R6: child inline as call argument, plain
+    // byte flag, do-while (obj 52 vs orig 47; orig
+    // mov eax,[esi+8] / or byte ptr [esi+2],1 / push
+    // edi / push eax / mov [esi+0x20],di / call, node
+    // =[esi+0xc] tail test.  The named child local
+    // split the flag RMW into mov cl/or cl/mov (+5);
+    // with the child load as the argument expression
+    // there is no separate local for the scheduler
+    // to interleave the RMW around).
     do {
-        CNode0040FDA0 *child = node->m_8;
         node->m_b2 |= 1;
         node->m_w20 = value;
-        Walk0040FDA0(child, value);
+        Walk0040FDA0(node->m_8, value);
         node = node->m_c;
     } while (node);
 }
@@ -1440,14 +1448,22 @@ int __fastcall Compare00408450(const unsigned char *a,
     unsigned char c = *a;
     if (c) {
         do {
-            unsigned char tb = g_table00408450[*b];
+            // B18R6: named int b-byte + a[1] peek advance
+            // (same-size diff; orig loop movzx esi,[edx]
+            // / mov bl,table[esi] / movzx eax,al / mov
+            // al,table[eax] / cmp al,bl / jnz exit, mov
+            // al,[ecx+1] / inc ecx / inc edx / test al /
+            // jnz loop.  The uchar tb form let the b-side
+            // lookup take eax; naming the raw b byte as
+            // an int seats it in esi, and the peek form
+            // loads al before either increment).
+            int cb = *b;
+            unsigned char tb = g_table00408450[cb];
             if (g_table00408450[c] != tb) {
                 break;
             }
-            // B18R5: preincrement load (same-size diff;
-            // orig mov al,[ecx+1] / inc ecx / inc edx /
-            // test al / jnz loop).
-            c = *++a;
+            c = a[1];
+            a++;
             b++;
         } while (c);
     }
@@ -2049,10 +2065,26 @@ void Free00410150(int p)
     // / call / add esp,4, inc esi / cmp esi,ebx / jl
     // loop -- the rotated for form, element loaded
     // once into eax).
-    for (int i = 1; i < count; i++) {
+    // B18R6: explicit goto loop (same-size diff; orig
+    // cmp ebx,esi / jle done pretest, lea ebx,[ebx]
+    // alignment pad, loop mov eax,[edi+esi*4] / test
+    // eax / jz next / push eax / call / add esp,4,
+    // inc esi / cmp esi,ebx / jl loop.  The for form
+    // rotated differently; the goto form keeps the
+    // pretest and the bottom jl as separate edges).
+    {
+        int i = 1;
+        if (count <= i)
+            goto done;
+    loop:
         if (base[i]) {
             Helper004080D0(base[i]);
         }
+        i++;
+        if (i < count)
+            goto loop;
+    done:
+        ;
     }
     Helper004080D0(base);
 }

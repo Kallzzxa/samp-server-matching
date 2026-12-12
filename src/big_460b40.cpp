@@ -90,22 +90,35 @@
  * Same instruction multiset, size should stay 7195;
  * ndiff still 163 = statement order canonicalized too,
  * permuter wall. */
+/* Batch-18 round 6 (same size 7195, first diff +0x7b2):
+ * round-5 statement-order swap was inert.  Different
+ * subtree perturbation: the w = ROL(w,30) rotate moves
+ * from last in the S rounds to between the f-add and
+ * blk = BLKX(i).  It must stay after f (f reads w) but
+ * commutes with BLK and the second z-add (v/w/x/y/z are
+ * distinct locals), and orig schedules the rotate FIRST
+ * in each round, ahead of the BLK xor chain -- so
+ * entering its subtree into the forest before BLK is
+ * the orig phase order, where every prior lever left
+ * it last.  Same instruction multiset, size should
+ * stay 7195; ndiff still 163 = rotate placement also
+ * canonicalized, permuter wall. */
 #define R1XB(v,w,x,y,z,i,BLKX) z += ((w&(x^y))^y); \
+                        w = ROL(w,30); \
                         blk = BLKX(i); \
-                        z += blk + 0x5A827999 + ROL(v,5); \
-                        w = ROL(w,30);
+                        z += blk + 0x5A827999 + ROL(v,5);
 #define R2XB(v,w,x,y,z,i,BLKX) z += (w^x^y); \
+                        w = ROL(w,30); \
                         blk = BLKX(i); \
-                        z += blk + 0x6ED9EBA1 + ROL(v,5); \
-                        w = ROL(w,30);
+                        z += blk + 0x6ED9EBA1 + ROL(v,5);
 #define R3XB(v,w,x,y,z,i,BLKX) z += (((w|x)&y)|(w&x)); \
+                        w = ROL(w,30); \
                         blk = BLKX(i); \
-                        z += blk + 0x8F1BBCDC + ROL(v,5); \
-                        w = ROL(w,30);
+                        z += blk + 0x8F1BBCDC + ROL(v,5);
 #define R4XB(v,w,x,y,z,i,BLKX) z += (w^x^y); \
+                        w = ROL(w,30); \
                         blk = BLKX(i); \
-                        z += blk + 0xCA62C1D6 + ROL(v,5); \
-                        w = ROL(w,30);
+                        z += blk + 0xCA62C1D6 + ROL(v,5);
 
 /* Mega batch 17 scheduler experiment, round 6 (permuter-style).
  * Baseline (batch 16 / round 1): same size 7195, ndiff 163, all in

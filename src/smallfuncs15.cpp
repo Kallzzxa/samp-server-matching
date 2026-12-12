@@ -403,13 +403,15 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
     // esi=s / xor eax,eax); B18 declared n between o
     // and p, zeroing eax before the *out load.
     register char **o = out;
-    // B18R5: p plain, only o register (orig ebx=out /
-    // ecx=*ebx=p / esi=s / eax=n / edi=rem / ebp=copy
-    // counter; B18R4 register p + width guard was same
-    // size 126, byte diffs -- the register hint on p
-    // is the allocation suspect, ecx is its natural
-    // seat once o claims ebx).
-    char *p = *o;
+    // B18R6: register p restored (B18R5 plain p was
+    // 128 vs orig 126; B18R4 register p was exact size)
+    // combined with dropping the r local below -- rem
+    // accessed directly through the volatile param
+    // (orig edi=rem loaded once after the count loop,
+    // *edi tested/decremented in the pad loop; the
+    // named r copy is the byte-diff suspect).
+    // Symbol stays RAPADRAH (volatile pointers).
+    register char *p = *o;
     int n = 0;
     if (!s) {
         return;
@@ -434,11 +436,10 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
         }
         n--;
     }
-    int *r = rem;
-    if (n > *r) {
-        n = *r;
+    if (n > *rem) {
+        n = *rem;
     }
-    *r -= n;
+    *rem -= n;
     int pad = width - n;
     if (n != 0) {
         int i = n;
@@ -451,8 +452,8 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
     // store / dec pad / store ' ' / inc p / test pad,
     // jg head is the && rotation; B18's if-break inside
     // while costs an extra jump to the exit).
-    while (pad > 0 && *r != 0) {
-        (*r)--;
+    while (pad > 0 && *rem != 0) {
+        (*rem)--;
         pad--;
         *p++ = ' ';
     }
@@ -689,8 +690,17 @@ int Func004715D0(void *amx, int *params)
     // by y on the success path, fstp result into the
     // params slot; the fail path loads that same zero.
     float rr = 0;
+    // B18R6: register params alias kept live across
+    // the pool checks (orig eax=pool / ecx=id / edx=
+    // params all live at the m_2014 load, so the dying
+    // e temporary takes esi: push esi / mov esi,e /
+    // test / pop esi / jz, then the m_3f54 load;
+    // B18R5 register e alone was inert, 119 vs orig
+    // 121 -- params was freed/reloaded, e took a
+    // caller-saved seat and the push/pop pair vanished).
+    register int *p = params;
     CPool004715D0 *pool = g_004FC438->m_c;
-    unsigned short id = (unsigned short)params[1];
+    unsigned short id = (unsigned short)p[1];
     CPool004715D0::CObj004715D0 *obj;
     // B18: checks inside inline Get (obj 123 vs orig
     // 121). Orig loads id into cx before the pool test,
@@ -703,9 +713,9 @@ int Func004715D0(void *amx, int *params)
         // z in edx pushed + stored to the params slot,
         // fstp result->[esp+4] slot; B18R3 plain locals
         // passed in registers, 112 vs orig 121).
-        volatile float x = *(float *)&params[2];
-        volatile float y = *(float *)&params[3];
-        float z = *(float *)&params[4];
+        volatile float x = *(float *)&p[2];
+        volatile float y = *(float *)&p[3];
+        float z = *(float *)&p[4];
         rr = obj->Wrap(x, y, z);
     }
     return *(int *)&rr;
@@ -939,7 +949,15 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
     CNode004827F0 *x = m_4->m_parent;
     CNode004827F0 *y = m_4;
     while (!x->m_nil) {
-        if ((unsigned int)x->m_key < (unsigned int)*key) {
+        // B18R6: *key reloaded into a register local
+        // each iteration (orig push esi / mov esi,
+        // [edi] at the loop head / cmp [eax+0xc],esi,
+        // edi=key, ebx=nil byte, edx=y, eax=x, ecx=
+        // this preserved; B18R5 direct *key compare
+        // was 94 vs orig 104 -- the key value never
+        // claimed esi and the loop shrank).
+        register int kv = *key;
+        if ((unsigned int)x->m_key < (unsigned int)kv) {
             x = x->m_right;
         } else {
             y = x;
@@ -1427,21 +1445,18 @@ long Func0049F768(const char *str)
         loc = Helper004A5709();
     }
     s = (const unsigned char *)str;
+    // B18R6: ternary whitespace test with *s inline,
+    // no c/r locals (orig cmp [edi+0x28],1 / movzx
+    // eax,[esi] / jle table / push 8 / push eax /
+    // push edi / call, table arm movzx eax,byte
+    // [ecx+eax*2] / and eax,8, test eax / jz break /
+    // inc esi -- the character lives only in eax as
+    // call arg and table index; B18R5 named c/r
+    // if/else was same size 136, byte diffs).
     for (;;) {
-        int c = *s;
-        int r;
-        if (loc->m_28 > 1) {
-            r = Helper004A5501(loc, c, 8);
-        } else {
-            // B18R5: low-byte table access (orig mov
-            // ecx,[edi+0x48] / movzx eax,byte
-            // [ecx+eax*2] / and eax,8 -- a byte load at
-            // the ushort stride, not a ushort load
-            // truncated after; B18R4 cast form was same
-            // size 136, byte diffs).
-            r = ((unsigned char *)loc->m_48)[c * 2] & 8;
-        }
-        if (!r) {
+        if (!(loc->m_28 > 1
+                  ? Helper004A5501(loc, *s, 8)
+                  : ((unsigned char *)loc->m_48)[*s * 2] & 8)) {
             break;
         }
         s++;
