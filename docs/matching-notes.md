@@ -517,3 +517,48 @@ New proven idioms:
   frame in ESI/EBX/EBP (only the base-register encoding differs),
   same-size scheduling coin-flips (permuter territory), switch jump
   tables, SEH funclet tails.
+
+## Batch 12 (2026-12-12): 2627 -> 2685 matched
+
+Two closest-mismatch fix rounds over the samp-server mismatches
+(+29, +29, zero regressions both rounds), plus 4 big functions
+decompiled into `src/smallfuncs46.cpp` (ReliabilityLayer::Update
+0x460230, Packet_ClientJoin 0x49cea0, CPlayer::BroadcastSync
+0x4868a0, query/RCON handler 0x49e480 — all still mismatch).
+3643 checked, 2685 byte-identical.
+samp-server 2246/3422, samp-npc 392/1373, announce 47/130.
+
+Big-function identification (all 18 unchecked >1500 bytes):
+0x43b030 is SQLite `sqlite3VdbeExec` (NOT amx_Exec — that is
+0x401c90, 4579 B, no callees); 0x447960 sqlite3Pragma, 0x44b600
+sqlite3Parser, 0x417bf0 sqlite3VXPrintf, 0x437710
+sqlite3ExprCodeTarget (5 SQLite amalgamation candidates for the
+/Ob1 adoption trick); 0x460b40 RakNet SHA1::Transform, 0x4587f0
+RakPeer::RunUpdateCycle, 0x456650 RakPeer::ProcessNetworkPacket,
+0x45f7f0 ReliabilityLayer::HandleSocketReceiveFromConnectedPlayer,
+0x44f110 RakNetStatistics::StatisticsToString; 0x48c780 LZMA
+GetOptimum; CRT __input/__output.
+
+New proven idioms:
+- pid slot +2: wrap the packet id in `struct { unsigned short m_0;
+  CId m_2; }` and pass `&wrap.m_2` — frame size unchanged, lea
+  offset shifts +2 (broadcast Wrap family 0x493960/493a40/493b20).
+- Send callee declaration `(unsigned short id, unsigned char type)`
+  via a cast struct at mismatch call sites gives `xor+mov16`
+  materialization; `(int,int)` gives movzx. Same for Write16 sites:
+  write an `unsigned short w` local directly (`Write((char*)&w,16,1)`)
+  or `x = U16(member)` inline helper — `int x = member` and
+  block-scope `unsigned short w; x = w;` BOTH emit movzx.
+- Shaped dummy bodies must mimic the callee's actual parameter use
+  (field offsets, deref order, widening) — generic live-across-call
+  dummies pick wrong registers; variadic tail (`...`) on static
+  dummies forces tail args to stack. Removing anchor calls once a
+  real in-TU caller exists un-poisons static conventions (LZMA).
+- Member `__fastcall` (QAI) and free `__fastcall` with dummy EDX
+  arg match plain-`ret` this-in-ECX functions; bool return type
+  gives xor eax+sete vs unsigned char xor al.
+- Param-order swaps from register evidence (LZMA probs/prices,
+  rc/probs; dummy first stack arg at 0x418e10).
+- Remaining wall unchanged: parent-frame EH/SEH funclets (base
+  register encoding only), SEH funclet tails + jump tables needing
+  match_check allowances, same-size scheduling coin-flips.
