@@ -40,7 +40,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .vc71
-          key: vc71-vs2003-disc1-v3
+          key: vc71-vs2003-disc1-v4
 
       - name: Fetch VC7.1 toolchain (VS.NET 2003 Disc 1, archive.org)
         if: steps.vc71-cache.outputs.cache-hit != 'true'
@@ -48,31 +48,36 @@ jobs:
         run: |
           $iso = "$env:RUNNER_TEMP\vs2003-disc1.iso"
           $url = "https://archive.org/download/vsnet2003/MSDN%20Visual%20Studio%20NET%202003%20-%20Enterprise%20Architect%20%28Disc%201%29%28Disc%202082%29%28May%202003%29%28X09-51498%29.ISO"
-          curl.exe -L --fail --retry 3 -o $iso $url
+          curl.exe -L --fail --retry 5 --retry-all-errors --speed-limit 200000 --speed-time 60 -o $iso $url
           if ((Get-Item $iso).Length -ne 668143616) { throw "ISO size mismatch: $((Get-Item $iso).Length)" }
           $disc = "$env:RUNNER_TEMP\disc"
           & "C:\Program Files\7-Zip\7z.exe" x $iso "-o$disc" -y | Select-Object -Last 5
           Get-ChildItem $disc | Select-Object Name
           # The disc carries a loose "Program Files" tree; copy the VC7.1
           # toolchain straight off it (msiexec /a on vs_setup.msi fails 1603).
-          $clDisc = Get-ChildItem -Path $disc -Recurse -Filter "cl.exe" | Select-Object -First 1
+          $clDisc = Get-ChildItem -Path "$disc\Program Files" -Recurse -Filter "cl.exe" | Select-Object -First 1
           if (-not $clDisc) { throw "cl.exe not found on disc" }
           Write-Host "disc cl: $($clDisc.FullName)"
           $vcDisc = $clDisc.Directory.Parent.FullName
           $vsDisc = $vcDisc | Split-Path -Parent
           Write-Host "disc Vc7: $vcDisc"
           Write-Host "Vc7 subdirs: $((Get-ChildItem $vcDisc -Directory).Name -join ', ')"
-          $winH = Get-ChildItem -Path $disc -Recurse -Filter "windows.h" | Select-Object -First 3
+          $winH = Get-ChildItem -Path "$disc\Program Files" -Recurse -Filter "windows.h" | Select-Object -First 3
           foreach ($w in $winH) { Write-Host "windows.h: $($w.FullName)" }
           if (-not $winH) {
             Write-Host "windows.h not loose on disc; CAB files:"
-            Get-ChildItem -Path $disc -Recurse -Filter "*.cab" | Sort-Object Length -Descending |
+            Get-ChildItem -Path $disc -Recurse -Depth 3 -Filter "*.cab" | Sort-Object Length -Descending |
               Select-Object -First 10 | ForEach-Object { Write-Host "  $($_.FullName) $($_.Length)" }
           }
           $dest = "$PWD\.vc71\Microsoft Visual Studio .NET 2003"
           New-Item -ItemType Directory -Force "$dest\Vc7" | Out-Null
           New-Item -ItemType Directory -Force "$dest\Common7\IDE" | Out-Null
-          Copy-Item "$vcDisc\*" "$dest\Vc7" -Recurse -Force
+          foreach ($sub in "bin","include","lib","PlatformSDK","atlmfc") {
+            if (Test-Path "$vcDisc\$sub") {
+              robocopy "$vcDisc\$sub" "$dest\Vc7\$sub" /E /NFL /NDL /NJH /NJS /NP | Out-Null
+              Write-Host "copied Vc7\$sub"
+            } else { Write-Host "Vc7\$sub absent on disc" }
+          }
           if ($winH -and -not (Test-Path "$dest\Vc7\PlatformSDK\Include\windows.h")) {
             $sdkInc = $winH[0].Directory.FullName
             $sdkRoot = $sdkInc | Split-Path -Parent
@@ -81,8 +86,9 @@ jobs:
             Copy-Item "$sdkRoot\*" "$dest\Vc7\PlatformSDK" -Recurse -Force
           }
           foreach ($dll in "mspdb71.dll","msobj71.dll","mspdbcore.dll","msvcr71.dll","msvcp71.dll") {
-            $f = Get-ChildItem -Path $disc -Recurse -Filter $dll | Select-Object -First 1
+            $f = Get-ChildItem -Path "$disc\Program Files" -Recurse -Filter $dll | Select-Object -First 1
             if ($f) { Copy-Item $f.FullName "$dest\Common7\IDE" -Force; Write-Host "copied $dll from $($f.FullName)" }
+            elseif (Test-Path "$disc\$dll") { Copy-Item "$disc\$dll" "$dest\Common7\IDE" -Force; Write-Host "copied $dll from disc root" }
             else { Write-Host "WARNING: $dll not found on disc" }
           }
           Remove-Item $iso -Force
