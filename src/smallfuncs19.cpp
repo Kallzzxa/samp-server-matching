@@ -242,7 +242,7 @@ struct CRet00473F40 {
 extern float Helper0048EE30(CVec00473F40 *v);
 
 struct CUnk00473F40 {
-    __declspec(noinline) float __cdecl Wrap(CObj00473F40 *p);
+    float __cdecl Wrap(CObj00473F40 *p);
 };
 
 __declspec(noinline) float __cdecl CUnk00473F40::Wrap(CObj00473F40 *p)
@@ -256,9 +256,7 @@ __declspec(noinline) float __cdecl CUnk00473F40::Wrap(CObj00473F40 *p)
 
 float Func00473F40Ref(CUnk00473F40 *p, CObj00473F40 *o)
 {
-    float (__cdecl CUnk00473F40::*fn)(CObj00473F40 *) =
-        &CUnk00473F40::Wrap;
-    return (p->*fn)(o);
+    return p->Wrap(o);
 }
 
 // 0x00453de0 (dtor: helper call, then base dtor)
@@ -545,12 +543,15 @@ void CUnk00466080::Wrap()
             // Orig: n in ecx, addr in edx, j in eax, and the scan
             // falls through into the loop body after the n!=0 test
             // (do-while shape, ++j in the condition).
-            unsigned int n = (unsigned int)g_i004F6348;
             int addr = (int)id.m_0;
-            for (unsigned int j = 0; j != n; j++) {
-                if (g_arr004F6350[j] == addr) {
-                    goto next;
-                }
+            unsigned int n = (unsigned int)g_i004F6348;
+            unsigned int j = 0;
+            if (n) {
+                do {
+                    if (g_arr004F6350[j] == addr) {
+                        goto next;
+                    }
+                } while (++j != n);
             }
             g_arr004F6350[n] = addr;
             g_i004F6348 = n + 1;
@@ -644,30 +645,36 @@ extern char Helper00468C60(char c);
 
 char *Func00468C80(char *s, char *sub)
 {
-    if (!*s)
+    // Orig keeps *s in CL across the first-char scan, the
+    // first-char value in DL, and walks the inner compare
+    // with q in ECX / (s - sub) in EDI prefetching q[1] in DL.
+    char c = *s;
+    if (!c)
         return 0;
     for (;;) {
         char first = Helper00468C60(*sub);
-        while (Helper00468C60(*s) != first) {
-            s++;
-            if (!*s)
+        while (Helper00468C60(c) != first) {
+            c = *++s;
+            if (!c)
                 break;
         }
         if (!*s)
             return 0;
         if (Helper00468C60(*s) == Helper00468C60(*sub)) {
             char *q = sub;
+            int off = s - sub;
             for (;;) {
-                char c = q[1];
+                char d = q[1];
                 q++;
-                if (!c)
+                if (!d)
                     return s;
-                if (Helper00468C60(s[q - sub]) != Helper00468C60(c))
+                if (Helper00468C60(*(char *)(off + (int)q)) !=
+                    Helper00468C60(d))
                     break;
             }
         }
-        s++;
-        if (!*s)
+        c = *++s;
+        if (!c)
             return 0;
     }
 }
@@ -933,7 +940,11 @@ struct CObj004910C0 {
 #pragma optimize("y", off)
 CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
-    return new CObj004910C0(a, b, c, d, e);
+    // Orig has result + cleanup temps in separate slots and
+    // callee-saved regs pushed; a named local is that shape
+    // (direct return merged the temps and dropped the saves).
+    CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
+    return p;
 }
 #pragma optimize("y", on)
 
@@ -961,8 +972,16 @@ char **CUnk0049AE60::Wrap(char **out, char *first, char *last)
         p = (char *)&m_4;
     int off = first == 0 ? 0 : first - p;
     Method00469A00(off, last == 0 ? 0 : last - first);
-    *out = MyPtr() + off;
-    return out;
+    // Orig duplicates the whole return tail per MyPtr branch
+    // (jb to a second copy); explicit duplicated returns are
+    // that shape (the shared MyPtr() call merged them).
+    if (m_18 >= 16) {
+        *out = m_4 + off;
+        return out;
+    } else {
+        *out = (char *)&m_4 + off;
+        return out;
+    }
 }
 
 // 0x00482ec0 (remove list entries by id)
@@ -1087,10 +1106,8 @@ extern char g_sz004BB9B4[];
 
 // 0x0049b060 (derived exception ctor)
 CUnk0049B060::CUnk0049B060(int a, int b)
-    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe))
+    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)), m_28(a), m_2c(b)
 {
-    m_2c = b;
-    m_28 = a;
 }
 
 // 0x0046a0c0 (throw derived exception; orig calls base ctor

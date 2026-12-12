@@ -132,8 +132,10 @@ void __fastcall Func004A9F3D(unsigned int cookie)
 {
     // Orig: jne +1 / ret / jmp fail.  The goto form lays
     // the ret between the jne and the fail jump.
-    if (cookie == g_004EC7B4)
-        return;
+    if (cookie != g_004EC7B4)
+        goto fail;
+    return;
+fail:
     Helper004A9F0C();
 }
 
@@ -311,7 +313,7 @@ extern "C" int _errcode(unsigned char arg)
     {
         // Orig movzx eax,al before and/shl; an unsigned
         // char local (not short) forces that widening.
-        unsigned short w = arg;
+        int w = arg;
         return (w & 2) << 1;
     }
 }
@@ -327,8 +329,8 @@ extern "C" void __shr_12(unsigned int *p)
     unsigned int mid = p[1];
     unsigned int hi = p[2];
     p[1] = (mid >> 1) | (hi << 31);
-    p[2] = hi >> 1;
     p[0] = (p[0] >> 1) | (mid << 31);
+    p[2] = hi >> 1;
 }
 
 extern "C" void __shl_12(unsigned int *p)
@@ -336,9 +338,11 @@ extern "C" void __shl_12(unsigned int *p)
     // Orig: lo in ESI (add esi,esi), mid in EDI loaded
     // before the p[0] store, lea esi,[edi+edi] for mid<<1.
     // Declaring mid before any store + shift forms.
+    // Orig lo in ESI / mid in EDI, both loaded before the
+    // p[0] store; loading both up front is that shape.
     unsigned int lo = p[0];
-    p[0] = lo + lo;
     unsigned int mid = p[1];
+    p[0] = lo + lo;
     p[1] = (mid + mid) | (lo >> 31);
     p[2] = (p[2] << 1) | (mid >> 31);
 }
@@ -414,7 +418,7 @@ Import004B21C4(int code);
 
 // noreturn on the definition: orig ends at the ExitProcess
 // call with no ret/int3 tail (__assume(0) emitted int3).
-extern "C" void __crtExitProcess(int code)
+extern "C" __declspec(noreturn) void __crtExitProcess(int code)
 {
     void *mod = Import004B21C8(g_sz004C060C);
     if (mod) {
@@ -551,7 +555,7 @@ Import004B21B8(unsigned int code);
 
 // noreturn: orig ends at the ExitThread call, no pop esi
 // epilog after it.
-extern "C" void _endthreadex(unsigned int code)
+extern "C" __declspec(noreturn) void _endthreadex(unsigned int code)
 {
     if (g_004EC0B0) {
         g_004EC0B0();

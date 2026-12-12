@@ -609,8 +609,18 @@ static int Func00404B90(void *amx, int index)
     return result;
 }
 
-// 0x00404BE0: register callback (esi/ebx register args in orig)
-static int Func00404BE0(void *amx, int port, void *host, int size)
+// 0x00404BE0: register callback (esi = hostname in orig, port/host/
+// size pushed on the stack, size reloaded into ebp). It has two
+// callers in the original TU (0x00404c60 and 0x00404df0); with only
+// the 0x00404df0 caller here the compiler tailors the static
+// convention to that call site (size arrives in edi, the len/flags/
+// recp materialisation before htons is folded away, -20 bytes).
+// noinline plus the separate second-caller anchor below (mirroring
+// the 0x00404c60 call shape: hostname live in esi, code/buf/len
+// pushed) should force the multi-caller convention back without
+// disturbing anchor29's matched statics.
+__declspec(noinline) static int Func00404BE0(void *amx, int port,
+                                             void *host, int size)
 {
     if (g_004ED060 >= 0) {
         struct {
@@ -619,11 +629,11 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
             int m_4;
             char m_8[8];
         } rec;
-        int len = 0x10;
-        int flags = 0;
-        char *recp = (char *)&rec;
         rec.m_0 = 2;
         rec.m_2 = (unsigned short)Helper0049F1A0((void *)port);
+        int len = sizeof(rec);
+        int flags = 0;
+        char *recp = (char *)&rec;
         if (!amx)
             rec.m_4 = Helper0049F19A(-1);
         else
@@ -632,6 +642,20 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
             return size;
     }
     return -1;
+}
+
+// Per-callee anchor split: second caller mirroring 0x00404c60
+// (hostname string live across the strchr/atoi parsing, then
+// code/buf/len passed on), kept apart from anchor29.
+extern "C" int anchor29_404be0(char *s2, char *buf, int len)
+{
+    int code = 0x26ca;
+    char *colon = Helper0049F8C0(s2, ':');
+    if (colon && Helper0049F7F5((signed char)colon[1])) {
+        *colon = 0;
+        code = Helper0049F7F0(colon + 1);
+    }
+    return Func00404BE0(s2, code, buf, len + 1) > 0;
 }
 
 // 0x00404DF0: parse "host:port" and register

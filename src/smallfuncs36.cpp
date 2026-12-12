@@ -147,6 +147,7 @@ void __fastcall Func004A1815(int code)
 // terminate filter in the gap after the ret (asm extension
 // candidate). Callers use the Helper004A184A declaration above,
 // so matched eh_vector iterators are unaffected.
+#pragma optimize("t", on)
 void __stdcall Func004A184A(void *ptr, unsigned int size, int count,
                             Dtor36 dtor) throw()
 {
@@ -155,6 +156,7 @@ void __stdcall Func004A184A(void *ptr, unsigned int size, int count,
         dtor(ptr);
     }
 }
+#pragma optimize("s", on)
 
 // ---- 0x004a18a8 (`eh_vector_destructor_iterator') ----
 void __stdcall Func004A18A8(void *ptr, unsigned int size, int count,
@@ -690,13 +692,23 @@ void Func004A961B(CReg36 *pEstablisher, void *pThrow,
             if (state <= -1 || state >= pFuncInfo->m_4) {
                 Helper004A9E8D();
             }
-            nextState = pFuncInfo->m_8[state].m_0;
-            if (pFuncInfo->m_8[state].m_4) {
-                pEstablisher->m_8 = nextState;
-                Helper004A9EC0(pFuncInfo->m_8[state].m_4,
-                               pEstablisher, 0x103);
+            nextState = ((CUnwindEntry36 *)((char *)pFuncInfo->m_8 +
+                                            state * 8))
+                            ->m_0;
+            __try {
+                if (((CUnwindEntry36 *)((char *)pFuncInfo->m_8 +
+                                        state * 8))
+                        ->m_4) {
+                    pEstablisher->m_8 = nextState;
+                    Helper004A9EC0(
+                        ((CUnwindEntry36 *)((char *)pFuncInfo->m_8 +
+                                            state * 8))
+                            ->m_4,
+                        pEstablisher, 0x103);
+                }
+            } __finally {
+                state = nextState;
             }
-            state = nextState;
         }
     } __finally {
         Helper004A577D()->m_84--;

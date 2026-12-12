@@ -310,12 +310,12 @@ int CUnk0049DCC0::Wrap(float t)
             m_3e = m_8a;
             m_42 = m_8e;
             retval = 1;
-            return retval;
+        } else {
+            float r = 1.0f / (d / t);
+            m_3a = (m_86 - m_3a) * r + m_3a;
+            m_3e = (m_8a - m_3e) * r + m_3e;
+            m_42 = (m_8e - m_42) * r + m_42;
         }
-        float r = 1.0f / (d / t);
-        m_3a = (m_86 - m_3a) * r + m_3a;
-        m_3e = (m_8a - m_3e) * r + m_3e;
-        m_42 = (m_8e - m_42) * r + m_42;
     }
     return retval;
 }
@@ -337,9 +337,9 @@ void Func0049E3A0(const char *s)
     // buf/p/str up front (str as a local copy) is meant to
     // force that allocation; using s directly ran strlen
     // before the pushes and reloaded s from its slot.
+    const char *str = s;
     char *buf = 0;
     char *p = 0;
-    const char *str = s;
     if (g_0051C1A0) {
         buf = Helper0049F654(strlen(str) + g_0051C1A8 + 2);
         memcpy(buf, g_0051C1A4, g_0051C1A8);
@@ -626,11 +626,8 @@ extern "C" int getc(CFile25 *f)
         // Ternary form: orig keeps the result in EAX on both
         // paths and stores r once after the join; the if/else
         // form stored r inside the fast path via ECX.
-        if (--f->m_4 >= 0) {
-            r = (unsigned char)*f->m_0++;
-        } else {
-            r = Helper004A5B76(f);
-        }
+        r = (--f->m_4 >= 0) ? (unsigned char)*f->m_0++
+                            : Helper004A5B76(f);
     } __finally {
         Helper0049F49C(f);
     }

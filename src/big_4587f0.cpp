@@ -11,6 +11,15 @@
 // convention); comments give the probable RakNet meaning. It is NOT
 // yet verified byte-identical in CI.
 //
+// Round-4 (obj 4741 vs orig 4780, frame 0x91c vs 0x914):
+// recv loop is do-while with time/currentTimeMS zeroed
+// before it (orig esi=0 at entry used for the error/result
+// compares and the time stores, loop head fallthrough with
+// jg back-edge; obj had for(;;)+break with a jmp to the head
+// and esi zeroed after).  Buffered-packet send branch falls
+// through and the close branch is cold (orig jne to the
+// CloseConnectionInternal block at 0x16c, obj had close
+// inline then jmp over the send block).
 // Round-3 (obj 4648 vs orig 4780): requested-queue bool
 // materialization (setz/dec/neg/sbb/inc) already matches orig.
 // Restored orig-larger shapes found by call-site byte-diff:
@@ -334,9 +343,12 @@ bool CRakPeer::RunUpdateCycle()
     int result;
     int i;
 
+    time = 0;
+    currentTimeMS = 0;
+
     // Drain the socket; each successful receive is dispatched into
     // the reliability layers by the socket layer helper.
-    for (;;) {
+    do {
         int error;
         result = g_004F6331.Recv(m_c18, this, &error);
         if (result == -1) {
@@ -350,19 +362,12 @@ bool CRakPeer::RunUpdateCycle()
         }
         if (m_4)
             return false;
-        if (result <= 0)
-            break;
-    }
-
-    time = 0;
-    currentTimeMS = 0;
+    } while (result > 0);
 
     // Flush buffered packets.
     CBufferedPacket *buffered = m_7f4.First();
     while (buffered) {
-        if (buffered->m_28) {
-            Method004564D0(buffered->m_d, 0, 1, buffered->m_c);
-        } else {
+        if (!buffered->m_28) {
             if (time == 0)
                 time = Helper0044E970();
             if (!Method00453AC0(buffered->m_24, buffered->m_0,
@@ -376,6 +381,8 @@ bool CRakPeer::RunUpdateCycle()
                 if (remote)
                     remote->m_cb0 = buffered->m_14;
             }
+        } else {
+            Method004564D0(buffered->m_d, 0, 1, buffered->m_c);
         }
         m_7f4.Advance();
         buffered = m_7f4.First();

@@ -309,7 +309,7 @@ void CUnk00493E50::Wrap(int a, unsigned short vehicle,
                 do {
                     if (i < 1000 && m_8->m_24de4[i] && i != except &&
                         m_8->m_25d84[i] &&
-                        veh[((char *)(int)m_8->m_25d84[i]) + 0x53d]) {
+                        (veh + 0x53d)[(char *)(int)m_8->m_25d84[i]]) {
                         m_40->V7(a, 1, 7, 1, *m_40->V58(&pidWrap.m_2, i), 0);
                     }
                 } while (++i <= highest);
@@ -350,6 +350,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
 {
     unsigned char a;
     char buf[20];
+    CGameMode35 *gm;
     CPlayerPool35 *pool = m_8;
     CPlayer35 *player = pool->Get(packet->m_0);
     CBit35 bs(packet->m_10, packet->m_8, 0);
@@ -360,7 +361,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
         bs.Read(buf, 0x12);
         if (player) {
             player->Method004876A0(buf);
-            CGameMode35 *gm = m_0;
+            gm = m_0;
             if (m_4 && gm &&
                 (!m_4->Method0046BF30(packet->m_0) ||
                  !gm->Method0046EB60(packet->m_0))) {
@@ -514,9 +515,10 @@ extern int g_004C00AC_35;
 
 void Func00497890(CArg00497890 *arg)
 {
+    CPlayerPool35 *pool;
     CId35 pid = arg->m_8;
     CBit35 bs;
-    CPlayerPool35 *pool = g_004FC438_35->m_8;
+    pool = g_004FC438_35->m_8;
     unsigned short id = g_0051C18C_35->V57(pid);
     if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
@@ -662,19 +664,13 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
         if (0xfffffffe < n) {
             Method004B0903();
         }
-        if (n <= m_18) {
-            if (n == 0) {
-                m_14 = 0;
-                *data() = 0;
-                return this;
-            }
-        } else {
+        if (n > m_18) {
             Method00469A80(n, m_14);
-            if (n == 0) {
-                m_14 = 0;
-                *data() = 0;
-                return this;
-            }
+        }
+        if (n == 0) {
+            m_14 = 0;
+            *data() = 0;
+            return this;
         }
         memmove(data() + pos + count, data() + pos, m_14 - pos);
         memset(data() + pos, ch, count);

@@ -48,8 +48,8 @@ void con_kick()
         PlayerID player_id;
         pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, (int)wPlayerId);
 
-        char *szPlayerName = pPlayerPool->m_szPlayerName[wPlayerId];
-        logprintf("%s <#%d - %s> has been kicked.", szPlayerName, (int)wPlayerId, inet_ntoa(*(struct in_addr *)&player_id));
+        struct in_addr in = *(struct in_addr *)&player_id;
+        logprintf("%s <#%d - %s> has been kicked.", pPlayerPool->m_szPlayerName[wPlayerId], (int)wPlayerId, inet_ntoa(in));
         pNetGame->KickPlayer(wPlayerId);
         }
     }
@@ -189,8 +189,9 @@ void con_players()
         CPlayerPool *pPlayerPool = pNetGame->m_pPlayerPool;
         logprintf("ID\tName\tPing\tIP");
 
-        for (int i = 0; (unsigned short)i < 1000; i++) {
-            if (pPlayerPool->m_bPlayerSlotState[(unsigned short)i] == 1) {
+        for (int i = 0; i < 1000; i++) {
+            if ((unsigned short)i < 1000 &&
+                pPlayerPool->m_bPlayerSlotState[(unsigned short)i] == 1) {
                 PlayerID player_id;
                 pRak->GetPlayerIDFromIndex(&player_id, i);
                 // Orig computes the name pointer before the

@@ -211,8 +211,14 @@ char *Func004B094A(CUnk004B094A *k)
     unsigned int state = k->m_c;
     char *result = 0;
     if (state & 0x100) {
-        for (int i = 0; i < 12; i++) {
-            if (g_004C5398[i].m_0 == k->m_8) {
+        // Orig walks a byte offset in ESI (xor esi,esi /
+        // cmp [esi+table],dx / jb) with i in ECX; an offset
+        // loop is that shape (array indexing put the table
+        // base in ESI and used a signed compare).
+        for (unsigned int off = 0, i = 0; off < 0x78;
+             off += 10, i++) {
+            if (*(unsigned short *)((char *)g_004C5398 + off) ==
+                k->m_8) {
                 if (state & 3) {
                     result = g_004C5398[i].m_8;
                 } else if (state & 0xc) {

@@ -99,7 +99,8 @@ void CUnk00466880::Wrap(int to)
     CBit40a bs;
     CPool00466880_40a *pool = g_004FC438_40a->m_8;
     int highest = m_30d50;
-    unsigned short i = 0;
+    // Round 4: int counter (ebp, frame 4 smaller).
+    int i = 0;
     if (highest >= 0) {
         do {
             if (i < 1000 && m_24de4[i] == 1 &&
@@ -173,7 +174,10 @@ unsigned short CUnk00466C00::Wrap(int a, int b, const char *name)
     }
     if (i == 2048)
         return -1;
-    memset(m_6000[i], 0, 1000);
+    // Round 4: row pointer materialized first (lea edi
+    // before xor eax,eax in the inline memset).
+    unsigned char *row = m_6000[i];
+    memset(row, 0, 1000);
     CObj00466C00_40a *p =
         (CObj00466C00_40a *)Helper004A1F7C_40a(1, 0x3f);
     char *s = (char *)Helper004A1F7C_40a(1, 0x401);
@@ -863,10 +867,12 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
                (data[j + 2] << 8) | (data[j + 3]);
     }
     for (; i < 64; ++i) {
-        unsigned int s0 = ROTR40B(w[i - 15], 18) ^ ROTR40B(w[i - 15], 7) ^
-                          (w[i - 15] >> 3);
+        // Round 4: s1 declared before s0 (orig computes the
+        // w[i-15] sigma into edi first, w[i-2] into eax).
         unsigned int s1 = ROTR40B(w[i - 2], 17) ^ ROTR40B(w[i - 2], 19) ^
                           (w[i - 2] >> 10);
+        unsigned int s0 = ROTR40B(w[i - 15], 18) ^ ROTR40B(w[i - 15], 7) ^
+                          (w[i - 15] >> 3);
         w[i] = w[i - 16] + s0 + w[i - 7] + s1;
     }
     unsigned int a = ctx->m_4c[0];
@@ -906,15 +912,16 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
 // ---- 0x00469670 (SHA-256 final) ----
 void Func00469670(CSha40b *ctx, unsigned char *out)
 {
-    int i = ctx->m_40;
+    // Round 4: unsigned index, 0x80 stored before the
+    // unsigned 0x38 compare (jae in original).
+    unsigned int i = ctx->m_40;
+    ctx->m_0[i] = 0x80;
     if (i < 0x38) {
-        ctx->m_0[i] = 0x80;
         i++;
         if (i < 0x38) {
             memset(&ctx->m_0[i], 0, 0x38 - i);
         }
     } else {
-        ctx->m_0[i] = 0x80;
         i++;
         if (i < 0x40) {
             memset(&ctx->m_0[i], 0, 0x40 - i);
@@ -2259,11 +2266,13 @@ int Func00477ED0_40d(void *amx, int *params)
 {
     char buf[512];
     char host[256];
-    int cell2;
+    // Round 4: cell/cell2 declaration order swapped (cell in
+    // the dead params slot, cell2 at ebp-4 in original).
+    int cell;
     char *str1;
     int len;
     int len2;
-    int cell;
+    int cell2;
     char *str2;
     Helper40d_00403100(amx, params[1], &cell);
     Helper40d_004031D0(cell, &len);

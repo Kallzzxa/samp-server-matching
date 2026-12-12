@@ -133,7 +133,7 @@ DWORD WINAPI ConsoleInputThread(LPVOID lpThreadParameter)
 {
     while (1) {
         DWORD dwRead;
-        char buf[500];
+        char buf[512];
 
         do {
             ReadConsoleA(GetStdHandle(STD_INPUT_HANDLE), buf, 255,
@@ -226,8 +226,8 @@ int main(int argc, char **argv, char **envp)
     pConsole->AddStringVariable("artpath", 0, "models");
 
     char szTemp[64];
-    for (unsigned int i = 0; i < 16; i++) {
-        sprintf(szTemp, "gamemode%u", i);
+    for (int i = 0; i < 16; i++) {
+        sprintf(szTemp, "gamemode%d", i);
         pConsole->AddStringVariable(szTemp, 0, "");
     }
 

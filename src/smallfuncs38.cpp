@@ -198,8 +198,11 @@ void Func00452770(CBig16 *a, CBig16 *b, CBig16 *r)
             goto done;
         }
     }
-    if (Helper004513A0(&t, r))
-        return;
+    // Round 4: inverted tail check (je to loop body,
+    // duplicated return epilogue in original).
+    if (!Helper004513A0(&t, r))
+        goto done;
+    return;
 done:
     while (bits) {
         if (!Helper004513A0(&t, r))
@@ -247,8 +250,11 @@ void Func004528C0(CBig8 *a, CBig8 *b, CBig8 *r)
             goto done;
         }
     }
-    if (Helper004512C0(&t, r))
-        return;
+    // Round 4: inverted tail check (je to loop body,
+    // duplicated return epilogue in original).
+    if (!Helper004512C0(&t, r))
+        goto done;
+    return;
 done:
     while (bits) {
         if (!Helper004512C0(&t, r))
@@ -418,8 +424,11 @@ void Func004530F0(CBig4 *a, CBig4 *b, CBig4 *r)
             goto done;
         }
     }
-    if (Helper00450FF0(&t, r))
-        return;
+    // Round 4: inverted tail check (je to loop body,
+    // duplicated return epilogue in original).
+    if (!Helper00450FF0(&t, r))
+        goto done;
+    return;
 done:
     while (bits) {
         if (!Helper00450FF0(&t, r))
@@ -1644,12 +1653,9 @@ void CRak38::Method004560F0(CId38 id)
     sha.Final();
     char *digest = sha.Digest();
     memcpy(buf + 1, digest, 0x14);
-    {
-        struct C36 {
-            int m[9];
-        };
-        *(C36 *)(buf + 0x15) = *(C36 *)((char *)this + 0xc3c);
-    }
+    // Round 4: memcpy to the unaligned buf+0x15 (first dword
+    // via eax, then rep movsd of the remaining 8).
+    memcpy(buf + 0x15, (char *)this + 0xc3c, 0x24);
     Method00453AC0(buf, 0x1c8, 0, 6, 0, id, 0, 0,
                    (unsigned int)Helper0044E910());
 }
@@ -1657,11 +1663,12 @@ void CRak38::Method004560F0(CId38 id)
 // ---- 0x00456240 (send stored bitstream) ----
 void CRak38::Method00456240(CId38 id, unsigned char broadcast)
 {
-    CBit38 bs(((m_c.m_0 + 7) >> 3) + 1);
+    // Round 4: byte temp declared before the bitstream.
     struct {
         unsigned char m_0;
         char _pad[3];
     } b;
+    CBit38 bs(((m_c.m_0 + 7) >> 3) + 1);
     b.m_0 = 0x29;
     bs.Write((char *)&b, 8, 1);
     bs.Write2(m_c.m_c, (m_c.m_0 + 7) >> 3);

@@ -42,7 +42,7 @@ extern __int64 __stdcall Helper004A0D10(__int64 v, int a, int b);
 static void *Helper0040ACD0(void *a, void *b); // EAX = a, ECX = b, returns merged head in EAX
 static void Helper0040C280(void *e); // ESI = e (lockBtreeMutex)
 static void Helper0040C2A0(void *e); // ESI = e (unlockBtreeMutex)
-static void Helper0040D1E0(void *p, ...); // EAX = p (variadic tail)
+static void Helper0040D1E0(void *p); // EAX = p
 extern void Helper00408130(void *a, void *b);
 static int Helper00408070(void *a, void *b); // ECX=a, EAX=b
 static void Helper0040D400(void *a, void *b); // 0x0040d400: register-arg (EAX first), declaration only
@@ -66,8 +66,8 @@ int Func00401A00(void *amx, int v, char *out)
 {
     int count;
     Helper00401920(amx, &count);
-    int hi = count - 1;
     int lo = 0;
+    int hi = count - 1;
     if (hi >= 0) do {
         int mid = (lo + hi) / 2;
         int vv = v;
@@ -111,9 +111,9 @@ store:
 // 0x00403550
 int Func00403550(int *cells, int *len)
 {
+    char buf[8];
     char *end;
     int err;
-    char buf[8];
     err = Helper004031D0(cells, len);
     if (!err && (unsigned int)*cells <= 0xffffff) {
         int i = *len;
@@ -235,7 +235,10 @@ int Func004058D0(int cell, CUnk004058D0 *s)
 {
     int *ptr;
     Helper00403100((void *)cell, s->m_8, &ptr);
-    if (ptr) {
+    if (!ptr) {
+        return (int)ptr;
+    }
+    {
         int i;
         int c;
         int count = s->m_c;
@@ -258,11 +261,12 @@ int Func00405950(void *amx, CUnk004058D0 *s)
     if (ptr) {
         int count = s->m_c;
         int i;
+        int cell;
         for (i = 0; i < count; i++) {
-            int cell;
             if (Helper0049FF46(&cell, 4, 1, s->m_4) != 1)
                 break;
-            *ptr = *Helper00401020(&cell);
+            int v = *Helper00401020(&cell);
+            *ptr = v;
             ptr++;
         }
         return i;
@@ -349,8 +353,8 @@ struct CUnk0040AD40 {
 
 void Func0040AD40(CUnk0040AD40 *p)
 {
-    int i = 0;
     void *arr[0x28];
+    int i = 0;
     memset(arr, 0, sizeof(arr));
     while (p->m_8) {
         CNode0040AD40 *q = p->m_8;
@@ -453,11 +457,12 @@ struct CUnk0040E030 {
 
 int Func0040E030(CUnk0040E030 *p, CUnk0040E030 *a)
 {
+    CUnk0040E030 *aa = a;
     int i;
-    Helper00407E50(a->m_0->m_44);
+    Helper00407E50(aa->m_0->m_44);
     for (i = 0; i < p->m_3a; i++)
-        Helper0040D400(&a->m_3c[i], &p->m_3c[i]);
-    Helper00407E90(a->m_0->m_44);
+        Helper0040D400(&aa->m_3c[i], &p->m_3c[i]);
+    Helper00407E90(aa->m_0->m_44);
     return 0;
 }
 
@@ -472,8 +477,7 @@ int Func0040E530(CUnk0040E530 *p, int v)
 {
     int r = 0;
     if (p) {
-        int vv = v;
-        r = Helper0040E500(vv, p);
+        r = Helper0040E500(v, p);
         if (v & 1)
             r = Func0040E530(p->m_c, v) + Func0040E530(p->m_8, v) + r;
     }
@@ -545,11 +549,9 @@ void Func0040F1E0(CCtx0040F1E0 *ctx, CUnk0040F1E0 *p)
 // 0x0040fce0
 void Func0040FCE0(void *a, void *p)
 {
-    void *pp = p;
-    if (pp) {
-        void *aa = a;
-        Helper0040FC60(aa, pp);
-        Helper00408130(aa, pp);
+    if (p) {
+        Helper0040FC60(a, p);
+        Helper00408130(a, p);
     }
 }
 
@@ -897,8 +899,9 @@ void CUnk0044E610::Wrap(CNode0044E610 *arg, CList0044E610 *s)
     }
     if (s->m_4)
         s->m_8 = (CNode0044E610 **)s->m_4;
+    CNode0044E610 **cur = s->m_8;
     int i = 0;
-    while ((*s->m_8)->m_4 < arg->m_4) {
+    while ((*cur)->m_4 < arg->m_4) {
         s->Method0045BA80();
         if (++i == s->m_0) {
             if (s->m_4)
@@ -970,11 +973,13 @@ struct CUnk0044EF80 {
 #pragma intrinsic(strlen)
 char *CUnk0044EF80::Wrap(char flag)
 {
+    unsigned short port = m_4;
     strcpy(g_buf0044EF80, Import004B2258(m_0));
     if (flag) {
+        int len;
         strcat(g_buf0044EF80, ":");
-        int len = strlen(g_buf0044EF80);
-        Helper004A1DB8(m_4, g_buf0044EF80 + len, 10);
+        len = strlen(g_buf0044EF80);
+        Helper004A1DB8(port, g_buf0044EF80 + len, 10);
     }
     return g_buf0044EF80;
 }
@@ -1214,14 +1219,14 @@ void CUnk00452170::Wrap(char *data, int a, int b, int c, unsigned char d,
     char *buf = (char *)Helper004A12F1(len);
     elem->m_24 = buf;
     memcpy(buf, data, len);
-    elem->m_0 = a;
-    elem->m_4 = b;
     elem->m_8 = c;
     elem->m_c = d;
     elem->m_d = e;
     elem->m_11 = f;
     elem->m_13 = g;
     elem->m_14 = h;
+    elem->m_0 = a;
+    elem->m_4 = b;
     elem->m_28 = 0;
     inner->Method00450C80();
 }
@@ -1487,13 +1492,14 @@ struct CUnk0045BBA0 {
     char _pad2[0xcc - 8];
     CSub0045BBA0 *m_cc[1];
     CSub0045BBA0 *m_d0[1];
-    void Wrap(int outIndex, int index, unsigned short *out);
+    void Wrap(CUnk0045BBA0 *base, int index, unsigned short *out);
 };
 
-void CUnk0045BBA0::Wrap(int outIndex, int index, unsigned short *out)
+void CUnk0045BBA0::Wrap(CUnk0045BBA0 *base, int index,
+                        unsigned short *out)
 {
-    CSub0045BBA0 *src = m_d0[outIndex];
-    CSub0045BBA0 *dst = m_cc[outIndex];
+    CSub0045BBA0 *dst = base->m_cc[index];
+    CSub0045BBA0 *src = base->m_d0[index];
     out[0] = src->m_8[0];
     dst->m_8[dst->m_4] = src->m_8[0];
     dst->m_48[dst->m_4] = src->m_48[0];
@@ -1510,7 +1516,7 @@ void CUnk0045BBA0::Wrap(int outIndex, int index, unsigned short *out)
         } while (++i < src->m_4 - 1);
     }
     src->m_4 = src->m_4 - 1;
-    m_6[index] = src->m_8[0];
+    base->m_6[index] = src->m_8[0];
     out[1] = src->m_8[0];
 }
 
@@ -1571,7 +1577,8 @@ struct CUnk0045C490 {
 void CUnk0045C490::Wrap(void *data, int a, int b, int c, unsigned char flag)
 {
     if (flag) {
-        if (!((m_bc | m_b8) && !m_40.Method0045B3B0())) {
+        if ((m_bc | m_b8) && !m_40.Method0045B3B0()) {
+        } else {
             m_b8 = a;
             m_bc = b;
         }
@@ -1646,10 +1653,7 @@ unsigned char CUnk0045D440::Wrap()
         return 1;
     if (m_4 > 0)
         return 1;
-    if (m_a8.Method0045B300() > 0)
-        return 1;
-    else
-        return 0;
+    return m_a8.Method0045B300() > 0;
 }
 
 // 0x0045def0
@@ -1676,8 +1680,9 @@ struct CUnk0045DEF0 {
 
 extern void Helper0045B660(void);
 
-void CUnk0045DEF0::Wrap(CArg0045DEF0 *arg)
+void CUnk0045DEF0::Wrap(CArg0045DEF0 *arg0)
 {
+    CArg0045DEF0 *arg = arg0;
     if (arg->m_10 < 0x20) {
         CNode0045DEF0 *node;
         if (arg->m_10 < m_4 && (node = m_0[arg->m_10]) != 0) {
@@ -1724,7 +1729,7 @@ static __declspec(noinline) void Helper0040D400(void *a, void *b)
 // cleanup path; q=[p] is the second live pointer (ESI in the
 // 0x20 branch), which is what keeps p itself out of ESI at the
 // 0x0040d250 call site (original `mov eax,esi` was missing).
-static __declspec(noinline) void Helper0040D1E0(void *p0, ...)
+static __declspec(noinline) void Helper0040D1E0(void *p0)
 {
     unsigned short w = ((unsigned short *)p0)[0xe];
     void *q = *(void **)p0;
@@ -1777,9 +1782,10 @@ static __declspec(noinline) int Helper0042D320(CUnk0042D470 *p)
     if (p->m_43 == 3)
         return ((int *)p)[0x14];
     int *q = (int *)p;
+    int *q2 = q;
     void *key = (void *)q[0x11];
     p->m_43 = 0;
-    rc = Helper0042D2A0(p, key, q[0x12], q[0x13], 0, &q[0x14]);
+    rc = Helper0042D2A0(p, key, q2[0x12], q2[0x13], 0, &q2[0x14]);
     if (!rc) {
         Func004080D0(key);
         q[0x11] = 0;

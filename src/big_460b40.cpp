@@ -66,12 +66,25 @@ private:
 void SHA1::Transform(unsigned long * const state,
                      const unsigned char * const buffer)
 {
-    unsigned long a, b, c, d, e;
     /* Local base pointer: orig keeps &block in EAX for the whole
        function (disp8 block[i] accesses); indexing the member
        through this instead makes block[2..15] disp32 accesses
-       (this+0x7c..0xb0) and inflates the function by ~1 KB. */
+       (this+0x7c..0xb0) and inflates the function by ~1 KB.
+       Round 4: pointer declared BEFORE a..e. With a..e first the
+       function was same-size (7195) with 163 diff bytes in 13
+       runs, every run a pure scheduling permutation inside the
+       BLK(i) xor chain of rounds 19/24/32/35/40/48/51/56/64/67/72
+       -- exactly the rounds where block[0] (the disp0 [eax]
+       operand) is one of the four xor terms with i&15 in
+       {0,3,8} (i&15==14, block[0] as the (i+2) term, matched).
+       Orig consistently schedules the disp0 operand last in the
+       xor chain / preloads a disp8 term; obj did the reverse.
+       Instruction selection and register allocation were already
+       identical everywhere, so this decl-order swap is a scheduler
+       node-numbering experiment for CI to judge; revert if ndiff
+       grows. */
     unsigned long *block = this->block;
+    unsigned long a, b, c, d, e;
 
     /* Copy buffer to block */
     memcpy(block, buffer, 64);

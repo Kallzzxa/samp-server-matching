@@ -301,7 +301,8 @@ CUnk00490A40::CUnk00490A40(int a, int b, int c, CArg00490A40 *arg,
                            int unused)
     : m_0(a), m_4(b), m_8(c), m_c(arg, 0, -1)
 {
-    m_c.m_1c = arg->m_1c;
+    CSub00490A40 *sub = &m_c;
+    sub->m_1c = arg->m_1c;
     m_b2c = (unsigned char)unused;
     m_b2d = 0;
 }
@@ -846,7 +847,10 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     if (!p) {
         return;
     }
-    while (p->m_c && p->m_c != node) {
+    while (p->m_c) {
+        if (p->m_c == node) {
+            break;
+        }
         p = p->m_c;
     }
     if (p->m_c == node) {
@@ -917,9 +921,9 @@ void __fastcall Fill0040F100(int dummy, CUnk0040F100 *p)
     }
     if (i >= 1) {
         int value = 11 - i;
-        do {
+        for (; i >= 1; i--) {
             arr[i] = value;
-        } while (--i >= 1);
+        }
     }
     if (p->m_b18) {
         arr[p->m_4] = 1;
@@ -963,7 +967,7 @@ extern int __stdcall Helper0049B970(unsigned int *a, unsigned int *b,
 void __stdcall Wrap0049B9F0(int a, int b, CStruct0049B9F0 *out)
 {
     unsigned int local[6];
-    Helper0049B970((unsigned int *)b, (unsigned int *)a, local);
+    Helper0049B970((unsigned int *)a, (unsigned int *)b, local);
     out->m_arr[0] = (int)local[0];
     out->m_arr[1] = (int)local[1];
     out->m_arr[2] = (int)local[2];
@@ -983,7 +987,7 @@ extern int __stdcall Helper0049B8F0(unsigned int *a, unsigned int *b,
 void __stdcall Wrap0049BC40(int a, int b, CStruct0049BC40 *out)
 {
     unsigned int local[8];
-    Helper0049B8F0((unsigned int *)b, (unsigned int *)a, local);
+    Helper0049B8F0((unsigned int *)a, (unsigned int *)b, local);
     out->m_arr[0] = (int)local[0];
     out->m_arr[1] = (int)local[1];
     out->m_arr[2] = (int)local[2];
@@ -1222,7 +1226,7 @@ CNode0044AA10 *Find0044AA10(CUnk0044AA10 *p, int a, int b, int c)
 // 0x00463110
 struct CUnk00463110 {
     unsigned char Helper1(int a);
-    int Helper2(int a, unsigned char *flag);
+    int Helper2(int a, bool *flag);
     void Helper3(int a, int p);
     unsigned char Wrap(int a);
 };
@@ -1232,7 +1236,7 @@ unsigned char CUnk00463110::Wrap(int a)
     if (Helper1(a)) {
         return 1;
     }
-    unsigned char flag;
+    bool flag;
     int p = Helper2(a, &flag);
     if (flag) {
         Helper3(a, p);
@@ -1310,7 +1314,8 @@ void CUnk0046A580::PushBack(const int *value)
         *end = *value;
         m_8 = end + 1;
     } else {
-        Helper(m_8, 1, value);
+        int *pos = m_8;
+        Helper(pos, 1, value);
     }
 }
 

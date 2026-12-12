@@ -729,8 +729,8 @@ void CUnk00485DB0::Wrap(char *p)
     m_307e = m_3075;
     if (Method004842C0(p)) {
         CBit00485DB0 bs;
-        unsigned short w;
         CByte00485DB0 y;
+        unsigned short w;
         y.m_0 = 0xce;
         bs.Write((char *)&y, 8, 1);
         w = m_2d53;
@@ -873,8 +873,8 @@ struct CUnk00486480 {
 void CUnk00486480::Wrap(unsigned char a, int b, int c, int d)
 {
     CBit00486480 bs;
-    int x;
     CByte00486480 y;
+    int x;
     y.m_0 = a;
     bs.Write((char *)&y, 8, 1);
     x = b;
@@ -1489,7 +1489,7 @@ struct CUnk0048ACA0 {
     unsigned int m_14;
     unsigned int m_18;
     unsigned char m_1c;
-    char _pad3[3];
+    char _pad3[7];
     unsigned int *m_24;
     char _pad4[0x34 - 0x28];
     unsigned int m_34;
@@ -1499,12 +1499,14 @@ struct CUnk0048ACA0 {
 };
 
 static void Helper0048ACA0_0048A870(CUnk0048ACA0 *p); // esi = p in orig
+static void Helper0048AC50(void *p); // eax = p in orig
 
 __declspec(noinline) void Func0048ACA0(CUnk0048ACA0 *p, int flag)
 {
     unsigned int *q = p->m_24;
+    unsigned int n = p->m_58;
     unsigned int i;
-    for (i = 0; i < p->m_58; i++) {
+    for (i = 0; i < n; i++) {
         q[i] = 0;
     }
     p->m_0 = p->m_34;
@@ -1516,7 +1518,7 @@ __declspec(noinline) void Func0048ACA0(CUnk0048ACA0 *p, int flag)
     if (flag != 0) {
         Helper0048ACA0_0048A870(p);
     }
-    Func0048AC50((CUnk0048AC50 *)p);
+    Helper0048AC50(p);
 }
 
 // ---- 0x0048ad40 (esi = p in orig; plain ret) ----
@@ -1567,7 +1569,7 @@ static __declspec(noinline) void Func0048AD70(CUnk0048AD70 *p)
     if (p->m_14 == p->m_18) {
         p->m_14 = 0;
     }
-    Func0048AC50((CUnk0048AC50 *)p);
+    Helper0048AC50(p);
 }
 
 // ---- 0x0048adc0 (eax = len in orig, 9 stack args; plain ret;
@@ -1948,6 +1950,10 @@ static void Helper0048B160(void *p)
 static void Helper0048AD70(void *p)
 {
     Func0048AD70((CUnk0048AD70 *)p);
+}
+static void Helper0048AC50(void *p)
+{
+    Func0048AC50((CUnk0048AC50 *)p);
 }
 
 void AnchorSmallfuncs33B(void *p)

@@ -435,11 +435,7 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
     // end-pointer copy loop is the shape that leaves that
     // end-pointer residue (struct copy eliminated it).
     unsigned int tmp[16];
-    unsigned int *dst = tmp;
-    unsigned int *end = tmp + 16;
-    while (dst < end) {
-        *dst++ = *a++;
-    }
+    memcpy(tmp, a, sizeof(tmp));
     memset(out, 0, sizeof(tmp));
     BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
 }
@@ -450,11 +446,7 @@ void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
     // Same dead xor ecx,ecx + lea edi,&tmp[8] residue as
     // 0x00452b50; end-pointer copy loop, see there.
     unsigned int tmp[8];
-    unsigned int *dst = tmp;
-    unsigned int *end = tmp + 8;
-    while (dst < end) {
-        *dst++ = *a++;
-    }
+    memcpy(tmp, a, sizeof(tmp));
     memset(out, 0, sizeof(tmp));
     BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
 }
@@ -505,12 +497,11 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // declaring in reverse slot order (r, x, y) mirrors the
     // scheduling of the x initializer (x[4]=1 stored early
     // via a register, not as a late immediate).
-    unsigned int y[8];
-    // Orig stores x[4]=1 early via ECX, interleaved with
-    // the zero stores; the full initializer deferred it to
-    // a late immediate store.  Zero-init + separate assign.
-    unsigned int x[8] = {0, 0, 0, 0, 1, 0, 0, 0};
     unsigned int r[8];
+    unsigned int x[8];
+    unsigned int y[8];
+    memset(x, 0, sizeof(x));
+    x[4] = 1;
     *(CBig4_24 *)y = *(CBig4_24 *)a;
     memset(&y[4], 0, 16);
     Helper004528C0(x, y, r);
@@ -653,9 +644,9 @@ void CUnk0045B500::Wrap()
         // stack slot.  Declaring i/buf before newcap is
         // meant to steer that allocation (obj spilled
         // newcap and used a buf cursor in EDI).
-        unsigned int i;
-        CPair0045B500 *buf;
         unsigned int newcap = 1;
+        CPair0045B500 *buf;
+        unsigned int i;
         while (newcap <= Size()) {
             newcap <<= 1;
         }
@@ -694,7 +685,7 @@ struct CUnk0045B670 {
 
 void CUnk0045B670::Wrap(void **val)
 {
-    if (m_0 == 0) {
+    if (!m_0) {
         m_4 = (CNode0045B670 *)Helper004A12F1(0xc);
         m_4->m_0 = *val;
         m_4->m_8 = m_4;
@@ -713,12 +704,9 @@ void CUnk0045B670::Wrap(void **val)
         m_0 = 2;
         m_8 = m_4;
     } else {
-        void *v = *val;
         CNode0045B670 *node =
             (CNode0045B670 *)Helper004A12F1(0xc);
-        // No v local here: orig val in EDX / value in ECX,
-        // the v local swapped them.
-        node->m_0 = v;
+        node->m_0 = *val;
         node->m_4 = m_8;
         node->m_8 = m_8->m_8;
         m_8->m_8->m_4 = node;
@@ -919,7 +907,7 @@ int Func004708E0(void *amx, int *params)
     // Nested-positive pool check plus the widened ushort
     // lvalue are the shapes for those two forms.
     CId24 id;
-    unsigned short pid;
+    volatile unsigned short pid;
     if ((unsigned short)params[1] < 1000) {
         // Slot in a named local: orig tests it in ECX and
         // pushes EDI only at the virtual call (obj put the

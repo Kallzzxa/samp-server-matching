@@ -316,7 +316,8 @@ struct CUnk00467200 {
 void CUnk00467200::Wrap(unsigned short id)
 {
     if (id < 0x800) {
-      if (m_pp[id]) {
+      void *elem = m_pp[id];
+      if (elem) {
         CBit32 bs;
         unsigned short pid = id;
         bs.Write((char *)&pid, 16, 1);
@@ -348,7 +349,8 @@ unsigned short CObjPool32::Wrap00467530(int model, int a, int b, int c,
         CObj32 *obj = new CObj32(model, a, b, c, d, e);
         m_3f54[id] = obj;
         if (obj) {
-            m_count[(unsigned char)(model + 0x70)]++;
+            (*(unsigned char *)((char *)m_count +
+                                (unsigned char)(model + 0x70)))++;
             obj->m_64 = id;
             m_2014[id] = 1;
             m_d4[id] = 0;
@@ -370,9 +372,9 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     {
         float bestdist = 100000.0f;
         int count = pool->m_30d50;
-        unsigned short i = 0;
+        unsigned short i;
         if (count >= 0) {
-            do {
+            for (i = 0; i <= count; i++) {
                 if (i < 1000 && pool->m_24de4[i] && !pool->m_2de6c[i]) {
                     CPlayer32 *player = pool->m_25d84[i];
                     if (player->m_2f95 && player->m_2f95 != 9 &&
@@ -387,7 +389,7 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
                         }
                     }
                 }
-            } while (++i <= count);
+            }
         }
     }
     return (unsigned short)best;
@@ -495,20 +497,11 @@ void Func004697F0(char *a, char *b, char *out, int size)
     char ctx[0x6c];
     char digest[32];
     Helper004695C0(ctx);
-    int len;
-    {
-        char *s = b;
-        len = (int)strlen(s);
-        if (len) {
-            Helper00469610(ctx, s, strlen(s));
-        }
+    if (strlen(b)) {
+        Helper00469610(ctx, b, strlen(b));
     }
-    {
-        char *s = b;
-        len = (int)strlen(s);
-        if (len) {
-            Helper00469610(ctx, s, strlen(s));
-        }
+    if (strlen(b)) {
+        Helper00469610(ctx, b, strlen(b));
     }
     Helper00469670(ctx, digest);
     Helper004697B0(hex, digest);
@@ -586,7 +579,7 @@ void CStr32::_Copy(unsigned int newsize, unsigned int oldlen)
     MyPtr()[oldlen] = 0;
 }
 
-__declspec(noinline) CStr32 &CStr32::assign(const CStr32 &right, unsigned int pos,
+CStr32 &CStr32::assign(const CStr32 &right, unsigned int pos,
                        unsigned int count)
 {
     if (right.m_size < pos) {
@@ -615,7 +608,7 @@ __declspec(noinline) CStr32 &CStr32::assign(const CStr32 &right, unsigned int po
     return *this;
 }
 
-__declspec(noinline) CStr32 &CStr32::assign(const char *ptr, unsigned int count)
+CStr32 &CStr32::assign(const char *ptr, unsigned int count)
 {
     if (ptr >= MyPtr() && ptr < MyPtr() + m_size) {
         return assign(*this, (unsigned int)(ptr - MyPtr()), count);
@@ -688,7 +681,7 @@ struct CUnk0046CA20 {
              int i, int j);
 };
 
-__declspec(noinline) int CUnk0046CA20::Wrap(int a, int b, int c, int d, int e, int f, int g,
+int CUnk0046CA20::Wrap(int a, int b, int c, int d, int e, int f, int g,
                        int h, int i, int j)
 {
     int ret = 0;
@@ -722,7 +715,7 @@ struct CUnk0046F1C0 {
     int Wrap(int a, int b, int c, int d, int *e, int *f);
 };
 
-__declspec(noinline) int CUnk0046F1C0::Wrap(int a, int b, int c, int d, int *e, int *f)
+int CUnk0046F1C0::Wrap(int a, int b, int c, int d, int *e, int *f)
 {
     if (!m_68) {
         return 0;
@@ -783,17 +776,16 @@ int Func0046FA70(void *out, char *name)
 // 0x00470990 (PAWN native: player IP / name message)
 int Func00470990(void *amx, int *params)
 {
-    int *p = params;
     int len;
     unsigned int ip;
     CId32 pid;
-    if ((unsigned short)p[1] >= 1000 ||
-        !g_004FC438->m_8->m_24de4[(unsigned short)p[1]]) {
+    if ((unsigned short)params[1] >= 1000 ||
+        !g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
         return 0;
     }
-    g_004FC438->m_40->GetId(&pid, p[1]);
+    g_004FC438->m_40->GetId(&pid, params[1]);
     ip = pid.m_0;
-    Helper00403100(amx, p[2], (int *)&params);
+    Helper00403100(amx, params[2], (int *)&params);
     Helper004031D0((int)params, &len);
     char *str;
     if (len > 0) {
@@ -806,10 +798,10 @@ int Func00470990(void *amx, int *params)
     }
     str = 0;
 done:;
-    char *name = g_004FC438->m_8->GetName((unsigned short)p[1]);
+    char *name = g_004FC438->m_8->GetName((unsigned short)params[1]);
     g_004FC438->Method004940E0(name, Import004B2258(*(CInAddr32 *)&ip),
                                str);
-    g_004FC438->Method00494040((unsigned short)p[1]);
+    g_004FC438->Method00494040((unsigned short)params[1]);
     return 1;
 }
 
@@ -850,11 +842,8 @@ int Func004717E0(CDef004717E0 *s)
         Helper00491FA0(g_sz004BE4F8);
         return 0;
     }
+    int vec[3] = {s->m_8, s->m_c, s->m_10};
     int n = s->m_0 / 4;
-    int vec[3];
-    vec[0] = s->m_8;
-    vec[1] = s->m_c;
-    vec[2] = s->m_10;
     unsigned short id = g_004FC438->m_c->Wrap00467530(
         model, (int)vec, s->m_14, s->m_18, s->m_1c, respawn);
     if (id && id != 0xffff && n >= 9 && s->m_24) {
@@ -999,8 +988,9 @@ int Func00473B70(void *amx, int *params)
 }
 
 // 0x00473c80 (PAWN native: string with parameter-count checks)
-int Func00473C80(void *amx, int *params)
+int Func00473C80(void *amx, int *params0)
 {
+    int *params = params0;
     if ((unsigned int)params[0] < 16) {
         Helper00491FA0(g_sz004BE5C8, params[0]);
         return 0;
@@ -1077,9 +1067,9 @@ int Func00473FF0(void *amx, int *params)
 // 0x00474240 (PAWN native: split a player string at ':')
 int Func00474240(void *amx, int *params)
 {
-    char *s = Helper0048F870((unsigned short)params[1]);
     char buf1[32] = {0};
     char buf2[32] = {0};
+    char *s = Helper0048F870((unsigned short)params[1]);
     if (s) {
         char *colon = Helper0049F8C0(s, ':');
         if (colon) {
@@ -1098,14 +1088,8 @@ int Func004756B0(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
     if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
-        int v1[3];
-        int v2[3];
-        v1[0] = params[3];
-        v1[1] = params[4];
-        v1[2] = params[5];
-        v2[0] = params[6];
-        v2[1] = params[7];
-        v2[2] = params[8];
+        int v1[3] = {params[3], params[4], params[5]};
+        int v2[3] = {params[6], params[7], params[8]};
         int dist = params[9];
         unsigned short oid =
             (unsigned short)g_004FC438->m_14->Method00465460(
@@ -1130,6 +1114,7 @@ int Func00475830(void *amx, int *params)
         !g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
         return 0;
     }
+    int *cell;
     unsigned short oid = (unsigned short)params[2];
     if (oid >= 2000 || (unsigned short)params[1] >= 1000) {
         return 0;
@@ -1140,7 +1125,6 @@ int Func00475830(void *amx, int *params)
         return 0;
     }
     int *vec = obj->Method0049D8C0();
-    int *cell;
     Helper00403100(amx, params[3], (int *)&cell);
     *cell = vec[0];
     Helper00403100(amx, params[4], (int *)&cell);

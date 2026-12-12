@@ -329,13 +329,12 @@ int Func0047B370(void *amx, int *params)
 int Func0047B4F0(void *amx, int *params)
 {
     int len;
-    // Round 2: pool and params in callee-saved registers
-    // (ecx/edi) so the Write temps reuse the params slot.
+    // Round 4: no params copy local (extra slot, as in
+    // 0x47b810); params itself in edi.
     CPlayerPoolA41 *pool = g_004FC438_A41->m_8;
-    int *p = params;
-    if ((unsigned short)p[1] < 1000 &&
-        pool->m_24de4[(unsigned short)p[1]]) {
-    Helper00403100(amx, p[2], (int *)&params);
+    if ((unsigned short)params[1] < 1000 &&
+        pool->m_24de4[(unsigned short)params[1]]) {
+    Helper00403100(amx, params[2], (int *)&params);
     Helper004031D0((int)params, &len);
     char *str;
     if (len > 0) {
@@ -349,7 +348,7 @@ int Func0047B4F0(void *amx, int *params)
     }
     int slen = strlen(str);
     CBitA41 bs;
-    Write16A41(&bs, (unsigned short)p[1]);
+    Write16A41(&bs, (unsigned short)params[1]);
     Write8A41(&bs, (unsigned char)slen);
     bs.Write2(str, (unsigned char)slen);
     ((CNetA41u *)g_004FC438_A41)
@@ -1260,6 +1259,9 @@ extern CVecC41 g_004FC40C_C41;
 // ---- 0x00481c60 (db_get_field_assoc) ----
 int Func00481C60(void *amx, int *params)
 {
+    // Round 4: i declared and zeroed first (edi counter,
+    // e stays in its stack slot as in original).
+    int i = 0;
     int addr;
     char *str;
     // Round 2: volatile count (memory local reloaded each
@@ -1290,7 +1292,6 @@ int Func00481C60(void *amx, int *params)
         str = 0;
     }
     count = e->m_4;
-    int i = 0;
     if (count > 0) {
         arr = e->m_8;
         char **p = arr;
@@ -1320,6 +1321,8 @@ int Func00481C60(void *amx, int *params)
 // ---- 0x00481df0 (db_get_field_assoc_int) ----
 int Func00481DF0(void *amx, int *params)
 {
+    // Round 4: i declared and zeroed first (edi counter).
+    int i = 0;
     char *str;
     // Round 2: volatile count (memory local reloaded each
     // iteration as in original; i then takes edi).
@@ -1349,7 +1352,6 @@ int Func00481DF0(void *amx, int *params)
         str = 0;
     }
     count = e->m_4;
-    int i = 0;
     if (count > 0) {
         arr = e->m_8;
         char **p = arr;
@@ -1372,6 +1374,8 @@ int Func00481DF0(void *amx, int *params)
 int Func00481F40(void *amx, int *params)
 {
     float f = 0;
+    // Round 4: i declared and zeroed early (edi counter).
+    int i = 0;
     char *str;
     // Round 2: volatile count (memory local reloaded each
     // iteration as in original; i then takes edi).
@@ -1401,7 +1405,6 @@ int Func00481F40(void *amx, int *params)
         str = 0;
     }
     count = e->m_4;
-    int i = 0;
     if (count > 0) {
         arr = e->m_8;
         char **p = arr;
@@ -2557,8 +2560,9 @@ void CUnk00484EB0::Wrap(char *str, unsigned char a)
     if (g_004FC438_D41->m_6c) {
         CPoolD41 *pool = g_004FC438_D41->m_8;
         float dist = g_004FC438_D41->m_6e;
-        // Round 3: int loop counter, positive float test.
-        for (int i = 0; i != 1000; i++) {
+        // Round 4: unsigned short loop counter (cmp si,ax;
+        // cmp si,0x3e8 jae in original).
+        for (unsigned short i = 0; i != 1000; i++) {
             if (i != m_2d53 && i < 1000 && pool->m_24de4[i] &&
                 pool->Method465D60(m_2d53, i) > dist)
                 g_004FC438_D41->Wrap493C10(g_004BE8E0_D41, &bs, i, 3);
@@ -2591,14 +2595,16 @@ void CUnk00485020::Wrap(unsigned char a, unsigned short b)
     bs.Write((char *)&w, 16, 1);
     g_004FC438_D41->Wrap493960(g_004BEF50_D41, &bs, m_2d53, 2);
     if (g_004FC43C_D41 && g_004FC43C_D41->GetIntVariable(g_004BE8B0_D41)) {
-        CPoolD41 *pool = g_004FC438_D41->m_8;
+        // Round 4: own id in a ushort local loaded before the
+        // b check (ax reused by both GetName inlines), pool
+        // reached through the global each time.
+        unsigned short id = m_2d53;
         if (b == 0xffff) {
-            Helper00491FA0(g_004BEF3C_D41, pool->GetName(m_2d53), (int)a);
+            Helper00491FA0(g_004BEF3C_D41,
+                           g_004FC438_D41->m_8->GetName(id), (int)a);
         } else {
-            // Round 3: names in locals (pool loaded once,
-            // id*25 in edx as in original).
-            char *name1 = pool->GetName(b);
-            char *name2 = pool->GetName(m_2d53);
+            char *name1 = g_004FC438_D41->m_8->GetName(b);
+            char *name2 = g_004FC438_D41->m_8->GetName(id);
             Helper00491FA0(g_004BEF24_D41, name1, name2,
                            g_004FC438_D41->Method494420(a));
         }

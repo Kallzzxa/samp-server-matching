@@ -318,9 +318,10 @@ int CUnk0045C8F0::Pop()
     if (!m_count) {
         return Fail004A12F1(0x154);
     }
-    int result = m_p[m_count - 1];
-    m_count--;
-    return result;
+    // Orig decs m_count in memory with the count in EAX
+    // (obj kept it in EDX and stored it back, +1 byte);
+    // the pre-decrement form is that shape.
+    return m_p[--m_count];
 }
 
 // 0x0046a890

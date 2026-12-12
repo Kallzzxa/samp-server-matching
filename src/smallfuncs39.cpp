@@ -1350,7 +1350,8 @@ struct CQueue0045DF80 {
     unsigned int m_c;
     unsigned int Size()
     {
-        if (m_4 <= m_8)
+        // Round 4: m_8 loaded (ecx) before m_4 (edx).
+        if (m_8 >= m_4)
             return m_8 - m_4;
         return m_c - m_4 + m_8;
     }
@@ -2107,28 +2108,30 @@ void CUnk00464340::Wrap(unsigned short id, int to)
     if (!m_0[id]) {
         return;
     }
-    int x = *(int *)&id;
+    // Round 4: unsigned short write local, int writes over
+    // the full slot.
+    unsigned short x = id;
     CBit00464340 bs;
     struct {
         unsigned char m_0;
         char _pad[3];
     } b;
     bs.Write((char *)&x, 16, 1);
-    x = m_1000[id].m_4;
+    *(int *)&x = m_1000[id].m_4;
     bs.Write((char *)&x, 32, 1);
-    x = *(int *)&m_1000[id].m_8;
+    *(int *)&x = *(int *)&m_1000[id].m_8;
     bs.Write((char *)&x, 32, 1);
-    x = *(int *)&m_1000[id].m_c;
+    *(int *)&x = *(int *)&m_1000[id].m_c;
     bs.Write((char *)&x, 32, 1);
-    x = *(int *)&m_1000[id].m_10;
+    *(int *)&x = *(int *)&m_1000[id].m_10;
     bs.Write((char *)&x, 32, 1);
-    x = *(int *)&m_1000[id].m_14;
+    *(int *)&x = *(int *)&m_1000[id].m_14;
     bs.Write((char *)&x, 32, 1);
     b.m_0 = m_1000[id].m_18;
     bs.Write((char *)&b, 8, 1);
-    *(unsigned short *)&x = m_1000[id].m_1d;
+    *(int *)&x = m_1000[id].m_1d;
     bs.Write((char *)&x, 16, 1);
-    *(unsigned short *)&x = m_1000[id].m_1f;
+    *(int *)&x = m_1000[id].m_1f;
     bs.Write((char *)&x, 16, 1);
     Helper00462DD0_00464340()->EncodeString(
         m_1000[id].m_0,
@@ -2246,10 +2249,12 @@ struct CUnk00464A80 {
 
 void CUnk00464A80::Wrap(int to, unsigned short id, unsigned int color)
 {
-    CElem00464A80 *e = &m_0[id];
     CBit00464A80 bs;
     int x = *(int *)&id;
     bs.Write((char *)&x, 16, 1);
+    // Round 4: element pointer computed after the id write
+    // (esi=this kept, then add esi,id<<4).
+    CElem00464A80 *e = &m_0[id];
     x = e->m_0;
     bs.Write((char *)&x, 32, 1);
     x = e->m_4;
@@ -2292,10 +2297,11 @@ struct CUnk00464BD0 {
 
 void CUnk00464BD0::Wrap(unsigned short id, unsigned int color)
 {
-    CElem00464BD0 *e = &m_0[id];
     CBit00464BD0 bs;
     int x = *(int *)&id;
     bs.Write((char *)&x, 16, 1);
+    // Round 4: element pointer computed after the id write.
+    CElem00464BD0 *e = &m_0[id];
     x = e->m_0;
     bs.Write((char *)&x, 32, 1);
     x = e->m_4;
@@ -2625,6 +2631,13 @@ struct CUnk00466550 {
 int CUnk00466550::Wrap(unsigned short id, int reason)
 {
     if (id < 1000 && m_24de4[id] && m_25d84[id]) {
+    // Round 4: write temps declared first (frame 0x120,
+    // r stored into the x slot before the callback).
+    int x;
+    struct {
+        unsigned char m_0;
+        char _pad[3];
+    } b;
     int r = (unsigned char)reason;
     g_net00466550->m_4->Method0046AE90(id, r);
     if (g_net00466550->m_0) {
@@ -2640,11 +2653,7 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
     m_2cecc[id] = 0;
     m_23e44[id] = 0;
     CBit00466550 bs;
-    int x = *(int *)&id;
-    struct {
-        unsigned char m_0;
-        char _pad[3];
-    } b;
+    x = *(int *)&id;
     bs.Write((char *)&x, 16, 1);
     b.m_0 = (unsigned char)reason;
     bs.Write((char *)&b, 8, 1);

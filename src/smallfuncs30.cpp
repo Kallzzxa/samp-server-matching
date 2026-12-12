@@ -142,12 +142,10 @@ struct CUnk0040E7C0 {
     short m_1c;
     char _pad3[5];
     unsigned char m_23;
-    int Method(char c);
 };
 
-int CUnk0040E7C0::Method(char c)
+int __fastcall Func0040E7C0(CUnk0040E7C0 *p, char c)
 {
-    CUnk0040E7C0 *p = this;
     if (c == 0x62) {
         return 1;
     }
@@ -212,8 +210,10 @@ extern void Helper0040D430();
 extern void Helper004103D0();
 static void Helper0040D6B0(int a);
 
-static void Func00414FB0(int op, void *a, void *b)
+static void Func00414FB0(int op, void *a0, void *b0)
 {
+    void *a = a0;
+    void *b = b0;
     if (!a) {
         return;
     }
@@ -310,7 +310,8 @@ struct CNode004177F0 {
     CNode004177F0 *m_8;
 };
 
-static __declspec(noinline) void Func004177F0(void *a, void *b, int op)
+static __declspec(noinline) void Func004177F0(void *a, void *b,
+                                              unsigned char op)
 {
     CNode004177F0 *pa = ((CNode004177F0 *)a)->m_8;
     CNode004177F0 *pb = (CNode004177F0 *)b;
@@ -401,11 +402,11 @@ struct CUnk00420800 {
 static void Func00420800(CUnk00420800 *p, int a1, int a2, int a3, int a4,
                          int a5, int a6)
 {
-    void *name;
+    void *db = p->m_0;
     char *entry;
+    void *name;
     void *x;
     char flag = 0;
-    void *db = p->m_0;
     x = Helper0041C720(p);
     if (!x) {
         return;
@@ -504,6 +505,7 @@ unsigned char CUnk0044DB30::ReadCompressed(unsigned char *output,
                                            int numberOfBitsToRead,
                                            unsigned char unsignedData)
 {
+    unsigned char *out = output;
     int byteCount = (numberOfBitsToRead >> 3) - 1;
     unsigned char hiByte;
     unsigned char loByte;
@@ -514,7 +516,6 @@ unsigned char CUnk0044DB30::ReadCompressed(unsigned char *output,
         hiByte = 0xff;
         loByte = 0xf0;
     }
-    unsigned char *out = output;
     while (byteCount > 0) {
         if (m_8 + 1 > m_0) {
             return 0;
@@ -735,8 +736,12 @@ __int64 Func0044E970(__int64 unused)
     }
     __int64 counter;
     Import004B20B4(&counter);
-    __int64 q = (counter * 1000) / g_004ED578;
-    return (((counter >> 32) * 1000) % g_004ED578) + q * 1000;
+    unsigned __int64 q =
+        ((unsigned __int64)counter * 1000) /
+        (unsigned __int64)g_004ED578;
+    return (__int64)((((unsigned __int64)(counter >> 32) * 1000) %
+                       (unsigned __int64)g_004ED578) +
+                      q * 1000);
 }
 
 // ---- 0x0044ec50: tree iterator advance ----
@@ -841,8 +846,8 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
         unsigned short &cnt = *count;
         if (out) {
             int found = 0;
-            for (unsigned short i = 0; i < m_8; i++) {
-                CEntry0044FF40 *e = &m_33c[i];
+            CEntry0044FF40 *e = m_33c;
+            for (int i = 0; i < m_8; i++, e++) {
                 if (e->m_0 && e->m_cb0 == 8) {
                     if (found < cnt) {
                         *out = *(CId30 *)((char *)e + 1);
@@ -854,8 +859,8 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
             cnt = (unsigned short)found;
         } else {
             int found = 0;
-            for (unsigned short i = 0; i < m_8; i++) {
-                CEntry0044FF40 *e = &m_33c[i];
+            CEntry0044FF40 *e = m_33c;
+            for (int i = 0; i < m_8; i++, e++) {
                 if (e->m_0 && e->m_cb0 == 8) {
                     found++;
                 }
@@ -1127,25 +1132,25 @@ void Func004511E0(unsigned int *a, unsigned int bits)
         unsigned int prev = a[0];
         a[0] = prev << rem;
         unsigned int cur = a[1];
-        a[1] = (cur << rem) | (prev >> (32 - rem));
+        a[1] = (prev >> (32 - rem)) | (cur << rem);
         prev = cur;
         cur = a[2];
-        a[2] = (cur << rem) | (prev >> (32 - rem));
+        a[2] = (prev >> (32 - rem)) | (cur << rem);
         prev = cur;
         cur = a[3];
-        a[3] = (cur << rem) | (prev >> (32 - rem));
+        a[3] = (prev >> (32 - rem)) | (cur << rem);
         prev = cur;
         cur = a[4];
-        a[4] = (cur << rem) | (prev >> (32 - rem));
+        a[4] = (prev >> (32 - rem)) | (cur << rem);
         prev = cur;
         cur = a[5];
-        a[5] = (cur << rem) | (prev >> (32 - rem));
+        a[5] = (prev >> (32 - rem)) | (cur << rem);
         prev = cur;
         cur = a[6];
-        a[6] = (cur << rem) | (prev >> (32 - rem));
+        a[6] = (prev >> (32 - rem)) | (cur << rem);
         prev = cur;
         cur = a[7];
-        a[7] = (cur << rem) | (prev >> (32 - rem));
+        a[7] = (prev >> (32 - rem)) | (cur << rem);
     }
 }
 
@@ -1288,13 +1293,12 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
     // pushes a12..a8, builds the id in place (sub esp,8), then
     // pushes a5..a1.  Pre-constructing it preloads a6/a1 and
     // delays the word store past the a1 push.
+    CId30 id(a6, (unsigned short)a1);
     if (a2) {
-        return V21(a1, ((int *)a2)[3], ((int *)a2)[0], a3, a4, a5,
-                   CId30(a6, (unsigned short)a1), a8, a9, a10, a11,
-                   a12);
+        return V21(a1, ((int *)a2)[3], ((int *)a2)[0], a3, a4, a5, id,
+                   a8, a9, a10, a11, a12);
     }
-    return V21(a1, 0, 0, a3, a4, a5, CId30(a6, (unsigned short)a1),
-               a8, a9, a10, a11, a12);
+    return V21(a1, 0, 0, a3, a4, a5, id, a8, a9, a10, a11, a12);
 }
 
 // ---- 0x00452e40: bigint combine (cdecl, 10 args) ----
@@ -1318,16 +1322,22 @@ void Func00452E40(void *a1, int a2, int a3, int a4, int a5, void *a6,
     unsigned int local2[8];
     unsigned int local1[8];
     unsigned int local4[4];
-    *(C4Limbs30 *)local1 = *(C4Limbs30 *)a1;
+    local1[0] = ((unsigned int *)a1)[0];
     local1[4] = 0;
+    local1[1] = ((unsigned int *)a1)[1];
     local1[5] = 0;
+    local1[2] = ((unsigned int *)a1)[2];
     local1[6] = 0;
+    local1[3] = ((unsigned int *)a1)[3];
     local1[7] = 0;
     Helper004517F0(local1, a2);
-    *(C4Limbs30 *)local2 = *(C4Limbs30 *)p6;
+    local2[0] = p6[0];
     local2[4] = 0;
+    local2[1] = p6[1];
     local2[5] = 0;
+    local2[2] = p6[2];
     local2[6] = 0;
+    local2[3] = p6[3];
     local2[7] = 0;
     Helper004528C0(local1, local2, local1);
     *(C4Limbs30 *)local4 = *(C4Limbs30 *)local1;

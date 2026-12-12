@@ -196,10 +196,12 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     }
 
     if (time >= m_440) {
-        float ratio = (m_458 + m_45c) != 0
-                          ? (float)m_458 /
-                                ((float)m_458 + (float)m_45c)
-                          : 0.0f;
+        float ratio;
+        if ((m_458 + m_45c) != 0)
+            ratio = (float)m_458 /
+                    ((float)m_458 + (float)m_45c);
+        else
+            ratio = 0.0f;
 
         if (now == 0) {
             if (ratio > 0.02f) {

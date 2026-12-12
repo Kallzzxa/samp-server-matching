@@ -279,10 +279,12 @@ static void Helper0042FF90(CUnk004300C0 *p);
 
 int Func004300C0(CUnk004300C0 &r)
 {
-    CUnk004300C0 *p = &r;
-    Helper0042FF90(p);
-    p->Method();
-    return p->m_1e;
+    // Orig keeps the Mem* in EDI across both calls (obj ESI
+    // with a named p local); using the reference directly is
+    // the fresh shape for that allocation.
+    Helper0042FF90(&r);
+    r.Method();
+    return r.m_1e;
 }
 
 extern int Helper0042FF90B(char *z, void *r);
@@ -467,7 +469,11 @@ void Func004167E0(void *a)
     // into the argument) keeps the lo/hi pair in registers.
     __int64 v;
     Helper00412DE0(8, &v);
-    __int64 w = v;
+    // Orig loads hi into ECX before lo into EAX (obj swapped
+    // the pair); explicit hi-then-lo dword copy is that order.
+    __int64 w;
+    ((int *)&w)[1] = ((int *)&v)[1];
+    ((int *)&w)[0] = ((int *)&v)[0];
     if (w < 0)
         w = -(w ^ (__int64)0x8000000000000000ULL);
     Helper0040DDD0(a, w);
@@ -624,9 +630,12 @@ __declspec(noinline) void *Func0040AE30(CNode0040AE30 *pp_, int n)
 {
     CNode0040AE30 **pp = (CNode0040AE30 **)pp_;
     CNode0040AE30 *node = *pp;
+    // Orig duplicates the null epilogue (jne body / pop / ret)
+    // instead of merging it with the final return; an
+    // else-if chain returning literal 0 is that shape.
     if (!node)
-        return node;
-    if (n == 1) {
+        return 0;
+    else if (n == 1) {
         *pp = node->m_8;
         node->m_8 = 0;
         node->m_c = 0;
@@ -687,7 +696,7 @@ void *Func0040AE90(void *p_)
     // with p in ESI and &cur->m_8 in EDI.  Volatile pp is
     // the shape that forces that home slot + reloads; the
     // head-reference form kept pp in a register instead.
-    CNode0040AE30 *pp = ((CNode0040AE30 *)p_)->m_8;
+    CNode0040AE30 *volatile pp = ((CNode0040AE30 *)p_)->m_8;
     CNode0040AE30 *p = (CNode0040AE30 *)p_;
     p->m_8 = 0;
     p->m_c = 0;

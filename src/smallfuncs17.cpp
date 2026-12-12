@@ -301,9 +301,10 @@ int Func0041A910(void *a, CUnk0041A910 *node)
 
 static void Helper0040D1E0(void *p);
 // sqlite3VdbeMemGrow(pMem, n, preserve): preserve in EAX, n in
-// ECX, pMem on stack. Variadic tail forces sub to the stack;
-// (preserve,size,sub) plain put sub in EAX / preserve in EDX.
-static int Helper00414B80(int preserve, int size, void *sub, ...);
+// ECX, pMem on stack. pMem passed through the variadic tail so
+// it is pushed; named (preserve,size,sub,...) put sub in EBX and
+// size in EAX in the dummy, swapping caller sub/size registers.
+static int Helper00414B80(int preserve, int size, ...);
 
 // 0x004154a0
 struct CSub004154A0 {
@@ -429,8 +430,8 @@ int Func00411410(int a, int len1, char *s1, int len2, char *s2)
     n = len1 < len2 ? len1 : len2;
     rc = memcmp(s1, s2, n);
     if (rc == 0) {
-        if (a && Helper004113F0(len1 - n, &s1[n]) &&
-            Helper004113F0(len2 - n, &s2[n])) {
+        if (a && Helper004113F0(len1 - n, s1 + n) &&
+            Helper004113F0(len2 - n, s2 + n)) {
             /* Leave rc unchanged at 0 */
         } else {
             rc = len1 - len2;
@@ -929,10 +930,10 @@ struct CUnk00416FC0 {
 int Func00416FC0(CUnk00416FC0 *s, int val, int flag)
 {
     void *db;
+    CUnk00416FC0 *p = s;
     CElem00416FC0 *pOld;
     CElem00416FC0 *pTerm;
     int idx;
-    CUnk00416FC0 *p = s;
     if (p->m_14 >= p->m_18) {
         db = p->m_0->m_0;
         pOld = p->m_1c;
@@ -1449,8 +1450,6 @@ static __declspec(noinline) void * Helper00409AB0(int a)
 // (consumed up front), BL=enc (byte-tested after the calls).
 static __declspec(noinline) int Helper0041FE60(int a, unsigned char flag)
 {
-    if (flag == 0xff)
-        return Helper00415810((void *)a, flag);
     if (!a)
         return 0;
     unsigned short w = ((unsigned short *)a)[0xe];
@@ -1461,14 +1460,8 @@ static __declspec(noinline) int Helper0041FE60(int a, unsigned char flag)
     ((unsigned short *)a)[0xe] =
         (unsigned short)(w | ((w & 0x10) >> 3));
     Helper00407E50((void *)a); // expandBlob
-    if (w & 2) {
-        if ((flag & 8) && (n & 1) &&
-            Helper00407E10(n)) // VdbeMemMakeWriteable
-            return 0;
-        Helper00407E90((void *)n); // VdbeMemNulTerminate
-    } else if (flag == 1 || flag == 2) {
+    if (flag == 1 || flag == 2)
         Helper00407E90((void *)n); // VdbeMemStringify(pVal, enc)
-    }
     if (enc == (flag & ~8))
         return n;
     return 0;
@@ -1692,8 +1685,12 @@ static __declspec(noinline) void Helper004163B0(void *s)
 // Real 0x00414b80 sqlite3VdbeMemGrow(Mem *pMem, int n, int preserve):
 // preserve in EAX, n in ECX, pMem on the stack.
 static __declspec(noinline) int Helper00414B80(int preserve, int size,
-                                                void *sub, ...)
+                                                ...)
 {
+    va_list ap;
+    va_start(ap, size);
+    void *sub = va_arg(ap, void *);
+    va_end(ap);
     void **m = (void **)sub;
     void *db;
     void *zMalloc;

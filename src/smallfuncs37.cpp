@@ -920,9 +920,9 @@ struct CUnk0040DA70 {
     void *m_20;                 // zMalloc
 };
 
-static int Func0040DA70_37C(unsigned int type,
-                             const unsigned char *buf,
-                             CUnk0040DA70 *out)
+static __declspec(noinline) int Func0040DA70_37C(unsigned int type,
+                                                  const unsigned char *buf,
+                                                  CUnk0040DA70 *out)
 {
     switch (type) {
     case 0:
@@ -986,6 +986,18 @@ static int Func0040DA70_37C(unsigned int type,
         out->m_1c = (unsigned short)((type & 1) ? 0x1002 : 0x1010);
         return out->m_18;
     }
+}
+
+// Per-callee anchor for 0x0040da70, shaped like the real caller
+// (OP_Column: serial type read from the record header into EAX,
+// buf in ECX, pMem in ESI). Kept out of the combined Anchor37F4
+// sum: sharing one big anchor expression with six other static
+// calls flipped this function to a stack-arg1 convention
+// (508 vs 436) even with distinct anchor arguments.
+int Anchor37DA70(const unsigned char *hdr, const unsigned char *buf,
+                 CUnk0040DA70 *out)
+{
+    return Func0040DA70_37C(hdr[0], buf, out);
 }
 
 // ---- 0x00410a30 (sqlite3GetToken; eax=z, stack tokenType) ----
@@ -1416,7 +1428,8 @@ struct CUnk00419820 {
     void *m_10;                 // p4
 };
 
-static char *Func00419820_37C(CUnk00419820 *op, char *buf, int n)
+static __declspec(noinline) char *Func00419820_37C(CUnk00419820 *op,
+                                                    char *buf, int n)
 {
     switch (op->m_1) {
     case -18:
@@ -1505,6 +1518,15 @@ static char *Func00419820_37C(CUnk00419820 *op, char *buf, int n)
         buf[0] = 0;
         return buf;
     }
+}
+
+// Per-callee anchor for 0x00419820, shaped like the real caller
+// (sqlite3VdbeList: pOp in EAX, zTemp/nTemp pushed). Kept out of
+// the combined Anchor37F4 sum for the same reason as Anchor37DA70
+// above (stack-arg1 flip, 740 vs 726).
+char *Anchor3719820(CUnk00419820 *op, char *buf, int n)
+{
+    return Func00419820_37C(op, buf, n);
 }
 
 // ---- 0x0041c290 (generateSortTail; 5 stack args, plain ret) ----
@@ -2786,6 +2808,11 @@ void CUnk004519C0::Method(char *name, int timeout)
 // 0x00403aa0 / 0x00405f60 have real in-TU callers (0x00403e00 /
 // the string natives) and are deliberately not anchored here:
 // same-argument anchor calls poison the convention choice.
+// 0x0040da70 / 0x00419820 have their own per-callee anchors next
+// to their definitions (Anchor37DA70 / Anchor3719820) plus
+// __declspec(noinline): in this combined sum they flipped to a
+// stack-arg1 convention (508/740 vs orig 436/726) even after the
+// anchor arguments were made distinct.
 int Anchor37F4(void *p, int i)
 {
     int token = i + 1;
@@ -2795,11 +2822,7 @@ int Anchor37F4(void *p, int i)
            Func00404EF0((int *)p, (char *)p + i, (unsigned int)(i + 3),
                         i + 4) +
            (Func004053D037B((char *)p + i, dst, (unsigned int)(i + 5)) != 0) +
-           Func0040DA70_37C((unsigned int)(i + 6),
-                            (const unsigned char *)p + i,
-                            (CUnk0040DA70 *)dst) +
            Func00410A30_37C((const char *)p + i, &token) +
-           (Func00419820_37C((CUnk00419820 *)p, dst, i + 7) != 0) +
            Func0041C8B0_37D(i + 8, (CParse37D *)p,
                             (CSelect37D *)((char *)p + i),
                             (CDest37D *)dst, (CDest37D *)((char *)p + i),

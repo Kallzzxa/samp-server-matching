@@ -91,11 +91,13 @@ void Func0048E760(CEnc43a *enc)
     unsigned int count;
     unsigned int i;
     unsigned int j;
+    void *rc;
 
-    // Round 3: rc pointer materialized after the first
-    // store (mov [esi+44],ebp; push edi; lea eax,[esi+98]).
+    // Round 4: rc declared with the other locals, assigned
+    // after the first store (mov [esi+44],ebp; push edi;
+    // lea eax,[esi+98]).
     EU43a(enc, 0x44) = 0;
-    void *rc = EP43a(enc, 0x98);
+    rc = EP43a(enc, 0x98);
     EU43a(enc, 0x34) = 0;
     EU43a(enc, 0x38) = 0;
     EU43a(enc, 0x3c) = 0;
@@ -116,9 +118,10 @@ void Func0048E760(CEnc43a *enc)
         ((unsigned short *)EP43a(enc, 0x325b8))[i] = 0x400;
         ((unsigned short *)EP43a(enc, 0x325d0))[i] = 0x400;
     }
-    spec = *(unsigned short **)EP43a(enc, 0x60);
-    // Round 3: 0x4c loaded first (edi), then 0x48 (ecx).
+    // Round 4: count before spec load (edi=[0x4c], ecx=[0x48],
+    // add, then edi=spec pointer).
     count = 0x300 << (EU43a(enc, 0x4c) + EU43a(enc, 0x48));
+    spec = *(unsigned short **)EP43a(enc, 0x60);
     for (i = 0; i < count; i++)
         spec[i] = 0x400;
     probs = (unsigned short *)EP43a(enc, 0x32768);
@@ -586,7 +589,9 @@ void Func0048EE60(float m00, float m01, float m02,
 
 // ---- SA-MP packet / broadcast shapes ----
 struct CBit43a {
-    char _pad[0x11c];
+    // Round 4: 0x114 like every other CBit copy (0x11c made
+    // the 0x48f2f0/0x48f420 frames 8 bytes too large).
+    char _pad[0x114];
     CBit43a();
     ~CBit43a();
     void Write(char *data, int bits, int flag);
@@ -697,15 +702,16 @@ void CUnk0048F420::Method(int id, CData43a *data)
     // (len slot, len2 in ebx, w materialized late).
     CBit43a bs;
     unsigned short w;
-    unsigned char b;
+    // Round 4: CByte struct temp (low slot byte).
+    CByte43a b;
     int len = strlen(data->m_0);
     int len2 = strlen(data->m_41);
     w = m_d5;
     bs.Write((char *)&w, 0x10, 1);
-    b = (unsigned char)len;
+    b.m_0 = (unsigned char)len;
     bs.Write((char *)&b, 8, 1);
     bs.Write2(data->m_0, (unsigned char)len);
-    b = (unsigned char)len2;
+    b.m_0 = (unsigned char)len2;
     bs.Write((char *)&b, 8, 1);
     bs.Write2(data->m_41, (unsigned char)len2);
     *(int *)&w = data->m_82;
@@ -1953,10 +1959,10 @@ void CUnk00492F60::Wrap(unsigned short id)
     if ((unsigned short)pid < 1000) {
         m_361[(unsigned short)pid] = 1;
         CBit43c bs;
-        // Round 3: plain unsigned char temp (slot below x).
-        unsigned char b;
+        // Round 4: CByte struct temp (low slot byte).
+        CByte43b b;
         int x;
-        b = m_0;
+        b.m_0 = m_0;
         bs.Write((char *)&b, 8, 1);
         x = m_1351 == 2;
         bs.Write((char *)&x, 32, 1);
@@ -1981,7 +1987,7 @@ void CUnk00492F60::Wrap(unsigned short id)
         }
         bs.Write2(m_321, 0x20);
         unsigned char count = m_1352;
-        b = count;
+        b.m_0 = count;
         bs.Write((char *)&b, 8, 1);
         if (count > 0) {
             char *e = m_21[0].m_0;
@@ -1994,7 +2000,7 @@ void CUnk00492F60::Wrap(unsigned short id)
         if (m_1351 == 2) {
             bs.Write2(m_341, 0x20);
             count = m_1353;
-            b = count;
+            b.m_0 = count;
             bs.Write((char *)&b, 8, 1);
             if (count > 0) {
                 char *e = m_21[0].m_20;
@@ -2336,6 +2342,9 @@ void CUnk00494C30::Wrap()
 {
     CBit43c bs;
     Method00493960(g_sz004BFF28_43c, &bs, 0xffff, 2);
+    // Round 4: global zeroed before the pool deletes (plain
+    // immediate store, not the zero register from deletes).
+    g_0051C180_43c = 0;
     m_8->Method00465F60();
     if (m_0) { delete m_0; m_0 = 0; }
     if (m_c) { delete m_c; m_c = 0; }
@@ -2346,8 +2355,6 @@ void CUnk00494C30::Wrap()
     if (m_24) { delete m_24; m_24 = 0; }
     if (m_20) { delete m_20; m_20 = 0; }
     if (m_28) { delete m_28; m_28 = 0; }
-    // Round 3: plain store (mov [addr],0 immediate).
-    g_0051C180_43c = 0;
     m_5a = 0;
     m_59 = 12;
     m_5d = 1;
@@ -2370,11 +2377,12 @@ void CUnk00494DC0::Wrap(CPacket43c *packet)
     CPlayerPool43c *pool = m_8;
     CPlayer43c *player = pool->Get(packet->m_0);
     char buf[0x44];
-    unsigned char a;
+    // Round 4: CByte struct temp (low slot byte).
+    CByte43b a;
     CBit43c bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
-        a = 0;
+        a.m_0 = 0;
         bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x44);
         if (player && Helper0048EDC0(buf + 0x26) &&
@@ -2409,11 +2417,12 @@ void CUnk00494FD0::Wrap(CPacket43c *packet)
     CPlayerPool43c *pool = m_8;
     CPlayer43c *player = pool->Get(packet->m_0);
     char buf[0x40];
-    unsigned char a;
+    // Round 4: CByte struct temp (low slot byte).
+    CByte43b a;
     CBit43c bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
-        a = 0;
+        a.m_0 = 0;
         bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x3f);
         if (player) {
@@ -2729,11 +2738,12 @@ void CUnk00495140::Wrap(CPacket43d *packet)
     CPlayerPool43d *pool = m_8;
     CPlayer43d *player = pool->Get(packet->m_0);
     char buf[24];
-    unsigned char a;
+    // Round 4: CByte struct temp (low slot byte).
+    CByte43d a;
     CBit43d bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
-        a = 0;
+        a.m_0 = 0;
         bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x18);
         if (player) {
@@ -3176,8 +3186,8 @@ struct CUnk00496CE0 {
 void CUnk00496CE0::Wrap(int id)
 {
     CBit43d bs;
-    // Round 3: plain unsigned char temp declared before x.
-    unsigned char b;
+    // Round 4: CByte struct temp declared before x.
+    CByte43d b;
     int x;
     int i = 0;
     if (m_109) {
@@ -3187,7 +3197,7 @@ void CUnk00496CE0::Wrap(int id)
             bs.Write((char *)&x, 32, 1);
             x = m_109;
             bs.Write((char *)&x, 32, 1);
-            b = elem->m_0;
+            b.m_0 = elem->m_0;
             bs.Write((char *)&b, 8, 1);
             x = elem->m_1;
             bs.Write((char *)&x, 32, 1);
@@ -3203,9 +3213,9 @@ void CUnk00496CE0::Wrap(int id)
             bs.Write((char *)&x, 32, 1);
             x = elem->m_223;
             bs.Write((char *)&x, 32, 1);
-            b = elem->m_227;
+            b.m_0 = elem->m_227;
             bs.Write((char *)&b, 8, 1);
-            b = elem->m_228;
+            b.m_0 = elem->m_228;
             bs.Write((char *)&b, 8, 1);
             if (g_004FC438) {
                 g_004FC438->Send00493C10(g_sz004C006C, &bs, id, 2);
@@ -3233,12 +3243,17 @@ void CUnk00496F60::Wrap(int id, unsigned char type, int value)
     int gmret;
     int result;
     CScript43d *gm;
+    // Round 4: player/sub/elem declared at the top (frame
+    // 0x118 with this stored at esp+4 in original).
+    CPlayer43d *player;
+    CSub43d *sub;
+    CElem43d *elem;
     char buf[256];
     if (!g_004FC438 || !g_004FC438->m_8 ||
         (unsigned short)id >= 1000) {
         return;
     }
-    CPlayer43d *player = g_004FC438->m_8->m_25d84[(unsigned short)id];
+    player = g_004FC438->m_8->m_25d84[(unsigned short)id];
     if (!player) {
         return;
     }
@@ -3250,7 +3265,7 @@ void CUnk00496F60::Wrap(int id, unsigned char type, int value)
     result = g_004FC438->m_4->Method0046D0F0(id, type, value);
     if (result)
         gmret = gm->Method0046F890(id, type, value);
-    CSub43d *sub = player->m_30cf;
+    sub = player->m_30cf;
     if (sub->m_1028) {
         return;
     }
@@ -3258,7 +3273,6 @@ void CUnk00496F60::Wrap(int id, unsigned char type, int value)
         sub->Method004881A0();
         return;
     }
-    CElem43d *elem;
     if (type == 2) {
         elem = Method00496F20(value);
     } else if (type == 1) {

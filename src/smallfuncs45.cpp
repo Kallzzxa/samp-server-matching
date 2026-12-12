@@ -359,7 +359,7 @@ static int Func00411CD0(const char *zMod, CDate45 *p)
     z[n] = 0;
     switch (z[0]) {
     case 'l': {
-        if (memcmp(z, "localtime", 10) == 0) {
+        if (strcmp(z, "localtime") == 0) {
             Helper004076B0_45(p);
             p->m_0 += Helper00411BA0_45(p);
             Helper00407AA0_45(p);
@@ -368,12 +368,12 @@ static int Func00411CD0(const char *zMod, CDate45 *p)
         break;
     }
     case 'u': {
-        if (memcmp(z, "unixepoch", 10) == 0 && p->m_2a) {
+        if (strcmp(z, "unixepoch") == 0 && p->m_2a) {
             p->m_0 = (p->m_0 + 43200) / 86400 +
                      21086676 * (__int64)10000000;
             Helper00407AA0_45(p);
             rc = 0;
-        } else if (memcmp(z, "utc", 4) == 0) {
+        } else if (strcmp(z, "utc") == 0) {
             __int64 c1;
             Helper004076B0_45(p);
             c1 = Helper00411BA0_45(p);
@@ -385,7 +385,7 @@ static int Func00411CD0(const char *zMod, CDate45 *p)
         break;
     }
     case 'w': {
-        if (memcmp(z, "weekday ", 8) == 0 &&
+        if (strncmp(z, "weekday ", 8) == 0 &&
             Helper004085D0_45(&z[8], &r) > 0 &&
             (n = (int)r) == r && n >= 0 && r < 7) {
             __int64 Z;
@@ -403,7 +403,7 @@ static int Func00411CD0(const char *zMod, CDate45 *p)
         break;
     }
     case 's': {
-        if (memcmp(z, "start of ", 9) != 0)
+        if (strncmp(z, "start of ", 9) != 0)
             break;
         z += 9;
         Helper004078C0_45(p);
@@ -412,15 +412,15 @@ static int Func00411CD0(const char *zMod, CDate45 *p)
         p->m_20 = 0.0;
         p->m_2b = 0;
         p->m_2a = 0;
-        if (memcmp(z, "month", 6) == 0) {
+        if (strcmp(z, "month") == 0) {
             p->m_10 = 1;
             rc = 0;
-        } else if (memcmp(z, "year", 5) == 0) {
+        } else if (strcmp(z, "year") == 0) {
             Helper004078C0_45(p);
             p->m_c = 1;
             p->m_10 = 1;
             rc = 0;
-        } else if (memcmp(z, "day", 4) == 0) {
+        } else if (strcmp(z, "day") == 0) {
             rc = 0;
         }
         break;
@@ -465,19 +465,19 @@ static int Func00411CD0(const char *zMod, CDate45 *p)
         Helper004076B0_45(p);
         rc = 0;
         rRounder = r < 0 ? -0.5 : +0.5;
-        if (n == 3 && memcmp(z, "day", 4) == 0) {
+        if (n == 3 && strcmp(z, "day") == 0) {
             p->m_0 += (__int64)(r * 86400000.0 + rRounder);
-        } else if (n == 4 && memcmp(z, "hour", 5) == 0) {
+        } else if (n == 4 && strcmp(z, "hour") == 0) {
             p->m_0 += (__int64)(r * (86400000.0 / 24.0) +
                                 rRounder);
-        } else if (n == 6 && memcmp(z, "minute", 7) == 0) {
+        } else if (n == 6 && strcmp(z, "minute") == 0) {
             p->m_0 += (__int64)(r * (86400000.0 / (24.0 * 60.0)) +
                                 rRounder);
-        } else if (n == 6 && memcmp(z, "second", 7) == 0) {
+        } else if (n == 6 && strcmp(z, "second") == 0) {
             p->m_0 += (__int64)(r * (86400000.0 /
                                       (24.0 * 60.0 * 60.0)) +
                                 rRounder);
-        } else if (n == 5 && memcmp(z, "month", 6) == 0) {
+        } else if (n == 5 && strcmp(z, "month") == 0) {
             int x, y;
             Helper00407A90_45(p);
             p->m_c += (int)r;
@@ -491,7 +491,7 @@ static int Func00411CD0(const char *zMod, CDate45 *p)
             if (y != r)
                 p->m_0 += (__int64)((r - y) * 30.0 * 86400000.0 +
                                     rRounder);
-        } else if (n == 4 && memcmp(z, "year", 5) == 0) {
+        } else if (n == 4 && strcmp(z, "year") == 0) {
             int y = (int)r;
             Helper00407A90_45(p);
             p->m_8 += y;
@@ -818,7 +818,7 @@ void Func004402E0(CParse45 *pParse, CTable45 *pTab, int baseCur,
 int Anchor45(const char *z, CDate45 *p, int i)
 {
     int rc = Func00411CD0(z, p);
-    return rc + i + p->m_8;
+    return rc + i;
 }
 
 // Declaration-only static callees need bodies for modern MSVC

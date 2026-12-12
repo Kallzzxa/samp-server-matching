@@ -240,18 +240,18 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                       pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK);
             goto cleanup;
         }
-        if (pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES) {
-            pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
-            pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
-        } else {
+        if (!(pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES)) {
             pPluginData->AmxLoad = NULL;
             pPluginData->AmxUnload = NULL;
+        } else {
+            pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
+            pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
         }
 
-        if (pPluginData->dwSupportFlags & SUPPORTS_PROCESS_TICK) {
-            pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
-        } else {
+        if (!(pPluginData->dwSupportFlags & SUPPORTS_PROCESS_TICK)) {
             pPluginData->ProcessTick = NULL;
+        } else {
+            pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
         }
 
         if (!pPluginData->Load(m_pPluginData)) {

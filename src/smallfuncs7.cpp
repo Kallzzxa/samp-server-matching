@@ -104,14 +104,23 @@ extern int Helper00408380(int a, int b, int c);
 extern CObj0041BA90 *Helper0041B710(int a, void *p, int result);
 
 struct CUnk0041BA90 {
-    CObj0041BA90 *Wrap(int a, unsigned char b, ...);
+    char _pad[4];
 };
 
-CObj0041BA90 *CUnk0041BA90::Wrap(int a, unsigned char b, ...)
+struct CArg0041BA90 {
+    int m_0;
+    unsigned char m_4;
+};
+
+// Orig: this in ECX, a/b on the stack, plain ret -- __fastcall with
+// a struct second argument. Mangling changes to
+// ?Wrap0041BA90@@YIPAUCObj0041BA90@@PAUCUnk0041BA90@@UCArg0041BA90@@@Z.
+CObj0041BA90 *__fastcall Wrap0041BA90(CUnk0041BA90 *self, CArg0041BA90 arg)
 {
-    CObj0041BA90 *p = Helper0041B710(a, this, Helper00408380(2, 1, 0));
+    CObj0041BA90 *p = Helper0041B710(arg.m_0, self,
+                                     Helper00408380(2, 1, 0));
     if (p) {
-        p->m_b3 = b;
+        p->m_b3 = arg.m_4;
     }
     return p;
 }
@@ -165,8 +174,9 @@ extern void Helper004031D0(CArg004061F0 *p, int *out);
 
 int Wrap004061F0(int a, CArg004061F0 *p)
 {
+    int m4 = p->m_4;
     int local = 0;
-    if (!Helper00403100(a, p->m_4, &p)) {
+    if (!Helper00403100(a, m4, &p)) {
         Helper004031D0(p, &local);
     }
     return local;
@@ -908,10 +918,10 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     node->m_107 = b;
     node->m_ff = a;
     node->m_103 = a;
+    node->m_10f = c;
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
-    node->m_10f = c;
     CPair00482F40 value;
     value.m_0 = m_c;
     value.m_4 = node;
@@ -1207,13 +1217,15 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     // the global in ECX; named g/pool/b locals widened w into ESI and
     // pushed the pool pointer into EBX.
     unsigned short w = p->m_w8;
-    if (w < 1000 && g_p00475D30->GetPlayer(w) && g_p00475D30->m_18) {
-        if (p->m_b4 >= 0x80) {
-            ((CObj00475D30 *)0)->Helper(w);
-        } else {
-            g_p00475D30->m_18->m_pp[p->m_b4]->Helper(w);
+    if (w < 1000 && g_p00475D30->GetPlayer(w)) {
+        if (g_p00475D30->m_18) {
+            if (p->m_b4 >= 0x80) {
+                ((CObj00475D30 *)0)->Helper(w);
+            } else {
+                g_p00475D30->m_18->m_pp[p->m_b4]->Helper(w);
+            }
+            return 1;
         }
-        return 1;
     }
     return 0;
 }
@@ -1224,6 +1236,7 @@ struct CId00453A50 {
     int m_0;
     unsigned short m_w4;
     CId00453A50(int a, unsigned short b) : m_0(a), m_w4(b) {}
+    ~CId00453A50() {}
 };
 #pragma pack(pop)
 
@@ -1432,6 +1445,7 @@ struct CArg004909D0 {
 
 struct CIter004909D0 {
     void *m_0;
+    ~CIter004909D0() {}
 };
 
 struct CUnk004909D0 {
@@ -1482,14 +1496,15 @@ int Wrap00409750(CArg00409750 *p, int *out)
 {
     int result;
     if (p->m_bc >= 2) {
-        *out = 1;
+        *out = true;
         return 0;
     }
-    result = Import00409750(p->m_8, g_counter00409750 + 1, 0, 1, 0);
+    int id = p->m_8;
+    result = Import00409750(id, g_counter00409750 + 1, 0, 1, 0);
     if (result) {
         Import00409751(p->m_8, g_counter00409750 + 1, 0, 1, 0);
     }
-    *out = result ? 0 : 1;
+    *out = (result == 0);
     return 0;
 }
 
@@ -1843,7 +1858,7 @@ struct CSub0045BE10 {
 struct CUnk0045BE10 {
     char _pad[0xc];
     CNode0045BE10 **m_c;
-    unsigned int m_10;
+    volatile unsigned int m_10;
     unsigned int m_14;
     unsigned int m_18;
     char _pad2[0x708 - 0x1c];
@@ -1920,29 +1935,36 @@ struct CNode0040C470 {
 struct CUnk0040C470 {
     int m_0;
     CNode0040C470 *m_pp[1];
-    void Insert(CNode0040C470 *node, ...);
 };
 
-void CUnk0040C470::Insert(CNode0040C470 *node, ...)
+struct CArg0040C470 {
+    CNode0040C470 *m_0;
+};
+
+// Orig: this in ECX, node on the stack, plain ret -- __fastcall
+// with a struct second argument. Mangling changes to
+// ?Insert0040C470@@YIXPAUCUnk0040C470@@UCArg0040C470@@@Z.
+void __fastcall Insert0040C470(CUnk0040C470 *self, CArg0040C470 arg)
 {
+    CNode0040C470 *node = arg.m_0;
     if (node && node->m_b9) {
         int pos = 0;
         unsigned int key = node->m_4;
-        CNode0040C470 **pp = m_pp;
-        while (pos < m_0) {
+        CNode0040C470 **pp = self->m_pp;
+        while (pos < self->m_0) {
             if ((*pp)->m_4 > key) {
-                for (int i = m_0; i > pos; i--) {
-                    m_pp[i] = m_pp[i - 1];
+                for (int i = self->m_0; i > pos; i--) {
+                    self->m_pp[i] = self->m_pp[i - 1];
                 }
-                m_pp[pos] = node;
-                m_0++;
+                self->m_pp[pos] = node;
+                self->m_0++;
                 return;
             }
             pos++;
             pp++;
         }
-        m_pp[m_0] = node;
-        m_0++;
+        self->m_pp[self->m_0] = node;
+        self->m_0++;
     }
 }
 
@@ -1971,11 +1993,14 @@ void CUnk0044EAF0::Clear()
         m_4 = next;
         if (next == m_c) {
             m_4 = 0;
-            operator delete(m_0[m_c - 1]);
+            void *p = m_0[m_c - 1];
+            operator delete(p);
         } else if (!next) {
-            operator delete(m_0[m_c - 1]);
+            void *p = m_0[m_c - 1];
+            operator delete(p);
         } else {
-            operator delete(m_0[next - 1]);
+            void *p = m_0[next - 1];
+            operator delete(p);
         }
     }
 }
@@ -2036,16 +2061,17 @@ extern void Helper004B08C3();
 int CUnk004903A0::Compare(unsigned int pos, unsigned int count,
                           const char *str, unsigned int n) const
 {
-    if (m_0.m_14 < pos) {
+    unsigned int p = pos;
+    if (m_0.m_14 < p) {
         Helper004B08C3();
     }
-    unsigned int available = m_0.m_14 - pos;
+    unsigned int available = m_0.m_14 - p;
     if (available < count) {
         count = available;
     }
     if (count) {
         unsigned int len = count < n ? count : n;
-        int result = memcmp(m_0.c_str() + pos, str, len);
+        int result = memcmp(m_0.c_str() + p, str, len);
         if (result) {
             return result;
         }
@@ -2085,11 +2111,12 @@ CUnk00469A00 *CUnk00469A00::Erase(unsigned int pos, unsigned int count)
     if (available < count) {
         count = available;
     }
-    if (count) {
+    if (count > 0) {
         memmove(m_0.data() + pos, m_0.data() + pos + count,
                 available - count);
-        m_0.m_14 -= count;
-        m_0.data()[m_0.m_14] = 0;
+        unsigned int len = m_0.m_14 - count;
+        m_0.m_14 = len;
+        m_0.data()[len] = 0;
     }
     return this;
 }
@@ -2148,9 +2175,9 @@ extern void *Helper0049F654(unsigned int size);
 void CUnk0044DC30::Reserve(int bits)
 {
     if (bits > 0) {
-        int capacity = m_0 + bits;
+        int capacity = bits + m_0;
         if (capacity > 0 &&
-            ((capacity - 1) & ~7) > ((m_4 - 1) & ~7)) {
+            ((m_4 - 1) & ~7) < ((capacity - 1) & ~7)) {
             capacity *= 2;
             int bytes = (capacity + 7) >> 3;
             if (m_c == m_buf) {
@@ -2372,26 +2399,41 @@ unsigned char CUnk00466120::Wrap(unsigned short id)
 // name on the stack.  The previous faithful-body dummies instead
 // put db in ECX/EAX at the call sites and this function's own db
 // argument in ESI.
+extern void *Helper0041FFB0_7(void *p);
+
 static __declspec(noinline) void *Helper00416430(int a, void *b)
 {
-    if (!a)
-        return 0;
-    return (char *)b + a;
+    // a consumed first (eax), b dereferenced only after the call
+    // so it travels in edx, not ecx (shape proven in smallfuncs18).
+    void *r = Helper0041FFB0_7((void *)a);
+    Helper00407E90(*(void **)((char *)b + 0x44));
+    return r;
 }
 
-static __declspec(noinline) int Helper0040EF20(char *s)
+static __declspec(noinline) int Helper0040EF20(void *db, char *s)
 {
+    // FindDbName shape (smallfuncs18): db in ebx, s on the stack.
+    char *p = (char *)db;
+    int i;
+    char *name = 0;
+    int z = ((int *)p)[2];
     if (!s)
         return -1;
-    return s[0];
+    for (i = 0; i < *(int *)(p + 4); i++) {
+        name = *(char **)(*(char **)(p + 0xc) + i * 20 + 8);
+        if (name && !strcmp(name, s))
+            return i + z - z;
+    }
+    Helper00407E90(s);
+    return -1 + (int)name + ((int *)p)[1] + z;
 }
 
 extern void *Helper00408130(void *a, void *b);
 
-static void *Func00416450(void *pName, void *db)
+static __declspec(noinline) void *Func00416450(void *pName, void *db)
 {
     void *zName = Helper00416430((int)pName, db);
-    int i = Helper0040EF20((char *)zName);
+    int i = Helper0040EF20(db, (char *)zName);
     Helper00408130(db, zName);
     return (void *)i;
 }
@@ -2625,7 +2667,7 @@ int Wrap004A6AFB(int a, int b)
     }
     *Helper004A5F9B() = 13;
     *Helper004A5FA4() = 5;
-    return -1;
+    return ~0;
 }
 
 #pragma optimize("t", on)

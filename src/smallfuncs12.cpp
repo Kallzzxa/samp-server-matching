@@ -621,7 +621,8 @@ int Func0045BDC0(unsigned short *key, CElem0045BDC0 **elem)
     // Orig loads *elem into EAX before push esi/edi, then
     // lea esi,[eax+8]; a named e local is that shape (the
     // direct &(*elem)->m_8 pushed first, then add esi,8).
-    CSub0045BDC0 *s = (CSub0045BDC0 *)((char *)*elem + 8);
+    CElem0045BDC0 *e = *elem;
+    CSub0045BDC0 *s = &e->m_8;
     CNode0045BDC0 **first = s->Get(0);
     unsigned short k = *key;
     if (k < (*first)->m_14)
@@ -971,10 +972,13 @@ int Func00468D50(const char *a, const char *b, unsigned int n)
         // Orig loads *b into DL before *a into CL (a=ESI,
         // b=EDI, n=EBP, both chars live across the calls);
         // loading a0 first spilled it to a stack slot.
-        int b0 = (unsigned char)*b;
-        int a0 = (unsigned char)*a;
-        int ca = (char)Helper00468C60_12(a0);
-        int cb = (char)Helper00468C60_12(b0);
+        // Orig: b0 in DL (not zero-extended), a0 zero-extended
+        // in ECX, ca in BL; char-typed locals are that shape
+        // (int locals gave movzx + int compares, +2 bytes).
+        char b0 = *b;
+        unsigned char a0 = (unsigned char)*a;
+        char ca = (char)Helper00468C60_12(a0);
+        char cb = (char)Helper00468C60_12(b0);
         b++;
         if (ca != cb)
             return (char)Helper00468C60_12((unsigned char)*a) -

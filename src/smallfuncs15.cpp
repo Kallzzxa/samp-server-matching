@@ -370,16 +370,16 @@ void Func0046D2A0(char **out, int *rem, const int *s, int width)
     if (!s) {
         return;
     }
-    if (width >= 0) {
+    if (width < 0) {
+        while (s[n++]) {
+        }
+        n--;
+    } else {
         for (; n < width; n++) {
             if (!s[n]) {
                 break;
             }
         }
-    } else {
-        while (s[n++]) {
-        }
-        n--;
     }
     if (n > *rem) {
         n = *rem;
@@ -424,8 +424,8 @@ void Func0046D320(char **out, int *rem, const char *s, int width)
     if (n > *rem) {
         n = *rem;
     }
-    *rem -= n;
     width -= n;
+    *rem -= n;
     if (n != 0) {
         int i = n;
         do {
@@ -663,9 +663,9 @@ int Func00470B30(void *amx, int *params)
 // 0x004715d0 (PAWN native: distance to object)
 int Func004715D0(void *amx, int *params)
 {
+    float r = 0;
     CPool004715D0 *pool = g_004FC438->m_c;
     unsigned short id = (unsigned short)params[1];
-    float r = 0;
     if (pool && id < 2000 && pool->m_2014[id] && pool->m_3f54[id]) {
         float x = *(float *)&params[2];
         float y = *(float *)&params[3];
@@ -893,11 +893,10 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
             x = x->m_left;
         }
     }
-    CIter004827F0 it(y);
     if (y == m_4 || (unsigned int)*key < (unsigned int)y->m_key) {
-        it = CIter004827F0(m_4);
+        return CIter004827F0(m_4);
     }
-    return it;
+    return CIter004827F0(y);
 }
 
 // 0x004841a0 (token class switch)
@@ -1060,21 +1059,22 @@ struct CUnk00493C10 {
     CPlayerPool00472FB0 *m_8;
     char _pad2[0x40 - 0xc];
     CRak00493C10 *m_40;
-    void Wrap(unsigned short id, unsigned char type, int a, int b);
+    void Wrap(int a, int b, int id, int type);
 };
 
-void CUnk00493C10::Wrap(unsigned short id, unsigned char type, int a, int b)
+void CUnk00493C10::Wrap(int a, int b, int id, int type)
 {
     if (m_8) {
         int prio = 9;
-        int t = type;
-        if (t == 3) {
+        if ((unsigned char)type == 3) {
             prio = 8;
         }
-        if (id < 1000 && m_8->m_24de4[id]) {
+        if ((unsigned short)id < 1000 &&
+            m_8->m_24de4[(unsigned short)id]) {
             CId00493C10 pid;
-            m_40->GetId(&pid, id);
-            m_40->Send00493C10(a, b, 1, prio, t, pid, 0, 0);
+            m_40->Send00493C10(a, b, 1, prio, type,
+                               *m_40->GetId(&pid, (unsigned short)id),
+                               0, 0);
         }
     }
 }
@@ -1158,8 +1158,8 @@ void CUnk004963F0::Wrap()
                 m_0->Helper0046DBF0(j);
             }
         }
-        j++;
         i++;
+        j++;
     } while (i != 1000);
 }
 
@@ -1339,11 +1339,11 @@ int Func004A3359(char *buf, const char *fmt, void *args)
 // 0x0049f768 (atol)
 long Func0049F768(const char *str)
 {
-    const unsigned char *s = (const unsigned char *)str;
     CLoc0049F768 *loc = Helper004A577D()->m_64;
     if (loc != g_004EC39C) {
         loc = Helper004A5709();
     }
+    const unsigned char *s = (const unsigned char *)str;
     for (;;) {
         int c = *s;
         int r;

@@ -451,7 +451,7 @@ CUnk0049EC60::CUnk0049EC60()
 // 0x0040fda0
 struct CNode0040FDA0 {
     char _pad0[2];
-    unsigned char m_b2;
+    unsigned char m_b2 : 1;
     char _pad2[8 - 3];
     CNode0040FDA0 *m_8;
     CNode0040FDA0 *m_c;
@@ -464,7 +464,7 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
     unsigned short v = value;
     while (node) {
         CNode0040FDA0 *child = node->m_8;
-        node->m_b2 |= 1;
+        node->m_b2 = 1;
         node->m_w20 = v;
         Walk0040FDA0(child, v);
         node = node->m_c;
@@ -789,7 +789,10 @@ struct CUnk00497120 {
     unsigned int m_109;
     CElem00497120 *Get(unsigned int i)
     {
-        return i < m_109 ? m_pp[i] : 0;
+        if (i < m_109) {
+            return m_pp[i];
+        }
+        return 0;
     }
     int Find(int value);
 };
@@ -797,7 +800,8 @@ struct CUnk00497120 {
 
 int CUnk00497120::Find(int value)
 {
-    for (unsigned int i = 0; i != m_109; i++) {
+    unsigned int count = m_109;
+    for (unsigned int i = 0; i != count; i++) {
         CElem00497120 *elem = Get(i);
         if (elem->m_9 == value) {
             return elem->m_5;
@@ -901,8 +905,9 @@ struct CUnk00483460 {
 
 void CUnk00483460::Dtor()
 {
-    CInner00483460 *first = m_4->m_0;
-    CIterRet00483460 tmp = Helper(first, m_4);
+    CInner00483460 *last = m_4;
+    CInner00483460 *first = last->m_0;
+    CIterRet00483460 tmp = Helper(first, last);
     operator delete(m_4);
     m_4 = 0;
     m_8 = 0;
@@ -919,8 +924,9 @@ struct CUnk00491CB0 {
 
 void CUnk00491CB0::Dtor()
 {
-    CInner00483460 *first = m_4->m_0;
-    CIterRet00483460 tmp = Helper(first, m_4);
+    CInner00483460 *last = m_4;
+    CInner00483460 *first = last->m_0;
+    CIterRet00483460 tmp = Helper(first, last);
     operator delete(m_4);
     m_4 = 0;
     m_8 = 0;
@@ -1323,7 +1329,9 @@ int __fastcall Compare00408450(const unsigned char *a,
         a++;
         b++;
     }
-    return g_table00408450[*a] - g_table00408450[*b];
+    unsigned char cb = *b;
+    unsigned char ca = *a;
+    return g_table00408450[ca] - g_table00408450[cb];
 }
 
 // 0x004084a0
@@ -1343,7 +1351,9 @@ done:
     if (n < 0) {
         return 0;
     }
-    return g_table00408450[*a] - g_table00408450[*b];
+    unsigned char cb = *b;
+    unsigned char ca = *a;
+    return g_table00408450[ca] - g_table00408450[cb];
 }
 
 // 0x00463630
@@ -1836,15 +1846,16 @@ int Get0041D820(int index, int *out1, int *out2, int flag)
 // 0x00410150
 void Free00410150(void **p)
 {
-    if (p) {
-        int count = (int)p[-1];
-        p--;
+    void **q = p;
+    if (q) {
+        int count = (int)q[-1];
+        q--;
         for (int i = 1; i < count; i++) {
-            if (p[i]) {
-                Helper004080D0(p[i]);
+            if (q[i]) {
+                Helper004080D0(q[i]);
             }
         }
-        Helper004080D0(p);
+        Helper004080D0(q);
     }
 }
 

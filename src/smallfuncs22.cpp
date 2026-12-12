@@ -262,7 +262,7 @@ struct CUnk00481450 {
 };
 #pragma pack(pop)
 
-CUnk00481450::CUnk00481450(char *name)
+CUnk00481450::CUnk00481450(char *name) : m_14(), m_30()
 {
     m_0 = new CAlloc00481450(name);
     m_4 = 0;
@@ -281,6 +281,7 @@ struct CPair00481510 {
     CStr22 m_0;
     int m_18;
     CStr22 m_1c;
+    ~CPair00481510() {}
 };
 
 #pragma pack(push, 1)
@@ -493,9 +494,9 @@ struct CUnk00489C40 {
 void CUnk00489C40::Wrap(int v)
 {
     CBit22 bs;
-    int x = m_64;
-    bs.Write((char *)&x, 16, 1);
-    x = v;
+    unsigned short w = m_64;
+    bs.Write((char *)&w, 16, 1);
+    int x = v;
     bs.Write((char *)&x, 32, 1);
     ((CNet22S *)g_p004FC438)->SendB00493B20(g_sz004BF12C, &bs, m_64,
                                             0xffff, 2);
@@ -514,9 +515,9 @@ struct CUnk00489D10 {
 void CUnk00489D10::Wrap(int id, int a, int b, int c)
 {
     CBit22 bs;
-    int x = m_64;
-    bs.Write((char *)&x, 16, 1);
-    x = a;
+    unsigned short w = m_64;
+    bs.Write((char *)&w, 16, 1);
+    int x = a;
     bs.Write((char *)&x, 32, 1);
     x = b;
     bs.Write((char *)&x, 32, 1);
@@ -561,10 +562,10 @@ struct CUnk00485890 {
 void CUnk00485890::Wrap(int v)
 {
     CBit22 bs;
-    int x = m_2d53;
+    unsigned short w = m_2d53;
     m_3024 = v;
-    bs.Write((char *)&x, 16, 1);
-    x = v;
+    bs.Write((char *)&w, 16, 1);
+    int x = v;
     bs.Write((char *)&x, 32, 1);
     ((CNet22S *)g_p004FC438)->SendAll00493960(g_sz004BE930, &bs, 0xffff, 2);
 }
@@ -604,15 +605,16 @@ struct CUnk00485790 {
 void CUnk00485790::Wrap(int v)
 {
     CBit22 bs;
-    unsigned short w = m_2d53;
-    g_p004FC438->m_4->Method0046B500(w, (unsigned short)v);
+    g_p004FC438->m_4->Method0046B500(m_2d53, (unsigned short)v);
     if (g_p004FC438->m_0) {
-        g_p004FC438->m_0->Method0046E1C0(w, (unsigned short)v);
+        g_p004FC438->m_0->Method0046E1C0(m_2d53, (unsigned short)v);
     }
+    unsigned short w = m_2d53;
     bs.Write((char *)&w, 16, 1);
     int x = v;
     bs.Write((char *)&x, 16, 1);
-    ((CNet22S *)g_p004FC438)->SendC00493A40(g_sz004BEF58, &bs, w, 2);
+    ((CNet22S *)g_p004FC438)->SendC00493A40(g_sz004BEF58, &bs, m_2d53,
+                                            2);
 }
 
 // 0x00496170 / 0x00496240 (broadcast byte, mirror to console var)
@@ -812,10 +814,7 @@ void CUnk004844B0::Wrap(float a, float b, float c, float d)
     } else {
         Write0();
     }
-    {
-        int v = (int)(fabs(b) * 65535.0);
-        Write((char *)&v, 16, 1);
-    }
+    Write16((int)(fabs(b) * 65535.0));
     Write16((int)(fabs(c) * 65535.0));
     Write16((int)(fabs(d) * 65535.0));
 }
@@ -872,17 +871,12 @@ void CUnk00487730::Wrap()
                 Method00486270(i);
             }
         }
-        {
-            int z = m_2ffb;
-            int x = m_2ff3;
-            int y = m_2ff7;
-            m_8c = z;
-            m_2d05 = z;
-            m_84 = x;
-            m_88 = y;
-            m_2cfd = x;
-            m_2d01 = y;
-        }
+        m_8c = m_2ffb;
+        m_2d05 = m_2ffb;
+        m_84 = m_2ff3;
+        m_88 = m_2ff7;
+        m_2cfd = m_2ff3;
+        m_2d01 = m_2ff7;
         m_3022 = 0;
         m_2cf9 = 1;
         Method00484290(0);
@@ -945,7 +939,6 @@ struct CUnk00483AA0 {
 
 void CUnk00483AA0::Wrap(int id, unsigned char flag)
 {
-    CPool00483AA0 *pool = g_pNet00483AA0->m_c;
     if (m_30b5) {
         return;
     }
@@ -956,23 +949,24 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     if (m_2cc9 > 0x2bc) {
         return;
     }
-    CVeh00483AA0 *obj = (CVeh00483AA0 *)pool->Get(uid);
+    CVeh00483AA0 *obj =
+        (CVeh00483AA0 *)g_pNet00483AA0->m_c->Get(uid);
     if (flag) {
         float thr = g_f004EBCFC * g_f004EBCFC;
         if (!(obj->Method004899A0(m_2cfd, m_2d01) <= thr)) {
             return;
         }
     }
-    pool->Method00467860(id, m_2d53);
+    g_pNet00483AA0->m_c->Method00467860(id, m_2d53);
     m_53d[uid]++;
     m_2cc9++;
-    CSub22B *subB = g_pNet00483AA0->m_4;
-    CSub22A *subA = g_pNet00483AA0->m_0;
-    if (subB) {
-        ((CSub00483AA0B *)subB)->Method0046C0A0(uid, m_2d53);
+    if (g_pNet00483AA0->m_4) {
+        ((CSub00483AA0B *)g_pNet00483AA0->m_4)
+            ->Method0046C0A0(uid, m_2d53);
     }
-    if (subA) {
-        ((CSub00483AA0A *)subA)->Method0046ECA0(uid, m_2d53);
+    if (g_pNet00483AA0->m_0) {
+        ((CSub00483AA0A *)g_pNet00483AA0->m_0)
+            ->Method0046ECA0(uid, m_2d53);
     }
 }
 
@@ -1103,6 +1097,9 @@ int CUnk00493520::Wrap(char *name)
 {
     char buf[64];
     int n = 0;
+    if (name) {
+        goto named;
+    }
     if (!name) {
         if (m_30 || !m_34) {
             m_2c--;
@@ -1123,6 +1120,7 @@ int CUnk00493520::Wrap(char *name)
         m_34 = 1;
         return 1;
     }
+named:
     Helper0049F710(g_buf0051C080, g_sz004BFA4C, name);
     if (!Helper00469110(g_buf0051C080)) {
         return 0;
@@ -1386,12 +1384,11 @@ CPair00482A60 CUnk00482A60::Wrap(int *key)
         node = left ? node->m_left : node->m_right;
     }
     CIter00482A60 p(parent);
-    CIter00482A60 *pp = &p;
     if (left) {
         if (parent == m_head->m_left) {
             return CPair00482A60(Method004828B0(1, parent, key).m_0, 1);
         }
-        pp->Method00482670();
+        p.Method00482670();
     }
     if (p.m_0->m_key < (unsigned int)*key) {
         return CPair00482A60(Method004828B0(left, parent, key).m_0, 1);
@@ -1527,8 +1524,8 @@ struct CIterInc00483490 {
 
 CUnk00483490::~CUnk00483490()
 {
-    CIterInc00483490 it;
     CNode00482A60 *node = m_head->m_left;
+    CIterInc00483490 it;
     it.m_0 = node;
     while (node != m_head) {
         Method00482540(node->m_value);
@@ -1587,10 +1584,12 @@ CNode00490520 *CUnk00490520::Wrap(CKey00490520 *key)
         CStr22 *kstr = &key->m_str;
         do {
         unsigned int nsize = node->m_key.m_size;
-        unsigned int n = nsize < ksize ? nsize : ksize;
-        int cmp = CStr22::TraitsCompare(
-            node->m_key.Ptr(), kcap < 0x10 ? (char *)kstr : kstr->m_ptr,
-            n);
+        int cmp = nsize == 0
+                      ? 0
+                      : CStr22::TraitsCompare(
+                            node->m_key.Ptr(),
+                            kcap < 0x10 ? (char *)kstr : kstr->m_ptr,
+                            nsize < ksize ? nsize : ksize);
         if (cmp == 0)
             cmp = nsize < ksize ? -1 : (nsize != ksize);
         if (cmp < 0) {
@@ -1633,9 +1632,8 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b, int c, int d,
                                   int e, unsigned short f,
                                   unsigned short g, unsigned char h)
 {
-    unsigned short id = 0;
-    while (id < 1024 && m_8400[id]) {
-        id++;
+    unsigned short id;
+    for (id = 0; id < 1024 && m_8400[id]; id++) {
     }
     if (id == 1024) {
         return 0xffff;
@@ -1680,8 +1678,9 @@ struct CUnk00488F20 {
 int CUnk00488F20::Wrap(char *s)
 {
     int id;
-    for (id = 0; id < 800; id++) {
-        if (!m_bea0[id]) {
+    int i;
+    for (id = 0, i = 0; i < 800; id++, i++) {
+        if (!m_bea0[i]) {
             break;
         }
     }
@@ -1830,8 +1829,8 @@ done:;
     m_15 = b;
     m_bc.m_0 = p->m_0;
     m_bc.m_4 = p->m_4;
-    m_b8 = b;
     m_bc.m_8 = p->m_8;
+    m_b8 = b;
     m_b4 = 0;
     m_1d = 0;
     m_21 = 0;
@@ -1880,8 +1879,8 @@ CUnk00492E90::CUnk00492E90(char *s, int a, int c, unsigned char d,
     self->Method00492DA0();
     int i;
     unsigned char zero = 0;
-    int *r = self->m_1305;
     unsigned char *q = (unsigned char *)self + 0x41;
+    int *r = self->m_1305;
     for (i = 12; i != 0; i--) {
         q[-0x20] = zero;
         q[0] = zero;

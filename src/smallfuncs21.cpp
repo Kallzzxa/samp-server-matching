@@ -125,21 +125,22 @@ void CBit21::Method0044E080(unsigned char *data, int bits,
             return;
         }
     }
+    // Orig computes data+i before the flag test and shares
+    // both tails (write-1+4bits / write-0+8bits) across the
+    // flag branches; goto-shared tails are that shape.
+    unsigned char *p = data + i;
     if (flag) {
-        if ((data[i] & 0xf0) == 0) {
-            Method0044DE90();
-            Write((char *)(data + i), 4, 1);
-        } else {
-            Method0044DE70();
-            Write((char *)(data + i), 8, 1);
-        }
-    } else if ((data[i] & 0xf0) == 0xf0) {
-        Method0044DE90();
-        Write((char *)(data + i), 4, 1);
-    } else {
-        Method0044DE70();
-        Write((char *)data, (i + 1) * 8, 1);
+        if ((p[0] & 0xf0) == 0)
+            goto write4;
+    } else if ((p[0] & 0xf0) == 0xf0) {
+        goto write4;
     }
+    Method0044DE70();
+    Write((char *)p, 8, 1);
+    return;
+write4:
+    Method0044DE90();
+    Write((char *)p, 4, 1);
 }
 
 // 0x0044e1a0 (ctor: clear flag at +0x258)
@@ -271,7 +272,7 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         return -1;
     }
     for (unsigned int i = 0; i < m_8; i++) {
-        if ((i + m_33c)->m_0.m_0 && (i + m_33c)->m_0.m_1.Equal(&id))
+        if (m_33c[i].m_0.m_0 && m_33c[i].m_0.m_1.Equal(&id))
             return i;
     }
     return -1;
@@ -440,10 +441,10 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     } else {
         o->m_34 = 0;
     }
+    o->m_20 = v;
     o->m_30 = size * 8;
     o->m_28 = 0;
     o->m_2c = 0;
-    o->m_20 = v;
     o->m_24 = unused;
     o->m_12 = src->m_12;
     o->m_10 = src->m_10;
@@ -616,13 +617,17 @@ CUnk00463450::CUnk00463450()
         void *m_0;
         void *m_4;
     };
+    // Orig frame is 0xc: the new-expression cleanup temp
+    // reuses the val slot.  A typed CObj* val assigned the
+    // new expression directly is that shape (int val plus a
+    // cast allocated a separate temp slot, frame 0x10).
     int key = 0;
-    int val = 0;
-    Helper00462DE0(&val, &key);
-    val = (int)new CObj00463450;
-    ((CObj00463450 *)val)->Method0044E700(g_obj004CE240);
+    CObj00463450 *val = 0;
+    Helper00462DE0((int *)&val, &key);
+    val = new CObj00463450;
+    val->Method0044E700(g_obj004CE240);
     key = 0;
-    Method004633B0(&key, &val);
+    Method004633B0(&key, (int *)&val);
 }
 
 // 0x004636c0 (ctor: member subobject ctor at +0)
@@ -703,24 +708,22 @@ struct CUnk00465320 {
 
 void CUnk00465320::Wrap()
 {
+    // Orig: outer count in EBP, zero in EBX, cursor in ESI,
+    // inner count in EDI.  Counted for loops with a literal
+    // zero are that shape (do-while kept counts in ECX/EDX).
     int *p = (int *)((char *)this + 0xf46280);
-    int i = 2000;
-    int j;
-    int *q;
-    int zero = 0;
-    do {
-        p[-0x1f40 / 4] = zero;
-        p[0] = zero;
-        p[-0x7a5080 / 4] = zero;
-        q = p - 0xf46280 / 4;
-        j = 1000;
-        do {
-            q[0] = zero;
-            q[0x7a3140 / 4] = zero;
+    for (int i = 0; i < 2000; i++) {
+        p[-0x1f40 / 4] = 0;
+        p[0] = 0;
+        p[-0x7a5080 / 4] = 0;
+        int *q = p - 0xf46280 / 4;
+        for (int j = 0; j < 1000; j++) {
+            q[0] = 0;
+            q[0x7a3140 / 4] = 0;
             q += 0x1f40 / 4;
-        } while (--j != 0);
+        }
         p++;
-    } while (--i != 0);
+    }
 }
 
 // 0x00467c60 (file CRC32, returns byte count)

@@ -113,11 +113,23 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         double bytesSentPerSecond =
             (double)(unsigned int)(s->actualBitsSent - lastBytesSent) *
             inverseElapsedTime;
+        /* Round 4: lastBytesSent update interleaved between the
+           two rate computations (semantically identical: the
+           received rate reads lastBytesReceived, not this). With
+           both updates grouped after both rates the function was
+           same-size (2341) and the medium branch differed only by
+           scheduling permutations at +0xb3..0x140: orig stores
+           lastBytesSent (+0xb3/+0xbe) before the fstp of
+           bytesReceivedPerSecond and stores lastTime immediately
+           after the sprintf arg-area sub esp,0x18 (+0xf3), while
+           obj floated both stores later into arg preparation.
+           This ordering is a scheduler experiment for CI to
+           judge; revert if the medium cluster grows. */
+        lastBytesSent = s->actualBitsSent;
         double bytesReceivedPerSecond =
             (double)(unsigned int)(s->actualBitsReceived -
                                    lastBytesReceived) *
             inverseElapsedTime;
-        lastBytesSent = s->actualBitsSent;
         lastBytesReceived = s->actualBitsReceived;
         lastTime = Helper0044E910();
         Helper0049F710(
