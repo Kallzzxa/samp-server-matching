@@ -421,14 +421,16 @@ void Func0040AA20(CUnk0040AA20 *p, int t)
 
 // 0x004167e0
 extern void Helper00412DE0(int size, void *buf);
-extern void Helper0040DDD0(int a, __int64 v);
+extern void Helper0040DDD0(void *a, __int64 v);
 
-void Func004167E0(int a)
+void Func004167E0(void *a)
 {
     __int64 v;
     Helper00412DE0(8, &v);
-    unsigned __int64 u = v < 0 ? -v : v;
-    Helper0040DDD0(a, (__int64)u);
+    if (v < 0) {
+        v = -(v ^ (__int64)0x8000000000000000ULL);
+    }
+    Helper0040DDD0(a, v);
 }
 
 // 0x00409410

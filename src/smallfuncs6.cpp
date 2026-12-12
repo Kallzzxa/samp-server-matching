@@ -31,10 +31,10 @@ void CUnk00452280::Wrap(int value)
 }
 
 // 0x00469bc0
-char * __stdcall Copy00469BC0(char *begin, char *end, char *dst)
+int * __stdcall Copy00469BC0(int *begin, int *end, int *dst)
 {
-    int n = ((end - begin) >> 2) << 2;
-    return (char *)memmove(dst, begin, n) + n;
+    return (int *)memmove(dst, begin, (end - begin) * sizeof(int)) +
+           (end - begin);
 }
 
 // 0x0048a920
@@ -848,12 +848,11 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     if (!p) {
         return;
     }
-    CNode00407D30 **pp = &p->m_c;
-    while (*pp && *pp != node) {
-        pp = &(*pp)->m_c;
+    while (p->m_c && p->m_c != node) {
+        p = p->m_c;
     }
-    if (*pp == node) {
-        *pp = node->m_c;
+    if (p->m_c == node) {
+        p->m_c = node->m_c;
     }
 }
 
@@ -918,10 +917,8 @@ void __fastcall Fill0040F100(int dummy, CUnk0040F100 *p)
             arr[i] = 5;
         } while (--i >= 5);
     }
-    if (i >= 1) {
-        do {
-            arr[i] = 11 - i;
-        } while (--i >= 1);
+    for (; i >= 1; i--) {
+        arr[i] = 11 - i;
     }
     if (p->m_b18) {
         arr[p->m_4] = 1;
@@ -1054,13 +1051,11 @@ struct CUnk004913A0 {
 
 void CUnk004913A0::FreeTree(CNode004913A0 *node)
 {
-    CNode004913A0 *cur = node;
-    while (!cur->m_b2d) {
-        FreeTree(cur->m_8);
-        CNode004913A0 *next = cur->m_0;
-        cur->Helper();
-        free(cur);
-        cur = next;
+    for (CNode004913A0 *pnode = node; !pnode->m_b2d; node = pnode) {
+        FreeTree(pnode->m_8);
+        pnode = pnode->m_0;
+        node->Helper();
+        free(node);
     }
 }
 
@@ -1222,7 +1217,7 @@ CNode0044AA10 *Find0044AA10(CUnk0044AA10 *p, int a, int b, int c)
 // 0x00463110
 struct CUnk00463110 {
     unsigned char Helper1(int a);
-    int Helper2(int a, unsigned char *flag);
+    int Helper2(int a, bool *flag);
     void Helper3(int a, int p);
     unsigned char Wrap(int a);
 };
@@ -1232,7 +1227,7 @@ unsigned char CUnk00463110::Wrap(int a)
     if (Helper1(a)) {
         return 1;
     }
-    unsigned char flag;
+    bool flag;
     int p = Helper2(a, &flag);
     if (flag) {
         Helper3(a, p);
@@ -1306,8 +1301,9 @@ struct CUnk0046A580 {
 void CUnk0046A580::PushBack(const int *value)
 {
     if ((unsigned int)Size() < (unsigned int)Capacity()) {
-        *m_8 = *value;
-        ++m_8;
+        int *end = m_8;
+        *end = *value;
+        m_8 = end + 1;
     } else {
         Helper(m_8, 1, value);
     }
@@ -1427,8 +1423,7 @@ extern int __fastcall Helper004340C0(int rc);
 int Wrap00437520(CArg00437520 *p, int a, int b, int c, int d, int e)
 {
     Helper00407E50(p->m_44);
-    int rc = Helper004338A0(p, a, b, 0, c, d, 0);
-    rc = Helper004340C0(rc);
+    int rc = Helper004340C0(Helper004338A0(p, a, b, 0, c, d, 0));
     Helper00407E90(p->m_44);
     return rc;
 }
@@ -1437,8 +1432,7 @@ int Wrap00437520(CArg00437520 *p, int a, int b, int c, int d, int e)
 int Wrap00437570(CArg00437520 *p, int a, int b, int c, int d, int e)
 {
     Helper00407E50(p->m_44);
-    int rc = Helper004338A0(p, b, 0, a, c, d, e);
-    rc = Helper004340C0(rc);
+    int rc = Helper004340C0(Helper004338A0(p, b, 0, a, c, d, e));
     Helper00407E90(p->m_44);
     return rc;
 }

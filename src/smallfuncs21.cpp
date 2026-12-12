@@ -271,7 +271,7 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         return -1;
     }
     for (unsigned int i = 0; i < m_8; i++) {
-        if (i[m_33c].m_0.m_0 && i[m_33c].m_0.m_1.Equal(&id))
+        if (m_33c[i].m_0.m_0 && m_33c[i].m_0.m_1.Equal(&id))
             return i;
     }
     return -1;
@@ -619,15 +619,17 @@ struct CUnk00463450 : CBase00463450 {
 
 CUnk00463450::CUnk00463450()
 {
-    int key;
-    CObj00463450 *val;
-    key = 0;
-    val = 0;
-    Helper00462DE0((int *)&val, &key);
-    val = new CObj00463450;
-    val->Method0044E700(g_obj004CE240);
-    key = 0;
-    Method004633B0(&key, (int *)&val);
+    struct {
+        int key;
+        CObj00463450 *val;
+    } pair;
+    pair.key = 0;
+    pair.val = 0;
+    Helper00462DE0((int *)&pair.val, &pair.key);
+    pair.val = new CObj00463450;
+    pair.val->Method0044E700(g_obj004CE240);
+    pair.key = 0;
+    Method004633B0(&pair.key, (int *)&pair.val);
 }
 
 // 0x004636c0 (ctor: member subobject ctor at +0)

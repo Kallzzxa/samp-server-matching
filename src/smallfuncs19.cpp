@@ -542,14 +542,18 @@ void CUnk00466080::Wrap()
         if (Get((unsigned short)i)) {
             CId19 id;
             g_p004FC438->m_40->GetId(&id, i);
-            int addr = (int)id.m_0;
-            register int j = 0;
+            // Orig: n in ecx, addr in edx, j in eax, and the scan
+            // falls through into the loop body after the n!=0 test
+            // (do-while shape, ++j in the condition).
             int n = g_i004F6348;
-            while (j != n) {
-                if (g_arr004F6350[j] == addr) {
-                    goto next;
-                }
-                j++;
+            int addr = (int)id.m_0;
+            int j = 0;
+            if (n) {
+                do {
+                    if (g_arr004F6350[j] == addr) {
+                        goto next;
+                    }
+                } while (++j != n);
             }
             g_arr004F6350[n] = addr;
             g_i004F6348 = n + 1;
@@ -933,17 +937,18 @@ struct CObj004910C0 {
     char _pad[0x30];
     CObj004910C0(int a, int b, int c, int d, int e);
     ~CObj004910C0();
-    void operator delete(void *p);
+    static void operator delete(void *p);
 };
 
-#pragma optimize("y", off)
+// Orig has the full EH new-expression frame: result temp and
+// delete-cleanup temp in separate slots, EH state byte 0 -> 1
+// before the null test, callee-saved regs pushed. A non-static
+// operator delete declaration cannot serve as the cleanup
+// function, which collapsed the state machine in the old obj.
 CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
-    CObj004910C0 *o = new CObj004910C0(a, b, c, d, e);
-    CObj004910C0 *r = o;
-    return r;
+    return new CObj004910C0(a, b, c, d, e);
 }
-#pragma optimize("", on)
 
 // 0x0049ae60 (string erase iterator range)
 struct CUnk0049AE60 {

@@ -395,10 +395,8 @@ struct CUnk0049F070 {
 float CUnk004891B0::Wrap(int id)
 {
     int idx = Find(id);
-    if (idx >= 0) {
-        if (m_arr[idx].m_2d == 3) {
-            return m_arr[idx].m_35;
-        }
+    if (idx >= 0 && m_arr[idx].m_2d == 3) {
+        return m_arr[idx].m_35;
     }
     return g_004B2700;
 }
@@ -406,10 +404,8 @@ float CUnk004891B0::Wrap(int id)
 float CUnk0049F070::Wrap(int id)
 {
     int idx = Find(id);
-    if (idx >= 0) {
-        if (m_arr[idx].m_2d == 3) {
-            return m_arr[idx].m_35;
-        }
+    if (idx >= 0 && m_arr[idx].m_2d == 3) {
+        return m_arr[idx].m_35;
     }
     return g_004B2700;
 }
@@ -665,14 +661,13 @@ void CUnk00487FE0::Wrap(unsigned short id, int v, char *str)
     if (id >= 0x400 || !m_pp[id]) {
         return;
     }
-    CElem00487FE0 *e = &m_arr[id];
-    if (e->m_0) {
-        Helper0049F666(e->m_0);
+    if (m_arr[id].m_0) {
+        Helper0049F666(m_arr[id].m_0);
     }
     int len = strlen(str) + 1;
-    e->m_0 = Helper004A1F7C(1, len);
-    strcpy(e->m_0, str);
-    e->m_4 = v;
+    m_arr[id].m_0 = Helper004A1F7C(1, len);
+    strcpy(m_arr[id].m_0, str);
+    m_arr[id].m_4 = v;
     Helper1(id);
     Helper2(id);
 }

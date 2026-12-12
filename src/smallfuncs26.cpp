@@ -197,7 +197,7 @@ extern "C" int _ms_p5_test_fdiv(void)
 {
     volatile double y;
     volatile double x;
-    double z;
+    volatile double z;
     y = 3145727.0;
     x = 4195835.0;
     z = x - (x / y) * y;

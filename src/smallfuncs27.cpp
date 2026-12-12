@@ -38,8 +38,10 @@ extern unsigned int g_004EC7B4;
 extern char *Helper0049F654(unsigned int n);
 extern void Helper0049F666(void *p);
 
-// 0x004b00c1 (___multtenpow12; GS cookie checked manually, the
-// original was built with /GS for this TU)
+// 0x004b00c1 (___multtenpow12; original built with /GS: VC7.1 /GS
+// epilogue pops callee-saved regs before __security_check_cookie,
+// which a manual cookie call cannot reproduce -- this unit needs
+// the /GS flag in units.csv)
 struct CLd27 {
     unsigned int m_0;
     unsigned int m_1;
@@ -53,7 +55,6 @@ extern void Helper004AFE8F(CLd27 *p, const CLd27 *q);
 #pragma optimize("y", off)
 extern "C" void __multtenpow12(CLd27 *p, int power, int flag)
 {
-    unsigned int cookie = g_004EC7B4;
     {
     const CLd27 *table = g_004ECD78 - 8;
     CLd27 tmp;
@@ -81,7 +82,6 @@ extern "C" void __multtenpow12(CLd27 *p, int power, int flag)
         }
     }
     }
-    __security_check_cookie(cookie);
 }
 #pragma optimize("y", on)
 

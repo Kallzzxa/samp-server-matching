@@ -145,16 +145,15 @@ extern __declspec(dllimport) int __stdcall Import004B2058(
 
 void *Func004092D0(char *s)
 {
-    char *str = s;
     void *buf;
     int cp = Import004B205C() == 0;
-    int len = Import004B2054(cp, 0, str, -1, 0, 0);
+    int len = Import004B2054(cp, 0, s, -1, 0, 0);
     len *= 2;
     buf = Helper0049F654(len * 2);
     if (!buf) {
         return 0;
     }
-    if (!Import004B2054(cp, 0, str, -1, buf, len)) {
+    if (!Import004B2054(cp, 0, s, -1, buf, len)) {
         Helper0049F666(buf);
         buf = 0;
     }
@@ -163,15 +162,14 @@ void *Func004092D0(char *s)
 
 void *Func00409340(unsigned short *s)
 {
-    unsigned short *str = s;
     void *buf;
     int cp = Import004B205C() == 0;
-    int len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
+    int len = Import004B2058(cp, 0, s, -1, 0, 0, 0, 0);
     buf = Helper0049F654(len);
     if (!buf) {
         return 0;
     }
-    if (!Import004B2058(cp, 0, str, -1, buf, len, 0, 0)) {
+    if (!Import004B2058(cp, 0, s, -1, buf, len, 0, 0)) {
         Helper0049F666(buf);
         buf = 0;
     }
@@ -479,13 +477,15 @@ void Func0040FFE0(int a, CUnk0040FFE0 *s, int b, int c)
     s->m_c = Helper00422300(a, s->m_c, b, c);
     Func0040FFE0(a, s->m_1c, b, c);
     CList0040FFE0 *list = s->m_8;
-    if (list && list->m_0 > 0) {
-        CElem0040FFE0 *p = list->m_18;
+    if (list) {
         int count = list->m_0;
-        do {
-            Func0040FFE0(a, p->m_0, b, c);
-            p++;
-        } while (--count);
+        if (count > 0) {
+            CElem0040FFE0 *p = list->m_18;
+            do {
+                Func0040FFE0(a, p->m_0, b, c);
+                p++;
+            } while (--count);
+        }
     }
 }
 

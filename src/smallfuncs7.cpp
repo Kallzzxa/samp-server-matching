@@ -13,25 +13,35 @@ extern void *memmove(void *dst, const void *src, unsigned int size);
 // ---- wrappers / member helpers ----
 
 // 0x0048c670
-#pragma pack(push, 1)
-struct CId0048C670 {
-    unsigned int binaryAddress;
-    unsigned short port;
-};
-#pragma pack(pop)
-
-extern int Helper0048C5B0(int i);
-
+// LZMA encoder price helper: static register convention (arg1=EAX,
+// arg2=ECX=self, arg3=EDX, arg4/arg5 on stack, caller cleanup), proven
+// by callers in GetOptimum (0x48c780): eax=0, ecx=encoder, two stack
+// args. The callee at 0x48c5b0 takes the same register args plus the
+// second stack arg forwarded; the shaped dummy mirrors its parameter
+// use (test arg1, index self by arg3, add stack arg) so the call site
+// forwards EAX/ECX/EDX untouched and only pushes arg5.
 struct CUnk0048C670 {
     char _pad[0x376b4];
-    int m_arr[1];
+    int m_arr[1][0x110];
 };
 
-int __fastcall Get0048C670(CUnk0048C670 *self, int dummy, int i,
-                           CId0048C670 id)
+static __declspec(noinline) int Helper0048C5B0(int a, CUnk0048C670 *self,
+                                               int b, int d)
 {
-    return Helper0048C5B0(id.binaryAddress) +
-           self->m_arr[id.binaryAddress * 0x110 + id.binaryAddress];
+    if (!a) {
+        return self->m_arr[b][d] + d;
+    }
+    return self->m_arr[b][0] + a;
+}
+
+static int Get0048C670(int a, CUnk0048C670 *self, int b, int c, int d)
+{
+    return Helper0048C5B0(a, self, b, d) + self->m_arr[d][d];
+}
+
+int Anchor7G2(int a, CUnk0048C670 *self, int b, int c, int d)
+{
+    return Get0048C670(a, self, b, c, d);
 }
 
 // 0x0041ba90
@@ -1153,7 +1163,6 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
 struct CId00453A50 {
     int m_0;
     unsigned short m_w4;
-    CId00453A50(int a, unsigned short b) : m_w4(b), m_0(a) {}
 };
 #pragma pack(pop)
 
@@ -1175,7 +1184,10 @@ struct CUnk00453A50 {
 
 void *CUnk00453A50::Wrap(int a, unsigned short b)
 {
-    CObj00453A50 *obj = Helper(CId00453A50(a, b), 1, 1);
+    CId00453A50 id;
+    id.m_0 = a;
+    id.m_w4 = b;
+    CObj00453A50 *obj = Helper(id, 1, 1);
     if (!obj) {
         return 0;
     }
@@ -1405,15 +1417,16 @@ extern __declspec(dllimport) void __stdcall Import00409751(int a, int b, int c,
 
 int Wrap00409750(CArg00409750 *p, int *out)
 {
+    int result;
     if (p->m_bc >= 2) {
         *out = 1;
         return 0;
     }
-    int result = Import00409750(p->m_8, g_counter00409750 + 1, 0, 1, 0);
+    result = Import00409750(p->m_8, 1 + g_counter00409750, 0, 1, 0);
     if (result) {
-        Import00409751(p->m_8, g_counter00409750 + 1, 0, 1, 0);
+        Import00409751(p->m_8, 1 + g_counter00409750, 0, 1, 0);
     }
-    *out = !result;
+    *out = result == 0;
     return 0;
 }
 
@@ -1877,14 +1890,11 @@ void CUnk0044EAF0::Clear()
         m_4 = next;
         if (next == m_c) {
             m_4 = 0;
-            void *p = m_0[m_c - 1];
-            operator delete(p);
+            operator delete(m_0[m_c - 1]);
         } else if (!next) {
-            void *p = m_0[m_c - 1];
-            operator delete(p);
+            operator delete(m_0[m_c - 1]);
         } else {
-            void *p = m_0[next - 1];
-            operator delete(p);
+            operator delete(m_0[next - 1]);
         }
     }
 }
@@ -1925,25 +1935,25 @@ struct CStr004903A0 {
     char m_buf[0x10];
     unsigned int m_14;
     unsigned int m_18;
-    const char *c_str()
+    const char *c_str() const
     {
-        if (m_18 < 0x10) {
-            return m_buf;
+        if (m_18 >= 0x10) {
+            return *(const char **)m_buf;
         }
-        return *(const char **)m_buf;
+        return m_buf;
     }
 };
 
 struct CUnk004903A0 {
     CStr004903A0 m_0;
     int Compare(unsigned int pos, unsigned int count, const char *str,
-                unsigned int n);
+                unsigned int n) const;
 };
 
 extern void Helper004B08C3();
 
 int CUnk004903A0::Compare(unsigned int pos, unsigned int count,
-                          const char *str, unsigned int n)
+                          const char *str, unsigned int n) const
 {
     if (m_0.m_14 < pos) {
         Helper004B08C3();
@@ -1953,9 +1963,8 @@ int CUnk004903A0::Compare(unsigned int pos, unsigned int count,
         count = available;
     }
     if (count) {
-        const char *s = m_0.c_str() + pos;
         unsigned int len = count < n ? count : n;
-        int result = memcmp(s, str, len);
+        int result = memcmp(m_0.c_str() + pos, str, len);
         if (result) {
             return result;
         }
@@ -2059,7 +2068,7 @@ extern void *Helper0049F654(unsigned int size);
 void CUnk0044DC30::Reserve(int bits)
 {
     if (bits > 0) {
-        int capacity = m_0 + bits;
+        int capacity = bits + m_0;
         if (capacity > 0 &&
             ((m_4 - 1) & ~7) < ((capacity - 1) & ~7)) {
             capacity *= 2;
@@ -2263,13 +2272,27 @@ unsigned char CUnk00466120::Wrap(unsigned short id)
 }
 
 // 0x00416450
-extern void *__fastcall Helper00416430(void *a, void *b);
+// Static register convention (arg1=EAX, arg2=ECX; callers set eax/ecx
+// and no stack args). The callee at 0x416430 takes (EAX, ECX, EDX) and
+// dereferences arg1; the shaped dummy mirrors that use so this call
+// site forwards EAX/ECX untouched and only sets EDX=arg2.
+static __declspec(noinline) void *Helper00416430(void *a, void *b, void *c)
+{
+    if (!a) {
+        return 0;
+    }
+    if (b != c) {
+        return b;
+    }
+    return *(void **)a;
+}
+
 extern void *Helper0040EF20(void *p);
 extern void *Helper00408130(void *a, void *b);
 
 static void *Func00416450(void *a, void *b)
 {
-    void *result = Helper00416430(b, b);
+    void *result = Helper00416430(a, b, b);
     void *ret = Helper0040EF20(result);
     Helper00408130(b, result);
     return ret;
@@ -2285,19 +2308,16 @@ int Anchor7G1(void *p, void *q)
 struct CPair004168E0 {
     int m_0;
     int m_4;
+    CPair004168E0() : m_0(0), m_4(0) {}
 };
 
 extern CPair004168E0 *Helper004154A0(void *p, int flag);
-extern void Helper0040DDD0(void *p, int a, int b);
+extern void Helper0040DDD0(void *p, CPair004168E0 pair);
 
 void Wrap004168E0(void *p)
 {
     CPair004168E0 *pair = Helper004154A0(p, 0);
-    if (pair) {
-        Helper0040DDD0(p, pair->m_0, pair->m_4);
-    } else {
-        Helper0040DDD0(p, 0, 0);
-    }
+    Helper0040DDD0(p, pair ? *pair : CPair004168E0());
 }
 
 // 0x00477220

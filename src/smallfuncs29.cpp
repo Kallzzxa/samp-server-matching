@@ -34,14 +34,12 @@ static void Helper0040A440(int a);
 static int Func004061C0(void *amx, int addr);
 extern int Helper00404EF0(void *dst, int n, int flag);
 // Real 0x00405f60: EAX=src, ECX=dst, EDX=pack, size on stack.
+// Empty dummy (as in smallfuncs37) keeps the default static register
+// convention; a shaped body that indexes by pack made the caller put
+// pack in EAX, src in EDX, dst in ESI instead.
 __declspec(noinline) static int Helper00405F60(int *src, int *dst, int pack,
-                                               ...)
+                                               int length)
 {
-    if ((unsigned int)*src > 0xffffff) {
-        ((char *)dst)[pack & 3] = (char)src[1];
-        return 0;
-    }
-    dst[0] = src[0] + pack;
     return 0;
 }
 __declspec(noinline) static char *Func00406170(int index, char *base);
@@ -280,8 +278,8 @@ __declspec(noinline) static char *Func004039B0(char *s, int len)
     int j = len - 1;
     while (j - i > 0) {
         char t = *(i + s);
-        *(i + s) = j[s];
-        j[s] = t;
+        *(i + s) = *(s + j);
+        *(s + j) = t;
         i++;
         j--;
     }
@@ -780,7 +778,8 @@ int Func004062F0(void *amx, void *nodep)
     int result;
     Helper00403100(amx, node->m_8, &cell);
     Helper004031D0((int)cell, &len);
-    len = (len < node->m_c) ? len : node->m_c - 1;
+    if (len >= node->m_c)
+        len = node->m_c - 1;
     if (Func004061C0(amx, node->m_4 + len * 4 + 3))
         return Helper004030F0(amx, 10);
     Helper00403100(amx, node->m_4, &cell2);

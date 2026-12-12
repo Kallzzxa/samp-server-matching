@@ -797,11 +797,6 @@ struct CUnk004844B0 {
     void Wrap(float a, float b, float c, float d);
 };
 
-static __forceinline void Write16_004844B0(CUnk004844B0 *bs, int v)
-{
-    bs->Write((char *)&v, 16, 1);
-}
-
 void CUnk004844B0::Wrap(float a, float b, float c, float d)
 {
     if (a < 0.0) {
@@ -824,9 +819,12 @@ void CUnk004844B0::Wrap(float a, float b, float c, float d)
     } else {
         Write0();
     }
-    Write16_004844B0(this, (int)(fabs(b) * 65535.0));
-    Write16_004844B0(this, (int)(fabs(c) * 65535.0));
-    Write16_004844B0(this, (int)(fabs(d) * 65535.0));
+    int v = (int)(fabs(b) * 65535.0);
+    Write((char *)&v, 16, 1);
+    v = (int)(fabs(c) * 65535.0);
+    Write((char *)&v, 16, 1);
+    v = (int)(fabs(d) * 65535.0);
+    Write((char *)&v, 16, 1);
 }
 
 // 0x00487730 (reset player state, respawn helpers)
@@ -904,7 +902,7 @@ struct CPool00483AA0 {
             return 0;
         return m_3f54[id];
     }
-    void Method00467860(int id, int playerid);
+    void Method00467860(int id, unsigned short playerid);
 };
 
 struct CNet00483AA0 {
@@ -961,11 +959,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
             return;
         }
     }
-    {
-        unsigned short pid = m_2d53;
-        int playerid = pid;
-        pool->Method00467860(id, playerid);
-    }
+    pool->Method00467860(id, m_2d53);
     m_53d[uid]++;
     m_2cc9++;
     CSub22B *subB = g_pNet00483AA0->m_4;
@@ -1813,8 +1807,8 @@ done:;
     m_15 = b;
     m_bc = p->m_0;
     m_c0 = p->m_4;
-    m_b8 = b;
     m_c4 = p->m_8;
+    m_b8 = b;
     m_b4 = 0;
     m_1d = 0;
     m_21 = 0;

@@ -304,9 +304,8 @@ static int Func00406190(int idx, int *cells, int flag)
 int Func0040B0A0(void *a, void *b, void *c)
 {
     int local;
-    int *lp = &local;
-    Helper00408FA0(lp);
-    return Helper00407AF0(a, lp, 4, b, c);
+    Helper00408FA0(&local);
+    return Helper00407AF0(a, &local, 4, b, c);
 }
 
 // 0x0040b8c0
@@ -445,19 +444,17 @@ int Func0040B060(void *a, void *b, void *c, void **out)
 {
     int r;
     int local;
-    int *lp = &local;
-    r = Helper00407AD0(a, lp, 4, b, c);
+    r = Helper00407AD0(a, &local, 4, b, c);
     if (!r)
-        *out = Helper00408F80(lp);
+        *out = Helper00408F80(&local);
     return r;
 }
 
 // 0x00408010 (saved callback in g_004ED540, re-entrancy guard)
 void Func00408010(void *a)
 {
+    int (__cdecl *fn)(void *, __int64, void *) = g_004ED540;
     void *saved;
-    int (__cdecl *fn)(void *, __int64, void *);
-    fn = g_004ED540;
     if (!fn)
         return;
     __int64 v = Helper00407390(0);
@@ -596,8 +593,12 @@ int Func00409D30(void *dummy, unsigned int len, void *buf)
         n += 4;
     }
     if (len - n >= 8) {
+        struct C8 {
+            int m_0;
+            int m_4;
+        };
         Import004B20B4(local);
-        memcpy((char *)buf + n, local, 8);
+        *(C8 *)((char *)buf + n) = *(C8 *)local;
         n += 8;
     }
     return n;
@@ -976,13 +977,17 @@ static __declspec(noinline) void *Helper00412930(void *p, int size)
 // mirroring that use keeps sub in ebx at the 0x0040b8c0 call site.
 static __declspec(noinline) void Helper0040A180B(void *sub, ...)
 {
-    // x live across the inner call takes esi, pushing sub to ebx
-    // (plain two-test shape put sub itself in esi at 0x0040b8c0).
+    // x and y live across the inner calls take esi/edi, pushing
+    // sub to ebx (x alone left sub in edi at 0x0040b8c0; the plain
+    // two-test shape put sub itself in esi).
     void *x = ((void **)sub)[0x28 / 4];
+    void *y = ((void **)sub)[0x1c / 4];
     if (x) {
         Helper00408130(sub, x);
         Helper00407E90(x);
     }
+    if (y)
+        Helper00408130(sub, y);
     if (((void **)sub)[0x10 / 4])
         Helper00408130(sub, sub);
 }

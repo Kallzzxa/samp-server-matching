@@ -305,8 +305,8 @@ extern "C" int _errcode(unsigned char arg)
     done:
         return r;
     }
-    int v = arg;
-    return (v & 2) << 1;
+    unsigned char v = arg;
+    return ((int)v & 2) << 1;
 }
 
 // 0x004af94f (___shr_12) / 0x004af921 (___shl_12)
@@ -315,9 +315,8 @@ extern "C" void __shr_12(unsigned int *p)
     unsigned int hi = p[2];
     unsigned int mid = p[1];
     p[1] = (mid >> 1) | (hi << 31);
-    unsigned int lo = p[0];
+    p[0] = (p[0] >> 1) | (mid << 31);
     p[2] = hi >> 1;
-    p[0] = (lo >> 1) | (mid << 31);
 }
 
 extern "C" void __shl_12(unsigned int *p)

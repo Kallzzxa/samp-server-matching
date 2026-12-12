@@ -808,19 +808,24 @@ int Func00478E00(void *amx, int *params)
 
 int Func00478E80(void *amx, int *params)
 {
-    register int *p = params;
     int len;
+    int *p = params;
     Helper00403100(amx, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
-    if (len > 0) {
-        char *str = (char *)_alloca(len + 1);
-        if (str) {
-            Helper00403350(str, (int)params, 0, len + 1);
-            void *r = g_004FC480.Helper0049F040(str);
-            return !r ? 0 : Helper0046FCB0(amx, p[2], r, p[3]);
-        }
+    if (len <= 0) {
+        return 0;
     }
-    return 0;
+    int n = len + 1;
+    char *str = (char *)_alloca(n);
+    if (!str) {
+        return 0;
+    }
+    Helper00403350(str, (int)params, 0, n);
+    void *r = g_004FC480.Helper0049F040(str);
+    if (!r) {
+        return 0;
+    }
+    return Helper0046FCB0(amx, p[2], r, p[3]);
 }
 
 int Func00478F20(void *amx, int *params)
@@ -1002,32 +1007,32 @@ int *Func004892A0(int model, int type)
         return 0;
     }
     CElem004892A0 *e = &g_004CFCE8[model - 400];
-    switch (type - 1) {
-    case 1:
-        return (int *)((char *)e + 0xc);
+    switch (type) {
     case 2:
-        return (int *)((char *)e + 0x18);
+        return (int *)((char *)e + 0xc);
     case 3:
-        return (int *)((char *)e + 0x24);
+        return (int *)((char *)e + 0x18);
     case 4:
-        return (int *)((char *)e + 0x30);
+        return (int *)((char *)e + 0x24);
     case 5:
-        return (int *)((char *)e + 0x3c);
+        return (int *)((char *)e + 0x30);
     case 6:
+        return (int *)((char *)e + 0x3c);
+    case 7:
         return (int *)((char *)e + 0x48);
-    case 7: {
+    case 8: {
         int v = e->m_54;
         memset(g_004FC41C, 0, 12);
         g_004FC41C[2] = v;
         return g_004FC41C;
     }
-    case 8: {
+    case 9: {
         int v = e->m_58;
         memset(g_004FC41C, 0, 12);
         g_004FC41C[2] = v;
         return g_004FC41C;
     }
-    case 0:
+    case 1:
     default:
         return 0;
     }
@@ -1114,6 +1119,15 @@ struct CSub3_004963F0 {
     void Helper00465760(unsigned short i);
 };
 
+struct CPool004963F0 {
+    char _pad[0x24de4];
+    void *m_24de4[1000];
+    int IsConn(unsigned short i)
+    {
+        return i < 1000 && m_24de4[i];
+    }
+};
+
 struct CUnk004963F0 {
     CSub004963F0 *m_0;
     CSub2_004963F0 *m_4;
@@ -1128,9 +1142,10 @@ struct CUnk004963F0 {
 void CUnk004963F0::Wrap()
 {
     Helper004935F0(0);
+    unsigned short i = 0;
     int j = 0;
-    for (unsigned short i = 0; i < 1000; i++, j++) {
-        if (m_8->m_24de4[i]) {
+    do {
+        if (((CPool004963F0 *)m_8)->IsConn(i)) {
             m_14->Helper00465760(i);
             Helper00495DC0(i);
             m_4->Helper0046AE10(j);
@@ -1138,7 +1153,8 @@ void CUnk004963F0::Wrap()
                 m_0->Helper0046DBF0(j);
             }
         }
-    }
+        j++;
+    } while (++i != 1000);
 }
 
 // ---- CRT-shaped (/Os) ----
@@ -1317,11 +1333,11 @@ int Func004A3359(char *buf, const char *fmt, void *args)
 // 0x0049f768 (atol)
 long Func0049F768(const char *str)
 {
-    register const unsigned char *s = (const unsigned char *)str;
     CLoc0049F768 *loc = Helper004A577D()->m_64;
     if (loc != g_004EC39C) {
         loc = Helper004A5709();
     }
+    register const unsigned char *s = (const unsigned char *)str;
     for (;;) {
         int c = *s;
         int r;
@@ -1468,10 +1484,13 @@ void Func0049FF92(int a)
     if (p[-1] != '\\' && p[-1] != '/') {
         *p++ = '\\';
     }
-    if (a == 0) {
+    switch (a) {
+    case 0:
         *p = 's';
-    } else {
+        break;
+    default:
         *p = 't';
+        break;
     }
     p++;
     Helper004A1DE2(Helper004A69E8(), p, 0x20);

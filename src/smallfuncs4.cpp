@@ -125,7 +125,7 @@ int Throttle0049E2A0()
 {
     CNet0049E2A0 *net = g_pNet004FC438;
     if (!g_last0049E2A0 || net->GetTick() - g_last0049E2A0 >= 1) {
-        g_last0049E2A0 = g_pNet004FC438->GetTick();
+        g_last0049E2A0 = net->GetTick();
         return 0;
     }
     return 1;
@@ -136,7 +136,7 @@ int Throttle0049E2E0()
 {
     CNet0049E2A0 *net = g_pNet004FC438;
     if (!g_last0049E2E0 || net->GetTick() - g_last0049E2E0 >= 2) {
-        g_last0049E2E0 = g_pNet004FC438->GetTick();
+        g_last0049E2E0 = net->GetTick();
         return 0;
     }
     return 1;
@@ -147,7 +147,7 @@ int Throttle0049E320()
 {
     CNet0049E2A0 *net = g_pNet004FC438;
     if (!g_last0049E320 || net->GetTick() - g_last0049E320 >= 25) {
-        g_last0049E320 = g_pNet004FC438->GetTick();
+        g_last0049E320 = net->GetTick();
         return 0;
     }
     return 1;
@@ -158,7 +158,7 @@ int Throttle0049E360()
 {
     CNet0049E2A0 *net = g_pNet004FC438;
     if (!g_last0049E360 || net->GetTick() - g_last0049E360 >= 25) {
-        g_last0049E360 = g_pNet004FC438->GetTick();
+        g_last0049E360 = net->GetTick();
         return 0;
     }
     return 1;
@@ -719,12 +719,12 @@ void Fill00469990(int *dst, int *end, int *src)
 struct CUnk0040BA20 {
     char _pad[0x58];
     long long m_value;
-    long long __fastcall SetValue(long long value);
+    long long SetValue(long long value, ...);
 };
 
-long long __fastcall CUnk0040BA20::SetValue(long long value)
+long long CUnk0040BA20::SetValue(long long value, ...)
 {
-    if (value > -2) {
+    if (value >= -1) {
         m_value = value;
     }
     return m_value;
@@ -1324,11 +1324,8 @@ struct CUnk00489180 {
 int CUnk00489180::GetValue(int value)
 {
     int index = Find(value);
-    if (index >= 0) {
-        char *base = (char *)this + index * 0x3d;
-        if (*(int *)(base + 0x2d) == 2) {
-            return *(int *)(base + 0x39);
-        }
+    if (index >= 0 && *(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
+        return *(int *)((char *)this + index * 0x3d + 0x39);
     }
     return 0;
 }
@@ -1342,11 +1339,8 @@ struct CUnk0049F010 {
 int CUnk0049F010::GetValue(int value)
 {
     int index = Find(value);
-    if (index >= 0) {
-        char *base = (char *)this + index * 0x3d;
-        if (*(int *)(base + 0x2d) == 1) {
-            return *(int *)(base + 0x31);
-        }
+    if (index >= 0 && *(int *)((char *)this + index * 0x3d + 0x2d) == 1) {
+        return *(int *)((char *)this + index * 0x3d + 0x31);
     }
     return 0;
 }

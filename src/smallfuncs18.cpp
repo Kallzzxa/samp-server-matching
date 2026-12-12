@@ -26,12 +26,24 @@ extern void Helper00427040(void *p);
 static int Helper0042E420(void *mem, double v); // SetDouble: ESI=mem
 static int Helper0042FC60(void *obj, unsigned char flag, int b,
                           ...); // esi=obj, al=flag, ecx=b, a/c stack
-static int Helper0042E460(int a, void *obj, void *sub, ...);
-                          // eax=a, ecx=obj, ebx=sub, rest stack
-static int Helper00434630(int a, int b, ...);
-                          // edi=a, eax=b, rest stack
-static int Helper00436060(int a, int d, ...);
-                          // eax=a, esi=d, b/c/0/0/e stack
+// SQLite statics in true upstream parameter order; VC7.1 picks the
+// register convention from the shaped dummy bodies below (batch 15:
+// the previous permuted declarations put the wrong argument in eax).
+static int Helper0042E460(void *pMem, const char *z, int n,
+                          unsigned char enc, void *xDel);
+                          // sqlite3VdbeMemSetStr: ebx=pMem, ecx=z,
+                          // n/enc stack, eax=xDel
+static int Helper00434630(void *pStmt, int i, const void *zData,
+                          int nData, void *xDel, unsigned char enc);
+                          // bindText: edi=pStmt, eax=i, rest stack
+static int Helper00436060(void *db, const char *zSql, int nBytes,
+                          int saveSqlFlag, void *pOld, void **ppStmt,
+                          const char **pzTail);
+                          // sqlite3LockAndPrepare: eax=db, esi=ppStmt,
+                          // zSql/nBytes/flag/pOld/pzTail stack
+static int Helper00435D60(void *db, const char *zSql, int nBytes,
+                          int saveSqlFlag, void *pOld, void **ppStmt,
+                          const char **pzTail); // sqlite3Prepare
 static void Helper0041DB50(void *p, void *a, ...); // eax=p, edi=a, q stack
 static void *Helper0042FD10(void *obj, int idx); // columnMem: ESI/EDI
 static int Helper0042FD70(void *obj, int idx); // vdbeUnbind: EAX=idx, ESI=obj
@@ -49,7 +61,8 @@ static void Helper00426F60(void *p); // esi=p
 static int Helper00418B70(void *obj);
 extern int Helper0041D7C0(int v);
 extern void Helper00407E90(void *p);
-static int Helper004300F0(void *a, ...); // eax=a, val stack
+static void *Helper004300F0(void *pParse, void *pExpr);
+                          // sqlite3ExprCollSeq: eax=pParse, pExpr stack
 extern void *Helper004154A0(void *p, int v);
 extern void Helper0042E950(void *p, double v);
 extern void Helper0040D250(void *p); // VdbeMemRelease, stack arg
@@ -194,19 +207,20 @@ extern CCls0042EA10 g_004B5E60;
 void Func0042EA10(CUnk0042EA10 *p)
 {
     p->m_34 = 0x12;
-    Helper0042E460(0, &g_004B5E60, (char *)p + 8, -1, 1);
+    Helper0042E460((char *)p + 8, (const char *)&g_004B5E60, -1, 1, 0);
 }
 
 // 0x004346c0
 int Func004346C0(int a, int b, int c, int d, int e)
 {
-    return Helper00434630(a, b, c, d, e, 0);
+    return Helper00434630((void *)a, b, (const void *)c, d, (void *)e, 0);
 }
 
 // 0x00436170
 int Func00436170(int a, int b, int c, int d, int e)
 {
-    return Helper00436060(a, d, b, c, 0, 0, e);
+    return Helper00436060((void *)a, (const char *)b, c, 0, 0,
+                          (void **)d, (const char **)e);
 }
 
 // 0x0042e970
@@ -223,7 +237,7 @@ void Func0042E970(CUnk0042E970 *p, int a, int b)
 {
     void *sub = (char *)p + 8;
     p->m_34 = 1;
-    Helper0042E460(-1, (void *)a, sub, b, 1);
+    Helper0042E460(sub, (const char *)a, b, 1, (void *)-1);
 }
 
 // 0x00434560 / 0x00434600
@@ -363,7 +377,7 @@ static int Func0042E910(int dummy, CUnk0042E910 *self, int dummy2,
     char *p = self->m_28 + (self->m_30 * b + a) * 40;
     (void)dummy;
     (void)dummy2;
-    return Helper0042E460(d, (void *)c, p, -1, 1);
+    return Helper0042E460(p, (const char *)c, -1, 1, (void *)d);
 }
 
 // 0x0042ff40 / 0x0042fe70 / 0x0042fec0
@@ -435,14 +449,20 @@ struct CUnk00431D50 {
 
 int Func00431D50(void *a, CUnk00431D50 *node, int idx)
 {
+    // Orig layout: the r=0 init sits in a cold block reached by the
+    // null-next je, and both early exits return r (eax already set),
+    // sharing the epilogue instead of a literal return 0 tail.
+    int r;
     if (node->m_1c) {
-        int r = Func00431D50(a, node->m_1c, idx);
+        r = Func00431D50(a, node->m_1c, idx);
         if (r)
             return r;
+    } else {
+        r = 0;
     }
     if (idx < node->m_0->m_0)
-        return Helper004300F0(a, node->m_0->m_c[idx * 5]);
-    return 0;
+        return (int)Helper004300F0(a, (void *)node->m_0->m_c[idx * 5]);
+    return r;
 }
 
 // 0x0042f440 / 0x0042f3d0
@@ -796,31 +816,69 @@ static __declspec(noinline) int Helper0042FC30(void *obj)
     Helper00407E90((void *)v);
     return r;
 }
-static __declspec(noinline) int Helper00434630(int a, int b, ...)
+// bindText body shape: pStmt live across calls (edi), i moved to a
+// callee-saved reg (eax at entry), zData/nData/xDel/enc on the stack.
+static __declspec(noinline) int Helper00434630(void *pStmt, int i,
+                                               const void *zData,
+                                               int nData, void *xDel,
+                                               unsigned char enc)
 {
-    va_list ap;
-    va_start(ap, b);
-    int c = va_arg(ap, int);
-    int d = va_arg(ap, int);
-    int e = va_arg(ap, int);
-    va_end(ap);
-    int r = b + ((int *)a)[0x3c / 4];
-    int x = ((int *)a)[1];
-    int y = ((int *)a)[2];
-    int z = ((int *)a)[3];
-    Helper00407E90((void *)a);
-    return r + x - y + z + c + d + e + ((int *)a)[4];
+    int rc = Helper0042FD70(pStmt, i);
+    if (rc == 0) {
+        if (zData != 0) {
+            char *pVar = *(char **)((char *)pStmt + 0x3c) + (i - 1) * 40;
+            rc = Helper0042E460(pVar, (const char *)zData, nData, enc,
+                                xDel);
+            if (rc == 0 && enc != 0)
+                rc = (int)Helper00423080(pVar);
+            Helper0042F990(*(void **)pStmt, rc, 0);
+            rc = Helper004340C0(*(void **)pStmt, rc);
+        }
+        Helper00407E90(*(void **)(*(char **)pStmt + 0x44));
+    }
+    return rc;
 }
-static __declspec(noinline) int Helper00436060(int a, int d, ...)
+// sqlite3LockAndPrepare body shape: *ppStmt stored first (esi),
+// db live across calls (eax->ebx), pzTail on the stack (ebp).
+static __declspec(noinline) int Helper00435D60(void *db,
+                                               const char *zSql,
+                                               int nBytes,
+                                               int saveSqlFlag,
+                                               void *pOld,
+                                               void **ppStmt,
+                                               const char **pzTail)
 {
-    va_list ap;
-    va_start(ap, d);
-    int b = va_arg(ap, int);
-    int c = va_arg(ap, int);
-    va_end(ap);
-    int r = *(int *)d;
-    Helper00407E90((void *)a);
-    return r + ((int *)d)[1] + b + c;
+    int rc = Helper0041D7C0(nBytes + saveSqlFlag);
+    *ppStmt = pOld;
+    if (pzTail)
+        *pzTail = zSql + rc;
+    Helper00407E90(db);
+    return rc;
+}
+static __declspec(noinline) int Helper00436060(void *db,
+                                               const char *zSql,
+                                               int nBytes,
+                                               int saveSqlFlag,
+                                               void *pOld,
+                                               void **ppStmt,
+                                               const char **pzTail)
+{
+    int rc;
+    *ppStmt = 0;
+    if (!Helper0041D7C0((int)db))
+        return Helper0041D7C0(0x14e46);
+    Helper00407E50(*(void **)((char *)db + 0x44));
+    Helper00407E90(db);
+    rc = Helper00435D60(db, zSql, nBytes, saveSqlFlag, pOld, ppStmt,
+                        pzTail);
+    if (rc == 0x11) {
+        Helper00407E90(*ppStmt);
+        rc = Helper00435D60(db, zSql, nBytes, saveSqlFlag, pOld,
+                            ppStmt, pzTail);
+    }
+    Helper00407E90(db);
+    Helper00407E90(*(void **)((char *)db + 0x44));
+    return rc;
 }
 static __declspec(noinline) void Helper0041DB50(void *p, void *a, ...)
 {
@@ -840,25 +898,63 @@ static __declspec(noinline) int Helper00418B70(void *obj)
     return v == 0x4b771290 || v == 0xa029a697 ||
            v == (int)0xf03b7906;
 }
-static __declspec(noinline) int Helper0042E460(int a, void *obj, void *sub,
-                                               ...)
+// sqlite3VdbeMemSetStr body shape: z null-checked first (ecx->edi),
+// pMem fields written throughout (ebx), xDel compared late
+// (eax->esi), n/enc read from the stack.
+static __declspec(noinline) int Helper0042E460(void *pMem,
+                                               const char *z, int n,
+                                               unsigned char enc,
+                                               void *xDel)
 {
-    va_list ap;
-    va_start(ap, sub);
-    int b = va_arg(ap, int);
-    int c = va_arg(ap, int);
-    va_end(ap);
-    // Shaped like the pre-round-1 dummy (which produced the real
-    // eax=a, ecx=obj, ebx=sub convention): obj/sub fields read up
-    // front, sub live across the inner call. The round-1 body
-    // (null-check + byte loop over obj) collapsed the convention
-    // to ecx=a with obj/sub on the stack at every call site.
-    int o = ((int *)obj)[0x10 / 4];
-    int x = ((int *)sub)[0x10 / 4];
-    int y = ((int *)sub)[0x14 / 4];
-    int z = ((int *)obj)[0x14 / 4];
-    Helper00407E90(sub);
-    return a + o + x - y + z + b + c + ((int *)sub)[0x18 / 4];
+    int nByte = n;
+    int iLimit;
+    unsigned short flags = 0;
+    if (!z) {
+        Helper0042E3E0(pMem);
+        return 0;
+    }
+    if (((int *)pMem)[0x10 / 4])
+        iLimit = ((int *)((int *)pMem)[0x10 / 4])[0x48 / 4];
+    else
+        iLimit = 0x3b9aca00;
+    flags = (unsigned short)(enc == 0 ? 0x10 : 2);
+    if (nByte < 0) {
+        if (enc == 1) {
+            for (nByte = 0; nByte <= iLimit && z[nByte]; nByte++) {
+            }
+        } else {
+            for (nByte = 0; nByte <= iLimit && (z[nByte] | z[nByte + 1]);
+                 nByte += 2) {
+            }
+        }
+        flags |= 0x200;
+    }
+    if (xDel == (void *)-1) {
+        int nAlloc = nByte;
+        if (flags & 0x200)
+            nAlloc += (enc == 1 ? 1 : 2);
+        if (nByte > iLimit)
+            return 0x12;
+        if (Helper0041D7C0(nAlloc))
+            return 7;
+        memcpy(((char **)pMem)[0x14 / 4], z, nAlloc);
+    } else if (xDel == (void *)0x408130) {
+        Helper0040D250(pMem);
+        ((char **)pMem)[0x24 / 4] = ((char **)pMem)[0x14 / 4] = (char *)z;
+        ((void **)pMem)[0x20 / 4] = 0;
+    } else {
+        Helper0040D250(pMem);
+        ((char **)pMem)[0x14 / 4] = (char *)z;
+        ((void **)pMem)[0x20 / 4] = xDel;
+        flags |= (unsigned short)(xDel == 0 ? 0x800 : 0x400);
+    }
+    ((int *)pMem)[0x1c / 4] = nByte;
+    *(unsigned short *)((char *)pMem + 0x1e) = flags;
+    ((char *)pMem)[0x28] = (char)(enc == 0 ? 1 : enc);
+    ((char *)pMem)[0x2c] = (char)(enc == 0 ? 4 : 3);
+    if (nByte > iLimit)
+        return 0x12;
+    return 0;
 }
 static __declspec(noinline) int Helper0042FC60(void *obj, unsigned char flag,
                                                int b, ...)
@@ -868,26 +964,46 @@ static __declspec(noinline) int Helper0042FC60(void *obj, unsigned char flag,
     void *a = va_arg(ap, void *);
     int c = va_arg(ap, int);
     va_end(ap);
-    int r = Helper0042E460(flag, (void *)b, (char *)obj + 8,
-                           (int)a, c);
+    int r = Helper0042E460((char *)obj + 8, (const char *)a, b, flag,
+                           c);
     if (r == 0x12)
         Helper0042EA10(obj);
     return r;
 }
-static __declspec(noinline) int Helper004300F0(void *a, ...)
+// sqlite3ExprCollSeq body shape: pExpr walked in a loop from the
+// stack slot (ebp), pParse only dereferenced late (eax->esi).
+static __declspec(noinline) void *Helper004300F0(void *pParse,
+                                                void *pExpr)
 {
-    va_list ap;
-    va_start(ap, a);
-    void *v = va_arg(ap, void *);
-    va_end(ap);
-    // a dereferenced up front and dead after, so it stays in eax
-    // (real convention); the round-1 body used a after an inner
-    // call, pushing it to the stack at 0x00431d50.
-    int x = ((int *)a)[0x28 / 4] + ((char *)a)[0];
-    if (!v)
-        return x;
-    Helper00407E90(v);
-    return x + ((int *)v)[0x14 / 4];
+    void *pColl = 0;
+    char *p = (char *)pExpr;
+    while (p) {
+        int op;
+        pColl = *(void **)(p + 0x14);
+        if (pColl)
+            break;
+        op = (unsigned char)p[0];
+        if (*(void **)(p + 0x28) &&
+            (op == 0x9a || op == 0x98 || op == 0x84 || op == 0x3c)) {
+            int j = *(short *)(p + 0x1c);
+            if (j >= 0) {
+                void *db = *(void **)pParse;
+                char *zColl = *(char **)(*(char **)(p + 0x28) + 0x10 +
+                                         j * 24 + 0x10);
+                pColl = Helper00423080(zColl);
+                Helper00407E90(db);
+                *(void **)((char *)pExpr + 0x14) = pColl;
+            }
+            break;
+        }
+        if (op != 0x25 && op != 0x9d)
+            break;
+        p = *(char **)(p + 8);
+    }
+    if (Helper0041D7C0((int)pColl))
+        pColl = 0;
+    Helper00407E90(pParse);
+    return pColl;
 }
 static __declspec(noinline) int Helper00410230(void *a, int val)
 {

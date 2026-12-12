@@ -173,12 +173,12 @@ int CUnk0046E0A0::Wrap(int a1)
     if (!m_b68) {
         return 0;
     }
-    int idx;
     int retval = 1;
     if ((unsigned short)a1 >= 1000 ||
         !g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
         return retval;
     }
+    int idx;
     if (!Helper00401710(this, g_sz0046E0A0, &idx)) {
     Helper00401C50(this, a1);
         Helper00401C90(this, &retval, idx);
@@ -257,8 +257,10 @@ int CUnk0046E1C0::Wrap(int a1, int a2)
     }
     int idx;
     int retval = 0;
-    if ((unsigned short)a1 >= 1000 ||
-        !g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
+    if ((unsigned short)a1 >= 1000) {
+        return 0;
+    }
+    if (!g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
         return 0;
     }
     if (!Helper00401710(this, g_sz0046E1C0, &idx)) {
@@ -1329,6 +1331,7 @@ struct CPool0046DE60 {
     char _pad[0x24de4];
     void *m_pp[1000];
     CElem0046DE60 *m_pp2[1000];
+    CElem0046DE60 *Get(unsigned short id) { return m_pp2[id]; }
 };
 
 struct CNet0046DE60 {
@@ -1364,7 +1367,7 @@ int CUnk0046DE60::Wrap(int a1, char *a2)
     if (retval && (unsigned short)a1 < 1000) {
         CPool0046DE60 *pool = g_p0046DE60->m_8;
         if (pool->m_pp[(unsigned short)a1]) {
-            pool->m_pp2[(unsigned short)a1]->Helper(a2, (int)strlen(a2));
+            pool->Get((unsigned short)a1)->Helper(a2, (int)strlen(a2));
         }
     }
     return retval;

@@ -542,13 +542,20 @@ void CUnk00465EA0::Wrap(int id)
             if ((unsigned short)i == (unsigned short)id) {
                 continue;
             }
-            if (m_pp[i]) {
-                CElem00465EA0 *e = m_pp2[i];
-                if (e && (unsigned short)id < 1000 &&
-                    e->m_flag[(unsigned short)id]) {
-                    e->Helper(id);
-                }
+            if (!m_pp[i]) {
+                continue;
             }
+            CElem00465EA0 *e = m_pp2[i];
+            if (!e) {
+                continue;
+            }
+            if ((unsigned short)id >= 1000) {
+                continue;
+            }
+            if (!e->m_flag[(unsigned short)id]) {
+                continue;
+            }
+            e->Helper(id);
         } while (++i <= highest);
     }
 }
@@ -631,10 +638,10 @@ struct CUnk0045B930 {
 unsigned char __stdcall Func0045B930(unsigned short key, CUnk0045B930 *p,
                                      int *out)
 {
-    unsigned short value;
-    int mid;
-    int lo;
     int hi;
+    int lo;
+    int mid;
+    unsigned short value;
     lo = 0;
     hi = p->m_4 - 1;
     mid = p->m_4 / 2;
@@ -732,13 +739,17 @@ struct CPool00463F80 {
 void __stdcall Func00463F80(int id)
 {
     int i = 0;
-    CPool00463F80 *pool = (CPool00463F80 *)g_pNetGame->m_8;
+    CPlayerPoolShared *pool = g_pNetGame->m_8;
     if (pool) {
         do {
-            CElem00463F80 *e = pool->Get((unsigned short)i);
-            if (e && (unsigned short)id < 1024 &&
-                e->m_flag[(unsigned short)id]) {
-                e->Helper(id);
+            if ((unsigned short)i < 1000 && pool->m_pp[(unsigned short)i]) {
+                CElem00463F80 *e =
+                    (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
+                if (e && (unsigned short)id < 1024 &&
+                    *(unsigned char *)((char *)e + (unsigned short)id +
+                                       0x14dd)) {
+                    e->Helper(id);
+                }
             }
         } while (++i != 1000);
     }
@@ -1141,23 +1152,28 @@ struct CElem00464180 {
 struct CUnk00464180 {
     void *m_pp[1024];
     CElem00464180 m_elem[1];
+    void *Get(unsigned short i)
+    {
+        if (i < 1024) {
+            return m_pp[i];
+        }
+        return 0;
+    }
     int Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int a5);
 };
 
 int CUnk00464180::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int a5)
 {
     void *pool = g_pNetGame->m_c;
-    if (a1 < 1024) {
-        if (m_pp[a1] && pool && a2 < 2000) {
-            void *pe = *(void **)((char *)pool + a2 * 4 + 0x2014);
-            if (pe) {
-            m_elem[a1].m_word = a2;
-            m_elem[a1].m_8 = a3;
-            m_elem[a1].m_c = a4;
-            m_elem[a1].m_10 = a5;
-            Helper00463FF0(a1);
-            return 1;
-            }
+    if (Get(a1) && pool && a2 < 2000) {
+        void *pe = *(void **)((char *)pool + a2 * 4 + 0x2014);
+        if (pe) {
+        m_elem[a1].m_word = a2;
+        m_elem[a1].m_8 = a3;
+        m_elem[a1].m_c = a4;
+        m_elem[a1].m_10 = a5;
+        Helper00463FF0(a1);
+        return 1;
         }
     }
     return 0;
@@ -1181,23 +1197,28 @@ struct CElem004640F0 {
 struct CUnk004640F0 {
     void *m_pp[1024];
     CElem004640F0 m_elem[1];
+    void *Get(unsigned short i)
+    {
+        if (i < 1024) {
+            return m_pp[i];
+        }
+        return 0;
+    }
     int Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int a5);
 };
 
 int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int a5)
 {
     void *pool = g_pNetGame->m_8;
-    if (a1 < 1024) {
-        if (m_pp[a1] && pool && a2 < 1000) {
-            void *pe = *(void **)((char *)pool + a2 * 4 + 0x24de4);
-            if (pe) {
-            m_elem[a1].m_word = a2;
-            m_elem[a1].m_8 = a3;
-            m_elem[a1].m_c = a4;
-            m_elem[a1].m_10 = a5;
-            Helper00463FF0(a1);
-            return 1;
-            }
+    if (Get(a1) && pool && a2 < 1000) {
+        void *pe = *(void **)((char *)pool + a2 * 4 + 0x24de4);
+        if (pe) {
+        m_elem[a1].m_word = a2;
+        m_elem[a1].m_8 = a3;
+        m_elem[a1].m_c = a4;
+        m_elem[a1].m_10 = a5;
+        Helper00463FF0(a1);
+        return 1;
         }
     }
     return 0;

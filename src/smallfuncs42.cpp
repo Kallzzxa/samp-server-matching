@@ -1212,8 +1212,12 @@ void CUnk00487A50::Wrap422(float a)
         if (m_30a7 && m_30a8 - g422_004FC414 >= g422_004BEF84) {
             if (m_30a8 >= g422_004BEF80)
                 m_30a8 -= g422_004BEF80;
-            int t = (int)m_30a8;
+            // Batch 15: original stores m_30a8 to the global before
+            // the (int) conversion call (mov ecx / fld / push edi /
+            // mov [g],ecx / call _ftol); converting first emitted
+            // fld/call/store instead (only differing bytes).
             g422_004FC414 = m_30a8;
+            int t = (int)m_30a8;
             CBit422 bs;
             CByte422 y;
             y.m_0 = (unsigned char)(t / 60);

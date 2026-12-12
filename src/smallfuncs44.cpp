@@ -567,6 +567,13 @@ void Func00498780(CRpc44A *arg)
 }
 
 // ---- 0x00498ea0 (RPC: set player name) ----
+// Batch 15: original frame layout is len/sender/buf/bs low->high
+// (buf at esp+0x18, bs at esp+0x118); declaring buf before bs put
+// bs low and buf high, shifting ~289 bytes. Declare bs before buf
+// (allocation is reverse-declaration for these two). Also: length
+// is divided by 8 (cdq/and/add/sar), not shifted; len is not
+// zero-initialized (no xor edi / len=0 store, pool check is
+// test eax,eax); pool is loaded before the id>=1000 check.
 void Func00498EA0(CRpc44A *arg)
 {
     int length = arg->m_4;
@@ -574,17 +581,17 @@ void Func00498EA0(CRpc44A *arg)
         return;
     }
     CId44A sender = arg->m_8;
+    CBit44A bs(arg->m_0, (length / 8) + 1, 0);
     char buf[256] = {0};
-    CBit44A bs(arg->m_0, (length >> 3) + 1, 0);
-    int len = 0;
+    int len;
     if (g_004FC43844A->m_5e != 1) {
         return;
     }
     int id = g_0051C18C44A->V57(sender);
+    CPlayerPool44A *pool = g_004FC43844A->m_8;
     if ((unsigned short)id >= 1000) {
         return;
     }
-    CPlayerPool44A *pool = g_004FC43844A->m_8;
     if (!pool->m_24de4[(unsigned short)id]) {
         return;
     }
@@ -611,7 +618,9 @@ void Func00498EA0(CRpc44A *arg)
     if (g_004FC43844A->m_0->Method0046DF60((unsigned short)id, buf)) {
         return;
     }
-    Helper00495AE044A(g_004FC43844A, id, -1, buf);
+    // 0x495ae0 is the variadic format-and-send (this,id,value,fmt);
+    // original passes the constant format string, not buf.
+    Helper00495AE044A(g_004FC43844A, id, -1, g_sz004C01B444A);
 }
 
 // ---- 0x00499090 (RPC: player list / ping request) ----
@@ -619,11 +628,23 @@ inline int U16_44(unsigned short v) { return v; }
 
 void Func00499090(CRpc44A *arg)
 {
+    // Batch 15: original layout x/highest/sender/pid/bs low->high
+    // (x esp+0x10, highest esp+0x14, sender esp+0x18, pid esp+0x22);
+    // a struct local forces x/highest adjacency. Loop counter is
+    // int i (x = i stores ebp directly; index/compare use
+    // (unsigned short)i: cmp bp / movzx edi,bp). m_30d54 widening
+    // is xor edx + mov dx (widened ushort lvalue), +2 bytes vs
+    // movzx, which is exactly the size deficit. id declared
+    // before pool to steer id->edi / pool->esi coloring.
+    unsigned short id;
     CId44A sender = arg->m_8;
     CBit44A bs;
-    int x;
+    struct {
+        int x;
+        int highest;
+    } v;
     CPlayerPool44A *pool = g_004FC43844A->m_8;
-    unsigned short id = g_0051C18C44A->V57(sender);
+    id = g_0051C18C44A->V57(sender);
     if (!g_004FC43844A) {
         return;
     }
@@ -638,22 +659,23 @@ void Func00499090(CRpc44A *arg)
         return;
     }
     pool->m_4274[id] = tick;
-    int highest = pool->m_30d50;
-    unsigned short i;
-    for (i = 0; i <= highest; i++) {
-        if (i < 1000 && pool->m_24de4[i]) {
-                x = i;
-                bs.Write((char *)&x, 16, 1);
-                x = pool->m_1394[i];
-                bs.Write((char *)&x, 32, 1);
+    v.highest = pool->m_30d50;
+    int i;
+    for (i = 0; i <= v.highest; i++) {
+        if ((unsigned short)i < 1000 &&
+            pool->m_24de4[(unsigned short)i]) {
+                v.x = i;
+                bs.Write((char *)&v.x, 16, 1);
+                v.x = pool->m_1394[(unsigned short)i];
+                bs.Write((char *)&v.x, 32, 1);
                 CId44A pid;
-                x = g_0051C18C44A->V19(
-                    *g_0051C18C44A->V58(&pid, i));
-                bs.Write((char *)&x, 32, 1);
+                v.x = g_0051C18C44A->V19(
+                    *g_0051C18C44A->V58(&pid, (unsigned short)i));
+                bs.Write((char *)&v.x, 32, 1);
             }
     }
-    x = U16_44(pool->m_30d54);
-    bs.Write((char *)&x, 16, 1);
+    v.x = *(unsigned short *)&pool->m_30d54;
+    bs.Write((char *)&v.x, 16, 1);
     g_0051C18C44A->V32(g_sz004C00C444A, &bs, 1, 8, 0, sender, 0, 0);
 }
 
@@ -1429,6 +1451,33 @@ struct CByte44C {
     char _pad[3];
 };
 
+// Batch 15 (0x49dd70): the byte/int write temporaries change stack
+// slot per write site in the original (local slot, dead idx slot,
+// dead bs slot), and strlen lengths stay in ebx across the byte
+// write -- i.e. each write is a short-lived temp, as from inlined
+// per-write helpers, not one persistent b/x local pair. The short
+// write widens via xor+mov cx (U16_44), not movzx.
+inline void WriteByte44C(CBit44C *bs, unsigned char v)
+{
+    CByte44C b;
+    b.m_0 = v;
+    bs->Write44C((char *)&b, 8, 1);
+}
+
+inline void WriteShort44C(CBit44C *bs, unsigned short v)
+{
+    int x;
+    x = U16_44(v);
+    bs->Write44C((char *)&x, 16, 1);
+}
+
+inline void WriteInt44C(CBit44C *bs, int v)
+{
+    int x;
+    x = v;
+    bs->Write44C((char *)&x, 32, 1);
+}
+
 struct CNet44C {
     void Send44C(const char *rpc, CBit44C *bs, int id, int type);
 };
@@ -1494,43 +1543,29 @@ void CUnk0049DFC044C::Wrap0049DD70(int idx, CBit44C *bs)
 {
     CBit44C *pbs = bs;
     int i2 = idx;
-    int x;
-    CByte44C b;
     if (m_c5[idx].m_0 == 1) {
-        b.m_0 = m_c5[idx].m_0;
-        pbs->Write44C((char *)&b, 8, 1);
-        b.m_0 = m_c5[idx].m_1;
-        pbs->Write44C((char *)&b, 8, 1);
-        x = m_c5[idx].m_2;
-        pbs->Write44C((char *)&x, 16, 1);
-        b.m_0 = (unsigned char)strlen(m_c5[idx].m_8);
-        pbs->Write44C((char *)&b, 8, 1);
-        pbs->Write244C(m_c5[idx].m_8, b.m_0);
-        b.m_0 = (unsigned char)strlen(m_c5[idx].m_49);
-        pbs->Write44C((char *)&b, 8, 1);
-        pbs->Write244C(m_c5[idx].m_49, b.m_0);
-        x = m_c5[idx].m_4;
-        pbs->Write44C((char *)&x, 32, 1);
+        WriteByte44C(pbs, m_c5[idx].m_0);
+        WriteByte44C(pbs, m_c5[idx].m_1);
+        WriteShort44C(pbs, m_c5[idx].m_2);
+        unsigned char len = (unsigned char)strlen(m_c5[idx].m_8);
+        WriteByte44C(pbs, len);
+        pbs->Write244C(m_c5[idx].m_8, len);
+        len = (unsigned char)strlen(m_c5[idx].m_49);
+        WriteByte44C(pbs, len);
+        pbs->Write244C(m_c5[idx].m_49, len);
+        WriteInt44C(pbs, m_c5[idx].m_4);
     } else if (m_c5[idx].m_0 == 2) {
-        b.m_0 = m_c5[idx].m_0;
-        pbs->Write44C((char *)&b, 8, 1);
-        b.m_0 = m_c5[idx].m_1;
-        pbs->Write44C((char *)&b, 8, 1);
-        b.m_0 = m_c5[idx].m_8a;
-        pbs->Write44C((char *)&b, 8, 1);
-        b.m_0 = (unsigned char)strlen(m_c5[idx].m_8b);
-        pbs->Write44C((char *)&b, 8, 1);
-        pbs->Write244C(m_c5[idx].m_8b, b.m_0);
-        b.m_0 = m_c5[idx].m_cc;
-        pbs->Write44C((char *)&b, 8, 1);
-        b.m_0 = m_c5[idx].m_cd;
-        pbs->Write44C((char *)&b, 8, 1);
-        x = m_c5[idx].m_ce;
-        pbs->Write44C((char *)&x, 32, 1);
-        x = m_c5[idx].m_d2;
-        pbs->Write44C((char *)&x, 32, 1);
-        b.m_0 = m_c5[idx].m_d6;
-        pbs->Write44C((char *)&b, 8, 1);
+        WriteByte44C(pbs, m_c5[idx].m_0);
+        WriteByte44C(pbs, m_c5[idx].m_1);
+        WriteByte44C(pbs, m_c5[idx].m_8a);
+        unsigned char len = (unsigned char)strlen(m_c5[idx].m_8b);
+        WriteByte44C(pbs, len);
+        pbs->Write244C(m_c5[idx].m_8b, len);
+        WriteByte44C(pbs, m_c5[idx].m_cc);
+        WriteByte44C(pbs, m_c5[idx].m_cd);
+        WriteInt44C(pbs, m_c5[idx].m_ce);
+        WriteInt44C(pbs, m_c5[idx].m_d2);
+        WriteByte44C(pbs, m_c5[idx].m_d6);
         Helper00462DD044C(m_e35[i2], strlen(m_e35[i2]) + 1, pbs, 0)
             ->Method0046322044C();
     }

@@ -40,7 +40,7 @@ extern __declspec(dllimport) void __stdcall Import004B20C4(void *p);
 extern __int64 __stdcall Helper004A0E80(int a, int b, int c, int d);
 extern __int64 __stdcall Helper004A0D10(__int64 v, int a, int b);
 static void *Helper0040ACD0(void *a, void *b); // EAX = a, ECX = b, returns merged head in EAX
-extern void Helper0040C280(void);
+static void Helper0040C280(void *e); // ESI = e (lockBtreeMutex)
 static void Helper0040C2A0(void *e); // ESI = e (unlockBtreeMutex)
 static void Helper0040D1E0(void *p); // EAX = p
 extern void Helper00408130(void *a, void *b);
@@ -49,14 +49,14 @@ static void Helper0040D400(void *a, void *b); // 0x0040d400: register-arg (EAX f
 static int Helper0040E500(int dummy, int v, void *p); // ECX = v, EDX = p
 static void Helper0040DCD0(void *p); // EAX = p
 static void Helper0040FC60(void *a, void *p); // EAX = a, ESI = p
-static int Helper0040E2C0(void *a); // EAX = a, EBX = ctx (preserved)
+static int Helper0040E2C0(void *a, void *list); // EBX = a (Walker), EAX = list
 static int Helper004156D0(void *a); // EAX = a, ESI = p (preserved)
 static int Helper0040E300(void *a); // EAX = a, EBX = ctx (preserved)
 extern int Helper00415750(void *a, void *p);
 extern int Helper0041A910(void *a, void *p);
 static int Helper0040ECE0(void *field, void *a); // EDI=field, a on stack
 extern int Helper00422300(int a, int b, int c, int d);
-extern int Helper0042D320(void);
+static int Helper0042D320(struct CUnk0042D470 *p); // EDI = p (btreeRestoreCursorPosition)
 extern void *Helper004A1368(void *p);
 extern void *Helper004A12F1(unsigned int size);
 extern void *Helper0049F654(unsigned int size);
@@ -257,11 +257,11 @@ int Func00405950(void *amx, CUnk004058D0 *s)
     if (ptr) {
         int count = s->m_c;
         int i;
-        for (i = 0; i < count; i++, ptr++) {
+        for (i = 0; i < count; i++) {
             int cell;
             if (Helper0049FF46(&cell, 4, 1, s->m_4) != 1)
                 break;
-            *ptr = *Helper00401020(&cell);
+            *ptr++ = *Helper00401020(&cell);
         }
         return i;
     }
@@ -388,17 +388,15 @@ struct CUnk0040C4E0 {
 
 void Func0040C4E0(CUnk0040C4E0 *s)
 {
-    CElem0040C4E0 **pp = s->m_4;
-    int i = 0;
-    if (i < s->m_0) do {
-        CElem0040C4E0 *e = *pp;
+    int i;
+    for (i = 0; i < s->m_0; i++) {
+        CElem0040C4E0 *e = s->m_4[i];
         int n = e->m_c;
         unsigned char f = e->m_a;
         e->m_c = n + 1;
         if (!f)
-            Helper0040C280();
-        pp++;
-    } while (++i < s->m_0);
+            Helper0040C280(e);
+    }
 }
 
 // 0x0040c520
@@ -451,11 +449,13 @@ struct CUnk0040E030 {
 
 int Func0040E030(CUnk0040E030 *p, CUnk0040E030 *a)
 {
+    int i;
     CUnk0040E030 *pp = p;
-    Helper00407E50(a->m_0->m_44);
-    for (int i = 0; i < pp->m_3a; i++)
-        Helper0040D400(a->m_3c + i * 0x28, pp->m_3c + i * 0x28);
-    Helper00407E90(a->m_0->m_44);
+    CUnk0040E030 *aa = a;
+    Helper00407E50(aa->m_0->m_44);
+    for (i = 0; i < pp->m_3a; i++)
+        Helper0040D400(aa->m_3c + i * 0x28, pp->m_3c + i * 0x28);
+    Helper00407E90(aa->m_0->m_44);
     return 0;
 }
 
@@ -579,7 +579,7 @@ int Func00415640(CCb00415640 *a, CUnk00415640 *p)
         if (p->m_3 & 8) {
             if (Helper00415750(a, p->m_10))
                 return 2;
-        } else if (Helper0040E2C0(p->m_10)) {
+        } else if (Helper0040E2C0(a, p->m_10)) {
             return 2;
         }
     }
@@ -684,7 +684,7 @@ int Func0042D470(CUnk0042D470 *p, int a, int b, int c)
     if (!v)
         return 4;
     if (v >= 2) {
-        r = Helper0042D320();
+        r = Helper0042D320(p);
         if (r)
             return r;
     }
@@ -698,7 +698,7 @@ int Func0042DB30(CUnk0042D470 *p, int a, int b, int c)
 {
     int r;
     if (p->m_43 >= 2) {
-        r = Helper0042D320();
+        r = Helper0042D320(p);
         if (r)
             return r;
     }
@@ -1719,11 +1719,10 @@ static __declspec(noinline) void Helper0040D400(void *a, void *b)
 static __declspec(noinline) void Helper0040D1E0(void *p)
 {
     unsigned short w = ((unsigned short *)p)[0xe];
-    void *q = *(void **)p;
     if (!(w & 0x2460))
         return;
     if (w & 0x2000) {
-        Helper00407E50(q);
+        Helper00407E50(*(void **)p);
         Func0040D250((CUnk0040D250 *)p);
     } else if (w & 0x400) {
         void *fn = ((void **)p)[8];
@@ -1732,7 +1731,7 @@ static __declspec(noinline) void Helper0040D1E0(void *p)
             ((void **)p)[8] = 0;
         }
     } else if (w & 0x20) {
-        Helper00407E50(q);
+        Helper00407E50(*(void **)p);
     } else if (w & 0x40) {
         Helper00407E90(p);
     }
@@ -1743,6 +1742,31 @@ static __declspec(noinline) void Helper0040C2A0(void *e)
 {
     Helper00407E90(((void **)((void **)e)[1])[0xd]);
     ((CElem0040C4E0 *)e)->m_a = 0;
+}
+// Real 0x0040c280 lockBtreeMutex: ESI=e, mutex at [[e+4]+0x34]
+// entered, [e] stored to [[e+4]+4], then e->m_a set (e live
+// across the call, mirroring the unlock dummy above).
+static __declspec(noinline) void Helper0040C280(void *e)
+{
+    Helper00407E50(((void **)((void **)e)[1])[0xd]);
+    ((void **)((void **)e)[1])[1] = *(void **)e;
+    ((CElem0040C4E0 *)e)->m_a = 1;
+}
+// Real 0x0042d320 btreeRestoreCursorPosition: EDI=p (preserved
+// across the btreeMoveto call), eState at p+0x43, skipNext at
+// p+0x50, pKey/nKey/bias fields at p+0x44/0x48/0x4c.
+static __declspec(noinline) int Helper0042D320(CUnk0042D470 *p)
+{
+    if (p->m_43 == 3)
+        return ((int *)p)[0x14];
+    int *q = (int *)p;
+    p->m_43 = 0;
+    int rc = Helper00422300(q[0x11], q[0x12], q[0x13], (int)&q[0x14]);
+    if (!rc) {
+        Helper00407E50((void *)q[0x11]);
+        q[0x11] = 0;
+    }
+    return rc;
 }
 // Real 0x0040e500: ECX=v (unused), EDX=p (fields +3/+4 read).
 // Three-arg static dummy: dummy=EAX (dead), v=ECX, p=EDX, so the
@@ -1756,7 +1780,9 @@ static __declspec(noinline) int Helper0040E500(int dummy, int v, void *p)
 static __declspec(noinline) void Helper0040FC60(void *a, void *p)
 {
     void **q = (void **)p;
-    void *x = q[0];
+    void *x = *(void **)a;
+    Helper00407E50(x);
+    x = q[0];
     Helper00407E50(x);
     Helper00408130(a, q[2]);
     Helper00408130(a, q[3]);
@@ -1769,14 +1795,15 @@ static __declspec(noinline) void Helper0040FC60(void *a, void *p)
     Helper00408130(a, q[0xa]);
     Helper00408130(a, q[0xb]);
 }
-// Real 0x0040e2c0: EAX=a (count at [a], entries at [a+0xc]),
-// EBX=ctx (passed to 0x415640 each iteration).
-static __declspec(noinline) int Helper0040E2C0(void *a)
+// Real 0x0040e2c0 sqlite3WalkExprList: EBX=a (Walker, preserved
+// across the 0x415640 calls, never dereferenced here), EAX=list
+// (nExpr at [list], items at [list+0xc], stride 0x14).
+static __declspec(noinline) int Helper0040E2C0(void *a, void *list)
 {
-    if (!a)
+    if (!list)
         return 0;
-    int n = *(int *)a;
-    char *e = (char *)((void **)a)[3];
+    int n = *(int *)list;
+    char *e = (char *)((void **)list)[3];
     if (n <= 0)
         return 0;
     do {
@@ -1786,21 +1813,20 @@ static __declspec(noinline) int Helper0040E2C0(void *a)
     } while (--n > 0);
     return 0;
 }
-// (body above already mirrors 0x0040e2c0: EAX=a, EBX=ctx)
 // Real 0x004156d0: EAX=a (ctx, into EBX), ESI=p (fields
 // +0/+0xc/+0x10/+0x14/+0x18/+0x28/+0x2c walked in order).
 static __declspec(noinline) int Helper004156D0(void *a)
 {
     void **q = (void **)a;
-    if (Helper0040E2C0(q[0]))
+    if (Helper0040E2C0(a, q[0]))
         return 2;
     if (Func00415640((CCb00415640 *)a, (CUnk00415640 *)q[3]))
         return 2;
-    if (Helper0040E2C0(q[4]))
+    if (Helper0040E2C0(a, q[4]))
         return 2;
     if (Func00415640((CCb00415640 *)a, (CUnk00415640 *)q[5]))
         return 2;
-    if (Helper0040E2C0(q[6]))
+    if (Helper0040E2C0(a, q[6]))
         return 2;
     if (Func00415640((CCb00415640 *)a, (CUnk00415640 *)q[0xa]))
         return 2;

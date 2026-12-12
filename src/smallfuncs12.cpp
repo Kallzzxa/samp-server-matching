@@ -616,13 +616,14 @@ struct CElem0045BDC0 {
     CSub0045BDC0 m_8;
 };
 
-int Func0045BDC0(unsigned short *key, void **elem)
+int Func0045BDC0(unsigned short *key, CElem0045BDC0 **elem)
 {
-    CSub0045BDC0 *s = &((CElem0045BDC0 *)*elem)->m_8;
+    unsigned short k = *key;
+    CSub0045BDC0 *s = &(*elem)->m_8;
     CNode0045BDC0 *node = *s->Get(0);
-    if (*key < node->m_14)
+    if (k < node->m_14)
         return -1;
-    return *key != (*s->Get(0))->m_14;
+    return k != (*s->Get(0))->m_14;
 }
 
 // 0x00465820

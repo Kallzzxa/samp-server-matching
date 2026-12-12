@@ -1173,7 +1173,8 @@ void CUnk00462830::Wrap()
     }
     memset(m_20, 0, 0x40);
     memset(m_4, 0, 20);
-    m_18 = m_1c = 0;
+    m_18 = 0;
+    m_1c = 0;
     Method00460B40(m_4, m_20);
 }
 
@@ -1261,9 +1262,9 @@ int __stdcall Func00462B50(int s, void *arg2, int *arg3)
         if (n > 0 && Helper0049E480(sa.m_addr, port, buf, n, s) == 0 &&
             Helper0046A910(g_004F2330, buf, &n) == 0) {
             *arg3 = 0;
-        } else {
-            Helper00456650(sa.m_addr, port, g_004F2330, n, arg2);
+            return 1;
         }
+        Helper00456650(sa.m_addr, port, g_004F2330, n, arg2);
         return 1;
     }
     *arg3 = 0;

@@ -862,18 +862,16 @@ struct CUnk00486480 {
 void CUnk00486480::Wrap(unsigned char a, int b, int c, int d)
 {
     CBit00486480 bs;
-    union {
-        int x;
-        CByte00486480 y;
-    } u;
-    u.y.m_0 = a;
-    bs.Write((char *)&u.y, 8, 1);
-    u.x = b;
-    bs.Write((char *)&u.x, 32, 1);
-    u.x = c;
-    bs.Write((char *)&u.x, 16, 1);
-    u.x = d;
-    bs.Write((char *)&u.x, 16, 1);
+    int x;
+    CByte00486480 y;
+    y.m_0 = a;
+    bs.Write((char *)&y, 8, 1);
+    x = b;
+    bs.Write((char *)&x, 32, 1);
+    x = c;
+    bs.Write((char *)&x, 16, 1);
+    x = d;
+    bs.Write((char *)&x, 16, 1);
     g_p00486480_004FC438->Send00493C10(g_sz00486480_004BEF78, &bs,
                                        m_2d53, 2);
 }
@@ -1440,10 +1438,10 @@ struct CUnk0048AC50 {
 
 static __declspec(noinline) void Func0048AC50(CUnk0048AC50 *p)
 {
+    unsigned int limit = (unsigned int)-1 - p->m_4;
     unsigned int d = p->m_18;
     unsigned int base = p->m_4;
     unsigned int start = p->m_14;
-    unsigned int limit = (unsigned int)-1 - base;
     d -= start;
     if (d < limit) {
         limit = d;
@@ -1452,11 +1450,11 @@ static __declspec(noinline) void Func0048AC50(CUnk0048AC50 *p)
     unsigned int t = avail;
     if (t > p->m_44) {
         t -= p->m_44;
+        if (t < limit) {
+            limit = t;
+        }
     } else if (t > 0) {
         t = 1;
-    }
-    if (t < limit) {
-        limit = t;
     }
     if (avail > p->m_20) {
         avail = p->m_20;
@@ -1613,10 +1611,13 @@ struct CUnk0048B160 {
 
 static __declspec(noinline) void Func0048B160(CUnk0048B160 *p)
 {
-    p->m_14++;
-    p->m_0++;
-    p->m_4++;
-    if (p->m_4 == p->m_8) {
+    unsigned int cyc = p->m_14;
+    unsigned char *buf = p->m_0;
+    p->m_14 = cyc + 1;
+    unsigned int pos = p->m_4;
+    p->m_0 = buf + 1;
+    p->m_4 = pos + 1;
+    if (pos + 1 == p->m_8) {
         Func0048AD70((CUnk0048AD70 *)p);
     }
 }

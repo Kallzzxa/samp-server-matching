@@ -1617,21 +1617,24 @@ CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, int a2, int a3)
     int idx = m_a8.Search(&key, &found);
     CPkt0045EEE0 **first = (*m_a8.At(idx))->m_8.At(0);
     if ((*m_a8.At(idx))->m_8.Size() == (*first)->m_1c) {
-    int total;
     CPkt0045EEE0 *np = Method0045C3D0(*(*m_a8.At(idx))->m_8.At(0), 0, 0,
                                       a2, a3);
     np->m_30 = 0;
-    total = 0;
+    // Batch 15: the original accumulates the byte total (then the
+    // copy offset) in the dead `key` parameter slot ([esp+0x24]);
+    // separate total/offset locals colored into the a3 slot instead
+    // (the only 10 differing bytes). Reuse key explicitly.
+    key = 0;
     for (unsigned int i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
         np->m_30 += (*(*m_a8.At(idx))->m_8.At(i))->m_30;
-        total += ((*(*m_a8.At(idx))->m_8.At(i))->m_30 + 7) >> 3;
+        key += ((*(*m_a8.At(idx))->m_8.At(i))->m_30 + 7) >> 3;
     }
-    np->m_34 = (char *)Helper004A12F1_45EEE0(total);
-    int offset = 0;
+    np->m_34 = (char *)Helper004A12F1_45EEE0(key);
+    key = 0;
     for (unsigned int i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
-        memcpy(np->m_34 + offset, (*(*m_a8.At(idx))->m_8.At(i))->m_34,
+        memcpy(np->m_34 + key, (*(*m_a8.At(idx))->m_8.At(i))->m_34,
                ((*(*m_a8.At(idx))->m_8.At(i))->m_30 + 7) >> 3);
-        offset += ((*(*m_a8.At(idx))->m_8.At(i))->m_30 + 7) >> 3;
+        key += ((*(*m_a8.At(idx))->m_8.At(i))->m_30 + 7) >> 3;
     }
     for (unsigned int i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
         Helper004A1368_45EEE0((*(*m_a8.At(idx))->m_8.At(i))->m_34);
