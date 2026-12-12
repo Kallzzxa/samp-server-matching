@@ -108,7 +108,6 @@ struct CUnk0045E610 {
     char _pad2[0x28 - 0x20];
     __int64 m_28;            // last ACK time
     __int64 m_38;            // packet timeout (0 = none)
-    char _pad3[0x40 - 0x40];
     CQueue45 m_40;           // sequenced queue (insert by seq)
     char _pad4[0x58 - 0x50];
     CQueue45 m_58;           // resend queue
@@ -116,7 +115,6 @@ struct CUnk0045E610 {
     char _pad5[0x2f8 - 0xa8];
     int m_2f8[4];            // packets sent per priority
     int m_308[4];            // reliable packets per priority
-    char _pad6[0x318 - 0x318];
     __int64 m_318[4];        // data bits per priority
     __int64 m_338[4];        // total bits per priority
     char _pad7[0x368 - 0x358];
