@@ -307,13 +307,8 @@ bool CHttpClient::Connect(const char *szHost, unsigned short usPort, const char 
 void CHttpClient::SendRequest()
 {
     char szHeader[16384];
-    bool bConnected;
-
-    if (m_bHasBindAddress) {
-        bConnected = Connect(m_Request.host, (int)m_Request.port, m_szBindAddress);
-    } else {
-        bConnected = Connect(m_Request.host, (int)m_Request.port, NULL);
-    }
+    bool bConnected = Connect(m_Request.host, (int)m_Request.port,
+                              m_bHasBindAddress ? m_szBindAddress : NULL);
 
     if (!bConnected) {
         return;

@@ -162,7 +162,7 @@ void con_players()
     CPlayerPool *pPlayerPool = pNetGame->m_pPlayerPool;
     logprintf("ID\tName\tPing\tIP");
 
-    for (int i = 0; i < 1000; i++) {
+    for (WORD i = 0; i < 1000; i++) {
         if (pPlayerPool->m_bPlayerSlotState[i] == 1) {
             PlayerID player_id;
             pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, i);
