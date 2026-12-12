@@ -586,8 +586,15 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
         // the memory-or, as R9 tried with the
         // reference flag but not the pointer).
         /* B18R15: named child same->52/47, removed */
-        unsigned char *flag = &node->m_b2;
-        *flag |= 1;
+        // B19: flag via byte-array index + plain w20
+        // store below (obj 52 vs orig 47; pointer/
+        // reference/volatile/member |= all split the
+        // RMW into mov cl/or cl/mov, plain member R5
+        // was 51. Indexed addressing ((uchar*)node)[2]
+        // is the untried form for the single or byte
+        // ptr [esi+2],1 orig has).
+        ((unsigned char *)node)[2] |= 1;
+        node->m_w20 = value;
         // B18R12: w20 store as the second call
         // argument, reference flag kept (same-size
         // diff; orig mov eax,[esi+8] / or byte ptr
@@ -598,7 +605,7 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
         // with the reference flag the memory-or
         // holds and the argument-side store sinks
         // after both pushes as in orig).
-        Walk0040FDA0(node->m_8, node->m_w20 = value);
+        Walk0040FDA0(node->m_8, value);
         node = node->m_c;
     } while (node);
 }
@@ -1644,8 +1651,16 @@ tail:
     // coloured a side into ecx; the boosted
     // byte result should seat edx, leaving eax
     // for the a-side lookup and subtraction).
-    register unsigned char rb = g_table00408450[*b];
-    return g_table00408450[*a] - rb;
+    // B19: b parameter reused as the rb holder (same
+    // size; every named rb/ra local coloured a side
+    // into ecx: movzx ecx,[ecx]/movzx edx,[edx]/
+    // table[ecx]/table[edx]. Orig movzx edx,[edx]/
+    // movzx eax,[ecx]/movzx edx,table[edx]/movzx
+    // eax,table[eax]/sub eax,edx -- destroying b
+    // (edx) with its table result leaves eax for
+    // the a-side lookup).
+    b = (const unsigned char *)g_table00408450[*b];
+    return g_table00408450[*a] - (int)b;
 }
 
 // 0x004084a0
@@ -2208,7 +2223,12 @@ void Free00410150(int p)
     // coloured base for the entry test only; i
     // ahead of count changes the allocator claim
     // order to base/i/count for edi/esi/ebx).
-    register int *base;
+    // B19: base initialised in its declaration (same
+    // size; orig push edi/mov edi,[esp+8]/test edi,
+    // obj mov eax,[esp+4] for the test. Declared-then-
+    // assigned R9-R14 coloured base for the test only;
+    // init-in-declaration claims edi at the load).
+    register int *base = (int *)p;
     register int i;
     register int count;
     // B18R7: whole body inside the if(base) block,
@@ -2245,7 +2265,6 @@ void Free00410150(int p)
     // test only; a scalar int* base live across
     // both Helper calls should claim edi at the
     // load itself).
-    base = (int *)p;
     if (!base) {
         return;
     }

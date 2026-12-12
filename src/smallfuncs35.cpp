@@ -297,7 +297,13 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
             // movzx load (+4 obj).
             // R13: R12 int idd reverted (266 -> 250, past
             // orig 262); back to the ushort idd form.
-            unsigned short idd = id;
+            // B19: int idd loaded as a dword from the id
+            // param slot (orig mov ebx,dword [id slot],
+            // push ebx to the distance call) with ushort
+            // casts at the compare/index sites (orig cmp
+            // dx,bx / cmp bx,1000 / movzx edx,bx); the
+            // ushort idd forced a movzx load (+4 obj).
+            int idd = *(int *)&id;
             do {
                 // B18R14: pool reloaded into a loop-local
                 // (orig mov ecx,[esi+8] once per iteration,
@@ -305,9 +311,9 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                 // R13); m_8-> per test was +4.
                 CPlayerPool35 *p = m_8;
                 if ((unsigned short)i < 1000 && p->m_24de4[i] &&
-                    (unsigned short)i != idd &&
-                    idd < 1000 &&
-                    *(char *)(idd +
+                    (unsigned short)i != (unsigned short)idd &&
+                    (unsigned short)idd < 1000 &&
+                    *(char *)((unsigned short)idd +
                               ((int)p->m_25d84[i] + 0x155))) {
                     // R10: V58+V7 duplicated in both arms
                     // with the distance test negated (orig
@@ -365,7 +371,10 @@ void CUnk00493E50::Wrap(int a, unsigned short vehicle,
         // ax,2000/jc load vs xor edx,edx/jmp join, then
         // cmp ax,2000 again for m_2014); the R11 branch
         // assignment let VC CSE the vehicle test.
-        void *obj = vehicle < 2000 ? m_c->m_3f54[vehicle] : 0;
+        // B19: ternary arms flipped (orig cmp ax,2000 /
+        // jc to the m_3f54 load, xor edx,edx fallthrough);
+        // the vehicle<2000 form emitted jnc over the load.
+        void *obj = vehicle >= 2000 ? 0 : m_c->m_3f54[vehicle];
         // R4: vehicle param used directly as the index --
         // VC7.1 itself widens the param slot (orig movzx
         // eax,ax / mov [esp+0x24],eax, reload [esp+0x24] as
@@ -455,7 +464,10 @@ void CUnk00495280::Wrap(CPacket35 *packet)
     // packet-id cmp, ecx=[esi+8] for the Get inline);
     // m_8->Get direct was same-size, bytes off.
     CPlayerPool35 *pool = m_8;
-    CPlayer35 *player = pool->Get(packet->m_0);
+    // B19: register hint on player (orig player=ebx
+    // pushed in the prolog, gm=ebp pushed at block
+    // entry); plain player rotated to ebp/gm to ebx.
+    register CPlayer35 *player = pool->Get(packet->m_0);
     CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
@@ -919,6 +931,11 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
             // VC drop the cap>=n retest (-5).
             goto check49aec0;
         } else if (n == 0) {
+            // B19: cap>=n n!=0 arm jumps to the shared
+            // check test below (orig test edi at af33 /
+            // jnz to the shared jbe at af1d, a second
+            // test distinct from the grow arm's); the
+            // fallthrough let VC merge both tests (-5).
             // R5: buf/ptr arms written out with separate
             // returns (orig two epilogues: mov eax,[esi+4]
             // vs lea eax,[esi+4], each pop edi / mov byte
@@ -930,6 +947,8 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
                 m_bx.m_buf[0] = 0;
             }
             return this;
+        } else {
+            goto check49aec0;
         }
     check49aec0:
         // B18R14: R13 volatile-cast retest reverted
@@ -1183,10 +1202,20 @@ int Func0049B2C0(unsigned int *a, unsigned int *b,
     // else-arm (orig cmp eax,ecx / push ebx/esi/edi /
     // jnc to the subtract past the throw block, sub
     // eax,ecx / mov [aLen],eax, eax/ecx live across).
-    if (aLen >= bLen) {
-        aLen -= bLen;
-    } else {
-        THROW35(0x1c3);
+    // B19: aLen/bLen loaded into temps in orig order
+    // (eax=aLen / ecx=bLen / cmp eax,ecx / push
+    // ebx/esi/edi / jnc to sub eax,ecx at the join,
+    // eax/ecx live across the pushes) with the R13
+    // empty-then shape; the B18 then/else subtract
+    // reloaded both params (130 -> 135).
+    {
+        unsigned int al = aLen;
+        unsigned int bl = bLen;
+        if (al >= bl) {
+        } else {
+            THROW35(0x1c3);
+        }
+        aLen = al - bl;
     }
     __asm {
         push ebx
@@ -1259,10 +1288,20 @@ int Func0049B340(unsigned int *a, unsigned int *b,
     // else-arm (orig cmp eax,ecx / push ebx/esi/edi /
     // jnc to the subtract past the throw block, sub
     // eax,ecx / mov [aLen],eax, eax/ecx live across).
-    if (aLen >= bLen) {
-        aLen -= bLen;
-    } else {
-        THROW35(0x306);
+    // B19: aLen/bLen loaded into temps in orig order
+    // (eax=aLen / ecx=bLen / cmp eax,ecx / push
+    // ebx/esi/edi / jnc to sub eax,ecx at the join,
+    // eax/ecx live across the pushes) with the R13
+    // empty-then shape; the B18 then/else subtract
+    // reloaded both params (130 -> 135).
+    {
+        unsigned int al = aLen;
+        unsigned int bl = bLen;
+        if (al >= bl) {
+        } else {
+            THROW35(0x306);
+        }
+        aLen = al - bl;
     }
     __asm {
         push ebx
@@ -1322,6 +1361,13 @@ struct CUnk0049B4C0 {
 
 int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
 {
+    // B19: tmp/carry declared at function top (orig
+    // sub esp,0x194 frame at entry, carry at esp+0xc,
+    // tmp at esp+0x10, no ebp/and esp,-8 align
+    // prologue); declaring them after the early
+    // returns reintroduced the align frame (+8).
+    unsigned int tmp[100];
+    unsigned int carry;
     if (divisor == 0) {
         if (rem) {
             *rem = divisor;
@@ -1342,8 +1388,6 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     // below tmp: [esp+0xc] vs tmp at [esp+0x10]) and the
     // top-limb scan as a condition loop (orig unrolls it
     // by 3: tmp[i]/tmp[i-1]/tmp[i-2] per iteration).
-    unsigned int tmp[100];
-    unsigned int carry;
     memcpy(tmp, this, sizeof(tmp));
     // R9: carry zeroed before the memset (orig xor eax,
     // eax ahead of the rep stosd, mov [carry],eax after).
@@ -1550,9 +1594,13 @@ loop49b5c0:
         // (-18).
         struct It49B5C0 { char *volatile p; } it49;
         it49.p = str->dataFrom(bufp);
+        // B19: second data() materialized in q before
+        // the p test (orig eax=data() / ecx=data() with
+        // cap CSE'd, then test eax / sub eax,ecx); the
+        // inline second eval let VC test p first (-2).
+        char *q = str->dataFrom(bufp);
         unsigned int pos =
-            it49.p ? (unsigned int)(it49.p - str->dataFrom(bufp))
-                   : 0;
+            it49.p ? (unsigned int)(it49.p - q) : 0;
         // R9: ch passed without the char cast (orig push
         // edx straight from the lea ch computation).
         str->Method0049AEC0(pos, 1, ch);
@@ -1830,7 +1878,10 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     // computation), name=edi (loaded from its slot after the
     // memset). Plain this/name form: no self/n caches, which
     // rotated allocation in earlier rounds.
-    int idx = m_c1;
+    // B19: register hint on idx (orig idx=ebx pushed
+    // first, this=esi, e=ebp at the imul, name=edi
+    // after the memset); plain idx let this take ebx.
+    register int idx = m_c1;
     if (idx >= 0x10) {
         return;
     }

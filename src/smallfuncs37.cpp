@@ -820,7 +820,7 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
 #define len cnt.len
     int *src;
     int *dst;
-    int start;
+    register int start; /* B18R16: register start */
     int done;
     int endAddr;
     Helper0040310037B(amx, params->m_8, &src);

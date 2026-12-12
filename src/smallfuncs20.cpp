@@ -324,10 +324,16 @@ static __declspec(noinline) void Helper0040A180C(void *sub, void *pgno,
     // lea eax,[esp+4] / push eax / push 0 / push ecx
     // should emit with a never leaving ecx. Dummy is
     // sole-caller (0x0040b480); mangling unchanged.
-    void **ppgno = &pgno;
+    // B19R1: unnamed address-take, ppgno local dropped
+    // (same size, sub=esi vs orig ebx). The named ppgno
+    // pointer local live across both calls takes ebx
+    // ahead of sub in the dummy allocation the caller
+    // mirrors; *(void **)&pgno still homes pgno to its
+    // stack slot with no live local, so sub should seat
+    // in ebx. Mangling unchanged.
     if (!((void **)sub)[0x28 / 4])
         ((void **)sub)[0x28 / 4] = Helper004047D0();
-    if (*ppgno)
+    if (*(void **)&pgno)
         Helper00407E90(sub);
 }
 
@@ -466,16 +472,21 @@ static __declspec(noinline) void Helper0040A180B(void *sub,
     // at the call sites; adding the ebp/esi values in
     // real-body order should seat sub in ebx. pgno/
     // create/pp stay address-taken on the stack.
-    void **ppgno = &pgno;
-    int *pcreate = &create;
-    void ***ppp = &pp;
+    // B19R1: unnamed address-takes, ppgno/pcreate/ppp
+    // locals dropped (same size, sub=edi vs orig ebx).
+    // The three named pointer locals live across the
+    // calls take ebx/esi ahead of sub in the dummy
+    // allocation the caller mirrors; dereferencing
+    // &pgno/&create/&pp directly still homes all three
+    // to their stack slots with no live locals, leaving
+    // sub first for ebx (pPage/eCreate keep esi/ebp).
     void *pPage = 0;
-    int eCreate = *pcreate;
+    int eCreate = *(int *)&create;
     if (!((void **)sub)[0x28 / 4] && eCreate)
         ((void **)sub)[0x28 / 4] = Helper004047D0();
-    if (*ppgno)
+    if (*(void **)&pgno)
         Helper00407E90(sub);
-    **ppp = eCreate ? sub : pPage;
+    **(void ***)&pp = eCreate ? sub : pPage;
 }
 
 struct CUnk0040B8C0 {
@@ -541,7 +552,12 @@ int __fastcall Func0040B8C0(void *a, CUnk0040B8C0 *b)
     // store sink there instead of folding with the
     // seed ahead of the pushes. Mangling unchanged.
     int local[1];
-    register void *sub = b->m_a4;
+    // B19R1: register hint dropped from sub (same size,
+    // sub=edi vs orig ebx); with the dummy body now
+    // seating ebx=sub (unnamed address-takes above),
+    // plain sub mirrors that seat instead of the hint
+    // pulling it to edi. Mangling unchanged.
+    void *sub = b->m_a4;
     // B18R7: zeroing folded into the pgno argument
     // (B18R6 dummy mirror: same size, bytes differ).
     // Orig stores the zero after all argument pushes
@@ -750,6 +766,13 @@ void Func00408010(void *a)
     // freed callee-saved register instead of orig
     // mov ecx,[esp+0x18] reload. Mangling unchanged
     // (local fn type only).
+    // B19R1: saved declared before fn (same size,
+    // fn=edi/saved=esi vs orig fn=esi/saved=edi; saved
+    // between fn and v was B18R13, saved-first untried).
+    // Allocator seats the pair in reverse declaration
+    // order here, so saved-first should give esi=fn /
+    // edi=saved. Mangling unchanged.
+    void *saved;
     int (__cdecl *fn)(void *, __int64, void *) =
         (int (__cdecl *)(void *, __int64, void *))g_004ED540;
     // B18R13: saved declared between fn and v, assigned
@@ -765,7 +788,6 @@ void Func00408010(void *a)
     // first callee-saved seat; plain saved lets fn
     // take esi (push esi / test esi first in orig)
     // and saved edi. Mangling unchanged.
-    void *saved;
     __int64 v;
     if (!fn)
         return;
@@ -918,7 +940,14 @@ static int Func00404A00(short dummy, COut00404A00 *out,
     // first call, as in orig.
     register void *str;
     register int result = 0;
-    CUnk00404A00 *bOld = b;
+    // B19R1: register hint on bOld too (obj 96 vs orig
+    // 102, -6 = orig push ecx prev home / mov ecx,
+    // [esp+0x10] read-back / pop ecx). str/result/cell
+    // already hinted; hinting bOld as the fourth
+    // callee-saved value (esi) leaves prev no register,
+    // so it homes by push ecx and reloads for
+    // Helper004044B0. Mangling unchanged.
+    register CUnk00404A00 *bOld = b;
     register void *cell;
     void *node;
     Helper00403100(amxOld, (int)bOld->m_8, (int *)&b);
@@ -1070,7 +1099,16 @@ char *Func004056E0(void *amx, CUnk004056E0 &bRef)
     // &amx reserves the amx slot (the R8 observation)
     // and loading amxOld ahead of bOld seats mov edx,
     // [ebp+8] first instead of R8's deferred load.
-    register char *result = 0;
+    // B19R1: amxOld reference alias declared first,
+    // before result/len/b (obj 144 vs orig 143, prefix
+    // mismatch at +0x8: orig push edi, obj mov -- the
+    // amx load seats after the esi/edi pushes instead
+    // of orig mov edx,[ebp+8] right after push ecx).
+    // Declaring the alias first seats that load ahead
+    // of the pushes; alias form itself is B18R11 below.
+    // Mangling unchanged.
+    void *&amxOld = amx;
+    char *result = 0; /* B18R16: plain result */
     // B18R8: len inside a struct local (B18R7 plain
     // address-taken len: obj 139 vs orig 143). plen/
     // pamx never escape, so plain len can still merge
@@ -1107,7 +1145,6 @@ char *Func004056E0(void *amx, CUnk004056E0 &bRef)
     // is the plain mov edx,[ebp+8] load, without the
     // pamx dereference byte that overshot at 144.
     // Mangling unchanged.
-    void *&amxOld = amx;
     // B18R13: B18R12 b reference alias reverted (obj
     // 144 -> 129 vs orig 143, the alias collapsed the
     // frame); b is a plain named copy again, but now
@@ -1267,7 +1304,14 @@ int Func00409D30(void *dummy, unsigned int len, char *buf)
         // memcpy-8 should expand to orig mov ecx,[local]
         // / mov edx,[local+4] / both stores through
         // [esi+ebx] instead of the struct copy's order.
-        memcpy(buf + n, &local, 8);
+        // B19R1: tail copy as an 8-byte pair struct
+        // assignment (same size, only +0x82 differs: obj
+        // stores lo before loading hi; head struct
+        // assignment B18R14 fixed the head). The pair
+        // expansion loads ecx=lo / edx=hi before both
+        // [esi+ebx] stores, as in orig; memcpy-8 (B18R5)
+        // interleaves. Mangling unchanged.
+        *(CPair00409D30 *)(buf + n) = *(CPair00409D30 *)&local;
         n += 8;
     }
     return n;
@@ -1434,8 +1478,16 @@ int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2,
     // ebp/ebx before edi instead of edi first.
     // Mangling unchanged.
     register CUnk0040BC20 *aa;
-    if (memcmp(&a->m_40, &bOld->m_8, 8) != 0)
-        goto fail;
+    // B19R1: positive nesting, goto-fail dropped (same
+    // size; +0x1f jnz offset 0x5c vs orig 0x7e and
+    // +0x29 je vs orig hash slot store -- the goto form
+    // duplicates a near fail epilogue and branches
+    // before the store). Orig falls through the success
+    // path with one fail epilogue at the end: test eax
+    // / mov [esp+0x24],eax / jz fail. Nested positive
+    // guards with the store written before if (hash)
+    // should seat that layout. Mangling unchanged.
+    if (memcmp(&a->m_40, &bOld->m_8, 8) == 0) {
     // B18R5: hash in a short-lived local, tested before
     // the slot store is consumed (B18R4 aa dropped:
     // same size, bytes differ). Orig test eax,eax /
@@ -1454,10 +1506,8 @@ int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2,
         // dead) store between the test and the branch,
         // as in orig.
         void *hash = Helper00408F80(bOld);
-        if (!hash)
-            goto fail;
         *(void **)&b = hash;
-    }
+        if (hash) {
     {
         // B18R7: aa copy taken only after the hash block
         // (B18R6 test-before-store inert: same size, bytes
@@ -1496,15 +1546,16 @@ int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2,
         register int flag;
         Helper0040BAA0(bOld, a38, 8, flag = !c2d, a38);
         Helper0040BAA0(c, a38, (int)aa->m_18, flag, a38);
-        if (a38[0] != (int)Helper00408F80(&bOld->m_8[2]))
-            goto fail;
-        if (a38[1] != (int)Helper00408F80(&bOld->m_8[3]))
-            goto fail;
+        if (a38[0] == (int)Helper00408F80(&bOld->m_8[2]) &&
+            a38[1] == (int)Helper00408F80(&bOld->m_8[3])) {
+            *out1 = b;
+            *out2 = Helper00408F80(&bOld->m_4);
+            return 1;
+        }
     }
-    *out1 = b;
-    *out2 = Helper00408F80(&bOld->m_4);
-    return 1;
-fail:
+        }
+    }
+    }
     return 0;
 }
 

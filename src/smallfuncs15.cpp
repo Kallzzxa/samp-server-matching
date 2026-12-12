@@ -402,6 +402,13 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
     // instruction order (ebx=out / ecx=*ebx / push esi /
     // esi=s / xor eax,eax); B18 declared n between o
     // and p, zeroing eax before the *out load.
+    // B19: register o only, p/r/i plain (same size;
+    // orig push ebx/mov ebx,[esp+8]/mov ecx,[ebx]/
+    // push esi/esi=s, edi=rem at clamp, ebp counter.
+    // Accumulated register p+r+i R11-R14 coloured
+    // ebx=rem at entry; with o the sole claimant
+    // p/s/rem/i should seat ecx/esi/edi/ebp as
+    // their live ranges demand).
     register char **o = out;
     // B18R7: revert B18R6 (register p + dropped r
     // regressed 128 -> 144 vs orig 126): plain p and
@@ -416,12 +423,12 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
     // vs orig 126, B18R9 plain form was same size --
     // register p alone, with r kept, was never tried:
     // B18R6 combined it with dropping r, 144).
-    register char *p = *o;
+    char *p = *o;
     // B18R12: register r (orig edi=rem loaded at the
     // clamp after the count, *edi through clamp/pad;
     // B18R11 register p + plain r was same size 126,
     // byte diffs -- r is the unseated claimant).
-    register int *r;
+    int *r;
     int n = 0;
     // B18R10: register s alias used throughout (orig
     // ebx=out / ecx=p / esi=s / edi=rem / ebp=copy
@@ -476,7 +483,7 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
         // B18R12 register r was same size 126, byte
         // diffs -- the ebp counter is the unseated
         // claimant).
-        register int i = n;
+        int i = n;
         do {
             // B18R14: copy split into separate store /
             // increment statements (orig mov al,[esi]
@@ -787,7 +794,13 @@ int Func004715D0(void *amx, int *params)
     // vs orig 121 -- exactly the push/pop esi pair,
     // e inside Get took a caller-saved seat).
     if (pool && id < 2000) {
-        e = pool->m_2014[id];
+        // B19: volatile element load (obj 119 vs orig
+        // 121; orig push esi/mov esi,[eax+ecx*4+0x2014]/
+        // test esi/pop esi/jz. Register claimants
+        // R5-R14 never forced the load out of a memory
+        // test; a volatile load must materialise in a
+        // register, and eax/ecx/edx are live, so esi).
+        e = *(void *volatile *)&pool->m_2014[id];
         // B18R13: nested ifs, e test separate from the
         // obj load/test (orig push esi / mov esi,e /
         // test esi / pop esi / jz exit, then ecx=obj
@@ -1113,7 +1126,7 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
         }
         nil = x->m_nil;
     }
-    volatile CIter004827F0 p(y);
+    CIter004827F0 p(y);
     // B18R3: inverted-condition if/return (B18R2 ternary
     // return, obj 113 vs orig 104). Orig je/jc to the
     // end block (e in the push-ecx slot) with the p copy
@@ -1122,39 +1135,19 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
     // distinct return locals, not one ternary temporary
     // merged through a shared copy. Testing the success
     // condition first keeps the p block fallthrough.
-    if (p.m_node != self->m_4 &&
-        (unsigned int)*k >=
-            (unsigned int)p.m_node->m_key) {
-        // B18R13: volatile p returned directly, no
-        // identity helper on this arm (orig p homed
-        // in the key slot, lea eax,[slot] / mov edx,
-        // [eax] / mov [retptr],edx; B18R12 volatile
-        // p through Ret004827F0 was 114 vs orig 104
-        // -- the by-value parameter copy on top of
-        // the volatile homing is the excess. The
-        // volatile source alone should force the
-        // lea/load tail copy).
-        return p;
-    }
-    // B18R4: named e local constructed in the end block
-    // (orig push ecx slot homed with m_4 there, lea
-    // eax,[esp+0xc] / load / copy to *retptr, mirroring
-    // the p block; B18R3 return-temporary was elided
-    // into *retptr, 81 vs orig 104).
-    // B18R12: plain e, volatile p only above (orig p
-    // homed in the key slot, e in the push-ecx slot,
-    // lea+load copy in both tails; B18R11 volatile
-    // p+e was 118 vs orig 104, plain both B18R9 94 --
-    // one volatile local is the middle shape).
-    CIter004827F0 e(self->m_4);
-    // B18R14: plain e returned directly, identity
-    // helper dropped on this arm too (orig e homed
-    // in the push-ecx slot, lea eax,[esp+0xc] / mov
-    // edx,[eax] / mov [retptr],edx; B18R13 volatile
-    // p direct + e through Ret004827F0 was 113 vs
-    // orig 104 -- the by-value parameter copy is
-    // the remaining excess, as on the p arm).
-    return Ret004827F0(e); /* B18R15: direct return -30, reverted */
+    // B19: plain p + ternary return of end()/p
+    // temporaries (obj 83 vs orig 104; volatile p
+    // direct R13/R15 elided to 83, Ret() by-value
+    // copy R12-R14 overshot 113/114. Orig p homed
+    // in the key slot, e in the push-ecx slot,
+    // lea+load copy to *retptr in both tails --
+    // the Dinkumware lower_bound ternary shape,
+    // untried with the register claimant set/kv).
+    return (p.m_node == self->m_4 ||
+            (unsigned int)*k <
+                (unsigned int)p.m_node->m_key)
+               ? CIter004827F0(self->m_4)
+               : p;
 }
 
 // 0x004841a0 (token class switch)

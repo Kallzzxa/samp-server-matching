@@ -357,7 +357,7 @@ struct CArg004845A0 {
 };
 
 struct CUnk004845A0 {
-    void Wrap2(int *v, int a, int b);
+    void Wrap2(int &v, int a, int b);
     void Wrap(CArg004845A0 u);
 };
 
@@ -494,12 +494,23 @@ void CUnk004845A0::Wrap(CArg004845A0 u)
     // address order in source, where &(u.i = ...)
     // lets the compiler form &u.i first and home
     // u to a frame slot (+4 through R12).
+    // B19: Wrap2 takes int& instead of int* (obj 96
+    // vs orig 92 for every pointer form through
+    // B18R14). Orig push 1 / push 16 / mov ecx,esi /
+    // mov [esp+0x10],eax / lea eax,[esp+0x10] / push
+    // eax: the address formed is u's own param slot.
+    // Binding a reference directly to u.i in the
+    // comma expression names that slot as the
+    // argument itself, with no pointer value for
+    // the compiler to home u into the frame to
+    // materialise; the store still completes during
+    // right-to-left argument evaluation.
     if (u.f < g_004BEF1C) {
         u.f = g_004BEF1C;
     } else if (u.f > g_004BE484) {
         u.f = g_004BE484;
     }
-    Wrap2((u.i = (int)((u.f + g_004BE484) * g_004BEF18), &u.i), 16, 1);
+    Wrap2((u.i = (int)((u.f + g_004BE484) * g_004BEF18), u.i), 16, 1);
 }
 
 // 0x004891b0 / 0x0049f070 (pool element float getter, element size 0x3d)
@@ -669,10 +680,24 @@ float CUnk004891B0::Wrap(volatile int id)
     // before t lets the index load schedule
     // through [eax+esi+0x2d] ahead of add eax,esi
     // forming the base the success fld uses.
+    // B19: explicit else arm under the negated
+    // test (twin A/B vs 0x0049f070's goto-ok form;
+    // prologue/body now match through cmp ecx,3,
+    // only block order differs: obj je/jne layout
+    // puts success fld fallthrough and default
+    // out-of-line, orig jl default / je success
+    // with default fld fallthrough). if (t != 3)
+    // return default; else return success; makes
+    // the default the then-arm the je jumps over
+    // to reach the else-arm success block, and
+    // the duplicate default return below should
+    // merge into that same fallthrough block.
     if (idx >= 0) {
         CElem004891B0 *e = &m_arr[idx];
         int t = m_arr[idx].m_2d;
-        if (t == 3) {
+        if (t != 3) {
+            return g_004B2700;
+        } else {
             return e->m_35;
         }
     }
@@ -821,16 +846,31 @@ float CUnk0049F070::Wrap(volatile int id)
     // allocator assign ecx/eax at entry while the
     // assignments still schedule t's index load
     // before e's base materialisation.
+    // B19: explicit goto-ok layout (twin A/B vs
+    // 0x004891b0's else-arm form; prologue/body
+    // match through cmp ecx,3, only block order
+    // differs: obj success fld fallthrough with
+    // default out-of-line, orig jl default / je
+    // success with default fld fallthrough).
+    // Naming the default block first and the
+    // success block after it, reached only by
+    // the je, writes orig's exact block order
+    // in source instead of leaving the return
+    // arms for the compiler to reorder.
     int t;
     CElem004891B0 *e;
-    if (idx >= 0) {
-        t = m_arr[idx].m_2d;
-        e = &m_arr[idx];
-        if (t == 3) {
-            return e->m_35;
-        }
+    if (idx < 0) {
+        goto def0049F070;
     }
+    t = m_arr[idx].m_2d;
+    e = &m_arr[idx];
+    if (t == 3) {
+        goto ok0049F070;
+    }
+def0049F070:
     return g_004B2700;
+ok0049F070:
+    return e->m_35;
 }
 
 // 0x0048ed50 / 0x0048edc0 (vector bounds checks, cdecl)
@@ -1319,10 +1359,10 @@ int Func00481BE0(void *amx, int *params)
 // No cascade risk from the pragma revert: this
 // function was alone in the optimize("s") region.
 struct CUnk00496C30 {
-    void Wrap(char *volatile dst, int unused, char *src);
+    int Wrap(char *volatile dst, int unused, char *src);
 };
 
-void CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
+int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
 {
     // B18R2: out-of-line member definition (units row
     // ?Func00496C30@@YGXPADH0@Z ->
@@ -1434,6 +1474,18 @@ void CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     // [edx+ebx] loop load, instead of the bare
     // parameter being reloaded or the scan
     // walking ebx itself.
+    // B19: return j (units row
+    // ?Wrap@CUnk00496C30@@QAEXRADHPAD@Z ->
+    // ?Wrap@CUnk00496C30@@QAEHRADHPAD@Z; obj 88
+    // vs orig 93 for every void form). Orig exits
+    // with eax = j on both paths (terminator mov
+    // [eax+esi],0 / pop esi/edi/ebx / ret 0xc and
+    // the duplicated empty epilogue mov
+    // [eax+ecx],0), i.e. the written length is the
+    // return value. Naming it keeps j live in eax
+    // to both exits, which should stop the
+    // epilogue merge and restore the duplicated
+    // tail / loop pad the void form lost.
     char *s = src;
     int i;
     int j;
@@ -1467,10 +1519,11 @@ void CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
             }
         } while (++i != len);
         dst[j] = 0;
-        return;
+        return j;
     }
 empty00496C30:
     dst[j] = 0;
+    return j;
 }
 #pragma optimize("t", on)
 
@@ -1546,6 +1599,16 @@ void __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
     // the assignment point, freeing the entry
     // scheduling for that load between the
     // ebp and esi pushes.
+    // B19: register hints on ic and nc (twin A/B
+    // vs 0x0049b970's declaration-order form;
+    // same-size, diff at the nc materialisation:
+    // orig mov edx,4 / dec edx / test edx,edx,
+    // obj mov ecx,4 / dec ecx / test ecx,ecx, and
+    // ic zeroed in edx where orig zeroes ia=esi
+    // then ic=eax). Asking for ic/nc in registers
+    // at declaration should steer nc to the
+    // volatile edx home and keep ic out of it
+    // for the late xor eax,eax.
     unsigned int *aa;
     aa = a;
     // B18R12: ia/ic declared uninitialised up
@@ -1561,7 +1624,7 @@ void __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
     // entry while the zeroing still schedules
     // at each scan below.
     unsigned int ia;
-    unsigned int ic;
+    register unsigned int ic;
     // B18R11: while-loop trims and forward scans
     // (twin A/B vs 0x0049b970's declaration-init
     // counters; for-form same-size through R10).
@@ -1588,7 +1651,7 @@ void __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
     // nothing names b before the a-trim, so its
     // load sinks past it.
     unsigned int *bb = b;
-    unsigned int nc = 4;
+    register unsigned int nc = 4;
     while (nc > 0 && bb[nc - 1] == 0)
         nc--;
     ia = 0;
@@ -1777,8 +1840,20 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
     // after the b-trim and xor eax,eax after the
     // ia scan: each assignment schedules against
     // the trim/scan it feeds.
+    // B19: nc declared up front (uninitialised,
+    // assigned after bb below), ic declared late
+    // at its own scan (twin A/B vs 0x0049b8f0's
+    // register hints; same-size, diff at the nc
+    // materialisation: orig mov edx,3 / dec edx /
+    // test edx,edx, obj mov ecx,3 / dec ecx, and
+    // ic zeroed in edx where orig zeroes ia=esi
+    // then ic=eax). Declaring nc before na gives
+    // it the second volatile home (edx) at entry
+    // allocation, and ic born only at its scan
+    // takes the just-freed eax instead of
+    // reserving edx from the prologue.
     unsigned int ia;
-    unsigned int ic;
+    unsigned int nc;
     // B18R11: counters initialised at declaration,
     // for loops without an init clause (twin A/B
     // vs 0x0049b8f0's while-loop form; for-init
@@ -1805,13 +1880,13 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
     // alias used for the b-trim, ic scan and the
     // call is the untested form.
     unsigned int *bb = b;
-    unsigned int nc = 3;
+    nc = 3;
     for (; nc > 0 && bb[nc - 1] == 0; nc--)
         ;
     ia = 0;
     for (; ia < na && aa[ia] == 0; ia++)
         ;
-    ic = 0;
+    unsigned int ic = 0;
     for (; ic < nc && bb[ic] == 0; ic++)
         ;
     // B18R3: cast out through int at the call (twin
@@ -2323,7 +2398,7 @@ int Func004AF8A2(unsigned int a, unsigned int b, unsigned int *out)
 }
 
 // 0x004ad56b (copy 12-byte mantissa)
-void Func004AD56B(int *dst, int *src)
+void Func004AD56B(int *dst, int *volatile src)
 {
     // B18: volatile dst (units row -> RAHPAH). Same-size
     // diff: obj walks dst in eax with src as the diff in
@@ -2491,13 +2566,26 @@ void Func004AD56B(int *dst, int *src)
     // that edx home at its birth, scheduling
     // the push/pop pair against the two loads
     // instead of sinking it past the sub.
+    // B19: volatile src copied into s before the
+    // diff (units row ?Func004AD56B@@YAXPAH0@Z ->
+    // ?Func004AD56B@@YAXPAHRAH@Z; explicit diff +
+    // register n same-size in B18R14, but obj walks
+    // dst in eax with src as the ecx diff -- loads
+    // swapped at +0x3/+0x7, sub eax,ecx, mov
+    // esi,[ecx]). Volatile dst was tried in B18;
+    // volatile src forces its slot read first
+    // (mov eax,[esp+8] before mov ecx,[esp+4]),
+    // seating s in the walking eax role with dst
+    // as the ecx diff. s is a plain local, so no
+    // slot traffic in the loop.
     register int n = 3;
-    int diff = (char *)dst - (char *)src;
+    int *s = src;
+    int diff = (char *)dst - (char *)s;
     int t;
     for (; n; n--) {
-        t = *src;
-        *(int *)((char *)src + diff) = t;
-        src++;
+        t = *s;
+        *(int *)((char *)s + diff) = t;
+        s++;
     }
 }
 

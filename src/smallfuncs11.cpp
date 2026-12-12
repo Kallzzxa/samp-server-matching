@@ -693,6 +693,18 @@ void Func00403930(int x, int y)
 }
 
 // 0x0040ae90
+// B19: shaped clear-head dummy (register headp R14,
+// comma store R13, reference head R11, explicit headp
+// R12 all 94/96: head zero folded to imm store
+// [esi+8]).  A static dummy taking &p->m_8 by value
+// puts the address in EAX (register-arg convention),
+// forcing orig lea eax,[esi+8] / mov [esp+0xc],ecx /
+// mov dword [eax],0 (+2 bytes).
+static __forceinline void Clear0040AE90(CNode0040AE30 **pp)
+{
+    *pp = 0;
+}
+
 void *Func0040AE90(void *p_)
 {
     // Orig: p in ESI, pp homed in the param slot (mov
@@ -746,7 +758,7 @@ void *Func0040AE90(void *p_)
     // orig lea eax,[esi+8] / mov [esp+0xc],ecx / mov
     // dword [eax],0 materializes instead of folding
     // into an imm store to [esi+8] (the missing 2 B).
-    register CNode0040AE30 **headp = &p->m_8;
+
     // B18R13: comma-sequenced pp store + head zero
     // (explicit headp R12, reference head R11, plain
     // while/no-nextp R9/R10 all 94/96).  Orig lea
@@ -756,7 +768,8 @@ void *Func0040AE90(void *p_)
     // compiler fold headp into an imm store to
     // [esi+8] (the missing 2 bytes), a comma chain
     // sequences the lea ahead of the pp store.
-    *pp = *headp, *headp = 0;
+    *pp = p->m_8;
+    Clear0040AE90(&p->m_8);
     p->m_c = 0;
     // B18R7: pre-test + do-while (for-loop R6 94/96,
     // while + i++ in call arg R5 94/96).  Orig layout is

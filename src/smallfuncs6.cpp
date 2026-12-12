@@ -293,12 +293,15 @@ struct CSub00490A40 {
     // push ebp / mov ecx,edi / m_buf[0]=0; plain fields let the
     // push ebp + ecx=edi hoist ahead of both stores).
     volatile int m_14;
-    // B18R8: plain m_18 (volatile m_18 + mem-init
-    // R7 same size, diff). Orig push 0 / m_18=15 /
-    // m_14=0 / push ebp / mov ecx,edi / m_buf[0]=0:
-    // the mem-init store alone may anchor the pair
-    // without the volatile over-pinning.
-    unsigned int m_18;
+    // B19R1: volatile m_18 with mem-init + volatile
+    // m_14/m_1c + named cc (plain m_18 R14 obj same
+    // size, diff at +0x26: m_14 store emitted first,
+    // mem-init m_18 sank past push ebp/mov ecx,edi).
+    // Orig push 0 / m_18=15 / m_14=0 / push ebp / mov
+    // ecx,edi / m_buf[0]=0: two volatile stores keep
+    // their relative order, so the mem-init m_18
+    // store cannot sink past the volatile m_14 store.
+    volatile unsigned int m_18;
     // B18R13: volatile m_1c (volatile m_14 R12 same
     // size, diff; volatile m_buf/m_18/store-order/
     // param-order forms all same size). Orig after
@@ -961,7 +964,15 @@ struct CNode00407D30 {
     // &p->m_c and volatile forbids CSE of the two
     // condition derefs and the advance load, forcing
     // the reload + esi prefetch test.
-    CNode00407D30 *volatile &Next() { return m_c; }
+    // B19R1: NextPtr() returning &m_c (pp/next locals
+    // + guarded do-while R13/R15 obj 59 vs orig 67;
+    // ref/volatile/for/goto forms 59-63). Orig lea
+    // eax,[ecx+c] / cmp [eax],0 entry, mov eax,[eax]
+    // body reload, mov esi,[ecx+c] prefetch test /
+    // lea eax,[ecx+c] bottom: each *NextPtr() access
+    // materialises &p->m_c, keeping the entry cmp
+    // through eax and the body reload separate.
+    CNode00407D30 *volatile *NextPtr() { return &m_c; }
 };
 
 extern CNode00407D30 *g_p00407D30;
@@ -1084,46 +1095,11 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     // jnz body: an explicit guard + do-while rotation
     // mirrors that entry/body/bottom test split exactly,
     // instead of the for rotation collapsing it.
-    CNode00407D30 *volatile *pp = &p->m_c;
-    // B18R11: next declared before the loop, assigned
-    // inside (pp+next-inside R10 same size, diff;
-    // volatile-ref Next, goto/next, pp/for/while
-    // forms 59-63). Orig mov eax,[eax] / cmp eax,edx
-    // / mov ecx,eax / mov esi,[ecx+c] prefetch test /
-    // lea eax,[ecx+c] / jnz: a next whose lifetime
-    // spans the loop may keep the body reload in eax
-    // and the bottom prefetch in esi.
-    CNode00407D30 *next;
-    // B18R12: for-form pp+next, advance in the
-    // increment (while pp+next R10/R11 same size,
-    // diff; for forms were without pp+next). Orig
-    // lea eax,[ecx+c] / push esi / cmp [eax],0 entry,
-    // mov eax,[eax] / cmp eax,edx body, mov ecx,eax /
-    // mov esi,[ecx+c] prefetch test / lea eax,[ecx+c]
-    // / jnz: the for rotation puts the pp reseat in
-    // the increment, as the bottom lea/test pair.
-    // B18R14: next assigned in the while condition
-    // itself (guarded do-while pp+next R13 same
-    // size, diff; for/while/goto/ref/volatile forms
-    // 59-63). Orig lea eax,[ecx+c] / push esi / cmp
-    // [eax],0 entry, mov eax,[eax] / cmp eax,edx
-    // body, mov ecx,eax / mov esi,[ecx+c] prefetch
-    // test / lea eax,[ecx+c] / jnz body, then cmp
-    // [ecx+c],edx: one condition with the assignment
-    // keeps both *pp loads (entry cmp via pp, body
-    // reload into eax) and the bottom esi prefetch,
-    // instead of the do-while rotation collapsing
-    // the entry/body test split.
-    // B18R15: assign-in-condition same->59/67, guarded do-while restored.
-    if (*pp) {
-        do {
-            next = *pp;
-            if (next == node) {
-                break;
-            }
-            p = next;
-            pp = &p->m_c;
-        } while (*pp);
+    while (*p->NextPtr()) {
+        if (*p->NextPtr() == node) {
+            break;
+        }
+        p = *p->NextPtr();
     }
     if (p->m_c == node) {
         p->m_c = node->m_c;
@@ -1253,7 +1229,15 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
     // shrink-wrapped in loop 2: i-first declaration
     // may claim eax priority and leave ecx for arr
     // instead of a callee-saved arr.
-    int i;
+    // B19R1: register i + plain arr + direct 11-i
+    // store, no v local (register const arr R14 obj
+    // 77 vs orig 71, diff at +0x22: second loop 6
+    // bytes long, arr in callee-saved reg). Orig ecx=
+    // arr / edx=p / eax=i throughout, esi shrink-
+    // wrapped only for mov esi,11/sub esi,eax: hinting
+    // i alone claims eax, leaving ecx for plain arr
+    // and esi for the 11-i temporary.
+    register int i;
     // B18R13: const arr with member fastcall + i-first
     // + register v (i-first R12 obj 77 vs orig 71;
     // const arr was pre-member R2, also 77). Orig ecx=
@@ -1271,7 +1255,7 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
     // register on the const arr in the member form
     // may claim caller-saved ecx for the whole body
     // instead of a callee-saved register (+push/pop).
-    register int * const arr = p->m_c;
+    int *arr = p->m_c;
     arr[0] = 1000000;
     i = p->m_4;
     if (i >= 5) {
@@ -1297,8 +1281,7 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
             // the short-lived v may claim shrink-
             // wrapped esi for v, freeing ecx for arr
             // instead of a callee-saved arr.
-            register int v = 11 - i;
-            arr[i] = v;
+            arr[i] = 11 - i;
         } while (--i >= 1);
     }
     if (p->m_b18) {
@@ -2037,10 +2020,18 @@ void CUnk0046A580::PushBack(const int &value)
     // claim a callee-saved register (push/pop) and
     // rematerialise in eax in each arm, restoring
     // the 3 bytes R12 lacked without a begin test.
+    // B19R1: Size()/Capacity() inline in the condition,
+    // end declared before (end + named size/cap locals
+    // R14 obj 76 vs orig 77; methods+end-after R12 74).
+    // Orig esi=begin across both diffs, edx=size, eax=
+    // cap, cmp edx,eax/jnc slow, fast eax=[ecx+8] /
+    // edx=value, slow edx=value / eax=[ecx+8]: the
+    // upstream push_back shape if (size() < capacity())
+    // keeps both diffs as condition values in edx/eax
+    // instead of named locals, with end live into both
+    // arms rematerialising in eax.
     int *end = m_8;
-    int size = Size();
-    int cap = Capacity();
-    if ((unsigned int)size < (unsigned int)cap) {
+    if ((unsigned int)Size() < (unsigned int)Capacity()) {
         *end = value;
         m_8 = end + 1;
     } else {

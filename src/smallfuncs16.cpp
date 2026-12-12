@@ -362,7 +362,16 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
     // in the loop, cx reloaded at the loop bottom for
     // p+=movsx cx; a named stride copy must be preserved
     // across the helper call, costing home traffic, +6).
-    int count = (inner->m_28 - inner->m_24) / inner->m_a;
+    // B19R1: named short stride local, refreshed at the
+    // loop bottom (orig cx=[esi+0xa] loaded before the
+    // idiv, cmp cx,8 in the loop, cx reloaded at the
+    // bottom for p+=movsx cx; field-at-every-use with
+    // the exact dummy reloads cx for the dummy2 seat,
+    // obj 145 vs orig 143 -- the named copy was only
+    // tried pre-dummy, when it had to survive the call).
+    // Predict -2 toward orig.
+    short stride = inner->m_a;
+    int count = (inner->m_28 - inner->m_24) / stride;
     int err = 0;
     if (count > 0) {
         reg = list;
@@ -372,7 +381,7 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
                 int r;
                 if (!reg)
                     goto seterr;
-                if (inner->m_a == 8) {
+                if (stride == 8) {
                     name = (char *)inner + *(int *)(p + 4);
                 } else {
                     name = p + 4;
@@ -393,7 +402,7 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
                 // push, ecx=stride, edx=name, push arg/list,
                 // add esp,8; the int dummy1 forced an extra
                 // eax setup, obj 147 vs orig 143).
-                r = (int)Helper00401B20(arg, inner->m_a, name,
+                r = (int)Helper00401B20(arg, stride, name,
                                         (char **)reg, arg);
                 if (!r)
                     goto seterr;
@@ -403,7 +412,8 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
                 err = 0x13;
             next:;
             }
-            p += inner->m_a;
+            stride = inner->m_a;
+            p += stride;
         } while (--count);
         if (err)
             return err;
@@ -623,7 +633,14 @@ int Func00409460(CUnk00409460 *s, char *buf, int len, __int64 offset)
 extern int Helper00401690(void *amx, int *count);
 extern int Helper004016B0(void *amx, int index, char *out);
 
-int Func00401710(void *amx, char *name, int *out)
+// B19R1: out a volatile pointer param (orig reloads out
+// from its arg slot in BOTH epilogues: mov ecx,[esp+0x40]
+// fail / mov eax,[esp+0x40] success, duplicated pops;
+// register out2 and volatile *out stores were inert at
+// obj 169 vs orig 178, epilogues cross-jumped shared --
+// a volatile param cannot share one store tail).
+// Mangling PAH->RAH.  Predict +9 toward orig.
+int Func00401710(void *amx, char *name, int *volatile out)
 {
     // Orig: hi in ebx, lo in ebp materialized as mov ebp,0
     // after dec ebx (flags preserved for js).  R6 separate
@@ -699,7 +716,6 @@ int Func00401710(void *amx, char *name, int *out)
     // obj 169 vs orig 178, epilogues cross-jumped shared).
     // A register-held out cannot share one store tail.
     // Predict +9 toward orig.
-    register int *out2 = out;
     hi = count;
     if (--hi < 0)
         goto fail;
@@ -726,10 +742,10 @@ fail:
     // interleaves; R12 goto-success was inert at obj 169
     // vs orig 178, the epilogues cross-jumped shared).
     // Predict +9 toward orig.
-    *out2 = 0x7fffffff;
+    *out = 0x7fffffff;
     return 0x13;
 success:
-    *out2 = mid;
+    *out = mid;
     return 0;
 }
 
@@ -1198,7 +1214,15 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // homed [esp+0x10]; R9 register pos was inert at
     // obj 245 vs orig 228).  Predict seats flip.
     register CNode0040E190 *node;
-    register int remaining = len;
+    // B19R1: remaining plain, register hint dropped
+    // (orig edi=remaining homed in the push-ecx slot
+    // [esp+0x10], reloaded at the loop bottom around
+    // the rep-movs edi dest; register remaining was
+    // only tried pre-hoist at obj 245, and with the
+    // hoisted plain rem/plain n it still costs +3 --
+    // a plain local homes/reloads in that slot).
+    // Predict -3 toward orig 228.
+    int remaining = len;
     // Batch 18 R3: dest2 aliases dest's own slot (orig
     // dest homed/updated in [esp+0x1c] = dest slot,
     // len reloaded at tail for offset+len; R2 aliasing
@@ -1409,8 +1433,8 @@ __int64 Func0040D280(double d)
     // extra byte an addressing form on a half store; the
     // whole-assignment form was only tried volatile).
     // Predict -1 toward orig.
-    ((int *)&lim)[1] = hi; /* B18R15: whole-assign 81->89/80, half stores restored */
-    ((int *)&lim)[0] = 0;
+    ((int *)&lim)[0] = 0; /* B18R16: lo store first */
+    ((int *)&lim)[1] = hi;
     // Batch 18 R3: explicit goto layout with the shared
     // return-0 block written between the compares (orig
     // test ah,0x41/jne over xor eax,eax/add esp,8/ret,

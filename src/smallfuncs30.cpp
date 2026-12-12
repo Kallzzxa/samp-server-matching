@@ -216,13 +216,25 @@ walk0040E7C0:
     // R5: plain || + goto one both cases (orig cmp 'd' /
     // jmp into shared je after cmp 'e', cmp 'c' / je one;
     // bool-hit shared tail obj 199 vs orig 187).
+    // B19R1: separate ifs per case (orig 0x81 cmp 'd' /
+    // jmp into the je after 0x82 cmp 'e', cmp 'c' / je one
+    // shared suffix; || form same size 187 but emitted
+    // cmp 'd' / je one / cmp 'c' in the 0x81 block with
+    // the default block 5 bytes early.  Separate ifs
+    // predated the one-label-at-0x83 and goto-walk forms).
     case 0x81:
-        if (c == 0x64 || c == 0x63) {
+        if (c == 0x64) {
+            goto one;
+        }
+        if (c == 0x63) {
             goto one;
         }
         return 0;
     case 0x82:
-        if (c == 0x65 || c == 0x63) {
+        if (c == 0x65) {
+            goto one;
+        }
+        if (c == 0x63) {
             goto one;
         }
         return 0;
@@ -311,7 +323,11 @@ static void Helper0040D6B0(int a);
 // (orig push esi/mov esi,ecx/test/push edi/mov edi,edx, jz/ja
 // to the final pops, pops/ret per case; noinline alone in R7
 // predated the escape/remap combination, obj 170 vs orig 166).
-static __declspec(noinline) void Func00414FB0(int op, void *a, void *b)
+// B19R1: plain static again, escape retained, current body
+// (noinline+escape obj 170 vs orig 166, +4 = one extra
+// dword table target; plain+escape was only tried before
+// the remap/return-per-case/positive-if body, obj 150).
+static void Func00414FB0(int op, void *a, void *b)
 {
     // Orig homes a ecx->esi and b edx->edi (push edi after
     // the null test) and every case ends call/pop edi/pop
@@ -465,7 +481,11 @@ struct CNode004177F0 {
 // ret per case, ja to bare ret; escape alone obj 284
 // vs orig 280, noinline alone predated the escape and
 // sank the esi save into the 0x40f150 cases).
-static __declspec(noinline) void Func004177F0(CNode004177F0 *a, CNode004177F0 *b,
+// B19R1: plain static again, escape retained, current
+// body (noinline+escape obj 284 vs orig 280, +4 = one
+// extra dword table target; plain+escape predated the
+// return-per-case/no-default/clone-dummy body).
+static void Func004177F0(CNode004177F0 *a, CNode004177F0 *b,
                          unsigned char op)
 {
     // B18: return per case (orig pops/ret in every case,
@@ -1022,7 +1042,20 @@ extern __int64 g_004ED578;
 // counter declared before the init check.
 __int64 Func0044E970()
 {
-    __int64 counter;
+    // B19R1: counter as a LARGE_INTEGER-style struct
+    // (orig ecx=counter hi preserved across _allmul/
+    // _alldiv, ebx=uninit t hi, ebp=q lo with q hi
+    // stored to the counter slot; bare __int64 counter
+    // + union t obj 161 vs orig 155).
+    struct LI30 {
+        union {
+            __int64 q;
+            struct {
+                int lo;
+                int hi;
+            } p;
+        };
+    } counter;
     if (!g_004ED580) {
         Import004B2100(&g_004ED578);
         g_004ED580 = 1;
@@ -1062,7 +1095,7 @@ __int64 Func0044E970()
     // R4: cp as reference alias, q as parts struct (orig
     // ecx=counter hi preserved, ebp=q lo, q hi stored to
     // the counter frame slot; cp copy obj 165 vs 155).
-    I64Parts &cp = *(I64Parts *)&counter;
+    I64Parts &cp = *(I64Parts *)&counter.q;
     // R7: freq read from the global at each use and the
     // q*1000 term written as the left return operand
     // (orig loads esi=freq hi/edi=freq lo after the first
@@ -1115,13 +1148,13 @@ __int64 Func0044E970()
     // _allrem, q lo in EBP and q hi reloaded from the
     // counter slot for q*1000, add/adc; r local declared
     // before the prod/div obj 161 vs orig 155).
-    counter = (counter * 1000) / freq;
+    counter.q = (counter.q * 1000) / freq;
     // B18R14: r local declared late, after the quotient
     // (orig esi=r lo/edi=r hi after _allrem, q hi reloaded
     // from the counter slot, add/adc; fused remainder
     // obj 161 vs orig 155, early r also 161).
     __int64 r = (t.v * 1000) % freq;
-    return r + counter * 1000;
+    return r + counter.q * 1000;
 }
 
 // ---- 0x0044ec50: tree iterator advance ----
@@ -1315,7 +1348,13 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
                         // ebx=[eax+1]/[esi]=ebx, ax=[eax+5]/
                         // [esi+4]=ax; field stores obj 214
                         // vs orig 213).
-                        *out = CId30(e->m_1, e->m_5);
+                        // B19R1: field stores restored
+                        // (whole-id obj 215 vs orig 213;
+                        // field stores were 214) combined
+                        // with the else-branch while form
+                        // below.
+                        out->m_0 = e->m_1;
+                        out->m_4 = e->m_5;
                     }
                     found++;
                     out++;
@@ -1327,13 +1366,16 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
             CEntry0044FF40 *e = list;
             int n = 0;
             int i = m_8;
-            if (i > 0) {
-                do {
-                    if (e->m_0 && e->m_cb0 == 8) {
-                        n++;
-                    }
-                    e++;
-                } while (--i);
+            // B19R1: while form (orig movzx ecx,m_8 /
+            // xor ebx / test ecx / jle epilogue, mov
+            // edx,8, loop dec ecx / jnz; if+do-while
+            // form obj 215 vs orig 213).
+            while (i > 0) {
+                if (e->m_0 && e->m_cb0 == 8) {
+                    n++;
+                }
+                e++;
+                i--;
             }
             *count = (unsigned short)n;
             return 0;
@@ -1588,9 +1630,12 @@ void Func004511E0(unsigned int *a, unsigned int bits)
     // remainder (orig esi=bits, ecx=esi>>5 words, then
     // esi&=0x1f; separate rem local obj 213 vs orig 212,
     // words-first rem local was 211).
+    // B19R1: separate rem local again, combined with
+    // the guarded do-while / &a[7] dst / i-reuse zero
+    // loop (in-place mask obj 213 vs orig 212, +1 in
+    // the words branch; rem local predated those).
     unsigned int words = bits >> 5;
-    bits &= 31;
-#define rem bits
+    unsigned int rem = bits & 31;
     if (words) {
         // B18R3: dst pointer decremented alongside i (orig
         // lea edi,[edx+(i+words)*4] once, store [edi],
@@ -1621,8 +1666,12 @@ void Func004511E0(unsigned int *a, unsigned int bits)
         // B18R14: zero loop reuses i (orig xor eax/edi=a/
         // rep stosd ecx=words; fresh unsigned counter
         // obj 213 vs orig 212).
-        for (i = 0; i < (int)words; i++) {
-            a[i] = 0;
+        { /* B18R16: pointer-walk zeroing */
+            unsigned int *zp = a;
+            unsigned int *zend = a + words;
+            while (zp < zend) {
+                *zp++ = 0;
+            }
         }
     }
     if (rem) {
@@ -1702,7 +1751,6 @@ void Func004511E0(unsigned int *a, unsigned int bits)
         unsigned int l7 = a[7];
         a[7] = (l7 << rem) | (l6 >> rev);
     }
-#undef rem
 }
 
 void Func00451340(unsigned int *dst, unsigned int *src)
@@ -1878,6 +1926,12 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         char _pad[8];
         int m_c;
     };
+    // B19R1: id declared once before the branch, fields
+    // assigned per branch, combined with the volatile
+    // arg reads (per-branch id decl same size 174 but
+    // pushes via EDX with the id word loaded early;
+    // shared decl predated the volatile reads, obj 166).
+    CId30 id;
     if (a2) {
         // R5: a2 fields inline in the call (orig edx=[a2]
         // / eax=[a2+0xc] interleaved with edi pushes;
@@ -1919,7 +1973,6 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // field assigns, id=(a6,(ushort)a7) retained
         // (orig sub esp,8 id via edi=esp, ebx=a6 early,
         // bx=a7 word late).
-        CId30 id;
         id.m_0 = *(volatile unsigned int *)&a6;
         id.m_4 = (unsigned short)*(volatile int *)&a7;
         // B18R6: volatile reads of the tail args a8..a12
@@ -1955,7 +2008,6 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // wrong bytes).
         // B18R14: named id local here too (orig sub
         // esp,8 id via eax=esp, esi=a6, si=a7 word).
-        CId30 id;
         id.m_0 = *(volatile unsigned int *)&a6;
         id.m_4 = (unsigned short)*(volatile int *)&a7;
         return V21(*(volatile int *)&a1, 0, 0,
@@ -2042,6 +2094,12 @@ void Func00452E40(void *a1, int a2, void *a3, void *a4, void *a5,
     // locals only tried under the wrong mapping).
     void *src;
     void *out;
+    // B19R1: cmp local for a3, assigned at the orig
+    // eax=a3 load point below (orig mov edx,eax /
+    // ebx=[edx] out copy via ecx=esi, eax=a3 kept for
+    // the 0x450ff0 call; a3 param direct obj 273
+    // vs orig 275).
+    void *cmp;
     // R4: 4-limb struct copy + chained zero stores with
     // the correct arg mapping (orig load/store pairs
     // ecx/edx interleaved with pushes, xor eax zero
@@ -2090,8 +2148,9 @@ void Func00452E40(void *a1, int a2, void *a3, void *a4, void *a5,
     // esi=a5 amid them, out via ebx sequential stores).
     out = a5;
     local4 = *(C4Limbs30 *)local1.v;
-    *(C4Limbs30 *)out = *(C4Limbs30 *)a3;
-    if (Helper00450FF0((unsigned int *)a3, local4.v)) {
+    cmp = a3;
+    *(C4Limbs30 *)out = *(C4Limbs30 *)cmp;
+    if (Helper00450FF0((unsigned int *)cmp, local4.v)) {
         Helper004510C0((unsigned int *)out, local4.v);
     } else {
         Helper004510C0((unsigned int *)out, local4.v);
@@ -2142,6 +2201,12 @@ extern "C" int anchor30(void *p)
            // and merge epilogues, obj 150/166 and 268/280).
            (int)(void *)Func00414FB0 +
            (int)(void *)Func004177F0 +
+           // B19R1: 0x420800 address escapes too (orig
+           // sub esp,0x10 / push ebx / push ebp / mov
+           // ebx,eax / mov ebp,[ebx]; call-only form
+           // same size 268 but push ebp / mov ebp,
+           // [esp+..] prolog, custom convention).
+           (int)(void *)Func00420800 +
            (Func00420800(*(CUnk00420800 **)((char *)p + 8),
                          *(int *)p, ((int *)p)[1],
                          ((int *)p)[2], ((int *)p)[3],

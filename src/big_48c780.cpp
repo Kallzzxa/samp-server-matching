@@ -625,7 +625,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     unsigned int i;
     unsigned char *data;
     unsigned char curByte;
-    volatile unsigned char matchByte; /* B18R15: fresh small dose */
+    unsigned char matchByte; /* B18R16: volatile inert, reverted */
 
     cur = EU(p, 0x1c);
     if (EU(p, 0x18) != cur) {

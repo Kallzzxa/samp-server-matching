@@ -185,13 +185,28 @@ static int Func00411CD0(const char *zMod,
     // jl top -- the 29 bound is only checked after a
     // character is copied, not in the loop head ahead
     // of the NUL test (obj 1753 vs orig 1757).
-    n = 0;
-    while (*zMod) {
-        zBuf[n] = (char)g_UpperToLower45[(unsigned char)*zMod++];
-        if (++n >= 29)
-            break;
+    // B19R1: upstream indexed copy loop restored
+    // (date.c: char *z = zBuf; for(n=0; n<29 &&
+    // zMod[n]; n++) z[n] = lower[zMod[n]]; z[n] = 0).
+    // Obj was size-exact but entry
+    // differed at +0xa: obj push esi / mov esi,eax /
+    // mov al,[esi] (zMod walk copied to esi, no edi
+    // push) vs orig push esi / push edi / lea
+    // edi,zBuf / xor esi,esi / mov [esp+8],1 / sub
+    // edi,eax -- the strength-reduced form of the
+    // indexed loop (eax = zMod+n walk, edi = zBuf-
+    // zMod base, esi = n).  The B18R5/R6 while-walk
+    // cannot produce the base-diff invariant.  Rest
+    // of the body keeps zBuf form (R11/R12 z-removal
+    // was inert); z here is loop/switch scope only.
+    {
+        char *z = zBuf;
+        for (n = 0; n < 29 && zMod[n]; n++) {
+            z[n] = (char)g_UpperToLower45[
+                (unsigned char)zMod[n]];
+        }
+        z[n] = 0;
     }
-    zBuf[n] = 0;
     switch (zBuf[0]) {
     case 'l': {
         if (strcmp(zBuf, "localtime") == 0) {
@@ -596,41 +611,42 @@ __declspec(noinline) void Func004402E0(
     // round-9 transcription fixes is untried together.
     int regOldRowid = (rowidChng && isUpdate) ? rowidChng
                                              : regRowid;
-    CColumn45 *pCol;         // B18R10: function scope
-    int reg;
+    // B19R1: upstream NOT NULL loop restored verbatim
+    // (insert.c: int regData = regRowid + 1;
+    // for(i=0; i<nCol; i++){ onError =
+    // pTab->aCol[i].notNull; ... regData+i ... }).
+    // Transcription had invented a pCol pointer walk
+    // + reg counter (obj 1652 vs orig 1636, +16;
+    // B18R9 manual byte-offset walk regressed to
+    // 1668, R10 pointer walk back to 1652, R11
+    // regData removal inert with the counter kept).
+    // Orig loop tail 0x440423 reloads THREE induction
+    // slots -- i [esp+0x20], regData+i [esp+0x14],
+    // aCol byte offset [esp+0x18] += 0x18 -- the
+    // strength-reduced form of aCol[i] + regData+i,
+    // and each arm reloads aCol base + offset
+    // (mov eax,[ebp+0x10] / movzx edx,[eax+ecx+0x14]
+    // / add eax,ecx) instead of walking a pointer.
+    // regData declared in upstream local position
+    // (after j2/j3 would be ideal; kept here after
+    // regOldRowid to avoid reshuffling every slot).
+    int regData;
 
     v = Helper0041C720_45(pParse);
     nCol = pTab->m_c;
-    // B18R11: no named regData (obj 1652 vs orig 1636,
-    // +16).  Orig recomputes regRowid + 1 at every use
-    // (lea eax,[esi+1] for the reg slot, mov eax,
-    // [regRowid] / inc eax for ckBase, mov ecx,
-    // [regRowid] / inc ecx / add ecx,idx in the index
-    // loop) and owns no regData slot/register claim;
-    // the named local invites a cached copy plus slot
-    // traffic.  Inline regRowid + 1 at the three sites.
+    regData = regRowid + 1;
 
-    // B18R10: revert R9 byte-offset walk (regressed
-    // obj 1652 -> 1668 vs orig 1636) back to the R8
-    // column-pointer walk, plus pCol/reg declared at
-    // function scope above so they own frame slots
-    // like orig's three loop slots (i / reg / offset)
-    // instead of block-scope slots the allocator can
-    // recycle into the switch arms.
-    {
-    pCol = pTab->m_10;
-    reg = regRowid + 1;
-    for (i = 0; i < nCol; i++, reg++, pCol++) {
+    for (i = 0; i < nCol; i++) {
         if (i == pTab->m_8)
             continue;
-        onError = pCol->m_14;
+        onError = pTab->m_10[i].m_14;
         if (onError == 0)
             continue;
         if (overrideError != 99)
             onError = overrideError;
         else if (onError == 99)
             onError = 2;
-        if (onError == 5 && pCol->m_4 == 0)
+        if (onError == 5 && pTab->m_10[i].m_4 == 0)
             onError = 2;
         switch (onError) {
         case 2:
@@ -638,24 +654,25 @@ __declspec(noinline) void Func004402E0(
         case 1:
         case 3: {
             char *zMsg;
-            j1 = Helper00414DD0_45(v, 5, 19, onError, reg);
+            j1 = Helper00414DD0_45(v, 5, 19, onError,
+                                   regData + i);
             zMsg = Helper00418920_45(pParse->m_0,
                                      "%s.%s may not be NULL",
                                      pTab->m_4,
-                                     pCol->m_0);
+                                     pTab->m_10[i].m_0);
             Helper00415110_45(-1, -1, zMsg, v);  // P4_DYNAMIC
             break;
         }
         case 4:
-            Helper00414E70_45(ignoreDest, reg, 73, v);
+            Helper00414E70_45(ignoreDest, regData + i, 73, v);
             break;
         default:
-            j1 = Helper00414E50_45(reg, 74, v);
-            Helper00415DC0_45(pCol->m_4, reg, pParse);
+            j1 = Helper00414E50_45(regData + i, 74, v);
+            Helper00415DC0_45(pTab->m_10[i].m_4, regData + i,
+                              pParse);
             Helper0040D680_45(v, j1);
             break;
         }
-    }
     }
 
     if (pTab->m_2c && (pParse->m_0->m_c & 0x40000) == 0) {

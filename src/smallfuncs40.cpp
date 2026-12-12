@@ -100,6 +100,9 @@ void CUnk00466880::Wrap(int to)
     // order (b esp+0x10, x +0x14, pool +0x18, highest
     // +0x1c, this +0x20, bs +0x24; R8 block b/x gave an
     // extra i slot, frame +4, v=EBP spilling i, b in CL).
+    // B19R1: register self alias (orig this=EBX, pool=EDI;
+    // obj this=EDI with push edi/mov edi,ecx at +0x1e).
+    register CUnk00466880 *self = this;
     unsigned char b;
     int x;
     CPool00466880_40a *pool;
@@ -116,7 +119,7 @@ void CUnk00466880::Wrap(int to)
     // eax=highest, cmp eax,0, pool/highest slot stores;
     // pool-first source scheduled the loads/stores the
     // other way at same size).
-    highest = m_30d50;
+    highest = self->m_30d50;
     pool = g_004FC438_40a->m_8;
     // R7: for-loop form (orig jmp into body, inc/cmp/jle
     // tail; if+do-while was +1).
@@ -131,7 +134,7 @@ void CUnk00466880::Wrap(int to)
             // m_24de4/m_2de6c/m_25d84 and imul esi,0x19
             // for the name row).
             if ((unsigned short)i < 1000)
-            if (m_24de4[(unsigned short)i] == 1)
+            if (self->m_24de4[(unsigned short)i] == 1)
             if ((unsigned short)i != (unsigned short)to) {
                 // R9: b setnz into its slot, byte Writes via
                 // x (orig setnz [esp+0x10], mov al,[b],
@@ -143,7 +146,7 @@ void CUnk00466880::Wrap(int to)
                 // slot; b-first scheduled setnz early).
                 int v = pool->m_25d84[(unsigned short)i]->m_3024;
                 b = pool->m_2de6c[(unsigned short)i] != 0;
-                char *name = m_26d24[(unsigned short)i];
+                char *name = self->m_26d24[(unsigned short)i];
                 // B18R14: int len (orig len=EBX full
                 // strlen, byte store bl, movzx eax,bl for
                 // Write2; unsigned-char len B18R8 forced
@@ -236,7 +239,11 @@ unsigned short CUnk00466C00::Wrap(int a, int b, const char *name)
     // (orig lea edi,dst before xor eax,eax, mov ecx,0xfa
     // rep stosd, calloc pushes interleaved; flat-index
     // plus sizeof B18R2 kept the xor hoisted).
-    memset(m_6000[i], 0, 1000);
+    // B19R1: row reference binds dst before the memset
+    // zero (orig lea edi,dst / xor eax,eax; row decay
+    // hoisted the xor ahead of the lea at +0x41).
+    unsigned char (&row40a)[1000] = m_6000[i];
+    memset(row40a, 0, 1000);
     p = (CObj00466C00_40a *)Helper004A1F7C_40a(1, 0x3f);
     s = (char *)Helper004A1F7C_40a(1, 0x401);
     // B18R14: combined null test restored (separate
@@ -450,10 +457,14 @@ void CUnk00467860::Wrap(int id, int to)
     // frame by 4, R7 tail slot kept bs but pkt low).
     // Volatile pkt.m_12 reload from R8 kept (fst/fcomp/
     // fld/fadd matched orig).
+    // B19R1: idCopy local below x3 (orig frame 0x258,
+    // x3 esp+0xc / pkt +0x10 / bs +0x14c; obj frame was
+    // 4 smaller with every slot disp -4).
+    int idCopy = id;
     int x3; // B18R2: non-volatile (orig test eax,jz after store)
     CPkt00467860_40a pkt;
     CBit40a bs;
-    CElem00467860_40a *elem = m_3f54[(unsigned short)id];
+    CElem00467860_40a *elem = m_3f54[(unsigned short)idCopy];
     if (elem) {
     if ((elem->m_1c != g_f004B2700_40a ||
          elem->m_20 != g_f004B2700_40a) &&
@@ -490,7 +501,7 @@ void CUnk00467860::Wrap(int id, int to)
         *(int *)&pkt.m_12 = *(int *)&elem->m_92;
     }
     // B18R13: plain id store (orig mov word [pkt],bp).
-    pkt.m_0 = id;
+    pkt.m_0 = idCopy;
     pkt.m_2 = elem->m_82;
     pkt.m_6 = elem->m_3c;
     pkt.m_a = elem->m_40;
@@ -517,7 +528,7 @@ void CUnk00467860::Wrap(int id, int to)
         // byte store bl, movzx eax,bl for Write2;
         // B18R7 unsigned-char local was same-size).
         int len = strlen(elem->m_ce);
-        *(int *)&pkt = id;
+        *(int *)&pkt = idCopy;
         bs2.Write((char *)&pkt, 16, 1);
         *(unsigned char *)&pkt = (unsigned char)len;
         bs2.Write((char *)&pkt, 8, 1);
@@ -530,7 +541,7 @@ void CUnk00467860::Wrap(int id, int to)
         // B18R5: trailer x is the x3 slot esp+0xc (orig
         // lea eax,[esp+0x14] after two pushes / store at
         // esp+0xc, below pkt at esp+0x10; bs2 x is pkt).
-        x3 = id;
+        x3 = idCopy;
         bs3.Write((char *)&x3, 16, 1);
         bs3.Write2(s, 0x10);
         g_004FC438_40a->Send00493C10(g_sz004BB32C_40a, &bs3, to, 2);
@@ -860,9 +871,14 @@ void CUnk00468540::Process()
                     // ecx,ecx / mov eax,edi / mov
                     // cl,[eax-1] / dec eax / cmp cl,0xd /
                     // mov [eax],0; named c B18R13 was +2).
-                    char *e = szTmp + strlen(szTmp);
-                    if (*(e - 1) == '\r') {
-                        *(e - 1) = 0;
+                    // B19R1: e at the last char (orig
+                    // lea edi,szTmp / xor ecx,ecx / mov
+                    // eax,edi / mov cl,[eax-1] / dec eax /
+                    // cmp cl,0xd / mov [eax],0 peeled form;
+                    // e=end form was +2).
+                    char *e = szTmp + strlen(szTmp) - 1;
+                    if (*e == '\r') {
+                        *e = 0;
                     } else {
                         szTmp[0] = 0;
                     }
@@ -1055,7 +1071,10 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
     // B18R3: state locals declared before w (orig
     // b/c/d/f/g slots esp+0x10..0x20 below w at
     // esp+0x24; w-first put them past w at disp32).
-    unsigned int a, b, c, d, e, f, g, h;
+    // B19R1: declaration in orig slot order (b esp+0x10,
+    // g +0x14, f +0x18, c +0x1c, d +0x20; a/e/h in regs;
+    // a..h order was -5).
+    unsigned int b, g, f, c, d, a, e, h;
     unsigned int w[64];
     unsigned int i;
     // B18R4: data pointer walk, no j (orig eax=data+1
@@ -1156,8 +1175,12 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
     // dropped (orig i=EAX, lea edi,[eax+esi] after shr
     // ecx; &m_0[i] form kept i=EDX with lea hoisted,
     // R6-R8 inert).
+    // B19R1: p alias for ctx->m_0 (orig ctx=ESI, i=EAX,
+    // mov byte [eax+esi],0x80, push edi after inc eax;
+    // obj entry scheduling differed at +0x6).
+    unsigned char *p = ctx->m_0;
     unsigned int i = ctx->m_40;
-    ctx->m_0[i] = 0x80;
+    p[i] = 0x80;
     // R5: ++i merged into the inner tests (orig i in EAX,
     // inc eax between the two cmp 0x38; obj kept i in EDX
     // and hoisted the lea edi ahead of the memset setup).
@@ -1165,14 +1188,14 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
     // cmp eax,0x38 / inc eax / jnc, then cmp 0x38/0x40).
     if (i++ < 0x38) {
         if (i < 0x38) {
-            memset(ctx->m_0 + i, 0, 0x38 - i);
+            memset(p + i, 0, 0x38 - i);
         }
     } else {
         if (i < 0x40) {
-            memset(ctx->m_0 + i, 0, 0x40 - i);
+            memset(p + i, 0, 0x40 - i);
         }
-        Func00469140(ctx, ctx->m_0);
-        memset(ctx->m_0, 0, 0x38);
+        Func00469140(ctx, p);
+        memset(p, 0, 0x38);
     }
     unsigned int bits = ctx->m_40 << 3;
     if (ctx->m_44 > 0xffffffff - bits) {
@@ -1182,7 +1205,7 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
     // two byte stores (orig eax=m_44+bits, bytes
     // 0x3f/0x3e, mov [ctx+0x44],eax, then 0x3c/0x3d).
     unsigned int total = ctx->m_44 + bits;
-    ctx->m_0[0x3f] = (unsigned char)total;
+    p[0x3f] = (unsigned char)total;
     // B18R8: m_44 store between the 0x3f/0x3e stores,
     // m_48 low byte loaded before the 0x3c store (orig
     // mov [ctx+0x44],eax, shr 0x18, mov [0x3e],dl,
@@ -1194,7 +1217,7 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
     // with the total shifts; hi load after the 0x3e
     // store B18R13 scheduled late at same size).
     unsigned char hi = (unsigned char)ctx->m_48;
-    ctx->m_0[0x3e] = (unsigned char)(total >> 8);
+    p[0x3e] = (unsigned char)(total >> 8);
     // B18R10: one m_48 local for all four high bytes
     // (orig mov dl,[ctx+0x48] low byte, then mov
     // eax,[ctx+0x48] once with ecx/edx copies shr
@@ -1205,14 +1228,14 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
     // dl,[ctx+0x48], shr ecx, mov [0x3c],al, mov
     // eax,[ctx+0x48], mov [0x3d],cl, mov [0x3b],dl;
     // single hi32 local merged the loads).
-    ctx->m_0[0x3c] = (unsigned char)(total >> 24);
-    ctx->m_0[0x3d] = (unsigned char)(total >> 16);
-    ctx->m_0[0x3b] = hi;
+    p[0x3c] = (unsigned char)(total >> 24);
+    p[0x3d] = (unsigned char)(total >> 16);
+    p[0x3b] = hi;
     unsigned int hi32 = ctx->m_48;
-    ctx->m_0[0x3a] = (unsigned char)(hi32 >> 8);
-    ctx->m_0[0x39] = (unsigned char)(hi32 >> 16);
-    ctx->m_0[0x38] = (unsigned char)(hi32 >> 24);
-    Func00469140(ctx, ctx->m_0);
+    p[0x3a] = (unsigned char)(hi32 >> 8);
+    p[0x39] = (unsigned char)(hi32 >> 16);
+    p[0x38] = (unsigned char)(hi32 >> 24);
+    Func00469140(ctx, p);
     // B18R7: do-while output loop, int j (orig xor
     // eax,eax, inc eax before the last store, cmp
     // eax,4/jc tail).
@@ -1283,13 +1306,17 @@ void CUnk0046A1C0::Insert(int *pos, unsigned int count,
     // B18R6: begin local declared before v (orig
     // edx=begin, test edx, ecx=[val] interleaved,
     // capacity=EAX, count=EDI after capacity).
-    int *begin = m_4;
+    // B19R1: v declared first, register begin/capacity
+    // (orig push ecx v-slot at entry, this=ESI, begin=EDX,
+    // capacity=EAX, count=EDI; obj opened with sub esp
+    // frame, +19).
     int v = val;
+    register int *begin = m_4;
 #define SIZE40B() (begin ? (int)(m_8 - begin) : 0)
     // B18R13: capacity via the inline Capacity()
     // (orig edx=begin cached, test edx, eax=m_c-begin
     // sar 2; open-coded form reloaded begin).
-    unsigned int capacity = Capacity();
+    register unsigned int capacity = Capacity();
     if (!count) {
         return;
     }
@@ -1646,7 +1673,7 @@ void Func0046D3A0(char *out, int size, double val, int width, int prec,
     // sign=EBP, size=EBX, p=EDI, i=ESI, 10 in ECX, pad
     // sete/dec/and 0x10/add 0x20; R8 p/i/sign order
     // inert, sign=ESI/size=EBP/i=ECX, +15).
-    int sign = 0;
+    register int sign = 0;
     // B18R5: digit declared before p (orig digit in the
     // dead out param slot, frame is buf only).
     // B18R11: intPart holds the integer part for the
@@ -1659,10 +1686,14 @@ void Func0046D3A0(char *out, int size, double val, int width, int prec,
     // 346/317).
     int digit;
     int intPart;
-    char *p = out;
+    // B19R1: p assigned after the prec fix (orig prec
+    // loaded/tested before p=EDI=out and size=EBX;
+    // p-init in declaration was +15).
+    char *p;
     int i;
     if (prec < 0)
         prec = 6;
+    p = out;
     // B18R7: size<3 jumps to the shared tail store
     // (orig jl to the final mov byte [edi],0 block;
     // separate early return duplicated the epilogue).
@@ -1812,7 +1843,7 @@ int Func0046D680(char *out, int size, int *fmt, void *amx,
     char buf[0x40];
     // B18R4: idx declared after buf (orig idx=EDI, no
     // slot; buf ebp-0x60..-0x20, addr/len -0x18/-0x1c).
-    int idx;
+    register int idx;
     maxparam = (unsigned int)params[0] >> 2;
     remaining = size;
     idx = *paramidx;
@@ -1859,7 +1890,10 @@ int Func0046D680(char *out, int size, int *fmt, void *amx,
             // B18R13: dispatch in orig compare order b/f/s/
             // q/c/x/d/% (orig conversion calls run b,f,s,q,
             // c,x,d; d-first chain was +28).
-            char spec = (char)*fmt;
+            // B19R1: unsigned char spec (orig AL held
+            // across the compare chain; signed char
+            // spec was +12).
+            unsigned char spec = (unsigned char)*fmt;
             if (spec == 'b') {
                 if (idx <= maxparam) {
                     Helper0046D600_40c(buf, 0x40,
@@ -2141,10 +2175,14 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     // store order (orig eax=m_8, edx=m_10, ecx=m_c
     // loads first, vec stores interleaved with the
     // argument pushes; struct form B18R10 was +1).
-    int vec[3];
-    vec[0] = s->m_8;
-    vec[2] = s->m_10;
-    vec[1] = s->m_c;
+    // B19R1: struct vec via int* alias, 0/2/1 store order (orig
+    // eax=m_8, edx=m_10, ecx=m_c loads; int[3] form loaded
+    // ecx=m_10 second, obj +2).
+    CVec40c vec;
+    int *vp40c = (int *)&vec;
+    vp40c[0] = s->m_8;
+    vp40c[2] = s->m_10;
+    vp40c[1] = s->m_c;
     // B18R13: int id (orig edi=eax full, movzx eax,di
     // only at return; ushort id forced a movzx on
     // assignment). R12 switch reverted below (325 ->
@@ -2153,24 +2191,24 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     // (orig edi=eax right after the create call;
     // separate declaration/assignment was +2).
     int id = g_004FC438_40c->m_c->Method00467530(
-        s->m_4, (int)vec, s->m_14, s->m_18, s->m_1c, 0x1d4c0);
+        s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c, 0x1d4c0);
     // B18R13: two-if dispatch restored (orig cmp
     // 0x21a/jnz to cmp 0x219, both blocks inline;
     // switch B18R12 collapsed the blocks, 325 -> 312).
     if (s->m_4 == 0x21a) {
-        g_004FC438_40c->m_c->Method00467530(0x23a, (int)vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x23a, (int)&vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
-        g_004FC438_40c->m_c->Method00467530(0x23a, (int)vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x23a, (int)&vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
-        g_004FC438_40c->m_c->Method00467530(0x23a, (int)vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x23a, (int)&vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
     }
     if (s->m_4 == 0x219) {
-        g_004FC438_40c->m_c->Method00467530(0x239, (int)vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x239, (int)&vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
-        g_004FC438_40c->m_c->Method00467530(0x239, (int)vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x239, (int)&vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
-        g_004FC438_40c->m_c->Method00467530(0x239, (int)vec, s->m_14, s->m_18,
+        g_004FC438_40c->m_c->Method00467530(0x239, (int)&vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
     }
     return (unsigned short)id;
@@ -2207,8 +2245,11 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
     // (orig ecx=m_8, edx=m_c, stores vec+4/vec+0
     // interleaved with pushes, then m_10 to vec+8;
     // int[3] form B18R10 was +2).
-    vec.m_4 = s->m_c;
+    // B19R1: natural m_0/m_4/m_8 store order (orig
+    // ecx=m_8, edx=m_c loads, vec+4 store first; m_4-first
+    // source loaded edx=m_8, obj +1).
     vec.m_0 = s->m_8;
+    vec.m_4 = s->m_c;
     vec.m_8 = s->m_10;
     id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c, timeout);
@@ -2403,23 +2444,26 @@ int Func00474420(void *amx, int *volatile params)
         // stores, formatlen load/test, thirteen dword
         // stores, count store last, jz; memset doses
         // 3/6/9 B18R11-R13 all stayed +17).
-        big[0] = 0;
-        big[1] = 0;
-        big[2] = 0;
+        // B19R1: volatile-cast zeroing stores (orig 16
+        // scalar dword stores, formatlen load after the
+        // third; plain scalar stores merged, obj -11).
+        ((volatile int *)big)[0] = 0;
+        ((volatile int *)big)[1] = 0;
+        ((volatile int *)big)[2] = 0;
         int fl = formatlen;
-        big[3] = 0;
-        big[4] = 0;
-        big[5] = 0;
-        big[6] = 0;
-        big[7] = 0;
-        big[8] = 0;
-        big[9] = 0;
-        big[10] = 0;
-        big[11] = 0;
-        big[12] = 0;
-        big[13] = 0;
-        big[14] = 0;
-        big[15] = 0;
+        ((volatile int *)big)[3] = 0;
+        ((volatile int *)big)[4] = 0;
+        ((volatile int *)big)[5] = 0;
+        ((volatile int *)big)[6] = 0;
+        ((volatile int *)big)[7] = 0;
+        ((volatile int *)big)[8] = 0;
+        ((volatile int *)big)[9] = 0;
+        ((volatile int *)big)[10] = 0;
+        ((volatile int *)big)[11] = 0;
+        ((volatile int *)big)[12] = 0;
+        ((volatile int *)big)[13] = 0;
+        ((volatile int *)big)[14] = 0;
+        ((volatile int *)big)[15] = 0;
         count = 0;
         if (fl) {
             addrPtr = big;
@@ -2706,20 +2750,25 @@ int Func004747D0_40d(void *amx, int *params)
     // B18R13: partial memset for the first cells
     // (orig 16 scalar stores, count store last;
     // 16 assignments were -21).
-    memset(big, 0, 3 * sizeof(int));
-    big[3] = 0;
-    big[4] = 0;
-    big[5] = 0;
-    big[6] = 0;
-    big[7] = 0;
-    big[8] = 0;
-    big[9] = 0;
-    big[10] = 0;
-    big[11] = 0;
-    big[12] = 0;
-    big[13] = 0;
-    big[14] = 0;
-    big[15] = 0;
+    // B19R1: volatile-cast zeroing stores (orig 16
+    // scalar dword stores, count store last; memset
+    // dose form was -19).
+    ((volatile int *)big)[0] = 0;
+    ((volatile int *)big)[1] = 0;
+    ((volatile int *)big)[2] = 0;
+    ((volatile int *)big)[3] = 0;
+    ((volatile int *)big)[4] = 0;
+    ((volatile int *)big)[5] = 0;
+    ((volatile int *)big)[6] = 0;
+    ((volatile int *)big)[7] = 0;
+    ((volatile int *)big)[8] = 0;
+    ((volatile int *)big)[9] = 0;
+    ((volatile int *)big)[10] = 0;
+    ((volatile int *)big)[11] = 0;
+    ((volatile int *)big)[12] = 0;
+    ((volatile int *)big)[13] = 0;
+    ((volatile int *)big)[14] = 0;
+    ((volatile int *)big)[15] = 0;
     count40d = 0;
     // R7: addrPtr/p/i setup inside the formatLen test
     // (orig test edi,edi before big zeroing, setup only
@@ -2882,17 +2931,20 @@ int Func00474E80_40d(void *amx, int *params)
     // B18R14: strlen results stored to the dead pool
     // slot ebp-0x20 (orig mov [ebp-0x20],eax, jz on
     // both; len-slot stores were -2).
+    // B19R1: second strlen also stored to the dead pool
+    // slot (orig both strlen results stored ebp-0x20;
+    // plain second strlen was -2).
     if (!str1)
         return 0;
     if ((*(int *)&pool = strlen(str1)) == 0)
         return 0;
-    if (strlen(str1) > 0x20)
+    if ((*(int *)&pool = strlen(str1)) > 0x20)
         return 0;
     if (!str2)
         return 0;
     if ((*(int *)&pool = strlen(str2)) == 0)
         return 0;
-    if (strlen(str2) > 0x20)
+    if ((*(int *)&pool = strlen(str2)) > 0x20)
         return 0;
     if (!obj)
         return 0;
@@ -3001,6 +3053,12 @@ int Func00477ED0_40d(void *amx, int *params)
     char *str1;
     int len;
     int len2;
+    // B19R1: port declared with the scalars and a
+    // register amx alias (orig frame 0x310, amx=EBX,
+    // params=EDI; obj frame 0x30c, params loaded to ECX
+    // at entry, no ebx save).
+    int port;
+    register void *a = amx;
     char *str2;
     // B18R10: cell as a reference to the params slot
     // (orig cell in the dead params slot ebp+0xc,
@@ -3008,7 +3066,7 @@ int Func00477ED0_40d(void *amx, int *params)
     // to ebp+0xc; plain cell local B18R4 got its own
     // slot, p/cast form was +16).
     int &cell = *(int *)&params;
-    Helper40d_00403100(amx, params[1], &cell);
+    Helper40d_00403100(a, params[1], &cell);
     Helper40d_004031D0(cell, &len);
     if (len > 0) {
         str1 = (char *)_alloca(len + 1);
@@ -3020,7 +3078,7 @@ int Func00477ED0_40d(void *amx, int *params)
     } else {
         str1 = 0;
     }
-    Helper40d_00403100(amx, params[2], &cell2);
+    Helper40d_00403100(a, params[2], &cell2);
     Helper40d_004031D0(cell2, &len2);
     if (len2 > 0) {
         str2 = (char *)_alloca(len2 + 1);
@@ -3060,7 +3118,7 @@ int Func00477ED0_40d(void *amx, int *params)
     // then port/host/buf pushed; inline call in the
     // argument list scheduled the pushes the other
     // way at the same size).
-    int port = g_004FC43C_40d->GetIntVariable_40d(g_sz004BE864_40d);
+    port = g_004FC43C_40d->GetIntVariable_40d(g_sz004BE864_40d);
     Helper40d_0049F710(buf, g_sz004BE84C_40d, host, port, str1, str2);
     char *s = g_004FC43C_40d->GetStringVariable_40d(g_sz004BE840_40d);
     // B18R14: nested s/strlen tests (orig test eax,jz
@@ -3178,9 +3236,11 @@ int Func004784B0_40d(void *amx, int *params)
     // after (orig cmp ax,1000 / jc to the movzx load,
     // fallthrough mov [ebp-8],0, jmp past the store;
     // ternary B18R13 was +1).
-    player = 0;
-    if (id2 < 1000)
-        player = pool->m_25d84[id2];
+    // B19R1: inline get through the id2 reference (orig
+    // cmp ax,1000 twice, player=0 arm, movzx eax,ax load;
+    // zero-first form was -1, plain GetInline dropped the
+    // second check when id was provably < 1000).
+    player = pool->GetInline_40d(id2);
     Helper40d_00403100(amx, params[2], &cell);
     Helper40d_004031D0(cell, &len);
     // B18R10: nested str1 fetch (orig len<=0 and
@@ -3306,13 +3366,11 @@ int Func004793F0_40d(void *amx, int *params)
     // B18R12: nested flag tests (orig test str3 jz
     // flag-store, strlen stored to len ebp-0x10, test
     // eax jnz skip; short-circuit form B18R11 was -1).
-    if (!str3) {
-        *(unsigned char *)&flag = 1;
-    } else if ((len = strlen(str3)) == 0) {
-        // B18R14: byte flag store restored (dword store
-        // B18R13 regressed 382 -> 390/383).
-        *(unsigned char *)&flag = 1;
-    }
+    // B19R1: single ternary byte store (orig test str3
+    // jz flag-store, strlen to len slot, jnz skip;
+    // nested two-store form was -1).
+    *(unsigned char *)&flag =
+        (!str3 || (len = strlen(str3)) == 0) ? 1 : 0;
     return g_004FC438_40d->m_38->Method004816D0_40d(p1, p2, str1, str2, 0,
                                                     flag, amx, str3);
 }

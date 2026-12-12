@@ -672,51 +672,23 @@ void CUnk00465EA0::Wrap(int id)
             // in orig order may let the scheduler emit
             // the m_pp load/test first while e still
             // claims ECX as the flag base.
-            CElem00465EA0 *e = m_pp2[i];
+            // B19: nested positive guards, p loaded and
+            // tested before e is loaded (R13 e-first
+            // loads + p-first tests same size 93, byte
+            // mismatch at +0x1e: obj p in EDX with the e
+            // load emitted before the p test; orig ecx=
+            // m_pp[i] / test / jz / ecx=m_pp2[i] / test /
+            // cmp si,0x3e8 / eax=movzx si / dl=[eax+ecx+
+            // 0x155] / push esi / call, no mov).  Nesting
+            // the e load inside the p test sequences the
+            // loads/tests in orig order and should leave
+            // e in ECX as flag base + this.
             void *p = m_pp[i];
-            if (!p) {
-                continue;
-            }
-            if (!e) {
-                continue;
-            }
-            {
-
-                // Orig keeps the element in ECX (flag byte
-                // via eax=movzx id, dl) so the thiscall
-                // needs no mov; a typed CElem* landed in
-                // EAX.  void* + cast at the uses (the
-                // inverse of Func00463F80's shape).
-                // R4: int e (the shape that landed the
-                // element in ECX in Func00463F80; void*
-                // and CElem* both landed in EAX here, but
-                // orig keeps it in ECX for the thiscall).
-                // R5: typed e + inline flag check (orig e in
-                // ECX, eax=movzx id, dl=flag; R4 int e landed
-                // in EAX with an extra mov ecx,eax).
-                // B18: uid materialized before the e load
-                // so movzx eax,si claims EAX first and e
-                // loads into ECX (orig dl=[eax+ecx+0x155],
-                // call with no mov; GetFlag form landed e
-                // in EAX + mov ecx,eax, obj 95 vs orig 93).
-                // Bound still cmp si,0x3e8 on id itself.
-                // R2: e held as char* (orig e in ECX as
-                // flag base, cmp si,0x3e8, eax=movzx si,
-                // dl=[eax+ecx+0x155], call with no mov;
-                // B18 uid-before-e stole EAX from the
-                // i index and typed e landed in EAX).
-                // Cast to CElem* only at the call.
-                // R4: int e for the second load only,
-                // first load unnamed (int element landed
-                // in ECX in Func00463F80; reused void* e
-                // was obj 95 vs orig 93, e in ECX as flag
-                // base, eax=movzx id, call with no mov).
-                // R5: typed e, flag via char* arithmetic
-                // (orig e in ECX as flag base, eax=movzx
-                // id, dl=[eax+ecx+0x155], call no mov;
-                // int e landed EAX + mov ecx,eax 95/93,
-                // typed e + m_flag[] also EAX earlier).
-                CallIf00465EA0(id, e);
+            if (p) {
+                CElem00465EA0 *e = m_pp2[i];
+                if (e) {
+                    CallIf00465EA0(id, e);
+                }
             }
     }
 }
@@ -1015,10 +987,19 @@ struct CPool00463F80 {
 // bool return's normalization test may reschedule
 // the flag load/test pair and the mov ecx,eax
 // into their orig slots under the ushort boundary.
+// B19: volatile e parameter, variadic tail dropped
+// (R14 bool+ushort variadic dummy same size 97, byte
+// mismatch at +0x2b: obj e in ECX, push 0 tail arg at
+// +0x3c where orig has movzx ecx,bx; orig e in EAX,
+// ecx=movzx bx, dl=[ecx+eax+0x14dd], mov ecx,eax).
+// The volatile-param lever pins the static register-arg
+// convention (arg1=e EAX, arg2=id ECX); dropping the
+// tail removes the push 0 that displaced the movzx.
 static __forceinline bool Flag00463F80(
-    CElem00463F80 *e, unsigned short id, ...)
+    volatile CElem00463F80 *e, unsigned short id)
 {
-    return *(unsigned char *)((char *)e + id + 0x14dd);
+    return *(unsigned char *)((char *)(CElem00463F80 *)e +
+                              id + 0x14dd);
 }
 
 void __stdcall Func00463F80(int id)
@@ -1085,7 +1066,7 @@ void __stdcall Func00463F80(int id)
                 // 0x14dd], push ebx, mov ecx,eax; e2 copy
                 // folded, obj 95/97).
                 if (e && (unsigned short)id < 1024 &&
-                    Flag00463F80(e, id, 0)) {
+                    Flag00463F80(e, id)) {
                     // R11: call through an explicit self
                     // copy (orig e in EAX, ecx=movzx id,
                     // dl=[ecx+eax+0x14dd], push ebx, mov
@@ -1672,6 +1653,18 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
         // variadic dummy + idx local obj 125 vs orig
         // 133).  With eax/ecx/dx all live, the index
         // copy and pe must claim callee-saved homes.
+        // B19: element pointer computed before the pe
+        // check and live across it (R14 register pe
+        // direct obj 130 vs orig 133; orig eax=movzx si
+        // retained, push ebx / movzx ebx,dx / push ebp /
+        // ebp=[edi+ebx*4+0x24de4] / test / pop ebp /
+        // pop ebx, lea edi,[eax+0x7d] after).  With e
+        // (this+a1*0x21) live across the check, eax/ecx/
+        // dx/esi/edi are all occupied, so the a2 index
+        // copy and pe should claim the ebx/ebp push/pop
+        // homes (+3 bytes).
+        CElem004640F0 *e =
+            (CElem004640F0 *)((char *)this + a1 * 0x21);
         register void *pe = 0;
         if (a2 < 1000) {
             // B18R12: register index copy and register
@@ -1712,8 +1705,6 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
             pe = ((CPool004640F0 *)pool)->m_pp[a2];
         }
         if (pe) {
-        CElem004640F0 *e =
-            (CElem004640F0 *)((char *)this + a1 * 0x21);
         e->Set(a2, a3, a4, a5);
         Helper00463FF0(a1);
         // R5: pe live to the return test (orig push ebx /
@@ -2288,9 +2279,20 @@ int Func00471C40(void *amx, int *params)
     // Helper00403100, ecx=[ebx+8], edi=n, esi=str,
     // mov esi,0x4fc400 at the shared fail label,
     // jmp over it on success, push esi/eax/ecx).
+    // B19: p copy of params under the retained R12/R14
+    // register str + goto shape (R14 direct params same
+    // size 130, byte mismatch at +0x5: obj loads params
+    // into ECX first; orig push ecx len slot / edx=amx /
+    // push ebx / ebx=params / ecx=[ebx+8] / push esi /
+    // push edi / lea eax,[ebp+0xc], tail eax=[ebx+4]
+    // despite &params overwritten; R13 p copy + nested
+    // else was 132, p copy + goto never tried).  The
+    // copy is the ebx home orig reads params[2]/[1]
+    // from and should fix the entry push scheduling.
+    int *p = params;
     register char *str;
     int len;
-    Helper00403100(amx, params[2], (int *)&params);
+    Helper00403100(amx, p[2], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
         int n = len + 1;
@@ -2302,7 +2304,7 @@ int Func00471C40(void *amx, int *params)
     }
     str = g_buf00471C40;
 done:
-    Helper00495CC0(g_pNetGame, params[1], str);
+    Helper00495CC0(g_pNetGame, p[1], str);
     return 1;
 }
 
@@ -2348,6 +2350,15 @@ int Func004774C0(void *amx, int *params)
     // len-first same size 135, byte mismatch).  The
     // hint may claim the EBX home and its push
     // scheduling at entry.
+    // B19: amx copy declared before the register p copy
+    // (R14 register p + str-first same size 135, byte
+    // mismatch at +0x5: obj loads params into ECX first;
+    // orig push ecx len slot / edx=amx / push ebx / ebx=
+    // params / ecx=[ebx+4] / push esi / push edi / lea
+    // eax,[ebp+0xc], tail edx=[ebp+8] reload).  Naming
+    // the amx copy first should seat edx=amx ahead of
+    // the ebx=params load in orig order.
+    void *a = amx;
     register int *p = params;
     // R7: register str (orig ebx=params, edi=n,
     // esi=str, [ebx+0xc] pushed before the console
@@ -2393,7 +2404,7 @@ int Func004774C0(void *amx, int *params)
     // push scheduling at entry.
     register char *str = 0;
     int len;
-    Helper00403100(amx, p[1], (int *)&params);
+    Helper00403100(a, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
         int n = len + 1;
@@ -2403,7 +2414,7 @@ int Func004774C0(void *amx, int *params)
         }
     }
     return Helper0046FCB0(
-        amx, p[2],
+        a, p[2],
         ((CConsole004774C0 *)g_pConsole)->Helper(str),
         p[3]);
 }

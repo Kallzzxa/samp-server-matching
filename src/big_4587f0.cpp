@@ -551,6 +551,22 @@ bool CRakPeer::RunUpdateCycle()
     int i;
     unsigned int currentTimeMS;
     int result;
+    // B19R1 (one hypothesis; B18R15 socket-local
+    // revert above kept, expected back to ~4789 vs
+    // orig 4780, +9): data/bits hoisted to the top
+    // scalars.  They were declared at the dispatch
+    // loop (char *data; int bits; before the BE10
+    // while), giving them late slot claims; orig
+    // keeps data in a fixed frame slot ([esp+0x1c]
+    // at dispatch, reloaded at every packet fill)
+    // with bits in esi across the fills, consistent
+    // with function-scope locals in the upstream
+    // RakPeer::RunUpdateCycle declaration block.
+    // Slot-order lever targeting the +9; risk frame
+    // reshuffle.  EH funclets unchanged; no
+    // units.csv change.
+    char *data;
+    int bits;
     // Round 14 fresh -9 lever (B18R14; R13 manual
     // queue expansion inert, obj 4789 vs orig 4780,
     // kept; channel 0 fidelity kept): whole-function
@@ -874,8 +890,6 @@ bool CRakPeer::RunUpdateCycle()
         }
 
         // Dispatch every packet the reliability layer has ready.
-        char *data;
-        int bits;
         while ((bits = rel->Method0045BE10(&data)) > 0) {
             int bytes;
             if (m_7dc) {

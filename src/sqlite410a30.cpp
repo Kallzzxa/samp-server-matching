@@ -82,7 +82,17 @@ static int Helper00410990_37C(const char *z, int len)
 // the static convention should seat arg1 in eax
 // (orig mov ebx,eax, c in esi, tokenType stack-seated
 // in ebp).  Mangling unchanged.
-static int Func00410A30_37C(const char *z,
+// B19R1: volatile z parameter (plain z R14, register
+// hints, dummy params, zz alias, helper-before, parser
+// anchor all inert 1726/1710, z seated edx). Orig push
+// ebx / push ebp / mov ebp,[esp+0xc] / mov ebx,eax: z
+// in eax, tokenType stack-seated. The volatile-param
+// lever pins the static register-arg convention; the
+// R9 volatile-z try was in the combined TU with a zz
+// copy, never in this split TU. COORDINATOR units.csv:
+// ?Func00410A30_37C@@YAHPBDPAH@Z ->
+// ?Func00410A30_37C@@YAHQBDPAH@Z
+static int Func00410A30_37C(const char *volatile z,
                             int *token)
 {
     // B18R12: no zz alias -- z used directly

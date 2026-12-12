@@ -603,12 +603,11 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // B18R13: bb as a plain byte local (orig mov bl,[b]
     // then movzx edi,bl, byte store from bl; int bb
     // widened at the load, -5 bytes).
-    unsigned char bb = b;
-    // Batch 18 R9: aa plain, register only on bb (orig
-    // mov bl,[b]; movzx ebp,[a]; movzx edi,bl; register
-    // on both pinned aa ahead of the EH state store
-    // scheduling, +2 bytes).
+    // B19R1: aa declared before bb (orig bl=b,
+    // movzx ebp=a, movzx edi=bl; bb-first declaration
+    // scheduled the widening late, +2 bytes).
     register unsigned short aa = a;
+    unsigned char bb = b;
     g421_004FC438->m_4->Method0046B480(m_2d53, aa, bb);
     if (g421_004FC438->m_0)
         g421_004FC438->m_0->Method0046E120(m_2d53, aa, bb);
@@ -1133,7 +1132,10 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
     // [ebx+disp] for every other field, ax=[ebp] and
     // push ebp only; drv everywhere used small
     // displacements, 550 vs 593).
-    CDriver422 *drv = &m_driver;
+    // B19R1: register drv (orig ebp=&m_driver held
+    // across the whole body; plain drv pushed ebp
+    // ahead of mov ebx,ecx, +1 byte).
+    register CDriver422 *drv = &m_driver;
     m_3022 = 0;
     *drv = *src;
     m_14d = a2;
@@ -1384,7 +1386,10 @@ void CUnk00487550::Wrap422(CPass422 *src)
     // Batch 16: pool pointer is loaded before the m_3022 store
     // and kept in ecx across the struct copy for the m_3f54
     // access (no global reload).
-    CPool422 *pool = g422_004FC438->m_c;
+    // B19R1: register pool (orig ecx=pool kept
+    // across the copy for the m_3f54 access; plain
+    // pool coalesced a load, -3 bytes).
+    register CPool422 *pool = g422_004FC438->m_c;
     m_3022 = src->m_0;
     // Batch 18 R4: existence/obj loads as assignments in
     // the conditions (orig mov eax,[ecx+edx*4+0x2014];
@@ -1705,7 +1710,11 @@ void CUnk00487A50::Wrap422(float a)
             // ctor/writes, ebx=zero reused for remainder;
             // register t plus register zero over-pinned
             // the pair, +2 bytes).
-            int t = (int)(bits = *(int *)&m_30a8, m_30a8);
+            // B19R1: register t with plain zero/rem
+            // (orig edi=t across bs ctor/writes, ebx=
+            // zero reused for remainder; plain t
+            // spilled around the ctor, +2 bytes).
+            register int t = (int)(bits = *(int *)&m_30a8, m_30a8);
             *(int *)&g422_004FC414 = bits;
             // Batch 18 R9: y declared before bs (orig bs
             // slot below y slot with the EH state store
@@ -2606,14 +2615,14 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     // B18R14: bb2 back to a plain int (R13 unsigned
     // char bb2 was same-size 381, no gain; orig dl=a4
     // loaded before the lea ecx,[bs]).
-    int bb2 = a4;
-    // Batch 18 R10: register bb3 as well (orig dl=a4
-    // and al=a5 loaded before the lea ecx,[bs], both
-    // byte stores after it; register bb2 only still
-    // scheduled one load late, -1 byte).
-    register unsigned char bb3 = a5;
+    // B19R1: stores/loads interleaved in orig order
+    // (eax=a3, dl=a4, ecx=a2/m_aa store, al=a5/m_ae
+    // store; int bb2 up front widened into ebx with
+    // push ebx/movzx, same size wrong bytes).
     m_aa = a3;
+    unsigned char bb2 = a4;
     m_ae = a2;
+    register unsigned char bb3 = a5;
     // Batch 18 R6: bs declared between the dword and
     // byte member stores (orig lea ecx,[bs] before
     // the m_b2/m_b3 stores, ctor call after them;
@@ -2629,7 +2638,7 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
         union { unsigned short w; int wi; };
     } fr;
     CBit423 bs;
-    m_b2 = (unsigned char)bb2;
+    m_b2 = bb2;
     m_b3 = bb3;
     // Batch 18 R4: fr declared before bs (orig v slot
     // below w below bs; bs-first sat the write slots
@@ -3005,16 +3014,12 @@ void CUnk0048A4C0::Method0048A4C0(int id, int a, int b)
         // global member (orig ecx=m_0 tested in a
         // register, reloaded for the first call;
         // the plain copy merged the reload, -2 bytes).
-        CWrap424 *&first = g_004FC438_424->m_0;
-        // Batch 18 R7: volatile second (orig eax=m_4
-        // stored to its slot, tested in eax, reloaded
-        // for the second call; plain second stayed
-        // in a register, -14 bytes).
-        // B18R13: volatile second restored (R12 plain
-        // second regressed 377 -> 373; orig eax=m_4
-        // stored to its slot, tested in eax, reloaded
-        // for the second call).
+        // B19R1: second declared before first below
+        // (orig ecx=m_0 tested, eax=m_4 spilled and
+        // reloaded for call 2; first-first merged the
+        // reload, -2 bytes).
         CWrap424 *volatile second = g_004FC438_424->m_4;
+        CWrap424 *&first = g_004FC438_424->m_0;
         if (!first || !second)
             return;
         if (!first->Wrap((unsigned short)idv, m_64, aa, bb))
@@ -3129,7 +3134,11 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
     // from entry, ebp=a4 kept across the helper call
     // for the m_20 store, esi=p, ebx=alloc; plain dict
     // local plus parameter a4 reloads, 381 vs 374).
-    register unsigned int dict = dictSize;
+    // B19R1: plain dict, register a4v only (orig
+    // push edi=dictSize first, ebp=a4, esi=p,
+    // ebx=alloc; register dict took ebp ahead of
+    // a4v, +7 bytes).
+    unsigned int dict = dictSize;
     register unsigned int a4v = a4;
     // Batch 18 R6: alloc copy used only for the
     // register-arg helper (orig ebx=alloc loaded
@@ -3338,11 +3347,12 @@ __declspec(noinline) unsigned int *Func0048AEB0(
     unsigned int *volatile son, volatile unsigned int cyclicBufferPos,
     volatile unsigned int cyclicBufferSize,
     volatile unsigned int cutValue,
-    // Batch 18 R9: distances pointer plain (orig
-    // distances stored back to its slot once at the
-    // exit paths; volatile pointer reloaded/stored
-    // at every *distances++ pair, +2 bytes).
-    unsigned int *distances,
+    // B19R1: volatile distances pointer with
+    // volatile son (orig distances stored back to
+    // its slot at the exit paths and reloaded per
+    // pair; plain distances stayed in a register
+    // on top of the son/len-order doses, -12).
+    unsigned int *volatile distances,
     volatile unsigned int matchMinLen)
 {
     // Batch 17 R7: distances parameter used directly as
@@ -3517,7 +3527,10 @@ __declspec(noinline) void Func0048B030(
     // reloaded at the loop tail under register
     // pressure; the alias kept a second copy live,
     // +5 bytes).
-    const unsigned char *&curRef = cur;
+    // B19R1: cur parameter direct, no cur alias
+    // (orig frame sub 0xc, cur reloaded from its
+    // parameter slot; the alias took a frame slot,
+    // sub 0x10, +1 byte).
     // Batch 18 R10: cyclicBufferSize reference alias
     // (orig mov edi,[cyclicBufferSize] at the loop
     // head for the delta test and sbb/and mask;
@@ -3548,12 +3561,12 @@ __declspec(noinline) void Func0048B030(
         cyclicPos = cyclicBufferPos - delta +
                     (cyclicBufferPos < delta ? sizeRef : 0);
         pair = son + (cyclicPos << 1);
-        pb = curRef - delta;
+        pb = cur - delta;
         len = len0 < len1 ? len0 : len1;
-        if (curRef[len] == pb[len]) {
+        if (cur[len] == pb[len]) {
             // Batch 17 R3: pb[len] index form (orig unrolls two
             // iterations, then pointer loop with neg-delta).
-            while (++len != lenLimit && curRef[len] == pb[len])
+            while (++len != lenLimit && cur[len] == pb[len])
                 ;
             if (len == lenLimit) {
                 *ptr0 = pair[0];
@@ -3561,7 +3574,7 @@ __declspec(noinline) void Func0048B030(
                 return;
             }
         }
-        if (pb[len] < curRef[len]) {
+        if (pb[len] < cur[len]) {
             *ptr1 = matchPos;
             ptr1 = pair + 1;
             matchPos = pair[1];
@@ -3623,11 +3636,10 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
         unsigned int mask = p->m_2c;
         hashValue = p->m_60[cur[0]] ^ cur[1];
         hash2Value = hashValue & 0x3ff;
-        // B18R14: hash2Value volatile spill store with
-        // register dist (orig hash2 through its slot,
-        // reloaded for the delta load and hash store;
-        // plain hash2 stayed in a register, -2 bytes).
-        *(volatile unsigned int *)&hash2Value = hash2Value;
+        // B19R1: no hash2Value spill with register
+        // dist (orig edi=hash2 held through the delta
+        // load and hash store, no slot traffic; the
+        // spill on top of register dist was -2).
         // Batch 18 R9: hash2Value volatile spill store
         // (orig hash2 through its slot, reloaded for
         // the delta load and hash store; plain hash2
@@ -3822,16 +3834,20 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         // delta loads/stores; direct indexing for
         // both reloaded p->m_24 per store, +8 bytes,
         // hash local for both kept a second copy).
-        delta2 = pos - p->m_24[hash2Value];
-        delta3 = pos - p->m_24[0x400 + hash3Value];
-        matchPos = p->m_24[0x10400 + hashValue];
+        // B19R1: hash local for the loads only,
+        // stores direct (orig eax=p->m_24 across
+        // the delta loads/stores; stores-only
+        // local reloaded p->m_24 per load, +6).
         unsigned int *hash = p->m_24;
+        delta2 = pos - hash[hash2Value];
+        delta3 = pos - hash[0x400 + hash3Value];
+        matchPos = hash[0x10400 + hashValue];
         // Batch 18 R11: no matchPos volatile spill
         // store (orig matchPos through its slot once;
         // the spill on top of plain matchPos was +7).
-        hash[hash2Value] = pos;
-        hash[0x400 + hash3Value] = pos;
-        hash[0x10400 + hashValue] = pos;
+        p->m_24[hash2Value] = pos;
+        p->m_24[0x400 + hash3Value] = pos;
+        p->m_24[0x10400 + hashValue] = pos;
     }
     // Batch 18 R4: len zeroed before count (orig xor
     // eax,eax for len, xor edi,edi for count, in that
@@ -3964,11 +3980,9 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     // overshot the slot traffic, +8 bytes).
     hashValue ^= p->m_60[cur[3]] << 5;
     hashValue &= p->m_2c;
-    // B18R14: hashValue volatile spill store after
-    // the mask (orig hashValue through its slot,
-    // reloaded for the matchPos load and hash store;
-    // plain hashValue stayed in a register, -6 bytes).
-    *(volatile unsigned int *)&hashValue = hashValue;
+    // B19R1: no hashValue spill on top of the
+    // hash2/hash3 spills (three spills overshot
+    // the slot traffic, +6 bytes).
     // Batch 17 R5: matchPos loaded before the deltas
     // (statement reorder only -- decl-order/no-pos ICEs;
     // orig ecx=cur, edi=crc, ebp=hash2 spilled, ebx=hash3,

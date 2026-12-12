@@ -487,6 +487,15 @@ struct CBig8Ctor24 {
     }
 };
 
+// B19: zeroing default ctor (see Func004544E0).
+struct CBig8Zero24 {
+    unsigned int w[8];
+    CBig8Zero24()
+    {
+        memset(w, 0, sizeof(w));
+    }
+};
+
 // 0x00452b50 (out[16] = a[16] * b[16])
 void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 {
@@ -542,8 +551,24 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
     // ClearRange24 inline-helper form folded the end,
     // obj 130 vs orig 139).  The assume should pin the
     // end materialization in EDI without a store.
+    // B19: index loops for both copy and zero (orig rep
+    // movsd / xor ecx,ecx / xor eax,eax / lea edi,&tmp[16]
+    // dead end / mov edi,out / mov ecx,0x10 / rep stosd /
+    // lea ecx,[ecx] pad; memcpy+memset forms obj 130 vs
+    // orig 139, pointer-loop zero unrolled to 155, end/
+    // zero locals folded).  Index-loop idiom recognition
+    // should still emit rep movsd/rep stosd while the
+    // loop bound materializes &tmp[16] in EDI and the
+    // counter reset is the xor ecx,ecx.
     unsigned int tmp[16];
-    memcpy(tmp, a, sizeof(tmp));
+    unsigned int i;
+    for (i = 0; i < 16; i++) {
+        tmp[i] = a[i];
+    }
+    for (i = 0; i < 16; i++) {
+        out[i] = 0;
+    }
+    if (0) {
     // B18R12: revert R11 pointer-loop zeroing (obj 155
     // vs orig 139, +25: the 16-word loop unrolled
     // instead of idiom-recognizing) to the memset form,
@@ -579,6 +604,7 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
         register unsigned int zero = 0;
         memset(out, zero,
                (end - tmp) * sizeof(unsigned int));
+    }
     }
     BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
 }
@@ -621,7 +647,15 @@ void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
     // ecx,ecx / unrolled out stores / lea edi,&tmp[8]
     // sunk / lea ecx,[ecx] pad; ClearRange24 form
     // folded the end, obj 146 vs orig 155).
+    // B19: zero declared before the copy (orig xor eax,
+    // eax before mov ecx,8/lea edi/rep movsd, stores
+    // through EAX, lea edi,&tmp[8] sunk; zero declared
+    // after memcpy same size 155, byte mismatch at
+    // +0xb where obj has mov ecx,8 instead of xor eax).
+    // Materializing zero first should claim EAX across
+    // the rep movsd, which does not touch EAX.
     unsigned int tmp[8];
+    unsigned int zero = 0;
     memcpy(tmp, a, sizeof(tmp));
     // R11: zero out through a pointer loop bounded by
     // an explicit tmp-end local with a != test (orig
@@ -662,7 +696,6 @@ void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
         // and may reschedule the end lea and the zero
         // xor into their orig slots.
         unsigned int *end = tmp + 8;
-        unsigned int zero = 0;
         for (unsigned int *p = tmp; p < end; p++) {
             out[p - tmp] = zero;
         }
@@ -749,7 +782,19 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // pushes; explicit stores / memcpy y / memset y-high
     // forms were obj 142-144 vs orig 147).  Two init
     // lists give the scheduler both store groups at once.
-    unsigned int x[8] = {0, 0, 0, 0, 1, 0, 0, 0};
+    // B19: x and y as zeroing-ctor objects, x.w[4]=1
+    // after construction, y low half overwritten by the
+    // struct copy of a (orig xor eax,eax / mov edx,eax,
+    // x zero stores scattered through EAX/EDX, mov ecx,1
+    // early for x[4], a loads interleaved, xor ecx,ecx
+    // stores at y[4]/y[5]/y[6] with the y[7] zero store
+    // sunk between the argument pushes; brace-init x +
+    // volatile x[0] pair + 12-byte y memset obj 143 vs
+    // orig 147).  Inline ctor memsets give both scattered
+    // store groups; DSE drops y's low zero stores and
+    // leaves the high four, y[7] included.
+    CBig8Zero24 x;
+    x.w[4] = 1;
     // B18R12: single volatile duplicate x[0]=0 split
     // between the x and y initializers (orig x stores
     // scattered through EAX/EDX with mov ecx,1 early,
@@ -786,12 +831,9 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // store can merge with the brace-init x[0] store
     // or with each other, and the second can sink
     // between the pushes.
-    *(volatile unsigned int *)x = 0;
-    unsigned int y[8];
-    *(CBig4_24 *)y = *(CBig4_24 *)a;
-    memset(&y[4], 0, 12);
-    *(volatile unsigned int *)x = 0;
-    Helper004528C0(x, y, r);
+    CBig8Zero24 y;
+    *(CBig4_24 *)y.w = *(CBig4_24 *)a;
+    Helper004528C0(x.w, y.w, r);
     *(CBig4_24 *)out = *(CBig4_24 *)r;
 }
 
@@ -982,7 +1024,17 @@ void CUnk0045B500::Wrap()
     // elementwise / src-pointer pair copy, old-pointer
     // tail block -- buf landed EBP, newcap spilled, or
     // buf strength-reduced to an EDI cursor each time.
-    if (m_c) {
+    // B19: early-return guard instead of if(m_c) block
+    // (orig push esi / mov esi,ecx / push edi / edi=m_c /
+    // test / jz epilogue, ebx/ebp pushed only inside;
+    // optimize("s") + register newcap in if-block obj
+    // 175 vs orig 173, prolog starts push ebp).  The
+    // guard form may restore the conditional ebx/ebp
+    // pushes and shed the 2 extra bytes.
+    if (!m_c) {
+        return;
+    }
+    {
         // R10: all three locals register + __forceinline
         // Size clones (orig esi=this, edi=cap then i,
         // ebp=newcap, ebx=buf, no spills; plain locals
@@ -1110,7 +1162,16 @@ void CUnk0045B670::Wrap(void *&val)
         // mismatch).  The local may claim the EAX/ECX
         // load pair and sink the cleanup.
         {
+            // B19: compiler barrier between the value
+            // load and the m_8 store (orig mov eax,
+            // [esp+0xc] / mov ecx,[eax] / mov edx,
+            // [esi+8] / mov [edx],ecx; value-local form
+            // same size 189, byte mismatch at +0x69
+            // where obj loads edx=m_8 before the val
+            // address).  The barrier pins the val load
+            // ahead of the m_8 reload at zero byte cost.
             void *value = val;
+            _ReadWriteBarrier();
             m_8->m_0 = value;
         }
         m_0 = 2;
@@ -1411,8 +1472,22 @@ int Func004708E0(void *amx, int *params)
     // eax,ax / imul eax,0x19 / lea edi,[eax+edx+
     // 0x26d24]; GetName method form obj 162 vs 166).
     // R8: by-value ushort GetName (see pool struct).
-    name = g_004FC438->GetName(
-        *(unsigned short *)&params[1]);
+    // B19: manual goto layout for the name bound check
+    // (orig cmp ax,0x3e8 / jc to lea edi,[eax+edx+
+    // 0x26d24], xor edi,edi on bound fail, jmp over the
+    // lea; member GetName if/else-local form obj 163 vs
+    // orig 166, xor+jmp folded to a select).  Explicit
+    // goto arms mirror the orig branch layout and may
+    // resist the select fold.
+    if (*(unsigned short *)&params[1] < 1000) {
+        goto have_name;
+    }
+    name = 0;
+    goto name_done;
+have_name:
+    name = g_004FC438->m_8->m_26d24[
+        *(unsigned short *)&params[1]];
+name_done:;
     // R10: Import result in a named ip local before the
     // Method004940E0 call (orig mov eax,[esp+8] id /
     // push g_sz / push eax / call Import / mov ecx,g /

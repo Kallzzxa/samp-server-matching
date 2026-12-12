@@ -126,11 +126,18 @@ int Func00401A00(void *amx, int v, char *out)
     // dec + test ebx,ebx -- scope birth after dec may
     // anchor the materialization in the dec->js gap).
     int lo = 0; /* B18R15: plain lo born after hi-- */
-    if (lo <= hi) do {
-        // B18R2: hi+lo addend order flipped vs B18 (orig
-        // lea eax,[edi+ebx], lo=EDI/hi=EBX; addend order
-        // drives base/index choice in the lea encoding).
-        int mid = (hi + lo) / 2;
+    // B19R1: explicit goto loop instead of if+do-while
+    // (orig dec ebx / mov edi,0 / js: lo=0 materialized
+    // flag-preserving in the dec->js gap, obj 120 vs
+    // orig 121 with every structured form hoisting xor
+    // edi,edi + test ebx,ebx; a goto entry guard makes
+    // the lo materialization a block-boundary value).
+    if (hi < 0)
+        goto done;
+    {
+        int mid;
+    loop:
+        mid = (hi + lo) / 2;
         Helper00401970(amx, mid, out, &count);
         if (count > v)
             hi = mid - 1;
@@ -138,7 +145,10 @@ int Func00401A00(void *amx, int v, char *out)
             return 0;
         else
             lo = mid + 1;
-    } while (lo <= hi);
+        if (lo <= hi)
+            goto loop;
+    }
+done:
     *out = 0;
     return 0x13;
 }
@@ -231,7 +241,12 @@ int Func00403550(register int *cells, register int *len)
         // if+do-while before R5 scheduled the bottom
         // adds/dec differently, same size).
         while (i > 0) {
-            Helper00403420(buf, &end, 10, *cells);
+            // B19R1: named pend temp for &end (orig lea
+            // eax,[&end] / push eax / lea ecx,[buf] /
+            // push ecx; obj lea ecx,[&end] / lea edx,
+            // [buf], the lea temps shifted one register).
+            char **pend = &end;
+            Helper00403420(buf, pend, 10, *cells);
             total += end - buf;
             cells++;
             i--;
@@ -578,9 +593,15 @@ int Func0040E030(CUnk0040E030 *volatile p,
     // edi,edi only after the call) + register i declared
     // uninitialized, for-init after the lock (R8 i=0 before
     // the call xor'd edi ahead of it, same size).
-    void *mutex = a->m_0->m_44;
+    // B19R1: register mutex declared first, assigned
+    // after pp decl-init (orig mutex=EDX mov edx,
+    // [ecx+0x44], pp=EBP, i=EDI; obj mutex=EAX, pp=EDI
+    // at +0x7 -- claimant order mutex/pp/i with the
+    // mutex load sequenced after the pp seat).
+    register void *mutex;
     register CUnk0040E030 *pp = p;
     register int i;
+    mutex = a->m_0->m_44;
     Helper00407E50(mutex);
     // B18R6: bound > i comparison form (orig entry cmp
     // word [ebp+0x3a],di / jle with bound as cmp left
@@ -654,14 +675,19 @@ int Func0040E530(register CUnk0040E530 *p, register int v)
     // pushes; R12 register rc at top and R7 plain rc
     // inside the odd block both seated the ebp push/store
     // differently, same size).
-    register int r = 0;
+    // B19R1: r uninitialized, literal 0 on the null arm
+    // (orig xor eax,eax / test esi,esi / jz exit: the
+    // return-0 materialization precedes the test; obj
+    // test esi / jnz body with xor sunk to the exit arm
+    // at +0x5, r=0 decl-init anchored it there).
+    register int r;
     // B18R10: early-return structure (orig xor eax,eax /
     // test esi / jz ret0, even arm mov eax,edi separate
     // epilogue, odd arm direct sum epilogue; nested-if
     // merge scheduled the epilogues differently, same
     // size).
     if (!p)
-        return r;
+        return 0;
     {
         // B18: params used directly, no pp/vv locals (orig
         // mov ecx,ebx / mov edx,esi fastcall setup; locals
@@ -1235,6 +1261,13 @@ char *CUnk0044EF80::Wrap(char flag)
         // scan into the strlen, dropping the second loop).
         // Separate strcat statement + register len from a
         // fresh strlen(g_buf) (R8 form, same size) restored.
+        // B19R1: dst seated at g_buf BEFORE the strcat
+        // (orig mov ax,[":" word] / mov [edi],ax / mov
+        // eax,g_buf; obj mov cx,[word] / mov eax,g_buf /
+        // mov [edi],cx at +0x39, the dst seat hoisted
+        // into the word load/store gap when dst was
+        // declared after the strcat).
+        register char *dst = g_buf0044EF80;
         strcat(g_buf0044EF80, ":");
         // B18R11: dst pointer local instead of a len
         // integer (orig strlen loop sub eax,edx / movzx
@@ -1254,7 +1287,6 @@ char *CUnk0044EF80::Wrap(char flag)
         // sub eax,edx / lea ecx,[eax+g_buf]; decl-init dst
         // forms scheduled the lea/pop differently, same
         // size).
-        register char *dst = g_buf0044EF80;
         // B18R14: strlen through dst, not g_buf (orig
         // mov eax,g_buf / lea edx,[eax+1] / pop edi /
         // scan / sub eax,edx / lea ecx,[eax+g_buf];
@@ -1875,14 +1907,21 @@ void CUnk0045C490::Wrap(void *data, int a, int b, int c, unsigned char flag)
     // [flag] / test / push ebx / mov ebx,ecx / jz: the flag
     // test is scheduled ahead of the this push; nested ifs
     // pushed ebx first, same size).
-    if (flag && (!(m_b8 | m_bc) || m_40.Method0045B3B0())) {
+    // B19R1: volatile flag-slot reads at both tests
+    // (orig mov al,[flag] / test / jz second-test, then
+    // reloads flag at +0x39; obj jz displacement +0xa
+    // jumps straight to the else arm -- the two plain
+    // flag tests were merged -- and the second load
+    // disp shifted to [esp+0x18]).
+    if (*(volatile unsigned char *)&flag &&
+        (!(m_b8 | m_bc) || m_40.Method0045B3B0())) {
         m_b8 = a;
         m_bc = b;
     }
     // B18R7: second test is flag again, not c (orig mov
     // al,[esp+0x14] at both 0x45c490 and 0x45c4c9; c slot
     // entry+0x10 is never read).
-    if (flag) {
+    if (*(volatile unsigned char *)&flag) {
         // B18: q decl-init from alloc, p decl-init from q
         // (orig mov edi,eax / mov [esp+0x20],eax; obj stored
         // the &p slot before mov edi at +0x52).
@@ -2084,7 +2123,14 @@ void CUnk0045DEF0::Wrap(CArg0045DEF0 *volatile arg)
             // the alloc call, test edi / mov ecx,edi for
             // 0x45b660, mov eax,edi merge; plain tmp seated
             // the merge differently, same size).
-            register CNode0045DEF0 *tmp =
+            // B19R1: plain tmp + register fresh combo
+            // (orig push ebx / mov ebx,arg / push esi /
+            // mov esi,ecx, a=EBX, tmp=EDI; obj push esi /
+            // push edi / mov edi,arg at +0x0, a rotated
+            // to EDI -- R13 register tmp and R14 register
+            // fresh together re-seated the allocator;
+            // tmp-plain/fresh-register was never tried).
+            CNode0045DEF0 *tmp =
                 (CNode0045DEF0 *)Helper004A12F1(0xc);
             // B18R14: register fresh (orig alloc merge
             // mov eax,edi / xor eax,eax, fresh pushed

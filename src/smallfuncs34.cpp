@@ -332,13 +332,17 @@ static unsigned int Func0048C070(unsigned short &probsRef,
     // B18R12-R13 obj 63 vs orig 64, mutation was only
     // tried before the price-first declaration).
     symbol |= 0x100;
+    // B19R1: for(;;) + break-if loop form (orig
+    // lea ebx,[ebx] alignment pad at the
+    // loop head, obj 63 vs orig 64 through B18R14;
+    // do-while form in every prior round).
     // B18R5: mutate the symbol parameter in place
     // (orig or ecx,0x100 on the parameter register,
     // ecx=m / ebx=bit / edi=prob / eax=price) with
     // register price and plain bit/prob; the m-copy
     // forms B18R2-R4 still mismatched, mutation was
     // only tried pre-reorder without register price.
-    do {
+    for (;;) {
         // B18R6: symbol shifted before the price add
         // (orig ebx=prices[idx] / shl ecx,1 / add
         // eax,ebx / cmp ecx,0x10000; B18R5 add-then-
@@ -361,7 +365,10 @@ static unsigned int Func0048C070(unsigned short &probsRef,
                            (unsigned int)((-bit >> 4) & 0x7f);
         symbol <<= 1;
         price += (&pricesRef)[idx];
-    } while (symbol < 0x10000);
+        if (symbol >= 0x10000) {
+            break;
+        }
+    }
     return price;
 }
 
@@ -487,6 +494,14 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
                   unsigned int posState, unsigned int num,
                   unsigned int *out)
 {
+    // B19R1: p0 loaded before the register prices
+    // alias and c/i declared at their orig points
+    // below (orig sub esp,8 / mov edx,[probs] /
+    // push ebx,ebp,esi / mov esi,eax, push edi only
+    // after the p1 load, ebp=c mid-prologue, ebx=i
+    // zeroed after the b/c stores; obj pushed ebx
+    // first at +0x3, same size, through B18R14).
+    unsigned int p0 = (&probsRef)[0];
     register unsigned int *prices = &pricesRef;
     // B18R6: plain b/a locals (b declared first, orig
     // b in the upper local slot, a below it, frame 8),
@@ -497,9 +512,6 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     // bases shrank obj to 257 vs orig 261.
     unsigned int b;
     unsigned int a;
-    register unsigned int c;
-    register unsigned int i;
-    unsigned int p0 = (&probsRef)[0];
     a = prices[p0 >> 4];
     unsigned int p1 = (&probsRef)[1];
     // B18R9: p1c copy local dropped, c computed from
@@ -514,9 +526,10 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     unsigned int p1c = p1;
     b = prices[(p1 ^ 0x7f0) >> 4];
     unsigned int t = prices[(p0 ^ 0x7f0) >> 4];
-    c = prices[p1c >> 4];
+    register unsigned int c = prices[p1c >> 4];
     b += t;
     c += t;
+    register unsigned int i;
     for (i = 0; i < 8; i++) {
         if (i >= num) {
             return;
@@ -725,12 +738,16 @@ struct COpt34 {
 // parameter B18R6-R7 obj 208 vs orig 209).
 static void Func0048C6A0(unsigned int index, CEnc34 &encRef, unsigned int *out)
 {
-    register CEnc34 *enc = &encRef;
-    // B18R6: all accesses indexed off enc as
-    // EU(enc, idx * 0x30 + disp) (orig lea eax,
+    // B19R1: no enc alias local at all, &encRef used
+    // directly (orig enc=ECX unsaved, pushes
+    // ebx,ebp,esi,edi; obj 212 vs orig 209 pushed
+    // ecx first through B18R14 -- the register alias
+    // is the suspected ecx save).
+    // B18R6: all accesses indexed off (&encRef) as
+    // EU((&encRef), idx * 0x30 + disp) (orig lea eax,
     // [esi+esi*2] / shl eax,4 / mov edx,[eax+ecx+
-    // 0x54c], edi=cur*0x30+enc with [edi+0x53c]
-    // price, eax=next*0x30+enc with next-1 stores
+    // 0x54c], edi=cur*0x30+(&encRef) with [edi+0x53c]
+    // price, eax=next*0x30+(&encRef) with next-1 stores
     // at +0x50c/+0x51c/+0x520, ebx=(cur*3+0x54)<<4
     // for the m_4 test); register cur/nextBack,
     // plain next (orig esi/ebp/edx).  B18R5 opt
@@ -743,15 +760,15 @@ static void Func0048C6A0(unsigned int index, CEnc34 &encRef, unsigned int *out)
     // 0x550] / add eax,ecx; indexed EU form B18R6-R10
     // obj 208-212 vs orig 209, R10 oldNext overshot
     // and is reverted below).
-    char *opt0 = (char *)enc + cur * 0x30;
+    char *opt0 = (char *)(&encRef) + cur * 0x30;
     // B18R14: register next (orig edx=next held across
-    // the loop, esi=cur / ebp=nextBack / ecx=enc;
+    // the loop, esi=cur / ebp=nextBack / ecx=(&encRef);
     // plain next B18R6-R13 obj 208-212 vs orig 209).
     register unsigned int next =
         *(unsigned int *)(opt0 + 0x54c);
     register unsigned int nextBack =
         *(unsigned int *)(opt0 + 0x550);
-    EI(enc, 0x18) = (int)cur;
+    EI((&encRef), 0x18) = (int)cur;
     // B18R13: loop condition on oldNext (orig edi=
     // next / test edi,edi before the tail loads,
     // jnz at the end; break-if at the tail
@@ -761,26 +778,26 @@ static void Func0048C6A0(unsigned int index, CEnc34 &encRef, unsigned int *out)
     // with oldNext declared in the tail block.
     for (;;) {
         // B18R9: curOpt base pointer local for the
-        // price/m_44/m_48 loads (orig edi=cur*0x30+enc,
+        // price/m_44/m_48 loads (orig edi=cur*0x30+(&encRef),
         // [edi+0x53c]/[edi+0x544]/[edi+0x548], eax=next
-        // base; reference enc B18R8 inert, obj 208 vs
+        // base; reference (&encRef) B18R8 inert, obj 208 vs
         // orig 209.  Partial form only -- all-opt
         // array form B18R5 shrank to 176).
-        char *curOpt = (char *)enc + cur * 0x30;
+        char *curOpt = (char *)(&encRef) + cur * 0x30;
         if (*(unsigned int *)(curOpt + 0x53c) != 0) {
-            EU(enc, next * 0x30 + 0x54c) = next - 1;
-            EU(enc, next * 0x30 + 0x550) = 0xffffffff;
-            EU(enc, next * 0x30 + 0x53c) = 0;
+            EU((&encRef), next * 0x30 + 0x54c) = next - 1;
+            EU((&encRef), next * 0x30 + 0x550) = 0xffffffff;
+            EU((&encRef), next * 0x30 + 0x53c) = 0;
             // B18R7: m_4 test through the shifted
             // (cur*3+0x54)<<4 offset (orig lea ebx,
             // [esi+esi*2+0x54] / shl ebx,4 / cmp
             // [ebx+ecx],0; indexed cur*0x30+0x540 form
             // B18R6 was 208 vs orig 209).
-            if (EU(enc, (cur * 3 + 0x54) << 4) != 0) {
-                EU(enc, next * 0x30 + 0x50c) = 0;
-                EU(enc, next * 0x30 + 0x51c) =
+            if (EU((&encRef), (cur * 3 + 0x54) << 4) != 0) {
+                EU((&encRef), next * 0x30 + 0x50c) = 0;
+                EU((&encRef), next * 0x30 + 0x51c) =
                     *(unsigned int *)(curOpt + 0x544);
-                EU(enc, next * 0x30 + 0x520) =
+                EU((&encRef), next * 0x30 + 0x520) =
                     *(unsigned int *)(curOpt + 0x548);
             }
         }
@@ -792,10 +809,10 @@ static void Func0048C6A0(unsigned int index, CEnc34 &encRef, unsigned int *out)
             // base B18R11 obj 208 vs orig 209, oldNext
             // alone B18R10 overshot pre-opt0).
             register unsigned int oldNext = next;
-            unsigned int nn = EU(enc, oldNext * 0x30 + 0x54c);
-            unsigned int nnBack = EU(enc, oldNext * 0x30 + 0x550);
-            EU(enc, oldNext * 0x30 + 0x54c) = cur;
-            EU(enc, oldNext * 0x30 + 0x550) = nextBack;
+            unsigned int nn = EU((&encRef), oldNext * 0x30 + 0x54c);
+            unsigned int nnBack = EU((&encRef), oldNext * 0x30 + 0x550);
+            EU((&encRef), oldNext * 0x30 + 0x54c) = cur;
+            EU((&encRef), oldNext * 0x30 + 0x550) = nextBack;
             cur = oldNext;
             next = nn;
             nextBack = nnBack;
@@ -804,8 +821,8 @@ static void Func0048C6A0(unsigned int index, CEnc34 &encRef, unsigned int *out)
             }
         }
     }
-    *out = EU(enc, 0x550);
-    EI(enc, 0x1c) = (int)EU(enc, 0x54c);
+    *out = EU((&encRef), 0x550);
+    EI((&encRef), 0x1c) = (int)EU((&encRef), 0x54c);
 }
 
 // 0x0048dc50 (write end marker)
@@ -875,7 +892,15 @@ __declspec(noinline) void Func0048DC50(CEnc34 &encRef, unsigned int posState)
                      (unsigned int *)EP(enc, 0x30d34));
     }
     Func0048C110(6, rc, EPROB(enc, 0x32768), 0x3f);
-    Func0048BED0(0x1a, 0x3ffffff, rc);
+    // B19R1: count/value named locals assigned in
+    // order (orig mov eax,0x1a / mov ebx,0x3ffffff;
+    // literal args loaded ebx first, same size,
+    // first diff +0x82 through B18R14).
+    {
+        unsigned int count = 0x1a;
+        unsigned int value = 0x3ffffff;
+        Func0048BED0(count, value, rc);
+    }
     // B18R6: enc parameter mutated to the probs base
     // for the last call (orig add ebp,0x32a4c / push
     // ebp, enc dead after BED0; B18R5 EPROB arg form
@@ -1184,7 +1209,13 @@ static __forceinline float Sq0048F000(const float &v)
     return v * v;
 }
 
-void Func0048F000(float w, float x, float y, float z,
+// B19R1: register float parameters (orig fld w /
+// fld st(0) / fmulp per square; plain params +
+// const-ref helper obj fmul dword [esp+4] at +0x8,
+// same size, through B18R14; register qualifier on
+// the parameters themselves untried).
+void Func0048F000(register float w, register float x,
+                  register float y, register float z,
                   float *m00, float *m01, float *m02,
                   float *m10, float *m11, float *m12,
                   float *m20, float *m21, float *m22)
@@ -1347,7 +1378,10 @@ void CUnk0048F600::Method()
     // plain pool B18R1-R7 obj 271 vs orig 268).
     register CEnc34 *pool = (CEnc34 *)(*(void **)EP(g_004FC438, 8));
     register int i = 0;
-    if (!pool) {
+    // B19R1: guard compared against i (orig xor
+    // esi,esi / cmp edi,esi / jz; if (!pool) test
+    // form through B18R14, obj 271 vs orig 268).
+    if (pool == (CEnc34 *)i) {
         return;
     }
     {

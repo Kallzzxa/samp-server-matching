@@ -403,6 +403,19 @@ struct CBit44AWriteByte {
         b.m_0 = v;
         ((CBit44A *)this)->Write((char *)&b, 8, 1);
     }
+    // Batch 19 R1: name reason in a padded temp so its
+    // byte lands 0x10 above the version/serial slot
+    // (orig mov [esp+0x20],2 / lea ecx / jmp push tail;
+    // shared slot cross-jumped to the version lea, -4).
+    void WriteByteName(unsigned char v)
+    {
+        struct {
+            char _pad[0x10];
+            CByte44A b;
+        } t;
+        t.b.m_0 = v;
+        ((CBit44A *)this)->Write((char *)&t.b, 8, 1);
+    }
 };
 
 void Func00497EF0(CRpc44A *arg)
@@ -527,7 +540,7 @@ void Func00497EF0(CRpc44A *arg)
         // like version/serial R11 (orig mov byte
         // [esp+0x20],2 / lea ecx / jmp push tail; the
         // plain Write duplicates the push tail, +17).
-        ((CBit44AWriteByte *)&bsOut)->WriteByte(2);
+        ((CBit44AWriteByte *)&bsOut)->WriteByteName(2);
     } else {
         // Batch 17 R8: orig hoists the sub esp,8 sender-arg
         // slot before the 661C0 result test and shares it
@@ -642,8 +655,13 @@ void Func00498340(CRpc44A *arg)
     // Batch 18 R4: game born by initializer after pid
     // (orig game=edi pool's dead reg, pid=esi sender's;
     // separate assignment after declaration rotated them).
+    // Batch 19 R1: game declared before pid, assigned
+    // after the V57 (orig game=edi pool's dead reg,
+    // pid=esi sender's; pid-first declaration swapped
+    // the pair, the only diffs).
+    CNet44A *game;
     int pid = g_0051C18C44A->V57(sender);
-    CNet44A *game = g_004FC43844A;
+    game = g_004FC43844A;
     CPlayer44A *player = game->m_8->Method00463D80(pid);
     // Batch 18 R5: gamemode slot store after the player
     // test (orig test ebx / mov eax,[edi] / store / jz;
@@ -856,11 +874,15 @@ void Func00498EA0(CRpc44A *arg)
     // slot (orig ebx=[arg+8], only the word stored
     // [esp+0x14], si reloaded for the V57 copy; the
     // whole-struct copy stored both halves).
-    int senderLo = (int)arg->m_8.m_0;
+    // Batch 19 R1: sender through a reference alias
+    // (orig add eax,8 / mov ebx,[eax] / mov ax,[eax+4];
+    // direct arg->m_8 derefs emitted [eax+8]/[eax+0xc]).
+    CId44A &senderRef = arg->m_8;
+    int senderLo = (int)senderRef.m_0;
     struct {
         unsigned short w;
     } sw;
-    sw.w = arg->m_8.m_4;
+    sw.w = senderRef.m_4;
     // Batch 18 R9: direct sw.sender access, no
     // reference alias (orig sender word slot
     // [esp+0x14] reloaded si once for the V57 copy;
@@ -1050,11 +1072,15 @@ void Func00499090(CRpc44A *arg)
         unsigned short _pad;
         CId44A pid;
     } w;
+    // Batch 19 R1: tick declared before id, assigned
+    // after (orig id=ebx tick=ebp; id-first declaration
+    // swapped the pair, the only diffs).
+    int tick;
     int id = g_0051C18C44A->V57(sw.sender);
     if (!g_004FC43844A) {
         return;
     }
-    int tick = g_004FC43844A->Method004933A0();
+    tick = g_004FC43844A->Method004933A0();
     if ((unsigned short)id >= 1000 ||
         !pool->m_24de4[(unsigned short)id]) {
         return;
@@ -2153,8 +2179,18 @@ void CUnk0049DFC044C::Wrap(int playerid)
     bs.Write44C((char *)&x, 32, 1);
     b.m_0 = m_97;
     bs.Write44C((char *)&b, 8, 1);
-    Write16U44C(&bs, m_a4);
-    Write16U44C(&bs, m_a6);
+    // Batch 19 R1: a4/a6 as block-scope ushort locals
+    // like the first write (orig xor reg/mov reg16/
+    // dword store at x x3; one helper-param site still
+    // widened movzx, -2).
+    {
+        unsigned short w = m_a4;
+        bs.Write44C((char *)&w, 16, 1);
+    }
+    {
+        unsigned short w = m_a6;
+        bs.Write44C((char *)&w, 16, 1);
+    }
     // Batch 17: original materializes 0xffff in eax once and
     // compares word ptr against ax; the literal form emitted
     // cmp word,-1 imm8 (-5 bytes).
@@ -3313,7 +3349,13 @@ int Func004AFD1644D(int sig)
     // handler-first declaration rotated the pair).
     CSigHandler44D *slot;
     CSigHandler44D handler;
-    int global;
+    // Batch 19 R1: global in a slot struct via reference
+    // (orig xor ecx,ecx / mov [ebp-0x1c],ecx zero reg;
+    // plain global=0 emitted and [global],0).
+    struct {
+        int global;
+    } gv;
+    int &global = gv.global;
     // Batch 17 R4: orig keeps a zero register in ecx from the
     // global init through the handler/global tests and the
     // _lock(0)/slot stores; the declaration initializer
@@ -3878,7 +3920,8 @@ extern int __fastcall Helper004A2AB644D(char **out, int code, void *loc,
     } while (0)
 
 int Func004A2D1C44D(CWinLoc44D *loc, int type, CTm44D *tm,
-                    char **out, unsigned int *count, CTimInfo44D *tim)
+                    char **outParam, unsigned int *countParam,
+                    CTimInfo44D *tim)
 {
     // Batch 17 R4: orig format pick is a switch (sub/dec test
     // chain, cases 0/1/default) keeping esi=0 for the st zero
@@ -3967,10 +4010,10 @@ int Func004A2D1C44D(CWinLoc44D *loc, int type, CTm44D *tm,
                 pv.p = fr.buf;
                 int n = fr.fn(tim->m_ac, 0, &fr.st, fv.format,
                               fr.buf, fr.len) - 1;
-                while (n > 0 && *count > 0) {
-                    **out = *pv.p++;
-                    (*out)++;
-                    (*count)--;
+                while (n > 0 && *countParam > 0) {
+                    **outParam = *pv.p++;
+                    (*outParam)++;
+                    (*countParam)--;
                     n--;
                 }
             }
@@ -3980,6 +4023,13 @@ int Func004A2D1C44D(CWinLoc44D *loc, int type, CTm44D *tm,
         }
     }
 manual:
+    {
+    // Batch 19 R1: count/out shadow locals for the
+    // manual loop (orig edi=count / esi=out cached
+    // across iterations, tm reloaded ebx at the loop
+    // bottom; stack params reloaded per use, -29).
+    unsigned int *count = countParam;
+    char **out = outParam;
     while (*fv.format) {
         if (!*count)
             return 1;
@@ -4121,6 +4171,7 @@ manual:
         }
         COPYCHAR44D(fv.format);
     }
+    }
     return 1;
 }
 #undef COPYCHAR44D
@@ -4173,6 +4224,11 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     int exp10;
     int ndigits;
     const char *p;
+    // Batch 19 R1: p/pd/savedPd born before the scalar
+    // zero stores (orig edi=nptr / esi=lea digits /
+    // savedPd store, then sign=0...; scalar-first
+    // scheduling rotated the init sequence, -7).
+    p = nptr;
     sign = 0;
     expSign = 1;
     ndigits = 0;
@@ -4183,7 +4239,6 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     exp10 = 0;
     retval = 0;
     rollback = nptr;
-    p = nptr;
     // Batch 17 R9: orig pushes ebx/esi/edi up front
     // (c=bl, pd=esi, p=edi, state=eax); obj p=esi and
     // ebx pushed late at the switch. c/state declared

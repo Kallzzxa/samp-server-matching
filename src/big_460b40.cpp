@@ -164,12 +164,19 @@
  * materializes in a slot/register, size grows or
  * diffs cascade outside the 11 rounds and the b0
  * reference form returns. */
-#define BLKF(i) (block[i&15] = ROL(*pb0 ^ block[(i+8)&15] ^ \
+/* B19R1: disp0 term/store through a struct-member
+ * deref (pb0->v) instead of pointer deref (*pb0,
+ * B18R14, ndiff 163) or reference alias (b0,
+ * rounds 1-13).  Member-access IL node is the one
+ * disp0 shape not yet tried; /G6,/G7 closed.
+ * Expected exact size 7195, ndiff moves or this
+ * is a permuter wall -- leave it then. */
+#define BLKF(i) (block[i&15] = ROL(pb0->v ^ block[(i+8)&15] ^ \
                                    block[(i+2)&15] ^ block[i&15],1))
-#define BLKS(i) (block[i&15] = ROL(block[(i+13)&15] ^ *pb0 ^ \
+#define BLKS(i) (block[i&15] = ROL(block[(i+13)&15] ^ pb0->v ^ \
                                    block[(i+2)&15] ^ block[i&15],1))
-#define BLKL(i) (*pb0 = ROL(block[(i+13)&15] ^ block[(i+8)&15] ^ \
-                                   block[(i+2)&15] ^ *pb0,1))
+#define BLKL(i) (pb0->v = ROL(block[(i+13)&15] ^ block[(i+8)&15] ^ \
+                                   block[(i+2)&15] ^ pb0->v,1))
 /* Batch-18 round-3 variants: BLK result materialized into the
  * named local blk before the z += statement (see note below).
  * Batch-18 round 4 (same size 7195, first diff +0x7b2): blk
@@ -470,7 +477,8 @@ void SHA1::Transform(unsigned long * const state,
        revert to the plain declarations. */
     unsigned long * const block = this->block;
     register unsigned long a, b, c, d, e;
-    unsigned long *pb0 = block; /* B18R14: was &b0 reference */
+    struct SB0 { unsigned long v; };
+    SB0 *pb0 = (SB0 *)block; /* B19R1: struct-member disp0 */
     /* Batch 18 round 3: /G7 verdict + blk local. /G7 (on
        this row since round 1, confounded with the round-1
        b0 reference and round-2 register/const hints) shrank
