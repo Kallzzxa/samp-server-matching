@@ -422,8 +422,8 @@ CUnk00490A40::CUnk00490A40(int a, int b, int c, CArg00490A40 *arg,
     // the outer body across the inlined sub-ctor
     // may schedule it, instead of a direct cast
     // store evaluated at the assignment.
-    unsigned char c = (unsigned char)unused;
-    m_b2c = c;
+    unsigned char cc = (unsigned char)unused;
+    m_b2c = cc;
     m_b2d = 0;
 }
 
