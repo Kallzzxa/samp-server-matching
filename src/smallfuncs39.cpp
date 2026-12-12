@@ -2599,6 +2599,7 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
     if (!m_25d84[id]) {
         goto fail;
     }
+    {
     unsigned char r = (unsigned char)reason;
     g_net00466550->m_4->Method0046AE90(id, r);
     if (g_net00466550->m_0) {
@@ -2641,6 +2642,7 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
     Method00466080();
     Method00465C50();
     return 1;
+    }
 fail:
     return 0;
 }
