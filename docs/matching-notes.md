@@ -762,3 +762,84 @@ Proven findings:
   (parent-frame entry unproducible); needs checker allowance.
 - Remaining samp-server: 547 mismatch + 15 missing-sym in CI set,
   plus CRT lib / unchecked EH funclets outside it.
+
+## Batch 17 (mega, 2026-12-12/13) — 2938 -> 3287/4922
+
+Nine rounds, 32 workers/round over the entire remaining samp-server
+pool (samp-npc/announce untouched except regression checks).
+samp-server 2499/3422 -> 2848/3419 (83.30%, bytes 63.41%);
+total 3287/4922 (66.78%, bytes 50.80%). Denominator fell
+4925 -> 4922 (phantom-credit removal + inventory merges).
+Round yields: R1 +17, R2 +11, R3 +27, R4 +11, R5 +19,
+R6 +56, R7 +15, R8 +24, R9 +12 units; EH funclets credited
+0 -> 163/183 via new funclet checker (config/funclets.csv,
+alias + multiplicity bipartite matching, plain-.text sliced
+crediting, int3-pad allowance, EH-split via .xdata$x DIR32,
+defined-target alias fallback). 20 funclets uncredited,
+mostly parent-frame dependent.
+
+Recovered batch-15 regressions: 0x419820 (jump-table inventory
+extension to 788 B) and 0x4092d0 (volatile-param lever).
+Still regressed: 0x404be0, 0x409340, 0x40da70, 0x40e500
+(static register-arg TU-context flips).
+
+7 big functions, none matched yet: amx_Exec 0x401c90
+5160/5176 (bind-once SDIV/UDIV; amx/data register swap wall);
+StatisticsToString 0x44f110 same size 2341, ndiff ~74;
+ProcessNetworkPacket 0x456650 3037/2989 (best 2996);
+RunUpdateCycle 0x4587f0 4789/4780; ReliabilityLayer receive
+0x45f7f0 2627/2613; SHA1::Transform 0x460b40 same size 7195,
+ndiff ~163 (xor-term scheduling; /G6 then /G7 flag trials
+still pending); LZMA GetOptimum 0x48c780 4523/4548 (/Ob1).
+
+Proven findings:
+- VOLATILE-PARAM lever: top-level volatile pointer/scalar param
+  + register alias pins static register-arg convention and slot
+  traffic (recovered 4092d0; matched 44e610, 4903a0). Mangling:
+  volatile pointer = R (RAU/RAD/RAG/RAH/RBD); backref forms
+  vary (PAU1, RAH1) — MISSING SYM similar-symbol diagnostics
+  in match_check.py reveal the true mangling.
+- Mangling typo classes fixed (samp-server only): top-level
+  const/volatile Q/R, backref digits, struct U vs class V,
+  variadic member QAA (variadic __fastcall member also emits
+  QAA), UDT return by value trailing @ (@@Z), bool _N vs int H,
+  dummy first-arg shapes, member-thiscall restores.
+- Naked-asm scaffolding (temporary, marked) matched CRT/x87
+  class incl. _memmove 0x4a0850 / _memcpy 0x4a6320 (829 B;
+  functions.csv size was wrong at 723 — Ghidra listing omitted
+  106 B of jump-table bytes, now inserted from original binary)
+  and pow fragment 0x4a065d. VC7.1 inline-asm quirks: one
+  _emit per line; fmulp/faddp need st(1),st; fld st -> _emit
+  d9 c0; dd label unsupported (C2400) — emit table VA bytes;
+  test ch,cl via _emit 84 cd; naked+static C2375.
+- optimize("g",off) catastrophic (40f100, 4a1035; reverted);
+  optimize("a",off) inert (LoadPlugin, __input); /G6 inert
+  (Statistics, SQLite TU-wide; reverted); /EHs-c- = /EHa sizes
+  (no-op); optimize("y",off) ebp frame; optimize("t") explodes
+  CRT SEH; optimize("s") is CRT shape. VC7.1 ICE C1001 shape in
+  LZMA GetMatchesSpec (decl-order/no-pos-local) — do not retry.
+- TU splits: lzma33.cpp, smallfuncs29b.cpp (/Ob1), send45.cpp,
+  sqlite410a30.cpp, smallfuncs14b.cpp (/Ob1). Static
+  decl-not-defined after split = C2129; local helper body
+  copies restore convention tailoring. dllexport does NOT
+  force checkable emission; de-static / opaque anchor (distinct
+  params) does. Literal anchor args poison inlining.
+- Source idioms: channel params are char; Write16U; retval
+  after guard; macro-block alloca (amx_StrParam); member
+  strings + ~dtor throw() funclet credit; field-form kills
+  param copy; inverse-bigint rotation template + exit swap;
+  expression-temporary EH cleanup; derived-ctor funclets;
+  single-try two-catch Dinkumware _Copy shape (nested try =
+  wrong EH state); placement-temp anti-EH-tracking overshoots;
+  forceinline helper explosion class.
+- Checker: jump-table inventory extensions (419820, 40da70,
+  4905e0) with asm tails verified against original bytes;
+  phantom credit removed (0x40d750 was samp-npc Wrap at same
+  address in another binary).
+- Remaining samp-server: 374 mismatch, 0 missing-sym, plus
+  3 SQLite scheduling flips (excluded) and 20 EH funclets.
+  Dominant walls: same-size scheduling coin-flips (permuter
+  territory; most permuter variants are codegen no-ops —
+  structural changes only), EH funclet parent-frame base
+  register, static register-arg TU context, hand-asm CRT
+  libm remainder, inventory fragments.
