@@ -100,8 +100,29 @@ struct CObj0041BA90 {
     unsigned char m_b3;
 };
 
-extern int Helper00408380(int a, int b, int c);
-extern CObj0041BA90 *Helper0041B710(int a, void *p, int result);
+// 0x408380 is sqlite3Strlen30(zName): zName in ECX, body touches
+// only EAX/EDX, so ECX (zName) survives the call for the FindFunction
+// push below.  Shaped dummy (same body as matched Length00408380)
+// lets VC7.1 see that preservation; a declaration-only helper made
+// it save self in ESI (+4 bytes).
+static __declspec(noinline) unsigned int Helper00408380_7(const char *s)
+{
+    const char *q = s;
+    if (!q) {
+        return (unsigned int)q;
+    }
+    while (*q) {
+        q++;
+    }
+    return (unsigned int)(q - s) & 0x3fffffff;
+}
+
+// 0x41b710 is sqlite3FindFunction(db, zName, nName, nArg, enc,
+// needCollSeq): the 0/1/2 pushes in the original are its last three
+// stack args (needCollSeq=0, enc=1, nArg=2), pushed before the
+// Strlen30 call, not arguments to Strlen30.
+extern CObj0041BA90 *Helper0041B710(int db, void *zName, unsigned int nName,
+                                    int nArg, int enc, int needCollSeq);
 
 struct CUnk0041BA90 {
     char _pad[4];
@@ -123,8 +144,8 @@ struct CArg0041BA90 {
 static __declspec(noinline) CObj0041BA90 *
 Wrap0041BA90(CUnk0041BA90 *self, CArg0041BA90 arg)
 {
-    CObj0041BA90 *p = Helper0041B710(arg.m_0, self,
-                                     Helper00408380(2, 1, 0));
+    CObj0041BA90 *p = Helper0041B710(
+        arg.m_0, self, Helper00408380_7((const char *)self), 2, 1, 0);
     if (p) {
         p->m_b3 = arg.m_4;
     }
@@ -183,17 +204,19 @@ extern int Helper00403100(int a, int b, CArg004061F0 **pp);
 // Orig pushes &local first, then p: the callee takes (p, &local).
 extern void Helper004031D0(CArg004061F0 *p, int *out);
 
-int Wrap004061F0(int a, CArg004061F0 *p)
+int Wrap004061F0(volatile int a, CArg004061F0 *p)
 {
     // Orig lea ecx,[esp] for &local (3 bytes); a plain int local at
     // the stack top gave mov ecx,esp (2) and obj was 1 byte short.
     // An array local forces the lea form.
     int local[1];
     local[0] = 0;
-    // No m4 local: orig evaluates &p / p->m_4 / a right-to-left
-    // (ecx=p, edx=m_4, lea eax,&p, push, reload a); the named m4
-    // local forced a into EDX and p into EAX upfront.
-    if (!Helper00403100(a, p->m_4, &p)) {
+    // Named m4 local loads edx=p->m_4 before lea eax,&p (orig order);
+    // volatile a prevents a being preloaded into a register ahead of
+    // that (the earlier named-m4 attempt put a in EDX / p in EAX),
+    // so a is reloaded from its stack slot after the &p push.
+    int m4 = p->m_4;
+    if (!Helper00403100(a, m4, &p)) {
         Helper004031D0(p, &local[0]);
     }
     return local[0];
@@ -937,14 +960,13 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     node->m_107 = b;
     node->m_ff = a;
     node->m_103 = a;
-    // Orig interleaves the Helper call setup (lea/push &result)
-    // between the m_10f store and the zero stores, and the
-    // add esp,0x10 cleanup before m_10f.  Assigning value before
-    // the zero stores lets the scheduler hoist the sret lea/push
-    // into that gap; m_10f back in natural position.
-    node->m_10f = c;
+    // Orig: xor eax / add esp,0x10 cleanup before the m_10f store,
+    // then lea/push &result interleaved with the zero stores.
+    // Assigning value before m_10f (not just before the zeros)
+    // delays the m_10f store past the cleanup point.
     value.m_0 = m_c;
     value.m_4 = node;
+    node->m_10f = c;
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
@@ -1241,17 +1263,20 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     // pushed the pool pointer into EBX.
     unsigned short w = p->m_w8;
     if (w < 1000 && g_p00475D30->GetPlayer(w)) {
-        if (g_p00475D30->m_18) {
-            // Nested positive form: orig puts the return-0 block
-            // in the middle (jne to the success block); the flat
-            // && chain put it at the end.  Ternary object pointer
-            // keeps the single Helper call (EAX materialization).
-            CObj00475D30 *obj = p->m_b4 >= 0x80
-                                    ? (CObj00475D30 *)0
-                                    : g_p00475D30->m_18->m_pp[p->m_b4];
-            obj->Helper(w);
-            return 1;
+        // Inner early return: orig lays the merged return-0 block
+        // in the middle (m_18 test jne over it to the success
+        // block, earlier checks jump into it); the nested-positive
+        // form put return-0 at the end (jnc +0x4e vs orig +0x20).
+        // Ternary object pointer keeps the single Helper call
+        // (EAX materialization, duplicated success tails).
+        if (!g_p00475D30->m_18) {
+            return 0;
         }
+        CObj00475D30 *obj = p->m_b4 >= 0x80
+                                ? (CObj00475D30 *)0
+                                : g_p00475D30->m_18->m_pp[p->m_b4];
+        obj->Helper(w);
+        return 1;
     }
     return 0;
 }
@@ -1296,14 +1321,15 @@ void *CUnk00453A50::Wrap(int a, unsigned short b)
     if (!obj) {
         return 0;
     }
-    CItem00453A50 *item = obj->m_items;
-    for (; i < 5; i++, item++) {
-        unsigned short w = item->m_w0;
+    // Index form (strength-reduced to the ecx item walk): the
+    // explicit item pointer was 1 byte over orig.
+    for (; i < 5; i++) {
+        unsigned short w = obj->m_items[i].m_w0;
         if (w == 0xffff) {
             break;
         }
         if (w < best) {
-            result = item->m_4;
+            result = obj->m_items[i].m_4;
             best = w;
         }
     }
@@ -1502,6 +1528,7 @@ CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
     // default-ctor + assign form let VC7.1 keep node in ESI and
     // store straight to sret (obj 18 short).
     CIter004909D0 local(Helper(p));
+    CIter004909D0 result;
     CStr004909D0 *node = (CStr004909D0 *)local.m_0;
     if (node != (CStr004909D0 *)m_4) {
         const char *str;
@@ -1511,10 +1538,15 @@ CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
             str = (const char *)node + 0x10;
         }
         if (p->Helper2(0, p->m_14, str, node->m_20) >= 0) {
-            return local;
+            // Explicit field copy into a separate result local:
+            // orig materializes the iterator in a stack slot and
+            // copies it into sret via lea/load/store on both paths;
+            // returning local/result directly NRVO'd (obj 18 short).
+            result.m_0 = local.m_0;
+            return result;
         }
     }
-    CIter004909D0 result(m_4);
+    result.m_0 = m_4;
     return result;
 }
 
@@ -1533,19 +1565,22 @@ extern __declspec(dllimport) void __stdcall Import00409751(int a, int b, int c,
 
 int Wrap00409750(CArg00409750 *p, int *out)
 {
-    // Shared-tail if/else: orig materializes the stored value in
-    // EAX on both paths (mov eax,1 / sete al) with out in ECX;
-    // the early-return form gave mov [eax],1 and sete cl.
+    // Value local: orig materializes the stored value in EAX on
+    // both paths (mov eax,1 / sete al) with out in ECX and the
+    // store after the pops; direct *out stores were 1 byte short
+    // (mov dword [reg],1) and the early-return form sete cl.
+    int value;
     if (p->m_bc >= 2) {
-        *out = 1;
+        value = 1;
     } else {
         int id = p->m_8;
         int result = Import00409750(id, g_counter00409750 + 1, 0, 1, 0);
         if (result) {
             Import00409751(p->m_8, g_counter00409750 + 1, 0, 1, 0);
         }
-        *out = !result;
+        value = !result;
     }
+    *out = value;
     return 0;
 }
 
@@ -1925,25 +1960,28 @@ int CUnk0045BE10::Wrap(int *out)
     } else {
         count = m_18 - head + m_14;
     }
-    if (count > 0) {
-        // Orig load/inc/cmp/store for the head bump; ++volatile
-        // gave inc dword ptr [ecx+0x10] and obj was 7 bytes short.
-        m_10 = m_10 + 1;
-        if (m_10 == m_18) {
-            m_10 = 0;
-        }
-        CNode0045BE10 *node;
-        if (!m_10) {
-            node = m_c[m_18 - 1];
-        } else {
-            node = m_c[m_10 - 1];
-        }
-        *out = node->m_34;
-        int result = node->m_30;
-        m_728.Helper(node);
-        return result;
+    // Unnested early return: orig keeps two return-0 blocks (the
+    // m_b708 one before push esi, the count one at the end after
+    // pop esi); the nested form merged them (obj 5 short).
+    if (!count) {
+        return 0;
     }
-    return 0;
+    // Orig load/inc/cmp/store for the head bump; ++volatile
+    // gave inc dword ptr [ecx+0x10] and obj was 7 bytes short.
+    m_10 = m_10 + 1;
+    if (m_10 == m_18) {
+        m_10 = 0;
+    }
+    CNode0045BE10 *node;
+    if (!m_10) {
+        node = m_c[m_18 - 1];
+    } else {
+        node = m_c[m_10 - 1];
+    }
+    *out = node->m_34;
+    int result = node->m_30;
+    m_728.Helper(node);
+    return result;
 }
 
 // 0x0045b740
@@ -1998,11 +2036,14 @@ struct CArg0040C470 {
 static __declspec(noinline) void Insert0040C470(CUnk0040C470 *self,
                                                 CArg0040C470 arg)
 {
-    CNode0040C470 *node = arg.m_0;
-    if (node && node->m_b9) {
+    // No named node local: orig keeps node in ESI only until key
+    // is loaded, then reuses ESI for the pp walk and reloads node
+    // from the stack arg slot at the insert.  A named node local
+    // pinned it in EBX and pushed key into EBP.
+    if (arg.m_0 && arg.m_0->m_b9) {
         // Orig regs: ebx=key, edx=pos, edi=&m_pp, esi=pp, ebp=count
         // reload; declaration order + for-loop header steer that.
-        unsigned int key = node->m_4;
+        unsigned int key = arg.m_0->m_4;
         int pos;
         CNode0040C470 **pp;
         for (pos = 0, pp = self->m_pp; pos < self->m_0; pos++, pp++) {
@@ -2010,12 +2051,12 @@ static __declspec(noinline) void Insert0040C470(CUnk0040C470 *self,
                 for (int i = self->m_0; i > pos; i--) {
                     self->m_pp[i] = self->m_pp[i - 1];
                 }
-                self->m_pp[pos] = node;
+                self->m_pp[pos] = arg.m_0;
                 self->m_0++;
                 return;
             }
         }
-        self->m_pp[self->m_0] = node;
+        self->m_pp[self->m_0] = arg.m_0;
         self->m_0++;
     }
 }
@@ -2048,20 +2089,17 @@ void CUnk0044EAF0::Clear()
         }
         unsigned int next = m_4 + 1;
         m_4 = next;
-        // Named arr local per branch: orig loads m_0 into EAX (ECX
-        // in the else branch) and the element back into EAX for
-        // push eax; a void* p local for the element forced a
-        // second register (ecx/edx) for the push.
+        // Direct indexing: orig loads m_0 into EAX (ECX in the else
+        // branch, where next is in EAX) and the element back into
+        // EAX for push eax.  Named arr locals forced the element
+        // into ECX (push ecx) in the first two branches.
         if (next == m_c) {
             m_4 = 0;
-            void **arr = m_0;
-            operator delete(arr[m_c - 1]);
+            operator delete(m_0[m_c - 1]);
         } else if (!next) {
-            void **arr = m_0;
-            operator delete(arr[m_c - 1]);
+            operator delete(m_0[m_c - 1]);
         } else {
-            void **arr = m_0;
-            operator delete(arr[next - 1]);
+            operator delete(m_0[next - 1]);
         }
     }
 }
@@ -2123,30 +2161,30 @@ int CUnk004903A0::Compare(unsigned int pos, unsigned int count,
                           const char *str, unsigned int n) const
 {
     // STL basic_string::compare shape: _Num local instead of
-    // mutating count, pos used directly (orig ebp=pos, esi=this,
-    // ebx=n, edx=_Num).
-    if (m_0.m_14 < pos) {
+    // mutating count (orig ebp=pos, esi=this, ebx=n loaded late,
+    // edx=_Num).  A pos copy declared first takes EBP; n used
+    // directly so it is loaded into EBX only after the num test
+    // (an n copy swapped pos/n into ebx/ebp).
+    unsigned int pp = pos;
+    if (m_0.m_14 < pp) {
         Helper004B08C3();
     }
-    // n copy declared before num: orig ebp=pos, ebx=n; obj had
-    // them swapped (ebx=pos, ebp=n), everything else identical.
-    unsigned int nn = n;
     unsigned int num = count;
-    unsigned int available = m_0.m_14 - pos;
+    unsigned int available = m_0.m_14 - pp;
     if (available < num) {
         num = available;
     }
     if (num) {
-        unsigned int len = num < nn ? num : nn;
-        int result = memcmp(m_0.c_str() + pos, str, len);
+        unsigned int len = num < n ? num : n;
+        int result = memcmp(m_0.c_str() + pp, str, len);
         if (result) {
             return result;
         }
     }
-    if (num < nn) {
+    if (num < n) {
         return -1;
     }
-    return num != nn;
+    return num != n;
 }
 
 // 0x00469a00
@@ -2241,12 +2279,10 @@ extern void *Helper0049F654(unsigned int size);
 
 void CUnk0044DC30::Reserve(int bits)
 {
-    // Orig tests bits before push ebx/mov ebx,ecx and jumps to the
-    // shared exit; early-return form matches that scheduling.
-    if (bits <= 0) {
-        return;
-    }
-    {
+    // Orig tests bits, then push ebx/mov ebx,ecx, then jle to the
+    // shared exit: an if(bits>0) body, not an early return (which
+    // was 1 byte short).
+    if (bits > 0) {
         // Operand order: orig lea ebp,[ecx+eax] (ecx=m_0, eax=bits)
         // and edx=(m_4-1)&~7 vs eax=(capacity-1)&~7, cmp edx,eax.
         int capacity = bits + m_0;
@@ -2473,48 +2509,52 @@ unsigned char CUnk00466120::Wrap(unsigned short id)
 // name on the stack.  The previous faithful-body dummies instead
 // put db in ECX/EAX at the call sites and this function's own db
 // argument in ESI.
-extern void *Helper0041FFB0_7(void *p);
+struct CPair004168E0;
+extern CPair004168E0 *Helper004154A0(void *p, int flag);
 
 static __declspec(noinline) void *Helper00416430(void *db, void *pName)
 {
-    // Upstream order (db, pName) exactly as in smallfuncs18:
-    // pName consumed first (eax), db dereferenced only after the
-    // call so it travels in edx, not ecx.  The swapped (pName, db)
-    // signature gave eax/ecx and no register setup at the call.
-    void *r = Helper0041FFB0_7(pName);
-    Helper00407E90(*(void **)((char *)db + 0x44));
-    return r;
+    // Exact smallfuncs18 dummy (sqlite3NameFromToken upstream):
+    // eax=pName, edx=db.
+    void *zName;
+    if (pName) {
+        zName = Helper004154A0(db, ((int *)pName)[1]);
+        Helper00407E90(zName);
+    } else {
+        zName = 0;
+    }
+    return zName;
 }
 
 static __declspec(noinline) int Helper0040EF20(void *db, char *s)
 {
-    // FindDbName shape (smallfuncs18): db in ebx, s on the stack.
-    char *p = (char *)db;
-    int i;
-    char *name = 0;
-    int z = ((int *)p)[2];
-    if (!s)
-        return -1;
-    for (i = 0; i < *(int *)(p + 4); i++) {
-        name = *(char **)(*(char **)(p + 0xc) + i * 20 + 8);
-        if (name && !strcmp(name, s))
-            return i + z - z;
+    // Exact smallfuncs18 dummy (sqlite3FindDbName upstream):
+    // ebx=db, zName on the stack.  Db is 16 bytes, zName at +0.
+    int i = -1;
+    if (s) {
+        char *pDb;
+        int n = (int)strlen(s);
+        for (i = ((int *)db)[1] - 1,
+             pDb = *(char **)((char *)db + 8) + i * 16;
+             i >= 0; i--, pDb -= 16) {
+            if (n == (int)strlen(*(char **)pDb) &&
+                !strcmp(*(char **)pDb, s))
+                break;
+        }
     }
-    Helper00407E90(s);
-    return -1 + (int)name + ((int *)p)[1] + z;
+    return i;
 }
 
 extern void *Helper00408130(void *a, void *b);
 
 static __declspec(noinline) void *Func00416450(void *db, void *pName)
 {
-    // Upstream sqlite3FindDb(db, pName) order (mangling unchanged,
-    // both void*): pName consumed first -> EAX, db -> ECX saved to
-    // EBX.  The (pName, db) order put db in ESI and both callees
-    // on the stack.  i declared before zName (orig keeps i in EDI
-    // across DbFree).
+    // Upstream sqlite3FindDb(db, pName) declaration order
+    // (char *zName; int i;): db ECX->EBX, pName stays EAX,
+    // zName in ESI, i in EDI across DbFree.
+    void *zName;
     int i;
-    void *zName = Helper00416430(db, pName);
+    zName = Helper00416430(db, pName);
     i = Helper0040EF20(db, (char *)zName);
     Helper00408130(db, zName);
     return (void *)i;
@@ -2742,16 +2782,17 @@ int Wrap004A6AFB(int a, int b)
     int result = Import004A6AFB(a);
     if (result == -1) {
         Helper004A5FAD(Import004A6AFC());
+        // Label inside the first branch: orig emits or eax,-1/ret
+        // inline there and jmps back to it after the stores;
+        // explicit return -1 in both branches merged the block
+        // at the end with a forward jmp (jnz +0xf vs orig +0x11).
+    fail:
         return -1;
     }
     if ((result & 1) && (b & 2)) {
-        // Explicit return -1 in both branches: orig emits the
-        // or eax,-1 / ret block inline after the first branch and
-        // jmps back to it after the stores; a shared tail put the
-        // block at the end with a forward jmp instead.
         *Helper004A5F9B() = 13;
         *Helper004A5FA4() = 5;
-        return -1;
+        goto fail;
     }
     return 0;
 }

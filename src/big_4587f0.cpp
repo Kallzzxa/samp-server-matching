@@ -11,6 +11,17 @@
 // convention); comments give the probable RakNet meaning. It is NOT
 // yet verified byte-identical in CI.
 //
+// Round-8 (obj 4844 vs orig 4780; round-7 changes added +56
+// over round-6's 4788): prime suspect is the SHA1 src=data+1
+// pointer -- the only round-7 change that can plausibly add
+// ~56 bytes (XOR loop unroll/induction change; orig loop
+// region 0xecd-0xf4d is already larger than obj's, so it was
+// never a size win), reverted to data[j + 1]. Second suspect
+// is the 0x22 reply BitStream scope widened across the
+// continue (EH cleanup cloning); restructured as an explicit
+// block containing the ping/broadcast calls so the dtor still
+// runs after them (orig 0x11b6, state 7->6) but before the
+// continue. Resend store order and pong pingTime local kept.
 // Round-7 (obj 4788 vs orig 4780, round-6 overshot +24):
 // requested-connection resend stores in orig order (inc byte
 // ptr [req+0xc] at 0x241, then next-time, then buf[0]=0x18;
@@ -752,10 +763,9 @@ bool CRakPeer::RunUpdateCycle()
                     char decrypted[16];
                     memcpy(cipher, data + 0x15, 32);
                     m_c3c.Wrap((int)cipher, (int)keystream);
-                    char *src = data + 1;
                     int j;
                     for (j = 0; j < 16; j++)
-                        decrypted[j] = keystream[j] ^ src[j];
+                        decrypted[j] = keystream[j] ^ data[j + 1];
                     Method004558C0(remote, (CBig4 *)decrypted, 1);
                 }
             sha_done:
@@ -796,18 +806,21 @@ bool CRakPeer::RunUpdateCycle()
                 packet->m_0 =
                     (unsigned short)Method004538A0(id, 1);
                 Method00452280(packet);
-                CBitStream out(7);
-                char c = 0x1e;
-                unsigned int myIp = id.m_0;
-                unsigned short myPort = id.m_4;
-                out.Write(&c, 8, 1);
-                out.Write((char *)&myIp, 32, 1);
-                out.Write((char *)&myPort, 16, 1);
-                Method00453AC0(out.m_c, out.m_0, 0, 8, 0, id, 0,
-                               0, (__int64)Helper0044E910());
-                if (!isState5) {
-                    Method004563B0(id, 1);
-                    Method00456240(id, 1);
+                {
+                    CBitStream out(7);
+                    char c = 0x1e;
+                    unsigned int myIp = id.m_0;
+                    unsigned short myPort = id.m_4;
+                    out.Write(&c, 8, 1);
+                    out.Write((char *)&myIp, 32, 1);
+                    out.Write((char *)&myPort, 16, 1);
+                    Method00453AC0(out.m_c, out.m_0, 0, 8, 0, id,
+                                   0, 0,
+                                   (__int64)Helper0044E910());
+                    if (!isState5) {
+                        Method004563B0(id, 1);
+                        Method00456240(id, 1);
+                    }
                 }
                 continue;
             }

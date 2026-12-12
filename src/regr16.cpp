@@ -147,7 +147,31 @@ extern __declspec(dllimport) int __stdcall Import004B2058(
     int cp, int flags, unsigned short *src, int cch, void *dst, int cb,
     int a, int b);
 
-void *Func004092D0(char *s)
+// Round 3: definition order swapped (9340 before 92d0) and the
+// parameter made const (mangling unchanged) -- R1 exact fragment
+// and R2 dummy neighbors both left the ebp load deferred past
+// the GetACP call; this perturbs the scheduler's prolog
+// interleave without touching the body.
+void *Func00409340(unsigned short *const s)
+{
+    unsigned short *str = s;
+    void *buf;
+    int cp;
+    int len;
+    cp = Import004B205C() == 0;
+    len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
+    buf = Helper0049F654(len);
+    if (!buf) {
+        return 0;
+    }
+    if (!Import004B2058(cp, 0, str, -1, buf, len, 0, 0)) {
+        Helper0049F666(buf);
+        buf = 0;
+    }
+    return buf;
+}
+
+void *Func004092D0(char *const s)
 {
     char *str = s;
     void *buf;
@@ -161,25 +185,6 @@ void *Func004092D0(char *s)
         return 0;
     }
     if (!Import004B2054(cp, 0, str, -1, buf, len)) {
-        Helper0049F666(buf);
-        buf = 0;
-    }
-    return buf;
-}
-
-void *Func00409340(unsigned short *s)
-{
-    unsigned short *str = s;
-    void *buf;
-    int cp;
-    int len;
-    cp = Import004B205C() == 0;
-    len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
-    buf = Helper0049F654(len);
-    if (!buf) {
-        return 0;
-    }
-    if (!Import004B2058(cp, 0, str, -1, buf, len, 0, 0)) {
         Helper0049F666(buf);
         buf = 0;
     }

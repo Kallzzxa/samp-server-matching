@@ -301,14 +301,15 @@ struct CUnk00490A40 {
 CUnk00490A40::CUnk00490A40(int a, int b, int c, CArg00490A40 *arg,
                            int unused)
 {
+    CArg00490A40 &r = *arg;
     m_4 = b;
     m_0 = a;
     m_8 = c;
     m_c.m_18 = 15;
     m_c.m_14 = 0;
     m_c.m_buf[0] = 0;
-    m_c.Assign(arg, 0, -1);
-    m_c.m_1c = arg->m_1c;
+    m_c.Assign(&r, 0, -1);
+    m_c.m_1c = r.m_1c;
     m_b2c = (unsigned char)unused;
     m_b2d = 0;
 }
@@ -853,10 +854,14 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     if (!p) {
         return;
     }
+    // Orig prefetches *pp into esi for the loop test, then
+    // reloads it through pp in the body (lea eax,[ecx+0xc]).
     CNode00407D30 **pp = &p->m_c;
-    while (*pp && *pp != node) {
+    for (; *pp; pp = &p->m_c) {
+        if (*pp == node) {
+            break;
+        }
         p = *pp;
-        pp = &p->m_c;
     }
     if (p->m_c == node) {
         p->m_c = node->m_c;
@@ -916,21 +921,18 @@ struct CUnk0040F100 {
 
 void __fastcall Fill0040F100(int dummy, CUnk0040F100 *p)
 {
-    int *arr = p->m_c;
-    arr[0] = 1000000;
+    p->m_c[0] = 1000000;
     int i = p->m_4;
     while (i >= 5) {
-        arr[i] = 5;
+        p->m_c[i] = 5;
         i--;
     }
-    int v;
     while (i >= 1) {
-        v = 11 - i;
-        arr[i] = v;
+        p->m_c[i] = 11 - i;
         i--;
     }
     if (p->m_b18) {
-        arr[p->m_4] = 1;
+        p->m_c[p->m_4] = 1;
     }
 }
 
@@ -973,13 +975,9 @@ CStruct0049B9F0 __stdcall Wrap0049B9F0(int a, int b)
     CStruct0049B9F0 local;
     Helper0049B970((unsigned int *)a, (unsigned int *)b,
                    (unsigned int *)&local);
-    CStruct0049B9F0 r;
-    r.m_arr[0] = local.m_arr[0];
-    r.m_arr[1] = local.m_arr[1];
-    r.m_arr[2] = local.m_arr[2];
-    r.m_arr[3] = local.m_arr[3];
-    r.m_arr[4] = local.m_arr[4];
-    r.m_arr[5] = local.m_arr[5];
+    // Copy-init (not field assigns): r lands in the sret
+    // slot, so the only copy is the interleaved local->r one.
+    CStruct0049B9F0 r = local;
     return r;
 }
 
@@ -996,15 +994,7 @@ CStruct0049BC40 __stdcall Wrap0049BC40(int a, int b)
     CStruct0049BC40 local;
     Helper0049B8F0((unsigned int *)a, (unsigned int *)b,
                    (unsigned int *)&local);
-    CStruct0049BC40 r;
-    r.m_arr[0] = local.m_arr[0];
-    r.m_arr[1] = local.m_arr[1];
-    r.m_arr[2] = local.m_arr[2];
-    r.m_arr[3] = local.m_arr[3];
-    r.m_arr[4] = local.m_arr[4];
-    r.m_arr[5] = local.m_arr[5];
-    r.m_arr[6] = local.m_arr[6];
-    r.m_arr[7] = local.m_arr[7];
+    CStruct0049BC40 r = local;
     return r;
 }
 
@@ -1243,13 +1233,17 @@ struct CUnk00463110 {
 
 unsigned char CUnk00463110::Wrap(int a)
 {
-    bool flag;
-    if (Helper1(a)) {
+    // Orig flag byte lives in the dead incoming arg slot
+    // (lea eax,[esp+0x10] after the pushes); a itself is
+    // kept in edi, so alias the slot explicitly.
+    int aa = a;
+    if (Helper1(aa)) {
         return 1;
     }
-    int p = Helper2(a, &flag);
+    int p = Helper2(aa, (bool *)&a);
+    bool flag = *(bool *)&a;
     if (flag) {
-        Helper3(a, p);
+        Helper3(aa, p);
     }
     return flag;
 }
@@ -1319,13 +1313,14 @@ struct CUnk0046A580 {
 
 void CUnk0046A580::PushBack(const int *value)
 {
-    const int *v = value;
     if ((unsigned int)Size() < (unsigned int)Capacity()) {
         int *end = m_8;
-        *end = *v;
+        *end = *value;
         m_8 = end + 1;
     } else {
-        Helper(m_8, 1, v);
+        int *end = m_8;
+        const int *v = value;
+        Helper(end, 1, v);
     }
 }
 

@@ -52,12 +52,14 @@ void con_kick()
         pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, (int)wPlayerId);
 
         struct in_addr in = *(struct in_addr *)&player_id;
-        // Orig materializes the name pointer into ebx (pool dead
-        // after) before the inet_ntoa call; a named local live
-        // across that call is the shape that pins the lea there
-        // (inline name arg let the scheduler defer it past the
-        // call, 145 vs 147).
-        char *szPlayerName = pPlayerPool->m_szPlayerName[wPlayerId];
+        // Orig: mov eax,esi / imul eax,eax,25 (copy then in-place
+        // imul), not the 3-operand imul eax,esi,25 the array
+        // subscript emits (145 vs 147).  A mutable offset local
+        // multiplied in place is the shape that forces the copy.
+        int iNameOffset = (int)wPlayerId;
+        iNameOffset *= sizeof(pPlayerPool->m_szPlayerName[0]);
+        char *szPlayerName =
+            (char *)pPlayerPool->m_szPlayerName + iNameOffset;
         logprintf("%s <#%d - %s> has been kicked.", szPlayerName, (int)wPlayerId, inet_ntoa(in));
         pNetGame->KickPlayer(wPlayerId);
     }
@@ -202,23 +204,20 @@ void con_players()
                 pPlayerPool->m_bPlayerSlotState[(unsigned short)i] == 1) {
                 PlayerID player_id;
                 pRak->GetPlayerIDFromIndex(&player_id, i);
-                // Orig computes the name pointer (imul esi,esi,25)
-                // before loading player_id for inet_ntoa; inlining
-                // inet_ntoa as the last logprintf argument pins
-                // that load after the name computation (a szIP
-                // local let the scheduler hoist the load first).
+                // Orig does imul esi,esi,25 before loading
+                // player_id for inet_ntoa; obj hoisted that load
+                // first (same size, +0x5a).  A mutable offset
+                // local multiplied in place as its own statement
+                // pins the imul ahead of the argument loads.
+                int iNameOffset = (unsigned short)i;
+                iNameOffset *= sizeof(pPlayerPool->m_szPlayerName[0]);
                 char *szPlayerName =
-                    pPlayerPool->m_szPlayerName[(unsigned short)i];
+                    (char *)pPlayerPool->m_szPlayerName + iNameOffset;
                 logprintf("%d\t%s\t%d\t%s", i,
                           szPlayerName,
                           ((CRakPing *)pRak)->GetLastPing(
                               *(CPlayerId6 *)&player_id),
-                          // Comma-sequencing the name read before
-                          // inet_ntoa: orig does imul/lea esi
-                          // before loading player_id, obj deferred
-                          // the lea past both calls (same size).
-                          (szPlayerName,
-                           inet_ntoa(*(struct in_addr *)&player_id)));
+                          inet_ntoa(*(struct in_addr *)&player_id));
             }
         }
     }

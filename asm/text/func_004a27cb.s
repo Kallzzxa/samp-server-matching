@@ -12,3 +12,5 @@
 004a27ee  ff d0                    CALL EAX
 004a27f0  ff 74 24 04              PUSH dword ptr [ESP + 0x4]
 004a27f4  ff 15 c4 21 4b 00        CALL dword ptr [0x004b21c4]
+; batch17 r3 tail extension 47->48 bytes (orig .text)
+004a27fa  cc 

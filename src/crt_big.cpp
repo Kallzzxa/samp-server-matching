@@ -94,30 +94,29 @@ __declspec(noinline) static int incCB(CFileCB *f)
 __declspec(noinline) static int strncntCB(const char *s, int n)
 {
     const char *p = s;
-    int i = n;
-    while (i-- && *p)
+    while (n-- && *p)
         p++;
-    if (!*p)
-        return (int)(p - s);
-    return n;
+    return (int)(p - s);
 }
 
 __declspec(noinline) static void writeCharCB(char ch, CFileCB *f,
                                              int *pnumwritten)
 {
+    int result;
     if ((f->m_c & 0x40) && f->m_8 == 0) {
         (*pnumwritten)++;
         return;
     }
     if (--f->m_4 < 0) {
-        if (Helper004A53E8CB(ch, f) == -1)
-            *pnumwritten = -1;
-        else
-            (*pnumwritten)++;
+        result = Helper004A53E8CB((signed char)ch, f);
     } else {
-        *f->m_0++ = (char)ch;
-        (*pnumwritten)++;
+        *f->m_0++ = ch;
+        result = (unsigned char)ch;
     }
+    if (result == -1)
+        *pnumwritten |= result;
+    else
+        (*pnumwritten)++;
 }
 
 __declspec(noinline) static void writeMultiCharCB(int ch, int num,
@@ -186,6 +185,7 @@ extern "C" int __crtCompareStringA(int locale, int flags,
                                    const char *src2, int len2,
                                    int cp)
 {
+    int one = 1;
     int result;
     int alloc1;
     int alloc2;
@@ -195,7 +195,6 @@ extern "C" int __crtCompareStringA(int locale, int flags,
     unsigned short *pw2;
     char *converted1;
     char *converted2;
-    int one = 1;
 
     if (g_0051C6CCCB == 0) {
         if (Import004B2148CB(0, 0, (const unsigned short *)g_004C5074CB,
@@ -212,11 +211,12 @@ extern "C" int __crtCompareStringA(int locale, int flags,
 
     if (g_0051C6CCCB == 2 || g_0051C6CCCB == 0) {
         int ansiCp;
-        int useCp = cp;
+        int useCp;
         converted2 = 0;
         converted1 = 0;
         if (locale == 0)
             locale = g_0051C648CB;
+        useCp = cp;
         if (useCp == 0)
             useCp = g_0051C658CB;
         ansiCp = Helper004AF62ACB(locale);
@@ -257,11 +257,11 @@ extern "C" int __crtCompareStringA(int locale, int flags,
         const char *p;
         if (len1 == len2)
             return 2;
-        if (len2 > one)
+        else if (len2 > one)
             return one;
-        if (len1 > one)
+        else if (len1 > one)
             return 3;
-        if (Import004B2170CB(cp, &info) == 0)
+        else if (Import004B2170CB(cp, &info) == 0)
             return 0;
         if (len1 > 0) {
             if (info.m_0 < 2)
@@ -373,13 +373,11 @@ extern "C" int _output(CFileCB *stream, const char *format,
     const char *text;
     char prefix[8];
     char buffer[512];
+    char tmpbuf[8];
     char ch;
 
-    while ((ch = *format) != 0) {
+    while ((ch = *format++) != 0 && charsout >= 0) {
         int cls;
-        format++;
-        if (charsout < 0)
-            break;
         if (ch >= ' ' && ch <= 'x')
             cls = g_004C07C0CB[ch] & 0xf;
         else
@@ -455,17 +453,12 @@ extern "C" int _output(CFileCB *stream, const char *format,
                     break;
                 goto normal;
             }
-            switch (ch) {
-            case 'h':
+            if (ch == 'h')
                 flags |= 0x20;
-                break;
-            case 'l':
+            else if (ch == 'l')
                 flags |= 0x10;
-                break;
-            case 'w':
+            else if (ch == 'w')
                 flags |= 0x800;
-                break;
-            }
             break;
         normal:
         case 0:                        // ST_NORMAL
@@ -518,14 +511,14 @@ extern "C" int _output(CFileCB *stream, const char *format,
                 goto character;
             case 'c':
             character: {
-                arglist += 4;
                 if (flags & 0x810) {
                     textlen = Helper004AC82CCB(
-                        buffer, *(short *)(arglist - 4));
+                        buffer,
+                        *(short *)((arglist += 4) - 4));
                     if (textlen < 0)
                         doneflag = 1;
                 } else {
-                    buffer[0] = *(char *)(arglist - 4);
+                    buffer[0] = *(char *)((arglist += 4) - 4);
                     textlen = 1;
                 }
                 text = buffer;
@@ -581,7 +574,8 @@ extern "C" int _output(CFileCB *stream, const char *format,
                         }
                     }
                 }
-                arg = *(double *)((arglist += 8) - 8);
+                arg = *(double *)arglist;
+                arglist += 8;
                 g_004EC648CB(&arg, buf, ch, precision, cap);
                 if ((flags & 0x80) && precision == 0)
                     g_004EC654CB(buf);
@@ -610,13 +604,13 @@ extern "C" int _output(CFileCB *stream, const char *format,
                 goto intconv;
             case 'p':
                 precision = 8;
-                radixchar = 'X' - 'a' + 10;
+                radixchar = 'A' - '0' - 10;
                 goto hexconv;
             case 'X':
-                radixchar = 'X' - 'a' + 10;
+                radixchar = 'A' - '0' - 10;
                 goto hexconv;
             case 'x':
-                radixchar = 'x' - 'a' + 10;
+                radixchar = 'a' - '0' - 10;
             hexconv:
                 if (flags & 0x80) {
                     prefix[0] = '0';
@@ -642,19 +636,19 @@ extern "C" int _output(CFileCB *stream, const char *format,
                 if (flags & 0x8000) {
                     value = *(unsigned __int64 *)arglist;
                     arglist += 8;
+                } else if (flags & 0x20) {
+                    if (flags & 0x40)
+                        value =
+                            *(short *)((arglist += 4) - 4);
+                    else
+                        value = *(unsigned short *)(
+                            (arglist += 4) - 4);
                 } else {
-                    arglist += 4;
-                    if (flags & 0x20) {
-                        if (flags & 0x40)
-                            value = *(short *)(arglist - 4);
-                        else
-                            value = *(unsigned short *)(arglist - 4);
-                    } else {
-                        if (flags & 0x40)
-                            value = *(int *)(arglist - 4);
-                        else
-                            value = *(unsigned int *)(arglist - 4);
-                    }
+                    if (flags & 0x40)
+                        value = *(int *)((arglist += 4) - 4);
+                    else
+                        value =
+                            *(unsigned int *)((arglist += 4) - 4);
                 }
                 if ((flags & 0x40) && (__int64)value < 0) {
                     value = (unsigned __int64)-(__int64)value;
@@ -722,11 +716,11 @@ extern "C" int _output(CFileCB *stream, const char *format,
                     while (count > 0) {
                         int n;
                         count--;
-                        n = Helper004AC82CCB(prefix, *wp);
+                        n = Helper004AC82CCB(tmpbuf, *wp);
                         wp++;
                         if (n <= 0)
                             break;
-                        writeStringCB(prefix, n, stream, &charsout);
+                        writeStringCB(tmpbuf, n, stream, &charsout);
                     }
                 } else {
                     writeStringCB(text, textlen, stream, &charsout);
@@ -811,11 +805,11 @@ loop_top:
     if (*format != '%')
         goto literal;
 
-    width = 0;
-    count = 0;
-    lastchar = 0;
     longvalue = 0;
+    lastchar = 0;
+    count = 0;
     widthflag = 0;
+    width = 0;
     negative_rangeset = 0;
     negative = 0;
     suppress = 0;
@@ -940,6 +934,7 @@ loop_top:
                 malloc_flag = 1;
             }
         }
+        format = format_saved;
         memset(rangeset, 0, 32);
         if (*format == ']') {
             lastchar = ']';
@@ -961,8 +956,11 @@ loop_top:
                     hi = t;
                 }
                 range_count = hi - lo + 1;
-                for (i = lo; range_count-- != 0; i++)
+                i = lo;
+                do {
                     rangeset[i >> 3] |= (char)(1 << (i & 7));
+                    i++;
+                } while (--range_count != 0);
                 lastchar = 0;
             } else {
                 lastchar = fc;
@@ -1221,7 +1219,6 @@ digits:
 
 string_read: {
     char *start = (char *)pointer;
-    char *dest = (char *)pointer;
     charsread--;
     if (ch != -1)
         Helper0049F97ECB(ch, stream);
@@ -1253,12 +1250,12 @@ string_read: {
                     mbchar[1] = (char)ch;
                 }
                 Helper004AF506CB(&widebuf, mbchar, g_004ECA70CB);
-                *(unsigned short *)dest = widebuf;
-                dest += 2;
+                *(unsigned short *)pointer = widebuf;
+                pointer = (char *)pointer + 2;
             } else {
-                *dest++ = (char)ch;
+                *(char *)pointer = (char)ch;
+                pointer = (char *)pointer + 1;
             }
-            pointer = dest;
         } else {
             start++;
         }
@@ -1268,15 +1265,15 @@ break_string:
     if (ch != -1)
         Helper0049F97ECB(ch, stream);
 string_finish:
-    if (suppress ? start == (char *)pointer : start == dest)
+    if (start == (char *)pointer)
         goto done;
     if (!suppress) {
         nassigned++;
         if (comchr != 'c') {
             if (widechar)
-                *(unsigned short *)dest = 0;
+                *(unsigned short *)pointer = 0;
             else
-                *dest = 0;
+                *(char *)pointer = 0;
         }
     }
     goto next_conversion;

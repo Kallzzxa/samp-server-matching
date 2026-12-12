@@ -236,8 +236,12 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     if (pPluginData->Load && pPluginData->Supports) {
         pPluginData->dwSupportFlags = pPluginData->Supports();
         if ((int)(pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) {
+            // Orig reloads dwSupportFlags for the log argument
+            // (mov eax,[esi+4] / and eax,0xffff) instead of
+            // reusing the masked register from the compare;
+            // volatile forces that reload.
             logprintf("  Unsupported version - This plugin requires version %x.",
-                      pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK);
+                      *(volatile DWORD *)&pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK);
             goto cleanup;
         }
         if (pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES) {
@@ -260,8 +264,9 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         if (!pPluginData->Load(m_pPluginData)) {
             // Orig duplicates the cleanup here and cross-jumps
             // to the shared FreeLibrary push; goto cleanup
-            // shrank obj 345 -> 340 (orig 360).
-            FreeLibrary(pPluginData->hModule);
+            // shrank obj 345 -> 340 (orig 360).  Volatile load
+            // forces orig's mov edx,[esi] / push edx shape.
+            FreeLibrary(*(volatile HMODULE *)&pPluginData->hModule);
             delete pPluginData;
             return FALSE;
         }
@@ -272,7 +277,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     }
 
 cleanup:
-    FreeLibrary(pPluginData->hModule);
+    FreeLibrary(*(volatile HMODULE *)&pPluginData->hModule);
     delete pPluginData;
     return FALSE;
 }

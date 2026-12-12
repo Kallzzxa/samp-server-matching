@@ -117,7 +117,7 @@ struct CPlayerPool35 {
     char _pad4[0x30d50 - (0x2cecc + 1000 * 4)];
     int m_30d50;
     float Method00465D60(unsigned short id1, unsigned short id2);
-    int Method00463DA0(unsigned short id);
+    int Method00463DA0(int id);
     CPlayer35 *Get(unsigned short id)
     {
         if (id >= 1000)
@@ -273,15 +273,17 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                 if (i < 1000 && m_8->m_24de4[i] && i != id &&
                     id < 1000 &&
                     *(id + (char *)m_8->m_25d84[i] + 0x155)) {
+                    CId35 *pid;
                     if (check) {
                         float dist = m_8->Method00465D60(id, i);
                         if (Method00493CF0(dist)) {
                             continue;
                         }
-                        m_40->V7(a, 1, 7, 1, *m_40->V58(&pidCheck, i), 0);
+                        pid = &pidCheck;
                     } else {
-                        m_40->V7(a, 1, 7, 1, *m_40->V58(&pidElse, i), 0);
+                        pid = &pidElse;
                     }
+                    m_40->V7(a, 1, 7, 1, *m_40->V58(pid, i), 0);
                 }
             } while (++i <= highest);
         }
@@ -308,7 +310,7 @@ void CUnk00493E50::Wrap(int a, unsigned short vehicle,
                 do {
                     if (i < 1000 && m_8->m_24de4[i] && i != except &&
                         m_8->m_25d84[i] &&
-                        *(veh + (char *)m_8->m_25d84[i] + 0x53d)) {
+                        *((char *)m_8->m_25d84[i] + veh + 0x53d)) {
                         m_40->V7(a, 1, 7, 1, *m_40->V58(&pidWrap.m_2, i), 0);
                     }
                 } while (++i <= highest);
@@ -359,9 +361,10 @@ void CUnk00495280::Wrap(CPacket35 *packet)
         bs.Read(buf, 0x12);
         if (player) {
             player->Method004876A0(buf);
-            if (m_4 && m_0 &&
+            CGameMode35 *gm = m_0;
+            if (m_4 && gm &&
                 (!m_4->Method0046BF30(packet->m_0) ||
-                 !m_0->Method0046EB60(packet->m_0))) {
+                 !gm->Method0046EB60(packet->m_0))) {
                 if (m_8->Method00463DA0(packet->m_0)) {
                     player->m_2d55 = 0;
                 }
@@ -512,11 +515,11 @@ extern int g_004C00AC_35;
 
 void Func00497890(CArg00497890 *arg)
 {
-    CPlayerPool35 *pool = g_004FC438_35->m_8;
     CId35 pid = arg->m_8;
     CBit35 bs;
     unsigned short id = g_0051C18C_35->V57(pid);
-    if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
+    if (id < 1000 && g_004FC438_35->m_8->m_24de4[id] &&
+        g_004FC438_35->m_8->m_2cecc[id]) {
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
         g_0051C18C_35->V32((int)&g_004C00AC_35, (int)&bs, 1, 8, 0,
                         pid, 0, 0);
@@ -635,7 +638,8 @@ struct CUnk0049AEC0 {
         char *m_ptr;
     } m_bx;
     unsigned int m_14; // size
-    unsigned int m_18; // capacity
+    volatile unsigned int m_18; // capacity (volatile: orig
+    // re-evaluates _Myptr() at every use, no CSE of the cap test)
     char *data()
     {
         return m_18 < 16 ? m_bx.m_buf : m_bx.m_ptr;
@@ -666,7 +670,7 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
                 return this;
             }
         } else if (n == 0) {
-            m_14 = 0;
+            m_14 = n;
             *data() = 0;
             return this;
         }
@@ -866,9 +870,9 @@ int Func0049B2C0(unsigned int *a, unsigned int *b,
         pushad
         mov ecx, bLen
         xor edx, edx
-        mov esi, a
-        mov ebx, b
-        mov edi, dst
+        mov esi, pa
+        mov ebx, pb
+        mov edi, pd
     loop49b2c0:
         mov eax, dword ptr [esi + edx * 4]
         adc eax, dword ptr [ebx + edx * 4]
@@ -895,7 +899,7 @@ int Func0049B2C0(unsigned int *a, unsigned int *b,
         mov result, ecx
         popad
     }
-    return result + (pa != a) + (pb != b) + (pd != dst);
+    return result;
 }
 
 // ---- 0x0049b340 (limb subtract, aLen >= bLen; pushad/sbb in orig) ----
@@ -916,9 +920,9 @@ int Func0049B340(unsigned int *a, unsigned int *b,
         pushad
         mov ecx, bLen
         xor edx, edx
-        mov esi, a
-        mov ebx, b
-        mov edi, dst
+        mov esi, pa
+        mov ebx, pb
+        mov edi, pd
     loop49b340:
         mov eax, dword ptr [esi + edx * 4]
         sbb eax, dword ptr [ebx + edx * 4]
@@ -945,7 +949,7 @@ int Func0049B340(unsigned int *a, unsigned int *b,
         mov result, ecx
         popad
     }
-    return result + (pa != a) + (pb != b) + (pd != dst);
+    return result;
 }
 
 // ---- 0x0049b4c0 (100-limb divide by word, in place) ----
@@ -982,9 +986,8 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     tmpS = *(CTmp49B4C0 *)this;
     memset(this, 0, sizeof(tmpS));
     carry = 0;
-    int i = 99;
-    while (i > 0 && tmpS.m[i] == 0) {
-        i--;
+    int i;
+    for (i = 99; i > 0 && tmpS.m[i] == 0; i--) {
     }
     while (i >= 0) {
         Helper0049B1E0(carry, tmpS.m[i], divisor, &m_0[i], &carry);
@@ -1004,7 +1007,8 @@ struct CStr0049B5C0 {
         char *m_ptr;
     } m_bx;
     unsigned int m_14; // size
-    unsigned int m_18; // capacity
+    volatile unsigned int m_18; // capacity (volatile: orig
+    // re-evaluates _Myptr() at every use, no CSE of the cap test)
     char *data()
     {
         return m_18 < 16 ? m_bx.m_buf : m_bx.m_ptr;
@@ -1036,8 +1040,8 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
 {
     CBig0049B5C0 tmp;
     tmp = *(CBig0049B5C0 *)this;
-    char *first = str->data();
     char *last = str->data() + str->m_14;
+    char *first = str->data();
     char *it;
     str->Method0049AE60(&it, first, last);
     unsigned int rem;
@@ -1223,18 +1227,17 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
                                   unsigned char a5, unsigned char a6,
                                   int a7, int a8, unsigned char a9)
 {
-    int idx = m_c1;
-    if (idx >= 0x10) {
+    if (m_c1 >= 0x10) {
         return;
     }
-    if (m_e35[idx]) {
-        Helper0049F666(m_e35[idx]);
+    if (m_e35[m_c1]) {
+        Helper0049F666(m_e35[m_c1]);
     }
-    CElem0049D770 *e = &m_c5[idx];
-    m_e35[idx] = 0;
+    m_e35[m_c1] = 0;
+    CElem0049D770 *e = &m_c5[m_c1];
     memset(e, 0, 0xd7);
     char *copy = (char *)Helper004A1F7C(1, strlen(name) + 1);
-    m_e35[idx] = copy;
+    m_e35[m_c1] = copy;
     strcpy(copy, name);
     e->m_1 = a1;
     e->m_0 = 2;
@@ -1521,9 +1524,18 @@ __declspec(naked) double Func004A0600(double x, double y)
         cmp eax, 0x1f80
         jne checkdone4a0600
         fnstcw word ptr [esp]
-        mov ax, word ptr [esp]
-        and ax, 0x7f
-        cmp ax, 0x7f
+        _emit 0x66
+        _emit 0x8b
+        _emit 0x04
+        _emit 0x24
+        _emit 0x66
+        _emit 0x83
+        _emit 0xe0
+        _emit 0x7f
+        _emit 0x66
+        _emit 0x83
+        _emit 0xf8
+        _emit 0x7f
     checkdone4a0600:
         lea esp, [esp + 8]
         jne x87_4a0600

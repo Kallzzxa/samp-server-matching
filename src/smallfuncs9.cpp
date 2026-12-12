@@ -68,15 +68,19 @@ int CUnk0046E120::Wrap(int a1, int a2, int a3)
     if (!m_b68) {
         return 0;
     }
-    // Positive pool check, retval initialized INSIDE it:
-    // with retval=0 before the check VC7.1 merges the
-    // return-0 fail path into the shared exit (jae/je to
-    // epilogue, same size, 4-byte diff); orig has the fail
-    // block in the middle (jnz over it, xor eax,eax) yet
-    // still stores retval=0 before the jnc -- the store is
-    // hoisted, the return-0 stays a distinct constant.
-    if (g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
-    int retval = 0;
+    // Negative pool check, retval declared before it but
+    // assigned 0 after: retval=0-before + positive merged
+    // jae/je into the shared epilogue (R1), retval-inside
+    // positive duplicated the fail tail and sank the init
+    // past the check with swapped retval/idx slots (R2).
+    // Orig: fail block in the middle (jne over it, xor
+    // eax,eax), retval=0 store hoisted before the jnc,
+    // retval slot [esp+8], idx slot [esp+0x10].
+    int retval;
+    if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
+        return 0;
+    }
+    retval = 0;
     int idx;
     if (!Helper00401710(this, g_sz0046E120, &idx)) {
         Helper00401C50(this, a3);
@@ -85,8 +89,6 @@ int CUnk0046E120::Wrap(int a1, int a2, int a3)
         Helper00401C90(this, &retval, idx);
     }
     return retval;
-    }
-    return 0;
 }
 
 // 0x0046e250
@@ -103,8 +105,11 @@ int CUnk0046E250::Wrap(int a1, int a2, int a3)
     if (!m_b68) {
         return 0;
     }
-    if (g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
-    int retval = 0;
+    int retval;
+    if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
+        return 0;
+    }
+    retval = 0;
     int idx;
     if (!Helper00401710(this, g_sz0046E250, &idx)) {
         Helper00401C50(this, a3);
@@ -113,8 +118,6 @@ int CUnk0046E250::Wrap(int a1, int a2, int a3)
         Helper00401C90(this, &retval, idx);
     }
     return retval;
-    }
-    return 0;
 }
 
 // 0x0046e2f0
@@ -131,8 +134,11 @@ int CUnk0046E2F0::Wrap(int a1, int a2, int a3)
     if (!m_b68) {
         return 0;
     }
-    if (g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
-    int retval = 0;
+    int retval;
+    if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
+        return 0;
+    }
+    retval = 0;
     int idx;
     if (!Helper00401710(this, g_sz0046E2F0, &idx)) {
         Helper00401C50(this, a3);
@@ -141,8 +147,6 @@ int CUnk0046E2F0::Wrap(int a1, int a2, int a3)
         Helper00401C90(this, &retval, idx);
     }
     return retval;
-    }
-    return 0;
 }
 
 // 0x0046ef30
@@ -159,8 +163,11 @@ int CUnk0046EF30::Wrap(int a1, int a2, int a3)
     if (!m_b68) {
         return 0;
     }
-    if (g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
-    int retval = 0;
+    int retval;
+    if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
+        return 0;
+    }
+    retval = 0;
     int idx;
     if (!Helper00401710(this, g_sz0046EF30, &idx)) {
         Helper00401C50(this, a3);
@@ -169,8 +176,6 @@ int CUnk0046EF30::Wrap(int a1, int a2, int a3)
         Helper00401C90(this, &retval, idx);
     }
     return retval;
-    }
-    return 0;
 }
 
 // 0x0046e0a0
@@ -187,17 +192,18 @@ int CUnk0046E0A0::Wrap(int a1)
     if (!m_b68) {
         return 0;
     }
-    // Direct pool check (slot in EBX, push/pop around the
-    // load, as in matched 0x0046e010) with retval=1 after
-    // it: GetSlotState form was 120 vs 123 (ECX slot, no
-    // ebx save, immediate store); orig materializes
-    // mov eax,1 / mov [esp+8],eax before the jnc and the
-    // fail path jumps to the epilogue with eax still 1.
+    // Matched 0x0046e010 form: retval=1 before the direct
+    // negative pool check, fail returns retval.  Orig
+    // materializes mov eax,1 / mov [esp+8],eax before the
+    // jnc, slot in EBX (push/pop around the load), fail
+    // jumps to the epilogue with eax still 1.  R1 positive
+    // GetSlotState was 120 vs 123 (ECX slot, no ebx save);
+    // R2 return-1-constant duplicated the fail tail (131).
+    int retval = 1;
     if ((unsigned short)a1 >= 1000 ||
         !g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
-        return 1;
+        return retval;
     }
-    int retval = 1;
     int idx;
     if (!Helper00401710(this, g_sz0046E0A0, &idx)) {
         Helper00401C50(this, a1);
@@ -220,16 +226,17 @@ int CUnk0046E390::Wrap(int a1)
     if (!m_b68) {
         return 0;
     }
-    if (g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
-    int retval = 0;
+    int retval;
+    if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
+        return 0;
+    }
+    retval = 0;
     int idx;
     if (!Helper00401710(this, g_sz0046E390, &idx)) {
         Helper00401C50(this, a1);
         Helper00401C90(this, &retval, idx);
     }
     return retval;
-    }
-    return 0;
 }
 
 // 0x0046e010
@@ -274,8 +281,11 @@ int CUnk0046E1C0::Wrap(int a1, int a2)
     if (!m_b68) {
         return 0;
     }
-    if (g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
-    int retval = 0;
+    int retval;
+    if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
+        return 0;
+    }
+    retval = 0;
     int idx;
     if (!Helper00401710(this, g_sz0046E1C0, &idx)) {
         Helper00401C50(this, a2);
@@ -283,8 +293,6 @@ int CUnk0046E1C0::Wrap(int a1, int a2)
         Helper00401C90(this, &retval, idx);
     }
     return retval;
-    }
-    return 0;
 }
 
 // ---- script callbacks: loop, early return / more arg counts ----
@@ -1123,8 +1131,11 @@ int CUnk0046DF60::Wrap(int a1, const char *a2)
         return 0;
     }
     int phys;
-    if (g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
-    int retval = 0;
+    int retval;
+    if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
+        return 0;
+    }
+    retval = 0;
     int idx;
     if (!Helper00401710(this, g_sz0046DF60, &idx)) {
         int addr;
@@ -1134,8 +1145,6 @@ int CUnk0046DF60::Wrap(int a1, const char *a2)
         Helper004031B0(this, addr);
     }
     return retval;
-    }
-    return 0;
 }
 
 // 0x0046cec0
@@ -1246,8 +1255,11 @@ int CUnk0046EE60::Wrap(int a1, const char *a2, int a3, int a4, int a5)
     if (!m_b68) {
         return 0;
     }
-    if (g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
-    int retval = 0;
+    int retval;
+    if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
+        return 0;
+    }
+    retval = 0;
     int idx;
     if (!Helper00401710(this, g_sz0046EE60, &idx)) {
         int phys;
@@ -1261,8 +1273,6 @@ int CUnk0046EE60::Wrap(int a1, const char *a2, int a3, int a4, int a5)
         Helper004031B0(this, addr);
     }
     return retval;
-    }
-    return 0;
 }
 
 // 0x0046b200

@@ -16,3 +16,5 @@
 004a1e50  59                       POP ECX
 004a1e51  ff 74 24 08              PUSH dword ptr [ESP + 0x8]
 004a1e55  ff 15 b8 21 4b 00        CALL dword ptr [0x004b21b8]
+; batch17 r3 tail extension 48->49 bytes (orig .text)
+004a1e5b  5e 

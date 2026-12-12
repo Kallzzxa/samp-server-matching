@@ -201,20 +201,23 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
             m_450 = 0;
     }
 
+    // Round 3: ratio declared at function scope (slot
+    // [esp+0x14] in orig, shared with the fild temp) and
+    // assigned if/else inside the adjustment block. The
+    // block-scope ternary (round 1) and const ternary
+    // (round 2, obj -32) both spilled it (fdivr + fstp
+    // [esp+0x14] + fstp st(0), fld mem at every use);
+    // orig keeps it x87-resident across the join (fdivp /
+    // fld 0.0f, fst [esp+0x14] only, fcom / fld st(0) dup,
+    // popped by the fcomp at the m_468 check and reloaded
+    // from the slot for the inner ratio tests).
+    float ratio;
     if (time >= m_440) {
-        // Orig keeps ratio on the x87 stack across the join
-        // (fdivp / fld 0.0f, then fst [esp+0x14] only) and
-        // compares it in place (fcom, fld st(0) dup), popping
-        // it only at the m_470 *= 2 tail (fstp st(0)). Both
-        // the if/else assignment and the plain ternary
-        // (round 1) spilled it (fdivr + fstp [esp+0x14] +
-        // fstp st(0), mov mem,0, fld mem at every use).
-        // const float is the round-2 hypothesis for keeping
-        // the value x87-resident.
-        const float ratio = (m_458 + m_45c) != 0
-                          ? (float)m_458 /
-                                ((float)m_458 + (float)m_45c)
-                          : 0.0f;
+        if ((m_458 + m_45c) != 0)
+            ratio = (float)m_458 /
+                    ((float)m_458 + (float)m_45c);
+        else
+            ratio = 0.0f;
 
         if (now == 0) {
             if (ratio > 0.02f) {
@@ -405,7 +408,11 @@ extern CRakPeer46 *g_0051C18C_46;
 // Winsock imports are stdcall: orig calls through the IAT
 // with no caller cleanup (obj had add esp,4 after htons and
 // add esp,0x10 instead of 0xc after the query logprintf).
-extern char *__stdcall Helper004B2258_46(int ip);  // inet_ntoa
+// Orig calls the winsock imports through the IAT
+// (call dword ptr [0x4b2258] etc.); plain declarations
+// gave call rel32 at every site.
+extern __declspec(dllimport) char *__stdcall
+    Helper004B2258_46(int ip);  // inet_ntoa
 extern unsigned char Helper00468EE0_46(char *name); // name check
 // Orig banned-address check is a member call: mov ecx,
 // offset g_banned / push &addr / call, test al,al (bool).
@@ -423,7 +430,15 @@ void Func0049CEA0(CPacket46 *packet)
     // check (xor esi,esi / mov [esp+0x2c],esi / cmp edi,esi),
     // pool stored into the same slot after the bs ctors.
     CPool46 *pool = 0;
-    if (!packet->m_0 || !packet->m_4)
+    // Orig loads data (edi) and length (eax) before the
+    // null checks and compares both against the esi zero
+    // register (cmp edi,esi / cmp eax,esi), which also
+    // stores pool/challenge/EH-state zeroes and pushes
+    // the bsIn copy flag. Direct field tests gave
+    // test esi,esi / test eax,eax and imm32 zero stores.
+    char *data = packet->m_0;
+    int dataLen = packet->m_4;
+    if (!data || !dataLen)
         return;
 
     CAddr46 addr = packet->m_8;
@@ -437,7 +452,7 @@ void Func0049CEA0(CPacket46 *packet)
     // inner-block scope) so allocation follows declaration.
     // Batch 16: orig cdq/and 7/add/sar = signed m_4 / 8, not
     // (m_4 + 7) >> 3.
-    CBit46s bsIn(packet->m_0, packet->m_4 / 8, 0);
+    CBit46s bsIn(data, dataLen / 8, 0);
     CBit46s bsOut;
     char name[0x100];
     char gpci[0x100];
@@ -517,9 +532,13 @@ void Func0049CEA0(CPacket46 *packet)
         goto done;
     }
 
-    {
-        unsigned char reason;
-        if (!g_0051C18C_46->IsConnected46(addr) ||
+    // Round 3: no inner block around the reject path.
+    // bsOut (declared second, used only here) was still
+    // allocated after auth (esp+0x478, frame 0x710 vs orig
+    // bsOut esp+0x170 right after bsIn, frame 0x748);
+    // flattening may allocate it in declaration order.
+    unsigned char reason;
+    if (!g_0051C18C_46->IsConnected46(addr) ||
             playerId > 1000) {
             reason = 4;
             goto reject;
@@ -588,7 +607,6 @@ reject:
                                  addr, 0, 0, g_004EBDDC_46,
                                  g_004EBDE0_46, 0);
         g_0051C18C_46->CloseConnection46(addr);
-    }
 
 done:
     ;
@@ -880,12 +898,12 @@ extern char *g_0051C1A4_46;          // RCON packet data
 extern int g_0051C1A8_46;            // RCON header length
 extern int g_004EBDF4_46;            // RCON socket
 
-extern unsigned short __stdcall Helper004B225C_46(
-    unsigned short port);                           // htons
-extern int __stdcall Helper004B2264_46(int sock, char *data,
-                                       int len, int flags,
-                                       void *addr,
-                                       int addrLen); // sendto
+extern __declspec(dllimport) unsigned short __stdcall
+    Helper004B225C_46(unsigned short port);         // htons
+extern __declspec(dllimport) int __stdcall
+    Helper004B2264_46(int sock, char *data, int len,
+                      int flags, void *addr,
+                      int addrLen);                 // sendto
 extern int Helper0049E2A0_46(unsigned int ip);       // throttle
 extern int Helper0049E2E0_46(unsigned int ip);
 extern int Helper0049E320_46(unsigned int ip);
@@ -906,6 +924,16 @@ static int ClampLen46(char *str, unsigned int max)
 int Func0049E480(unsigned int ip, unsigned short port, char *data,
                  int len, int sock)
 {
+    // Round 3: buf/ptr shared across the 'i'/'c'/'d'
+    // cases (orig cross-jumps the c/d sendto+free tail
+    // and the shared return-1 epilogue at the end; per-
+    // case locals duplicated the tail and placed the
+    // return-1 block mid-function). The NPC-flag access
+    // casts i to unsigned short (orig movzx ecx,bx /
+    // mov eax,[esi+ecx*4+0x2de6c] with an int counter;
+    // plain m_2de6c[i] strength-reduced to a pointer walk).
+    char *buf;
+    char *ptr;
     if (len <= 4)
         return 0;
     if (*(int *)data != 0x504d4153)  // "SAMP"
@@ -951,9 +979,9 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
         unsigned char password =
             g_004FC43C_46->GetString46("password")[0] != 0;
         int total = hostLen + gameLen + langLen + 0x1c;
-        char *buf = (char *)Helper004A12F1_46(total);
+        buf = (char *)Helper004A12F1_46(total);
         memcpy(buf, data, 11);
-        char *ptr = buf + 11;
+        ptr = buf + 11;
         *ptr++ = password;
         *(unsigned short *)ptr = (unsigned short)players;
         ptr += 2;
@@ -989,15 +1017,15 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
             (unsigned short)pool->Count46();
         if (players > 100)
             return 1;
-        char *buf = (char *)Helper004A12F1_46(players * 0x1d + 0xd);
+        buf = (char *)Helper004A12F1_46(players * 0x1d + 0xd);
         memcpy(buf, data, 11);
-        char *ptr = buf + 11;
+        ptr = buf + 11;
         *(unsigned short *)ptr = (unsigned short)players;
         ptr += 2;
         for (int i = 0; i < 1000; i++) {
             if (!pool->Get46(i))
                 continue;
-            if (pool->m_2de6c[i] != 0)
+            if (pool->m_2de6c[(unsigned short)i] != 0)
                 continue;
             if (!Helper00466020_46(i))
                 continue;
@@ -1027,15 +1055,15 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
             (unsigned short)pool->Count46();
         if (players > 100)
             return 1;
-        char *buf = (char *)Helper004A12F1_46(players * 0x22 + 0xd);
+        buf = (char *)Helper004A12F1_46(players * 0x22 + 0xd);
         memcpy(buf, data, 11);
-        char *ptr = buf + 11;
+        ptr = buf + 11;
         *(unsigned short *)ptr = (unsigned short)players;
         ptr += 2;
         for (int i = 0; i < 1000; i++) {
             if (!pool->Get46(i))
                 continue;
-            if (pool->m_2de6c[i] != 0)
+            if (pool->m_2de6c[(unsigned short)i] != 0)
                 continue;
             if (!Helper00466020_46(i))
                 continue;

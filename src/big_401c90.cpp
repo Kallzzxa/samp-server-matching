@@ -116,6 +116,29 @@
 //    reload/store at 0x4025d6/0x4025e1, like SDIV_ALT/UDIV
 //    temp form); ADD_C/SMUL_C via operand (orig loads EAX
 //    before the op).
+//  - Batch 17 round 3 (obj 4992 vs orig 5176, -184; obj hex
+//    in CI log, code 4396 vs orig 4579 + 1 pad): localized.
+//    (1) Alt/stk are register-cached in obj (alt=ECX + sync,
+//    stk=EAX, dispatch in EDX with cmp imm32) but memory-only
+//    in orig (alt loads 44x vs obj 13x, stk loads 22x vs 8x,
+//    dispatch in EAX, frm loaded to a register before the add
+//    instead of a folded memory operand, ~-2B in dozens of
+//    cases).  R1 already proved plain alt still lands in ECX
+//    under the proven flags, so the hint is not the cause.
+//    (2) Tail merging: orig 24 rets, obj 20 -- one SYSREQ
+//    sleep tail, two variable RETURN_ERROR tails and one
+//    constant error tail are cross-jumped in obj; orig tails
+//    differ in load register/order per site, so they stay
+//    duplicated.  Both symptoms are global-optimization
+//    (/Og) allocator/cross-jump behaviour that orig lacks,
+//    consistent with the Pawn library unit having been built
+//    without /Og (or as C with its allocator).  Round 3 tests
+//    that directly: #pragma optimize("g", off) for this
+//    function only (R2 register pri/alt hints kept, so the
+//    pragma is the single variable this round).
+//    If CI overshoots or allocation flips to orig form, the
+//    coordinator can move this to a per-unit flag in
+//    units.csv (drop /Og for this unit) instead of the pragma.
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memcmp)
@@ -287,6 +310,7 @@ enum OPCODE {
         amx->reset_hea = reset_hea; \
     } while (0)
 
+#pragma optimize("g", off)
 extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
 {
     /* Declaration order is chosen to mirror the original frame
@@ -1033,3 +1057,4 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
         }
     }
 }
+#pragma optimize("g", on)

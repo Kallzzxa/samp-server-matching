@@ -42,25 +42,6 @@
 extern unsigned int Helper0044E910();                        // RakNet::GetTime
 extern int Helper0049F710(char *buf, const char *fmt, ...); // sprintf
 
-// Batch 17 round 2: the medium-branch rate statics (orig
-// 0x004ed5c8/0x004ed5d0/0x004ed5d8) as file-scope non-static
-// globals, not function statics. Round 1 interleaved the rate
-// computations with the static updates and got WORSE (+2 bytes:
-// sub edx,[lastBytesReceived] became mov ebx,[...]/sub ecx,ebx,
-// reloc-masked diff 137 -> 241 bytes realigned), while the two
-// high-branch operand-order swaps were exactly neutral (every
-// high cluster byte-identical to the pre-round-1 obj). The
-// original serializes each static store between the loads of
-// the two dwords of the corresponding s field (0x44f1b3 store
-// low, load +0xc4, store high, fstp, load +0xe0, store, fstp
-// st, load +0xe4, store) and stores lastTime before the first
-// s load of the sprintf setup (0x44f1f3) -- exactly the
-// ordering a may-alias global forces, and which a function
-// static (address never taken, provably not *s) does not.
-unsigned int g_StatisticsToString_lastTime;
-unsigned __int64 g_StatisticsToString_lastBytesSent;
-unsigned __int64 g_StatisticsToString_lastBytesReceived;
-
 struct RakNetStatistics {
     unsigned int messageSendBuffer[4];              // 0x00 SP/HP/MP/LP
     unsigned int messagesSent[4];                   // 0x10
@@ -121,34 +102,45 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // full but only their low 32 bits take part in the
         // difference, which is converted as unsigned int. The
         // time difference is converted as signed int.
+        // Batch 17 round 3: function statics again (round 2's
+        // file-scope globals forced a lastTime reload, +6, and
+        // its split high-dword stores via (x >> 32) emitted two
+        // __aullshr libcalls, mov cl,32/call each -- together
+        // the whole +21; the may-alias ordering itself did
+        // reproduce orig's sub esp/store lastTime/load +0xc4
+        // sequence). Round 1's statement interleave also
+        // regressed (+2). What remains untested is split dword
+        // stores on the statics alone, with the high dword
+        // loaded through a pointer cast (no shift, no libcall):
+        // four separate store statements may schedule load/store
+        // pairs interleaved as in orig (0x44f1bb-0x44f1f1: load
+        // +0xc0, store low, load +0xc4, store high, fstp, load
+        // +0xe0, store, fstp st, load +0xe4, store), where the
+        // grouped u64 assignments grouped all loads first.
+        static unsigned int lastTime = 0;
+        static unsigned __int64 lastBytesSent = 0;
+        static unsigned __int64 lastBytesReceived = 0;
         unsigned int currentTime = Helper0044E910();
-        if (g_StatisticsToString_lastTime == 0)
-            g_StatisticsToString_lastTime = s->connectionStartTime;
+        if (lastTime == 0)
+            lastTime = s->connectionStartTime;
         double inverseElapsedTime =
-            1.0 / ((int)(currentTime - g_StatisticsToString_lastTime) *
-                   0.001);
-        // Grouped computations, then grouped updates (the
-        // pre-round-1 form; round 1's interleave regressed).
-        // The updates are split into dword stores through a
-        // pointer cast so each s-field load stays between its
-        // two stores, as in the original.
+            1.0 / ((int)(currentTime - lastTime) * 0.001);
         double bytesSentPerSecond =
-            (double)(unsigned int)(s->actualBitsSent -
-                                   g_StatisticsToString_lastBytesSent) *
+            (double)(unsigned int)(s->actualBitsSent - lastBytesSent) *
             inverseElapsedTime;
         double bytesReceivedPerSecond =
             (double)(unsigned int)(s->actualBitsReceived -
-                                   g_StatisticsToString_lastBytesReceived) *
+                                   lastBytesReceived) *
             inverseElapsedTime;
-        *(unsigned int *)&g_StatisticsToString_lastBytesSent =
-            (unsigned int)s->actualBitsSent;
-        *((unsigned int *)&g_StatisticsToString_lastBytesSent + 1) =
-            (unsigned int)(s->actualBitsSent >> 32);
-        *(unsigned int *)&g_StatisticsToString_lastBytesReceived =
-            (unsigned int)s->actualBitsReceived;
-        *((unsigned int *)&g_StatisticsToString_lastBytesReceived + 1) =
-            (unsigned int)(s->actualBitsReceived >> 32);
-        g_StatisticsToString_lastTime = Helper0044E910();
+        *(unsigned int *)&lastBytesSent =
+            *(unsigned int *)&s->actualBitsSent;
+        *((unsigned int *)&lastBytesSent + 1) =
+            *((unsigned int *)&s->actualBitsSent + 1);
+        *(unsigned int *)&lastBytesReceived =
+            *(unsigned int *)&s->actualBitsReceived;
+        *((unsigned int *)&lastBytesReceived + 1) =
+            *((unsigned int *)&s->actualBitsReceived + 1);
+        lastTime = Helper0044E910();
         Helper0049F710(
             buffer, "Messages in Send buffer: %u\n"
             "Messages sent: %u\n"
@@ -237,30 +229,30 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             "Elapsed time (sec):\t\t\t%.1f\n"
             "KBits per second sent:\t\t\t%.1f\n"
             "KBits per second received:\t\t%.1f\n",
-            (s->actualBitsSent + 7) / 8,
+            (s->actualBitsSent + 7) >> 3,
             s->messageSendBuffer[0], s->messageSendBuffer[1],
             s->messageSendBuffer[2], s->messageSendBuffer[3],
             s->messagesSent[0], s->messagesSent[1],
             s->messagesSent[2], s->messagesSent[3],
-            (s->messageDataBitsSent[0] + 7) / 8,
-            (s->messageDataBitsSent[1] + 7) / 8,
-            (s->messageDataBitsSent[2] + 7) / 8,
-            (s->messageDataBitsSent[3] + 7) / 8,
+            (s->messageDataBitsSent[0] + 7) >> 3,
+            (s->messageDataBitsSent[1] + 7) >> 3,
+            (s->messageDataBitsSent[2] + 7) >> 3,
+            (s->messageDataBitsSent[3] + 7) >> 3,
             ((s->messageTotalBitsSent[0] - s->messageDataBitsSent[0]) +
-             7) / 8,
+             7) >> 3,
             ((s->messageTotalBitsSent[1] - s->messageDataBitsSent[1]) +
-             7) / 8,
+             7) >> 3,
             ((s->messageTotalBitsSent[2] - s->messageDataBitsSent[2]) +
-             7) / 8,
+             7) >> 3,
             ((s->messageTotalBitsSent[3] - s->messageDataBitsSent[3]) +
-             7) / 8,
-            (s->messageTotalBitsSent[0] + 7) / 8,
-            (s->messageTotalBitsSent[1] + 7) / 8,
-            (s->messageTotalBitsSent[2] + 7) / 8,
-            (s->messageTotalBitsSent[3] + 7) / 8,
-            (s->actualBitsReceived + s->badBitsReceived + 7) / 8,
-            (s->actualBitsReceived + 7) / 8,
-            (s->badBitsReceived + 7) / 8,
+             7) >> 3,
+            (s->messageTotalBitsSent[0] + 7) >> 3,
+            (s->messageTotalBitsSent[1] + 7) >> 3,
+            (s->messageTotalBitsSent[2] + 7) >> 3,
+            (s->messageTotalBitsSent[3] + 7) >> 3,
+            (s->actualBitsReceived + s->badBitsReceived + 7) >> 3,
+            (s->actualBitsReceived + 7) >> 3,
+            (s->badBitsReceived + 7) >> 3,
             s->packetsReceivedGood + s->packetsReceivedBad,
             s->packetsReceivedGood,
             s->packetsReceivedBad,
@@ -278,18 +270,18 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->acksSent,
             s->acksInSendBuffer,
             s->messagesWaitingForAck,
-            (s->ackBitsSent + 7) / 8,
+            (s->ackBitsSent + 7) >> 3,
             s->sentPacketsContainingOnlyAcks,
             s->sentPacketsWithOnlyAcksAndResends,
             s->reliableMessagesResent,
-            (s->reliableMessageDataBitsResent + 7) / 8,
+            (s->reliableMessageDataBitsResent + 7) >> 3,
             ((s->reliableMessageTotalBitsResent -
-              s->reliableMessageDataBitsResent) + 7) / 8,
-            (s->reliableMessageTotalBitsResent + 7) / 8,
+              s->reliableMessageDataBitsResent) + 7) >> 3,
+            (s->reliableMessageTotalBitsResent + 7) >> 3,
             s->messagesSplit,
             s->messagesUnsplit,
             s->messageSplitsPerformed,
-            (s->additionalEncryptionBits + 7) / 8,
+            (s->additionalEncryptionBits + 7) >> 3,
             s->sequencedMessagesOutOfOrder,
             s->sequencedMessagesInOrder,
             s->orderedMessagesOutOfOrder,

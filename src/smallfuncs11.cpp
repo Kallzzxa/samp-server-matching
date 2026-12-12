@@ -695,22 +695,26 @@ void Func00403930(int x, int y)
 // 0x0040ae90
 void *Func0040AE90(void *p_)
 {
-    // Orig homes pp in the param stack slot (store after
-    // lea &p->m_8, reload for the test and after each call)
-    // with p in ESI and &cur->m_8 in EDI.  Volatile pp is
-    // the shape that forces that home slot + reloads; the
-    // head-reference form kept pp in a register instead.
-    CNode0040AE30 *volatile pp = ((CNode0040AE30 *)p_)->m_8;
+    // Orig: p in ESI, &cur->m_8 in EDI, pp homed in the
+    // param slot.  Head is lea eax,[esi+8] / mov [eax],0 and
+    // the loop lea edi,[cur+8] / mov [edi],eax after the
+    // call: both m_8 fields are reached through reference
+    // locals, not direct p->m_8 stores (obj had p in EDI and
+    // a direct load/store head).  Volatile pp keeps the
+    // home slot + reload after each call.
     CNode0040AE30 *p = (CNode0040AE30 *)p_;
+    CNode0040AE30 *&next = p->m_8;
+    CNode0040AE30 *volatile pp = next;
     int i = 1;
-    p->m_8 = 0;
+    next = 0;
     p->m_c = 0;
     while (pp) {
         CNode0040AE30 *cur = pp;
-        pp = cur->m_8;
+        CNode0040AE30 *&cnext = cur->m_8;
+        pp = cnext;
         cur->m_c = p;
         p = cur;
-        cur->m_8 = (CNode0040AE30 *)Func0040AE30(
+        cnext = (CNode0040AE30 *)Func0040AE30(
             (CNode0040AE30 *)&pp, i);
         i++;
     }

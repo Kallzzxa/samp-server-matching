@@ -27,12 +27,32 @@ Designed for GitHub Actions CI (windows-latest) and local VC7.1 matching checks:
     Relocations are never masked here: an 8-byte funclet is half rel32, and
     masked prefixes collide up to 35-way. A relocation crossing a window
     boundary, or a same-section relocation target outside the window, fails
-    closed. Crediting is multiplicity-aware: identical obj copies (same
-    funclet symbol, e.g. an inline parent in several TUs) count once, so the
-    number credited in an equivalence class never exceeds the number of
-    distinct parent instances producing it. A non-empty parent column
-    additionally requires the obj funclet's parent symbol to resolve to that
-    address.
+    closed. A non-empty parent column additionally requires the obj
+    funclet's parent symbol to resolve to that address.
+
+    Symbol aliases (FUNCLET_SYMBOL_ALIASES): TU-local renamed declarations
+    of one known function (every CBit* struct is a renamed RakNet
+    BitStream; its non-virtual dtor is the matched unit at 0x0044d9b0) and
+    operator delete (the matched 5-byte jmp-to-free thunk at 0x004a1368)
+    resolve through an explicit alias table anchored on a canonical symbol
+    that must itself have exactly one known address in
+    units.csv/lib_matched.csv; a missing or ambiguous anchor makes the
+    alias inert. An explicit units/lib entry for the symbol itself always
+    wins over the alias. The alias only supplies the expected target
+    address: credit still requires exact non-relocation bytes AND the
+    original relocation field to imply exactly that address, so an aliased
+    symbol whose original field points anywhere else fails closed. The
+    alias is never derived from the original field (that would be
+    circular for arbitrary symbols); it is a declared identity, of the
+    same standing as a units.csv row under a TU-local fake name.
+
+    Crediting is multiplicity-aware: the original binary keeps many
+    identical funclet copies (not ICF-folded), and each obj window
+    occurrence is a distinct instance in the final link, so windows are
+    NOT deduped by parent symbol. A maximum bipartite assignment pairs
+    matched windows with distinct original funclet addresses, crediting
+    min(original copies, obj windows) per exact byte+relocation pattern
+    and never more originals than exist.
 """
 import argparse
 import csv
@@ -195,8 +215,8 @@ def funclet_parent_symbol(sec, sections):
     name when present (at any offset: VC7.1 packs funclets before the
     __ehhandler in one .text$x section), else from the associative COMDAT
     parent section's value-0 symbol, else the __ehhandler$<parent> symbol.
-    Either may be None; unknown parents are handled conservatively by the
-    multiplicity dedupe in credit_funclets().
+    Either may be None; the parent is used for the optional config parent
+    constraint and diagnostics, not for deduping window occurrences.
     """
     for name, val, sclass in sec["symbols"]:
         m = FUNCLET_SYMBOL_RE.match(name)
@@ -308,6 +328,52 @@ def build_symbol_addresses(rows, target, base_dir):
     return addrs
 
 
+# Declared identities for relocation target symbols that have no
+# units.csv/lib_matched.csv row under their own name. Each rule is
+# (symbol pattern, canonical symbol, rationale); the alias resolves only
+# when the canonical symbol has exactly one known address, so the target
+# is anchored in matched-unit evidence, never in the original field being
+# verified. Patterns are fully anchored and signature-exact: a virtual
+# dtor (@@UAE@XZ), a ctor, or placement delete (??3@YAXPAX0@Z) never
+# matches. If a future TU declares a CBit* class whose dtor is really a
+# different function, its funclets simply fail the implied-target check
+# and earn nothing (fail closed, no false credit).
+FUNCLET_SYMBOL_ALIASES = [
+    # Every CBit* struct in src/ is a TU-local renamed RakNet BitStream
+    # (e.g. CBit22, CBit00464880, CBitStream, CBitLocal30), declared with
+    # a non-virtual dtor and never defined. The BitStream dtor body is
+    # the matched unit ?Free@CUnk0044D9B0@@QAEXXZ at 0x0044d9b0 (27B,
+    # thiscall, frees [ecx+0xc] when [ecx+0x10] && [ecx+4] > 2048 --
+    # BitStream's data/copyData/numberOfBitsUsed layout); config/
+    # matched.txt lists 0x0044d9b0. Same thiscall no-arg signature as
+    # ??1CBit*@@QAE@XZ.
+    (re.compile(r"^\?\?1CBit[A-Za-z0-9_]*@@QAE@XZ$"),
+     "?Free@CUnk0044D9B0@@QAEXXZ"),
+    # operator delete: the matched unit ?Func004A1368@@YAXPAX@Z at
+    # 0x004a1368 is a 5-byte jmp to _free (0x0049f666), the VC7.1
+    # operator-delete body; identical void __cdecl(void*) signature.
+    # config/matched.txt lists 0x004a1368.
+    (re.compile(r"^\?\?3@YAXPAX@Z$"),
+     "?Func004A1368@@YAXPAX@Z"),
+]
+
+
+def resolve_funclet_alias(sym_name, sym_addrs):
+    """Return (address, canonical_symbol) for an aliased symbol.
+
+    address is None when no rule matches, or when the rule's canonical
+    symbol has no unique known address (alias inert, fail closed);
+    canonical_symbol distinguishes the two cases for diagnostics.
+    """
+    for pattern, canonical in FUNCLET_SYMBOL_ALIASES:
+        if pattern.match(sym_name):
+            known = sym_addrs.get(canonical, ())
+            if len(known) == 1:
+                return next(iter(known)), canonical
+            return None, canonical
+    return None, None
+
+
 def verify_funclet_window(orig_bytes, funclet_addr, sec, start, sym_addrs,
                           defined, load_orig_at):
     """Strictly verify one symbol-anchored window against an original funclet.
@@ -334,7 +400,10 @@ def verify_funclet_window(orig_bytes, funclet_addr, sec, start, sym_addrs,
     sibling __ehhandler, has no known original address and fails closed),
     else a symbol defined in the same obj whose section bytes are exact at
     the target address implied by the original field, else a symbol with
-    exactly one known address in sym_addrs. Anything else fails closed.
+    exactly one known address in sym_addrs, else a declared alias
+    (FUNCLET_SYMBOL_ALIASES) anchored on a uniquely-known canonical
+    symbol. Anything else fails closed. In every case the resolved target
+    must equal the address implied by the original field exactly.
     """
     size = len(orig_bytes)
     obj_bytes = sec["bytes"][start:start + size]
@@ -376,6 +445,7 @@ def verify_funclet_window(orig_bytes, funclet_addr, sec, start, sym_addrs,
                        - addend) & 0xFFFFFFFF
         else:
             implied = (orig_field - addend) & 0xFFFFFFFF
+        via = ""
         if sym_sec == sec["index"]:
             if not start <= sym_val < start + size:
                 return "reloc", (f"same-section-target-outside-window:"
@@ -394,14 +464,25 @@ def verify_funclet_window(orig_bytes, funclet_addr, sec, start, sym_addrs,
             target = implied
         elif len(sym_addrs.get(sym_name, ())) == 1:
             target = next(iter(sym_addrs[sym_name]))
+            via = ""
         elif sym_name in sym_addrs:
             return "reloc", f"ambiguous-symbol:{sym_name}"
         else:
-            return "reloc", f"unresolved-symbol:{sym_name}->0x{implied:08x}"
+            # Declared alias only: the expected target comes from the
+            # canonical symbol's known address, and the equality check
+            # below still requires the original field to imply exactly
+            # that address. Never infer the target from the field.
+            target, canonical = resolve_funclet_alias(sym_name, sym_addrs)
+            if target is None:
+                if canonical is not None:
+                    return "reloc", (f"alias-anchor-missing:{sym_name}"
+                                     f" via {canonical}")
+                return "reloc", f"unresolved-symbol:{sym_name}->0x{implied:08x}"
+            via = f" (alias {canonical})"
         if target != implied:
             return "reloc", (f"target-mismatch:{sym_name}"
                              f" known=0x{target:08x} orig=0x{implied:08x}")
-        targets.append(f"{sym_name}->0x{target:08x}")
+        targets.append(f"{sym_name}->0x{target:08x}{via}")
     return "match", ", ".join(targets) if targets else "no relocs"
 
 
@@ -421,15 +502,17 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
     config: {target: {address: parent_address_or_None}}.
     candidates: [{target, source, sections}] per compiled obj.
     Returns (credits, diagnostics); credits are dicts with address, target,
-    source, section, parent_symbol, detail. Each distinct obj funclet
-    instance credits at most one original address, and duplicate instances
-    of the same parent (inline parent compiled into several TUs) count
-    once, so an equivalence class is never credited more times than the
-    number of distinct parents producing it.
+    source, section, parent_symbol, detail. Every obj window occurrence
+    is a distinct instance (the original keeps many identical funclet
+    copies, not ICF-folded, so windows are not deduped by parent symbol);
+    a maximum bipartite assignment pairs instances with distinct
+    original addresses, so an exact byte+relocation pattern is credited
+    min(original copies, obj windows) times and no original address is
+    ever credited twice.
     """
     credits = []
     diag = {"sections": 0, "textx_sections": 0, "textx_sizes": {},
-             "instances": 0, "deduped": 0, "near_miss": {},
+             "instances": 0, "alias_credits": 0, "near_miss": {},
              "skipped_config": [], "uncredited": [],
              "window_sizes": {}, "anchors": {}, "symbol_kinds": {},
              "no_funclet_symbol_sections": 0, "alias_windows": 0,
@@ -452,7 +535,7 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
         for addr, orig in orig_by_addr.items():
             by_size.setdefault(len(orig), []).append(addr)
 
-        instances = {}  # dedupe key -> instance dict
+        instances = []  # one per matched obj window occurrence
         for cand in candidates:
             if cand["target"] != target:
                 continue
@@ -470,7 +553,6 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
                              for off, (rtype, sym_name, sym_val, sym_sec)
                              in sec["relocs"].items()},
                             sec["index"])
-            occurrence = {}
             for sec in sections:
                 diag["sections"] += 1
                 if sec["name"].startswith(".text$x"):
@@ -509,6 +591,7 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
                         continue
                     matches = []
                     details = {}
+                    near = set()
                     for addr in by_size[size]:
                         status, why = verify_funclet_window(
                             orig_by_addr[addr], addr, sec, win["start"],
@@ -517,65 +600,69 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
                             matches.append(addr)
                             details[addr] = why
                         elif status == "reloc":
+                            near.add(why)
+                    if not matches:
+                        # Near misses are per unmatched window (once per
+                        # distinct reason), not per window x original
+                        # pair, so counts read as window counts. A window
+                        # that matched some original is not a near miss
+                        # against the others.
+                        for why in near:
                             diag["near_miss"][why] = \
                                 diag["near_miss"].get(why, 0) + 1
-                    if not matches:
                         continue
-                    parent = win["parent"]
-                    funclet_sym = win["symbol"]
-                    masked = bytearray(
-                        sec["bytes"][win["start"]:win["end"]])
-                    win_relocs = {off - win["start"]: r
-                                  for off, r in sec["relocs"].items()
-                                  if win["start"] <= off < win["end"]}
-                    for off in win_relocs:
-                        masked[off:off + 4] = b"\x00\x00\x00\x00"
-                    signature = (bytes(masked),
-                                 tuple(sorted((off, r[0], r[1])
-                                              for off, r
-                                              in win_relocs.items())))
-                    if funclet_sym:
-                        key = ("sym", funclet_sym)
-                    elif parent:
-                        nth = occurrence.get((parent, signature), 0)
-                        occurrence[(parent, signature)] = nth + 1
-                        key = ("parent", parent, signature, nth)
-                    else:
-                        # No parent identity: count an equivalence class
-                        # once globally rather than risk counting one
-                        # inline parent compiled into many TUs as many
-                        # distinct parents.
-                        key = ("unknown", signature)
-                    if key in instances:
-                        diag["deduped"] += 1
-                        continue
-                    instances[key] = {
+                    # Multiplicity: this window occurrence is its own
+                    # instance even if the same parent/signature was
+                    # already seen in another TU or section. The
+                    # bipartite assignment below caps credits at the
+                    # number of original copies of the pattern.
+                    instances.append({
                         "matches": matches, "details": details,
-                        "parent": parent, "source": cand["source"],
+                        "parent": win["parent"], "source": cand["source"],
                         "section": sec["name"],
                         "window_start": win["start"], "window_size": size,
-                        "anchor": win["anchor"]}
+                        "anchor": win["anchor"]})
         diag["instances"] += len(instances)
 
-        credited = set()
-        for inst in sorted(instances.values(),
-                           key=lambda d: (d["source"], d["section"],
-                                          d["window_start"],
-                                          d["parent"] or "")):
-            eligible = []
-            for addr in inst["matches"]:
-                if addr in credited:
-                    continue
+        # Maximum bipartite assignment instances -> original addresses
+        # (augmenting paths; a greedy pass could starve an instance that
+        # matches only one original when an earlier instance matching
+        # several takes it first). Eligibility includes the optional
+        # parent-address constraint from the config.
+        ordered = sorted(instances,
+                         key=lambda d: (d["source"], d["section"],
+                                        d["window_start"],
+                                        d["parent"] or ""))
+        eligible = []
+        for inst in ordered:
+            addrs = []
+            for addr in sorted(inst["matches"]):
                 parent_addr = wanted[addr]
                 if parent_addr is not None:
                     known = sym_addrs.get(inst["parent"] or "", ())
                     if len(known) != 1 or next(iter(known)) != parent_addr:
                         continue
-                eligible.append(addr)
-            if not eligible:
-                continue
-            addr = min(eligible)
-            credited.add(addr)
+                addrs.append(addr)
+            eligible.append(addrs)
+        owner = {}  # original address -> instance index
+
+        def augment(i, seen):
+            for addr in eligible[i]:
+                if addr in seen:
+                    continue
+                seen.add(addr)
+                if addr not in owner or augment(owner[addr], seen):
+                    owner[addr] = i
+                    return True
+            return False
+
+        for i in range(len(ordered)):
+            augment(i, set())
+        credited = set(owner)
+        for addr in sorted(owner):
+            inst = ordered[owner[addr]]
+            if "(alias " in inst["details"][addr]:
+                diag["alias_credits"] += 1
             credits.append({"target": target, "address": addr,
                             "source": inst["source"],
                             "section": inst["section"],
@@ -741,8 +828,8 @@ def main():
                   f"({c['anchor']}) parent={c['parent']} "
                   f"relocs: {c['detail']}")
         print(f"Funclet summary: {len(credits)}/{total_wanted} credited "
-              f"({diag['instances']} distinct obj instances, "
-              f"{diag['deduped']} duplicate copies deduped, "
+              f"({diag['instances']} matched obj window occurrences, "
+              f"{diag['alias_credits']} via symbol alias, "
               f"{diag['textx_sections']} .text$x sections seen)")
         if diag["textx_sizes"]:
             sizes = ", ".join(f"{size}B x{n}" for size, n in

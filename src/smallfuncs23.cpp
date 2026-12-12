@@ -126,17 +126,17 @@ extern "C" int __stdcall __crtInitCritSecNoSpinCount(void *p, int spin)
 
 // 0x004a9f3d (__security_check_cookie, fastcall cookie in ecx)
 extern unsigned int g_004EC7B4;
-extern __declspec(noreturn) void Helper004A9F0C();
+extern void Helper004A9F0C();
 
-// Orig: jne +1 / ret / jmp fail.  Under the file-wide /Os
-// both branch forms lay out je/jmp/ret instead; this CRT
-// helper is /Ot-shaped like the shift helpers below.
+// Orig: jne +1 / ret / jmp fail.  Both branch forms with a
+// noreturn fail helper laid out je/jmp/ret (/Os and /Ot);
+// a plain declaration makes the fail call a sibling tail
+// jump, which is the jne-over-ret layout.
 #pragma optimize("t", on)
 void __fastcall Func004A9F3D(unsigned int cookie)
 {
-    if (cookie == g_004EC7B4)
-        return;
-    Helper004A9F0C();
+    if (cookie != g_004EC7B4)
+        Helper004A9F0C();
 }
 #pragma optimize("s", on)
 
@@ -292,27 +292,25 @@ extern "C" char *_itoa(int val, char *buf, int radix)
 #pragma optimize("s", on)
 
 // 0x004ab6aa (__errcode)
-extern "C" int _errcode(unsigned char arg)
+// Orig tests AL but finishes movzx eax,al / and 2 / shl 1.
+// Widening locals (int, unsigned short) were folded away;
+// an int parameter tested through unsigned char casts
+// keeps AL for the tests and needs the movzx at the end.
+extern "C" int _errcode(int arg)
 {
-    if (arg & 0x20) {
+    if ((unsigned char)arg & 0x20) {
         return 5;
     }
-    if (arg & 8) {
+    if ((unsigned char)arg & 8) {
         return 1;
     }
-    if (arg & 4) {
+    if ((unsigned char)arg & 4) {
         return 2;
     }
-    if (arg & 1) {
+    if ((unsigned char)arg & 1) {
         return 3;
     }
-    {
-        // Orig movzx eax,al before and/shl.  An int local is
-        // folded away (and 2 needs only AL); widening
-        // through an unsigned short local materializes it.
-        unsigned short w = arg;
-        return (w & 2) << 1;
-    }
+    return (arg & 2) << 1;
 }
 
 // 0x004af94f (___shr_12) / 0x004af921 (___shl_12)
@@ -322,37 +320,32 @@ extern "C" int _errcode(unsigned char arg)
 extern "C" void __shr_12(unsigned int *p)
 {
     // Orig: EDX=p[2], ECX=p[1], copies in ESI/EDI, p[1]
-    // stored first, then p[0] computed into ECX, p[2]
-    // stored before p[0].  Declaring mid before hi (but
-    // assigning hi first) plus an explicit lo temp held
-    // across the p[2] store is that allocation/order.
-    unsigned int mid;
+    // stored first, p[2] stored after pop edi.  Obj was
+    // same size with hi/mid registers swapped; writing
+    // the shifted-in bit first in each or is the untried
+    // operand order for that allocation.
     unsigned int hi = p[2];
-    mid = p[1];
-    p[1] = (mid >> 1) | (hi << 31);
+    unsigned int mid = p[1];
+    p[1] = (hi << 31) | (mid >> 1);
     unsigned int lo = p[0];
-    lo = (lo >> 1) | (mid << 31);
+    lo = (mid << 31) | (lo >> 1);
     p[2] = hi >> 1;
     p[0] = lo;
 }
 
 extern "C" void __shl_12(unsigned int *p)
 {
-    // Orig: lo in ESI (add esi,esi), mid in EDI loaded
-    // before the p[0] store, lea esi,[edi+edi] for mid<<1.
-    // Declaring mid before any store + shift forms.
-    // Orig lo in ESI / mid in EDI, both loaded before the
-    // p[0] store; loading both up front is that shape.
-    // Orig keeps lo in ESI and mid in EDI (both callee-
-    // saved, push/pop around the body); declaring mid
-    // before lo steers that allocation.
-    unsigned int mid;
+    // Orig: lo in ESI (add esi,esi), mid in EDI, p[1]/p[2]
+    // stored last after pop edi.  Obj kept mid in EDX and
+    // stored early (41 vs 46); loading all three words up
+    // front and writing the stores in reverse order is
+    // the shape that keeps mid callee-saved.
     unsigned int lo = p[0];
-    mid = p[1];
-    p[0] = lo + lo;
+    unsigned int mid = p[1];
     unsigned int hi = p[2];
-    p[1] = (mid + mid) | (lo >> 31);
     p[2] = (hi << 1) | (mid >> 31);
+    p[1] = (mid + mid) | (lo >> 31);
+    p[0] = lo + lo;
 }
 #pragma optimize("s", on)
 
@@ -424,10 +417,12 @@ extern __declspec(dllimport) void *__stdcall Import004B20AC(void *mod,
 extern __declspec(dllimport) __declspec(noreturn) void __stdcall
 Import004B21C4(int code);
 
-// Orig ends at the ExitProcess call with no ret/int3
-// tail.  noreturn on the definition emitted a trailing
-// int3; noreturn on the import alone should drop the
-// epilog without the unreachable marker.
+// Obj is orig + trailing int3, and the byte after the
+// recorded 47-byte orig body in the clean binary is
+// exactly that int3 (0xcc at 0x004a27fa, before the next
+// function at 0x004a27fb): the asm inventory size is one
+// short, not a codegen difference.  Coordinator: extend
+// asm/text/func_004a27cb.s + functions.csv size to 48.
 extern "C" void __crtExitProcess(int code)
 {
     void *mod = Import004B21C8(g_sz004C060C);
@@ -563,9 +558,12 @@ extern void Helper004A5935(void *p);
 extern __declspec(dllimport) __declspec(noreturn) void __stdcall
 Import004B21B8(unsigned int code);
 
-// Orig ends at the ExitThread call, no pop esi epilog
-// after it.  noreturn on the definition still emitted
-// the pop; noreturn on the import alone is the lever.
+// Obj is orig + pop esi, and the byte after the recorded
+// 48-byte orig body in the clean binary is exactly that
+// pop esi (0x5e at 0x004a1e5b, before the next function
+// at 0x004a1e5c): the asm inventory size is one short,
+// not a codegen difference.  Coordinator: extend
+// asm/text/func_004a1e2b.s + functions.csv size to 49.
 extern "C" void _endthreadex(unsigned int code)
 {
     void *ptd;

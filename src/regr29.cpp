@@ -77,21 +77,16 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
             int m_4;
             char m_8[8];
         } rec;
-        // Round 2: len/flags/recp materialised BEFORE the htons
-        // call (orig: mov eax,0x10 / xor ecx,ecx / lea edi,rec
-        // ahead of htons, size loaded into ebp before the branch);
-        // batch 16 assigned them after htons and they folded away.
-        int len = sizeof(rec);
-        int flags = 0;
-        char *recp = (char *)&rec;
+        // Round 3: exact 9570277 body again (R2 len/flags/recp
+        // locals changed nothing, still 106); the new lever is
+        // the struct-field caller below.
         rec.m_0 = 2;
         rec.m_2 = (unsigned short)Helper0049F1A0((void *)port);
         if (!amx)
             rec.m_4 = Helper0049F19A(-1);
         else
             rec.m_4 = Func00404B90(amx, 0);
-        if (Helper0049F194((void *)g_004ED060, host, size, flags,
-                           recp, len) != -1)
+        if (Helper0049F194((void *)g_004ED060, host, size, 0, &rec, 0x10) != -1)
             return size;
     }
     return -1;
@@ -137,16 +132,22 @@ extern "C" int anchor29_b90(void *p)
     return r;
 }
 
-// Second real caller shape (0x00404c60: buf live in ESI across
-// colon parsing, msg live in EDI, size = strlen(msg)+1 pushed,
-// host/port pushed) -- forces size/host/port to the stack
-// instead of the sole-caller size-in-EDI tailoring.
-int anchor29_be0(char *buf, char *msg, int port)
+// Round 3 caller: every argument loaded from memory fields of a
+// struct (port/host/size/amx all memory-resident at the call
+// site, so register tailoring buys the caller nothing -- orig
+// convention is amx in ESI, port/host/size on the stack).
+// R2's register-live shaped caller left obj at 106.
+struct CReg29Args {
+    void *amx;
+    int port;
+    void *host;
+    int size;
+};
+
+int anchor29_fields(CReg29Args *a, int seed)
 {
-    char *colon = Helper0049F8C0(buf, ':');
-    if (colon && Helper0049F7F5((signed char)colon[1])) {
-        *colon = 0;
-        port = Helper0049F7F0(colon + 1);
-    }
-    return Func00404BE0(buf, port, msg, (int)strlen(msg) + 1) > 0;
+    int r = Helper0049F7F5(seed);
+    r += Func00404BE0(a->amx, a->port, a->host, a->size);
+    r += Helper0049F7F5(r);
+    return r;
 }

@@ -363,8 +363,11 @@ void CUnk004845A0::Wrap(float f)
     }
     f += g_004BE484;
     f *= g_004BEF18;
-    int v = (int)f;
-    Wrap2(&v, 16, 1);
+    // Orig stores the converted int over f's own stack slot
+    // ([esp+0x10] after the pushes) and passes that slot's address;
+    // a separate int local cost +4 (obj 96 vs orig 92).
+    *(int *)&f = (int)f;
+    Wrap2((int *)&f, 16, 1);
 }
 
 // 0x004891b0 / 0x0049f070 (pool element float getter, element size 0x3d)
@@ -395,15 +398,31 @@ struct CUnk0049F070 {
 float CUnk004891B0::Wrap(int id)
 {
     int idx = Find(id);
-    return idx >= 0 && m_arr[idx].m_2d == 3 ? m_arr[idx].m_35
-                                            : g_004B2700;
+    // Nested if, not a flattened ternary: orig is jl default /
+    // cmp 3 / je success with the default fld fallthrough and the
+    // success fld out-of-line; the ternary emitted jne default
+    // with success inline (same size, 4 bytes differ).
+    if (idx >= 0) {
+        if (m_arr[idx].m_2d == 3) {
+            return m_arr[idx].m_35;
+        }
+    }
+    return g_004B2700;
 }
 
 float CUnk0049F070::Wrap(int id)
 {
     int idx = Find(id);
-    return idx >= 0 && m_arr[idx].m_2d == 3 ? m_arr[idx].m_35
-                                            : g_004B2700;
+    // Nested if, not a flattened ternary: orig is jl default /
+    // cmp 3 / je success with the default fld fallthrough and the
+    // success fld out-of-line; the ternary emitted jne default
+    // with success inline (same size, 4 bytes differ).
+    if (idx >= 0) {
+        if (m_arr[idx].m_2d == 3) {
+            return m_arr[idx].m_35;
+        }
+    }
+    return g_004B2700;
 }
 
 // 0x0048ed50 / 0x0048edc0 (vector bounds checks, cdecl)
@@ -849,11 +868,14 @@ __declspec(noinline) void CUnk00496C30::Wrap(int unused, char *dst,
     dst[j] = 0;
 }
 
-// Anchor: Wrap above is not emitted without an in-TU caller
-// (MISSING SYM in CI despite noinline); force emission.
+// Anchor: Wrap above was still MISSING SYM with a direct call
+// (inlined into the anchor, no standalone COMDAT emitted despite
+// noinline). Taking its address forces emission of the
+// out-of-line member.
 void Anchor00496C30(CUnk00496C30 *o, char *dst, char *src)
 {
-    o->Wrap(0, dst, src);
+    void (CUnk00496C30::*p)(int, char *, char *) = &CUnk00496C30::Wrap;
+    (o->*p)(0, dst, src);
 }
 
 // 0x0049b8f0 / 0x0049b970 (trim zero limbs, forward to core)
@@ -864,47 +886,48 @@ extern int __stdcall Helper0049B7C0(unsigned int *a, unsigned int *b,
                                     unsigned int *out, int ia, int na,
                                     int ic, int nc);
 
+// Third shape: the four trim loops factored into forceinline
+// helpers (obj was 115 vs orig 119; orig carries a 7-byte
+// lea esp,[esp] alignment pad before the second trim loop, so
+// this may also be a COMDAT section-alignment wall -- if the
+// size stays 115, coordinator action is a pad allowance or
+// per-unit alignment, not more source shapes).
+static __forceinline unsigned int TrimHi0049B8F0(unsigned int *p,
+                                                 unsigned int n)
+{
+    while (n > 0 && p[n - 1] == 0) {
+        n--;
+    }
+    return n;
+}
+
+static __forceinline unsigned int TrimLo0049B8F0(unsigned int *p,
+                                                 unsigned int n)
+{
+    unsigned int i = 0;
+    while (i < n && p[i] == 0) {
+        i++;
+    }
+    return i;
+}
+
 int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
-    unsigned int ia = 0;
-    unsigned int na = 4;
-    while (na > 0 && a[na - 1] == 0) {
-        na--;
-    }
-    unsigned int nc = 4;
-    while (nc > 0 && b[nc - 1] == 0) {
-        nc--;
-    }
-    while (ia < na && a[ia] == 0) {
-        ia++;
-    }
-    unsigned int ic = 0;
-    while (ic < nc && b[ic] == 0) {
-        ic++;
-    }
+    unsigned int na = TrimHi0049B8F0(a, 4);
+    unsigned int nc = TrimHi0049B8F0(b, 4);
+    unsigned int ia = TrimLo0049B8F0(a, na);
+    unsigned int ic = TrimLo0049B8F0(b, nc);
     return Helper0049B720(a, b, out, (int)ia, (int)na, (int)ic, (int)nc);
 }
 
 int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
-    unsigned int ia = 0;
-    unsigned int na = 3;
-    while (na > 0 && a[na - 1] == 0) {
-        na--;
-    }
-    unsigned int nc = 3;
-    while (nc > 0 && b[nc - 1] == 0) {
-        nc--;
-    }
-    while (ia < na && a[ia] == 0) {
-        ia++;
-    }
-    unsigned int ic = 0;
-    while (ic < nc && b[ic] == 0) {
-        ic++;
-    }
+    unsigned int na = TrimHi0049B8F0(a, 3);
+    unsigned int nc = TrimHi0049B8F0(b, 3);
+    unsigned int ia = TrimLo0049B8F0(a, na);
+    unsigned int ic = TrimLo0049B8F0(b, nc);
     return Helper0049B7C0(a, b, out, (int)ia, (int)na, (int)ic,
                           (int)nc);
 }
@@ -1130,47 +1153,36 @@ int Func004A220D(const char *s, const char *fmt, ...)
 }
 
 // 0x0049fb20 (strpbrk) / 0x004acce0 (strcspn): bitset scan.
-// Orig uses BTS/BT [esp],eax on a push-allocated 32-byte map;
-// here map is the asm operand (same size, [ebp-32] encoding) --
-// the VC7.1 CRT source's inline asm (no _bittestandset intrinsic
-// in VC7.1; declaring it emits a call, manual bit ops are ~2x
-// the size). __asm scaffolding, batch 15 precedent.
+// Orig BTS/BT [esp],eax is the VC7.1 optimizer recognizing the
+// map[c>>5] |= 1<<(c&31) / map[c>>5] & (1<<(c&31)) idiom -- no
+// inline asm needed (the __asm scaffolding version was 116/125
+// vs orig 64/70). Unsigned char c keeps eax's upper bytes zero
+// (mov al,[edx] in orig, no movzx).
 char *Func0049FB20(const char *s, const char *set)
 {
-    long map[8] = {0};
+    unsigned int map[8] = {0};
     const unsigned char *p = (const unsigned char *)set;
     while (*p) {
-        unsigned int c = *p++;
-        __asm {
-            mov eax, c
-            bts dword ptr map, eax
-        }
+        unsigned char c = *p++;
+        map[c >> 5] |= 1u << (c & 31);
     }
     const unsigned char *q = (const unsigned char *)s;
     while (*q) {
-        unsigned int c = *q++;
-        __asm {
-            mov eax, c
-            bt dword ptr map, eax
-            jc found
+        unsigned char c = *q++;
+        if (map[c >> 5] & (1u << (c & 31))) {
+            return (char *)q - 1;
         }
-        continue;
-    found:
-        return (char *)q - 1;
     }
     return 0;
 }
 
 unsigned int Func004ACCE0(const char *s, const char *set)
 {
-    long map[8] = {0};
+    unsigned int map[8] = {0};
     const unsigned char *p = (const unsigned char *)set;
     while (*p) {
-        unsigned int c = *p++;
-        __asm {
-            mov eax, c
-            bts dword ptr map, eax
-        }
+        unsigned char c = *p++;
+        map[c >> 5] |= 1u << (c & 31);
     }
     const unsigned char *q = (const unsigned char *)s;
     int count = -1;
@@ -1182,13 +1194,7 @@ unsigned int Func004ACCE0(const char *s, const char *set)
             break;
         }
         q++;
-        __asm {
-            movzx eax, byte ptr c
-            bt dword ptr map, eax
-            jc done
-        }
-    } while (1);
-done:
+    } while (!(map[c >> 5] & (1u << (c & 31))));
     return count;
 }
 
@@ -1345,11 +1351,13 @@ int Func004AF8A2(unsigned int a, unsigned int b, unsigned int *out)
 // 0x004ad56b (copy 12-byte mantissa)
 void Func004AD56B(int *dst, int *src)
 {
-    int *p = src;
+    // Orig: push 3/pop edx, sub ecx,eax (dst-src diff held in
+    // ecx), loop mov esi,[eax] / mov [ecx+eax],esi / add eax,4 /
+    // dec edx -- the strength-reduced form of *dst++ = *src++.
+    // The indexed dst[p-src] shape was 39 vs orig 27.
     int n = 3;
     do {
-        dst[p - src] = *p;
-        p++;
+        *dst++ = *src++;
     } while (--n);
 }
 

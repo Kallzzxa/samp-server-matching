@@ -187,7 +187,14 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     int maxBits;
     unsigned char needWrite0;
     CPacket45 *packet;
-    int i;
+    // Orig i is unsigned: it lives in ebx as the zero
+    // register through the resend loop (mov ebx,0 / adc
+    // edx,ebx on the Serialize add, xor ebx,ebx, cmp
+    // eax,ebx), is spilled to its slot at the priority
+    // loop (mov [esp+0x2c],ebx) and compared unsigned
+    // (cmp eax,4 / jb). int i gave a countdown slot and
+    // adc edx,0 (frame 0x28 vs orig 0x2c).
+    unsigned int i;
 
     maxBits = mtuSize - 0x1c;
     if (m_484.Get())
@@ -240,12 +247,17 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
             goto done;
         }
         if (plugins->m_4 > 0) {
+            // Orig zeroes edi (j) before the division and
+            // pushes it as the __aulldiv high word (xor
+            // edi,edi / push edi / push 0x3e8); declaring j
+            // after the division gave push 0.
+            unsigned int j = 0;
             int timeMs = (int)(currentTime / 1000);
             CAddr45 addr;
             addr.m_0 = addrIp;
             addr.m_4 = (unsigned short)addrPort;
-            for (unsigned int i = 0; i < plugins->m_4; i++)
-                plugins->m_0[i]->V9(packet, m_6f8, addr,
+            for (; j < plugins->m_4; j++)
+                plugins->m_0[j]->V9(packet, m_6f8, addr,
                                     timeMs, 1);
         }
         m_374++;
@@ -288,6 +300,11 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
             }
             reliable = (packet->m_c == 8 || packet->m_c == 10 ||
                         packet->m_c == 9) ? 1 : 0;
+            // Orig zeroes edi (j) inside the m_318 add
+            // (mov edi,0 / adc ecx,edi) before the plugin
+            // loop; j declared in the for-init gave
+            // adc ecx,0 and xor edi,edi after the division.
+            unsigned int j = 0;
             m_2f8[i]++;
             if (reliable)
                 m_308[i]++;
@@ -297,7 +314,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                 CAddr45 addr;
                 addr.m_0 = addrIp;
                 addr.m_4 = (unsigned short)addrPort;
-                for (unsigned int j = 0; j < plugins->m_4; j++)
+                for (; j < plugins->m_4; j++)
                     plugins->m_0[j]->V9(packet, m_6f8, addr,
                                         timeMs, 1);
             }
@@ -626,11 +643,11 @@ extern void Helper00408130_45(void *db, char *z); // sqlite3DbFree
 // OE_None 0, OE_Rollback 1, OE_Abort 2, OE_Fail 3,
 // OE_Ignore 4, OE_Replace 5, OE_Default 99.
 // CI reports MISSING SYM for this definition even with the
-// calling anchor below; taking its address in the anchor and
-// dropping noinline are the round-2 emission hypotheses.
-// NOTE: this is SQLite -- units.csv row should also get /Ob1
-// like parseModifier (currently compiled /Ob2 with Send).
-void Func004402E0(
+// calling anchor below (round 1 noinline, round 2 dropping
+// noinline + taking its address in the anchor, /Ob1 row).
+// Round 3: dllexport forces emission of the COMDAT; the
+// body bytes are unaffected.
+__declspec(dllexport) void Func004402E0(
     CParse45 *pParse, CTable45 *pTab, int baseCur,
                   int regRowid, int *aRegIdx, int rowidChng,
                   int isUpdate, int overrideError,
@@ -843,15 +860,19 @@ void Func004402E0(
 // callee-saved EBX in the anchor; orig parseModifier takes
 // p in EBX and does not push it (obj had p=ECX, push ebx,
 // mov ebx,ecx, frame 0x6c vs orig 0x68).
-int Anchor45(const char *z, CDate45 *p, int i)
+int Anchor45(const char *z, CDate45 *p, CDate45 *q,
+             CDate45 *r, int i)
 {
-    // Two calls: p stays live across the first, so the anchor
-    // must home it in a callee-saved register and pass it
-    // from there to the second call (orig convention p=EBX;
-    // single-call anchor passed p in ECX).
+    // Round 3: two calls with p live across the first still
+    // passed p in ECX (obj push ebx / mov ebx,ecx, frame
+    // 0x6c vs orig 0x68, pop ebx at every exit). q and r
+    // stay live across both calls so the anchor must home
+    // three pointers in callee-saved registers; p, used
+    // first, should take EBX and steer the static
+    // convention to orig p=EBX. z dies at the first call.
     int rc = Func00411CD0(z, p);
-    rc += Func00411CD0(z, p);
-    return rc + i + p->m_8 + p->m_c;
+    rc += Func00411CD0("utc", p);
+    return rc + i + p->m_8 + q->m_c + r->m_10;
 }
 
 // Anchor: force emission of Func004402E0 (MISSING SYM in CI

@@ -246,10 +246,10 @@ struct CUnk00473F40 {
     // returned in EAX -- a static member, not __cdecl member
     // (QAA symbol never emitted).  units.csv row must change
     // to ?Wrap@CUnk00473F40@@SA?AUCRet00473F40@@PAUCObj00473F40@@Z
-    __declspec(noinline) static CRet00473F40 Wrap(CObj00473F40 *p);
+    __declspec(dllexport) static CRet00473F40 Wrap(CObj00473F40 *p);
 };
 
-__declspec(noinline) CRet00473F40 CUnk00473F40::Wrap(CObj00473F40 *p)
+__declspec(dllexport) CRet00473F40 CUnk00473F40::Wrap(CObj00473F40 *p)
 {
     CVec00473F40 v;
     v.m_0 = p->m_4;
@@ -535,13 +535,11 @@ struct CUnk00466080 {
 
 void CUnk00466080::Wrap()
 {
-    int i = 0;
     g_i004F6348 = 0;
     memset(g_arr004F6350, 0, sizeof(g_arr004F6350));
     int max = m_30d50;
     m_30d54 = 0;
-    if (max >= 0) {
-    do {
+    for (int i = 0; i <= max; i++) {
         if (Get((unsigned short)i)) {
             CId19 id;
             g_p004FC438->m_40->GetId(&id, i);
@@ -560,7 +558,6 @@ void CUnk00466080::Wrap()
             m_30d54++;
         }
     next: ;
-    } while (++i <= max);
     }
 }
 
@@ -644,9 +641,16 @@ CUnk00468230::CUnk00468230(char *name)
 
 // 0x00468c80 (case-insensitive substring search)
 // Orig compares only AL/DL after each call (cmp al,dl /
-// cmp bl,al): the tolower helper returns char, and char args
-// are pushed in ECX/EAX with only the low byte set.
-extern char Helper00468C60(char c);
+// cmp bl,al) and relies on ecx/edx surviving the helper
+// calls (first in DL, q in ECX): like Func00468D50 in
+// smallfuncs12, that needs the helper body visible in this
+// TU, int(char) signature, results cast to char.
+__declspec(noinline) int Helper00468C60_19(char c)
+{
+    if (c > 0x60 && c < 0x7b)
+        return c - 0x20;
+    return c;
+}
 
 char *Func00468C80(char *s, char *sub)
 {
@@ -654,24 +658,26 @@ char *Func00468C80(char *s, char *sub)
     if (!c)
         return 0;
     for (;;) {
-        char first = Helper00468C60(*sub);
-        while (Helper00468C60(c) != first) {
+        char first = (char)Helper00468C60_19(*sub);
+        while ((char)Helper00468C60_19(c) != first) {
             c = *++s;
             if (!c)
                 break;
         }
         if (!*s)
             return 0;
-        if (Helper00468C60(*s) == Helper00468C60(*sub)) {
-            char *q = sub;
+        char *q = sub;
+        if ((char)Helper00468C60_19(*s) ==
+            (char)Helper00468C60_19(*sub)) {
             int off = s - sub;
             for (;;) {
                 char d = q[1];
                 q++;
                 if (!d)
                     return s;
-                char r = Helper00468C60(*(char *)(off + (int)q));
-                if (r != Helper00468C60(d))
+                if ((char)Helper00468C60_19(
+                        *(char *)(off + (int)q)) !=
+                    (char)Helper00468C60_19(d))
                     break;
             }
         }
@@ -944,7 +950,8 @@ CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
     // Orig has result + cleanup temps in separate slots and
     // ebx/esi/edi pushed; init-form named local, no optimize
     // pragma (the pragma dropped 4 bytes of saves/frame).
-    CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
+    CObj004910C0 *p;
+    p = new CObj004910C0(a, b, c, d, e);
     return p;
 }
 
@@ -966,20 +973,21 @@ struct CUnk0049AE60 {
 char **CUnk0049AE60::Wrap(char **out, char *first, char *last)
 {
     // Orig keeps ebx = &m_4 across the call and uses it in
-    // both duplicated return tails.
-    char **buf = &m_4;
+    // both duplicated return tails: a reference to m_4 is
+    // that shape (a plain char** local was optimized away).
+    char *&buf = m_4;
     char *p;
     if (m_18 >= 16)
-        p = *buf;
+        p = buf;
     else
-        p = (char *)buf;
+        p = (char *)&buf;
     int off = first == 0 ? 0 : first - p;
     Method00469A00(off, last == 0 ? 0 : last - first);
     if (m_18 >= 16) {
-        *out = *buf + off;
+        *out = buf + off;
         return out;
     }
-    *out = (char *)buf + off;
+    *out = (char *)&buf + off;
     return out;
 }
 
@@ -1094,21 +1102,34 @@ struct CUnk0049B000 : CExcBase19 {
     CUnk0049B000(const CUnk0049B000 &other);
 };
 
-struct CUnk0049B060 : CUnk0049B000 {
+struct CUnk0049B060 {
+    void *m_vptr;
+    char _pad[0x28 - 4];
     int m_28;
     int m_2c;
     CUnk0049B060(int a, int b);
+};
+
+struct CCall0049B060 {
+    void Base(const CStrExc19 &s);
 };
 
 extern char g_sz004C0224[];
 extern char g_sz004BB9B4[];
 
 // 0x0049b060 (derived exception ctor)
+// Orig: temp string freed right after the base-ctor call,
+// then m_2c/m_28 stores, vptr store last, no extra EH state
+// transitions -- written manually instead of derived-init.
 CUnk0049B060::CUnk0049B060(int a, int b)
-    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe))
 {
-    m_28 = a;
+    {
+        CStrExc19 s(g_sz004C0224, 0xe);
+        ((CCall0049B060 *)this)->Base(s);
+    }
     m_2c = b;
+    m_28 = a;
+    m_vptr = (void *)0x004c021c;
 }
 
 // 0x0046a0c0 (throw derived exception; orig calls base ctor

@@ -220,8 +220,12 @@ static char *Func00419820_37C(CUnk00419820 *op,
                                                     char *buf, int n)
 {
     switch (op->m_1) {
-    // Round 2: keyinfo case first in source -- orig emits its
-    // block first (obj round 1 emitted "program" first, +14 B).
+    // Round 3: exact 9570277 case order restored (R2 keyinfo-
+    // first grew obj 740 -> 768 despite orig emitting the
+    // keyinfo block first).
+    case -18:
+        Helper004189F0_37C(n, buf, "program");
+        return buf;
     case -17:
     case -6: {
         CKeyInfo37C *key = (CKeyInfo37C *)op->m_10;
@@ -259,9 +263,6 @@ static char *Func00419820_37C(CUnk00419820 *op,
         buf[i + 1] = 0;
         return buf;
     }
-    case -18:
-        Helper004189F0_37C(n, buf, "program");
-        return buf;
     case -15:
         Helper004189F0_37C(n, buf, "intarray");
         return buf;
@@ -331,17 +332,28 @@ static __declspec(noinline) int Dummy0041C8B0_37B(int regPrev,
 
 // Full 9570277 Anchor37F4 term order recreated with the shaped
 // dummies above (round 1 kept only the two real terms).
-int Anchor37F4_37B(void *p, int i)
+// Round 3: the two real callees get DISTINCT derived arguments
+// (buf/out/op/zTemp are different values, each live after its
+// call via the trailing terms) instead of the same-value (p, p)
+// pattern -- in the split TU the same-value pattern lets the
+// convention tailor buf==out / op==buf and flip arg1 to the
+// stack (DA70 +72, 19820 +14); distinct live values force the
+// orig register convention (eax=type/op, ecx=buf, esi=out).
+int Anchor37F4_37B(void *p, void *q, int i)
 {
     int token = i;
+    const unsigned char *buf = (const unsigned char *)p + i;
+    CUnk0040DA70 *out = (CUnk0040DA70 *)q;
+    CUnk00419820 *op = (CUnk00419820 *)p;
+    char *zTemp = (char *)q + i;
     return Dummy00403AA0_37B(i, (char)i, (char)i, p, i) +
            Dummy00405120_37B((int *)p, p, i) +
            (Dummy004053D0_37B((char *)p, (char *)p, (unsigned int)i) != 0) +
            Dummy00405F60_37B((int *)p, (int *)p, i, i) +
-           Func0040DA70_37C((unsigned int)i, (const unsigned char *)p,
-                            (CUnk0040DA70 *)p) +
+           Func0040DA70_37C((unsigned int)i, buf, out) +
            Dummy00410A30_37B((const char *)p, &token) +
-           (Func00419820_37C((CUnk00419820 *)p, (char *)p, i) != 0) +
-           Dummy0041C8B0_37B(i, p, p, p, p, i, p, i, i) +
-           token;
+           (Func00419820_37C(op, zTemp, i) != 0) +
+           Dummy0041C8B0_37B(i, p, q, p, q, i, p, i, i) +
+           (int)(buf - (const unsigned char *)p) +
+           (int)(zTemp - (char *)q) + token;
 }

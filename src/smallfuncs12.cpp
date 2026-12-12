@@ -965,28 +965,25 @@ __declspec(noinline) int Helper00468C60_12(char c)
 
 int Func00468D50(const char *a, const char *b, unsigned int n)
 {
-    if (!n)
-        return 0;
-    do {
-        // Orig loads *b into DL before *a into CL (a=ESI,
-        // b=EDI, n=EBP, both chars live across the calls);
-        // loading a0 first spilled it to a stack slot.
-        // Orig: b0 in DL (not zero-extended), a0 zero-extended
-        // in ECX, ca in BL; char-typed locals are that shape
-        // (int locals gave movzx + int compares, +2 bytes).
-        unsigned char a0 = (unsigned char)*a;
-        char b0 = *b;
-        char ca = (char)Helper00468C60_12(a0);
-        char cb = (char)Helper00468C60_12(b0);
-        b++;
-        if (ca != cb) {
-            int cb2 = Helper00468C60_12((unsigned char)b[-1]);
-            return (char)Helper00468C60_12((unsigned char)*a) - (char)cb2;
-        }
-        a++;
-        if (!a0)
-            break;
-    } while (--n);
+    // Plain CRT strnicmp shape, no char locals: orig loads
+    // *b into DL only (push edx, upper bits garbage) but
+    // zero-extends *a into ECX because *a is retested for
+    // the null break, compares ca/cb as bytes (cmp bl,al),
+    // and the diff block recomputes both sides right-to-
+    // left (b[-1] first, b already incremented) with movsx
+    // on each (char) result.  Local-heavy forms were +4.
+    if (n) {
+        do {
+            if ((char)Helper00468C60_12(*a) !=
+                (char)Helper00468C60_12(*b))
+                return (char)Helper00468C60_12(*a) -
+                       (char)Helper00468C60_12(*b);
+            if (!*a)
+                break;
+            a++;
+            b++;
+        } while (--n);
+    }
     return 0;
 }
 

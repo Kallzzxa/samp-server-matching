@@ -49,9 +49,9 @@ extern int Func0044E910();   // 0x0044e910 GetTimeMS
 extern __int64 Func0044E970(); // 0x0044e970 GetTimeUS
 extern void Func00491FA0(const char *fmt, ...); // 0x00491fa0 logprintf
 extern void Func004A1368(void *p);              // 0x004a1368 free
-extern unsigned char Func0045B230(unsigned short a,
-                                  unsigned short b); // 0x0045b230
-                                       // IsGreaterThan (stdcall)
+// 0x0045b230 IsGreaterThan is declared as a member here: the
+// original caller sets ecx=this before the call and the callee
+// cleans the 8 argument bytes (ret 8), i.e. thiscall shape.
 
 #pragma pack(push, 1)
 struct CAddr0045F7F0 {       // SystemAddress
@@ -248,6 +248,8 @@ struct CUnk0045F7F0 {        // ReliabilityLayer
         unsigned char channel);              // 0x0045c470
     void InsertOrderedPacket(
         CPacket0045F7F0 *packet);            // 0x0045def0
+    unsigned char IsGreaterThan(unsigned short a,
+                                unsigned short b); // 0x0045b230
 
     bool Wrap(const char *data, int length,
               CAddr0045F7F0 systemAddress,
@@ -347,12 +349,11 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         return hasAcks;
 
     for (;;) {
-        int pluginTime = (int)(time / 1000);
         for (unsigned int i = 0;
              i < messageHandlerList.Size(); i++) {
             messageHandlerList.m_0[i]->OnReceive(
                 packet, m_6fc, systemAddress,
-                pluginTime, 0);
+                (int)(time / 1000), 0);
         }
 
         if (packet->m_c == 10 || packet->m_c == 9 ||
@@ -433,8 +434,8 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             // Sequenced.
             if (packet->m_10 >= 0x20)
                 goto freePacket;
-            if (!Func0045B230(packet->m_12,
-                              m_294[packet->m_10])) {
+            if (!IsGreaterThan(packet->m_12,
+                               m_294[packet->m_10])) {
                 m_3b4++;
                 if (packet->m_1c > 0) {
                     InsertSplitPacket(packet, time);

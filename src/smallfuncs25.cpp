@@ -274,7 +274,11 @@ struct CUnk0049DCC0 {
     float m_8a;
     float m_8e;
     char _pad3[0x96 - 0x92];
-    unsigned char m_96;
+    // Volatile flag: round 2 obj hoisted the first dword
+    // copy load (mov eax,[ecx+0x86]) above and dl,0xfe /
+    // the flag store; a volatile store is the scheduling
+    // barrier that keeps the copies after it, through EDX.
+    volatile unsigned char m_96;
     char _pad4[1];
     float m_98;
     __declspec(noinline) float Method0049D8D0();
@@ -337,20 +341,26 @@ void Func0049E3A0(const char *s)
     // buf/p/str up front (str as a local copy) is meant to
     // force that allocation; using s directly ran strlen
     // before the pushes and reloaded s from its slot.
+    // Round 3 (obj 211 vs orig 210 both prior rounds):
+    // early-return guard (orig jz straight to the shared
+    // ret, pushes only on the taken path) and the import
+    // length as p - buf + strlen (orig sub/add on the
+    // strlen result in ECX, not a lea of p + strlen).
+    if (!g_0051C1A0) {
+        return;
+    }
     char *buf;
     char *p;
     const char *str = s;
-    if (g_0051C1A0) {
-        buf = Helper0049F654(strlen(str) + g_0051C1A8 + 2);
-        memcpy(buf, g_0051C1A4, g_0051C1A8);
-        p = buf + g_0051C1A8;
-        *(unsigned short *)p = (unsigned short)strlen(str);
-        p += 2;
-        memcpy(p, str, strlen(str));
-        Import004B2264(g_004EBDF4, buf, (int)(strlen(str) + p - buf), 0,
-                       g_0051C190, 0x10);
-        Helper0049F666(buf);
-    }
+    buf = Helper0049F654(strlen(str) + g_0051C1A8 + 2);
+    memcpy(buf, g_0051C1A4, g_0051C1A8);
+    p = buf + g_0051C1A8;
+    *(unsigned short *)p = (unsigned short)strlen(str);
+    p += 2;
+    memcpy(p, str, strlen(str));
+    Import004B2264(g_004EBDF4, buf, (int)(p - buf + strlen(str)), 0,
+                   g_0051C190, 0x10);
+    Helper0049F666(buf);
 }
 
 // 0x0049ede0 (add name to 2000-slot pool, element size 0x3d)
@@ -442,6 +452,12 @@ extern "C" int _flushall(void)
 }
 
 // 0x0049f25f (_flsall)
+// Body is prefix-identical; obj 213 = full COMDAT incl.
+// inner __finally funclet at 0x49f2ff and outer funclet
+// at 0x49f32b, while the inventory range is only 182
+// bytes (truncated mid-epilog).  Coordinator: extend
+// the asm/functions.csv range to 213 bytes like getc
+// (0x49fa47) -- no source change can close this.
 extern CFile25 **g_0051CA54;
 extern int g_0051DA60;
 
@@ -745,46 +761,94 @@ extern "C" unsigned int fread(void *buf, unsigned int size,
     return r;
 }
 
-#pragma optimize("t", on)
+#pragma optimize("s", on)
 
 // 0x0049f8c0 (strchr, dword-at-a-time)
-// Note: inventory range starts 0x12 bytes before the real
-// entry (alignment nops + a return tail); orig body is
-// 188 bytes from 0x0049f8d2.  Canonical CRT form under /Ot:
-// /Os gave an ebp frame, the literal asm-mimic under /Ot
-// was 259 bytes.
+// Range now trimmed to the 190-byte body (shared tail
+// at 0x49f8b0 excluded).  Round 1 literal mimic under
+// /Os was obj 188; round 2 canonical form under /Ot
+// was 166.  Restore the literal form, with ch as a
+// separate unsigned char local first (orig xor eax /
+// mov al,[esp+8] / push ebx / mov ebx,eax entry).
 extern "C" char *strchr(const char *s, int c)
 {
     unsigned char ch = (unsigned char)c;
-    while ((unsigned int)s & 3) {
-        if (*s == ch) {
-            return (char *)s;
-        }
-        if (!*s) {
-            return 0;
-        }
-        s++;
+    unsigned int ebx = ch;
+    unsigned int eax = ebx << 8;
+    const char *edx = s;
+    if ((unsigned int)edx & 3) {
+        char cl;
+        do {
+            cl = *edx++;
+            if (cl == (char)ebx) {
+                return (char *)edx - 1;
+            }
+            if (!cl) {
+                return 0;
+            }
+        } while ((unsigned int)edx & 3);
     }
-    unsigned int pattern = ch | (ch << 8);
-    pattern |= pattern << 16;
+    ebx |= eax;
+    eax = ebx;
+    ebx <<= 16;
+    ebx |= eax;
     for (;;) {
-        unsigned int dword = *(unsigned int *)s;
-        if (((dword ^ pattern) - 0x01010101) & ~(dword ^ pattern) &
-            0x80808080) {
+    next_dword:
+        unsigned int ecx = *(unsigned int *)edx;
+        unsigned int esi = 0x7efefeff;
+        unsigned int edi = 0x7efefeff;
+        eax = ecx;
+        ecx ^= ebx;
+        esi += eax;
+        edi += ecx;
+        ecx = ~ecx;
+        eax = ~eax;
+        ecx ^= edi;
+        eax ^= esi;
+        edx += 4;
+        ecx &= 0x81010100;
+        if (ecx) {
             break;
         }
-        if (((dword - 0x01010101) & ~dword & 0x80808080)) {
+        eax &= 0x81010100;
+        if (!eax) {
+            continue;
+        }
+        eax &= 0x01010100;
+        if (eax) {
             return 0;
         }
-        s += 4;
-    }
-    for (;;) {
-        if (*s == ch) {
-            return (char *)s;
+        esi &= 0x80000000;
+        if (esi) {
+            continue;
         }
-        if (!*s) {
-            return 0;
-        }
-        s++;
+        return 0;
     }
+    eax = *(unsigned int *)(edx - 4);
+    if (((unsigned char *)&eax)[0] == (unsigned char)ebx) {
+        return (char *)edx - 4;
+    }
+    if (!((unsigned char *)&eax)[0]) {
+        return 0;
+    }
+    if (((unsigned char *)&eax)[1] == (unsigned char)ebx) {
+        return (char *)edx - 3;
+    }
+    if (!((unsigned char *)&eax)[1]) {
+        return 0;
+    }
+    eax >>= 16;
+    if (((unsigned char *)&eax)[0] == (unsigned char)ebx) {
+        return (char *)edx - 2;
+    }
+    if (!((unsigned char *)&eax)[0]) {
+        return 0;
+    }
+    if (((unsigned char *)&eax)[1] == (unsigned char)ebx) {
+        return (char *)edx - 1;
+    }
+    if (!((unsigned char *)&eax)[1]) {
+        return 0;
+    }
+    goto next_dword;
 }

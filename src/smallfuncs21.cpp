@@ -280,7 +280,12 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         CBig004538A0 *base = m_33c;
         CElem004538A0 *e = (CElem004538A0 *)
             ((char *)base + i * sizeof(CBig004538A0));
-        if (e->m_0 && e->m_1.Equal(&id))
+        // Orig: base in edx, lea eax,[edx+edi] for e, arg in
+        // ecx (161); direct test strength-reduced to
+        // add eax,edi with arg in edx (160).  Naming the
+        // occupied byte may pin the lea before the test.
+        unsigned char occupied = e->m_0;
+        if (occupied && e->m_1.Equal(&id))
             return i;
     }
     return -1;
@@ -449,12 +454,13 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     } else {
         o->m_34 = 0;
     }
-    // Orig store order: lea ecx,[esi*8]/m_30, m_28, m_2c, m_20,
-    // m_24.  Plain stores were rescheduled (zero stores first,
-    // lea last); volatile pins the first three in order.
+    // Orig store order: lea ecx,[esi*8]/m_30, load unused
+    // into ecx, m_28, m_2c, m_20, m_24.  Volatile on all
+    // three pinned the zeros before the unused load;
+    // volatile only on m_30 may let it interleave.
     *(volatile int *)&o->m_30 = size * 8;
-    *(volatile int *)&o->m_28 = 0;
-    *(volatile int *)&o->m_2c = 0;
+    o->m_28 = 0;
+    o->m_2c = 0;
     o->m_20 = v;
     o->m_24 = unused;
     o->m_12 = src->m_12;
@@ -629,12 +635,14 @@ CUnk00463450::CUnk00463450()
     // still got frame 0x10; a typed pair struct (key first,
     // CObj* val so new assigns without a cast temp) forces
     // the two slots adjacent in orig order.
+    // Third try: pair ctor initializes both slots; explicit
+    // assignments plus the new-expression temp gave frame
+    // 0x10 vs orig 0xc (key, val, this spill only).
     struct CPair00463450 {
         void *key;
         CObj00463450 *val;
+        CPair00463450() : key(0), val(0) {}
     } pair;
-    pair.key = 0;
-    pair.val = 0;
     Helper00462DE0((int *)&pair.val, (int *)&pair.key);
     pair.val = new CObj00463450;
     pair.val->Method0044E700(g_obj004CE240);
@@ -722,20 +730,22 @@ void CUnk00465320::Wrap()
 {
     // Orig: outer count in EBP, zero in EBX, cursor in ESI,
     // inner count in EDI, both loop heads 16-aligned with
-    // lea esp,[esp] pads (92 bytes).  Countdown pointer loops
-    // gave ECX/EDX counts and 73 bytes; ascending index loops
-    // over the [1000][2000] arrays keep i live across the
-    // inner loop, forcing callee-saved allocation.
-    for (int i = 0; i < 2000; i++) {
-        int *p = (int *)((char *)this + 0xf46280) + i;
+    // lea esp,[esp] pads (92 bytes).  Ascending index loops
+    // gave 73 bytes; spell the countdown pointer walks
+    // exactly as orig (q derived from the outer cursor p,
+    // inner stride 0x1f40, p++ per outer iteration).
+    int *p = (int *)((char *)this + 0xf46280);
+    for (int i = 2000; i != 0; i--) {
         p[-0x1f40 / 4] = 0;
         p[0] = 0;
         p[-0x7a5080 / 4] = 0;
-        int *q = (int *)this + i;
-        for (int j = 0; j < 1000; j++) {
-            q[j * (0x1f40 / 4)] = 0;
-            q[j * (0x1f40 / 4) + 0x7a3140 / 4] = 0;
+        int *q = p - 0xf46280 / 4;
+        for (int j = 1000; j != 0; j--) {
+            q[0] = 0;
+            q[0x7a3140 / 4] = 0;
+            q += 0x1f40 / 4;
         }
+        p++;
     }
 }
 

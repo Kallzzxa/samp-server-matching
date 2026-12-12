@@ -76,10 +76,6 @@ double GetElapsedTime()
     static BOOL perf_init = FALSE;
     static BOOL has_perf_freq = FALSE;
     static LARGE_INTEGER perf_freq;
-    // One result local for both paths: orig keeps the fallback
-    // difference in st(1) under cur_sec (fxch/fstp prev_time),
-    // a fallback-only result local spilled to [esp].
-    double result;
 
     if (!perf_init) {
         LARGE_INTEGER freq;
@@ -87,29 +83,27 @@ double GetElapsedTime()
         has_perf_freq = QueryPerformanceFrequency(&freq);
         if (has_perf_freq) {
             perf_freq = freq;
-        } else {
-            // Orig: QPF failure branches straight to the
-            // fallback; success jumps into the shared
-            // test eax of the has_perf_freq check below
-            // (no reload).  Volatile forced two reloads.
-            goto fallback;
         }
     }
 
     if (has_perf_freq) {
         LARGE_INTEGER cur;
         QueryPerformanceCounter(&cur);
-        static __int64 prev_counter = cur.QuadPart;
-        __int64 delta = cur.QuadPart - prev_counter;
-        result = (double)delta;
-        prev_counter = cur.QuadPart;
-        return result / (double)perf_freq.QuadPart;
+        // Orig keeps prev/cur as LARGE_INTEGER-shaped copies
+        // (mov esi,ecx / mov edx,eax on first call, delta stored
+        // back over the cur slot, prev stores interleaved
+        // between the two filds); __int64 prev + a result local
+        // compiled 8 bytes short (264 vs 272).
+        static LARGE_INTEGER prev_counter = cur;
+        LARGE_INTEGER delta;
+        delta.QuadPart = cur.QuadPart - prev_counter.QuadPart;
+        prev_counter = cur;
+        return (double)delta.QuadPart / (double)perf_freq.QuadPart;
     }
 
-fallback:;
     double cur_sec = (double)timeGetTime() * 0.001;
     static double prev_time = cur_sec;
-    result = cur_sec - prev_time;
+    double result = cur_sec - prev_time;
     prev_time = cur_sec;
     return result;
 }

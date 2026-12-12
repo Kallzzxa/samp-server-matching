@@ -125,13 +125,11 @@ static void Func0048BE10(CRange34 *rc)
 {
     if ((unsigned int)rc->m_8 < 0xff000000 ||
         (unsigned int)((__int64)rc->m_8 >> 32) != 0) {
-        unsigned char *buf = rc->m_18;
         unsigned char cache = rc->m_4;
         do {
-            *buf++ = (unsigned char)(cache +
+            *rc->m_18++ = (unsigned char)(cache +
                                      (unsigned char)((__int64)rc->m_8 >> 32));
-            rc->m_18 = buf;
-            if (buf == rc->m_1c) {
+            if (rc->m_18 == rc->m_1c) {
                 Func0048BDD0(rc);
             }
             cache = 0xff;
@@ -207,9 +205,8 @@ static void Func0048BFC0(unsigned int symbol, CRange34 *rc,
     do {
         unsigned int bit = m >> 7;
         match <<= 1;
-        unsigned int index = (mask & match) + mask;
         bit &= 1;
-        index += m >> 8;
+        unsigned int index = (m >> 8) + ((mask & match) + mask);
         Func0048BF20(rc, probs + index, bit);
         m <<= 1;
         mask &= ~(m ^ match);
@@ -245,8 +242,8 @@ static unsigned int Func0048C070(unsigned int symbol, unsigned short *probs,
     do {
         unsigned int prob = probs[symbol >> 8];
         unsigned int bit = (symbol >> 7) & 1;
-        price += prices[(prob >> 4) ^
-                        (unsigned int)((-(int)bit >> 4) & 0x7f)];
+        price += prices[((unsigned int)((-(int)bit >> 4) & 0x7f)) ^
+                        (prob >> 4)];
         symbol <<= 1;
     } while (symbol < 0x10000);
     return price;
@@ -370,8 +367,8 @@ __declspec(noinline) static void Func0048C320(unsigned int *prices, unsigned sho
 {
     unsigned int p0 = probs[0];
     unsigned int a = prices[p0 >> 4];
-    unsigned int p1 = probs[1];
     unsigned int p0x = prices[(p0 ^ 0x7f0) >> 4];
+    unsigned int p1 = probs[1];
     unsigned int b = prices[(p1 ^ 0x7f0) >> 4] + p0x;
     unsigned int c = prices[p1 >> 4] + p0x;
     unsigned int i;
@@ -464,8 +461,8 @@ __declspec(noinline) static unsigned int Func0048C4F0(CEnc34 *enc, unsigned int 
     dist = ((unsigned int (*)(void *, void *))(*(void **)EP(enc, 0x10)))(
         *(void **)enc, EP(enc, 0x30f34));
     if (dist > 0) {
-        unsigned int rep = EU(enc, 0x30f2c + dist * 4);
-        if (rep == EU(enc, 0x2c)) {
+        len = EU(enc, 0x30f2c + dist * 4);
+        if (len == EU(enc, 0x2c)) {
         unsigned int limit = EU(enc, 0x28);
         unsigned int cur;
         unsigned char *p;
@@ -474,8 +471,9 @@ __declspec(noinline) static unsigned int Func0048C4F0(CEnc34 *enc, unsigned int 
             limit = 0x111;
         }
         cur = ((unsigned int (*)(void *))(*(void **)EP(enc, 0xc)))(*(void **)enc) - 1;
-        p = (unsigned char *)(cur + rep);
-        end = (unsigned char *)(cur + limit);
+        p = (unsigned char *)(cur + len);
+        limit += cur;
+        end = (unsigned char *)limit;
         int off = -1 - (int)EU(enc, 0x30f30 + dist * 4);
         while (p != end) {
             if (*p != p[off]) {
@@ -545,36 +543,41 @@ struct COpt34 {
 
 static void Func0048C6A0(unsigned int index, CEnc34 *enc, unsigned int *out)
 {
-    // Orig has no hoisted opt base: every access recomputes
-    // enc + 0x53c + i * 0x30 (lea/shl per access, enc in ECX).
-#define OPT(i, o) EU(enc, 0x53c + (i) * 0x30 + (o))
+    // Orig field offsets from the 0x53c optimum base (stride
+    // 0x30): price +0, tested field +4, copied fields +8/+0xc,
+    // backPrev +0x10, backNext +0x14; the next-1 stores land
+    // at +0x10/+0x14, not +8/+0xc, and the inner condition
+    // tests cur+4 (cmp [48*cur+enc+0x540],0), not cur+1 price.
+    // Struct-cast access each time (no hoisted base, no macro
+    // recompute): orig index=EAX->ESI, enc=ECX throughout.
+#define OPT(i) (((COpt34 *)EP(enc, 0x53c))[i])
     unsigned int cur = index;
-    unsigned int next = OPT(cur, 0x10);
-    unsigned int nextBack = OPT(cur, 0x14);
+    unsigned int next = OPT(cur).m_10;
+    unsigned int nextBack = OPT(cur).m_14;
     EI(enc, 0x18) = (int)index;
     do {
-        if (OPT(cur, 0) != 0) {
-            OPT(next, 0x10) = next - 1;
-            OPT(next, 0x14) = 0xffffffff;
-            OPT(next, 0) = 0;
-            if (OPT(cur + 1, 0) != 0) {
-                OPT(next - 1, 0) = 0;
-                OPT(next - 1, 8) = OPT(cur, 8);
-                OPT(next - 1, 0xc) = OPT(cur, 0xc);
+        if (OPT(cur).m_0 != 0) {
+            OPT(next).m_10 = next - 1;
+            OPT(next).m_14 = 0xffffffff;
+            OPT(next).m_0 = 0;
+            if (OPT(cur).m_4 != 0) {
+                OPT(next - 1).m_0 = 0;
+                OPT(next - 1).m_10 = OPT(cur).m_8;
+                OPT(next - 1).m_14 = OPT(cur).m_c;
             }
         }
         {
-            unsigned int nn = OPT(next, 0x10);
-            unsigned int nnBack = OPT(next, 0x14);
-            OPT(next, 0x10) = cur;
-            OPT(next, 0x14) = nextBack;
+            unsigned int nn = OPT(next).m_10;
+            unsigned int nnBack = OPT(next).m_14;
+            OPT(next).m_10 = cur;
+            OPT(next).m_14 = nextBack;
             cur = next;
             next = nn;
             nextBack = nnBack;
         }
     } while (cur != 0);
-    *out = OPT(0, 0x14);
-    EI(enc, 0x1c) = (int)OPT(0, 0x10);
+    *out = OPT(0).m_14;
+    EI(enc, 0x1c) = (int)OPT(0).m_10;
 #undef OPT
 }
 
@@ -589,8 +592,9 @@ __declspec(noinline) void Func0048DC50(CEnc34 *enc, unsigned int posState)
     Func0048C490(0, posState, (CLen34 *)EP(enc, 0x32a6c), rc,
                  EI(enc, 0x64) == 0, (unsigned int *)EP(enc, 0x30d34));
     Func0048C110(6, rc, EPROB(enc, 0x32768), 0x3f);
+    unsigned int endCount = 0x1a;
     unsigned int endValue = 0x3ffffff;
-    Func0048BED0(0x1a, endValue, rc);
+    Func0048BED0(endCount, endValue, rc);
     Func0048C150(4, rc, EPROB(enc, 0x32a4c), 0xf);
 }
 
@@ -877,17 +881,13 @@ void Func0048F000(float w, float x, float y, float z,
                   float *m10, float *m11, float *m12,
                   float *m20, float *m21, float *m22)
 {
-    float ww = w;
+    float ww = w * w;
     float *p00 = m00;
-    ww *= ww;
-    float xx = x;
+    float xx = x * x;
     float *p11 = m11;
-    xx *= xx;
-    float yy = y;
+    float yy = y * y;
     float *p22 = m22;
-    yy *= yy;
-    float zz = z;
-    zz *= zz;
+    float zz = z * z;
     float xy;
     float wz;
     float xz;
@@ -950,7 +950,6 @@ struct CUnk0048F600 {
 void CUnk0048F600::Method()
 {
     int i = 0;
-    int count;
     CEnc34 *pool = (CEnc34 *)(*(void **)EP(g_004FC438, 8));
     if (!pool) {
         return;
@@ -958,14 +957,16 @@ void CUnk0048F600::Method()
     {
         CBit34 bs;
         // Orig: single int temp, xor ecx / mov cx,[this+0xd5] /
-        // mov [temp],ecx, then Write(&temp, 0x10, 1).
-        int x = m_d5;
+        // mov [temp],ecx, then Write(&temp, 0x10, 1): ushort
+        // local widened to int, not a direct int load (movzx).
+        unsigned short w = m_d5;
+        int x = w;
         bs.Method0044DF40((char *)&x, 0x10, 1);
-        count = EI(*(void **)EP(g_004FC438, 8), 0x30d50);
+        int count = EI(*(void **)EP(g_004FC438, 8), 0x30d50);
         if (count >= 0) {
             do {
                 void *player;
-                char flag;
+                unsigned char flag;
                 if ((unsigned short)i >= 1000) {
                     continue;
                 }

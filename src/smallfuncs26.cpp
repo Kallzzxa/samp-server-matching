@@ -165,11 +165,17 @@ int Func004A8A28(double x)
     // Round 2: masked value in EAX as fallthrough return,
     // volatile re-read only on the equal path (orig reload
     // mov eax,[esp+8]); plain re-read CSEd into ECX copy.
+    // Round 3: goto layout -- orig is jz over the plain
+    // ret to the reload (22 bytes); the if form inverted
+    // to jne over the reload (21).  Explicit block order
+    // is meant to keep the masked ret as fallthrough.
     unsigned int r = ((unsigned int *)&x)[1] & 0x7ff00000;
     if (r == 0x7ff00000) {
-        return *(volatile int *)((char *)&x + 4);
+        goto reload;
     }
     return r;
+reload:
+    return *(volatile int *)((char *)&x + 4);
 }
 #pragma optimize("s", on)
 
@@ -217,12 +223,14 @@ extern "C" int _ms_p5_test_fdiv(void)
     // y=-8): separate volatile doubles were obj 66 vs
     // orig 64; the struct forces the orig fld/fstp slot
     // traffic and fsubr x shape.
-    // Round 2: x non-volatile field so its second read is
-    // the fsubr memory operand (orig), not an extra fld +
-    // fsubp; z/y stay volatile for slot store/reload.
+    // Round 2 x non-volatile was obj 61 vs orig 64
+    // (separate volatile doubles were 66).  Round 3:
+    // all three struct fields volatile -- orig stores
+    // y/x to their slots, fld x / fdiv y / fmul y /
+    // fsubr x (memory operand), fstp z, fld z.
     struct {
         volatile double z;
-        double x;
+        volatile double x;
         volatile double y;
     } s;
     s.y = 3145727.0;
@@ -455,11 +463,13 @@ extern const double g_004B80D8;
 extern "C" int _d_inttype(double x)
 {
     if (!(Helper004A250B(x) & 0x90)) {
-        volatile double y = Helper004ADF5D(x);
-        // Orig fld order x,y then result,y with y reloaded
-        // from its slot after the call (no extra temp);
-        // swapped comparison operands are that shape.
-        if (x == y) { // round 2: orig fld x then fld y
+        volatile double y;
+        // Both operand orders gave fld y / fld x (2 bytes
+        // swapped vs orig fld x / fld y).  Round 3:
+        // assignment in the condition, x == (y = floor(x)),
+        // so x is loaded for the compare before the
+        // volatile y slot is re-read.
+        if (x == (y = Helper004ADF5D(x))) {
             y = x / g_004B80D8;
             if (Helper004ADF5D(y) == y) {
                 return 2;
@@ -511,19 +521,20 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // emitted mov [ebp-4],0 later (+3).
     volatile int carry;
     carry &= 0;
-    // Orig b in EDI / i in EBX (obj swapped, which also
-    // forced a mov edi,edx before the tail rep stosd);
-    // declaring i before b is meant to steer that.
-    int i;
-    int b = bit - 1;
-    i = (b + 1) / 32;
-    int s = 31 - (b + 1) % 32;
+    // Round 3 (obj 117 vs orig 114 both prior rounds):
+    // decrement the parameter itself (orig mov edi,
+    // [ebp+0xc] / dec edi, lea eax,[edi+1] for the
+    // division) instead of a separate b local, and
+    // initialise i in its declaration.
+    bit -= 1;
+    int i = (bit + 1) / 32;
+    int s = 31 - (bit + 1) % 32;
     // Named mask: orig keeps 1<<s in EDX across the calls
     // and reuses it (or edx,-1; shl) for the tail mask.
     unsigned int mask = 1u << s;
     if (m[i] & mask) {
-        if (!Helper004AD47A(m, b + 1)) {
-            carry = Helper004AD4AC(m, b);
+        if (!Helper004AD47A(m, bit + 1)) {
+            carry = Helper004AD4AC(m, bit);
         }
     }
     m[i] &= (unsigned int)-1 << s;

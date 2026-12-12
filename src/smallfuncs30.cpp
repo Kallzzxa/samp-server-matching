@@ -157,11 +157,22 @@ int __fastcall Func0040E7C0(CUnk0040E7C0 *p, char c)
     if (op == 0x84) {
         op = p->m_23;
     }
+    // Orig cross-jumps the 0x81/0x82/0x98 tails: cmp 'd' /
+    // jmp into the shared je-ret1, cmp 'c', and the 0x98
+    // jge into the shared xor-eax default.  The boolean
+    // return form emitted separate tails; if-return-1 /
+    // return-0 is the shape that cross-jumps.
     switch (op) {
     case 0x81:
-        return c == 0x64 || c == 0x63;
+        if (c == 0x64 || c == 0x63) {
+            return 1;
+        }
+        return 0;
     case 0x82:
-        return c == 0x65 || c == 0x63;
+        if (c == 0x65 || c == 0x63) {
+            return 1;
+        }
+        return 0;
     default:
         return 0;
     case 0x5e:
@@ -170,7 +181,10 @@ int __fastcall Func0040E7C0(CUnk0040E7C0 *p, char c)
         if (p->m_1c >= 0) {
             return 0;
         }
-        return c == 0x64 || c == 0x63;
+        if (c == 0x64 || c == 0x63) {
+            return 1;
+        }
+        return 0;
     case 0x83:
         break;
     }
@@ -213,10 +227,13 @@ extern void Helper0040D430();
 extern void Helper004103D0();
 static void Helper0040D6B0(int a);
 
-static void Func00414FB0(int op, void *a0, void *b0)
+static void Func00414FB0(int op, void *a, void *b)
 {
-    void *b = b0;
-    void *a = a0;
+    // Orig homes a ecx->esi and b edx->edi (push edi after
+    // the null test) and every case ends call/pop edi/pop
+    // esi/ret.  The b/a local copies made the convention
+    // deliver b already in EDI, so no edi save and the
+    // no-arg cases tail-jumped.  Params used directly.
     if (!a) {
         return;
     }
@@ -313,8 +330,10 @@ struct CNode004177F0 {
     CNode004177F0 *m_8;
 };
 
-static __declspec(noinline) void Func004177F0(void *a, void *b,
-                                              unsigned char op)
+// Orig saves ebx+esi in the prolog (before the table jump)
+// and pops both in every case; with noinline the esi save
+// sank into the two 0x40f150 cases.  Plain static + anchor.
+static void Func004177F0(void *a, void *b, unsigned char op)
 {
     CNode004177F0 *pa = ((CNode004177F0 *)a)->m_8;
     CNode004177F0 *pb = (CNode004177F0 *)b;
@@ -405,42 +424,50 @@ struct CUnk00420800 {
 static void Func00420800(CUnk00420800 *p, int a1, int a2, int a3, int a4,
                          int a5, int a6)
 {
-    // Orig register/stack evidence: esi=x (41c720 result, kept for
-    // the tail calls), edi=name (else branch) or a1 (!y branch),
-    // ebp=db, ebx=p.  Locals g/name/x/flag in that declaration
-    // order (reverse slot allocation).  a4/a5/a6 unused.
-    void *g;
-    void *name;
-    void *x;
-    char flag = 0;
+    // Orig frame is exactly 0x10: flag byte at +0, x at +4,
+    // name at +8, g at +0xc, all reloaded from the frame in
+    // the branches; ebx=p, ebp=db, edi=g/a1, esi=entry/x.
+    // Separate locals shrank the frame to 0xc and homed g
+    // in ebp.  A frame struct forces the slot layout.
+    // a4/a5/a6 unused.
+    struct Frame {
+        char flag;
+        char _pad[3];
+        void *x;
+        void *name;
+        void *g;
+    } fr;
+    fr.flag = 0;
     void *db = p->m_0;
     void *edi;
-    x = Helper0041C720(p);
-    if (!x) {
+    fr.x = Helper0041C720(p);
+    if (!fr.x) {
         return;
     }
     char *entry = (char *)*(void **)((char *)db + 8) + a1 * 16;
-    name = *(void **)entry;
-    g = (void *)g_004B30DC;
-    void *y = (void *)Helper0040EDD0(db, g, name);
+    fr.name = *(void **)entry;
+    fr.g = (void *)g_004B30DC;
+    void *y = (void *)Helper0040EDD0(db, fr.g, fr.name);
     if (!y) {
-        Helper0041ABF0(g_004B75A0, name, g, (void *)g_004B30E0);
+        Helper0041ABF0(g_004B75A0, fr.name, fr.g,
+                       (void *)g_004B30E0);
         db = p->m_19c;
         edi = (void *)a1;
-        flag = 1;
+        fr.flag = 1;
     } else {
         db = *(void **)((char *)y + 0x18);
-        Helper00416230(p, (void *)a1, db, 1, g);
+        Helper00416230(p, (void *)a1, db, 1, fr.g);
         if (a3) {
-            Helper0041ABF0(g_004B7580, *(void **)entry, g, (void *)a3);
+            Helper0041ABF0(g_004B7580, *(void **)entry, fr.g,
+                           (void *)a3);
         } else {
-            Helper00414E70((void *)a1, db, 0x60, x);
+            Helper00414E70((void *)a1, db, 0x60, fr.x);
         }
         edi = (void *)a1;
     }
-    Helper00414DD0(x, 0x27, a2, db, edi);
-    Helper00415110(-1, -14, 3, x);
-    Helper0040D660(x, flag);
+    Helper00414DD0(fr.x, 0x27, a2, db, edi);
+    Helper00415110(-1, -14, 3, fr.x);
+    Helper0040D660(fr.x, fr.flag);
 }
 
 // ---- BitStream family (m_0 bits used, m_4 allocated, m_8 read
@@ -524,13 +551,18 @@ unsigned char CUnk0044DB30::ReadCompressed(unsigned char *output,
         if (m_8 + 1 > m_0) {
             return 0;
         }
-        unsigned char bit = m_c[m_8 >> 3] & (0x80 >> (m_8 % 8));
-        m_8++;
-        if (!bit) {
+        // Orig: test byte [edx+ebx],al with m_8 stored
+        // before the je, output homed in EBX, one frame
+        // slot.  The named bit temp got its own stack byte
+        // (sub esp,8) and output was reloaded each pass.
+        if (m_c[m_8 >> 3] & (0x80 >> (m_8 % 8))) {
+            m_8++;
+            output[byteCount] = hiByte;
+            byteCount--;
+        } else {
+            m_8++;
             return ReadBits0044DA70(output, byteCount * 8 + 8, 1) != 0;
         }
-        output[byteCount] = hiByte;
-        byteCount--;
     }
     if (m_8 + 1 > m_0) {
         return 0;
@@ -740,11 +772,22 @@ __int64 Func0044E970(__int64 unused)
     }
     __int64 counter;
     Import004B20B4(&counter);
-    // Orig order: counter*1000, /freq, (counterHi)*1000,
-    // %freq, q*1000 + rem; signed _allmul/_alldiv/_allrem.
+    // Orig order: counter*1000, /freq, (hi)*1000, %freq,
+    // q*1000, rem + that; signed _allmul/_alldiv/_allrem.
+    // The second multiply's operand is ebx:ecx with ecx =
+    // counter hi and EBX never written in the function:
+    // a LARGE_INTEGER-style temp whose LowPart is set from
+    // counter hi and whose HighPart is left uninitialized
+    // (kept in callee-saved EBX).  counter>>32 sign-
+    // extended instead and the scheduler hoisted q*1000.
     __int64 q = (counter * 1000) / g_004ED578;
-    __int64 r = ((counter >> 32) * 1000) % g_004ED578;
-    return q * 1000 + r;
+    struct I64Parts {
+        int lo;
+        int hi;
+    } t;
+    t.lo = (int)(counter >> 32);
+    __int64 r = ((*( __int64 *)&t) * 1000) % g_004ED578;
+    return r + q * 1000;
 }
 
 // ---- 0x0044ec50: tree iterator advance ----
@@ -846,20 +889,24 @@ struct CUnk0044FF40 {
 unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
 {
     if (m_33c && m_4 != 1) {
-        unsigned short &cnt = *count;
         if (out) {
+            // Orig increments out only inside the
+            // found<*count store branch (add esi,6 before
+            // the found inc), with ebp=count, esi=out and
+            // found in the count arg slot.  out++ outside
+            // the if kept out/count on the stack.
             int found = 0;
             for (int i = 0; i < m_8; i++) {
                 CEntry0044FF40 *e = &m_33c[i];
                 if (e->m_0 && e->m_cb0 == 8) {
-                    if (found < cnt) {
+                    if (found < *count) {
                         *out = *(CId30 *)((char *)e + 1);
+                        out++;
                     }
-                    out++;
                     found++;
                 }
             }
-            cnt = (unsigned short)found;
+            *count = (unsigned short)found;
         } else {
             int found = 0;
             CEntry0044FF40 *e = m_33c;
@@ -868,7 +915,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
                     found++;
                 }
             }
-            cnt = (unsigned short)found;
+            *count = (unsigned short)found;
         }
         return 0;
     }
@@ -1126,30 +1173,19 @@ void Func004511E0(unsigned int *a, unsigned int bits)
         memset(a, 0, words * 4);
     }
     if (rem) {
-        // Orig computes each limb's right-shift carry before
-        // the or/store (shr cur early, result in ebp).
-        unsigned int carry = a[0] >> (32 - rem);
-        a[0] <<= rem;
-        unsigned int cur = a[1];
-        a[1] = (cur << rem) | carry;
-        carry = cur >> (32 - rem);
-        cur = a[2];
-        a[2] = (cur << rem) | carry;
-        carry = cur >> (32 - rem);
-        cur = a[3];
-        a[3] = (cur << rem) | carry;
-        carry = cur >> (32 - rem);
-        cur = a[4];
-        a[4] = (cur << rem) | carry;
-        carry = cur >> (32 - rem);
-        cur = a[5];
-        a[5] = (cur << rem) | carry;
-        carry = cur >> (32 - rem);
-        cur = a[6];
-        a[6] = (cur << rem) | carry;
-        carry = cur >> (32 - rem);
-        cur = a[7];
-        a[7] = (cur << rem) | carry;
+        // Orig unroll: edi=a[0], ebx=a[1] loaded up front,
+        // eax=a[0]<<rem stored, then per limb ebp=cur<<rem,
+        // prev>>=(32-rem), cur>>=(32-rem) early, or, store.
+        // The manual carry chain computed a[0]>>rev first
+        // and never preloaded a[1].  A prev/cur loop is the
+        // shape the unroller produced that from.
+        unsigned int prev = a[0];
+        a[0] = prev << rem;
+        for (int i = 1; i < 8; i++) {
+            unsigned int cur = a[i];
+            a[i] = (cur << rem) | (prev >> (32 - rem));
+            prev = cur;
+        }
     }
 }
 
@@ -1291,15 +1327,16 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
     // Orig id dword is a5 (ebx/esi), id word is (unsigned
     // short)a7; a6 is unused.  Pushes a12..a8 via EDI,
     // interleaved with the a2 field loads, id built in
-    // place (sub esp,8), then a5..a1.
+    // place (sub esp,8, stores through edi=esp), then
+    // a5..a1.  A named id local built before the branch
+    // is that shape; the inline temporary pushed a5
+    // before the id stores and kept the word in SI.
+    CId30 id((unsigned int)a5, (unsigned short)a7);
     if (a2) {
         return V21(a1, ((int *)a2)[3], ((int *)a2)[0], a3, a4, a5,
-                   CId30((unsigned int)a5, (unsigned short)a7), a8, a9,
-                   a10, a11, a12);
+                   id, a8, a9, a10, a11, a12);
     }
-    return V21(a1, 0, 0, a3, a4, a5,
-               CId30((unsigned int)a5, (unsigned short)a7), a8, a9,
-               a10, a11, a12);
+    return V21(a1, 0, 0, a3, a4, a5, id, a8, a9, a10, a11, a12);
 }
 
 // ---- 0x00452e40: bigint combine (cdecl, 10 args) ----
@@ -1320,24 +1357,28 @@ void Func00452E40(void *a1, int a2, int a3, int a4, int a5, void *a6,
     // Orig: edi=a7 (local2 source + final add), eax=a6
     // (compare/copy source), esi=a8 (output).  a3/a4/a5/a9/a10
     // unused.
-    unsigned int *p6 = (unsigned int *)a7;
-    unsigned int *p8 = (unsigned int *)a6;
+    // Orig: edi=a7, esi=a8, eax=a6; store order per local
+    // is 0,1,4,2,3,5,6,7 (local2: 0,1,4,5,2,6,3,7) with
+    // pushes interleaved; 510c0's source is local4, not
+    // local1 (lea of the local4 base in both branches).
     unsigned int *p10 = (unsigned int *)a8;
+    unsigned int *p8 = (unsigned int *)a6;
+    unsigned int *p6 = (unsigned int *)a7;
     unsigned int local2[8];
     unsigned int local1[8];
     unsigned int local4[4];
     local1[0] = ((unsigned int *)a1)[0];
-    local1[4] = 0;
     local1[1] = ((unsigned int *)a1)[1];
-    local1[5] = 0;
+    local1[4] = 0;
     local1[2] = ((unsigned int *)a1)[2];
-    local1[6] = 0;
     local1[3] = ((unsigned int *)a1)[3];
+    local1[5] = 0;
+    local1[6] = 0;
     local1[7] = 0;
     Helper004517F0(local1, a2);
     local2[0] = p6[0];
-    local2[4] = 0;
     local2[1] = p6[1];
+    local2[4] = 0;
     local2[5] = 0;
     local2[2] = p6[2];
     local2[6] = 0;
@@ -1347,9 +1388,9 @@ void Func00452E40(void *a1, int a2, int a3, int a4, int a5, void *a6,
     *(C4Limbs30 *)local4 = *(C4Limbs30 *)local1;
     *(C4Limbs30 *)p10 = *(C4Limbs30 *)p8;
     if (Helper00450FF0(p8, local4)) {
-        Helper004510C0(p10, local1);
+        Helper004510C0(p10, local4);
     } else {
-        Helper004510C0(p10, local1);
+        Helper004510C0(p10, local4);
         Helper00451120(p10, p6);
     }
 }
@@ -1451,14 +1492,17 @@ static __declspec(noinline) void *Helper0041C720(void *p)
 }
 static __declspec(noinline) void Helper00416230(void *p, ...)
 {
+    // Orig call site: eax=p, rest on stack.  The two-use
+    // dummy put p on the stack at the call site instead.
     Helper00408130(p, 0);
-    Helper00408130(0, p);
 }
 static __declspec(noinline) void Helper00414E70(void *g, void *y, int n,
                                                 ...)
 {
+    // Orig call site: eax=g, ecx=y, edx=n, stack tail.
+    // Each param used once, in order.
     Helper00408130(g, y);
-    Helper00408130((void *)n, g);
+    Helper00408130((void *)n, 0);
 }
 static __declspec(noinline) void Helper00414DD0(void *entry, ...)
 {
@@ -1467,13 +1511,17 @@ static __declspec(noinline) void Helper00414DD0(void *entry, ...)
 }
 static __declspec(noinline) void Helper00415110(int a, int b, int c, ...)
 {
+    // Orig call site: eax=a, ecx=b, edx=c, stack tail.
+    // Each param used once, in order (the a-reuse put a
+    // in esi and b in eax at the call site).
     Helper00408130((void *)a, (void *)b);
-    Helper00408130((void *)c, (void *)a);
+    Helper00408130((void *)c, 0);
 }
 static __declspec(noinline) void Helper0040D660(void *entry,
                                                 unsigned char flag)
 {
     // Orig tail: eax=x, dl=flag (sqlite3VdbeChangeP5 shape).
-    if (entry)
-        Helper00408130(entry, (void *)(int)flag);
+    // Flag used first in the dummy: the entry-first form
+    // delivered flag in ECX at the call site.
+    Helper00408130((void *)(int)flag, entry);
 }
