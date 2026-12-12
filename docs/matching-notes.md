@@ -174,3 +174,49 @@ Closest remaining mismatches: 85 same-size byte mismatches
 (same size), npc Wrap 0x404090/Set 0x4040c0 (single byte
 `test al` vs `test eax` class), Greater/Less npc 0x4027d0/0x402830
 (esi/edi swap). Large remaining: main 2462 vs 2430.
+
+## Batch 5 (2026-12-12): 940 -> 1227 matched
+
+398 new units checked (283 across all three targets, then 115
+samp-server-only after the user narrowed focus to samp-server;
+samp-npc/announce are regression-checked only until further notice).
+1622 checked, 1227 byte-identical, 381 mismatched, 14 missing-sym.
+samp-server 788/3422, samp-npc 392/1373, announce 47/130.
+No regressions in any round. New source: `src/smallfuncs11.cpp`
+through `smallfuncs15.cpp`, `samp-npc/src/smallfuncs10.cpp`,
+`announce/src/smallfuncs2.cpp`.
+
+New proven facts / idioms:
+- Unsigned `pos` in sorted-array Insert gives `jb` (orig) vs signed
+  `jl`; three Insert functions matched on that one-byte change.
+- `int c = *s; if ((char)c && ...)` emits `movsx eax,[s]` +
+  `test al,al`; plain `int c` tests eax, plain `char c` reloads.
+- `delete g_p;` (dtor declared, not Destroy()+operator delete)
+  emits `mov ecx,[g_p]; test ecx; push esi; mov esi,ecx; je ...`.
+- Branch-layout flip: orig fallthrough block first
+  (`if (p) return Import(p); return p;`), else-branch explicit to
+  keep eax=p instead of an extra `xor eax,eax` before ret.
+- Tail `mov [esp+4],eax; jmp [IAT]` = cdecl import; stdcall
+  declaration forces push/call. `__assume(0)` after a noreturn
+  call emits the orig `int3`; `__declspec(noreturn)` on a
+  function pointer or as a redeclaration does not compile.
+- Same-TU helper bodies get inlined / register-preserved across
+  calls; declaration-only placeholder base classes and
+  `__declspec(noinline)` restore orig call shapes. Unreferenced
+  noinline members may not be emitted at all (missing sym).
+- `extern "C" void *_alloca(unsigned); #pragma intrinsic(_alloca)`
+  gives inline chkstk probe + ebp frame; including malloc.h
+  conflicts with C++-linkage `free` declarations in the same TU.
+- `i != N` loops (`jne`), unsigned-short loop counters, and
+  `0 < Helper()` (xor/cmp/sbb/neg) vs `Helper() != 0`
+  (neg/sbb/neg) are distinct orig shapes.
+- Switch jump tables are counted in the COFF COMDAT size but sit
+  outside the orig function size, so switch functions with tables
+  cannot byte-match under the current match_check (0x4841a0,
+  0x4892a0) without tool changes.
+- GS-cookie CRT tails (result in eax across
+  __security_check_cookie) remain unfixable in plain VC7.1 C++.
+
+Closest remaining: 81 same-size samp-server mismatches
+(register allocation/scheduling), main 2462 vs 2430, Pop family
+obj 33 vs orig 32, Reserve (bitset) obj 131 vs orig 132.
