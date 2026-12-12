@@ -57,7 +57,7 @@ Foundation & analysis complete for all three binaries:
   - **130 functions** in `announce/asm/text/func_XXXXXXXX.s` (21,204 / 23,228 `.text` bytes, **91.29%**; 42 named including all 10 application functions).
   - **62 imports** in `announce/config/imports.csv`.
   - All 10 non-CRT application functions (`WinMain`, `CHttpClient`, `stristr`) decompiled into `announce/src/` (`main.cpp`, `httpclient.h`, `httpclient.cpp`).
-- Progress tracker: `python3 tools/progress.py` → currently **1227/4925 functions matched (24.91%)**, 76932/812033 bytes (9.47%): samp-server 788/3422, announce 47/130, samp-npc 392/1373. 1622 functions are mapped in `config/units.csv` and checked in CI with VC7.1 `cl.exe 13.10.3077` (exact build from the VS.NET 2003 Disc 1 ISO) + Platform SDK Feb 2003 headers, flags `/O2 /Ob2 /GF /Gy /MT /EHsc` (no `/GS` — see docs/matching-notes.md). CI fetches both packages from archive.org and caches the toolchain tree; no secret needed.
+- Progress tracker: `python3 tools/progress.py` → currently **1281/4925 functions matched (26.01%)**, 82650/812033 bytes (10.18%): samp-server 842/3422, announce 47/130, samp-npc 392/1373. 1770 functions are mapped in `config/units.csv` and checked in CI with VC7.1 `cl.exe 13.10.3077` (exact build from the VS.NET 2003 Disc 1 ISO) + Platform SDK Feb 2003 headers, flags `/O2 /Ob2 /GF /Gy /MT /EHsc` (no `/GS` — see docs/matching-notes.md). CI fetches both packages from archive.org and caches the toolchain tree; no secret needed.
 
 ## Layout
 

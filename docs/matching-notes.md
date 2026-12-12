@@ -220,3 +220,40 @@ New proven facts / idioms:
 Closest remaining: 81 same-size samp-server mismatches
 (register allocation/scheduling), main 2462 vs 2430, Pop family
 obj 33 vs orig 32, Reserve (bitset) obj 131 vs orig 132.
+
+## Batch 6 (2026-12-12): 1227 -> 1281 matched
+
+148 new samp-server units (`src/smallfuncs16.cpp`..`smallfuncs19.cpp`,
+ranges 0x401000-0x40FFFF / 0x410000-0x41FFFF / 0x420000-0x44FFFF /
+0x450000-0x4AFFFF), 4 CI fix rounds, 54 newly byte-identical, zero
+regressions. 1770 checked, 1281 matched. samp-server 842/3422,
+samp-npc 392/1373, announce 47/130 (npc/announce regression-only).
+
+New proven facts / idioms:
+- The low ranges (0x401000-0x44FFFF) are mostly one LTCG module:
+  most remaining unchecked functions take register arguments
+  (eax/esi/edi/ebx) and are not producible from plain VC7.1 C++;
+  the producible remainder is now largely exhausted there.
+- Mangling back-references count compound types in order: a second
+  `PAX` after `PAU...@@` is `1`, not `0` (0x415510); repeated `PAX`
+  alone is `0` (0x4344d0). Wrong back-reference = MISSING SYM.
+- `throw()` on a ctor kills its SEH frame (obj 51 vs orig 95);
+  `__declspec(noinline)` on exception-string ctors prevents inlining
+  into throw sites / derived ctors.
+- Member `__cdecl` returning a struct by value: hidden return
+  pointer is the first stack slot, `this` in ecx unused (0x473f40
+  shape); a member-pointer reference to such a function does not
+  compile on VC7.1 (C2440) — use a caller function instead.
+- Unreferenced noinline members may still not be emitted even with
+  a member-pointer global + caller (0x42e910, 0x473f40 still
+  MISSING SYM); emission forcing is unreliable.
+- Timer compare `>` vs `>=` is visible as `test ah,41h` vs `01h`
+  after fnstsw (0x466730). Element stride via `imul` needs the
+  struct padded to the real sizeof, not a smaller placeholder.
+- Base class with a declared (virtual) dtor is what creates the EH
+  frame / vptr placement in ctor/dtor bodies (0x44ea80, 0x44ee10).
+
+Closest remaining: ~94 batch-6 mismatches, mostly register-LTCG
+call setups at +-1..3 bytes or same-size; 2 MISSING SYM (0x42e910,
+0x473f40). Older closest: 81 same-size samp-server mismatches,
+main 2462 vs 2430, Pop family 33 vs 32, Reserve bitset 131 vs 132.
