@@ -1,0 +1,62 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-verify:
+    name: Windows x86 build & matching check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Setup MSVC x86 (host compile check)
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+
+      - name: Compile C++ units (syntax & type check)
+        run: python tools/match_check.py --compile-only
+
+      - name: Optional VC7.1 byte-matching check
+        if: ${{ secrets.VC71_TOOLCHAIN_URL != '' || vars.VC71_TOOLCHAIN_URL != '' }}
+        env:
+          VC71_URL: ${{ secrets.VC71_TOOLCHAIN_URL || vars.VC71_TOOLCHAIN_URL }}
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP\vc71.zip"
+          Invoke-WebRequest -Uri $env:VC71_URL -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath "$env:RUNNER_TEMP\vc71" -Force
+          $cl = Get-ChildItem -Path "$env:RUNNER_TEMP\vc71" -Recurse -Filter "cl.exe" | Select-Object -First 1
+          if (-not $cl) { throw "cl.exe not found inside VC71_TOOLCHAIN_URL archive" }
+          $vcRoot = $cl.Directory.Parent.FullName
+          $env:PATH = "$($cl.Directory.FullName);$vcRoot\..\Common7\IDE;$env:PATH"
+          $env:INCLUDE = "$vcRoot\include;$vcRoot\PlatformSDK\Include"
+          $env:LIB = "$vcRoot\lib;$vcRoot\PlatformSDK\lib"
+          python tools/match_check.py --cl "$($cl.FullName)" | Tee-Object -FilePath "$env:RUNNER_TEMP\match.txt"
+          Get-Content "$env:RUNNER_TEMP\match.txt" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Progress report
+        shell: pwsh
+        run: |
+          python tools/progress.py | Tee-Object -FilePath "$env:RUNNER_TEMP\progress.txt"
+          "```" >> $env:GITHUB_STEP_SUMMARY
+          Get-Content "$env:RUNNER_TEMP\progress.txt" >> $env:GITHUB_STEP_SUMMARY
+          "```" >> $env:GITHUB_STEP_SUMMARY

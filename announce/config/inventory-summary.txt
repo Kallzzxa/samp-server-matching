@@ -1,0 +1,24 @@
+functions in .text: 130
+.text range: 0x00401000-0x00406abc (23228 bytes)
+original entry point (OEP): 0x00402038
+bytes covered by function bodies: 21204 (91.29%)
+gap bytes: 2024
+asm files written: 130
+flow refs from .text to outside .text: 104
+largest functions:
+  0x004023f0   2042 bytes FUN_004023f0
+  0x00401bb0    829 bytes _memmove
+  0x00405890    829 bytes _memmove
+  0x00401350    812 bytes CHttpClient::Process
+  0x00403c98    792 bytes ___sbh_free_block
+  0x0040444c    764 bytes FUN_0040444c
+  0x0040416d    735 bytes ___sbh_resize_block
+  0x00405cbe    553 bytes __ValidateEH3RN
+  0x004047d4    496 bytes FUN_004047d4
+  0x004050ec    486 bytes FUN_004050ec
+  0x00403830    427 bytes FUN_00403830
+  0x00402038    418 bytes _CRTStartup
+  0x00404f60    396 bytes FUN_00404f60
+  0x004030bb    375 bytes FUN_004030bb
+  0x00403500    364 bytes parse_cmdline
+functions with non-FUN_ names: 42

@@ -10,14 +10,13 @@ No binaries are committed to this repository. Put your own copy in
 
 ## Target binary
 
-| File | Size | SHA-256 |
-|---|---|---|
-| `samp-server.exe` | 3,555,328 | `e8f548300c9a9d146f6c19042db5a5f2a6331e34243fb8483a3913fb52e77736` |
-| `samp-npc.exe` | 3,776,512 | `eed05e7a4778bc3184c22d7697f9c2eb3e8e6194e07eae0f85316deaf09c7ace` |
-| `announce.exe` | 3,534,848 | `bda354385089c331f8467848301b19c5af7307b9530510bf7a20647736e204bd` |
+| File | Wrapped Size | Clean Size | OEP | `main` / `WinMain` | Wrapped SHA-256 |
+|---|---|---|---|---|---|
+| `samp-server.exe` | 3,555,328 | 978,944 | `0x004a3427` | `0x00492420` | `e8f548300c9a9d146f6c19042db5a5f2a6331e34243fb8483a3913fb52e77736` |
+| `samp-npc.exe` | 3,776,512 | 282,624 | `0x00427707` | `0x00424330` | `eed05e7a4778bc3184c22d7697f9c2eb3e8e6194e07eae0f85316deaf09c7ace` |
+| `announce.exe` | 3,534,848 | 40,960 | `0x00402038` | `0x00401000` | `bda354385089c331f8467848301b19c5af7307b9530510bf7a20647736e204bd` |
 
-Current focus is `samp-server.exe` only; the other two are inventoried for
-later.
+All three executables are built with **VC7.1 (`cl` 13.10.3077, `link` 7.10.3077, static CRT `/MT`, LoadConfig present)**, and their original `.text`/`.rdata`/`.data`/`.rsrc` sections are verified bit-for-bit identical to clean SA-MP **0.3.DL-R1**.
 
 **Important:** the distributed binary is wrapped in a protector (a `UPX1`
 section that is not actually UPX, plus a dropper stub that extracts and runs a
@@ -43,35 +42,32 @@ Compiler: Visual C++ .NET 2003 (VC7.1, `cl` 13.10.3077, static CRT) — see
 
 ## Status
 
-Foundation phase, done:
+Foundation & analysis complete for all three binaries:
 
-- Protector/wrapper statically analyzed ([docs/protector.md](docs/protector.md)).
-- Function inventory of `.text` via Ghidra 12.2 headless analysis:
-  **3,395 functions**, covering 607,301 of 724,522 `.text` bytes (**83.82%**);
-  546 functions already carry real names (VC7.1 CRT, import thunks, catch
-  handlers). Details in `config/inventory-summary.txt`.
-- Split disassembly: one file per function in `asm/text/func_XXXXXXXX.s`
-  (address, raw bytes, instruction), 3,395 files.
-- Import inventory: 159 imports in `config/imports.csv` (DLL, name, IAT
-  address). IAT at 0x4b2000, size 0x290.
-- Progress tracker: `python3 tools/progress.py` → currently
-  **0/3395 functions matched (0.00%)**.
-
-Not done yet: no function has been decompiled to C/C++ or matched. The
-original entry point (CRT startup) is not identified yet, and whether the
-protector patches `.text`/`.data` at runtime is unverified (static analysis
-shows no call/jump references from `.text` into the wrapper).
+- **`samp-server.exe`** (repo root):
+  - Protector/wrapper analyzed ([docs/protector.md](docs/protector.md)), OEP `0x004a3427`, `main` `0x00492420`.
+  - **3,395 functions** in `asm/text/func_XXXXXXXX.s` (607,301 / 724,522 `.text` bytes, **83.82%**; 546 named).
+  - **159 imports** in `config/imports.csv`.
+- **`samp-npc.exe`** (`samp-npc/`):
+  - OEP `0x00427707`, `main` `0x00424330`.
+  - **1,373 functions** in `samp-npc/asm/text/func_XXXXXXXX.s` (180,644 / 212,058 `.text` bytes, **85.19%**; 101 CRT/thunk named).
+  - **117 imports** in `samp-npc/config/imports.csv`.
+- **`announce.exe`** (`announce/`):
+  - OEP `0x00402038`, `WinMain` `0x00401000`.
+  - **130 functions** in `announce/asm/text/func_XXXXXXXX.s` (21,204 / 23,228 `.text` bytes, **91.29%**; 42 named including all 10 application functions).
+  - **62 imports** in `announce/config/imports.csv`.
+  - All 10 non-CRT application functions (`WinMain`, `CHttpClient`, `stristr`) decompiled into `announce/src/` (`main.cpp`, `httpclient.h`, `httpclient.cpp`).
+- Progress tracker: `python3 tools/progress.py` → currently **0/4898 functions matched (0.00%)** (VC7.1 `cl.exe 13.10.3077` is required for byte-identical compilation verification).
 
 ## Layout
 
-- `asm/text/func_XXXXXXXX.s` — per-function disassembly split (the shared
-  state of the work; functions leave this directory as they get matched).
-- `config/functions.csv` — function inventory (`address,size,name`).
-- `config/imports.csv` — import inventory (`dll,name,iat_address`).
-- `config/matched.txt` — addresses of functions matched to C/C++ (empty).
-- `config/inventory-summary.txt` — coverage/gap/largest-function summary.
+- `asm/text/`, `config/` — `samp-server.exe` disassembly & inventories.
+- `samp-npc/asm/text/`, `samp-npc/config/` — `samp-npc.exe` disassembly & inventories.
+- `announce/asm/text/`, `announce/config/`, `announce/src/` — `announce.exe` disassembly, inventories, and decompiled C++ application source.
 - `docs/` — protector and compiler analysis.
-- `tools/progress.py` — matched/total report.
+- `tools/strip_wrapper.py` — strips the protector wrapper from `original/` binaries into `unpacked/`.
+- `tools/disasm_pe.py` — Capstone-based PE `.text` function inventory and `.s` splitter.
+- `tools/progress.py` — matched/total report (`--target all|samp-server|samp-npc|announce`).
 - `original/`, `unpacked/`, `build/` — gitignored working directories.
 
 ## Roadmap

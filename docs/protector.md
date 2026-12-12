@@ -86,20 +86,24 @@ Evidence that it is (proven / strongly supported):
 
 Not proven / open questions:
 
-- Whether the VM decrypts or patches parts of `.text`/`.data` at runtime
-  before transferring control. If it does, the on-disk bytes differ from the
-  running original in those spots. Only dynamic analysis (not possible in
-  this VM) or full VM devirtualization can settle this.
-- The original entry point (CRT startup) has not been identified yet; Ghidra
-  did not name a `main`/`_mainCRTStartup`. Finding it is a next step.
-- The 16.18% of `.text` not covered by function bodies is a mix of int3
-  padding, jump tables, and functions only reachable via pointers/vtables.
+- Update (verified against clean `samp03DL_svr_R1_win32.zip`): **all** original
+  sections (`.text`, `.rdata`, `.data`, `.rsrc`) in the wrapped binaries are
+  **100% bit-for-bit identical** to the official clean SA-MP 0.3.DL-R1 server
+  package across all three executables (`samp-server.exe`, `samp-npc.exe`,
+  `announce.exe`). The wrapper performs zero static patches to `.text`/`.data`.
+- Original Entry Points (OEP) and application entry points are now identified:
+  - `samp-server.exe`: OEP `_mainCRTStartup` = `0x004a3427`, `main` = `0x00492420` (clean size 978,944 bytes)
+  - `samp-npc.exe`: OEP `_mainCRTStartup` = `0x00427707`, `main` = `0x00424330` (clean size 282,624 bytes; wrapped stub drops `sjWrUk.exe`)
+  - `announce.exe`: OEP `_WinMainCRTStartup` = `0x00402038`, `WinMain` = `0x00401000` (clean size 40,960 bytes; wrapped stub drops `mBqMQn.exe`)
+- The remaining uncovered bytes in `.text` are `int3` padding, jump tables,
+  and unreferenced/vtable-only helper blocks.
 
 ## What a reconstructed "original" binary would need
 
-Assuming `.text`/`.rdata`/`.data` are unpatched (to be verified):
+Use `tools/strip_wrapper.py <wrapped_dir> unpacked/` to produce clean,
+wrapper-free reference executables automatically:
 
-- Entry point set to the CRT startup in `.text` (TBD).
+- Entry point restored to the CRT OEP in `.text`.
 - `UPX1` and stub sections removed; `SizeOfImage` shrunk accordingly.
 - No import rebuild needed: the import directory and IAT are intact.
 

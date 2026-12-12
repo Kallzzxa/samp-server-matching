@@ -1,0 +1,24 @@
+functions in .text: 1373
+.text range: 0x00401000-0x00434c5a (212058 bytes)
+original entry point (OEP): 0x00427707
+bytes covered by function bodies: 180644 (85.19%)
+gap bytes: 31414
+asm files written: 1373
+flow refs from .text to outside .text: 512
+largest functions:
+  0x00413430   7195 bytes FUN_00413430
+  0x0041e720   5176 bytes FUN_0041e720
+  0x0040c58b   3331 bytes FUN_0040c58b
+  0x0042d259   2861 bytes FUN_0042d259
+  0x0040a2b4   2208 bytes FUN_0040a2b4
+  0x00412290   2192 bytes FUN_00412290
+  0x00428bcd   2042 bytes FUN_00428bcd
+  0x004110b0   1594 bytes FUN_004110b0
+  0x00419e70   1163 bytes FUN_00419e70
+  0x004034b0   1133 bytes FUN_004034b0
+  0x0040bd60   1024 bytes FUN_0040bd60
+  0x0040f6a0   1008 bytes FUN_0040f6a0
+  0x004188d0    877 bytes FUN_004188d0
+  0x004248b0    829 bytes _memmove
+  0x00428750    829 bytes _memmove
+functions with non-FUN_ names: 101
