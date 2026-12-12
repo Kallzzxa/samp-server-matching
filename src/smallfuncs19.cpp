@@ -256,8 +256,10 @@ CRet00473F40 __cdecl CUnk00473F40::Wrap(CObj00473F40 *p)
     return r;
 }
 
-static CRet00473F40 (__cdecl CUnk00473F40::*g_ref00473F40)(
-    CObj00473F40 *) = &CUnk00473F40::Wrap;
+CRet00473F40 Func00473F40Ref(CUnk00473F40 *p, CObj00473F40 *o)
+{
+    return p->Wrap(o);
+}
 
 // 0x00453de0 (dtor: helper call, then base dtor)
 struct CBase0045B9A0 {
