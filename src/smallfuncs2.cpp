@@ -3,6 +3,7 @@
 // function address; owning modules are not identified yet. Each function
 // is verified byte-identical against asm/text/func_XXXXXXXX.s in CI
 // before it is recorded in config/matched.txt.
+#include <string.h>
 
 // ---- pool getters: void *Get(WORD id) with bounds check ----
 
@@ -632,11 +633,13 @@ struct CUnk004652B0 {
 
 void CUnk004652B0::FreeAll()
 {
-    for (int i = 0; i < 128; i++) {
-        if (m_pp[i]) {
-            free(m_pp[i]);
-            m_pp[i] = 0;
+    void **pp = m_pp;
+    for (int i = 128; i != 0; i--) {
+        if (*pp) {
+            free(*pp);
+            *pp = 0;
         }
+        pp++;
     }
 }
 
@@ -708,11 +711,13 @@ struct CUnk0049D870 {
 
 void CUnk0049D870::FreeAll()
 {
-    for (int i = 0; i < 16; i++) {
-        if (m_pp[i]) {
-            free(m_pp[i]);
-            m_pp[i] = 0;
+    void **pp = m_pp;
+    for (int i = 16; i != 0; i--) {
+        if (*pp) {
+            free(*pp);
+            *pp = 0;
         }
+        pp++;
     }
 }
 
@@ -786,8 +791,101 @@ void Seed0045AE40(int v)
     v |= 1;
     g_i004CAC5C = 0;
     g_arr004ED7D0[0] = v;
-    for (int i = 1; i < 0x270; i++) {
+    int *p = g_arr004ED7D0 + 1;
+    for (int i = 0x26f; i != 0; i--) {
         v *= 0x10DCD;
-        g_arr004ED7D0[i] = v;
+        *p++ = v;
     }
+}
+
+// 0x00467c20
+extern unsigned int g_crcTable004CE738[];
+
+unsigned int Crc3200467C20(unsigned int crc, unsigned char *data,
+                           unsigned int len)
+{
+    crc = ~crc;
+    while (len) {
+        crc = g_crcTable004CE738[(crc ^ *data) & 0xFF] ^ (crc >> 8);
+        data++;
+        len--;
+    }
+    return ~crc;
+}
+
+// 0x0046fe30
+struct CUnk0046FE30 {
+    void *m_pp[1];
+    void *Get(unsigned short a, unsigned short b);
+};
+
+void *CUnk0046FE30::Get(unsigned short a, unsigned short b)
+{
+    if (b >= 2000 || a >= 1000) {
+        return 0;
+    }
+    return m_pp[(a + 1001) * 2000 + b];
+}
+
+// 0x00488de0
+struct CElem00488DE0 {
+    char _pad[0x39];
+    void *m_p39;
+};
+
+struct CUnk00488DE0 {
+    CElem00488DE0 m_elem[800];
+    void *m_pp[800];
+    void FreeAll();
+};
+
+void CUnk00488DE0::FreeAll()
+{
+    for (int i = 0; i < 800; i++) {
+        if (m_pp[i] && m_elem[i].m_p39) {
+            free(m_elem[i].m_p39);
+            m_pp[i] = 0;
+        }
+    }
+}
+
+// 0x0049eca0
+struct CElem0049ECA0 {
+    char _pad[0x39];
+    void *m_p39;
+};
+
+struct CUnk0049ECA0 {
+    CElem0049ECA0 m_elem[2000];
+    void *m_pp[2000];
+    void FreeAll();
+};
+
+void CUnk0049ECA0::FreeAll()
+{
+    for (int i = 0; i < 2000; i++) {
+        if (m_pp[i] && m_elem[i].m_p39) {
+            free(m_elem[i].m_p39);
+            m_pp[i] = 0;
+        }
+    }
+}
+
+// 0x00497480
+extern char *strncpy(char *dst, const char *src, unsigned int n);
+
+struct CUnk00497480 {
+    char m_name[0x105];
+    int m_105;
+    int m_109;
+    CUnk00497480 *Init(char *name);
+};
+
+CUnk00497480 *CUnk00497480::Init(char *name)
+{
+    m_105 = 0;
+    m_109 = 0;
+    memset(m_name, 0, sizeof(m_name));
+    strncpy(m_name, name, 0x104);
+    return this;
 }

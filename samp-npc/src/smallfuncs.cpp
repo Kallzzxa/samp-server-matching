@@ -329,7 +329,7 @@ struct CUnk00403240 {
 
 int CUnk00403240::FindFree()
 {
-    for (int i = 0; i < 32; i++) {
+    for (unsigned int i = 0; i < 32; i++) {
         if (!m_arr[i].m_b0) {
             return i;
         }
