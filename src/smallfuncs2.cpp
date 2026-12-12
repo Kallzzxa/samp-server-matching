@@ -327,9 +327,7 @@ int CUnk0045C8F0::Pop()
     if (!m_count) {
         return Fail004A12F1(0x154);
     }
-    int v = m_p[m_count - 1];
-    --m_count;
-    return v;
+    return m_p[--m_count];
 }
 
 // 0x0046a890
@@ -538,9 +536,8 @@ extern char Helper00468C60(int c);
 
 void Transform00468D20(unsigned char *s)
 {
-    while (*s) {
+    for (; *s; s++) {
         *s = Helper00468C60(*s);
-        s++;
     }
 }
 
@@ -715,8 +712,8 @@ void CUnk0049D870::FreeAll()
     for (int i = 16; i != 0; i--) {
         if (*pp) {
             free(*pp);
-            *pp = 0;
         }
+        *pp = 0;
         pp++;
     }
 }
@@ -805,10 +802,8 @@ unsigned int Crc3200467C20(unsigned int crc, unsigned char *data,
                            unsigned int len)
 {
     crc = ~crc;
-    while (len) {
-        crc = g_crcTable004CE738[(crc ^ *data) & 0xFF] ^ (crc >> 8);
-        data++;
-        len--;
+    for (; len != 0; len--) {
+        crc = g_crcTable004CE738[(crc ^ *data++) & 0xFF] ^ (crc >> 8);
     }
     return ~crc;
 }
@@ -828,10 +823,12 @@ void *CUnk0046FE30::Get(unsigned short a, unsigned short b)
 }
 
 // 0x00488de0
+#pragma pack(push, 1)
 struct CElem00488DE0 {
     char _pad[0x39];
     void *m_p39;
 };
+#pragma pack(pop)
 
 struct CUnk00488DE0 {
     CElem00488DE0 m_elem[800];
@@ -850,10 +847,12 @@ void CUnk00488DE0::FreeAll()
 }
 
 // 0x0049eca0
+#pragma pack(push, 1)
 struct CElem0049ECA0 {
     char _pad[0x39];
     void *m_p39;
 };
+#pragma pack(pop)
 
 struct CUnk0049ECA0 {
     CElem0049ECA0 m_elem[2000];
@@ -874,12 +873,14 @@ void CUnk0049ECA0::FreeAll()
 // 0x00497480
 extern char *strncpy(char *dst, const char *src, unsigned int n);
 
+#pragma pack(push, 1)
 struct CUnk00497480 {
     char m_name[0x105];
     int m_105;
     int m_109;
     CUnk00497480 *Init(char *name);
 };
+#pragma pack(pop)
 
 CUnk00497480 *CUnk00497480::Init(char *name)
 {

@@ -69,7 +69,7 @@ struct CUnk0041C9C0 {
 
 const char *CUnk0041C9C0::Get()
 {
-    return m_str.c_str();
+    return m_str.m_cap < 0x10 ? m_str.m_buf : m_str.m_ptr;
 }
 
 // 0x0041fb60
