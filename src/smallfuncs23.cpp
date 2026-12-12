@@ -133,10 +133,7 @@ void __fastcall Func004A9F3D(unsigned int cookie)
     // Orig: jne +1 / ret / jmp fail.  The goto form lays
     // the ret between the jne and the fail jump.
     if (cookie != g_004EC7B4)
-        goto fail;
-    return;
-fail:
-    Helper004A9F0C();
+        Helper004A9F0C();
 }
 
 // 0x004a39ba (__unlock)
@@ -413,8 +410,7 @@ extern char g_sz004C05FC[];
 extern __declspec(dllimport) void *__stdcall Import004B21C8(const char *s);
 extern __declspec(dllimport) void *__stdcall Import004B20AC(void *mod,
                                                             const char *s);
-extern __declspec(dllimport) __declspec(noreturn) void __stdcall
-Import004B21C4(int code);
+extern __declspec(dllimport) void __stdcall Import004B21C4(int code);
 
 // noreturn on the definition: orig ends at the ExitProcess
 // call with no ret/int3 tail (__assume(0) emitted int3).
@@ -550,7 +546,7 @@ extern "C" void *__sbh_find_block(void *p)
 extern void (*g_004EC0B0)();
 extern void Helper004A33DE(int n);
 extern void Helper004A5935(void *p);
-extern __declspec(dllimport) __declspec(noreturn) void __stdcall
+extern __declspec(dllimport) void __stdcall
 Import004B21B8(unsigned int code);
 
 // noreturn: orig ends at the ExitThread call, no pop esi

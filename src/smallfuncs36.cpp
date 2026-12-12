@@ -125,9 +125,9 @@ extern char g_004EC0D0[];
 #pragma optimize("t", on)
 __declspec(noinline) static void __stdcall Helper004A1828S(int code, void *dest)
 {
-    Helper004A39BA(code);
     Helper004A39BA((int)dest);
     Helper004A39BA(code);
+    Helper004A39BA((int)dest);
 }
 #pragma optimize("s", on)
 
@@ -417,7 +417,7 @@ __declspec(noinline) static void Func004A293E(void *frame, void *cur)
 #pragma optimize("t", on)
 __declspec(noinline) static void Func004AFE51(void *frame, int cur)
 {
-    if (cur != ((int *)frame)[-7]) {
+    if (((int *)frame)[-7] != cur) {
         Helper004A39BA(cur);
     }
 }
@@ -482,8 +482,11 @@ void Func004A3AA0(void **frame, int frameSize, void *scopeTable)
 #pragma optimize("t", on)
 __declspec(noinline) static int __stdcall Helper004A6965S(void *p)
 {
+    int a = (int)p + 1;
+    int b = (int)p + 2;
+    Helper004A39BA(a);
     Helper004A39BA((int)p);
-    Helper004A39BA((int)p + 1);
+    Helper004A39BA(b);
     return (int)p;
 }
 #pragma optimize("s", on)

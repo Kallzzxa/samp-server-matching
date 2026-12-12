@@ -57,6 +57,17 @@
 //    tails).  Shrinking obj by 61 would equalise the current
 //    size count without moving toward byte identity; the
 //    structural fixes below are the ones the table proves.
+//  - Round-5 (obj 4632 vs orig 4579, code-only still smaller):
+//    register-allocation experiment.  Orig allocates the four
+//    callee-saved regs as pri=EBX (+home-slot syncs), data=ESI,
+//    amx=EDI, cip=EBP, with alt memory-only at [esp+0x14];
+//    obj had amx=ESI, alt=EDI (+sync, &alt is taken), data in
+//    a stack slot reloaded into ECX, pri=EBX without syncs.
+//    The four orig register variables are now declared
+//    `register` (amx parameter included) and alt is not, and
+//    the hea/stk/reset/pri/alt/frm initialisation is written
+//    in orig's store order (stk, reset_stk, hea, reset_hea,
+//    then pri/alt/frm zeroed from the zero register).
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memcmp)
@@ -228,7 +239,7 @@ enum OPCODE {
         amx->reset_hea = reset_hea; \
     } while (0)
 
-extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
+extern "C" int amx_Exec(register AMX *amx, cell *retval, int index)
 {
     /* Declaration order is chosen to mirror the original frame
      * slots (pri lowest, codesize highest); VC7.1 allocates
@@ -236,7 +247,7 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
     cell codesize;
     AMX_HEADER *hdr;
     cell operand;
-    unsigned char *data;
+    register unsigned char *data;
     unsigned char *code;
     cell hea;
     cell frm;
@@ -244,8 +255,8 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
     cell reset_stk;
     cell stk;
     cell alt;
-    cell pri;
-    cell *cip;
+    register cell pri;
+    register cell *cip;
 
     if (amx->callback == 0)
         return AMX_ERR_CALLBACK;
@@ -266,9 +277,7 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
     stk = amx->stk;
     reset_stk = stk;
     reset_hea = hea;
-    pri = 0;
-    alt = 0;
-    frm = 0;
+    pri = alt = frm = 0;
 
     if (index == AMX_EXEC_MAIN) {
         if (hdr->cip < 0)

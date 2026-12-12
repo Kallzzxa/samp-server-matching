@@ -11,6 +11,20 @@
 // convention); comments give the probable RakNet meaning. It is NOT
 // yet verified byte-identical in CI.
 //
+// Round-5 (obj 4757 vs orig 4780, frame 0x91c vs 0x914):
+// orig-proven shapes restored: requested-connection next-time
+// is unsigned (cmp/jae at 0x20d, obj had signed jge); GetTimeMS
+// tick is unsigned (push 0 zero-extension of the Send time arg
+// in the 0x06 and 0x22 handlers, obj had cdq); the 0x1e check
+// is id.Equal(&m_234) (ecx=&id, push &m_234), not the reverse;
+// 0x22 materialises allow (cl) before isState5 (sete bl);
+// free_data label moved out of the state-6 block to the packet
+// loop tail so the free is shared (orig 0x8be; obj cloned it at
+// 0x84d).  time/currentTimeMS initialised in their declarations
+// (orig sinks the zero stores to 0x80, after the recv loop, with
+// esi=0 live through it; obj stored at entry with ebx=0 and
+// cached &m_7f4 in esi) and the remote loop inits i in the for
+// (orig store order time/current/i at 0x346).
 // Round-4 (obj 4741 vs orig 4780, frame 0x91c vs 0x914):
 // recv loop is do-while with time/currentTimeMS zeroed
 // before it (orig esi=0 at entry used for the error/result
@@ -38,7 +52,7 @@
 
 extern void *Helper004A12F1(unsigned int n);   // operator new
 extern void Helper004A1368(void *p);           // operator delete/free
-extern int Helper0044E910();                   // GetTimeMS
+extern unsigned int Helper0044E910();                   // GetTimeMS
 extern __int64 Helper0044E970();               // GetTimeUS
 extern void logprintf(const char *fmt, ...);   // 0x00491fa0
 
@@ -154,7 +168,7 @@ struct CBufferedQueue {
 struct CRequestedConnection {
     CId m_0;                                   // system address
     char _pad[2];
-    int m_8;                                   // next request time (ms)
+    unsigned int m_8;                          // next request time (ms)
     unsigned char m_c;                         // requests made
     char _pad2[3];
     char *m_10;                                // password
@@ -338,13 +352,10 @@ static void QueuePacket(CPacketQueue *queue, CPacket *packet)
 // ---- 0x004587f0 RakPeer::RunUpdateCycle ----
 bool CRakPeer::RunUpdateCycle()
 {
-    __int64 time;
-    unsigned int currentTimeMS;
+    __int64 time = 0;
+    unsigned int currentTimeMS = 0;
     int result;
     int i;
-
-    time = 0;
-    currentTimeMS = 0;
 
     // Drain the socket; each successful receive is dispatched into
     // the reliability layers by the socket layer helper.
@@ -390,14 +401,14 @@ bool CRakPeer::RunUpdateCycle()
 
     // Service the requested-connection queue: resend the connection
     // request once a second, give up after 6 requests.
-    CRequestedConnection *first = m_3c4.Next();
-    CRequestedConnection *req = first;
+    CRequestedConnection *first;
+    CRequestedConnection *req = first = m_3c4.Next();
     while (req) {
         if (time == 0) {
             time = Helper0044E970();
             currentTimeMS = (unsigned int)(time / 1000);
         }
-        if (req->m_8 < (int)currentTimeMS) {
+        if (req->m_8 < currentTimeMS) {
             bool lastRequest = (req->m_c == 6);
             bool unassigned = req->m_0.Equal(&g_004CAC3C) == 1;
             if (!lastRequest && !unassigned) {
@@ -436,10 +447,9 @@ bool CRakPeer::RunUpdateCycle()
         m_3c4.Remove(first);
 
     // Walk the remote system list.
-    i = 0;
     time = 0;
     currentTimeMS = 0;
-    for (; (unsigned int)i < m_8; i++) {
+    for (i = 0; (unsigned int)i < m_8; i++) {
         CRemote *remote = &m_33c[i];
         if (!remote->m_0)
             continue;
@@ -577,10 +587,7 @@ bool CRakPeer::RunUpdateCycle()
                             remote->m_10.Method0045B060());
                     }
                 }
-            free_data:
-                if (data)
-                    Helper004A1368(data);
-                continue;
+                goto free_data;
             }
 
             if (packetId == 0x0b) {
@@ -592,7 +599,7 @@ bool CRakPeer::RunUpdateCycle()
             if (packetId == 0x1e && bytes == 7) {
                 // Connection request accepted.
                 if (!(state == 5 || state == 7 ||
-                      m_234.Equal(&id)))
+                      id.Equal(&m_234)))
                     goto free_data;
                 remote->m_cb0 = 8;
                 Method004563B0(id, 1);
@@ -658,7 +665,7 @@ bool CRakPeer::RunUpdateCycle()
                     char c = 9;
                     out.Write(&c, 8, 1);
                     out.Write((char *)&value, 32, 1);
-                    int tick = Helper0044E910();
+                    unsigned int tick = Helper0044E910();
                     currentTimeMS = tick;
                     time = Helper0044E970();
                     out.Write((char *)&tick, 32, 1);
@@ -741,8 +748,8 @@ bool CRakPeer::RunUpdateCycle()
 
             if (packetId == 0x22 && bytes == 13) {
                 // Connection request.
-                bool isState5 = (state == 5);
                 bool allow = state == 5 || state == 4 || m_dc4;
+                bool isState5 = (state == 5);
                 if (!allow) {
                     Method00455B00(id, 1, 0);
                     goto free_data;
@@ -791,12 +798,18 @@ bool CRakPeer::RunUpdateCycle()
             }
 
             // User packet: queue for Receive().
+            {
             CPacket *packet = Alloc0044FD70(bytes, (int)data);
             packet->m_c = bits;
             packet->m_2 = id.m_0;
             packet->m_6 = id.m_4;
             packet->m_0 = (unsigned short)i;
             Method00452280(packet);
+            }
+            continue;
+        free_data:
+            if (data)
+                Helper004A1368(data);
         }
     }
 

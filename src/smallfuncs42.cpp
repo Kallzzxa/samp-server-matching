@@ -415,24 +415,21 @@ struct CUnk00485670 {
 void CUnk00485670::Wrap(unsigned short a, unsigned char b)
 {
     CBit421 bs;
-    // Round 2: declaration order bs, w, y as in matched
-    // 0x4877e0 (ushort slot above byte slot); callback objects
-    // loaded into locals first so the id widening lands in edx
-    // with eax holding the netgame pointer.
-    unsigned short w;
-    // Round 4: CByte struct temp (byte at low slot address,
-    // as in matched 0x485eb0; plain uchar sat at slot+3).
-    CByte421 y;
+    struct {
+        CByte421 y;
+        unsigned short w;
+        char _pad[2];
+    } v;
     CSub421B *sub4 = g421_004FC438->m_4;
     sub4->Method0046B480(m_2d53, a, b);
     if (g421_004FC438->m_0)
         g421_004FC438->m_0->Method0046E120(m_2d53, a, b);
-    w = m_2d53;
-    bs.Write((char *)&w, 16, 1);
-    *(int *)&w = *(int *)&a;
-    bs.Write((char *)&w, 16, 1);
-    y.m_0 = b;
-    bs.Write((char *)&y, 8, 1);
+    v.w = m_2d53;
+    bs.Write((char *)&v.w, 16, 1);
+    *(int *)&v.w = *(int *)&a;
+    bs.Write((char *)&v.w, 16, 1);
+    v.y.m_0 = b;
+    bs.Write((char *)&v.y, 8, 1);
     ((CNet421u *)g421_004FC438)
         ->SendC00493A40(g421_sz004BEF54, &bs, m_2d53, 2);
 }
@@ -942,10 +939,8 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
     m_2d55 = 1;
     CBlock422 local;
     Convert422(&m_2d11, &local);
-    // Round 4: (float) cast before the multiply, as in
-    // smallfuncs40 0x467860 (fcom before fst to m_2d21).
-    m_2d21 = (float)atan2(-local.m_10, local.m_14) * g422_004BB33C;
-    if (m_2d21 < g422_004B2700)
+    if ((m_2d21 = (float)atan2(-local.m_10, local.m_14) *
+                  g422_004BB33C) < g422_004B2700)
         m_2d21 += g422_004BB338;
     else if (m_2d21 >= g422_004BB338)
         m_2d21 -= g422_004BB338;
@@ -1147,8 +1142,8 @@ void CUnk00487550::Wrap422(CPass422 *src)
         m_3021 = src->m_2 & 0x3f;
         unsigned char kb = m_pass.m_3;
         unsigned char k = (unsigned char)(kb >> 6);
-        m_2d33 = s8;
         m_2d31 = s6;
+        m_2d33 = s8;
         m_2d35 = m_pass.m_a;
         if (k == 1)
             m_2d35 |= 0x10000;
@@ -1267,7 +1262,8 @@ void CUnk00487A50::Wrap422(float a)
             // Round 4: global assignment inside the conversion
             // (mov ecx,[m_30a8]; fld; push; mov [g],ecx; _ftol);
             // CByte struct write temp (low slot byte).
-            int t = (int)(g422_004FC414 = m_30a8);
+            g422_004FC414 = m_30a8;
+            int t = (int)m_30a8;
             CBit422 bs;
             CByte422 y;
             y.m_0 = (unsigned char)(t / 60);
@@ -1887,20 +1883,21 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     m_b2 = a4;
     m_b3 = a5;
     CBit423 bs;
-    // Round 2: declaration order bs, w, y as in matched
-    // 0x4877e0 (int/byte write slots were swapped).
-    unsigned short w = m_64;
-    // Round 4: CByte struct temp (low slot byte).
-    CByte423 y;
-    bs.Write423((char *)&w, 16, 1);
-    *(int *)&w = m_ae;
-    bs.Write423((char *)&w, 32, 1);
-    *(int *)&w = m_aa;
-    bs.Write423((char *)&w, 32, 1);
-    y.m_0 = m_b2;
-    bs.Write423((char *)&y, 8, 1);
-    y.m_0 = m_b3;
-    bs.Write423((char *)&y, 8, 1);
+    struct {
+        CByte423 y;
+        unsigned short w;
+        char _pad[2];
+    } v;
+    v.w = m_64;
+    bs.Write423((char *)&v.w, 16, 1);
+    *(int *)&v.w = m_ae;
+    bs.Write423((char *)&v.w, 32, 1);
+    *(int *)&v.w = m_aa;
+    bs.Write423((char *)&v.w, 32, 1);
+    v.y.m_0 = m_b2;
+    bs.Write423((char *)&v.y, 8, 1);
+    v.y.m_0 = m_b3;
+    bs.Write423((char *)&v.y, 8, 1);
     if ((unsigned short)to != 0xffff) {
         CSubB423 *p4 = g423_004FC438->m_4;
         CSubA423 *p0 = g423_004FC438->m_0;
@@ -1961,18 +1958,19 @@ int CUnk00489FC0::Wrap(int to, int model)
     if (idx == 8)
         return 0;
     m_b7[idx] = bl + 1;
+    int id = m_64;
+    int modelv = (unsigned short)model;
     CBit423 bs;
     int x = to;
     bs.Write423((char *)&x, 16, 1);
     x = 2;
     bs.Write423((char *)&x, 32, 1);
-    x = m_64;
+    x = id;
     bs.Write423((char *)&x, 32, 1);
-    x = (unsigned short)model;
+    x = modelv;
     bs.Write423((char *)&x, 32, 1);
     x = 0;
     bs.Write423((char *)&x, 32, 1);
-    int id = m_64;
     g423_004FC438->SendB423_00493B20(g423_sz004BEF6C, &bs, id, to, 2);
     return 1;
 }

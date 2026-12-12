@@ -622,12 +622,11 @@ int Func0045BDC0(unsigned short *key, CElem0045BDC0 **elem)
     // lea esi,[eax+8]; a named e local is that shape (the
     // direct &(*elem)->m_8 pushed first, then add esi,8).
     CElem0045BDC0 *e = *elem;
-    CSub0045BDC0 *s = &e->m_8;
-    CNode0045BDC0 **first = s->Get(0);
+    CNode0045BDC0 **first = e->m_8.Get(0);
     unsigned short k = *key;
     if (k < (*first)->m_14)
         return -1;
-    return k != (*s->Get(0))->m_14;
+    return k != (*e->m_8.Get(0))->m_14;
 }
 
 // 0x00465820
@@ -975,8 +974,8 @@ int Func00468D50(const char *a, const char *b, unsigned int n)
         // Orig: b0 in DL (not zero-extended), a0 zero-extended
         // in ECX, ca in BL; char-typed locals are that shape
         // (int locals gave movzx + int compares, +2 bytes).
-        char b0 = *b;
         unsigned char a0 = (unsigned char)*a;
+        char b0 = *b;
         char ca = (char)Helper00468C60_12(a0);
         char cb = (char)Helper00468C60_12(b0);
         b++;

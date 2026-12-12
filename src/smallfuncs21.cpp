@@ -272,7 +272,9 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         return -1;
     }
     for (unsigned int i = 0; i < m_8; i++) {
-        if (m_33c[i].m_0.m_0 && m_33c[i].m_0.m_1.Equal(&id))
+        CBig004538A0 &e =
+            *(CBig004538A0 *)((char *)m_33c + i * sizeof(CBig004538A0));
+        if (e.m_0.m_0 && e.m_0.m_1.Equal(&id))
             return i;
     }
     return -1;
@@ -621,13 +623,14 @@ CUnk00463450::CUnk00463450()
     // reuses the val slot.  A typed CObj* val assigned the
     // new expression directly is that shape (int val plus a
     // cast allocated a separate temp slot, frame 0x10).
-    int key = 0;
-    CObj00463450 *val = 0;
-    Helper00462DE0((int *)&val, &key);
-    val = new CObj00463450;
-    val->Method0044E700(g_obj004CE240);
-    key = 0;
-    Method004633B0(&key, (int *)&val);
+    CPair00463450 pair;
+    pair.m_0 = 0;
+    pair.m_4 = 0;
+    Helper00462DE0((int *)&pair.m_4, (int *)&pair.m_0);
+    pair.m_4 = new CObj00463450;
+    ((CObj00463450 *)pair.m_4)->Method0044E700(g_obj004CE240);
+    pair.m_0 = 0;
+    Method004633B0((int *)&pair.m_0, (int *)&pair.m_4);
 }
 
 // 0x004636c0 (ctor: member subobject ctor at +0)
@@ -712,14 +715,15 @@ void CUnk00465320::Wrap()
     // inner count in EDI.  Counted for loops with a literal
     // zero are that shape (do-while kept counts in ECX/EDX).
     int *p = (int *)((char *)this + 0xf46280);
-    for (int i = 0; i < 2000; i++) {
-        p[-0x1f40 / 4] = 0;
-        p[0] = 0;
-        p[-0x7a5080 / 4] = 0;
+    int zero = 0;
+    for (int i = 2000; i != 0; i--) {
+        p[-0x1f40 / 4] = zero;
+        p[0] = zero;
+        p[-0x7a5080 / 4] = zero;
         int *q = p - 0xf46280 / 4;
-        for (int j = 0; j < 1000; j++) {
-            q[0] = 0;
-            q[0x7a3140 / 4] = 0;
+        for (int j = 1000; j != 0; j--) {
+            q[0] = zero;
+            q[0x7a3140 / 4] = zero;
             q += 0x1f40 / 4;
         }
         p++;

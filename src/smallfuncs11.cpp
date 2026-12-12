@@ -696,8 +696,8 @@ void *Func0040AE90(void *p_)
     // with p in ESI and &cur->m_8 in EDI.  Volatile pp is
     // the shape that forces that home slot + reloads; the
     // head-reference form kept pp in a register instead.
-    CNode0040AE30 *volatile pp = ((CNode0040AE30 *)p_)->m_8;
     CNode0040AE30 *p = (CNode0040AE30 *)p_;
+    CNode0040AE30 *volatile pp = p->m_8;
     p->m_8 = 0;
     p->m_c = 0;
     int i = 1;

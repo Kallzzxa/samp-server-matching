@@ -159,10 +159,10 @@ int Func004A8A28(double x)
     // reload / ret.  No r local: the masked value stays
     // in EAX for the fallthrough return (obj CSEd the
     // load into ECX).
-    if ((((unsigned int *)&x)[1] & 0x7ff00000) != 0x7ff00000) {
-        return ((int *)&x)[1] & 0x7ff00000;
+    if ((((unsigned int *)&x)[1] & 0x7ff00000) == 0x7ff00000) {
+        return ((int *)&x)[1];
     }
-    return ((int *)&x)[1];
+    return ((int *)&x)[1] & 0x7ff00000;
 }
 #pragma optimize("s", on)
 
@@ -443,7 +443,7 @@ extern "C" int _d_inttype(double x)
         // Orig fld order x,y then result,y with y reloaded
         // from its slot after the call (no extra temp);
         // swapped comparison operands are that shape.
-        if (y == x) {
+        if (x == y) {
             y = x / g_004B80D8;
             if (Helper004ADF5D(y) == y) {
                 return 2;

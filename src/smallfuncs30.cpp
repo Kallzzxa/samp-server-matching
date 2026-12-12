@@ -507,8 +507,8 @@ unsigned char CUnk0044DB30::ReadCompressed(unsigned char *output,
 {
     unsigned char *out = output;
     int byteCount = (numberOfBitsToRead >> 3) - 1;
-    unsigned char hiByte;
     unsigned char loByte;
+    unsigned char hiByte;
     if (unsignedData) {
         hiByte = 0;
         loByte = 0;
@@ -534,7 +534,8 @@ unsigned char CUnk0044DB30::ReadCompressed(unsigned char *output,
     if (!ReadBit0044D840(&hiByte)) {
         return 0;
     }
-    unsigned char *p = out + byteCount;
+    out += byteCount;
+    unsigned char *p = out;
     if (hiByte) {
         if (ReadBits0044DA70(p, 4, 1)) {
             *p |= loByte;
@@ -1132,25 +1133,25 @@ void Func004511E0(unsigned int *a, unsigned int bits)
         unsigned int prev = a[0];
         a[0] = prev << rem;
         unsigned int cur = a[1];
-        a[1] = (prev >> (32 - rem)) | (cur << rem);
+        a[1] = (cur << rem) | (prev >> (32 - rem));
         prev = cur;
         cur = a[2];
-        a[2] = (prev >> (32 - rem)) | (cur << rem);
+        a[2] = (cur << rem) | (prev >> (32 - rem));
         prev = cur;
         cur = a[3];
-        a[3] = (prev >> (32 - rem)) | (cur << rem);
+        a[3] = (cur << rem) | (prev >> (32 - rem));
         prev = cur;
         cur = a[4];
-        a[4] = (prev >> (32 - rem)) | (cur << rem);
+        a[4] = (cur << rem) | (prev >> (32 - rem));
         prev = cur;
         cur = a[5];
-        a[5] = (prev >> (32 - rem)) | (cur << rem);
+        a[5] = (cur << rem) | (prev >> (32 - rem));
         prev = cur;
         cur = a[6];
-        a[6] = (prev >> (32 - rem)) | (cur << rem);
+        a[6] = (cur << rem) | (prev >> (32 - rem));
         prev = cur;
         cur = a[7];
-        a[7] = (prev >> (32 - rem)) | (cur << rem);
+        a[7] = (cur << rem) | (prev >> (32 - rem));
     }
 }
 
@@ -1293,12 +1294,12 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
     // pushes a12..a8, builds the id in place (sub esp,8), then
     // pushes a5..a1.  Pre-constructing it preloads a6/a1 and
     // delays the word store past the a1 push.
-    CId30 id(a6, (unsigned short)a1);
     if (a2) {
-        return V21(a1, ((int *)a2)[3], ((int *)a2)[0], a3, a4, a5, id,
-                   a8, a9, a10, a11, a12);
+        return V21(a1, ((int *)a2)[3], ((int *)a2)[0], a3, a4, a5,
+                   CId30(a6, (unsigned short)a1), a8, a9, a10, a11, a12);
     }
-    return V21(a1, 0, 0, a3, a4, a5, id, a8, a9, a10, a11, a12);
+    return V21(a1, 0, 0, a3, a4, a5, CId30(a6, (unsigned short)a1),
+               a8, a9, a10, a11, a12);
 }
 
 // ---- 0x00452e40: bigint combine (cdecl, 10 args) ----

@@ -198,11 +198,8 @@ void Func00452770(CBig16 *a, CBig16 *b, CBig16 *r)
             goto done;
         }
     }
-    // Round 4: inverted tail check (je to loop body,
-    // duplicated return epilogue in original).
     if (!Helper004513A0(&t, r))
-        goto done;
-    return;
+        return;
 done:
     while (bits) {
         if (!Helper004513A0(&t, r))
@@ -250,11 +247,8 @@ void Func004528C0(CBig8 *a, CBig8 *b, CBig8 *r)
             goto done;
         }
     }
-    // Round 4: inverted tail check (je to loop body,
-    // duplicated return epilogue in original).
     if (!Helper004512C0(&t, r))
-        goto done;
-    return;
+        return;
 done:
     while (bits) {
         if (!Helper004512C0(&t, r))
@@ -1189,6 +1183,7 @@ CRak38::CRak38()
     m_3c4.m_41c = 0;
     m_c0c = 0x240;
     m_c10 = 0;
+    m_c30 = g_004B26F0;
     m_4 = 1;
     m_a = 0;
     m_8 = 0;
@@ -1201,7 +1196,6 @@ CRak38::CRak38()
     *(int *)&m_234 = *(int *)&g_004CAC3C;
     *(unsigned short *)((char *)&m_234 + 4) =
         *(unsigned short *)((char *)&g_004CAC3C + 4);
-    m_c30 = g_004B26F0;
     *(char *)((char *)this + 0xdc4) = 0;
     m_c27 = 0;
     m_33a = 0;

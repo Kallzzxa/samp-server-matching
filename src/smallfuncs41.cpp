@@ -364,9 +364,8 @@ int Func0047B810(void *amx, int *params)
     int len;
     int time;
     int style;
-    // Round 3: no params copy local (extra slot); params
-    // itself in ebx, its slot reused for cell/Write temps.
-    Helper00403100(amx, params[1], (int *)&params);
+    int *par = params;
+    Helper00403100(amx, par[1], (int *)&params);
     Helper004031D0((int)params, &len);
     char *str;
     if (len > 0) {
@@ -378,8 +377,8 @@ int Func0047B810(void *amx, int *params)
     } else {
         str = 0;
     }
-    time = params[2];
-    style = params[3];
+    time = par[2];
+    style = par[3];
     if (!str)
         str = g_004FC400_A41;
     int slen = strlen(str);
@@ -411,13 +410,10 @@ int Func0047B970(void *amx, int *params)
     Helper00403100(amx, params[2], &cell);
     Helper004031D0(cell, &len);
     char *str;
-    // Round 3: n computed inside the branch so lea edi
-    // follows the jle (not hoisted above it).
     if (len > 0) {
-        int n = len + 1;
-        str = (char *)_alloca(n);
+        str = (char *)_alloca(len + 1);
         if (str)
-            Helper00403350(str, cell, 0, n);
+            Helper00403350(str, cell, 0, len + 1);
         else
             str = 0;
     } else {
@@ -1432,6 +1428,7 @@ int Func00482190(void *amx, int *params)
     int len;
     char *str;
     int i;
+    int idx;
     db = 0;
     Helper00403100(amx, params[1], (int *)&params);
     Helper004031D0((int)params, &len);
@@ -1467,7 +1464,7 @@ int Func00482190(void *amx, int *params)
         Helper004334E0(db);
         return 0;
     }
-    int idx = g_004FC40C_C41.Method00482100(db);
+    idx = g_004FC40C_C41.Method00482100(db);
     if (idx >= 0)
         return idx + 1;
     return 0;

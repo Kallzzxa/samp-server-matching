@@ -174,10 +174,7 @@ unsigned short CUnk00466C00::Wrap(int a, int b, const char *name)
     }
     if (i == 2048)
         return -1;
-    // Round 4: row pointer materialized first (lea edi
-    // before xor eax,eax in the inline memset).
-    unsigned char *row = m_6000[i];
-    memset(row, 0, 1000);
+    memset(m_6000[i], 0, 1000);
     CObj00466C00_40a *p =
         (CObj00466C00_40a *)Helper004A1F7C_40a(1, 0x3f);
     char *s = (char *)Helper004A1F7C_40a(1, 0x401);
@@ -914,25 +911,26 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
 {
     // Round 4: unsigned index, 0x80 stored before the
     // unsigned 0x38 compare (jae in original).
-    unsigned int i = ctx->m_40;
+    int i = ctx->m_40;
     ctx->m_0[i] = 0x80;
-    if (i < 0x38) {
+    if ((unsigned int)i < 0x38) {
         i++;
-        if (i < 0x38) {
+        if ((unsigned int)i < 0x38) {
             memset(&ctx->m_0[i], 0, 0x38 - i);
         }
     } else {
         i++;
-        if (i < 0x40) {
+        if ((unsigned int)i < 0x40) {
             memset(&ctx->m_0[i], 0, 0x40 - i);
         }
         Func00469140(ctx, ctx->m_0);
         memset(ctx->m_0, 0, 0x38);
     }
-    if (ctx->m_44 > 0xffffffff - (ctx->m_40 << 3)) {
+    unsigned int bits = ctx->m_40 << 3;
+    if (ctx->m_44 > 0xffffffff - bits) {
         ctx->m_48++;
     }
-    ctx->m_44 += ctx->m_40 << 3;
+    ctx->m_44 += bits;
     ctx->m_0[0x3f] = (unsigned char)ctx->m_44;
     ctx->m_0[0x3e] = (unsigned char)(ctx->m_44 >> 8);
     ctx->m_0[0x3d] = (unsigned char)(ctx->m_44 >> 16);
@@ -1657,7 +1655,7 @@ unsigned short Func00470070(CObjArg40c *s)
     vec.m_0 = s->m_8;
     vec.m_4 = s->m_c;
     vec.m_8 = s->m_10;
-    int id = g_004FC438_40c->m_c->Method00467530(
+    unsigned short id = (unsigned short)g_004FC438_40c->m_c->Method00467530(
         s->m_4, &vec, s->m_14, s->m_18, s->m_1c, 0x1d4c0);
     if (s->m_4 == 0x21a) {
         g_004FC438_40c->m_c->Method00467530(0x23a, &vec, s->m_14, s->m_18,
@@ -1687,7 +1685,7 @@ unsigned short Func004701C0(CObjArg40c *s)
     vec.m_0 = s->m_8;
     vec.m_4 = s->m_c;
     vec.m_8 = s->m_10;
-    int id = g_004FC438_40c->m_c->Method00467530(
+    unsigned short id = (unsigned short)g_004FC438_40c->m_c->Method00467530(
         s->m_4, &vec, s->m_14, s->m_18, s->m_1c, timeout);
     if ((unsigned short)id && (unsigned short)id != 0xffff && size >= 9 &&
         s->m_24)
@@ -2268,12 +2266,12 @@ int Func00477ED0_40d(void *amx, int *params)
     char host[256];
     // Round 4: cell/cell2 declaration order swapped (cell in
     // the dead params slot, cell2 at ebp-4 in original).
+    int cell2;
+    char *str2;
+    int len2;
     int cell;
     char *str1;
     int len;
-    int len2;
-    int cell2;
-    char *str2;
     Helper40d_00403100(amx, params[1], &cell);
     Helper40d_004031D0(cell, &len);
     if (len > 0) {

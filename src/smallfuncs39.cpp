@@ -143,7 +143,7 @@ unsigned char CUnk00459B40::Wrap(unsigned short maxConnections, int port,
     }
     if (m_4) {
         char buf[0x9c]; // frame 0xa8 in orig
-        unsigned int threadId = 0;
+        unsigned int threadId;
         memset(m_3dc, 0, 0x400);
         m_7f0 = 0;
         m_7ec = 0;
@@ -160,6 +160,7 @@ unsigned char CUnk00459B40::Wrap(unsigned short maxConnections, int port,
         else
             m_234 = Import00459B40_004B2278(buf);
         if (!m_5) {
+            threadId = 0;
             m_374 = Helper00459B40_004A1EF1(0, 0x200000, Thread00459B40,
                                             this, 0, &threadId);
             if (!m_374) {
@@ -1350,8 +1351,7 @@ struct CQueue0045DF80 {
     unsigned int m_c;
     unsigned int Size()
     {
-        // Round 4: m_8 loaded (ecx) before m_4 (edx).
-        if (m_8 >= m_4)
+        if (m_4 <= m_8)
             return m_8 - m_4;
         return m_c - m_4 + m_8;
     }
@@ -1630,8 +1630,8 @@ struct CUnk0045EEE0 {
 
 CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, int a2, int a3)
 {
-    int total;
     unsigned int i;
+    int total;
     unsigned char found;
     int idx = m_a8.Search(&key, &found);
     CPkt0045EEE0 **first = (*m_a8.At(idx))->m_8.At(0);

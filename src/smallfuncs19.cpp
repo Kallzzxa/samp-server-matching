@@ -544,8 +544,8 @@ void CUnk00466080::Wrap()
             // falls through into the loop body after the n!=0 test
             // (do-while shape, ++j in the condition).
             int addr = (int)id.m_0;
-            unsigned int n = (unsigned int)g_i004F6348;
-            unsigned int j = 0;
+            int j = 0;
+            int n = g_i004F6348;
             if (n) {
                 do {
                     if (g_arr004F6350[j] == addr) {
@@ -975,13 +975,8 @@ char **CUnk0049AE60::Wrap(char **out, char *first, char *last)
     // Orig duplicates the whole return tail per MyPtr branch
     // (jb to a second copy); explicit duplicated returns are
     // that shape (the shared MyPtr() call merged them).
-    if (m_18 >= 16) {
-        *out = m_4 + off;
-        return out;
-    } else {
-        *out = (char *)&m_4 + off;
-        return out;
-    }
+    *out = MyPtr() + off;
+    return out;
 }
 
 // 0x00482ec0 (remove list entries by id)

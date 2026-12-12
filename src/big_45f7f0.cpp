@@ -38,18 +38,6 @@
 // approximations are listed in the worker report (plugin
 // virtual signature, local slot assignment, shared cleanup
 // blocks, ack inner-loop shape).
-//
-// Round-4 (obj 2620 vs orig 2613, frame 0x158 vs 0x154):
-// hasAcks declared before packet (orig packs the bool byte
-// below the packet slot, packet at esp+0x14/hasAcks esp+0x13,
-// bs at esp+0x50; obj had an 8-byte packet+bool slot pushing
-// bs to esp+0x54); plugin loop is do-while inside the size
-// test (orig div then body directly, obj retested size after
-// the div call); ordered in-order branch falls through with
-// out-of-order cold (orig jne to 0x83e, obj had out-of-order
-// inline and in-order cold); ordering-heap drain is
-// while (heap && heap->m_0 > 0) (orig unsigned jbe entry test
-// plus signed count test inside, obj single jle).
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memset)
@@ -279,8 +267,8 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     if (!data)
         return true;
 
-    bool hasAcks = false;
     CPacket0045F7F0 *packet;
+    bool hasAcks = false;
     int messageHoleLimit = Func00491DE0();
     int messagesLimit = Func00491DF0();
     int acksLimit = Func00491E00();
@@ -361,13 +349,12 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     for (;;) {
         if (messageHandlerList.Size() > 0) {
             int pluginTime = (int)(time / 1000);
-            unsigned int i = 0;
-            do {
+            unsigned int i;
+            for (i = 0; i < messageHandlerList.Size(); i++) {
                 messageHandlerList.m_0[i]->OnReceive(
                     packet, m_6fc, systemAddress,
                     pluginTime, 0);
-                i++;
-            } while (i < messageHandlerList.Size());
+            }
         }
 
         if (packet->m_c == 10 || packet->m_c == 9 ||
@@ -482,37 +469,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             unsigned char channel = packet->m_10;
             if (channel >= 0x20)
                 goto freePacket;
-            if (packet->m_12 == m_254[channel]) {
-            m_3bc++;
-            m_c.Push(&packet);
-            m_254[channel]++;
-            {
-                CHeap0045F7F0 *heap = GetOrderingHeap(channel);
-                while (heap && heap->m_0 > 0) {
-                    if (heap->m_4)
-                        heap->m_8 = heap->m_4;
-                    int count = heap->m_0;
-                    bool found = false;
-                    if (count <= 0)
-                        break;
-                    while (count-- != 0) {
-                        CPacket0045F7F0 *queued = heap->m_8->m_0;
-                        if (queued->m_12 == m_254[channel]) {
-                            CPacket0045F7F0 *extracted =
-                                (CPacket0045F7F0 *)
-                                    heap->Extract();
-                            m_c.Push(&extracted);
-                            m_254[channel]++;
-                            found = true;
-                        } else {
-                            heap->Advance(0);
-                        }
-                    }
-                    if (!found)
-                        break;
-                }
-            }
-            } else {
+            if (packet->m_12 != m_254[channel]) {
                 m_3b8++;
                 CHeap0045F7F0 *heap = GetOrderingHeap(channel);
                 if (heap && heap->m_0 > messageHoleLimit) {
@@ -526,8 +483,39 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                     return true;
                 }
                 InsertOrderedPacket(packet);
+                goto nextPacket;
             }
-            goto nextPacket;
+            m_3bc++;
+            m_c.Push(&packet);
+            m_254[channel]++;
+            {
+                CHeap0045F7F0 *heap = GetOrderingHeap(channel);
+                if (!heap || (int)heap->m_0 <= 0)
+                    goto nextPacket;
+                for (;;) {
+                    if (heap->m_4)
+                        heap->m_8 = heap->m_4;
+                    int count = heap->m_0;
+                    bool found = false;
+                    if (count <= 0)
+                        goto nextPacket;
+                    while (count-- != 0) {
+                        CPacket0045F7F0 *queued = heap->m_8->m_0;
+                        if (queued->m_12 == m_254[channel]) {
+                            CPacket0045F7F0 *extracted =
+                                (CPacket0045F7F0 *)
+                                    heap->Extract();
+                            m_c.Push(&extracted);
+                            m_254[channel]++;
+                            found = true;
+                        } else {
+                            heap->Advance(0);
+                        }
+                    }
+                    if (!found || heap->m_0 == 0)
+                        goto nextPacket;
+                }
+            }
         } else {
             m_c.Push(&packet);
         }

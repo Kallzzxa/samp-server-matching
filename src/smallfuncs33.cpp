@@ -729,12 +729,15 @@ void CUnk00485DB0::Wrap(char *p)
     m_307e = m_3075;
     if (Method004842C0(p)) {
         CBit00485DB0 bs;
-        CByte00485DB0 y;
-        unsigned short w;
-        y.m_0 = 0xce;
-        bs.Write((char *)&y, 8, 1);
-        w = m_2d53;
-        bs.Write((char *)&w, 16, 1);
+        struct {
+            CByte00485DB0 y;
+            unsigned short w;
+            char _pad[2];
+        } v;
+        v.y.m_0 = 0xce;
+        bs.Write((char *)&v.y, 8, 1);
+        v.w = m_2d53;
+        bs.Write((char *)&v.w, 16, 1);
         bs.Write2(p, 0x28);
         g_p00485DB0_004FC438->Send00493D40(&bs, m_2d53, 0);
     }
@@ -873,16 +876,18 @@ struct CUnk00486480 {
 void CUnk00486480::Wrap(unsigned char a, int b, int c, int d)
 {
     CBit00486480 bs;
-    CByte00486480 y;
-    int x;
-    y.m_0 = a;
-    bs.Write((char *)&y, 8, 1);
-    x = b;
-    bs.Write((char *)&x, 32, 1);
-    x = c;
-    bs.Write((char *)&x, 16, 1);
-    x = d;
-    bs.Write((char *)&x, 16, 1);
+    struct {
+        CByte00486480 y;
+        int x;
+    } v;
+    v.y.m_0 = a;
+    bs.Write((char *)&v.y, 8, 1);
+    v.x = b;
+    bs.Write((char *)&v.x, 32, 1);
+    v.x = c;
+    bs.Write((char *)&v.x, 16, 1);
+    v.x = d;
+    bs.Write((char *)&v.x, 16, 1);
     g_p00486480_004FC438->Send00493C10(g_sz00486480_004BEF78, &bs,
                                        m_2d53, 2);
 }
@@ -1959,4 +1964,7 @@ static void Helper0048AC50(void *p)
 void AnchorSmallfuncs33B(void *p)
 {
     ((CUnk0048A870 *)p)->Wrap();
+    // EAX-shaped anchor: orig 0x48ac50 takes p in eax; feeding
+    // the dummy a call result may steer its convention to eax.
+    Helper0048AC50((void *)Helper0048A950((CUnk0048A970 *)p));
 }

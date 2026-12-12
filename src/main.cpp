@@ -226,7 +226,7 @@ int main(int argc, char **argv, char **envp)
     pConsole->AddStringVariable("artpath", 0, "models");
 
     char szTemp[64];
-    for (int i = 0; i < 16; i++) {
+    for (int i = 0; i != 16; i++) {
         sprintf(szTemp, "gamemode%d", i);
         pConsole->AddStringVariable(szTemp, 0, "");
     }

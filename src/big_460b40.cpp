@@ -48,6 +48,46 @@
 #define R4(v,w,x,y,z,i) z += (w^x^y) + BLK(i) + 0xCA62C1D6 + ROL(v,5); \
                         w = ROL(w,30);
 
+/* Round 5: scheduler experiment.  Same size, 163 diff bytes, all in
+ * the BLK xor chain of rounds 19/24/32/35/40/48/51/56/64/67/72 --
+ * exactly the rounds where block[0] (the disp0 [eax] operand) is a
+ * xor term with i&15 in {0,3,8}.  In every such round orig emits
+ * the block[0] term one position LATER in the xor/preload order
+ * than obj (e.g. i=48 orig [8,2,13,0] vs obj [8,2,0,13]; i=40 orig
+ * [8,5,0,10] vs obj [8,0,5,10]; i=51 orig [11,3,5,0] vs obj
+ * [11,3,0,5]), i.e. orig respects the written relative order of
+ * the disp0 term and its neighbour, obj swaps them.  The variants
+ * below swap those two terms in the WRITTEN order for the affected
+ * rounds only (A: i&15==0, B: i&15==3, C: i&15==8), leaving the
+ * other 69 rounds on the plain macros; if the scheduler's swap is
+ * relative to written order, obj then lands on orig's order. */
+#define BLKA(i) (block[i&15] = ROL(block[i&15] ^ block[(i+8)&15] ^ \
+                                  block[(i+2)&15] ^ block[(i+13)&15],1))
+#define BLKB(i) (block[i&15] = ROL(block[(i+2)&15] ^ block[(i+8)&15] ^ \
+                                  block[(i+13)&15] ^ block[i&15],1))
+#define BLKC(i) (block[i&15] = ROL(block[(i+8)&15] ^ block[(i+13)&15] ^ \
+                                  block[(i+2)&15] ^ block[i&15],1))
+#define R1B(v,w,x,y,z,i) z += ((w&(x^y))^y) + BLKB(i) + 0x5A827999 + ROL(v,5); \
+                        w = ROL(w,30);
+#define R2A(v,w,x,y,z,i) z += (w^x^y) + BLKA(i) + 0x6ED9EBA1 + ROL(v,5); \
+                        w = ROL(w,30);
+#define R2B(v,w,x,y,z,i) z += (w^x^y) + BLKB(i) + 0x6ED9EBA1 + ROL(v,5); \
+                        w = ROL(w,30);
+#define R2C(v,w,x,y,z,i) z += (w^x^y) + BLKC(i) + 0x6ED9EBA1 + ROL(v,5); \
+                        w = ROL(w,30);
+#define R3A(v,w,x,y,z,i) z += (((w|x)&y)|(w&x)) + BLKA(i) + 0x8F1BBCDC + \
+                             ROL(v,5); w = ROL(w,30);
+#define R3B(v,w,x,y,z,i) z += (((w|x)&y)|(w&x)) + BLKB(i) + 0x8F1BBCDC + \
+                             ROL(v,5); w = ROL(w,30);
+#define R3C(v,w,x,y,z,i) z += (((w|x)&y)|(w&x)) + BLKC(i) + 0x8F1BBCDC + \
+                             ROL(v,5); w = ROL(w,30);
+#define R4A(v,w,x,y,z,i) z += (w^x^y) + BLKA(i) + 0xCA62C1D6 + ROL(v,5); \
+                        w = ROL(w,30);
+#define R4B(v,w,x,y,z,i) z += (w^x^y) + BLKB(i) + 0xCA62C1D6 + ROL(v,5); \
+                        w = ROL(w,30);
+#define R4C(v,w,x,y,z,i) z += (w^x^y) + BLKC(i) + 0xCA62C1D6 + ROL(v,5); \
+                        w = ROL(w,30);
+
 namespace RakNet {
 
 class SHA1 {
@@ -116,12 +156,12 @@ void SHA1::Transform(unsigned long * const state,
     R1(e,a,b,c,d,16);
     R1(d,e,a,b,c,17);
     R1(c,d,e,a,b,18);
-    R1(b,c,d,e,a,19);
+    R1B(b,c,d,e,a,19);
     R2(a,b,c,d,e,20);
     R2(e,a,b,c,d,21);
     R2(d,e,a,b,c,22);
     R2(c,d,e,a,b,23);
-    R2(b,c,d,e,a,24);
+    R2C(b,c,d,e,a,24);
     R2(a,b,c,d,e,25);
     R2(e,a,b,c,d,26);
     R2(d,e,a,b,c,27);
@@ -129,15 +169,15 @@ void SHA1::Transform(unsigned long * const state,
     R2(b,c,d,e,a,29);
     R2(a,b,c,d,e,30);
     R2(e,a,b,c,d,31);
-    R2(d,e,a,b,c,32);
+    R2A(d,e,a,b,c,32);
     R2(c,d,e,a,b,33);
     R2(b,c,d,e,a,34);
-    R2(a,b,c,d,e,35);
+    R2B(a,b,c,d,e,35);
     R2(e,a,b,c,d,36);
     R2(d,e,a,b,c,37);
     R2(c,d,e,a,b,38);
     R2(b,c,d,e,a,39);
-    R3(a,b,c,d,e,40);
+    R3C(a,b,c,d,e,40);
     R3(e,a,b,c,d,41);
     R3(d,e,a,b,c,42);
     R3(c,d,e,a,b,43);
@@ -145,15 +185,15 @@ void SHA1::Transform(unsigned long * const state,
     R3(a,b,c,d,e,45);
     R3(e,a,b,c,d,46);
     R3(d,e,a,b,c,47);
-    R3(c,d,e,a,b,48);
+    R3A(c,d,e,a,b,48);
     R3(b,c,d,e,a,49);
     R3(a,b,c,d,e,50);
-    R3(e,a,b,c,d,51);
+    R3B(e,a,b,c,d,51);
     R3(d,e,a,b,c,52);
     R3(c,d,e,a,b,53);
     R3(b,c,d,e,a,54);
     R3(a,b,c,d,e,55);
-    R3(e,a,b,c,d,56);
+    R3C(e,a,b,c,d,56);
     R3(d,e,a,b,c,57);
     R3(c,d,e,a,b,58);
     R3(b,c,d,e,a,59);
@@ -161,15 +201,15 @@ void SHA1::Transform(unsigned long * const state,
     R4(e,a,b,c,d,61);
     R4(d,e,a,b,c,62);
     R4(c,d,e,a,b,63);
-    R4(b,c,d,e,a,64);
+    R4A(b,c,d,e,a,64);
     R4(a,b,c,d,e,65);
     R4(e,a,b,c,d,66);
-    R4(d,e,a,b,c,67);
+    R4B(d,e,a,b,c,67);
     R4(c,d,e,a,b,68);
     R4(b,c,d,e,a,69);
     R4(a,b,c,d,e,70);
     R4(e,a,b,c,d,71);
-    R4(d,e,a,b,c,72);
+    R4C(d,e,a,b,c,72);
     R4(c,d,e,a,b,73);
     R4(b,c,d,e,a,74);
     R4(a,b,c,d,e,75);

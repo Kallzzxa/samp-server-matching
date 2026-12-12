@@ -361,7 +361,7 @@ void CUnk004845A0::Wrap(float f)
     } else if (f > g_004BE484) {
         f = g_004BE484;
     }
-    int v = (int)((g_004BE484 + f) * g_004BEF18);
+    int v = (int)((f + g_004BE484) * g_004BEF18);
     Wrap2(&v, 16, 1);
 }
 
@@ -393,21 +393,19 @@ struct CUnk0049F070 {
 float CUnk004891B0::Wrap(int id)
 {
     int idx = Find(id);
-    float r;
     if (idx >= 0 && m_arr[idx].m_2d == 3) {
-        r = m_arr[idx].m_35;
-    } else {
-        r = g_004B2700;
+        return m_arr[idx].m_35;
     }
-    return r;
+    return g_004B2700;
 }
 
 float CUnk0049F070::Wrap(int id)
 {
     int idx = Find(id);
-    return idx >= 0 ? (m_arr[idx].m_2d == 3 ? m_arr[idx].m_35
-                                            : g_004B2700)
-                    : g_004B2700;
+    if (idx >= 0 && m_arr[idx].m_2d == 3) {
+        return m_arr[idx].m_35;
+    }
+    return g_004B2700;
 }
 
 // 0x0048ed50 / 0x0048edc0 (vector bounds checks, cdecl)
@@ -745,22 +743,22 @@ int CUnk00489050::Wrap(int id, char *str, int flag)
             return 0;
         }
     }
-    CElem00489050 &e = m_arr[idx];
     if (!flag) {
-        if (e.m_29) {
+        if (m_arr[idx].m_29) {
             return 0;
         }
     } else {
-        e.m_29 = 1;
+        m_arr[idx].m_29 = 1;
     }
-    char *old = e.m_39;
-    e.m_2d = 2;
+    CElem00489050 *e = &m_arr[idx];
+    char *old = e->m_39;
+    e->m_2d = 2;
     if (old) {
         Helper0049F666(old);
     }
     int len = strlen(str) + 1;
-    e.m_39 = Helper004A1F7C(1, len);
-    strcpy(e.m_39, str);
+    e->m_39 = Helper004A1F7C(1, len);
+    strcpy(e->m_39, str);
     return 1;
 }
 
@@ -864,11 +862,11 @@ extern int __stdcall Helper0049B7C0(unsigned int *a, unsigned int *b,
 int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
-    unsigned int na = 4;
-    unsigned int nc = 4;
+    int na = 4;
     while (na > 0 && a[na - 1] == 0) {
         na--;
     }
+    int nc = 4;
     while (nc > 0 && b[nc - 1] == 0) {
         nc--;
     }
@@ -886,11 +884,11 @@ int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
 int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
-    unsigned int na = 3;
-    unsigned int nc = 3;
+    int na = 3;
     while (na > 0 && a[na - 1] == 0) {
         na--;
     }
+    int nc = 3;
     while (nc > 0 && b[nc - 1] == 0) {
         nc--;
     }
@@ -1134,7 +1132,15 @@ extern "C" unsigned char _bittestandset(long *base, long offset);
 
 char *Func0049FB20(const char *s, const char *set)
 {
-    long map[8] = {0};
+    long map[8];
+    map[0] = 0;
+    map[1] = 0;
+    map[2] = 0;
+    map[3] = 0;
+    map[4] = 0;
+    map[5] = 0;
+    map[6] = 0;
+    map[7] = 0;
     const unsigned char *p = (const unsigned char *)set;
     while (*p) {
         _bittestandset(map, *p++);
@@ -1150,7 +1156,15 @@ char *Func0049FB20(const char *s, const char *set)
 
 unsigned int Func004ACCE0(const char *s, const char *set)
 {
-    long map[8] = {0};
+    long map[8];
+    map[0] = 0;
+    map[1] = 0;
+    map[2] = 0;
+    map[3] = 0;
+    map[4] = 0;
+    map[5] = 0;
+    map[6] = 0;
+    map[7] = 0;
     const unsigned char *p = (const unsigned char *)set;
     while (*p) {
         _bittestandset(map, *p++);
@@ -1319,7 +1333,9 @@ int Func004AF8A2(unsigned int a, unsigned int b, unsigned int *out)
 // 0x004ad56b (copy 12-byte mantissa)
 void Func004AD56B(int *dst, int *src)
 {
-    memcpy(dst, src, 12);
+    for (int i = 0; i < 3; i++) {
+        dst[i] = src[i];
+    }
 }
 
 // 0x004a33de (amsg_exit)

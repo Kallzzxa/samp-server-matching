@@ -28,7 +28,7 @@ static int Helper00419710(int a8, int b); // EBX=a8, b on stack
 extern int Helper00443A410(void);
 static void Helper00414E70(int a, int b, int c, ...); // eax/ecx/edx, d stack
 static int Helper0040DE90(int a, int b, void *func, int zero); // EBX=a, rest stack
-static int Helper004127C0(void *a, int b, ...); // sqlite3Realloc: EBX=p, n on stack
+static int Helper004127C0(void *a, ...); // sqlite3Realloc: EBX=p, n on stack
 extern void Helper00408130(void *a, void *b);
 extern void Helper0040FCE0(void *a, void *b);
 extern void *__fastcall Helper00412930(int size);
@@ -113,11 +113,10 @@ static void *Helper0041C720(void *pParse); // sqlite3GetVdbe, EAX=pParse
 // 0x0041cd60 sqlite3Vacuum(Parse *pParse in EAX)
 static __declspec(noinline) void Func0041CD60(void *pParse)
 {
-    int op = 0x78;
     void *v = Helper0041C720(pParse);
     if (v) {
         // sqlite3VdbeAddOp2(v, OP_Vacuum=0x78, 0, 0)
-        Helper00414E70(0, 0, op, v);
+        Helper00414E70(0, 0, 0x78, v);
     }
 }
 
@@ -430,8 +429,8 @@ int Func00411410(int a, int len1, char *s1, int len2, char *s2)
     n = len1 < len2 ? len1 : len2;
     rc = memcmp(s1, s2, n);
     if (rc == 0) {
-        if (a && Helper004113F0(len1 - n, s1 + n) &&
-            Helper004113F0(len2 - n, s2 + n)) {
+        if (a && Helper004113F0(len1 - n, n + s1) &&
+            Helper004113F0(len2 - n, n + s2)) {
             /* Leave rc unchanged at 0 */
         } else {
             rc = len1 - len2;
@@ -1446,8 +1445,10 @@ static __declspec(noinline) void * Helper00409AB0(int a)
 {
     return Helper00407E10(a);
 }
+static void Helper0041FE60Stringify(void *p, unsigned char enc);
 // Real 0x0041fe60 sqlite3ValueText(Mem *pVal, u8 enc): EAX=pVal
-// (consumed up front), BL=enc (byte-tested after the calls).
+// (consumed up front), BL=enc (live across expandBlob into
+// VdbeMemStringify(pVal, enc)).
 static __declspec(noinline) int Helper0041FE60(int a, unsigned char flag)
 {
     if (!a)
@@ -1460,8 +1461,7 @@ static __declspec(noinline) int Helper0041FE60(int a, unsigned char flag)
     ((unsigned short *)a)[0xe] =
         (unsigned short)(w | ((w & 0x10) >> 3));
     Helper00407E50((void *)a); // expandBlob
-    if (flag == 1 || flag == 2)
-        Helper00407E90((void *)n); // VdbeMemStringify(pVal, enc)
+    Helper0041FE60Stringify((void *)a, flag);
     if (enc == (flag & ~8))
         return n;
     return 0;
@@ -1477,6 +1477,12 @@ static __declspec(noinline) int Helper0041FEF0(int a, unsigned char flag)
         return ((int *)a)[6];
     }
     return 0;
+}
+static __declspec(noinline) void Helper0041FE60Stringify(void *p,
+                                                         unsigned char enc)
+{
+    if (enc)
+        Helper00407E90(p);
 }
 extern int Helper004196B0(int a);
 // Real 0x00419710: EBX=a8 (memcpy dst, word at +0x1c, tail call),
@@ -1514,8 +1520,12 @@ static __declspec(noinline) int Helper0040DE90(int a, int b, void *func, int zer
 }
 // Real 0x004127c0 sqlite3Realloc(void *p, int n): EBX=p (freed /
 // returned, live across the alloc calls), n on the stack.
-static __declspec(noinline) int Helper004127C0(void *a, int b, ...)
+static __declspec(noinline) int Helper004127C0(void *a, ...)
 {
+    va_list ap;
+    va_start(ap, a);
+    int b = va_arg(ap, int);
+    va_end(ap);
     void *pNew;
     int nCopy;
     if (b == 0x7fffffff)

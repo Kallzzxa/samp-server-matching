@@ -370,22 +370,22 @@ void Func0046D2A0(char **out, int *rem, const int *s, int width)
     if (!s) {
         return;
     }
-    if (width < 0) {
-        while (s[n++]) {
-        }
-        n--;
-    } else {
+    if (width >= 0) {
         for (; n < width; n++) {
             if (!s[n]) {
                 break;
             }
         }
+    } else {
+        while (s[n++]) {
+        }
+        n--;
     }
     if (n > *rem) {
         n = *rem;
     }
-    *rem -= n;
     width -= n;
+    *rem -= n;
     if (n != 0) {
         int i = n;
         do {
@@ -410,22 +410,22 @@ void Func0046D320(char **out, int *rem, const char *s, int width)
     if (!s) {
         return;
     }
-    if (width >= 0) {
+    if (width < 0) {
+        while (s[n++]) {
+        }
+        n--;
+    } else {
         for (; n < width; n++) {
             if (!s[n]) {
                 break;
             }
         }
-    } else {
-        while (s[n++]) {
-        }
-        n--;
     }
     if (n > *rem) {
         n = *rem;
     }
-    width -= n;
     *rem -= n;
+    width -= n;
     if (n != 0) {
         int i = n;
         do {
@@ -1069,11 +1069,11 @@ void CUnk00493C10::Wrap(int a, int b, int id, int type)
         if ((unsigned char)type == 3) {
             prio = 8;
         }
-        if ((unsigned short)id < 1000 &&
-            m_8->m_24de4[(unsigned short)id]) {
+        unsigned short uid = (unsigned short)id;
+        if (uid < 1000 && m_8->m_24de4[uid]) {
             CId00493C10 pid;
             m_40->Send00493C10(a, b, 1, prio, type,
-                               *m_40->GetId(&pid, (unsigned short)id),
+                               *m_40->GetId(&pid, uid),
                                0, 0);
         }
     }
@@ -1158,8 +1158,8 @@ void CUnk004963F0::Wrap()
                 m_0->Helper0046DBF0(j);
             }
         }
-        i++;
         j++;
+        i++;
     } while (i != 1000);
 }
 

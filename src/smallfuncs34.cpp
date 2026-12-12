@@ -587,7 +587,7 @@ __declspec(noinline) void Func0048DC50(CEnc34 *enc, unsigned int posState)
     Func0048C490(0, posState, (CLen34 *)EP(enc, 0x32a6c), rc,
                  EI(enc, 0x64) == 0, (unsigned int *)EP(enc, 0x30d34));
     Func0048C110(6, rc, EPROB(enc, 0x32768), 0x3f);
-    Func0048BED0(0x1a, (unsigned int)-1 >> 6, rc);
+    Func0048BED0(0x1a, 0x3ffffff, rc);
     Func0048C150(4, rc, EPROB(enc, 0x32a4c), 0xf);
 }
 
@@ -944,19 +944,21 @@ struct CUnk0048F600 {
 void CUnk0048F600::Method()
 {
     int i = 0;
+    int count;
     CEnc34 *pool = (CEnc34 *)(*(void **)EP(g_004FC438, 8));
     if (!pool) {
         return;
     }
     {
         CBit34 bs;
-        int x = m_d5;
+        int x = 0;
+        x = m_d5;
         bs.Method0044DF40((char *)&x, 0x10, 1);
-        int count = EI(*(void **)EP(g_004FC438, 8), 0x30d50);
+        count = EI(*(void **)EP(g_004FC438, 8), 0x30d50);
         if (count >= 0) {
             do {
                 void *player;
-                unsigned char flag;
+                char flag;
                 if ((unsigned short)i >= 1000) {
                     continue;
                 }

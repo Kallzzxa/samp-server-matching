@@ -93,12 +93,9 @@ void Func0048E760(CEnc43a *enc)
     unsigned int j;
     void *rc;
 
-    // Round 4: rc declared with the other locals, assigned
-    // after the first store (mov [esi+44],ebp; push edi;
-    // lea eax,[esi+98]).
     EU43a(enc, 0x44) = 0;
-    rc = EP43a(enc, 0x98);
     EU43a(enc, 0x34) = 0;
+    rc = EP43a(enc, 0x98);
     EU43a(enc, 0x38) = 0;
     EU43a(enc, 0x3c) = 0;
     EU43a(enc, 0x40) = 0;
@@ -698,24 +695,24 @@ struct CUnk0048F420 {
 
 void CUnk0048F420::Method(int id, CData43a *data)
 {
-    // Round 3: bs first, w loaded after both strlens
-    // (len slot, len2 in ebx, w materialized late).
     CBit43a bs;
-    unsigned short w;
-    // Round 4: CByte struct temp (low slot byte).
-    CByte43a b;
+    struct {
+        CByte43a b;
+        unsigned short w;
+        char _pad[2];
+    } v;
     int len = strlen(data->m_0);
     int len2 = strlen(data->m_41);
-    w = m_d5;
-    bs.Write((char *)&w, 0x10, 1);
-    b.m_0 = (unsigned char)len;
-    bs.Write((char *)&b, 8, 1);
+    v.w = m_d5;
+    bs.Write((char *)&v.w, 0x10, 1);
+    v.b.m_0 = (unsigned char)len;
+    bs.Write((char *)&v.b, 8, 1);
     bs.Write2(data->m_0, (unsigned char)len);
-    b.m_0 = (unsigned char)len2;
-    bs.Write((char *)&b, 8, 1);
+    v.b.m_0 = (unsigned char)len2;
+    bs.Write((char *)&v.b, 8, 1);
     bs.Write2(data->m_41, (unsigned char)len2);
-    *(int *)&w = data->m_82;
-    bs.Write((char *)&w, 0x20, 1);
+    *(int *)&v.w = data->m_82;
+    bs.Write((char *)&v.w, 0x20, 1);
     if (data->m_86)
         bs.Write1();
     else
@@ -732,8 +729,8 @@ void CUnk0048F420::Method(int id, CData43a *data)
         bs.Write1();
     else
         bs.Write0();
-    *(int *)&w = data->m_8a;
-    bs.Write((char *)&w, 0x20, 1);
+    *(int *)&v.w = data->m_8a;
+    bs.Write((char *)&v.w, 0x20, 1);
     if (POOL43a() && (unsigned short)id < 1000 &&
         *(void **)EP43a(POOL43a(),
                         0x25d84 + (unsigned short)id * 4)) {
@@ -1959,36 +1956,37 @@ void CUnk00492F60::Wrap(unsigned short id)
     if ((unsigned short)pid < 1000) {
         m_361[(unsigned short)pid] = 1;
         CBit43c bs;
-        // Round 4: CByte struct temp (low slot byte).
-        CByte43b b;
-        int x;
-        b.m_0 = m_0;
-        bs.Write((char *)&b, 8, 1);
-        x = m_1351 == 2;
-        bs.Write((char *)&x, 32, 1);
+        struct {
+            CByte43b b;
+            int x;
+        } v;
+        v.b.m_0 = m_0;
+        bs.Write((char *)&v.b, 8, 1);
+        v.x = m_1351 == 2;
+        bs.Write((char *)&v.x, 32, 1);
         bs.Write2(m_1, 0x20);
-        x = m_1341;
-        bs.Write((char *)&x, 32, 1);
-        x = m_1345;
-        bs.Write((char *)&x, 32, 1);
-        x = m_1349;
-        bs.Write((char *)&x, 32, 1);
+        v.x = m_1341;
+        bs.Write((char *)&v.x, 32, 1);
+        v.x = m_1345;
+        bs.Write((char *)&v.x, 32, 1);
+        v.x = m_1349;
+        bs.Write((char *)&v.x, 32, 1);
         if (m_1351 == 2) {
-            x = m_134d;
-            bs.Write((char *)&x, 32, 1);
+            v.x = m_134d;
+            bs.Write((char *)&v.x, 32, 1);
         }
-        x = m_1301;
-        bs.Write((char *)&x, 32, 1);
+        v.x = m_1301;
+        bs.Write((char *)&v.x, 32, 1);
         int *p = m_1305;
         for (int i = 12; i != 0; i--) {
-            x = *p;
-            bs.Write((char *)&x, 32, 1);
+            v.x = *p;
+            bs.Write((char *)&v.x, 32, 1);
             p++;
         }
         bs.Write2(m_321, 0x20);
         unsigned char count = m_1352;
-        b.m_0 = count;
-        bs.Write((char *)&b, 8, 1);
+        v.b.m_0 = count;
+        bs.Write((char *)&v.b, 8, 1);
         if (count > 0) {
             char *e = m_21[0].m_0;
             unsigned int i = count;
@@ -2000,8 +1998,8 @@ void CUnk00492F60::Wrap(unsigned short id)
         if (m_1351 == 2) {
             bs.Write2(m_341, 0x20);
             count = m_1353;
-            b.m_0 = count;
-            bs.Write((char *)&b, 8, 1);
+            v.b.m_0 = count;
+            bs.Write((char *)&v.b, 8, 1);
             if (count > 0) {
                 char *e = m_21[0].m_20;
                 unsigned int i = count;
@@ -2374,6 +2372,9 @@ NETGAME43C(CUnk00494DC0)
 
 void CUnk00494DC0::Wrap(CPacket43c *packet)
 {
+    CGameMode43c *gm;
+    CFilterScripts43c *fs;
+    unsigned short pid;
     CPlayerPool43c *pool = m_8;
     CPlayer43c *player = pool->Get(packet->m_0);
     char buf[0x44];
@@ -2388,11 +2389,9 @@ void CUnk00494DC0::Wrap(CPacket43c *packet)
         if (player && Helper0048EDC0(buf + 0x26) &&
             Helper0048ED50(buf + 6)) {
             player->Method00487040(buf, 0);
-            // Round 3: gm declared before fs (ebp=gm,
-            // ebx=player as in original); id in a local.
-            CGameMode43c *gm = m_0;
-            CFilterScripts43c *fs = m_4;
-            unsigned short pid = packet->m_0;
+            gm = m_0;
+            fs = m_4;
+            pid = packet->m_0;
             if (fs && gm) {
                 if (!fs->Method0046BF30(pid) ||
                     !gm->Method0046EB60(pid)) {
@@ -3189,9 +3188,8 @@ void CUnk00496CE0::Wrap(int id)
     // Round 4: CByte struct temp declared before x.
     CByte43d b;
     int x;
-    int i = 0;
-    if (m_109) {
-        do {
+    int i;
+    for (i = 0; i != m_109; i++) {
             CElem43d *elem = Get((unsigned int)i);
             x = i;
             bs.Write((char *)&x, 32, 1);
@@ -3221,7 +3219,6 @@ void CUnk00496CE0::Wrap(int id)
                 g_004FC438->Send00493C10(g_sz004C006C, &bs, id, 2);
             }
             bs.Reset();
-        } while (++i != m_109);
     }
 }
 

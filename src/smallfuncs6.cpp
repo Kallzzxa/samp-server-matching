@@ -299,7 +299,7 @@ struct CUnk00490A40 {
 
 CUnk00490A40::CUnk00490A40(int a, int b, int c, CArg00490A40 *arg,
                            int unused)
-    : m_0(a), m_4(b), m_8(c), m_c(arg, 0, -1)
+    : m_c(arg, 0, -1), m_0(a), m_4(b), m_8(c)
 {
     CSub00490A40 *sub = &m_c;
     sub->m_1c = arg->m_1c;
@@ -847,10 +847,7 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     if (!p) {
         return;
     }
-    while (p->m_c) {
-        if (p->m_c == node) {
-            break;
-        }
+    while (p->m_c && p->m_c != node) {
         p = p->m_c;
     }
     if (p->m_c == node) {
@@ -920,10 +917,9 @@ void __fastcall Fill0040F100(int dummy, CUnk0040F100 *p)
         } while (--i >= 5);
     }
     if (i >= 1) {
-        int value = 11 - i;
-        for (; i >= 1; i--) {
-            arr[i] = value;
-        }
+        do {
+            arr[i] = 11 - i;
+        } while (--i >= 1);
     }
     if (p->m_b18) {
         arr[p->m_4] = 1;
@@ -1236,8 +1232,8 @@ unsigned char CUnk00463110::Wrap(int a)
     if (Helper1(a)) {
         return 1;
     }
-    bool flag;
-    int p = Helper2(a, &flag);
+    unsigned char flag;
+    int p = Helper2(a, (bool *)&flag);
     if (flag) {
         Helper3(a, p);
     }
@@ -1314,8 +1310,7 @@ void CUnk0046A580::PushBack(const int *value)
         *end = *value;
         m_8 = end + 1;
     } else {
-        int *pos = m_8;
-        Helper(pos, 1, value);
+        Helper(m_8, 1, value);
     }
 }
 

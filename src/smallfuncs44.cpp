@@ -1619,12 +1619,13 @@ void CUnk0049DFC044C::Wrap(int playerid)
 {
     CBit44C bs;
     int i = 0;
-    int x;
+    union {
+        int x;
+        unsigned short w;
+    };
     CByte44C b;
-    {
-        unsigned short w = m_0;
-        bs.Write44C((char *)&w, 16, 1);
-    }
+    w = m_0;
+    bs.Write44C((char *)&w, 16, 1);
     x = m_2;
     bs.Write44C((char *)&x, 32, 1);
     x = m_3a;
@@ -1643,14 +1644,10 @@ void CUnk0049DFC044C::Wrap(int playerid)
     bs.Write44C((char *)&x, 32, 1);
     b.m_0 = m_97;
     bs.Write44C((char *)&b, 8, 1);
-    {
-        unsigned short w = m_a4;
-        bs.Write44C((char *)&w, 16, 1);
-    }
-    {
-        unsigned short w = m_a6;
-        bs.Write44C((char *)&w, 16, 1);
-    }
+    w = m_a4;
+    bs.Write44C((char *)&w, 16, 1);
+    w = m_a6;
+    bs.Write44C((char *)&w, 16, 1);
     if (m_a4 != 0xffff || m_a6 != 0xffff) {
         x = m_a8;
         bs.Write44C((char *)&x, 32, 1);
@@ -1669,10 +1666,8 @@ void CUnk0049DFC044C::Wrap(int playerid)
     }
     b.m_0 = *(unsigned char *)&m_c1;
     bs.Write44C((char *)&b, 8, 1);
-    if (i < m_c1) {
-        do {
-            Wrap0049DD70(i, &bs);
-        } while (++i != m_c1);
+    for (; i < m_c1; i++) {
+        Wrap0049DD70(i, &bs);
     }
     g_004FC43844C->Send44C(g_004B705044C, &bs, playerid, 2);
 }

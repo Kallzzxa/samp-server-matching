@@ -123,9 +123,9 @@ extern int g_last0049E360;
 // 0x0049e2a0
 int Throttle0049E2A0()
 {
-    if (!g_last0049E2A0 ||
-        g_pNet004FC438->GetTick() - g_last0049E2A0 >= 1) {
-        g_last0049E2A0 = g_pNet004FC438->GetTick();
+    CNet0049E2A0 *pNet = g_pNet004FC438;
+    if (!g_last0049E2A0 || pNet->GetTick() - g_last0049E2A0 >= 1) {
+        g_last0049E2A0 = pNet->GetTick();
         return 0;
     }
     return 1;
@@ -134,9 +134,9 @@ int Throttle0049E2A0()
 // 0x0049e2e0
 int Throttle0049E2E0()
 {
-    if (!g_last0049E2E0 ||
-        g_pNet004FC438->GetTick() - g_last0049E2E0 >= 2) {
-        g_last0049E2E0 = g_pNet004FC438->GetTick();
+    CNet0049E2A0 *pNet = g_pNet004FC438;
+    if (!g_last0049E2E0 || pNet->GetTick() - g_last0049E2E0 >= 2) {
+        g_last0049E2E0 = pNet->GetTick();
         return 0;
     }
     return 1;
@@ -145,9 +145,9 @@ int Throttle0049E2E0()
 // 0x0049e320
 int Throttle0049E320()
 {
-    if (!g_last0049E320 ||
-        g_pNet004FC438->GetTick() - g_last0049E320 >= 25) {
-        g_last0049E320 = g_pNet004FC438->GetTick();
+    CNet0049E2A0 *pNet = g_pNet004FC438;
+    if (!g_last0049E320 || pNet->GetTick() - g_last0049E320 >= 25) {
+        g_last0049E320 = pNet->GetTick();
         return 0;
     }
     return 1;
@@ -156,9 +156,9 @@ int Throttle0049E320()
 // 0x0049e360
 int Throttle0049E360()
 {
-    if (!g_last0049E360 ||
-        g_pNet004FC438->GetTick() - g_last0049E360 >= 25) {
-        g_last0049E360 = g_pNet004FC438->GetTick();
+    CNet0049E2A0 *pNet = g_pNet004FC438;
+    if (!g_last0049E360 || pNet->GetTick() - g_last0049E360 >= 25) {
+        g_last0049E360 = pNet->GetTick();
         return 0;
     }
     return 1;
@@ -384,8 +384,10 @@ unsigned char CUnk00489740::IsKind()
     if (m_82 == 0x21a) {
         return 1;
     }
-    return m_82 == 0x23a || m_82 == 0x219 || m_82 == 0x239 ||
-           m_82 == 0x1c1;
+    if (m_82 == 0x23a || m_82 == 0x219 || m_82 == 0x239) {
+        return 1;
+    }
+    return m_82 == 0x1c1;
 }
 
 // 0x00489ae0
@@ -817,8 +819,10 @@ struct CUnk00493310 {
 
 void CUnk00493310::Clear()
 {
-    for (int i = 0; i < 4096; i++) {
-        m_b[i] = m_a[i] = 0;
+    int *p = m_b;
+    for (int i = 4096; i != 0; i--, p++) {
+        p[-4096] = 0;
+        *p = 0;
     }
     m_1c000 = 0;
 }
@@ -997,7 +1001,6 @@ struct CId00457E60 {
     int m_0;
     unsigned short m_4;
     CId00457E60(int a, unsigned short b) : m_0(a), m_4(b) {}
-    ~CId00457E60() {}
 };
 
 struct CUnk00457E60 {

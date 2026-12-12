@@ -349,8 +349,7 @@ unsigned short CObjPool32::Wrap00467530(int model, int a, int b, int c,
         CObj32 *obj = new CObj32(model, a, b, c, d, e);
         m_3f54[id] = obj;
         if (obj) {
-            (*(unsigned char *)((char *)m_count +
-                                (unsigned char)(model + 0x70)))++;
+            m_count[(unsigned char)(model + 0x70)]++;
             obj->m_64 = id;
             m_2014[id] = 1;
             m_d4[id] = 0;
@@ -497,8 +496,8 @@ void Func004697F0(char *a, char *b, char *out, int size)
     char ctx[0x6c];
     char digest[32];
     Helper004695C0(ctx);
-    if (strlen(b)) {
-        Helper00469610(ctx, b, strlen(b));
+    if (strlen(a)) {
+        Helper00469610(ctx, a, strlen(a));
     }
     if (strlen(b)) {
         Helper00469610(ctx, b, strlen(b));

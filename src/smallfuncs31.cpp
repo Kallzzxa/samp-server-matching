@@ -998,7 +998,8 @@ unsigned char CUnk0045E4B0::Wrap(unsigned short a, CArg0045E4B0 *b)
         int idx;
         int zero;
     } locals;
-    if (!m_10) {
+    node = m_10;
+    if (!node) {
         m_10 = Method0045C8F0();
         m_10->m_0 = 1;
         m_14 = m_10;
@@ -1011,7 +1012,7 @@ unsigned char CUnk0045E4B0::Wrap(unsigned short a, CArg0045E4B0 *b)
     }
     locals.found = 1;
     locals.zero = 0;
-    node = Method0045D940(b, a, m_10, &locals.idx, &locals.found);
+    node = Method0045D940(b, a, node, &locals.idx, &locals.found);
     if (!locals.found) {
         return 0;
     }
@@ -1182,8 +1183,8 @@ void CUnk00462830::Wrap()
     }
     memset(m_20, 0, 0x40);
     memset(m_4, 0, 20);
-    m_18 = 0;
     m_1c = 0;
+    m_18 = 0;
     Method00460B40(m_4, m_20);
 }
 
@@ -1362,7 +1363,7 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
 {
     CLocal00463B50 ctx;
     unsigned char pad;
-    int i;
+    unsigned int i;
     ctx.m_8 = 0;
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;
@@ -1372,7 +1373,7 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
     if (n & 7) {
         pad = (unsigned char)(8 - (n & 7));
     }
-    int padCount = pad;
+    unsigned int padCount = pad;
     *out = n + padCount;
     pad = (unsigned char)(pad | (Helper0045AF90() << 4));
     if (src == dst) {

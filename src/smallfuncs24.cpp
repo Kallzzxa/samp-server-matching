@@ -498,10 +498,8 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // scheduling of the x initializer (x[4]=1 stored early
     // via a register, not as a late immediate).
     unsigned int r[8];
-    unsigned int x[8];
+    unsigned int x[8] = {0, 0, 0, 0, 1, 0, 0, 0};
     unsigned int y[8];
-    memset(x, 0, sizeof(x));
-    x[4] = 1;
     *(CBig4_24 *)y = *(CBig4_24 *)a;
     memset(&y[4], 0, 16);
     Helper004528C0(x, y, r);

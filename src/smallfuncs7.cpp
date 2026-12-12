@@ -174,8 +174,8 @@ extern void Helper004031D0(CArg004061F0 *p, int *out);
 
 int Wrap004061F0(int a, CArg004061F0 *p)
 {
-    int m4 = p->m_4;
     int local = 0;
+    int m4 = p->m_4;
     if (!Helper00403100(a, m4, &p)) {
         Helper004031D0(p, &local);
     }
@@ -915,6 +915,8 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     m_c++;
     CNode00482F40 *node = (CNode00482F40 *)operator new(0x11b);
     Helper004A1970((char *)node, name, 0xff);
+    CPair00482F40 value;
+    CPair00482F40 result;
     node->m_107 = b;
     node->m_ff = a;
     node->m_103 = a;
@@ -922,10 +924,9 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
-    CPair00482F40 value;
     value.m_0 = m_c;
     value.m_4 = node;
-    CPair00482F40 result = Helper(&value);
+    result = Helper(&value);
     return m_c;
 }
 
@@ -1266,9 +1267,8 @@ void *CUnk00453A50::Wrap(int a, unsigned short b)
     void *result = 0;
     int i = 0;
     CItem00453A50 *item = obj->m_items;
-    unsigned short w;
     for (; i < 5; i++, item++) {
-        w = item->m_w0;
+        unsigned short w = item->m_w0;
         if (w == 0xffff) {
             break;
         }
@@ -1496,7 +1496,7 @@ int Wrap00409750(CArg00409750 *p, int *out)
 {
     int result;
     if (p->m_bc >= 2) {
-        *out = true;
+        *out = 1;
         return 0;
     }
     int id = p->m_8;
@@ -1504,7 +1504,7 @@ int Wrap00409750(CArg00409750 *p, int *out)
     if (result) {
         Import00409751(p->m_8, g_counter00409750 + 1, 0, 1, 0);
     }
-    *out = (result == 0);
+    *out = !result;
     return 0;
 }
 
@@ -1993,14 +1993,11 @@ void CUnk0044EAF0::Clear()
         m_4 = next;
         if (next == m_c) {
             m_4 = 0;
-            void *p = m_0[m_c - 1];
-            operator delete(p);
+            operator delete(m_0[m_c - 1]);
         } else if (!next) {
-            void *p = m_0[m_c - 1];
-            operator delete(p);
+            operator delete(m_0[m_c - 1]);
         } else {
-            void *p = m_0[next - 1];
-            operator delete(p);
+            operator delete(m_0[next - 1]);
         }
     }
 }
@@ -2175,7 +2172,7 @@ extern void *Helper0049F654(unsigned int size);
 void CUnk0044DC30::Reserve(int bits)
 {
     if (bits > 0) {
-        int capacity = bits + m_0;
+        int capacity = m_0 + bits;
         if (capacity > 0 &&
             ((m_4 - 1) & ~7) < ((capacity - 1) & ~7)) {
             capacity *= 2;
@@ -2660,14 +2657,13 @@ int Wrap004A6AFB(int a, int b)
     int result = Import004A6AFB(a);
     if (result == -1) {
         Helper004A5FAD(Import004A6AFC());
-        return -1;
-    }
-    if (!(result & 1) || !(b & 2)) {
+    } else if (!(result & 1) || !(b & 2)) {
         return 0;
+    } else {
+        *Helper004A5F9B() = 13;
+        *Helper004A5FA4() = 5;
     }
-    *Helper004A5F9B() = 13;
-    *Helper004A5FA4() = 5;
-    return ~0;
+    return -1;
 }
 
 #pragma optimize("t", on)

@@ -338,12 +338,11 @@ void Func0049E3A0(const char *s)
     // force that allocation; using s directly ran strlen
     // before the pushes and reloaded s from its slot.
     const char *str = s;
-    char *buf = 0;
-    char *p = 0;
+    char *buf;
     if (g_0051C1A0) {
         buf = Helper0049F654(strlen(str) + g_0051C1A8 + 2);
         memcpy(buf, g_0051C1A4, g_0051C1A8);
-        p = buf + g_0051C1A8;
+        char *p = buf + g_0051C1A8;
         *(unsigned short *)p = (unsigned short)strlen(str);
         p += 2;
         memcpy(p, str, strlen(str));
