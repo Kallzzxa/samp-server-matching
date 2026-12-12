@@ -284,20 +284,25 @@ int Func004300C0(CUnk004300C0 &r)
     return r.m_1e;
 }
 
+extern int Helper0042FF90B(char *z, void *r);
+
 static __declspec(noinline) void Helper0042FF90(CUnk004300C0 *p)
 {
+    // Mirror applyNumericAffinity more closely: enc/z live
+    // across NulTerminate, then sqlite3AtoF(z, &p->r) with
+    // enc still live after it.  The extra live values are
+    // meant to push p itself into EDI (obj had it in ESI).
     if ((p->m_1c & 0xc) == 0) {
         int realnum;
         unsigned char enc = p->m_1f;
         char *z = p->m_14;
         Helper00407E50(p);
         if ((p->m_1c & 2) && z) {
-            realnum = enc;
-            if (!realnum) {
+            realnum = Helper0042FF90B(z, (char *)p + 8);
+            if (realnum <= 0) {
                 *(int *)p = (int)z;
                 p->m_1c = (unsigned short)((p->m_1c & ~0x1f) | 1);
-            } else {
-                *(double *)((char *)p + 8) = (double)(int)z;
+            } else if (enc) {
                 p->m_1c = (unsigned short)((p->m_1c & ~0x1f) | 4);
             }
         }
@@ -455,16 +460,14 @@ extern void Helper0040DDD0(void *a, __int64 v);
 
 void Func004167E0(void *a)
 {
-    // Orig keeps lo in EAX / hi in ECX (push hi, reload a into
-    // ECX, push lo, push a); the ternary-in-argument form put
-    // hi in EAX.  A separate conditional assignment is the
-    // shape that keeps the natural lo/hi register pair.
+    // Orig keeps lo in EAX / hi in ECX with no store back to
+    // the v slot; assigning back to v forced that store.
+    // A separate w local (ternary into a named local, not
+    // into the argument) keeps the lo/hi pair in registers.
     __int64 v;
     Helper00412DE0(8, &v);
-    if (v < 0) {
-        v = -(v ^ (__int64)0x8000000000000000ULL);
-    }
-    Helper0040DDD0(a, v);
+    __int64 w = v < 0 ? -(v ^ (__int64)0x8000000000000000ULL) : v;
+    Helper0040DDD0(a, w);
 }
 
 // 0x00409410
@@ -611,8 +614,12 @@ struct CNode0040AE30 {
     CNode0040AE30 *m_c;
 };
 
-__declspec(noinline) void *Func0040AE30(CNode0040AE30 **pp, int n)
+// Param declared CNode* (units symbol PAU, not PAPAU): the
+// value passed is really CNode**, cast back inside.  With
+// CNode** the COMDAT name never matched the unit symbol.
+__declspec(noinline) void *Func0040AE30(CNode0040AE30 *pp_, int n)
 {
+    CNode0040AE30 **pp = (CNode0040AE30 **)pp_;
     CNode0040AE30 *node = *pp;
     if (!node) {
         return node;
@@ -623,13 +630,15 @@ __declspec(noinline) void *Func0040AE30(CNode0040AE30 **pp, int n)
         return node;
     } else {
         int m = n - 1;
-        CNode0040AE30 *r = (CNode0040AE30 *)Func0040AE30(pp, m);
+        CNode0040AE30 *r =
+            (CNode0040AE30 *)Func0040AE30((CNode0040AE30 *)pp, m);
         CNode0040AE30 *cur = *pp;
         if (!cur)
             return r;
         cur->m_c = r;
         *pp = cur->m_8;
-        cur->m_8 = (CNode0040AE30 *)Func0040AE30(pp, m);
+        cur->m_8 =
+            (CNode0040AE30 *)Func0040AE30((CNode0040AE30 *)pp, m);
         return cur;
     }
 }
@@ -670,14 +679,14 @@ void Func00403930(int x, int y)
 // 0x0040ae90
 void *Func0040AE90(void *p_)
 {
-    // Orig loads pp, computes &p->m_8 into EAX and zeroes
-    // through it, then reloads pp from its stack slot; a
-    // reference to the head link is the shape that emits the
-    // lea + store-through-address sequence.
+    // Orig homes pp in the param stack slot (store after
+    // lea &p->m_8, reload for the test and after each call)
+    // with p in ESI and &cur->m_8 in EDI.  Volatile pp is
+    // the shape that forces that home slot + reloads; the
+    // head-reference form kept pp in a register instead.
     CNode0040AE30 *p = (CNode0040AE30 *)p_;
-    CNode0040AE30 *&head = p->m_8;
-    CNode0040AE30 *pp = head;
-    head = 0;
+    CNode0040AE30 *volatile pp = p->m_8;
+    p->m_8 = 0;
     p->m_c = 0;
     int i = 1;
     while (pp) {
@@ -685,7 +694,8 @@ void *Func0040AE90(void *p_)
         pp = cur->m_8;
         cur->m_c = p;
         p = cur;
-        cur->m_8 = (CNode0040AE30 *)Func0040AE30(&pp, i);
+        cur->m_8 = (CNode0040AE30 *)Func0040AE30(
+            (CNode0040AE30 *)&pp, i);
         i++;
     }
     return p;

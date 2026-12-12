@@ -94,13 +94,13 @@ double GetElapsedTime()
         double result = (double)delta;
         prev_counter = cur.QuadPart;
         return result / (double)perf_freq.QuadPart;
-    } else {
-        double cur_sec = (double)timeGetTime() * 0.001;
-        static double prev_time = cur_sec;
-        double result = cur_sec - prev_time;
-        prev_time = cur_sec;
-        return result;
     }
+
+    double cur_sec = (double)timeGetTime() * 0.001;
+    static double prev_time = cur_sec;
+    double result = cur_sec - prev_time;
+    prev_time = cur_sec;
+    return result;
 }
 
 // 0x00492380

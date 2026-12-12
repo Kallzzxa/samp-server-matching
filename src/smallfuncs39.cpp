@@ -142,7 +142,7 @@ unsigned char CUnk00459B40::Wrap(unsigned short maxConnections, int port,
         m_340.Method00462EF0();
     }
     if (m_4) {
-        char buf[0xa4];
+        char buf[0x9c]; // frame 0xa8 in orig
         unsigned int threadId;
         memset(m_3dc, 0, 0x400);
         m_7f0 = 0;
@@ -192,6 +192,7 @@ unsigned int Func0045AE70()
     // seed check; b is mt[1], next b comes from *q before q++.
     unsigned int *p = g_0045AE70_mt;
     unsigned int *q = g_0045AE70_mt + 2;
+    unsigned int *r = g_0045AE70_mt;
     if (g_0045AE70_mti < -1)
         Helper0045AE70_0045AE40(0x1105);
     unsigned int a = p[0];
@@ -207,7 +208,6 @@ unsigned int Func0045AE70()
         b = *q;
         q++;
     }
-    unsigned int *r = g_0045AE70_mt;
     for (i = 0x18c; i != 0; i--) {
         unsigned int y = (a & 0x80000000) | (b & 0x7fffffff);
         *p = *r ^ (y >> 1) ^ ((b & 1) ? 0x9908b0df : 0);
@@ -273,11 +273,11 @@ int CUnk0045BE90::Wrap(CBit0045BE90 *bs, CPacket0045BE90 *packet)
 {
     // Batch 16: orig keeps packet in ESI, bs in EDI, start in EBP;
     // ushort fields materialize via xor+mov16 (widened lvalue).
-    int x;
     struct {
         unsigned char m_0;
         char _pad[3];
     } rel;
+    int x;
     *(unsigned short *)&x = packet->m_0;
     rel.m_0 = (unsigned char)packet->m_c;
     int start = bs->m_0;
@@ -288,8 +288,7 @@ int CUnk0045BE90::Wrap(CBit0045BE90 *bs, CPacket0045BE90 *packet)
         *(unsigned short *)&x = packet->m_12;
         bs->Write((char *)&x, 16, 1);
     }
-    bool hasSplit = packet->m_1c > 0;
-    if (hasSplit) {
+    if (packet->m_1c > 0) {
         bs->Write1();
         *(unsigned short *)&x = packet->m_14;
         bs->Write((char *)&x, 16, 1);
@@ -1325,12 +1324,12 @@ void CUnk0045DD40::Wrap()
     // Batch 16: orig computes m_440 from a copy of m_448 (mov edx,eax /
     // mov eax,ecx) before the zero stores, stores delayed past them;
     // m_28 load/store between the two computations.
-    m_440 = m_448 + 250000;
     m_28 = m_2e8.m_118;
     m_2d5 = 0;
     m_2d4 = 0;
     m_b8 = 0;
     m_bc = 0;
+    m_440 = m_448 + 250000;
     m_458 = 0;
     m_480 = 0;
     m_450 = 0;
@@ -1351,10 +1350,8 @@ struct CQueue0045DF80 {
     unsigned int m_c;
     unsigned int Size()
     {
-        // Batch 16: tail-first form (RakNet Queue::Size shape) loads
-        // m_8 into ECX before m_4 into EDX, as at 4 of 5 orig sites;
-        // cmp head,tail / ja wrap, normal arm fallthrough.
-        return m_8 >= m_4 ? m_8 - m_4 : m_c - m_4 + m_8;
+        // Head-first: cmp head,tail / ja wrap at every orig site.
+        return m_4 > m_8 ? m_c - m_4 + m_8 : m_8 - m_4;
     }
 };
 
@@ -1631,8 +1628,8 @@ struct CUnk0045EEE0 {
 
 CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, int a2, int a3)
 {
-    unsigned int i;
     int total;
+    unsigned int i;
     unsigned char found;
     int idx = m_a8.Search(&key, &found);
     CPkt0045EEE0 **first = (*m_a8.At(idx))->m_8.At(0);
@@ -1739,7 +1736,7 @@ struct CQueue0045F4C0 {
     unsigned int m_c;
     unsigned int Size()
     {
-        return m_8 >= m_4 ? m_8 - m_4 : m_c - m_4 + m_8;
+        return m_4 > m_8 ? m_c - m_4 + m_8 : m_8 - m_4;
     }
     CPkt0045F4C0 *Pop()
     {
@@ -2104,10 +2101,10 @@ struct CUnk00464340 {
 
 void CUnk00464340::Wrap(unsigned short id, int to)
 {
-    int x = *(int *)&id;
     if (!m_0[id]) {
         return;
     }
+    int x = *(int *)&id;
     CBit00464340 bs;
     struct {
         unsigned char m_0;
@@ -2246,8 +2243,8 @@ struct CUnk00464A80 {
 
 void CUnk00464A80::Wrap(int to, unsigned short id, unsigned int color)
 {
-    int x = *(int *)&id;
     CBit00464A80 bs;
+    int x = *(int *)&id;
     bs.Write((char *)&x, 16, 1);
     CElem00464A80 *e = &m_0[id];
     x = e->m_0;
@@ -2292,8 +2289,8 @@ struct CUnk00464BD0 {
 
 void CUnk00464BD0::Wrap(unsigned short id, unsigned int color)
 {
-    int x = *(int *)&id;
     CBit00464BD0 bs;
+    int x = *(int *)&id;
     bs.Write((char *)&x, 16, 1);
     CElem00464BD0 *e = &m_0[id];
     x = e->m_0;

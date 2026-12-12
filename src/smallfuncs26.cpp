@@ -155,11 +155,14 @@ void Func004AD9B5() { Helper004A33DE(2); }
 #pragma optimize("t", on)
 int Func004A8A28(double x)
 {
-    int r = ((int *)&x)[1] & 0x7ff00000;
-    if (r == 0x7ff00000) {
+    // Orig: mov eax,[esp+8] / and eax,mask / cmp / je
+    // reload / ret.  No r local: the masked value stays
+    // in EAX for the fallthrough return (obj CSEd the
+    // load into ECX).
+    if ((((int *)&x)[1] & 0x7ff00000) == 0x7ff00000) {
         return ((int *)&x)[1];
     }
-    return r;
+    return ((int *)&x)[1] & 0x7ff00000;
 }
 #pragma optimize("s", on)
 
@@ -200,10 +203,12 @@ extern "C" int _ms_p5_test_fdiv(void)
 {
     // /Op experiment (batch 15 round 2) constant-folded the whole
     // computation; volatile x/y/z mirrors orig fstp/fld of the
-    // result slot [ebp-0x18] before the compare.
-    volatile double y;
-    volatile double x;
+    // result slot [ebp-0x18] before the compare.  Declaring
+    // z/x/y (slot order z=-0x18, x=-0x10, y=-8) is meant to
+    // stop z reusing y's slot and the double fld x.
     volatile double z;
+    volatile double x;
+    volatile double y;
     y = 3145727.0;
     x = 4195835.0;
     z = x - (x / y) * y;
@@ -435,9 +440,12 @@ extern "C" int _d_inttype(double x)
 {
     if (!(Helper004A250B(x) & 0x90)) {
         volatile double y = Helper004ADF5D(x);
-        if (x == y) {
+        // Orig fld order x,y then result,y with y reloaded
+        // from its slot after the call (no extra temp);
+        // swapped comparison operands are that shape.
+        if (y == x) {
             y = x / g_004B80D8;
-            if (y == Helper004ADF5D(y)) {
+            if (Helper004ADF5D(y) == y) {
                 return 2;
             }
             return 1;
@@ -481,8 +489,12 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // stack slot) and an element loop for the tail are the
     // shapes that produce those forms.
     int carry = 0;
+    // Orig b in EDI / i in EBX (obj swapped, which also
+    // forced a mov edi,edx before the tail rep stosd);
+    // declaring i before b is meant to steer that.
+    int i;
     int b = bit - 1;
-    int i = (b + 1) / 32;
+    i = (b + 1) / 32;
     int s = 31 - (b + 1) % 32;
     if (m[i] & (1u << s)) {
         if (!Helper004AD47A(m, b + 1)) {
@@ -611,7 +623,10 @@ extern "C" void _ShrMan(unsigned int *m, int bit)
     int words = bit / 32;
     bit %= 32;
     unsigned int mask = ~((unsigned int)-1 << bit);
-    unsigned int tmp;
+    // Volatile tmp: orig spills tmp to [ebp-0xc] every
+    // iteration with m in EBX / mask in EDI / i in EAX;
+    // obj kept tmp in EDI and m in EAX instead.
+    volatile unsigned int tmp;
     carry = 0;
     for (int i = 0; i < 3; i++) {
         tmp = m[i] & mask;

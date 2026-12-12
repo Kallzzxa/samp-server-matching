@@ -365,6 +365,7 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 // 0x0046d2a0 / 0x0046d320 (printf wide/narrow string field)
 void Func0046D2A0(char **out, int *rem, const int *s, int width)
 {
+    int pad;
     char *p = *out;
     int n = 0;
     if (!s) {
@@ -385,7 +386,7 @@ void Func0046D2A0(char **out, int *rem, const int *s, int width)
         n = *rem;
     }
     *rem -= n;
-    int pad = width - n;
+    pad = width - n;
     if (n != 0) {
         int i = n;
         do {
@@ -405,6 +406,7 @@ void Func0046D2A0(char **out, int *rem, const int *s, int width)
 
 void Func0046D320(char **out, int *rem, const char *s, int width)
 {
+    int pad;
     char *p = *out;
     int n = 0;
     if (!s) {
@@ -425,7 +427,7 @@ void Func0046D320(char **out, int *rem, const char *s, int width)
         n = *rem;
     }
     *rem -= n;
-    int pad = width - n;
+    pad = width - n;
     if (n != 0) {
         int i = n;
         do {
@@ -670,7 +672,8 @@ int Func004715D0(void *amx, int *params)
         float x = *(float *)&params[2];
         float y = *(float *)&params[3];
         float z = *(float *)&params[4];
-        f = pool->m_3f54[id]->Wrap(x, y, z);
+        float r = pool->m_3f54[id]->Wrap(x, y, z);
+        return *(int *)&r;
     }
     return *(int *)&f;
 }
@@ -711,19 +714,19 @@ int Func00472FB0(void *amx, int *params)
 // 0x00473190 (PAWN native: string arg or NULL)
 int Func00473190(void *amx, int *params)
 {
-    char *str = 0;
+    char *str;
     int *p = params;
     int *cell;
     int len;
     Helper00403100(amx, p[1], (int *)&cell);
     Helper004031D0((int)cell, &len);
-    if (len > 0) {
-        str = (char *)_alloca(len + 1);
-        if (str) {
-            Helper00403350(str, (int)cell, 0, len + 1);
-        }
+    if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
+        Helper00403350(str, (int)cell, 0, len + 1);
+    } else {
+        str = 0;
     }
-    return g_004FC438->m_3c->Helper(str, p[2], p[3], amx);
+    CSub00473190 *sub = g_004FC438->m_3c;
+    return sub->Helper(str, p[2], p[3], amx);
 }
 
 // 0x00478b80..0x00478fa0 (PAWN console-variable natives)
@@ -871,6 +874,8 @@ struct CNode004827F0 {
 struct CIter004827F0 {
     CNode004827F0 *m_node;
     CIter004827F0(CNode004827F0 *node) { m_node = node; }
+    CIter004827F0(const CIter004827F0 &o) { m_node = o.m_node; }
+    ~CIter004827F0() {}
 };
 
 struct CUnk004827F0 {
@@ -1064,11 +1069,9 @@ struct CUnk00493C10 {
 void CUnk00493C10::Wrap(unsigned short id, unsigned char type, int a, int b)
 {
     if (m_8) {
-        int prio;
+        int prio = 9;
         if (type == 3) {
             prio = 8;
-        } else {
-            prio = 9;
         }
         if (id < 1000 && m_8->m_24de4[id]) {
             CId00493C10 pid;
@@ -1146,8 +1149,8 @@ struct CUnk004963F0 {
 void CUnk004963F0::Wrap()
 {
     Helper004935F0(0);
-    int j = 0;
     unsigned short i = 0;
+    int j = 0;
     do {
         if (((CPool004963F0 *)m_8)->IsConn(i)) {
             m_14->Helper00465760(i);
@@ -1338,11 +1341,11 @@ int Func004A3359(char *buf, const char *fmt, void *args)
 // 0x0049f768 (atol)
 long Func0049F768(const char *str)
 {
-    register const unsigned char *s = (const unsigned char *)str;
     CLoc0049F768 *loc = Helper004A577D()->m_64;
     if (loc != g_004EC39C) {
         loc = Helper004A5709();
     }
+    const unsigned char *s = (const unsigned char *)str;
     for (;;) {
         int c = *s;
         int r;

@@ -22,19 +22,41 @@
 //  - Hardened variant vs stock Pawn: CHKMEM address checks on
 //    LOAD_I/LODB_I/STOR_I/STRB_I/LIDX/LIDX_B, start+end range
 //    checks on MOVS/CMPS/FILL, cip bounds check on RET/RETN.
-//  - No code blocks exist for OP_CALL_PRI (50), OP_JUMP (51),
-//    OP_ADD (78), OP_NEG (85), OP_INC_PRI (107) or OP_JUMP_PRI
-//    (128); those cases are omitted here so they fall into the
-//    default AMX_ERR_INVINSTR return.  Whether the original
-//    jump table points them at the default block or at the
-//    dispatch reload (NOP-like) is the first thing CI should
-//    check.  OP_UMUL shares the OP_SMUL block; OP_LINE,
-//    OP_SYMBOL and OP_SRANGE share the skip-two-operands block.
+//  - Jump-table targets verified against the original binary
+//    (table at 0x00402e74, 137 entries, opcode-1 indexed):
+//    OP_CALL_PRI (50) -> its own INVINSTR tail block at
+//    0x00402d4b (explicit case below); OP_JUMP (51) -> 8-byte
+//    block after JSGEQ, cip = *(cell *)cip (absolute, like the
+//    conditional jumps); OP_ADD (78) -> tail of IDXADDR_B
+//    (pri += alt, fallthrough below); OP_NEG (85) -> tail of
+//    GRTR (neg pri); OP_INC_PRI (107) -> tail of GEQ (inc pri);
+//    OP_FILE (124), OP_JUMP_PRI (128) and OP_CASETBL (130) ->
+//    the default INVINSTR block at 0x00402cfa, so those cases
+//    are omitted here.  OP_UMUL shares the OP_SMUL block;
+//    OP_LINE/OP_SRANGE share cip += 8; OP_SYMBOL is
+//    cip += *cip + 4 (like JREL); OP_SYMTAG shares the
+//    cip += 4 tail of CONST_ALT; OP_NOP is the dispatch reload.
+//  - SCTRL table (0x004030b4) is operand-2 indexed, 5 entries:
+//    2 -> hea = pri, 3 -> dispatch (nop), 4 -> stk = pri,
+//    5 -> frm = pri, 6 -> cip = code + pri.
 //  - Case order below follows the asm block order, which is
-//    not numeric order (SDIV/SDIV_ALT before SMUL/UMUL,
-//    SYSREQ_D right after SYSREQ_C, HALT last).
-//  - OP_HALT does not consume its operand before saving
-//    amx->cip (saved cip points at the operand cell).
+//    not numeric order (PUSH_C before PUSH_R, JUMP after
+//    JSGEQ, SDIV/SDIV_ALT before SMUL/UMUL, NEG between
+//    GRTR/GEQ, INC_PRI between GEQ/SLESS, SYSREQ_D right
+//    after SYSREQ_C, HALT in the cold tail).
+//  - OP_HALT consumes its operand before saving amx->cip
+//    (saved cip points past the operand cell).
+//  - Size accounting: round-1 obj=4640 is 4048 bytes of code
+//    plus 592 bytes of jump tables (137 dispatch + 7 LCTRL +
+//    4 SCTRL entries); orig=4579 is code only, its tables
+//    (137 + 7 + 5 entries = 596 bytes) sit in the .text gap
+//    after the function.  Code-only, obj is 531 bytes SMALLER
+//    than orig (alt in EDI + slot syncs and merged SYSREQ /
+//    error tails vs orig pri in EBX + slot syncs, alt/stk/
+//    frm/hea in memory, data in ESI, amx in EDI, duplicated
+//    tails).  Shrinking obj by 61 would equalise the current
+//    size count without moving toward byte identity; the
+//    structural fixes below are the ones the table proves.
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memcmp)
@@ -235,26 +257,28 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
     hdr = (AMX_HEADER *)amx->base;
     code = amx->base + hdr->cod;
     codesize = hdr->dat - hdr->cod;
-    data = amx->data;
-    if (data == 0)
-        data = amx->base + hdr->dat;
+    data = (unsigned char *)(ucell)hdr->dat;
+    if (amx->data != 0)
+        data = amx->data;
+    else
+        data += (cell)amx->base;
     hea = amx->hea;
     stk = amx->stk;
+    reset_stk = stk;
+    reset_hea = hea;
     pri = 0;
     alt = 0;
     frm = 0;
-    reset_stk = stk;
-    reset_hea = hea;
 
     if (index == AMX_EXEC_MAIN) {
         if (hdr->cip < 0)
             return AMX_ERR_INDEX;
         cip = (cell *)(ucell)hdr->cip;
     } else if (index == AMX_EXEC_CONT) {
-        pri = amx->pri;
-        alt = amx->alt;
         frm = amx->frm;
+        pri = amx->pri;
         cip = (cell *)(ucell)amx->cip;
+        alt = amx->alt;
         reset_stk = amx->reset_stk;
         reset_hea = amx->reset_hea;
     } else {
@@ -276,8 +300,8 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
         *(cell *)(data + stk) = amx->paramcount * sizeof(cell);
         reset_stk += amx->paramcount * sizeof(cell);
         stk -= sizeof(cell);
-        *(cell *)(data + stk) = 0;
         amx->paramcount = 0;
+        *(cell *)(data + stk) = 0;
     }
     CHKSTACK();
 
@@ -314,12 +338,17 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
         case OP_LODB_I:
             operand = *cip++;
             CHKMEM();
-            if (operand == 1)
+            switch (operand) {
+            case 1:
                 pri = *(unsigned char *)(data + pri);
-            else if (operand == 2)
+                break;
+            case 2:
                 pri = *(unsigned short *)(data + pri);
-            else if (operand == 4)
+                break;
+            case 4:
                 pri = *(cell *)(data + pri);
+                break;
+            }
             break;
         case OP_CONST_PRI:
             pri = *cip++;
@@ -364,12 +393,17 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
         case OP_STRB_I:
             operand = *cip++;
             CHKMEM_D();
-            if (operand == 1)
+            switch (operand) {
+            case 1:
                 *(unsigned char *)(data + alt) = (unsigned char)pri;
-            else if (operand == 2)
+                break;
+            case 2:
                 *(unsigned short *)(data + alt) = (unsigned short)pri;
-            else if (operand == 4)
+                break;
+            case 4:
                 *(cell *)(data + alt) = pri;
+                break;
+            }
             break;
         case OP_LIDX:
             pri = alt + pri * sizeof(cell);
@@ -387,6 +421,8 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             break;
         case OP_IDXADDR_B:
             pri <<= *cip++;
+            /* fall through: OP_ADD block is this tail */
+        case OP_ADD:
             pri += alt;
             break;
         case OP_ALIGN_PRI:
@@ -433,13 +469,13 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             case 2:
                 hea = pri;
                 break;
-            case 3:
+            case 4:
                 stk = pri;
                 break;
-            case 4:
+            case 5:
                 frm = pri;
                 break;
-            case 5:
+            case 6:
                 cip = (cell *)(code + pri);
                 break;
             default:
@@ -465,17 +501,16 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             stk -= sizeof(cell);
             *(cell *)(data + stk) = alt;
             break;
-        case OP_PUSH_R:
-            operand = *cip++;
-            while (operand > 0) {
-                stk -= sizeof(cell);
-                *(cell *)(data + stk) = pri;
-                operand--;
-            }
-            break;
         case OP_PUSH_C:
             stk -= sizeof(cell);
             *(cell *)(data + stk) = *cip++;
+            break;
+        case OP_PUSH_R:
+            operand = *cip++;
+            while (operand-- != 0) {
+                stk -= sizeof(cell);
+                *(cell *)(data + stk) = pri;
+            }
             break;
         case OP_PUSH:
             stk -= sizeof(cell);
@@ -536,6 +571,9 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             *(cell *)(data + stk) =
                 (cell)((unsigned char *)cip - code) + sizeof(cell);
             cip = (cell *)(ucell)*cip;
+            break;
+        case OP_CALL_PRI:
+            RETURN_ERROR(AMX_ERR_INVINSTR);
             break;
         case OP_JREL:
             cip = (cell *)((unsigned char *)cip + *cip +
@@ -613,6 +651,9 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             else
                 cip++;
             break;
+        case OP_JUMP:
+            cip = (cell *)(ucell)*cip;
+            break;
         case OP_SHL:
             pri <<= alt;
             break;
@@ -637,10 +678,9 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
         case OP_SDIV:
             if (alt == 0)
                 RETURN_ERROR(AMX_ERR_DIVIDE);
-            operand = pri % alt;
-            operand = (operand + alt) % alt;
-            pri = (pri - operand) / alt;
-            alt = operand;
+            operand = alt;
+            alt = (pri % operand + operand) % operand;
+            pri = (pri - alt) / operand;
             break;
         case OP_SDIV_ALT:
             if (pri == 0)
@@ -730,8 +770,14 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
         case OP_GRTR:
             pri = ((ucell)pri > (ucell)alt);
             break;
+        case OP_NEG:
+            pri = -pri;
+            break;
         case OP_GEQ:
             pri = ((ucell)pri >= (ucell)alt);
+            break;
+        case OP_INC_PRI:
+            pri++;
             break;
         case OP_SLESS:
             pri = (pri < alt);
@@ -800,11 +846,11 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             operand = *cip++;
             CHKMEM_D();
             CHKMEM_END(alt, operand);
-            if (operand >= (cell)sizeof(cell)) {
+            if ((ucell)operand >= sizeof(cell)) {
                 cell *p = (cell *)(data + alt);
-                int i;
-                for (i = 0; i < operand / (cell)sizeof(cell); i++)
-                    p[i] = pri;
+                operand = (cell)((ucell)operand / sizeof(cell));
+                while (operand-- != 0)
+                    *p++ = pri;
             }
             break;
         case OP_BOUNDS:
@@ -847,16 +893,15 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
                 break;
             if (operand == AMX_ERR_SLEEP) {
                 SAVE_SLEEP();
-                return operand;
+                return AMX_ERR_SLEEP;
             }
             RETURN_ERROR(operand);
             break;
-        case OP_FILE:
+        case OP_SYMBOL:
             cip = (cell *)((unsigned char *)cip + *cip +
                            sizeof(cell));
             break;
         case OP_LINE:
-        case OP_SYMBOL:
         case OP_SRANGE:
             cip += 2;
             break;
@@ -865,14 +910,12 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             operand = tbl[1];
             cip = (cell *)(ucell)tbl[2];
             tbl += 3;
-            while (operand > 0) {
-                if (pri == *tbl) {
-                    cip = (cell *)(ucell)tbl[1];
-                    break;
-                }
+            while (operand > 0 && pri != *tbl) {
                 tbl += 2;
                 operand--;
             }
+            if (operand > 0)
+                cip = (cell *)(ucell)tbl[1];
             break;
         }
         case OP_SWAP_PRI:
@@ -903,13 +946,12 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             }
             break;
         case OP_NOP:
-        case OP_CASETBL:
             break;
         case OP_SYMTAG:
             cip++;
             break;
         case OP_HALT:
-            operand = *cip;
+            operand = *cip++;
             if (retval != 0)
                 *retval = pri;
             amx->pri = pri;

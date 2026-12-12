@@ -126,17 +126,14 @@ static void Func0048BE10(CRange34 *rc)
     if ((unsigned int)rc->m_8 < 0xff000000 ||
         (unsigned int)(rc->m_8 >> 32) != 0) {
         unsigned char cache = rc->m_4;
-        unsigned char *buf = rc->m_18;
         do {
-            *buf++ = (unsigned char)(cache +
+            *rc->m_18++ = (unsigned char)(cache +
                                      (unsigned char)(rc->m_8 >> 32));
-            rc->m_18 = buf;
-            if (buf == rc->m_1c) {
+            if (rc->m_18 == rc->m_1c) {
                 Func0048BDD0(rc);
             }
             cache = 0xff;
-            rc->m_10--;
-        } while (rc->m_10 != 0);
+        } while (--rc->m_10 != 0);
         rc->m_4 = (unsigned char)((unsigned int)rc->m_8 >> 24);
     }
     rc->m_10++;
@@ -206,11 +203,9 @@ static void Func0048BFC0(unsigned int symbol, CRange34 *rc,
     unsigned int mask = 0x100;
     unsigned int m = symbol | mask;
     do {
-        unsigned int bit = (m >> 7) & 1;
-        unsigned int idx;
         match <<= 1;
-        idx = (mask + (mask & match)) + (m >> 8);
-        Func0048BF20(rc, probs + idx, bit);
+        Func0048BF20(rc, probs + (mask + (mask & match) + (m >> 8)),
+                     (m >> 7) & 1);
         m <<= 1;
         mask &= ~(m ^ match);
     } while (m < 0x10000);
@@ -241,13 +236,13 @@ static unsigned int Func0048C070(unsigned int symbol, unsigned short *probs,
                           unsigned int *prices)
 {
     unsigned int price = 0;
-    unsigned int m = symbol | 0x100;
+    symbol |= 0x100;
     do {
-        unsigned int bit = (m >> 7) & 1;
-        price += prices[(probs[m >> 8] >> 4) ^
-                        (unsigned int)((-(int)bit >> 4) & 0x7f)];
-        m <<= 1;
-    } while (m < 0x10000);
+        price += prices[(probs[symbol >> 8] >> 4) ^
+                        (unsigned int)((-(int)((symbol >> 7) & 1) >> 4) &
+                                       0x7f)];
+        symbol <<= 1;
+    } while (symbol < 0x10000);
     return price;
 }
 
@@ -367,11 +362,12 @@ static void Func0048C320(unsigned int *prices, unsigned short *probs,
                   unsigned int posState, unsigned int num,
                   unsigned int *out)
 {
-    unsigned int a = prices[probs[0] >> 4];
-    unsigned int b = prices[(probs[1] ^ 0x7f0) >> 4] +
-                     prices[(probs[0] ^ 0x7f0) >> 4];
-    unsigned int c = prices[probs[1] >> 4] +
-                     prices[(probs[0] ^ 0x7f0) >> 4];
+    unsigned int p0 = probs[0];
+    unsigned int p1 = probs[1];
+    unsigned int a = prices[p0 >> 4];
+    unsigned int b = prices[(p1 ^ 0x7f0) >> 4] +
+                     prices[(p0 ^ 0x7f0) >> 4];
+    unsigned int c = prices[p1 >> 4] + prices[(p0 ^ 0x7f0) >> 4];
     unsigned int i;
     for (i = 0; i < 8; i++) {
         if (i >= num) {
@@ -498,7 +494,9 @@ static unsigned int Func0048C570(unsigned int posState, CEnc34 *enc,
 static unsigned int Func0048C5B0(unsigned int state, CEnc34 *enc,
                                  unsigned int posState, unsigned int len)
 {
-    if (state == 0) {
+    unsigned int price;
+    switch (state) {
+    case 0: {
         unsigned int b =
             EU(enc, 0x30d34 + (EW(enc, 0x325a0 + posState * 2) >> 4) * 4);
         unsigned int a = EU(enc, 0x30d34 +
@@ -509,22 +507,22 @@ static unsigned int Func0048C5B0(unsigned int state, CEnc34 *enc,
                              4));
         return a + b;
     }
-    {
-        unsigned int a =
-            (EW(enc, 0x325a0 + posState * 2) ^ 0x7f0) >> 4;
-        unsigned int price = EU(enc, 0x30d34 + a * 4);
-        if (state == 1) {
-            unsigned int b = EW(enc, 0x325b8 + posState * 2) >> 4;
-            return price + EU(enc, 0x30d34 + b * 4);
-        }
-        {
-            unsigned int b = EW(enc, 0x325d0 + posState * 2) >> 4;
-            unsigned int c =
-                (EW(enc, 0x325b8 + posState * 2) ^ 0x7f0) >> 4;
-            b ^= (unsigned int)(((int)(2 - state) >> 4) & 0x7f);
-            return price + EU(enc, 0x30d34 + b * 4) +
-                   EU(enc, 0x30d34 + c * 4);
-        }
+    case 1:
+        price = EU(enc, 0x30d34 +
+                   (((EW(enc, 0x325a0 + posState * 2) ^ 0x7f0) >> 4) * 4));
+        return price +
+               EU(enc, 0x30d34 +
+                  (EW(enc, 0x325b8 + posState * 2) >> 4) * 4);
+    default: {
+        unsigned int b = EW(enc, 0x325d0 + posState * 2) >> 4;
+        unsigned int c =
+            (EW(enc, 0x325b8 + posState * 2) ^ 0x7f0) >> 4;
+        price = EU(enc, 0x30d34 +
+                   (((EW(enc, 0x325a0 + posState * 2) ^ 0x7f0) >> 4) * 4));
+        b ^= (unsigned int)(((int)(2 - state) >> 4) & 0x7f);
+        return price + EU(enc, 0x30d34 + b * 4) +
+               EU(enc, 0x30d34 + c * 4);
+    }
     }
 }
 
@@ -582,7 +580,7 @@ __declspec(noinline) void Func0048DC50(CEnc34 *enc, unsigned int posState)
     Func0048C490(0, posState, (CLen34 *)EP(enc, 0x32a6c), rc,
                  EI(enc, 0x64) == 0, (unsigned int *)EP(enc, 0x30d34));
     Func0048C110(6, rc, EPROB(enc, 0x32768), 0x3f);
-    Func0048BED0(0x1a, 0x3ffffff, rc);
+    Func0048BED0(0x1a, (unsigned int)-1 >> 6, rc);
     Func0048C150(4, rc, EPROB(enc, 0x32a4c), 0xf);
 }
 
@@ -610,9 +608,9 @@ __declspec(noinline) void Func0048DD90(CEnc34 *enc)
     unsigned int *prices = (unsigned int *)EP(enc, 0x30d34);
     unsigned short *probs = EPROB(enc, 0x32a4c);
     unsigned int *out = (unsigned int *)EP(enc, 0x323c8);
-    for (; i < 0x10; i++) {
+    do {
         *out++ = Func0048C1E0(4, i, probs, prices);
-    }
+    } while (++i < 0x10);
     EI(enc, 0x84) = 0;
 }
 
@@ -662,8 +660,8 @@ static int Func0048E660(CEnc34 *enc, CAlloc34 *alloc, unsigned int size,
     dict = EU(enc, 0x48) + EU(enc, 0x4c);
     if (!EI(enc, 0x60) || !EI(enc, 0x3bafc) ||
         EU(enc, 0x5c) != dict) {
-        unsigned int sz = (0x300 << dict) << 1;
         Helper0048E010(enc, alloc);
+        unsigned int sz = (0x300 << dict) << 1;
         EI(enc, 0x60) = (int)alloc->Alloc(alloc, sz);
         EI(enc, 0x3bafc) = (int)alloc->Alloc(alloc, sz);
         if (!EI(enc, 0x60) || !EI(enc, 0x3bafc)) {
@@ -867,10 +865,14 @@ void Func0048F000(float w, float x, float y, float z,
                   float *m10, float *m11, float *m12,
                   float *m20, float *m21, float *m22)
 {
-    float ww = w * w;
-    float xx = x * x;
-    float yy = y * y;
-    float zz = z * z;
+    float ww = w;
+    float xx = x;
+    float yy = y;
+    float zz = z;
+    ww *= ww;
+    xx *= xx;
+    yy *= yy;
+    zz *= zz;
     float xy;
     float wz;
     float xz;
@@ -939,8 +941,7 @@ void CUnk0048F600::Method()
     }
     {
         CBit34 bs;
-        unsigned short w = m_d5;
-        int x = w;
+        int x = m_d5;
         int count;
         bs.Method0044DF40((char *)&x, 0x10, 1);
         count = EI(*(void **)EP(g_004FC438, 8), 0x30d50);

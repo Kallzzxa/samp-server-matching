@@ -289,8 +289,9 @@ void __fastcall Func00415610(short dummy, CUnk00415610 *p)
     p->m_0 = 0x4b3098;
 }
 
-// 0x00406190 (edx cells, eax index in the original, stack flag)
-static int Func00406190(int idx, int *cells, int flag)
+// 0x00406190 (eax index, edx cells, stack flag in the original;
+// short dummy occupies ecx)
+static int Func00406190(int idx, short dummy, int *cells, int flag)
 {
     int v;
     if ((unsigned int)*cells > 0xffffff)
@@ -412,8 +413,10 @@ struct CUnk0040E500 {
 int __fastcall Func0040E500(int flags, CUnk0040E500 *p)
 {
     int n = Helper0040E4C0(p, flags) & 0xfff;
-    if (!(p->m_3 & 4) && p->m_4)
-        n += Helper00408380(p->m_4) + 1;
+    if (!(p->m_3 & 4)) {
+        if (p->m_4)
+            n += Helper00408380(p->m_4) + 1;
+    }
     return (n + 7) & ~7;
 }
 
@@ -454,11 +457,12 @@ int Func0040B060(void *a, __int64 offset, void **out)
 // 0x00408010 (saved callback in g_004ED540, re-entrancy guard)
 void Func00408010(void *a)
 {
-    int saved;
     int (__cdecl *fn)(void *, __int64, void *) = g_004ED540;
+    __int64 v;
+    int saved;
     if (!fn)
         return;
-    __int64 v = Helper00407390(0);
+    v = Helper00407390(0);
     saved = (int)g_004ED544;
     g_004ED540 = 0;
     Helper00407E90(g_004ED530);
@@ -548,9 +552,9 @@ struct CUnk004056E0 {
 
 char *Func004056E0(void *amx, CUnk004056E0 *b)
 {
+    char *result = 0;
     int len;
     CUnk004056E0 *bOld = b;
-    char *result = 0;
     Helper00403100(amx, bOld->m_8, (int *)&b);
     Helper004031D0(b, &len);
     if (!len)
@@ -586,8 +590,13 @@ int Func00409D30(void *dummy, unsigned int len, void *buf)
         n += 4;
     }
     if (len - n >= 8) {
+        struct C8 {
+            int m_0;
+            int m_4;
+        } tmp;
         Import004B20B4(local);
-        memcpy((char *)buf + n, local, 8);
+        tmp = *(C8 *)local;
+        *(C8 *)((char *)buf + n) = tmp;
         n += 8;
     }
     return n;
@@ -758,7 +767,7 @@ int __fastcall Func0040D8D0(CUnk0040D8D0 *p, int hint)
 // in the original; the two short dummies occupy EAX/ECX.
 int Anchor20F4(void *p, int i)
 {
-    int r = Func00406190(i, (int *)p, i) +
+    int r = Func00406190(i, (short)i, (int *)p, i) +
             Func004080B0((CUnk004080B0 *)p, p) +
             Func00418AE0((short)i, (short)i, p, i, i) +
             Func0040D680((short)i, (CUnk0040D680 *)p, (short)i, i) +
@@ -1001,17 +1010,20 @@ static __declspec(noinline) void *Helper00412930(void *p, int size)
 // mirroring that use keeps sub in ebx at the 0x0040b8c0 call site.
 static __declspec(noinline) void Helper0040A180B(void *sub, ...)
 {
-    // Mirror sqlite3PcacheFetch: sub dereferenced before/after every
-    // inner call (fields 0x28/0x1c/0x10/0x8/0x4/0x14) and the ONLY
-    // value live across calls, so the allocator gives it ebx (the
-    // register the 0x0040b480/0x0040b8c0 wrappers load it into); a
-    // second live-across local took ebx and left sub in esi.
-    if (!((void **)sub)[0x28 / 4])
+    // Mirror sqlite3PcacheFetch field order (0x28/0x1c/0x10/0x8/
+    // 0x4/0x14) with two values live across the inner calls, so the
+    // dummy clobbers esi/edi and preserves ebx; the 0x0040b480 /
+    // 0x0040b8c0 wrappers then load sub into ebx (the original
+    // register) instead of esi.
+    void *x = ((void **)sub)[0x28 / 4];
+    void *y = ((void **)sub)[0x10 / 4];
+    if (!x)
         Helper00408130(sub, ((void **)sub)[0x1c / 4]);
-    if (((void **)sub)[0x28 / 4])
-        Helper00407E90(((void **)sub)[0x28 / 4]);
-    if (((void **)sub)[0x10 / 4])
+    if (x)
+        Helper00407E90(x);
+    if (y)
         Helper00408130(sub, ((void **)sub)[0x8 / 4]);
     if (((void **)sub)[0x4 / 4])
         Helper00408130(sub, ((void **)sub)[0x14 / 4]);
+    Helper00407E90(y);
 }

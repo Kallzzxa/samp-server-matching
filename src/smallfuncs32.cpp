@@ -316,8 +316,8 @@ struct CUnk00467200 {
 void CUnk00467200::Wrap(unsigned short id)
 {
     if (id < 0x800 && m_pp[id]) {
-        unsigned short pid = id;
         CBit32 bs;
+        unsigned short pid = id;
         bs.Write((char *)&pid, 16, 1);
         for (int i = 0; i < 1000; i++) {
             if (m_6000[id * 1000 + i]) {
@@ -343,16 +343,16 @@ unsigned short CObjPool32::Wrap00467530(int model, int a, int b, int c,
         if (id == 2000) {
             return 0xffff;
         }
-        m_3f54[id] = new CObj32(model, a, b, c, d, e);
-        if (!m_3f54[id]) {
-            return 0xffff;
+        CObj32 *obj = new CObj32(model, a, b, c, d, e);
+        m_3f54[id] = obj;
+        if (obj) {
+            m_count[(unsigned char)(model + 0x70)]++;
+            obj->m_64 = id;
+            m_2014[id] = 1;
+            m_d4[id] = 0;
+            Method00467490();
+            return id;
         }
-        m_count[(unsigned char)(model + 0x70)]++;
-        m_3f54[id]->m_64 = id;
-        m_2014[id] = 1;
-        m_d4[id] = 0;
-        Method00467490();
-        return id;
     }
     return 0xffff;
 }
@@ -362,7 +362,10 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
 {
     CPlayerPool32 *pool = g_004FC438->m_8;
     int best = 0xffff;
-    if (id < 2000 && m_2014[id] && pool) {
+    if (id >= 2000 || !m_2014[id] || !pool) {
+        return (unsigned short)best;
+    }
+    {
         float bestdist = 100000.0f;
         int count = pool->m_30d50;
         unsigned short i = 0;
@@ -490,16 +493,17 @@ void Func004697F0(char *a, char *b, char *out, int size)
     char ctx[0x6c];
     char digest[32];
     Helper004695C0(ctx);
+    int len;
     {
         char *s = b;
-        int len = (int)strlen(s);
+        len = (int)strlen(s);
         if (len) {
             Helper00469610(ctx, s, strlen(s));
         }
     }
     {
         char *s = b;
-        int len = (int)strlen(s);
+        len = (int)strlen(s);
         if (len) {
             Helper00469610(ctx, s, strlen(s));
         }
@@ -580,7 +584,7 @@ void CStr32::_Copy(unsigned int newsize, unsigned int oldlen)
     MyPtr()[oldlen] = 0;
 }
 
-CStr32 &CStr32::assign(const CStr32 &right, unsigned int pos,
+__declspec(noinline) CStr32 &CStr32::assign(const CStr32 &right, unsigned int pos,
                        unsigned int count)
 {
     if (right.m_size < pos) {
@@ -609,7 +613,7 @@ CStr32 &CStr32::assign(const CStr32 &right, unsigned int pos,
     return *this;
 }
 
-CStr32 &CStr32::assign(const char *ptr, unsigned int count)
+__declspec(noinline) CStr32 &CStr32::assign(const char *ptr, unsigned int count)
 {
     if (ptr >= MyPtr() && ptr < MyPtr() + m_size) {
         return assign(*this, (unsigned int)(ptr - MyPtr()), count);
@@ -682,7 +686,7 @@ struct CUnk0046CA20 {
              int i, int j);
 };
 
-int CUnk0046CA20::Wrap(int a, int b, int c, int d, int e, int f, int g,
+__declspec(noinline) int CUnk0046CA20::Wrap(int a, int b, int c, int d, int e, int f, int g,
                        int h, int i, int j)
 {
     int ret = 0;
@@ -716,7 +720,7 @@ struct CUnk0046F1C0 {
     int Wrap(int a, int b, int c, int d, int *e, int *f);
 };
 
-int CUnk0046F1C0::Wrap(int a, int b, int c, int d, int *e, int *f)
+__declspec(noinline) int CUnk0046F1C0::Wrap(int a, int b, int c, int d, int *e, int *f)
 {
     if (!m_68) {
         return 0;
@@ -803,7 +807,7 @@ done:;
     char *name = g_004FC438->m_8->GetName((unsigned short)p[1]);
     g_004FC438->Method004940E0(name, Import004B2258(*(CInAddr32 *)&ip),
                                str);
-    g_004FC438->Method00494040(*(unsigned short *)&p[1]);
+    g_004FC438->Method00494040((unsigned short)p[1]);
     return 1;
 }
 
@@ -835,11 +839,11 @@ struct CDef004717E0 {
 
 int Func004717E0(CDef004717E0 *s)
 {
+    int model = s->m_4;
     int respawn = s->m_20;
     if (respawn != -1) {
         respawn *= 1000;
     }
-    int model = s->m_4;
     if (model == 0x21a || model == 0x219) {
         Helper00491FA0(g_sz004BE4F8);
         return 0;
@@ -995,16 +999,17 @@ int Func00473B70(void *amx, int *params)
 // 0x00473c80 (PAWN native: string with parameter-count checks)
 int Func00473C80(void *amx, int *params)
 {
-    if ((unsigned int)params[0] < 16) {
-        Helper00491FA0(g_sz004BE5C8, params[0]);
+    int *p = params;
+    if ((unsigned int)p[0] < 16) {
+        Helper00491FA0(g_sz004BE5C8, p[0]);
         return 0;
     }
-    if ((unsigned int)params[0] > 0x410) {
-        Helper00491FA0(g_sz004BE59C, params[0]);
+    if ((unsigned int)p[0] > 0x410) {
+        Helper00491FA0(g_sz004BE59C, p[0]);
         return 0;
     }
     int len;
-    Helper00403100(amx, params[1], (int *)&params);
+    Helper00403100(amx, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
     char *str;
     if (len > 0) {
@@ -1017,8 +1022,7 @@ int Func00473C80(void *amx, int *params)
     }
     str = 0;
 done:
-    return g_004FC438->m_3c->Method00482FD0(str, params[2], params[3],
-                                            params, amx);
+    return g_004FC438->m_3c->Method00482FD0(str, p[2], p[3], p, amx);
 }
 
 // 0x00473ff0 (PAWN native: hash two strings, store result)
@@ -1070,9 +1074,9 @@ int Func00473FF0(void *amx, int *params)
 // 0x00474240 (PAWN native: split a player string at ':')
 int Func00474240(void *amx, int *params)
 {
+    char *s = Helper0048F870((unsigned short)params[1]);
     char buf1[32] = {0};
     char buf2[32] = {0};
-    char *s = Helper0048F870((unsigned short)params[1]);
     if (s) {
         char *colon = Helper0049F8C0(s, ':');
         if (colon) {
@@ -1090,6 +1094,7 @@ int Func00474240(void *amx, int *params)
 int Func004756B0(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
+    CPerPlayerObjPool32 *pool = g_004FC438->m_14;
     if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
         int v1[3];
         int v2[3];
@@ -1100,11 +1105,11 @@ int Func004756B0(void *amx, int *params)
         v2[1] = params[7];
         v2[2] = params[8];
         int dist = params[9];
-        unsigned short oid = (unsigned short)g_004FC438->m_14->Method00465460(
-            id, params[2], v1, v2, dist);
+        unsigned short oid =
+            (unsigned short)pool->Method00465460(id, params[2], v1, v2, dist);
         if (oid != 0xffff && oid < 2000 &&
             (unsigned short)params[1] < 1000) {
-            CObj00475830 *obj = (CObj00475830 *)g_004FC438->m_14->m_pp[
+            CObj00475830 *obj = (CObj00475830 *)pool->m_pp[
                 ((unsigned short)params[1] + 1001) * 2000 + oid];
             if (obj) {
                 obj->Method0049DFC0((unsigned short)params[1]);
@@ -1119,11 +1124,12 @@ int Func004756B0(void *amx, int *params)
 int Func00475830(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
+    CPlayerPool32 *pool = g_004FC438->m_8;
+    if (id >= 1000 || !pool->m_24de4[id]) {
         return 0;
     }
     unsigned short oid = (unsigned short)params[2];
-    if (oid >= 2000 || id >= 1000) {
+    if (oid >= 2000 || (unsigned short)params[1] >= 1000) {
         return 0;
     }
     CObj00475830 *obj = (CObj00475830 *)g_004FC438->m_14->m_pp[
@@ -1531,4 +1537,14 @@ int Func00478770(void *amx, int *params)
         }
     }
     return 0;
+}
+
+// Anchor: keeps assign / script-call wrappers emitted.
+extern "C" int anchor32(void *p, int *q)
+{
+    CStr32 *str = (CStr32 *)p;
+    return (int)str->assign(*str, 0, 0).m_size +
+           (int)str->assign("x", 1).m_size +
+           ((CUnk0046CA20 *)p)->Wrap(1, 2, 3, 4, 5, 6, 7, 8, 9, 10) +
+           ((CUnk0046F1C0 *)p)->Wrap(1, 2, 3, 4, q, q);
 }

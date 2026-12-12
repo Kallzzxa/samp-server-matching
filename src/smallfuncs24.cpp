@@ -431,23 +431,32 @@ void Func00452AA0(unsigned int *out)
 void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 {
     // Orig has a dead xor ecx,ecx + lea edi,&tmp[16] between
-    // the copy and the memset; a struct-typed tmp copy is the
-    // shape that leaves that end-pointer residue.
-    CBig16_24 tmp;
-    tmp = *(CBig16_24 *)a;
+    // the rep movsd copy and the memset; an explicit
+    // end-pointer copy loop is the shape that leaves that
+    // end-pointer residue (struct copy eliminated it).
+    unsigned int tmp[16];
+    unsigned int *dst = tmp;
+    unsigned int *end = tmp + 16;
+    while (dst < end) {
+        *dst++ = *a++;
+    }
     memset(out, 0, sizeof(tmp));
-    BIGMUL24(out, b, tmp.w, 16, Helper004513E0, Helper004516C0)
+    BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
 }
 
 // 0x00453390 (out[8] = a[8] * b[8])
 void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
 {
     // Same dead xor ecx,ecx + lea edi,&tmp[8] residue as
-    // 0x00452b50; struct-typed tmp copy, see there.
-    CBig8_24 tmp;
-    tmp = *(CBig8_24 *)a;
+    // 0x00452b50; end-pointer copy loop, see there.
+    unsigned int tmp[8];
+    unsigned int *dst = tmp;
+    unsigned int *end = tmp + 8;
+    while (dst < end) {
+        *dst++ = *a++;
+    }
     memset(out, 0, sizeof(tmp));
-    BIGMUL24(out, b, tmp.w, 8, Helper004511E0, Helper00451180)
+    BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
 }
 
 // ---- modular-arithmetic wrappers ----
@@ -497,7 +506,11 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // scheduling of the x initializer (x[4]=1 stored early
     // via a register, not as a late immediate).
     unsigned int r[8];
-    unsigned int x[8] = {0, 0, 0, 0, 1, 0, 0, 0};
+    // Orig stores x[4]=1 early via ECX, interleaved with
+    // the zero stores; the full initializer deferred it to
+    // a late immediate store.  Zero-init + separate assign.
+    unsigned int x[8] = {0};
+    x[4] = 1;
     unsigned int y[8];
     *(CBig4_24 *)y = *(CBig4_24 *)a;
     memset(&y[4], 0, 16);
@@ -581,10 +594,14 @@ struct CUnk004557F0 {
     char _pad[0x3c4 - 4];
     CSub004557F0 m_sub;
     int Method00453950(CId24 id, int a, int b);
-    char Wrap(int a, int b, char *name, int len);
+    // signed char: unit symbol QAECHHPADH (C), plain char
+    // mangles D and the COMDAT was never found.
+    signed char Wrap(int a, int b, char *name, int len);
 };
 
-__declspec(noinline) char CUnk004557F0::Wrap(int a, int b, char *name, int len)
+__declspec(noinline) signed char CUnk004557F0::Wrap(int a, int b,
+                                                   char *name,
+                                                   int len)
 {
     CId24 id;
     Method004557F0(a, b, &id);
@@ -603,10 +620,11 @@ __declspec(noinline) char CUnk004557F0::Wrap(int a, int b, char *name, int len)
     return 1;
 }
 
-char (CUnk004557F0::*g_wrap004557F0)(int, int, char *, int) =
+signed char (CUnk004557F0::*g_wrap004557F0)(int, int, char *, int) =
     &CUnk004557F0::Wrap;
 
-char Call004557F0(CUnk004557F0 *p, int a, int b, char *name, int len)
+signed char Call004557F0(CUnk004557F0 *p, int a, int b, char *name,
+                         int len)
 {
     return p->Wrap(a, b, name, len);
 }
@@ -632,13 +650,18 @@ struct CUnk0045B500 {
 void CUnk0045B500::Wrap()
 {
     if (m_c) {
+        // Orig: newcap in EBP, buf in EBX, i in EDI, no
+        // stack slot.  Declaring i/buf before newcap is
+        // meant to steer that allocation (obj spilled
+        // newcap and used a buf cursor in EDI).
+        unsigned int i;
+        CPair0045B500 *buf;
         unsigned int newcap = 1;
         while (newcap <= Size()) {
             newcap <<= 1;
         }
-        CPair0045B500 *buf =
-            (CPair0045B500 *)Helper004A12F1(newcap * 8);
-        for (unsigned int i = 0; i < Size(); i++) {
+        buf = (CPair0045B500 *)Helper004A12F1(newcap * 8);
+        for (i = 0; i < Size(); i++) {
             // Single pair assignment: orig computes the modulo
             // index once and copies both dwords; two field
             // assignments recomputed the division.
@@ -685,19 +708,23 @@ void CUnk0045B670::Wrap(void **val)
         m_4->m_4 = m_8;
         m_8->m_4 = m_4;
         m_8->m_8 = m_4;
-        m_8->m_0 = *val;
+        // Orig loads *val before m_8 here; a v local forces
+        // that order (direct store computed m_8 first).
+        void *v = *val;
+        m_8->m_0 = v;
         m_0 = 2;
         m_8 = m_4;
     } else {
         CNode0045B670 *node =
             (CNode0045B670 *)Helper004A12F1(0xc);
-        void *v = *val;
-        node->m_0 = v;
+        // No v local here: orig val in EDX / value in ECX,
+        // the v local swapped them.
+        node->m_0 = *val;
         node->m_4 = m_8;
         node->m_8 = m_8->m_8;
         m_8->m_8->m_4 = node;
         m_8->m_8 = node;
-        m_0 = m_0 + 1;
+        m_0++;
     }
 }
 
@@ -894,14 +921,20 @@ int Func004708E0(void *amx, int *params)
     // lvalue are the shapes for those two forms.
     CId24 id;
     if ((unsigned short)params[1] < 1000) {
-        if (g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        // Slot in a named local: orig tests it in ECX and
+        // pushes EDI only at the virtual call (obj put the
+        // slot in EDI and pushed it at entry).
+        void *slot = g_004FC438->m_8->m_24de4[(unsigned short)params[1]];
+        if (slot) {
             g_004FC438->m_40->Method004708E0(&id, params[1]);
             char *name = g_004FC438->m_8->GetName(
                 (unsigned short)params[1]);
             g_004FC438->Method004940E0(name, Import004B2258(id.m_0),
                                        g_sz004BE4E0);
-            g_004FC438->Method00494040(
-                *(unsigned short *)&params[1]);
+            // Orig xor ecx,ecx / mov cx,[params+4]: a fresh
+            // ushort local widened at the call, not movzx.
+            unsigned short pid = (unsigned short)params[1];
+            g_004FC438->Method00494040(pid);
             return 1;
         }
     }

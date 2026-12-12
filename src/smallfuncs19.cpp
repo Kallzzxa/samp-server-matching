@@ -242,21 +242,19 @@ struct CRet00473F40 {
 extern float Helper0048EE30(CVec00473F40 *v);
 
 struct CUnk00473F40 {
-    __declspec(noinline) CRet00473F40 __cdecl Wrap(CObj00473F40 *p);
+    __declspec(noinline) float __cdecl Wrap(CObj00473F40 *p);
 };
 
-__declspec(noinline) CRet00473F40 __cdecl CUnk00473F40::Wrap(CObj00473F40 *p)
+__declspec(noinline) float __cdecl CUnk00473F40::Wrap(CObj00473F40 *p)
 {
     CVec00473F40 v;
     v.m_0 = p->m_4;
     v.m_4 = p->m_8;
     v.m_8 = p->m_c;
-    CRet00473F40 r;
-    r.m_0 = Helper0048EE30(&v);
-    return r;
+    return Helper0048EE30(&v);
 }
 
-CRet00473F40 Func00473F40Ref(CUnk00473F40 *p, CObj00473F40 *o)
+float Func00473F40Ref(CUnk00473F40 *p, CObj00473F40 *o)
 {
     return p->Wrap(o);
 }
@@ -547,13 +545,10 @@ void CUnk00466080::Wrap()
             // (do-while shape, ++j in the condition).
             int n = g_i004F6348;
             int addr = (int)id.m_0;
-            int j = 0;
-            if (n) {
-                do {
-                    if (g_arr004F6350[j] == addr) {
-                        goto next;
-                    }
-                } while (++j != n);
+            for (int j = 0; j < n; j++) {
+                if (g_arr004F6350[j] == addr) {
+                    goto next;
+                }
             }
             g_arr004F6350[n] = addr;
             g_i004F6348 = n + 1;
@@ -635,11 +630,10 @@ CUnk00468230::CUnk00468230(char *name)
     q[3] = 0;
     q[4] = 0;
     q[5] = 0;
-    char *dst = m_722b;
-    memset(dst, 0, 0x100);
+    memset(m_722b, 0, 0x100);
     if (name) {
         m_732c = 1;
-        strcpy(dst, name);
+        strcpy(m_722b, name);
     } else {
         m_732c = 0;
     }
@@ -654,19 +648,32 @@ extern char Helper00468C60(char c);
 
 char *Func00468C80(char *s, char *sub)
 {
-    for (; *s; s++) {
+    if (!*s)
+        return 0;
+    for (;;) {
+        char first = Helper00468C60(*sub);
+        while (Helper00468C60(*s) != first) {
+            s++;
+            if (!*s)
+                break;
+        }
+        if (!*s)
+            return 0;
         if (Helper00468C60(*s) == Helper00468C60(*sub)) {
-            char *p = s + 1;
-            char *q = sub + 1;
-            for (; *q; p++, q++) {
-                if (Helper00468C60(*p) != Helper00468C60(*q))
+            char *q = sub;
+            for (;;) {
+                char c = q[1];
+                q++;
+                if (!c)
+                    return s;
+                if (Helper00468C60(s[q - sub]) != Helper00468C60(c))
                     break;
             }
-            if (!*q)
-                return s;
         }
+        s++;
+        if (!*s)
+            return 0;
     }
-    return 0;
 }
 
 // 0x0046d4e0 (printf decimal int field)
@@ -930,7 +937,8 @@ struct CObj004910C0 {
 #pragma optimize("y", off)
 CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
-    return new CObj004910C0(a, b, c, d, e);
+    CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
+    return p;
 }
 #pragma optimize("y", on)
 
@@ -958,11 +966,7 @@ char **CUnk0049AE60::Wrap(char **out, char *first, char *last)
         p = (char *)&m_4;
     int off = first == 0 ? 0 : first - p;
     Method00469A00(off, last == 0 ? 0 : last - first);
-    if (m_18 >= 16) {
-        *out = off + m_4;
-        return out;
-    }
-    *out = off + (char *)&m_4;
+    *out = MyPtr() + off;
     return out;
 }
 
@@ -1080,7 +1084,6 @@ struct CUnk0049B000 : CExcBase19 {
 struct CUnk0049B060 : CUnk0049B000 {
     int m_28;
     int m_2c;
-    virtual ~CUnk0049B060();
     CUnk0049B060(int a, int b);
 };
 

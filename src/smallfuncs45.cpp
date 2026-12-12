@@ -155,9 +155,9 @@ struct CUnk0045E610 {
 
 static unsigned int QueueSize45(CQueue45 *q)
 {
-    if (q->m_4 > q->m_8)
-        return q->m_c - q->m_4 + q->m_8;
-    return q->m_8 - q->m_4;
+    if (q->m_4 <= q->m_8)
+        return q->m_8 - q->m_4;
+    return q->m_c - q->m_4 + q->m_8;
 }
 
 static CPacket45 *QueuePop45(CQueue45 *q)
@@ -189,6 +189,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     if (currentTime > m_28) {
         if (m_1c.Size() > 0) {
             bitStream->Write1();
+            sent = 1;
             m_368 += m_1c.Serialize(bitStream,
                                     mtuSize * 8 - 0xe1, 1);
             if (m_1c.Size() == 0)

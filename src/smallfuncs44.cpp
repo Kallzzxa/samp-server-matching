@@ -669,6 +669,8 @@ void Func00499090(CRpc44A *arg)
     // The final write temp is the dead highest slot (esp+0x14),
     // so reuse v.highest for it. m_4274 load goes to eax in the
     // original, hence the named local.
+    int i;
+    int tick;
     unsigned short id;
     CId44A sender = arg->m_8;
     CBit44A bs;
@@ -685,7 +687,7 @@ void Func00499090(CRpc44A *arg)
     if (!g_004FC43844A) {
         return;
     }
-    int tick = g_004FC43844A->Method004933A0();
+    tick = g_004FC43844A->Method004933A0();
     if (id >= 1000 || !pool->m_24de4[id]) {
         return;
     }
@@ -698,7 +700,6 @@ void Func00499090(CRpc44A *arg)
     }
     pool->m_4274[id] = tick;
     v.highest = pool->m_30d50;
-    int i;
     for (i = 0; (unsigned short)i <= v.highest; i++) {
         if ((unsigned short)i < 1000 &&
             pool->m_24de4[(unsigned short)i]) {
@@ -1270,11 +1271,12 @@ struct CUnk0049CD8044C {
     unsigned int m_0[100];
     int Method0049CD2044C(unsigned int *a);
     int Method00497E7044C(unsigned int *src, int carryIn);
-    unsigned char Wrap(char *s, int base, char **endptr,
+    unsigned char Wrap(char *s, int base, unsigned char *endptr,
                        unsigned char *flag);
 };
 
-unsigned char CUnk0049CD8044C::Wrap(char *s, int base, char **endptr,
+unsigned char CUnk0049CD8044C::Wrap(char *s, int base,
+                                    unsigned char *endptr,
                                     unsigned char *flag)
 {
     unsigned int baseBig[100];
@@ -1288,7 +1290,7 @@ unsigned char CUnk0049CD8044C::Wrap(char *s, int base, char **endptr,
         s++;
     }
     if (endptr) {
-        *endptr = s;
+        *(char **)endptr = s;
     }
     if (flag) {
         *flag = 0;
@@ -1323,7 +1325,7 @@ unsigned char CUnk0049CD8044C::Wrap(char *s, int base, char **endptr,
         s++;
     }
     if (endptr) {
-        *endptr = s;
+        *(char **)endptr = s;
     }
     return overflow != 0;
 }
@@ -1617,10 +1619,13 @@ void CUnk0049DFC044C::Wrap(int playerid)
 {
     CBit44C bs;
     int i = 0;
-    int x;
+    union {
+        int x;
+        unsigned short w;
+    };
     CByte44C b;
     {
-        unsigned short w = m_0;
+        w = m_0;
         bs.Write44C((char *)&w, 16, 1);
     }
     x = m_2;
@@ -1642,11 +1647,11 @@ void CUnk0049DFC044C::Wrap(int playerid)
     b.m_0 = m_97;
     bs.Write44C((char *)&b, 8, 1);
     {
-        unsigned short w = m_a4;
+        w = m_a4;
         bs.Write44C((char *)&w, 16, 1);
     }
     {
-        unsigned short w = m_a6;
+        w = m_a6;
         bs.Write44C((char *)&w, 16, 1);
     }
     if (m_a4 != 0xffff || m_a6 != 0xffff) {
@@ -1861,6 +1866,7 @@ struct CCpInfo44D {
 extern __declspec(dllimport) int __stdcall Import004B217044D(
     int cp, CCpInfo44D *info);                       // GetCPInfo
 
+#pragma strict_gs_check(push, on)
 char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
                       char *dst, int dstlen)
 {
@@ -1931,6 +1937,7 @@ cleanup:
         Helper0049F66644D(pw);
     return result;
 }
+#pragma strict_gs_check(pop)
 
 // ---- 0x004a57ee (__freefls@4) ----
 struct CLocInfo44D {

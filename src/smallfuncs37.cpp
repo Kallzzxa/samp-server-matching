@@ -158,28 +158,36 @@ int Func00403E00(void *amx, int *cells, int *params, int max)
     char buf[100];
     int count = 0;
     int state = 0;
-    char sign;
-    char fill;
-    int width;
-    int prec;
     if (!params) {
         int i = 0;
-        while (*cells) {
-            buf[i++] = (char)*cells;
-            if (i == 99) {
-                buf[99] = 0;
+        int *p = cells;
+        if (*p) {
+            do {
+                buf[i++] = (char)*p;
+                if (i == 99) {
+                    buf[99] = 0;
+                    Helper0049F4EE_37A(g_sz004B23AC_37A, buf);
+                    i = 0;
+                }
+                p++;
+            } while (*p);
+            if (i > 0) {
+                buf[i] = 0;
                 Helper0049F4EE_37A(g_sz004B23AC_37A, buf);
-                i = 0;
             }
-            cells++;
         }
-        if (i > 0) {
-            buf[i] = 0;
-            Helper0049F4EE_37A(g_sz004B23AC_37A, buf);
-        }
-    } else {
-        while (*cells) {
-            char ch = (char)*cells;
+        return 0;
+    }
+    {
+        int width;
+        int prec;
+        char sign;
+        char fill;
+        int *p = cells;
+        if (!*p)
+            return 0;
+        do {
+            char ch = (char)*p;
             int r = Helper00403D30_37A(&state, &sign, &width, &prec,
                                        &fill, ch);
             if (r == -1) {
@@ -191,10 +199,10 @@ int Func00403E00(void *amx, int *cells, int *params, int max)
                 count += Func00403AA0(params[count], ch, sign, amx, width);
                 state = 0;
             }
-            cells++;
-        }
+            p++;
+        } while (*p);
+        return count;
     }
-    return count;
 }
 
 // ---- 0x00404200 (console getvalue: stack amx, params;
@@ -204,12 +212,12 @@ int Func00404200(void *amx, int *params)
 {
     Helper00403990_37A();
     int base = params[1];
-    int col = 0;
-    int value = 0;
-    int sign = 1;
     int ch;
     if (base < 2 || base > 36)
         return 0;
+    int col = 0;
+    int value = 0;
+    int sign = 1;
     ch = Helper004B0AB8_37A();
     if (ch == -1)
         return sign * value;
@@ -268,6 +276,8 @@ int Func00404200(void *amx, int *params)
 //      stack file, size, utf8) ----
 static int Func00404EF0(int *dst, void *f, unsigned int size, int utf8)
 {
+    if (!size)
+        return 0;
     CPos37A pos;
     int index = 0;
     int pending = 0;
@@ -275,8 +285,6 @@ static int Func00404EF0(int *dst, void *f, unsigned int size, int utf8)
     int cr = 0;
     unsigned int max;
     int c;
-    if (!size)
-        return 0;
     Helper0049FA97_37A(f, &pos);
     max = size - 1;
     if (index == (int)max)
@@ -376,8 +384,7 @@ static int Func00405120(int *cells, void *f, int utf8)
 {
     int count = 0;
     int v = cells[0];
-    if (!v)
-        return 0;
+    if (v)
     for (;;) {
         if (!utf8 || v < 0x80) {
             Helper0049FAB9_37A((unsigned char)v, f);
@@ -569,7 +576,7 @@ static char *Func004053D037B(char *src, char *dst, unsigned int size)
                     return 0;
             }
         }
-        if (strlen(dst) + strlen(src) >= size)
+        if (strlen(src) >= size - strlen(dst))
             return 0;
         strcat(dst, src);
     }
@@ -593,8 +600,8 @@ static int Func00405F6037B(int *src, int *dst, int offset, int length)
             int pad;
             Helper004A085037B(
                 (char *)dst + offset, src,
-                (unsigned int)(((length + 3) >> 2) << 2));
-            floor4 = (length >> 2) << 2;
+                (unsigned int)(((length + 3) / sizeof(int)) * sizeof(int)));
+            floor4 = (length / sizeof(int)) * sizeof(int);
             pad = (length == floor4) ? 4 : floor4 - length + 4;
             if (pad > 0)
                 memset((char *)dst + offset + floor4, 0, pad);
@@ -607,7 +614,7 @@ static int Func00405F6037B(int *src, int *dst, int offset, int length)
             int keep = *cell & ~mask;
             int shift2 = (4 - rem) * 8;
             if (length > 0) {
-                int count = ((length - 1) >> 2) + 1;
+                int count = (length - 1) / sizeof(int) + 1;
                 do {
                     int v = *src >> shift;
                     cell++;
@@ -689,7 +696,7 @@ int Func004063A037B(void *amx, CUnk004063A0 *params)
         if ((unsigned int)(lenDst + lenSrc) >
             (unsigned int)(cap - 1))
             lenSrc = cap - lenDst - 1;
-        endAddr = params->m_4 + ((lenDst + lenSrc + 4) >> 2) * 4 - 1;
+        endAddr = params->m_4 + (int)(((unsigned int)(lenDst + lenSrc + 4) >> 2) * 4) - 1;
     } else {
         if (lenDst + lenSrc > cap - 1)
             lenSrc = cap - lenDst - 1;
@@ -744,7 +751,7 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
         int cap = params->m_14 << 2;
         if ((unsigned int)count > (unsigned int)(cap - 1))
             count = cap - 1;
-        endAddr = params->m_4 + ((count + 4) >> 2) * 4 - 1;
+        endAddr = params->m_4 + (int)(((unsigned int)(count + 4) >> 2) * 4) - 1;
     } else {
         int cap = params->m_14 - 1;
         if (count > cap)
@@ -805,7 +812,7 @@ int Func0040693037B(void *amx, CUnk00406930 *params)
     if (pos > lenDst)
         return Helper004030F037B(amx, 10);
     if ((unsigned int)*dst > 0xffffff)
-        endAddr = params->m_4 + ((lenSrc + lenDst + 4) >> 2) * 4 - 1;
+        endAddr = params->m_4 + (int)(((unsigned int)(lenSrc + lenDst + 4) >> 2) * 4) - 1;
     else
         endAddr = params->m_4 + (lenSrc + lenDst) * 4 + 3;
     if (Helper004061C037B(amx, endAddr))
@@ -922,9 +929,9 @@ static int Func0040DA70_37C(unsigned int type,
                              CUnk0040DA70 *out)
 {
     switch (type) {
+    case 0:
     case 10:
     case 11:
-    case 0:
         out->m_1c = 1;
         return 0;
     case 1:
@@ -936,30 +943,31 @@ static int Func0040DA70_37C(unsigned int type,
         out->m_1c = 4;
         return 2;
     case 3:
-        out->m_0 = (((signed char)buf[0]) << 16) | (buf[1] << 8) | buf[2];
+        out->m_0 = (((signed char)buf[0] << 8) | buf[1]) << 8 | buf[2];
         out->m_1c = 4;
         return 3;
     case 4:
-        out->m_0 = (buf[0] << 24) | (buf[1] << 16) | (buf[2] << 8) | buf[3];
+        out->m_0 = ((((signed char)buf[0] << 8) | buf[1]) << 8 | buf[2])
+                   << 8 | buf[3];
         out->m_1c = 4;
         return 4;
     case 5: {
-        __int64 x = (((signed char)buf[0]) << 8) | buf[1];
-        unsigned int y = (buf[2] << 24) | (buf[3] << 16) | (buf[4] << 8)
-                         | buf[5];
-        x = (x << 32) | y;
-        out->m_0 = x;
+        __int64 hi = ((signed char)buf[0] << 8) | buf[1];
+        unsigned int lo = (((unsigned int)buf[2] << 8) | buf[3]) << 8
+                          | buf[4];
+        lo = (lo << 8) | buf[5];
+        out->m_0 = (hi << 32) | lo;
         out->m_1c = 4;
         return 6;
     }
     case 6:
     case 7: {
-        __int64 x = (buf[0] << 24) | (buf[1] << 16) | (buf[2] << 8)
-                    | buf[3];
-        unsigned int y = (buf[4] << 24) | (buf[5] << 16) | (buf[6] << 8)
-                         | buf[7];
-        x = (x << 32) | y;
-        __int64 v = x;
+        __int64 hi = ((((signed char)buf[0] << 8) | buf[1]) << 8
+                      | buf[2]) << 8 | buf[3];
+        unsigned int lo = (((unsigned int)buf[4] << 8) | buf[5]) << 8
+                          | buf[6];
+        lo = (lo << 8) | buf[7];
+        __int64 v = (hi << 32) | lo;
         if (type == 6) {
             out->m_0 = v;
             out->m_1c = 4;
@@ -977,7 +985,7 @@ static int Func0040DA70_37C(unsigned int type,
         return 0;
     default:
         out->m_14 = (void *)buf;
-        out->m_18 = (type - 12) / 2;
+        out->m_18 = (type - 12) >> 1;
         out->m_20 = 0;
         out->m_1c = (unsigned short)((type & 1) ? 0x1002 : 0x1010);
         return out->m_18;
@@ -2540,10 +2548,9 @@ struct CUnk0044E700 {
 void CUnk0044E700::Method(unsigned int *freq)
 {
     CList37E list;
-    int i;
     Method0044E430();
     CNode37E *nodes[256];
-    for (i = 0; i < 0x100; i++) {
+    for (int i = 0; i < 0x100; i++) {
         CNode37E *node = (CNode37E *)operator new(0x14);
         node->m_8 = 0;
         node->m_c = 0;
@@ -2575,7 +2582,7 @@ void CUnk0044E700::Method(unsigned int *freq)
     }
     node->m_10 = 0;
     CBit37E bs;
-    for (i = 0; i < 0x100; i++) {
+    for (int i = 0; i < 0x100; i++) {
         unsigned char bits[256];
         unsigned short depth = 0;
         CNode37E *cur = nodes[i];
@@ -2725,20 +2732,18 @@ struct CUnk004519C0 {
 
 void CUnk004519C0::Method(char *name, int timeout)
 {
-    CUnk004519C0 *self = this;
     int tick = Helper0044E910_37E();
-    if (memcmp(name, g_sz004BAA98, 10) == 0)
+    if (strncmp(name, g_sz004BAA98, 10) == 0)
         return;
     if (!name || !*name)
         return;
     if (strlen(name) > 0xf)
         return;
-    unsigned int i = 0;
-    CMutex37E *mutex = &self->m_394;
+    CMutex37E *mutex = &m_394;
     mutex->Lock();
-    CElem37E **vec = self->m_3ac.m_0;
+    CElem37E **vec = m_3ac.m_0;
     CElem37E **cur = vec;
-    for (; i < self->m_3ac.m_4; i++, cur++) {
+    for (unsigned int i = 0; i < m_3ac.m_4; i++, cur++) {
         if (strcmp(name, (*cur)->m_0) == 0) {
             if (timeout)
                 vec[i]->m_4 = tick + timeout;
@@ -2755,7 +2760,7 @@ void CUnk004519C0::Method(char *name, int timeout)
     elem->m_4 = timeout ? tick + timeout : 0;
     strcpy(copy, name);
     mutex->Lock();
-    self->m_3ac.Push(elem);
+    m_3ac.Push(elem);
     mutex->Unlock();
 }
 
@@ -2788,18 +2793,16 @@ void CUnk004519C0::Method(char *name, int timeout)
 int Anchor37F4(void *p, int i)
 {
     int token = i + 1;
-    unsigned char buf[8];
-    CUnk0040DA70 out;
     char dst[16];
-    buf[0] = (unsigned char)i;
     dst[0] = (char)i;
     return Func00405120((int *)p, (char *)p + i, i + 2) +
            Func00404EF0((int *)p, (char *)p + i, (unsigned int)(i + 3),
                         i + 4) +
            (Func004053D037B((char *)p + i, dst, (unsigned int)(i + 5)) != 0) +
-           Func0040DA70_37C((unsigned int)(i + 6), buf, &out) +
+           Func0040DA70_37C((unsigned int)i, (const unsigned char *)p,
+                            (CUnk0040DA70 *)p) +
            Func00410A30_37C((const char *)p + i, &token) +
-           (Func00419820_37C((CUnk00419820 *)p, dst, i + 7) != 0) +
+           (Func00419820_37C((CUnk00419820 *)p, (char *)p, i) != 0) +
            Func0041C8B0_37D(i + 8, (CParse37D *)p, (CSelect37D *)p,
                             (CDest37D *)p, (CDest37D *)((char *)p + i),
                             i + 9, (char *)p + i, i + 10, i + 11) +

@@ -293,24 +293,22 @@ float CUnk0049DCC0::Method0049D8D0()
 
 int CUnk0049DCC0::Wrap(float t)
 {
-    int retval = 0;
+    // Orig: flag in DL, retval in ESI (push esi / xor esi),
+    // three float copies through EDX after the flag store.
+    // Flag declared before retval + plain field assignments
+    // (the vec struct copy addressed through EAX/ECX+0x3a
+    // and retval never got a callee-saved register).
     unsigned char flag = m_96;
+    int retval = 0;
     if (flag & 1) {
         t *= m_98;
         float d = Method0049D8D0();
         if (t >= d) {
             flag &= ~1;
             m_96 = flag;
-            // Orig copies the three floats in order through
-            // EDX after the flag store; a packed vec struct
-            // assignment keeps that order (three field
-            // assignments were reordered around the flag).
-            struct CVec0049DCC0 {
-                float m_0;
-                float m_4;
-                float m_8;
-            };
-            *(CVec0049DCC0 *)&m_3a = *(CVec0049DCC0 *)&m_86;
+            m_3a = m_86;
+            m_3e = m_8a;
+            m_42 = m_8e;
             return 1;
         }
         float r = 1.0f / (d / t);
@@ -333,18 +331,22 @@ extern __declspec(dllimport) void __stdcall Import004B2264(
 
 void Func0049E3A0(const char *s)
 {
-    // Orig keeps the string pointer in EBP and the cursor in
-    // EAX; using the parameter directly (no str local copy)
-    // is the shape that saves s in a callee-saved register.
+    // Orig pushes ebx/ebp/esi/edi before the first strlen,
+    // s in EBP, buf in EBX, cursor in EAX.  Declaring
+    // buf/p/str up front (str as a local copy) is meant to
+    // force that allocation; using s directly ran strlen
+    // before the pushes and reloaded s from its slot.
+    char *buf;
+    char *p;
+    const char *str = s;
     if (g_0051C1A0) {
-        char *buf = Helper0049F654(strlen(s) + g_0051C1A8 + 2);
-        char *p;
+        buf = Helper0049F654(strlen(str) + g_0051C1A8 + 2);
         memcpy(buf, g_0051C1A4, g_0051C1A8);
         p = buf + g_0051C1A8;
-        *(unsigned short *)p = (unsigned short)strlen(s);
+        *(unsigned short *)p = (unsigned short)strlen(str);
         p += 2;
-        memcpy(p, s, strlen(s));
-        Import004B2264(g_004EBDF4, buf, (p - buf) + strlen(s), 0,
+        memcpy(p, str, strlen(str));
+        Import004B2264(g_004EBDF4, buf, (p - buf) + strlen(str), 0,
                        g_0051C190, 0x10);
         Helper0049F666(buf);
     }
@@ -568,14 +570,19 @@ extern "C" void *_heap_alloc(unsigned int n)
 #pragma optimize("s", on)
 extern "C" void free(void *p)
 {
-    if (p) {
+    // Orig loads p into ESI and tests/pushes ESI on the
+    // sbh path, reloading [ebp+8] only for the fallback
+    // HeapFree push.  A q local copy is that shape (obj
+    // compared/pushed [ebp+8] throughout).
+    void *q = p;
+    if (q) {
         if (g_0051C934 == 3) {
             void *block;
             Helper004A3A6F(4);
             __try {
-                block = Helper004A487B(p);
+                block = Helper004A487B(q);
                 if (block) {
-                    Helper004A48A6(block, p);
+                    Helper004A48A6(block, q);
                 }
             } __finally {
                 Helper004A39BA(4);
@@ -583,8 +590,10 @@ extern "C" void free(void *p)
             if (block) {
                 return;
             }
+            Import004B21AC(g_0051C930, 0, p);
+            return;
         }
-        Import004B21AC(g_0051C930, 0, p);
+        Import004B21AC(g_0051C930, 0, q);
     }
 }
 #pragma optimize("s", on)
@@ -736,11 +745,15 @@ extern "C" unsigned int fread(void *buf, unsigned int size,
 #pragma optimize("t", on)
 
 // 0x0049f8c0 (strchr, dword-at-a-time)
+// Note: inventory range starts 0x10 bytes before the real
+// entry (alignment nops + a return tail), so this can at
+// best close the gap until the unit range is corrected.
+// Orig: pattern byte in EBX, s in EDX, constants in
+// EDI/ESI; declaring ebx first is meant to steer that.
 extern "C" char *strchr(const char *s, int c)
 {
-    unsigned int eax = (unsigned char)c;
-    unsigned int ebx = eax;
-    eax <<= 8;
+    unsigned int ebx = (unsigned char)c;
+    unsigned int eax = ebx << 8;
     const char *edx = s;
     if ((unsigned int)edx & 3) {
         char cl;
@@ -790,30 +803,33 @@ extern "C" char *strchr(const char *s, int c)
         }
         return 0;
     }
+    // Orig byte-tests via AL/AH (cmp al,bl / cmp ah,bl,
+    // shr eax,16, cmp al,bl / cmp ah,bl); byte-pointer
+    // access to eax is that shape, (eax>>8) shifted ECX.
     eax = *(unsigned int *)(edx - 4);
-    if ((char)eax == (char)ebx) {
+    if (((unsigned char *)&eax)[0] == (unsigned char)ebx) {
         return (char *)edx - 4;
     }
-    if (!(char)eax) {
+    if (!((unsigned char *)&eax)[0]) {
         return 0;
     }
-    if ((char)(eax >> 8) == (char)ebx) {
+    if (((unsigned char *)&eax)[1] == (unsigned char)ebx) {
         return (char *)edx - 3;
     }
-    if (!(char)(eax >> 8)) {
+    if (!((unsigned char *)&eax)[1]) {
         return 0;
     }
     eax >>= 16;
-    if ((char)eax == (char)ebx) {
+    if (((unsigned char *)&eax)[0] == (unsigned char)ebx) {
         return (char *)edx - 2;
     }
-    if (!(char)eax) {
+    if (!((unsigned char *)&eax)[0]) {
         return 0;
     }
-    if ((char)(eax >> 8) == (char)ebx) {
+    if (((unsigned char *)&eax)[1] == (unsigned char)ebx) {
         return (char *)edx - 1;
     }
-    if (!(char)(eax >> 8)) {
+    if (!((unsigned char *)&eax)[1]) {
         return 0;
     }
     goto next_dword;

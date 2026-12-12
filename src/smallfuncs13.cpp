@@ -356,13 +356,14 @@ struct CUnk004845A0 {
 
 void CUnk004845A0::Wrap(float f)
 {
+    int v;
     if (f < g_004BEF1C) {
         f = g_004BEF1C;
-    } else if (f > g_004BE484) {
+    }
+    if (f > g_004BE484) {
         f = g_004BE484;
     }
-    f += g_004BE484;
-    int v = (int)(f * g_004BEF18);
+    v = (int)((f + g_004BE484) * g_004BEF18);
     Wrap2(&v, 16, 1);
 }
 
@@ -394,21 +395,15 @@ struct CUnk0049F070 {
 float CUnk004891B0::Wrap(int id)
 {
     int idx = Find(id);
-    float result = g_004B2700;
-    if (idx >= 0 && m_arr[idx].m_2d == 3) {
-        result = m_arr[idx].m_35;
-    }
-    return result;
+    return idx >= 0 && m_arr[idx].m_2d == 3 ? m_arr[idx].m_35
+                                            : g_004B2700;
 }
 
 float CUnk0049F070::Wrap(int id)
 {
     int idx = Find(id);
-    float result = g_004B2700;
-    if (idx >= 0 && m_arr[idx].m_2d == 3) {
-        result = m_arr[idx].m_35;
-    }
-    return result;
+    return idx >= 0 && m_arr[idx].m_2d == 3 ? m_arr[idx].m_35
+                                            : g_004B2700;
 }
 
 // 0x0048ed50 / 0x0048edc0 (vector bounds checks, cdecl)
@@ -742,24 +737,25 @@ int CUnk00489050::Wrap(int id, char *str, int flag)
     int idx = Find1(id);
     if (idx < 0) {
         idx = Find2(id);
-    }
-    if (idx >= 0) {
-        if (flag || !m_arr[idx].m_29) {
-            CElem00489050 *e = m_arr + idx;
-            if (flag) {
-                e->m_29 = 1;
-            }
-            e->m_2d = 2;
-            if (e->m_39) {
-                Helper0049F666(e->m_39);
-            }
-            int len = strlen(str) + 1;
-            e->m_39 = Helper004A1F7C(1, len);
-            strcpy(e->m_39, str);
-            return 1;
+        if (idx < 0) {
+            return 0;
         }
     }
-    return 0;
+    CElem00489050 *e = m_arr + idx;
+    if (flag) {
+        e->m_29 = 1;
+    } else if (e->m_29) {
+        return 0;
+    }
+    char *old = e->m_39;
+    e->m_2d = 2;
+    if (old) {
+        Helper0049F666(old);
+    }
+    int len = strlen(str) + 1;
+    e->m_39 = Helper004A1F7C(1, len);
+    strcpy(e->m_39, str);
+    return 1;
 }
 
 int CUnk0049EF10::Wrap(int id, char *str, int flag)
@@ -767,24 +763,25 @@ int CUnk0049EF10::Wrap(int id, char *str, int flag)
     int idx = Find1(id);
     if (idx < 0) {
         idx = Find2(id);
-    }
-    if (idx >= 0) {
-        if (flag || !m_arr[idx].m_29) {
-            CElem00489050 *e = m_arr + idx;
-            if (flag) {
-                e->m_29 = 1;
-            }
-            e->m_2d = 2;
-            if (e->m_39) {
-                Helper0049F666(e->m_39);
-            }
-            int len = strlen(str) + 1;
-            e->m_39 = Helper004A1F7C(1, len);
-            strcpy(e->m_39, str);
-            return 1;
+        if (idx < 0) {
+            return 0;
         }
     }
-    return 0;
+    CElem00489050 *e = m_arr + idx;
+    if (flag) {
+        e->m_29 = 1;
+    } else if (e->m_29) {
+        return 0;
+    }
+    char *old = e->m_39;
+    e->m_2d = 2;
+    if (old) {
+        Helper0049F666(old);
+    }
+    int len = strlen(str) + 1;
+    e->m_39 = Helper004A1F7C(1, len);
+    strcpy(e->m_39, str);
+    return 1;
 }
 
 // 0x00481be0 (native-style float getter through global table)
@@ -861,17 +858,17 @@ int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
 {
     unsigned int na = 4;
     unsigned int nc = 4;
-    int ia = 0;
-    int ic = 0;
     while (na > 0 && a[na - 1] == 0) {
         na--;
     }
     while (nc > 0 && b[nc - 1] == 0) {
         nc--;
     }
+    unsigned int ia = 0;
     while (ia < na && a[ia] == 0) {
         ia++;
     }
+    unsigned int ic = 0;
     while (ic < nc && b[ic] == 0) {
         ic++;
     }
@@ -883,17 +880,17 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
 {
     unsigned int na = 3;
     unsigned int nc = 3;
-    int ia = 0;
-    int ic = 0;
     while (na > 0 && a[na - 1] == 0) {
         na--;
     }
     while (nc > 0 && b[nc - 1] == 0) {
         nc--;
     }
+    unsigned int ia = 0;
     while (ia < na && a[ia] == 0) {
         ia++;
     }
+    unsigned int ic = 0;
     while (ic < nc && b[ic] == 0) {
         ic++;
     }
@@ -1121,38 +1118,38 @@ int Func004A220D(const char *s, const char *fmt, ...)
 }
 
 // 0x0049fb20 (strpbrk) / 0x004acce0 (strcspn): bitset scan
+extern "C" unsigned char _bittest(const long *base, long offset);
+extern "C" unsigned char _bittestandset(long *base, long offset);
+#pragma intrinsic(_bittest)
+#pragma intrinsic(_bittestandset)
+
 char *Func0049FB20(const char *s, const char *set)
 {
-    unsigned char map[32] = {0};
+    long map[8] = {0};
     while (*set) {
-        map[*(const unsigned char *)set >> 3] |=
-            1 << (*(const unsigned char *)set & 7);
-        set++;
+        _bittestandset(map, *(const unsigned char *)set++);
     }
     while (*s) {
-        if (map[*(const unsigned char *)s >> 3] &
-            (1 << (*(const unsigned char *)s & 7))) {
-            return (char *)s;
+        if (_bittest(map, *(const unsigned char *)s++)) {
+            return (char *)s - 1;
         }
-        s++;
     }
     return 0;
 }
 
 unsigned int Func004ACCE0(const char *s, const char *set)
 {
-    unsigned char map[32] = {0};
+    long map[8] = {0};
     while (*set) {
-        map[*(const unsigned char *)set >> 3] |=
-            1 << (*(const unsigned char *)set & 7);
-        set++;
+        _bittestandset(map, *(const unsigned char *)set++);
     }
-    int count = 0;
-    while (*s && !(map[*(const unsigned char *)s >> 3] &
-                   (1 << (*(const unsigned char *)s & 7)))) {
+    int count = -1;
+    do {
         count++;
-        s++;
-    }
+        if (!*s) {
+            break;
+        }
+    } while (!_bittest(map, *(const unsigned char *)s++));
     return count;
 }
 
@@ -1305,9 +1302,10 @@ int Func004AF8A2(unsigned int a, unsigned int b, unsigned int *out)
 // 0x004ad56b (copy 12-byte mantissa)
 void Func004AD56B(int *dst, int *src)
 {
-    for (int i = 0; i < 3; i++) {
-        dst[i] = src[i];
-    }
+    int n = 3;
+    do {
+        *dst++ = *src++;
+    } while (--n);
 }
 
 // 0x004a33de (amsg_exit)

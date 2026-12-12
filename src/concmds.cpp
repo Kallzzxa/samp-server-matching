@@ -49,7 +49,8 @@ void con_kick()
         pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, (int)wPlayerId);
 
         struct in_addr in = *(struct in_addr *)&player_id;
-        logprintf("%s <#%d - %s> has been kicked.", pPlayerPool->m_szPlayerName[wPlayerId], (int)wPlayerId, inet_ntoa(in));
+        char *szPlayerName = pPlayerPool->m_szPlayerName[wPlayerId];
+        logprintf("%s <#%d - %s> has been kicked.", szPlayerName, (int)wPlayerId, inet_ntoa(in));
         pNetGame->KickPlayer(wPlayerId);
         }
     }
@@ -162,24 +163,32 @@ void con_reloadlog()
 }
 
 // 0x0048ff70
+#pragma pack(push, 1)
+struct CPlayerId6 {
+    unsigned long binaryAddress;
+    unsigned short port;
+};
+#pragma pack(pop)
+
 void con_players()
 {
     RakServerInterface *pRak = pNetGame->m_pRak;
-    if (pRak->GetConnectedPlayers() == 0) {
-        return;
-    }
+    if (pRak->GetConnectedPlayers()) {
+        CPlayerPool *pPlayerPool = pNetGame->m_pPlayerPool;
+        logprintf("ID\tName\tPing\tIP");
 
-    CPlayerPool *pPlayerPool = pNetGame->m_pPlayerPool;
-    logprintf("ID\tName\tPing\tIP");
-
-    for (int i = 0; i < 1000; i++) {
-        if (pPlayerPool->m_bPlayerSlotState[(unsigned short)i] == 1) {
-            PlayerID player_id;
-            pRak->GetPlayerIDFromIndex(&player_id, i);
-            logprintf("%d\t%s\t%d\t%s", i,
-                      pPlayerPool->m_szPlayerName[(unsigned short)i],
-                      pRak->GetLastPing(player_id),
-                      inet_ntoa(*(struct in_addr *)&player_id));
+        for (int i = 0; (unsigned short)i < 1000; i++) {
+            if (pPlayerPool->m_bPlayerSlotState[(unsigned short)i] == 1) {
+                PlayerID player_id;
+                pRak->GetPlayerIDFromIndex(&player_id, i);
+                logprintf("%d\t%s\t%d\t%s", i,
+                          pPlayerPool->m_szPlayerName[(unsigned short)i],
+                          ((int (__thiscall *)(RakServerInterface *,
+                                              CPlayerId6))
+                               (*(void ***)pRak)[0x4c / 4])(
+                              pRak, *(CPlayerId6 *)&player_id),
+                          inet_ntoa(*(struct in_addr *)&player_id));
+            }
         }
     }
 }

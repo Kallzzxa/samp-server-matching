@@ -205,7 +205,7 @@ struct CEntry2_004B094A {
 extern CEntry004B094A g_004C5398[];
 extern CEntry2_004B094A g_004C5410[];
 
-#pragma optimize("t", on)
+#pragma optimize("s", on)
 char *Func004B094A(CUnk004B094A *k)
 {
     unsigned int state = k->m_c;

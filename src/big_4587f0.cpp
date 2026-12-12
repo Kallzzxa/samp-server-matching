@@ -76,6 +76,7 @@ struct CSha1 {
     unsigned int m_1c;
     unsigned char m_20[0x40];
     unsigned char m_60[20];
+    unsigned int m_74[16];                     // transform block
 };
 
 // ---- RSA key object (RakPeer + 0xc3c) ----
@@ -318,8 +319,8 @@ static void QueuePacket(CPacketQueue *queue, CPacket *packet)
 // ---- 0x004587f0 RakPeer::RunUpdateCycle ----
 bool CRakPeer::RunUpdateCycle()
 {
-    __int64 time = 0;
-    unsigned int currentTimeMS = 0;
+    __int64 time;
+    unsigned int currentTimeMS;
     int result;
 
     // Drain the socket; each successful receive is dispatched into
@@ -341,6 +342,9 @@ bool CRakPeer::RunUpdateCycle()
         if (result <= 0)
             break;
     }
+
+    time = 0;
+    currentTimeMS = 0;
 
     // Flush buffered packets.
     CBufferedPacket *buffered = m_7f4.First();
@@ -452,7 +456,8 @@ bool CRakPeer::RunUpdateCycle()
             goto disconnect;
         if (state == 3 && remote->m_10.Method0045D4E0())
             goto disconnect;
-        if (state >= 4 && state <= 7 &&
+        if ((state == 4 || state == 5 || state == 6 ||
+             state == 7) &&
             currentTimeMS > (unsigned int)remote->m_898 &&
             currentTimeMS - remote->m_898 > 10000)
             goto disconnect;
@@ -504,11 +509,12 @@ bool CRakPeer::RunUpdateCycle()
                 Method00455B00(id, 1, 0);
                 continue;
             }
-            if (currentTimeMS > (unsigned int)remote->m_77c &&
-                (m_6 || remote->m_778 == 0xffff)) {
-                remote->m_77c = currentTimeMS + 5000;
-                Method004563B0(id, 1);
-            }
+        }
+        if (state == 8 &&
+            currentTimeMS > (unsigned int)remote->m_77c &&
+            (m_6 || remote->m_778 == 0xffff)) {
+            remote->m_77c = currentTimeMS + 5000;
+            Method004563B0(id, 1);
         }
 
         // Dispatch every packet the reliability layer has ready.
@@ -559,24 +565,23 @@ bool CRakPeer::RunUpdateCycle()
                             remote->m_10.Method0045B060());
                     }
                 }
-                Helper004A1368(data);
+            free_data:
+                if (data)
+                    Helper004A1368(data);
                 continue;
             }
 
             if (packetId == 0x0b) {
                 if (state != 8)
                     Method00457E80(remote, id, data, bytes);
-                Helper004A1368(data);
-                continue;
+                goto free_data;
             }
 
             if (packetId == 0x1e && bytes == 7) {
                 // Connection request accepted.
-                if (state != 5 && state != 7 &&
-                    !m_234.Equal(&id)) {
-                    Helper004A1368(data);
-                    continue;
-                }
+                if (!(state == 5 || state == 7 ||
+                      m_234.Equal(&id)))
+                    goto free_data;
                 remote->m_cb0 = 8;
                 Method004563B0(id, 1);
                 Method00456240(id, 1);
@@ -603,12 +608,10 @@ bool CRakPeer::RunUpdateCycle()
                 // Connected pong: update ping statistics.
                 unsigned int sendTime;
                 unsigned int recvTime;
-                {
-                    CBitStream bs(data, 9, 0);
-                    bs.IgnoreBits(8);
-                    bs.Read((unsigned char *)&sendTime, 32, 1);
-                    bs.Read((unsigned char *)&recvTime, 32, 1);
-                }
+                CBitStream bs(data, 9, 0);
+                bs.IgnoreBits(8);
+                bs.Read((unsigned char *)&sendTime, 32, 1);
+                bs.Read((unsigned char *)&recvTime, 32, 1);
                 time = Helper0044E970();
                 currentTimeMS = (unsigned int)(time / 1000);
                 unsigned int elapsed = currentTimeMS > sendTime
@@ -631,17 +634,16 @@ bool CRakPeer::RunUpdateCycle()
                         index = 0;
                     remote->m_774 = index;
                 }
-                Helper004A1368(data);
+                if (data)
+                    Helper004A1368(data);
                 continue;
             }
 
             if (packetId == 6 && bytes == 5) {
                 unsigned int value;
-                {
-                    CBitStream bs(data, 5, 0);
-                    bs.IgnoreBits(8);
-                    bs.Read((unsigned char *)&value, 32, 1);
-                }
+                CBitStream bs(data, 5, 0);
+                bs.IgnoreBits(8);
+                bs.Read((unsigned char *)&value, 32, 1);
                 {
                     CBitStream out;
                     char c = 9;
@@ -653,26 +655,24 @@ bool CRakPeer::RunUpdateCycle()
                     out.Write((char *)&tick, 32, 1);
                     Method00453AC0(out.m_c, out.m_0, 0, 6, 0, id, 0,
                                    0, (__int64)tick);
+                    if (data)
+                        Helper004A1368(data);
                 }
-                Helper004A1368(data);
                 continue;
             }
 
             if (packetId == 0x20) {
                 remote->m_cb0 = 3;
-                Helper004A1368(data);
-                continue;
+                goto free_data;
             }
 
             if (packetId == 0x11) {
-                Helper004A1368(data);
-                continue;
+                goto free_data;
             }
 
             if (packetId == 0x0a) {
                 Method00456240(id, 1);
-                Helper004A1368(data);
-                continue;
+                goto free_data;
             }
 
             if (packetId == 0x29) {
@@ -689,8 +689,7 @@ bool CRakPeer::RunUpdateCycle()
 
             if (packetId == 0x0f && bytes == 0x39) {
                 Method004583F0(remote, data);
-                Helper004A1368(data);
-                continue;
+                goto free_data;
             }
 
             if (packetId == 0x10 && bytes == 0x35) {
@@ -702,18 +701,16 @@ bool CRakPeer::RunUpdateCycle()
                 sha.Update((unsigned char *)&id.m_4, 2);
                 sha.Update((unsigned char *)m_d9c, 0x14);
                 sha.Final();
-                bool matched = memcmp(data + 1, sha.GetDigest(),
-                                      20) == 0;
-                if (!matched) {
+                if (memcmp(data + 1, sha.GetDigest(), 20) != 0) {
                     sha.Init();
                     sha.Update((unsigned char *)&id.m_0, 4);
                     sha.Update((unsigned char *)&id.m_4, 2);
                     sha.Update((unsigned char *)m_db0, 0x14);
                     sha.Final();
-                    matched = memcmp(data + 1, sha.GetDigest(),
-                                     20) == 0;
+                    if (memcmp(data + 1, sha.GetDigest(), 20) != 0)
+                        goto sha_done;
                 }
-                if (matched) {
+                {
                     char cipher[32];
                     char keystream[32];
                     char decrypted[16];
@@ -724,13 +721,13 @@ bool CRakPeer::RunUpdateCycle()
                         decrypted[j] = keystream[j] ^ data[j + 1];
                     Method004558C0(remote, (CBig4 *)decrypted, 1);
                 }
+            sha_done:
                 Helper004A1368(data);
                 continue;
             }
 
             if (packetId == 0x17 && bytes == 1) {
-                Helper004A1368(data);
-                continue;
+                goto free_data;
             }
 
             if (packetId == 0x22 && bytes == 13) {
@@ -739,8 +736,7 @@ bool CRakPeer::RunUpdateCycle()
                 bool allow = state == 5 || state == 4 || m_dc4;
                 if (!allow) {
                     Method00455B00(id, 1, 0);
-                    Helper004A1368(data);
-                    continue;
+                    goto free_data;
                 }
                 unsigned int ip;
                 unsigned short port;
@@ -784,8 +780,7 @@ bool CRakPeer::RunUpdateCycle()
             }
 
             if (packetId < 0x14) {
-                Helper004A1368(data);
-                continue;
+                goto free_data;
             }
 
             // User packet: queue for Receive().

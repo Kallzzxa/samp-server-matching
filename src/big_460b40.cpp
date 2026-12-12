@@ -23,6 +23,8 @@
 // This is the Steve Reid public-domain SHA1 transform as adapted
 // by RakNet (block kept as a member instead of a stack union),
 // written with the upstream ROL/BLK0/BLK/R0..R4 macros.
+// Param top-level const gives the exact symbol
+// ?Transform@SHA1@RakNet@@AAEXQAKQBE@Z (private, QAK/QBE).
 // Candidate only: byte identity is for CI to judge.
 #include <string.h>
 #pragma intrinsic(memcpy)
@@ -50,7 +52,8 @@ namespace RakNet {
 
 class SHA1 {
 private:
-    void Transform(unsigned long state[5], const unsigned char buffer[64]);
+    void Transform(unsigned long * const state,
+                   const unsigned char * const buffer);
 
     char _pad0[4];                  /* +0x00 vtable */
     unsigned long m_state[5];       /* +0x04 */
@@ -60,7 +63,8 @@ private:
     unsigned long block[16];        /* +0x74 */
 };
 
-void SHA1::Transform(unsigned long state[5], const unsigned char buffer[64])
+void SHA1::Transform(unsigned long * const state,
+                     const unsigned char * const buffer)
 {
     unsigned long a, b, c, d, e;
 

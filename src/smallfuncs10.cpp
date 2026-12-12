@@ -82,8 +82,9 @@ int CUnk0045B7D0::Find(void *key, unsigned char *found)
         }
         r = Helper0045B000(key, &arr[mid]);
     }
+    int result = mid;
     *found = 1;
-    return mid;
+    return result;
 }
 
 // 0x0045c620
@@ -119,8 +120,9 @@ int CUnk0045C620::Find(void *key, unsigned char *found)
         }
         r = Helper0045BDC0(key, &arr[mid]);
     }
+    int result = mid;
     *found = 1;
-    return mid;
+    return result;
 }
 
 // 0x0045c790
@@ -156,8 +158,9 @@ int CUnk0045C790::Find(void *key, unsigned char *found)
         }
         r = Helper0045B860(key, &arr[mid]);
     }
+    int result = mid;
     *found = 1;
-    return mid;
+    return result;
 }
 
 // 0x00462e50
@@ -193,8 +196,9 @@ int CUnk00462E50::Find(void *key, unsigned char *found)
         }
         r = Helper00462DE0(key, &arr[mid]);
     }
+    int result = mid;
     *found = 1;
-    return mid;
+    return result;
 }
 
 // 0x0045c580
@@ -555,16 +559,9 @@ void CUnk00465EA0::Wrap(int id)
                 continue;
             }
             CElem00465EA0 *e = m_pp2[i];
-            if (!e) {
-                continue;
+            if (e && e->GetFlag((unsigned short)id)) {
+                e->Helper(id);
             }
-            if ((unsigned short)id >= 1000) {
-                continue;
-            }
-            if (!e->m_flag[(unsigned short)id]) {
-                continue;
-            }
-            e->Helper(id);
         } while (++i <= highest);
     }
 }
@@ -584,8 +581,7 @@ int CUnk0049CD20::Wrap(int arg)
     memcpy(m_arr, buf, 400);
     for (unsigned int i = 100; i < 200; i++) {
         if (buf[i]) {
-            result = 1;
-            return result;
+            return 1;
         }
     }
     return result;
@@ -710,9 +706,8 @@ int CUnk00483690::Wrap(void *src)
     if (!pool) {
         return 0;
     }
-    unsigned short id = *(unsigned short *)src;
-    if (((CPool00483690 *)pool)->Get1(id) &&
-        ((CPool00483690 *)pool)->Get2(id)) {
+    if (((CPool00483690 *)pool)->Get1(*(unsigned short *)src) &&
+        ((CPool00483690 *)pool)->Get2(*(unsigned short *)src)) {
         memcpy(m_buf, src, 0x43);
         m_2f91 = 1;
         return 1;
@@ -754,7 +749,8 @@ void __stdcall Func00463F80(int id)
             if ((unsigned short)i < 1000 && pool->m_pp[(unsigned short)i]) {
                 CElem00463F80 *e =
                     (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
-                if (e && e->GetFlag((unsigned short)id)) {
+                if (e && (unsigned short)id < 1024 &&
+                    e->m_flag[(unsigned short)id]) {
                     e->Helper(id);
                 }
             }
@@ -1182,10 +1178,7 @@ int CUnk00464180::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
     if (Get(a1) && pool && a2 < 2000) {
         void *pe = *(void **)((char *)pool + a2 * 4 + 0x2014);
         if (pe) {
-        m_elem[a1].m_word = a2;
-        m_elem[a1].m_8 = a3;
-        m_elem[a1].m_c = a4;
-        m_elem[a1].m_10 = a5;
+        m_elem[a1].Set(a2, a3, a4, a5);
         Helper00463FF0(a1);
         return 1;
         }
@@ -1234,10 +1227,7 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
     if (Get(a1) && pool && a2 < 1000) {
         void *pe = *(void **)((char *)pool + a2 * 4 + 0x24de4);
         if (pe) {
-        m_elem[a1].m_word = a2;
-        m_elem[a1].m_8 = a3;
-        m_elem[a1].m_c = a4;
-        m_elem[a1].m_10 = a5;
+        m_elem[a1].Set(a2, a3, a4, a5);
         Helper00463FF0(a1);
         return 1;
         }
@@ -1445,15 +1435,18 @@ struct CVec004707E0 {
 };
 
 struct CPool004707E0 {
-    int Helper(int a1, int a2, CVec004707E0 v, int a6);
+    int Helper(int a1, int a2, int x, int y, int z, int a6);
 };
 
 int Func004707E0(void *amx, int *params)
 {
-    CVec004707E0 v(params[3], params[4], params[5]);
+    int x = params[3];
+    int y = params[4];
+    int z = params[5];
     CPool004707E0 *pool = (CPool004707E0 *)g_pNetGame->m_10;
     if (pool) {
-        return pool->Helper(params[1], params[2], v, params[6]) != -1;
+        return pool->Helper(params[1], params[2], x, y, z,
+                            params[6]) != -1;
     }
     return 0;
 }
@@ -1524,16 +1517,16 @@ int CUnk0049F0A0::Wrap(char *name)
 
 // 0x0046fd00
 extern char g_buf0046FD00[];
-extern int Helper0046FCA0(int *params, int value);
-extern int Helper0046D680(char *buf, int size, int a, int *p1, int *p2,
-                           int *idx);
+extern int Helper0046FCA0(void *amx, int value);
+extern int Helper0046D680(char *buf, int size, int a, void *amx,
+                           int *params, int *idx);
 
 char *Func0046FD00(void *amx, int *params, int idx, int *out)
 {
     memset(g_buf0046FD00, 0, 0x1000);
-    int r = Helper0046FCA0(params, params[idx]);
+    int r = Helper0046FCA0(amx, params[idx]);
     idx++;
-    *out = Helper0046D680(g_buf0046FD00, 0xfff, r, params, params, &idx);
+    *out = Helper0046D680(g_buf0046FD00, 0xfff, r, amx, params, &idx);
     return g_buf0046FD00;
 }
 
@@ -1682,15 +1675,13 @@ int Func00473D50(void *amx, int *params)
 // 0x00471c40
 extern char g_buf00471C40[];
 
-struct CNet00471C40 {
-    void __cdecl Wrap(int v, const char *fmt, ...);
-};
+extern void Helper00495CC0(void *net, int v, const char *str);
 
 int Func00471C40(void *amx, int *params)
 {
     int *p = params;
-    int len;
     char *str;
+    int len;
     Helper00403100(amx, p[2], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
@@ -1698,7 +1689,7 @@ int Func00471C40(void *amx, int *params)
     } else {
         str = g_buf00471C40;
     }
-    ((CNet00471C40 *)g_pNetGame)->Wrap(p[1], str);
+    Helper00495CC0(g_pNetGame, p[1], str);
     return 1;
 }
 
@@ -1711,8 +1702,8 @@ extern int Helper0046FCB0(void *amx, int a, void *r, int b);
 int Func004774C0(void *amx, int *params)
 {
     int *p = params;
-    int len;
     char *str;
+    int len;
     Helper00403100(amx, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {

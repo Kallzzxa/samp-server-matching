@@ -130,8 +130,12 @@ extern __declspec(noreturn) void Helper004A9F0C();
 
 void __fastcall Func004A9F3D(unsigned int cookie)
 {
-    if (cookie == g_004EC7B4)
-        return;
+    // Orig: jne +1 / ret / jmp fail.  The goto form lays
+    // the ret between the jne and the fail jump.
+    if (cookie != g_004EC7B4)
+        goto fail;
+    return;
+fail:
     Helper004A9F0C();
 }
 
@@ -307,7 +311,9 @@ extern "C" int _errcode(unsigned char arg)
         return r;
     }
     {
-        unsigned short w = arg;
+        // Orig movzx eax,al before and/shl; an unsigned
+        // char local (not short) forces that widening.
+        unsigned char w = arg;
         return (w & 2) << 1;
     }
 }
@@ -318,19 +324,24 @@ extern "C" int _errcode(unsigned char arg)
 #pragma optimize("t", on)
 extern "C" void __shr_12(unsigned int *p)
 {
+    // Orig shr mid in ECX / shl hi in ESI; swapped operand
+    // order (shifted-in bit first) is that scheduling.
     unsigned int hi = p[2];
     unsigned int mid = p[1];
-    p[1] = (mid >> 1) | (hi << 31);
-    p[0] = (p[0] >> 1) | (mid << 31);
+    p[1] = (hi << 31) | (mid >> 1);
+    p[0] = (mid << 31) | (p[0] >> 1);
     p[2] = hi >> 1;
 }
 
 extern "C" void __shl_12(unsigned int *p)
 {
+    // Orig: lo in ESI (add esi,esi), mid in EDI loaded
+    // before the p[0] store, lea esi,[edi+edi] for mid<<1.
+    // Declaring mid before any store + shift forms.
     unsigned int lo = p[0];
-    p[0] = lo + lo;
     unsigned int mid = p[1];
-    p[1] = (mid + mid) | (lo >> 31);
+    p[0] = lo << 1;
+    p[1] = (mid << 1) | (lo >> 31);
     p[2] = (p[2] << 1) | (mid >> 31);
 }
 #pragma optimize("s", on)
@@ -403,7 +414,9 @@ extern __declspec(dllimport) void *__stdcall Import004B20AC(void *mod,
 extern __declspec(dllimport) __declspec(noreturn) void __stdcall
 Import004B21C4(int code);
 
-extern "C" void __crtExitProcess(int code)
+// noreturn on the definition: orig ends at the ExitProcess
+// call with no ret/int3 tail (__assume(0) emitted int3).
+extern "C" __declspec(noreturn) void __crtExitProcess(int code)
 {
     void *mod = Import004B21C8(g_sz004C060C);
     if (mod) {
@@ -413,7 +426,6 @@ extern "C" void __crtExitProcess(int code)
         }
     }
     Import004B21C4(code);
-    __assume(0);
 }
 
 // ---- SEH __try/__finally lock wrappers ----
@@ -539,7 +551,9 @@ extern void Helper004A5935(void *p);
 extern __declspec(dllimport) __declspec(noreturn) void __stdcall
 Import004B21B8(unsigned int code);
 
-extern "C" void _endthreadex(unsigned int code)
+// noreturn: orig ends at the ExitThread call, no pop esi
+// epilog after it.
+extern "C" __declspec(noreturn) void _endthreadex(unsigned int code)
 {
     if (g_004EC0B0) {
         g_004EC0B0();
@@ -550,7 +564,6 @@ extern "C" void _endthreadex(unsigned int code)
     }
     Helper004A5935(ptd);
     Import004B21B8(code);
-    __assume(0);
 }
 
 #pragma optimize("t", on)

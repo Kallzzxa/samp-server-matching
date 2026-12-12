@@ -142,10 +142,12 @@ struct CUnk0040E7C0 {
     short m_1c;
     char _pad3[5];
     unsigned char m_23;
+    int Method(char c);
 };
 
-int __fastcall Func0040E7C0(CUnk0040E7C0 *p, char c)
+int CUnk0040E7C0::Method(char c)
 {
+    CUnk0040E7C0 *p = this;
     if (c == 0x62) {
         return 1;
     }
@@ -308,7 +310,7 @@ struct CNode004177F0 {
     CNode004177F0 *m_8;
 };
 
-static void Func004177F0(void *a, void *b, unsigned char op)
+static __declspec(noinline) void Func004177F0(void *a, void *b, int op)
 {
     CNode004177F0 *pa = ((CNode004177F0 *)a)->m_8;
     CNode004177F0 *pb = (CNode004177F0 *)b;
@@ -517,15 +519,15 @@ unsigned char CUnk0044DB30::ReadCompressed(unsigned char *output,
         if (m_8 + 1 > m_0) {
             return 0;
         }
-        int bit = (m_c[m_8 >> 3] & (0x80 >> (m_8 % 8))) != 0;
-        m_8++;
-        if (!bit) {
+        if (!(m_c[m_8 >> 3] & (0x80 >> (m_8 % 8)))) {
+            m_8++;
             return ReadBits0044DA70(out, byteCount * 8 + 8, 1) != 0;
         }
+        m_8++;
         out[byteCount] = hiByte;
         byteCount--;
     }
-    if (m_0 < m_8 + 1) {
+    if (m_8 + 1 > m_0) {
         return 0;
     }
     if (!ReadBit0044D840(&hiByte)) {
@@ -724,8 +726,9 @@ __declspec(dllimport) int __stdcall Import004B20B4(void *counter);
 extern unsigned char g_004ED580;
 extern __int64 g_004ED578;
 
-__int64 Func0044E970()
+__int64 Func0044E970(__int64 unused)
 {
+    (void)unused;
     if (!g_004ED580) {
         Import004B2100(&g_004ED578);
         g_004ED580 = 1;
@@ -838,10 +841,11 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
         unsigned short &cnt = *count;
         if (out) {
             int found = 0;
-            for (int i = 0; i < m_8; i++) {
-                if (m_33c[i].m_0 && m_33c[i].m_cb0 == 8) {
+            CEntry0044FF40 *e = m_33c;
+            for (int i = m_8; i > 0; i--, e++) {
+                if (e->m_0 && e->m_cb0 == 8) {
                     if (found < cnt) {
-                        *out = *(CId30 *)((char *)&m_33c[i] + 1);
+                        *out = *(CId30 *)((char *)e + 1);
                     }
                     out++;
                     found++;
@@ -1123,25 +1127,25 @@ void Func004511E0(unsigned int *a, unsigned int bits)
         unsigned int prev = a[0];
         a[0] = prev << rem;
         unsigned int cur = a[1];
-        a[1] = (cur << rem) | (prev >> (32 - rem));
+        a[1] = (prev >> (32 - rem)) | (cur << rem);
         prev = cur;
         cur = a[2];
-        a[2] = (cur << rem) | (prev >> (32 - rem));
+        a[2] = (prev >> (32 - rem)) | (cur << rem);
         prev = cur;
         cur = a[3];
-        a[3] = (cur << rem) | (prev >> (32 - rem));
+        a[3] = (prev >> (32 - rem)) | (cur << rem);
         prev = cur;
         cur = a[4];
-        a[4] = (cur << rem) | (prev >> (32 - rem));
+        a[4] = (prev >> (32 - rem)) | (cur << rem);
         prev = cur;
         cur = a[5];
-        a[5] = (cur << rem) | (prev >> (32 - rem));
+        a[5] = (prev >> (32 - rem)) | (cur << rem);
         prev = cur;
         cur = a[6];
-        a[6] = (cur << rem) | (prev >> (32 - rem));
+        a[6] = (prev >> (32 - rem)) | (cur << rem);
         prev = cur;
         cur = a[7];
-        a[7] = (cur << rem) | (prev >> (32 - rem));
+        a[7] = (prev >> (32 - rem)) | (cur << rem);
     }
 }
 
@@ -1268,8 +1272,7 @@ struct CUnk00451910 {
     virtual void V19();
     virtual void V20();
     virtual unsigned char V21(int a1, int a2, int a3, int a4, int a5,
-                              int a6, CId30 id, int a8, int a9, int a10,
-                              int a11, int a12);
+                              int a6, CId30 id, ...);
     unsigned char Method(int a1, void *a2, int a3, int a4, int a5,
                          unsigned int a6, int a7, int a8, int a9, int a10,
                          int a11, int a12);
@@ -1308,25 +1311,26 @@ struct C4Limbs30 {
 void Func00452E40(void *a1, int a2, int a3, int a4, int a5, void *a6,
                   int a7, void *a8, int a9, void *a10)
 {
+    unsigned int *p8 = (unsigned int *)a3;
+    unsigned int *p6 = (unsigned int *)a4;
+    unsigned int *p10 = (unsigned int *)a5;
     unsigned int local2[8];
-    unsigned int local1[8];
+    unsigned int local1[8] = {((unsigned int *)a1)[0],
+                               ((unsigned int *)a1)[1],
+                               ((unsigned int *)a1)[2],
+                               ((unsigned int *)a1)[3], 0, 0, 0, 0};
     unsigned int local4[4];
-    *(C4Limbs30 *)local1 = *(C4Limbs30 *)a1;
-    local1[4] = 0;
-    local1[5] = 0;
-    local1[6] = 0;
-    local1[7] = 0;
     Helper004517F0(local1, a2);
-    unsigned int *p6 = (unsigned int *)a6;
-    *(C4Limbs30 *)local2 = *(C4Limbs30 *)a6;
+    local2[0] = p6[0];
+    local2[1] = p6[1];
+    local2[2] = p6[2];
+    local2[3] = p6[3];
     local2[4] = 0;
     local2[5] = 0;
     local2[6] = 0;
     local2[7] = 0;
     Helper004528C0(local1, local2, local1);
     *(C4Limbs30 *)local4 = *(C4Limbs30 *)local1;
-    unsigned int *p8 = (unsigned int *)a8;
-    unsigned int *p10 = (unsigned int *)a10;
     *(C4Limbs30 *)p10 = *(C4Limbs30 *)p8;
     if (Helper00450FF0(p8, local4)) {
         Helper004510C0(p10, local1);

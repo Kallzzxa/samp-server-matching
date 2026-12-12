@@ -106,7 +106,7 @@ extern CObj0041BA90 *Helper0041B710(int a, void *p, int result);
 struct CUnk0041BA90 {
 };
 
-CObj0041BA90 *__fastcall Wrap0041BA90(CUnk0041BA90 *self, int dummy,
+CObj0041BA90 *__fastcall Wrap0041BA90(int dummy, CUnk0041BA90 *self,
                                       int a, unsigned char b)
 {
     CObj0041BA90 *p = Helper0041B710(a, self, Helper00408380(2, 1, 0));
@@ -165,8 +165,9 @@ extern void Helper004031D0(CArg004061F0 *p, int *out);
 
 int Wrap004061F0(int a, CArg004061F0 *p)
 {
+    int m4 = p->m_4;
     int local = 0;
-    if (!Helper00403100(a, p->m_4, &p)) {
+    if (!Helper00403100(a, m4, &p)) {
         Helper004031D0(p, &local);
     }
     return local;
@@ -909,12 +910,12 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     node->m_ff = a;
     node->m_103 = a;
     node->m_10f = c;
-    CPair00482F40 value;
-    value.m_0 = m_c;
-    value.m_4 = node;
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
+    CPair00482F40 value;
+    value.m_0 = m_c;
+    value.m_4 = node;
     CPair00482F40 result = Helper(&value);
     return m_c;
 }
@@ -1210,7 +1211,7 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     if (w >= 1000) {
         return 0;
     }
-    if (!g_p00475D30->m_8->m_pp[w]) {
+    if (!g_p00475D30->GetPlayer(w)) {
         return 0;
     }
     if (!g_p00475D30->m_18) {
@@ -1229,7 +1230,6 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
 struct CId00453A50 {
     int m_0;
     unsigned short m_w4;
-    CId00453A50(int a, unsigned short b) : m_0(a), m_w4(b) {}
 };
 #pragma pack(pop)
 
@@ -1251,12 +1251,15 @@ struct CUnk00453A50 {
 
 void *CUnk00453A50::Wrap(int a, unsigned short b)
 {
-    CObj00453A50 *obj = Helper(CId00453A50(a, b), 1, 1);
+    CId00453A50 id;
+    id.m_0 = a;
+    id.m_w4 = b;
+    CObj00453A50 *obj = Helper(id, 1, 1);
     if (!obj) {
         return 0;
     }
-    void *result = 0;
     int best = 0xffff;
+    void *result = 0;
     int i = 0;
     CItem00453A50 *item = obj->m_items;
     unsigned short w;
@@ -1447,10 +1450,10 @@ struct CUnk004909D0 {
     // Orig stack layout (sret at [esp+0x10], p at [esp+0x14] after the
     // pushes, lea &local + struct copy into sret on both paths) is a
     // by-value iterator return, not void Wrap(p, out).
-    CIter004909D0 Wrap(CArg004909D0 *p);
+    void Wrap(CArg004909D0 *p, CIter004909D0 *out);
 };
 
-CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
+void CUnk004909D0::Wrap(CArg004909D0 *p, CIter004909D0 *out)
 {
     CIter004909D0 local;
     local.m_0 = Helper(p);
@@ -1463,12 +1466,13 @@ CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
             str = (const char *)node + 0x10;
         }
         if (p->Helper2(0, p->m_14, str, node->m_20) >= 0) {
-            return local;
+            *out = local;
+            return;
         }
     }
     CIter004909D0 result;
     result.m_0 = m_4;
-    return result;
+    *out = result;
 }
 
 // 0x00409750
@@ -1488,17 +1492,17 @@ int Wrap00409750(CArg00409750 *p, int *out)
 {
     int result = 1;
     if (p->m_bc >= 2) {
-        *out = result;
+        *out = 1;
         return 0;
     }
     {
-        int id = p->m_8;
         int counter = g_counter00409750 + 1;
+        int id = p->m_8;
         result = Import00409750(id, counter, 0, 1, 0);
     }
     if (result) {
-        int id = p->m_8;
         int counter = g_counter00409750 + 1;
+        int id = p->m_8;
         Import00409751(id, counter, 0, 1, 0);
     }
     *out = result ? 0 : 1;
@@ -1877,7 +1881,7 @@ int CUnk0045BE10::Wrap(int *out)
         count = m_18 - m_10 + m_14;
     }
     if (count > 0) {
-        ++m_10;
+        m_10++;
         if (m_10 == m_18) {
             m_10 = 0;
         }
@@ -1932,12 +1936,10 @@ struct CNode0040C470 {
 struct CUnk0040C470 {
     int m_0;
     CNode0040C470 *m_pp[1];
-    // Orig is this-in-ECX with node on the stack and a plain ret:
-    // member __fastcall with a dummy EDX argument.
-    void __fastcall Insert(int dummy, CNode0040C470 *node);
+    void Insert(CNode0040C470 *node);
 };
 
-void __fastcall CUnk0040C470::Insert(int dummy, CNode0040C470 *node)
+void CUnk0040C470::Insert(CNode0040C470 *node)
 {
     if (node && node->m_b9) {
         int pos = 0;
@@ -1983,15 +1985,16 @@ void CUnk0044EAF0::Clear()
         }
         unsigned int next = m_4 + 1;
         m_4 = next;
+        void **arr = m_0;
         if (next == m_c) {
             m_4 = 0;
-            void *elem = m_0[m_c - 1];
+            void *elem = arr[m_c - 1];
             operator delete(elem);
         } else if (!next) {
-            void *elem = m_0[m_c - 1];
+            void *elem = arr[m_c - 1];
             operator delete(elem);
         } else {
-            void *elem = m_0[next - 1];
+            void *elem = arr[next - 1];
             operator delete(elem);
         }
     }
@@ -2056,8 +2059,8 @@ int CUnk004903A0::Compare(unsigned int pos, unsigned int count,
     if (m_0.m_14 < pos) {
         Helper004B08C3();
     }
-    unsigned int available = m_0.m_14 - pos;
     unsigned int count2 = n;
+    unsigned int available = m_0.m_14 - pos;
     if (available < count) {
         count = available;
     }
@@ -2103,9 +2106,9 @@ CUnk00469A00 *CUnk00469A00::Erase(unsigned int pos, unsigned int count)
     if (available < count) {
         count = available;
     }
-    if (count > 0) {
-        memmove(m_0.data() + pos, m_0.data() + pos + count,
-                available - count);
+    if (count) {
+        char *d = m_0.data();
+        memmove(d + pos, d + pos + count, available - count);
         m_0.m_14 -= count;
         m_0.data()[m_0.m_14] = 0;
     }
@@ -2166,7 +2169,7 @@ extern void *Helper0049F654(unsigned int size);
 void CUnk0044DC30::Reserve(int bits)
 {
     if (bits > 0) {
-        int capacity = m_0 + bits;
+        int capacity = bits + m_0;
         if (capacity > 0 &&
             ((m_4 - 1) & ~7) < ((capacity - 1) & ~7)) {
             capacity *= 2;
@@ -2416,7 +2419,7 @@ static __declspec(noinline) int Helper0040EF20(void *db, char *s)
 
 extern void *Helper00408130(void *a, void *b);
 
-static void *Func00416450(void *db, void *pName)
+static void *Func00416450(void *pName, void *db)
 {
     void *zName = Helper00416430((int)pName, db);
     int i = Helper0040EF20(db, (char *)zName);
@@ -2426,7 +2429,7 @@ static void *Func00416450(void *db, void *pName)
 
 int Anchor7G1(void *p, void *q)
 {
-    return Func00416450(p, q) != 0;
+    return Func00416450(q, p) != 0;
 }
 
 
@@ -2644,15 +2647,15 @@ extern int *Helper004A5FA4();
 int Wrap004A6AFB(int a, int b)
 {
     int result = Import004A6AFB(a);
-    if (result == -1) {
-        Helper004A5FAD(Import004A6AFC());
+    if (result != -1) {
+        if (!(result & 1) || !(b & 2)) {
+            return 0;
+        }
+        *Helper004A5F9B() = 13;
+        *Helper004A5FA4() = 5;
         return -1;
     }
-    if (!(result & 1) || !(b & 2)) {
-        return 0;
-    }
-    *Helper004A5F9B() = 13;
-    *Helper004A5FA4() = 5;
+    Helper004A5FAD(Import004A6AFC());
     return -1;
 }
 

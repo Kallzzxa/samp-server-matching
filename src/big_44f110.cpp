@@ -22,6 +22,14 @@
 // conversions -- that mismatch is in the original and is
 // preserved here, since it is what the codegen does.
 //
+// Rate math: the original computes 1.0/elapsed once (fdivr/fld
+// 1.0 + fdiv) and multiplies, in both the medium and high
+// branches, and packetloss multiplies by the float literal
+// 100.0f (fmul dword ptr), not 100.0. Plain division by the
+// elapsed value instead emits fdiv per rate and lets the
+// compiler retain (double)actualBitsSent for packetloss,
+// which is ~78 bytes short.
+//
 // Callees: 0x0044e910 RakNet::GetTime (ms tick; declared
 // unsigned int here because the high branch converts the
 // elapsed difference as unsigned, while the medium branch
@@ -97,13 +105,15 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         unsigned int currentTime = Helper0044E910();
         if (lastTime == 0)
             lastTime = s->connectionStartTime;
+        double inverseElapsedTime =
+            1.0 / ((int)(currentTime - lastTime) * 0.001);
         double bytesSentPerSecond =
-            (double)(unsigned int)(s->actualBitsSent - lastBytesSent) /
-            ((int)(currentTime - lastTime) * 0.001);
+            (double)(unsigned int)(s->actualBitsSent - lastBytesSent) *
+            inverseElapsedTime;
         double bytesReceivedPerSecond =
             (double)(unsigned int)(s->actualBitsReceived -
-                                   lastBytesReceived) /
-            ((int)(currentTime - lastTime) * 0.001);
+                                   lastBytesReceived) *
+            inverseElapsedTime;
         lastBytesSent = s->actualBitsSent;
         lastBytesReceived = s->actualBitsReceived;
         lastTime = Helper0044E910();
@@ -134,7 +144,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->messagesWaitingForAck,
             s->reliableMessagesResent,
             (unsigned int)((s->reliableMessageTotalBitsResent + 7) >> 3),
-            (double)s->reliableMessageTotalBitsResent * 100.0 /
+            (double)s->reliableMessageTotalBitsResent * 100.0f /
                 (double)s->actualBitsSent,
             s->messagesReceivedValid + s->messagesReceivedInvalid +
                 s->duplicateMessagesReceived,
@@ -153,6 +163,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // the original pushes all 8 bytes for %u conversions.
         float elapsedTime =
             (Helper0044E910() - s->connectionStartTime) * 0.001f;
+        double inverseElapsedTime = 1.0 / elapsedTime;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"
@@ -225,7 +236,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->messagesReceivedValid,
             s->messagesReceivedInvalid,
             s->duplicateMessagesReceived,
-            (double)s->reliableMessageTotalBitsResent * 100.0 /
+            (double)s->reliableMessageTotalBitsResent * 100.0f /
                 (double)s->actualBitsSent,
             s->packetsSent,
             s->acksSent,
@@ -251,8 +262,8 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->messagesInInternalOutputQueue,
             s->bitsPerSecondOverLastSecond * 0.001,
             (double)elapsedTime,
-            (double)s->actualBitsSent / elapsedTime * 0.001,
-            (double)s->actualBitsReceived / elapsedTime * 0.001);
+            (double)s->actualBitsSent * inverseElapsedTime * 0.001,
+            (double)s->actualBitsReceived * inverseElapsedTime * 0.001);
     } else if (verbosityLevel == 4) {
         // Low: same counters as medium, without the rates.
         Helper0049F710(
@@ -279,7 +290,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->messagesWaitingForAck,
             s->reliableMessagesResent,
             (unsigned int)((s->reliableMessageTotalBitsResent + 7) >> 3),
-            (double)s->reliableMessageTotalBitsResent * 100.0 /
+            (double)s->reliableMessageTotalBitsResent * 100.0f /
                 (double)s->actualBitsSent,
             s->messagesReceivedValid + s->messagesReceivedInvalid +
                 s->duplicateMessagesReceived,

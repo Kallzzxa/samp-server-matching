@@ -132,8 +132,8 @@ void ServerPasswordChanged()
 DWORD WINAPI ConsoleInputThread(LPVOID lpThreadParameter)
 {
     while (1) {
-        char buf[512];
         DWORD dwRead;
+        char buf[512];
 
         do {
             ReadConsoleA(GetStdHandle(STD_INPUT_HANDLE), buf, 255,
@@ -156,7 +156,7 @@ int main(int argc, char **argv, char **envp)
     int iPort = 8192;
     bool bLanMode = false;
     bool bQuery = true;
-    bool bRcon = false;
+    bool bRcon = true;
     bool bTimestamp = true;
     bool bMyriad = false;
 
@@ -198,7 +198,7 @@ int main(int argc, char **argv, char **envp)
     pConsole->AddStringVariable("weburl", CON_VARFLAG_RULE, "www.sa-mp.com");
     pConsole->AddStringVariable("rcon_password", 0, "changeme");
     pConsole->AddStringVariable("gravity", 0, "0.008");
-    pConsole->AddStringVariable("weather", 0, "10");
+    pConsole->AddStringVariable("weather", CON_VARFLAG_RULE, "10");
     pConsole->AddStringVariable("gamemodetext", 0, "Unknown");
     pConsole->AddStringVariable("filterscripts", 0, "");
     pConsole->AddStringVariable("plugins", 0, "");
@@ -220,7 +220,7 @@ int main(int argc, char **argv, char **envp)
     pConsole->AddStringVariable("artpath", 0, "models");
 
     char szTemp[64];
-    for (int i = 0; i < 16; i++) {
+    for (unsigned int i = 0; i < 16; i++) {
         sprintf(szTemp, "gamemode%u", i);
         pConsole->AddStringVariable(szTemp, 0, "");
     }
@@ -249,11 +249,17 @@ int main(int argc, char **argv, char **envp)
     pConsole->SetVariableFlags("useartwork", CON_VARFLAG_READONLY);
     pConsole->SetVariableFlags("artpath", CON_VARFLAG_READONLY);
 
-    pConsole->AddStringVariable("lagcomp", CON_VARFLAG_READONLY | CON_VARFLAG_RULE,
-                                pConsole->GetIntVariable("lagcompmode") > 0 ? "On" : "Off");
+    if (pConsole->GetIntVariable("lagcompmode") > 0) {
+        pConsole->AddStringVariable("lagcomp", CON_VARFLAG_READONLY | CON_VARFLAG_RULE, "On");
+    } else {
+        pConsole->AddStringVariable("lagcomp", CON_VARFLAG_READONLY | CON_VARFLAG_RULE, "Off");
+    }
 
-    pConsole->AddStringVariable("artwork", CON_VARFLAG_READONLY | CON_VARFLAG_RULE,
-                                bUseArtwork ? "Yes" : "No");
+    if (bUseArtwork) {
+        pConsole->AddStringVariable("artwork", CON_VARFLAG_READONLY | CON_VARFLAG_RULE, "Yes");
+    } else {
+        pConsole->AddStringVariable("artwork", CON_VARFLAG_READONLY | CON_VARFLAG_RULE, "No");
+    }
 
     pConsole->AddStringVariable("version", CON_VARFLAG_READONLY | CON_VARFLAG_RULE, "0.3.DL-R1");
 

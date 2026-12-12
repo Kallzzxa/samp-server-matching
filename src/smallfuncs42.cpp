@@ -247,13 +247,14 @@ struct CUnk004851D0 {
 
 void CUnk004851D0::Wrap()
 {
+    // Round 2: gang pool declared first, assigned last
+    // (slot esp+0x20, obj pool esp+0x24).
+    CGangPool421 *gangPool;
     CObjectPool421 *objPool = g421_004FC438->m_20;
     CPickupPool421 *pickPool = g421_004FC438->m_10;
     CVehiclePool421 *vehPool = g421_004FC438->m_c;
     CPlayerPool421 *playerPool = g421_004FC438->m_8;
-    // Batch 16: gang pool loaded last (eax, slot esp+0x20;
-    // obj pool slot esp+0x24).
-    CGangPool421 *gangPool = g421_004FC438->m_28;
+    gangPool = g421_004FC438->m_28;
     int vw = playerPool->GetVW(m_2d53);
     float thr = g421_f004EBCFC * g421_f004EBCFC;
     if (!vehPool || !playerPool || !objPool || !pickPool)
@@ -315,7 +316,9 @@ void CUnk004851D0::Wrap()
 
     // objects
     for (int i = 0; i < 1024; i++) {
-        void *obj = objPool->Get((unsigned short)i);
+        // Round 2: direct m_0 access (pool base kept in ebx,
+        // element loaded and tested, no lea of m_101d).
+        void *obj = objPool->m_0[(unsigned short)i];
         if (obj) {
             if (objPool->m_101d[i].m_0 != 0xffff) {
                 unsigned short attached =
@@ -412,15 +415,14 @@ struct CUnk00485670 {
 void CUnk00485670::Wrap(unsigned short a, unsigned char b)
 {
     CBit421 bs;
-    CByte421 y;
-    // Batch 16: original materializes the id as xor eax,eax;
-    // mov ax,[m_2d53] with a full dword store to the write slot
-    // (unsigned short local, as in matched 0x486010), the byte
-    // slot below the ushort slot (declaration order y, w), and
-    // the second write reloads the full dword parameter slot
-    // for a instead of reusing the widened callback register.
+    // Round 2: declaration order bs, w, y as in matched
+    // 0x4877e0 (ushort slot above byte slot); callback objects
+    // loaded into locals first so the id widening lands in edx
+    // with eax holding the netgame pointer.
     unsigned short w;
-    g421_004FC438->m_4->Method0046B480(m_2d53, a, b);
+    CByte421 y;
+    CSub421B *sub4 = g421_004FC438->m_4;
+    sub4->Method0046B480(m_2d53, a, b);
     if (g421_004FC438->m_0)
         g421_004FC438->m_0->Method0046E120(m_2d53, a, b);
     w = m_2d53;
@@ -781,7 +783,8 @@ struct CQuat422 {
     char _pad[0x10];
 };
 struct CBlock422 {
-    char _pad[0x14];
+    char _pad[0x10];
+    float m_10;
     float m_14;
     float m_18;
     char _pad2[0x30 - 0x1c];
@@ -937,11 +940,11 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
     m_2d55 = 1;
     CBlock422 local;
     Convert422(&m_2d11, &local);
-    // Batch 16: value stays on the FPU stack across the fst
-    // store and the compares (fcom/fadd mem/fstp, no fstp st(0)
-    // cleanup), i.e. compound assignment on the member.
-    m_2d21 = atan2(-local.m_18, local.m_14) * g422_004BB33C;
-    if (m_2d21 < g422_004B2700)
+    // Round 2: atan2 reads block+0x10/+0x14 (fld [esp+0x28]/
+    // [esp+0x24]), not m_18; assignment inside the condition
+    // keeps the value on the FPU stack (fcom before fst).
+    if ((m_2d21 = atan2(-local.m_10, local.m_14) * g422_004BB33C) <
+        g422_004B2700)
         m_2d21 += g422_004BB338;
     else if (m_2d21 >= g422_004BB338)
         m_2d21 -= g422_004BB338;
@@ -1124,14 +1127,23 @@ void CUnk00487550::Wrap422(CPass422 *src)
                 obj->SetAll422_00489AE0();
             }
         }
-        m_2d09 = (float)m_pass.m_4;
-        m_2d0d = (float)m_pass.m_5;
-        Set422_00484290(m_pass.m_3 & ~0xc0);
+        // Round 2: all three bytes loaded first (ecx/edx/eax),
+        // then the fild conversions; the two ushort fields are
+        // loaded (ax=m_8, dx=m_6) before the m_2d55/m_3021
+        // stores and stored around the m_2d35 load.
+        int b4 = m_pass.m_4;
+        int b5 = m_pass.m_5;
+        unsigned char b3 = m_pass.m_3;
+        m_2d09 = (float)b4;
+        m_2d0d = (float)b5;
+        Set422_00484290(b3 & ~0xc0);
+        unsigned short s8 = m_pass.m_8;
+        unsigned short s6 = m_pass.m_6;
         m_2d55 = 3;
         m_3021 = src->m_2 & 0x3f;
-        m_2d33 = m_pass.m_8;
-        m_2d31 = m_pass.m_6;
+        m_2d33 = s8;
         m_2d35 = m_pass.m_a;
+        m_2d31 = s6;
         unsigned char k = (unsigned char)(m_pass.m_3 >> 6);
         if (k == 1)
             m_2d35 |= 0x10000;
@@ -1247,17 +1259,15 @@ void CUnk00487A50::Wrap422(float a)
         if (m_30a7 && m_30a8 - g422_004FC414 >= g422_004BEF84) {
             if (m_30a8 >= g422_004BEF80)
                 m_30a8 -= g422_004BEF80;
-            // Batch 15: original interleaves the global store with
-            // the (int) conversion (mov ecx,[m_30a8] / fld / push
-            // edi / mov [g],ecx / call _ftol). Converting first
-            // emitted fld/call/store; storing first (round 1)
-            // emitted load/store/fld/push/call. A single
-            // assignment expression ties the store to the
-            // conversion, so it should schedule just before the
-            // _ftol call while the fld still reads m_30a8.
-            int t = (int)(g422_004FC414 = m_30a8);
+            // Round 2: bs/y declared before the conversion and
+            // the global store as a separate statement after it,
+            // so the store schedules between fld [m_30a8] and
+            // the _ftol call (assignment-expression form read
+            // the global back for the fld).
             CBit422 bs;
             CByte422 y;
+            int t = (int)m_30a8;
+            g422_004FC414 = m_30a8;
             y.m_0 = (unsigned char)(t / 60);
             bs.Write422((char *)&y, 8, 1);
             y.m_0 = (unsigned char)(t % 60);
@@ -1306,8 +1316,11 @@ void CUnk00487CE0::Wrap422(int id)
     unsigned short w;
     CByte422 y;
     unsigned short uid = (unsigned short)id;
+    // Round 2: id+0x400 computed before the pool check
+    // (lea eax,[ecx+0x400] ahead of the je, stored after).
+    int v = id + 0x400;
     if (m_8400[uid]) {
-        *(int *)&w = id + 0x400;
+        *(int *)&w = v;
         bs.Write422((char *)&w, 16, 1);
         CElem422 *e = &m_elem[uid];
         *(int *)&w = e->m_4;
@@ -1524,6 +1537,9 @@ struct CUnk004884A0 {
 
 void CUnk004884A0::Wrap(int)
 {
+    // Round 2: write union declared at function scope ahead
+    // of bs (extra 4-byte slot below bs, frame sub 0x11c).
+    U423 x;
     CBit423 bs;
     // Batch 16: an extra 4-byte local slot sits between the
     // write slot and bs (frame sub 0x11c, bs at esp+0x10);
@@ -1536,7 +1552,6 @@ void CUnk004884A0::Wrap(int)
     if (m_0 != 1)
         return;
     {
-        U423 x;
         if (m_8 == 2) {
             if (Method423_004880F0() == -1) {
                 bs.Reset423();
@@ -1699,18 +1714,27 @@ struct CUnk00489360 {
 CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
                            int a6)
 {
+    // Round 2: vector fields assigned individually in
+    // original store order (struct assignment took ebp for
+    // &m_86 and reordered the tail stores).
     m_82 = a1;
     m_92 = a3;
-    m_86 = *pos;
+    m_86.x = pos->x;
+    m_86.y = pos->y;
+    m_86.z = pos->z;
     m_96 = a4;
     m_9a = a5;
     m_9e = a6;
     m_a2 = 0;
-    m_0 = *pos;
+    m_0.x = pos->x;
+    m_0.y = pos->y;
+    m_0.z = pos->z;
     m_100 = 0;
     m_105 = g423_004FC438->Method423_004933A0();
     memset(m_c, 0, 0x40);
-    m_3c = m_86;
+    m_3c.x = m_86.x;
+    m_3c.y = m_86.y;
+    m_3c.z = m_86.z;
     memset(&m_4c, 0, 12);
     memset(&m_58, 0, 12);
     memset(m_b7, 0, 0x17);
@@ -1722,25 +1746,10 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     m_6a = 0xffff;
     m_a6 = 1000.0f;
     m_aa = 0;
-    // Batch 16: sixteen individual byte stores (f1,f3,f4,f2,
-    // ef,f0,f5..fe scheduling), not a pointer loop (which the
-    // compiler collapsed to unaligned dword stores).
-    m_ef[0] = 0xff;
-    m_ef[1] = 0xff;
-    m_ef[2] = 0xff;
-    m_ef[3] = 0xff;
-    m_ef[4] = 0xff;
-    m_ef[5] = 0xff;
-    m_ef[6] = 0xff;
-    m_ef[7] = 0xff;
-    m_ef[8] = 0xff;
-    m_ef[9] = 0xff;
-    m_ef[10] = 0xff;
-    m_ef[11] = 0xff;
-    m_ef[12] = 0xff;
-    m_ef[13] = 0xff;
-    m_ef[14] = 0xff;
-    m_ef[15] = 0xff;
+    // Round 2: index loop (unrolled byte stores interleaved
+    // with the surrounding scalar stores in original order).
+    for (int i = 0; i < 16; i++)
+        m_ef[i] = 0xff;
     m_ae = 0;
     m_b2 = 0;
     m_b3 = 0;
@@ -1870,12 +1879,10 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     m_b2 = a4;
     m_b3 = a5;
     CBit423 bs;
-    CByte423 y;
-    // Batch 16: unsigned short local for the id (xor ecx,ecx;
-    // mov cx,[m_64] + dword slot store), byte slot below it
-    // (declaration order y, w); U16_421 emitted movzx, -2 bytes
-    // and the int/byte slots were swapped.
+    // Round 2: declaration order bs, w, y as in matched
+    // 0x4877e0 (int/byte write slots were swapped).
     unsigned short w = m_64;
+    CByte423 y;
     bs.Write423((char *)&w, 16, 1);
     *(int *)&w = m_ae;
     bs.Write423((char *)&w, 32, 1);
@@ -2114,22 +2121,22 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                  unsigned int a3, unsigned int a4, unsigned int a5,
                  CAlloc424 *alloc)
 {
-    unsigned int dict = dictSize;
+    // Round 2: dictSize parameter used directly (edi from
+    // entry); default shift computed first, then overridden.
     unsigned int historySize;
     unsigned int size;
     unsigned int numProbs;
     unsigned int total;
-    if (dict > 0xe0000000) {
+    if (dictSize > 0xe0000000) {
         Helper0048AA90_424(p, alloc);
         return 0;
     }
-    if (dict >= 0xc0000000)
-        size = dict >> 3;
-    else if (dict >= 0x80000000)
-        size = dict >> 2;
-    else
-        size = dict >> 1;
-    EU424(p, 0x40) = dict + a3 + 1;
+    size = dictSize >> 1;
+    if (dictSize >= 0xc0000000)
+        size = dictSize >> 3;
+    else if (dictSize >= 0x80000000)
+        size = dictSize >> 2;
+    EU424(p, 0x40) = dictSize + a3 + 1;
     EU424(p, 0x44) = a5 + a4;
     if (!Helper0048A7E0_424(p, ((a3 + a4 + a5) >> 1) + size + 0x80000,
                             alloc)) {
@@ -2143,7 +2150,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
         if (numHashBytes == 2) {
             numProbs = 0xffff;
         } else {
-            unsigned int v = dict - 1;
+            unsigned int v = dictSize - 1;
             v |= v >> 1;
             v |= v >> 2;
             v |= v >> 4;
@@ -2159,18 +2166,18 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
         }
         EU424(p, 0x2c) = numProbs;
         numProbs++;
-        if (numHashBytes > 2) {
-            EU424(p, 0x54) = 0x400;
-            if (numHashBytes > 3) {
-                EU424(p, 0x54) += 0x10000;
-                if (numHashBytes > 4)
-                    EU424(p, 0x54) += 0x100000;
-            }
-        }
+        // Round 2: sequential independent adds (original
+        // add [p+0x54] forms, no folded constants).
+        if (numHashBytes > 2)
+            EU424(p, 0x54) += 0x400;
+        if (numHashBytes > 3)
+            EU424(p, 0x54) += 0x10000;
+        if (numHashBytes > 4)
+            EU424(p, 0x54) += 0x100000;
         total = numProbs + EU424(p, 0x54);
-        EU424(p, 0x50) = dict;
+        EU424(p, 0x50) = dictSize;
         EU424(p, 0x58) = total;
-        historySize = dict + 1;
+        historySize = dictSize + 1;
         EU424(p, 0x18) = historySize;
         if (EB424(p, 0x1d))
             historySize += historySize;
@@ -2585,7 +2592,7 @@ void Func0048BA90(CProps424 *p)
     // (64-bit compare, no separate reduceSize != 0 test).
     if (p->m_4 > p->m_8) {
         unsigned int dictSize = (unsigned int)p->m_8;
-        int i;
+        unsigned int i;
         for (i = 11; i <= 30; i++) {
             if (dictSize <= ((unsigned int)2 << i)) {
                 p->m_4 = (unsigned int)2 << i;

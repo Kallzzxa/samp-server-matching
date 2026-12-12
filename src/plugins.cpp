@@ -220,7 +220,18 @@ void CPlugins::DoAmxUnload(void *pAmx)
 // 0x0046a5d0
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {
-    PluginData_s *pPluginData = new PluginData_s;
+    PluginData_s *pPluginData =
+        (PluginData_s *)::operator new(sizeof(PluginData_s));
+    if (pPluginData) {
+        pPluginData->hModule = NULL;
+        pPluginData->dwSupportFlags = 0;
+        pPluginData->Load = NULL;
+        pPluginData->Unload = NULL;
+        pPluginData->Supports = NULL;
+        pPluginData->ProcessTick = NULL;
+        pPluginData->AmxLoad = NULL;
+        pPluginData->AmxUnload = NULL;
+    }
     pPluginData->hModule = LoadLibraryA(szPluginPath);
     if (!pPluginData->hModule) {
         delete pPluginData;
@@ -252,13 +263,13 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             pPluginData->ProcessTick = NULL;
         }
 
-        if (pPluginData->Load(m_pPluginData)) {
-            m_Plugins.push_back(pPluginData);
-            return TRUE;
+        if (!pPluginData->Load(m_pPluginData)) {
+            FreeLibrary(pPluginData->hModule);
+            delete pPluginData;
+            return FALSE;
         }
-        FreeLibrary(pPluginData->hModule);
-        delete pPluginData;
-        return FALSE;
+        m_Plugins.push_back(pPluginData);
+        return TRUE;
     } else {
         logprintf("  Plugin does not conform to architecture.");
     }

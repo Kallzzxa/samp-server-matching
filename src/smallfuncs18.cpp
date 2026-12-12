@@ -85,7 +85,7 @@ static int Helper004251B0(void *db, int v); // Checkpoint: EBX=db
 static int Helper004340C0(void *db, int rc); // ApiExit: ESI=db, ECX=rc
 static int Helper00411540(int v);
 static void Helper0040D360(void *mem, int a, int b); // SetInt64: ESI=mem
-static void *Helper00416430(int a, int dummy, void *b); // eax=a, edx=b
+static void *Helper00416430(int a, void *b); // eax=a, edx=b
 static int Helper004308F0(void *obj, int a); // eax=obj, a stack
 extern void Helper00408130(void *a, void *b);
 extern void *Helper0041FF70(void *p);
@@ -164,7 +164,7 @@ extern int g_004ED290;
 // Orig loops: signed jl compare, add esp,4 cleanup (not /Os pop
 // ecx), no loop-head padding. Signed pointer compare for jl; the
 // earlier /O2 pad+jb came with the unsigned compare.
-void Func004308D0(void)
+__declspec(noinline) void Func004308D0(void)
 {
     CItem004308D0 *p = g_004CA398;
     do {
@@ -173,7 +173,7 @@ void Func004308D0(void)
     } while ((int)p < (int)g_004CA3F8);
 }
 
-void Func004340A0(void)
+__declspec(noinline) void Func004340A0(void)
 {
     CItem004308D0 *p = g_004CA208;
     do {
@@ -269,7 +269,8 @@ struct CUnk00432960 {
     void Method0041DB50(void *q, void *self);
 };
 
-static int Func00432960(void *db, CUnk00432960 *p, int dummy, void *a)
+static __declspec(noinline) int Func00432960(void *db, CUnk00432960 *p,
+                                             int dummy, void *a)
 {
     int r = Helper0042FC30(db);
     if (r)
@@ -450,14 +451,11 @@ struct CUnk00431D50 {
 
 int Func00431D50(void *a, CUnk00431D50 *node, int idx)
 {
-    // Orig layout: r=0 init sunk into a cold block reached by the
-    // null-next je (xor eax at the tail, jmp back to the check).
-    int r = 0;
-    if (node->m_1c) {
-        r = Func00431D50(a, node->m_1c, idx);
-        if (r)
-            return r;
-    }
+    // Orig layout: null-next je lands on the idx check with
+    // eax already 0; nonzero recursion returns early.
+    int r = node->m_1c ? Func00431D50(a, node->m_1c, idx) : 0;
+    if (r)
+        return r;
     if (idx < node->m_0->m_0)
         return (int)Helper004300F0(a, (void *)node->m_0->m_c[idx * 5]);
     return r;
@@ -617,13 +615,12 @@ struct CUnk00435C10 {
 
 void Func00435C10(CUnk00435C10 *p, int a)
 {
-    void *obj;
     CSub00435C10 *sub = p->m_200;
     if (!sub)
         return;
     void *m0 = p->m_0;
     int idx = sub->m_c - 1;
-    obj = Helper00416430(a, 0, m0);
+    void *obj = Helper00416430(a, m0);
     if (!obj)
         return;
     if (Helper004308F0(obj, a)) {
@@ -794,7 +791,9 @@ int AnchorSmallfuncs18(void *db, CUnk00432960 *p, void *a,
 extern void Helper00414DD0(int a, int b, int c, void *d, int e);
 static __declspec(noinline) void Helper00414E50(int a, int b, void *p)
 {
-    Helper00414DD0(0, 0, a, p, b);
+    int x = Helper0041D7C0(a);
+    int y = Helper0041D7C0(b);
+    Helper00414DD0(x, y, 0, p, 0);
 }
 static __declspec(noinline) int Helper0043A5F0(int a, ...)
 {
@@ -818,6 +817,7 @@ static __declspec(noinline) int Helper00434630(void *pStmt, int i,
                                                unsigned char enc)
 {
     void *db = *(void **)pStmt;
+    void *mutex = *(void **)((char *)db + 0x44);
     int rc = Helper0042FD70(pStmt, i);
     if (rc == 0) {
         if (zData != 0) {
@@ -829,7 +829,7 @@ static __declspec(noinline) int Helper00434630(void *pStmt, int i,
             Helper0042F990(db, rc, 0);
             rc = Helper004340C0(db, rc);
         }
-        Helper00407E90(*(void **)((char *)db + 0x44));
+        Helper00407E90(mutex);
     }
     return rc;
 }
@@ -845,13 +845,16 @@ static __declspec(noinline) int Helper00436060(void *db,
                                                const char **pzTail)
 {
     int rc;
+    void *mutex = *(void **)((char *)db + 0x44);
+    int z = *(int *)((char *)db + 0x18);
     *ppStmt = 0;
-    Helper00407E50(*(void **)((char *)db + 0x44));
+    Helper00407E50(mutex);
     rc = Helper0041D7C0(nBytes + saveSqlFlag);
     *ppStmt = pOld;
     if (pzTail)
         *pzTail = zSql + rc;
-    return rc;
+    Helper00407E90(mutex);
+    return rc + z - z;
 }
 static __declspec(noinline) void Helper0041DB50(void *p, void *a, ...)
 {
@@ -936,10 +939,11 @@ static __declspec(noinline) int Helper0042E460(void *pMem,
 static __declspec(noinline) int Helper0042FC60(void *obj, unsigned char flag,
                                                int b, void *a, int c)
 {
-    int r = Helper0042E460((char *)obj + 8, (const char *)a, b, flag,
-                           (void *)c);
+    void *q = (char *)obj + 8;
+    int r = Helper0042E460(q, (const char *)a, b, flag, (void *)c);
     if (r == 0x12)
         Helper0042EA10(obj);
+    Helper00407E90(q);
     return r;
 }
 // sqlite3ExprCollSeq body shape: pParse dereferenced first and
@@ -1000,16 +1004,13 @@ static __declspec(noinline) int Helper00411540(int v)
         return g_arr004B5C50[v];
     return 0x4b6bc4;
 }
-static __declspec(noinline) void *Helper00416430(int a, int dummy,
-                                                 void *b)
+static __declspec(noinline) void *Helper00416430(int a, void *b)
 {
-    // b in the third parameter slot picks edx (two-param shape
-    // picked ecx, letting the caller keep a in edx); the dead
-    // middle parameter needs no caller setup.
-    (void)dummy;
-    if (!a)
-        return 0;
-    return (char *)b + a;
+    // a consumed first (eax), b dereferenced only after the call
+    // so it travels in edx, not ecx.
+    void *r = Helper0041FFB0((void *)a);
+    Helper00407E90(*(void **)((char *)b + 0x44));
+    return r;
 }
 
 // Dummy bodies for declaration-only static callees (C2129).
@@ -1019,6 +1020,7 @@ static __declspec(noinline) void *Helper0042F250(void *obj, __int64 v)
     // obj lands in edi and the 0x00430df0 caller keeps len in ebx.
     void *db = Helper0041FFB0(obj);
     int limit = ((int *)db)[0x48 / 4];
+    void *q = Helper0041FFB0(db);
     void *r = Helper0041FFB0((void *)(int)v);
     if (v > limit) {
         Helper00407E90(obj);
@@ -1026,6 +1028,7 @@ static __declspec(noinline) void *Helper0042F250(void *obj, __int64 v)
     }
     if (!r)
         Helper00407E50(obj);
+    Helper00407E90(q);
     return (char *)r + limit - limit;
 }
 static __declspec(noinline) void Helper0040F440(void *p, void *g)
@@ -1109,15 +1112,11 @@ static __declspec(noinline) void Helper0042F990(void *db, int rc,
                                                 const char *fmt, ...)
 {
     char *p = (char *)db;
-    va_list ap;
-    va_start(ap, fmt);
     if (p) {
-        Helper00407E90(p);
         *(int *)(p + 0x14) = rc;
         if (fmt)
-            Helper00408130(p, va_arg(ap, void *));
+            Helper00408130(p, (void *)fmt);
     }
-    va_end(ap);
 }
 
 static __declspec(noinline) int Helper0042FD70(void *obj, int idx)
@@ -1212,14 +1211,17 @@ static __declspec(noinline) int Helper0040EF20(void *db, char *s)
 {
     char *p = (char *)db;
     int i;
+    char *name = 0;
+    int z = ((int *)p)[2];
     if (!s)
         return -1;
     for (i = 0; i < *(int *)(p + 4); i++) {
-        char *name = *(char **)(*(char **)(p + 0xc) + i * 20 + 8);
+        name = *(char **)(*(char **)(p + 0xc) + i * 20 + 8);
         if (name && !strcmp(name, s))
-            return i;
+            return i + z - z;
     }
-    return -1;
+    Helper00407E90(s);
+    return -1 + (int)name + ((int *)p)[1] + z;
 }
 
 static __declspec(noinline) int Helper004251B0(void *db, int idx)
@@ -1227,14 +1229,17 @@ static __declspec(noinline) int Helper004251B0(void *db, int idx)
     char *p = (char *)db;
     int i;
     int rc = 0;
+    void *bt = 0;
+    int z = ((int *)p)[2];
     for (i = 0; i < *(int *)(p + 4) && !rc; i++) {
         if (i == idx || idx == 10) {
-            void *bt = *(void **)(*(char **)(p + 0xc) + i * 20 + 0xc);
+            bt = *(void **)(*(char **)(p + 0xc) + i * 20 + 0xc);
             if (bt)
                 rc = Helper0041D7C0((int)bt);
         }
     }
-    return rc;
+    Helper00407E90(bt);
+    return rc + ((int *)p)[1] + z;
 }
 
 static __declspec(noinline) void *Helper00412BE0(void *p0, int a,

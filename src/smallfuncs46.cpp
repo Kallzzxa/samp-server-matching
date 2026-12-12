@@ -181,15 +181,14 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     }
 
     unsigned char was = m_480;
-    // Batch 16: now is int (orig keeps it in EDX across the
-    // ratio computation, cmp dl,1 / test dl,dl); unsigned char
-    // homed it to a stack slot and forced ratio through memory.
-    int now = m_478 < limit ? 1 : 0;
+    // Orig keeps now in EDX across the ratio computation with
+    // byte compares (cmp dl,1 / test dl,dl): bool, not int.
+    bool now = m_478 < limit;
     m_480 = (unsigned char)now;
     if (now == 1 && was == 0) {
-        __int64 t = time + (unsigned int)(m_2d8 * 2000);
-        m_45c = 0;
         m_458 = 0;
+        m_45c = 0;
+        __int64 t = time + (unsigned int)(m_2d8 * 2000);
         m_448 = t;
         m_440 = t + 0x3d090;
         if (++m_450 == -1)
@@ -197,9 +196,10 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     }
 
     if (time >= m_440) {
-        float ratio = 0.0f;
-        if (m_458 + m_45c != 0)
-            ratio = (float)m_458 / ((float)m_458 + (float)m_45c);
+        float ratio = (m_458 + m_45c) != 0
+                          ? (float)m_458 /
+                                ((float)m_458 + (float)m_45c)
+                          : 0.0f;
 
         if (now == 0) {
             if (ratio > 0.02f) {
@@ -254,11 +254,11 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
             }
         }
 
+        m_458 = 0;
+        m_45c = 0;
         __int64 t = time + (unsigned int)(m_2d8 * 2000) + 0x7a120;
         m_448 = t;
         m_440 = t + 0x3d090;
-        m_458 = 0;
-        m_45c = 0;
         if (++m_450 == -1)
             m_450 = 0;
     }
@@ -724,8 +724,7 @@ void CUnk004868A0::BroadcastSync()
         }
         unsigned short keys = *(unsigned short *)(m_66 + 0xa);
         if ((m_66[3] & 0x3f) == 0x2b)
-            *(unsigned short *)(m_66 + 0xa) =
-                (unsigned char)keys & 0xfb;
+            *(unsigned short *)(m_66 + 0xa) = keys & 0xfb;
         WriteByte46(&bs, 0xd3);
         WriteWord46(&bs, m_2d53);
         bs.Write46(m_66, 0x18);

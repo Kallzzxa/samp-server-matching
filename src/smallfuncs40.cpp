@@ -96,10 +96,10 @@ struct CUnk00466880 {
 
 void CUnk00466880::Wrap(int to)
 {
-    unsigned short i = 0;
     CBit40a bs;
     CPool00466880_40a *pool = g_004FC438_40a->m_8;
     int highest = m_30d50;
+    unsigned short i = 0;
     if (highest >= 0) {
         do {
             if (i < 1000 && m_24de4[i] == 1 &&
@@ -172,13 +172,13 @@ unsigned short CUnk00466C00::Wrap(int a, int b, const char *name)
             break;
     }
     if (i == 2048)
-        return 0xffff;
+        return -1;
     memset(m_6000[i], 0, 1000);
     CObj00466C00_40a *p =
         (CObj00466C00_40a *)Helper004A1F7C_40a(1, 0x3f);
     char *s = (char *)Helper004A1F7C_40a(1, 0x401);
     if (!p || !s)
-        return 0xffff;
+        return -1;
     Helper004A1970_40a(s, name, 0x400);
     s[0x400] = 0;
     p->m_d = 0x44a00000;
@@ -674,10 +674,12 @@ void CUnk00468540::Process()
                     while (*p && *p != '\n') {
                         p++;
                     }
-                    // No copy of the value into szTmp is present in
-                    // the asm; the szTmp[-1] check is kept literal.
-                    if (szTmp[-1] == '\r') {
-                        szTmp[-1] = 0;
+                    // No copy into szTmp in orig either; the
+                    // strlen(szTmp) folds to 0 (memset above),
+                    // leaving the szTmp[-1] check.
+                    int tmpLen = strlen(szTmp);
+                    if (szTmp[tmpLen - 1] == '\r') {
+                        szTmp[tmpLen - 1] = 0;
                     } else {
                         szTmp[0] = 0;
                     }
@@ -854,7 +856,7 @@ extern unsigned int g_004CEB60_40b[];
 void Func00469140(CSha40b *ctx, unsigned char *data)
 {
     unsigned int w[64];
-    int i;
+    unsigned int i;
     int j;
     for (i = 0, j = 0; i < 16; ++i, j += 4) {
         w[i] = (data[j] << 24) | (data[j + 1] << 16) |
@@ -904,7 +906,7 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
 // ---- 0x00469670 (SHA-256 final) ----
 void Func00469670(CSha40b *ctx, unsigned char *out)
 {
-    unsigned int i = ctx->m_40;
+    int i = ctx->m_40;
     if (i < 0x38) {
         ctx->m_0[i] = 0x80;
         i++;
@@ -1146,10 +1148,10 @@ unsigned char CUnk0046C6D0::Wrap(unsigned short a, unsigned short b,
                                 unsigned char c, int d, CVec3_40b *e,
                                 CVec3_40b *f)
 {
-    CVec3_40b localE = *e;
-    CVec3_40b localF = *f;
     int retval = 1;
     int idx;
+    CVec3_40b localE = *e;
+    CVec3_40b localF = *f;
     for (int i = 0; i < 16; i++) {
         if (m_0[i] &&
             Helper00401710_40b(m_0[i], g_sz004BBEE4_40b, &idx) == 0) {
@@ -1524,9 +1526,9 @@ struct CPool40c {
     CElem40c *Method00467470(int id);
     __forceinline CElem40c *Get(unsigned short id)
     {
-        if (id < 2000)
-            return m_3f54[id];
-        return 0;
+        if (id >= 2000)
+            return 0;
+        return m_3f54[id];
     }
 };
 
@@ -1644,7 +1646,7 @@ unsigned short Func00470070(CObjArg40c *s)
     vec.m_0 = s->m_8;
     vec.m_8 = s->m_10;
     vec.m_4 = s->m_c;
-    unsigned short id = g_004FC438_40c->m_c->Method00467530(
+    int id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, &vec, s->m_14, s->m_18, s->m_1c, 0x1d4c0);
     if (s->m_4 == 0x21a) {
         g_004FC438_40c->m_c->Method00467530(0x23a, &vec, s->m_14, s->m_18,
@@ -1959,10 +1961,10 @@ struct CPlayerPool40d {
     void *GetPlayer_40d(int id);                 // 0x00463da0
     __forceinline CPlayer40d *GetInline_40d(unsigned short id)
     {
-        if (id < 1000) {
-            return m_25d84[id];
+        if (id >= 1000) {
+            return 0;
         }
-        return 0;
+        return m_25d84[id];
     }
 };
 
@@ -2254,11 +2256,11 @@ int Func00477ED0_40d(void *amx, int *params)
 {
     char buf[512];
     char host[256];
-    int len2;
+    int cell;
     int len;
     char *str1;
     int cell2;
-    int cell;
+    int len2;
     char *str2;
     Helper40d_00403100(amx, params[1], &cell);
     Helper40d_004031D0(cell, &len);
