@@ -152,8 +152,8 @@ jobs:
 
           # Probe: does /GS- actually disable the cookie with this cl?
           $probe = "$env:RUNNER_TEMP\probe.cpp"
-          Set-Content $probe "char *f(char *s){ char buf[64]; buf[0]=s[0]; return buf; } void g(char *s){ char buf[64]; strcpy(buf,s); }"
-          Add-Content $probe "#include <string.h>"
+          Set-Content $probe "#include <string.h>"
+          Add-Content $probe "void g(char *s){ char buf[64]; strcpy(buf,s); }"
           foreach ($gs in @("/GS-","/GS","")) {
             $obj = "$env:RUNNER_TEMP\probe.obj"
             & $cl.FullName /nologo /c /O2 /MT /EHsc $gs "/Fo$obj" $probe | Out-Null
