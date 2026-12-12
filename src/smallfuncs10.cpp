@@ -545,17 +545,16 @@ void CUnk00465EA0::Wrap(int id)
             if (!m_pp[i]) {
                 continue;
             }
-            CElem00465EA0 *e = m_pp2[i];
-            if (!e) {
+            if (!m_pp2[i]) {
                 continue;
             }
             if ((unsigned short)id >= 1000) {
                 continue;
             }
-            if (!e->m_flag[(unsigned short)id]) {
+            if (!m_pp2[i]->m_flag[(unsigned short)id]) {
                 continue;
             }
-            e->Helper(id);
+            m_pp2[i]->Helper(id);
         } while (++i <= highest);
     }
 }
@@ -638,7 +637,6 @@ struct CUnk0045B930 {
 unsigned char __stdcall Func0045B930(unsigned short key, CUnk0045B930 *p,
                                      int *out)
 {
-    int *o = out;
     int lo = 0;
     int hi = p->m_4 - 1;
     int mid = p->m_4 / 2;
@@ -651,7 +649,7 @@ unsigned char __stdcall Func0045B930(unsigned short key, CUnk0045B930 *p,
         }
         mid = (hi - lo) / 2 + lo;
         if (lo > hi) {
-            *o = lo;
+            *out = lo;
             return 0;
         }
         value = p->m_arr[mid];
@@ -727,10 +725,12 @@ void __stdcall Func00463F80(int id)
     if (pool) {
         do {
             if ((unsigned short)i < 1000 && pool->m_pp[(unsigned short)i]) {
-                CElem00463F80 *e = (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
-                if (e && (unsigned short)id < 1024 &&
-                    e->m_flag[(unsigned short)id]) {
-                    e->Helper(id);
+                if (pool->m_pp2[(unsigned short)i] &&
+                    (unsigned short)id < 1024 &&
+                    ((CElem00463F80 *)pool->m_pp2[(unsigned short)i])
+                        ->m_flag[(unsigned short)id]) {
+                    ((CElem00463F80 *)pool->m_pp2[(unsigned short)i])
+                        ->Helper(id);
                 }
             }
         } while (++i != 1000);
@@ -819,7 +819,9 @@ int CUnk00464810::Wrap(unsigned short id)
 }
 
 // 0x00489a70
-extern int __stdcall Helper0046D000(int id, int a, int flag);
+struct COther00489A70 {
+    int Helper(int id, int a, int flag);
+};
 
 struct CScript00489A70 {
     void Helper(int id, int a, int flag);
@@ -845,9 +847,9 @@ void CUnk00489A70::Wrap(unsigned short id, unsigned char flag)
     m_b10a = flag;
     m_bf6 = flag != 0;
     CScript00489A70 *script = (CScript00489A70 *)g_pNetGame->m_0;
-    void *other = g_pNetGame->m_4;
+    COther00489A70 *other = (COther00489A70 *)g_pNetGame->m_4;
     if (script && other) {
-        if (!Helper0046D000(id, m_w64, flag)) {
+        if (!other->Helper(id, m_w64, flag)) {
             script->Helper(id, m_w64, m_b10a);
         }
     }
@@ -965,10 +967,11 @@ struct CUnk00483DF0 {
 
 void CUnk00483DF0::Wrap(int id)
 {
+    CPool00483DF0 *pool = (CPool00483DF0 *)g_pNetGame->m_28;
     if (m_b30b5) {
         return;
     }
-    if (!g_pNetGame->m_28) {
+    if (!pool) {
         return;
     }
     if (m_count > 0x32) {
@@ -976,7 +979,7 @@ void CUnk00483DF0::Wrap(int id)
     }
     unsigned short uid = (unsigned short)id;
     unsigned short w = m_w2d53;
-    ((CPool00483DF0 *)g_pNetGame->m_28)->Helper(id, w);
+    pool->Helper(id, w);
     m_flag[uid]++;
     m_count++;
     CScript00483DF0 *script = (CScript00483DF0 *)g_pNetGame->m_0;
@@ -1013,10 +1016,11 @@ struct CUnk00483B80 {
 
 void CUnk00483B80::Wrap(int id)
 {
+    CPool00483B80 *pool = (CPool00483B80 *)g_pNetGame->m_8;
     if (m_b30b5) {
         return;
     }
-    if (!g_pNetGame->m_8) {
+    if (!pool) {
         return;
     }
     unsigned short uid = (unsigned short)id;
@@ -1027,7 +1031,7 @@ void CUnk00483B80::Wrap(int id)
         return;
     }
     unsigned short w = m_w2d53;
-    ((CPool00483B80 *)g_pNetGame->m_8)->Helper(id, w);
+    pool->Helper(id, w);
     m_flag[uid]++;
     m_count++;
     CScript00483B80 *script = (CScript00483B80 *)g_pNetGame->m_0;
@@ -1104,7 +1108,7 @@ int CUnk00487F60::Wrap(unsigned short id)
     if (!m_pp[id]) {
         return 0;
     }
-    CElem00487F60 *e = (CElem00487F60 *)((char *)this + id * 0x21);
+    CElem00487F60 *e = &m_arr[id];
     if (*(void **)e) {
         free(*(void **)e);
     }

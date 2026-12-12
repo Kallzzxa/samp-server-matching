@@ -5687,3 +5687,45 @@
 0043fc92  e8 b9 de fd ff           CALL 0x0041db50
 0043fc97  83 c4 08                 ADD ESP,0x8
 0043fc9a  e9 e8 b6 ff ff           JMP 0x0043b387
+; COMDAT tail: 633 bytes (jump table) from original .text
+; immediately after the inventory range; verified byte-identical batch 14.
+0043fc9f  90 75 b1 43 00 94 b1 43 00 be b1 43 00 d4 b1 43 
+0043fcaf  00 05 b2 43 00 1a b2 43 00 8e b2 43 00 a0 b2 43 
+0043fcbf  00 fd b3 43 00 11 e2 43 00 22 b4 43 00 48 b4 43 
+0043fccf  00 82 b4 43 00 ed b4 43 00 53 b5 43 00 80 b5 43 
+0043fcdf  00 8c fa 43 00 3c ba 43 00 f0 c1 43 00 9c bc 43 
+0043fcef  00 c9 bc 43 00 18 bd 43 00 19 c0 43 00 28 c0 43 
+0043fcff  00 f6 c0 43 00 94 c2 43 00 94 c2 43 00 38 c3 43 
+0043fd0f  00 8d c8 43 00 f1 c8 43 00 b4 cb 43 00 0d cc 43 
+0043fd1f  00 41 cf 43 00 f6 cf 43 00 c1 d0 43 00 fe d0 43 
+0043fd2f  00 91 d1 43 00 2d d2 43 00 2d d2 43 00 88 d3 43 
+0043fd3f  00 88 d3 43 00 b9 d4 43 00 fe d4 43 00 21 d5 43 
+0043fd4f  00 21 d5 43 00 21 d5 43 00 21 d5 43 00 38 d8 43 
+0043fd5f  00 8a d8 43 00 8a d8 43 00 b8 d9 43 00 e4 da 43 
+0043fd6f  00 a4 db 43 00 df db 43 00 71 de 43 00 71 de 43 
+0043fd7f  00 f7 df 43 00 cb e0 43 00 e6 e0 43 00 e6 e0 43 
+0043fd8f  00 fa e1 43 00 d4 e2 43 00 08 e3 43 00 86 e3 43 
+0043fd9f  00 91 e3 43 00 15 e4 43 00 15 e4 43 00 2a c1 43 
+0043fdaf  00 2a c1 43 00 cc e4 43 00 67 e5 43 00 f3 e5 43 
+0043fdbf  00 f4 c2 43 00 16 c3 43 00 5e be 43 00 5e be 43 
+0043fdcf  00 5e be 43 00 5e be 43 00 5e be 43 00 5e be 43 
+0043fddf  00 7c e6 43 00 c7 bb 43 00 c7 bb 43 00 c7 bb 43 
+0043fdef  00 c7 bb 43 00 cd b7 43 00 cd b7 43 00 cd b7 43 
+0043fdff  00 cd b7 43 00 cd b7 43 00 38 b6 43 00 7c e6 43 
+0043fe0f  00 4e c2 43 00 cd b2 43 00 0a e7 43 00 e1 e7 43 
+0043fe1f  00 5c e8 43 00 5c e8 43 00 b2 e8 43 00 a4 e9 43 
+0043fe2f  00 b9 e9 43 00 cd e9 43 00 e1 e9 43 00 f5 e9 43 
+0043fe3f  00 0f eb 43 00 52 eb 43 00 be eb 43 00 65 ec 43 
+0043fe4f  00 98 ee 43 00 db ee 43 00 2f ef 43 00 7b ef 43 
+0043fe5f  00 08 f0 43 00 39 f0 43 00 6a f0 43 00 a4 f0 43 
+0043fe6f  00 b1 f1 43 00 1b f2 43 00 34 f2 43 00 09 f4 43 
+0043fe7f  00 25 f4 43 00 61 f4 43 00 82 f4 43 00 e7 f4 43 
+0043fe8f  00 37 f5 43 00 5a f5 43 00 81 f5 43 00 31 f6 43 
+0043fe9f  00 44 f7 43 00 b6 b2 43 00 46 f8 43 00 e5 f8 43 
+0043feaf  00 38 f9 43 00 15 fa 43 00 3a fa 43 00 8c fa 43 
+0043febf  00 8c fa 43 00 8c fa 43 00 8c fa 43 00 8c fa 43 
+0043fecf  00 39 bd 43 00 a5 bd 43 00 fb bd 43 00 1c be 43 
+0043fedf  00 3d be 43 00 54 b8 43 00 61 b8 43 00 6b b8 43 
+0043feef  00 76 b8 43 00 2f b9 43 00 3c b9 43 00 49 b9 43 
+0043feff  00 56 b9 43 00 7e bf 43 00 73 bf 43 00 9b bf 43 
+0043ff0f  00 92 bf 43 00 87 bf 43 00 

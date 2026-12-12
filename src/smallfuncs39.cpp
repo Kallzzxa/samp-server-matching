@@ -1621,19 +1621,18 @@ CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, int a2, int a3)
                                       a2, a3);
     np->m_30 = 0;
     int total = 0;
-    unsigned int i;
-    for (i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
+    for (unsigned int i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
         np->m_30 += (*(*m_a8.At(idx))->m_8.At(i))->m_30;
         total += ((*(*m_a8.At(idx))->m_8.At(i))->m_30 + 7) >> 3;
     }
     np->m_34 = (char *)Helper004A12F1_45EEE0(total);
     int offset = 0;
-    for (i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
+    for (unsigned int i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
         memcpy(np->m_34 + offset, (*(*m_a8.At(idx))->m_8.At(i))->m_34,
                ((*(*m_a8.At(idx))->m_8.At(i))->m_30 + 7) >> 3);
         offset += ((*(*m_a8.At(idx))->m_8.At(i))->m_30 + 7) >> 3;
     }
-    for (i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
+    for (unsigned int i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
         Helper004A1368_45EEE0((*(*m_a8.At(idx))->m_8.At(i))->m_34);
         m_728.Method0044EB60(*(*m_a8.At(idx))->m_8.At(i));
     }

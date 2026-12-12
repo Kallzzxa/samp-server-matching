@@ -33,3 +33,6 @@
 0049fcf9  48                       DEC EAX
 0049fcfa  e8 dc 3d 00 00           CALL 0x004a3adb
 0049fcff  c3                       RET
+; COMDAT tail: 10 bytes (jump table / EH funclet) from original .text
+; immediately after the inventory range; verified byte-identical batch 14.
+0049fd00  ff 75 0c e8 94 f7 ff ff 59 c3 

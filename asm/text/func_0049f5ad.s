@@ -33,3 +33,6 @@
 0049f610  ff 15 a8 21 4b 00        CALL dword ptr [0x004b21a8]
 0049f616  e8 c0 44 00 00           CALL 0x004a3adb
 0049f61b  c3                       RET
+; COMDAT tail: 12 bytes (jump table / EH funclet) from original .text
+; immediately after the inventory range; verified byte-identical batch 14.
+0049f61c  8b 75 08 6a 04 e8 94 43 00 00 59 c3 

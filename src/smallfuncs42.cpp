@@ -699,7 +699,7 @@ void CUnk00486620::Wrap(float x, float y, float z, unsigned char flag)
         float dy = m_2d01 - m_2f9a;
         float dx = m_2cfd - m_2f96;
         float dist = sqrt(dx * dx + dy * dy + dz * dz);
-        if (!(dist < m_2fa2)) {
+        if (dist < m_2fa2) {
             if (!m_2fa6) {
                 m_2fa6 = 1;
                 g421_004FC438->m_4->Method0046B670(m_2d53);
@@ -718,7 +718,7 @@ void CUnk00486620::Wrap(float x, float y, float z, unsigned char flag)
         float dy = m_2d01 - m_2fae;
         float dx = m_2cfd - m_2faa;
         float dist = sqrt(dx * dx + dy * dy + dz * dz);
-        if (!(dist < m_2fc3)) {
+        if (dist < m_2fc3) {
             if (!m_2fc7) {
                 m_2fc7 = 1;
                 g421_004FC438->m_4->Method0046B750(m_2d53);
@@ -1212,8 +1212,7 @@ void CUnk00487A50::Wrap422(float a)
         if (m_30a7 && m_30a8 - g422_004FC414 >= g422_004BEF84) {
             if (m_30a8 >= g422_004BEF80)
                 m_30a8 -= g422_004BEF80;
-            g422_004FC414 = m_30a8;
-            int t = (int)m_30a8;
+            int t = (int)(g422_004FC414 = m_30a8);
             CBit422 bs;
             CByte422 y;
             y.m_0 = (unsigned char)(t / 60);
@@ -1900,21 +1899,23 @@ void CUnk0048A340::Wrap(unsigned char slot, int to)
             return;
     }
     m_c5 = slot + 1;
-    CBit423 bs;
-    int id = m_64;
-    int slotv = slot;
-    int x = to;
-    bs.Write423((char *)&x, 16, 1);
-    x = 1;
-    bs.Write423((char *)&x, 32, 1);
-    x = id;
-    bs.Write423((char *)&x, 32, 1);
-    x = slotv;
-    bs.Write423((char *)&x, 32, 1);
-    x = 0;
-    bs.Write423((char *)&x, 32, 1);
-    ((CNet423u *)g423_004FC438)
-        ->SendB423_00493B20(g423_sz004BEF6C, &bs, m_64, to, 2);
+    {
+        CBit423 bs;
+        int id = m_64;
+        int slotv = slot;
+        int x = to;
+        bs.Write423((char *)&x, 16, 1);
+        x = 1;
+        bs.Write423((char *)&x, 32, 1);
+        x = id;
+        bs.Write423((char *)&x, 32, 1);
+        x = slotv;
+        bs.Write423((char *)&x, 32, 1);
+        x = 0;
+        bs.Write423((char *)&x, 32, 1);
+        ((CNet423u *)g423_004FC438)
+            ->SendB423_00493B20(g423_sz004BEF6C, &bs, m_64, to, 2);
+    }
 }
 // smallfuncs42 part 4 fragment: 0x0048a4c0 (SA-MP thiscall, ret 0xc)
 // plus LZMA SDK encoder/match-finder region (LzmaEnc.c / LzFind.c

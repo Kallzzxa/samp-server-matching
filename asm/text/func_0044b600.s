@@ -2009,3 +2009,70 @@
 0044ce58  5b                       POP EBX
 0044ce59  83 c4 20                 ADD ESP,0x20
 0044ce5c  c3                       RET
+; COMDAT tail: 1036 bytes (jump table / EH funclet) from original .text
+; immediately after the inventory range; verified byte-identical batch 14.
+0044ce5d  8d 49 00 58 b6 44 00 69 b6 44 00 7a b6 44 00 8b 
+0044ce6d  b6 44 00 99 b6 44 00 62 b9 44 00 ac b6 44 00 b9 
+0044ce7d  b6 44 00 c5 b6 44 00 d1 b6 44 00 e5 b6 44 00 f9 
+0044ce8d  b6 44 00 0d b7 44 00 2d b7 44 00 0f cb 44 00 b7 
+0044ce9d  cc 44 00 49 b7 44 00 62 b7 44 00 85 b7 44 00 a5 
+0044cead  b7 44 00 36 b7 44 00 c4 b7 44 00 d7 b7 44 00 dc 
+0044cebd  b7 44 00 e1 b7 44 00 f9 b7 44 00 0c b8 44 00 1f 
+0044cecd  b8 44 00 58 b8 44 00 7e b8 44 00 91 b8 44 00 ad 
+0044cedd  b8 44 00 cf b8 44 00 de b8 44 00 fa b8 44 00 0d 
+0044ceed  b9 44 00 1f b9 44 00 92 c9 44 00 37 b9 44 00 4b 
+0044cefd  b9 44 00 6f b9 44 00 7c b9 44 00 89 b9 44 00 1c 
+0044cf0d  cb 44 00 96 b9 44 00 a5 b9 44 00 b8 b9 44 00 d4 
+0044cf1d  b9 44 00 f8 b9 44 00 07 ba 44 00 30 ba 44 00 3d 
+0044cf2d  ba 44 00 47 ba 44 00 53 ba 44 00 60 ba 44 00 6d 
+0044cf3d  ba 44 00 85 ba 44 00 ab ba 44 00 c3 ba 44 00 fd 
+0044cf4d  ba 44 00 09 bb 44 00 48 bb 44 00 55 bb 44 00 e4 
+0044cf5d  bd 44 00 8a bb 44 00 c7 bb 44 00 eb bb 44 00 ee 
+0044cf6d  ca 44 00 36 bc 44 00 4b bc 44 00 5c bc 44 00 8d 
+0044cf7d  bc 44 00 c4 bc 44 00 ee bc 44 00 5f bd 44 00 7b 
+0044cf8d  bd 44 00 95 bd 44 00 b1 bd 44 00 cf bd 44 00 f0 
+0044cf9d  bd 44 00 1d be 44 00 4d be 44 00 61 be 44 00 74 
+0044cfad  be 44 00 87 be 44 00 a9 be 44 00 e3 be 44 00 e8 
+0044cfbd  be 44 00 0d bf 44 00 2e bf 44 00 4f bf 44 00 6e 
+0044cfcd  bf 44 00 7a bf 44 00 84 bf 44 00 9a bf 44 00 af 
+0044cfdd  bf 44 00 c9 bf 44 00 e2 bf 44 00 fe bf 44 00 19 
+0044cfed  c0 44 00 36 c0 44 00 50 c0 44 00 93 c0 44 00 fd 
+0044cffd  c0 44 00 6f c1 44 00 a4 c1 44 00 d0 c1 44 00 ff 
+0044d00d  c1 44 00 66 c2 44 00 8d c2 44 00 ba c2 44 00 db 
+0044d01d  c2 44 00 f6 c2 44 00 11 c3 44 00 63 c3 44 00 df 
+0044d02d  c3 44 00 00 c4 44 00 1e c4 44 00 4e c4 44 00 81 
+0044d03d  c4 44 00 a2 c4 44 00 c3 c4 44 00 e4 c4 44 00 69 
+0044d04d  c5 44 00 0e c6 44 00 7c c6 44 00 ca c6 44 00 7a 
+0044d05d  c7 44 00 e8 c7 44 00 34 c8 44 00 39 c8 44 00 5a 
+0044d06d  c8 44 00 9f c8 44 00 ac c8 44 00 20 c9 44 00 a1 
+0044d07d  c9 44 00 b8 c9 44 00 c4 c9 44 00 de c9 44 00 fa 
+0044d08d  c9 44 00 fe c9 44 00 1a ca 44 00 36 ca 44 00 63 
+0044d09d  ca 44 00 bf ca 44 00 cc ca 44 00 d9 ca 44 00 e6 
+0044d0ad  ca 44 00 fb ca 44 00 28 cb 44 00 49 cb 44 00 5b 
+0044d0bd  cb 44 00 7d cb 44 00 91 cb 44 00 a5 cb 44 00 c9 
+0044d0cd  cb 44 00 ee cb 44 00 13 cc 44 00 31 cc 44 00 44 
+0044d0dd  cc 44 00 7c cc 44 00 c4 cc 44 00 d1 cc 44 00 e7 
+0044d0ed  cc 44 00 fe cc 44 00 0d cd 44 00 20 cd 44 00 36 
+0044d0fd  cd 44 00 46 cd 44 00 55 cd 44 00 68 cd 44 00 77 
+0044d10d  cd 44 00 8f cd 44 00 9a cd 44 00 a6 cd 44 00 bc 
+0044d11d  cd 44 00 c5 cd 44 00 cf cd 44 00 00 01 02 03 04 
+0044d12d  b1 b1 b1 05 06 06 06 07 07 08 b1 b1 09 0a 0b b1 
+0044d13d  0c 0d 0e 0f 0f 0e 10 11 b1 b1 12 13 14 14 14 14 
+0044d14d  14 14 b1 15 14 16 17 14 18 b1 b1 b1 b1 b1 b1 19 
+0044d15d  1a 19 1b 1c b1 1d 1e 1f 20 21 22 23 0e 0f 0e 24 
+0044d16d  25 25 26 27 05 28 29 2a 0e 0e 2b 0e 0f 0e 2c 2d 
+0044d17d  b1 b1 b1 b1 2e 2f 30 31 0e 2b 32 2b 33 34 2b 35 
+0044d18d  36 37 0f 0e 38 39 3a 3b 3c 06 3d 06 3e 0f 0e 0e 
+0044d19d  3f 0e 40 41 42 14 14 43 44 45 46 0e 47 48 49 25 
+0044d1ad  14 4a 0f 4b 4c 4d 3b 0e 25 14 4e 3f 0e 0e 2b 4f 
+0044d1bd  50 3b 0e 0f 0e 0e 2b 0e 3b 25 51 52 53 54 0e 3b 
+0044d1cd  55 56 57 58 59 5a 5b 5c 5d 5e 0e 3f 5f 60 61 62 
+0044d1dd  63 64 64 65 66 63 63 67 68 69 6a 6b 6c 6d 6e 6e 
+0044d1ed  6e 6e 6e 6e 6e 6e 6f 70 6f 70 71 72 73 74 75 76 
+0044d1fd  77 77 78 79 0e 0f 7a 0e 0f 7b 7c 7d 7e 7f 80 81 
+0044d20d  82 3b 0e 3b 0e 2b 0e 5d 5e 83 84 0e 0e 3f 85 86 
+0044d21d  25 14 87 88 88 89 8a 8b 8c 8d 14 14 14 14 14 14 
+0044d22d  14 14 b1 b1 8e 8f 90 91 92 90 93 93 94 b1 b1 0e 
+0044d23d  2b 95 96 14 97 b1 98 99 9a 9b 9c 9d 9e 9f a0 0f 
+0044d24d  84 a1 a2 a3 a4 0e 2b b1 b1 a5 a6 a7 a8 a9 aa ab 
+0044d25d  b1 b1 ac ad ae b1 b1 af b1 b0 b0 b0 

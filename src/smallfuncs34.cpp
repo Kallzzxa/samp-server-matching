@@ -241,8 +241,8 @@ static unsigned int Func0048C070(unsigned int symbol, unsigned short *probs,
     unsigned int price = 0;
     unsigned int m = symbol | 0x100;
     do {
-        unsigned int prob;
         unsigned int bit;
+        unsigned int prob;
         bit = (m >> 7) & 1;
         prob = probs[m >> 8];
         price += prices[(prob >> 4) ^
@@ -309,7 +309,8 @@ __declspec(noinline) static unsigned int Func0048C1A0(unsigned int numBits, unsi
                           unsigned short *probs, unsigned int *prices)
 {
     unsigned int price = 0;
-    unsigned int m = value | (1u << numBits);
+    unsigned int m = value;
+    m |= 1u << numBits;
     while (m != 1) {
         unsigned int bit = m & 1;
         m >>= 1;
@@ -323,15 +324,16 @@ __declspec(noinline) static unsigned int Func0048C1A0(unsigned int numBits, unsi
 __declspec(noinline) static unsigned int Func0048C1E0(unsigned int value, unsigned int numBits,
                           unsigned short *probs, unsigned int *prices)
 {
+    unsigned int v = value;
     unsigned int price = 0;
     unsigned int m = 1;
     while (numBits != 0) {
         unsigned int prob = probs[m];
-        unsigned int bit = value & 1;
+        unsigned int bit = v & 1;
         price += prices[(prob >> 4) ^
                         (unsigned int)((-(int)bit >> 4) & 0x7f)];
         m <<= 1;
-        value >>= 1;
+        v >>= 1;
         m |= bit;
         numBits--;
     }
@@ -407,7 +409,7 @@ static void Func0048C320(unsigned int *prices, unsigned short *probs,
 }
 
 // 0x0048c430 (orig: esi=len, edi=index, stack=prices, ret 4)
-__declspec(noinline) static void Func0048C430(CLen34 *len, unsigned int index, unsigned int *prices)
+__declspec(noinline) static void __stdcall Func0048C430(CLen34 *len, unsigned int index, unsigned int *prices)
 {
     unsigned int num = EU(len, 0x404);
     unsigned int *out =
@@ -583,11 +585,7 @@ __declspec(noinline) void Func0048DC50(CEnc34 *enc, unsigned int posState)
     Func0048C490(0, posState, (CLen34 *)EP(enc, 0x32a6c), rc,
                  EI(enc, 0x64) == 0, (unsigned int *)EP(enc, 0x30d34));
     Func0048C110(6, rc, EPROB(enc, 0x32768), 0x3f);
-    {
-        unsigned int count = 0x1a;
-        unsigned int value = 0x3ffffff;
-        Func0048BED0(count, value, rc);
-    }
+    Func0048BED0(0x1a, 0x3ffffff, rc);
     Func0048C150(4, rc, EPROB(enc, 0x32a4c), 0xf);
 }
 

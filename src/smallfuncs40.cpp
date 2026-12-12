@@ -262,7 +262,7 @@ void CUnk00467000::Wrap(int id)
         bs.Write((char *)&x, 16, 1);
         bs.Write2(m_4000[(unsigned short)id], (unsigned short)len);
         g_004FC438_40a->SendAll00493960(g_sz004BB320_40a, &bs, 0xffff, 2);
-        memset((char *)this + 0x6000 + (unsigned short)id * 1000, 1, 1000);
+        memset(m_6000[(unsigned short)id], 1, 1000);
         }
     }
 }

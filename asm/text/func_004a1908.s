@@ -21,3 +21,7 @@
 004a1945  e8 08 00 00 00           CALL 0x004a1952
 004a194a  e8 8c 21 00 00           CALL 0x004a3adb
 004a194f  c2 14 00                 RET 0x14
+; COMDAT tail: 24 bytes (jump table / EH funclet) from original .text
+; immediately after the inventory range; verified byte-identical batch 14.
+004a1952  83 7d e0 00 75 11 ff 75 18 ff 75 e4 ff 75 0c ff 
+004a1962  75 08 e8 e1 fe ff ff c3 

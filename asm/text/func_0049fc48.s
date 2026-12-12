@@ -21,3 +21,6 @@
 0049fc83  83 4d fc ff              OR dword ptr [EBP + -0x4],0xffffffff
 0049fc87  e8 05 00 00 00           CALL 0x0049fc91
 0049fc8c  eb d7                    JMP 0x0049fc65
+; COMDAT tail: 11 bytes (jump table / EH funclet) from original .text
+; immediately after the inventory range; verified byte-identical batch 14.
+0049fc8e  8b 75 08 56 e8 05 f8 ff ff 59 c3 

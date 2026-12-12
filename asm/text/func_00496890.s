@@ -89,3 +89,21 @@
 00496983  5f                       POP EDI
 00496984  5e                       POP ESI
 00496985  c3                       RET
+; COMDAT tail: 255 bytes (jump table / EH funclet) from original .text
+; immediately after the inventory range; verified byte-identical batch 14.
+00496986  8b ff ce 68 49 00 db 68 49 00 e8 68 49 00 f2 68 
+00496996  49 00 06 69 49 00 38 69 49 00 2e 69 49 00 4c 69 
+004969a6  49 00 42 69 49 00 24 69 49 00 fc 68 49 00 60 69 
+004969b6  49 00 56 69 49 00 10 69 49 00 1a 69 49 00 68 69 
+004969c6  49 00 00 0f 0f 0f 0f 0f 0f 0f 01 02 0f 0f 0f 0f 
+004969d6  03 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 
+004969e6  0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 
+004969f6  0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 
+00496a06  0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 
+00496a16  0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 
+00496a26  0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 
+00496a36  0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 
+00496a46  0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 
+00496a56  0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 
+00496a66  0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 0f 
+00496a76  0f 0f 04 05 0f 06 07 08 09 0a 0f 0b 0c 0d 0e 

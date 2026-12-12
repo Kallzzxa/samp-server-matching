@@ -44,7 +44,7 @@ extern void Helper0040C280(void);
 extern void Helper0040C2A0(void);
 static void Helper0040D1E0(void *p); // EAX = p
 extern void Helper00408130(void *a, void *b);
-static int Helper00408070(void *b, void *a); // EAX=b, ECX=a
+static int Helper00408070(void *a, void *b); // ECX=a, EAX=b
 static void Helper0040D400(void *a, void *b); // 0x0040d400: register-arg (EAX first), declaration only
 extern int __fastcall Helper0040E500(int v, void *p); // ECX = v, EDX = p
 static void Helper0040DCD0(void *p); // EAX = p
@@ -261,8 +261,7 @@ int Func00405950(void *amx, CUnk004058D0 *s)
             int cell;
             if (Helper0049FF46(&cell, 4, 1, s->m_4) != 1)
                 break;
-            *ptr = *Helper00401020(&cell);
-            ptr++;
+            *ptr++ = *Helper00401020(&cell);
         }
         return i;
     }
@@ -294,7 +293,7 @@ struct CUnk00408130 {
 
 void Func00408130(CUnk00408130 *a, void *b)
 {
-    if (Helper00408070(b, a)) {
+    if (Helper00408070(a, b)) {
         void *old = a->m_f4;
         *(void **)b = old;
         int n = a->m_ec - 1;
@@ -453,9 +452,8 @@ struct CUnk0040E030 {
 int Func0040E030(CUnk0040E030 *p, CUnk0040E030 *a)
 {
     Helper00407E50(a->m_0->m_44);
-    int off = 0;
-    for (int i = 0; i < p->m_3a; i++, off += 0x28)
-        Helper0040D400(a->m_3c + off, p->m_3c + off);
+    for (int i = 0; i < p->m_3a; i++)
+        Helper0040D400(a->m_3c + i * 0x28, p->m_3c + i * 0x28);
     Helper00407E90(a->m_0->m_44);
     return 0;
 }
@@ -471,9 +469,7 @@ int Func0040E530(CUnk0040E530 *p, int v)
 {
     int r = 0;
     if (p) {
-        int vv = v;
-        CUnk0040E530 *pp = p;
-        r = Helper0040E500(vv, pp);
+        r = Helper0040E500(v, p);
         if (v & 1)
             r = Func0040E530(p->m_c, v) + Func0040E530(p->m_8, v) + r;
     }
@@ -968,8 +964,8 @@ char *CUnk0044EF80::Wrap(char flag)
 {
     strcpy(g_buf0044EF80, Import004B2258(m_0));
     if (flag) {
-        *(unsigned short *)(g_buf0044EF80 + strlen(g_buf0044EF80)) =
-            g_w0044EF80;
+        char *end = g_buf0044EF80 + strlen(g_buf0044EF80);
+        *(unsigned short *)end = g_w0044EF80;
         Helper004A1DB8(m_4, g_buf0044EF80 + strlen(g_buf0044EF80), 10);
     }
     return g_buf0044EF80;
@@ -1210,10 +1206,10 @@ void CUnk00452170::Wrap(char *data, int a, int b, int c, unsigned char d,
     elem->m_24 = (char *)Helper004A12F1(len);
     memcpy(elem->m_24, data, len);
     elem->m_0 = a;
-    elem->m_c = d;
     elem->m_4 = b;
-    elem->m_d = e;
     elem->m_8 = c;
+    elem->m_c = d;
+    elem->m_d = e;
     elem->m_11 = f;
     elem->m_13 = g;
     elem->m_14 = h;
@@ -1860,33 +1856,34 @@ static __declspec(noinline) int Helper0040ECE0(void *field, void *a)
 }
 // Real 0x00428400: EAX=a (into EBX), ECX=p (into ESI, fields
 // +4/+0x20/+0x28/+0x30/+0x38/+0x3a/+0x5c/+0x60), b/c/d on stack.
+// The dummy must not keep p live across a call: the old body did
+// (Helper0042D320 between the field reads), so the static convention
+// took p in ESI and the 0x0042d470/0x0042db30 callers lost the
+// original `mov ecx,edi` (-2 bytes, p in ESI instead of EDI).
 static __declspec(noinline) int Helper00428400(int a, CUnk0042D470 *p,
                                                int b, int c, int d, ...)
 {
     int *q = (int *)p;
+    int f4 = q[1];
     void *sub = ((void **)p)[((short *)p)[0x2e] + 0x18];
-    Helper0042D320();
-    int r = a + b;
-    if (r > q[0xc] + (q[0xa] ? q[0xa] : 0))
-        return 0;
-    if (a + ((unsigned short *)p)[0x1c] + q[8] > c + d)
-        return 0;
+    int edi = ((unsigned short *)p)[0x1c] + q[8];
     if (((unsigned char *)sub)[2])
-        return (int)sub;
-    return r + ((unsigned short *)p)[0x1d];
+        return 0;
+    int r = a + b;
+    if ((unsigned int)r > (unsigned int)(q[0xc] + q[0xa]))
+        return 0;
+    if (a + ((unsigned short *)p)[0x1d] > c + d)
+        return 0;
+    return r + edi + f4;
 }
-// Real 0x00408070: EAX=b, ECX=a; range check b in [[a+0xf8],[a+0xfc]).
-static __declspec(noinline) int Helper00408070(void *b, void *a)
+// Real 0x00408070: ECX=a, EAX=b; range check b in [[a+0xf8],[a+0xfc]).
+// Param order (a, b) with a tested first makes the static convention
+// pick ECX=a, EAX=b (same shape as smallfuncs20); the old (b, a)
+// order picked ECX=b, EAX=a at the 0x00408130 call site.
+static __declspec(noinline) int Helper00408070(void *a, void *b)
 {
-    if (!a)
-        return 0;
-    if (!b)
-        return 0;
-    if ((unsigned int)b < (unsigned int)((void **)a)[0x3e])
-        return 0;
-    if ((unsigned int)b >= (unsigned int)((void **)a)[0x3f])
-        return 0;
-    return 1;
+    return a && b && (unsigned int)b >= (unsigned int)((void **)a)[0x3e] &&
+           (unsigned int)b < (unsigned int)((void **)a)[0x3f];
 }
 extern void Helper00407DE0(void);
 extern void Helper00443760(void);

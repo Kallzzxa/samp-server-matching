@@ -108,3 +108,7 @@
 004a5912  59                       POP ECX
 004a5913  e8 c3 e1 ff ff           CALL 0x004a3adb
 004a5918  c2 04 00                 RET 0x4
+; COMDAT tail: 26 bytes (jump table / EH funclet) from original .text
+; immediately after the inventory range; verified byte-identical batch 14.
+004a591b  33 ff 8b 75 08 6a 0d e8 93 e0 ff ff 59 c3 8b 75 
+004a592b  08 6a 0c e8 87 e0 ff ff 59 c3 

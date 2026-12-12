@@ -45,7 +45,7 @@ extern void __fastcall Helper00408FA0(void *p);
 static int Helper00407AF0(void *a, ...); // eax=a, rest stack
 static int Helper00407AD0(void *a, ...); // eax=a, rest stack
 static void *Helper00408F80(void *p); // eax=p
-static void Helper0040E390(int v);
+static void Helper0040E390(int v, int *out); // eax=v, ecx=out
 static void Helper00415610(short dummy, short dummy2, void *p);
 static int Helper0040BD90(int v);
 extern void Helper004080D0(void *p);
@@ -334,13 +334,12 @@ struct CEntry0040E3A0 {
     char _pad[0x10];
 };
 
-void __fastcall Func0040E3A0(short dummy, CUnk0040E3A0 *p)
+void __fastcall Func0040E3A0(int *out, CUnk0040E3A0 *p)
 {
     if (!p)
         return;
-    CEntry0040E3A0 *arr = (CEntry0040E3A0 *)p->m_c;
     for (int i = 0; i < p->m_0; i++)
-        Helper0040E390(arr[i].m_0);
+        Helper0040E390(((CEntry0040E3A0 *)p->m_c)[i].m_0, out);
 }
 
 // 0x0040bda0 (ecx index, edx object)
@@ -455,8 +454,8 @@ int Func0040B060(void *a, void *b, void *c, void **out)
 // 0x00408010 (saved callback in g_004ED540, re-entrancy guard)
 void Func00408010(void *a)
 {
-    void *saved;
     int (__cdecl *fn)(void *, __int64, void *);
+    void *saved;
     fn = g_004ED540;
     if (!fn)
         return;
@@ -601,7 +600,8 @@ int Func00409D30(void *dummy, unsigned int len, void *buf)
             int m_4;
         };
         Import004B20B4(local);
-        *(CPair00409D30 *)((char *)buf + n) = *(CPair00409D30 *)local;
+        CPair00409D30 v = *(CPair00409D30 *)local;
+        *(CPair00409D30 *)((char *)buf + n) = v;
         n += 8;
     }
     return n;
@@ -848,12 +848,16 @@ static __declspec(noinline) void * Helper0040BA50(void *p)
 static __declspec(noinline) char * Helper00406170(int idx, int *cells) { return 0; }
 static __declspec(noinline) void *Helper00408F80(void *p)
 {
-    return *(void **)p;
+    unsigned char *c = (unsigned char *)p;
+    return (void *)((c[0] << 24) | (c[1] << 16) | (c[2] << 8) | c[3]);
 }
-static __declspec(noinline) void Helper0040E390(int v)
+static __declspec(noinline) void Helper0040E390(int v, int *out)
 {
-    if (v)
-        Helper00407E90((void *)v);
+    if (v) {
+        int x = ((int *)v)[0x2c / 4];
+        if (x > *out)
+            *out = x;
+    }
 }
 // Real 0x0040bd90 is add eax,0x21 / shr eax,0xc / ret; mirroring it
 // makes the static convention take v in eax (a bare "return 0" body

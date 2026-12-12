@@ -186,10 +186,14 @@ void __stdcall Func00462D10(char *out)
     if (!host || !host->m_c[0]) {
         return;
     }
-    for (int i = 0; i < 10; i++) {
+    for (int i = 0;;) {
+        if (i >= 10) {
+            break;
+        }
         strcpy(out, Import004B2258(*(int *)host->m_c[i]));
         out += 16;
-        if (!host->m_c[i + 1]) {
+        i++;
+        if (!host->m_c[i]) {
             break;
         }
     }
@@ -1313,11 +1317,11 @@ int Func004A3359(char *buf, const char *fmt, void *args)
 // 0x0049f768 (atol)
 long Func0049F768(const char *str)
 {
-    const unsigned char *s = (const unsigned char *)str;
     CLoc0049F768 *loc = Helper004A577D()->m_64;
     if (loc != g_004EC39C) {
         loc = Helper004A5709();
     }
+    const unsigned char *s = (const unsigned char *)str;
     for (;;) {
         int c = *s;
         int r;

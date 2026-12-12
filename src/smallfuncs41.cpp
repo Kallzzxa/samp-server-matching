@@ -1075,6 +1075,7 @@ struct CSubB41 {
     int m_4;
     char _pad2[0x7217 - 8];
     char *m_7217;
+    char _pad3[8];
     int m_7223;
 };
 
@@ -1107,33 +1108,37 @@ struct CUnk004815A0 {
 void CUnk004815A0::Wrap()
 {
     for (int i = 0; i < 200; i++) {
-        if (m_pp[i] && m_pp[i]->m_4 == 3 && !m_pp[i]->m_48 &&
-            m_pp[i]->m_49) {
-            int addr;
-            int phys;
-            int idx;
-            int retval = 0;
-            char empty = 0;
-            if (Helper00401710(m_pp[i]->m_49, m_pp[i]->m_4d, &idx) == 0) {
-                if (m_pp[i]->m_0->m_4) {
-                    Helper00403610(m_pp[i]->m_49, &addr, &phys, &empty, 0, 0);
-                    Helper00401C50(m_pp[i]->m_49, m_pp[i]->m_0->m_4);
-                } else {
-                    Helper00403610(m_pp[i]->m_49, &addr, &phys,
-                                   m_pp[i]->m_0->m_7217, 0, 0);
-                    Helper00401C50(m_pp[i]->m_49, m_pp[i]->m_0->m_7223);
+        if (m_pp[i] && m_pp[i]->m_4 == 3) {
+            if (!m_pp[i]->m_48 && m_pp[i]->m_49) {
+                int addr;
+                int phys;
+                int idx;
+                int retval = 0;
+                char empty = 0;
+                if (Helper00401710(m_pp[i]->m_49, m_pp[i]->m_4d,
+                                   &idx) == 0) {
+                    if (m_pp[i]->m_0->m_4) {
+                        Helper00403610(m_pp[i]->m_49, &addr, &phys,
+                                       &empty, 0, 0);
+                        Helper00401C50(m_pp[i]->m_49, m_pp[i]->m_0->m_4);
+                    } else {
+                        Helper00403610(m_pp[i]->m_49, &addr, &phys,
+                                       m_pp[i]->m_0->m_7217, 0, 0);
+                        Helper00401C50(m_pp[i]->m_49,
+                                       m_pp[i]->m_0->m_7223);
+                    }
+                    Helper00401C50(m_pp[i]->m_49, m_pp[i]->m_8);
+                    Helper00401C90(m_pp[i]->m_49, &retval, idx);
+                    Helper004031B0(m_pp[i]->m_49, addr);
                 }
-                Helper00401C50(m_pp[i]->m_49, m_pp[i]->m_8);
-                Helper00401C90(m_pp[i]->m_49, &retval, idx);
-                Helper004031B0(m_pp[i]->m_49, addr);
             }
+            CElemB41 *elem = m_pp[i];
+            if (elem) {
+                elem->~CElemB41();
+                Helper004A1368(elem);
+            }
+            m_pp[i] = 0;
         }
-        CElemB41 *elem = m_pp[i];
-        if (elem) {
-            elem->~CElemB41();
-            Helper004A1368(elem);
-        }
-        m_pp[i] = 0;
     }
 }
 

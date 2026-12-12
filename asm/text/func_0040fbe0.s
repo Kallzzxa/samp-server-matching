@@ -14,3 +14,6 @@
 0040fc09  c3                       RET
 0040fc0a  b8 e4 6a 4b 00           MOV EAX,0x4b6ae4
 0040fc0f  c3                       RET
+; COMDAT tail: 16 bytes (jump table / EH funclet) from original .text
+; immediately after the inventory range; verified byte-identical batch 14.
+0040fc10  04 fc 40 00 f2 fb 40 00 f8 fb 40 00 fe fb 40 00 

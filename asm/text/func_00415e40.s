@@ -31,3 +31,10 @@
 00415e92  b8 01 00 00 00           MOV EAX,0x1
 00415e97  5e                       POP ESI
 00415e98  c3                       RET
+; COMDAT tail: 78 bytes (jump table / EH funclet) from original .text
+; immediately after the inventory range; verified byte-identical batch 14.
+00415e99  8d 49 00 81 5e 41 00 85 5e 41 00 92 5e 41 00 00 
+00415ea9  02 02 02 00 02 02 02 02 02 02 02 02 02 02 02 02 
+00415eb9  02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 
+00415ec9  02 02 00 00 00 02 00 02 02 02 02 02 02 02 02 02 
+00415ed9  02 02 02 02 02 02 02 02 02 02 02 02 02 01 

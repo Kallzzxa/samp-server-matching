@@ -34,7 +34,10 @@ def load_asm_bytes(asm_path):
 
 
 def parse_coff_functions(obj_path):
-    """Return dict: symbol_name -> (raw_bytes, reloc_offsets_set)."""
+    """Return dict: symbol_name -> (raw_bytes, relocs, section_index).
+
+    relocs maps offset -> (reloc_type, target_symbol_value, target_section).
+    """
     with open(obj_path, "rb") as f:
         data = f.read()
 
@@ -48,16 +51,27 @@ def parse_coff_functions(obj_path):
             return data[str_off + off:end].decode("ascii", errors="replace")
         return raw8.split(b"\x00", 1)[0].decode("ascii", errors="replace")
 
+    # Symbol table first: relocations reference symbols by index.
+    symbols = []  # index -> (value, section_number); aux entries pad with None
+    i = 0
+    while i < num_syms:
+        off = sym_off + i * 18
+        val, sec_num, stype, sclass, n_aux = struct.unpack_from("<IhHBB", data, off + 8)
+        symbols.append((val, sec_num))
+        symbols.extend([None] * n_aux)
+        i += 1 + n_aux
+
     sec_table_off = 20 + opt_sz
     sections = []
     for i in range(num_sec):
         off = sec_table_off + i * 40
         sname = read_name(data[off:off + 8])
         vsz, va, rsz, rptr, rel_ptr, _, n_rel, _, chars = struct.unpack_from("<IIIIIIII I", data, off + 8)
-        relocs = set()
+        relocs = {}
         for r in range(n_rel):
             rva, sym_idx, rtype = struct.unpack_from("<IIH", data, rel_ptr + r * 10)
-            relocs.add(rva)
+            tgt = symbols[sym_idx] if sym_idx < len(symbols) else None
+            relocs[rva] = (rtype, tgt[0] if tgt else 0, tgt[1] if tgt else 0)
         sec_bytes = data[rptr:rptr + rsz] if rptr and rsz else b""
         sections.append((sname, sec_bytes, relocs, chars))
 
@@ -72,13 +86,18 @@ def parse_coff_functions(obj_path):
             # Code section (IMAGE_SCN_CNT_CODE = 0x20)
             if chars & 0x20 and val == 0 and sec_bytes:
                 if name not in funcs:
-                    funcs[name] = (sec_bytes, relocs)
+                    funcs[name] = (sec_bytes, relocs, sec_num)
         i += 1 + n_aux
     return funcs
 
 
-def compare_func_bytes(orig_bytes, obj_bytes, relocs):
-    """Compare compiled obj_bytes against orig_bytes, masking 4-byte COFF relocations."""
+def compare_func_bytes(orig_bytes, obj_bytes, relocs, func_addr=0, func_sec=0):
+    """Compare compiled obj_bytes against orig_bytes, masking 4-byte COFF relocations.
+
+    DIR32 relocations into the function's own section (jump-table entries,
+    table-base references) are verified exactly instead of masked: the
+    original dword must equal func_addr + target_symbol_value + obj addend.
+    """
     if len(orig_bytes) != len(obj_bytes):
         return False, f"size mismatch: obj={len(obj_bytes)} vs orig={len(orig_bytes)}"
     diffs = []
@@ -86,6 +105,12 @@ def compare_func_bytes(orig_bytes, obj_bytes, relocs):
     for i in range(len(orig_bytes)):
         if i in relocs:
             skip_until = i + 4
+            rtype, sym_val, sym_sec = relocs[i]
+            if rtype == 0x0006 and sym_sec == func_sec and i + 4 <= len(orig_bytes):  # DIR32, same section
+                orig_dword = struct.unpack_from("<I", orig_bytes, i)[0]
+                obj_dword = struct.unpack_from("<I", obj_bytes, i)[0]
+                if orig_dword != (func_addr + sym_val + obj_dword) & 0xFFFFFFFF:
+                    diffs.append((i, orig_bytes[i], obj_bytes[i]))
         if i < skip_until:
             continue
         if orig_bytes[i] != obj_bytes[i]:
@@ -179,7 +204,7 @@ def main():
                 mismatches += 1
                 continue
             orig_bytes = load_asm_bytes(asm_path)
-            ok, msg = compare_func_bytes(orig_bytes, found[0], found[1])
+            ok, msg = compare_func_bytes(orig_bytes, found[0], found[1], addr, found[2])
             if ok:
                 matched_count += 1
                 print(f"  [MATCH]    0x{addr:08x} {sym}: {msg}")

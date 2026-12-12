@@ -174,11 +174,11 @@ int CUnk0046E0A0::Wrap(int a1)
         return 0;
     }
     int retval = 1;
-    int idx;
     if ((unsigned short)a1 >= 1000 ||
         !g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
         return retval;
     }
+    int idx;
     if (!Helper00401710(this, g_sz0046E0A0, &idx)) {
     Helper00401C50(this, a1);
         Helper00401C90(this, &retval, idx);
@@ -1171,8 +1171,8 @@ int CUnk0046BE60::Wrap(const char *a1, const char *a2, int a3)
         if (m_pp[i]) {
             int idx;
             if (!Helper00401710(m_pp[i], g_sz0046BE60, &idx)) {
-                int addr1;
                 int addr2;
+                int addr1;
                 Helper00401C50(m_pp[i], a3);
                 Helper00403610(m_pp[i], &addr1, &phys, a2, 0, 0);
                 Helper00403610(m_pp[i], &addr2, &phys, a1, 0, 0);
@@ -1199,13 +1199,13 @@ int CUnk0046EAB0::Wrap(const char *a1, const char *a2, int a3)
     if (!m_b68) {
         return 0;
     }
-    int phys;
     int retval;
-    int addr2;
     int addr1;
+    int addr2;
     int idx;
     if (!Helper00401710(this, g_sz0046EAB0, &idx)) {
         Helper00401C50(this, a3);
+        int phys;
         Helper00403610(this, &addr1, &phys, a2, 0, 0);
         Helper00403610(this, &addr2, &phys, a1, 0, 0);
         Helper00401C90(this, &retval, idx);
@@ -1362,9 +1362,11 @@ int CUnk0046DE60::Wrap(int a1, char *a2)
         Helper004031B0(this, addr);
     }
     unsigned short id = (unsigned short)a1;
-    CPool0046DE60 *pool = g_p0046DE60->m_8;
-    if (retval && id < 1000 && pool->m_pp[id]) {
-        pool->m_pp2[id]->Helper(a2, (int)strlen(a2));
+    if (retval && id < 1000) {
+        CPool0046DE60 *pool = g_p0046DE60->m_8;
+        if (pool->m_pp[id]) {
+            pool->m_pp2[id]->Helper(a2, (int)strlen(a2));
+        }
     }
     return retval;
 }
@@ -1776,6 +1778,7 @@ struct CUnk00467640 {
     int m_2014[2000];
     CElem00467640 *m_3f54[2000];
     int m_5e94;
+    CElem00467640 *Get(unsigned short i) { return m_3f54[i]; }
     void Wrap(int a1);
 };
 
@@ -1787,8 +1790,7 @@ void CUnk00467640::Wrap(int a1)
         do {
             if ((unsigned short)i < 2000 &&
                 m_2014[(unsigned short)i] == 1) {
-                CElem00467640 *e = m_3f54[(unsigned short)i];
-                e->Helper(a1);
+                Get((unsigned short)i)->Helper(a1);
             }
         } while (++i <= count);
     }
@@ -1855,12 +1857,12 @@ struct CUnk004886D0 {
     int m_0[256];
     int m_400[256];
     int m_800[256];
-    int m_c00[256];
+    char _pad[0x100];
     unsigned short m_wd00;
-    void Wrap();
+    CUnk004886D0();
 };
 
-void CUnk004886D0::Wrap()
+CUnk004886D0::CUnk004886D0()
 {
     m_wd00 = 0xffff;
     for (int i = 0; i < 256; i++) {

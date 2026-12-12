@@ -237,7 +237,7 @@ struct CSub00481510 {
 
 // 0x00481450 (ctor: two strings, heap sub-object, zeroed tail)
 #pragma pack(push, 1)
-struct CUnk00481450 {
+struct CBase00481450 {
     CAlloc00481450 *m_0;
     int m_4;
     int m_8;
@@ -251,6 +251,9 @@ struct CUnk00481450 {
     char m_4d[0x28];
     int m_75;
     int m_79;
+};
+
+struct CUnk00481450 : CBase00481450 {
     CUnk00481450(char *name);
 };
 #pragma pack(pop)
@@ -777,8 +780,6 @@ void CUnk00486580::Wrap(float x, float y, float z)
 }
 
 // 0x004844b0 (write sign bits + compressed magnitudes)
-extern double g_d004B26F0;
-extern double g_d004BEF10;
 
 struct CUnk004844B0 {
     void Write(char *data, int bits, int a);
@@ -810,15 +811,15 @@ void CUnk004844B0::Wrap(float a, float b, float c, float d)
         Write0();
     }
     {
-        int x = (int)(fabs(b) * g_d004BEF10);
+        int x = (int)(fabs(b) * 65535.0);
         Write((char *)&x, 16, 1);
     }
     {
-        int x = (int)(fabs(c) * g_d004BEF10);
+        int x = (int)(fabs(c) * 65535.0);
         Write((char *)&x, 16, 1);
     }
     {
-        int x = (int)(fabs(d) * g_d004BEF10);
+        int x = (int)(fabs(d) * 65535.0);
         Write((char *)&x, 16, 1);
     }
 }
@@ -892,6 +893,12 @@ struct CVeh00483AA0 {
 struct CPool00483AA0 {
     char _pad[0x3f54];
     void *m_3f54[2000];
+    void *Get(unsigned short id)
+    {
+        if (id >= 2000)
+            return 0;
+        return m_3f54[id];
+    }
     void Method00467860(int id, unsigned short playerid);
 };
 
@@ -942,14 +949,10 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     if (m_2cc9 > 0x2bc) {
         return;
     }
-    CVeh00483AA0 *obj;
-    if (uid < 2000)
-        obj = (CVeh00483AA0 *)pool->m_3f54[uid];
-    else
-        obj = 0;
+    CVeh00483AA0 *obj = (CVeh00483AA0 *)pool->Get(uid);
     if (flag) {
         float thr = g_f004EBCFC * g_f004EBCFC;
-        if (obj->Method004899A0(m_2cfd, m_2d01) <= thr) {
+        if (obj->Method004899A0(m_2cfd, m_2d01) > thr) {
             return;
         }
     }
@@ -1236,7 +1239,6 @@ int CUnk004976A0::Wrap(char *name)
 
 // 0x00496a90 (main process tick)
 extern float Helper00492160();
-extern float g_f004BE954;
 extern float g_f0051C180;
 extern float g_f004C0060;
 extern char g_sz004BF954[];
@@ -1294,7 +1296,7 @@ void CUnk00496A90::Wrap()
             m_0->Method0046DB30(dt);
         }
         if (m_3c) {
-            m_3c->Method00483320((int)(dt * g_f004BE954));
+            m_3c->Method00483320((int)(dt * 1000.0f));
         }
         if (m_38) {
             m_38->Method004815A0();
@@ -1802,8 +1804,8 @@ done:;
     m_15 = b;
     m_bc = p->m_0;
     m_c0 = p->m_4;
-    m_b8 = b;
     m_c4 = p->m_8;
+    m_b8 = b;
     m_b4 = 0;
     m_1d = 0;
     m_21 = 0;

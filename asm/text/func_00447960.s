@@ -2157,3 +2157,9 @@
 004494a9  5b                       POP EBX
 004494aa  83 c4 34                 ADD ESP,0x34
 004494ad  c3                       RET
+; COMDAT tail: 60 bytes (jump table / EH funclet) from original .text
+; immediately after the inventory range; verified byte-identical batch 14.
+004494ae  8b ff f6 8e 44 00 00 8f 44 00 0a 8f 44 00 00 02 
+004494be  02 02 02 02 02 02 02 02 02 02 02 01 02 02 02 02 
+004494ce  02 02 02 02 02 02 02 02 02 02 02 02 02 02 00 02 
+004494de  02 02 02 02 02 02 02 02 02 02 02 01 

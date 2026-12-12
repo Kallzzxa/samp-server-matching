@@ -409,11 +409,11 @@ void CUnk004563B0::Method(CId31 id, unsigned char flag)
 {
     if (!V10())
         return;
+    int t;
     struct {
         unsigned char m_0;
         char _pad[3];
     } b;
-    int t;
     CBit31 bs(5);
     b.m_0 = 6;
     bs.Write((char *)&b, 8, 1);
@@ -1172,8 +1172,8 @@ void CUnk00462830::Wrap()
         m_60[i] = (unsigned char)(m_4[i >> 2] >> ((3 - (i & 3)) * 8));
     }
     memset(m_20, 0, 0x40);
-    memset(m_4, 0, 20);
     m_18 = 0;
+    memset(m_4, 0, 20);
     m_1c = 0;
     Method00460B40(m_4, m_20);
 }
@@ -1265,6 +1265,7 @@ int __stdcall Func00462B50(int s, void *arg2, int *arg3)
                     *arg3 = 0;
                 } else {
                     Helper00456650(sa.m_addr, port, g_004F2330, n, arg2);
+                    return 1;
                 }
             }
         }
@@ -1311,10 +1312,10 @@ struct CUnk00462FD0 {
     CElem0045B730 *m_0;
     int m_4;
     int m_8;
-    void Insert(int idx, CElem0045B730 v);
+    void Insert(CElem0045B730 v, int idx);
 };
 
-void CUnk00462FD0::Insert(int idx, CElem0045B730 v)
+void CUnk00462FD0::Insert(CElem0045B730 v, int idx)
 {
     if (m_4 == m_8) {
         if (m_8 == 0) {

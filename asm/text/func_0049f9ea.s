@@ -17,3 +17,6 @@
 0049fa1c  8b 45 e4                 MOV EAX,dword ptr [EBP + -0x1c]
 0049fa1f  e8 b7 40 00 00           CALL 0x004a3adb
 0049fa24  c3                       RET
+; COMDAT tail: 10 bytes (jump table / EH funclet) from original .text
+; immediately after the inventory range; verified byte-identical batch 14.
+0049fa25  ff 75 0c e8 6f fa ff ff 59 c3 

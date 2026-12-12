@@ -258,12 +258,17 @@ extern "C" void *CreateFrameInfo(void *frame, void *exc)
 // noinline dummy so VC7.1 sets up the register convention, /Ot
 // because /Os kills the static register convention)
 #pragma optimize("t", on)
+extern void Helper004A1D7AClobber(char *buf);
 static __declspec(noinline) void Helper004A1D7A(int val, char *buf,
                                                 int radix, int neg)
 {
     buf[0] = (char)(val % radix);
     buf[1] = (char)neg;
     buf[2] = 0;
+    // Real xtoa clobbers ecx; without this the caller keeps buf in
+    // ecx across the call instead of reloading it from [ebp+0xc]
+    // and cleaning the stack args with pop ecx/pop ecx.
+    Helper004A1D7AClobber(buf);
 }
 
 #pragma optimize("s", on)
@@ -281,36 +286,35 @@ extern "C" char *_itoa(int val, char *buf, int radix)
 #pragma optimize("s", on)
 
 // 0x004ab6aa (__errcode)
-extern "C" int _errcode(int arg)
+extern "C" int _errcode(unsigned char arg)
 {
-    unsigned char c = (unsigned char)arg;
     int r;
-    if (c & 0x20) {
+    if (arg & 0x20) {
         r = 5;
         goto done;
     }
-    if (c & 8) {
+    if (arg & 8) {
         return 1;
     }
-    if (c & 4) {
+    if (arg & 4) {
         r = 2;
         goto done;
     }
-    if (c & 1) {
+    if (arg & 1) {
         r = 3;
     done:
         return r;
     }
-    return (c & 2) << 1;
+    return (arg & 2) << 1;
 }
 
 // 0x004af94f (___shr_12) / 0x004af921 (___shl_12)
 extern "C" void __shr_12(unsigned int *p)
 {
-    unsigned int hi = p[2];
     unsigned int mid = p[1];
-    p[1] = (mid >> 1) | (hi << 31);
-    p[0] = (p[0] >> 1) | (mid << 31);
+    unsigned int hi = p[2];
+    p[1] = (hi << 31) | (mid >> 1);
+    p[0] = (mid << 31) | (p[0] >> 1);
     p[2] = hi >> 1;
 }
 

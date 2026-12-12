@@ -329,35 +329,42 @@ struct CObj00437360 {
     int Helper2();
 };
 
-static __declspec(noinline) int Helper00433740(CArg00437360 *p, int a,
-                                               int b, ...)
+extern int Helper00433740(CArg00437360 *p, int a, int b, int c, int d,
+                          int e, int f, int g);
+
+extern void Helper00408130_7(void *a, void *b);
+
+static __declspec(noinline) void Helper0042F990_7(void *db, int rc,
+                                                  const char *fmt, ...)
 {
-    int n = 0;
-    while (((char *)a)[n]) {
-        n++;
+    char *p = (char *)db;
+    if (p) {
+        *(int *)(p + 0x14) = rc;
+        if (fmt)
+            Helper00408130_7(p, (void *)fmt);
     }
-    if (b > 3) {
-        return n;
-    }
-    return n + *(int *)p;
 }
 
 static __declspec(noinline) int Helper004340C0_7(void *db, int rc)
 {
-    if (db) {
-        Helper00407E90(db);
+    char *p = (char *)db;
+    if (!p)
+        return 0xff & rc;
+    if (!p[0x1e] && rc != 0xc0a) {
+        Helper0042F990_7(p, 7, 0);
+        p[0x1e] = 0;
+        rc = 7;
     }
-    return rc & *(int *)db;
+    return *(int *)(p + 0x18) & rc;
 }
 
 int Wrap00437360(CArg00437360 *p, int a, int b, int c, int d, int e, int f,
                  int g)
 {
-    void *m = p->m_44;
-    Helper00407E50(m);
+    Helper00407E50(p->m_44);
     int rc = Helper00433740(p, a, b, c, d, e, f, g);
     rc = Helper004340C0_7(p, rc);
-    Helper00407E90(m);
+    Helper00407E90(p->m_44);
     return rc;
 }
 
@@ -838,12 +845,12 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     node->m_ff = a;
     node->m_103 = a;
     node->m_10f = c;
-    node->m_113 = 0;
-    node->m_10b = 0;
-    node->m_117 = 0;
     CLocal00482F40 local;
     local.m_0 = m_c;
     local.m_4 = node;
+    node->m_113 = 0;
+    node->m_10b = 0;
+    node->m_117 = 0;
     Helper(&local.m_8, &local);
     return m_c;
 }
@@ -1168,8 +1175,7 @@ struct CUnk00453A50 {
 
 void *CUnk00453A50::Wrap(int a, unsigned short b)
 {
-    CId00453A50 id(a, b);
-    CObj00453A50 *obj = Helper(id, 1, 1);
+    CObj00453A50 *obj = Helper(CId00453A50(a, b), 1, 1);
     if (!obj) {
         return 0;
     }
@@ -1872,11 +1878,11 @@ void CUnk0044EAF0::Clear()
         m_4 = next;
         if (next == m_c) {
             m_4 = 0;
-            operator delete(*(m_0 + m_c - 1));
+            operator delete(m_0[m_c - 1]);
         } else if (!next) {
-            operator delete(*(m_0 + m_c - 1));
+            operator delete(m_0[m_c - 1]);
         } else {
-            operator delete(m_0[next - 1]);
+            operator delete(*(m_0 + next - 1));
         }
     }
 }
@@ -2290,8 +2296,6 @@ void Wrap004168E0(void *p)
     if (pair) {
         a = pair->m_0;
         b = pair->m_4;
-        Helper0040DDD0(p, a, b);
-        return;
     }
     Helper0040DDD0(p, a, b);
 }

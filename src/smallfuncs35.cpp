@@ -304,7 +304,7 @@ void CUnk00493E50::Wrap(int a, unsigned short vehicle,
                 do {
                     if (i < 1000 && m_8->m_24de4[i] && i != except &&
                         m_8->m_25d84[i] &&
-                        *(vehicle + m_8->m_25d84[i]->m_53d)) {
+                        m_8->m_25d84[i]->m_53d[vehicle]) {
                         m_40->V7(a, 1, 7, 1, *m_40->V58(&pidWrap.m_2, i), 0);
                     }
                 } while (++i <= highest);
@@ -355,10 +355,9 @@ void CUnk00495280::Wrap(CPacket35 *packet)
         bs.Read(buf, 0x12);
         if (player) {
             player->Method004876A0(buf);
-            CGameMode35 *gm = m_0;
-            if (m_4 && gm) {
+            if (m_4 && m_0) {
                 if (!m_4->Method0046BF30(packet->m_0) ||
-                    !gm->Method0046EB60(packet->m_0)) {
+                    !m_0->Method0046EB60(packet->m_0)) {
                     if (m_8->Method00463DA0(packet->m_0)) {
                         player->m_2d55 = 0;
                     }

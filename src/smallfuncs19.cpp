@@ -543,8 +543,8 @@ void CUnk00466080::Wrap()
             CId19 id;
             g_p004FC438->m_40->GetId(&id, i);
             int addr = (int)id.m_0;
-            int n = g_i004F6348;
             int j = 0;
+            int n = g_i004F6348;
             while (j != n) {
                 if (g_arr004F6350[j] == addr) {
                     goto next;
@@ -1099,11 +1099,18 @@ CUnk0049B060::CUnk0049B060(int a, int b)
     m_28 = a;
 }
 
-// 0x0046a0c0 (throw exception; orig calls 0x0046a000 directly)
+// 0x0046a0c0 (throw derived exception; orig calls base ctor
+// 0x0046a000 directly, then stores the derived vptr)
+struct CUnk0046A0C0 : CUnk0046A000 {
+    CUnk0046A0C0(const CStrExc19 &s) : CUnk0046A000(s)
+    {
+    }
+};
+
 void Func0046A0C0()
 {
     CStrExc19 s(g_sz004BB9B4, 0x12);
-    throw CUnk0046A000(s);
+    throw CUnk0046A0C0(s);
 }
 
 // 0x0046a000 / 0x0049b000 (exception ctor from string)

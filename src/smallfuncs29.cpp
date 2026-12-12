@@ -33,7 +33,16 @@ extern int Helper0049FBE9(const char *a, const char *b); // strcmp
 static void Helper0040A440(int a);
 static int Func004061C0(void *amx, int addr);
 extern int Helper00404EF0(void *dst, int n, int flag);
-extern int __fastcall Helper00405F60(int *a, int b, int c);
+__declspec(noinline) static int Helper00405F60(int *src, int *dst, int pack,
+                                               int size)
+{
+    if ((unsigned int)*src > 0xffffff) {
+        dst[pack] = size;
+        return 1;
+    }
+    dst[0] = src[0] + pack + size;
+    return 0;
+}
 __declspec(noinline) static char *Func00406170(int index, char *base);
 extern int (__stdcall *g_004B2224)(int c);
 __declspec(noinline) static int Helper00406190(int index, int *array,
@@ -270,8 +279,8 @@ __declspec(noinline) static char *Func004039B0(char *s, int len)
     int j = len - 1;
     while (j - i > 0) {
         char t = *(i + s);
-        *(i + s) = s[j];
-        s[j] = t;
+        *(i + s) = *(s + j);
+        *(s + j) = t;
         i++;
         j--;
     }
@@ -750,10 +759,11 @@ int Func00406230(void *amx, void *nodep)
     Helper004031D0((int)cell, &len);
     if ((unsigned int)len > (unsigned int)(node->m_c * 4 - 1))
         len = node->m_c * 4 - 1;
-    if (Func004061C0(amx, node->m_4 + ((len + 4) >> 2) * 4 - 1))
+    if (Func004061C0(amx,
+                     node->m_4 + (int)(((unsigned int)(len + 4) >> 2) * 4) - 1))
         return Helper004030F0(amx, 10);
     Helper00403100(amx, node->m_4, &cell2);
-    result = Helper00405F60(cell2, len, 0);
+    result = Helper00405F60(cell, cell2, 0, len);
     if (result)
         return Helper004030F0(amx, result);
     return len;
@@ -765,18 +775,19 @@ int Func004062F0(void *amx, void *nodep)
     CParams29 *node = (CParams29 *)nodep;
     int *cell;
     int *cell2;
+    int len;
     int result;
     Helper00403100(amx, node->m_8, &cell);
-    Helper004031D0((int)cell, (int *)&nodep);
-    if ((int)nodep >= node->m_c)
-        nodep = (void *)(node->m_c - 1);
-    if (Func004061C0(amx, node->m_4 + (int)nodep * 4 + 3))
+    Helper004031D0((int)cell, &len);
+    if (len >= node->m_c)
+        len = node->m_c - 1;
+    if (Func004061C0(amx, node->m_4 + len * 4 + 3))
         return Helper004030F0(amx, 10);
     Helper00403100(amx, node->m_4, &cell2);
-    result = Func00406100(cell, (int)nodep, cell2);
+    result = Func00406100(cell, len, cell2);
     if (result)
         return Helper004030F0(amx, result);
-    return (int)nodep;
+    return len;
 }
 
 // 0x004064E0: compare cell arrays

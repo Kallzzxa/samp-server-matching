@@ -862,8 +862,8 @@ struct CUnk00486480 {
 void CUnk00486480::Wrap(unsigned char a, int b, int c, int d)
 {
     CBit00486480 bs;
-    CByte00486480 y;
     int x;
+    CByte00486480 y;
     y.m_0 = a;
     bs.Write((char *)&y, 8, 1);
     x = b;

@@ -32,7 +32,7 @@ static int Helper004127C0(int a, ...); // EBX=a, b on stack
 extern void Helper00408130(void *a, void *b);
 extern void Helper0040FCE0(void *a, void *b);
 extern void *__fastcall Helper00412930(int size);
-static void Helper004081C0(void *buf, void *a, int b, ...); // eax/ecx/edx, c stack
+static void Helper004081C0(void *buf, void *a, int b, int c); // eax/ecx/edx, c stack
 extern void Helper00417BF0(void *a, int b, int c, void *d);
 static int Helper00412BE0(void *buf); // EBX=buf
 extern void *Helper00407E10(int a);
@@ -155,16 +155,18 @@ extern void *(*g_004CA140)(int size);
 static void Helper00412510(int size, void **out);
 
 // 0x004125b0
-void *Func004125B0(int size, void *result)
+void *Func004125B0(int size)
 {
+    void *p;
     if (size <= 0 || size >= 0x7fffff00)
         return 0;
-    if (!g_004CA128)
-        return g_004CA140(size);
-    Helper00407E50(g_004ED530);
-    Helper00412510(size, &result);
-    Helper00407E90(g_004ED530);
-    return result;
+    if (g_004CA128) {
+        Helper00407E50(g_004ED530);
+        Helper00412510(size, &p);
+        Helper00407E90(g_004ED530);
+        return p;
+    }
+    return g_004CA140(size);
 }
 
 // 0x0041ff10 (__fastcall: ecx = s, edx = flag)
@@ -184,12 +186,13 @@ struct CUnk0041FF10 {
 };
 
 extern char g_sz0041FF10[];
-static void Helper0041DB50(void *buf, ...); // EDI=buf, s on stack
+static void Helper0041DB50(void *buf, void *db, ...); // EDI=buf, ECX=db, fmt stack
 
 int __fastcall Func0041FF10(CUnk0041FF10 *s, int flag)
 {
+    CSub0041FF10 *sub = s->m_0;
     if (flag) {
-        if (s->m_0->m_1e0 <= 0)
+        if (sub->m_1e0 <= 0)
             return 0;
     } else {
         if (s->m_c8 <= 0)
@@ -197,7 +200,7 @@ int __fastcall Func0041FF10(CUnk0041FF10 *s, int flag)
     }
     s->m_58 = 0x13;
     s->m_38 = 2;
-    Helper0041DB50(s->m_5c, g_sz0041FF10);
+    Helper0041DB50(s->m_5c, s, g_sz0041FF10);
     return 1;
 }
 
@@ -691,8 +694,9 @@ CUnk004123C0 *Func004123C0(char *name)
     CUnk004123C0 *node;
     void *lock = Helper00407E10(2);
     Helper00407E50(lock);
-    node = *(CUnk004123C0 *volatile *)&g_004ED468;
-    if (node) {
+    CUnk004123C0 *head = *(CUnk004123C0 *volatile *)&g_004ED468;
+    node = head;
+    if (head) {
         do {
             if (!name)
                 break;
@@ -1239,12 +1243,9 @@ static __declspec(noinline) void Helper00414E70(int a, int b, int c, ...)
     Helper00414DD0(c, b, a, 0, 0);
 }
 // Real 0x004081c0 stores: EAX=buf, ECX=a, EDX=b, c on stack.
-static __declspec(noinline) void Helper004081C0(void *buf, void *a, int b, ...)
+static __declspec(noinline) void Helper004081C0(void *buf, void *a, int b,
+                                                int c)
 {
-    va_list ap;
-    va_start(ap, b);
-    int c = va_arg(ap, int);
-    va_end(ap);
     int *p = (int *)buf;
     p[1] = (int)a;
     p[2] = (int)a;
@@ -1298,22 +1299,22 @@ static __declspec(noinline) int Helper004113F0(int len, char *p)
 // Real 0x00416300: EAX=p, [p] and [p+0x24]+0x14 passed on.
 static __declspec(noinline) int Helper00416300(void *p)
 {
-    void *a = *(void **)p;
-    Helper00407E50(0);
+    void *zName = *(void **)p;
+    Helper00407E50(zName);
     Helper00407E90((char *)((void **)p)[9] + 0x14);
-    Helper00407E50(a);
-    return (int)a;
+    Helper00408130(zName, p);
+    return *(int *)p;
 }
 // Real 0x00410490: EAX=p, walks the array at p+0x3c (count p+0x38).
 static __declspec(noinline) void Helper00410490(void *p)
 {
-    Helper00407E50(0);
+    Helper00408130(0, p);
     void **arr = ((void ***)p)[0xf];
-    if (!arr)
-        return;
-    for (int i = 0; i < ((int *)p)[0xe]; i++)
-        Helper00408130(*(void **)p, arr[i]);
-    Helper00408130(*(void **)p, arr);
+    if (arr) {
+        for (int i = 0; i < ((int *)p)[0xe]; i++)
+            Helper00408130(*(void **)p, arr[i]);
+        Helper00408130(*(void **)p, arr);
+    }
 }
 static __declspec(noinline) int Helper004191D0(void *p)
 {
@@ -1349,30 +1350,20 @@ static __declspec(noinline) int Helper0041FE60(int a, unsigned char flag)
     unsigned short w = ((unsigned short *)a)[0xe];
     if (w & 1)
         return 0;
-    w = (unsigned short)(w | ((w >> 3) & 2));
-    ((unsigned short *)a)[0xe] = w;
-    int m14 = ((int *)a)[5];
-    unsigned char b1c = ((unsigned char *)a)[0x1c];
-    unsigned char b1f = ((unsigned char *)a)[0x1f];
-    if (w & 0x4000)
-        Helper00407E50(0);
-    int x = m14 + 1;
-    int y = m14 + 2;
-    if (b1c & 2) {
-        Helper00407E50((void *)(x + y));
-        Helper00407E90((void *)m14);
-        if (flag & 8) {
-            if ((m14 & 1) == 1 && Helper00407E10(flag))
-                return 0;
-        } else {
-            Helper00407E50(0);
-        }
+    ((unsigned short *)a)[0xe] = (unsigned short)(w | ((w >> 3) & 2));
+    Helper00407E50((void *)a);
+    if (((unsigned short *)a)[0xe] & 0x400) {
+        Helper00407E50((void *)(unsigned char)(flag & ~8));
+        if ((flag & 8) && (((int *)a)[5] & 1) &&
+            Helper00407E10((unsigned char)(flag & ~8)))
+            return 0;
+        Helper00407E90((void *)a);
     } else {
-        Helper00407E90((void *)(x - y));
+        Helper00407E90((void *)(unsigned char)flag);
     }
-    if (b1f != (flag & ~8))
+    if (((unsigned char *)a)[0x1f] != (unsigned char)(flag & ~8))
         return 0;
-    return m14 + x - y + flag;
+    return ((int *)a)[5];
 }
 // Real 0x0041fef0: ESI=a (deref after the 0x41fe60 call), BL=flag
 // passed through unchanged.
@@ -1459,19 +1450,12 @@ static __declspec(noinline) int Helper004127C0(int a, ...)
     Helper00407E90(p);
     return (int)p + x - y + a - a;
 }
-static __declspec(noinline) void Helper0041DB50(void *buf, ...)
+static __declspec(noinline) void Helper0041DB50(void *buf, void *db, ...)
 {
-    va_list ap;
-    va_start(ap, buf);
-    void *fmt = va_arg(ap, void *);
-    va_end(ap);
-    int x = ((int *)buf)[0];
-    int y = ((int *)fmt)[0];
-    Helper00407E50(fmt);
-    ((int *)buf)[2] = x + y;
-    Helper00407E90((void *)(x - y));
-    ((int *)buf)[0] = x - y;
-    ((int *)buf)[3] = ((int *)buf)[1] + x;
+    Helper00408130(db, *(void **)buf);
+    *(void **)buf = Helper00407E10(0x10);
+    Helper00407E90(db);
+    ((void **)buf)[1] = db;
 }
 static __declspec(noinline) int Helper0040ECE0(void *field, ...)
 {
@@ -1545,6 +1529,7 @@ static __declspec(noinline) void Helper004106A0(void *mc, ...)
 // Real 0x00416970: EBX=s ([s], [s+0x24] list, [s+0x44] lock).
 static __declspec(noinline) void Helper00416970(void *s)
 {
+    void *db = *(void **)s;
     void **sub = ((void ***)s)[9];
     while (sub) {
         void **next = (void **)sub[1];
@@ -1555,20 +1540,21 @@ static __declspec(noinline) void Helper00416970(void *s)
         Helper00407E90((char *)((void **)s)[0x11] + 0x34);
         if (sub[3])
             ((void **)sub[3])[4] = sub[4];
-        Helper00408130(*(void **)s, sub[7]);
-        Helper00408130(*(void **)s, sub[8]);
-        Helper00408130(*(void **)s, sub);
+        Helper00408130(db, sub[7]);
+        Helper00408130(db, sub[8]);
+        Helper00408130(db, sub);
         sub = next;
     }
 }
 // Real 0x004163b0: EBX=s ([s], [s+0x10] array, [s+0xc] count).
 static __declspec(noinline) void Helper004163B0(void *s)
 {
+    void *db = *(void **)s;
     void **arr = ((void ***)s)[4];
     if (!arr)
         return;
     for (int i = 0; i < ((int *)s)[3]; i++) {
-        Helper00408130(*(void **)s, arr[i]);
+        Helper00408130(db, arr[i]);
         Helper00407E50(arr[i]);
     }
     Helper00407E90((char *)((void **)s)[0x11] + 0x34);

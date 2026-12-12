@@ -32,3 +32,12 @@
 0048421a  c2 04 00                 RET 0x4
 0048421d  83 c8 ff                 OR EAX,0xffffffff
 00484220  c2 04 00                 RET 0x4
+; COMDAT tail: 104 bytes (jump table / EH funclet) from original .text
+; immediately after the inventory range; verified byte-identical batch 14.
+00484223  90 b8 41 48 00 bd 41 48 00 05 42 48 00 f5 41 48 
+00484233  00 c5 41 48 00 cd 41 48 00 d5 41 48 00 dd 41 48 
+00484243  00 e5 41 48 00 ed 41 48 00 15 42 48 00 fd 41 48 
+00484253  00 0d 42 48 00 1d 42 48 00 00 00 01 01 01 01 01 
+00484263  01 01 01 02 02 02 02 02 02 03 03 03 0d 0d 0d 04 
+00484273  04 04 05 05 05 06 06 07 07 06 08 08 09 09 09 09 
+00484283  03 0a 0b 0b 0b 0c 0c 0c 

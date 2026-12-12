@@ -79,7 +79,7 @@ extern "C" void __multtenpow12(CLd27 *p, int power, int flag)
             }
         }
     }
-    __security_check_cookie(cookie);
+    return __security_check_cookie(cookie);
 }
 #pragma optimize("y", on)
 

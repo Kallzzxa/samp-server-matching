@@ -42,3 +42,8 @@
 00489331  c3                       RET
 00489332  33 c0                    XOR EAX,EAX
 00489334  c3                       RET
+; COMDAT tail: 39 bytes (jump table / EH funclet) from original .text
+; immediately after the inventory range; verified byte-identical batch 14.
+00489335  8d 49 00 34 93 48 00 d4 92 48 00 d8 92 48 00 dc 
+00489345  92 48 00 e0 92 48 00 e4 92 48 00 e8 92 48 00 ec 
+00489355  92 48 00 0f 93 48 00 
