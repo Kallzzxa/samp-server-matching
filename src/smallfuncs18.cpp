@@ -965,7 +965,7 @@ static __declspec(noinline) int Helper0042FC60(void *obj, unsigned char flag,
     int c = va_arg(ap, int);
     va_end(ap);
     int r = Helper0042E460((char *)obj + 8, (const char *)a, b, flag,
-                           c);
+                           (void *)c);
     if (r == 0x12)
         Helper0042EA10(obj);
     return r;
