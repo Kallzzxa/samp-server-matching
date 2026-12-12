@@ -2322,7 +2322,6 @@ samp-server,0x0040d690,_freeEphemeralFunction,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0040d6b0,_sqlite3VdbeProgramDelete,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0040d6f0,_sqlite3VdbeGetOp,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0040d720,_sqlite3VdbeUsesBtree,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d750,?Wrap@CUnk0040D750@@QAEXPAUCVec0040D750@@0PAUCArg0040D750@@1@Z,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0040d7c0,_allocSpace,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0040d7f0,_sqlite3VdbeFrameRestore,src/sqlite/sqlite3.c,/Ob1
 samp-server,0x0040d840,_Cleanup,src/sqlite/sqlite3.c,/Ob1
