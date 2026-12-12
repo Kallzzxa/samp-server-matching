@@ -370,3 +370,63 @@ against the previous 1470.
 - `config/lib_matched.csv`: 227 functions identical to `libcmt`/`libcpmt`
   members (relocations masked). Not counted in `matched.txt`.
 - Open question: whether the SA-MP code itself was built with `/Ob1` too.
+
+## Batch 9 (2026-12-12): 2418 -> 2473 matched
+
+352 new samp-server units (`src/smallfuncs29.cpp`..`smallfuncs36.cpp`,
+the smallest unchecked non-lib functions <=279 bytes outside the
+0x4Bxxxx EH-funclet region), 3 CI rounds, 54 newly byte-identical
+plus 1 from the /Ob1 experiment below, zero regressions.
+3384 checked, 2473 matched. samp-server 2034/3422, samp-npc 392/1373,
+announce 47/130 (npc/announce regression-only).
+Per file: smallfuncs29 2/44, 30 8/44, 31 23/44, 32 15/44, 33 3/44,
+34 1/44, 35 2/44, 36 0/44.
+
+Yield lesson: smallest-first selection is dominated by unproducible
+code — PAWN AMX register-arg LTCG (0x40xxxx), LZMA encoder
+register-arg (0x48bd40-0x48ecc0), CRT SEH funclets/libm x87
+(0x49f000-0x4affff), inline-asm bigint adc/sbb chains. The productive
+ranges were plain SA-MP/RakNet thiscall code (0x453000-0x4787ff).
+
+/Ob1 experiment (open question from SQLite adoption): adding /Ob1 to
+all 456 pre-existing samp-server mismatch rows fixed exactly 1
+(0x0046a740). SA-MP code was not built /Ob1 in general; flag kept
+only there. The LZMA unit (smallfuncs34) keeps /Ob1: its one match,
+the stdcall LzmaCompress wrapper 0x0048ecc0, verified with it.
+
+New proven facts / idioms:
+- Pool getter must be an inline member `Get(unsigned short)` with the
+  bounds check inside; a manual check at the call site is eliminated
+  by the compiler when it can prove id<1000, losing ~13 bytes.
+- `x = (unsigned short)params[i]` direct cast gives orig
+  `xor eax,eax; mov ax,...`; an intermediate `unsigned short` local
+  gives `movzx` (wrong). Conversely a `unsigned short` local assigned
+  then widened (`int x = w`) gives `xor/mov ax` in packet builders.
+- Same-TU calls get inlined under /Ob2 where orig calls: declare an
+  extern Helper for the callee (or __declspec(noinline)) to keep the
+  call. __fastcall helper declarations emulate register-arg call
+  sites (ecx/edx + stack rest, ret N cleanup matches).
+- Broadcast loop shape: `unsigned short i = 0;` before the pool
+  check, `do { ... } while (++i <= highest);` inside a
+  `highest >= 0` guard — a for-loop duplicates the entry check.
+- `#pragma optimize("g", off)` does NOT stop tail-jmp merging for a
+  6-byte call+ret thunk; it forces an ebp frame instead (10 bytes).
+  optimize("y", on) added on top, still unverified.
+- SEH body-identical set grew: _puts, _sopen (thiscall-shaped helper:
+  ecx=shflag + 5 stack args, caller cleanup), eh_vector ctor/dtor
+  iterators, DestructExceptionObject — all blocked only by the
+  outlined __finally funclet in the COMDAT (match_check allowance).
+- Identified regions: 0x401000-0x409fff PAWN AMX (LTCG), 0x48a7c0-
+  0x48ecc0 LZMA SDK encoder, 0x49b000-0x49bfff bigint + std::string,
+  0x4a17f2-0x4afe51 CRT EH/libm internals. basic_string::_Copy is one
+  function split by inventory into 4 fragments (0x469a80 + EH
+  catch funclets 0x469af3/0x469b1c/0x469b8b).
+- Arg-order corrections from caller asm: amx load is
+  (amx, name) not (name, amx) (0x46fa70); bigint combine out is
+  arg2 not arg5 (0x453ef0); LzmaCompress props mapping
+  [0]=a7 [1]=a8 [4]=a9 [5]=a10 [6]=a11 [8]=a12 [13]=a13.
+
+Closest remaining: same-size scheduling in broadcast/packet family
+(0x493960-0x4953a0), BitStream ReadCompressed +17, quaternion
+0x48f000 FP scheduling, SEH funclet-tail set above. Older closest:
+81 same-size mismatches, main 2462 vs 2430, Pop 33 vs 32.
