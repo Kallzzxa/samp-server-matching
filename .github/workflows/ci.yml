@@ -40,7 +40,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .vc71
-          key: vc71-vs2003-v12
+          key: vc71-vs2003-v13
 
       - name: Fetch VC7.1 toolchain (VS.NET 2003 Disc 1, archive.org)
         if: steps.vc71-cache.outputs.cache-hit != 'true'
@@ -90,11 +90,15 @@ jobs:
             Get-ChildItem $psdkDir | Select-Object -First 20 Name
             $winH2 = Get-ChildItem -Path $psdkDir -Recurse -Filter "windows.h" | Select-Object -First 3
             if (-not $winH2) {
-              $dark = Get-ChildItem "C:\Program Files (x86)\WiX Toolset*\bin\dark.exe" | Select-Object -First 1
-              foreach ($msi in Get-ChildItem -Path $psdkDir -Recurse -Filter "*.msi") {
-                Write-Host "dark psdk msi: $($msi.FullName)"
-                & $dark.FullName $msi.FullName -x "$($msi.FullName).dark" -o "$env:RUNNER_TEMP\psdk.wxs" 2>&1 | Select-Object -Last 3
-                $winH2 = Get-ChildItem -Path "$($msi.FullName).dark" -Recurse -Filter "windows.h" -ErrorAction SilentlyContinue | Select-Object -First 3
+              foreach ($msiName in "CoreSDK-x86.msi","PSDK-x86.msi","IESDK-x86.msi") {
+                $msi = Get-ChildItem -Path $psdkDir -Recurse -Filter $msiName | Select-Object -First 1
+                if (-not $msi) { continue }
+                $adminDir = "$env:RUNNER_TEMP\psdk-admin-$msiName"
+                Write-Host "msiexec /a $($msi.FullName) -> $adminDir"
+                $p = Start-Process msiexec.exe -ArgumentList "/a `"$($msi.FullName)`" /qn TARGETDIR=`"$adminDir`"" -Wait -PassThru
+                Write-Host "msiexec exit: $($p.ExitCode)"
+                $winH2 = Get-ChildItem -Path $adminDir -Recurse -Filter "windows.h" -ErrorAction SilentlyContinue | Select-Object -First 3
+                foreach ($w in $winH2) { Write-Host "admin windows.h: $($w.FullName)" }
                 if ($winH2) { break }
               }
             }
@@ -115,8 +119,8 @@ jobs:
               # Flat layout: assemble Include/Lib from wherever files landed.
               New-Item -ItemType Directory -Force "$dest\Vc7\PlatformSDK\Include" | Out-Null
               New-Item -ItemType Directory -Force "$dest\Vc7\PlatformSDK\Lib" | Out-Null
-              Get-ChildItem -Path $psdkDir -Recurse -Filter "*.h" | Copy-Item -Destination "$dest\Vc7\PlatformSDK\Include" -Force
-              Get-ChildItem -Path $psdkDir -Recurse -Filter "*.lib" | Copy-Item -Destination "$dest\Vc7\PlatformSDK\Lib" -Force
+              Get-ChildItem -Path $psdkDir,"$env:RUNNER_TEMP\psdk-admin-*" -Recurse -Filter "*.h" -ErrorAction SilentlyContinue | Copy-Item -Destination "$dest\Vc7\PlatformSDK\Include" -Force
+              Get-ChildItem -Path $psdkDir,"$env:RUNNER_TEMP\psdk-admin-*" -Recurse -Filter "*.lib" -ErrorAction SilentlyContinue | Copy-Item -Destination "$dest\Vc7\PlatformSDK\Lib" -Force
             }
             Remove-Item $psdkExe -Force
             Remove-Item $psdkDir -Recurse -Force
