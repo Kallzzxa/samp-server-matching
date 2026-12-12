@@ -44,12 +44,11 @@ void con_kick()
     CPlayerPool *pPlayerPool = pNetGame->m_pPlayerPool;
     WORD wPlayerId = (WORD)atoi(szArg);
     if (wPlayerId < 1000 && pPlayerPool->m_bPlayerSlotState[wPlayerId]) {
-        char *szName = pPlayerPool->m_szPlayerName[wPlayerId];
         PlayerID player_id;
         pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, (int)wPlayerId);
 
         struct in_addr in = *(struct in_addr *)&player_id;
-        logprintf("%s <#%d - %s> has been kicked.", szName, (int)wPlayerId, inet_ntoa(in));
+        logprintf("%s <#%d - %s> has been kicked.", pPlayerPool->m_szPlayerName[wPlayerId], (int)wPlayerId, inet_ntoa(in));
         pNetGame->KickPlayer(wPlayerId);
     }
 }
@@ -163,21 +162,21 @@ void con_reloadlog()
 // 0x0048ff70
 void con_players()
 {
+    CPlayerPool *pPlayerPool;
     RakServerInterface *pRak = pNetGame->m_pRak;
     if (pRak->GetConnectedPlayers() == 0) {
         return;
     }
 
-    CPlayerPool *pPlayerPool = pNetGame->m_pPlayerPool;
+    pPlayerPool = pNetGame->m_pPlayerPool;
     logprintf("ID\tName\tPing\tIP");
 
     WORD i;
     for (i = 0; i < 1000; i++) {
         if (pPlayerPool->m_bPlayerSlotState[i] == 1) {
-            char *szName = pPlayerPool->m_szPlayerName[i];
             PlayerID player_id;
             pRak->GetPlayerIDFromIndex(&player_id, i);
-            logprintf("%d\t%s\t%d\t%s", i, szName,
+            logprintf("%d\t%s\t%d\t%s", i, pPlayerPool->m_szPlayerName[i],
                       pRak->GetLastPing(player_id),
                       inet_ntoa(*(struct in_addr *)&player_id));
         }
@@ -317,29 +316,35 @@ void con_exec()
     }
     memset(szLine, 0, sizeof(szLine));
     while (fgets(szLine, 1024, f)) {
-        if ((int)strlen(szLine) > 1024) {
+        int iLen = (int)strlen(szLine);
+        if (iLen > 1024) {
             continue;
         }
-        if ((int)strlen(szLine) > 0 && szLine[strlen(szLine) - 1] == '\n') {
+        if (iLen > 0 && szLine[iLen - 1] == '\n') {
             szLine[strlen(szLine) - 1] = '\0';
         }
-        if ((int)strlen(szLine) > 0 && szLine[strlen(szLine) - 1] == '\r') {
+        iLen = (int)strlen(szLine);
+        if (iLen > 0 && szLine[iLen - 1] == '\r') {
             szLine[strlen(szLine) - 1] = '\0';
         }
         if (!szLine[0]) {
             continue;
         }
 
-        for (int i = 0; i < (int)strlen(szLine) - 1; i++) {
+        for (unsigned int i = 0; i < strlen(szLine) - 1; i++) {
             if ((szLine[i] == '/' && szLine[i + 1] == '/') || szLine[i] == '#') {
                 szLine[i] = '\0';
                 break;
             }
         }
 
-        if ((int)strlen(szLine) > 2 && szLine[0] != '/' && szLine[1] != '/') {
+        if (strlen(szLine) > 2 && szLine[0] != '/' && szLine[1] != '/') {
             memset(szVar, 0, sizeof(szVar));
-            for (int i = 0; szLine[i] != '\0' && szLine[i] != ' '; i++) {
+            for (int i = 0; szLine[i] != '\0'; i++) {
+                if (szLine[i] == ' ') {
+                    szVar[i] = '\0';
+                    break;
+                }
                 szVar[i] = szLine[i];
             }
             if (pConsole->FindVariable(szVar)) {

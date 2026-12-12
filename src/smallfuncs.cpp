@@ -352,22 +352,20 @@ struct CUnk00462940 {
     int m_14;
     int m_18;
     int m_1c;
-    __declspec(noinline) void Init00460B10()
-    {
-        m_4 = 0x67452301;
-        m_8 = (int)0xefcdab89;
-        m_c = (int)0x98badcfe;
-        m_10 = 0x10325476;
-        m_14 = (int)0xc3d2e1f0;
-        m_18 = 0;
-        m_1c = 0;
-    }
 };
+
+// 0x00460b10 is the constructor of the base subobject (SHA1 state init);
+// calling it as a constructor is what lets VC7.1 keep `this` in ecx across
+// the call (mov eax, ecx afterwards, no esi save).
+struct CBase00462940 {
+    CBase00462940();
+};
+void *operator new(unsigned int, void *p);
 
 #pragma optimize("s", on)
 CUnk00462940::CUnk00462940()
 {
-    Init00460B10();
+    new (this) CBase00462940;
 }
 #pragma optimize("", on)
 

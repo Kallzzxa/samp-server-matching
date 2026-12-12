@@ -232,45 +232,41 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     pPluginData->Unload = (Unload_t)GetProcAddress(pPluginData->hModule, "Unload");
     pPluginData->Supports = (Supports_t)GetProcAddress(pPluginData->hModule, "Supports");
 
-    if (!pPluginData->Load || !pPluginData->Supports) {
+    if (pPluginData->Load && pPluginData->Supports) {
+        pPluginData->dwSupportFlags = pPluginData->Supports();
+        if ((int)(pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) <= 0x220) {
+            if (pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES) {
+                pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
+                pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
+            } else {
+                pPluginData->AmxLoad = NULL;
+                pPluginData->AmxUnload = NULL;
+            }
+
+            if (pPluginData->dwSupportFlags & SUPPORTS_PROCESS_TICK) {
+                pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
+            } else {
+                pPluginData->ProcessTick = NULL;
+            }
+
+            if (pPluginData->Load(m_pPluginData)) {
+                m_Plugins.push_back(pPluginData);
+                return TRUE;
+            }
+        } else {
+            logprintf("  Unsupported version - This plugin requires version %x.",
+                      pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK);
+        }
+    } else {
         logprintf("  Plugin does not conform to architecture.");
-        goto fail;
     }
 
-    pPluginData->dwSupportFlags = pPluginData->Supports();
-    if ((int)(pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) {
-        logprintf("  Unsupported version - This plugin requires version %x.",
-                  pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK);
-        goto fail;
-    }
-
-    if (pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES) {
-        pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
-        pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
-    } else {
-        pPluginData->AmxLoad = NULL;
-        pPluginData->AmxUnload = NULL;
-    }
-
-    if (pPluginData->dwSupportFlags & SUPPORTS_PROCESS_TICK) {
-        pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
-    } else {
-        pPluginData->ProcessTick = NULL;
-    }
-
-    if (pPluginData->Load(m_pPluginData)) {
-        m_Plugins.push_back(pPluginData);
-        return TRUE;
-    }
-
-fail:
     FreeLibrary(pPluginData->hModule);
     delete pPluginData;
     return FALSE;
 }
 
 // 0x0046a740
-#pragma optimize("s", on)
 void CPlugins::LoadPlugins(const char *szSearchPath)
 {
     char szPath[MAX_PATH];
@@ -303,4 +299,3 @@ void CPlugins::LoadPlugins(const char *szSearchPath)
 
     logprintf(" Loaded %d plugins.\n", GetPluginCount());
 }
-#pragma optimize("", on)

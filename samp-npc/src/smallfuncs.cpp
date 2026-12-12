@@ -370,7 +370,7 @@ struct CUnk004041C0 {
 
 CId004041C0 CUnk004041C0::Get()
 {
-    return CId004041C0(m_id);
+    return m_id;
 }
 
 // 0x00413330

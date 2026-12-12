@@ -12,10 +12,12 @@ extern void OutputDebugStringFormat(const char *szMsg); // 0x0049e3a0 (pending)
 void logprintf(const char *szFormat, ...)
 {
     time_t rawtime;
+    char _pad[4];
     struct tm *timeinfo;
     char time_buf[256];
     char tmp_buf[2048];
     char oem_buf[2048];
+    char _pad2[8];
     va_list args;
 
     va_start(args, szFormat);
@@ -95,8 +97,9 @@ double GetElapsedTime()
             prev = prev_counter;
         }
         __int64 delta = cur.QuadPart - prev.QuadPart;
+        double result = (double)delta / (double)perf_freq.QuadPart;
         prev_counter = cur;
-        return (double)delta / (double)perf_freq.QuadPart;
+        return result;
     } else {
         double cur_sec = (double)timeGetTime() * 0.001;
         double prev;
@@ -106,8 +109,9 @@ double GetElapsedTime()
         } else {
             prev = prev_time;
         }
+        double result = cur_sec - prev;
         prev_time = cur_sec;
-        return cur_sec - prev;
+        return result;
     }
 }
 

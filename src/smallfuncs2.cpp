@@ -223,8 +223,9 @@ struct CId004501F0 {
     unsigned short port;
     CId004501F0() {}
     CId004501F0(const CId004501F0 &other)
-        : binaryAddress(other.binaryAddress), port(other.port)
     {
+        binaryAddress = other.binaryAddress;
+        port = other.port;
     }
     void CopyTo(CId004501F0 *p)
     {
@@ -247,7 +248,7 @@ struct CUnk004501F0 {
 
 CId004501F0 CUnk004501F0::Get()
 {
-    return CId004501F0(m_id);
+    return m_id;
 }
 
 // 0x00460a40
@@ -332,7 +333,9 @@ int CUnk0045C8F0::Pop()
     if (!m_count) {
         return Fail004A12F1(0x154);
     }
-    return m_p[m_count-- - 1];
+    int iValue = m_p[m_count - 1];
+    m_count--;
+    return iValue;
 }
 
 // 0x0046a890
