@@ -59,7 +59,7 @@ extern unsigned int g_004BF16C[];
 // ---- range encoder ----
 
 // 0x0048bd40
-void Func0048BD40(CRange34 *rc)
+__declspec(noinline) void Func0048BD40(CRange34 *rc)
 {
     rc->m_24 = 0;
     rc->m_20 = 0;
@@ -79,7 +79,7 @@ int Func0048BD50(CRange34 *rc, CAlloc34 *alloc)
 }
 
 // 0x0048bd80
-void Func0048BD80(CRange34 *rc, CAlloc34 *alloc)
+__declspec(noinline) void Func0048BD80(CRange34 *rc, CAlloc34 *alloc)
 {
     alloc->Free(alloc, rc->m_20);
     rc->m_20 = 0;
@@ -99,7 +99,7 @@ void Func0048BDA0(CRange34 *rc)
 }
 
 // 0x0048bdd0
-void Func0048BDD0(CRange34 *rc)
+__declspec(noinline) void Func0048BDD0(CRange34 *rc)
 {
     if (!rc->m_30) {
         unsigned int size = (unsigned int)(rc->m_18 - rc->m_20);
@@ -137,7 +137,7 @@ void Func0048BE10(CRange34 *rc)
 }
 
 // 0x0048beb0
-void Func0048BEB0(CRange34 *rc)
+__declspec(noinline) void Func0048BEB0(CRange34 *rc)
 {
     int i;
     for (i = 5; i != 0; i--) {
@@ -146,7 +146,7 @@ void Func0048BEB0(CRange34 *rc)
 }
 
 // 0x0048bed0
-void Func0048BED0(CRange34 *rc, unsigned int value, unsigned int count)
+__declspec(noinline) void Func0048BED0(CRange34 *rc, unsigned int value, unsigned int count)
 {
     do {
         count--;
@@ -162,7 +162,7 @@ void Func0048BED0(CRange34 *rc, unsigned int value, unsigned int count)
 }
 
 // 0x0048bf20
-void Func0048BF20(CRange34 *rc, unsigned short *prob, unsigned int symbol)
+__declspec(noinline) void Func0048BF20(CRange34 *rc, unsigned short *prob, unsigned int symbol)
 {
     unsigned int bound = (rc->m_0 >> 11) * *prob;
     if (!symbol) {
@@ -265,7 +265,7 @@ unsigned int Func0048C0B0(unsigned int symbol, unsigned int match,
 }
 
 // 0x0048c110
-void Func0048C110(CRange34 *rc, unsigned short *probs,
+__declspec(noinline) void Func0048C110(CRange34 *rc, unsigned short *probs,
                   unsigned int numBits, unsigned int value)
 {
     unsigned int m = 1;
@@ -279,7 +279,7 @@ void Func0048C110(CRange34 *rc, unsigned short *probs,
 }
 
 // 0x0048c150
-void Func0048C150(CRange34 *rc, unsigned short *probs,
+__declspec(noinline) void Func0048C150(CRange34 *rc, unsigned short *probs,
                   int numBits, unsigned int value)
 {
     unsigned int m = 1;
@@ -308,7 +308,7 @@ unsigned int Func0048C1A0(unsigned int value, unsigned int numBits,
 }
 
 // 0x0048c1e0
-unsigned int Func0048C1E0(unsigned int value, unsigned int numBits,
+__declspec(noinline) unsigned int Func0048C1E0(unsigned int value, unsigned int numBits,
                           unsigned short *probs, unsigned int *prices)
 {
     unsigned int m = 1;
@@ -376,7 +376,7 @@ void Func0048C320(unsigned int *prices, unsigned short *probs,
 }
 
 // 0x0048c430 (orig: esi=len, edi=index, stack=prices, ret 4)
-void Func0048C430(CLen34 *len, unsigned int index, unsigned int *prices)
+__declspec(noinline) void Func0048C430(CLen34 *len, unsigned int index, unsigned int *prices)
 {
     Func0048C320(prices, (unsigned short *)len, index, EU(len, 0x404),
                  (unsigned int *)EP(len, 0x408 + index * 0x440));
@@ -384,7 +384,7 @@ void Func0048C430(CLen34 *len, unsigned int index, unsigned int *prices)
 }
 
 // 0x0048c470
-void Func0048C470(CLen34 *len, unsigned int num, unsigned int *prices)
+__declspec(noinline) void Func0048C470(CLen34 *len, unsigned int num, unsigned int *prices)
 {
     unsigned int i;
     for (i = 0; i < num; i++) {
@@ -393,7 +393,7 @@ void Func0048C470(CLen34 *len, unsigned int num, unsigned int *prices)
 }
 
 // 0x0048c490
-void Func0048C490(CRange34 *rc, CLen34 *len, unsigned int symbol,
+__declspec(noinline) void Func0048C490(CRange34 *rc, CLen34 *len, unsigned int symbol,
                   unsigned int posState, unsigned int *prices,
                   int check)
 {
@@ -538,7 +538,7 @@ void Func0048C6A0(CEnc34 *enc, unsigned int index, unsigned int *out)
 }
 
 // 0x0048dc50 (write end marker)
-void Func0048DC50(CEnc34 *enc, unsigned int posState)
+__declspec(noinline) void Func0048DC50(CEnc34 *enc, unsigned int posState)
 {
     CRange34 *rc = (CRange34 *)EP(enc, 0x98);
     Func0048BF20(rc, EPROB(enc, 0x32408 + ((EU(enc, 0x44) << 4) +
@@ -570,12 +570,15 @@ void Func0048DD50(CEnc34 *enc, unsigned int posState)
 }
 
 // 0x0048dd90
-void Func0048DD90(CEnc34 *enc)
+__declspec(noinline) void Func0048DD90(CEnc34 *enc)
 {
+    unsigned int *prices = (unsigned int *)EP(enc, 0x30d34);
+    unsigned short *probs = EPROB(enc, 0x32a4c);
+    unsigned int *out = (unsigned int *)EP(enc, 0x323c8);
     unsigned int i;
     for (i = 0; i < 0x10; i++) {
-        EU(enc, 0x323c8 + i * 4) = Func0048C1E0(i, 4,
-            EPROB(enc, 0x32a4c), (unsigned int *)EP(enc, 0x30d34));
+        *out = Func0048C1E0(i, 4, probs, prices);
+        out++;
     }
     EI(enc, 0x84) = 0;
 }
@@ -591,8 +594,8 @@ void Func0048DF80(CEnc34 *enc)
     char local[0x38];
     Func0048BD40((CRange34 *)EP(enc, 0x98));
     Helper0048A9B0(EP(enc, 0xd0));
-    Helper0048BA50(local + 4);
-    Helper0048BC40(enc, local + 8);
+    Helper0048BA50(local);
+    Helper0048BC40(enc, local + 4);
     Helper0048BBD0((char *)EP(enc, 0x30534));
     Func0048C020((unsigned int *)EP(enc, 0x30d34));
     EI(enc, 0x60) = 0;
@@ -603,7 +606,7 @@ extern int Helper0048E010(CEnc34 *enc, CAlloc34 *alloc);
 extern void Helper0048AA90(void *p, void *q);
 
 // 0x0048e040 (encoder free)
-void Func0048E040(CEnc34 *enc, void *unused, CAlloc34 *alloc)
+void Func0048E040(CEnc34 *enc, CAlloc34 *alloc)
 {
     Helper0048AA90(EP(enc, 0xd0), alloc);
     Helper0048E010(enc, alloc);
@@ -654,19 +657,17 @@ int Func0048E660(CEnc34 *enc, CAlloc34 *alloc, unsigned int size,
 extern void Helper0048DDE0(CEnc34 *enc);
 
 // 0x0048e890
-void Func0048E890(CEnc34 *enc)
+__declspec(noinline) void Func0048E890(CEnc34 *enc)
 {
-    unsigned int num;
     if (!EI(enc, 0x64)) {
         Helper0048DDE0(enc);
         Func0048DD90(enc);
     }
     EU(enc, 0x376b8) = EU(enc, 0x2c) - 1;
     EU(enc, 0x32e70) = EU(enc, 0x2c) - 1;
-    num = 1 << EU(enc, 0x50);
-    Func0048C470((CLen34 *)EP(enc, 0x32a6c), num,
+    Func0048C470((CLen34 *)EP(enc, 0x32a6c), 1 << EU(enc, 0x50),
                  (unsigned int *)EP(enc, 0x30d34));
-    Func0048C470((CLen34 *)EP(enc, 0x372b4), num,
+    Func0048C470((CLen34 *)EP(enc, 0x372b4), 1 << EU(enc, 0x50),
                  (unsigned int *)EP(enc, 0x30d34));
 }
 
@@ -711,20 +712,24 @@ int Func0048E900(CEnc34 *enc, unsigned int size, CAlloc34 *alloc,
 }
 
 // 0x0048e9a0
-void Func0048E9A0(CEnc34 *enc, unsigned int a, unsigned int b)
+__declspec(noinline) void Func0048E9A0(CEnc34 *enc, unsigned int a, unsigned int b)
 {
     EB(enc, 0xef) = 1;
     EU(enc, 0x104) = a;
     EU(enc, 0x11c) = b;
 }
 
-// 0x0048e9c0
-int Func0048E9C0(CEnc34 *enc, unsigned int a, unsigned int b,
+extern void Helper0048E9A0(unsigned int a, unsigned int b);
+extern int Helper0048E900(unsigned int size, void *alloc,
+                          unsigned int a4);
+
+// 0x0048e9c0 (orig: enc in eax for e9a0, in esi for e900)
+__declspec(noinline) int Func0048E9C0(CEnc34 *enc, unsigned int a, unsigned int b,
                  unsigned int c, unsigned int d, unsigned int e)
 {
-    Func0048E9A0(enc, a, b);
+    Helper0048E9A0(a, b);
     EI(enc, 0x74) = 1;
-    return Func0048E900(enc, d, (CAlloc34 *)d, e);
+    return Helper0048E900(d, (void *)d, e);
 }
 
 extern int Helper0048E0B0(CEnc34 *enc, int a, int b, int c);
@@ -754,39 +759,44 @@ int Func0048EA50(CEnc34 *enc, CStream34 *stream)
     }
 }
 
-// 0x0048eb80 (LzmaEnc_Encode shape)
-int Func0048EB80(CEnc34 *enc, unsigned int *inSize, unsigned int a3,
-                 unsigned int a4, void *a5, void *a6, void *a7,
-                 void *a8)
+extern int Helper0048EA50(void *progress);
+
+// 0x0048eb80 (LzmaEnc_Encode shape, 9 stack args)
+int Func0048EB80(CEnc34 *enc, void *dest, unsigned int *destLen,
+                 void *src, unsigned int srcLen, int writeEndMark,
+                 void *progress, void *alloc, void *allocBig)
 {
     struct {
         void *vtbl;
+        void *dest;
+        unsigned int remaining;
         unsigned int field;
     } local;
     int r;
+    local.remaining = *destLen;
+    local.dest = dest;
+    EI(enc, 0x68) = writeEndMark;
+    *(void **)EP(enc, 0xbc) = &local;
     local.vtbl = (void *)0x0048ea00;
     local.field = 0;
-    EI(enc, 0x68) = (int)a4;
-    *(void **)EP(enc, 0xbc) = &local;
-    r = Func0048E9C0(enc, a3, a4, (unsigned int)a5,
-                     (unsigned int)a6, (unsigned int)a7);
+    r = Func0048E9C0(enc, (unsigned int)src, srcLen, 0,
+                     (unsigned int)alloc, (unsigned int)allocBig);
     if (r == 0) {
-        r = Func0048EA50(enc, (CStream34 *)a8);
-        if (r == 0 &&
-            (EU(enc, 0x78) != (unsigned int)a5 || EU(enc, 0x7c) != 0)) {
+        r = Helper0048EA50(progress);
+        if (r == 0 && (EU(enc, 0x78) != srcLen || EU(enc, 0x7c) != 0)) {
             r = 11;
         }
     }
-    *inSize -= local.field;
-    if (a3) {
+    *destLen -= local.remaining;
+    if (local.field) {
         r = 7;
     }
     return r;
 }
 
-extern int Helper0048EC30(int a1, int a2, int a3, int a4, void *a5,
-                          void *a6, void *a7, int a8, int a9,
-                          int a10, void *a11);
+extern int Helper0048EC30(int a1, int a2, int a3, int a4, void *props,
+                          int a5, int a6, int a7, int a8,
+                          void *a9, void *a10);
 
 // 0x0048ecc0 (stdcall, ret 0x34; LzmaCompress shape)
 int __stdcall Func0048ECC0(int a1, int a2, int a3, int a4, int a5,
@@ -795,16 +805,15 @@ int __stdcall Func0048ECC0(int a1, int a2, int a3, int a4, int a5,
 {
     int props[14];
     Helper0048BA50(props);
-    props[1] = a4;
-    props[0] = a3;
-    props[5] = a5;
-    props[6] = a8;
-    props[4] = a7;
-    props[2] = a6;
-    props[7] = a9;
-    props[11] = a13;
-    return Helper0048EC30(a1, a2, a3, a4, props, (void *)a10,
-                          (void *)a11, 0, 0, a12, (void *)a13);
+    props[1] = a8;
+    props[0] = a7;
+    props[4] = a9;
+    props[6] = a11;
+    props[5] = a10;
+    props[8] = a12;
+    props[13] = a13;
+    return Helper0048EC30(a1, a2, a3, a4, props, a5, a6, 0, 0,
+                          (void *)0x004d4938, (void *)0x004d4938);
 }
 
 // 0x0048f000 (quaternion to 3x3 matrix, 9 out pointers)
@@ -813,9 +822,13 @@ void Func0048F000(float w, float x, float y, float z,
                   float *m10, float *m11, float *m12,
                   float *m20, float *m21, float *m22)
 {
-    *m00 = w * w + x * x - y * y - z * z;
-    *m11 = w * w - x * x + y * y - z * z;
-    *m22 = w * w - x * x - y * y + z * z;
+    float ww = w * w;
+    float xx = x * x;
+    float yy = y * y;
+    float zz = z * z;
+    *m00 = ww + xx - yy - zz;
+    *m11 = ww - xx + yy - zz;
+    *m22 = ww - xx - yy + zz;
     *m10 = (x * y + w * z) * 2.0f;
     *m01 = (x * y - w * z) * 2.0f;
     *m20 = (x * z - w * y) * 2.0f;

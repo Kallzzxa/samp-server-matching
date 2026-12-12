@@ -36,9 +36,10 @@ extern void *Helper004A165A(void *buf, void *p); // _CreateFrameInfo
 extern void Helper004A16A3(void *frameInfo);
 extern void *Helper004A16EF(void *handler, void *a, void *establisher,
                             void *b, int c);
-extern void Helper004A139D(void *p, void *fn);
+extern void __stdcall Helper004A139D(void *p, void *fn);
 extern void Helper004A9E8D();                   // _inconsistency
-extern void Helper004A9EC0(void *action, void *establisher, int code);
+extern void __stdcall Helper004A9EC0(void *action, void *establisher,
+                                      int code);
 
 struct CPtd36 {
     char _pad[0x7c];
@@ -106,6 +107,7 @@ void __fastcall Func004A1815(int code)
 void __stdcall Func004A184A(void *ptr, unsigned int size, int count,
                             Dtor36 dtor)
 {
+    volatile int _reserved[3];
     __try {
         while (--count >= 0) {
             ptr = (char *)ptr - size;
@@ -148,10 +150,10 @@ void Func004A18F0(int done, void *ptr, unsigned int size, int count,
 void __stdcall Func004A1908(void *ptr, unsigned int size, int count,
                             Dtor36 ctor, Dtor36 dtor)
 {
-    int i = 0;
+    int i;
     int done = 0;
     __try {
-        for (; i < count; i++) {
+        for (i = 0; i < count; i++) {
             ctor(ptr);
             ptr = (char *)ptr + size;
         }
@@ -174,10 +176,12 @@ void Func004A1952(int done, void *ptr, unsigned int size, int i,
 }
 
 // ---- 0x004a1d62 (call unlock(8) funclet) ----
+#pragma optimize("g", off)
 void Func004A1D62()
 {
     Helper004A2804();
 }
+#pragma optimize("g", on)
 
 // ---- SEH unlock funclets ----
 // Originals take the FILE*/fd in esi/ebx (parent frame register) or
@@ -392,7 +396,8 @@ extern "C" int _sopen(const char *name, int oflag, int shflag, int pmode)
     int fh;
     int r;
     __try {
-        r = Helper004A6B6C(shflag, &flag, &fh, name, oflag, pmode);
+        r = ((int (__fastcall *)(int, ...))&Helper004A6B6C)(
+            shflag, &flag, &fh, name, oflag, pmode);
     } __finally {
         if (flag) {
             Helper004AC340(fh);
@@ -517,9 +522,12 @@ void Func004A961B(CReg36 *pEstablisher, void *pThrow,
             }
             CUnwindEntry36 *entry = &pFuncInfo->m_8[state];
             state = entry->m_0;
-            if (entry->m_4) {
-                pEstablisher->m_8 = state;
-                Helper004A9EC0(entry->m_4, pEstablisher, 0x103);
+            __try {
+                if (entry->m_4) {
+                    pEstablisher->m_8 = state;
+                    Helper004A9EC0(entry->m_4, pEstablisher, 0x103);
+                }
+            } __finally {
             }
         }
     } __finally {
@@ -627,7 +635,6 @@ extern __declspec(dllimport) void *__stdcall Import004B20AC(
 
 extern "C" int __crtInitCritSecAndSpinCount(void *p, int spin)
 {
-    int r;
     if (!g_0051C5BC) {
         if (g_0051C1F0 != 1) {
             void *module = Import004B21C8(g_004C0A2C);
@@ -643,10 +650,9 @@ extern "C" int __crtInitCritSecAndSpinCount(void *p, int spin)
     }
 call:
     __try {
-        r = g_0051C5BC(p, spin);
+        return g_0051C5BC(p, spin);
     } __finally {
     }
-    return r;
 }
 
 #pragma optimize("t", on)

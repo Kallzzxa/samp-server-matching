@@ -82,7 +82,7 @@ struct CUnk0040CA90 {
     int m_28;
     int Get();
 };
-int CUnk0040CA90::Get() { return m_28; }
+__declspec(noinline) int CUnk0040CA90::Get() { return m_28; }
 
 struct CUnk0040CAA0 {
     char _pad[0x4];
@@ -437,36 +437,35 @@ unsigned char CUnk0044DA70::ReadBits(unsigned char *output,
                                      int numberOfBitsToRead,
                                      unsigned char alignBitsToRight)
 {
-    if (numberOfBitsToRead <= 0 ||
-        m_8 + numberOfBitsToRead > m_0) {
+    if (numberOfBitsToRead <= 0) {
+        return 0;
+    }
+    if (m_8 + numberOfBitsToRead > m_0) {
         return 0;
     }
     memset(output, 0, (numberOfBitsToRead + 7) >> 3);
-    unsigned char *p = output;
-    for (;;) {
-        int offsetMod8 = m_8 & 7;
-        unsigned char byte = (unsigned char)(m_c[m_8 >> 3] << offsetMod8);
-        byte |= *p;
-        *p = byte;
+    unsigned char *outputPtr = output;
+    int offsetMod8 = m_8 & 7;
+    do {
+        unsigned char dataByte = *outputPtr;
+        dataByte |= (unsigned char)(m_c[m_8 >> 3] << offsetMod8);
+        *outputPtr = dataByte;
         if (offsetMod8 > 0 && numberOfBitsToRead > 8 - offsetMod8) {
-            byte = (unsigned char)(m_c[(m_8 >> 3) + 1] >> (8 - offsetMod8));
-            byte |= *p;
-            *p = byte;
+            dataByte |= (unsigned char)(m_c[(m_8 >> 3) + 1] >>
+                                        (8 - offsetMod8));
+            *outputPtr = dataByte;
         }
         numberOfBitsToRead -= 8;
         if (numberOfBitsToRead < 0) {
             if (alignBitsToRight) {
-                *p = (unsigned char)(*p >> -numberOfBitsToRead);
+                *outputPtr >>= -numberOfBitsToRead;
             }
             m_8 += numberOfBitsToRead + 8;
         } else {
             m_8 += 8;
         }
-        p++;
-        if (numberOfBitsToRead <= 0) {
-            break;
-        }
-    }
+        outputPtr++;
+    } while (numberOfBitsToRead > 0);
     return 1;
 }
 
@@ -488,9 +487,9 @@ unsigned char CUnk0044DB30::ReadCompressed(unsigned char *output,
                                            int numberOfBitsToRead,
                                            unsigned char unsignedData)
 {
+    int byteCount = (numberOfBitsToRead >> 3) - 1;
     unsigned char hiByte;
     unsigned char loByte;
-    int byteCount = (numberOfBitsToRead >> 3) - 1;
     if (unsignedData) {
         hiByte = 0;
         loByte = 0;
@@ -502,11 +501,11 @@ unsigned char CUnk0044DB30::ReadCompressed(unsigned char *output,
         if (m_8 + 1 > m_0) {
             return 0;
         }
-        int bit = m_c[m_8 >> 3] & (0x80 >> (m_8 & 7));
-        m_8++;
-        if (!bit) {
+        if ((m_c[m_8 >> 3] & (0x80 >> (m_8 % 8))) == 0) {
+            m_8++;
             return ReadBits0044DA70(output, byteCount * 8 + 8, 1) != 0;
         }
+        m_8++;
         output[byteCount] = hiByte;
         byteCount--;
     }
@@ -548,13 +547,22 @@ void CUnk0044DD20::WriteBits(CUnk0044DD20 *input, int numberOfBitsToWrite)
         if (input->m_8 + 1 > input->m_0) {
             break;
         }
-        int bit = input->m_c[input->m_8 >> 3] &
-                  (0x80 >> (input->m_8 & 7));
-        input->m_8++;
-        if ((m_0 & 7) == 0) {
-            m_c[m_0 >> 3] = bit ? 0x80 : 0;
-        } else if (bit) {
-            m_c[m_0 >> 3] |= 0x80 >> (m_0 & 7);
+        int offsetMod8 = m_0 & 7;
+        if (offsetMod8 == 0) {
+            if (input->m_c[input->m_8 >> 3] &
+                (0x80 >> (input->m_8 % 8))) {
+                input->m_8++;
+                m_c[m_0 >> 3] = 0x80;
+            } else {
+                input->m_8++;
+                m_c[m_0 >> 3] = 0;
+            }
+        } else if (input->m_c[input->m_8 >> 3] &
+                   (0x80 >> (input->m_8 % 8))) {
+            input->m_8++;
+            m_c[m_0 >> 3] |= (unsigned char)(0x80 >> offsetMod8);
+        } else {
+            input->m_8++;
         }
         m_0++;
     }
@@ -586,22 +594,21 @@ struct CUnk0044E1D0 {
 
 void CUnk0044E1D0::Decode(char *data, unsigned int bits, void *out)
 {
-    if (bits == 0) {
-        return;
-    }
-    CBitLocal30 bs(data, (bits + 7) >> 3, 0);
-    CNode0044E1D0 *node = m_0;
-    while (bits > 0) {
-        if (bs.ReadBit0044D9F0()) {
-            node = node->m_c;
-        } else {
-            node = node->m_8;
+    if (bits > 0) {
+        CBitLocal30 bs(data, (bits + 7) >> 3, 0);
+        CNode0044E1D0 *node = m_0;
+        while (bits > 0) {
+            if (!bs.ReadBit0044D9F0()) {
+                node = node->m_8;
+            } else {
+                node = node->m_c;
+            }
+            if (!node->m_8 && !node->m_c) {
+                ((CBitOut30 *)out)->Write0044DF40((char *)node, 8, 1);
+                node = m_0;
+            }
+            bits--;
         }
-        if (!node->m_8 && !node->m_c) {
-            ((CBitOut30 *)out)->Write0044DF40((char *)node, 8, 1);
-            node = m_0;
-        }
-        bits--;
     }
 }
 
@@ -635,9 +642,9 @@ void CUnk0044E2A0::Push(int *value)
             buf[i] = m_0[(m_4 + i) % m_c];
         }
         m_8 = m_c;
-        m_c += m_c;
         int *old = m_0;
         m_4 = 0;
+        m_c += m_c;
         Helper004A1368(old);
         m_0 = buf;
     }
@@ -747,8 +754,8 @@ struct CUnk0044EC50 {
 
 void *CUnk0044EC50::Method(int cmpArg, int outArg)
 {
-    CCmp30 *cmp = (CCmp30 *)cmpArg;
     CNode0044EC50 **out = (CNode0044EC50 **)outArg;
+    CCmp30 *cmp = (CCmp30 *)cmpArg;
     g_004ED5A0 = m_4;
     *out = 0;
     m_8 = 3;
@@ -758,6 +765,7 @@ void *CUnk0044EC50::Method(int cmpArg, int outArg)
         return &g_004ED5A0;
     }
     if (cmp->Equal0044EBD0(g_004ED5A0->m_0)) {
+        m_8 = 3;
         return &g_004ED5A0;
     }
     for (;;) {
@@ -821,8 +829,8 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
         *count = 0;
         return 0;
     }
-    int found = 0;
     if (out) {
+        int found = 0;
         for (int i = 0; i < m_8; i++) {
             CEntry0044FF40 *e = &m_33c[i];
             if (e->m_0 && e->m_cb0 == 8) {
@@ -833,15 +841,17 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
                 found++;
             }
         }
+        *count = (unsigned short)found;
     } else {
+        int found = 0;
         for (int i = 0; i < m_8; i++) {
             CEntry0044FF40 *e = &m_33c[i];
             if (e->m_0 && e->m_cb0 == 8) {
                 found++;
             }
         }
+        *count = (unsigned short)found;
     }
-    *count = (unsigned short)found;
     return 0;
 }
 
@@ -852,15 +862,63 @@ struct CNew30 {
     void Method0044E700(int a);
 };
 
-struct CVtbl004504D0 {
-    char _pad[0x28];
-    unsigned char (__fastcall *m_28)(void *self, int dummy);
-    char _pad2[0xdc - 0x2c];
-    void (__fastcall *m_dc)(void *self, int flag);
-};
-
 struct CUnk004504D0 {
-    CVtbl004504D0 *m_0;
+    virtual void V0();
+    virtual void V1();
+    virtual void V2();
+    virtual void V3();
+    virtual void V4();
+    virtual void V5();
+    virtual void V6();
+    virtual void V7();
+    virtual void V8();
+    virtual void V9();
+    virtual unsigned char V10();
+    virtual void V11();
+    virtual void V12();
+    virtual void V13();
+    virtual void V14();
+    virtual void V15();
+    virtual void V16();
+    virtual void V17();
+    virtual void V18();
+    virtual void V19();
+    virtual void V20();
+    virtual void V21();
+    virtual void V22();
+    virtual void V23();
+    virtual void V24();
+    virtual void V25();
+    virtual void V26();
+    virtual void V27();
+    virtual void V28();
+    virtual void V29();
+    virtual void V30();
+    virtual void V31();
+    virtual void V32();
+    virtual void V33();
+    virtual void V34();
+    virtual void V35();
+    virtual void V36();
+    virtual void V37();
+    virtual void V38();
+    virtual void V39();
+    virtual void V40();
+    virtual void V41();
+    virtual void V42();
+    virtual void V43();
+    virtual void V44();
+    virtual void V45();
+    virtual void V46();
+    virtual void V47();
+    virtual void V48();
+    virtual void V49();
+    virtual void V50();
+    virtual void V51();
+    virtual void V52();
+    virtual void V53();
+    virtual void V54();
+    virtual void V55(int flag);
     char _pad[0x7dc - 4];
     CNew30 *m_7dc;
     CNew30 *m_7e0;
@@ -869,11 +927,12 @@ struct CUnk004504D0 {
 
 unsigned char CUnk004504D0::Method(int a1, int flag)
 {
-    if (m_0->m_28(this, 0)) {
+    if (V10()) {
         return 0;
     }
-    m_0->m_dc(this, flag);
-    if (flag) {
+    unsigned char f = (unsigned char)flag;
+    V55(f);
+    if (f) {
         m_7dc = new CNew30;
         m_7dc->Method0044E700(a1);
     } else {
@@ -907,19 +966,20 @@ void CUnk00450F10::Insert(int *value, unsigned int pos)
     } else {
         m_4--;
     }
-    for (unsigned int i = 0; i < pos; i++) {
+    unsigned int i;
+    for (i = 0; i < pos; i++) {
         m_0[m_4 + i] = m_0[m_4 + i + 1];
     }
-    m_0[m_4 + pos] = *value;
+    m_0[m_4 + i] = *value;
     if (m_8 == m_4) {
         int *buf = (int *)Helper004A12F1(m_c * 8);
         for (unsigned int i = 0; i < m_c; i++) {
             buf[i] = m_0[(m_4 + i) % m_c];
         }
         m_8 = m_c;
-        m_c += m_c;
         int *old = m_0;
         m_4 = 0;
+        m_c += m_c;
         Helper004A1368(old);
         m_0 = buf;
     }
@@ -983,11 +1043,14 @@ void Func004511E0(unsigned int *a, unsigned int bits)
     }
     if (rem) {
         unsigned int prev = a[0];
+        unsigned int cur = a[1];
         a[0] = prev << rem;
         for (int i = 1; i < 8; i++) {
-            unsigned int cur = a[i];
             a[i] = (cur << rem) | (prev >> (32 - rem));
             prev = cur;
+            if (i < 7) {
+                cur = a[i + 1];
+            }
         }
     }
 }

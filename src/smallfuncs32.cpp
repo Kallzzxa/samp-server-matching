@@ -27,7 +27,7 @@ extern void Helper004A25A7(void *f);              // rewind
 extern char *Helper004A1970(char *dst, const char *src, unsigned int n);
 extern long Helper004A21F6(const char *s, char **end, int base); // strtol
 extern char *Helper0049F8C0(const char *s, int c); // strchr
-extern int Helper00468F40(int c);                 // isxdigit
+extern int Helper00468F40(char c);                // isxdigit
 extern int Helper00401710(void *amx, const char *name, int *idx);
 extern int Helper00401C50(void *amx, int value);  // amx_Push
 extern int Helper00401C90(void *amx, int *ret, int idx); // amx_Exec
@@ -56,7 +56,8 @@ extern int Helper00495AE0(void *net, int id, int a, char *s);
 
 extern __declspec(dllimport) int __stdcall Import004B2060(void *h);
 extern __declspec(dllimport) unsigned int __stdcall Import004B20BC();
-extern __declspec(dllimport) char *__stdcall Import004B2258(int addr);
+struct CInAddr32 { unsigned int m_0; };
+extern __declspec(dllimport) char *__stdcall Import004B2258(CInAddr32 addr);
 extern void *__stdcall Helper0049F164(int flags, unsigned int pid);
 extern int __stdcall Helper0049F15E(void *snap, void *me);
 extern int __stdcall Helper0049F158(void *snap, void *me);
@@ -133,14 +134,15 @@ struct CRak32 {
 struct CSub00476680 {
     void *m_pp[256];
     unsigned short Method00488760(int a, int b, char *s);
-    void Method00488C10(int id, char *s);
+    void Method00488C10(unsigned short id, char *s);
 };
 
 struct CSub00477AC0 {
     char _pad[0x8400];
     void *m_8400[1024];
     unsigned short Method00487E90(char *s, int a, int b, int c, int d,
-                                  int e, int f, int g, int h);
+                                  int e, unsigned short f,
+                                  unsigned short g, unsigned char h);
     void Method00487FE0(int id, int a, char *s);
 };
 
@@ -182,15 +184,16 @@ struct CPlayerPool32 {
             int m_30d50;
         };
     };
-    CPlayer32 *GetPlayer(unsigned short id)
+    CPlayer32 *GetPlayer(int id)
     {
-        if (id >= 1000) {
+        if ((unsigned short)id >= 1000) {
             return 0;
         }
-        return m_25d84[id];
+        return m_25d84[(unsigned short)id];
     }
 };
 
+#pragma pack(push, 1)
 struct CObj32 {
     char _pad[0x64];
     unsigned short m_64;
@@ -199,6 +202,7 @@ struct CObj32 {
     void Method00489A60();
     float Method004840F0(float x, float y, float z);
 };
+#pragma pack(pop)
 
 struct CObjPool32 {
     union {
@@ -229,13 +233,23 @@ struct CPerPlayerObjPool32 {
     unsigned short Method00465460(int id, int a, void *v1, void *v2, int b);
 };
 
+struct CSub00475B50;
+
 struct CSub00475A70 {
     void *m_pp[128];
-    unsigned char Method004651A0(char *s, int a, int b, int c, int d, int e);
+    CSub00475B50 *Get(unsigned char id)
+    {
+        if (id >= 0x80) {
+            return 0;
+        }
+        return (CSub00475B50 *)m_pp[id];
+    }
+    unsigned char Method004651A0(char *s, int a, int b, unsigned char c,
+                                 int d, int e);
 };
 
 struct CSub00475B50 {
-    unsigned char Method00492DC0(int a, char *s);
+    unsigned char Method00492DC0(unsigned char a, char *s);
 };
 
 struct CPool00476010 {
@@ -246,7 +260,7 @@ struct CPool00476010 {
 struct CPool00477A00 {
     void *m_pp[1024];
     unsigned short Method00463E20(char *s, int a, int b, int c, int d,
-                                  int e, int f, int g);
+                                  int e, int f, unsigned char g);
     void Method00464060(int id, int a, char *s);
 };
 
@@ -293,8 +307,7 @@ void CUnk00467200::Wrap(unsigned short id)
     if (id < 0x800 && m_pp[id]) {
         unsigned short pid = id;
         CBit32 bs;
-        int x = pid;
-        bs.Write((char *)&x, 16, 1);
+        bs.Write((char *)&pid, 16, 1);
         for (int i = 0; i < 1000; i++) {
             if (m_6000[pid * 1000 + i]) {
                 g_004FC438->Send00493C10(g_sz004BB324, &bs, i, 2);
@@ -310,22 +323,24 @@ unsigned short CObjPool32::Wrap00467530(int model, int a, int b, int c,
 {
     if (model >= 400 && model <= 611) {
         unsigned short id = 1;
-        while (m_2014[id]) {
+        for (;;) {
+            if (!m_2014[id]) {
+                break;
+            }
             id++;
             if (id == 2000) {
-                return 0xffff;
+                break;
             }
         }
         if (id == 2000) {
             return 0xffff;
         }
-        CObj32 *obj = new CObj32(model, a, b, c, d, e);
-        m_3f54[id] = obj;
-        if (!obj) {
+        m_3f54[id] = new CObj32(model, a, b, c, d, e);
+        if (!m_3f54[id]) {
             return 0xffff;
         }
         m_count[(unsigned char)(model + 0x70)]++;
-        obj->m_64 = id;
+        m_3f54[id]->m_64 = id;
         m_2014[id] = 1;
         m_d4[id] = 0;
         Method00467490();
@@ -340,11 +355,11 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     CPlayerPool32 *pool = g_004FC438->m_8;
     int best = 0xffff;
     if (id < 2000 && m_2014[id] && pool) {
-        int count = pool->m_30d50;
         float bestdist = 100000.0f;
+        int count = pool->m_30d50;
         if (count >= 0) {
-            unsigned short i = 0;
-            for (;;) {
+            unsigned short i;
+            for (i = 0; (int)i <= count; i++) {
                 if (i < 1000 && pool->m_24de4[i] && !pool->m_2de6c[i]) {
                     CPlayer32 *player = pool->m_25d84[i];
                     if (player->m_2f95 && player->m_2f95 != 9 &&
@@ -358,10 +373,6 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
                             best = i;
                         }
                     }
-                }
-                i++;
-                if ((int)i > count) {
-                    break;
                 }
             }
         }
@@ -431,7 +442,7 @@ void Func004680F0(char *name)
 {
     void *f = Helper0049FBE9(name, g_sz004BB534);
     if (f) {
-        char buf[256];
+        char buf[264];
         Helper0049FC99(g_sz004BB514, f);
         Func00467E90(g_004F72F4->m_b8, buf);
         Helper0049F710(g_004F72F8, g_sz004BB440, g_sz004BB508,
@@ -456,7 +467,7 @@ int Func00468F70(char *s)
         Helper00468F40(s[2]) && s[3] && Helper00468F40(s[3]) && s[4] &&
         Helper00468F40(s[4]) && s[5] && Helper00468F40(s[5]) && s[6] &&
         Helper00468F40(s[6]) && s[7] && s[7] == '}') {
-        char buf[17] = {0};
+        __declspec(align(4)) char buf[17] = {0};
         Helper004A1970(buf, s + 1, 6);
         return (int)Helper004A21F6(buf, 0, 16);
     }
@@ -466,9 +477,9 @@ int Func00468F70(char *s)
 // 0x004697f0 (double SHA1 hex digest of the second string)
 void Func004697F0(char *a, char *b, char *out, int size)
 {
-    char digest[20];
+    char hex[65];
     char ctx[0x6c];
-    char hex[41];
+    char digest[20];
     Helper004695C0(ctx);
     int len = (int)strlen(b);
     if (len) {
@@ -604,10 +615,10 @@ CStr32 &CStr32::assign(const char *ptr, unsigned int count)
 
 // 0x0046acc0 (unload a script from the pool)
 struct CUnk0046ACC0 {
-    void *m_pp[1];
     union {
         struct {
-            char _p1[0x40];
+            void *m_pp[1];
+            char _p1[0x40 - 4];
             char m_name[1][0xff];
         };
         struct {
@@ -626,10 +637,9 @@ extern CSub0046ACC0 *g_004FC440;
 
 void CUnk0046ACC0::Wrap(int id)
 {
-    int idx;
     int ret;
-    if (Helper00401710(m_pp[id], g_sz004BBB30, &idx) == 0) {
-        Helper00401C90(m_pp[id], &ret, idx);
+    if (Helper00401710(m_pp[id], g_sz004BBB30, &ret) == 0) {
+        Helper00401C90(m_pp[id], &ret, ret);
     }
     if (g_004FC438->m_3c) {
         Helper00482EC0(m_pp[id]);
@@ -717,7 +727,7 @@ int CUnk0046F1C0::Wrap(int a, int b, int c, int d, int *e, int *f)
 }
 
 // 0x0046fa70 (load an AMX file)
-int Func0046FA70(char *name, void *out)
+int Func0046FA70(void *out, char *name)
 {
     void *f = Helper0049FBE9(name, g_sz004B25A0);
     if (!f) {
@@ -725,9 +735,9 @@ int Func0046FA70(char *name, void *out)
     }
     char buf[0x38];
     Helper0049FF46(buf, 0x38, 1, f);
-    Helper00401020((int *)(buf + 0x10));
-    Helper00401020((int *)(buf + 0x10));
-    Helper00401020((int *)(buf + 0x2c));
+    Helper00401020((int *)(buf + 4));
+    Helper00401020((int *)buf);
+    Helper00401020((int *)(buf + 0x18));
     if (*(unsigned short *)buf != 0xf1e0) {
         Helper0049FC48(f);
         return 0x11;
@@ -773,13 +783,14 @@ int Func00470990(void *amx, int *params)
         str = 0;
     }
     char *name;
-    if (id < 1000) {
-        name = g_004FC438->m_8->m_26d24[id];
+    if ((unsigned short)params[1] < 1000) {
+        name = g_004FC438->m_8->m_26d24[(unsigned short)params[1]];
     } else {
         name = 0;
     }
-    g_004FC438->Method004940E0(name, Import004B2258(pid.m_0), str);
-    g_004FC438->Method00494040(id);
+    g_004FC438->Method004940E0(name, Import004B2258(*(CInAddr32 *)&pid.m_0),
+                               str);
+    g_004FC438->Method00494040((unsigned short)params[1]);
     return 1;
 }
 
@@ -787,9 +798,8 @@ int Func00470990(void *amx, int *params)
 int Func00471210(void *amx, int *params)
 {
     CBit32 bs;
-    unsigned short id = (unsigned short)params[1];
-    if (g_004FC438->m_8 && id < 1000 &&
-        g_004FC438->m_8->m_24de4[id]) {
+    if (g_004FC438->m_8 && (unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
         g_004FC438->Send00493C10(g_sz004BE4F4, &bs, params[1], 2);
         return 1;
     }
@@ -820,16 +830,17 @@ int Func004717E0(CDef004717E0 *s)
         Helper00491FA0(g_sz004BE4F8);
         return 0;
     }
-    int x = s->m_8;
-    int y = s->m_c;
-    int z = s->m_10;
-    int id = g_004FC438->m_c->Wrap00467530(s->m_4, (int)&x, s->m_14,
-                                           s->m_18, s->m_1c, respawn);
-    if ((unsigned short)id && (unsigned short)id != 0xffff &&
-        s->m_0 / 4 >= 9 && s->m_24) {
+    int vec[3];
+    int n = s->m_0 / 4;
+    vec[0] = s->m_8;
+    vec[1] = s->m_c;
+    vec[2] = s->m_10;
+    unsigned short id = g_004FC438->m_c->Wrap00467530(
+        s->m_4, (int)vec, s->m_14, s->m_18, s->m_1c, respawn);
+    if (id && id != 0xffff && n >= 9 && s->m_24) {
         g_004FC438->m_c->Method00467470(id)->Method00489A60();
     }
-    return (unsigned short)id;
+    return id;
 }
 
 // 0x00471a80 (PAWN native: player string)
@@ -887,7 +898,7 @@ int Func00471B70(void *amx, int *params)
     } else {
         str = g_004FC400;
     }
-    Helper00495AE0(g_004FC438, id, params[2], str);
+    Helper00495AE0(g_004FC438, (unsigned short)params[1], params[2], str);
     return 1;
 }
 
@@ -895,10 +906,11 @@ int Func00471B70(void *amx, int *params)
 int Func00472B70(void *amx, int *params)
 {
     CBit32 bs;
-    unsigned short id = (unsigned short)params[1];
-    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
-        g_004FC438->m_8->m_2334[id] = 0;
-        g_004FC438->Send00493C10(g_sz004BE528, &bs, params[1], 2);
+    if ((unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+        g_004FC438->m_8->m_2334[(unsigned short)params[1]] = 0;
+        g_004FC438->Send00493C10(g_sz004BE528, &bs,
+                                 (unsigned short)params[1], 2);
         return 1;
     }
     return 0;
@@ -907,7 +919,7 @@ int Func00472B70(void *amx, int *params)
 // 0x004735b0 (PAWN native: player network stats string)
 int Func004735B0(void *amx, int *params)
 {
-    char buf[4097] = {0};
+    __declspec(align(4)) char buf[4097] = {0};
     CRak32 *rak = g_004FC438->m_40;
     CId32 id;
     rak->GetId(&id, params[1]);
@@ -940,9 +952,9 @@ int Func004739B0(void *amx, int *params)
     if (stats) {
         stats += 0x2f8;
         if (stats) {
-            f = (float)((double)*( __int64 *)(stats + 0x98) *
+            f = (float)((double)*(unsigned __int64 *)(stats + 0x98) *
                         (double)g_004BA754 /
-                        (double)*(__int64 *)(stats + 0xc0));
+                        (double)*(unsigned __int64 *)(stats + 0xc0));
         }
     }
     return *(int *)&f;
@@ -951,7 +963,7 @@ int Func004739B0(void *amx, int *params)
 // 0x00473b70 (PAWN native: server network stats string)
 int Func00473B70(void *amx, int *params)
 {
-    char buf[4097] = {0};
+    __declspec(align(4)) char buf[4097] = {0};
     Helper0049F710(buf, g_sz004BE588, g_004FC438->m_4c);
     int handle = g_004FC438->m_40->V004735B0(g_004CFB80);
     if (!handle) {
@@ -967,11 +979,11 @@ int Func00473B70(void *amx, int *params)
 // 0x00473c80 (PAWN native: string with parameter-count checks)
 int Func00473C80(void *amx, int *params)
 {
-    if (params[0] < 16) {
+    if ((unsigned int)params[0] < 16) {
         Helper00491FA0(g_sz004BE5C8, params[0]);
         return 0;
     }
-    if (params[0] > 0x410) {
+    if ((unsigned int)params[0] > 0x410) {
         Helper00491FA0(g_sz004BE59C, params[0]);
         return 0;
     }
@@ -1012,10 +1024,10 @@ int Func00473FF0(void *amx, int *params)
         if (str1) {
             Helper00403350(str1, cell, 0, len + 1);
         } else {
-            str1 = g_004FC400;
+            str1 = 0;
         }
     } else {
-        str1 = g_004FC400;
+        str1 = 0;
     }
     Helper00403100(amx, params[2], &cell);
     Helper004031D0(cell, &len);
@@ -1025,9 +1037,15 @@ int Func00473FF0(void *amx, int *params)
         if (str2) {
             Helper00403350(str2, cell, 0, len + 1);
         } else {
-            str2 = g_004FC400;
+            str2 = 0;
         }
     } else {
+        str2 = 0;
+    }
+    if (!str1) {
+        str1 = g_004FC400;
+    }
+    if (!str2) {
         str2 = g_004FC400;
     }
     Func004697F0(str1, str2, buf, 0x41);
@@ -1037,8 +1055,8 @@ int Func00473FF0(void *amx, int *params)
 // 0x00474240 (PAWN native: split a player string at ':')
 int Func00474240(void *amx, int *params)
 {
-    char buf1[32] = {0};
-    char buf2[32] = {0};
+    __declspec(align(4)) char buf1[32] = {0};
+    __declspec(align(4)) char buf2[32] = {0};
     char *s = Helper0048F870((unsigned short)params[1]);
     if (s) {
         char *colon = Helper0049F8C0(s, ':');
@@ -1069,12 +1087,13 @@ int Func004756B0(void *amx, int *params)
     v2[1] = params[7];
     v2[2] = params[8];
     unsigned short oid = g_004FC438->m_14->Method00465460(
-        id, params[2], v1, v2, params[9]);
-    if (oid != 0xffff && oid < 2000 && id < 1000) {
-        CObj00475830 *obj =
-            (CObj00475830 *)g_004FC438->m_14->m_pp[(id + 1001) * 2000 + oid];
+        (unsigned short)params[1], params[2], v1, v2, params[9]);
+    if (oid != 0xffff && oid < 2000 &&
+        (unsigned short)params[1] < 1000) {
+        CObj00475830 *obj = (CObj00475830 *)g_004FC438->m_14->m_pp[
+            ((unsigned short)params[1] + 1001) * 2000 + oid];
         if (obj) {
-            obj->Method0049DFC0(id);
+            obj->Method0049DFC0((unsigned short)params[1]);
         }
     }
     return oid;
@@ -1087,12 +1106,13 @@ int Func00475830(void *amx, int *params)
     if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
         return 0;
     }
-    unsigned short oid = (unsigned short)params[2];
-    if (oid >= 2000 || id >= 1000) {
+    if ((unsigned short)params[2] >= 2000 ||
+        (unsigned short)params[1] >= 1000) {
         return 0;
     }
-    CObj00475830 *obj =
-        (CObj00475830 *)g_004FC438->m_14->m_pp[(id + 1001) * 2000 + oid];
+    CObj00475830 *obj = (CObj00475830 *)g_004FC438->m_14->m_pp[
+        ((unsigned short)params[1] + 1001) * 2000 +
+        (unsigned short)params[2]];
     if (!obj) {
         return 0;
     }
@@ -1129,9 +1149,9 @@ int Func00475A70(void *amx, int *params)
     } else {
         str = 0;
     }
-    unsigned char r = pool->Method004651A0(
-        str, params[3], params[4], (unsigned char)params[2], params[5],
-        params[6]);
+    unsigned char r = pool->Method004651A0(str, params[3], params[4],
+                                           params[2], params[5],
+                                           params[6]);
     if (r == 0xff) {
         return -1;
     }
@@ -1160,11 +1180,8 @@ int Func00475B50(void *amx, int *params)
     } else {
         str = 0;
     }
-    CSub00475B50 *obj = 0;
-    if ((unsigned char)params[1] < 0x80) {
-        obj = (CSub00475B50 *)pool->m_pp[(unsigned char)params[1]];
-    }
-    unsigned char r = obj->Method00492DC0((unsigned char)params[2], str);
+    CSub00475B50 *obj = pool->Get((unsigned char)params[1]);
+    unsigned char r = obj->Method00492DC0(params[2], str);
     if (r == 0xff) {
         return -1;
     }
@@ -1175,8 +1192,8 @@ int Func00475B50(void *amx, int *params)
 int Func00476010(void *amx, int *params)
 {
     CPool00476010 *pool = g_004FC438->m_1c;
-    unsigned short id = (unsigned short)params[1];
-    if (!pool || id >= 0x800 || !pool->m_pp[id]) {
+    if (!pool || (unsigned short)params[1] >= 0x800 ||
+        !pool->m_pp[(unsigned short)params[1]]) {
         return 0;
     }
     int cell;
@@ -1194,7 +1211,7 @@ int Func00476010(void *amx, int *params)
     } else {
         str = g_004FC400;
     }
-    pool->Method004672D0(id, str);
+    pool->Method004672D0((unsigned short)params[1], str);
     return 1;
 }
 
@@ -1208,7 +1225,7 @@ int Func00476680(void *amx, int *params)
     if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
         return 0;
     }
-    CPlayer32 *player = g_004FC438->m_8->GetPlayer(id);
+    CPlayer32 *player = g_004FC438->m_8->GetPlayer(params[1]);
     CSub00476680 *sub = player->m_2d4b;
     if (!sub) {
         return 0xffff;
@@ -1241,13 +1258,13 @@ int Func00476770(void *amx, int *params)
     if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
         return 0;
     }
-    CPlayer32 *player = g_004FC438->m_8->GetPlayer(id);
+    CPlayer32 *player = g_004FC438->m_8->GetPlayer(params[1]);
     CSub00476680 *sub = player->m_2d4b;
     if (!sub) {
         return 0;
     }
-    unsigned short oid = (unsigned short)params[2];
-    if (oid >= 256 || !sub->m_pp[oid]) {
+    if ((unsigned short)params[2] >= 256 ||
+        !sub->m_pp[(unsigned short)params[2]]) {
         return 0;
     }
     int cell;
@@ -1265,7 +1282,7 @@ int Func00476770(void *amx, int *params)
     } else {
         str = g_004FC400;
     }
-    sub->Method00488C10(oid, str);
+    sub->Method00488C10(params[2], str);
     return 1;
 }
 
@@ -1293,7 +1310,7 @@ int Func00477A00(void *amx, int *params)
     }
     return pool->Method00463E20(str, params[2], params[3], params[4],
                                 params[5], params[6], params[7],
-                                (unsigned char)params[8]);
+                                params[8]);
 }
 
 // 0x00477ac0 (PAWN native: player sub-object create with string)
@@ -1306,7 +1323,7 @@ int Func00477AC0(void *amx, int *params)
     if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
         return 0xffff;
     }
-    CPlayer32 *player = g_004FC438->m_8->GetPlayer(id);
+    CPlayer32 *player = g_004FC438->m_8->GetPlayer(params[1]);
     if (!player) {
         return 0xffff;
     }
@@ -1325,10 +1342,10 @@ int Func00477AC0(void *amx, int *params)
     } else {
         str = g_004FC400;
     }
-    return player->m_2d4f->Method00487E90(
-        str, params[3], params[4], params[5], params[6], params[7],
-        (unsigned short)params[8], (unsigned short)params[9],
-        (unsigned char)params[10]);
+    return player->m_2d4f->Method00487E90(str, params[3], params[4],
+                                          params[5], params[6],
+                                          params[7], params[8],
+                                          params[9], params[10]);
 }
 
 // 0x00477d20 (PAWN native: pool object string)
@@ -1353,11 +1370,11 @@ int Func00477D20(void *amx, int *params)
     } else {
         str = g_004FC400;
     }
-    unsigned short id = (unsigned short)params[1];
-    if (id >= 0x400 || !pool->m_pp[id]) {
+    if ((unsigned short)params[1] >= 0x400 ||
+        !pool->m_pp[(unsigned short)params[1]]) {
         return 0;
     }
-    pool->Method00464060(id, params[2], str);
+    pool->Method00464060((unsigned short)params[1], params[2], str);
     return 1;
 }
 
@@ -1371,7 +1388,7 @@ int Func00477DD0(void *amx, int *params)
     if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
         return 0;
     }
-    CPlayer32 *player = g_004FC438->m_8->GetPlayer(id);
+    CPlayer32 *player = g_004FC438->m_8->GetPlayer(params[1]);
     int cell;
     int len;
     Helper00403100(amx, params[4], &cell);
@@ -1390,11 +1407,12 @@ int Func00477DD0(void *amx, int *params)
     if (!player) {
         return 0;
     }
-    unsigned short oid = (unsigned short)params[2];
-    if (oid >= 0x400 || !player->m_2d4f->m_8400[oid]) {
+    if ((unsigned short)params[2] >= 0x400 ||
+        !player->m_2d4f->m_8400[(unsigned short)params[2]]) {
         return 0;
     }
-    player->m_2d4f->Method00487FE0(oid, params[3], str);
+    player->m_2d4f->Method00487FE0((unsigned short)params[2], params[3],
+                                   str);
     return 1;
 }
 
@@ -1409,7 +1427,7 @@ int Func004783E0(void *amx, int *params)
     if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
         return 0;
     }
-    CPlayer32 *player = g_004FC438->m_8->GetPlayer(id);
+    CPlayer32 *player = g_004FC438->m_8->GetPlayer(params[1]);
     int cell;
     int len;
     Helper00403100(amx, params[2], &cell);
@@ -1433,7 +1451,7 @@ int Func004785E0(void *amx, int *params)
     if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
         return 0;
     }
-    CPlayer32 *player = g_004FC438->m_8->GetPlayer(id);
+    CPlayer32 *player = g_004FC438->m_8->GetPlayer(params[1]);
     int cell;
     int len;
     Helper00403100(amx, params[2], &cell);
@@ -1457,7 +1475,7 @@ int Func004786B0(void *amx, int *params)
     if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
         return 0;
     }
-    CPlayer32 *player = g_004FC438->m_8->GetPlayer(id);
+    CPlayer32 *player = g_004FC438->m_8->GetPlayer(params[1]);
     int cell;
     int len;
     Helper00403100(amx, params[2], &cell);
@@ -1481,7 +1499,7 @@ int Func00478770(void *amx, int *params)
     if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
         return 0;
     }
-    CPlayer32 *player = g_004FC438->m_8->GetPlayer(id);
+    CPlayer32 *player = g_004FC438->m_8->GetPlayer(params[1]);
     int cell;
     int len;
     Helper00403100(amx, params[2], &cell);

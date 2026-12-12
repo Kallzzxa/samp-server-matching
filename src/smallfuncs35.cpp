@@ -137,11 +137,11 @@ struct CBit35 {
 };
 
 struct CGameMode35 {
-    int Method0046EB60(unsigned short id);
+    int Method0046EB60(int id);
 };
 
 struct CFilterScripts35 {
-    int Method0046BF30(unsigned short id);
+    int Method0046BF30(int id);
 };
 
 // CNetGame-shaped placeholder; m_5e is unaligned, hence pack(1).
@@ -165,18 +165,23 @@ NETGAME35(CUnk00493960)
 void CUnk00493960::Wrap(int a, int b, unsigned short except,
                         unsigned char type)
 {
+    int prio;
+    unsigned short i = 0;
     if (m_8) {
-        int prio = type == 3 ? 8 : 9;
+        prio = 9;
+        if (type == 3) {
+            prio = 8;
+        }
         int highest = m_8->m_30d50;
         if (highest >= 0) {
-            for (unsigned short i = 0; i <= highest; i++) {
+            do {
                 if (i < 1000 && m_8->m_24de4[i] == 1 && i != except &&
                     m_8->m_25d84[i]) {
                     CId35 pid;
                     m_40->V32(a, b, 1, prio, type,
                               *m_40->V58(&pid, i), 0, 0);
                 }
-            }
+            } while (++i <= highest);
         }
     }
 }
@@ -189,10 +194,11 @@ NETGAME35(CUnk00493A40)
 void CUnk00493A40::Wrap(int a, int b, unsigned short id,
                         unsigned char type)
 {
+    unsigned short i = 0;
     if (m_8) {
         int highest = m_8->m_30d50;
         if (highest >= 0) {
-            for (unsigned short i = 0; i <= highest; i++) {
+            do {
                 if (i < 1000 && m_8->m_24de4[i] == 1 && i != id &&
                     m_8->m_25d84[i] && id < 1000 &&
                     m_8->m_25d84[i]->m_155[id]) {
@@ -200,7 +206,7 @@ void CUnk00493A40::Wrap(int a, int b, unsigned short id,
                     m_40->V32(a, b, 1, 9, type,
                               *m_40->V58(&pid, i), 0, 0);
                 }
-            }
+            } while (++i <= highest);
         }
     }
 }
@@ -214,10 +220,11 @@ NETGAME35(CUnk00493B20)
 void CUnk00493B20::Wrap(int a, int b, unsigned short vehicle,
                         unsigned short except, unsigned char type)
 {
+    unsigned short i = 0;
     if (m_8 && m_c) {
         int highest = m_8->m_30d50;
         if (highest >= 0) {
-            for (unsigned short i = 0; i <= highest; i++) {
+            do {
                 if (i < 1000 && m_8->m_24de4[i] == 1 && i != except &&
                     m_8->m_25d84[i] && vehicle < 2000 &&
                     m_8->m_25d84[i]->m_53d[vehicle]) {
@@ -225,7 +232,7 @@ void CUnk00493B20::Wrap(int a, int b, unsigned short vehicle,
                     m_40->V32(a, b, 1, 9, type,
                               *m_40->V58(&pid, i), 0, 0);
                 }
-            }
+            } while (++i <= highest);
         }
     }
 }
@@ -239,10 +246,11 @@ NETGAME35(CUnk00493D40)
 
 void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
 {
+    unsigned short i = 0;
     if (m_8) {
         int highest = m_8->m_30d50;
         if (highest >= 0) {
-            for (unsigned short i = 0; i <= highest; i++) {
+            do {
                 if (i < 1000 && m_8->m_24de4[i] && i != id &&
                     id < 1000 && m_8->m_25d84[i]->m_155[id]) {
                     if (check) {
@@ -257,7 +265,7 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                         m_40->V7(a, 1, 7, 1, *m_40->V58(&pid, i), 0);
                     }
                 }
-            }
+            } while (++i <= highest);
         }
     }
 }
@@ -270,20 +278,26 @@ NETGAME35(CUnk00493E50)
 void CUnk00493E50::Wrap(int a, unsigned short vehicle,
                         unsigned short except)
 {
+    unsigned short i = 0;
     if (m_8 && m_c) {
-        void *obj = vehicle < 2000 ? m_c->m_3f54[vehicle] : 0;
+        void *obj;
+        if (vehicle < 2000) {
+            obj = m_c->m_3f54[vehicle];
+        } else {
+            obj = 0;
+        }
         int vehicleId = vehicle;
         if (vehicle < 2000 && m_c->m_2014[vehicleId] && obj) {
             int highest = m_8->m_30d50;
             if (highest >= 0) {
-                for (unsigned short i = 0; i <= highest; i++) {
+                do {
                     if (i < 1000 && m_8->m_24de4[i] && i != except &&
                         m_8->m_25d84[i] &&
                         m_8->m_25d84[i]->m_53d[vehicleId]) {
                         CId35 pid;
                         m_40->V7(a, 1, 7, 1, *m_40->V58(&pid, i), 0);
                     }
-                }
+                } while (++i <= highest);
             }
         }
     }
@@ -298,12 +312,17 @@ void CUnk00494F00::Wrap(CPacket35 *packet)
 {
     unsigned char a;
     char buf[32];
-    CPlayer35 *player =
-        packet->m_0 < 1000 ? m_8->m_25d84[packet->m_0] : 0;
+    CPlayer35 *player;
+    if (packet->m_0 < 1000) {
+        player = m_8->m_25d84[packet->m_0];
+    } else {
+        player = 0;
+    }
     CBit35 bs(packet->m_10, packet->m_8, 0);
-    if (m_5e == 1) {
+    int state = m_5e;
+    if (state == 1) {
         a = 0;
-        bs.ReadBits((char *)&a, 8, 1);
+        bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x1f);
         if (player) {
             player->Method00483700(buf);
@@ -320,18 +339,25 @@ void CUnk00495280::Wrap(CPacket35 *packet)
 {
     unsigned char a;
     char buf[20];
-    CPlayer35 *player =
-        packet->m_0 < 1000 ? m_8->m_25d84[packet->m_0] : 0;
+    CPlayer35 *player;
+    if (packet->m_0 < 1000) {
+        player = m_8->m_25d84[packet->m_0];
+    } else {
+        player = 0;
+    }
     CBit35 bs(packet->m_10, packet->m_8, 0);
-    if (m_5e == 1) {
+    int state = m_5e;
+    if (state == 1) {
         a = 0;
-        bs.ReadBits((char *)&a, 8, 1);
+        bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x12);
         if (player) {
             player->Method004876A0(buf);
-            if (m_4 && m_0) {
-                if (!m_4->Method0046BF30(packet->m_0) ||
-                    !m_0->Method0046EB60(packet->m_0)) {
+            CFilterScripts35 *fs = m_4;
+            CGameMode35 *gm = m_0;
+            if (fs && gm) {
+                if (!fs->Method0046BF30(packet->m_0) ||
+                    !gm->Method0046EB60(packet->m_0)) {
                     if (m_8->Method00463DA0(packet->m_0)) {
                         player->m_2d55 = 0;
                     }
@@ -353,12 +379,17 @@ void CUnk004953A0::Wrap(CPacket35 *packet)
 {
     unsigned char a;
     char buf[56];
-    CPlayer35 *player =
-        packet->m_0 < 1000 ? m_8->m_25d84[packet->m_0] : 0;
+    CPlayer35 *player;
+    if (packet->m_0 < 1000) {
+        player = m_8->m_25d84[packet->m_0];
+    } else {
+        player = 0;
+    }
     CBit35 bs(packet->m_10, packet->m_8, 0);
-    if (m_5e == 1) {
+    int state = m_5e;
+    if (state == 1) {
         a = 0;
-        bs.ReadBits((char *)&a, 8, 1);
+        bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x36);
         if (player && Helper0048EDC0(buf + 0x1e) &&
             Helper0048ED50(buf + 2)) {
@@ -378,12 +409,14 @@ void CUnk00495860::Wrap(CPacket35 *packet)
     int x;
     int y;
     CBit35 bs(packet->m_10, packet->m_8, 0);
+    CPlayerPool35 *pool = m_8;
+    unsigned short id = packet->m_0;
     bs.ReadBits((char *)&a, 8, 1);
     bs.ReadBits((char *)&x, 32, 1);
     bs.ReadBits((char *)&y, 32, 1);
-    if (m_8 && packet->m_0 < 1000 && m_8->m_24de4[packet->m_0]) {
-        m_8->m_2334[packet->m_0] = x;
-        m_8->m_32d4[packet->m_0] = y;
+    if (pool && id < 1000 && pool->m_24de4[id]) {
+        pool->m_2334[id] = x;
+        pool->m_32d4[id] = y;
     }
 }
 
@@ -480,13 +513,14 @@ extern int g_004C00AC_35;
 
 void Func00497890(CArg00497890 *arg)
 {
+    CId35 pid = arg->m_8;
     CBit35 bs;
     CPlayerPool35 *pool = g_004FC438_35->m_8;
-    unsigned short id = g_0051C18C_35->V57(arg->m_8);
+    unsigned short id = g_0051C18C_35->V57(pid);
     if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
         g_0051C18C_35->V32((int)&g_004C00AC_35, (int)&bs, 1, 8, 0,
-                        arg->m_8, 0, 0);
+                        pid, 0, 0);
     }
 }
 // Decompiled small self-contained functions from samp-server.exe
@@ -583,7 +617,7 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
     if (m_14 < pos) {
         Method004B08C3();
     }
-    if (0xfffffffe - m_14 < count) {
+    if (0xffffffff - m_14 <= count) {
         Method004B0903();
     }
     if (count > 0) {
@@ -591,6 +625,7 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
         if (n > 0xfffffffe) {
             Method004B0903();
         }
+        char *buf = m_buf;
         if (m_18 < n) {
             Method00469A80(n, m_14);
             if (n == 0) {
@@ -598,13 +633,14 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
             }
         } else if (n == 0) {
             m_14 = 0;
-            *data() = 0;
+            *(m_18 < 16 ? buf : m_ptr) = 0;
             return this;
         }
-        memmove(data() + pos + count, data() + pos, m_14 - pos);
-        memset(data() + pos, ch, count);
+        memmove((m_18 < 16 ? buf : m_ptr) + pos + count,
+                (m_18 < 16 ? buf : m_ptr) + pos, m_14 - pos);
+        memset((m_18 < 16 ? buf : m_ptr) + pos, ch, count);
         m_14 = n;
-        data()[n] = 0;
+        (m_18 < 16 ? buf : m_ptr)[n] = 0;
     }
     return this;
 }
@@ -885,7 +921,6 @@ struct CUnk0049B860 {
 
 CStr0049B860 CUnk0049B860::Method0049B860(int radix)
 {
-    volatile int dummy = 0;
     CStr0049B860 s;
     Method0049B5C0(s, radix);
     return s;
@@ -962,8 +997,12 @@ CUnk0049D770::CUnk0049D770(int a1, CVec0049D770 *a2, CVec0049D770 *a3,
                            void *a4)
 {
     memset((char *)this + 0xa, 0, 0x40);
-    m_4a = *a3;
-    m_3a = *a2;
+    m_4a.m_0 = a3->m_0;
+    m_4a.m_4 = a3->m_4;
+    m_4a.m_8 = a3->m_8;
+    m_3a.m_0 = a2->m_0;
+    m_3a.m_4 = a2->m_4;
+    m_3a.m_8 = a2->m_8;
     m_a0 = a4;
     m_96 = 0;
     if (g_004FC438 && g_004FC438->m_5c) {
