@@ -827,7 +827,7 @@ samp-server,0x004061f0,?Wrap004061F0@@YAHHPAUCArg004061F0@@@Z,src/smallfuncs7.cp
 samp-server,0x00411490,?Wrap00411490@@YAHHHHHH@Z,src/smallfuncs7.cpp,
 samp-server,0x004091c0,?Wrap004091C0@@YAHXZ,src/smallfuncs7.cpp,
 samp-server,0x0049d9d0,?Set@CUnk0049D9D0@@QAEXGPAUCVec0049D9D0@@0@Z,src/smallfuncs7.cpp,
-samp-server,0x0044e8e0,?Wrap@CUnk0044E8E0@@QAEXPAUCObj0044E8E0@@HHP6EX0@Z@Z,src/smallfuncs7.cpp,
+samp-server,0x0044e8e0,?Wrap@CUnk0044E8E0@@QAEXPAUCObj0044E8E0@@HHP6IX0H@Z@Z,src/smallfuncs7.cpp,
 samp-server,0x0049da60,?Set@CUnk0049DA60@@QAEXGPAUCVec0049DA60@@0E@Z,src/smallfuncs7.cpp,
 samp-server,0x00479020,?Wrap00479020@@YAHHPAUCArg00479020@@@Z,src/smallfuncs7.cpp,
 samp-server,0x00488d40,?Wrap@CUnk00488D40@@QAEXG@Z,src/smallfuncs7.cpp,

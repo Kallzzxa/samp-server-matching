@@ -1114,9 +1114,9 @@ void CUnk0040BCE0::Wrap()
                 Helper2(*(CIdObj0040BCE0 *)node->m_2, data, node->m_8);
             }
             void **vtable = (void **)m_0;
-            typedef void (__thiscall *Fn0040BCE0)(CUnk0040BCE0 *p,
+            typedef void (__fastcall *Fn0040BCE0)(CUnk0040BCE0 *p, int dummy,
                                                   CNode0040BCE0 *node);
-            ((Fn0040BCE0)vtable[0xf])(this, node);
+            ((Fn0040BCE0)vtable[0xf])(this, 0, node);
         }
         node = Helper();
     }

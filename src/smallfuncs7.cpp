@@ -184,7 +184,7 @@ void CUnk0049D9D0::Set(unsigned short id, CVec0049D9D0 *a, CVec0049D9D0 *b)
 
 // 0x0044e8e0
 struct CObj0044E8E0;
-typedef void (__thiscall *Fn0044E8E0)(CObj0044E8E0 *p);
+typedef void (__fastcall *Fn0044E8E0)(CObj0044E8E0 *p, int dummy);
 
 struct CUnk0044E8E0 {
     void Wrap(CObj0044E8E0 *p, int stride, int count, Fn0044E8E0 fn);
@@ -193,7 +193,7 @@ struct CUnk0044E8E0 {
 void CUnk0044E8E0::Wrap(CObj0044E8E0 *p, int stride, int count, Fn0044E8E0 fn)
 {
     for (int i = count; i > 0; i--) {
-        fn(p);
+        fn(p, 0);
         p = (CObj0044E8E0 *)((char *)p + stride);
     }
 }
