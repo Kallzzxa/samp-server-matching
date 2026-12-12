@@ -545,11 +545,9 @@ void CUnk00466080::Wrap()
             // Orig: n in ecx, addr in edx, j in eax, and the scan
             // falls through into the loop body after the n!=0 test
             // (do-while shape, ++j in the condition).
-            // j declared first so it takes eax and n loads into
-            // ecx (round-1 order gave n=eax via the a1 load).
-            int j = 0;
             int n = g_i004F6348;
             int addr = (int)id.m_0;
+            int j = 0;
             if (n) {
                 do {
                     if (g_arr004F6350[j] == addr) {
@@ -629,16 +627,15 @@ struct CUnk00468230 {
 
 CUnk00468230::CUnk00468230(char *name)
 {
-    char buf[0x190];
-    int *q = m_7213;
-    char *dst = m_722b;
     memset(m_8, 0, 0x720b);
+    int *q = m_7213;
     q[0] = 0;
     q[1] = 0;
     q[2] = 0;
     q[3] = 0;
     q[4] = 0;
     q[5] = 0;
+    char *dst = m_722b;
     memset(dst, 0, 0x100);
     if (name) {
         m_732c = 1;
@@ -648,6 +645,7 @@ CUnk00468230::CUnk00468230(char *name)
     }
     m_4 = 0;
     m_0 = -1;
+    char buf[0x190];
     Helper0049F182(0x202, buf);
 }
 
@@ -656,39 +654,19 @@ extern char Helper00468C60(char c);
 
 char *Func00468C80(char *s, char *sub)
 {
-    char c = *s;
-    if (!c) {
-        return 0;
-    }
-    for (;;) {
-        char first = Helper00468C60(*sub);
-        while (Helper00468C60(c) != first) {
-            c = *++s;
-            if (!c) {
-                break;
-            }
-        }
-        if (!*s) {
-            return 0;
-        }
+    for (; *s; s++) {
         if (Helper00468C60(*s) == Helper00468C60(*sub)) {
-            char *p = sub;
-            int diff = s - sub;
-            for (;;) {
-                char d = *++p;
-                if (!d) {
-                    return s;
-                }
-                if (Helper00468C60(p[diff]) != Helper00468C60(d)) {
+            char *p = s + 1;
+            char *q = sub + 1;
+            for (; *q; p++, q++) {
+                if (Helper00468C60(*p) != Helper00468C60(*q))
                     break;
-                }
             }
-        }
-        c = *++s;
-        if (!c) {
-            return 0;
+            if (!*q)
+                return s;
         }
     }
+    return 0;
 }
 
 // 0x0046d4e0 (printf decimal int field)
@@ -934,20 +912,21 @@ done:
     return 0xffff;
 }
 
-// 0x004910c0 (factory: new object with 5 args)
+// 0x004910c0 (factory: new object with 5 args; map _Buynode)
+// Declared here, not at the top, so the matched new-expression at
+// 0x00463580 above keeps its no-cleanup shape: the orig cleanup
+// funclet calls the global operator delete on the allocation temp.
+extern void __cdecl operator delete(void *p);
+
 struct CObj004910C0 {
     char _pad[0x30];
     CObj004910C0(int a, int b, int c, int d, int e);
     ~CObj004910C0();
-    static void operator delete(void *p);
 };
 
 // Orig has the full EH new-expression frame: ebp frame, result
 // temp and delete-cleanup temp in separate slots, EH state byte
-// 0 -> 1 before the null test, callee-saved regs pushed. Needs
-// both the static operator delete (cleanup function) and
-// optimize("y", off) for the ebp frame; either alone collapsed
-// half the shape (round 1 dropped the pragma and got worse).
+// 0 -> 1 before the null test, callee-saved regs pushed.
 #pragma optimize("y", off)
 CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
@@ -972,11 +951,18 @@ struct CUnk0049AE60 {
 
 char **CUnk0049AE60::Wrap(char **out, char *first, char *last)
 {
-    char *p = MyPtr();
-    int off = first ? first - p : 0;
-    int count = last ? last - first : 0;
-    Method00469A00(off, count);
-    *out = off + MyPtr();
+    char *p;
+    if (m_18 >= 16)
+        p = m_4;
+    else
+        p = (char *)&m_4;
+    int off = first == 0 ? 0 : first - p;
+    Method00469A00(off, last == 0 ? 0 : last - first);
+    if (m_18 >= 16) {
+        *out = off + m_4;
+        return out;
+    }
+    *out = off + (char *)&m_4;
     return out;
 }
 

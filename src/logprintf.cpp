@@ -97,9 +97,9 @@ double GetElapsedTime()
     } else {
         double cur_sec = (double)timeGetTime() * 0.001;
         static double prev_time = cur_sec;
-        double old_time = prev_time;
+        double result = cur_sec - prev_time;
         prev_time = cur_sec;
-        return cur_sec - old_time;
+        return result;
     }
 }
 

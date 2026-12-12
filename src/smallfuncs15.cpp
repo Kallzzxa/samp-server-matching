@@ -62,7 +62,7 @@ struct CRak00493C10 {
     virtual void V29();
     virtual void V30();
     virtual void V31();
-    virtual void Send00493C10(int a, int b, int c, int d, unsigned char e,
+    virtual void Send00493C10(int a, int b, int c, int d, int e,
                               CId00493C10 id, int f, int g);
     virtual void V33();
     virtual void V34();
@@ -365,39 +365,39 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 // 0x0046d2a0 / 0x0046d320 (printf wide/narrow string field)
 void Func0046D2A0(char **out, int *rem, const int *s, int width)
 {
-    int n = 0;
     char *p = *out;
+    int n = 0;
     if (!s) {
         return;
     }
-    if (width < 0) {
-        while (s[n++]) {
-        }
-        n--;
-    } else if (width > 0) {
+    if (width >= 0) {
         for (; n < width; n++) {
             if (!s[n]) {
                 break;
             }
         }
+    } else {
+        while (s[n++]) {
+        }
+        n--;
     }
     if (n > *rem) {
         n = *rem;
     }
     *rem -= n;
-    width -= n;
+    int pad = width - n;
     if (n != 0) {
         int i = n;
         do {
             *p++ = (char)*s++;
         } while (--i != 0);
     }
-    while (width > 0) {
+    while (pad > 0) {
         if (*rem == 0) {
             break;
         }
         (*rem)--;
-        width--;
+        pad--;
         *p++ = ' ';
     }
     *out = p;
@@ -406,39 +406,38 @@ void Func0046D2A0(char **out, int *rem, const int *s, int width)
 void Func0046D320(char **out, int *rem, const char *s, int width)
 {
     char *p = *out;
-    int *r = rem;
     int n = 0;
     if (!s) {
         return;
     }
-    if (width < 0) {
-        while (s[n++]) {
-        }
-        n--;
-    } else if (width > 0) {
+    if (width >= 0) {
         for (; n < width; n++) {
             if (!s[n]) {
                 break;
             }
         }
+    } else {
+        while (s[n++]) {
+        }
+        n--;
     }
-    if (n > *r) {
-        n = *r;
+    if (n > *rem) {
+        n = *rem;
     }
-    *r -= n;
-    width -= n;
+    *rem -= n;
+    int pad = width - n;
     if (n != 0) {
         int i = n;
         do {
             *p++ = *s++;
         } while (--i != 0);
     }
-    while (width > 0) {
-        if (*r == 0) {
+    while (pad > 0) {
+        if (*rem == 0) {
             break;
         }
-        (*r)--;
-        width--;
+        (*rem)--;
+        pad--;
         *p++ = ' ';
     }
     *out = p;
@@ -665,14 +664,13 @@ int Func00470B30(void *amx, int *params)
 int Func004715D0(void *amx, int *params)
 {
     CPool004715D0 *pool = g_004FC438->m_c;
-    int id = params[1];
+    unsigned short id = (unsigned short)params[1];
     float f = 0;
-    if (pool && (unsigned short)id < 2000 &&
-        pool->m_2014[(unsigned short)id] &&
-        pool->m_3f54[(unsigned short)id]) {
-        f = pool->m_3f54[(unsigned short)id]->Wrap(
-            *(float *)&params[2], *(float *)&params[3],
-            *(float *)&params[4]);
+    if (pool && id < 2000 && pool->m_2014[id] && pool->m_3f54[id]) {
+        float x = *(float *)&params[2];
+        float y = *(float *)&params[3];
+        float z = *(float *)&params[4];
+        f = pool->m_3f54[id]->Wrap(x, y, z);
     }
     return *(int *)&f;
 }
@@ -713,19 +711,18 @@ int Func00472FB0(void *amx, int *params)
 // 0x00473190 (PAWN native: string arg or NULL)
 int Func00473190(void *amx, int *params)
 {
-    char *str;
-    int len;
+    char *str = 0;
     int *p = params;
-    Helper00403100(amx, params[1], (int *)&params);
-    Helper004031D0((int)params, &len);
+    int *cell;
+    int len;
+    Helper00403100(amx, p[1], (int *)&cell);
+    Helper004031D0((int)cell, &len);
     if (len > 0) {
         str = (char *)_alloca(len + 1);
         if (str) {
-            Helper00403350(str, (int)params, 0, len + 1);
-            return g_004FC438->m_3c->Helper(str, p[2], p[3], amx);
+            Helper00403350(str, (int)cell, 0, len + 1);
         }
     }
-    str = 0;
     return g_004FC438->m_3c->Helper(str, p[2], p[3], amx);
 }
 
@@ -746,13 +743,14 @@ extern int Helper0046FCB0(void *amx, int a, void *r, int b);
 int Func00478B80(void *amx, int *params)
 {
     int *p = params;
+    int *cell;
     int len;
-    Helper00403100(amx, p[1], (int *)&params);
-    Helper004031D0((int)params, &len);
+    Helper00403100(amx, p[1], (int *)&cell);
+    Helper004031D0((int)cell, &len);
     if (len > 0) {
         char *str = (char *)_alloca(len + 1);
         if (str) {
-            Helper00403350(str, (int)params, 0, len + 1);
+            Helper00403350(str, (int)cell, 0, len + 1);
             return g_004FC480.Helper0049EEB0(str, p[2], 0) != 0;
         }
     }
@@ -761,14 +759,15 @@ int Func00478B80(void *amx, int *params)
 
 int Func00478CF0(void *amx, int *params)
 {
-    int len;
     int *p = params;
-    Helper00403100(amx, params[1], (int *)&params);
-    Helper004031D0((int)params, &len);
+    int *cell;
+    int len;
+    Helper00403100(amx, p[1], (int *)&cell);
+    Helper004031D0((int)cell, &len);
     if (len > 0) {
         char *str = (char *)_alloca(len + 1);
         if (str) {
-            Helper00403350(str, (int)params, 0, len + 1);
+            Helper00403350(str, (int)cell, 0, len + 1);
             return g_004FC480.Helper0049EFB0(str, p[2], 0) != 0;
         }
     }
@@ -809,9 +808,10 @@ int Func00478E00(void *amx, int *params)
 int Func00478E80(void *amx, int *params)
 {
     int *p = params;
+    int *cell;
     int len;
-    Helper00403100(amx, p[1], (int *)&params);
-    Helper004031D0((int)params, &len);
+    Helper00403100(amx, p[1], (int *)&cell);
+    Helper004031D0((int)cell, &len);
     if (len <= 0) {
         return 0;
     }
@@ -820,7 +820,7 @@ int Func00478E80(void *amx, int *params)
     if (!str) {
         return 0;
     }
-    Helper00403350(str, (int)params, 0, n);
+    Helper00403350(str, (int)cell, 0, n);
     void *r = g_004FC480.Helper0049F040(str);
     if (!r) {
         return 0;
@@ -870,6 +870,7 @@ struct CNode004827F0 {
 
 struct CIter004827F0 {
     CNode004827F0 *m_node;
+    CIter004827F0(CNode004827F0 *node) { m_node = node; }
 };
 
 struct CUnk004827F0 {
@@ -890,13 +891,10 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
             x = x->m_left;
         }
     }
+    CIter004827F0 it(y);
     if (y == m_4 || (unsigned int)*key < (unsigned int)y->m_key) {
-        CIter004827F0 it;
-        it.m_node = m_4;
-        return it;
+        return CIter004827F0(m_4);
     }
-    CIter004827F0 it;
-    it.m_node = y;
     return it;
 }
 
@@ -1033,7 +1031,7 @@ int *Func004892A0(int model, int type)
         return g_004FC41C;
     }
     case 1:
-        return 0;
+        return (int *)e;
     default:
         return 0;
     }
@@ -1066,11 +1064,16 @@ struct CUnk00493C10 {
 void CUnk00493C10::Wrap(unsigned short id, unsigned char type, int a, int b)
 {
     if (m_8) {
-        int prio = type == 3 ? 8 : 9;
+        int prio;
+        if (type == 3) {
+            prio = 8;
+        } else {
+            prio = 9;
+        }
         if (id < 1000 && m_8->m_24de4[id]) {
             CId00493C10 pid;
-            m_40->Send00493C10(a, b, 1, prio, type,
-                               *m_40->GetId(&pid, id), 0, 0);
+            CId00493C10 got = *m_40->GetId(&pid, id);
+            m_40->Send00493C10(a, b, 1, prio, type, got, 0, 0);
         }
     }
 }
@@ -1144,7 +1147,8 @@ void CUnk004963F0::Wrap()
 {
     Helper004935F0(0);
     int j = 0;
-    for (unsigned short i = 0; i < 1000; i++, j++) {
+    unsigned short i = 0;
+    do {
         if (((CPool004963F0 *)m_8)->IsConn(i)) {
             m_14->Helper00465760(i);
             Helper00495DC0(i);
@@ -1153,7 +1157,9 @@ void CUnk004963F0::Wrap()
                 m_0->Helper0046DBF0(j);
             }
         }
-    }
+        i++;
+        j++;
+    } while (i != 1000);
 }
 
 // ---- CRT-shaped (/Os) ----
@@ -1332,12 +1338,11 @@ int Func004A3359(char *buf, const char *fmt, void *args)
 // 0x0049f768 (atol)
 long Func0049F768(const char *str)
 {
-    register const unsigned char *s;
+    register const unsigned char *s = (const unsigned char *)str;
     CLoc0049F768 *loc = Helper004A577D()->m_64;
     if (loc != g_004EC39C) {
         loc = Helper004A5709();
     }
-    s = (const unsigned char *)str;
     for (;;) {
         int c = *s;
         int r;
@@ -1389,31 +1394,31 @@ extern void Helper004A5A53(CFile0049F1D4 *f);
 
 int Func0049F97E(int c, CFile0049F1D4 *f)
 {
-    if (c == -1) {
-        return -1;
-    }
-    if (!(f->m_c & 1) && (!(f->m_c & 0x80) || (f->m_c & 2))) {
-        return -1;
-    }
-    if (!f->m_8) {
-        Helper004A5A53(f);
-    }
-    if (f->m_0 == f->m_8) {
-        if (f->m_4 != 0) {
-            return -1;
+    if (c != -1 &&
+        ((f->m_c & 1) || ((f->m_c & 0x80) && !(f->m_c & 2)))) {
+        if (!f->m_8) {
+            Helper004A5A53(f);
         }
-        f->m_0++;
+        if (f->m_0 == f->m_8) {
+            if (f->m_4 != 0) {
+                return -1;
+            }
+            f->m_0++;
+        }
+        f->m_0--;
+        if (f->m_c & 0x40) {
+            if (*f->m_0 != (char)c) {
+                f->m_0++;
+                return -1;
+            }
+        } else {
+            *f->m_0 = (char)c;
+        }
+        f->m_4++;
+        f->m_c = (f->m_c & ~0x10) | 1;
+        return c & 0xff;
     }
-    f->m_0--;
-    if (!(f->m_c & 0x40)) {
-        *f->m_0 = (char)c;
-    } else if (*f->m_0 != (char)c) {
-        f->m_0++;
-        return -1;
-    }
-    f->m_4++;
-    f->m_c = (f->m_c & ~0x10) | 1;
-    return c & 0xff;
+    return -1;
 }
 
 // 0x0049fa97 (fgetpos)
@@ -1437,11 +1442,38 @@ int Func0049FA97(void *f, CPos0049FA97 *pos)
     return 0;
 }
 
-// 0x0049fb60 (strrchr)
-#pragma intrinsic(strrchr)
-char *Func0049FB60(const char *s, int c)
+// 0x0049fb60 (strrchr): CRT asm implementation (repne scasb both
+// directions, std/cld, ebp frame) -- not producible from C; the
+// body below is the original instruction sequence.
+__declspec(naked) char *Func0049FB60(const char *s, int c)
 {
-    return (char *)strrchr(s, c);
+    __asm {
+        push ebp
+        mov ebp, esp
+        push edi
+        mov edi, dword ptr [ebp + 8]
+        xor eax, eax
+        or ecx, -1
+        repne scasb
+        add ecx, 1
+        neg ecx
+        sub edi, 1
+        mov al, byte ptr [ebp + 0xc]
+        std
+        repne scasb
+        add edi, 1
+        cmp byte ptr [edi], al
+        je found0049FB60
+        xor eax, eax
+        jmp done0049FB60
+    found0049FB60:
+        mov eax, edi
+    done0049FB60:
+        cld
+        pop edi
+        leave
+        ret
+    }
 }
 
 // 0x0049fbfc (__fclose_lk)
@@ -1556,11 +1588,46 @@ double Func004A02AD(const char *str)
     return Helper004A7441(&local, s, Helper004A6290(s), 0, 0)->m_10;
 }
 
-// 0x004a0ee0 (strncmp)
-#pragma intrinsic(strncmp)
-int Func004A0EE0(const char *a, const char *b, unsigned int n)
+// 0x004a0ee0 (strncmp): CRT asm implementation (repne scasb +
+// repe cmpsb, ebp frame) -- not producible from C; the body below
+// is the original instruction sequence.
+__declspec(naked) int Func004A0EE0(const char *a, const char *b,
+                                   unsigned int n)
 {
-    return strncmp(a, b, n);
+    __asm {
+        push ebp
+        mov ebp, esp
+        push edi
+        push esi
+        push ebx
+        mov ecx, dword ptr [ebp + 0x10]
+        jecxz done004A0EE0
+        mov ebx, ecx
+        mov edi, dword ptr [ebp + 8]
+        mov esi, edi
+        xor eax, eax
+        repne scasb
+        neg ecx
+        add ecx, ebx
+        mov edi, esi
+        mov esi, dword ptr [ebp + 0xc]
+        repe cmpsb
+        mov al, byte ptr [esi - 1]
+        xor ecx, ecx
+        cmp al, byte ptr [edi - 1]
+        ja not004A0EE0
+        je done004A0EE0
+        sub ecx, 2
+    not004A0EE0:
+        not ecx
+    done004A0EE0:
+        mov eax, ecx
+        pop ebx
+        pop esi
+        pop edi
+        leave
+        ret
+    }
 }
 
 // 0x004a12ff (__stricmp)

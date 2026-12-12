@@ -1,0 +1,291 @@
+// Decompiled function from samp-server.exe (SA-MP 0.3.DL-R1),
+// MEGA batch 16 worker b7 (big function).
+//
+// 0x0044f110 (2341 bytes): RakNetStatistics::StatisticsToString
+// (static, cdecl, plain RET; args: RakNetStatistics *s,
+// char *buffer, int verbosityLevel). Verbosity dispatch in the
+// original is 1 = medium (with instantaneous KBits/sec from
+// function-static lastTime/lastBytesSent/lastBytesReceived at
+// 0x004ed5c8/0x004ed5d0/0x004ed5d8), 2 = high, 4 = low; any
+// other value writes nothing. A NULL s writes the NULL message.
+// All four format strings below are byte-exact copies of the
+// .rdata strings at 0x004ba758 / 0x004ba5e8 / 0x004ba0e0 /
+// 0x004b9fd0 (including the "in of order" typo in the high one).
+//
+// Field layout matches the accumulate operator at 0x0044fae0
+// (src/smallfuncs37.cpp CUnk0044FAE0): offsets 0x20-0x2f, 0x7c
+// and 0xb4 are never touched by either function. Bit counters
+// are unsigned __int64 and are printed as bytes via (x + 7) >> 3.
+// In the medium/low branches those results are cast to
+// unsigned int (only the low dword is pushed); in the high
+// branch they are NOT cast, so 8-byte values are pushed for %u
+// conversions -- that mismatch is in the original and is
+// preserved here, since it is what the codegen does.
+//
+// Callees: 0x0044e910 RakNet::GetTime (ms tick; declared
+// unsigned int here because the high branch converts the
+// elapsed difference as unsigned, while the medium branch
+// converts its time difference as signed -- see below),
+// 0x0049f710 sprintf.
+
+extern unsigned int Helper0044E910();                        // RakNet::GetTime
+extern int Helper0049F710(char *buf, const char *fmt, ...); // sprintf
+
+struct RakNetStatistics {
+    unsigned int messageSendBuffer[4];              // 0x00 SP/HP/MP/LP
+    unsigned int messagesSent[4];                   // 0x10
+    char _pad20[0x10];                              // 0x20 unused here
+    unsigned __int64 messageDataBitsSent[4];        // 0x30
+    unsigned __int64 messageTotalBitsSent[4];       // 0x50
+    unsigned int sentPacketsContainingOnlyAcks;     // 0x70
+    unsigned int acksSent;                          // 0x74
+    unsigned int acksInSendBuffer;                  // 0x78
+    char _pad7c[4];                                 // 0x7c unused here
+    unsigned __int64 ackBitsSent;                   // 0x80
+    unsigned int sentPacketsWithOnlyAcksAndResends; // 0x88
+    unsigned int reliableMessagesResent;            // 0x8c
+    unsigned __int64 reliableMessageDataBitsResent; // 0x90
+    unsigned __int64 reliableMessageTotalBitsResent;// 0x98
+    unsigned int messagesWaitingForAck;             // 0xa0
+    unsigned int messagesUnsplit;                   // 0xa4
+    unsigned int messagesSplit;                     // 0xa8
+    unsigned int messageSplitsPerformed;            // 0xac
+    unsigned int packetsSent;                       // 0xb0
+    char _padb4[4];                                 // 0xb4 unused here
+    unsigned __int64 additionalEncryptionBits;      // 0xb8
+    unsigned __int64 actualBitsSent;                // 0xc0
+    unsigned int sequencedMessagesOutOfOrder;       // 0xc8
+    unsigned int sequencedMessagesInOrder;          // 0xcc
+    unsigned int orderedMessagesOutOfOrder;         // 0xd0
+    unsigned int orderedMessagesInOrder;            // 0xd4
+    unsigned int packetsReceivedGood;               // 0xd8
+    unsigned int packetsReceivedBad;                // 0xdc
+    unsigned __int64 actualBitsReceived;            // 0xe0 (good)
+    unsigned __int64 badBitsReceived;               // 0xe8
+    unsigned int acksReceivedGood;                  // 0xf0
+    unsigned int duplicateAcksReceived;             // 0xf4
+    unsigned int messagesReceivedValid;             // 0xf8
+    unsigned int messagesReceivedInvalid;           // 0xfc
+    unsigned int duplicateMessagesReceived;         // 0x100
+    unsigned int splitMessagesWaitingForReassembly; // 0x104
+    unsigned int messagesInInternalOutputQueue;     // 0x108
+    char _pad10c[4];                                // 0x10c
+    double bitsPerSecondOverLastSecond;             // 0x110
+    unsigned int connectionStartTime;               // 0x118
+
+    static void StatisticsToString(RakNetStatistics *s, char *buffer,
+                                   int verbosityLevel);
+};
+
+void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
+                                          char *buffer,
+                                          int verbosityLevel)
+{
+    if (s == 0) {
+        Helper0049F710(buffer, "stats is a NULL pointer in statsToString\n");
+    } else if (verbosityLevel == 1) {
+        // Medium: instantaneous rates since the previous call.
+        // The statics are the globals at 0x004ed5c8 (lastTime),
+        // 0x004ed5d0 (lastBytesSent) and 0x004ed5d8
+        // (lastBytesReceived); the byte counters are stored in
+        // full but only their low 32 bits take part in the
+        // difference, which is converted as unsigned int. The
+        // time difference is converted as signed int.
+        static unsigned int lastTime = 0;
+        static unsigned __int64 lastBytesSent = 0;
+        static unsigned __int64 lastBytesReceived = 0;
+        unsigned int currentTime = Helper0044E910();
+        if (lastTime == 0)
+            lastTime = s->connectionStartTime;
+        double bytesSentPerSecond =
+            (double)(unsigned int)(s->actualBitsSent - lastBytesSent) /
+            ((int)(currentTime - lastTime) * 0.001);
+        double bytesReceivedPerSecond =
+            (double)(unsigned int)(s->actualBitsReceived -
+                                   lastBytesReceived) /
+            ((int)(currentTime - lastTime) * 0.001);
+        lastBytesSent = s->actualBitsSent;
+        lastBytesReceived = s->actualBitsReceived;
+        lastTime = Helper0044E910();
+        Helper0049F710(
+            buffer, "Messages in Send buffer: %u\n"
+            "Messages sent: %u\n"
+            "Bytes sent: %u\n"
+            "Acks sent: %u\n"
+            "Acks in send buffer: %u\n"
+            "Messages waiting for ack: %u\n"
+            "Messages resent: %u\n"
+            "Bytes resent: %u\n"
+            "Packetloss: %.1f%%\n"
+            "Messages received: %u\n"
+            "Bytes received: %u\n"
+            "Acks received: %u\n"
+            "Duplicate acks received: %u\n"
+            "Inst. KBits per second: %.1f\n"
+            "KBits per second sent: %.1f\n"
+            "KBits per second received: %.1f\n",
+            s->messageSendBuffer[0] + s->messageSendBuffer[1] +
+                s->messageSendBuffer[2] + s->messageSendBuffer[3],
+            s->messagesSent[0] + s->messagesSent[1] +
+                s->messagesSent[2] + s->messagesSent[3],
+            (unsigned int)((s->actualBitsSent + 7) >> 3),
+            s->acksSent,
+            s->acksInSendBuffer,
+            s->messagesWaitingForAck,
+            s->reliableMessagesResent,
+            (unsigned int)((s->reliableMessageTotalBitsResent + 7) >> 3),
+            (double)s->reliableMessageTotalBitsResent * 100.0 /
+                (double)s->actualBitsSent,
+            s->messagesReceivedValid + s->messagesReceivedInvalid +
+                s->duplicateMessagesReceived,
+            (unsigned int)((s->actualBitsReceived + s->badBitsReceived +
+                            7) >> 3),
+            s->acksReceivedGood,
+            s->duplicateAcksReceived,
+            s->bitsPerSecondOverLastSecond * 0.001,
+            bytesSentPerSecond * 0.001,
+            bytesReceivedPerSecond * 0.001);
+    } else if (verbosityLevel == 2) {
+        // High. Elapsed time is float arithmetic in the original
+        // (unsigned diff, * 0.001f); the KBits/sec values are
+        // double. Header byte counts are total minus data.
+        // The (x + 7) >> 3 results are deliberately not cast:
+        // the original pushes all 8 bytes for %u conversions.
+        float elapsedTime =
+            (Helper0044E910() - s->connectionStartTime) * 0.001f;
+        Helper0049F710(
+            buffer, "Bytes sent:\t\t\t\t%u\n"
+            "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"
+            "Messages sent:\t\t\t\tSP:%u HP:%u MP:%u LP:%u\n"
+            "Message data bytes sent:\t\tSP:%u HP:%u MP:%u LP:%u\n"
+            "Message header bytes sent:\t\tSP:%u HP:%u MP:%u LP:%u\n"
+            "Message total bytes sent:\t\tSP:%u HP:%u MP:%u LP:%u\n"
+            "Bytes received:\t\t\t\tTtl:%u Good:%u Bad:%u\n"
+            "Packets received:\t\t\tTtl:%u Good:%u Bad:%u\n"
+            "Acks received:\t\t\t\tTtl:%u Good:%u Dup:%u\n"
+            "Messages received:\t\t\tTotal:%u Valid:%u Invalid:%u Dup:%u\n"
+            "Packetloss:\t\t\t\t%.1f%%\n"
+            "Packets sent:\t\t\t\t%u\n"
+            "Acks sent:\t\t\t\t%u\n"
+            "Acks in send buffer:\t\t\t%u\n"
+            "Messages waiting for ack:\t\t%u\n"
+            "Ack bytes sent:\t\t\t\t%u\n"
+            "Sent packets containing only acks:\t%u\n"
+            "Sent packets w/only acks and resends:\t%u\n"
+            "Reliable messages resent:\t\t%u\n"
+            "Reliable message data bytes resent:\t%u\n"
+            "Reliable message header bytes resent:\t%u\n"
+            "Reliable message total bytes resent:\t%u\n"
+            "Number of messages split:\t\t%u\n"
+            "Number of messages unsplit:\t\t%u\n"
+            "Message splits performed:\t\t%u\n"
+            "Additional encryption bytes:\t\t%u\n"
+            "Sequenced messages out of order:\t%u\n"
+            "Sequenced messages in order:\t\t%u\n"
+            "Ordered messages out of order:\t\t%u\n"
+            "Ordered messages in of order:\t\t%u\n"
+            "Split messages waiting for reassembly:\t%u\n"
+            "Messages in internal output queue:\t%u\n"
+            "Inst KBits per second:\t\t\t%.1f\n"
+            "Elapsed time (sec):\t\t\t%.1f\n"
+            "KBits per second sent:\t\t\t%.1f\n"
+            "KBits per second received:\t\t%.1f\n",
+            (s->actualBitsSent + 7) >> 3,
+            s->messageSendBuffer[0], s->messageSendBuffer[1],
+            s->messageSendBuffer[2], s->messageSendBuffer[3],
+            s->messagesSent[0], s->messagesSent[1],
+            s->messagesSent[2], s->messagesSent[3],
+            (s->messageDataBitsSent[0] + 7) >> 3,
+            (s->messageDataBitsSent[1] + 7) >> 3,
+            (s->messageDataBitsSent[2] + 7) >> 3,
+            (s->messageDataBitsSent[3] + 7) >> 3,
+            ((s->messageTotalBitsSent[0] - s->messageDataBitsSent[0]) +
+             7) >> 3,
+            ((s->messageTotalBitsSent[1] - s->messageDataBitsSent[1]) +
+             7) >> 3,
+            ((s->messageTotalBitsSent[2] - s->messageDataBitsSent[2]) +
+             7) >> 3,
+            ((s->messageTotalBitsSent[3] - s->messageDataBitsSent[3]) +
+             7) >> 3,
+            (s->messageTotalBitsSent[0] + 7) >> 3,
+            (s->messageTotalBitsSent[1] + 7) >> 3,
+            (s->messageTotalBitsSent[2] + 7) >> 3,
+            (s->messageTotalBitsSent[3] + 7) >> 3,
+            (s->actualBitsReceived + s->badBitsReceived + 7) >> 3,
+            (s->actualBitsReceived + 7) >> 3,
+            (s->badBitsReceived + 7) >> 3,
+            s->packetsReceivedGood + s->packetsReceivedBad,
+            s->packetsReceivedGood,
+            s->packetsReceivedBad,
+            s->acksReceivedGood + s->duplicateAcksReceived,
+            s->acksReceivedGood,
+            s->duplicateAcksReceived,
+            s->messagesReceivedValid + s->messagesReceivedInvalid +
+                s->duplicateMessagesReceived,
+            s->messagesReceivedValid,
+            s->messagesReceivedInvalid,
+            s->duplicateMessagesReceived,
+            (double)s->reliableMessageTotalBitsResent * 100.0 /
+                (double)s->actualBitsSent,
+            s->packetsSent,
+            s->acksSent,
+            s->acksInSendBuffer,
+            s->messagesWaitingForAck,
+            (s->ackBitsSent + 7) >> 3,
+            s->sentPacketsContainingOnlyAcks,
+            s->sentPacketsWithOnlyAcksAndResends,
+            s->reliableMessagesResent,
+            (s->reliableMessageDataBitsResent + 7) >> 3,
+            ((s->reliableMessageTotalBitsResent -
+              s->reliableMessageDataBitsResent) + 7) >> 3,
+            (s->reliableMessageTotalBitsResent + 7) >> 3,
+            s->messagesSplit,
+            s->messagesUnsplit,
+            s->messageSplitsPerformed,
+            (s->additionalEncryptionBits + 7) >> 3,
+            s->sequencedMessagesOutOfOrder,
+            s->sequencedMessagesInOrder,
+            s->orderedMessagesOutOfOrder,
+            s->orderedMessagesInOrder,
+            s->splitMessagesWaitingForReassembly,
+            s->messagesInInternalOutputQueue,
+            s->bitsPerSecondOverLastSecond * 0.001,
+            (double)elapsedTime,
+            (double)s->actualBitsSent / elapsedTime * 0.001,
+            (double)s->actualBitsReceived / elapsedTime * 0.001);
+    } else if (verbosityLevel == 4) {
+        // Low: same counters as medium, without the rates.
+        Helper0049F710(
+            buffer, "Messages in Send buffer: %u\n"
+            "Messages sent: %u\n"
+            "Bytes sent: %u\n"
+            "Acks sent: %u\n"
+            "Acks in send buffer: %u\n"
+            "Messages waiting for ack: %u\n"
+            "Messages resent: %u\n"
+            "Bytes resent: %u\n"
+            "Packetloss: %.1f%%\n"
+            "Messages received: %u\n"
+            "Bytes received: %u\n"
+            "Acks received: %u\n"
+            "Duplicate acks received: %u\n",
+            s->messageSendBuffer[0] + s->messageSendBuffer[1] +
+                s->messageSendBuffer[2] + s->messageSendBuffer[3],
+            s->messagesSent[0] + s->messagesSent[1] +
+                s->messagesSent[2] + s->messagesSent[3],
+            (unsigned int)((s->actualBitsSent + 7) >> 3),
+            s->acksSent,
+            s->acksInSendBuffer,
+            s->messagesWaitingForAck,
+            s->reliableMessagesResent,
+            (unsigned int)((s->reliableMessageTotalBitsResent + 7) >> 3),
+            (double)s->reliableMessageTotalBitsResent * 100.0 /
+                (double)s->actualBitsSent,
+            s->messagesReceivedValid + s->messagesReceivedInvalid +
+                s->duplicateMessagesReceived,
+            (unsigned int)((s->actualBitsReceived + s->badBitsReceived +
+                            7) >> 3),
+            s->acksReceivedGood,
+            s->duplicateAcksReceived);
+    }
+}

@@ -301,9 +301,16 @@ int CUnk0049DCC0::Wrap(float t)
         if (t >= d) {
             flag &= ~1;
             m_96 = flag;
-            m_3a = m_86;
-            m_3e = m_8a;
-            m_42 = m_8e;
+            // Orig copies the three floats in order through
+            // EDX after the flag store; a packed vec struct
+            // assignment keeps that order (three field
+            // assignments were reordered around the flag).
+            struct CVec0049DCC0 {
+                float m_0;
+                float m_4;
+                float m_8;
+            };
+            *(CVec0049DCC0 *)&m_3a = *(CVec0049DCC0 *)&m_86;
             return 1;
         }
         float r = 1.0f / (d / t);
@@ -326,16 +333,18 @@ extern __declspec(dllimport) void __stdcall Import004B2264(
 
 void Func0049E3A0(const char *s)
 {
-    const char *str = s;
+    // Orig keeps the string pointer in EBP and the cursor in
+    // EAX; using the parameter directly (no str local copy)
+    // is the shape that saves s in a callee-saved register.
     if (g_0051C1A0) {
-        char *buf = Helper0049F654(strlen(str) + g_0051C1A8 + 2);
+        char *buf = Helper0049F654(strlen(s) + g_0051C1A8 + 2);
         char *p;
         memcpy(buf, g_0051C1A4, g_0051C1A8);
         p = buf + g_0051C1A8;
-        *(unsigned short *)p = (unsigned short)strlen(str);
+        *(unsigned short *)p = (unsigned short)strlen(s);
         p += 2;
-        memcpy(p, str, strlen(str));
-        Import004B2264(g_004EBDF4, buf, (p - buf) + strlen(str), 0,
+        memcpy(p, s, strlen(s));
+        Import004B2264(g_004EBDF4, buf, (p - buf) + strlen(s), 0,
                        g_0051C190, 0x10);
         Helper0049F666(buf);
     }
@@ -553,7 +562,10 @@ extern "C" void *_heap_alloc(unsigned int n)
     return Import004B21A8(g_0051C930, 0, n);
 }
 
-#pragma optimize("t", on)
+// free is /Os-shaped like the other CRT SEH wrappers (orig
+// uses the push-imm/push-handler/call __SEH_prolog frame);
+// /Ot here emitted a full manual SEH frame instead.
+#pragma optimize("s", on)
 extern "C" void free(void *p)
 {
     if (p) {
@@ -601,11 +613,11 @@ extern "C" int getc(CFile25 *f)
     int r;
     Helper0049F44A(f);
     __try {
-        if (--f->m_4 >= 0) {
-            r = (unsigned char)*f->m_0++;
-        } else {
-            r = Helper004A5B76(f);
-        }
+        // Ternary form: orig keeps the result in EAX on both
+        // paths and stores r once after the join; the if/else
+        // form stored r inside the fast path via ECX.
+        r = --f->m_4 >= 0 ? (unsigned char)*f->m_0++
+                          : Helper004A5B76(f);
     } __finally {
         Helper0049F49C(f);
     }

@@ -128,13 +128,11 @@ struct CUnk0044DE90 {
 void CUnk0044DE90::Write1()
 {
     Ensure0044DC30(1);
-    int bits = m_0;
-    if ((bits & 7) == 0) {
-        m_c[bits >> 3] = 0x80;
-        m_0++;
-        return;
+    if ((m_0 & 7) == 0) {
+        m_c[m_0 >> 3] = 0x80;
+    } else {
+        m_c[m_0 >> 3] |= 0x80 >> (m_0 & 7);
     }
-    m_c[bits >> 3] |= 0x80 >> (bits & 7);
     m_0++;
 }
 

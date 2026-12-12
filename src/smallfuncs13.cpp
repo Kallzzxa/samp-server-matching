@@ -361,7 +361,8 @@ void CUnk004845A0::Wrap(float f)
     } else if (f > g_004BE484) {
         f = g_004BE484;
     }
-    int v = (int)((f + g_004BE484) * g_004BEF18);
+    f += g_004BE484;
+    int v = (int)(f * g_004BEF18);
     Wrap2(&v, 16, 1);
 }
 
@@ -393,25 +394,21 @@ struct CUnk0049F070 {
 float CUnk004891B0::Wrap(int id)
 {
     int idx = Find(id);
-    if (idx >= 0) {
-        switch (m_arr[idx].m_2d) {
-        case 3:
-            return m_arr[idx].m_35;
-        }
+    float result = g_004B2700;
+    if (idx >= 0 && m_arr[idx].m_2d == 3) {
+        result = m_arr[idx].m_35;
     }
-    return g_004B2700;
+    return result;
 }
 
 float CUnk0049F070::Wrap(int id)
 {
     int idx = Find(id);
-    if (idx >= 0) {
-        switch (m_arr[idx].m_2d) {
-        case 3:
-            return m_arr[idx].m_35;
-        }
+    float result = g_004B2700;
+    if (idx >= 0 && m_arr[idx].m_2d == 3) {
+        result = m_arr[idx].m_35;
     }
-    return g_004B2700;
+    return result;
 }
 
 // 0x0048ed50 / 0x0048edc0 (vector bounds checks, cdecl)
@@ -747,8 +744,8 @@ int CUnk00489050::Wrap(int id, char *str, int flag)
         idx = Find2(id);
     }
     if (idx >= 0) {
-        CElem00489050 *e = m_arr + idx;
-        if (flag || !e->m_29) {
+        if (flag || !m_arr[idx].m_29) {
+            CElem00489050 *e = m_arr + idx;
             if (flag) {
                 e->m_29 = 1;
             }
@@ -772,8 +769,8 @@ int CUnk0049EF10::Wrap(int id, char *str, int flag)
         idx = Find2(id);
     }
     if (idx >= 0) {
-        CElem00489050 *e = m_arr + idx;
-        if (flag || !e->m_29) {
+        if (flag || !m_arr[idx].m_29) {
+            CElem00489050 *e = m_arr + idx;
             if (flag) {
                 e->m_29 = 1;
             }
@@ -863,18 +860,18 @@ int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
     unsigned int na = 4;
+    unsigned int nc = 4;
+    int ia = 0;
+    int ic = 0;
     while (na > 0 && a[na - 1] == 0) {
         na--;
     }
-    unsigned int nc = 4;
     while (nc > 0 && b[nc - 1] == 0) {
         nc--;
     }
-    int ia = 0;
     while (ia < na && a[ia] == 0) {
         ia++;
     }
-    int ic = 0;
     while (ic < nc && b[ic] == 0) {
         ic++;
     }
@@ -885,18 +882,18 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
     unsigned int na = 3;
+    unsigned int nc = 3;
+    int ia = 0;
+    int ic = 0;
     while (na > 0 && a[na - 1] == 0) {
         na--;
     }
-    unsigned int nc = 3;
     while (nc > 0 && b[nc - 1] == 0) {
         nc--;
     }
-    int ia = 0;
     while (ia < na && a[ia] == 0) {
         ia++;
     }
-    int ic = 0;
     while (ic < nc && b[ic] == 0) {
         ic++;
     }
@@ -1126,46 +1123,37 @@ int Func004A220D(const char *s, const char *fmt, ...)
 // 0x0049fb20 (strpbrk) / 0x004acce0 (strcspn): bitset scan
 char *Func0049FB20(const char *s, const char *set)
 {
-    long bits[8] = {0};
-    const unsigned char *p = (const unsigned char *)set;
-    unsigned int c;
-    while ((c = *p) != 0) {
-        p++;
-        bits[c >> 5] |= 1L << (c & 31);
+    unsigned char map[32] = {0};
+    while (*set) {
+        map[*(const unsigned char *)set >> 3] |=
+            1 << (*(const unsigned char *)set & 7);
+        set++;
     }
-    p = (const unsigned char *)s;
-    while ((c = *p) != 0) {
-        p++;
-        if (bits[c >> 5] & (1L << (c & 31))) {
-            return (char *)p - 1;
+    while (*s) {
+        if (map[*(const unsigned char *)s >> 3] &
+            (1 << (*(const unsigned char *)s & 7))) {
+            return (char *)s;
         }
+        s++;
     }
     return 0;
 }
 
 unsigned int Func004ACCE0(const char *s, const char *set)
 {
-    long bits[8] = {0};
-    const unsigned char *p = (const unsigned char *)set;
-    unsigned int c;
-    while ((c = *p) != 0) {
-        p++;
-        bits[c >> 5] |= 1L << (c & 31);
+    unsigned char map[32] = {0};
+    while (*set) {
+        map[*(const unsigned char *)set >> 3] |=
+            1 << (*(const unsigned char *)set & 7);
+        set++;
     }
-    p = (const unsigned char *)s;
-    int n = -1;
-    for (;;) {
-        n++;
-        c = *p;
-        if (!c) {
-            break;
-        }
-        p++;
-        if (bits[c >> 5] & (1L << (c & 31))) {
-            break;
-        }
+    int count = 0;
+    while (*s && !(map[*(const unsigned char *)s >> 3] &
+                   (1 << (*(const unsigned char *)s & 7)))) {
+        count++;
+        s++;
     }
-    return n;
+    return count;
 }
 
 // 0x0049f554 (fputchar)
@@ -1317,10 +1305,9 @@ int Func004AF8A2(unsigned int a, unsigned int b, unsigned int *out)
 // 0x004ad56b (copy 12-byte mantissa)
 void Func004AD56B(int *dst, int *src)
 {
-    int i = 3;
-    do {
-        *dst++ = *src++;
-    } while (--i);
+    for (int i = 0; i < 3; i++) {
+        dst[i] = src[i];
+    }
 }
 
 // 0x004a33de (amsg_exit)

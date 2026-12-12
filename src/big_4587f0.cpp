@@ -1,0 +1,802 @@
+// Decompiled function from samp-server.exe (SA-MP 0.3.DL-R1),
+// MEGA batch 16 worker b2: 0x004587f0 (4780 bytes), identified as
+// RakPeer::RunUpdateCycle (SA-MP modified RakNet). One update cycle:
+// drain the UDP socket into the receive path, flush buffered sends,
+// service the requested-connection queue, then walk the remote
+// system list (ping / timeout / disconnect handling and dispatch of
+// packets received from each reliability layer).
+//
+// This is a faithful structural decompilation from
+// asm/text/func_004587f0.s. Field names are offset-based (project
+// convention); comments give the probable RakNet meaning. It is NOT
+// yet verified byte-identical in CI.
+
+#include <string.h>
+#pragma intrinsic(memcpy)
+#pragma intrinsic(memcmp)
+
+extern void *Helper004A12F1(unsigned int n);   // operator new
+extern void Helper004A1368(void *p);           // operator delete/free
+extern int Helper0044E910();                   // GetTimeMS
+extern __int64 Helper0044E970();               // GetTimeUS
+extern void logprintf(const char *fmt, ...);   // 0x00491fa0
+
+// ---- SystemAddress (packed: binary address + port) ----
+#pragma pack(push, 1)
+struct CId {
+    unsigned int m_0;
+    unsigned short m_4;
+    unsigned char Equal(CId *other);           // 0x0044eec0
+    unsigned char NotEqual(CId *other);        // 0x0044eef0
+};
+#pragma pack(pop)
+
+extern CId g_004CAC3C;                         // UNASSIGNED_SYSTEM_ADDRESS
+
+// ---- RakNet::BitStream ----
+struct CBitStream {
+    int m_0;                                   // numberOfBitsUsed
+    int m_4;
+    int m_8;                                   // readOffset
+    char *m_c;                                 // data
+    unsigned char m_10;                        // copyData
+    char _pad[0x114 - 0x11];
+
+    CBitStream();                              // 0x0044d8a0
+    CBitStream(int size);                      // 0x0044d8d0
+    CBitStream(char *data, int len,
+               unsigned char copy);            // 0x0044d930
+    ~CBitStream();                             // 0x0044d9b0
+    void Reset();                              // 0x0044d9d0
+    void IgnoreBits(int bits);                 // 0x0044dd00
+    unsigned char Read(unsigned char *out, int bits,
+                       unsigned char align);   // 0x0044da70
+    void Write(char *data, int bits, int align); // 0x0044df40
+    void Write2(char *data, int len);          // 0x0044dff0
+    void Method0044E070(char *data, int len);  // 0x0044e070
+};
+
+// ---- RakNet::HuffmanEncodingTree ----
+struct CHuffman {
+    void Decode(char *data, unsigned int bits,
+                CBitStream *out);              // 0x0044e1d0
+};
+
+// ---- SHA1 context (RakNet security handshake) ----
+struct CSha1 {
+    CSha1();                                   // 0x00462940
+    virtual ~CSha1();                          // 0x00462950
+    void Init();                               // 0x00460b10
+    void Update(const unsigned char *data,
+                unsigned int len);             // 0x00462760
+    void Final();                              // 0x00462830
+    void *GetDigest();                         // 0x00462930
+    unsigned int m_4[5];
+    unsigned int m_18;
+    unsigned int m_1c;
+    unsigned char m_20[0x40];
+    unsigned char m_60[20];
+};
+
+// ---- RSA key object (RakPeer + 0xc3c) ----
+struct CBig4 {
+    unsigned int m[4];
+};
+
+struct CRsa {
+    char _pad[0x134];
+    void Wrap(int a, int b);                   // 0x00458000
+};
+
+// ---- Packet (packed header + data pointer) ----
+#pragma pack(push, 1)
+struct CPacket {
+    unsigned short m_0;                        // remote system index
+    unsigned int m_2;                          // system address
+    unsigned short m_6;                        // port
+    int m_8;
+    int m_c;                                   // length in bits
+    char *m_10;                                // data
+};
+#pragma pack(pop)
+
+extern CPacket *Alloc0044FD50(int size);       // 0x0044fd50
+extern CPacket *Alloc0044FD70(char *data,
+                              int len);        // 0x0044fd70
+
+// ---- BufferedPacket queue element (RakPeer + 0x7f4) ----
+#pragma pack(push, 1)
+struct CBufferedPacket {
+    int m_0;                                   // numberOfBitsToSend
+    int m_4;                                   // priority
+    int m_8;                                   // reliability
+    unsigned char m_c;                         // ordering channel
+    CId m_d;                                   // system address
+    unsigned char m_13;                        // broadcast
+    int m_14;                                  // connection mode to set
+    char _pad[0x24 - 0x18];
+    char *m_24;                                // data
+    int m_28;                                  // close-connection flag
+    unsigned char m_2c;
+    char _pad2[3];
+    void *m_30;
+};
+#pragma pack(pop)
+
+struct CBufferedQueue {
+    char _pad[0x18];
+    CBufferedPacket *First();                  // 0x00450ca0
+    void Advance();                            // 0x00450cc0
+};
+
+// ---- RequestedConnectionStruct queue (RakPeer + 0x3c4) ----
+struct CRequestedConnection {
+    CId m_0;                                   // system address
+    char _pad[2];
+    int m_8;                                   // next request time (ms)
+    unsigned char m_c;                         // requests made
+    char _pad2[3];
+    char *m_10;                                // password
+    char _pad3[0x118 - 0x14];
+    int m_118;
+    unsigned char m_11c;
+    char _pad4[3];
+    void *m_120;
+};
+
+struct CSub3C4 {
+    char _pad[0x418];
+    CRequestedConnection *Next();              // 0x00450ae0
+    void Advance();                            // 0x00450b00
+    void Remove(CRequestedConnection *node);   // 0x0044dd10
+};
+
+// ---- Packet queue (RakPeer + 0xdd0) ----
+struct CPacketQueue {
+    char _pad[0x18];
+    CPacket **AllocNode();                     // 0x00450e00
+    void Push();                               // 0x00450e40
+};
+
+// ---- ReliabilityLayer statistics block ----
+struct CStats {
+    char _pad[0xa0];
+    int m_a0;
+};
+
+struct CPlugins {
+    char _pad[0xc];
+};
+
+// ---- ReliabilityLayer (RemoteSystemStruct + 0x10) ----
+struct CReliability {
+    char _pad[0x730];
+    int Method0045B030(char *password);        // 0x0045b030
+    int Method0045B060();                      // 0x0045b060
+    unsigned char Method0045B270();            // 0x0045b270
+    unsigned char Method0045B280();            // 0x0045b280
+    int Method0045BE10(char **out);            // 0x0045be10 Receive
+    void Method0045C520(unsigned int ping);    // 0x0045c520
+    unsigned char Method0045D440();            // 0x0045d440
+    bool Method0045D4E0();                     // 0x0045d4e0
+    CStats *Method0045DF80(unsigned char a);   // 0x0045df80 GetStatistics
+    void Update(int socket, unsigned int ip, unsigned short port,
+                int mtu, __int64 time,
+                CPlugins *plugins);            // 0x00460230
+};
+
+// ---- RemoteSystemStruct (element size 0xcb8) ----
+#pragma pack(push, 1)
+struct CRemote {
+    unsigned char m_0;                         // isActive
+    CId m_1;                                   // system address
+    CId m_7;                                   // external system address
+    char _pad[3];
+    CReliability m_10;                         // reliability layer
+    char _pad2[0x74c - 0x740];
+    struct {
+        unsigned short m_0;                    // ping time
+        char _pad[2];
+        int m_4;                               // clock differential
+    } m_74c[5];                                // ping times
+    int m_774;                                 // ping time write index
+    unsigned short m_778;                      // lowest ping
+    char _pad4[2];
+    int m_77c;                                 // next ping time
+    int m_780;                                 // last reliable send / ping time
+    CBitStream m_784;
+    int m_898;                                 // connection time
+    char m_89c[0x10];                          // password
+    unsigned char m_8ac;                       // has password
+    char _pad5[3];
+    char m_8b0[0x400];
+    int m_cb0;                                 // connect mode / state
+    unsigned char m_cb4;
+    unsigned char m_cb5;
+    unsigned char m_cb6;                       // logged on to the game
+    char _pad6[1];
+};
+#pragma pack(pop)
+
+// ---- Socket layer global object (0x4f6331) ----
+struct CSocketLayer {
+    int Recv(int socket, void *peer, int *error); // 0x00462b50
+    int Send(int socket, void *data, int len, unsigned int ip,
+             unsigned short port);             // 0x00462c60
+};
+
+extern CSocketLayer g_004F6331;
+
+// ---- RakPeerInterface vtable slots used here ----
+struct CRakPeerBase {
+    virtual ~CRakPeerBase();
+    virtual void V01(); virtual void V02(); virtual void V03();
+    virtual void V04(); virtual void V05(); virtual void V06();
+    virtual void V07(); virtual void V08();
+    virtual void V09(int a, int b);            // slot 9, +0x24 Shutdown
+    virtual void V10(); virtual void V11(); virtual void V12();
+    virtual void V13(); virtual void V14(); virtual void V15();
+    virtual void V16(); virtual void V17(); virtual void V18();
+    virtual void V19(); virtual void V20(); virtual void V21();
+    virtual void V22(); virtual void V23(); virtual void V24();
+    virtual void V25(char *ip, int a);         // slot 25, +0x64
+    virtual void V26(); virtual void V27(); virtual void V28();
+    virtual void V29(); virtual void V30(); virtual void V31();
+    virtual void V32(); virtual void V33(); virtual void V34();
+    virtual void V35(); virtual void V36(); virtual void V37();
+    virtual void V38(); virtual void V39(); virtual void V40();
+    virtual void V41(); virtual void V42(); virtual void V43();
+    virtual void V44(); virtual void V45();
+    virtual char *V46(CId id);                 // slot 46, +0xb8 GetLocalIP
+};
+
+struct CRakPeer : CRakPeerBase {
+    unsigned char m_4;                         // end threads flag
+    unsigned char m_5;
+    unsigned char m_6;
+    char _pad[1];
+    unsigned short m_8;                        // remote system list size
+    unsigned short m_a;
+    CBitStream m_c;
+    CBitStream m_120;
+    CId m_234;                                 // my system address
+    char m_23a[0x100];
+    unsigned char m_33a;
+    char _pad3[1];
+    CRemote *m_33c;                            // remote system list
+    char _pad4[0x3b8 - 0x340];
+    CPlugins m_3b8;                            // plugin list
+    CSub3C4 m_3c4;                             // requested connections + stats
+    CHuffman *m_7dc;                           // huffman encoding tree
+    char _pad5[0x7e8 - 0x7e0];
+    int m_7e8;                                 // compressed bytes received
+    int m_7ec;
+    int m_7f0;                                 // decompressed bytes received
+    CBufferedQueue m_7f4;                      // buffered packets
+    char _pad6[0xc0c - 0x80c];
+    int m_c0c;                                 // MTU size
+    char _pad7[0xc18 - 0xc10];
+    int m_c18;                                 // socket
+    char _pad8[0xc3c - 0xc1c];
+    CRsa m_c3c;
+    char _pad9[0xd9c - (0xc3c + 0x134)];
+    char m_d9c[0x14];                          // security key hash 1
+    char m_db0[0x14];                          // security key hash 2
+    unsigned char m_dc4;
+    char _pad10[0xdd0 - 0xdc5];
+    CPacketQueue m_dd0;                        // received packet queue
+
+    bool RunUpdateCycle();                     // 0x004587f0
+
+    int Method004538A0(CId id, unsigned char a);
+    CRemote *Method00453950(CId id, unsigned char a, unsigned char b);
+    unsigned char Method00453AC0(char *data, int bits, int prio,
+                                 int rel, int channel, CId id,
+                                 unsigned char broadcast, int a,
+                                 __int64 time); // Send
+    void Method00452280(CPacket *packet);      // AddPacketToHead
+    unsigned char Method00450820(char *data, int len, CId id);
+    void Method004558C0(CRemote *remote, CBig4 *key,
+                        unsigned char flag);
+    void Method00455B00(CId id, unsigned char a, int b);
+    void Method00456240(CId id, unsigned char broadcast);
+    void Method004563B0(CId id, unsigned char a); // SendPing
+    void Method004564D0(CId id, unsigned char a, unsigned char b,
+                        int c);                // CloseConnectionInternal
+    void Method00457E80(CRemote *remote, CId id, char *data, int len);
+    void Method004583F0(CRemote *remote, char *data);
+};
+
+// Queue a freshly allocated packet on the received packet queue.
+static void QueuePacket(CPacketQueue *queue, CPacket *packet)
+{
+    CPacket **node = queue->AllocNode();
+    *node = packet;
+    queue->Push();
+}
+
+// ---- 0x004587f0 RakPeer::RunUpdateCycle ----
+bool CRakPeer::RunUpdateCycle()
+{
+    __int64 time = 0;
+    unsigned int currentTimeMS = 0;
+    int result;
+
+    // Drain the socket; each successful receive is dispatched into
+    // the reliability layers by the socket layer helper.
+    for (;;) {
+        int error;
+        result = g_004F6331.Recv(m_c18, this, &error);
+        if (result == -1) {
+            if (error == 10054)                // WSAECONNRESET
+                result = 0;
+            else if (error != 0 && !m_4) {
+                m_4 = 1;
+                V09(0, 0);                     // Shutdown
+                return false;
+            }
+        }
+        if (m_4)
+            return false;
+        if (result <= 0)
+            break;
+    }
+
+    // Flush buffered packets.
+    CBufferedPacket *buffered = m_7f4.First();
+    while (buffered) {
+        if (buffered->m_28) {
+            Method004564D0(buffered->m_d, 0, 1, buffered->m_c);
+        } else {
+            if (time == 0)
+                time = Helper0044E970();
+            if (!Method00453AC0(buffered->m_24, buffered->m_0,
+                                buffered->m_4, buffered->m_8,
+                                buffered->m_c, buffered->m_d,
+                                buffered->m_13, 1, time))
+                Helper004A1368(buffered->m_24);
+            if (buffered->m_14 &&
+                buffered->m_d.NotEqual(&g_004CAC3C)) {
+                CRemote *remote = Method00453950(buffered->m_d, 1, 1);
+                if (remote)
+                    remote->m_cb0 = buffered->m_14;
+            }
+        }
+        m_7f4.Advance();
+        buffered = m_7f4.First();
+    }
+
+    // Service the requested-connection queue: resend the connection
+    // request once a second, give up after 6 requests.
+    CRequestedConnection *first = m_3c4.Next();
+    CRequestedConnection *req = first;
+    while (req) {
+        if (time == 0) {
+            time = Helper0044E970();
+            currentTimeMS = (unsigned int)(time / 1000);
+        }
+        if (req->m_8 < (int)currentTimeMS) {
+            bool lastRequest = (req->m_c == 6);
+            bool unassigned = req->m_0.Equal(&g_004CAC3C) == 1;
+            if (!lastRequest && !unassigned) {
+                char buf[3];
+                buf[0] = 0x18;
+                req->m_c++;
+                req->m_8 = currentTimeMS + 1000;
+                g_004F6331.Send(m_c18, buf, 3, req->m_0.m_0,
+                                req->m_0.m_4);
+            } else {
+                if (req->m_10) {
+                    Helper004A1368(req->m_10);
+                    req->m_10 = 0;
+                }
+                if (lastRequest && !unassigned && req->m_118 == 1) {
+                    CPacket *packet = Alloc0044FD50(1);
+                    packet->m_10[0] = 0x1d;
+                    packet->m_c = 8;
+                    packet->m_2 = req->m_0.m_0;
+                    packet->m_6 = req->m_0.m_4;
+                    packet->m_0 = 0xffff;
+                    QueuePacket(&m_dd0, packet);
+                }
+                if (req == first) {
+                    m_3c4.Advance();
+                    first = m_3c4.Next();
+                    req = first;
+                    continue;
+                }
+                req->m_0 = g_004CAC3C;
+            }
+        }
+        req = m_3c4.Next();
+    }
+    if (first)
+        m_3c4.Remove(first);
+
+    // Walk the remote system list.
+    time = 0;
+    currentTimeMS = 0;
+    int i;
+    for (i = 0; (unsigned int)i < m_8; i++) {
+        CRemote *remote = &m_33c[i];
+        if (!remote->m_0)
+            continue;
+        CId id = remote->m_1;
+        if (time == 0) {
+            time = Helper0044E970();
+            currentTimeMS = (unsigned int)(time / 1000);
+        }
+
+        // Detect lost connections: no reliable data for 5 seconds
+        // while connected and nothing in flight.
+        if (currentTimeMS > (unsigned int)remote->m_780 &&
+            currentTimeMS - remote->m_780 > 5000 &&
+            remote->m_cb0 == 8) {
+            CStats *stats = remote->m_10.Method0045DF80(0);
+            if (!stats->m_a0) {
+                char c = 0x17;
+                Method00453AC0(&c, 8, 3, 8, 3, id, 0, 0, time);
+                remote->m_780 = remote->m_10.Method0045B060() +
+                                currentTimeMS;
+            }
+        }
+
+        remote->m_10.Update(m_c18, id.m_0, id.m_4, m_c0c, time,
+                            &m_3b8);
+
+        int state = remote->m_cb0;
+        if (remote->m_10.Method0045B280())
+            goto disconnect;
+        if ((state == 1 || state == 2) &&
+            remote->m_10.Method0045D440())
+            goto disconnect;
+        if (state == 3 && remote->m_10.Method0045D4E0())
+            goto disconnect;
+        if (state >= 4 && state <= 7 &&
+            currentTimeMS > (unsigned int)remote->m_898 &&
+            currentTimeMS - remote->m_898 > 10000)
+            goto disconnect;
+        goto process;
+
+    disconnect:
+        state = remote->m_cb0;
+        if (state == 8 || state == 4 || state == 1 || state == 3) {
+            CPacket *packet = Alloc0044FD50(1);
+            if (state == 4)
+                packet->m_10[0] = 0x1d;
+            else if (state == 8)
+                packet->m_10[0] = 0x21;
+            else
+                packet->m_10[0] = 0x20;
+            packet->m_c = 8;
+            packet->m_2 = id.m_0;
+            packet->m_6 = id.m_4;
+            packet->m_0 = (unsigned short)i;
+            QueuePacket(&m_dd0, packet);
+        }
+        Method004564D0(id, 0, 1, 0);
+        continue;
+
+    process:
+        if (remote->m_10.Method0045B270()) {
+            CPacket *packet = Alloc0044FD50(1);
+            packet->m_c = 8;
+            packet->m_10[0] = 0x26;
+            packet->m_2 = id.m_0;
+            packet->m_6 = id.m_4;
+            packet->m_0 = (unsigned short)i;
+            QueuePacket(&m_dd0, packet);
+            continue;
+        }
+
+        state = remote->m_cb0;
+        if ((state == 1 || state == 2) &&
+            currentTimeMS - remote->m_780 > 20000) {
+            Method004564D0(id, 0, 1, 0);
+            continue;
+        }
+
+        if (state == 8) {
+            if (!remote->m_cb6 &&
+                currentTimeMS - remote->m_898 > 30000) {
+                logprintf("Kicking %s because they didn't logon "
+                          "to the game.", V46(id));
+                Method00455B00(id, 1, 0);
+                continue;
+            }
+            if (currentTimeMS > (unsigned int)remote->m_77c &&
+                (m_6 || remote->m_778 == 0xffff)) {
+                remote->m_77c = currentTimeMS + 5000;
+                Method004563B0(id, 1);
+            }
+        }
+
+        // Dispatch every packet the reliability layer has ready.
+        char *data;
+        int bits;
+        while ((bits = remote->m_10.Method0045BE10(&data)) > 0) {
+            int bytes;
+            if (m_7dc) {
+                // Huffman decompression.
+                CBitStream bs(1492);
+                bs.Reset();
+                bs.Method0044E070(data, (bits + 7) / 8);
+                int compressedBits = bs.m_0;
+                int compressedBytes = (compressedBits + 7) / 8;
+                m_7e8 += compressedBytes;
+                if (compressedBits > 0) {
+                    char *buf =
+                        (char *)Helper004A12F1(compressedBytes);
+                    memcpy(buf, bs.m_c, compressedBytes);
+                    bs.Reset();
+                    m_7dc->Decode(buf, compressedBits, &bs);
+                    m_7f0 += (bs.m_0 + 7) / 8;
+                    Helper004A1368(buf);
+                    bytes = (bs.m_0 + 7) / 8;
+                    if (bytes > (bits + 7) / 8) {
+                        if (data)
+                            Helper004A1368(data);
+                        data = (char *)Helper004A12F1(bytes);
+                    }
+                    memcpy(data, bs.m_c, bytes);
+                } else {
+                    bytes = 0;
+                }
+            } else {
+                bytes = (bits + 7) / 8;
+            }
+
+            unsigned char packetId = (unsigned char)data[0];
+            state = remote->m_cb0;
+
+            if (state == 6) {
+                if (packetId == 0x0b) {
+                    Method00457E80(remote, id, data, bytes);
+                } else if (packetId == 0x0c) {
+                    if (!Method00450820(data, bytes, id)) {
+                        Method004564D0(id, 0, 1, 0);
+                        V25(V46(id),
+                            remote->m_10.Method0045B060());
+                    }
+                }
+                Helper004A1368(data);
+                continue;
+            }
+
+            if (packetId == 0x0b) {
+                if (state != 8)
+                    Method00457E80(remote, id, data, bytes);
+                Helper004A1368(data);
+                continue;
+            }
+
+            if (packetId == 0x1e && bytes == 7) {
+                // Connection request accepted.
+                if (state != 5 && state != 7 &&
+                    !m_234.Equal(&id)) {
+                    Helper004A1368(data);
+                    continue;
+                }
+                remote->m_cb0 = 8;
+                Method004563B0(id, 1);
+                Method00456240(id, 1);
+                {
+                    CBitStream bs(data, 7, 0);
+                    unsigned int ip;
+                    unsigned short port;
+                    bs.IgnoreBits(8);
+                    bs.Read((unsigned char *)&ip, 32, 1);
+                    bs.Read((unsigned char *)&port, 16, 1);
+                    remote->m_7.m_0 = ip;
+                    remote->m_7.m_4 = port;
+                }
+                CPacket *packet = Alloc0044FD70(data, 7);
+                packet->m_c = bits;
+                packet->m_2 = id.m_0;
+                packet->m_6 = id.m_4;
+                packet->m_0 = (unsigned short)i;
+                Method00452280(packet);
+                continue;
+            }
+
+            if (packetId == 9 && bytes == 9) {
+                // Connected pong: update ping statistics.
+                unsigned int sendTime;
+                unsigned int recvTime;
+                {
+                    CBitStream bs(data, 9, 0);
+                    bs.IgnoreBits(8);
+                    bs.Read((unsigned char *)&sendTime, 32, 1);
+                    bs.Read((unsigned char *)&recvTime, 32, 1);
+                }
+                time = Helper0044E970();
+                currentTimeMS = (unsigned int)(time / 1000);
+                unsigned int elapsed = currentTimeMS > sendTime
+                    ? currentTimeMS - sendTime : 0;
+                int index = remote->m_774;
+                unsigned short oldPing = remote->m_74c[index].m_0;
+                if (oldPing == 0 ||
+                    (elapsed < (unsigned int)oldPing * 3 &&
+                     elapsed < 1200)) {
+                    remote->m_74c[index].m_0 =
+                        (unsigned short)elapsed;
+                    remote->m_74c[index].m_4 =
+                        recvTime - ((sendTime + currentTimeMS) >> 1);
+                    if (remote->m_778 == 0xffff ||
+                        remote->m_778 > elapsed)
+                        remote->m_778 = (unsigned short)elapsed;
+                    remote->m_10.Method0045C520(elapsed);
+                    index++;
+                    if (index == 5)
+                        index = 0;
+                    remote->m_774 = index;
+                }
+                Helper004A1368(data);
+                continue;
+            }
+
+            if (packetId == 6 && bytes == 5) {
+                unsigned int value;
+                {
+                    CBitStream bs(data, 5, 0);
+                    bs.IgnoreBits(8);
+                    bs.Read((unsigned char *)&value, 32, 1);
+                }
+                {
+                    CBitStream out;
+                    char c = 9;
+                    out.Write(&c, 8, 1);
+                    out.Write((char *)&value, 32, 1);
+                    int tick = Helper0044E910();
+                    currentTimeMS = tick;
+                    time = Helper0044E970();
+                    out.Write((char *)&tick, 32, 1);
+                    Method00453AC0(out.m_c, out.m_0, 0, 6, 0, id, 0,
+                                   0, (__int64)tick);
+                }
+                Helper004A1368(data);
+                continue;
+            }
+
+            if (packetId == 0x20) {
+                remote->m_cb0 = 3;
+                Helper004A1368(data);
+                continue;
+            }
+
+            if (packetId == 0x11) {
+                Helper004A1368(data);
+                continue;
+            }
+
+            if (packetId == 0x0a) {
+                Method00456240(id, 1);
+                Helper004A1368(data);
+                continue;
+            }
+
+            if (packetId == 0x29) {
+                remote->m_784.Reset();
+                remote->m_784.Write2(data + 1, bytes - 1);
+                CPacket *packet = Alloc0044FD70(data, bytes);
+                packet->m_c = bits;
+                packet->m_2 = id.m_0;
+                packet->m_6 = id.m_4;
+                packet->m_0 = (unsigned short)i;
+                Method00452280(packet);
+                continue;
+            }
+
+            if (packetId == 0x0f && bytes == 0x39) {
+                Method004583F0(remote, data);
+                Helper004A1368(data);
+                continue;
+            }
+
+            if (packetId == 0x10 && bytes == 0x35) {
+                // Security handshake: SHA1 of address + key must
+                // match, then RSA-decrypt the session key.
+                CSha1 sha;
+                sha.Init();
+                sha.Update((unsigned char *)&id.m_0, 4);
+                sha.Update((unsigned char *)&id.m_4, 2);
+                sha.Update((unsigned char *)m_d9c, 0x14);
+                sha.Final();
+                bool matched = memcmp(data + 1, sha.GetDigest(),
+                                      20) == 0;
+                if (!matched) {
+                    sha.Init();
+                    sha.Update((unsigned char *)&id.m_0, 4);
+                    sha.Update((unsigned char *)&id.m_4, 2);
+                    sha.Update((unsigned char *)m_db0, 0x14);
+                    sha.Final();
+                    matched = memcmp(data + 1, sha.GetDigest(),
+                                     20) == 0;
+                }
+                if (matched) {
+                    char cipher[32];
+                    char keystream[32];
+                    char decrypted[16];
+                    memcpy(cipher, data + 0x15, 32);
+                    m_c3c.Wrap((int)cipher, (int)keystream);
+                    int j;
+                    for (j = 0; j < 16; j++)
+                        decrypted[j] = keystream[j] ^ data[j + 1];
+                    Method004558C0(remote, (CBig4 *)decrypted, 1);
+                }
+                Helper004A1368(data);
+                continue;
+            }
+
+            if (packetId == 0x17 && bytes == 1) {
+                Helper004A1368(data);
+                continue;
+            }
+
+            if (packetId == 0x22 && bytes == 13) {
+                // Connection request.
+                bool isState5 = (state == 5);
+                bool allow = state == 5 || state == 4 || m_dc4;
+                if (!allow) {
+                    Method00455B00(id, 1, 0);
+                    Helper004A1368(data);
+                    continue;
+                }
+                unsigned int ip;
+                unsigned short port;
+                unsigned short value;
+                {
+                    CBitStream bs(data, 13, 0);
+                    bs.IgnoreBits(8);
+                    bs.Read((unsigned char *)&ip, 32, 1);
+                    bs.Read((unsigned char *)&port, 16, 1);
+                    bs.Read((unsigned char *)&value, 16, 1);
+                }
+                remote->m_7.m_0 = ip;
+                remote->m_7.m_4 = port;
+                remote->m_cb0 = 8;
+                if (!isState5)
+                    remote->m_10.Method0045B030(
+                        remote->m_8ac ? remote->m_89c : 0);
+                CPacket *packet = Alloc0044FD70(data, 13);
+                packet->m_c = 0x68;
+                packet->m_2 = id.m_0;
+                packet->m_6 = id.m_4;
+                packet->m_0 =
+                    (unsigned short)Method004538A0(id, 1);
+                Method00452280(packet);
+                {
+                    CBitStream out(7);
+                    char c = 0x1e;
+                    unsigned int myIp = id.m_0;
+                    unsigned short myPort = id.m_4;
+                    out.Write(&c, 8, 1);
+                    out.Write((char *)&myIp, 32, 1);
+                    out.Write((char *)&myPort, 16, 1);
+                    Method00453AC0(out.m_c, out.m_0, 0, 8, 0, id, 0,
+                                   0, (__int64)Helper0044E910());
+                }
+                if (!isState5) {
+                    Method004563B0(id, 1);
+                    Method00456240(id, 1);
+                }
+                continue;
+            }
+
+            if (packetId < 0x14) {
+                Helper004A1368(data);
+                continue;
+            }
+
+            // User packet: queue for Receive().
+            CPacket *packet = Alloc0044FD70(data, bytes);
+            packet->m_c = bits;
+            packet->m_2 = id.m_0;
+            packet->m_6 = id.m_4;
+            packet->m_0 = (unsigned short)i;
+            Method00452280(packet);
+        }
+    }
+
+    return true;
+}

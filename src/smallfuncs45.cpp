@@ -46,7 +46,8 @@ struct CPacket45 {
     char _pad3[0x20 - 0x10];
     __int64 m_20;            // creation time (priority queues)
     __int64 m_28;            // next resend time (resend queue)
-    int m_30;                // data length in bits
+    unsigned int m_30;       // data length in bits (batch 16:
+                             // orig adc 0, not cdq, on += m_30)
     void *m_34;              // data
     int m_38;                // resend count epoch
 };
@@ -60,8 +61,10 @@ struct CBit45 {
 struct CRange45 {
     char _pad[0xc];
     unsigned int Size();                           // 0x0045c5e0
-    int Serialize(CBit45 *out, int maxBits,
-                  unsigned char clear);            // 0x0045d560
+    // Batch 16: unsigned return (orig adc with a zeroed reg,
+    // not cdq, when adding to m_368).
+    unsigned int Serialize(CBit45 *out, int maxBits,
+                           unsigned char clear);   // 0x0045d560
 };
 
 struct CQueue45 {
@@ -105,9 +108,12 @@ struct CPool45 {
 
 struct CUnk0045E610 {
     char _pad[0x1c];
-    CRange45 m_1c;           // pending ACKs
-    char _pad2[0x28 - 0x20];
+    CRange45 m_1c;           // pending ACKs (0xc bytes)
+    // Batch 16: m_28 is at +0x28 in orig; the old _pad2[8]
+    // after the 0xc-byte m_1c put it at +0x30 (and m_38 stayed
+    // at +0x38 only by accident of the same shift).
     __int64 m_28;            // last ACK time
+    char _pad2[0x38 - 0x30];
     __int64 m_38;            // packet timeout (0 = none)
     CQueue45 m_40;           // sequenced queue (insert by seq)
     char _pad4[0x58 - 0x50];

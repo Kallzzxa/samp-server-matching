@@ -619,8 +619,9 @@ struct CElem0045BDC0 {
 int Func0045BDC0(unsigned short *key, CElem0045BDC0 **elem)
 {
     CSub0045BDC0 *s = &(*elem)->m_8;
-    unsigned short k;
-    if ((k = *key) < (*s->Get(0))->m_14)
+    CNode0045BDC0 **first = s->Get(0);
+    unsigned short k = *key;
+    if (k < (*first)->m_14)
         return -1;
     return k != (*s->Get(0))->m_14;
 }
@@ -946,11 +947,13 @@ action:
 }
 
 // 0x00468d50
-// Static copy of the toupper helper (0x00468c60, matched above as
-// Func00468C60): the original caller relies on ecx/edx surviving
+// Non-static copy of the toupper helper (0x00468c60, matched above
+// as Func00468C60): the original caller relies on ecx/edx surviving
 // the helper calls, which VC7.1 only does when the body is visible
-// in this TU. Signature is int(char); results are cast to char.
-static __declspec(noinline) int Helper00468C60(char c)
+// in this TU, and on the plain cdecl stack-argument call, which a
+// static copy would turn into the register-argument convention.
+// Signature is int(char); results are cast to char.
+__declspec(noinline) int Helper00468C60_12(char c)
 {
     if (c > 0x60 && c < 0x7b)
         return c - 0x20;
@@ -961,19 +964,19 @@ int Func00468D50(const char *a, const char *b, unsigned int n)
 {
     if (!n)
         return 0;
-    while (n--) {
+    do {
         unsigned char a0 = (unsigned char)*a;
         unsigned char b0 = (unsigned char)*b;
-        char ca = (char)Helper00468C60(a0);
-        char cb = (char)Helper00468C60(b0);
+        char ca = (char)Helper00468C60_12(a0);
+        char cb = (char)Helper00468C60_12(b0);
         b++;
         if (ca != cb)
-            return (char)Helper00468C60((unsigned char)*a) -
-                   (char)Helper00468C60((unsigned char)b[-1]);
+            return (char)Helper00468C60_12((unsigned char)*a) -
+                   (char)Helper00468C60_12((unsigned char)b[-1]);
         a++;
         if (!a0)
-            return 0;
-    }
+            break;
+    } while (--n);
     return 0;
 }
 

@@ -150,6 +150,9 @@ void Func004AD312() { Helper004A39BA(13); }
 void Func004AD9B5() { Helper004A33DE(2); }
 
 // 0x004a8a28 (double exponent-field test)
+// Orig uses and/cmp with the mask immediate twice (22 bytes);
+// /Os CSEs the mask into ECX (20 bytes), so this one is /Ot-shaped.
+#pragma optimize("t", on)
 int Func004A8A28(double x)
 {
     int r = ((int *)&x)[1] & 0x7ff00000;
@@ -196,10 +199,11 @@ extern "C" void _fassign(int flag, void *dest, const char *value)
 extern "C" int _ms_p5_test_fdiv(void)
 {
     // /Op experiment (batch 15 round 2) constant-folded the whole
-    // computation; volatile x/y is the closest known form.
+    // computation; volatile x/y/z mirrors orig fstp/fld of the
+    // result slot [ebp-0x18] before the compare.
     volatile double y;
     volatile double x;
-    double z;
+    volatile double z;
     y = 3145727.0;
     x = 4195835.0;
     z = x - (x / y) * y;
@@ -421,13 +425,18 @@ extern "C" int _setmode_lk(int fd, int mode)
 }
 
 // 0x004a8b2c (__d_inttype)
+// Orig stores y to [ebp-8] and reloads it for both compares
+// (volatile y), and divides by the 2.0 constant in .rdata
+// (fdiv mem) instead of multiplying by 0.5; an extern const
+// divisor keeps the division from being strength-reduced.
+extern const double g_004B80D8;
 #pragma optimize("y", off)
 extern "C" int _d_inttype(double x)
 {
     if (!(Helper004A250B(x) & 0x90)) {
-        double y = Helper004ADF5D(x);
+        volatile double y = Helper004ADF5D(x);
         if (x == y) {
-            y = x / 2.0;
+            y = x / g_004B80D8;
             if (y == Helper004ADF5D(y)) {
                 return 2;
             }
@@ -467,19 +476,22 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
 {
     // Original keeps bit-1 in edi throughout (lea edi+1 for the
     // division and the first call, push edi for _IncMan) and
-    // zeroes the tail with an unguarded rep stosd (memset).
+    // zeroes the tail with a bare rep stosd.  A separate local
+    // for bit-1 (instead of decrementing the parameter in its
+    // stack slot) and an element loop for the tail are the
+    // shapes that produce those forms.
     int carry = 0;
-    bit--;
-    int i = (bit + 1) / 32;
-    int s = 31 - (bit + 1) % 32;
+    int b = bit - 1;
+    int i = (b + 1) / 32;
+    int s = 31 - (b + 1) % 32;
     if (m[i] & (1u << s)) {
-        if (!Helper004AD47A(m, bit + 1)) {
-            carry = Helper004AD4AC(m, bit);
+        if (!Helper004AD47A(m, b + 1)) {
+            carry = Helper004AD4AC(m, b);
         }
     }
     m[i] &= (unsigned int)-1 << s;
-    if (++i < 3) {
-        memset(&m[i], 0, (3 - i) * sizeof(unsigned int));
+    for (i++; i < 3; i++) {
+        m[i] = 0;
     }
     return carry;
 }
@@ -591,13 +603,18 @@ extern "C" int _free_osfhnd(int fd)
 extern "C" void _ShrMan(unsigned int *m, int bit)
 {
     // Original: m in ebx, explicit mask in edi, tmp spilled to
-    // [ebp-0xc], bit kept in edx across the loop.
-    unsigned int carry = 0;
+    // [ebp-0xc], bit kept in edx across the loop, carry slot
+    // [ebp-4] stored only after the mask is built.  Declaring
+    // carry/words/tmp in slot order but assigning carry after
+    // the mask mirrors that scheduling.
+    unsigned int carry;
     int words = bit / 32;
     bit %= 32;
     unsigned int mask = ~((unsigned int)-1 << bit);
+    unsigned int tmp;
+    carry = 0;
     for (int i = 0; i < 3; i++) {
-        unsigned int tmp = m[i] & mask;
+        tmp = m[i] & mask;
         m[i] = (m[i] >> bit) | carry;
         carry = tmp << (32 - bit);
     }

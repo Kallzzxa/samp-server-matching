@@ -1,0 +1,487 @@
+// Decompiled function from samp-server.exe (SA-MP 0.3.DL-R1),
+// MEGA batch 16 worker b5: 0x00456650 (2989 bytes), RakNet
+// ProcessNetworkPacket (free __stdcall, RET 0x14), SA-MP modified
+// (connection cookie 0x18/0x1a, pending-connection list at
+// rakPeer+0x3c4, minimum-time-between-connections and 'server full'
+// attack throttling). Caller 0x00462b50 passes
+// (binaryAddress, port, data, length, rakPeer).
+//
+// Message ids are the SA-MP RakNet ids as observed in asm:
+// 0x19 connection request (pending list -> reply 0x0b + password),
+// 0x1d/0x1f/0x24 pending-list notifications queued to the user,
+// 0x18 cookie request/response (reply 0x1a cookie, 0x19 accepted,
+// 0x1f rejected, 0x1d already-connected), 0x07/0x08 ping (reply
+// 0x27), 0x27/0x37 raw packets queued when no remote system exists,
+// 0x26 queued for unhandled/malformed internal ids, 0x24 banned.
+//
+// Class/field names are placeholders encoding offsets; declaration
+// shapes mirror the matched callees in smallfuncs3/6/12/14/15/21/
+// 24/31/38. Not yet CI-verified: candidate only.
+#include <string.h>
+#pragma intrinsic(memcpy)
+
+#pragma pack(push, 1)
+struct CIdB5 {                       // SystemAddress
+    unsigned int m_0;                // binaryAddress
+    unsigned short m_4;              // port
+    int Equal(CIdB5 *other);         // 0x0044eec0
+    char *ToString(char flag);       // 0x0044ef80
+};
+#pragma pack(pop)
+
+extern CIdB5 g_004CAC3C;             // UNASSIGNED_SYSTEM_ADDRESS
+extern int g_004CAC38;               // cookie xor key (low word)
+extern int g_004FC474;               // cookie xor key 2
+extern int g_004ED718;               // last throttled binaryAddress
+extern int g_004ED71C;               // last new-connection time
+extern int g_004ED720;               // last accepted binaryAddress time
+extern int g_004ED724;               // last accepted binaryAddress
+extern int g_004ED728;               // last throttle-warning time
+
+extern int Func0044E910();           // RakNet::GetTime (ms)
+extern __int64 Func0044E970();       // RakNet::GetTimeUS (arg unused
+                                     // at this call site in orig)
+extern int Func00491E20();           // minimum time between conns
+extern int Func00491E30();           // cookie enabled flag
+extern int Func00491E40();           // cookie log flag
+extern void logprintf(const char *fmt, ...);   // 0x00491fa0
+
+struct CBitB5 {                      // RakNet::BitStream, 0x114
+    int m_0;                         // numberOfBitsUsed
+    int m_4;
+    int m_8;
+    char *m_c;                       // data
+    unsigned char m_10;
+    char _pad[0x114 - 0x11];
+    CBitB5();                                            // 0x44d8a0
+    CBitB5(const char *data, unsigned int len,
+           unsigned char copy);                          // 0x44d930
+    ~CBitB5();                                           // 0x44d9b0
+    void Write(char *data, int bits, int flag);          // 0x44df40
+    void Write2(char *data, int len);                    // 0x44dff0
+    void IgnoreBits(int bits);                           // 0x44dd00
+    unsigned char ReadBits(unsigned char *out, int bits,
+                           unsigned char flag);          // 0x44da70
+};
+
+struct CPluginB5 {
+    virtual void V00(); virtual void V01(); virtual void V02();
+    virtual void V03(); virtual void V04(); virtual void V05();
+    virtual void V06();
+    virtual void V07(const char *data, int bits, CIdB5 id);
+    virtual void V08(const char *data, int bits, CIdB5 id);
+};
+
+struct CPluginVecB5 {
+    CPluginB5 **m_0;
+    unsigned int m_4;                // size
+    unsigned int m_8;
+};
+
+#pragma pack(push, 1)
+struct CNodeB5 {                     // pending-connection entry
+    CIdB5 m_0;
+    char _pad[0x16 - 0x6];
+    char m_16[0x100];                // password/name
+    unsigned char m_116;             // length of m_16
+    char _pad2[1];
+    int m_118;                       // active flag (== 1)
+};
+#pragma pack(pop)
+
+struct CPendingListB5 {              // rakPeer+0x3c4
+    CNodeB5 *m_0;                    // head (restored after walk)
+    char _pad[0xc];
+    CNodeB5 *PopNode();              // 0x00450ae0
+    void Advance();                  // 0x00450b00
+    void SetHead(CNodeB5 *node);     // 0x0044dd10
+};
+
+#pragma pack(push, 1)
+struct CPacketB5 {                   // RakNet::Packet
+    unsigned short m_0;              // playerIndex
+    CIdB5 m_2;                       // playerId
+    int m_8;                         // length
+    int m_c;                         // bitSize
+    char *m_10;                      // data
+};
+#pragma pack(pop)
+
+extern CPacketB5 *Alloc0044FD50(int size);   // 0x0044fd50
+
+struct CPacketNodeB5 {
+    CPacketB5 *m_0;
+};
+
+struct CPacketListB5 {               // rakPeer+0xdd0
+    char _pad[0x10];
+    CPacketNodeB5 *InsertNode();     // 0x00450e00
+    void Push();                     // 0x00450e40
+};
+
+struct CReliabilityB5 {              // remote+0x10, size 0x738
+    char _pad[0x738];
+    int Wrap(int value);             // 0x0045b030 (decrypt key ptr)
+    unsigned char Handle(const char *data, int length, CIdB5 id,
+                         CPluginVecB5 *plugins, int mtu,
+                         bool *flag);            // 0x0045f7f0
+};
+
+#pragma pack(push, 1)
+struct CRemoteB5 {                   // RemoteSystemStruct
+    char _pad[0x10];
+    CReliabilityB5 m_10;
+    unsigned char m_748;
+    char _pad2[0x89c - 0x749];
+    char m_89c[0x10];                // decryption key
+    char _pad3[0xcb0 - 0x8ac];
+    int m_cb0;                       // connectMode
+};
+#pragma pack(pop)
+
+struct CMutexB5 {
+    char _pad[0x18];
+    void Lock();                     // 0x004629a0
+    void Unlock();                   // 0x004629b0
+};
+
+struct CRakB5 {                      // RakPeer
+    virtual void V00(); virtual void V01(); virtual void V02();
+    virtual void V03(); virtual void V04(); virtual void V05();
+    virtual void V06(); virtual void V07(); virtual void V08();
+    virtual void V09(); virtual void V10(); virtual void V11();
+    virtual void V12(); virtual void V13(); virtual void V14();
+    virtual void V15();
+    virtual unsigned short V16();    // max incoming connections
+    virtual void V17(); virtual void V18(); virtual void V19();
+    virtual void V20(); virtual void V21(); virtual void V22();
+    virtual void V23(); virtual void V24();
+    virtual void V25(char *ip, unsigned int duration);  // ban list add
+    virtual void V26(); virtual void V27();
+    virtual unsigned char V28(char *ip);                // IsBanned
+    virtual void V29(); virtual void V30(); virtual void V31();
+    virtual void V32(); virtual void V33(); virtual void V34();
+    virtual void V35(); virtual void V36(); virtual void V37();
+    virtual void V38(); virtual void V39(); virtual void V40();
+    virtual void V41(); virtual void V42(); virtual void V43();
+    virtual void V44(); virtual void V45();
+    virtual char *V46(CIdB5 id);    // ip string for systemAddress
+
+    char _pad[0x120 - 4];
+    CBitB5 m_120;                    // offline ping reply data
+    char _pad2[0x34c - 0x234];
+    CMutexB5 m_34c;
+    char _pad3[0x3b8 - 0x364];
+    CPluginVecB5 m_3b8;              // pluginList
+    CPendingListB5 m_3c4;
+    char _pad4[0xc0c - 0x3d4];
+    int m_c0c;                       // mtuSize
+    char _pad5[0xc18 - 0xc10];
+    int m_c18;                       // socket
+    char _pad6[0xdd0 - 0xc1c];
+    CPacketListB5 m_dd0;             // packet queue
+
+    CRemoteB5 *Method00453950(CIdB5 id, unsigned char a,
+                              unsigned char b);   // get remote
+    CRemoteB5 *Method00455C60(CIdB5 id, int state); // assign remote
+    unsigned char Method00453AC0(char *data, int bits, int prio,
+                                 int rel, int channel, CIdB5 id,
+                                 unsigned char broadcast, int a,
+                                 __int64 time);     // Send core
+    int Method004538A0(CIdB5 id, unsigned char a);  // index lookup
+    unsigned short Method004507C0(int addr);        // count from ip
+    unsigned short Method00450780();                // count remotes
+    int Method00450940();                           // below max
+    void QueuePacket(CPacketB5 *packet);            // 0x00452280
+};
+
+struct CSocketB5 {                   // SocketLayer singleton
+    int SendTo(int s, const char *data, int len,
+               unsigned int addr, unsigned short port);  // 0x462c60
+    void SendTo2(int s, const char *data, int len,
+                 char *host, unsigned short port);       // 0x462ce0
+};
+extern CSocketB5 g_004F6331;
+
+// ---- 0x00456650 RakNet::ProcessNetworkPacket ----
+void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
+                                    unsigned short port,
+                                    const char *data, int length,
+                                    CRakB5 *rakPeer)
+{
+    CIdB5 systemAddress;
+    systemAddress.m_0 = binaryAddress;
+    systemAddress.m_4 = port;
+    char buffer[8];
+    bool flag = false;
+
+    if (rakPeer->V28(rakPeer->V46(systemAddress))) {
+        unsigned int i;
+        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+            rakPeer->m_3b8.m_0[i]->V08(data, length * 8,
+                                       systemAddress);
+        buffer[0] = 0x24;
+        buffer[1] = 0;
+        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+            rakPeer->m_3b8.m_0[i]->V07(buffer, 16, systemAddress);
+        g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
+                          binaryAddress, port);
+        return;
+    }
+
+    if (data[0] == 0x19 && (unsigned int)length <= 2) {
+        unsigned int i;
+        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+            rakPeer->m_3b8.m_0[i]->V08(data, length * 8,
+                                       systemAddress);
+        CNodeB5 *node = rakPeer->m_3c4.PopNode();
+        CNodeB5 *first = node;
+        while (node) {
+            if (node->m_0.Equal(&systemAddress)) {
+                CRemoteB5 *remote =
+                    rakPeer->Method00453950(systemAddress, 1, 1);
+                if (!remote)
+                    remote =
+                        rakPeer->Method00455C60(systemAddress, 6);
+                if (remote) {
+                    __int64 time = Func0044E970();
+                    remote->m_cb0 = 4;
+                    remote->m_748 = 1;
+                    CBitB5 bs;
+                    buffer[0] = 0x0b;
+                    bs.Write(buffer, 8, 1);
+                    if (node->m_116 > 0)
+                        bs.Write2(node->m_16, node->m_116);
+                    rakPeer->Method00453AC0(bs.m_c, bs.m_0, 0, 8, 0,
+                                            systemAddress, 0, 0,
+                                            time);
+                }
+                if (node == first) {
+                    rakPeer->m_3c4.Advance();
+                    first = rakPeer->m_3c4.PopNode();
+                    node = first;
+                    continue;
+                }
+                node->m_0 = g_004CAC3C;
+            }
+            node = rakPeer->m_3c4.PopNode();
+        }
+        if (first)
+            rakPeer->m_3c4.SetHead(first);
+        return;
+    }
+
+    if ((data[0] == 0x1d || data[0] == 0x1f || data[0] == 0x24) &&
+        (unsigned int)length <= 2) {
+        bool found = false;
+        CNodeB5 *node = rakPeer->m_3c4.PopNode();
+        CNodeB5 *first = node;
+        while (node) {
+            if (node->m_118 == 1 &&
+                node->m_0.Equal(&systemAddress)) {
+                found = true;
+                if (node == first) {
+                    rakPeer->m_3c4.Advance();
+                    first = rakPeer->m_3c4.PopNode();
+                    node = first;
+                    continue;
+                }
+                node->m_0 = g_004CAC3C;
+            }
+            node = rakPeer->m_3c4.PopNode();
+        }
+        if (first)
+            rakPeer->m_3c4.SetHead(first);
+        if (found) {
+            CPacketB5 *packet = Alloc0044FD50(1);
+            packet->m_10[0] = data[0];
+            packet->m_c = 8;
+            packet->m_2 = systemAddress;
+            packet->m_0 = 0xffff;
+            rakPeer->m_dd0.InsertNode()->m_0 = packet;
+            rakPeer->m_dd0.Push();
+        }
+    } else if (data[0] == 0x18 && length == 3) {
+        unsigned short cookie =
+            *(unsigned short *)(data + 1);
+        if (Func00491E30()) {
+            if ((unsigned short)(g_004CAC38 ^ cookie) !=
+                (unsigned short)(binaryAddress ^ g_004FC474)) {
+                if (Func00491E40())
+                    logprintf("[connection] %s requests "
+                              "connection cookie.",
+                              systemAddress.ToString(1));
+                buffer[0] = 0x1a;
+                *(unsigned short *)(buffer + 1) =
+                    (unsigned short)(binaryAddress ^ g_004FC474);
+                g_004F6331.SendTo(rakPeer->m_c18, buffer, 3,
+                                  binaryAddress, port);
+                return;
+            }
+        }
+        int minTime = Func00491E20();
+        int now = Func0044E910();
+        if (g_004ED71C && minTime > 0 &&
+            (unsigned int)(now - g_004ED71C) <
+                (unsigned int)minTime) {
+            if (!g_004ED728 ||
+                (unsigned int)(now - g_004ED728) >
+                    (unsigned int)minTime) {
+                logprintf("Warning: Minimum time between new "
+                          "connections (%u) exceeded for %s. "
+                          "Ignoring the request.",
+                          minTime, systemAddress.ToString(1));
+                g_004ED728 = now;
+            }
+            g_004ED718 = binaryAddress;
+            return;
+        }
+        g_004ED718 = 0;
+        g_004ED71C = now;
+        CRemoteB5 *remote =
+            rakPeer->Method00453950(systemAddress, 1, 1);
+        if (remote && remote->m_748 != 1) {
+            int mode = remote->m_cb0;
+            if (mode == 8 || mode == 1 || mode == 2) {
+                buffer[0] = 0x1d;
+                buffer[1] = 0;
+                g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
+                                  binaryAddress, port);
+            }
+        } else {
+            if (rakPeer->Method004507C0(binaryAddress) > 0x1e) {
+                logprintf("Blocking %s due to a 'server full' "
+                          "attack (1)",
+                          rakPeer->V46(systemAddress));
+                rakPeer->V25(rakPeer->V46(systemAddress), 0x1d4c0);
+                return;
+            }
+            if (binaryAddress == (unsigned int)g_004ED724 &&
+                (unsigned int)(Func0044E910() - g_004ED720) <
+                    0x7530) {
+                int maxConn = rakPeer->V16() - 1;
+                if (rakPeer->Method00450780() == maxConn) {
+                    logprintf("Blocking %s due to a 'server full' "
+                              "attack (2)",
+                              rakPeer->V46(systemAddress));
+                    rakPeer->V25(rakPeer->V46(systemAddress),
+                                 0x1d4c0);
+                    return;
+                }
+            }
+            if (!remote) {
+                if (rakPeer->Method00455C60(systemAddress, 6)) {
+                    g_004ED724 = binaryAddress;
+                    g_004ED720 = Func0044E910();
+                    CPacketB5 *packet = Alloc0044FD50(1);
+                    packet->m_10[0] = 0x18;
+                    packet->m_c = 8;
+                    packet->m_2 = systemAddress;
+                    packet->m_0 = (unsigned short)
+                        rakPeer->Method004538A0(systemAddress, 1);
+                    rakPeer->QueuePacket(packet);
+                    buffer[0] = 0x19;
+                } else {
+                    buffer[0] = 0x1f;
+                }
+            } else {
+                buffer[0] = 0x19;
+            }
+            buffer[1] = 0;
+            g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
+                              binaryAddress, port);
+            return;
+        }
+    }
+
+    CRemoteB5 *remote =
+        rakPeer->Method00453950(systemAddress, 1, 1);
+    if (remote) {
+        if (remote->m_cb0 == 7 && length >= 8 &&
+            length % 8 == 0)
+            remote->m_10.Wrap((int)remote->m_89c);
+        if (remote->m_10.Handle(data, length, systemAddress,
+                                &rakPeer->m_3b8, rakPeer->m_c0c,
+                                &flag)) {
+            if (flag)
+                rakPeer->V25(rakPeer->V46(systemAddress), 0xea60);
+            return;
+        }
+        if (data[0] == 0x18 && length <= 3)
+            return;
+        if (data[0] == 0x1a && length <= 3)
+            return;
+        if (data[0] == 0x19 && length <= 2)
+            return;
+        if (data[0] == 0x1d && length <= 2)
+            return;
+        if ((data[0] == 0x08 || data[0] == 0x07 ||
+             data[0] == 0x27) &&
+            (unsigned int)length >= 5)
+            return;
+        if (data[0] == 0x37 && length < 0x190)
+            return;
+        CPacketB5 *packet = Alloc0044FD50(1);
+        packet->m_10[0] = 0x26;
+        packet->m_c = 8;
+        packet->m_2 = systemAddress;
+        packet->m_0 = (unsigned short)
+            rakPeer->Method004538A0(systemAddress, 1);
+        rakPeer->QueuePacket(packet);
+        return;
+    }
+
+    unsigned int i;
+    for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+        rakPeer->m_3b8.m_0[i]->V08(data, length * 8, systemAddress);
+    if (length > 0x200) {
+        rakPeer->V25(rakPeer->V46(systemAddress), 0x2710);
+        return;
+    }
+    if ((data[0] == 0x08 || data[0] == 0x07) && length == 5) {
+        if (data[0] != 0x07 && !rakPeer->Method00450940())
+            return;
+        CBitB5 in(data, 5, 0);
+        in.IgnoreBits(8);
+        unsigned int pingTime;
+        in.ReadBits((unsigned char *)&pingTime, 32, 1);
+        CBitB5 out;
+        buffer[0] = 0x27;
+        out.Write(buffer, 8, 1);
+        unsigned int pingCopy = pingTime;
+        out.Write((char *)&pingCopy, 32, 1);
+        rakPeer->m_34c.Lock();
+        out.Write2(rakPeer->m_120.m_c,
+                   (rakPeer->m_120.m_0 + 7) >> 3);
+        rakPeer->m_34c.Unlock();
+        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+            rakPeer->m_3b8.m_0[i]->V07(out.m_c,
+                                       (out.m_0 + 7) >> 3,
+                                       systemAddress);
+        g_004F6331.SendTo2(rakPeer->m_c18, out.m_c,
+                           (out.m_0 + 7) >> 3,
+                           rakPeer->V46(systemAddress), port);
+        return;
+    }
+    if (data[0] == 0x27 && (unsigned int)length >= 5 &&
+        (unsigned int)length < 0x195) {
+        CPacketB5 *packet = Alloc0044FD50(length);
+        memcpy(packet->m_10, data, length);
+        packet->m_c = length * 8;
+        packet->m_2 = systemAddress;
+        packet->m_0 = (unsigned short)
+            rakPeer->Method004538A0(systemAddress, 1);
+        rakPeer->QueuePacket(packet);
+        return;
+    }
+    if (data[0] == 0x37 && length >= 2 && length < 0x192) {
+        CPacketB5 *packet = Alloc0044FD50(length);
+        memcpy(packet->m_10, data, length);
+        packet->m_c = length * 8;
+        packet->m_2 = systemAddress;
+        packet->m_0 = (unsigned short)
+            rakPeer->Method004538A0(systemAddress, 1);
+        rakPeer->QueuePacket(packet);
+        return;
+    }
+}

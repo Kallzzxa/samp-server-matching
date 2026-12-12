@@ -205,29 +205,28 @@ struct CEntry2_004B094A {
 extern CEntry004B094A g_004C5398[];
 extern CEntry2_004B094A g_004C5410[];
 
+#pragma optimize("t", on)
 char *Func004B094A(CUnk004B094A *k)
 {
-    unsigned short code = k->m_8;
     unsigned int state = k->m_c;
+    char *result = 0;
     if (state & 0x100) {
-        for (CEntry004B094A *e = g_004C5398; e < g_004C5398 + 12;
-             e++) {
-            if (e->m_0 == code) {
+        for (int i = 0; i < 12; i++) {
+            if (g_004C5398[i].m_0 == k->m_8) {
                 if (state & 3) {
-                    return e->m_8;
+                    result = g_004C5398[i].m_8;
                 } else if (state & 0xc) {
-                    return e->m_6;
+                    result = g_004C5398[i].m_6;
                 } else if (state & 0x10) {
-                    return e->m_4;
+                    result = g_004C5398[i].m_4;
                 } else {
-                    return e->m_2;
+                    result = g_004C5398[i].m_2;
                 }
+                break;
             }
         }
-        return 0;
     } else {
         unsigned int idx = k->m_8;
-        char *result;
         if (state & 3) {
             result = g_004C5410[idx].m_6;
         } else if (state & 0xc) {
@@ -241,9 +240,10 @@ char *Func004B094A(CUnk004B094A *k)
               result[1] != 0)) {
             result = 0;
         }
-        return result;
     }
+    return result;
 }
+#pragma optimize("s", on)
 
 // 0x004b09f7 (__getch_lk)
 struct CRec27 {

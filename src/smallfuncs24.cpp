@@ -430,19 +430,24 @@ void Func00452AA0(unsigned int *out)
 // 0x00452b50 (out[16] = a[16] * b[16])
 void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 {
-    unsigned int tmp[16];
-    memcpy(tmp, a, sizeof(tmp));
+    // Orig has a dead xor ecx,ecx + lea edi,&tmp[16] between
+    // the copy and the memset; a struct-typed tmp copy is the
+    // shape that leaves that end-pointer residue.
+    CBig16_24 tmp;
+    tmp = *(CBig16_24 *)a;
     memset(out, 0, sizeof(tmp));
-    BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
+    BIGMUL24(out, b, tmp.w, 16, Helper004513E0, Helper004516C0)
 }
 
 // 0x00453390 (out[8] = a[8] * b[8])
 void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
 {
-    unsigned int tmp[8];
-    memcpy(tmp, a, sizeof(tmp));
+    // Same dead xor ecx,ecx + lea edi,&tmp[8] residue as
+    // 0x00452b50; struct-typed tmp copy, see there.
+    CBig8_24 tmp;
+    tmp = *(CBig8_24 *)a;
     memset(out, 0, sizeof(tmp));
-    BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
+    BIGMUL24(out, b, tmp.w, 8, Helper004511E0, Helper00451180)
 }
 
 // ---- modular-arithmetic wrappers ----
@@ -487,9 +492,13 @@ loop:
 // 0x004544e0
 void Func004544E0(unsigned int *a, unsigned int *out)
 {
+    // Frame slots in orig are y lowest, x middle, r highest;
+    // declaring in reverse slot order (r, x, y) mirrors the
+    // scheduling of the x initializer (x[4]=1 stored early
+    // via a register, not as a late immediate).
+    unsigned int r[8];
     unsigned int x[8] = {0, 0, 0, 0, 1, 0, 0, 0};
     unsigned int y[8];
-    unsigned int r[8];
     *(CBig4_24 *)y = *(CBig4_24 *)a;
     memset(&y[4], 0, 16);
     Helper004528C0(x, y, r);
@@ -630,8 +639,10 @@ void CUnk0045B500::Wrap()
         CPair0045B500 *buf =
             (CPair0045B500 *)Helper004A12F1(newcap * 8);
         for (unsigned int i = 0; i < Size(); i++) {
-            buf[i].m_0 = m_0[(m_4 + i) % m_c].m_0;
-            buf[i].m_4 = m_0[(m_4 + i) % m_c].m_4;
+            // Single pair assignment: orig computes the modulo
+            // index once and copies both dwords; two field
+            // assignments recomputed the division.
+            buf[i] = m_0[(m_4 + i) % m_c];
         }
         m_8 = Size();
         m_c = newcap;
@@ -650,8 +661,12 @@ struct CNode0045B670 {
 
 struct CUnk0045B670 {
     int m_0;
-    CNode0045B670 *volatile m_4;
-    CNode0045B670 *volatile m_8;
+    // Not volatile: orig reloads m_4/m_8 once per statement
+    // (aliasing through the node stores forces the reload)
+    // and reuses that single load for both sides of
+    // m_4->m_8 = m_4; volatile forced a second load.
+    CNode0045B670 *m_4;
+    CNode0045B670 *m_8;
     void Wrap(void **val);
 };
 
@@ -872,16 +887,23 @@ extern __declspec(dllimport) char *__stdcall Import004B2258(int ip);
 // 0x004708e0
 int Func004708E0(void *amx, int *params)
 {
+    // Orig tests the pool entry in ECX and pushes EDI only
+    // where the name pointer is first needed, and materializes
+    // the final player id as xor ecx,ecx / mov cx,[params+4].
+    // Nested-positive pool check plus the widened ushort
+    // lvalue are the shapes for those two forms.
     CId24 id;
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        g_004FC438->m_40->Method004708E0(&id, params[1]);
-        char *name = g_004FC438->m_8->GetName(
-            (unsigned short)params[1]);
-        g_004FC438->Method004940E0(name, Import004B2258(id.m_0),
-                                   g_sz004BE4E0);
-        g_004FC438->Method00494040((unsigned short)params[1]);
-        return 1;
+    if ((unsigned short)params[1] < 1000) {
+        if (g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+            g_004FC438->m_40->Method004708E0(&id, params[1]);
+            char *name = g_004FC438->m_8->GetName(
+                (unsigned short)params[1]);
+            g_004FC438->Method004940E0(name, Import004B2258(id.m_0),
+                                       g_sz004BE4E0);
+            g_004FC438->Method00494040(
+                *(unsigned short *)&params[1]);
+            return 1;
+        }
     }
     return 0;
 }

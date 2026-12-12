@@ -258,20 +258,50 @@ void Func004124F0(void *p)
     Helper004080D0(p);
 }
 
-// 0x004300c0
-extern void Helper0042FF90(void);
-
+// 0x004300c0 (sqlite3_value_numeric_type: applyNumericAffinity
+// then sqlite3VdbeMemStoreType, return pMem->type).  The first
+// callee is SQLite-static and takes the Mem* in EDI, so it needs
+// a shaped static dummy mirroring applyNumericAffinity's field
+// use (flags 0x1c, enc 0x1f, z 0x14, live across the
+// NulTerminate call) to steer the register convention.
 struct CUnk004300C0 {
-    char _pad[0x1e];
+    char _pad[0x10];
+    void *m_10;
+    char *m_14;
+    int m_18;
+    unsigned short m_1c;
     unsigned char m_1e;
+    unsigned char m_1f;
     void Method();
 };
 
+static void Helper0042FF90(CUnk004300C0 *p);
+
 int Func004300C0(CUnk004300C0 &r)
 {
-    Helper0042FF90();
+    Helper0042FF90(&r);
     r.Method();
     return r.m_1e;
+}
+
+static __declspec(noinline) void Helper0042FF90(CUnk004300C0 *p)
+{
+    if ((p->m_1c & 0xc) == 0) {
+        int realnum;
+        unsigned char enc = p->m_1f;
+        char *z = p->m_14;
+        Helper00407E50(p);
+        if ((p->m_1c & 2) && z) {
+            realnum = enc;
+            if (!realnum) {
+                *(int *)p = (int)z;
+                p->m_1c = (unsigned short)((p->m_1c & ~0x1f) | 1);
+            } else {
+                *(double *)((char *)p + 8) = (double)(int)z;
+                p->m_1c = (unsigned short)((p->m_1c & ~0x1f) | 4);
+            }
+        }
+    }
 }
 
 // 0x00407370
@@ -425,9 +455,16 @@ extern void Helper0040DDD0(void *a, __int64 v);
 
 void Func004167E0(void *a)
 {
+    // Orig keeps lo in EAX / hi in ECX (push hi, reload a into
+    // ECX, push lo, push a); the ternary-in-argument form put
+    // hi in EAX.  A separate conditional assignment is the
+    // shape that keeps the natural lo/hi register pair.
     __int64 v;
     Helper00412DE0(8, &v);
-    Helper0040DDD0(a, v < 0 ? -(v ^ (__int64)0x8000000000000000ULL) : v);
+    if (v < 0) {
+        v = -(v ^ (__int64)0x8000000000000000ULL);
+    }
+    Helper0040DDD0(a, v);
 }
 
 // 0x00409410
@@ -633,9 +670,14 @@ void Func00403930(int x, int y)
 // 0x0040ae90
 void *Func0040AE90(void *p_)
 {
+    // Orig loads pp, computes &p->m_8 into EAX and zeroes
+    // through it, then reloads pp from its stack slot; a
+    // reference to the head link is the shape that emits the
+    // lea + store-through-address sequence.
     CNode0040AE30 *p = (CNode0040AE30 *)p_;
-    CNode0040AE30 *pp = p->m_8;
-    p->m_8 = 0;
+    CNode0040AE30 *&head = p->m_8;
+    CNode0040AE30 *pp = head;
+    head = 0;
     p->m_c = 0;
     int i = 1;
     while (pp) {

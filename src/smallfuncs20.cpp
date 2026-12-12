@@ -29,7 +29,7 @@ static double Helper0041FC90(void *p);
 static int Helper00415B70(int mode, void *p);
 static int Helper0040D620(int a, void *self, ...); // eax=a, ecx=self, p stack
 static void Helper0040D330(void *mem, int n); // esi=mem, edi=n
-extern void Helper00416F40(void);
+extern void Helper00416F40(void *p);
 extern void Helper00408130(void *a, void *b);
 extern int Helper00417BF0(void *p, int a, int b, int *out);
 static void Helper0040A530(void *p);
@@ -65,7 +65,6 @@ static void *Helper00404530(void *g, ...); // eax=g, rest stack
 struct CUnk00404A00;
 struct COut00404A00 {
     void Method004044B0(void);
-    int __fastcall Method00404A00(void *amx, CUnk00404A00 *b);
 };
 extern void Helper0049F666(void *p);
 extern char *Helper0049FC99(char *dst, void *src);
@@ -150,16 +149,17 @@ void __fastcall Func0040CDB0(short dummy, CUnk0040CDB0 *p)
     memset(p, 0, sizeof(*p));
 }
 
-// 0x0040d680 (thiscall, one stack arg in eax at the call)
+// 0x0040d680 (sqlite3VdbeJumpHere: ecx=v, addr on stack, plain ret;
+// two short dummies occupy eax/edx in the static convention)
 struct CUnk0040D680 {
     char _pad[0xc];
     void *m_c;
-    int __cdecl Method0040D680(int a);
 };
 
-int __cdecl CUnk0040D680::Method0040D680(int a)
+static int Func0040D680(short dummy, CUnk0040D680 *self, short dummy2,
+                        int addr)
 {
-    return Helper0040D620(a, this, m_c);
+    return Helper0040D620(addr, self, self->m_c);
 }
 
 // 0x0040ddf0
@@ -173,16 +173,18 @@ void Func0040DDF0(CUnk0040DDF0 *a, void *b)
     Helper0040D330(&a->m_8, (int)b);
 }
 
-// 0x004106a0 (esi carried the second pointer in the original)
-static void Func004106A0(void *a, void *b)
+// 0x004106a0 (b in esi live across the first call, a on the stack;
+// push esi doubles as the first call's stack argument)
+static void Func004106A0(void *b, short dummy, short dummy2, void *a)
 {
-    void *bb = b;
-    Helper00416F40();
-    Helper00408130(a, bb);
+    Helper00416F40(b);
+    Helper00408130(a, b);
 }
 
-// 0x00418ae0 (edx + stack, second stack slot passed by address)
-int __fastcall Func00418AE0(short dummy, void *p, int a, int b)
+// 0x00418ae0 (sqlite3XPrintf wrapper: edx=acc, stack format + ap
+// slot passed by address, plain ret via static dummy-dummy shape)
+static int Func00418AE0(short dummy, short dummy2, void *p, int a,
+                        int b)
 {
     int *bp = &b;
     return Helper00417BF0(p, 1, a, bp);
@@ -270,7 +272,7 @@ struct CUnk0040B480 {
 
 int __fastcall Func0040B480(void *a, CUnk0040B480 *b)
 {
-    void *local = a;
+    void *local;
     Helper0040A180B(b->m_a4, a, 0, (int *)&local);
     return (int)local;
 }
@@ -300,12 +302,13 @@ static int Func00406190(int idx, int *cells, int flag)
     return v;
 }
 
-// 0x0040b0a0
-int Func0040B0A0(void *a, void *b, void *c)
+// 0x0040b0a0 (sqlite write32bits: put32bits(ac, val-in-edx), then
+// sqlite3OsWrite(fd, ac, 4, offset))
+int Func0040B0A0(void *a, __int64 offset)
 {
-    int local[1];
+    char local[4];
     Helper00408FA0(local);
-    return Helper00407AF0(a, local, 4, b, c);
+    return Helper00407AF0(a, local, 4, offset);
 }
 
 // 0x0040b8c0
@@ -409,10 +412,8 @@ struct CUnk0040E500 {
 int __fastcall Func0040E500(int flags, CUnk0040E500 *p)
 {
     int n = Helper0040E4C0(p, flags) & 0xfff;
-    if (!(p->m_3 & 4)) {
-        if (p->m_4)
-            n += Helper00408380(p->m_4) + 1;
-    }
+    if (!(p->m_3 & 4) && p->m_4)
+        n += Helper00408380(p->m_4) + 1;
     return (n + 7) & ~7;
 }
 
@@ -439,12 +440,12 @@ static void Func0040A110(short dummy, short dummy2, CUnk0040A110 *p,
     p->m_10 = 100;
 }
 
-// 0x0040b060
-int Func0040B060(void *a, void *b, void *c, void **out)
+// 0x0040b060 (sqlite read32bits: sqlite3OsRead(fd, ac, 4, offset),
+// then *pRes = sqlite3Get4byte(ac) on success)
+int Func0040B060(void *a, __int64 offset, void **out)
 {
-    int r;
-    int local[1];
-    r = Helper00407AD0(a, local, 4, b, c);
+    char local[4];
+    int r = Helper00407AD0(a, local, 4, offset);
     if (!r)
         *out = Helper00408F80(local);
     return r;
@@ -453,11 +454,12 @@ int Func0040B060(void *a, void *b, void *c, void **out)
 // 0x00408010 (saved callback in g_004ED540, re-entrancy guard)
 void Func00408010(void *a)
 {
+    int saved;
     int (__cdecl *fn)(void *, __int64, void *) = g_004ED540;
     if (!fn)
         return;
     __int64 v = Helper00407390(0);
-    int saved = (int)g_004ED544;
+    saved = (int)g_004ED544;
     g_004ED540 = 0;
     Helper00407E90(g_004ED530);
     fn((void *)saved, v, a);
@@ -474,25 +476,25 @@ struct CUnk00404A00 {
     void *m_c;
 };
 
-int __fastcall COut00404A00::Method00404A00(void *amx,
-                                            CUnk00404A00 *b)
+static int Func00404A00(short dummy, COut00404A00 *out, void *amx,
+                        CUnk00404A00 *b)
 {
-    void *outLocal = this;
     int result = 0;
     CUnk00404A00 *bOld = b;
-    Helper00403100(amx, (int)b->m_8, (int *)&b);
+    Helper00403100(amx, (int)bOld->m_8, (int *)&b);
     void *str = Helper004047D0();
     void *node = Helper00404530((void *)&g_004ED050, bOld->m_4,
                                  bOld->m_c, (void **)&b);
     if (node) {
         result = (int)((CUnk00404A00 *)node)->m_c;
-        ((COut00404A00 *)outLocal)->Method004044B0();
+        out->Method004044B0();
     }
     Helper0049F666(str);
     return result;
 }
 
-// 0x00409600 (seek/close with last-error stored at m_10, 0x60a)
+// 0x00409600 (sqlite winTruncate: SetFilePointer + SetEndOfFile,
+// last-error stored at m_10, 0x60a = SQLITE_IOERR_TRUNCATE)
 struct CUnk00409600 {
     char _pad[8];
     void *m_8;
@@ -500,23 +502,19 @@ struct CUnk00409600 {
     int m_10;
 };
 
-int Func00409600(CUnk00409600 *a, void *b, int c)
+int Func00409600(CUnk00409600 *a, __int64 nByte)
 {
-    int local;
+    int upperBits = (int)((nByte >> 32) & 0x7fffffff);
+    int lowerBits = (int)(nByte & 0xffffffff);
     CUnk00409600 *aa = a;
     int result = 0;
-    local = (int)((__int64)c & 0x7fffffff);
-    int r = Import004B206C(aa->m_8, b, &local, 0);
-    int (__stdcall *getErr)(void) = g_004B2068;
-    if (r == -1) {
-        int err = getErr();
-        if (err) {
-            aa->m_10 = err;
-            return 0x60a;
-        }
-    }
-    if (!Import004B2074(aa->m_8)) {
-        aa->m_10 = getErr();
+    int error;
+    int r = Import004B206C(aa->m_8, lowerBits, &upperBits, 0);
+    if (r == -1 && (error = g_004B2068()) != 0) {
+        aa->m_10 = error;
+        return 0x60a;
+    } else if (!Import004B2074(aa->m_8)) {
+        aa->m_10 = g_004B2068();
         return 0x60a;
     }
     return result;
@@ -531,18 +529,14 @@ static void *Func00401B20(short dummy, short dummy2, char *name,
         char *m_4;
     };
     CPair00401B20 *lst = (CPair00401B20 *)list;
-    int i = 0;
-    if (!lst[0].m_0)
-        return 0;
-    for (;;) {
+    int i;
+    for (i = 0; lst[i].m_0; i++) {
         if (i >= count && count != -1)
             return 0;
         if (strcmp(name, lst[i].m_0) == 0)
             return lst[i].m_4;
-        i++;
-        if (!lst[i].m_0)
-            return 0;
     }
+    return 0;
 }
 
 // 0x004056e0 (amx string to alloca copy or Helper00405120)
@@ -555,9 +549,9 @@ struct CUnk004056E0 {
 char *Func004056E0(void *amx, CUnk004056E0 *b)
 {
     int len;
-    char *result = 0;
     CUnk004056E0 *bOld = b;
-    Helper00403100(amx, b->m_8, (int *)&b);
+    char *result = 0;
+    Helper00403100(amx, bOld->m_8, (int *)&b);
     Helper004031D0(b, &len);
     if (!len)
         return 0;
@@ -592,13 +586,8 @@ int Func00409D30(void *dummy, unsigned int len, void *buf)
         n += 4;
     }
     if (len - n >= 8) {
-        struct C8 {
-            int m_0;
-            int m_4;
-        };
         Import004B20B4(local);
-        C8 tmp = *(C8 *)local;
-        *(C8 *)((char *)buf + n) = tmp;
+        memcpy((char *)buf + n, local, 8);
         n += 8;
     }
     return n;
@@ -706,14 +695,14 @@ struct CUnk0040BC20 {
 int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2, void *c,
                  CUnk0040BC20 *b, void *e)
 {
-    if (memcmp(&b->m_8, &a->m_40, 8) != 0)
+    if (memcmp(&a->m_40, &b->m_8, 8) != 0)
         return 0;
     c = Helper00408F80(b);
     if (!c)
         return 0;
     int flag = a->m_2d == 0;
     Helper0040BAA0(b, &a->m_38, 8, flag, &a->m_38);
-    Helper0040BAA0(b, &a->m_38, a->m_18, flag, &a->m_38);
+    Helper0040BAA0(c, &a->m_38, a->m_18, flag, &a->m_38);
     if (a->m_38[0] != (int)Helper00408F80(&b->m_8[2]))
         return 0;
     if (a->m_38[1] != (int)Helper00408F80(&b->m_8[3]))
@@ -771,13 +760,16 @@ int Anchor20F4(void *p, int i)
 {
     int r = Func00406190(i, (int *)p, i) +
             Func004080B0((CUnk004080B0 *)p, p) +
-            Func00418AE0((short)i, p, i, i) +
+            Func00418AE0((short)i, (short)i, p, i, i) +
+            Func0040D680((short)i, (CUnk0040D680 *)p, (short)i, i) +
+            Func00404A00((short)i, (COut00404A00 *)p, p,
+                         (CUnk00404A00 *)p) +
             (Func00401B20((short)i, (short)i, (char *)p, (char **)p,
                           i) != 0) +
             (Func004129A0((short)i, (short)i, i, (CUnk004129A0 *)p,
                           p) != 0);
     Func0040A5D0((short)i, (CNode0040A5D0 **)p);
-    Func004106A0(p, p);
+    Func004106A0(p, (short)i, (short)i, p);
     Func0040A110((short)i, (short)i, (CUnk0040A110 *)p, i, i, i, i, i);
     return r;
 }
@@ -810,16 +802,23 @@ static __declspec(noinline) int Helper0040D620(int a, void *self, ...)
         return a + ((int *)self)[0xc / 4];
     return a;
 }
+// Real sqlite3OsWrite/sqlite3OsRead dispatch through
+// id->pMethods->xWrite/xRead; the indirect call clobbers edx, so
+// 0x0040b060 reloads &local with lea eax,[esp+4] for Get4byte
+// instead of reusing the edx set up for the read call.
+struct CMethods00407AF0 {
+    int (__cdecl *m_0)(void *);
+};
+struct CFile00407AF0 {
+    CMethods00407AF0 *m_0;
+};
 static __declspec(noinline) int Helper00407AF0(void *a, ...)
 {
-    return ((int *)a)[3];
+    return ((CFile00407AF0 *)a)->m_0->m_0(a);
 }
 static __declspec(noinline) int Helper00407AD0(void *a, ...)
 {
-    // Clobber edx (the real callee does): otherwise the caller keeps
-    // &local in edx across the call and reuses it for Helper00408F80
-    // instead of reloading lea eax,[esp+4] at 0x0040b060.
-    return ((int *)a)[2] ^ ((int *)a)[3] ^ ((int *)a)[3];
+    return ((CFile00407AF0 *)a)->m_0->m_0(a);
 }
 static __declspec(noinline) void Helper0040A530(void *p)
 {
@@ -866,18 +865,17 @@ static __declspec(noinline) int Helper0040BD90(int v)
 {
     return (unsigned int)(v + 0x21) >> 0xc;
 }
+// Real 0x0040e4c0 (dupedExprStructSize): eax=p, ecx=flags, tests
+// flags&1 first, then p fields 8/c/14/10 in that order.
 static __declspec(noinline) int Helper0040E4C0(void *p, int flags)
 {
     char *c = (char *)p;
-    if (flags & 1) {
-        if (*(void **)(c + 8) || *(void **)(c + 0xc) ||
-            *(void **)(c + 0x14) || *(void **)(c + 0x10))
-            return 0x1018;
-        return 0x2008;
-    }
-    if (flags & 2)
-        return 0x40;
-    return 0x30;
+    if (!(flags & 1))
+        return 0x30;
+    if (*(void **)(c + 8) || *(void **)(c + 0xc) ||
+        *(void **)(c + 0x14) || *(void **)(c + 0x10))
+        return 0x1018;
+    return 0x2008;
 }
 extern int g_arr004ED420[];
 static __declspec(noinline) int Helper00407390(int idx)
@@ -903,12 +901,36 @@ static __declspec(noinline) int Helper004053D0(char *buf, char *path,
         Helper00407E90(buf);
     return path[0] + size;
 }
+// Real 0x0040baa0 (walChecksumBytes): eax=aNative, ecx=aIn (tested
+// first, two dwords loaded), edx=nByte (lea end = eax+edx), stack
+// nativeCksum flag + out pointer stored at the end.
 static __declspec(noinline) void Helper0040BAA0(void *b, void *a, int size, int flag,
                            void *e)
 {
-    if (b && a && e)
-        Helper00407E90(b);
-    *(int *)a = size + flag;
+    int x = 0;
+    int y = 0;
+    char *p = (char *)b;
+    char *end = p + size;
+    if (a) {
+        x = ((int *)a)[0];
+        y = ((int *)a)[1];
+    }
+    if (flag) {
+        while (p < end) {
+            x += *(int *)p;
+            p += 4;
+            y += *(int *)p;
+            p += 4;
+        }
+    } else {
+        while (p < end) {
+            x += (unsigned char)p[3];
+            y += (unsigned char)p[7];
+            p += 8;
+        }
+    }
+    ((int *)e)[0] = x;
+    ((int *)e)[1] = y;
 }
 
 // Dummy bodies for declaration-only static callees (C2129).
@@ -980,16 +1002,14 @@ static __declspec(noinline) void *Helper00412930(void *p, int size)
 static __declspec(noinline) void Helper0040A180B(void *sub, ...)
 {
     // Mirror sqlite3PcacheFetch: sub dereferenced before/after every
-    // inner call (fields 0x28/0x1c/0x10/0x8/0x4/0x14), one other value
-    // live across calls. x+y live-across left sub in esi; sub itself
-    // must be the highest-priority callee-saved value to land in ebx.
-    void *x = ((void **)sub)[0x28 / 4];
-    if (!x) {
+    // inner call (fields 0x28/0x1c/0x10/0x8/0x4/0x14) and the ONLY
+    // value live across calls, so the allocator gives it ebx (the
+    // register the 0x0040b480/0x0040b8c0 wrappers load it into); a
+    // second live-across local took ebx and left sub in esi.
+    if (!((void **)sub)[0x28 / 4])
         Helper00408130(sub, ((void **)sub)[0x1c / 4]);
-        x = ((void **)sub)[0x28 / 4];
-    }
-    if (x)
-        Helper00407E90(x);
+    if (((void **)sub)[0x28 / 4])
+        Helper00407E90(((void **)sub)[0x28 / 4]);
     if (((void **)sub)[0x10 / 4])
         Helper00408130(sub, ((void **)sub)[0x8 / 4]);
     if (((void **)sub)[0x4 / 4])

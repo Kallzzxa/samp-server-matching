@@ -248,10 +248,12 @@ struct CUnk004851D0 {
 void CUnk004851D0::Wrap()
 {
     CObjectPool421 *objPool = g421_004FC438->m_20;
-    CGangPool421 *gangPool = g421_004FC438->m_28;
     CPickupPool421 *pickPool = g421_004FC438->m_10;
     CVehiclePool421 *vehPool = g421_004FC438->m_c;
     CPlayerPool421 *playerPool = g421_004FC438->m_8;
+    // Batch 16: gang pool loaded last (eax, slot esp+0x20;
+    // obj pool slot esp+0x24).
+    CGangPool421 *gangPool = g421_004FC438->m_28;
     int vw = playerPool->GetVW(m_2d53);
     float thr = g421_f004EBCFC * g421_f004EBCFC;
     if (!vehPool || !playerPool || !objPool || !pickPool)
@@ -306,7 +308,7 @@ void CUnk004851D0::Wrap()
             } else if (Method00465BB0((unsigned short)i)) {
                 Method00483C10(i);
             }
-        } else if ((unsigned short)i < 1000 && m_155[i]) {
+        } else if ((unsigned short)i < 1000 && m_155[(unsigned short)i]) {
             Method00483C10(i);
         }
     }
@@ -338,22 +340,22 @@ void CUnk004851D0::Wrap()
                 } else {
                     CObjectInfo421 *info =
                         objPool->Method004835B0((unsigned short)i);
-                    if (vw != info->m_19) {
-                        if (Method00463D60((unsigned short)i))
-                            Method00483CE0((unsigned short)i);
-                    } else {
-                        float radius = info->m_14;
-                        if (Method00484130(info->m_8, info->m_c,
-                                           info->m_10) > radius * radius) {
-                            if (Method00463D60((unsigned short)i))
-                                Method00483CE0((unsigned short)i);
-                        } else if (!Method00463D60((unsigned short)i)) {
+                    // Batch 16: one shared stream-out else
+                    // (jne to it from both the vw compare and
+                    // the radius fcompp), radius loaded before
+                    // the position arguments.
+                    float radius = info->m_14;
+                    if (vw == info->m_19 &&
+                        Method00484130(info->m_8, info->m_c,
+                                       info->m_10) <= radius * radius) {
+                        if (!Method00463D60((unsigned short)i))
                             Method00483C90((unsigned short)i);
-                        }
+                    } else if (Method00463D60((unsigned short)i)) {
+                        Method00483CE0((unsigned short)i);
                     }
                 }
             }
-        } else if ((unsigned short)i < 1024 && m_14dd[i]) {
+        } else if ((unsigned short)i < 1024 && m_14dd[(unsigned short)i]) {
             Method00483CE0((unsigned short)i);
         }
     }
@@ -410,15 +412,21 @@ struct CUnk00485670 {
 void CUnk00485670::Wrap(unsigned short a, unsigned char b)
 {
     CBit421 bs;
-    int x;
     CByte421 y;
+    // Batch 16: original materializes the id as xor eax,eax;
+    // mov ax,[m_2d53] with a full dword store to the write slot
+    // (unsigned short local, as in matched 0x486010), the byte
+    // slot below the ushort slot (declaration order y, w), and
+    // the second write reloads the full dword parameter slot
+    // for a instead of reusing the widened callback register.
+    unsigned short w;
     g421_004FC438->m_4->Method0046B480(m_2d53, a, b);
     if (g421_004FC438->m_0)
         g421_004FC438->m_0->Method0046E120(m_2d53, a, b);
-    x = U16_421(m_2d53);
-    bs.Write((char *)&x, 16, 1);
-    x = a;
-    bs.Write((char *)&x, 16, 1);
+    w = m_2d53;
+    bs.Write((char *)&w, 16, 1);
+    *(int *)&w = *(int *)&a;
+    bs.Write((char *)&w, 16, 1);
     y.m_0 = b;
     bs.Write((char *)&y, 8, 1);
     ((CNet421u *)g421_004FC438)
@@ -541,18 +549,22 @@ void CUnk00485EB0::Wrap(unsigned short a, int b, int c)
 {
     m_2fcb = b != 0;
     CBit421 bs;
-    int x;
+    // Batch 16: aa is widened before the id materialization
+    // (movzx ebx,[a] ahead of xor ecx,ecx; mov cx,[m_2d53]),
+    // and the id goes through an unsigned short local with a
+    // full dword slot store, reused for the int writes
+    // (matched 0x486010 shape); U16_421 emitted movzx, -2 bytes.
     int aa = a;
-    x = U16_421(m_2d53);
-    bs.Write((char *)&x, 16, 1);
-    x = 4;
-    bs.Write((char *)&x, 32, 1);
-    x = aa;
-    bs.Write((char *)&x, 32, 1);
-    x = b;
-    bs.Write((char *)&x, 32, 1);
-    x = c;
-    bs.Write((char *)&x, 32, 1);
+    unsigned short w = m_2d53;
+    bs.Write((char *)&w, 16, 1);
+    *(int *)&w = 4;
+    bs.Write((char *)&w, 32, 1);
+    *(int *)&w = aa;
+    bs.Write((char *)&w, 32, 1);
+    *(int *)&w = b;
+    bs.Write((char *)&w, 32, 1);
+    *(int *)&w = c;
+    bs.Write((char *)&w, 32, 1);
     CSub421B *p4 = g421_004FC438->m_4;
     CSub421A *p0 = g421_004FC438->m_0;
     if (p4 && p0) {
@@ -776,6 +788,7 @@ struct CBlock422 {
     float m_30;
     float m_34;
     float m_38;
+    char _pad3[4];  // sizeof 0x40: frame is sub esp,0x40
 };
 void Convert422(CQuat422 *in, CBlock422 *out);  // 0x0048f120
 
@@ -799,6 +812,7 @@ struct COnFoot422 {
     unsigned char m_37;
     char _pad[1];
     unsigned short m_39;
+    char _pad2[4];  // sizeof 0x3f
 };
 struct CPass422 {
     unsigned short m_0;
@@ -830,8 +844,7 @@ struct CDriver422 {
     int m_36;
     int m_3a;
     unsigned short m_3e;
-    char _pad2[2];
-    int m_40;
+    int m_40;  // at 0x40, sizeof 0x44
 };
 #pragma pack(pop)
 
@@ -840,10 +853,10 @@ struct CObj422 {
     float m_4;
     float m_8;
     char _pad[0x4c - 0xc];
-    int m_4c;
-    int m_50;
-    int m_54;
-    void Wrap422_00489560(unsigned short id, void *block, int a,
+    float m_4c;
+    float m_50;
+    float m_54;
+    void Wrap422_00489560(unsigned short id, void *block, float a,
                           unsigned short b, unsigned char c);
     void Wrap422_00489A70(unsigned short id, unsigned char a);
     void SetAll422_00489AE0();
@@ -852,8 +865,8 @@ struct CObj422 {
 };
 struct CPool422 {
     char _pad[0x2014];
-    void *m_2014[1];
-    CObj422 *m_3f54[1];
+    void *m_2014[2000];
+    CObj422 *m_3f54[1];  // at 0x3f54
 };
 struct CVehPool422 {
     void *Get422(unsigned short id);  // 0x00465300
@@ -924,12 +937,14 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
     m_2d55 = 1;
     CBlock422 local;
     Convert422(&m_2d11, &local);
-    float ang = atan2(-local.m_18, local.m_14) * g422_004BB33C;
-    m_2d21 = ang;
-    if (ang < g422_004B2700)
-        m_2d21 = ang + g422_004BB338;
-    else if (ang >= g422_004BB338)
-        m_2d21 = ang - g422_004BB338;
+    // Batch 16: value stays on the FPU stack across the fst
+    // store and the compares (fcom/fadd mem/fstp, no fstp st(0)
+    // cleanup), i.e. compound assignment on the member.
+    m_2d21 = atan2(-local.m_18, local.m_14) * g422_004BB33C;
+    if (m_2d21 < g422_004B2700)
+        m_2d21 += g422_004BB338;
+    else if (m_2d21 >= g422_004BB338)
+        m_2d21 -= g422_004BB338;
     m_2d09 = (float)m_driver.m_22;
     m_2d0d = (float)m_driver.m_23;
     Set422_00484290(m_driver.m_24 & ~0xc0);
@@ -969,7 +984,7 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
 struct CUnk004872A0 {
     char _pad[0x27];
     COnFoot422 m_onfoot;
-    char _pad2[0x151 - 0x62];
+    char _pad2[0x151 - 0x66];
     int m_151;
     char _pad3[0x53d - 0x155];
     unsigned char m_53d[1];
@@ -991,7 +1006,7 @@ struct CUnk004872A0 {
     void *m_30ba;
     int m_30be;
     void SetPos422_00486620(float x, float y, float z, int a);
-    void Set422_00484290(int a);
+    void Set422_00484290(unsigned char a);
     void Wrap422_00484080();
     void Wrap422_00483630(unsigned char a);
     void Wrap422(COnFoot422 *src, int a2);
@@ -1019,11 +1034,15 @@ void CUnk004872A0::Wrap422(COnFoot422 *src, int a2)
         CObj422 *obj = g422_004FC438->m_c->m_3f54[m_3022];
         if (obj) {
             CBlock422 local;
+            // Batch 16: m_30 is loaded before Convert422 and
+            // kept across it (saved to a stack slot, then ebx)
+            // for both Wrap422_00489560 calls.
+            float health = m_onfoot.m_30;
             Convert422(&m_onfoot.m_8, &local);
             local.m_30 = m_onfoot.m_18;
             local.m_34 = m_onfoot.m_1c;
             local.m_38 = m_onfoot.m_20;
-            obj->Wrap422_00489560(m_2d53, &local, m_onfoot.m_30,
+            obj->Wrap422_00489560(m_2d53, &local, health,
                                   m_onfoot.m_39, 1);
             obj->m_4c = m_onfoot.m_24;
             obj->m_50 = m_onfoot.m_28;
@@ -1038,7 +1057,7 @@ void CUnk004872A0::Wrap422(COnFoot422 *src, int a2)
                             g422_004FC438->m_c->m_3f54[id];
                         if (obj2 && obj2->IsKind422_00489740())
                             obj2->Wrap422_00489560(0xffff, &local,
-                                                   m_onfoot.m_30,
+                                                   health,
                                                    m_onfoot.m_39, 1);
                     }
                 }
@@ -1082,7 +1101,7 @@ struct CUnk00487550 {
     unsigned char m_3021;
     unsigned short m_3022;
     void SetPos422_00486620(float x, float y, float z, int a);
-    void Set422_00484290(int a);
+    void Set422_00484290(unsigned char a);
     void Wrap422_00484080();
     void Wrap422_00483630(unsigned char a);
     void Wrap422(CPass422 *src);
@@ -1091,12 +1110,15 @@ struct CUnk00487550 {
 
 void CUnk00487550::Wrap422(CPass422 *src)
 {
+    // Batch 16: pool pointer is loaded before the m_3022 store
+    // and kept in ecx across the struct copy for the m_3f54
+    // access (no global reload).
+    CPool422 *pool = g422_004FC438->m_c;
     m_3022 = src->m_0;
-    if (g422_004FC438->m_c && m_3022 < 2000 &&
-        g422_004FC438->m_c->m_2014[m_3022]) {
+    if (pool && m_3022 < 2000 && pool->m_2014[m_3022]) {
         m_pass = *src;
         if (m_3022 < 2000) {
-            CObj422 *obj = g422_004FC438->m_c->m_3f54[m_3022];
+            CObj422 *obj = pool->m_3f54[m_3022];
             if (obj) {
                 SetPos422_00486620(obj->m_0, obj->m_4, obj->m_8, 0);
                 obj->SetAll422_00489AE0();
@@ -1154,36 +1176,40 @@ struct CUnk004877E0 {
 void CUnk004877E0::Wrap422(int id)
 {
     CBit422 bs;
-    int x;
+    // Batch 16: unsigned short local for the id (xor eax,eax;
+    // mov ax,[m_2d53] + dword slot store), reused for the int
+    // writes; U16_421 emitted movzx, -2 bytes.
+    unsigned short w;
     CByte422 y;
     int i;
-    x = U16_421(m_2d53);
-    bs.Write422((char *)&x, 16, 1);
+    w = m_2d53;
+    bs.Write422((char *)&w, 16, 1);
     y.m_0 = m_2fe9;
     bs.Write422((char *)&y, 8, 1);
-    x = m_2fea;
-    bs.Write422((char *)&x, 32, 1);
-    x = m_2fee;
-    bs.Write422((char *)&x, 32, 1);
-    x = m_2cfd;
-    bs.Write422((char *)&x, 32, 1);
-    x = m_2d01;
-    bs.Write422((char *)&x, 32, 1);
-    x = m_2d05;
-    bs.Write422((char *)&x, 32, 1);
-    x = m_2d21;
-    bs.Write422((char *)&x, 32, 1);
-    x = m_3024;
-    bs.Write422((char *)&x, 32, 1);
+    *(int *)&w = m_2fea;
+    bs.Write422((char *)&w, 32, 1);
+    *(int *)&w = m_2fee;
+    bs.Write422((char *)&w, 32, 1);
+    *(int *)&w = m_2cfd;
+    bs.Write422((char *)&w, 32, 1);
+    *(int *)&w = m_2d01;
+    bs.Write422((char *)&w, 32, 1);
+    *(int *)&w = m_2d05;
+    bs.Write422((char *)&w, 32, 1);
+    *(int *)&w = m_2d21;
+    bs.Write422((char *)&w, 32, 1);
+    *(int *)&w = m_3024;
+    bs.Write422((char *)&w, 32, 1);
     y.m_0 = m_3020;
     bs.Write422((char *)&y, 8, 1);
     bs.Write2_422(m_2fcf, 0x16);
     g422_004FC438->Send422(g422_004B6340, &bs, id, 2);
     int *p = m_2f61;
-    for (i = 0; i < 10; i++) {
+    // Batch 16: increments in the for-update in i,p order
+    // (inc edi; add ebx,4), not p++ in the body.
+    for (i = 0; i < 10; i++, p++) {
         if (*p)
             Wrap422_00486390(id, i);
-        p++;
     }
 }
 
@@ -1273,29 +1299,33 @@ CStr422 *__stdcall Helper422_00462DD0(char *str, int len, CBit422 *bs,
 void CUnk00487CE0::Wrap422(int id)
 {
     CBit422 bs;
-    int x;
+    // Batch 16: unsigned short write local (xor/mov16 for the
+    // m_1d/m_1f writes, dword slot store reused for the int
+    // writes); the id+0x400 store sits inside the pool check
+    // (original stores after the je, value computed before it).
+    unsigned short w;
     CByte422 y;
     unsigned short uid = (unsigned short)id;
-    x = id + 0x400;
     if (m_8400[uid]) {
-        bs.Write422((char *)&x, 16, 1);
+        *(int *)&w = id + 0x400;
+        bs.Write422((char *)&w, 16, 1);
         CElem422 *e = &m_elem[uid];
-        x = e->m_4;
-        bs.Write422((char *)&x, 32, 1);
-        x = e->m_8;
-        bs.Write422((char *)&x, 32, 1);
-        x = e->m_c;
-        bs.Write422((char *)&x, 32, 1);
-        x = e->m_10;
-        bs.Write422((char *)&x, 32, 1);
-        x = e->m_14;
-        bs.Write422((char *)&x, 32, 1);
+        *(int *)&w = e->m_4;
+        bs.Write422((char *)&w, 32, 1);
+        *(int *)&w = e->m_8;
+        bs.Write422((char *)&w, 32, 1);
+        *(int *)&w = e->m_c;
+        bs.Write422((char *)&w, 32, 1);
+        *(int *)&w = e->m_10;
+        bs.Write422((char *)&w, 32, 1);
+        *(int *)&w = e->m_14;
+        bs.Write422((char *)&w, 32, 1);
         y.m_0 = e->m_18;
         bs.Write422((char *)&y, 8, 1);
-        x = U16_421(e->m_1d);
-        bs.Write422((char *)&x, 16, 1);
-        x = U16_421(e->m_1f);
-        bs.Write422((char *)&x, 16, 1);
+        w = e->m_1d;
+        bs.Write422((char *)&w, 16, 1);
+        w = e->m_1f;
+        bs.Write422((char *)&w, 16, 1);
         Helper422_00462DD0(e->m_0, strlen(e->m_0) + 1, &bs, 0)
             ->Method422_00463220();
         g422_004FC438->Send422(g422_004BB244, &bs, m_9800, 2);
@@ -1429,7 +1459,7 @@ struct CSubB423 {  // g->m_4 pool
 };
 
 struct CSubC423 {  // g->m_8 pool
-    void Method423_00465E40(int a);
+    void Method423_00465E40(unsigned short a);
 };
 
 struct CVt423 {
@@ -1495,8 +1525,17 @@ struct CUnk004884A0 {
 void CUnk004884A0::Wrap(int)
 {
     CBit423 bs;
+    // Batch 16: an extra 4-byte local slot sits between the
+    // write slot and bs (frame sub 0x11c, bs at esp+0x10);
+    // the file pointer local also explains the fclose block
+    // (push file / m_8 = 0 / m_0 = 0 / call / m_4 = 0).
+    void *file;
     int chunk = g423_004FC438->m_40->m_vt->m_10c(g423_004FC438->m_40) - 0x28;
-    if (m_0 == 1) {
+    // Early return: je into the body, dtor + jmp epilogue on
+    // the fallthrough, body ends with dtor + pop ebx.
+    if (m_0 != 1)
+        return;
+    {
         U423 x;
         if (m_8 == 2) {
             if (Method423_004880F0() == -1) {
@@ -1534,7 +1573,7 @@ void CUnk004884A0::Wrap(int)
             }
             m_13 += chunk;
         }
-        if (m_8 == 2 && m_1024 > m_1020) {
+        if (m_8 == 2 && (unsigned int)m_1024 > (unsigned int)m_1020) {
             bs.Reset423();
             x.b = 2;
             bs.Write423((char *)&x, 8, 1);
@@ -1542,9 +1581,10 @@ void CUnk004884A0::Wrap(int)
                 ((CNet423u *)g423_004FC438)
                     ->Send423_00493C10(g423_sz004BEF9C, &bs, m_11, 5);
             }
-            Helper423_0049FC48(m_4);
+            file = m_4;
             m_8 = 0;
             m_0 = 0;
+            Helper423_0049FC48(file);
             m_4 = 0;
         }
     }
@@ -1619,9 +1659,7 @@ struct CUnk00489360 {
     CVec423 m_3c;
     char _pad48[4];
     CVec423 m_4c;
-    char _pad55[3];
     CVec423 m_58;
-    char _pad61[3];
     unsigned short m_64;
     unsigned short m_66;
     char _pad68[2];
@@ -1684,11 +1722,25 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     m_6a = 0xffff;
     m_a6 = 1000.0f;
     m_aa = 0;
-    {
-        unsigned char *q = m_ef;
-        for (int i = 0; i < 16; i++)
-            *q++ = 0xff;
-    }
+    // Batch 16: sixteen individual byte stores (f1,f3,f4,f2,
+    // ef,f0,f5..fe scheduling), not a pointer loop (which the
+    // compiler collapsed to unaligned dword stores).
+    m_ef[0] = 0xff;
+    m_ef[1] = 0xff;
+    m_ef[2] = 0xff;
+    m_ef[3] = 0xff;
+    m_ef[4] = 0xff;
+    m_ef[5] = 0xff;
+    m_ef[6] = 0xff;
+    m_ef[7] = 0xff;
+    m_ef[8] = 0xff;
+    m_ef[9] = 0xff;
+    m_ef[10] = 0xff;
+    m_ef[11] = 0xff;
+    m_ef[12] = 0xff;
+    m_ef[13] = 0xff;
+    m_ef[14] = 0xff;
+    m_ef[15] = 0xff;
     m_ae = 0;
     m_b2 = 0;
     m_b3 = 0;
@@ -1708,9 +1760,7 @@ struct CUnk00489790 {
     CVec423 m_3c;
     char _pad48[4];
     CVec423 m_4c;
-    char _pad55[3];
     CVec423 m_58;
-    char _pad61[3];
     unsigned short m_64;
     unsigned short m_66;
     char _pad68[2];
@@ -1767,11 +1817,25 @@ void CUnk00489790::Wrap()
     m_100 = 0;
     m_105 = g423_004FC438->Method423_004933A0();
     m_101 = g423_004FC438->Method423_004933A0();
-    {
-        unsigned char *q = m_ef;
-        for (int i = 0; i < 16; i++)
-            *q++ = 0xff;
-    }
+    // Batch 16: sixteen individual byte stores (f1,f3,f4,f2,
+    // ef,f0,f5..fe scheduling), not a pointer loop (which the
+    // compiler collapsed to unaligned dword stores).
+    m_ef[0] = 0xff;
+    m_ef[1] = 0xff;
+    m_ef[2] = 0xff;
+    m_ef[3] = 0xff;
+    m_ef[4] = 0xff;
+    m_ef[5] = 0xff;
+    m_ef[6] = 0xff;
+    m_ef[7] = 0xff;
+    m_ef[8] = 0xff;
+    m_ef[9] = 0xff;
+    m_ef[10] = 0xff;
+    m_ef[11] = 0xff;
+    m_ef[12] = 0xff;
+    m_ef[13] = 0xff;
+    m_ef[14] = 0xff;
+    m_ef[15] = 0xff;
     CSubC423 *p8 = g423_004FC438->m_8;
     if (p8) {
         int id = m_64;
@@ -1806,14 +1870,17 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     m_b2 = a4;
     m_b3 = a5;
     CBit423 bs;
-    int x;
     CByte423 y;
-    x = U16_421(m_64);
-    bs.Write423((char *)&x, 16, 1);
-    x = m_ae;
-    bs.Write423((char *)&x, 32, 1);
-    x = m_aa;
-    bs.Write423((char *)&x, 32, 1);
+    // Batch 16: unsigned short local for the id (xor ecx,ecx;
+    // mov cx,[m_64] + dword slot store), byte slot below it
+    // (declaration order y, w); U16_421 emitted movzx, -2 bytes
+    // and the int/byte slots were swapped.
+    unsigned short w = m_64;
+    bs.Write423((char *)&w, 16, 1);
+    *(int *)&w = m_ae;
+    bs.Write423((char *)&w, 32, 1);
+    *(int *)&w = m_aa;
+    bs.Write423((char *)&w, 32, 1);
     y.m_0 = m_b2;
     bs.Write423((char *)&y, 8, 1);
     y.m_0 = m_b3;
@@ -2028,13 +2095,17 @@ struct CUnk0048AAD0 {
 #define EB424(p, o) (*(unsigned char *)((char *)(p) + (o)))
 
 // 0x0048aa90: cdecl (enc, alloc); 0x0048a7e0: orig eax=enc,
-// ecx=size, ebx=alloc (static gives edx for arg3, closest);
-// 0x0048aa70: orig eax=alloc (static);
+// ecx=size, ebx=alloc; 0x0048aa70: orig eax=alloc, esi=enc
+// (frees enc->m_24 through alloc, then zeroes it);
 // 0x0048aab0: orig eax=alloc, ecx=size, edx=alloc (static).
+// Dummy bodies below mirror the real callees' parameter use
+// so the static register convention steers alloc to ebx and
+// enc to esi where the original has them.
 void Helper0048AA90_424(CUnk0048AAD0 *p, CAlloc424 *alloc);
 static int Helper0048A7E0_424(CUnk0048AAD0 *p, unsigned int size,
                               CAlloc424 *alloc);
-static void Helper0048AA70_424(CAlloc424 *alloc);
+static void Helper0048AA70_424(CAlloc424 *alloc, CUnk0048AAD0 *p);
+static void Helper0048A7C0_424(CAlloc424 *alloc);
 static void *Helper0048AAB0_424(CAlloc424 *alloc, unsigned int size,
                                 CAlloc424 *alloc2);
 
@@ -2106,7 +2177,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
         total += historySize;
         if (EU424(p, 0x24) == 0 || EU424(p, 0x460) != total) {
             void *buf;
-            Helper0048AA70_424(alloc);
+            Helper0048AA70_424(alloc, p);
             EU424(p, 0x460) = total;
             buf = Helper0048AAB0_424(alloc, total, alloc);
             EU424(p, 0x24) = (unsigned int)(unsigned long)buf;
@@ -2140,8 +2211,22 @@ struct CMf424 {
 };
 
 // 0x0048b160 / 0x0048ad70: orig eax=p only (static decl).
+// 0x48b160 is the outlined advance (m_14/m_0/m_4++, posLimit
+// check); the Bt getters inline the same body, so it is an
+// inline helper here plus a noinline dummy for the call site.
 static void Helper0048B160_424(CMf424 *p);
 static void Helper0048AD70_424(CMf424 *p);
+static void Helper0048AC50_424(CMf424 *p);
+static void Helper0048AD40_424(CMf424 *p);
+static void Helper0048A970_424(CMf424 *p);
+inline void Advance424(CMf424 *p)
+{
+    p->m_14++;
+    p->m_0++;
+    p->m_4++;
+    if (p->m_4 == p->m_8)
+        Helper0048AD70_424(p);
+}
 // 0x0048adc0 GetMatchesSpec2-like, 9 stack args, cdecl.
 unsigned int *Helper0048ADC0_424(unsigned int lenLimit,
                                  unsigned int matchPos, unsigned int pos,
@@ -2252,9 +2337,7 @@ __declspec(noinline) void Func0048B030(unsigned int lenLimit, unsigned int match
             cyclicPos += cyclicBufferSize;
         pair = son + (cyclicPos << 1);
         pb = cur - delta;
-        len = len0;
-        if (len1 < len)
-            len = len1;
+        len = len0 < len1 ? len0 : len1;
         if (cur[len] == pb[len]) {
             while (++len != lenLimit && cur[len] == pb[len])
                 ;
@@ -2323,11 +2406,7 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
         if (len == lenLimit) {
             Func0048B030(lenLimit, matchPos, p->m_4, cur, p->m_28,
                          p->m_14, p->m_18, p->m_30);
-            p->m_14++;
-            p->m_0++;
-            p->m_4++;
-            if (p->m_4 == p->m_8)
-                Helper0048AD70_424(p);
+            Advance424(p);
             return count;
         }
     }
@@ -2335,11 +2414,7 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
                                         p->m_28, p->m_14, p->m_18,
                                         p->m_30, distances + count, len) -
                            distances);
-    p->m_14++;
-    p->m_0++;
-    p->m_4++;
-    if (p->m_4 == p->m_8)
-        Helper0048AD70_424(p);
+    Advance424(p);
     return count;
 }
 
@@ -2397,24 +2472,17 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         if (len == lenLimit) {
             Func0048B030(lenLimit, matchPos, p->m_4, cur, p->m_28,
                          p->m_14, p->m_18, p->m_30);
-            p->m_14++;
-            p->m_0++;
-            p->m_4++;
-            if (p->m_4 == p->m_8)
-                Helper0048AD70_424(p);
+            Advance424(p);
             return count;
         }
     }
-    len = len < 3 ? 3 : len;
+    if (len < 3)
+        len = 3;
     count = (unsigned int)(Func0048AEB0(lenLimit, matchPos, p->m_4, cur,
                                         p->m_28, p->m_14, p->m_18,
                                         p->m_30, distances + count, len) -
                            distances);
-    p->m_14++;
-    p->m_0++;
-    p->m_4++;
-    if (p->m_4 == p->m_8)
-        Helper0048AD70_424(p);
+    Advance424(p);
     return count;
 }
 
@@ -2471,11 +2539,7 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
         distances[count - 2] = len;
         if (len == lenLimit) {
             p->m_28[p->m_14] = matchPos;
-            p->m_14++;
-            p->m_0++;
-            p->m_4++;
-            if (p->m_4 == p->m_8)
-                Helper0048AD70_424(p);
+            Advance424(p);
             return count;
         }
     }
@@ -2486,11 +2550,7 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
                                               p->m_18, p->m_30,
                                               distances + count) -
                            distances);
-    p->m_14++;
-    p->m_0++;
-    p->m_4++;
-    if (p->m_4 == p->m_8)
-        Helper0048AD70_424(p);
+    Advance424(p);
     return count;
 }
 
@@ -2517,14 +2577,13 @@ void Func0048BA90(CProps424 *p)
     if (level < 0)
         level = 5;
     p->m_0 = level;
-    if (p->m_4 == 0) {
-        if (level <= 5)
-            p->m_4 = (unsigned int)1 << (level * 2 + 14);
-        else
-            p->m_4 = level == 6 ? (unsigned int)1 << 25
-                                : (unsigned int)1 << 26;
-    }
-    if (p->m_8 != 0 && p->m_4 > p->m_8) {
+    if (p->m_4 == 0)
+        p->m_4 = level <= 5 ? (unsigned int)1 << (level * 2 + 14)
+                            : (level == 6 ? (unsigned int)1 << 25
+                                          : (unsigned int)1 << 26);
+    // Batch 16: original compares dictSize > reduceSize only
+    // (64-bit compare, no separate reduceSize != 0 test).
+    if (p->m_4 > p->m_8) {
         unsigned int dictSize = (unsigned int)p->m_8;
         int i;
         for (i = 11; i <= 30; i++) {
@@ -2553,31 +2612,69 @@ void Func0048BA90(CProps424 *p)
     if (p->m_28 < 0)
         p->m_28 = 4;
     if (p->m_2c == 0)
-        p->m_2c = ((p->m_20 >> 1) + 16) >> (p->m_24 ? 0 : 1);
+        p->m_2c = ((p->m_20 >> 1) + 16) >> (p->m_24 == 0);
     if (p->m_34 < 0)
         p->m_34 = 1;
 }
 
 // Declaration-only static callees need bodies for modern MSVC (C2129);
 // noinline dummy bodies are not units and never inlined into callers.
-static __declspec(noinline) void Helper0048AA70_424(CAlloc424 *alloc)
+static __declspec(noinline) void Helper0048AA70_424(CAlloc424 *alloc,
+                                                    CUnk0048AAD0 *p)
 {
-    if (alloc)
-        alloc->Free(alloc, 0);
+    alloc->Free(alloc, (void *)(unsigned long)EU424(p, 0x24));
+    EU424(p, 0x24) = 0;
+}
+static __declspec(noinline) void Helper0048A7C0_424(CAlloc424 *alloc)
+{
+    alloc->Free(alloc, 0);
 }
 static __declspec(noinline) void * Helper0048AAB0_424(CAlloc424 *alloc, unsigned int size,
                                 CAlloc424 *alloc2)
 {
     return alloc2->Alloc(alloc, size);
 }
-static __declspec(noinline) void Helper0048B160_424(CMf424 *p) {}
-static __declspec(noinline) void Helper0048AD70_424(CMf424 *p) {}
+static __declspec(noinline) void Helper0048B160_424(CMf424 *p)
+{
+    Advance424(p);
+}
+static __declspec(noinline) void Helper0048AC50_424(CMf424 *p)
+{
+    p->m_14 = p->m_18;
+}
+static __declspec(noinline) void Helper0048AD40_424(CMf424 *p)
+{
+    p->m_4 = 0;
+}
+static __declspec(noinline) void Helper0048A970_424(CMf424 *p)
+{
+    p->m_c = p->m_4;
+}
+static __declspec(noinline) void Helper0048AD70_424(CMf424 *p)
+{
+    if (p->m_4 == (unsigned int)-1)
+        Helper0048AD40_424(p);
+    if (!EB424(p, 0x1c) && EU424(p, 0x44) == p->m_c - p->m_4)
+        Helper0048A970_424(p);
+    if (p->m_14 == p->m_18)
+        p->m_14 = 0;
+    Helper0048AC50_424(p);
+}
 
 // Dummy bodies for declaration-only static callees (C2129).
 static __declspec(noinline) int Helper0048A7E0_424(CUnk0048AAD0 *p, unsigned int size,
                               CAlloc424 *alloc)
 {
-    void *buf = alloc->Alloc(alloc, size);
-    EU424(p, 0x24) = (unsigned int)(unsigned long)buf;
-    return buf != 0;
+    unsigned int total = EU424(p, 0x40) + EU424(p, 0x44) + size;
+    if (EB424(p, 0x1f)) {
+        EU424(p, 0x3c) = total;
+        return 1;
+    }
+    if (EU424(p, 0x34) == 0 || EU424(p, 0x3c) != total) {
+        Helper0048A7C0_424(alloc);
+        EU424(p, 0x3c) = total;
+        EU424(p, 0x34) =
+            (unsigned int)(unsigned long)alloc->Alloc(alloc, total);
+    }
+    return EU424(p, 0x34) != 0;
 }

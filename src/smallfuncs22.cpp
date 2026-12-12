@@ -215,14 +215,19 @@ struct CStr22 {
         m_buf[0] = 0;
     }
     const char *Ptr() const { return m_cap < 0x10 ? m_buf : m_ptr; }
+    // MSVC7.1 std::string::compare shape: traits compare over the
+    // shorter size, then size tie-break (0x00490520 inlines this).
     int Compare(const CStr22 &o) const
     {
         unsigned int n = m_size < o.m_size ? m_size : o.m_size;
-        int cmp = n ? memcmp(Ptr(), o.Ptr(), n) : 0;
-        if (cmp == 0) {
-            cmp = m_size < o.m_size ? -1 : (m_size != o.m_size);
-        }
-        return cmp;
+        int cmp = TraitsCompare(Ptr(), o.Ptr(), n);
+        return cmp != 0 ? cmp
+                        : (m_size < o.m_size ? -1 : (m_size != o.m_size));
+    }
+    static int TraitsCompare(const char *a, const char *b,
+                             unsigned int n)
+    {
+        return n == 0 ? 0 : memcmp(a, b, n);
     }
 };
 
@@ -236,8 +241,10 @@ struct CSub00481510 {
 };
 
 // 0x00481450 (ctor: two strings, heap sub-object, zeroed tail)
+// Strings are direct members (not a base) so each gets its own EH
+// state: orig state 0/1 around the member inits, 2 for the alloc.
 #pragma pack(push, 1)
-struct CBase00481450 {
+struct CUnk00481450 {
     CAlloc00481450 *m_0;
     int m_4;
     int m_8;
@@ -251,9 +258,6 @@ struct CBase00481450 {
     char m_4d[0x28];
     int m_75;
     int m_79;
-};
-
-struct CUnk00481450 : CBase00481450 {
     CUnk00481450(char *name);
 };
 #pragma pack(pop)
@@ -271,22 +275,15 @@ CUnk00481450::CUnk00481450(char *name)
 }
 
 // 0x00481510 (dtor: delete sub-object, then string members)
+// Real string members: their inline dtors run after the body under
+// an EH frame (orig state 1 during the body, cap < 0x10 checks).
 #pragma pack(push, 1)
-struct CRawStr00481510 {
-    union {
-        char m_buf[16];
-        char *m_ptr;
-    };
-    unsigned int m_size;
-    unsigned int m_cap;
-};
-
 struct CUnk00481510 {
     CSub00481510 *m_0;
     char _pad[0x10];
-    CRawStr00481510 m_14;
+    CStr22 m_14;
     int m_2c;
-    CRawStr00481510 m_30;
+    CStr22 m_30;
     ~CUnk00481510();
 };
 #pragma pack(pop)
@@ -299,16 +296,6 @@ CUnk00481510::~CUnk00481510()
         Helper004A1368(sub);
         m_0 = 0;
     }
-    if (m_30.m_cap > 15)
-        Helper004A1368(m_30.m_ptr);
-    m_30.m_cap = 15;
-    m_30.m_size = 0;
-    m_30.m_buf[0] = 0;
-    if (m_14.m_cap > 15)
-        Helper004A1368(m_14.m_ptr);
-    m_14.m_cap = 15;
-    m_14.m_size = 0;
-    m_14.m_buf[0] = 0;
 }
 
 // ---- BitStream RPC packet builders ----
@@ -466,6 +453,11 @@ struct CUnk00488B40 {
     void Wrap(int id);
 };
 
+static __forceinline void Write16_00488B40(CBit22 *bs, int v)
+{
+    bs->Write((char *)&v, 16, 1);
+}
+
 void CUnk00488B40::Wrap(int id)
 {
     if ((unsigned short)id < 0x100) {
@@ -473,12 +465,10 @@ void CUnk00488B40::Wrap(int id)
         void *elem = m_0[idx];
         if (elem) {
             CBit22 bs;
-            id += 0x800;
-            bs.Write((char *)&id, 16, 1);
+            Write16_00488B40(&bs, id + 0x800);
             if (m_c00[idx]) {
-                unsigned short w = m_d00;
-                int playerid = w;
-                g_p004FC438->Send00493C10(g_sz004BB324, &bs, playerid, 2);
+                ((CNet22S *)g_p004FC438)
+                    ->Send00493C10(g_sz004BB324, &bs, m_d00, 2);
             }
             m_c00[idx] = 0;
         }
@@ -500,7 +490,7 @@ void CUnk00489C40::Wrap(int v)
 {
     CBit22 bs;
     int x;
-    x = U16_22(m_64);
+    x = *(unsigned short *)&m_64;
     bs.Write((char *)&x, 16, 1);
     x = v;
     bs.Write((char *)&x, 32, 1);
@@ -522,7 +512,7 @@ void CUnk00489D10::Wrap(int id, int a, int b, int c)
 {
     CBit22 bs;
     int x;
-    x = U16_22(m_64);
+    x = *(unsigned short *)&m_64;
     bs.Write((char *)&x, 16, 1);
     x = a;
     bs.Write((char *)&x, 32, 1);
@@ -570,7 +560,7 @@ void CUnk00485890::Wrap(int v)
 {
     CBit22 bs;
     int x;
-    x = U16_22(m_2d53);
+    x = *(unsigned short *)&m_2d53;
     m_3024 = v;
     bs.Write((char *)&x, 16, 1);
     x = v;
@@ -613,13 +603,12 @@ struct CUnk00485790 {
 void CUnk00485790::Wrap(int v)
 {
     CBit22 bs;
-    unsigned short id = m_2d53;
-    g_p004FC438->m_4->Method0046B500(id, (unsigned short)v);
+    g_p004FC438->m_4->Method0046B500(m_2d53, (unsigned short)v);
     if (g_p004FC438->m_0) {
         g_p004FC438->m_0->Method0046E1C0(m_2d53, (unsigned short)v);
     }
     int x;
-    x = U16_22(m_2d53);
+    x = *(unsigned short *)&m_2d53;
     bs.Write((char *)&x, 16, 1);
     x = v;
     bs.Write((char *)&x, 16, 1);
@@ -823,14 +812,18 @@ void CUnk004844B0::Wrap(float a, float b, float c, float d)
     } else {
         Write0();
     }
-    Write16((int)(fabs(b) * 65535.0));
-    Write16((int)(fabs(c) * 65535.0));
-    Write16((int)(fabs(d) * 65535.0));
+    int x;
+    x = (int)(fabs(b) * 65535.0);
+    Write((char *)&x, 16, 1);
+    x = (int)(fabs(c) * 65535.0);
+    Write((char *)&x, 16, 1);
+    x = (int)(fabs(d) * 65535.0);
+    Write((char *)&x, 16, 1);
 }
 
 // 0x00487730 (reset player state, respawn helpers)
 struct CPool00487730 {
-    void Method00465EA0(int id);
+    void Method00465EA0(unsigned short id);
 };
 
 #pragma pack(push, 1)
@@ -858,28 +851,37 @@ struct CUnk00487730 {
     unsigned short m_3022;
     void Method00486270(int i);
     void Method00484290(int a);
-    void Method00483630(int a);
+    void Method00483630(unsigned char a);
     void Wrap();
 };
 #pragma pack(pop)
 
+// Same-TU body (noinline): orig has no mov ecx,this before the
+// Method00483630 call, so the original TU defined 0x00484290
+// alongside and VC7.1 knew it preserves ECX (stores via ECX only).
+__declspec(noinline) void CUnk00487730::Method00484290(int a)
+{
+    m_2cf9 = a;
+}
+
 void CUnk00487730::Wrap()
 {
     if (m_301b) {
-        unsigned short w = m_2d53;
-        int id = w;
-        ((CPool00487730 *)g_p004FC438->m_8)->Method00465EA0(id);
+        ((CPool00487730 *)g_p004FC438->m_8)->Method00465EA0(m_2d53);
         for (int i = 0; i < 10; i++) {
             if (m_2f61[i]) {
                 Method00486270(i);
             }
         }
-        m_8c = m_2ffb;
-        m_2d05 = m_2ffb;
-        m_84 = m_2ff3;
-        m_88 = m_2ff7;
-        m_2cfd = m_2ff3;
-        m_2d01 = m_2ff7;
+        int z = m_2ffb;
+        int x = m_2ff3;
+        int y = m_2ff7;
+        m_8c = z;
+        m_2d05 = z;
+        m_84 = x;
+        m_88 = y;
+        m_2cfd = x;
+        m_2d01 = y;
         m_3022 = 0;
         m_2cf9 = 1;
         Method00484290(0);
@@ -960,10 +962,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
             return;
         }
     }
-    {
-        int pid = m_2d53;
-        pool->Method00467860(id, pid);
-    }
+    pool->Method00467860(id, m_2d53);
     m_53d[uid]++;
     m_2cc9++;
     CSub22B *subB = g_pNet00483AA0->m_4;
@@ -972,8 +971,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         ((CSub00483AA0B *)subB)->Method0046C0A0(uid, m_2d53);
     }
     if (subA) {
-        int pid = m_2d53;
-        ((CSub00483AA0A *)subA)->Method0046ECA0(uid, pid);
+        ((CSub00483AA0A *)subA)->Method0046ECA0(uid, m_2d53);
     }
 }
 
@@ -1109,20 +1107,19 @@ int CUnk00493520::Wrap(char *name)
             m_2c--;
         }
         name = Method00493460();
-        if (!name) {
-            return 0;
+        if (name) {
+            Helper004A220D(name, g_sz004BFA60, buf, &n);
+            Helper0049F710(g_buf0051C080, g_sz004BFA4C, buf);
+            if (Helper00469110(g_buf0051C080)) {
+                if (!m_30) {
+                    m_30 = n;
+                }
+                m_30--;
+                m_34 = 1;
+                return 1;
+            }
         }
-        Helper004A220D(name, g_sz004BFA60, buf, &n);
-        Helper0049F710(g_buf0051C080, g_sz004BFA4C, buf);
-        if (!Helper00469110(g_buf0051C080)) {
-            return 0;
-        }
-        if (!m_30) {
-            m_30 = n;
-        }
-        m_30--;
-        m_34 = 1;
-        return 1;
+        return 0;
     }
     Helper0049F710(g_buf0051C080, g_sz004BFA4C, name);
     if (!Helper00469110(g_buf0051C080)) {
@@ -1336,6 +1333,7 @@ struct CNode00482A60 {
 struct CIter00482A60 {
     CNode00482A60 *m_0;
     CIter00482A60(CNode00482A60 *p) : m_0(p) {}
+    void Method00482670(); // iterator operator-- (0x00482670)
     CIter00482A60 &operator++()
     {
         if (!m_0->m_isnil) {
@@ -1370,33 +1368,32 @@ struct CUnk00482A60 {
     int m_size;
     CIter00482A60 Method004828B0(unsigned char left,
                                  CNode00482A60 *parent, int *key);
-    void Method00482670();
     CPair00482A60 Wrap(int *key);
 };
 
-// 0x00482a60 (map insert)
+// 0x00482a60 (map insert: MSVC7.1 _Tree::insert shape -- iterator
+// _P(parent) is decremented to the predecessor when adding left)
 CPair00482A60 CUnk00482A60::Wrap(int *key)
 {
     CNode00482A60 *node = m_head->m_parent;
     CNode00482A60 *parent = m_head;
-    unsigned char left = 1;
+    bool left = true;
     while (!node->m_isnil) {
         parent = node;
         left = (unsigned int)*key < node->m_key;
         node = left ? node->m_left : node->m_right;
     }
+    CIter00482A60 p(parent);
     if (left) {
         if (parent == m_head->m_left) {
-            CIter00482A60 it = Method004828B0(1, parent, key);
-            return CPair00482A60(it.m_0, 1);
+            return CPair00482A60(Method004828B0(1, parent, key).m_0, 1);
         }
-        Method00482670();
+        p.Method00482670();
     }
-    if (parent->m_key < (unsigned int)*key) {
-        CIter00482A60 it = Method004828B0(left, parent, key);
-        return CPair00482A60(it.m_0, 1);
+    if (p.m_0->m_key < (unsigned int)*key) {
+        return CPair00482A60(Method004828B0(left, parent, key).m_0, 1);
     }
-    return CPair00482A60(parent, 0);
+    return CPair00482A60(p.m_0, 0);
 }
 
 struct CUnk00482E00 {
@@ -1492,20 +1489,31 @@ CIter004919F0 CUnk004919F0::Wrap(CNode004919F0 *node,
     return it;
 }
 
-// 0x00483490 (map clear + delete head)
+// 0x00483490 (map clear + delete head: derived dtor body, then the
+// inlined base _Tree dtor erases and frees the head under EH frame)
 struct CIterRet00483490 {
     CNode00482A60 *m_0;
     ~CIterRet00483490() {}
 };
 
-struct CUnk00483490 {
+struct CBase00483490 {
     char _pad[4];
     CNode00482A60 *m_head;
     int m_size;
-    void Method00482540(int value);
-    void Method00482730(CNode00482A60 *node);
     CIterRet00483490 Method00482E00(CNode00482A60 *node,
                                     CNode00482A60 *end);
+    ~CBase00483490()
+    {
+        Method00482E00(m_head->m_left, m_head);
+        Helper004A1368(m_head);
+        m_head = 0;
+        m_size = 0;
+    }
+};
+
+struct CUnk00483490 : CBase00483490 {
+    void Method00482540(int value);
+    void Method00482730(CNode00482A60 *node);
     ~CUnk00483490();
 };
 
@@ -1540,10 +1548,6 @@ CUnk00483490::~CUnk00483490()
     m_size = 0;
     m_head->m_left = m_head;
     m_head->m_right = m_head;
-    CIterRet00483490 tmp = Method00482E00(m_head->m_left, m_head);
-    Helper004A1368(m_head);
-    m_head = 0;
-    m_size = 0;
 }
 
 // 0x00490520 (map find by string key)
@@ -1623,7 +1627,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b, int c, int d,
     char *copy = (char *)Helper004A1F7C(1, strlen(s) + 1);
     CElem00487E90 *elem = &m_elem[id];
     elem->m_0 = copy;
-    strcpy(copy, s);
+    strcpy(elem->m_0, s);
     elem->m_4 = a;
     elem->m_8 = b;
     elem->m_c = c;
@@ -1659,11 +1663,9 @@ struct CUnk00488F20 {
 
 int CUnk00488F20::Wrap(char *s)
 {
-    int id;
-    for (id = 0; id < 800; id++) {
-        if (!m_bea0[id]) {
-            break;
-        }
+    int id = 0;
+    while (id < 800 && m_bea0[id]) {
+        id++;
     }
     if (id == 800) {
         return -1;
@@ -1808,7 +1810,9 @@ CUnk0048F1A0::CUnk0048F1A0(int a, CVec0048F1A0 *p, int b)
     m_5 = 0;
 done:;
     m_15 = b;
-    m_bc = *p;
+    m_bc.m_0 = p->m_0;
+    m_bc.m_4 = p->m_4;
+    m_bc.m_8 = p->m_8;
     m_b8 = b;
     m_b4 = 0;
     m_1d = 0;
@@ -1843,16 +1847,22 @@ struct CUnk00492E90 {
 };
 #pragma pack(pop)
 
+// Same-TU body (noinline): orig keeps this in EDX across the
+// 0x00492da0 call, so the original TU defined it alongside and
+// VC7.1 knew it preserves EDX (real body is a rep-stosd clear).
+__declspec(noinline) void CUnk00492E90::Method00492DA0()
+{
+    m_1301 = 0;
+}
+
 CUnk00492E90::CUnk00492E90(char *s, int a, int c, unsigned char d,
                            int e, int f)
 {
     Method00492DA0();
-    CUnk00492E90 *self = this;
-    char *str = s;
     int i;
     unsigned char zero = 0;
-    int *r = self->m_1305;
-    unsigned char *q = (unsigned char *)self + 0x41;
+    int *r = m_1305;
+    unsigned char *q = (unsigned char *)this + 0x41;
     for (i = 12; i != 0; i--) {
         q[-0x20] = zero;
         q[0] = zero;
@@ -1860,18 +1870,18 @@ CUnk00492E90::CUnk00492E90(char *s, int a, int c, unsigned char d,
         q += 0x40;
         r++;
     }
-    self->m_1301 = 1;
-    self->m_321 = zero;
-    self->m_341 = zero;
-    if (strlen(str) >= 32) {
-        str[31] = zero;
+    m_1301 = 1;
+    m_321 = zero;
+    m_341 = zero;
+    if (strlen(s) >= 32) {
+        s[31] = zero;
     }
-    strcpy(self->m_1, str);
-    self->m_1341 = a;
-    self->m_1349 = e;
-    self->m_1351 = (d == 2) + 1;
-    self->m_1345 = c;
-    self->m_1352 = zero;
-    self->m_1353 = zero;
-    self->m_134d = f;
+    strcpy(m_1, s);
+    m_1341 = a;
+    m_1349 = e;
+    m_1351 = (d == 2) + 1;
+    m_1345 = c;
+    m_1352 = zero;
+    m_1353 = zero;
+    m_134d = f;
 }

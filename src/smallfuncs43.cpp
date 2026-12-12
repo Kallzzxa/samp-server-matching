@@ -25,7 +25,7 @@
 #pragma intrinsic(memset)
 #pragma intrinsic(strlen)
 
-float sqrt(float x);
+extern "C" double sqrt(double x);
 extern double Helper43a004A24BC(double x, double y); // copysign
 extern char *Helper43a004A1970(char *dst, const char *src,
                                unsigned int n); // strncpy
@@ -54,10 +54,13 @@ extern unsigned int g_004BF1CC43a[];
 // LZMA helpers (register arguments in orig; eax/ecx ones
 // declared static, the rest plain cdecl here)
 static unsigned int Helper43a0048BDA0(void *rc); // eax=rc
-extern unsigned int Helper43a0048C230(void *lenEnc);
-extern unsigned int Helper43a0048C1E0(void *probs, void *rc);
-extern unsigned int Helper43a0048C1A0(unsigned int bits,
-                                      unsigned int sym, void *rc);
+static void Helper43a0048C230(void *lenEnc); // edx=lenEnc
+static unsigned int Helper43a0048C1E0(unsigned int value,
+                                      unsigned int bits,
+                                      void *probs, void *prices);
+static unsigned int Helper43a0048C1A0(unsigned int bits,
+                                      unsigned int sym,
+                                      void *probs, void *prices);
 extern unsigned int Helper43a0048C4F0(CEnc43a *enc,
                                       unsigned int *out);
 static void Helper43a0048C4D0(CEnc43a *enc, unsigned int len); // eax,ecx
@@ -87,6 +90,7 @@ void Func0048E760(CEnc43a *enc)
     unsigned short *spec;
     unsigned int count;
     unsigned int i;
+    unsigned int j;
 
     EU43a(enc, 0x44) = 0;
     EU43a(enc, 0x34) = 0;
@@ -95,22 +99,34 @@ void Func0048E760(CEnc43a *enc)
     EU43a(enc, 0x40) = 0;
     Helper43a0048BDA0(EP43a(enc, 0x98)); // range encoder init
 
-    // prob arrays := 0x400 (orig interleaves two word loops,
-    // then rep stosd 0x4000400 blocks)
-    probs = (unsigned short *)EP43a(enc, 0x32408);
-    for (i = 0; i < (0x32768 - 0x32408) / 2; i++)
-        probs[i] = 0x400;
+    // IsMatch/IsRepLong[12][16] interleaved with
+    // IsRep/IsRepG0/IsRepG1/IsRepG2[12] (orig nested loop)
+    for (i = 0; i < 12; i++) {
+        for (j = 0; j < 16; j++) {
+            ((unsigned short *)EP43a(enc, 0x32408))[i * 16 + j] =
+                0x400;
+            ((unsigned short *)EP43a(enc, 0x325e8))[i * 16 + j] =
+                0x400;
+        }
+        ((unsigned short *)EP43a(enc, 0x32588))[i] = 0x400;
+        ((unsigned short *)EP43a(enc, 0x325a0))[i] = 0x400;
+        ((unsigned short *)EP43a(enc, 0x325b8))[i] = 0x400;
+        ((unsigned short *)EP43a(enc, 0x325d0))[i] = 0x400;
+    }
     spec = *(unsigned short **)EP43a(enc, 0x60);
     count = 0x300 << (EU43a(enc, 0x48) + EU43a(enc, 0x4c));
     for (i = 0; i < count; i++)
         spec[i] = 0x400;
     probs = (unsigned short *)EP43a(enc, 0x32768);
-    for (i = 0; i < (0x32a4c - 0x32768) / 2; i++)
+    for (i = 0; i < 0x100; i++)
+        probs[i] = 0x400;
+    probs = (unsigned short *)EP43a(enc, 0x32968);
+    for (i = 0; i < 0x72; i++)
         probs[i] = 0x400;
     Helper43a0048C230(EP43a(enc, 0x32a6c)); // len coder init
     Helper43a0048C230(EP43a(enc, 0x372b4)); // rep len coder init
     probs = (unsigned short *)EP43a(enc, 0x32a4c);
-    for (i = 0; i < (0x32a6c - 0x32a4c) / 2; i++)
+    for (i = 0; i < 0x10; i++)
         probs[i] = 0x400;
 
     EU43a(enc, 0x18) = 0;
@@ -128,20 +144,24 @@ void Func0048DDE0(CEnc43a *enc)
     int iter;
     unsigned int *distPrices;
     unsigned int *lenPrices;
-    void *rc = EP43a(enc, 0x30d34);
+    unsigned short *probs;
 
     for (i = 4; i < 0x80; i++) {
         unsigned int b = EB43a(enc, 0x30534 + i);
         unsigned int v = ((b & 1) | 2) << ((b >> 1) - 1);
         prices[i] = Helper43a0048C1E0(
-            EP43a(enc, 0x32966 + (v - b) * 2), rc);
+            i - v, (b >> 1) - 1,
+            EP43a(enc, 0x32966 + (v - b) * 2),
+            EP43a(enc, 0x30d34));
     }
 
     distPrices = (unsigned int *)EP43a(enc, 0x317c8);
     lenPrices = (unsigned int *)EP43a(enc, 0x31bd0);
+    probs = (unsigned short *)EP43a(enc, 0x32768);
     for (iter = 4; iter != 0; iter--) {
         for (i = 0; i < EU43a(enc, 0x88); i++)
-            distPrices[i] = Helper43a0048C1A0(6, i, rc);
+            distPrices[i] = Helper43a0048C1A0(
+                6, i, probs, EP43a(enc, 0x30d34));
         for (i = 0xe; i < EU43a(enc, 0x88); i++)
             distPrices[i] += ((i >> 1) - 5) << 4;
         lenPrices[-2] = distPrices[0];
@@ -151,6 +171,7 @@ void Func0048DDE0(CEnc43a *enc)
         for (i = 4; i < 0x80; i++)
             lenPrices[i - 2] =
                 distPrices[EB43a(enc, 0x30534 + i)] + prices[i];
+        probs += 0x40;
         lenPrices = (unsigned int *)((char *)lenPrices + 0x200);
         distPrices = (unsigned int *)((char *)distPrices + 0x100);
     }
@@ -634,20 +655,18 @@ void CUnk0048F2F0::Method(int v)
     pool = (CPool43a *)POOL43a();
     if (pool) {
         CBit43a bs;
-        int x = U16_43a(m_d5);
+        unsigned short w = m_d5;
         int highest;
-        void *player;
-        bs.Write((char *)&x, 0x10, 1);
-        x = m_b0;
-        bs.Write((char *)&x, 0x20, 1);
+        bs.Write((char *)&w, 0x10, 1);
+        *(int *)&w = m_b0;
+        bs.Write((char *)&w, 0x20, 1);
         pool = (CPool43a *)POOL43a();
         highest = pool->m_30d50;
         if (highest >= 0) {
             do {
                 if (i < 1000 && pool->m_24de4[i] &&
-                    (player = pool->m_25d84[i]) != 0 &&
-                    m_d5 < 1000 &&
-                    EB43a(player, 0x28dd + m_d5)) {
+                    pool->m_25d84[i] && m_d5 < 1000 &&
+                    EB43a(pool->m_25d84[i], 0x28dd + m_d5)) {
                     g_p004FC43843a->Send(g_sz004BF20843a, &bs,
                                          i, 2);
                 }
@@ -670,18 +689,17 @@ void CUnk0048F420::Method(int id, CData43a *data)
     CBit43a bs;
     int len = strlen(data->m_0);
     int len2 = strlen(data->m_41);
-    int x = U16_43a(m_d5);
+    unsigned short w = m_d5;
     CByte43a b;
-    void *pool;
-    bs.Write((char *)&x, 0x10, 1);
+    bs.Write((char *)&w, 0x10, 1);
     b.m_0 = (unsigned char)len;
     bs.Write((char *)&b, 8, 1);
     bs.Write2(data->m_0, (unsigned char)len);
     b.m_0 = (unsigned char)len2;
     bs.Write((char *)&b, 8, 1);
     bs.Write2(data->m_41, (unsigned char)len2);
-    x = data->m_82;
-    bs.Write((char *)&x, 0x20, 1);
+    *(int *)&w = data->m_82;
+    bs.Write((char *)&w, 0x20, 1);
     if (data->m_86)
         bs.Write1();
     else
@@ -698,12 +716,11 @@ void CUnk0048F420::Method(int id, CData43a *data)
         bs.Write1();
     else
         bs.Write0();
-    x = data->m_8a;
-    bs.Write((char *)&x, 0x20, 1);
-    pool = POOL43a();
-    unsigned short uid = (unsigned short)id;
-    if (pool && uid < 1000 &&
-        *(void **)EP43a(pool, 0x25d84 + uid * 4)) {
+    *(int *)&w = data->m_8a;
+    bs.Write((char *)&w, 0x20, 1);
+    if (POOL43a() && (unsigned short)id < 1000 &&
+        *(void **)EP43a(POOL43a(),
+                        0x25d84 + (unsigned short)id * 4)) {
         g_p004FC43843a->Send(g_sz004BF20C43a, &bs, id, 2);
     }
 }
@@ -741,13 +758,11 @@ void CUnk0048F710::Method(char *name, char *name2, int v,
     if (pool) {
         int highest = pool->m_30d50;
         unsigned short i = 0;
-        void *player;
         if (highest >= 0) {
             do {
                 if (i < 1000 && pool->m_24de4[i] &&
-                    (player = pool->m_25d84[i]) != 0 &&
-                    m_d5 < 1000 &&
-                    EB43a(player, 0x28dd + m_d5)) {
+                    pool->m_25d84[i] && m_d5 < 1000 &&
+                    EB43a(pool->m_25d84[i], 0x28dd + m_d5)) {
                     ((CUnk0048F420 *)this)->Method(i, &local);
                 }
             } while (++i <= highest);
@@ -1033,20 +1048,20 @@ inline int U16_43b(unsigned short v) { return v; }
 void Func0048F8A0(CPlayer43b *player)
 {
     CPlayer43b *p = player;
-    CBit43b bs(15);
-    int x;
-    CByte43b b;
     p->m_cb0 = 5;
+    CBit43b bs(15);
+    unsigned short w;
+    CByte43b b;
     b.m_0 = 0x22;
     bs.Write((char *)&b, 8, 1);
-    x = p->m_1.m_0;
-    bs.Write((char *)&x, 32, 1);
-    x = U16_43b(p->m_1.m_4);
-    bs.Write((char *)&x, 16, 1);
-    x = g_0051C18C_43b->V57(p->m_1);
-    bs.Write((char *)&x, 16, 1);
-    x = g_004FC470_43b;
-    bs.Write((char *)&x, 32, 1);
+    *(int *)&w = p->m_1.m_0;
+    bs.Write((char *)&w, 32, 1);
+    w = p->m_1.m_4;
+    bs.Write((char *)&w, 16, 1);
+    *(int *)&w = g_0051C18C_43b->V57(p->m_1);
+    bs.Write((char *)&w, 16, 1);
+    *(int *)&w = g_004FC470_43b;
+    bs.Write((char *)&w, 32, 1);
     g_0051C18C_43b->V9(&bs, 0, 8, 0, p->m_1, 0);
 }
 
@@ -1062,9 +1077,9 @@ void Func0048F9E0(char *data, int len, CId43b id)
     if (id.Equal(&g_004EA838_43b))
         return;
     char szVersion[256];
-    CBit43b bs(data, len, 0);
     unsigned char b1;
     unsigned char b2 = 0;
+    CBit43b bs(data, len, 0);
     CPlayer43b *player = g_0051C18C_43b->V36(id);
     if (!player)
         return;
@@ -1072,7 +1087,8 @@ void Func0048F9E0(char *data, int len, CId43b id)
     bs.ReadBits(&b1, 8, 1);
     bs.ReadBits(&b2, 8, 1);
     bs.Read(szVersion, b2);
-    if (memcmp(g_sz004BF21C_43b, szVersion, 4) == 0) {
+    int n = 4;
+    if (memcmp(g_sz004BF21C_43b, szVersion, n) == 0) {
         int iMax = g_004FC43C_43b->Method00490C80(g_sz004BF214_43b);
         CPool43b *pool = g_004FC438_43b->m_8;
         if (pool && pool->Method00465FE0() < iMax) {
@@ -1100,40 +1116,43 @@ void CUnk004905E0::Method004905E0()
 {
     char szVal[1024];
     CIter43b itor;
-    itor.m_0 = m_4->m_0;
     Helper00491FA0_43b(g_sz004BF40C_43b);
+    itor.m_0 = m_4->m_0;
     while (itor.m_0 != m_4) {
-        CConVar43b *ConVar = itor.m_0->m_28;
         szVal[0] = '\0';
-        switch (ConVar->m_0) {
+        switch (itor.m_0->m_28->m_0) {
         case 0:
             Helper0049F710_43b(szVal, g_sz004BF400_43b,
-                               *(float *)ConVar->m_8);
+                               *(float *)itor.m_0->m_28->m_8);
             break;
         case 1:
             Helper0049F710_43b(szVal, g_sz004BF3F4_43b,
-                               *(int *)ConVar->m_8);
+                               *(int *)itor.m_0->m_28->m_8);
             break;
         case 2:
             Helper0049F710_43b(szVal, g_sz004BF3E8_43b,
-                               *(unsigned char *)ConVar->m_8);
+                               *(unsigned char *)itor.m_0->m_28->m_8);
             break;
         case 3:
             Helper0049F710_43b(szVal, g_sz004BF3D8_43b,
-                               (char *)ConVar->m_8);
+                               (char *)itor.m_0->m_28->m_8);
             break;
         }
-        const char *szName = itor.m_0->m_c.c_str();
-        Helper00491FA0_43b(g_sz004BF39C_43b, szName,
-                           strlen(szName) < 6 ? g_sz004BF3B0_43b
-                                              : g_sz004B6404_43b,
+        Helper00491FA0_43b(g_sz004BF39C_43b,
+                           itor.m_0->m_c.c_str(),
+                           strlen(itor.m_0->m_c.c_str()) < 6
+                               ? g_sz004BF3B0_43b
+                               : g_sz004B6404_43b,
                            szVal,
-                           (ConVar->m_4 & 2) ? g_sz004BF3B4_43b
-                                             : g_sz004B6404_43b,
-                           (ConVar->m_4 & 1) ? g_sz004BF3C4_43b
-                                             : g_sz004B6404_43b,
-                           (ConVar->m_4 & 4) ? g_sz004BF3D0_43b
-                                             : g_sz004B6404_43b);
+                           (itor.m_0->m_28->m_4 & 2)
+                               ? g_sz004BF3B4_43b
+                               : g_sz004B6404_43b,
+                           (itor.m_0->m_28->m_4 & 1)
+                               ? g_sz004BF3C4_43b
+                               : g_sz004B6404_43b,
+                           (itor.m_0->m_28->m_4 & 4)
+                               ? g_sz004BF3D0_43b
+                               : g_sz004B6404_43b);
         itor.Method00490340();
     }
     Helper00491FA0_43b(g_sz004B6404_43b);
@@ -1166,30 +1185,29 @@ void CUnk00490770::Method00490770(int s, const char *data, void *to,
     pCur += 2;
     itor.m_0 = m_4->m_0;
     while (itor.m_0 != m_4) {
-        CNode43b *node = itor.m_0;
-        CConVar43b *ConVar = node->m_28;
-        if (ConVar->m_4 & 4) {
-            const char *szName = node->m_c.c_str();
-            switch (ConVar->m_0) {
+        if (itor.m_0->m_28->m_4 & 4) {
+            switch (itor.m_0->m_28->m_0) {
             case 0:
                 Helper0049F710_43b(szVal, g_sz004BF420_43b,
-                                   *(float *)ConVar->m_8);
+                                   *(float *)itor.m_0->m_28->m_8);
                 break;
             case 1:
                 Helper0049F710_43b(szVal, g_sz004B6DA4_43b,
-                                   *(int *)ConVar->m_8);
+                                   *(int *)itor.m_0->m_28->m_8);
                 break;
             case 2:
-                Helper0049F710_43b(szVal, g_sz004B6DA4_43b,
-                                   *(unsigned char *)ConVar->m_8);
+                Helper0049F710_43b(
+                    szVal, g_sz004B6DA4_43b,
+                    *(unsigned char *)itor.m_0->m_28->m_8);
                 break;
             case 3:
-                strcpy(szVal, (char *)ConVar->m_8);
+                strcpy(szVal, (char *)itor.m_0->m_28->m_8);
                 break;
             }
-            unsigned char bLen = (unsigned char)strlen(szName);
+            unsigned char bLen =
+                (unsigned char)strlen(itor.m_0->m_c.c_str());
             *pCur++ = (char)bLen;
-            memcpy(pCur, szName, bLen);
+            memcpy(pCur, itor.m_0->m_c.c_str(), bLen);
             pCur += bLen;
             bLen = (unsigned char)strlen(szVal);
             *pCur++ = (char)bLen;
@@ -1225,7 +1243,7 @@ void CUnk00490CE0::Method00490CE0(const char *pExecLine)
     char szExec[256];
     memset(szExec, 0, sizeof(szExec));
     Helper004A1970_43b(szExec, pExecLine, 255);
-    char *szCmd = Helper004A2246_43b(szExec, " ");
+    char *volatile szCmd = Helper004A2246_43b(szExec, " ");
     if (!szCmd)
         return;
     Helper004B0AFB_43b(szCmd);
@@ -1553,7 +1571,7 @@ CPairRet43b CUnk00491870::Method00491870(CPair43b *value)
 {
     CNode43b *x = m_4->m_4;
     CNode43b *y = m_4;
-    unsigned char addleft = 1;
+    bool addleft = 1;
     while (!x->m_2d) {
         y = x;
         addleft = value->m_0.Compare43b(x->m_c) < 0;
@@ -1771,6 +1789,7 @@ struct CObj2843c {
 struct CObj3843c {
     char _pad[0x320];
     CObj3843c();                                          // 0x00481380
+    ~CObj3843c();
 };
 struct CObj3C43c {
     char _pad[0x10];
@@ -1794,7 +1813,7 @@ struct CFile43c {
 };
 
 extern void Helper00491FA0(const char *fmt, ...);         // logprintf
-extern int Helper0049F4EE(const char *fmt, ...);          // printf
+extern int Helper0049F4EE(const char *fmt, ...) throw();  // printf
 extern int Helper0049F710(char *dst, const char *fmt, ...); // sprintf
 extern CFile43c *Helper0049FBE9(const char *name, const char *mode);
 extern char *Helper004A233A(char *buf, int size, CFile43c *file);
@@ -1918,13 +1937,13 @@ struct CUnk00492F60 {
 void CUnk00492F60::Wrap(unsigned short id)
 {
     if (id < 1000) {
+        m_361[id] = 1;
         CBit43c bs;
         struct {
             unsigned char m_0;
             char _pad[3];
         } b;
         int x;
-        m_361[id] = 1;
         b.m_0 = m_0;
         bs.Write((char *)&b, 8, 1);
         x = m_1351 == 2;
@@ -1954,10 +1973,11 @@ void CUnk00492F60::Wrap(unsigned short id)
         bs.Write((char *)&b, 8, 1);
         if (count > 0) {
             char *e = m_21[0].m_0;
-            for (unsigned int i = count; i != 0; i--) {
+            unsigned int i = count;
+            do {
                 bs.Write2(e, 0x20);
                 e += 0x40;
-            }
+            } while (--i);
         }
         if (m_1351 == 2) {
             bs.Write2(m_341, 0x20);
@@ -1966,10 +1986,11 @@ void CUnk00492F60::Wrap(unsigned short id)
             bs.Write((char *)&b, 8, 1);
             if (count > 0) {
                 char *e = m_21[0].m_20;
-                for (unsigned int i = count; i != 0; i--) {
+                unsigned int i = count;
+                do {
                     bs.Write2(e, 0x20);
                     e += 0x40;
-                }
+                } while (--i);
             }
         }
         g_004FC438_43c->Method00493C10(g_sz004BF9B8_43c, &bs, id, 2);
@@ -2067,7 +2088,8 @@ void CUnk004942B0::Wrap()
                 }
                 char c = buf[0];
                 if (c && c != '#') {
-                    m_40->V60(Helper004A2246(buf, " \t"), 0);
+                    char *tok = Helper004A2246(buf, " \t");
+                    m_40->V60(tok, 0);
                 }
             }
         }
@@ -2273,11 +2295,19 @@ NETGAME43C(CUnk00494AB0)
 void CUnk00494AB0::Wrap()
 {
     Helper00491FA0("--- Server Shutting Down.");
-    delete m_0, m_0 = 0, delete m_4, m_4 = 0, delete m_3c, m_3c = 0,
-        delete m_38, m_38 = 0, delete m_20, m_20 = 0, delete m_c,
-        m_c = 0, delete m_8, m_8 = 0, delete m_14, m_14 = 0,
-        delete m_10, m_10 = 0, delete m_18, m_18 = 0, delete m_1c,
-        m_1c = 0, delete m_24, m_24 = 0, delete m_28, m_28 = 0;
+    if (m_0) { delete m_0; m_0 = 0; }
+    if (m_4) { delete m_4; m_4 = 0; }
+    if (m_3c) { delete m_3c; m_3c = 0; }
+    if (m_38) { delete m_38; m_38 = 0; }
+    if (m_20) { delete m_20; m_20 = 0; }
+    if (m_c) { delete m_c; m_c = 0; }
+    if (m_8) { delete m_8; m_8 = 0; }
+    if (m_14) { delete m_14; m_14 = 0; }
+    if (m_10) { delete m_10; m_10 = 0; }
+    if (m_18) { delete m_18; m_18 = 0; }
+    if (m_1c) { delete m_1c; m_1c = 0; }
+    if (m_24) { delete m_24; m_24 = 0; }
+    if (m_28) { delete m_28; m_28 = 0; }
     m_40->V6(100, 0);
     Helper00497CC0(m_40);
     Helper0044FAA0(m_40);
@@ -2295,10 +2325,15 @@ void CUnk00494C30::Wrap()
     CBit43c bs;
     Method00493960(g_sz004BFF28_43c, &bs, 0xffff, 2);
     m_8->Method00465F60();
-    delete m_0, m_0 = 0, delete m_c, m_c = 0, delete m_10, m_10 = 0,
-        delete m_14, m_14 = 0, delete m_18, m_18 = 0, delete m_1c,
-        m_1c = 0, delete m_24, m_24 = 0, delete m_20, m_20 = 0,
-        delete m_28, m_28 = 0;
+    if (m_0) { delete m_0; m_0 = 0; }
+    if (m_c) { delete m_c; m_c = 0; }
+    if (m_10) { delete m_10; m_10 = 0; }
+    if (m_14) { delete m_14; m_14 = 0; }
+    if (m_18) { delete m_18; m_18 = 0; }
+    if (m_1c) { delete m_1c; m_1c = 0; }
+    if (m_24) { delete m_24; m_24 = 0; }
+    if (m_20) { delete m_20; m_20 = 0; }
+    if (m_28) { delete m_28; m_28 = 0; }
     g_0051C180_43c = 0;
     m_5a = 0;
     m_59 = 12;
@@ -2321,12 +2356,12 @@ void CUnk00494DC0::Wrap(CPacket43c *packet)
 {
     char buf[0x44];
     unsigned char a;
-    CPlayerPool43c *pool = m_8;
-    CPlayer43c *player = pool->Get(packet->m_0);
+    CPlayer43c *player = m_8->Get(packet->m_0);
     CBit43c bs(packet->m_10, packet->m_8, 0);
-    if (m_5e == 1) {
+    int state = m_5e;
+    if (state == 1) {
         a = 0;
-        bs.ReadBits((char *)&a, 8, m_5e);
+        bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x44);
         if (player && Helper0048EDC0(buf + 0x26) &&
             Helper0048ED50(buf + 6)) {
@@ -2336,7 +2371,7 @@ void CUnk00494DC0::Wrap(CPacket43c *packet)
             if (fs && gm) {
                 if (!fs->Method0046BF30(packet->m_0) ||
                     !gm->Method0046EB60(packet->m_0)) {
-                    if (pool->Method00463DA0(packet->m_0)) {
+                    if (m_8->Method00463DA0(packet->m_0)) {
                         player->m_2d55 = 0;
                     }
                 }
@@ -2354,14 +2389,14 @@ NETGAME43C(CUnk00494FD0)
 
 void CUnk00494FD0::Wrap(CPacket43c *packet)
 {
-    unsigned char a;
-    CPlayerPool43c *pool = m_8;
-    CPlayer43c *player = pool->Get(packet->m_0);
-    CBit43c bs(packet->m_10, packet->m_8, 0);
     char buf[0x40];
-    if (m_5e == 1) {
+    unsigned char a;
+    CPlayer43c *player = m_8->Get(packet->m_0);
+    CBit43c bs(packet->m_10, packet->m_8, 0);
+    int state = m_5e;
+    if (state == 1) {
         a = 0;
-        bs.ReadBits((char *)&a, 8, m_5e);
+        bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x3f);
         if (player) {
             unsigned short vehicle = *(unsigned short *)buf;
@@ -2374,7 +2409,7 @@ void CUnk00494FD0::Wrap(CPacket43c *packet)
                     if (fs && gm) {
                         if (!fs->Method0046BF30(packet->m_0) ||
                             !gm->Method0046EB60(packet->m_0)) {
-                            if (pool->Method00463DA0(packet->m_0)) {
+                            if (m_8->Method00463DA0(packet->m_0)) {
                                 player->m_2d55 = 0;
                             }
                         }
@@ -2630,9 +2665,9 @@ struct CZonePool43d {
         int m_86;                                                         \
         void Send00493C10(const char *rpc, CBit43d *bs, int id,           \
                           int type);                                      \
-        void Method00494040(unsigned char id);                            \
+        void Method00494040(int id);                                      \
         void Method00495DC0(int id);                                      \
-        void __cdecl Method00495AE0(int id, int v, const char *fmt, ...);
+        void Method00495AE0(int id, int v, const char *fmt, ...);
 
 #pragma pack(push, 1)
 NET43D(CNet43d)
@@ -2673,14 +2708,14 @@ NET43D(CUnk00495140)
 
 void CUnk00495140::Wrap(CPacket43d *packet)
 {
-    unsigned char a;
-    CPlayerPool43d *pool = m_8;
-    CPlayer43d *player = pool->Get(packet->m_0);
-    CBit43d bs(packet->m_10, packet->m_8, 0);
     char buf[24];
-    if (m_5e == 1) {
+    unsigned char a;
+    CPlayer43d *player = m_8->Get(packet->m_0);
+    CBit43d bs(packet->m_10, packet->m_8, 0);
+    int state = m_5e;
+    if (state == 1) {
         a = 0;
-        bs.ReadBits((char *)&a, 8, m_5e);
+        bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x18);
         if (player) {
             if (*(unsigned short *)buf != 0xffff &&
@@ -2691,14 +2726,13 @@ void CUnk00495140::Wrap(CPacket43d *packet)
                 if (fs && gm) {
                     if (!fs->Method0046BF30(packet->m_0) ||
                         !gm->Method0046EB60(packet->m_0)) {
-                        if (pool->Method00463DA0(packet->m_0)) {
+                        if (m_8->Method00463DA0(packet->m_0)) {
                             player->m_2d55 = 0;
                         }
                     }
                 }
             } else {
-                Method00494040(
-                    (unsigned short)(unsigned char)packet->m_0);
+                Method00494040(packet->m_0);
             }
         }
     }
@@ -2729,72 +2763,63 @@ NET43D(CUnk00495490)
 
 void CUnk00495490::Wrap(CPacket43d *packet)
 {
-    if (m_5e != 1) {
-        return;
-    }
-    unsigned char a;
-    int id = packet->m_0;
-    bool flag;
-    char buf[0x43];
-    CDest00495490 dest;
-    CPlayer43d *player =
-        (unsigned short)id < 1000 ? m_8->m_25d84[(unsigned short)id] : 0;
-    CBit43d bs(packet->m_10, packet->m_8, 0);
-    a = 0;
-    bs.ReadBits((char *)&a, 8, 1);
-    bs.Read(buf, 0x43);
-    if (!player) {
-        return;
-    }
-    if (*(unsigned short *)buf >= 2000) {
-        return;
-    }
-    if (!m_c->m_2014[*(unsigned short *)buf]) {
-        return;
-    }
-    if (!player->m_53d[*(unsigned short *)buf]) {
-        return;
-    }
-    CVehicle43d *vehicle = m_c->Method00467470(*(int *)buf);
-    dest.m_0 = *(int *)(buf + 3);
-    dest.m_4 = *(int *)(buf + 7);
-    dest.m_8 = *(int *)(buf + 0xb);
-    dest.m_10 = *(int *)(buf + 0xf);
-    dest.m_14 = *(int *)(buf + 0x13);
-    dest.m_18 = *(int *)(buf + 0x17);
-    dest.m_30 = *(int *)(buf + 0x1b);
-    dest.m_34 = *(int *)(buf + 0x1f);
-    dest.m_38 = *(int *)(buf + 0x23);
-    if (buf[2]) {
-        if (vehicle->Method004896D0()) {
-            return;
+    int state = m_5e;
+    if (state == 1) {
+        unsigned char a;
+        unsigned short w = packet->m_0;
+        int id = w;
+        bool flag;
+        char buf[0x43];
+        CDest00495490 dest;
+        CPlayer43d *player = m_8->Get(w);
+        CBit43d bs(packet->m_10, packet->m_8, 0);
+        a = 0;
+        bs.ReadBits((char *)&a, 8, 1);
+        bs.Read(buf, 0x43);
+        if (player && *(unsigned short *)buf < 2000 &&
+            m_c->m_2014[*(unsigned short *)buf] &&
+            player->m_53d[*(unsigned short *)buf]) {
+            CVehicle43d *vehicle =
+                m_c->Method00467470(*(int *)buf);
+            dest.m_0 = *(int *)(buf + 3);
+            dest.m_4 = *(int *)(buf + 7);
+            dest.m_8 = *(int *)(buf + 0xb);
+            dest.m_10 = *(int *)(buf + 0xf);
+            dest.m_14 = *(int *)(buf + 0x13);
+            dest.m_18 = *(int *)(buf + 0x17);
+            dest.m_30 = *(int *)(buf + 0x1b);
+            dest.m_34 = *(int *)(buf + 0x1f);
+            dest.m_38 = *(int *)(buf + 0x23);
+            if (buf[2] == 0) {
+                if (vehicle->Method00489660()) {
+                    return;
+                }
+                if (m_c->Method004676E0(*(int *)buf) != id) {
+                    return;
+                }
+                flag = 0;
+            } else {
+                if (vehicle->Method004896D0()) {
+                    return;
+                }
+                flag = 1;
+            }
+            CScript43d *fs = m_4;
+            CScript43d *gm = m_0;
+            if (fs && gm &&
+                fs->Method0046C6D0(*(unsigned short *)buf,
+                                   packet->m_0, buf[6], vehicle,
+                                   buf + 0x1b, buf + 0x27) &&
+                gm->Method0046F1C0(*(unsigned short *)buf,
+                                   packet->m_0, buf[6], vehicle,
+                                   buf + 0x1b, buf + 0x27)) {
+                vehicle->Method00489560(flag, &dest,
+                                        *(int *)(buf + 0x3f),
+                                        0xffff, flag);
+                player->Method00483690(buf);
+            }
         }
-        flag = 1;
-    } else {
-        if (vehicle->Method00489660()) {
-            return;
-        }
-        if (m_c->Method004676E0(*(int *)buf) != id) {
-            return;
-        }
-        flag = 0;
     }
-    CScript43d *fs = m_4;
-    CScript43d *gm = m_0;
-    if (!fs || !gm) {
-        return;
-    }
-    if (!fs->Method0046C6D0(*(unsigned short *)buf, packet->m_0,
-                            buf[6], vehicle, buf + 0x1b, buf + 0x27)) {
-        return;
-    }
-    if (!gm->Method0046F1C0(*(unsigned short *)buf, packet->m_0,
-                            buf[6], vehicle, buf + 0x1b, buf + 0x27)) {
-        return;
-    }
-    vehicle->Method00489560(flag, &dest, *(int *)(buf + 0x3f),
-                            0xffff, flag);
-    player->Method00483690(buf);
 }
 
 // ---- 0x004956d0 (packet handler: byte + 40-byte block into
@@ -2807,41 +2832,40 @@ NET43D(CUnk004956D0)
 
 void CUnk004956D0::Wrap(CPacket43d *packet)
 {
-    if (m_5e != 1) {
-        return;
-    }
-    unsigned char a;
-    struct {
-        CPlayer43d *m_0;
-    } ploc;
-    ploc.m_0 = m_8->Get(packet->m_0);
-    char buf[0x28];
-    CBit43d bs(packet->m_10, packet->m_8, 0);
-    if (ploc.m_0) {
-        a = 0;
-        bs.ReadBits((char *)&a, 8, 1);
-        bs.Read(buf, 0x28);
-        if (buf[0] == 3) {
-            unsigned short oid = *(unsigned short *)(buf + 1);
-            if (oid < 2000 && g_004FC438->m_14->m_f46280[oid]) {
-                buf[0] = 3;
-            } else if (g_004FC438->m_14->Method0046FE30(
-                           packet->m_0, *(int *)(buf + 1))) {
-                buf[0] = 4;
+    int state = m_5e;
+    if (state == 1) {
+        char buf[0x28];
+        unsigned char a;
+        CPlayer43d *player = m_8->Get(packet->m_0);
+        CBit43d bs(packet->m_10, packet->m_8, 0);
+        if (player) {
+            a = 0;
+            bs.ReadBits((char *)&a, 8, 1);
+            bs.Read(buf, 0x28);
+            if (buf[0] == 3) {
+                unsigned short oid =
+                    *(unsigned short *)(buf + 1);
+                if (oid < 2000 &&
+                    g_004FC438->m_14->m_f46280[oid]) {
+                    buf[0] = 3;
+                } else if (g_004FC438->m_14->Method0046FE30(
+                               packet->m_0,
+                               *(int *)(buf + 1))) {
+                    buf[0] = 4;
+                }
+            }
+            memcpy(player->m_307f, buf, 0x28);
+            if (m_4->Method0046CDD0(packet->m_0, buf[0x27],
+                                    buf[0],
+                                    *(unsigned short *)(buf + 1),
+                                    buf + 0x1b) &&
+                m_0->Method0046F640(packet->m_0, buf[0x27],
+                                    buf[0],
+                                    *(unsigned short *)(buf + 1),
+                                    buf + 0x1b)) {
+                player->Method00485DB0(buf);
             }
         }
-        memcpy(ploc.m_0->m_307f, buf, 0x28);
-        if (!m_4->Method0046CDD0(packet->m_0, buf[0x27], buf[0],
-                                 *(unsigned short *)(buf + 1),
-                                 buf + 0x1b)) {
-            return;
-        }
-        if (!m_0->Method0046F640(packet->m_0, buf[0x27], buf[0],
-                                 *(unsigned short *)(buf + 1),
-                                 buf + 0x1b)) {
-            return;
-        }
-        ploc.m_0->Method00485DB0(buf);
     }
 }
 
@@ -2869,21 +2893,24 @@ void CUnk00495940::Wrap(CPacket43d *packet)
             count = (unsigned char)((packet->m_8 - 3) >> 2);
         }
         bs.ReadBits((char *)&a, 8, 1);
-        if (m_8 && id < 1000 && m_8->m_24de4[id] &&
+        if (id < 1000 && m_8->m_24de4[id] &&
             m_8->m_25d84[id]) {
             CPlayer43d *player = m_8->m_25d84[id];
             bs.ReadBits((char *)&x, 16, 1);
             bs.ReadBits((char *)&y, 16, 1);
             player->m_3076 = x;
             player->m_3078 = y;
-            for (int i = count; i > 0; i--) {
-                bs.ReadBits((char *)&idx, 8, 1);
-                bs.ReadBits((char *)&val, 8, 1);
-                bs.ReadBits((char *)&v, 16, 1);
-                if (idx < 13) {
-                    player->m_3034[idx] = v;
-                    player->m_3068[idx] = val;
-                }
+            if (count) {
+                int i = count;
+                do {
+                    bs.ReadBits((char *)&idx, 8, 1);
+                    bs.ReadBits((char *)&val, 8, 1);
+                    bs.ReadBits((char *)&v, 16, 1);
+                    if (idx < 13) {
+                        player->m_3034[idx] = v;
+                        player->m_3068[idx] = val;
+                    }
+                } while (--i);
             }
         }
     }
@@ -2988,6 +3015,10 @@ void CUnk00495DC0::Wrap(int id)
     Send00493C10(g_sz004BFF30, &bs, pid, 2);
 }
 
+extern int Helper004A12FF(const char *a, const char *b); // strcmp (call)
+extern void Helper00495AE0(void *net, int id, int v,
+                           const char *fmt, ...);
+
 // ---- 0x00496450 (packet handler: RCON login / console command) ----
 struct CBuf00496450 {
     double m_0;
@@ -3002,13 +3033,13 @@ NET43D(CUnk00496450)
 
 void CUnk00496450::Wrap(CPacket43d *packet)
 {
-    unsigned char a;
-    char *ip;
-    int tmp;
-    int id;
-    int len;
-    CBit43d bs(packet->m_10, packet->m_8, 0);
     CBuf00496450 bufobj;
+    CBit43d bs(packet->m_10, packet->m_8, 0);
+    int len;
+    int id;
+    int tmp;
+    char *ip;
+    unsigned char a;
     if (!m_8) {
         return;
     }
@@ -3031,7 +3062,7 @@ void CUnk00496450::Wrap(CPacket43d *packet)
     if (m_8->m_2cecc[id]) {
         tmp = strlen(((char *)&bufobj));
         if (tmp == 0) {
-            Method00495AE0(id, -1, g_sz004C0040);
+            Helper00495AE0(this, id, -1, g_sz004C0040);
             return;
         }
         Helper00491FA0(g_sz004C0010, m_8->Method00465C30(id), ((char *)&bufobj));
@@ -3044,7 +3075,7 @@ void CUnk00496450::Wrap(CPacket43d *packet)
     if (!tok) {
         return;
     }
-    if (strcmp(tok, g_sz004C0008) != 0) {
+    if (Helper004A12FF(tok, g_sz004C0008) != 0) {
         return;
     }
     tok = Helper004A2246(0, g_sz004B6340);
@@ -3062,7 +3093,7 @@ void CUnk00496450::Wrap(CPacket43d *packet)
         }
         m_8->m_2cecc[tmp] = 1;
         Helper00491FA0(g_sz004BFFD8, tmp, m_8->Method00465C30(id));
-        Method00495AE0(id, -1, g_sz004BFFB4);
+        Helper00495AE0(this, id, -1, g_sz004BFFB4);
     } else {
         if (m_4) {
             m_4->Method0046BE60(ip, tok, 0);
@@ -3071,7 +3102,7 @@ void CUnk00496450::Wrap(CPacket43d *packet)
             m_0->Method0046EAB0(ip, tok, 0);
         }
         Helper00491FA0(g_sz004BFF84, tmp, m_8->Method00465C30(id));
-        Method00495AE0(id, -1, g_sz004BFF40);
+        Helper00495AE0(this, id, -1, g_sz004BFF40);
     }
 }
 
@@ -3128,42 +3159,38 @@ struct CUnk00496CE0 {
 void CUnk00496CE0::Wrap(int id)
 {
     CBit43d bs;
-    struct {
-        unsigned char b;
-        char _pad[3];
-        int x;
-    } loc;
+    int x;
+    unsigned char b;
     if (m_109) {
-        int pid = id;
         int i = 0;
         do {
             CElem43d *elem = Get((unsigned int)i);
-            loc.x = i;
-            bs.Write((char *)&loc.x, 32, 1);
-            loc.x = m_109;
-            bs.Write((char *)&loc.x, 32, 1);
-            loc.b = elem->m_0;
-            bs.Write((char *)&loc.b, 8, 1);
-            loc.x = elem->m_1;
-            bs.Write((char *)&loc.x, 32, 1);
-            loc.x = elem->m_5;
-            bs.Write((char *)&loc.x, 32, 1);
-            loc.x = elem->m_9;
-            bs.Write((char *)&loc.x, 32, 1);
-            loc.x = elem->m_217;
-            bs.Write((char *)&loc.x, 32, 1);
-            loc.x = elem->m_21b;
-            bs.Write((char *)&loc.x, 32, 1);
-            loc.x = elem->m_21f;
-            bs.Write((char *)&loc.x, 32, 1);
-            loc.x = elem->m_223;
-            bs.Write((char *)&loc.x, 32, 1);
-            loc.b = elem->m_227;
-            bs.Write((char *)&loc.b, 8, 1);
-            loc.b = elem->m_228;
-            bs.Write((char *)&loc.b, 8, 1);
+            x = i;
+            bs.Write((char *)&x, 32, 1);
+            x = m_109;
+            bs.Write((char *)&x, 32, 1);
+            b = elem->m_0;
+            bs.Write((char *)&b, 8, 1);
+            x = elem->m_1;
+            bs.Write((char *)&x, 32, 1);
+            x = elem->m_5;
+            bs.Write((char *)&x, 32, 1);
+            x = elem->m_9;
+            bs.Write((char *)&x, 32, 1);
+            x = elem->m_217;
+            bs.Write((char *)&x, 32, 1);
+            x = elem->m_21b;
+            bs.Write((char *)&x, 32, 1);
+            x = elem->m_21f;
+            bs.Write((char *)&x, 32, 1);
+            x = elem->m_223;
+            bs.Write((char *)&x, 32, 1);
+            b = elem->m_227;
+            bs.Write((char *)&b, 8, 1);
+            b = elem->m_228;
+            bs.Write((char *)&b, 8, 1);
             if (g_004FC438) {
-                g_004FC438->Send00493C10(g_sz004C006C, &bs, pid, 2);
+                g_004FC438->Send00493C10(g_sz004C006C, &bs, id, 2);
             }
             bs.Reset();
         } while (++i != m_109);
@@ -3185,7 +3212,7 @@ struct CUnk00496F60 {
 
 void CUnk00496F60::Wrap(int id, unsigned char type, int value)
 {
-    int flag;
+    int gmret;
     int result;
     CScript43d *gm;
     char buf[256];
@@ -3197,15 +3224,15 @@ void CUnk00496F60::Wrap(int id, unsigned char type, int value)
     if (!player) {
         return;
     }
-    CSub43d *sub = player->m_30cf;
-    sub->m_1028 = 0;
-    sub->m_1029 = value;
-    sub->m_102d = type;
-    flag = 1;
+    player->m_30cf->m_1028 = 0;
+    player->m_30cf->m_1029 = value;
+    player->m_30cf->m_102d = type;
     gm = g_004FC438->m_0;
+    gmret = 1;
     result = g_004FC438->m_4->Method0046D0F0(id, type, value);
-    int gmret = result ? gm->Method0046F890(id, type, value) : flag;
-    sub = player->m_30cf;
+    if (result)
+        gmret = gm->Method0046F890(id, type, value);
+    CSub43d *sub = player->m_30cf;
     if (sub->m_1028) {
         return;
     }
@@ -3240,3 +3267,47 @@ void CUnk00496F60::Wrap(int id, unsigned char type, int value)
 // noinline dummy bodies are not units and never inlined into callers.
 static __declspec(noinline) unsigned int Helper43a0048BDA0(void *rc) { return 0; }
 static __declspec(noinline) void Helper43a0048C4D0(CEnc43a *enc, unsigned int len) {}
+static __declspec(noinline) void Helper43a0048C230(void *lenEnc)
+{
+    unsigned short *p = (unsigned short *)lenEnc;
+    unsigned int i;
+    p[0] = 0x400;
+    p[1] = 0x400;
+    for (i = 0; i < 0x80; i++)
+        p[2 + i] = 0x400;
+    for (i = 0; i < 0x80; i++)
+        p[0x82 + i] = 0x400;
+    for (i = 0; i < 0x100; i++)
+        p[0x102 + i] = 0x400;
+}
+static __declspec(noinline) unsigned int Helper43a0048C1A0(
+    unsigned int bits, unsigned int sym, void *probs,
+    void *prices)
+{
+    unsigned int price = 0;
+    sym |= 1 << bits;
+    while (sym != 1) {
+        unsigned int prob =
+            ((unsigned short *)probs)[sym >> 1];
+        price += ((unsigned int *)prices)
+            [(prob >> 4) ^ ((sym & 1) ? 0x7f : 0)];
+        sym >>= 1;
+    }
+    return price;
+}
+static __declspec(noinline) unsigned int Helper43a0048C1E0(
+    unsigned int value, unsigned int bits, void *probs,
+    void *prices)
+{
+    unsigned int price = 0;
+    unsigned int m = 1;
+    while (bits != 0) {
+        unsigned int prob = ((unsigned short *)probs)[m];
+        price += ((unsigned int *)prices)
+            [(prob >> 4) ^ ((value & 1) ? 0x7f : 0)];
+        m = (m << 1) | (value & 1);
+        value >>= 1;
+        bits--;
+    }
+    return price;
+}

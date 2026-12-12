@@ -1,0 +1,542 @@
+// Decompiled function from samp-server.exe (SA-MP 0.3.DL-R1),
+// MEGA batch 16 worker b6 (big function).
+//
+// 0x0045f7f0 (2613 bytes): RakNet
+// ReliabilityLayer::HandleSocketReceiveFromConnectedPlayer
+// (thiscall, RET 0x1c, bool return in AL).
+// Signature from the asm: (const char *data, int length,
+// SystemAddress systemAddress (6-byte pack(1), 8 stack bytes),
+// DataStructures::List<PluginInterface*> &messageHandlerList,
+// int MTUSize (never referenced in the body), bool *isOfflineMessage).
+// *isOfflineMessage is cleared on entry and set to 1 by the SA-MP
+// anti-flood paths (messageholelimit / ackslimit / messageslimit /
+// too many out-of-order), which log and return true.
+//
+// Flow: optional decrypt of the datagram in place (object at
+// this+0x484, 0x463810/0x463c60), received packet/bit stats
+// (this+0x3c0/+0x3c8, rejected +0x3c4/+0x3d0), BitStream over the
+// datagram, first bit = hasAcks; ack RangeList deserialize
+// (0x45e2e0) and per-sequence RemoveFromResendList (0x45ec50)
+// with ack-window counters (this+0x410/+0x414/+0x418 vs the
+// 'ackslimit' console value from 0x491e00). Then a loop of
+// DeserializePacket (0x45bfb0): plugin notification (vtable
+// +0x24), ack-receipt note for reliability 8/9/10 (0x45eca0),
+// SA-MP message-number hole tracking (queue of hole expiry times
+// at this+0x424, expected number this+0x434, 'messageholelimit'
+// from 0x491de0), messages-per-second stats (this+0x404..0x40c
+// vs 'messageslimit' from 0x491df0), split-packet expiry /
+// insert / reassembly (0x45f190/0x45ecc0/0x45eee0), and dispatch
+// by reliability: 7/10 sequenced (expected index array
+// this+0x294), 9 ordered (expected array this+0x254 plus the
+// per-channel ordering heap from 0x45c470, insert 0x45def0),
+// anything else straight to the output queue at this+0xc
+// (push 0x44e2a0). Dropped packets are freed and recycled into
+// the packet pool at this+0x728 (0x44eb60). this+0x6fc counts
+// handled datagrams and is passed to the plugin notification.
+//
+// Candidate only: byte identity is for CI to judge. Known
+// approximations are listed in the worker report (plugin
+// virtual signature, local slot assignment, shared cleanup
+// blocks, ack inner-loop shape).
+#include <string.h>
+#pragma intrinsic(memcpy)
+#pragma intrinsic(memset)
+
+extern int Func00491DE0();   // 0x00491de0 'messageholelimit' value
+extern int Func00491DF0();   // 0x00491df0 'messageslimit' value
+extern int Func00491E00();   // 0x00491e00 'ackslimit' value
+extern int Func0044E910();   // 0x0044e910 GetTimeMS
+extern __int64 Func0044E970(); // 0x0044e970 GetTimeUS
+extern void Func00491FA0(const char *fmt, ...); // 0x00491fa0 logprintf
+extern void Func004A1368(void *p);              // 0x004a1368 free
+extern unsigned char Func0045B230(unsigned short a,
+                                  unsigned short b); // 0x0045b230
+                                       // IsGreaterThan (stdcall)
+
+#pragma pack(push, 1)
+struct CAddr0045F7F0 {       // SystemAddress
+    unsigned int m_0;        // binaryAddress
+    unsigned short m_4;      // port
+    char *ToString(unsigned char flag); // 0x0044ef80
+};
+#pragma pack(pop)
+
+struct CPacket0045F7F0 {     // InternalPacket
+    unsigned short m_0;      // messageNumber
+    char _pad[6];
+    int m_8;
+    int m_c;                 // reliability
+    unsigned char m_10;      // orderingChannel
+    char _pad2[1];
+    unsigned short m_12;     // orderingIndex
+    unsigned short m_14;     // splitPacketId
+    char _pad3[2];
+    int m_18;                // splitPacketIndex
+    int m_1c;                // splitPacketCount
+    int m_20;
+    int m_24;
+    char _pad4[0x30 - 0x28];
+    int m_30;                // dataBitLength
+    char *m_34;              // data
+    char _pad5[0x40 - 0x38];
+};
+
+struct CBit0045F7F0 {        // BitStream (0x114 bytes)
+    char _pad[0x114];
+    CBit0045F7F0(char *data, unsigned int bytes,
+                 unsigned char copy);        // 0x0044d930
+    ~CBit0045F7F0();                         // 0x0044d9b0
+    unsigned char ReadBit(unsigned char *out); // 0x0044d840
+};
+
+struct CRange0045F7F0 {
+    unsigned short m_0;      // min
+    unsigned short m_2;      // max
+};
+
+struct CRangeList0045F7F0 {  // RangeList (list at +0)
+    CRange0045F7F0 *m_0;
+    unsigned int m_4;
+    unsigned int m_8;
+    CRangeList0045F7F0();                    // 0x0045f2e0
+    ~CRangeList0045F7F0();                   // 0x0045f310
+    unsigned char Deserialize(CBit0045F7F0 *bs); // 0x0045e2e0
+    int Size();                              // 0x0045b300
+    CRange0045F7F0 *At(int i);               // 0x0045b2f0
+};
+
+struct CQueue0045F7F0 {      // DataStructures::Queue<__int64>
+    __int64 *m_0;            // array
+    unsigned int m_4;        // head
+    unsigned int m_8;        // tail
+    unsigned int m_c;        // allocated
+    unsigned int Size()
+    {
+        return m_4 <= m_8 ? m_8 - m_4 : m_c - m_4 + m_8;
+    }
+    void Pop()
+    {
+        m_4++;
+        if (m_4 == m_c)
+            m_4 = 0;
+    }
+    void Reserve(int n);                     // 0x0045b5b0
+    __int64 *GetCircular(unsigned int i);    // 0x0045b4d0
+    void Push(__int64 *v);                   // 0x0045b3f0
+    void Compact();                          // 0x0045b500
+};
+
+struct COutQueue0045F7F0 {   // output packet queue at this+0xc
+    char _pad[0x10];
+    void Push(CPacket0045F7F0 **p);          // 0x0044e2a0
+};
+
+struct CPool0045F7F0 {       // packet pool at this+0x728
+    char _pad[0x10];
+    void PushPacket(CPacket0045F7F0 *p);     // 0x0044eb60
+};
+
+struct CResend0045F7F0 {     // resend tree at this+0x40
+    char _pad[0x78];
+    bool IsEmpty();                          // 0x0045b3b0
+};
+
+struct CCrypt0045F7F0 {      // decrypt object at this+0x484
+    char _pad[0x274];
+    unsigned char Enabled();                 // 0x463810
+    unsigned char Decrypt(unsigned char *src, int len,
+                          unsigned char *dst,
+                          int *outLen);      // 0x463c60
+};
+
+struct CHeapNode0045F7F0 {
+    CPacket0045F7F0 *m_0;
+};
+
+struct CHeap0045F7F0 {       // per-channel ordering heap
+    int m_0;                 // size
+    CHeapNode0045F7F0 *m_4;  // first node
+    CHeapNode0045F7F0 *m_8;  // current node
+    void *Extract();                         // 0x0045c720
+    void Advance(int unused);                // 0x0045c780
+};
+
+struct CPlugin0045F7F0 {     // PluginInterface (vtable +0x24 used)
+    virtual void V0();
+    virtual void V1();
+    virtual void V2();
+    virtual void V3();
+    virtual void V4();
+    virtual void V5();
+    virtual void V6();
+    virtual void V7();
+    virtual void V8();
+    virtual void OnReceive(CPacket0045F7F0 *packet, int count,
+                           CAddr0045F7F0 addr, int timeMs,
+                           int unused);
+};
+
+struct CList0045F7F0 {       // DataStructures::List<PluginInterface*>
+    CPlugin0045F7F0 **m_0;
+    unsigned int m_4;
+    unsigned int m_8;
+};
+
+struct CUnk0045F7F0 {        // ReliabilityLayer
+    char _pad[0xc];
+    COutQueue0045F7F0 m_c;   // output queue
+    char _pad2[0x40 - 0x1c];
+    CResend0045F7F0 m_40;    // resend list tree
+    __int64 m_b8;            // last ack time
+    char _pad3[0x254 - 0xc0];
+    unsigned short m_254[32]; // expected ordering index
+    unsigned short m_294[32]; // expected sequenced index
+    char _pad4[0x2e0 - 0x2d4];
+    unsigned int m_2e0;      // timeout (ms)
+    char _pad5[0x3b0 - 0x2e4];
+    int m_3b0;               // sequenced dropped (old)
+    int m_3b4;               // sequenced received
+    int m_3b8;               // ordered out-of-order
+    int m_3bc;               // ordered received in order
+    int m_3c0;               // packets received
+    int m_3c4;               // packets rejected (decrypt)
+    __int64 m_3c8;           // bits received
+    __int64 m_3d0;           // bits rejected
+    int m_3d8;               // acked message count
+    char _pad6[0x3e0 - 0x3dc];
+    int m_3e0;               // messages received
+    char _pad7[0x3e8 - 0x3e4];
+    int m_3e8;               // duplicate / old messages
+    char _pad8[0x404 - 0x3ec];
+    int m_404;               // messages window start (ms)
+    int m_408;               // messages this window
+    int m_40c;               // messages last window
+    int m_410;               // acks window start (ms)
+    int m_414;               // acks this window
+    int m_418;               // acks last window
+    char _pad9[0x424 - 0x41c];
+    CQueue0045F7F0 m_424;    // message hole expiry queue
+    unsigned short m_434;    // expected message number
+    unsigned char m_436;     // first packet flag
+    char _pad10[0x448 - 0x437];
+    __int64 m_448;           // ack ratio window start
+    int m_450;               // last ping sample
+    char _pad11[0x458 - 0x454];
+    int m_458;
+    int m_45c;               // acks in window (ratio)
+    char _pad12[0x484 - 0x460];
+    CCrypt0045F7F0 m_484;
+    int m_6f8;
+    int m_6fc;               // handled datagram count
+    char _pad13[0x728 - 0x700];
+    CPool0045F7F0 m_728;
+
+    void Method0045B2D0();                   // 0x0045b2d0
+    int RemoveFromResendList(int seq,
+                             __int64 time);  // 0x0045ec50
+    void Method0045ECA0(int seq,
+                        __int64 time);       // 0x0045eca0
+    CPacket0045F7F0 *DeserializePacket(
+        CBit0045F7F0 *bs, __int64 time);     // 0x0045bfb0
+    void ExpireSplitPackets(__int64 time);   // 0x0045f190
+    void InsertSplitPacket(CPacket0045F7F0 *packet,
+                           __int64 time);    // 0x0045ecc0
+    CPacket0045F7F0 *BuildSplitPacket(
+        int splitId, __int64 time);          // 0x0045eee0
+    CHeap0045F7F0 *GetOrderingHeap(
+        unsigned char channel);              // 0x0045c470
+    void InsertOrderedPacket(
+        CPacket0045F7F0 *packet);            // 0x0045def0
+
+    bool Wrap(const char *data, int length,
+              CAddr0045F7F0 systemAddress,
+              CList0045F7F0 &messageHandlerList,
+              int MTUSize, bool *isOfflineMessage);
+};
+
+bool CUnk0045F7F0::Wrap(const char *data, int length,
+                        CAddr0045F7F0 systemAddress,
+                        CList0045F7F0 &messageHandlerList,
+                        int MTUSize, bool *isOfflineMessage)
+{
+    (void)MTUSize;
+    *isOfflineMessage = false;
+    if (length <= 1)
+        return true;
+    if (!data)
+        return true;
+
+    bool hasAcks = false;
+    int messageHoleLimit = Func00491DE0();
+    int messagesLimit = Func00491DF0();
+    int acksLimit = Func00491E00();
+    int timeMs = Func0044E910();
+
+    Method0045B2D0();
+
+    if (m_484.Enabled()) {
+        if (!m_484.Decrypt((unsigned char *)data, length,
+                           (unsigned char *)data, &length)) {
+            m_3c4++;
+            m_3d0 += (__int64)(length << 3);
+            return false;
+        }
+    }
+    m_3c0++;
+    m_3c8 += (__int64)(length << 3);
+
+    CBit0045F7F0 bs((char *)data, (unsigned int)length, 0);
+    __int64 time = Func0044E970();
+    CRangeList0045F7F0 ackRanges;
+
+    bs.ReadBit((unsigned char *)&hasAcks);
+    if (hasAcks) {
+        if (!ackRanges.Deserialize(&bs))
+            return false;
+        if (ackRanges.Size() > 0) {
+            unsigned int i = 0;
+            for (;;) {
+                CRange0045F7F0 *range = ackRanges.At(i);
+                if (range->m_0 > range->m_2)
+                    return false;
+                m_3d8 += range->m_2 - range->m_0;
+                if (range->m_2 - range->m_0 > messageHoleLimit) {
+                    Func00491FA0(
+                        "[warning] client exceeded "
+                        "'messageholelimit' (1) %s (%d) Limit: %d",
+                        systemAddress.ToString(1),
+                        range->m_2 - range->m_0,
+                        messageHoleLimit);
+                    *isOfflineMessage = true;
+                    return true;
+                }
+                unsigned short seq = ackRanges.At(i)->m_0;
+                for (;;) {
+                    m_414++;
+                    int ping = RemoveFromResendList(seq, time);
+                    if (time >= m_448 && ping != -1 &&
+                        ping == m_450)
+                        m_45c++;
+                    if (m_40.IsEmpty())
+                        m_b8 = 0;
+                    else
+                        m_b8 = time;
+                    seq++;
+                    if (seq > ackRanges.At(i)->m_2)
+                        break;
+                }
+                if ((unsigned int)(timeMs - m_410) > 1000) {
+                    m_410 = timeMs;
+                    m_418 = m_414;
+                    m_414 = 0;
+                }
+                if ((unsigned int)m_418 >
+                    (unsigned int)acksLimit) {
+                    Func00491FA0(
+                        "[warning] client exceeded "
+                        "'ackslimit' %s (%d) Limit: %d/sec",
+                        systemAddress.ToString(1), m_418,
+                        acksLimit);
+                    *isOfflineMessage = true;
+                    return true;
+                }
+                i++;
+                if (i >= (unsigned int)ackRanges.Size())
+                    break;
+            }
+        }
+    }
+
+    CPacket0045F7F0 *packet = DeserializePacket(&bs, time);
+    if (!packet)
+        return hasAcks;
+
+    for (;;) {
+        unsigned int i;
+        for (i = 0; i < messageHandlerList.m_4; i++) {
+            messageHandlerList.m_0[i]->OnReceive(
+                packet, m_6fc, systemAddress,
+                (int)(time / 1000), 0);
+        }
+
+        if (packet->m_c == 8 || packet->m_c == 9 ||
+            packet->m_c == 10)
+            Method0045ECA0(packet->m_0, time);
+
+        if (m_436) {
+            m_424.Reserve(0x200);
+            m_434 = 0;
+            m_436 = 0;
+        }
+        short diff = (short)(packet->m_0 - m_434);
+        if (diff > messageHoleLimit ||
+            diff < -messageHoleLimit) {
+            Func00491FA0(
+                "[warning] client exceeded "
+                "'messageholelimit' (2) %s (%d) Limit: %d",
+                systemAddress.ToString(1), (int)diff,
+                messageHoleLimit);
+            *isOfflineMessage = true;
+            return true;
+        }
+        if (diff == 0) {
+            if (m_424.Size() != 0)
+                m_424.Pop();
+            m_434++;
+        } else if ((unsigned short)diff > 0x8000) {
+            m_3e8++;
+            goto freePacket;
+        } else if ((unsigned int)(unsigned short)diff <
+                   m_424.Size()) {
+            __int64 *slot =
+                m_424.GetCircular((unsigned short)diff);
+            if (*slot == 0) {
+                m_3e8++;
+                goto freePacket;
+            }
+            *slot = 0;
+        } else {
+            while ((unsigned int)(unsigned short)diff >
+                   m_424.Size()) {
+                __int64 expiry =
+                    time + (__int64)m_2e0 * 1000;
+                m_424.Push(&expiry);
+            }
+            {
+                __int64 zero = 0;
+                m_424.Push(&zero);
+            }
+        }
+        while (m_424.Size() > 0 && m_424.m_0[m_424.m_4] <= time) {
+            m_424.Pop();
+            m_434++;
+        }
+
+        m_3e0++;
+        m_408++;
+        if ((unsigned int)(timeMs - m_404) > 1000) {
+            m_404 = timeMs;
+            m_40c = m_408;
+            m_408 = 0;
+        }
+        if ((unsigned int)m_40c > (unsigned int)messagesLimit) {
+            Func00491FA0(
+                "[warning] client exceeded "
+                "'messageslimit' %s (%d) Limit: %d/sec",
+                systemAddress.ToString(1), m_40c,
+                messagesLimit);
+            *isOfflineMessage = true;
+            return true;
+        }
+        if (m_424.m_c > 0x200 &&
+            m_424.m_c > m_424.Size() * 3)
+            m_424.Compact();
+
+        if (packet->m_1c > 0)
+            ExpireSplitPackets(time);
+
+        if (packet->m_c == 10 || packet->m_c == 7) {
+            // Sequenced.
+            unsigned char channel = packet->m_10;
+            if (channel >= 0x20)
+                goto freePacket;
+            if (!Func0045B230(packet->m_12, m_294[channel])) {
+                m_3b0++;
+                goto freePacket;
+            }
+            m_3b4++;
+            if (packet->m_1c > 0) {
+                InsertSplitPacket(packet, time);
+                packet = BuildSplitPacket(packet->m_14, time);
+                if (!packet)
+                    goto nextPacket;
+                m_294[packet->m_10] = packet->m_12 + 1;
+            } else {
+                m_294[channel] = packet->m_12 + 1;
+            }
+            m_c.Push(&packet);
+            goto nextPacket;
+        }
+
+        if (packet->m_1c > 0) {
+            if (packet->m_c != 9)
+                packet->m_10 = 0xff;
+            InsertSplitPacket(packet, time);
+            packet = BuildSplitPacket(packet->m_14, time);
+            if (!packet)
+                goto nextPacket;
+        }
+
+        if (packet->m_c == 9) {
+            // Ordered.
+            unsigned char channel = packet->m_10;
+            if (channel >= 0x20)
+                goto freePacket;
+            if (packet->m_12 != m_254[channel]) {
+                m_3b8++;
+                CHeap0045F7F0 *heap = GetOrderingHeap(channel);
+                if (heap && heap->m_0 > messageHoleLimit) {
+                    Func00491FA0(
+                        "[warning] Too many out-of-order "
+                        "messages from player %s (%d) "
+                        "Limit: %u (messageholelimit)",
+                        systemAddress.ToString(1), heap->m_0,
+                        (unsigned int)messageHoleLimit);
+                    *isOfflineMessage = true;
+                    return true;
+                }
+                InsertOrderedPacket(packet);
+                goto nextPacket;
+            }
+            m_3bc++;
+            m_c.Push(&packet);
+            m_254[channel]++;
+            {
+                CHeap0045F7F0 *heap = GetOrderingHeap(channel);
+                if (!heap || heap->m_0 <= 0)
+                    goto nextPacket;
+                for (;;) {
+                    if (heap->m_4)
+                        heap->m_8 = heap->m_4;
+                    int count = heap->m_0;
+                    if (count <= 0)
+                        goto nextPacket;
+                    bool found = false;
+                    while (count-- != 0) {
+                        CPacket0045F7F0 *queued = heap->m_8->m_0;
+                        if (queued->m_12 == m_254[channel]) {
+                            CPacket0045F7F0 *extracted =
+                                (CPacket0045F7F0 *)
+                                    heap->Extract();
+                            m_c.Push(&extracted);
+                            m_254[channel]++;
+                            found = true;
+                        } else {
+                            heap->Advance(0);
+                        }
+                    }
+                    if (!found)
+                        goto nextPacket;
+                    if (heap->m_0 <= 0)
+                        goto nextPacket;
+                }
+            }
+        } else {
+            m_c.Push(&packet);
+        }
+
+    nextPacket:
+        packet = DeserializePacket(&bs, time);
+        if (packet)
+            continue;
+        break;
+
+    freePacket:
+        Func004A1368(packet->m_34);
+        m_728.PushPacket(packet);
+        goto nextPacket;
+    }
+
+    m_6fc++;
+    return true;
+}

@@ -130,8 +130,9 @@ extern __declspec(noreturn) void Helper004A9F0C();
 
 void __fastcall Func004A9F3D(unsigned int cookie)
 {
-    if (cookie != g_004EC7B4)
-        Helper004A9F0C();
+    if (cookie == g_004EC7B4)
+        return;
+    Helper004A9F0C();
 }
 
 // 0x004a39ba (__unlock)
@@ -305,33 +306,36 @@ extern "C" int _errcode(unsigned char arg)
     done:
         return r;
     }
-    return ((unsigned short)arg & 2) << 1;
+    {
+        unsigned short w = arg;
+        return (w & 2) << 1;
+    }
 }
 
 // 0x004af94f (___shr_12) / 0x004af921 (___shl_12)
+// Orig is /Ot-shaped (add reg,reg + callee-saved copies, not the
+// /Os lea forms), unlike the surrounding CRT code.
+#pragma optimize("t", on)
 extern "C" void __shr_12(unsigned int *p)
 {
     unsigned int hi = p[2];
     unsigned int mid = p[1];
     p[1] = (mid >> 1) | (hi << 31);
-    unsigned int lo = p[0];
-    lo = (lo >> 1) | (mid << 31);
+    p[0] = (p[0] >> 1) | (mid << 31);
     p[2] = hi >> 1;
-    p[0] = lo;
 }
 
 extern "C" void __shl_12(unsigned int *p)
 {
     unsigned int lo = p[0];
-    unsigned int mid = p[1];
-    unsigned int hi = p[2];
     p[0] = lo + lo;
+    unsigned int mid = p[1];
     p[1] = (mid + mid) | (lo >> 31);
-    p[2] = (hi << 1) | (mid >> 31);
+    p[2] = (p[2] << 1) | (mid >> 31);
 }
+#pragma optimize("s", on)
 
 // 0x004a24dd (__isnan)
-#pragma optimize("t", on)
 extern "C" int _isnan(double x)
 {
     unsigned short w = ((unsigned short *)&x)[3] & 0x7ff8;
@@ -342,7 +346,6 @@ extern "C" int _isnan(double x)
         return 1;
     return 0;
 }
-#pragma optimize("s", on)
 
 // 0x004af506 (_mbtowc)
 extern int Helper004AF446(CLoc23 *loc, unsigned short *pwc,
@@ -400,7 +403,6 @@ extern __declspec(dllimport) void *__stdcall Import004B20AC(void *mod,
 extern __declspec(dllimport) __declspec(noreturn) void __stdcall
 Import004B21C4(int code);
 
-#pragma optimize("g", off)
 extern "C" void __crtExitProcess(int code)
 {
     void *mod = Import004B21C8(g_sz004C060C);
@@ -413,7 +415,6 @@ extern "C" void __crtExitProcess(int code)
     Import004B21C4(code);
     __assume(0);
 }
-#pragma optimize("g", on)
 
 // ---- SEH __try/__finally lock wrappers ----
 // 0x004b0ab8 (__getch)
@@ -538,7 +539,6 @@ extern void Helper004A5935(void *p);
 extern __declspec(dllimport) __declspec(noreturn) void __stdcall
 Import004B21B8(unsigned int code);
 
-#pragma optimize("g", off)
 extern "C" void _endthreadex(unsigned int code)
 {
     if (g_004EC0B0) {
@@ -552,6 +552,5 @@ extern "C" void _endthreadex(unsigned int code)
     Import004B21B8(code);
     __assume(0);
 }
-#pragma optimize("g", on)
 
 #pragma optimize("t", on)

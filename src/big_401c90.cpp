@@ -1,0 +1,931 @@
+// Decompiled function from samp-server.exe (SA-MP 0.3.DL-R1),
+// MEGA batch 16 worker b3 (big function).
+//
+// 0x00401c90 (4579 bytes of code, plus the 137-entry dispatch
+// jump table at 0x00402e74 and the LCTRL/SCTRL tables at
+// 0x00403098/0x004030b4): Pawn AMX amx_Exec (3.2.3664 era),
+// extern "C" cdecl (AMX *amx, cell *retval, int index), plain RET.
+// NOT yet CI-verified; candidate only.
+//
+// Evidence notes (from asm/text/func_00401c90.s):
+//  - AMX field offsets: base +0x00, data +0x04, callback +0x08,
+//    debug +0x0c, cip +0x10, frm +0x14, hea +0x18, hlw +0x1c,
+//    stk +0x20, stp +0x24, flags +0x28, error +0x4c,
+//    paramcount +0x50, pri +0x54, alt +0x58, reset_stk +0x5c,
+//    reset_hea +0x60.  Header: defsize +0x0a (int16), cod +0x0c,
+//    dat +0x10, cip +0x1c, publics +0x20, natives +0x24.
+//  - Entry checks: callback NULL -> 9 (AMX_ERR_CALLBACK);
+//    !(flags & 0x1000) -> 19 (AMX_ERR_NOTFOUND);
+//    !(flags & 0x8000) -> 22 (AMX_ERR_INIT).  The 0x1000 bit is
+//    presumably the natives-registered flag; name is a guess,
+//    value and error codes are from the asm.
+//  - Hardened variant vs stock Pawn: CHKMEM address checks on
+//    LOAD_I/LODB_I/STOR_I/STRB_I/LIDX/LIDX_B, start+end range
+//    checks on MOVS/CMPS/FILL, cip bounds check on RET/RETN.
+//  - No code blocks exist for OP_CALL_PRI (50), OP_JUMP (51),
+//    OP_ADD (78), OP_NEG (85), OP_INC_PRI (107) or OP_JUMP_PRI
+//    (128); those cases are omitted here so they fall into the
+//    default AMX_ERR_INVINSTR return.  Whether the original
+//    jump table points them at the default block or at the
+//    dispatch reload (NOP-like) is the first thing CI should
+//    check.  OP_UMUL shares the OP_SMUL block; OP_LINE,
+//    OP_SYMBOL and OP_SRANGE share the skip-two-operands block.
+//  - Case order below follows the asm block order, which is
+//    not numeric order (SDIV/SDIV_ALT before SMUL/UMUL,
+//    SYSREQ_D right after SYSREQ_C, HALT last).
+//  - OP_HALT does not consume its operand before saving
+//    amx->cip (saved cip points at the operand cell).
+#include <string.h>
+#pragma intrinsic(memcpy)
+#pragma intrinsic(memcmp)
+
+typedef int cell;
+typedef unsigned int ucell;
+
+struct tagAMX;
+typedef struct tagAMX AMX;
+typedef int (__cdecl *AMX_CALLBACK)(AMX *amx, cell index,
+                                    cell *result, cell *params);
+typedef int (__cdecl *AMX_DEBUG)(AMX *amx);
+typedef cell (__cdecl *AMX_NATIVE)(AMX *amx, cell *params);
+
+struct AMX_HEADER {
+    int size;               // +0x00
+    unsigned short magic;   // +0x04
+    char file_version;      // +0x06
+    char amx_version;       // +0x07
+    short flags;            // +0x08
+    short defsize;          // +0x0a
+    cell cod;               // +0x0c
+    cell dat;               // +0x10
+    cell hea;               // +0x14
+    cell stp;               // +0x18
+    cell cip;               // +0x1c
+    cell publics;           // +0x20
+    cell natives;           // +0x24
+    cell libraries;         // +0x28
+    cell pubvars;           // +0x2c
+    cell tags;              // +0x30
+    cell nametable;         // +0x34
+};
+
+struct tagAMX {
+    unsigned char *base;    // +0x00
+    unsigned char *data;    // +0x04
+    AMX_CALLBACK callback;  // +0x08
+    AMX_DEBUG debug;        // +0x0c
+    cell cip;               // +0x10
+    cell frm;               // +0x14
+    cell hea;               // +0x18
+    cell hlw;               // +0x1c
+    cell stk;               // +0x20
+    cell stp;               // +0x24
+    int flags;              // +0x28
+    long usertags[4];       // +0x2c
+    void *userdata[4];      // +0x3c
+    int error;              // +0x4c
+    int paramcount;         // +0x50
+    cell pri;               // +0x54
+    cell alt;               // +0x58
+    cell reset_stk;         // +0x5c
+    cell reset_hea;         // +0x60
+    cell sysreq_d;          // +0x64
+};
+
+enum {
+    AMX_ERR_NONE = 0,
+    AMX_ERR_EXIT = 1,
+    AMX_ERR_ASSERT = 2,
+    AMX_ERR_STACKERR = 3,
+    AMX_ERR_BOUNDS = 4,
+    AMX_ERR_MEMACCESS = 5,
+    AMX_ERR_INVINSTR = 6,
+    AMX_ERR_STACKLOW = 7,
+    AMX_ERR_HEAPLOW = 8,
+    AMX_ERR_CALLBACK = 9,
+    AMX_ERR_NATIVE = 10,
+    AMX_ERR_DIVIDE = 11,
+    AMX_ERR_SLEEP = 12,
+    AMX_ERR_INVSTATE = 13,
+    AMX_ERR_MEMORY = 16,
+    AMX_ERR_FORMAT = 17,
+    AMX_ERR_VERSION = 18,
+    AMX_ERR_NOTFOUND = 19,
+    AMX_ERR_INDEX = 20,
+    AMX_ERR_DEBUG = 21,
+    AMX_ERR_INIT = 22
+};
+
+#define AMX_FLAG_NTVREG 0x1000
+#define AMX_FLAG_RELOC  0x8000
+
+#define AMX_EXEC_MAIN (-1)
+#define AMX_EXEC_CONT (-2)
+
+enum OPCODE {
+    OP_NONE,
+    OP_LOAD_PRI, OP_LOAD_ALT, OP_LOAD_S_PRI, OP_LOAD_S_ALT,
+    OP_LREF_PRI, OP_LREF_ALT, OP_LREF_S_PRI, OP_LREF_S_ALT,
+    OP_LOAD_I, OP_LODB_I, OP_CONST_PRI, OP_CONST_ALT,
+    OP_ADDR_PRI, OP_ADDR_ALT, OP_STOR_PRI, OP_STOR_ALT,
+    OP_STOR_S_PRI, OP_STOR_S_ALT, OP_SREF_PRI, OP_SREF_ALT,
+    OP_SREF_S_PRI, OP_SREF_S_ALT, OP_STOR_I, OP_STRB_I,
+    OP_LIDX, OP_LIDX_B, OP_IDXADDR, OP_IDXADDR_B,
+    OP_ALIGN_PRI, OP_ALIGN_ALT, OP_LCTRL, OP_SCTRL,
+    OP_MOVE_PRI, OP_MOVE_ALT, OP_XCHG, OP_PUSH_PRI,
+    OP_PUSH_ALT, OP_PUSH_R, OP_PUSH_C, OP_PUSH, OP_PUSH_S,
+    OP_POP_PRI, OP_POP_ALT, OP_STACK, OP_HEAP, OP_PROC,
+    OP_RET, OP_RETN, OP_CALL, OP_CALL_PRI, OP_JUMP, OP_JREL,
+    OP_JZER, OP_JNZ, OP_JEQ, OP_JNEQ, OP_JLESS, OP_JLEQ,
+    OP_JGRTR, OP_JGEQ, OP_JSLESS, OP_JSLEQ, OP_JSGRTR,
+    OP_JSGEQ, OP_SHL, OP_SHR, OP_SSHR, OP_SHL_C_PRI,
+    OP_SHL_C_ALT, OP_SHR_C_PRI, OP_SHR_C_ALT, OP_SMUL,
+    OP_SDIV, OP_SDIV_ALT, OP_UMUL, OP_UDIV, OP_UDIV_ALT,
+    OP_ADD, OP_SUB, OP_SUB_ALT, OP_AND, OP_OR, OP_XOR,
+    OP_NOT, OP_NEG, OP_INVERT, OP_ADD_C, OP_SMUL_C,
+    OP_ZERO_PRI, OP_ZERO_ALT, OP_ZERO, OP_ZERO_S,
+    OP_SIGN_PRI, OP_SIGN_ALT, OP_EQ, OP_NEQ, OP_LESS, OP_LEQ,
+    OP_GRTR, OP_GEQ, OP_SLESS, OP_SLEQ, OP_SGRTR, OP_SGEQ,
+    OP_EQ_C_PRI, OP_EQ_C_ALT, OP_INC_PRI, OP_INC_ALT, OP_INC,
+    OP_INC_S, OP_INC_I, OP_DEC_PRI, OP_DEC_ALT, OP_DEC,
+    OP_DEC_S, OP_DEC_I, OP_MOVS, OP_CMPS, OP_FILL, OP_HALT,
+    OP_BOUNDS, OP_SYSREQ_PRI, OP_SYSREQ_C, OP_FILE, OP_LINE,
+    OP_SYMBOL, OP_SRANGE, OP_JUMP_PRI, OP_SWITCH, OP_CASETBL,
+    OP_SWAP_PRI, OP_SWAP_ALT, OP_PUSHADDR, OP_NOP,
+    OP_SYSREQ_D, OP_SYMTAG, OP_BREAK
+};
+
+#define MINSTACK 64
+
+/* Error return that restores hea/stk to the reset values, as in
+ * the BOUNDS/MEMACCESS/DIVIDE/INVINSTR blocks.  The stack/heap
+ * checks below return directly without restoring, also as in
+ * the asm. */
+#define RETURN_ERROR(v) do { \
+        amx->hea = reset_hea; \
+        amx->stk = reset_stk; \
+        return (v); \
+    } while (0)
+
+#define CHKSTACK() do { \
+        if (hea + MINSTACK > stk) \
+            return AMX_ERR_STACKERR; \
+    } while (0)
+
+#define CHKMEM() do { \
+        if (((pri >= hea) && (pri < stk)) || \
+            ((ucell)pri >= (ucell)amx->stp)) \
+            RETURN_ERROR(AMX_ERR_MEMACCESS); \
+    } while (0)
+
+#define CHKMEM_D() do { \
+        if (((alt >= hea) && (alt < stk)) || \
+            ((ucell)alt >= (ucell)amx->stp)) \
+            RETURN_ERROR(AMX_ERR_MEMACCESS); \
+    } while (0)
+
+/* End-of-range check used by MOVS/CMPS/FILL: note the strict
+ * inequalities, matching the asm (jle/ja around the error). */
+#define CHKMEM_END(addr, len) do { \
+        if ((((addr) + (len) > hea) && ((addr) + (len) < stk)) || \
+            ((ucell)((addr) + (len)) > (ucell)amx->stp)) \
+            RETURN_ERROR(AMX_ERR_MEMACCESS); \
+    } while (0)
+
+#define SAVE_STATE() do { \
+        amx->cip = (cell)((unsigned char *)cip - code); \
+        amx->frm = frm; \
+        amx->hea = hea; \
+        amx->stk = stk; \
+    } while (0)
+
+#define SAVE_SLEEP() do { \
+        amx->pri = pri; \
+        amx->alt = alt; \
+        amx->reset_stk = reset_stk; \
+        amx->reset_hea = reset_hea; \
+    } while (0)
+
+extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
+{
+    /* Declaration order is chosen to mirror the original frame
+     * slots (pri lowest, codesize highest); VC7.1 allocates
+     * locals in reverse declaration order. */
+    cell codesize;
+    AMX_HEADER *hdr;
+    cell operand;
+    unsigned char *data;
+    unsigned char *code;
+    cell hea;
+    cell frm;
+    cell reset_hea;
+    cell reset_stk;
+    cell stk;
+    cell alt;
+    cell pri;
+    cell *cip;
+
+    if (amx->callback == 0)
+        return AMX_ERR_CALLBACK;
+    if ((amx->flags & AMX_FLAG_NTVREG) == 0)
+        return AMX_ERR_NOTFOUND;
+    if ((amx->flags & AMX_FLAG_RELOC) == 0)
+        return AMX_ERR_INIT;
+
+    hdr = (AMX_HEADER *)amx->base;
+    code = amx->base + hdr->cod;
+    codesize = hdr->dat - hdr->cod;
+    data = amx->data;
+    if (data == 0)
+        data = amx->base + hdr->dat;
+    hea = amx->hea;
+    stk = amx->stk;
+    pri = 0;
+    alt = 0;
+    frm = 0;
+    reset_stk = stk;
+    reset_hea = hea;
+
+    if (index == AMX_EXEC_MAIN) {
+        if (hdr->cip < 0)
+            return AMX_ERR_INDEX;
+        cip = (cell *)(ucell)hdr->cip;
+    } else if (index == AMX_EXEC_CONT) {
+        pri = amx->pri;
+        alt = amx->alt;
+        frm = amx->frm;
+        cip = (cell *)(ucell)amx->cip;
+        reset_stk = amx->reset_stk;
+        reset_hea = amx->reset_hea;
+    } else {
+        if (index < 0 ||
+            index >= (hdr->natives - hdr->publics) / hdr->defsize)
+            return AMX_ERR_INDEX;
+        cip = (cell *)(ucell)*(cell *)(amx->base + hdr->publics +
+                                       index * hdr->defsize);
+    }
+    cip = (cell *)(code + (cell)cip);
+
+    if (stk > amx->stp)
+        return AMX_ERR_STACKLOW;
+    if (hea < amx->hlw)
+        return AMX_ERR_HEAPLOW;
+
+    if (index != AMX_EXEC_CONT) {
+        stk -= sizeof(cell);
+        *(cell *)(data + stk) = amx->paramcount * sizeof(cell);
+        reset_stk += amx->paramcount * sizeof(cell);
+        stk -= sizeof(cell);
+        *(cell *)(data + stk) = 0;
+        amx->paramcount = 0;
+    }
+    CHKSTACK();
+
+    for (;;) {
+        switch (*cip++) {
+        case OP_LOAD_PRI:
+            pri = *(cell *)(data + *cip++);
+            break;
+        case OP_LOAD_ALT:
+            alt = *(cell *)(data + *cip++);
+            break;
+        case OP_LOAD_S_PRI:
+            pri = *(cell *)(data + frm + *cip++);
+            break;
+        case OP_LOAD_S_ALT:
+            alt = *(cell *)(data + frm + *cip++);
+            break;
+        case OP_LREF_PRI:
+            pri = *(cell *)(data + *(cell *)(data + *cip++));
+            break;
+        case OP_LREF_ALT:
+            alt = *(cell *)(data + *(cell *)(data + *cip++));
+            break;
+        case OP_LREF_S_PRI:
+            pri = *(cell *)(data + *(cell *)(data + frm + *cip++));
+            break;
+        case OP_LREF_S_ALT:
+            alt = *(cell *)(data + *(cell *)(data + frm + *cip++));
+            break;
+        case OP_LOAD_I:
+            CHKMEM();
+            pri = *(cell *)(data + pri);
+            break;
+        case OP_LODB_I:
+            operand = *cip++;
+            CHKMEM();
+            if (operand == 1)
+                pri = *(unsigned char *)(data + pri);
+            else if (operand == 2)
+                pri = *(unsigned short *)(data + pri);
+            else if (operand == 4)
+                pri = *(cell *)(data + pri);
+            break;
+        case OP_CONST_PRI:
+            pri = *cip++;
+            break;
+        case OP_CONST_ALT:
+            alt = *cip++;
+            break;
+        case OP_ADDR_PRI:
+            pri = frm + *cip++;
+            break;
+        case OP_ADDR_ALT:
+            alt = frm + *cip++;
+            break;
+        case OP_STOR_PRI:
+            *(cell *)(data + *cip++) = pri;
+            break;
+        case OP_STOR_ALT:
+            *(cell *)(data + *cip++) = alt;
+            break;
+        case OP_STOR_S_PRI:
+            *(cell *)(data + frm + *cip++) = pri;
+            break;
+        case OP_STOR_S_ALT:
+            *(cell *)(data + frm + *cip++) = alt;
+            break;
+        case OP_SREF_PRI:
+            *(cell *)(data + *(cell *)(data + *cip++)) = pri;
+            break;
+        case OP_SREF_ALT:
+            *(cell *)(data + *(cell *)(data + *cip++)) = alt;
+            break;
+        case OP_SREF_S_PRI:
+            *(cell *)(data + *(cell *)(data + frm + *cip++)) = pri;
+            break;
+        case OP_SREF_S_ALT:
+            *(cell *)(data + *(cell *)(data + frm + *cip++)) = alt;
+            break;
+        case OP_STOR_I:
+            CHKMEM_D();
+            *(cell *)(data + alt) = pri;
+            break;
+        case OP_STRB_I:
+            operand = *cip++;
+            CHKMEM_D();
+            if (operand == 1)
+                *(unsigned char *)(data + alt) = (unsigned char)pri;
+            else if (operand == 2)
+                *(unsigned short *)(data + alt) = (unsigned short)pri;
+            else if (operand == 4)
+                *(cell *)(data + alt) = pri;
+            break;
+        case OP_LIDX:
+            pri = alt + pri * sizeof(cell);
+            CHKMEM();
+            pri = *(cell *)(data + pri);
+            break;
+        case OP_LIDX_B:
+            pri <<= *cip++;
+            pri += alt;
+            CHKMEM();
+            pri = *(cell *)(data + pri);
+            break;
+        case OP_IDXADDR:
+            pri = alt + pri * sizeof(cell);
+            break;
+        case OP_IDXADDR_B:
+            pri <<= *cip++;
+            pri += alt;
+            break;
+        case OP_ALIGN_PRI:
+            operand = *cip++;
+            if ((ucell)operand < sizeof(cell))
+                pri ^= sizeof(cell) - operand;
+            break;
+        case OP_ALIGN_ALT:
+            operand = *cip++;
+            if ((ucell)operand < sizeof(cell))
+                alt ^= sizeof(cell) - operand;
+            break;
+        case OP_LCTRL:
+            operand = *cip++;
+            switch (operand) {
+            case 0:
+                pri = hdr->cod;
+                break;
+            case 1:
+                pri = hdr->dat;
+                break;
+            case 2:
+                pri = hea;
+                break;
+            case 3:
+                pri = amx->stp;
+                break;
+            case 4:
+                pri = stk;
+                break;
+            case 5:
+                pri = frm;
+                break;
+            case 6:
+                pri = (cell)((unsigned char *)cip - code);
+                break;
+            default:
+                break;
+            }
+            break;
+        case OP_SCTRL:
+            operand = *cip++;
+            switch (operand) {
+            case 2:
+                hea = pri;
+                break;
+            case 3:
+                stk = pri;
+                break;
+            case 4:
+                frm = pri;
+                break;
+            case 5:
+                cip = (cell *)(code + pri);
+                break;
+            default:
+                break;
+            }
+            break;
+        case OP_MOVE_PRI:
+            pri = alt;
+            break;
+        case OP_MOVE_ALT:
+            alt = pri;
+            break;
+        case OP_XCHG:
+            operand = pri;
+            pri = alt;
+            alt = operand;
+            break;
+        case OP_PUSH_PRI:
+            stk -= sizeof(cell);
+            *(cell *)(data + stk) = pri;
+            break;
+        case OP_PUSH_ALT:
+            stk -= sizeof(cell);
+            *(cell *)(data + stk) = alt;
+            break;
+        case OP_PUSH_R:
+            operand = *cip++;
+            while (operand > 0) {
+                stk -= sizeof(cell);
+                *(cell *)(data + stk) = pri;
+                operand--;
+            }
+            break;
+        case OP_PUSH_C:
+            stk -= sizeof(cell);
+            *(cell *)(data + stk) = *cip++;
+            break;
+        case OP_PUSH:
+            stk -= sizeof(cell);
+            *(cell *)(data + stk) = *(cell *)(data + *cip++);
+            break;
+        case OP_PUSH_S:
+            stk -= sizeof(cell);
+            *(cell *)(data + stk) = *(cell *)(data + frm + *cip++);
+            break;
+        case OP_POP_PRI:
+            pri = *(cell *)(data + stk);
+            stk += sizeof(cell);
+            break;
+        case OP_POP_ALT:
+            alt = *(cell *)(data + stk);
+            stk += sizeof(cell);
+            break;
+        case OP_STACK:
+            alt = stk;
+            stk += *cip++;
+            CHKSTACK();
+            if (stk > amx->stp)
+                return AMX_ERR_STACKLOW;
+            break;
+        case OP_HEAP:
+            alt = hea;
+            hea += *cip++;
+            CHKSTACK();
+            if (hea < amx->hlw)
+                return AMX_ERR_HEAPLOW;
+            break;
+        case OP_PROC:
+            stk -= sizeof(cell);
+            *(cell *)(data + stk) = frm;
+            frm = stk;
+            CHKSTACK();
+            break;
+        case OP_RET:
+            frm = *(cell *)(data + stk);
+            operand = *(cell *)(data + stk + sizeof(cell));
+            stk += 2 * sizeof(cell);
+            if ((ucell)operand >= (ucell)codesize)
+                RETURN_ERROR(AMX_ERR_MEMACCESS);
+            cip = (cell *)(code + operand);
+            break;
+        case OP_RETN:
+            frm = *(cell *)(data + stk);
+            operand = *(cell *)(data + stk + sizeof(cell));
+            stk += 2 * sizeof(cell);
+            if ((ucell)operand >= (ucell)codesize)
+                RETURN_ERROR(AMX_ERR_MEMACCESS);
+            stk += *(cell *)(data + stk) + sizeof(cell);
+            amx->stk = stk;
+            cip = (cell *)(code + operand);
+            break;
+        case OP_CALL:
+            stk -= sizeof(cell);
+            *(cell *)(data + stk) =
+                (cell)((unsigned char *)cip - code) + sizeof(cell);
+            cip = (cell *)(ucell)*cip;
+            break;
+        case OP_JREL:
+            cip = (cell *)((unsigned char *)cip + *cip +
+                           sizeof(cell));
+            break;
+        case OP_JZER:
+            if (pri == 0)
+                cip = (cell *)(ucell)*cip;
+            else
+                cip++;
+            break;
+        case OP_JNZ:
+            if (pri != 0)
+                cip = (cell *)(ucell)*cip;
+            else
+                cip++;
+            break;
+        case OP_JEQ:
+            if (pri == alt)
+                cip = (cell *)(ucell)*cip;
+            else
+                cip++;
+            break;
+        case OP_JNEQ:
+            if (pri != alt)
+                cip = (cell *)(ucell)*cip;
+            else
+                cip++;
+            break;
+        case OP_JLESS:
+            if ((ucell)pri < (ucell)alt)
+                cip = (cell *)(ucell)*cip;
+            else
+                cip++;
+            break;
+        case OP_JLEQ:
+            if ((ucell)pri <= (ucell)alt)
+                cip = (cell *)(ucell)*cip;
+            else
+                cip++;
+            break;
+        case OP_JGRTR:
+            if ((ucell)pri > (ucell)alt)
+                cip = (cell *)(ucell)*cip;
+            else
+                cip++;
+            break;
+        case OP_JGEQ:
+            if ((ucell)pri >= (ucell)alt)
+                cip = (cell *)(ucell)*cip;
+            else
+                cip++;
+            break;
+        case OP_JSLESS:
+            if (pri < alt)
+                cip = (cell *)(ucell)*cip;
+            else
+                cip++;
+            break;
+        case OP_JSLEQ:
+            if (pri <= alt)
+                cip = (cell *)(ucell)*cip;
+            else
+                cip++;
+            break;
+        case OP_JSGRTR:
+            if (pri > alt)
+                cip = (cell *)(ucell)*cip;
+            else
+                cip++;
+            break;
+        case OP_JSGEQ:
+            if (pri >= alt)
+                cip = (cell *)(ucell)*cip;
+            else
+                cip++;
+            break;
+        case OP_SHL:
+            pri <<= alt;
+            break;
+        case OP_SHR:
+            pri = (ucell)pri >> alt;
+            break;
+        case OP_SSHR:
+            pri >>= alt;
+            break;
+        case OP_SHL_C_PRI:
+            pri <<= *cip++;
+            break;
+        case OP_SHL_C_ALT:
+            alt <<= *cip++;
+            break;
+        case OP_SHR_C_PRI:
+            pri = (ucell)pri >> *cip++;
+            break;
+        case OP_SHR_C_ALT:
+            alt = (ucell)alt >> *cip++;
+            break;
+        case OP_SDIV:
+            if (alt == 0)
+                RETURN_ERROR(AMX_ERR_DIVIDE);
+            operand = pri % alt;
+            operand = (operand + alt) % alt;
+            pri = (pri - operand) / alt;
+            alt = operand;
+            break;
+        case OP_SDIV_ALT:
+            if (pri == 0)
+                RETURN_ERROR(AMX_ERR_DIVIDE);
+            operand = alt % pri;
+            operand = (operand + pri) % pri;
+            pri = (alt - operand) / pri;
+            alt = operand;
+            break;
+        case OP_SMUL:
+        case OP_UMUL:
+            pri *= alt;
+            break;
+        case OP_UDIV:
+            if (alt == 0)
+                RETURN_ERROR(AMX_ERR_DIVIDE);
+            operand = (ucell)pri % (ucell)alt;
+            pri = (ucell)pri / (ucell)alt;
+            alt = operand;
+            break;
+        case OP_UDIV_ALT:
+            if (pri == 0)
+                RETURN_ERROR(AMX_ERR_DIVIDE);
+            operand = (ucell)alt % (ucell)pri;
+            pri = (ucell)alt / (ucell)pri;
+            alt = operand;
+            break;
+        case OP_SUB:
+            pri -= alt;
+            break;
+        case OP_SUB_ALT:
+            pri = alt - pri;
+            break;
+        case OP_AND:
+            pri &= alt;
+            break;
+        case OP_OR:
+            pri |= alt;
+            break;
+        case OP_XOR:
+            pri ^= alt;
+            break;
+        case OP_NOT:
+            pri = !pri;
+            break;
+        case OP_INVERT:
+            pri = ~pri;
+            break;
+        case OP_ADD_C:
+            pri += *cip++;
+            break;
+        case OP_SMUL_C:
+            pri *= *cip++;
+            break;
+        case OP_ZERO_PRI:
+            pri = 0;
+            break;
+        case OP_ZERO_ALT:
+            alt = 0;
+            break;
+        case OP_ZERO:
+            *(cell *)(data + *cip++) = 0;
+            break;
+        case OP_ZERO_S:
+            *(cell *)(data + frm + *cip++) = 0;
+            break;
+        case OP_SIGN_PRI:
+            if ((pri & 0xff) >= 0x80)
+                pri |= ~0xff;
+            break;
+        case OP_SIGN_ALT:
+            if ((alt & 0xff) >= 0x80)
+                alt |= ~0xff;
+            break;
+        case OP_EQ:
+            pri = (pri == alt);
+            break;
+        case OP_NEQ:
+            pri = (pri != alt);
+            break;
+        case OP_LESS:
+            pri = ((ucell)pri < (ucell)alt);
+            break;
+        case OP_LEQ:
+            pri = ((ucell)pri <= (ucell)alt);
+            break;
+        case OP_GRTR:
+            pri = ((ucell)pri > (ucell)alt);
+            break;
+        case OP_GEQ:
+            pri = ((ucell)pri >= (ucell)alt);
+            break;
+        case OP_SLESS:
+            pri = (pri < alt);
+            break;
+        case OP_SLEQ:
+            pri = (pri <= alt);
+            break;
+        case OP_SGRTR:
+            pri = (pri > alt);
+            break;
+        case OP_SGEQ:
+            pri = (pri >= alt);
+            break;
+        case OP_EQ_C_PRI:
+            operand = *cip++;
+            pri = (pri == operand);
+            break;
+        case OP_EQ_C_ALT:
+            operand = *cip++;
+            pri = (alt == operand);
+            break;
+        case OP_INC_ALT:
+            alt++;
+            break;
+        case OP_INC:
+            (*(cell *)(data + *cip++))++;
+            break;
+        case OP_INC_S:
+            (*(cell *)(data + frm + *cip++))++;
+            break;
+        case OP_INC_I:
+            (*(cell *)(data + pri))++;
+            break;
+        case OP_DEC_PRI:
+            pri--;
+            break;
+        case OP_DEC_ALT:
+            alt--;
+            break;
+        case OP_DEC:
+            (*(cell *)(data + *cip++))--;
+            break;
+        case OP_DEC_S:
+            (*(cell *)(data + frm + *cip++))--;
+            break;
+        case OP_DEC_I:
+            (*(cell *)(data + pri))--;
+            break;
+        case OP_MOVS:
+            operand = *cip++;
+            CHKMEM();
+            CHKMEM_END(pri, operand);
+            CHKMEM_D();
+            CHKMEM_END(alt, operand);
+            memcpy(data + alt, data + pri, operand);
+            break;
+        case OP_CMPS:
+            operand = *cip++;
+            CHKMEM();
+            CHKMEM_END(pri, operand);
+            CHKMEM_D();
+            CHKMEM_END(alt, operand);
+            pri = memcmp(data + pri, data + alt, operand);
+            break;
+        case OP_FILL:
+            operand = *cip++;
+            CHKMEM_D();
+            CHKMEM_END(alt, operand);
+            if (operand >= (cell)sizeof(cell)) {
+                cell *p = (cell *)(data + alt);
+                int i;
+                for (i = 0; i < operand / (cell)sizeof(cell); i++)
+                    p[i] = pri;
+            }
+            break;
+        case OP_BOUNDS:
+            operand = *cip++;
+            if ((ucell)pri > (ucell)operand)
+                RETURN_ERROR(AMX_ERR_BOUNDS);
+            break;
+        case OP_SYSREQ_PRI:
+            SAVE_STATE();
+            operand = amx->callback(amx, pri, &alt,
+                                    (cell *)(data + stk));
+            if (operand == 0)
+                break;
+            if (operand == AMX_ERR_SLEEP) {
+                SAVE_SLEEP();
+                return AMX_ERR_SLEEP;
+            }
+            RETURN_ERROR(operand);
+            break;
+        case OP_SYSREQ_C:
+            operand = *cip++;
+            SAVE_STATE();
+            operand = amx->callback(amx, operand, &alt,
+                                    (cell *)(data + stk));
+            if (operand == 0)
+                break;
+            if (operand == AMX_ERR_SLEEP) {
+                SAVE_SLEEP();
+                return AMX_ERR_SLEEP;
+            }
+            RETURN_ERROR(operand);
+            break;
+        case OP_SYSREQ_D:
+            operand = *cip++;
+            SAVE_STATE();
+            pri = ((AMX_NATIVE)(ucell)operand)(amx,
+                                               (cell *)(data + stk));
+            operand = amx->error;
+            if (operand == 0)
+                break;
+            if (operand == AMX_ERR_SLEEP) {
+                SAVE_SLEEP();
+                return operand;
+            }
+            RETURN_ERROR(operand);
+            break;
+        case OP_FILE:
+            cip = (cell *)((unsigned char *)cip + *cip +
+                           sizeof(cell));
+            break;
+        case OP_LINE:
+        case OP_SYMBOL:
+        case OP_SRANGE:
+            cip += 2;
+            break;
+        case OP_SWITCH: {
+            cell *tbl = (cell *)(ucell)*cip;
+            operand = tbl[1];
+            cip = (cell *)(ucell)tbl[2];
+            tbl += 3;
+            while (operand > 0) {
+                if (pri == *tbl) {
+                    cip = (cell *)(ucell)tbl[1];
+                    break;
+                }
+                tbl += 2;
+                operand--;
+            }
+            break;
+        }
+        case OP_SWAP_PRI:
+            operand = *(cell *)(data + stk);
+            *(cell *)(data + stk) = pri;
+            pri = operand;
+            break;
+        case OP_SWAP_ALT:
+            operand = *(cell *)(data + stk);
+            *(cell *)(data + stk) = alt;
+            alt = operand;
+            break;
+        case OP_PUSHADDR:
+            stk -= sizeof(cell);
+            *(cell *)(data + stk) = frm + *cip++;
+            break;
+        case OP_BREAK:
+            if (amx->debug != 0) {
+                SAVE_STATE();
+                operand = amx->debug(amx);
+                if (operand != 0) {
+                    if (operand == AMX_ERR_SLEEP) {
+                        SAVE_SLEEP();
+                        return AMX_ERR_SLEEP;
+                    }
+                    RETURN_ERROR(operand);
+                }
+            }
+            break;
+        case OP_NOP:
+        case OP_CASETBL:
+            break;
+        case OP_SYMTAG:
+            cip++;
+            break;
+        case OP_HALT:
+            operand = *cip;
+            if (retval != 0)
+                *retval = pri;
+            amx->pri = pri;
+            amx->alt = alt;
+            amx->frm = frm;
+            amx->cip = (cell)((unsigned char *)cip - code);
+            if (operand == AMX_ERR_SLEEP) {
+                amx->reset_stk = reset_stk;
+                amx->reset_hea = reset_hea;
+                return AMX_ERR_SLEEP;
+            }
+            RETURN_ERROR(operand);
+            break;
+        default:
+            RETURN_ERROR(AMX_ERR_INVINSTR);
+            break;
+        }
+    }
+}

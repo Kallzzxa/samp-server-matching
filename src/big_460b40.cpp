@@ -1,0 +1,167 @@
+// Decompiled function from samp-server.exe (SA-MP 0.3.DL-R1),
+// MEGA batch 16 worker b1 (big function).
+//
+// 0x00460b40 (7195 bytes): RakNet SHA1::Transform
+// (thiscall, RET 0x8; args state[5], buffer[64]).
+// Identification evidence (asm/text/func_00460b40.s):
+//  - No calls, no branches: 80 fully unrolled SHA1 rounds, round
+//    constants 0x5a827999 x20, 0x6ed9eba1 x20, 0x8f1bbcdc x20,
+//    0xca62c1d6 x20 in that order (R0/R1, R2, R3, R4 groups).
+//  - Prologue copies the 64-byte input block with rep movsd into
+//    the member array at this+0x74 (block[16], ending at this+0xb4,
+//    the known SHA1 object size); a..e are loaded from the state
+//    argument (callers 0x462760/0x462830 pass this+4 as state and
+//    this+0x20 / input data as buffer), and state[0..4] += a..e at
+//    the end. This+4 state[5] matches the init at 0x460b10
+//    (0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0).
+//  - Rounds 0..15 byte-swap block[i] in the BLK0 shape
+//    (ROL(x,24)&0xff00ff00)|(ROL(x,8)&0x00ff00ff); rounds 16..79
+//    store block[i&15] = ROL(block[(i+13)&15] ^ block[(i+8)&15] ^
+//    block[(i+2)&15] ^ block[i&15], 1) back to this+0x74+(i&15)*4
+//    (64 such stores in the asm). The f-functions are the classic
+//    Ch / parity / Maj / parity forms, w = ROL(w,30) each round.
+// This is the Steve Reid public-domain SHA1 transform as adapted
+// by RakNet (block kept as a member instead of a stack union),
+// written with the upstream ROL/BLK0/BLK/R0..R4 macros.
+// Candidate only: byte identity is for CI to judge.
+#include <string.h>
+#pragma intrinsic(memcpy)
+
+#define ROL(value, bits) (((value) << (bits)) | ((value) >> (32 - (bits))))
+
+#define BLK0(i) (block[i] = (ROL(block[i],24) & 0xFF00FF00) | \
+                            (ROL(block[i],8) & 0x00FF00FF))
+#define BLK(i) (block[i&15] = ROL(block[(i+13)&15] ^ block[(i+8)&15] ^ \
+                                  block[(i+2)&15] ^ block[i&15],1))
+
+/* (R0+R1), R2, R3, R4 are the different operations used in SHA1 */
+#define R0(v,w,x,y,z,i) z += ((w&(x^y))^y) + BLK0(i) + 0x5A827999 + ROL(v,5); \
+                        w = ROL(w,30);
+#define R1(v,w,x,y,z,i) z += ((w&(x^y))^y) + BLK(i) + 0x5A827999 + ROL(v,5); \
+                        w = ROL(w,30);
+#define R2(v,w,x,y,z,i) z += (w^x^y) + BLK(i) + 0x6ED9EBA1 + ROL(v,5); \
+                        w = ROL(w,30);
+#define R3(v,w,x,y,z,i) z += (((w|x)&y)|(w&x)) + BLK(i) + 0x8F1BBCDC + \
+                             ROL(v,5); w = ROL(w,30);
+#define R4(v,w,x,y,z,i) z += (w^x^y) + BLK(i) + 0xCA62C1D6 + ROL(v,5); \
+                        w = ROL(w,30);
+
+namespace RakNet {
+
+class SHA1 {
+private:
+    void Transform(unsigned long state[5], const unsigned char buffer[64]);
+
+    char _pad0[4];                  /* +0x00 vtable */
+    unsigned long m_state[5];       /* +0x04 */
+    unsigned long m_count[2];       /* +0x18 */
+    unsigned char m_buffer[64];     /* +0x20 */
+    unsigned char m_digest[20];     /* +0x60 */
+    unsigned long block[16];        /* +0x74 */
+};
+
+void SHA1::Transform(unsigned long state[5], const unsigned char buffer[64])
+{
+    unsigned long a, b, c, d, e;
+
+    /* Copy buffer to block */
+    memcpy(block, buffer, 64);
+
+    /* Initialize the working variables */
+    a = state[0];
+    b = state[1];
+    c = state[2];
+    d = state[3];
+    e = state[4];
+
+    /* 80 rounds of SHA1 */
+    R0(a,b,c,d,e,0);
+    R0(e,a,b,c,d,1);
+    R0(d,e,a,b,c,2);
+    R0(c,d,e,a,b,3);
+    R0(b,c,d,e,a,4);
+    R0(a,b,c,d,e,5);
+    R0(e,a,b,c,d,6);
+    R0(d,e,a,b,c,7);
+    R0(c,d,e,a,b,8);
+    R0(b,c,d,e,a,9);
+    R0(a,b,c,d,e,10);
+    R0(e,a,b,c,d,11);
+    R0(d,e,a,b,c,12);
+    R0(c,d,e,a,b,13);
+    R0(b,c,d,e,a,14);
+    R0(a,b,c,d,e,15);
+    R1(e,a,b,c,d,16);
+    R1(d,e,a,b,c,17);
+    R1(c,d,e,a,b,18);
+    R1(b,c,d,e,a,19);
+    R2(a,b,c,d,e,20);
+    R2(e,a,b,c,d,21);
+    R2(d,e,a,b,c,22);
+    R2(c,d,e,a,b,23);
+    R2(b,c,d,e,a,24);
+    R2(a,b,c,d,e,25);
+    R2(e,a,b,c,d,26);
+    R2(d,e,a,b,c,27);
+    R2(c,d,e,a,b,28);
+    R2(b,c,d,e,a,29);
+    R2(a,b,c,d,e,30);
+    R2(e,a,b,c,d,31);
+    R2(d,e,a,b,c,32);
+    R2(c,d,e,a,b,33);
+    R2(b,c,d,e,a,34);
+    R2(a,b,c,d,e,35);
+    R2(e,a,b,c,d,36);
+    R2(d,e,a,b,c,37);
+    R2(c,d,e,a,b,38);
+    R2(b,c,d,e,a,39);
+    R3(a,b,c,d,e,40);
+    R3(e,a,b,c,d,41);
+    R3(d,e,a,b,c,42);
+    R3(c,d,e,a,b,43);
+    R3(b,c,d,e,a,44);
+    R3(a,b,c,d,e,45);
+    R3(e,a,b,c,d,46);
+    R3(d,e,a,b,c,47);
+    R3(c,d,e,a,b,48);
+    R3(b,c,d,e,a,49);
+    R3(a,b,c,d,e,50);
+    R3(e,a,b,c,d,51);
+    R3(d,e,a,b,c,52);
+    R3(c,d,e,a,b,53);
+    R3(b,c,d,e,a,54);
+    R3(a,b,c,d,e,55);
+    R3(e,a,b,c,d,56);
+    R3(d,e,a,b,c,57);
+    R3(c,d,e,a,b,58);
+    R3(b,c,d,e,a,59);
+    R4(a,b,c,d,e,60);
+    R4(e,a,b,c,d,61);
+    R4(d,e,a,b,c,62);
+    R4(c,d,e,a,b,63);
+    R4(b,c,d,e,a,64);
+    R4(a,b,c,d,e,65);
+    R4(e,a,b,c,d,66);
+    R4(d,e,a,b,c,67);
+    R4(c,d,e,a,b,68);
+    R4(b,c,d,e,a,69);
+    R4(a,b,c,d,e,70);
+    R4(e,a,b,c,d,71);
+    R4(d,e,a,b,c,72);
+    R4(c,d,e,a,b,73);
+    R4(b,c,d,e,a,74);
+    R4(a,b,c,d,e,75);
+    R4(e,a,b,c,d,76);
+    R4(d,e,a,b,c,77);
+    R4(c,d,e,a,b,78);
+    R4(b,c,d,e,a,79);
+
+    /* Add the working variables back into state */
+    state[0] += a;
+    state[1] += b;
+    state[2] += c;
+    state[3] += d;
+    state[4] += e;
+}
+
+} /* namespace RakNet */

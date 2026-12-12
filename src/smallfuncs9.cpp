@@ -23,13 +23,24 @@ extern void Helper00403610(void *p, int *addr, int *phys, const char *str, int a
 extern void Helper004031B0(void *p, int addr);
 extern void Helper00403350(const char *str, int phys, int a, int len);
 extern void Helper00468D20(unsigned char *str);
-extern unsigned char __stdcall Helper00466020(unsigned short id);
+static __declspec(noinline) unsigned char __stdcall
+Helper00466020(unsigned short id)
+{
+    return id < 1000;
+}
 
 // Player pool reached through the global net game object: pool pointer
 // at +0x8, player pointer array at pool+0x24de4, limit 1000.
 struct CPlayerPoolShared {
     char _pad[0x24de4];
     void *m_pp[1000];
+    int GetSlotState(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return (int)m_pp[id];
+    }
 };
 
 struct CNetGameShared {
@@ -59,8 +70,7 @@ int CUnk0046E120::Wrap(int a1, int a2, int a3)
     }
     int idx;
     int retval = 0;
-    if ((unsigned short)a1 < 1000 &&
-        g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
+    if (g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         if (!Helper00401710(this, g_sz0046E120, &idx)) {
             Helper00401C50(this, a3);
             Helper00401C50(this, a2);
@@ -88,8 +98,7 @@ int CUnk0046E250::Wrap(int a1, int a2, int a3)
     }
     int idx;
     int retval = 0;
-    if ((unsigned short)a1 < 1000 &&
-        g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
+    if (g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         if (!Helper00401710(this, g_sz0046E250, &idx)) {
             Helper00401C50(this, a3);
             Helper00401C50(this, a2);
@@ -117,8 +126,7 @@ int CUnk0046E2F0::Wrap(int a1, int a2, int a3)
     }
     int idx;
     int retval = 0;
-    if ((unsigned short)a1 < 1000 &&
-        g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
+    if (g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         if (!Helper00401710(this, g_sz0046E2F0, &idx)) {
             Helper00401C50(this, a3);
             Helper00401C50(this, a2);
@@ -146,8 +154,7 @@ int CUnk0046EF30::Wrap(int a1, int a2, int a3)
     }
     int idx;
     int retval = 0;
-    if ((unsigned short)a1 < 1000 &&
-        g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
+    if (g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         if (!Helper00401710(this, g_sz0046EF30, &idx)) {
             Helper00401C50(this, a3);
             Helper00401C50(this, a2);
@@ -170,18 +177,17 @@ struct CUnk0046E0A0 {
 
 int CUnk0046E0A0::Wrap(int a1)
 {
-    int playerid = a1;
     if (!m_b68) {
         return 0;
     }
     int retval = 1;
-    if ((unsigned short)playerid >= 1000 ||
-        !g_pNetGame->m_8->m_pp[(unsigned short)playerid]) {
+    if ((unsigned short)a1 >= 1000 ||
+        !g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
         return retval;
     }
     int idx;
     if (!Helper00401710(this, g_sz0046E0A0, &idx)) {
-        Helper00401C50(this, playerid);
+        Helper00401C50(this, a1);
         Helper00401C90(this, &retval, idx);
     }
     return retval;
@@ -198,16 +204,14 @@ struct CUnk0046E390 {
 
 int CUnk0046E390::Wrap(int a1)
 {
-    int playerid = a1;
     if (!m_b68) {
         return 0;
     }
     int idx;
     int retval = 0;
-    if ((unsigned short)playerid < 1000 &&
-        g_pNetGame->m_8->m_pp[(unsigned short)playerid]) {
+    if (g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         if (!Helper00401710(this, g_sz0046E390, &idx)) {
-            Helper00401C50(this, playerid);
+            Helper00401C50(this, a1);
             Helper00401C90(this, &retval, idx);
         }
         return retval;
@@ -259,8 +263,7 @@ int CUnk0046E1C0::Wrap(int a1, int a2)
     }
     int idx;
     int retval = 0;
-    if ((unsigned short)a1 < 1000 &&
-        g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
+    if (g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         if (!Helper00401710(this, g_sz0046E1C0, &idx)) {
             Helper00401C50(this, a2);
             Helper00401C50(this, a1);
@@ -1109,18 +1112,17 @@ int CUnk0046DF60::Wrap(int a1, const char *a2)
     int idx;
     int retval = 0;
     int phys;
-    if ((unsigned short)a1 >= 1000 ||
-        !g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
-        return 0;
+    if (g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
+        if (!Helper00401710(this, g_sz0046DF60, &idx)) {
+            int addr;
+            Helper00403610(this, &addr, &phys, a2, 0, 0);
+            Helper00401C50(this, a1);
+            Helper00401C90(this, &retval, idx);
+            Helper004031B0(this, addr);
+        }
+        return retval;
     }
-    if (!Helper00401710(this, g_sz0046DF60, &idx)) {
-        int addr;
-        Helper00403610(this, &addr, &phys, a2, 0, 0);
-        Helper00401C50(this, a1);
-        Helper00401C90(this, &retval, idx);
-        Helper004031B0(this, addr);
-    }
-    return retval;
+    return 0;
 }
 
 // 0x0046cec0
@@ -1233,22 +1235,21 @@ int CUnk0046EE60::Wrap(int a1, const char *a2, int a3, int a4, int a5)
     }
     int idx;
     int retval = 0;
-    if ((unsigned short)a1 >= 1000 ||
-        !g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
-        return 0;
+    if (g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
+        if (!Helper00401710(this, g_sz0046EE60, &idx)) {
+            int phys;
+            int addr;
+            Helper00403610(this, &addr, &phys, a2, 0, 0);
+            Helper00401C50(this, a5);
+            Helper00401C50(this, a4);
+            Helper00401C50(this, a3);
+            Helper00401C50(this, a1);
+            Helper00401C90(this, &retval, idx);
+            Helper004031B0(this, addr);
+        }
+        return retval;
     }
-    if (!Helper00401710(this, g_sz0046EE60, &idx)) {
-        int phys;
-        int addr;
-        Helper00403610(this, &addr, &phys, a2, 0, 0);
-        Helper00401C50(this, a5);
-        Helper00401C50(this, a4);
-        Helper00401C50(this, a3);
-        Helper00401C50(this, a1);
-        Helper00401C90(this, &retval, idx);
-        Helper004031B0(this, addr);
-    }
-    return retval;
+    return 0;
 }
 
 // 0x0046b200
@@ -1332,6 +1333,13 @@ struct CPool0046DE60 {
     void *m_pp[1000];
     CElem0046DE60 *m_pp2[1000];
     CElem0046DE60 *Get(unsigned short id) { return m_pp2[id]; }
+    int GetSlotState(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return (int)m_pp[id];
+    }
 };
 
 struct CNet0046DE60 {
@@ -1364,8 +1372,8 @@ int CUnk0046DE60::Wrap(int a1, char *a2)
         Helper00403350(a2, phys, 0, len + 1);
         Helper004031B0(this, addr);
     }
-    if (retval && (unsigned short)a1 < 1000 &&
-        g_p0046DE60->m_8->m_pp[(unsigned short)a1]) {
+    if (retval &&
+        g_p0046DE60->m_8->GetSlotState((unsigned short)a1)) {
         g_p0046DE60->m_8->Get((unsigned short)a1)
             ->Helper(a2, (int)strlen(a2));
     }
@@ -1751,11 +1759,11 @@ struct CUnk00466B10 {
 
 int CUnk00466B10::Wrap()
 {
+    int i = 0;
     int count = 0;
     int max = m_30d50;
-    int i = 0;
-    int *p = m_2de6c;
     if (max >= 0) {
+        int *p = m_2de6c;
         do {
             if ((unsigned short)i < 1000 &&
                 m_pp[(unsigned short)i] &&

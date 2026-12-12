@@ -81,25 +81,26 @@ void CBit21::Method0044DF40(char *data, int bits, int flag)
         return;
     Method0044DC30(bits);
     int offset = m_0 & 7;
-    do {
-        unsigned char byte = (unsigned char)*data;
+    unsigned char *input = (unsigned char *)data;
+    unsigned char dataByte;
+    while (bits > 0) {
+        dataByte = *input;
         if (bits < 8 && (unsigned char)flag)
-            byte = (unsigned char)(byte << (8 - bits));
+            dataByte <<= 8 - bits;
         if (offset == 0) {
-            (m_0 >> 3)[m_c] = byte;
+            (m_0 >> 3)[m_c] = dataByte;
         } else {
-            m_c[m_0 >> 3] |= (unsigned char)(byte >> offset);
+            m_c[m_0 >> 3] |= dataByte >> offset;
             if (8 - offset < 8 && 8 - offset < bits)
-                ((m_0 >> 3) + 1)[m_c] =
-                    (unsigned char)(byte << (8 - offset));
+                ((m_0 >> 3) + 1)[m_c] = dataByte << (8 - offset);
         }
         if (bits >= 8)
             m_0 += 8;
         else
             m_0 += bits;
         bits -= 8;
-        data++;
-    } while (bits > 0);
+        input++;
+    }
 }
 
 // 0x0044e070 (two free helpers, tail jump to second)
@@ -113,10 +114,10 @@ void Func0044E070()
 void CBit21::Method0044E080(unsigned char *data, int bits,
                             unsigned char flag)
 {
-    int byteMatch = (unsigned char)((flag != 0) - 1);
     int i = (bits >> 3) - 1;
+    unsigned char byteMatch = flag ? 0 : 0xff;
     for (; i > 0; i--) {
-        if (i[data] == byteMatch) {
+        if (data[i] == byteMatch) {
             Method0044DE90();
         } else {
             Method0044DE70();
@@ -124,22 +125,23 @@ void CBit21::Method0044E080(unsigned char *data, int bits,
             return;
         }
     }
-    unsigned char *p = data + i;
     if (flag) {
-        if ((p[0] & 0xf0) == 0)
-            goto write4;
-    } else if ((p[0] & 0xf0) != 0xf0) {
-        goto write8;
+        if ((data[i] & 0xf0) == 0) {
+            Method0044DE90();
+            Write((char *)(data + i), 4, 1);
+        } else {
+            Method0044DE70();
+            Write((char *)(data + i), 8, 1);
+        }
     } else {
-        goto write4;
+        if ((data[i] & 0xf0) == 0xf0) {
+            Method0044DE90();
+            Write((char *)(data + i), 4, 1);
+        } else {
+            Method0044DE70();
+            Write((char *)(data + i), 8, 1);
+        }
     }
-write8:
-    Method0044DE70();
-    Write((char *)p, 8, 1);
-    return;
-write4:
-    Method0044DE90();
-    Write((char *)p, 4, 1);
 }
 
 // 0x0044e1a0 (ctor: clear flag at +0x258)
@@ -271,7 +273,7 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         return -1;
     }
     for (unsigned int i = 0; i < m_8; i++) {
-        if ((m_33c + i)->m_0.m_0 && (m_33c + i)->m_0.m_1.Equal(&id))
+        if ((i + m_33c)->m_0.m_0 && (i + m_33c)->m_0.m_1.Equal(&id))
             return i;
     }
     return -1;
@@ -440,11 +442,14 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     } else {
         o->m_34 = 0;
     }
-    o->m_30 = size * 8;
-    o->m_28 = 0;
-    o->m_2c = 0;
-    o->m_20 = v;
-    o->m_24 = unused;
+    {
+        int vv = v;
+        o->m_30 = size * 8;
+        o->m_28 = 0;
+        o->m_2c = 0;
+        o->m_20 = vv;
+        o->m_24 = unused;
+    }
     o->m_12 = src->m_12;
     o->m_10 = src->m_10;
     o->m_0 = src->m_0;
@@ -612,14 +617,14 @@ struct CUnk00463450 : CBase00463450 {
 
 CUnk00463450::CUnk00463450()
 {
-    int pair[2];
+    void *pair[2];
     pair[0] = 0;
     pair[1] = 0;
-    Helper00462DE0(&pair[1], &pair[0]);
-    pair[1] = (int)new CObj00463450;
+    Helper00462DE0((int *)&pair[1], (int *)&pair[0]);
+    pair[1] = new CObj00463450;
     ((CObj00463450 *)pair[1])->Method0044E700(g_obj004CE240);
     pair[0] = 0;
-    Method004633B0(&pair[0], &pair[1]);
+    Method004633B0((int *)&pair[0], (int *)&pair[1]);
 }
 
 // 0x004636c0 (ctor: member subobject ctor at +0)
@@ -701,22 +706,18 @@ struct CUnk00465320 {
 void CUnk00465320::Wrap()
 {
     int *p = (int *)((char *)this + 0xf46280);
-    int zero = 0;
-    int i = 2000;
-    int j;
-    do {
-        p[-0x1f40 / 4] = zero;
-        p[0] = zero;
-        p[-0x7a5080 / 4] = zero;
+    for (int i = 2000; i > 0; i--) {
+        p[-0x1f40 / 4] = 0;
+        p[0] = 0;
+        p[-0x7a5080 / 4] = 0;
         int *q = p - 0xf46280 / 4;
-        j = 1000;
-        do {
-            q[0] = zero;
-            q[0x7a3140 / 4] = zero;
+        for (int j = 1000; j > 0; j--) {
+            q[0] = 0;
+            q[0x7a3140 / 4] = 0;
             q += 0x1f40 / 4;
-        } while (--j);
+        }
         p++;
-    } while (--i);
+    }
 }
 
 // 0x00467c60 (file CRC32, returns byte count)

@@ -130,7 +130,10 @@ struct CUnk004103A0 {
 };
 static void Inc004103A0(CUnk004103A0 *p) { p->m_c++; }
 
-// ---- 0x0040e7c0: expr-node predicate (ecx=node, dl=char; jump table) ----
+// ---- 0x0040e7c0: expr-node predicate (ecx=node, dl=char, plain
+//      ret = free __fastcall; jump table).  Case order follows the
+//      original block order (0x81, 0x82, default, 0x5e, 0x98); the
+//      0x82 affinity is 'e'/'c', not 'd'/'c' (jump-table verified).
 struct CUnk0040E7C0 {
     unsigned char m_0;
     char _pad[7];
@@ -139,37 +142,36 @@ struct CUnk0040E7C0 {
     short m_1c;
     char _pad3[5];
     unsigned char m_23;
-    int Method(char c);
 };
 
-int CUnk0040E7C0::Method(char c)
+int __fastcall Func0040E7C0(CUnk0040E7C0 *p, char c)
 {
     if (c == 0x62) {
         return 1;
     }
-    CUnk0040E7C0 *p = this;
     while (p->m_0 == 0x9d || p->m_0 == 0x9c) {
         p = p->m_8;
     }
-    int op = p->m_0;
+    unsigned char op = p->m_0;
     if (op == 0x84) {
         op = p->m_23;
     }
     switch (op) {
+    case 0x81:
+        return c == 0x64 || c == 0x63;
+    case 0x82:
+        return c == 0x65 || c == 0x63;
+    default:
+        return 0;
     case 0x5e:
         return c == 0x61;
-    case 0x81:
-    case 0x82:
-        return c == 0x64 || c == 0x63;
-    case 0x83:
-        return 1;
     case 0x98:
         if (p->m_1c >= 0) {
             return 0;
         }
         return c == 0x64 || c == 0x63;
-    default:
-        return 0;
+    case 0x83:
+        return 1;
     }
 }
 
@@ -196,13 +198,17 @@ static void *Func0040FBE0(unsigned char c)
     }
 }
 
-// ---- 0x00414fb0: eax=op, ecx=a, edx=b (static register args) ----
+// ---- 0x00414fb0: eax=op, ecx=a, edx=b (static register args).
+//      Case order follows the original block order.  Callee shapes
+//      from the original call sites: 0x408130 is cdecl (b, a);
+//      0x40d690 takes eax + one stack arg (variadic-tail static);
+//      0x40d880 takes ebx=a + stack 0; 0x40d6b0 takes eax=1.
 extern void Helper00408130(void *a, void *b);
-extern void Helper0040D690(void *b);
-extern void Helper0040D880(int n);
+static void Helper0040D690(int a, ...);
+static void Helper0040D880(int a, ...);
 extern void Helper0040D430();
 extern void Helper004103D0();
-extern void Helper0040D6B0();
+static void Helper0040D6B0(int a);
 
 static void Func00414FB0(int op, void *a, void *b)
 {
@@ -210,9 +216,6 @@ static void Func00414FB0(int op, void *a, void *b)
         return;
     }
     switch (op) {
-    case -0x12:
-        Helper0040D6B0(); // eax=1 in the original
-        break;
     case -0x10:
     case -0xf:
     case -0xd:
@@ -220,21 +223,24 @@ static void Func00414FB0(int op, void *a, void *b)
     case -0xb:
     case -0x6:
     case -0x1:
-        Helper00408130(a, b);
+        Helper00408130(b, a);
         break;
-    case -0xa:
-        Helper004103D0();
+    case -0x7:
+        Helper0040D690(*(int *)a, b);
+        Helper0040D880((int)a, 0);
+        Helper00408130(b, a);
+        break;
+    case -0x5:
+        Helper0040D690((int)a, b);
         break;
     case -0x8:
         Helper0040D430();
         break;
-    case -0x7:
-        Helper0040D690(b); // eax=[a] in the original
-        Helper0040D880(0); // ebx=a in the original
-        Helper00408130(a, b);
+    case -0xa:
+        Helper004103D0();
         break;
-    case -0x5:
-        Helper0040D690(b); // eax=a in the original
+    case -0x12:
+        Helper0040D6B0(1);
         break;
     default:
         break;
@@ -282,13 +288,19 @@ static int Func00415E40(CUnk00415E40 *p)
     }
 }
 
-// ---- 0x004177f0: eax=a, ecx=b, dl=op (register args, jump table) ----
+// ---- 0x004177f0: eax=a, ecx=b, dl=op (unsigned char, static
+//      register args; jump table).  Case groups/order verified
+//      against the original jump table.  Callee shapes: 0x40fce0
+//      and 0x4158d0 are cdecl (pa->m_0, pb->m_0) in both groups;
+//      0x40f240/0x416bd0 take eax=pa->m_0 + stack pb->m_0
+//      (variadic-tail statics); 0x40e580 takes ebx=pb->m_0,
+//      edi=pa->m_0; 0x40f150 takes esi=pb->m_0/m_4, ebx=pa->m_0.
 extern void Helper0040FCE0(int a, int b);
 extern void Helper004158D0(int a, int b);
-extern void Helper0040E580();
-extern void Helper0040F240(int b);
-extern void Helper0040F150();
-extern void Helper00416BD0(int b);
+static void Helper0040E580(int x, int y);
+static void Helper0040F240(int a, ...);
+static void Helper0040F150(int x, int y);
+static void Helper00416BD0(int a, ...);
 
 struct CNode004177F0 {
     int m_0;
@@ -296,75 +308,83 @@ struct CNode004177F0 {
     CNode004177F0 *m_8;
 };
 
-static void Func004177F0(void *a, void *b, int op)
+static void Func004177F0(void *a, void *b, unsigned char op)
 {
     CNode004177F0 *pa = ((CNode004177F0 *)a)->m_8;
     CNode004177F0 *pb = (CNode004177F0 *)b;
     switch (op) {
-    case -0x60:
-    case -0x3e:
+    case 0xa0:
+    case 0xc2:
         Helper0040FCE0(pa->m_0, pb->m_0);
         break;
-    case -0x52:
-    case -0x51:
+    case 0xae:
+    case 0xaf:
         Helper004158D0(pa->m_0, pb->m_0);
         break;
-    case -0x4d:
-    case -0x45:
-    case -0x3b:
-    case -0x38:
-    case -0x36:
-    case -0x34:
-    case -0x2a:
-    case -0x28:
-    case -0x27:
-    case -0x24:
-    case -0x23:
-    case -0x1e:
-        Helper0040E580(); // ebx=[b], edi=[a] in the original
+    case 0xb3:
+    case 0xbb:
+    case 0xc5:
+    case 0xc8:
+    case 0xca:
+    case 0xcc:
+    case 0xd6:
+    case 0xd8:
+    case 0xd9:
+    case 0xdc:
+    case 0xdd:
+    case 0xe2:
+        Helper0040E580(pb->m_0, pa->m_0);
         break;
-    case -0x3f:
-    case -0x3a:
-    case -0x32:
-    case -0x31:
-        Helper0040F240(pb->m_0); // eax=[a] in the original
+    case 0xc1:
+    case 0xc6:
+    case 0xce:
+    case 0xcf:
+        Helper0040F240(pa->m_0, pb->m_0);
         break;
-    case -0x39:
-    case -0x37:
-    case -0x2e:
-    case -0x29:
-    case -0x1f:
-    case -0x1d:
-    case -0x12:
-    case -0xd:
-        Helper004158D0(pb->m_0, pa->m_0);
+    case 0xc7:
+    case 0xc9:
+    case 0xd2:
+    case 0xd7:
+    case 0xe1:
+    case 0xe3:
+    case 0xee:
+    case 0xf3:
+        Helper004158D0(pa->m_0, pb->m_0);
         break;
-    case -0x2d:
-    case -0x2b:
-    case -0x25:
-        Helper0040F150(); // esi=[b], ebx=[a] in the original
+    case 0xd3:
+    case 0xd5:
+    case 0xdb:
+        Helper0040F150(pb->m_0, pa->m_0);
         break;
-    case -0x16:
-    case -0x11:
-        Helper00416BD0(pb->m_0); // eax=[a] in the original
+    case 0xea:
+    case 0xef:
+        Helper00416BD0(pa->m_0, pb->m_0);
         break;
-    case -0x14:
-        Helper0040F150(); // esi=[b+4], ebx=[a] in the original
+    case 0xec:
+        Helper0040F150(pb->m_4, pa->m_0);
         break;
     default:
         break;
     }
 }
 
-// ---- 0x00420800: eax=this (register arg), complex sqlite-ish body ----
-extern void *Helper0041C720();
+// ---- 0x00420800: eax=this (static register arg), 6 stack args,
+//      SQLite NestedParse family (CREATE TABLE / DELETE FROM
+//      strings).  Callee shapes from the original call sites:
+//      0x41c720 eax=this; 0x40edd0 cdecl (db, g, name);
+//      0x41abf0 variadic (fmt, ...); 0x416230 eax=this + stack
+//      (entry, y, 1, g); 0x414e70 eax=g, ecx=y, edx=0x60 + stack
+//      a2; 0x414dd0 eax=entry + stack (0x27, a2, db/y, edi);
+//      0x415110 eax=-1, ecx=-14, edx=3 + stack entry; tail
+//      0x40d660 eax=entry, dl=flag.
+static void *Helper0041C720(void *p);
 extern int Helper0040EDD0(void *a, void *b, void *c);
-extern void Helper0041ABF0(const char *fmt, void *a, void *b, void *c);
-extern void Helper00416230(void *a, void *b, int c, void *d);
-extern void Helper00414E70(void *a);
-extern void Helper00414DD0(void *a, void *b, void *c, int d);
-extern void Helper00415110(void *a);
-extern void Helper0040D660();
+extern void Helper0041ABF0(const char *fmt, ...);
+static void Helper00416230(void *p, ...);
+static void Helper00414E70(void *g, void *y, int n, ...);
+static void Helper00414DD0(void *entry, ...);
+static void Helper00415110(int a, int b, int c, ...);
+static void Helper0040D660(void *entry, int dummy, unsigned char flag);
 extern int g_004B30DC;
 extern int g_004B30E0;
 extern char g_004B7580[];
@@ -379,35 +399,40 @@ struct CUnk00420800 {
 static void Func00420800(CUnk00420800 *p, int a1, int a2, int a3, int a4,
                          int a5, int a6)
 {
+    void *name;
+    char *entry;
+    void *x;
     char flag = 0;
     void *db = p->m_0;
-    void *x = Helper0041C720(); // eax=this in the original
+    x = Helper0041C720(p);
     if (!x) {
         return;
     }
-    char *entry = (char *)*(void **)((char *)db + 8) + a1 * 16;
-    void *name = *(void **)entry;
+    entry = (char *)*(void **)((char *)db + 8) + a1 * 16;
+    name = *(void **)entry;
     void *g = (void *)g_004B30DC;
-    if (!Helper0040EDD0(db, g, name)) {
-        Helper0041ABF0(g_004B75A0, x, g, (void *)g_004B30E0);
+    void *y = (void *)Helper0040EDD0(db, g, name);
+    void *edi;
+    if (!y) {
+        Helper0041ABF0(g_004B75A0, name, g, (void *)g_004B30E0);
         db = p->m_19c;
+        edi = (void *)a2;
         flag = 1;
     } else {
-        void *y = *(void **)((char *)x + 0x18);
-        Helper00416230(entry, y, 1, g);
+        db = *(void **)((char *)y + 0x18);
+        Helper00416230(p, entry, db, 1, g);
         if (a4) {
             Helper0041ABF0(g_004B7580, *(void **)entry, (void *)a3,
                            (void *)a4);
         } else {
-            Helper00414E70((void *)a2); // eax=g, ecx=y, edx=0x60
+            Helper00414E70(g, db, 0x60, a2);
         }
-        db = y;
+        edi = g;
     }
-    Helper00414DD0(entry, (void *)a6, db, 0x27); // eax=entry
-    Helper00415110(entry); // ecx=-14, edx=3, eax=-1
-    (void)flag;
+    Helper00414DD0(entry, 0x27, a2, db, edi);
     (void)a5;
-    Helper0040D660(); // tail jump: eax=entry, dl=flag
+    Helper00415110(-1, -14, 3, entry);
+    Helper0040D660(entry, 0, flag);
 }
 
 // ---- BitStream family (m_0 bits used, m_4 allocated, m_8 read
@@ -487,33 +512,32 @@ unsigned char CUnk0044DB30::ReadCompressed(unsigned char *output,
         hiByte = 0xff;
         loByte = 0xf0;
     }
+    unsigned char *out = output;
     while (byteCount > 0) {
         if (m_8 + 1 > m_0) {
             return 0;
         }
-        if ((m_c[m_8 >> 3] & (0x80 >> (m_8 % 8))) == 0) {
-            m_8++;
-            return ReadBits0044DA70(output, byteCount * 8 + 8, 1) != 0;
-        }
+        int bit = (m_c[m_8 >> 3] & (0x80 >> (m_8 % 8))) != 0;
         m_8++;
-        output[byteCount] = hiByte;
+        if (!bit) {
+            return ReadBits0044DA70(out, byteCount * 8 + 8, 1) != 0;
+        }
+        out[byteCount] = hiByte;
         byteCount--;
     }
-    if (m_8 + 1 > m_0) {
+    if (m_0 < m_8 + 1) {
         return 0;
     }
     if (!ReadBit0044D840(&hiByte)) {
         return 0;
     }
-    unsigned char *p = output + byteCount;
+    unsigned char *p = out + byteCount;
     if (hiByte) {
-        if (!ReadBits0044DA70(p, 4, 1)) {
-            return 0;
+        if (ReadBits0044DA70(p, 4, 1)) {
+            *p |= loByte;
+            return 1;
         }
-        *p |= loByte;
-        return 1;
-    }
-    if (ReadBits0044DA70(p, 8, 1)) {
+    } else if (ReadBits0044DA70(p, 8, 1)) {
         return 1;
     }
     return 0;
@@ -686,16 +710,21 @@ void CUnk0044E360::Insert(int *value)
     }
 }
 
-// ---- 0x0044e970: performance-counter time (ebx register arg) ----
-__declspec(dllimport) int Import004B2100(void *freq);
-__declspec(dllimport) int Import004B20B4(void *counter);
+// ---- 0x0044e970: performance-counter time in ms.  No stack arg
+//      in the original (callers pass nothing); imports are
+//      __stdcall (no caller cleanup).  Real __int64 arithmetic so
+//      the compiler emits its own _allmul/_alldiv/_allrem calls
+//      (callee-cleanup, ecx preserved across them) instead of
+//      explicit cdecl helper calls.  The second multiply's high
+//      dword travels in incoming EBX in the original (ebx-arg
+//      entry; callers happen to hold 0 there), so this remains a
+//      candidate, not a claimed match.
+__declspec(dllimport) int __stdcall Import004B2100(void *freq);
+__declspec(dllimport) int __stdcall Import004B20B4(void *counter);
 extern unsigned char g_004ED580;
 extern __int64 g_004ED578;
-extern __int64 Helper004A0E80(__int64 a, __int64 b); // _allmul
-extern __int64 Helper004A11F0(__int64 a, __int64 b); // _alldiv
-extern __int64 Helper004A0D10(__int64 a, __int64 b); // _allrem
 
-__int64 Func0044E970(__int64 a)
+__int64 Func0044E970()
 {
     if (!g_004ED580) {
         Import004B2100(&g_004ED578);
@@ -703,19 +732,8 @@ __int64 Func0044E970(__int64 a)
     }
     __int64 counter;
     Import004B20B4(&counter);
-    unsigned int counterLow = (unsigned int)counter;
-    unsigned int aHigh = (unsigned int)(a >> 32);
-    __int64 t1 = Helper004A0E80(
-        ((__int64)counterLow << 32) | aHigh, 1000);
-    __int64 q = Helper004A11F0(t1, g_004ED578);
-    __int64 t2 = Helper004A0E80(
-        ((__int64)aHigh << 32) | counterLow, 1000);
-    __int64 r = Helper004A0D10(t2, g_004ED578);
-    __int64 t3 = Helper004A0E80(
-        ((__int64)(unsigned int)(counter >> 32) << 32) |
-            (unsigned int)q,
-        1000);
-    return r + t3;
+    __int64 q = (counter * 1000) / g_004ED578;
+    return (((counter >> 32) * 1000) % g_004ED578) + q * 1000;
 }
 
 // ---- 0x0044ec50: tree iterator advance ----
@@ -817,28 +835,29 @@ struct CUnk0044FF40 {
 unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
 {
     if (m_33c && m_4 != 1) {
-        unsigned short *cnt = count;
-        int found = 0;
+        unsigned short &cnt = *count;
         if (out) {
+            int found = 0;
             for (int i = 0; i < m_8; i++) {
                 if (m_33c[i].m_0 && m_33c[i].m_cb0 == 8) {
-                    if (found < *cnt) {
-                        out->m_0 = m_33c[i].m_1;
-                        out->m_4 = m_33c[i].m_5;
+                    if (found < cnt) {
+                        *out = *(CId30 *)((char *)&m_33c[i] + 1);
                     }
                     out++;
                     found++;
                 }
             }
+            cnt = (unsigned short)found;
         } else {
+            int found = 0;
             CEntry0044FF40 *e = m_33c;
             for (int i = m_8; i > 0; i--, e++) {
                 if (e->m_0 && e->m_cb0 == 8) {
                     found++;
                 }
             }
+            cnt = (unsigned short)found;
         }
-        *cnt = (unsigned short)found;
         return 0;
     }
     *count = 0;
@@ -974,49 +993,116 @@ void CUnk00450F10::Insert(int *value, unsigned int pos)
     }
 }
 
-// ---- bigint limb add/sub family (carry chains; originals use
-//      adc/sbb sequences not producible from plain C++ without
-//      inline asm, written here with __int64 carry propagation) ----
-static void SubLimbs30(unsigned int *dst, unsigned int *src, int groups)
-{
-    unsigned __int64 borrow = 0;
-    int total = 4 + groups * 4;
-    for (int i = 0; i < total; i++) {
-        unsigned __int64 v =
-            (unsigned __int64)dst[i] - src[i] - borrow;
-        dst[i] = (unsigned int)v;
-        borrow = (v >> 63) & 1;
-    }
-}
-
-static void AddLimbs30(unsigned int *dst, unsigned int *src, int groups)
-{
-    unsigned __int64 carry = 0;
-    int total = 4 + groups * 4;
-    for (int i = 0; i < total; i++) {
-        unsigned __int64 v =
-            (unsigned __int64)dst[i] + src[i] + carry;
-        dst[i] = (unsigned int)v;
-        carry = v >> 32;
-    }
-}
-
+// ---- bigint limb add/sub family (RSA bigint).  The originals
+//      are inline-asm carry chains (adc/sbb + jecxz/loop, frame
+//      with a groups local) -- no plain C++ form produces this
+//      sequence, and the shape (groups local stored before the
+//      asm block, esi=src/edi=dst/ecx=groups) is exactly what a
+//      C++ function with an __asm block compiles to.  FLAGGED:
+//      __asm scaffolding per brief; revisit for all-C++ end goal.
 void Func004510C0(unsigned int *dst, unsigned int *src)
 {
-    SubLimbs30(dst, src, 0);
+    int groups = 0;
+    __asm {
+        mov esi, src
+        mov edi, dst
+        mov ecx, groups
+        mov eax, [esi]
+        xor edx, edx
+        sub [edi], eax
+        mov eax, [esi + 4]
+        sbb [edi + 4], eax
+        mov eax, [esi + 8]
+        sbb [edi + 8], eax
+        mov eax, [esi + 12]
+        sbb [edi + 12], eax
+        jecxz sub0_done
+    sub0_loop:
+        inc edx
+        inc edx
+        mov eax, [esi + edx * 8]
+        sbb [edi + edx * 8], eax
+        mov eax, [esi + edx * 8 + 4]
+        sbb [edi + edx * 8 + 4], eax
+        mov eax, [esi + edx * 8 + 8]
+        sbb [edi + edx * 8 + 8], eax
+        mov eax, [esi + edx * 8 + 12]
+        sbb [edi + edx * 8 + 12], eax
+        loop sub0_loop
+    sub0_done:
+    }
 }
 
 void Func00451120(unsigned int *dst, unsigned int *src)
 {
-    AddLimbs30(dst, src, 0);
+    int groups = 0;
+    __asm {
+        mov esi, src
+        mov edi, dst
+        mov ecx, groups
+        mov eax, [esi]
+        xor edx, edx
+        add [edi], eax
+        mov eax, [esi + 4]
+        adc [edi + 4], eax
+        mov eax, [esi + 8]
+        adc [edi + 8], eax
+        mov eax, [esi + 12]
+        adc [edi + 12], eax
+        jecxz add0_done
+    add0_loop:
+        inc edx
+        inc edx
+        mov eax, [esi + edx * 8]
+        adc [edi + edx * 8], eax
+        mov eax, [esi + edx * 8 + 4]
+        adc [edi + edx * 8 + 4], eax
+        mov eax, [esi + edx * 8 + 8]
+        adc [edi + edx * 8 + 8], eax
+        mov eax, [esi + edx * 8 + 12]
+        adc [edi + edx * 8 + 12], eax
+        loop add0_loop
+    add0_done:
+    }
 }
 
 void Func00451180(unsigned int *dst, unsigned int *src)
 {
-    AddLimbs30(dst, src, 1);
+    int groups = 1;
+    __asm {
+        mov esi, src
+        mov edi, dst
+        mov ecx, groups
+        mov eax, [esi]
+        xor edx, edx
+        add [edi], eax
+        mov eax, [esi + 4]
+        adc [edi + 4], eax
+        mov eax, [esi + 8]
+        adc [edi + 8], eax
+        mov eax, [esi + 12]
+        adc [edi + 12], eax
+        jecxz add1_done
+    add1_loop:
+        inc edx
+        inc edx
+        mov eax, [esi + edx * 8]
+        adc [edi + edx * 8], eax
+        mov eax, [esi + edx * 8 + 4]
+        adc [edi + edx * 8 + 4], eax
+        mov eax, [esi + edx * 8 + 8]
+        adc [edi + edx * 8 + 8], eax
+        mov eax, [esi + edx * 8 + 12]
+        adc [edi + edx * 8 + 12], eax
+        loop add1_loop
+    add1_done:
+    }
 }
 
-// ---- 0x004511e0: shift 8-limb array left by bits ----
+// ---- 0x004511e0: shift 8-limb array left by bits.  The bit
+//      shift is unrolled ascending in the original, each limb
+//      combining its own left shift with the previous limb's
+//      right shift (previous value kept in a register).
 void Func004511E0(unsigned int *a, unsigned int bits)
 {
     unsigned int words = bits >> 5;
@@ -1025,34 +1111,137 @@ void Func004511E0(unsigned int *a, unsigned int bits)
         int i = 7 - (int)words;
         if (i >= 0) {
             unsigned int *dst = a + i + words;
-            for (; i >= 0; i--) {
+            for (; i >= 0;) {
                 *dst = a[i];
+                i--;
                 dst--;
             }
         }
         memset(a, 0, words * 4);
     }
     if (rem) {
-        for (int i = 7; i > 0; i--) {
-            a[i] = (a[i] << rem) | (a[i - 1] >> (32 - rem));
-        }
-        a[0] <<= rem;
+        unsigned int prev = a[0];
+        a[0] = prev << rem;
+        unsigned int cur = a[1];
+        a[1] = (cur << rem) | (prev >> (32 - rem));
+        prev = cur;
+        cur = a[2];
+        a[2] = (cur << rem) | (prev >> (32 - rem));
+        prev = cur;
+        cur = a[3];
+        a[3] = (cur << rem) | (prev >> (32 - rem));
+        prev = cur;
+        cur = a[4];
+        a[4] = (cur << rem) | (prev >> (32 - rem));
+        prev = cur;
+        cur = a[5];
+        a[5] = (cur << rem) | (prev >> (32 - rem));
+        prev = cur;
+        cur = a[6];
+        a[6] = (cur << rem) | (prev >> (32 - rem));
+        prev = cur;
+        cur = a[7];
+        a[7] = (cur << rem) | (prev >> (32 - rem));
     }
 }
 
 void Func00451340(unsigned int *dst, unsigned int *src)
 {
-    SubLimbs30(dst, src, 1);
+    int groups = 1;
+    __asm {
+        mov esi, src
+        mov edi, dst
+        mov ecx, groups
+        mov eax, [esi]
+        xor edx, edx
+        sub [edi], eax
+        mov eax, [esi + 4]
+        sbb [edi + 4], eax
+        mov eax, [esi + 8]
+        sbb [edi + 8], eax
+        mov eax, [esi + 12]
+        sbb [edi + 12], eax
+        jecxz sub1_done
+    sub1_loop:
+        inc edx
+        inc edx
+        mov eax, [esi + edx * 8]
+        sbb [edi + edx * 8], eax
+        mov eax, [esi + edx * 8 + 4]
+        sbb [edi + edx * 8 + 4], eax
+        mov eax, [esi + edx * 8 + 8]
+        sbb [edi + edx * 8 + 8], eax
+        mov eax, [esi + edx * 8 + 12]
+        sbb [edi + edx * 8 + 12], eax
+        loop sub1_loop
+    sub1_done:
+    }
 }
 
-void Func004514D0(unsigned int *dst, unsigned int *src)
+void Func004514d0(unsigned int *dst, unsigned int *src)
 {
-    SubLimbs30(dst, src, 3);
+    int groups = 3;
+    __asm {
+        mov esi, src
+        mov edi, dst
+        mov ecx, groups
+        mov eax, [esi]
+        xor edx, edx
+        sub [edi], eax
+        mov eax, [esi + 4]
+        sbb [edi + 4], eax
+        mov eax, [esi + 8]
+        sbb [edi + 8], eax
+        mov eax, [esi + 12]
+        sbb [edi + 12], eax
+        jecxz sub3_done
+    sub3_loop:
+        inc edx
+        inc edx
+        mov eax, [esi + edx * 8]
+        sbb [edi + edx * 8], eax
+        mov eax, [esi + edx * 8 + 4]
+        sbb [edi + edx * 8 + 4], eax
+        mov eax, [esi + edx * 8 + 8]
+        sbb [edi + edx * 8 + 8], eax
+        mov eax, [esi + edx * 8 + 12]
+        sbb [edi + edx * 8 + 12], eax
+        loop sub3_loop
+    sub3_done:
+    }
 }
 
-void Func004516C0(unsigned int *dst, unsigned int *src)
+void Func004516c0(unsigned int *dst, unsigned int *src)
 {
-    AddLimbs30(dst, src, 3);
+    int groups = 3;
+    __asm {
+        mov esi, src
+        mov edi, dst
+        mov ecx, groups
+        mov eax, [esi]
+        xor edx, edx
+        add [edi], eax
+        mov eax, [esi + 4]
+        adc [edi + 4], eax
+        mov eax, [esi + 8]
+        adc [edi + 8], eax
+        mov eax, [esi + 12]
+        adc [edi + 12], eax
+        jecxz add3_done
+    add3_loop:
+        inc edx
+        inc edx
+        mov eax, [esi + edx * 8]
+        adc [edi + edx * 8], eax
+        mov eax, [esi + edx * 8 + 4]
+        adc [edi + edx * 8 + 4], eax
+        mov eax, [esi + edx * 8 + 8]
+        adc [edi + edx * 8 + 8], eax
+        mov eax, [esi + edx * 8 + 12]
+        adc [edi + edx * 8 + 12], eax
+        loop add3_loop
+    add3_done:
+    }
 }
 
 // ---- 0x00451910: virtual Send wrapper (12 stack args) ----
@@ -1091,13 +1280,17 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                                    int a8, int a9, int a10, int a11,
                                    int a12)
 {
-    CId30 id(a6, (unsigned short)a1);
-    (void)a7;
+    // CId constructed inline in the argument list: the original
+    // pushes a12..a8, builds the id in place (sub esp,8), then
+    // pushes a5..a1.  Pre-constructing it preloads a6/a1 and
+    // delays the word store past the a1 push.
     if (a2) {
-        return V21(a1, ((int *)a2)[3], ((int *)a2)[0], a3, a4, a5, id,
-                   a8, a9, a10, a11, a12);
+        return V21(a1, ((int *)a2)[3], ((int *)a2)[0], a3, a4, a5,
+                   CId30(a6, (unsigned short)a1), a8, a9, a10, a11,
+                   a12);
     }
-    return V21(a1, 0, 0, a3, a4, a5, id, a8, a9, a10, a11, a12);
+    return V21(a1, 0, 0, a3, a4, a5, CId30(a6, (unsigned short)a1),
+               a8, a9, a10, a11, a12);
 }
 
 // ---- 0x00452e40: bigint combine (cdecl, 10 args) ----
@@ -1134,15 +1327,7 @@ void Func00452E40(void *a1, int a2, int a3, int a4, int a5, void *a6,
     *(C4Limbs30 *)local4 = *(C4Limbs30 *)local1;
     unsigned int *p8 = (unsigned int *)a8;
     unsigned int *p10 = (unsigned int *)a10;
-    p10[0] = p8[0];
-    p10[1] = p8[1];
-    p10[2] = p8[2];
-    p10[3] = p8[3];
-    (void)a3;
-    (void)a4;
-    (void)a5;
-    (void)a7;
-    (void)a9;
+    *(C4Limbs30 *)p10 = *(C4Limbs30 *)p8;
     if (Helper00450FF0(p8, local4)) {
         Helper004510C0(p10, local1);
     } else {
@@ -1172,10 +1357,13 @@ extern "C" int anchor30(void *p)
            Get0040F4A0((CUnk0040F4A0 *)p) +
            (int)Func0040FBE0(6) +
            (Inc004103A0((CUnk004103A0 *)p), 0) +
-           (Func00414FB0(0, p, p), 0) +
+           (Func00414FB0(*(int *)p, p, (char *)p + 4), 0) +
            Func00415E40((CUnk00415E40 *)p) +
-           (Func004177F0(p, p, 0), 0) +
-           (Func00420800((CUnk00420800 *)p, 0, 0, 0, 0, 0, 0), 0);
+           (Func004177F0(p, (char *)p + 4, *(unsigned char *)p), 0) +
+           (Func00420800((CUnk00420800 *)p, *(int *)p, ((int *)p)[1],
+                         ((int *)p)[2], ((int *)p)[3],
+                         ((int *)p)[4], ((int *)p)[5]),
+           0);
 }
 
 // Declaration-only static callees need bodies for modern MSVC (C2129);
@@ -1187,4 +1375,73 @@ static __declspec(noinline) int Func00407BF0(CSub0040BDD0 *p)
 static __declspec(noinline) int Func0040C340(CSub0040C370 *p)
 {
     return *(int *)p;
+}
+
+// Shaped dummy bodies for the static callees above: parameter use
+// mirrors the original call-site register choices (eax/variadic
+// tail, ebx/esi/edi live-across-call shapes).
+static __declspec(noinline) void Helper0040D690(int a, ...)
+{
+    Helper00408130((void *)a, 0);
+}
+static __declspec(noinline) void Helper0040D880(int a, ...)
+{
+    Helper00408130((void *)a, 0);
+    Helper00408130(0, (void *)a);
+}
+static __declspec(noinline) void Helper0040D6B0(int a)
+{
+    Helper00408130((void *)a, 0);
+}
+static __declspec(noinline) void Helper0040E580(int x, int y)
+{
+    Helper00408130((void *)x, (void *)y);
+    Helper00408130((void *)y, (void *)x);
+}
+static __declspec(noinline) void Helper0040F240(int a, ...)
+{
+    Helper00408130((void *)a, 0);
+}
+static __declspec(noinline) void Helper0040F150(int x, int y)
+{
+    int v = *(int *)x;
+    Helper00408130((void *)v, (void *)y);
+    Helper00408130((void *)y, (void *)x);
+}
+static __declspec(noinline) void Helper00416BD0(int a, ...)
+{
+    Helper00408130((void *)a, 0);
+}
+static __declspec(noinline) void *Helper0041C720(void *p)
+{
+    void *v = *(void **)p;
+    Helper00408130(v, p);
+    return v;
+}
+static __declspec(noinline) void Helper00416230(void *p, ...)
+{
+    Helper00408130(p, 0);
+    Helper00408130(0, p);
+}
+static __declspec(noinline) void Helper00414E70(void *g, void *y, int n,
+                                                ...)
+{
+    Helper00408130(g, y);
+    Helper00408130((void *)n, g);
+}
+static __declspec(noinline) void Helper00414DD0(void *entry, ...)
+{
+    Helper00408130(entry, 0);
+    Helper00408130(0, entry);
+}
+static __declspec(noinline) void Helper00415110(int a, int b, int c, ...)
+{
+    Helper00408130((void *)a, (void *)b);
+    Helper00408130((void *)c, (void *)a);
+}
+static __declspec(noinline) void Helper0040D660(void *entry, int dummy,
+                                                unsigned char flag)
+{
+    Helper00408130(entry, (void *)(int)flag);
+    Helper00408130((void *)dummy, entry);
 }

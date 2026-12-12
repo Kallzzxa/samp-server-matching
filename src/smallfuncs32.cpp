@@ -233,7 +233,7 @@ struct CObjPool32 {
         };
     };
     void Method00467490();
-    CObj32 *Method00467470(int id);
+    CObj32 *Method00467470(unsigned short id);
     unsigned short Wrap00467530(int model, int a, int b, int c, int d, int e);
     unsigned short Wrap004676E0(unsigned short id);
 };
@@ -320,9 +320,9 @@ void CUnk00467200::Wrap(unsigned short id)
         CBit32 bs;
         bs.Write((char *)&pid, 16, 1);
         for (int i = 0; i < 1000; i++) {
-            if (m_6000[pid * 1000 + i]) {
+            if (m_6000[id * 1000 + i]) {
                 g_004FC438->Send00493C10(g_sz004BB324, &bs, i, 2);
-                m_6000[pid * 1000 + i] = 0;
+                m_6000[id * 1000 + i] = 0;
             }
         }
     }
@@ -334,15 +334,12 @@ unsigned short CObjPool32::Wrap00467530(int model, int a, int b, int c,
 {
     if (model >= 400 && model <= 611) {
         unsigned short id = 1;
-        for (;;) {
+        do {
             if (!m_2014[id]) {
                 break;
             }
             id++;
-            if (id == 2000) {
-                break;
-            }
-        }
+        } while (id != 2000);
         if (id == 2000) {
             return 0xffff;
         }
@@ -368,9 +365,9 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     if (id < 2000 && m_2014[id] && pool) {
         float bestdist = 100000.0f;
         int count = pool->m_30d50;
+        unsigned short i = 0;
         if (count >= 0) {
-            unsigned short i;
-            for (i = 0; (int)i <= count; i++) {
+            do {
                 if (i < 1000 && pool->m_24de4[i] && !pool->m_2de6c[i]) {
                     CPlayer32 *player = pool->m_25d84[i];
                     if (player->m_2f95 && player->m_2f95 != 9 &&
@@ -385,7 +382,7 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
                         }
                     }
                 }
-            }
+            } while (++i <= count);
         }
     }
     return (unsigned short)best;
@@ -493,13 +490,19 @@ void Func004697F0(char *a, char *b, char *out, int size)
     char ctx[0x6c];
     char digest[32];
     Helper004695C0(ctx);
-    int len = (int)strlen(a);
-    if (len) {
-        Helper00469610(ctx, a, strlen(a));
+    {
+        char *s = b;
+        int len = (int)strlen(s);
+        if (len) {
+            Helper00469610(ctx, s, strlen(s));
+        }
     }
-    len = (int)strlen(a);
-    if (len) {
-        Helper00469610(ctx, a, strlen(a));
+    {
+        char *s = b;
+        int len = (int)strlen(s);
+        if (len) {
+            Helper00469610(ctx, s, strlen(s));
+        }
     }
     Helper00469670(ctx, digest);
     Helper004697B0(hex, digest);
@@ -774,14 +777,17 @@ int Func0046FA70(void *out, char *name)
 // 0x00470990 (PAWN native: player IP / name message)
 int Func00470990(void *amx, int *params)
 {
-    unsigned short id = (unsigned short)params[1];
-    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
+    int len;
+    unsigned int ip;
+    CId32 pid;
+    int *p = params;
+    if ((unsigned short)p[1] >= 1000 ||
+        !g_004FC438->m_8->m_24de4[(unsigned short)p[1]]) {
         return 0;
     }
-    int len;
-    CId32 pid;
-    g_004FC438->m_40->GetId(&pid, params[1]);
-    Helper00403100(amx, params[2], (int *)&params);
+    g_004FC438->m_40->GetId(&pid, p[1]);
+    ip = pid.m_0;
+    Helper00403100(amx, p[2], (int *)&params);
     Helper004031D0((int)params, &len);
     char *str;
     if (len > 0) {
@@ -794,10 +800,10 @@ int Func00470990(void *amx, int *params)
     }
     str = 0;
 done:;
-    char *name = g_004FC438->m_8->GetName((unsigned short)params[1]);
-    g_004FC438->Method004940E0(name, Import004B2258(*(CInAddr32 *)&pid.m_0),
+    char *name = g_004FC438->m_8->GetName((unsigned short)p[1]);
+    g_004FC438->Method004940E0(name, Import004B2258(*(CInAddr32 *)&ip),
                                str);
-    g_004FC438->Method00494040((unsigned short)params[1]);
+    g_004FC438->Method00494040(*(unsigned short *)&p[1]);
     return 1;
 }
 
@@ -829,18 +835,20 @@ struct CDef004717E0 {
 
 int Func004717E0(CDef004717E0 *s)
 {
-    int model;
     int respawn = s->m_20;
     if (respawn != -1) {
         respawn *= 1000;
     }
-    model = s->m_4;
+    int model = s->m_4;
     if (model == 0x21a || model == 0x219) {
         Helper00491FA0(g_sz004BE4F8);
         return 0;
     }
     int n = s->m_0 / 4;
-    int vec[3] = {s->m_8, s->m_c, s->m_10};
+    int vec[3];
+    vec[2] = s->m_10;
+    vec[0] = s->m_8;
+    vec[1] = s->m_c;
     unsigned short id = g_004FC438->m_c->Wrap00467530(
         model, (int)vec, s->m_14, s->m_18, s->m_1c, respawn);
     if (id && id != 0xffff && n >= 9 && s->m_24) {
@@ -913,10 +921,11 @@ done:
 int Func00472B70(void *amx, int *params)
 {
     CBit32 bs;
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        g_004FC438->m_8->m_2334[(unsigned short)params[1]] = 0;
-        g_004FC438->Send00493C10(g_sz004BE528, &bs, params[1], 2);
+    unsigned short id = (unsigned short)params[1];
+    CPlayerPool32 *pool = g_004FC438->m_8;
+    if (id < 1000 && pool->m_24de4[id]) {
+        pool->m_2334[id] = 0;
+        g_004FC438->Send00493C10(g_sz004BE528, &bs, id, 2);
         return 1;
     }
     return 0;
@@ -956,11 +965,11 @@ int Func004739B0(void *amx, int *params)
     rak->GetId(&id, params[1]);
     char *stats = (char *)rak->V00473B70(id);
     if (stats) {
-        stats += 0x2f8;
-        if (stats) {
-            f = (float)(*(unsigned __int64 *)(stats + 0x98) *
+        char *sub = stats + 0x2f8;
+        if (sub != 0) {
+            f = (float)(*(unsigned __int64 *)(sub + 0x98) *
                         g_004BA754 /
-                        *(unsigned __int64 *)(stats + 0xc0));
+                        *(unsigned __int64 *)(sub + 0xc0));
         }
     }
     return *(int *)&f;
@@ -994,18 +1003,20 @@ int Func00473C80(void *amx, int *params)
         Helper00491FA0(g_sz004BE59C, params[0]);
         return 0;
     }
-    int cell;
     int len;
-    Helper00403100(amx, params[1], &cell);
-    Helper004031D0(cell, &len);
-    char *str = 0;
+    Helper00403100(amx, params[1], (int *)&params);
+    Helper004031D0((int)params, &len);
+    char *str;
     if (len > 0) {
         char *tmp = (char *)_alloca(len + 1);
         if (tmp) {
-            Helper00403350(tmp, cell, 0, len + 1);
+            Helper00403350(tmp, (int)params, 0, len + 1);
             str = tmp;
+            goto done;
         }
     }
+    str = 0;
+done:
     return g_004FC438->m_3c->Method00482FD0(str, params[2], params[3],
                                             params, amx);
 }
@@ -1059,8 +1070,8 @@ int Func00473FF0(void *amx, int *params)
 // 0x00474240 (PAWN native: split a player string at ':')
 int Func00474240(void *amx, int *params)
 {
-    __declspec(align(4)) char buf1[32] = {0};
-    __declspec(align(4)) char buf2[32] = {0};
+    char buf1[32] = {0};
+    char buf2[32] = {0};
     char *s = Helper0048F870((unsigned short)params[1]);
     if (s) {
         char *colon = Helper0049F8C0(s, ':');
@@ -1079,44 +1090,44 @@ int Func00474240(void *amx, int *params)
 int Func004756B0(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
-        return 0;
-    }
-    int v1[3];
-    int v2[3];
-    v1[0] = params[3];
-    v1[1] = params[4];
-    v1[2] = params[5];
-    v2[0] = params[6];
-    v2[1] = params[7];
-    v2[2] = params[8];
-    unsigned short oid = (unsigned short)g_004FC438->m_14->Method00465460(
-        id, params[2], v1, v2, params[9]);
-    if (oid != 0xffff && oid < 2000 &&
-        (unsigned short)params[1] < 1000) {
-        CObj00475830 *obj = (CObj00475830 *)g_004FC438->m_14->m_pp[
-            ((unsigned short)params[1] + 1001) * 2000 + oid];
-        if (obj) {
-            obj->Method0049DFC0((unsigned short)params[1]);
+    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+        int v1[3];
+        int v2[3];
+        v1[0] = params[3];
+        v1[1] = params[4];
+        v1[2] = params[5];
+        v2[0] = params[6];
+        v2[1] = params[7];
+        v2[2] = params[8];
+        int dist = params[9];
+        unsigned short oid = (unsigned short)g_004FC438->m_14->Method00465460(
+            id, params[2], v1, v2, dist);
+        if (oid != 0xffff && oid < 2000 &&
+            (unsigned short)params[1] < 1000) {
+            CObj00475830 *obj = (CObj00475830 *)g_004FC438->m_14->m_pp[
+                ((unsigned short)params[1] + 1001) * 2000 + oid];
+            if (obj) {
+                obj->Method0049DFC0((unsigned short)params[1]);
+            }
         }
+        return oid;
     }
-    return oid;
+    return 0;
 }
 
 // 0x00475830 (PAWN native: per-player object position to cells)
 int Func00475830(void *amx, int *params)
 {
-    int id = params[1];
-    if ((unsigned short)id >= 1000 ||
-        !g_004FC438->m_8->m_24de4[(unsigned short)id]) {
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
         return 0;
     }
-    int oid = params[2];
-    if ((unsigned short)oid >= 2000 || (unsigned short)id >= 1000) {
+    unsigned short oid = (unsigned short)params[2];
+    if (oid >= 2000 || id >= 1000) {
         return 0;
     }
     CObj00475830 *obj = (CObj00475830 *)g_004FC438->m_14->m_pp[
-        ((unsigned short)id + 1001) * 2000 + (unsigned short)oid];
+        (id + 1001) * 2000 + oid];
     if (!obj) {
         return 0;
     }

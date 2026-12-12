@@ -23,12 +23,12 @@ static int Helper0041FEF0(int a, unsigned char flag); // ESI=a, BL=flag
 static int *Helper00412900(int size);
 static int Helper004115C0(void *p); // ESI=p (shaped dummy below)
 static unsigned char Helper004157B0(void *p);
-static unsigned char Helper00415810(int a, unsigned char b);
+static unsigned char Helper00415810(void *a, unsigned char b);
 static int Helper00419710(int a8, int b); // EBX=a8, b on stack
 extern int Helper00443A410(void);
 static void Helper00414E70(int a, int b, int c, ...); // eax/ecx/edx, d stack
 static int Helper0040DE90(int a, int b, void *func, int zero); // EBX=a, rest stack
-static int Helper004127C0(int a, ...); // EBX=a, b on stack
+static int Helper004127C0(void *a, ...); // sqlite3Realloc: EBX=p, n on stack
 extern void Helper00408130(void *a, void *b);
 extern void Helper0040FCE0(void *a, void *b);
 extern void *__fastcall Helper00412930(int size);
@@ -41,9 +41,9 @@ static int Helper00412BE0(void *buf); // EBX=buf
 extern void *Helper00407E10(int a);
 extern void Helper00407E50(void *p);
 extern void Helper00407E90(void *p);
-// EDX carries the node, ECX is ignored by the callee; the short
-// dummy is left unset so VC7.1 emits no ECX setup at the call.
-extern void __fastcall Helper00407D30(short dummy, void *p);
+// vfsUnlink(sqlite3_vfs *pVfs): pVfs in EDX, ECX ignored. Static
+// dummy below mirrors the real body so VC7.1 picks EDX itself.
+static void Helper00407D30(void *p);
 extern void Func004158D0(void *a, void *b);
 
 // 0x0041ffb0
@@ -90,11 +90,19 @@ int Func004149E0(CUnk004149E0 *s)
     return Helper004115C0(s->m_4 + 0x1a0);
 }
 
-// 0x004158b0
-static unsigned char Func004158B0(void *p, int a, unsigned char b)
+// 0x004158b0 sqlite3 binaryCompareP5(pExpr1, pExpr2, jumpIfNull):
+// pExpr2 arrives in EAX, pExpr1 and jumpIfNull on the stack.
+static unsigned char Func004158B0(void *pExpr2, ...)
 {
-    unsigned char r = Helper004157B0(p);
-    return Helper00415810(a, r) | b;
+    va_list ap;
+    va_start(ap, pExpr2);
+    int pExpr1 = va_arg(ap, int);
+    int jumpIfNull = va_arg(ap, int);
+    va_end(ap);
+    unsigned char aff = (unsigned char)Helper004157B0(pExpr2);
+    aff = (unsigned char)Helper00415810((void *)pExpr1, aff) |
+          (unsigned char)jumpIfNull;
+    return aff;
 }
 
 // 0x00419e20
@@ -103,17 +111,15 @@ int Func00419E20(int a, int b)
     return Helper00419710(a + 8, b);
 }
 
-extern int Helper0041C720(void);
+static void *Helper0041C720(void *pParse); // sqlite3GetVdbe, EAX=pParse
 
-// 0x0041cd60
-void Func0041CD60(void)
+// 0x0041cd60 sqlite3Vacuum(Parse *pParse in EAX)
+static void Func0041CD60(void *pParse)
 {
-    int p = Helper0041C720();
-    if (p) {
-        int a = 0;
-        int b = 0;
-        int c = 0x78;
-        Helper00414E70(a, b, c, (void *)p);
+    void *v = Helper0041C720(pParse);
+    if (v) {
+        // sqlite3VdbeAddOp2(v, OP_Vacuum=0x78, 0, 0)
+        Helper00414E70(0, 0, 0x78, v);
     }
 }
 
@@ -128,8 +134,7 @@ int Func004128E0(int a, int b)
 {
     if (Helper00443A410())
         return 0;
-    int r = Helper004127C0(a, b);
-    return r;
+    return Helper004127C0((void *)a, b);
 }
 
 extern int Helper0040E790(void);
@@ -190,22 +195,21 @@ struct CUnk0041FF10 {
 };
 
 extern char g_sz0041FF10[];
-static void Helper0041DB50(void *db, void *buf, ...); // EAX=db, EDI=buf, fmt stack
+// sqlite3SetString(char **pz, sqlite3 *db, const char *zFormat, ...):
+// pz in EDI, db in EAX, format on the stack.
+static void Helper0041DB50(void *pz, void *db, ...);
 
+// 0x0041ff10 sqlite3VdbeCheckFk(Vdbe *p in ECX, int deferred in EDX)
 int __fastcall Func0041FF10(CUnk0041FF10 *s, int flag)
 {
-    CSub0041FF10 *sub = *(CSub0041FF10 *volatile *)&s->m_0;
-    if (flag) {
-        if (!(sub->m_1e0 > 0))
-            return 0;
-    } else {
-        if (s->m_c8 <= 0)
-            return 0;
+    CSub0041FF10 *sub = s->m_0;
+    if ((flag && sub->m_1e0 > 0) || (!flag && s->m_c8 > 0)) {
+        s->m_58 = 0x13; // SQLITE_CONSTRAINT
+        s->m_38 = 2;    // OE_Abort
+        Helper0041DB50(&s->m_5c, sub, g_sz0041FF10);
+        return 1;
     }
-    s->m_58 = 0x13;
-    s->m_38 = 2;
-    Helper0041DB50(sub, s->m_5c, g_sz0041FF10);
-    return 1;
+    return 0;
 }
 
 // 0x00418970
@@ -243,22 +247,20 @@ extern CUnk00412450 *g_004ED468;
 
 int Func00412450(CUnk00412450 *node, int flag)
 {
-    short dummy;
-    int r = Helper00443A410();
-    if (r)
-        return r;
-    void *lock = Helper00407E10(2);
+    void *lock = 0;
+    int rc = Helper00443A410();
+    if (rc)
+        return rc;
+    lock = Helper00407E10(2);
     Helper00407E50(lock);
-    Helper00407D30(dummy, node);
-    CUnk00412450 *head = g_004ED468;
-    if (!flag && head) {
-        node->m_c = head->m_c;
-        head->m_c = node;
-        Helper00407E90(lock);
-        return 0;
+    Helper00407D30(node);
+    if (flag || g_004ED468 == 0) {
+        node->m_c = g_004ED468;
+        g_004ED468 = node;
+    } else {
+        node->m_c = g_004ED468->m_c;
+        g_004ED468->m_c = node;
     }
-    node->m_c = head;
-    g_004ED468 = node;
     Helper00407E90(lock);
     return 0;
 }
@@ -282,26 +284,25 @@ struct CUnk0041A910 {
 
 int Func0041A910(void *a, CUnk0041A910 *node)
 {
-    for (; node; node = node->m_1c) {
+    while (node) {
         if (Helper0040ECE0(node->m_0, a))
-            goto found;
+            return 1;
         if (Helper00420930(a, node->m_8))
-            goto found;
+            return 1;
         if (Helper004161C0(a, node->m_c))
-            goto found;
+            return 1;
         if (Helper004161C0(a, node->m_14))
-            goto found;
+            return 1;
+        node = node->m_1c;
     }
     return 0;
-found:
-    return 1;
 }
 
 static void Helper0040D1E0(void *p);
 // sqlite3VdbeMemGrow(pMem, n, preserve): preserve in EAX, n in
 // ECX, pMem on stack. Variadic tail forces sub to the stack;
 // (preserve,size,sub) plain put sub in EAX / preserve in EDX.
-static void Helper00414B80(int preserve, int size, ...);
+static int Helper00414B80(int preserve, int size, ...);
 
 // 0x004154a0
 struct CSub004154A0 {
@@ -326,23 +327,22 @@ struct CUnk004154A0 {
 
 void *Func004154A0(CUnk004154A0 *s, int size)
 {
-    CSub004154A0 *sub = s->m_30;
-    if (sub->m_1d & 0x20)
-        return sub->m_14;
-    if (size <= 0) {
-        Helper0040D1E0(sub);
-        sub->m_14 = 0;
-        // Volatile reload: original returns [sub+0x14] (3 bytes),
-        // not xor eax,eax, and loads it before the m_1c store.
-        void *r = *(void *volatile *)&sub->m_14;
-        sub->m_1c = 1;
-        return r;
+    CSub004154A0 *sub;
+    sub = s->m_30;
+    if ((sub->m_1c & 0x2000) == 0) {
+        if (size <= 0) {
+            Helper0040D1E0(sub);
+            sub->m_1c = 1;
+            sub->m_14 = 0;
+        } else {
+            Helper00414B80(0, size, sub);
+            sub->m_1c = 0x2000;
+            sub->m_0 = s->m_0;
+            if (sub->m_14) {
+                memset(sub->m_14, 0, size);
+            }
+        }
     }
-    Helper00414B80(0, size, sub);
-    sub->m_1c = 0x2000;
-    sub->m_0 = s->m_0;
-    if (sub->m_14)
-        memset(sub->m_14, 0, size);
     return sub->m_14;
 }
 
@@ -424,17 +424,18 @@ static int Helper004113F0(int len, char *p);
 // 0x00411410
 int Func00411410(int a, int len1, char *s1, int len2, char *s2)
 {
-    int n = len2;
-    if (len1 < n)
-        n = len1;
-    int r = memcmp(s1, s2, n);
-    if (!r) {
+    int rc, n;
+    n = len1 < len2 ? len1 : len2;
+    rc = memcmp(s1, s2, n);
+    if (rc == 0) {
         if (a && Helper004113F0(len1 - n, s1 + n) &&
-            !Helper004113F0(len2 - n, s2 + n))
-            return r;
-        return len1 - len2;
+            Helper004113F0(len2 - n, s2 + n)) {
+            /* Leave rc unchanged at 0 */
+        } else {
+            rc = len1 - len2;
+        }
     }
-    return r;
+    return rc;
 }
 
 // Takes the sub node in EAX (the loop variable's register).
@@ -489,8 +490,8 @@ static void Helper0040E580(void *p); // EBX = p
 
 // 0x004158d0
 struct CUnk004158D0 {
-    char _pad[3];
-    unsigned char m_3;
+    char _pad[2];
+    unsigned short m_2; // Expr.flags
     void *m_4;
     CUnk004158D0 *m_8;
     CUnk004158D0 *m_c;
@@ -502,24 +503,23 @@ struct CUnk004158D0 {
 void Func004158D0(void *a, void *b)
 {
     CUnk004158D0 *s = (CUnk004158D0 *)b;
-    if (!s)
+    if (s == 0)
         return;
-    if (!(*(volatile unsigned char *)&s->m_3 & 0x20)) {
+    if ((s->m_2 & 0x2000) == 0) {
         Func004158D0(a, s->m_8);
         Func004158D0(a, s->m_c);
-        if (!(*(volatile unsigned char *)&s->m_3 & 0x10) &&
-            (s->m_22 & 1))
+        if ((s->m_2 & 0x1000) == 0 && (s->m_22 & 1) != 0)
             Helper00408130(a, s->m_4);
-        if (*(volatile unsigned char *)&s->m_3 & 8)
+        if (s->m_2 & 0x800) {
             Helper0040FCE0(a, s->m_10);
-        else {
+        } else {
             void *p = s->m_10;
             Helper0040E580(p);
         }
     }
-    if (*(volatile unsigned char *)&s->m_3 & 0x40)
-        return;
-    Helper00408130(a, s);
+    if ((s->m_2 & 0x4000) == 0) {
+        Helper00408130(a, s);
+    }
 }
 
 // 0x0041d930
@@ -576,39 +576,35 @@ struct CUnk00416F40 {
 
 void Func00416F40(CUnk00416F40 *s)
 {
-    void *a = s->m_0->m_0;
-    struct { int n; } w;
-    w.n = s->m_14;
-    CElem00416F40 *elem = s->m_1c;
-    if (w.n > 0) {
-        do {
-            if (elem->m_12 & 1)
-                Func004158D0(a, elem->m_0);
-            unsigned char f = elem->m_12;
-            if (f & 0x10) {
-                Helper004106A0(elem->m_c, a);
-            } else if (f & 0x20) {
-                Helper004106A0(elem->m_c, a);
-            }
-            elem++;
-        } while (--w.n);
+    int i;
+    CElem00416F40 *a;
+    void *db = s->m_0->m_0;
+    for (i = s->m_14 - 1, a = s->m_1c; i >= 0; i--, a++) {
+        if (a->m_12 & 1) {
+            Func004158D0(db, a->m_0);
+        }
+        if (a->m_12 & 0x10) {
+            Helper004106A0(a->m_c, db);
+        } else if (a->m_12 & 0x20) {
+            Helper004106A0(a->m_c, db);
+        }
     }
-    if ((void *)s->m_1c != (void *)((char *)s + 0x20))
-        Helper00408130(a, s->m_1c);
+    if ((void *)s->m_1c != (void *)((char *)s + 0x20)) {
+        Helper00408130(db, s->m_1c);
+    }
 }
 
-// Takes sub in EAX.
+// openSubJournal(Pager *pPager): pPager in EAX.
 static int Helper004191D0(void *p);
-// EAX=s->m_c, ECX=sub->m_40 (also pushed), EDX ignored (short
-// dummy unset), stack sub->m_40/size/0. a0 is not an argument; it
-// is spilled across the call for the next one.
-static int Helper0040B0A0(void *mc, void *m40, short dummy, void *m40b,
-                          int size, int zero);
-// EAX=sub->m_40, ECX ignored (short dummy unset), EDX=sub->m_84
-// (also pushed), stack a0/sub->m_84/total lo/total hi.
-static int Helper00407AF0(void *m40, short dummy, int m84, void *a0,
-                          int m84b, int lo, int hi);
-extern int Helper00413AD0(void *p);
+// write32bits(sqlite3_file *fd, i64 offset, u32 val): val in EAX,
+// fd in ECX, offset on the stack.
+static int Helper0040B0A0(int val, void *fd, ...);
+// sqlite3OsWrite(sqlite3_file *fd, const void *buf, int amt,
+// i64 offset): fd in EAX, the rest on the stack.
+static int Helper00407AF0(void *fd, ...);
+// addToSavepointBitvecs(Pager *pPager, Pgno pgno): pPager in ECX,
+// pgno on the stack.
+static int Helper00413AD0(void *pPager, ...);
 
 // 0x00419210
 struct CSub00419210 {
@@ -631,31 +627,32 @@ struct CUnk00419210 {
 
 int Func00419210(CUnk00419210 *s)
 {
-    CSub00419210 *sub = s->m_10;
-    if (sub->m_5 != 2) {
-        (void)*(void *volatile *)&s->m_10;
-        int r = Helper004191D0(sub);
-        if (r)
-            return r;
-        int size = (sub->m_84 + 4) * sub->m_30;
-        void *a0 = s->m_0;
-        short dummy;
-        r = Helper0040B0A0(s->m_c, sub->m_40, dummy, sub->m_40,
-                           size, 0);
-        if (r)
-            return r;
-        __int64 total = (unsigned int)size + 4;
-        r = Helper00407AF0(sub->m_40, dummy, sub->m_84, a0,
-                           sub->m_84, (int)total,
-                           (int)(total >> 32));
-        if (r)
-            return r;
+    int rc = 0;
+    CSub00419210 *pPager = s->m_10;
+    if (pPager->m_5 != 2) {
+        rc = Helper004191D0(pPager);
+        if (rc == 0) {
+            void *pData = s->m_0;
+            __int64 offset = (unsigned int)(pPager->m_30 *
+                                            (4 + pPager->m_84));
+            char *pData2 = (char *)pData;
+            rc = Helper0040B0A0((int)s->m_c, pPager->m_40,
+                                 (int)offset, (int)(offset >> 32));
+            if (rc == 0) {
+                __int64 off4 = offset + 4;
+                rc = Helper00407AF0(pPager->m_40, pData2, pPager->m_84,
+                                     (int)off4, (int)(off4 >> 32));
+            }
+        }
     }
-    sub->m_30++;
-    return Helper00413AD0(s->m_c);
+    if (rc == 0) {
+        pPager->m_30++;
+        rc = Helper00413AD0(pPager, s->m_c);
+    }
+    return rc;
 }
 
-static __int64 Helper004106C0(void *a, int *b); // ESI=a, EDX=b
+static __int64 Helper004106C0(int iTable, int *pMaskSet); // ESI=iTable, EDX=pMaskSet
 // Takes s->m_10 in EAX, a on stack.
 static __int64 Helper00410700(void *field, ...);
 
@@ -675,18 +672,21 @@ struct CUnk004170E0 {
 __int64 Func004170E0(int a, void *b)
 {
     CUnk004170E0 *s = (CUnk004170E0 *)b;
-    if (!s)
+    __int64 mask = 0;
+    if (s == 0)
         return 0;
-    if (s->m_0 == 0x98)
-        return Helper004106C0(s->m_18, (int *)a);
-    void *c = s->m_c;
-    __int64 r = Func004170E0(a, c);
-    r |= Func004170E0(a, s->m_8);
+    if (s->m_0 == 0x98) {
+        mask = Helper004106C0((int)s->m_18, (int *)a);
+        return mask;
+    }
+    mask = Func004170E0(a, s->m_c);
+    mask |= Func004170E0(a, s->m_8);
     if (s->m_3 & 8) {
-        r |= Helper00410700(s->m_10, a);
-    } else
-        r |= Func00417170(a, (CUnk00417170 *)s->m_10);
-    return r;
+        mask |= Helper00410700(s->m_10, a);
+    } else {
+        mask |= Func00417170(a, (CUnk00417170 *)s->m_10);
+    }
+    return mask;
 }
 
 // 0x004123c0
@@ -698,26 +698,25 @@ struct CUnk004123C0 {
 
 CUnk004123C0 *Func004123C0(char *name)
 {
-    if (Helper00443A410())
+    CUnk004123C0 *node = 0;
+    int rc = Helper00443A410();
+    if (rc)
         return 0;
-    CUnk004123C0 *node;
     void *lock = Helper00407E10(2);
     Helper00407E50(lock);
-    node = (CUnk004123C0 *)g_004ED468;
-    if (node) {
-        do {
-            if (!name || strcmp(name, node->m_10) == 0)
-                break;
-            node = node->m_c;
-        } while (node);
+    for (node = (CUnk004123C0 *)g_004ED468; node; node = node->m_c) {
+        if (name == 0)
+            break;
+        if (strcmp(name, node->m_10) == 0)
+            break;
     }
     Helper00407E90(lock);
     return node;
 }
 
-// EDX=size, EAX/ECX ignored (two short dummies); a and sub on stack.
-static void *Helper004129A0(short dummy, short dummy2, int size, void *a,
-                            void *sub);
+// sqlite3DbRealloc(sqlite3 *db, void *p, int n): n in EDX,
+// db and p on the stack.
+static void *Helper004129A0(int size, ...);
 
 // 0x00415510
 struct CSlot00415510 {
@@ -738,51 +737,48 @@ struct CUnk00415510 {
     void *m_18;
 };
 
-__declspec(noinline) void Func00415510(CUnk00415510 *s, int idx, void *val, void *cbp)
+void Func00415510(CUnk00415510 *s, int idx, void *val, void *cbp)
 {
-    // No local copy of cbp: original reads val/cbp straight from
-    // their stack slots at the fail and store sites.
+    CSlot00415510 *pAuxData;
     CSub00415510 *sub;
-    int old;
     if (idx < 0)
-        goto fail;
+        goto failed;
     sub = s->m_4;
-    if (sub) {
-        old = sub->m_4;
-        if (old > idx)
-            goto slot;
-    } else {
-        old = 0;
-    }
-    {
-        short dummy, dummy2;
-        sub = (CSub00415510 *)Helper004129A0(
-            dummy, dummy2, idx * 8 + 0x10, s->m_18, sub);
+    if (!sub || sub->m_4 <= idx) {
+        int nAux = (sub ? sub->m_4 : 0);
+        int nMalloc = 0x10 + (int)sizeof(CSlot00415510) * idx;
+        sub = (CSub00415510 *)Helper004129A0(nMalloc, s->m_18, sub);
         if (!sub) {
-            // Fail block sits at the alloc-failure fallthrough
-            // (jnz grow skips it), as in the original layout;
-            // the idx<0 check jumps forward to it.
-        fail:
-            if (cbp)
-                ((void (*)(void *))cbp)(val);
-            return;
+            goto failed;
         }
         s->m_4 = sub;
-        memset(&sub->m_8[old], 0, (idx - old) * 8 + 8);
+        memset(&sub->m_8[nAux], 0,
+               sizeof(CSlot00415510) * (idx + 1 - nAux));
         sub->m_4 = idx + 1;
         sub->m_0 = s->m_0;
     }
-slot:
-    if (sub->m_8[idx].m_0 && sub->m_8[idx].m_4)
-        sub->m_8[idx].m_4(sub->m_8[idx].m_0);
-    sub->m_8[idx].m_0 = val;
-    sub->m_8[idx].m_4 = (void (*)(void *))cbp;
+    pAuxData = &sub->m_8[idx];
+    if (pAuxData->m_0 && pAuxData->m_4) {
+        pAuxData->m_4(pAuxData->m_0);
+    }
+    pAuxData->m_0 = val;
+    pAuxData->m_4 = (void (*)(void *))cbp;
+    return;
+failed:
+    if (cbp) {
+        ((void (*)(void *))cbp)(val);
+    }
 }
 
-static int Helper004103B0(void *a, void *b);
-extern void __fastcall Helper00408380(void *p);
-static void *Helper00409170(void *a, void *b);
-extern void Helper00418B00(const char *s, void *a, void *b);
+// sqlite3GetVTable(sqlite3 *db, Table *pTab): pTab in EAX, db in ECX.
+static int Helper004103B0(void *pTab, void *db);
+extern int __fastcall Helper00408380(void *p); // sqlite3Strlen30
+// sqlite3HashFind(Hash *pH, const char *zKey, int nKey): pH in ESI,
+// zKey in EDI, nKey in EAX.
+static void *Helper00409170(void *pH, void *zKey, int nKey);
+// sqlite3ErrorMsg(Parse *pParse, const char *zFormat, ...):
+// pParse in EDI, format and arguments on the stack.
+static void Helper00418B00(void *pParse, const char *fmt, ...);
 extern int Helper0041CF00(void *a, void *b, void *c, void *d, void **out);
 extern char g_sz0041D1B0[];
 extern char g_sz0041D1B0B[];
@@ -806,33 +802,36 @@ struct CRes0041D1B0 {
 
 int Func0041D1B0(void *a, CNode0041D1B0 *node)
 {
-    void *base = *(void **)a;
-    if (!(node->m_22 & 0x10))
+    void *db = *(void **)a;
+    const char *zMod;
+    CRes0041D1B0 *pMod;
+    int rc;
+    if ((node->m_22 & 0x10) == 0 || Helper004103B0(node, db)) {
         return 0;
-    if (Helper004103B0(node, base))
-        return 0;
-    void *edi = node->m_3c->m_0;
-    Helper00408380(edi);
-    CRes0041D1B0 *res =
-        (CRes0041D1B0 *)Helper00409170(edi, (char *)base + 0x114);
-    if (!res) {
-        Helper00418B00(g_sz0041D1B0, edi, a);
-        return 1;
     }
-    CNode0041D1B0 *nodeArg = node;
-    node = 0;
-    int r = Helper0041CF00(base, nodeArg, res, res->m_0->m_8,
-                           (void **)&node);
-    void *out = (void *)node;
-    if (r)
-        Helper00418B00(g_sz0041D1B0B, out, a);
-    Helper00408130(base, out);
-    return r;
+    zMod = (const char *)node->m_3c->m_0;
+    pMod = (CRes0041D1B0 *)Helper00409170((char *)db + 0x114,
+                                           (void *)zMod,
+                                           Helper00408380((void *)zMod));
+    if (!pMod) {
+        const char *zModule = (const char *)node->m_3c->m_0;
+        Helper00418B00(a, g_sz0041D1B0, zModule);
+        rc = 1;
+    } else {
+        char *zErr = 0;
+        rc = Helper0041CF00(db, node, pMod, pMod->m_0->m_8,
+                             (void **)&zErr);
+        if (rc != 0) {
+            Helper00418B00(a, g_sz0041D1B0B, zErr);
+        }
+        Helper00408130(db, zErr);
+    }
+    return rc;
 }
 
-static void Helper00408FE0(void *p); // EAX=p
-static void Helper00408FF0(void *p); // EBX=p
-static void Helper00416C30(void *c, int b, void *a); // EBX=c, EAX=b, EDI=a
+static void Helper00408FE0(void *p); // sqlite3HashInit, EAX=p
+static void Helper00408FF0(void *p); // sqlite3HashClear, EBX=p
+static void Helper00416C30(void *db, void *pTrig); // sqlite3DeleteTrigger: EAX=db, EDI=pTrig
 
 // 0x0041b890
 struct CNode0041B890 {
@@ -861,21 +860,26 @@ struct CUnk0041B890 {
 
 void Func0041B890(CUnk0041B890 *s)
 {
-    CVec0041B890 v1 = s->m_4;
-    CVec0041B890 v2 = s->m_24;
+    CVec0041B890 temp1;
+    CVec0041B890 temp2;
+    CNode0041B890 *pElem;
+    temp1 = s->m_4;
+    temp2 = s->m_24;
     Helper00408FE0(&s->m_24);
     Helper00408FF0((char *)s + 0x14);
-    CNode0041B890 *node;
-    for (node = v2.m_8; node; node = node->m_0)
-        Helper00416C30((char *)s + 0x14, 0, node->m_8);
-    Helper00408FF0(&v2);
+    for (pElem = temp2.m_8; pElem; pElem = pElem->m_0) {
+        Helper00416C30(0, pElem->m_8);
+    }
+    Helper00408FF0(&temp2);
     Helper00408FE0(&s->m_4);
-    for (node = v1.m_8; node; node = node->m_0)
-        Func0041ACA0((CUnk0041ACA0 *)node->m_8);
-    Helper00408FF0(&v1);
+    for (pElem = temp1.m_8; pElem; pElem = pElem->m_0) {
+        void *pTab = pElem->m_8;
+        Func0041ACA0((CUnk0041ACA0 *)pTab);
+    }
+    Helper00408FF0(&temp1);
     Helper00408FF0((char *)s + 0x34);
-    s->m_4a &= 0xfe;
     s->m_44 = 0;
+    s->m_4a &= 0xfe;
 }
 
 extern int __fastcall Helper004080B0(void *a, void *b);
@@ -904,30 +908,32 @@ struct CUnk00416FC0 {
 
 int Func00416FC0(CUnk00416FC0 *s, int val, int flag)
 {
+    CElem00416FC0 *pTerm;
+    int idx;
     if (s->m_14 >= s->m_18) {
-        void *a = s->m_0->m_0;
-        CElem00416FC0 *old = s->m_1c;
-        CElem00416FC0 *nbuf =
-            (CElem00416FC0 *)Helper00412930(s->m_18 * 0x50);
-        s->m_1c = nbuf;
-        if (!nbuf) {
-            if (flag & 1)
-                Func004158D0(a, (void *)val);
-            s->m_1c = old;
+        CElem00416FC0 *pOld = s->m_1c;
+        void *db = s->m_0->m_0;
+        s->m_1c = (CElem00416FC0 *)Helper00412930(
+            (int)(sizeof(CElem00416FC0) * s->m_18 * 2));
+        if (s->m_1c == 0) {
+            if (flag & 1) {
+                Func004158D0(db, (void *)val);
+            }
+            s->m_1c = pOld;
             return 0;
         }
-        memcpy(nbuf, old, s->m_14 * 0x28);
-        if (old != s->m_20)
-            Helper00408130(a, old);
-        s->m_18 = (int)((unsigned int)Helper004080B0(a, s->m_1c) / 0x28);
+        memcpy(s->m_1c, pOld, sizeof(CElem00416FC0) * s->m_14);
+        if (pOld != s->m_20) {
+            Helper00408130(db, pOld);
+        }
+        s->m_18 = (int)((unsigned int)Helper004080B0(db, s->m_1c) /
+                        sizeof(CElem00416FC0));
     }
-    int idx = s->m_14;
-    CElem00416FC0 *elem = &s->m_1c[idx];
-    s->m_14 = idx + 1;
-    elem->m_0 = val;
-    elem->m_14 = s;
-    elem->m_12 = (unsigned char)val;
-    elem->m_4 = -1;
+    pTerm = &s->m_1c[idx = s->m_14++];
+    pTerm->m_0 = val;
+    pTerm->m_12 = (unsigned char)flag;
+    pTerm->m_14 = s;
+    pTerm->m_4 = -1;
     return idx;
 }
 
@@ -1014,10 +1020,11 @@ struct CUnk0041A470 {
 
 CUnk0041A470 *Func0041A470(void *a, CUnk0041A470 *src, void *c)
 {
-    if (!src)
+    CUnk0041A470 *dst;
+    if (src == 0)
         return 0;
-    CUnk0041A470 *dst = (CUnk0041A470 *)Helper00412930(0x44);
-    if (!dst)
+    dst = (CUnk0041A470 *)Helper00412930((int)sizeof(*src));
+    if (dst == 0)
         return 0;
     dst->m_0 = Func00415950(a, src->m_0, c);
     dst->m_8 = Func0041A330(a, src->m_8, c);
@@ -1031,13 +1038,11 @@ CUnk0041A470 *Func0041A470(void *a, CUnk0041A470 *src, void *c)
     dst->m_2c = Helper00420310(a, src->m_2c, c);
     dst->m_30 = 0;
     dst->m_34 = 0;
-    unsigned short f = src->m_6;
-    f = (unsigned short)(f & 0xfff7);
+    dst->m_6 = (unsigned short)(src->m_6 & ~0x0008);
     dst->m_24 = 0;
     dst->m_38 = -1;
     dst->m_3c = -1;
     dst->m_40 = -1;
-    dst->m_6 = f;
     return dst;
 }
 
@@ -1065,37 +1070,32 @@ struct CUnk00415950 {
 CUnk00415950 *Func00415950(void *a, void *b, void *c)
 {
     CUnk00415950 *src = (CUnk00415950 *)b;
-    if (!src)
+    CUnk00415950 *dst;
+    CElem00415950 *pItem, *pOldItem;
+    int i;
+    if (src == 0)
         return 0;
-    CUnk00415950 *dst = (CUnk00415950 *)Helper00412930(0x10);
-    if (!dst)
+    dst = (CUnk00415950 *)Helper00412930((int)sizeof(*dst));
+    if (dst == 0)
         return 0;
     dst->m_8 = 0;
-    dst->m_4 = src->m_0;
-    dst->m_0 = src->m_0;
-    CElem00415950 *elems =
-        (CElem00415950 *)Helper00412930(src->m_0 * 0x14);
-    dst->m_c = elems;
-    if (!elems) {
+    dst->m_0 = dst->m_4 = src->m_0;
+    dst->m_c = pItem = (CElem00415950 *)Helper00412930(
+        src->m_0 * (int)sizeof(src->m_c[0]));
+    if (pItem == 0) {
         Helper00408130(a, dst);
         return 0;
     }
-    CUnk00415950 *list = (CUnk00415950 *)c;
-    if (list->m_0 > 0) {
-        CElem00415950 *selem = list->m_c;
-        int i = 0;
-        do {
-            elems->m_0 = Helper00420310(a, selem->m_0, c);
-            elems->m_4 = Helper00412A70(selem->m_4, a);
-            elems->m_8 = Helper00412A70(selem->m_8, a);
-            elems->m_c = selem->m_c;
-            elems->m_d = 0;
-            elems->m_e = selem->m_e;
-            elems->m_10 = selem->m_10;
-            i++;
-            elems++;
-            selem++;
-        } while (i < list->m_0);
+    pOldItem = src->m_c;
+    for (i = 0; i < src->m_0; i++, pItem++, pOldItem++) {
+        void *pOldExpr = pOldItem->m_0;
+        pItem->m_0 = Helper00420310(a, pOldExpr, c);
+        pItem->m_4 = Helper00412A70(pOldItem->m_4, a);
+        pItem->m_8 = Helper00412A70(pOldItem->m_8, a);
+        pItem->m_c = pOldItem->m_c;
+        pItem->m_d = 0;
+        pItem->m_e = pOldItem->m_e;
+        pItem->m_10 = pOldItem->m_10;
     }
     return dst;
 }
@@ -1125,38 +1125,38 @@ struct CUnk00415FE0 {
 
 int Func00415FE0(CUnk00415FE0 *a, CUnk00415FE0 *b)
 {
-    if (!a || !b)
-        return a == b ? 0 : 2;
-    unsigned short af0 = a->m_2;
-    unsigned short bf0 = b->m_2;
-    if (!(af0 & 0x800) && !(bf0 & 0x800) &&
-        !((bf0 ^ af0) & 0x10) && a->m_0 == b->m_0) {
-        if (Func00415FE0(a->m_8, b->m_8))
-            return 2;
-        if (Func00415FE0(a->m_c, b->m_c))
-            return 2;
+    if (a == 0 || b == 0) {
+        return b == a ? 0 : 2;
     }
+    if ((a->m_2 & 0x800) || (b->m_2 & 0x800)) {
+        return 2;
+    }
+    if ((a->m_2 & 0x10) != (b->m_2 & 0x10))
+        return 2;
+    if (a->m_0 != b->m_0)
+        return 2;
+    if (Func00415FE0(a->m_8, b->m_8))
+        return 2;
+    if (Func00415FE0(a->m_c, b->m_c))
+        return 2;
     if (Helper0040EB80(a->m_10, b->m_10))
         return 2;
     if (a->m_18 != b->m_18 || a->m_1c != b->m_1c)
         return 2;
-    unsigned short af = a->m_2;
-    if (af & 0x400) {
-        if (!(b->m_2 & 0x400))
+    if (a->m_2 & 0x400) {
+        if ((b->m_2 & 0x400) == 0 || a->m_4 != b->m_4) {
             return 2;
-        if (a->m_4 != b->m_4)
-            return 2;
+        }
     } else if (a->m_0 != 0x98 && a->m_4) {
-        if (b->m_2 & 0x400)
+        if ((b->m_2 & 0x400) || b->m_4 == 0)
             return 2;
-        if (!b->m_4)
+        if (Helper00408450(a->m_4, b->m_4) != 0) {
             return 2;
-        if (Helper00408450(a->m_4, b->m_4))
-            return 2;
+        }
     }
-    if ((af & 0x100) != (b->m_2 & 0x100))
+    if ((a->m_2 & 0x100) != (b->m_2 & 0x100))
         return 1;
-    if ((af & 0x100) && a->m_14 != b->m_14)
+    if ((a->m_2 & 0x100) != 0 && a->m_14 != b->m_14)
         return 2;
     return 0;
 }
@@ -1188,26 +1188,28 @@ static __declspec(noinline) void Helper00408FF0(void *p)
     }
     q[1] = 0;
 }
-// 0x00416c30: EBX=c (passed on), EAX=b, EDI=a (fields read across calls).
-static __declspec(noinline) void Helper00416C30(void *c, int b, void *a)
+// Real 0x00416c30 sqlite3DeleteTrigger(sqlite3 *db, Trigger *pTrigger):
+// EAX=db (consumed by the first DbFree), EDI=pTrigger (fields read
+// across the calls).
+static __declspec(noinline) void Helper00416C30(void *db, void *pTrig)
 {
-    if (!a)
+    if (pTrig == 0)
         return;
-    int x = ((int *)a)[7];
-    Helper00407E50(c);
-    int y = ((int *)a)[0] + ((int *)a)[1];
-    Helper00407E90(c);
-    ((int *)a)[2] = x + y + b;
-    Helper00408130(c, a);
-    ((int *)a)[4] = x - y;
+    Helper00407E50(((void **)pTrig)[5]); // DeleteTriggerStep(db, step_list)
+    Helper00408130(db, ((void **)pTrig)[2]); // DbFree(db, zName)
+    Helper00408130(db, ((void **)pTrig)[3]); // DbFree(db, table)
+    Func004158D0(db, ((void **)pTrig)[4]);   // ExprDelete(db, pWhen)
+    Helper0040E580(((void **)pTrig)[6]);     // IdListDelete(db, pColumns)
+    Helper00408130(db, pTrig);
 }
 
 // Anchor: reference every converted static so its COMDAT is emitted.
 extern "C" int anchor17(void *p)
 {
     int r = 0;
-    r += Func004158B0(p, r, (unsigned char)r);
+    r += Func004158B0(p, p, r);
     r += Func0041FF10((CUnk0041FF10 *)p, r);
+    Func0041CD60(p);
     return r;
 }
 
@@ -1219,27 +1221,40 @@ static __declspec(noinline) int * Helper00412900(int size)
 {
     return (int *)Helper00407E10(size);
 }
+// Real 0x004157b0 sqlite3ExprAffinity(Expr *pExpr): EAX=pExpr.
 static __declspec(noinline) unsigned char Helper004157B0(void *p)
 {
-    while (((unsigned char *)p)[0] == 0x74)
-        p = *(void **)((char *)p + 0x10);
-    if (((unsigned char *)p)[0] == 0x25)
-        p = *(void **)((char *)p + 4);
-    return ((unsigned char *)p)[0];
-}
-static __declspec(noinline) unsigned char Helper00415810(int a, unsigned char b)
-{
-    unsigned char r = Helper004157B0((void *)a);
-    if (!r) {
-        if (!b)
-            return 0x62;
-        return (unsigned char)(r + b);
+    int op = ((unsigned char *)p)[0];
+    if (op == 116) { // TK_SELECT
+        void *pSelect = ((void **)p)[4];
+        void *pEList = *(void **)pSelect;
+        return Helper004157B0(((void **)pEList)[3]);
     }
-    if (!b)
-        return (unsigned char)(r + b);
-    if (r < 0x63 && b < 0x63)
-        return 0x62;
-    return 0x63;
+    if (op == 37) { // TK_CAST
+        return (unsigned char)Helper00407E10((int)((void **)p)[1]);
+    }
+    if ((op == 154 || op == 152 || op == 132) && ((void **)p)[10] != 0) {
+        int j = ((short *)p)[14];
+        if (j < 0)
+            return 'd';
+        return ((unsigned char *)((void **)((void **)p)[10])[4])[j * 0x18 + 8];
+    }
+    return ((unsigned char *)p)[1];
+}
+// Real 0x00415810 sqlite3CompareAffinity(Expr *pExpr, char aff2):
+// EAX=pExpr, BL=aff2 (tested after the ExprAffinity call).
+static __declspec(noinline) unsigned char Helper00415810(void *a, unsigned char b)
+{
+    unsigned char aff1 = Helper004157B0(a);
+    if (aff1 && b) {
+        if (aff1 >= 'c' || b >= 'c')
+            return 'c';
+        return 'b';
+    } else if (!aff1 && !b) {
+        return 'b';
+    } else {
+        return (unsigned char)(aff1 + b);
+    }
 }
 extern void Helper00414DD0(int a, int b, int c, int d, int e);
 // Real 0x00414e70 forwards (edx, ecx, stack, eax, 0) to 0x00414dd0:
@@ -1274,28 +1289,24 @@ static __declspec(noinline) void Helper00412510(int size, void **out)
     Helper00407E90((void *)(x - y));
     *out = (void *)((char *)*out + x - y);
 }
-// Real 0x0040d1e0: EAX=p, word at p+0x1c selects the cleanup path.
+// Real 0x0040d1e0 sqlite3VdbeMemReleaseExternal(Mem *p): EAX=p,
+// flags word at p+0x1c selects the cleanup path; p itself is
+// consumed up front (fields captured before any call).
 static __declspec(noinline) void Helper0040D1E0(void *p)
 {
     unsigned short w = ((unsigned short *)p)[0xe];
-    void *db = *(void **)p;
-    void *fn = ((void **)p)[8];
-    void *arg = ((void **)p)[5];
-    void *q = p;
-    if (!(w & 0x2460))
-        return;
-    if (w & 0x2000) {
-        Helper00407E50(db);
-        Helper00407E90(q);
-    } else if (w & 0x400) {
-        if (fn) {
-            ((void (*)(void *))fn)(arg);
-            ((void **)q)[8] = 0;
+    if (w & 0x2460) {
+        if (w & 0x2000) {
+            Helper00407E50(((void **)p)[0]);
+            Helper00407E90(p);
+        } else if ((w & 0x400) && ((void **)p)[8]) {
+            ((void (*)(void *))((void **)p)[8])(((void **)p)[5]);
+            ((void **)p)[8] = 0;
+        } else if (w & 0x20) {
+            Helper00407E50(((void **)p)[0]);
+        } else if (w & 0x40) {
+            Helper00407E90(p);
         }
-    } else if (w & 0x20) {
-        Helper00407E50(db);
-    } else if (w & 0x40) {
-        Helper00407E90(q);
     }
 }
 static __declspec(noinline) int Helper004113F0(int len, char *p)
@@ -1327,72 +1338,103 @@ static __declspec(noinline) void Helper00410490(void *p)
         Helper00408130(db, arr);
     }
 }
+// Real 0x004191d0 openSubJournal(Pager *pPager): EAX=pPager.
 static __declspec(noinline) int Helper004191D0(void *p)
 {
-    Helper00407E50(p);
-    int r = *(int *)p;
-    Helper00407E90(p);
-    return r;
+    int rc = 0;
+    void *sjfd = ((void **)p)[0x10];
+    if (*(void **)sjfd == 0) {
+        if (((unsigned char *)p)[5] == 4 ||
+            ((unsigned char *)p)[0x1b]) {
+            Helper00407E50(sjfd); // sqlite3MemJournalOpen
+        } else {
+            rc = (int)Helper00407E10((int)p + (int)sjfd);
+        }
+    }
+    return rc;
 }
-static __declspec(noinline) int Helper004103B0(void *a, void *b)
+// Real 0x004103b0 sqlite3GetVTable(sqlite3 *db, Table *pTab):
+// EAX=pTab, ECX=db; walk pTab->pVTable (offset 0x34) for db match.
+static __declspec(noinline) int Helper004103B0(void *pTab, void *db)
 {
-    Helper00407E50(a);
-    int r = *(int *)a + *(int *)b;
-    Helper00407E90(a);
-    return r;
+    void *pVtab;
+    for (pVtab = ((void **)pTab)[13];
+         pVtab && *(void **)pVtab != db;
+         pVtab = ((void **)pVtab)[2])
+        ;
+    return (int)pVtab;
 }
-static __declspec(noinline) void * Helper00409170(void *a, void *b)
+// Real 0x00409170 sqlite3HashFind(Hash *pH, const char *zKey,
+// int nKey): ESI=pH, EDI=zKey, EAX=nKey.
+static __declspec(noinline) void *Helper00409170(void *pH, void *zKey,
+                                                  int nKey)
 {
-    Helper00407E50(a);
-    void *r = (char *)a + *(int *)b;
-    Helper00407E90(a);
-    return r;
+    char *elem;
+    int h = 0;
+    int i;
+    for (i = 0; i < nKey; i++)
+        h = h * 0x21 + ((unsigned char *)zKey)[i];
+    elem = (char *)((void **)pH)[3];
+    while (elem) {
+        if (*(int *)(elem + 4) == nKey &&
+            memcmp(*(void **)(elem + 0xc), zKey, nKey) == 0)
+            return *(void **)(elem + 8);
+        elem = *(char **)elem;
+    }
+    return (void *)h;
+}
+// Real 0x00418b00 sqlite3ErrorMsg(Parse *pParse, const char *zFormat,
+// ...): EDI=pParse, format and arguments on the stack.
+static __declspec(noinline) void Helper00418B00(void *pParse,
+                                                 const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    void *arg = va_arg(ap, void *);
+    va_end(ap);
+    Helper0041DB50((char *)pParse + 8, *(void **)pParse, fmt, arg);
+    ((int *)pParse)[1] = 1;
 }
 static __declspec(noinline) void * Helper00409AB0(int a)
 {
     return Helper00407E10(a);
 }
-// Real 0x0041fe60: EAX=a, BL=flag. Shaped so a is consumed
-// before the first call (fields captured up front -> EAX, not
-// ESI) and flag is widened/tested across calls (-> BL, not AL).
+// Real 0x0041fe60 sqlite3ValueText(Mem *pVal, u8 enc): EAX=pVal
+// (consumed up front), BL=enc (byte-tested after the calls).
 static __declspec(noinline) int Helper0041FE60(int a, unsigned char flag)
 {
     if (!a)
         return 0;
     unsigned short w = ((unsigned short *)a)[0xe];
-    unsigned char b1f = ((unsigned char *)a)[0x1f];
-    int m14 = ((int *)a)[5];
     if (w & 1)
         return 0;
-    ((unsigned short *)a)[0xe] = (unsigned short)(w | ((w >> 3) & 2));
-    int enc = flag;
-    if (w & 0x4000)
-        Helper00407E50((void *)a);
-    if (w & 2) {
-        Helper00407E50((void *)(enc & ~8));
-        if ((flag & 8) && (m14 & 1) && Helper00407E10(enc))
+    ((unsigned short *)a)[0xe] =
+        (unsigned short)(w | ((w & 0x10) >> 3));
+    Helper00407E50((void *)a); // expandBlob
+    if (((unsigned short *)a)[0xe] & 2) {
+        Helper00407E50((void *)(flag & ~8)); // VdbeChangeEncoding
+        if ((flag & 8) && (((int *)a)[5] & 1) &&
+            Helper00407E10(a)) // VdbeMemMakeWriteable
             return 0;
-        Helper00407E90((void *)enc);
+        Helper00407E90((void *)a); // VdbeMemNulTerminate
     } else {
-        Helper00407E50((void *)enc);
+        Helper00407E50((void *)flag); // VdbeMemStringify(pVal, enc)
     }
-    if (b1f != (enc & ~8))
-        return 0;
-    return m14;
+    if (((unsigned char *)a)[0x1f] == (flag & ~8))
+        return ((int *)a)[5];
+    return 0;
 }
-// Real 0x0041fef0: ESI=a (deref after the 0x41fe60 call), BL=flag
-// passed through unchanged.
+// Real 0x0041fef0 sqlite3ValueBytes(Mem *pVal, u8 enc): ESI=pVal
+// (deref after the ValueText call), BL=enc passed through.
 static __declspec(noinline) int Helper0041FEF0(int a, unsigned char flag)
 {
-    if (!(((unsigned char *)a)[0x1c] & 0x10)) {
-        int r = Helper0041FE60(a, flag);
-        if (!r)
-            return r;
+    if ((((unsigned short *)a)[0xe] & 0x10) != 0 ||
+        Helper0041FE60(a, flag)) {
+        if (((unsigned short *)a)[0xe] & 0x4000)
+            return ((int *)a)[6] + ((int *)a)[0];
+        return ((int *)a)[6];
     }
-    int r = ((int *)a)[6];
-    if (((unsigned char *)a)[0x1d] & 0x40)
-        r += *(int *)a;
-    return r;
+    return 0;
 }
 extern int Helper004196B0(int a);
 // Real 0x00419710: EBX=a8 (memcpy dst, word at +0x1c, tail call),
@@ -1428,64 +1470,61 @@ static __declspec(noinline) int Helper0040DE90(int a, int b, void *func, int zer
     Helper00407E90(((void **)edi)[0x11]);
     return r;
 }
-// Real 0x004127c0 (realloc-like): EBX=a (freed/returned, live
-// across alloc calls), b on stack.
-static __declspec(noinline) int Helper004127C0(int a, ...)
+// Real 0x004127c0 sqlite3Realloc(void *p, int n): EBX=p (freed /
+// returned, live across the alloc calls), n on the stack.
+static __declspec(noinline) int Helper004127C0(void *a, ...)
 {
     va_list ap;
     va_start(ap, a);
     int b = va_arg(ap, int);
     va_end(ap);
-    if (!a)
+    void *pNew;
+    int nOld;
+    if (a == 0)
         return (int)Helper00407E10(b);
     if (b <= 0) {
-        Helper00407E50((void *)a);
+        Helper00407E50(a);
         return 0;
     }
     if (b >= 0x7fffff00)
         return 0;
-    int x = ((int *)a)[0];
-    int y = ((int *)a)[1];
-    int old = (int)Helper00407E10(a);
-    void *p = Helper00412930(b);
-    if (old == (int)p)
-        return a;
-    if (!p) {
-        Helper00407E90((void *)a);
-        return 0;
+    nOld = (int)Helper00407E10((int)a);
+    pNew = Helper00412930(b);
+    if (pNew) {
+        memcpy(pNew, a, nOld < b ? nOld : b);
+        Helper00407E90(a);
     }
-    memcpy(p, (void *)a, old < b ? old : b);
-    Helper00407E50((void *)a);
-    Helper00407E90(p);
-    return (int)p + x - y + a - a;
+    return (int)pNew;
 }
-// Real 0x0041db50: EAX=db (consumed by the MPrintf call), EDI=buf
-// (deref/store after the calls), fmt on stack.
-static __declspec(noinline) void Helper0041DB50(void *db, void *buf, ...)
+// Real 0x0041db50 sqlite3SetString(char **pz, sqlite3 *db,
+// const char *zFormat, ...): EDI=pz (deref/store after the calls),
+// EAX=db (consumed by the VMPrintf call), fmt on stack.
+static __declspec(noinline) void Helper0041DB50(void *pz, void *db, ...)
 {
     va_list ap;
-    va_start(ap, buf);
+    va_start(ap, db);
     void *fmt = va_arg(ap, void *);
     va_end(ap);
-    int n = (int)Helper00407E10((int)db + (int)fmt);
-    Helper00408130((void *)n, *(void **)buf);
-    *(void **)buf = (void *)n;
+    int z = (int)Helper00407E10((int)db + (int)fmt);
+    Helper00408130(db, *(void **)pz);
+    *(void **)pz = (void *)z;
 }
+// Real 0x0040ece0 sqlite3FixExprList(DbFixer *pFix, ExprList *pList):
+// EDI=pList (walked across the FixExpr calls), pFix on the stack.
 static __declspec(noinline) int Helper0040ECE0(void *field, ...)
 {
     va_list ap;
     va_start(ap, field);
     void *a = va_arg(ap, void *);
     va_end(ap);
-    if (!field)
+    int i;
+    char *pItem;
+    if (field == 0)
         return 0;
-    int n = *(int *)field;
-    char *elem = (char *)((void **)field)[3];
-    for (int i = 0; i < n; i++) {
-        if (Helper004161C0(a, *(void **)elem))
+    for (i = 0, pItem = (char *)((void **)field)[3];
+         i < *(int *)field; i++, pItem += 0x14) {
+        if (Helper004161C0(a, *(void **)pItem))
             return 1;
-        elem += 0x14;
-        n = *(int *)field;
     }
     return 0;
 }
@@ -1505,16 +1544,15 @@ static __declspec(noinline) void Helper0040E580(void *p)
     Helper00408130(0, ((void **)p)[3]);
     Helper00408130(0, p);
 }
-static __declspec(noinline) __int64 Helper004106C0(void *a, int *b)
+// Real 0x004106c0 getMask(WhereMaskSet *pMaskSet, int iCursor):
+// EDX=pMaskSet, ESI=iCursor (compared in the loop).
+static __declspec(noinline) __int64 Helper004106C0(int iTable, int *b)
 {
-    int n = b[0];
-    if (n <= 0)
-        return 0;
-    b++;
-    for (int i = 0; i < n; i++) {
-        if (*b == (int)a)
-            return 1;
-        b++;
+    int i;
+    for (i = 0; i < b[0]; i++) {
+        if (b[i + 1] == iTable) {
+            return ((__int64)1) << i;
+        }
     }
     return 0;
 }
@@ -1561,14 +1599,16 @@ static __declspec(noinline) __int64 Helper00410700(void *field, ...)
     }
     return r;
 }
+// Real 0x004106a0 whereOrInfoDelete/whereAndInfoDelete(db, p):
+// ESI=p (live across the whereClauseClear call), db on the stack.
 static __declspec(noinline) void Helper004106A0(void *mc, ...)
 {
-    int x = ((int *)mc)[0];
-    int y = ((int *)mc)[1];
-    Helper00407E50(mc);
-    ((int *)mc)[2] = x + y;
-    Helper00407E90((void *)(x - y));
-    ((int *)mc)[3] = x - y;
+    va_list ap;
+    va_start(ap, mc);
+    void *db = va_arg(ap, void *);
+    va_end(ap);
+    Func00416F40((CUnk00416F40 *)mc);
+    Helper00408130(db, mc);
 }
 // Real 0x00416970: EBX=s ([s], [s+0x24] list, [s+0x44] lock).
 static __declspec(noinline) void Helper00416970(void *s)
@@ -1610,73 +1650,163 @@ static __declspec(noinline) void Helper004163B0(void *s)
     ((void **)s)[4] = 0;
     ((int *)s)[3] = 0;
 }
-static __declspec(noinline) void Helper00414B80(int preserve, int size,
-                                                 ...)
+// Real 0x00414b80 sqlite3VdbeMemGrow(Mem *pMem, int n, int preserve):
+// preserve in EAX, n in ECX, pMem on the stack.
+static __declspec(noinline) int Helper00414B80(int preserve, int size,
+                                                ...)
 {
     va_list ap;
     va_start(ap, size);
     void *sub = va_arg(ap, void *);
     va_end(ap);
-    int n = size < 0x20 ? 0x20 : size;
-    int keep = preserve;
-    if ((int)Helper004080B0(((void **)sub)[4], ((void **)sub)[9]) < n) {
-        if (keep && ((void **)sub)[5] == ((void **)sub)[9]) {
-            ((void **)sub)[9] = Helper00407E10(n);
-            keep = 0;
+    void **m = (void **)sub;
+    if (size < 0x20)
+        size = 0x20;
+    if ((int)Helper004080B0(m[4], m[9]) < size) {
+        if (preserve && m[5] == m[9]) {
+            m[5] = m[9] = Helper00407E10(size);
+            preserve = 0;
         } else {
-            Helper00408130(((void **)sub)[4], ((void **)sub)[9]);
-            ((void **)sub)[9] = Helper00412930(n);
+            Helper00408130(m[4], m[9]);
+            m[9] = Helper00412930(size);
         }
     }
-    if (((void **)sub)[5] && keep)
-        Helper00407E50(((void **)sub)[5]);
+    if (m[5] && preserve && m[9] && m[5] != m[9])
+        memcpy(m[9], m[5], ((int *)sub)[6]);
+    if ((((unsigned short *)sub)[0xe] & 0x400) && m[8])
+        ((void (*)(void *))m[8])(m[5]);
+    m[5] = m[9];
+    if (m[5] == 0)
+        ((unsigned short *)sub)[0xe] = 1;
+    else
+        ((unsigned short *)sub)[0xe] &= (unsigned short)~0x1800;
+    m[8] = 0;
+    return m[5] ? 0 : 7;
 }
-// Real 0x004129a0: EDX=size, a/sub on stack, EAX/ECX ignored.
-static __declspec(noinline) void *Helper004129A0(short dummy, short dummy2,
-                                                 int size, void *a, void *sub)
+// Real 0x004129a0 sqlite3DbRealloc(sqlite3 *db, void *p, int n):
+// EDX=n, db and p on the stack.
+static __declspec(noinline) void *Helper004129A0(int size, ...)
 {
-    if (dummy2 == 0x1234)
-        return 0;
-    if (((unsigned char *)a)[0x1e])
-        return 0;
-    if (!sub)
-        return Helper00412930(size);
-    if (size <= *(unsigned short *)((char *)a + 0xe8))
-        return sub;
-    void *r = Helper00412930(size);
-    if (r) {
-        memcpy(r, sub, *(unsigned short *)((char *)a + 0xe8));
-        Helper00408130(a, sub);
-        return r;
+    va_list ap;
+    va_start(ap, size);
+    void *db = va_arg(ap, void *);
+    void *sub = va_arg(ap, void *);
+    va_end(ap);
+    void *pNew = 0;
+    if (((unsigned char *)db)[0x1e] == 0) {
+        if (sub == 0) {
+            return Helper00412930(size);
+        }
+        if (size <= *(unsigned short *)((char *)db + 0xe8)) {
+            return sub;
+        }
+        pNew = Helper00412930(size);
+        if (pNew) {
+            memcpy(pNew, sub, *(unsigned short *)((char *)db + 0xe8));
+            Helper00408130(db, sub);
+        }
     }
-    ((unsigned char *)a)[0x1e] = 1;
-    return 0;
+    return pNew;
 }
-static __declspec(noinline) int Helper0040B0A0(void *mc, void *m40, short dummy, void *m40b, int size, int zero)
+static __declspec(noinline) int Helper0040B0A0(int val, void *fd, ...)
 {
-    if (dummy == 0x1234)
-        return 0;
-    int r = ((int *)mc)[0] + ((int *)m40)[0];
-    Helper00407E50(m40b);
-    return r + size + zero + ((int *)m40b)[1];
+    va_list ap;
+    va_start(ap, fd);
+    int lo = va_arg(ap, int);
+    int hi = va_arg(ap, int);
+    va_end(ap);
+    char ac[4];
+    ac[0] = (char)(val >> 24);
+    ac[1] = (char)(val >> 16);
+    ac[2] = (char)(val >> 8);
+    ac[3] = (char)val;
+    return Helper00407AF0(fd, ac, 4, lo, hi);
 }
-static __declspec(noinline) int Helper00407AF0(void *m40, short dummy, int m84, void *a0, int m84b, int lo, int hi)
+// Real 0x00407af0 sqlite3OsWrite(fd, buf, amt, offset): EAX=fd,
+// the rest on the stack; indirect through fd->pMethods->xWrite.
+static __declspec(noinline) int Helper00407AF0(void *fd, ...)
 {
-    if (dummy == 0x1234)
-        return 0;
-    int r = ((int *)m40)[0] + m84;
-    Helper00407E50(a0);
-    return r + m84b + lo + hi;
+    va_list ap;
+    va_start(ap, fd);
+    void *buf = va_arg(ap, void *);
+    int amt = va_arg(ap, int);
+    int lo = va_arg(ap, int);
+    int hi = va_arg(ap, int);
+    va_end(ap);
+    void *methods = *(void **)fd;
+    int (*xWrite)(void *, const void *, int, int, int) =
+        *(int (**)(void *, const void *, int, int, int))
+            ((char *)methods + 0x18);
+    return xWrite(fd, buf, amt, lo, hi);
+}
+// Real 0x00413ad0 addToSavepointBitvecs(Pager *pPager, Pgno pgno):
+// ECX=pPager (loop over aSavepoint), pgno on the stack.
+static __declspec(noinline) int Helper00413AD0(void *pPager, ...)
+{
+    va_list ap;
+    va_start(ap, pPager);
+    int pgno = va_arg(ap, int);
+    va_end(ap);
+    int ii;
+    int rc = 0;
+    for (ii = 0; ii < ((int *)pPager)[0x19]; ii++) {
+        char *p = (char *)((void **)pPager)[0x18] + ii * 0x10;
+        if (pgno <= *(int *)(p + 8)) {
+            rc |= (int)Helper00407E10(pgno + (int)*(void **)p);
+        }
+    }
+    return rc;
 }
 
+// Real 0x00412a70 sqlite3DbStrDup(sqlite3 *db, const char *z):
+// EBX=z (live across the Strlen30 call), db on the stack.
 static __declspec(noinline) void *Helper00412A70(void *b, ...)
 {
-    int x = ((int *)b)[0];
-    int y = ((int *)b)[1];
-    Helper00407E50(b);
-    int r = x + y + ((int *)b)[2];
-    Helper00407E90((void *)(x - y));
-    return (void *)(r + ((int *)b)[3]);
+    va_list ap;
+    va_start(ap, b);
+    void *db = va_arg(ap, void *);
+    va_end(ap);
+    if (b == 0)
+        return 0;
+    int n = (int)Helper00407E10((int)b);
+    void *pNew = Helper00412930(n + 1);
+    if (pNew)
+        memcpy(pNew, b, n + 1);
+    Helper00408130(db, 0);
+    return pNew;
+}
+
+// Real 0x00407d30 vfsUnlink(sqlite3_vfs *pVfs): EDX=pVfs, the
+// list head load takes ECX, loop pointer takes ESI.
+static __declspec(noinline) void Helper00407D30(void *p)
+{
+    CUnk00412450 *node = (CUnk00412450 *)p;
+    if (node == 0) {
+    } else if (g_004ED468 == node) {
+        g_004ED468 = node->m_c;
+    } else if (g_004ED468) {
+        CUnk00412450 *q = g_004ED468;
+        while (q->m_c && q->m_c != node) {
+            q = q->m_c;
+        }
+        if (q->m_c == node) {
+            q->m_c = node->m_c;
+        }
+    }
+}
+
+// Real 0x0041c720 sqlite3GetVdbe(Parse *pParse): EAX=pParse.
+static __declspec(noinline) void *Helper0041C720(void *pParse)
+{
+    void *v = ((void **)pParse)[3];
+    if (v == 0) {
+        v = ((void **)pParse)[3] =
+            (void *)Helper00407E10((int)*(void **)pParse);
+        if (v) {
+            Helper00414E70(0, 0, 135, v); // VdbeAddOp0(v, OP_Trace)
+        }
+    }
+    return v;
 }
 
 // Shaped dummy for the ESI-arg callee at 0x004115c0

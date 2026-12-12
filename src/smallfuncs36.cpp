@@ -33,7 +33,6 @@ struct CFrame36 {
     void Func004A5E29();
     void Func004A6ACF();
     void Func004A6E98();
-    void Func004A293E(void *cur);
 };
 
 extern void Helper004A39BA(int n);              // _unlock
@@ -129,18 +128,19 @@ void __fastcall Func004A1815(int code)
 // Gap funclet evidence: filter checks the C++ EH magic
 // (0xe06d7363) and calls terminate() on a C++ exception, otherwise
 // continues the search; handler swallows. That is the VC7.1
-// codegen for a throw() function, not __try/__except (round 1
-// __except(1) added an inline filter/handler and kept push 8;
-// original frame push is 0x14).
+// codegen for a throw() function, not __try/__finally: the
+// __try/__finally form gave frame push 8 plus a call to an empty
+// outlined __finally funclet (obj 53 vs orig 47, loop body exact);
+// throw() should give frame push 0x14, no funclet call, and the
+// terminate filter in the gap after the ret (asm extension
+// candidate). Callers use the Helper004A184A declaration above,
+// so matched eh_vector iterators are unaffected.
 void __stdcall Func004A184A(void *ptr, unsigned int size, int count,
-                            Dtor36 dtor)
+                            Dtor36 dtor) throw()
 {
-    __try {
-        while (--count >= 0) {
-            ptr = (char *)ptr - size;
-            dtor(ptr);
-        }
-    } __finally {
+    while (--count >= 0) {
+        ptr = (char *)ptr - size;
+        dtor(ptr);
     }
 }
 
@@ -209,11 +209,19 @@ void CFrame36::Func004A1952()
 }
 
 // ---- 0x004a1d62 (call unlock(8) funclet) ----
-#pragma optimize("t", on)
+// Orig is call+ret (6 bytes); /Ot tail-jmps (5 bytes). Batch 9
+// notes: optimize("g", off) alone forces an ebp frame (10 bytes),
+// optimize("y", on) on top was still unverified -- try that
+// combination here (frame-pointer omission kept, global opt off
+// should stop the tail-jmp merge without a frame).
+#pragma optimize("g", off)
+#pragma optimize("y", on)
 void Func004A1D62()
 {
     Helper004A2804();
 }
+#pragma optimize("g", on)
+#pragma optimize("t", on)
 
 // ---- SEH unlock funclets ----
 // Originals take the FILE*/fd in esi/ebx (parent frame register) or
@@ -361,10 +369,16 @@ double Func004A271D(double x)
 }
 
 // ---- 0x004a293e (__finally funclet: unlock(8) if changed) ----
-// Original compares [ebp+0x10] against edi.
-void CFrame36::Func004A293E(void *cur)
+// Original compares [ebp+0x10] against edi, plain ret: parent
+// frame + register cur. Closest producible form is the static
+// register-arg shape (frame/cur in eax/ecx, plain ret, direct
+// cmp), same 14 bytes; member+stack-arg form was 20 bytes with
+// ret 4. Mangling becomes ?Func004A293E@@YAXPAX0@Z (units.csv
+// row change required).
+#pragma optimize("t", on)
+static void Func004A293E(void *frame, void *cur)
 {
-    if (((void **)this)[4] != cur) {
+    if (((void **)frame)[4] != cur) {
         Helper004A39BA(8);
     }
 }
@@ -435,13 +449,26 @@ int Func004A68F0(void *p)
 }
 
 // ---- 0x004a6e53 (_sopen) ----
-struct CUnk004A6B6C {
-    // Variadic member: this (shflag) in ecx, caller cleans the
-    // stack args (original add esp,0x14); plain thiscall let the
-    // callee clean and dropped the add esp.
-    int Call(int *flag, int *fh, const char *name, int oflag,
-             int pmode, ...);
-};
+// Callee __tsopen_lk (0x004a6b6c) takes shflag in ecx, five stack
+// args (&flag, &fh, name, oflag, pmode), caller cleanup
+// (add esp,0x14). Variadic member form pushed shflag as a sixth
+// stack arg (add esp,0x18) -- prefix otherwise exact; MSVC also
+// ignores __fastcall on variadic functions. Closest producible
+// shape: static shaped dummy with dead eax/edx params, shflag as
+// the ecx register arg, real args on the stack, variadic tail
+// forcing caller cleanup. Dummy body mirrors the callee's use of
+// shflag/flag/fh/name/oflag/pmode so the dead params get no
+// call-site setup.
+#pragma optimize("t", on)
+static int Helper004A6B6C(int, int shflag, int, int *flag,
+                          int *fh, const char *name, int oflag,
+                          int pmode, ...)
+{
+    *flag = shflag;
+    *fh = oflag;
+    return pmode + name[0];
+}
+#pragma optimize("s", on)
 
 extern "C" int _sopen(const char *name, int oflag, int shflag, int pmode)
 {
@@ -449,8 +476,8 @@ extern "C" int _sopen(const char *name, int oflag, int shflag, int pmode)
     int fh;
     int r;
     __try {
-        r = ((CUnk004A6B6C *)shflag)->Call(&flag, &fh, name, oflag,
-                                            pmode);
+        r = Helper004A6B6C(0, shflag, 0, &flag, &fh, name, oflag,
+                           pmode);
     } __finally {
         if (flag) {
             Helper004AC340(fh);
@@ -574,23 +601,33 @@ struct CFuncInfo36 {
 void Func004A961B(CReg36 *pEstablisher, void *pThrow,
                   CFuncInfo36 *pFuncInfo, int targetState)
 {
+    // Orig frame push 0x10 with exactly two locals: state at
+    // [ebp-0x1c], nextState at [ebp-0x20]; pFuncInfo goes to edi
+    // inside the outer __try, the unwind entry is recomputed
+    // from state (eax = state*8 kept for the action reload
+    // push [ecx+eax+4]), and the loop-bottom block in the gap
+    // (mov [ebp-0x1c],esi; jmp cmp) is the inner __finally
+    // assigning state = nextState. Previous form had funcInfo
+    // and entry locals (frame push 0x14) and an empty inner
+    // __finally (extra funclet call + register restore block).
     (void)pThrow;
-    CFuncInfo36 *funcInfo = pFuncInfo;
     int state = pEstablisher->m_8;
+    int nextState;
     Helper004A577D()->m_84++;
     __try {
         while (state != targetState) {
-            if (state <= -1 || state >= funcInfo->m_4) {
+            if (state <= -1 || state >= pFuncInfo->m_4) {
                 Helper004A9E8D();
             }
-            CUnwindEntry36 *entry = &funcInfo->m_8[state];
-            state = entry->m_0;
+            nextState = pFuncInfo->m_8[state].m_0;
             __try {
-                if (entry->m_4) {
-                    pEstablisher->m_8 = state;
-                    Helper004A9EC0(entry->m_4, pEstablisher, 0x103);
+                if (pFuncInfo->m_8[state].m_4) {
+                    pEstablisher->m_8 = nextState;
+                    Helper004A9EC0(pFuncInfo->m_8[state].m_4,
+                                   pEstablisher, 0x103);
                 }
             } __finally {
+                state = nextState;
             }
         }
     } __finally {
@@ -790,7 +827,7 @@ void CAnchor36::Ecx()
     ((CFrame36 *)this)->Func004A5B6C();
     ((CFrame36 *)this)->Func004A5E29();
     ((CFrame36 *)this)->Func004A6E98();
-    ((CFrame36 *)this)->Func004A293E(this);
+    Func004A293E(this, this);
 }
 
 void CAnchor36::Afe51(int cur)

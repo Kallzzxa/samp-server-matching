@@ -529,24 +529,24 @@ void Func00498780(CRpc44A *arg)
     if (g_004FC43844A->m_5e != 1) {
         return;
     }
-    unsigned char ok = 1;
-    unsigned short id = g_0051C18C44A->V57(sender);
-    if (id >= 1000) {
+    bool ok = true;
+    int id = g_0051C18C44A->V57(sender);
+    if ((unsigned short)id >= 1000) {
         return;
     }
     CPlayerPool44A *pool = g_004FC43844A->m_8;
-    if (!pool->m_24de4[id]) {
+    if (!pool->m_24de4[(unsigned short)id]) {
         return;
     }
     if (!pool->Method00466120(g_0051C18C44A->V57(sender))) {
         return;
     }
     if (!g_004FC43844A->m_4->Method0046B400((unsigned short)target)) {
-        ok = 0;
+        ok = false;
     }
     if (g_004FC43844A->m_0 && ok &&
         !g_004FC43844A->m_0->Method0046E0A0((unsigned short)target)) {
-        ok = 0;
+        ok = false;
     }
     if (ok) {
         pool = g_004FC43844A->m_8;
@@ -676,6 +676,10 @@ void Func00499090(CRpc44A *arg)
         int x;
         int highest;
     } v;
+    struct {
+        unsigned short _pad;
+        CId44A pid;
+    } w;
     CPlayerPool44A *pool = g_004FC43844A->m_8;
     id = g_0051C18C44A->V57(sender);
     if (!g_004FC43844A) {
@@ -702,10 +706,6 @@ void Func00499090(CRpc44A *arg)
                 bs.Write((char *)&v.x, 16, 1);
                 v.x = pool->m_1394[(unsigned short)i];
                 bs.Write((char *)&v.x, 32, 1);
-                struct {
-                    unsigned short _pad;
-                    CId44A pid;
-                } w;
                 v.x = g_0051C18C44A->V19(
                     *g_0051C18C44A->V58(&w.pid, (unsigned short)i));
                 bs.Write((char *)&v.x, 32, 1);
@@ -1155,7 +1155,7 @@ void Func00499D50(CPacket44B *packet)
 {
     char *data = packet->m_0;
     int length = packet->m_4;
-    unsigned short playerid = g_0051C18C44B->V57(packet->m_8);
+    int playerid = g_0051C18C44B->V57(packet->m_8);
     if (!data || !length) {
         Helper00491FA044B(g_sz004C01D444B, playerid);
         return;
@@ -1163,7 +1163,8 @@ void Func00499D50(CPacket44B *packet)
     CBit44B bs(data, length / 8 + 1, 0);
     CPlayerPool44B *pool = g_004FC43844B->m_8;
     int pid = playerid;
-    if (pool && playerid < 1000 && pool->m_24de4[playerid] &&
+    if (pool && (unsigned short)playerid < 1000 &&
+        pool->m_24de4[(unsigned short)playerid] &&
         pool->Method00466120(playerid)) {
         unsigned short dialogid;
         unsigned char len = 0;
@@ -1199,7 +1200,7 @@ struct CExc44C {
     char _pad[0x30];
     CExc44C(const char *file, int line);
 };
-extern void Helper004A230044C(void *obj, void *typeInfo);
+__declspec(noreturn) void Helper004A230044C(void *obj, void *typeInfo);
 extern char g_004C023444C[];
 extern char g_004C8AA044C[];
 #define THROW44C(line)                                                 \
@@ -1247,7 +1248,7 @@ void CUnk0049C9F044C::Wrap(unsigned int *ahi, unsigned int *alo,
         }
     }
     if (carry1 && carry2) {
-        for (int i = 100; i < 150; i++) {
+        for (unsigned int i = 100; i < 150; i++) {
             if (++mid[i]) {
                 break;
             }
@@ -1581,9 +1582,12 @@ void CUnk0049DFC044C::Wrap0049DD70(int idx, CBit44C *bs)
         WriteByte44C(pbs, m_c5[idx].m_0);
         WriteByte44C(pbs, m_c5[idx].m_1);
         {
-            int x;
-            x = U16_44(m_c5[idx].m_2);
-            pbs->Write44C((char *)&x, 16, 1);
+            // Batch 16: U16_44 widening emitted movzx (-2, the
+            // function's only true diff); an unsigned short local
+            // written directly gives xor ecx + mov cx + full dword
+            // slot store (matched 0x486010/0x486130 shape).
+            unsigned short w = m_c5[idx].m_2;
+            pbs->Write44C((char *)&w, 16, 1);
         }
         unsigned char len = (unsigned char)strlen(m_c5[idx].m_8);
         WriteByte44C(pbs, len);
@@ -1615,8 +1619,10 @@ void CUnk0049DFC044C::Wrap(int playerid)
     int i = 0;
     int x;
     CByte44C b;
-    x = U16_44(m_0);
-    bs.Write44C((char *)&x, 16, 1);
+    {
+        unsigned short w = m_0;
+        bs.Write44C((char *)&w, 16, 1);
+    }
     x = m_2;
     bs.Write44C((char *)&x, 32, 1);
     x = m_3a;
@@ -1635,10 +1641,14 @@ void CUnk0049DFC044C::Wrap(int playerid)
     bs.Write44C((char *)&x, 32, 1);
     b.m_0 = m_97;
     bs.Write44C((char *)&b, 8, 1);
-    x = U16_44(m_a4);
-    bs.Write44C((char *)&x, 16, 1);
-    x = U16_44(m_a6);
-    bs.Write44C((char *)&x, 16, 1);
+    {
+        unsigned short w = m_a4;
+        bs.Write44C((char *)&w, 16, 1);
+    }
+    {
+        unsigned short w = m_a6;
+        bs.Write44C((char *)&w, 16, 1);
+    }
     if (m_a4 != 0xffff || m_a6 != 0xffff) {
         x = m_a8;
         bs.Write44C((char *)&x, 32, 1);
@@ -1725,8 +1735,13 @@ void *Func004A103544C(void *p, unsigned int size)
         Helper0049F66644C(p);
         return 0;
     }
-    for (;;) {
-        if (g_0051C93444C == 3) {
+    // Batch 16: original checks _crtheap once and duplicates
+    // the retry loop per branch (the HeapReAlloc-only loop sits
+    // at the function tail and loops back to its own start,
+    // with its own result/_newmode/_callnewh tail). A single
+    // loop with the branch inside merged the tails (-24 bytes).
+    if (g_0051C93444C == 3) {
+        for (;;) {
             result = 0;
             block = 0;
             if (size <= 0xffffffe0) {
@@ -1775,7 +1790,18 @@ void *Func004A103544C(void *p, unsigned int size)
                     result = Import004B21B044C(g_0051C93044C, 0, p, size);
                 }
             }
-        } else {
+            if (result) {
+                return result;
+            }
+            if (!g_0051C39C44C) {
+                return 0;
+            }
+            if (!Helper004A535644C(size)) {
+                return 0;
+            }
+        }
+    } else {
+        for (;;) {
             result = 0;
             if (size <= 0xffffffe0) {
                 if (!size) {
@@ -1783,15 +1809,15 @@ void *Func004A103544C(void *p, unsigned int size)
                 }
                 result = Import004B21B044C(g_0051C93044C, 0, p, size);
             }
-        }
-        if (result) {
-            return result;
-        }
-        if (!g_0051C39C44C) {
-            return 0;
-        }
-        if (!Helper004A535644C(size)) {
-            return 0;
+            if (result) {
+                return result;
+            }
+            if (!g_0051C39C44C) {
+                return 0;
+            }
+            if (!Helper004A535644C(size)) {
+                return 0;
+            }
         }
     }
 }
@@ -1801,6 +1827,12 @@ void *Func004A103544C(void *p, unsigned int size)
 // All CRT-shaped code under #pragma optimize("s") except the
 // asm-origin _memcpy/_memmove at 0x004a6320.
 #pragma optimize("s", on)
+// Batch 16: CRT code calls memset/strlen as functions (orig
+// ___convertcp/___crtGetStringTypeA/___crtLCMapStringA alloca
+// zeroing is a memset call, src length a strlen call); the
+// file-top intrinsic pragmas (right for the SA-MP handlers
+// above) inline-expanded them here, +25..30 bytes per site.
+#pragma function(memset, strlen)
 
 // ---- shared CRT helpers ----
 extern void Helper0049F66644D(void *p);              // free
@@ -2021,27 +2053,40 @@ int Func004AFD1644D(int sig)
     CSigHandler44D handler;
     int saved58;
     int saved5c;
-    if (sig == 2) {
-        slot = &g_0051C6B044D;
-        handler = *slot;
-        global = 1;
-    } else if (sig == 4 || sig == 8 || sig == 11) {
-        ptd = Helper004A577D44D();
-        slot = (CSigHandler44D *)(Helper004AFCE844D(ptd->m_54, sig) + 2);
-        handler = *slot;
-    } else if (sig == 15) {
-        slot = &g_0051C6BC44D;
-        handler = *slot;
-        global = 1;
-    } else if (sig == 21) {
-        slot = &g_0051C6B444D;
-        handler = *slot;
-        global = 1;
-    } else if (sig == 22) {
+    // Batch 16: original is a switch -- dec/sub test chain in
+    // ascending case order, case blocks in source order
+    // 22,21,15,4/8/11,2 with the global=1 tail merged after the
+    // SIGINT block. The if-else chain emitted a cmp chain
+    // (+~25 bytes) and different register picks.
+    switch (sig) {
+    case 22:
         slot = &g_0051C6B844D;
         handler = *slot;
         global = 1;
-    } else {
+        break;
+    case 21:
+        slot = &g_0051C6B444D;
+        handler = *slot;
+        global = 1;
+        break;
+    case 15:
+        slot = &g_0051C6BC44D;
+        handler = *slot;
+        global = 1;
+        break;
+    case 4:
+    case 8:
+    case 11:
+        ptd = Helper004A577D44D();
+        slot = (CSigHandler44D *)(Helper004AFCE844D(ptd->m_54, sig) + 2);
+        handler = *slot;
+        break;
+    case 2:
+        slot = &g_0051C6B044D;
+        handler = *slot;
+        global = 1;
+        break;
+    default:
         return -1;
     }
     if (handler == (CSigHandler44D)1)

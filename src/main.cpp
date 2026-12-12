@@ -36,6 +36,7 @@ int iWeaponRate = 30;
 float fStreamDistance = 200.0f;
 int iStreamRate = 1000;
 int iSleepTime = 5;
+int bChatLogging = 1;
 int iMessageHoleLimit = 3000;
 int iMessagesLimit = 500;
 int iAcksLimit = 3000;
@@ -130,10 +131,10 @@ void ServerPasswordChanged()
 // 0x00492270
 DWORD WINAPI ConsoleInputThread(LPVOID lpThreadParameter)
 {
-    char buf[512];
-    DWORD dwRead;
-
     while (1) {
+        char buf[512];
+        DWORD dwRead;
+
         do {
             ReadConsoleA(GetStdHandle(STD_INPUT_HANDLE), buf, 255,
                          (DWORD *)&dwRead, NULL);
@@ -157,7 +158,6 @@ int main(int argc, char **argv, char **envp)
     bool bQuery = true;
     bool bRcon = false;
     bool bTimestamp = true;
-    bool bChatLogging = true;
     bool bMyriad = false;
 
     LoadLogFile();
@@ -173,29 +173,29 @@ int main(int argc, char **argv, char **envp)
 
     pConsole = new CConsole();
 
-    pConsole->AddVariable("announce", CON_VARTYPE_BOOL, CON_VARFLAG_READONLY, &bAnnounce);
-    pConsole->AddVariable("maxplayers", CON_VARTYPE_INT, CON_VARFLAG_DEBUG, &iMaxPlayers, ServerMaxPlayersChanged);
-    pConsole->AddVariable("mtu", CON_VARTYPE_INT, CON_VARFLAG_DEBUG, &iMTU);
-    pConsole->AddVariable("port", CON_VARTYPE_INT, CON_VARFLAG_DEBUG, &iPort);
-    pConsole->AddVariable("lanmode", CON_VARTYPE_BOOL, CON_VARFLAG_READONLY, &bLanMode);
-    pConsole->AddVariable("query", CON_VARTYPE_BOOL, CON_VARFLAG_READONLY, &bQuery);
-    pConsole->AddVariable("rcon", CON_VARTYPE_BOOL, CON_VARFLAG_READONLY, &bRcon);
-    pConsole->AddVariable("logqueries", CON_VARTYPE_BOOL, CON_VARFLAG_READONLY, &bLogQueries);
-    pConsole->AddVariable("stream_rate", CON_VARTYPE_INT, CON_VARFLAG_DEBUG, &iStreamRate, ServerStreamRateChanged);
+    pConsole->AddVariable("announce", CON_VARTYPE_BOOL, 0, &bAnnounce);
+    pConsole->AddVariable("maxplayers", CON_VARTYPE_INT, 0, &iMaxPlayers, ServerMaxPlayersChanged);
+    pConsole->AddVariable("mtu", CON_VARTYPE_INT, 0, &iMTU);
+    pConsole->AddVariable("port", CON_VARTYPE_INT, 0, &iPort);
+    pConsole->AddVariable("lanmode", CON_VARTYPE_BOOL, 0, &bLanMode);
+    pConsole->AddVariable("query", CON_VARTYPE_BOOL, 0, &bQuery);
+    pConsole->AddVariable("rcon", CON_VARTYPE_BOOL, 0, &bRcon);
+    pConsole->AddVariable("logqueries", CON_VARTYPE_BOOL, 0, &bLogQueries);
+    pConsole->AddVariable("stream_rate", CON_VARTYPE_INT, 0, &iStreamRate, ServerStreamRateChanged);
     pConsole->AddVariable("stream_distance", CON_VARTYPE_FLOAT, 0, &fStreamDistance, ServerStreamDistanceChanged);
-    pConsole->AddVariable("sleep", CON_VARTYPE_INT, CON_VARFLAG_DEBUG, &iSleepTime);
-    pConsole->AddVariable("maxnpc", CON_VARTYPE_INT, CON_VARFLAG_DEBUG, &iMaxNPC);
-    pConsole->AddVariable("onfoot_rate", CON_VARTYPE_INT, CON_VARFLAG_DEBUG, &iOnFootRate);
-    pConsole->AddVariable("incar_rate", CON_VARTYPE_INT, CON_VARFLAG_DEBUG, &iInCarRate);
-    pConsole->AddVariable("weapon_rate", CON_VARTYPE_INT, CON_VARFLAG_DEBUG, &iWeaponRate);
-    pConsole->AddVariable("chatlogging", CON_VARTYPE_INT, CON_VARFLAG_DEBUG, &bChatLogging);
-    pConsole->AddVariable("timestamp", CON_VARTYPE_BOOL, CON_VARFLAG_READONLY, &bTimestamp);
+    pConsole->AddVariable("sleep", CON_VARTYPE_INT, 0, &iSleepTime);
+    pConsole->AddVariable("maxnpc", CON_VARTYPE_INT, 0, &iMaxNPC);
+    pConsole->AddVariable("onfoot_rate", CON_VARTYPE_INT, 0, &iOnFootRate);
+    pConsole->AddVariable("incar_rate", CON_VARTYPE_INT, 0, &iInCarRate);
+    pConsole->AddVariable("weapon_rate", CON_VARTYPE_INT, 0, &iWeaponRate);
+    pConsole->AddVariable("chatlogging", CON_VARTYPE_INT, 0, &bChatLogging);
+    pConsole->AddVariable("timestamp", CON_VARTYPE_BOOL, 0, &bTimestamp);
     pConsole->AddStringVariable("bind", 0, NULL);
     pConsole->AddStringVariable("password", 0, NULL, ServerPasswordChanged);
     pConsole->AddStringVariable("hostname", 0, "SA-MP Server");
     pConsole->AddStringVariable("language", 0, NULL);
-    pConsole->AddStringVariable("mapname", 0, "San Andreas");
-    pConsole->AddStringVariable("weburl", 0, "www.sa-mp.com");
+    pConsole->AddStringVariable("mapname", CON_VARFLAG_RULE, "San Andreas");
+    pConsole->AddStringVariable("weburl", CON_VARFLAG_RULE, "www.sa-mp.com");
     pConsole->AddStringVariable("rcon_password", 0, "changeme");
     pConsole->AddStringVariable("gravity", 0, "0.008");
     pConsole->AddStringVariable("weather", 0, "10");
@@ -204,22 +204,22 @@ int main(int argc, char **argv, char **envp)
     pConsole->AddStringVariable("plugins", 0, "");
     pConsole->AddStringVariable("nosign", 0, ""); // check 0x4bb9ac string
     pConsole->AddStringVariable("logtimeformat", 0, "[%H:%M:%S]");
-    pConsole->AddVariable("messageholelimit", CON_VARTYPE_INT, CON_VARFLAG_DEBUG, &iMessageHoleLimit);
-    pConsole->AddVariable("messageslimit", CON_VARTYPE_INT, CON_VARFLAG_DEBUG, &iMessagesLimit);
-    pConsole->AddVariable("ackslimit", CON_VARTYPE_INT, CON_VARFLAG_DEBUG, &iAcksLimit);
-    pConsole->AddVariable("playertimeout", CON_VARTYPE_INT, CON_VARFLAG_DEBUG, &iPlayerTimeout);
-    pConsole->AddVariable("minconnectiontime", CON_VARTYPE_INT, CON_VARFLAG_DEBUG, &iMinConnectionTime);
-    pConsole->AddVariable("myriad", CON_VARTYPE_BOOL, CON_VARFLAG_READONLY, &bMyriad);
-    pConsole->AddVariable("lagcompmode", CON_VARTYPE_INT, CON_VARFLAG_DEBUG, &iLagCompMode);
-    pConsole->AddVariable("connseedtime", CON_VARTYPE_INT, CON_VARFLAG_DEBUG, &iConnSeedTime);
-    pConsole->AddVariable("db_logging", CON_VARTYPE_INT, CON_VARFLAG_DEBUG, &iDbLogging);
-    pConsole->AddVariable("db_log_queries", CON_VARTYPE_INT, CON_VARFLAG_DEBUG, &iDbLogQueries);
-    pConsole->AddVariable("conncookies", CON_VARTYPE_INT, CON_VARFLAG_DEBUG, &iConnCookies);
-    pConsole->AddVariable("cookielogging", CON_VARTYPE_INT, CON_VARFLAG_DEBUG, &iCookieLogging);
-    pConsole->AddVariable("useartwork", CON_VARTYPE_BOOL, CON_VARFLAG_READONLY, &bUseArtwork);
+    pConsole->AddVariable("messageholelimit", CON_VARTYPE_INT, 0, &iMessageHoleLimit);
+    pConsole->AddVariable("messageslimit", CON_VARTYPE_INT, 0, &iMessagesLimit);
+    pConsole->AddVariable("ackslimit", CON_VARTYPE_INT, 0, &iAcksLimit);
+    pConsole->AddVariable("playertimeout", CON_VARTYPE_INT, 0, &iPlayerTimeout);
+    pConsole->AddVariable("minconnectiontime", CON_VARTYPE_INT, 0, &iMinConnectionTime);
+    pConsole->AddVariable("myriad", CON_VARTYPE_BOOL, 0, &bMyriad);
+    pConsole->AddVariable("lagcompmode", CON_VARTYPE_INT, 0, &iLagCompMode);
+    pConsole->AddVariable("connseedtime", CON_VARTYPE_INT, 0, &iConnSeedTime);
+    pConsole->AddVariable("db_logging", CON_VARTYPE_INT, 0, &iDbLogging);
+    pConsole->AddVariable("db_log_queries", CON_VARTYPE_INT, 0, &iDbLogQueries);
+    pConsole->AddVariable("conncookies", CON_VARTYPE_INT, 0, &iConnCookies);
+    pConsole->AddVariable("cookielogging", CON_VARTYPE_INT, 0, &iCookieLogging);
+    pConsole->AddVariable("useartwork", CON_VARTYPE_BOOL, 0, &bUseArtwork);
     pConsole->AddStringVariable("artpath", 0, "models");
 
-    char szTemp[32];
+    char szTemp[64];
     for (int i = 0; i < 16; i++) {
         sprintf(szTemp, "gamemode%u", i);
         pConsole->AddStringVariable(szTemp, 0, "");
@@ -300,19 +300,13 @@ int main(int argc, char **argv, char **envp)
         Sleep(iSleepTime);
     }
 
-    if (pNetGame) {
-        delete pNetGame;
-    }
-    if (pPlugins) {
-        delete pPlugins;
-    }
+    delete pNetGame;
+    delete pPlugins;
 
     TerminateThread(hConsoleInputThread, 0);
     CloseHandle(hConsoleExecuteEvent);
 
-    if (pConsole) {
-        delete pConsole;
-    }
+    delete pConsole;
     fclose(pLogFile);
 
     return 0;

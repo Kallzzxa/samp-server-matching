@@ -367,10 +367,12 @@ struct CUnk0049F040 {
 int CUnk0049F040::GetValue(int value)
 {
     int index = Find(value);
-    return index >= 0 &&
-                   *(int *)((char *)this + index * 0x3d + 0x2d) == 2
-               ? *(int *)((char *)this + index * 0x3d + 0x39)
-               : 0;
+    int result = 0;
+    if (index >= 0 &&
+        *(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
+        result = *(int *)((char *)this + index * 0x3d + 0x39);
+    }
+    return result;
 }
 
 // 0x0045b1f0
@@ -447,7 +449,7 @@ CUnk0049EC60::CUnk0049EC60()
 // 0x0040fda0
 struct CNode0040FDA0 {
     char _pad0[2];
-    unsigned char m_b2 : 1;
+    unsigned char m_b2;
     char _pad2[8 - 3];
     CNode0040FDA0 *m_8;
     CNode0040FDA0 *m_c;
@@ -460,7 +462,7 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
     unsigned short v = value;
     while (node) {
         CNode0040FDA0 *child = node->m_8;
-        node->m_b2 = 1;
+        node->m_b2 |= 1;
         node->m_w20 = v;
         Walk0040FDA0(child, v);
         node = node->m_c;
@@ -783,18 +785,19 @@ struct CUnk00497120 {
     char _pad[0x105];
     CElem00497120 **m_pp;
     int m_109;
+    CElem00497120 *Get(int i)
+    {
+        return (unsigned int)i < (unsigned int)m_109 ? m_pp[i] : 0;
+    }
     int Find(int value);
 };
 #pragma pack(pop)
 
 int CUnk00497120::Find(int value)
 {
-    int k = value;
-    int count = m_109;
-    unsigned int bound = (unsigned int)count;
-    for (unsigned int i = 0; i != (unsigned int)count; i++) {
-        CElem00497120 *elem = i < bound ? m_pp[i] : 0;
-        if (elem->m_9 == k) {
+    for (int i = 0; i != m_109; i++) {
+        CElem00497120 *elem = Get(i);
+        if (elem->m_9 == value) {
             return elem->m_5;
         }
     }
@@ -896,8 +899,7 @@ struct CUnk00483460 {
 
 void CUnk00483460::Dtor()
 {
-    CInner00483460 *head = m_4;
-    CIterRet00483460 tmp = Helper(head->m_0, head);
+    CIterRet00483460 tmp = Helper(m_4->m_0, m_4);
     operator delete(m_4);
     m_4 = 0;
     m_8 = 0;
@@ -914,8 +916,7 @@ struct CUnk00491CB0 {
 
 void CUnk00491CB0::Dtor()
 {
-    CInner00483460 *head = m_4;
-    CIterRet00483460 tmp = Helper(head->m_0, head);
+    CIterRet00483460 tmp = Helper(m_4->m_0, m_4);
     operator delete(m_4);
     m_4 = 0;
     m_8 = 0;
@@ -1318,8 +1319,7 @@ int __fastcall Compare00408450(const unsigned char *a,
         a++;
         b++;
     }
-    int cb = g_table00408450[*b];
-    return g_table00408450[*a] - cb;
+    return g_table00408450[*a] - g_table00408450[*b];
 }
 
 // 0x004084a0
@@ -1342,10 +1342,7 @@ done:
     if (n < 0) {
         return 0;
     }
-    {
-        int cb = g_table00408450[*b];
-        return g_table00408450[*a] - cb;
-    }
+    return g_table00408450[*a] - g_table00408450[*b];
 }
 
 // 0x00463630
@@ -1839,14 +1836,12 @@ int Get0041D820(int index, int *out1, int *out2, int flag)
 void Free00410150(void **p)
 {
     if (p) {
-        int i = 1;
         int count = (int)p[-1];
         p--;
-        while (i < count) {
+        for (int i = 1; i < count; i++) {
             if (p[i]) {
                 Helper004080D0(p[i]);
             }
-            i++;
         }
         Helper004080D0(p);
     }

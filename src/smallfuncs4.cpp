@@ -123,46 +123,53 @@ extern int g_last0049E360;
 // 0x0049e2a0
 int Throttle0049E2A0()
 {
-    if (!g_last0049E2A0 || g_pNet004FC438->GetTick() - g_last0049E2A0 >= 1) {
-        g_last0049E2A0 = g_pNet004FC438->GetTick();
-        return 0;
+    CNet0049E2A0 *net = g_pNet004FC438;
+    if (g_last0049E2A0) {
+        if (net->GetTick() - g_last0049E2A0 < 1) {
+            return 1;
+        }
     }
-    return 1;
+    g_last0049E2A0 = net->GetTick();
+    return 0;
 }
 
 // 0x0049e2e0
 int Throttle0049E2E0()
 {
     CNet0049E2A0 *net = g_pNet004FC438;
-    if (g_last0049E2E0 && net->GetTick() - g_last0049E2E0 < 2) {
-        return 1;
+    if (g_last0049E2E0) {
+        if (net->GetTick() - g_last0049E2E0 < 2) {
+            return 1;
+        }
     }
-    g_last0049E2E0 = g_pNet004FC438->GetTick();
+    g_last0049E2E0 = net->GetTick();
     return 0;
 }
 
 // 0x0049e320
 int Throttle0049E320()
 {
-    int last = g_last0049E320;
     CNet0049E2A0 *net = g_pNet004FC438;
-    if (!last || net->GetTick() - last >= 25) {
-        g_last0049E320 = g_pNet004FC438->GetTick();
-        return 0;
+    if (g_last0049E320) {
+        if (net->GetTick() - g_last0049E320 < 25) {
+            return 1;
+        }
     }
-    return 1;
+    g_last0049E320 = net->GetTick();
+    return 0;
 }
 
 // 0x0049e360
 int Throttle0049E360()
 {
     CNet0049E2A0 *net = g_pNet004FC438;
-    if (!g_last0049E360 || net->GetTick() - g_last0049E360 >= 25) {
-        g_last0049E360 = g_pNet004FC438->GetTick();
-        return 0;
-    } else {
-        return 1;
+    if (g_last0049E360) {
+        if (net->GetTick() - g_last0049E360 < 25) {
+            return 1;
+        }
     }
+    g_last0049E360 = net->GetTick();
+    return 0;
 }
 
 // ---- native parameter checks ----
@@ -171,7 +178,8 @@ struct CParams00476500 {
     int m_0;
     unsigned short m_player;
     char _pad[2];
-    int m_other;
+    unsigned short m_other;
+    char _pad2[2];
 };
 
 struct CPool00476500 {
@@ -196,6 +204,13 @@ struct CNet00476500 {
     CPool00476500 *m_players;
     char _pad2[0x1c - 0xc];
     CPool2_00476500 *m_pool;
+    void *GetPlayer(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_players->m_pp[id];
+    }
 };
 
 extern CNet00476500 *g_pNet00476500;
@@ -203,26 +218,12 @@ extern CNet00476500 *g_pNet00476500;
 // 0x00476500
 int Check00476500(void *amx, CParams00476500 *params)
 {
-    unsigned short player = params->m_player;
-    int other;
-    CNet00476500 *net;
-    CPool2_00476500 *pool;
-    if (player >= 1000)
-        goto fail;
-    net = g_pNet00476500;
-    if (!net->m_players->m_pp[player])
-        goto fail;
-    pool = net->m_pool;
-    if (!pool)
-        goto fail;
-    other = (unsigned short)params->m_other;
-    if (other >= 0x800)
-        goto fail;
-    if (!pool->m_pp[other])
-        goto fail;
-    pool->Helper(player, other);
-    return 1;
-fail:
+    if (g_pNet00476500->GetPlayer(params->m_player) &&
+        g_pNet00476500->m_pool &&
+        g_pNet00476500->m_pool->Get(params->m_other)) {
+        g_pNet00476500->m_pool->Helper(params->m_player, params->m_other);
+        return 1;
+    }
     return 0;
 }
 
@@ -244,6 +245,13 @@ struct CNet004772D0 {
     CPool00476500 *m_players;
     char _pad2[0x24 - 0xc];
     CPool2_004772D0 *m_pool;
+    void *GetPlayer(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_players->m_pp[id];
+    }
 };
 
 extern CNet004772D0 *g_pNet004772D0;
@@ -251,26 +259,12 @@ extern CNet004772D0 *g_pNet004772D0;
 // 0x004772d0
 int Check004772D0(void *amx, CParams00476500 *params)
 {
-    unsigned short player = params->m_player;
-    int other;
-    CNet004772D0 *net;
-    CPool2_004772D0 *pool;
-    if (player >= 1000)
-        goto fail;
-    net = g_pNet004772D0;
-    if (!net->m_players->m_pp[player])
-        goto fail;
-    pool = net->m_pool;
-    if (!pool)
-        goto fail;
-    other = (unsigned short)params->m_other;
-    if (other >= 0x400)
-        goto fail;
-    if (!pool->m_pp[other])
-        goto fail;
-    pool->Helper(player, other);
-    return 1;
-fail:
+    if (g_pNet004772D0->GetPlayer(params->m_player) &&
+        g_pNet004772D0->m_pool &&
+        g_pNet004772D0->m_pool->Get(params->m_other)) {
+        g_pNet004772D0->m_pool->Helper(params->m_player, params->m_other);
+        return 1;
+    }
     return 0;
 }
 
@@ -399,16 +393,8 @@ unsigned char CUnk00489740::IsKind()
     if (kind == 0x21a) {
         return 1;
     }
-    if (kind == 0x23a) {
-        return 1;
-    }
-    if (kind == 0x219) {
-        return 1;
-    }
-    if (kind == 0x239) {
-        return 1;
-    }
-    return kind == 0x1c1;
+    return kind == 0x23a || kind == 0x219 || kind == 0x239 ||
+           kind == 0x1c1;
 }
 
 // 0x00489ae0
@@ -838,12 +824,13 @@ struct CUnk00493310 {
 void CUnk00493310::Clear()
 {
     int *p = m_b;
-    int *end = &m_1c000;
-    while (p != end) {
-        p[-0x1000] = 0;
-        *p++ = 0;
-    }
-    *end = 0;
+    int i = 4096;
+    do {
+        p[-4096] = 0;
+        *p = 0;
+        p++;
+    } while (--i != 0);
+    m_1c000 = 0;
 }
 
 // 0x0040a3d0
@@ -948,9 +935,10 @@ extern void (__stdcall *g_pfn0048A740)(void *a, void *b, unsigned int c,
 // 0x0048a740
 void Release0048A740(void *p)
 {
-    if (p) {
-        g_pfn0048A740(0, p, 0x1000, 4);
+    if (!p) {
+        return;
     }
+    g_pfn0048A740(0, p, 0x1000, 4);
 }
 
 // 0x0040c620
@@ -1031,10 +1019,7 @@ struct CUnk00457E60 {
 
 void CUnk00457E60::Wrap(int a, unsigned short b)
 {
-    CId00457E60 id;
-    id.m_0 = a;
-    id.m_4 = b;
-    Helper(id, 0);
+    Helper(CId00457E60(a, b), 0);
 }
 
 // 0x0045b030
@@ -1336,10 +1321,10 @@ int CUnk00489180::GetValue(int value)
     if (index < 0) {
         return 0;
     }
-    if (*(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
-        return *(int *)((char *)this + index * 0x3d + 0x39);
+    if (*(int *)((char *)this + index * 0x3d + 0x2d) != 2) {
+        return 0;
     }
-    return 0;
+    return *(int *)((char *)this + index * 0x3d + 0x39);
 }
 
 // 0x0049f010
@@ -1354,10 +1339,10 @@ int CUnk0049F010::GetValue(int value)
     if (index < 0) {
         return 0;
     }
-    if (*(int *)((char *)this + index * 0x3d + 0x2d) == 1) {
-        return *(int *)((char *)this + index * 0x3d + 0x31);
+    if (*(int *)((char *)this + index * 0x3d + 0x2d) != 1) {
+        return 0;
     }
-    return 0;
+    return *(int *)((char *)this + index * 0x3d + 0x31);
 }
 
 // 0x0045c5f0

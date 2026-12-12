@@ -45,7 +45,9 @@ void Func00407DA0()
 // 0x00408340 (NaN check: returns 1 iff x != x)
 int Func00408340(volatile double x)
 {
-    double y = x;
+    volatile double y;
+    x = x;
+    y = x;
     return y != x;
 }
 
@@ -78,52 +80,28 @@ int Func00403350(char *buf, int *cells, int pack, unsigned int size)
     if ((unsigned int)*cells > 0xffffff) {
         int cell = 0;
         int shift = 3;
-        if (size <= 0)
-            goto done;
-        for (;;) {
-            if (shift == 3) {
-                cell = *cells;
-                cells++;
+        if (size > 0) {
+            for (;;) {
+                if (shift == 3)
+                    cell = *cells++;
+                if (pack)
+                    ((short *)buf)[i] = (char)(cell >> (shift * 8));
+                else
+                    buf[i] = (char)(cell >> (shift * 8));
+                if (!buf[i++])
+                    break;
+                shift = (shift - 1) & 3;
+                if ((unsigned int)i >= size)
+                    break;
             }
-            int v = cell >> (shift * 8);
-            if (pack)
-                ((short *)buf)[i] = (char)v;
-            else
-                buf[i] = (char)v;
-            if (!buf[i++])
-                break;
-            shift = (shift - 1) & 3;
-            if ((unsigned int)i >= size)
-                goto done;
         }
     } else if (pack) {
-        if (*cells) {
-            for (;;) {
-                if ((unsigned int)i >= size)
-                    goto done;
-                ((short *)buf)[i] = (short)*cells;
-                cells++;
-                int next = *cells;
-                i++;
-                if (!next)
-                    break;
-            }
-        }
+        while ((unsigned int)i < size && *cells)
+            ((short *)buf)[i++] = (short)*cells++;
     } else {
-        if (*cells) {
-            for (;;) {
-                if ((unsigned int)i >= size)
-                    goto done;
-                buf[i] = (char)*cells;
-                cells++;
-                int next = *cells;
-                i++;
-                if (!next)
-                    break;
-            }
-        }
+        while ((unsigned int)i < size && *cells)
+            buf[i++] = (char)*cells++;
     }
-done:
     if ((unsigned int)i >= size)
         i = (int)size - 1;
     if (i >= 0)
@@ -145,18 +123,17 @@ extern __declspec(dllimport) int __stdcall Import004B2058(
 
 void *Func004092D0(char *s)
 {
-    char *str = s;
     void *buf;
     int cp;
     int len;
     cp = Import004B205C() == 0;
-    len = Import004B2054(cp, 0, str, -1, 0, 0);
+    len = Import004B2054(cp, 0, s, -1, 0, 0);
     len *= 2;
     buf = Helper0049F654(len * 2);
     if (!buf) {
         return 0;
     }
-    if (!Import004B2054(cp, 0, str, -1, buf, len)) {
+    if (!Import004B2054(cp, 0, s, -1, buf, len)) {
         Helper0049F666(buf);
         buf = 0;
     }
@@ -165,17 +142,16 @@ void *Func004092D0(char *s)
 
 void *Func00409340(unsigned short *s)
 {
-    unsigned short *str = s;
     void *buf;
     int cp;
     int len;
     cp = Import004B205C() == 0;
-    len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
+    len = Import004B2058(cp, 0, s, -1, 0, 0, 0, 0);
     buf = Helper0049F654(len);
     if (!buf) {
         return 0;
     }
-    if (!Import004B2058(cp, 0, str, -1, buf, len, 0, 0)) {
+    if (!Import004B2058(cp, 0, s, -1, buf, len, 0, 0)) {
         Helper0049F666(buf);
         buf = 0;
     }
@@ -220,11 +196,11 @@ int Func00403610(void *amx, int *addr, int **phys, char *str, int pack,
     } else {
         len = strlen(str);
     }
-    savedPack = pack;
     len++;
-    if (savedPack) {
+    if (pack) {
         len = (len + 3) >> 2;
     }
+    savedPack = pack;
     if (int err = Helper00403150(amx, len, addr, (int **)&pack)) {
         return err;
     }
@@ -252,30 +228,32 @@ struct CUnk0040BDE0 {
 
 unsigned char Func0040BDE0(CUnk0040BDE0 *s, unsigned int *out, int *out2)
 {
-    unsigned int best;
     unsigned int threshold = s->m_0;
+    int best = -1;
     int count = s->m_4 - 1;
-    best = 0xffffffff;
     if (count >= 0) {
-        CElem0040BDE0 *e = &s->m_8[count];
+        /* orig addresses elements from &e->m_c: m_0/m_4/m_8 sit at
+           -0xc/-8/-4 from the loop pointer, m_10 at +4 */
+        int *ep = &s->m_8[count].m_c;
         count++;
         do {
-            for (; e->m_0 < e->m_c; e->m_0++) {
-                unsigned int v = e->m_8[e->m_4[e->m_0]];
+            for (; ep[-3] < ep[0]; ep[-3]++) {
+                unsigned int v =
+                    ((unsigned int **)ep)[-1][((unsigned short **)ep)[-2][ep[-3]]];
                 if (v > threshold) {
-                    if (v < best) {
-                        best = v;
-                        *out2 = e->m_4[e->m_0] + e->m_10;
+                    if (v < (unsigned int)best) {
+                        best = (int)v;
+                        *out2 = ((unsigned short **)ep)[-2][ep[-3]] + ep[1];
                     }
                     break;
                 }
             }
-            e--;
+            ep -= 5;
         } while (--count);
     }
-    s->m_0 = best;
-    *out = best;
-    return best == (unsigned int)-1;
+    s->m_0 = (unsigned int)best;
+    *out = (unsigned int)best;
+    return best == -1;
 }
 
 // 0x00401ba0 (register names from a stride-m_a table into a list)
@@ -300,11 +278,10 @@ extern int __fastcall Helper00401B20(short dummy, char *name, void *list,
 
 int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
 {
-    int err;
     CInner00401BA0 *inner = s->m_0;
     int count = (inner->m_28 - inner->m_24) / inner->m_a;
     char *p = (char *)inner + inner->m_24;
-    err = 0;
+    int err = 0;
     if (count > 0) {
         do {
             if (!*(int *)p) {
@@ -484,10 +461,9 @@ void Func0040FFE0(int a, CUnk0040FFE0 *s, int b, int c)
     Func0040FFE0(a, s->m_1c, b, c);
     CList0040FFE0 *list = s->m_8;
     if (list) {
-        CElem0040FFE0 *p;
+        CElem0040FFE0 *p = list->m_18;
         int count = list->m_0;
         if (count > 0) {
-            p = list->m_18;
             do {
                 Func0040FFE0(a, p->m_0, b, c);
                 p++;
@@ -546,8 +522,8 @@ int Func00401710(void *amx, char *name, int *out)
     int mid;
     char buf[32];
     Helper00401690(amx, &count);
-    lo = 0;
     hi = count - 1;
+    lo = 0;
     if (hi >= 0) {
         do {
             mid = (lo + hi) / 2;
@@ -588,13 +564,10 @@ struct CUnk0040CF30 {
 void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
                   unsigned short *sizes)
 {
-    char *ptr;
-    unsigned char b;
-    int start;
     int total = s->m_3c->m_18;
-    ptr = s->m_40 + s->m_c + count * 2;
-    b = s->m_5;
-    start = total;
+    char *ptr = s->m_40 + s->m_c + count * 2;
+    unsigned char b = s->m_5;
+    int start = total;
     int i = count - 1;
     if (i >= 0) {
         do {
@@ -605,11 +578,10 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
             memcpy(s->m_40 + total, srcs[i], sizes[i]);
         } while (--i >= 0);
     }
-    char *p = s->m_40 + b;
-    p[3] = (char)(count >> 8);
-    p[5] = (char)(total >> 8);
-    p[6] = (char)total;
-    p[4] = (char)count;
+    (s->m_40 + b)[3] = (char)(count >> 8);
+    (s->m_40 + b)[5] = (char)(total >> 8);
+    (s->m_40 + b)[6] = (char)total;
+    (s->m_40 + b)[4] = (char)count;
     s->m_e += (short)(total - count * 2 - start);
     s->m_10 = (short)count;
 }
@@ -632,8 +604,8 @@ struct CUnk00404060 {
 int Func00404060(void *amx, CUnk00404060 *s)
 {
     volatile int len;
+    char *volatile buf;
     int *cell;
-    volatile char *buf;
     Helper00403990();
     len = s->m_8;
     if (len <= 0) {
@@ -643,7 +615,7 @@ int Func00404060(void *amx, CUnk00404060 *s)
         len *= 4;
     }
     int i = 0;
-    buf = (volatile char *)_alloca(len);
+    buf = (char *)_alloca(len);
     if (!buf) {
         return i;
     }
@@ -702,16 +674,23 @@ void Func004078C0(CUnk004078C0 *p)
         p->m_28 = 1;
         return;
     }
-    int days = (int)((p->m_0 + 43200000) / 86400000);
-    int a = (int)(((double)days - g_004B6A50) * g_004B6A48);
-    int b = days + a - a / 4 + 1525;
-    int c = (int)(((double)b - g_004B6A40) * g_004B6A38);
-    int d = c * 36525 / 100;
-    int e = b - d;
-    int f = (int)((double)e * g_004B6A30);
+    int days;
+    int a;
+    int b;
+    int c;
+    int d;
+    int e;
+    int f;
+    days = (int)((p->m_0 + 43200000) / 86400000);
+    a = (int)(((double)days - g_004B6A50) * g_004B6A48);
+    b = days + a - a / 4 + 1525;
+    c = (int)(((double)b - g_004B6A40) * g_004B6A38);
+    d = c * 36525 / 100;
+    e = b - d;
+    f = (int)((double)e * g_004B6A30);
     p->m_10 = b - (int)((double)f * g_004B6A28) - d;
     p->m_c = f < 14 ? f - 1 : f - 13;
-    p->m_8 = p->m_c > 2 ? e - 4716 : e - 4715;
+    p->m_8 = p->m_c > 2 ? c - 4716 : c - 4715;
     p->m_28 = 1;
 }
 
@@ -732,12 +711,11 @@ struct CUnk00409510 {
     int m_10;
 };
 
-int Func00409510(CUnk00409510 *p, char *buf, int len, int lo, int hi)
+int Func00409510(CUnk00409510 *p, char *buf, int len, __int64 offset)
 {
-    unsigned int received;
-    int x = hi & 0x7fffffff;
-    received = 0;
-    int r = Import004B206CR(p->m_8, lo, &x, 0);
+    int x = (int)((offset >> 32) & 0x7fffffff);
+    unsigned int received = 0;
+    int r = Import004B206CR(p->m_8, (int)offset, &x, 0);
     if (r == -1) {
         int err = Import004B2068R();
         if (err) {
@@ -747,19 +725,15 @@ int Func00409510(CUnk00409510 *p, char *buf, int len, int lo, int hi)
     }
     while (len > 0) {
         r = Import004B2070(p->m_8, buf, len, &received, 0);
-        if (!r) {
-            goto error;
-        }
-        if (!received) {
+        if (!r)
             break;
-        }
+        if (!received)
+            break;
         len -= received;
         buf += received;
     }
-    if (len <= (int)received) {
+    if (r && len <= (int)received)
         return 0;
-    }
-error:
     {
         int err = Import004B2068R();
         p->m_10 = err;
@@ -785,8 +759,8 @@ struct CUnk0040E190 {
 
 int Func0040E190(CUnk0040E190 *p, char *dest, int len, __int64 offset)
 {
-    int remaining = len;
     CNode0040E190 *node;
+    int remaining = len;
     if (p->m_18 == offset && offset) {
         node = p->m_20;
     } else {
@@ -827,10 +801,9 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len, __int64 offset)
 // 0x00403420 (encode one codepoint as UTF-8)
 int Func00403420(char *buf, char **end, int maxlen, int value)
 {
-    char *p = buf;
     char dl;
     if (end) {
-        *end = p;
+        *end = buf;
     }
     if (value < 0x80) {
         if (maxlen < 1)
@@ -865,34 +838,35 @@ int Func00403420(char *buf, char **end, int maxlen, int value)
             return 25;
         dl = (char)(((value >> 30) & 0x01) | 0xfc);
     }
-    *p = dl;
+    *buf = dl;
     dl = (char)((value >> 24) & 0x3f);
-    p++;
+    buf++;
     dl |= (char)0x80;
 cont4:
-    *p = dl;
+    *buf = dl;
     dl = (char)((value >> 18) & 0x3f);
-    p++;
+    buf++;
     dl |= (char)0x80;
 cont3:
-    *p = dl;
+    *buf = dl;
     dl = (char)((value >> 12) & 0x3f);
-    p++;
+    buf++;
     dl |= (char)0x80;
 cont2:
-    *p = dl;
+    *buf = dl;
     dl = (char)((value >> 6) & 0x3f);
-    p++;
+    buf++;
     dl |= (char)0x80;
 cont1:
-    *p++ = dl;
-    *p++ = (char)((value & 0x3f) | 0x80);
-    goto done;
+    value &= 0x3f;
+    *buf = dl;
+    buf++;
+    value |= 0x80;
 last:
-    *p++ = (char)value;
-done:
+    *buf = (char)value;
+    buf++;
     if (end) {
-        *end = p;
+        *end = buf;
     }
     return 0;
 }
@@ -902,12 +876,12 @@ __int64 Func0040D280(double d)
 {
     __int64 lim;
     lim = (__int64)0x8000000000000000;
-    if ((double)lim > d)
-        return (__int64)0x8000000000000000;
-    lim = (__int64)0x7fffffffffffffff;
-    if ((double)lim < d)
-        return (__int64)0x8000000000000000;
-    return (__int64)d;
+    if (!((double)lim > d)) {
+        lim = (__int64)0x7fffffffffffffff;
+        if (!((double)lim < d))
+            return (__int64)d;
+    }
+    return (__int64)0x8000000000000000;
 }
 
 // 0x00404c60 (PAWN native: UTF-8 string with BOM, optional
@@ -931,26 +905,26 @@ int Func00404C60(void *amx, int *params)
     int code = 0x26ca;
     int len2;
     char *s2 = 0;
+    char *buf;
     Helper00403100(amx, params[1], (int *)&cells);
     Helper00403550(cells, &len);
-    char *buf = (char *)_alloca(len + 4);
+    buf = (char *)_alloca(len + 4);
     if (!buf) {
         return 0;
     }
     buf[0] = (char)0xef;
     buf[1] = (char)0xbb;
     buf[2] = (char)0xbf;
-    char *out = buf + 3;
-    if ((unsigned int)*cells > 0xffffff) {
-        Helper00403350(out, (int)cells, 0, 0x7fffffff);
-    } else {
-        char *cursor = out;
+    if ((unsigned int)*cells <= 0xffffff) {
+        char *cursor = buf + 3;
         while (*cells) {
             Helper00403420(cursor, &cursor, len - (cursor - buf),
                            *cells);
             cells++;
         }
         *cursor = 0;
+    } else {
+        Helper00403350(buf + 3, (int)cells, 0, 0x7fffffff);
     }
     Helper00403100(amx, params[2], (int *)&cells2);
     Helper004031D0((int)cells2, &len2);

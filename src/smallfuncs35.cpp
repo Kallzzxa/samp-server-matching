@@ -262,10 +262,10 @@ NETGAME35(CUnk00493D40)
 
 void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
 {
-    struct { unsigned short m_0; CId35 m_2; } pidWrap;
+    int highest;
     unsigned short i = 0;
     if (m_8) {
-        int highest = m_8->m_30d50;
+        highest = m_8->m_30d50;
         if (highest >= 0) {
             do {
                 if (i < 1000 && m_8->m_24de4[i] && i != id &&
@@ -275,8 +275,10 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                         if (Method00493CF0(dist)) {
                             continue;
                         }
+                        struct { unsigned short m_0; CId35 m_2; } pidWrap;
                         m_40->V7(a, 1, 7, 1, *m_40->V58(&pidWrap.m_2, i), 0);
                     } else {
+                        struct { unsigned short m_0; CId35 m_2; } pidWrap;
                         m_40->V7(a, 1, 7, 1, *m_40->V58(&pidWrap.m_2, i), 0);
                     }
                 }
@@ -305,7 +307,7 @@ void CUnk00493E50::Wrap(int a, unsigned short vehicle,
                 do {
                     if (i < 1000 && m_8->m_24de4[i] && i != except &&
                         m_8->m_25d84[i] &&
-                        m_8->m_25d84[i]->m_53d[veh]) {
+                        ((char *)veh)[(int)m_8->m_25d84[i] + 0x53d]) {
                         m_40->V7(a, 1, 7, 1, *m_40->V58(&pidWrap.m_2, i), 0);
                     }
                 } while (++i <= highest);
@@ -346,7 +348,8 @@ void CUnk00495280::Wrap(CPacket35 *packet)
 {
     unsigned char a;
     char buf[20];
-    CPlayer35 *player = m_8->Get(packet->m_0);
+    CPlayerPool35 *pool = m_8;
+    CPlayer35 *player = pool->Get(packet->m_0);
     CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
@@ -355,11 +358,9 @@ void CUnk00495280::Wrap(CPacket35 *packet)
         bs.Read(buf, 0x12);
         if (player) {
             player->Method004876A0(buf);
-            CFilterScripts35 *fs = m_4;
-            CGameMode35 *gm = m_0;
-            if (fs && gm) {
-                if (!fs->Method0046BF30(packet->m_0) ||
-                    !gm->Method0046EB60(packet->m_0)) {
+            if (m_4 && m_0) {
+                if (!m_4->Method0046BF30(packet->m_0) ||
+                    !m_0->Method0046EB60(packet->m_0)) {
                     if (m_8->Method00463DA0(packet->m_0)) {
                         player->m_2d55 = 0;
                     }
@@ -511,8 +512,8 @@ extern int g_004C00AC_35;
 
 void Func00497890(CArg00497890 *arg)
 {
-    CBit35 bs;
     CId35 pid = arg->m_8;
+    CBit35 bs;
     CPlayerPool35 *pool = g_004FC438_35->m_8;
     unsigned short id = g_0051C18C_35->V57(pid);
     if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
@@ -533,9 +534,9 @@ void Func00497890(CArg00497890 *arg)
 // block in the original (push eax/ebx/ecx/edx/esi or pushad/popad
 // around an adc/sbb/mul/div limb loop). Plain VC7.1 C++ cannot
 // emit those register-save sequences or the adc/sbb carry loops,
-// so those are written as the closest faithful C++ (unsigned
-// __int64 carry) and flagged; they are not expected to byte-match
-// without reproducing the original __asm blocks.
+// so the original __asm blocks are reproduced verbatim inside the
+// surrounding C++ (batch 16; temporary scaffolding for the
+// all-C++ end goal, same class as __abnormal_termination).
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memset)
@@ -571,13 +572,35 @@ struct CUnk00497E70 {
 
 int CUnk00497E70::Wrap(unsigned int *src, int carryIn)
 {
-    unsigned __int64 carry = carryIn != 0;
-    for (int i = 0; i < 100; i++) {
-        carry += (unsigned __int64)m_0[i] + src[i];
-        m_0[i] = (unsigned int)carry;
-        carry >>= 32;
+    unsigned int *self = m_0;
+    int count = 100;
+    __asm {
+        push eax
+        push ebx
+        push ecx
+        push edx
+        push esi
+        mov ecx, count
+        mov ebx, self
+        mov esi, src
+        xor edx, edx
+        mov eax, carryIn
+        neg eax
+    loop497e70:
+        mov eax, dword ptr [esi + edx * 4]
+        adc dword ptr [ebx + edx * 4], eax
+        inc edx
+        dec ecx
+        jne loop497e70
+        adc ecx, ecx
+        mov carryIn, ecx
+        pop esi
+        pop edx
+        pop ecx
+        pop ebx
+        pop eax
     }
-    return (int)carry;
+    return carryIn;
 }
 
 // ---- 0x00497ec0 (32x32->64 multiply; inline asm in orig) ----
@@ -585,9 +608,20 @@ int CUnk00497E70::Wrap(unsigned int *src, int carryIn)
 void Func00497EC0(unsigned int a, unsigned int b,
                   unsigned int *hi, unsigned int *lo)
 {
-    unsigned __int64 p = (unsigned __int64)a * b;
-    *hi = (unsigned int)(p >> 32);
-    *lo = (unsigned int)p;
+    unsigned int thi;
+    unsigned int tlo;
+    __asm {
+        push eax
+        push edx
+        mov eax, dword ptr [esp + 0x14]
+        mul dword ptr [esp + 0x18]
+        mov dword ptr [esp + 0xc], edx
+        mov dword ptr [esp + 0x8], eax
+        pop edx
+        pop eax
+    }
+    *lo = tlo;
+    *hi = thi;
 }
 
 // ---- 0x0049aec0 (std::string::insert(pos, count, ch)) ----
@@ -618,12 +652,11 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
     if (0xffffffff - m_14 <= count) {
         Method004B0903();
     }
-    if (count > 0) {
+    if (0 < count) {
         unsigned int n = m_14 + count;
-        if (n > 0xfffffffe) {
+        if (0xfffffffe < n) {
             Method004B0903();
         }
-        char *buf = m_buf;
         if (m_18 < n) {
             Method00469A80(n, m_14);
             if (n == 0) {
@@ -631,14 +664,13 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
             }
         } else if (n == 0) {
             m_14 = 0;
-            *(m_18 < 16 ? buf : m_ptr) = 0;
+            *data() = 0;
             return this;
         }
-        memmove((m_18 < 16 ? buf : m_ptr) + pos + count,
-                (m_18 < 16 ? buf : m_ptr) + pos, m_14 - pos);
-        memset((m_18 < 16 ? buf : m_ptr) + pos, ch, count);
+        memmove(data() + pos + count, data() + pos, m_14 - pos);
+        memset(data() + pos, ch, count);
         m_14 = n;
-        (m_18 < 16 ? buf : m_ptr)[n] = 0;
+        data()[n] = 0;
     }
     return this;
 }
@@ -651,9 +683,21 @@ void Func0049B1E0(unsigned int hi, unsigned int lo,
     if (divisor == 0) {
         THROW35(0x613);
     }
-    unsigned __int64 n = ((unsigned __int64)hi << 32) | lo;
-    *quot = (unsigned int)(n / divisor);
-    *rem = (unsigned int)(n % divisor);
+    unsigned int trem;
+    unsigned int tquot;
+    __asm {
+        push eax
+        push edx
+        mov edx, dword ptr [esp + 0x44]
+        mov eax, dword ptr [esp + 0x48]
+        div dword ptr [esp + 0x4c]
+        mov dword ptr [esp + 0x8], eax
+        mov dword ptr [esp + 0xc], edx
+        pop edx
+        pop eax
+    }
+    *quot = tquot;
+    *rem = trem;
 }
 
 // ---- 0x0049b240 / 0x0049b3c0 / 0x0049b440 (add lo/hi at idx) ----
@@ -666,16 +710,43 @@ struct CUnk0049B240 {
 
 int CUnk0049B240::Wrap(unsigned int lo, unsigned int hi, unsigned int idx)
 {
+    unsigned int *self = m_0;
+    int count = 200;
+    int result;
     if (idx >= 199) {
         THROW35(0x159);
     }
-    unsigned __int64 carry = lo + ((unsigned __int64)hi << 32);
-    for (unsigned int i = idx; i < 200 && carry; i++) {
-        carry += m_0[i];
-        m_0[i] = (unsigned int)carry;
-        carry >>= 32;
+    __asm {
+        push eax
+        push ebx
+        push ecx
+        push edx
+        mov ecx, count
+        sub ecx, idx
+        mov ebx, self
+        mov edx, idx
+        mov eax, hi
+        add dword ptr [ebx + edx * 4], eax
+        inc edx
+        dec ecx
+        mov eax, lo
+    loop49b240:
+        adc dword ptr [ebx + edx * 4], eax
+        jnc done49b240
+        mov eax, 0
+        inc edx
+        dec ecx
+        jne loop49b240
+    done49b240:
+        setc al
+        movzx edx, al
+        mov result, edx
+        pop edx
+        pop ecx
+        pop ebx
+        pop eax
     }
-    return carry != 0;
+    return result;
 }
 
 struct CUnk0049B3C0 {
@@ -685,16 +756,43 @@ struct CUnk0049B3C0 {
 
 int CUnk0049B3C0::Wrap(unsigned int lo, unsigned int hi, unsigned int idx)
 {
+    unsigned int *self = m_0;
+    int count = 8;
+    int result;
     if (idx >= 7) {
         THROW35(0x159);
     }
-    unsigned __int64 carry = lo + ((unsigned __int64)hi << 32);
-    for (unsigned int i = idx; i < 8 && carry; i++) {
-        carry += m_0[i];
-        m_0[i] = (unsigned int)carry;
-        carry >>= 32;
+    __asm {
+        push eax
+        push ebx
+        push ecx
+        push edx
+        mov ecx, count
+        sub ecx, idx
+        mov ebx, self
+        mov edx, idx
+        mov eax, hi
+        add dword ptr [ebx + edx * 4], eax
+        inc edx
+        dec ecx
+        mov eax, lo
+    loop49b3c0:
+        adc dword ptr [ebx + edx * 4], eax
+        jnc done49b3c0
+        mov eax, 0
+        inc edx
+        dec ecx
+        jne loop49b3c0
+    done49b3c0:
+        setc al
+        movzx edx, al
+        mov result, edx
+        pop edx
+        pop ecx
+        pop ebx
+        pop eax
     }
-    return carry != 0;
+    return result;
 }
 
 struct CUnk0049B440 {
@@ -704,16 +802,43 @@ struct CUnk0049B440 {
 
 int CUnk0049B440::Wrap(unsigned int lo, unsigned int hi, unsigned int idx)
 {
+    unsigned int *self = m_0;
+    int count = 6;
+    int result;
     if (idx >= 5) {
         THROW35(0x159);
     }
-    unsigned __int64 carry = lo + ((unsigned __int64)hi << 32);
-    for (unsigned int i = idx; i < 6 && carry; i++) {
-        carry += m_0[i];
-        m_0[i] = (unsigned int)carry;
-        carry >>= 32;
+    __asm {
+        push eax
+        push ebx
+        push ecx
+        push edx
+        mov ecx, count
+        sub ecx, idx
+        mov ebx, self
+        mov edx, idx
+        mov eax, hi
+        add dword ptr [ebx + edx * 4], eax
+        inc edx
+        dec ecx
+        mov eax, lo
+    loop49b440:
+        adc dword ptr [ebx + edx * 4], eax
+        jnc done49b440
+        mov eax, 0
+        inc edx
+        dec ecx
+        jne loop49b440
+    done49b440:
+        setc al
+        movzx edx, al
+        mov result, edx
+        pop edx
+        pop ecx
+        pop ebx
+        pop eax
     }
-    return carry != 0;
+    return result;
 }
 
 // ---- 0x0049b2c0 (limb add, aLen >= bLen; pushad/adc in orig) ----
@@ -721,22 +846,45 @@ int Func0049B2C0(unsigned int *a, unsigned int *b,
                  unsigned int aLen, unsigned int bLen,
                  unsigned int *dst)
 {
+    int result;
     if (aLen < bLen) {
         THROW35(0x1c3);
     }
-    unsigned __int64 carry = 0;
-    unsigned int i = 0;
-    for (; i < bLen; i++) {
-        carry += (unsigned __int64)a[i] + b[i];
-        dst[i] = (unsigned int)carry;
-        carry >>= 32;
+    aLen -= bLen;
+    __asm {
+        pushad
+        mov ecx, bLen
+        xor edx, edx
+        mov esi, a
+        mov ebx, b
+        mov edi, dst
+    loop49b2c0:
+        mov eax, dword ptr [esi + edx * 4]
+        adc eax, dword ptr [ebx + edx * 4]
+        mov dword ptr [edi + edx * 4], eax
+        inc edx
+        dec ecx
+        jne loop49b2c0
+        adc ecx, ecx
+        mov ebx, aLen
+        or ebx, ebx
+        je done49b2c0
+        xor ebx, ebx
+        neg ecx
+        mov ecx, aLen
+    loop249b2c0:
+        mov eax, dword ptr [esi + edx * 4]
+        adc eax, ebx
+        mov dword ptr [edi + edx * 4], eax
+        inc edx
+        dec ecx
+        jne loop249b2c0
+        adc ecx, ecx
+    done49b2c0:
+        mov result, ecx
+        popad
     }
-    for (; i < aLen; i++) {
-        carry += a[i];
-        dst[i] = (unsigned int)carry;
-        carry >>= 32;
-    }
-    return (int)carry;
+    return result;
 }
 
 // ---- 0x0049b340 (limb subtract, aLen >= bLen; pushad/sbb in orig) ----
@@ -745,22 +893,45 @@ int Func0049B340(unsigned int *a, unsigned int *b,
                  unsigned int aLen, unsigned int bLen,
                  unsigned int *dst)
 {
+    int result;
     if (aLen < bLen) {
         THROW35(0x306);
     }
-    unsigned __int64 borrow = 0;
-    unsigned int i = 0;
-    for (; i < bLen; i++) {
-        unsigned __int64 v = (unsigned __int64)a[i] - b[i] - borrow;
-        dst[i] = (unsigned int)v;
-        borrow = (v >> 32) != 0;
+    aLen -= bLen;
+    __asm {
+        pushad
+        mov ecx, bLen
+        xor edx, edx
+        mov esi, a
+        mov ebx, b
+        mov edi, dst
+    loop49b340:
+        mov eax, dword ptr [esi + edx * 4]
+        sbb eax, dword ptr [ebx + edx * 4]
+        mov dword ptr [edi + edx * 4], eax
+        inc edx
+        dec ecx
+        jne loop49b340
+        adc ecx, ecx
+        mov ebx, aLen
+        or ebx, ebx
+        je done49b340
+        xor ebx, ebx
+        neg ecx
+        mov ecx, aLen
+    loop249b340:
+        mov eax, dword ptr [esi + edx * 4]
+        sbb eax, ebx
+        mov dword ptr [edi + edx * 4], eax
+        inc edx
+        dec ecx
+        jne loop249b340
+        adc ecx, ecx
+    done49b340:
+        mov result, ecx
+        popad
     }
-    for (; i < aLen; i++) {
-        unsigned __int64 v = (unsigned __int64)a[i] - borrow;
-        dst[i] = (unsigned int)v;
-        borrow = (v >> 32) != 0;
-    }
-    return (int)borrow;
+    return result;
 }
 
 // ---- 0x0049b4c0 (100-limb divide by word, in place) ----
@@ -791,17 +962,17 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
         }
         return 0;
     }
-    CBig0049B4C0 tmp;
+    unsigned int tmp[100];
     unsigned int carry;
-    tmp = *(CBig0049B4C0 *)this;
-    memset(this, 0, sizeof(CBig0049B4C0));
+    memcpy(tmp, this, sizeof(tmp));
+    memset(this, 0, sizeof(tmp));
     carry = 0;
     int i = 99;
-    while (i >= 0 && tmp.m_0[i] == 0) {
+    while (i >= 0 && tmp[i] == 0) {
         i--;
     }
     while (i >= 0) {
-        Helper0049B1E0(carry, tmp.m_0[i], divisor, &m_0[i], &carry);
+        Helper0049B1E0(carry, tmp[i], divisor, &m_0[i], &carry);
         i--;
     }
     if (rem) {
@@ -830,6 +1001,15 @@ struct CStr0049B5C0 {
 struct CBig0049B5C0 {
     unsigned int m_0[100];
     int Method0049B4C0(unsigned int divisor, unsigned int *rem);
+    bool IsZero()
+    {
+        for (int i = 0; i < 100; i++) {
+            if (m_0[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
 };
 
 struct CUnk0049B5C0 {
@@ -840,29 +1020,23 @@ struct CUnk0049B5C0 {
 void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
 {
     CBig0049B5C0 tmp;
-    unsigned int rem;
     tmp = *(CBig0049B5C0 *)this;
+    char *last = str->data() + str->m_14;
+    char *first = str->data();
     char *it;
-    str->Method0049AE60(&it, str->data(), str->data() + str->m_14);
+    str->Method0049AE60(&it, first, last);
+    unsigned int rem;
     if (base < 2 || base > 16) {
         return;
     }
-    for (;;) {
+    do {
         tmp.Method0049B4C0(base, &rem);
-        char ch = (char)(rem < 10 ? rem + '0' : rem + 0x37);
+        int ch = rem < 10 ? rem + '0' : rem + 0x37;
         char *p = str->data();
-        unsigned int pos = p ? (unsigned int)(p - str->data()) : 0;
-        str->Method0049AEC0(pos, 1, ch);
-        int i;
-        for (i = 0; i < 100; i++) {
-            if (tmp.m_0[i]) {
-                break;
-            }
-        }
-        if (i >= 100) {
-            break;
-        }
-    }
+        char *q = str->data();
+        unsigned int pos = p ? (unsigned int)(p - q) : 0;
+        str->Method0049AEC0(pos, 1, (char)ch);
+    } while (!tmp.IsZero());
 }
 // part35c: samp-server 0x0049b860, 0x0049d770, 0x0049dbb0 and the
 // outlined __finally funclets at 0x0049f2ff..0x0049fc91.
@@ -921,7 +1095,7 @@ CStr0049B860 CUnk0049B860::Method0049B860(int radix)
 {
     CStr0049B860 s;
     Method0049B5C0(s, radix);
-    return CStr0049B860(s);
+    return s;
 }
 
 // ---- 0x0049d770 (ctor) / 0x0049dbb0 (add element) ----
@@ -1234,9 +1408,11 @@ extern int g_0051C3C0;  // __bufsiz
 void *Func004A003A()
 {
     CFile004A003A *stream;
-    int flag = 0;
-    void *result = 0;
+    int flag;
+    void *result;
     int fd;
+    result = 0;
+    flag = 0;
 
     if (!Helper004A39CF(2)) {
         return 0;
@@ -1316,10 +1492,38 @@ extern double Helper004A7A10(double x, double y);
 
 double Func004A0600(double x, double y)
 {
-    if (g_0051C90C) {
-        return Helper004A7A10(x, y);
+    // Original is hand-written CRT asm: both doubles arrive on the
+    // x87 stack; SSE2 path tail-jmps, x87 path spills to a stack
+    // block and calls the core. Reproduced verbatim (batch 16
+    // scaffolding); the compiler-appended ret is the orig ret.
+    (void)x;
+    (void)y;
+    __asm {
+        cmp dword ptr [g_0051C90C], 0
+        je x87_4a0600
+        sub esp, 8
+        stmxcsr dword ptr [esp + 4]
+        mov eax, dword ptr [esp + 4]
+        and eax, 0x1f80
+        cmp eax, 0x1f80
+        jne checkdone4a0600
+        fnstcw word ptr [esp]
+        mov ax, word ptr [esp]
+        and ax, 0x7f
+        cmp ax, 0x7f
+    checkdone4a0600:
+        lea esp, [esp + 8]
+        jne x87_4a0600
+        jmp Helper004A7A10
+    x87_4a0600:
+        sub esp, 0x14
+        fxch st(1)
+        fstp qword ptr [esp]
+        fst qword ptr [esp + 8]
+        mov eax, dword ptr [esp + 0xc]
+        call Helper004A065D
+        add esp, 0x14
     }
-    return Helper004A065D(x, y);
 }
 
 // ---- 0x004a0822 (_d_inttype-like) ----
@@ -1329,18 +1533,36 @@ double Func004A0600(double x, double y)
 // returns 1, or 2 if the scaled value is still integral.
 // st0-in/st0-out + cl return is not producible from plain C++;
 // closest faithful version (scaling side effect lost):
-extern "C" double floor(double x);
+extern double g_004EC0C0;
 
 unsigned char Func004A0822(double x)
 {
-    if (x != floor(x)) {
-        return 0;
+    // Original is hand-written CRT asm: value in st0, count in cl,
+    // scaled value left in st0. Reproduced verbatim (batch 16
+    // scaffolding); the compiler-appended ret is the final ret.
+    (void)x;
+    __asm {
+        fld st(0)
+        frndint
+        fcomp st(1)
+        mov cl, 0
+        fstsw ax
+        sahf
+        jne done4a0822
+        fmul qword ptr [g_004EC0C0]
+        inc cl
+        fld st(0)
+        frndint
+        fcompp
+        fstsw ax
+        sahf
+        jne ret4a0822
+        inc cl
+    ret4a0822:
+        ret
+    done4a0822:
+        fstp st(0)
     }
-    x *= 0.5;
-    if (x != floor(x)) {
-        return 1;
-    }
-    return 2;
 }
 
 // ---- 0x004a139d (_CallMemberFunction1) ----
@@ -1364,7 +1586,31 @@ extern void __stdcall Helper004B0944(void *frame, void *ip,
 
 void Func004A1748(void *frame)
 {
-    Helper004B0944(frame, 0, 0, 0);
+    // Hand-written CRT asm reproduced verbatim (batch 16
+    // scaffolding); compiler-appended ret is the orig ret. The
+    // pushed label is the RtlUnwind return point, popping the
+    // extra saved ebp.
+    (void)frame;
+    __asm {
+        push ebp
+        mov ebp, esp
+        push ebx
+        push esi
+        push edi
+        push ebp
+        push 0
+        push 0
+        push offset done4a1748
+        push dword ptr [ebp + 8]
+        call Helper004B0944
+    done4a1748:
+        pop ebp
+        pop edi
+        pop esi
+        pop ebx
+        mov esp, ebp
+        pop ebp
+    }
 }
 
 // ---- 0x004a178a (__local_unwind2) ----
@@ -1387,16 +1633,50 @@ struct CFrame004A178A {
 };
 
 extern void __stdcall Helper004A181E(int code); // __NLG_Notify
+extern void Helper004A1768(); // __except_handler3
 
 void Func004A178A(CFrame004A178A *frame, int target)
 {
-    while (frame->m_c != -1 && frame->m_c != target) {
-        CScope004A178A *entry = &frame->m_8[frame->m_c];
-        frame->m_c = entry->m_0;
-        if (entry->m_4 == 0) {
-            Helper004A181E(0x101);
-            entry->m_8();
-        }
+    // Hand-written CRT asm reproduced verbatim (batch 16
+    // scaffolding); compiler-appended ret is the orig ret.
+    (void)frame;
+    (void)target;
+    __asm {
+        push ebx
+        push esi
+        push edi
+        mov eax, dword ptr [esp + 0x10]
+        push eax
+        push -2
+        push offset Helper004A1768
+        push dword ptr fs:[0]
+        mov dword ptr fs:[0], esp
+    loop4a178a:
+        mov eax, dword ptr [esp + 0x20]
+        mov ebx, dword ptr [eax + 8]
+        mov esi, dword ptr [eax + 0xc]
+        cmp esi, -1
+        je done4a178a
+        cmp esi, dword ptr [esp + 0x24]
+        je done4a178a
+        lea esi, [esi + esi * 2]
+        mov ecx, dword ptr [ebx + esi * 4]
+        mov dword ptr [esp + 8], ecx
+        mov dword ptr [eax + 0xc], ecx
+        cmp dword ptr [ebx + esi * 4 + 4], 0
+        jne next4a178a
+        push 0x101
+        mov eax, dword ptr [ebx + esi * 4 + 8]
+        call Helper004A181E
+        call dword ptr [ebx + esi * 4 + 8]
+    next4a178a:
+        jmp loop4a178a
+    done4a178a:
+        pop dword ptr fs:[0]
+        add esp, 0xc
+        pop edi
+        pop esi
+        pop ebx
     }
 }
 

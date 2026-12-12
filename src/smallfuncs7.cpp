@@ -160,14 +160,14 @@ struct CArg004061F0 {
 };
 
 extern int Helper00403100(int a, int b, CArg004061F0 **pp);
-extern void Helper004031D0(int *out, CArg004061F0 *p);
+// Orig pushes &local first, then p: the callee takes (p, &local).
+extern void Helper004031D0(CArg004061F0 *p, int *out);
 
 int Wrap004061F0(int a, CArg004061F0 *p)
 {
     int local = 0;
-    int b = p->m_4;
-    if (!Helper00403100(a, b, &p)) {
-        Helper004031D0(&local, p);
+    if (!Helper00403100(a, p->m_4, &p)) {
+        Helper004031D0(p, &local);
     }
     return local;
 }
@@ -909,12 +909,12 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     node->m_ff = a;
     node->m_103 = a;
     node->m_10f = c;
-    node->m_113 = 0;
-    node->m_10b = 0;
-    node->m_117 = 0;
     CPair00482F40 value;
     value.m_0 = m_c;
     value.m_4 = node;
+    node->m_113 = 0;
+    node->m_10b = 0;
+    node->m_117 = 0;
     CPair00482F40 result = Helper(&value);
     return m_c;
 }
@@ -924,10 +924,22 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
 struct CUnk00492E40 {
     char _pad[0x321];
     char m_sz[2][0x20];
+    unsigned int m_buf[1000];
     void Helper();
     void Wrap(unsigned char idx, char *str);
 };
 #pragma pack(pop)
+
+// Callee at 0x492da0 (matched Clear in smallfuncs.cpp) zeroes the
+// 1000-int buffer after m_sz.  Defining it in this TU is what lets
+// the compiler keep str in EDX across the call, as in the original;
+// a declaration-only Helper forced str into a callee-saved register.
+__declspec(noinline) void CUnk00492E40::Helper()
+{
+    for (int i = 0; i < 1000; i++) {
+        m_buf[i] = 0;
+    }
+}
 
 void CUnk00492E40::Wrap(unsigned char idx, char *str)
 {
@@ -1191,24 +1203,24 @@ extern CGlobal00475D30 *g_p00475D30;
 
 int Wrap00475D30(int dummy, CArg00475D30 *p)
 {
+    // Orig keeps w in DX (push edx at the Helper calls), p in ESI and
+    // the global in ECX; named g/pool/b locals widened w into ESI and
+    // pushed the pool pointer into EBX.
     unsigned short w = p->m_w8;
     if (w >= 1000) {
         return 0;
     }
-    CGlobal00475D30 *g = g_p00475D30;
-    CPool00475D30 *pool = g->m_8;
-    if (!pool->m_pp[w]) {
+    if (!g_p00475D30->m_8->m_pp[w]) {
         return 0;
     }
-    if (!g->m_18) {
+    if (!g_p00475D30->m_18) {
         return 0;
     }
-    unsigned char b = p->m_b4;
-    if (b >= 0x80) {
+    if (p->m_b4 >= 0x80) {
         ((CObj00475D30 *)0)->Helper(w);
         return 1;
     }
-    g->m_18->m_pp[b]->Helper(w);
+    g_p00475D30->m_18->m_pp[p->m_b4]->Helper(w);
     return 1;
 }
 
@@ -1247,8 +1259,9 @@ void *CUnk00453A50::Wrap(int a, unsigned short b)
     int best = 0xffff;
     int i = 0;
     CItem00453A50 *item = obj->m_items;
+    unsigned short w;
     for (; i < 5; i++, item++) {
-        unsigned short w = item->m_w0;
+        w = item->m_w0;
         if (w == 0xffff) {
             break;
         }
@@ -1431,13 +1444,17 @@ struct CUnk004909D0 {
     char _pad[4];
     void *m_4;
     CStr004909D0 *Helper(CArg004909D0 *p);
-    void Wrap(CArg004909D0 *p, CIter004909D0 *out);
+    // Orig stack layout (sret at [esp+0x10], p at [esp+0x14] after the
+    // pushes, lea &local + struct copy into sret on both paths) is a
+    // by-value iterator return, not void Wrap(p, out).
+    CIter004909D0 Wrap(CArg004909D0 *p);
 };
 
-void CUnk004909D0::Wrap(CArg004909D0 *p, CIter004909D0 *out)
+CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
 {
     CIter004909D0 local;
-    CStr004909D0 *node = Helper(p);
+    local.m_0 = Helper(p);
+    CStr004909D0 *node = (CStr004909D0 *)local.m_0;
     if (node != (CStr004909D0 *)m_4) {
         const char *str;
         if (node->m_24 >= 0x10) {
@@ -1446,13 +1463,12 @@ void CUnk004909D0::Wrap(CArg004909D0 *p, CIter004909D0 *out)
             str = (const char *)node + 0x10;
         }
         if (p->Helper2(0, p->m_14, str, node->m_20) >= 0) {
-            local.m_0 = node;
-            *out = local;
-            return;
+            return local;
         }
     }
-    local.m_0 = m_4;
-    *out = local;
+    CIter004909D0 result;
+    result.m_0 = m_4;
+    return result;
 }
 
 // 0x00409750
@@ -1470,19 +1486,19 @@ extern __declspec(dllimport) void __stdcall Import00409751(int a, int b, int c,
 
 int Wrap00409750(CArg00409750 *p, int *out)
 {
-    int result;
+    int result = 1;
     if (p->m_bc >= 2) {
-        *out = 1;
+        *out = result;
         return 0;
     }
     {
-        int counter = g_counter00409750 + 1;
         int id = p->m_8;
+        int counter = g_counter00409750 + 1;
         result = Import00409750(id, counter, 0, 1, 0);
     }
     if (result) {
-        int counter = g_counter00409750 + 1;
         int id = p->m_8;
+        int counter = g_counter00409750 + 1;
         Import00409751(id, counter, 0, 1, 0);
     }
     *out = result ? 0 : 1;
@@ -1760,12 +1776,22 @@ struct CUnk00492DC0 {
 };
 #pragma pack(pop)
 
+// Same in-TU Helper definition as 0x492e40: keeps str in EDX across
+// the call (buffer at +0x361 in the real class layout).
+__declspec(noinline) void CUnk00492DC0::Helper()
+{
+    unsigned int *buf = (unsigned int *)((char *)this + 0x361);
+    for (int i = 0; i < 1000; i++) {
+        buf[i] = 0;
+    }
+}
+
 unsigned char CUnk00492DC0::Wrap(unsigned char idx, char *str)
 {
     if (idx >= 2) {
         return (unsigned char)-1;
     }
-    int count = m_b1352[idx];
+    unsigned char count = m_b1352[idx];
     if (count >= 0x20) {
         return (unsigned char)-1;
     }
@@ -1850,12 +1876,17 @@ int CUnk0045BE10::Wrap(int *out)
     } else {
         count = m_18 - m_10 + m_14;
     }
-    if (count) {
-        m_10++;
+    if (count > 0) {
+        ++m_10;
         if (m_10 == m_18) {
             m_10 = 0;
         }
-        CNode0045BE10 *node = m_c[(m_10 ? m_10 : m_18) - 1];
+        CNode0045BE10 *node;
+        if (!m_10) {
+            node = m_c[m_18 - 1];
+        } else {
+            node = m_c[m_10 - 1];
+        }
         *out = node->m_34;
         int result = node->m_30;
         m_728.Helper(node);
@@ -1901,25 +1932,30 @@ struct CNode0040C470 {
 struct CUnk0040C470 {
     int m_0;
     CNode0040C470 *m_pp[1];
-    void Insert(CNode0040C470 *node);
+    // Orig is this-in-ECX with node on the stack and a plain ret:
+    // member __fastcall with a dummy EDX argument.
+    void __fastcall Insert(int dummy, CNode0040C470 *node);
 };
 
-void CUnk0040C470::Insert(CNode0040C470 *node)
+void __fastcall CUnk0040C470::Insert(int dummy, CNode0040C470 *node)
 {
     if (node && node->m_b9) {
         int pos = 0;
         unsigned int key = node->m_4;
         CNode0040C470 **pp = m_pp;
-        while (pos < m_0 && (*pp)->m_4 <= key) {
+        while (pos < m_0) {
+            if ((*pp)->m_4 > key) {
+                for (int i = m_0; i > pos; i--) {
+                    m_pp[i] = m_pp[i - 1];
+                }
+                m_pp[pos] = node;
+                m_0++;
+                return;
+            }
             pos++;
             pp++;
         }
-        if (pos < m_0) {
-            for (int i = m_0; i > pos; i--) {
-                m_pp[i] = m_pp[i - 1];
-            }
-        }
-        m_pp[pos] = node;
+        m_pp[m_0] = node;
         m_0++;
     }
 }
@@ -1949,11 +1985,14 @@ void CUnk0044EAF0::Clear()
         m_4 = next;
         if (next == m_c) {
             m_4 = 0;
-            operator delete(*(m_0 + m_c - 1));
+            void *elem = m_0[m_c - 1];
+            operator delete(elem);
         } else if (!next) {
-            operator delete(*(m_0 + m_c - 1));
+            void *elem = m_0[m_c - 1];
+            operator delete(elem);
         } else {
-            operator delete(*(m_0 + next - 1));
+            void *elem = m_0[next - 1];
+            operator delete(elem);
         }
     }
 }
@@ -2014,11 +2053,11 @@ extern void Helper004B08C3();
 int CUnk004903A0::Compare(unsigned int pos, unsigned int count,
                           const char *str, unsigned int n) const
 {
-    unsigned int count2 = n;
     if (m_0.m_14 < pos) {
         Helper004B08C3();
     }
     unsigned int available = m_0.m_14 - pos;
+    unsigned int count2 = n;
     if (available < count) {
         count = available;
     }
@@ -2065,9 +2104,8 @@ CUnk00469A00 *CUnk00469A00::Erase(unsigned int pos, unsigned int count)
         count = available;
     }
     if (count > 0) {
-        char *dst = m_0.data() + pos;
-        char *src = dst + count;
-        memmove(dst, src, available - count);
+        memmove(m_0.data() + pos, m_0.data() + pos + count,
+                available - count);
         m_0.m_14 -= count;
         m_0.data()[m_0.m_14] = 0;
     }
@@ -2130,7 +2168,7 @@ void CUnk0044DC30::Reserve(int bits)
     if (bits > 0) {
         int capacity = m_0 + bits;
         if (capacity > 0 &&
-            ((capacity - 1) & ~7) > ((m_4 - 1) & ~7)) {
+            ((m_4 - 1) & ~7) < ((capacity - 1) & ~7)) {
             capacity *= 2;
             int bytes = (capacity + 7) >> 3;
             if (m_c == m_buf) {
@@ -2346,67 +2384,42 @@ unsigned char CUnk00466120::Wrap(unsigned short id)
 // below mirror the real callee bodies' parameter use so the call
 // sites set up those registers; round 1's generic dummy instead
 // put this function's own args in ECX/ESI.
-extern void *Helper00412930(void *db, int size);
-extern int Helper004083A0(char *z);
-extern int Helper00408380(const char *z);
-extern int Helper00408450(const char *a, const char *b);
-
-// sqlite3DbStrNDup(db, z, n) shape: test z, allocate n+1 via db.
-static __declspec(noinline) char *Helper00412AB0(void *db, const char *z,
-                                                 int n)
+// Shaped dummies proven in smallfuncs18.cpp for these same callees:
+// NameFromToken takes eax=pName, edx=db when both args are consumed
+// immediately with no inner call; FindDbName takes ebx=db with the
+// name on the stack.  The previous faithful-body dummies instead
+// put db in ECX/EAX at the call sites and this function's own db
+// argument in ESI.
+static __declspec(noinline) void *Helper00416430(int a, void *b)
 {
-    if (!z) {
+    if (!a)
         return 0;
-    }
-    char *p = (char *)Helper00412930(db, n + 1);
-    if (p) {
-        memcpy(p, z, n);
-        p[n] = 0;
-    }
-    return p;
+    return (char *)b + a;
 }
 
-// sqlite3NameFromToken(db, pName) shape: test/deref pName
-// (z at +0, n at +4), pass db through to DbStrNDup, dequote result.
-static __declspec(noinline) void *Helper00416430(void *db, void *pName)
+static __declspec(noinline) int Helper0040EF20(void *db, char *s)
 {
-    char *zName;
-    if (pName) {
-        zName = Helper00412AB0(db, *(char **)pName, ((int *)pName)[1]);
-        Helper004083A0(zName);
-    } else {
-        zName = 0;
+    char *p = (char *)db;
+    int i;
+    char *name = 0;
+    int z = ((int *)p)[2];
+    if (!s)
+        return -1;
+    for (i = 0; i < *(int *)(p + 4); i++) {
+        name = *(char **)(*(char **)(p + 0xc) + i * 20 + 8);
+        if (name && !strcmp(name, s))
+            return i + z - z;
     }
-    return zName;
-}
-
-// sqlite3FindDbName(db, zName) shape: db->nDb at +4, db->aDb at +8
-// (0x10-byte entries, zName first), scan backwards comparing names,
-// -1 when not found.  db is used across calls (EBX in the original),
-// zName is a stack argument there.
-static __declspec(noinline) int Helper0040EF20(void *db, const char *zName)
-{
-    int i = -1;
-    if (zName) {
-        int len = Helper00408380(zName);
-        char *aDb = *(char **)((char *)db + 8);
-        for (i = *(int *)((char *)db + 4) - 1; i >= 0; i--) {
-            char *z = *(char **)(aDb + i * 0x10);
-            if (len == Helper00408380(z) &&
-                Helper00408450(z, zName) == 0) {
-                break;
-            }
-        }
-    }
-    return i;
+    Helper00407E90(s);
+    return -1 + (int)name + ((int *)p)[1] + z;
 }
 
 extern void *Helper00408130(void *a, void *b);
 
 static void *Func00416450(void *db, void *pName)
 {
-    void *zName = Helper00416430(db, pName);
-    int i = Helper0040EF20(db, (const char *)zName);
+    void *zName = Helper00416430((int)pName, db);
+    int i = Helper0040EF20(db, (char *)zName);
     Helper00408130(db, zName);
     return (void *)i;
 }
@@ -2633,12 +2646,13 @@ int Wrap004A6AFB(int a, int b)
     int result = Import004A6AFB(a);
     if (result == -1) {
         Helper004A5FAD(Import004A6AFC());
-    } else if (!(result & 1) || !(b & 2)) {
-        return 0;
-    } else {
-        *Helper004A5F9B() = 13;
-        *Helper004A5FA4() = 5;
+        return -1;
     }
+    if (!(result & 1) || !(b & 2)) {
+        return 0;
+    }
+    *Helper004A5F9B() = 13;
+    *Helper004A5FA4() = 5;
     return -1;
 }
 

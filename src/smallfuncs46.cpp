@@ -181,12 +181,15 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     }
 
     unsigned char was = m_480;
-    unsigned char now = m_478 < limit ? 1 : 0;
-    m_480 = now;
+    // Batch 16: now is int (orig keeps it in EDX across the
+    // ratio computation, cmp dl,1 / test dl,dl); unsigned char
+    // homed it to a stack slot and forced ratio through memory.
+    int now = m_478 < limit ? 1 : 0;
+    m_480 = (unsigned char)now;
     if (now == 1 && was == 0) {
         __int64 t = time + (unsigned int)(m_2d8 * 2000);
-        m_458 = 0;
         m_45c = 0;
+        m_458 = 0;
         m_448 = t;
         m_440 = t + 0x3d090;
         if (++m_450 == -1)
@@ -201,7 +204,13 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
         if (now == 0) {
             if (ratio > 0.02f) {
                 m_468 = m_470;
-                m_460 *= ratio <= 0.2 ? 0.9 : 0.5;
+                // Batch 16: if/else (orig fld m_460 before the
+                // branch, fmul const in each arm); the ternary
+                // loaded the const first and fmul'd by m_460.
+                if (ratio <= 0.2)
+                    m_460 *= 0.9;
+                else
+                    m_460 *= 0.5;
                 if (m_460 < 144400.0)
                     m_460 = 144400.0;
                 m_454 = 0;
@@ -335,7 +344,11 @@ struct CRakPeer46 {
     V46(12) V46(13) V46(14) V46(15) V46(16) V46(17) V46(18)
     virtual int GetPing46(CAddr46 addr);            // slot 0x4c
     V46(20) V46(21) V46(22) V46(23) V46(24) V46(25) V46(26) V46(27)
-    V46(28) V46(29) V46(30) V46(31) V46(32) V46(33)
+    // Batch 16: one more slot here; orig SendRPC/GetRemote/
+    // GetIndex/GetAddress/IsConnected are 0x8c/0x90/0xe4/0xe8/
+    // 0x100, obj was 4 less on each (CloseConnection 0x2c was
+    // already right, so the missing slot is after it).
+    V46(28) V46(29) V46(30) V46(31) V46(32) V46(33) V46(34)
     virtual void SendRPC46(unsigned char *rpcId, CBit46 *bs,
                            int priority, int reliability,
                            int channel, CAddr46 addr,
@@ -363,7 +376,9 @@ void Func0049CEA0(CPacket46 *packet)
         return;
 
     CAddr46 addr = packet->m_8;
-    CBit46 bsIn(packet->m_0, (packet->m_4 + 7) >> 3, 0);
+    // Batch 16: orig cdq/and 7/add/sar = signed m_4 / 8, not
+    // (m_4 + 7) >> 3.
+    CBit46 bsIn(packet->m_0, packet->m_4 / 8, 0);
     CBit46 bsOut;
 
     CPool46 *pool = g_004FC438_46->m_8;
@@ -525,21 +540,27 @@ struct CNetGame46b {
 };
 extern CNetGame46b *g_004FC438_46b;
 
+// Batch 16: by-value Write<T> shape (address of the parameter
+// itself, no temp local). Orig homes each parameter in its own
+// dword slot (byte at bs-8, word at bs-4) and materializes a
+// ushort field as xor+mov16 with a late full-dword store after
+// lea/push; the int-param + int-temp form gave movzx and a
+// packed byte temp at bs-5.
 static void WriteByte46(CBit46 *bs, unsigned char value)
 {
-    unsigned char temp = value;
-    bs->WriteBits46((char *)&temp, 8, 1);
+    bs->WriteBits46((char *)&value, 8, 1);
 }
-static void WriteWord46(CBit46 *bs, int value)
+static void WriteWord46(CBit46 *bs, unsigned short value)
 {
-    int temp = value;
-    bs->WriteBits46((char *)&temp, 16, 1);
+    bs->WriteBits46((char *)&value, 16, 1);
 }
 static void WriteDword46(CBit46 *bs, int value)
 {
     bs->WriteBits46((char *)&value, 32, 1);
 }
-static unsigned char HealthNibble46(unsigned char health,
+// Batch 16: orig inlines the /7 nibble computation at both
+// sites; obj emitted a call. Force the inline.
+static __forceinline unsigned char HealthNibble46(unsigned char health,
                                     unsigned char armour)
 {
     unsigned char byte = 0;
@@ -762,15 +783,28 @@ struct CPool46b {
     int m_2de6c[1000];       // NPC flags
 };
 
+// Batch 16: pack(1) so m_5e stays at +0x5e (orig cmp dword
+// [eax+0x5e],1 unaligned; unpacked alignment moved it to 0x60).
+#pragma pack(push, 1)
 struct CNetGame46c {
     char _pad[0x8];
     CPool46b *m_8;
     char _pad2[0x5e - 0xc];
     int m_5e;                // started flag
 };
+#pragma pack(pop)
 extern CNetGame46c *g_004FC438_46c;
 extern unsigned char g_004FC458_46;  // log queries
-extern CAddr46 g_0051C190_46;        // reply sockaddr (family/port/ip)
+// Batch 16: sockaddr_in layout family+0/port+2/ip+4 (orig
+// stores at 0x51c190/0x51c192/0x51c194); CAddr46 put port at
+// +4 and ip at +0.
+struct CSockAddr46 {
+    unsigned short m_0;      // family
+    unsigned short m_2;      // port (network order)
+    int m_4;                 // ip
+    char _pad[8];
+};
+extern CSockAddr46 g_0051C190_46;    // reply sockaddr
 extern int g_0051C1A0_46;            // RCON reply active
 extern char *g_0051C1A4_46;          // RCON packet data
 extern int g_0051C1A8_46;            // RCON header length
@@ -789,8 +823,12 @@ extern unsigned char Helper00466020_46(int id);
 
 static int ClampLen46(char *str, int max)
 {
+    // Batch 16: orig stores len, cmp/jbe, stores max only when
+    // over; the ternary stored max first and branched over len.
     int len = (int)strlen(str);
-    return len > max ? max : len;
+    if (len > max)
+        len = max;
+    return len;
 }
 
 int Func0049E480(unsigned int ip, unsigned short port, char *data,
@@ -805,9 +843,9 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
     if (len < 11)
         return 1;
 
-    *(unsigned short *)&g_0051C190_46 = 2;
-    g_0051C190_46.m_4 = Helper004B225C_46(port);
-    g_0051C190_46.m_0 = ip;
+    g_0051C190_46.m_0 = 2;
+    g_0051C190_46.m_2 = Helper004B225C_46(port);
+    g_0051C190_46.m_4 = ip;
     if (g_004FC458_46)
         Helper00491FA0_46("[query:%c] from %s", data[10],
                           Helper004B2258_46(ip));
