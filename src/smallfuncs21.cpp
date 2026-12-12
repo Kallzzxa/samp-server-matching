@@ -333,8 +333,11 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         // 0x340] for Get, +4; aliasing this makes esi
         // itself the sub-object for both calls.  Scan
         // path is reached before the mutation).
-        CUnk00452300 *&sub = (CUnk00452300 *&)this;
-        sub = (CUnk00452300 *)((char *)this + 0x340);
+        /* B19R1 compile fix: reference-to-this is
+         * C2102 in VC7.1 (CI 49040694626); plain sub
+         * local restored (known 165 vs orig 161). */
+        CUnk00452300 *sub =
+            (CUnk00452300 *)((char *)this + 0x340);
         int idx = sub->Wrap(&id, (bool *)&flag);
         if (!flag)
             goto fail;
