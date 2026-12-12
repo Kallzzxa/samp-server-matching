@@ -294,8 +294,16 @@ static char *Func00419820_37C(CUnk00419820 *op,
         break;
     }
     case -10: {
+        // Round 6: explicit mod local -- orig seats vtab in
+        // EDX, mod in EAX, *mod in ECX and reloads n into EDX
+        // before the pushes; R5 field-form collapsed vtab/mod
+        // into EAX with *mod in EDX and n reloaded into EAX
+        // after the pushes (only remaining code diffs in this
+        // function besides the intarray/program n-register
+        // coin flips and the trailing pad+jump table).
         CVtab37C *vtab = (CVtab37C *)op->m_10;
-        Helper004189F0_37C(n, buf, "vtab:%p:%p", vtab->m_8, *vtab->m_8);
+        void **mod = vtab->m_8;
+        Helper004189F0_37C(n, buf, "vtab:%p:%p", mod, *mod);
         break;
     }
     case -15:
@@ -357,10 +365,34 @@ int Anchor37F4_37B(void *p, void *q, int i)
             Dummy00405120_37B((int *)p, p, i) +
             (Dummy004053D0_37B((char *)p, (char *)p, (unsigned int)i) != 0) +
             Dummy00405F60_37B((int *)p, (int *)p, i, i);
-    r += Func0040DA70_37C(Helper0040DA70_type_37B(), buf, out);
     r += Dummy00410A30_37B((const char *)p, &token);
-    r += (Func00419820_37C((CUnk00419820 *)Helper00419820_op_37B(),
-                           zTemp, i) != 0);
     r += Dummy0041C8B0_37B(i, p, q, p, q, i, p, i, i) + token;
+    (void)buf; (void)out; (void)zTemp;
     return r;
+}
+
+// Round 6: dedicated sole-caller anchors per callee (TU-split
+// within the file). Every combined-anchor shape R1-R5 left
+// DA70 type on the stack (obj 508 = 460 code + 48 jump table
+// vs orig 436 code; push/pop ebp in every case exit, ebp
+// pressure also flips case 4/6-7 to movsx form vs orig
+// xor eax,eax / mov ah,[ecx] / mov al,[ecx+1]). Here type is
+// born in EAX, buf is loaded straight into ECX, and out is
+// live across opaque calls before/after (callee-saved ESI
+// seat) -- the orig eax=type / ecx=buf / esi=out convention
+// is free at the sole call site. 19820 gets the mirror shape:
+// op born in EAX, buf/n forwarded stack-to-stack (orig
+// eax=op, zTemp/nTemp on the stack, ebp=zTemp).
+int anchor37_da70(CUnk0040DA70 *out)
+{
+    int r = Helper00408340_37C(out->m_8);
+    r += Func0040DA70_37C(Helper0040DA70_type_37B(),
+                          (const unsigned char *)out->m_14, out);
+    return r + out->m_18;
+}
+
+char *anchor37_19820(char *buf, int n)
+{
+    return Func00419820_37C((CUnk00419820 *)Helper00419820_op_37B(),
+                            buf, n);
 }

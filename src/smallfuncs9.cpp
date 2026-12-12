@@ -209,15 +209,14 @@ int CUnk0046E0A0::Wrap(int a1)
     if (!m_b68) {
         return 0;
     }
-    // Round 5: back to R3 store placement (init after
-    // guard; R4 top-decl hoisted mov eax,1 above the jne)
-    // with idx declared before retval as the register-
-    // allocation twist (orig this=EDI, a1=ESI; R3/R4 both
-    // gave this=ESI, a1=EDI, everything else identical).
+    // Round 6: pool check through GetSlotState (matched
+    // 0x0046e390 shape: idx before retval, inline pool
+    // check) but returning retval on failure.  R5 direct
+    // m_pp check gave this=ESI/a1=EDI vs orig this=EDI/
+    // a1=ESI, everything else identical (123 bytes).
     int idx;
     int retval = 1;
-    if ((unsigned short)a1 >= 1000 ||
-        !g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
+    if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         return retval;
     }
     if (!Helper00401710(this, g_sz0046E0A0, &idx)) {
@@ -1268,11 +1267,23 @@ extern char g_sz0046EE60[];
 struct CUnk0046EE60 {
     char _pad[0x68];
     unsigned char m_b68;
-    int Wrap(int a1, const char *a2, int a3, int a4, int a5);
+    int Wrap(int a1, int a2, int a3, int a4, const char *a5);
 };
 
-int CUnk0046EE60::Wrap(int a1, const char *a2, int a3, int a4, int a5)
+// Round 6: string is the LAST argument, not the second.
+// Orig loads the PushString string from [esp+0x24]
+// (5th arg slot) and pushes a4/a3/a2/a1; R5 signature
+// (a1, string, a3, a4, a5) loaded it from the 2nd slot
+// and pushed a5/a4/a3/a1, same size 206, only the arg
+// slot offsets differed.  Coordinator: units.csv
+// mangling becomes ?Wrap@CUnk0046EE60@@QAEHHHHPBD@Z.
+int CUnk0046EE60::Wrap(int a1, int a2, int a3, int a4, const char *a5)
 {
+    // Round 6 (slot shape): phys declared at top, addr
+    // inside -- matched 0x0046df60 form.  Orig phys slot
+    // is in the frame and addr reuses the dead a5 arg
+    // slot; both-inside decls put addr over retval.
+    int phys;
     if (!m_b68) {
         return 0;
     }
@@ -1287,12 +1298,11 @@ int CUnk0046EE60::Wrap(int a1, const char *a2, int a3, int a4, int a5)
         return 0;
     }
     if (!Helper00401710(this, g_sz0046EE60, &idx)) {
-        int phys;
         int addr;
-        Helper00403610(this, &addr, &phys, a2, 0, 0);
-        Helper00401C50(this, a5);
+        Helper00403610(this, &addr, &phys, a5, 0, 0);
         Helper00401C50(this, a4);
         Helper00401C50(this, a3);
+        Helper00401C50(this, a2);
         Helper00401C50(this, a1);
         Helper00401C90(this, &retval, idx);
         Helper004031B0(this, addr);

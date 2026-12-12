@@ -163,3 +163,7 @@
 0040dc1e  66 89 5e 1c              MOV word ptr [ESI + 0x1c],BX
 0040dc22  5b                       POP EBX
 0040dc23  c3                       RET
+; jump table (inventory size extended R6: orig span excludes table)
+0040dc24  84 da 40 00 8f da 40 00 a6 da 40 00 c6 da 40 00 
+0040dc34  ef da 40 00 1a db 40 00 5e db 40 00 5e db 40 00 
+0040dc44  e4 db 40 00 e4 db 40 00 84 da 40 00 84 da 40 00 

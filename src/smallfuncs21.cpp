@@ -263,14 +263,16 @@ struct CUnk004538A0 {
 
 int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
 {
-    if (id.Equal(&g_id004CAC3C))
-        return -1;
+    // Batch 17 r6: nested form with one shared return -1
+    // (orig jne to shared -1, this=ESI, offset=EDI, i=EBX;
+    // r5 flat form duplicated the -1 tail, colored this=EDI
+    // and pushed ESI before the flag test, 174 vs 161).
+    if (!id.Equal(&g_id004CAC3C)) {
     if (flag) {
         int idx = m_340.Wrap(&id, (bool *)&flag);
         if (flag)
             return m_340.Get(idx)->m_8;
-        return -1;
-    }
+    } else {
     for (unsigned int i = 0; i < m_8; i++) {
         // Orig keeps the array base in edx, materializes the
         // element pointer with lea eax,[edx+edi] and derives
@@ -283,10 +285,10 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         // colored this=EDI + extra push, 160->174; orig
         // byte load [edx+edi], lea eax,[edx+edi],
         // lea ecx,[eax+1]).
-        CElem004538A0 *e = (CElem004538A0 *)
-            ((char *)base + i * sizeof(CBig004538A0));
-        if (base[i].m_0.m_0 && e->m_1.Equal(&id))
+        if (base[i].m_0.m_0 && base[i].m_0.m_1.Equal(&id))
             return i;
+    }
+    }
     }
     return -1;
 }
@@ -463,13 +465,15 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // zero stores, no volatile (orig v=EDX, unused=ECX
     // loaded before m_28/m_2c zeros, stores m_20/m_24
     // after; volatile form loaded unused only, same size).
-    int vv = v;
-    int uu = unused;
+    // Batch 17 r6: plain interleaved assignments, no locals
+    // and no volatile (orig lea ecx,[esi*8]/m_30, load
+    // unused into ECX, zero m_28/m_2c, store m_20/m_24;
+    // r5 vv/uu locals sank m_30 below the zeros, same size).
     o->m_30 = size * 8;
+    o->m_24 = unused;
     o->m_28 = 0;
     o->m_2c = 0;
-    o->m_20 = vv;
-    o->m_24 = uu;
+    o->m_20 = v;
     o->m_12 = src->m_12;
     o->m_10 = src->m_10;
     o->m_0 = src->m_0;
@@ -619,10 +623,11 @@ void CUnk00463160::Wrap()
 // 0x00463450 (ctor: base, allocate object, insert into map)
 struct CObj00463450 {
     char _pad[0x804];
-    // Batch 17 r5: throw() on the ctor (orig frame 0xc, no
-    // new-expression cleanup temp slot; plain decl gave
-    // frame 0x10 in every local shape, same size).
-    CObj00463450() throw();
+    // Batch 17 r6: plain ctor decl again (orig has the EH
+    // trylevel byte stores around the new-expression and a
+    // temp slot for the raw allocation, +13 over r5 throw()
+    // form at 150 vs 163; frame slot order from pair/ref).
+    CObj00463450();
     void Method0044E700(void *p);
 };
 
@@ -752,18 +757,23 @@ void CUnk00465320::Wrap()
     // stores (orig outer EBP/inner EDI counts, zero EBX,
     // cursor ESI, 92 bytes; indexed and plain pointer
     // forms both strength-reduced to 73).
+    // Batch 17 r6: named zero plus end pointers for both
+    // walks (orig zero=EBX, outer count=EBP, cursor=ESI,
+    // inner count=EDI, 92 bytes; r5 volatile countdown
+    // still strength-reduced to ECX/EDI/EDX/ESI at 73).
+    int zero = 0;
     int *p = (int *)((char *)this + 0xf46280);
-    for (int i = 2000; i != 0; i--) {
-        *(volatile int *)&p[-0x1f40 / 4] = 0;
-        *(volatile int *)&p[0] = 0;
-        *(volatile int *)&p[-0x7a5080 / 4] = 0;
+    int *end = p + 2000;
+    for (; p < end; p++) {
+        p[-0x1f40 / 4] = zero;
+        p[0] = zero;
+        p[-0x7a5080 / 4] = zero;
         int *q = p - 0xf46280 / 4;
-        for (int j = 1000; j != 0; j--) {
-            *(volatile int *)&q[0] = 0;
-            *(volatile int *)&q[0x7a3140 / 4] = 0;
-            q += 0x1f40 / 4;
+        int *qend = q + 1000 * (0x1f40 / 4);
+        for (; q < qend; q += 0x1f40 / 4) {
+            q[0] = zero;
+            q[0x7a3140 / 4] = zero;
         }
-        p++;
     }
 }
 

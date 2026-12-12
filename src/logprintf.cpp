@@ -105,15 +105,16 @@ double GetElapsedTime()
     static double prev_time = cur_sec;
     // Orig keeps cur_sec under the difference on the x87 stack
     // and duplicates the fld st(1)/fsubrp/fxch/fstp prev_time
-    // tail for the static-init and steady paths (264 vs 272).
-    // Plain result local (rounds 1-3) and compound assignment
-    // (round 4, no size change) both merged the tails.  Round
-    // 5: explicit old-value local with the prev_time store
-    // sequenced before the subtraction, so cur_sec and the old
-    // prev_time are both live x87 values at the fsubrp.
-    double old_time = prev_time;
-    prev_time = cur_sec;
-    return cur_sec - old_time;
+    // tail for the static-init and steady paths (272).  Plain
+    // result local (rounds 1-3) and compound assignment
+    // (round 4) merged the tails (264); old-value local with
+    // the store sequenced before the subtraction (round 5)
+    // stored cur first and used fsubp (268).  Round 6: result
+    // local with the prev_time store sequenced inside the
+    // return expression, so cur_sec is still live under the
+    // difference at the store and the tails stay duplicated.
+    double result = cur_sec - prev_time;
+    return (prev_time = cur_sec, result);
 }
 
 // 0x00492380

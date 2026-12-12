@@ -214,9 +214,14 @@ int Wrap004061F0(int a, CArg004061F0 *p)
     // sink past the argument pushes.
     // Round 5: field-form p->m_4 inline (no m4 local) so p itself
     // is loaded into ECX for the field read, as orig.
+    // Round 6: m4 local declared after the array local but assigned
+    // before the zero store (orig edx=p->m_4 first, then lea/push
+    // &p, a reload, pushes, zero store last; field-form sank the
+    // edx load past the lea and the zero store).
     int local[1];
+    int m4 = p->m_4;
     local[0] = 0;
-    if (!Helper00403100(a, p->m_4, &p)) {
+    if (!Helper00403100(a, m4, &p)) {
         Helper004031D0(p, &local[0]);
     }
     return local[0];
@@ -954,29 +959,34 @@ struct CUnk00482F40 {
 
 int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
 {
+    // Round 6: node declared before m_c++ (orig esi=m_c/inc/store
+    // then esi=node; bare m_c++ used ECX as the temp).
+    CNode00482F40 *node;
     m_c++;
-    CNode00482F40 *node = (CNode00482F40 *)operator new(0x11b);
+    node = (CNode00482F40 *)operator new(0x11b);
     Helper004A1970((char *)node, name, 0xff);
+    // Round 6: value/result declared before the node stores and
+    // value.m_4 assigned between them (orig lea/push &value
+    // before the zero stores, add esp cleanup before m_10f;
+    // declaring them after sank lea/push past every store).
+    CPair00482F40 value;
+    CPair00482F40 result;
     node->m_107 = b;
     node->m_ff = a;
     node->m_103 = a;
     node->m_10f = c;
+    value.m_4 = node;
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
+    value.m_0 = m_c;
     // Orig constructs the value pair at the call site (m_c
     // loaded after lea/push &value, stores right before the
     // call) and delays xor eax/add esp cleanup + m_10f store
     // past the first node stores.  A temporary pair argument
     // forces that late construction; named value assigns
     // were hoisted ahead of the cleanup.
-    // Round 5: value/result declared after the node stores and
-    // value constructed in an assignment expression at the call,
-    // so lea/push &value schedules before the zero stores and
-    // the add esp cleanup before the m_10f store, as orig.
-    CPair00482F40 value;
-    CPair00482F40 result;
-    result = Helper(&(value = CPair00482F40(m_c, node)));
+    result = Helper(&value);
     return m_c;
 }
 
@@ -1277,16 +1287,21 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     // Round 5: single if/else over all three conditions (goto
     // form let VC7.1 sink the fail block to the end; orig has it
     // in the middle with jne over it to success).
-    if (w >= 1000 || !g_p00475D30->GetPlayer(w) ||
-        !g_p00475D30->m_18) {
-        return 0;
-    } else {
+    // Round 6: nested form -- m_18 fail return-0 written in the
+    // middle (jne over it to success), trailing return-0 for the
+    // first two checks (orig keeps both blocks: middle one is
+    // the jump target, trailing xor/pop/ret remains at the end).
+    if (w < 1000 && g_p00475D30->GetPlayer(w)) {
+        if (!g_p00475D30->m_18) {
+            return 0;
+        }
         CObj00475D30 *obj = p->m_b4 >= 0x80
                                 ? (CObj00475D30 *)0
                                 : g_p00475D30->m_18->m_pp[p->m_b4];
         obj->Helper(w);
         return 1;
     }
+    return 0;
 }
 
 // 0x00453a50
@@ -1325,16 +1340,23 @@ void *CUnk00453A50::Wrap(int a, unsigned short b)
     // combination.
     // Round 5: inline id temporary at the call (named local put
     // the temp pointer in ESI and preloaded a/b in EAX/DX).
-    CObj00453A50 *obj = Helper(CId00453A50(a, b), 1, 1);
+    // Round 6: aa/bb locals (orig edx=a, eax=esp temp, dx=b
+    // reloaded after the pushes; bare params gave eax=a, dx=b
+    // early, esi=esp) and w declared outside the loop (orig
+    // dx=w / cmp dx,0xffff; in-loop w took AX, obj 1 short).
+    int aa = a;
+    unsigned short bb = b;
+    CObj00453A50 *obj = Helper(CId00453A50(aa, bb), 1, 1);
     if (!obj) {
         return 0;
     }
     void *result = 0;
     int best = 0xffff;
     int i = 0;
+    unsigned short w;
     CItem00453A50 *item = obj->m_items;
     for (; i < 5; i++, item++) {
-        unsigned short w = item->m_w0;
+        w = item->m_w0;
         if (w == 0xffff) {
             break;
         }
@@ -1538,19 +1560,27 @@ CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
     // default-ctor + assign form let VC7.1 keep node in ESI and
     // store straight to sret (obj 18 short).
     CIter004909D0 local(Helper(p));
+    // Round 6: address-taken local (orig push ecx frame slot,
+    // result stored to the slot, lea/load/store copy into sret
+    // on both paths; plain return local NRVO'd straight into
+    // sret, obj 85 vs 103) and named cnt/str locals in orig
+    // load order (ecx=m_20 before the str branch, eax=str).
+    CIter004909D0 *pl = &local;
     CStr004909D0 *node = (CStr004909D0 *)local.m_0;
-    // Round 5: separate returns now that the user copy ctor
-    // exists (ternary+ok bool added setge/test, obj 116 vs 103;
-    // orig jl straight to the m_4 return).  Inline str ternary
-    // in the call so str takes EAX and m_20 ECX, as orig.
-    if (node != (CStr004909D0 *)m_4 &&
-        p->Helper2(0, p->m_14,
-                   node->m_24 >= 0x10 ? node->m_10
-                                      : (const char *)node + 0x10,
-                   node->m_20) >= 0) {
-        return local;
+    if (node != (CStr004909D0 *)m_4) {
+        int cnt = node->m_20;
+        const char *str = node->m_24 >= 0x10
+                              ? node->m_10
+                              : (const char *)node + 0x10;
+        if (p->Helper2(0, p->m_14, str, cnt) >= 0) {
+            return *pl;
+        }
     }
-    return CIter004909D0(m_4);
+    {
+        CIter004909D0 local2(m_4);
+        CIter004909D0 *pl2 = &local2;
+        return *pl2;
+    }
 }
 
 // 0x00409750
@@ -1576,13 +1606,14 @@ int Wrap00409750(CArg00409750 *p, int *out)
     if (p->m_bc >= 2) {
         value = 1;
     } else {
-        int id = p->m_8;
-        int result = Import00409750(id, g_counter00409750 + 1, 0, 1, 0);
+        // Round 6: field-form p->m_8 at both imports, no id local
+        // (orig edi=p callee-saved, eax/ecx counter, edx=p->m_8
+        // reloaded for the second import, esi=result; the id
+        // local took ESI and pushed result into EDI, obj 5 short).
+        int result =
+            Import00409750(p->m_8, g_counter00409750 + 1, 0, 1, 0);
         if (result) {
-            // Orig: ecx=counter+1, edx=p->m_8 for the second
-            // import.  Round 5: reuse the id local and inline
-            // the counter expression (named cnt gave eax/ecx).
-            Import00409751(id, g_counter00409750 + 1, 0, 1, 0);
+            Import00409751(p->m_8, g_counter00409750 + 1, 0, 1, 0);
         }
         value = !result;
     }
@@ -1940,7 +1971,10 @@ struct CSub0045BE10 {
 struct CUnk0045BE10 {
     char _pad[0xc];
     CNode0045BE10 **m_c;
-    unsigned int m_10;
+    // Round 6: m_10 volatile (orig reloads it for next=m_10+1
+    // as mov eax,[ecx+0x10]/inc eax despite the head copy in
+    // ESI, and reloads again for the node index test).
+    volatile unsigned int m_10;
     unsigned int m_14;
     unsigned int m_18;
     char _pad2[0x708 - 0x1c];
@@ -1971,7 +2005,7 @@ int CUnk0045BE10::Wrap(int *out)
     // with m_18 in EDX preserved into the node index, and
     // the m_b708 return-0 separate before push esi.  The
     // unnested early return merged/shortened (obj 116 vs 123);
-    // m_10 is not volatile in orig (reload after zero store).
+    // (Round 6 revisits m_10 volatility; see field decl.)
     if (count > 0) {
         // Round 5: named next from a field reload (not head copy,
         // which gave lea eax,[esi+1]) and explicit node branches
@@ -1982,10 +2016,15 @@ int CUnk0045BE10::Wrap(int *out)
             m_10 = 0;
         }
         CNode0045BE10 *node;
-        if (m_10) {
-            node = m_c[m_10 - 1];
-        } else {
+        // Round 6: zero branch first (orig jne over the m_18
+        // node load to the m_10 node load, edx=m_18 preserved
+        // into the fallthrough; m_10-first gave je + swapped
+        // base/index registers).
+        unsigned int cur = m_10;
+        if (!cur) {
             node = m_c[m_18 - 1];
+        } else {
+            node = m_c[cur - 1];
         }
         *out = node->m_34;
         int result = node->m_30;
@@ -2058,20 +2097,30 @@ static __declspec(noinline) void Insert0040C470(int dummy,
     // from the stack arg slot at the insert.  A named node local
     // pinned it in EBX and pushed key into EBP.
     if (arg.m_0 && arg.m_0->m_b9) {
-        // Orig regs: ebx=key, edx=pos, edi=&m_pp, esi=pp, ebp=count
-        // reload; declaration order + for-loop header steer that.
+        // Orig regs: ecx=self, eax=count (initial test), ebx=key,
+        // edx=pos, edi=&m_pp, esi=pp, ebp=count reload per iter.
+        // Round 6: dummy is assigned the count and used for the
+        // entry test only, so the dead dummy actually reserves
+        // EAX and self keeps ECX (unused dummy let self take EAX
+        // and node/key shift to EBX/EBP); do-while with the count
+        // reloaded from self in the loop test, as orig.
         unsigned int key = arg.m_0->m_4;
-        int pos;
-        CNode0040C470 **pp;
-        for (pos = 0, pp = self->m_pp; pos < self->m_0; pos++, pp++) {
-            if ((*pp)->m_4 > key) {
-                for (int i = self->m_0; i > pos; i--) {
-                    self->m_pp[i] = self->m_pp[i - 1];
+        int pos = 0;
+        CNode0040C470 **pp = self->m_pp;
+        dummy = self->m_0;
+        if (pos < dummy) {
+            do {
+                if ((*pp)->m_4 > key) {
+                    for (int i = self->m_0; i > pos; i--) {
+                        self->m_pp[i] = self->m_pp[i - 1];
+                    }
+                    self->m_pp[pos] = arg.m_0;
+                    self->m_0++;
+                    return;
                 }
-                self->m_pp[pos] = arg.m_0;
-                self->m_0++;
-                return;
-            }
+                pos++;
+                pp++;
+            } while (pos < self->m_0);
         }
         self->m_pp[self->m_0] = arg.m_0;
         self->m_0++;
@@ -2097,9 +2146,6 @@ struct CUnk0044EAF0 {
 void CUnk0044EAF0::Clear()
 {
     for (;;) {
-        // Round 5: elem declared once at loop top, assigned per
-        // branch (per-branch locals put it in ECX/EDX).
-        void *elem;
         unsigned int count;
         if (m_4 <= m_8) {
             count = m_8 - m_4;
@@ -2111,6 +2157,10 @@ void CUnk0044EAF0::Clear()
         }
         unsigned int next = m_4 + 1;
         m_4 = next;
+        // Round 6: elem declared after next (loop-top elem took
+        // ECX/EDX in all three branches; orig loads elem into
+        // EAX for push eax in every branch).
+        void *elem;
         // Direct indexing: orig loads m_0 into EAX (ECX in the else
         // branch, where next is in EAX) and the element back into
         // EAX for push eax.  Named arr locals forced the element
@@ -2200,19 +2250,25 @@ int CUnk004903A0::Compare(unsigned int pos, unsigned int count,
     // Round 5: num assigned only after the bounds check (orig
     // loads count into EDX late) and n copied to nn after the
     // clamp (orig ebx=n loaded at the num test).
+    // Round 6: nn declared first (uninitialized, assigned after
+    // the clamp) and pp=pos second, so decl order reserves
+    // EBX for nn and EBP for pos (orig ebp=pos at entry, ebx=n
+    // loaded late; round 5 swapped them ebx/ebp).
+    unsigned int nn;
+    unsigned int pp = pos;
     unsigned int num;
-    if (m_0.m_14 < pos) {
+    if (m_0.m_14 < pp) {
         Helper004B08C3();
     }
     num = count;
-    unsigned int available = m_0.m_14 - pos;
+    unsigned int available = m_0.m_14 - pp;
     if (available < num) {
         num = available;
     }
-    unsigned int nn = n;
+    nn = n;
     if (num) {
         unsigned int len = num < nn ? num : nn;
-        int result = memcmp(m_0.c_str() + pos, str, len);
+        int result = memcmp(m_0.c_str() + pp, str, len);
         if (result) {
             return result;
         }
@@ -2326,11 +2382,12 @@ void CUnk0044DC30::Reserve(int bits)
         // orders inside the if(bits>0) structure is new.
         // Round 5: named used/cur/need locals in orig register
         // order (ecx=used for lea ebp,[ecx+eax], edx=cur, eax=need).
-        int used = m_0;
-        int capacity = used + bits;
-        int cur = (m_4 - 1) & ~7;
-        int need = (capacity - 1) & ~7;
-        if (capacity > 0 && cur < need) {
+        // Round 6: field-form capacity (ecx=m_0, lea ebp,[ecx+eax])
+        // and inline cur<need comparison with no cur/need locals
+        // (named locals gave ebp=m_0/add ebp,eax and eax=cur/
+        // ecx=need, obj 1 short; orig edx=cur, eax=need).
+        int capacity = m_0 + bits;
+        if (capacity > 0 && ((m_4 - 1) & ~7) < ((capacity - 1) & ~7)) {
             capacity *= 2;
             int bytes = (capacity + 7) >> 3;
             if (m_c == m_buf) {
@@ -2608,9 +2665,20 @@ static __declspec(noinline) void *Func00416450(void *pName, void *db)
 // Round 5: member anchor -- db is `this` (ECX at the anchor), so
 // Func's arg2 (db) should take ECX at entry as orig (free anchor
 // put db in ESI).
+// Round 6: anchor defined out-of-line (non-inline) so it is
+// emitted and its call forces Func00416450 emission; the in-class
+// inline anchor was never emitted and Func was fully inlined
+// away (MISSING SYM in round 5).  Func stays static so the
+// register convention (pName=EAX, db=ECX) is preserved, unlike
+// de-static which would switch to cdecl stack args.
 struct CAnchor00416450 {
-    int M(void *q) { return Func00416450(q, this) != 0; }
+    int M(void *q);
 };
+
+int CAnchor00416450::M(void *q)
+{
+    return Func00416450(q, this) != 0;
+}
 
 
 // 0x004168e0
@@ -2835,9 +2903,15 @@ int Wrap004A6AFB(int a, int b)
     // Round 5: else-if chain with a single trailing return -1
     // (sequential ifs merged the or eax,-1 block to the end;
     // orig emits it inline after the first branch, jmp back).
+    // Round 6: hybrid -- first branch explicit return -1 (inline
+    // or eax,-1/ret), second branch falls through to the
+    // trailing return -1 so the merge jumps back to the inline
+    // block, as orig.
     if (result == -1) {
         Helper004A5FAD(Import004A6AFC());
-    } else if ((result & 1) && (b & 2)) {
+        return -1;
+    }
+    if ((result & 1) && (b & 2)) {
         *Helper004A5F9B() = 13;
         *Helper004A5FA4() = 5;
     } else {

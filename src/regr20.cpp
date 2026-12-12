@@ -75,6 +75,22 @@ int __fastcall Func0040E500(int flags, CUnk0040E500 *p)
     return (n + 7) & ~7;
 }
 
+// Round 6: R5 faithful dummy fixed arg1 (mov eax,edx) but
+// flags went on the STACK (push ecx / add esp,4; obj 51 vs
+// orig 46, plus mov al,[edx+3] early load). New lever: a
+// second caller where both arguments are already in their
+// orig registers at zero cost -- p born in EAX (opaque return
+// passed straight through), flags the fastcall ECX parameter
+// untouched -- so tailoring to eax=p / ecx=flags is free at
+// both call sites. R2's second caller had stack arguments
+// (51); a born-in-register caller is untried here.
+extern void *Helper0040E500_p(void);
+
+int __fastcall anchor20_e500(int flags, int x)
+{
+    return Helper0040E4C0(Helper0040E500_p(), flags) + x;
+}
+
 // 0x0040a110 (edx object zeroed 0x30 bytes, fields from stack)
 struct CUnk0040A110 {
     char _pad[0x10];

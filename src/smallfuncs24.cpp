@@ -437,9 +437,14 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
     // unrolled, round 4 source-end 144).  Round 5: tmp as a
     // struct OBJECT (only tried at 0x00453390, where it was
     // also 9 short) with memset sizeof(tmp) -- the object
-    // form is the one shape not yet tried here; if it lands
-    // 9 short again, the residue is a per-unit flag effect
-    // (propose /Ob1 row to coordinator, see report).
+    // form is the one shape not yet tried here.  It landed
+    // 9 short again in round 5 (obj 130 vs orig 139; dead
+    // xor ecx,ecx + lea edi,&tmp[16] + lea ecx,[ecx] pad),
+    // as did 0x00453390 (146 vs 155).  Round 6: no source
+    // change -- coordinator to add /Ob1 rows for both
+    // functions in units.csv (per-unit flag effect is the
+    // remaining hypothesis; every copy form tried across
+    // rounds 1-5 leaves the same 9-byte residue).
     CBig16_24 tmp;
     tmp = *(CBig16_24 *)a;
     memset(out, 0, sizeof(tmp));
@@ -455,8 +460,10 @@ void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
     // unrolled to 190).  Round 5: plain memcpy into an
     // array tmp -- the exact form of the matched neighbors
     // 0x00452a10/0x00452aa0, not yet tried here (round 1
-    // was the struct object).  If still 9 short, propose
-    // /Ob1 rows for both functions (see report).
+    // was the struct object).  Still 9 short in round 5
+    // (146 vs 155).  Round 6: no source change --
+    // coordinator to add /Ob1 rows for both this function
+    // and 0x00452b50 (see there).
     unsigned int tmp[8];
     memcpy(tmp, a, sizeof(tmp));
     memset(out, 0, sizeof(tmp));
@@ -515,14 +522,36 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // 144 (obj 3 short: late c744 imm32 store of the 1, no
     // mov edx,eax zero copy).  Orig stores 1 via ECX early
     // amid scattered zero stores through EAX and EDX.
-    // Round 5: x as a struct OBJECT with full brace-init --
-    // struct-object initialization materializes the 1 in a
-    // register and scatters the zero stores like orig.
-    CBig8_24 x = {{0, 0, 0, 0, 1, 0, 0, 0}};
+    // Round 5 struct-object brace-init still gave 144 vs
+    // orig 147: zero stores contiguous through EAX and the
+    // 1 as a late c7 imm32 store just before the call.
+    // Orig interleaves the x zero stores with the y copy,
+    // materializes the 1 in ECX early (mov ecx,1 / store
+    // x[4] before the a loads), copies a zero into EDX for
+    // the x[6] store, and stores x[0]=0 a second time
+    // (through the y-memset zero register) between the
+    // argument pushes.  Round 6: explicit element
+    // assignments in orig store order, y copy split into
+    // elements interleaved with them, and the duplicate
+    // x[0]=0 written just before the call so the scheduler
+    // can sink it between the pushes.
+    unsigned int x[8];
     unsigned int y[8];
-    *(CBig4_24 *)y = *(CBig4_24 *)a;
+    x[5] = 0;
+    x[7] = 0;
+    x[0] = 0;
+    x[1] = 0;
+    x[4] = 1;
+    x[2] = 0;
+    x[6] = 0;
+    y[0] = a[0];
+    x[3] = 0;
+    y[1] = a[1];
+    y[2] = a[2];
+    y[3] = a[3];
     memset(&y[4], 0, 16);
-    Helper004528C0(x.w, y, r);
+    x[0] = 0;
+    Helper004528C0(x, y, r);
     *(CBig4_24 *)out = *(CBig4_24 *)r;
 }
 
@@ -663,29 +692,28 @@ void CUnk0045B500::Wrap()
         // i placement (outside both orders, for-scoped)
         // stayed 189 vs 173 with newcap spilled; declaring
         // buf before newcap is the untried allocation order.
-        CPair0045B500 *buf;
         unsigned int newcap = 1;
-        // Round 5: i declared+initialized before the alloc
-        // and incremented as a separate statement.  Rounds
-        // 1-4 (i outside both orders, for-scoped, buf-before-
-        // newcap, buf[i++]) all gave 189 vs orig 173: obj
-        // homes buf in EBP, newcap+i in EBX with newcap
-        // spilled to a push-ecx slot, and strength-reduces
-        // buf to an EDI cursor.  Orig is newcap=EBP, buf=EBX,
-        // i=EDI, indexed [ebx+edi*8-8] after inc edi.  A
-        // separate ++i (modulo index from pre-increment i,
-        // inc scheduled before the pair stores) removes the
-        // post-increment cursor idiom; i live across the
-        // alloc call should claim EDI and free EBP for
-        // newcap.
-        unsigned int i = 0;
+        // Rounds 1-5 all gave 189 vs orig 173: obj homes
+        // buf in EBP, newcap spilled to a push-ecx slot,
+        // i in EBX (round 5: i initialized before the
+        // alloc, so it was live across the call and claimed
+        // EBX, pushing buf to EBP and newcap to the slot),
+        // and strength-reduces buf to an EDI cursor.  Orig
+        // is newcap=EBP, buf=EBX (mov ebx,eax right after
+        // the alloc), i=EDI zeroed AFTER the alloc, indexed
+        // [ebx+edi*8-8] after inc edi.  Round 6: buf
+        // declared+initialized at the alloc (claims EBX
+        // straight from EAX) and i for-scoped after it
+        // (zeroed after the call, claims EDI) -- this exact
+        // combination was not tried (for-scoped i was tried
+        // with buf declared uninitialized up front).
         while (newcap <= Size()) {
             newcap <<= 1;
         }
-        buf = (CPair0045B500 *)Helper004A12F1(newcap * 8);
-        while (i < Size()) {
+        CPair0045B500 *buf =
+            (CPair0045B500 *)Helper004A12F1(newcap * 8);
+        for (unsigned int i = 0; i < Size(); ++i) {
             buf[i] = m_0[(m_4 + i) % m_c];
-            ++i;
         }
         m_8 = Size();
         m_c = newcap;
@@ -743,15 +771,28 @@ void CUnk0045B670::Wrap(void **val)
         // *val to EAX; the volatile store alone should hold
         // the scheduling.
         *(CNode0045B670 *volatile *)&m_8->m_8 = m_4;
-        m_8->m_0 = *val;
+        // Round 6: volatile deref of val as well.  Round 5
+        // (plain deref) hoisted the m_8 load above the val
+        // load (obj mov edx,[esi+8] before mov eax,[esp+c]);
+        // orig loads val first, then m_8.  The volatile load
+        // pins the val load to this statement.
+        m_8->m_0 = *(void *volatile *)val;
         m_0 = 2;
         m_8 = m_4;
     } else {
         CNode0045B670 *node =
             (CNode0045B670 *)Helper004A12F1(0xc);
-        node->m_0 = *val;
+        // Round 6: link stores before the value store.
+        // Same size in round 5 but the else-branch registers
+        // rotated (obj val=ECX, *val=EDX, m_8=ECX/ECX...;
+        // orig val=EDX, *val=ECX, m_8=EDX/ECX alternating).
+        // Writing m_4/m_8 first changes the allocation order
+        // of the val/m_8 loads; the compiler is free to
+        // re-schedule the independent node stores back to
+        // orig order (m_0 first).
         node->m_4 = m_8;
         node->m_8 = m_8->m_8;
+        node->m_0 = *val;
         m_8->m_8->m_4 = node;
         m_8->m_8 = node;
         // Orig increments m_0 in ECX; m_0++ and m_0 = m_0 + 1
@@ -952,7 +993,6 @@ int Func004708E0(void *amx, int *params)
     // the final player id as xor ecx,ecx / mov cx,[params+4].
     // Nested-positive pool check plus the widened ushort
     // lvalue are the shapes for those two forms.
-    CId24 id;
     // Round 4 early-return form made it WORSE (170 vs orig
     // 166; round 3 nested form was 167).  Revert to nested-
     // positive with a twist: the pool slot is an inline
@@ -963,6 +1003,16 @@ int Func004708E0(void *amx, int *params)
     // call, both failures sharing the xor eax,eax tail.
     if (*(unsigned short *)&params[1] < 1000) {
         if (g_004FC438->m_8->m_24de4[*(unsigned short *)&params[1]]) {
+            // Round 6: id declared inside the taken branch.
+            // Round 5 (id at function scope, inline slot
+            // expression) still coalesced the pool slot into
+            // EDI (push edi at entry, pop edi on the fail
+            // tail, obj 167 vs orig 166); orig tests the
+            // slot in ECX and pushes EDI only at the virtual
+            // call.  With no address-taken local live across
+            // the test, the slot has no reason to claim the
+            // callee-saved register name later uses.
+            CId24 id;
             g_004FC438->m_40->Method004708E0(&id, params[1]);
             char *name = g_004FC438->m_8->GetName(
                 *(unsigned short *)&params[1]);

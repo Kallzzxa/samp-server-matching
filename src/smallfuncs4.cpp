@@ -123,14 +123,16 @@ extern int g_last0049E360;
 // 0x0049e2a0
 int Throttle0049E2A0()
 {
-    // R4 named locals reused in the tail cached last/pNet
-    // in esi/edi (+1 byte, pushes).  Single-use locals for
-    // the test/first call only, with g_last re-read for the
-    // sub and g_pNet re-read in the tail (both as orig),
-    // may keep the speculative ECX load with no caching.
+    // Orig loads ECX=[g_pNet] between test eax,eax and the
+    // jz (speculative).  Plain locals sink the load below
+    // the jz; comma-sequencing the pNet assignment into
+    // the condition's first operand makes it sequenced
+    // before the branch, so it cannot sink, while the
+    // scheduler may still place it after the test.
     int last = g_last0049E2A0;
-    CNet0049E2A0 *pNet = g_pNet004FC438;
-    if (last && pNet->GetTick() - g_last0049E2A0 < 1) {
+    CNet0049E2A0 *pNet;
+    if ((pNet = g_pNet004FC438, last) &&
+        pNet->GetTick() - g_last0049E2A0 < 1) {
         return 1;
     }
     g_last0049E2A0 = g_pNet004FC438->GetTick();
@@ -140,14 +142,16 @@ int Throttle0049E2A0()
 // 0x0049e2e0
 int Throttle0049E2E0()
 {
-    // R4 named locals reused in the tail cached last/pNet
-    // in esi/edi (+1 byte, pushes).  Single-use locals for
-    // the test/first call only, with g_last re-read for the
-    // sub and g_pNet re-read in the tail (both as orig),
-    // may keep the speculative ECX load with no caching.
+    // Orig loads ECX=[g_pNet] between test eax,eax and the
+    // jz (speculative).  Plain locals sink the load below
+    // the jz; comma-sequencing the pNet assignment into
+    // the condition's first operand makes it sequenced
+    // before the branch, so it cannot sink, while the
+    // scheduler may still place it after the test.
     int last = g_last0049E2E0;
-    CNet0049E2A0 *pNet = g_pNet004FC438;
-    if (last && pNet->GetTick() - g_last0049E2E0 < 2) {
+    CNet0049E2A0 *pNet;
+    if ((pNet = g_pNet004FC438, last) &&
+        pNet->GetTick() - g_last0049E2E0 < 2) {
         return 1;
     }
     g_last0049E2E0 = g_pNet004FC438->GetTick();
@@ -157,14 +161,16 @@ int Throttle0049E2E0()
 // 0x0049e320
 int Throttle0049E320()
 {
-    // R4 named locals reused in the tail cached last/pNet
-    // in esi/edi (+1 byte, pushes).  Single-use locals for
-    // the test/first call only, with g_last re-read for the
-    // sub and g_pNet re-read in the tail (both as orig),
-    // may keep the speculative ECX load with no caching.
+    // Orig loads ECX=[g_pNet] between test eax,eax and the
+    // jz (speculative).  Plain locals sink the load below
+    // the jz; comma-sequencing the pNet assignment into
+    // the condition's first operand makes it sequenced
+    // before the branch, so it cannot sink, while the
+    // scheduler may still place it after the test.
     int last = g_last0049E320;
-    CNet0049E2A0 *pNet = g_pNet004FC438;
-    if (last && pNet->GetTick() - g_last0049E320 < 25) {
+    CNet0049E2A0 *pNet;
+    if ((pNet = g_pNet004FC438, last) &&
+        pNet->GetTick() - g_last0049E320 < 25) {
         return 1;
     }
     g_last0049E320 = g_pNet004FC438->GetTick();
@@ -174,14 +180,16 @@ int Throttle0049E320()
 // 0x0049e360
 int Throttle0049E360()
 {
-    // R4 named locals reused in the tail cached last/pNet
-    // in esi/edi (+1 byte, pushes).  Single-use locals for
-    // the test/first call only, with g_last re-read for the
-    // sub and g_pNet re-read in the tail (both as orig),
-    // may keep the speculative ECX load with no caching.
+    // Orig loads ECX=[g_pNet] between test eax,eax and the
+    // jz (speculative).  Plain locals sink the load below
+    // the jz; comma-sequencing the pNet assignment into
+    // the condition's first operand makes it sequenced
+    // before the branch, so it cannot sink, while the
+    // scheduler may still place it after the test.
     int last = g_last0049E360;
-    CNet0049E2A0 *pNet = g_pNet004FC438;
-    if (last && pNet->GetTick() - g_last0049E360 < 25) {
+    CNet0049E2A0 *pNet;
+    if ((pNet = g_pNet004FC438, last) &&
+        pNet->GetTick() - g_last0049E360 < 25) {
         return 1;
     }
     g_last0049E360 = g_pNet004FC438->GetTick();
@@ -407,16 +415,16 @@ unsigned char CUnk00489740::IsKind()
 {
     // Orig: first cmp jnz skips an inline mov al,1/ret;
     // the other three cmps jump BACK to it, then the
-    // 0x1c1 setz tail.  Inverted nesting puts the return-1
-    // block as the fallthrough of the first test and the
-    // remaining tests in the jnz target, in source order.
-    if (m_82 != 0x21a) {
-        if (m_82 == 0x23a || m_82 == 0x219 || m_82 == 0x239)
-            goto yes;
-        return m_82 == 0x1c1;
-    }
-yes:
-    return 1;
+    // 0x1c1 setz tail.  If/goto forms merged the return-1
+    // block at the end; an inverted ternary makes the
+    // first arm the fallthrough value block and the rest
+    // the jnz target, with the inner 1-arm jumping back.
+    return m_82 != 0x21a
+               ? (m_82 == 0x23a || m_82 == 0x219 ||
+                          m_82 == 0x239
+                      ? 1
+                      : m_82 == 0x1c1)
+               : 1;
 }
 
 // 0x00489ae0
@@ -736,15 +744,29 @@ void Fill00469990(int *dst, int *end, int *src)
 struct CUnk0040BA20 {
     char _pad[0x58];
     volatile long long m_value;
+    static long long __fastcall SetValue(CUnk0040BA20 *self,
+                                         int dummy,
+                                         long long value, ...);
 };
 
 // Orig: this in ECX, __int64 value on the stack, plain ret.
 // __fastcall alone gives ret 8 (+2); a variadic tail makes it
 // caller-cleanup (plain ret) while ECX/EDX stay register args.
-// Mangling: ?SetValue0040BA20@@YI_JPAUCUnk0040BA20@@H_JZZ
-__declspec(noinline) long long __fastcall SetValue0040BA20(
-    CUnk0040BA20 *self, int dummy,
-                                      long long value, ...)
+// R2-R5 free-function form was MISSING SYM every round despite
+// external linkage + noinline + an in-TU anchor caller: an
+// externally-linked definition is always emitted, so the
+// expected free-function mangling must not be what VC7.1
+// produces for variadic __fastcall (likely converted to
+// __cdecl YA... or a different ellipsis encoding).  Reshape
+// to a static member (out-of-line definition, definitely
+// emitted) and take its address in an extern data anchor.
+// Coordinator: units.csv mangling must become
+// ?SetValue@CUnk0040BA20@@SI_JPAU1@H_JZZ ; if still missing,
+// dump smallfuncs4 obj symbols (candidates: SA_JPAU1@H_JZZ
+// cdecl conversion, or YI_JPAUCUnk0040BA20@@H_JZ single-Z).
+__declspec(noinline) long long __fastcall
+CUnk0040BA20::SetValue(CUnk0040BA20 *self, int dummy,
+                       long long value, ...)
 {
     if (value >= -1) {
         self->m_value = value;
@@ -752,11 +774,15 @@ __declspec(noinline) long long __fastcall SetValue0040BA20(
     return self->m_value;
 }
 
-// Anchor: not emitted without an in-TU caller (MISSING SYM in CI).
 long long Anchor0040BA20(CUnk0040BA20 *self, long long value)
 {
-    return SetValue0040BA20(self, 0, value);
+    return CUnk0040BA20::SetValue(self, 0, value);
 }
+
+// Address-taken in extern data: forces emission even if the
+// anchor call above is inlined away.
+extern void *g_anchor0040BA20;
+void *g_anchor0040BA20 = (void *)&CUnk0040BA20::SetValue;
 
 // 0x0046fdc0
 struct CUnk0046FDC0 {
@@ -846,10 +872,14 @@ void CUnk004839F0::SetBlock(CBlock004839F0 *block)
 }
 
 // 0x00493310
+struct CVal00493310 {
+    int m_0;
+};
+
 struct CUnk00493310 {
     char _pad[0x14000];
-    int m_a[4096];
-    int m_b[4096];
+    CVal00493310 m_a[4096];
+    CVal00493310 m_b[4096];
     int m_1c000;
     void Clear();
 };
@@ -858,13 +888,19 @@ void CUnk00493310::Clear()
 {
     // Orig: this in EAX, count ESI=4096 countdown, zero in
     // ECX, cursor EDX=&m_b[i], stores [edx-0x4000]/[edx],
-    // final m_1c000 store from ECX.  Separate zero stores
-    // became imm stores; a chained assignment forces the
-    // zero through a register reused for both stores.
+    // final m_1c000 store from ECX.  Scalar zero stores
+    // (separate, chained, named local) all became imm
+    // stores with count in EDX.  Assigning a 4-byte struct
+    // value copies through a register: the zero should
+    // materialise in ECX once, pushing this to EAX and the
+    // countdown to ESI, as in orig.
+    CVal00493310 zero;
+    zero.m_0 = 0;
     for (int i = 0; i < 4096; i++) {
-        m_a[i] = m_b[i] = 0;
+        m_a[i] = zero;
+        m_b[i] = zero;
     }
-    m_1c000 = 0;
+    m_1c000 = zero.m_0;
 }
 
 // 0x0040a3d0
@@ -1051,15 +1087,16 @@ struct CUnk00457E60 {
 
 void CUnk00457E60::Wrap(int a, unsigned short b)
 {
-    // Orig stores a/b straight into the outgoing stack
-    // slot ([esp]/[esp+4]), this stays in ECX.  The user
-    // ctor temporary materialised its address in ESI
-    // (push esi, +2 bytes); a POD aggregate local may be
-    // copy-optimised into the argument slot directly.
-    CId00457E60 id;
-    id.m_0 = a;
-    id.m_4 = b;
-    Helper(id, 0);
+    // Orig: mov edx,[esp+4] (a); push 0; sub esp,8;
+    // mov eax,esp; mov [eax],edx; mov dx,[esp+0x14] (b);
+    // mov [eax+4],dx; call.  Ctor-temporary and POD-local
+    // forms both materialised the id address in ESI
+    // (push esi, +2 bytes).  The packed id layout is
+    // exactly the (a,b) parameter pair, so passing the
+    // parameter block reinterpreted as the id makes the
+    // by-value copy read a/b from their home slots into
+    // the outgoing slot with EAX as the only temp.
+    Helper(*(CId00457E60 *)&a, 0);
 }
 
 // 0x0045b030

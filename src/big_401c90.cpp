@@ -183,6 +183,28 @@
 //    in the CI hex.  If this lands near 5176, the next
 //    lever is volatile hea or de-merging the SYSREQ
 //    suffixes, not both at once.
+//  - Batch 17 round 6: volatile stk OVERSHOT (5092 -> 5312
+//    vs orig 5176, +220 for ~75 stk mentions), so stk is
+//    plain again and volatile alt is kept (R4 form, -84).
+//    Smaller lever, one suffix family only: de-merge the
+//    SYSREQ_PRI sleep + variable-error suffix, which obj
+//    cross-jumps into the shared SYSREQ_C/BREAK suffix
+//    (21 vs 24 rets).  Orig duplicates the PRI tails
+//    inline with a different store order than C (sleep
+//    0x402b07: pri, reset_stk, alt, reset_hea vs C
+//    0x402b7f: pri, alt, reset_stk, reset_hea, BREAK
+//    sharing C via je 0x402b7f; variable error 0x402e2c
+//    stores stk before hea vs C 0x402e42 hea first with
+//    reset_stk preloaded in ECX before the jne).  The PRI
+//    site is now written out in orig's store order instead
+//    of SAVE_SLEEP()/RETURN_ERROR().  Expectation if the
+//    scheduler preserves the order: +35..+55 (duplicated
+//    ~40 B sleep tail + ~22 B error tail, less the jumps
+//    into the shared suffix), landing ~5130-5150, still
+//    short; volatile hea is the next lever, not combined.
+//    If VC normalises the store order and the suffix stays
+//    merged, size is unchanged at 5092 and the de-merge
+//    route is dead for this family.
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memcmp)
@@ -368,7 +390,7 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
     cell frm;
     cell reset_hea;
     cell reset_stk;
-    volatile cell stk;
+    cell stk;
     volatile cell alt;
     register cell pri;
     cell *cip;
@@ -995,10 +1017,24 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             if (operand == 0)
                 break;
             if (operand == AMX_ERR_SLEEP) {
-                SAVE_SLEEP();
+                /* Orig keeps this sleep tail inline (0x402b07)
+                 * with store order pri, reset_stk, alt,
+                 * reset_hea, unlike the SYSREQ_C/BREAK tail
+                 * (0x402b7f: pri, alt, reset_stk, reset_hea);
+                 * written out in that order so the suffix is
+                 * not cross-jumped into the shared one. */
+                amx->pri = pri;
+                amx->reset_stk = reset_stk;
+                amx->alt = alt;
+                amx->reset_hea = reset_hea;
                 return operand;
             }
-            RETURN_ERROR(operand);
+            /* Orig variable-error tail for this site
+             * (0x402e2c) likewise stores stk before hea,
+             * unlike the SYSREQ_C tail (0x402e42). */
+            amx->stk = reset_stk;
+            amx->hea = reset_hea;
+            return operand;
             break;
         case OP_SYSREQ_C:
             operand = *cip++;

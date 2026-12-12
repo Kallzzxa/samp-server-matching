@@ -52,25 +52,21 @@ void con_kick()
         pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, (int)wPlayerId);
 
         struct in_addr in = *(struct in_addr *)&player_id;
-        // Orig materializes the name pointer into ebx (pool dead
-        // after) before the inet_ntoa call: mov ecx,[esp+0xc] /
-        // mov eax,esi / imul eax,eax,25 / push ecx /
-        // lea ebx,[eax+ebx+0x26d24] / call inet_ntoa.  Inline
-        // inet_ntoa (rounds 1-3, incl. a mutable offset local)
-        // let the scheduler sink the imul/lea past the call and
-        // destroy esi in place (145 vs 147).  Both values as
-        // sequenced locals, with the id kept in an int local
-        // live for the %d push after the call, is the untried
-        // shape: name statement before the inet_ntoa statement,
-        // esi preserved so the imul must copy to eax.
-        // Round 5: sequenced name/IP locals (round 4) but the
-        // subscript index stays the WORD wPlayerId, as in
-        // matched con_ban -- round 4's int iPlayerId subscript
-        // kept the 3-operand imul (145 vs 147).
-        char *szPlayerName = pPlayerPool->m_szPlayerName[wPlayerId];
-        char *szIP = inet_ntoa(in);
+        // Round 6: comma-assignment in the rightmost argument.
+        // Varargs evaluate right-to-left, so the name assignment
+        // is sequenced before the inet_ntoa call in the same
+        // argument, while wPlayerId (esi) stays live for the %d
+        // push -- forcing orig mov eax,esi / imul eax,eax,25 /
+        // lea ebx,[eax+ebx+0x26d24] before the call.  Sequenced
+        // locals (rounds 4-5) and inline name (rounds 1-3) all
+        // sank the imul past inet_ntoa as 3-operand imul
+        // eax,esi,25 after it (145 vs 147).
+        char *szPlayerName;
         logprintf("%s <#%d - %s> has been kicked.", szPlayerName,
-                  (int)wPlayerId, szIP);
+                  (int)wPlayerId,
+                  (szPlayerName =
+                       pPlayerPool->m_szPlayerName[wPlayerId],
+                   inet_ntoa(in)));
         pNetGame->KickPlayer(wPlayerId);
     }
 }
@@ -214,29 +210,24 @@ void con_players()
                 pPlayerPool->m_bPlayerSlotState[(unsigned short)i] == 1) {
                 PlayerID player_id;
                 pRak->GetPlayerIDFromIndex(&player_id, i);
-                // Orig evaluation order is name, inet_ntoa,
-                // GetLastPing, then the logprintf pushes:
-                // imul esi,esi,25 / mov ecx,[esp+0x10] / push ecx /
-                // lea esi,[esi+ebp+0x26d24] / call inet_ntoa /
-                // ... GetLastPing ... / push eax / push esi.
-                // Inline inet_ntoa/GetLastPing arguments (and the
-                // round-3 offset local) let the scheduler sink
-                // the imul/lea past both calls (same size,
-                // +0x5a).  All three values as sequenced locals
-                // in orig order is the untried shape (pre-round-1
-                // had name+szIP locals but ping inline).
-                // Round-4 sequenced locals FALSIFIED: 192 vs
-                // orig 172 (round 3 was same-size, +0x5a
-                // scheduling only).  Round 5 reverts to inline
-                // ping/IP arguments with a twist: subscript
-                // name local (round 2 had it with a comma
-                // expression, round 3 an offset local).
-                char *szPlayerName =
-                    pPlayerPool->m_szPlayerName[(unsigned short)i];
+                // Round 6: comma-assignment in the rightmost
+                // argument (as con_kick).  Right-to-left varargs
+                // evaluation sequences the name assignment before
+                // inet_ntoa in the same argument, giving orig
+                // imul esi,esi,25 / lea esi,[esi+ebp+0x26d24]
+                // before the inet_ntoa call, GetLastPing after
+                // it.  Inline args (rounds 1-3,5) sank imul/lea
+                // past both calls (same size, +0x5a); sequenced
+                // locals (round 4) exploded to 192.
+                char *szPlayerName;
                 logprintf("%d\t%s\t%d\t%s", i, szPlayerName,
                           ((CRakPing *)pRak)->GetLastPing(
                               *(CPlayerId6 *)&player_id),
-                          inet_ntoa(*(struct in_addr *)&player_id));
+                          (szPlayerName =
+                               pPlayerPool->m_szPlayerName[
+                                   (unsigned short)i],
+                           inet_ntoa(
+                               *(struct in_addr *)&player_id)));
             }
         }
     }

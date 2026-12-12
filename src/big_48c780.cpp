@@ -86,6 +86,18 @@ extern unsigned int g_004BF1CC[]; // kStateUpdateShortRep
 
 // ---- callees (static, same TU in the original) ----
 
+// R6 opaque-callee anchor (undefined on purpose; compile/check
+// only, never linked).  The two literal-price dummies below call
+// it on an impossible price so VC7.1's interprocedural analysis
+// must treat them as possibly modifying globals and *p.  Without
+// it the scheduler hoists the rep+lit / main+lit state-table,
+// posStateMask and price loads above the GetMatchedLiteralPrice
+// call and spills them (R4 obj 0xbb1-0xbf3 / 0xf65-0xfad, slots
+// 0x50-0x68, frame sub 0x7c vs orig 0x6c); orig loads them only
+// after the call (0x48d3d4, 0x48d410, 0x48d77e).  R5's volatile
+// table read was a no-op (4561 both rounds), so it is removed.
+void LzmaLiteralPriceAnchor();
+
 // 0x0048c070 GetLiteralPrice
 static unsigned int GetLiteralPrice(unsigned int symbol,
                                     unsigned short *probs,
@@ -100,6 +112,8 @@ static unsigned int GetLiteralPrice(unsigned int symbol,
                         (unsigned int)((-(int)bit >> 4) & 0x7f)];
         m <<= 1;
     } while (m < 0x10000);
+    if (price == kInfinityPrice)
+        LzmaLiteralPriceAnchor();
     return price;
 }
 
@@ -123,6 +137,8 @@ static unsigned int GetMatchedLiteralPrice(unsigned int match,
         m <<= 1;
         mask &= ~(m ^ match);
     } while (m < 0x10000);
+    if (price == kInfinityPrice)
+        LzmaLiteralPriceAnchor();
     return price;
 }
 
@@ -750,31 +766,26 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
                     // Orig order (0x48d3cb-0x48d461): matched-
                     // literal call first, state table loads
                     // only after it (0x48d3d4, 0x48d410), one
-                    // stateNext variable reassigned.  R5: the
-                    // split form still hoists in the R4 obj
-                    // (0xbb1-0xbf3: Rep/Char table loads, the
-                    // IsMatch GetPrice, posStateMask and
-                    // position+repLen+1 all computed before
-                    // the call and spilled to 0x50-0x68, then
-                    // reloaded after it; same in main+lit at
-                    // 0xf65-0xfad).  Those spill slots are the
-                    // frame growth (obj sub 0x7c vs orig 0x6c,
-                    // reps/repLens at +0x6c/+0x7c vs orig
-                    // +0x5c/+0x6c) and the +44/+66 call-segment
-                    // deltas around the two +lit blocks, partly
-                    // offset by the leaner initial rep loop
-                    // (-58).  A volatile table read anchors
-                    // stateNext (and, through it, both GetPrice
-                    // terms and the Char transition) after the
-                    // call, as in the original; the load form
-                    // itself is unchanged.
+                    // stateNext variable reassigned, mask kept
+                    // in EDI for both posStates, posStateNext
+                    // in ECX across the extend into the
+                    // GetRepLenPrice push (0x48d41e-0x48d4b0).
+                    // R6: R5 volatile was a no-op; the anchor
+                    // in the literal-price dummies (above)
+                    // makes the call opaque so the scheduler
+                    // cannot hoist these loads above it and
+                    // spill them (frame sub 0x7c vs orig 0x6c).
+                    // posStateNext is a named local computed
+                    // after the call and reused for
+                    // GetRepLenPrice instead of recomputing
+                    // (position + repLen + 1) & mask, whose
+                    // CSE value was one of the spill slots.
                     unsigned int price2 = GetMatchedLiteralPrice(
                         repData[repLen], data[repLen],
                         LiteralProbs(p, position + repLen,
                                      data[repLen - 1]),
                         (unsigned int *)EP(p, 0x30d34));
-                    unsigned int stateNext =
-                        ((volatile unsigned int *)g_004BF19C)[state];
+                    unsigned int stateNext = g_004BF19C[state];
                     price2 +=
                         GetPrice(p, EW(p, 0x32408 +
                                                   ((stateNext << 4) +
@@ -784,18 +795,21 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
                         EU(p, 0x376b4 + (posState110 + repLen) * 4) +
                         priceRep;
                     stateNext = g_004BF13C[stateNext];
-                    price2 +=
-                        GetPrice1(p, EW(p, 0x32408 +
-                                                   ((stateNext << 4) +
-                                                    ((position + repLen +
-                                                      1) &
-                                                     EU(p, 0x58))) *
-                                                       2)) +
-                        GetPrice1(p, EW(p, 0x32588 + stateNext * 2));
-                    EXTEND_OPTIMUM(cur + repLen + 1 + len2);
-                    price2 += GetRepLenPrice(
-                        0, p, stateNext, len2,
-                        (position + repLen + 1) & EU(p, 0x58));
+                    {
+                        unsigned int posStateNext =
+                            (position + repLen + 1) & EU(p, 0x58);
+                        price2 +=
+                            GetPrice1(p, EW(p, 0x32408 +
+                                                       ((stateNext
+                                                         << 4) +
+                                                        posStateNext) *
+                                                           2)) +
+                            GetPrice1(p,
+                                      EW(p, 0x32588 + stateNext * 2));
+                        EXTEND_OPTIMUM(cur + repLen + 1 + len2);
+                        price2 += GetRepLenPrice(0, p, stateNext,
+                                                 len2, posStateNext);
+                    }
                     {
                         COptimum *opt =
                             &p->optimum[cur + repLen + 1 + len2];
@@ -863,16 +877,18 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
                     if (len2 >= 2) {
                         // orig order as in rep+lit above
                         // (0x48d775-0x48d7f8): call first,
-                        // state loads after, stateNext reused;
-                        // volatile anchor as there (R5)
+                        // state loads after (0x48d77e,
+                        // 0x48d7a6), stateNext reused,
+                        // posStateNext in ECX across the
+                        // extend (0x48d7ad-0x48d846); R6
+                        // opaque-callee anchor + named
+                        // posStateNext as there
                         unsigned int price3 = GetMatchedLiteralPrice(
                             data[len - dist - 1], data[len],
                             LiteralProbs(p, position + len,
                                          data[len - 1]),
                             (unsigned int *)EP(p, 0x30d34));
-                        unsigned int stateNext =
-                            ((volatile unsigned int *)
-                                 g_004BF16C)[state];
+                        unsigned int stateNext = g_004BF16C[state];
                         price3 +=
                             GetPrice(p, EW(p, 0x32408 +
                                                       ((stateNext << 4) +
@@ -881,19 +897,22 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
                                                           2)) +
                             price2;
                         stateNext = g_004BF13C[stateNext];
-                        price3 +=
-                            GetPrice1(p, EW(p, 0x32408 +
-                                                       ((stateNext << 4) +
-                                                        ((position + len +
-                                                          1) &
-                                                         EU(p, 0x58))) *
-                                                           2)) +
-                            GetPrice1(p,
-                                      EW(p, 0x32588 + stateNext * 2));
-                        EXTEND_OPTIMUM(cur + len + 1 + len2);
-                        price3 += GetRepLenPrice(
-                            0, p, stateNext, len2,
-                            (position + len + 1) & EU(p, 0x58));
+                        {
+                            unsigned int posStateNext =
+                                (position + len + 1) & EU(p, 0x58);
+                            price3 +=
+                                GetPrice1(p, EW(p, 0x32408 +
+                                                           ((stateNext
+                                                             << 4) +
+                                                            posStateNext) *
+                                                               2)) +
+                                GetPrice1(p, EW(p, 0x32588 +
+                                                           stateNext *
+                                                               2));
+                            EXTEND_OPTIMUM(cur + len + 1 + len2);
+                            price3 += GetRepLenPrice(
+                                0, p, stateNext, len2, posStateNext);
+                        }
                         {
                             COptimum *opt =
                                 &p->optimum[cur + len + 1 + len2];

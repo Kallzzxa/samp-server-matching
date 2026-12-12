@@ -256,3 +256,8 @@
 00419af1  5d                       POP EBP
 00419af2  83 c4 0c                 ADD ESP,0xc
 00419af5  c3                       RET
+; jump table (inventory size extended R6: orig span excludes table)
+00419af6  8b ff bf 9a 41 00 43 98 41 00 db 9a 41 00 a3 9a 
+00419b06  41 00 bb 99 41 00 95 99 41 00 db 99 41 00 db 9a 
+00419b16  41 00 7d 9a 41 00 db 9a 41 00 02 9a 41 00 db 9a 
+00419b26  41 00 43 98 41 00 6e 99 41 00 4c 99 41 00 

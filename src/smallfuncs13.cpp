@@ -356,20 +356,19 @@ struct CUnk004845A0 {
 
 void CUnk004845A0::Wrap(float f)
 {
-    // Assignment clamp (R1-R3 shape, obj 96) with the scale in
-    // one expression: the R4 ternary local made it worse (obj
-    // 102 vs orig 92, fcomp + reloads + fstp leftover), and
-    // R3's separate f += / f *= stored f and reloaded it
-    // (fld+fadd st(1)). Casting the fused (f + max) * scale
-    // straight to int keeps the clamped value in st(0) for
-    // fadd/fmul from memory, as in orig.
+    // Named int local for the scaled value: aliasing f itself
+    // (R5, obj 96 vs orig 92) made the compiler reload the
+    // clamped f (fld+fadd st(1) instead of orig fadd [mem])
+    // and fstp the leftover after the ftol call. Orig stores
+    // eax into a stack local after the pushes and leas it, so
+    // the value lives in its own int slot, not in f's slot.
     if (f < g_004BEF1C) {
         f = g_004BEF1C;
     } else if (f > g_004BE484) {
         f = g_004BE484;
     }
-    *(int *)&f = (int)((f + g_004BE484) * g_004BEF18);
-    Wrap2((int *)&f, 16, 1);
+    int v = (int)((f + g_004BE484) * g_004BEF18);
+    Wrap2(&v, 16, 1);
 }
 
 // 0x004891b0 / 0x0049f070 (pool element float getter, element size 0x3d)
@@ -400,33 +399,41 @@ struct CUnk0049F070 {
 float CUnk004891B0::Wrap(int id)
 {
     int idx = Find(id);
-    // Compound-condition goto: orig is jl default / cmp 3 / je
-    // success with the default fld as fallthrough and success
-    // out-of-line. Nested-if (R1/R3), ternary (R2) and the
-    // two-goto form (R4) all emitted jne-to-default with
-    // success inline (same size, 4 bytes); one compound test
-    // with a single forward goto is the remaining layout lever.
-    if (idx >= 0 && m_arr[idx].m_2d == 3)
-        goto ok;
-    return g_004B2700;
-ok:
-    return m_arr[idx].m_35;
+    // Switch on the type field: orig is jl default / cmp 3 /
+    // je success with the default fld as fallthrough and the
+    // success fld out-of-line. Nested-if (R1/R3), ternary
+    // (R2), two-goto (R4) and compound-goto (R5) all emitted
+    // jne-to-default with success inline (same size, 4
+    // bytes). A switch puts the case body out-of-line and
+    // merges the idx<0 return with the default return.
+    if (idx < 0)
+        return g_004B2700;
+    switch (m_arr[idx].m_2d) {
+    case 3:
+        return m_arr[idx].m_35;
+    default:
+        return g_004B2700;
+    }
 }
 
 float CUnk0049F070::Wrap(int id)
 {
     int idx = Find(id);
-    // Compound-condition goto: orig is jl default / cmp 3 / je
-    // success with the default fld as fallthrough and success
-    // out-of-line. Nested-if (R1/R3), ternary (R2) and the
-    // two-goto form (R4) all emitted jne-to-default with
-    // success inline (same size, 4 bytes); one compound test
-    // with a single forward goto is the remaining layout lever.
-    if (idx >= 0 && m_arr[idx].m_2d == 3)
-        goto ok;
-    return g_004B2700;
-ok:
-    return m_arr[idx].m_35;
+    // Switch on the type field: orig is jl default / cmp 3 /
+    // je success with the default fld as fallthrough and the
+    // success fld out-of-line. Nested-if (R1/R3), ternary
+    // (R2), two-goto (R4) and compound-goto (R5) all emitted
+    // jne-to-default with success inline (same size, 4
+    // bytes). A switch puts the case body out-of-line and
+    // merges the idx<0 return with the default return.
+    if (idx < 0)
+        return g_004B2700;
+    switch (m_arr[idx].m_2d) {
+    case 3:
+        return m_arr[idx].m_35;
+    default:
+        return g_004B2700;
+    }
 }
 
 // 0x0048ed50 / 0x0048edc0 (vector bounds checks, cdecl)
@@ -860,13 +867,21 @@ int Func00481BE0(void *amx, int *params)
 // / fn-pointer-table forcing is proven not to credit. A
 // non-static free function always emits its COMDAT; ecx is
 // unused in orig so stdcall (ret 0xc) is indistinguishable
-// from thiscall here. Coordinator: units.csv mangling becomes
-// ?Func00496C30@@YGXHPAD0@Z.
-void __stdcall Func00496C30(int unused, char *dst, char *src)
+// from thiscall here. R5 emitted 84 vs orig 93 but with the
+// args shifted: orig loads dst from arg1 ([esp+0xc] empty
+// path, esi=[esp+0x10] after 3 pushes) and src from arg3
+// (ebx=[esp+0x10] after 1 push), so the real signature is
+// (dst, size-unused, src) as at the smallfuncs22 call sites.
+// i declared/zeroed before j: orig mov edx,0 (i) / mov
+// edi,eax (len) / mov eax,edx (j=i copy), giving i=edx,
+// j=eax, len=edi, dst=esi, src=ebx. Coordinator: units.csv
+// mangling becomes ?Func00496C30@@YGXPADHPAD@Z.
+void __stdcall Func00496C30(char *dst, int unused, char *src)
 {
     int len = strlen(src);
+    int i = 0;
     int j = 0;
-    for (int i = 0; i != len; i++) {
+    for (; i != len; i++) {
         char c = src[i];
         if (c >= '-' && c <= 'z') {
             dst[j++] = c;
@@ -883,65 +898,53 @@ extern int __stdcall Helper0049B7C0(unsigned int *a, unsigned int *b,
                                     unsigned int *out, int ia, int na,
                                     int ic, int nc);
 
-// Third shape: the four trim loops factored into forceinline
-// helpers (obj was 115 vs orig 119; orig carries a 7-byte
-// lea esp,[esp] alignment pad before the second trim loop, so
-// this may also be a COMDAT section-alignment wall -- if the
-// size stays 115, coordinator action is a pad allowance or
-// per-unit alignment, not more source shapes).
-static __forceinline unsigned int TrimHi0049B8F0(unsigned int *p,
-                                                 unsigned int n)
-{
-    while (n > 0 && p[n - 1] == 0) {
-        n--;
-    }
-    return n;
-}
-
-static __forceinline unsigned int TrimLo0049B8F0(unsigned int *p,
-                                                 unsigned int n)
-{
-    unsigned int i = 0;
-    while (i < n && p[i] == 0) {
-        i++;
-    }
-    return i;
-}
-
 int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
-    // aa alias declared first and used for every a access:
-    // orig holds a in ebp (push/pop ebp + disp8 base in the ia
-    // loop = the 2 missing bytes, obj 117 vs 119) with b=ebx,
-    // na=edi, nc=edx, ia=esi. Reverse declaration order (R4)
-    // changed nothing; a whole-function alias is the lever left
-    // to pull a into ebp.
+    // Trim loops written inline in the body with both pointer
+    // aliases: the forceinline-helper form (R5, obj 117 vs
+    // orig 119) allocated a=ebx, b=edi, na=esi, nc=ecx,
+    // ia=edx; orig is a=ebp (push/pop ebp + disp8 base in the
+    // ia loop = the 2 missing bytes), b=ebx, na=edi, nc=edx,
+    // ia=esi. Helper inlining gave the trim counters their
+    // own live ranges; body-inline loops in na/nc/ia/ic order
+    // change the allocation pressure.
     unsigned int *aa = a;
-    unsigned int ic;
-    unsigned int ia;
-    unsigned int nc;
-    unsigned int na;
-    na = TrimHi0049B8F0(aa, 4);
-    nc = TrimHi0049B8F0(b, 4);
-    ia = TrimLo0049B8F0(aa, na);
-    ic = TrimLo0049B8F0(b, nc);
-    return Helper0049B720(aa, b, out, (int)ia, (int)na, (int)ic, (int)nc);
+    unsigned int *bb = b;
+    unsigned int na = 4;
+    while (na > 0 && aa[na - 1] == 0)
+        na--;
+    unsigned int nc = 4;
+    while (nc > 0 && bb[nc - 1] == 0)
+        nc--;
+    unsigned int ia = 0;
+    while (ia < na && aa[ia] == 0)
+        ia++;
+    unsigned int ic = 0;
+    while (ic < nc && bb[ic] == 0)
+        ic++;
+    return Helper0049B720(aa, bb, out, (int)ia, (int)na, (int)ic,
+                          (int)nc);
 }
 
 int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
     unsigned int *aa = a;
-    unsigned int ic;
-    unsigned int ia;
-    unsigned int nc;
-    unsigned int na;
-    na = TrimHi0049B8F0(aa, 3);
-    nc = TrimHi0049B8F0(b, 3);
-    ia = TrimLo0049B8F0(aa, na);
-    ic = TrimLo0049B8F0(b, nc);
-    return Helper0049B7C0(aa, b, out, (int)ia, (int)na, (int)ic,
+    unsigned int *bb = b;
+    unsigned int na = 3;
+    while (na > 0 && aa[na - 1] == 0)
+        na--;
+    unsigned int nc = 3;
+    while (nc > 0 && bb[nc - 1] == 0)
+        nc--;
+    unsigned int ia = 0;
+    while (ia < na && aa[ia] == 0)
+        ia++;
+    unsigned int ic = 0;
+    while (ic < nc && bb[ic] == 0)
+        ic++;
+    return Helper0049B7C0(aa, bb, out, (int)ia, (int)na, (int)ic,
                           (int)nc);
 }
 
@@ -1424,19 +1427,15 @@ int Func004AF8A2(unsigned int a, unsigned int b, unsigned int *out)
 // 0x004ad56b (copy 12-byte mantissa)
 void Func004AD56B(int *dst, int *src)
 {
-    // Int-typed diff declared before p: orig loads src (eax)
-    // then dst (ecx), push 3/pop edx, sub ecx,eax, loop
-    // mov esi,[eax] / mov [ecx+eax],esi / add eax,4. The
-    // pointer-typed diff with p declared first (R4) swapped
-    // the pair (p=ecx, base=eax, same size); *dst++=*src++
-    // (R3) strength-reduced to two walking pointers.
-    int base = (int)dst - (int)src;
-    int *p = src;
-    int n = 3;
-    do {
-        *(int *)(base + (int)p) = *p;
-        p++;
-    } while (--n);
+    // Plain index loop: orig loads src (eax) then dst (ecx),
+    // push 3/pop edx, sub ecx,eax, loop mov esi,[eax] / mov
+    // [ecx+eax],esi / add eax,4 -- the strength-reduced form
+    // of dst[i]=src[i] with a countdown. Explicit diff forms
+    // (R4 pointer diff, R5 int diff declared first) both
+    // swapped the pair (base=eax, p=ecx, same size);
+    // *dst++=*src++ (R3) gave two walking pointers.
+    for (int i = 0; i < 3; i++)
+        dst[i] = src[i];
 }
 
 // 0x004a33de (amsg_exit)

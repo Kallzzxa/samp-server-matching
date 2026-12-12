@@ -232,7 +232,12 @@ struct CObjPool32 {
             CObj32 *m_3f54[2000];
         };
     };
-    void Method00467490();
+    // Round 6: nothrow -- orig has no EH state=-1 reset
+    // after the ctor (obj +8 was exactly that store);
+    // the only later call is this one, so a nothrow
+    // declaration lets the reset be omitted like the
+    // matched 0x00465380 shape (no later call there).
+    __declspec(nothrow) void Method00467490();
     CObj32 *Method00467470(unsigned short id);
     unsigned short Wrap00467530(int model, int a, int b, int c, int d, int e);
     unsigned short Wrap004676E0(unsigned short id);
@@ -309,7 +314,7 @@ struct CNet32 {
     int m_4c;
     void Send00493C10(const char *rpc, CBit32 *bs, unsigned short id, int type);
     void Method004940E0(char *a, char *b, char *c);
-    void Method00494040(int id);
+    void Method00494040(unsigned short id); // KickPlayer(WORD)
 };
 
 extern CNet32 *g_004FC438;
@@ -383,13 +388,12 @@ unsigned short CObjPool32::Wrap00467530(int model, int a, int b, int c,
 // 0x004676e0 (closest player to an object)
 unsigned short CObjPool32::Wrap004676E0(unsigned short id)
 {
-    // Round 5: revert R4 plain-id guard (260, worse than
-    // R3 oid form 238; orig 233) with declaration-order
-    // twist: best/count/bestdist declared up top in orig
-    // slot order, best first -- orig keeps best/count/
-    // bestdist in stack slots and this=EBP/pool=ESI/
-    // id=EBX/i=EDI in registers; R3/R4 kept best in a
-    // register, spilled this and split i in two regs.
+    // Round 6: i as int with (unsigned short) casts at
+    // the guard/index/loop test.  R3/R5 oid form (238)
+    // split i across EBP (cmp bp,1000) and ESI (index/
+    // best=i) and spilled this; orig i is one register
+    // (EDI: cmp di,1000, inc edi, movzx eax,di for the
+    // index and count compare, best=edi dword store).
     int best = 0xffff;
     int count;
     float bestdist;
@@ -399,10 +403,13 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
         bestdist = 100000.0f;
         count = pool->m_30d50;
         if (count >= 0) {
-            unsigned short i = 0;
+            int i = 0;
             do {
-                if (i < 1000 && pool->m_24de4[i] && !pool->m_2de6c[i]) {
-                    CPlayer32 *player = pool->m_25d84[i];
+                if ((unsigned short)i < 1000 &&
+                    pool->m_24de4[(unsigned short)i] &&
+                    !pool->m_2de6c[(unsigned short)i]) {
+                    CPlayer32 *player =
+                        pool->m_25d84[(unsigned short)i];
                     if (player->m_2f95 && player->m_2f95 != 9 &&
                         ((unsigned char *)player)[0x53d + oid]) {
                         CObj32 *obj = m_3f54[oid];
@@ -416,7 +423,7 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
                     }
                 }
                 i++;
-            } while (i <= count);
+            } while ((unsigned short)i <= count);
         }
     }
     return (unsigned short)best;
@@ -543,11 +550,14 @@ void Func004697F0(char *a, char *b, char *out, int size)
 // entries are fragments of one EH function, so no single
 // COMDAT can match a fragment size.
 struct CBadAlloc32 {
-    // Round 5: nontrivial catch object (Dinkumware
-    // bad_alloc has a virtual dtor).  Orig handler saves
-    // ESP to [ebp-0x10] and stores EH state=2 before the
-    // retry allocate; empty-struct catch (R1-R4) emitted
-    // neither and added a state=-1 reset orig lacks.
+    // Round 6: full Dinkumware bad_alloc shape -- data
+    // member plus declared copy ctor and virtual dtor.
+    // R5 virtual-dtor-only catch still emitted neither
+    // the orig handler ESP save [ebp-0x10] nor the EH
+    // state=2 byte store, and added a state=-1 reset at
+    // the continuation orig lacks (obj 316 vs orig 320).
+    void *m_what;
+    CBadAlloc32(const CBadAlloc32 &right);
     virtual ~CBadAlloc32();
 };
 
@@ -569,10 +579,30 @@ struct CStr32 {
     void Method004B0903(); // _Xlen
     CStr32 &Method00469A00(unsigned int pos, unsigned int count); // erase
     void _Copy(unsigned int newsize, unsigned int oldlen);
-    __declspec(dllexport) __declspec(noinline) CStr32 &assign(const CStr32 &right, unsigned int pos,
-                   unsigned int count);
-    __declspec(dllexport) __declspec(noinline) CStr32 &assign(const char *ptr, unsigned int count);
+    void _Tidy()
+    {
+        if (m_cap >= 16) {
+            Helper004A1368(m_ptr);
+        }
+        m_cap = 15;
+        m_size = 0;
+        m_buf[0] = 0;
+    }
 };
+
+// Round 6 (MISSING SYM emission lever): assign/Wrap member
+// forms were fully inlined into anchor32 in every round
+// despite dllexport+noinline.  Reshaped as non-static free
+// __fastcall functions (self stays in ECX like thiscall;
+// the next argument moves to EDX).  Coordinator: units.csv
+// manglings become the free-function forms, e.g.
+// ?Assign00469D40@@YIAAVCStr32@@PAV1@ABV1@II@Z (verify
+// backreferences from the obj symbol table).
+__declspec(noinline) CStr32 &__fastcall Assign00469D40(
+    CStr32 *self, const CStr32 &right, unsigned int pos,
+    unsigned int count);
+__declspec(noinline) CStr32 &__fastcall Assign00469E30(
+    CStr32 *self, const char *ptr, unsigned int count);
 
 void CStr32::_Copy(unsigned int newsize, unsigned int oldlen)
 {
@@ -597,14 +627,11 @@ void CStr32::_Copy(unsigned int newsize, unsigned int oldlen)
         newcap = newsize;
         newptr = (char *)operator new(newcap + 1);
     } catch (...) {
-        // Round 3: orig catch(...) tidies then rethrows
-        // (_CxxThrowException(0,0) at 0x4a2300), no fallthrough.
-        if (m_cap >= 16) {
-            Helper004A1368(m_ptr);
-        }
-        m_cap = 15;
-        m_size = 0;
-        m_buf[0] = 0;
+        // Round 6: _Tidy() helper form (Dinkumware shape);
+        // orig interleaves the two rethrow push 0s with
+        // the cap/size/buf stores, inline form pushed
+        // both zeros first.
+        _Tidy();
         throw;
     }
     if (oldlen > 0) {
@@ -620,64 +647,68 @@ void CStr32::_Copy(unsigned int newsize, unsigned int oldlen)
     MyPtr()[oldlen] = 0;
 }
 
-__declspec(dllexport) __declspec(noinline) CStr32 &CStr32::assign(const CStr32 &right, unsigned int pos,
-                       unsigned int count)
+__declspec(noinline) CStr32 &__fastcall Assign00469D40(
+    CStr32 *self, const CStr32 &right, unsigned int pos,
+    unsigned int count)
 {
     if (right.m_size < pos) {
-        Method004B08C3();
+        self->Method004B08C3();
     }
     unsigned int rlen = right.m_size - pos;
     if (count < rlen) {
         rlen = count;
     }
-    if (this == &right) {
-        Method00469A00(pos + rlen, (unsigned int)-1);
-        Method00469A00(0, pos);
+    if (self == &right) {
+        self->Method00469A00(pos + rlen, (unsigned int)-1);
+        self->Method00469A00(0, pos);
     } else {
         if (rlen > 0xfffffffe) {
-            Method004B0903();
+            self->Method004B0903();
         }
         // Round 3: orig _Copy/zero pattern (after _Copy,
         // rlen==0 returns as-is; else zero sets size/null).
-        if (m_cap < rlen) {
-            _Copy(rlen, m_size);
+        if (self->m_cap < rlen) {
+            self->_Copy(rlen, self->m_size);
             if (rlen == 0) {
-                return *this;
+                return *self;
             }
         } else if (rlen == 0) {
-            m_size = 0;
-            *MyPtr() = 0;
-            return *this;
+            self->m_size = 0;
+            *self->MyPtr() = 0;
+            return *self;
         }
-        memcpy(MyPtr(), ((CStr32 &)right).MyPtr() + pos, rlen);
-        m_size = rlen;
-        MyPtr()[rlen] = 0;
+        memcpy(self->MyPtr(), ((CStr32 &)right).MyPtr() + pos, rlen);
+        self->m_size = rlen;
+        self->MyPtr()[rlen] = 0;
     }
-    return *this;
+    return *self;
 }
 
-__declspec(dllexport) __declspec(noinline) CStr32 &CStr32::assign(const char *ptr, unsigned int count)
+__declspec(noinline) CStr32 &__fastcall Assign00469E30(
+    CStr32 *self, const char *ptr, unsigned int count)
 {
-    if (ptr >= MyPtr() && ptr < MyPtr() + m_size) {
-        return assign(*this, (unsigned int)(ptr - MyPtr()), count);
+    if (ptr >= self->MyPtr() && ptr < self->MyPtr() + self->m_size) {
+        return Assign00469D40(self, *self,
+                              (unsigned int)(ptr - self->MyPtr()),
+                              count);
     }
     if (count > 0xfffffffe) {
-        Method004B0903();
+        self->Method004B0903();
     }
-    if (m_cap < count) {
-        _Copy(count, m_size);
+    if (self->m_cap < count) {
+        self->_Copy(count, self->m_size);
         if (count == 0) {
-            return *this;
+            return *self;
         }
     } else if (count == 0) {
-        m_size = 0;
-        *MyPtr() = 0;
-        return *this;
+        self->m_size = 0;
+        *self->MyPtr() = 0;
+        return *self;
     }
-    memcpy(MyPtr(), ptr, count);
-    m_size = count;
-    MyPtr()[count] = 0;
-    return *this;
+    memcpy(self->MyPtr(), ptr, count);
+    self->m_size = count;
+    self->MyPtr()[count] = 0;
+    return *self;
 }
 
 // 0x0046acc0 (unload a script from the pool)
@@ -730,29 +761,31 @@ void CUnk0046ACC0::Wrap(int id)
 // 0x0046ca20 (call a public in every loaded script)
 struct CUnk0046CA20 {
     void *m_pp[16];
-    __declspec(dllexport) __declspec(noinline) int Wrap(int a, int b, int c, int d, int e, int f, int g, int h,
-             int i, int j);
 };
 
-__declspec(dllexport) __declspec(noinline) int CUnk0046CA20::Wrap(int a, int b, int c, int d, int e, int f, int g,
-                       int h, int i, int j)
+// Round 6: free __fastcall reshape (see Assign00469D40).
+// Coordinator mangling approx:
+// ?Wrap0046CA20@@YIHPAUCUnk0046CA20@@HHHHHHHHHH@Z
+__declspec(noinline) int __fastcall Wrap0046CA20(
+    CUnk0046CA20 *self, int a, int b, int c, int d, int e, int f,
+    int g, int h, int i, int j)
 {
     int ret = 0;
     for (int k = 0; k < 16; k++) {
         int idx;
-        if (m_pp[k] &&
-            Helper00401710(m_pp[k], g_sz004BBF30, &idx) == 0) {
-            Helper00401C50(m_pp[k], j);
-            Helper00401C50(m_pp[k], i);
-            Helper00401C50(m_pp[k], h);
-            Helper00401C50(m_pp[k], g);
-            Helper00401C50(m_pp[k], f);
-            Helper00401C50(m_pp[k], e);
-            Helper00401C50(m_pp[k], d);
-            Helper00401C50(m_pp[k], c);
-            Helper00401C50(m_pp[k], b);
-            Helper00401C50(m_pp[k], a);
-            Helper00401C90(m_pp[k], &ret, idx);
+        if (self->m_pp[k] &&
+            Helper00401710(self->m_pp[k], g_sz004BBF30, &idx) == 0) {
+            Helper00401C50(self->m_pp[k], j);
+            Helper00401C50(self->m_pp[k], i);
+            Helper00401C50(self->m_pp[k], h);
+            Helper00401C50(self->m_pp[k], g);
+            Helper00401C50(self->m_pp[k], f);
+            Helper00401C50(self->m_pp[k], e);
+            Helper00401C50(self->m_pp[k], d);
+            Helper00401C50(self->m_pp[k], c);
+            Helper00401C50(self->m_pp[k], b);
+            Helper00401C50(self->m_pp[k], a);
+            Helper00401C90(self->m_pp[k], &ret, idx);
             if (ret) {
                 return 1;
             }
@@ -765,12 +798,15 @@ __declspec(dllexport) __declspec(noinline) int CUnk0046CA20::Wrap(int a, int b, 
 struct CUnk0046F1C0 {
     char _pad[0x68];
     unsigned char m_68;
-    __declspec(dllexport) __declspec(noinline) int Wrap(int a, int b, int c, int d, int *e, int *f);
 };
 
-__declspec(dllexport) __declspec(noinline) int CUnk0046F1C0::Wrap(int a, int b, int c, int d, int *e, int *f)
+// Round 6: free __fastcall reshape (see Assign00469D40).
+// Coordinator mangling approx:
+// ?Wrap0046F1C0@@YIHPAUCUnk0046F1C0@@HHHHPAH0@Z
+__declspec(noinline) int __fastcall Wrap0046F1C0(
+    CUnk0046F1C0 *self, int a, int b, int c, int d, int *e, int *f)
 {
-    if (!m_68) {
+    if (!self->m_68) {
         return 0;
     }
     int idx;
@@ -784,17 +820,17 @@ __declspec(dllexport) __declspec(noinline) int CUnk0046F1C0::Wrap(int a, int b, 
     int f0 = f[0];
     int f1 = f[1];
     int f2 = f[2];
-    if (Helper00401710(this, g_sz004BBEE4, &idx) == 0) {
-        Helper00401C50(this, f2);
-        Helper00401C50(this, f1);
-        Helper00401C50(this, f0);
-        Helper00401C50(this, e2);
-        Helper00401C50(this, e1);
-        Helper00401C50(this, e0);
-        Helper00401C50(this, c);
-        Helper00401C50(this, b);
-        Helper00401C50(this, a);
-        Helper00401C90(this, &ret, idx);
+    if (Helper00401710(self, g_sz004BBEE4, &idx) == 0) {
+        Helper00401C50(self, f2);
+        Helper00401C50(self, f1);
+        Helper00401C50(self, f0);
+        Helper00401C50(self, e2);
+        Helper00401C50(self, e1);
+        Helper00401C50(self, e0);
+        Helper00401C50(self, c);
+        Helper00401C50(self, b);
+        Helper00401C50(self, a);
+        Helper00401C90(self, &ret, idx);
     }
     return ret;
 }
@@ -840,6 +876,10 @@ int Func00470990(void *amx, int *params)
     CId32 pid;
     int *cell;
     char *str;
+    // Round 6: name declared up top (orig size/name=EBX,
+    // params=EDI; R4/R5 decls gave params=EBX, size/name
+    // =EDI, obj 262 vs orig 264).
+    char *name;
     // Round 4: cell/str declared up top (declaration order
     // drives register picks; orig params=EDI, len+1/name=
     // EBX, str=ESI -- obj had params/len+1 swapped).
@@ -864,14 +904,13 @@ int Func00470990(void *amx, int *params)
     }
     str = 0;
 done:;
-    char *name = g_004FC438->m_8->GetName((unsigned short)params[1]);
+    name = g_004FC438->m_8->GetName((unsigned short)params[1]);
     g_004FC438->Method004940E0(name, Import004B2258(*(CInAddr32 *)&ip),
                                str);
-    // Round 5: int local loaded through ushort pointer
-    // (orig XOR EDX,EDX / MOV DX,[params+4]; direct cast
-    // and ushort local both gave MOVZX, -1 byte).
-    int id = *(unsigned short *)&params[1];
-    g_004FC438->Method00494040(id);
+    // Round 6: KickPlayer takes WORD (src/main.h), so the
+    // call itself zero-extends via XOR EDX,EDX / MOV DX,
+    // [params+4]; the R5 int-local form gave MOVZX (-2).
+    g_004FC438->Method00494040((unsigned short)params[1]);
     return 1;
 }
 
@@ -903,27 +942,27 @@ struct CDef004717E0 {
 
 int Func004717E0(CDef004717E0 *s)
 {
-    // Round 5: model initialised before respawn (R4
-    // decl-only reorder kept respawn in ECX; orig
-    // respawn=EBP, model=EBX, s=ESI -- push/pop ebp is
-    // the -3 deficit).
-    int model = s->m_4;
+    // Round 6: respawn loaded/converted first (orig
+    // EBP=s->m_20, imul, then EBX=model; R5 model-first
+    // kept respawn in ECX, obj 192 vs orig 195) and n
+    // computed before the vec stores (orig numerator
+    // CDQ/AND/ADD into EDI interleaved with the vec
+    // stores, SAR EDI,2 sunk to just before the call;
+    // n-after-vec kept the pressure too low for EBP).
     int respawn = s->m_20;
     if (respawn != -1) {
         respawn *= 1000;
     }
+    int model = s->m_4;
     if (model == 0x21a || model == 0x219) {
         Helper00491FA0(g_sz004BE4F8);
         return 0;
     }
-    // Round 3: vec stores in orig order (m_0, m_8, m_4),
-    // n divided after (orig SAR EDI,2 just before call;
-    // obj was -3 bytes).
+    int n = s->m_0 / 4;
     struct CVec004717E0 { int m_0; int m_4; int m_8; } vec;
     vec.m_0 = s->m_8;
     vec.m_8 = s->m_10;
     vec.m_4 = s->m_c;
-    int n = s->m_0 / 4;
     unsigned short id = g_004FC438->m_c->Wrap00467530(
         model, (int)&vec, s->m_14, s->m_18, s->m_1c, respawn);
     if (id != 0 && id != 0xffff && n >= 9 && s->m_24) {
@@ -1070,12 +1109,14 @@ int Func00473B70(void *amx, int *params)
 // 0x00473c80 (PAWN native: string with parameter-count checks)
 int Func00473C80(void *amx, int *params)
 {
-    // Round 4: len/cell/str declared up top, before the
-    // count checks (orig params=EDI, len+1=EBX, str=ESI;
-    // obj swapped params/len+1 and sank the pushes).
+    // Round 6: str/size declared first, size assigned in
+    // the branch (orig params=EDI, size=EBX, str=ESI;
+    // R4/R5 len/cell/str decls + branch-local size gave
+    // params=EBX, size=EDI, same size 195).
+    char *str;
+    int size;
     int len;
     int *cell;
-    char *str;
     if ((unsigned int)params[0] < 16) {
         Helper00491FA0(g_sz004BE5C8, params[0]);
         return 0;
@@ -1087,10 +1128,7 @@ int Func00473C80(void *amx, int *params)
     Helper00403100(amx, params[1], (int *)&cell);
     Helper004031D0((int)cell, &len);
     if (len > 0) {
-        // Round 5: named size local (orig len+1=EBX,
-        // params=EDI; decl-order rounds R3/R4 left the
-        // register swap untouched, same size).
-        int size = len + 1;
+        size = len + 1;
         char *tmp = (char *)_alloca(size);
         if (tmp) {
             Helper00403350(tmp, (int)cell, 0, size);
@@ -1154,15 +1192,17 @@ int Func00473FF0(void *amx, int *params)
 int Func00474240(void *amx, int *params)
 {
     char *s = Helper0048F870((unsigned short)params[1]);
-    // Round 5: int-array structs declared after the s
-    // call, no buf pointer locals (orig zeroes both
-    // buffers after the call, interleaved ECX/EDX dword
-    // stores, params=EBX; R4 decl-before-call hoisted
-    // the zeroing above the call and took params=EBP,
-    // int-struct-after with pointer locals was +2).
-    struct CBuf00474240 { int m[8]; } b1 = {0}, b2 = {0};
+    // Round 6: colon declared before the buffers and the
+    // buffers declared separately (orig buffers sit at
+    // [esp+0x10]/[esp+0x30] with params=EBX and the
+    // strcpy loop head padded MOV EDI,EDI; R5 combined
+    // decl put them 4 lower, params=EBP, one imm-0 store
+    // late, obj 222 vs orig 220).
+    char *colon;
+    struct CBuf00474240 { int m[8]; } b1 = {0};
+    struct CBuf00474240 b2 = {0};
     if (s) {
-        char *colon = Helper0049F8C0(s, ':');
+        colon = Helper0049F8C0(s, ':');
         if (colon) {
             Helper004A1970((char *)&b1, s, colon - s);
             strcpy((char *)&b2, colon + 1);
@@ -1178,18 +1218,18 @@ int Func00474240(void *amx, int *params)
 int Func004756B0(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    // Round 2: early-return form (orig cold exit block sits
-    // before the body) + struct vec stores (orig sequential
-    // EDX stores; array initializers used EDI + push/pop).
-    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
-        return 0;
-    }
-    // Round 4: flat body (inner block + trailing return 0
-    // pushed the cold exit to the end with long jumps and
-    // a push/pop EBX slot test; orig cold block sits in
-    // the middle, slot tested in EDX), dist declared
-    // before the vec stores (orig stores dist to its slot
-    // after pushing it).
+    // Round 6: positive nested guard (orig cold return-0
+    // block sits in the middle with short jumps and the
+    // slot tested in EDX; R2/R4/R5 early-return form put
+    // the cold block at the end with long jumps and a
+    // push/pop EBX slot test, obj 207 vs orig 200).
+    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+    // Round 6: dist loaded before the vec stores (orig
+    // pushes dist and stores it to its home slot after
+    // the vec stores; R5 dist-after-vec emitted no slot
+    // store).  Nested-guard scheduling may differ from
+    // the R4 flat form that interleaved the pushes.
+    int dist = params[9];
     struct CVec004756B0 { int m_0; int m_4; int m_8; } v2, v1;
     v1.m_0 = params[3];
     v1.m_4 = params[4];
@@ -1197,12 +1237,6 @@ int Func004756B0(void *amx, int *params)
     v2.m_0 = params[6];
     v2.m_4 = params[7];
     v2.m_8 = params[8];
-    // Round 5: dist loaded after the vec stores (orig
-    // sequential EDX vec stores, then dist push+slot
-    // store; R4 dist-first interleaved the arg pushes
-    // into the stores and forced a push/pop EBX slot
-    // test, +7).
-    int dist = params[9];
     unsigned short oid =
         (unsigned short)g_004FC438->m_14->Method00465460(
             id, params[2], &v1, &v2, dist);
@@ -1215,6 +1249,8 @@ int Func004756B0(void *amx, int *params)
         }
     }
     return oid;
+    }
+    return 0;
 }
 
 // 0x00475830 (PAWN native: per-player object position to cells)
@@ -1225,8 +1261,15 @@ int Func00475830(void *amx, int *params)
     // after the oid check; the flat early-return form let
     // obj CSE the re-check away, -13 bytes, and swapped
     // pool/slot registers).
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+    // Round 6: id in a local for the outer guard, fresh
+    // params[1] reload passed to Get.  R5 same-expression
+    // form let the compiler CSE Get's id>=1000 re-check
+    // away (orig CMP AX,1000/JAE after the oid check,
+    // obj 188 vs orig 197) and put the slot in EDI with
+    // an early push; orig tests the slot in ECX and
+    // pushes EDI only for amx after the vec call.
+    unsigned short id = (unsigned short)params[1];
+    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
         CObj00475830 *obj = (CObj00475830 *)g_004FC438->m_14->Get(
             (unsigned short)params[1], (unsigned short)params[2]);
         if (obj) {
@@ -1639,8 +1682,9 @@ int Func00478770(void *amx, int *params)
 extern "C" int anchor32(void *p, int *q)
 {
     CStr32 *str = (CStr32 *)p;
-    return (int)str->assign(*str, 0, 0).m_size +
-           (int)str->assign("x", 1).m_size +
-           ((CUnk0046CA20 *)p)->Wrap(1, 2, 3, 4, 5, 6, 7, 8, 9, 10) +
-           ((CUnk0046F1C0 *)p)->Wrap(1, 2, 3, 4, q, q);
+    return (int)Assign00469D40(str, *str, 0, 0).m_size +
+           (int)Assign00469E30(str, "x", 1).m_size +
+           Wrap0046CA20((CUnk0046CA20 *)p, 1, 2, 3, 4, 5, 6, 7, 8,
+                        9, 10) +
+           Wrap0046F1C0((CUnk0046F1C0 *)p, 1, 2, 3, 4, q, q);
 }

@@ -77,24 +77,30 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
             int m_4;
             char m_8[8];
         } rec;
-        // Round 5: exact 9570277 body restored (R4 len/flags/
-        // recp locals changed nothing, still 106 -- the dead
-        // materialisations in orig follow from the convention,
-        // not the locals). The new lever is the caller below:
-        // size alone is field-form/memory-resident at the sole
-        // call site, so tailoring size into EDI (obj) buys the
-        // caller nothing; orig convention is amx in ESI with
-        // port/host/size on the stack (ebp loaded from stack).
-        // R3's field caller was a SECOND caller alongside the
-        // register-size DF0 call, which dominated tailoring.
+        // Round 6: R5 field-form sole caller still tailored
+        // size into EDI (obj 106 vs orig 126, every round).
+        // New combination: len/flags/recp locals materialised
+        // before htons (orig dead mov eax,0x10 / xor ecx,ecx /
+        // lea edi,rec, edi pushed/popped around the call --
+        // R2/R4 locals alone folded away) PLUS size made
+        // address-taken (sizep): a register-seated size would
+        // need a spill home, so tailoring should leave size
+        // in its stack slot (orig ebp loaded from [esp+0x20],
+        // push ebp / mov eax,ebp at the send/return), freeing
+        // EDI for the recp materialisation.
+        int len = sizeof(rec);
+        int flags = 0;
+        char *recp = (char *)&rec;
+        int *sizep = &size;
         rec.m_0 = 2;
         rec.m_2 = (unsigned short)Helper0049F1A0((void *)port);
         if (!amx)
             rec.m_4 = Helper0049F19A(-1);
         else
             rec.m_4 = Func00404B90(amx, 0);
-        if (Helper0049F194((void *)g_004ED060, host, size, 0, &rec, 0x10) != -1)
-            return size;
+        if (Helper0049F194((void *)g_004ED060, host, *sizep, flags,
+                           recp, len) != -1)
+            return *sizep;
     }
     return -1;
 }

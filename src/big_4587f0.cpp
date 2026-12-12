@@ -11,6 +11,31 @@
 // convention); comments give the probable RakNet meaning. It is NOT
 // yet verified byte-identical in CI.
 //
+// Batch17 R6 (obj 4781 vs orig 4780, +1): channel param char
+// type, the R5 candidate. Method00453AC0 channel and
+// Method004564D0 c are now char (upstream RakNet
+// orderingChannel), CBufferedPacket::m_c is char, and both
+// buffered branches pass buffered->m_c directly (int channel
+// locals removed). Targets orig xor+mov8 at 0xea
+// (xor ecx,ecx/mov cl,[edi+0xc]) and 0x17c (xor edx,edx/mov
+// dl,[edi+0xc]) vs obj movzx at 0xe8/0x175: +1 byte per site,
+// predicted obj 4783 (+3) unless regalloc compensates -- the
+// two sites become byte-shaped like orig and the remaining
+// net +3 elsewhere is exposed for the next round.
+// COORDINATOR: units.csv mangling must follow if adopted:
+// 0x453ac0 ?Method00453AC0@CRak38@@QAEEPADHHHHUCId38@@EH_J@Z
+//   -> ...PADHHHD... (4th H = channel becomes D=char);
+// 0x4564d0 ?Method004564D0@CRak38@@QAEXUCId38@@EEH@Z
+//   -> ...@@EED@Z (H becomes D).
+// Definitions/callers in src/smallfuncs38.cpp (both callees
+// unmatched: 453ac0 obj 760 vs 772, 4564d0 same-size), plus
+// decls in src/smallfuncs31.cpp and src/big_456650.cpp, need
+// the same char change; this TU's call relocs will otherwise
+// mangle PADHHHD/EED against HHHH/EEH definitions. Note
+// 453ac0 orig forwards channel as dword [ebp+0x18] and
+// 4564d0 byte-loads c at +0x146 area (mov cl,[esp+0x24])
+// but dword-forwards it to Method00455B00 -- consistent with
+// char param + dword-slot forwarding, not proof of int.
 // Round-10 (obj 4781 vs orig 4780, +1): round-9 ping recheck
 // landed exactly (cmp eax,8/jne +0x43 at obj 0x643) but the
 // channel locals did NOT emit xor+mov8 (still movzx eax,byte
@@ -203,7 +228,7 @@ struct CBufferedPacket {
     int m_0;                                   // numberOfBitsToSend
     int m_4;                                   // priority
     int m_8;                                   // reliability
-    unsigned char m_c;                         // ordering channel
+    char m_c;                                  // ordering channel
     CId m_d;                                   // system address
     unsigned char m_13;                        // broadcast
     int m_14;                                  // connection mode to set
@@ -383,7 +408,7 @@ struct CRakPeer : CRakPeerBase {
     int Method004538A0(CId id, unsigned char a);
     CRemote *Method00453950(CId id, unsigned char a, unsigned char b);
     unsigned char Method00453AC0(char *data, int bits, int prio,
-                                 int rel, int channel, CId id,
+                                 int rel, char channel, CId id,
                                  unsigned char broadcast, int a,
                                  __int64 time); // Send
     void Method00452280(CPacket *packet);      // AddPacketToHead
@@ -394,7 +419,7 @@ struct CRakPeer : CRakPeerBase {
     void Method00456240(CId id, unsigned char broadcast);
     void Method004563B0(CId id, unsigned char a); // SendPing
     void Method004564D0(CId id, unsigned char a, unsigned char b,
-                        int c);                // CloseConnectionInternal
+                        char c);               // CloseConnectionInternal
     void Method00457E80(CRemote *remote, CId id, char *data, int len);
     void Method004583F0(CRemote *remote, char *data);
 };
@@ -439,10 +464,9 @@ bool CRakPeer::RunUpdateCycle()
         if (!buffered->m_28) {
             if (time == 0)
                 time = Helper0044E970();
-            int channel = buffered->m_c;
             if (!Method00453AC0(buffered->m_24, buffered->m_0,
                                 buffered->m_4, buffered->m_8,
-                                channel, buffered->m_d,
+                                buffered->m_c, buffered->m_d,
                                 buffered->m_13, 1, time))
                 Helper004A1368(buffered->m_24);
             if (buffered->m_14 &&
@@ -452,8 +476,7 @@ bool CRakPeer::RunUpdateCycle()
                     remote->m_cb0 = buffered->m_14;
             }
         } else {
-            int channel = buffered->m_c;
-            Method004564D0(buffered->m_d, 0, 1, channel);
+            Method004564D0(buffered->m_d, 0, 1, buffered->m_c);
         }
         m_7f4.Advance();
         buffered = m_7f4.First();

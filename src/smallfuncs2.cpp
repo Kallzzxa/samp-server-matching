@@ -309,20 +309,26 @@ extern int Fail004A12F1(int code);
 struct CUnk0045C8F0 {
     char _pad[0x4];
     int *m_p;
-    volatile unsigned int m_count;
+    unsigned int m_count;
     int Pop();
 };
 
 int CUnk0045C8F0::Pop()
 {
-    // Orig: count in EAX, jnz to the success tail after the
-    // fail block, m_p in EDX, mov eax,[edx+eax*4-4], then
-    // dec dword [ecx+8] in memory.  R4 local form was worse
-    // (35 vs 33); post-decrement index with a volatile
-    // count may force the in-memory dec and EAX index.
-    if (!m_count)
+    // Orig: count in EAX, jnz to the success tail after
+    // the fail block, m_p in EDX, mov eax,[edx+eax*4-4],
+    // then dec dword [ecx+8] in memory.  R5 volatile
+    // count overshot (39 vs 32: reload + dec/store via
+    // EDX); R4 decremented before the load and became
+    // lea+store (35).  Loading the result first, with
+    // EAX then occupied by it, leaves the in-memory dec
+    // as the natural form for the trailing m_count--.
+    unsigned int n = m_count;
+    if (!n)
         return Fail004A12F1(0x154);
-    return m_p[m_count-- - 1];
+    int r = m_p[n - 1];
+    m_count--;
+    return r;
 }
 
 // 0x0046a890

@@ -206,16 +206,20 @@ extern "C" int __crtCompareStringA(int locale, int flags,
     unsigned short *pw2;
     char *converted1;
     char *converted2;
-    // Literal 1, not an int one local: round 1 (literals) had
-    // orig edi=0 / esi=1, rounds 2-3 (one local, either
-    // declaration position) flipped to esi=0 / edi=1 and
-    // reshaped every zero/one compare in the function.
+    // Round 6: int one local, reintroduced as a twist -- it
+    // flipped the allocator to esi=0 / edi=1 in rounds 2-3,
+    // but the round-4 strncnt mirror flipped literal-1 code
+    // to that same esi=0 / edi=1 (obj 33f6 33ff 47 vs orig
+    // 33ff 33f6 46, edi=0 / esi=1), so the one local now
+    // steers against the current flip.
+    int one = 1;
 
     if (g_0051C6CCCB == 0) {
         if (Import004B2148CB(0, 0, (const unsigned short *)g_004C5074CB,
-                            1, (const unsigned short *)g_004C5074CB,
-                            1))
-            g_0051C6CCCB = 1;
+                            one,
+                            (const unsigned short *)g_004C5074CB,
+                            one))
+            g_0051C6CCCB = one;
         else if (Import004B2068CB() == 0x78)
             g_0051C6CCCB = 2;
     }
@@ -259,7 +263,7 @@ extern "C" int __crtCompareStringA(int locale, int flags,
         }
         return result;
     }
-    if (g_0051C6CCCB != 1)
+    if (g_0051C6CCCB != one)
         return 0;
 
     alloc1 = 0;
@@ -276,9 +280,9 @@ extern "C" int __crtCompareStringA(int locale, int flags,
         const unsigned char *p;
         if (len1 == len2)
             return 2;
-        else if (len2 > 1)
-            return 1;
-        else if (len1 > 1)
+        else if (len2 > one)
+            return one;
+        else if (len1 > one)
             return 3;
         else if (Import004B2170CB(cp, &info) == 0)
             return 0;
@@ -296,15 +300,15 @@ extern "C" int __crtCompareStringA(int locale, int flags,
         }
         if (len2 > 0) {
             if (info.m_0 < 2)
-                return 1;
+                return one;
             for (p = info.m_6; *p != 0; p += 2) {
                 if (p[1] == 0)
-                    return 1;
+                    return one;
                 if ((unsigned char)src2[0] >= p[0] &&
                     (unsigned char)src2[0] <= p[1])
                     return 2;
             }
-            return 1;
+            return one;
         }
     }
 
@@ -321,9 +325,9 @@ extern "C" int __crtCompareStringA(int locale, int flags,
         pw1 = (unsigned short *)Helper0049F654CB(wlen1 * 2);
         if (pw1 == 0)
             return 0;
-        alloc1 = 1;
+        alloc1 = one;
     }
-    if (Import004B2054CB(cp, 1, src1, len1, pw1, wlen1)) {
+    if (Import004B2054CB(cp, one, src1, len1, pw1, wlen1)) {
         wlen2 = Import004B2054CB(cp, 9, src2, len2, 0, 0);
         if (wlen2) {
             __try {
@@ -335,10 +339,10 @@ extern "C" int __crtCompareStringA(int locale, int flags,
             if (pw2 == 0) {
                 pw2 = (unsigned short *)Helper0049F654CB(wlen2 * 2);
                 if (pw2)
-                    alloc2 = 1;
+                    alloc2 = one;
             }
             if (pw2) {
-                if (Import004B2054CB(cp, 1, src2, len2, pw2, wlen2))
+                if (Import004B2054CB(cp, one, src2, len2, pw2, wlen2))
                     result = Import004B2148CB(locale, flags, pw1,
                                               wlen1, pw2, wlen2);
                 if (alloc2)
@@ -390,7 +394,11 @@ extern "C" int _output(CFileCB *stream, const char *format,
     int prefixlen;
     int radixchar;
     const char *text;
-    char prefix[8];
+    // Orig prefix is 2 bytes (only [0]/[1] ever written; slot
+    // [ebp-0x50] with prefixlen at -0x54): prefix[8] cost a
+    // whole extra frame slot (obj frame 0x258 vs orig 0x254,
+    // every scalar slot shifted).  Round 6.
+    char prefix[2];
     char buffer[512];
     char tmpbuf[8];
     char ch;
@@ -790,13 +798,16 @@ extern "C" int _output(CFileCB *stream, const char *format,
 // (inc dword ptr [ebp+0xc], mov esi,[ebp+0xc], add [ebp+0x10],4)
 // with ch in esi, edi as the zero register and ebx for the flag
 // letter; obj promoted format to edi, ch to ebx and zero to esi
-// (3425 vs 3452).  Round-4 volatile parameters FALSIFIED:
-// 3512 vs 3452 (reloads everywhere).  Round 5 reverts to plain
-// parameters with a frame-slot twist: orig malloc_flag sits
-// 12 bytes below obj's slot (-0x1d8 vs -0x1cc) while every
-// other zeroed local is only 4 below, i.e. malloc_flag is
-// declared late in orig; move its declaration next to buffer.
-extern "C" int _input(CFileCB *stream, const char *format,
+// (3425 vs 3452).  Round-4 volatile parameters (both)
+// FALSIFIED: 3512 vs 3452.  Round 5 plain parameters +
+// malloc_flag declared late: still 3425, format promoted to
+// edi, zero in esi/ebx vs orig eax zero stores.  Round 6:
+// volatile format only -- orig reads/increments format in
+// its home slot (inc [ebp+0xc], mov esi,[ebp+0xc]) while
+// arglist advances in-register/home without reload storms;
+// the round-4 blowup is blamed on volatile arglist.
+extern "C" int _input(CFileCB *stream,
+                      const char *volatile format,
                       char *arglist)
 {
     char *rangeset = 0;

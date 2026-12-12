@@ -242,14 +242,17 @@ struct CRet00473F40 {
 extern float Helper0048EE30(CVec00473F40 *v);
 
 struct CUnk00473F40 {
-    // Orig: no this, one stack arg, plain ret, float-struct
-    // returned in EAX -- a static member, not __cdecl member
-    // (QAA symbol never emitted).  units.csv row must change
-    // to ?Wrap@CUnk00473F40@@SA?AUCRet00473F40@@PAUCObj00473F40@@Z
-    __declspec(noinline) static CRet00473F40 Wrap(CObj00473F40 *p);
+    char _pad[4];
 };
 
-CRet00473F40 CUnk00473F40::Wrap(CObj00473F40 *p)
+// Orig: no this, one stack arg, plain ret, float-struct
+// returned in EAX.  As a static member (dllexport R4,
+// noinline R5) the symbol was never emitted -- fully inlined
+// into the ref below.  Reshaped as a non-static free
+// function, the proven emission lever (496c30).
+// COORDINATOR: units.csv mangling must change to
+// ?Func00473F40@@YA?AUCRet00473F40@@PAUCObj00473F40@@Z
+CRet00473F40 Func00473F40(CObj00473F40 *p)
 {
     CVec00473F40 v;
     v.m_0 = p->m_4;
@@ -262,7 +265,8 @@ CRet00473F40 CUnk00473F40::Wrap(CObj00473F40 *p)
 
 float Func00473F40Ref(CUnk00473F40 *p, CObj00473F40 *o)
 {
-    return p->Wrap(o).m_0;
+    (void)p;
+    return Func00473F40(o).m_0;
 }
 
 // 0x00453de0 (dtor: helper call, then base dtor)
@@ -548,16 +552,21 @@ void CUnk00466080::Wrap()
         if (Get((unsigned short)i)) {
             CId19 id;
             g_p004FC438->m_40->GetId(&id, i);
-            // Orig: n in ecx, addr in edx, j in eax, and the scan
-            // falls through into the loop body after the n!=0 test
-            // (do-while shape, ++j in the condition).
-            int j;
+            // Orig: n in ecx, addr in edx, j in eax (xor eax
+            // after the n load), scan falls through into the
+            // body after the n!=0 test.  j zeroed before the n
+            // load so n takes ecx (R4/R5 n-first gave n in eax,
+            // j in ecx); do-while goto shape, ++j in the test.
+            int j = 0;
             int addr = (int)id.m_0;
             int n = g_i004F6348;
-            for (j = 0; j < n; j++) {
+            if (n) {
+            scan:
                 if (g_arr004F6350[j] == addr) {
                     goto next;
                 }
+                if (++j != n)
+                    goto scan;
             }
             g_arr004F6350[n] = addr;
             g_i004F6348 = n + 1;
@@ -652,12 +661,16 @@ CUnk00468230::CUnk00468230(char *name)
 // calls (first in DL, q in ECX): like Func00468D50 in
 // smallfuncs12, that needs the helper body visible in this
 // TU, int(char) signature, results cast to char.
-// Static: orig keeps c in CL / first in DL across helper calls,
-// which needs the compiler to know the helper's clobbers.
-static __declspec(noinline) int __cdecl Helper00468C60_19(char c)
+// Non-static char(char) copy, as in the matched sibling
+// Func00468D50 (smallfuncs12): body visible so ecx/edx
+// survive the calls, external linkage so the calls stay
+// plain cdecl stack-arg (static copy turned register-arg,
+// R4/R5), char return for the byte compares (cmp al,dl /
+// mov bl,al).
+__declspec(noinline) char Helper00468C60_19(char c)
 {
     if (c > 0x60 && c < 0x7b)
-        return c - 0x20;
+        return (char)(c - 0x20);
     return c;
 }
 
@@ -958,7 +971,13 @@ CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
     // Orig has ebp frame, ebx/esi/edi pushed, result + cleanup
     // temps in separate slots, EH state 0->1 before the null
-    // test; a volatile result local forces the homed temp.
+    // test.  R5 (p + q copy) obj=115 vs orig=114 but esp-
+    // relative frame, no callee-saved pushes, no state-1
+    // store -- the less-optimized frame shape of a /Ob1 unit
+    // (STL _Buynode instantiation).  COORDINATOR: try /Ob1
+    // flag on this units.csv row; source kept as R5 so the
+    // flag is the only variable.  Cleanup funclet already
+    // matched in R5.
     CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
     CObj004910C0 *q = p;
     return q;
@@ -993,13 +1012,11 @@ char **CUnk0049AE60::Wrap(char **out, char *first, char *last)
     int off = first == 0 ? 0 : first - p;
     Method00469A00(off, last == 0 ? 0 : last - first);
     // Orig: both tails duplicated (lea ecx,[eax+esi], out
-    // reloaded per tail); a temp per branch plus volatile
-    // reload of out prevents the tail merge/hoist.
-    if (m_18 >= 16) {
-        *out = buf + off;
-        return out;
-    }
-    *out = (char *)&buf + off;
+    // loaded per tail after the lea) -- a single MyPtr() call
+    // inlined at the return site duplicates exactly that way
+    // (R4 volatile-out tails +5, R5 explicit if/else merged
+    // to one tail -8).
+    *out = MyPtr() + off;
     return out;
 }
 
@@ -1136,16 +1153,17 @@ extern char g_sz004BB9B4[];
 CUnk0049B060::CUnk0049B060(int a, int b)
 {
     // Orig: temp freed right after the base call, then
-    // m_2c/m_28 stores, vptr last, no EH state -1 store --
-    // temp scope runs to function end and the free is
-    // scheduled before the stores.
+    // m_2c/m_28 stores, vptr last, no EH state -1 store.
+    // Scoped temp (free before stores, R5) with plain stores:
+    // R5 volatile stores added the 8-byte state -1 store
+    // (+8); R4 unscoped plain stored before the free.
     {
         CStrExc19 s(g_sz004C0224, 0xe);
         ((CCall0049B060 *)this)->Base(s);
     }
-    *(volatile int *)&m_2c = b;
-    *(volatile int *)&m_28 = a;
-    *(void *volatile *)&m_vptr = (void *)0x004c021c;
+    m_2c = b;
+    m_28 = a;
+    m_vptr = (void *)0x004c021c;
 }
 
 // 0x0046a0c0 (throw derived exception; orig calls base ctor

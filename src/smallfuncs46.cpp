@@ -205,12 +205,17 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     // compares stayed dword (cmp edx,1) and edx stayed
     // occupied, flipping ecx/edx allocation through the
     // whole adjustment block and final loop.  Round 5:
-    // unsigned char now initialized from the comparison --
-    // the comparison result materializes in EDX, the byte
-    // variable narrows the compares to dl and frees ECX.
-    unsigned char now = (unsigned char)(m_478 < limit);
-    m_480 = now;
-    if (now == 1 && was == 0) {
+    // unsigned char now initialized from the comparison.
+    // That gave mov dl,1 / xor dl,dl (obj 1730 vs orig
+    // 1746).  Round 6: int now from a ternary (mov edx,1 /
+    // xor edx,edx, the orig materialization) with the
+    // compares narrowed through (unsigned char) casts
+    // (cmp dl,1 / test dl,dl, the orig compare width).
+    // Int now with plain compares was rounds 2-4
+    // (cmp edx,1); the byte-cast compares are untried.
+    int now = m_478 < limit ? 1 : 0;
+    m_480 = (unsigned char)now;
+    if ((unsigned char)now == 1 && was == 0) {
         // Orig stores m_45c before m_458 here (the reverse
         // of the end-of-adjustment block below).
         m_45c = 0;
@@ -226,9 +231,16 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     // (returned in st(0), fst to its slot only). Rounds
     // 1-3 named-local forms all spilled it (obj -32).
     if (time >= m_440) {
-        float ratio = Ratio46(m_458, m_45c);
+        // Round 6: const ratio.  The plain local assignment
+        // spilled with fdivr + fstp slot + fstp st(0) and a
+        // mov slot,0 zero arm; orig keeps the ratio x87-
+        // resident across the now test (fdivrp, test dl,dl,
+        // fst slot only, fcomp 0.02f popping it).  A const
+        // local cannot be re-stored, so the compiler has no
+        // reason to spill-and-reload it at the join.
+        const float ratio = Ratio46(m_458, m_45c);
 
-        if (now == 0) {
+        if ((unsigned char)now == 0) {
             if (ratio > 0.02f) {
                 m_468 = m_470;
                 // Orig: fcomp 0.2 / test ah,0x41 / jne to the
@@ -350,6 +362,22 @@ struct CBit46s {
                      unsigned char align);       // 0x0044df40
 };
 
+// Round 6: bsIn/bsOut as members of one struct.  The
+// single declaration (round 5) still interleaved the
+// arrays between them (obj frame 0x750 vs orig 0x748,
+// bsIn esp+0xb4, bsOut esp+0x4b8; orig bsIn esp+0x64,
+// bsOut esp+0x170, adjacent).  Struct members allocate
+// adjacently in declaration order by construction, and
+// the pair constructor forwards the bsIn arguments.
+struct CBsPair46 {
+    CBit46s in;
+    CBit46s out;
+    CBsPair46(char *data, int bytes)
+        : in(data, bytes, 0), out()
+    {
+    }
+};
+
 struct CBig46 {
     // Orig big object at esp+0x5c0 with frame top ~0x754;
     // 0x40 gave frame 0x5d0 vs orig 0x748.
@@ -468,7 +496,9 @@ void Func0049CEA0(CPacket46 *packet)
     // declarations let the allocator interleave the arrays
     // between the two EH objects.  One declaration should
     // allocate them adjacently in declaration order.
-    CBit46s bsIn(data, dataLen / 8, 0), bsOut;
+    CBsPair46 bs(data, dataLen / 8);
+    CBit46s &bsIn = bs.in;
+    CBit46s &bsOut = bs.out;
     char name[0x100];
     char gpci[0x100];
     char auth[0x100];
@@ -947,16 +977,19 @@ static int ClampLen46(char *str, unsigned int max)
     return (int)len;
 }
 
-int Func0049E480(unsigned int ip, unsigned short port,
+int Func0049E480(unsigned int ipIn, unsigned short port,
                  char *dataIn, int lenIn, int sock)
 {
-    // Round 5: data/len as local copies declared data-first.
-    // Obj frame is 0x20 vs orig 0x24 and data/len home in
-    // EDI/EBX, swapped vs orig EBX=data / EDI=len (len is
-    // first-used, so it claimed EBX).  Named copies in
-    // data,len declaration order should home data in EBX
-    // and len in EDI and own the extra slot orig has.
-    // (Parameter names only; mangling unchanged.)
+    // Round 5 data/len copies declared data-first still
+    // homed len in EBX / data in EDI (obj 1994 vs orig
+    // 1986, frame 0x1c vs 0x24).  Orig is ip=ESI,
+    // data=EBX, len=EDI.  Round 6: ip copy declared first,
+    // then data, then len -- declaration order ip,data,len
+    // mirrors the orig callee-saved allocation order
+    // (esi,ebx,edi) and the ip copy owns a slot toward
+    // the orig frame size.  (Parameter names only;
+    // mangling unchanged.)
+    unsigned int ip = ipIn;
     char *data = dataIn;
     int len = lenIn;
     // Round 3: buf/ptr shared across the 'i'/'c'/'d'

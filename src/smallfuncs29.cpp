@@ -191,11 +191,11 @@ fail:
 // 0x00401240: pack cells (eax = len, edi = buf, dest on stack in orig)
 __declspec(noinline) static void Func00401240(int len, char *buf, int dest)
 {
-    // Round 5: count/sp decl swap + tail initialised from sp
-    // (orig xor ebp / xor edx / mov [esp+4],ebp: sp=EBP,
-    // count=EDX, tail slot stored from sp; obj had sp=EBX).
-    int count = 0;
+    // Round 6: sp declared before count again, tail still
+    // initialised from sp (R5 count-first kept count in EBX
+    // and len in EDX; orig sp=EBP, count=EDX, len=EAX).
     int sp = 0;
+    int count = 0;
     int tail = sp;
     int stack[64][2];
     while (len > 0) {
@@ -242,11 +242,20 @@ int Func00401320(CAmx29 *amx, char *hdr)
         return 0x12;
     {
         unsigned short cellsize = *(unsigned short *)(hdr + 0xa);
-        if (cellsize != 0x18 && cellsize != 8)
+        // Round 6: switch form (orig cmp 0x18 je / cmp 8 je /
+        // fallthrough 0x11, then a recheck cmp 8 before the
+        // word test -- the duplicated test a switch with a
+        // shared case body produces).
+        switch (cellsize) {
+        case 0x18:
+        case 8:
+            if (cellsize == 8 &&
+                *(unsigned short *)(hdr + *(int *)(hdr + 0x34)) > 0x1f)
+                return 0x11;
+            break;
+        default:
             return 0x11;
-        if (cellsize == 8 &&
-            *(unsigned short *)(hdr + *(int *)(hdr + 0x34)) > 0x1f)
-            return 0x11;
+        }
     }
     if (*(int *)(hdr + 0x18) <= 0)
         return 0x11;
@@ -259,15 +268,14 @@ int Func00401320(CAmx29 *amx, char *hdr)
     amx->m_0 = hdr;
     *(int *)(hdr + *(int *)(hdr + 0x18) - 4) = 0;
     {
-        // Round 5: hea/stk locals (R3 shape) combined with the
-        // R4 flat cellsize test, stores in orig order
-        // m_1c, m_18, m_24, m_20 (obj 216 vs orig 222).
+        // Round 6: chained field assignments (orig stores
+        // m_1c from ECX, m_18 from a copy in EAX, m_24 from
+        // EDX, m_20 from a copy in ECX, with the m_8 test
+        // interleaved; R5 plain locals clobbered hdr in ESI).
         int hea = *(int *)(hdr + 0x14) - *(int *)(hdr + 0x10);
         int stk = *(int *)(hdr + 0x18) - *(int *)(hdr + 0x10) - 4;
-        amx->m_1c = hea;
-        amx->m_18 = hea;
-        amx->m_24 = stk;
-        amx->m_20 = stk;
+        amx->m_18 = amx->m_1c = hea;
+        amx->m_20 = amx->m_24 = stk;
     }
     if (!amx->m_8)
         amx->m_8 = 0x401070;
@@ -320,14 +328,13 @@ __declspec(noinline) static char *Func004039B0(char *s, int len)
 {
     int i = 0;
     int j = len - 1;
-    // Round 5: separate base local for the j accesses so the
-    // addressing is [ESI+ECX] (base=s, index=j) as orig, not
-    // [ECX+ESI]; i accesses keep the *(i+s) form ([EDX+ESI]).
-    char *base = s;
+    // Round 6: *(s + j) pointer-add form (R5 base[j] subscript
+    // still encoded [ECX+ESI]; *(i+s) encodes base-first
+    // [EDX+ESI], so s-first should give orig [ESI+ECX]).
     while (j - i > 0) {
         char t = *(i + s);
-        *(i + s) = base[j];
-        base[j] = t;
+        *(i + s) = *(s + j);
+        *(s + j) = t;
         i++;
         j--;
     }
@@ -343,8 +350,10 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
     int neg = 0;
     if (!hex) {
         if (value < 0) {
-            i = 1;
-            neg = 1;
+            // Round 6: chained assignment (orig mov esi,1 /
+            // mov edi,esi / store '-' / mov [neg slot],edi:
+            // neg lives in EDI, saved around the memset).
+            neg = i = 1;
             buf[0] = '-';
             value = -value;
         }
@@ -374,9 +383,15 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
         } else {
             pad = ' ';
         }
-        if (i < width) {
-            memset(buf + i, pad, width - i);
-            i = width;
+        {
+            // Round 6: named pad count (orig sub ebx,esi /
+            // mov ecx,ebx / count slot / add esi,eax at the
+            // end; obj stored width and set i=width directly).
+            int n = width - i;
+            if (n > 0) {
+                memset(buf + i, pad, n);
+                i += n;
+            }
         }
     }
     *(i + buf) = 0;
@@ -386,9 +401,14 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
 
 // 0x00403D30: format-spec state machine (ecx/ebx/edi/esi ptrs,
 // c/fill on stack, switch table in orig)
-__declspec(noinline) static int Func00403D30(int *state, char *sign,
-                                             int *width, int *prec,
-                                             char c, char *fill)
+// Round 6: parameter order permuted to (state, fill, prec,
+// width, c, sign) -- identical type sequence, same mangling.
+// Obj convention by position was p2/p6 and p3/p4 swapped vs
+// orig (fill in EBX, sign on stack, width ESI, prec EDI);
+// orig is sign=EBX, fill=stack->EBP, width=EDI, prec=ESI.
+__declspec(noinline) static int Func00403D30(int *state, char *fill,
+                                             int *prec, int *width,
+                                             char c, char *sign)
 {
     switch (*state) {
     case 0:
@@ -435,39 +455,38 @@ __declspec(noinline) static int Func00403D30(int *state, char *sign,
 }
 
 // 0x00404150: console putchar with column tracking (eax = ch, esi = col)
-// Round 5: ++*col/--*col under /Ot (R3 had them under /Os,
-// R4 /Ot with *col+=1 was 90 vs orig 93; orig load/inc/store
-// interleaved with the fflush argument push).
-#pragma optimize("t", on)
+// Round 6: default-first if/else chain with *col = *col +- 1
+// and no optimize pragma (switch + ++*col under /Ot batched
+// the two cdecl cleanups into add esp,8, obj 90 vs orig 93;
+// orig cleans each call separately, pop ecx after fflush).
 __declspec(noinline) static void Func00404150(int ch, int *col)
 {
-    switch (ch) {
-    case 8:
-        Helper0049F565(8);
-        --*col;
-        Helper0049F334(g_004EBE38);
-        break;
-    case 13:
-        Helper0049F565(10);
-        ++*col;
-        Helper0049F334(g_004EBE38);
-        break;
-    default:
+    if (ch != 8 && ch != 13) {
         Helper0049F565((signed char)ch);
-        ++*col;
+        *col = *col + 1;
         Helper0049F334(g_004EBE38);
-        break;
+    } else if (ch == 13) {
+        Helper0049F565(10);
+        *col = *col + 1;
+        Helper0049F334(g_004EBE38);
+    } else {
+        Helper0049F565(8);
+        *col = *col - 1;
+        Helper0049F334(g_004EBE38);
     }
 }
-#pragma optimize("", on)
 
 // 0x004041B0: find value or negated value (edi = array, ebx = count,
 // amx/value on stack in orig)
-__declspec(noinline) static int Func004041B0(int *array, int count,
-                                             void *amx, int value)
+__declspec(noinline) static int Func004041B0(int *array, int value,
+                                             void *amx, int count)
 {
-    // Round 5: no val copy -- value itself stays in EBP
-    // (obj 76 vs orig 75).
+    // Round 6: R2 parameter order (same-size 75; R4/R5 order
+    // gave 76) combined with a val copy, which neither R2
+    // (value reloaded from stack each iteration) nor R5
+    // (copy dropped) had in this order.  Orig value=EBP,
+    // amx reloaded into EDX from its stack slot per call.
+    int val = value;
     int i;
     for (i = 0; i < count; i++) {
         int v;
@@ -478,9 +497,9 @@ __declspec(noinline) static int Func004041B0(int *array, int count,
             Helper00403100(amx, array[i], &cell);
             v = *cell;
         }
-        if (value == v)
+        if (val == v)
             return v;
-        if (value == -v)
+        if (val == -v)
             return v;
     }
     return 0;
@@ -618,10 +637,16 @@ int Func00404910(void *amx, void *nodep)
         }
     }
     old = found->m_c;
-    if (strlen(name) == 0) {
-        Helper0049F666(name);
-        Helper00403100(amx, node->m_10, &cell);
-        name = Func004047D0((int)cell);
+    // Round 6: named len local (orig stores the inlined
+    // strlen result to its own stack slot and tests it;
+    // obj reused the cell slot, 215 vs orig 231).
+    {
+        int len = (int)strlen(name);
+        if (len == 0) {
+            Helper0049F666(name);
+            Helper00403100(amx, node->m_10, &cell);
+            name = Func004047D0((int)cell);
+        }
     }
     Func004044D0(found, name, node->m_4, node->m_c);
     Helper0049F666(name);
@@ -689,9 +714,14 @@ int Func00404DF0(void *amx, void *nodep)
         char *colon;
         Helper00403350(buf, (int)cell2, 0, len + 1);
         colon = Helper0049F8C0(buf, ':');
-        if (colon && Helper0049F7F5((signed char)colon[1])) {
-            *colon = 0;
-            port = Helper0049F7F0(colon + 1);
+        // Round 6: nested ifs instead of && (orig cleans up
+        // each CRT call separately: add esp,0x10 / 8 / 4;
+        // obj batched 403350+strchr into add esp,0x18).
+        if (colon) {
+            if (Helper0049F7F5((signed char)colon[1])) {
+                *colon = 0;
+                port = Helper0049F7F0(colon + 1);
+            }
         }
     }
     return Helper00404BE0(buf, port, cell, node->m_8 << 2) > 0;
@@ -761,24 +791,26 @@ int Func004055A0(void *amx, void *nodep)
 int Func00405770(void *amx, void *nodep)
 {
     CParams29 *node = (CParams29 *)nodep;
-    // Round 5: buf declared before n, size *= 4 (orig shl
-    // ebx,2 with m_10 tested in EAX; obj 194 vs orig 185).
-    char *buf;
+    // Round 6: pack local restored (R2 same-size 185; field
+    // form since R3 is 194) with n declared first so its
+    // slot is [ebp-4] as orig, size *= 4 kept from R5.
     int n;
     int size = node->m_c;
+    int pack = node->m_10;
+    char *buf;
     if (size <= 0)
         return 0;
-    if (node->m_10)
+    if (pack)
         size *= 4;
     Helper00403100(amx, node->m_8, (int **)&nodep);
     buf = (char *)_alloca(size);
     if (buf && nodep) {
-        if (node->m_10) {
+        if (pack) {
             // Dummy shorts carry values already in ecx/edx at the
             // orig call site (pack / amx), so no zeroing setup.
-            n = Func00405340(size, (short)node->m_10, (short)(int)amx,
+            n = Func00405340(size, (short)pack, (short)(int)amx,
                              (char *)node->m_4, buf);
-            Func00403250((char *)nodep, buf, node->m_10, 0, size);
+            Func00403250((char *)nodep, buf, pack, 0, size);
             return n;
         }
         return Helper00404EF0((int *)nodep, (void *)node->m_4, size, 1);
@@ -856,10 +888,11 @@ int Func00406230(void *amx, void *nodep)
         return Helper004030F0(amx, 10);
     Helper00403100(amx, node->m_4, &cell2);
     {
-        int *src = cell;
-        int *dst = cell2;
+        // Round 6: pack local only, cell/cell2 passed direct
+        // (R4/R5 src/dst/pack locals gave src=EDX, pack=EAX;
+        // orig src=EAX, dst=ECX, pack=EDX=0, len pushed first).
         int pack = 0;
-        result = Helper00405F60(src, dst, pack, len);
+        result = Helper00405F60(cell, cell2, pack, len);
     }
     if (result)
         return Helper004030F0(amx, result);
@@ -876,14 +909,11 @@ int Func004062F0(void *amx, void *nodep)
     int result;
     Helper00403100(amx, node->m_8, &cell);
     Helper004031D0((int)cell, &len);
-    {
-        // Round 5: named limit with len>=limit (R3 limit with
-        // limit<=len and R4 field form both swapped EAX/ECX
-        // for len/limit vs orig).
-        int limit = node->m_c;
-        if (len >= limit)
-            len = limit - 1;
-    }
+    // Round 6: field form with reversed comparison (orig
+    // mov ecx,[esi+0xc] / mov eax,len / cmp eax,ecx; R5
+    // limit local and R4 len>=field both swapped EAX/ECX).
+    if (node->m_c <= len)
+        len = node->m_c - 1;
     if (Func004061C0(amx, node->m_4 + len * 4 + 3))
         return Helper004030F0(amx, 10);
     Helper00403100(amx, node->m_4, &cell2);
@@ -961,9 +991,10 @@ int Func00406850(void *amx, void *nodep)
         char c;
         do {
             i++;
-            // Round 5: named idx so the lea is [EDI+ESI]
-            // (base=count, index=i) as orig, not [ESI+EDI].
-            int idx = count + i;
+            // Round 6: pointer-add cast so the lea base is
+            // count ([EDI+ESI] as orig; R5 named idx=count+i
+            // still encoded [ESI+EDI]).
+            int idx = (int)((char *)count + i);
             c = *Func00406170(idx, (char *)cell);
             *Func00406170(i, (char *)cell) = c;
         } while (c);
@@ -975,7 +1006,7 @@ int Func00406850(void *amx, void *nodep)
     }
     do {
         i++;
-        cell[i] = cell[count + i];
+        cell[i] = cell[(int)((char *)count + i)];
     } while (cell[i]);
     return 1;
 }
@@ -1045,7 +1076,9 @@ __declspec(noinline) static int Func00406D10(int len, char *dst,
     int a, b, c, d;
     if (len > 0x3f)
         return 0;
-    *dst++ = (char)((len & 0x3f) ? (len & 0x3f) + 0x20 : 0x60);
+    // Round 6: inverted ternary (orig and/jne to the +0x20
+    // add with the 0x60 fallthrough; obj je to 0x60).
+    *dst++ = (char)((len & 0x3f) == 0 ? 0x60 : (len & 0x3f) + 0x20);
     while (len > 0) {
         a = src[0] >> 2;
         b = src[0] << 4;
@@ -1063,11 +1096,11 @@ __declspec(noinline) static int Func00406D10(int len, char *dst,
                 ch = (a & 0x3f) + 0x20;
             *dst++ = (char)ch;
         }
-        *dst++ = (char)((b & 0x3f) ? (b & 0x3f) + 0x20 : 0x60);
+        *dst++ = (char)((b & 0x3f) == 0 ? 0x60 : (b & 0x3f) + 0x20);
         if (len > 1)
-            *dst++ = (char)((c & 0x3f) ? (c & 0x3f) + 0x20 : 0x60);
+            *dst++ = (char)((c & 0x3f) == 0 ? 0x60 : (c & 0x3f) + 0x20);
         if (len > 2)
-            *dst++ = (char)((d & 0x3f) ? (d & 0x3f) + 0x20 : 0x60);
+            *dst++ = (char)((d & 0x3f) == 0 ? 0x60 : (d & 0x3f) + 0x20);
         src += 3;
         len -= 3;
     }
@@ -1112,7 +1145,10 @@ __declspec(noinline) static int Func004083A0(char *str)
     src = str + 1;
     i = 0;
     if (*src) {
-        next = src + 1;
+        // Round 6: next = str + 2 (orig lea ebp,[edi+2];
+        // R5 next=src+1 gave lea ebp,[esi+1] and quote in
+        // DL instead of orig CL).
+        next = str + 2;
         while (*src) {
             char ch = *src;
             if (ch == quote) {
@@ -1166,7 +1202,7 @@ extern "C" int anchor29(void *p)
     r += (int)Func004039B0(p2, r2);
     r += (int)Func004039E0(r, r2, r3, (char *)p);
     Func00404150(r2, &r3);
-    r += Func004041B0(arr29, r2, p, r3);
+    r += Func004041B0(arr29, r3, p, r2);
     r += (int)Func00404480((void **)p);
     Func004044B0(p, (void **)p);
     Func004044D0(p, (const char *)p, r, r);
@@ -1199,8 +1235,10 @@ extern "C" int anchor29(void *p)
         int *width30 = &r4;
         int *prec30 = &r3;
         r += Func004083A0(sign30);
-        r += Func00403D30(&state30, sign30, width30, prec30,
-                          (char)r2, p2);
+        // Round 6: arguments in the permuted parameter order
+        // (state, fill, prec, width, c, sign).
+        r += Func00403D30(&state30, p2, prec30, width30,
+                          (char)r2, sign30);
         r += state30 + *width30 + *prec30 + sign30[0];
     }
     return r;

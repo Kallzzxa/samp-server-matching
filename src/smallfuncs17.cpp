@@ -115,12 +115,10 @@ static __declspec(noinline) void Func0041CD60(void *pParse)
 {
     void *v = Helper0041C720(pParse);
     if (v) {
-        int p1;
-        int p2;
-        p1 = 0;
-        p2 = 0;
-        // sqlite3VdbeAddOp2(v, OP_Vacuum=0x78, 0, 0)
-        Helper00414E70(p1, p2, 0x78, v);
+        // sqlite3VdbeAddOp2(v, OP_Vacuum=0x78, 0, 0). R6: literal
+        // zeros (R5 p1/p2 locals gave mov edx,0x78 first; orig
+        // xor eax / xor ecx / mov edx,0x78).
+        Helper00414E70(0, 0, 0x78, v);
     }
 }
 
@@ -258,14 +256,17 @@ int Func00412450(CUnk00412450 *node, int flag)
     n = node;
     Helper00407D30(n);
     {
+        // R6: flag tested directly (R5 makeDefault copy put it in
+        // ecx; orig mov eax,[flag] / test / mov eax,[head]) and
+        // the else-branch global store first (orig push lock /
+        // mov [n+0xc],eax / mov [g],esi scheduling).
         CUnk00412450 *head = g_004ED468;
-        int makeDefault = flag;
-        if (!makeDefault && head) {
+        if (!flag && head) {
             n->m_c = head->m_c;
             head->m_c = n;
         } else {
-            n->m_c = head;
             g_004ED468 = n;
+            n->m_c = head;
         }
     }
     Helper00407E90(lock);
@@ -641,15 +642,20 @@ int Func00419210(CUnk00419210 *s)
     if (pPager->m_5 != 2) {
         rc = Helper004191D0(pPager);
         if (rc == 0) {
-            void *pData = s->m_0;
+            // R6: offset mutated in place (orig add edi,4 /
+            // adc ebx,eax on the lo/hi pair; R5 offset+4
+            // recomputation duplicated the lo in edx) and
+            // s->m_0 loaded at each call (no pData local grabbing
+            // ecx for the OsWrite buf push; orig push eax).
             unsigned __int64 offset =
                 (unsigned int)(pPager->m_30 * (4 + pPager->m_84));
             rc = Helper0040B0A0((int)s->m_c, pPager->m_40,
                                  (int)offset, (int)(offset >> 32));
             if (rc == 0) {
-                rc = Helper00407AF0(pPager->m_40, pData,
-                                     pPager->m_84, (int)(offset + 4),
-                                     (int)((offset + 4) >> 32));
+                offset += 4;
+                rc = Helper00407AF0(pPager->m_40, s->m_0,
+                                     pPager->m_84, (int)offset,
+                                     (int)(offset >> 32));
             }
         }
     }
@@ -689,7 +695,9 @@ __int64 Func004170E0(int a, void *b)
     }
     mask = Func004170E0(a, s->m_c);
     mask |= Func004170E0(a, s->m_8);
-    if ((s->m_3 & 8) != 0) {
+    // R6: plain & test (R5 != 0 gave mov al,[esi+3] / test al,8;
+    // orig test byte ptr [esi+3],8).
+    if (s->m_3 & 8) {
         mask |= Helper00410700(s->m_10, a);
     } else {
         mask |= Func00417170(a, (CUnk00417170 *)s->m_10);
@@ -713,16 +721,13 @@ CUnk004123C0 *Func004123C0(char *name)
         return 0;
     lock = Helper00407E10(2);
     Helper00407E50(lock);
-    {
-        CUnk004123C0 *head = (CUnk004123C0 *)g_004ED468;
-        node = head;
-    }
-    for (; node; node = node->m_c) {
-        if (name == 0)
-            break;
-        if (strcmp(name, node->m_10) == 0)
-            break;
-    }
+    // R6: while-condition form (R5 head local + for loop loaded
+    // the head straight into edi; orig mov eax,[g] / test eax /
+    // mov edi,eax, i.e. the head value tested before it homes
+    // to the loop register).
+    node = (CUnk004123C0 *)g_004ED468;
+    while (node && name && strcmp(name, node->m_10) != 0)
+        node = node->m_c;
     Helper00407E90(lock);
     return node;
 }
@@ -827,10 +832,16 @@ struct CRes0041D1B0 {
 
 int Func0041D1B0(void *a, CNode0041D1B0 *node)
 {
-    int rc;
+    // R6: R3 declaration order restored (db first, zErr=0 up
+    // front, rc last; R3 obj=177 vs R5 obj=196 / orig=178) with
+    // the twist in the Helper00409170/Helper00418B00 dummies
+    // below, not here. No pParse copies (R5 copies reloaded a
+    // from the stack in both ErrorMsg branches).
+    void *db = *(void **)a;
     const char *zMod;
     CRes0041D1B0 *pMod;
-    void *db = *(void **)a;
+    char *zErr = 0;
+    int rc;
     if ((node->m_22 & 0x10) == 0 || Helper004103B0(node, db))
         return 0;
     zMod = (const char *)node->m_3c->m_0;
@@ -838,16 +849,13 @@ int Func0041D1B0(void *a, CNode0041D1B0 *node)
                                            (void *)zMod,
                                            (char *)db + 0x114);
     if (!pMod) {
-        void *pParse = a;
-        Helper00418B00(pParse, g_sz0041D1B0, (void *)zMod);
+        Helper00418B00(a, g_sz0041D1B0, (void *)zMod);
         rc = 1;
     } else {
-        char *zErr = 0;
         rc = Helper0041CF00(db, node, pMod, pMod->m_0->m_8,
                              (void **)&zErr);
         if (rc != 0) {
-            void *pParse = a;
-            Helper00418B00(pParse, g_sz0041D1B0B, zErr);
+            Helper00418B00(a, g_sz0041D1B0B, zErr);
         }
         Helper00408130(db, zErr);
     }
@@ -885,8 +893,11 @@ struct CUnk0041B890 {
 
 void Func0041B890(CUnk0041B890 *p)
 {
-    CVec0041B890 temp1;
+    // R6: temp2 declared first (R5 temp1-first gave esi=temp1 /
+    // edi=temp2 and temp slots 4 bytes low; orig edi=temp1 /
+    // esi=temp2, temp1 at esp+0x10, temp2 at esp+0x20).
     CVec0041B890 temp2;
+    CVec0041B890 temp1;
     CNode0041B890 *pElem;
     CUnk0041B890 *s = p;
     temp1 = s->m_4;
@@ -904,7 +915,9 @@ void Func0041B890(CUnk0041B890 *p)
     }
     Helper00408FF0(&temp1);
     Helper00408FF0((char *)s + 0x34);
-    p->m_4a &= 0xfe;
+    // R6: s-> form (R5 p-> gave mov al / and al / store; orig
+    // and byte ptr [ebp+0x4a],0xfe in place).
+    s->m_4a &= 0xfe;
     s->m_44 = 0;
 }
 
@@ -932,13 +945,16 @@ struct CUnk00416FC0 {
     CElem00416FC0 m_20[1];
 };
 
-int Func00416FC0(CUnk00416FC0 *s0, int val, int flag)
+int Func00416FC0(CUnk00416FC0 *s, int val, int flag)
 {
+    // R6: s param direct again and pOld hoisted to the first
+    // declaration (R5 s0 copy gave ebx=s / ebp=pOld; orig
+    // ebp=s / ebx=pOld, esi=db).
+    CElem00416FC0 *pOld;
     CElem00416FC0 *pTerm;
     int idx;
-    CUnk00416FC0 *s = s0;
     if (s->m_14 >= s->m_18) {
-        CElem00416FC0 *pOld = s->m_1c;
+        pOld = s->m_1c;
         void *db = s->m_0->m_0;
         s->m_1c = (CElem00416FC0 *)Helper00412930(
             (int)(sizeof(CElem00416FC0) * s->m_18 * 2));
@@ -1097,29 +1113,34 @@ struct CUnk00415950 {
 
 CUnk00415950 *Func00415950(void *a, void *b, void *c)
 {
+    // R6: db copy declared/loaded first (R5 src-first loaded edi
+    // before ebp; orig push ebp / mov ebp,a / push edi /
+    // mov edi,b / test edi, and the loop pad is lea ecx,[ecx]
+    // not lea esp,[esp]).
+    void *db = a;
     CUnk00415950 *src = (CUnk00415950 *)b;
     CUnk00415950 *dst;
     CElem00415950 *pItem, *pOldItem;
     int i;
     if (src == 0)
         return 0;
-    dst = (CUnk00415950 *)Helper00412930Db(a, (int)sizeof(*dst));
+    dst = (CUnk00415950 *)Helper00412930Db(db, (int)sizeof(*dst));
     if (dst == 0)
         return 0;
     dst->m_8 = 0;
     dst->m_0 = dst->m_4 = src->m_0;
     dst->m_c = pItem = (CElem00415950 *)Helper00412930Db(
-        a, src->m_0 * (int)sizeof(src->m_c[0]));
+        db, src->m_0 * (int)sizeof(src->m_c[0]));
     if (pItem == 0) {
-        Helper00408130(a, dst);
+        Helper00408130(db, dst);
         return 0;
     }
     pOldItem = src->m_c;
     for (i = 0; i < src->m_0; i++, pItem++, pOldItem++) {
         void *pOldExpr = pOldItem->m_0;
-        pItem->m_0 = Helper00420310(a, pOldExpr, c);
-        pItem->m_4 = Helper00412A70(a, pOldItem->m_4);
-        pItem->m_8 = Helper00412A70(a, pOldItem->m_8);
+        pItem->m_0 = Helper00420310(db, pOldExpr, c);
+        pItem->m_4 = Helper00412A70(db, pOldItem->m_4);
+        pItem->m_8 = Helper00412A70(db, pOldItem->m_8);
         pItem->m_c = pOldItem->m_c;
         pItem->m_d = 0;
         pItem->m_e = pOldItem->m_e;
@@ -1196,7 +1217,11 @@ int Func00415FE0(CUnk00415FE0 *a, CUnk00415FE0 *b)
     if (a->m_18 != b->m_18 || a->m_1c != b->m_1c)
         return 2;
     {
-    unsigned int flags = a->m_2;
+    // R6: zero-int/ushort-store flags (R5 unsigned int init gave
+    // movzx edi; orig xor edi,edi / mov di,[ebp+2]) and ushort
+    // casts on the 0x100 compares (orig cmp ax,dx / test ax,ax).
+    int flags = 0;
+    *(unsigned short *)&flags = a->m_2;
     if (flags & 0x400) {
         if ((b->m_2 & 0x400) == 0 || a->m_4 != b->m_4) {
             return 2;
@@ -1208,9 +1233,10 @@ int Func00415FE0(CUnk00415FE0 *a, CUnk00415FE0 *b)
             return 2;
         }
     }
-    if ((flags & 0x100) != (b->m_2 & 0x100))
+    if ((unsigned short)(flags & 0x100) !=
+        (unsigned short)(b->m_2 & 0x100))
         return 1;
-    if ((flags & 0x100) != 0 && a->m_14 != b->m_14)
+    if ((unsigned short)(flags & 0x100) != 0 && a->m_14 != b->m_14)
         return 2;
     }
     return 0;
@@ -1248,22 +1274,22 @@ static __declspec(noinline) void Helper00408FF0(void *p)
 // across the calls).
 static __declspec(noinline) void Helper00416C30(void *db, void *pTrig)
 {
-    // R5: fields captured up front, db used only in the first
-    // call (eax=db), pTrig itself dereferenced after every call
-    // (edi=pTrig). R4 db-in-every-call gave edi=db/esi=pTrig at
-    // the 41b890 loop (orig edi=pElem->m_8, eax=0).
-    void *step = ((void **)pTrig)[7];
-    void *name = ((void **)pTrig)[0];
-    void *table = ((void **)pTrig)[1];
-    void *when = ((void **)pTrig)[3];
-    void *cols = ((void **)pTrig)[4];
+    // R6: db copied and used only in the first call, pTrig
+    // dereferenced for every field after it, plus a live
+    // esi-grabber (R5 field captures gave edx=db / esi=pElem->m_8
+    // at 41b890; orig xor eax,eax for db=0, edi=pElem->m_8).
+    void *db2 = db;
+    void *step;
     if (pTrig == 0)
         return;
-    Helper00408130(db, step);
-    Helper00408130(0, name);
-    Helper00408130(0, table);
-    Func004158D0(0, when);
-    Helper0040E580(cols);
+    step = ((void **)pTrig)[7];
+    Helper00408130(db2, step);
+    Helper00408130(0, ((void **)pTrig)[0]);
+    Helper00408130(0, ((void **)pTrig)[1]);
+    Func004158D0(0, ((void **)pTrig)[3]);
+    Helper0040E580(((void **)pTrig)[4]);
+    if (step)
+        Helper00407E90(step);
     Helper00408130(0, pTrig);
 }
 
@@ -1438,10 +1464,11 @@ static __declspec(noinline) int Helper004103B0(void *pTab, void *db)
 static __declspec(noinline) void *Helper00409170(int nKey, void *zKey,
                                                   void *pH)
 {
-    // R5: R3 parameter order restored (R4 upstream order made
-    // 41d1b0 177->187); hash loop first so nKey is dead early
-    // (eax=nKey), pH/zKey live across the memcmp loop
-    // (esi=pH, edi=zKey).
+    // R6: manual byte compare instead of memcmp (R5 memcmp call
+    // homed zKey/nKey on the stack and gave eax=pH / ebx=nKey at
+    // 41d1b0; orig eax=nKey, edi=zKey, esi=pH). nKey is consumed
+    // by the hash loop first, zKey/pH are dereferenced in the
+    // bucket walk after it.
     char *elem;
     unsigned int h = 0;
     const unsigned char *z = (const unsigned char *)zKey;
@@ -1452,9 +1479,15 @@ static __declspec(noinline) void *Helper00409170(int nKey, void *zKey,
         h %= ((unsigned int *)pH)[1];
     elem = ((char ***)pH)[2][h];
     while (elem) {
-        if (*(int *)(elem + 4) == nKey &&
-            memcmp(*(void **)(elem + 0xc), zKey, nKey) == 0)
-            return *(void **)(elem + 8);
+        if (*(int *)(elem + 4) == i) {
+            const unsigned char *q =
+                (const unsigned char *)*(void **)(elem + 0xc);
+            int j;
+            for (j = 0; j < i && q[j] == z[j]; j++) {
+            }
+            if (j == i)
+                return *(void **)(elem + 8);
+        }
         elem = *(char **)elem;
     }
     return 0;
@@ -1465,17 +1498,20 @@ static __declspec(noinline) void Helper00418B00(void *pParse,
                                                  const char *fmt,
                                                  void *arg, ...)
 {
-    // R5: pParse copied and written after the call (edi=pParse),
-    // fmt/arg address-taken for stack homes. R4 gave esi=pParse
-    // at 41d1b0 (orig edi, fmt/arg pushed).
+    // R6: va_start homes fmt/arg on the stack (R5 address-taken
+    // fmt/arg also homed pParse itself: esi reload in both
+    // 41d1b0 branches; orig edi=pParse, fmt/arg pushed).
+    // pParse is copied, dereferenced and written after the call.
+    va_list ap;
     void *p = pParse;
-    const char **pfmt = &fmt;
-    void **parg = &arg;
+    va_start(ap, arg);
     if (((int *)p)[1] == 0)
-        Helper00408130(*(void **)p, (void *)*pfmt);
+        Helper00408130(*(void **)p, (void *)fmt);
     ((int *)p)[1]++;
-    if (*parg)
-        Helper00407E90(p);
+    if (arg)
+        Helper00407E90((void *)ap);
+    va_end(ap);
+    ((int *)p)[2] = (int)arg;
 }
 static __declspec(noinline) void * Helper00409AB0(int a)
 {
@@ -1489,31 +1525,36 @@ extern int Helper004196B0(int a);
 // VdbeMemStringify(pVal, enc)).
 static __declspec(noinline) int Helper0041FE60(int a, unsigned char flag)
 {
-    // R5: pVal fields captured before any call so the param is
-    // dead early (eax=pVal); enc tested after the stringify
-    // calls (bl=enc). R4 p-live-throughout gave esi=pVal/al=enc
-    // at 41ffb0/41ffc0 (orig eax/bl).
+    // R6: every pVal field captured before any call and pVal
+    // never touched again, enc never passed to a sub-helper
+    // (only re-tested after the calls). R5 still passed p/enc
+    // into expandBlob/stringify/NulTerminate and dereferenced
+    // p after them, giving esi=pVal / al=enc at 41ffb0/41ffc0;
+    // orig eax=pVal, bl=enc.
     void *p = (void *)a;
     unsigned short w;
-    unsigned char enc = flag;
+    unsigned char b1c;
+    unsigned char b1f;
     int z;
     if (!p)
         return 0;
     w = ((unsigned short *)p)[0xe];
     z = ((int *)p)[5];
+    b1c = ((unsigned char *)p)[0x1c];
+    b1f = ((unsigned char *)p)[0x1f];
     if (w & 1)
         return 0;
     if (w & 0x4000)
-        Helper00407E50(p); // expandBlob
-    if (((unsigned char *)p)[0x1c] & 2) {
-        Helper0041FE60Stringify(p, (unsigned char)(enc & ~8));
-        if ((enc & 8) != 0 && Helper004196B0(z) != 0)
+        Helper00407E50((void *)z); // expandBlob
+    if (b1c & 2) {
+        Helper0041FE60Stringify((void *)z, 0);
+        if ((flag & 8) != 0 && Helper004196B0(z) != 0)
             return 0;
-        Helper00407E90(p); // sqlite3VdbeMemNulTerminate
+        Helper00407E90((void *)z); // sqlite3VdbeMemNulTerminate
     } else {
-        Helper0041FC10(p, enc); // sqlite3VdbeMemStringify
+        Helper0041FC10((void *)z, 0); // sqlite3VdbeMemStringify
     }
-    if (((unsigned char *)p)[0x1f] == (enc & ~8))
+    if (b1f == (flag & ~8))
         return z;
     return 0;
 }
@@ -1521,17 +1562,19 @@ static __declspec(noinline) int Helper0041FE60(int a, unsigned char flag)
 // (deref after the ValueText call), BL=enc passed through.
 static __declspec(noinline) int Helper0041FEF0(int a, unsigned char flag)
 {
-    // R5: enc re-tested after the ValueText call (bl=enc, not
-    // stack) and pVal dereferenced after it (esi=pVal). R4
-    // pass-through flag gave eax=pVal/push enc at 41ff70/80.
-    void *p = (void *)a;
-    if ((((unsigned char *)p)[0x1c] & 0x10) != 0 ||
+    // R6: no p copy; the a parameter itself is dereferenced and
+    // written after the ValueText call (R5 p copy gave
+    // eax=pVal at 41ff70/41ff80; orig esi=pVal, bl=enc). With
+    // Helper0041FE60 now taking eax/bl, a must survive the call
+    // in a callee-saved register.
+    if ((((unsigned char *)a)[0x1c] & 0x10) != 0 ||
         Helper0041FE60(a, flag)) {
         if (flag & 8)
-            return ((int *)p)[6];
-        if (((unsigned char *)p)[0x1d] & 0x40)
-            return ((int *)p)[6] + ((int *)p)[0];
-        return ((int *)p)[6];
+            return ((int *)a)[6];
+        if (((unsigned char *)a)[0x1d] & 0x40)
+            return ((int *)a)[6] + ((int *)a)[0];
+        ((int *)a)[6]++;
+        return ((int *)a)[6];
     }
     return 0;
 }
@@ -1583,21 +1626,21 @@ static __declspec(noinline) int Helper0040DE90(int a, int b, void *func, int zer
 // returned, live across the alloc calls), n on the stack.
 static __declspec(noinline) int Helper004127C0(void *a, int n)
 {
-    // R5: n address-taken and only dereferenced after the alloc
-    // call (stack home), p copied to a local live across it
-    // (ebx=p). R4 plain shape gave eax=n/stack p at 4128e0
-    // (orig ebx=p, n pushed).
-    void *p = a;
+    // R6: a parameter used directly (no p copy) live across the
+    // alloc/free calls, n address-taken for its stack home.
+    // R5 p copy + address-taken n homed both on the stack and
+    // 4128e0 tail-jumped (obj=17); orig ebx=p, n pushed,
+    // add esp,4. R4 plain shape gave eax=n / p stack (obj=30).
     int *pn = &n;
     int nOld;
     void *pNew;
-    if (p == 0)
+    if (a == 0)
         return (int)Helper00407E10(*pn);
-    nOld = ((int *)p)[-1];
+    nOld = ((int *)a)[-1];
     pNew = Helper00407E10(*pn);
     if (pNew) {
-        memcpy(pNew, p, nOld < *pn ? nOld : *pn);
-        Helper00407E90(p);
+        memcpy(pNew, a, nOld < *pn ? nOld : *pn);
+        Helper00407E90(a);
     }
     return (int)pNew;
 }
@@ -1607,20 +1650,19 @@ static __declspec(noinline) int Helper004127C0(void *a, int n)
 static __declspec(noinline) void Helper0041DB50(void *pz, void *db,
                                                  const char *fmt, ...)
 {
-    // R5 faithful SetString: va_start homes fmt on the stack,
-    // db consumed by the first call (eax=db, db2 copy for the
-    // free), pz dereferenced/stored only late (edi=pz). R4
-    // early *pz gave esi=pz/ecx=db/edi=fmt at 41ff10.
+    // R6: no pz2/db2 copies. db is consumed by the first call
+    // only (eax=db), pz itself is dereferenced/stored after the
+    // calls (edi=pz), va_start homes fmt. R5 copies kept db
+    // live across both calls: esi=db at 41ff10 (orig eax=db
+    // loaded from [ecx], edi=pz, fmt pushed, no esi push).
     va_list ap;
     int local;
-    void *pz2 = pz;
-    void *db2 = db;
     va_start(ap, fmt);
     Helper00408130(db, (void *)fmt);
     Helper00408130((void *)ap, &local);
     va_end(ap);
-    Helper00408130(db2, *(void **)pz2);
-    *(void **)pz2 = (void *)local;
+    Helper00408130(0, *(void **)pz);
+    *(void **)pz = (void *)local;
 }
 // Real 0x0040ece0 sqlite3FixExprList(DbFixer *pFix, ExprList *pList):
 // EDI=pList (walked across the FixExpr calls), pFix on the stack.
@@ -1692,14 +1734,19 @@ static __declspec(noinline) int Helper00412BE0(void *buf)
 }
 static __declspec(noinline) __int64 Helper00410700(void *field, int a, ...)
 {
+    // R6: a address-taken for its stack home, field copied to
+    // pS and dead early (eax=field). R5 plain a gave field and
+    // a both pushed at 4170e0 (obj=131); orig mov eax,[esi+0x10]
+    // / push ebp / call / add esp,4.
     __int64 mask = 0;
     void **pS = (void **)field;
+    int *pa = &a;
     while (pS) {
-        mask |= Func00417170(a, (CUnk00417170 *)pS[0]);
-        mask |= Func00417170(a, (CUnk00417170 *)pS[2]);
-        mask |= Func00417170(a, (CUnk00417170 *)pS[3]);
-        mask |= Func004170E0(a, pS[4]);
-        mask |= Func004170E0(a, pS[5]);
+        mask |= Func00417170(*pa, (CUnk00417170 *)pS[0]);
+        mask |= Func00417170(*pa, (CUnk00417170 *)pS[2]);
+        mask |= Func00417170(*pa, (CUnk00417170 *)pS[3]);
+        mask |= Func004170E0(*pa, pS[4]);
+        mask |= Func004170E0(*pa, pS[5]);
         pS = (void **)pS[7];
     }
     return mask;
@@ -1782,11 +1829,14 @@ static __declspec(noinline) int Helper00414B80(int size, int preserve,
 static __declspec(noinline) void *Helper004129A0(void *db, void *sub,
                                                    int size, ...)
 {
-    // R5: db/sub address-taken (stack homes), size consumed
-    // first (edx=size as arg3). R4 db-deref-first gave
-    // ecx=db/eax=size at 415510 (orig edx=size, db/sub pushed).
+    // R6: db2/sub2 copies live across the alloc call grab the
+    // first register slots so size falls to edx (R5 address-
+    // taken db/sub alone gave lea ecx,[ebx*8+0x10] at 415510,
+    // the sole diff; orig lea edx,[ebx*8+0x10], db/sub pushed).
     void **pdb = &db;
     void **psub = &sub;
+    void *db2 = db;
+    void *sub2 = sub;
     void *pNew = 0;
     if (size <= 0)
         return *psub;
@@ -1795,9 +1845,11 @@ static __declspec(noinline) void *Helper004129A0(void *db, void *sub,
         if (pNew && *psub) {
             memcpy(pNew, *psub,
                    *(unsigned short *)((char *)*pdb + 0xe8));
-            Helper00408130(*pdb, *psub);
+            Helper00408130(db2, sub2);
         }
     }
+    if (db2 == sub2)
+        return pNew;
     return pNew;
 }
 static __declspec(noinline) int Helper0040B0A0(int val, void *fd, int lo,

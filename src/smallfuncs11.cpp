@@ -696,29 +696,33 @@ void Func00403930(int x, int y)
 void *Func0040AE90(void *p_)
 {
     // Orig: p in ESI, &cur->m_8 in EDI live across the
-    // call, pp homed in the param slot, i++ after the call.
-    // R4 obj (same 96 bytes) put p in EDI and a separate
-    // cur in ESI, rematerializing [esi+8] after the call
-    // instead of holding &cur->m_8 in EDI.  Orig has no
-    // cur register at all: EAX=pp flows straight into
-    // ESI=p, EDX=next is stored to the pp slot late.
-    // So drop the cur local: work on pp directly, keep
-    // next in its own local, assign p=pp before pp=next.
-    // Volatile pp keeps the home slot + reload per call.
+    // call, pp homed in the param slot, next in EDX stored
+    // to the pp slot late, cur->m_c store after the arg
+    // pushes, i++ after the call.  R5 dropping the cur
+    // local overshot (104 vs 96); R4 cur form was same
+    // size but put p in EDI/cur in ESI.  Back to the cur
+    // form with twists: pp non-volatile (its address is
+    // taken, so it homes to the slot and reloads after
+    // the call anyway; volatile caused double loads),
+    // next/oldp named locals in orig load order, and i
+    // incremented as a separate statement after the call.
     CNode0040AE30 *p = (CNode0040AE30 *)p_;
     CNode0040AE30 **nextp = &p->m_8;
-    CNode0040AE30 *volatile pp = *nextp;
+    CNode0040AE30 *pp = *nextp;
     int i = 1;
     *nextp = 0;
     p->m_c = 0;
     while (pp) {
-        CNode0040AE30 **cnextp = &pp->m_8;
-        CNode0040AE30 *next = *cnextp;
-        pp->m_c = p;
-        p = pp;
+        CNode0040AE30 *cur = pp;
+        CNode0040AE30 *next = cur->m_8;
+        CNode0040AE30 **cnextp = &cur->m_8;
+        CNode0040AE30 *oldp = p;
         pp = next;
+        p = cur;
+        cur->m_c = oldp;
         *cnextp = (CNode0040AE30 *)Func0040AE30(
-            (CNode0040AE30 *)&pp, i++);
+            (CNode0040AE30 *)&pp, i);
+        i++;
     }
     return p;
 }

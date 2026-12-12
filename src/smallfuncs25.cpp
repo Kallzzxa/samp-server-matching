@@ -311,20 +311,25 @@ int CUnk0049DCC0::Wrap(float t)
             flag &= ~1;
             m_96 = flag;
             // Round 4 volatile on both sides of each copy
-            // fixed the order but flipped registers (obj
-            // copies through EAX/EDX/EAX + mov eax,1 before
-            // the last store; orig all three through EDX,
-            // mov eax,1 between last load and store; same
-            // size, 4 bytes differ).  Round 5: volatile only
-            // on the FIRST copy -- that is the barrier that
-            // stops the hoist above the flag store (round 3
-            // failure); the plain second/third copies should
-            // then allocate through EDX like orig, with
-            // retval=1 materializing in EAX after.
+            // fixed the order but flipped registers; round 5
+            // volatile only on the first copy interleaved
+            // the loads.  Round 6 keeps the first-copy
+            // volatile barrier (stops the hoist above the
+            // flag store, round 3 failure) and returns 1
+            // directly (see below).
             *(volatile int *)&m_3a = *(volatile int *)&m_86;
             *(int *)&m_3e = *(int *)&m_8a;
             *(int *)&m_42 = *(int *)&m_8e;
-            retval = 1;
+            // Round 6: return 1 directly instead of
+            // retval = 1.  Round 5 was same-size with the
+            // copies interleaved load/load/store/load/store/
+            // store through EAX/EDX and mov eax,1 after the
+            // last store; orig is strict load/store x3
+            // through EDX with mov eax,1 between the last
+            // load and store.  A direct return reserves EAX
+            // for the result, which should push the copies
+            // to EDX and let the mov eax,1 schedule early.
+            return 1;
         } else {
             float r = 1.0f / (d / t);
             m_3a = (m_86 - m_3a) * r + m_3a;
@@ -372,10 +377,21 @@ void Func0049E3A0(const char *s)
     }
     const char *str = s;
     char *buf;
-    char *p;
     buf = Helper0049F654(strlen(str) + g_0051C1A8 + 2);
     memcpy(buf, g_0051C1A4, g_0051C1A8);
-    p = buf + g_0051C1A8;
+    // Round 6: p declared at its point of use, after the
+    // first memcpy.  Round 5 (str,buf,p declared up front)
+    // still ran the first strlen before the pushes, homed
+    // p in EBP and reloaded s from its slot into EDX
+    // (obj 211 vs orig 210); orig pushes ebx/ebp/esi/edi
+    // before the first strlen, s in EBP, buf in EBX (mov
+    // ebx,eax only after the first memcpy), cursor in
+    // EAX.  A late-declared p cannot claim EBP ahead of
+    // str, and buf assigned before p exists should claim
+    // EBX.  (Round 1 had p at point of use but with the
+    // nested-if guard and strlen+p-buf length form; the
+    // early-return guard + p-buf+strlen form is round 3+.)
+    char *p = buf + g_0051C1A8;
     *(unsigned short *)p = (unsigned short)strlen(str);
     p += 2;
     memcpy(p, str, strlen(str));

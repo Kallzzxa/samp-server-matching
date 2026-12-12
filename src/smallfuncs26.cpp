@@ -169,12 +169,18 @@ int Func004A8A28(double x)
     // (21 vs 22).  Round 4: positive return first -- orig
     // is jz over the plain ret to reload+ret, i.e. the
     // masked return is the first return block in layout.
-    // Round 5: ternary form -- the if forms all merged to
-    // jne over the reload (21 vs orig 22, jz over plain ret).
+    // Round 6: switch form -- if/ternary/goto all merged to
+    // jne over the reload (21 vs orig 22).  A one-case
+    // switch puts the default (masked) ret as fallthrough
+    // and the case (reload) block after it: orig jz +1/ret/
+    // reload/ret.
     unsigned int r = ((unsigned int *)&x)[1] & 0x7ff00000;
-    return r == 0x7ff00000
-               ? *(volatile int *)((char *)&x + 4)
-               : (int)r;
+    switch (r) {
+    case 0x7ff00000:
+        return *(volatile int *)((char *)&x + 4);
+    default:
+        return (int)r;
+    }
 }
 #pragma optimize("s", on)
 
@@ -239,7 +245,11 @@ extern "C" int _ms_p5_test_fdiv(void)
     // expression, twist: if-return instead of ternary
     // (orig fcomp / test ah,41 / jnz to xor eax, fallthrough
     // xor+inc).
-    s.z = s.x - (s.x / s.y) * s.y;
+    // Round 6: negated-difference form.  The plain form
+    // read volatile s.x ahead of the quotient (extra fld
+    // + fsubp, 66 vs 64); writing the quotient first and
+    // s.x last makes the final op orig's fsubr mem.
+    s.z = -((s.x / s.y) * s.y - s.x);
     if (s.z > 1.0)
         return 1;
     return 0;
@@ -469,12 +479,14 @@ extern const double g_004B80D8;
 extern "C" int _d_inttype(double x)
 {
     if (!(Helper004A250B(x) & 0x90)) {
-        // Round 5: R4 plain y made it worse (101 vs 110; R3
-        // volatile y was same-size with fld x/fld y swapped).
-        // Revert to volatile y, twist: reversed compare
-        // y == x so the slot reload schedules after fld x.
-        volatile double y = Helper004ADF5D(x);
-        if (y == x) {
+        // Round 6: address-taken plain y.  Volatile y (R3/R5,
+        // both operand orders) scheduled the volatile reload
+        // ahead of fld x -- the only diff, same size; plain
+        // y (R4) stayed in ST (101 vs 110).  Taking &y homes
+        // it to [ebp-8] like orig without volatile ordering.
+        double y = Helper004ADF5D(x);
+        double *yp = &y;
+        if (x == *yp) {
             y = x / g_004B80D8;
             if (Helper004ADF5D(y) == y) {
                 return 2;
@@ -524,10 +536,11 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // local was obj 116 vs orig 114.
     // Round 2: orig entry is and [ebp-4],0; volatile init
     // emitted mov [ebp-4],0 later (+3).
-    // Round 5: R4 b-local made it worse (116 vs 114; R3
-    // decrementing the parameter was 115).  Revert to the
-    // parameter decrement, twist: explicit memset for the
-    // tail (orig rep stosd) instead of the element loop.
+    // Round 6: revert-with-twist toward R3 (parameter
+    // decrement + element loop, 115 vs 114; R5 memset was
+    // not intrinsic-expanded and regressed to 132).  Twist:
+    // tail loop stores with &= 0 (orig xor eax / rep stosd
+    // idiom) instead of plain = 0.
     volatile int carry;
     carry &= 0;
     bit -= 1;
@@ -542,8 +555,9 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
         }
     }
     m[i] &= (unsigned int)-1 << s;
-    if (i < 2)
-        memset(&m[i + 1], 0, (2 - i) * sizeof(unsigned int));
+    for (i++; i < 3; i++) {
+        m[i] &= 0;
+    }
     return carry;
 }
 #pragma optimize("y", on)

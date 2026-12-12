@@ -196,15 +196,18 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // adc edx,0 (frame 0x28 vs orig 0x2c).
     // Round 4 volatile i made it WORSE (1586 vs orig 1595,
     // frame shrank to 0x20; round 3 plain was 1590/0x28).
-    // Revert to plain unsigned with a twist: i initialized
-    // at declaration, BEFORE the ACK branch, so it is live
-    // across the Serialize call and must home in callee-
-    // saved EBX as the zero register (orig mov ebx,0 /
-    // adc edx,ebx), then spill to its slot at the priority
-    // loop.  Round 3 initialized i=0 after the branch and
-    // the compiler proved it zero and strength-reduced it
-    // away (adc edx,0, countdown loop, no slot).
-    unsigned int i = 0;
+    // Round 5 i initialized at declaration also failed
+    // (1590, frame 0x28 vs orig 0x2c): the compiler proved
+    // i zero, so no EBX zero register (adc edx,0), no i
+    // slot, and QueuePop stored the wrapped head with a
+    // c7 imm32 instead of mov [edi+4],ebx.  Orig
+    // materializes the zero twice: mov ebx,0 in the
+    // Serialize arm (before adc edx,ebx) and xor ebx,ebx
+    // in the needWrite0=1 arm.  Round 6: i declared
+    // uninitialized and assigned i = 0 inside each arm of
+    // the ACK branch (see below), so the zero is
+    // materialized per-arm in EBX and i owns a slot.
+    unsigned int i;
 
     maxBits = mtuSize - 0x1c;
     if (m_484.Get())
@@ -221,16 +224,20 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
             if (m_1c.Size() == 0)
                 m_28 = currentTime;
             needWrite0 = 0;
+            i = 0;
         } else {
             m_28 = currentTime;
             needWrite0 = 1;
+            i = 0;
         }
     } else {
         needWrite0 = 1;
+        i = 0;
     }
 
-    // i was initialized at declaration (round 5, see there);
-    // the priority loop reuses it without re-initializing.
+    // i was assigned 0 in each ACK-branch arm (round 6, see
+    // the declaration); the priority loop reuses it without
+    // re-initializing.
     // Drain the resend queue.
     while (QueueSize45(&m_58) > 0) {
         packet = m_58.m_0[m_58.m_4];
@@ -386,8 +393,19 @@ static int Helper004085D0_45(const char *z, double *r);
 static int Helper00407580_45(const char *z, CDate45 *p); // parseHhMmSs
 extern int __fastcall Helper00408380_45(const char *z);  // sqlite3Strlen30
 
-static int Func00411CD0(const char *zMod, CDate45 *p)
+static int Func00411CD0(const char *const zMod,
+                        CDate45 *const p)
 {
+    // Round 6: top-level const on both parameters (not
+    // mangled, so the units.csv symbol is unchanged).
+    // Rounds 1-5 anchor shapes never steered p into EBX:
+    // obj is 1765 vs orig 1757 with push ebx / mov
+    // ebx,ecx at entry and pop ebx at every exit (p passed
+    // in ECX, homed in EBX).  Orig takes p in EBX
+    // directly and never pushes it.  A const parameter is
+    // never reassigned, so the allocator can home it in a
+    // callee-saved register from the start instead of
+    // treating ECX as its home and copying.
     // Orig stores rc to its stack slot at every assignment
     // and reloads it at the return (mov [esp+8],0 / mov
     // eax,[esp+8]); plain int folds several exits to xor
@@ -664,6 +682,18 @@ extern void Helper00408130_45(void *db, char *z); // sqlite3DbFree
 // the compiler cannot discard, keeping the external
 // cdecl convention -- a static would risk the register-
 // arg convention, orig is 10 stack args).
+// Round 6: this function is ALREADY a non-static free
+// function, so the de-static emission lever does not
+// apply.  The MISSING SYM cause is a mangling typo in
+// config/units.csv: the row encodes 9 arguments
+// (?Func004402E0@@YAXPAUCParse45@@PAUCTable45@@HHPAHHHHPAH@Z
+// = ptr,ptr,int,int,int*,int,int,int,int*) but the
+// definition and the original both have 10 (orig loads
+// the 10th arg, pbMayReplace, at [esp+0x78] after
+// sub esp,0x40 + 4 pushes).  Coordinator: change the
+// row to
+// ?Func004402E0@@YAXPAUCParse45@@PAUCTable45@@HHPAHHHHHPAH@Z
+// (one more H).  No source change needed for emission.
 __declspec(noinline) void Func004402E0(
     CParse45 *pParse, CTable45 *pTab, int baseCur,
                   int regRowid, int *aRegIdx, int rowidChng,

@@ -289,7 +289,17 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     m_3c0++;
 
     CBit0045F7F0 bs((char *)data, (unsigned int)length, 0);
-    __int64 time = Func0044E970();
+    // R6 packet-in-ebp lever: orig stack-loads time ([esp+0x18]/
+    // [esp+0x1c]) at every use and never keeps time.hi in a
+    // callee-saved reg across the packet loop, so ebx is free for
+    // the hole-queue head/diff (orig 0x55c mov ebx,[esi+0x428];
+    // 0x57f movzx ebx,ax) and packet stays in ebp end to end.
+    // R5 obj instead promotes time.hi into ebx at the
+    // Method0045ECA0 call (obj 0x46c), forcing the queue head/
+    // diff into ebp (obj 0x542/0x565) and ~8 packet reloads
+    // mov ebp,[esp+0x10]. volatile time forces the orig
+    // stack-load pattern and should free ebx / pin packet=ebp.
+    volatile __int64 time = Func0044E970();
     CRangeList0045F7F0 ackRanges;
 
     bs.ReadBit(&hasAcks);
@@ -402,16 +412,21 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             }
             *m_424.GetCircular((unsigned short)diff) = 0;
         } else {
+            // R6 frame lever: R5 frame is 0x15c vs orig 0x154
+            // (+8), shifting bs/EH/arg displacements +8. The
+            // separate expiry and zero __int64 locals take two
+            // 8-byte slots (obj expiry [esp+0x48], zero
+            // [esp+0x50]); reusing one local for both pushes
+            // removes one slot, targeting frame 0x154 and the
+            // orig bs [esp+0x50] / EH [esp+0x16c] displacements.
+            __int64 expiry;
             while ((unsigned int)(unsigned short)diff >
                    m_424.Size()) {
-                __int64 expiry =
-                    time + (__int64)m_2e0 * 1000;
+                expiry = time + (__int64)m_2e0 * 1000;
                 m_424.Push(&expiry);
             }
-            {
-                __int64 zero = 0;
-                m_424.Push(&zero);
-            }
+            expiry = 0;
+            m_424.Push(&expiry);
         }
         while (m_424.Size() > 0 && m_424.m_0[m_424.m_4] < time) {
             m_424.Pop();

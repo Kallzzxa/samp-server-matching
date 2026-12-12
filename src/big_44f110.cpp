@@ -210,20 +210,40 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // round 4 -- pure scheduler coin-flips, permuter
         // candidates if the change below does not move them.
         //
-        // Fifth hypothesis, structural: split the GetTime call
-        // into a named currentTime local, as the medium branch
-        // has, instead of inlining it in the elapsedTime
-        // initializer. That changes the statement forest at the
-        // head of this (single huge) basic block, which is what
-        // VC7.1 list-scheduler priorities are computed from;
-        // the operand-order and /8 changes only reshaped
-        // subtrees inside the sprintf argument forest and moved
-        // nothing. Codegen for the call/sub/unsigned->float
-        // sequence itself should be unchanged (same size).
-        unsigned int currentTime = Helper0044E910();
+        // Round 5 (named currentTime local) was exactly
+        // neutral: the R5 obj hex is byte-identical to R4
+        // (same 2341, ndiff 74, first diff +0x2d8), so it is
+        // reverted here to the inline GetTime form.
+        //
+        // Sixth hypothesis, structural: hoist the two tail
+        // KBits/sec doubles out of the sprintf argument list
+        // into named locals computed before the call, in
+        // sent-then-received order. Three of the six clusters
+        // (+0x2d8, +0x310, +0x373) are the actualBitsReceived
+        // u64->double conversion staging (load [esi+0xe0] into
+        // ebx, store [esp+0x50], load [esi+0xe4]) and the
+        // messagesInInternalOutputQueue load [esi+0x108]
+        // rotating around that conversion's fmul: in orig the
+        // e0 load sits one staging-copy earlier and the 0x108
+        // load sinks after [esi+0x94]/[esi+0xe8], i.e. the
+        // conversion subtree outranks the plain field loads.
+        // As sprintf arguments the conversions are subtrees of
+        // the one huge call forest (rounds 1/2/5 reshaped
+        // subtrees or the block head and moved nothing); as
+        // preceding statements they enter the scheduler as
+        // their own trees, which is the untested lever. The
+        // locals are single-use, so they should stay on the
+        // x87 stack and fstp straight into the argument slots
+        // as now (same size); packetloss stays inline so the
+        // +0x4e6 cluster remains a control.
         float elapsedTime =
-            (currentTime - s->connectionStartTime) * 0.001f;
+            (Helper0044E910() - s->connectionStartTime) * 0.001f;
         double inverseElapsedTime = 1.0 / elapsedTime;
+        double kbitsPerSecondSent =
+            (double)s->actualBitsSent * inverseElapsedTime * 0.001;
+        double kbitsPerSecondReceived =
+            (double)s->actualBitsReceived * inverseElapsedTime *
+            0.001;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"
@@ -322,9 +342,8 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->messagesInInternalOutputQueue,
             s->bitsPerSecondOverLastSecond * 0.001,
             (double)elapsedTime,
-            (double)s->actualBitsSent * inverseElapsedTime * 0.001,
-            (double)s->actualBitsReceived * inverseElapsedTime *
-                0.001);
+            kbitsPerSecondSent,
+            kbitsPerSecondReceived);
     } else if (verbosityLevel == 4) {
         // Low: same counters as medium, without the rates.
         Helper0049F710(

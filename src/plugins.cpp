@@ -218,15 +218,16 @@ void CPlugins::DoAmxUnload(void *pAmx)
 }
 
 // 0x0046a5d0
-// Round-4 /Os pragma FALSIFIED: obj 309 vs orig 360 (was 345
-// under /Ot) -- /Os also dropped the GetProcAddress edi cache.
 // Orig has no zero register and imm NULL stores
-// (mov [esi+0x18],0); obj allocated ebx=0 for the three
-// volatile NULL stores.  Round 5: memset-shaped NULL stores,
-// which materialize as imm stores and are not elided as
-// redundant against the inlined ctor zeroing the way plain
-// assignments were (round 1), without giving the allocator a
-// reusable zero value.
+// (mov [esi+0x18],0 etc.), test eax,eax compares, and reloads
+// Load for its test.  Volatile NULL stores (rounds 1-4) and
+// memset NULL stores (round 5) both gave the allocator a
+// reusable ebx=0 (345 vs 360; /Os pragma round 4: 309).
+// Round 6: NULL stores as int stores through a char*+offsetof
+// address, which alias analysis cannot prove redundant
+// against the inlined ctor zeroing (plain assignments were
+// elided, round 1) and which materialize as imm stores
+// without a reusable zero value, so ebx=0 should die.
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {
     // Orig zeroing shape (edx=this, ecx=0, esi after) is the
@@ -257,15 +258,17 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
             pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
         } else {
-            memset(&pPluginData->AmxLoad, 0, sizeof(AmxLoad_t));
-            memset(&pPluginData->AmxUnload, 0, sizeof(AmxUnload_t));
+            *(int *)((char *)pPluginData +
+                     offsetof(PluginData_s, AmxLoad)) = 0;
+            *(int *)((char *)pPluginData +
+                     offsetof(PluginData_s, AmxUnload)) = 0;
         }
 
         if (pPluginData->dwSupportFlags & SUPPORTS_PROCESS_TICK) {
             pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
         } else {
-            memset(&pPluginData->ProcessTick, 0,
-                   sizeof(ProcessTick_t));
+            *(int *)((char *)pPluginData +
+                     offsetof(PluginData_s, ProcessTick)) = 0;
         }
 
         if (!pPluginData->Load(m_pPluginData)) {

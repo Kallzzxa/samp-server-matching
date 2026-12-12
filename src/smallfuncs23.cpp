@@ -128,18 +128,20 @@ extern "C" int __stdcall __crtInitCritSecNoSpinCount(void *p, int spin)
 extern unsigned int g_004EC7B4;
 extern __declspec(noreturn) void Helper004A9F0C();
 
-// Orig: jne +1 / ret / jmp fail.  Round 5: equality test with
-// explicit else plus noreturn fail helper (goto layout in R4
-// still inverted to je/jmp/ret).
+// Orig: jne +1 / ret / jmp fail.  Every source form under
+// global optimisation inverted to je/jmp/ret (R1-R5: both
+// polarities, goto, else, noreturn/plain).  Round 6: block
+// reordering is the global optimiser's doing, so compile
+// this one with "g" off and the natural inequality form --
+// fallthrough ret, fail jump after it.
 #pragma optimize("t", on)
+#pragma optimize("g", off)
 void __fastcall Func004A9F3D(unsigned int cookie)
 {
-    if (cookie == g_004EC7B4) {
-        return;
-    } else {
+    if (cookie != g_004EC7B4)
         Helper004A9F0C();
-    }
 }
+#pragma optimize("g", on)
 #pragma optimize("s", on)
 
 // 0x004a39ba (__unlock)
@@ -301,19 +303,24 @@ extern "C" char *_itoa(int val, char *buf, int radix)
 // compiler drop it, 42 vs 45).
 extern "C" int _errcode(unsigned char arg)
 {
+    // Round 6: result-variable form.  Orig shares one
+    // push/pop return tail for 5/2/3 but returns 1 inline
+    // (xor/inc) and the (arg&2)<<1 tail separately; the
+    // all-return form cross-jumped one tail too many
+    // (42 vs 45 in both R4 and R5).
+    int r;
     if (arg & 0x20) {
-        return 5;
-    }
-    if (arg & 8) {
+        r = 5;
+    } else if (arg & 8) {
         return 1;
+    } else if (arg & 4) {
+        r = 2;
+    } else if (arg & 1) {
+        r = 3;
+    } else {
+        return ((unsigned int)arg & 2) << 1;
     }
-    if (arg & 4) {
-        return 2;
-    }
-    if (arg & 1) {
-        return 3;
-    }
-    return ((unsigned int)arg & 2) << 1;
+    return r;
 }
 
 // 0x004af94f (___shr_12) / 0x004af921 (___shl_12)
@@ -322,26 +329,34 @@ extern "C" int _errcode(unsigned char arg)
 #pragma optimize("t", on)
 extern "C" void __shr_12(unsigned int *p)
 {
-    // Round 5: hi/mid locals only, lo read field-form in the
-    // p[0] store (orig loads lo late into ECX, after the p[1]
-    // store; all-up-front in R4 swapped hi/mid registers),
-    // shifted-in bit first in the p[0] or-expression only.
+    // Round 6: explicit copies for the shifted-in bits, in
+    // orig copy order (EDI=mid copy, ESI=hi copy) with the
+    // originals shifted right in place (ECX=mid, EDX=hi).
+    // R5 (hi/mid only) allocated hi=ECX/mid=EDX, same size,
+    // four register bytes swapped.
     unsigned int hi = p[2];
     unsigned int mid = p[1];
-    p[1] = (mid >> 1) | (hi << 31);
-    p[0] = (mid << 31) | (p[0] >> 1);
+    unsigned int midCopy = mid;
+    unsigned int hiCopy = hi;
+    p[1] = (mid >> 1) | (hiCopy << 31);
+    p[0] = (p[0] >> 1) | (midCopy << 31);
     p[2] = hi >> 1;
 }
 
 extern "C" void __shl_12(unsigned int *p)
 {
-    // Round 5: pure field-form reverse order, no locals (R4
-    // locals made it worse, 44 vs 46; orig lo copy in ESI with
-    // add esi,esi, mid in EDI, hi loaded late into ECX, p[1]
-    // and p[2] stored after pop edi).
-    p[2] = (p[2] << 1) | (p[1] >> 31);
-    p[1] = (p[1] << 1) | (p[0] >> 31);
-    p[0] <<= 1;
+    // Round 6: revert-with-twist toward the best form (R3
+    // all-up-front reverse stores, 45 vs 46; R5 field-form
+    // regressed to 43).  Twist: shift forms throughout
+    // instead of R3's lo+lo/mid+mid (orig add esi,esi for
+    // lo but lea esi,[edi+edi] for mid, hi late in ECX,
+    // p[1]/p[2] stored after pop edi).
+    unsigned int lo = p[0];
+    unsigned int mid = p[1];
+    unsigned int hi = p[2];
+    p[2] = (hi << 1) | (mid >> 31);
+    p[1] = (mid << 1) | (lo >> 31);
+    p[0] = lo << 1;
 }
 #pragma optimize("s", on)
 

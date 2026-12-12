@@ -274,8 +274,12 @@ struct CArg00490A40 {
 struct CSub00490A40 {
     int m_0;
     char m_buf[16];
-    int m_14;
-    unsigned int m_18;
+    // Round 6: m_14/m_18 volatile so the init stores act as a
+    // scheduling barrier (orig push 0 / stores m_18=15,m_14=0 /
+    // push ebp / mov ecx,edi / m_buf[0]=0; plain fields let the
+    // push ebp + ecx=edi hoist ahead of both stores).
+    volatile int m_14;
+    volatile unsigned int m_18;
     int m_1c;
     CSub00490A40() {}
     CSub00490A40(void *p, int a, int b)
@@ -862,16 +866,17 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     // (obj 59 vs orig 67).
     CNode00407D30 *volatile *pp =
         (CNode00407D30 *volatile *)&p->m_c;
-    while (*pp) {
-        // Round 5: named next load (orig mov eax,[eax] / cmp
-        // eax,edx / mov ecx,eax on the first iteration; direct
-        // *pp compare folded to cmp [eax],edx, obj 2 short).
-        CNode00407D30 *next = *pp;
+    // Round 6: for-loop with p/pp update in the header (orig
+    // mov ecx,eax / mov esi,[ecx+0xc] / test esi / lea eax,
+    // [ecx+0xc]; while form scheduled esi=[eax+0xc] first and
+    // strength-reduced pp to add eax,0xc).
+    CNode00407D30 *next;
+    for (; *pp; p = next,
+               pp = (CNode00407D30 *volatile *)&p->m_c) {
+        next = *pp;
         if (next == node) {
             break;
         }
-        p = next;
-        pp = (CNode00407D30 *volatile *)&p->m_c;
     }
     if (p->m_c == node) {
         p->m_c = node->m_c;
@@ -929,6 +934,11 @@ struct CUnk0040F100 {
     unsigned char m_b18;
 };
 
+// Round 6: /Os shape for this function only (orig arr in ECX,
+// i in EAX, esi=11-i recomputed per iteration with push esi
+// only around the second loop; /O2 pinned arr in ESI at
+// entry and strength-reduced 11-j to inc, obj 77 vs 71).
+#pragma optimize("s", on)
 void __fastcall Fill0040F100(int dummy, CUnk0040F100 *p)
 {
     // Orig caches arr in ECX across both loops and recomputes
@@ -953,6 +963,7 @@ void __fastcall Fill0040F100(int dummy, CUnk0040F100 *p)
         arr[p->m_4] = 1;
     }
 }
+#pragma optimize("t", on)
 
 // 0x0048c230
 struct CUnk0048C230 {
@@ -994,11 +1005,15 @@ extern int __stdcall Helper0049B970(unsigned int *a, unsigned int *b,
 // a/b by one slot and added a mov ecx,eax (obj 74 vs orig 72).
 // Mangling becomes ?Wrap0049B9F0@@YGXHHPAUCStruct0049B9F0@@@Z
 // (units.csv must be updated to match).
-void __stdcall Wrap0049B9F0(int a, int b, CStruct0049B9F0 *out)
+void __stdcall Wrap0049B9F0(volatile int a, int b,
+                            CStruct0049B9F0 *out)
 {
     // Round 5: bb local declared before local (orig edx=b loaded
     // first, a reloaded into EAX after lea/push &local; bare
     // params preloaded ecx=b/edx=a).
+    // Round 6: volatile a (top-level volatile is not mangled)
+    // forces the a reload into EAX after lea/push &local and
+    // lets bb take EDX (round 5 gave ecx=b, edx=a preloaded).
     unsigned int *bb = (unsigned int *)b;
     CStruct0049B9F0 local;
     Helper0049B970((unsigned int *)a, bb,
@@ -1020,10 +1035,12 @@ extern int __stdcall Helper0049B8F0(unsigned int *a, unsigned int *b,
 // ECX/EDX interleaved copy.  Mangling becomes
 // ?Wrap0049BC40@@YGXHHPAUCStruct0049BC40@@@Z (units.csv must
 // be updated to match).
-void __stdcall Wrap0049BC40(int a, int b, CStruct0049BC40 *out)
+void __stdcall Wrap0049BC40(volatile int a, int b,
+                            CStruct0049BC40 *out)
 {
     // Round 5: bb local declared before local (same orig shape
     // as 0x49b9f0: edx=b first, a reloaded into EAX late).
+    // Round 6: volatile a, same lever as 0x49b9f0.
     unsigned int *bb = (unsigned int *)b;
     CStruct0049BC40 local;
     Helper0049B8F0((unsigned int *)a, bb,
@@ -1266,7 +1283,7 @@ CNode0044AA10 *Find0044AA10(CUnk0044AA10 *p, int a, int b, int c)
 // 0x00463110
 struct CUnk00463110 {
     unsigned char Helper1(int a);
-    int Helper2(int a, bool *flag);
+    int Helper2(int a, int *flag);
     void Helper3(int a, int p);
     unsigned char Wrap(int a);
 };
@@ -1281,7 +1298,11 @@ unsigned char CUnk00463110::Wrap(int a)
     // Round 5: bool flag declared first (orig push ebx, flag in
     // the dead arg slot, mov bl,[esp+0x10], return bl; uchar
     // flag gave cl + stack reload).
-    bool flag;
+    // Round 6: int flag (bool/uchar flag took CL and reloaded
+    // from the stack for the return, obj 3 short; a full int
+    // live across Helper3 should take callee-saved EBX, mov
+    // bl,[esp+0x10] / test bl,bl / mov al,bl as orig).
+    int flag;
     int aa = a;
     if (Helper1(aa)) {
         return 1;
@@ -1290,7 +1311,7 @@ unsigned char CUnk00463110::Wrap(int a)
     if (flag) {
         Helper3(aa, p);
     }
-    return flag;
+    return (unsigned char)flag;
 }
 
 // 0x00496b70
@@ -1366,8 +1387,10 @@ void CUnk0046A580::PushBack(const int *value)
         // Orig: edx=value, eax=m_8 (push edx/1/eax).  Round 5:
         // end local only, value passed as the bare parameter
         // (v/end pair gave eax=value, edx=end).
-        int *end = m_8;
-        Helper(end, 1, value);
+        // Round 6: field-form m_8 inline, no end local (the end
+        // local loaded into EDX and value into EAX; inline
+        // field read should load value first into EDX).
+        Helper(m_8, 1, value);
     }
 }
 

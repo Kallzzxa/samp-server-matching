@@ -48,7 +48,7 @@
 #define R4(v,w,x,y,z,i) z += (w^x^y) + BLK(i) + 0xCA62C1D6 + ROL(v,5); \
                         w = ROL(w,30);
 
-/* Mega batch 17 scheduler experiment, round 5 (permuter-style).
+/* Mega batch 17 scheduler experiment, round 6 (permuter-style).
  * Baseline (batch 16 / round 1): same size 7195, ndiff 163, all in
  * the BLK xor chain of rounds 19/24/32/35/40/48/51/56/64/67/72 --
  * exactly the rounds where block[0] (the disp0 [eax] operand) is a
@@ -56,51 +56,55 @@
  * consumes the block[0] term one position LATER than obj; rounds
  * 32/72 are pure preload/xor ordering swaps, the rest also swap
  * which term is preloaded into a register vs xored from memory.
- * Proven no-ops: declaration order of the block pointer vs a..e;
- * swapping the disp0 term with its neighbour in the WRITTEN xor
- * order; explicit pointer arithmetic *(block+idx) for every term
- * (round 1); and round 4's reference-to-array declaration
- * unsigned long (&block)[16] -- measured in ci17r4.log: obj size
- * 7195, ndiff 163, first diff +0x7b2, obj sha256 prefix
- * 3861f4b0863e3450, byte-identical to the baseline obj in
- * ci16.log.  The array-reference subscript canonicalizes to the
- * same IL as pointer subscript, so it is reverted here to keep
- * exactly one lever vs the baseline.  Round 2's compound temp
- * chain exploded to 7680 bytes.  Round 3 (11 scoped temp
- * declarations preloading the neighbour term) restored orig's
- * xor reg,[eax] pattern at the target rounds (11 in both orig
- * and round-3 obj vs 8 in baseline obj) but cascaded globally:
- * size 7197, 238 instruction-diff regions vs 22 baseline, one
- * stack-cache home slot displaced [esp+0x1c] -> [esp+0x20].
- * Round-5 hypothesis: the cascade came from the 11 scoped
- * declarations perturbing slot allocation, not from the preload
- * itself.  So declare ONE temp t at function scope alongside
- * a..e (its slot, if any, is allocated in the initial frame
- * layout) and preload by plain assignment t = block[neighbour]
- * before each of the 11 rounds, reusing the exact neighbour
- * choices and term positions proven in round 3 (block[3] round
- * 19; block[5] rounds 24/35/40/51/56/67/72; block[13] rounds
- * 32/48/64).  The other 69 rounds keep the plain macros.  If t
- * register-allocates per round with no frame growth, this should
- * keep round 3's local fix without its global slot displacement;
- * if it still cascades or grows the frame, the xor ordering is a
- * pure scheduling coin-flip for the permuter and this file should
- * revert to the plain baseline (ndiff 163).  BLKTA/BLKTC/BLKTD
- * put t at the A/C/D term position respectively. */
-#define BLKTA(i) (block[i&15] = ROL(t ^ block[(i+8)&15] ^ \
-                                    block[(i+2)&15] ^ block[i&15],1))
-#define BLKTC(i) (block[i&15] = ROL(block[(i+13)&15] ^ block[(i+8)&15] ^ \
-                                    t ^ block[i&15],1))
-#define BLKTD(i) (block[i&15] = ROL(block[(i+13)&15] ^ block[(i+8)&15] ^ \
-                                    block[(i+2)&15] ^ t,1))
-#define R1B(v,w,x,y,z,blk) z += ((w&(x^y))^y) + blk + 0x5A827999 + \
-                                ROL(v,5); w = ROL(w,30);
-#define R2B(v,w,x,y,z,blk) z += (w^x^y) + blk + 0x6ED9EBA1 + ROL(v,5); \
-                                w = ROL(w,30);
-#define R3B(v,w,x,y,z,blk) z += (((w|x)&y)|(w&x)) + blk + 0x8F1BBCDC + \
-                                ROL(v,5); w = ROL(w,30);
-#define R4B(v,w,x,y,z,blk) z += (w^x^y) + blk + 0xCA62C1D6 + ROL(v,5); \
-                                w = ROL(w,30);
+ * Proven no-ops (expression-shape class, c2 canonicalizes):
+ * declaration order of the block pointer vs a..e; swapping the
+ * disp0 term with its neighbour in the WRITTEN xor order; explicit
+ * pointer arithmetic *(block+idx) for every term (round 1); and
+ * round 4's reference-to-array declaration unsigned long
+ * (&block)[16] -- obj byte-identical to baseline, ndiff 163.
+ * Statement-level class DOES move the scheduler but cascades:
+ * round 2 compound temp chain exploded to 7680; round 3 scoped
+ * neighbour-preload temps restored orig's xor reg,[eax] pattern
+ * at the target rounds (11 vs baseline 8) but grew to 7197 with
+ * 238 diff regions and a displaced stack-cache slot; round 5
+ * single function-scope temp t with plain-assignment preloads
+ * (ci17r5b.log) also grew: obj 7197 vs orig 7195 (+2), worse
+ * than the same-size baseline -- so t is reverted here and the
+ * file is back to the exact baseline form outside the 11 rounds.
+ * Round-6 hypothesis -- statement split at the BLK assignment
+ * level, no new local: in the 11 affected rounds only, BLK(i)
+ * becomes its own statement sequenced before the z += statement,
+ * which then reloads block[i&15].  Evidence for the lever: (a)
+ * orig already schedules each round as ROL(w,30), then the full
+ * BLK xor/rol/store, then ROL(v,5)/f/add -- the split matches
+ * that phase structure in the IL instead of leaving it to the
+ * scheduler to discover inside one expression tree; (b) the BLK
+ * value already lives in a stack-cache slot at add time in orig
+ * (e.g. round 19: store [esp+0x50]/[eax+0xc], later add
+ * ebp,[esp+0x50]), so the reload should forward to that slot
+ * load and cost no extra instruction; (c) unlike rounds 2/3/5
+ * there is no new variable, so no slot allocation change and no
+ * cascade mechanism.  The other 69 rounds keep the plain macros
+ * so matched rounds cannot regress.  If CI shows size growth
+ * (reload not forwarded), a cascade, or ndiff still 163, the
+ * xor ordering is a permuter wall: revert to the plain baseline
+ * (7195, ndiff 163) and stop churning source forms; remaining
+ * untried ideas are then only balanced xor parenthesization
+ * (predicted flattened by canonicalization), uniform unsigned
+ * int * block pointer type, a __forceinline BLK helper, or a
+ * per-TU /G scheduler-model flag (coordinator config change). */
+#define R1S(v,w,x,y,z,i) BLK(i); \
+    z += ((w&(x^y))^y) + block[i&15] + 0x5A827999 + ROL(v,5); \
+    w = ROL(w,30);
+#define R2S(v,w,x,y,z,i) BLK(i); \
+    z += (w^x^y) + block[i&15] + 0x6ED9EBA1 + ROL(v,5); \
+    w = ROL(w,30);
+#define R3S(v,w,x,y,z,i) BLK(i); \
+    z += (((w|x)&y)|(w&x)) + block[i&15] + 0x8F1BBCDC + ROL(v,5); \
+    w = ROL(w,30);
+#define R4S(v,w,x,y,z,i) BLK(i); \
+    z += (w^x^y) + block[i&15] + 0xCA62C1D6 + ROL(v,5); \
+    w = ROL(w,30);
 
 namespace RakNet {
 
@@ -125,11 +129,9 @@ void SHA1::Transform(unsigned long * const state,
        through this instead makes block[2..15] disp32 accesses
        (this+0x7c..0xb0) and inflates the function by ~1 KB.
        Declared before a..e (decl-order swap was a proven no-op
-       for the remaining disp0 scheduling diff).  Round 5: t is
-       the single function-scope preload temp (see the round-5
-       experiment note above). */
+       for the remaining disp0 scheduling diff). */
     unsigned long *block = this->block;
-    unsigned long a, b, c, d, e, t;
+    unsigned long a, b, c, d, e;
 
     /* Copy buffer to block */
     memcpy(block, buffer, 64);
@@ -161,12 +163,12 @@ void SHA1::Transform(unsigned long * const state,
     R1(e,a,b,c,d,16);
     R1(d,e,a,b,c,17);
     R1(c,d,e,a,b,18);
-    t = block[3];  R1B(b,c,d,e,a,BLKTD(19));
+    R1S(b,c,d,e,a,19);
     R2(a,b,c,d,e,20);
     R2(e,a,b,c,d,21);
     R2(d,e,a,b,c,22);
     R2(c,d,e,a,b,23);
-    t = block[5];  R2B(b,c,d,e,a,BLKTA(24));
+    R2S(b,c,d,e,a,24);
     R2(a,b,c,d,e,25);
     R2(e,a,b,c,d,26);
     R2(d,e,a,b,c,27);
@@ -174,15 +176,15 @@ void SHA1::Transform(unsigned long * const state,
     R2(b,c,d,e,a,29);
     R2(a,b,c,d,e,30);
     R2(e,a,b,c,d,31);
-    t = block[13]; R2B(d,e,a,b,c,BLKTA(32));
+    R2S(d,e,a,b,c,32);
     R2(c,d,e,a,b,33);
     R2(b,c,d,e,a,34);
-    t = block[5];  R2B(a,b,c,d,e,BLKTC(35));
+    R2S(a,b,c,d,e,35);
     R2(e,a,b,c,d,36);
     R2(d,e,a,b,c,37);
     R2(c,d,e,a,b,38);
     R2(b,c,d,e,a,39);
-    t = block[5];  R3B(a,b,c,d,e,BLKTA(40));
+    R3S(a,b,c,d,e,40);
     R3(e,a,b,c,d,41);
     R3(d,e,a,b,c,42);
     R3(c,d,e,a,b,43);
@@ -190,15 +192,15 @@ void SHA1::Transform(unsigned long * const state,
     R3(a,b,c,d,e,45);
     R3(e,a,b,c,d,46);
     R3(d,e,a,b,c,47);
-    t = block[13]; R3B(c,d,e,a,b,BLKTA(48));
+    R3S(c,d,e,a,b,48);
     R3(b,c,d,e,a,49);
     R3(a,b,c,d,e,50);
-    t = block[5];  R3B(e,a,b,c,d,BLKTC(51));
+    R3S(e,a,b,c,d,51);
     R3(d,e,a,b,c,52);
     R3(c,d,e,a,b,53);
     R3(b,c,d,e,a,54);
     R3(a,b,c,d,e,55);
-    t = block[5];  R3B(e,a,b,c,d,BLKTA(56));
+    R3S(e,a,b,c,d,56);
     R3(d,e,a,b,c,57);
     R3(c,d,e,a,b,58);
     R3(b,c,d,e,a,59);
@@ -206,15 +208,15 @@ void SHA1::Transform(unsigned long * const state,
     R4(e,a,b,c,d,61);
     R4(d,e,a,b,c,62);
     R4(c,d,e,a,b,63);
-    t = block[13]; R4B(b,c,d,e,a,BLKTA(64));
+    R4S(b,c,d,e,a,64);
     R4(a,b,c,d,e,65);
     R4(e,a,b,c,d,66);
-    t = block[5];  R4B(d,e,a,b,c,BLKTC(67));
+    R4S(d,e,a,b,c,67);
     R4(c,d,e,a,b,68);
     R4(b,c,d,e,a,69);
     R4(a,b,c,d,e,70);
     R4(e,a,b,c,d,71);
-    t = block[5];  R4B(d,e,a,b,c,BLKTA(72));
+    R4S(d,e,a,b,c,72);
     R4(c,d,e,a,b,73);
     R4(b,c,d,e,a,74);
     R4(a,b,c,d,e,75);

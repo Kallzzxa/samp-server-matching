@@ -94,6 +94,28 @@
 // parameter form kept exactly as R4/R1; frame/flag slot
 // (0x360, flag [esp+0x1a] vs orig 0x35c/0x1f) untouched
 // this round so the lever is isolated.
+// Batch 17 round 6 (R5 obj 2996 vs orig 2989, +7 best yet):
+// sixth hypothesis, attacking frame 0x360 vs orig 0x35c /
+// flag slot. Normalized espM (= esp after the V46 by-value
+// arg cleanup) layout from R5 obj vs orig hex: systemAddress
+// [espM+0x10] both; orig buffer[7] [espM+0x18..0x1e] + flag
+// [espM+0x1f] = one packed 8-byte slot, first [espM+0x20],
+// bs [espM+0x144]; obj flag [espM+0x1a], found [espM+0x1b],
+// buffer [espM+0x1c..0x22], first [espM+0x24], bs
+// [espM+0x148] -- everything past buffer shifted +4. The
+// extra byte local breaking the 8-byte packing is `found`:
+// orig has NO separate found slot, its init/set/test are
+// mov byte [espM+0x18],0 / ,1 / mov al,[espM+0x18]
+// (+0x34f/+0x37b/+0x3c2), i.e. exactly buffer[0]'s slot
+// (cf. banned buffer[0]=0x24 at [espM+0x18], +0xc0). Decl
+// order swaps (R1 buffer-first, R2+ flag-first) were proven
+// inert with `found` present in every round; it was never
+// removed. Round 6 deletes the `found` local and uses
+// buffer[0] explicitly as the found flag (init 0 / set 1 /
+// test, same positions), forcing the orig slot reuse so
+// flag+buffer can pack into the single 8-byte slot and the
+// frame can drop 0x360 -> 0x35c. Else-if chain (R5),
+// lengthBits locals and parameter form untouched.
 // Round-3: round 2 inflated 3022 -> 3109. Byte-diff vs orig shows
 // the culprits were the systemAddress-field SendTo/throttle args
 // (banned+cookie sends no longer tail-merge into the shared
@@ -287,7 +309,7 @@ struct CRakB5 {                      // RakPeer
                               unsigned char b);   // get remote
     CRemoteB5 *Method00455C60(CIdB5 id, int state); // assign remote
     unsigned char Method00453AC0(char *data, int bits, int prio,
-                                 int rel, int channel, CIdB5 id,
+                                 int rel, char channel, CIdB5 id,
                                  unsigned char broadcast, int a,
                                  __int64 time);     // Send core
     int Method004538A0(CIdB5 id, unsigned char a);  // index lookup
@@ -381,11 +403,11 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         CPendingListB5 *pending = &rakPeer->m_3c4;
         CNodeB5 *first = pending->PopNode();
         CNodeB5 *node = first;
-        bool found = false;
+        buffer[0] = 0;
         while (node) {
             if (node->m_118 == 1 &&
                 node->m_0.Equal(&systemAddress)) {
-                found = true;
+                buffer[0] = 1;
                 if (node == first) {
                     pending->Advance();
                     first = pending->PopNode();
@@ -398,7 +420,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         }
         if (first)
             pending->SetHead(first);
-        if (found) {
+        if (buffer[0]) {
             CPacketB5 *packet = Alloc0044FD50(1);
             packet->m_10[0] = data[0];
             packet->m_c = 8;

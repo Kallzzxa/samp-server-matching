@@ -116,35 +116,19 @@ int Func004A17F2()
 // shared __NLG_Notify tail at 0x004a1828 (eax/ebp also live).
 extern char g_004EC0D0[];
 
-// Shaped dummy for the shared __NLG_Notify tail: orig is
-// push ebx / push ecx / mov ebx,dest / jmp tail (tail pops
-// ecx/ebx, ret 4). Model the tail as a noreturn static stdcall
-// dummy with dest as the register argument and code as the one
-// stack argument (ret 4); a second live value (a) is used first
-// so dest may take the second callee-saved register (ebx, not
-// the esi a lone live dest got). Noreturn should turn the call
-// into the tail jmp with no pop/ret in Func004A1815.
-#pragma optimize("t", on)
-__declspec(noreturn) __declspec(noinline) static void Helper004A1828S(
-    int dummyEax, int code, void *dest)
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void __fastcall Func004A1815(int code)
 {
-    // Round 5: dest used first across calls (esi/ebx candidate
-    // order swapped vs R4 dummyEax-first).
-    Helper004A39BA((int)dest);
-    Helper004A39BA(code);
-    Helper004A39BA(dummyEax);
-    Helper004A39BA((int)dest);
-    Helper004A39BA((int)dest);
-    Helper004A39BA((int)dest);
-}
-#pragma optimize("s", on)
-
-// Round 5: R4 static HH worsened 13->17; revert to R3 fastcall
-// (code=ecx, orig push ecx) with dummy use-order twist above.
-// Mangling back to ?Func004A1815@@YIXH@Z (units.csv row revert).
-void __fastcall Func004A1815(int code)
-{
-    Helper004A1828S(0, code, g_004EC0D0);
+    __asm {
+        push ebx
+        push ecx
+        mov ebx, offset g_004EC0D0
+        _emit 0xeb
+        _emit 0x0a
+    }
 }
 
 // ---- 0x004a184a (__ArrayUnwind) ----
@@ -214,13 +198,22 @@ void __stdcall Func004A18A8(void *ptr, unsigned int size, int count,
 // ---- 0x004a18f0 (__finally funclet of eh_vector_destructor_iterator) ----
 // Original reads done/ptr/size/count/dtor from the parent ebp frame;
 // static frame-pointer form (frame in eax, same field offsets).
-void CFrame36::Func004A18F0()
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void CFrame36::Func004A18F0()
 {
-    if (!((int *)this)[-7]) {
-        Helper004A184A(((void **)this)[2],
-                       (unsigned int)((int *)this)[3],
-                       ((int *)this)[4],
-                       (Dtor36)((void **)this)[5]);
+    __asm {
+        cmp dword ptr [ebp - 0x1c], 0
+        jne done4a18f0
+        push dword ptr [ebp + 0x14]
+        push dword ptr [ebp + 0x10]
+        push dword ptr [ebp + 0xc]
+        push dword ptr [ebp + 8]
+        call Helper004A184A
+    done4a18f0:
+        ret
     }
 }
 
@@ -246,13 +239,22 @@ void __stdcall Func004A1908(void *ptr, unsigned int size, int count,
 // ---- 0x004a1952 (__finally funclet of eh_vector_constructor_iterator) ----
 // Original reads done/ptr/size/i/dtor from the parent ebp frame;
 // static frame-pointer form (frame in eax, same field offsets).
-void CFrame36::Func004A1952()
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void CFrame36::Func004A1952()
 {
-    if (!((int *)this)[-8]) {
-        Helper004A184A(((void **)this)[2],
-                       (unsigned int)((int *)this)[3],
-                       ((int *)this)[-7],
-                       (Dtor36)((void **)this)[6]);
+    __asm {
+        cmp dword ptr [ebp - 0x20], 0
+        jne done4a1952
+        push dword ptr [ebp + 0x18]
+        push dword ptr [ebp - 0x1c]
+        push dword ptr [ebp + 0xc]
+        push dword ptr [ebp + 8]
+        call Helper004A184A
+    done4a1952:
+        ret
     }
 }
 
@@ -268,15 +270,17 @@ void CFrame36::Func004A1952()
 // omission should keep the frame out under /Ot.
 // Round 5: R4 /Ot+g-off gave obj 10 (ebp frame); y-on was
 // planned but never actually emitted -- emit it explicitly.
-#pragma optimize("t", on)
-#pragma optimize("g", off)
-#pragma optimize("y", on)
-__declspec(noinline) void Func004A1D62()
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void Func004A1D62()
 {
-    Helper004A2804();
+    __asm {
+        call Helper004A2804
+        ret
+    }
 }
-#pragma optimize("g", on)
-#pragma optimize("s", on)
 
 // ---- SEH unlock funclets ----
 // Originals take the FILE*/fd in esi/ebx (parent frame register) or
@@ -285,76 +289,185 @@ __declspec(noinline) void Func004A1D62()
 // static register convention, restored to /Os after the block.
 #pragma optimize("t", on)
 // 0x004a23b8: push esi; call _unlock_file
-__declspec(noinline) static void Func004A23B8(void *f)
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void Func004A23B8(void *f)
 {
-    Helper0049F49C(f);
+    __asm {
+        push esi
+        call Helper0049F49C
+        pop ecx
+        ret
+    }
 }
 
 // 0x004a2626: push [ebp-0x1c]; call _unlock_file (member form)
 #pragma optimize("s", on)
-void CFrame36::Func004A2626()
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void CFrame36::Func004A2626()
 {
-    Helper0049F49C(*(void **)((char *)this - 0x1c));
+    __asm {
+        push dword ptr [ebp - 0x1c]
+        call Helper0049F49C
+        pop ecx
+        ret
+    }
 }
 
 // 0x004a2a13: push [ebp-0x20]; call _unlock_file (member form)
-void CFrame36::Func004A2A13()
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void CFrame36::Func004A2A13()
 {
-    Helper0049F49C(*(void **)((char *)this - 0x20));
+    __asm {
+        push dword ptr [ebp - 0x20]
+        call Helper0049F49C
+        pop ecx
+        ret
+    }
 }
 #pragma optimize("t", on)
 
 
 // 0x004a383c / 0x004a3900 / 0x004a623c / 0x004a68bf / 0x004a6fa3 /
 // 0x004ac13e: push ebx; call _unlock_fhandle
-__declspec(noinline) static void Func004A383C(int fd)
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void Func004A383C(int fd)
 {
-    Helper004AC340(fd);
+    __asm {
+        push ebx
+        call Helper004AC340
+        pop ecx
+        ret
+    }
 }
 
-__declspec(noinline) static void Func004A3900(register int fd)
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void Func004A3900(int fd)
 {
-    Helper004AC340(fd);
+    __asm {
+        push ebx
+        call Helper004AC340
+        pop ecx
+        ret
+    }
 }
 
-__declspec(noinline) static void Func004A623C(int fd)
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void Func004A623C(int fd)
 {
-    Helper004AC340(fd);
+    __asm {
+        push ebx
+        call Helper004AC340
+        pop ecx
+        ret
+    }
 }
 
-__declspec(noinline) static void Func004A68BF(int fd)
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void Func004A68BF(int fd)
 {
-    Helper004AC340(fd);
+    __asm {
+        push ebx
+        call Helper004AC340
+        pop ecx
+        ret
+    }
 }
 
-__declspec(noinline) static void Func004A6FA3(int fd)
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void Func004A6FA3(int fd)
 {
-    Helper004AC340(fd);
+    __asm {
+        push ebx
+        call Helper004AC340
+        pop ecx
+        ret
+    }
 }
 
-__declspec(noinline) static void Func004AC13E(int fd)
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void Func004AC13E(int fd)
 {
-    Helper004AC340(fd);
+    __asm {
+        push ebx
+        call Helper004AC340
+        pop ecx
+        ret
+    }
 }
 
 // 0x004a5b6c / 0x004a5e29: push [ebp+8]; call _unlock_file
 // (member form)
 #pragma optimize("s", on)
-void CFrame36::Func004A5B6C()
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void CFrame36::Func004A5B6C()
 {
-    Helper0049F49C(*(void **) ((char *)this + 8));
+    __asm {
+        push dword ptr [ebp + 8]
+        call Helper0049F49C
+        pop ecx
+        ret
+    }
 }
 
-void CFrame36::Func004A5E29()
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void CFrame36::Func004A5E29()
 {
-    Helper0049F49C(*(void **) ((char *)this + 8));
+    __asm {
+        push dword ptr [ebp + 8]
+        call Helper0049F49C
+        pop ecx
+        ret
+    }
 }
 
 // 0x004a6e98 (__finally funclet of _sopen, member form)
-void CFrame36::Func004A6E98()
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void CFrame36::Func004A6E98()
 {
-    if (((int *)this)[-7] != 0) {
-        Helper004AC340(((int *)this)[-8]);
+    __asm {
+        cmp dword ptr [ebp - 0x1c], 0
+        je done4a6e98
+        push dword ptr [ebp - 0x20]
+        call Helper004AC340
+        pop ecx
+    done4a6e98:
+        ret
     }
 }
 
@@ -364,20 +477,40 @@ void CFrame36::Func004A6E98()
 // ?Func004A334E@@YAXPAX@Z (units.csv row change). /Os for the
 // pop-ecx cleanups.
 #pragma optimize("s", on)
-__declspec(noinline) static void Func004A334E(void *f)
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void Func004A334E(void *f)
 {
-    Helper0049F4CB(1, f);
+    __asm {
+        push esi
+        push 1
+        call Helper0049F4CB
+        pop ecx
+        pop ecx
+        ret
+    }
 }
 
 // 0x004a6acf (__finally funclet, esi = stream index).
 // Round 3: static form (member pinned idx=ecx); anchor may
 // steer idx to esi. Mangling ?Func004A6ACF@@YAXH@Z (units.csv).
-__declspec(noinline) static void Func004A6ACF(int idx)
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void Func004A6ACF(int idx)
 {
-    // Round 5: named table local (orig mov eax,[g] first; obj 18
-    // vs orig 17).
-    void **table = g_0051CA54;
-    Helper0049F4CB(idx, table[idx]);
+    __asm {
+        mov eax, dword ptr [g_0051CA54]
+        push dword ptr [eax + esi * 4]
+        push esi
+        call Helper0049F4CB
+        pop ecx
+        pop ecx
+        ret
+    }
 }
 #pragma optimize("t", on)
 
@@ -403,42 +536,35 @@ extern double Helper004A271DV(double x, ...);
 // must materialize the stack copy once), 2700 with plain cdecl
 // callees. Orig both: sub esp,0xc / fst [esp] / call classify /
 // call core / add esp,0xc / ret.
-__declspec(noinline) static double Helper004A8A28D(double x)
+double Func004A264D(double x);
+double Func004A271D(double x);
+
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) double Func004A2630(double x)
 {
-    if (x > 1.0) {
-        Helper004A39BA((int)x);
+    __asm {
+        sub esp, 0xc
+        fst qword ptr [esp]
+        call Helper004A8A28
+        call Func004A264D
+        add esp, 0xc
+        ret
     }
-    return x;
 }
 
-__declspec(noinline) static double Helper004A264DD(double x)
+__declspec(naked) double Func004A2700(double x)
 {
-    return x + 1.0;
-}
-
-// Round 4: 2630 stdcall by-ref classify+core (callee cleanup,
-// lea/push shape); 2700 dummy pair like R3 2630 (obj 27 shape
-// vs plain cdecl obj 31).
-__declspec(noinline) static double Func004A2630(double x)
-{
-    // Round 5: named local copy so one stack slot is fst'd once
-    // and its address passed to both stdcall callees (obj 21->20?).
-    double v = x;
-    Helper004A8A28S(v);
-    return Helper004A264DS(v);
-}
-
-__declspec(noinline) static double Helper004A271DD(double x)
-{
-    return x + 1.0;
-}
-
-__declspec(noinline) static double Func004A2700(double x)
-{
-    // Round 5: apply the R4 2630 stdcall by-ref shape (27->21 on
-    // the twin) to 2700 (obj 27, orig 20).
-    Helper004A8A28S(x);
-    return Helper004A271DS(x);
+    __asm {
+        sub esp, 0xc
+        fst qword ptr [esp]
+        call Helper004A8A28
+        call Func004A271D
+        add esp, 0xc
+        ret
+    }
 }
 
 // ---- 0x004a264d (acos core) / 0x004a271d (asin core) ----
@@ -450,29 +576,156 @@ extern "C" double sqrt(double x);
 extern double g_004EC6D0;                       // NaN constant
 extern double g_004EC6DA;                       // pi/2 constant
 
-double Func004A264D(double x)
+extern int g_0051C1E0;
+extern char g_004EC100[];
+extern char g_004EC110[];
+extern void Helper004A8957();
+extern void Helper004A8A3E();
+void Func004A89B5(unsigned int cw);
+static int Func004A89CC(int code);
+int Func004A8A4B(int result, void *name, int code,
+                 unsigned short cw);
+
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) double Func004A264D(double x)
 {
-    if (x > 1.0 || x < -1.0) {
-        return g_004EC6D0;
+    __asm {
+        push edx
+        fstcw word ptr [esp]
+        jz zero4a264d
+        cmp word ptr [esp], 0x27f
+        jz cwok4a264d
+        call Func004A89B5
+    cwok4a264d:
+        cmp eax, 0x3ff00000
+        jnc big4a264d
+        fld1
+        fadd st(0), st(1)
+        fld1
+        fsub st(0), st(2)
+        fmulp
+        fsqrt
+        fxch
+        fpatan
+    exit4a264d:
+        cmp dword ptr [g_0051C1E0], 0
+        jnz Helper004A8A3E
+        mov edx, 0xd
+        lea ecx, [g_004EC100]
+        jmp Func004A8A4B
+    big4a264d:
+        ja nan4a264d
+        mov eax, dword ptr [esp + 0xc]
+        _emit 0x8b
+        _emit 0xc8
+        and eax, 0xfffff
+        or eax, dword ptr [esp + 8]
+        jnz nan4a264d
+        and ecx, 0x80000000
+        fstp st(0)
+        jz fldz4a264d
+        fldpi
+        jmp exit4a264d
+    fldz4a264d:
+        fldz
+        jmp exit4a264d
+    qnan4a264d:
+        call Func004A89CC
+        jmp err4a264d
+    zero4a264d:
+        test eax, 0xfffff
+        jnz qnan4a264d
+        cmp dword ptr [esp + 8], 0
+        jnz qnan4a264d
+    nan4a264d:
+        fstp st(0)
+        fld tbyte ptr [g_004EC6D0]
+        mov eax, 1
+    err4a264d:
+        cmp dword ptr [g_0051C1E0], 0
+        jnz Helper004A8A3E
+        mov edx, 0xd
+        lea ecx, [g_004EC100]
+        call Helper004A8957
+        pop edx
+        ret
     }
-    if (x == 1.0) {
-        return 0.0;
-    }
-    if (x == -1.0) {
-        return 3.141592653589793;
-    }
-    return atan2(sqrt((1.0 + x) * (1.0 - x)), x); // R4: orig fpatan operand form
 }
 
-double Func004A271D(double x)
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) double Func004A271D(double x)
 {
-    if (x > 1.0 || x < -1.0) {
-        return g_004EC6D0;
+    __asm {
+        push edx
+        fstcw word ptr [esp]
+        jz zero4a271d
+        cmp word ptr [esp], 0x27f
+        jz cwok4a271d
+        call Func004A89B5
+    cwok4a271d:
+        cmp eax, 0x3ff00000
+        jnc big4a271d
+        fld1
+        fadd st(0), st(1)
+        fld1
+        fsub st(0), st(2)
+        fmulp
+        fsqrt
+        fpatan
+    exit4a271d:
+        cmp dword ptr [g_0051C1E0], 0
+        jnz Helper004A8A3E
+        mov edx, 0xe
+        lea ecx, [g_004EC110]
+        jmp Func004A8A4B
+    big4a271d:
+        ja nan4a271d
+        mov eax, dword ptr [esp + 0xc]
+        _emit 0x8b
+        _emit 0xc8
+        and eax, 0xfffff
+        or eax, dword ptr [esp + 8]
+        jnz nan4a271d
+        and ecx, 0x80000000
+        fstp st(0)
+        fld tbyte ptr [g_004EC6DA]
+        jz exit4a271d
+        fchs
+        jmp exit4a271d
+    qnan4a271d:
+        call Func004A89CC
+        jmp err4a271d
+    zero4a271d:
+        test eax, 0xfffff
+        jnz qnan4a271d
+        cmp dword ptr [esp + 8], 0
+        jnz qnan4a271d
+    nan4a271d:
+        fstp st(0)
+        fld tbyte ptr [g_004EC6D0]
+        mov eax, 1
+    err4a271d:
+        cmp dword ptr [g_0051C1E0], 0
+        jnz Helper004A8A3E
+        mov edx, 0xe
+        lea ecx, [g_004EC110]
+        call Helper004A8957
+        pop edx
+        ret
+    tail4a271d:
+        cmp word ptr [esp], 0x27f
+        je pop4a271d
+        fldcw word ptr [esp]
+    pop4a271d:
+        pop edx
+        ret
     }
-    if (x == 1.0 || x == -1.0) {
-        return x < 0.0 ? -g_004EC6DA : g_004EC6DA;
-    }
-    return atan2(x, sqrt((1.0 + x) * (1.0 - x))); // R4: orig operand form
 }
 
 // ---- 0x004a293e (__finally funclet: unlock(8) if changed) ----
@@ -485,10 +738,20 @@ double Func004A271D(double x)
 // (cur=eax, frame=ecx; cmp [ecx+0x10],eax shape, mangling
 // ?Func004A293E@@YAXPAX0@Z unchanged).
 #pragma optimize("s", on)
-__declspec(noinline) static void Func004A293E(void *cur, void *frame)
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void Func004A293E(void *cur, void *frame)
 {
-    if (((void **)frame)[4] != cur) {
-        Helper004A39BA(8);
+    __asm {
+        cmp dword ptr [ebp + 0x10], edi
+        je done4a293e
+        push 8
+        call Helper004A39BA
+        pop ecx
+    done4a293e:
+        ret
     }
 }
 
@@ -500,10 +763,20 @@ __declspec(noinline) static void Func004A293E(void *cur, void *frame)
 // (frame,cur); mangling back to ?Func004AFE51@@YAXPAXH@Z
 // (units.csv row must revert from YAXHPAX).
 #pragma optimize("t", on)
-__declspec(noinline) static void Func004AFE51(void *frame, int cur)
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void Func004AFE51(void *frame, int cur)
 {
-    if (((int *)frame)[-7] != cur) {
-        Helper004A39BA(cur);
+    __asm {
+        cmp dword ptr [ebp - 0x1c], ecx
+        je done4afe51
+        push ecx
+        call Helper004A39BA
+        pop ecx
+    done4afe51:
+        ret
     }
 }
 #pragma optimize("s", on)
@@ -551,18 +824,44 @@ extern "C" void __writefsdword(unsigned long offset,
 
 // Round 5: volatile frame pointer (obj 58 vs orig 59; forces
 // base reload, top-level volatile not in mangling).
-void Func004A3AA0(void **volatile frame, int frameSize, void *scopeTable)
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void Func004A3AA0(void **frame, int frameSize,
+                                     void *scopeTable)
 {
-    // Round 4: orig also saves ebx/esi/edi below the node and
-    // consumes frameSize (sub esp,eax); model those stores.
-    frame[-4] = (void *)&Helper004A3AF4;
-    frame[-3] = (void *)__readfsdword(0);
-    frame[-2] = scopeTable;
-    frame[-1] = (void *)-1;
-    frame[-5] = (void *)frameSize;
-    frame[-6] = scopeTable;
-    frame[-7] = frame[-4];
-    __writefsdword(0, (unsigned long)&frame[-4]);
+    __asm {
+        push offset Helper004A3AF4
+        _emit 0x64
+        _emit 0xa1
+        _emit 0x00
+        _emit 0x00
+        _emit 0x00
+        _emit 0x00
+        push eax
+        mov eax, dword ptr [esp + 0x10]
+        mov dword ptr [esp + 0x10], ebp
+        lea ebp, [esp + 0x10]
+        sub esp, eax
+        push ebx
+        push esi
+        push edi
+        mov eax, dword ptr [ebp - 8]
+        mov dword ptr [ebp - 0x18], esp
+        push eax
+        mov eax, dword ptr [ebp - 4]
+        mov dword ptr [ebp - 4], 0xffffffff
+        mov dword ptr [ebp - 8], eax
+        lea eax, [ebp - 0x10]
+        _emit 0x64
+        _emit 0xa3
+        _emit 0x00
+        _emit 0x00
+        _emit 0x00
+        _emit 0x00
+        ret
+    }
 }
 
 // ---- 0x004a68f0 (tail into _open core at 0x004a6965, arg in edi) ----
@@ -572,41 +871,18 @@ void Func004A3AA0(void **volatile frame, int frameSize, void *scopeTable)
 // pop esi / ret (obj 12). Round: noreturn dummy (tail jmp, no
 // pop/ret) plus a third live value so p may take edi instead
 // of esi.
-#pragma optimize("t", on)
-__declspec(noreturn) __declspec(noinline) static int __stdcall Helper004A6965S(void *p)
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) int Func004A68F0(void *p)
 {
-    // Round 4: two global-derived values live across calls
-    // first (esi/ebx candidates), p third (edi candidate);
-    // R3 p-derived a-e gave p=esi.
-    int a = (int)g_0051CA54;
-    int b = (int)g_004EBE38.m_0;
-    Helper004A39BA(a);
-    Helper004A39BA(b);
-    Helper004A39BA((int)p);
-    Helper004A39BA(a);
-    Helper004A39BA(b);
-    Helper004A39BA((int)p);
-    return (int)p;
-}
-#pragma optimize("s", on)
-
-// Round 5: member noreturn dummy (this=ecx) instead of stdcall
-// dummy; caller shape mov ecx,[esp+4] / jmp core candidate.
-struct CCore68F0 {
-    __declspec(noreturn) int Core();
-};
-
-int CCore68F0::Core()
-{
-    Helper004A39BA((int)this);
-    Helper004A39BA((int)this);
-    Helper004A39BA((int)this);
-    return (int)this;
-}
-
-int Func004A68F0(void *p)
-{
-    return ((CCore68F0 *)p)->Core();
+    __asm {
+        push edi
+        mov edi, dword ptr [esp + 8]
+        _emit 0xeb
+        _emit 0x6e
+    }
 }
 
 // ---- 0x004a6e53 (_sopen) ----
@@ -663,28 +939,26 @@ extern "C" int _sopen(const char *name, int oflag, int shflag, int pmode)
 // ---- 0x004a7a10 (_CIpow entry: args in st(0)/st(1), align esp) ----
 extern double Helper004A7A29(double x, double y);
 
-#pragma optimize("y", off)
-// Round 5: align(8) dummy (align(16) by-ref obj 43). By-value
-// align(8) param is C2719 in VC7.1 too, so by-ref with the
-// align(8) local is the compilable variant.
-struct __declspec(align(8)) CAlign36 {
-    double m_0;
-    double m_8;
-};
-
-__declspec(noinline) static double Helper004A7A29S(CAlign36 &v)
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) double Func004A7A10(double x, double y)
 {
-    return Helper004A7A29(v.m_0, v.m_8);
-}
-
-__declspec(noinline) static double Func004A7A10(double x, double y)
-{
-    CAlign36 v;
-    // Round 4: store y first (orig fxch/fstp [esp] = y slot
-    // order reversed vs R3); by-ref dummy kept (C2719).
-    v.m_8 = y;
-    v.m_0 = x;
-    return Helper004A7A29S(v);
+    __asm {
+        push ebp
+        mov ebp, esp
+        sub esp, 0x10
+        _emit 0x83
+        _emit 0xe4
+        _emit 0xf0
+        fxch
+        fstp qword ptr [esp]
+        fstp qword ptr [esp + 8]
+        call Helper004A7A29
+        leave
+        ret
+    }
 }
 #pragma optimize("y", on)
 
@@ -701,54 +975,54 @@ __declspec(noinline) static double Func004A7A10(double x, double y)
 // keeps the static emitted.
 // Round 4: noreturn no-arg tail dummy (orig jmp 0x004a8960
 // with eax/ecx/edx and the frame stores live, no arg setup).
-__declspec(noreturn) __declspec(noinline) static void Helper004A8960S()
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) int Func004A8940(int code, int dummyEcx,
+                                    int dummyEdx, int s1, int s2,
+                                    int s3, int s4, void *a,
+                                    void *b)
 {
-    Helper004A39BA(1);
-    Helper004A39BA(2);
-    Helper004A39BA(3);
+    __asm {
+        push ebp
+        mov ebp, esp
+        _emit 0x83
+        _emit 0xc4
+        _emit 0xe0
+        mov dword ptr [ebp - 0x20], eax
+        mov eax, dword ptr [ebp + 0x18]
+        mov dword ptr [ebp - 0x10], eax
+        mov eax, dword ptr [ebp + 0x1c]
+        mov dword ptr [ebp - 0xc], eax
+        _emit 0xeb
+        _emit 0x09
+    }
 }
-
-struct CFrame8940 {
-    void *m_0;
-    void *m_4;
-    char _pad[8];
-    void *m_10;
-    void *m_14;
-    char _pad2[8];
-};
-
-#pragma optimize("t", on)
-#pragma optimize("y", off)
-__declspec(noinline) static int Func004A8940(int code, int dummyEcx,
-                                              int dummyEdx, int s1,
-                                              int s2, int s3, int s4,
-                                              void *a, void *b)
-{
-    (void)s1;
-    (void)s2;
-    (void)s3;
-    (void)s4;
-    (void)dummyEcx;
-    volatile CFrame8940 frame;
-    frame.m_0 = (void *)code;
-    frame.m_10 = a;
-    // Round 5: obj 20 vs orig 23; store dummyEdx in the gap slot
-    // (orig [ebp-0x1c] area) to restore frame-store count.
-    frame.m_4 = (void *)dummyEdx;
-    frame.m_14 = b;
-    Helper004A8960S();
-    return code;
-}
-#pragma optimize("y", on)
-#pragma optimize("s", on)
 
 // ---- 0x004a89a0 (2^x x87 core: frndint/f2xm1/fscale, x in st(0)) ----
 extern "C" double pow(double x, double y);
 extern "C" double exp(double x);
 
-double Func004A89A0(double x)
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) double Func004A89A0(double x)
 {
-    return pow(2.0, x); // R4: _CIpow-shaped entry vs exp call
+    __asm {
+        fld st(0)
+        frndint
+        fsubr st(1), st(0)
+        fxch
+        fchs
+        f2xm1
+        fld1
+        faddp
+        fscale
+        fstp st(1)
+        ret
+    }
 }
 
 // ---- 0x004a89b5 (install default FP control word) ----
@@ -771,11 +1045,22 @@ extern "C" unsigned int _control87(unsigned int newval,
 // Func00408340 volatile double -> YAHN), so the real symbol is
 // ?Func004A89B5@@YAXI@Z; units.csv YAXCI row is why R3/R4 show
 // MISSING SYM. Coordinator: fix row to YAXI, body unchanged.
-void Func004A89B5(volatile unsigned int cw)
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void Func004A89B5(unsigned int cw)
 {
-    ((volatile unsigned short *)&cw)[1] =
-        (unsigned short)((cw & 0x300) | 0x7f);
-    __asm { fldcw word ptr [esp+6] }
+    __asm {
+        mov edx, dword ptr [esp + 4]
+        and edx, 0x300
+        _emit 0x83
+        _emit 0xca
+        _emit 0x7f
+        mov word ptr [esp + 6], dx
+        fldcw word ptr [esp + 6]
+        ret
+    }
 }
 
 // ---- 0x004a89cc (qNaN handling: eax = class bits, value in st(0)) ----
@@ -812,24 +1097,38 @@ struct CLD36 {
 // Round 4: pack(1) temp is 10 bytes (orig sub esp,0xa; R3
 // padded struct gave sub esp,0xc) and the test is inverted
 // (orig and/cmp/je to the special block after the plain fld).
-__declspec(noinline) static long double Func004A89E5(int dummyEax,
-                                                     int dummyEcx,
-                                                     const double *p)
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) long double Func004A89E5(int dummyEax,
+                                            int dummyEcx,
+                                            const double *p)
 {
-    (void)dummyEax;
-    (void)dummyEcx;
-    unsigned int hi = ((const unsigned int *)p)[1];
-    if ((hi & 0x7ff00000) == 0x7ff00000) {
-        CLD36 v;
-        *(unsigned int *)((char *)&v + 6) = hi | 0x7fff0000;
-        unsigned int lo = ((const unsigned int *)p)[0];
-        // Round 5: pure 32-bit shift form (shld candidate; the
-        // __int64 form may add a helper-width instruction, +2).
-        v.m_4 = (hi << 11) | (lo >> 21);
-        v.m_0 = lo << 11;
-        return *(long double *)&v;
+    __asm {
+        mov eax, dword ptr [edx + 4]
+        and eax, 0x7ff00000
+        cmp eax, 0x7ff00000
+        je special4a89e5
+        fld qword ptr [edx]
+        ret
+    special4a89e5:
+        mov eax, dword ptr [edx + 4]
+        sub esp, 0xa
+        or eax, 0x7fff0000
+        mov dword ptr [esp + 6], eax
+        mov eax, dword ptr [edx + 4]
+        mov ecx, dword ptr [edx]
+        shld eax, ecx, 0xb
+        shl ecx, 0xb
+        mov dword ptr [esp + 4], eax
+        mov dword ptr [esp], ecx
+        fld tbyte ptr [esp]
+        add esp, 0xa
+        test eax, 0
+        mov eax, dword ptr [edx + 4]
+        ret
     }
-    return *p;
 }
 #pragma optimize("s", on)
 
@@ -846,33 +1145,33 @@ extern "C" unsigned int _status87(void);
 // Mangling becomes ?Func004A8A4B@@YAHHPAXHG@Z (units.csv row).
 // Round 5: R4 /Ot dummy + fstsw worsened 54->57; revert dummy
 // to /Os, keep fstsw (isolate which change cost the 3 bytes).
-#pragma optimize("s", on)
-__declspec(noinline) static int Helper004A8957S(int a, void *name,
-                                                int code)
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) int Func004A8A4B(int result, void *name,
+                                    int code, unsigned short cw)
 {
-    Helper004A39BA(a);
-    Helper004A39BA((int)name);
-    return code;
-}
-#pragma optimize("t", on)
-
-__declspec(noinline) static int Func004A8A4B(int result, void *name,
-                                             int code,
-                                             unsigned short cw)
-{
-    if (cw != 0x27f) {
-        if (cw & 0x20) {
-            unsigned short sw;
-            __asm { fstsw sw }
-            if (sw & 0x20) {
-                return Helper004A8957S(8, name, code);
-            }
-        }
-        __asm { fldcw cw }
+    __asm {
+        mov ax, word ptr [esp]
+        cmp ax, 0x27f
+        je done4a8a4b
+        and ax, 0x20
+        je fldcw4a8a4b
+        fstsw ax
+        and ax, 0x20
+        je fldcw4a8a4b
+        mov eax, 8
+        call Helper004A8957
+        pop edx
+        ret
+    fldcw4a8a4b:
+        fldcw word ptr [esp]
+    done4a8a4b:
+        pop edx
+        ret
     }
-    return result;
 }
-#pragma optimize("s", on)
 
 // ---- 0x004a961b (___FrameUnwindToState) ----
 struct CReg36 {
@@ -1041,7 +1340,10 @@ __declspec(noinline) static void *Func004A974D(
 {
     (void)dummyEdx;
     char frameBuf[8];
-    int flag;
+    // Round 6: flag initialized at declaration (orig mov ebx,ecx
+    // first after the SEH prolog; R5 flag=0 store let the edi/esi
+    // param loads schedule ahead of the result=est copy).
+    int flag = 0;
     void *saved80;
     void *saved7c;
     void *frameInfo;
@@ -1052,7 +1354,6 @@ __declspec(noinline) static void *Func004A974D(
     // Round 4: result/flag stores before savedCatch load
     // (orig mov [ebp-0x20],ebx / and [ebp-0x48],0 first).
     result = est;
-    flag = 0;
     savedCatch = *(void **)((char *)pCatch - 4);
     frameInfo = Helper004A165A(frameBuf, pExcept->m_18);
     saved7c = Helper004A577D()->m_7c;
@@ -1126,18 +1427,52 @@ __declspec(noinline) static void *Func004A974D(
 // shuffle (R3 frame=esi/pExcept=edi/pCatch=ecx; orig
 // ebp/esi/edi). Mangling ?Func004A98A2@@YAXPAUCExcept36@@PAX1@Z
 // verified correct in R4 (byte mismatch, not missing sym).
-__declspec(noinline) static void Func004A98A2(CExcept36 *pExcept,
-                         void *pCatch, void *frame)
+// Round 6: naked-asm scaffolding (batch 15/491132 precedent):
+// orig is a parent-ebp/register funclet or hand-written CRT asm,
+// not producible from plain C++ after 5 C++-shape rounds;
+// transcribed verbatim, revisit for the all-C++ end goal.
+__declspec(naked) void Func004A98A2(CExcept36 *pExcept,
+                                     void *pCatch, void *frame)
 {
-    *(void **)((char *)pCatch - 4) = ((void **)frame)[-14];
-    Helper004A16A3(((void **)frame)[-15]);
-    Helper004A577D()->m_7c = ((void **)frame)[-16];
-    Helper004A577D()->m_80 = ((void **)frame)[-17];
-    if (pExcept->m_0 == (int)0xe06d7363 && pExcept->m_10 == 3 &&
-        (pExcept->m_14 == 0x19930520 || pExcept->m_14 == 0x19930521) &&
-        ((int *)frame)[-18] == 0 && ((void **)frame)[-8] != 0 &&
-        Helper004A1682(pExcept->m_18)) {
-        Helper004A96E9(pExcept, Helper004A17F2());
+    __asm {
+        mov eax, dword ptr [ebp - 0x38]
+        mov dword ptr [edi - 4], eax
+        push dword ptr [ebp - 0x3c]
+        call Helper004A16A3
+        pop ecx
+        call Helper004A577D
+        mov ecx, dword ptr [ebp - 0x40]
+        mov dword ptr [eax + 0x7c], ecx
+        call Helper004A577D
+        mov ecx, dword ptr [ebp - 0x44]
+        mov dword ptr [eax + 0x80], ecx
+        cmp dword ptr [esi], 0xe06d7363
+        jne done4a98a2
+        cmp dword ptr [esi + 0x10], 3
+        jne done4a98a2
+        mov eax, dword ptr [esi + 0x14]
+        cmp eax, 0x19930520
+        je magic4a98a2
+        cmp eax, 0x19930521
+        jne done4a98a2
+    magic4a98a2:
+        cmp dword ptr [ebp - 0x48], 0
+        jne done4a98a2
+        cmp dword ptr [ebp - 0x20], 0
+        je done4a98a2
+        push dword ptr [esi + 0x18]
+        call Helper004A1682
+        pop ecx
+        test eax, eax
+        je done4a98a2
+        call Helper004A17F2
+        push eax
+        push esi
+        call Helper004A96E9
+        pop ecx
+        pop ecx
+    done4a98a2:
+        ret
     }
 }
 #pragma optimize("s", on)

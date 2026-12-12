@@ -525,8 +525,12 @@ FUNCLET_SYMBOL_ALIASES = [
      "?Clear@CUnk0045C960@@QAEXXZ"),
     (re.compile(r"^\?\?1CBase0045E5C0@@QAE@XZ$"),
      "??1CUnk0045E5C0@@QAE@XZ"),
-    (re.compile(r"^\?\?1(?:CBase0045C840x|CVec0045C840)@@QAE@XZ$"),
+    (re.compile(r"^\?\?1CBase0045C840x@@QAE@XZ$"),
      "??1CUnk0045C840@@QAE@XZ"),
+    # CVec0045C840 is the +4 member of 0x0045c840; its dtor body is
+    # 0x0045b9a0 (funclet 0x004b10b0 jmp there), not 0x0045c840 itself.
+    (re.compile(r"^\?\?1CVec0045C840@@QAE@XZ$"),
+     "?Free@CUnk0045B9A0@@QAEXXZ"),
     (re.compile(r"^\?\?1CBase00463170@@QAE@XZ$"),
      "??1CUnk00463170@@QAE@XZ"),
     (re.compile(r"^\?\?1CBase00463360@@QAE@XZ$"),
@@ -592,6 +596,63 @@ FUNCLET_SYMBOL_ALIASES = [
      "??1exception@@UAE@XZ"),
     (re.compile(r"^\?\?1CQueue0045D840@@QAE@XZ$"),
      "?Free@CUnk0045BC40@@QAEXXZ"),
+    # Batch 17 round 6 funclet analysis (47 uncredited classified by
+    # true EH parent): TU-local member dtors of matched parents
+    # (smallfuncs38 CRak38 dtor 0x00458230, smallfuncs31 ctor/dtor
+    # 0x0045f3b0/0x00460940, smallfuncs18 0x0044fdb0/0x0044fe10).
+    # Near-miss windows prove member offset/disp exact; only the dtor
+    # symbol was unresolved. Canonicals are matched units; credit
+    # still requires the original field to imply exactly that address.
+    (re.compile(r"^\?\?1CMap38@@QAE@XZ$"),
+     "??1CUnk00453DE0@@QAE@XZ"),
+    (re.compile(r"^\?\?1CMutex38@@QAE@XZ$"),
+     "?Wrap@CUnk00462990@@QAEXXZ"),
+    (re.compile(r"^\?\?1CVec38@@QAE@XZ$"),
+     "?Free@CUnk0045B9A0@@QAEXXZ"),
+    (re.compile(r"^\?\?1CSub450990@@QAE@XZ$"),
+     "?ClearList@CUnk00450A10@@QAEXXZ"),
+    (re.compile(r"^\?\?1CSub450B90@@QAE@XZ$"),
+     "?ClearList@CUnk00450C00@@QAEXXZ"),
+    (re.compile(r"^\?\?1CSub460A60@@QAE@XZ$"),
+     "?Wrap@CUnk00460B00@@QAEHXZ"),
+    (re.compile(r"^\?\?1CSub4522A0@@QAE@XZ$"),
+     "?Thunk00453DD0@@YAXXZ"),
+    (re.compile(r"^\?\?1CList38@@QAE@XZ$"),
+     "?Clear@CUnk00450DC0@@QAEXXZ"),
+    (re.compile(r"^\?\?1CQueue38@@QAE@XZ$"),
+     "?Free@CUnk0045BC40@@QAEXXZ"),
+    (re.compile(r"^\?\?1CSub0044EA10@@QAE@XZ$"),
+     "?Free@CUnk0045BC40@@QAEXXZ"),
+    (re.compile(r"^\?\?1CSub0045F2E0@@QAE@XZ$"),
+     "??1CUnk0045F310@@QAE@XZ"),
+    (re.compile(r"^\?\?1CSub0045D760@@QAE@XZ$"),
+     "??1CUnk0045F360@@QAE@XZ"),
+    (re.compile(r"^\?\?1CSub0045D790@@QAE@XZ$"),
+     "??1CUnk0045D510@@QAE@XZ"),
+    (re.compile(r"^\?\?1CSub0044D8D0@@QAE@XZ$"),
+     "?Free@CUnk0044D9B0@@QAEXXZ"),
+    (re.compile(r"^\?\?1CSub0045B3C0@@QAE@XZ$"),
+     "?Free@CUnk0045BC40@@QAEXXZ"),
+    (re.compile(r"^\?\?1CSub004637D0@@QAE@XZ$"),
+     "?Thunk00463800@@YAXXZ"),
+    (re.compile(r"^\?\?1CSub0045BC60B@@QAE@XZ$"),
+     "?Free@CUnk0045B9A0@@QAEXXZ"),
+    (re.compile(r"^\?\?1CSub0044EA80@@QAE@XZ$"),
+     "??1CUnk0044EB80@@QAE@XZ"),
+    # CSub0045BC60 is the +0 member; matched dtor 0x00460940 ends
+    # calling 0x0045b9a0 at this+0 (not 0x0045bc40 despite the name).
+    (re.compile(r"^\?\?1CSub0045BC60@@QAE@XZ$"),
+     "?Free@CUnk0045B9A0@@QAEXXZ"),
+    (re.compile(r"^\?\?1CMem100044FDB0@@QAE@XZ$"),
+     "??1CUnk0045F3B0@@QAE@XZ"),
+    (re.compile(r"^\?\?1CMem7840044FDB0@@QAE@XZ$"),
+     "?Free@CUnk0044D9B0@@QAEXXZ"),
+    (re.compile(r"^\?\?1CBase00463450@@QAE@XZ$"),
+     "??1CUnk00463360@@QAE@XZ"),
+    # CStrExc19 dtor is defined inline in smallfuncs19; the alias is
+    # reached through the defined-target fallback below.
+    (re.compile(r"^\?\?1CStrExc19@@QAE@XZ$"),
+     "?Clear@CUnk00490740@@QAEXXZ"),
 ]
 
 
@@ -934,8 +995,18 @@ def verify_funclet_window(orig_bytes, funclet_addr, sec, start, sym_addrs,
             if orig_target is None or len(orig_target) != len(def_bytes) \
                     or not compare_func_bytes(orig_target, def_bytes,
                                               def_relocs, implied, def_sec)[0]:
-                return "reloc", f"defined-target-bytes:{sym_name}->0x{implied:08x}"
-            target = implied
+                # Defined inline under a TU-local name whose body is not
+                # the original target (e.g. string clear): a declared
+                # alias may still anchor the identity. Fail closed the
+                # same way: alias target must equal the implied address.
+                target, canonical = resolve_funclet_alias(sym_name,
+                                                           sym_addrs)
+                if target is None or target != implied:
+                    return "reloc", (f"defined-target-bytes:{sym_name}"
+                                     f"->0x{implied:08x}")
+                via = f" (alias {canonical})"
+            else:
+                target = implied
         elif len(sym_addrs.get(sym_name, ())) == 1:
             target = next(iter(sym_addrs[sym_name]))
             via = ""

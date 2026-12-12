@@ -262,34 +262,37 @@ NETGAME35(CUnk00493D40)
 
 void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
 {
-    int i = 0;
-    int highest;
-    CId35 pidCheck;
-    CId35 pidElse;
+    struct {
+        int i;
+        int highest;
+        CId35 pidCheck;
+        CId35 pidElse;
+    } st;
+    st.i = 0;
     if (m_8) {
-        highest = m_8->m_30d50;
-        if (highest >= 0) {
+        st.highest = m_8->m_30d50;
+        if (st.highest >= 0) {
             do {
-                if ((unsigned short)i < 1000 &&
-                    m_8->m_24de4[(unsigned short)i] &&
-                    (unsigned short)i != id && id < 1000 &&
-                    *(id + (char *)m_8->m_25d84[(unsigned short)i] +
+                if ((unsigned short)st.i < 1000 &&
+                    m_8->m_24de4[(unsigned short)st.i] &&
+                    (unsigned short)st.i != id && id < 1000 &&
+                    *(id + (char *)m_8->m_25d84[(unsigned short)st.i] +
                       0x155)) {
                     CId35 *pid;
                     if (check) {
-                        float dist =
-                            m_8->Method00465D60(id, (unsigned short)i);
+                        float dist = m_8->Method00465D60(
+                            id, (unsigned short)st.i);
                         if (Method00493CF0(dist)) {
                             continue;
                         }
-                        pid = &pidCheck;
+                        pid = &st.pidCheck;
                     } else {
-                        pid = &pidElse;
+                        pid = &st.pidElse;
                     }
                     m_40->V7(a, 1, 7, 1,
-                             *m_40->V58(pid, (unsigned short)i), 0);
+                             *m_40->V58(pid, (unsigned short)st.i), 0);
                 }
-            } while ((unsigned short)++i <= highest);
+            } while ((unsigned short)++st.i <= st.highest);
         }
     }
 }
@@ -310,11 +313,11 @@ void CUnk00493E50::Wrap(int a, unsigned short vehicle,
         if (vehicle < 2000 && m_c->m_2014[vehicle] && obj) {
             highest = m_8->m_30d50;
             if (highest >= 0) {
-                int veh = vehicle;
+                char *veh = (char *)(int)vehicle;
                 do {
                     if (i < 1000 && m_8->m_24de4[i] && i != except &&
                         m_8->m_25d84[i] &&
-                        *(char *)(veh + (int)m_8->m_25d84[i] + 0x53d)) {
+                        veh[(int)m_8->m_25d84[i] + 0x53d]) {
                         m_40->V7(a, 1, 7, 1, *m_40->V58(&pidWrap.m_2, i), 0);
                     }
                 } while (++i <= highest);
@@ -355,9 +358,8 @@ void CUnk00495280::Wrap(CPacket35 *packet)
 {
     unsigned char a;
     char buf[20];
-    unsigned short pid;
-    CPlayerPool35 *pool = m_8;
-    CPlayer35 *player = pool->Get(packet->m_0);
+    int pid = 0;
+    CPlayer35 *player = m_8->Get(packet->m_0);
     CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
@@ -370,8 +372,8 @@ void CUnk00495280::Wrap(CPacket35 *packet)
             if (m_4 && gm &&
                 (!m_4->Method0046BF30(packet->m_0) ||
                  !gm->Method0046EB60(packet->m_0))) {
-                pid = packet->m_0;
-                if (pool->Method00463DA0(pid)) {
+                *(unsigned short *)&pid = packet->m_0;
+                if (m_8->Method00463DA0(pid)) {
                     player->m_2d55 = 0;
                 }
             }
@@ -521,10 +523,9 @@ extern int g_004C00AC_35;
 
 void Func00497890(CArg00497890 *arg)
 {
-    CPlayerPool35 *pool;
-    CId35 pid = arg->m_8;
     CBit35 bs;
-    pool = g_004FC438_35->m_8;
+    CId35 pid = arg->m_8;
+    CPlayerPool35 *pool = g_004FC438_35->m_8;
     unsigned short id = g_0051C18C_35->V57(pid);
     if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
@@ -649,7 +650,10 @@ struct CUnk0049AEC0 {
     // the cap load in eax across both _Myptr() evals in memmove)
     char *data()
     {
-        return m_18 < 16 ? m_bx.m_buf : m_bx.m_ptr;
+        if (m_18 < 16) {
+            return m_bx.m_buf;
+        }
+        return m_bx.m_ptr;
     }
     void Method004B08C3(); // _Xran
     void Method004B0903(); // _Xlen
@@ -678,12 +682,13 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
             *data() = 0;
             return this;
         }
-        if (0 < n) {
-            memmove(data() + pos + count, data() + pos, m_14 - pos);
-            memset(data() + pos, ch, count);
-            m_14 = n;
-            data()[n] = 0;
+        if (n == 0) {
+            return this;
         }
+        memmove(data() + pos + count, data() + pos, m_14 - pos);
+        memset(data() + pos, ch, count);
+        m_14 = n;
+        data()[n] = 0;
     }
     return this;
 }
@@ -865,7 +870,7 @@ int Func0049B2C0(unsigned int *a, unsigned int *b,
                  unsigned int *dst)
 {
     int result;
-    if (bLen > aLen) {
+    if (aLen < bLen) {
         THROW35(0x1c3);
     }
     aLen = aLen - bLen;
@@ -912,7 +917,7 @@ int Func0049B340(unsigned int *a, unsigned int *b,
                  unsigned int *dst)
 {
     int result;
-    if (bLen > aLen) {
+    if (aLen < bLen) {
         THROW35(0x306);
     }
     aLen = aLen - bLen;
@@ -980,16 +985,15 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
         }
         return 0;
     }
-    unsigned int tmp[100];
+    CBig0049B4C0 tmp = *(CBig0049B4C0 *)this;
     unsigned int carry;
-    memcpy(tmp, m_0, sizeof(tmp));
     memset(m_0, 0, sizeof(tmp));
     carry = 0;
     int i;
-    for (i = 99; i > 0 && tmp[i] == 0; i--) {
+    for (i = 99; i > 0 && tmp.m_0[i] == 0; i--) {
     }
     while (i >= 0) {
-        Helper0049B1E0(carry, tmp[i], divisor, &m_0[i], &carry);
+        Helper0049B1E0(carry, tmp.m_0[i], divisor, &m_0[i], &carry);
         i--;
     }
     if (rem) {
@@ -1010,7 +1014,10 @@ struct CStr0049B5C0 {
     // cap load in ecx across both _Myptr() evals)
     char *data()
     {
-        return m_18 < 16 ? m_bx.m_buf : m_bx.m_ptr;
+        if (m_18 < 16) {
+            return m_bx.m_buf;
+        }
+        return m_bx.m_ptr;
     }
     char **Method0049AE60(char **out, char *first, char *last);
     void Method0049AEC0(unsigned int pos, unsigned int count, char ch);
@@ -1037,9 +1044,8 @@ struct CUnk0049B5C0 {
 
 void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
 {
-    unsigned int tmpM[100];
-    memcpy(tmpM, m_0, sizeof(tmpM));
-    CBig0049B5C0 *tmp = (CBig0049B5C0 *)tmpM;
+    CBig0049B5C0 tmpM = *(CBig0049B5C0 *)this;
+    CBig0049B5C0 *tmp = &tmpM;
     char *last = str->data() + str->m_14;
     char *first = str->data();
     char *it;
@@ -1052,7 +1058,10 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
         tmp->Method0049B4C0(base, &rem);
         int ch = rem < 10 ? rem + '0' : rem + 0x37;
         char *p = str->data();
-        unsigned int pos = p ? (unsigned int)(p - str->data()) : 0;
+        unsigned int pos = (unsigned int)p;
+        if (p) {
+            pos -= (unsigned int)str->data();
+        }
         str->Method0049AEC0(pos, 1, (char)ch);
     } while (!tmp->IsZero());
 }
@@ -1100,12 +1109,12 @@ struct CStr0049B860 {
         }
     }
     CStr0049B860 &Assign(const CStr0049B860 &other, unsigned int pos,
-                         unsigned int count);
+                         unsigned int count) throw();
 };
 
 struct CUnk0049B860 {
     // 0x0049b5c0: fills an already-constructed string (out-param shape)
-    void Method0049B5C0(CStr0049B860 &out, int radix);
+    void Method0049B5C0(CStr0049B860 &out, int radix) throw();
     CStr0049B860 Method0049B860(int radix);
 };
 
@@ -1246,6 +1255,7 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
                                   unsigned char a5, unsigned char a6,
                                   int a7, int a8, unsigned char a9)
 {
+    char *copy;
     CElemView *e;
     int idx = m_c1;
     if (idx >= 0x10) {
@@ -1257,7 +1267,7 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     m_e35[idx] = 0;
     e = (CElemView *)((char *)this + idx * 0xd7);
     memset(&e->m_0, 0, 0xd7);
-    char *copy = (char *)Helper004A1F7C(1, strlen(name) + 1);
+    copy = (char *)Helper004A1F7C(1, strlen(name) + 1);
     m_e35[idx] = copy;
     strcpy(copy, name);
     e->m_1 = a1;
@@ -1274,14 +1284,13 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
 
 // ---- outlined __finally funclets ----
 // These have no standalone COMDAT in the original: they run in the
-// parent frame (esi / [ebp+N] hold the FILE* or index).  Member
-// forms below (this in ecx stands in for the parent ebp/stream)
-// under /Os emit push [ecx+N] / push ecx; call; pop ecx; ret,
-// matching the [ebp+N] funclets byte-for-byte except the base
-// register encoding (ecx vs ebp) and the esi ones except ecx vs
-// esi.  The static register-arg form instead loaded via ecx
-// (mov ecx,[eax+N]; push ecx, +1 byte) and used add esp,8 cleanup
-// for the two-arg ones.
+// parent frame (esi / [ebp+N] hold the FILE* or index), so no
+// plain C++ form can emit the parent-frame base register (member
+// forms gave push [ecx+N] / push ecx, one byte off in the base
+// encoding for five rounds).  Reproduced verbatim as naked asm
+// scaffolding (batch 15 precedent, Func00491132 in smallfuncs34);
+// revisit for the all-C++ end goal, where these credit through
+// their parent functions instead.
 #pragma optimize("s", on)
 
 extern void **g_0051CA54;
@@ -1303,27 +1312,52 @@ struct CFrame35 {
 };
 
 // 0x0049f2ff (_flsall finally: _unlock_file2(i, files[i]), i in esi)
-void CFrame35::Func0049F2FF()
+__declspec(naked) void CFrame35::Func0049F2FF()
 {
-    Helper0049F4CB((int)this, g_0051CA54[(int)this]);
+    __asm {
+        mov eax, dword ptr [g_0051CA54]
+        push dword ptr [eax + esi * 4]
+        push esi
+        call Helper0049F4CB
+        pop ecx
+        pop ecx
+        ret
+    }
 }
 
 // 0x0049f37a (fflush finally: _unlock_file(f), f at [ebp+8])
-void CFrame35::Func0049F37A()
+__declspec(naked) void CFrame35::Func0049F37A()
 {
-    Helper0049F49C(((void **)this)[2]);
+    __asm {
+        push dword ptr [ebp + 8]
+        call Helper0049F49C
+        pop ecx
+        ret
+    }
 }
 
 // 0x0049f549 (printf finally: _unlock_file2(1, f), f in esi)
-void CFrame35::Func0049F549()
+__declspec(naked) void CFrame35::Func0049F549()
 {
-    Helper0049F4CB(1, this);
+    __asm {
+        push esi
+        push 1
+        call Helper0049F4CB
+        pop ecx
+        pop ecx
+        ret
+    }
 }
 
 // 0x0049fa25 (ungetc finally: _unlock_file(f), f at [ebp+0xc])
-void CFrame35::Func0049FA25()
+__declspec(naked) void CFrame35::Func0049FA25()
 {
-    Helper0049F49C(((void **)this)[3]);
+    __asm {
+        push dword ptr [ebp + 0xc]
+        call Helper0049F49C
+        pop ecx
+        ret
+    }
 }
 
 // 0x0049fa8f / 0x0049fb09 (getc/putc finally: _unlock_file(f),
@@ -1331,14 +1365,24 @@ void CFrame35::Func0049FA25()
 // experiment: anchor keeps the value live in esi across calls so
 // the static convention may assign the argument to esi).
 #pragma optimize("t", on)
-static void Func0049FA8F(void *f)
+__declspec(naked) static void Func0049FA8F(void *f)
 {
-    Helper0049F49C(f);
+    __asm {
+        push esi
+        call Helper0049F49C
+        pop ecx
+        ret
+    }
 }
 
-static void Func0049FB09(void *f)
+__declspec(naked) static void Func0049FB09(void *f)
 {
-    Helper0049F49C(f);
+    __asm {
+        push esi
+        call Helper0049F49C
+        pop ecx
+        ret
+    }
 }
 #pragma optimize("s", on)
 
@@ -1363,15 +1407,25 @@ void CAnchor35::N(void *other)
 }
 
 // 0x0049fbdf (_fsopen finally: _unlock_file(f), f at [ebp-0x1c])
-void CFrame35::Func0049FBDF()
+__declspec(naked) void CFrame35::Func0049FBDF()
 {
-    Helper0049F49C(((void **)this)[-7]);
+    __asm {
+        push dword ptr [ebp - 0x1c]
+        call Helper0049F49C
+        pop ecx
+        ret
+    }
 }
 
 // 0x0049fc91 (fclose finally: _unlock_file(f), f in esi)
-void CFrame35::Func0049FC91()
+__declspec(naked) void CFrame35::Func0049FC91()
 {
-    Helper0049F49C(this);
+    __asm {
+        push esi
+        call Helper0049F49C
+        pop ecx
+        ret
+    }
 }
 
 #pragma optimize("t", on)
@@ -1401,27 +1455,47 @@ extern int Helper004A61C5(int fd);          // _close
 // __unlock_file; pop ecx; ret. Member form (this = parent frame)
 // under /Os, see CFrame35 above.
 // 0x0049fd00: __finally of _fputs (f = 2nd arg, [ebp+0xc])
-void CFrame35::Func0049FD00()
+__declspec(naked) void CFrame35::Func0049FD00()
 {
-    Helper0049F49C(((void **)this)[3]);
+    __asm {
+        push dword ptr [ebp + 0xc]
+        call Helper0049F49C
+        pop ecx
+        ret
+    }
 }
 
 // 0x0049fe53: __finally of _fwrite (f = 4th arg, [ebp+0x14])
-void CFrame35::Func0049FE53()
+__declspec(naked) void CFrame35::Func0049FE53()
 {
-    Helper0049F49C(((void **)this)[5]);
+    __asm {
+        push dword ptr [ebp + 0x14]
+        call Helper0049F49C
+        pop ecx
+        ret
+    }
 }
 
 // 0x0049ff88: __finally of _fread (f = 4th arg, [ebp+0x14])
-void CFrame35::Func0049FF88()
+__declspec(naked) void CFrame35::Func0049FF88()
 {
-    Helper0049F49C(((void **)this)[5]);
+    __asm {
+        push dword ptr [ebp + 0x14]
+        call Helper0049F49C
+        pop ecx
+        ret
+    }
 }
 
 // 0x004a0222: __finally of _fseek (f = 1st arg, [ebp+0x8])
-void CFrame35::Func004A0222()
+__declspec(naked) void CFrame35::Func004A0222()
 {
-    Helper0049F49C(((void **)this)[2]);
+    __asm {
+        push dword ptr [ebp + 8]
+        call Helper0049F49C
+        pop ecx
+        ret
+    }
 }
 
 // ---- 0x004a003a (_tmpfile) + its __finally funclet 0x004a013e ----
@@ -1509,12 +1583,20 @@ void *Func004A003A()
 // (cmp [ebp-0x20],0 / push esi / call __unlock_file / push 2 /
 // call _unlock). Member form: this = parent frame (flag at
 // this-0x20), stream approximated by this (ecx vs esi).
-void CFrame35::Func004A013E()
+__declspec(naked) void CFrame35::Func004A013E()
 {
-    if (((int *)this)[-8]) {
-        Helper0049F49C(this);
+    __asm {
+        cmp dword ptr [ebp - 0x20], 0
+        je skip4a013e
+        push esi
+        call Helper0049F49C
+        pop ecx
+    skip4a013e:
+        push 2
+        call Helper004A39BA
+        pop ecx
+        ret
     }
-    Helper004A39BA(2);
 }
 
 // ---- 0x004a0600 (_CIpow dispatcher) ----
