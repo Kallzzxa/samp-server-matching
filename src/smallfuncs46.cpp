@@ -325,7 +325,8 @@ struct CRakPeer46 {
     V46(0) V46(1) V46(2) V46(3) V46(4) V46(5) V46(6) V46(7) V46(8)
     V46(9) V46(10)
     virtual void CloseConnection46(CAddr46 addr);   // slot 0x2c
-    V46(12) V46(13) V46(14) V46(15) V46(16) V46(17) V46(18) V46(19)
+    V46(12) V46(13) V46(14) V46(15) V46(16) V46(17) V46(18)
+    virtual int GetPing46(CAddr46 addr);            // slot 0x4c
     V46(20) V46(21) V46(22) V46(23) V46(24) V46(25) V46(26) V46(27)
     V46(28) V46(29) V46(30) V46(31) V46(32) V46(33)
     virtual void SendRPC46(unsigned char *rpcId, CBit46 *bs,
@@ -900,9 +901,7 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
             if (data[10] == 'd') {
                 CAddr46 addr =
                     g_0051C18C_46->GetAddress46((unsigned short)i);
-                *(int *)ptr = ((int (__thiscall *)(void *,
-                    CAddr46))(*(void ***)g_0051C18C_46)[0x13])(
-                    g_0051C18C_46, addr);
+                *(int *)ptr = g_0051C18C_46->GetPing46(addr);
                 ptr += 4;
             }
         }
