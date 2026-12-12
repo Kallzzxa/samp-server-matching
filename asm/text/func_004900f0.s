@@ -4,7 +4,7 @@
 004900f2  66 8b 3d e4 bc 4e 00     mov    di,WORD PTR ds:0x4ebce4
 004900f9  68 04 64 4b 00           push   0x4b6404
 004900fe  6a 00                    push   0x0
-00490100  66 c7 05 e4 bc 4e 00     mov    WORD PTR ds:0x4ebce4,0xffff
+00490100  66 c7 05 e4 bc 4e 00 ff ff mov    WORD PTR ds:0x4ebce4,0xffff
 00490109  e8 38 21 01 00           call   0x4a2246
 0049010e  8b f0                    mov    esi,eax
 00490110  83 c4 08                 add    esp,0x8
@@ -24,7 +24,7 @@
 0049013d  e8 5e 1e 00 00           call   0x491fa0
 00490142  8b 0d 38 c4 4f 00        mov    ecx,DWORD PTR ds:0x4fc438
 00490148  83 c4 08                 add    esp,0x8
-0049014b  66 c7 05 e4 bc 4e 00     mov    WORD PTR ds:0x4ebce4,0xffff
+0049014b  66 c7 05 e4 bc 4e 00 ff ff mov    WORD PTR ds:0x4ebce4,0xffff
 00490154  8b 49 04                 mov    ecx,DWORD PTR [ecx+0x4]
 00490157  56                       push   esi
 00490158  e8 73 a8 fd ff           call   0x46a9d0

@@ -2,3 +2,4 @@
 # A function goes here when its C/C++ replacement compiles byte-identical.
 0x00401150
 0x00401160
+0x004018f0

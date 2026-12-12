@@ -4,7 +4,7 @@
 00490192  66 8b 3d e4 bc 4e 00     mov    di,WORD PTR ds:0x4ebce4
 00490199  68 04 64 4b 00           push   0x4b6404
 0049019e  6a 00                    push   0x0
-004901a0  66 c7 05 e4 bc 4e 00     mov    WORD PTR ds:0x4ebce4,0xffff
+004901a0  66 c7 05 e4 bc 4e 00 ff ff mov    WORD PTR ds:0x4ebce4,0xffff
 004901a9  e8 98 20 01 00           call   0x4a2246
 004901ae  8b f0                    mov    esi,eax
 004901b0  83 c4 08                 add    esp,0x8

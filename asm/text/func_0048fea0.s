@@ -8,5 +8,5 @@
 0048feb6  e8 65 36 00 00           call   0x493520
 0048febb  85 c0                    test   eax,eax
 0048febd  74 0a                    je     0x48fec9
-0048febf  c7 05 54 c4 4f 00 01     mov    DWORD PTR ds:0x4fc454,0x1
+0048febf  c7 05 54 c4 4f 00 01 00 00 00 mov    DWORD PTR ds:0x4fc454,0x1
 0048fec9  c3                       ret

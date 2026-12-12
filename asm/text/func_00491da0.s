@@ -1,4 +1,4 @@
-; FUN_00491da0 @ 0x00491da0, 60 bytes
+; FUN_00491da0 @ 0x00491da0, 59 bytes
 00491da0  8b 44 24 04              mov    eax,DWORD PTR [esp+0x4]
 00491da4  83 f8 06                 cmp    eax,0x6
 00491da7  77 1b                    ja     0x491dc4
@@ -16,4 +16,4 @@
 00491dd1  1d 49 00 00 00           sbb    eax,0x49
 00491dd6  00 01                    add    BYTE PTR [ecx],al
 00491dd8  01 00                    add    DWORD PTR [eax],eax
-00491dda  00 cc                    add    ah,cl
+00491dda  00                       

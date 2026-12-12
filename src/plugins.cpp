@@ -74,7 +74,8 @@ static CConsole *PluginGetConsole()
 static bool PluginUnloadFilterScript(const char *szName)
 {
     if (pNetGame) {
-        return pNetGame->m_pFilterScripts->UnloadFilterScript(szName);
+        CFilterScripts *pFilterScripts = pNetGame->m_pFilterScripts;
+        return pFilterScripts->UnloadFilterScript(szName);
     }
     return false;
 }
@@ -83,7 +84,8 @@ static bool PluginUnloadFilterScript(const char *szName)
 static bool PluginLoadFilterScriptFromMemory(const char *szName, void *pFileData)
 {
     if (pNetGame) {
-        return pNetGame->m_pFilterScripts->LoadFilterScriptFromMemory(szName, pFileData);
+        CFilterScripts *pFilterScripts = pNetGame->m_pFilterScripts;
+        return pFilterScripts->LoadFilterScriptFromMemory(szName, pFileData);
     }
     return false;
 }
@@ -92,7 +94,8 @@ static bool PluginLoadFilterScriptFromMemory(const char *szName, void *pFileData
 static int PluginCallPublicFS(const char *szFunction)
 {
     if (pNetGame) {
-        return pNetGame->m_pFilterScripts->CallPublic(szFunction);
+        CFilterScripts *pFilterScripts = pNetGame->m_pFilterScripts;
+        return pFilterScripts->CallPublic(szFunction);
     }
     return 0;
 }

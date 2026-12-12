@@ -20,7 +20,7 @@
 0048ffa6  66 81 ff e8 03           cmp    di,0x3e8
 0048ffab  73 5e                    jae    0x49000b
 0048ffad  0f b7 f7                 movzx  esi,di
-0048ffb0  83 bc b5 e4 4d 02 00     cmp    DWORD PTR [ebp+esi*4+0x24de4],0x1
+0048ffb0  83 bc b5 e4 4d 02 00 01  cmp    DWORD PTR [ebp+esi*4+0x24de4],0x1
 0048ffb8  75 51                    jne    0x49000b
 0048ffba  8b 13                    mov    edx,DWORD PTR [ebx]
 0048ffbc  57                       push   edi

@@ -8,12 +8,12 @@
 #define SUPPORTS_AMX_NATIVES  0x00010000
 #define SUPPORTS_PROCESS_TICK 0x00020000
 
-typedef DWORD (*Supports_t)(void);
-typedef bool (*Load_t)(void **ppData);
-typedef void (*Unload_t)(void);
-typedef int (*AmxLoad_t)(void *pAmx);
-typedef int (*AmxUnload_t)(void *pAmx);
-typedef void (*ProcessTick_t)(void);
+typedef DWORD (__stdcall *Supports_t)(void);
+typedef bool (__stdcall *Load_t)(void **ppData);
+typedef void (__stdcall *Unload_t)(void);
+typedef int (__stdcall *AmxLoad_t)(void *pAmx);
+typedef int (__stdcall *AmxUnload_t)(void *pAmx);
+typedef void (__stdcall *ProcessTick_t)(void);
 
 struct PluginData_s {
     HMODULE hModule;         // +0x00
@@ -30,8 +30,7 @@ class CPlugins {
 public:
     void *m_pPluginData[256];              // +0x000..+0x3ff
     void *m_AMXExports[44];                // +0x400..+0x4af
-    void *_pad4b0;                         // +0x4b0 (vector allocator/proxy?)
-    std::vector<PluginData_s *> m_Plugins; // +0x4b4..+0x4bf
+    std::vector<PluginData_s *> m_Plugins; // +0x4b0..+0x4bf (begin +0x4b4)
 
     CPlugins();                            // 0x0046a3a0
     ~CPlugins();                           // 0x00469f20

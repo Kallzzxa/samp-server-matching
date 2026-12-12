@@ -77,8 +77,8 @@ void con_ban()
 // 0x0048fd60
 bool IsValidIP(char *szIP)
 {
-    char szIPCopy[16];
-    memcpy(szIPCopy, szIP, sizeof(szIPCopy));
+    struct IPString { char sz[16]; };
+    IPString ipCopy = *(IPString *)szIP;
 
     int iParts = 0;
     char *szToken = strtok(szIP, ".");
@@ -93,7 +93,7 @@ bool IsValidIP(char *szIP)
     }
 
     if (iParts == 4) {
-        memcpy(szIP, szIPCopy, sizeof(szIPCopy));
+        *(IPString *)szIP = ipCopy;
         return true;
     }
     return false;
@@ -282,10 +282,10 @@ void con_cmdlist()
 // 0x00490260
 void TrimTrailingSpaces(char *s)
 {
-    int i = (int)strlen(s) - 1;
-    while (i >= 0 && (s[i] == ' ' || s[i] == '\t')) {
-        s[i] = '\0';
-        i--;
+    char *p = s + strlen(s) - 1;
+    while (p >= s && (*p == ' ' || *p == '\t')) {
+        *p = '\0';
+        p--;
     }
 }
 

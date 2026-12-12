@@ -41,7 +41,11 @@ def main():
         for line in out.splitlines():
             m = re.match(r"\s+([0-9a-f]+):\t((?:[0-9a-f]{2} )+)\s*\t(.*)", line)
             if m:
-                lines.append((int(m.group(1), 16), m.group(2).strip(), m.group(3).strip()))
+                lines.append([int(m.group(1), 16), m.group(2).strip(), m.group(3).strip()])
+                continue
+            m = re.match(r"\s+([0-9a-f]+):\t((?:[0-9a-f]{2} )+)\s*$", line)
+            if m and lines:  # objdump continuation of a long instruction
+                lines[-1][1] += " " + m.group(2).strip()
         while lines and lines[-1][1] == "cc":
             lines.pop()
         if not lines:
