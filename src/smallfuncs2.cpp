@@ -237,12 +237,12 @@ struct CId004501F0 {
 struct CUnk004501F0 {
     char _pad[0x234];
     CId004501F0 m_id;
-    void Get(CId004501F0 *p);
+    CId004501F0 Get();
 };
 
-void CUnk004501F0::Get(CId004501F0 *p)
+CId004501F0 CUnk004501F0::Get()
 {
-    m_id.CopyTo(p);
+    return m_id;
 }
 
 // 0x00460a40
@@ -327,7 +327,9 @@ int CUnk0045C8F0::Pop()
     if (!m_count) {
         return Fail004A12F1(0x154);
     }
-    return m_p[--m_count];
+    int v = m_p[m_count - 1];
+    m_count--;
+    return v;
 }
 
 // 0x0046a890
@@ -675,7 +677,7 @@ int CUnk00462E20::Check(int v)
 // 0x0044fd20
 struct CId0044FD20 {
     unsigned char Less(CId0044FD20 *other);
-    unsigned char Greater(CId0044FD20 *other);
+    unsigned char Equal(CId0044FD20 *other);
 };
 
 int Compare0044FD20(CId0044FD20 *a, CId0044FD20 *b)
@@ -683,7 +685,7 @@ int Compare0044FD20(CId0044FD20 *a, CId0044FD20 *b)
     if (a->Less(b)) {
         return -1;
     }
-    return a->Greater(b) ? 1 : 0;
+    return !a->Equal(b);
 }
 
 // 0x004053a0
@@ -694,7 +696,10 @@ char *Get004053A0(char *p)
 {
     g_sz004ED070[0] = 0;
     Import004B202C(p, g_sz004ED070, 0x104);
-    return g_sz004ED070[0] ? g_sz004ED070 : 0;
+    if (g_sz004ED070[0]) {
+        return g_sz004ED070;
+    }
+    return 0;
 }
 
 // 0x0049d870

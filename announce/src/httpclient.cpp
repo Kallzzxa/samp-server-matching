@@ -14,27 +14,30 @@ const char *stristr(const char *szString, const char *szSubString)
         return NULL;
     }
 
-    while (*p) {
-        char c1 = *p;
-        char c2 = *szSubString;
-        if (c1 > '`' && c1 < '{') {
-            c1 -= 0x20;
+    for (;;) {
+        while (*p) {
+            int c1 = *p;
+            int c2 = *szSubString;
+            if (c1 > '`' && c1 < '{') {
+                c1 -= 0x20;
+            }
+            if (c2 > '`' && c2 < '{') {
+                c2 -= 0x20;
+            }
+            if (c1 == c2) {
+                break;
+            }
+            p++;
         }
-        if (c2 > '`' && c2 < '{') {
-            c2 -= 0x20;
+        if (!*p) {
+            return NULL;
         }
-        if (c1 == c2) {
-            break;
-        }
-        p++;
-    }
 
-    while (*p) {
         const char *s1 = p;
         const char *s2 = szSubString;
         while (*s2) {
-            char c1 = *s1;
-            char c2 = *s2;
+            int c1 = *s1;
+            int c2 = *s2;
             if (c1 > '`' && c1 < '{') {
                 c1 -= 0x20;
             }
@@ -50,10 +53,12 @@ const char *stristr(const char *szString, const char *szSubString)
         if (!*s2) {
             return p;
         }
-        p++;
-    }
 
-    return NULL;
+        p++;
+        if (!*p) {
+            return NULL;
+        }
+    }
 }
 
 // 0x004010c0
@@ -190,6 +195,7 @@ void CHttpClient::Process()
 
             const char *szLenField = stristr(szHeader, "CONTENT-LENGTH:");
             if (szLenField) {
+                bGotContentLen = true;
                 const char *p = szLenField + 16;
                 int n = 0;
                 while (*p != '\n' && *p != '\0') {
@@ -203,7 +209,6 @@ void CHttpClient::Process()
                     szContentLen[n] = '\0';
                 }
                 iContentLen = atoi(szContentLen);
-                bGotContentLen = true;
                 if (iContentLen > 64000) {
                     closesocket(m_iSocket);
                     m_iError = HTTP_ERROR_CONTENT_TOO_BIG;
@@ -240,13 +245,11 @@ void CHttpClient::Process()
 
     m_Response.content_type = CONTENT_TYPE_HTML;
     char szContentType[256];
-    if (GetHeaderValue("CONTENT-TYPE:", szContentType, sizeof(szContentType))) {
+    if (GetHeaderValue("CONTENT-TYPE:", szContentType, sizeof(szContentType)) == true) {
         if (strstr(szContentType, "text/html")) {
             m_Response.content_type = CONTENT_TYPE_HTML;
-        } else if (strstr(szContentType, "text/plain")) {
-            m_Response.content_type = CONTENT_TYPE_TEXT;
         } else {
-            m_Response.content_type = CONTENT_TYPE_UNKNOWN;
+            m_Response.content_type = strstr(szContentType, "text/plain") ? CONTENT_TYPE_TEXT : CONTENT_TYPE_UNKNOWN;
         }
     }
 }
@@ -307,8 +310,12 @@ bool CHttpClient::Connect(const char *szHost, unsigned short usPort, const char 
 void CHttpClient::SendRequest()
 {
     char szHeader[16384];
-    bool bConnected = Connect(m_Request.host, m_Request.port,
-                              m_bHasBindAddress ? m_szBindAddress : NULL);
+    bool bConnected;
+    if (m_bHasBindAddress) {
+        bConnected = Connect(m_Request.host, m_Request.port, m_szBindAddress);
+    } else {
+        bConnected = Connect(m_Request.host, m_Request.port, NULL);
+    }
 
     if (!bConnected) {
         return;

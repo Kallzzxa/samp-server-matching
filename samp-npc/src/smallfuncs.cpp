@@ -69,7 +69,10 @@ struct CUnk0041C9C0 {
 
 const char *CUnk0041C9C0::Get()
 {
-    return m_str.m_cap < 0x10 ? m_str.m_buf : m_str.m_ptr;
+    if (m_str.m_cap < 0x10) {
+        return m_str.m_buf;
+    }
+    return m_str.m_ptr;
 }
 
 // 0x0041fb60
@@ -302,6 +305,7 @@ void Dec00404EE0(int *p)
 }
 
 // 0x00426653
+#pragma optimize("s", on)
 struct CUnk00426653 {
     virtual ~CUnk00426653();
 };
@@ -314,6 +318,7 @@ struct CUnk004266B5 {
 };
 
 __declspec(noinline) CUnk004266B5::~CUnk004266B5() {}
+#pragma optimize("", on)
 
 // 0x00403240
 struct CElem00403240 {
@@ -341,10 +346,11 @@ int CUnk00403240::FindFree()
 struct CId004041C0 {
     unsigned long binaryAddress;
     unsigned short port;
-    void CopyTo(CId004041C0 *p)
+    CId004041C0() {}
+    CId004041C0(const CId004041C0 &other)
     {
-        p->binaryAddress = binaryAddress;
-        p->port = port;
+        binaryAddress = other.binaryAddress;
+        port = other.port;
     }
 };
 
@@ -352,13 +358,13 @@ struct CId004041C0 {
 struct CUnk004041C0 {
     char _pad[0x22d];
     CId004041C0 m_id;
-    void Get(CId004041C0 *p);
+    CId004041C0 Get();
 };
 #pragma pack(pop)
 
-void CUnk004041C0::Get(CId004041C0 *p)
+CId004041C0 CUnk004041C0::Get()
 {
-    m_id.CopyTo(p);
+    return m_id;
 }
 
 // 0x00413330

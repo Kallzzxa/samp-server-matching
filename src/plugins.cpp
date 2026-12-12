@@ -202,8 +202,8 @@ void CPlugins::DoProcessTick()
 // 0x00469c30
 void CPlugins::DoAmxLoad(void *pAmx)
 {
-    for (std::vector<PluginData_s *>::iterator itor = m_Plugins.begin();
-         itor != m_Plugins.end(); ++itor) {
+    std::vector<PluginData_s *>::iterator itor;
+    for (itor = m_Plugins.begin(); itor != m_Plugins.end(); itor++) {
         PluginData_s *pPluginData = *itor;
         if ((pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES) && pPluginData->AmxLoad) {
             pPluginData->AmxLoad(pAmx);
@@ -214,8 +214,8 @@ void CPlugins::DoAmxLoad(void *pAmx)
 // 0x00469c80
 void CPlugins::DoAmxUnload(void *pAmx)
 {
-    for (std::vector<PluginData_s *>::iterator itor = m_Plugins.begin();
-         itor != m_Plugins.end(); ++itor) {
+    std::vector<PluginData_s *>::iterator itor;
+    for (itor = m_Plugins.begin(); itor != m_Plugins.end(); itor++) {
         PluginData_s *pPluginData = *itor;
         if ((pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES) && pPluginData->AmxUnload) {
             pPluginData->AmxUnload(pAmx);
@@ -240,18 +240,14 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 
     if (!pPluginData->Load || !pPluginData->Supports) {
         logprintf("  Plugin does not conform to architecture.");
-        FreeLibrary(pPluginData->hModule);
-        delete pPluginData;
-        return FALSE;
+        goto fail;
     }
 
     pPluginData->dwSupportFlags = pPluginData->Supports();
     if ((pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) {
         logprintf("  Unsupported version - This plugin requires version %x.",
                   pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK);
-        FreeLibrary(pPluginData->hModule);
-        delete pPluginData;
-        return FALSE;
+        goto fail;
     }
 
     if (pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES) {
@@ -269,13 +265,16 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     }
 
     if (!pPluginData->Load(m_pPluginData)) {
-        FreeLibrary(pPluginData->hModule);
-        delete pPluginData;
-        return FALSE;
+        goto fail;
     }
 
     m_Plugins.push_back(pPluginData);
     return TRUE;
+
+fail:
+    FreeLibrary(pPluginData->hModule);
+    delete pPluginData;
+    return FALSE;
 }
 
 // 0x0046a740

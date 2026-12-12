@@ -289,7 +289,9 @@ struct CUnk00492DA0 {
 
 void CUnk00492DA0::Clear()
 {
-    memset(&m_buf, 0, sizeof(m_buf));
+    for (int i = 0; i < 1000; i++) {
+        m_buf[i] = 0;
+    }
 }
 
 // 0x0045b9a0

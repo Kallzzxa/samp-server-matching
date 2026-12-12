@@ -11,16 +11,13 @@ extern void OutputDebugStringFormat(const char *szMsg); // 0x0049e3a0 (pending)
 // 0x00491fa0
 void logprintf(const char *szFormat, ...)
 {
-    time_t rawtime;
     char time_buf[256];
     va_list args;
     char tmp_buf[2048];
-    struct tm *timeinfo;
     char oem_buf[2048];
 
     va_start(args, szFormat);
     vsprintf(tmp_buf, szFormat, args);
-    va_end(args);
 
     CharToOemA(tmp_buf, oem_buf);
     puts(oem_buf);
@@ -29,9 +26,8 @@ void logprintf(const char *szFormat, ...)
     if (pLogFile) {
         if (pConsole) {
             if (pConsole->GetBoolVariable("timestamp")) {
-                rawtime = time(NULL);
-                timeinfo = localtime(&rawtime);
-                strftime(time_buf, sizeof(time_buf), pConsole->GetStringVariable("logtimeformat"), timeinfo);
+                time_t rawtime = time(NULL);
+                strftime(time_buf, sizeof(time_buf), pConsole->GetStringVariable("logtimeformat"), localtime(&rawtime));
                 fprintf(pLogFile, "%s %s\n", time_buf, tmp_buf);
             } else {
                 fprintf(pLogFile, "%s\n", tmp_buf);
@@ -69,35 +65,45 @@ void flogprintf(const char *szFormat, ...)
 // 0x00492160
 double GetElapsedTime()
 {
+    static double prev_time = 0.0;
+    static LARGE_INTEGER prev_counter;
+    static DWORD init_flags = 0;
     static LARGE_INTEGER perf_freq;
     static BOOL has_perf_freq = FALSE;
     static BOOL perf_init = FALSE;
-    static LARGE_INTEGER prev_counter;
-    static DWORD init_flags = 0;
-    static double prev_time = 0.0;
 
     if (!perf_init) {
+        LARGE_INTEGER freq;
         perf_init = TRUE;
-        has_perf_freq = QueryPerformanceFrequency(&perf_freq);
+        has_perf_freq = QueryPerformanceFrequency(&freq);
+        if (has_perf_freq) {
+            perf_freq = freq;
+        }
     }
 
     if (has_perf_freq) {
         LARGE_INTEGER cur;
+        LARGE_INTEGER prev;
         QueryPerformanceCounter(&cur);
         if (!(init_flags & 1)) {
             init_flags |= 1;
-            prev_counter = cur;
+            prev = cur;
+        } else {
+            prev = prev_counter;
         }
-        LONGLONG delta = cur.QuadPart - prev_counter.QuadPart;
+        LONGLONG delta = cur.QuadPart - prev.QuadPart;
         prev_counter = cur;
         return (double)delta / (double)perf_freq.QuadPart;
     } else {
         double cur_sec = (double)timeGetTime() * 0.001;
+        double prev;
         if (!(init_flags & 2)) {
             init_flags |= 2;
-            prev_time = cur_sec;
+            prev = cur_sec;
+        } else {
+            prev = prev_time;
         }
-        double delta = cur_sec - prev_time;
+        double delta = cur_sec - prev;
         prev_time = cur_sec;
         return delta;
     }
