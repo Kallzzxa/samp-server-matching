@@ -40,7 +40,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .vc71
-          key: vc71-vs2003-disc1-v4
+          key: vc71-vs2003-v5
 
       - name: Fetch VC7.1 toolchain (VS.NET 2003 Disc 1, archive.org)
         if: steps.vc71-cache.outputs.cache-hit != 'true'
@@ -78,12 +78,25 @@ jobs:
               Write-Host "copied Vc7\$sub"
             } else { Write-Host "Vc7\$sub absent on disc" }
           }
-          if ($winH -and -not (Test-Path "$dest\Vc7\PlatformSDK\Include\windows.h")) {
-            $sdkInc = $winH[0].Directory.FullName
-            $sdkRoot = $sdkInc | Split-Path -Parent
+          if (-not (Test-Path "$dest\Vc7\PlatformSDK\Include\windows.h")) {
+            # PlatformSDK ships on Disc 2.
+            $iso2 = "$env:RUNNER_TEMP\vs2003-disc2.iso"
+            $url2 = "https://archive.org/download/vsnet2003/MSDN%20Visual%20Studio%20NET%202003%20-%20Enterprise%20Architect%20%28Disc%202%29%28Disc%202083%29%28May%202003%29%28X09-51499%29.ISO"
+            curl.exe -L --fail --retry 5 --retry-all-errors --speed-limit 200000 --speed-time 60 -o $iso2 $url2
+            if ((Get-Item $iso2).Length -ne 473169920) { throw "Disc2 ISO size mismatch: $((Get-Item $iso2).Length)" }
+            $disc2 = "$env:RUNNER_TEMP\disc2"
+            & "C:\Program Files\7-Zip\7z.exe" x $iso2 "-o$disc2" -y | Select-Object -Last 5
+            $winH2 = Get-ChildItem -Path $disc2 -Recurse -Filter "windows.h" | Select-Object -First 3
+            foreach ($w in $winH2) { Write-Host "disc2 windows.h: $($w.FullName)" }
+            if (-not $winH2) {
+              Get-ChildItem $disc2 | Select-Object Name
+              throw "windows.h not found on Disc 2 either"
+            }
+            $sdkRoot = $winH2[0].Directory.Parent.FullName
             Write-Host "copying PlatformSDK from $sdkRoot"
-            New-Item -ItemType Directory -Force "$dest\Vc7\PlatformSDK" | Out-Null
-            Copy-Item "$sdkRoot\*" "$dest\Vc7\PlatformSDK" -Recurse -Force
+            robocopy $sdkRoot "$dest\Vc7\PlatformSDK" /E /NFL /NDL /NJH /NJS /NP | Out-Null
+            Remove-Item $iso2 -Force
+            Remove-Item $disc2 -Recurse -Force
           }
           foreach ($dll in "mspdb71.dll","msobj71.dll","mspdbcore.dll","msvcr71.dll","msvcp71.dll") {
             $f = Get-ChildItem -Path "$disc\Program Files" -Recurse -Filter $dll | Select-Object -First 1
