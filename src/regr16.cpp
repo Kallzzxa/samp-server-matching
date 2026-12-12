@@ -147,31 +147,15 @@ extern __declspec(dllimport) int __stdcall Import004B2058(
     int cp, int flags, unsigned short *src, int cch, void *dst, int cb,
     int a, int b);
 
-// Round 3: definition order swapped (9340 before 92d0) and the
-// parameter made const (mangling unchanged) -- R1 exact fragment
-// and R2 dummy neighbors both left the ebp load deferred past
-// the GetACP call; this perturbs the scheduler's prolog
-// interleave without touching the body.
-void *Func00409340(unsigned short *const s)
-{
-    unsigned short *str = s;
-    void *buf;
-    int cp;
-    int len;
-    cp = Import004B205C() == 0;
-    len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
-    buf = Helper0049F654(len);
-    if (!buf) {
-        return 0;
-    }
-    if (!Import004B2058(cp, 0, str, -1, buf, len, 0, 0)) {
-        Helper0049F666(buf);
-        buf = 0;
-    }
-    return buf;
-}
-
-void *Func004092D0(char *const s)
+// Round 4: R3's top-level const parameter changed the VC7.1
+// mangling (QAD vs PAD) -- both symbols went MISSING. Restore
+// the exact 9570277 order/signatures (92d0 first, plain char*),
+// extend the verbatim following-neighbor context below by the
+// next two 9570277 definitions (3610/BDE0, renamed _R16), and
+// add an address-taken anchor at the TU end: emission is then
+// guaranteed and the TU mass/symbol context moves closer to
+// the 1048-line TU where the ebp-load prolog interleave matched.
+void *Func004092D0(char *s)
 {
     char *str = s;
     void *buf;
@@ -185,6 +169,25 @@ void *Func004092D0(char *const s)
         return 0;
     }
     if (!Import004B2054(cp, 0, str, -1, buf, len)) {
+        Helper0049F666(buf);
+        buf = 0;
+    }
+    return buf;
+}
+
+void *Func00409340(unsigned short *s)
+{
+    unsigned short *str = s;
+    void *buf;
+    int cp;
+    int len;
+    cp = Import004B205C() == 0;
+    len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
+    buf = Helper0049F654(len);
+    if (!buf) {
+        return 0;
+    }
+    if (!Import004B2058(cp, 0, str, -1, buf, len, 0, 0)) {
         Helper0049F666(buf);
         buf = 0;
     }
@@ -213,3 +216,92 @@ int Func00405E00_R16(void *amx, int *params)
     return *(int *)&value;
 }
 
+
+// Round 4 following neighbors (verbatim 9570277, renamed _R16).
+// 0x00403610 (amx_PushString shape)
+extern int Helper00403150(void *amx, unsigned int n, int *addr, int **phys);
+extern int Helper00403250(int dest, char *str, int pack, int useWchar,
+                          int size);
+extern int Helper00401C50(void *amx, int value);
+extern int Helper0049F1BE(unsigned short *s);
+
+int Func00403610_R16(void *amx, int *addr, int **phys, char *str, int pack,
+                     int useWchar)
+{
+    int savedPack;
+    unsigned int len;
+    if (useWchar) {
+        len = Helper0049F1BE((unsigned short *)str);
+    } else {
+        len = strlen(str);
+    }
+    savedPack = pack;
+    len++;
+    if (savedPack) {
+        len = (len + 3) >> 2;
+    }
+    if (int err = Helper00403150(amx, len, addr, (int **)&pack)) {
+        return err;
+    }
+    if (phys) {
+        *phys = (int *)pack;
+    }
+    Helper00403250(pack, str, savedPack, useWchar, 0x7fffffff);
+    return Helper00401C50(amx, *addr);
+}
+
+// 0x0040bde0 (smallest table value above s->m_0; mutates e->m_0)
+struct CElem0040BDE0_R16 {
+    int m_0;
+    unsigned short *m_4;
+    unsigned int *m_8;
+    int m_c;
+    int m_10;
+};
+
+struct CUnk0040BDE0_R16 {
+    unsigned int m_0;
+    int m_4;
+    CElem0040BDE0_R16 m_8[1];
+};
+
+unsigned char Func0040BDE0_R16(CUnk0040BDE0_R16 *s, unsigned int *out,
+                               int *out2)
+{
+    unsigned int best;
+    unsigned int threshold = s->m_0;
+    int count = s->m_4 - 1;
+    best = 0xffffffff;
+    if (count >= 0) {
+        CElem0040BDE0_R16 *e = &s->m_8[count];
+        count++;
+        do {
+            for (; e->m_0 < e->m_c; e->m_0++) {
+                unsigned int v = e->m_8[e->m_4[e->m_0]];
+                if (v > threshold) {
+                    if (v < best) {
+                        best = v;
+                        *out2 = e->m_4[e->m_0] + e->m_10;
+                    }
+                    break;
+                }
+            }
+            e--;
+        } while (--count);
+    }
+    s->m_0 = best;
+    *out = best;
+    return best == (unsigned int)-1;
+}
+
+// Round 4 address-taken anchor: forces COMDAT emission of both
+// codepage converters without a call site that could inline or
+// tailor them (distinct extern fn-pointer slots).
+extern void *(*g_anchor16_92d0)(char *);
+extern void *(*g_anchor16_9340)(unsigned short *);
+
+void anchor16_init(void)
+{
+    g_anchor16_92d0 = Func004092D0;
+    g_anchor16_9340 = Func00409340;
+}

@@ -315,14 +315,17 @@ struct CUnk0045C8F0 {
 
 int CUnk0045C8F0::Pop()
 {
-    if (!m_count)
-        return Fail004A12F1(0x154);
     // Orig: count in EAX, jnz to the success tail after the
     // fail block, m_p in EDX, mov eax,[edx+eax*4-4], then
-    // dec dword [ecx+8] in memory.  The single-expression
-    // post-decrement index is that shape; separate v/--m_count
-    // statements and m_p[--m_count] were both +1 byte.
-    return m_p[m_count-- - 1];
+    // dec dword [ecx+8] in memory.  Saving the count in a
+    // local (test + index) with a separate m_count-- may
+    // pin EAX/EDX and the in-memory dec; the post-decrement
+    // index form kept the count in EDX and stored it back.
+    unsigned int n = m_count;
+    if (!n)
+        return Fail004A12F1(0x154);
+    m_count--;
+    return m_p[n - 1];
 }
 
 // 0x0046a890

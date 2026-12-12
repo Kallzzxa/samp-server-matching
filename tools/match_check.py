@@ -24,6 +24,14 @@ Designed for GitHub Actions CI (windows-latest) and local VC7.1 matching checks:
     exactly the original funclet size: arbitrary substrings never count.
     The only symbol-less fallback is a section with no funclet symbol whose
     window is [section start, __ehhandler symbol) or the whole section.
+    When that prefix packs several funclets (a parent with 2+ EH states:
+    22B = 11+11, 25B = 11+14, 33B = 11+11+11, ...), it is split only at
+    entry offsets referenced by DIR32 relocations from the parent's EH
+    tables (.rdata$x / __unwindtable$ / __catchsym$ / __ehfuncinfo$
+    sections) into this section -- the UnwindMap/CatchBlock action
+    pointers are the compiler's own funclet entry table, so each split
+    window is anchored exactly like a funclet symbol. No table entry, no
+    split: arbitrary substrings still never count.
     Relocations are never masked here: an 8-byte funclet is half rel32, and
     masked prefixes collide up to 35-way. A relocation crossing a window
     boundary, or a same-section relocation target outside the window, fails
@@ -205,6 +213,8 @@ def compare_func_bytes(orig_bytes, obj_bytes, relocs, func_addr=0, func_sec=0):
 
 
 FUNCLET_SYMBOL_RE = re.compile(r"^__(?:unwind|catch)funclet\$(.+)\$\d+$")
+EH_TABLE_SYMBOL_RE = re.compile(
+    r"^__(?:unwindtable|catchsym|ehfuncinfo|tryblocktable)\$")
 EHHANDLER_SYMBOL_RE = re.compile(r"^__ehhandler\$(.+)$")
 
 
@@ -294,16 +304,61 @@ def funclet_windows(sec, sections):
     if not funclet_syms:
         parent, _sym = funclet_parent_symbol(sec, sections)
         handler_offsets = [val for val, _n, _p in handler_syms if val > 0]
-        if handler_offsets:
-            windows.append({"start": 0, "end": min(handler_offsets),
-                            "symbol": None, "parent": parent,
-                            "anchor": "section-start+ehhandler"})
-        elif not handler_syms:
-            windows.append({"start": 0, "end": data_len, "symbol": None,
-                            "parent": parent, "anchor": "whole-section"})
+        if handler_offsets or not handler_syms:
+            end = min(handler_offsets) if handler_offsets else data_len
+            entries = eh_table_entries(sec, sections, end)
+            if entries:
+                # Split the packed prefix at the EH tables' own funclet
+                # entry offsets. Bytes before the first entry (should
+                # not happen) stay unanchored and earn nothing.
+                bounds = entries + [end]
+                for start, stop in zip(bounds, bounds[1:]):
+                    if stop > start:
+                        windows.append({"start": start, "end": stop,
+                                        "symbol": None, "parent": parent,
+                                        "anchor": "eh-table-reloc"})
+            else:
+                windows.append({"start": 0, "end": end, "symbol": None,
+                                "parent": parent,
+                                "anchor": ("section-start+ehhandler"
+                                           if handler_offsets
+                                           else "whole-section")})
         # Handler symbol at offset 0 with no funclet symbol: the section
         # is a bare __ehhandler stub; there is no funclet window.
     return windows, aliases
+
+
+def eh_table_entries(sec, sections, limit):
+    """Funclet entry offsets into sec referenced by EH table relocations.
+
+    VC7.1 stores each unwind/catch funclet address as a DIR32 action
+    pointer in the parent's EH tables (.rdata$x section holding
+    __unwindtable$<parent> / __catchsym$<parent> / __ehfuncinfo$<parent>).
+    The relocation target is usually the .text$x section symbol (value 0)
+    plus an addend equal to the funclet offset, so the effective offset
+    is symbol value + signed addend. Only non-code EH-table sections
+    count: a vftable/RTTI/jump-table DIR32 in plain .rdata pointing into
+    .text$x is not a funclet entry declaration and must not anchor a
+    window. Entries at/after the __ehhandler (limit) are excluded.
+    """
+    entries = set()
+    for other in sections:
+        if other["index"] == sec["index"] or other["chars"] & 0x20:
+            continue
+        if not other["name"].startswith(".rdata$x") and not any(
+                EH_TABLE_SYMBOL_RE.match(name)
+                for name, _val, _sclass in other["symbols"]):
+            continue
+        for off, (rtype, _name, sym_val, sym_sec) in other["relocs"].items():
+            if rtype != 0x0006 or sym_sec != sec["index"]:  # DIR32 only
+                continue
+            addend = 0
+            if off + 4 <= len(other["bytes"]):
+                addend = struct.unpack_from("<i", other["bytes"], off)[0]
+            eff = sym_val + addend
+            if 0 <= eff < limit:
+                entries.add(eff)
+    return sorted(entries)
 
 
 def build_symbol_addresses(rows, target, base_dir):
@@ -355,6 +410,65 @@ FUNCLET_SYMBOL_ALIASES = [
     # config/matched.txt lists 0x004a1368.
     (re.compile(r"^\?\?3@YAXPAX@Z$"),
      "?Func004A1368@@YAXPAX@Z"),
+    # TU-local renamed base/member dtors whose identity is declared in
+    # src/ by name or address comment and verified against the original
+    # derived-dtor/member call sites (each canonical below is a matched
+    # unit; config/matched.txt lists every address). Exact symbols only:
+    # a CBase<addr> name alone is NOT evidence (several encode the
+    # derived class address, not the base dtor), so no pattern rule.
+    # smallfuncs19 derived dtors call the base body directly in orig
+    # (e.g. 0x00453de0 -> call 0x0045b9a0, 0x0045c730 -> call 0x0045c710).
+    (re.compile(r"^\?\?1CBase0045B9A0[bcd]?@@QAE@XZ$"),
+     "?Free@CUnk0045B9A0@@QAEXXZ"),
+    (re.compile(r"^\?\?1CBase0045C710@@QAE@XZ$"),
+     "?Wrap@CUnk0045C710@@QAEHXZ"),
+    (re.compile(r"^\?\?1CBase0045C960@@QAE@XZ$"),
+     "?Clear@CUnk0045C960@@QAEXXZ"),
+    (re.compile(r"^\?\?1CBase0045E5C0@@QAE@XZ$"),
+     "??1CUnk0045E5C0@@QAE@XZ"),
+    (re.compile(r"^\?\?1(?:CBase0045C840x|CVec0045C840)@@QAE@XZ$"),
+     "??1CUnk0045C840@@QAE@XZ"),
+    (re.compile(r"^\?\?1CBase00463170@@QAE@XZ$"),
+     "??1CUnk00463170@@QAE@XZ"),
+    (re.compile(r"^\?\?1CBase00463360@@QAE@XZ$"),
+     "??1CUnk00463360@@QAE@XZ"),
+    (re.compile(r"^\?\?1CBase00463670@@QAE@XZ$"),
+     "??1CUnk00463670@@QAE@XZ"),
+    # Address-commented dtor declarations: smallfuncs37 CQueue37E
+    # (// 0x0045bc40), CList37E (// 0x0044e6a0); smallfuncs46 CStr46
+    # (// 0x00490740, the std::string clear body); big_4587f0 CSha1
+    # virtual dtor (// 0x00462950); big_45f7f0 CRangeList0045F7F0
+    # (// 0x0045f310); smallfuncs43 pool member dtors with address
+    # comments (0x00466b60/0x00467c00/0x0046f900/0x0046d240/0x00465820/
+    # 0x004652b0/0x00466bb0/0x00464510/0x00464930, all matched units).
+    (re.compile(r"^\?\?1CQueue37E@@QAE@XZ$"),
+     "?Free@CUnk0045BC40@@QAEXXZ"),
+    (re.compile(r"^\?\?1CList37E@@QAE@XZ$"),
+     "??1CUnk0044E6A0@@QAE@XZ"),
+    (re.compile(r"^\?\?1CStr46@@QAE@XZ$"),
+     "?Clear@CUnk00490740@@QAEXXZ"),
+    (re.compile(r"^\?\?1CSha1@@UAE@XZ$"),
+     "??1CUnk00462950@@UAE@XZ"),
+    (re.compile(r"^\?\?1CRangeList0045F7F0@@QAE@XZ$"),
+     "??1CUnk0045F310@@QAE@XZ"),
+    (re.compile(r"^\?\?1CPlayerPool43c@@QAE@XZ$"),
+     "?ClearAll@CUnk00466B60@@QAEXXZ"),
+    (re.compile(r"^\?\?1CVehiclePool43c@@QAE@XZ$"),
+     "?ClearAll@CUnk00467C00@@QAEXXZ"),
+    (re.compile(r"^\?\?1CGameMode43c@@QAE@XZ$"),
+     "?Wrap@CUnk0046F900@@QAEHXZ"),
+    (re.compile(r"^\?\?1CFilterScripts43c@@QAE@XZ$"),
+     "?Wrap@CUnk0046D240@@QAEHXZ"),
+    (re.compile(r"^\?\?1CObj1443c@@QAE@XZ$"),
+     "?Wrap@CUnk00465820@@QAEXXZ"),
+    (re.compile(r"^\?\?1CObj1843c@@QAE@XZ$"),
+     "?FreeAll@CUnk004652B0@@QAEXXZ"),
+    (re.compile(r"^\?\?1CObj1C43c@@QAE@XZ$"),
+     "?FreeArrays@CUnk00466BB0@@QAEXXZ"),
+    (re.compile(r"^\?\?1CObj2043c@@QAE@XZ$"),
+     "?ProcessAll@CUnk00464510@@QAEXXZ"),
+    (re.compile(r"^\?\?1CObj2843c@@QAE@XZ$"),
+     "?ProcessAll@CUnk00464930@@QAEXXZ"),
 ]
 
 
@@ -516,6 +630,7 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
              "skipped_config": [], "uncredited": [],
              "window_sizes": {}, "anchors": {}, "symbol_kinds": {},
              "no_funclet_symbol_sections": 0, "alias_windows": 0,
+             "near_miss_by_symbol": {},
              "unanchored_prefix_sections": 0}
     for target, wanted in sorted(config.items()):
         sym_addrs = sym_addrs_by_target.get(target, {})
@@ -610,6 +725,18 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
                         for why in near:
                             diag["near_miss"][why] = \
                                 diag["near_miss"].get(why, 0) + 1
+                        # Per-symbol window counts: the raw reasons embed
+                        # the implied target, so one symbol with many
+                        # windows floods the top-15 and hides the rest.
+                        syms = set()
+                        for why in near:
+                            m = re.match(r"(?:unresolved|ambiguous)-symbol:"
+                                         r"(.+?)(?:->|$)", why)
+                            if m:
+                                syms.add(m.group(1))
+                        for sym in syms:
+                            diag["near_miss_by_symbol"][sym] = \
+                                diag["near_miss_by_symbol"].get(sym, 0) + 1
                         continue
                     # Multiplicity: this window occurrence is its own
                     # instance even if the same parent/signature was
@@ -855,6 +982,9 @@ def main():
         for why, n in sorted(diag["near_miss"].items(),
                              key=lambda kv: -kv[1])[:15]:
             print(f"  [FUNCLET-NEAR-MISS] x{n} {why}")
+        for sym, n in sorted(diag["near_miss_by_symbol"].items(),
+                             key=lambda kv: -kv[1])[:15]:
+            print(f"  [FUNCLET-NEAR-MISS-SYM] x{n} windows {sym}")
         if diag["uncredited"]:
             addrs = ", ".join(f"0x{a:08x}" for _t, a in diag["uncredited"])
             print(f"  [FUNCLET-UNCREDITED] {len(diag['uncredited'])}: {addrs}")

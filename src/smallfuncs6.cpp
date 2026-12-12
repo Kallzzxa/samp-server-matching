@@ -300,16 +300,13 @@ struct CUnk00490A40 {
 
 CUnk00490A40::CUnk00490A40(int a, int b, int c, CArg00490A40 *arg,
                            int unused)
+    : m_0(a), m_4(b), m_8(c), m_c(arg, 0, -1)
 {
-    CArg00490A40 &r = *arg;
-    m_4 = b;
-    m_0 = a;
-    m_8 = c;
-    m_c.m_18 = 15;
-    m_c.m_14 = 0;
-    m_c.m_buf[0] = 0;
-    m_c.Assign(&r, 0, -1);
-    m_c.m_1c = r.m_1c;
+    // Mem-init form (round 4): orig keeps arg in EBP and &m_c in
+    // EDI across the inlined sub-ctor Assign call, then reads
+    // arg->m_1c through EBP; the manual-assign form lost both
+    // registers (obj 83 vs orig 87).  No sub-pointer local.
+    m_c.m_1c = arg->m_1c;
     m_b2c = (unsigned char)unused;
     m_b2d = 0;
 }
@@ -855,13 +852,19 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
         return;
     }
     // Orig prefetches *pp into esi for the loop test, then
-    // reloads it through pp in the body (lea eax,[ecx+0xc]).
-    CNode00407D30 **pp = &p->m_c;
-    for (; *pp; pp = &p->m_c) {
+    // reloads it through pp in the body (lea eax,[ecx+0xc],
+    // cmp [eax],0 / mov eax,[eax] -- two loads).  A volatile
+    // pointee forces both loads and keeps pp materialized;
+    // the plain pp form was optimized into a direct m_c walk
+    // (obj 59 vs orig 67).
+    CNode00407D30 *volatile *pp =
+        (CNode00407D30 *volatile *)&p->m_c;
+    while (*pp) {
         if (*pp == node) {
             break;
         }
         p = *pp;
+        pp = (CNode00407D30 *volatile *)&p->m_c;
     }
     if (p->m_c == node) {
         p->m_c = node->m_c;
@@ -921,18 +924,24 @@ struct CUnk0040F100 {
 
 void __fastcall Fill0040F100(int dummy, CUnk0040F100 *p)
 {
-    p->m_c[0] = 1000000;
+    // Orig caches arr in ECX across both loops and recomputes
+    // 11-i in ESI every iteration (no IV strength reduction).
+    // Field-form access reloaded arr each time and the plain
+    // arr local strength-reduced 11-i to inc; a volatile
+    // pointee keeps arr cached but blocks the IV rewrite.
+    volatile int *arr = p->m_c;
+    arr[0] = 1000000;
     int i = p->m_4;
     while (i >= 5) {
-        p->m_c[i] = 5;
+        arr[i] = 5;
         i--;
     }
     while (i >= 1) {
-        p->m_c[i] = 11 - i;
+        arr[i] = 11 - i;
         i--;
     }
     if (p->m_b18) {
-        p->m_c[p->m_4] = 1;
+        arr[p->m_4] = 1;
     }
 }
 
@@ -970,15 +979,18 @@ extern int __stdcall Helper0049B970(unsigned int *a, unsigned int *b,
                                     unsigned int *out);
 
 // 0x0049b9f0
-CStruct0049B9F0 __stdcall Wrap0049B9F0(int a, int b)
+// Orig stack layout is three explicit args (a, b, out), not an
+// sret return: helper(a, b, &local), then local copied to *out
+// with EAX=out and ECX/EDX interleaved.  The sret form shifted
+// a/b by one slot and added a mov ecx,eax (obj 74 vs orig 72).
+// Mangling becomes ?Wrap0049B9F0@@YGXHHPAUCStruct0049B9F0@@@Z
+// (units.csv must be updated to match).
+void __stdcall Wrap0049B9F0(int a, int b, CStruct0049B9F0 *out)
 {
     CStruct0049B9F0 local;
     Helper0049B970((unsigned int *)a, (unsigned int *)b,
                    (unsigned int *)&local);
-    // Copy-init (not field assigns): r lands in the sret
-    // slot, so the only copy is the interleaved local->r one.
-    CStruct0049B9F0 r = local;
-    return r;
+    *out = local;
 }
 
 struct CStruct0049BC40 {
@@ -989,13 +1001,25 @@ extern int __stdcall Helper0049B8F0(unsigned int *a, unsigned int *b,
                                     unsigned int *out);
 
 // 0x0049bc40
-CStruct0049BC40 __stdcall Wrap0049BC40(int a, int b)
+// Same explicit-out layout as 0x49b9f0 (helper(a, b, &local),
+// copy local -> *out).  Field assigns (not struct assign,
+// which gave rep movsd for 32 bytes) reproduce the orig
+// ECX/EDX interleaved copy.  Mangling becomes
+// ?Wrap0049BC40@@YGXHHPAUCStruct0049BC40@@@Z (units.csv must
+// be updated to match).
+void __stdcall Wrap0049BC40(int a, int b, CStruct0049BC40 *out)
 {
     CStruct0049BC40 local;
     Helper0049B8F0((unsigned int *)a, (unsigned int *)b,
                    (unsigned int *)&local);
-    CStruct0049BC40 r = local;
-    return r;
+    out->m_arr[0] = local.m_arr[0];
+    out->m_arr[1] = local.m_arr[1];
+    out->m_arr[2] = local.m_arr[2];
+    out->m_arr[3] = local.m_arr[3];
+    out->m_arr[4] = local.m_arr[4];
+    out->m_arr[5] = local.m_arr[5];
+    out->m_arr[6] = local.m_arr[6];
+    out->m_arr[7] = local.m_arr[7];
 }
 
 // ---- free / destructors ----
@@ -1233,15 +1257,17 @@ struct CUnk00463110 {
 
 unsigned char CUnk00463110::Wrap(int a)
 {
-    // Orig flag byte lives in the dead incoming arg slot
-    // (lea eax,[esp+0x10] after the pushes); a itself is
-    // kept in edi, so alias the slot explicitly.
+    // Orig loads the flag byte straight into BL (mov bl,
+    // [esp+0x10] / test bl,bl).  Aliasing the arg slot gave
+    // mov cl + mov bl,cl (+2); a named flag local (dead arg
+    // slot reused for it, a kept in EDI via aa) should load
+    // directly into BL.
     int aa = a;
     if (Helper1(aa)) {
         return 1;
     }
-    int p = Helper2(aa, (bool *)&a);
-    bool flag = *(bool *)&a;
+    unsigned char flag;
+    int p = Helper2(aa, (bool *)&flag);
     if (flag) {
         Helper3(aa, p);
     }
@@ -1318,8 +1344,10 @@ void CUnk0046A580::PushBack(const int *value)
         *end = *value;
         m_8 = end + 1;
     } else {
-        int *end = m_8;
+        // Orig: edx=value, eax=m_8 (push edx/1/eax).  Declaring
+        // v before end swaps the allocation vs round 3.
         const int *v = value;
+        int *end = m_8;
         Helper(end, 1, v);
     }
 }

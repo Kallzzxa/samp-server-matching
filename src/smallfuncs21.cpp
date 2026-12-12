@@ -278,14 +278,12 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         // base local is the shape for that (direct m_33c use
         // gave mov eax,[esi+33c] + add eax,edi, 160 vs 161).
         CBig004538A0 *base = m_33c;
-        CElem004538A0 *e = (CElem004538A0 *)
-            ((char *)base + i * sizeof(CBig004538A0));
-        // Orig: base in edx, lea eax,[edx+edi] for e, arg in
-        // ecx (161); direct test strength-reduced to
-        // add eax,edi with arg in edx (160).  Naming the
-        // occupied byte may pin the lea before the test.
-        unsigned char occupied = e->m_0;
-        if (occupied && e->m_1.Equal(&id))
+        // Orig: byte load is [edx+edi] off the base, then a
+        // separate lea eax,[edx+edi] for the Equal this
+        // (lea ecx,[eax+1]).  Repeated base[i] member access
+        // is that shape; a named element pointer collapsed
+        // to add eax,edi with the arg in edx (160 vs 161).
+        if (base[i].m_0.m_0 && base[i].m_0.m_1.Equal(&id))
             return i;
     }
     return -1;
@@ -454,15 +452,16 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     } else {
         o->m_34 = 0;
     }
-    // Orig store order: lea ecx,[esi*8]/m_30, load unused
-    // into ecx, m_28, m_2c, m_20, m_24.  Volatile on all
-    // three pinned the zeros before the unused load;
-    // volatile only on m_30 may let it interleave.
+    // Orig: lea ecx,[esi*8]/m_30, load unused into ecx,
+    // zero stores m_28/m_2c, then m_20/m_24 stores.  Put
+    // the m_24 assignment between the volatile stores so
+    // its load is scheduled before the volatile zeros
+    // while its store sinks after them.
     *(volatile int *)&o->m_30 = size * 8;
-    o->m_28 = 0;
-    o->m_2c = 0;
-    o->m_20 = v;
     o->m_24 = unused;
+    *(volatile int *)&o->m_28 = 0;
+    *(volatile int *)&o->m_2c = 0;
+    o->m_20 = v;
     o->m_12 = src->m_12;
     o->m_10 = src->m_10;
     o->m_0 = src->m_0;
@@ -644,8 +643,12 @@ CUnk00463450::CUnk00463450()
         CPair00463450() : key(0), val(0) {}
     } pair;
     Helper00462DE0((int *)&pair.val, (int *)&pair.key);
-    pair.val = new CObj00463450;
-    pair.val->Method0044E700(g_obj004CE240);
+    // Orig frame 0xc: the new-expression cleanup temp is
+    // the val slot itself.  Assigning through a reference
+    // alias may stop a separate temp slot (frame 0x10).
+    CObj00463450 *&val = pair.val;
+    val = new CObj00463450;
+    val->Method0044E700(g_obj004CE240);
     pair.key = 0;
     Method004633B0((int *)&pair.key, (int *)&pair.val);
 }
@@ -728,24 +731,20 @@ struct CUnk00465320 {
 
 void CUnk00465320::Wrap()
 {
-    // Orig: outer count in EBP, zero in EBX, cursor in ESI,
-    // inner count in EDI, both loop heads 16-aligned with
-    // lea esp,[esp] pads (92 bytes).  Ascending index loops
-    // gave 73 bytes; spell the countdown pointer walks
-    // exactly as orig (q derived from the outer cursor p,
-    // inner stride 0x1f40, p++ per outer iteration).
-    int *p = (int *)((char *)this + 0xf46280);
-    for (int i = 2000; i != 0; i--) {
-        p[-0x1f40 / 4] = 0;
-        p[0] = 0;
-        p[-0x7a5080 / 4] = 0;
-        int *q = p - 0xf46280 / 4;
-        for (int j = 1000; j != 0; j--) {
-            q[0] = 0;
-            q[0x7a3140 / 4] = 0;
-            q += 0x1f40 / 4;
+    // Orig: this copied to EAX, outer count EBP, zero EBX,
+    // cursor ESI, inner count EDI, inner cursor EDX, both
+    // loop heads 16-aligned (92 bytes).  Pointer-walk forms
+    // gave 73 bytes (cursor in ECX, no EBP/EBX).  Direct
+    // indexed member-array access with i live across the
+    // inner loop may force the callee-saved allocation.
+    for (int i = 0; i < 2000; i++) {
+        ((int *)((char *)this + 0xf44140))[i] = 0;
+        ((int *)((char *)this + 0xf46280))[i] = 0;
+        ((int *)((char *)this + 0x7a1200))[i] = 0;
+        for (int j = 0; j < 1000; j++) {
+            ((int *)this)[j * 2000 + i] = 0;
+            ((int *)((char *)this + 0x7a3140))[j * 2000 + i] = 0;
         }
-        p++;
     }
 }
 

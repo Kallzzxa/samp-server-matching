@@ -310,9 +310,18 @@ int CUnk0049DCC0::Wrap(float t)
         if (t >= d) {
             flag &= ~1;
             m_96 = flag;
-            *(int *)&m_3a = *(int *)&m_86;
-            *(int *)&m_3e = *(int *)&m_8a;
-            *(int *)&m_42 = *(int *)&m_8e;
+            // Round 4: volatile on both sides of each copy.
+            // The volatile flag store alone (round 3) did not
+            // stop obj hoisting the first copy load above
+            // and dl,0xfe (through EAX, flag store after the
+            // second load); orig is and/fstp/store, then the
+            // three copies in order through EDX. Volatile
+            // loads+stores must keep program order relative
+            // to the volatile flag store, so no load can
+            // hoist and DL is dead before the first copy.
+            *(volatile int *)&m_3a = *(volatile int *)&m_86;
+            *(volatile int *)&m_3e = *(volatile int *)&m_8a;
+            *(volatile int *)&m_42 = *(volatile int *)&m_8e;
             retval = 1;
         } else {
             float r = 1.0f / (d / t);
@@ -346,20 +355,26 @@ void Func0049E3A0(const char *s)
     // ret, pushes only on the taken path) and the import
     // length as p - buf + strlen (orig sub/add on the
     // strlen result in ECX, not a lea of p + strlen).
+    // Round 4: no p local at all, str declared before buf.
+    // Obj homed p in EBP and reloaded s from its stack
+    // slot into EDX at every strlen; orig s is EBP (pushed
+    // before the first strlen) and the cursor p lives in
+    // EAX across the inline memcpy/strlen sequence. With
+    // p only as the buf+g_0051C1A8(+2) expression, CSE
+    // should keep it caller-saved and free EBP for str.
     if (!g_0051C1A0) {
         return;
     }
-    char *buf;
-    char *p;
     const char *str = s;
+    char *buf;
     buf = Helper0049F654(strlen(str) + g_0051C1A8 + 2);
     memcpy(buf, g_0051C1A4, g_0051C1A8);
-    p = buf + g_0051C1A8;
-    *(unsigned short *)p = (unsigned short)strlen(str);
-    p += 2;
-    memcpy(p, str, strlen(str));
-    Import004B2264(g_004EBDF4, buf, (int)(p - buf + strlen(str)), 0,
-                   g_0051C190, 0x10);
+    *(unsigned short *)(buf + g_0051C1A8) =
+        (unsigned short)strlen(str);
+    memcpy(buf + g_0051C1A8 + 2, str, strlen(str));
+    Import004B2264(g_004EBDF4, buf,
+                   (int)(buf + g_0051C1A8 + 2 - buf + strlen(str)),
+                   0, g_0051C190, 0x10);
     Helper0049F666(buf);
 }
 
@@ -764,91 +779,134 @@ extern "C" unsigned int fread(void *buf, unsigned int size,
 #pragma optimize("s", on)
 
 // 0x0049f8c0 (strchr, dword-at-a-time)
-// Range now trimmed to the 190-byte body (shared tail
-// at 0x49f8b0 excluded).  Round 1 literal mimic under
-// /Os was obj 188; round 2 canonical form under /Ot
-// was 166.  Restore the literal form, with ch as a
-// separate unsigned char local first (orig xor eax /
-// mov al,[esp+8] / push ebx / mov ebx,eax entry).
-extern "C" char *strchr(const char *s, int c)
+// CRT hand-asm implementation (pattern in EBX, s in EDX,
+// 0x7efefeff in EDI/ESI, byte tests via AL/AH) -- not
+// producible from C: the literal mimic under /Os (rounds
+// 1/3, obj 188) got an EBP frame with the pattern spilled
+// to the c slot, the canonical form under /Ot (round 2)
+// was 166. Reproduced verbatim as naked asm, like
+// strrchr/strncmp in smallfuncs15. The body includes the
+// 16-byte shared tail at 0x49f8b0 (lea eax,[edx-1] / pop
+// ebx / ret + lea esp pads) that the unaligned byte loop
+// jumps back to, so the obj is 206 bytes starting at the
+// tail. COORDINATOR: extend the unit range to
+// 0x0049f8b0 / 206 bytes (functions.csv + units.csv
+// address), like the flsall extension in round 3 --
+// against the current 0x49f8c0/190 range this reports a
+// size mismatch only.
+extern "C" __declspec(naked) char *strchr(const char *s, int c)
 {
-    unsigned char ch = (unsigned char)c;
-    unsigned int ebx = ch;
-    unsigned int eax = ebx << 8;
-    const char *edx = s;
-    if ((unsigned int)edx & 3) {
-        char cl;
-        do {
-            cl = *edx++;
-            if (cl == (char)ebx) {
-                return (char *)edx - 1;
-            }
-            if (!cl) {
-                return 0;
-            }
-        } while ((unsigned int)edx & 3);
+    __asm {
+    foundByte49F8C0:
+        lea eax, [edx - 1]
+        pop ebx
+        ret
+        _emit 0x8d
+        _emit 0xa4
+        _emit 0x24
+        _emit 0x00
+        _emit 0x00
+        _emit 0x00
+        _emit 0x00
+        _emit 0x8d
+        _emit 0x64
+        _emit 0x24
+        _emit 0x00
+        xor eax, eax
+        mov al, byte ptr [esp + 8]
+        push ebx
+        mov ebx, eax
+        shl eax, 8
+        mov edx, dword ptr [esp + 8]
+        test edx, 3
+        je aligned49F8C0
+    byte49F8C0:
+        mov cl, byte ptr [edx]
+        add edx, 1
+        cmp cl, bl
+        je foundByte49F8C0
+        test cl, cl
+        je null49F8C0
+        test edx, 3
+        jne byte49F8C0
+    aligned49F8C0:
+        or ebx, eax
+        push edi
+        mov eax, ebx
+        shl ebx, 0x10
+        push esi
+        or ebx, eax
+    dword49F8C0:
+        mov ecx, dword ptr [edx]
+        mov edi, 0x7efefeff
+        mov eax, ecx
+        mov esi, edi
+        xor ecx, ebx
+        add esi, eax
+        add edi, ecx
+        xor ecx, -1
+        xor eax, -1
+        xor ecx, edi
+        xor eax, esi
+        add edx, 4
+        and ecx, 0x81010100
+        jne test49F8C0
+        and eax, 0x81010100
+        je dword49F8C0
+        and eax, 0x01010100
+        jne nullPop49F8C0
+        and esi, 0x80000000
+        jne dword49F8C0
+    nullPop49F8C0:
+        pop esi
+        pop edi
+    null49F8C0:
+        pop ebx
+        xor eax, eax
+        ret
+    test49F8C0:
+        mov eax, dword ptr [edx - 4]
+        cmp al, bl
+        je found3_49F8C0
+        test al, al
+        je nullPop49F8C0
+        cmp ah, bl
+        je found2_49F8C0
+        test ah, ah
+        je nullPop49F8C0
+        shr eax, 0x10
+        cmp al, bl
+        je found1_49F8C0
+        test al, al
+        je nullPop49F8C0
+        cmp ah, bl
+        je found0_49F8C0
+        test ah, ah
+        je nullPop49F8C0
+        jmp dword49F8C0
+    found0_49F8C0:
+        pop esi
+        pop edi
+        lea eax, [edx - 1]
+        pop ebx
+        ret
+    found1_49F8C0:
+        lea eax, [edx - 2]
+        pop esi
+        pop edi
+        pop ebx
+        ret
+    found2_49F8C0:
+        lea eax, [edx - 3]
+        pop esi
+        pop edi
+        pop ebx
+        ret
+    found3_49F8C0:
+        lea eax, [edx - 4]
+        pop esi
+        pop edi
+        pop ebx
+        ret
     }
-    ebx |= eax;
-    eax = ebx;
-    ebx <<= 16;
-    ebx |= eax;
-    for (;;) {
-    next_dword:
-        unsigned int ecx = *(unsigned int *)edx;
-        unsigned int esi = 0x7efefeff;
-        unsigned int edi = 0x7efefeff;
-        eax = ecx;
-        ecx ^= ebx;
-        esi += eax;
-        edi += ecx;
-        ecx = ~ecx;
-        eax = ~eax;
-        ecx ^= edi;
-        eax ^= esi;
-        edx += 4;
-        ecx &= 0x81010100;
-        if (ecx) {
-            break;
-        }
-        eax &= 0x81010100;
-        if (!eax) {
-            continue;
-        }
-        eax &= 0x01010100;
-        if (eax) {
-            return 0;
-        }
-        esi &= 0x80000000;
-        if (esi) {
-            continue;
-        }
-        return 0;
-    }
-    eax = *(unsigned int *)(edx - 4);
-    if (((unsigned char *)&eax)[0] == (unsigned char)ebx) {
-        return (char *)edx - 4;
-    }
-    if (!((unsigned char *)&eax)[0]) {
-        return 0;
-    }
-    if (((unsigned char *)&eax)[1] == (unsigned char)ebx) {
-        return (char *)edx - 3;
-    }
-    if (!((unsigned char *)&eax)[1]) {
-        return 0;
-    }
-    eax >>= 16;
-    if (((unsigned char *)&eax)[0] == (unsigned char)ebx) {
-        return (char *)edx - 2;
-    }
-    if (!((unsigned char *)&eax)[0]) {
-        return 0;
-    }
-    if (((unsigned char *)&eax)[1] == (unsigned char)ebx) {
-        return (char *)edx - 1;
-    }
-    if (!((unsigned char *)&eax)[1]) {
-        return 0;
-    }
-    goto next_dword;
 }

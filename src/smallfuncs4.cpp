@@ -123,40 +123,68 @@ extern int g_last0049E360;
 // 0x0049e2a0
 int Throttle0049E2A0()
 {
-    if (g_last0049E2A0 && g_pNet004FC438->GetTick() - g_last0049E2A0 < 1) {
+    // Orig loads ECX=[g_pNet] before the jz on g_last
+    // (speculative), and reloads it in the tail.  Naming
+    // both last and pNet before the condition, with pNet
+    // used for both GetTick calls, may pin that schedule;
+    // direct global access sank the load into the branch.
+    int last = g_last0049E2A0;
+    CNet0049E2A0 *pNet = g_pNet004FC438;
+    if (last && pNet->GetTick() - last < 1) {
         return 1;
     }
-    g_last0049E2A0 = g_pNet004FC438->GetTick();
+    g_last0049E2A0 = pNet->GetTick();
     return 0;
 }
 
 // 0x0049e2e0
 int Throttle0049E2E0()
 {
-    if (g_last0049E2E0 && g_pNet004FC438->GetTick() - g_last0049E2E0 < 2) {
+    // Orig loads ECX=[g_pNet] before the jz on g_last
+    // (speculative), and reloads it in the tail.  Naming
+    // both last and pNet before the condition, with pNet
+    // used for both GetTick calls, may pin that schedule;
+    // direct global access sank the load into the branch.
+    int last = g_last0049E2E0;
+    CNet0049E2A0 *pNet = g_pNet004FC438;
+    if (last && pNet->GetTick() - last < 2) {
         return 1;
     }
-    g_last0049E2E0 = g_pNet004FC438->GetTick();
+    g_last0049E2E0 = pNet->GetTick();
     return 0;
 }
 
 // 0x0049e320
 int Throttle0049E320()
 {
-    if (g_last0049E320 && g_pNet004FC438->GetTick() - g_last0049E320 < 25) {
+    // Orig loads ECX=[g_pNet] before the jz on g_last
+    // (speculative), and reloads it in the tail.  Naming
+    // both last and pNet before the condition, with pNet
+    // used for both GetTick calls, may pin that schedule;
+    // direct global access sank the load into the branch.
+    int last = g_last0049E320;
+    CNet0049E2A0 *pNet = g_pNet004FC438;
+    if (last && pNet->GetTick() - last < 25) {
         return 1;
     }
-    g_last0049E320 = g_pNet004FC438->GetTick();
+    g_last0049E320 = pNet->GetTick();
     return 0;
 }
 
 // 0x0049e360
 int Throttle0049E360()
 {
-    if (g_last0049E360 && g_pNet004FC438->GetTick() - g_last0049E360 < 25) {
+    // Orig loads ECX=[g_pNet] before the jz on g_last
+    // (speculative), and reloads it in the tail.  Naming
+    // both last and pNet before the condition, with pNet
+    // used for both GetTick calls, may pin that schedule;
+    // direct global access sank the load into the branch.
+    int last = g_last0049E360;
+    CNet0049E2A0 *pNet = g_pNet004FC438;
+    if (last && pNet->GetTick() - last < 25) {
         return 1;
     }
-    g_last0049E360 = g_pNet004FC438->GetTick();
+    g_last0049E360 = pNet->GetTick();
     return 0;
 }
 
@@ -377,10 +405,17 @@ struct CUnk00489740 {
 
 unsigned char CUnk00489740::IsKind()
 {
-    if (m_82 == 0x21a || m_82 == 0x23a || m_82 == 0x219 ||
-        m_82 == 0x239) {
+    // Orig: first cmp jnz skips an inline mov al,1/ret;
+    // the other three cmps jump BACK to it, then the
+    // 0x1c1 setz tail.  A goto into the first return block
+    // is that layout; merged return blocks put mov al,1
+    // at the end instead.
+    if (m_82 == 0x21a) {
+    yes:
         return 1;
     }
+    if (m_82 == 0x23a || m_82 == 0x219 || m_82 == 0x239)
+        goto yes;
     return m_82 == 0x1c1;
 }
 
@@ -821,13 +856,15 @@ struct CUnk00493310 {
 
 void CUnk00493310::Clear()
 {
-    register int *p = m_b;
-    register int i = 4096;
-    do {
-        p[-4096] = 0;
-        *p = 0;
-        p++;
-    } while (--i);
+    // Orig: this in EAX, count ESI=4096 countdown, zero in
+    // ECX, cursor EDX=&m_b[i], stores [edx-0x4000]/[edx],
+    // final m_1c000 store from ECX.  Pointer-walk forms
+    // gave imm stores and no ESI; direct indexed member
+    // access may force this/count/zero allocation.
+    for (int i = 0; i < 4096; i++) {
+        m_a[i] = 0;
+        m_b[i] = 0;
+    }
     m_1c000 = 0;
 }
 
@@ -1005,7 +1042,11 @@ void CUnk00466B60::ClearAll()
 struct CId00457E60 {
     unsigned int m_0;
     unsigned short m_4;
-    CId00457E60(unsigned int a, unsigned short b) : m_0(a), m_4(b) {}
+    CId00457E60(unsigned int a, unsigned short b)
+    {
+        m_0 = a;
+        m_4 = b;
+    }
 };
 #pragma pack(pop)
 

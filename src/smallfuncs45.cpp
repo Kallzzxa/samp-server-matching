@@ -194,7 +194,16 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // loop (mov [esp+0x2c],ebx) and compared unsigned
     // (cmp eax,4 / jb). int i gave a countdown slot and
     // adc edx,0 (frame 0x28 vs orig 0x2c).
-    unsigned int i;
+    // Round 4: volatile i. Plain unsigned i (round 3)
+    // still got no slot at all (frame 0x28, adc edx,0,
+    // priority loop as a 4-countdown with a mov slot,4):
+    // the compiler proved i==0 at the priority loop and
+    // strength-reduced it away. Orig reloads/increments/
+    // stores i in its slot each priority iteration (inc
+    // eax / cmp eax,4 / mov [esp+0x2c],eax / jb), which
+    // is the volatile RMW shape, and the slot restores
+    // the 0x2c frame.
+    volatile unsigned int i;
 
     maxBits = mtuSize - 0x1c;
     if (m_484.Get())
@@ -645,9 +654,18 @@ extern void Helper00408130_45(void *db, char *z); // sqlite3DbFree
 // CI reports MISSING SYM for this definition even with the
 // calling anchor below (round 1 noinline, round 2 dropping
 // noinline + taking its address in the anchor, /Ob1 row).
-// Round 3: dllexport forces emission of the COMDAT; the
-// body bytes are unaffected.
-__declspec(dllexport) void Func004402E0(
+// Round 3 dllexport also stayed MISSING SYM -- and so did
+// every other dllexport test in round 3 (smallfuncs19
+// 0x473f40, smallfuncs32 assign/Wrap, smallfuncs44
+// 0x49cd80): dllexport puts the body in the plain .text
+// section at a nonzero offset, and match_check only
+// credits value-0 COMDAT symbols, so it is blind to it.
+// Round 4: drop dllexport, restore noinline, and take the
+// address in a global pointer table below (a data reloc
+// the compiler cannot discard, keeping the external
+// cdecl convention -- a static would risk the register-
+// arg convention, orig is 10 stack args).
+__declspec(noinline) void Func004402E0(
     CParse45 *pParse, CTable45 *pTab, int baseCur,
                   int regRowid, int *aRegIdx, int rowidChng,
                   int isUpdate, int overrideError,
@@ -856,33 +874,50 @@ __declspec(dllexport) void Func004402E0(
 }
 
 // Anchor: keep the static register-arg function emitted.
-// p stays live across the call (used after) so it homes in
-// callee-saved EBX in the anchor; orig parseModifier takes
-// p in EBX and does not push it (obj had p=ECX, push ebx,
-// mov ebx,ecx, frame 0x6c vs orig 0x68).
-int Anchor45(const char *z, CDate45 *p, CDate45 *q,
-             CDate45 *r, int i)
+// Orig parseModifier takes z in EAX and p in EBX and does
+// not push ebx (obj p=ECX, push ebx / mov ebx,ecx, frame
+// 0x6c vs orig 0x68, pop ebx at every exit, +8 bytes).
+// Round 4: shape the anchor like the real caller
+// (sqlite3 date.c parseDate): a local DateTime whose
+// address is held across a loop over the modifier string,
+// one call per segment. Rounds 1-3 used a passed-in p
+// (round 3 also a constant "utc" second call, which
+// poisons the static convention choice); &local held
+// across the loop is what homes in EBX in the caller and
+// should steer the callee convention to p=EBX.
+int Anchor45(const char *z, int i)
 {
-    // Round 3: two calls with p live across the first still
-    // passed p in ECX (obj push ebx / mov ebx,ecx, frame
-    // 0x6c vs orig 0x68, pop ebx at every exit). q and r
-    // stay live across both calls so the anchor must home
-    // three pointers in callee-saved registers; p, used
-    // first, should take EBX and steer the static
-    // convention to orig p=EBX. z dies at the first call.
-    int rc = Func00411CD0(z, p);
-    rc += Func00411CD0("utc", p);
-    return rc + i + p->m_8 + q->m_c + r->m_10;
+    CDate45 x;
+    int rc = 0;
+    x.m_8 = i;
+    x.m_c = 0;
+    x.m_10 = 0;
+    x.m_28 = 0;
+    x.m_29 = 0;
+    x.m_2a = 0;
+    x.m_2b = 0;
+    while (*z) {
+        rc = Func00411CD0(z, &x);
+        if (rc)
+            break;
+        z++;
+    }
+    return rc + x.m_8 + x.m_c + x.m_10;
 }
 
 // Anchor: force emission of Func004402E0 (MISSING SYM in CI
-// despite the plain calling anchor). Returning its address
-// makes the definition address-taken, which VC7.1 cannot
-// discard or inline away.
+// despite the plain calling anchor). Round 4: a global
+// function-pointer table holds its address as a data
+// reloc; the calling anchor stays as the second reference.
+typedef void (*Func004402E0Ptr45)(CParse45 *, CTable45 *,
+                                  int, int, int *, int, int,
+                                  int, int, int *);
+Func004402E0Ptr45 g_Anchor45bTable[1] = { &Func004402E0 };
+
 void *Anchor45b(CParse45 *p, CTable45 *t, int *a, int *b)
 {
     Func004402E0(p, t, 0, 0, a, 0, 0, 0, 0, b);
-    return (void *)&Func004402E0;
+    return (void *)g_Anchor45bTable[0];
 }
 
 // Declaration-only static callees need bodies for modern MSVC

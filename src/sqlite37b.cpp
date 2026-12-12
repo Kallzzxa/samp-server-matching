@@ -237,10 +237,11 @@ static char *Func00419820_37C(CUnk00419820 *op,
                 if (coll) {
                     int len = Helper00408380_37C(coll->m_0);
                     if (i + len > n - 6) {
-                        buf[i] = ',';
-                        buf[i + 1] = '.';
-                        buf[i + 2] = '.';
-                        buf[i + 3] = '.';
+                        // Round 4: dword store -- orig emits
+                        // mov dword[ebx+ebp],",..." (c7042b
+                        // 2c2e2e2e); byte stores stayed byte
+                        // stores in the split TU (obj +14).
+                        *(int *)(buf + i) = 0x2e2e2e2c; // ",..."
                         buf[i] = ')';
                         buf[i + 1] = 0;
                         return buf;
@@ -251,10 +252,7 @@ static char *Func00419820_37C(CUnk00419820 *op,
                     memcpy(buf + i, coll->m_0, len + 1);
                     i += len;
                 } else if (i + 4 < n - 6) {
-                    buf[i] = ',';
-                    buf[i + 1] = 'n';
-                    buf[i + 2] = 'i';
-                    buf[i + 3] = 'l';
+                    *(int *)(buf + i) = 0x6c696e2c; // ",nil"
                     i += 4;
                 }
             }
@@ -330,30 +328,33 @@ static __declspec(noinline) int Dummy0041C8B0_37B(int regPrev,
     return regReturn - iBreak;
 }
 
-// Full 9570277 Anchor37F4 term order recreated with the shaped
-// dummies above (round 1 kept only the two real terms).
-// Round 3: the two real callees get DISTINCT derived arguments
-// (buf/out/op/zTemp are different values, each live after its
-// call via the trailing terms) instead of the same-value (p, p)
-// pattern -- in the split TU the same-value pattern lets the
-// convention tailor buf==out / op==buf and flip arg1 to the
-// stack (DA70 +72, 19820 +14); distinct live values force the
-// orig register convention (eax=type/op, ecx=buf, esi=out).
+// Round 4 anchor: arg1 of both callees is BORN IN EAX (return
+// value of an opaque helper passed straight through) -- R1
+// same-value (p,p) and R3 distinct derived anchor parameters
+// both left DA70 arg1 on the stack (obj ebp=[esp+0xc], out in
+// esi vs orig eax=type, ecx=buf, edi=out) and 19820 internal
+// allocation flipped. A value born in eax and dead after the
+// call is the cheapest possible arg1=eax tailoring; buf/out/
+// zTemp stay distinct derived values, dead after their call
+// (no trailing liveness terms forcing callee-saved seats).
+// Dummy terms keep the 9570277 Anchor37F4 order/context.
+extern unsigned int Helper0040DA70_type_37B(void);
+extern void *Helper00419820_op_37B(void);
+
 int Anchor37F4_37B(void *p, void *q, int i)
 {
     int token = i;
     const unsigned char *buf = (const unsigned char *)p + i;
     CUnk0040DA70 *out = (CUnk0040DA70 *)q;
-    CUnk00419820 *op = (CUnk00419820 *)p;
     char *zTemp = (char *)q + i;
-    return Dummy00403AA0_37B(i, (char)i, (char)i, p, i) +
-           Dummy00405120_37B((int *)p, p, i) +
-           (Dummy004053D0_37B((char *)p, (char *)p, (unsigned int)i) != 0) +
-           Dummy00405F60_37B((int *)p, (int *)p, i, i) +
-           Func0040DA70_37C((unsigned int)i, buf, out) +
-           Dummy00410A30_37B((const char *)p, &token) +
-           (Func00419820_37C(op, zTemp, i) != 0) +
-           Dummy0041C8B0_37B(i, p, q, p, q, i, p, i, i) +
-           (int)(buf - (const unsigned char *)p) +
-           (int)(zTemp - (char *)q) + token;
+    int r = Dummy00403AA0_37B(i, (char)i, (char)i, p, i) +
+            Dummy00405120_37B((int *)p, p, i) +
+            (Dummy004053D0_37B((char *)p, (char *)p, (unsigned int)i) != 0) +
+            Dummy00405F60_37B((int *)p, (int *)p, i, i);
+    r += Func0040DA70_37C(Helper0040DA70_type_37B(), buf, out);
+    r += Dummy00410A30_37B((const char *)p, &token);
+    r += (Func00419820_37C((CUnk00419820 *)Helper00419820_op_37B(),
+                           zTemp, i) != 0);
+    r += Dummy0041C8B0_37B(i, p, q, p, q, i, p, i, i) + token;
+    return r;
 }

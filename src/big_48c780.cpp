@@ -378,23 +378,31 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
     repMaxIndex = 0;
     // orig keeps i as a byte offset in a register here
     // (eax = 0,4,8,12; reps/repLens addressed [esp+eax+disp],
-    // repMaxIndex byte-offset companion in a slot); the index
-    // form lea's i*4 each iteration and spills i
+    // repMaxIndex byte-offset companion in a slot).  R4: the
+    // reps[i / 4] form made VC7.1 recompute i/4 into EDI every
+    // iteration (mov/shr + late push edi + alignment nop),
+    // which also pushed len into EDX, curByte out of DL, and
+    // state into EDI at the initial literal (spill/reload
+    // around the matched-literal call).  Char-offset stores
+    // address both arrays directly off the byte offset; the
+    // only i/4 left is repMaxIndex, in the rare taken branch
+    // (orig loads its index-counter slot there).
     for (i = 0; i < kNumReps * 4; i += 4) {
         unsigned char *repData;
         unsigned int len;
-        reps[i / 4] = EU(p, 0x34 + i);
-        repData = data - reps[i / 4] - 1;
+        unsigned int rep = EU(p, 0x34 + i);
+        *(unsigned int *)((char *)reps + i) = rep;
+        repData = data - rep - 1;
         if (data[0] != repData[0] || data[1] != repData[1]) {
-            repLens[i / 4] = 0;
+            *(unsigned int *)((char *)repLens + i) = 0;
             continue;
         }
         len = 2;
         while (len < numAvailableBytes && data[len] == repData[len])
             len++;
-        repLens[i / 4] = len;
+        *(unsigned int *)((char *)repLens + i) = len;
         if (len > repLens[repMaxIndex])
-            repMaxIndex = i / 4;
+            repMaxIndex = i >> 2;
     }
     repMaxLen = repLens[repMaxIndex];
     if (repMaxLen >= EU(p, 0x2c)) {
@@ -414,9 +422,14 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
         return 1;
     }
 
+    // orig order (0x48c97a): position into EDI first, posState
+    // computed and slotted, then state into EBX; EDI is free
+    // to be clobbered by the prices lea in the matched branch.
+    // R3 obj had state in EDI (spilled/reloaded around the
+    // call) and position reloaded from its arg slot twice.
+    posState = position & EU(p, 0x58);
     state = EU(p, 0x44);
     p->optimum[0].State = state;
-    posState = position & EU(p, 0x58);
     {
         unsigned short *litProbs = LiteralProbs(p, position, data[-1]);
         // orig: literal call first, IsMatch price added after

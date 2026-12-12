@@ -53,6 +53,25 @@
 // three V08 loops like orig (edi/esi/esi computed in-loop);
 // the final local was spilled ([esp+0x24]) and kept ebx=length
 // in R1 instead of ebx=data.
+// Batch 17 round 4 (R3 obj 3069, +63 over R1 3006): isolate
+// the two changes kept from R2. Flag order is INERT: R1 and
+// R3 prologues/layout are identical (frame 0x360, flag init
+// [esp+0x22] in the sub-8 frame, &flag [esp+0x1a], buffer
+// [esp+0x1c]) -- still not orig (0x35c, buffer [esp+0x18],
+// flag [esp+0x1f]), so it cannot account for +63. Inline
+// length*8 is the culprit: it flipped callee-saved allocation
+// ebx=length (R1, lea esi,[ebx*8] in loops 2/3, final local
+// spilled [esp+0x24]) to ebx=data/edi=length (R3), losing two
+// tail merges -- flag-ban V25 (R1 push 0xea60/jmp shared tail
+// vs R3 full V46+V25 inline, ~+37) and server-full(2)
+// logprintf/V25 (R1 jmp shared tails vs R3 own call+V25,
+// ~+50) -- plus binaryAddress reloads in the cookie send,
+// despite shl saving 2B in loops 2/3. Round 4 reverts ONLY
+// the inline form: lengthBits locals restored in all three
+// V08 loops exactly as R1, flag-before-buffer[7] kept. If CI
+// returns to 3006, flag order is proven inert and the R1
+// ebx=length allocation (not orig ebx=data) is what buys the
+// merges; remaining +17 vs orig is the pre-existing R1 delta.
 // Round-3: round 2 inflated 3022 -> 3109. Byte-diff vs orig shows
 // the culprits were the systemAddress-field SendTo/throttle args
 // (banned+cookie sends no longer tail-merge into the shared
@@ -278,8 +297,9 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
 
     if (rakPeer->V28(rakPeer->V46(systemAddress))) {
         unsigned int i;
+        int lengthBits = length * 8;
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V08(data, length * 8,
+            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
                                        systemAddress);
         buffer[0] = 0x24;
         buffer[1] = 0;
@@ -292,8 +312,9 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
 
     if (data[0] == 0x19 && (unsigned int)length <= 2) {
         unsigned int i;
+        int lengthBits = length * 8;
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V08(data, length * 8,
+            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
                                        systemAddress);
         CPendingListB5 *pending = &rakPeer->m_3c4;
         CNodeB5 *first = pending->PopNode();
@@ -499,8 +520,9 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
     }
 
     unsigned int i;
+    int lengthBits = length * 8;
     for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-        rakPeer->m_3b8.m_0[i]->V08(data, length * 8, systemAddress);
+        rakPeer->m_3b8.m_0[i]->V08(data, lengthBits, systemAddress);
     if (length > 0x200) {
         rakPeer->V25(rakPeer->V46(systemAddress), 0x2710);
         return;

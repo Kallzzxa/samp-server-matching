@@ -42,6 +42,34 @@
 extern unsigned int Helper0044E910();                        // RakNet::GetTime
 extern int Helper0049F710(char *buf, const char *fmt, ...); // sprintf
 
+// Batch 17 round 4: the medium-branch rate variables (orig
+// 0x004ed5c8/0x004ed5d0/0x004ed5d8) as file-scope non-static
+// globals, with GROUPED u64 assignments (the batch-16 form).
+// Localization of round 3's -5 (obj 2336 vs orig 2341): the
+// split dword stores let the compiler CSE the actualBitsSent
+// low load into eax (saving orig's reload at +171, -6, paying
+// mov ecx,eax +2 and mov edx,[lastBytesSent] 6 vs mov eax,[..]
+// 5, net -3 in the rate cluster), and the changed live ranges
+// flipped the medium sprintf tail scheduling (-2; that tail
+// was byte-exact in batch 16). Everything else is same-size
+// scheduling. Round 2's globals+split->>32 form was +21, but
+// that was the two __aullshr libcalls and the c0/e0 reloads
+// for the shift operand, not the globals: round 2 reproduced
+// orig's may-alias serialization exactly (sub esp,0x18 /
+// mov [lastTime],eax / mov edi,[esi+0xc4]), where function
+// statics (address never taken, provably not *s) let the
+// lastTime store sink to +288 and grouped all assignment
+// loads before the stores. Globals + grouped assignments is
+// the untested combination: may-alias should interleave the
+// assignment load/store pairs as in orig (+171 load c0, fmul,
+// store low, load c4, store high, fstp, load e0, store,
+// fstp st, load e4, store) and pin the lastTime store right
+// after sub esp, while the grouped form keeps the batch-16
+// rate cluster and medium tail byte-exact.
+unsigned int g_StatisticsToString_lastTime;
+unsigned __int64 g_StatisticsToString_lastBytesSent;
+unsigned __int64 g_StatisticsToString_lastBytesReceived;
+
 struct RakNetStatistics {
     unsigned int messageSendBuffer[4];              // 0x00 SP/HP/MP/LP
     unsigned int messagesSent[4];                   // 0x10
@@ -102,45 +130,23 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // full but only their low 32 bits take part in the
         // difference, which is converted as unsigned int. The
         // time difference is converted as signed int.
-        // Batch 17 round 3: function statics again (round 2's
-        // file-scope globals forced a lastTime reload, +6, and
-        // its split high-dword stores via (x >> 32) emitted two
-        // __aullshr libcalls, mov cl,32/call each -- together
-        // the whole +21; the may-alias ordering itself did
-        // reproduce orig's sub esp/store lastTime/load +0xc4
-        // sequence). Round 1's statement interleave also
-        // regressed (+2). What remains untested is split dword
-        // stores on the statics alone, with the high dword
-        // loaded through a pointer cast (no shift, no libcall):
-        // four separate store statements may schedule load/store
-        // pairs interleaved as in orig (0x44f1bb-0x44f1f1: load
-        // +0xc0, store low, load +0xc4, store high, fstp, load
-        // +0xe0, store, fstp st, load +0xe4, store), where the
-        // grouped u64 assignments grouped all loads first.
-        static unsigned int lastTime = 0;
-        static unsigned __int64 lastBytesSent = 0;
-        static unsigned __int64 lastBytesReceived = 0;
         unsigned int currentTime = Helper0044E910();
-        if (lastTime == 0)
-            lastTime = s->connectionStartTime;
+        if (g_StatisticsToString_lastTime == 0)
+            g_StatisticsToString_lastTime = s->connectionStartTime;
         double inverseElapsedTime =
-            1.0 / ((int)(currentTime - lastTime) * 0.001);
+            1.0 / ((int)(currentTime - g_StatisticsToString_lastTime) *
+                   0.001);
         double bytesSentPerSecond =
-            (double)(unsigned int)(s->actualBitsSent - lastBytesSent) *
+            (double)(unsigned int)(s->actualBitsSent -
+                                   g_StatisticsToString_lastBytesSent) *
             inverseElapsedTime;
         double bytesReceivedPerSecond =
             (double)(unsigned int)(s->actualBitsReceived -
-                                   lastBytesReceived) *
+                                   g_StatisticsToString_lastBytesReceived) *
             inverseElapsedTime;
-        *(unsigned int *)&lastBytesSent =
-            *(unsigned int *)&s->actualBitsSent;
-        *((unsigned int *)&lastBytesSent + 1) =
-            *((unsigned int *)&s->actualBitsSent + 1);
-        *(unsigned int *)&lastBytesReceived =
-            *(unsigned int *)&s->actualBitsReceived;
-        *((unsigned int *)&lastBytesReceived + 1) =
-            *((unsigned int *)&s->actualBitsReceived + 1);
-        lastTime = Helper0044E910();
+        g_StatisticsToString_lastBytesSent = s->actualBitsSent;
+        g_StatisticsToString_lastBytesReceived = s->actualBitsReceived;
+        g_StatisticsToString_lastTime = Helper0044E910();
         Helper0049F710(
             buffer, "Messages in Send buffer: %u\n"
             "Messages sent: %u\n"

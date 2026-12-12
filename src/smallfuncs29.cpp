@@ -49,14 +49,12 @@ __declspec(noinline) static int Helper00404EF0(int *dst, ...)
 __declspec(noinline) static int Helper00405F60(int *src, int *dst, int pack,
                                                ...)
 {
-    // First uses in src, pack, dst order (packed test on *src,
-    // pack & 3, then dst): the original caller passes src in eax /
-    // dst in ecx / pack in edx, length on the stack.
-    if ((unsigned int)*src > 0xffffff) {
-        dst[pack & 3] = Helper0049FA47((void *)src[0]);
-        return dst[0] + pack;
-    }
-    dst[0] = src[pack];
+    // Simple shape: the R3 packed-test shape rotated the caller's
+    // registers (dst=edi/pack=esi, +6 bytes); caller-side named
+    // locals steer src=eax / dst=ecx / pack=edx instead.
+    dst[0] = src[0];
+    if (pack)
+        dst[1] = pack;
     return 0;
 }
 __declspec(noinline) static char *Func00406170(int index, char *base);
@@ -216,7 +214,7 @@ __declspec(noinline) static void Func00401240(int len, char *buf, int dest)
             count--;
         }
         dest -= 4;
-        if (dest > len || (dest == len && dest != 0)) {
+        if (dest > len || (dest == len && dest == 0)) {
             *(int *)(buf + dest) = value;
         } else {
             stack[tail][0] = dest;
@@ -238,11 +236,10 @@ int Func00401320(CAmx29 *amx, char *hdr)
         return 0x12;
     {
         unsigned short cellsize = *(unsigned short *)(hdr + 0xa);
-        if (cellsize == 0x18 || cellsize == 8) {
-            if (cellsize == 8 &&
-                *(unsigned short *)(hdr + *(int *)(hdr + 0x34)) > 0x1f)
-                return 0x11;
-        } else
+        if (cellsize != 0x18 && cellsize != 8)
+            return 0x11;
+        if (cellsize == 8 &&
+            *(unsigned short *)(hdr + *(int *)(hdr + 0x34)) > 0x1f)
             return 0x11;
     }
     if (*(int *)(hdr + 0x18) <= 0)
@@ -255,14 +252,10 @@ int Func00401320(CAmx29 *amx, char *hdr)
     }
     amx->m_0 = hdr;
     *(int *)(hdr + *(int *)(hdr + 0x18) - 4) = 0;
-    {
-        int hea = *(int *)(hdr + 0x14) - *(int *)(hdr + 0x10);
-        int stk = *(int *)(hdr + 0x18) - *(int *)(hdr + 0x10) - 4;
-        amx->m_1c = hea;
-        amx->m_18 = hea;
-        amx->m_24 = stk;
-        amx->m_20 = stk;
-    }
+    amx->m_1c = *(int *)(hdr + 0x14) - *(int *)(hdr + 0x10);
+    amx->m_24 = *(int *)(hdr + 0x18) - *(int *)(hdr + 0x10) - 4;
+    amx->m_18 = amx->m_1c;
+    amx->m_20 = amx->m_24;
     if (!amx->m_8)
         amx->m_8 = 0x401070;
     amx->m_4 = 0;
@@ -316,8 +309,8 @@ __declspec(noinline) static char *Func004039B0(char *s, int len)
     int j = len - 1;
     while (j - i > 0) {
         char t = *(i + s);
-        *(i + s) = *(s + j);
-        *(s + j) = t;
+        *(i + s) = ((char *)j)[(int)s];
+        ((char *)j)[(int)s] = t;
         i++;
         j--;
     }
@@ -355,8 +348,15 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
         } while (v);
     }
     {
-        char pad = width < 0 ? '0' : ' ';
-        int w = width < 0 ? -width : width;
+        char pad;
+        int w;
+        if (width < 0) {
+            pad = '0';
+            w = -width;
+        } else {
+            pad = ' ';
+            w = width;
+        }
         if (i < w) {
             memset(buf + i, pad, w - i);
             i = w;
@@ -369,10 +369,9 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
 
 // 0x00403D30: format-spec state machine (ecx/ebx/edi/esi ptrs,
 // c/fill on stack, switch table in orig)
-__declspec(noinline) static int Func00403D30(short dummy, int *state,
-                                             char *fill, int *width,
-                                             int *prec, char c,
-                                             char *sign)
+__declspec(noinline) static int Func00403D30(int *state, char *sign,
+                                             int *width, int *prec,
+                                             char c, char *fill)
 {
     switch (*state) {
     case 0:
@@ -419,23 +418,23 @@ __declspec(noinline) static int Func00403D30(short dummy, int *state,
 }
 
 // 0x00404150: console putchar with column tracking (eax = ch, esi = col)
-#pragma optimize("s", on)
+#pragma optimize("t", on)
 __declspec(noinline) static void Func00404150(int ch, int *col)
 {
     switch (ch) {
     case 8:
         Helper0049F565(8);
-        --*col;
+        *col -= 1;
         Helper0049F334(g_004EBE38);
         break;
     case 13:
         Helper0049F565(10);
-        ++*col;
+        *col += 1;
         Helper0049F334(g_004EBE38);
         break;
     default:
         Helper0049F565((signed char)ch);
-        ++*col;
+        *col += 1;
         Helper0049F334(g_004EBE38);
         break;
     }
@@ -444,8 +443,8 @@ __declspec(noinline) static void Func00404150(int ch, int *col)
 
 // 0x004041B0: find value or negated value (edi = array, ebx = count,
 // amx/value on stack in orig)
-__declspec(noinline) static int Func004041B0(int *array, int value,
-                                             void *amx, int count)
+__declspec(noinline) static int Func004041B0(int *array, int count,
+                                             void *amx, int value)
 {
     int val = value;
     int i;
@@ -579,25 +578,23 @@ int Func00404810(void *amx, void *nodep)
 int Func00404910(void *amx, void *nodep)
 {
     CParams29 *node = (CParams29 *)nodep;
-    int len;
-    int old;
-    CNode29 *found;
-    char *name;
     int *cell = 0;
+    char *name;
+    CNode29 *found;
+    int old;
     Helper00403100(amx, node->m_8, &cell);
     name = Func004047D0((int)cell);
     found = (CNode29 *)Func00404530((void **)g_004ED050, name, node->m_4, node->m_c, 0);
     if (!found) {
         found = (CNode29 *)Func00404480((void **)g_004ED050);
         if (!found) {
-            int result = (int)amx;
             Helper004030F0(amx, 0x10);
             Helper0049F666(name);
-            return result;
+            return (int)amx;
         }
     }
     old = found->m_c;
-    if ((len = (int)strlen(name)) == 0) {
+    if (strlen(name) == 0) {
         Helper0049F666(name);
         Helper00403100(amx, node->m_10, &cell);
         name = Func004047D0((int)cell);
@@ -659,9 +656,7 @@ int Func00404DF0(void *amx, void *nodep)
     Helper00403100(amx, node->m_4, &cell);
     Helper00403100(amx, node->m_c, &cell2);
     Helper004031D0((int)cell2, &len);
-    if (len <= 0 || (buf = (char *)_alloca(len + 1)) == 0) {
-        buf = 0;
-    } else {
+    if (len > 0 && (buf = (char *)_alloca(len + 1)) != 0) {
         char *colon;
         Helper00403350(buf, (int)cell2, 0, len + 1);
         colon = Helper0049F8C0(buf, ':');
@@ -669,11 +664,10 @@ int Func00404DF0(void *amx, void *nodep)
             *colon = 0;
             port = Helper0049F7F0(colon + 1);
         }
+    } else {
+        buf = 0;
     }
-    {
-        int result = Helper00404BE0(buf, port, cell, node->m_8 << 2) > 0;
-        return result;
-    }
+    return Helper00404BE0(buf, port, cell, node->m_8 << 2) > 0;
 }
 
 // 0x00405340: read line from file (eax = size, buf/file on stack in
@@ -740,9 +734,9 @@ int Func004055A0(void *amx, void *nodep)
 int Func00405770(void *amx, void *nodep)
 {
     CParams29 *node = (CParams29 *)nodep;
-    int size = node->m_c;
     int n;
     char *buf;
+    int size = node->m_c;
     if (size <= 0)
         return 0;
     if (node->m_10)
@@ -832,7 +826,12 @@ int Func00406230(void *amx, void *nodep)
                      node->m_4 + (int)(((unsigned int)(len + 4) >> 2) * 4) - 1))
         return Helper004030F0(amx, 10);
     Helper00403100(amx, node->m_4, &cell2);
-    result = Helper00405F60(cell, cell2, 0, len);
+    {
+        int *src = cell;
+        int *dst = cell2;
+        int pack = 0;
+        result = Helper00405F60(src, dst, pack, len);
+    }
     if (result)
         return Helper004030F0(amx, result);
     return len;
@@ -848,20 +847,12 @@ int Func004062F0(void *amx, void *nodep)
     int result;
     Helper00403100(amx, node->m_8, &cell);
     Helper004031D0((int)cell, &len);
-    {
-        int limit = node->m_c;
-        if (limit <= len)
-            len = limit - 1;
-    }
+    if (len >= node->m_c)
+        len = node->m_c - 1;
     if (Func004061C0(amx, node->m_4 + len * 4 + 3))
         return Helper004030F0(amx, 10);
     Helper00403100(amx, node->m_4, &cell2);
-    {
-        int *dst = cell2;
-        int *src = cell;
-        int count = len;
-        result = Func00406100(src, count, dst);
-    }
+    result = Func00406100(cell, len, cell2);
     if (result)
         return Helper004030F0(amx, result);
     return len;
@@ -935,7 +926,7 @@ int Func00406850(void *amx, void *nodep)
         char c;
         do {
             i++;
-            c = *Func00406170(i + count, (char *)cell);
+            c = *Func00406170(count + i, (char *)cell);
             *Func00406170(i, (char *)cell) = c;
         } while (c);
         if (i == 0) {
@@ -946,7 +937,7 @@ int Func00406850(void *amx, void *nodep)
     }
     do {
         i++;
-        cell[i] = cell[i + count];
+        cell[i] = cell[count + i];
     } while (cell[i]);
     return 1;
 }
@@ -1012,14 +1003,13 @@ __declspec(noinline) static int Func00406D10(int len, char *dst,
                                              const unsigned char *src)
 {
     int n = len;
+    int a, b, c, d;
     if (len > 0x3f)
         return 0;
     *dst++ = (char)((len & 0x3f) ? (len & 0x3f) + 0x20 : 0x60);
     while (n > 0) {
-        int a = src[0] >> 2;
-        int b = src[0] << 4;
-        int c;
-        int d;
+        a = src[0] >> 2;
+        b = src[0] << 4;
         if (n > 1) {
             b |= src[1] >> 4;
             c = src[1] << 2;
@@ -1028,7 +1018,12 @@ __declspec(noinline) static int Func00406D10(int len, char *dst,
             c |= src[2] >> 6;
             d = src[2];
         }
-        *dst++ = (char)((a & 0x3f) ? (a & 0x3f) + 0x20 : 0x60);
+        {
+            int ch = 0x60;
+            if (a & 0x3f)
+                ch = (a & 0x3f) + 0x20;
+            *dst++ = (char)ch;
+        }
         *dst++ = (char)((b & 0x3f) ? (b & 0x3f) + 0x20 : 0x60);
         if (n > 1)
             *dst++ = (char)((c & 0x3f) ? (c & 0x3f) + 0x20 : 0x60);
@@ -1054,7 +1049,7 @@ static void Func00407D80(int a, int b)
 // 0x004083A0: unquote string in place (edi = str, switch table in orig)
 __declspec(noinline) static int Func004083A0(char *str)
 {
-    char quote;
+    int quote;
     int i;
     char *src;
     char *next;
@@ -1125,12 +1120,12 @@ extern "C" int anchor29(void *p)
     char *p2 = (char *)p + 1, *p3 = (char *)p + 2;
     int arr29[4];
     Func00401000((char *)p);
+    Func00401240(r2, p2, r3);
     r += (int)Func004039B0(p2, r2);
     r += (int)Func004039E0(r, r2, r3, (char *)p);
-    r += (int)(void *)Func004039E0;
-    r += Func00403D30((short)r, &r2, p2, &r4, &r3, (char)r2, p3);
+    r += Func00403D30(&r2, p3, &r4, &r3, (char)r2, p2);
     Func00404150(r2, &r3);
-    r += Func004041B0(arr29, r3, p, r2);
+    r += Func004041B0(arr29, r2, p, r3);
     r += (int)Func00404480((void **)p);
     Func004044B0(p, (void **)p);
     Func004044D0(p, (const char *)p, r, r);

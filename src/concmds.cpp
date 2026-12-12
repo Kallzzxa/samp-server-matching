@@ -52,15 +52,21 @@ void con_kick()
         pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, (int)wPlayerId);
 
         struct in_addr in = *(struct in_addr *)&player_id;
-        // Orig: mov eax,esi / imul eax,eax,25 (copy then in-place
-        // imul), not the 3-operand imul eax,esi,25 the array
-        // subscript emits (145 vs 147).  A mutable offset local
-        // multiplied in place is the shape that forces the copy.
-        int iNameOffset = (int)wPlayerId;
-        iNameOffset *= sizeof(pPlayerPool->m_szPlayerName[0]);
-        char *szPlayerName =
-            (char *)pPlayerPool->m_szPlayerName + iNameOffset;
-        logprintf("%s <#%d - %s> has been kicked.", szPlayerName, (int)wPlayerId, inet_ntoa(in));
+        // Orig materializes the name pointer into ebx (pool dead
+        // after) before the inet_ntoa call: mov ecx,[esp+0xc] /
+        // mov eax,esi / imul eax,eax,25 / push ecx /
+        // lea ebx,[eax+ebx+0x26d24] / call inet_ntoa.  Inline
+        // inet_ntoa (rounds 1-3, incl. a mutable offset local)
+        // let the scheduler sink the imul/lea past the call and
+        // destroy esi in place (145 vs 147).  Both values as
+        // sequenced locals, with the id kept in an int local
+        // live for the %d push after the call, is the untried
+        // shape: name statement before the inet_ntoa statement,
+        // esi preserved so the imul must copy to eax.
+        int iPlayerId = (int)wPlayerId;
+        char *szPlayerName = pPlayerPool->m_szPlayerName[iPlayerId];
+        char *szIP = inet_ntoa(in);
+        logprintf("%s <#%d - %s> has been kicked.", szPlayerName, iPlayerId, szIP);
         pNetGame->KickPlayer(wPlayerId);
     }
 }
@@ -204,20 +210,24 @@ void con_players()
                 pPlayerPool->m_bPlayerSlotState[(unsigned short)i] == 1) {
                 PlayerID player_id;
                 pRak->GetPlayerIDFromIndex(&player_id, i);
-                // Orig does imul esi,esi,25 before loading
-                // player_id for inet_ntoa; obj hoisted that load
-                // first (same size, +0x5a).  A mutable offset
-                // local multiplied in place as its own statement
-                // pins the imul ahead of the argument loads.
-                int iNameOffset = (unsigned short)i;
-                iNameOffset *= sizeof(pPlayerPool->m_szPlayerName[0]);
+                // Orig evaluation order is name, inet_ntoa,
+                // GetLastPing, then the logprintf pushes:
+                // imul esi,esi,25 / mov ecx,[esp+0x10] / push ecx /
+                // lea esi,[esi+ebp+0x26d24] / call inet_ntoa /
+                // ... GetLastPing ... / push eax / push esi.
+                // Inline inet_ntoa/GetLastPing arguments (and the
+                // round-3 offset local) let the scheduler sink
+                // the imul/lea past both calls (same size,
+                // +0x5a).  All three values as sequenced locals
+                // in orig order is the untried shape (pre-round-1
+                // had name+szIP locals but ping inline).
                 char *szPlayerName =
-                    (char *)pPlayerPool->m_szPlayerName + iNameOffset;
-                logprintf("%d\t%s\t%d\t%s", i,
-                          szPlayerName,
-                          ((CRakPing *)pRak)->GetLastPing(
-                              *(CPlayerId6 *)&player_id),
-                          inet_ntoa(*(struct in_addr *)&player_id));
+                    pPlayerPool->m_szPlayerName[(unsigned short)i];
+                char *szIP = inet_ntoa(*(struct in_addr *)&player_id);
+                int iPing = ((CRakPing *)pRak)->GetLastPing(
+                    *(CPlayerId6 *)&player_id);
+                logprintf("%d\t%s\t%d\t%s", i, szPlayerName, iPing,
+                          szIP);
             }
         }
     }

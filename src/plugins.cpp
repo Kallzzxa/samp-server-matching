@@ -218,6 +218,11 @@ void CPlugins::DoAmxUnload(void *pAmx)
 }
 
 // 0x0046a5d0
+// Orig is /Os-shaped (notes: "LoadPlugin-sized code"): no zero
+// register (test eax,eax, xor ecx,ecx for the ctor zeroing,
+// mov [esi+0x18],0 imm NULL stores), where /Ot obj allocated
+// ebx=0 and reused it for every cmp/store (345 vs 360).
+#pragma optimize("s", on)
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {
     // Orig zeroing shape (edx=this, ecx=0, esi after) is the
@@ -281,6 +286,7 @@ cleanup:
     delete pPluginData;
     return FALSE;
 }
+#pragma optimize("", on)
 
 // 0x0046a740
 void CPlugins::LoadPlugins(const char *szSearchPath)

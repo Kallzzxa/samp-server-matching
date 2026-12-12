@@ -356,17 +356,14 @@ struct CUnk004845A0 {
 
 void CUnk004845A0::Wrap(float f)
 {
-    if (f < g_004BEF1C) {
-        f = g_004BEF1C;
-    } else if (f > g_004BE484) {
-        f = g_004BE484;
-    }
-    f += g_004BE484;
-    f *= g_004BEF18;
-    // Orig stores the converted int over f's own stack slot
-    // ([esp+0x10] after the pushes) and passes that slot's address;
-    // a separate int local cost +4 (obj 96 vs orig 92).
-    *(int *)&f = (int)f;
+    // Ternary clamp in one expression: orig keeps the clamped
+    // value in st(0) (fstp/fld only on the clamp paths) and adds
+    // g_004BE484 from memory (fadd mem), then stores the int over
+    // f's slot. The assignment forms (R1-R3, all obj 96 vs orig
+    // 92) emitted fld+fadd st(1) and a leftover fstp st(0).
+    float v = f < g_004BEF1C ? g_004BEF1C
+                             : (f > g_004BE484 ? g_004BE484 : f);
+    *(int *)&f = (int)((v + g_004BE484) * g_004BEF18);
     Wrap2((int *)&f, 16, 1);
 }
 
@@ -398,31 +395,37 @@ struct CUnk0049F070 {
 float CUnk004891B0::Wrap(int id)
 {
     int idx = Find(id);
-    // Nested if, not a flattened ternary: orig is jl default /
-    // cmp 3 / je success with the default fld fallthrough and the
-    // success fld out-of-line; the ternary emitted jne default
-    // with success inline (same size, 4 bytes differ).
-    if (idx >= 0) {
-        if (m_arr[idx].m_2d == 3) {
-            return m_arr[idx].m_35;
-        }
-    }
+    // Goto layout: orig is jl default / cmp 3 / je success with
+    // the default fld as fallthrough and the success fld
+    // out-of-line after it. Nested-if (R1/R3) and ternary (R2)
+    // all emitted the inverted layout (jne default, success
+    // inline, same size); explicit labels pin the block order.
+    if (idx < 0)
+        goto def;
+    if (m_arr[idx].m_2d == 3)
+        goto ok;
+def:
     return g_004B2700;
+ok:
+    return m_arr[idx].m_35;
 }
 
 float CUnk0049F070::Wrap(int id)
 {
     int idx = Find(id);
-    // Nested if, not a flattened ternary: orig is jl default /
-    // cmp 3 / je success with the default fld fallthrough and the
-    // success fld out-of-line; the ternary emitted jne default
-    // with success inline (same size, 4 bytes differ).
-    if (idx >= 0) {
-        if (m_arr[idx].m_2d == 3) {
-            return m_arr[idx].m_35;
-        }
-    }
+    // Goto layout: orig is jl default / cmp 3 / je success with
+    // the default fld as fallthrough and the success fld
+    // out-of-line after it. Nested-if (R1/R3) and ternary (R2)
+    // all emitted the inverted layout (jne default, success
+    // inline, same size); explicit labels pin the block order.
+    if (idx < 0)
+        goto def;
+    if (m_arr[idx].m_2d == 3)
+        goto ok;
+def:
     return g_004B2700;
+ok:
+    return m_arr[idx].m_35;
 }
 
 // 0x0048ed50 / 0x0048edc0 (vector bounds checks, cdecl)
@@ -914,20 +917,32 @@ static __forceinline unsigned int TrimLo0049B8F0(unsigned int *p,
 int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
-    unsigned int na = TrimHi0049B8F0(a, 4);
-    unsigned int nc = TrimHi0049B8F0(b, 4);
-    unsigned int ia = TrimLo0049B8F0(a, na);
-    unsigned int ic = TrimLo0049B8F0(b, nc);
+    // Reverse declaration order (ic/ia/nc/na), assignments in
+    // orig order: orig holds a in ebp (push/pop ebp + disp8 base
+    // in the ia loop = the 2 missing bytes, obj 117 vs 119);
+    // declaration order is the register-allocation lever left.
+    unsigned int ic;
+    unsigned int ia;
+    unsigned int nc;
+    unsigned int na;
+    na = TrimHi0049B8F0(a, 4);
+    nc = TrimHi0049B8F0(b, 4);
+    ia = TrimLo0049B8F0(a, na);
+    ic = TrimLo0049B8F0(b, nc);
     return Helper0049B720(a, b, out, (int)ia, (int)na, (int)ic, (int)nc);
 }
 
 int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
-    unsigned int na = TrimHi0049B8F0(a, 3);
-    unsigned int nc = TrimHi0049B8F0(b, 3);
-    unsigned int ia = TrimLo0049B8F0(a, na);
-    unsigned int ic = TrimLo0049B8F0(b, nc);
+    unsigned int ic;
+    unsigned int ia;
+    unsigned int nc;
+    unsigned int na;
+    na = TrimHi0049B8F0(a, 3);
+    nc = TrimHi0049B8F0(b, 3);
+    ia = TrimLo0049B8F0(a, na);
+    ic = TrimLo0049B8F0(b, nc);
     return Helper0049B7C0(a, b, out, (int)ia, (int)na, (int)ic,
                           (int)nc);
 }
@@ -1152,50 +1167,101 @@ int Func004A220D(const char *s, const char *fmt, ...)
     return Helper004AA206(&f, fmt, &fmt + 1);
 }
 
-// 0x0049fb20 (strpbrk) / 0x004acce0 (strcspn): bitset scan.
-// Orig BTS/BT [esp],eax is the VC7.1 optimizer recognizing the
-// map[c>>5] |= 1<<(c&31) / map[c>>5] & (1<<(c&31)) idiom -- no
-// inline asm needed (the __asm scaffolding version was 116/125
-// vs orig 64/70). Unsigned char c keeps eax's upper bytes zero
-// (mov al,[edx] in orig, no movzx).
-char *Func0049FB20(const char *s, const char *set)
+// 0x0049fb20 (strpbrk) / 0x004acce0 (strcspn): CRT asm bitset
+// scan (BTS/BT [esp],eax on a push-allocated 32-byte map, lea
+// ecx,[ecx] / mov edi,edi alignment pads). Pure C does NOT emit
+// BTS/BT in VC7.1 /O2: R3 map[c>>5] |= 1u<<(c&31) gave manual
+// shifts, obj 102/96 vs orig 64/70 (R1: 113/110; R2 __asm
+// operand scaffolding: 116/125). Scaffolding decision: naked
+// transcription of the original sequence, strrchr 0x0049fb60
+// precedent (matched in smallfuncs15).
+__declspec(naked) char *Func0049FB20(const char *s, const char *set)
 {
-    unsigned int map[8] = {0};
-    const unsigned char *p = (const unsigned char *)set;
-    while (*p) {
-        unsigned char c = *p++;
-        map[c >> 5] |= 1u << (c & 31);
+    __asm {
+        push ebp
+        mov ebp, esp
+        push esi
+        xor eax, eax
+        push eax
+        push eax
+        push eax
+        push eax
+        push eax
+        push eax
+        push eax
+        push eax
+        mov edx, dword ptr [ebp + 0xc]
+        lea ecx, [ecx]
+    setloop0049FB20:
+        mov al, byte ptr [edx]
+        or al, al
+        je scan0049FB20
+        add edx, 1
+        bts dword ptr [esp], eax
+        jmp setloop0049FB20
+    scan0049FB20:
+        mov esi, dword ptr [ebp + 8]
+        mov edi, edi
+    scanloop0049FB20:
+        mov al, byte ptr [esi]
+        or al, al
+        je done0049FB20
+        add esi, 1
+        bt dword ptr [esp], eax
+        jae scanloop0049FB20
+        lea eax, [esi - 1]
+    done0049FB20:
+        add esp, 0x20
+        pop esi
+        leave
+        ret
     }
-    const unsigned char *q = (const unsigned char *)s;
-    while (*q) {
-        unsigned char c = *q++;
-        if (map[c >> 5] & (1u << (c & 31))) {
-            return (char *)q - 1;
-        }
-    }
-    return 0;
 }
 
-unsigned int Func004ACCE0(const char *s, const char *set)
+__declspec(naked) unsigned int Func004ACCE0(const char *s,
+                                            const char *set)
 {
-    unsigned int map[8] = {0};
-    const unsigned char *p = (const unsigned char *)set;
-    while (*p) {
-        unsigned char c = *p++;
-        map[c >> 5] |= 1u << (c & 31);
+    __asm {
+        push ebp
+        mov ebp, esp
+        push esi
+        xor eax, eax
+        push eax
+        push eax
+        push eax
+        push eax
+        push eax
+        push eax
+        push eax
+        push eax
+        mov edx, dword ptr [ebp + 0xc]
+        lea ecx, [ecx]
+    setloop004ACCE0:
+        mov al, byte ptr [edx]
+        or al, al
+        je scan004ACCE0
+        add edx, 1
+        bts dword ptr [esp], eax
+        jmp setloop004ACCE0
+    scan004ACCE0:
+        mov esi, dword ptr [ebp + 8]
+        or ecx, -1
+        lea ecx, [ecx]
+    scanloop004ACCE0:
+        add ecx, 1
+        mov al, byte ptr [esi]
+        or al, al
+        je done004ACCE0
+        add esi, 1
+        bt dword ptr [esp], eax
+        jae scanloop004ACCE0
+    done004ACCE0:
+        mov eax, ecx
+        add esp, 0x20
+        pop esi
+        leave
+        ret
     }
-    const unsigned char *q = (const unsigned char *)s;
-    int count = -1;
-    unsigned char c;
-    do {
-        count++;
-        c = *q;
-        if (!c) {
-            break;
-        }
-        q++;
-    } while (!(map[c >> 5] & (1u << (c & 31))));
-    return count;
 }
 
 // 0x0049f554 (fputchar)
@@ -1351,13 +1417,17 @@ int Func004AF8A2(unsigned int a, unsigned int b, unsigned int *out)
 // 0x004ad56b (copy 12-byte mantissa)
 void Func004AD56B(int *dst, int *src)
 {
-    // Orig: push 3/pop edx, sub ecx,eax (dst-src diff held in
-    // ecx), loop mov esi,[eax] / mov [ecx+eax],esi / add eax,4 /
-    // dec edx -- the strength-reduced form of *dst++ = *src++.
-    // The indexed dst[p-src] shape was 39 vs orig 27.
+    // Explicit diff base: orig loads src (eax) then dst (ecx),
+    // push 3/pop edx, sub ecx,eax, loop mov esi,[eax] /
+    // mov [ecx+eax],esi / add eax,4 / dec edx. *dst++=*src++
+    // (R3) strength-reduced to two walking pointers instead
+    // (same size); a pointer-typed diff keeps ecx as the base.
+    int *p = src;
     int n = 3;
+    char *base = (char *)dst - (int)p;
     do {
-        *dst++ = *src++;
+        *(int *)(base + (int)p) = *p;
+        p++;
     } while (--n);
 }
 

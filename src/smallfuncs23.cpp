@@ -128,15 +128,18 @@ extern "C" int __stdcall __crtInitCritSecNoSpinCount(void *p, int spin)
 extern unsigned int g_004EC7B4;
 extern void Helper004A9F0C();
 
-// Orig: jne +1 / ret / jmp fail.  Both branch forms with a
-// noreturn fail helper laid out je/jmp/ret (/Os and /Ot);
-// a plain declaration makes the fail call a sibling tail
-// jump, which is the jne-over-ret layout.
+// Orig: jne +1 / ret / jmp fail.  Both branch forms laid
+// out je/jmp/ret (/Os and /Ot, noreturn and plain decl).
+// Round 4: explicit goto layout -- ret as the fallthrough
+// block, fail jump after it.
 #pragma optimize("t", on)
 void __fastcall Func004A9F3D(unsigned int cookie)
 {
     if (cookie != g_004EC7B4)
-        Helper004A9F0C();
+        goto fail;
+    return;
+fail:
+    Helper004A9F0C();
 }
 #pragma optimize("s", on)
 
@@ -293,24 +296,27 @@ extern "C" char *_itoa(int val, char *buf, int radix)
 
 // 0x004ab6aa (__errcode)
 // Orig tests AL but finishes movzx eax,al / and 2 / shl 1.
-// Widening locals (int, unsigned short) were folded away;
-// an int parameter tested through unsigned char casts
-// keeps AL for the tests and needs the movzx at the end.
+// Widening locals off an unsigned char parameter were
+// folded away; int parameter + casts loaded the full
+// dword (42 vs 45).  Round 4: int parameter narrowed to
+// an unsigned char local first -- load is mov al, and
+// widening the local at the end needs the movzx.
 extern "C" int _errcode(int arg)
 {
-    if ((unsigned char)arg & 0x20) {
+    unsigned char c = (unsigned char)arg;
+    if (c & 0x20) {
         return 5;
     }
-    if ((unsigned char)arg & 8) {
+    if (c & 8) {
         return 1;
     }
-    if ((unsigned char)arg & 4) {
+    if (c & 4) {
         return 2;
     }
-    if ((unsigned char)arg & 1) {
+    if (c & 1) {
         return 3;
     }
-    return (arg & 2) << 1;
+    return (c & 2) << 1;
 }
 
 // 0x004af94f (___shr_12) / 0x004af921 (___shl_12)
@@ -320,32 +326,32 @@ extern "C" int _errcode(int arg)
 extern "C" void __shr_12(unsigned int *p)
 {
     // Orig: EDX=p[2], ECX=p[1], copies in ESI/EDI, p[1]
-    // stored first, p[2] stored after pop edi.  Obj was
-    // same size with hi/mid registers swapped; writing
-    // the shifted-in bit first in each or is the untried
-    // operand order for that allocation.
+    // stored first, p[2] stored after pop edi, p[0] last.
+    // Operand-order swap kept hi/mid swapped.  Round 4:
+    // all three words loaded up front, stores written in
+    // p[1]/p[0]/p[2] source order with the natural
+    // (word>>1)|(next<<31) operand order.
     unsigned int hi = p[2];
     unsigned int mid = p[1];
-    p[1] = (hi << 31) | (mid >> 1);
     unsigned int lo = p[0];
-    lo = (mid << 31) | (lo >> 1);
+    p[1] = (mid >> 1) | (hi << 31);
+    p[0] = (lo >> 1) | (mid << 31);
     p[2] = hi >> 1;
-    p[0] = lo;
 }
 
 extern "C" void __shl_12(unsigned int *p)
 {
-    // Orig: lo in ESI (add esi,esi), mid in EDI, p[1]/p[2]
-    // stored last after pop edi.  Obj kept mid in EDX and
-    // stored early (41 vs 46); loading all three words up
-    // front and writing the stores in reverse order is
-    // the shape that keeps mid callee-saved.
+    // Orig: lo in ESI (add esi,esi), mid in EDI, p[0]
+    // stored early, p[1]/p[2] last after pop edi.
+    // All-up-front + reverse stores was 45 vs 46.  Round 4:
+    // lo/mid up front, p[0] store, then hi load, and the
+    // p[2] store written before p[1].
     unsigned int lo = p[0];
     unsigned int mid = p[1];
+    p[0] = lo + lo;
     unsigned int hi = p[2];
     p[2] = (hi << 1) | (mid >> 31);
     p[1] = (mid + mid) | (lo >> 31);
-    p[0] = lo + lo;
 }
 #pragma optimize("s", on)
 

@@ -139,6 +139,21 @@
 //    If CI overshoots or allocation flips to orig form, the
 //    coordinator can move this to a per-unit flag in
 //    units.csv (drop /Og for this unit) instead of the pragma.
+//  - Batch 17 round 4: the /Og-off probe EXPLODED the obj
+//    (4992 -> 7291 vs orig 5176), so /Og-off is dead and the
+//    pragma is reverted.  Single new variable: alt is now
+//    `volatile` (register hint dropped; R1 proved it inert)
+//    to force alt memory-only like orig instead of the
+//    ECX-cached + slot-sync form.  Expectation: back to the
+//    ~4992 baseline plus alt reloads (orig loads alt 44x vs
+//    obj 13x, ~3 B per extra load, partly offset by losing
+//    the ECX sync stores), i.e. roughly 5050-5110, still
+//    short of 5176: stk register-caching, EDX dispatch with
+//    cmp imm32, frm not folded, and 20 vs 24 rets (cross-
+//    jumped tails) remain for later rounds.  Risk: macros
+//    that mention alt more than once (CHKMEM_END in MOVS/
+//    CMPS/FILL) now re-read it per mention, which orig may
+//    not do; watch those three sites in the CI hex.
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memcmp)
@@ -310,7 +325,6 @@ enum OPCODE {
         amx->reset_hea = reset_hea; \
     } while (0)
 
-#pragma optimize("g", off)
 extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
 {
     /* Declaration order is chosen to mirror the original frame
@@ -326,7 +340,7 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
     cell reset_hea;
     cell reset_stk;
     cell stk;
-    register cell alt;
+    volatile cell alt;
     register cell pri;
     cell *cip;
 
@@ -1057,4 +1071,3 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
         }
     }
 }
-#pragma optimize("g", on)

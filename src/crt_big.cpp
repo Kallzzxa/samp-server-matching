@@ -93,10 +93,15 @@ __declspec(noinline) static int incCB(CFileCB *f)
 
 __declspec(noinline) static int strncntCB(const char *s, int n)
 {
-    const char *p = s;
-    while (n-- && *p)
-        p++;
-    return (int)(p - s);
+    // Mirror the real _strncnt body (0x004b0225: s mutated in
+    // EAX, count on the stack, return n - remaining - 1).
+    // Rounds 1-3 kept a separate p cursor and returned p - s,
+    // which steered the call sites to push s / pop ecx twice
+    // instead of orig mov eax,src / pop ecx once.
+    int i = n;
+    while (i-- && *s)
+        s++;
+    return n - i - 1;
 }
 
 __declspec(noinline) static void writeCharCB(char ch, CFileCB *f,
@@ -185,7 +190,6 @@ extern "C" int __crtCompareStringA(int locale, int flags,
                                    const char *src2, int len2,
                                    int cp)
 {
-    int one = 1;
     int result;
     int alloc1;
     int alloc2;
@@ -195,12 +199,16 @@ extern "C" int __crtCompareStringA(int locale, int flags,
     unsigned short *pw2;
     char *converted1;
     char *converted2;
+    // Literal 1, not an int one local: round 1 (literals) had
+    // orig edi=0 / esi=1, rounds 2-3 (one local, either
+    // declaration position) flipped to esi=0 / edi=1 and
+    // reshaped every zero/one compare in the function.
 
     if (g_0051C6CCCB == 0) {
         if (Import004B2148CB(0, 0, (const unsigned short *)g_004C5074CB,
-                            one, (const unsigned short *)g_004C5074CB,
-                            one))
-            g_0051C6CCCB = one;
+                            1, (const unsigned short *)g_004C5074CB,
+                            1))
+            g_0051C6CCCB = 1;
         else if (Import004B2068CB() == 0x78)
             g_0051C6CCCB = 2;
     }
@@ -244,7 +252,7 @@ extern "C" int __crtCompareStringA(int locale, int flags,
         }
         return result;
     }
-    if (g_0051C6CCCB != one)
+    if (g_0051C6CCCB != 1)
         return 0;
 
     alloc1 = 0;
@@ -257,9 +265,9 @@ extern "C" int __crtCompareStringA(int locale, int flags,
         const char *p;
         if (len1 == len2)
             return 2;
-        else if (len2 > one)
-            return one;
-        else if (len1 > one)
+        else if (len2 > 1)
+            return 1;
+        else if (len1 > 1)
             return 3;
         else if (Import004B2170CB(cp, &info) == 0)
             return 0;
@@ -277,15 +285,15 @@ extern "C" int __crtCompareStringA(int locale, int flags,
         }
         if (len2 > 0) {
             if (info.m_0 < 2)
-                return one;
+                return 1;
             for (p = info.m_6; *p != 0; p += 2) {
                 if (p[1] == 0)
-                    return one;
+                    return 1;
                 if ((unsigned char)src2[0] >= (unsigned char)p[0] &&
                     (unsigned char)src2[0] <= (unsigned char)p[1])
                     return 2;
             }
-            return one;
+            return 1;
         }
     }
 
@@ -302,9 +310,9 @@ extern "C" int __crtCompareStringA(int locale, int flags,
         pw1 = (unsigned short *)Helper0049F654CB(wlen1 * 2);
         if (pw1 == 0)
             return 0;
-        alloc1 = one;
+        alloc1 = 1;
     }
-    if (Import004B2054CB(cp, one, src1, len1, pw1, wlen1)) {
+    if (Import004B2054CB(cp, 1, src1, len1, pw1, wlen1)) {
         wlen2 = Import004B2054CB(cp, 9, src2, len2, 0, 0);
         if (wlen2) {
             __try {
@@ -436,7 +444,15 @@ extern "C" int _output(CFileCB *stream, const char *format,
             }
             break;
         case 6:                        // ST_SIZE
-            if (ch == 'I') {
+            // Orig check chain is cmp 'I' je / cmp 'h' je /
+            // cmp 'l' je / cmp 'w' je / jne normal, with the
+            // w, l, h bodies in that order before the I64
+            // body: a switch over all four letters (round 2
+            // switched only h/l/w with 'I' as a preceding if,
+            // rounds 1/3 if-else; both placed the h/l/w
+            // bodies after the I64 block).
+            switch (ch) {
+            case 'I':
                 if (format[0] == '6' && format[1] == '4') {
                     format += 2;
                     flags |= 0x8000;
@@ -452,13 +468,18 @@ extern "C" int _output(CFileCB *stream, const char *format,
                     format[0] == 'x' || format[0] == 'X')
                     break;
                 goto normal;
-            }
-            if (ch == 'h')
+            case 'h':
                 flags |= 0x20;
-            else if (ch == 'l')
+                break;
+            case 'l':
                 flags |= 0x10;
-            else if (ch == 'w')
+                break;
+            case 'w':
                 flags |= 0x800;
+                break;
+            default:
+                goto normal;
+            }
             break;
         normal:
         case 0:                        // ST_NORMAL
@@ -754,8 +775,15 @@ extern "C" int _output(CFileCB *stream, const char *format,
 // with (longflag - 1, pointer, buffer). inc() is ++charsread plus
 // __inc (stream in EDX); unget() is --charsread plus __ungetc_lk
 // unless ch is EOF.
-extern "C" int _input(CFileCB *stream, const char *format,
-                      char *arglist)
+// Orig keeps format and arglist in their parameter home slots
+// (inc dword ptr [ebp+0xc], mov esi,[ebp+0xc], add [ebp+0x10],4)
+// with ch in esi, edi as the zero register and ebx for the flag
+// letter; obj promoted format to edi, ch to ebx and zero to esi
+// (3425 vs 3452).  Volatile parameters force the home-slot
+// reload/store shape.
+extern "C" int _input(CFileCB *stream,
+                      const char *volatile format,
+                      char *volatile arglist)
 {
     char *rangeset = 0;
     int malloc_flag = 0;

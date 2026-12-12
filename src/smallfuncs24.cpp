@@ -432,15 +432,16 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 {
     // Orig has a dead xor ecx,ecx + lea edi,&tmp[16] between
     // the rep movsd copy and the memset, plus the loop-head
-    // alignment lea (obj memcpy/struct-copy 9 short; indexed
-    // and dst<end copy loops unrolled).  The equality
-    // end-pointer loop is the form VC7.1 idiom-recognizes
-    // to rep movsd while leaving the end lea residue.
+    // alignment lea (obj memcpy/struct-copy 9 short; indexed,
+    // dst<end and dst!=end copy loops all unrolled).  Round 4:
+    // equality loop bounded by the SOURCE end (a+16), which
+    // the unroller cannot fold to a fixed trip count the same
+    // way; idiom recognition should leave the dst-end lea.
     unsigned int tmp[16];
+    unsigned int *src = a;
     unsigned int *dst = tmp;
-    unsigned int *end = tmp + 16;
-    while (dst != end) {
-        *dst++ = *a++;
+    while (src != a + 16) {
+        *dst++ = *src++;
     }
     memset(out, 0, sizeof(tmp));
     BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
@@ -451,11 +452,13 @@ void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
 {
     // Same dead xor ecx,ecx + lea edi,&tmp[8] residue as
     // 0x00452b50 (obj 9 short with memcpy/struct copy;
-    // dst<end loop unrolled); equality loop, see there.
+    // dst<end and dst!=end loops unrolled).  Round 4 variant:
+    // countdown copy loop (n in ECX is the dead xor ecx,ecx
+    // residue after rep movsd).
     unsigned int tmp[8];
     unsigned int *dst = tmp;
-    unsigned int *end = tmp + 8;
-    while (dst != end) {
+    int n = 8;
+    while (n--) {
         *dst++ = *a++;
     }
     memset(out, 0, sizeof(tmp));
@@ -509,13 +512,13 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // scheduling of the x initializer (x[4]=1 stored early
     // via a register, not as a late immediate).
     unsigned int r[8];
-    unsigned int x[8] = {0};
+    // memset(x)+x[4]=1 was 148, full brace-init x 144,
+    // {0}+x[4]=1 153 (late immediate stores).  Round 4:
+    // partial brace-init through the 1 element, tail
+    // zero-filled -- orig stores 1 via ECX early amid the
+    // scattered zero stores.
+    unsigned int x[8] = {0, 0, 0, 0, 1};
     unsigned int y[8];
-    // memset(x)+x[4]=1 overshot to 148 (memcpy and struct
-    // y alike); full brace-init x was 144.  Zero-init x
-    // with x[4]=1 stored separately is the untried middle
-    // form (orig stores 1 via a register early).
-    x[4] = 1;
     *(CBig4_24 *)y = *(CBig4_24 *)a;
     memset(&y[4], 0, 16);
     Helper004528C0(x, y, r);
@@ -665,11 +668,14 @@ void CUnk0045B500::Wrap()
             newcap <<= 1;
         }
         buf = (CPair0045B500 *)Helper004A12F1(newcap * 8);
-        for (unsigned int i = 0; i < Size(); i++) {
-            // Single pair assignment: orig computes the modulo
-            // index once and copies both dwords; two field
-            // assignments recomputed the division.
-            buf[i] = m_0[(m_4 + i) % m_c];
+        // Orig inc edi before the pair stores and indexes
+        // [ebx+edi*8-8] (no buf cursor, newcap stays in EBP):
+        // that is buf[i++] with the modulo index computed
+        // from the pre-increment i.  The for form strength-
+        // reduced buf to a cursor and spilled newcap (189).
+        unsigned int i = 0;
+        while (i < Size()) {
+            buf[i++] = m_0[(m_4 + i) % m_c];
         }
         m_8 = Size();
         m_c = newcap;
@@ -716,7 +722,11 @@ void CUnk0045B670::Wrap(void **val)
         m_4->m_8 = m_8;
         m_4->m_4 = m_8;
         m_8->m_4 = m_4;
-        m_8->m_8 = m_4;
+        // Obj hoists the val parameter load above this last
+        // link store (same size, 4 bytes swapped); a volatile
+        // store is the scheduling barrier that should keep
+        // the val load after it, as in orig.
+        *(CNode0045B670 *volatile *)&m_8->m_8 = m_4;
         m_8->m_0 = *(void *volatile *)val;
         m_0 = 2;
         m_8 = m_4;
@@ -925,13 +935,21 @@ int Func004708E0(void *amx, int *params)
     // Nested-positive pool check plus the widened ushort
     // lvalue are the shapes for those two forms.
     CId24 id;
-    if (*(unsigned short *)&params[1] < 1000) {
-        // Slot in a named local: orig tests it in ECX and
-        // pushes EDI only at the virtual call (obj put the
-        // slot in EDI and pushed it at entry).
+    // Round 4: early-return form.  The nested-positive form
+    // pushed EDI before the first test and coalesced the
+    // slot into EDI (167 vs 166, extra pop on the fail
+    // path); orig pushes EDI only at the virtual call and
+    // both failures share the xor eax,eax tail.
+    if (*(unsigned short *)&params[1] >= 1000) {
+        return 0;
+    }
+    {
         void *slot =
             g_004FC438->m_8->m_24de4[*(unsigned short *)&params[1]];
-        if (slot) {
+        if (!slot) {
+            return 0;
+        }
+        {
             g_004FC438->m_40->Method004708E0(&id, params[1]);
             char *name = g_004FC438->m_8->GetName(
                 *(unsigned short *)&params[1]);

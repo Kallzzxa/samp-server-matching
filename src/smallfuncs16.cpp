@@ -162,6 +162,9 @@ extern int Helper0049F1BE(unsigned short *s);
 int Func00403610(void *amx, int *addr, int **phys, char *str, int pack,
                  int useWchar)
 {
+    // Orig: pack in ebx, cell homed in pack's own slot; savedPack
+    // declared first so it takes ebx directly, cell via &pack.
+    int savedPack;
     unsigned int len;
     if (useWchar) {
         len = Helper0049F1BE((unsigned short *)str);
@@ -169,18 +172,18 @@ int Func00403610(void *amx, int *addr, int **phys, char *str, int pack,
         len = strlen(str);
     }
     len++;
-    if (pack) {
+    savedPack = pack;
+    if (savedPack) {
         len = (len + 3) >> 2;
     }
-    int *cell;
-    int err = Helper00403150(amx, len, addr, &cell);
+    int err = Helper00403150(amx, len, addr, (int **)&pack);
     if (err) {
         return err;
     }
     if (phys) {
-        *phys = cell;
+        *phys = (int *)pack;
     }
-    Helper00403250((int)cell, str, pack, useWchar, 0x7fffffff);
+    Helper00403250(pack, str, savedPack, useWchar, 0x7fffffff);
     return Helper00401C50(amx, *addr);
 }
 
@@ -251,14 +254,15 @@ extern int __fastcall Helper00401B20(short dummy, char *name, void *list,
 
 int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
 {
+    // Orig: err in ebp (xor ebp right after the idiv divisor
+    // use), count homed, list in ebx; err declared first.
+    int err = 0;
     CInner00401BA0 *inner = s->m_0;
     struct {
         int count;
     } fr;
     fr.count = (inner->m_28 - inner->m_24) / inner->m_a;
     char *p = (char *)inner + inner->m_24;
-    int err;
-    err = 0;
     if (fr.count > 0) {
         do {
             if (!*(int *)p) {
@@ -439,8 +443,10 @@ void Func0040FFE0(int a, CUnk0040FFE0 *s, int b, int c)
     CList0040FFE0 *list = s->m_8;
     if (!list)
         return;
-    int count = list->m_0;
-    if (count > 0) {
+    // Orig: jle on the movsx result before add esi,0x18 and the
+    // count store; test the field, then load count inside.
+    if (list->m_0 > 0) {
+        int count = list->m_0;
         CElem0040FFE0 *p = list->m_18;
         do {
             Func0040FFE0(a, p->m_0, b, c);
@@ -493,14 +499,15 @@ extern int Helper004016B0(void *amx, int index, char *out);
 
 int Func00401710(void *amx, char *name, int *out)
 {
+    // Orig: hi in ebx, lo in ebp materialized as mov ebp,0 after
+    // dec ebx (flags preserved for js); lo initialized first.
+    int lo = 0;
     int count;
     int hi;
-    int lo;
     int mid;
     char buf[32];
     Helper00401690(amx, &count);
     hi = count - 1;
-    lo = 0;
     if (hi >= 0) {
         do {
             mid = (hi + lo) / 2;
@@ -541,12 +548,14 @@ struct CUnk0040CF30 {
 void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
                   unsigned short *sizes)
 {
+    // Orig: base in ebp, frame is only the 3 fr slots; base
+    // declared before fr so it is not homed.
+    char *base = s->m_40;
     struct {
         char *ptr;
         int b;
         int start;
     } fr;
-    char *base = s->m_40;
     int total = s->m_3c->m_18;
     fr.ptr = base + s->m_c + count * 2;
     fr.b = s->m_5;
@@ -592,9 +601,16 @@ int Func00404060(void *amx, CUnk00404060 *s)
         int len;
     } fr;
     Helper00403990();
-    fr.len = s->m_8;
-    if (fr.len > 0) {
-        if (s->m_c) {
+    // Orig: s reloaded from its home slot at every use, len
+    // cached in edi and reloaded at the loop head; volatile
+    // reloads of s keep edi free for len.  Early return gives
+    // the inline return-0 block after the len test.
+    fr.len = (*(CUnk00404060 *volatile *)&s)->m_8;
+    if (fr.len <= 0) {
+        return 0;
+    }
+    {
+        if ((*(CUnk00404060 *volatile *)&s)->m_c) {
             fr.len *= 4;
         }
         int i = 0;
@@ -620,12 +636,15 @@ int Func00404060(void *amx, CUnk00404060 *s)
                 Helper0049F565('\n');
             }
             fr.buf[i] = 0;
-            Helper00403100R(amx, s->m_4, &fr.cell);
-            Helper00403250R(fr.cell, fr.buf, s->m_c, 0, fr.len);
+            Helper00403100R(amx,
+                            (*(CUnk00404060 *volatile *)&s)->m_4,
+                            &fr.cell);
+            Helper00403250R(fr.cell, fr.buf,
+                            (*(CUnk00404060 *volatile *)&s)->m_c, 0,
+                            fr.len);
         }
         return i;
     }
-    return 0;
 }
 
 // 0x004078c0 (civil date from millisecond timestamp)
@@ -649,6 +668,9 @@ struct CUnk004078C0 {
 
 void Func004078C0(CUnk004078C0 *p)
 {
+    // Orig: p in ebp, f in ebx; f declared before the reference
+    // so it takes the first callee-saved slot in allocation.
+    int f;
     CUnk004078C0 &r = *p;
     if (r.m_28) {
         return;
@@ -666,7 +688,7 @@ void Func004078C0(CUnk004078C0 *p)
     int c = (int)(((double)b - g_004B6A40) * g_004B6A38);
     int d = c * 36525 / 100;
     int e = b - d;
-    int f = (int)((double)e * g_004B6A30);
+    f = (int)((double)e * g_004B6A30);
     r.m_10 = b - (int)((double)f * g_004B6A28) - d;
     int month = f - 1;
     if (f >= 14)
@@ -746,8 +768,10 @@ struct CUnk0040E190 {
 
 int Func0040E190(CUnk0040E190 *p, char *dest, int len, __int64 offset)
 {
-    int remaining = len;
+    // Orig: node in ebx, remaining in edi, offset lo/hi in
+    // ebp/esi, single modulo call site; node declared first.
     CNode0040E190 *node;
+    int remaining = len;
     if (p->m_18 == offset && offset) {
         node = p->m_20;
     } else {
@@ -791,35 +815,38 @@ int Func00403420(char *buf, char **end, int maxlen, int value)
     if (end) {
         *end = buf;
     }
+    // Orig: shared return-25 block sits inside the 6-byte
+    // branch (near jl from 1/2-byte, short jl from 3/4/5-byte,
+    // inline return for 6-byte); goto a label placed there.
     if (value < 0x80) {
         if (maxlen < 1)
-            return 25;
+            goto err;
         *buf++ = (char)value;
     } else if (value < 0x800) {
         if (maxlen < 2)
-            return 25;
+            goto err;
         *buf++ = (char)(((value >> 6) & 0x1f) | 0xc0);
         *buf++ = (char)((value & 0x3f) | 0x80);
     } else if (value < 0x10000) {
         if (maxlen < 3)
-            return 25;
+            goto err;
         if (value >= 0xd800 && value <= 0xdfff)
-            return 25;
+            goto err;
         if (value == 0xfffe || value == 0xffff)
-            return 25;
+            goto err;
         *buf++ = (char)(((value >> 12) & 0x0f) | 0xe0);
         *buf++ = (char)(((value >> 6) & 0x3f) | 0x80);
         *buf++ = (char)((value & 0x3f) | 0x80);
     } else if (value < 0x200000) {
         if (maxlen < 4)
-            return 25;
+            goto err;
         *buf++ = (char)(((value >> 18) & 0x07) | 0xf0);
         *buf++ = (char)(((value >> 12) & 0x3f) | 0x80);
         *buf++ = (char)(((value >> 6) & 0x3f) | 0x80);
         *buf++ = (char)((value & 0x3f) | 0x80);
     } else if (value < 0x4000000) {
         if (maxlen < 5)
-            return 25;
+            goto err;
         *buf++ = (char)(((value >> 24) & 0x03) | 0xf8);
         *buf++ = (char)(((value >> 18) & 0x3f) | 0x80);
         *buf++ = (char)(((value >> 12) & 0x3f) | 0x80);
@@ -828,6 +855,10 @@ int Func00403420(char *buf, char **end, int maxlen, int value)
     } else {
         if (maxlen < 6)
             return 25;
+        goto six;
+    err:
+        return 25;
+    six:
         *buf++ = (char)(((value >> 30) & 0x01) | 0xfc);
         *buf++ = (char)(((value >> 24) & 0x3f) | 0x80);
         *buf++ = (char)(((value >> 18) & 0x3f) | 0x80);
@@ -844,13 +875,16 @@ int Func00403420(char *buf, char **end, int maxlen, int value)
 // 0x0040d280 (CRT-shaped double->__int64 range check, _ftol2-like)
 __int64 Func0040D280(double d)
 {
+    // Orig: return-min block between the two compares
+    // (test ah,41/jne proceed, then test ah,5/jnp back to it);
+    // sequential early returns, convert fallthrough at end.
     __int64 lim;
     lim = (__int64)0x8000000000000000;
-    if (d >= (double)lim) {
-        lim = (__int64)0x7fffffffffffffff;
-        if (d <= (double)lim)
-            return (__int64)d;
-    }
+    if (d < (double)lim)
+        return (__int64)0x8000000000000000;
+    lim = (__int64)0x7fffffffffffffff;
+    if (d <= (double)lim)
+        return (__int64)d;
     return (__int64)0x8000000000000000;
 }
 
@@ -878,8 +912,10 @@ int Func00404C60(void *amx, int *params)
         int len;
         int *cells;
     } fr;
-    fr.code = 0x26ca;
+    // Orig: s2 in esi (xor esi,esi before first call), buf in
+    // edi, params in ebx, amx reloaded for the second call.
     char *s2 = 0;
+    fr.code = 0x26ca;
     char *buf;
     char *cursor;
     Helper00403100(amx, params[1], (int *)&fr.cells);
@@ -904,7 +940,8 @@ int Func00404C60(void *amx, int *params)
     } else {
         Helper00403350(out, (int)fr.cells, 0, 0x7fffffff);
     }
-    Helper00403100(amx, params[2], (int *)&fr.cells2);
+    Helper00403100(*(void *volatile *)&amx, params[2],
+                   (int *)&fr.cells2);
     Helper004031D0((int)fr.cells2, &fr.len2);
     if (fr.len2 > 0) {
         s2 = (char *)_alloca(fr.len2 + 1);

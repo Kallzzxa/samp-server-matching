@@ -27,7 +27,7 @@ extern "C" void *_alloca(unsigned int size);
 static double Helper0041FD20(void *p);
 static double Helper0041FC90(void *p);
 static int Helper00415B70(int mode, void *p);
-static int Helper0040D620(int a, void *self, void *c); // eax=a, ecx=self, c stack
+static int Helper0040D620(int a, void *self, ...); // eax=a, ecx=self, c stack
 static void Helper0040D330(void *mem, int n); // esi=mem, edi=n
 extern void Helper00416F40(void *p);
 extern void Helper00408130(void *a, void *b);
@@ -267,8 +267,7 @@ int __fastcall Func004080B0(CUnk004080B0 *p, void *a)
 // 0x0040b480 (local slot seeded with ecx, local returned)
 extern void __stdcall Helper0040A180(void *a, int b, int *out);
 // this (b->m_a4) in ebx, a also in ecx
-static void Helper0040A180B(void *sub, int pgno, int create,
-                            void **out); // ebx=sub, rest stack
+static void Helper0040A180B(void *sub, ...); // ebx=sub, rest stack
 
 struct CUnk0040B480 {
     char _pad[0xa4];
@@ -278,7 +277,7 @@ struct CUnk0040B480 {
 int __fastcall Func0040B480(void *a, CUnk0040B480 *b)
 {
     void *local;
-    Helper0040A180B(b->m_a4, (int)a, 0, (void **)&local);
+    Helper0040A180B(b->m_a4, a, 0, &local);
     return (int)local;
 }
 
@@ -326,7 +325,7 @@ struct CUnk0040B8C0 {
 int __fastcall Func0040B8C0(void *a, CUnk0040B8C0 *b)
 {
     int local = 0;
-    Helper0040A180B(b->m_a4, (int)a, 0, (void **)&local);
+    Helper0040A180B(b->m_a4, a, 0, &local);
     return local;
 }
 
@@ -448,15 +447,17 @@ int Func0040B060(void *a, __int64 offset, void **out)
 // 0x00408010 (saved callback in g_004ED540, re-entrancy guard)
 void Func00408010(void *a)
 {
-    // saved declared (uninitialized) before fn: with fn declared
-    // first it landed in edi and saved in esi; orig is fn=esi,
-    // saved=edi (same size, 4 bytes differ). Assignment order
-    // unchanged so g_004ED544 still loads after Helper00407390.
+    // v declared first, then saved, then fn: fn-first (R1) and
+    // saved-first (R3) both put fn in edi / saved in esi; orig
+    // is fn=esi, saved=edi (same size, 4 bytes differ).
+    // Assignment order unchanged so g_004ED544 still loads
+    // after Helper00407390.
+    __int64 v;
     void *saved;
     int (__cdecl *fn)(void *, __int64, void *) = g_004ED540;
     if (!fn)
         return;
-    __int64 v = Helper00407390(0);
+    v = Helper00407390(0);
     saved = g_004ED544;
     g_004ED540 = 0;
     Helper00407E90(g_004ED530);
@@ -477,13 +478,20 @@ struct CUnk00404A00 {
     void *m_c;
 };
 
-static int Func00404A00(COut00404A00 *out, void *amx, CUnk00404A00 *b)
+static int Func00404A00(short dummy, COut00404A00 *out, short dummy2,
+                        void *amx, CUnk00404A00 *b)
 {
+    // Short dummies occupy eax/edx so out lands in ecx (saved by
+    // the orig push ecx, reloaded for Helper004044B0) and amx/b
+    // stay on the stack (orig mov edx,[esp+8]); the plain static
+    // shape (R2/R3) took amx in edx and out from its stack slot.
+    // str declared before result: orig str=ebx, result=ebp.
+    void *str;
     int result = 0;
     CUnk00404A00 *bOld = b;
     Helper00403100(amx, (int)bOld->m_8, (int *)&b);
     void *cell = b;
-    void *str = Helper004047D0();
+    str = Helper004047D0();
     // Orig passes &b itself as the prev slot (lea eax,[esp+0x1c]
     // is b's param slot, already holding cell from the first
     // call) and saves out with an initial push ecx; a separate
@@ -516,6 +524,11 @@ int Func00409600(CUnk00409600 *a, __int64 nByte)
     // temp shapes were 98 vs orig 102.
     int upperBits = (int)(nByte >> 32);
     upperBits &= 0x7fffffff;
+    // rc assigned on the error paths and returned once: with
+    // early returns (R1-R3, obj 97/98 vs orig 102) the compiler
+    // proved result==0 (push 0 / xor eax) and aa/getErr took
+    // edi/esi; orig keeps rc in ebx (xor ebx, push ebx as
+    // FILE_BEGIN, mov eax,ebx on success), aa=esi, getErr=edi.
     int result = 0;
     CUnk00409600 *aa = a;
     int error;
@@ -526,10 +539,10 @@ int Func00409600(CUnk00409600 *a, __int64 nByte)
     int (__stdcall *getErr)(void) = g_004B2068;
     if (r == -1 && (error = getErr()) != 0) {
         aa->m_10 = error;
-        return 0x60a;
+        result = 0x60a;
     } else if (!Import004B2074(aa->m_8)) {
         aa->m_10 = getErr();
-        return 0x60a;
+        result = 0x60a;
     }
     return result;
 }
@@ -562,26 +575,28 @@ struct CUnk004056E0 {
 
 char *Func004056E0(void *amx, CUnk004056E0 *b)
 {
-    // result declared first: orig keeps result in esi and bOld in
-    // edi (previous order swapped the pair), and the else branch
-    // assigns result and falls into the shared exit.
+    // Shared-exit result (R2 shape, obj 145 vs orig 143; the R3
+    // direct returns collapsed result entirely, obj 133) plus
+    // two scheduling levers for the R2 prolog diff: amx aliased
+    // first (orig loads amx into edx before bOld/m_8) and the
+    // strcpy source in a named local (orig mov edx,[edi+4]).
+    void *amxOld = amx;
     char *result = 0;
     CUnk004056E0 *bOld = b;
     int len;
-    Helper00403100(amx, bOld->m_8, (int *)&b);
+    Helper00403100(amxOld, bOld->m_8, (int *)&b);
     Helper004031D0(b, &len);
     if (!len)
         return 0;
     if (*(unsigned int *)b > 0xffffff) {
         char *buf = (char *)_alloca(len + 1);
-        // Orig tail-duplicates the epilogue on this path (eax
-        // already holds the strcpy result, no mov eax,esi);
-        // assigning result and sharing the exit cost +2.
-        if (buf)
-            return Helper0049FC99(buf, bOld->m_4);
-        return result;
+        if (buf) {
+            void *src = bOld->m_4;
+            result = Helper0049FC99(buf, src);
+        }
+    } else {
+        result = Helper00405120(b, (int *)bOld->m_4, 1);
     }
-    result = Helper00405120(b, (int *)bOld->m_4, 1);
     return result;
 }
 
@@ -607,11 +622,11 @@ int Func00409D30(void *dummy, unsigned int len, void *buf)
     }
     if (len - n >= 8) {
         Import004B20B4(local);
-        // memcpy(8) intrinsic: orig loads ecx=[local],
-        // edx=[local+4] and stores in that order; explicit lo/hi
-        // locals scheduled the hi load/store first (4 bytes at
-        // +0x7f differ, same size).
-        memcpy((char *)buf + n, local, 8);
+        // __int64 copy: orig loads ecx=[local], edx=[local+4],
+        // then stores both. memcpy(8) (R3) and explicit lo/hi
+        // stores (R1) interleaved load/store; lo/hi locals (R2)
+        // scheduled hi first (same size throughout).
+        *(__int64 *)((char *)buf + n) = *(__int64 *)local;
         n += 8;
     }
     return n;
@@ -719,19 +734,22 @@ struct CUnk0040BC20 {
 int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2, void *c,
                  CUnk0040BC20 *b, void *e)
 {
-    // Only a38 local (ebx): orig lea esi,[eax+0x40] /
-    // lea ebx,[eax+0x38] / repe cmpsd, then reloads a into edi
-    // for m_2d/m_18 and stores c back to its stack slot. The
-    // extra a40 local shape was 157 vs orig 165.
-    int *a38 = a->m_38;
-    if (memcmp(&a->m_40, &b->m_8, 8) != 0)
+    // aa alias from the start, used for every a field: orig
+    // holds a in edi (reloaded after the memcmp, live for
+    // m_2d/m_18) with a38=ebx, b=ebp, flag=esi, so c spills to
+    // its stack slot. Without aa (R2/R3, obj 157 vs orig 165)
+    // c took edi and a was reloaded from the stack each time;
+    // the late aa of R1 (obj 153) was not live early enough.
+    CUnk0040BC20 *aa = a;
+    int *a38 = aa->m_38;
+    if (memcmp(&aa->m_40, &b->m_8, 8) != 0)
         return 0;
     c = Helper00408F80(b);
     if (!c)
         return 0;
-    int flag = !a->m_2d;
+    int flag = !aa->m_2d;
     Helper0040BAA0(b, a38, 8, flag, a38);
-    Helper0040BAA0(c, a38, (int)a->m_18, flag, a38);
+    Helper0040BAA0(c, a38, (int)aa->m_18, flag, a38);
     if (a38[0] != (int)Helper00408F80(&b->m_8[2]))
         return 0;
     if (a38[1] != (int)Helper00408F80(&b->m_8[3]))
@@ -792,7 +810,8 @@ int Anchor20F4(void *p, int i)
             Func00418AE0((short)i, (short)i, p, i, i) +
             Func0040D680((short)(i + 1), (CUnk0040D680 *)p,
                          (short)(i + 2), i + 3) +
-            Func00404A00((COut00404A00 *)p, (char *)p + 1,
+            Func00404A00((short)(i + 4), (COut00404A00 *)p,
+                         (short)(i + 5), (char *)p + 1,
                          (CUnk00404A00 *)((char *)p + 2)) +
             (Func00401B20((short)i, (short)i, (char *)p, (char **)p,
                           i) != 0) +
@@ -826,13 +845,14 @@ static __declspec(noinline) int Helper00415B70(int mode, void *p)
     Helper00415640(&local, p);
     return local.m_8;
 }
-static __declspec(noinline) int Helper0040D620(int a, void *self, void *c)
+static __declspec(noinline) int Helper0040D620(int a, void *self, ...)
 {
-    // Mirror real 0x0040d620: cmp [ecx+0xc],eax / ecx=[ecx+0x14] /
-    // edx=[esp+4] / [ecx+eax*20+8]=edx -- c is read from the stack
-    // slot late, which steers it off edx at the call site.
+    // Variadic: the named-c dummy (R2/R3) took c in esi at the
+    // 0x0040d680 call site (obj 11 vs orig 15, no push of m_c);
+    // real 0x0040d620 reads its third argument from the stack
+    // (edx=[esp+4]), so force it there syntactically.
     if (a < ((int *)self)[0xc / 4])
-        ((void **)((char *)self + 0x14))[a * 5 + 2] = c;
+        ((void **)((char *)self + 0x14))[a * 5 + 2] = self;
     return a;
 }
 // Real sqlite3OsWrite/sqlite3OsRead dispatch through
@@ -927,17 +947,15 @@ static __declspec(noinline) int Helper004053D0(char *buf, char *path,
         Helper00407E90(buf);
     return path[0] + size;
 }
-// Real 0x0040baa0 (walChecksumBytes): eax=aNative, ecx=aIn (tested
-// first, two dwords loaded), edx=nByte (lea end = eax+edx), stack
-// nativeCksum flag + out pointer stored at the end.
+// Real 0x0040baa0 (walChecksumBytes): eax=aNative, ecx=aIn
+// (tested first, two dwords loaded), edx=nByte, stack flag + out.
+// Dummy uses a first (x/y loads), then b/size for the end
+// pointer, flag/e last from the stack -- the previous body
+// (end=b+size first) steered a to edx and size to the stack at
+// the 0x0040bc20 call sites.
 static __declspec(noinline) void Helper0040BAA0(void *b, void *a, int size, int flag,
                            void *e)
 {
-    // Mirror real 0x0040baa0: end=eax+edx first (size in edx),
-    // a tested next (ecx), x=[ecx]/y=[ecx+4], flag and e read
-    // from the stack; stores e[1] then e[0] at the end.
-    char *p = (char *)b;
-    char *end = p + size;
     int x;
     int y;
     if (a) {
@@ -947,6 +965,8 @@ static __declspec(noinline) void Helper0040BAA0(void *b, void *a, int size, int 
         x = 0;
         y = 0;
     }
+    char *p = (char *)b;
+    char *end = p + size;
     if (flag) {
         while (p < end) {
             x += *(int *)p + y;
@@ -1028,29 +1048,18 @@ static __declspec(noinline) void *Helper00412930(void *p, int size)
     return r;
 }
 
-// Real 0x0040a180 (sqlite3PcacheFetch) takes the sub-object in ebx
-// (live across its inner calls, used through the very end) with
-// pgno/createFlag/ppPage on the stack; pgno is ebp, the page is
-// esi, nRef is edi in the real body. The variadic dummy shapes
-// (x/y, then x/y/z locals) all left sub in esi at the 0x0040b480 /
-// 0x0040b8c0 call sites; this named-parameter shape mirrors the
-// real body's live ranges (sub=ebx, pgno=ebp, page=esi, nRef=edi).
-static __declspec(noinline) void Helper0040A180B(void *sub, int pgno,
-                                                int create, void **out)
+// Real 0x0040a180 (sqlite3PcacheFetch) takes the sub-object in
+// ebx with pgno/createFlag/ppPage on the stack. Minimal variadic
+// dummy: sub is the only callee-saved value, live across both
+// calls, so it should take ebx (first callee-saved) at the
+// 0x0040b480 / 0x0040b8c0 call sites. The x/y (R1), x/y/z (R2)
+// and named-parameter (R3) bodies all left sub in esi -- the
+// extra locals took ebx/edi ahead of it (R3 also pulled pgno/
+// create into ebx/ecx, +3 bytes).
+static __declspec(noinline) void Helper0040A180B(void *sub, ...)
 {
-    void *page = 0;
-    int nRef = create + 1;
     if (((void **)sub)[0x28 / 4])
-        page = Helper00408F80(sub);
-    if (!page && nRef == 1)
-        page = Helper00408F80(((void **)sub)[0x8 / 4]);
-    if (page) {
-        ((void **)page)[0x18 / 4] = sub;
-        ((void **)page)[0xc / 4] = (void *)pgno;
-    }
-    *out = page;
-    if (pgno == 1)
-        ((void **)sub)[0x2c / 4] = page;
+        Helper00407E90(sub);
     if (((void **)sub)[0xc / 4])
         Helper00407E90(sub);
 }

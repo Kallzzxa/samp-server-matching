@@ -274,13 +274,14 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
                                              void *pzErrMsg)
 {
     // vacuumFinalize: ecx=db, eax=pStmt, pzErrMsg stack; orig
-    // allocation edi=db, esi=rc. R3: db copied to the first local
-    // before rc is declared (R1 shape swapped esi/edi).
-    void *db2 = db;
+    // allocation edi=db, esi=rc. R4: plain upstream shape again
+    // now that the SetString dummy convention is reshaped below
+    // (edi=pz, eax=db, fmt stack); db param itself live across
+    // both calls should take edi, rc esi.
     int rc = Helper0042FC30(pStmt);
     if (rc)
-        Helper0041DB50(pzErrMsg, db2,
-                       (const char *)Helper00423080(db2));
+        Helper0041DB50(pzErrMsg, db,
+                       (const char *)Helper00423080(db));
     return rc;
 }
 
@@ -456,10 +457,13 @@ struct CUnk00431D50 {
 
 int Func00431D50(void *a, CUnk00431D50 *node, int idx)
 {
-    // multiSelectCollSeq upstream shape.
+    // multiSelectCollSeq upstream shape. R4: pPrior extracted
+    // first (orig loads/tests node->m_1c before idx/a, giving
+    // ebx=node, esi=idx, edi=a; obj had ebx=a, edi=node).
+    CUnk00431D50 *pPrior = node->m_1c;
     int pRet;
-    if (node->m_1c) {
-        pRet = Func00431D50(a, node->m_1c, idx);
+    if (pPrior) {
+        pRet = Func00431D50(a, pPrior, idx);
     } else {
         pRet = 0;
     }
@@ -862,11 +866,16 @@ static __declspec(noinline) int Helper00434630(void *pStmt, int i,
     int *pnData = &nData;
     void **pxDel = &xDel;
     unsigned char *penc = &enc;
-    void *db = *(void **)pStmt;
-    int rc = Helper0042FD70(pStmt, i);
+    // R4: i and pStmt copied to locals first (i param dead early
+    // keeps eax=i; stmt live across calls should take edi as in
+    // orig, obj had ecx=pStmt).
+    int ii = i;
+    void *stmt = pStmt;
+    void *db = *(void **)stmt;
+    int rc = Helper0042FD70(stmt, ii);
     if (rc == 0) {
         if (*pzData != 0) {
-            char *pVar = *(char **)((char *)pStmt + 0x3c) + (i - 1) * 40;
+            char *pVar = *(char **)((char *)stmt + 0x3c) + (ii - 1) * 40;
             rc = Helper0042E460(pVar, (const char *)*pzData, *pnData,
                                 *penc, *pxDel);
             if (rc == 0 && *penc != 0)
@@ -891,15 +900,24 @@ static __declspec(noinline) int Helper00436060(void *db,
                                                void **ppStmt,
                                                const char **pzTail)
 {
+    // R4: orig convention eax=zSql, esi=ppStmt, db/nBytes/flag/
+    // pOld/pzTail on the stack (obj: eax=ppStmt, ecx=db,
+    // ebx=pzTail). zSql copied first (param dead early -> eax),
+    // stack params address-taken, ppStmt dereferenced only late
+    // so it stays callee-saved (esi) instead of taking eax.
+    const char *z = zSql;
+    void **pdb = &db;
+    int *pnBytes = &nBytes;
+    int *pflag = &saveSqlFlag;
+    void **ppOld = &pOld;
+    const char ***ppzTail = &pzTail;
     int rc;
-    void *mutex;
-    *ppStmt = 0;
-    mutex = *(void **)((char *)db + 0x44);
+    void *mutex = *(void **)((char *)*pdb + 0x44);
     Helper00407E50(mutex);
-    rc = Helper0041D7C0(nBytes + saveSqlFlag);
-    *ppStmt = pOld;
-    if (pzTail)
-        *pzTail = zSql + rc;
+    rc = Helper0041D7C0(*pnBytes + *pflag);
+    *ppStmt = *ppOld;
+    if (*ppzTail)
+        **ppzTail = z + rc;
     rc = Helper0041D7C0(rc);
     Helper00407E90(mutex);
     return rc;
@@ -910,19 +928,21 @@ static __declspec(noinline) void Helper0041DB50(void *pz, void *db,
     // Real body: va_start(ap, fmt); z = sqlite3VMPrintf(db, fmt, ap);
     // va_end(ap); sqlite3DbFree(db, *pz); *pz = z. Orig convention:
     // edi=pz, eax=db, fmt/varargs on the stack; va_start is what
-    // homes fmt there in the real TU. R3: db copied to a local
-    // first (real body mov esi,eax) so the db param is dead early
-    // and takes the eax entry, pz dereferenced only late (edi).
+    // homes fmt there in the real TU. R4: pz copied to a local
+    // first and dereferenced only late (edi), db param used only
+    // in the first call (dead early -> eax; obj had db on the
+    // stack and pz in edx), second db use via the db2 copy.
     va_list ap;
     int local;
+    void *pz2 = pz;
     void *db2 = db;
     va_start(ap, fmt);
-    Helper00408130(db2, (void *)fmt);
+    Helper00408130(db, (void *)fmt);
     Helper00408130((void *)ap, &local);
     va_end(ap);
-    int x = *(int *)pz;
+    int x = *(int *)pz2;
     Helper00408130(db2, (void *)x);
-    *(int *)pz = local;
+    *(int *)pz2 = local;
 }
 static __declspec(noinline) int Helper00418B70(void *obj)
 {
@@ -996,13 +1016,15 @@ static __declspec(noinline) int Helper0042FC60(void *obj, void *z, int n,
                                                unsigned char enc, void *xDel)
 {
     // setResultStrOrError upstream. Orig convention: esi=obj,
-    // ecx=n, al=enc, z/xDel on the stack. R3: explicit pMem local
-    // live across the SetStr call and read after it, as an EDI
-    // grabber pushing obj to ESI (inline &obj->pMem gave edi=obj).
-    char *pMem = (char *)obj + 8;
+    // ecx=n, al=enc, z/xDel on the stack. R4: obj copied to ctx
+    // first and ctx used late (obj param dead early, ctx live
+    // across the SetStr call); R3 pMem grabber alone gave
+    // edi=obj at both call sites.
+    void *ctx = obj;
+    char *pMem = (char *)ctx + 8;
     int rc = Helper0042E460(pMem, (const char *)z, n, enc, xDel);
     if (rc == 0x12)
-        Helper0042EA10(obj);
+        Helper0042EA10(ctx);
     return rc + (pMem[0] != 0);
 }
 // sqlite3ExprCollSeq body shape: pParse used only in-loop
@@ -1013,6 +1035,10 @@ static __declspec(noinline) int Helper0042FC60(void *obj, void *z, int n,
 static __declspec(noinline) void *Helper004300F0(void *pParse,
                                                  void *pExpr)
 {
+    // R4: db extracted from pParse first and used for the final
+    // check, so the pParse param is dead early (eax=pParse as in
+    // orig; obj had ebx=pParse). pExpr stays address-taken.
+    void *db0 = *(void **)pParse;
     void **ppExpr = &pExpr;
     void *pColl = 0;
     char *p = (char *)*ppExpr;
@@ -1026,7 +1052,7 @@ static __declspec(noinline) void *Helper004300F0(void *pParse,
             (op == 0x9a || op == 0x98 || op == 0x84 || op == 0x3c)) {
             int j = *(short *)(p + 0x1c);
             if (j >= 0) {
-                void *db = *(void **)pParse;
+                void *db = db0;
                 char *zColl = *(char **)(*(char **)(p + 0x28) + 0x10 +
                                          j * 24 + 0x10);
                 Helper00407E90(db);
@@ -1039,7 +1065,7 @@ static __declspec(noinline) void *Helper004300F0(void *pParse,
             break;
         p = *(char **)(p + 8);
     }
-    if (Helper0041D7C0((int)pParse + (int)pColl))
+    if (Helper0041D7C0((int)db0 + (int)pColl))
         pColl = 0;
     return pColl;
 }
@@ -1077,7 +1103,10 @@ static __declspec(noinline) void *Helper00416430(void *db, void *pName)
     if (pName) {
         const char *z = *(const char **)pName;
         int n = ((int *)pName)[1];
-        zName = Helper004154A0(db, n + (z != 0));
+        // R4: z folded into the size argument so z/n take the
+        // first two register slots and db falls to edx (orig
+        // eax=pName, edx=db; obj pushed db on the stack).
+        zName = Helper004154A0(db, n + (int)z);
         Helper00407E90(zName);
     } else {
         zName = 0;
@@ -1144,6 +1173,10 @@ static __declspec(noinline) int Helper004308F0(void *pParse, void *zName)
     // early and takes eax; pParse address-taken and dereferenced
     // late, forcing its home/stack slot (plain shape gave
     // eax=pParse, ebx=zName).
+    // R4: late check uses db, not *ppParse, so the address-taken
+    // pParse is only dereferenced early for db and keeps its
+    // stack home (orig eax=zName, pParse stack; obj had
+    // eax=pParse, edi=zName).
     void *z = zName;
     void **ppParse = &pParse;
     void *db = *(void **)*ppParse;
@@ -1151,7 +1184,7 @@ static __declspec(noinline) int Helper004308F0(void *pParse, void *zName)
     int initbusy = ((unsigned char *)db)[0x7c];
     int pColl = Helper0041D7C0((int)z + enc + initbusy);
     if (!initbusy && !pColl)
-        pColl = Helper0041D7C0((int)*ppParse + (int)z);
+        pColl = Helper0041D7C0((int)db + (int)z);
     return pColl;
 }
 
@@ -1304,15 +1337,20 @@ static __declspec(noinline) int Helper0040EF20(void *db, char *s)
     // i >= 0; i--, pDb--) if (n == Strlen30(pDb->zName) &&
     // !StrICmp(pDb->zName, zName)) break; } Orig: ebx=db,
     // zName on the stack. Db is 16 bytes, zName at +0.
+    // R4: db copied to a local live across the strlen/strcmp
+    // calls (ebx=db as in orig, matching Checkpoint; obj had
+    // edx=db) and s address-taken to keep its stack home.
+    void *db2 = db;
+    char **ps = &s;
     int i = -1;
-    if (s) {
+    if (*ps) {
         char *pDb;
-        int n = (int)strlen(s);
-        for (i = ((int *)db)[1] - 1,
-             pDb = *(char **)((char *)db + 8) + i * 16;
+        int n = (int)strlen(*ps);
+        for (i = ((int *)db2)[1] - 1,
+             pDb = *(char **)((char *)db2 + 8) + i * 16;
              i >= 0; i--, pDb -= 16) {
             if (n == (int)strlen(*(char **)pDb) &&
-                !strcmp(*(char **)pDb, s))
+                !strcmp(*(char **)pDb, *ps))
                 break;
         }
     }

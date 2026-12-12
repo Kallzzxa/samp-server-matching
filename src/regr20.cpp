@@ -102,13 +102,22 @@ static void Func0040A110_R20(short dummy, short dummy2, CUnk0040A110 *p,
 // (C2129); noinline dummy bodies are not units and never inlined
 // into callers. Round 3: exact 9570277 dummy bodies verbatim.
 extern int Helper0040E2B0(void);
+// Round 4: dummy body reshaped p-first (R1/R3 exact 9570277
+// flags-first dummy and R2 negated-flags dummy + second caller
+// all left the convention swapped: obj flags->eax, p->ecx vs
+// orig p->eax, flags->ecx untouched from the fastcall caller).
+// The dummy now dereferences p before any flags test, so the
+// static convention tailoring should seat p in EAX (first
+// dereferenced parameter) and leave flags in ECX; sole caller
+// and body of Func0040E500 unchanged.
 static __declspec(noinline) int Helper0040E4C0(void *p, int flags)
 {
     char *c = (char *)p;
-    if (flags & 1) {
-        if (*(void **)(c + 8) || *(void **)(c + 0xc) ||
-            *(void **)(c + 0x14) || *(void **)(c + 0x10))
+    if (*(void **)(c + 8) || *(void **)(c + 0xc) ||
+        *(void **)(c + 0x14) || *(void **)(c + 0x10)) {
+        if (flags & 1)
             return 0x1018;
+    } else if (flags & 1) {
         return 0x2008;
     }
     if (flags & 2)

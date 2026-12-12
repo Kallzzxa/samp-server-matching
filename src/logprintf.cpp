@@ -103,7 +103,15 @@ double GetElapsedTime()
 
     double cur_sec = (double)timeGetTime() * 0.001;
     static double prev_time = cur_sec;
-    double result = cur_sec - prev_time;
+    // Orig keeps cur_sec under the difference on the x87 stack
+    // and duplicates the fld st(1)/fsubrp/fxch/fstp prev_time
+    // tail for the static-init and steady paths; a plain
+    // cur_sec - prev_time result local merged the tails and
+    // spilled the difference to [esp] (264 vs 272).  Compound
+    // assignment makes result a separate x87 value while
+    // cur_sec stays live for the prev_time store.
+    double result = cur_sec;
+    result -= prev_time;
     prev_time = cur_sec;
     return result;
 }

@@ -535,29 +535,39 @@ struct CUnk00466080 {
 
 void CUnk00466080::Wrap()
 {
+    // Orig: i in esi zeroed before memset, g_i stored from esi,
+    // scan n in ecx / j in eax falling through into the loop
+    // body after the n!=0 test (explicit goto loop head).
+    int i = 0;
     g_i004F6348 = 0;
     memset(g_arr004F6350, 0, sizeof(g_arr004F6350));
     int max = m_30d50;
     m_30d54 = 0;
-    for (int i = 0; i <= max; i++) {
+    if (max >= 0) {
+    do {
         if (Get((unsigned short)i)) {
             CId19 id;
             g_p004FC438->m_40->GetId(&id, i);
             // Orig: n in ecx, addr in edx, j in eax, and the scan
             // falls through into the loop body after the n!=0 test
             // (do-while shape, ++j in the condition).
-            int addr = (int)id.m_0;
             int n = g_i004F6348;
-            for (int j = 0; j < n; j++) {
+            int addr = (int)id.m_0;
+            int j = 0;
+            if (n) {
+            scan:
                 if (g_arr004F6350[j] == addr) {
                     goto next;
                 }
+                if (++j != n)
+                    goto scan;
             }
             g_arr004F6350[n] = addr;
             g_i004F6348 = n + 1;
             m_30d54++;
         }
     next: ;
+    } while (++i <= max);
     }
 }
 
@@ -645,7 +655,9 @@ CUnk00468230::CUnk00468230(char *name)
 // calls (first in DL, q in ECX): like Func00468D50 in
 // smallfuncs12, that needs the helper body visible in this
 // TU, int(char) signature, results cast to char.
-__declspec(noinline) int Helper00468C60_19(char c)
+// Static: orig keeps c in CL / first in DL across helper calls,
+// which needs the compiler to know the helper's clobbers.
+static __declspec(noinline) int Helper00468C60_19(char c)
 {
     if (c > 0x60 && c < 0x7b)
         return c - 0x20;
@@ -666,9 +678,9 @@ char *Func00468C80(char *s, char *sub)
         }
         if (!*s)
             return 0;
-        char *q = sub;
         if ((char)Helper00468C60_19(*s) ==
             (char)Helper00468C60_19(*sub)) {
+            char *q = sub;
             int off = s - sub;
             for (;;) {
                 char d = q[1];
@@ -947,11 +959,10 @@ struct CObj004910C0 {
 // 0 -> 1 before the null test, callee-saved regs pushed.
 CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
-    // Orig has result + cleanup temps in separate slots and
-    // ebx/esi/edi pushed; init-form named local, no optimize
-    // pragma (the pragma dropped 4 bytes of saves/frame).
-    CObj004910C0 *p;
-    p = new CObj004910C0(a, b, c, d, e);
+    // Orig has ebp frame, ebx/esi/edi pushed, result + cleanup
+    // temps in separate slots, EH state 0->1 before the null
+    // test; a volatile result local forces the homed temp.
+    CObj004910C0 *volatile p = new CObj004910C0(a, b, c, d, e);
     return p;
 }
 
@@ -983,12 +994,19 @@ char **CUnk0049AE60::Wrap(char **out, char *first, char *last)
         p = (char *)&buf;
     int off = first == 0 ? 0 : first - p;
     Method00469A00(off, last == 0 ? 0 : last - first);
+    // Orig: both tails duplicated (lea ecx,[eax+esi], out
+    // reloaded per tail); a temp per branch plus volatile
+    // reload of out prevents the tail merge/hoist.
     if (m_18 >= 16) {
-        *out = buf + off;
-        return out;
+        char *r = buf + off;
+        **(char **volatile *)&out = r;
+        return *(char **volatile *)&out;
     }
-    *out = (char *)&buf + off;
-    return out;
+    {
+        char *r = (char *)&buf + off;
+        **(char **volatile *)&out = r;
+        return *(char **volatile *)&out;
+    }
 }
 
 // 0x00482ec0 (remove list entries by id)
@@ -1123,10 +1141,12 @@ extern char g_sz004BB9B4[];
 // transitions -- written manually instead of derived-init.
 CUnk0049B060::CUnk0049B060(int a, int b)
 {
-    {
-        CStrExc19 s(g_sz004C0224, 0xe);
-        ((CCall0049B060 *)this)->Base(s);
-    }
+    // Orig: temp freed right after the base call, then
+    // m_2c/m_28 stores, vptr last, no EH state -1 store --
+    // temp scope runs to function end and the free is
+    // scheduled before the stores.
+    CStrExc19 s(g_sz004C0224, 0xe);
+    ((CCall0049B060 *)this)->Base(s);
     m_2c = b;
     m_28 = a;
     m_vptr = (void *)0x004c021c;

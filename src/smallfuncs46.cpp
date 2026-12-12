@@ -122,6 +122,23 @@ struct CList46 {
 };
 extern int Helper0045AF90_46();                  // 0x0045af90 rand
 
+// Round 4 ratio shape (see Update): a forceinline helper
+// returning the float in st(0). Orig keeps ratio x87-
+// resident across the now-test join (fdivp / fld 0.0f,
+// fst [esp+0x14] only, test dl,dl, fcomp 0.02f popping
+// it, fld [esp+0x14] for the inner tests); every named-
+// local form (block ternary, const ternary, function-
+// scope if/else) spilled it with fdivr + fstp + fstp
+// st(0) and a mov slot,0 / fld slot zero arm. A returned
+// float arrives in st(0) exactly like orig.
+static __forceinline float Ratio46(unsigned int a,
+                                   unsigned int b)
+{
+    if (a + b != 0)
+        return (float)a / ((float)a + (float)b);
+    return 0.0f;
+}
+
 void CUnk00460230::Update(int a1, int ip, unsigned short port,
                           int mtu, __int64 time,
                           CPlugins46 *plugins)
@@ -201,23 +218,11 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
             m_450 = 0;
     }
 
-    // Round 3: ratio declared at function scope (slot
-    // [esp+0x14] in orig, shared with the fild temp) and
-    // assigned if/else inside the adjustment block. The
-    // block-scope ternary (round 1) and const ternary
-    // (round 2, obj -32) both spilled it (fdivr + fstp
-    // [esp+0x14] + fstp st(0), fld mem at every use);
-    // orig keeps it x87-resident across the join (fdivp /
-    // fld 0.0f, fst [esp+0x14] only, fcom / fld st(0) dup,
-    // popped by the fcomp at the m_468 check and reloaded
-    // from the slot for the inner ratio tests).
-    float ratio;
+    // Round 4: ratio from the forceinline helper above
+    // (returned in st(0), fst to its slot only). Rounds
+    // 1-3 named-local forms all spilled it (obj -32).
     if (time >= m_440) {
-        if ((m_458 + m_45c) != 0)
-            ratio = (float)m_458 /
-                    ((float)m_458 + (float)m_45c);
-        else
-            ratio = 0.0f;
+        float ratio = Ratio46(m_458, m_45c);
 
         if (now == 0) {
             if (ratio > 0.02f) {
@@ -458,6 +463,17 @@ void Func0049CEA0(CPacket46 *packet)
     char gpci[0x100];
     char auth[0x100];
     CBig46 big;
+    // Round 4: s1/s2/s declared at function scope (before
+    // any goto), assigned at the auth-check below. Orig
+    // carries EH state for them (state bits in ebx, test
+    // bl,2 / and ebx,~2 / call ~CStr46 for s2, test bl,1
+    // for s1, after the reason decision); the inner-block
+    // declarations (rounds 1-3) let obj destroy them
+    // immediately at block end with no state tracking,
+    // part of the -97 byte deficit.
+    CStr46 s1;
+    CStr46 s2;
+    CStr46 s;
 
     pool = g_004FC438_46->m_8;
     memset(name, 0, sizeof(name));
@@ -565,11 +581,11 @@ void Func0049CEA0(CPacket46 *packet)
             big.Method0049CD80(auth, 0x10, 0, 0);
             big.Method0049B4C0(0x3e9, &out);
             if (out == 0) {
-                CStr46 s1 = big.Method0049B860(0x10);
+                s1 = big.Method0049B860(0x10);
                 if (s1.m_14 > 0x28) {
                     reason = 1;
                 } else {
-                    CStr46 s2 = big.Method0049B860(0x10);
+                    s2 = big.Method0049B860(0x10);
                     reason = s2.m_14 > 1 ? 0 : 1;
                 }
             } else {
@@ -583,7 +599,7 @@ void Func0049CEA0(CPacket46 *packet)
             goto done;
         }
         {
-            CStr46 s = big.Method0049B860(0x10);
+            s = big.Method0049B860(0x10);
             char *authStr = s.m_18 < 0x10 ? s.m_buf : s.m_4;
             int ok = pool->AddPlayer46(playerId, name, authStr,
                                        gpci, 0);
@@ -934,6 +950,13 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
     // plain m_2de6c[i] strength-reduced to a pointer walk).
     char *buf;
     char *ptr;
+    // Round 4: pool at function scope, shared by the
+    // 'i'/'c'/'d' cases. Obj frame is 0x20 vs orig 0x24
+    // (one slot short) and data/len home in EDI/EBX,
+    // swapped vs orig EBX=data / EDI=len; per-case pool
+    // locals reuse a case slot instead of owning the
+    // extra function-scope slot orig has.
+    CPool46b *pool;
     if (len <= 4)
         return 0;
     if (*(int *)data != 0x504d4153)  // "SAMP"
@@ -970,7 +993,7 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
         int gameLen = ClampLen46(gamemode, 30);
         char *language = g_004FC43C_46->GetString46("language");
         int langLen = ClampLen46(language, 30);
-        CPool46b *pool = g_004FC438_46c->m_8;
+        pool = g_004FC438_46c->m_8;
         if (!pool)
             return 1;
         int players = pool->Count46();
@@ -1008,7 +1031,7 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
             return 1;
         if (Helper0049E360_46(ip))
             return 1;
-        CPool46b *pool = g_004FC438_46c->m_8;
+        pool = g_004FC438_46c->m_8;
         if (!pool)
             return 1;
         // Orig players is unsigned short (cmp si,0x64 / ja,
@@ -1048,7 +1071,7 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
             return 1;
         if (Helper0049E360_46(ip))
             return 1;
-        CPool46b *pool = g_004FC438_46c->m_8;
+        pool = g_004FC438_46c->m_8;
         if (!pool)
             return 1;
         unsigned short players =

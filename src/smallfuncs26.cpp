@@ -165,16 +165,14 @@ int Func004A8A28(double x)
     // Round 2: masked value in EAX as fallthrough return,
     // volatile re-read only on the equal path (orig reload
     // mov eax,[esp+8]); plain re-read CSEd into ECX copy.
-    // Round 3: goto layout -- orig is jz over the plain
-    // ret to the reload (22 bytes); the if form inverted
-    // to jne over the reload (21).  Explicit block order
-    // is meant to keep the masked ret as fallthrough.
+    // Round 3 goto still inverted to jne over the reload
+    // (21 vs 22).  Round 4: positive return first -- orig
+    // is jz over the plain ret to reload+ret, i.e. the
+    // masked return is the first return block in layout.
     unsigned int r = ((unsigned int *)&x)[1] & 0x7ff00000;
-    if (r == 0x7ff00000) {
-        goto reload;
+    if (r != 0x7ff00000) {
+        return r;
     }
-    return r;
-reload:
     return *(volatile int *)((char *)&x + 4);
 }
 #pragma optimize("s", on)
@@ -235,7 +233,12 @@ extern "C" int _ms_p5_test_fdiv(void)
     } s;
     s.y = 3145727.0;
     s.x = 4195835.0;
-    s.z = s.x - (s.x / s.y) * s.y;
+    // Round 4: quotient in a named temp first.  The single
+    // expression loaded s.x ahead of the quotient (extra
+    // fld + fsubp, 66 vs 64); computing t first leaves the
+    // second s.x read as the fsubr memory operand.
+    double t = s.x / s.y;
+    s.z = s.x - t * s.y;
     return (s.z > 1.0) ? 1 : 0;
 }
 #pragma optimize("y", on)
@@ -463,13 +466,15 @@ extern const double g_004B80D8;
 extern "C" int _d_inttype(double x)
 {
     if (!(Helper004A250B(x) & 0x90)) {
-        volatile double y;
-        // Both operand orders gave fld y / fld x (2 bytes
-        // swapped vs orig fld x / fld y).  Round 3:
-        // assignment in the condition, x == (y = floor(x)),
-        // so x is loaded for the compare before the
-        // volatile y slot is re-read.
-        if (x == (y = Helper004ADF5D(x))) {
+        // Both operand orders and assignment-in-condition
+        // gave fld y / fld x (2 bytes swapped vs orig
+        // fld x / fld y).  Round 4: plain (non-volatile) y
+        // assigned in its own statement -- the volatile
+        // re-read was what got scheduled ahead of x; the
+        // slot reloads after the calls happen anyway since
+        // y cannot stay in a register across them.
+        double y = Helper004ADF5D(x);
+        if (x == y) {
             y = x / g_004B80D8;
             if (Helper004ADF5D(y) == y) {
                 return 2;
@@ -519,22 +524,22 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // local was obj 116 vs orig 114.
     // Round 2: orig entry is and [ebp-4],0; volatile init
     // emitted mov [ebp-4],0 later (+3).
+    // Round 3 decrementing the parameter gave dec [ebp+0xc]
+    // in memory, mask in EAX, m in EDI (115 vs 114).
+    // Round 4: b local declared before carry/i/s/mask so
+    // b takes EDI, i EBX, s ESI, mask EDX, m EAX as orig;
+    // carry slot init stays and [ebp-4],0 at entry.
+    int b = bit - 1;
     volatile int carry;
     carry &= 0;
-    // Round 3 (obj 117 vs orig 114 both prior rounds):
-    // decrement the parameter itself (orig mov edi,
-    // [ebp+0xc] / dec edi, lea eax,[edi+1] for the
-    // division) instead of a separate b local, and
-    // initialise i in its declaration.
-    bit -= 1;
-    int i = (bit + 1) / 32;
-    int s = 31 - (bit + 1) % 32;
+    int i = (b + 1) / 32;
+    int s = 31 - (b + 1) % 32;
     // Named mask: orig keeps 1<<s in EDX across the calls
     // and reuses it (or edx,-1; shl) for the tail mask.
     unsigned int mask = 1u << s;
     if (m[i] & mask) {
-        if (!Helper004AD47A(m, bit + 1)) {
-            carry = Helper004AD4AC(m, bit);
+        if (!Helper004AD47A(m, b + 1)) {
+            carry = Helper004AD4AC(m, b);
         }
     }
     m[i] &= (unsigned int)-1 << s;

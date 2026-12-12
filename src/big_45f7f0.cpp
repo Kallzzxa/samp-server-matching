@@ -349,11 +349,20 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         return hasAcks;
 
     for (;;) {
-        for (unsigned int i = 0;
-             i < messageHandlerList.Size(); i++) {
-            messageHandlerList.m_0[i]->OnReceive(
-                packet, m_6fc, systemAddress,
-                (int)(time / 1000), 0);
+        // Orig (0x45fc00): list-size test/jbe comes BEFORE the
+        // __alldiv(time, 1000) call, the quotient is stored to a
+        // stack slot ([esp+0x30]) and reloaded per iteration --
+        // a named local computed once inside a Size() > 0 guard,
+        // not an inline argument expression (R3 inline: +15 net)
+        // and not an unconditional local (R2: div before guard).
+        if (messageHandlerList.Size() > 0) {
+            int pluginTime = (int)(time / 1000);
+            unsigned int i;
+            for (i = 0; i < messageHandlerList.Size(); i++) {
+                messageHandlerList.m_0[i]->OnReceive(
+                    packet, m_6fc, systemAddress,
+                    pluginTime, 0);
+            }
         }
 
         if (packet->m_c == 10 || packet->m_c == 9 ||

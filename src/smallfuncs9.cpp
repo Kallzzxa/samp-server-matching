@@ -65,23 +65,23 @@ struct CUnk0046E120 {
 
 int CUnk0046E120::Wrap(int a1, int a2, int a3)
 {
+    // Round 4 (whole retval-0 pool family): retval=0 and
+    // idx declared at top, negative pool check.  R1
+    // positive+init-before merged jae/je into the shared
+    // epilogue; R2 retval-inside-positive duplicated the
+    // fail tail and sank the init; R3 negative with
+    // assign-after sank the store past the jnc and swapped
+    // retval/idx slots.  Orig: fail block in the middle
+    // (jne over it, xor eax,eax), retval=0 store before
+    // the jnc, retval slot [esp+8], idx slot [esp+0x10].
+    int retval = 0;
+    int idx;
     if (!m_b68) {
         return 0;
     }
-    // Negative pool check, retval declared before it but
-    // assigned 0 after: retval=0-before + positive merged
-    // jae/je into the shared epilogue (R1), retval-inside
-    // positive duplicated the fail tail and sank the init
-    // past the check with swapped retval/idx slots (R2).
-    // Orig: fail block in the middle (jne over it, xor
-    // eax,eax), retval=0 store hoisted before the jnc,
-    // retval slot [esp+8], idx slot [esp+0x10].
-    int retval;
     if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         return 0;
     }
-    retval = 0;
-    int idx;
     if (!Helper00401710(this, g_sz0046E120, &idx)) {
         Helper00401C50(this, a3);
         Helper00401C50(this, a2);
@@ -102,15 +102,14 @@ struct CUnk0046E250 {
 
 int CUnk0046E250::Wrap(int a1, int a2, int a3)
 {
+    int retval = 0;
+    int idx;
     if (!m_b68) {
         return 0;
     }
-    int retval;
     if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         return 0;
     }
-    retval = 0;
-    int idx;
     if (!Helper00401710(this, g_sz0046E250, &idx)) {
         Helper00401C50(this, a3);
         Helper00401C50(this, a2);
@@ -131,15 +130,14 @@ struct CUnk0046E2F0 {
 
 int CUnk0046E2F0::Wrap(int a1, int a2, int a3)
 {
+    int retval = 0;
+    int idx;
     if (!m_b68) {
         return 0;
     }
-    int retval;
     if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         return 0;
     }
-    retval = 0;
-    int idx;
     if (!Helper00401710(this, g_sz0046E2F0, &idx)) {
         Helper00401C50(this, a3);
         Helper00401C50(this, a2);
@@ -160,15 +158,14 @@ struct CUnk0046EF30 {
 
 int CUnk0046EF30::Wrap(int a1, int a2, int a3)
 {
+    int retval = 0;
+    int idx;
     if (!m_b68) {
         return 0;
     }
-    int retval;
     if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         return 0;
     }
-    retval = 0;
-    int idx;
     if (!Helper00401710(this, g_sz0046EF30, &idx)) {
         Helper00401C50(this, a3);
         Helper00401C50(this, a2);
@@ -189,22 +186,19 @@ struct CUnk0046E0A0 {
 
 int CUnk0046E0A0::Wrap(int a1)
 {
+    // Round 4: retval/idx declared at top (C89 style),
+    // before the m_b68 check; R3 form matched everything
+    // except this/a1 register swap (orig this=EDI,
+    // a1=ESI).  Declaration order drives register picks.
+    int retval = 1;
+    int idx;
     if (!m_b68) {
         return 0;
     }
-    // Matched 0x0046e010 form: retval=1 before the direct
-    // negative pool check, fail returns retval.  Orig
-    // materializes mov eax,1 / mov [esp+8],eax before the
-    // jnc, slot in EBX (push/pop around the load), fail
-    // jumps to the epilogue with eax still 1.  R1 positive
-    // GetSlotState was 120 vs 123 (ECX slot, no ebx save);
-    // R2 return-1-constant duplicated the fail tail (131).
-    int retval = 1;
     if ((unsigned short)a1 >= 1000 ||
         !g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
         return retval;
     }
-    int idx;
     if (!Helper00401710(this, g_sz0046E0A0, &idx)) {
         Helper00401C50(this, a1);
         Helper00401C90(this, &retval, idx);
@@ -223,15 +217,14 @@ struct CUnk0046E390 {
 
 int CUnk0046E390::Wrap(int a1)
 {
+    int retval = 0;
+    int idx;
     if (!m_b68) {
         return 0;
     }
-    int retval;
     if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         return 0;
     }
-    retval = 0;
-    int idx;
     if (!Helper00401710(this, g_sz0046E390, &idx)) {
         Helper00401C50(this, a1);
         Helper00401C90(this, &retval, idx);
@@ -278,15 +271,14 @@ struct CUnk0046E1C0 {
 
 int CUnk0046E1C0::Wrap(int a1, int a2)
 {
+    int retval = 0;
+    int idx;
     if (!m_b68) {
         return 0;
     }
-    int retval;
     if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         return 0;
     }
-    retval = 0;
-    int idx;
     if (!Helper00401710(this, g_sz0046E1C0, &idx)) {
         Helper00401C50(this, a2);
         Helper00401C50(this, a1);
@@ -1127,16 +1119,15 @@ struct CUnk0046DF60 {
 
 int CUnk0046DF60::Wrap(int a1, const char *a2)
 {
+    int phys;
+    int retval = 0;
+    int idx;
     if (!m_b68) {
         return 0;
     }
-    int phys;
-    int retval;
     if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         return 0;
     }
-    retval = 0;
-    int idx;
     if (!Helper00401710(this, g_sz0046DF60, &idx)) {
         int addr;
         Helper00403610(this, &addr, &phys, a2, 0, 0);
@@ -1252,15 +1243,14 @@ struct CUnk0046EE60 {
 
 int CUnk0046EE60::Wrap(int a1, const char *a2, int a3, int a4, int a5)
 {
+    int retval = 0;
+    int idx;
     if (!m_b68) {
         return 0;
     }
-    int retval;
     if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         return 0;
     }
-    retval = 0;
-    int idx;
     if (!Helper00401710(this, g_sz0046EE60, &idx)) {
         int phys;
         int addr;

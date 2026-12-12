@@ -163,9 +163,10 @@ done:
 // ---- 0x00452770 (16-word remainder: r = a % b) ----
 void Func00452770(CBig16 *a, CBig16 *b, CBig16 *r)
 {
+    int bits;
     CBig16 t = *b;
     *r = *a;
-    int bits = 1;
+    bits = 1;
     if (!(t.m[15] & 0x80000000)) {
         if (Helper004513A0(r, &t)) {
             int i;
@@ -213,9 +214,10 @@ done:
 // ---- 0x004528c0 (8-word remainder) ----
 void Func004528C0(CBig8 *a, CBig8 *b, CBig8 *r)
 {
+    int bits;
     CBig8 t = *b;
     *r = *a;
-    int bits = 1;
+    bits = 1;
     if (!(t.m[7] & 0x80000000)) {
         if (Helper004512C0(r, &t)) {
             int i;
@@ -263,10 +265,11 @@ done:
 // ---- 0x00452ca0 (4-word division) ----
 void Func00452CA0(CBig4 *a, CBig4 *b, CBig4 *q, CBig4 *r)
 {
-    memset(q, 0, sizeof(CBig4));
+    int bits;
     CBig4 t = *b;
     *r = *a;
-    int bits = 1;
+    memset(q, 0, sizeof(CBig4));
+    bits = 1;
     if (!(t.m[3] & 0x80000000)) {
         if (Helper00450FF0(r, &t)) {
             int i;
@@ -385,9 +388,10 @@ done:
 // ---- 0x004530f0 (4-word remainder) ----
 void Func004530F0(CBig4 *a, CBig4 *b, CBig4 *r)
 {
+    int bits;
     CBig4 t = *b;
     *r = *a;
-    int bits = 1;
+    bits = 1;
     if (!(t.m[3] & 0x80000000)) {
         if (Helper00450FF0(r, &t)) {
             int i;
@@ -457,6 +461,10 @@ void Func00453260(CBig8 *a, CBig8 *b, CBig8 *c, CBig8 *d, CBig8 *out)
 // ---- 0x00453fc0 (16-word modular exponentiation) ----
 void Func00453FC0(CBig8 *a, CBig8 *e, CBig8 *n, CBig8 *out)
 {
+    int shift;
+    unsigned int i;
+    unsigned int word;
+    int bits;
     CBig16 x;
     CBig16 y;
     CBig16 exp;
@@ -470,10 +478,7 @@ void Func00453FC0(CBig8 *a, CBig8 *e, CBig8 *n, CBig8 *out)
     r.lo.m[0] = 1;
     memset((char *)&r + 4, 0, sizeof(CBig16) - 4);
     Func00452770(&x, &y, &x);
-    int shift = 0;
-    unsigned int i;
-    unsigned int word;
-    int bits;
+    shift = 0;
     for (i = 0; i < 8; i++) {
         word = exp.lo.m[i];
         for (bits = 32; bits; bits--) {
@@ -496,6 +501,10 @@ void Func00453FC0(CBig8 *a, CBig8 *e, CBig8 *n, CBig8 *out)
 // ---- 0x00454880 (4-word modular exponentiation) ----
 void Func00454880(CBig4 *a, CBig4 *e, CBig4 *n, CBig4 *out)
 {
+    int shift;
+    unsigned int i;
+    unsigned int word;
+    int bits;
     CBig8 r;
     CBig8 x;
     CBig8 y;
@@ -509,10 +518,7 @@ void Func00454880(CBig4 *a, CBig4 *e, CBig4 *n, CBig4 *out)
     r.lo.m[0] = 1;
     memset((char *)&r + 4, 0, sizeof(CBig8) - 4);
     Func004528C0(&x, &y, &x);
-    int shift = 0;
-    unsigned int i;
-    unsigned int word;
-    int bits;
+    shift = 0;
     for (i = 0; i < 4; i++) {
         word = exp.lo.m[i];
         for (bits = 32; bits; bits--) {
@@ -560,12 +566,8 @@ void Func00454240(CBig4 *a, CBig4 *b, CBig4 *out)
     CBig4 s4;
     CBig4 s3;
     CBig4 s2;
-    CBig4 s1;
+    CBig4 s1 = { 1, 0, 0, 0 };
     CBig4 s0;
-    s1.m[1] = 0;
-    s1.m[2] = 0;
-    s1.m[0] = 1;
-    s1.m[3] = 0;
     Func00452CA0(b, a, &s3, &s5);
     s0 = *b;
     Helper004510C0(&s0, &s3);
@@ -613,15 +615,15 @@ phaseA:
 // ---- 0x00454580 (8-word inverse) ----
 void Func00454580(CBig8 *a, CBig8 *out)
 {
-    CBig8 s5;
-    CBig8 s4;
-    CBig8 s3;
     CBig8 s2;
     CBig8 s1;
+    CBig8 s3;
+    CBig8 s5;
     CBig8 s0;
+    CBig8 s4;
     memset(&s1, 0, sizeof(s1));
     s1.m[0] = 1;
-    Func00453EF0(a, &s2, 0, 0, 0);
+    Func00453EF0(a, &s2);
     Func00452F60(a, &s2, &s3, &s5);
     if (IsZero8(&s5)) {
         *out = s1;
@@ -635,50 +637,49 @@ phaseA:
         *out = s0;
         return;
     }
-    Func00453260(&s0, &s3, &s1, a, &s4);
+    Func00453260(&s3, &s0, &s1, a, &s4);
     Func00452F60(&s5, &s2, &s3, &s5);
     if (IsZero8(&s5)) {
         *out = s4;
         return;
     }
-    Func00453260(&s4, &s3, &s0, a, &s1);
+    Func00453260(&s3, &s4, &s0, a, &s1);
     Func00452F60(&s2, &s5, &s3, &s2);
     if (IsZero8(&s2)) {
         *out = s1;
         return;
     }
-    Func00453260(&s1, &s3, &s4, a, &s0);
+    Func00453260(&s3, &s1, &s4, a, &s0);
     Func00452F60(&s5, &s2, &s3, &s5);
     if (IsZero8(&s5)) {
         *out = s0;
         return;
     }
-    Func00453260(&s0, &s3, &s1, a, &s4);
+    Func00453260(&s3, &s0, &s1, a, &s4);
     Func00452F60(&s2, &s5, &s3, &s2);
     if (IsZero8(&s2)) {
         *out = s1;
         return;
     }
-    Func00453260(&s4, &s3, &s0, a, &s1);
+    Func00453260(&s3, &s4, &s0, a, &s1);
     Func00452F60(&s5, &s2, &s3, &s5);
     if (IsZero8(&s5)) {
         *out = s4;
         return;
     }
-    Func00453260(&s1, &s3, &s4, a, &s0);
+    Func00453260(&s3, &s1, &s4, a, &s0);
     goto phaseA;
 }
 
 // ---- 0x00454a20 (8-word inverse of a modulo b) ----
 void Func00454A20(CBig8 *a, CBig8 *b, CBig8 *out)
 {
-    CBig8 s5;
-    CBig8 s4;
+    CBig8 s1;
     CBig8 s3;
     CBig8 s2;
-    CBig8 s1;
+    CBig8 s5;
     CBig8 s0;
-    memset(&s4, 0, sizeof(s4));
+    CBig8 s4;
     memset(&s1, 0, sizeof(s1));
     s1.m[0] = 1;
     Func00452F60(b, a, &s3, &s5);
@@ -688,37 +689,37 @@ void Func00454A20(CBig8 *a, CBig8 *b, CBig8 *out)
 phaseA:
     Func00452F60(&s2, &s5, &s3, &s2);
     if (IsZero8(&s2)) {
-        *out = s0;
+        memcpy(out, &s0, sizeof(CBig8));
         return;
     }
     Func00453260(&s0, &s3, &s4, b, &s1);
     Func00452F60(&s5, &s2, &s3, &s5);
     if (IsZero8(&s5)) {
-        *out = s1;
+        memcpy(out, &s1, sizeof(CBig8));
         return;
     }
     Func00453260(&s1, &s3, &s0, b, &s4);
     Func00452F60(&s2, &s5, &s3, &s2);
     if (IsZero8(&s2)) {
-        *out = s4;
+        memcpy(out, &s4, sizeof(CBig8));
         return;
     }
     Func00453260(&s4, &s3, &s1, b, &s0);
     Func00452F60(&s5, &s2, &s3, &s5);
     if (IsZero8(&s5)) {
-        *out = s0;
+        memcpy(out, &s0, sizeof(CBig8));
         return;
     }
     Func00453260(&s0, &s3, &s4, b, &s1);
     Func00452F60(&s2, &s5, &s3, &s2);
     if (IsZero8(&s2)) {
-        *out = s1;
+        memcpy(out, &s1, sizeof(CBig8));
         return;
     }
     Func00453260(&s1, &s3, &s0, b, &s4);
     Func00452F60(&s5, &s2, &s3, &s5);
     if (IsZero8(&s5)) {
-        *out = s4;
+        memcpy(out, &s4, sizeof(CBig8));
         return;
     }
     Func00453260(&s4, &s3, &s1, b, &s0);
@@ -728,12 +729,12 @@ phaseA:
 // ---- 0x00454cd0 (4-word inverse) ----
 void Func00454CD0(CBig4 *a, CBig4 *out)
 {
-    CBig4 s5;
-    CBig4 s4;
-    CBig4 s3;
-    CBig4 s2;
-    CBig4 s1;
     CBig4 s0;
+    CBig4 s1;
+    CBig4 s2;
+    CBig4 s3;
+    CBig4 s4;
+    CBig4 s5;
     memset(&s1, 0, sizeof(s1));
     s1.m[0] = 1;
     Helper004544E0(a, &s2);
@@ -750,37 +751,37 @@ phaseA:
         *out = s0;
         return;
     }
-    Helper00452E40(&s0, &s3, &s1, a, &s4);
+    Helper00452E40(&s3, &s0, &s1, a, &s4);
     Func00452CA0(&s5, &s2, &s3, &s5);
     if (IsZero4(&s5)) {
         *out = s4;
         return;
     }
-    Helper00452E40(&s4, &s3, &s0, a, &s1);
+    Helper00452E40(&s3, &s4, &s0, a, &s1);
     Func00452CA0(&s2, &s5, &s3, &s2);
     if (IsZero4(&s2)) {
         *out = s1;
         return;
     }
-    Helper00452E40(&s1, &s3, &s4, a, &s0);
+    Helper00452E40(&s3, &s1, &s4, a, &s0);
     Func00452CA0(&s5, &s2, &s3, &s5);
     if (IsZero4(&s5)) {
         *out = s0;
         return;
     }
-    Helper00452E40(&s0, &s3, &s1, a, &s4);
+    Helper00452E40(&s3, &s0, &s1, a, &s4);
     Func00452CA0(&s2, &s5, &s3, &s2);
     if (IsZero4(&s2)) {
         *out = s1;
         return;
     }
-    Helper00452E40(&s4, &s3, &s0, a, &s1);
+    Helper00452E40(&s3, &s4, &s0, a, &s1);
     Func00452CA0(&s5, &s2, &s3, &s5);
     if (IsZero4(&s5)) {
         *out = s4;
         return;
     }
-    Helper00452E40(&s1, &s3, &s4, a, &s0);
+    Helper00452E40(&s3, &s1, &s4, a, &s0);
     goto phaseA;
 }
 
@@ -788,48 +789,42 @@ phaseA:
 void Func004572D0(CBig4 *a, CBig4 *b, CBig4 *c, CBig4 *d, CBig4 *out)
 {
     CBig8 x1;
-    CBig8 x1r;
     CBig8 y1;
-    CBig8 y1r;
     CBig8 x2;
-    CBig8 x2r;
     CBig8 y2;
-    CBig8 y2r;
     CBig8 t8;
     CBig8 t8r;
-    CBig4 r1;
-    CBig4 r1o;
-    CBig4 r2;
-    CBig4 r2o;
-    CBig4 t;
+    CBig8 r1;
+    CBig8 r2;
+    CBig8 tmp;
     x1.lo = *a;
     memset(&x1.hi, 0, sizeof(CBig4));
     Helper004510A0(&x1);
-    Func004528C0(&x1, (CBig8 *)b, &x1r);
-    r1 = x1r.lo;
+    Func004528C0(&x1, (CBig8 *)b, &tmp);
+    r1.lo = tmp.lo;
     y1.lo = *a;
     memset(&y1.hi, 0, sizeof(CBig4));
-    Func004528C0(&y1, (CBig8 *)c, &y1r);
-    Func00454880(&r1, d, a, &r1o);
-    r1 = r1o;
+    Func004528C0(&y1, (CBig8 *)c, &tmp);
+    Func00454880(&r1.lo, d, a, &tmp.lo);
+    r1.lo = tmp.lo;
     x2.lo = *out;
     memset(&x2.hi, 0, sizeof(CBig4));
     Helper004510A0(&x2);
-    Func004528C0(&x2, (CBig8 *)b, &x2r);
-    r2 = x2r.lo;
+    Func004528C0(&x2, (CBig8 *)b, &tmp);
+    r2.lo = tmp.lo;
     y2.lo = *out;
     memset(&y2.hi, 0, sizeof(CBig4));
-    Func004528C0(&y2, (CBig8 *)c, &y2r);
-    Func00454880(&r2, d, out, &r2o);
-    r2 = r2o;
-    if (Helper00450FF0(&r1, &r2)) {
-        Helper004510C0(&r1, &r2);
+    Func004528C0(&y2, (CBig8 *)c, &tmp);
+    Func00454880(&r2.lo, d, out, &tmp.lo);
+    r2.lo = tmp.lo;
+    if (Helper00450FF0(&r1.lo, &r2.lo)) {
+        Helper004510C0(&r1.lo, &r2.lo);
     } else {
-        Helper004510C0(&r1, &r2);
-        Helper00451120(&r1, a);
+        Helper004510C0(&r1.lo, &r2.lo);
+        Helper00451120(&r1.lo, a);
     }
-    Helper00452530(&r1, c, &t);
-    t8.lo = t;
+    Helper00452530(&r1.lo, c, &tmp.lo);
+    t8.lo = tmp.lo;
     memset(&t8.hi, 0, sizeof(CBig4));
     Func004528C0(&t8, (CBig8 *)a, &t8r);
     Helper00452A10(&t8r, (CBig8 *)out);
@@ -847,12 +842,13 @@ unsigned char Func004576D0(CBig4 *p, int rounds)
     CBig4 pm1;
     CBig4 base;
     CBig4 r;
+    CBig4 r2;
     CBig8 sq;
     CBig8 sq2;
     int shift;
     int j;
     unsigned char ok;
-    for (int i = 0; i < 0x100; i += 2) {
+    for (int i = 0; i < 0x100; i++) {
         memset(&t, 0, sizeof(t));
         t.m[0] = g_004BA788[i];
         Func004530F0(&t, p, &t);
@@ -883,7 +879,8 @@ unsigned char Func004576D0(CBig4 *p, int rounds)
         ok = 0;
         while (j > 1) {
             j--;
-            Helper00452530(&r, &r, (CBig4 *)&sq2);
+            r2 = r;
+            Helper00452530(&r2, &r2, (CBig4 *)&sq2);
             sq = sq2;
             Func004528C0(&sq, (CBig8 *)p, &sq);
             r = sq.lo;
@@ -1106,6 +1103,7 @@ struct CSub4522A0 {
     CSub4522A0() throw();
     ~CSub4522A0() throw();
     void Wrap(CBig4 *a, CBig4 *b);                  // 0x00458060
+    void Method00457F90(CBig8 *a, CBig8 *out);      // 0x00457f90
 };
 
 struct CList38 {
@@ -1325,15 +1323,16 @@ CRak38::CRak38()
     m_5 = 0;
     m_6 = 0;
     m_c18 = -1;
-    m_234 = g_004CAC3C;
+    m_234.m_0 = g_004CAC3C.m_0;
+    m_234.m_4 = g_004CAC3C.m_4;
     *(char *)((char *)this + 0xdc4) = 0;
     m_c27 = 0;
     m_33a = 0;
     m_c28 = 0;
     *(int *)((char *)this + 0xdc8) = 0;
     *(int *)((char *)this + 0xdcc) = 0;
-    m_c3a = 0;
     m_c38 = 0;
+    m_c3a = 0;
 }
 
 // ---- 0x00458230 (RakPeer dtor) ----
@@ -1413,7 +1412,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
         return 0;
     int bytes = (diff + 7) >> 3;
     char *buf;
-    int onStack = 0;
+    unsigned char onStack = 0;
     if (bytes < 0x100000) {
         buf = (char *)_alloca(bytes);
         onStack = 1;
@@ -1454,16 +1453,16 @@ unsigned char CRak38::Method00453750(char *ip)
             continue;
         }
         const char *s = ban->m_0;
-        int j;
-        for (j = 0;; j++) {
-            if (s[j] != ip[j])
-                break;
-            if (!s[j]) {
-                m_394.Unlock();
-                return 1;
-            }
+        if (!strcmp(s, ip)) {
+            m_394.Unlock();
+            return 1;
         }
-        if (s[j] == '*' && ip[j]) {
+        int j;
+        for (j = 0; s[j] == ip[j]; j++) {
+            if (!s[j])
+                break;
+        }
+        if (s[j] && ip[j] && s[j] == '*') {
             m_394.Unlock();
             return 1;
         }
@@ -1480,8 +1479,8 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                                      __int64 time)
 {
     int *indices;
-    int count = 0;
-    int flag = 0;
+    unsigned int count = 0;
+    unsigned char flag = 0;
     int bytes = (bits + 7) >> 3;
     if (!broadcast) {
         indices = (int *)_alloca(4);
@@ -1542,8 +1541,8 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
 {
     if (!data)
         return 0;
-    int count = 0;
-    int usePlugin = 0;
+    unsigned int count = 0;
+    unsigned char usePlugin = 0;
     int *indices;
     if (!broadcast) {
         indices = (int *)_alloca(4);
@@ -1558,8 +1557,9 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
         count = 1;
     } else {
         indices = (int *)_alloca(m_8 * 4);
-        for (unsigned int i = 0; i < m_8; i++) {
-            if (m_33c[i].m_0 && m_33c[i].m_1.NotEqual(&id))
+        CRemote38 *remote = m_33c;
+        for (unsigned int i = 0; i < m_8; i++, remote++) {
+            if (remote->m_0 && remote->m_1.NotEqual(&id))
                 indices[count++] = i;
         }
         if (!count)
@@ -1613,10 +1613,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     bs.Write((char *)&b, 8, 1);
     x = remote->m_1.m_0;
     bs.Write((char *)&x, 32, 1);
-    {
-        unsigned short us = remote->m_1.m_4;
-        x = us;
-    }
+    x = remote->m_1.m_4;
     bs.Write((char *)&x, 16, 1);
     x = Method004538A0(remote->m_1, 1);
     bs.Write((char *)&x, 16, 1);
@@ -1632,9 +1629,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     b.m_0 = len;
     bs2.Write((char *)&b, 8, 1);
     bs2.Write2(name, len);
-    char *bs2data = bs2.m_c;
-    int bs2bits = bs2.m_0;
-    Method00453AC0(bs2data, bs2bits, 0, 8, 0, remote->m_1, 0, 0,
+    Method00453AC0(bs2.m_c, bs2.m_0, 0, 8, 0, remote->m_1, 0, 0,
                    (unsigned int)Helper0044E910());
     remote->m_8ac = flag;
     if (flag) {
@@ -1649,20 +1644,21 @@ void CRak38::Method00455B00(CId38 id, unsigned char a, int b)
     if (id.Equal(&g_004CAC3C))
         return;
     CBit38 bs(1);
-    unsigned char v;
-    v = 0x20;
+    struct {
+        unsigned char m_0;
+        char _pad[3];
+    } v;
+    v.m_0 = 0x20;
     bs.Write((char *)&v, 8, 1);
-    char *data = bs.m_c;
-    int bits = bs.m_0;
     CRemote38 *remote = 0;
     if (a && !(remote = Method00453950(id, 0, 1)))
         return;
     if (a) {
-        Method00453AC0(data, bits, 1, 6, 0, id, 0, b,
+        Method00453AC0(bs.m_c, bs.m_0, 1, 6, 0, id, 0, b,
                        (unsigned int)Helper0044E910());
         remote->m_cb0 = 1;
     } else {
-        Method00452170(data, bits, 1, 6, b, id, 0, 1);
+        Method00452170(bs.m_c, bs.m_0, 1, 6, b, id, 0, 1);
     }
 }
 
@@ -1675,15 +1671,16 @@ CRemote38 *CRak38::Method00455C60(CId38 id, int state)
 {
     unsigned int time = Helper0044E910();
     unsigned int i;
-    for (i = 0; i < m_8; i++) {
-        if (!m_33c[i].m_0)
+    CRemote38 *remote = m_33c;
+    for (i = 0; i < m_8; i++, remote++) {
+        if (!remote->m_0)
             break;
     }
     if (i >= m_8)
         return 0;
-    CRemote38 *remote = &m_33c[i];
     ((CSub460A80 *)remote->m_8b0)->Method00460A80();
-    remote->m_1 = id;
+    remote->m_1.m_0 = id.m_0;
+    remote->m_1.m_4 = id.m_4;
     remote->m_0 = 1;
     remote->m_10.Method0045B1C0(*(int *)((char *)this + 0xdc8));
     remote->m_10.Method0045B1D0(*(int *)((char *)this + 0xdcc));
@@ -1719,16 +1716,19 @@ unsigned char CRak38::Method00455EC0(char *data, char *data2, int bits,
 {
     if (!data)
         return 0;
-    unsigned char b;
-    CBit38 bs;
+    struct {
+        unsigned char m_0;
+        char _pad[3];
+    } b;
     int x;
+    CBit38 bs;
     if (broadcast) {
-        b = 0x28;
+        b.m_0 = 0x28;
         bs.Write((char *)&b, 8, 1);
         x = Helper0044E910();
         bs.Write((char *)&x, 32, 1);
     }
-    b = 0x14;
+    b.m_0 = 0x14;
     bs.Write((char *)&b, 8, 1);
     bs.Write2(data, 1);
     x = bits;
@@ -1769,10 +1769,9 @@ void CRak38::Method004560F0(CId38 id)
     sha.Update((char *)this + 0xd9c, 0x14);
     sha.Final();
     char *digest = sha.Digest();
-    int first = *(int *)((char *)this + 0xc3c);
     memcpy(buf + 1, digest, 0x14);
-    *(int *)(buf + 0x15) = first;
-    memcpy(buf + 0x19, (char *)this + 0xc40, 0x20);
+    *(int *)(buf + 0x15) = *(int *)((char *)this + 0xc3c);
+    memcpy(buf + 0x19, (char *)this + 0xc5c, 0x20);
     Method00453AC0(buf, 0x1c8, 0, 6, 0, id, 0, 0,
                    (unsigned int)Helper0044E910());
 }
@@ -1788,12 +1787,14 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
     b.m_0 = 0x29;
     bs.Write((char *)&b, 8, 1);
     bs.Write2(m_c.m_c, (m_c.m_0 + 7) >> 3);
+    char *data = bs.m_c;
+    int bits = bs.m_0;
     if (broadcast) {
         if (id.Equal(&g_004CAC3C)) {
-            Method00453AC0(bs.m_c, bs.m_0, 0, 8, 0, id, 1, 0,
+            Method00453AC0(data, bits, 0, 8, 0, id, 1, 0,
                            (unsigned int)Helper0044E910());
         } else {
-            Method00453AC0(bs.m_c, bs.m_0, 0, 8, 0, id, 0, 0,
+            Method00453AC0(data, bits, 0, 8, 0, id, 0, 0,
                            (unsigned int)Helper0044E910());
         }
     } else {
@@ -1834,8 +1835,8 @@ void CRak38::Method004564D0(CId38 id, unsigned char a, unsigned char b,
         char *p = (char *)m_7f4.Method00450C40();
         *(int *)(p + 0x28) = 1;
         *(int *)(p + 0xd) = id.m_0;
-        p[0xc] = (char)c;
         *(unsigned short *)(p + 0x11) = id.m_4;
+        p[0xc] = (char)c;
         *(int *)(p + 0x24) = 0;
         m_7f4.Method00450C80();
     }
@@ -1844,7 +1845,8 @@ void CRak38::Method004564D0(CId38 id, unsigned char a, unsigned char b,
 // ---- 0x00457a30 (Shutdown) ----
 void CRak38::Method00457A30(int a, int b)
 {
-    int count = m_8;
+    unsigned short count16 = m_8;
+    int count = count16;
     if ((unsigned int)a > 0) {
         for (unsigned int i = 0; i < count; i++)
             Method00455B00(m_33c[i].m_1, 0, a);
@@ -1905,19 +1907,22 @@ void CRak38::Method00457A30(int a, int b)
 void *CRak38::Method00457CA0()
 {
     void *packet;
+    void *node;
+    CList38 *list = &m_dd0;
+    CQueue38 *queue = &m_de8;
     if (!V10())
         return 0;
     for (unsigned int i = 0; i < m_3b8.m_4; i++)
         ((CPlugin38 **)m_3b8.m_0)[i]->V03(this);
     for (;;) {
-        while (void *node = m_dd0.Head()) {
+        while ((node = list->Head()) != 0) {
             packet = *(void **)node;
-            m_dd0.Next();
-            m_de8.Push(&packet);
+            list->Next();
+            queue->Push(&packet);
         }
-        if (!m_de8.Size())
+        if (!queue->Size())
             return 0;
-        packet = m_de8.Pop();
+        packet = queue->Pop();
         CPacket38 *pkt = (CPacket38 *)packet;
         if ((unsigned int)pkt->m_8 >= 5 && pkt->m_10[0] == 0x28)
             Method00455DC0(pkt->m_10 + 1, pkt->m_2);
@@ -1952,16 +1957,15 @@ struct CBig8E {
 
 void CRak38::Method004583F0(CRemote38 *remote, CPacket38 *packet)
 {
-    CBig8E x;
-    CBig8E y;
-    CBig8E z;
-    CBig8E w;
+    CSub4522A0 keyObj;
+    CBig8E in;
+    CBig8E res;
     if (remote->m_cb0 != 4)
         return;
-    CBig8 key = *(CBig8 *)(packet->m_10 + 0x19);
+    in = *(CBig8E *)(packet->m_10 + 0x19);
     int id = *(int *)(packet->m_10 + 0x15);
     if (m_d95 == 1 && !m_d94 &&
-        (id != m_d70 || memcmp(&key, m_d74, sizeof(key)) != 0)) {
+        (id != m_d70 || memcmp(&in, m_d74, sizeof(in)) != 0)) {
         CPacket38 *p = (CPacket38 *)Helper0044FD50(1);
         p->m_10[0] = 0x23;
         p->m_c = 8;
@@ -1976,19 +1980,19 @@ void CRak38::Method004583F0(CRemote38 *remote, CPacket38 *packet)
     unsigned int random[5];
     for (int i = 0; i < 5; i++)
         random[i] = Helper0045AF90();
-    memcpy(&x, random, 0x14);
-    memcpy(&y, random, 0x14);
-    x.m[4] = id;
-    Func00457200((CBig8 *)&x, (CBig8 *)&y);
-    Func00453EF0((CBig8 *)&x, (CBig8 *)&y, 0, 0, 0);
-    Helper00457F90((CBig8 *)&x, (CBig8 *)&y, (CBig8 *)&z);
+    memcpy((char *)&keyObj + 0x20, &in, sizeof(CBig8));
+    Func00457200((CBig8 *)((char *)&keyObj + 0x20),
+                 (CBig8 *)((char *)&keyObj + 0x40));
+    Func00453EF0((CBig8 *)((char *)&keyObj + 0x28),
+                 (CBig8 *)((char *)&keyObj + 0x68));
+    keyObj.Method00457F90((CBig8 *)random, (CBig8 *)&res);
     for (int i = 0; i < 0x10; i++)
         remote->m_89c[i] = packet->m_10[1 + i] ^ ((char *)random)[i];
     remote->m_8ac = 1;
     char buf[0x48];
     buf[0] = 0x10;
     memcpy(buf + 1, packet->m_10 + 1, 0x14);
-    memcpy(buf + 0x15, &z, 0x20);
+    memcpy(buf + 0x15, &res, 0x20);
     Method00453AC0(buf, 0x1a8, 0, 6, 0, remote->m_1, 0, 0,
                    (unsigned int)Helper0044E910());
 }

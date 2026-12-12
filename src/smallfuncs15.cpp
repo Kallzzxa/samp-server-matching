@@ -382,24 +382,23 @@ void Func0046D2A0(register char **out, int *rem,
         }
         n--;
     }
-    int *r = rem;
-    if (n > *r) {
-        n = *r;
+    if (n > *rem) {
+        n = *rem;
     }
-    *r -= n;
-    width -= n;
+    *rem -= n;
+    int pad = width - n;
     if (n != 0) {
         int i = n;
         do {
             *p++ = (char)*s++;
         } while (--i != 0);
     }
-    while (width > 0) {
-        if (*r == 0) {
+    while (pad > 0) {
+        if (*rem == 0) {
             break;
         }
-        (*r)--;
-        width--;
+        (*rem)--;
+        pad--;
         *p++ = ' ';
     }
     *out = p;
@@ -424,24 +423,23 @@ void Func0046D320(register char **out, int *rem,
         }
         n--;
     }
-    int *r = rem;
-    if (n > *r) {
-        n = *r;
+    if (n > *rem) {
+        n = *rem;
     }
-    *r -= n;
-    width -= n;
+    *rem -= n;
+    int pad = width - n;
     if (n != 0) {
         int i = n;
         do {
             *p++ = *s++;
         } while (--i != 0);
     }
-    while (width > 0) {
-        if (*r == 0) {
+    while (pad > 0) {
+        if (*rem == 0) {
             break;
         }
-        (*r)--;
-        width--;
+        (*rem)--;
+        pad--;
         *p++ = ' ';
     }
     *out = p;
@@ -678,6 +676,7 @@ int Func004715D0(void *amx, int *params)
         float y = *(float *)&params[3];
         float z = *(float *)&params[4];
         r = obj->Wrap(x, y, z);
+        return *(int *)&r;
     }
     return *(int *)&r;
 }
@@ -878,6 +877,7 @@ struct CNode004827F0 {
 struct CIter004827F0 {
     CNode004827F0 *m_node;
     CIter004827F0(CNode004827F0 *node) { m_node = node; }
+    CIter004827F0(const CIter004827F0 &o) { m_node = o.m_node; }
 };
 
 struct CUnk004827F0 {
@@ -1077,14 +1077,14 @@ void CUnk00493C10::Wrap(int a, int b, int id, int type)
         if ((unsigned char)type == 3) {
             prio = 8;
         }
-        unsigned short uid = (unsigned short)id;
+        unsigned short uid = *(unsigned short *)&id;
         if (uid < 1000 && m_8->m_24de4[uid]) {
             struct {
                 unsigned short m_0;
                 CId00493C10 m_2;
             } wrap;
-            CId00493C10 pid = *m_40->GetId(&wrap.m_2, uid);
-            m_40->Send00493C10(a, b, 1, prio, type, pid, 0, 0);
+            m_40->GetId(&wrap.m_2, uid);
+            m_40->Send00493C10(a, b, 1, prio, type, wrap.m_2, 0, 0);
         }
     }
 }
@@ -1168,8 +1168,8 @@ void CUnk004963F0::Wrap()
                 m_0->Helper0046DBF0(j);
             }
         }
-        j++;
         i++;
+        j++;
     } while (i != 1000);
 }
 
@@ -1349,8 +1349,8 @@ int Func004A3359(char *buf, const char *fmt, void *args)
 // 0x0049f768 (atol)
 long Func0049F768(const char *str)
 {
-    register CLoc0049F768 *loc = Helper004A577D()->m_64;
     register const unsigned char *s;
+    register CLoc0049F768 *loc = Helper004A577D()->m_64;
     if (loc != g_004EC39C) {
         loc = Helper004A5709();
     }

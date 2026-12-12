@@ -465,7 +465,7 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
 {
     while (node) {
         CNode0040FDA0 *child = node->m_8;
-        node->m_b2 = 1;
+        node->m_b2 |= 1;
         node->m_w20 = value;
         Walk0040FDA0(child, value);
         node = node->m_c;
@@ -806,10 +806,11 @@ int CUnk00497120::Find(int value)
     // edi Get bound) and value in ebx; Get(i) inline CSE'd
     // the copies away (61 vs 66).  A named bound local with
     // the Get body spelled out keeps both live.
+    int v = value;
     unsigned int n = m_109;
     for (unsigned int i = 0; i != m_109; i++) {
         CElem00497120 *elem = i < n ? m_pp[i] : 0;
-        if (elem->m_9 == value) {
+        if (elem->m_9 == v) {
             return elem->m_5;
         }
     }
@@ -914,9 +915,10 @@ void CUnk00483460::Dtor()
     // Orig loads ecx=[head] before pushing head; passing
     // m_4->m_0 inline pushed head first.  Named locals
     // (map dtor: erase(begin=leftmost, end=head)).
+    CIterRet00483460 tmp;
     CInner00483460 *head = m_4;
     CInner00483460 *left = head->m_0;
-    CIterRet00483460 tmp = Helper(left, head);
+    tmp = Helper(left, head);
     operator delete(m_4);
     m_4 = 0;
     m_8 = 0;
@@ -933,9 +935,10 @@ struct CUnk00491CB0 {
 
 void CUnk00491CB0::Dtor()
 {
+    CIterRet00483460 tmp;
     CInner00483460 *head = m_4;
     CInner00483460 *left = head->m_0;
-    CIterRet00483460 tmp = Helper(left, head);
+    tmp = Helper(left, head);
     operator delete(m_4);
     m_4 = 0;
     m_8 = 0;
@@ -1338,9 +1341,8 @@ int __fastcall Compare00408450(const unsigned char *a,
         a++;
         b++;
     }
-    // Orig loads table[*b] into edx first, then table[*a]
-    // into eax; named ra/rb locals swapped the registers.
-    return g_table00408450[*a] - g_table00408450[*b];
+    int rb = g_table00408450[*b];
+    return g_table00408450[*a] - rb;
 }
 
 // 0x004084a0
@@ -1860,15 +1862,16 @@ void Free00410150(void **p)
 {
     // Orig keeps p in edi from entry (push edi first);
     // early-return form loaded p into eax and lea'd edi.
-    if (p) {
-        int count = (int)p[-1];
-        p--;
+    void **q = p;
+    if (q) {
+        int count = (int)q[-1];
+        q--;
         for (int i = 1; i < count; i++) {
-            if (p[i]) {
-                Helper004080D0(p[i]);
+            if (q[i]) {
+                Helper004080D0(q[i]);
             }
         }
-        Helper004080D0(p);
+        Helper004080D0(q);
     }
 }
 

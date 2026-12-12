@@ -576,7 +576,11 @@ void CUnk00465EA0::Wrap(int id)
                 // needs no mov; a typed CElem* landed in
                 // EAX.  void* + cast at the uses (the
                 // inverse of Func00463F80's shape).
-                void *e = m_pp2[i];
+                // R4: int e (the shape that landed the
+                // element in ECX in Func00463F80; void*
+                // and CElem* both landed in EAX here, but
+                // orig keeps it in ECX for the thiscall).
+                int e = (int)m_pp2[i];
                 if (e && ((CElem00465EA0 *)e)->GetFlag(
                              (unsigned short)id)) {
                     ((CElem00465EA0 *)e)->Helper(id);
@@ -595,8 +599,12 @@ struct CUnk0049CD20 {
 
 int CUnk0049CD20::Wrap(int arg)
 {
-    int buf[200];
+    // R4: result declared/initialized before buf and the
+    // scan as for+return-1: orig xor ebx,ebx before the
+    // Helper call, buf at esp+0xc, mov eax,ebx / mov
+    // eax,1 exits with ebx popped last.
     int result = 0;
+    int buf[200];
     Helper(arg, buf);
     memcpy(m_arr, buf, 400);
     unsigned int i = 100;
@@ -606,14 +614,11 @@ int CUnk0049CD20::Wrap(int arg)
     // result=0 in the loop folded to xor eax,eax; a single
     // goto exit with result set on the found path is the
     // shape that keeps the ebx home.
-    do {
+    for (; i < 200; i++) {
         if (buf[i]) {
-            result = 1;
-            goto done;
+            return 1;
         }
-    } while (++i < 200);
-    return result;
-done:
+    }
     return result;
 }
 
@@ -743,15 +748,13 @@ int CUnk00483690::Wrap(void *src)
     // EDI.  Two inline Gets CSE'd the bound check and
     // the movzx; the explicit recheck + manual second
     // load is the un-CSE'd shape.
-    void *p1 = ((CPool00483690 *)pool)->Get1(id);
-    if (!p1) {
-        return 0;
-    }
-    if (id >= 2000) {
-        return 0;
-    }
-    void *p2 = *(void **)((char *)pool + id * 4 + 0x3f54);
-    if (!p2) {
+    // R4: single && of both inline Gets, no named
+    // results: orig materializes p1 in ebx (push/pop)
+    // and p2 in edi with the bound check repeated
+    // (cmp ax,0x7d0 twice, movzx edi/eax); named p1/p2
+    // plus explicit recheck CSE'd both away.
+    if (!(((CPool00483690 *)pool)->Get1(id) &&
+          ((CPool00483690 *)pool)->Get2(id))) {
         return 0;
     }
     memcpy(m_buf, src, 0x43);
@@ -795,7 +798,11 @@ void __stdcall Func00463F80(int id)
             // mov ecx,eax for the thiscall.  void* still
             // landed in ECX; holding it as int is the shape
             // that keeps it in EAX.
-            int e = (int)pool->Get((unsigned short)i);
+            // R4: typed CElem* e from the inline Get (int
+            // and void* both landed in ECX here; orig
+            // loads the element into EAX, flag via
+            // ECX=movzx id, then mov ecx,eax).
+            CElem00463F80 *e = pool->Get((unsigned short)i);
             if (e && ((CElem00463F80 *)e)->GetFlag(
                          (unsigned short)id)) {
                 ((CElem00463F80 *)e)->Helper(id);
@@ -1287,8 +1294,13 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
     // Helper + manual pe load put pool in EBX and a2 in
     // DI.  An inline pool Get is the push/pop shape.
     void *pool = g_pNetGame->m_8;
-    if (Get(a1) && pool && a2 < 1000 &&
-        ((CPlayerPoolShared *)pool)->m_pp[a2]) {
+    // R4: nested named pe (464180 shape): orig push ebx /
+    // movzx ebx,dx / push ebp / ebp=m_pp[a2] / test /
+    // pop ebp / pop ebx with pool in edi; the flat &&
+    // m_pp[a2] put pool in ebx and a2 in di.
+    if (Get(a1) && pool && a2 < 1000) {
+        void *pe = ((CPlayerPoolShared *)pool)->m_pp[a2];
+        if (pe) {
         CElem004640F0 *e =
             (CElem004640F0 *)((char *)this + a1 * 0x21);
         // Orig addresses the word store separately:
@@ -1302,6 +1314,7 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
         e->m_10 = a5;
         Helper00463FF0(a1);
         return 1;
+        }
     }
     return 0;
 }
@@ -1514,11 +1527,12 @@ int Func004707E0(void *amx, int *params)
     v.m[1] = params[4];
     v.m[2] = params[5];
     CPool004707E0 *pool = (CPool004707E0 *)g_pNetGame->m_10;
-    if (pool) {
-        return pool->Helper(params[1], params[2], v.m[0], v.m[1],
-                            v.m[2], params[6]) != -1;
-    }
-    return 0;
+    // R4: ternary return: orig test ecx / jne to the call
+    // block with xor eax,eax fallthrough; if-return gave
+    // je to a trailing return-0 block (same size).
+    return pool ? pool->Helper(params[1], params[2], v.m[0],
+                               v.m[1], v.m[2], params[6]) != -1
+                : 0;
 }
 
 // 0x004891e0
@@ -1597,7 +1611,11 @@ extern int Helper0046D680(char *buf, int size, int a, void *amx,
 // A real call from an extern anchor function (and no
 // noinline) is the emission shape other free functions
 // in this file use.
-char *Func0046FD00(void *amx, int *params, int idx, int *out)
+// R4: dllexport forces COMDAT emission (proven idiom for
+// missing-sym); the R3 extern anchor still left the
+// symbol missing in CI (inlined / not section-start).
+__declspec(dllexport) char *Func0046FD00(void *amx, int *params,
+                                         int idx, int *out)
 {
     memset(g_buf0046FD00, 0, 0x1000);
     int r = Helper0046FCA0(amx, params[idx++]);
@@ -1767,7 +1785,11 @@ int Func00471C40(void *amx, int *params)
     // params load into EAX and copy to EBX, and len reused
     // the amx arg slot.  amx direct + params alias only.
     int *p = params;
-    Helper00403100(amx, p[2], (int *)&params);
+    // R4: named v loaded before the call: orig edx=amx,
+    // ebx=params, ecx=params[2], lea eax,[ebp+0xc];
+    // inline p[2] loaded params into EAX first.
+    int v = p[2];
+    Helper00403100(amx, v, (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
         Helper00403350(str, (int)params, 0, len + 1);
@@ -1792,7 +1814,9 @@ int Func004774C0(void *amx, int *params)
     int *p = params;
     int len;
     char *str;
-    Helper00403100(amx, p[1], (int *)&params);
+    // R4: named v loaded before the call (see 471c40).
+    int v = p[1];
+    Helper00403100(amx, v, (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
         Helper00403350(str, (int)params, 0, len + 1);

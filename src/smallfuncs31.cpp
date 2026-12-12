@@ -657,7 +657,11 @@ struct CUnk0045B070 {
 void CUnk0045B070::Wrap(int a1, int a2, int a3, CArg0045B070 *a4)
 {
     if (m_718 > 0.0) {
-        if ((float)(m_470 / m_718) <= Method0045AFE0()) {
+        // Orig keeps the double ratio in a stack slot across
+        // the call, reloads it, fst-stores the float local and
+        // fcompp-compares: a named float local, not a cast.
+        float ratio = (float)(m_470 / m_718);
+        if (ratio > Method0045AFE0()) {
             return;
         }
     }
@@ -707,8 +711,9 @@ void CUnk0045B3F0::Wrap(CPair0045B3F0 *v)
         CPair0045B3F0 *const buf =
             (CPair0045B3F0 *)Helper004A12F1(m_c * 16);
         for (unsigned int i = 0; i < m_c; i++) {
-            buf[i].m_0 = m_0[(m_4 + i) % m_c].m_0;
-            buf[i].m_4 = m_0[(m_4 + i) % m_c].m_4;
+            unsigned int src = (m_4 + i) % m_c;
+            buf[i].m_0 = m_0[src].m_0;
+            buf[i].m_4 = m_0[src].m_4;
         }
         m_8 = m_c;
         m_c *= 2;
@@ -727,14 +732,21 @@ struct CElem0045C990 {
     ~CElem0045C990();
 };
 
+// Orig has no parameter dtor/EH state for v (only the buf
+// array state 0/-1): the by-value parameter is a trivial
+// struct, distinct from the array element type.
+struct CVal0045C990 {
+    int m_0;
+};
+
 struct CUnk0045C990 {
     CElem0045C990 *m_0;
     int m_4;
     int m_8;
-    void Wrap(CElem0045C990 v);
+    void Wrap(CVal0045C990 v);
 };
 
-void CUnk0045C990::Wrap(CElem0045C990 v)
+void CUnk0045C990::Wrap(CVal0045C990 v)
 {
     if (m_4 == m_8) {
         if (m_8 == 0) {
@@ -747,7 +759,7 @@ void CUnk0045C990::Wrap(CElem0045C990 v)
         delete[] m_0;
         m_0 = buf;
     }
-    m_0[m_4] = v;
+    m_0[m_4].m_0 = v.m_0;
     m_4++;
 }
 
@@ -758,14 +770,18 @@ struct CElem0045CA80 {
     ~CElem0045CA80();
 };
 
+struct CVal0045CA80 {
+    int m_0;
+};
+
 struct CUnk0045CA80 {
     CElem0045CA80 *m_0;
     int m_4;
     int m_8;
-    void Wrap(CElem0045CA80 v, unsigned int idx);
+    void Wrap(CVal0045CA80 v, unsigned int idx);
 };
 
-void CUnk0045CA80::Wrap(CElem0045CA80 v, unsigned int idx)
+void CUnk0045CA80::Wrap(CVal0045CA80 v, unsigned int idx)
 {
     if (m_4 == m_8) {
         if (m_8 == 0) {
@@ -779,7 +795,7 @@ void CUnk0045CA80::Wrap(CElem0045CA80 v, unsigned int idx)
         m_0 = buf;
     }
     Helper004A0850(&m_0[idx + 1], &m_0[idx], (m_4 - idx) * 4);
-    m_0[idx] = v;
+    m_0[idx].m_0 = v.m_0;
     m_4++;
 }
 
@@ -829,24 +845,20 @@ struct CUnk0045D840 {
 
 void CUnk0045D840::Wrap()
 {
-    CElem0045D840 *e;
+    // Orig caches q.m_4/q.m_c in ebx/ebp across the loop and
+    // spills this; field-form Size/Pop killed the caching.
+    // Inline-method form plus a named self local.
+    CUnk0045D840 *self = this;
     CQueue0045D840 q;
-    q.Method0044E2A0(m_10);
-    while (q.m_4 > q.m_8 ? q.m_c - q.m_4 + q.m_8 : q.m_8 - q.m_4) {
-        if (++q.m_4 == q.m_c) {
-            q.m_4 = 0;
-            e = (CElem0045D840 *)q.m_0[q.m_c - 1];
-        } else if (q.m_4 == 0) {
-            e = (CElem0045D840 *)q.m_0[q.m_c - 1];
-        } else {
-            e = (CElem0045D840 *)q.m_0[q.m_4 - 1];
-        }
+    q.Method0044E2A0(self->m_10);
+    while (q.Size()) {
+        CElem0045D840 *e = (CElem0045D840 *)q.Pop();
         if (!e->m_0) {
             for (int i = 0; i < e->m_4 + 1; i++) {
                 q.Method0044E2A0(&e->m_d0[i]);
             }
         }
-        Method0045C910(e);
+        self->Method0045C910(e);
         *(int *)e = 0;
     }
 }
@@ -861,8 +873,10 @@ struct CBit0045E2E0 {
     unsigned char Method0044DA70(unsigned short *out, int bits, int a);
 };
 struct CStruct0045E2E0 {
-    unsigned short m_0;
+    unsigned char m_0;
+    char _pad;
     unsigned short m_2;
+    unsigned short m_4;
 };
 
 struct CUnk0045E2E0 {
@@ -873,26 +887,29 @@ struct CUnk0045E2E0 {
 
 unsigned char CUnk0045E2E0::Wrap(CBit0045E2E0 *bs)
 {
-    CStruct0045E2E0 s;
     unsigned short count;
     unsigned short x;
     unsigned short y;
-    unsigned char flag;
+    CStruct0045E2E0 s;
     Method0045D830();
     bs->Method0044DB30(&count, 0x10, 1);
     for (unsigned short i = 0; i < count; i++) {
         int pos = bs->m_8;
         if (pos + 1 <= bs->m_0) {
-            if (bs->m_c[pos >> 3] & (0x80 >> (pos % 8)))
-                flag = 1;
-            else
-                flag = 0;
-            bs->m_8 = pos + 1;
+            // Orig: bit test, bs->m_8 store merged before the
+            // flag branch, flag cached in bl (s.m_0 slot).
+            if (bs->m_c[pos >> 3] & (0x80 >> (pos % 8))) {
+                bs->m_8 = pos + 1;
+                s.m_0 = 1;
+            } else {
+                bs->m_8 = pos + 1;
+                s.m_0 = 0;
+            }
         }
         if (!bs->Method0044DA70(&x, 0x10, 1)) {
             return 0;
         }
-        if (flag) {
+        if (s.m_0) {
             y = x;
         } else {
             if (!bs->Method0044DA70(&y, 0x10, 1)) {
@@ -903,7 +920,7 @@ unsigned char CUnk0045E2E0::Wrap(CBit0045E2E0 *bs)
             }
         }
         s.m_2 = y;
-        s.m_0 = x;
+        s.m_4 = x;
         Method0045D820(&s);
     }
     return 1;
@@ -940,7 +957,8 @@ unsigned char CUnk0045E3D0::Wrap(int a1, int *a2)
         char _pad[3];
         unsigned char b;
         int x;
-        int w;
+        unsigned short w;
+        char _pad2[2];
     } locals;
     if (!e) {
         return 0;
@@ -1200,8 +1218,7 @@ void CUnk00462830::Wrap()
     }
     memset(m_20, 0, 0x40);
     memset(m_4, 0, 20);
-    m_18 = 0;
-    m_1c = 0;
+    m_18 = m_1c = 0;
     Method00460B40(m_4, m_20);
 }
 
@@ -1396,7 +1413,7 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
     }
     unsigned int padCount = pad;
     *out = n + padCount;
-    pad |= (unsigned char)(Helper0045AF90() << 4);
+    pad = (unsigned char)(pad | (Helper0045AF90() << 4));
     if (src == dst) {
         Helper004A0850(dst + 2 + padCount, src, len);
     } else {
@@ -1410,7 +1427,8 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
     dst[0] = (unsigned char)(((unsigned char)ctx.m_8 << 4) ^
                              (unsigned char)ctx.m_8);
     for (i = 0; i < *out; i += 8) {
-        Method00463840(dst + i, dst + i + 4);
+        unsigned char *p = dst + i;
+        Method00463840(p, p + 4);
     }
 }
 
@@ -1433,13 +1451,12 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     ctx.m_4 = 0x58bf;
     if (src && len >= 8 && len % 8 == 0) {
     for (; i < len; i += 8) {
-        Method004639C0(src + i, src + i + 4);
+        Method004639C0(&src[i], &src[i + 4]);
     }
     hdr = dst[0];
     pad = (unsigned char)(dst[1] & 0xf);
-    int outLen = len - pad - 2;
-    *out = outLen;
-    ctx.Method0044E170(src + 1, outLen + pad + 1);
+    *out = len - pad - 2;
+    ctx.Method0044E170(src + 1, *out + pad + 1);
     unsigned char h = (unsigned char)ctx.m_8;
     if ((unsigned char)((h << 4) ^ h) != hdr) {
         return 0;
@@ -1473,7 +1490,7 @@ struct CUnk004645D0 {
     int m_0[1000];
     int m_fa0[1000];
     CObj004645D0 *m_1f40[1000];
-    void Method00464540();
+    void Method00464540() throw();
     unsigned short Wrap(int a, CVec004645D0 *p, int b);
 };
 

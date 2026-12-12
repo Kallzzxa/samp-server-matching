@@ -11,6 +11,18 @@
 // convention); comments give the probable RakNet meaning. It is NOT
 // yet verified byte-identical in CI.
 //
+// Round-9 (obj 4773 vs orig 4780, -7): R2->R3 byte diff shows
+// the BitStream block was byte-neutral; all -71 came from the
+// SHA src revert, overshooting by 7. Localised from R3 hex:
+// (a) ping recheck -- orig cmp eax,8/jne at 0x640 (+5) before
+// the m_77c test, with cl (not al) for the m_cb6 load so eax
+// (state) stays live; obj proved state==8 and dropped it.
+// Re-reading remote->m_cb0 in the second test keeps eax live
+// across the m_cb6 load and re-emits the cmp. (b) channel
+// widening -- orig xor+mov8 for buffered->m_c in both the
+// send (0xea) and close (0x17c) branches; obj movzx in both
+// (its only byte movzx in the function), -1 each. Named int
+// channel locals for the xor+mov shape. Predicted +5+2=+7.
 // Round-8 (obj 4844 vs orig 4780; round-7 changes added +56
 // over round-6's 4788): prime suspect is the SHA1 src=data+1
 // pointer -- the only round-7 change that can plausibly add
@@ -411,9 +423,10 @@ bool CRakPeer::RunUpdateCycle()
         if (!buffered->m_28) {
             if (time == 0)
                 time = Helper0044E970();
+            int channel = buffered->m_c;
             if (!Method00453AC0(buffered->m_24, buffered->m_0,
                                 buffered->m_4, buffered->m_8,
-                                buffered->m_c, buffered->m_d,
+                                channel, buffered->m_d,
                                 buffered->m_13, 1, time))
                 Helper004A1368(buffered->m_24);
             if (buffered->m_14 &&
@@ -423,7 +436,8 @@ bool CRakPeer::RunUpdateCycle()
                     remote->m_cb0 = buffered->m_14;
             }
         } else {
-            Method004564D0(buffered->m_d, 0, 1, buffered->m_c);
+            int channel = buffered->m_c;
+            Method004564D0(buffered->m_d, 0, 1, channel);
         }
         m_7f4.Advance();
         buffered = m_7f4.First();
@@ -562,7 +576,7 @@ bool CRakPeer::RunUpdateCycle()
                 continue;
             }
         }
-        if (state == 8 &&
+        if (remote->m_cb0 == 8 &&
             currentTimeMS > (unsigned int)remote->m_77c &&
             (m_6 || remote->m_778 == 0xffff)) {
             remote->m_77c = currentTimeMS + 5000;

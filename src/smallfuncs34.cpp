@@ -126,11 +126,17 @@ static void Func0048BE10(CRange34 *rc)
     if ((unsigned int)rc->m_8 < 0xff000000 ||
         (unsigned int)((__int64)rc->m_8 >> 32) != 0) {
         unsigned char cache = rc->m_4;
+        // R4: buf in an explicit local live across the flush call
+        // (orig edi=buf, ebp=-1; obj took edi=-1 and reloaded
+        // rc->m_18 every iteration, +1 byte).
+        unsigned char *buf = rc->m_18;
         do {
-            *rc->m_18++ = (unsigned char)(cache +
+            *buf++ = (unsigned char)(cache +
                                      (unsigned char)((__int64)rc->m_8 >> 32));
-            if (rc->m_18 == rc->m_1c) {
+            rc->m_18 = buf;
+            if (buf == rc->m_1c) {
                 Func0048BDD0(rc);
+                buf = rc->m_18;
             }
             cache = 0xff;
         } while (--rc->m_10 != 0);
@@ -203,10 +209,12 @@ static void Func0048BFC0(unsigned int symbol, CRange34 *rc,
     unsigned int mask = 0x100;
     unsigned int m = symbol | mask;
     do {
-        unsigned int bit = m >> 7;
+        // R4: statement/expression order as orig scheduling
+        // (shl match before and bit,1; mask&match computed
+        // before m>>8).
         match <<= 1;
-        bit &= 1;
-        unsigned int index = (m >> 8) + ((mask & match) + mask);
+        unsigned int bit = (m >> 7) & 1;
+        unsigned int index = ((mask & match) + mask) + (m >> 8);
         Func0048BF20(rc, probs + index, bit);
         m <<= 1;
         mask &= ~(m ^ match);
@@ -240,10 +248,13 @@ static unsigned int Func0048C070(unsigned int symbol, unsigned short *probs,
     unsigned int price = 0;
     symbol |= 0x100;
     do {
-        unsigned int prob = probs[symbol >> 8];
+        // R4: bit computed before prob (orig ebx=bit, edi=prob;
+        // obj swapped) and the bit index part materialized
+        // before prob>>4 as in orig scheduling.
         unsigned int bit = (symbol >> 7) & 1;
-        price += prices[((unsigned int)((-(int)bit >> 4) & 0x7f)) ^
-                        (prob >> 4)];
+        unsigned int prob = probs[symbol >> 8];
+        unsigned int idx = (unsigned int)((-(int)bit >> 4) & 0x7f);
+        price += prices[idx ^ (prob >> 4)];
         symbol <<= 1;
     } while (symbol < 0x10000);
     return price;
@@ -365,10 +376,14 @@ __declspec(noinline) static void Func0048C320(unsigned int *prices, unsigned sho
                   unsigned int posState, unsigned int num,
                   unsigned int *out)
 {
-    unsigned int p0 = probs[0];
+    // R4: probs address-taken so it keeps its stack home and is
+    // reloaded per loop as in orig (edx=[esp+..]); obj hoisted
+    // it into edi.
+    unsigned short **pp = &probs;
+    unsigned int p0 = (*pp)[0];
     unsigned int a = prices[p0 >> 4];
     unsigned int p0x = prices[(p0 ^ 0x7f0) >> 4];
-    unsigned int p1 = probs[1];
+    unsigned int p1 = (*pp)[1];
     unsigned int b = prices[(p1 ^ 0x7f0) >> 4] + p0x;
     unsigned int c = prices[p1 >> 4] + p0x;
     unsigned int i;
@@ -377,7 +392,7 @@ __declspec(noinline) static void Func0048C320(unsigned int *prices, unsigned sho
             return;
         }
         out[i] = a + Func0048C1A0(
-            (unsigned short *)((char *)probs + 4 + (posState << 4)),
+            (unsigned short *)((char *)*pp + 4 + (posState << 4)),
             3, i, prices);
     }
     for (; i < 0x10; i++) {
@@ -385,13 +400,13 @@ __declspec(noinline) static void Func0048C320(unsigned int *prices, unsigned sho
             return;
         }
         out[i] = c + Func0048C1A0(
-            (unsigned short *)((char *)probs + 0x104 +
+            (unsigned short *)((char *)*pp + 0x104 +
                                (posState << 4)),
             3, i - 8, prices);
     }
     for (; i < num; i++) {
         out[i] = b + Func0048C1A0(
-            (unsigned short *)((char *)probs + 0x204), 8, i - 0x10,
+            (unsigned short *)((char *)*pp + 0x204), 8, i - 0x10,
             prices);
     }
 }
@@ -551,10 +566,13 @@ static void Func0048C6A0(unsigned int index, CEnc34 *enc, unsigned int *out)
     // Struct-cast access each time (no hoisted base, no macro
     // recompute): orig index=EAX->ESI, enc=ECX throughout.
 #define OPT(i) (((COpt34 *)EP(enc, 0x53c))[i])
+    // R4: enc->m_18 store first, then cur/next/nextBack locals
+    // in orig allocation order (esi=cur, ecx=enc throughout,
+    // edx=next, ebp=nextBack; obj flipped to ecx=cur, esi=enc).
+    EI(enc, 0x18) = (int)index;
     unsigned int cur = index;
     unsigned int next = OPT(cur).m_10;
     unsigned int nextBack = OPT(cur).m_14;
-    EI(enc, 0x18) = (int)index;
     do {
         if (OPT(cur).m_0 != 0) {
             OPT(next).m_10 = next - 1;
@@ -592,9 +610,9 @@ __declspec(noinline) void Func0048DC50(CEnc34 *enc, unsigned int posState)
     Func0048C490(0, posState, (CLen34 *)EP(enc, 0x32a6c), rc,
                  EI(enc, 0x64) == 0, (unsigned int *)EP(enc, 0x30d34));
     Func0048C110(6, rc, EPROB(enc, 0x32768), 0x3f);
-    unsigned int endCount = 0x1a;
-    unsigned int endValue = 0x3ffffff;
-    Func0048BED0(endCount, endValue, rc);
+    // R4: constants inline in the call (orig mov eax,0x1a
+    // before mov ebx,0x3ffffff; named locals swapped them).
+    Func0048BED0(0x1a, 0x3ffffff, rc);
     Func0048C150(4, rc, EPROB(enc, 0x32a4c), 0xf);
 }
 
@@ -881,13 +899,21 @@ void Func0048F000(float w, float x, float y, float z,
                   float *m10, float *m11, float *m12,
                   float *m20, float *m21, float *m22)
 {
-    float ww = w * w;
+    // R4: compound-assign squares (orig fld st0/fmulp per
+    // square; plain w*w gave fmul [esp+..]). If this still
+    // gives fmul-mem, the remaining lever is a per-unit /Op
+    // flag trial (coordinator decision; see report).
+    float ww = w;
     float *p00 = m00;
-    float xx = x * x;
+    ww *= w;
+    float xx = x;
     float *p11 = m11;
-    float yy = y * y;
+    xx *= x;
+    float yy = y;
     float *p22 = m22;
-    float zz = z * z;
+    yy *= y;
+    float zz = z;
+    zz *= z;
     float xy;
     float wz;
     float xz;
@@ -950,6 +976,7 @@ struct CUnk0048F600 {
 void CUnk0048F600::Method()
 {
     int i = 0;
+    int count;
     CEnc34 *pool = (CEnc34 *)(*(void **)EP(g_004FC438, 8));
     if (!pool) {
         return;
@@ -959,14 +986,19 @@ void CUnk0048F600::Method()
         // Orig: single int temp, xor ecx / mov cx,[this+0xd5] /
         // mov [temp],ecx, then Write(&temp, 0x10, 1): ushort
         // local widened to int, not a direct int load (movzx).
+        // R4: x declared before w (orig xor ecx/mov cx widening,
+        // obj movzx) and count declared at function top (orig
+        // ebx=count, frame 0x118; obj spilled count, frame
+        // 0x11c, +3 bytes).
+        int x;
         unsigned short w = m_d5;
-        int x = w;
+        x = w;
         bs.Method0044DF40((char *)&x, 0x10, 1);
-        int count = EI(*(void **)EP(g_004FC438, 8), 0x30d50);
+        count = EI(*(void **)EP(g_004FC438, 8), 0x30d50);
         if (count >= 0) {
             do {
                 void *player;
-                unsigned char flag;
+                int flag;
                 if ((unsigned short)i >= 1000) {
                     continue;
                 }

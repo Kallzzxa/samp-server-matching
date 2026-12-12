@@ -394,6 +394,13 @@ void Func00497EF0(CRpc44A *arg)
     if (!arg->m_0 || !arg->m_4) {
         return;
     }
+    // Batch 17 R4: orig reason byte is one low slot (esp+0x10)
+    // shared by the 4/1/3 blocks with a single cross-jumped
+    // Write tail (push 1/8/&reason at +0x306, lea bsOut at
+    // +0x30b); per-branch CByte locals duplicated the push
+    // sequence (+45). One reason local declared first, branches
+    // assign only, single Write after the chain.
+    CByte44A reason;
     CId44A sender = arg->m_8;
     CBit44A bsIn(arg->m_0, (arg->m_4 / 8) + 1, 0);
     CBit44A bsOut;
@@ -442,27 +449,15 @@ void Func00497EF0(CRpc44A *arg)
         g_0051C18C44A->V11(sender);
         return;
     }
-    // Batch 17 R3: R2 sequential-goto form grew +6 (1134);
-    // orig cold blocks (reason 1/2 outlined, shared Write tail,
-    // max-players pushes inline jumping into the tail) are the
-    // else-if shape. Keep R2 pw slot + /8 division with it.
     if (pw.pool->Method00465FE0() >= maxPlayers) {
-        CByte44A reason;
         reason.m_0 = 4;
-        bsOut.Write((char *)&reason, 8, 1);
     } else if (v38 != 0xfde || g_004FC47044A != (local.m_0 ^ 0xfde)) {
-        CByte44A reason;
         reason.m_0 = 1;
-        bsOut.Write((char *)&reason, 8, 1);
     } else if (b27.m_0 != g_004FC43844A->m_6b) {
-        CByte44A reason;
         reason.m_0 = 3;
-        bsOut.Write((char *)&reason, 8, 1);
     } else if (Helper00468EE044A(buf) || nameLen.m_0 < 3 ||
                nameLen.m_0 > 24 || pw.pool->Method00465DE0(buf)) {
-        CByte44A reason;
         reason.m_0 = 2;
-        bsOut.Write((char *)&reason, 8, 1);
     } else {
         if (!pw.pool->Method004661C0(id, buf, 0, 0, 1)) {
             g_0051C18C44A->V11(sender);
@@ -476,6 +471,7 @@ void Func00497EF0(CRpc44A *arg)
         g_004FC43844A->Method00496740(id);
         return;
     }
+    bsOut.Write((char *)&reason, 8, 1);
     g_0051C18C44A->V32(g_sz004C017044A, &bsOut, 1, 8, 0, sender, 0, 0);
     g_0051C18C44A->V11(sender);
 }
@@ -483,7 +479,10 @@ void Func00497EF0(CRpc44A *arg)
 // ---- 0x00498340 (RPC: chat text) ----
 void Func00498340(CRpc44A *arg)
 {
-    if (!arg->m_0 || !arg->m_4) {
+    // Batch 17 R4: orig loads arg->m_4 into edx before the
+    // m_0 test completes (named length local, as in 0x498ea0).
+    int length = arg->m_4;
+    if (!arg->m_0 || !length) {
         return;
     }
     CId44A sender = arg->m_8;
@@ -496,7 +495,7 @@ void Func00498340(CRpc44A *arg)
     char buf[256];
     memset(buf, 0, sizeof(buf));
     CPlayerPool44A *pool = g_004FC43844A->m_8;
-    CBit44A bs(arg->m_0, (arg->m_4 / 8) + 1, 0);
+    CBit44A bs(arg->m_0, (length / 8) + 1, 0);
     int len;
     bs.ReadBits((char *)&len, 8, 1);
     if ((unsigned char)len > 0x80) {
@@ -523,14 +522,20 @@ void Func00498340(CRpc44A *arg)
     // and id is truncated once (movzx esi,si) for both the
     // filter and gamemode calls.
     id = g_0051C18C44A->V57(sender);
+    // Batch 17 R4: orig game=edi / player result via esi->ebx
+    // with the filter pointer (game->m_4) loaded into edi
+    // before the id truncation and buf lea; declare player
+    // first and name the filter local.
+    CPlayer44A *player;
     CNet44A *game = g_004FC43844A;
-    CPlayer44A *player = game->m_8->Method00463D80(id);
+    player = game->m_8->Method00463D80(id);
     f.gamemode = game->m_0;
     if (!player) {
         return;
     }
+    CFilter44A *filter = game->m_4;
     id = (unsigned short)id;
-    if (game->m_4->Method0046B200(id, buf)) {
+    if (filter->Method0046B200(id, buf)) {
         if (f.gamemode) {
             f.gamemode->Method0046DE60(id, buf);
         } else {
@@ -546,6 +551,13 @@ void Func00498780(CRpc44A *arg)
     // target V57 call and sets ok=1 before the state test;
     // copying sender after the call reloaded arg->m_8.
     CId44A sender = arg->m_8;
+    // Batch 17 R4: orig target slot is esp+0x14, just below
+    // bs; declare the write temp struct first so slot order
+    // puts it low and target high.
+    struct {
+        CByte44A b;
+        int _pad;
+    } x;
     // Batch 17 R3: orig target is a slot local ([esp+0x14]
     // dword store, movzx reload for filter/gamemode, dword
     // reload pushes for 63da0/63d80); plain local stayed in
@@ -566,11 +578,16 @@ void Func00498780(CRpc44A *arg)
     if ((unsigned short)id >= 1000) {
         return;
     }
-    if (!pool->m_24de4[(unsigned short)id]) {
+    // Batch 17 R4: orig player pointer lands in ebp (pool
+    // register) and the pool reload for 66120 is hoisted into
+    // ebp before the V57 argument call; name both.
+    CPlayer44A *player =
+        (CPlayer44A *)pool->m_24de4[(unsigned short)id];
+    if (!player) {
         return;
     }
-    if (!g_004FC43844A->m_8->Method00466120(
-            g_0051C18C44A->V57(sender))) {
+    pool = g_004FC43844A->m_8;
+    if (!pool->Method00466120(g_0051C18C44A->V57(sender))) {
         return;
     }
     if (!g_004FC43844A->m_4->Method0046B400((unsigned short)tv.target)) {
@@ -588,10 +605,6 @@ void Func00498780(CRpc44A *arg)
     }
     {
         CBit44A bs;
-        struct {
-            CByte44A b;
-            int _pad;
-        } x;
         x.b.m_0 = ok;
         bs.Write((char *)&x.b, 8, 1);
         g_0051C18C44A->V32(g_sz004BE88844A, &bs, 1, 8, 0, sender, 0, 0);
@@ -635,17 +648,23 @@ void Func00498EA0(CRpc44A *arg)
     char buf[256];
     buf[0] = 0;
     memset(buf + 1, 0, 255);
-    CBit44A bs(arg->m_0, (length / 8) + 1, 0);
-    // Batch 17 R3: untested combo -- R2 manual zeroing with
-    // len=0 after bs construction (orig immediate store
-    // interleaves into the ctor push sequence, slot esp+0xc).
+    // Batch 17 R4: R3 len-after-bs kept buf high (bs esp+0x18,
+    // buf esp+0x130) and a zero register in edi; orig is buf
+    // esp+0x18 / bs esp+0x118 with the len=0 immediate store
+    // interleaved into the ctor pushes. Declare every scalar
+    // local (len/id/state/pool) before bs, as in the matched
+    // sibling layout of 0x498340, assign in orig order.
     int len = 0;
-    int state = g_004FC43844A->m_5e;
+    int id;
+    int state;
+    CPlayerPool44A *pool;
+    CBit44A bs(arg->m_0, (length / 8) + 1, 0);
+    state = g_004FC43844A->m_5e;
     if (state != 1) {
         return;
     }
-    int id = g_0051C18C44A->V57(sender);
-    CPlayerPool44A *pool = g_004FC43844A->m_8;
+    id = g_0051C18C44A->V57(sender);
+    pool = g_004FC43844A->m_8;
     if ((unsigned short)id >= 1000) {
         return;
     }
@@ -703,11 +722,15 @@ void Func00499090(CRpc44A *arg)
     // The final write temp is the dead highest slot (esp+0x14),
     // so reuse v.highest for it. m_4274 load goes to eax in the
     // original, hence the named local.
+    // Batch 17 R4: orig register order is sender=edi,
+    // pool=esi, id=ebx, tick=ebp (obj rotated pool/sender/
+    // id/tick); declare in that order, assignments unchanged.
     int i;
-    unsigned short id;
-    int tick;
     CId44A sender = arg->m_8;
     CBit44A bs;
+    CPlayerPool44A *pool = g_004FC43844A->m_8;
+    unsigned short id;
+    int tick;
     // Batch 17: highest is a plain local cached in eax across
     // the loop (reloaded only after the Write calls, not on
     // the skip path); as a struct member it reloaded every
@@ -720,7 +743,6 @@ void Func00499090(CRpc44A *arg)
         unsigned short _pad;
         CId44A pid;
     } w;
-    CPlayerPool44A *pool = g_004FC43844A->m_8;
     id = g_0051C18C44A->V57(sender);
     if (!g_004FC43844A) {
         return;
@@ -751,11 +773,12 @@ void Func00499090(CRpc44A *arg)
             }
     }
     {
-        // Batch 17 R3: orig final write temp is the dead
-        // highest slot ([esp+0x14] store in loop head, xor+mov16
-        // store there at the end); a separate y local got its
-        // own slot and highest was never stored (-2).
-        highest = U16_44(pool->m_30d54);
+        // Batch 17 R4: U16_44 widening still emitted movzx;
+        // orig xor edx + mov dx,[pool+0x30d54] is the ushort
+        // local widened into the int temp (proven packet-
+        // builder idiom), stored to the dead highest slot.
+        unsigned short u = pool->m_30d54;
+        highest = u;
         bs.Write((char *)&highest, 16, 1);
     }
     g_0051C18C44A->V32(g_sz004C00C444A, &bs, 1, 8, 0, sender, 0, 0);
@@ -1692,8 +1715,14 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // Batch 17 R2: original widens each ushort member into
     // the int temp (xor reg + mov reg16 + dword slot store);
     // writing the ushort member directly gave a word store.
-    x = U16_44(m_0);
-    bs.Write44C((char *)&x, 16, 1);
+    // Batch 17 R4: U16_44(m) into the int temp emitted movzx
+    // at all three ushort writes (-6); the matched sibling
+    // Wrap0049DD70 shape (block-scope unsigned short local
+    // written directly) gives xor + mov16 + dword slot store.
+    {
+        unsigned short w = m_0;
+        bs.Write44C((char *)&w, 16, 1);
+    }
     x = m_2;
     bs.Write44C((char *)&x, 32, 1);
     x = m_3a;
@@ -1712,10 +1741,14 @@ void CUnk0049DFC044C::Wrap(int playerid)
     bs.Write44C((char *)&x, 32, 1);
     b.m_0 = m_97;
     bs.Write44C((char *)&b, 8, 1);
-    x = U16_44(m_a4);
-    bs.Write44C((char *)&x, 16, 1);
-    x = U16_44(m_a6);
-    bs.Write44C((char *)&x, 16, 1);
+    {
+        unsigned short w = m_a4;
+        bs.Write44C((char *)&w, 16, 1);
+    }
+    {
+        unsigned short w = m_a6;
+        bs.Write44C((char *)&w, 16, 1);
+    }
     // Batch 17: original materializes 0xffff in eax once and
     // compares word ptr against ax; the literal form emitted
     // cmp word,-1 imm8 (-5 bytes).
@@ -1740,8 +1773,12 @@ void CUnk0049DFC044C::Wrap(int playerid)
     }
     b.m_0 = *(unsigned char *)&m_c1;
     bs.Write44C((char *)&b, 8, 1);
-    for (; i < m_c1; i++) {
+    // Batch 17 R4: orig loop guard is cmp m_c1,i / jle with a
+    // jne bottom test and m_c1 reloaded into eax each pass;
+    // the for-form emitted cmp-mem guard + jl bottom.
+    while (i < m_c1) {
         Wrap0049DD70(i, &bs);
+        i++;
     }
     g_004FC43844C->Send44C(g_004B705044C, &bs, playerid, 2);
 }
@@ -1812,7 +1849,13 @@ void *Func004A103544C(void *p, unsigned int size)
     // at the function tail and loops back to its own start,
     // with its own result/_newmode/_callnewh tail). A single
     // loop with the branch inside merged the tails (-24 bytes).
-    if (g_0051C93444C == 3) {
+    // Batch 17 R4: obj emits the __finally funclet in-body
+    // (+13, the whole size diff); orig outlines it. Flatten
+    // the if/else into a goto so the __try sits at function
+    // top level like the matched __freefls shape.
+    if (g_0051C93444C != 3)
+        goto systemHeap;
+    {
         for (;;) {
             result = 0;
             if (size <= 0xffffffe0) {
@@ -1830,8 +1873,12 @@ void *Func004A103544C(void *p, unsigned int size)
                                     Helper004A632044C(
                                         result, p,
                                         oldSize < size ? oldSize : size);
-                                    Helper004A48A644C(
-                                        Helper004A487B44C(p), p);
+                                    // Batch 17 R4: orig stores
+                                    // the find_block result to
+                                    // the block slot and defers
+                                    // arg cleanup (add esp,0x18).
+                                    block = Helper004A487B44C(p);
+                                    Helper004A48A644C(block, p);
                                 }
                             }
                         }
@@ -1871,7 +1918,9 @@ void *Func004A103544C(void *p, unsigned int size)
                 return 0;
             }
         }
-    } else {
+    }
+systemHeap:
+    {
         // Batch 17 R3: orig else loop keeps result in eax
         // (xor eax at loop head 0x4a11a6, no slot store), unlike
         // the crtheap branch's slot result; sharing the slot
@@ -1959,10 +2008,11 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
     // at 0x4af6d1 and again 0x4af6f3) -- two separate ifs, not
     // if/else; wlen/single are slot locals.
     if (single) {
+        // Batch 17 R4: orig je to the strlen block with the
+        // wlen=srcLen fallthrough; if/else inverted the layout.
+        wlen = srcLen;
         if (srcLen == -1)
             wlen = (int)strlen(src) + 1;
-        else
-            wlen = srcLen;
     }
     if (!single) {
         wlen = Import004B205444D(cpSrc, 1, src, srcLen, 0, 0);
@@ -2136,7 +2186,12 @@ int Func004AFD1644D(int sig)
     CSigHandler44D handler;
     int saved58;
     int saved5c;
-    int global = 0;
+    int global;
+    // Batch 17 R4: orig keeps a zero register in ecx from the
+    // global init through the handler/global tests and the
+    // _lock(0)/slot stores; the declaration initializer
+    // emitted and [ebp-0x1c],0 with no zero register.
+    global = 0;
     // Batch 16: original is a switch -- dec/sub test chain in
     // ascending case order, case blocks in source order
     // 22,21,15,4/8/11,2 with the global=1 tail merged after the
@@ -2144,30 +2199,26 @@ int Func004AFD1644D(int sig)
     // (+~25 bytes) and different register picks.
     switch (sig) {
     case 22:
-        slot = &g_0051C6B844D;
-        handler = *slot;
+        handler = *(slot = &g_0051C6B844D);
         global = 1;
         break;
     case 21:
-        slot = &g_0051C6B444D;
-        handler = *slot;
+        handler = *(slot = &g_0051C6B444D);
         global = 1;
         break;
     case 15:
-        slot = &g_0051C6BC44D;
-        handler = *slot;
+        handler = *(slot = &g_0051C6BC44D);
         global = 1;
         break;
     case 4:
     case 8:
     case 11:
         ptd = Helper004A577D44D();
-        slot = (CSigHandler44D *)(Helper004AFCE844D(ptd->m_54, sig) + 2);
-        handler = *slot;
+        handler = *(slot = (CSigHandler44D *)(
+                        Helper004AFCE844D(ptd->m_54, sig) + 2));
         break;
     case 2:
-        slot = &g_0051C6B044D;
-        handler = *slot;
+        handler = *(slot = &g_0051C6B044D);
         global = 1;
         break;
     default:
@@ -2281,13 +2332,17 @@ ansiPath:
         char *converted = 0;
         if (!locale)
             locale = g_0051C64844D;
-        if (!cp)
-            cp = g_0051C65844D;
+        // Batch 17 R4: orig ansi path keeps cp in ebx (reload
+        // param, default into ebx, no store back to the param
+        // slot); a named local steers that.
+        int cpLocal = cp;
+        if (!cpLocal)
+            cpLocal = g_0051C65844D;
         int ansiCp = Helper004AF62A44D(locale);
         if (ansiCp == -1)
             return 0;
-        if (ansiCp != cp) {
-            converted = Func004AF66D44D(cp, ansiCp, src, &len, 0, 0);
+        if (ansiCp != cpLocal) {
+            converted = Func004AF66D44D(cpLocal, ansiCp, src, &len, 0, 0);
             if (!converted)
                 return 0;
             buf = converted;
@@ -2318,12 +2373,14 @@ int Func004AEE7444D(int locale, int flags, const char *src, int srclen,
             g_0051C68C44D = 2;
     }
     if (srclen > 0) {
-        const char *p = src;
-        int n = srclen - 1;
-        while (n && *p) {
-            p++;
-            n--;
-        }
+        // Batch 17 R4: orig trim loop keeps srclen in its param
+        // slot, n in ecx, p in eax, adjustment via or eax,-1 /
+        // sub eax,ecx; the while-form cached srclen in esi and
+        // rechecked *p after the loop.
+        const char *p;
+        int n;
+        for (p = src, n = srclen - 1; n > 0 && *p; p++, n--)
+            ;
         if (!*p)
             srclen -= n + 1;
     }
@@ -2377,10 +2434,17 @@ int Func004AEE7444D(int locale, int flags, const char *src, int srclen,
                 goto cleanup1;
             alloc2 = 1;
         }
-        if (Import004B215C44D(locale, flags, pw1, wlen, pw2, result))
-            result = Import004B205844D(cp, 0, pw2, result,
-                                       dstlen ? dst : 0,
-                                       dstlen ? dstlen : 0, 0, 0);
+        if (Import004B215C44D(locale, flags, pw1, wlen, pw2, result)) {
+            // Batch 17 R4: orig pushes dst/dstlen or 0/0 via a
+            // cmp/jne pair cross-jumped into the call; the
+            // ternaries compiled branchless (neg/sbb/and).
+            if (dstlen)
+                result = Import004B205844D(cp, 0, pw2, result,
+                                           dst, dstlen, 0, 0);
+            else
+                result = Import004B205844D(cp, 0, pw2, result,
+                                           0, 0, 0, 0);
+        }
     cleanup1:
         if (alloc2)
             Helper0049F66644D(pw2);
@@ -2489,8 +2553,15 @@ struct CWinLoc44D {
 typedef int (__stdcall *CDateFmt44D)(int locale, int flags,
                                      CSysTime44D *st, const char *format,
                                      char *buf, int len);
-extern __declspec(dllimport) CDateFmt44D Import004B21D844D; // GetDateFormatA
-extern __declspec(dllimport) CDateFmt44D Import004B21D444D; // GetTimeFormatA
+// Batch 17 R4: orig loads the fn pointer straight from the IAT
+// (mov eax,[IAT]); dllimport fn-ptr variables added a deref.
+// Declare as dllimport functions and take their addresses.
+extern __declspec(dllimport) int __stdcall Import004B21D844D(
+    int locale, int flags, CSysTime44D *st, const char *format,
+    char *buf, int len);                    // GetDateFormatA
+extern __declspec(dllimport) int __stdcall Import004B21D444D(
+    int locale, int flags, CSysTime44D *st, const char *format,
+    char *buf, int len);                    // GetTimeFormatA
 extern int Helper004A956044D(const char *a, const char *b); // __ascii_stricmp
 extern const char g_004C076444D[];   // "dddd"-style token
 extern const char g_004C076044D[];   // "ddd"-style token
@@ -2523,8 +2594,22 @@ extern int __fastcall Helper004A2AB644D(char **out, int code, void *loc,
 int Func004A2D1C44D(CWinLoc44D *loc, int type, CTm44D *tm,
                     char **out, unsigned int *count, CTimInfo44D *tim)
 {
-    const char *format = type == 0 ? tim->m_a0 :
-                         type == 1 ? tim->m_a4 : tim->m_a8;
+    // Batch 17 R4: orig format pick is a switch (sub/dec test
+    // chain, cases 0/1/default) keeping esi=0 for the st zero
+    // word and the push-0 args; the ternary chain emitted a
+    // cmp chain and edi=0.
+    const char *format;
+    switch (type) {
+    case 0:
+        format = tim->m_a0;
+        break;
+    case 1:
+        format = tim->m_a4;
+        break;
+    default:
+        format = tim->m_a8;
+        break;
+    }
     if (tim->m_b0 != 1) {
         CDateFmt44D fn = type == 2 ? Import004B21D444D
                                    : Import004B21D844D;
@@ -2719,18 +2804,28 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
                 p--;
             } else if (c == g_004ECA7444D) {
                 state = 5;
-            } else if (c == '+') {
-                sign = 0;
-                state = 2;
-            } else if (c == '-') {
-                sign = 0x8000;
-                state = 2;
-            } else if (c == '0') {
-                state = 1;
             } else {
-                savedPd = pd;
-                p--;
-                goto finish;
+                // Batch 17 R4: orig +,-,0 dispatch is a switch
+                // (movsx/sub 0x2b/dec/dec/sub 3 test chain with
+                // push/pop state stores); the if-chain emitted
+                // cmp je pairs.
+                switch (c) {
+                case '+':
+                    sign = 0;
+                    state = 2;
+                    break;
+                case '-':
+                    sign = 0x8000;
+                    state = 2;
+                    break;
+                case '0':
+                    state = 1;
+                    break;
+                default:
+                    savedPd = pd;
+                    p--;
+                    goto finish;
+                }
             }
             break;
         case 1:              // leading zero(s)
@@ -2745,12 +2840,22 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
                 state = 11;
             } else if (c == '0') {
                 state = 1;
-            } else if (c == 'd' || c == 'D' || c == 'e' || c == 'E') {
-                state = 6;
             } else {
-                p--;
-                savedPd = pd;
-                goto finish;
+                // Batch 17 R4: orig exponent-letter test is a
+                // switch split (cmp 0x43/0x45/0x63 jle chain),
+                // not four cmp/je pairs.
+                switch (c) {
+                case 'd':
+                case 'D':
+                case 'e':
+                case 'E':
+                    state = 6;
+                    break;
+                default:
+                    p--;
+                    savedPd = pd;
+                    goto finish;
+                }
             }
             break;
         case 2:              // after sign
