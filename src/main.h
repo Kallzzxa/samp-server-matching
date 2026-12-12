@@ -95,7 +95,7 @@ class CPlayerPool {
 public:
     unsigned char _pad0[0x24de4];
     BOOL m_bPlayerSlotState[1000];      // +0x24de4
-    unsigned char _pad1[0xf40];         // 0x26d24 - (0x24de4 + 4000) = 0xf40
+    unsigned char _pad1[0xfa0];         // 0x26d24 - (0x24de4 + 4000) = 0xfa0
     char m_szPlayerName[1000][25];      // +0x26d24 (0x19 bytes each)
 };
 

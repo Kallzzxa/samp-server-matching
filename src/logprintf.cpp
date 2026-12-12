@@ -14,6 +14,8 @@ void logprintf(const char *szFormat, ...)
     char tmp_buf[2048];
     char oem_buf[2048];
     char time_buf[256];
+    time_t rawtime;
+    struct tm *timeinfo;
 
     va_list args;
     va_start(args, szFormat);
@@ -27,8 +29,8 @@ void logprintf(const char *szFormat, ...)
     if (pLogFile) {
         if (pConsole) {
             if (pConsole->GetBoolVariable("timestamp")) {
-                time_t rawtime = time(NULL);
-                struct tm *timeinfo = localtime(&rawtime);
+                rawtime = time(NULL);
+                timeinfo = localtime(&rawtime);
                 strftime(time_buf, sizeof(time_buf), pConsole->GetStringVariable("logtimeformat"), timeinfo);
                 fprintf(pLogFile, "%s %s\n", time_buf, tmp_buf);
             } else {

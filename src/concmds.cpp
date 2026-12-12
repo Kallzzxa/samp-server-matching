@@ -41,9 +41,7 @@ void con_kick()
         PlayerID player_id;
         pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, (int)wPlayerId);
 
-        struct in_addr in;
-        in.S_un.S_addr = player_id.binaryAddress;
-        logprintf("%s <#%d - %s> has been kicked.", pPlayerPool->m_szPlayerName[wPlayerId], (int)wPlayerId, inet_ntoa(in));
+        logprintf("%s <#%d - %s> has been kicked.", pPlayerPool->m_szPlayerName[wPlayerId], (int)wPlayerId, inet_ntoa(*(struct in_addr *)&player_id));
         pNetGame->KickPlayer(wPlayerId);
     }
 }
@@ -62,8 +60,7 @@ void con_ban()
         PlayerID player_id;
         pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, (int)wPlayerId);
 
-        struct in_addr in;
-        in.S_un.S_addr = player_id.binaryAddress;
+        struct in_addr in = *(struct in_addr *)&player_id;
         logprintf("%s <#%d - %s> has been banned.", pPlayerPool->m_szPlayerName[wPlayerId], (int)wPlayerId, inet_ntoa(in));
         pNetGame->AddBan(pPlayerPool->m_szPlayerName[wPlayerId], inet_ntoa(in), "CONSOLE BAN");
         pNetGame->KickPlayer(wPlayerId);
@@ -169,10 +166,9 @@ void con_players()
         if (pPlayerPool->m_bPlayerSlotState[i] == 1) {
             PlayerID player_id;
             pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, i);
-            struct in_addr in;
-            in.S_un.S_addr = player_id.binaryAddress;
-            int ping = pNetGame->m_pRak->GetLastPing(player_id);
-            logprintf("%d\t%s\t%d\t%s", i, pPlayerPool->m_szPlayerName[i], ping, inet_ntoa(in));
+            logprintf("%d\t%s\t%d\t%s", i, pPlayerPool->m_szPlayerName[i],
+                      pNetGame->m_pRak->GetLastPing(player_id),
+                      inet_ntoa(*(struct in_addr *)&player_id));
         }
     }
 }
