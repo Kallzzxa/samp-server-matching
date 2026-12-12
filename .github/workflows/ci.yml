@@ -35,28 +35,60 @@ jobs:
       - name: Compile C++ units (syntax & type check)
         run: python tools/match_check.py --compile-only
 
-      - name: Optional VC7.1 byte-matching check
-        env:
-          VC71_URL: ${{ secrets.VC71_TOOLCHAIN_URL || vars.VC71_TOOLCHAIN_URL }}
+      - name: Cache VC7.1 toolchain tree
+        id: vc71-cache
+        uses: actions/cache@v4
+        with:
+          path: .vc71
+          key: vc71-vs2003-disc1-v1
+
+      - name: Fetch VC7.1 toolchain (VS.NET 2003 Disc 1, archive.org)
+        if: steps.vc71-cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
-          if (-not $env:VC71_URL) {
-            Write-Host "VC71_TOOLCHAIN_URL not configured; skipping VC7.1 byte-match check."
-            exit 0
+          $iso = "$env:RUNNER_TEMP\vs2003-disc1.iso"
+          $url = "https://archive.org/download/vsnet2003/MSDN%20Visual%20Studio%20NET%202003%20-%20Enterprise%20Architect%20%28Disc%201%29%28Disc%202082%29%28May%202003%29%28X09-51498%29.ISO"
+          curl.exe -L --fail --retry 3 -o $iso $url
+          if ((Get-Item $iso).Length -ne 668143616) { throw "ISO size mismatch: $((Get-Item $iso).Length)" }
+          $disc = "$env:RUNNER_TEMP\disc"
+          & "C:\Program Files\7-Zip\7z.exe" x $iso "-o$disc" -y | Select-Object -Last 5
+          Get-ChildItem $disc | Select-Object Name
+          $msi = Get-ChildItem -Path $disc -Recurse -Filter "vs_setup.msi" | Select-Object -First 1
+          if (-not $msi) {
+            Get-ChildItem -Path $disc -Recurse -Filter "*.msi" | Select-Object FullName
+            throw "vs_setup.msi not found on disc"
           }
-          $zip = "$env:RUNNER_TEMP\vc71.zip"
-          Invoke-WebRequest -Uri $env:VC71_URL -OutFile $zip
-          Expand-Archive -Path $zip -DestinationPath "$env:RUNNER_TEMP\vc71" -Force
-          $cl = Get-ChildItem -Path "$env:RUNNER_TEMP\vc71" -Recurse -Filter "cl.exe" | Select-Object -First 1
-          if (-not $cl) { throw "cl.exe not found inside VC71_TOOLCHAIN_URL archive" }
+          Write-Host "MSI: $($msi.FullName)"
+          $admin = "$PWD\.vc71\admin"
+          New-Item -ItemType Directory -Force $admin | Out-Null
+          $log = "$env:RUNNER_TEMP\msi-admin.log"
+          $p = Start-Process msiexec.exe -ArgumentList "/a `"$($msi.FullName)`" /qn TARGETDIR=`"$admin`" /l*v `"$log`"" -Wait -PassThru
+          Write-Host "msiexec /a exit: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { Get-Content $log -Tail 40; throw "msiexec admin install failed" }
+          Remove-Item $iso -Force
+          Remove-Item $disc -Recurse -Force
+
+      - name: VC7.1 byte-matching check
+        shell: pwsh
+        run: |
+          $cl = Get-ChildItem -Path ".vc71" -Recurse -Filter "cl.exe" | Select-Object -First 1
+          if (-not $cl) { throw "cl.exe not found in VC7.1 tree" }
           $vcRoot = $cl.Directory.Parent.FullName
-          $env:PATH = "$($cl.Directory.FullName);$vcRoot\..\Common7\IDE;$env:PATH"
+          $ide = Get-ChildItem -Path ".vc71" -Recurse -Filter "mspdb71.dll" | Select-Object -First 1
+          $env:PATH = "$($cl.Directory.FullName);$($ide.Directory.FullName);$env:PATH"
           $env:INCLUDE = "$vcRoot\include;$vcRoot\PlatformSDK\Include"
           $env:LIB = "$vcRoot\lib;$vcRoot\PlatformSDK\lib"
+          Write-Host "cl: $($cl.FullName)"
+          $banner = (& $cl.FullName 2>&1 | Out-String)
+          Write-Host $banner
+          if ($banner -notmatch "13\.10\.3077") { throw "Unexpected cl version (want 13.10.3077)" }
           python tools/match_check.py --cl "$($cl.FullName)" | Tee-Object -FilePath "$env:RUNNER_TEMP\match.txt"
+          $rc = $LASTEXITCODE
           Get-Content "$env:RUNNER_TEMP\match.txt" >> $env:GITHUB_STEP_SUMMARY
+          exit $rc
 
       - name: Progress report
+        if: always()
         shell: pwsh
         run: |
           python tools/progress.py | Tee-Object -FilePath "$env:RUNNER_TEMP\progress.txt"
