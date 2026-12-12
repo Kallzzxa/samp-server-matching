@@ -2492,3 +2492,7 @@ static __declspec(noinline) void * Helper0048AAB0_424(CAlloc424 *alloc, unsigned
                                 CAlloc424 *alloc2) { return 0; }
 static __declspec(noinline) void Helper0048B160_424(CMf424 *p) {}
 static __declspec(noinline) void Helper0048AD70_424(CMf424 *p) {}
+
+// Dummy bodies for declaration-only static callees (C2129).
+static __declspec(noinline) int Helper0048A7E0_424(CUnk0048AAD0 *p, unsigned int size,
+                              CAlloc424 *alloc) { return 0; }

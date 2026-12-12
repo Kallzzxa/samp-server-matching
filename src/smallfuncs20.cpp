@@ -783,3 +783,6 @@ static __declspec(noinline) char * Helper00405120(int *cells, void *f, int utf8)
 static __declspec(noinline) int Helper004053D0(char *buf, char *path, int size) { return 0; }
 static __declspec(noinline) void Helper0040BAA0(void *b, void *a, int size, int flag,
                            void *e) {}
+
+// Dummy bodies for declaration-only static callees (C2129).
+static __declspec(noinline) int Helper00408070(void *a, void *p) { return 0; }

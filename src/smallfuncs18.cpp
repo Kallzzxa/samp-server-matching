@@ -805,3 +805,7 @@ static __declspec(noinline) int Helper004300F0(void *a, int *arr, int val, int b
 static __declspec(noinline) int Helper00410230(int a, int b, int val, int c) { return 0; }
 static __declspec(noinline) int Helper00411540(int v) { return 0; }
 static __declspec(noinline) void * Helper00416430(int a, int dummy, void *b) { return 0; }
+
+// Dummy bodies for declaration-only static callees (C2129).
+static __declspec(noinline) int Helper0040D5C0(void *p) { return 0; }
+static __declspec(noinline) int Helper004308F0(void *obj, void *dummy, void *b, int a) { return 0; }
