@@ -349,3 +349,24 @@ Closest remaining: 0x49db00-class fixed; same-size scheduling
 xor/lea -9 (0x452b50/0x453390), GS-cookie tail (0x4b00c1), LTCG
 ecx-preservation (0x49dcc0), SEH funclet dozen above. Older closest:
 81 same-size samp-server mismatches, main 2462 vs 2430, Pop 33 vs 32.
+
+## SQLite 3.7.0.1 identified (2026-12-12): samp-server 1031 -> 1979 matched
+
+Adopted from a user-supplied snapshot and CI-verified before recording
+(run 48963025356): 2418/3032 checked byte-identical, zero regressions
+against the previous 1470.
+
+- `.rdata` carries the version string `3.7.0.1`. `src/sqlite/` holds the
+  amalgamation generated from the upstream tag `version-3.7.0.1`.
+- It matches with `/Ob1` per unit in `config/units.csv` (the default
+  `/Ob2` matched far fewer: 326 vs 1061 candidates). 916 of 918 mapped
+  SQLite functions verified byte-identical; the two exceptions are
+  same-size scheduling diffs deep in the function: `_sqlite3_blob_open`
+  (0x00445210) and `_sqlite3Update` (0x004494f0). Not a flags/define
+  issue — left as known mismatches rather than editing the amalgamation.
+- `src/smallfuncs28.cpp` (32 units) verified 32/32 in the same run.
+- `tools/sqlite_units.py` maps object functions to addresses and rejects
+  matches whose relocations disagree with the other matched symbols.
+- `config/lib_matched.csv`: 227 functions identical to `libcmt`/`libcpmt`
+  members (relocations masked). Not counted in `matched.txt`.
+- Open question: whether the SA-MP code itself was built with `/Ob1` too.
