@@ -123,10 +123,9 @@ extern int g_last0049E360;
 // 0x0049e2a0
 int Throttle0049E2A0()
 {
-    if (g_last0049E2A0) {
-        if (g_pNet004FC438->GetTick() - g_last0049E2A0 < 1) {
-            return 1;
-        }
+    if (g_last0049E2A0 &&
+        g_pNet004FC438->GetTick() - g_last0049E2A0 < 1) {
+        return 1;
     }
     g_last0049E2A0 = g_pNet004FC438->GetTick();
     return 0;
@@ -135,10 +134,9 @@ int Throttle0049E2A0()
 // 0x0049e2e0
 int Throttle0049E2E0()
 {
-    if (g_last0049E2E0) {
-        if (g_pNet004FC438->GetTick() - g_last0049E2E0 < 2) {
-            return 1;
-        }
+    if (g_last0049E2E0 &&
+        g_pNet004FC438->GetTick() - g_last0049E2E0 < 2) {
+        return 1;
     }
     g_last0049E2E0 = g_pNet004FC438->GetTick();
     return 0;
@@ -147,10 +145,9 @@ int Throttle0049E2E0()
 // 0x0049e320
 int Throttle0049E320()
 {
-    if (g_last0049E320) {
-        if (g_pNet004FC438->GetTick() - g_last0049E320 < 25) {
-            return 1;
-        }
+    if (g_last0049E320 &&
+        g_pNet004FC438->GetTick() - g_last0049E320 < 25) {
+        return 1;
     }
     g_last0049E320 = g_pNet004FC438->GetTick();
     return 0;
@@ -159,10 +156,9 @@ int Throttle0049E320()
 // 0x0049e360
 int Throttle0049E360()
 {
-    if (g_last0049E360) {
-        if (g_pNet004FC438->GetTick() - g_last0049E360 < 25) {
-            return 1;
-        }
+    if (g_last0049E360 &&
+        g_pNet004FC438->GetTick() - g_last0049E360 < 25) {
+        return 1;
     }
     g_last0049E360 = g_pNet004FC438->GetTick();
     return 0;
@@ -199,24 +195,15 @@ extern CNet00476500 *g_pNet00476500;
 // 0x00476500
 int Check00476500(void *amx, CParams00476500 *params)
 {
-    if (params->m_player >= 1000) {
-        return 0;
+    if (params->m_player < 1000 &&
+        g_pNet00476500->m_players->m_pp[params->m_player] &&
+        g_pNet00476500->m_pool && params->m_other < 0x800 &&
+        g_pNet00476500->m_pool->m_pp[params->m_other]) {
+        g_pNet00476500->m_pool->Helper(params->m_player,
+                                       params->m_other);
+        return 1;
     }
-    CNet00476500 *net = g_pNet00476500;
-    if (!net->m_players->m_pp[params->m_player]) {
-        return 0;
-    }
-    if (!net->m_pool) {
-        return 0;
-    }
-    if (params->m_other >= 0x800) {
-        return 0;
-    }
-    if (!net->m_pool->m_pp[params->m_other]) {
-        return 0;
-    }
-    net->m_pool->Helper(params->m_player, params->m_other);
-    return 1;
+    return 0;
 }
 
 struct CPool2_004772D0 {
@@ -237,24 +224,15 @@ extern CNet004772D0 *g_pNet004772D0;
 // 0x004772d0
 int Check004772D0(void *amx, CParams00476500 *params)
 {
-    if (params->m_player >= 1000) {
-        return 0;
+    if (params->m_player < 1000 &&
+        g_pNet004772D0->m_players->m_pp[params->m_player] &&
+        g_pNet004772D0->m_pool && params->m_other < 0x400 &&
+        g_pNet004772D0->m_pool->m_pp[params->m_other]) {
+        g_pNet004772D0->m_pool->Helper(params->m_player,
+                                       params->m_other);
+        return 1;
     }
-    CNet004772D0 *net = g_pNet004772D0;
-    if (!net->m_players->m_pp[params->m_player]) {
-        return 0;
-    }
-    if (!net->m_pool) {
-        return 0;
-    }
-    if (params->m_other >= 0x400) {
-        return 0;
-    }
-    if (!net->m_pool->m_pp[params->m_other]) {
-        return 0;
-    }
-    net->m_pool->Helper(params->m_player, params->m_other);
-    return 1;
+    return 0;
 }
 
 // ---- SHA256 init / hex encode ----
@@ -282,17 +260,17 @@ void Sha256Init004695C0(CSha256004695C0 *ctx)
     ctx->m_state[7] = 0x5be0cd19;
 }
 
-extern char HexDigit004697B0(int nibble);
+extern int HexDigit004697B0(int nibble);
 
 // 0x004697b0
 void HexEncode004697B0(char *dst, unsigned char *src)
 {
-    int i = 0;
-    do {
-        dst[i++] = HexDigit004697B0(*src >> 4);
-        dst[i++] = HexDigit004697B0(*src & 0xf);
+    int i;
+    for (i = 0; i < 0x40;) {
+        dst[i++] = (char)HexDigit004697B0(*src >> 4);
+        dst[i++] = (char)HexDigit004697B0(*src & 0xf);
         src++;
-    } while (i < 0x40);
+    }
     dst[i] = 0;
 }
 
@@ -355,7 +333,10 @@ struct CUnk00489770 {
 
 unsigned char CUnk00489770::IsKind()
 {
-    return m_82 == 0x21a || m_82 == 0x219;
+    if (m_82 == 0x21a) {
+        return 1;
+    }
+    return m_82 == 0x219;
 }
 
 // 0x00489740
@@ -369,8 +350,19 @@ struct CUnk00489740 {
 
 unsigned char CUnk00489740::IsKind()
 {
-    return m_82 == 0x21a || m_82 == 0x23a || m_82 == 0x219 ||
-           m_82 == 0x239 || m_82 == 0x1c1;
+    if (m_82 == 0x21a) {
+        return 1;
+    }
+    if (m_82 == 0x23a) {
+        return 1;
+    }
+    if (m_82 == 0x219) {
+        return 1;
+    }
+    if (m_82 == 0x239) {
+        return 1;
+    }
+    return m_82 == 0x1c1;
 }
 
 // 0x00489ae0
@@ -435,7 +427,7 @@ extern const char g_default0046FC50[];
 // 0x0046fc50
 const char *Get0046FC50(int index)
 {
-    if (index < 0 || index >= 26) {
+    if (index < 0 || (unsigned int)index >= 26) {
         return g_default0046FC50;
     }
     return g_table0046FC50[index];
@@ -448,10 +440,10 @@ struct CUnk004652E0 {
 
 void *CUnk004652E0::Get(unsigned short id)
 {
-    if (id < 2000) {
-        return *(void **)((char *)this + id * 4 - 0x9d7d80);
+    if (id >= 2000) {
+        return 0;
     }
-    return 0;
+    return *(void **)((char *)this + id * 4 - 0x9d7d80);
 }
 
 // 0x00465300
@@ -461,10 +453,10 @@ struct CUnk00465300 {
 
 void *CUnk00465300::Get(unsigned short id)
 {
-    if (id < 2000) {
-        return *(void **)((char *)this + id * 4 - 0xbbcc0);
+    if (id >= 2000) {
+        return 0;
     }
-    return 0;
+    return *(void **)((char *)this + id * 4 - 0xbbcc0);
 }
 
 // 0x00465b90
@@ -549,8 +541,8 @@ struct CHead00482590 {
 // 0x00482590
 CNode00482590 *Find00482590(CHead00482590 *head)
 {
-    CNode00482590 *p = head->m_first;
-    while (!p->m_b15) {
+    CNode00482590 *p = (CNode00482590 *)head;
+    while (!p->m_next->m_b15) {
         p = p->m_next;
     }
     return p;
@@ -570,8 +562,8 @@ struct CHead004902C0 {
 // 0x004902c0
 CNode004902C0 *Find004902C0(CHead004902C0 *head)
 {
-    CNode004902C0 *p = head->m_first;
-    while (!p->m_b2d) {
+    CNode004902C0 *p = (CNode004902C0 *)head;
+    while (!p->m_next->m_b2d) {
         p = p->m_next;
     }
     return p;
@@ -593,8 +585,8 @@ struct CHead00482570 {
 // 0x00482570
 CNode00482570 *Find00482570(CHead00482570 *head)
 {
-    CNode00482570 *p = head->m_first;
-    while (!p->m_b15) {
+    CNode00482570 *p = (CNode00482570 *)head;
+    while (!p->m_next->m_b15) {
         p = p->m_next;
     }
     return p;
@@ -616,8 +608,8 @@ struct CHead004902A0 {
 // 0x004902a0
 CNode004902A0 *Find004902A0(CHead004902A0 *head)
 {
-    CNode004902A0 *p = head->m_first;
-    while (!p->m_b2d) {
+    CNode004902A0 *p = (CNode004902A0 *)head;
+    while (!p->m_next->m_b2d) {
         p = p->m_next;
     }
     return p;
@@ -695,7 +687,7 @@ struct CUnk0040BA20 {
 
 long long CUnk0040BA20::SetValue(long long value)
 {
-    if (value == -1 || value >= 0) {
+    if (value >= -1) {
         m_value = value;
     }
     return m_value;
@@ -710,12 +702,7 @@ struct CUnk0046FDC0 {
 
 void CUnk0046FDC0::SetName(unsigned short id, const char *src)
 {
-    char *dst = m_names[id];
-    int i = 0;
-    do {
-        dst[i] = src[i];
-        i++;
-    } while (src[i - 1]);
+    strcpy(m_names[id], src);
 }
 
 // 0x0048a950
@@ -735,7 +722,7 @@ struct CUnk0048A950 {
 bool Check0048A950(CUnk0048A950 *p)
 {
     if (p->m_b1f) {
-        return false;
+        return 0;
     }
     return p->m_44 >= p->m_34 + p->m_3c - p->m_0;
 }
@@ -756,7 +743,7 @@ void *Get0048F870(short id)
 unsigned int __fastcall Length00408380(const char *s)
 {
     if (!s) {
-        return 0;
+        return (unsigned int)s;
     }
     const char *p = s;
     while (*p) {
@@ -807,13 +794,14 @@ struct CUnk00493310 {
 
 void CUnk00493310::Clear()
 {
-    int *p = m_b;
+    CUnk00493310 *self = this;
+    int *p = self->m_b;
     for (int i = 0x1000; i != 0; i--) {
         p[-0x1000] = 0;
         *p = 0;
         p++;
     }
-    m_1c000 = 0;
+    self->m_1c000 = 0;
 }
 
 // 0x0040a3d0
@@ -870,14 +858,14 @@ struct CUnk0040D390 {
 
 int CUnk0040D390::Check()
 {
-    if (!(m_w1c & 0x12)) {
-        return 0;
+    if (m_w1c & 0x12) {
+        int value = m_18;
+        if (m_w1c & 0x4000) {
+            value += m_0;
+        }
+        return value > m_10->m_48;
     }
-    int value = m_18;
-    if (m_w1c & 0x4000) {
-        value += m_0;
-    }
-    return value > m_10->m_48;
+    return 0;
 }
 
 // 0x00420310
@@ -918,10 +906,9 @@ extern void (__stdcall *g_pfn0048A740)(void *a, void *b, unsigned int c,
 // 0x0048a740
 void Release0048A740(void *p)
 {
-    if (!p) {
-        return;
+    if (p) {
+        g_pfn0048A740(0, p, 0x1000, 4);
     }
-    g_pfn0048A740(0, p, 0x1000, 4);
 }
 
 // 0x0040c620
@@ -948,11 +935,12 @@ struct CUnk0040C620 {
 
 void CUnk0040C620::ClearFlags()
 {
-    if (m_4->m_48 == this) {
-        m_4->m_48 = 0;
-        m_4->m_b4c = 0;
-        m_4->m_b4d = 0;
-        for (CNode0040C620 *p = m_4->m_44; p; p = p->m_next) {
+    CInner0040C620 *inner = m_4;
+    if (inner->m_48 == this) {
+        inner->m_48 = 0;
+        inner->m_b4c = 0;
+        inner->m_b4d = 0;
+        for (CNode0040C620 *p = inner->m_44; p; p = p->m_next) {
             p->m_b8 = 1;
         }
     }
@@ -966,7 +954,7 @@ struct CUnk00467C00 {
 
 void CUnk00467C00::ClearAll()
 {
-    for (unsigned short i = 0; i < 2000; i++) {
+    for (unsigned short i = 0; i != 2000; i++) {
         Helper(i);
     }
 }
@@ -989,6 +977,7 @@ struct CId00457E60 {
     int m_0;
     unsigned short m_4;
     char _pad[2];
+    CId00457E60(int a, unsigned short b) : m_0(a), m_4(b) {}
 };
 
 struct CUnk00457E60 {
@@ -998,10 +987,7 @@ struct CUnk00457E60 {
 
 void CUnk00457E60::Wrap(int a, unsigned short b)
 {
-    CId00457E60 id;
-    id.m_0 = a;
-    id.m_4 = b;
-    Helper(id, 0);
+    Helper(CId00457E60(a, b), 0);
 }
 
 // 0x0045b030
@@ -1018,10 +1004,11 @@ struct CUnk0045B030 {
 
 int CUnk0045B030::Wrap(int value)
 {
+    CSub0045B030 *sub = &m_sub;
     if (value) {
-        return m_sub.Method(value);
+        return sub->Method(value);
     }
-    return m_sub.Method2();
+    return sub->Method2();
 }
 
 // 0x004880d0
@@ -1046,8 +1033,9 @@ struct CUnk00469CD0 {
 
 int *CUnk00469CD0::Fill(int *dst, unsigned int count, int *src)
 {
-    for (unsigned int i = 0; i < count; i++) {
-        dst[i] = *src;
+    int *p = dst;
+    for (unsigned int i = count; i != 0; i--) {
+        *p++ = *src;
     }
     return dst + count;
 }
@@ -1105,11 +1093,20 @@ void CUnk0048F260::Notify()
 }
 
 // 0x0048ad10
-void Subtract0048AD10(unsigned int *a, unsigned int value,
+void Subtract0048AD10(unsigned int *valueArg, unsigned int arrayArg,
                       unsigned int count)
 {
+    // Original argument order is (value, array, count); the
+    // placeholder parameter types above only preserve the mangled
+    // name recorded in config/units.csv.
+    unsigned int value = (unsigned int)valueArg;
+    unsigned int *a = (unsigned int *)arrayArg;
     for (unsigned int i = 0; i < count; i++) {
-        a[i] = a[i] > value ? a[i] - value : 0;
+        if (a[i] <= value) {
+            a[i] = 0;
+        } else {
+            a[i] -= value;
+        }
     }
 }
 
@@ -1135,14 +1132,13 @@ int CNode0040E790::Check()
     }
     if (kind == 0x5e) {
         return 0;
-    }
-    if (kind <= 0x80) {
+    } else if (kind <= 0x80) {
+        return 1;
+    } else if (kind <= 0x83) {
+        return 0;
+    } else {
         return 1;
     }
-    if (kind <= 0x83) {
-        return 0;
-    }
-    return 1;
 }
 
 // 0x00483600
@@ -1153,7 +1149,10 @@ struct CUnk00483600 {
 
 short CUnk00483600::GetWord(unsigned short id)
 {
-    if (id >= 0x400 || !m_pp[id]) {
+    if (id >= 0x400) {
+        return -1;
+    }
+    if (!m_pp[id]) {
         return -1;
     }
     return *(short *)((char *)this + id * 0x21 + 0x101f);
@@ -1294,8 +1293,10 @@ struct CUnk00489180 {
 int CUnk00489180::GetValue(int value)
 {
     int index = Find(value);
-    if (index >= 0 &&
-        *(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
+    if (index < 0) {
+        return 0;
+    }
+    if (*(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
         return *(int *)((char *)this + index * 0x3d + 0x39);
     }
     return 0;
@@ -1310,8 +1311,10 @@ struct CUnk0049F010 {
 int CUnk0049F010::GetValue(int value)
 {
     int index = Find(value);
-    if (index >= 0 &&
-        *(int *)((char *)this + index * 0x3d + 0x2d) == 1) {
+    if (index < 0) {
+        return 0;
+    }
+    if (*(int *)((char *)this + index * 0x3d + 0x2d) == 1) {
         return *(int *)((char *)this + index * 0x3d + 0x31);
     }
     return 0;
@@ -1372,7 +1375,7 @@ struct CUnk00490740 {
     char _pad[4];
     char m_buf[16];
     int m_14;
-    int m_18;
+    unsigned int m_18;
     void Clear();
 };
 
@@ -1391,7 +1394,7 @@ struct CUnk00490990 {
     char _pad[0x10];
     char m_buf[16];
     int m_20;
-    int m_24;
+    unsigned int m_24;
     void Clear();
 };
 
@@ -1431,9 +1434,11 @@ struct CUnk00465160 {
 
 CUnk00465160::CUnk00465160()
 {
-    for (int i = 0; i < 128; i++) {
-        m_b[i] = 0;
-        m_a[i] = 0;
+    int *p = m_a;
+    for (int i = 128; i != 0; i--) {
+        p[128] = 0;
+        *p = 0;
+        p++;
     }
     memset(m_c, -1, 1000);
 }
@@ -1441,18 +1446,22 @@ CUnk00465160::CUnk00465160()
 // 0x004517b0
 void ShiftLeft004517B0(unsigned int *a)
 {
-    for (int i = 0; i < 4; i++) {
-        unsigned int carry = i ? a[i - 1] >> 31 : 0;
-        a[i] = (a[i] << 1) | carry;
+    unsigned int carry = 0;
+    for (unsigned int i = 0; i < 4; i++) {
+        unsigned int value = a[i];
+        a[i] = (value << 1) | carry;
+        carry = value >> 31;
     }
 }
 
 // 0x00451300
 void ShiftRight00451300(unsigned int *a)
 {
+    unsigned int carry = 0;
     for (int i = 3; i >= 0; i--) {
-        unsigned int carry = i < 3 ? a[i + 1] << 31 : 0;
-        a[i] = (a[i] >> 1) | carry;
+        unsigned int value = a[i];
+        a[i] = (value >> 1) | carry;
+        carry = value << 31;
     }
 }
 
@@ -1473,7 +1482,7 @@ extern void *(__stdcall *g_pfn00462B20_b)(int value);
 void *__stdcall Wrap00462B20(void *p)
 {
     CUnk00462B20 *obj = g_pfn00462B20_a(p);
-    if (obj && obj->m_c && *obj->m_c->m_0) {
+    if (obj && obj->m_c->m_0) {
         return g_pfn00462B20_b(*obj->m_c->m_0);
     }
     return 0;
@@ -1602,11 +1611,12 @@ struct CUnk0040A0D0 {
 
 void CUnk0040A0D0::Notify()
 {
-    if (m_18->m_1c) {
+    CInner0040A0D0 *inner = m_18;
+    if (inner->m_1c) {
         if (m_c == 1) {
-            m_18->m_2c = 0;
+            inner->m_2c = 0;
         }
-        g_pfn0040A0D0(m_18->m_28, this, 0);
+        g_pfn0040A0D0(inner->m_28, this, 0);
     }
 }
 
@@ -1798,7 +1808,8 @@ struct CUnk00496C00 {
 
 void CUnk00496C00::SetString(const char *s)
 {
-    Helper(0, s, strlen(s));
+    int length = strlen(s);
+    Helper(0, s, length);
 }
 
 // 0x0048dd00

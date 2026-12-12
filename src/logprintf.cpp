@@ -11,12 +11,12 @@ extern void OutputDebugStringFormat(const char *szMsg); // 0x0049e3a0 (pending)
 // 0x00491fa0
 void logprintf(const char *szFormat, ...)
 {
-    va_list args;
     time_t rawtime;
     struct tm *timeinfo;
     char time_buf[256];
     char tmp_buf[2048];
     char oem_buf[2048];
+    va_list args;
 
     va_start(args, szFormat);
     vsprintf(tmp_buf, szFormat, args);
@@ -29,7 +29,8 @@ void logprintf(const char *szFormat, ...)
         if (pConsole) {
             if (pConsole->GetBoolVariable("timestamp")) {
                 rawtime = time(NULL);
-                strftime(time_buf, sizeof(time_buf), pConsole->GetStringVariable("logtimeformat"), timeinfo = localtime(&rawtime));
+                timeinfo = localtime(&rawtime);
+                strftime(time_buf, sizeof(time_buf), pConsole->GetStringVariable("logtimeformat"), timeinfo);
                 fprintf(pLogFile, "%s %s\n", time_buf, tmp_buf);
             } else {
                 fprintf(pLogFile, "%s\n", tmp_buf);
@@ -86,14 +87,14 @@ double GetElapsedTime()
     if (has_perf_freq) {
         LARGE_INTEGER cur;
         QueryPerformanceCounter(&cur);
-        __int64 prev;
+        LARGE_INTEGER prev;
         if (!(init_flags & 1)) {
             init_flags |= 1;
-            prev = cur.QuadPart;
+            prev = cur;
         } else {
-            prev = prev_counter.QuadPart;
+            prev = prev_counter;
         }
-        __int64 delta = cur.QuadPart - prev;
+        __int64 delta = cur.QuadPart - prev.QuadPart;
         prev_counter = cur;
         return (double)delta / (double)perf_freq.QuadPart;
     } else {
@@ -105,9 +106,8 @@ double GetElapsedTime()
         } else {
             prev = prev_time;
         }
-        double delta = cur_sec - prev;
         prev_time = cur_sec;
-        return delta;
+        return cur_sec - prev;
     }
 }
 

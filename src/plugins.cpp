@@ -149,10 +149,6 @@ CPlugins::CPlugins()
     m_AMXExports[37] = (void *)amx_SetCallback;
     m_AMXExports[38] = (void *)amx_SetDebugHook;
     m_AMXExports[39] = (void *)amx_SetString;
-    m_AMXExports[40] = (void *)amx_SetUserData;
-    m_AMXExports[41] = (void *)amx_StrLen;
-    m_AMXExports[42] = (void *)amx_UTF8Check;
-    m_AMXExports[43] = (void *)amx_UTF8Get;
 
     m_pPluginData[0]    = (void *)logprintf;
     m_pPluginData[0x10] = (void *)m_AMXExports;
@@ -262,12 +258,10 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         pPluginData->ProcessTick = NULL;
     }
 
-    if (!pPluginData->Load(m_pPluginData)) {
-        goto fail;
+    if (pPluginData->Load(m_pPluginData)) {
+        m_Plugins.push_back(pPluginData);
+        return TRUE;
     }
-
-    m_Plugins.push_back(pPluginData);
-    return TRUE;
 
 fail:
     FreeLibrary(pPluginData->hModule);
@@ -276,6 +270,7 @@ fail:
 }
 
 // 0x0046a740
+#pragma optimize("s", on)
 void CPlugins::LoadPlugins(const char *szSearchPath)
 {
     char szPath[MAX_PATH];
@@ -308,3 +303,4 @@ void CPlugins::LoadPlugins(const char *szSearchPath)
 
     logprintf(" Loaded %d plugins.\n", GetPluginCount());
 }
+#pragma optimize("", on)

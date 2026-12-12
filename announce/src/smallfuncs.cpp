@@ -22,7 +22,6 @@ int HeapMode00403A63()
 }
 
 // 0x00405bf0
-#pragma optimize("t", on)
 struct CUnk00405BF0 {
     char _pad[0x4];
     int m_i4;
@@ -217,7 +216,6 @@ char *InitStream004049C4(CUnk004049C4 *p)
 }
 
 // 0x00403c25
-#pragma optimize("t", on)
 extern void *g_heap00403C25;
 extern void *(__stdcall *g_HeapAlloc00403C25)(void *heap, int flags,
                                                unsigned int size);
@@ -274,20 +272,16 @@ extern int Other00404CB5(unsigned int size);
 
 void *Malloc00402C30(unsigned int size, int flag)
 {
+    void *p = 0;
     if (size <= 0xffffffe0) {
-        void *p;
-        do {
-            p = Other00402BEA(size);
-            if (p) {
-                return p;
-            }
-        } while (flag && Other00404CB5(size));
+        while ((p = Other00402BEA(size)) == 0 && flag &&
+               Other00404CB5(size)) {
+        }
     }
-    return 0;
+    return p;
 }
 
 // 0x00406a7e (msize)
-#pragma optimize("t", on)
 extern int g_mode00406A7E;
 extern void *g_heap00406A7E;
 extern CRegion00403C6D *Other00403C6D(void *p);
@@ -343,11 +337,11 @@ void Free00402214(void *p)
         return;
     }
     CRegion00403C6D *region;
-    if (g_mode00402214 == 3 && (region = Other00403C6D(p)) != 0) {
-        Other00403C98(region, p);
+    if (g_mode00402214 != 3 || (region = Other00403C6D(p)) == 0) {
+        g_HeapFree00402214(g_heap00402214, 0, p);
         return;
     }
-    g_HeapFree00402214(g_heap00402214, 0, p);
+    Other00403C98(region, p);
 }
 
 // 0x00403a7d (heap init)

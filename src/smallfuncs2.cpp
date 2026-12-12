@@ -247,9 +247,7 @@ struct CUnk004501F0 {
 
 CId004501F0 CUnk004501F0::Get()
 {
-    CId004501F0 id;
-    id = m_id;
-    return id;
+    return CId004501F0(m_id);
 }
 
 // 0x00460a40
@@ -334,9 +332,7 @@ int CUnk0045C8F0::Pop()
     if (!m_count) {
         return Fail004A12F1(0x154);
     }
-    int r = m_p[m_count - 1];
-    m_count--;
-    return r;
+    return m_p[m_count-- - 1];
 }
 
 // 0x0046a890
@@ -462,7 +458,7 @@ extern char g_sz004FB300[];
 extern char g_sz004BC2C0[];
 extern char *g_table004CEE18[];
 
-static __declspec(noinline) char *Helper0046FC50(int i)
+__declspec(noinline) char *Helper0046FC50(int i)
 {
     if (i >= 0 && i < 0x1a) {
         return g_table004CEE18[i];
@@ -550,7 +546,7 @@ int CId0044EF50::Less(CId0044EF50 *other)
 }
 
 // 0x00468d20
-static __declspec(noinline) char Helper00468C60(char c)
+__declspec(noinline) int Helper00468C60(char c)
 {
     if (c > '`' && c < '{') {
         return c - 0x20;

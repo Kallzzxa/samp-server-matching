@@ -7,7 +7,7 @@
 #include <string.h>
 
 // 0x00401920
-static __inline char StrIUpper(char c)
+static __inline int StrIUpper(char c)
 {
     if (c > '`' && c < '{') {
         return c - 0x20;
@@ -141,12 +141,12 @@ void CHttpClient::Process()
     char szBuffer[64000];
     char szStatus[4];
 
-    bool bGotHeader = false;
-    bool bGotContentLen = false;
     int iReceived;
     int iTotalLen = 0;
     int iContentLen = 0;
     int iHeaderLen = 0;
+    bool bGotHeader = false;
+    bool bGotContentLen = false;
 
     while ((iReceived = recv(m_iSocket, szRecvBuffer, sizeof(szRecvBuffer), 0)) > 0) {
         iTotalLen += iReceived;
@@ -163,8 +163,8 @@ void CHttpClient::Process()
 
             iHeaderLen = (int)(szHdrEnd - szBuffer);
             memcpy(szHeader, szBuffer, iHeaderLen);
-            szHeader[iHeaderLen] = '\0';
             bGotHeader = true;
+            szHeader[iHeaderLen] = '\0';
 
             if (szBuffer[iHeaderLen] == '\n') {
                 iTotalLen -= iHeaderLen + 2;
@@ -293,9 +293,9 @@ void CHttpClient::SendRequest()
     char szHeader[16384];
     bool bConnected;
     if (m_bHasBindAddress) {
-        bConnected = Connect(m_Request.host, m_Request.port, m_szBindAddress);
+        bConnected = Connect(m_Request.host, m_Request.port & 0xFFFF, m_szBindAddress);
     } else {
-        bConnected = Connect(m_Request.host, m_Request.port, NULL);
+        bConnected = Connect(m_Request.host, m_Request.port & 0xFFFF, NULL);
     }
 
     if (!bConnected) {

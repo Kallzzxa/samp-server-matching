@@ -56,13 +56,11 @@ struct CUnk004011B0 {
 
 unsigned char CUnk004011B0::ReadBit()
 {
-    unsigned char c = m_data[m_8 >> 3];
     int mask = 0x80 >> (m_8 & 7);
+    unsigned char c = m_data[m_8 >> 3];
     m_8++;
-    if (c & mask) {
-        return 1;
-    }
-    return 0;
+    bool result = (mask & c) != 0;
+    return result;
 }
 
 // ---- queue advance: count++, mark head, head = head->next ----
@@ -271,6 +269,7 @@ CNode004049F0 *CUnk004049F0::Pop()
 struct CNode00401BE0 {
     char _pad[0x8];
     CNode00401BE0 *m_p8;
+    CNode00401BE0 *Next() { return m_p8; }
 };
 
 struct CUnk00401BE0 {
@@ -282,11 +281,10 @@ struct CUnk00401BE0 {
 
 void CUnk00401BE0::Advance()
 {
-    CUnk00401BE0 *self = this;
-    if (self->m_0) {
-        CNode00401BE0 *next = self->m_p8->m_p8;
-        if (next != self->m_p4) {
-            self->m_p8 = next;
+    if (m_0) {
+        CNode00401BE0 *next = m_p8->Next();
+        if (next != m_p4) {
+            m_p8 = next;
         }
     }
 }
@@ -302,7 +300,9 @@ struct CUnk0041A890 {
 
 CUnk0041A890::CUnk0041A890()
 {
-    memset(m_pp, 0, sizeof(m_pp));
+    for (int i = 0; i < 2000; i++) {
+        m_pp[i] = 0;
+    }
 }
 
 // 0x00401060
@@ -366,10 +366,13 @@ void CUnk004196A0::Reset()
 {
     m_i7163 = 0;
     m_i8107 = 0;
+    int *a = m_a;
+    int *b = m_b;
+    int *c = m_c;
     for (int i = 0; i < 1000; i++) {
-        m_a[i] = 0;
-        m_b[i] = 0;
-        m_c[i] = 0;
+        *a++ = 0;
+        *b++ = 0;
+        *c++ = 0;
     }
 }
 
@@ -742,7 +745,10 @@ extern unsigned char g_b00415EE0[1000];
 
 unsigned char __stdcall GetByte00415EE0(unsigned short id)
 {
-    return (id < 1000 && g_pp00415EE0[id]) ? g_b00415EE0[id] : 0;
+    if (id < 1000 && g_pp00415EE0[id]) {
+        return g_b00415EE0[id];
+    }
+    return 0;
 }
 
 // 0x00416220
@@ -873,10 +879,13 @@ extern CVec00416320 g_vec200416320;
 
 void __stdcall SetGlobal00416320(CVec00416320 *p)
 {
-    if (g_b00416320 == 1) {
+    switch (g_b00416320) {
+    case 1:
         g_vec100416320 = *p;
-    } else if (g_b00416320 == 2) {
+        break;
+    case 2:
         g_vec200416320 = *p;
+        break;
     }
 }
 
@@ -1276,7 +1285,6 @@ CRegion00427AFE *FindRegion00427AFE(unsigned int p)
 }
 
 // 0x00424fe8
-#pragma optimize("t", on)
 struct CUnk00424FE8 {
     char _pad[0x4];
     int m_i4;

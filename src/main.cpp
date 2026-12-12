@@ -128,6 +128,7 @@ void ServerPasswordChanged()
 }
 
 // 0x00492270
+#pragma optimize("s", on)
 DWORD WINAPI ConsoleInputThread(LPVOID lpThreadParameter)
 {
     DWORD dwRead;
@@ -146,6 +147,7 @@ DWORD WINAPI ConsoleInputThread(LPVOID lpThreadParameter)
     }
     return 0;
 }
+#pragma optimize("", on)
 
 // 0x00492420
 int main(int argc, char **argv, char **envp)
