@@ -504,7 +504,7 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // Boosting pz gives edi a second claimant
     // after db, forcing the callee-saved pair
     // instead of stack reloads of db/pz).
-    register void *pz = pzErrMsg;
+    /* B18R15: register pz 43->35/41, removed */
     register int rc = Helper0042FC30C(db2, pStmt);
     if (rc) {
         // B18R11: errmsg nested in the SetString
@@ -519,7 +519,7 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
         // was only tried without the register hints
         // R4/R5, and makes fmt a pending push so
         // db2/rc must stay in edi/esi).
-        Helper0041DB50(pz, db2,
+        Helper0041DB50(pzErrMsg, db2,
                        (const char *)Helper00423080(db2));
     }
     return rc;

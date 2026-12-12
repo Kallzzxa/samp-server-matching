@@ -163,10 +163,10 @@ done:
 // ---- 0x00452770 (16-word remainder: r = a % b) ----
 void Func00452770(CBig16 *a, CBig16 *b, CBig16 *r)
 {
-    // B18R14: bits declared after the copies.
+    // B18R15: bits after copies 315->314, decl restored first.
+    int bits = 1;
     CBig16 t = *b;
     *r = *a;
-    int bits = 1;
     if ((int)t.m[15] >= 0) {
         if (Helper004513A0(r, &t)) {
             int i;
@@ -730,9 +730,9 @@ phaseA:
 // ---- 0x00454cd0 (4-word inverse) ----
 void Func00454CD0(CBig4 *a, CBig4 *out)
 {
-    // B18R14: short s1 initializer.
+    // B18R15: short s1 init 716->700/711, full init restored.
     CBig4 s0;
-    CBig4 s1 = { 1 };
+    CBig4 s1 = { 1, 0, 0, 0 };
     CBig4 s2;
     CBig4 s3;
     CBig4 s4;
@@ -857,9 +857,10 @@ unsigned char Func004576D0(CBig4 *p, int rounds)
     CBig8 p8;
     int shift;
     unsigned int j;
-    // B18R14: byte-offset prime scan to 0x200.
-    for (unsigned int i = 0; i < 0x200; i += 4) {
-        t.m[0] = *(unsigned short *)((char *)g_004BA788 + i);
+    // B18R15: byte-offset scan 651->656/652, pointer scan restored.
+    unsigned short *primes = g_004BA788;
+    for (unsigned int i = 0; i < 0x100; i++, primes += 2) {
+        t.m[0] = *primes;
         t.m[1] = 0;
         t.m[2] = 0;
         t.m[3] = 0;
@@ -1860,13 +1861,21 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
     b = 0x29;
     bs.Write((char *)&b, 8, 1);
     bs.Write2(m_c.m_c, (m_c.m_0 + 7) >> 3);
-    // B18R14: broadcast flag computed once into a byte.
-    unsigned char bc = id.Equal(&g_004CAC3C) ? 1 : 0;
+    // B18R15: bc byte 372->303/367, duplication restored.
     if (broadcast) {
-        Method00453AC0(bs.m_c, bs.m_0, 0, 8, 0, id, bc, 0,
-                       (unsigned int)Helper0044E910());
+        if (id.Equal(&g_004CAC3C)) {
+            Method00453AC0(bs.m_c, bs.m_0, 0, 8, 0, id, 1, 0,
+                           (unsigned int)Helper0044E910());
+        } else {
+            Method00453AC0(bs.m_c, bs.m_0, 0, 8, 0, id, 0, 0,
+                           (unsigned int)Helper0044E910());
+        }
     } else {
-        V12(&bs, 0, 8, 0, id, bc);
+        if (id.Equal(&g_004CAC3C)) {
+            V12(&bs, 0, 8, 0, id, 1);
+        } else {
+            V12(&bs, 0, 8, 0, id, 0);
+        }
     }
 }
 
@@ -2130,13 +2139,19 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     }
     remote->m_8ac = 1;
     packet++;
-    // B18R14: payload stores in 1,5,17,0,9,13 order.
-    *(int *)(buf + 1) = *(int *)packet;
-    *(int *)(buf + 5) = *(int *)(packet + 4);
-    *(int *)(buf + 17) = *(int *)(packet + 16);
+    // B18R15: named payload dwords loaded in orig order
+    // (eax,ecx,edx,[ebx+0xc],[ebx+0x10]), stores 1,5,17,0,9,13.
+    int pay0 = *(int *)packet;
+    int pay4 = *(int *)(packet + 4);
+    int pay8 = *(int *)(packet + 8);
+    *(int *)(buf + 1) = pay0;
+    int pay12 = *(int *)(packet + 12);
+    *(int *)(buf + 5) = pay4;
+    int pay16 = *(int *)(packet + 16);
+    *(int *)(buf + 17) = pay16;
     buf[0] = 0x10;
-    *(int *)(buf + 9) = *(int *)(packet + 8);
-    *(int *)(buf + 13) = *(int *)(packet + 12);
+    *(int *)(buf + 9) = pay8;
+    *(int *)(buf + 13) = pay12;
     memcpy(buf + 0x15, &res, 0x20);
     Method00453AC0(buf, 0x1a8, 0, 6, 0, remote->m_1, 0, 0,
                    (unsigned int)Helper0044E910());

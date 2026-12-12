@@ -166,7 +166,7 @@ struct CUnk0040DA70 {
 // ebx,eax once) / ecx=buf / esi=out with no ebp
 // push/pop in case exits.  Mangling unchanged;
 // 419820 anchor untouched.
-#pragma optimize("s", on)
+// B18R15: s-on 508->441/484, pragma reverted
 static int Func0040DA70_37C(const unsigned char *buf,
                             register unsigned int type,
                             CUnk0040DA70 *out)
@@ -245,7 +245,6 @@ static int Func0040DA70_37C(const unsigned char *buf,
         return out->m_18;
     }
 }
-#pragma optimize("", on)
 
 
 

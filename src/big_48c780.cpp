@@ -600,7 +600,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * matchPrice reverts too and the price-family
      * volatile route is closed at 4539, leaving
      * partial-volatile price or a structural +9. */
-    volatile unsigned int matchPrice;
+    unsigned int matchPrice; /* B18R15: volatile inert at 4539, reverted */
     /* Batch 18 round 13 (obj 4539 vs orig 4548, -9,
      * /Ob1): volatile price gained +16 (R12) and
      * volatile lenMain +4 (4535 -> 4539), leaving
@@ -625,7 +625,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     unsigned int i;
     unsigned char *data;
     unsigned char curByte;
-    unsigned char matchByte;
+    volatile unsigned char matchByte; /* B18R15: fresh small dose */
 
     cur = EU(p, 0x1c);
     if (EU(p, 0x18) != cur) {

@@ -302,7 +302,7 @@ float CUnk0049DCC0::Method0049D8D0()
 // esi,esi, copies through edx, mov eax,1 between the
 // third copy load and store, mov eax,esi tail)
 // instead of rematerializing the known zero.
-#pragma optimize("s", on)
+// B18R15: s-on 163->158/166, pragma reverted
 int CUnk0049DCC0::Wrap(float t)
 {
     // Orig: flag in DL, retval in ESI (push esi / xor esi),
@@ -412,7 +412,6 @@ int CUnk0049DCC0::Wrap(float t)
     }
     return retval;
 }
-#pragma optimize("", on)
 
 // 0x0049e3a0 (build prefixed buffer and hand to import)
 extern int g_0051C1A0;

@@ -1297,22 +1297,20 @@ void CUnk0046A1C0::Insert(int *pos, unsigned int count,
         Method0046A0C0();
     }
     if (capacity < (unsigned int)(SIZE40B() + count)) {
-        // B18R14: capacity itself reused as the new
-        // capacity (orig capacity=EAX through the
-        // growth math, xor eax,eax / add eax,ecx in
-        // place; separate newCapacity local was +14).
+        // B18R15: capacity reuse 494->499/480, newCapacity restored.
+        unsigned int newCapacity;
         if (0x3fffffff - (capacity >> 1) < capacity) {
-            capacity = 0;
+            newCapacity = 0;
         } else {
-            capacity = capacity + (capacity >> 1);
+            newCapacity = capacity + (capacity >> 1);
         }
-        if (capacity < SIZE40B() + count) {
-            capacity = SIZE40B() + count;
+        if (newCapacity < SIZE40B() + count) {
+            newCapacity = SIZE40B() + count;
         }
         // B18R8: byte-count locals (orig newCapacity*4
         // stored to the dead slot for the m_c add,
         // ebp=(pos-begin)*4 reused after memcpy).
-        unsigned int newBytes = capacity * 4;
+        unsigned int newBytes = newCapacity * 4;
         int *newBuf = (int *)Helper004A12F1_40b(newBytes);
         int posBytes = (pos - m_4) * 4;
         int *mid = Method00469CD0(

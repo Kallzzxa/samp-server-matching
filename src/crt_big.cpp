@@ -1082,7 +1082,7 @@ extern "C" int _input(CFileCB *stream,
     // bottom); a plain int can ride a register
     // through that do-while and drop the slot
     // dec/test shape.  Bounded: two sites.
-    volatile int range_count;
+    int range_count; /* B18R15: volatile +54, reverted */
     const char *format_saved;
     unsigned short widebuf;
     int longlong;

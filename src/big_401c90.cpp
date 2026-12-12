@@ -606,8 +606,8 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
     register unsigned char *data;
     unsigned char *volatile code;
     volatile cell hea;
-    volatile cell frm;
-    cell reset_hea;
+    cell frm; /* B18R15: volatile frm +20 overshoot, reverted */
+    volatile cell reset_hea; /* B18R15: fresh dose */
     cell reset_stk;
     cell stk;
     volatile cell alt;

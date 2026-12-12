@@ -1154,7 +1154,7 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
     // p direct + e through Ret004827F0 was 113 vs
     // orig 104 -- the by-value parameter copy is
     // the remaining excess, as on the p arm).
-    return e;
+    return Ret004827F0(e); /* B18R15: direct return -30, reverted */
 }
 
 // 0x004841a0 (token class switch)

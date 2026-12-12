@@ -475,7 +475,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
     // pressure shifts bf/first/bs layout. Funclets
     // 4b0ea6/4b18db/4b1d10 scope unchanged; no
     // units.csv change.
-    int socket = rakPeer->m_c18;
+    /* B18R15: socket local +29, reverted to member loads */
 
     if (rakPeer->V28(rakPeer->V46(systemAddress))) {
         unsigned int i;
@@ -491,7 +491,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         buffer[1] = 0;
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V07(buffer, 16, systemAddress);
-        g_004F6331.SendTo(socket, buffer, 2,
+        g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
                           binaryAddress, port);
         return;
     }
@@ -597,7 +597,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
                 buffer[0] = 0x1a;
                 *(unsigned short *)(buffer + 1) =
                     (unsigned short)(binaryAddress ^ g_004FC474);
-                g_004F6331.SendTo(socket, buffer, 3,
+                g_004F6331.SendTo(rakPeer->m_c18, buffer, 3,
                                   binaryAddress, port);
                 return;
             }
@@ -655,7 +655,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
             if (mode == 8 || mode == 1 || mode == 2) {
                 buffer[0] = 0x1d;
                 buffer[1] = 0;
-                g_004F6331.SendTo(socket, buffer, 2,
+                g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
                                   binaryAddress, port);
             }
         } else {
@@ -699,7 +699,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
                 buffer[0] = 0x19;
             }
             buffer[1] = 0;
-            g_004F6331.SendTo(socket, buffer, 2,
+            g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
                               binaryAddress, port);
             return;
         }
@@ -769,7 +769,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
                                        systemAddress);
         char *outData = out.GetData();
         int outBytes = out.GetNumberOfBytesUsed();
-        g_004F6331.SendTo2(socket, outData, outBytes,
+        g_004F6331.SendTo2(rakPeer->m_c18, outData, outBytes,
                            rakPeer->V46(systemAddress),
                            systemAddress.m_4);
         return;

@@ -905,7 +905,7 @@ static int Func00404A00(short dummy, COut00404A00 *out,
     // reading prev at the Helper004044B0 call is the
     // plain mov ecx,[esp+0x10] slot reload, without
     // the volatile double-home. Mangling unchanged.
-    COut00404A00 *&prev = out;
+    void *prev[1] = {(void *)out}; /* B18R15: ref alias -10, reverted */
     register void *amxOld = amx;
     // B18R9: register hints on BOTH str and result
     // (B18R8 plain out + struct prev: obj 96 vs orig
@@ -928,7 +928,7 @@ static int Func00404A00(short dummy, COut00404A00 *out,
                           bOld->m_c, &b);
     if (node) {
         result = (int)((CUnk00404A00 *)node)->m_c;
-        Helper004044B0(node, prev, cell);
+        Helper004044B0(node, *(void *volatile *)prev, cell);
     }
     Helper0049F666(str);
     return result;

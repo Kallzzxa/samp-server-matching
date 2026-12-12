@@ -335,9 +335,9 @@ int __fastcall Func0041FF10(CUnk0041FF10 *s, int flag)
             goto ok41ff10;
         if (db->m_1e4 < 0)
             goto fail41ff10;
-        if (db->m_1e0lo != 0)
-            goto ok41ff10;
-        goto fail41ff10;
+        if (db->m_1e0lo == 0) /* B18R15: polarity flip same->86/88, reverted */
+            goto fail41ff10;
+        goto ok41ff10;
     } else {
         if (s->m_cc < 0)
             goto fail41ff10;

@@ -964,7 +964,7 @@ CNode0045CBE0 *CUnk0045CBE0::Wrap(unsigned short key, int *data, int index,
             // B18R14: volatile src slot (orig src in a
             // frame slot reloaded/stored per iteration,
             // dst=EBP; plain src obj +8).
-            unsigned short *volatile src = &nd->m_8[16];
+            unsigned short *src = &nd->m_8[16]; /* B18R15: volatile src +16, reverted */
             unsigned short *dst = &newNode->m_8[0];
             int n = index - 16;
             count = n;
@@ -1227,7 +1227,7 @@ unsigned char CUnk0045CFD0::Wrap(int index, CNode0045CFD0 *node,
     // cmp 0x10,ecx / setl al; bool/uchar locals -2).
     // B18R14: cast-expression return (orig xor eax,eax /
     // cmp 0x10,ecx / setl al; ternary obj same).
-    return (unsigned char)(node->m_4 < 16);
+    return node->m_4 < 16 ? 1 : 0; /* B18R15: cast return same->688, reverted */
 }
 // ---- 0x0045d290 (ReliabilityLayer Send: build packet, queue/split) ----
 struct CPacket0045D290 {

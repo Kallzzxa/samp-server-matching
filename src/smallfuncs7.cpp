@@ -291,10 +291,10 @@ int CUnk004061F0::Wrap(int a, CArg004061F0 *volatile p, ...)
     // array local + p-only volatile obj 62 vs 61, both
     // volatile 62, a-only 58 -- plain local in this form
     // is untried).
-    int local;
+    volatile int local; /* B18R15: volatile local pin */
     local = 0;
     if (!p->Helper(a, p->m_4, (CArg004061F0 **)&p)) {
-        Helper004031D0(p, &local);
+        Helper004031D0(p, (int *)&local);
     }
     return local;
 }

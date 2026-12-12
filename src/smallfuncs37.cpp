@@ -113,8 +113,8 @@ static int Func00403AA0(int addr, char type, char sign, void *amx, int width)
             len++;
         }
         width -= len;
-        if (sign != '-') { // B18R14: distinct leading-pad forms per case
-            for (; width > 0; width--)
+        if (sign != '-') { // B18R15: pad forms uniform again (590->586)
+            while (width-- > 0)
                 Helper0049F565_37A(' ');
         }
         Helper004039E0_37A(*phys, 0, 0, buf);
@@ -143,11 +143,8 @@ static int Func00403AA0(int addr, char type, char sign, void *amx, int width)
         }
         width -= len;
         if (sign != '-') {
-            if (width > 0) {
-                do {
-                    Helper0049F565_37A(' ');
-                } while (--width > 0);
-            }
+            while (width-- > 0)
+                Helper0049F565_37A(' ');
         }
         { char *b = buf; // B18R7: orig lea buf before *phys load
           Helper004039E0_37A(*phys, 1, 0, b); }
@@ -201,18 +198,19 @@ int Func00403E00(void *amx, int *cells, int *params, int max)
             }
         }
     } else if (*cells) {
+        int r; // B18R15: r local restored (351->352)
         p = cells;
         do {
             ch = (char)*p;
-            i = Helper00403D30_37A(&width, &state, &sign, &prec,
-                                   (int)ch, &fill); // B18R14: reuse i, no r local (shrink +18)
+            r = Helper00403D30_37A(&width, &state, &sign, &prec,
+                                   (int)ch, &fill);
             // B18R13: if-chain, orig cmp -1/0/1 order (shrink +19)
-            if (i == -1) {
+            if (r == -1) {
                 Helper0049F565_37A(ch);
-            } else if (i == 0) {
+            } else if (r == 0) {
                 if (count >= max)
                     Helper004030F0_37A(amx, 10);
-            } else if (i == 1) {
+            } else if (r == 1) {
                 count += Func00403AA0(params[count], ch, sign, amx, width);
                 state = 0;
             }
@@ -940,8 +938,8 @@ int Func0040693037B(void *amx, CUnk00406930 *params)
     }
     { int *d = dst + pos; // B18R7: pointer walk (orig edi offset)
       i = 0; // B18R12: while form (grow -1)
-      while (i < lenSrc) { // B18R14: indexed d[i] walk (grow -1)
-          d[i] = Helper0040619037B(i, src, 0);
+      while (i < lenSrc) { // B18R15: pointer walk restored (463->461)
+          *d++ = Helper0040619037B(i, src, 0);
           i++;
       } }
     return 1;

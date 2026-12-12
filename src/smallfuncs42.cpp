@@ -2554,13 +2554,11 @@ void CUnk00489790::Wrap()
     // cmp ecx,edi, cmp [m_0],edi, second call reloads
     // ecx from the global; direct members merged the
     // reload, -3 bytes).
-    {
-        CSubB423 *p4 = g423_004FC438->m_4;
-        CSubA423 *p0 = g423_004FC438->m_0;
-        if (p4 != (CSubB423 *)zero && p0 != (CSubA423 *)zero) {
-            p4->Method423_0046B110(m_64);
-            p0->Method423_0046DD90(m_64);
-        }
+    // B18R15: p4/p0 locals 378->374/381, direct members restored.
+    if (g423_004FC438->m_4 != (CSubB423 *)zero &&
+        g423_004FC438->m_0 != (CSubA423 *)zero) {
+        g423_004FC438->m_4->Method423_0046B110(m_64);
+        g423_004FC438->m_0->Method423_0046DD90(m_64);
     }
 }
 
@@ -2748,7 +2746,7 @@ bool CUnk00489FC0::Wrap(int to, int model)
     // and reloaded for the tail x store; register
     // modelv alone kept it in ebp throughout,
     // -2 bytes).
-    *(volatile int *)&modelv = modelv;
+    /* B18R15: volatile spill 616->629, removed */
     if ((unsigned short)tov != 0xffff) {
         // Batch 17 R3: p4 declared first (orig p4 spilled to a
         // stack slot, p0 tested in ecx, p4 reloaded for call 2).

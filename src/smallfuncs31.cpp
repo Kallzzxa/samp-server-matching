@@ -1022,9 +1022,9 @@ void CUnk0045D840::Wrap()
             // register i after pp inside the guard was
             // 249 vs orig 251 -- exactly a push/pop
             // pair, i never claimed edi).
-            register int i = 0;
-            if (e->m_4 + 1 > 0) {
+            if (e->m_4 + 1 > 0) { /* B18R15: i-before-guard 249->245/251, reverted */
                 register void **pp = e->m_d0;
+                register int i = 0;
                 do {
                     // B18R12: pp incremented after the
                     // call (orig push ebx / call / eax=
@@ -1784,7 +1784,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // copy arms; B18R10 inline h check was 255 vs
     // orig 254 -- dst itself is the unseated claimant
     // reloaded per use).
-    unsigned char *d = dst;
+    register unsigned char *d = dst; /* B18R15: register dst alias (ebx) */
     hdr = d[0];
     // B18R14: pad narrowed through unsigned char
     // (orig mov al,[ebx+1] / and al,0xf / movzx

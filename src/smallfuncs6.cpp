@@ -1114,9 +1114,16 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     // reload into eax) and the bottom esi prefetch,
     // instead of the do-while rotation collapsing
     // the entry/body test split.
-    while ((next = *pp) != 0 && next != node) {
-        p = next;
-        pp = &p->m_c;
+    // B18R15: assign-in-condition same->59/67, guarded do-while restored.
+    if (*pp) {
+        do {
+            next = *pp;
+            if (next == node) {
+                break;
+            }
+            p = next;
+            pp = &p->m_c;
+        } while (*pp);
     }
     if (p->m_c == node) {
         p->m_c = node->m_c;

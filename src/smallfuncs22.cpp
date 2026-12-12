@@ -1328,8 +1328,8 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         // (orig fld/fmul, arg loads interleaved, fstp to
         // the slot after both pushes, fcomp that slot;
         // named thr local in R13 was 225 vs 224).
-        if (!(obj->Method004899A0(m_2cfd, m_2d01) <=
-              g_f004EBCFC * g_f004EBCFC)) {
+        float thr = g_f004EBCFC * g_f004EBCFC; /* B18R15: inline thr 225->219/224, named restored */
+        if (!(obj->Method004899A0(m_2cfd, m_2d01) <= thr)) {
             return;
         }
     }

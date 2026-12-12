@@ -125,7 +125,7 @@ int Func00401A00(void *amx, int v, char *out)
     // the decrement, letting xor edi,edi hoist ahead of
     // dec + test ebx,ebx -- scope birth after dec may
     // anchor the materialization in the dec->js gap).
-    register int lo = 0;
+    int lo = 0; /* B18R15: plain lo born after hi-- */
     if (lo <= hi) do {
         // B18R2: hi+lo addend order flipped vs B18 (orig
         // lea eax,[edi+ebx], lo=EDI/hi=EBX; addend order

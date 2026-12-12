@@ -340,7 +340,7 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
                 // stay x87-resident and drop the
                 // slot store/compare.  Bounded:
                 // two stores, one compare, one read.
-                volatile double x = (m_468 - m_460) * 0.5;
+                double x = (m_468 - m_460) * 0.5; /* B18R15: volatile x +48, reverted */
                 if (x < 36100.0) {
                     if (ratio == 0.0f) {
                         m_468 *= 1.5;

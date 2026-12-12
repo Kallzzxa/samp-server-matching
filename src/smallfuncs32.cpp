@@ -1584,19 +1584,15 @@ int Func00473C80(void *amx, int *params)
     // over the second, main after both; the separate
     // early-return form in R8-R13 inverted both jumps
     // and was +1).
-    if (n >= 16) {
-        goto check_high32;
+    // B18R15: goto guards 196->200/195, early returns restored.
+    if (n < 16) {
+        Helper00491FA0(g_sz004BE5C8, (int)n);
+        return 0;
     }
-    Helper00491FA0(g_sz004BE5C8, (int)n);
-    return 0;
-check_high32:
-    if (n <= 0x410) {
-        goto main32;
+    if (n > 0x410) {
+        Helper00491FA0(g_sz004BE59C, (int)n);
+        return 0;
     }
-    Helper00491FA0(g_sz004BE59C, (int)n);
-    return 0;
-main32:
-    ;
     // B18R2: cell in params arg slot via (int *)&params
     // (orig LEA EAX,[EBP+0xc], params live in EDI for
     // the tail fields; R1 int cell local missed).

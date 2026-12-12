@@ -1139,9 +1139,9 @@ int Func004804D0(void *amx, int *params)
     CPlayerB41 *obj = pool->Method00463D80(tdid);
     if (!obj)
         return 0;
-    // B18R14: if/else state chain, state 1 first (orig
-    // player block falls through, veh block after it).
-    if (obj->m_2f95 == 1) {
+    // B18R15: if/else chain 823->841/799, switch restored.
+    switch (obj->m_2f95) {
+    case 1:
         Write16B41(&bs, tdid);
         Write32B41(&bs, 0);
         Write32B41(&bs, 0);
@@ -1150,7 +1150,9 @@ int Func004804D0(void *amx, int *params)
         Write32B41(&bs, obj->m_2cfd);
         Write32B41(&bs, obj->m_2d01);
         Write32B41(&bs, obj->m_2d05);
-    } else if (obj->m_2f95 == 2 || obj->m_2f95 == 3) {
+        break;
+    case 2:
+    case 3: {
         CVehPoolB41 *vehpool = g_004FC438_B41->m_c;
         if (!vehpool)
             return 0;
@@ -1172,7 +1174,9 @@ int Func004804D0(void *amx, int *params)
         Write32B41(&bs, veh->m_0);
         Write32B41(&bs, veh->m_4);
         Write32B41(&bs, veh->m_8);
-    } else {
+        break;
+    }
+    default:
         return 0;
     }
     ((CNetB41u *)g_004FC438_B41)
@@ -2543,10 +2547,9 @@ void CUnk00483320::Wrap(int elapsed)
                 CObjD41 *timer = it.m_0->m_10;
                 // B18R14: cnt/args cached (orig edi=cnt,
                 // ebp=args, esi=i, timer slot reload after).
-                int cnt = timer->m_113;
-                int *args = timer->m_117;
-                for (int i = 0; i < cnt; i++)
-                    Helper00401C50(p, args[i]);
+                // B18R15: cnt/args cache 331->335/317, direct fields restored.
+                for (int i = 0; i < timer->m_113; i++)
+                    Helper00401C50(p, timer->m_117[i]);
                 int local;
                 Helper00401C90(p, &local, out);
             }

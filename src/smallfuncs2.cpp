@@ -317,7 +317,7 @@ struct CUnk0045C8F0 {
     // (orig dec dword [ecx+8]) while a plain local copy
     // keeps count in eax for the test and the scaled
     // load mov eax,[edx+eax*4-4].
-    unsigned int m_count;
+    volatile unsigned int m_count; /* B18R15: volatile member for dec [ecx+8] */
     int Pop();
 };
 

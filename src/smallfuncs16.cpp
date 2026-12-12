@@ -1409,7 +1409,8 @@ __int64 Func0040D280(double d)
     // extra byte an addressing form on a half store; the
     // whole-assignment form was only tried volatile).
     // Predict -1 toward orig.
-    lim = (__int64)hi << 32;
+    ((int *)&lim)[1] = hi; /* B18R15: whole-assign 81->89/80, half stores restored */
+    ((int *)&lim)[0] = 0;
     // Batch 18 R3: explicit goto layout with the shared
     // return-0 block written between the compares (orig
     // test ah,0x41/jne over xor eax,eax/add esp,8/ret,

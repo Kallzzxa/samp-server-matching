@@ -727,7 +727,7 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // (xor+mov ax) ahead of every Send arg push
     // and is converted back at the call, instead
     // of a reference deref or a kept ushort slot.
-    int id = params->m_4;
+    unsigned short &id = params->m_4; /* B18R15: int id same->211, ref restored */
     g0047B730_004FC438->Send0047B730_00493C10(
         g0047B730_004BE8E4, &bs, id, 3);
     return 1;
@@ -887,8 +887,8 @@ int Func0047D7A0(void *amx, CParams0047D7A0 *params)
     // once may keep the global load in eax for the
     // pool deref and reload ecx only at the sends,
     // instead of three separate global accesses.
-    CNet0047D7A0 *net = g_p0047D7A0_004FC438;
-    CPool0047D7A0 *pool = net->m_8;
+    // B18R15: named net same->245/250, direct global restored.
+    CPool0047D7A0 *pool = g_p0047D7A0_004FC438->m_8;
     // B18R5: ushort* par alias at EVERY id site, with
     // the Check method (Check + (ushort)params[1]
     // casts R4 same size, diff; par alias without
@@ -949,10 +949,10 @@ int Func0047D7A0(void *amx, CParams0047D7A0 *params)
         int flag = params->m_8;
         Write16U0047D7A0(id, &bs);
         if (flag || pool->m_2de6c[params->m_4]) {
-            net->SendC00493A40(
+            g_p0047D7A0_004FC438->SendC00493A40(
                 g_sz0047D7A0_004BE944, &bs, params->m_4, 2);
         }
-        net->Send00493C10(
+        g_p0047D7A0_004FC438->Send00493C10(
             g_sz0047D7A0_004BE944, &bs, params->m_4, 2);
         }
     }

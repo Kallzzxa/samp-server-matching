@@ -585,7 +585,7 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
         // child first pins the eax load ahead of
         // the memory-or, as R9 tried with the
         // reference flag but not the pointer).
-        CNode0040FDA0 *child = node->m_8;
+        /* B18R15: named child same->52/47, removed */
         unsigned char *flag = &node->m_b2;
         *flag |= 1;
         // B18R12: w20 store as the second call
@@ -598,7 +598,7 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
         // with the reference flag the memory-or
         // holds and the argument-side store sinks
         // after both pushes as in orig).
-        Walk0040FDA0(child, node->m_w20 = value);
+        Walk0040FDA0(node->m_8, node->m_w20 = value);
         node = node->m_c;
     } while (node);
 }

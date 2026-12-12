@@ -566,13 +566,13 @@ bool CRakPeer::RunUpdateCycle()
     // reshuffles time/i/currentTimeMS layout. EH
     // funclets 4b0fc0..4b100d/4b1c20 scope unchanged;
     // no units.csv change.
-    int socket = m_c18;
+    /* B18R15: socket local -31, reverted to member loads */
 
     // Drain the socket; each successful receive is dispatched into
     // the reliability layers by the socket layer helper.
     do {
         int error;
-        result = g_004F6331.Recv(socket, this, &error);
+        result = g_004F6331.Recv(m_c18, this, &error);
         if (result == -1) {
             if (error == 10054)                // WSAECONNRESET
                 result = 0;
@@ -655,7 +655,7 @@ bool CRakPeer::RunUpdateCycle()
                 req->m_c++;
                 req->m_8 = currentTimeMS + 1000;
                 buf[0] = 0x18;
-                g_004F6331.Send(socket, buf, 3, req->m_0.m_0,
+                g_004F6331.Send(m_c18, buf, 3, req->m_0.m_0,
                                 req->m_0.m_4);
             } else {
                 if (req->m_10) {
@@ -797,7 +797,7 @@ bool CRakPeer::RunUpdateCycle()
             }
         }
 
-        rel->Update(socket, id, m_c0c, time, &m_3b8);
+        rel->Update(m_c18, id, m_c0c, time, &m_3b8);
 
         int state;
         if (rel->Method0045B280() ||

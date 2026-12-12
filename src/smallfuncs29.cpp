@@ -309,9 +309,7 @@ int Func00401320(CAmx29 *amx, char *hdr)
     // [ESI+6],6 / jl fail12, cmp byte [ESI+7],8 / jg
     // fail12 as two separate near jumps; || form
     // obj 223 vs orig 222).
-    if (hdr[6] < 6)
-        return 0x12;
-    if (hdr[7] > 8)
+    if (hdr[6] < 6 || hdr[7] > 8) /* B18R15: split checks 223->215/222, reverted */
         return 0x12;
     {
         // Round 8: if/|| form (R7 switch widened to movzx ECX

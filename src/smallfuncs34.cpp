@@ -323,7 +323,8 @@ static unsigned int Func0048C070(unsigned short &probsRef,
     // (orig push ebx / xor eax,eax / or ecx,0x100 /
     // push edi / lea ebx,[ebx] align; m-first
     // register form B18R12 obj 63 vs orig 64).
-    register unsigned int price = 0;
+    register unsigned int price; /* B18R15: split price init */
+    price = 0;
     // B18R14: symbol parameter mutated in place with
     // register price declared first (orig push ebx /
     // xor eax,eax / or ecx,0x100 / push edi / lea

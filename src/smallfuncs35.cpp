@@ -937,7 +937,10 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
         // instead of an early return (orig test
         // edi,edi/jbe epilogue reached from both arms,
         // cap>=n arm jnz back to that same test).
-        if (n != 0) {
+        // B18R15: if-wrap 280->272/277, volatile retest restored.
+        if (*(volatile unsigned int *)&n == 0) {
+            return this;
+        }
         // R4: _Myptr() evaluated inline in the memmove
         // argument list (orig src in ecx first, dst in eax
         // second, cap CSE'd, buf addr kept in ebp through
@@ -973,7 +976,6 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
             bufp = *(char *volatile *)bufp;
         }
         bufp[n] = 0;
-        }
     }
     return this;
 }
@@ -1381,9 +1383,9 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     // straight into the triple test, sub esi,3/sub
     // eax,0xc/test esi,esi/jg back, dec/sub-2 exit
     // fixups); the for pre-test form was -7.
-    int i = 99;
+    int i; /* B18R15: bottom-test loop 236->251/243, for restored */
     unsigned int *sp = &tmp[97];
-    for (;;) {
+    for (i = 99; i > 0; i -= 3, sp -= 3) {
         if (sp[2] != 0) {
             break;
         }
@@ -1393,11 +1395,6 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
         }
         if (sp[0] != 0) {
             i -= 2;
-            break;
-        }
-        i -= 3;
-        sp -= 3;
-        if (i <= 0) {
             break;
         }
     }
