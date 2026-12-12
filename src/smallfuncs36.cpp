@@ -123,7 +123,7 @@ extern char g_004EC0D0[];
 // tail call from Func004A1815 then needs push ebx (save) /
 // push ecx (code) / mov ebx,dest / jmp if dest lands in ebx.
 #pragma optimize("t", on)
-__declspec(noinline) static void Helper004A1828S(int code, void *dest)
+__declspec(noinline) static void __stdcall Helper004A1828S(int code, void *dest)
 {
     Helper004A39BA(code);
     Helper004A39BA((int)dest);
@@ -148,14 +148,11 @@ void __fastcall Func004A1815(int code)
 // candidate). Callers use the Helper004A184A declaration above,
 // so matched eh_vector iterators are unaffected.
 void __stdcall Func004A184A(void *ptr, unsigned int size, int count,
-                            Dtor36 dtor)
+                            Dtor36 dtor) throw()
 {
-    __try {
-        while (--count >= 0) {
-            ptr = (char *)ptr - size;
-            dtor(ptr);
-        }
-    } __except (1) {
+    while (--count >= 0) {
+        ptr = (char *)ptr - size;
+        dtor(ptr);
     }
 }
 
@@ -233,10 +230,13 @@ void CFrame36::Func004A1952()
 // variadic callee declaration (caller cleanup may block the
 // tail-jmp merge without a frame).
 #pragma optimize("s", on)
+#pragma optimize("g", off)
+#pragma optimize("y", on)
 __declspec(noinline) void Func004A1D62()
 {
     Helper004A2804();
 }
+#pragma optimize("g", on)
 #pragma optimize("t", on)
 
 // ---- SEH unlock funclets ----
@@ -340,8 +340,8 @@ extern double Helper004A271D(double x);
 extern void Helper004A8A28(double x);
 // Diversified callee shapes: stdcall (callee cleanup, slot reuse
 // candidate) for acos entry, variadic for asin entry.
-extern void __stdcall Helper004A8A28S(double x);
-extern double __stdcall Helper004A264DS(double x);
+extern void __stdcall Helper004A8A28S(const double &x);
+extern double __stdcall Helper004A264DS(const double &x);
 extern void Helper004A8A28V(double x, ...);
 extern double Helper004A271DV(double x, ...);
 
@@ -399,12 +399,15 @@ double Func004A271D(double x)
 // ret 4. Mangling becomes ?Func004A293E@@YAXPAX0@Z (units.csv
 // row change required).
 #pragma optimize("t", on)
+#pragma optimize("g", off)
+#pragma optimize("y", on)
 __declspec(noinline) static void Func004A293E(void *frame, void *cur)
 {
     if (((void **)frame)[4] != cur) {
         Helper004A39BA(8);
     }
 }
+#pragma optimize("g", on)
 
 // ---- 0x004afe51 (__finally funclet: unlock(ecx) if changed) ----
 // Original compares [ebp-0x1c] against ecx: static frame pointer
@@ -412,7 +415,7 @@ __declspec(noinline) static void Func004A293E(void *frame, void *cur)
 #pragma optimize("t", on)
 __declspec(noinline) static void Func004AFE51(void *frame, int cur)
 {
-    if (((int *)frame)[-7] != cur) {
+    if (cur != ((int *)frame)[-7]) {
         Helper004A39BA(cur);
     }
 }
@@ -475,7 +478,7 @@ void Func004A3AA0(void **frame, int frameSize, void *scopeTable)
 // callee-saved register (orig edi); the cdecl wrapper then needs
 // push edi / mov edi,[esp+8] / jmp dummy.
 #pragma optimize("t", on)
-__declspec(noinline) static int Helper004A6965S(void *p)
+__declspec(noinline) static int __stdcall Helper004A6965S(void *p)
 {
     Helper004A39BA((int)p);
     Helper004A39BA((int)p + 1);
@@ -503,8 +506,8 @@ int Func004A68F0(void *p)
 // args, caller cleanup add esp,0x14. Locals fh/flag/r declared
 // in this order for fh=[ebp-0x20], flag=[ebp-0x1c], r=[ebp-0x24].
 struct CSopen36 {
-    int Call(int *flag, int *fh, const char *name, int oflag,
-             int pmode, ...);
+    int __fastcall Call(int *flag, int *fh, const char *name, int oflag,
+                        int pmode, ...);
 };
 
 extern "C" int _sopen(const char *name, int oflag, int shflag, int pmode)
@@ -534,10 +537,10 @@ struct __declspec(align(16)) CAlign36 {
 
 __declspec(noinline) static double Func004A7A10(double x, double y)
 {
-    CAlign36 buf;
-    buf.m_0 = x;
-    buf.m_8 = y;
-    return Helper004A7A29(buf.m_0, buf.m_8);
+    volatile double buf[2];
+    buf[0] = x;
+    buf[1] = y;
+    return Helper004A7A29(buf[0], buf[1]);
 }
 #pragma optimize("y", on)
 
@@ -679,8 +682,8 @@ void Func004A961B(CReg36 *pEstablisher, void *pThrow,
     // and entry locals (frame push 0x14) and an empty inner
     // __finally (extra funclet call + register restore block).
     (void)pThrow;
-    int state = pEstablisher->m_8;
     int nextState;
+    int state = pEstablisher->m_8;
     Helper004A577D()->m_84++;
     __try {
         while (state != targetState) {
@@ -745,14 +748,17 @@ struct CUnk004A974D {
 void *CUnk004A974D::Wrap(CExcept36 *pExcept, void *pCatch, int a,
                          void *b, void *c, int d)
 {
-    void *result = this;
-    void *savedCatch = *(void **)((char *)pCatch - 4);
     char frameBuf[8];
-    void *frameInfo = Helper004A165A(frameBuf, pExcept->m_18);
-    void *saved7c = Helper004A577D()->m_7c;
-    void *saved80 = Helper004A577D()->m_80;
     int flag = 0;
-    volatile char pad36[0x18];
+    void *saved80;
+    void *saved7c;
+    void *frameInfo;
+    void *savedCatch = *(void **)((char *)pCatch - 4);
+    volatile char pad36[0x10];
+    void *result = this;
+    frameInfo = Helper004A165A(frameBuf, pExcept->m_18);
+    saved7c = Helper004A577D()->m_7c;
+    saved80 = Helper004A577D()->m_80;
     (void)pad36;
     Helper004A577D()->m_7c = pExcept;
     Helper004A577D()->m_80 = (void *)a;
@@ -781,6 +787,12 @@ void *CUnk004A974D::Wrap(CExcept36 *pExcept, void *pCatch, int a,
 __declspec(noinline) static void Func004A98A2(void *frame, CExcept36 *pExcept,
                          void *pCatch)
 {
+    CExcept36 *e = pExcept;
+    void *c = pCatch;
+    void *f = frame;
+    pExcept = e;
+    pCatch = c;
+    frame = f;
     *(void **)((char *)pCatch - 4) = ((void **)frame)[-14];
     Helper004A16A3(((void **)frame)[-15]);
     Helper004A577D()->m_7c = ((void **)frame)[-16];

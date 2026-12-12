@@ -159,7 +159,7 @@ int Func004A8A28(double x)
     // reload / ret.  No r local: the masked value stays
     // in EAX for the fallthrough return (obj CSEd the
     // load into ECX).
-    if ((((int *)&x)[1] & 0x7ff00000) == 0x7ff00000) {
+    if ((((unsigned int *)&x)[1] & 0x7ff00000) == 0x7ff00000) {
         return ((int *)&x)[1];
     }
     return ((int *)&x)[1] & 0x7ff00000;
@@ -206,12 +206,13 @@ extern "C" int _ms_p5_test_fdiv(void)
     // result slot [ebp-0x18] before the compare.  Declaring
     // z/x/y (slot order z=-0x18, x=-0x10, y=-8) is meant to
     // stop z reusing y's slot and the double fld x.
-    volatile double z;
-    volatile double x;
     volatile double y;
+    volatile double x;
+    volatile double z;
     y = 3145727.0;
     x = 4195835.0;
-    z = x - (x / y) * y;
+    z = (x / y) * y;
+    z = x - z;
     return (z > 1.0) ? 1 : 0;
 }
 #pragma optimize("y", on)
@@ -443,7 +444,7 @@ extern "C" int _d_inttype(double x)
         // Orig fld order x,y then result,y with y reloaded
         // from its slot after the call (no extra temp);
         // swapped comparison operands are that shape.
-        if (y == x) {
+        if (x == y) {
             y = x / g_004B80D8;
             if (Helper004ADF5D(y) == y) {
                 return 2;
@@ -492,9 +493,8 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // Orig b in EDI / i in EBX (obj swapped, which also
     // forced a mov edi,edx before the tail rep stosd);
     // declaring i before b is meant to steer that.
-    int i;
     int b = bit - 1;
-    i = (b + 1) / 32;
+    int i = (b + 1) / 32;
     int s = 31 - (b + 1) % 32;
     if (m[i] & (1u << s)) {
         if (!Helper004AD47A(m, b + 1)) {

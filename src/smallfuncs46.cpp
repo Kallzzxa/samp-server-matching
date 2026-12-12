@@ -155,8 +155,8 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
         m_c0.Reset46();
         {
             CAddr46 addr;
-            addr.m_0 = ip;
             addr.m_4 = port;
+            addr.m_0 = ip;
             Send46(&m_c0, mtu, &isBuffered, time, addr, plugins);
         }
         if (m_c0.m_0 <= 0)
@@ -173,8 +173,8 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
             ((CList46 *)&m_70c)->Push46((int)buf);
         } else {
             CAddr46 addr;
-            addr.m_0 = ip;
             addr.m_4 = port;
+            addr.m_0 = ip;
             Method0045B070(a1, addr, &m_c0);
         }
         m_478 -= (double)(m_c0.m_0 + 0xe0);
@@ -190,7 +190,7 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
         m_45c = 0;
         __int64 t = time + (unsigned int)(m_2d8 * 2000);
         m_448 = t;
-        m_440 = t + 0x3d090;
+        m_440 = m_448 + 0x3d090;
         if (++m_450 == -1)
             m_450 = 0;
     }
@@ -258,7 +258,7 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
         m_45c = 0;
         __int64 t = time + (unsigned int)(m_2d8 * 2000) + 0x7a120;
         m_448 = t;
-        m_440 = t + 0x3d090;
+        m_440 = m_448 + 0x3d090;
         if (++m_450 == -1)
             m_450 = 0;
     }
@@ -269,8 +269,8 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
             m_c0.Write46(m_70c[i], *(int *)(m_70c[i] + 0x5d4));
             {
                 CAddr46 addr;
-                addr.m_0 = ip;
                 addr.m_4 = port;
+                addr.m_0 = ip;
                 Method0045B070(a1, addr, &m_c0);
             }
             Helper004A1368_46(m_70c[i]);
@@ -533,10 +533,12 @@ done:
 // 0x004868a0 CPlayer::BroadcastSync
 // =====================================================================
 struct CNetGame46b {
-    void Broadcast46(CBit46 *bs, int id,
+    // Orig materializes the id args as xor+mov16 (ushort
+    // params), not movzx (int params).
+    void Broadcast46(CBit46 *bs, unsigned short id,
                      unsigned char flag);          // 0x00493d40
-    void Broadcast2_46(CBit46 *bs, int a,
-                       int b);                     // 0x00493e50
+    void Broadcast2_46(CBit46 *bs, unsigned short a,
+                       unsigned short b);          // 0x00493e50
 };
 extern CNetGame46b *g_004FC438_46b;
 
@@ -558,22 +560,22 @@ static void WriteDword46(CBit46 *bs, int value)
 {
     bs->WriteBits46((char *)&value, 32, 1);
 }
-// Batch 16: orig inlines the /7 nibble computation at both
-// sites; obj emitted a call. Force the inline.
-static __forceinline unsigned char HealthNibble46(unsigned char health,
-                                    unsigned char armour)
-{
-    unsigned char byte = 0;
-    if (health > 0 && health < 100)
-        byte = (health / 7) << 4;
-    else if (health >= 100)
-        byte = 0xf0;
-    if (armour > 0 && armour < 100)
-        byte |= armour / 7;
-    else if (armour >= 100)
-        byte |= 0x0f;
-    return byte;
-}
+// Orig reloads the health/armour fields from this at every
+// test (mov al,[esi+..]); a by-value helper caches health in
+// bl across the Write calls. A macro keeps direct field
+// accesses at both sites.
+#define HealthNibble46(byte, health, armour)                        \
+    do {                                                            \
+        byte = 0;                                                   \
+        if (health > 0 && health < 100)                             \
+            byte = (health / 7) << 4;                               \
+        else if (health >= 100)                                     \
+            byte = 0xf0;                                            \
+        if (armour > 0 && armour < 100)                             \
+            byte |= armour / 7;                                     \
+        else if (armour >= 100)                                     \
+            byte |= 0x0f;                                           \
+    } while (0)
 
 #pragma pack(push, 1)
 struct CUnk004868A0 {
@@ -657,7 +659,9 @@ void CUnk004868A0::BroadcastSync()
         WriteWord46(&bs, m_82);
         bs.Write46((char *)m_84, 0xc);
         bs.WriteQuat46(m_90[0], m_90[1], m_90[2], m_90[3]);
-        WriteByte46(&bs, HealthNibble46(m_a0, m_a1));
+        unsigned char nibble;
+        HealthNibble46(nibble, m_a0, m_a1);
+        WriteByte46(&bs, nibble);
         WriteByte46(&bs, m_a2 & 0x3f);
         WriteByte46(&bs, m_a3);
         bs.WriteVec46(m_a4[0], m_a4[1], m_a4[2]);
@@ -692,7 +696,9 @@ void CUnk004868A0::BroadcastSync()
         bs.Write46((char *)m_3f, 0xc);
         bs.WriteVec46(m_4b[0], m_4b[1], m_4b[2]);
         WriteWord46(&bs, (unsigned short)(int)m_57);
-        WriteByte46(&bs, HealthNibble46(m_5b, m_5c));
+        unsigned char nibble;
+        HealthNibble46(nibble, m_5b, m_5c);
+        WriteByte46(&bs, nibble);
         WriteByte46(&bs, m_5d & 0x3f);
         if (m_5e != 0)
             bs.Write1_46();

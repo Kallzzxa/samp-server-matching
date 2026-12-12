@@ -187,7 +187,8 @@ static int Func00418AE0(short dummy, short dummy2, void *p, int a,
                         int b)
 {
     int *bp = &b;
-    return Helper00417BF0(p, 1, a, bp);
+    int *ap = &a;
+    return Helper00417BF0(p, 1, *ap, bp);
 }
 
 // 0x0040a5d0 (walk m_1c chain copying each link into m_8, then tail)
@@ -457,9 +458,9 @@ int Func0040B060(void *a, __int64 offset, void **out)
 // 0x00408010 (saved callback in g_004ED540, re-entrancy guard)
 void Func00408010(void *a)
 {
-    int (__cdecl *fn)(void *, __int64, void *) = g_004ED540;
-    __int64 v;
     int saved;
+    __int64 v;
+    int (__cdecl *fn)(void *, __int64, void *) = g_004ED540;
     if (!fn)
         return;
     v = Helper00407390(0);
@@ -485,13 +486,15 @@ static int Func00404A00(short dummy, COut00404A00 *out, void *amx,
 {
     int result = 0;
     CUnk00404A00 *bOld = b;
+    void *prev;
     Helper00403100(amx, (int)bOld->m_8, (int *)&b);
     void *str = Helper004047D0();
+    prev = b;
     void *node = Helper00404530((void *)&g_004ED050, bOld->m_4,
-                                 bOld->m_c, (void **)&b);
+                                 bOld->m_c, (void **)&prev);
     if (node) {
         result = (int)((CUnk00404A00 *)node)->m_c;
-        out->Method004044B0();
+        ((COut00404A00 *)prev)->Method004044B0();
     }
     Helper0049F666(str);
     return result;
@@ -552,9 +555,9 @@ struct CUnk004056E0 {
 
 char *Func004056E0(void *amx, CUnk004056E0 *b)
 {
+    CUnk004056E0 *bOld = b;
     char *result = 0;
     int len;
-    CUnk004056E0 *bOld = b;
     Helper00403100(amx, bOld->m_8, (int *)&b);
     Helper004031D0(b, &len);
     if (!len)
@@ -596,7 +599,8 @@ int Func00409D30(void *dummy, unsigned int len, void *buf)
         } tmp;
         Import004B20B4(local);
         tmp = *(C8 *)local;
-        *(C8 *)((char *)buf + n) = tmp;
+        *(int *)((char *)buf + n) = tmp.m_0;
+        *(int *)((char *)buf + n + 4) = tmp.m_4;
         n += 8;
     }
     return n;
@@ -853,7 +857,12 @@ static __declspec(noinline) void * Helper0040BA50(void *p)
 {
     return (char *)p + 0xa8;
 }
-static __declspec(noinline) char * Helper00406170(int idx, int *cells) { return 0; }
+static __declspec(noinline) char * Helper00406170(int idx, int *cells)
+{
+    unsigned int a = (unsigned int)idx >> 2;
+    unsigned int b = (unsigned int)idx & 3;
+    return (char *)cells + ((a << 2) - b) + 3;
+}
 static __declspec(noinline) void *Helper00408F80(void *p)
 {
     unsigned char *c = (unsigned char *)p;
@@ -879,12 +888,15 @@ static __declspec(noinline) int Helper0040BD90(int v)
 static __declspec(noinline) int Helper0040E4C0(void *p, int flags)
 {
     char *c = (char *)p;
-    if (!(flags & 1))
-        return 0x30;
-    if (*(void **)(c + 8) || *(void **)(c + 0xc) ||
-        *(void **)(c + 0x14) || *(void **)(c + 0x10))
-        return 0x1018;
-    return 0x2008;
+    if (flags & 1) {
+        if (*(void **)(c + 8) || *(void **)(c + 0xc) ||
+            *(void **)(c + 0x14) || *(void **)(c + 0x10))
+            return 0x1018;
+        return 0x2008;
+    }
+    if (flags & 2)
+        return 0x40;
+    return 0x30;
 }
 extern int g_arr004ED420[];
 static __declspec(noinline) int Helper00407390(int idx)

@@ -143,7 +143,7 @@ unsigned char CUnk00459B40::Wrap(unsigned short maxConnections, int port,
     }
     if (m_4) {
         char buf[0x9c]; // frame 0xa8 in orig
-        unsigned int threadId;
+        unsigned int threadId = 0;
         memset(m_3dc, 0, 0x400);
         m_7f0 = 0;
         m_7ec = 0;
@@ -1350,8 +1350,9 @@ struct CQueue0045DF80 {
     unsigned int m_c;
     unsigned int Size()
     {
-        // Head-first: cmp head,tail / ja wrap at every orig site.
-        return m_4 > m_8 ? m_c - m_4 + m_8 : m_8 - m_4;
+        if (m_4 <= m_8)
+            return m_8 - m_4;
+        return m_c - m_4 + m_8;
     }
 };
 
@@ -1736,7 +1737,9 @@ struct CQueue0045F4C0 {
     unsigned int m_c;
     unsigned int Size()
     {
-        return m_4 > m_8 ? m_c - m_4 + m_8 : m_8 - m_4;
+        if (m_4 <= m_8)
+            return m_8 - m_4;
+        return m_c - m_4 + m_8;
     }
     CPkt0045F4C0 *Pop()
     {
@@ -1748,9 +1751,9 @@ struct CQueue0045F4C0 {
     }
     CPkt0045F4C0 *&At(unsigned int i)
     {
-        if (m_4 + i < m_c)
-            return m_0[m_4 + i];
-        return m_0[m_4 + i - m_c];
+        if (m_4 + i >= m_c)
+            return m_0[m_4 + i - m_c];
+        return m_0[m_4 + i];
     }
     void Method0044EA40(int n);
 };
@@ -2243,10 +2246,10 @@ struct CUnk00464A80 {
 
 void CUnk00464A80::Wrap(int to, unsigned short id, unsigned int color)
 {
+    CElem00464A80 *e = &m_0[id];
     CBit00464A80 bs;
     int x = *(int *)&id;
     bs.Write((char *)&x, 16, 1);
-    CElem00464A80 *e = &m_0[id];
     x = e->m_0;
     bs.Write((char *)&x, 32, 1);
     x = e->m_4;
@@ -2289,10 +2292,10 @@ struct CUnk00464BD0 {
 
 void CUnk00464BD0::Wrap(unsigned short id, unsigned int color)
 {
+    CElem00464BD0 *e = &m_0[id];
     CBit00464BD0 bs;
     int x = *(int *)&id;
     bs.Write((char *)&x, 16, 1);
-    CElem00464BD0 *e = &m_0[id];
     x = e->m_0;
     bs.Write((char *)&x, 32, 1);
     x = e->m_4;

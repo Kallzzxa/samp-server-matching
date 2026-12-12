@@ -66,8 +66,8 @@ int Func00401A00(void *amx, int v, char *out)
 {
     int count;
     Helper00401920(amx, &count);
-    int lo = 0;
     int hi = count - 1;
+    int lo = 0;
     if (hi >= 0) do {
         int mid = (lo + hi) / 2;
         int vv = v;
@@ -111,9 +111,9 @@ store:
 // 0x00403550
 int Func00403550(int *cells, int *len)
 {
-    char buf[8];
     char *end;
     int err;
+    char buf[8];
     err = Helper004031D0(cells, len);
     if (!err && (unsigned int)*cells <= 0xffffff) {
         int i = *len;
@@ -233,12 +233,12 @@ struct CUnk004058D0 {
 
 int Func004058D0(int cell, CUnk004058D0 *s)
 {
-    int *volatile ptr;
-    Helper00403100((void *)cell, s->m_8, (int **)&ptr);
+    int *ptr;
+    Helper00403100((void *)cell, s->m_8, &ptr);
     if (ptr) {
-        int count = s->m_c;
         int i;
         int c;
+        int count = s->m_c;
         for (i = 0; i < count; i++) {
             c = *ptr;
             ptr++;
@@ -262,8 +262,7 @@ int Func00405950(void *amx, CUnk004058D0 *s)
             int cell;
             if (Helper0049FF46(&cell, 4, 1, s->m_4) != 1)
                 break;
-            int v = *Helper00401020(&cell);
-            *ptr = v;
+            *ptr = *Helper00401020(&cell);
             ptr++;
         }
         return i;
@@ -350,9 +349,9 @@ struct CUnk0040AD40 {
 
 void Func0040AD40(CUnk0040AD40 *p)
 {
+    int i = 0;
     void *arr[0x28];
     memset(arr, 0, sizeof(arr));
-    int i = 0;
     while (p->m_8) {
         CNode0040AD40 *q = p->m_8;
         p->m_8 = q->m_8;
@@ -454,11 +453,10 @@ struct CUnk0040E030 {
 
 int Func0040E030(CUnk0040E030 *p, CUnk0040E030 *a)
 {
-    CUnk0040E030 *pp = p;
     int i;
     Helper00407E50(a->m_0->m_44);
-    for (i = 0; i < pp->m_3a; i++)
-        Helper0040D400(&a->m_3c[i], &pp->m_3c[i]);
+    for (i = 0; i < p->m_3a; i++)
+        Helper0040D400(&a->m_3c[i], &p->m_3c[i]);
     Helper00407E90(a->m_0->m_44);
     return 0;
 }
@@ -474,7 +472,8 @@ int Func0040E530(CUnk0040E530 *p, int v)
 {
     int r = 0;
     if (p) {
-        r = Helper0040E500(v, p);
+        int vv = v;
+        r = Helper0040E500(vv, p);
         if (v & 1)
             r = Func0040E530(p->m_c, v) + Func0040E530(p->m_8, v) + r;
     }
@@ -693,14 +692,14 @@ int Func0042D470(CUnk0042D470 *p0, int a, int b, int c)
         if (r)
             return r;
     }
-    int bb = b;
-    int cc = c;
-    return Helper00428400(a, p, bb, cc, 0);
+    return Helper00428400(a, p, b, c, 0);
 }
 
 // 0x0042db30
 int Func0042DB30(CUnk0042D470 *p0, int a, int b, int c)
 {
+    int bb = b;
+    int cc = c;
     CUnk0042D470 *p = p0;
     int r;
     if (p->m_43 >= 2) {
@@ -712,8 +711,6 @@ int Func0042DB30(CUnk0042D470 *p0, int a, int b, int c)
         return 4;
     if (!p->m_40)
         return 8;
-    int bb = b;
-    int cc = c;
     return Helper00428400(a, p, bb, cc, 1);
 }
 #pragma auto_inline(on)
@@ -894,15 +891,14 @@ struct CUnk0044E610 {
 
 void CUnk0044E610::Wrap(CNode0044E610 *arg, CList0044E610 *s)
 {
-    int i = 0;
-    CNode0044E610 *a = arg;
     if (!s->m_0) {
         s->Method0044E360(&arg);
         return;
     }
     if (s->m_4)
         s->m_8 = (CNode0044E610 **)s->m_4;
-    while ((*s->m_8)->m_4 < a->m_4) {
+    int i = 0;
+    while ((*s->m_8)->m_4 < arg->m_4) {
         s->Method0045BA80();
         if (++i == s->m_0) {
             if (s->m_4)
@@ -977,7 +973,8 @@ char *CUnk0044EF80::Wrap(char flag)
     strcpy(g_buf0044EF80, Import004B2258(m_0));
     if (flag) {
         strcat(g_buf0044EF80, ":");
-        Helper004A1DB8(m_4, g_buf0044EF80 + strlen(g_buf0044EF80), 10);
+        int len = strlen(g_buf0044EF80);
+        Helper004A1DB8(m_4, g_buf0044EF80 + len, 10);
     }
     return g_buf0044EF80;
 }
@@ -1217,13 +1214,13 @@ void CUnk00452170::Wrap(char *data, int a, int b, int c, unsigned char d,
     char *buf = (char *)Helper004A12F1(len);
     elem->m_24 = buf;
     memcpy(buf, data, len);
-    elem->m_c = d;
-    elem->m_11 = f;
-    elem->m_13 = g;
     elem->m_0 = a;
     elem->m_4 = b;
     elem->m_8 = c;
+    elem->m_c = d;
     elem->m_d = e;
+    elem->m_11 = f;
+    elem->m_13 = g;
     elem->m_14 = h;
     elem->m_28 = 0;
     inner->Method00450C80();
@@ -1495,8 +1492,8 @@ struct CUnk0045BBA0 {
 
 void CUnk0045BBA0::Wrap(int outIndex, int index, unsigned short *out)
 {
-    CSub0045BBA0 *dst = m_cc[outIndex];
     CSub0045BBA0 *src = m_d0[outIndex];
+    CSub0045BBA0 *dst = m_cc[outIndex];
     out[0] = src->m_8[0];
     dst->m_8[dst->m_4] = src->m_8[0];
     dst->m_48[dst->m_4] = src->m_48[0];
@@ -1573,14 +1570,13 @@ struct CUnk0045C490 {
 
 void CUnk0045C490::Wrap(void *data, int a, int b, int c, unsigned char flag)
 {
-    volatile unsigned char *pf = &flag;
-    if (*pf) {
-        if (!((m_b8 | m_bc) && !m_40.Method0045B3B0())) {
+    if (flag) {
+        if (!((m_bc | m_b8) && !m_40.Method0045B3B0())) {
             m_b8 = a;
             m_bc = b;
         }
     }
-    if (*pf) {
+    if (flag) {
         void *p = m_728.Method0045BD60();
         memcpy(p, data, 0x40);
         m_58.Method0044E2A0(&p);
@@ -1639,20 +1635,21 @@ unsigned char CUnk0045D440::Wrap()
 {
     CRing0045D440 *r = m_6c;
     for (unsigned int i = 0; i < 4; i++, r++) {
-        if (RingSize0045D440(r) != 0)
+        if (RingSize0045D440(r) > 0)
             return 1;
     }
-    if (m_1c.Method0045C5E0() != 0)
+    if (m_1c.Method0045C5E0() > 0)
         return 1;
     if (!m_40.Method0045B3B0())
         return 1;
-    if (RingSize0045D440(&m_10) != 0)
+    if (RingSize0045D440(&m_10) > 0)
         return 1;
-    if (m_4 != 0)
+    if (m_4 > 0)
         return 1;
-    if (m_a8.Method0045B300() != 0)
+    if (m_a8.Method0045B300() > 0)
         return 1;
-    return 0;
+    else
+        return 0;
 }
 
 // 0x0045def0
@@ -1681,12 +1678,11 @@ extern void Helper0045B660(void);
 
 void CUnk0045DEF0::Wrap(CArg0045DEF0 *arg)
 {
-    unsigned char index = arg->m_10;
-    if (index < 0x20) {
+    if (arg->m_10 < 0x20) {
         CNode0045DEF0 *node;
-        if (index < m_4 && (node = m_0[index]) != 0) {
+        if (arg->m_10 < m_4 && (node = m_0[arg->m_10]) != 0) {
             if (node->m_0)
-                Method0045C470(index);
+                Method0045C470(arg->m_10);
         } else {
             CNode0045DEF0 *tmp = (CNode0045DEF0 *)Helper004A12F1(0xc);
             CNode0045DEF0 *fresh = 0;
@@ -1694,8 +1690,8 @@ void CUnk0045DEF0::Wrap(CArg0045DEF0 *arg)
                 tmp->Method0045B660();
                 fresh = tmp;
             }
-            Method0045B310(fresh, 0, index);
-            node = m_0[index];
+            Method0045B310(fresh, 0, arg->m_10);
+            node = m_0[arg->m_10];
         }
         if (node->m_4)
             node->m_8 = node->m_4->m_4;
@@ -1730,24 +1726,18 @@ static __declspec(noinline) void Helper0040D400(void *a, void *b)
 // 0x0040d250 call site (original `mov eax,esi` was missing).
 static __declspec(noinline) void Helper0040D1E0(void *p0, ...)
 {
-    // Local copy mirrors real mov ebx,eax: p0 arrives in EAX, the
-    // copy is the preserved register. Calling Func0040D250 here
-    // made the convention stack-arg (mutual recursion); an extern
-    // stand-in keeps the same call shape without the cycle.
-    void *p = p0;
-    unsigned short w = ((unsigned short *)p)[0xe];
-    void *q = *(void **)p;
-    void **slot = &((void **)p)[8];
-    void *fn = *slot;
-    void *arg = ((void **)p)[5];
+    unsigned short w = ((unsigned short *)p0)[0xe];
+    void *q = *(void **)p0;
     if (!(w & 0x2460))
         return;
     if (w & 0x2000) {
         Helper00407E50(q);
         Helper0041A910(p0, 0);
     } else if (w & 0x400) {
+        void **slot = &((void **)p0)[8];
+        void *fn = *slot;
         if (fn) {
-            ((void (*)(void *))fn)(arg);
+            ((void (*)(void *))fn)(((void **)p0)[5]);
             *slot = 0;
         }
     } else if (w & 0x20) {
@@ -1820,20 +1810,15 @@ extern void Helper004158D0(void *a, void *field);
 extern void Helper0040FCE0X(void *a, void *field);
 static __declspec(noinline) void Helper0040FC60(void *a0, void *p)
 {
-    void *a = a0;
-    void **q = (void **)p;
-    Helper0040F240(a, q[2]);
-    void *x = q[0];
-    Helper0040E580(x);
-    Helper004158D0(a, q[3]);
-    x = q[4];
-    Helper0040E580(x);
-    Helper004158D0(a, q[5]);
-    x = q[6];
-    Helper0040E580(x);
-    Helper0040FCE0X(a, q[7]);
-    Helper004158D0(a, q[0xa]);
-    Helper004158D0(a, q[0xb]);
+    Helper0040F240(a0, ((void **)p)[2]);
+    Helper0040E580(((void **)p)[0]);
+    Helper004158D0(a0, ((void **)p)[3]);
+    Helper0040E580(((void **)p)[4]);
+    Helper004158D0(a0, ((void **)p)[5]);
+    Helper0040E580(((void **)p)[6]);
+    Helper0040FCE0X(a0, ((void **)p)[7]);
+    Helper004158D0(a0, ((void **)p)[0xa]);
+    Helper004158D0(a0, ((void **)p)[0xb]);
 }
 static __declspec(noinline) void Helper0040E580(void *field)
 {

@@ -218,18 +218,13 @@ int Func00404200(void *amx, int *params)
     int col = 0;
     int value = 0;
     int sign = 1;
-    ch = Helper004B0AB8_37A();
-    if (ch == -1)
-        return sign * value;
-    for (;;) {
+    while ((ch = Helper004B0AB8_37A()) != -1) {
         int digit;
         if (col == 0) {
             if (ch == '-') {
                 sign = -1;
                 Helper00404150_37A(ch, &col);
-                ch = Helper004B0AB8_37A();
-                if (ch == -1)
-                    break;
+                continue;
             } else {
                 sign = 1;
                 goto digit;
@@ -237,7 +232,7 @@ int Func00404200(void *amx, int *params)
         }
         if (col > 1 || (col > 0 && value > 0)) {
             int r = Helper004041B0_37A(amx, ch, params + 2,
-                                       (params[0] >> 2) - 1);
+                                       (int)(((unsigned int)params[0] >> 2) - 1));
             if (r) {
                 if (r > 0)
                     Helper00404150_37A(ch, &col);
@@ -265,9 +260,7 @@ int Func00404200(void *amx, int *params)
             value = value * base + digit;
         }
     next:
-        ch = Helper004B0AB8_37A();
-        if (ch == -1)
-            break;
+        ;
     }
     return sign * value;
 }
@@ -576,7 +569,7 @@ static char *Func004053D037B(char *src, char *dst, unsigned int size)
                     return 0;
             }
         }
-        if (strlen(src) >= size - strlen(dst))
+        if (strlen(dst) + strlen(src) >= size)
             return 0;
         strcat(dst, src);
     }
@@ -817,12 +810,15 @@ int Func0040693037B(void *amx, CUnk00406930 *params)
         endAddr = params->m_4 + (lenSrc + lenDst) * 4 + 3;
     if (Helper004061C037B(amx, endAddr))
         return Helper004030F037B(amx, 10);
-    if (*dst == 0) {
-        if ((unsigned int)*src > 0xffffff)
-            Func00405F6037B(src, dst, 0, lenSrc);
-        else
-            Helper0040610037B(src, lenSrc, dst);
-        return 1;
+    {
+        int *d = dst;
+        if (*d == 0) {
+            if ((unsigned int)*src > 0xffffff)
+                Func00405F6037B(src, d, 0, lenSrc);
+            else
+                Helper0040610037B(src, lenSrc, d);
+            return 1;
+        }
     }
     if ((unsigned int)*dst > 0xffffff) {
         i = lenSrc + lenDst;
@@ -2733,7 +2729,7 @@ struct CUnk004519C0 {
 void CUnk004519C0::Method(char *name, int timeout)
 {
     int tick = Helper0044E910_37E();
-    if (strncmp(name, g_sz004BAA98, 10) == 0)
+    if (memcmp(name, g_sz004BAA98, 10) == 0)
         return;
     if (!name || !*name)
         return;
@@ -2799,12 +2795,14 @@ int Anchor37F4(void *p, int i)
            Func00404EF0((int *)p, (char *)p + i, (unsigned int)(i + 3),
                         i + 4) +
            (Func004053D037B((char *)p + i, dst, (unsigned int)(i + 5)) != 0) +
-           Func0040DA70_37C((unsigned int)i, (const unsigned char *)p,
-                            (CUnk0040DA70 *)p) +
+           Func0040DA70_37C((unsigned int)(i + 6),
+                            (const unsigned char *)p + i,
+                            (CUnk0040DA70 *)dst) +
            Func00410A30_37C((const char *)p + i, &token) +
-           (Func00419820_37C((CUnk00419820 *)p, (char *)p, i) != 0) +
-           Func0041C8B0_37D(i + 8, (CParse37D *)p, (CSelect37D *)p,
-                            (CDest37D *)p, (CDest37D *)((char *)p + i),
+           (Func00419820_37C((CUnk00419820 *)p, dst, i + 7) != 0) +
+           Func0041C8B0_37D(i + 8, (CParse37D *)p,
+                            (CSelect37D *)((char *)p + i),
+                            (CDest37D *)dst, (CDest37D *)((char *)p + i),
                             i + 9, (char *)p + i, i + 10, i + 11) +
            token;
 }

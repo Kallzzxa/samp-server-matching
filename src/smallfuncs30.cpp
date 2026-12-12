@@ -841,8 +841,8 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
         unsigned short &cnt = *count;
         if (out) {
             int found = 0;
-            CEntry0044FF40 *e = m_33c;
-            for (int i = m_8; i > 0; i--, e++) {
+            for (unsigned short i = 0; i < m_8; i++) {
+                CEntry0044FF40 *e = &m_33c[i];
                 if (e->m_0 && e->m_cb0 == 8) {
                     if (found < cnt) {
                         *out = *(CId30 *)((char *)e + 1);
@@ -854,8 +854,8 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
             cnt = (unsigned short)found;
         } else {
             int found = 0;
-            CEntry0044FF40 *e = m_33c;
-            for (int i = m_8; i > 0; i--, e++) {
+            for (unsigned short i = 0; i < m_8; i++) {
+                CEntry0044FF40 *e = &m_33c[i];
                 if (e->m_0 && e->m_cb0 == 8) {
                     found++;
                 }
@@ -1127,25 +1127,25 @@ void Func004511E0(unsigned int *a, unsigned int bits)
         unsigned int prev = a[0];
         a[0] = prev << rem;
         unsigned int cur = a[1];
-        a[1] = (prev >> (32 - rem)) | (cur << rem);
+        a[1] = (cur << rem) | (prev >> (32 - rem));
         prev = cur;
         cur = a[2];
-        a[2] = (prev >> (32 - rem)) | (cur << rem);
+        a[2] = (cur << rem) | (prev >> (32 - rem));
         prev = cur;
         cur = a[3];
-        a[3] = (prev >> (32 - rem)) | (cur << rem);
+        a[3] = (cur << rem) | (prev >> (32 - rem));
         prev = cur;
         cur = a[4];
-        a[4] = (prev >> (32 - rem)) | (cur << rem);
+        a[4] = (cur << rem) | (prev >> (32 - rem));
         prev = cur;
         cur = a[5];
-        a[5] = (prev >> (32 - rem)) | (cur << rem);
+        a[5] = (cur << rem) | (prev >> (32 - rem));
         prev = cur;
         cur = a[6];
-        a[6] = (prev >> (32 - rem)) | (cur << rem);
+        a[6] = (cur << rem) | (prev >> (32 - rem));
         prev = cur;
         cur = a[7];
-        a[7] = (prev >> (32 - rem)) | (cur << rem);
+        a[7] = (cur << rem) | (prev >> (32 - rem));
     }
 }
 
@@ -1272,7 +1272,8 @@ struct CUnk00451910 {
     virtual void V19();
     virtual void V20();
     virtual unsigned char V21(int a1, int a2, int a3, int a4, int a5,
-                              int a6, CId30 id, ...);
+                              int a6, CId30 id, int a8, int a9, int a10,
+                              int a11, int a12);
     unsigned char Method(int a1, void *a2, int a3, int a4, int a5,
                          unsigned int a6, int a7, int a8, int a9, int a10,
                          int a11, int a12);
@@ -1315,16 +1316,15 @@ void Func00452E40(void *a1, int a2, int a3, int a4, int a5, void *a6,
     unsigned int *p6 = (unsigned int *)a4;
     unsigned int *p10 = (unsigned int *)a5;
     unsigned int local2[8];
-    unsigned int local1[8] = {((unsigned int *)a1)[0],
-                               ((unsigned int *)a1)[1],
-                               ((unsigned int *)a1)[2],
-                               ((unsigned int *)a1)[3], 0, 0, 0, 0};
+    unsigned int local1[8];
     unsigned int local4[4];
+    *(C4Limbs30 *)local1 = *(C4Limbs30 *)a1;
+    local1[4] = 0;
+    local1[5] = 0;
+    local1[6] = 0;
+    local1[7] = 0;
     Helper004517F0(local1, a2);
-    local2[0] = p6[0];
-    local2[1] = p6[1];
-    local2[2] = p6[2];
-    local2[3] = p6[3];
+    *(C4Limbs30 *)local2 = *(C4Limbs30 *)p6;
     local2[4] = 0;
     local2[5] = 0;
     local2[6] = 0;

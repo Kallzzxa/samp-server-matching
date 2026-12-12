@@ -365,7 +365,6 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 // 0x0046d2a0 / 0x0046d320 (printf wide/narrow string field)
 void Func0046D2A0(char **out, int *rem, const int *s, int width)
 {
-    int pad;
     char *p = *out;
     int n = 0;
     if (!s) {
@@ -386,19 +385,19 @@ void Func0046D2A0(char **out, int *rem, const int *s, int width)
         n = *rem;
     }
     *rem -= n;
-    pad = width - n;
+    width -= n;
     if (n != 0) {
         int i = n;
         do {
             *p++ = (char)*s++;
         } while (--i != 0);
     }
-    while (pad > 0) {
+    while (width > 0) {
         if (*rem == 0) {
             break;
         }
         (*rem)--;
-        pad--;
+        width--;
         *p++ = ' ';
     }
     *out = p;
@@ -406,7 +405,6 @@ void Func0046D2A0(char **out, int *rem, const int *s, int width)
 
 void Func0046D320(char **out, int *rem, const char *s, int width)
 {
-    int pad;
     char *p = *out;
     int n = 0;
     if (!s) {
@@ -427,19 +425,19 @@ void Func0046D320(char **out, int *rem, const char *s, int width)
         n = *rem;
     }
     *rem -= n;
-    pad = width - n;
+    width -= n;
     if (n != 0) {
         int i = n;
         do {
             *p++ = *s++;
         } while (--i != 0);
     }
-    while (pad > 0) {
+    while (width > 0) {
         if (*rem == 0) {
             break;
         }
         (*rem)--;
-        pad--;
+        width--;
         *p++ = ' ';
     }
     *out = p;
@@ -667,15 +665,14 @@ int Func004715D0(void *amx, int *params)
 {
     CPool004715D0 *pool = g_004FC438->m_c;
     unsigned short id = (unsigned short)params[1];
-    float f = 0;
+    float r = 0;
     if (pool && id < 2000 && pool->m_2014[id] && pool->m_3f54[id]) {
         float x = *(float *)&params[2];
         float y = *(float *)&params[3];
         float z = *(float *)&params[4];
-        float r = pool->m_3f54[id]->Wrap(x, y, z);
-        return *(int *)&r;
+        r = pool->m_3f54[id]->Wrap(x, y, z);
     }
-    return *(int *)&f;
+    return *(int *)&r;
 }
 
 // 0x00472fb0 (PAWN native: player time to cells)
@@ -898,7 +895,7 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
     }
     CIter004827F0 it(y);
     if (y == m_4 || (unsigned int)*key < (unsigned int)y->m_key) {
-        return CIter004827F0(m_4);
+        it = CIter004827F0(m_4);
     }
     return it;
 }
@@ -1070,13 +1067,14 @@ void CUnk00493C10::Wrap(unsigned short id, unsigned char type, int a, int b)
 {
     if (m_8) {
         int prio = 9;
-        if (type == 3) {
+        int t = type;
+        if (t == 3) {
             prio = 8;
         }
         if (id < 1000 && m_8->m_24de4[id]) {
             CId00493C10 pid;
-            CId00493C10 got = *m_40->GetId(&pid, id);
-            m_40->Send00493C10(a, b, 1, prio, type, got, 0, 0);
+            m_40->GetId(&pid, id);
+            m_40->Send00493C10(a, b, 1, prio, t, pid, 0, 0);
         }
     }
 }
@@ -1160,8 +1158,8 @@ void CUnk004963F0::Wrap()
                 m_0->Helper0046DBF0(j);
             }
         }
-        i++;
         j++;
+        i++;
     } while (i != 1000);
 }
 
@@ -1341,11 +1339,11 @@ int Func004A3359(char *buf, const char *fmt, void *args)
 // 0x0049f768 (atol)
 long Func0049F768(const char *str)
 {
+    const unsigned char *s = (const unsigned char *)str;
     CLoc0049F768 *loc = Helper004A577D()->m_64;
     if (loc != g_004EC39C) {
         loc = Helper004A5709();
     }
-    const unsigned char *s = (const unsigned char *)str;
     for (;;) {
         int c = *s;
         int r;

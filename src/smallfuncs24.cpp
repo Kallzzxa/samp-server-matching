@@ -505,13 +505,12 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // declaring in reverse slot order (r, x, y) mirrors the
     // scheduling of the x initializer (x[4]=1 stored early
     // via a register, not as a late immediate).
-    unsigned int r[8];
+    unsigned int y[8];
     // Orig stores x[4]=1 early via ECX, interleaved with
     // the zero stores; the full initializer deferred it to
     // a late immediate store.  Zero-init + separate assign.
-    unsigned int x[8] = {0};
-    x[4] = 1;
-    unsigned int y[8];
+    unsigned int x[8] = {0, 0, 0, 0, 1, 0, 0, 0};
+    unsigned int r[8];
     *(CBig4_24 *)y = *(CBig4_24 *)a;
     memset(&y[4], 0, 16);
     Helper004528C0(x, y, r);
@@ -710,16 +709,16 @@ void CUnk0045B670::Wrap(void **val)
         m_8->m_8 = m_4;
         // Orig loads *val before m_8 here; a v local forces
         // that order (direct store computed m_8 first).
-        void *v = *val;
-        m_8->m_0 = v;
+        m_8->m_0 = *val;
         m_0 = 2;
         m_8 = m_4;
     } else {
+        void *v = *val;
         CNode0045B670 *node =
             (CNode0045B670 *)Helper004A12F1(0xc);
         // No v local here: orig val in EDX / value in ECX,
         // the v local swapped them.
-        node->m_0 = *val;
+        node->m_0 = v;
         node->m_4 = m_8;
         node->m_8 = m_8->m_8;
         m_8->m_8->m_4 = node;
@@ -920,12 +919,12 @@ int Func004708E0(void *amx, int *params)
     // Nested-positive pool check plus the widened ushort
     // lvalue are the shapes for those two forms.
     CId24 id;
+    unsigned short pid;
     if ((unsigned short)params[1] < 1000) {
         // Slot in a named local: orig tests it in ECX and
         // pushes EDI only at the virtual call (obj put the
         // slot in EDI and pushed it at entry).
-        void *slot = g_004FC438->m_8->m_24de4[(unsigned short)params[1]];
-        if (slot) {
+        if (g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
             g_004FC438->m_40->Method004708E0(&id, params[1]);
             char *name = g_004FC438->m_8->GetName(
                 (unsigned short)params[1]);
@@ -933,7 +932,7 @@ int Func004708E0(void *amx, int *params)
                                        g_sz004BE4E0);
             // Orig xor ecx,ecx / mov cx,[params+4]: a fresh
             // ushort local widened at the call, not movzx.
-            unsigned short pid = (unsigned short)params[1];
+            pid = (unsigned short)params[1];
             g_004FC438->Method00494040(pid);
             return 1;
         }

@@ -151,8 +151,8 @@ struct CObj00466C00_40a {
     int m_2f;
     int m_33;
     int m_37;
-    unsigned short m_3b;
-    unsigned short m_3d;
+    short m_3b;
+    short m_3d;
 };
 #pragma pack(pop)
 
@@ -867,7 +867,7 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
                           (w[i - 15] >> 3);
         unsigned int s1 = ROTR40B(w[i - 2], 17) ^ ROTR40B(w[i - 2], 19) ^
                           (w[i - 2] >> 10);
-        w[i] = s0 + s1 + w[i - 16] + w[i - 7];
+        w[i] = w[i - 16] + s0 + w[i - 7] + s1;
     }
     unsigned int a = ctx->m_4c[0];
     unsigned int b = ctx->m_4c[1];
@@ -1150,17 +1150,21 @@ unsigned char CUnk0046C6D0::Wrap(unsigned short a, unsigned short b,
 {
     int retval = 1;
     int idx;
-    CVec3_40b localE = *e;
-    CVec3_40b localF = *f;
+    int e0 = e->m_0;
+    int e4 = e->m_4;
+    int e8 = e->m_8;
+    int f0 = f->m_0;
+    int f4 = f->m_4;
+    int f8 = f->m_8;
     for (int i = 0; i < 16; i++) {
         if (m_0[i] &&
             Helper00401710_40b(m_0[i], g_sz004BBEE4_40b, &idx) == 0) {
-            Helper00401C50_40b(m_0[i], localF.m_8);
-            Helper00401C50_40b(m_0[i], localF.m_4);
-            Helper00401C50_40b(m_0[i], localF.m_0);
-            Helper00401C50_40b(m_0[i], localE.m_8);
-            Helper00401C50_40b(m_0[i], localE.m_4);
-            Helper00401C50_40b(m_0[i], localE.m_0);
+            Helper00401C50_40b(m_0[i], f8);
+            Helper00401C50_40b(m_0[i], f4);
+            Helper00401C50_40b(m_0[i], f0);
+            Helper00401C50_40b(m_0[i], e8);
+            Helper00401C50_40b(m_0[i], e4);
+            Helper00401C50_40b(m_0[i], e0);
             Helper00401C50_40b(m_0[i], c);
             Helper00401C50_40b(m_0[i], b);
             Helper00401C50_40b(m_0[i], a);
@@ -1521,7 +1525,7 @@ struct CPool40c {
     char _pad[0x2014];
     int m_2014[2000];
     CElem40c *m_3f54[2000];
-    unsigned short Method00467530(int model, CVec40c *pos, int rx, int ry,
+    int Method00467530(int model, CVec40c *pos, int rx, int ry,
                                   int rz, int timeout);
     CElem40c *Method00467470(int id);
     __forceinline CElem40c *Get(unsigned short id)
@@ -1644,8 +1648,8 @@ unsigned short Func00470070(CObjArg40c *s)
 {
     CVec40c vec;
     vec.m_0 = s->m_8;
-    vec.m_8 = s->m_10;
     vec.m_4 = s->m_c;
+    vec.m_8 = s->m_10;
     int id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, &vec, s->m_14, s->m_18, s->m_1c, 0x1d4c0);
     if (s->m_4 == 0x21a) {
@@ -1671,16 +1675,15 @@ unsigned short Func00470070(CObjArg40c *s)
 unsigned short Func004701C0(CObjArg40c *s)
 {
     int size = s->m_0 / 4;
-    int timeout = -1;
-    if (s->m_20 != -1)
-        timeout = s->m_20 * 1000;
+    int timeout = s->m_20 == -1 ? -1 : s->m_20 * 1000;
     CVec40c vec;
     vec.m_0 = s->m_8;
-    vec.m_8 = s->m_10;
     vec.m_4 = s->m_c;
-    unsigned short id = g_004FC438_40c->m_c->Method00467530(
+    vec.m_8 = s->m_10;
+    int id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, &vec, s->m_14, s->m_18, s->m_1c, timeout);
-    if (id && id != 0xffff && size >= 9 && s->m_24)
+    if ((unsigned short)id && (unsigned short)id != 0xffff && size >= 9 &&
+        s->m_24)
         g_004FC438_40c->m_c->Method00467470(id)->Method00489A60();
     if (s->m_4 == 0x21a) {
         g_004FC438_40c->m_c->Method00467530(0x23a, &vec, s->m_14, s->m_18,
@@ -2256,11 +2259,11 @@ int Func00477ED0_40d(void *amx, int *params)
 {
     char buf[512];
     char host[256];
-    int cell;
-    int len;
-    char *str1;
     int cell2;
+    char *str1;
+    int len;
     int len2;
+    int cell;
     char *str2;
     Helper40d_00403100(amx, params[1], &cell);
     Helper40d_004031D0(cell, &len);

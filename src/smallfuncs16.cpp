@@ -80,28 +80,52 @@ int Func00403350(char *buf, int *cells, int pack, unsigned int size)
     if ((unsigned int)*cells > 0xffffff) {
         int cell = 0;
         int shift = 3;
-        if (size > 0) {
+        if (size <= 0)
+            goto done;
+        for (;;) {
+            if (shift == 3) {
+                cell = *cells;
+                cells++;
+            }
+            int v = cell >> (shift * 8);
+            if (pack)
+                ((short *)buf)[i] = (char)v;
+            else
+                buf[i] = (char)v;
+            if (!buf[i++])
+                break;
+            shift = (shift - 1) & 3;
+            if ((unsigned int)i >= size)
+                goto done;
+        }
+    } else if (pack) {
+        if (*cells) {
             for (;;) {
-                if (shift == 3)
-                    cell = *cells++;
-                if (pack)
-                    ((short *)buf)[i] = (char)(cell >> (shift * 8));
-                else
-                    buf[i] = (char)(cell >> (shift * 8));
-                if (!buf[i++])
-                    break;
-                shift = (shift - 1) & 3;
                 if ((unsigned int)i >= size)
+                    goto done;
+                ((short *)buf)[i] = (short)*cells;
+                cells++;
+                int next = *cells;
+                i++;
+                if (!next)
                     break;
             }
         }
-    } else if (pack) {
-        while ((unsigned int)i < size && *cells)
-            ((short *)buf)[i++] = (short)*cells++;
     } else {
-        while ((unsigned int)i < size && *cells)
-            buf[i++] = (char)*cells++;
+        if (*cells) {
+            for (;;) {
+                if ((unsigned int)i >= size)
+                    goto done;
+                buf[i] = (char)*cells;
+                cells++;
+                int next = *cells;
+                i++;
+                if (!next)
+                    break;
+            }
+        }
     }
+done:
     if ((unsigned int)i >= size)
         i = (int)size - 1;
     if (i >= 0)
@@ -191,14 +215,13 @@ extern int Helper0049F1BE(unsigned short *s);
 int Func00403610(void *amx, int *addr, int **phys, char *str, int pack,
                  int useWchar)
 {
-    int savedPack;
+    int savedPack = pack;
     unsigned int len;
     if (useWchar) {
         len = Helper0049F1BE((unsigned short *)str);
     } else {
         len = strlen(str);
     }
-    savedPack = pack;
     len++;
     if (savedPack) {
         len = (len + 3) >> 2;
@@ -463,16 +486,16 @@ void Func0040FFE0(int a, CUnk0040FFE0 *s, int b, int c)
     s->m_c = Helper00422300(a, s->m_c, b, c);
     Func0040FFE0(a, s->m_1c, b, c);
     CList0040FFE0 *list = s->m_8;
-    if (list) {
-        int count = list->m_0;
-        if (count > 0) {
-            CElem0040FFE0 *p = list->m_18;
-            do {
-                Func0040FFE0(a, p->m_0, b, c);
-                p++;
-            } while (--count);
-        }
-    }
+    if (!list)
+        return;
+    int count = list->m_0;
+    if (count <= 0)
+        return;
+    CElem0040FFE0 *p = list->m_18;
+    do {
+        Func0040FFE0(a, p->m_0, b, c);
+        p++;
+    } while (--count);
 }
 
 // 0x00409460 (seek + read file, zero-fill short read)
@@ -520,13 +543,13 @@ extern int Helper004016B0(void *amx, int index, char *out);
 int Func00401710(void *amx, char *name, int *out)
 {
     int count;
-    int lo;
     int hi;
+    int lo;
     int mid;
     char buf[32];
     Helper00401690(amx, &count);
-    lo = 0;
     hi = count - 1;
+    lo = 0;
     if (hi >= 0) {
         do {
             mid = (lo + hi) / 2;
@@ -689,8 +712,9 @@ void Func004078C0(CUnk004078C0 *p)
     int e = b - d;
     int f = (int)((double)e * g_004B6A30);
     p->m_10 = b - (int)((double)f * g_004B6A28) - d;
-    p->m_c = f < 14 ? f - 1 : f - 13;
-    p->m_8 = p->m_c > 2 ? c - 4716 : c - 4715;
+    int month = f < 14 ? f - 1 : f - 13;
+    p->m_c = month;
+    p->m_8 = month > 2 ? c - 4716 : c - 4715;
     p->m_28 = 1;
 }
 
@@ -876,11 +900,14 @@ __int64 Func0040D280(double d)
 {
     __int64 lim;
     lim = (__int64)0x8000000000000000;
-    if ((double)lim > d)
-        return lim;
+    if (!((double)lim > d))
+        goto check;
+retmin:
+    return (__int64)0x8000000000000000;
+check:
     lim = (__int64)0x7fffffffffffffff;
     if ((double)lim < d)
-        return (__int64)0x8000000000000000;
+        goto retmin;
     return (__int64)d;
 }
 

@@ -67,6 +67,11 @@ void SHA1::Transform(unsigned long * const state,
                      const unsigned char * const buffer)
 {
     unsigned long a, b, c, d, e;
+    /* Local base pointer: orig keeps &block in EAX for the whole
+       function (disp8 block[i] accesses); indexing the member
+       through this instead makes block[2..15] disp32 accesses
+       (this+0x7c..0xb0) and inflates the function by ~1 KB. */
+    unsigned long *block = this->block;
 
     /* Copy buffer to block */
     memcpy(block, buffer, 64);

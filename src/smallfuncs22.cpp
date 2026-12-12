@@ -243,12 +243,6 @@ struct CSub00481510 {
 // 0x00481450 (ctor: two strings, heap sub-object, zeroed tail)
 // Strings are direct members (not a base) so each gets its own EH
 // state: orig state 0/1 around the member inits, 2 for the alloc.
-struct CPair00481450 {
-    CStr22 m_0;
-    int m_18;
-    CStr22 m_1c;
-};
-
 #pragma pack(push, 1)
 struct CUnk00481450 {
     CAlloc00481450 *m_0;
@@ -256,7 +250,9 @@ struct CUnk00481450 {
     int m_8;
     int m_c;
     char _pad0[4];
-    CPair00481450 m_14;
+    CStr22 m_14;
+    int m_2c;
+    CStr22 m_30;
     unsigned char m_48;
     char _pad[4];
     char m_4d[0x28];
@@ -497,9 +493,9 @@ struct CUnk00489C40 {
 void CUnk00489C40::Wrap(int v)
 {
     CBit22 bs;
-    unsigned short w = m_64;
-    bs.Write((char *)&w, 16, 1);
-    int x = v;
+    int x = m_64;
+    bs.Write((char *)&x, 16, 1);
+    x = v;
     bs.Write((char *)&x, 32, 1);
     ((CNet22S *)g_p004FC438)->SendB00493B20(g_sz004BF12C, &bs, m_64,
                                             0xffff, 2);
@@ -518,9 +514,9 @@ struct CUnk00489D10 {
 void CUnk00489D10::Wrap(int id, int a, int b, int c)
 {
     CBit22 bs;
-    unsigned short w = m_64;
-    bs.Write((char *)&w, 16, 1);
-    int x = a;
+    int x = m_64;
+    bs.Write((char *)&x, 16, 1);
+    x = a;
     bs.Write((char *)&x, 32, 1);
     x = b;
     bs.Write((char *)&x, 32, 1);
@@ -565,10 +561,10 @@ struct CUnk00485890 {
 void CUnk00485890::Wrap(int v)
 {
     CBit22 bs;
-    unsigned short w = m_2d53;
+    int x = m_2d53;
     m_3024 = v;
-    bs.Write((char *)&w, 16, 1);
-    int x = v;
+    bs.Write((char *)&x, 16, 1);
+    x = v;
     bs.Write((char *)&x, 32, 1);
     ((CNet22S *)g_p004FC438)->SendAll00493960(g_sz004BE930, &bs, 0xffff, 2);
 }
@@ -816,7 +812,10 @@ void CUnk004844B0::Wrap(float a, float b, float c, float d)
     } else {
         Write0();
     }
-    Write16((int)(fabs(b) * 65535.0));
+    {
+        int v = (int)(fabs(b) * 65535.0);
+        Write((char *)&v, 16, 1);
+    }
     Write16((int)(fabs(c) * 65535.0));
     Write16((int)(fabs(d) * 65535.0));
 }
@@ -873,12 +872,17 @@ void CUnk00487730::Wrap()
                 Method00486270(i);
             }
         }
-        m_8c = m_2ffb;
-        m_2d05 = m_2ffb;
-        m_84 = m_2ff3;
-        m_88 = m_2ff7;
-        m_2cfd = m_2ff3;
-        m_2d01 = m_2ff7;
+        {
+            int z = m_2ffb;
+            int x = m_2ff3;
+            int y = m_2ff7;
+            m_8c = z;
+            m_2d05 = z;
+            m_84 = x;
+            m_88 = y;
+            m_2cfd = x;
+            m_2d01 = y;
+        }
         m_3022 = 0;
         m_2cf9 = 1;
         Method00484290(0);
@@ -959,8 +963,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
             return;
         }
     }
-    unsigned short pid = m_2d53;
-    pool->Method00467860(id, pid);
+    pool->Method00467860(id, m_2d53);
     m_53d[uid]++;
     m_2cc9++;
     CSub22B *subB = g_pNet00483AA0->m_4;
@@ -1677,7 +1680,10 @@ struct CUnk00488F20 {
 int CUnk00488F20::Wrap(char *s)
 {
     int id;
-    for (id = 0; id < 800 && m_bea0[id]; id++) {
+    for (id = 0; id < 800; id++) {
+        if (!m_bea0[id]) {
+            break;
+        }
     }
     if (id == 800) {
         return -1;
@@ -1685,8 +1691,8 @@ int CUnk00488F20::Wrap(char *s)
     if (strlen(s) > 0x28) {
         return -1;
     }
-    CElem00488F20 *elem = &m_elem[id];
     Helper00468D20(s);
+    CElem00488F20 *elem = &m_elem[id];
     strcpy(elem->m_0, s);
     elem->m_29 = 0;
     elem->m_2d = 0;

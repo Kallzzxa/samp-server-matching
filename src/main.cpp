@@ -133,7 +133,7 @@ DWORD WINAPI ConsoleInputThread(LPVOID lpThreadParameter)
 {
     while (1) {
         DWORD dwRead;
-        char buf[512];
+        char buf[500];
 
         do {
             ReadConsoleA(GetStdHandle(STD_INPUT_HANDLE), buf, 255,
@@ -155,10 +155,16 @@ int main(int argc, char **argv, char **envp)
     int iMaxPlayers = 50;
     int iPort = 8192;
     bool bLanMode = false;
-    bool bQuery = true;
-    bool bRcon = true;
-    bool bTimestamp = true;
-    bool bMyriad = false;
+    bool bQuery;
+    bool bRcon;
+    bool bTimestamp;
+    bool bMyriad;
+    // Orig init order: timestamp, myriad, query, rcon
+    // (slots stay query/rcon/timestamp/myriad).
+    bTimestamp = true;
+    bMyriad = false;
+    bQuery = true;
+    bRcon = true;
 
     LoadLogFile();
     logprintf("");

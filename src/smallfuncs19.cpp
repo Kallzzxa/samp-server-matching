@@ -256,7 +256,9 @@ __declspec(noinline) float __cdecl CUnk00473F40::Wrap(CObj00473F40 *p)
 
 float Func00473F40Ref(CUnk00473F40 *p, CObj00473F40 *o)
 {
-    return p->Wrap(o);
+    float (__cdecl CUnk00473F40::*fn)(CObj00473F40 *) =
+        &CUnk00473F40::Wrap;
+    return (p->*fn)(o);
 }
 
 // 0x00453de0 (dtor: helper call, then base dtor)
@@ -543,9 +545,9 @@ void CUnk00466080::Wrap()
             // Orig: n in ecx, addr in edx, j in eax, and the scan
             // falls through into the loop body after the n!=0 test
             // (do-while shape, ++j in the condition).
-            int n = g_i004F6348;
+            unsigned int n = (unsigned int)g_i004F6348;
             int addr = (int)id.m_0;
-            for (int j = 0; j < n; j++) {
+            for (unsigned int j = 0; j != n; j++) {
                 if (g_arr004F6350[j] == addr) {
                     goto next;
                 }
@@ -622,14 +624,9 @@ struct CUnk00468230 {
 
 CUnk00468230::CUnk00468230(char *name)
 {
+    char buf[0x190];
     memset(m_8, 0, 0x720b);
-    int *q = m_7213;
-    q[0] = 0;
-    q[1] = 0;
-    q[2] = 0;
-    q[3] = 0;
-    q[4] = 0;
-    q[5] = 0;
+    memset(m_7213, 0, 24);
     memset(m_722b, 0, 0x100);
     if (name) {
         m_732c = 1;
@@ -639,7 +636,6 @@ CUnk00468230::CUnk00468230(char *name)
     }
     m_4 = 0;
     m_0 = -1;
-    char buf[0x190];
     Helper0049F182(0x202, buf);
 }
 
@@ -937,8 +933,7 @@ struct CObj004910C0 {
 #pragma optimize("y", off)
 CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
-    CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
-    return p;
+    return new CObj004910C0(a, b, c, d, e);
 }
 #pragma optimize("y", on)
 

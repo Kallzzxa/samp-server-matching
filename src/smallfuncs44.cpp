@@ -1619,10 +1619,8 @@ void CUnk0049DFC044C::Wrap(int playerid)
 {
     CBit44C bs;
     int i = 0;
-    union {
-        int x;
-        unsigned short w;
-    };
+    int x;
+    unsigned short w;
     CByte44C b;
     {
         w = m_0;
@@ -1672,9 +1670,8 @@ void CUnk0049DFC044C::Wrap(int playerid)
     }
     b.m_0 = *(unsigned char *)&m_c1;
     bs.Write44C((char *)&b, 8, 1);
-    while (i < m_c1) {
+    for (; i < m_c1; i++) {
         Wrap0049DD70(i, &bs);
-        i++;
     }
     g_004FC43844C->Send44C(g_004B705044C, &bs, playerid, 2);
 }

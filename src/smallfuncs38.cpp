@@ -198,14 +198,14 @@ void Func00452770(CBig16 *a, CBig16 *b, CBig16 *r)
             goto done;
         }
     }
-    if (!Helper004513A0(&t, r)) {
-    done:
-        while (bits) {
-            if (!Helper004513A0(&t, r))
-                Helper004514D0(r, &t);
-            Helper004514A0(&t);
-            bits--;
-        }
+    if (Helper004513A0(&t, r))
+        return;
+done:
+    while (bits) {
+        if (!Helper004513A0(&t, r))
+            Helper004514D0(r, &t);
+        Helper004514A0(&t);
+        bits--;
     }
 }
 
@@ -247,26 +247,25 @@ void Func004528C0(CBig8 *a, CBig8 *b, CBig8 *r)
             goto done;
         }
     }
-    if (!Helper004512C0(&t, r)) {
-    done:
-        while (bits) {
-            if (!Helper004512C0(&t, r))
-                Helper00451340(r, &t);
-            Helper004515A0(&t);
-            bits--;
-        }
+    if (Helper004512C0(&t, r))
+        return;
+done:
+    while (bits) {
+        if (!Helper004512C0(&t, r))
+            Helper00451340(r, &t);
+        Helper004515A0(&t);
+        bits--;
     }
 }
 
 // ---- 0x00452ca0 (4-word division) ----
 void Func00452CA0(CBig4 *a, CBig4 *b, CBig4 *q, CBig4 *r)
 {
-    int bits;
     CBig4 t = *b;
     *r = *a;
     memset(q, 0, sizeof(CBig4));
-    bits = 1;
-    if ((int)t.m[3] >= 0) {
+    int bits = 1;
+    if (!(t.m[3] & 0x80000000)) {
         if (Helper00450FF0(r, &t)) {
             int i;
             for (i = 3; i >= 0; i--) {
@@ -285,7 +284,7 @@ void Func00452CA0(CBig4 *a, CBig4 *b, CBig4 *q, CBig4 *r)
                     bits++;
                 }
             }
-            while ((int)t.m[3] >= 0 && Helper00450FF0(r, &t)) {
+            while (!(t.m[3] & 0x80000000) && Helper00450FF0(r, &t)) {
                 Helper004517B0(&t);
                 bits++;
             }
@@ -384,11 +383,10 @@ done:
 // ---- 0x004530f0 (4-word remainder) ----
 void Func004530F0(CBig4 *a, CBig4 *b, CBig4 *r)
 {
-    int bits;
     CBig4 t = *b;
     *r = *a;
-    bits = 1;
-    if ((int)t.m[3] >= 0) {
+    int bits = 1;
+    if (!(t.m[3] & 0x80000000)) {
         if (Helper00450FF0(r, &t)) {
             int i;
             for (i = 3; i >= 0; i--) {
@@ -407,7 +405,7 @@ void Func004530F0(CBig4 *a, CBig4 *b, CBig4 *r)
                     bits++;
                 }
             }
-            while ((int)t.m[3] >= 0 && Helper00450FF0(r, &t)) {
+            while (!(t.m[3] & 0x80000000) && Helper00450FF0(r, &t)) {
                 Helper004517B0(&t);
                 bits++;
             }
@@ -420,14 +418,14 @@ void Func004530F0(CBig4 *a, CBig4 *b, CBig4 *r)
             goto done;
         }
     }
-    if (!Helper00450FF0(&t, r)) {
-    done:
-        while (bits) {
-            if (!Helper00450FF0(&t, r))
-                Helper004510C0(r, &t);
-            Helper00451300(&t);
-            bits--;
-        }
+    if (Helper00450FF0(&t, r))
+        return;
+done:
+    while (bits) {
+        if (!Helper00450FF0(&t, r))
+            Helper004510C0(r, &t);
+        Helper00451300(&t);
+        bits--;
     }
 }
 
@@ -1182,7 +1180,6 @@ CRak38::CRak38()
     m_3c4.m_41c = 0;
     m_c0c = 0x240;
     m_c10 = 0;
-    m_c30 = g_004B26F0;
     m_4 = 1;
     m_a = 0;
     m_8 = 0;
@@ -1195,6 +1192,7 @@ CRak38::CRak38()
     *(int *)&m_234 = *(int *)&g_004CAC3C;
     *(unsigned short *)((char *)&m_234 + 4) =
         *(unsigned short *)((char *)&g_004CAC3C + 4);
+    m_c30 = g_004B26F0;
     *(char *)((char *)this + 0xdc4) = 0;
     m_c27 = 0;
     m_33a = 0;

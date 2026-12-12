@@ -24,11 +24,14 @@
 //
 // Rate math: the original computes 1.0/elapsed once (fdivr/fld
 // 1.0 + fdiv) and multiplies, in both the medium and high
-// branches, and packetloss multiplies by the float literal
-// 100.0f (fmul dword ptr), not 100.0. Plain division by the
-// elapsed value instead emits fdiv per rate and lets the
-// compiler retain (double)actualBitsSent for packetloss,
-// which is ~78 bytes short.
+// branches. Packetloss has NO casts: u64 * 100.0f / u64 is
+// float arithmetic (fmul dword ptr), so its actualBitsSent
+// conversion is u64->float, distinct from the u64->double
+// conversion for KBits/sec sent. With (double) casts the
+// compiler CSE-retains that conversion across the whole high
+// sprintf and the function comes out ~64 bytes short; plain
+// division by elapsed instead of the reciprocal was ~78
+// bytes short.
 //
 // Callees: 0x0044e910 RakNet::GetTime (ms tick; declared
 // unsigned int here because the high branch converts the
@@ -144,8 +147,8 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->messagesWaitingForAck,
             s->reliableMessagesResent,
             (unsigned int)((s->reliableMessageTotalBitsResent + 7) >> 3),
-            (double)s->reliableMessageTotalBitsResent * 100.0f /
-                (double)s->actualBitsSent,
+            s->reliableMessageTotalBitsResent * 100.0f /
+                s->actualBitsSent,
             s->messagesReceivedValid + s->messagesReceivedInvalid +
                 s->duplicateMessagesReceived,
             (unsigned int)((s->actualBitsReceived + s->badBitsReceived +
@@ -236,8 +239,8 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->messagesReceivedValid,
             s->messagesReceivedInvalid,
             s->duplicateMessagesReceived,
-            (double)s->reliableMessageTotalBitsResent * 100.0f /
-                (double)s->actualBitsSent,
+            s->reliableMessageTotalBitsResent * 100.0f /
+                s->actualBitsSent,
             s->packetsSent,
             s->acksSent,
             s->acksInSendBuffer,
@@ -290,8 +293,8 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->messagesWaitingForAck,
             s->reliableMessagesResent,
             (unsigned int)((s->reliableMessageTotalBitsResent + 7) >> 3),
-            (double)s->reliableMessageTotalBitsResent * 100.0f /
-                (double)s->actualBitsSent,
+            s->reliableMessageTotalBitsResent * 100.0f /
+                s->actualBitsSent,
             s->messagesReceivedValid + s->messagesReceivedInvalid +
                 s->duplicateMessagesReceived,
             (unsigned int)((s->actualBitsReceived + s->badBitsReceived +

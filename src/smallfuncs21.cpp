@@ -125,12 +125,20 @@ void CBit21::Method0044E080(unsigned char *data, int bits,
             return;
         }
     }
-    if (flag ? (data[i] & 0xf0) == 0 : (data[i] & 0xf0) == 0xf0) {
+    if (flag) {
+        if ((data[i] & 0xf0) == 0) {
+            Method0044DE90();
+            Write((char *)(data + i), 4, 1);
+        } else {
+            Method0044DE70();
+            Write((char *)(data + i), 8, 1);
+        }
+    } else if ((data[i] & 0xf0) == 0xf0) {
         Method0044DE90();
         Write((char *)(data + i), 4, 1);
     } else {
         Method0044DE70();
-        Write((char *)(data + i), 8, 1);
+        Write((char *)data, (i + 1) * 8, 1);
     }
 }
 
@@ -263,7 +271,7 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         return -1;
     }
     for (unsigned int i = 0; i < m_8; i++) {
-        if ((m_33c + i)->m_0.m_0 && (m_33c + i)->m_0.m_1.Equal(&id))
+        if ((i + m_33c)->m_0.m_0 && (i + m_33c)->m_0.m_1.Equal(&id))
             return i;
     }
     return -1;
@@ -608,14 +616,13 @@ CUnk00463450::CUnk00463450()
         void *m_0;
         void *m_4;
     };
-    CPair00463450 pair;
-    pair.m_0 = 0;
-    pair.m_4 = 0;
-    Helper00462DE0((int *)&pair.m_4, (int *)&pair.m_0);
-    pair.m_4 = new CObj00463450;
-    ((CObj00463450 *)pair.m_4)->Method0044E700(g_obj004CE240);
-    pair.m_0 = 0;
-    Method004633B0((int *)&pair.m_0, (int *)&pair.m_4);
+    int key = 0;
+    int val = 0;
+    Helper00462DE0(&val, &key);
+    val = (int)new CObj00463450;
+    ((CObj00463450 *)val)->Method0044E700(g_obj004CE240);
+    key = 0;
+    Method004633B0(&key, &val);
 }
 
 // 0x004636c0 (ctor: member subobject ctor at +0)
@@ -698,13 +705,15 @@ void CUnk00465320::Wrap()
 {
     int *p = (int *)((char *)this + 0xf46280);
     int i = 2000;
+    int j;
+    int *q;
     int zero = 0;
     do {
         p[-0x1f40 / 4] = zero;
         p[0] = zero;
         p[-0x7a5080 / 4] = zero;
-        int *q = p - 0xf46280 / 4;
-        int j = 1000;
+        q = p - 0xf46280 / 4;
+        j = 1000;
         do {
             q[0] = zero;
             q[0x7a3140 / 4] = zero;

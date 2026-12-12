@@ -10,6 +10,18 @@
 // asm/text/func_004587f0.s. Field names are offset-based (project
 // convention); comments give the probable RakNet meaning. It is NOT
 // yet verified byte-identical in CI.
+//
+// Round-3 (obj 4648 vs orig 4780): requested-queue bool
+// materialization (setz/dec/neg/sbb/inc) already matches orig.
+// Restored orig-larger shapes found by call-site byte-diff:
+// ReliabilityLayer::Update takes CId by value (sub esp,8 copy);
+// disconnect test reads connectMode directly each time (no
+// state local/goto, state local only after the 0x26 check);
+// 0x1e and 0x22 BitStreams stay in scope across the packet
+// queue / reply send (dtor last, no shared Alloc tail merge);
+// Alloc0044FD70 arg order is (len, data); pong ping index is
+// field-direct with store-then-zero wrap; byte counts use
+// >> 3, not signed / 8 (no cdq/and).
 
 #include <string.h>
 #pragma intrinsic(memcpy)
@@ -102,8 +114,7 @@ struct CPacket {
 #pragma pack(pop)
 
 extern CPacket *Alloc0044FD50(int size);       // 0x0044fd50
-extern CPacket *Alloc0044FD70(char *data,
-                              int len);        // 0x0044fd70
+extern CPacket *Alloc0044FD70(int len, int data); // 0x0044fd70
 
 // ---- BufferedPacket queue element (RakPeer + 0x7f4) ----
 #pragma pack(push, 1)
@@ -181,8 +192,7 @@ struct CReliability {
     unsigned char Method0045D440();            // 0x0045d440
     bool Method0045D4E0();                     // 0x0045d4e0
     CStats *Method0045DF80(unsigned char a);   // 0x0045df80 GetStatistics
-    void Update(int socket, unsigned int ip, unsigned short port,
-                int mtu, __int64 time,
+    void Update(int socket, CId id, int mtu, __int64 time,
                 CPlugins *plugins);            // 0x00460230
 };
 
@@ -322,6 +332,7 @@ bool CRakPeer::RunUpdateCycle()
     __int64 time;
     unsigned int currentTimeMS;
     int result;
+    int i;
 
     // Drain the socket; each successful receive is dispatched into
     // the reliability layers by the socket layer helper.
@@ -418,10 +429,10 @@ bool CRakPeer::RunUpdateCycle()
         m_3c4.Remove(first);
 
     // Walk the remote system list.
+    i = 0;
     time = 0;
     currentTimeMS = 0;
-    int i;
-    for (i = 0; (unsigned int)i < m_8; i++) {
+    for (; (unsigned int)i < m_8; i++) {
         CRemote *remote = &m_33c[i];
         if (!remote->m_0)
             continue;
@@ -445,44 +456,38 @@ bool CRakPeer::RunUpdateCycle()
             }
         }
 
-        remote->m_10.Update(m_c18, id.m_0, id.m_4, m_c0c, time,
-                            &m_3b8);
+        remote->m_10.Update(m_c18, id, m_c0c, time, &m_3b8);
 
-        int state = remote->m_cb0;
-        if (remote->m_10.Method0045B280())
-            goto disconnect;
-        if ((state == 1 || state == 2) &&
-            remote->m_10.Method0045D440())
-            goto disconnect;
-        if (state == 3 && remote->m_10.Method0045D4E0())
-            goto disconnect;
-        if ((state == 4 || state == 5 || state == 6 ||
-             state == 7) &&
-            currentTimeMS > (unsigned int)remote->m_898 &&
-            currentTimeMS - remote->m_898 > 10000)
-            goto disconnect;
-        goto process;
-
-    disconnect:
-        state = remote->m_cb0;
-        if (state == 8 || state == 4 || state == 1 || state == 3) {
-            CPacket *packet = Alloc0044FD50(1);
-            if (state == 4)
-                packet->m_10[0] = 0x1d;
-            else if (state == 8)
-                packet->m_10[0] = 0x21;
-            else
-                packet->m_10[0] = 0x20;
-            packet->m_c = 8;
-            packet->m_2 = id.m_0;
-            packet->m_6 = id.m_4;
-            packet->m_0 = (unsigned short)i;
-            QueuePacket(&m_dd0, packet);
+        if (remote->m_10.Method0045B280() ||
+            ((remote->m_cb0 == 1 || remote->m_cb0 == 2) &&
+             remote->m_10.Method0045D440()) ||
+            (remote->m_cb0 == 3 &&
+             remote->m_10.Method0045D4E0()) ||
+            ((remote->m_cb0 == 4 || remote->m_cb0 == 5 ||
+              remote->m_cb0 == 6 || remote->m_cb0 == 7) &&
+             currentTimeMS > (unsigned int)remote->m_898 &&
+             currentTimeMS - remote->m_898 > 10000)) {
+            int state = remote->m_cb0;
+            if (state == 8 || state == 4 || state == 1 ||
+                state == 3) {
+                CPacket *packet = Alloc0044FD50(1);
+                state = remote->m_cb0;
+                if (state == 4)
+                    packet->m_10[0] = 0x1d;
+                else if (state == 8)
+                    packet->m_10[0] = 0x21;
+                else
+                    packet->m_10[0] = 0x20;
+                packet->m_c = 8;
+                packet->m_2 = id.m_0;
+                packet->m_6 = id.m_4;
+                packet->m_0 = (unsigned short)i;
+                QueuePacket(&m_dd0, packet);
+            }
+            Method004564D0(id, 0, 1, 0);
+            continue;
         }
-        Method004564D0(id, 0, 1, 0);
-        continue;
 
-    process:
         if (remote->m_10.Method0045B270()) {
             CPacket *packet = Alloc0044FD50(1);
             packet->m_c = 8;
@@ -494,7 +499,7 @@ bool CRakPeer::RunUpdateCycle()
             continue;
         }
 
-        state = remote->m_cb0;
+        int state = remote->m_cb0;
         if ((state == 1 || state == 2) &&
             currentTimeMS - remote->m_780 > 20000) {
             Method004564D0(id, 0, 1, 0);
@@ -526,9 +531,9 @@ bool CRakPeer::RunUpdateCycle()
                 // Huffman decompression.
                 CBitStream bs(1492);
                 bs.Reset();
-                bs.Method0044E070(data, (bits + 7) / 8);
+                bs.Method0044E070(data, (bits + 7) >> 3);
                 int compressedBits = bs.m_0;
-                int compressedBytes = (compressedBits + 7) / 8;
+                int compressedBytes = (compressedBits + 7) >> 3;
                 m_7e8 += compressedBytes;
                 if (compressedBits > 0) {
                     char *buf =
@@ -536,10 +541,10 @@ bool CRakPeer::RunUpdateCycle()
                     memcpy(buf, bs.m_c, compressedBytes);
                     bs.Reset();
                     m_7dc->Decode(buf, compressedBits, &bs);
-                    m_7f0 += (bs.m_0 + 7) / 8;
+                    m_7f0 += (bs.m_0 + 7) >> 3;
                     Helper004A1368(buf);
-                    bytes = (bs.m_0 + 7) / 8;
-                    if (bytes > (bits + 7) / 8) {
+                    bytes = (bs.m_0 + 7) >> 3;
+                    if (bytes > (bits + 7) >> 3) {
                         if (data)
                             Helper004A1368(data);
                         data = (char *)Helper004A12F1(bytes);
@@ -549,7 +554,7 @@ bool CRakPeer::RunUpdateCycle()
                     bytes = 0;
                 }
             } else {
-                bytes = (bits + 7) / 8;
+                bytes = (bits + 7) >> 3;
             }
 
             unsigned char packetId = (unsigned char)data[0];
@@ -585,17 +590,15 @@ bool CRakPeer::RunUpdateCycle()
                 remote->m_cb0 = 8;
                 Method004563B0(id, 1);
                 Method00456240(id, 1);
-                {
-                    CBitStream bs(data, 7, 0);
-                    unsigned int ip;
-                    unsigned short port;
-                    bs.IgnoreBits(8);
-                    bs.Read((unsigned char *)&ip, 32, 1);
-                    bs.Read((unsigned char *)&port, 16, 1);
-                    remote->m_7.m_0 = ip;
-                    remote->m_7.m_4 = port;
-                }
-                CPacket *packet = Alloc0044FD70(data, 7);
+                CBitStream bs(data, 7, 0);
+                unsigned int ip;
+                unsigned short port;
+                bs.IgnoreBits(8);
+                bs.Read((unsigned char *)&ip, 32, 1);
+                bs.Read((unsigned char *)&port, 16, 1);
+                remote->m_7.m_0 = ip;
+                remote->m_7.m_4 = port;
+                CPacket *packet = Alloc0044FD70(7, (int)data);
                 packet->m_c = bits;
                 packet->m_2 = id.m_0;
                 packet->m_6 = id.m_4;
@@ -614,25 +617,24 @@ bool CRakPeer::RunUpdateCycle()
                 bs.Read((unsigned char *)&recvTime, 32, 1);
                 time = Helper0044E970();
                 currentTimeMS = (unsigned int)(time / 1000);
-                unsigned int elapsed = currentTimeMS > sendTime
+                int elapsed = currentTimeMS > sendTime
                     ? currentTimeMS - sendTime : 0;
-                int index = remote->m_774;
-                unsigned short oldPing = remote->m_74c[index].m_0;
-                if (oldPing == 0 ||
-                    (elapsed < (unsigned int)oldPing * 3 &&
-                     elapsed < 1200)) {
-                    remote->m_74c[index].m_0 =
+                if (remote->m_74c[remote->m_774].m_0 == 0 ||
+                    ((unsigned int)elapsed <
+                         (unsigned int)remote->m_74c[remote->m_774].m_0 * 3 &&
+                     (unsigned int)elapsed < 1200)) {
+                    remote->m_74c[remote->m_774].m_0 =
                         (unsigned short)elapsed;
-                    remote->m_74c[index].m_4 =
+                    remote->m_74c[remote->m_774].m_4 =
                         recvTime - ((sendTime + currentTimeMS) >> 1);
                     if (remote->m_778 == 0xffff ||
                         remote->m_778 > elapsed)
                         remote->m_778 = (unsigned short)elapsed;
-                    remote->m_10.Method0045C520(elapsed);
-                    index++;
-                    if (index == 5)
-                        index = 0;
-                    remote->m_774 = index;
+                    remote->m_10.Method0045C520(
+                        (unsigned short)elapsed);
+                    remote->m_774++;
+                    if (remote->m_774 == 5)
+                        remote->m_774 = 0;
                 }
                 if (data)
                     Helper004A1368(data);
@@ -678,7 +680,7 @@ bool CRakPeer::RunUpdateCycle()
             if (packetId == 0x29) {
                 remote->m_784.Reset();
                 remote->m_784.Write2(data + 1, bytes - 1);
-                CPacket *packet = Alloc0044FD70(data, bytes);
+                CPacket *packet = Alloc0044FD70(bytes, (int)data);
                 packet->m_c = bits;
                 packet->m_2 = id.m_0;
                 packet->m_6 = id.m_4;
@@ -741,20 +743,18 @@ bool CRakPeer::RunUpdateCycle()
                 unsigned int ip;
                 unsigned short port;
                 unsigned short value;
-                {
-                    CBitStream bs(data, 13, 0);
-                    bs.IgnoreBits(8);
-                    bs.Read((unsigned char *)&ip, 32, 1);
-                    bs.Read((unsigned char *)&port, 16, 1);
-                    bs.Read((unsigned char *)&value, 16, 1);
-                }
+                CBitStream bs(data, 13, 0);
+                bs.IgnoreBits(8);
+                bs.Read((unsigned char *)&ip, 32, 1);
+                bs.Read((unsigned char *)&port, 16, 1);
+                bs.Read((unsigned char *)&value, 16, 1);
                 remote->m_7.m_0 = ip;
                 remote->m_7.m_4 = port;
                 remote->m_cb0 = 8;
                 if (!isState5)
                     remote->m_10.Method0045B030(
                         remote->m_8ac ? remote->m_89c : 0);
-                CPacket *packet = Alloc0044FD70(data, 13);
+                CPacket *packet = Alloc0044FD70(13, (int)data);
                 packet->m_c = 0x68;
                 packet->m_2 = id.m_0;
                 packet->m_6 = id.m_4;
@@ -784,7 +784,7 @@ bool CRakPeer::RunUpdateCycle()
             }
 
             // User packet: queue for Receive().
-            CPacket *packet = Alloc0044FD70(data, bytes);
+            CPacket *packet = Alloc0044FD70(bytes, (int)data);
             packet->m_c = bits;
             packet->m_2 = id.m_0;
             packet->m_6 = id.m_4;

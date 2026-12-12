@@ -279,9 +279,10 @@ static void Helper0042FF90(CUnk004300C0 *p);
 
 int Func004300C0(CUnk004300C0 &r)
 {
-    Helper0042FF90(&r);
-    r.Method();
-    return r.m_1e;
+    CUnk004300C0 *p = &r;
+    Helper0042FF90(p);
+    p->Method();
+    return p->m_1e;
 }
 
 extern int Helper0042FF90B(char *z, void *r);
@@ -466,7 +467,9 @@ void Func004167E0(void *a)
     // into the argument) keeps the lo/hi pair in registers.
     __int64 v;
     Helper00412DE0(8, &v);
-    __int64 w = v < 0 ? -(v ^ (__int64)0x8000000000000000ULL) : v;
+    __int64 w = v;
+    if (w < 0)
+        w = -(w ^ (__int64)0x8000000000000000ULL);
     Helper0040DDD0(a, w);
 }
 
@@ -621,9 +624,9 @@ __declspec(noinline) void *Func0040AE30(CNode0040AE30 *pp_, int n)
 {
     CNode0040AE30 **pp = (CNode0040AE30 **)pp_;
     CNode0040AE30 *node = *pp;
-    if (!node) {
+    if (!node)
         return node;
-    } else if (n == 1) {
+    if (n == 1) {
         *pp = node->m_8;
         node->m_8 = 0;
         node->m_c = 0;
@@ -684,8 +687,8 @@ void *Func0040AE90(void *p_)
     // with p in ESI and &cur->m_8 in EDI.  Volatile pp is
     // the shape that forces that home slot + reloads; the
     // head-reference form kept pp in a register instead.
+    CNode0040AE30 *pp = ((CNode0040AE30 *)p_)->m_8;
     CNode0040AE30 *p = (CNode0040AE30 *)p_;
-    CNode0040AE30 *volatile pp = p->m_8;
     p->m_8 = 0;
     p->m_c = 0;
     int i = 1;

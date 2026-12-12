@@ -41,21 +41,11 @@ extern int Helper00404EF0(void *dst, int n, int flag);
 __declspec(noinline) static int Helper00405F60(int *src, int *dst, int pack,
                                                ...)
 {
-    // Mirror the real body's first uses in order: *src packed test,
-    // dst stored through, then pack & 3. The previous shape (pack
-    // tested before any dst store) made the 0x00406230 caller pass
-    // pack in eax / dst in edx / src in esi instead of the original
-    // src in eax / dst in ecx / pack in edx.
-    if ((unsigned int)*src > 0xffffff) {
-        dst[pack >> 2] = src[0];
-        if ((pack & 3) == 0) {
-            dst[(pack >> 2) + 1] = 0;
-            return 0;
-        }
-        ((char *)dst)[pack] = (char)src[1];
-        return 0;
-    }
-    dst[pack] = src[0];
+    // First uses in src, dst, pack order: the original caller passes
+    // src in eax / dst in ecx / pack in edx, length on the stack.
+    dst[0] = src[0];
+    if (pack)
+        dst[1] = pack;
     return 0;
 }
 __declspec(noinline) static char *Func00406170(int index, char *base);
@@ -311,9 +301,9 @@ __declspec(noinline) static char *Func004039B0(char *s, int len)
     int i = 0;
     int j = len - 1;
     while (j - i > 0) {
-        char t = s[i];
-        s[i] = s[j];
-        s[j] = t;
+        char t = *(i + s);
+        *(i + s) = *(s + j);
+        *(s + j) = t;
         i++;
         j--;
     }
@@ -413,21 +403,20 @@ static int Func00403D30(int *state, char *sign, int *width, int *prec,
 // 0x00404150: console putchar with column tracking (eax = ch, esi = col)
 static void Func00404150(int ch, int *col)
 {
-    volatile int *vcol = col;
     switch (ch) {
     case 8:
         Helper0049F565(8);
-        *vcol = *vcol - 1;
+        *col = *col - 1;
         Helper0049F334(g_004EBE38);
         break;
     case 13:
         Helper0049F565(10);
-        *vcol = *vcol + 1;
+        *col = *col + 1;
         Helper0049F334(g_004EBE38);
         break;
     default:
         Helper0049F565((signed char)ch);
-        *vcol = *vcol + 1;
+        *col = *col + 1;
         Helper0049F334(g_004EBE38);
         break;
     }
@@ -437,8 +426,10 @@ static void Func00404150(int ch, int *col)
 // amx/value on stack in orig)
 static int Func004041B0(int *array, int count, void *amx, int value)
 {
+    int n = count;
+    int val = value;
     int i;
-    for (i = 0; i < count; i++) {
+    for (i = 0; i < n; i++) {
         int v;
         if (i == 0)
             v = array[0];
@@ -447,9 +438,9 @@ static int Func004041B0(int *array, int count, void *amx, int value)
             Helper00403100(amx, array[i], &cell);
             v = *cell;
         }
-        if (value == v)
+        if (val == v)
             return 1;
-        if (value == -v)
+        if (val == -v)
             return 1;
     }
     return 0;
@@ -628,13 +619,16 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
             int m_4;
             char m_8[8];
         } rec;
+        int len = 0x10;
+        int flags = 0;
+        char *recp = (char *)&rec;
         rec.m_0 = 2;
         rec.m_2 = (unsigned short)Helper0049F1A0((void *)port);
         if (!amx)
             rec.m_4 = Helper0049F19A(-1);
         else
             rec.m_4 = Func00404B90(amx, 0);
-        if (Helper0049F194((void *)g_004ED060, host, size, 0, &rec, 0x10) != -1)
+        if (Helper0049F194((void *)g_004ED060, host, size, flags, recp, len) != -1)
             return size;
     }
     return -1;
@@ -671,24 +665,24 @@ int Func00404DF0(void *amx, void *nodep)
 static int Func00405340(int size, short dummy, short dummy2, char *buf,
                         void *file)
 {
-    int limit = size - 1;
     int i = 0;
     int cr = 0;
+    int limit = size - 1;
     while (i != limit) {
-        int c = Helper0049FA47(file);
+        int c = Helper0049FA47(buf);
         if (c == -1)
             break;
-        *(i + buf) = (char)c;
+        *(i + (char *)file) = (char)c;
         i++;
         if (c == 10)
             break;
         if (cr) {
-            Helper0049F9EA(c, file);
+            Helper0049F9EA(c, buf);
             break;
         }
         cr = (c == 13);
     }
-    *(i + buf) = 0;
+    *(i + (char *)file) = 0;
     return i;
 }
 
@@ -808,21 +802,22 @@ __declspec(noinline) static int Func004061C0(void *amx, int addr)
 int Func00406230(void *amx, void *nodep)
 {
     CParams29 *node = (CParams29 *)nodep;
+    void *a = amx;
     int *cell;
     int *cell2;
     int len;
     int result;
-    Helper00403100(amx, node->m_8, &cell);
+    Helper00403100(a, node->m_8, &cell);
     Helper004031D0((int)cell, &len);
     if ((unsigned int)len > (unsigned int)(node->m_c * 4 - 1))
         len = node->m_c * 4 - 1;
-    if (Func004061C0(amx,
+    if (Func004061C0(a,
                      node->m_4 + (int)(((unsigned int)(len + 4) >> 2) * 4) - 1))
-        return Helper004030F0(amx, 10);
-    Helper00403100(amx, node->m_4, &cell2);
+        return Helper004030F0(a, 10);
+    Helper00403100(a, node->m_4, &cell2);
     result = Helper00405F60(cell, cell2, 0, len);
     if (result)
-        return Helper004030F0(amx, result);
+        return Helper004030F0(a, result);
     return len;
 }
 
@@ -836,11 +831,8 @@ int Func004062F0(void *amx, void *nodep)
     int result;
     Helper00403100(amx, node->m_8, &cell);
     Helper004031D0((int)cell, &len);
-    {
-        int cap = node->m_c;
-        if (len >= cap)
-            len = cap - 1;
-    }
+    if (len >= node->m_c)
+        len = node->m_c - 1;
     if (Func004061C0(amx, node->m_4 + len * 4 + 3))
         return Helper004030F0(amx, 10);
     Helper00403100(amx, node->m_4, &cell2);
@@ -978,17 +970,16 @@ int Func00406BC0(void *amx, void *nodep)
 // 0x00406C90: uu-decode (eax = dst, ecx = src in orig)
 static int Func00406C90(char *dst, const char *src)
 {
-    int n;
     int count = ((unsigned char)*src - 0x20) & 0x3f;
+    int n = count;
     src++;
-    n = count;
     while (n > 0) {
         if (n-- > 0)
-            *dst++ = (char)((((unsigned char)src[0] - 0x20) << 2) |
-                            (((unsigned char)src[1] - 0x20) >> 4));
+            *dst++ = (char)(((src[0] - 0x20) << 2) |
+                            (((src[1] - 0x20) >> 4) & 3));
         if (n-- > 0)
-            *dst++ = (char)((((unsigned char)src[1] - 0x20) << 4) |
-                            (((unsigned char)src[2] - 0x20) >> 2));
+            *dst++ = (char)(((src[1] - 0x20) << 4) |
+                            (((src[2] - 0x20) >> 2) & 0xf));
         if (n-- > 0)
             *dst++ = (char)((((unsigned char)src[2] - 0x20) << 6) |
                             (((unsigned char)src[3] - 0x20) & 0x3f));

@@ -203,6 +203,10 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
         needWrite0 = 1;
     }
 
+    // Orig zeroes ebx here and keeps it as the zero register
+    // through the resend loop: i is initialized before it and
+    // the priority loop reuses it without re-initializing.
+    i = 0;
     // Drain the resend queue.
     while (QueueSize45(&m_58) > 0) {
         packet = m_58.m_0[m_58.m_4];
@@ -251,7 +255,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
 
 priority:
     // Drain the 4 priority queues.
-    for (i = 0; i < 4; i++) {
+    for (; i < 4; i++) {
         CQueue45 *q = &m_68[i];
         while (QueueSize45(q) > 0) {
             int size;

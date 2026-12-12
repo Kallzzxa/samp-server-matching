@@ -220,18 +220,9 @@ void CPlugins::DoAmxUnload(void *pAmx)
 // 0x0046a5d0
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {
-    PluginData_s *pPluginData =
-        (PluginData_s *)::operator new(sizeof(PluginData_s));
-    if (pPluginData) {
-        pPluginData->hModule = NULL;
-        pPluginData->dwSupportFlags = 0;
-        pPluginData->Load = NULL;
-        pPluginData->Unload = NULL;
-        pPluginData->Supports = NULL;
-        pPluginData->ProcessTick = NULL;
-        pPluginData->AmxLoad = NULL;
-        pPluginData->AmxUnload = NULL;
-    }
+    // Orig zeroing shape (edx=this, ecx=0, esi after) is the
+    // inlined PluginData_s constructor from a plain new.
+    PluginData_s *pPluginData = new PluginData_s;
     pPluginData->hModule = LoadLibraryA(szPluginPath);
     if (!pPluginData->hModule) {
         delete pPluginData;

@@ -48,9 +48,8 @@ void con_kick()
         PlayerID player_id;
         pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, (int)wPlayerId);
 
-        struct in_addr in = *(struct in_addr *)&player_id;
         char *szPlayerName = pPlayerPool->m_szPlayerName[wPlayerId];
-        logprintf("%s <#%d - %s> has been kicked.", szPlayerName, (int)wPlayerId, inet_ntoa(in));
+        logprintf("%s <#%d - %s> has been kicked.", szPlayerName, (int)wPlayerId, inet_ntoa(*(struct in_addr *)&player_id));
         pNetGame->KickPlayer(wPlayerId);
         }
     }
@@ -170,6 +169,19 @@ struct CPlayerId6 {
 };
 #pragma pack(pop)
 
+// VC7.1 has no __thiscall keyword for casts; a vtable-shaped struct
+// gives the same thiscall + pack(1) by-value call (slot 0x4c).
+struct CRakPing {
+    virtual void V00(); virtual void V01(); virtual void V02();
+    virtual void V03(); virtual void V04(); virtual void V05();
+    virtual void V06(); virtual void V07(); virtual void V08();
+    virtual void V09(); virtual void V10(); virtual void V11();
+    virtual void V12(); virtual void V13(); virtual void V14();
+    virtual void V15(); virtual void V16(); virtual void V17();
+    virtual void V18();
+    virtual int GetLastPing(CPlayerId6 playerId); // vtable +0x4c
+};
+
 void con_players()
 {
     RakServerInterface *pRak = pNetGame->m_pRak;
@@ -181,12 +193,14 @@ void con_players()
             if (pPlayerPool->m_bPlayerSlotState[(unsigned short)i] == 1) {
                 PlayerID player_id;
                 pRak->GetPlayerIDFromIndex(&player_id, i);
+                // Orig computes the name pointer before the
+                // inet_ntoa/GetLastPing argument evaluation.
+                char *szPlayerName =
+                    pPlayerPool->m_szPlayerName[(unsigned short)i];
                 logprintf("%d\t%s\t%d\t%s", i,
-                          pPlayerPool->m_szPlayerName[(unsigned short)i],
-                          ((int (__thiscall *)(RakServerInterface *,
-                                              CPlayerId6))
-                               (*(void ***)pRak)[0x4c / 4])(
-                              pRak, *(CPlayerId6 *)&player_id),
+                          szPlayerName,
+                          ((CRakPing *)pRak)->GetLastPing(
+                              *(CPlayerId6 *)&player_id),
                           inet_ntoa(*(struct in_addr *)&player_id));
             }
         }

@@ -420,7 +420,8 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // loaded into locals first so the id widening lands in edx
     // with eax holding the netgame pointer.
     unsigned short w;
-    CByte421 y;
+    // Round 3: plain unsigned char temp (slot below w).
+    unsigned char y;
     CSub421B *sub4 = g421_004FC438->m_4;
     sub4->Method0046B480(m_2d53, a, b);
     if (g421_004FC438->m_0)
@@ -429,7 +430,7 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     bs.Write((char *)&w, 16, 1);
     *(int *)&w = *(int *)&a;
     bs.Write((char *)&w, 16, 1);
-    y.m_0 = b;
+    y = b;
     bs.Write((char *)&y, 8, 1);
     ((CNet421u *)g421_004FC438)
         ->SendC00493A40(g421_sz004BEF54, &bs, m_2d53, 2);
@@ -940,11 +941,10 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
     m_2d55 = 1;
     CBlock422 local;
     Convert422(&m_2d11, &local);
-    // Round 2: atan2 reads block+0x10/+0x14 (fld [esp+0x28]/
-    // [esp+0x24]), not m_18; assignment inside the condition
-    // keeps the value on the FPU stack (fcom before fst).
-    if ((m_2d21 = atan2(-local.m_10, local.m_14) * g422_004BB33C) <
-        g422_004B2700)
+    // Round 3: plain assignment then compare (scheduler
+    // emits fcom before the fst to m_2d21).
+    m_2d21 = atan2(-local.m_10, local.m_14) * g422_004BB33C;
+    if (m_2d21 < g422_004B2700)
         m_2d21 += g422_004BB338;
     else if (m_2d21 >= g422_004BB338)
         m_2d21 -= g422_004BB338;
@@ -1131,8 +1131,11 @@ void CUnk00487550::Wrap422(CPass422 *src)
         // then the fild conversions; the two ushort fields are
         // loaded (ax=m_8, dx=m_6) before the m_2d55/m_3021
         // stores and stored around the m_2d35 load.
-        int b4 = m_pass.m_4;
-        int b5 = m_pass.m_5;
+        // Round 3: byte fields as unsigned char locals;
+        // k byte loaded before the m_2d33 store, m_a load
+        // between the two ushort stores.
+        unsigned char b4 = m_pass.m_4;
+        unsigned char b5 = m_pass.m_5;
         unsigned char b3 = m_pass.m_3;
         m_2d09 = (float)b4;
         m_2d0d = (float)b5;
@@ -1141,10 +1144,11 @@ void CUnk00487550::Wrap422(CPass422 *src)
         unsigned short s6 = m_pass.m_6;
         m_2d55 = 3;
         m_3021 = src->m_2 & 0x3f;
+        unsigned char kb = m_pass.m_3;
         m_2d33 = s8;
         m_2d35 = m_pass.m_a;
         m_2d31 = s6;
-        unsigned char k = (unsigned char)(m_pass.m_3 >> 6);
+        unsigned char k = (unsigned char)(kb >> 6);
         if (k == 1)
             m_2d35 |= 0x10000;
         else if (k == 2)
@@ -1259,18 +1263,16 @@ void CUnk00487A50::Wrap422(float a)
         if (m_30a7 && m_30a8 - g422_004FC414 >= g422_004BEF84) {
             if (m_30a8 >= g422_004BEF80)
                 m_30a8 -= g422_004BEF80;
-            // Round 2: bs/y declared before the conversion and
-            // the global store as a separate statement after it,
-            // so the store schedules between fld [m_30a8] and
-            // the _ftol call (assignment-expression form read
-            // the global back for the fld).
-            CBit422 bs;
-            CByte422 y;
+            // Round 3: conversion first (fld, global store,
+            // _ftol, t in edi), bs constructed after it;
+            // plain unsigned char write temp.
             int t = (int)m_30a8;
             g422_004FC414 = m_30a8;
-            y.m_0 = (unsigned char)(t / 60);
+            CBit422 bs;
+            unsigned char y;
+            y = (unsigned char)(t / 60);
             bs.Write422((char *)&y, 8, 1);
-            y.m_0 = (unsigned char)(t % 60);
+            y = (unsigned char)(t % 60);
             bs.Write422((char *)&y, 8, 1);
             g422_004FC438->Send422(g422_004BEF64, &bs, m_2d53, 2);
         }
@@ -1545,7 +1547,9 @@ void CUnk004884A0::Wrap(int)
     // write slot and bs (frame sub 0x11c, bs at esp+0x10);
     // the file pointer local also explains the fclose block
     // (push file / m_8 = 0 / m_0 = 0 / call / m_4 = 0).
-    void *file;
+    // Round 3: volatile file local forces its stack slot
+    // (extra dword below bs, frame sub 0x11c).
+    void *volatile file;
     int chunk = g423_004FC438->m_40->m_vt->m_10c(g423_004FC438->m_40) - 0x28;
     // Early return: je into the body, dtor + jmp epilogue on
     // the fallthrough, body ends with dtor + pop ebx.
@@ -1812,10 +1816,14 @@ void CUnk00489790::Wrap()
     memset(&m_4c, 0, 12);
     memset(&m_58, 0, 12);
     memset(m_b7, 0, 0x17);
-    m_c6 = -1;
-    m_ca = -1;
-    m_3c = m_86;
-    m_0 = m_86;
+    // Round 3: -1 in ebx reused for the 0xff byte stores;
+    // vec copied through a local (loads eax/ecx/edx first).
+    int neg = -1;
+    m_c6 = neg;
+    m_ca = neg;
+    CVec423 v = m_86;
+    m_3c = v;
+    m_0 = v;
     m_a6 = 1000.0f;
     m_aa = 0;
     m_ae = 0;
@@ -1829,22 +1837,22 @@ void CUnk00489790::Wrap()
     // Batch 16: sixteen individual byte stores (f1,f3,f4,f2,
     // ef,f0,f5..fe scheduling), not a pointer loop (which the
     // compiler collapsed to unaligned dword stores).
-    m_ef[0] = 0xff;
-    m_ef[1] = 0xff;
-    m_ef[2] = 0xff;
-    m_ef[3] = 0xff;
-    m_ef[4] = 0xff;
-    m_ef[5] = 0xff;
-    m_ef[6] = 0xff;
-    m_ef[7] = 0xff;
-    m_ef[8] = 0xff;
-    m_ef[9] = 0xff;
-    m_ef[10] = 0xff;
-    m_ef[11] = 0xff;
-    m_ef[12] = 0xff;
-    m_ef[13] = 0xff;
-    m_ef[14] = 0xff;
-    m_ef[15] = 0xff;
+    m_ef[0] = (unsigned char)neg;
+    m_ef[1] = (unsigned char)neg;
+    m_ef[2] = (unsigned char)neg;
+    m_ef[3] = (unsigned char)neg;
+    m_ef[4] = (unsigned char)neg;
+    m_ef[5] = (unsigned char)neg;
+    m_ef[6] = (unsigned char)neg;
+    m_ef[7] = (unsigned char)neg;
+    m_ef[8] = (unsigned char)neg;
+    m_ef[9] = (unsigned char)neg;
+    m_ef[10] = (unsigned char)neg;
+    m_ef[11] = (unsigned char)neg;
+    m_ef[12] = (unsigned char)neg;
+    m_ef[13] = (unsigned char)neg;
+    m_ef[14] = (unsigned char)neg;
+    m_ef[15] = (unsigned char)neg;
     CSubC423 *p8 = g423_004FC438->m_8;
     if (p8) {
         int id = m_64;
@@ -1882,15 +1890,16 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     // Round 2: declaration order bs, w, y as in matched
     // 0x4877e0 (int/byte write slots were swapped).
     unsigned short w = m_64;
-    CByte423 y;
+    // Round 3: plain unsigned char temp (slot below w).
+    unsigned char y;
     bs.Write423((char *)&w, 16, 1);
     *(int *)&w = m_ae;
     bs.Write423((char *)&w, 32, 1);
     *(int *)&w = m_aa;
     bs.Write423((char *)&w, 32, 1);
-    y.m_0 = m_b2;
+    y = m_b2;
     bs.Write423((char *)&y, 8, 1);
-    y.m_0 = m_b3;
+    y = m_b3;
     bs.Write423((char *)&y, 8, 1);
     if ((unsigned short)to != 0xffff) {
         CSubB423 *p4 = g423_004FC438->m_4;
@@ -1913,11 +1922,11 @@ struct CUnk00489FC0 {
     unsigned char m_82;
     char _pad83[0x34];
     unsigned char m_b7[0x17];
-    unsigned char Wrap(int to, int model);
+    int Wrap(int to, int model);
 };
 #pragma pack(pop)
 
-unsigned char CUnk00489FC0::Wrap(int to, int model)
+int CUnk00489FC0::Wrap(int to, int model)
 {
     if ((unsigned short)model < 1000 || (unsigned short)model > 1193)
         return 0;
@@ -2055,22 +2064,24 @@ struct CUnk0048A4C0 {
     char _pad2[0xc6 - 0x66];
     int m_c6;
     int m_ca;
-    void Method0048A4C0(unsigned short id, int a, int b);
+    void Method0048A4C0(int id, int a, int b);
 };
 #pragma pack(pop)
 
-void CUnk0048A4C0::Method0048A4C0(unsigned short id, int a, int b)
+void CUnk0048A4C0::Method0048A4C0(int id, int a, int b)
 {
     int aa = a;
     int bb = b;
-    if (id != 0xffff) {
+    // Round 3: int id in signature, ushort view for codegen.
+    unsigned short id16 = (unsigned short)id;
+    if (id16 != 0xffff) {
         CWrap424 *first = g_004FC438_424->m_0;
         CWrap424 *second = g_004FC438_424->m_4;
         if (!first || !second)
             return;
-        if (!first->Wrap(id, m_64, aa, bb))
+        if (!first->Wrap(id16, m_64, aa, bb))
             return;
-        if (!second->Wrap(id, m_64, aa, bb))
+        if (!second->Wrap(id16, m_64, aa, bb))
             return;
     }
     m_c6 = aa;
@@ -2078,7 +2089,7 @@ void CUnk0048A4C0::Method0048A4C0(unsigned short id, int a, int b)
     {
         CBit424 bs;
         unsigned short saved = m_64;
-        int v = id;
+        int v = id16;
         bs.Write((char *)&v, 0x10, 1);
         v = 3;
         bs.Write((char *)&v, 0x20, 1);
@@ -2088,7 +2099,7 @@ void CUnk0048A4C0::Method0048A4C0(unsigned short id, int a, int b)
         bs.Write((char *)&v, 0x20, 1);
         v = bb;
         bs.Write((char *)&v, 0x20, 1);
-        g_004FC438_424->Wrap424(0x4bef6c, &bs, m_64, id, 2);
+        g_004FC438_424->Wrap424(0x4bef6c, &bs, m_64, id16, 2);
     }
 }
 
@@ -2248,9 +2259,13 @@ __declspec(noinline) unsigned int *Func0048AEB0(unsigned int lenLimit, unsigned 
                            unsigned int pos, const unsigned char *cur,
                            unsigned int *son, unsigned int cyclicBufferPos,
                            unsigned int cyclicBufferSize,
-                           unsigned int cutValue, unsigned int *distances,
+                           unsigned int cutValue,
+                           const unsigned char *distancesIn,
                            unsigned int matchMinLen)
 {
+    // Round 3: distances param typed const unsigned char*
+    // to match the recorded mangling; cast back at once.
+    unsigned int *distances = (unsigned int *)distancesIn;
     unsigned int *ptr0 = son + (cyclicBufferPos << 1);
     unsigned int *ptr1 = ptr0 + 1;
     unsigned int len0 = 0;
@@ -2419,7 +2434,8 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     }
     count = (unsigned int)(Func0048AEB0(lenLimit, matchPos, p->m_4, cur,
                                         p->m_28, p->m_14, p->m_18,
-                                        p->m_30, distances + count, len) -
+                                        p->m_30,
+                                        (const unsigned char *)(distances + count), len) -
                            distances);
     Advance424(p);
     return count;
@@ -2487,7 +2503,8 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         len = 3;
     count = (unsigned int)(Func0048AEB0(lenLimit, matchPos, p->m_4, cur,
                                         p->m_28, p->m_14, p->m_18,
-                                        p->m_30, distances + count, len) -
+                                        p->m_30,
+                                        (const unsigned char *)(distances + count), len) -
                            distances);
     Advance424(p);
     return count;

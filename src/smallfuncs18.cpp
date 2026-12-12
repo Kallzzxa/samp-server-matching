@@ -273,8 +273,11 @@ static __declspec(noinline) int Func00432960(void *db, CUnk00432960 *p,
                                              int dummy, void *a)
 {
     int r = Helper0042FC30(db);
-    if (r)
-        Helper0041DB50(p, a, Helper00423080(p));
+    if (r) {
+        void *q = Helper00423080(db);
+        Helper0041DB50(db, a, q);
+    }
+    (void)p;
     (void)dummy;
     return r;
 }
@@ -451,11 +454,18 @@ struct CUnk00431D50 {
 
 int Func00431D50(void *a, CUnk00431D50 *node, int idx)
 {
-    // Orig layout: null-next je lands on the idx check with
-    // eax already 0; nonzero recursion returns early.
-    int r = node->m_1c ? Func00431D50(a, node->m_1c, idx) : 0;
+    // Orig layout: the r=0 init sits in a cold block reached by the
+    // null-next je, and both early exits return r (eax already set),
+    // sharing the epilogue instead of a literal return 0 tail.
+    int r;
+    if (!node->m_1c) {
+        r = 0;
+        goto check;
+    }
+    r = Func00431D50(a, node->m_1c, idx);
     if (r)
         return r;
+check:
     if (idx < node->m_0->m_0)
         return (int)Helper004300F0(a, (void *)node->m_0->m_c[idx * 5]);
     return r;
@@ -618,8 +628,8 @@ void Func00435C10(CUnk00435C10 *p, int a)
     CSub00435C10 *sub = p->m_200;
     if (!sub)
         return;
-    void *m0 = p->m_0;
     int idx = sub->m_c - 1;
+    void *m0 = p->m_0;
     void *obj = Helper00416430(a, m0);
     if (!obj)
         return;
@@ -642,10 +652,10 @@ struct CUnk00430DF0 {
 
 void Func00430DF0(int a, void *obj, CUnk00430DF0 *src)
 {
-    void *objv;
-    char *dst;
-    int len;
     char *s;
+    int len;
+    char *dst;
+    void *objv;
     s = (char *)Helper0041FFB0(src->m_0);
     len = (int)Helper0041FF70(src->m_0);
     if (!s)
@@ -656,9 +666,11 @@ void Func00430DF0(int a, void *obj, CUnk00430DF0 *src)
         return;
     memcpy(dst, s, len + 1);
     char *t = dst;
-    while (*t) {
-        *t = g_sz004B28C8[(unsigned char)*t];
-        t++;
+    if (*t) {
+        do {
+            *t = g_sz004B28C8[(unsigned char)*t];
+            t++;
+        } while (*t);
     }
     Helper0042FCB0(objv, dst, -1, (void *)0x4080d0);
     (void)a;
@@ -791,9 +803,8 @@ int AnchorSmallfuncs18(void *db, CUnk00432960 *p, void *a,
 extern void Helper00414DD0(int a, int b, int c, void *d, int e);
 static __declspec(noinline) void Helper00414E50(int a, int b, void *p)
 {
-    int x = Helper0041D7C0(a);
-    int y = Helper0041D7C0(b);
-    Helper00414DD0(x, y, 0, p, 0);
+    // Real body forwards eax=a, ecx=b, p stack to 0x00414dd0.
+    Helper00414DD0(b, (int)p, a, 0, 0);
 }
 static __declspec(noinline) int Helper0043A5F0(int a, ...)
 {
@@ -816,8 +827,6 @@ static __declspec(noinline) int Helper00434630(void *pStmt, int i,
                                                int nData, void *xDel,
                                                unsigned char enc)
 {
-    void *db = *(void **)pStmt;
-    void *mutex = *(void **)((char *)db + 0x44);
     int rc = Helper0042FD70(pStmt, i);
     if (rc == 0) {
         if (zData != 0) {
@@ -826,10 +835,10 @@ static __declspec(noinline) int Helper00434630(void *pStmt, int i,
                                 xDel);
             if (rc == 0 && enc != 0)
                 rc = (int)Helper00423080(pVar);
-            Helper0042F990(db, rc, 0);
-            rc = Helper004340C0(db, rc);
+            Helper0042F990(*(void **)pStmt, rc, 0);
+            rc = Helper004340C0(*(void **)pStmt, rc);
         }
-        Helper00407E90(mutex);
+        Helper00407E90(*(void **)(*(char **)pStmt + 0x44));
     }
     return rc;
 }
@@ -845,16 +854,15 @@ static __declspec(noinline) int Helper00436060(void *db,
                                                const char **pzTail)
 {
     int rc;
-    void *mutex = *(void **)((char *)db + 0x44);
-    int z = *(int *)((char *)db + 0x18);
     *ppStmt = 0;
+    void *mutex = *(void **)((char *)db + 0x44);
     Helper00407E50(mutex);
     rc = Helper0041D7C0(nBytes + saveSqlFlag);
     *ppStmt = pOld;
     if (pzTail)
         *pzTail = zSql + rc;
     Helper00407E90(mutex);
-    return rc + z - z;
+    return rc;
 }
 static __declspec(noinline) void Helper0041DB50(void *p, void *a, ...)
 {
@@ -943,7 +951,6 @@ static __declspec(noinline) int Helper0042FC60(void *obj, unsigned char flag,
     int r = Helper0042E460(q, (const char *)a, b, flag, (void *)c);
     if (r == 0x12)
         Helper0042EA10(obj);
-    Helper00407E90(q);
     return r;
 }
 // sqlite3ExprCollSeq body shape: pParse dereferenced first and

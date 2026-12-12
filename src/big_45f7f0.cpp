@@ -180,6 +180,7 @@ struct CList0045F7F0 {       // DataStructures::List<PluginInterface*>
     CPlugin0045F7F0 **m_0;
     unsigned int m_4;
     unsigned int m_8;
+    __forceinline unsigned int Size() { return m_4; }
 };
 
 struct CUnk0045F7F0 {        // ReliabilityLayer
@@ -232,7 +233,7 @@ struct CUnk0045F7F0 {        // ReliabilityLayer
     CPool0045F7F0 m_728;
 
     void Method0045B2D0();                   // 0x0045b2d0
-    int RemoveFromResendList(int seq,
+    int RemoveFromResendList(unsigned short seq,
                              __int64 time);  // 0x0045ec50
     void Method0045ECA0(int seq,
                         __int64 time);       // 0x0045eca0
@@ -266,6 +267,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     if (!data)
         return true;
 
+    CPacket0045F7F0 *packet;
     bool hasAcks = false;
     int messageHoleLimit = Func00491DE0();
     int messagesLimit = Func00491DF0();
@@ -340,15 +342,15 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         }
     }
 
-    CPacket0045F7F0 *packet = DeserializePacket(&bs, time);
+    packet = DeserializePacket(&bs, time);
     if (!packet)
         return hasAcks;
 
     for (;;) {
-        if (messageHandlerList.m_4 > 0) {
+        if (messageHandlerList.Size() > 0) {
             int pluginTime = (int)(time / 1000);
             unsigned int i;
-            for (i = 0; i < messageHandlerList.m_4; i++) {
+            for (i = 0; i < messageHandlerList.Size(); i++) {
                 messageHandlerList.m_0[i]->OnReceive(
                     packet, m_6fc, systemAddress,
                     pluginTime, 0);
@@ -488,7 +490,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             m_254[channel]++;
             {
                 CHeap0045F7F0 *heap = GetOrderingHeap(channel);
-                if (!heap || heap->m_0 == 0)
+                if (!heap || (int)heap->m_0 <= 0)
                     goto nextPacket;
                 for (;;) {
                     if (heap->m_4)
@@ -510,9 +512,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                             heap->Advance(0);
                         }
                     }
-                    if (!found)
-                        goto nextPacket;
-                    if (heap->m_0 == 0)
+                    if (!found || heap->m_0 == 0)
                         goto nextPacket;
                 }
             }

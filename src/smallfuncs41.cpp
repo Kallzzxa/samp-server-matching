@@ -163,11 +163,13 @@ extern float g_004BE954_A41;
 // ---- 0x004798d0 (PAWN native: two strings + int + 4 bools + int) ----
 int Func004798D0(void *amx, int *params)
 {
+    // Round 3: str/cell/len slots in declaration order
+    // below ebp (str -4, cell -8, len -c as in original).
     char *str1;
     int cell;
     int len;
-    CPool28A41 *pool = g_004FC438_A41->m_28;
     char *str2;
+    CPool28A41 *pool = g_004FC438_A41->m_28;
     if (!pool)
         return 0;
     if ((unsigned short)params[1] >= 1000)
@@ -256,30 +258,28 @@ int Func0047A490(void *amx, int *params)
     } else {
         str = 0;
     }
-    // Round 2: id loaded into edi (mov di,[ebx+4]) before the
-    // name check/strlen, sharing the register with len+1;
-    // the Write16 temp then stores edi whole.
-    int id;
-    *(unsigned short *)&id = (unsigned short)params[1];
+    // Round 3: id reuses the dead len slot/register (edi
+    // holds len+1, mov di,[ebx+4] overwrites low half).
+    *(unsigned short *)&len = (unsigned short)params[1];
     if (Helper00468EE0(str))
         return -1;
     int slen = strlen(str);
     if ((unsigned char)slen > 0x18)
         return -1;
-    Helper004A1970(oldname, g_004FC438_A41->m_8->GetName(id), 0x18);
+    Helper004A1970(oldname, g_004FC438_A41->m_8->GetName(len), 0x18);
     unsigned char success =
         ((unsigned char)slen &&
          !g_004FC438_A41->m_8->Method00465DE0(str))
             ? 1
             : 0;
     CBitA41 bs;
-    x = id;
+    x = len;
     bs.Write((char *)&x, 16, 1);
     Write8A41(&bs, (unsigned char)slen);
     bs.Write2(str, (unsigned char)slen);
     Write8A41(&bs, success);
     if (success) {
-        g_004FC438_A41->m_8->Method0046FDC0(id, str);
+        g_004FC438_A41->m_8->Method0046FDC0(len, str);
         if (g_004FC43C_A41 &&
             g_004FC43C_A41->Method00490C80(g_sz004BE8B0_A41))
             Helper00491FA0(g_sz004BE890_A41, oldname, str);
@@ -365,10 +365,9 @@ int Func0047B810(void *amx, int *params)
     int len;
     int time;
     int style;
-    // Round 2: params copy in ebx so the Write temps reuse
-    // the params slot (orig lea [ebp+0xc] temps).
-    int *p = params;
-    Helper00403100(amx, p[1], (int *)&params);
+    // Round 3: no params copy local (extra slot); params
+    // itself in ebx, its slot reused for cell/Write temps.
+    Helper00403100(amx, params[1], (int *)&params);
     Helper004031D0((int)params, &len);
     char *str;
     if (len > 0) {
@@ -380,8 +379,8 @@ int Func0047B810(void *amx, int *params)
     } else {
         str = 0;
     }
-    time = p[2];
-    style = p[3];
+    time = params[2];
+    style = params[3];
     if (!str)
         str = g_004FC400_A41;
     int slen = strlen(str);
@@ -413,10 +412,10 @@ int Func0047B970(void *amx, int *params)
     Helper00403100(amx, params[2], &cell);
     Helper004031D0(cell, &len);
     char *str;
-    // Round 2: len+1 as its own local (lea edi,[eax+1] with
-    // len kept in eax, not inc of a copied len).
-    int n = len + 1;
+    // Round 3: n computed inside the branch so lea edi
+    // follows the jle (not hoisted above it).
     if (len > 0) {
+        int n = len + 1;
         str = (char *)_alloca(n);
         if (str)
             Helper00403350(str, cell, 0, n);
@@ -1295,7 +1294,8 @@ int Func00481C60(void *amx, int *params)
     if (count > 0) {
         arr = e->m_8;
         char **p = arr;
-        for (; i < count; i++, p++) {
+        // Round 3: while form (entry jmp to bottom test).
+        while (i < count) {
             if (!strcmp(str, *p)) {
                 if (i >= 0 && i < count) {
                     char *value = arr[(e->m_10 + 1) * count + i];
@@ -1309,6 +1309,8 @@ int Func00481C60(void *amx, int *params)
                 }
                 break;
             }
+            i++;
+            p++;
         }
     }
     Helper0046FCB0(amx, params[3], g_sz004B6404_C41, params[4]);
@@ -1421,15 +1423,19 @@ int Func00481F40(void *amx, int *params)
 // ---- 0x00482190 (db_open) ----
 int Func00482190(void *amx, int *params)
 {
+    // Round 3: str/i declared at top (extra slot above buf,
+    // frame sub 0x10c; params[1] loaded before the pushes).
     void *db;
     int len;
+    char *str;
+    int i;
     db = 0;
     Helper00403100(amx, params[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len <= 0) {
         return 0;
     }
-    char *str = (char *)_alloca(len + 1);
+    str = (char *)_alloca(len + 1);
     if (!str) {
         return 0;
     }
@@ -1437,9 +1443,8 @@ int Func00482190(void *amx, int *params)
     if (str == g_sz004B6404_C41 || str[0] == '\\' || str[0] == '/') {
         return 0;
     }
-    // Round 2: index loops (extra local slot, frame 0x10c;
-    // '.' constant and current char in ebx/bl).
-    int i;
+    // Round 2: index loops ('.' constant and current char
+    // in ebx/bl).
     for (i = 1; str[i]; i++) {
         if (str[i - 1] == '.' && str[i] == '.') {
             return 0;
@@ -1515,9 +1520,11 @@ int Func00482330(void *amx, int *params)
         return 0;
     }
     int idx = g_004FC404_C41.Method00482100(result);
-    // Round 2: ternary (short jl to the late return-0 block,
-    // not a near jump to the early one).
-    return idx >= 0 ? idx + 1 : 0;
+    // Round 3: if/return form (short jl to the late
+    // return-0 block, not a near jump to the early one).
+    if (idx < 0)
+        return 0;
+    return idx + 1;
 }
 
 // ---- _Tree shared types (VC7.1 std::map<int, void *>) ----
@@ -2243,10 +2250,10 @@ void CUnk004838C0::Wrap(CPktD41 *pkt)
             return;
         CBlockD41 quat;
         Helper0048F120((CBlockD41 *)((char *)this + 0x2f), &quat);
-        // Round 2: vec passed through a cast pointer (field
-        // stores into the argument area, no esp temp copy).
+        // Round 3: named member passed by value directly
+        // (field stores into the argument area).
         veh->Method489560(m_2d53, &quat, 1000.0f, 0xffff, 1,
-                          *(CVecD41 *)((char *)this + 0x119));
+                          m_119);
         *(CVecD41 *)((char *)veh + 0x4c) = m_135;
         CSubD41 *sub4 = g_004FC438_D41->m_4;
         CSubD41 *sub0 = g_004FC438_D41->m_0;
@@ -2284,15 +2291,15 @@ int CUnk00483F20::Wrap(int a, const char *name)
     char *p = (char *)name;
     char c = *p;
     if (c) {
-        // Round 2: limit test at loop head (cmp ecx,0xff
-        // before the character compares, as in original).
-        while (i != 0xff) {
+        // Round 3: do-while with limit break at the head
+        // (cmp ecx,0xff first, back-edge on c != 0).
+        do {
+            if (i == 0xff)
+                break;
             if (c != '.' && c != '/' && c != '\\')
                 buf[i++] = c;
             c = *++p;
-            if (!c)
-                break;
-        }
+        } while (c);
     }
     Helper0049F710(path, g_004BEE28_D41, buf);
     m_30ba = Helper0049FBE9(path, g_004B259C_D41);
@@ -2543,15 +2550,17 @@ struct CUnk00484EB0 : CPlayerD41 {
 void CUnk00484EB0::Wrap(char *str, unsigned char a)
 {
     CBitD41 bs;
-    Write16D41(&bs, (unsigned short)m_2d53);
+    // Round 3: ushort member passed directly (xor/mov ax).
+    Write16D41(&bs, m_2d53);
     Write8D41(&bs, a);
     bs.Wrap44DFF0(str, a);
     if (g_004FC438_D41->m_6c) {
         CPoolD41 *pool = g_004FC438_D41->m_8;
         float dist = g_004FC438_D41->m_6e;
-        for (unsigned short i = 0; i != 1000; i++) {
+        // Round 3: int loop counter, positive float test.
+        for (int i = 0; i != 1000; i++) {
             if (i != m_2d53 && i < 1000 && pool->m_24de4[i] &&
-                !(pool->Method465D60(m_2d53, i) <= dist))
+                pool->Method465D60(m_2d53, i) > dist)
                 g_004FC438_D41->Wrap493C10(g_004BE8E0_D41, &bs, i, 3);
         }
         g_004FC438_D41->Wrap493C10(g_004BE8E0_D41, &bs, m_2d53, 3);
@@ -2586,8 +2595,11 @@ void CUnk00485020::Wrap(unsigned char a, unsigned short b)
         if (b == 0xffff) {
             Helper00491FA0(g_004BEF3C_D41, pool->GetName(m_2d53), (int)a);
         } else {
-            Helper00491FA0(g_004BEF24_D41, pool->GetName(b),
-                           pool->GetName(m_2d53),
+            // Round 3: names in locals (pool loaded once,
+            // id*25 in edx as in original).
+            char *name1 = pool->GetName(b);
+            char *name2 = pool->GetName(m_2d53);
+            Helper00491FA0(g_004BEF24_D41, name1, name2,
                            g_004FC438_D41->Method494420(a));
         }
     }
