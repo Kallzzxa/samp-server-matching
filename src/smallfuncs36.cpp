@@ -608,7 +608,7 @@ __declspec(naked) double Func004A264D(double x)
         fld1
         _emit 0xd8 // fsub st, st(2) (VC7.1 C2414)
         _emit 0xe2
-        fmulp
+        fmulp st(1), st
         fsqrt
         fxch
         fpatan
@@ -679,7 +679,7 @@ __declspec(naked) double Func004A271D(double x)
         fld1
         _emit 0xd8 // fsub st, st(2) (VC7.1 C2414)
         _emit 0xe2
-        fmulp
+        fmulp st(1), st
         fsqrt
         fpatan
     exit4a271d:
@@ -1023,7 +1023,7 @@ __declspec(naked) double Func004A89A0(double x)
         fchs
         f2xm1
         fld1
-        faddp
+        faddp st(1), st
         fscale
         fstp st(1)
         ret
