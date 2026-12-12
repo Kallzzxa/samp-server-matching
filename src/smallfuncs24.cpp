@@ -154,10 +154,11 @@ unsigned char __stdcall Func00460AC0(unsigned char c)
 
 // ---- destructor (vptr store only) ----
 struct CUnk00459EE0 {
-    virtual ~CUnk00459EE0();
+    virtual void V0();
+    ~CUnk00459EE0();
 };
 
-__declspec(noinline) CUnk00459EE0::~CUnk00459EE0()
+CUnk00459EE0::~CUnk00459EE0()
 {
 }
 
@@ -324,13 +325,14 @@ void CUnk00450210::Wrap(CId24 *out, CId24 id)
     CId24 def;
     def = g_id004CAC3C;
     for (i = 0; i < m_w8; i++) {
-        if ((m_p[i].m_id.Method0044EEC0(&id) ||
-             id.Method0044EEC0(&g_id004CAC3C)) &&
-            m_p[i].m_b0) {
-            *out = m_p[i].m_id2;
-            return;
+        if (m_p[i].m_id.Method0044EEC0(&id) ||
+            id.Method0044EEC0(&g_id004CAC3C)) {
+            if (m_p[i].m_b0) {
+                *out = m_p[i].m_id2;
+                return;
+            }
+            def = m_p[i].m_id2;
         }
-        def = m_p[i].m_id2;
     }
     *out = def;
 }
@@ -430,19 +432,19 @@ void Func00452AA0(unsigned int *out)
 // 0x00452b50 (out[16] = a[16] * b[16])
 void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 {
-    unsigned int tmp[16];
-    *(CBig16_24 *)tmp = *(CBig16_24 *)a;
-    memset(out, 0, 64);
-    BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
+    CBig16_24 tmp;
+    tmp = *(CBig16_24 *)a;
+    memset(out, 0, sizeof(tmp));
+    BIGMUL24(out, b, tmp.w, 16, Helper004513E0, Helper004516C0)
 }
 
 // 0x00453390 (out[8] = a[8] * b[8])
 void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
 {
-    unsigned int tmp[8];
-    *(CBig8_24 *)tmp = *(CBig8_24 *)a;
-    memset(out, 0, 32);
-    BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
+    CBig8_24 tmp;
+    tmp = *(CBig8_24 *)a;
+    memset(out, 0, sizeof(tmp));
+    BIGMUL24(out, b, tmp.w, 8, Helper004511E0, Helper00451180)
 }
 
 // ---- modular-arithmetic wrappers ----
@@ -488,8 +490,10 @@ loop:
 void Func004544E0(unsigned int *a, unsigned int *out)
 {
     unsigned int y[8];
-    unsigned int x[8] = {0, 0, 0, 0, 1, 0, 0, 0};
+    unsigned int x[8];
     unsigned int r[8];
+    memset(x, 0, 32);
+    x[4] = 1;
     *(CBig4_24 *)y = *(CBig4_24 *)a;
     memset(&y[4], 0, 16);
     Helper004528C0(x, y, r);
@@ -571,7 +575,7 @@ struct CUnk004557F0 {
     virtual void Method004557F0(int a, int b, CId24 *id);
     char _pad[0x3c4 - 4];
     CSub004557F0 m_sub;
-    unsigned char Method00453950(CId24 id, int a, int b);
+    int Method00453950(CId24 id, int a, int b);
     char Wrap(int a, int b, char *name, int len);
 };
 
@@ -594,6 +598,9 @@ char CUnk004557F0::Wrap(int a, int b, char *name, int len)
     return 1;
 }
 
+char (CUnk004557F0::*g_wrap004557F0)(int, int, char *, int) =
+    &CUnk004557F0::Wrap;
+
 // ---- 0x0045b500 (deque grow) ----
 struct CPair0045B500 {
     int m_0;
@@ -607,10 +614,7 @@ struct CUnk0045B500 {
     unsigned int m_c;
     unsigned int Size()
     {
-        if (m_4 > m_8) {
-            return m_8 - m_4 + m_c;
-        }
-        return m_8 - m_4;
+        return m_4 > m_8 ? m_8 - m_4 + m_c : m_8 - m_4;
     }
     void Wrap();
 };
@@ -619,14 +623,16 @@ void CUnk0045B500::Wrap()
 {
     if (m_c) {
         unsigned int newcap = 1;
-        while (newcap <= Size()) {
+        for (;;) {
+            if (newcap > Size()) {
+                break;
+            }
             newcap <<= 1;
         }
         CPair0045B500 *buf =
             (CPair0045B500 *)Helper004A12F1(newcap * 8);
         for (unsigned int i = 0; i < Size(); i++) {
-            buf[i].m_0 = m_0[(m_4 + i) % m_c].m_0;
-            buf[i].m_4 = m_0[(m_4 + i) % m_c].m_4;
+            buf[i] = m_0[(m_4 + i) % m_c];
         }
         m_8 = Size();
         m_c = newcap;
@@ -667,7 +673,7 @@ void CUnk0045B670::Wrap(void **val)
         m_4->m_4 = m_8;
         m_8->m_4 = m_4;
         m_8->m_8 = m_4;
-        node->m_0 = *val;
+        m_8->m_0 = *val;
         m_0 = 2;
         m_8 = m_4;
     } else {
@@ -702,7 +708,7 @@ void CUnk00462760::Wrap(const unsigned char *data, unsigned int len)
     }
     m_18 = low;
     m_1c += len >> 29;
-    unsigned int consumed = 0;
+    unsigned int consumed;
     if (offset + len > 0x3f) {
         consumed = 64 - offset;
         memcpy(m_20 + offset, data, consumed);
@@ -712,6 +718,8 @@ void CUnk00462760::Wrap(const unsigned char *data, unsigned int len)
             consumed += 64;
         }
         offset = 0;
+    } else {
+        consumed = 0;
     }
     memcpy(m_20 + offset, data + consumed, len - consumed);
 }
@@ -751,8 +759,8 @@ int Func0046FB60(void *out, void *a)
 {
     CLocal0046FB60 local = *(CLocal0046FB60 *)a;
     Helper00401020(&local.m_4);
-    Helper00401020(&local.m_4);
-    Helper00401020(&local.m_20);
+    Helper00401020(&local.m_0);
+    Helper00401020(&local.m_18);
     if ((unsigned short)local.m_4 != 0xf1e0) {
         return 0x11;
     }
@@ -766,9 +774,8 @@ int Func0046FB60(void *out, void *a)
     if (r) {
         Helper0049F666(buf);
         *(int *)out = 0;
-        return r;
     }
-    return 0;
+    return r;
 }
 
 // ---- PAWN natives ----
@@ -850,7 +857,7 @@ struct CNet24 {
     char _pad3[0x40 - 0x1c];
     CRak004708E0 *m_40;
     void Method004940E0(char *name, char *ip);
-    void Method00494040(int playerid);
+    void Method00494040(unsigned short playerid);
 };
 
 extern CNet24 *g_004FC438;
@@ -865,12 +872,14 @@ int Func004708E0(void *amx, int *params)
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
     CId24 id;
     g_004FC438->m_40->Method004708E0(&id, params[1]);
-    char *name = (unsigned short)params[1] < 1000
-                     ? g_004FC438->m_8->m_26d24[(unsigned short)params[1]]
-                     : 0;
+    char *name;
+    if ((unsigned short)params[1] < 1000) {
+        name = g_004FC438->m_8->m_26d24[(unsigned short)params[1]];
+    } else {
+        name = 0;
+    }
     g_004FC438->Method004940E0(name, Import004B2258(id.m_0, g_sz004BE4E0));
-    unsigned short pid = (unsigned short)params[1];
-    g_004FC438->Method00494040(pid);
+    g_004FC438->Method00494040((unsigned short)params[1]);
     return 1;
     }
     return 0;
@@ -907,7 +916,12 @@ int Func00475C10(void *amx, int *params)
         str = 0;
     }
     unsigned char id = (unsigned char)params[1];
-    CObj00475C10 *obj = id < 0x80 ? pool->m_0[id] : 0;
+    CObj00475C10 *obj;
+    if (id < 0x80) {
+        obj = pool->m_0[id];
+    } else {
+        obj = 0;
+    }
     obj->Method00492E40((unsigned char)params[2], str);
     return 1;
 }
@@ -927,14 +941,14 @@ struct CUnk0048EAD0 {
 // 0x0048ead0
 int Func0048EAD0(CUnk0048EAD0 *s, int unused, unsigned char *out)
 {
-    unsigned int dict = s->m_8c;
     if (*(unsigned int *)out < 5) {
         return 5;
     }
+    unsigned int dict = s->m_8c;
     *(int *)out = 5;
     out[0] = (s->m_50 * 5 + s->m_4c) * 9 + s->m_48;
     if (dict < 0x400000) {
-        for (int i = 11; i <= 0x1e; i++) {
+        for (unsigned int i = 11; i <= 0x1e; i++) {
             if (dict <= (unsigned int)(2 << i)) {
                 dict = 2 << i;
                 break;

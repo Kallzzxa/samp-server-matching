@@ -153,11 +153,10 @@ void Func004AD9B5() { Helper004A33DE(2); }
 #pragma optimize("t", on)
 int Func004A8A28(double x)
 {
-    int hi = ((int *)&x)[1] & 0x7ff00000;
-    if (hi == 0x7ff00000) {
+    if ((((int *)&x)[1] & 0x7ff00000) == 0x7ff00000) {
         return ((int *)&x)[1];
     }
-    return hi;
+    return ((int *)&x)[1] & 0x7ff00000;
 }
 #pragma optimize("s", on)
 
@@ -198,7 +197,8 @@ extern "C" int _ms_p5_test_fdiv(void)
 {
     volatile double y = 3145727.0;
     volatile double x = 4195835.0;
-    volatile double z = x - (x / y) * y;
+    volatile double z;
+    z = x - (x / y) * y;
     return z > 0.0;
 }
 #pragma optimize("y", on)
@@ -270,12 +270,11 @@ extern "C" int _sptype(double x)
     if (hi == 0xfff00000 && lo == 0) {
         return 2;
     }
-    int w = *(int *)((char *)&x + 6);
-    w &= 0x7ff8;
-    if ((short)w == 0x7ff8) {
+    if ((short)(*(int *)((char *)&x + 6) & 0x7ff8) == 0x7ff8) {
         return 3;
     }
-    if ((short)w == 0x7ff0 && ((hi & 0x7ffff) || lo)) {
+    if ((short)(*(int *)((char *)&x + 6) & 0x7ff8) == 0x7ff0 &&
+        ((hi & 0x7ffff) || lo)) {
         return 4;
     }
     return 0;
@@ -356,7 +355,7 @@ extern "C" void __security_init_cookie(void)
         Import004B20B4(&t2);
         cookie ^= t2.m_0 ^ t2.m_4;
         g_004EC7B4 = cookie;
-        if (!cookie) {
+        if (!g_004EC7B4) {
             g_004EC7B4 = 0xbb40e64e;
         }
     }
@@ -425,9 +424,9 @@ extern "C" int _d_inttype(double x)
     if (Helper004A250B(x) & 0x90) {
         return 0;
     }
-    volatile double r = Helper004ADF5D(x);
+    double r = Helper004ADF5D(x);
     if (x == r) {
-        volatile double q = x / 2.0;
+        double q = x / 2.0;
         if (q == Helper004ADF5D(q)) {
             return 2;
         }
@@ -462,14 +461,16 @@ extern "C" CPtd26 *_getptd(void)
 extern "C" int _RoundMan(unsigned int *m, int bit)
 {
     int carry = 0;
-    int i;
-    if (m[bit / 32] & (1u << (31 - (bit % 32)))) {
-        if (!Helper004AD47A(m, bit)) {
-            carry = Helper004AD4AC(m, bit - 1);
+    int b = bit - 1;
+    int i = (b + 1) / 32;
+    int s = 31 - (b + 1) % 32;
+    if (m[i] & (1u << s)) {
+        if (!Helper004AD47A(m, b + 1)) {
+            carry = Helper004AD4AC(m, b);
         }
     }
-    m[bit / 32] &= -1 << (31 - (bit % 32));
-    for (i = bit / 32 + 1; i < 3; i++) {
+    m[i] &= -1 << s;
+    for (i++; i < 3; i++) {
         m[i] = 0;
     }
     return carry;
@@ -584,14 +585,16 @@ extern "C" void _ShrMan(unsigned int *m, int bit)
     unsigned int carry = 0;
     unsigned int tmp;
     int i;
+    int words = bit / 32;
+    bit %= 32;
     for (i = 0; i < 3; i++) {
-        tmp = m[i] & ~(-1 << (bit % 32));
-        m[i] = (m[i] >> (bit % 32)) | carry;
-        carry = tmp << (32 - (bit % 32));
+        tmp = m[i] & ~(-1 << bit);
+        m[i] = (m[i] >> bit) | carry;
+        carry = tmp << (32 - bit);
     }
     for (i = 2; i >= 0; i--) {
-        if (i >= bit / 32) {
-            m[i] = m[i - bit / 32];
+        if (i >= words) {
+            m[i] = m[i - words];
         } else {
             m[i] = 0;
         }

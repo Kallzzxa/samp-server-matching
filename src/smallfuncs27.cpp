@@ -120,9 +120,7 @@ extern "C" int __wtomb_environ(void)
     char *mb = 0;
     unsigned int len;
     unsigned short **wenv = g_0051C218;
-    if (*wenv == 0) {
-        return 0;
-    }
+    if (*wenv != 0) {
     do {
         len = Import004B2058(0, 0, *wenv, -1, 0, 0, 0, 0);
         if (len == 0) {
@@ -142,6 +140,7 @@ extern "C" int __wtomb_environ(void)
         }
         wenv++;
     } while (*wenv);
+    }
     return 0;
 }
 #pragma optimize("y", on)
@@ -159,23 +158,21 @@ extern "C" char *_mbschr(const unsigned char *s, unsigned int c)
     if (loc->m_8 == 0) {
         return Helper0049F8C0((const char *)s, c);
     }
-    unsigned short ch;
-    while ((ch = *s) != 0) {
-        if (loc->m_1c[ch + 1] & 4) {
+    while (*s != 0) {
+        if (loc->m_1c[*s + 1] & 4) {
             s++;
-            unsigned char ch2 = *s;
-            if (!ch2) {
+            if (!*s) {
                 return 0;
             }
-            if (c == ((unsigned int)(ch << 8) | ch2)) {
+            if (c == ((unsigned int)(s[-1] << 8) | *s)) {
                 return (char *)(s - 1);
             }
-        } else if (c == ch) {
+        } else if (c == *s) {
             break;
         }
         s++;
     }
-    return (c == ch) ? (char *)s : 0;
+    return (c == *s) ? (char *)s : 0;
 }
 #pragma optimize("y", on)
 
@@ -187,63 +184,46 @@ struct CUnk004B094A {
     unsigned int m_c;
 };
 
-struct CExt27 {
-    unsigned short m_0;
-    unsigned short m_2;
-    unsigned short m_4;
-    unsigned short m_6;
-    unsigned short m_8;
-};
-
-struct CVk27 {
-    char m_0[2];
-    char m_2[2];
-    char m_4[2];
-    char m_6[2];
-};
-
-extern CExt27 g_004C5398[];
-extern CVk27 g_004C5410[];
+extern char g_004C5398[];
+extern char g_004C5410[];
 
 char *Func004B094A(CUnk004B094A *k)
 {
     unsigned int state = k->m_c;
+    char *result = 0;
     if (state & 0x100) {
-        char *result = 0;
         unsigned short code = k->m_8;
         unsigned int i;
         for (i = 0; i < 12; i++) {
-            if (g_004C5398[i].m_0 == code) {
+            if (*(unsigned short *)(g_004C5398 + i * 10) == code) {
+                if (state & 3) {
+                    result = g_004C5398 + i * 10 + 8;
+                } else if (state & 0xc) {
+                    result = g_004C5398 + i * 10 + 6;
+                } else if (state & 0x10) {
+                    result = g_004C5398 + i * 10 + 4;
+                } else {
+                    result = g_004C5398 + i * 10 + 2;
+                }
                 break;
             }
         }
-        if (i != 12) {
-            if (state & 3) {
-                result = (char *)&g_004C5398[i].m_8;
-            } else if (state & 0xc) {
-                result = (char *)&g_004C5398[i].m_6;
-            } else if (state & 0x10) {
-                result = (char *)&g_004C5398[i].m_4;
-            } else {
-                result = (char *)&g_004C5398[i].m_2;
-            }
-        }
-        return result;
-    }
-    char *p;
-    if (state & 3) {
-        p = g_004C5410[k->m_8].m_6;
-    } else if (state & 0xc) {
-        p = g_004C5410[k->m_8].m_4;
-    } else if (state & 0x10) {
-        p = g_004C5410[k->m_8].m_2;
     } else {
-        p = g_004C5410[k->m_8].m_0;
+        char *p;
+        if (state & 3) {
+            p = g_004C5410 + k->m_8 * 8 + 6;
+        } else if (state & 0xc) {
+            p = g_004C5410 + k->m_8 * 8 + 4;
+        } else if (state & 0x10) {
+            p = g_004C5410 + k->m_8 * 8 + 2;
+        } else {
+            p = g_004C5410 + k->m_8 * 8;
+        }
+        if ((p[0] == 0 || p[0] == (char)0xe0) && p[1] != 0) {
+            result = p;
+        }
     }
-    if ((p[0] == 0 || p[0] == (char)0xe0) && p[1] != 0) {
-        return p;
-    }
-    return 0;
+    return result;
 }
 
 // 0x004b09f7 (__getch_lk)

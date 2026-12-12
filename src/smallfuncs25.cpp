@@ -86,11 +86,9 @@ void __stdcall Func0049B720(unsigned int *a, unsigned int *b,
                             unsigned int i1, unsigned int j0,
                             unsigned int j1)
 {
-    memset(dst, 0, 8 * sizeof(unsigned int));
-    if (!i1) {
-        return;
-    }
-    if (!j1) {
+    CBig25 *d = (CBig25 *)dst;
+    memset(d, 0, 8 * sizeof(unsigned int));
+    if (!i1 || !j1) {
         return;
     }
     for (unsigned int i = i0; i < i1; i++) {
@@ -98,7 +96,7 @@ void __stdcall Func0049B720(unsigned int *a, unsigned int *b,
             unsigned int lo;
             unsigned int hi;
             Helper00497EC0(a[i], b[j], &lo, &hi);
-            ((CBig25 *)dst)->Add8(lo, hi, i + j);
+            d->Add8(lo, hi, i + j);
         }
     }
 }
@@ -109,11 +107,9 @@ void __stdcall Func0049B7C0(unsigned int *a, unsigned int *b,
                             unsigned int i1, unsigned int j0,
                             unsigned int j1)
 {
-    memset(dst, 0, 6 * sizeof(unsigned int));
-    if (!i1) {
-        return;
-    }
-    if (!j1) {
+    CBig25 *d = (CBig25 *)dst;
+    memset(d, 0, 6 * sizeof(unsigned int));
+    if (!i1 || !j1) {
         return;
     }
     for (unsigned int i = i0; i < i1; i++) {
@@ -121,7 +117,7 @@ void __stdcall Func0049B7C0(unsigned int *a, unsigned int *b,
             unsigned int lo;
             unsigned int hi;
             Helper00497EC0(a[i], b[j], &lo, &hi);
-            ((CBig25 *)dst)->Add6(lo, hi, i + j);
+            d->Add6(lo, hi, i + j);
         }
     }
 }
@@ -242,18 +238,20 @@ struct CUnk0049DB00 {
 void CUnk0049DB00::Wrap(unsigned char a, unsigned short b, char *c,
                         int d, char *e)
 {
-    if (m_c1 < 16) {
-        if (m_ptr[m_c1]) {
-            Helper0049F666(m_ptr[m_c1]);
+    int idx = m_c1;
+    if (idx < 16) {
+        if (m_ptr[idx]) {
+            Helper0049F666(m_ptr[idx]);
         }
-        m_ptr[m_c1] = 0;
-        memset(&m_elem[m_c1], 0, sizeof(CElem0049DB00));
-        m_elem[m_c1].m_1 = a;
-        m_elem[m_c1].m_2 = b;
-        m_elem[m_c1].m_0 = 1;
-        m_elem[m_c1].m_4 = d;
-        Helper004A1970(m_elem[m_c1].m_8, c, 0x40);
-        Helper004A1970(m_elem[m_c1].m_49, e, 0x40);
+        m_ptr[idx] = 0;
+        char *p = (char *)this + idx * sizeof(CElem0049DB00);
+        memset(p + 0xc5, 0, sizeof(CElem0049DB00));
+        p[0xc6] = a;
+        *(unsigned short *)(p + 0xc7) = b;
+        p[0xc5] = 1;
+        *(int *)(p + 0xc9) = d;
+        Helper004A1970(p + 0xcd, c, 0x40);
+        Helper004A1970(p + 0x10e, e, 0x40);
         m_c1++;
     }
 }
@@ -316,14 +314,13 @@ void Func0049E3A0(char *s)
     if (!g_0051C1A0) {
         return;
     }
-    char *str = s;
-    char *buf = Helper0049F654(strlen(str) + g_0051C1A8 + 2);
+    char *buf = Helper0049F654(strlen(s) + g_0051C1A8 + 2);
     memcpy(buf, g_0051C1A4, g_0051C1A8);
     char *p = buf + g_0051C1A8;
-    *(unsigned short *)p = (unsigned short)strlen(str);
+    *(unsigned short *)p = (unsigned short)strlen(s);
     p += 2;
-    memcpy(p, str, strlen(str));
-    Import004B2264(g_004EBDF4, buf, (p - buf) + strlen(str), 0,
+    memcpy(p, s, strlen(s));
+    Import004B2264(g_004EBDF4, buf, (p - buf) + strlen(s), 0,
                    g_0051C190, 0x10);
     Helper0049F666(buf);
 }
@@ -542,14 +539,15 @@ extern "C" void *_heap_alloc(unsigned int n)
 
 extern "C" void free(void *p)
 {
-    if (p) {
+    void *q = p;
+    if (q) {
         if (g_0051C934 == 3) {
             void *block;
             Helper004A3A6F(4);
             __try {
-                block = Helper004A487B(p);
+                block = Helper004A487B(q);
                 if (block) {
-                    Helper004A48A6(block, p);
+                    Helper004A48A6(block, q);
                 }
             } __finally {
                 Helper004A39BA(4);
@@ -558,7 +556,7 @@ extern "C" void free(void *p)
                 return;
             }
         }
-        Import004B21AC(g_0051C930, 0, p);
+        Import004B21AC(g_0051C930, 0, q);
     }
 }
 
@@ -587,9 +585,7 @@ extern "C" int getc(CFile25 *f)
     Helper0049F44A(f);
     __try {
         if (--f->m_4 >= 0) {
-            char *p = f->m_0;
-            r = (unsigned char)*p;
-            f->m_0 = p + 1;
+            r = (unsigned char)*f->m_0++;
         } else {
             r = Helper004A5B76(f);
         }
