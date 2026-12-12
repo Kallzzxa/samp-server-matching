@@ -405,13 +405,16 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // obj 246 vs orig 233) and pushed EDI only inside
     // count>=0.  Main body otherwise matched orig
     // except obj-ptr EDX vs orig ECX.
-    int best;
+    // Batch 18: best decl-init before pool load, no oid
+    // local (orig EBX=movzx id at the m_2014 index, EDI=i
+    // pushed only in main; oid local may claim EDI early
+    // and merge the cold epilogue at the end, +13 long
+    // jumps).
+    int best = 0xffff;
     int count;
     float bestdist;
     CPlayerPool32 *pool = g_004FC438->m_8;
-    best = 0xffff;
     if (id < 2000 && m_2014[id] && pool) {
-        unsigned int oid = id;
         bestdist = 100000.0f;
         count = pool->m_30d50;
         int i = 0;
@@ -423,8 +426,8 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
                     CPlayer32 *player =
                         pool->m_25d84[(unsigned short)i];
                     if (player->m_2f95 && player->m_2f95 != 9 &&
-                        ((unsigned char *)player)[0x53d + oid]) {
-                        CObj32 *obj = m_3f54[oid];
+                        ((unsigned char *)player)[0x53d + id]) {
+                        CObj32 *obj = m_3f54[id];
                         float dist = player->Method004840F0(
                             *(float *)obj, *(float *)((char *)obj + 4),
                             *(float *)((char *)obj + 8));
@@ -582,11 +585,13 @@ struct CStr32 {
     };
     unsigned int m_size;
     unsigned int m_cap;
-    char *MyPtr()
+    char *MyPtr() const
     {
         // Dinkumware _Myptr form (orig _Copy: CMP cap,16 /
-        // JB buf, ptr fallthrough).
-        return 16 <= m_cap ? m_ptr : m_buf;
+        // JB buf, ptr fallthrough).  Batch 18: const form
+        // so assign uses right.MyPtr() directly (orig
+        // EAX=16 shared src/dest cap compares).
+        return 16 <= m_cap ? m_ptr : (char *)m_buf;
     }
     void Method004B08C3(); // _Xran
     void Method004B0903(); // _Xlen
@@ -651,11 +656,22 @@ void CStr32::_Copy(unsigned int newsize, unsigned int oldlen)
     // at the continuation, and both throw PUSH 0s
     // hoisted before the _Tidy stores (obj 320, same
     // size, only those state/scheduling diffs).
+    // Batch 18: true Dinkumware outline -- nested try
+    // INSIDE catch(bad_alloc) around the retry allocate,
+    // outer catch-all.  Single-try two-catch obj handler
+    // lacked orig ESP save [ebp-0x10] + state byte=2
+    // (jmp disp 0x22 vs orig 0x29, exactly those 7 bytes);
+    // nested-try-in-catch forces both, tidy handlers merge.
     try {
         newptr = (char *)operator new(newcap + 1);
     } catch (CBadAlloc32 &) {
         newcap = newsize;
-        newptr = (char *)operator new(newcap + 1);
+        try {
+            newptr = (char *)operator new(newcap + 1);
+        } catch (...) {
+            _Tidy();
+            throw;
+        }
     } catch (...) {
         _Tidy();
         throw;
@@ -707,11 +723,15 @@ CStr32 &CStr32::Assign00469D40(const CStr32 &right, unsigned int pos,
             *MyPtr() = 0;
             return *this;
         }
+        // Batch 18: tail inside if(0<rlen) -- orig TEST/JBE
+        // after _Copy jumps over memcpy AND tail to the
+        // epilogue; unconditional tail made obj JBE land on
+        // the tail store (469e30 1-byte disp diff).
         if (0 < rlen) {
-            memcpy(MyPtr(), ((CStr32 &)right).MyPtr() + pos, rlen);
+            memcpy(MyPtr(), right.MyPtr() + pos, rlen);
+            m_size = rlen;
+            MyPtr()[rlen] = 0;
         }
-        m_size = rlen;
-        MyPtr()[rlen] = 0;
     }
     return *this;
 }
@@ -742,9 +762,9 @@ CStr32 &CStr32::Assign00469E30(const char *ptr, unsigned int count)
     }
     if (0 < count) {
         memcpy(MyPtr(), ptr, count);
+        m_size = count;
+        MyPtr()[count] = 0;
     }
-    m_size = count;
-    MyPtr()[count] = 0;
     return *this;
 }
 
@@ -857,11 +877,18 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     int f0 = f[0];
     int f1 = f[1];
     int f2 = f[2];
+    // Batch 18: decls ret/e0/idx/e1/e2, stores in orig
+    // order e0, ret=1, e1, e2 (R9 sequential init rotated
+    // ret->arg slot, e1->ret local; same size slot diffs).
+    int ret;
+    int e0;
     int idx;
-    int e0 = e[0];
-    int ret = 1;
-    int e1 = e[1];
-    int e2 = e[2];
+    int e1;
+    int e2;
+    e0 = e[0];
+    ret = 1;
+    e1 = e[1];
+    e2 = e[2];
     if (Helper00401710(this, g_sz004BBEE4, &idx) == 0) {
         Helper00401C50(this, f2);
         Helper00401C50(this, f1);
@@ -934,14 +961,16 @@ int Func00470990(void *amx, int *params)
     g_004FC438->m_40->GetId(&pid, params[1]);
     ip = pid.m_0;
     {
-        int *cell;
+        // Batch 18: int cell (matched StrParam natives use
+        // int cell; orig cell reuses params arg slot).
+        int cell;
         int len;
-        Helper00403100(amx, params[2], (int *)&cell);
-        Helper004031D0((int)cell, &len);
+        Helper00403100(amx, params[2], &cell);
+        Helper004031D0(cell, &len);
         if (len > 0) {
             str = (char *)_alloca(len + 1);
             if (str) {
-                Helper00403350(str, (int)cell, 0, len + 1);
+                Helper00403350(str, cell, 0, len + 1);
             } else {
                 str = 0;
             }
@@ -1018,10 +1047,11 @@ int Func004717E0(CDef004717E0 *s)
         return 0;
     }
     int n = s->m_0 / 4;
+    // Batch 18: vec as struct copy from s+8 (orig loads
+    // m_c->ECX early, m_10->EDX, m_8->EAX, stores sunk
+    // between Create pushes; field assigns obj -2).
     struct CVec004717E0 { int m_0; int m_4; int m_8; } vec;
-    vec.m_0 = s->m_8;
-    vec.m_8 = s->m_10;
-    vec.m_4 = s->m_c;
+    vec = *(CVec004717E0 *)((char *)s + 8);
     model = ((CPool004717E0 *)g_004FC438->m_c)
                 ->Create00467530(model, (int)&vec, s->m_14,
                                  s->m_18, s->m_1c, respawn);
@@ -1191,14 +1221,14 @@ int Func00473C80(void *amx, int *params)
         return 0;
     }
     {
-        int *cell;
+        int cell;
         int len;
-        Helper00403100(amx, params[1], (int *)&cell);
-        Helper004031D0((int)cell, &len);
+        Helper00403100(amx, params[1], &cell);
+        Helper004031D0(cell, &len);
         if (len > 0) {
             str = (char *)_alloca(len + 1);
             if (str) {
-                Helper00403350(str, (int)cell, 0, len + 1);
+                Helper00403350(str, cell, 0, len + 1);
             } else {
                 str = 0;
             }
@@ -1269,16 +1299,19 @@ int Func00474240(void *amx, int *params)
     // the call with EAX/ECX plus an imm-0 store and
     // params=EBP (obj 222 vs orig 220); R7 char[32]
     // after s was 237, R6 struct after s 222/EBP.
-    char *s = Helper0048F870((unsigned short)params[1]);
-    int b1[8] = {0};
-    int b2[8] = {0};
+    char *s = Helper0048F870(*(unsigned short *)&params[1]);
+    // Batch 18: struct buffers + widened ushort lvalue
+    // (orig XOR EAX / MOV AX,[params+4]; interleaved
+    // ECX/EDX zero stores, s=ESI sunk into stores).
+    struct CBuf00474240 { int m[8]; } b1 = {0};
+    struct CBuf00474240 b2 = {0};
     if (s) {
         char *colon = Helper0049F8C0(s, ':');
         if (colon) {
-            Helper004A1970((char *)b1, s, colon - s);
-            strcpy((char *)b2, colon + 1);
-            Helper0046FCB0(amx, params[2], (char *)b1, params[3]);
-            Helper0046FCB0(amx, params[4], (char *)b2, params[5]);
+            Helper004A1970((char *)&b1, s, colon - s);
+            strcpy((char *)&b2, colon + 1);
+            Helper0046FCB0(amx, params[2], (char *)&b1, params[3]);
+            Helper0046FCB0(amx, params[4], (char *)&b2, params[5]);
             return 1;
         }
     }
@@ -1320,15 +1353,16 @@ int Func004756B0(void *amx, int *params)
     // SI,[params+4] reusing ESI, CMP SI,1000, MOVZX
     // EAX,SI / ADD 1001 / IMUL, PUSH ESI; R6 repeated
     // (unsigned short)params[1] reloads, obj 207 vs 200).
-    if (oid != 0xffff && oid < 2000) {
-        unsigned short pid = (unsigned short)params[1];
-        if (pid < 1000) {
-            CObj00475830 *obj =
-                (CObj00475830 *)g_004FC438->m_14->m_pp[
-                    (pid + 1001) * 2000 + oid];
-            if (obj) {
-                obj->Method0049DFC0(pid);
-            }
+    // Batch 18: tail as inline pool Get(params[1], oid)
+    // (orig CMP DI,0xffff, CMP DI,2000, MOV SI,[params+4],
+    // CMP SI,1000, index, PUSH ESI -- Get's oid-then-id
+    // checks; manual m_pp index obj +7).
+    if (oid != 0xffff) {
+        CObj00475830 *obj =
+            (CObj00475830 *)g_004FC438->m_14->Get(
+                (unsigned short)params[1], oid);
+        if (obj) {
+            obj->Method0049DFC0((unsigned short)params[1]);
         }
     }
     return oid;
@@ -1373,13 +1407,15 @@ int Func00475830(void *amx, int *params)
     }
     {
         int *vec = obj->Method0049D8C0();
-        int *cell;
-        Helper00403100(amx, params[3], (int *)&cell);
-        *cell = vec[0];
-        Helper00403100(amx, params[4], (int *)&cell);
-        *cell = vec[1];
-        Helper00403100(amx, params[5], (int *)&cell);
-        *cell = vec[2];
+        // Batch 18: int cell (orig cell reuses amx arg
+        // slot, PUSH EDI late; obj +1).
+        int cell;
+        Helper00403100(amx, params[3], &cell);
+        *(int *)cell = vec[0];
+        Helper00403100(amx, params[4], &cell);
+        *(int *)cell = vec[1];
+        Helper00403100(amx, params[5], &cell);
+        *(int *)cell = vec[2];
         return 1;
     }
 }

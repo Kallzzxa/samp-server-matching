@@ -266,7 +266,6 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
     // pad). Orig loads id as a full dword into ebx and keeps
     // i16 in edi/dx: cache id as int so it takes ebx as a
     // dword live range, freeing edi for the i16 copy.
-    int idc = id;
     struct {
         int i;
         int highest;
@@ -277,13 +276,13 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
     if (m_8) {
         st.highest = m_8->m_30d50;
         if (st.highest >= 0) {
-            do {
+            int idc = id;
+            for (; (unsigned short)st.i <= st.highest; st.i++) {
                 if ((unsigned short)st.i < 1000 &&
                     m_8->m_24de4[(unsigned short)st.i] &&
                     (unsigned short)st.i != idc && idc < 1000 &&
-                    *(char *)(idc +
-                              (int)m_8->m_25d84[(unsigned short)st.i] +
-                              0x155)) {
+                    *(char *)((int)m_8->m_25d84[(unsigned short)st.i] +
+                              idc + 0x155)) {
                     CId35 *pid;
                     if (check) {
                         float dist = m_8->Method00465D60(
@@ -298,7 +297,7 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                     m_40->V7(a, 1, 7, 1,
                              *m_40->V58(pid, (unsigned short)st.i), 0);
                 }
-            } while ((unsigned short)++st.i <= st.highest);
+            }
         }
     }
 }
@@ -322,8 +321,8 @@ void CUnk00493E50::Wrap(int a, unsigned short vehicle,
                 do {
                     if (i < 1000 && m_8->m_24de4[i] && i != except &&
                         m_8->m_25d84[i] &&
-                        *(char *)(vehicle +
-                                  (int)m_8->m_25d84[i] + 0x53d)) {
+                        *(char *)((int)m_8->m_25d84[i] + vehicle +
+                                  0x53d)) {
                         m_40->V7(a, 1, 7, 1, *m_40->V58(&pidWrap.m_2, i), 0);
                     }
                 } while (++i <= highest);
@@ -356,24 +355,31 @@ void CUnk00494F00::Wrap(CPacket35 *packet)
 }
 
 // 0x00495280 (packet handler: byte + 18-byte block, script check)
+#pragma pack(push, 1)
+struct CFrame00495280 {
+    unsigned char a;
+    char buf[18];
+    char _pad[2];
+};
+#pragma pack(pop)
+
 NETGAME35(CUnk00495280)
     void Wrap(CPacket35 *packet);
 };
 
 void CUnk00495280::Wrap(CPacket35 *packet)
 {
-    unsigned char a;
-    char buf[20];
+    CFrame00495280 fr;
     int pid;
     CPlayer35 *player = m_8->Get(packet->m_0);
     CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
-        a = 0;
-        bs.ReadBits((char *)&a, 8, state);
-        bs.Read(buf, 0x12);
+        fr.a = 0;
+        bs.ReadBits((char *)&fr.a, 8, state);
+        bs.Read(fr.buf, 0x12);
         if (player) {
-            player->Method004876A0(buf);
+            player->Method004876A0(fr.buf);
             if (m_4 && m_0 &&
                 (!m_4->Method0046BF30(packet->m_0) ||
                  !m_0->Method0046EB60(packet->m_0))) {
@@ -544,12 +550,11 @@ void Func00497890(CArg00497890 *arg)
     // [eax+4]. Materialize &arg->m_8 first and declare pool
     // ahead of the pid locals (assigned after the bs ctor,
     // as orig) to rotate allocation back.
-    CPlayerPool35 *pool;
     CId35 *pidp = &arg->m_8;
     unsigned int pidLo = pidp->m_0;
     unsigned short pidHi = pidp->m_4;
     CBit35 bs;
-    pool = g_004FC438_35->m_8;
+    CPlayerPool35 *pool = g_004FC438_35->m_8;
     CId35 pid1;
     pid1.m_0 = pidLo;
     pid1.m_4 = pidHi;
@@ -673,7 +678,7 @@ struct CUnk0049AEC0 {
     int m_0;
     union {
         char m_buf[16];
-        char *m_ptr;
+        char *volatile m_ptr; // orig reloads _Ptr per _Myptr()
     } m_bx;
     unsigned int m_14; // size
     unsigned int m_18; // capacity (non-volatile here: orig CSEs
@@ -715,6 +720,8 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
         if (0xfffffffe < n) {
             self->Method004B0903();
         }
+        unsigned int p0 = pos;
+        pos = n; // orig spills n into the dead pos slot
         // Orig flow: cap<n grow inline, then n==0 plain return;
         // cap>=n is the out-of-line arm (jae) where n==0 stores
         // size=0, data()[0]=0, returns (buf/ptr two epilogues);
@@ -732,12 +739,12 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
         // Orig evaluates _Myptr() twice for memmove (src in ecx
         // first, dst in eax second, cap CSE'd in eax, buf addr
         // kept in ebp through the final data()[size] store).
-        char *src = self->data() + pos;
-        char *dst = self->data() + pos + cnt;
-        memmove(dst, src, self->m_14 - pos);
-        memset(self->data() + pos, ch, cnt);
-        self->m_14 = n;
-        self->data()[self->m_14] = 0;
+        char *src = self->data() + p0;
+        char *dst = self->data() + p0 + cnt;
+        memmove(dst, src, self->m_14 - p0);
+        memset(self->data() + p0, ch, cnt);
+        self->m_14 = pos;
+        self->data()[pos] = 0;
     }
     return self;
 }
@@ -922,15 +929,10 @@ int Func0049B2C0(unsigned int *a, unsigned int *b,
                  unsigned int *dst)
 {
     int result;
-    // Orig loads both lens (eax=aLen, ecx=bLen), cmp, sub
-    // eax,ecx, stores back; obj fused to sub [aLen],bLenReg.
-    // Local copies force the two-register compare/subtract.
-    unsigned int aLenC = aLen;
-    unsigned int bLenC = bLen;
-    if (aLenC < bLenC) {
+    if (aLen < bLen) {
         THROW35(0x1c3);
     }
-    aLen = aLenC - bLenC;
+    aLen -= bLen;
     __asm {
         pushad
         mov ecx, bLen
@@ -974,12 +976,10 @@ int Func0049B340(unsigned int *a, unsigned int *b,
                  unsigned int *dst)
 {
     int result;
-    unsigned int aLenC = aLen;
-    unsigned int bLenC = bLen;
-    if (aLenC < bLenC) {
+    if (aLen < bLen) {
         THROW35(0x306);
     }
-    aLen = aLenC - bLenC;
+    aLen -= bLen;
     __asm {
         pushad
         mov ecx, bLen
@@ -1056,7 +1056,10 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     memset(m_0, 0, sizeof(tmp));
     carry = 0;
     int i;
-    for (i = 99; i > 0 && tmp[i] == 0; i--) {
+    for (i = 99; i > 0; i--) {
+        if (tmp[i] != 0) {
+            break;
+        }
     }
     while (i >= 0) {
         Helper0049B1E0(carry, tmp[i], divisor, &m_0[i], &carry);
@@ -1118,8 +1121,10 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
     unsigned int tmpM[100];
     memcpy(tmpM, this, sizeof(tmpM));
     CBig0049B5C0 *tmp = (CBig0049B5C0 *)tmpM;
-    char *last = str->data() + str->m_14;
-    char *first = str->data();
+    char *bufp = (char *)&str->m_bx; // orig keeps &buf in edi
+    char *last = (str->m_18 < 16 ? bufp : *(char *volatile *)bufp) +
+                 str->m_14;
+    char *first = str->m_18 < 16 ? bufp : *(char *volatile *)bufp;
     char *it;
     str->Method0049AE60(&it, first, last);
     unsigned int rem;
@@ -1135,8 +1140,8 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
         // through an iterator object so it is not CSE'd away.
         // Orig evaluates data() twice (eax, then ecx with cap
         // CSE'd in ecx) BEFORE test eax,eax / je skip-sub.
-        char *p = str->data();
-        char *q = str->data();
+        char *p = str->m_18 < 16 ? bufp : *(char *volatile *)bufp;
+        char *q = str->m_18 < 16 ? bufp : *(char *volatile *)bufp;
         unsigned int pos = p ? (unsigned int)(p - q) : 0;
         str->Method0049AEC0(pos, 1, (char)ch);
     } while (!tmp->IsZero());
@@ -1173,7 +1178,7 @@ struct CStr0049B860 {
         m_size = 0;
         m_buf[0] = 0;
     }
-    CStr0049B860(const CStr0049B860 &other) {
+    __forceinline CStr0049B860(const CStr0049B860 &other) throw() {
         m_cap = 15;
         m_size = 0;
         m_buf[0] = 0;
@@ -1339,29 +1344,23 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
                                   int a7, int a8, unsigned char a9)
 {
     // Orig regs: idx=ebx, this=esi, e=ebp (pushed at its
-    // computation), name=edi. R8 idx/name-first still rotated
-    // this=ebx, idx=ebp, e=esi (implicit this live from entry
-    // wins ebx). Cache this in self after idx loads so idx
-    // takes ebx and self's live range starts second (esi).
+    // computation), name=edi (loaded from its slot after the
+    // memset). Plain this/name form: no self/n caches, which
+    // rotated allocation in earlier rounds.
     int idx = m_c1;
-    CUnk0049D770 *self = this;
-    const char *n = name;
     CElemView *e;
     if (idx >= 0x10) {
         return;
     }
-    if (self->m_e35[idx]) {
-        Helper0049F666(self->m_e35[idx]);
+    if (m_e35[idx]) {
+        Helper0049F666(m_e35[idx]);
     }
-    // Orig computes e (imul/lea ebp) before zeroing m_e35[idx],
-    // and stores the calloc result straight into m_e35[idx]
-    // (eax) before the inline strcpy.
-    e = (CElemView *)((char *)self + idx * 0xd7);
-    self->m_e35[idx] = 0;
+    e = (CElemView *)((char *)this + idx * 0xd7);
+    m_e35[idx] = 0;
     memset(&e->m_0, 0, 0xd7);
-    strcpy((char *)(self->m_e35[idx] =
-                        Helper004A1F7C(1, strlen(n) + 1)),
-           n);
+    strcpy((char *)(m_e35[idx] =
+                        Helper004A1F7C(1, strlen(name) + 1)),
+           name);
     e->m_1 = a1;
     e->m_0 = 2;
     e->m_8a = a3;
@@ -1371,7 +1370,7 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     e->m_d6 = a9;
     e->m_ce = a7;
     e->m_d2 = a8;
-    self->m_c1++;
+    m_c1++;
 }
 
 // ---- outlined __finally funclets ----

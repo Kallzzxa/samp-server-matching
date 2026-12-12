@@ -74,7 +74,15 @@ void con_kick()
         // ebx before it.
         PlayerID player_id;
         pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, (int)wPlayerId);
-        char *szPlayerName = pPlayerPool->m_szPlayerName[wPlayerId];
+        // Batch 18: register hint on the name local.  The
+        // round-9 forceinline wrapper was inert (145 vs 147,
+        // imul/lea still sank past inet_ntoa): an unused
+        // argument creates no live range.  Orig computes
+        // the name into callee-saved ebx before inet_ntoa;
+        // a register hint is the remaining lever that speaks
+        // to seating without changing semantics or frame.
+        register char *szPlayerName =
+            pPlayerPool->m_szPlayerName[wPlayerId];
 
         struct in_addr in = *(struct in_addr *)&player_id;
         logprintf("%s <#%d - %s> has been kicked.", szPlayerName,
@@ -233,7 +241,11 @@ void con_players()
                 // inet_ntoa and must claim esi before it.
                 PlayerID player_id;
                 pRak->GetPlayerIDFromIndex(&player_id, i);
-                char *szPlayerName =
+                // Batch 18: register hint (see con_kick);
+                // round-9 wrapper was inert, same size,
+                // imul/lea still after inet_ntoa/GetLastPing
+                // instead of orig esi before both calls.
+                register char *szPlayerName =
                     pPlayerPool->m_szPlayerName[(unsigned short)i];
                 logprintf("%d\t%s\t%d\t%s", i, szPlayerName,
                           ((CRakPing *)pRak)->GetLastPing(

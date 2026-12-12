@@ -388,6 +388,17 @@ void Func00497CC0(CRak44A *rak)
 }
 
 // ---- 0x00497ef0 (RPC: client join / login validation) ----
+// Batch 18 R1: orig reject reasons are short-lived byte
+// temps in dead slots (0x10 max/version/serial, 0x20 name)
+// cross-jumped into one Write push tail -- the inlined
+// WriteByte helper shape (cf. 0x49dd70), not one top-scope
+// reason local (1105) nor per-branch Write calls (1134).
+inline void WriteByte44A(CBit44A *bs, unsigned char v)
+{
+    CByte44A b;
+    b.m_0 = v;
+    bs->Write((char *)&b, 8, 1);
+}
 
 void Func00497EF0(CRpc44A *arg)
 {
@@ -413,7 +424,6 @@ void Func00497EF0(CRpc44A *arg)
     // 0x10/0x20 and lea ecx). Single top-scope reason
     // assigned per branch, one Write after the chain
     // (R6 single-reason was 1105; R5 goto+ptr 1061).
-    unsigned char reason;
     CBit44A bsIn(arg->m_0, (length / 8) + 1, 0);
     CBit44A bsOut;
     // Batch 17 R7: R5 goto+reasonPtr overshot (1061), R6
@@ -454,8 +464,7 @@ void Func00497EF0(CRpc44A *arg)
         return;
     }
     if (!g_0051C18C44A->V64(sender) || (unsigned short)id > 1000) {
-        reason = 4;
-        bsOut.Write((char *)&reason, 8, 1);
+        WriteByte44A(&bsOut, 4);
         g_0051C18C44A->V32(g_sz004C017044A, &bsOut, 1, 8, 0, sender, 0, 0);
         g_0051C18C44A->V11(sender);
         Helper00491FA044A(g_sz004C010044A, sender.ToString44A(1));
@@ -468,14 +477,14 @@ void Func00497EF0(CRpc44A *arg)
         return;
     }
     if (pw.pool->Method00465FE0() >= maxPlayers) {
-        reason = 4;
+        WriteByte44A(&bsOut, 4);
     } else if (v38 != 0xfde || g_004FC47044A != (local.m_0 ^ 0xfde)) {
-        reason = 1;
+        WriteByte44A(&bsOut, 1);
     } else if (b27.m_0 != g_004FC43844A->m_6b) {
-        reason = 3;
+        WriteByte44A(&bsOut, 3);
     } else if (Helper00468EE044A(buf) || nameLen.m_0 < 3 ||
                nameLen.m_0 > 24 || pw.pool->Method00465DE0(buf)) {
-        reason = 2;
+        WriteByte44A(&bsOut, 2);
     } else {
         // Batch 17 R8: orig hoists the sub esp,8 sender-arg
         // slot before the 661C0 result test and shares it
@@ -497,7 +506,6 @@ void Func00497EF0(CRpc44A *arg)
         }
         return;
     }
-    bsOut.Write((char *)&reason, 8, 1);
     g_0051C18C44A->V32(g_sz004C017044A, &bsOut, 1, 8, 0, sender, 0, 0);
     g_0051C18C44A->V11(sender);
 }
@@ -561,15 +569,18 @@ void Func00498340(CRpc44A *arg)
     // the named local took esi (pid edi). Direct
     // global derefs let CSE pick pool's dead edi and
     // pid sender's dead esi.
-    CFilter44A *filter;
-    CPlayer44A *player;
+    // Batch 18 R1: pid declared/born before the named
+    // game local (orig pid=esi, game=edi, player=ebx;
+    // R9 direct-global form was -2 with the game load
+    // CSE'd away from edi).
     int pid = g_0051C18C44A->V57(sender);
-    player = g_004FC43844A->m_8->Method00463D80(pid);
-    f.gamemode = g_004FC43844A->m_0;
+    CNet44A *game = g_004FC43844A;
+    CPlayer44A *player = game->m_8->Method00463D80(pid);
+    f.gamemode = game->m_0;
     if (!player) {
         return;
     }
-    filter = g_004FC43844A->m_4;
+    CFilter44A *filter = game->m_4;
     pid = (unsigned short)pid;
     if (filter->Method0046B200(pid, buf)) {
         if (f.gamemode) {
@@ -604,13 +615,15 @@ void Func00498780(CRpc44A *arg)
     // with declaration order swapped -- R7 declared
     // tv first and target took the lower slot, so
     // x first should put temp low.
+    // Batch 18 R1: one plain struct {b; target;} forces
+    // temp esp+0x10 / target esp+0x14 (both declaration
+    // orders of the two-struct form put target low; the
+    // R6 union fixed the slot but lost the ebp cache).
     struct {
         CByte44A b;
-    } x;
-    struct {
         int target;
-    } tv;
-    tv.target = g_0051C18C44A->V57(sender);
+    } f;
+    f.target = g_0051C18C44A->V57(sender);
     bool ok = true;
     if (g_004FC43844A->m_5e != 1) {
         return;
@@ -635,23 +648,23 @@ void Func00498780(CRpc44A *arg)
     if (!pool->Method00466120(g_0051C18C44A->V57(sender))) {
         return;
     }
-    if (!g_004FC43844A->m_4->Method0046B400((unsigned short)tv.target)) {
+    if (!g_004FC43844A->m_4->Method0046B400((unsigned short)f.target)) {
         ok = false;
     }
     if (g_004FC43844A->m_0 && ok &&
-        !g_004FC43844A->m_0->Method0046E0A0((unsigned short)tv.target)) {
+        !g_004FC43844A->m_0->Method0046E0A0((unsigned short)f.target)) {
         ok = false;
     }
     if (ok) {
         pool = g_004FC43844A->m_8;
-        if (pool && pool->Method00463DA0(tv.target)) {
-            pool->Method00463D80(tv.target)->m_2cf5 = 1;
+        if (pool && pool->Method00463DA0(f.target)) {
+            pool->Method00463D80(f.target)->m_2cf5 = 1;
         }
     }
     {
         CBit44A bs;
-        x.b.m_0 = ok;
-        bs.Write((char *)&x.b, 8, 1);
+        f.b.m_0 = ok;
+        bs.Write((char *)&f.b, 8, 1);
         g_0051C18C44A->V32(g_sz004BE88844A, &bs, 1, 8, 0, sender, 0, 0);
     }
 }
@@ -723,9 +736,9 @@ void Func00498EA0(CRpc44A *arg)
     // state immediate after -- len declared and
     // zeroed before the frame construction, plain.
     int len = 0;
+    // Batch 18 R1: direct frame.buf/frame.bs access (the
+    // reference/pointer aliases cost +3 in lea reloads).
     CFrame00498EA0 frame(arg->m_0, (length / 8) + 1);
-    char *buf = frame.buf;
-    CBit44A &bs = frame.bs;
     int id;
     int state = g_004FC43844A->m_5e;
     if (state != 1) {
@@ -742,24 +755,24 @@ void Func00498EA0(CRpc44A *arg)
     if (!pool->Method00466120(id)) {
         return;
     }
-    bs.ReadBits((char *)&len, 32, 1);
+    frame.bs.ReadBits((char *)&len, 32, 1);
     if (len < 2 || len > 0xff) {
         return;
     }
-    memset(buf, 0, 256);
-    bs.Read(buf, len);
-    buf[len] = 0;
-    Helper004690D044A(buf);
-    if (strlen(buf) < 2) {
+    memset(frame.buf, 0, 256);
+    frame.bs.Read(frame.buf, len);
+    frame.buf[len] = 0;
+    Helper004690D044A(frame.buf);
+    if (strlen(frame.buf) < 2) {
         return;
     }
-    if (g_004FC43844A->m_4->Method0046B2D0((unsigned short)id, buf)) {
+    if (g_004FC43844A->m_4->Method0046B2D0((unsigned short)id, frame.buf)) {
         return;
     }
     if (!g_004FC43844A->m_0) {
         return;
     }
-    if (g_004FC43844A->m_0->Method0046DF60((unsigned short)id, buf)) {
+    if (g_004FC43844A->m_0->Method0046DF60((unsigned short)id, frame.buf)) {
         return;
     }
     Helper00495AE044A(g_004FC43844A, id, -1, g_sz004C01B444A);
@@ -803,8 +816,10 @@ void Func00499090(CRpc44A *arg)
     // sender=edi/pool=esi (whole-function reg swap,
     // -2 is the final widening below). Sender declared
     // before pool this round.
-    int tick;
+    // Batch 18 R1: id declared before tick (orig id=ebx
+    // tick=ebp; obj had them swapped, the only diff).
     int id;
+    int tick;
     CId44A sender = arg->m_8;
     CPlayerPool44A *pool;
     CBit44A bs;
@@ -1478,14 +1493,19 @@ __declspec(noinline) int CUnk0049CD8044C::Wrap(char *s, int base,
     for (;;) {
         unsigned int v;
         int c = *s;
+        // Batch 18 R1: compound -= for orig sub eax,imm
+        // (v = c - imm emitted add eax,-imm, the only diff).
         if ((unsigned int)c >= '0' && (unsigned int)c <= '9') {
-            v = c - '0';
+            v = c;
+            v -= '0';
         } else if ((unsigned int)c >= 'a' &&
                    (unsigned int)c <= 'z') {
-            v = c - 0x57;
+            v = c;
+            v -= 0x57;
         } else if ((unsigned int)c >= 'A' &&
                    (unsigned int)c <= 'Z') {
-            v = c - 0x37;
+            v = c;
+            v -= 0x37;
         } else {
             break;
         }
@@ -1822,16 +1842,16 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // locals widened xor+mov16 but took a home slot
     // (frame +4, 728). Union w over the x slot in the
     // frame struct: Write16U widening, no extra slot.
+    // Batch 18 R1: x=0 + ushort partial write forces the
+    // orig xor reg/mov reg16/dword slot store widening
+    // (+2 x3 = the -6); union-w word store and x=m_0
+    // movzx both undershot.
     struct CFrame0049DFC0 {
-        union {
-            int x;
-            unsigned short w;
-        };
+        int x;
         CByte44C b;
         CBit44C bs;
     } frame;
     int &x = frame.x;
-    unsigned short &w = frame.w;
     CByte44C &b = frame.b;
     CBit44C &bs = frame.bs;
     // Batch 17 R2: original widens each ushort member into
@@ -1846,8 +1866,9 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // (xor reg/mov reg16/dword store at x). Plain
     // x=m_0 assignment (no U16_44) is that shape and
     // removes the w home slot.
-    w = m_0;
-    bs.Write44C((char *)&w, 16, 1);
+    x = 0;
+    *(unsigned short *)&x = m_0;
+    bs.Write44C((char *)&x, 16, 1);
     // Batch 17 R6: R5 frame still +4 (sub 0x120 vs orig
     // 0x11c, bs +4) with i slot-allocated at top scope;
     // declare i at its zero point (orig xor edi,edi after
@@ -1872,10 +1893,12 @@ void CUnk0049DFC044C::Wrap(int playerid)
     bs.Write44C((char *)&x, 32, 1);
     b.m_0 = m_97;
     bs.Write44C((char *)&b, 8, 1);
-    w = m_a4;
-    bs.Write44C((char *)&w, 16, 1);
-    w = m_a6;
-    bs.Write44C((char *)&w, 16, 1);
+    x = 0;
+    *(unsigned short *)&x = m_a4;
+    bs.Write44C((char *)&x, 16, 1);
+    x = 0;
+    *(unsigned short *)&x = m_a6;
+    bs.Write44C((char *)&x, 16, 1);
     // Batch 17: original materializes 0xffff in eax once and
     // compares word ptr against ax; the literal form emitted
     // cmp word,-1 imm8 (-5 bytes).
@@ -3171,12 +3194,22 @@ int Func004AEE7444D(int locale, int flags, const char *src, int srclen,
         // jne with srclen adjusted in its param slot
         // (add [srclen],-1-n) -- the pre-decrement
         // while form, srclen param direct.
+        // Batch 18 R1: explicit orig loop (dec n / cmp *p
+        // / inc p / cmp n,0; exhausted n=-1, unconditional
+        // srclen -= n+1); while-form rotated + cached.
         const char *p = src;
         int n = srclen;
-        while (--n >= 0 && *p)
+        for (;;) {
+            n--;
+            if (!*p)
+                break;
             p++;
-        if (!*p)
-            srclen -= n + 1;
+            if (!n) {
+                n = -1;
+                break;
+            }
+        }
+        srclen -= n + 1;
     }
     // Batch 17 R3: same goto dispatch as 0x4ac853 (R2 switch
     // grew +4; orig cmp 2/0/1, wide block first).
@@ -3407,8 +3440,11 @@ int Func004A2D1C44D(CWinLoc44D *loc, int type, CTm44D *tm,
     // format cached ebx, tim esi, zero edi, frame
     // 0x40 vs orig 0x38). Use fv.format directly at
     // every site so each access reloads the slot.
+    // Batch 18 R1: volatile format slot -- orig reloads
+    // [ebp-0x20] at every use (frame 0x38, zero esi);
+    // plain slot cached in ebx (-54, frame 0x40).
     struct {
-        const char *format;
+        const char *volatile format;
     } fv;
     switch (type) {
     case 0:
@@ -3613,12 +3649,15 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // table after function end (orig), digits slot.
     int state = 0;
     char c = 0;
-    CLd12_44D ld;
     // Batch 17 R8: orig frame 0x5c, digits at ebp-0x30;
     // obj frame 0x58, digits ebp-0x20, p=esi vs orig
     // edi. Wider digits buffer (logic still caps at
     // 25) pushes the frame/digits to orig depth.
-    char digits[32];
+    // Batch 18 R1: real 25-byte digits, ld declared
+    // after it (orig digits ebp-0x30, frame 0x5c; the
+    // 32-byte buffer gave frame 0x58/digits ebp-0x20).
+    char digits[25];
+    CLd12_44D ld;
     char *savedPd = digits;
     char *pd = savedPd;
     while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')

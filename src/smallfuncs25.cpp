@@ -302,14 +302,20 @@ int CUnk0049DCC0::Wrap(float t)
     // Flag declared before retval + plain field assignments
     // (the vec struct copy addressed through EAX/ECX+0x3a
     // and retval never got a callee-saved register).
-    unsigned char flag = m_96;
+    // Batch 18: flag/copy union (orig copies through EDX,
+    // the flag register; obj copied through EAX, 2-byte diff).
+    union {
+        unsigned char b;
+        int i;
+    } flag;
+    flag.b = m_96;
     int retval = 0;
-    if (flag & 1) {
+    if (flag.b & 1) {
         t *= m_98;
         float d = Method0049D8D0();
         if (t >= d) {
-            flag &= ~1;
-            m_96 = flag;
+            flag.b &= ~1;
+            m_96 = flag.b;
             // Round 8 single-return form fixed the size
             // (166) and the ESI retval, but the copies
             // interleaved through EAX/EDX (load 86, load 8a,
@@ -324,10 +330,13 @@ int CUnk0049DCC0::Wrap(float t)
             // retval = 1 sequenced inside the third copy's
             // comma so mov eax,1 lands between its volatile
             // load and store.  Single return kept.
-            *(volatile int *)&m_3a = *(volatile int *)&m_86;
-            *(volatile int *)&m_3e = *(volatile int *)&m_8a;
-            *(volatile int *)&m_42 =
-                (retval = 1, *(volatile int *)&m_8e);
+            flag.i = *(volatile int *)&m_86;
+            *(volatile int *)&m_3a = flag.i;
+            flag.i = *(volatile int *)&m_8a;
+            *(volatile int *)&m_3e = flag.i;
+            flag.i = *(volatile int *)&m_8e;
+            retval = 1;
+            *(volatile int *)&m_42 = flag.i;
         } else {
             float r = 1.0f / (d / t);
             m_3a = (m_86 - m_3a) * r + m_3a;

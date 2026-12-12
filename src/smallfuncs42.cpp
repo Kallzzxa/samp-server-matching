@@ -456,7 +456,9 @@ void CUnk004851D0::Wrap()
     // reload into ebp, R8 gangI at the top was inert).
     int gangHighest = gangPool->m_2ee0;
     for (gangI = 0; gangI <= gangHighest; gangI++) {
-        int i = gangI;
+        // Batch 18: gangI used directly (orig single
+        // ebx counter; the i copy was +1 byte).
+        int &i = gangI;
         // Batch 17 R5: direct indexing again (R4 inline Get
         // inflated the loop); ushort casts on every index to
         // keep movzx edi,bx indexed loads, no walking pointer.
@@ -512,8 +514,10 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // second (orig v slot 4-aligned below w; R8 char[4] v
     // declared before w swapped the two slots, the plain
     // unsigned char packed into the byte just below w).
-    unsigned short w;
-    int v;
+    // Batch 18: frame struct {v,w} (orig v slot below w
+    // slot, bs immediately above w; separate w/v locals
+    // sat 4 low with a gap under bs).
+    struct { int v; unsigned short w; } fr;
     // Batch 17 R2: sub4 local restored (R1 removal flipped
     // id to eax / global to ecx, +2 bytes); U16 widening for
     // the xor+mov16 dword slot store below.
@@ -528,12 +532,12 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // directly (matched 0x486010 shape: xor eax,eax;
     // mov ax,[m_2d53], dword slot store); struct-member w
     // and block-scope id both gave movzx, -2 bytes.
-    w = m_2d53;
-    bs.Write((char *)&w, 16, 1);
-    *(int *)&w = *(int *)&a;
-    bs.Write((char *)&w, 16, 1);
-    *(char *)&v = (char)bb;
-    bs.Write((char *)&v, 8, 1);
+    fr.w = m_2d53;
+    bs.Write((char *)&fr.w, 16, 1);
+    *(int *)&fr.w = *(int *)&a;
+    bs.Write((char *)&fr.w, 16, 1);
+    *(char *)&fr.v = (char)bb;
+    bs.Write((char *)&fr.v, 8, 1);
     ((CNet421u *)g421_004FC438)
         ->SendC00493A40(g421_sz004BEF54, &bs, m_2d53, 2);
 }
@@ -1065,9 +1069,12 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
     // R7 plain member store scheduled fst before fcom,
     // same size; the volatile store cannot be hoisted
     // ahead of the compare's fcom).
-    *(volatile float *)&m_2d21 =
-        (float)atan2(-local.m_10, local.m_14) * g422_004BB33C;
-    if (m_2d21 < g422_004B2700)
+    // Batch 18: volatile assignment inside the compare
+    // (orig fmul; fcom const; fst m_2d21; fnstsw; the
+    // separate volatile store scheduled fst before fcom).
+    if ((*(volatile float *)&m_2d21 =
+             (float)atan2(-local.m_10, local.m_14) *
+             g422_004BB33C) < g422_004B2700)
         m_2d21 += g422_004BB338;
     else if (m_2d21 >= g422_004BB338)
         m_2d21 -= g422_004BB338;
@@ -1297,12 +1304,15 @@ void CUnk00487550::Wrap422(CPass422 *src)
             // second fild and fstp; R8 masked declared
             // between the stores scheduled the slot store
             // ahead of the m_3 load).
-            int i4 = m_pass.m_4;
-            int i5 = m_pass.m_5;
+            // Batch 18: masked declared first, direct
+            // member float stores (orig ecx=m_4, edx=m_5,
+            // xor eax/mov al,[m_3] all before the fild
+            // slot store; i4/i5 locals scheduled the slot
+            // store ahead of the m_3 load).
             unsigned char masked = m_pass.m_3;
-            m_2d09 = (float)i4;
+            m_2d09 = (float)m_pass.m_4;
             masked &= ~0xc0;
-            m_2d0d = (float)i5;
+            m_2d0d = (float)m_pass.m_5;
             Set422_00484290(masked);
         }
         unsigned short s8 = m_pass.m_8;
@@ -1468,8 +1478,13 @@ void CUnk00487A50::Wrap422(float a)
             // conversion-first sank the store past the
             // call -- volatile accesses keep their order
             // around the ftol setup).
-            int t = (int)*(volatile float *)&m_30a8;
-            *(volatile float *)&g422_004FC414 = m_30a8;
+            // Batch 18: bit-copy local (orig mov ecx,
+            // [m_30a8]; fld m_30a8; push edi; mov [g],ecx;
+            // _ftol; volatile conversion read scheduled
+            // the fld ahead of the ecx load).
+            int bits = *(int *)&m_30a8;
+            int t = (int)m_30a8;
+            *(int *)&g422_004FC414 = bits;
             CBit422 bs;
             CByte422 y;
             y.m_0 = (unsigned char)(t / 60);
@@ -1998,7 +2013,11 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     // for m_b5; R8 deferring m_6a past the ef stores made
     // the memset zero eax with an extra xor and a
     // rematerialized mov al,0xff, +4 bytes).
-    m_6a = 0xffff;
+    // Batch 18: ffff local kept in ecx for both ushort
+    // stores (orig mov ecx,0xffff once, cx reused for
+    // m_b5 after the ef stores).
+    unsigned short ffff = 0xffff;
+    m_6a = ffff;
     m_7a = 1;
     m_7e = 0;
     m_a6 = 1000.0f;
@@ -2036,7 +2055,7 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     m_b4 = 0;
     m_109 = 0;
     m_10a = 0;
-    m_b5 = 0xffff;
+    m_b5 = ffff;
 }
 
 // ---- 0x00489790 (player-object reset / respawn init) ----
@@ -2116,13 +2135,15 @@ void CUnk00489790::Wrap()
     // byte zeros imm0, 0xff stores from bl; R8 vx-first
     // plus register neg still flipped neg/zero to
     // edi/ebx, byte zeros from bl, mov al,0xff, -3).
-    int neg;
-    int zero;
     int vx = *(int *)&m_86.x;
     int vy = *(int *)&m_86.y;
     int vz = *(int *)&m_86.z;
-    neg = -1;
-    zero = 0;
+    // Batch 18: register neg/zero in that order (orig
+    // or ebx,-1; xor edi,edi, byte zeros imm0, 0xff
+    // stores from bl, cmp ecx,edi; plain locals flipped
+    // neg/zero to edi/ebx, -3 bytes).
+    register int neg = -1;
+    register int zero = 0;
     m_c6 = neg;
     m_ca = neg;
     // Batch 17 R2: field-wise copy through locals (original
@@ -2227,17 +2248,19 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     // Batch 17 R9: w declared first, byte slot as int v
     // second (orig v slot 4-aligned below w; R8 char[4] v
     // before w swapped the slots).
-    unsigned short w = m_64;
-    int v;
-    bs.Write423((char *)&w, 16, 1);
-    *(int *)&w = m_ae;
-    bs.Write423((char *)&w, 32, 1);
-    *(int *)&w = m_aa;
-    bs.Write423((char *)&w, 32, 1);
-    *(char *)&v = (char)m_b2;
-    bs.Write423((char *)&v, 8, 1);
-    *(char *)&v = (char)m_b3;
-    bs.Write423((char *)&v, 8, 1);
+    // Batch 18: frame struct {v,w} (orig v below w, bs
+    // immediately above w; separate locals sat 4 low).
+    struct { int v; unsigned short w; } fr;
+    fr.w = m_64;
+    bs.Write423((char *)&fr.w, 16, 1);
+    *(int *)&fr.w = m_ae;
+    bs.Write423((char *)&fr.w, 32, 1);
+    *(int *)&fr.w = m_aa;
+    bs.Write423((char *)&fr.w, 32, 1);
+    *(char *)&fr.v = (char)m_b2;
+    bs.Write423((char *)&fr.v, 8, 1);
+    *(char *)&fr.v = (char)m_b3;
+    bs.Write423((char *)&fr.v, 8, 1);
     if ((unsigned short)to != 0xffff) {
         CSubA423 *p0 = g423_004FC438->m_0;
         // Batch 17 R5: plain p4 again (R4 volatile was part
@@ -2282,7 +2305,10 @@ bool CUnk00489FC0::Wrap(int to, int model)
     if ((unsigned short)to != 0xffff) {
         // Batch 17 R3: p4 declared first (orig p4 spilled to a
         // stack slot, p0 tested in ecx, p4 reloaded for call 2).
-        CSubB423 *p4 = g423_004FC438->m_4;
+        // Batch 18: volatile p4 (orig p4 spilled to its
+        // slot, tested in eax, reloaded for call 2, ebp
+        // free for model; plain p4 took ebp, frame +4).
+        CSubB423 * volatile p4 = g423_004FC438->m_4;
         CSubA423 *p0 = g423_004FC438->m_0;
         if (!p0 || !p4)
             return 0;
@@ -2473,16 +2499,20 @@ void CUnk0048A4C0::Method0048A4C0(int id, int a, int b)
     // movzx eax,bp at the calls, edi=b, push ebp at the
     // send; R8 aa/bb/id16 locals rotated to ebx=b,
     // ebp=a, edi=id, -11 bytes).
+    // Batch 18: id16 local declared first (orig ebx=a,
+    // ebp=id full-width cmp bp/movzx bp, edi=b; aa/bb
+    // only rotated id out of ebp, -14 bytes).
+    int id16 = id;
     int aa = a;
     int bb = b;
-    if ((unsigned short)id != 0xffff) {
+    if ((unsigned short)id16 != 0xffff) {
         CWrap424 *first = g_004FC438_424->m_0;
         CWrap424 *second = g_004FC438_424->m_4;
         if (!first || !second)
             return;
-        if (!first->Wrap((unsigned short)id, m_64, aa, bb))
+        if (!first->Wrap((unsigned short)id16, m_64, aa, bb))
             return;
-        if (!second->Wrap((unsigned short)id, m_64, aa, bb))
+        if (!second->Wrap((unsigned short)id16, m_64, aa, bb))
             return;
     }
     m_c6 = aa;
@@ -2502,7 +2532,7 @@ void CUnk0048A4C0::Method0048A4C0(int id, int a, int b)
         } pkt;
         CBit424 bs;
         pkt.saved = m_64;
-        pkt.v = id;
+        pkt.v = id16;
         bs.Write((char *)&pkt.v, 0x10, 1);
         pkt.v = 3;
         bs.Write((char *)&pkt.v, 0x20, 1);
@@ -2514,7 +2544,7 @@ void CUnk0048A4C0::Method0048A4C0(int id, int a, int b)
         // Batch 17 R8: id16 pushed (orig push ebp, the
         // full-width id register; id16 in ebp is the
         // same push).
-        g_004FC438_424->Wrap424(0x4bef6c, &bs, m_64, id, 2);
+        g_004FC438_424->Wrap424(0x4bef6c, &bs, m_64, id16, 2);
     }
 }
 
@@ -2582,11 +2612,11 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
         Helper0048AA90_424(p, alloc);
         return 0;
     }
-    size = dict >> 1;
-    if (dict >= 0xc0000000)
-        size = dict >> 3;
-    else if (dict >= 0x80000000)
-        size = dict >> 2;
+    // Batch 18: ternary size (orig shift select without
+    // the extra store, +3 bytes).
+    size = dict >= 0xc0000000 ? dict >> 3
+           : dict >= 0x80000000 ? dict >> 2
+                                : dict >> 1;
     EU424(p, 0x40) = dict + a3 + 1;
     EU424(p, 0x44) = a5 + a4;
     // Batch 17 R9: m_20 store before the helper call
@@ -2701,13 +2731,20 @@ unsigned int *Helper0048ADC0_424(unsigned int lenLimit,
                                  unsigned int *distances);
 
 // ---- 0x0048aeb0 GetMatchesSpec1-like ----
-__declspec(noinline) unsigned int *Func0048AEB0(unsigned int lenLimit, unsigned int matchPos,
-                           unsigned int pos, const unsigned char *cur,
-                           unsigned int *son, unsigned int cyclicBufferPos,
-                           unsigned int cyclicBufferSize,
-                           unsigned int cutValue,
-                           unsigned int *distances,
-                           unsigned int matchMinLen)
+// Batch 18: volatile parameters (orig every parameter
+// homed to its slot: lenLimit/cur/son/cyclic reloads in
+// the loop, dec/store cutValue, distances and
+// matchMinLen stored back to their slots, *ptr stores
+// the old matchPos; plain params kept values in
+// registers, -46 bytes).
+__declspec(noinline) unsigned int *Func0048AEB0(
+    volatile unsigned int lenLimit, volatile unsigned int matchPos,
+    volatile unsigned int pos, const unsigned char * volatile cur,
+    unsigned int * volatile son, volatile unsigned int cyclicBufferPos,
+    volatile unsigned int cyclicBufferSize,
+    volatile unsigned int cutValue,
+    unsigned int * volatile distances,
+    volatile unsigned int matchMinLen)
 {
     // Batch 17 R7: distances parameter used directly as
     // unsigned int* (recorded mangling ...PAIIII0I, the 0
@@ -2767,12 +2804,12 @@ __declspec(noinline) unsigned int *Func0048AEB0(unsigned int lenLimit, unsigned 
             }
         }
         if (pb[len] < cur[len]) {
-            *ptr1 = delta;
+            *ptr1 = matchPos;
             ptr1 = pair + 1;
             matchPos = pair[1];
             len1 = len;
         } else {
-            *ptr0 = delta;
+            *ptr0 = matchPos;
             ptr0 = pair;
             matchPos = pair[0];
             len0 = len;
@@ -2786,10 +2823,16 @@ __declspec(noinline) unsigned int *Func0048AEB0(unsigned int lenLimit, unsigned 
 }
 
 // ---- 0x0048b030 SkipMatchesSpec-like ----
-__declspec(noinline) void Func0048B030(unsigned int lenLimit, unsigned int matchPos,
-                  unsigned int pos, const unsigned char *cur,
-                  unsigned int *son, unsigned int cyclicBufferPos,
-                  unsigned int cyclicBufferSize, unsigned int cutValue)
+// Batch 18: volatile parameters (orig dec cutValue
+// parameter slot at the loop head, parameter reloads
+// throughout, *ptr stores the old matchPos; plain
+// params kept values in registers, -17 bytes).
+__declspec(noinline) void Func0048B030(
+    volatile unsigned int lenLimit, volatile unsigned int matchPos,
+    volatile unsigned int pos, const unsigned char * volatile cur,
+    unsigned int * volatile son, volatile unsigned int cyclicBufferPos,
+    volatile unsigned int cyclicBufferSize,
+    volatile unsigned int cutValue)
 {
     unsigned int *ptr0 = son + (cyclicBufferPos << 1);
     unsigned int *ptr1 = ptr0 + 1;
@@ -2838,12 +2881,12 @@ __declspec(noinline) void Func0048B030(unsigned int lenLimit, unsigned int match
             }
         }
         if (pb[len] < cur[len]) {
-            *ptr1 = delta;
+            *ptr1 = matchPos;
             ptr1 = pair + 1;
             matchPos = pair[1];
             len1 = len;
         } else {
-            *ptr0 = delta;
+            *ptr0 = matchPos;
             ptr0 = pair;
             matchPos = pair[0];
             len0 = len;
@@ -2860,7 +2903,10 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
 {
     unsigned int lenLimit = p->m_10;
     unsigned char *cur;
-    unsigned int hashValue;
+    // Batch 18: volatile hashValue (orig hashValue
+    // spilled to its slot through the delta loads;
+    // plain kept it in a register, -18 bytes).
+    volatile unsigned int hashValue;
     unsigned int hash2Value;
     // Batch 17 R9: matchPos volatile (orig hashValue
     // spilled to its slot, matchPos in ebp then stored
@@ -2981,7 +3027,8 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         Helper0048B160_424(p);
         return 0;
     }
-    unsigned int *dist = distances;
+    // Batch 18: distances parameter used directly
+    // (orig distances in ebp; the dist copy was +6).
     cur = p->m_0;
     // Batch 17 R7: pos loaded right after cur, before the
     // hash (statement reorder only, no decl-order change;
@@ -3029,8 +3076,8 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     len = 0;
     if (delta2 < p->m_18 && cur[-(int)delta2] == cur[0]) {
         len = 2;
-        dist[0] = 2;
-        dist[1] = delta2 - 1;
+        distances[0] = 2;
+        distances[1] = delta2 - 1;
         count = 2;
     }
     // Batch 17 R2: delta2 overwritten by delta3 (LzFind
@@ -3038,7 +3085,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     // loop inflated b3a0 by 80 bytes.
     if (delta2 != delta3 && delta3 < p->m_18 &&
         cur[-(int)delta3] == cur[0]) {
-        dist[count + 1] = delta3 - 1;
+        distances[count + 1] = delta3 - 1;
         len = 3;
         count += 2;
         delta2 = delta3;
@@ -3050,7 +3097,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         while (pp != cur + lenLimit && pp[-(int)delta2] == *pp)
             pp++;
         len = (unsigned int)(pp - cur);
-        dist[count - 2] = len;
+        distances[count - 2] = len;
         if (len == lenLimit) {
             Func0048B030(lenLimit, matchPos, p->m_4, cur, p->m_28,
                          p->m_14, p->m_18, p->m_30);
@@ -3064,7 +3111,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     count = (unsigned int)(Func0048AEB0(lenLimit, matchPos, p->m_4, cur,
                                         p->m_28, p->m_14, p->m_18,
                                         p->m_30,
-                                        dist + count, len) -
+                                        distances + count, len) -
                            dist);
 advance:
     Advance424(p);
@@ -3079,7 +3126,10 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     unsigned int hashValue;
     unsigned int hash2Value;
     unsigned int hash3Value;
-    unsigned int matchPos;
+    // Batch 18: volatile matchPos (orig matchPos
+    // through its slot, reloaded for the call; plain
+    // kept it in a register, -6 bytes).
+    volatile unsigned int matchPos;
     unsigned int delta2;
     unsigned int pos;
     unsigned int delta3;

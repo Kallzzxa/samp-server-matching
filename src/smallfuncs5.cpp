@@ -475,11 +475,20 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
     // is node = node->m_c, so the child load, memory-or
     // and value store schedule as one block with no
     // separate next-pointer statement to interleave.
-    for (; node; node = node->m_c) {
-        node->m_b2 |= 1;
-        node->m_w20 = value;
-        Walk0040FDA0(node->m_8, value);
+    // B18: guarded do-while (orig entry test + tail test,
+    // no loop rotation) and w20 store before the flag or.
+    // For-loop form obj 52: flag RMW split mov cl/or cl/
+    // mov [esi+2],cl (+5). Orig: eax=m_8 / or byte
+    // [esi+2],1 / push edi / push eax / mov [esi+20],di.
+    if (!node) {
+        return;
     }
+    do {
+        node->m_w20 = value;
+        node->m_b2 |= 1;
+        Walk0040FDA0(node->m_8, value);
+        node = node->m_c;
+    } while (node);
 }
 
 // 0x00423210
@@ -922,11 +931,15 @@ struct CIterRet00483460 {
     ~CIterRet00483460() {}
 };
 
+struct CIter00491CB0 {
+    CInner00483460 *m_0;
+};
+
 struct CUnk00483460 {
     char _pad[4];
     CInner00483460 *m_4;
     int m_8;
-    CIterRet00483460 Helper(CInner00483460 *a, CInner00483460 *b);
+    CIterRet00483460 Helper(CIter00491CB0 a, CIter00491CB0 b);
     void Dtor();
 };
 
@@ -944,23 +957,30 @@ void CUnk00483460::Dtor()
     // head is pushed. With left the only named local and
     // m_4 re-read for the second argument, the scheduler
     // has no head local to push first.
-    CInner00483460 *left = m_4->m_0;
-    CIterRet00483460 tmp = Helper(left, m_4);
+    // B18: named iterator locals (Helper now takes
+    // iterators by value, as in the 491cb0 twin but with
+    // both values materialised in named locals first).
+    // Pointer form obj 46/46 but push eax(head) / mov
+    // eax,[eax](left) / push eax / lea ecx,&tmp; orig
+    // mov eax,[esi+4] / mov ecx,[eax] / push eax / push
+    // ecx / lea eax,&tmp / push eax.
+    CIter00491CB0 left;
+    left.m_0 = m_4->m_0;
+    CIter00491CB0 head;
+    head.m_0 = m_4;
+    CIterRet00483460 tmp = Helper(left, head);
     operator delete(m_4);
     m_4 = 0;
     m_8 = 0;
 }
 
 // 0x00491cb0
-struct CIter00491CB0 {
-    CInner00483460 *m_0;
-};
-
 struct CUnk00491CB0 {
     char _pad[4];
     CInner00483460 *m_4;
     int m_8;
-    CIterRet00483460 Helper(CIter00491CB0 a, CIter00491CB0 b);
+    void Helper(CIterRet00483460 *out, CInner00483460 *a,
+                CInner00483460 *b);
     void Dtor();
 };
 
@@ -977,9 +997,14 @@ void CUnk00491CB0::Dtor()
     // both arguments value loads the scheduler must
     // materialise in ecx/eax before the pushes, freeing
     // eax for the &tmp lea.
-    CIterRet00483460 tmp =
-        Helper(*(CIter00491CB0 *)&m_4->m_0,
-               *(CIter00491CB0 *)&m_4);
+    // B18: explicit-out shaped dummy (sret spelled as
+    // first explicit arg) with left local only. Iterator
+    // by-value form obj 48 vs orig 46; orig mov eax,
+    // [esi+4] / mov ecx,[eax] / push eax / push ecx /
+    // lea eax,&tmp / push eax / mov ecx,esi.
+    CInner00483460 *left = m_4->m_0;
+    CIterRet00483460 tmp;
+    Helper(&tmp, left, m_4);
     operator delete(m_4);
     m_4 = 0;
     m_8 = 0;
@@ -1395,8 +1420,13 @@ int __fastcall Compare00408450(const unsigned char *a,
     // (the subtraction result) and let the inline b
     // side take edx, with the scheduler interleaving
     // the char loads ahead of the table lookups.
-    int ra = g_table00408450[*a];
-    return ra - g_table00408450[*b];
+    // B18: comma-sequenced b-side first. Named ra (obj
+    // same size) loaded *a into ecx before *b; orig tail
+    // movzx edx,[edx] / movzx eax,[ecx] / movzx edx,
+    // table[edx] / movzx eax,table[eax] / sub eax,edx.
+    int rb;
+    return (rb = g_table00408450[*b],
+            (int)g_table00408450[*a] - rb);
 }
 
 // 0x004084a0
@@ -1912,7 +1942,7 @@ int Get0041D820(int index, int *out1, int *out2, int flag)
 }
 
 // 0x00410150
-void Free00410150(void **p)
+void Free00410150(void **volatile p)
 {
     // Early-return guard on a copy of p: the if(base)
     // block form (R8) loaded p into eax for the null
@@ -1925,6 +1955,9 @@ void Free00410150(void **p)
     // early return makes base live from entry to the
     // final Helper call on every path, so it should
     // claim edi at entry instead of eax for the test.
+    // B18: volatile param pins slot traffic (orig push
+    // edi / mov edi,[esp+8] / test edi; plain param obj
+    // mov eax,[esp+4] first). Mangling PAPAX -> RAPAX.
     void **base = p;
     if (!base)
         return;

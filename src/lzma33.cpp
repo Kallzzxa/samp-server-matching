@@ -46,10 +46,16 @@ void AnchorSmallfuncs33AC50(void *p, void *q)
 
 static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 *p)
 {
-    // R8: limit declared before d (orig limit=ECX, d=EDX,
-    // interleaved loads; R7 d-first gave limit=EDX/d=ECX).
-    unsigned int limit = (unsigned int)-1 - p->m_4;
-    unsigned int d = p->m_18 - p->m_14;
+    // B18R1: declarations swapped vs R8 (d declared first,
+    // assignments in orig order).  In this split TU R8's
+    // limit-first declaration gave limit=EDX/d=ECX (obj
+    // mov ecx,[eax+0x18] / or edx,-1); orig limit=ECX,
+    // d=EDX.  Allocator seats by declaration order, so
+    // d-first should seat d=EDX and limit=ECX.
+    unsigned int d;
+    unsigned int limit;
+    limit = (unsigned int)-1 - p->m_4;
+    d = p->m_18 - p->m_14;
     if (d < limit) {
         limit = d;
     }
@@ -97,15 +103,23 @@ struct CAnchor0048ADC0 {
     unsigned int m_2c;
     unsigned int m_30;
 };
-unsigned int *AnchorSmallfuncs33ADC0(void *p, void *q)
+unsigned int *AnchorSmallfuncs33ADC0(void *p, void *q,
+                                     unsigned int lenLimit,
+                                     unsigned int matchPos)
 {
+    // B18R1: anchor reshaped to the orig caller 0x48b560:
+    // len clamped >= 3 in EAX, lenLimit/matchPos plain
+    // locals pushed last, distances lea-computed
+    // (lea ecx,[ebp+edi*4]).  R8 anchor (lenLimit/matchPos
+    // as member loads, distances plain) gave len=ECX.
     CAnchor0048ADC0 *mf = (CAnchor0048ADC0 *)p;
     unsigned int len = *(unsigned int *)q;
     if (len < 3)
         len = 3;
-    return Func0048ADC0(len, mf->m_10, mf->m_24[0], mf->m_4,
+    return Func0048ADC0(len, lenLimit, matchPos, mf->m_4,
                         mf->m_0, mf->m_28, mf->m_14, mf->m_18,
-                        mf->m_30, (unsigned int *)q);
+                        mf->m_30,
+                        (unsigned int *)((char *)q + 4));
 }
 
 static __declspec(noinline) unsigned int *Func0048ADC0(
@@ -259,10 +273,21 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 *p, unsigned int count)
                 Helper0048B7A0_0048B030(avail, oldPos, pos, p->m_0,
                                         p->m_28, p->m_14, p->m_18, p->m_30);
             }
-            p->m_14++;
-            p->m_0++;
-            if (++p->m_4 == p->m_8) {
-                Func0048AD70((CUnk0048AD70 *)p);
+            {
+                // B18R1: MovePos tail with locals (matched
+                // 0x48b160 shape).  Orig loads cyc/buf/pos/
+                // limit into regs, incs, cmp, stores;
+                // member ++ form compiled tighter (obj
+                // 161/208/164 vs orig 163/213/171).
+                unsigned int cyc = p->m_14;
+                unsigned char *buf = p->m_0;
+                p->m_14 = cyc + 1;
+                unsigned int pos2 = p->m_4;
+                p->m_0 = buf + 1;
+                p->m_4 = pos2 + 1;
+                if (pos2 + 1 == p->m_8) {
+                    Func0048AD70((CUnk0048AD70 *)p);
+                }
             }
         }
     } while (--count != 0);
@@ -315,10 +340,21 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 *p, unsigned int count)
             hash[hash2Value] = pos;
             Helper0048B850_0048B030(avail, oldPos, pos, p->m_0,
                                     p->m_28, p->m_14, p->m_18, p->m_30);
-            p->m_14++;
-            p->m_0++;
-            if (++p->m_4 == p->m_8) {
-                Func0048AD70((CUnk0048AD70 *)p);
+            {
+                // B18R1: MovePos tail with locals (matched
+                // 0x48b160 shape).  Orig loads cyc/buf/pos/
+                // limit into regs, incs, cmp, stores;
+                // member ++ form compiled tighter (obj
+                // 161/208/164 vs orig 163/213/171).
+                unsigned int cyc = p->m_14;
+                unsigned char *buf = p->m_0;
+                p->m_14 = cyc + 1;
+                unsigned int pos2 = p->m_4;
+                p->m_0 = buf + 1;
+                p->m_4 = pos2 + 1;
+                if (pos2 + 1 == p->m_8) {
+                    Func0048AD70((CUnk0048AD70 *)p);
+                }
             }
         }
     } while (--count != 0);
@@ -366,10 +402,21 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 *p, unsigned int count)
             hash[hash3Value + 0x400] = pos;
             hash[hash2Value] = pos;
             p->m_28[p->m_14] = oldPos;
-            p->m_14++;
-            p->m_0++;
-            if (++p->m_4 == p->m_8) {
-                Func0048AD70((CUnk0048AD70 *)p);
+            {
+                // B18R1: MovePos tail with locals (matched
+                // 0x48b160 shape).  Orig loads cyc/buf/pos/
+                // limit into regs, incs, cmp, stores;
+                // member ++ form compiled tighter (obj
+                // 161/208/164 vs orig 163/213/171).
+                unsigned int cyc = p->m_14;
+                unsigned char *buf = p->m_0;
+                p->m_14 = cyc + 1;
+                unsigned int pos2 = p->m_4;
+                p->m_0 = buf + 1;
+                p->m_4 = pos2 + 1;
+                if (pos2 + 1 == p->m_8) {
+                    Func0048AD70((CUnk0048AD70 *)p);
+                }
             }
         }
     } while (--count != 0);

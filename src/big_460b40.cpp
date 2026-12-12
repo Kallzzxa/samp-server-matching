@@ -48,16 +48,24 @@
 #define R4(v,w,x,y,z,i) z += (w^x^y) + BLK(i) + 0xCA62C1D6 + ROL(v,5); \
                         w = ROL(w,30);
 
-/* Round-9 S-round variants: balanced xor tree, see below. */
-#define BLKB(i) (block[i&15] = ROL((block[(i+13)&15] ^ block[(i+8)&15]) ^ \
-                                   (block[(i+2)&15] ^ block[i&15]),1))
-#define R1B(v,w,x,y,z,i) z += ((w&(x^y))^y) + BLKB(i) + 0x5A827999 + ROL(v,5); \
+/* Batch-18 S-round variants: the disp0 term (block[0]) is
+ * written through the scalar reference local b0 instead of
+ * the array subscript, in whichever xor position it falls
+ * (BLKF i&15=3 first, BLKS i&15=8 second, BLKL i&15=0 last).
+ * See the batch-18 note below. */
+#define BLKF(i) (block[i&15] = ROL(b0 ^ block[(i+8)&15] ^ \
+                                   block[(i+2)&15] ^ block[i&15],1))
+#define BLKS(i) (block[i&15] = ROL(block[(i+13)&15] ^ b0 ^ \
+                                   block[(i+2)&15] ^ block[i&15],1))
+#define BLKL(i) (block[i&15] = ROL(block[(i+13)&15] ^ block[(i+8)&15] ^ \
+                                   block[(i+2)&15] ^ b0,1))
+#define R1X(v,w,x,y,z,i,BLKX) z += ((w&(x^y))^y) + BLKX(i) + 0x5A827999 + ROL(v,5); \
                         w = ROL(w,30);
-#define R2B(v,w,x,y,z,i) z += (w^x^y) + BLKB(i) + 0x6ED9EBA1 + ROL(v,5); \
+#define R2X(v,w,x,y,z,i,BLKX) z += (w^x^y) + BLKX(i) + 0x6ED9EBA1 + ROL(v,5); \
                         w = ROL(w,30);
-#define R3B(v,w,x,y,z,i) z += (((w|x)&y)|(w&x)) + BLKB(i) + 0x8F1BBCDC + \
+#define R3X(v,w,x,y,z,i,BLKX) z += (((w|x)&y)|(w&x)) + BLKX(i) + 0x8F1BBCDC + \
                              ROL(v,5); w = ROL(w,30);
-#define R4B(v,w,x,y,z,i) z += (w^x^y) + BLKB(i) + 0xCA62C1D6 + ROL(v,5); \
+#define R4X(v,w,x,y,z,i,BLKX) z += (w^x^y) + BLKX(i) + 0xCA62C1D6 + ROL(v,5); \
                         w = ROL(w,30);
 
 /* Mega batch 17 scheduler experiment, round 6 (permuter-style).
@@ -196,7 +204,31 @@
  * exhausted: remaining lever is coordinator-side per-TU
  * scheduler-model flag trial (/G6 first, then /G7) on this
  * TU only, ideally sequenced separately from this hunk so
- * the verdict is attributable. */
+ * the verdict is attributable.
+ * Round-9 result: INERT -- obj 7195, ndiff 163, first diff
+ * still +0x7b2. c2 flattens associative xor topology too.
+ * Batch 18 round 1 hypothesis -- scalar reference alias for
+ * the disp0 term only: unsigned long &b0 = block[0], and in
+ * the 11 S rounds the block[0] xor term is written b0
+ * (BLKF/BLKS/BLKL by position), reverting the balanced
+ * parenthesization to the plain left-deep tree. Every
+ * proven-inert form so far kept the term as an array
+ * subscript node (base+disp0); a reference local is a
+ * different IL shape (address-of local + deref), so even if
+ * c2 folds the address back to [eax] addressing, the term's
+ * node creation/priority in the scheduler forest differs --
+ * the one input class not yet perturbed (operand order,
+ * topology, statement split, argument list, type identity
+ * all canonicalized; temp locals cascaded via slot
+ * allocation). No new statement or call; the other 69
+ * rounds are untouched. Risk: if the reference address is
+ * materialized in a stack slot instead of folded, each S
+ * round gains an address load and the stack-cache slots
+ * shift (size > 7195, cascade) -- then revert to the plain
+ * baseline. Coordinator-side, the /G7 per-unit flag trial
+ * for this row is still pending (/G6 inert on Statistics /
+ * SQLite); ideally run /G7 alone in one CI so its verdict
+ * is attributable separately from this source change. */
 
 namespace RakNet {
 
@@ -224,6 +256,7 @@ void SHA1::Transform(unsigned long * const state,
        for the remaining disp0 scheduling diff). */
     unsigned long *block = this->block;
     unsigned long a, b, c, d, e;
+    unsigned long &b0 = block[0];
 
     /* Copy buffer to block */
     memcpy(block, buffer, 64);
@@ -255,12 +288,12 @@ void SHA1::Transform(unsigned long * const state,
     R1(e,a,b,c,d,16);
     R1(d,e,a,b,c,17);
     R1(c,d,e,a,b,18);
-    R1B(b,c,d,e,a,19);
+    R1X(b,c,d,e,a,19,BLKF);
     R2(a,b,c,d,e,20);
     R2(e,a,b,c,d,21);
     R2(d,e,a,b,c,22);
     R2(c,d,e,a,b,23);
-    R2B(b,c,d,e,a,24);
+    R2X(b,c,d,e,a,24,BLKS);
     R2(a,b,c,d,e,25);
     R2(e,a,b,c,d,26);
     R2(d,e,a,b,c,27);
@@ -268,15 +301,15 @@ void SHA1::Transform(unsigned long * const state,
     R2(b,c,d,e,a,29);
     R2(a,b,c,d,e,30);
     R2(e,a,b,c,d,31);
-    R2B(d,e,a,b,c,32);
+    R2X(d,e,a,b,c,32,BLKL);
     R2(c,d,e,a,b,33);
     R2(b,c,d,e,a,34);
-    R2B(a,b,c,d,e,35);
+    R2X(a,b,c,d,e,35,BLKF);
     R2(e,a,b,c,d,36);
     R2(d,e,a,b,c,37);
     R2(c,d,e,a,b,38);
     R2(b,c,d,e,a,39);
-    R3B(a,b,c,d,e,40);
+    R3X(a,b,c,d,e,40,BLKS);
     R3(e,a,b,c,d,41);
     R3(d,e,a,b,c,42);
     R3(c,d,e,a,b,43);
@@ -284,15 +317,15 @@ void SHA1::Transform(unsigned long * const state,
     R3(a,b,c,d,e,45);
     R3(e,a,b,c,d,46);
     R3(d,e,a,b,c,47);
-    R3B(c,d,e,a,b,48);
+    R3X(c,d,e,a,b,48,BLKL);
     R3(b,c,d,e,a,49);
     R3(a,b,c,d,e,50);
-    R3B(e,a,b,c,d,51);
+    R3X(e,a,b,c,d,51,BLKF);
     R3(d,e,a,b,c,52);
     R3(c,d,e,a,b,53);
     R3(b,c,d,e,a,54);
     R3(a,b,c,d,e,55);
-    R3B(e,a,b,c,d,56);
+    R3X(e,a,b,c,d,56,BLKS);
     R3(d,e,a,b,c,57);
     R3(c,d,e,a,b,58);
     R3(b,c,d,e,a,59);
@@ -300,15 +333,15 @@ void SHA1::Transform(unsigned long * const state,
     R4(e,a,b,c,d,61);
     R4(d,e,a,b,c,62);
     R4(c,d,e,a,b,63);
-    R4B(b,c,d,e,a,64);
+    R4X(b,c,d,e,a,64,BLKL);
     R4(a,b,c,d,e,65);
     R4(e,a,b,c,d,66);
-    R4B(d,e,a,b,c,67);
+    R4X(d,e,a,b,c,67,BLKF);
     R4(c,d,e,a,b,68);
     R4(b,c,d,e,a,69);
     R4(a,b,c,d,e,70);
     R4(e,a,b,c,d,71);
-    R4B(d,e,a,b,c,72);
+    R4X(d,e,a,b,c,72,BLKS);
     R4(c,d,e,a,b,73);
     R4(b,c,d,e,a,74);
     R4(a,b,c,d,e,75);

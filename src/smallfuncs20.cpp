@@ -157,22 +157,19 @@ void __fastcall Func0040CDB0(short dummy, CUnk0040CDB0 *p)
 struct CUnk0040D680 {
     char _pad[0xc];
     void *m_c;
+    int Method0040D680(int addr, ...);
 };
 
-static int Func0040D680(short dummy, CUnk0040D680 *self, short dummy2,
-                        int addr)
+int CUnk0040D680::Method0040D680(int addr, ...)
 {
-    // Direct return with the &c helper dummy: the named
-    // result local (R6, obj 17 vs orig 15) still cleaned the
-    // helper's stack arg with add esp,4; orig uses pop ecx.
-    // The direct-return form was only tried before the &c
-    // dummy homed c to the stack; with no result local the
-    // cleanup can reuse dead ecx as the pop target.
-    // R9: extra short dummy in the helper signature (R8 int
-    // c inert: add esp,4, obj=17 vs orig=15 pop ecx). With a
-    // dead ecx dummy argument in the convention, the single
-    // stack-arg cleanup can reuse ecx as the pop target.
-    return Helper0040D620(addr, self, 0, (int)self->m_c);
+    // R10: variadic member (R9 static dummy-dummy + extra
+    // short helper dummy still add esp,4, obj=17 vs orig=15
+    // pop ecx). Orig is exactly thiscall shape: ecx=self
+    // live into the helper, addr on the stack, plain ret;
+    // a variadic member gives caller-cleanup plain ret with
+    // this in ecx, so the helper's one stack arg can clean
+    // up with pop ecx into dead ecx.
+    return Helper0040D620(addr, this, 0, (int)m_c);
 }
 
 // 0x0040ddf0
@@ -277,7 +274,7 @@ int __fastcall Func004080B0(CUnk004080B0 *p, void *a)
 // 0x0040b480 (local slot seeded with ecx, local returned)
 extern void __stdcall Helper0040A180(void *a, int b, int *out);
 // this (b->m_a4) in ebx, a also in ecx
-static void Helper0040A180B(register void *sub, void *pgno, int create,
+static void Helper0040A180B(void *volatile sub, void *pgno, int create,
                             void **pp); // ebx=sub, rest stack
 
 struct CUnk0040B480 {
@@ -293,7 +290,7 @@ int __fastcall Func0040B480(void *a, CUnk0040B480 *b)
     // and the dummy body now holds three pointer locals live
     // across its calls so sub falls to ebx there too.
     void *local;
-    void *sub = b->m_a4;
+    register void *sub = b->m_a4;
     Helper0040A180B(sub, a, 0, (void **)&local);
     return (int)local;
 }
@@ -344,7 +341,7 @@ int __fastcall Func0040B8C0(void *a, CUnk0040B8C0 *b)
     // local declared before sub (see 0x0040b480): R6 sub took
     // esi, orig ebx.
     int local = 0;
-    void *sub = b->m_a4;
+    register void *sub = b->m_a4;
     Helper0040A180B(sub, a, 0, (void **)&local);
     return local;
 }
@@ -471,11 +468,17 @@ void Func00408010(void *a)
     // first exact-type inert: fn=edi / saved=esi, same size;
     // orig fn=esi / saved=edi). The register hint seats fn
     // in the first callee-saved register it is allocated.
+    // R10: v declared first, assigned after the guard (R9
+    // register fn inert: fn=edi / saved=esi, orig fn=esi /
+    // saved=edi, ebx/ebp=v). Declaring v ahead of fn/saved
+    // seats the pair in ebx/ebp first, then fn/saved in
+    // esi/edi declaration order.
+    __int64 v;
     register int (__cdecl *fn)(void *, __int64, void *) = g_004ED540;
     void *saved;
     if (!fn)
         return;
-    __int64 v = Helper00407390(0);
+    v = Helper00407390(0);
     saved = g_004ED544;
     g_004ED540 = 0;
     Helper00407E90(g_004ED530);
@@ -517,8 +520,11 @@ static int Func00404A00(short dummy, COut00404A00 *out, short dummy2,
         void *m_p;
     } prev;
     prev.m_p = out;
-    register int result = 0;
-    void *str;
+    // R10: register str, plain result (R9 register result:
+    // obj=100 vs orig=102). Orig ebx=str / ebp=result; the
+    // hint seats str in ebx, result falls to ebp.
+    int result = 0;
+    register void *str;
     void **pamx = &amx;
     CUnk00404A00 *bOld = b;
     Helper00403100(*pamx, (int)bOld->m_8, (int *)&b);
@@ -601,7 +607,7 @@ struct CUnk004056E0 {
     int m_8;
 };
 
-char *Func004056E0(void *volatile amx, CUnk004056E0 *b)
+char *Func004056E0(void *amx, CUnk004056E0 *b)
 {
     // len inside a struct local: plain int (R1-R4), array
     // (R5) and volatile int (R6, obj 136 vs orig 143) all
@@ -624,7 +630,15 @@ char *Func004056E0(void *volatile amx, CUnk004056E0 *b)
     // mov edx,[ebp+8] / push esi,edi / mov edi,b / mov ecx,
     // [edi+8] / lea eax,&b). Volatile read seats amx first;
     // mangling RAX for the coordinator.
-    register void *amxOld = amx;
+    // R10: address-taken amx with the load forced first,
+    // volatile param dropped (R9 volatile+register alias:
+    // obj=138 vs orig=143, same as R7 merged-len; R8
+    // address-taken fixed the len slot but deferred the amx
+    // load, obj=145). &amx reserves the slot so len gets
+    // push ecx [ebp-4]; loading amxOld before result/bOld
+    // seats mov edx,[ebp+8] first as in orig.
+    void **pamx = &amx;
+    void *amxOld = *pamx;
     char *result = 0;
     CUnk004056E0 *bOld = b;
     CLen004056E0 len;
@@ -670,7 +684,14 @@ int Func00409D30(void *dummy, unsigned int len, void *buf)
         // [local+4]; orig mov ecx,[local] / mov edx,[local+4]
         // / both stores). A single 8-byte value loads both
         // halves before either store.
-        *(__int64 *)((char *)buf + n) = *(__int64 *)local;
+        // R10: named lo/hi locals (R9 __int64 copy still
+        // interleaved store/load at +0x82). Two locals live
+        // simultaneously force both loads (ecx=lo, edx=hi)
+        // before either store, as in orig.
+        int lo = *(int *)local;
+        int hi = *(int *)(local + 4);
+        *(int *)((char *)buf + n) = lo;
+        *(int *)((char *)buf + n + 4) = hi;
         n += 8;
     }
     return n;
@@ -776,7 +797,7 @@ struct CUnk0040BC20 {
 };
 
 int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2, void *c,
-                 CUnk0040BC20 *b, void *e)
+                 CUnk0040BC20 *volatile b, void *e)
 {
     // R8: hash stored into b's own parameter slot, c untouched
     // (orig mov [esp+0x24],eax is b's slot after the pushes,
@@ -789,6 +810,10 @@ int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2, void *c,
     // inline with success at the end, obj=167 vs orig=165;
     // orig ebp=b, edi=a reloaded after the hash, jne to the
     // fail epilogue at the end, success fall-through).
+    // R10: volatile b param (R9 register bOld + fail label:
+    // same size, a/b registers swapped at +0x1). Volatile
+    // homes b to its stack slot (orig hash store/reload via
+    // [esp+0x24]) and pins bOld=ebp, aa reloaded to edi.
     register CUnk0040BC20 *bOld = b;
     CUnk0040BC20 *aa = a;
     int *a38 = aa->m_38;
@@ -862,8 +887,7 @@ int Anchor20F4(void *p, int i)
     int r = Func00406190(i, (short)i, (int *)p, i) +
             Func004080B0((CUnk004080B0 *)p, p) +
             Func00418AE0((short)i, (short)i, p, i, i) +
-            Func0040D680((short)(i + 1), (CUnk0040D680 *)p,
-                         (short)(i + 2), i + 3) +
+            ((CUnk0040D680 *)p)->Method0040D680(i + 3) +
             Func00404A00((short)(i + 4), (COut00404A00 *)p,
                          (short)(i + 5), (char *)p + 1,
                          (CUnk00404A00 *)((char *)p + 2)) +
@@ -1127,7 +1151,7 @@ static __declspec(noinline) void *Helper00412930(void *p, int size)
 // and named-parameter (R3) bodies all left sub in esi -- the
 // extra locals took ebx/edi ahead of it (R3 also pulled pgno/
 // create into ebx/ecx, +3 bytes).
-static __declspec(noinline) void Helper0040A180B(register void *sub,
+static __declspec(noinline) void Helper0040A180B(void *volatile sub,
                                                   void *pgno,
                                                   int create, void **pp)
 {
@@ -1138,10 +1162,16 @@ static __declspec(noinline) void Helper0040A180B(register void *sub,
     // edi=alloc result; R7 three-capture dummy still left sub
     // in esi at 40b480/40b8c0, orig ebx). pgno/create/pp are
     // address-taken so they stay on the stack at the call sites.
+    // R10: volatile sub param + register alias, register sub
+    // at both call sites (R9 register dummy param inert:
+    // sub=esi, orig ebx). Volatile-param pins the static
+    // register-arg convention (batch 17); the alias is the
+    // dummy's first callee-saved value.
+    register void *subOld = sub;
     void **ppgno = &pgno;
     int *pcreate = &create;
     void ***ppp = &pp;
-    void *p28 = ((void **)sub)[0x28 / 4];
+    void *p28 = ((void **)subOld)[0x28 / 4];
     void *pg = *ppgno;
     int esi0 = 0;
     void *edi = 0;
@@ -1149,14 +1179,14 @@ static __declspec(noinline) void Helper0040A180B(register void *sub,
         edi = Helper004047D0();
         edi = (void *)((int)edi + (int)pg + *pcreate - (int)pg - *pcreate);
         if (edi)
-            ((void **)sub)[0x28 / 4] = edi;
+            ((void **)subOld)[0x28 / 4] = edi;
     }
-    if (((void **)sub)[0x1c / 4] && *(int *)sub)
+    if (((void **)subOld)[0x1c / 4] && *(int *)subOld)
         esi0 = 1;
     if (edi)
         Helper00407E90(edi);
     if (esi0)
-        Helper00407E90(sub);
+        Helper00407E90(subOld);
     **ppp = (void *)(esi0 + *pcreate);
 }
 // Real 0x004044b0: prev in ecx (tested/used first), node in esi

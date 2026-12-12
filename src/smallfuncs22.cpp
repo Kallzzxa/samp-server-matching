@@ -213,8 +213,11 @@ struct CStr22 {
     // the state-0 store after the second string's cap/size;
     // obj R8 stored spill/state-0 up front, same size).
     __forceinline CStr22() throw() {
-        m_cap = 15;
-        m_size = 0;
+        // Batch 18: volatile cap/size stores (orig this-spill
+        // sinks between size store and buf[0] store; obj hoisted
+        // the spill ahead of cap/size, same size).
+        *(volatile unsigned int *)&m_cap = 15;
+        *(volatile unsigned int *)&m_size = 0;
         m_buf[0] = 0;
     }
     // Round 8: Dinkumware _THROW0 dtor.  Orig 481510 sets EH
@@ -334,11 +337,11 @@ struct CUnk00481510 {
     // Round 9: throw() dtor (orig keeps EH state 1 through
     // both inline string destructions with no state 0/-1
     // stores; obj R8 tracked them, +12).
-    ~CUnk00481510() throw();
+    ~CUnk00481510();
 };
 #pragma pack(pop)
 
-CUnk00481510::~CUnk00481510() throw()
+CUnk00481510::~CUnk00481510()
 {
     CSub00481510 *sub = (CSub00481510 *)m_0;
     if (sub) {
@@ -877,7 +880,9 @@ void CUnk004844B0::Wrap(float a, float b, float c, float d)
     } else {
         Write0();
     }
-    *(int *)&b = (int)(fabs(b) * 65535.0);
+    // Batch 18: volatile slot store (orig store after
+    // push 1/0x10 + mov ecx,esi; obj stored before pushes).
+    *(volatile int *)&b = (int)(fabs(b) * 65535.0);
     Write((char *)&b, 16, 1);
     Write16((int)(fabs(c) * 65535.0));
     Write16((int)(fabs(d) * 65535.0));
@@ -940,7 +945,9 @@ void CUnk00487730::Wrap()
         // stores 8c/2d05, push 0/mov ecx,esi, then
         // 84/88/2cfd/2d01; R8 struct copies went through lea
         // pointers sequentially, -2).
-        int z = m_2ff3.m_8;
+        // Batch 18: volatile z load pins load order z/x/y
+        // (obj loaded x first, same size).
+        int z = *(volatile int *)&m_2ff3.m_8;
         int x = m_2ff3.m_0;
         int y = m_2ff3.m_4;
         m_84.m_8 = z;
@@ -989,6 +996,7 @@ struct CSub00483AA0B {
 };
 
 struct CSub00483AA0A {
+    int m_0;
     void Method0046ECA0(int id, int playerid);
 };
 
@@ -1008,6 +1016,21 @@ struct CUnk00483AA0 {
     void Wrap(int id, unsigned char flag);
 };
 #pragma pack(pop)
+
+// Batch 18: shaped same-TU dummy bodies (orig mov ecx,this
+// sits between the arg pushes at both notify sites; obj put
+// it after both pushes, same size).
+__declspec(noinline) void CPool00483AA0::Method00467860(
+    int id, unsigned short playerid)
+{
+    m_3f54[id] = (void *)(int)playerid;
+}
+
+__declspec(noinline) void CSub00483AA0A::Method0046ECA0(
+    int id, int playerid)
+{
+    m_0 = id + playerid;
+}
 
 void CUnk00483AA0::Wrap(int id, unsigned char flag)
 {
@@ -1189,18 +1212,22 @@ int CUnk00493520::Wrap(char *name)
     // plain returns merged return-0 at the end, 201 vs 205).
     int n = 0;
     char buf[64];
+    // Batch 18: if/else layout (orig shared return-0 block
+    // sits right after the Method00493460 null test with
+    // long je from both load fails; obj merged it at the
+    // end, 201 vs 205).
     if (!name) {
         if (m_30 || !m_34) {
             m_2c--;
         }
         name = Method00493460();
         if (!name) {
-            goto fail;
+            return 0;
         }
         Helper004A220D(name, g_sz004BFA60, buf, &n);
         Helper0049F710(g_buf0051C080, g_sz004BFA4C, buf);
         if (!Helper00469110(g_buf0051C080)) {
-            goto fail;
+            return 0;
         }
         if (!m_30) {
             m_30 = n;
@@ -1208,15 +1235,14 @@ int CUnk00493520::Wrap(char *name)
         m_30--;
         m_34 = 1;
         return 1;
-    fail:
-        return 0;
+    } else {
+        Helper0049F710(g_buf0051C080, g_sz004BFA4C, name);
+        if (!Helper00469110(g_buf0051C080)) {
+            return 0;
+        }
+        m_30 = 0;
+        return 1;
     }
-    Helper0049F710(g_buf0051C080, g_sz004BFA4C, name);
-    if (!Helper00469110(g_buf0051C080)) {
-        goto fail;
-    }
-    m_30 = 0;
-    return 1;
 }
 
 // 0x004938c0 (periodic announce via shell execute)
@@ -1474,12 +1500,12 @@ CPair00482A60 CUnk00482A60::Wrap(int *key)
         node = left ? node->m_left : node->m_right;
     }
     CIter00482A60 p(parent);
-    // Round 9: explicit &p local (orig lea ecx,&p hoisted
-    // above the jne, shared as first-insert sret and the
-    // decrement this; obj R8 duplicated the lea in both
-    // branches, +4).
-    CIter00482A60 *pp = &p;
+    // Batch 18: &p local scoped inside the left block (orig
+    // lea ecx,&p before the jne, shared as first-insert
+    // sret and decrement this; function-scope pp in R9 and
+    // plain p in R8 both duplicated the lea, +4).
     if (left) {
+        CIter00482A60 *pp = &p;
         if (parent == m_head->m_left) {
             // Round 8: direct temp return at BOTH inserts
             // (orig lea ecx,&p hoisted above the jne, shared
@@ -1622,10 +1648,13 @@ struct CMap00483490 {
         // working node both live (orig root in EBP pushed in the
         // prologue, working node in EDI, mov ebp,edi per round;
         // single-variable forms pushed EBP late inside, -4).
-        for (CNode00482A60 *node = root; !node->m_isnil;
-             root = node) {
-            Method00482730(node->m_right);
-            node = node->m_left;
+        // Batch 18: faithful _Node form (orig root=EBP,
+        // _Node=EDI, mov edi,ebp before the isnil test,
+        // mov ebp,edi at loop end; obj -2).
+        CNode00482A60 *node;
+        for (; !root->m_isnil; root = node) {
+            Method00482730(root->m_right);
+            node = root->m_left;
             Helper004A1368(root);
         }
     }
@@ -1719,7 +1748,12 @@ CNode00490520 *CUnk00490520::Wrap(CKey00490520 *key)
     // node=EBX, size copy in EBP, 177 vs 180).
     CNode00490520 *node = m_head->m_parent;
     CNode00490520 *result = m_head;
-    if (!node->m_isnil) {
+    // Batch 18: early-return form (orig jnz to the shared
+    // epilogue; obj -1).
+    if (node->m_isnil) {
+        return result;
+    }
+    {
         // Round 6: manual compare (R4 shape, 171) with the key
         // cap/buf in volatile locals so they home to stack
         // slots and reload per iteration as in orig (sub
@@ -1791,8 +1825,10 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b, int c, int d,
             break;
         }
         id++;
-    } while (id < 1024);
-    if (id == 1024) {
+        // Batch 18: explicit ushort widening in the scan
+        // test (orig cmp si,0x400; obj +1).
+    } while ((unsigned short)id < 1024);
+    if ((unsigned short)id == 1024) {
         return 0xffff;
     }
     // Round 9: calloc result in a buf local, elem taken
@@ -2077,7 +2113,9 @@ CUnk00492E90::CUnk00492E90(char *s, int a, int c, unsigned char d,
     if (strlen(str) >= 32) {
         str[31] = zero;
     }
-    strcpy(self->m_1, str);
+    // Batch 18: dest as (char *)self + 1 (orig lea
+    // esi,[edx+1] / sub esi,edi inline copy; obj +2).
+    strcpy((char *)self + 1, str);
     // Round 9: c stored before m_1351 (orig loads a/c up
     // front, stores a, load/store e, cmp d/sete/inc, stores
     // c from ECX, loads f, then 1351/1352/1353/f).

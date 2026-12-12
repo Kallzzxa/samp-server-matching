@@ -599,16 +599,21 @@ void CUnk00465EA0::Wrap(int id)
                 // R5: typed e + inline flag check (orig e in
                 // ECX, eax=movzx id, dl=flag; R4 int e landed
                 // in EAX with an extra mov ecx,eax).
+                // B18: uid materialized before the e load
+                // so movzx eax,si claims EAX first and e
+                // loads into ECX (orig dl=[eax+ecx+0x155],
+                // call with no mov; GetFlag form landed e
+                // in EAX + mov ecx,eax, obj 95 vs orig 93).
+                // Bound still cmp si,0x3e8 on id itself.
+                unsigned short uid = (unsigned short)id;
                 CElem00465EA0 *e = m_pp2[i];
                 if (!e) {
                     continue;
                 }
-                // R7: inline GetFlag method (orig e kept in
-                // ECX, cmp si,0x3e8, movzx eax,si, dl=flag,
-                // call with no mov; R6 open-coded checks
-                // landed e in EAX + mov ecx,eax, obj 95 vs 93).
-                bool flag = e->GetFlag(id);
-                if (!flag) {
+                if ((unsigned short)id >= 1000) {
+                    continue;
+                }
+                if (!e->m_flag[uid]) {
                     continue;
                 }
                 e->Helper(id);
@@ -808,9 +813,13 @@ int CUnk00483690::Wrap(void *src)
     // Get2 check, orig push ebx/pop ebx around its test;
     // R8 separate early returns materialized neither,
     // obj 98 vs orig 109).
+    // B18: p1 named, second Get unnamed inside the &&
+    // (orig p1 in EBX push/pop around its test, cmp
+    // ax,0x7d0 repeated, movzx eax,ax, p2 in EDI; both
+    // named before the if evaluated Get2 unconditionally
+    // and kept p1 live across it, obj 118 vs orig 109).
     void *p1 = ((CPool00483690 *)pool)->Get1(id);
-    void *p2 = ((CPool2_00483690 *)pool)->Get2(id);
-    if (p1 && p2) {
+    if (p1 && ((CPool2_00483690 *)pool)->Get2(id)) {
         memcpy(m_buf, src, 0x43);
         m_2f91 = 1;
         return 1;
@@ -878,7 +887,13 @@ void __stdcall Func00463F80(int id)
             // edx=movzx id and no mov, obj 95 vs orig 97).
             CElem00463F80 *e =
                 ((CPool00463F80 *)pool)->Get((unsigned short)i);
-            if (e && e->GetFlag((unsigned short)id)) {
+            // B18: flag byte open-coded id-first (orig e
+            // in EAX, ecx=movzx bx, dl=[ecx+eax+0x14dd],
+            // mov ecx,eax before the call; GetFlag method
+            // landed e in ECX with no mov, obj 95 vs 97).
+            if (e && (unsigned short)id < 1024 &&
+                *(unsigned char *)((unsigned short)id +
+                                   (char *)e + 0x14dd)) {
                 e->Helper(id);
             }
         } while (++i != 1000);
@@ -1369,25 +1384,26 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
     // (orig esi=a1, edi=pool, ebx=movzx a2 push/pop,
     // ebp=pe; R5 pool-first put pool in EBX and a2 in
     // DI, obj 136 vs orig 133).
-    unsigned short id = a1;
+    // B18: a1 direct (no id copy) and pe unnamed inside
+    // the && below (orig esi=a1, edi=pool, eax=movzx si
+    // retained for lea edi,[eax+0x7d], pe in EBP push/pop
+    // around its test; id copy + named pe was obj 136
+    // vs orig 133).
     CPlayerPoolShared *pool = g_pNetGame->m_8;
     // R4: nested named pe (464180 shape): orig push ebx /
     // movzx ebx,dx / push ebp / ebp=m_pp[a2] / test /
     // pop ebp / pop ebx with pool in edi; the flat &&
     // m_pp[a2] put pool in ebx and a2 in di.
-    if (Get(id) && pool && a2 < 1000) {
-        void *pe = pool->m_pp[a2];
-        if (pe) {
+    if (Get(a1) && pool && a2 < 1000 && pool->m_pp[a2]) {
         CElem004640F0 *e =
-            (CElem004640F0 *)((char *)this + id * 0x21);
-        *(unsigned short *)((char *)this + (id + 0x7d) * 0x21) =
+            (CElem004640F0 *)((char *)this + a1 * 0x21);
+        *(unsigned short *)((char *)this + (a1 + 0x7d) * 0x21) =
             a2;
         e->m_8 = a3;
         e->m_c = a4;
         e->m_10 = a5;
-        Helper00463FF0(id);
+        Helper00463FF0(a1);
         return 1;
-        }
     }
     return 0;
 }
@@ -1869,44 +1885,21 @@ extern void Helper00495CC0(void *net, int v, const char *str);
 
 int Func00471C40(void *amx, int *params)
 {
-    int len;
+    // B18: direct amx/params, str declared before len
+    // (matched 0x00473d50 shape; orig push ecx len slot,
+    // edx=amx, ebx=params live for the tail params[1],
+    // ecx=params[2], lea eax,[ebp+0xc]; a/p copies were
+    // obj 129 vs orig 130).
     char *str;
-    // Orig prolog: push ecx (len slot), edx=amx, ebx=params,
-    // ecx=params[2], lea eax,[ebp+0xc].  The amx copy made
-    // params load into EAX and copy to EBX, and len reused
-    // the amx arg slot.  amx direct + params alias only.
-    // R5: v loaded from params before the alias is
-    // declared (orig edx=amx, ebx=params, ecx=params[2],
-    // lea eax,[ebp+0xc]; alias-first loaded params into
-    // EAX and copied to EBX).
-    // R6: amx copy declared first (orig edx=amx loaded
-    // before ebx=params / ecx=params[2]; R5 v-first
-    // loaded params into EAX first, obj 132 vs 130).
-    // R7: v loaded between the amx and params copies
-    // (orig push ecx len slot, edx=amx, ebx=params,
-    // ecx=params[2], lea eax,[ebp+0xc]; R6 a/p/v order
-    // reused the amx slot for len with no push ecx and
-    // params via EAX, obj 129 vs orig 130).
-    // R8: p assigned inside the call argument, amx
-    // direct (orig push ecx len slot, edx=amx,
-    // ebx=params, ecx=params[2], lea eax,[ebp+0xc];
-    // R7 a/v/p copies loaded params into EAX first and
-    // reused the amx slot for len, obj 129 vs orig 130).
-    // R9: len declared first, amx/params copies before
-    // the call (orig push ecx len slot, edx=amx,
-    // ebx=params, ecx=params[2], lea eax,[ebp+0xc],
-    // pushes eax/ecx/edx; R8 p-in-arg loaded params into
-    // EAX first with edx=params[2], obj 132 vs orig 130).
-    void *a = amx;
-    int *p = params;
-    Helper00403100(a, p[2], (int *)&params);
+    int len;
+    Helper00403100(amx, params[2], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
         Helper00403350(str, (int)params, 0, len + 1);
     } else {
         str = g_buf00471C40;
     }
-    Helper00495CC0(g_pNetGame, p[1], str);
+    Helper00495CC0(g_pNetGame, params[1], str);
     return 1;
 }
 
@@ -1918,36 +1911,22 @@ extern int Helper0046FCB0(void *amx, int a, void *r, int b);
 
 int Func004774C0(void *amx, int *params)
 {
-    // Orig prolog: EDX=amx, EBX=params, ECX=params[1]
-    // (see Func00471C40); amx direct + params alias only
-    // (the amx copy loaded params into EAX first).
-    int len;
+    // B18: direct amx/params, str declared before len
+    // (matched 0x00473d50 shape; orig push ecx len slot,
+    // edx=amx, ebx=params live for tail params[2]/[3],
+    // ecx=params[1], lea eax,[ebp+0xc], params[3] pushed
+    // before the console Helper call; a/p copies were
+    // obj 137 vs orig 135).
     char *str;
-    // R5: v before alias (see 471c40).
-    // R6: amx copy declared first (see 471c40; obj 137
-    // vs orig 135).
-    // R7: v loaded between the amx and params copies
-    // (orig edx=amx, ebx=params, ecx=params[1]; R6 a/p/v
-    // order loaded params into EAX and copied to EBX with
-    // amx reloaded into EAX at the tail, obj 137 vs 135).
-    // R8: p assigned inside the call argument, amx
-    // direct (orig edx=amx, ebx=params, ecx=params[1],
-    // lea eax,[ebp+0xc]; R7 a/v/p copies loaded params
-    // into EAX first, obj 137 vs orig 135).
-    // R9: amx/params copies before the call, len first
-    // (orig push ecx len slot, edx=amx, ebx=params,
-    // ecx=params[1], lea eax,[ebp+0xc]; R8 p-in-arg
-    // loaded params into EAX first, obj 137 vs orig 135).
-    void *a = amx;
-    int *p = params;
-    Helper00403100(a, p[1], (int *)&params);
+    int len;
+    Helper00403100(amx, params[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
         Helper00403350(str, (int)params, 0, len + 1);
     } else {
         str = 0;
     }
-    return Helper0046FCB0(amx, p[2],
+    return Helper0046FCB0(amx, params[2],
                            ((CConsole004774C0 *)g_pConsole)->Helper(str),
-                           p[3]);
+                           params[3]);
 }

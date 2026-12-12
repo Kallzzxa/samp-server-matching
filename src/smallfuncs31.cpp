@@ -672,7 +672,10 @@ void CUnk0045B070::Wrap(int a1, int a2, int a3, CArg0045B070 *a4)
         // st(0), 264; volatile pins the spill/reload
         // across the call, the cast adds the fst dword
         // materialisation on the dead spill slot).
-        volatile double d = m_470 / m_718;
+        // B18: plain double spill (volatile gave obj 264
+        // vs orig 266; orig fstp qword [esp+8] / call /
+        // fld qword / fst dword same slot / fcompp).
+        double d = m_470 / m_718;
         float limit = Method0045AFE0();
         if ((float)d > limit) {
             return;
@@ -736,10 +739,10 @@ void CUnk0045B3F0::Wrap(CPair0045B3F0 *v)
             // and m_0 was reloaded for f1, lea-esp nop
             // instead of push ebp.  f0 live across the f1
             // load forces a callee-saved seat).
-            int f0 = m_0[src].m_0;
-            int f1 = m_0[src].m_4;
-            buf[i].m_0 = f0;
-            buf[i].m_4 = f1;
+            // B18: whole-struct copy (orig ebp=m_0[src].m_0
+            // / store / edx=m_0[src].m_4 / store, m_0 in
+            // eax; field locals gave obj 215 vs orig 214).
+            buf[i] = m_0[src];
         }
         m_8 = m_c;
         m_4 = 0;
@@ -886,14 +889,40 @@ void CUnk0045D840::Wrap()
     // self reloaded this per use, q at [esp+0x10], no ebx,
     // 254 vs orig 251; orig this spilled once at
     // [esp+0x10], ebx=q.m_4 / ebp=q.m_c cached, esi=e).
+    // B18: cap/head cached across iterations, reloaded
+    // only after the inner push loop clobbers ebx/ebp
+    // (orig ebp=q.m_c / ebx=q.m_4 loaded once, jump back
+    // to cmp ebx,ecx; fused TryPop reloaded both every
+    // iteration, obj 256 vs orig 251).
     CElem0045D840 *e;
     CQueue0045D840 q;
     q.Method0044E2A0(m_10);
-    while ((e = (CElem0045D840 *)q.TryPop()) != 0) {
+    register unsigned int cap = q.m_c;
+    register unsigned int head = q.m_4;
+    for (;;) {
+        unsigned int tail = q.m_8;
+        unsigned int size =
+            head > tail ? cap - head + tail : tail - head;
+        if (!size) {
+            break;
+        }
+        head++;
+        q.m_4 = head;
+        if (head == cap) {
+            e = (CElem0045D840 *)q.m_0[cap - 1];
+            head = 0;
+            q.m_4 = 0;
+        } else if (head == 0) {
+            e = (CElem0045D840 *)q.m_0[cap - 1];
+        } else {
+            e = (CElem0045D840 *)q.m_0[head - 1];
+        }
         if (!e->m_0) {
             for (int i = 0; i < e->m_4 + 1; i++) {
                 q.Method0044E2A0(&e->m_d0[i]);
             }
+            cap = q.m_c;
+            head = q.m_4;
         }
         Method0045C910(e);
         *(int *)e = 0;
@@ -1484,12 +1513,17 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
     // same size, 4 byte diffs).  |= keeps the shifted
     // random byte in al as the accumulator.
     pad |= (unsigned char)(Helper0045AF90() << 4);
+    // B18: dst[1]=pad inside both arms (orig pad byte
+    // accumulator in AL, reloaded from slot only on the
+    // memmove arm; merged store kept pad in CL, same
+    // size, 4 byte diffs).
     if (src == dst) {
         Helper004A0850(dst + 2 + padCount, src, len);
+        dst[1] = pad;
     } else {
         memcpy(dst + 2 + padCount, src, len);
+        dst[1] = pad;
     }
-    dst[1] = pad;
     for (i = 0; i < padCount; i++) {
         dst[2 + i] = Helper0045AF90();
     }
@@ -1525,8 +1559,10 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     register unsigned char *s = src;
     register int i = 0;
     CLocal00463B50 ctx;
-    unsigned char pad;
+    // B18: hdr declared before pad (orig hdr reuses the
+    // src param slot [esp+20]; obj 253 vs orig 254).
     unsigned char hdr;
+    unsigned char pad;
     ctx.m_8 = 0;
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;

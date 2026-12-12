@@ -12,8 +12,8 @@
 
 extern void Helper00408130(void *a, void *b);
 extern void *Helper00407E50(void *p);
-static void Helper0040D1E0(void *p); // EAX = p
-static void *Helper0040FC60(void *a, void *p); // EAX = a, ESI = p
+static void Helper0040D1E0(void *volatile p); // EAX = p
+static void *Helper0040FC60(void *volatile a, void *volatile p); // EAX = a, ESI = p
 
 // R9: dummy definitions moved BEFORE the callers (were at TU
 // end): with only declarations visible at the call sites VC7.1
@@ -29,8 +29,12 @@ extern void Helper0040D170(void *q);
 extern void Helper0040AC90(void *q);
 extern void Helper0042E3E0(void *p);
 extern void Helper0040D250X(void *p); // stand-in: mutual recursion breaks static convention
-static __declspec(noinline) void Helper0040D1E0(void *p)
+// Batch 18 r1: volatile dummy param + register alias
+// pins EAX=p at the caller (orig mov eax,esi; r9 plain
+// dummy gave stack convention, obj 39 vs orig 41).
+static __declspec(noinline) void Helper0040D1E0(void *volatile p0)
 {
+    register void *p = p0;
     unsigned short w = ((unsigned short *)p)[0xe];
     void *q = *(void **)p;
     if (!(w & 0x2460))
@@ -59,10 +63,15 @@ static void Helper0040E580(void *field); // EBX = field
 extern void Helper0040F240(void *a, void *field);
 extern void Helper004158D0(void *a, void *field);
 extern void Helper0040FCE0X(void *a, void *field);
-static __declspec(noinline) void *Helper0040FC60(void *a, void *p)
+// Batch 18 r1: volatile dummy params + register
+// aliases pin EAX=a / ESI=p at the caller (orig
+// mov eax,edi; r9 plain dummy obj 32 vs orig 34).
+static __declspec(noinline) void *Helper0040FC60(void *volatile a,
+                                                 void *volatile p0)
 {
+    register void *p = p0;
     Helper0040E580(((void **)p)[0]);
-    void *aa = a;
+    register void *aa = a;
     Helper0040F240(aa, ((void **)p)[2]);
     Helper004158D0(aa, ((void **)p)[3]);
     Helper0040E580(((void **)p)[4]);
@@ -125,8 +134,15 @@ void Func0046D320(register char **out, int *rem,
     if (!ss) {
         return;
     }
-    if (width >= 0) {
-        for (; n < width; n++) {
+    // Batch 18 r1: width loaded once into a local for
+    // the scan bound, reloaded volatile for pad (orig
+    // width=ECX from stack, pad recomputed from stack
+    // width, rem=ESI pushed late, copy counter EBP
+    // pushed in-loop; r9 obj cached width in EDI and
+    // s in EBP, 121 vs orig 125).
+    int w = *(volatile int *)&width;
+    if (w >= 0) {
+        for (; n < w; n++) {
             if (!ss[n]) {
                 break;
             }
@@ -141,7 +157,7 @@ void Func0046D320(register char **out, int *rem,
         n = *r;
     }
     *r -= n;
-    int pad = width - n;
+    int pad = *(volatile int *)&width - n;
     if (n != 0) {
         int i = n;
         do {

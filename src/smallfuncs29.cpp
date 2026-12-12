@@ -46,16 +46,17 @@ __declspec(noinline) static int Helper00404EF0(int *dst, ...)
 // (*src packed test, pack & 3, dst + pack); variadic tail forces
 // the length argument to the stack. An empty body lets the caller
 // drop the argument setup entirely.
-__declspec(noinline) static int Helper00405F60(int *dst, int pack, int *src,
-                                               ...)
+__declspec(noinline) static int Helper00405F60(int *src, int *dst,
+                                               int pack, ...)
 {
-    // Round 9: dummy parameter positions permuted to
-    // (dst, pack, src) -- dummy is not a unit, mangling free.
-    // R8 obj at 0x00406230 by position: src=ECX, dst=EDX,
-    // pack=EAX (mov EDX,cell2 / push len / xor EAX,EAX);
-    // orig src=EAX, dst=ECX, pack=EDX (push len first, mov
-    // EAX,cell, xor EDX,EDX).
-    dst[0] = src[0] + pack;
+    // Batch 18: dummy positions (src, dst, pack) so the static
+    // convention seats src=EAX, dst=ECX, pack=EDX as in orig
+    // 0x00406230 (push len / mov ECX,cell2 / mov EAX,cell /
+    // xor EDX,EDX). R9 (dst,pack,src) seated dst=EDX.
+    if (src[0] > 0xffffff)
+        dst[0] = src[0] + pack;
+    else
+        dst[0] = src[0];
     if (pack)
         dst[1] = pack;
     return 0;
@@ -189,20 +190,22 @@ fail:
 }
 
 // 0x00401240: pack cells (eax = len, edi = buf, dest on stack in orig)
-__declspec(noinline) static void Func00401240(register int len, char *buf,
+__declspec(noinline) static void Func00401240(int len,
+                                               char *volatile bufp,
                                                int dest)
 {
-    // Round 9: register len (R8 obj len=EDX/count=EBX/c=EAX/
-    // tail=ECX/dest=EAX; orig len=EAX/count=EDX/c=EBX/
-    // tail=EBX/dest=ECX, sp=EBP/value=ESI/buf=EDI both --
-    // pinning len to its entry register should free EDX for
-    // count and push c/tail into EBX).
+    // Batch 18: volatile buf param (mangling RAD) + register
+    // alias -- the volatile read seats buf in EDI at entry
+    // (orig buf=EDI throughout, caller lea EDI,[hdr+cod]);
+    // sp/count declared register-first for sp=EBP/count=EDX
+    // (orig push EBP/xor EBP/xor EDX; R9 obj push EBX first).
+    register char *buf = bufp;
+    register int sp = 0;
+    register int count = 0;
     int stack[64][2];
     int value;
     int shift;
     unsigned char c;
-    int sp = 0;
-    int count = 0;
     int tail = sp;
     while (len > 0) {
         value = 0;
@@ -263,22 +266,27 @@ int Func00401320(CAmx29 *amx, char *hdr)
         int cod = *(int *)(hdr + 0xc);
         int dat = *(int *)(hdr + 0x14);
         int hea = *(int *)hdr;
-        Func00401240(hea - cod, hdr + cod, dat - cod);
+        register char *buf = hdr + cod;
+        Func00401240(hea - cod, buf, dat - cod);
     }
     amx->m_0 = hdr;
     *(int *)(hdr + *(int *)(hdr + 0x18) - 4) = 0;
-    // Round 9: direct field assignments, hea/stk locals
-    // dropped (R8 obj 209 vs orig 222: no EDI at all, hea/stk
-    // in EAX/ESI; orig push EDI before the pack-branch je,
-    // EDI reload of hdr+0x10 for the stk sub, ECX->EAX and
-    // EDX->ECX copies for the m_18/m_20 stores -- the
-    // amx_Init shape hlw/hea=hlw/stk/stp=stk).
-    amx->m_1c = *(int *)(hdr + 0x14) - *(int *)(hdr + 0x10);
-    amx->m_18 = amx->m_1c;
-    amx->m_24 = *(int *)(hdr + 0x18) - *(int *)(hdr + 0x10) - 4;
-    amx->m_20 = amx->m_24;
-    if (!amx->m_8)
-        amx->m_8 = 0x401070;
+    // Batch 18: hlw/stk locals interleaved with the stores
+    // (orig ECX=hlw stored to m_1c, EDI reload hdr+0x10,
+    // EDX=stk, EAX=ECX copy to m_18, ECX=EDX copy to m_20,
+    // m_8 test scheduled before m_24/m_20 stores; R9 direct
+    // field form obj 208 vs orig 222, no EDI at all).
+    {
+        int hlw = *(int *)(hdr + 0x14) - *(int *)(hdr + 0x10);
+        int stk;
+        amx->m_1c = hlw;
+        stk = *(int *)(hdr + 0x18) - *(int *)(hdr + 0x10) - 4;
+        amx->m_18 = hlw;
+        if (!amx->m_8)
+            amx->m_8 = 0x401070;
+        amx->m_24 = stk;
+        amx->m_20 = stk;
+    }
     amx->m_4 = 0;
     Func004010D0(amx);
     return 0;
@@ -333,8 +341,12 @@ __declspec(noinline) static char *Func004039B0(char *s, int len)
     // *(j + s); orig [ESI+ECX] has s as base, matching the
     // *(i + s) i-access [EDX+ESI] first-addend-as-base rule).
     while (j - i > 0) {
+        // Batch 18: separate u temp for the j byte (orig
+        // mov AL,[EDX+ESI] / mov BL,[ESI+ECX]; R9 direct
+        // *(s+j) still encoded [ECX+ESI] at +0x15/+0x1b).
         char t = *(i + s);
-        *(i + s) = *(s + j);
+        char u = *(s + j);
+        *(i + s) = u;
         *(s + j) = t;
         i++;
         j--;
@@ -345,14 +357,16 @@ __declspec(noinline) static char *Func004039B0(char *s, int len)
 // 0x004039E0: integer to string (eax = value, ecx = hex, edx = width,
 // buf on stack in orig; noinline so the COMDAT is emitted at all)
 __declspec(noinline) static char *Func004039E0(int value, int hex,
-                                               int width, char *buf)
+                                               int widthp, char *bufp)
 {
+    // Batch 18: register aliases w=width (EBX, orig mov
+    // EBX,EDX) and b=buf (EBP, orig mov EBP,[esp+0x10]),
+    // neg declared before i for neg=EDI/i=ESI; R9 register
+    // neg seated neg=EBX/width=EDI, obj 185 vs orig 182.
+    register int w = widthp;
+    register char *buf = bufp;
+    int neg = 0;
     int i = 0;
-    // Round 9: register neg (R8 obj neg=EBX/width=EDI plus
-    // movsx pad + neg-slot reload in the memset expansion,
-    // 185 vs orig 182; orig neg=EDI/width=EBX, pad byte
-    // copies into BL/BH after sub EBX,ESI).
-    register int neg = 0;
     if (!hex) {
         if (value < 0) {
             // Round 6: chained assignment (orig mov esi,1 /
@@ -384,22 +398,15 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
         } while (v);
     }
     {
-        // Round 5: width itself negated (orig EBX=width, neg
-        // ebx in place) instead of a w copy (obj 180 vs 182).
-        // Round 8: char pad again but guard i<width with the
-        // count computed inside (R7 int pad gave mov EAX,0x30
-        // and sub/test n>0, obj 188 vs orig 182; orig mov
-        // AL,pad / cmp ESI,EBX / jge skip / sub EBX,ESI,
-        // then BL/BH byte copies in the memset expansion).
         char pad;
-        if (width < 0) {
+        if (w < 0) {
             pad = '0';
-            width = -width;
+            w = -w;
         } else {
             pad = ' ';
         }
-        if (i < width) {
-            int n = width - i;
+        if (i < w) {
+            int n = w - i;
             memset(buf + i, pad, n);
             i += n;
         }
@@ -423,21 +430,23 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
 // width=EDI, prec=ESI, c/fill on stack (fill loaded to EBP).
 // Putting sign/fill and width/prec in each other's positions
 // should rotate the callee-saved assignment onto orig's.
-__declspec(noinline) static int Func00403D30(register int *state,
-                                             register char *fill,
-                                             register int *prec,
-                                             register int *width,
-                                             char c, char *sign)
+__declspec(noinline) static int Func00403D30(int *state, char *signp,
+                                             int *widthp, int *precp,
+                                             char c, char *fillp)
 {
+    // Batch 18: natural parameter order (same type sequence,
+    // same mangling) + register aliases declared in orig
+    // seat order sign=EBX/width=EDI/prec=ESI/fill=EBP, state
+    // direct in ECX, c on stack. R9 permuted positions put
+    // state on the stack (obj mov ECX,[esp+4] at +0x1).
+    register char *sign = signp;
+    register int *width = widthp;
+    register int *prec = precp;
+    register char *fill = fillp;
     switch (*state) {
     case 0:
         if (c != '%')
             return -1;
-        // Round 8: register params + sign/width stores first
-        // (R7 obj state from stack, fill=EBX/prec=EDI/
-        // width=ESI/sign=EBP; orig state=ECX, sign=EBX,
-        // width=EDI, prec=ESI, fill stack->EBP -- allocation
-        // priority by register hint and first store use).
         *state = 1;
         *fill = 0;
         *sign = '.';
@@ -718,16 +727,13 @@ int Func004055A0(void *amx, void *nodep)
 // 0x00405770: read string from file into AMX
 int Func00405770(void *amx, void *nodep)
 {
-    CParams29 *node = (CParams29 *)nodep;
-    // Round 9: pack local dropped again (R8 same-size 185
-    // but node=EAX->ESI late, size=EDI, buf=EBX, pack in the
-    // [EBP-4] slot; orig push EBX/ESI up front, node=ESI,
-    // size=EBX, buf=EDI, m_10 reloaded from [ESI+0x10] at
-    // every test/call, n in [EBP-4]) and size/buf declared
-    // before n so size takes the first callee-saved slot.
-    int size = node->m_c;
-    char *buf;
+    // Batch 18: n declared first (orig push ECX slot
+    // [EBP-4] for n), register aliases node=ESI/size=EBX/
+    // buf=EDI in orig seat order; R9 obj 194 vs orig 185.
     int n;
+    register CParams29 *node = (CParams29 *)nodep;
+    register int size = node->m_c;
+    register char *buf;
     if (size <= 0)
         return 0;
     if (node->m_10)
@@ -822,7 +828,7 @@ int Func00406230(void *amx, void *nodep)
     // at +0x84 orig pushes EAX=len first, then loads
     // src=EAX / xor EDX,EDX, while the pack local made obj
     // load dst before the push).
-    result = Helper00405F60(cell2, 0, cell, len);
+    result = Helper00405F60(cell, cell2, 0, len);
     if (result)
         return Helper004030F0(amx, result);
     return len;
@@ -838,17 +844,15 @@ int Func004062F0(void *amx, void *nodep)
     int result;
     Helper00403100(amx, node->m_8, &cell);
     Helper004031D0((int)cell, &len);
-    // Round 7: ternary clamp (same-size 168; R6 reversed
-    // comparison still loaded field into EAX / len into ECX
-    // and used jg, orig mov ecx,[esi+0xc] / mov eax,len /
-    // cmp eax,ecx / jl past the lea eax,[ecx-1] store).
-    // Round 9: reversed comparison (R8 if-form inert: obj
-    // field=EAX/len=ECX cmp ECX,EAX jl; orig field=ECX/
-    // len=EAX cmp EAX,ECX jl past lea EAX,[ECX-1] store --
-    // writing the test as m_c <= len should load the field
-    // into ECX and len into EAX for the jl skip).
-    if (node->m_c <= len)
-        len = node->m_c - 1;
+    // Batch 18: cap local loaded first (orig mov
+    // ECX,[ESI+0xc] / mov EAX,len / cmp EAX,ECX / jl past
+    // lea EAX,[ECX-1]; R9 reversed comparison still seated
+    // field=EAX/len=ECX, same size).
+    {
+        register int cap = node->m_c;
+        if (len >= cap)
+            len = cap - 1;
+    }
     if (Func004061C0(amx, node->m_4 + len * 4 + 3))
         return Helper004030F0(amx, 10);
     Helper00403100(amx, node->m_4, &cell2);
@@ -910,7 +914,7 @@ int Func00406850(void *amx, void *nodep)
     int *cell;
     int len;
     int start;
-    int count;
+    register int count;
     int i;
     Helper00403100(amx, node->m_4, &cell);
     Helper004031D0((int)cell, &len);
@@ -926,16 +930,10 @@ int Func00406850(void *amx, void *nodep)
         char c;
         do {
             i++;
-            // Round 7: (char *)i + count (R6 (char*)count+i
-            // still encoded [ESI+EDI] at +0x73: first addend
-            // becomes the index, second the base; orig lea
-            // eax,[edi+esi] needs i first, count second).
-            // Round 9: compound assignment (R8 plain count+i
-            // still lea EAX,[ESI+EDI] with i as base; orig
-            // lea EAX,[EDI+ESI] count as base -- idx seeded
-            // from count then += i may keep count as base).
-            int idx = count;
-            idx += i;
+            // Batch 18: register count + plain count+i (orig
+            // lea EAX,[EDI+ESI] count=EDI base; R9 compound
+            // idx still encoded [ESI+EDI] at +0x73/+0xa2).
+            int idx = count + i;
             c = *Func00406170(idx, (char *)cell);
             *Func00406170(i, (char *)cell) = c;
         } while (c);
@@ -1010,15 +1008,15 @@ __declspec(noinline) static int Func00406C90(char *dst, const char *src)
 
 // 0x00406D10: uu-encode (eax = len, ecx = dst, src on stack in orig;
 // short dummy occupies edx)
-__declspec(noinline) static int Func00406D10(register int len, char *dst,
+__declspec(noinline) static int Func00406D10(int len, char *volatile dstp,
                                              short dummy,
                                              const unsigned char *src)
 {
-    // Round 9: register len (R8 obj convention len=ECX/
-    // dst=EAX, len=EBX/src=EBP, push-ECX frame, 239 vs orig
-    // 242; orig len=EAX->ESI, dst=ECX->EDI, src=EBX stack
-    // slot stored back, sub ESP,0x10 frame, a=EDX/b=EAX/
-    // c=EBP/d slot).
+    // Batch 18: volatile dst param (mangling RAD) +
+    // register alias seats dst=EDI, len=EAX->ESI (orig sub
+    // ESP,0x10, src=EBX slot stored back, a=EDX/b=EAX/
+    // c=EBP/d slot; R9 register len obj 239 vs orig 242).
+    register char *dst = dstp;
     // Round 7: locals declared d,c,b,a (obj 240 vs orig 242;
     // orig a=EDX, b=EAX, c=EBP, d in its own stack slot
     // [esp+0x1c] reloaded for the fourth output, src slot
@@ -1068,18 +1066,15 @@ static void Func00407D80(int a, int b)
 }
 
 // 0x004083A0: unquote string in place (edi = str, switch table in orig)
-__declspec(noinline) static int Func004083A0(char *str)
+__declspec(noinline) static int Func004083A0(char *volatile strp)
 {
-    // Round 7: quote declared last (same-size 93; R6 still
-    // kept quote in DL -- mov dl,[edi] / movsx eax,dl /
-    // add edx,-0x22 -- orig mov cl,[edi] / movsx eax,cl,
-    // quote in CL through the switch and the loop).
-    // Round 9: quote declared first (R8 ch-first inert:
-    // obj quote=DL/ch=CL cmp CL,DL; orig quote=CL through
-    // switch/loop, ch=DL, cmp DL,CL -- first-declared byte
-    // local should take CL).
-    char quote;
-    char ch;
+    // Batch 18: volatile str param (mangling RAD) +
+    // register alias seats str=EDI; register quote/ch for
+    // quote=CL/ch=DL (orig mov CL,[EDI]/movsx EAX,CL,
+    // cmp DL,CL; R9 quote-first inert, quote stayed DL).
+    register char *str = strp;
+    register char quote;
+    register char ch;
     int i;
     char *src;
     char *next;
@@ -1182,7 +1177,7 @@ extern "C" int anchor29(void *p)
     // is not specialized on the literal 0 pack at 0x00406230
     // (R7 obj pack=EAX xor EAX / dst=EDX at +0x84; orig push
     // len / src=EAX / dst=ECX / xor EDX,EDX pack).
-    r += Helper00405F60(&r2, r3, &r, r4);
+    r += Helper00405F60(&r, &r2, r3, r4);
     r += (int)Func00406170(r, (char *)p);
     r += Func004061C0(p, r);
     r += Func004064E0(&r, &r, r, r, r);
@@ -1209,8 +1204,8 @@ extern "C" int anchor29(void *p)
         // Round 7: arguments in natural order (state, sign,
         // width, prec, c, fill); fill is the non-live p2 so it
         // stays on the stack as in orig.
-        r += Func00403D30(&state30, p2, prec30, width30,
-                          (char)r2, sign30);
+        r += Func00403D30(&state30, sign30, width30, prec30,
+                          (char)r2, p2);
         r += state30 + *width30 + *prec30 + sign30[0];
     }
     return r;

@@ -451,10 +451,18 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
     // explicit-inline dst/end CopyBig24 above (std::copy
     // shape; end-pointer materialization is the residue
     // source), keeping the /Ob1 row so the inline expands.
+    // B18: register end/zero -- orig dead xor ecx,ecx +
+    // lea edi,&tmp[16] residue is the materialized end
+    // pointer and memset value in ecx (memset itself
+    // re-materializes eax=0 for rep stosd); plain locals
+    // were folded away (obj 130 vs orig 139).  /Ob1 row
+    // to be dropped (matched siblings are /Ob2; loop-head
+    // lea ecx,[ecx] pad is /O2 alignment).
     unsigned int tmp[16];
-    unsigned int *end = tmp + 16;
+    register unsigned int *end = tmp + 16;
+    register int zero = 0;
     memcpy(tmp, a, sizeof(tmp));
-    memset(out, 0, (end - tmp) * 4);
+    memset(out, zero, (end - tmp) * 4);
     BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
 }
 
@@ -466,10 +474,14 @@ void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
     // 155 (inert, no explicit-inline callee in body). R7:
     // explicit-inline dst/end CopyBig24<8> copy, /Ob1 row
     // kept (see 0x00452b50).
+    // B18: register end/zero, as 0x00452b50 (orig xor
+    // ecx,ecx + lea edi,&tmp[8] dead residue, zero stores
+    // through eax; obj 146 vs orig 155).  Drop /Ob1 row.
     unsigned int tmp[8];
-    unsigned int *end = tmp + 8;
+    register unsigned int *end = tmp + 8;
+    register int zero = 0;
     memcpy(tmp, a, sizeof(tmp));
-    memset(out, 0, (end - tmp) * 4);
+    memset(out, zero, (end - tmp) * 4);
     BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
 }
 
@@ -548,29 +560,39 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // frame to 0x64, R8 r[-8]=0 overshot to 153 -- both
     // reverted; the duplicate x[0]=0 below already
     // materialized between the pushes in R6).
+    // B18: statements in orig store order with two zero
+    // register variables (z2 = z copy is orig mov edx,eax,
+    // x[6] stored through EDX, other x zeros through EAX)
+    // and explicit y[4..7] zero stores through a third
+    // zero register (orig xor ecx,ecx after the a loads,
+    // y[7] sunk between the argument pushes -- it is
+    // y[7], not a duplicate x[0]).  R9 was 144 vs orig
+    // 147 (missing mov edx,eax + scheduling).
+    register unsigned int z = 0;
+    register unsigned int z2 = z;
+    x[5] = z;
+    x[7] = z;
+    x[0] = z;
+    x[1] = z;
     register unsigned int one = 1;
-    *(volatile unsigned int *)&x[4] = one;
-    x[5] = 0;
-    x[7] = 0;
-    x[0] = 0;
-    x[1] = 0;
-    x[2] = 0;
-    x[6] = 0;
-    y[0] = a[0];
-    x[3] = 0;
-    y[1] = a[1];
-    y[2] = a[2];
-    y[3] = a[3];
-    memset(&y[4], 0, 16);
-    // R7: duplicate x[0]=0 written through the y alias
-    // (y[8] is x[0] in the orig frame layout y/x/r). The
-    // plain x[0]=0 duplicate (R6) is provably dead and
-    // eliminated (obj 144 vs orig 147); through y the
-    // compiler cannot prove it redundant, so the store
-    // materializes -- orig has it between the argument
-    // pushes, through the ecx zero register.
-    // R9: plain duplicate x[0]=0 again (see above).
-    x[0] = 0;
+    x[4] = one;
+    unsigned int *ap = a;
+    x[2] = z;
+    x[6] = z2;
+    unsigned int a0 = ap[0];
+    x[3] = z;
+    unsigned int a1 = ap[1];
+    y[0] = a0;
+    unsigned int a2 = ap[2];
+    y[1] = a1;
+    unsigned int a3 = ap[3];
+    register unsigned int z3 = 0;
+    y[4] = z3;
+    y[5] = z3;
+    y[2] = a2;
+    y[6] = z3;
+    y[3] = a3;
+    y[7] = z3;
     Helper004528C0(x, y, r);
     *(CBig4_24 *)out = *(CBig4_24 *)r;
 }
@@ -720,6 +742,13 @@ void CUnk0045B500::Wrap()
         // stayed 189 vs 173 with newcap spilled; declaring
         // buf before newcap is the untried allocation order.
         unsigned int newcap = 1;
+        // B18: hoist m_4/m_8 into lo/hi for the grow loop
+        // (orig ecx=m_4/edx=m_8 loaded once before the
+        // loop, eax=edx-ecx, add eax,edi cap; Size()
+        // reload per iteration was obj 189 vs orig 173).
+        // Later Size() calls still recompute from members.
+        unsigned int lo = m_4;
+        unsigned int hi = m_8;
         // Rounds 1-5 all gave 189 vs orig 173: obj homes
         // buf in EBP, newcap spilled to a push-ecx slot,
         // i in EBX (round 5: i initialized before the
@@ -734,8 +763,8 @@ void CUnk0045B500::Wrap()
         // (zeroed after the call, claims EDI) -- this exact
         // combination was not tried (for-scoped i was tried
         // with buf declared uninitialized up front).
-        while (newcap <= (m_4 <= m_8 ? m_8 - m_4
-                                     : m_8 - m_4 + cap)) {
+        while (newcap <= (lo <= hi ? hi - lo
+                                   : hi - lo + cap)) {
             newcap <<= 1;
         }
         // R8: i declared before the alloc but initialized
@@ -821,8 +850,12 @@ void CUnk0045B670::Wrap(void **val)
         // mov edx,[esi+8]); R8 plain store loaded m_8 to
         // edx before val at +0x68, same size.
         {
+            // B18: volatile *val load pins orig order
+            // mov eax,[esp+0xc] / mov ecx,[eax] /
+            // mov edx,[esi+8] (obj hoisted the m_8 load
+            // before val, same size, diff at +0x69).
             void **v = val;
-            void *value = *v;
+            void *value = *(void *volatile *)v;
             m_8->m_0 = value;
         }
         m_0 = 2;
@@ -1036,65 +1069,28 @@ extern __declspec(dllimport) char *__stdcall Import004B2258(int ip);
 // 0x004708e0
 int Func004708E0(void *amx, int *params)
 {
-    // Orig tests the pool entry in ECX and pushes EDI only
-    // where the name pointer is first needed, and materializes
-    // the final player id as xor ecx,ecx / mov cx,[params+4].
-    // Nested-positive pool check plus the widened ushort
-    // lvalue are the shapes for those two forms.
-    // Round 4 early-return form made it WORSE (170 vs orig
-    // 166; round 3 nested form was 167).  Revert to nested-
-    // positive with a twist: the pool slot is an inline
-    // expression, not a named local.  Round 3's named slot
-    // coalesced into EDI (push edi early, pop edi on the
-    // fail tail, +1); orig tests the slot in ECX (dead
-    // after the test) and pushes EDI only at the virtual
-    // call, both failures sharing the xor eax,eax tail.
-    if (*(unsigned short *)&params[1] < 1000) {
-        // R9: volatile slot load so the test value stays
-        // dead in ecx (orig test ecx, push edi only at
-        // the virtual call); R6-R8 plain load coalesced
-        // the slot into edi (name's register), push edi
-        // at entry + pop edi on the fail tail, obj 167
-        // vs orig 166.
-        if (*(void *volatile *)&g_004FC438->m_8
-                  ->m_24de4[*(unsigned short *)&params[1]]) {
-            // Round 6: id declared inside the taken branch.
-            // Round 5 (id at function scope, inline slot
-            // expression) still coalesced the pool slot into
-            // EDI (push edi at entry, pop edi on the fail
-            // tail, obj 167 vs orig 166); orig tests the
-            // slot in ECX and pushes EDI only at the virtual
-            // call.  With no address-taken local live across
-            // the test, the slot has no reason to claim the
-            // callee-saved register name later uses.
-            // R7: name declared before id so name claims EDI
-            // at declaration and the pool-slot test value
-            // stays dead in ECX. R6 (id first, name after
-            // the virtual call) still coalesced the slot
-            // into EDI (push edi at entry, pop edi on the
-            // fail tail, obj 167 vs orig 166; orig tests
-            // the slot in ECX and pushes EDI only at the
-            // virtual call).
-            // R8: name declared+initialized after the
-            // virtual call (R7 name declared before id,
-            // R6 id first/name assigned after -- both push
-            // edi at entry, obj 167 vs orig 166; orig
-            // pushes edi only at the virtual call).
-            CId24 id;
-            g_004FC438->m_40->Method004708E0(&id, params[1]);
-            char *name = g_004FC438->m_8->GetName(
-                *(unsigned short *)&params[1]);
-            g_004FC438->Method004940E0(name, Import004B2258(id.m_0),
-                                       g_sz004BE4E0);
-            // Orig xor ecx,ecx / mov cx,[params+4]: the
-            // unsigned short callee parameter (round 3)
-            // already produces it; keep.
-            g_004FC438->Method00494040(
-                *(unsigned short *)&params[1]);
-            return 1;
-        }
+    // B18: single combined early-return condition (orig
+    // both checks jump to one shared xor eax,eax fail
+    // tail, push edi only where name is first needed at
+    // the virtual call; nested-positive form pushed edi
+    // at entry + pop edi on the fail tail, obj 167 vs
+    // orig 166; two separate early returns duplicated
+    // the epilogue, 170).
+    if (*(unsigned short *)&params[1] >= 1000 ||
+        !*(void *volatile *)&g_004FC438->m_8
+              ->m_24de4[*(unsigned short *)&params[1]]) {
+        return 0;
     }
-    return 0;
+    CId24 id;
+    g_004FC438->m_40->Method004708E0(&id, params[1]);
+    char *name = g_004FC438->m_8->GetName(
+        *(unsigned short *)&params[1]);
+    g_004FC438->Method004940E0(name, Import004B2258(id.m_0),
+                               g_sz004BE4E0);
+    // Orig xor ecx,ecx / mov cx,[params+4]: unsigned
+    // short callee parameter produces it.
+    g_004FC438->Method00494040(*(unsigned short *)&params[1]);
+    return 1;
 }
 
 // 0x00475c10

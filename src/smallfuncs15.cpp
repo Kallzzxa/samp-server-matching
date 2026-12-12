@@ -100,6 +100,18 @@ struct CPool004715D0 {
     struct CObj004715D0 {
         float Wrap(float x, float y, float z);
     } * m_3f54[2000];
+    // B18: inline getter with the bounds/state checks
+    // inside (pool-getter idiom); only 0x004715d0 uses it.
+    CObj004715D0 *Get(unsigned short id)
+    {
+        if (id >= 2000) {
+            return 0;
+        }
+        if (!m_2014[id]) {
+            return 0;
+        }
+        return m_3f54[id];
+    }
 };
 
 struct CPlayerPool00472FB0 {
@@ -377,10 +389,13 @@ void Func0046D2A0(char **volatile out, int *rem, const int *s, int width)
         return;
     }
     if (width >= 0) {
-        for (; n < width; n++) {
-            if (!s[n]) {
-                break;
-            }
+        // B18: while-&& count form (obj 128 vs orig 126).
+        // Orig pre-checks width<=0 (jle), then loop head
+        // is cmp [esi+eax*4],0 / je done / inc / cmp width
+        // / jl -- the rotation of while (n<width && s[n])
+        // n++; the for+break form costs 2 extra bytes.
+        while (n < width && s[n]) {
+            n++;
         }
     } else {
         while (s[n++]) {
@@ -636,21 +651,22 @@ int Func004715D0(void *amx, int *params)
     float r = 0;
     CPool004715D0 *pool = g_004FC438->m_c;
     unsigned short id = (unsigned short)params[1];
-    void *e;
     CPool004715D0::CObj004715D0 *obj;
-    if (pool && id < 2000) {
-        e = pool->m_2014[id];
-        if (e && (obj = pool->m_3f54[id])) {
-            float x = *(float *)&params[2];
-            float y = *(float *)&params[3];
-            float z = *(float *)&params[4];
-            // R9: separate rr for the success return (orig fstp
-            // to the params slot + own load/ret, fail path loads
-            // r=0 from [esp]; plain r merged both returns, 112,
-            // volatile x/y/z overshot with fld/fstp pushes, 125).
-            float rr = obj->Wrap(x, y, z);
-            return *(int *)&rr;
-        }
+    // B18: checks inside inline Get (obj 123 vs orig
+    // 121). Orig loads id into cx before the pool test,
+    // cmp cx,2000 / movzx, push esi / mov esi,e / test /
+    // pop esi / jz, then obj load+test -- the shape of a
+    // getter whose e temporary dies before the obj load.
+    if (pool && (obj = pool->Get(id))) {
+        float x = *(float *)&params[2];
+        float y = *(float *)&params[3];
+        float z = *(float *)&params[4];
+        // R9: separate rr for the success return (orig fstp
+        // to the params slot + own load/ret, fail path loads
+        // r=0 from [esp]; plain r merged both returns, 112,
+        // volatile x/y/z overshot with fld/fstp pushes, 125).
+        float rr = obj->Wrap(x, y, z);
+        return *(int *)&rr;
     }
     return *(int *)&r;
 }
@@ -878,12 +894,21 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
         }
     }
     CIter004827F0 p(y);
+    // B18: explicit copy-construction on both returns
+    // (obj 81 vs orig 104; the empty dtor did not block
+    // NRVO elision). Orig homes p in the key slot and e
+    // in a push-ecx slot, then lea eax,[slot] / mov
+    // edx,[eax] / mov [retptr],edx in each return block
+    // -- an inlined copy ctor taking the local by
+    // reference. Returning CIter(p)/CIter(e) should
+    // materialise that copy instead of eliding p/e
+    // straight into *retptr.
     if (p.m_node == m_4 ||
         (unsigned int)*key < (unsigned int)p.m_node->m_key) {
         CIter004827F0 e(m_4);
-        return e;
+        return CIter004827F0(e);
     }
-    return p;
+    return CIter004827F0(p);
 }
 
 // 0x004841a0 (token class switch)
@@ -1331,13 +1356,16 @@ int Func004A3359(char *buf, const char *fmt, void *args)
 // 0x0049f768 (atol)
 long Func0049F768(const char *str)
 {
-    register CLoc0049F768 *loc = Helper004A577D()->m_64;
+    // B18: register hint on s only, declared before loc
+    // (same-size diff: obj loc=ESI,s=EDI; orig loc=EDI,
+    // s=ESI, visible at +0x8/+0xb/+0x18/+0x1a). R9 kept
+    // the only hint on loc and stayed swapped; s is the
+    // longer-lived pointer and should claim ESI first.
+    register const unsigned char *s = (const unsigned char *)str;
+    CLoc0049F768 *loc = Helper004A577D()->m_64;
     if (loc != g_004EC39C) {
         loc = Helper004A5709();
     }
-    // R9: s plain, loc keeps the only register hint (orig
-    // loc=EDI,s=ESI; obj swapped in both decl orders R7/R8).
-    const unsigned char *s = (const unsigned char *)str;
     for (;;) {
         int c = *s;
         int r;

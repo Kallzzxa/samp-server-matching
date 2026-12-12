@@ -159,8 +159,13 @@ extern int Helper00403250(int dest, char *str, int pack, int useWchar,
 extern int Helper00401C50(void *amx, int value);
 extern int Helper0049F1BE(unsigned short *s);
 
-int Func00403610(void *amx, int *addr, int **phys, char *str, int pack,
-                 int useWchar)
+// Batch 18: volatile pack param -- volatile read seats
+// pack2=ebx straight from the pack slot (orig mov
+// ebx,[esp+0x24] after strlen; R9 plain was obj 135 vs
+// orig 133, an extra reg-reg copy).  Cell still aliases
+// pack's slot via the reference below.
+int Func00403610(void *amx, int *addr, int **phys, char *str,
+                 volatile int pack, int useWchar)
 {
     // Orig: str in ebp, pack loaded straight into ebx and tested
     // there, cell homed in pack's own slot.  R6 savedPack copy
@@ -265,13 +270,30 @@ struct CUnk00401BA0 {
 // (inner->m_a), edx=name, list/arg on the stack and caller
 // cleanup (add esp,8), i.e. register-arg (unused EAX, dummy
 // ECX, name EDX), not __fastcall (R8 obj had no add esp,8).
-static __declspec(noinline) int Helper00401B20(int unused, short dummy,
-                                               char *name, void *list,
-                                               int arg)
+// Batch 18: shaped dummy mirroring the real 0x401b20 body
+// (matched form in smallfuncs20: two short dummies, name in
+// EDX, list/count on stack, caller cleanup).  R9 generic
+// dummy was obj 138 vs orig 143 (ecx=m_a preserved, edx=name,
+// push arg/list, add esp,8, lea pad at loop head).
+static __declspec(noinline) void *Helper00401B20(short dummy,
+                                                 short dummy2,
+                                                 char *name,
+                                                 char **list,
+                                                 int count)
 {
-    if (!name || !list)
-        return 0;
-    return arg + dummy + unused;
+    struct CPair00401B20 {
+        char *m_0;
+        char *m_4;
+    };
+    CPair00401B20 *lst = (CPair00401B20 *)list;
+    int i;
+    for (i = 0; lst[i].m_0; i++) {
+        if (i >= count && count != -1)
+            return 0;
+        if (strcmp(name, lst[i].m_0) == 0)
+            return lst[i].m_4;
+    }
+    return 0;
 }
 
 int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
@@ -311,8 +333,9 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
                 } else {
                     name = p + 4;
                 }
-                r = Helper00401B20(arg, inner->m_a, name, list2,
-                                   arg);
+                r = (int)Helper00401B20(inner->m_a, inner->m_a,
+                                        name, (char **)list2,
+                                        arg);
                 if (r) {
                     *(int *)p = r;
                 } else {
@@ -557,8 +580,11 @@ int Func00401710(void *amx, char *name, int *out)
     // the lea ebx,[ebx] alignment pad before the strcmp loop
     // = the 9 missing bytes; R8 for-init swapped hi/lo into
     // ebp/ebx with xor-zeroed lo and no pad).
-    register int hi;
+    // Batch 18: lo declared before hi (R9 hi-first still
+    // seated hi=ebp/lo=ebx, same size; orig hi=ebx, lo=ebp
+    // mov ebp,0 after dec ebx).  Assignment order unchanged.
     register int lo;
+    register int hi;
     char buf[32];
     Helper00401690(amx, &count);
     hi = count - 1;
@@ -616,28 +642,37 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
     // after ptr is formed (orig ebp=base, esi=ptr homed and
     // reloaded around the memcpy, edi=b homed; R8 register
     // ptr rotated base/ptr/b to edi/ebp/eax, obj 7 short).
+    // Batch 18: frame struct homes ptr/b/start in the orig
+    // three slots ([esp+0x10]/+0x14/+0x18 after pushes):
+    // ptr homed and reloaded at the loop bottom around the
+    // rep-movs memcpy, b/start reloaded at the tail (orig
+    // reload block + lea pad; R9 register b kept b/start
+    // in regs, obj 180 vs orig 187).
+    struct {
+        char *ptr;
+        int b;
+        int start;
+    } fr;
     register char *base = s->m_40;
-    char *ptr;
-    register int b;
     int total = s->m_3c->m_18;
-    ptr = base + s->m_c + count * 2;
-    b = s->m_5;
+    fr.ptr = base + s->m_c + count * 2;
+    fr.b = s->m_5;
     int i = count - 1;
-    int start = total;
+    fr.start = total;
     if (i >= 0) {
         do {
             total -= sizes[i];
-            ptr -= 2;
-            ptr[0] = (char)(total >> 8);
-            ptr[1] = (char)total;
+            fr.ptr -= 2;
+            fr.ptr[0] = (char)(total >> 8);
+            fr.ptr[1] = (char)total;
             memcpy(base + total, srcs[i], sizes[i]);
         } while (--i >= 0);
     }
-    base[b + 3] = (char)(count >> 8);
-    base[b + 5] = (char)(total >> 8);
-    base[b + 6] = (char)total;
-    base[b + 4] = (char)count;
-    s->m_e += (short)(total - count * 2 - start);
+    base[fr.b + 3] = (char)(count >> 8);
+    base[fr.b + 5] = (char)(total >> 8);
+    base[fr.b + 6] = (char)total;
+    base[fr.b + 4] = (char)count;
+    s->m_e += (short)(total - count * 2 - fr.start);
     s->m_10 = (short)count;
 }
 
@@ -725,7 +760,10 @@ struct CUnk004078C0 {
     unsigned char m_2a;
 };
 
-void Func004078C0(CUnk004078C0 *p)
+// Batch 18: volatile param + register alias (R9 plain
+// seated p=ebx/f=ebp, same size; orig p=ebp pushed at
+// entry, f=ebx pushed in main path).  Mangling PAU->RAU.
+void Func004078C0(CUnk004078C0 * volatile p)
 {
     // Round 8: register p copy declared first (orig ebp=p,
     // ebx=f; plain p took ebx and f ebp, swapping the tail
@@ -855,8 +893,14 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len, __int64 offset)
     // modulo call after the join; R8 inline-helper form
     // rotated node/remaining and duplicated the walk join,
     // obj 17 long).
+    // Batch 18: dest copied to a plain local (orig dest
+    // homed in the dead len slot [esp+0x1c], remaining in
+    // edi homed [esp+0x10], node=ebx, rem=esi; R9 dest
+    // param itself homed/updated in its own slot with
+    // extra traffic, obj 245 vs orig 228).
     int remaining = len;
-    CNode0040E190 *node;
+    char *dest2 = dest;
+    register CNode0040E190 *node;
     if (p->m_18 == offset && offset) {
         node = p->m_20;
         goto have_node;
@@ -873,12 +917,12 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len, __int64 offset)
         }
     }
 have_node:
-    int rem = (int)((unsigned __int64)offset % 0x3fc);
+    register int rem = (int)((unsigned __int64)offset % 0x3fc);
     for (;;) {
         int avail = 0x3fc - rem;
         int n = remaining < avail ? remaining : avail;
-        memcpy(dest, (char *)node + 4 + rem, n);
-        dest += n;
+        memcpy(dest2, (char *)node + 4 + rem, n);
+        dest2 += n;
         remaining -= avail;
         rem = 0;
         if (remaining < 0) {
@@ -976,13 +1020,22 @@ __int64 Func0040D280(double d)
     // test ah,0x41/jne over xor eax,eax/add esp,8/ret in the
     // middle, test ah,5/jnp back to it, fld/jmp ftol last;
     // R8 goto layout sank the xor block to the end).
-    __int64 lim;
-    lim = (__int64)0x8000000000000000;
-    if (d < (double)lim) {
+    // Batch 18: volatile lo/hi struct lim (orig mov
+    // edx,0x80000000 / mov [esp],0 / mov [esp+4],edx /
+    // fild qword [esp], shared xor-eax return block
+    // between the compares; R9 __int64 lim was 81 vs 80).
+    struct {
+        int lo;
+        int hi;
+    } volatile lim;
+    lim.lo = 0;
+    lim.hi = (int)0x80000000;
+    if (d < (double)*(__int64 *)&lim) {
         return 0;
     }
-    lim = (__int64)0x7fffffffffffffff;
-    if (d > (double)lim) {
+    lim.lo = -1;
+    lim.hi = 0x7fffffff;
+    if (d > (double)*(__int64 *)&lim) {
         return 0;
     }
     return (__int64)d;
@@ -996,7 +1049,40 @@ extern int Helper004031D0(int addr, int *len);
 extern int Helper00403350(char *buf, int addr, int pack, int size);
 extern int Helper00403420(char *buf, char **end, int size, int value);
 extern int Helper00403550(int *cells, int *len);
-extern int Helper00404BE0(int code, char *buf, int len);
+// Batch 18: shaped static dummy for 0x404be0 -- orig
+// callee takes its first pointer in ESI (tested after the
+// htons call, passed in EAX to 0x404b90), code/buf/len on
+// the stack.  At this call site ESI is s2 (zeroed before
+// the first call, shared mov eax,esi fail tail), which the
+// R9 extern cdecl decl never forced (obj 368 vs orig 386).
+extern int g_004ED060;
+extern int __stdcall Helper0049F1A0(int a);
+extern int __stdcall Helper0049F19A(int a);
+extern int __stdcall Helper0049F194(void *a, void *b, int c, int d,
+                                    void *e, int f);
+static __declspec(noinline) int Helper00404B90(char *s)
+{
+    if (!s)
+        return 0;
+    return s[0];
+}
+static __declspec(noinline) int Helper00404BE0(char *s2, int code,
+                                               char *buf, int len)
+{
+    int rec[4];
+    if (g_004ED060 < 0)
+        return -1;
+    rec[0] = Helper0049F1A0(code);
+    if (!s2) {
+        Helper0049F19A(-1);
+    } else {
+        rec[1] = Helper00404B90(s2);
+    }
+    if (Helper0049F194((void *)g_004ED060, buf, 0, 0, rec,
+                       0x10) == -1)
+        return -1;
+    return len;
+}
 extern char *Helper0049F8C0(char *s, int c);
 extern int Helper0049F7F0(char *s);
 extern int Helper0049F7F5(int c);
@@ -1075,7 +1161,7 @@ int Func00404C60(void *amx, int *params)
             }
         }
     }
-    return Helper00404BE0(fr.code, buf, strlen(buf) + 1) > 0;
+    return Helper00404BE0(s2, fr.code, buf, strlen(buf) + 1) > 0;
 fail:
     return (int)s2;
 }

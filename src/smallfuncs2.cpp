@@ -332,9 +332,15 @@ int CUnk0045C8F0::Pop()
     // index value itself, so EAX claims count/result, EDX
     // takes m_p, and the store-back can sink past the load
     // as the in-memory dec.
+    // Batch 18: load result first, volatile in-memory
+    // decrement after (orig MOV EAX,[ECX+8] / MOV
+    // EDX,[ECX+4] / MOV EAX,[EDX+EAX*4-4] / DEC [ECX+8];
+    // pre-decrement subscript obj did DEC EAX + store).
     if (!m_count)
         return Fail004A12F1(0x154);
-    return m_p[--m_count];
+    int r = m_p[m_count - 1];
+    (*(volatile unsigned int *)&m_count)--;
+    return r;
 }
 
 // 0x0046a890

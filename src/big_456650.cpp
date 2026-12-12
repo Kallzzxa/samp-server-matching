@@ -199,6 +199,21 @@
 // no lea of the packed member); the Handle result is inverted
 // so the unhandled-id checks fall through and the ban block is
 // out of line after the cookie block.
+// Batch 18 round 1 (obj 3037 vs orig 2989, best 2996):
+// R9 SendTo-only field args regressed +41 over R5, reverted
+// to parameters at all four SendTo sites (SendTo2 port field
+// kept, as in R5). New lever on the R5 shape: buffer[8] with
+// the Handle flag aliased to buffer[7] and found aliased to
+// buffer[0] -- R6 proved buffer[0]-found lands buffer at orig
+// [esp+0x18] with exact found accesses, but the separate bool
+// flag landed [esp+0x23] (orig 0x1f) keeping frame 0x360 and
+// first/bs +4; aliasing flag into the array's 8th byte forces
+// the orig packed slot buffer[0x18..0x1e]+flag[0x1f],
+// first[0x20], frame 0x35c. Predicted back to ~2996 or below
+// if the R6 alignment pads (+12/+2) reshuffle away; else-if
+// chain, lengthBits locals, parameter form untouched.
+// Funclets 4b0ea6/4b18db/4b1d10 (CBitB5 dtor) must stay
+// credited; no units.csv change.
 #include <string.h>
 #pragma intrinsic(memcpy)
 
@@ -396,8 +411,8 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
     CIdB5 systemAddress;
     systemAddress.m_0 = binaryAddress;
     systemAddress.m_4 = port;
-    bool flag = false;
-    char buffer[7];
+    char buffer[8];
+    buffer[7] = 0;
 
     if (rakPeer->V28(rakPeer->V46(systemAddress))) {
         unsigned int i;
@@ -410,7 +425,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V07(buffer, 16, systemAddress);
         g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
-                          systemAddress.m_0, systemAddress.m_4);
+                          binaryAddress, port);
         return;
     }
 
@@ -463,11 +478,11 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         CPendingListB5 *pending = &rakPeer->m_3c4;
         CNodeB5 *first = pending->PopNode();
         CNodeB5 *node = first;
-        bool found = false;
+        buffer[0] = 0;
         while (node) {
             if (node->m_118 == 1 &&
                 node->m_0.Equal(&systemAddress)) {
-                found = true;
+                buffer[0] = 1;
                 if (node == first) {
                     pending->Advance();
                     first = pending->PopNode();
@@ -480,7 +495,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         }
         if (first)
             pending->SetHead(first);
-        if (found) {
+        if (buffer[0]) {
             CPacketB5 *packet = Alloc0044FD50(1);
             packet->m_10[0] = data[0];
             packet->m_c = 8;
@@ -505,7 +520,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
                 *(unsigned short *)(buffer + 1) =
                     (unsigned short)(binaryAddress ^ g_004FC474);
                 g_004F6331.SendTo(rakPeer->m_c18, buffer, 3,
-                                  systemAddress.m_0, systemAddress.m_4);
+                                  binaryAddress, port);
                 return;
             }
         }
@@ -536,7 +551,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
                 buffer[0] = 0x1d;
                 buffer[1] = 0;
                 g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
-                                  systemAddress.m_0, systemAddress.m_4);
+                                  binaryAddress, port);
             }
         } else {
             if (rakPeer->Method004507C0(binaryAddress) > 0x1e) {
@@ -580,7 +595,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
             }
             buffer[1] = 0;
             g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
-                              systemAddress.m_0, systemAddress.m_4);
+                              binaryAddress, port);
             return;
         }
     }
@@ -593,8 +608,8 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
             remote->m_10.Wrap((int)remote->m_89c);
         if (remote->m_10.Handle(data, length, systemAddress,
                                 &rakPeer->m_3b8, rakPeer->m_c0c,
-                                &flag)) {
-            if (flag)
+                                (bool *)&buffer[7])) {
+            if (buffer[7])
                 rakPeer->V25(rakPeer->V46(systemAddress), 0xea60);
         } else if (data[0] == 0x18 && length <= 3) {
         } else if (data[0] == 0x1a && length <= 3) {

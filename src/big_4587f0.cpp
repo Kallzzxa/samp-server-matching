@@ -198,6 +198,20 @@
 // field-direct with store-then-zero wrap; byte counts use
 // >> 3, not signed / 8 (no cdq/and).
 
+// Batch 18 round 1 (obj 4789 vs orig 4780, +9): R9 decl
+// reorder was size-inert. New lever: requested-connection
+// queue via a local pointer (CSub3C4 *requested = &m_3c4),
+// the pending-local idiom proven in ProcessNetworkPacket.
+// Orig caches lea esi,[ebp+0x3c4] at 0x4589b3 and reuses
+// mov ecx,esi for Next/Advance (re-lea only at 0x458ada
+// after esi is clobbered by the packet-queue lea); obj
+// instead repeats lea ebx,[ebp+0x3c4] at the Advance/Next
+// sites. Predicted -4..-12 from lea->mov ecx,esi at up to
+// four sites plus possible esi/edi allocation cascade
+// (queue in esi frees edi for req/remote, resend inc byte
+// ptr [edi+0xc] shape). Decl order, chain form, channel
+// char untouched; EH funclets 4b0fc0..4b100d/4b1c20 scope
+// unchanged; no units.csv change.
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memcmp)
@@ -556,8 +570,9 @@ bool CRakPeer::RunUpdateCycle()
 
     // Service the requested-connection queue: resend the connection
     // request once a second, give up after 6 requests.
+    CSub3C4 *requested = &m_3c4;
     CRequestedConnection *first;
-    CRequestedConnection *req = first = m_3c4.Next();
+    CRequestedConnection *req = first = requested->Next();
     while (req) {
         if (time == 0) {
             time = Helper0044E970();
@@ -588,18 +603,18 @@ bool CRakPeer::RunUpdateCycle()
                     QueuePacket(&m_dd0, packet);
                 }
                 if (req == first) {
-                    m_3c4.Advance();
-                    first = m_3c4.Next();
+                    requested->Advance();
+                    first = requested->Next();
                     req = first;
                     continue;
                 }
                 req->m_0 = g_004CAC3C;
             }
         }
-        req = m_3c4.Next();
+        req = requested->Next();
     }
     if (first)
-        m_3c4.Remove(first);
+        requested->Remove(first);
 
     // Walk the remote system list.
     time = 0;

@@ -356,25 +356,21 @@ struct CUnk004845A0 {
 
 void CUnk004845A0::Wrap(float f)
 {
-    // Clamp in f, then overwrite f's own slot with the
-    // scaled int and pass &f: the distinct-local form
-    // (R8, obj 102 vs orig 92) was worse than assigning
-    // back into f with a separate int v (R5-R7, obj 96),
-    // which still emitted fld addend / fadd st(1) plus an
-    // fstp of the leftover clamped value after ftol.
-    // Orig keeps the clamped value in st0, does fadd
-    // [mem] / fmul [mem] / ftol, then stores eax into
-    // f's slot after push 1 / push 16 and lea's that
-    // slot. If the int result is stored through
-    // (int *)&f, the clamped float is dead the moment
-    // fadd/fmul consume it, so there is no leftover to
-    // pop and no second slot for v.
-    if (f < g_004BEF1C) {
-        f = g_004BEF1C;
-    } else if (f > g_004BE484) {
-        f = g_004BE484;
+    // B18: clamp a distinct float local g (address never
+    // taken, so it can live purely in st0) and store the
+    // scaled int into f's own slot. Clamping f itself
+    // (obj 96 vs orig 92) homes f because &f is taken
+    // later, costing a reload/store pair; orig keeps the
+    // clamped value in st0 through fadd [mem] / fmul
+    // [mem] / ftol, then stores eax into f's slot after
+    // push 1 / push 16 and lea's that slot.
+    float g = f;
+    if (g < g_004BEF1C) {
+        g = g_004BEF1C;
+    } else if (g > g_004BE484) {
+        g = g_004BE484;
     }
-    *(int *)&f = (int)((f + g_004BE484) * g_004BEF18);
+    *(int *)&f = (int)((g + g_004BE484) * g_004BEF18);
     Wrap2((int *)&f, 16, 1);
 }
 
@@ -406,45 +402,29 @@ struct CUnk0049F070 {
 float CUnk004891B0::Wrap(int id)
 {
     int idx = Find(id);
-    // Nested if with the element bound as a reference
-    // inside the idx guard: the result-local form (R8,
-    // obj 46 vs orig 48) fld'd the default right after
-    // Find and jne'd to an inline success fld with an
-    // fstp, one shared epilogue. Orig is jl default /
+    // B18: nested ternary. Same-size diff showed obj
+    // inverting to jne + success fld fallthrough with
+    // the default out-of-line; orig is jl default /
     // imul / cmp type,3 / je success, default fld as
     // fallthrough, success fld out-of-line, each with
-    // its own pop/ret -- the layout of a success return
-    // nested inside the guard, with the reference giving
-    // the [eax+esi+0x2d] load + add eax,esi base reuse
-    // for the [eax+0x35] success load.
-    if (idx >= 0) {
-        CElem004891B0 &elem = m_arr[idx];
-        if (elem.m_2d == 3)
-            return elem.m_35;
-    }
-    return g_004B2700;
+    // its own pop/ret. A ternary whose false arm is the
+    // default in both nests should keep je-to-success
+    // instead of the compiler inverting it to jne.
+    return idx < 0 ? g_004B2700
+                   : (m_arr[idx].m_2d == 3 ? m_arr[idx].m_35
+                                            : g_004B2700);
 }
 
 float CUnk0049F070::Wrap(int id)
 {
     int idx = Find(id);
-    // Twin A/B against 0x004891b0: explicit goto layout
-    // mirroring orig block order. The result-local form
-    // (R8, obj 46 vs orig 48) fld'd the default after
-    // Find and jne'd to an inline success fld. Orig is
-    // jl default / cmp type,3 / je success with the
-    // default fld as fallthrough and success fld
-    // out-of-line, each with its own pop/ret; naming
-    // both targets as labels in that order should keep
-    // the compiler from inverting the je into a jne.
-    if (idx < 0)
-        goto def;
-    if (m_arr[idx].m_2d == 3)
-        goto succ;
-def:
-    return g_004B2700;
-succ:
-    return m_arr[idx].m_35;
+    // B18: same nested-ternary idiom as twin 0x004891b0
+    // (identical diff pattern: obj jne + success fld
+    // fallthrough, orig je success out-of-line with the
+    // default fld as fallthrough).
+    return idx < 0 ? g_004B2700
+                   : (m_arr[idx].m_2d == 3 ? m_arr[idx].m_35
+                                            : g_004B2700);
 }
 
 // 0x0048ed50 / 0x0048edc0 (vector bounds checks, cdecl)
@@ -901,20 +881,23 @@ int Func00481BE0(void *amx, int *params)
 // esi/ecx reloads.
 void __stdcall Func00496C30(char *dst, int unused, char *src)
 {
+    // B18: no explicit len guard -- orig's jz empty path
+    // (dst reloaded into ecx, [eax+ecx]=0, esi never
+    // pushed) is the compiler's own zero-trip guard for
+    // the rotated loop, with the terminator store copied
+    // into both paths. The explicit if/else form (obj 83
+    // vs orig 93) lost exactly the 3+7 loop-alignment
+    // pads; the plain rotated loop should restore them.
     int len = strlen(src);
     int i = 0;
     int j = i;
-    if (len) {
-        for (; i != len; i++) {
-            char c = src[i];
-            if (c >= '-' && c <= 'z') {
-                dst[j++] = c;
-            }
+    for (; i != len; i++) {
+        char c = src[i];
+        if (c >= '-' && c <= 'z') {
+            dst[j++] = c;
         }
-        dst[j] = 0;
-    } else {
-        dst[j] = 0;
     }
+    dst[j] = 0;
 }
 
 // 0x0049b8f0 / 0x0049b970 (trim zero limbs, forward to core)
@@ -926,8 +909,14 @@ extern int __stdcall Helper0049B7C0(unsigned int *a, unsigned int *b,
                                     int ic, int nc);
 
 int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
-                           unsigned int *out)
+                           unsigned int *volatile out)
 {
+    // B18: volatile out (units row -> PAI0RAI). Obj 117
+    // vs orig 119: orig loads out with mov eax,[esp+24]
+    // then push eax between the ic and na pushes; a
+    // plain param lets the compiler push the stack slot
+    // directly (-2). Volatile forces the mov+push pair.
+    // out is used only at the call, so nothing else moves.
     // Plain parameters, each counter declared just
     // before its own loop: all four counters up front
     // (R8, obj 115 vs orig 119) was worse than staggered
@@ -955,8 +944,10 @@ int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
 }
 
 int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
-                           unsigned int *out)
+                           unsigned int *volatile out)
 {
+    // B18: volatile out, same -2 push-slot vs mov+push
+    // hypothesis as twin 0x0049b8f0 (units row -> PAI0RAI).
     // Twin A/B against 0x0049b8f0: struct-cast aliases
     // but bb declared only after the first trim, each
     // counter born at its own loop. All counters up
@@ -1465,8 +1456,15 @@ int Func004AF8A2(unsigned int a, unsigned int b, unsigned int *out)
 }
 
 // 0x004ad56b (copy 12-byte mantissa)
-void Func004AD56B(int *dst, int *src)
+void Func004AD56B(int *volatile dst, int *src)
 {
+    // B18: volatile dst (units row -> RAHPAH). Same-size
+    // diff: obj walks dst in eax with src as the diff in
+    // ecx; orig loads src into eax first ([esp+8]), dst
+    // into ecx ([esp+4]), sub ecx,eax, src walking. A
+    // volatile dst must be reloaded from its slot, which
+    // should delay its load behind src's and seat src in
+    // the walking eax role.
     // Do-while with a decrementing count: dst[i] =
     // *src++ (R8, same size) kept dst as the esi base
     // with i in eax (mov edx,[ecx] / mov [esi+eax*4],edx

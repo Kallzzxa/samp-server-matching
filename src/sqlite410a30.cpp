@@ -25,7 +25,12 @@ static int Helper00410990_37C(const char *z, int len); // sqlite3KeywordCode
 #define CT37C(c) g_004B29C8_37C[(unsigned char)(c)]
 
 // ---- 0x00410a30 (sqlite3GetToken; eax=z, stack tokenType) ----
-static int Func00410A30_37C(const char *volatile z, int *token)
+// Batch 18 R1: R9 volatile z worsened obj 1726 -> 1910;
+// revert to plain z (mangling back to
+// ?Func00410A30_37C@@YAHPBDPAH@Z, coordinator row revert).
+// Plain z without the zz copy is untried in the split TU
+// (R8 had zz, z landed EDX).
+static int Func00410A30_37C(const char *z, int *token)
 {
     int c;
     int i;
@@ -292,10 +297,18 @@ static int Func00410A30_37C(const char *volatile z, int *token)
 // Per-callee anchor for sqlite3GetToken (z in EAX, tokenType stack in
 // orig): shaped like the real parser caller, isolated from the
 // combined anchor above whose sum poisoned z into EDX.
-int Anchor37C10A30(const char *z, int *tokenType)
+// Batch 18 R1: parser-shaped anchor -- z born in EAX from
+// an opaque return, tokenType a stack local whose address
+// is passed (orig: eax=z, ebx=z, tokenType stack arg loaded
+// into EBP). The old (z, tokenType) parameter anchor seated
+// z in EDX.
+extern const char *Helper00410A30_z(void);
+
+int Anchor37C10A30(int seed)
 {
-    int r = Func00410A30_37C(z, tokenType);
-    return r + *tokenType;
+    int tokenType = seed;
+    int r = Func00410A30_37C(Helper00410A30_z(), &tokenType);
+    return r + tokenType;
 }
 
 

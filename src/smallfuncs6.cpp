@@ -279,7 +279,7 @@ struct CSub00490A40 {
     // push ebp / mov ecx,edi / m_buf[0]=0; plain fields let the
     // push ebp + ecx=edi hoist ahead of both stores).
     volatile int m_14;
-    volatile unsigned int m_18;
+    unsigned int m_18;
     int m_1c;
     // Round 8: inline Init method instead of a sub-ctor
     // (R7 placement-new obj 91 vs orig 87: null check
@@ -294,6 +294,10 @@ struct CSub00490A40 {
     // ecx,edi, m_buf[0]=0, call Assign).
     void Init(void *p, int a, int b)
     {
+        // B18: m_18 plain (m_14 stays volatile): both-
+        // volatile obj 87/87 but push ebp/mov ecx,edi
+        // hoisted above m_14 store; orig push 0 / m_18=15
+        // / m_14=0 / push ebp / mov ecx,edi / m_buf[0]=0.
         m_18 = 15;
         // Round 9: m_14 = a (a is the 0 Assign argument)
         // instead of literal 0.  R8 obj 87/87, only the
@@ -856,7 +860,7 @@ int Wrap00481410(int a)
 // 0x00407d30
 struct CNode00407D30 {
     char _pad[0xc];
-    CNode00407D30 *volatile m_c;
+    CNode00407D30 *m_c;
 };
 
 extern CNode00407D30 *g_p00407D30;
@@ -887,11 +891,19 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     // jnz body.  The pp-pointer forms forced the extra
     // pp live range; a volatile field forces the two
     // loads per iteration without it.
-    while (p->m_c && p->m_c != node) {
+    // B18: inner-if-return walk, plain m_c. Volatile
+    // while form obj 60 vs orig 67. Orig loop: lea eax,
+    // [ecx+c] / push esi / cmp [eax],0 / mov eax,[eax] /
+    // cmp eax,edx / jz unlink / mov ecx,eax / mov esi,
+    // [ecx+c] / test esi / lea eax,[ecx+c] / jnz -- the
+    // rotated while(p->m_c){ if(p->m_c==node) unlink;
+    // p=p->m_c; } shape with bottom-test prefetch in esi.
+    while (p->m_c) {
+        if (p->m_c == node) {
+            p->m_c = node->m_c;
+            return;
+        }
         p = p->m_c;
-    }
-    if (p->m_c == node) {
-        p->m_c = node->m_c;
     }
 }
 
@@ -959,19 +971,20 @@ struct CUnk0040F100 {
 // sub esi,eax inside).
 void __fastcall Fill0040F100(int dummy, CUnk0040F100 *p)
 {
-    int *arr = p->m_c;
-    arr[0] = 1000000;
-    int i = p->m_4;
-    while (i >= 5) {
-        arr[i] = 5;
-        i--;
+    // B18: no arr local, descending for loops sharing i.
+    // While+arr-local obj 77 vs orig 71. Orig: ecx=[edx+c]
+    // / [ecx]=1000000 / eax=[edx+4] throughout, esi only
+    // inside second loop (mov esi,11 / sub esi,eax).
+    p->m_c[0] = 1000000;
+    int i;
+    for (i = p->m_4; i >= 5; i--) {
+        p->m_c[i] = 5;
     }
-    while (i >= 1) {
-        arr[i] = 11 - i;
-        i--;
+    for (; i >= 1; i--) {
+        p->m_c[i] = 11 - i;
     }
     if (p->m_b18) {
-        arr[p->m_4] = 1;
+        p->m_c[p->m_4] = 1;
     }
 }
 #pragma optimize("t", on)
@@ -1042,10 +1055,15 @@ void CUnk0049B9F0::Wrap(int a, volatile int b,
     // the sub/lea/push in EAX with bb in EDX; field
     // assigns (as in 0x49bc40, whose copy tail already
     // loads eax first) replace the struct assign.
-    unsigned int *bb = (unsigned int *)b;
+    // B18: b passed as direct param cast (no bb local),
+    // aa after local. bb-local obj: eax=b preloaded
+    // before sub esp, lea ecx,[esp]. Orig: mov edx,
+    // [esp+8](b) / sub esp,18 / lea eax,[esp] / push eax
+    // / mov eax,[esp+20](a) / push edx / push eax.
     CStruct0049B9F0 local;
     unsigned int *aa = (unsigned int *)a;
-    Helper0049B970(aa, bb, (unsigned int *)&local);
+    Helper0049B970(aa, (unsigned int *)b,
+                   (unsigned int *)&local);
     out->m_arr[0] = local.m_arr[0];
     out->m_arr[1] = local.m_arr[1];
     out->m_arr[2] = local.m_arr[2];
@@ -1085,10 +1103,13 @@ void CUnk0049BC40::Wrap(int a, volatile int b,
     // first, sub esp,0x20, lea eax,[esp] / push eax, mov
     // eax,[esp+0x28] (a), push edx / push eax.  Same
     // lever as 0x49b9f0.
-    unsigned int *bb = (unsigned int *)b;
+    // B18: both args direct param casts, no aa/bb
+    // locals. Orig: mov edx,[esp+8](b) / sub esp,20 /
+    // lea eax,[esp] / push eax / mov eax,[esp+28](a) /
+    // push edx / push eax / call.
     CStruct0049BC40 local;
-    unsigned int *aa = (unsigned int *)a;
-    Helper0049B8F0(aa, bb, (unsigned int *)&local);
+    Helper0049B8F0((unsigned int *)a, (unsigned int *)b,
+                   (unsigned int *)&local);
     out->m_arr[0] = local.m_arr[0];
     out->m_arr[1] = local.m_arr[1];
     out->m_arr[2] = local.m_arr[2];
@@ -1327,7 +1348,7 @@ CNode0044AA10 *Find0044AA10(CUnk0044AA10 *p, int a, int b, int c)
 // 0x00463110
 struct CUnk00463110 {
     unsigned char Helper1(int a);
-    int Helper2(int a, bool *flag);
+    int Helper2(int a, unsigned char *flag);
     void Helper3(int a, int p);
     unsigned char Wrap(int a);
 };
@@ -1353,7 +1374,11 @@ unsigned char CUnk00463110::Wrap(int a)
     // after Helper3 is live across that call, so it needs
     // a callee-saved register (BL), with push ebx at the
     // slow-path head shifting the flag lea to [esp+0x10].
-    bool flag;
+    // B18: unsigned char flag+result (Helper2 dummy
+    // takes uchar*): bool flag obj 66 vs orig 64 (mov cl,
+    // [esp+10] / mov bl,cl conversion copy). Same-type
+    // uchar copy should load bl,[esp+10] directly.
+    unsigned char flag;
     int aa = a;
     if (Helper1(aa)) {
         return 1;
@@ -1366,7 +1391,7 @@ unsigned char CUnk00463110::Wrap(int a)
     // needs no conversion, so the load may go straight
     // into BL as orig (mov bl,[esp+0x10] / test bl,bl /
     // mov al,bl), still live across Helper3.
-    bool result = flag;
+    unsigned char result = flag;
     if (result) {
         Helper3(aa, p);
     }
@@ -1449,12 +1474,15 @@ void CUnk0046A580::PushBack(const int *value)
     // reserves EAX for end (rematerialised per arm
     // across the size/capacity computation), leaving
     // EDX for the value load in the slow arm.
-    int *end = m_8;
+    // B18: post-increment store, no end local. End-local
+    // obj 76 vs orig 77. Orig fast: eax=[ecx+8] / edx=
+    // [esp+8] / edx=[edx] / [eax]=edx / eax+=4 / [ecx+8]
+    // =eax; slow: edx=[esp+8] / eax=[ecx+8] / push edx /
+    // push 1 / push eax.
     if ((unsigned int)Size() < (unsigned int)Capacity()) {
-        *end = *value;
-        m_8 = end + 1;
+        *m_8++ = *value;
     } else {
-        Helper(end, 1, value);
+        Helper(m_8, 1, value);
     }
 }
 

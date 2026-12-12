@@ -684,12 +684,22 @@ __declspec(noinline) char Helper00468C60_19(char c)
 
 char *Func00468C80(char *s, char *sub)
 {
+    // B18R1: orig block shape exactly -- first computed
+    // once per outer iteration into DL and preserved
+    // across the scan calls (c in CL), found recheck
+    // re-calls both, inner walks p/q in lockstep (orig
+    // q in ECX preserved across calls, edi = s - sub
+    // addressing [edi+ecx]; d in DL, result in BL).
+    // R9 recomputed helper(*sub) in the scan condition
+    // and q[s-sub] in the inner loop: obj=189 vs orig
+    // 152. Named first + p/q should let the visible
+    // helper body preserve CL/DL/ECX as in 468d50.
     char c = *s;
     if (!c)
         return 0;
     for (;;) {
-        while ((char)Helper00468C60_19(c) !=
-               (char)Helper00468C60_19(*sub)) {
+        char first = (char)Helper00468C60_19(*sub);
+        while ((char)Helper00468C60_19(c) != first) {
             c = *++s;
             if (!c)
                 break;
@@ -698,13 +708,14 @@ char *Func00468C80(char *s, char *sub)
             return 0;
         if ((char)Helper00468C60_19(*s) ==
             (char)Helper00468C60_19(*sub)) {
+            char *p = s;
             char *q = sub;
             for (;;) {
                 char d = q[1];
                 q++;
                 if (!d)
                     return s;
-                if ((char)Helper00468C60_19(q[s - sub]) !=
+                if ((char)Helper00468C60_19(*++p) !=
                     (char)Helper00468C60_19(d))
                     break;
             }
@@ -988,9 +999,14 @@ struct CObj004910C0 {
 #pragma optimize("y", off)
 CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
-    CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
-    CObj004910C0 *volatile q = p;
-    return q;
+    // B18R1: direct return of the new-expression (R9
+    // y-off + volatile q gave obj=102 vs orig 114;
+    // y-off alone was 110). Orig has both the alloc
+    // temp [ebp-0x14] and a separate result temp
+    // [ebp-0x18] with EH state 0 between the stores
+    // and state byte 1 before the null test -- the
+    // return-value temp shape, not a named local.
+    return new CObj004910C0(a, b, c, d, e);
 }
 #pragma optimize("y", on)
 
@@ -1030,7 +1046,14 @@ CIter0049AE60 CUnk0049AE60::Wrap(CIter0049AE60 first,
 {
     int off = first.m_0 == 0 ? 0 : first.m_0 - MyPtr();
     Method00469A00(off, last.m_0 == 0 ? 0 : last.m_0 - first.m_0);
-    return CIter0049AE60(MyPtr() + off);
+    // B18R1: explicit if/else returns so each MyPtr
+    // branch carries its own lea/store/pop/ret tail
+    // (orig duplicated tails, jc to the small-string
+    // tail; merged MyPtr()+off return gave obj=89 vs
+    // orig 95).
+    if (m_18 < 16)
+        return CIter0049AE60((char *)&m_4 + off);
+    return CIter0049AE60(m_4 + off);
 }
 
 // 0x00482ec0 (remove list entries by id)
@@ -1170,8 +1193,15 @@ extern char g_sz004BB9B4[];
 // second cleanup funclet (4b1d25, base subobject) only
 // exists in the derived form.
 CUnk0049B060::CUnk0049B060(int a, int b)
-    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)), m_28(a), m_2c(b)
+    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe))
 {
+    // B18R1: scalar members assigned in the body in
+    // orig store order (m_2c=b, then m_28=a, vptr
+    // store last; no EH state -1 store after the temp
+    // string free). Mem-init form gave obj=153 vs
+    // orig 144 (+9, the state -1 store class).
+    m_2c = b;
+    m_28 = a;
 }
 
 // 0x0046a0c0 (throw derived exception; orig calls base ctor

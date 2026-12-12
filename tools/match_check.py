@@ -37,7 +37,12 @@ Designed for GitHub Actions CI (windows-latest) and local VC7.1 matching checks:
     entry must be offset 0 or no split happens at all. No table entry,
     no split: arbitrary substrings still never count, and splitting only
     proposes windows -- exact bytes, relocation verification, and the
-    bipartite cap remain the final arbiters of credit.
+    bipartite cap remain the final arbiters of credit. The same split
+    covers the prefix before the first funclet symbol when symbols
+    exist but start above offset 0 (disjoint windows, so no physical
+    funclet is counted twice). A defined target body may be a value-0
+    COMDAT or a plain-.text slice at a nonzero offset; every definition
+    in the obj is tried, each under its exact-byte criterion.
     Relocations are never masked here: an 8-byte funclet is half rel32, and
     masked prefixes collide up to 35-way. A relocation crossing a window
     boundary, or a same-section relocation target outside the window, fails
@@ -340,9 +345,13 @@ def funclet_windows(sec, sections):
     a window be anchored by the section start, and then it must end at the
     __ehhandler symbol (or be the whole section when there is none); a
     packed prefix is split at EH-table entry offsets only when the first
-    entry is offset 0 (see eh_table_entries). split_info is None unless
-    the EH-table split was considered, else a dict with the entry list
-    and whether the split was applied or rejected, for diagnostics.
+    entry is offset 0 (see eh_table_entries). The same split applies to
+    the unanchored prefix before the first funclet symbol when symbols
+    exist but start above offset 0: those windows are disjoint from the
+    symbol-anchored ones, so they cannot double-count physical bytes.
+    split_info is None unless the EH-table split was considered, else a
+    dict with the entry list and whether the split was applied or
+    rejected, for diagnostics.
     """
     data_len = len(sec["bytes"])
     funclet_syms = []  # (offset, symbol, parent)
@@ -401,6 +410,31 @@ def funclet_windows(sec, sections):
                                            else "whole-section")})
         # Handler symbol at offset 0 with no funclet symbol: the section
         # is a bare __ehhandler stub; there is no funclet window.
+    elif windows and min(w["start"] for w in windows) > 0:
+        # Funclet symbols exist but do not cover the section prefix:
+        # split [0, first symbol) at EH-table entry offsets, under the
+        # same first-entry-must-be-0 rule as the symbol-less case. The
+        # prefix windows end at the first symbol offset and are
+        # disjoint from every symbol-anchored window, so multiplicity
+        # still counts each physical funclet once. Without a table
+        # entry at offset 0 the prefix stays unanchored and earns
+        # nothing, exactly as before.
+        first = min(w["start"] for w in windows)
+        parent = next(w["parent"] for w in windows
+                      if w["start"] == first)
+        entries = eh_table_entries(sec, sections, first)
+        split_info = {"entries": entries, "split": False,
+                      "rejected_first_entry": False}
+        if entries and entries[0] == 0:
+            split_info["split"] = True
+            bounds = entries + [first]
+            for start, stop in zip(bounds, bounds[1:]):
+                if stop > start:
+                    windows.append({"start": start, "end": stop,
+                                    "symbol": None, "parent": parent,
+                                    "anchor": "eh-table-reloc"})
+        elif entries:
+            split_info["rejected_first_entry"] = True
     return windows, aliases, split_info
 
 
@@ -660,6 +694,37 @@ FUNCLET_SYMBOL_ALIASES = [
     # matched string clear at 0x00490740, same as CStr46/CStrExc19.
     (re.compile(r"^\?\?1CStr22@@QAE@XZ$"),
      "?Clear@CUnk00490740@@QAEXXZ"),
+    # Batch 18 round 1: compiler-generated / standard-library symbols
+    # whose bodies are matched units under TU-local fake names. The
+    # two uncredited eh_vector funclets (0x004b0eef, 0x004b11e4) push
+    # the element dtor (DIR32) and call eh_vector_destructor_iterator
+    # (REL32 to 0x004a18a8); VC7.1 emits that call as ??_M, which had
+    # no alias, so an exact window could only fail as
+    # unresolved-symbol. Signature is identical to the canonical unit
+    # (stdcall void(void *, unsigned int, int, dtor)). operator
+    # delete[] (??_V) is the same 5-byte jmp-to-free thunk as operator
+    # delete at 0x004a1368 in this binary, and the Dinkumware
+    # basic_string<char> dtor body is the matched string clear at
+    # 0x00490740 (both allocator-namespace back-reference spellings
+    # denote the same type; a spelling VC7.1 never emits is inert).
+    # CStrC41 / CStr0049B860 are TU-local string renames with inline
+    # _Tidy-lite dtors, reached through the defined-target fallback
+    # like CStrExc19. Every rule still requires the original field to
+    # imply exactly the canonical address.
+    (re.compile(r"^\?\?_M@YGXPAXIHP6IX0@Z@Z$"),
+     "?Func004A18A8@@YGXPAXIHP6IX0@Z@Z"),
+    (re.compile(r"^\?\?_V@YAXPAX@Z$"),
+     "?Func004A1368@@YAXPAX@Z"),
+    (re.compile(r"^\?\?1\?\$basic_string@DU\?\$char_traits@D@std@@"
+                r"V\?\$allocator@D@2@@std@@QAE@XZ$"),
+     "?Clear@CUnk00490740@@QAEXXZ"),
+    (re.compile(r"^\?\?1\?\$basic_string@DU\?\$char_traits@D@std@@"
+                r"V\?\$allocator@D@std@@@std@@QAE@XZ$"),
+     "?Clear@CUnk00490740@@QAEXXZ"),
+    (re.compile(r"^\?\?1CStrC41@@QAE@XZ$"),
+     "?Clear@CUnk00490740@@QAEXXZ"),
+    (re.compile(r"^\?\?1CStr0049B860@@QAE@XZ$"),
+     "?Clear@CUnk00490740@@QAEXXZ"),
 ]
 
 
@@ -776,7 +841,7 @@ def compare_sliced_function(orig_bytes, func_addr, sec, start, sym_addrs=None):
     size = len(orig_bytes)
     if sec["name"] != ".text" or not sec["chars"] & 0x20:
         return False, f"not a plain .text code section ({sec['name']})", b"", []
-    if not 0 < start < len(data) or size == 0:
+    if not 0 <= start < len(data) or size == 0:
         return False, (f"slice start 0x{start:x} outside section "
                        f"({len(data)} bytes) or empty original"), b"", []
 
@@ -916,6 +981,45 @@ def compare_sliced_function(orig_bytes, func_addr, sec, start, sym_addrs=None):
         obj_bytes, sorted(relocs)
 
 
+def _defined_target_exact(definitions, implied, sym_addrs, load_orig_at):
+    """True if any obj definition's bytes are exact at the implied target.
+
+    definitions is [(section, offset)] for one symbol name in one obj.
+    A value-0 definition is a COMDAT body compared whole (the normal
+    [MATCH] criterion, int3-pad allowance included); a nonzero offset
+    in a plain .text section is compared as a slice under the same
+    fail-closed rules as sliced unit crediting (extent bounded by the
+    next defined symbol, relocations rebased and verified whenever
+    resolvable). A nonzero offset anywhere else (e.g. inside a .text$x
+    funclet section) is never a definition body and is skipped. Every
+    definition is tried: an obj can carry both a COMDAT copy and a
+    plain-.text copy of one inline dtor, and keeping only the first
+    (the old behaviour) could reject a window whose other copy is
+    exact. No definition exact means no identity is proven here; the
+    caller may still try a declared alias.
+    """
+    orig_target = load_orig_at(implied)
+    if orig_target is None:
+        return False
+    for def_sec, def_off in definitions:
+        if def_off == 0:
+            def_relocs = {off: (rtype, sym_val, sym_sec)
+                          for off, (rtype, _name, sym_val, sym_sec)
+                          in def_sec["relocs"].items()}
+            if compare_func_bytes(orig_target, def_sec["bytes"],
+                                  def_relocs, implied, def_sec["index"],
+                                  allow_int3_pad=True)[0]:
+                return True
+        if def_sec["name"] == ".text":
+            # Also covers a value-0 definition in a shared plain .text
+            # section (whole-section compare above cannot match there;
+            # the slice extent is bounded by the next defined symbol).
+            if compare_sliced_function(orig_target, implied, def_sec,
+                                       def_off, sym_addrs)[0]:
+                return True
+    return False
+
+
 def verify_funclet_window(orig_bytes, funclet_addr, sec, start, sym_addrs,
                           defined, load_orig_at):
     """Strictly verify one symbol-anchored window against an original funclet.
@@ -993,30 +1097,31 @@ def verify_funclet_window(orig_bytes, funclet_addr, sec, start, sym_addrs,
                 return "reloc", (f"same-section-target-outside-window:"
                                  f"{sym_name}@{sym_val}")
             target = (funclet_addr + sym_val - start) & 0xFFFFFFFF
-        elif sym_name in defined:
+        elif sym_name in defined and _defined_target_exact(
+                defined[sym_name], implied, sym_addrs, load_orig_at):
             # Defined in this obj (e.g. inline dtor under a TU-local fake
             # name): identity is proven by exact bytes at the implied
-            # target, under the same criterion as a normal [MATCH].
-            def_bytes, def_relocs, def_sec = defined[sym_name]
-            orig_target = load_orig_at(implied)
-            if orig_target is None or len(orig_target) != len(def_bytes) \
-                    or not compare_func_bytes(orig_target, def_bytes,
-                                              def_relocs, implied, def_sec)[0]:
-                # Defined inline under a TU-local name whose body is not
-                # the original target (e.g. string clear): a declared
-                # alias may still anchor the identity. Fail closed the
-                # same way: alias target must equal the implied address.
-                target, canonical = resolve_funclet_alias(sym_name,
-                                                           sym_addrs)
-                if target is None or target != implied:
-                    return "reloc", (f"defined-target-bytes:{sym_name}"
-                                     f"->0x{implied:08x}")
-                via = f" (alias {canonical})"
-            else:
-                target = implied
+            # target, under the same criterion as a normal [MATCH]
+            # (COMDAT whole-body or plain-.text slice; see
+            # _defined_target_exact).
+            target = implied
         elif len(sym_addrs.get(sym_name, ())) == 1:
+            # An explicit units/lib entry wins over both a non-exact
+            # local definition and any alias: a canonical symbol whose
+            # own TU body is not exact yet still verifies by its known
+            # address, exactly as it would from any other TU.
             target = next(iter(sym_addrs[sym_name]))
             via = ""
+        elif sym_name in defined:
+            # Defined inline under a TU-local name whose body is not
+            # the original target (e.g. string clear): a declared
+            # alias may still anchor the identity. Fail closed the
+            # same way: alias target must equal the implied address.
+            target, canonical = resolve_funclet_alias(sym_name, sym_addrs)
+            if target is None or target != implied:
+                return "reloc", (f"defined-target-bytes:{sym_name}"
+                                 f"->0x{implied:08x}")
+            via = f" (alias {canonical})"
         elif sym_name in sym_addrs:
             return "reloc", f"ambiguous-symbol:{sym_name}"
         else:
@@ -1128,6 +1233,7 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
     diag = {"sections": 0, "textx_sections": 0, "textx_sizes": {},
              "instances": 0, "alias_credits": 0, "near_miss": {},
              "skipped_config": [], "uncredited": [],
+             "uncredited_reasons": {},
              "window_sizes": {}, "anchors": {}, "symbol_kinds": {},
              "no_funclet_symbol_sections": 0, "alias_windows": 0,
              "near_miss_by_symbol": {},
@@ -1160,24 +1266,27 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
             by_size.setdefault(len(orig), []).append(addr)
 
         instances = []  # one per matched obj window occurrence
+        window_sizes_seen = set()  # for uncredited-reason diagnostics
         for cand in candidates:
             if cand["target"] != target:
                 continue
             sections = cand["sections"]
             _collect_eh_diag(sections, diag)
-            # Symbols defined in this obj, for defined-target verification.
+            # Symbols defined in this obj, for defined-target
+            # verification: every code-section definition (value-0
+            # COMDAT or plain-.text nonzero offset), deduplicated.
+            # Funclet/handler/section/$L symbols are not definition
+            # bodies; a .text$x section never defines a target body.
             defined = {}
             for sec in sections:
-                if not sec["chars"] & 0x20 or not sec["bytes"]:
+                if not sec["chars"] & 0x20 or not sec["bytes"] \
+                        or sec["name"].startswith(".text$x"):
                     continue
                 for name, val, sclass in sec["symbols"]:
-                    if val == 0 and sclass in (2, 3) and name not in defined:
-                        defined[name] = (
-                            sec["bytes"],
-                            {off: (rtype, sym_val, sym_sec)
-                             for off, (rtype, sym_name, sym_val, sym_sec)
-                             in sec["relocs"].items()},
-                            sec["index"])
+                    if sclass in (2, 3) \
+                            and _is_defined_function_symbol(name, sclass) \
+                            and (sec, val) not in defined.get(name, ()):
+                        defined.setdefault(name, []).append((sec, val))
             for sec in sections:
                 diag["sections"] += 1
                 if sec["name"].startswith(".text$x"):
@@ -1215,12 +1324,17 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
                         # Prefix bytes stay unanchored: no split, and
                         # the fallback window is the whole prefix.
                         diag["unanchored_prefix_sections"] += 1
-                if windows and min(w["start"] for w in windows) > 0:
+                if windows and min(w["start"] for w in windows) > 0 \
+                        and not (split_info
+                                 and split_info["rejected_first_entry"]):
                     # Bytes before the first anchored window are never
-                    # credited; count them so a layout surprise is visible.
+                    # credited; count them so a layout surprise is
+                    # visible. (A rejected prefix split already counted
+                    # this section above.)
                     diag["unanchored_prefix_sections"] += 1
                 for win in windows:
                     size = win["end"] - win["start"]
+                    window_sizes_seen.add(size)
                     diag["window_sizes"][size] = \
                         diag["window_sizes"].get(size, 0) + 1
                     diag["anchors"][win["anchor"]] = \
@@ -1324,6 +1438,23 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
         for addr in sorted(orig_by_addr):
             if addr not in credited:
                 diag["uncredited"].append((target, addr))
+                # Classify why, so one CI log separates the classes
+                # that need different work: an exact window exists but
+                # every copy was assigned to another original
+                # (multiplicity: more parent copies needed), a window
+                # of this size exists but none matched exactly
+                # (parent-frame displacement / unresolved symbol: see
+                # near misses), or no window of this size is produced
+                # at all (parent not reproduced in that shape).
+                if any(addr in addrs for addrs in eligible):
+                    reason = "multiplicity-capped"
+                elif any(addr in inst["matches"] for inst in ordered):
+                    reason = "parent-constraint"
+                elif len(orig_by_addr[addr]) in window_sizes_seen:
+                    reason = "no-exact-window"
+                else:
+                    reason = "no-window-of-size"
+                diag["uncredited_reasons"][(target, addr)] = reason
     credits.sort(key=lambda c: (c["target"], c["address"]))
     return credits, diag
 
@@ -1578,6 +1709,15 @@ def main():
         if diag["uncredited"]:
             addrs = ", ".join(f"0x{a:08x}" for _t, a in diag["uncredited"])
             print(f"  [FUNCLET-UNCREDITED] {len(diag['uncredited'])}: {addrs}")
+            by_reason = {}
+            for target, addr in diag["uncredited"]:
+                reason = diag["uncredited_reasons"].get((target, addr),
+                                                        "unknown")
+                by_reason.setdefault(reason, []).append(addr)
+            for reason in sorted(by_reason):
+                addrs = ", ".join(f"0x{a:08x}" for a in by_reason[reason])
+                print(f"  [FUNCLET-UNCREDITED-{reason.upper()}] "
+                      f"{len(by_reason[reason])}: {addrs}")
 
     if compile_failures > 0:
         sys.exit(1)

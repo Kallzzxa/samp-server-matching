@@ -1354,8 +1354,8 @@ struct CTryEntry974D {
 };
 
 __declspec(noinline) static void *Func004A974D(
-    void *est, void *dummyEdx, CExcept36 *pExcept, void *pCatch,
-    int a, void *b, void *c, int d)
+    void *volatile est, void *dummyEdx, CExcept36 *pExcept,
+    void *pCatch, int a, void *b, void *c, int d)
 {
     (void)dummyEdx;
     char frameBuf[8];
@@ -1369,7 +1369,12 @@ __declspec(noinline) static void *Func004A974D(
     // initialized from est at the declaration, so the
     // ebx claim is tied to the first local's initializer
     // instead of a later assignment statement.
-    void *result = est;
+    // Batch 18: volatile est param (mangling RAPAX) +
+    // register result alias -- the volatile read claims
+    // EBX before the edi/esi param loads (orig mov EBX,ECX
+    // / mov EDI,[EBP+0xc] / mov ESI,[EBP+8]; R9 obj loaded
+    // edi/esi first, same size, first diff +0xd).
+    register void *result = est;
     int flag;
     void *saved80;
     void *saved7c;
@@ -1386,7 +1391,7 @@ __declspec(noinline) static void *Func004A974D(
     Helper004A577D()->m_80 = (void *)a;
     __try {
         __try {
-            result = Helper004A16EF(pCatch, b, est, c, d);
+            result = Helper004A16EF(pCatch, b, result, c, d);
         } __except ((excTmp = ((CExcPtrs36 *)_exception_info())->m_0)
                         ->m_0 == (int)0xe06d7363 &&
                     excTmp->m_10 == 3 &&

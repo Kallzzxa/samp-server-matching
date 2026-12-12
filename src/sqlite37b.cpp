@@ -104,9 +104,15 @@ struct CUnk0040DA70 {
 // which every round used dedicated/born-in-eax callers).
 // Orig convention eax=type / ecx=buf / esi=out, type
 // copied EAX->EBX once at entry and never reloaded.
+// Batch 18 R1: volatile buf/out params (type plain; R8
+// volatile type was inert at 508). Orig seats buf=ECX,
+// out=ESI, type=EAX->EBX; pinning buf/out homes should let
+// type take EAX instead of stack-seated EBP. Mangling
+// becomes ?Func0040DA70_37C@@YAHIRBERAUCUnk0040DA70@@@Z
+// (coordinator row update; verify via missing-sym diag).
 static int Func0040DA70_37C(unsigned int type,
-                                                  const unsigned char *buf,
-                                                  CUnk0040DA70 *out)
+                                                  const unsigned char *volatile buf,
+                                                  CUnk0040DA70 *volatile out)
 {
     switch (type) {
     case 0:

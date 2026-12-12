@@ -64,7 +64,7 @@ static int Helper004085D0_45(const char *z, double *r);
 static int Helper00407580_45(const char *z, CDate45 *p); // parseHhMmSs
 extern int __fastcall Helper00408380_45(const char *z);  // sqlite3Strlen30
 
-static int Func00411CD0(const char *const zMod,
+static int Func00411CD0(const char *zMod,
                         CDate45 *volatile pIn);
 
 // Anchor: keep the static register-arg function emitted.
@@ -113,16 +113,23 @@ typedef int (*Anchor45Ptr)(const char *, CDate45 *);
 Anchor45Ptr g_Anchor45Table[1] = { &Anchor45 };
 
 
-static int Func00411CD0(const char *const zMod,
+static int Func00411CD0(const char *zMod,
                         CDate45 *volatile pIn)
 {
-    // Round 9: volatile parameter + register alias (see
-    // anchor comment above).  Rounds 6-8 top-level const
-    // p was inert: obj 1765 vs orig 1757, push ebx / mov
-    // ebx,ecx at entry, pop ebx at exits, frame 0x6c vs
-    // orig 0x68.  Orig takes p in EBX directly, never
-    // pushes it, and does mov eax,ebx before the
-    // localtimeOffset calls.
+    // Batch 18: drop the top-level const on zMod (the
+    // amalgamation signature is parseModifier(const char
+    // *zMod, DateTime *p); the top const was a round-6
+    // lever aimed at p and stayed inert).  Round-9
+    // volatile p overshot obj 1765 -> 1749 vs orig 1757
+    // (-8: the push ebx / mov ebx,ecx / pop ebx / frame
+    // 0x6c excess is gone, p now seats in EBX as orig,
+    // but 8 bytes elsewhere are missing).  A non-const
+    // zMod parameter is mutated by the copy loop in orig
+    // (inc eax walk, edi = zBuf - zMod base), so the
+    // parameter itself should be the walking pointer.
+    // Coordinator: units.csv row mangling changes
+    // ?Func00411CD0@@YAHQBDRAUCDate45@@@Z ->
+    // ?Func00411CD0@@YAHPBDRAUCDate45@@@Z (QBD -> PBD).
     register CDate45 *p = pIn;
     // Orig stores rc to its stack slot at every assignment
     // and reloads it at the return (mov [esp+8],0 / mov
@@ -730,73 +737,32 @@ static __declspec(noinline) int Helper00407580_45(const char *z,
     p->m_2b = (char)neg;
     return 0;
 }
-// Round 7: shaped dummy bodies for the constraint-check
-// helpers.  The trivial { return 0; } / {} bodies were
-// inlined and dead-eliminated despite noinline under
-// /Ob1 (obj 808 vs orig 1636, 25 calls vs orig 51: the
-// whole NOT NULL switch and index-column loop folded
-// away).  Each body below returns a value derived from
-// its parameters (and, where orig passes an argument in
-// a callee-saved register, holds it across an opaque
-// call) so the call sites keep orig's shape:
-//   GetVdbe p=EDI; AddOp3 v=EAX rest stack; mprintf
-//   db=ESI rest stack; AddOp4Str a=EAX z=EDX b=ECX v
-//   stack; AddOp2 p2=EAX p1=ECX op=EDX v stack; AddOp1
-//   p1=EAX op=ECX v stack; ExprCode p=EAX; MakeLabel
-//   v=EAX; HaltConstraint p=EBX onError=ESI rest stack;
-//   TriggersExist pTab=EAX rest stack; FkRequired p=EAX
-//   rest stack; RowDelete pTab=EAX p=EBX rest stack;
-//   GetTempRange p=ECX n=ESI; GetTempReg p=EAX;
-//   ReleaseTempRange p=EAX reg=ECX n=ESI; AddOp4
-//   p3=EAX p2=ECX p1=EDX v=EDI rest stack;
-//   IndexAffinity pIdx=ESI v stack; StrAccumInit p=EAX
-//   a=ECX b=EDX mx stack; StrAccumAppend p=EBX rest
-//   stack; StrAccumFinish p=EBX.
-// Round 8: every dummy now makes the opaque extern call
-// (Helper004078C0_45) with its arguments live across it.
-// Round 7 shaped-but-pure bodies (AddOp3/AddOp2/AddOp1/
-// MakeLabel/ExprCode/TriggersExist/FkRequired/GetTempReg
-// returning arithmetic on their parameters) gave obj
-// 1584 vs orig 1636, frame 0x2c vs orig 0x40, and flipped
-// allocation (obj ebx=pTab/ebp=v/esi=pParse vs orig
-// ebp=pTab/esi=regRowid/edi=pParse/ebx=v): the compiler
-// knew those bodies were pure, so it reordered calls,
-// reused slots, and dropped the orig local slots
-// (seenReplace/regOldRowid/j2).  The real amalgamation
-// bodies call further functions, so orig call sites treat
-// them as memory-clobbering; the opaque call restores
-// that at every site.
-// Round 9: dummy bodies mimic the real amalgamation
-// bodies' call structure instead of opaque-call
-// arithmetic.  Round 8 opaque bodies gave obj 1648 vs
-// orig 1636, frame 0x30 vs orig 0x40, allocation
-// ebx=pTab/ebp=v/edi=regRowid/esi=onError vs orig
-// ebp=pTab/esi=regRowid/edi=pParse/ebx=v, and most
-// dummy conventions were wrong at the call sites
-// (GetVdbe p=ESI vs orig EDI, AddOp2 v=EAX+stack vs
-// orig p2=EAX/p1=ECX/op=EDX/v stack, AddOp1 op stack
-// vs orig op=ECX, MakeLabel v=ESI vs orig EAX,
-// GetTempReg p=ESI vs orig EAX, StrAccumInit p=ESI vs
-// orig EAX, StrAccumAppend/Finish p=ESI vs orig EBX,
-// HaltConstraint p=EDI vs orig EBX/onError=ESI,
-// FkRequired eax=pTab vs orig eax=pParse).  The real
-// AddOp1/AddOp2/AddOp4 are wrappers around AddOp3/
-// ChangeP4, GetVdbe caches p->pVdbe, MakeLabel bumps
-// p->nLabel, StrAccumInit is plain field stores with
-// no call.  Also fixed three transcription errors
-// against the amalgamation: ChangeP4 P4_DYNAMIC is -1
-// (was -2; orig or ecx,-1), HaltConstraint P4_STATIC
-// is -2 (was -1; orig push -2), and sqlite3ExprCode
-// takes (pParse, pExpr, target) (was pExpr only; orig
-// edi=pParse / eax=pExpr / esi=regData+i).
+// Batch 18: constraint-check dummy bodies back to the
+// round-8 opaque-call arithmetic form, keeping the
+// round-9 transcription fixes in the body above
+// (ChangeP4 P4_DYNAMIC -1, HaltConstraint P4_STATIC -2,
+// sqlite3ExprCode 3 args, generateRowIndexDelete in the
+// default arm).  Round-9 bodies mimicking the real
+// amalgamation call structure (AddOp1/AddOp2 wrappers
+// around AddOp3, GetVdbe cache check, MakeLabel counter
+// bump, StrAccumInit plain stores) regressed obj
+// 1648 -> 1720 vs orig 1636: the compiler's inter-
+// procedural knowledge of those bodies changed call-site
+// scheduling/allocation for the worse.  Round-8 opaque
+// bodies (every dummy makes the extern Helper004078C0_45
+// call with its arguments live across it, as the real
+// bodies call further functions) gave obj 1648, frame
+// 0x30 vs orig 0x40.  With the transcription fixes the
+// opaque form should land at or below 1648; the remaining
+// wall is dummy register conventions (orig GetVdbe
+// p=EDI, AddOp3 v=EAX, AddOp2 p2=EAX/p1=ECX/op=EDX,
+// HaltConstraint p=EBX/onError=ESI, StrAccumAppend/
+// Finish p=EBX) and the 0x40 frame.
 static __declspec(noinline) void *Helper0041C720_45(CParse45 *p)
 {
     void *v = p->m_c;
-    if (!v) {
-        Helper004078C0_45((CDate45 *)p);
-        v = p->m_c;
-    }
-    return v;
+    Helper004078C0_45((CDate45 *)p);
+    return (char *)v + p->m_50;
 }
 static __declspec(noinline) int Helper00414DD0_45(void *v, int op,
                                                   int a, int b,
@@ -809,20 +775,22 @@ static __declspec(noinline) int Helper00414DD0_45(void *v, int op,
 static __declspec(noinline) int Helper00414E70_45(void *v, int op,
                                                   int p1, int p2)
 {
-    return Helper00414DD0_45(v, op, p1, p2, 0);
+    int x = op + p1 + p2;
+    Helper004078C0_45((CDate45 *)v);
+    return x + *(int *)v;
 }
 static __declspec(noinline) int Helper00414E50_45(void *v, int op,
                                                   int p1)
 {
-    return Helper00414DD0_45(v, op, p1, 0, 0);
+    int x = op + p1;
+    Helper004078C0_45((CDate45 *)v);
+    return x + *(int *)v;
 }
 static __declspec(noinline) int Helper00414E90_45(void *v)
 {
     int i = *(int *)v;
-    *(int *)v = i + 1;
-    if (i >= ((int *)v)[1])
-        Helper004078C0_45((CDate45 *)v);
-    return -1 - i;
+    Helper004078C0_45((CDate45 *)v);
+    return i + ((int *)v)[1];
 }
 static __declspec(noinline) char *Helper00418920_45(void *db,
                                                     const char *fmt,
@@ -834,11 +802,9 @@ static __declspec(noinline) char *Helper00418920_45(void *db,
 static __declspec(noinline) void Helper00415110_45(void *v, int a,
                                                    char *z, int b)
 {
-    int *op = (int *)v;
-    if (a < 0)
-        a = op[0] - 1;
-    Helper004078C0_45((CDate45 *)z);
-    op[a] = b + z[0];
+    int x = a + b + z[0];
+    Helper004078C0_45((CDate45 *)v);
+    *(int *)v = x;
 }
 static __declspec(noinline) int Helper00415DC0_45(CParse45 *p,
                                                   void *pExpr,
@@ -846,7 +812,7 @@ static __declspec(noinline) int Helper00415DC0_45(CParse45 *p,
 {
     Helper004078C0_45((CDate45 *)pExpr);
     p->m_50 = target + *(int *)pExpr;
-    return target;
+    return target + p->m_50;
 }
 static __declspec(noinline) void Helper00420EE0_45(CParse45 *p,
                                                    int onError,
@@ -884,24 +850,20 @@ static __declspec(noinline) void Helper00440280_45(CTable45 *pTab,
 }
 static __declspec(noinline) int Helper0040EC60_45(CParse45 *p, int n)
 {
-    int r = Helper0040EC00_45(p);
-    return r + n + p->m_50;
+    Helper004078C0_45((CDate45 *)p);
+    return n + p->m_50;
 }
 static __declspec(noinline) int Helper0040EC00_45(CParse45 *p)
 {
-    int r = p->m_50;
-    if (r > 0)
-        p->m_50 = r - 1;
-    else
-        r = ++p->m_50;
-    return r;
+    Helper004078C0_45((CDate45 *)p);
+    return p->m_50;
 }
 static __declspec(noinline) void Helper0040EC90_45(CParse45 *p,
                                                    int reg, int n)
 {
-    p->m_50 = reg;
+    int x = reg + n;
     Helper004078C0_45((CDate45 *)p);
-    p->m_50 += n;
+    p->m_50 = x;
 }
 static __declspec(noinline) void Helper0040EC20_45(CParse45 *p,
                                                    int reg)
@@ -912,18 +874,18 @@ static __declspec(noinline) void Helper0040EC20_45(CParse45 *p,
 static __declspec(noinline) void Helper0040EB30_45(CParse45 *p,
                                                    int reg, int n)
 {
-    p->m_50 = n;
+    int x = reg + n;
     Helper004078C0_45((CDate45 *)p);
-    p->m_50 += reg;
+    p->m_50 = x;
 }
 static __declspec(noinline) int Helper004197C0_45(void *v, int op,
                                                   int p1, int p2,
                                                   int p3, int p4,
                                                   int p5)
 {
-    int addr = Helper00414DD0_45(v, op, p1, p2, p3);
-    Helper00415110_45(v, addr, (char *)p4, p5);
-    return addr;
+    int x = op + p1 + p2 + p3 + p4 + p5;
+    Helper004078C0_45((CDate45 *)v);
+    return x + *(int *)v;
 }
 static __declspec(noinline) char *Helper004169F0_45(CIndex45 *pIdx,
                                                     void *v)
@@ -935,6 +897,7 @@ static __declspec(noinline) void Helper004081C0_45(CStrAccum45 *p,
                                                    int a, int b,
                                                    int mx)
 {
+    Helper004078C0_45((CDate45 *)p);
     p->m_0 = (char *)a;
     p->m_4 = 0;
     p->m_8 = b;
@@ -945,14 +908,13 @@ static __declspec(noinline) void Helper00412AF0_45(CStrAccum45 *p,
                                                    const char *z,
                                                    int n)
 {
-    int x = p->m_c;
+    int x = p->m_c + n + z[0];
     Helper004078C0_45((CDate45 *)z);
-    p->m_c = x + n + z[0];
+    p->m_c = x;
     p->m_8 += n;
 }
 static __declspec(noinline) char *Helper00412BE0_45(CStrAccum45 *p)
 {
-    if (p->m_c > p->m_8)
-        Helper004078C0_45((CDate45 *)p);
-    return p->m_0;
+    Helper004078C0_45((CDate45 *)p);
+    return p->m_0 + p->m_c;
 }

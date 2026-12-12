@@ -119,7 +119,11 @@ static __declspec(noinline) int Helper0040E4C0(void *p)
 // 0x0040e500 (ecx flags, edx object)
 struct CUnk0040E500 {
     char _pad[3];
-    unsigned char m_3;
+    // Batch 18 R1: volatile m_3 forces orig memory test
+    // (and esi,0xfff / test byte ptr [edx+3],4); plain field
+    // hoisted mov al,[edx+3] ahead of the mask (+1 byte, obj
+    // 47 vs 46 even under /Ob1).
+    volatile unsigned char m_3;
     void *m_4;
 };
 

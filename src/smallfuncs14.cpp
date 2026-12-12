@@ -66,12 +66,12 @@ int Func00401A00(void *amx, int v, char *out)
 {
     int count;
     Helper00401920(amx, &count);
-    // R9: register lo/hi, lo declared first (orig lo=EDI via
-    // mov edi,0 after dec hi=EBX; obj had them swapped + xor/test).
-    register int lo;
-    register int hi;
-    hi = count - 1;
-    lo = 0;
+    // B18: decl-initializers hi then lo (orig dec ebx / mov
+    // edi,0 / js: lo=0 materialized while dec flags live;
+    // separate assignments let scheduler hoist xor edi,edi
+    // before dec + add test ebx,ebx, obj 120 vs orig 121).
+    register int hi = count - 1;
+    register int lo = 0;
     if (hi >= 0) do {
         int mid = (lo + hi) / 2;
         Helper00401970(amx, mid, out, &count);
@@ -119,12 +119,12 @@ int Func00403550(int *cells, int *len)
     char *end;
     err = Helper004031D0(cells, len);
     if (!err && (unsigned int)*cells <= 0xffffff) {
-        // R9: total declared before i (orig i=EBX,total=EDI;
-        // obj swapped). Assignment order kept: i load, then 0.
-        register int total;
-        register int i;
-        i = *len;
-        total = 0;
+        // B18: decl-initializers i then total (orig push ebx /
+        // mov ebx,[ebp] / push edi / xor edi,edi: i=EBX,
+        // total=EDI; R9 decl-order swap still allocated
+        // i=EDI,total=EBX at +0x28).
+        register int i = *len;
+        register int total = 0;
         if (i > 0) do {
             Helper00403420(buf, &end, 10, *cells);
             cells++;
@@ -453,9 +453,11 @@ struct CUnk0040E030 {
 // obj loaded pp after the call). R8 register alias alone inert.
 int Func0040E030(CUnk0040E030 *volatile p, CUnk0040E030 *a)
 {
-    register CUnk0040E030 *pp = p;
-    int i;
+    // B18: mutex load sequenced before pp decl-init and
+    // register i (orig pp=EBP,i=EDI; obj pp=EDI at +0xa).
     void *mutex = a->m_0->m_44;
+    register CUnk0040E030 *pp = p;
+    register int i;
     Helper00407E50(mutex);
     for (i = 0; i < pp->m_3a; i++)
         Helper0040D400(&a->m_3c[i], &pp->m_3c[i]);
@@ -474,13 +476,12 @@ int Func0040E530(CUnk0040E530 *p, int v)
 {
     int r = 0;
     if (p) {
-        // R9: register pp seated before vv (orig mov ecx,ebx /
-        // mov edx,esi for the fastcall; obj emitted edx first).
-        register CUnk0040E530 *pp = p;
-        int vv = v;
-        r = Helper0040E500(vv, pp);
-        if (vv & 1)
-            r = Func0040E530(pp->m_c, vv) + Func0040E530(pp->m_8, vv) + r;
+        // B18: params used directly, no pp/vv locals (orig
+        // mov ecx,ebx / mov edx,esi fastcall setup; locals
+        // emitted the 2-byte swap edx first at +0x12/+0x14).
+        r = Helper0040E500(v, p);
+        if (v & 1)
+            r = Func0040E530(p->m_c, v) + Func0040E530(p->m_8, v) + r;
     }
     return r;
 }
@@ -974,11 +975,12 @@ char *CUnk0044EF80::Wrap(char flag)
 {
     strcpy(g_buf0044EF80, Import004B2258(m_0));
     if (flag) {
-        strcat(g_buf0044EF80, ":");
-        // R9: dst pointer local instead of len (orig mov ax,[g_w],
-        // lea ecx,[eax+g_buf] with m_4 in EDX; obj used CX + EAX).
-        char *dst = g_buf0044EF80;
-        dst += strlen(g_buf0044EF80);
+        // B18: dst bound to strcat return value (orig mov
+        // ax,[":" word] / mov [edi],ax before strlen loop;
+        // obj hoisted mov ecx,[word] + mov eax,g_buf ahead
+        // of the word store at +0x39).
+        char *dst = strcat(g_buf0044EF80, ":");
+        dst += strlen(dst);
         Helper004A1DB8(m_4, dst, 10);
     }
     return g_buf0044EF80;
@@ -1229,7 +1231,11 @@ void CUnk00452170::Wrap(char *data, int a, int b, int c, unsigned char d,
     elem->m_d = e;
     elem->m_11 = f;
     elem->m_13 = g;
-    elem->m_14 = h;
+    // B18: m_14 store via non-volatile alias so scheduler
+    // can sink it past add esp,4 / mov ecx,ebp (orig order
+    // g-store, add esp, mov ecx, h-store, m_28=0, call;
+    // volatile pinned h-store before add esp at +0x72).
+    ((CElem00452170 *)elem)->m_14 = h;
     elem->m_28 = 0;
     inner->Method00450C80();
 }
@@ -1579,10 +1585,11 @@ void CUnk0045C490::Wrap(void *data, int a, int b, int c, unsigned char flag)
         }
     }
     if ((unsigned char)c) {
-        // R9: q alias for the memcpy dst (orig mov edi,eax then
-        // mov [esp+0x20],eax for &p; obj stored the slot first).
-        void *p = m_728.Method0045BD60();
-        void *q = p;
+        // B18: q decl-init from alloc, p decl-init from q
+        // (orig mov edi,eax / mov [esp+0x20],eax; obj stored
+        // the &p slot before mov edi at +0x52).
+        void *q = m_728.Method0045BD60();
+        void *p = q;
         memcpy(q, data, 0x40);
         m_58.Method0044E2A0(&p);
     } else {
@@ -1680,12 +1687,15 @@ extern void Helper0045B660(void);
 // pre-R8 alias strength-reduced to &arg->m_10 in EBX.
 void CUnk0045DEF0::Wrap(CArg0045DEF0 *volatile arg)
 {
+    // B18: register self alias seated first (orig arg=EBX,
+    // this=ESI; obj this=EDI at +0x5, tmp took ESI).
+    register CUnk0045DEF0 *self = this;
     register CArg0045DEF0 *a = arg;
     if (a->m_10 < 0x20) {
         CNode0045DEF0 *node;
-        if (a->m_10 < m_4 && (node = m_0[a->m_10]) != 0) {
+        if (a->m_10 < self->m_4 && (node = self->m_0[a->m_10]) != 0) {
             if (node->m_0)
-                Method0045C470(a->m_10);
+                self->Method0045C470(a->m_10);
         } else {
             CNode0045DEF0 *tmp = (CNode0045DEF0 *)Helper004A12F1(0xc);
             CNode0045DEF0 *fresh;
@@ -1695,8 +1705,8 @@ void CUnk0045DEF0::Wrap(CArg0045DEF0 *volatile arg)
             } else {
                 fresh = 0;
             }
-            Method0045B310(fresh, 0, a->m_10);
-            node = m_0[a->m_10];
+            self->Method0045B310(fresh, 0, a->m_10);
+            node = self->m_0[a->m_10];
         }
         if (node->m_4)
             node->m_8 = node->m_4->m_4;

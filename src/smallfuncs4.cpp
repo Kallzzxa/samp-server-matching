@@ -782,47 +782,36 @@ void Fill00469990(int *dst, int *end, int *src)
 struct CUnk0040BA20 {
     char _pad[0x58];
     volatile long long m_value;
-    long long __fastcall SetValue(long long value, ...);
 };
 
-// Round 7: variadic MEMBER function.  R6 static variadic
-// __fastcall emitted as __cdecl SA mangling (obj 48 vs
-// orig 33: self/dummy/value all on the stack).  Orig has
-// this in ECX, __int64 value at [esp+4]/[esp+8], plain
-// ret -- that is thiscall + ellipsis (caller cleanup),
-// i.e. a non-static member with a variadic tail.  The
-// >= -1 test is cmp high,-1 / jl skip / jg store /
-// cmp low,-1 / jb skip, stores to [ecx+0x58]/[ecx+0x5c],
-// volatile reload into eax/edx for the return.
-// Round 9: R8 variadic member emitted QAA __cdecl
-// member (obj 48 vs orig 33: this on the stack at
-// [esp+4], value at [esp+8]/[esp+0xc], duplicated
-// tail).  Orig: this in ECX, value at [esp+4]/[esp+8],
-// PLAIN ret, and the sole caller (0x447f82: push edx /
-// push ecx / mov ecx,esi / call) does no cleanup --
-// caller-cleanup with this in ECX.  That is a variadic
-// __fastcall member: this stays in ECX, the __int64
-// goes on the stack, ellipsis makes it caller-cleanup.
-// COORDINATOR: mangling ?SetValue@CUnk0040BA20@@QAI_J_JZZ
-// RISK: if VC7.1 rejects __fastcall+ellipsis this TU
-// fails to compile -- revert to the R8 form then.
-__declspec(noinline) long long __fastcall
-CUnk0040BA20::SetValue(long long value, ...)
+// B18: variadic __fastcall FREE function, dummy second arg
+// takes EDX. Orig: ECX=this, __int64 value at [esp+4]/
+// [esp+8], PLAIN ret, sole caller (0x447f82) pushes
+// high/low, mov ecx,esi, no cleanup -- caller-cleanup
+// with this in ECX. Variadic member forms (R8/R9) emitted
+// QAA __cdecl member, this on stack, obj 48 vs orig 33;
+// non-variadic __fastcall leaves ret 8 vs plain ret.
+// Ellipsis forces caller cleanup (plain ret) while
+// __fastcall keeps self in ECX and the dummy in EDX, so
+// the __int64 lands at [esp+4] exactly. >= -1 test is
+// cmp high,-1 / jl skip / jg store / cmp low,-1 / jb
+// skip; volatile reload into eax/edx for the return.
+// COORDINATOR units.csv: ?SetValue@CUnk0040BA20@@QAA_J_JZZ
+// -> ?SetValue0040BA20@@YI_JPAUCUnk0040BA20@@H_JZZ
+long long __fastcall SetValue0040BA20(CUnk0040BA20 *self,
+                                      int dummy,
+                                      long long value, ...)
 {
     if (value >= -1) {
-        m_value = value;
+        self->m_value = value;
     }
-    return m_value;
+    return self->m_value;
 }
 
 long long Anchor0040BA20(CUnk0040BA20 *self, long long value)
 {
-    return self->SetValue(value);
+    return SetValue0040BA20(self, 0, value);
 }
-
-// No address anchor: cast of a member-function pointer to
-// void* is a VC7.1 compile risk; noinline + the anchor
-// caller above force the out-of-line emission.
 
 // 0x0046fdc0
 struct CUnk0046FDC0 {
@@ -950,14 +939,19 @@ void CUnk00493310::Clear()
     // ESI and zero into ECX with this in EAX; i != 0
     // (as in matched 0x465160/0x4674f0) drops the entry
     // test the signed i > 0 form emitted.
+    // B18: register self alias + cursor decl before zero
+    // (orig mov eax,ecx this / lea edx,[eax+0x18000] cursor
+    // / mov esi,0x1000 / xor ecx,ecx zero; R9 kept this in
+    // ECX, cursor in EAX, obj 49 vs orig 38).
+    register CUnk00493310 *self = this;
+    int *p = (int *)self->m_b;
     int zero = 0;
-    int *p = (int *)m_b;
     for (int i = 4096; i != 0; i--) {
         p[-4096] = zero;
         *p = zero;
         p++;
     }
-    m_1c000 = zero;
+    self->m_1c000 = zero;
 }
 
 // 0x0040a3d0

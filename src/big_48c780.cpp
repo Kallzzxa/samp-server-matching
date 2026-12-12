@@ -342,7 +342,26 @@ static __inline unsigned char *GetData(CLzmaEnc *p)
 
 // ---- 0x0048c780 GetOptimum ----
 
-unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
+// Batch 18 round 1 (obj 4523 vs orig 4548, -25, /Ob1):
+// `position` is now volatile.  Orig keeps it in its argument
+// slot for the whole function ([esp+0x84] after the prolog
+// pushes; loaded/incremented/stored in place at 0x48cd0e,
+// reloaded for every posState/LiteralProbs computation),
+// while obj caches it in a register/local and recomputes
+// position+repLen / position+len from the cached value.
+// Volatile forces the arg-slot load per mention (initial
+// posState, position++, each (position+1/+repLen/+len)
+// site in the literal+rep and match+literal paths), which
+// is the orig traffic pattern.  Expected +15..+35,
+// landing near 4548; frame may also grow 0x68 -> 0x6c if
+// the cached copy's slot is replaced by a spill slot.
+// Top-level volatile scalar does not change the mangling
+// (cf. Wrap(volatile int) = ...H@Z in smallfuncs22), so
+// units.csv row is unchanged.  Risk: reloads inside the
+// rep loop cascade into tighter allocation elsewhere
+// (the R8 optPrev lesson); if obj overshoots, the next
+// lever is restoring the optPrev pointer rotation.
+unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                         unsigned int *backRes)
 {
     unsigned int lenMain;

@@ -233,6 +233,100 @@ extern "C" int __crtCompareStringA(int locale, int flags,
     if (len2 > 0)
         len2 = strncntCB(src2, len2);
 
+    // B18: orig layout is wide-path fallthrough with the
+    // ANSI/convertcp block outlined at 0x4b0508 (cmp state,2
+    // je / cmp state,0 je / cmp state,1 jne return-0), so
+    // the source is restructured wide-first; previous
+    // ANSI-first form was obj 892 vs orig 900.
+    if (g_0051C6CCCB == one) {
+        alloc1 = zero;
+        alloc2 = zero;
+        result = zero;
+        if (cp == zero)
+            cp = g_0051C658CB;
+        if (len1 == zero || len2 == zero) {
+            CCpInfoCB info;
+            // LeadByte walk is unsigned in orig (jb, not jl): the
+            // real CPINFO LeadByte is BYTE, so p is unsigned char *
+            // and the range compares need no casts (rounds 1-4
+            // cast char operands, which promoted to signed int).
+            const unsigned char *p;
+            if (len1 == len2)
+                return 2;
+            else if (len2 > one)
+                return one;
+            else if (len1 > one)
+                return 3;
+            else if (Import004B2170CB(cp, &info) == 0)
+                return 0;
+            if (len1 > 0) {
+                if (info.m_0 < 2)
+                    return 3;
+                for (p = info.m_6; *p != 0; p += 2) {
+                    if (p[1] == 0)
+                        return 3;
+                    if ((unsigned char)src1[0] >= p[0] &&
+                        (unsigned char)src1[0] <= p[1])
+                        return 2;
+                }
+                return 3;
+            }
+            if (len2 > 0) {
+                if (info.m_0 < 2)
+                    return one;
+                for (p = info.m_6; *p != 0; p += 2) {
+                    if (p[1] == 0)
+                        return one;
+                    if ((unsigned char)src2[0] >= p[0] &&
+                        (unsigned char)src2[0] <= p[1])
+                        return 2;
+                }
+                return one;
+            }
+        }
+
+        wlen1 = Import004B2054CB(cp, 9, src1, len1, (unsigned short *)zero, zero);
+        if (wlen1 == 0)
+            return 0;
+        __try {
+            pw1 = (unsigned short *)_alloca(wlen1 * 2);
+        } __except (1) {
+            Helper004AB999CB();
+            pw1 = 0;
+        }
+        if (pw1 == 0) {
+            pw1 = (unsigned short *)Helper0049F654CB(wlen1 * 2);
+            if (pw1 == 0)
+                return 0;
+            alloc1 = one;
+        }
+        if (Import004B2054CB(cp, one, src1, len1, pw1, wlen1)) {
+            wlen2 = Import004B2054CB(cp, 9, src2, len2, (unsigned short *)zero, zero);
+            if (wlen2) {
+                __try {
+                    pw2 = (unsigned short *)_alloca(wlen2 * 2);
+                } __except (1) {
+                    Helper004AB999CB();
+                    pw2 = 0;
+                }
+                if (pw2 == 0) {
+                    pw2 = (unsigned short *)Helper0049F654CB(wlen2 * 2);
+                    if (pw2)
+                        alloc2 = one;
+                }
+                if (pw2) {
+                    if (Import004B2054CB(cp, one, src2, len2, pw2, wlen2))
+                        result = Import004B2148CB(locale, flags, pw1,
+                                                  wlen1, pw2, wlen2);
+                    if (alloc2)
+                        Helper0049F666CB(pw2);
+                }
+            }
+        }
+        if (alloc1)
+            Helper0049F666CB(pw1);
+        return result;
+    }
     if (g_0051C6CCCB == 2 || g_0051C6CCCB == zero) {
         int ansiCp;
         int useCp;
@@ -268,96 +362,7 @@ extern "C" int __crtCompareStringA(int locale, int flags,
         }
         return result;
     }
-    if (g_0051C6CCCB != one)
-        return 0;
-
-    alloc1 = zero;
-    alloc2 = zero;
-    result = zero;
-    if (cp == zero)
-        cp = g_0051C658CB;
-    if (len1 == zero || len2 == zero) {
-        CCpInfoCB info;
-        // LeadByte walk is unsigned in orig (jb, not jl): the
-        // real CPINFO LeadByte is BYTE, so p is unsigned char *
-        // and the range compares need no casts (rounds 1-4
-        // cast char operands, which promoted to signed int).
-        const unsigned char *p;
-        if (len1 == len2)
-            return 2;
-        else if (len2 > one)
-            return one;
-        else if (len1 > one)
-            return 3;
-        else if (Import004B2170CB(cp, &info) == 0)
-            return 0;
-        if (len1 > 0) {
-            if (info.m_0 < 2)
-                return 3;
-            for (p = info.m_6; *p != 0; p += 2) {
-                if (p[1] == 0)
-                    return 3;
-                if ((unsigned char)src1[0] >= p[0] &&
-                    (unsigned char)src1[0] <= p[1])
-                    return 2;
-            }
-            return 3;
-        }
-        if (len2 > 0) {
-            if (info.m_0 < 2)
-                return one;
-            for (p = info.m_6; *p != 0; p += 2) {
-                if (p[1] == 0)
-                    return one;
-                if ((unsigned char)src2[0] >= p[0] &&
-                    (unsigned char)src2[0] <= p[1])
-                    return 2;
-            }
-            return one;
-        }
-    }
-
-    wlen1 = Import004B2054CB(cp, 9, src1, len1, (unsigned short *)zero, zero);
-    if (wlen1 == 0)
-        return 0;
-    __try {
-        pw1 = (unsigned short *)_alloca(wlen1 * 2);
-    } __except (1) {
-        Helper004AB999CB();
-        pw1 = 0;
-    }
-    if (pw1 == 0) {
-        pw1 = (unsigned short *)Helper0049F654CB(wlen1 * 2);
-        if (pw1 == 0)
-            return 0;
-        alloc1 = one;
-    }
-    if (Import004B2054CB(cp, one, src1, len1, pw1, wlen1)) {
-        wlen2 = Import004B2054CB(cp, 9, src2, len2, (unsigned short *)zero, zero);
-        if (wlen2) {
-            __try {
-                pw2 = (unsigned short *)_alloca(wlen2 * 2);
-            } __except (1) {
-                Helper004AB999CB();
-                pw2 = 0;
-            }
-            if (pw2 == 0) {
-                pw2 = (unsigned short *)Helper0049F654CB(wlen2 * 2);
-                if (pw2)
-                    alloc2 = one;
-            }
-            if (pw2) {
-                if (Import004B2054CB(cp, one, src2, len2, pw2, wlen2))
-                    result = Import004B2148CB(locale, flags, pw1,
-                                              wlen1, pw2, wlen2);
-                if (alloc2)
-                    Helper0049F666CB(pw2);
-            }
-        }
-    }
-    if (alloc1)
-        Helper0049F666CB(pw1);
-    return result;
+    return 0;
 }
 
 // ---- 0x004a3fce (__output) ----
@@ -386,23 +391,22 @@ struct CUnicodeStringCB {
 extern "C" int _output(CFileCB *stream, const char *format,
                        char *arglist)
 {
-    // Round 8 write_char ternary was inert (2010 code =
-    // orig code; judged 2042 includes the 32 B jump table
-    // in the .text gap -- coordinator table allowance, not
-    // a code-size gap).  Obj still keeps esi=0 (mov
-    // [ebp-x],esi / cmp eax,esi) where orig has xor eax
-    // zero stores and and dword [ebp-x],0, and the slot map
-    // is shifted (obj chained stores [ebp-0x44]/-0x4c/
-    // -0x64, orig [ebp-0x48]/-0x4c/-0x60 = textlen/
-    // charsout/mallocbuf, state zero in ecx).  Round 9:
-    // declaration initializers instead of the round-7
-    // chained assignment -- initializer order is the slot
-    // steering, and state=0 at declaration keeps it in ecx
-    // at loop entry as orig.
-    int charsout = 0;
+    // B18: obj code 2010 = orig code 2010; judged 2042
+    // includes the 32 B jump table in the .text gap
+    // (coordinator table allowance, not a code-size gap;
+    // prefix-exactness cannot be judged until the table
+    // is accounted).  Orig entry stores, in order:
+    // textlen [ebp-0x48]=0, charsout [ebp-0x4c]=0,
+    // mallocbuf [ebp-0x60]=0 (xor eax), state=0 in ecx
+    // only (slot [ebp-0x70] first written in the loop).
+    // R9 declaration initializers (charsout/textlen/
+    // mallocbuf/state) kept 2010 but in the wrong store
+    // order; B18 declares in orig store order and assigns
+    // state separately before the loop.
     int textlen = 0;
+    int charsout = 0;
     char *mallocbuf = 0;
-    int state = 0;
+    int state;
     int flags;
     int width;
     int precision;
@@ -421,6 +425,7 @@ extern "C" int _output(CFileCB *stream, const char *format,
     char tmpbuf[8];
     char ch;
 
+    state = 0;
     while ((ch = *format++) != 0 && charsout >= 0) {
         int cls;
         if (ch >= ' ' && ch <= 'x')
@@ -827,11 +832,12 @@ extern "C" int _output(CFileCB *stream, const char *format,
 // esi,[ebp+0xc] reload after inc calls, add [ebp+0x10],4)
 // with ch in esi, edi as zero, xor eax zero stores at
 // entry -- no global promotion/CSE.  Round 9:
-// optimize("g",off) scoped to _input (SEH frame already
-// ebp-based, so the g-off frame cost does not apply);
-// /Os shapes (pop ecx) are orig, so "s" stays on.  This
-// is the last function in the file, no restore needed.
-#pragma optimize("g", off)
+// optimize("g",off) scoped to _input FALSIFIED by CI
+// (B17: obj 4527 vs orig 3452 -- g-off is catastrophic
+// on CRT SEH, likewise optimize("t")).  B18 removes
+// both pragmas; expected back to the round-8 plain
+// form (~3425, format promoted to edi vs orig home
+// slot -- that register wall remains).
 extern "C" int _input(CFileCB *stream, const char *format,
                       char *arglist)
 {
@@ -1405,4 +1411,3 @@ done:
     return nassigned;
 }
 
-#pragma optimize("t", on)

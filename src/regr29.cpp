@@ -232,7 +232,14 @@ static int Func00404B90(void *amx, int index)
 // Round 9: exact 9570277 body restored (see neighbor-context
 // note above); R6-R8 locals/address-taken/volatile forms
 // dropped.
-static int Func00404BE0(void *amx, int port, void *host, int size)
+// Batch 18 R1: parameter order (port, host, size, amx) --
+// orig tailored convention is amx in ESI with port/host/size
+// as stack args in that order (port [esp+0x1c] htons arg,
+// host pushed to send, size in EBP/return). Declaring amx
+// last lets tailoring seat only amx in a register while the
+// first three stay stack-seated; mangling becomes
+// ?Func00404BE0@@YAHHPAXH0@Z (coordinator row update).
+static int Func00404BE0(int port, void *host, int size, void *amx)
 {
     if (g_004ED060 >= 0) {
         struct {
@@ -279,7 +286,7 @@ int anchor29_df0(void *amx, void *nodep)
     }
     // Round 9: exact 9570277 call expression restored
     // (R5 field-form store-back dropped).
-    return Func00404BE0(buf, port, cell, node->m_8 << 2) > 0;
+    return Func00404BE0(port, cell, node->m_8 << 2, buf) > 0;
 }
 
 // Round 9 following neighbor (verbatim 9570277, renamed;

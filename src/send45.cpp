@@ -198,7 +198,19 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // uninitialized and assigned i = 0 inside each arm of
     // the ACK branch (see below), so the zero is
     // materialized per-arm in EBX and i owns a slot.
-    unsigned int i;
+    // Batch 18: i zeroed at declaration AND the priority
+    // for-loop has no init, so i is live across the ACK
+    // branch and resend loop (round 5 i-init with for-init
+    // re-zeroing, and round 7 i=0 before the resend loop
+    // with for-init, both let the compiler prove the zero
+    // dead until priority entry: obj 1590, frame 0x28, no
+    // EBX zero).  Orig materializes mov ebx,0 in the
+    // Serialize arm / xor ebx,ebx in the needWrite0 arm,
+    // keeps EBX=0 through the resend loop (cmp eax,ebx,
+    // mov [edi+4],ebx wrap stores) and spills it to the
+    // i slot at priority entry (frame 0x2c).  TU split
+    // (round 9) alone was inert: still 1590 vs orig 1595.
+    unsigned int i = 0;
 
     maxBits = mtuSize - 0x1c;
     if (m_484.Get())
@@ -292,7 +304,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     }
 
     // Drain the 4 priority queues.
-    for (i = 0; i < 4; i++) {
+    for (; i < 4; i++) {
         CQueue45 *q = &m_68[i];
         while (QueueSize45(q) > 0) {
             int size;

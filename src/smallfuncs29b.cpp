@@ -46,8 +46,14 @@ struct CNode29 { CNode29 *m_0; int m_4; char *m_8; int m_c; int m_10; };
 struct CParams29 { int m_0; int m_4; int m_8; int m_c; int m_10; };
 
 // Shaped dummy for 0x004047D0 (edi = addr in orig).
-__declspec(noinline) static char *Dummy004047D0(int addr)
+// Batch 18 r1: volatile dummy params + register
+// aliases throughout this TU pin the static register
+// conventions at call sites (orig 404910 edi=addr,
+// eax=head/ebx=name, esi=headp, ebx=node/edi=name;
+// 404DF0 esi=buf; plain dummies obj -33/-5).
+__declspec(noinline) static char *Dummy004047D0(volatile int addr0)
 {
+    register int addr = addr0;
     int len;
     Helper004031D0(addr, &len);
     char *buf = (char *)Helper0049F654(len + 4);
@@ -56,9 +62,9 @@ __declspec(noinline) static char *Dummy004047D0(int addr)
 }
 
 // Shaped dummy for 0x00404480 (esi = head ptr in orig).
-__declspec(noinline) static void *Dummy00404480(void **headp)
+__declspec(noinline) static void *Dummy00404480(void **volatile headp)
 {
-    CNode29 **head = (CNode29 **)headp;
+    register CNode29 **head = (CNode29 **)headp;
     CNode29 *node = (CNode29 *)Helper0049F654(0x10);
     if (!node)
         return 0;
@@ -71,10 +77,12 @@ __declspec(noinline) static void *Dummy00404480(void **headp)
 }
 
 // Shaped dummy for 0x004044D0 (ebx = node, edi = str in orig).
-__declspec(noinline) static void Dummy004044D0(void *nodep, const char *str,
+__declspec(noinline) static void Dummy004044D0(void *volatile nodep,
+                                               const char *volatile str0,
                                                int a, int b)
 {
-    CNode29 *node = (CNode29 *)nodep;
+    register CNode29 *node = (CNode29 *)nodep;
+    register const char *str = str0;
     int len = (int)strlen(str) + 1;
     char *copy = (char *)Helper0049F654(len);
     if (!copy)
@@ -88,11 +96,13 @@ __declspec(noinline) static void Dummy004044D0(void *nodep, const char *str,
 }
 
 // Shaped dummy for 0x00404530 (eax = head ptr, ebx = str).
-__declspec(noinline) static void *Dummy00404530(void **headp, const char *str,
+__declspec(noinline) static void *Dummy00404530(void **volatile headp,
+                                                const char *volatile str0,
                                                 int type, int code,
                                                 void **outp)
 {
-    CNode29 **head = (CNode29 **)headp;
+    register CNode29 **head = (CNode29 **)headp;
+    register const char *str = str0;
     CNode29 **out = (CNode29 **)outp;
     CNode29 *prev = (CNode29 *)head;
     CNode29 *node = *head;
@@ -119,8 +129,9 @@ __declspec(noinline) static void *Dummy00404530(void **headp, const char *str,
 
 // Shaped dummy for 0x00404BE0 (esi = buf, port/host/size on
 // stack in orig; variadic tail forces them to the stack).
-__declspec(noinline) static int Dummy00404BE0(void *buf, ...)
+__declspec(noinline) static int Dummy00404BE0(void *volatile buf0, ...)
 {
+    register void *buf = buf0;
     if (buf && ((char *)buf)[0])
         return Helper0049F334(buf);
     return -1;
@@ -137,22 +148,27 @@ __declspec(noinline) static int Dummy00404BE0(void *buf, ...)
 // order, and cleans each call separately, pop ecx after
 // fflush -- the switch layout, without the /Ot cleanup
 // batching that sank the earlier switch attempt).
-__declspec(noinline) static void Func00404150(int ch, int *col)
+// Batch 18 r1: register params + volatile col update
+// (orig eax=ch/esi=col, col load after putchar,
+// add esp,4, push imm, store, fflush, pop ecx --
+// separate cleanups; r9 obj batched, 90 vs 93).
+__declspec(noinline) static void Func00404150(register int ch,
+                                              register int *col)
 {
     switch (ch) {
     case 8:
         Helper0049F565(8);
-        (*col)--;
+        *(volatile int *)col = *col - 1;
         Helper0049F334(g_004EBE38);
         break;
     case 13:
         Helper0049F565(10);
-        (*col)++;
+        *(volatile int *)col = *col + 1;
         Helper0049F334(g_004EBE38);
         break;
     default:
         Helper0049F565((signed char)ch);
-        (*col)++;
+        *(volatile int *)col = *col + 1;
         Helper0049F334(g_004EBE38);
         break;
     }
@@ -222,7 +238,7 @@ int Func00404DF0(void *amx, void *nodep)
     int len;
     int port = 0x26ca;
     int *cell2;
-    char *buf;
+    register char *buf;
     Helper00403100(amx, node->m_4, &cell);
     Helper00403100(amx, node->m_c, &cell2);
     Helper004031D0((int)cell2, &len);
@@ -237,7 +253,7 @@ int Func00404DF0(void *amx, void *nodep)
         int size = len + 1;
         buf = (char *)_alloca(size);
         if (buf) {
-            char *colon;
+            register char *colon;
             Helper00403350(buf, (int)cell2, 0, size);
             colon = Helper0049F8C0(buf, ':');
         // Round 7: named rest = colon + 1 (obj 211 vs orig
@@ -245,7 +261,7 @@ int Func00404DF0(void *amx, void *nodep)
         // and pushes EBX to atoi, keeping rest live across
         // the call in a callee-saved register).
             if (colon) {
-                char *rest = colon + 1;
+                register char *rest = colon + 1;
                 if (Helper0049F7F5((signed char)*rest)) {
                     *colon = 0;
                     port = Helper0049F7F0(rest);

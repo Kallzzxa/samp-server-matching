@@ -252,6 +252,12 @@ static __forceinline void ClearProcessTick(PluginData_s *pPluginData)
     pPluginData->ProcessTick = NULL;
 }
 
+// Batch 18 R1: optimize("s",off) scoped to LoadPlugin only
+// (favor speed: orig imm NULL stores + test compares, no
+// ebx=0 zero register; obj 345 vs 360) plus volatile loads
+// for the Load/Supports tests below so no cmp reg,ebx use
+// keeps the zero register alive. LoadPlugins untouched.
+#pragma optimize("s", off)
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {
     // Orig zeroing shape (edx=this, ecx=0, esi after) is the
@@ -267,7 +273,8 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     pPluginData->Unload = (Unload_t)GetProcAddress(pPluginData->hModule, "Unload");
     pPluginData->Supports = (Supports_t)GetProcAddress(pPluginData->hModule, "Supports");
 
-    if (pPluginData->Load && pPluginData->Supports) {
+    if (*(volatile Load_t *)&pPluginData->Load &&
+        *(volatile Supports_t *)&pPluginData->Supports) {
         pPluginData->dwSupportFlags = pPluginData->Supports();
         if ((int)(pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) {
             // Orig reloads dwSupportFlags for the log argument
@@ -311,6 +318,8 @@ cleanup:
     delete pPluginData;
     return FALSE;
 }
+
+#pragma optimize("", on)
 
 // 0x0046a740
 void CPlugins::LoadPlugins(const char *szSearchPath)

@@ -213,10 +213,13 @@ void *Func004092D0(char *volatile s)
 // seat EBP (cp=ESI, buf=EDI unchanged in both).
 void *Func00409340(unsigned short *volatile s)
 {
+    // Batch 18 R1: register-hint all four locals in orig seat
+    // order (len=EBX, str=EBP, cp=ESI, buf=EDI); R9 hinted only
+    // len/str and str still won EBX.
     register int len;
     register unsigned short *str = s;
-    void *buf;
-    int cp;
+    register int cp;
+    register void *buf;
     cp = Import004B205C() == 0;
     len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
     buf = Helper0049F654(len);

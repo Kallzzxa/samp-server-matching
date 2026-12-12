@@ -276,6 +276,29 @@
 //    operand/code/data slot rotation (obj 0x2c/0x30/0x34,
 //    orig 0x34/0x2c/0x30), pri not the early zero
 //    register, alt RMW forms, shared dispatch tails.
+//  - Batch 18 round 1 (obj 5160 vs orig 5176, -16): two
+//    structural levers.  (1) `data` is now `register`:
+//    orig allocation pri=EBX, data=ESI, amx=EDI, cip=EBP
+//    vs obj amx/data swapped, i.e. orig assigned data a
+//    callee-saved register before the amx parameter;
+//    the hint is meant to raise data's allocator priority
+//    so it takes ESI and amx falls to EDI.  Size-neutral
+//    in expectation (esi/edi encodings are equal length;
+//    only the PUSH_R/FILL/MOVS/CMPS home-slot reloads
+//    change displacement).  The round-5 all-register
+//    experiment predates &pri and does not isolate this.
+//    (2) Divide-error tail family split: orig has three
+//    AMX_ERR_DIVIDE tails in two load orders -- SDIV and
+//    UDIV_ALT share the stk-first tail at 0x402d9c, while
+//    SDIV_ALT (0x402d66) and UDIV (0x402d81) use the
+//    hea-first RETURN_ERROR order.  SDIV/UDIV_ALT now
+//    write the stk-first order explicitly so VC cannot
+//    cross-jump all four sites into one tail.  Expected
+//    +17..+22 (one duplicated 22 B tail less the jump),
+//    landing ~5177-5182 if (1) is neutral; if obj already
+//    kept two tails this is a no-op and the -16 is
+//    elsewhere (dispatch-tail sharing / alt RMW excess
+//    are the next levers, not combined here).
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memcmp)
@@ -469,7 +492,7 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
     cell codesize;
     AMX_HEADER *hdr;
     cell operand;
-    unsigned char *data;
+    register unsigned char *data;
     unsigned char *code;
     volatile cell hea;
     cell frm;
@@ -923,8 +946,13 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
              * are left for a later round: binding all three
              * would trim ~40 B and overshoot the +4 gap. */
             cell _alt = alt;
-            if (_alt == 0)
-                RETURN_ERROR(AMX_ERR_DIVIDE);
+            if (_alt == 0) {
+                /* Batch 18: stk-first tail, as orig 0x402d9c
+                 * (shared with UDIV_ALT); see header. */
+                amx->stk = reset_stk;
+                amx->hea = reset_hea;
+                return AMX_ERR_DIVIDE;
+            }
             operand = (pri % _alt + _alt) % _alt;
             pri = (pri - operand) / _alt;
             alt = operand;
@@ -967,8 +995,13 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
              * emitted two divs plus operand spill/reload
              * (block 47 B vs orig 31 B). */
             cell _alt = alt;
-            if (pri == 0)
-                RETURN_ERROR(AMX_ERR_DIVIDE);
+            if (pri == 0) {
+                /* Batch 18: stk-first tail, as orig 0x402d9c
+                 * (shared with SDIV); see header. */
+                amx->stk = reset_stk;
+                amx->hea = reset_hea;
+                return AMX_ERR_DIVIDE;
+            }
             ucell _rem = (ucell)_alt % (ucell)pri;
             pri = (ucell)_alt / (ucell)pri;
             alt = (cell)_rem;

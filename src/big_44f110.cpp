@@ -270,6 +270,34 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // stays inline so +0x4e6 remains a control cluster,
         // and +0x60e/+0x72c are downstream coin-flips of the
         // same forest perturbation.
+        // Batch 18 round 1: round 9 (received-first locals)
+        // was neutral (same size 2341, ndiff 74, first diff
+        // +0x2d8), so statement order of the kbits locals is
+        // canonicalized like every earlier lever. New
+        // structural lever: local base pointers for the two
+        // u64 arrays whose staging copies interleave with
+        // the received-conversion tree in clusters +0x2d8 /
+        // +0x310 (orig loads [esi+0xe0] into ebx between the
+        // messageDataBitsSent[3] low load and its [esp+0x48]
+        // store; obj sinks the e0 load one slot later).
+        // Accessing the arrays through const base-pointer
+        // locals changes the staging loads' IL shape from
+        // member-offset (esi+disp) to base+index*8 while the
+        // folded addressing should stay [esi+0x30..0x6c], so
+        // the instruction multiset and size should be
+        // unchanged but the staging trees' scheduler
+        // priority vs the e0 tree may flip. Declared at the
+        // branch head, before elapsedTime, so their trees
+        // enter the forest first. If CI shows a retained
+        // pointer register (lea + disp0 loads, size change)
+        // or ndiff still 74, base pointers are canonicalized
+        // too; remaining levers are then packetloss hoisting
+        // and a per-unit /G7 scheduler-model trial (/G6 was
+        // inert, round 8).
+        unsigned __int64 * const messageDataBitsSent =
+            s->messageDataBitsSent;
+        unsigned __int64 * const messageTotalBitsSent =
+            s->messageTotalBitsSent;
         float elapsedTime =
             (Helper0044E910() - s->connectionStartTime) * 0.001f;
         double inverseElapsedTime = 1.0 / elapsedTime;
@@ -320,22 +348,22 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->messageSendBuffer[2], s->messageSendBuffer[3],
             s->messagesSent[0], s->messagesSent[1],
             s->messagesSent[2], s->messagesSent[3],
-            (s->messageDataBitsSent[0] + 7) >> 3,
-            (s->messageDataBitsSent[1] + 7) >> 3,
-            (s->messageDataBitsSent[2] + 7) >> 3,
-            (s->messageDataBitsSent[3] + 7) >> 3,
-            ((s->messageTotalBitsSent[0] - s->messageDataBitsSent[0]) +
+            (messageDataBitsSent[0] + 7) >> 3,
+            (messageDataBitsSent[1] + 7) >> 3,
+            (messageDataBitsSent[2] + 7) >> 3,
+            (messageDataBitsSent[3] + 7) >> 3,
+            ((messageTotalBitsSent[0] - messageDataBitsSent[0]) +
              7) >> 3,
-            ((s->messageTotalBitsSent[1] - s->messageDataBitsSent[1]) +
+            ((messageTotalBitsSent[1] - messageDataBitsSent[1]) +
              7) >> 3,
-            ((s->messageTotalBitsSent[2] - s->messageDataBitsSent[2]) +
+            ((messageTotalBitsSent[2] - messageDataBitsSent[2]) +
              7) >> 3,
-            ((s->messageTotalBitsSent[3] - s->messageDataBitsSent[3]) +
+            ((messageTotalBitsSent[3] - messageDataBitsSent[3]) +
              7) >> 3,
-            (s->messageTotalBitsSent[0] + 7) >> 3,
-            (s->messageTotalBitsSent[1] + 7) >> 3,
-            (s->messageTotalBitsSent[2] + 7) >> 3,
-            (s->messageTotalBitsSent[3] + 7) >> 3,
+            (messageTotalBitsSent[0] + 7) >> 3,
+            (messageTotalBitsSent[1] + 7) >> 3,
+            (messageTotalBitsSent[2] + 7) >> 3,
+            (messageTotalBitsSent[3] + 7) >> 3,
             (s->actualBitsReceived + s->badBitsReceived + 7) >> 3,
             (s->actualBitsReceived + 7) >> 3,
             (s->badBitsReceived + 7) >> 3,

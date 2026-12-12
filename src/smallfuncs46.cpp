@@ -130,9 +130,13 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
         m_438 = time;
         return;
     }
-    double elapsed = (double)(time - m_438);
-    elapsed *= 0.000001;
-    m_478 += elapsed * m_470;
+    // Batch 18: single-expression refill (upstream
+    // ReliabilityLayer::Update shape).  Orig fild / fmul
+    // 1e-6 / fmul m_470 / fadd m_478 / fst m_478 / fcomp
+    // m_470 with no elapsed slot traffic; the named
+    // elapsed local (rounds <=9, obj 1730 vs orig 1746)
+    // invites an fstp/reload pair the orig does not have.
+    m_478 += (double)(time - m_438) * 0.000001 * m_470;
     if (m_478 > m_470)
         m_478 = m_470;
     m_438 = time;
@@ -180,31 +184,26 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
         m_478 -= (double)(m_c0.m_0 + 0xe0);
     }
 
-    unsigned char was = m_480;
-    // Orig materializes now as mov edx,1 / xor edx,edx (full
-    // dword) yet compares bytes (cmp dl,1 / test dl,dl).
-    // bool forms (round 1) gave mov dl,1 / xor dl,dl; int
-    // now (rounds 2-4) kept the dword materialization but
-    // compares stayed dword (cmp edx,1) and edx stayed
-    // occupied, flipping ecx/edx allocation through the
-    // whole adjustment block and final loop.  Round 5:
-    // unsigned char now initialized from the comparison.
-    // That gave mov dl,1 / xor dl,dl (obj 1730 vs orig
-    // 1746).  Round 6: int now from a ternary (mov edx,1 /
-    // xor edx,edx, the orig materialization) with the
-    // compares narrowed through (unsigned char) casts
-    // (cmp dl,1 / test dl,dl, the orig compare width).
-    // Int now with plain compares was rounds 2-4
-    // (cmp edx,1); the byte-cast compares are untried.
-    int now = m_478 < limit ? 1 : 0;
-    m_480 = (unsigned char)now;
-    if ((unsigned char)now == 1 && was == 0) {
-        // Orig stores m_45c before m_458 here (the reverse
-        // of the end-of-adjustment block below).
+    // Batch 18: bool was/now (upstream belowLimit shape).
+    // Orig mov cl,[ebx+0x480] / fcomp limit / jp / mov
+    // edx,1 / xor edx,edx / cmp dl,1 / mov [ebx+0x480],dl
+    // / test cl,cl, and test dl,dl at the adjustment.
+    // Rounds 2-9 int/unsigned-char now with byte-cast
+    // compares all plateaued at obj 1730 vs orig 1746;
+    // a bool comparison result is the form VC7.1
+    // materializes as full-dword mov/xor with byte tests.
+    bool was = m_480 != 0;
+    bool now = m_478 < limit;
+    m_480 = now;
+    if (now && !was) {
+        // Orig stores m_45c/m_458 zero between the m_448
+        // and m_440 stores (eax zero register interleaved
+        // with the time computation); no t local (orig
+        // computes m_448 in ecx/eax and derives m_440 by
+        // adding 0x3d090 to the low dword in place).
+        m_448 = time + (unsigned int)(m_2d8 * 2000);
         m_45c = 0;
         m_458 = 0;
-        __int64 t = time + (unsigned int)(m_2d8 * 2000);
-        m_448 = t;
         m_440 = m_448 + 0x3d090;
         if (++m_450 == -1)
             m_450 = 0;
@@ -234,7 +233,7 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
         float ratio = (m_458 + m_45c != 0)
             ? (float)m_458 / ((float)m_458 + (float)m_45c)
             : 0.0f;
-        if ((unsigned char)now == 0) {
+        if (!now) {
             if (ratio > 0.02f) {
                 m_468 = m_470;
                 // Orig: fcomp 0.2 / test ah,0x41 / jne to the
@@ -288,11 +287,10 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
             }
         }
 
+        m_448 = time + (unsigned int)(m_2d8 * 2000) + 0x7a120;
+        m_440 = m_448 + 0x3d090;
         m_458 = 0;
         m_45c = 0;
-        __int64 t = time + (unsigned int)(m_2d8 * 2000) + 0x7a120;
-        m_448 = t;
-        m_440 = m_448 + 0x3d090;
         if (++m_450 == -1)
             m_450 = 0;
     }
@@ -337,14 +335,18 @@ struct CStr46 {
     ~CStr46();               // 0x00490740
 };
 
-// Orig frame layout: bsIn at esp+0x64, bsOut at esp+0x170
-// (adjacent, diff 0x10c), name esp+0x2a8, gpci esp+0x3b4,
-// auth esp+0x4b8, big object esp+0x5c0, frame 0x748. So the
-// BitStream locals here are 0x10c, not the 0x114 CBit46 used
-// by the matched BroadcastSync (do not shrink CBit46 itself).
+// Batch 18: BitStream size is the real 0x114 (same as
+// CBit46 in matched BroadcastSync).  Orig ctor/dtor sites
+// put bsIn at frame+0x4c and bsOut at frame+0x164 (lea
+// offsets differ by 0x118 = 0x114 + 4 alignment), name
+// after bsOut with the s2 temp in the gap, frame 0x748.
+// The 0x10c size (rounds <=9) shrank the pair by 0x10 and
+// pulled every later local off its orig offset; obj was
+// 1553 vs orig 1646.  CBit46s stays a separate type so
+// matched BroadcastSync's CBit46 is untouched.
 struct CBit46s {
     int m_0;
-    char _pad[0x10c - 0x4];
+    char _pad[0x114 - 0x4];
     CBit46s();                                   // 0x0044d8a0
     CBit46s(char *data, unsigned int bytes,
             unsigned char copy);                 // 0x0044d930
@@ -543,8 +545,11 @@ void Func0049CEA0(CPacket46 *packet)
     pool = g_004FC438_46->m_8;
     memset(name, 0, sizeof(name));
     unsigned short playerId = g_0051C18C_46->GetIndex46(addr);
-    CAddr46 addr2 = g_0051C18C_46->GetAddress46(playerId);
-    (void)addr2;
+    // Batch 18: discarded by-value return (orig push
+    // playerId / lea eax,[esp+0x24] sret temp / call
+    // [edx+0xe8], result never read).  A named addr2
+    // local owned a frame slot orig does not have.
+    g_0051C18C_46->GetAddress46(playerId);
     memset(auth, 0, sizeof(auth));
     memset(gpci, 0, sizeof(gpci));
 
@@ -642,29 +647,30 @@ void Func0049CEA0(CPacket46 *packet)
             unsigned int out = 0;
             big.Method0049CD80(auth, 0x10, 0, 0);
             big.Method0049B4C0(0x3e9, &out);
-            // Round 9: strings as expression temporaries.
-            // Named s1/s2 locals (rounds 7-8) gave direct
-            // dtor calls and an sbb reason decision; orig
-            // destroys both at a shared join under EH
-            // cleanup flags in ebx (flags slot =1 after
-            // the first B860, =3 after the second, test
-            // bl,2 / and ebx,~2 / call ~CStr46 on the s2
-            // temp at esp+0x28c, test bl,1 / call ~CStr46
-            // on the s1 temp at esp+0x3c, EH state back
-            // to 1), with reason stored as a byte in each
-            // arm -- the shape of temporaries living to
-            // the end of one full expression, the second
-            // constructed only in the ternary's else arm.
-            // Also orig compares the second size against
-            // 0 (cmp [eax+0x14],ebx / jbe reason=1), not
-            // > 1 as transcribed.
-            if (out == 0)
-                reason = big.Method0049B860(0x10).m_14 > 0x28
-                    ? 1
-                    : (big.Method0049B860(0x10).m_14 > 0
-                           ? 0 : 1);
-            else
+            // Batch 18: named s1/s2 locals in nested scopes.
+            // Round-9 expression temporaries regressed obj
+            // 1595 -> 1553 (orig 1646): the compiler dropped
+            // the EH cleanup-flag sequence.  Orig flags in
+            // ebx (=1 after first B860, =3 after second),
+            // shared join testing bl,2 / bl,1 before each
+            // ~CStr46, reason stored as a byte per arm, s1
+            // temp at esp+0x3c, s2 at esp+0x28c -- the shape
+            // of two scoped string locals, the second
+            // constructed only in the else arm, both live
+            // across the reason decision.  Orig compares
+            // the second size against 0 (cmp [eax+0x14],ebx
+            // / jbe reason=1).
+            if (out == 0) {
+                CStr46 s1 = big.Method0049B860(0x10);
+                if (s1.m_14 > 0x28) {
+                    reason = 1;
+                } else {
+                    CStr46 s2 = big.Method0049B860(0x10);
+                    reason = s2.m_14 > 0 ? 0 : 1;
+                }
+            } else {
                 reason = 1;
+            }
         }
         if (reason != 0) {
             Helper00491FA0_46("Invalid client connecting from %s",
@@ -1015,37 +1021,22 @@ static int ClampLen46(char *str, unsigned int max)
     return (int)len;
 }
 
-int Func0049E480(unsigned int ipIn, unsigned short port,
-                 char *dataIn, int lenIn, int sock)
+int Func0049E480(unsigned int ip, unsigned short port,
+                 char *data, int len, int sock)
 {
-    // Orig is data=EBX, ip=ESI, len=EDI, with EBP pushed
-    // at entry for the gamemode strlen walk in the 'i'
-    // case and frame 0x24 (push ebx/ebp/esi/edi, mov
-    // edi,len, cmp edi,4, mov ebx,data).  Rounds 5-8
-    // copy orders (data,len; ip,data,len; round-7
-    // function-scope 'i' locals; round-8 data,ip,len)
-    // were all inert: obj 1994 vs orig 1986, frame 0x18,
-    // len=EBX loaded before the ebp/esi/edi pushes,
-    // data=EDI, gamemode walk reusing EBX in the 'i'
-    // arm.  Round 9: register hints on the three copies
-    // in orig assignment order (data, ip, len ->
-    // ebx, esi, edi).  The allocator currently seats
-    // the first-tested copy (len) in EBX; a register
-    // hint is the remaining lever that speaks directly
-    // to callee-saved seating order without changing
-    // live ranges.  If data/ip/len seat as orig, the
-    // 'i' arm walk is forced into EBP as in orig.
-    register char *data = dataIn;
-    register unsigned int ip = ipIn;
-    register int len = lenIn;
-    // Round 3: buf/ptr shared across the 'i'/'c'/'d'
-    // cases (orig cross-jumps the c/d sendto+free tail
-    // and the shared return-1 epilogue at the end; per-
-    // case locals duplicated the tail and placed the
-    // return-1 block mid-function). The NPC-flag access
-    // casts i to unsigned short (orig movzx ecx,bx /
-    // mov eax,[esi+ecx*4+0x2de6c] with an int counter;
-    // plain m_2de6c[i] strength-reduced to a pointer walk).
+    // Batch 18: parameters used directly, no copies.
+    // Orig prolog sub esp,0x24 / push ebx,ebp,esi,edi /
+    // mov edi,[esp+0x44] (len) / cmp edi,4 / mov
+    // ebx,[esp+0x40] (data), ip loaded into esi only
+    // after the htons call.  Rounds 5-9 copy orders and
+    // register hints on data/ip/len copies were all inert
+    // (obj 1994 vs orig 1986, frame 0x18 vs orig 0x24,
+    // len/data homes swapped): the copies force all three
+    // loads at entry and own slots.  Direct parameter use
+    // lets the allocator home len/data/ip at first use,
+    // as in orig, and frees the copy slots toward the
+    // orig 0x24 frame.  Mangling unchanged (parameter
+    // names are not encoded).
     char *buf;
     char *ptr;
     // Round 4: pool at function scope, shared by the

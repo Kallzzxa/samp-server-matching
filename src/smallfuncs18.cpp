@@ -35,13 +35,17 @@ static int Helper0042E460(void *pMem, const char *z, int n,
                           unsigned char enc, void *xDel);
                           // sqlite3VdbeMemSetStr: ebx=pMem, ecx=z,
                           // n/enc stack, eax=xDel
-static int Helper00434630(void *pStmt, int i, const void *zData,
-                          int nData, void *xDel, unsigned char enc);
+static int Helper00434630(void *pStmt, int i,
+                          const void *volatile zData,
+                          volatile int nData, void *volatile xDel,
+                          volatile unsigned char enc);
                           // bindText: edi=pStmt, eax=i,
                           // zData/nData/xDel/enc stack
-static int Helper00436060(void *db, const char *zSql, int nBytes,
-                          int saveSqlFlag, void *pOld, void **ppStmt,
-                          const char **pzTail);
+static int Helper00436060(void *db, const char *volatile zSql,
+                          volatile int nBytes,
+                          volatile int saveSqlFlag,
+                          void *volatile pOld, void **ppStmt,
+                          const char **volatile pzTail);
                           // sqlite3LockAndPrepare: eax=db, esi=ppStmt,
                           // zSql/nBytes/flag/pOld/pzTail stack
 static void Helper0041DB50(void *pz, void *db, const char *fmt, ...); // sqlite3SetString: edi=pz, eax=db, fmt stack
@@ -81,8 +85,8 @@ extern void Helper0040DDD0(void *p, int a, int b);
 static int Helper00410230(void *a, int val); // eax=a, val stack
 extern void Helper0044AA60(int a, void *list, int b, int c, int d, int e);
 extern void Helper00407E50(void *p);
-static int Helper0040EF20(void *db, char *s); // FindDbName: EBX=db
-static int Helper004251B0(void *db, int v); // Checkpoint: EBX=db
+static int Helper0040EF20(register void *db, char *volatile s); // FindDbName: EBX=db
+static int Helper004251B0(register void *db, volatile int v); // Checkpoint: EBX=db
 static int Helper004340C0(void *db, int rc); // ApiExit: ESI=db, ECX=rc
 static int Helper00411540(int v);
 static void Helper0040D360(void *mem, int a, int b); // SetInt64: ESI=mem
@@ -296,11 +300,16 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // plus early-return tail so rc's live range ends at the
     // branch. SetString dummy reshaped faithfully below
     // (orig edi=pz / esi=db / ebx=z; R8 obj pz=esi).
+    // B18R1: fmt named local (obj 40 vs orig 41; orig
+    // push edi / call errmsg / push eax / mov eax,edi /
+    // mov edi,pz / call SetString / add esp,8). A named
+    // fmt live across the SetString argument setup should
+    // restore the two-pending-push cleanup shape.
     register void *db2 = db;
     int rc = Helper0042FC30(pStmt);
     if (rc) {
-        Helper0041DB50(pzErrMsg, db2,
-                       (const char *)Helper00423080(db2));
+        const char *fmt = (const char *)Helper00423080(db2);
+        Helper0041DB50(pzErrMsg, db2, fmt);
         return rc;
     }
     return 0;
@@ -888,9 +897,10 @@ static __declspec(noinline) int Helper0042FC30(void *obj)
 // slots for them (plain shape gave edx=pStmt, ecx=i, eax=zData);
 // pStmt/i stay register params, db local live across calls.
 static __declspec(noinline) int Helper00434630(void *pStmt, int i,
-                                               const void *zData,
-                                               int nData, void *xDel,
-                                               unsigned char enc)
+                                               const void *volatile zData,
+                                               volatile int nData,
+                                               void *volatile xDel,
+                                               volatile unsigned char enc)
 {
     // R9: address-take pointer locals removed (pzData/
     // pnData/pxDel/penc were four extra callee-saved
@@ -899,7 +909,12 @@ static __declspec(noinline) int Helper00434630(void *pStmt, int i,
     // (orig ebp=zData loaded from its stack slot);
     // nData/xDel/enc used directly after the call, as
     // stack loads in orig. pStmt should claim edi.
-    const void *z2 = zData;
+    // B18R1: zData/nData/xDel/enc are top-level volatile
+    // params (homed stack slots, orig rest-on-stack) and
+    // the z2 copy is gone, so the only callee-saved
+    // claimants are pStmt/i/rc (orig edi=pStmt, ebx=i,
+    // esi=rc; R9 obj=34 vs orig 36, pStmt on the stack
+    // at the 4346c0 wrapper). Only caller is 4346c0.
     // R7: no stmt/db locals at all; pStmt parameter used
     // directly throughout (edi=pStmt as in orig bindText,
     // db reloaded from [edi] at each use), i copied to ii
@@ -913,10 +928,10 @@ static __declspec(noinline) int Helper00434630(void *pStmt, int i,
     // edi for pStmt.
     int rc = Helper0042FD70(pStmt, i);
     if (rc == 0) {
-        if (z2 != 0) {
+        if (zData != 0) {
             char *pVar = *(char **)((char *)pStmt + 0x3c) +
                          (i - 1) * 40;
-            rc = Helper0042E460(pVar, (const char *)z2,
+            rc = Helper0042E460(pVar, (const char *)zData,
                                 nData, enc, xDel);
             if (rc == 0 && enc != 0)
                 rc = (int)Helper00423080(pVar);
@@ -933,12 +948,12 @@ static __declspec(noinline) int Helper00434630(void *pStmt, int i,
 // second call and the mutex leave, as an EDI grabber pushing
 // ppStmt to ESI (plain shape gave edi=ppStmt).
 static __declspec(noinline) int Helper00436060(void *db,
-                                               const char *zSql,
-                                               int nBytes,
-                                               int saveSqlFlag,
-                                               void *pOld,
+                                               const char *volatile zSql,
+                                               volatile int nBytes,
+                                               volatile int saveSqlFlag,
+                                               void *volatile pOld,
                                                void **ppStmt,
-                                               const char **pzTail)
+                                               const char **volatile pzTail)
 {
     // R7: faithful LockAndPrepare entry (*ppStmt = 0 first,
     // as in orig mov [esi],0), db copied to db2 (ebx=db2 in
@@ -957,23 +972,25 @@ static __declspec(noinline) int Helper00436060(void *db,
     // edi at 436170, orig esi=ppStmt / edi=rc) and the
     // faithful rc==0x11 (SQLITE_SCHEMA) retry branch
     // added so rc claims edi.
+    // B18R1: zSql/nBytes/saveSqlFlag/pOld/pzTail are
+    // top-level volatile params (homed stack slots, orig
+    // all on the stack) instead of five address-take
+    // pointer locals that were extra callee-saved
+    // claimants; remaining claimants rc/db2/ppStmt
+    // (orig edi=rc, ebx=db, esi=ppStmt; R9 obj=40 vs
+    // orig 38 at 436170). Only caller is 436170.
     int rc = 0;
     void *db2 = db;
-    const char **pz = &zSql;
-    int *pnBytes = &nBytes;
-    int *pflag = &saveSqlFlag;
-    void **ppOld = &pOld;
-    const char ***ppzTail = &pzTail;
     *ppStmt = 0;
     Helper00407E50(*(void **)((char *)db2 + 0x44));
-    rc = Helper0041D7C0(*pnBytes + *pflag + (int)*pz);
+    rc = Helper0041D7C0(nBytes + saveSqlFlag + (int)zSql);
     if (rc == 0x11)
         rc = Helper0041D7C0(rc);
-    if (*ppzTail)
-        **ppzTail = *pz + rc;
+    if (pzTail)
+        *pzTail = zSql + rc;
     rc = Helper0041D7C0(rc);
     Helper00407E90(*(void **)((char *)db2 + 0x44));
-    *ppStmt = *ppOld;
+    *ppStmt = pOld;
     if (*ppStmt)
         rc++;
     return rc;
@@ -1096,8 +1113,13 @@ static __declspec(noinline) int Helper0042FC60(void *obj, void *z, int n,
     // using pMem after the call, so rc/pMem claim
     // edi/ebx and obj falls to esi (orig lea ebx,[esi+8];
     // R7/R8 obj=edi at both wrappers, same size).
+    // B18R1: volatile rc local -- rc is homed on the
+    // stack instead of claiming esi and pushing obj to
+    // edi at both wrappers (R9 3-byte diff push edi /
+    // mov edi / pop edi; orig esi=obj, ebx=pMem). Only
+    // callers are Func0042FC90/0042FCB0.
     void *pMem = (char *)obj + 8;
-    int rc = Helper0042E460(pMem, (const char *)z, n, enc, xDel);
+    volatile int rc = Helper0042E460(pMem, (const char *)z, n, enc, xDel);
     if (rc == 0x12)
         Helper0042EA10(obj);
     else if (rc == 7)
@@ -1295,11 +1317,17 @@ static __declspec(noinline) int Helper004308F0(void *pParse, void *zName)
     // 435c10, caller emitted no mov eax,ebx and a dead
     // mov edi,edi pad in the loop). Second branch uses
     // db/pParse only.
+    // B18R1: zName consumed by the first call before
+    // pParse is dereferenced (R9 1-byte diff at 435c10:
+    // mov edx,ebx vs orig mov eax,ebx -- zName arrived
+    // in edx; dead-after-first-use should seat eax, as
+    // pName does in Helper00416430). Only caller 435c10.
+    int pColl = Helper0041D7C0((int)zName);
     void **ppParse = &pParse;
     void *db = *(void **)*ppParse;
     int enc = ((unsigned char *)db)[0x49];
     int initbusy = ((unsigned char *)db)[0x7c];
-    int pColl = Helper0041D7C0((int)zName + enc + initbusy);
+    pColl += enc + initbusy;
     if (!initbusy && !pColl)
         pColl = Helper0041D7C0((int)db + (int)*ppParse);
     return pColl;
@@ -1467,7 +1495,8 @@ static __declspec(noinline) void Helper0040AC90(void *p0)
     p[0x1a] = 1;
 }
 
-static __declspec(noinline) int Helper0040EF20(void *db, char *s)
+static __declspec(noinline) int Helper0040EF20(register void *db,
+                                               char *volatile s)
 {
     // sqlite3FindDbName upstream. Orig: ebx=db, zName on the
     // stack. Db is 16 bytes, zName at +0.
@@ -1483,10 +1512,15 @@ static __declspec(noinline) int Helper0040EF20(void *db, char *s)
     // db seats ebx here, the 4374a0 caller copies
     // (mov edx,esi / mov ebx,esi, obj=118) should vanish
     // and db/iDb/str rotate to ebx/esi/edi as in orig.
+    // B18R1: register db + volatile s param (homed
+    // stack, orig s on stack/ebp) + volatile n local,
+    // so db/i/pDb are the only callee-saved claimants
+    // and db can seat ebx (R9 obj=118 vs orig 116 at
+    // 4374a0, caller copies remained). Only caller 4374a0.
     int i = -1;
     if (s) {
         char *pDb;
-        int n = (int)strlen(s);
+        volatile int n = (int)strlen(s);
         for (i = ((int *)db)[1] - 1,
              pDb = *(char **)((char *)db + 8) + i * 16;
              i >= 0; i--, pDb -= 16) {
@@ -1498,13 +1532,17 @@ static __declspec(noinline) int Helper0040EF20(void *db, char *s)
     return i;
 }
 
-static __declspec(noinline) int Helper004251B0(void *db, int idx)
+static __declspec(noinline) int Helper004251B0(register void *db,
+                                               volatile int idx)
 {
     // sqlite3Checkpoint upstream: rc = OK; for (i = 0; i < db->nDb
     // && rc == OK; i++) if (i == iDb || iDb == MAX_ATTACHED) {
     // pBt = db->aDb[i].pBt; if (pBt) { if (BtreeIsInReadTrans(pBt))
     // rc = LOCKED; else { BtreeEnter; rc = PagerCheckpoint;
     // BtreeLeave; } } } Orig: ebx=db, iDb on the stack.
+    // B18R1: register db + volatile idx param (homed
+    // stack, orig iDb on the stack) so db seats ebx at
+    // the 4374a0 call site. Only caller is 4374a0.
     int rc = 0;
     int i;
     for (i = 0; i < ((int *)db)[1] && rc == 0; i++) {

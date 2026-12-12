@@ -285,13 +285,23 @@ scan:
     // into EDX, mov cl,[edx+edi], lea eax,[edx+edi], second
     // -1 tail after the loop; r8 inline else pushed
     // ebx/esi/edi up front and used add eax,edi, 160 vs 161).
+    // Batch 18 r1: do-while scan, signed i/offset in
+    // registers (orig cmp word [esi+8],bx / jbe entry,
+    // movzx+cmp+jc bottom, push ebx/edi only here;
+    // r9 for-loop obj 167 vs orig 161).
     {
-    int offset = 0;
-    for (unsigned int i = 0; i < m_8; i++, offset += 0xcb8) {
-        char *base = (char *)m_33c;
-        CElem004538A0 *elem = (CElem004538A0 *)(base + offset);
-        if (elem->m_0 && elem->m_1.Equal(&id))
-            return i;
+    register int i = 0;
+    register int offset = 0;
+    if (i < m_8) {
+        do {
+            char *base = (char *)m_33c;
+            CElem004538A0 *elem =
+                (CElem004538A0 *)(base + offset);
+            if (elem->m_0 && elem->m_1.Equal(&id))
+                return i;
+            i++;
+            offset += 0xcb8;
+        } while (i < m_8);
     }
     }
     return -1;
@@ -469,7 +479,10 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     int vv = v;
     volatile CElem0045C3D0 *vo = o;
     vo->m_30 = size * 8;
-    int uu = unused;
+    // Batch 18 r1: volatile load pins unused=ECX load
+    // between m_30 and m_28 stores (r9 plain uu load
+    // sank below the zero stores, diff at +0x60).
+    int uu = *(volatile int *)&unused;
     vo->m_28 = 0;
     vo->m_2c = 0;
     vo->m_20 = vv;
@@ -658,18 +671,18 @@ CUnk00463450::CUnk00463450()
     // zero stores key then val, raw allocation stored
     // straight into the val slot; r8 separate locals put
     // val low with an extra new-temp slot, frame 0x10).
-    struct CPair00463450 {
-        void *key;
-        CObj00463450 *val;
-    };
-    CPair00463450 p;
-    p.key = 0;
-    p.val = 0;
-    Helper00462DE0((int *)&p.val, (int *)&p.key);
-    p.val = new CObj00463450;
-    p.val->Method0044E700(g_obj004CE240);
-    p.key = 0;
-    Method004633B0((int *)&p.key, (int *)&p.val);
+    // Batch 18 r1: void* pair array, key low / val high
+    // (orig frame 0xc key+val+this-spill, raw alloc
+    // stored straight into val slot; r9 typed pair
+    // struct kept a new-expression temp, frame 0x10).
+    void *p[2];
+    p[0] = 0;
+    p[1] = 0;
+    Helper00462DE0((int *)&p[1], (int *)&p[0]);
+    p[1] = new CObj00463450;
+    ((CObj00463450 *)p[1])->Method0044E700(g_obj004CE240);
+    p[0] = 0;
+    Method004633B0((int *)&p[0], (int *)&p[1]);
 }
 
 // 0x004636c0 (ctor: member subobject ctor at +0)
@@ -771,24 +784,30 @@ void CUnk00465320::Wrap()
     // cursor EDX recomputed from ESI, both heads
     // 16-aligned, 92 bytes; r8 scoped decls strength-
     // reduced to ECX/EDI/ESI/EDX at 73).
+    // Batch 18 r1: register locals + nested do-while
+    // countdowns (orig jmp straight to aligned outer
+    // head, dec ebp/edi + jnz bottoms, zero=EBX,
+    // cursor=ESI, inner cursor=EDX, 92 bytes; r9
+    // for-loops strength-reduced to 73).
     char *base = (char *)this;
-    int zero = 0;
-    int i = 2000;
-    int *p = (int *)(base + 0xf46280);
-    int j;
-    int *q;
-    for (; i != 0; i--) {
+    register int zero = 0;
+    register int i = 2000;
+    register int *p = (int *)(base + 0xf46280);
+    register int j;
+    register int *q;
+    do {
         p[-0x1f40 / 4] = zero;
         p[0] = zero;
         p[-0x7a5080 / 4] = zero;
         q = p - 0xf46280 / 4;
-        for (j = 1000; j != 0; j--) {
+        j = 1000;
+        do {
             q[0] = zero;
             q[0x7a3140 / 4] = zero;
             q += 0x1f40 / 4;
-        }
+        } while (--j != 0);
         p++;
-    }
+    } while (--i != 0);
 }
 
 // 0x00467c60 (file CRC32, returns byte count)

@@ -256,7 +256,12 @@ extern "C" int _ms_p5_test_fdiv(void)
     // volatile-write/plain-read x -- quotient evaluates
     // first from memory, final op is fsubr mem, no x
     // held across the division.
-    s.z = -((s.x / s.y) * s.y - s.x);
+    // Batch 18: plain-difference form on the R8/R9
+    // volatile-write/plain-read x (R8 plain without the
+    // volatile write forwarded x in st(1), 64 same-size;
+    // R9 negated form was 66 vs orig 64).  Expected orig
+    // fstp x / fld x / fdiv y / fmul y / fsubr [ebp-0x10].
+    s.z = s.x - (s.x / s.y) * s.y;
     if (s.z > 1.0)
         return 1;
     return 0;
@@ -558,15 +563,19 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // is the idiom-recognized zero loop).
     volatile int carry;
     carry &= 0;
-    int b = bit - 1;
-    int i = (b + 1) / 32;
-    int s = 31 - (b + 1) % 32;
+    // Batch 18: bit-terms division/modulo (matched
+    // _IncMan idiom in this TU: bit/32 and bit%32 share
+    // one idiv, remainder feeds s; R9 (b+1) forms were
+    // obj 117 vs orig 114).  Orig edi=bit-1, lea edi+1
+    // for the division and the first call.
+    int i = bit / 32;
+    int s = 31 - bit % 32;
     // Named mask: orig keeps 1<<s in EDX across the calls
     // and reuses it (or edx,-1; shl) for the tail mask.
     unsigned int mask = 1u << s;
     if (m[i] & mask) {
-        if (!Helper004AD47A(m, b + 1)) {
-            carry = Helper004AD4AC(m, b);
+        if (!Helper004AD47A(m, bit)) {
+            carry = Helper004AD4AC(m, bit - 1);
         }
     }
     m[i] &= (unsigned int)-1 << s;
