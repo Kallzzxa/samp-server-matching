@@ -291,19 +291,27 @@ static int Func00411CD0(const char *zMod,
         Helper004076B0_45(p);
         rc = 0;
         rRounder = r < 0 ? -0.5 : +0.5;
-        // B18R7: year arm grouped with hour (both
-        // n == 4).  Orig dispatch is n==3 day /
-        // n==4 hour, strcmp fail falls to the year
-        // compare / n==6 minute, fail to second /
-        // n==5 month; the day/hour/minute/second/
-        // month/year source order (obj = orig size,
-        // bytes differ) cannot emit that grouping.
-        if (n == 3 && strcmp(z, "day") == 0) {
-            p->m_0 += (__int64)(r * 86400000.0 + rRounder);
-        } else if (n == 4 && strcmp(z, "hour") == 0) {
-            p->m_0 += (__int64)(r * (86400000.0 / 24.0) +
-                                rRounder);
-        } else if (n == 4 && strcmp(z, "year") == 0) {
+        // B18R8: nested switch(n) dispatch.  B18R7's
+        // flat else-if chain repeating the n == 4 /
+        // n == 6 tests regressed obj 1757 -> 1773 vs
+        // orig 1757; orig tests n once per group
+        // (cmp edi,3 / 4 / 6 / 5, strcmp fail falls to
+        // the second compare in the group, then to
+        // the rc = 1 join).  A switch with the groups
+        // in orig order 3/4/6/5 is that shape.
+        switch (n) {
+        case 3:
+            if (strcmp(z, "day") == 0) {
+                p->m_0 += (__int64)(r * 86400000.0 + rRounder);
+            } else {
+                rc = 1;
+            }
+            break;
+        case 4:
+            if (strcmp(z, "hour") == 0) {
+                p->m_0 += (__int64)(r * (86400000.0 / 24.0) +
+                                    rRounder);
+            } else if (strcmp(z, "year") == 0) {
             int y = (int)r;
             Helper00407A90_45(p);
             p->m_8 += y;
@@ -312,14 +320,25 @@ static int Func00411CD0(const char *zMod,
             if (y != r)
                 p->m_0 += (__int64)((r - y) * 365.0 * 86400000.0 +
                                     rRounder);
-        } else if (n == 6 && strcmp(z, "minute") == 0) {
-            p->m_0 += (__int64)(r * (86400000.0 / (24.0 * 60.0)) +
-                                rRounder);
-        } else if (n == 6 && strcmp(z, "second") == 0) {
-            p->m_0 += (__int64)(r * (86400000.0 /
-                                      (24.0 * 60.0 * 60.0)) +
-                                rRounder);
-        } else if (n == 5 && strcmp(z, "month") == 0) {
+            } else {
+                rc = 1;
+            }
+            break;
+        case 6:
+            if (strcmp(z, "minute") == 0) {
+                p->m_0 += (__int64)(r * (86400000.0 /
+                                         (24.0 * 60.0)) +
+                                    rRounder);
+            } else if (strcmp(z, "second") == 0) {
+                p->m_0 += (__int64)(r * (86400000.0 /
+                                          (24.0 * 60.0 * 60.0)) +
+                                    rRounder);
+            } else {
+                rc = 1;
+            }
+            break;
+        case 5:
+            if (strcmp(z, "month") == 0) {
             int x, y;
             Helper00407A90_45(p);
             p->m_c += (int)r;
@@ -333,8 +352,13 @@ static int Func00411CD0(const char *zMod,
             if (y != r)
                 p->m_0 += (__int64)((r - y) * 30.0 * 86400000.0 +
                                     rRounder);
-        } else {
+            } else {
+                rc = 1;
+            }
+            break;
+        default:
             rc = 1;
+            break;
         }
         Helper00407AA0_45(p);
         break;
@@ -522,17 +546,29 @@ __declspec(noinline) void Func004402E0(
     nCol = pTab->m_c;
     regData = regRowid + 1;
 
-    for (i = 0; i < nCol; i++) {
+    // B18R8: column-pointer walk with a running
+    // register counter.  Orig maintains i, regData+i
+    // and the i*0x18 column offset in three slots,
+    // incremented together at the loop bottom (inc
+    // edx / inc esi / add ecx,0x18, all stored back);
+    // the indexed pTab->m_10[i] form recomputes the
+    // column address and regData + i at every use
+    // (obj 1684 vs orig 1636, +48, inert through the
+    // B18R4-R7 dummy-convention reorders).
+    {
+    CColumn45 *pCol = pTab->m_10;
+    int reg = regData;
+    for (i = 0; i < nCol; i++, reg++, pCol++) {
         if (i == pTab->m_8)
             continue;
-        onError = pTab->m_10[i].m_14;
+        onError = pCol->m_14;
         if (onError == 0)
             continue;
         if (overrideError != 99)
             onError = overrideError;
         else if (onError == 99)
             onError = 2;
-        if (onError == 5 && pTab->m_10[i].m_4 == 0)
+        if (onError == 5 && pCol->m_4 == 0)
             onError = 2;
         switch (onError) {
         case 2:
@@ -540,25 +576,24 @@ __declspec(noinline) void Func004402E0(
         case 1:
         case 3: {
             char *zMsg;
-            j1 = Helper00414DD0_45(v, 5, 19, onError,
-                                   regData + i);
+            j1 = Helper00414DD0_45(v, 5, 19, onError, reg);
             zMsg = Helper00418920_45(pParse->m_0,
                                      "%s.%s may not be NULL",
                                      pTab->m_4,
-                                     pTab->m_10[i].m_0);
+                                     pCol->m_0);
             Helper00415110_45(-1, -1, zMsg, v);  // P4_DYNAMIC
             break;
         }
         case 4:
-            Helper00414E70_45(ignoreDest, regData + i, 73, v);
+            Helper00414E70_45(ignoreDest, reg, 73, v);
             break;
         default:
-            j1 = Helper00414E50_45(regData + i, 74, v);
-            Helper00415DC0_45(pParse, pTab->m_10[i].m_4,
-                              regData + i);
+            j1 = Helper00414E50_45(reg, 74, v);
+            Helper00415DC0_45(pParse, pCol->m_4, reg);
             Helper0040D680_45(v, j1);
             break;
         }
+    }
     }
 
     if (pTab->m_2c && (pParse->m_0->m_c & 0x40000) == 0) {

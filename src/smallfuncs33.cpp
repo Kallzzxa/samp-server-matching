@@ -503,8 +503,16 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // genuine ushort lvalue loads, not int-cell casts;
     // par[2]/par[4] are the low words of params[1]/[2].
     CBit0047B650 bs;
-    bs.Write16(params->m_4);
-    bs.Write16(params->m_8);
+    // B18R8: named ushort x reused for both writes
+    // (member Write16 temp + typed params R7 same
+    // size, diff). Orig xor eax/mov ax,[esi+4] then
+    // xor edx/mov dx,[esi+8], both stored dword to
+    // the same slot above the byte slot, as one
+    // named local in the matched int-x native shape.
+    unsigned short x = params->m_4;
+    bs.Write0047B650_0044DF40((char *)&x, 16, 1);
+    x = params->m_8;
+    bs.Write0047B650_0044DF40((char *)&x, 16, 1);
     // B18R5: aggregate-init y (member-assign R4 same
     // size, diff). Orig mov cl,[esi+c] BEFORE push 1/8,
     // lea edx,[esp+c], mov [esp+c],cl: the byte load
@@ -530,6 +538,15 @@ struct CBit0047B730 {
     CBit0047B730();
     ~CBit0047B730();
     void Write0047B730_0044DF40(char *data, int bits, int flag);
+    // B18R8: member Write16 (free Write16U helper +
+    // typed params R7 same size, diff). Orig lea
+    // ecx,[esp+10] / push ecx / lea ecx,bs after the
+    // w-address push: ecx is this, set up last.
+    __forceinline void Write16(unsigned short v)
+    {
+        unsigned short w = v;
+        Write0047B730_0044DF40((char *)&w, 16, 1);
+    }
 };
 struct CByte0047B730 {
     unsigned char m_0;
@@ -580,8 +597,8 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // and xor eax/mov ax,[esi+4] at the Send: all three
     // are ushort lvalue loads par[4]/par[6]/par[2].
     CBit0047B730 bs;
-    Write16U0047B730(&bs, params->m_8);
-    Write16U0047B730(&bs, params->m_c);
+    bs.Write16(params->m_8);
+    bs.Write16(params->m_c);
     // B18R5: no id local, par[2] inline at the Send
     // (id local + par alias R4 same size, diff; inline
     // *(ushort*)&params[1] pre-alias R2 also diff).
@@ -662,6 +679,17 @@ struct CBit0047D7A0 {
     CBit0047D7A0();
     ~CBit0047D7A0();
     void Write(char *data, int bits, int flag);
+    // B18R8: member Write16 (free Write16U helper +
+    // typed params R7 same size, diff). Orig push
+    // edi / mov edi,[esi+8] / push 1/16 / lea edx,
+    // [esp+14] / push edx / lea ecx,bs / mov [esp+18],
+    // eax: ecx=this is materialised after the temp
+    // address push, flag kept in edi across the call.
+    __forceinline void Write16(unsigned short v)
+    {
+        unsigned short w = v;
+        Write((char *)&w, 16, 1);
+    }
 };
 
 #pragma pack(push, 1)
@@ -747,7 +775,7 @@ int Func0047D7A0(void *amx, CParams0047D7A0 *params)
         // may shrink-wrap edi to that region instead
         // of pinning it for the whole function.
         int flag = params->m_8;
-        Write16U0047D7A0(&bs, params->m_4);
+        bs.Write16(params->m_4);
         if (flag || pool->m_2de6c[params->m_4]) {
             g_p0047D7A0_004FC438->SendC00493A40(
                 g_sz0047D7A0_004BE944, &bs, params->m_4, 2);
@@ -928,7 +956,13 @@ void CUnk00485DB0::Wrap(char *p)
     // m_307e store / call, edi kept for Write2: the
     // param itself, reloaded after the first call,
     // may pin edi that way without an alias local.
-    m_307e = m_3075;
+    // B18R8: named prev byte local (direct assign +
+    // direct p R7 same size, diff). Orig mov al,
+    // [esi+3075] / push edi / mov ecx,esi / mov
+    // [esi+307e],al / call: the byte value is loaded
+    // into AL ahead of the arg push and this setup.
+    unsigned char prev = m_3075;
+    m_307e = prev;
     if (Method004842C0(p)) {
         // B18R4: named ushort w declared BEFORE y and
         // written directly (helper temp created after y
@@ -1415,8 +1449,17 @@ int __fastcall Func0048966F(CUnk0048966F *self, CPool0048966F *pool)
     // inc esi / cmp esi,edi / jle head bottom: the
     // while rotation with the guard on highest alone
     // may restore the 2-byte head pad.
-    if (highest >= 0) {
-        while (i <= highest) {
+    // B18R8: for with top break test (while R7,
+    // for(;;) bottom-break R6, do-while R4/R5, for
+    // R3 all obj 95 vs orig 96). Orig edi=highest /
+    // xor esi / test edi / jl exit / mov edi,edi
+    // loop-head pad / cmp si,3e8 head, inc esi /
+    // cmp esi,edi / jle head bottom: the explicit
+    // i>highest break at the head may restore the
+    // aligned loop head and its pad.
+    for (;; i++) {
+        if (i > highest)
+            break;
         // B18R6: for(;;) with bottom break test
         // (do-while R4/R5 and for R3 obj 95 vs orig
         // 96). Orig edi=highest / xor esi / test edi
@@ -1439,8 +1482,6 @@ int __fastcall Func0048966F(CUnk0048966F *self, CPool0048966F *pool)
                     return 1;
                 }
             }
-            i++;
-        }
     }
     return 0;
 }
@@ -1462,7 +1503,7 @@ extern char g_sz0048A230[];                    // 0x004bf138
 struct CUnk0048A230 {
     char _pad[0x64];
     unsigned short m_64;
-    void Wrap(int a1, int model);
+    void Wrap(int a1, unsigned short model);
 };
 static __forceinline void Write16U0048A230(CBit0048A230 *bs,
                                            unsigned short v)
@@ -1470,7 +1511,15 @@ static __forceinline void Write16U0048A230(CBit0048A230 *bs,
     unsigned short w = v;
     bs->Method0044DF40((char *)&w, 16, 1);
 }
-void CUnk0048A230::Wrap(int a1, int model)
+// B18R8: unsigned short model param, no m local
+// (slot reference + m local R7 obj 260 vs orig
+// 261). Orig ebx=[esp+130] / cmp bx,3e8 / cmp bx,
+// 4a9 / mov al,bl / add al,18 / movzx eax,al, and
+// mov [slot],ebx for the second write: the param
+// itself is the ushort, kept full-width in ebx.
+// COORDINATOR mangling ?Wrap@CUnk0048A230@@QAEXHH@Z
+// -> ?Wrap@CUnk0048A230@@QAEXHG@Z.
+void CUnk0048A230::Wrap(int a1, unsigned short model)
 {
     // R9: explicit self alias (orig this=EDI, p=ESI; R7/R8
     // implicit this took ESI and p EDI, same size). Alias is
@@ -1485,13 +1534,12 @@ void CUnk0048A230::Wrap(int a1, int model)
     // al, while the second write stores full ebx: a
     // ushort local m alongside the int model gives
     // the 16-bit compares and byte idx derivation.
-    unsigned short m = (unsigned short)model;
-    if (m >= 0x3e8 && m <= 0x4a9) {
+    if (model >= 0x3e8 && model <= 0x4a9) {
         // B18R2: int idx (orig mov al,bl / add al,18 /
         // movzx eax,al, idx kept in eax for the final
         // movzx edx,cl / dec edx / cmp edx,eax; uchar
         // idx missed).
-        int idx = (unsigned char)(m + 0x18);
+        int idx = (unsigned char)(model + 0x18);
         // B18R7: slot as a byte reference (register
         // p + named c R6 obj 260 vs orig 261). Orig
         // push esi / lea esi,[ecx+edi+b7] / mov cl,

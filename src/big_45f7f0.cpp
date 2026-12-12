@@ -386,7 +386,25 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         // i.e. obj 2611 if allocation elsewhere is unchanged.
         // B18: plain pluginTime local (R9 union reverted,
         // see acksLimit note above).
-        int pluginTime = (int)(time / 1000);
+        // Round 8 fresh lever (R7 positive heap tail
+        // inert, obj 2611 vs orig 2613): guarded
+        // pluginTime assignment. Orig computes
+        // time/1000 only when the handler list is
+        // non-empty (test eax / jbe 0x45fc72 at
+        // 0x45fc0c, div call 0x45fc20, store
+        // [esp+0x30]), then enters the rotated loop;
+        // the unconditional local divides even for an
+        // empty list and lets VC fold the loop guard
+        // into the div path. Declaring pluginTime
+        // uninitialised and assigning under the Size()
+        // guard (local outside the guard, unlike the
+        // R4 block-scoped form) targets the orig
+        // test/div/store sequence. Predicted +1..+4
+        // toward orig; risk is a duplicated Size test
+        // if VC does not merge it with the loop guard.
+        int pluginTime;
+        if (messageHandlerList.Size())
+            pluginTime = (int)(time / 1000);
         for (unsigned int i = 0;
              i < messageHandlerList.Size(); i++) {
             messageHandlerList.m_0[i]->OnReceive(

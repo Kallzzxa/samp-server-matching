@@ -531,8 +531,16 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
     // evaluated around the arg pushes leaves no
     // separate store for the scheduler to interleave
     // the RMW around, so the memory-or should emit).
+    // B18R8: flag through a reference alias (obj 52 vs
+    // orig 47; orig eax=m_8 / or byte ptr [esi+2],1 /
+    // push edi / push eax / mov [esi+20],di / call.
+    // Every direct member |= form split the RMW into
+    // mov cl/or cl/mov; a reference bound to the byte
+    // makes the or a store through an address, which
+    // VC7.1 emits as the single memory-or).
     do {
-        node->m_b2 |= 1;
+        unsigned char &flag = node->m_b2;
+        flag |= 1;
         Walk0040FDA0(node->m_8, node->m_w20 = value);
         node = node->m_c;
     } while (node);
@@ -1468,12 +1476,23 @@ int __fastcall Compare00408450(const unsigned char *a,
     // its head; the for form's rotated entry is the
     // jmp-over-pad shape orig has, with c=a[1] ahead
     // of both increments in the increment clause).
-    for (; c; c = a[1], a++, b++) {
+    // B18R8: while loop, peek advance as body-end
+    // statements (same-size diff; orig al=*a / test /
+    // jz tail, push ebx/esi, jmp to head, movzx esi,
+    // [edx] / mov bl,table[esi] / movzx eax,al / mov
+    // al,table[eax] / cmp al,bl / jnz exit, mov al,
+    // [ecx+1] / inc ecx / inc edx / test al / jnz head.
+    // The for-increment peek R7 rotated differently;
+    // body-end c=a[1] then a++/b++ is the orig order).
+    while (c) {
         int cb = *b;
         unsigned char tb = g_table00408450[cb];
         if (g_table00408450[c] != tb) {
             break;
         }
+        c = a[1];
+        a++;
+        b++;
     }
     // Orig tail: movzx edx,[b]; movzx eax,[a];
     // movzx edx,table[edx]; movzx eax,table[eax];
@@ -2058,7 +2077,17 @@ void Free00410150(int p)
     // the test before moving it; the block form was
     // only tried with a pointer parameter (R8), not
     // with the int param + goto loop combination).
-    if (base) {
+    // B18R8: early-return guard + goto loop (same-size
+    // diff; orig push edi / mov edi,[esp+8] / test edi
+    // / jz pop-ret, push ebx / mov ebx,[edi-4] / sub
+    // edi,4 / push esi / mov esi,1 / cmp ebx,esi / jle
+    // done, head mov eax,[edi+esi*4].  R7 if-block+goto
+    // and the early-return for/do forms all mismatched;
+    // this combination is untried).
+    if (!base) {
+        return;
+    }
+    {
     // B18R3: i declared/initialised before count
     // and the base-- (int-param form R2 same size
     // mismatched; pointer/volatile-pointer params

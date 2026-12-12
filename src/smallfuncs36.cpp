@@ -1421,8 +1421,14 @@ __declspec(noinline) static void *Func004A974D(
     void *savedCatch;
     int excFlag;
     CExcept36 *excTmp;
-    register void *result;
-    result = est;
+    // B18R8: initializer on the result declaration in
+    // the R7 slot-order declarations (R7 assignment form
+    // same-size, edi/esi loads still ahead of mov
+    // ebx,ecx; R5 initializers were in orig order, not
+    // slot order).  The initializer sequences the est
+    // read at the declaration point, before flag/saved
+    // Catch, so mov ebx,ecx precedes the param loads.
+    register void *result = est;
     flag = 0;
     savedCatch = *(void **)((char *)pCatch - 4);
     frameInfo = Helper004A165A(frameBuf, pExcept->m_18);

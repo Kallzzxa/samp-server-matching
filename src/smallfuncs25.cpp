@@ -326,7 +326,13 @@ int CUnk0049DCC0::Wrap(float t)
     // unadorned form lets retval stay live across the
     // Method call in esi and the float copies lower to
     // dword load/store pairs through edx.
-    int retval = 0;
+    // B18R8: register retval WITH the R7 plain float
+    // copies (register retval + struct copy R5 was
+    // 159/166; plain copies + plain retval R7 161/166,
+    // retval never claimed esi).  The combo should seat
+    // retval in esi (orig push esi / xor esi,esi) while
+    // copies go through edx.
+    register int retval = 0;
     if (flag & 1) {
         t *= m_98;
         float d = Method0049D8D0();

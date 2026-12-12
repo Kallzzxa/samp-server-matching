@@ -228,7 +228,6 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // entry (frame 0x2c); the hint speaks directly to
     // that callee-saved seating.
     register unsigned int i;
-    __int64 *pTotalBits;  // B18R7, assigned at priority entry
 
     maxBits = mtuSize - 0x1c;
     if (m_484.Get())
@@ -347,15 +346,9 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // so the zero stays live in EBX across the resend
     // loop and spills to the i slot here (orig mov
     // [esp+0x2c],ebx, frame 0x2c, inc/cmp 4/jb tail).
-    // B18R7: explicit m_338 pointer local (i-zero shapes
-    // R1-R6 all inert 1590/1595, frame 0x28 vs 0x2c, no
-    // EBX zero).  Orig priority entry spills i to
-    // [esp+0x2c] and materializes array pointers in
-    // slots (lea ebx,[esi+0x338] / mov [esp+0x30],ebx,
-    // lea edx,[esi+0x308], lea edi,[esi+0x6c]); a named
-    // total-bits pointer gives the allocator that slot
-    // and the frame should grow to orig 0x2c.
-    pTotalBits = m_338;
+    // B18R7 explicit m_338 pointer local REGRESSED
+    // 1590 -> 1627/1595: reverted to direct m_338[i]
+    // below (B18R8, pure revert).
     for (; i < 4; i++) {
         CQueue45 *q = &m_68[i];
         while (QueueSize45(q) != 0) {
@@ -399,7 +392,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                 bitStream->Write0();
                 needWrite0 = 0;
             }
-            pTotalBits[i] += WritePacket(bitStream, packet);
+            m_338[i] += WritePacket(bitStream, packet);
             packet->m_4 = m_6f8;
             sent++;
             if (reliable) {

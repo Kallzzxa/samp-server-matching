@@ -477,7 +477,22 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     unsigned int reps[kNumReps];
     unsigned int repMaxIndex;
     unsigned int repMaxLen;
-    unsigned int numAvailableBytes;
+    /* Batch 18 round 8 (obj 4503 vs orig 4548, -45,
+     * /Ob1): alias-pointer EXTEND_OPTIMUM kept (+8 in
+     * round 7).  Fresh lever for the remaining gap:
+     * numAvailableBytes is now volatile, mirroring
+     * position/optimumEndIndex.  Orig keeps it slot-
+     * resident (stored [esp+0x2c] at 0x48c7f5 and on
+     * the 0x111 clamp, reloaded for the initial rep
+     * loop bounds at 0x48c86b/0x48c887; in the main
+     * loop re-stored at 0x48d09f/0x48d0a7 after the
+     * kNumOpts clamp and reloaded at each limit clamp
+     * site), while obj can register-cache it across
+     * the limit computations.  ~12 mentions, so
+     * expected +15..+45, landing ~4518-4548; risk:
+     * obj already slots it (inert) or the freed
+     * register tightens allocation elsewhere. */
+    volatile unsigned int numAvailableBytes;
     unsigned int state;
     unsigned int posState;
     unsigned int price;

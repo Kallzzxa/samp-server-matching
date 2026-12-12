@@ -588,9 +588,12 @@ void CUnk00465EA0::Wrap(int id)
     // zero-extended counter across iterations (xor eax,eax
     // first, movzx eax,bx at the bottom) and cmp bx,si at
     // the top: the counter itself is unsigned short.
-    unsigned short i = 0;
-    if (highest >= 0) {
-        do {
+    // R8: for-loop form (orig e in ECX, eax=movzx id,
+    // dl=[eax+ecx+0x155], call with no mov; do-while +
+    // register e + CallIfFlag obj 95 vs orig 93, extra
+    // mov ecx,eax).  Loop-shape change may reallocate e.
+    unsigned short i;
+    for (i = 0; i <= highest; i++) {
             // R6: continue-style guards (orig e in ECX,
             // eax=movzx id, dl=flag, no mov; R5 nested &&
             // landed e in EAX + mov ecx,eax, obj 95 vs 93).
@@ -653,7 +656,6 @@ void CUnk00465EA0::Wrap(int id)
                 }
                 e->CallIfFlag(id);
             }
-        } while (++i <= highest);
     }
 }
 
@@ -913,6 +915,17 @@ struct CPool00463F80 {
     }
 };
 
+// R8: flag test through an inline helper taking e by
+// value (orig e in EAX, ecx=movzx id, dl=[ecx+eax+
+// 0x14dd], mov ecx,eax before the call; direct flag
+// test landed e in ECX, obj 95 vs orig 97).  The
+// by-value e copy claims EAX, thiscall copies to ECX.
+__forceinline bool Flag00463F80(CElem00463F80 *e, int id)
+{
+    return *(unsigned char *)((char *)e +
+                              (unsigned short)id + 0x14dd);
+}
+
 void __stdcall Func00463F80(int id)
 {
     int i = 0;
@@ -969,18 +982,15 @@ void __stdcall Func00463F80(int id)
             // movzx-id-first scheduling should claim ECX
             // and leave EAX for e.
             if ((unsigned short)i < 1000 &&
-                pool->m_pp[(unsigned short)i] &&
-                (unsigned short)id < 1024) {
+                pool->m_pp[(unsigned short)i]) {
                 e = (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
                 // R6: flag via char* subscript, matched
                 // 0x00463ff0 form (orig e in EAX, cmp
                 // bx,0x400, ecx=movzx id, dl=[ecx+eax+
                 // 0x14dd], push ebx, mov ecx,eax; e2 copy
                 // folded, obj 95/97).
-                if (e &&
-                    *(unsigned char *)((char *)e +
-                                       (unsigned short)id +
-                                       0x14dd)) {
+                if (e && (unsigned short)id < 1024 &&
+                    Flag00463F80(e, id)) {
                     e->Helper(id);
                 }
             }
@@ -1484,6 +1494,18 @@ struct CPool004640F0 {
     }
 };
 
+// R8: pe lookup through a free inline helper taking
+// pool and a2 by value (orig push ebx / movzx ebx,dx /
+// push ebp / ebp=pool->m_pp[a2] / test / pop ebp /
+// pop ebx, eax=movzx si retained for lea edi,[eax+
+// 0x7d]; register idx/pe obj 130 vs orig 133).  The
+// by-value copies may claim the callee-saved homes.
+__forceinline void *GetPe004640F0(CPool004640F0 *pool,
+                                  unsigned short a2)
+{
+    return pool->Get(a2);
+}
+
 int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int a5)
 {
     // Orig: esi=a1, edi=pool, dx=a2, eax=movzx a1; the pe
@@ -1528,8 +1550,8 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
         // movzx ebx,dx / push ebp / ebp=pe / test /
         // pop ebp / pop ebx; plain idx/pe got no
         // callee-saved homes, obj 130 vs orig 133).
-        register unsigned int idx = a1;
-        register void *pe = ((CPool004640F0 *)pool)->Get(a2);
+        unsigned int idx = a1;
+        void *pe = GetPe004640F0((CPool004640F0 *)pool, a2);
         if (pe) {
         CElem004640F0 *e =
             (CElem004640F0 *)((char *)this + idx * 0x21);
@@ -2054,8 +2076,12 @@ int Func00471C40(void *amx, int *params)
     // (orig ebx=params, edi=n, esi=str, eax=[ebx+4],
     // ecx=g, push esi/eax/ecx; register str + free
     // tail same size 130, byte mismatch).
-    char *str;
+    // R8: len declared before str (orig push ecx len
+    // slot, ebx=params, edi=n, esi=str, eax=[ebx+4],
+    // ecx=g, push esi/eax/ecx; str-before-len free-
+    // tail form same size 130, byte mismatch).
     int len;
+    char *str;
     Helper00403100(amx, params[2], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
@@ -2112,7 +2138,13 @@ int Func004774C0(void *amx, int *params)
     // esi=str, [ebx+0xc] pushed before the console
     // call, [ebx+8] after, add esp,0x10; plain str
     // obj 137 vs orig 135).
-    register char *str;
+    // R8: str zero-initialized up front, no else
+    // assignments (orig xor esi,esi only at the fail
+    // label, ebx=params, edi=n, esi=str, [ebx+0xc]
+    // pushed before the console call; register str +
+    // else assignments obj 137 vs orig 135).  The
+    // initializer should sink to the fail path.
+    char *str = 0;
     int len;
     Helper00403100(amx, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
@@ -2121,11 +2153,7 @@ int Func004774C0(void *amx, int *params)
         str = (char *)_alloca(n);
         if (str) {
             Helper00403350(str, (int)params, 0, n);
-        } else {
-            str = 0;
         }
-    } else {
-        str = 0;
     }
     return Helper0046FCB0(
         amx, p[2],

@@ -582,7 +582,24 @@ bool CRakPeer::RunUpdateCycle()
     currentTimeMS = 0;
 
     // Flush buffered packets.
-    CBufferedPacket *buffered = m_7f4.First();
+    // Round 8 fresh lever (R7 bufferedId local inert,
+    // obj 4789 vs orig 4780; register packetId inert,
+    // packetId macro regressed): register hint on the
+    // three loop pointers buffered/req/remote. Orig
+    // keeps all three in edi (buffered 0x458881, req
+    // 0x4589c6, remote lea edi 0x458b70) with esi for
+    // zero/time and the requested queue (lea esi,
+    // [ebp+0x3c4] 0x4589b3, mov ecx,esi per Next/
+    // Advance, resend inc byte ptr [edi+0xc]
+    // 0x458a31); obj instead has buffered/req/remote
+    // in esi, zero/time in ebx, queue re-lea'd via ebx
+    // at Advance/Next and resend load/inc/store.
+    // Register priority on the pointers targets the
+    // edi allocation and the esi queue cache.
+    // Predicted -4..-12 (queue lea->mov at up to two
+    // sites, resend inc shape); risk inert if VC7.1
+    // ignores the hint at /O2, as with packetId.
+    register CBufferedPacket *buffered = m_7f4.First();
     while (buffered) {
         // Round 7 fresh lever (R6 register packetId inert,
         // obj 4789 vs orig 4780): buffered-id local pointer.
@@ -616,7 +633,7 @@ bool CRakPeer::RunUpdateCycle()
     // Service the requested-connection queue: resend the connection
     // request once a second, give up after 6 requests.
     CRequestedConnection *first;
-    CRequestedConnection *req = first = m_3c4.Next();
+    register CRequestedConnection *req = first = m_3c4.Next();
     while (req) {
         if (time == 0) {
             time = Helper0044E970();
@@ -664,7 +681,7 @@ bool CRakPeer::RunUpdateCycle()
     time = 0;
     currentTimeMS = 0;
     for (i = 0; (unsigned int)i < m_8; i++) {
-        CRemote *remote = &m_33c[i];
+        register CRemote *remote = &m_33c[i];
         if (remote->m_0 == 0)
             continue;
         CId id;

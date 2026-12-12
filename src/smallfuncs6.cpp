@@ -279,7 +279,12 @@ struct CSub00490A40 {
     // push ebp / mov ecx,edi / m_buf[0]=0; plain fields let the
     // push ebp + ecx=edi hoist ahead of both stores).
     int m_14;
-    volatile unsigned int m_18;
+    // B18R8: plain m_18 (volatile m_18 + mem-init
+    // R7 same size, diff). Orig push 0 / m_18=15 /
+    // m_14=0 / push ebp / mov ecx,edi / m_buf[0]=0:
+    // the mem-init store alone may anchor the pair
+    // without the volatile over-pinning.
+    unsigned int m_18;
     int m_1c;
     // Round 8: inline Init method instead of a sub-ctor
     // (R7 placement-new obj 91 vs orig 87: null check
@@ -989,17 +994,20 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     // p->m_c -- written out as goto/labels so the
     // compiler keeps both loads and the esi prefetch
     // instead of collapsing to a simple loop.
-    if (!p->m_c)
-        goto done;
-    for (;;) {
-        CNode00407D30 *next = p->m_c;
-        if (next == node)
+    // B18R8: while + inner break + post recheck
+    // (goto/next-local R7 obj 63 vs orig 67; combined
+    // while/for/pp/ref/volatile forms 59-61, inner-
+    // return had no post cmp). Orig lea eax,[ecx+c] /
+    // cmp [eax],0 entry, mov eax,[eax] / cmp eax,edx
+    // body, mov ecx,eax / mov esi,[ecx+c] prefetch
+    // test / lea eax,[ecx+c] / jnz, then cmp [ecx+c],
+    // edx: two distinct m_c loads per iteration from
+    // the outer while test and the inner break test.
+    while (p->m_c) {
+        if (p->m_c == node)
             break;
-        p = next;
-        if (!p->m_c)
-            break;
+        p = p->m_c;
     }
-done:
     if (p->m_c == node) {
         p->m_c = node->m_c;
     }
@@ -1054,6 +1062,7 @@ struct CUnk0040F100 {
     int *m_c;
     char _pad3[0x18 - 0x10];
     unsigned char m_b18;
+    void __fastcall Fill(CUnk0040F100 *p);
 };
 
 // Round 9: revert R8 optimize("g",off) -- catastrophic
@@ -1067,7 +1076,15 @@ struct CUnk0040F100 {
 // second loop head exactly as orig (cmp eax,1 right
 // after the first loop, push esi / mov esi,11 /
 // sub esi,eax inside).
-void __fastcall Fill0040F100(int dummy, CUnk0040F100 *p)
+// B18R8: __fastcall MEMBER (ref-alias R7 obj 83 vs
+// orig 71; free fastcall forms 77). Orig ecx=[edx+c]
+// first (ecx overwritten, never read), edx=p / eax=i
+// throughout, esi only inside the second loop: ecx
+// is an unused this, edx the p argument, so arr
+// claims ecx instead of a callee-saved register.
+// COORDINATOR mangling ?Fill0040F100@@YIXHPAUCUnk0040F100@@@Z
+// -> ?Fill@CUnk0040F100@@QIXPAU1@@Z.
+void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
 {
     // B18R2: const arr local + descending for loops
     // sharing i. No-arr form (R1) reloads m_c through
@@ -1111,7 +1128,7 @@ void __fastcall Fill0040F100(int dummy, CUnk0040F100 *p)
     // loop: binding arr as a reference to p->m_c may
     // keep the field value in ecx with p in edx and
     // no callee-saved spill for arr.
-    int *&arr = p->m_c;
+    int *arr = p->m_c;
     arr[0] = 1000000;
     int i = p->m_4;
     if (i >= 5) {
@@ -1256,14 +1273,20 @@ CStruct0049B9F0 &CUnk0049B9F0::Wrap(unsigned int *a,
     // with the reference binding may sequence the
     // lea/push between the b and a loads. Wrap param
     // types unchanged (PAI0 backref kept).
-    CStruct0049B9F0 local;
-    Helper0049B970(a, b, *(unsigned int *)&local);
-    out.m_arr[0] = local.m_arr[0];
-    out.m_arr[1] = local.m_arr[1];
-    out.m_arr[2] = local.m_arr[2];
-    out.m_arr[3] = local.m_arr[3];
-    out.m_arr[4] = local.m_arr[4];
-    out.m_arr[5] = local.m_arr[5];
+    // B18R8: plain int array local (struct local +
+    // ref out R7 same size, diff). Orig mov edx,
+    // [esp+8] (b) before sub esp,18 / lea eax,[esp]
+    // / push eax / mov eax,[esp+20] (a): an array
+    // local's frame slot may be allocated after the
+    // b load instead of before it.
+    int local[6];
+    Helper0049B970(a, b, *(unsigned int *)local);
+    out.m_arr[0] = local[0];
+    out.m_arr[1] = local[1];
+    out.m_arr[2] = local[2];
+    out.m_arr[3] = local[3];
+    out.m_arr[4] = local[4];
+    out.m_arr[5] = local[5];
     return out;
 }
 
@@ -1272,7 +1295,7 @@ struct CStruct0049BC40 {
 };
 
 extern int __stdcall Helper0049B8F0(unsigned int *a, unsigned int *b,
-                                    unsigned int *out);
+                                    unsigned int &out);
 
 // 0x0049bc40
 // Same explicit-out layout as 0x49b9f0 (helper(a, b, &local),
@@ -1345,7 +1368,12 @@ CStruct0049BC40 &CUnk0049BC40::Wrap(unsigned int *a,
     // and reload a into eax after the lea/push.
     // Wrap param types unchanged (PAI0 backref).
     CStruct0049BC40 local;
-    Helper0049B8F0(a, b, (unsigned int *)&local);
+    // B18R8: helper third arg as reference, twin of
+    // the 49b9f0 R6 lever (pointer third arg + ref
+    // out R7 same size, diff). Orig mov edx,[esp+8]
+    // (b) / sub esp,20 / lea eax,[esp] / push eax /
+    // mov eax,[esp+28] (a) / push edx / push eax.
+    Helper0049B8F0(a, b, *(unsigned int *)&local);
     out.m_arr[0] = local.m_arr[0];
     out.m_arr[1] = local.m_arr[1];
     out.m_arr[2] = local.m_arr[2];
@@ -1705,10 +1733,19 @@ struct CUnk0046A580 {
     void Helper(int *pos, int n, const int *value);
     int Size() { return !m_4 ? 0 : m_8 - m_4; }
     int Capacity() { return m_4 ? m_c - m_4 : 0; }
-    void PushBack(const int *value);
+    void PushBack(const int &value);
 };
 
-void CUnk0046A580::PushBack(const int *value)
+// B18R8: const int& value (begin+v locals R7 obj
+// 74 vs orig 77; pointer forms 75-77 reg-swapped).
+// Orig fast eax=[ecx+8] / edx=[esp+8] / edx=[edx] /
+// [eax]=edx, slow edx=[esp+8] / eax=[ecx+8] / push
+// edx/1/eax: the reference itself is the edx value
+// in both arms, end rematerialises in eax, and the
+// Size()/Capacity() ternaries stay inlined.
+// COORDINATOR mangling ?PushBack@CUnk0046A580@@QAEXPBH@Z
+// -> ?PushBack@CUnk0046A580@@QAEXABH@Z.
+void CUnk0046A580::PushBack(const int &value)
 {
     // Round 9: end declared BEFORE the branch and used
     // in both arms (R8 end=end=m_8 inside the Helper
@@ -1772,13 +1809,10 @@ void CUnk0046A580::PushBack(const int *value)
     // sar2: begin is a named local kept in esi across
     // both size and capacity computations, which
     // also frees eax/edx for end/value in the arms.
-    int *begin = m_4;
-    const int *v = value;
-    if ((unsigned int)(begin ? m_8 - begin : 0) <
-        (unsigned int)(begin ? m_c - begin : 0)) {
-        *m_8++ = *v;
+    if ((unsigned int)Size() < (unsigned int)Capacity()) {
+        *m_8++ = value;
     } else {
-        Helper(m_8, 1, v);
+        Helper(m_8, 1, &value);
     }
 }
 

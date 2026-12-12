@@ -254,7 +254,14 @@ struct CBig004538A0 {
 
 struct CUnk004538A0 {
     char _pad[8];
-    unsigned short m_8;
+    // B18R8: volatile count (obj 165 vs orig 161;
+    // orig cmp word ptr [esi+8],bx / jbe entry, loop
+    // bottom movzx edx,word ptr [esi+8] / inc ebx /
+    // add edi,0xcb8 / cmp ebx,edx / jc -- the count
+    // is re-read from memory on both tests, never
+    // cached.  The plain field let the for form cache
+    // it in a register, costing the extra movs).
+    volatile unsigned short m_8;
     char _pad2[0x33c - 0x0a];
     CBig004538A0 *m_33c;
     CUnk00452300 m_340;
@@ -474,7 +481,8 @@ struct CElem0045C3D0 {
     // m_30 store, the int-cast address form shrank to
     // mov+shl, -2.  A volatile pointer-to-int[2] field
     // makes the store a genuine address computation).
-    int (*volatile m_30)[2];
+    // B18R8: char[8] pointer field (see store below).
+    char (*volatile m_30)[8];
     char *m_34;
 };
 
@@ -528,7 +536,13 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // ecx.  The address-of-element form R6 shrank to
     // mov+shl; a genuine multiply by 8 is the lea
     // strength-reduction VC7.1 picks for size in esi).
-    o->m_30 = (int (*)[2])(size * 8);
+    // B18R8: address of element size of a null
+    // char[8] array (obj 151 vs orig 153; orig lea
+    // ecx,[esi*8+0] 7 bytes / mov [ebx+0x30],ecx.
+    // The multiply form shrank to mov+shl; indexing
+    // an 8-byte-element array at a null base is the
+    // scaled-lea-with-zero-displacement shape).
+    o->m_30 = &((char (*)[8])0)[size];
     int uu = unused;
     o->m_28 = 0;
     o->m_2c = 0;
@@ -776,8 +790,16 @@ CUnk00463450::CUnk00463450()
     CObj00463450 *obj = new CObj00463450;
     pair.val.p = obj;
     obj->Method0044E700(g_obj004CE240);
-    pair.key = 0;
-    Method004633B0(&pair.key, &pair.val.i);
+    // B18R8: key re-zero as comma in the first
+    // argument (same-size diff; orig lea edx,[esp+c]
+    // push edx / lea eax,[esp+c] push eax / mov ecx,
+    // esi / mov [esp+0x10],ebx key=0 / call -- the
+    // zero store lands after both argument pushes.
+    // The separate statement scheduled it ahead of
+    // the pushes; right-to-left argument evaluation
+    // pushes &val first, then evaluates the comma).
+    Method004633B0((pair.key = 0, &pair.key),
+                   &pair.val.i);
 }
 
 // 0x004636c0 (ctor: member subobject ctor at +0)
@@ -853,11 +875,12 @@ void CUnk004649D0::Wrap(int v)
 
 // 0x00465320 (clear pool arrays)
 struct CUnk00465320 {
-    int m_w[1000][2000];
-    int m_c[2000];
-    int m_v[1000][2000];
-    int m_a[2000];
-    int m_b[2000];
+    // B18R8: volatile element type (see Wrap below).
+    volatile int m_w[1000][2000];
+    volatile int m_c[2000];
+    volatile int m_v[1000][2000];
+    volatile int m_a[2000];
+    volatile int m_b[2000];
     void Wrap();
 };
 
@@ -936,25 +959,29 @@ void CUnk00465320::Wrap()
     // pads; goto countdowns keep i/j as named locals
     // live across the stores, as in the orig block
     // layout with its entry jmp over the outer pad).
-    int *p = &m_b[0];
-    int i = 2000;
-outer:
-    p[-2000] = 0;
-    p[0] = 0;
-    p[-0x1e9420] = 0;
-    {
-        int *q = p - 0x3d89a0;
-        int j = 1000;
-    inner:
-        q[0] = 0;
-        q[0x1e8c50] = 0;
-        q += 2000;
-        if (--j)
-            goto inner;
+    // B18R8: natural nested for over volatile member
+    // arrays (obj 73 vs orig 92; orig push ebx/ebp/
+    // esi/edi, eax=this, esi=&m_b[0], ebp=2000, ebx=0,
+    // jmp to the 16-aligned outer head, stores
+    // [esi-0x1f40]=m_a[i] / [esi]=m_b[i] /
+    // [esi-0x7a5080]=m_c[i], inner edi=1000, edx=
+    // esi-0xf46280=&m_w[0][i], [edx] / [edx+0x7a3140]
+    // =m_v[j][i], edx+=0x1f40, dec/jnz bottoms, pads
+    // at both heads.  Every plain-element form
+    // strength-reduced to a flat 73-byte walk with no
+    // counters or zero register; volatile elements
+    // make each store an observable access through
+    // its own computed address, keeping i/j, the
+    // cursor and the zero live as in orig).
+    for (int i = 0; i < 2000; i++) {
+        m_a[i] = 0;
+        m_b[i] = 0;
+        m_c[i] = 0;
+        for (int j = 0; j < 1000; j++) {
+            m_w[j][i] = 0;
+            m_v[j][i] = 0;
+        }
     }
-    p++;
-    if (--i)
-        goto outer;
 }
 
 // 0x00467c60 (file CRC32, returns byte count)

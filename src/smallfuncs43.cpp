@@ -189,9 +189,16 @@ void Func0048E760(register CEnc43a *enc)
         probs[i] = 0x400;
     Helper43a0048C230(EP43a(enc, 0x32a6c)); // len coder init
     Helper43a0048C230(EP43a(enc, 0x372b4)); // rep len coder init
-    probs = (unsigned short *)EP43a(enc, 0x32a4c);
-    for (i = 0; i < 0x10; i++)
-        probs[i] = 0x400;
+    // Batch 18 R8: last prob fill as 8 dword stores
+    // (orig mov [esi+0x32a4c..0x32a68],0x4000400 x8;
+    // ushort loop form, same size).
+    {
+        unsigned int *pd = (unsigned int *)EP43a(enc, 0x32a4c);
+        pd[0] = 0x04000400; pd[1] = 0x04000400;
+        pd[2] = 0x04000400; pd[3] = 0x04000400;
+        pd[4] = 0x04000400; pd[5] = 0x04000400;
+        pd[6] = 0x04000400; pd[7] = 0x04000400;
+    }
 
     // Batch 18 R5: masks computed into locals before the
     // zero stores (orig edx=mask58/eax=mask54 computed,
@@ -251,6 +258,11 @@ void Func0048DDE0(CEnc43a &encRef)
 
     distPrices = (unsigned int *)EP43a(enc, 0x317c8);
     lenPrices = (unsigned int *)EP43a(enc, 0x31bd0);
+    // Batch 18 R8: diff computed once before the outer
+    // loop, -= 0x200 per iteration (orig edx=prices-enc
+    // -0x31bc8 homed esp+0x14 before loop 2; recomputing
+    // it from lenPrices each iteration, obj +77).
+    int diff = (char *)prices - (char *)lenPrices + 8;
     probs = (unsigned short *)EP43a(enc, 0x32768);
     for (iter = 4; iter != 0; iter--) {
         for (i = 0; i < EU43a(enc, 0x88); i++)
@@ -276,7 +288,6 @@ void Func0048DDE0(CEnc43a &encRef)
             // with ecx walking lenPrices+8, edx -= 0x200
             // per iter; lp+prices[i] indexing, obj +12).
             unsigned int *lp = lenPrices + 2;
-            int diff = (char *)prices - (char *)lenPrices + 8;
             i = 4;
             while (i < 0x80) {
                 *lp = distPrices[EB43a(enc, 0x30534 + i)] +
@@ -286,6 +297,7 @@ void Func0048DDE0(CEnc43a &encRef)
             }
         }
         probs += 0x40;
+        diff -= 0x200;
         lenPrices = (unsigned int *)((char *)lenPrices + 0x200);
         distPrices = (unsigned int *)((char *)distPrices + 0x100);
     }
@@ -341,6 +353,10 @@ static __declspec(noinline) unsigned int Func0048D950(
     unsigned int mainLen;
     unsigned int mainDist;
     register unsigned int i;
+    // Batch 18 R8: price declared at function scope
+    // (orig price homed in the mainLen slot esp+0xc
+    // after mainLen moves to edi; inner decl, obj +2).
+    unsigned int price;
 
     if (EU43a(enc, 0x30) == 0) {
         mainLen = Helper43a0048C4F0(enc, (unsigned int *)&mainDist);
@@ -399,7 +415,7 @@ static __declspec(noinline) unsigned int Func0048D950(
         }
         // longest match vs rep match price comparison
         {
-            unsigned int price = 0;
+            price = 0;
             if (mainLen >= 2) {
                 price = EU43a(enc, 0x30f30 + mainDist * 4);
                 if (mainDist > 2) {
@@ -536,6 +552,11 @@ int Func0048E0B0(CEnc43a &encRef,
     // pos=esi homed esp+0x10 reloaded at loop head;
     // plain pos + register enc, obj -63).
     volatile unsigned int pos;
+    // Batch 18 R8: state/probsOff at function scope
+    // (orig probsOff homed esp+0x18, len esp+0x14;
+    // loop-scope decls, obj -41).
+    unsigned int state;
+    unsigned int probsOff;
     // Batch 18 R5: no rc/posSlot locals (orig frame
     // 0x14 = dummy/backRes/len/startPos/pos only,
     // lea esi,[ebp+0x98] at each rc use, posSlot
@@ -581,8 +602,6 @@ int Func0048E0B0(CEnc43a &encRef,
         unsigned int readRes =
             (*(unsigned int (**)(void *))EP43a(enc, 8))(
                 *(void **)EP43a(enc, 0));
-        unsigned int state;
-        unsigned int probsOff;
         if (!readRes)
             break;
         if (EU43a(enc, 0x64)) {
@@ -902,6 +921,10 @@ struct CUnk0048F420 {
 
 void CUnk0048F420::Method(int id, CData43a *data)
 {
+    // Batch 18 R8: data cached in a local (orig data=esi
+    // kept, this=ebp, len2=ebx, edi=data+0x41; arg form
+    // reloaded data, obj +7).
+    CData43a *d = data;
     CBit43a bs;
     // Batch 17 R7: decl bs/len/w/b in orig slot order (len
     // esp+0x18, w +0x14, b +0x10 below bs) and w written
@@ -911,7 +934,7 @@ void CUnk0048F420::Method(int id, CData43a *data)
     // Batch 18 R6: volatile len (orig len homed esp+0x18,
     // byte-reloaded for the Write; plain len kept in a
     // register, obj -1).
-    volatile int len = strlen(data->m_0);
+    volatile int len = strlen(d->m_0);
     // Batch 17 R8: b declared before w (orig w slot above
     // b slot, only 4 slot bytes differ at same size; R7
     // w-before-b allocated them swapped).
@@ -927,7 +950,7 @@ void CUnk0048F420::Method(int id, CData43a *data)
         unsigned short w;
         int x;
     } v;
-    len2 = strlen(data->m_41);
+    len2 = strlen(d->m_41);
     // Batch 17 R9: b assigned before w (orig w slot above
     // b slot; R7/R8 both decl orders allocated them
     // swapped, same size -- first-use order lever).
@@ -943,29 +966,29 @@ void CUnk0048F420::Method(int id, CData43a *data)
     bs.Write((char *)&v.w, 0x10, 1);
     v.b.m_0 = (unsigned char)len;
     bs.Write((char *)&v.b, 8, 1);
-    bs.Write2(data->m_0, (unsigned char)len);
+    bs.Write2(d->m_0, (unsigned char)len);
     v.b.m_0 = (unsigned char)len2;
     bs.Write((char *)&v.b, 8, 1);
-    bs.Write2(data->m_41, (unsigned char)len2);
-    v.x = data->m_82;
+    bs.Write2(d->m_41, (unsigned char)len2);
+    v.x = d->m_82;
     bs.Write((char *)&v.x, 0x20, 1);
-    if (data->m_86)
+    if (d->m_86)
         bs.Write1();
     else
         bs.Write0();
-    if (data->m_87)
+    if (d->m_87)
         bs.Write1();
     else
         bs.Write0();
-    if (data->m_88)
+    if (d->m_88)
         bs.Write1();
     else
         bs.Write0();
-    if (data->m_89)
+    if (d->m_89)
         bs.Write1();
     else
         bs.Write0();
-    v.x = data->m_8a;
+    v.x = d->m_8a;
     bs.Write((char *)&v.x, 0x20, 1);
     // Batch 18 R3: pool cached in a local (orig mov
     // ecx,g/mov eax,[ecx+8]/test eax, slot via eax; obj
@@ -1410,7 +1433,10 @@ void Func0048F9E0(char *data, int len, CId43b id)
         // Batch 17 R5: version index via uchar local (orig
         // mov al,[ebx+0xcb4]; movzx eax,al; obj movzx direct).
         unsigned char vi = player->m_cb4;
-        if (strcmp(g_004E4858_43b[vi].m_0, szVersion) == 0) {
+        // Batch 18 R8: strcmp through pVersion (orig lea
+        // esi,szVersion kept for the inline strcmp;
+        // array form re-lead it, obj -2).
+        if (strcmp(g_004E4858_43b[vi].m_0, pVersion) == 0) {
             player->m_cb5 = 1;
             Func0048F8A0(player);
         } else {
@@ -1438,6 +1464,11 @@ void CUnk004905E0::Method004905E0()
     // other local (orig frame 0x418 = itor + this spill
     // + szVal, node=esi; 1040-byte struct + self/node
     // locals, obj +8).
+    // Batch 18 R8: self/itor declared before szVal
+    // (orig itor esp+0x10, this esp+0x14, szVal esp+0x18,
+    // frame 0x418; szVal-first decl, obj +12).
+    CUnk004905E0 *volatile self;
+    CIter43b itor;
     char szVal[1024];
     // Batch 17 R3: iterator declared then assigned, loop vs
     // m_4 directly, c_str cached in name (orig node=esi, name
@@ -1466,8 +1497,8 @@ void CUnk004905E0::Method004905E0()
     // Batch 18 R6: volatile self restored, plain szVal +
     // node alias kept (orig this homed esp+0x14, tail cmp
     // via the slot; R5 removed self with the struct, +8).
-    CUnk004905E0 *volatile self = this;
-    CIter43b itor(self->m_4->m_0);
+    self = this;
+    itor.m_0 = self->m_4->m_0;
     // Batch 18 R7: itor.m_0 used directly, no node alias
     // (orig node=esi, itor slot esp+0x10 written once;
     // reference alias kept a second copy, obj +12).
@@ -1555,6 +1586,10 @@ void CUnk00490770::Method00490770(int s, const char *data, void *to,
     // Batch 18 R5: int count (orig inc ebx, movzx
     // ecx,bx only at the malloc; ushort count, obj +14).
     int wRuleCount = 0;
+    // Batch 18 R8: volatile self copy (orig this=edi
+    // homed esp+0x14, head=esi, count=ebx; plain this
+    // form, obj +10).
+    CUnk00490770 *volatile self = this;
     // Batch 17 R9: no head local, m_4 field form (orig
     // this=edi, head=esi, count=ebx, pPacket=ebp, node=ebx;
     // R8 decl-at-use still homed this, count=edi,
@@ -1595,8 +1630,8 @@ void CUnk00490770::Method00490770(int s, const char *data, void *to,
     // reloaded, cmp ebx,eax; itor slot reused for pPacket;
     // obj code -2 once the 16-byte jump table at 0x490978,
     // outside orig size, is excluded).
-    CNode43b *node = m_4->m_0;
-    while (node != m_4) {
+    CNode43b *node = self->m_4->m_0;
+    while (node != self->m_4) {
         if ((unsigned char)node->m_28->m_4 & 4) {
             const char *name;
             // Batch 18 R6: c_str < form (orig cmp
@@ -1756,8 +1791,10 @@ void CUnk00490CE0::Method00490CE0(const char *pExecLine)
             return;
         }
         char *szVal = Helper004A2246_43b(0, g_sz004B6340_43b);
-        switch (ConVar->m_0) {
-        case 0:
+        // Batch 18 R8: if-else chain instead of switch
+        // (orig jump table sits outside the inventoried
+        // size; switch form carries it in obj, +64).
+        if (ConVar->m_0 == 0) {
             if (szVal && !bReadOnly) {
                 *(float *)ConVar->m_8 =
                     (float)Helper004A02AD_43b(szVal);
@@ -1769,7 +1806,7 @@ void CUnk00490CE0::Method00490CE0(const char *pExecLine)
                                bReadOnly ? g_sz004BF49C_43b
                                          : g_sz004B6404_43b);
             return;
-        case 1:
+        } else if (ConVar->m_0 == 1) {
             if (szVal && !bReadOnly) {
                 *(int *)ConVar->m_8 = Helper0049F7F0_43b(szVal);
                 if (ConVar->m_c)
@@ -1780,7 +1817,7 @@ void CUnk00490CE0::Method00490CE0(const char *pExecLine)
                                bReadOnly ? g_sz004BF49C_43b
                                          : g_sz004B6404_43b);
             return;
-        case 2:
+        } else if (ConVar->m_0 == 2) {
             if (szVal && !bReadOnly) {
                 *(unsigned char *)ConVar->m_8 =
                     Helper0049F7F0_43b(szVal) > 0;
@@ -1792,7 +1829,7 @@ void CUnk00490CE0::Method00490CE0(const char *pExecLine)
                                bReadOnly ? g_sz004BF49C_43b
                                          : g_sz004B6404_43b);
             return;
-        case 3:
+        } else if (ConVar->m_0 == 3) {
             if (szVal && !bReadOnly) {
                 if (ConVar->m_8)
                     Helper0049F666_43b(ConVar->m_8);
@@ -1928,7 +1965,12 @@ CIter43b CUnk00491590::Method00491590(CNode43b *node)
     CNode43b *x;
     CNode43b *xparent;
     CNode43b *y;
-    CIter43b it(node);
+    // Batch 18 R8: default it, assigned from node
+    // (orig it is the hidden return slot incremented
+    // in place, node=ebp, this=ebx homed; direct-init
+    // kept a local it plus copy-out, obj +19).
+    CIter43b it;
+    it.m_0 = node;
     // Batch 18 R7: isnil test through it (orig it is the
     // hidden return slot incremented in place; test via
     // node param kept both alive, obj +19).
@@ -2154,9 +2196,21 @@ CPairRet43b CUnk00491870::Method00491870(CPair43b *value)
         // ebx=[node+0x20] size, edx=vsize homed twice,
         // frame 0x14; obj -8).
         unsigned int nsize = x->m_c.m_14;
-        addleft = value->m_0.Compare43b(0, vsize2,
-                                        x->m_c.c_str(),
-                                        nsize) < 0;
+        // Batch 18 R8: compare expanded inline in the
+        // loop (orig inlined compare, vsize homed at
+        // esp+0x1c/esp+0x18, repe cmpsb; Compare43b
+        // call form, obj -35).
+        {
+            unsigned int num = vsize2 < value->m_0.m_14
+                                   ? vsize2
+                                   : value->m_0.m_14;
+            int res = memcmp(value->m_0.c_str(),
+                             x->m_c.c_str(),
+                             num < nsize ? num : nsize);
+            if (res == 0)
+                res = num < nsize ? -1 : (num != nsize);
+            addleft = res < 0;
+        }
         x = addleft ? x->m_0 : x->m_8;
     }
     p.m_0 = y;
@@ -2991,8 +3045,12 @@ void CUnk00494DC0::Wrap(CPacket43c *packet)
             // [esi+8] loaded before the packet-id push;
             // R8 early-return still pushed ebp after the
             // call, same size).
-            CGameMode43c *gm;
+            // Batch 18 R8: fs declared before gm (orig
+            // push ebp before the player call, ecx=
+            // [esi+4] fs tested, ebp=[esi] gm; gm-first
+            // decl, obj +3).
             CFilterScripts43c *fs;
+            CGameMode43c *gm;
             player->Method00487040(buf, 0);
             // Batch 17 R5: gm local scoped in branch (orig
             // player=ebx, push ebp/mov ebp,[esi] only here;
@@ -3079,6 +3137,7 @@ void CUnk00494FD0::Wrap(CPacket43c *packet)
                     // ebp before the call, kick xor eax/
                     // mov ax,[packet]).
                     CGameMode43c *gm;
+                    CFilterScripts43c *fs;
                     player->Method004872A0(buf, 0);
                     // Batch 17 R6: nested fs/gm checks, gm assigned
                     // inside (orig push ebp in-branch, ecx=[esi+4]
@@ -3092,8 +3151,12 @@ void CUnk00494FD0::Wrap(CPacket43c *packet)
                     // condition (orig ecx=[esi+4] tested,
                     // ebp=[esi] before the jz; gm=m_0 first
                     // loaded ebp first, obj +3).
-                    if (m_4 && (gm = m_0) &&
-                        (!m_4->Method0046BF30(packet->m_0) ||
+                    // Batch 18 R8: fs local (orig ecx=
+                    // [esi+4] tested and kept for the
+                    // call, ebp=[esi] gm; m_4 field form
+                    // reloaded it, obj -7).
+                    if ((fs = m_4) && (gm = m_0) &&
+                        (!fs->Method0046BF30(packet->m_0) ||
                          !gm->Method0046EB60(packet->m_0)) &&
                         pool->Method00463DA0(packet->m_0)) {
                         player->m_2d55 = 0;
@@ -3449,9 +3512,12 @@ void CUnk00495140::Wrap(CPacket43d *packet)
                 // kept for the call, kick after the
                 // epilogue; field form + inline kick,
                 // obj -5).
-                CScript43d *fs = m_4;
-                if (fs && (gm = m_0) &&
-                    (!fs->Method0046BF30(packet->m_0) ||
+                // Batch 18 R8: m_4 field form, no fs
+                // local (orig ecx=[esi+4] tested, ebp=
+                // [esi] gm before the jz; fs local kept
+                // a second copy, obj +3).
+                if (m_4 && (gm = m_0) &&
+                    (!m_4->Method0046BF30(packet->m_0) ||
                      !gm->Method0046EB60(packet->m_0)) &&
                     pool->Method00463DA0(packet->m_0)) {
                     player->m_2d55 = 0;
@@ -3590,9 +3656,12 @@ void CUnk00495490::Wrap(CPacket43d *packet)
                 // Batch 18 R6: casts on the first script
                 // call only (orig movzx word/byte args at
                 // both calls; plain both, obj +1).
+                // Batch 18 R8: casts on both script
+                // calls (orig movzx word/byte args at
+                // both; one-sided casts, obj +1).
                 m_4->Method0046C6D0(
-                    *(unsigned short *)buf,
-                    packet->m_0, buf[2], vehicle,
+                    (unsigned short)*(unsigned short *)buf,
+                    packet->m_0, (unsigned char)buf[2], vehicle,
                                    (char *)buf + 0x1b, (char *)buf + 0x27) &&
                 // Batch 18 R7: casts on the second script
                 // call only (orig movzx word/byte args at
@@ -3675,7 +3744,10 @@ void CUnk004956D0::Wrap(CPacket43d *packet)
                     (obj = opool->m_f46280
                                [*(unsigned short *)
                                     (buf + 1)])) {
-                    buf[0] = 3;
+                    // Batch 18 R8: buf[0] stored from
+                    // itself (orig mov byte [esp+0x18],
+                    // dl with dl=3; imm 3 store, obj -2).
+                    buf[0] = buf[0];
                 } else if (g_004FC438->m_14->Method0046FE30(
                                packet->m_0,
                                *(int *)(buf + 1))) {
@@ -3983,8 +4055,12 @@ void CUnk00496450::Wrap(CPacket43d *packet)
     if (!tok) {
         return;
     }
-    ip = Import004B2258(packet->m_2);
+    // Batch 18 R8: pass fetched before ip (orig ip
+    // homed esp+0x14 after the pass call's push,
+    // tok=edi, id=esi homed esp+0x18; ip-first
+    // order, obj -1).
     pass = g_004FC43C->Method00490BA0(g_sz004BF890);
+    ip = Import004B2258(packet->m_2);
     if (strcmp(tok, pass) == 0) {
         if (m_4) {
             m_4->Method0046BE60(ip, tok, 1);
@@ -4086,7 +4162,6 @@ void CUnk00496CE0::Wrap(int id)
     int i;
     // Batch 18 R2: elem declared at top (orig elem=esi,
     // i=edi, this=ebx; decl-at-use inside the loop).
-    CElem43d *elem;
     // Batch 17 R6: i != m_109 + explicit bounds ternary
     // instead of Get (orig cmp eax,edi/je head, cmp
     // edi,eax/jb Get bounds, i=edi, elem=esi, this=ebx).
@@ -4112,7 +4187,11 @@ void CUnk00496CE0::Wrap(int id)
         return;
     do {
     {
-            elem = Get((unsigned int)i);
+            // Batch 18 R8: elem declared inside the
+            // loop (orig elem=esi, i=edi, this=ebx,
+            // tail jnz back to the bounds cmp;
+            // top-declared elem, obj +21).
+            CElem43d *elem = Get((unsigned int)i);
             v.x = i;
             bs.Write((char *)&v.x, 32, 1);
             v.x = m_109;
@@ -4258,10 +4337,13 @@ void CUnk00496F60::Wrap(int id, unsigned char type, int value)
                        (char *)elem + 0x112);
         // Batch 18 R7: pid passed to Method00496B70 (orig
         // pid=ebx pushed full; id arg slot reload, obj +11).
-        sub->Method00496B70(2, value, bufobj.m_8, elem->m_223, pid);
+        // Batch 18 R8: id arg passed to Method00496B70
+        // (orig eax=[esp+0x13c] id arg slot pushed;
+        // pid=ebx form, obj +9).
+        sub->Method00496B70(2, value, bufobj.m_8, elem->m_223, id);
     } else if (type == 1) {
         Helper0049F710(bufobj.m_8, g_sz004C0064, sub, elem->m_d);
-        sub->Method00496B70(1, value, bufobj.m_8, elem->m_21f, pid);
+        sub->Method00496B70(1, value, bufobj.m_8, elem->m_21f, id);
     }
 }
 

@@ -227,7 +227,8 @@ int Func004346C0(int a, int b, int c, int d, int e)
 }
 
 // 0x00436170
-int Func00436170(int a, int b, int c, int d, int e)
+int Func00436170(void *a, const char *b, int c, void **d,
+                 const char **e)
 {
     // B18R3: register ppStmt local in the wrapper itself
     // (obj 40 vs orig 38; orig push esi / mov esi,
@@ -269,9 +270,17 @@ int Func00436170(int a, int b, int c, int d, int e)
     // stack params, B18R1/R2) the direct upstream
     // wrapper shape lets the scheduler load e/c/b
     // into eax/ecx/edx ahead of the esi load itself).
-    return Helper00436060((void *)a, (const char *)b, c,
-                          0, 0, (void **)d,
-                          (const char **)e);
+    // B18R8: exact upstream typed signature, no casts
+    // (obj 40 vs orig 38; orig mov eax,[esp+0x14]
+    // pzTail / mov ecx,[esp+0xc] nBytes / mov edx,
+    // [esp+8] zSql / push esi / mov esi,[esp+0x14]
+    // ppStmt / push eax / mov eax,[esp+0xc] db / push
+    // 0/0/ecx/edx.  All-int params + cast arguments
+    // cost one extra mov in the setup; the typed
+    // sqlite3_prepare_v2 shape passes each argument
+    // in its own type with no conversion node).
+    // Mangling HHHHH -> PAXPBDHPAPAXPAPBD (report).
+    return Helper00436060(a, b, c, 0, 0, d, e);
 }
 
 // 0x0042e970
@@ -391,13 +400,25 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // drops both callee-saved registers; killing the
     // home by reassigning db makes db2 unreloadable,
     // forcing edi=db2 across both calls and esi=rc).
+    // B18R8: copies of db AND pzErrMsg, every param
+    // home killed (obj 35 vs orig 41; orig push
+    // esi/edi, edi=db from ecx, call finalize eax=
+    // pStmt, esi=rc, push edi / call errmsg / push
+    // eax / mov eax,edi / mov edi,pzErrMsg / call
+    // SetString / add esp,8.  R7 killed only db's
+    // home; pzErrMsg stayed reloadable from its slot
+    // so the allocator still dropped both callee-
+    // saved registers.  With no valid home for db,
+    // pz or rc, edi=db / esi=rc must be kept).
     register void *db2 = db;
+    register void *pz2 = pzErrMsg;
     db = pStmt;
+    pzErrMsg = db2;
     int rc = Helper0042FC30(db);
     if (rc) {
         const char *fmt =
             (const char *)Helper00423080(db2);
-        Helper0041DB50(pzErrMsg, db2, fmt);
+        Helper0041DB50(pz2, db2, fmt);
     }
     return rc;
 }
@@ -712,7 +733,14 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
     // esi,eax / push 0 / push esi.  The ternary form
     // loaded str before the enter and kept iDb/rc
     // as separate variables).
-    int iDb = 10;
+    // B18R8: register iDb (obj 118 vs orig 116; orig
+    // ebx=db, esi=iDb/rc coalesced, edi=str, mov esi,
+    // 0xa before the enter call, error arm push edi /
+    // mov esi,1 / push fmt / push esi sharing the
+    // F990 tail.  The plain local cost one extra mov
+    // in the arm setup; the register hint boosts iDb
+    // to first claim on esi ahead of obj/str).
+    register int iDb = 10;
     Helper00407E50(obj->m_44);
     if (str && *str)
         iDb = Helper0040EF20(obj, str);

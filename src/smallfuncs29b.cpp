@@ -170,6 +170,11 @@ static int Dummy00404BE0(void *volatile buf0, ...)
 // 13 then 8 blocks -- the /Ot switch layout with a
 // return ending each case instead of a break to a
 // common epilogue).
+// Round 8: speed optimisation off for this function only
+// (obj 90 vs orig 93: both call cleanups batched into one
+// add ESP,8 per case; orig add ESP,4 after putchar and
+// pop ECX after fflush, 1 byte more per case x3).
+#pragma optimize("t", off)
 static void Func00404150(int ch, int *col)
 {
     // B18R4: putchar/fflush declared variadic (obj 90
@@ -203,6 +208,7 @@ static void Func00404150(int ch, int *col)
         return;
     }
 }
+#pragma optimize("", on)
 
 // 0x00404910: register/find public variable
 // Round 5: orig inlines strlen (byte loop + len slot store);
@@ -270,12 +276,14 @@ int Func00404910(void *volatile amx, void *nodep)
     // mov cl,[eax]/inc eax/test cl/jnz with lea edx,[eax+1]
     // before and sub eax,edx + len slot store after).
     {
+        // Round 8: pointer-only strlen loop (orig mov EAX,EDI /
+        // lea EDX,[EAX+1] / mov CL,[EAX] / inc EAX / test CL /
+        // sub EAX,EDX / len slot store; ch-temp loop obj 225
+        // vs orig 231).
         char *p = name;
-        char ch;
         do {
-            ch = *p;
             p++;
-        } while (ch);
+        } while (p[-1]);
         len = (int)(p - (name + 1));
         if (len == 0) {
             Helper0049F666(name);
@@ -350,13 +358,15 @@ int Func00404DF0(void *amx, void *nodep)
         // and pushes EBX to atoi, keeping rest live across
         // the call in a callee-saved register).
             if (colon) {
-                // B18R5: no rest local (orig movsx
-                // ecx,byte [edi+1] before lea ebx,
-                // [edi+1], push ecx / isdigit, push
-                // ebx, mov byte [edi],0, atoi).
-                if (Helper0049F7F5((signed char)colon[1])) {
+                // Round 8: rest local dereferenced for isdigit
+                // (orig movsx ECX,byte [EDI+1] / lea EBX,[EDI+1]
+                // / push ECX isdigit / push EBX / mov byte
+                // [EDI],0 / atoi; colon[1] form obj 210 vs
+                // orig 216).
+                char *rest = colon + 1;
+                if (Helper0049F7F5((signed char)*rest)) {
                     *colon = 0;
-                    port = Helper0049F7F0(colon + 1);
+                    port = Helper0049F7F0(rest);
                 }
             }
             }

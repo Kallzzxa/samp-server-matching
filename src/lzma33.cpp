@@ -33,19 +33,26 @@ struct CUnk0048AC50 {
     unsigned int m_44;
 };
 
-static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 *p);
+// B18R8: reference parameter (AAU mangling; orig p=EAX,
+// ebx=pos / esi=avail / edi=tmp / edx=diff / ecx=limit,
+// pushes interleaved with the first loads; plain pointer
+// parameter B18R2-R7 still mismatched at the same size.
+// Reference enc/p params are the alternative shape to
+// volatile over-pinning, cf. 48d950/48e0b0).
+static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef);
 
 // Shaped anchor defined BEFORE the callee body (first caller in TU):
 // computed first argument steers the static register convention
 // toward EAX (orig); the end-of-TU anchor in R5 was inert (ECX).
 void AnchorSmallfuncs33AC50(void *p, void *q)
 {
-    Func0048AC50((CUnk0048AC50 *)((char *)p + *(int *)q));
-    Func0048AC50((CUnk0048AC50 *)((char *)q + *(int *)p));
+    Func0048AC50(*(CUnk0048AC50 *)((char *)p + *(int *)q));
+    Func0048AC50(*(CUnk0048AC50 *)((char *)q + *(int *)p));
 }
 
-static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 *p)
+static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef)
 {
+    register CUnk0048AC50 *p = &pRef;
     // B18R2: pos local cached in EBX as in orig
     // (ebx=m_4, ecx=-1-ebx, edx=m_18-m_14 inline in
     // the compare, esi=avail=m_c-ebx, final store
@@ -105,11 +112,19 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 *p)
 
 // ---- 0x0048adc0 (eax = len in orig, 9 stack args; plain ret;
 //      LzFind GetMatchesSpec2 shape) ----
+// B18R8: volatile mutated parameters matchPos/cutValue
+// (orig matchPos stored back to its parameter slot,
+// cutValue dec/store in its slot at the loop head and
+// reloaded for the tail test; plain parameters B18R5-R7
+// kept them in registers, obj 224 vs orig 227.  Same
+// shape as 48aeb0/48b030; top-level volatile scalars
+// leave the mangling unchanged).
 static __declspec(noinline) unsigned int *Func0048ADC0(
-    unsigned int len, unsigned int lenLimit, unsigned int matchPos,
+    unsigned int len, unsigned int lenLimit,
+    volatile unsigned int matchPos,
     unsigned int pos, unsigned char *cur, unsigned int *son,
     unsigned int cyclicBufferPos, unsigned int cyclicBufferSize,
-    unsigned int cutValue, unsigned int *distances);
+    volatile unsigned int cutValue, unsigned int *distances);
 
 // R8: shaped anchor BEFORE the callee body (as 48ac50), len
 // computed as the orig caller 48b560 does (avail clamped to
@@ -148,10 +163,11 @@ unsigned int *AnchorSmallfuncs33ADC0(void *p, void *q,
 }
 
 static __declspec(noinline) unsigned int *Func0048ADC0(
-    unsigned int len, unsigned int lenLimit, unsigned int matchPos,
+    unsigned int len, unsigned int lenLimit,
+    volatile unsigned int matchPos,
     unsigned int pos, unsigned char *cur, unsigned int *son,
     unsigned int cyclicBufferPos, unsigned int cyclicBufferSize,
-    unsigned int cutValue, unsigned int *distances)
+    volatile unsigned int cutValue, unsigned int *distances)
 {
     // B18R5: delta computed before the loop and
     // recomputed at the tail, plain diff local for
@@ -265,7 +281,7 @@ static __declspec(noinline) void Func0048AD70(CUnk0048AD70 *p)
     if (p->m_14 == p->m_18) {
         p->m_14 = 0;
     }
-    Func0048AC50((CUnk0048AC50 *)p);
+    Func0048AC50(*(CUnk0048AC50 *)p);
 }
 static __declspec(noinline) void Func0048B160(CUnk0048B160 *p)
 {
@@ -303,8 +319,15 @@ extern void Helper0048B7A0_0048B030(
     unsigned char *data, unsigned int *son, unsigned int cyclicPos,
     unsigned int cyclicSize, unsigned int cutValue);
 
-__declspec(noinline) void Func0048B7A0(CUnk0048B7A0 *p, unsigned int count)
+// B18R8: reference parameter (AAU mangling) with a
+// register alias (orig p=ESI held across the loop,
+// count dec in its stack slot; plain pointer parameter
+// still mismatched, see round sizes in the report).
+// Reference p is the alternative shape to volatile
+// over-pinning, cf. 48d950/48e0b0.
+__declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
 {
+    register CUnk0048B7A0 *p = &pRef;
     do {
         // B18R6: register avail/oldPos for the
         // callee-saved seats (orig ebp=avail pushed
@@ -410,8 +433,15 @@ extern void Helper0048B850_0048B030(
     unsigned char *data, unsigned int *son, unsigned int cyclicPos,
     unsigned int cyclicSize, unsigned int cutValue);
 
-__declspec(noinline) void Func0048B850(CUnk0048B850 *p, unsigned int count)
+// B18R8: reference parameter (AAU mangling) with a
+// register alias (orig p=ESI held across the loop,
+// count dec in its stack slot; plain pointer parameter
+// still mismatched, see round sizes in the report).
+// Reference p is the alternative shape to volatile
+// over-pinning, cf. 48d950/48e0b0.
+__declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
 {
+    register CUnk0048B850 *p = &pRef;
     // B18R7: avail declared outside the loop (orig
     // eax=m_10 / cmp eax,4 / mov [p slot],eax, avail
     // reloaded from the reused parameter slot for
@@ -518,8 +548,15 @@ struct CUnk0048B930 {
     unsigned int m_60[256];
 };
 
-__declspec(noinline) void Func0048B930(CUnk0048B930 *p, unsigned int count)
+// B18R8: reference parameter (AAU mangling) with a
+// register alias (orig p=ESI held across the loop,
+// count dec in its stack slot; plain pointer parameter
+// still mismatched, see round sizes in the report).
+// Reference p is the alternative shape to volatile
+// over-pinning, cf. 48d950/48e0b0.
+__declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
 {
+    register CUnk0048B930 *p = &pRef;
     do {
         if (p->m_10 < 4) {
             Func0048B160((CUnk0048B160 *)p);

@@ -317,7 +317,7 @@ struct CUnk0045C8F0 {
     // (orig dec dword [ecx+8]) while a plain local copy
     // keeps count in eax for the test and the scaled
     // load mov eax,[edx+eax*4-4].
-    volatile unsigned int m_count;
+    unsigned int m_count;
     int Pop();
 };
 
@@ -376,8 +376,14 @@ int CUnk0045C8F0::Pop()
     // subscript ties count to the result register; a
     // deref of m_p+m_count-1 frees eax for the result
     // load so m_count-- emits orig dec dword [ecx+8].
+    // B18R8: plain member (volatile member R7 regressed
+    // 33 -> 36/32) + explicit m_count = count - 1 store
+    // after the result load (m_count-- forms all dec
+    // eax + store, 33/32).  With result occupying eax,
+    // the count-1 store has no register to fold into
+    // and should emit orig dec dword [ecx+8].
     int result = *(m_p + count - 1);
-    m_count--;
+    m_count = count - 1;
     return result;
 }
 

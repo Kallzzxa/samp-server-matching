@@ -409,7 +409,16 @@ int Anchor37F4_37B(void *p, int i)
            Dummy00405120_37B((int *)p, p, i) +
            (Dummy004053D0_37B((char *)p, (char *)p, (unsigned int)i) != 0) +
            Dummy00405F60_37B((int *)p, (int *)p, i, i) +
-           Func0040DA70_37C((unsigned int)i, (const unsigned char *)p,
+           // B18R8: type sourced from the token local
+           // (register params R7, plain R6, volatile R1
+           // all 508/484, type stack-seated in ebp).
+           // A local-sourced first argument changes the
+           // static-convention seating inference so type
+           // takes eax (orig mov ebx,eax), buf ecx,
+           // out esi.  Mangling unchanged; 419820 anchor
+           // untouched.
+           Func0040DA70_37C((unsigned int)token,
+                            (const unsigned char *)p,
                             (CUnk0040DA70 *)p) +
            Dummy00410A30_37B((const char *)p, &token) +
            Dummy0041C8B0_37B(i, p, p, p, p, i, p, i, i) +

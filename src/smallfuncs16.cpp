@@ -323,12 +323,12 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
     void *reg = s;
     CInner00401BA0 *inner = ((CUnk00401BA0 *)reg)->m_0;
     char *p = (char *)inner + inner->m_24;
-    // Batch 18 R2: named short stride (orig cx=m_a loaded
-    // before the idiv, cmp cx,8 in loop, cx reloaded at
-    // loop bottom for p+=movsx cx; field-form reads let
-    // the compiler drop the cx home).
-    short stride = inner->m_a;
-    int count = (inner->m_28 - inner->m_24) / stride;
+    // Round 8: stride read from the field at every use, no
+    // named copy (orig cx=[esi+0xa] before the idiv, cmp cx,8
+    // in the loop, cx reloaded at the loop bottom for
+    // p+=movsx cx; a named stride copy must be preserved
+    // across the helper call, costing home traffic, +6).
+    int count = (inner->m_28 - inner->m_24) / inner->m_a;
     int err = 0;
     if (count > 0) {
         reg = list;
@@ -338,7 +338,7 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
                 int r;
                 if (!reg)
                     goto seterr;
-                if (stride == 8) {
+                if (inner->m_a == 8) {
                     name = (char *)inner + *(int *)(p + 4);
                 } else {
                     name = p + 4;
@@ -359,7 +359,7 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
                 // push, ecx=stride, edx=name, push arg/list,
                 // add esp,8; the int dummy1 forced an extra
                 // eax setup, obj 147 vs orig 143).
-                r = (int)Helper00401B20(stride,
+                r = (int)Helper00401B20(inner->m_a,
                                         name, (char **)reg,
                                         arg);
                 if (!r)
@@ -370,7 +370,7 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
                 err = 0x13;
             next:;
             }
-            p += stride;
+            p += inner->m_a;
         } while (--count);
         if (err)
             return err;
@@ -598,7 +598,6 @@ int Func00401710(void *amx, char *name, int *out)
     // loop with lo=0 in the init lets the compiler prove the
     // entry test is hi>=0 and sink lo's zeroing past dec.
     int count;
-    int mid;
     // Round 9: register hi/lo, hi assigned before lo, guarded
     // do-while (orig ebx=hi dec, mov ebp,0 lo preserving the
     // dec flags for js, cmp ebp,ebx at the loop bottom, plus
@@ -628,8 +627,15 @@ int Func00401710(void *amx, char *name, int *out)
     // second, assigned only after hi-- (orig hi=ebx dec,
     // mov ebp,0 preserving dec flags for js, lo=ebp; plain
     // lo in R6 could xor-zero and re-test hi at same size).
-    register int hi = count;
+    // Round 8: mid a third register local declared in orig
+    // seat order hi(ebx)/lo(ebp)/mid(edi), hi assigned after
+    // the count call (orig mov ebx,[count]/dec ebx/mov ebp,0/
+    // js, mid=edi lea/cdq/sar, name reloaded into esi; plain
+    // mid declared before buf seated hi/lo swapped same-size).
+    register int hi;
     register int lo;
+    register int mid;
+    hi = count;
     hi--;
     lo = 0;
     if (hi >= 0) do {
@@ -743,16 +749,15 @@ void Func0040CF30(CUnk0040CF30 *s, volatile int count, void **srcs,
     // ebx=count, esi=start -- ebx was reused for
     // sizes[i] in the loop; R2 tail count2 stayed in
     // ebx with no reload, obj 180 vs orig 187).
-    // Round 4: single volatile reloads into tail locals
-    // (orig reload block edi=b / ecx=s / ebx=count /
-    // esi=start, then all tail uses from registers).
-    register int b = fr.b;
-    register int start = fr.start;
-    base[b + 3] = (char)(count >> 8);
-    base[b + 5] = (char)(total >> 8);
-    base[b + 6] = (char)total;
-    base[b + 4] = (char)count;
-    s->m_e += (short)(total - count * 2 - start);
+    // Round 8: tail reads fr.b/fr.start directly, no register
+    // tail locals (orig reload block edi=b/ecx=s/ebx=count/
+    // esi=start at loop exit, stores [edi+ebp+3/5/6/4]; the
+    // register tail locals added home moves, obj 189 vs 187).
+    base[fr.b + 3] = (char)(count >> 8);
+    base[fr.b + 5] = (char)(total >> 8);
+    base[fr.b + 6] = (char)total;
+    base[fr.b + 4] = (char)count;
+    s->m_e += (short)(total - count * 2 - fr.start);
     s->m_10 = (short)count;
 }
 
@@ -887,12 +892,12 @@ void Func004078C0(CUnk004078C0 *p)
     int a = (int)(((double)days - g_004B6A50) * g_004B6A48);
     int b = days + a - a / 4 + 1525;
     int c = (int)(((double)b - g_004B6A40) * g_004B6A38);
-    // Round 7: c homed in p's own arg slot, read back at
-    // the tail (orig mov [esp+0x18],eax = p slot after
-    // the imul, tail mov eax,[esp+0x10] after pop edi/esi;
-    // clobbering the slot forces p=ebp prolog load
-    // push ecx/push ebp/mov ebp,[esp+0xc]).
-    *(volatile int *)&p = c;
+    // Round 8: c a plain local used at the tail, no volatile
+    // alias of p's slot (orig c homed in the dead p arg slot
+    // [esp+0x18], one shared reload mov eax,[esp+0x10] after
+    // pop edi/esi before the month cmp; the volatile alias
+    // forced per-branch reloads, obj 293 vs orig 287).  The
+    // allocator should reuse the dead arg slot for plain c.
     int d = c * 36525 / 100;
     int e = b - d;
     register int f = (int)((double)e * g_004B6A30);
@@ -904,11 +909,11 @@ void Func004078C0(CUnk004078C0 *p)
     p->m_c = month;
     if (month <= 2)
         goto le;
-    p->m_8 = *(volatile int *)&p - 4716;
+    p->m_8 = c - 4716;
     p->m_28 = 1;
     return;
 le:
-    p->m_8 = *(volatile int *)&p - 4715;
+    p->m_8 = c - 4715;
     p->m_28 = 1;
 }
 
@@ -975,7 +980,7 @@ struct CUnk0040E190 {
     CNode0040E190 *m_20;
 };
 
-int Func0040E190(CUnk0040E190 *p, char *volatile dest, int len,
+int Func0040E190(CUnk0040E190 *p, char *dest, int len,
                  __int64 offset)
 {
     // Orig: node in ebx, remaining in edi, offset lo/hi in
@@ -1023,7 +1028,13 @@ int Func0040E190(CUnk0040E190 *p, char *volatile dest, int len,
     // the push-ecx slot [esp+0x10] around the memcpy.
     // Plain dest/remaining kept both in callee-saved
     // seats with extra home traffic, obj 245 vs 228).
-    // Mangling PAD->RAD (top-level volatile dest).
+    // Round 8: dest plain again, register remaining kept
+    // (orig dest homed/updated in its own arg slot
+    // [esp+0x1c], reloaded edi at the loop head; volatile
+    // dest forced an RMW pair per use, obj 245 vs 228.
+    // Plain dest was only tried with plain remaining/dest2
+    // locals, never with register remaining).
+    // Mangling RAD->PAD (volatile dest dropped).
     register int remaining = len;
     // Batch 18 R3: dest2 aliases dest's own slot (orig
     // dest homed/updated in [esp+0x1c] = dest slot,
@@ -1189,7 +1200,10 @@ __int64 Func0040D280(double d)
     // exactly (test ah,0x41/jne proceed = lim<=d or NaN;
     // test ah,0x5/jnp ret0 = !(lim>=d), NaN included;
     // !(lim>d) and lim<d forms emit different masks, +1).
-    if ((double)lim.v <= d)
+    // Round 8: first test written !(lim>d) (orig fild lim/
+    // fcomp d/test ah,0x41/jne proceed -- proceed iff not
+    // lim>d, NaN included; the lim<=d form cost +1).
+    if (!((double)lim.v > d))
         goto second;
 ret0:
     return 0;
@@ -1365,31 +1379,33 @@ int Func00404C60(void *amx, int *params)
     // len2<=0 and alloca-fail paths (orig xor esi,esi /
     // jmp send tail on both; the if-only form let the
     // compiler keep the entry zero and drop both).
-    if (fr.len2 > 0) {
-        // Round 5: len2+1 computed once in a register local
-        // shared by the alloca and the GetString size arg
-        // (orig lea ebx,[len2+1], alloca from ebx, push ebx
-        // as size; recomputing fr.len2+1 at the call cost
-        // the reload+inc, obj 380 vs orig 386 with the
-        // dummy tailoring still short).
+    // Round 8: inverted tests goto a clear block placed
+    // after the send return (orig xor esi,esi/jmp send at
+    // the tail, reached from len2<=0 jle and alloca-fail jz;
+    // the fallthrough s2=0 clear merged into the send tail
+    // and dropped that block, obj 380 vs orig 386).
+    if (fr.len2 <= 0)
+        goto clear;
+    {
         register int len2p1 = fr.len2 + 1;
         s2 = (char *)_alloca(len2p1);
-        if (s2) {
-            Helper00403350(s2, (int)fr.cells2, 0, len2p1);
-            cursor = Helper0049F8C0(s2, ':');
-            if (cursor) {
-                if (Helper0049F7F5(cursor[1])) {
-                    *cursor = 0;
-                    cursor++;
-                    fr.code = Helper0049F7F0(cursor);
-                }
+        if (!s2)
+            goto clear;
+        Helper00403350(s2, (int)fr.cells2, 0, len2p1);
+        cursor = Helper0049F8C0(s2, ':');
+        if (cursor) {
+            if (Helper0049F7F5(cursor[1])) {
+                *cursor = 0;
+                cursor++;
+                fr.code = Helper0049F7F0(cursor);
             }
-            goto send;
         }
     }
-    s2 = 0;
 send:
     return Helper00404BE0(s2, fr.code, buf, strlen(buf) + 1) > 0;
+clear:
+    s2 = 0;
+    goto send;
 fail:
     return (int)s2;
 }

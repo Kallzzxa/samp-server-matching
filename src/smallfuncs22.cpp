@@ -331,14 +331,16 @@ struct CUnk00481450 {
     int m_4;
     int m_8;
     int m_c;
-    // Batch 18 R7: the two strings as one array member
-    // (orig EH state 0 sinks inside the second string's
-    // stores and the dtor keeps state 1 through both
-    // destructions; two direct members in R6 hoisted the
-    // spill/state stores and tracked the dtor stepwise,
-    // same size / 154 vs 142).  Array element construction
-    // / destruction is the fresh EH shape.
-    CStr22 m_str[2];
+    // Batch 18 R8: array member REVERTED to two direct
+    // members (R7 array collapsed the dtor EH frame,
+    // 154 -> 109, and ctor went 184 -> 179); fresh lever
+    // is the explicit member-init list below (orig
+    // this-spill sinks between the first string's size
+    // and buf[0] stores, state 0 inside the second
+    // string; implicit construction in R6 hoisted both,
+    // same size).
+    CStr22 m_10;
+    CStr22 m_2c;
     unsigned char m_48;
     char _pad[4];
     char m_4d[0x28];
@@ -348,7 +350,7 @@ struct CUnk00481450 {
 };
 #pragma pack(pop)
 
-CUnk00481450::CUnk00481450(char *name)
+CUnk00481450::CUnk00481450(char *name) : m_10(), m_2c()
 {
     m_0 = new CAlloc00481450(name);
     m_4 = 0;
@@ -371,7 +373,8 @@ struct CUnk00481510 {
     int m_4;
     int m_8;
     int m_c;
-    CStr22 m_str[2]; // Batch 18 R7: array member, see ctor
+    CStr22 m_10; // Batch 18 R8: direct members, see ctor
+    CStr22 m_2c;
     // Round 9: throw() dtor (orig keeps EH state 1 through
     // both inline string destructions with no state 0/-1
     // stores; obj R8 tracked them, +12).
@@ -389,10 +392,14 @@ struct CUnk00481510 {
 
 CUnk00481510::~CUnk00481510()
 {
-    CSub00481510 *sub = (CSub00481510 *)m_0;
-    if (sub) {
-        sub->Method004688A0();
-        Helper004A1368(sub);
+    // Batch 18 R8: field-form m_0, no sub local (orig
+    // edi=m_0 loaded before xor ebx, cmp edi,ebx, state 1
+    // store, then the calls through edi; the sub local
+    // in R6 kept the stepwise member tracking, 154 vs
+    // 142).
+    if (m_0) {
+        ((CSub00481510 *)m_0)->Method004688A0();
+        Helper004A1368(m_0);
         m_0 = 0;
     }
 }
@@ -952,15 +959,24 @@ void CUnk004844B0::Wrap(float a, float b, float c, float d)
     // its lea, writes 2/3 lea/push the b slot before the
     // store; R5 reference-for-all kept one scheduling for
     // all three, same size).
-    Write16((int)(fabs(b) * 65535.0));
-    int &mag = *(int *)&b;
+    // Batch 18 R8: plain mag local, declaration-init for
+    // the first magnitude and assignments for writes 2/3
+    // (orig first store lands after push 1/0x10 + mov
+    // ecx,esi before its lea, writes 2/3 lea/push the
+    // slot before the store; helper-param and reference
+    // forms in R4-R7 kept one scheduling for all three,
+    // same size).
+    int mag = (int)(fabs(b) * 65535.0);
+    Write((char *)&mag, 16, 1);
     // Batch 18 R5: writes 2/3 also through the b-slot mag
     // reference (orig lea ecx/edx,[esp+0x14] = b slot after
     // push 1/0x10, push lea, mov ecx,esi, then the mag store
     // into that slot; R4 Write16 helper param slot scheduled
     // the store ahead of the lea, same size 240).
-    Write16At(&mag, (int)(fabs(c) * 65535.0));
-    Write16At(&mag, (int)(fabs(d) * 65535.0));
+    mag = (int)(fabs(c) * 65535.0);
+    Write((char *)&mag, 16, 1);
+    mag = (int)(fabs(d) * 65535.0);
+    Write((char *)&mag, 16, 1);
 }
 
 // 0x00487730 (reset player state, respawn helpers)
@@ -1053,13 +1069,20 @@ void CUnk00487730::Wrap()
         // after x/y, no ecx reload for the second call;
         // R6 chained pairs through this did not hoist the
         // arg setup, same size).
-        CUnk00487730 &self = *this;
+        // Batch 18 R8: Method00484290(0) sequenced between
+        // the z pair and the x/y pairs (orig push 0 / mov
+        // ecx,esi hoists there, x/y + m_3022/m_2cf9 stores
+        // follow, call after them, no ecx reload for the
+        // second call; the same-TU body only stores m_2cf9,
+        // so VC7.1 can sink the call past the x/y stores.
+        // R7 self reference did not hoist the arg setup,
+        // same size).
+        Method00484290(0);
         m_84.m_0 = m_2cfd.m_0 = x;
         m_84.m_4 = m_2cfd.m_4 = y;
         m_3022 = 0;
         m_2cf9 = 1;
-        self.Method00484290(0);
-        self.Method00483630(8);
+        Method00483630(8);
     }
 }
 
@@ -1186,9 +1209,16 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // jz, mov ecx,ebx between the pushes at the second
     // site; R6 pointer locals declared+initialized
     // subB-first scheduled a mov ecx,subB, same size).
+    // Batch 18 R8: net reference local for both sub
+    // loads (orig one mov eax,[g], subB into ECX tested
+    // with no mov, subA into EBX between test and jz,
+    // mov ecx,ebx between the pushes at the second site;
+    // R7 declare-first/assign-second still scheduled a
+    // mov, same size).
+    CNet00483AA0 &net = *g_pNet00483AA0;
     CSub00483AA0A *subA;
-    CSub00483AA0B *subB = (CSub00483AA0B *)g_pNet00483AA0->m_4;
-    subA = (CSub00483AA0A *)g_pNet00483AA0->m_0;
+    CSub00483AA0B *subB = (CSub00483AA0B *)net.m_4;
+    subA = (CSub00483AA0A *)net.m_0;
     if (subB) {
         subB->Method0046C0A0(uid, m_2d53);
     }
@@ -1605,6 +1635,17 @@ struct CPair00482A60 {
         m_second = sec;
         m_first = f.m_0;
     }
+    // Batch 18 R8: node-pointer overload for the found
+    // return (orig node already in EDX from the key
+    // compare, stores [sret+4]=0 then [sret]=edx; the
+    // iterator-copy form in R7 reloaded p.m_0, 189 vs
+    // 185).
+    __forceinline CPair00482A60(CNode00482A60 *f,
+                                unsigned char sec, int, int)
+    {
+        m_second = sec;
+        m_first = f;
+    }
 };
 
 struct CUnk00482A60 {
@@ -1670,7 +1711,7 @@ CPair00482A60 CUnk00482A60::Wrap(int *key)
         // insert keeps assign-into-p (temp there was worse).
         return CPair00482A60(Method004828B0(left, parent, key), 1);
     }
-    return CPair00482A60(p, 0, 0);
+    return CPair00482A60(p.m_0, 0, 0, 0);
 }
 
 struct CUnk00482E00 {
@@ -1779,7 +1820,11 @@ struct CIterRet00483490 {
 // (erase root + head reset) before the member dtor runs.
 struct CMap00483490 {
     char _pad[4];
-    CNode00482A60 *m_head;
+    // Batch 18 R8: volatile head pointer (orig reloads
+    // m_head into EAX before every head-reset store and
+    // on every loop iteration, begin/end/free each load
+    // it fresh; plain head in R7 was cached, 229 vs 231).
+    CNode00482A60 *volatile m_head;
     int m_size;
     CIterRet00483490 Method00482E00(CNode00482A60 *node,
                                     CNode00482A60 *end);
@@ -1899,7 +1944,12 @@ struct CKey00490520 {
 };
 
 struct CIter00490520 {
-    CNode00490520 *m_0;
+    // Batch 18 R8: volatile result slot (orig result
+    // stored to its stack slot on the result/left path
+    // and reloaded into EAX at the epilogue, node in
+    // EBP; plain iterator result in R7 stayed in a
+    // register/shorter slot form, 178 vs 180).
+    CNode00490520 *volatile m_0;
     CIter00490520(CNode00490520 *p) : m_0(p) {}
 };
 
@@ -2046,8 +2096,13 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b, int c, int d,
     // mov edi,eax, inline byte copy through buf; R6
     // copy-then-store regressed to 214 vs 208, R4
     // store-then-strcpy(buf,s) was 209).
+    // Batch 18 R8: third form -- member-form copy dest
+    // (orig mov [ecx],eax, mov edi,eax, inline byte copy
+    // with no reload; store-then-strcpy(buf,s) in R7
+    // regressed to 221, copy-then-store in R6 was 214,
+    // assignment-expression dest in R5 was 221).
     elem->m_0 = buf;
-    strcpy(buf, s);
+    strcpy(elem->m_0, s);
     elem->m_4 = a;
     elem->m_8 = b;
     elem->m_c = c;
@@ -2293,12 +2348,15 @@ __declspec(noinline) void CUnk00492E90::Method00492DA0()
 CUnk00492E90::CUnk00492E90(char *s, int a, int c, unsigned char d,
                            int e, int f)
 {
-    CUnk00492E90 *self = this;
-    self->Method00492DA0();
+    // Batch 18 R8: no self local, member form throughout
+    // (orig this in EDX across the Method00492DA0 call,
+    // lea ecx,[edx+0x1305] / lea eax,[edx+0x41] after it;
+    // the self local in R7 was 199 vs 197).
+    Method00492DA0();
     int i;
     unsigned char zero = 0;
-    int *r = self->m_1305;
-    unsigned char *q = (unsigned char *)self + 0x41;
+    int *r = m_1305;
+    unsigned char *q = (unsigned char *)this + 0x41;
     for (i = 12; i != 0; i--) {
         q[-0x20] = zero;
         q[0] = zero;
@@ -2313,9 +2371,9 @@ CUnk00492E90::CUnk00492E90(char *s, int a, int c, unsigned char d,
     // took ESI and pushed edi inside the strlen setup,
     // same size).
     char *str = s;
-    self->m_1301 = 1;
-    self->m_321 = zero;
-    self->m_341 = zero;
+    m_1301 = 1;
+    m_321 = zero;
+    m_341 = zero;
     if (strlen(str) >= 32) {
         str[31] = zero;
     }
@@ -2323,7 +2381,7 @@ CUnk00492E90::CUnk00492E90(char *s, int a, int c, unsigned char d,
     // esi,[edx+1] / mov eax,edi / sub esi,edi inline
     // copy; R2 named dest local and R1 cast-expression
     // dest were both obj +2).
-    strcpy(self->m_1, str);
+    strcpy(m_1, str);
     // Round 9: c stored before m_1351 (orig loads a/c up
     // front, stores a, load/store e, cmp d/sete/inc, stores
     // c from ECX, loads f, then 1351/1352/1353/f).
@@ -2332,8 +2390,8 @@ CUnk00492E90::CUnk00492E90(char *s, int a, int c, unsigned char d,
     // e, cmp d/sete/inc al, stores c from ECX, loads f,
     // then 1351/1352/1353/f; R3 c-before-1351 stored c
     // ahead of the sete, 199 vs 197).
-    self->m_1341 = a;
-    self->m_1349 = e;
+    m_1341 = a;
+    m_1349 = e;
     // Batch 18 R5: named flag local (orig cmp d/sete/inc
     // al, store c from ECX, load f into ECX, pop esi, then
     // 1351/1352/1353/f stores; R4 inline 1351 expression
@@ -2344,9 +2402,9 @@ CUnk00492E90::CUnk00492E90(char *s, int a, int c, unsigned char d,
     // esi, then the 1351/1352/1353/f stores; R6 int flag
     // was 199 vs 197).
     bool flag = (d == 2);
-    self->m_1345 = c;
-    self->m_1351 = (unsigned char)(flag + 1);
-    self->m_1352 = zero;
-    self->m_1353 = zero;
-    self->m_134d = f;
+    m_1345 = c;
+    m_1351 = (unsigned char)(flag + 1);
+    m_1352 = zero;
+    m_1353 = zero;
+    m_134d = f;
 }

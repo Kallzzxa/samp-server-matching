@@ -42,8 +42,16 @@ static int Helper00410990_37C(const char *z, int len); // sqlite3KeywordCode
 // frees eax for z.  Dummies unused.
 // COORDINATOR units.csv: ?Func00410A30_37C@@YAHPBDPAH@Z
 // -> ?Func00410A30_37C@@YAHPBDHHPAH@Z
-static int Func00410A30_37C(const char *z, int dummy1,
-                            int dummy2, int *token)
+// B18R8: register hint on the z parameter itself
+// (parser-loop anchor R7, two call sites R6, dummy
+// params R4, register zz alias R3 all inert 1726/1710,
+// z seated edx).  A register parameter speaks to the
+// static-convention seating directly: arg1 should take
+// eax (orig mov ebx,eax, tokenType ebp).  Mangling
+// unchanged.
+static int Func00410A30_37C(register const char *z,
+                            int dummy1, int dummy2,
+                            int *token)
 {
     (void)dummy1;
     (void)dummy2;

@@ -65,15 +65,24 @@ extern void Helper0040FCE0X(void *a, void *field);
 // convention only available if no slot is pinned).
 static void *Helper0040FC60(void *a, void *p)
 {
-    // B18R5: minimal dummy body as above (orig mov
-    // eax,edi + esi=p, 34 B; obj 32 = missing mov
-    // eax,edi under the shaped-body dummy).
-    // B18R7: second swapped call keeps both params live
-    // across a call (orig a=EDI, p=ESI, mov eax,edi at the
-    // 0x40fce0 call site; one-call dummy same size).
-    Helper0040F240(a, p);
-    Helper0040F240(p, a);
-    return a;
+    // B18R8: shaped field-walking dummy body (mirrors the
+    // real 0x40fc60 call pattern) but plain static without
+    // noinline in this split TU: the shaped body was only
+    // tried noinline in the crowded TU and the minimal
+    // bodies here kept a stack convention (obj 32 vs orig
+    // 34 = missing mov eax,edi; orig EAX=a, ESI=p fields
+    // +0/+8/+0xc/+0x10/+0x14/+0x18/+0x1c/+0x28/+0x2c).
+    Helper0040E580(((void **)p)[0]);
+    void *aa = a;
+    Helper0040F240(aa, ((void **)p)[2]);
+    Helper004158D0(aa, ((void **)p)[3]);
+    Helper0040E580(((void **)p)[4]);
+    Helper004158D0(aa, ((void **)p)[5]);
+    Helper0040E580(((void **)p)[6]);
+    Helper0040FCE0X(aa, ((void **)p)[7]);
+    Helper004158D0(aa, ((void **)p)[0xa]);
+    Helper004158D0(aa, ((void **)p)[0xb]);
+    return aa;
 }
 static void Helper0040E580(void *field)
 {
@@ -168,11 +177,14 @@ void Func0046D320(register char **out, int *rem,
     if (n != 0) {
         // B18R5: register copy counter (orig push ebp /
         // mov ebp,eax in-loop, dec ebp / jnz).
-        // B18R7: for-loop copy counter (orig test eax,eax /
-        // jz, push ebp / mov ebp,eax, dec ebp / jnz;
-        // do-while form same size).
-        for (register int i = n; i > 0; i--)
+        // B18R8: do-while copy counter with pre-decrement
+        // test (orig test eax,eax / jz, push ebp / mov
+        // ebp,eax, loop dec ebp / jnz; for-loop form same
+        // size but scheduled the counter test differently).
+        register int i = n;
+        do
             *p++ = *ss++;
+        while (--i);
     }
     // B18R5: combined pad condition in a for loop (orig
     // test ecx,ecx / jle done, reload eax,[esi] rem each

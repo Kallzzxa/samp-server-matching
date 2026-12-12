@@ -218,7 +218,7 @@ void *Func004092D0(char *volatile s)
 // longest live range claims EBX, so shorten str's by
 // passing s directly to the first conversion call and
 // aliasing only for the second).  Mangling RAG->PAG.
-void *Func00409340(unsigned short *s)
+void *Func00409340(register unsigned short *s)
 {
     // Batch 18 R3: R2 dead len=0 born-first inert (same
     // size, seats still flipped str=EBX/len=EBP). New
@@ -248,17 +248,23 @@ void *Func00409340(unsigned short *s)
     // len=ebx mov ebx,eax after the first conversion;
     // plain buf/cp decls first seated str=ebx/len=ebp
     // at the same size in every prior form).
+    // Round 8: register parameter s used directly, no str
+    // alias local (orig push ebx/ebp, mov ebp,[esp+0xc]
+    // prolog load, len=ebx mov ebx,eax, cp=esi, buf=edi;
+    // every alias-local form seated str=ebx/len=ebp at the
+    // same size -- a register parameter should claim ebp
+    // at entry while len claims ebx at its defining call).
+    // Mangling unchanged (register is not mangled).
     register int len;
-    register unsigned short *str = s;
     register int cp;
     register void *buf;
     cp = Import004B205C() == 0;
-    len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
+    len = Import004B2058(cp, 0, s, -1, 0, 0, 0, 0);
     buf = Helper0049F654(len);
     if (!buf) {
         return 0;
     }
-    if (!Import004B2058(cp, 0, str, -1, buf, len, 0, 0)) {
+    if (!Import004B2058(cp, 0, s, -1, buf, len, 0, 0)) {
         Helper0049F666(buf);
         buf = 0;
     }

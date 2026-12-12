@@ -228,11 +228,24 @@ extern "C" int _ms_p5_test_fdiv(void)
     // op is orig fsubr [ebp-0x10] (r6 negated form and
     // r5 named temp were 66/70 vs orig 64; volatile x
     // forced the extra fld+fsubp).
-    struct {
-        volatile double z;
-        volatile double x;
-        volatile double y;
-    } s;
+    // Batch 18 R8: separate volatile doubles in
+    // slot order y/x/z, struct dropped (struct form
+    // same-size through R7). Orig sub esp,0x18 /
+    // fld y-const / fstp [ebp-8] / fld x-const /
+    // fstp [ebp-0x10] / fld [ebp-0x10] / fdiv
+    // [ebp-8] / fmul [ebp-8] / fsubr [ebp-0x10] /
+    // fstp [ebp-0x18] / fld [ebp-0x18] / fcomp
+    // 1.0: three plain locals declared y, x, z
+    // take exactly those slots in order. The
+    // early separate-volatile attempt (obj 66)
+    // still had volatile x reads forcing fld +
+    // fsubp; with the R5 plain-cast x reads and
+    // R7 if/else returns kept, the struct wrapper
+    // is the remaining shape that can perturb
+    // the quotient-first scheduling.
+    volatile double y;
+    volatile double x;
+    volatile double z;
     // Batch 17 r8: R7 plain address-taken x was forwarded
     // in st(0) -- no fstp x store, fdivr/fsubr st(1) forms,
     // 61 vs 64.  Volatile WRITE through xp forces the
@@ -245,8 +258,8 @@ extern "C" int _ms_p5_test_fdiv(void)
     // then fld x/fdiv y/fmul y/fsubr [ebp-0x10]; the xp
     // address local cost +4 in R2, plain reads of s.x
     // still allow the fsubr memory form).
-    s.y = 3145727.0;
-    s.x = 4195835.0;
+    y = 3145727.0;
+    x = 4195835.0;
     // Round 5: R4 named temp made it worse (70 vs 64; R3
     // single expression was 66).  Revert to the single
     // expression, twist: if-return instead of ternary
@@ -295,7 +308,7 @@ extern "C" int _ms_p5_test_fdiv(void)
     // of a volatile field keep the slot traffic of the
     // store while letting the scheduler pick the
     // memory-operand forms for the reads.
-    s.z = *(double *)&s.x - (*(double *)&s.x / s.y) * s.y;
+    z = *(double *)&x - (*(double *)&x / y) * y;
     // Batch 18 R6: boolean return expression instead
     // of if-return (R5 form same-size diff). Orig
     // fld [ebp-0x18] / fcomp 1.0 / fnstsw / test
@@ -314,7 +327,7 @@ extern "C" int _ms_p5_test_fdiv(void)
     // fallthrough, a layout neither the
     // materialised boolean nor the early-return
     // form reproduced.
-    if (s.z > 1.0) {
+    if (z > 1.0) {
         return 1;
     } else {
         return 0;
@@ -655,7 +668,21 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // the same edx the test mask occupied is the /Os
     // or edx,-1 idiom, then shl edx,cl with cl = s and
     // and [eax+ebx*4],edx, matching orig's tail.
-    unsigned int mask = 1u << s;
+    // Batch 18 R8: mask initialised to 1, shifted
+    // in a separate statement (obj 117 vs orig
+    // 114 through R7, mask |= -1 included). Orig
+    // xor edx,edx / inc edx / mov ecx,esi / shl
+    // edx,cl builds 1<<s in edx with the /Os
+    // xor+inc idiom (3 bytes vs mov edx,1 at 5),
+    // and the tail reuses that edx: or edx,-1 /
+    // mov ecx,esi / shl edx,cl. A single 1u << s
+    // expression materialises the 1 as an
+    // immediate load; mask = 1 followed by the
+    // in-place mask <<= s is the source shape of
+    // xor/inc/shl in one register, kept live in
+    // edx for the or -1 tail.
+    unsigned int mask = 1;
+    mask <<= s;
     if (m[i] & mask) {
         if (!Helper004AD47A(m, b + 1)) {
             carry = Helper004AD4AC(m, b);

@@ -495,15 +495,17 @@ void CUnk004851D0::Wrap()
             if ((gang = (CGang421 *)gangPool->m_1f40[
                      (unsigned short)gangI]) != NULL &&
                 vw == gangPool->m_0[(unsigned short)gangI]) {
+                // Batch 18 R8: streamed byte in a named
+                // local before the distance branch (orig
+                // mov al,[edi+esi+0x28dd] between fnstsw
+                // and the test-ah branch, shared by both
+                // sides; separate loads in each branch
+                // cost +1 byte).
+                bool streamed = m_28dd[(unsigned short)gangI] != 0;
                 if (gang->Method0048F2C0(m_2cfd, m_2d01) <= thr) {
-                    // Batch 18 R3: streamed byte indexed by
-                    // the ushort cast (orig edi=movzx bx
-                    // reused for the m_28dd load, push ebx;
-                    // plain gangI index rematerialized the
-                    // index register, +1 byte).
-                    if (!m_28dd[(unsigned short)gangI])
+                    if (!streamed)
                         Method00483DF0(gangI);
-                } else if (m_28dd[(unsigned short)gangI]) {
+                } else if (streamed) {
                     Method00483E70(gangI);
                 }
             } else if (m_28dd[(unsigned short)gangI]) {
@@ -546,10 +548,12 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // Batch 18 R7: v as char[4] inside fr (orig v
     // slot below w, bs above w, byte store to v;
     // int v sat the write slots with a gap, +1 byte).
-    struct {
-        char v[4];
-        union { unsigned short w; int wi; };
-    } fr;
+    // Batch 18 R8: standalone w/v locals, w declared
+    // first (orig v slot below w below bs, xor eax/mov
+    // ax/dword store for w, byte store to v; the fr
+    // struct sat the slots with a gap, +1 byte).
+    unsigned short w;
+    int v;
     CBit421 bs;
     // Batch 17 R2: sub4 local restored (R1 removal flipped
     // id to eax / global to ecx, +2 bytes); U16 widening for
@@ -574,12 +578,12 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // directly (matched 0x486010 shape: xor eax,eax;
     // mov ax,[m_2d53], dword slot store); struct-member w
     // and block-scope id both gave movzx, -2 bytes.
-    fr.w = m_2d53;
-    bs.Write((char *)&fr.w, 16, 1);
-    fr.wi = *(int *)&a;
-    bs.Write((char *)&fr.w, 16, 1);
-    *(char *)&fr.v = (char)bb;
-    bs.Write((char *)&fr.v, 8, 1);
+    w = m_2d53;
+    bs.Write((char *)&w, 16, 1);
+    *(int *)&w = *(int *)&a;
+    bs.Write((char *)&w, 16, 1);
+    *(char *)&v = (char)bb;
+    bs.Write((char *)&v, 8, 1);
     ((CNet421u *)g421_004FC438)
         ->SendC00493A40(g421_sz004BEF54, &bs, m_2d53, 2);
 }
@@ -1095,8 +1099,12 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
     m_3022 = 0;
     *drv = *src;
     m_14d = a2;
-    SetPos422_00486620(m_driver.m_6, m_driver.m_a, m_driver.m_e, 0);
-    m_2d11 = m_driver.m_12;
+    // Batch 18 R8: drv also for the SetPos arguments
+    // and the quat copy (intermediate form: drv
+    // everywhere was 550, drv only copy/m_2d31/file
+    // was 604, orig 593 with [ebx+disp] fields).
+    SetPos422_00486620(drv->m_6, drv->m_a, drv->m_e, 0);
+    m_2d11 = drv->m_12;
     m_2d55 = 1;
     CBlock422 local;
     Convert422(&m_2d11, &local);
@@ -1431,17 +1439,22 @@ void CUnk00487550::Wrap422(CPass422 *src)
         // to the shared store, k!=3 jumps over it;
         // the unconditional final store was merged
         // ahead of the branches, -3 bytes).
+        // Batch 18 R8: goto over the shared second
+        // store (orig or eax in each branch to the
+        // shared m_2d35 store, k!=3 jumps over it;
+        // duplicated branch stores merged ahead of
+        // the branches, -3 bytes).
         m_2d35 = flags;
-        if (k == 1) {
+        if (k == 1)
             flags |= 0x10000;
-            m_2d35 = flags;
-        } else if (k == 2) {
+        else if (k == 2)
             flags |= 0x20000;
-            m_2d35 = flags;
-        } else if (k == 3) {
+        else if (k == 3)
             flags |= 0x40000;
-            m_2d35 = flags;
-        }
+        else
+            goto tail;
+        m_2d35 = flags;
+    tail:;
         Wrap422_00484080();
         Wrap422_00483630(3);
     }
@@ -1629,7 +1642,11 @@ void CUnk00487A50::Wrap422(float a)
             // quotient byte stored, edx remainder to
             // ebx across the first Write; the quot
             // local kept a second copy, +2 bytes).
-            int rem = t % 60;
+            // Batch 18 R8: register rem (orig ebx=
+            // remainder across the first Write, the
+            // zero register reused; plain rem spilled
+            // around the Write, +2 bytes).
+            register int rem = t % 60;
             y.m_0 = (unsigned char)(t / 60);
             bs.Write422((char *)&y, 8, 1);
             y.m_0 = (unsigned char)rem;
@@ -2146,8 +2163,13 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
         // ecx/edx loads of m_86 all before the three
         // m_3c stores; plain locals interleaved
         // load/store pairs, +4 bytes).
-        register int vx = *(int *)&m_86.x;
+        // Batch 18 R8: register vec locals in y/x/z
+        // declaration order (orig eax/ecx/edx loads
+        // of m_86 all before the m_3c stores, as in
+        // 0x489790; x/y/z order took callee-saved
+        // registers for the copies, +4 bytes).
         register int vy = *(int *)&m_86.y;
+        register int vx = *(int *)&m_86.x;
         register int vz = *(int *)&m_86.z;
         *(int *)&m_3c.x = vx;
         *(int *)&m_3c.y = vy;
@@ -2332,7 +2354,11 @@ void CUnk00489790::Wrap()
     // zeros imm0, 0xff stores from bl, cmp ecx,edi;
     // neg-first declaration still flipped neg/zero to
     // edi/ebx, byte zeros from bl, -3 bytes).
-    register int zero = 0;
+    // Batch 18 R8: plain zero, register neg only
+    // (orig or ebx,-1; xor edi,edi, byte zeros imm0;
+    // register zero took ebx and flipped neg to edi,
+    // byte zeros from bl, -3 bytes).
+    int zero = 0;
     m_c6 = neg;
     m_ca = neg;
     // Batch 17 R2: field-wise copy through locals (original
@@ -2426,6 +2452,13 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
 {
     // Batch 17 R5: R4 m_aa=to inflated frame by 4 (+5
     // bytes); m_aa=a3 restored (R3 was -2, the movzx).
+    // Batch 18 R8: byte locals loaded up front, both
+    // member stores after the fr/bs declaration (orig
+    // dl=a4 and al=a5 loaded before the lea ecx,[bs],
+    // both byte stores after it; the split m_b2/m_b3
+    // stores scheduled a load late, -1 byte).
+    unsigned char bb2 = a4;
+    unsigned char bb3 = a5;
     m_aa = a3;
     m_ae = a2;
     // Batch 18 R6: bs declared between the dword and
@@ -2438,13 +2471,13 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     // al=a5 loaded up front, lea ecx,[bs] before
     // both byte stores; both stores after the
     // declaration scheduled a load late, -1 byte).
-    m_b2 = a4;
     struct {
         int v;
         union { unsigned short w; int wi; };
     } fr;
     CBit423 bs;
-    m_b3 = a5;
+    m_b2 = bb2;
+    m_b3 = bb3;
     // Batch 18 R4: fr declared before bs (orig v slot
     // below w below bs; bs-first sat the write slots
     // above bs, -1 byte on the lea offsets).
@@ -2536,7 +2569,13 @@ bool CUnk00489FC0::Wrap(int to, int model)
     want = (unsigned char)(want + 0x70);
     if (cl != 0xff && cl != want)
         return 0;
-    if ((unsigned short)to != 0xffff) {
+    // Batch 18 R8: register tov loaded here (orig
+    // edi=to full-width after the want check, cmp
+    // di,0xffff, movzx eax,di at the calls, push edi
+    // at both sends; the parameter direct reloaded
+    // from its slot, +6 bytes).
+    register int tov = to;
+    if ((unsigned short)tov != 0xffff) {
         // Batch 17 R3: p4 declared first (orig p4 spilled to a
         // stack slot, p0 tested in ecx, p4 reloaded for call 2).
         // Batch 18 R2: p0 declared before volatile p4
@@ -2554,9 +2593,9 @@ bool CUnk00489FC0::Wrap(int to, int model)
         CSubB423 *p4 = g423_004FC438->m_4;
         if (!p0 || !p4)
             return 0;
-        if (!(p0->Method423_0046E8B0((unsigned short)to, m_64,
+        if (!(p0->Method423_0046E8B0((unsigned short)tov, m_64,
                                      (unsigned short)model) &&
-              p4->Method423_0046BC00((unsigned short)to, m_64,
+              p4->Method423_0046BC00((unsigned short)tov, m_64,
                                      (unsigned short)model))) {
             CBit423 bs;
             // Round 4: unsigned short write local (xor ecx,ecx;
@@ -2565,7 +2604,7 @@ bool CUnk00489FC0::Wrap(int to, int model)
             bs.Write423((char *)&x, 16, 1);
             *(int *)&x = model;
             bs.Write423((char *)&x, 16, 1);
-            g423_004FC438->Send423_00493C10(g423_sz004BF138, &bs, to, 2);
+            g423_004FC438->Send423_00493C10(g423_sz004BF138, &bs, tov, 2);
             return 0;
         }
     }
@@ -2616,7 +2655,7 @@ bool CUnk00489FC0::Wrap(int to, int model)
     register int id;
     id = m_64;
     modelv = (unsigned short)model;
-    x = to;
+    x = tov;
     bs.Write423((char *)&x, 16, 1);
     x = 2;
     bs.Write423((char *)&x, 32, 1);
@@ -2627,7 +2666,7 @@ bool CUnk00489FC0::Wrap(int to, int model)
     z = 0;
     bs.Write423((char *)&z, 32, 1);
     ((CNet423u *)g423_004FC438)
-        ->SendB423_00493B20(g423_sz004BEF6C, &bs, m_64, to, 2);
+        ->SendB423_00493B20(g423_sz004BEF6C, &bs, m_64, tov, 2);
     return 1;
     }
 }
@@ -2813,11 +2852,16 @@ void CUnk0048A4C0::Method0048A4C0(int id, int a, int b)
         CBit424 bs;
         m_c6 = aa;
         m_ca = bb;
-        pkt.saved = m_64;
         pkt.v = idv;
         bs.Write((char *)&pkt.v, 0x10, 1);
         pkt.v = 3;
         bs.Write((char *)&pkt.v, 0x20, 1);
+        // Batch 18 R8: pkt.saved assigned just before
+        // its Write (orig movzx ecx,[m_64] and the
+        // saved-slot store interleaved in the third
+        // Write setup; assigning before the first
+        // Write shrank the packet block, -10 bytes).
+        pkt.saved = m_64;
         bs.Write((char *)&pkt.saved, 0x20, 1);
         pkt.v = aa;
         bs.Write((char *)&pkt.v, 0x20, 1);
@@ -2899,7 +2943,11 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
     unsigned int numHashBytes;
     unsigned int numProbs;
     unsigned int size;
-    unsigned int historySize;
+    // Batch 18 R8: register historySize (orig ebx=
+    // dictSize+1 kept for the m_18 store and the
+    // total lea; plain historySize took a frame
+    // slot, +7 bytes).
+    register unsigned int historySize;
     if (dict > 0xe0000000) {
         Helper0048AA90_424(p, alloc);
         return 0;
@@ -3066,7 +3114,7 @@ unsigned int *Helper0048ADC0_424(unsigned int lenLimit,
 __declspec(noinline) unsigned int *Func0048AEB0(
     volatile unsigned int lenLimit, volatile unsigned int matchPos,
     volatile unsigned int pos, const unsigned char *cur,
-    unsigned int *son, unsigned int cyclicBufferPos,
+    unsigned int *son, volatile unsigned int cyclicBufferPos,
     volatile unsigned int cyclicBufferSize,
     volatile unsigned int cutValue,
     unsigned int * volatile distances,
@@ -3088,7 +3136,10 @@ __declspec(noinline) unsigned int *Func0048AEB0(
     // [cyclicBufferPos] at the loop head, cur reloaded
     // for every len step and the pb/cur compare; plain
     // parameters stayed in registers, 360 vs 373).
-    unsigned int &cyclicRef = cyclicBufferPos;
+    // Batch 18 R8: volatile cyclicBufferPos parameter
+    // instead of the reference alias (orig mov edi,
+    // [cyclicBufferPos] reload at each loop head;
+    // the alias kept the same size, wrong bytes).
     const unsigned char *&curRef = cur;
     // Batch 17 R9: do-while(cutValue) with the decrement
     // at the loop head and one shared zeroing exit (orig
@@ -3115,8 +3166,8 @@ __declspec(noinline) unsigned int *Func0048AEB0(
         // cyclicBufferPos,delta; sbb/and cyclicBufferSize;
         // sub delta; add cyclicBufferPos, branchless; the
         // if-form emitted a jb/add branch).
-        cyclicPos = cyclicRef - delta +
-                    (cyclicRef < delta ? cyclicBufferSize : 0);
+        cyclicPos = cyclicBufferPos - delta +
+                    (cyclicBufferPos < delta ? cyclicBufferSize : 0);
         pair = son + (cyclicPos << 1);
         pb = curRef - delta;
         len = len0 < len1 ? len0 : len1;
@@ -3206,6 +3257,14 @@ __declspec(noinline) void Func0048B030(
     // at the loop head, ebp=matchPos, ptr0/ptr1/len0/
     // len1 in slots, end test on cutValue).
     unsigned int delta = pos - matchPos;
+    // Batch 18 R8: reference aliases for the read-only
+    // parameters the loop reloads, as in 0x48aeb0
+    // (orig ecx=cyclicBufferPos reloaded at the loop
+    // tail, cur reloaded for the len steps and the
+    // pb/cur compare; plain parameters stayed in
+    // registers, -3 bytes).
+    unsigned int &cyclicRef = cyclicBufferPos;
+    const unsigned char *&curRef = cur;
     if (cutValue != 0) {
       do {
         unsigned int cyclicPos;
@@ -3224,15 +3283,15 @@ __declspec(noinline) void Func0048B030(
         // cyclicBufferPos,delta; sbb/and cyclicBufferSize;
         // sub delta; add cyclicBufferPos, branchless; the
         // if-form emitted a jb/add branch).
-        cyclicPos = cyclicBufferPos - delta +
-                    (cyclicBufferPos < delta ? cyclicBufferSize : 0);
+        cyclicPos = cyclicRef - delta +
+                    (cyclicRef < delta ? cyclicBufferSize : 0);
         pair = son + (cyclicPos << 1);
-        pb = cur - delta;
+        pb = curRef - delta;
         len = len0 < len1 ? len0 : len1;
-        if (cur[len] == pb[len]) {
+        if (curRef[len] == pb[len]) {
             // Batch 17 R3: pb[len] index form (orig unrolls two
             // iterations, then pointer loop with neg-delta).
-            while (++len != lenLimit && cur[len] == pb[len])
+            while (++len != lenLimit && curRef[len] == pb[len])
                 ;
             if (len == lenLimit) {
                 *ptr0 = pair[0];
@@ -3240,7 +3299,7 @@ __declspec(noinline) void Func0048B030(
                 return;
             }
         }
-        if (pb[len] < cur[len]) {
+        if (pb[len] < curRef[len]) {
             *ptr1 = matchPos;
             ptr1 = pair + 1;
             matchPos = pair[1];
@@ -3326,8 +3385,11 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     // the GetMatches call; assigning before the hash
     // spilled/reloaded it, -2 bytes).
     dist = distances;
-    count = 0;
+    // Batch 18 R8: len set before count, as in
+    // 0x48b3a0 (orig xor ebp,ebp for count, mov edi,2
+    // for len; count-first swapped the pair, -2).
     len = 2;
+    count = 0;
     if (delta2 < p->m_18 && cur[-(int)delta2] == cur[0]) {
         // Batch 17 R2: index len loop (original neg-delta
         // slot, [edi+neg] vs [edi]); R1 pointer loop gave
@@ -3486,10 +3548,14 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     len = 0;
     count = 0;
     if (delta2 < p->m_18 && cur[-(int)delta2] == cur[0]) {
+        // Batch 18 R8: distances[0] and count from len,
+        // as in 0x48b560 (orig mov eax,2; mov [ebp],
+        // eax; mov edi,eax for count; literal 2 stores
+        // rematerialized the constant, +7 bytes).
         len = 2;
-        distances[0] = 2;
+        distances[0] = len;
         distances[1] = delta2 - 1;
-        count = 2;
+        count = len;
     }
     // Batch 17 R2: delta2 overwritten by delta3 (LzFind
     // shape), index len loop; R1 extra delta local + pointer
@@ -3634,8 +3700,11 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     if (delta2 != delta3 && delta3 < p->m_18 &&
         cur[-(int)delta3] == cur[0]) {
         distances[count + 1] = delta3 - 1;
-        len = 3;
+        // Batch 18 R8: count bumped before len=3 (orig
+        // mov eax,3; add edi,2 after the store; len
+        // first rematerialized the constant, -2 bytes).
         count += 2;
+        len = 3;
         delta2 = delta3;
     }
     if (count != 0) {

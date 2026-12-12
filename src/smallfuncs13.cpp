@@ -349,12 +349,19 @@ extern float g_004BEF1C;
 extern float g_004BE484;
 extern float g_004BEF18;
 
-struct CUnk004845A0 {
-    void Wrap2(int *v, int a, int b);
-    void Wrap(int v);
+struct CArg004845A0 {
+    union {
+        float f;
+        int i;
+    };
 };
 
-void CUnk004845A0::Wrap(int v)
+struct CUnk004845A0 {
+    void Wrap2(int *v, int a, int b);
+    void Wrap(CArg004845A0 u);
+};
+
+void CUnk004845A0::Wrap(CArg004845A0 u)
 {
     // B18R2: clamp f itself (its address is never taken,
     // so it stays in st0 through fadd/fmul/ftol) and put
@@ -410,14 +417,28 @@ void CUnk004845A0::Wrap(int v)
     // (int) and loading f from it makes the store
     // and lea name the param slot in source, with no
     // frame slot for a separate local.
-    float f = *(float *)&v;
-    if (f < g_004BEF1C) {
-        f = g_004BEF1C;
-    } else if (f > g_004BE484) {
-        f = g_004BE484;
+    // B18R8: union passed by value (units row
+    // ?Wrap@CUnk004845A0@@QAEXH@Z ->
+    // ?Wrap@CUnk004845A0@@QAEXTCArg004845A0@@@Z;
+    // int-param R7 regressed to obj 104 vs orig 92,
+    // every float-param form obj 96). Orig fld
+    // [esp+4], clamp in st0, fadd/fmul/ftol, push
+    // 1 / push 16, mov [esp+0x10],eax, lea that
+    // slot, push it, no frame slot: the scaled int
+    // overwrites the parameter slot itself and its
+    // address is forwarded. A by-value union makes
+    // u.f and &u.i name that one slot in source --
+    // unlike *(int *)&f or a reference alias, which
+    // still homed f to a frame slot (+4) -- so the
+    // clamp should stay in st0 and the store/lea
+    // should land on the param slot.
+    if (u.f < g_004BEF1C) {
+        u.f = g_004BEF1C;
+    } else if (u.f > g_004BE484) {
+        u.f = g_004BE484;
     }
-    v = (int)((f + g_004BE484) * g_004BEF18);
-    Wrap2(&v, 16, 1);
+    u.i = (int)((u.f + g_004BE484) * g_004BEF18);
+    Wrap2(&u.i, 16, 1);
 }
 
 // 0x004891b0 / 0x0049f070 (pool element float getter, element size 0x3d)
@@ -499,9 +520,23 @@ float CUnk004891B0::Wrap(int id)
     // both live before the cmp, which is exactly
     // e = &m_arr[idx] hoisted beside an index-form
     // m_2d load.
-    CElem004891B0 *e = &m_arr[idx];
-    if (idx >= 0 && m_arr[idx].m_2d == 3) {
-        return e->m_35;
+    // B18R8: nested block, m_2d loaded into a named
+    // t through the index before e is materialised
+    // (twin A/B vs 0x0049f070's e-first order; mixed
+    // && form same-size in R7). Orig jl default /
+    // imul eax,0x3d / mov ecx,[eax+esi+0x2d] / add
+    // eax,esi / cmp ecx,3 / je success: the m_2d
+    // load is a completed value in ecx before add
+    // eax,esi forms the element base, and the cmp
+    // comes after the add. Naming t first and e
+    // second inside the idx >= 0 block gives that
+    // exact birth order.
+    if (idx >= 0) {
+        int t = m_arr[idx].m_2d;
+        CElem004891B0 *e = &m_arr[idx];
+        if (t == 3) {
+            return e->m_35;
+        }
     }
     return g_004B2700;
 }
@@ -561,9 +596,23 @@ float CUnk0049F070::Wrap(int id)
     // [eax+esi+0x2d] before add eax,esi, and the
     // index-form return reloads the base for the
     // success fld.
-    CElem004891B0 *e = &m_arr[idx];
-    if (idx >= 0 && e->m_2d == 3) {
-        return m_arr[idx].m_35;
+    // B18R8: nested block, e materialised before
+    // the named t load through e, m_35 returned
+    // through the index (twin A/B vs 0x004891b0's
+    // t-first order; reverse mixed && form
+    // same-size in R7). Orig jl default / imul
+    // eax,0x3d / mov ecx,[eax+esi+0x2d] / add
+    // eax,esi / cmp ecx,3 / je success, default
+    // fld fallthrough, success fld [eax+0x35]:
+    // e live before t lets the load schedule
+    // through [eax+esi+0x2d] ahead of add eax,esi,
+    // with cmp ecx,3 after the add.
+    if (idx >= 0) {
+        CElem004891B0 *e = &m_arr[idx];
+        int t = e->m_2d;
+        if (t == 3) {
+            return m_arr[idx].m_35;
+        }
     }
     return g_004B2700;
 }
@@ -1020,6 +1069,18 @@ int Func00481BE0(void *amx, int *params)
 // edi, j = i the mov eax,edx copy into the volatile
 // register, and the bare dst parameter the late
 // esi/ecx reloads.
+// B18R8: this function alone under optimize("s")
+// (obj 82 vs orig 93 for the R7 goto form; every
+// body form in the /O2 region landed 82-84). Orig
+// is /Os-shaped throughout: mov edx,0 instead of
+// xor, push esi only on the non-empty path, the
+// 7-byte lea esp,[esp] loop pad, and a duplicated
+// second epilogue on the empty path (mov
+// ecx,[esp+0xc] / pop edi / mov [eax+ecx],0 / pop
+// ebx / ret 0xc) -- the size-optimised tail
+// duplication /O2 kept merging away. Body
+// unchanged from R7.
+#pragma optimize("s", on)
 struct CUnk00496C30 {
     void Wrap(char *dst, int unused, char *src);
 };
@@ -1127,6 +1188,7 @@ void CUnk00496C30::Wrap(char *dst, int unused, char *src)
 empty00496C30:
     dst[j] = 0;
 }
+#pragma optimize("t", on)
 
 // 0x0049b8f0 / 0x0049b970 (trim zero limbs, forward to core)
 extern void __stdcall Helper0049B720(unsigned int *a, unsigned int *b,
@@ -1230,9 +1292,18 @@ void __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
     // edx / push eax / mov eax,[esp+0x24] / push
     // edi / push esi / push eax) is scheduled,
     // since no return value has to survive.
-    unsigned int *o;
-    o = out;
-    Helper0049B720(a, b, o, ia, na, ic, nc);
+    // B18R8: volatile out passed directly, no o
+    // local (twin A/B vs 0x0049b970's bb alias;
+    // split-o form same-size in R7 under the void
+    // wrapper). Orig push edx (nc) / push eax
+    // (ic) / mov eax,[esp+0x24] (out) / push edi /
+    // push esi / push eax / push ebx / push ebp:
+    // the out load is interleaved into the push
+    // sequence at the point eax frees up, which
+    // is argument evaluation of the volatile read
+    // itself, not a pre-call o assignment the
+    // scheduler hoists above the pushes.
+    Helper0049B720(a, b, out, ia, na, ic, nc);
 }
 
 int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
@@ -1279,14 +1350,26 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
     unsigned int na;
     for (na = 3; na > 0 && a[na - 1] == 0; na--)
         ;
+    // B18R8: plain bb alias born after the a-trim
+    // (twin A/B vs 0x0049b8f0's direct volatile
+    // out pass; for-form + split o same-size in
+    // R7). Orig loads a=ebp, na=edi, trims a, and
+    // only then mov ebx,[esp+0x18] (b), nc=edx,
+    // trims b: b's load sinks past the first trim
+    // because nothing names b before it. The
+    // earlier bb attempt was a struct-cast alias
+    // in the pre-for-loop shape; a plain pointer
+    // alias used for the b-trim, ic scan and the
+    // call is the untested form.
+    unsigned int *bb = b;
     unsigned int nc;
-    for (nc = 3; nc > 0 && b[nc - 1] == 0; nc--)
+    for (nc = 3; nc > 0 && bb[nc - 1] == 0; nc--)
         ;
     unsigned int ia;
     for (ia = 0; ia < na && a[ia] == 0; ia++)
         ;
     unsigned int ic;
-    for (ic = 0; ic < nc && b[ic] == 0; ic++)
+    for (ic = 0; ic < nc && bb[ic] == 0; ic++)
         ;
     // B18R3: cast out through int at the call (twin
     // A/B vs 0x0049b8f0's &out[0]). Volatile out alone
@@ -1317,7 +1400,7 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
     // propagated back to a push of out's slot.
     unsigned int *o;
     o = out;
-    return Helper0049B7C0(a, b, o, ia, na, ic, nc);
+    return Helper0049B7C0(a, bb, o, ia, na, ic, nc);
 }
 
 // 0x00494040 (resolve player id, kick if matched, notify pool)
@@ -1882,10 +1965,24 @@ void Func004AD56B(int *dst, int *src)
     // with n = 3 scheduled into the gap as
     // push/pop, instead of n claiming edx first
     // and pushing the sub after push esi.
+    // B18R8: named temp for the loaded word, src++
+    // as its own statement (explicit diff + folded
+    // *src++ same-size in R6/R7). Orig mov
+    // eax,[esp+8] (src) / mov ecx,[esp+4] (dst) /
+    // push 3 / pop edx / sub ecx,eax / push esi,
+    // loop mov esi,[eax] / mov [ecx+eax],esi / add
+    // eax,4 / dec edx / jne: the load lands in esi
+    // as a completed value before the store, and
+    // the add eax,4 follows the store. A named t
+    // pins the esi load/store pair, and a separate
+    // src++ keeps the increment after the store
+    // instead of folding into the load.
     int diff = (char *)dst - (char *)src;
     int n = 3;
     do {
-        *(int *)((char *)src + diff) = *src++;
+        int t = *src;
+        *(int *)((char *)src + diff) = t;
+        src++;
     } while (--n);
 }
 

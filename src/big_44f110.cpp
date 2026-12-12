@@ -404,8 +404,27 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
          * 2341; ndiff/first-diff unchanged = declaration
          * order of FP locals canonicalized like the
          * round-9 kbits order swap. */
+        /* Batch 18 round 8 (obj 2341 = orig, first diff
+         * +0x2d8): round-7 declaration reorder was inert.
+         * Fresh forest perturbation aimed at that load:
+         * the +0xe0 field is bound through a named
+         * reference temp, so the received conversion's
+         * low/high loads enter the IL as deref-of-local
+         * nodes instead of member-offset nodes (cf. the
+         * SHA1 b0 / amx alt alias shapes).  Orig loads
+         * [esi+0xe0] into ebx at +0x2d8, one slot before
+         * obj's [esp+0x48] staging store; the reference
+         * node priority is the untried tie-break input
+         * (declaration order, hoists, operand swaps,
+         * /G6 all canonicalized/inert).  Same instruction
+         * multiset expected, size 2341; risk: the
+         * reference address materializes (lea esi+0xe0
+         * into a slot), growing the function -- then
+         * revert to direct member access. */
+        unsigned __int64 &actualBitsReceived =
+            s->actualBitsReceived;
         double kbitsPerSecondReceived =
-            (double)s->actualBitsReceived * inverseElapsedTime *
+            (double)actualBitsReceived * inverseElapsedTime *
             0.001;
         double kbitsPerSecondSent =
             (double)s->actualBitsSent * inverseElapsedTime * 0.001;

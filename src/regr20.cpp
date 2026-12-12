@@ -16,7 +16,7 @@
 // VC7.1 /O2 /Ob2 /GF /Gy /MT /EHsc; CI is the judge.
 //
 // CSVROWS
-// samp-server,0x0040e500,?Func0040E500@@YIHHPAUCUnk0040E500@@@Z,src/regr20.cpp,
+// samp-server,0x0040e500,?Func0040E500@@YIHHAAUCUnk0040E500@@@Z,src/regr20.cpp,
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memset)
@@ -131,11 +131,11 @@ struct CUnk0040E500 {
     // orig test byte ptr [edx+3],4 after and esi,0xfff
     // (-1). Member volatile does not change mangling;
     // /Ob1 row unchanged.
-    volatile unsigned char m_3;
+    unsigned char m_3;
     void *m_4;
 };
 
-int __fastcall Func0040E500(int flags, CUnk0040E500 *p)
+int __fastcall Func0040E500(int flags, CUnk0040E500 &p)
 {
     // B18R6: two separate nested ifs instead of one
     // && condition (B18R5 && form + volatile m_3: obj
@@ -154,11 +154,22 @@ int __fastcall Func0040E500(int flags, CUnk0040E500 *p)
     // standalone &= keeps orig mov esi,eax / and
     // esi,0xfff / test byte ptr [edx+3],4 sequence.
     // Mangling and /Ob1 row unchanged.
-    int n = Helper0040E4C0(p); // ecx=flags left for callee
+    // B18R8: p as a reference parameter, volatile
+    // member dropped (B18R7 volatile m_3 + separate
+    // mask: obj 47 vs orig 46, mov al,[edx+3] still
+    // hoisted ahead of and esi,0xfff). The reference
+    // is exactly the edx object address; member reads
+    // through it should keep orig and esi,0xfff /
+    // test byte ptr [edx+3],4 / mov ecx,[edx+4] as
+    // memory operands in order, with no byte load to
+    // hoist. Mangling: ?Func0040E500@@YIHHPAUCUnk0040E500@@@Z
+    // -> ?Func0040E500@@YIHHAAUCUnk0040E500@@@Z; /Ob1
+    // row unchanged.
+    int n = Helper0040E4C0(&p); // ecx=flags left for callee
     n &= 0xfff;
-    if (!(p->m_3 & 4)) {
-        if (p->m_4)
-            n += Helper00408380(p->m_4) + 1;
+    if (!(p.m_3 & 4)) {
+        if (p.m_4)
+            n += Helper00408380(p.m_4) + 1;
     }
     return (n + 7) & ~7;
 }

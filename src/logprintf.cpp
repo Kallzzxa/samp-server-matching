@@ -135,7 +135,20 @@ double GetElapsedTime()
     // helper body is a separate block the tail merger
     // should duplicate across the init-guard branch instead
     // of cross-jumping into a spill.
-    static double prev_time = cur_sec;
+    // B18R8: manual prev_time init with duplicated
+    // delta/store tails (helper forms R3/R5/R7, comma
+    // R4, register hint R6 all merged tails 264/272).
+    // Orig duplicates fld st(1)/fsubrp/fxch/fstp
+    // prev_time on the static-init and steady paths;
+    // an explicit first-call branch spelling both tails
+    // should reproduce that duplication (+8).
+    static double prev_time;
+    static BOOL prev_init = FALSE;
+    if (!prev_init) {
+        prev_init = TRUE;
+        prev_time = cur_sec;
+        return cur_sec - prev_time;
+    }
     // Batch 18 R2 plain delta/store/return under the new
     // /Ob1 unit flag was inert (264 vs orig 272, tails
     // still merged).  R3: delta through the forceinline

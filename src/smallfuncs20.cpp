@@ -162,8 +162,8 @@ struct CUnk0040D680 {
     void *m_c;
 };
 
-static int Func0040D680(short dummy, CUnk0040D680 *self,
-                        short dummy2, int addr)
+static void Func0040D680(short dummy, CUnk0040D680 *self,
+                         short dummy2, int addr)
 {
     // B18R6: second short dummy added (B18R5 one dummy:
     // obj 17 vs orig 15). The static convention seats
@@ -182,7 +182,14 @@ static int Func0040D680(short dummy, CUnk0040D680 *self,
     // register order (eax, ecx, stack) instead of
     // self/addr/val should drop the extra move pair
     // at the call site. Func mangling unchanged.
-    return Helper0040D620(addr, self, (int)self->m_c);
+    // B18R8: void return (B18R7 helper arg order: obj
+    // 17 vs orig 15, +2 = add esp,4 cleanup instead of
+    // orig pop ecx). Upstream sqlite3VdbeJumpHere is
+    // void and ignores ChangeP2's result; eax is the
+    // callee return passthrough. A void caller should
+    // discard the pushed val with pop ecx (ecx=self is
+    // dead after the call). Mangling: YAH -> YAX.
+    Helper0040D620(addr, self, (int)self->m_c);
 }
 
 // 0x0040ddf0
@@ -315,16 +322,17 @@ int __fastcall Func0040B480(void *a, CUnk0040B480 *b)
     // register for the seed+pgno double use (+4);
     // loading sub first seats mov ebx,[edx+0xa4] ahead
     // of the push ecx slot seed, as in orig.
-    register void *sub = b->m_a4;
+    // B18R8: local declared before sub, pgno = a direct
+    // (B18R7 sub-first + local[0] pgno: obj 35 vs orig
+    // 31). Local-first was same-size at B18R4, before
+    // the B18R6 dummy-body mirror that seats sub in
+    // ebx; combining them should give orig push ecx /
+    // push ebx / mov ebx,[edx+0xa4] / lea eax,[esp+4]
+    // / push eax / push 0 / push ecx, a never leaving
+    // ecx for either the seed or pgno.
     void *local[1] = {a};
-    // B18R7: pgno read back from the seeded slot
-    // (B18R6 sub-first inert: obj 35 vs orig 31).
-    // Passing a twice (seed + pgno) makes the compiler
-    // cache a in a second callee-saved register (+4);
-    // orig push ecx seeds the slot and push ecx passes
-    // pgno, a never leaving ecx. Reading pgno from
-    // local[0] gives a a single use, so ecx stays put.
-    Helper0040A180B(sub, local[0], 0, local);
+    register void *sub = b->m_a4;
+    Helper0040A180B(sub, a, 0, local);
     return (int)local[0];
 }
 
@@ -387,8 +395,16 @@ int __fastcall Func0040B8C0(void *a, CUnk0040B8C0 *b)
     // zero store lands after the argument pushes;
     // declaring sub first seats that load ahead of the
     // slot address computation. Dummy lever below too.
-    register void *sub = b->m_a4;
+    // B18R8: local declared before sub (B18R7 sub-first
+    // + zero-folded pgno: same size, bytes differ).
+    // Orig push ecx (slot seed) precedes push ebx /
+    // mov ebx,[edx+0xa4]; sub-first seats the ebx load
+    // ahead of the seed push. Local-first in the
+    // current dummy/zero-fold context (untried: B18R4
+    // local-first predated both) should restore the
+    // orig prologue order.
     int local[1] = {(int)a};
+    register void *sub = b->m_a4;
     // B18R7: zeroing folded into the pgno argument
     // (B18R6 dummy mirror: same size, bytes differ).
     // Orig stores the zero after all argument pushes
@@ -517,7 +533,7 @@ int Func0040B060(void *a, __int64 offset, void **out)
 }
 
 // 0x00408010 (saved callback in g_004ED540, re-entrancy guard)
-void Func00408010(void *&a)
+void Func00408010(void *a)
 {
     // B18R5: volatile a parameter (B18R4 __int64 v: obj
     // 99 vs orig 95). Orig reloads a from its stack slot
@@ -568,13 +584,22 @@ void Func00408010(void *&a)
     // dereference and no volatile home/cache pair is
     // materialised. Mangling: ?Func00408010@@YAXRAX@Z
     // -> ?Func00408010@@YAXAAPAX@Z.
+    // B18R8: plain a again, saved taken (register)
+    // before the Helper00407390 call (B18R7 reference
+    // a: obj 102 vs orig 95). Orig fn=esi / saved=edi /
+    // ebx,ebp = cdq pair fills every callee-saved
+    // register, so a reloads from its stack slot (mov
+    // ecx,[esp+0x18] / push ecx); assigning saved ahead
+    // of the v call seats fn/saved in esi/edi in
+    // first-use order and leaves no register to cache
+    // a in. Mangling: ?Func00408010@@YAXAAPAX@Z ->
+    // ?Func00408010@@YAXPAX@Z.
     int (__cdecl *fn)(void *, int, int, void *) = g_004ED540;
-    void *saved;
     __int64 v;
     if (!fn)
         return;
+    register void *saved = g_004ED544;
     v = Helper00407390(0);
-    saved = g_004ED544;
     g_004ED540 = 0;
     Helper00407E90(g_004ED530);
     fn(saved, (int)v, (int)(v >> 32), a);
@@ -594,7 +619,7 @@ struct CUnk00404A00 {
     void *m_c;
 };
 
-static int Func00404A00(short dummy, COut00404A00 *volatile out,
+static int Func00404A00(short dummy, COut00404A00 *out,
                         short dummy2,
                         void *amx, CUnk00404A00 *b)
 {
@@ -641,6 +666,14 @@ static int Func00404A00(short dummy, COut00404A00 *volatile out,
     // A struct local cannot merge into the parameter,
     // so push/pop ecx materialises as its allocation,
     // and register amxOld seats the early edx load.
+    // B18R8: volatile dropped from out (B18R7 struct
+    // prev + volatile out: obj 104 vs orig 102). The
+    // struct prev now provides the push ecx home and
+    // [esp+0x10] read-back; the volatile parameter
+    // double-homes out, costing the extra reload
+    // (+2). Plain out lets push ecx serve directly as
+    // the prev seed. Mangling: ...FRAUCOut00404A00@@...
+    // -> ...FPAUCOut00404A00@@...
     struct CPrev00404A00 {
         void *m_0;
     } prev = {(void *)out};
@@ -788,8 +821,18 @@ char *Func004056E0(void *amx, CUnk004056E0 *volatile b)
     // and loading amxOld ahead of bOld seats mov edx,
     // [ebp+8] first instead of R8's deferred load.
     register char *result = 0;
-    int len;
-    int *plen = &len;
+    // B18R8: len inside a struct local (B18R7 plain
+    // address-taken len: obj 139 vs orig 143). plen/
+    // pamx never escape, so plain len can still merge
+    // into a dead parameter slot, costing orig push
+    // ecx len at [ebp-4] and the lea esp,[ebp-0xc]
+    // epilogues; a struct local cannot share a scalar
+    // slot. Struct len was only tried before pamx
+    // reserved the amx slot (R7/R8 merged then).
+    struct CLen004056E0 {
+        int m_0;
+    } len;
+    int *plen = &len.m_0;
     void **pamx = &amx;
     void *amxOld = *pamx;
     register CUnk004056E0 *bOld = b;
@@ -804,10 +847,10 @@ char *Func004056E0(void *amx, CUnk004056E0 *volatile b)
     // Returning the assignment in the alloca branch
     // seats that second epilogue instead of jumping to
     // the common return.
-    if (!len)
+    if (!len.m_0)
         return 0;
     if (*(unsigned int *)b > 0xffffff) {
-        char *buf = (char *)_alloca(len + 1);
+        char *buf = (char *)_alloca(len.m_0 + 1);
         if (buf)
             return result = Helper0049FC99(buf, bOld->m_4);
     } else {
@@ -857,7 +900,16 @@ int Func00409D30(void *dummy, unsigned int len, char *buf)
         // seat instead. Mangling: ?Func00409D30@@YAHPAXI0@Z
         // -> ?Func00409D30@@YAHPAXIPAD@Z.
         char *dst = buf;
-        memcpy(dst, &local, 0x10);
+        // B18R8: head copy as a struct assignment
+        // through dst (B18R7 memcpy head + char* buf:
+        // same size, bytes differ). Orig mov ecx,ebx
+        // dest temp with edx/eax loads interleaved
+        // with stores through [ecx]/[ecx+4]/[ecx+8]/
+        // [ecx+0xc] is the struct-assignment expansion
+        // through a named dest; memcpy-16 expands
+        // through ebx directly. Struct assignment was
+        // only tried before dst/char* buf existed.
+        *(CLocal00409D30 *)dst = local;
         n = 0x10;
     }
     if (len - n >= 4) {
@@ -1058,7 +1110,15 @@ int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2,
         // from entry. A late aa forces the slot reload at
         // exactly that point for the m_2d/m_18 reads.
         CUnk0040BC20 *aa = a;
-        int flag = !aa->m_2d;
+        // B18R8: m_2d through a named byte local
+        // (B18R7 late aa + direct !aa->m_2d: same
+        // size, bytes differ). Orig mov dl,[edi+0x2d]
+        // / xor ecx,ecx / test dl,dl / setz cl loads
+        // the byte into a register first; the direct
+        // form tests the memory byte. A named char
+        // local seats the dl load, flag then in esi.
+        unsigned char c2d = aa->m_2d;
+        int flag = !c2d;
         Helper0040BAA0(bOld, a38, 8, flag, a38);
         Helper0040BAA0(c, a38, (int)aa->m_18, flag, a38);
         if (a38[0] != (int)Helper00408F80(&bOld->m_8[2]))
@@ -1122,8 +1182,6 @@ int Anchor20F4(void *p, int i)
     int r = Func00406190(i, (short)i, (int *)p, i) +
             Func004080B0((CUnk004080B0 *)p, p) +
             Func00418AE0((short)i, (short)i, p, i, i) +
-            Func0040D680((short)i, (CUnk0040D680 *)p,
-                         (short)(i + 3), i + 3) +
             Func00404A00((short)(i + 4), (COut00404A00 *)p,
                          (short)(i + 5), (char *)p + 1,
                          (CUnk00404A00 *)((char *)p + 2)) +
@@ -1131,6 +1189,8 @@ int Anchor20F4(void *p, int i)
                           i) != 0) +
             (Func004129A0((short)i, (short)i, i, (CUnk004129A0 *)p,
                           p) != 0);
+    Func0040D680((short)i, (CUnk0040D680 *)p, (short)(i + 3),
+                 i + 3);
     Func0040A5D0((short)i, (CNode0040A5D0 **)p);
     Func004106A0(p, (short)i, (short)i, p);
     Func0040A110((short)i, (short)i, (CUnk0040A110 *)p, i, i, i, i, i);

@@ -437,10 +437,17 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
         n--;
     }
     r = rem;
-    if (n > *r) {
-        n = *r;
+    // B18R8: named rem-value local (orig mov edi,
+    // [esp+0x14] / mov edx,[edi] / cmp eax,edx /
+    // mov eax,edx if above / sub edx,eax / mov
+    // [edi],edx -- one edx value through clamp and
+    // subtract; B18R7 direct *r form was 128 vs
+    // orig 126, the reload pair is the excess).
+    int remv = *r;
+    if (n > remv) {
+        n = remv;
     }
-    *r -= n;
+    *r = remv - n;
     int pad = width - n;
     if (n != 0) {
         int i = n;
@@ -708,7 +715,14 @@ int Func004715D0(void *amx, int *params)
     // reloaded from its slot, e took a caller-saved
     // seat, push/pop pair vanished).
     register CPool004715D0 *pool = g_004FC438->m_c;
-    unsigned short id = (unsigned short)p[1];
+    // B18R8: register id as third live claimant
+    // (orig eax=pool / ecx=id / edx=params all live
+    // at the m_2014 load, dying e takes esi: push
+    // esi / mov esi,e / test / pop esi / jz;
+    // B18R7 register p+pool with plain id was 119
+    // vs orig 121 -- id was freed/reloaded and e
+    // took a caller-saved seat).
+    register unsigned short id = (unsigned short)p[1];
     CPool004715D0::CObj004715D0 *obj;
     // B18: checks inside inline Get (obj 123 vs orig
     // 121). Orig loads id into cx before the pool test,
@@ -919,13 +933,13 @@ struct CNode004827F0 {
     CNode004827F0 *m_right;
     int m_key;
     char _pad[0x15 - 0x10];
-    // B18R7: volatile nil flag (orig bl=[eax+0x15]
-    // loaded before the loop and reloaded at the loop
-    // tail, test bl,bl both times, ebx pushed; B18R6
-    // plain bool + register kv was 94 vs orig 104 --
-    // the nil byte never claimed ebx and the reload
-    // pair collapsed).
-    volatile bool m_nil;
+    // B18R8: plain bool again, named nil local in
+    // Wrap below (orig bl=[eax+0x15] loaded before
+    // the loop and reloaded at the loop tail, test
+    // bl,bl both times, ebx pushed; B18R7 volatile
+    // member was 94 vs orig 104 -- the reload pair
+    // still collapsed).
+    bool m_nil;
 };
 
 struct CIter004827F0 {
@@ -962,7 +976,14 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
 {
     CNode004827F0 *x = m_4->m_parent;
     CNode004827F0 *y = m_4;
-    while (!x->m_nil) {
+    // B18R8: named nil byte live across the loop,
+    // reloaded at the tail (orig push ebx / mov
+    // bl,[eax+0x15] / test bl,bl before the loop,
+    // mov bl,[eax+0x15] / test bl,bl at the tail,
+    // esi=*key, edi=key, edx=y, eax=x, ecx=this;
+    // B18R7 volatile member was 94 vs orig 104).
+    bool nil = x->m_nil;
+    while (!nil) {
         // B18R6: *key reloaded into a register local
         // each iteration (orig push esi / mov esi,
         // [edi] at the loop head / cmp [eax+0xc],esi,
@@ -977,6 +998,7 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
             y = x;
             x = x->m_left;
         }
+        nil = x->m_nil;
     }
     CIter004827F0 p(y);
     // B18R3: inverted-condition if/return (B18R2 ternary

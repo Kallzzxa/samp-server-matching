@@ -739,7 +739,12 @@ void *Func0040AE90(void *p_)
     // lea ecx,[ecx]) / body / inc ebx / test *pp / jnz
     // loop / pop edi -- edi pushed only on the taken
     // path and the pad sits at the do-while head.
-    int i = 1;
+    // B18R8: register hint on i (pre-test+do-while R7
+    // still 94/96).  Orig mov ebx,1 before the jz and
+    // inc ebx after the call with the 3-byte pad at the
+    // aligned loop head; the hint seats i in ebx from
+    // the pre-test so the loop head aligns as orig.
+    register int i = 1;
     if (*pp) {
         do {
             CNode0040AE30 *cur = *pp;

@@ -213,7 +213,14 @@ static void Func0048BF80(unsigned int symbol, CRange34 *rc,
 // each iteration.  Our (symbol, rc, probs, match) order
 // seats rc/probs in ECX/EDX.  Mangling becomes
 // ?Func0048BFC0@@YAXPAUCRange34@@PAGII@Z.
-static void Func0048BFC0(CRange34 *rc, unsigned short *probs,
+// B18R8: reference rc/probs parameters (AAU/AAG
+// mangling; orig symbol=EAX, rc/probs/match on the
+// stack, probs reloaded for the lea and rc reloaded
+// for the call every iteration; plain pointer
+// parameters B18R3-R7 still mismatched at the same
+// size.  Reference params are the alternative shape
+// to volatile over-pinning, cf. 48d950/48e0b0).
+static void Func0048BFC0(CRange34 &rcRef, unsigned short &probsRef,
                          unsigned int symbol,
                          register unsigned int match)
 {
@@ -250,8 +257,8 @@ static void Func0048BFC0(CRange34 *rc, unsigned short *probs,
         // mismatched at the same size, pointer local
         // was only in the pre-reorder forms).
         unsigned short *prob =
-            probs + ((mask & match) + mask + (m >> 8));
-        Func0048BF20(rc, prob, bit);
+            &probsRef + ((mask & match) + mask + (m >> 8));
+        Func0048BF20(&rcRef, prob, bit);
         m <<= 1;
         mask &= ~(m ^ match);
     } while (m < 0x10000);
@@ -283,9 +290,13 @@ static void Func0048C020(unsigned int *prices)
 // price=EAX.  Our (symbol, probs, prices) order seats
 // symbol in EAX.  Mangling becomes
 // ?Func0048C070@@YAIPAGIPAI@Z.
-static unsigned int Func0048C070(unsigned short *probs,
+// B18R8: reference probs/prices parameters (AAG/AAI
+// mangling; orig probs=ESI, symbol=ECX, prices=EDX,
+// price=EAX, alignment lea at the loop head; plain
+// pointer parameters B18R3-R7 obj 63 vs orig 64).
+static unsigned int Func0048C070(unsigned short &probsRef,
                                  unsigned int symbol,
-                                 unsigned int *prices)
+                                 unsigned int &pricesRef)
 {
     register unsigned int price = 0;
     // B18R5: mutate the symbol parameter in place
@@ -305,11 +316,11 @@ static unsigned int Func0048C070(unsigned short *probs,
         // unsigned bit + cast form B18R5-R6 was 63 vs
         // orig 64).
         int bit = (symbol >> 7) & 1;
-        unsigned int prob = probs[symbol >> 8];
+        unsigned int prob = (&probsRef)[symbol >> 8];
         unsigned int idx = (prob >> 4) ^
                            (unsigned int)((-bit >> 4) & 0x7f);
         symbol <<= 1;
-        price += prices[idx];
+        price += (&pricesRef)[idx];
     } while (symbol < 0x10000);
     return price;
 }
@@ -426,11 +437,17 @@ static void Func0048C270(unsigned short *probs, CRange34 *rc,
 }
 
 // 0x0048c320
-__declspec(noinline) static void Func0048C320(unsigned int *prices,
-                  unsigned short *probs,
+// B18R8: reference prices/probs parameters (AAI/AAG
+// mangling; orig prices=EAX->ESI, probs reloaded from
+// its stack slot at every loop head/tail, frame 8 for
+// a/b, ebp=c/num, ebx=i; plain pointer parameters
+// B18R6-R7 obj 263 vs orig 261).
+__declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
+                  unsigned short &probsRef,
                   unsigned int posState, unsigned int num,
                   unsigned int *out)
 {
+    register unsigned int *prices = &pricesRef;
     // B18R6: plain b/a locals (b declared first, orig
     // b in the upper local slot, a below it, frame 8),
     // register c/i (orig ebp=c, ebx=i), and call-first
@@ -442,9 +459,9 @@ __declspec(noinline) static void Func0048C320(unsigned int *prices,
     unsigned int a;
     register unsigned int c;
     register unsigned int i;
-    unsigned int p0 = probs[0];
+    unsigned int p0 = (&probsRef)[0];
     a = prices[p0 >> 4];
-    unsigned int p1 = probs[1];
+    unsigned int p1 = (&probsRef)[1];
     unsigned int p1c = p1;
     b = prices[(p1 ^ 0x7f0) >> 4];
     unsigned int t = prices[(p0 ^ 0x7f0) >> 4];
@@ -456,12 +473,12 @@ __declspec(noinline) static void Func0048C320(unsigned int *prices,
             return;
         }
         out[i] = Func0048C1A0(
-            (unsigned short *)((char *)probs + 4 + (posState << 4)),
+            (unsigned short *)((char *)&probsRef + 4 + (posState << 4)),
             3, i, prices) + a;
     }
     if (i < 0x10) {
         unsigned short *base2 =
-            (unsigned short *)((char *)probs + (posState << 4));
+            (unsigned short *)((char *)&probsRef + (posState << 4));
         for (; i < 0x10; i++) {
             if (i >= num) {
                 return;
@@ -476,7 +493,7 @@ __declspec(noinline) static void Func0048C320(unsigned int *prices,
     // parameter B18R6 was 263 vs orig 261).
     c = num;
     if (i < c) {
-        unsigned short *base3 = probs + 0x102;
+        unsigned short *base3 = &probsRef + 0x102;
         for (; i < c; i++) {
             out[i] = Func0048C1A0(base3, 8, i - 0x10,
                                   prices) + b;
@@ -490,7 +507,7 @@ __declspec(noinline) static void __stdcall Func0048C430(CLen34 *len, unsigned in
     unsigned int num = EU(len, 0x404);
     unsigned int *out =
         (unsigned int *)((char *)len + index * 0x440 + 0x408);
-    Func0048C320(prices, (unsigned short *)len, index, num, out);
+    Func0048C320(*prices, *(unsigned short *)len, index, num, out);
     EU(len, 0x4808 + index * 4) = EU(len, 0x404);
 }
 
@@ -629,8 +646,13 @@ struct COpt34 {
     char _pad[0x30 - 0x18];
 };
 
-static void Func0048C6A0(unsigned int index, CEnc34 *enc, unsigned int *out)
+// B18R8: reference enc parameter (AAU mangling) with
+// a register alias (orig index=EAX->ESI, enc=ECX held
+// across the loop, out on the stack; plain pointer
+// parameter B18R6-R7 obj 208 vs orig 209).
+static void Func0048C6A0(unsigned int index, CEnc34 &encRef, unsigned int *out)
 {
+    register CEnc34 *enc = &encRef;
     // B18R6: all accesses indexed off enc as
     // EU(enc, idx * 0x30 + disp) (orig lea eax,
     // [esi+esi*2] / shl eax,4 / mov edx,[eax+ecx+
@@ -678,8 +700,14 @@ static void Func0048C6A0(unsigned int index, CEnc34 *enc, unsigned int *out)
 }
 
 // 0x0048dc50 (write end marker)
-__declspec(noinline) void Func0048DC50(CEnc34 *enc, unsigned int posState)
+// B18R8: reference enc parameter (AAU mangling) with
+// a register alias (orig enc=EBP, posState stack,
+// esi=rc, edi=prob temp, ebx=len/value; plain pointer
+// parameter + register rc B18R7 still mismatched at
+// the same size).
+__declspec(noinline) void Func0048DC50(CEnc34 &encRef, unsigned int posState)
 {
+    register CEnc34 *enc = &encRef;
     // B18R7: register rc (orig esi=rc held across
     // all five calls, edi=prob temp, ebp=enc,
     // ebx=len/value; plain rc B18R5-R6 still
@@ -720,7 +748,7 @@ static void Func0048DD50(CEnc34 *enc, unsigned int posState)
     int flag = EI(enc, 0x68);
     EI(enc, 0x6c) = 1;
     if (flag) {
-        Func0048DC50(enc, EU(enc, 0x58) & posState);
+        Func0048DC50(*enc, EU(enc, 0x58) & posState);
     }
     rc = (CRange34 *)EP(enc, 0x98);
     Func0048BEB0(rc);
@@ -1080,18 +1108,22 @@ void Func0048F000(float w, float x, float y, float z,
     // B18R5-R6 still mismatched at the same size,
     // (t)+(t) was only tried with self-assign
     // squares in B18R4).
-    *p10 = (xy + wz) + (xy + wz);
+    // B18R8: cross sums associated as orig x87 stack
+    // ops (m10 fld wz / fadd xy, m02 wy+xz, m21
+    // wx+yz; the xy+wz / xz+wy / yz+wx association
+    // B18R7 still mismatched at the same size).
+    *p10 = (wz + xy) + (wz + xy);
     float *p02 = m02;
     *p01 = (xy - wz) + (xy - wz);
     xz = x * z;
     wy = w * y;
     *p20 = (xz - wy) + (xz - wy);
-    *p02 = (xz + wy) + (xz + wy);
+    *p02 = (wy + xz) + (wy + xz);
     yz = y * z;
     wx = w * x;
     float *p21 = m21;
     float *p12 = m12;
-    *p21 = (yz + wx) + (yz + wx);
+    *p21 = (wx + yz) + (wx + yz);
     *p12 = (yz - wx) + (yz - wx);
 }
 
@@ -1139,7 +1171,10 @@ void CUnk0048F600::Method()
     // mov edi,[eax+8] / xor esi,esi / cmp edi,esi /
     // mov ebp,ecx; R9 obj 273 vs orig 268).  Flag
     // below plain (orig mov dl,byte / test dl,dl).
-    CEnc34 *pool = (CEnc34 *)(*(void **)EP(g_004FC438, 8));
+    // B18R8: register pool (orig edi=pool held across
+    // the whole loop, ebp=this, esi=i, ebx=count;
+    // plain pool B18R1-R7 obj 271 vs orig 268).
+    register CEnc34 *pool = (CEnc34 *)(*(void **)EP(g_004FC438, 8));
     register int i = 0;
     register int count;
     if (!pool) {
@@ -1247,22 +1282,22 @@ extern "C" int anchor34(void *p)
            (Func0048BDA0(rc), 0) +
            (Func0048BF80(EB(enc, 0), (CRange34 *)EP(enc, 0x98),
                          (unsigned short *)EU(enc, 0x60)), 0) +
-           (Func0048BFC0((CRange34 *)EP(enc, 0x98),
-                         (unsigned short *)EU(enc, 0x60),
+           (Func0048BFC0(*(CRange34 *)EP(enc, 0x98),
+                         *(unsigned short *)EU(enc, 0x60),
                          EB(enc, 0), EB(enc, 1)), 0) +
            (int)Func0048C0B0(EB(enc, 0x13), EB(enc, 0x80),
                              (unsigned short *)EP(enc, 0x60),
                              (unsigned int *)EP(enc, 0x30d34)) +
-           (int)Func0048C070((unsigned short *)EP(enc, 0x60),
+           (int)Func0048C070(*(unsigned short *)EP(enc, 0x60),
                              EB(enc, 0),
-                             (unsigned int *)EP(enc, 0x30d34)) +
+                             *(unsigned int *)EP(enc, 0x30d34)) +
            (Func0048DD50(enc, EB(enc, 0x58)), 0) +
            (Func0048C4D0((CCountAlloc34 *)p, 0), 0) +
            (int)Func0048C570(0, enc, 0) +
            (int)Func0048C5B0(EU(enc, 0x44), enc,
                              EU(enc, 0x58) & EU(enc, 0x50),
                              EB(enc, 1)) +
-           (Func0048C6A0(EU(enc, 0x18), enc, &u), 0) +
+           (Func0048C6A0(EU(enc, 0x18), *enc, &u), 0) +
            (Func0048E9A0(enc, 0, 0), 0);
 }
 

@@ -457,14 +457,12 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
     bf.flag = false;
 #define buffer bf.buffer
 #define flag bf.flag
-    // Round 7 fresh lever: plugin-list local pointer, the
-    // pending/queue/mutex idiom proven in this function.
-    // All three V08 loops reload size/array via
-    // [ebp+0x3bc]/[ebp+0x3b8] disp32 and Handle takes
-    // lea [ebp+0x3b8]; a cached local should turn those
-    // into reg accesses. Predicted 2996 -> ~2986-2996;
-    // risk is reg-pressure cascade (ebx=data).
-    CPluginVecB5 *plugins = &rakPeer->m_3b8;
+    // Round 8: R7 plugins-pointer local REVERTED (obj
+    // 2957 vs orig 2989, overshot best 2996): member
+    // form rakPeer->m_3b8 restored in all V08/V07 loops
+    // and the Handle arg, found-alias and lengthBits
+    // reverts kept. Expected back to ~2996; fresh lever
+    // at the raw-packet tail below.
 
     if (rakPeer->V28(rakPeer->V46(systemAddress))) {
         unsigned int i;
@@ -473,13 +471,13 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         // unconditional lengthBits locals restored in
         // all three V08 loops exactly as R4.
         int lengthBits = length * 8;
-        for (i = 0; i < plugins->m_4; i++)
-            plugins->m_0[i]->V08(data, lengthBits,
+        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
                                        systemAddress);
         buffer[0] = 0x24;
         buffer[1] = 0;
-        for (i = 0; i < plugins->m_4; i++)
-            plugins->m_0[i]->V07(buffer, 16, systemAddress);
+        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+            rakPeer->m_3b8.m_0[i]->V07(buffer, 16, systemAddress);
         g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
                           binaryAddress, port);
         return;
@@ -488,8 +486,8 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
     if (data[0] == 0x19 && (unsigned int)length <= 2) {
         unsigned int i;
         int lengthBits = length * 8;
-        for (i = 0; i < plugins->m_4; i++)
-            plugins->m_0[i]->V08(data, lengthBits,
+        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
                                        systemAddress);
         CPendingListB5 *pending = &rakPeer->m_3c4;
         CNodeB5 *first = pending->PopNode();
@@ -537,7 +535,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         // Round 7: R6 found-alias REVERTED (obj 3011 vs
         // orig 2989, +15 over R4 2996): separate found
         // local restored exactly as R4, lengthBits revert
-        // kept. Fresh lever below: plugins local pointer.
+        // kept.
         bool found = false;
         while (node) {
             if (node->m_118 == 1 &&
@@ -667,7 +665,8 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
             length % 8 == 0)
             remote->m_10.Wrap((int)remote->m_89c);
         if (remote->m_10.Handle(data, length, systemAddress,
-                                plugins, rakPeer->m_c0c,
+                                &rakPeer->m_3b8,
+                                rakPeer->m_c0c,
                                 &flag)) {
             if (flag)
                 rakPeer->V25(rakPeer->V46(systemAddress), 0xea60);
@@ -694,8 +693,8 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
 
     unsigned int i;
     int lengthBits = length * 8;
-    for (i = 0; i < plugins->m_4; i++)
-        plugins->m_0[i]->V08(data, lengthBits, systemAddress);
+    for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+        rakPeer->m_3b8.m_0[i]->V08(data, lengthBits, systemAddress);
     if (length > 0x200) {
         rakPeer->V25(rakPeer->V46(systemAddress), 0x2710);
         return;
@@ -717,8 +716,8 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         out.Write2(rakPeer->m_120.GetData(),
                    rakPeer->m_120.GetNumberOfBytesUsed());
         mutex->Unlock();
-        for (i = 0; i < plugins->m_4; i++)
-            plugins->m_0[i]->V07(out.GetData(),
+        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+            rakPeer->m_3b8.m_0[i]->V07(out.GetData(),
                                        out.GetNumberOfBytesUsed(),
                                        systemAddress);
         char *outData = out.GetData();
@@ -728,31 +727,40 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
                            systemAddress.m_4);
         return;
     }
-    // Round 4: duplicated raw tail restored. B18R3 goto
-    // shared arg setup too (2974, -15): orig duplicates
-    // push/sub/id-copy setup in both branches (0x457145/
-    // 0x4571b6) and tail-merges only call+queue at
-    // 0x4571d0, so source must duplicate and let VC merge.
+    // Round 8 fresh lever: partial raw-tail sharing.
+    // B18R3 goto shared index setup+call+queue (2974,
+    // -15 under orig); duplicated form (R4) is 2996.
+    // Orig duplicates Alloc/memcpy/fill AND the
+    // Method004538A0 setup+call (0x457145/0x4571b6,
+    // jmp 0x4571d0) and shares only QueuePacket at
+    // 0x4571db. So the 0x27 branch now does its own
+    // index call, then gotos a label at QueuePacket
+    // inside the 0x37 branch (packet hoisted so the
+    // goto crosses no initialization), forcing exactly
+    // the orig shared queue+return tail. Predicted
+    // 2996 -> ~2989 if VC was not already merging the
+    // queue tail across the differing packet regs.
+    CPacketB5 *packet;
     if (data[0] == 0x27 && (unsigned int)length >= 5 &&
         (unsigned int)length < 0x195) {
-        CPacketB5 *packet = Alloc0044FD50(length);
+        packet = Alloc0044FD50(length);
         memcpy(packet->m_10, data, length);
         packet->m_c = length * 8;
         packet->m_2.m_0 = systemAddress.m_0;
         packet->m_2.m_4 = systemAddress.m_4;
         packet->m_0 = (unsigned short)
             rakPeer->Method004538A0(systemAddress, 1);
-        rakPeer->QueuePacket(packet);
-        return;
+        goto queue_raw_packet;
     }
     if (data[0] == 0x37 && length >= 2 && length < 0x192) {
-        CPacketB5 *packet = Alloc0044FD50(length);
+        packet = Alloc0044FD50(length);
         memcpy(packet->m_10, data, length);
         packet->m_c = length * 8;
         packet->m_2.m_0 = systemAddress.m_0;
         packet->m_2.m_4 = systemAddress.m_4;
         packet->m_0 = (unsigned short)
             rakPeer->Method004538A0(systemAddress, 1);
+    queue_raw_packet:
         rakPeer->QueuePacket(packet);
         return;
     }

@@ -295,8 +295,14 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     // removes that nesting so the ctor zero should die
     // in ecx (orig xor ecx,ecx / mov edx,eax, imm NULL
     // stores, test compares, no ebx push).
-    if (!*(volatile Load_t *)&pPluginData->Load ||
-        !*(volatile Supports_t *)&pPluginData->Supports) {
+    // B18R8: plain field accesses under optimize("w",off)
+    // (w-off R7 gave 346/360, best yet; the volatile
+    // casts / reference aliases / cast-zero stores below
+    // were pre-w-off adornments).  W-off alone should
+    // force orig's reloads (Load/Supports tests, hModule
+    // per GetProcAddress, dwSupportFlags) and imm NULL
+    // stores with no ebx zero register.
+    if (!pPluginData->Load || !pPluginData->Supports) {
         logprintf("  Plugin does not conform to architecture.");
         goto cleanup;
     }
@@ -308,7 +314,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             // reusing the masked register from the compare;
             // volatile forces that reload.
             logprintf("  Unsupported version - This plugin requires version %x.",
-                      *(volatile DWORD *)&pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK);
+                      pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK);
             goto cleanup;
         }
         // Batch 18 R2: volatile flags loads force orig
@@ -325,27 +331,18 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         // candidate, so the else arms should emit orig imm
         // NULL stores (mov [esi+0x18],0 etc.), the ctor zero
         // dies in ecx, and no ebx push remains.
-        AmxLoad_t &amxLoad = pPluginData->AmxLoad;
-        AmxUnload_t &amxUnload = pPluginData->AmxUnload;
-        ProcessTick_t &processTick = pPluginData->ProcessTick;
-        if (*(volatile DWORD *)&pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES) {
-            amxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
-            amxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
+        if (pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES) {
+            pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
+            pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
         } else {
-            // B18R5: cast-to-function-pointer zero stores
-            // (reference alias R4, guard R3, volatile R2
-            // all kept ebx=0, 346/360).  A typed cast
-            // constant is not the ctor's reusable zero
-            // value, so orig imm NULL stores should emit
-            // and ebx should die.
-            amxLoad = (AmxLoad_t)0;
-            amxUnload = (AmxUnload_t)0;
+            pPluginData->AmxLoad = NULL;
+            pPluginData->AmxUnload = NULL;
         }
 
-        if (*(volatile DWORD *)&pPluginData->dwSupportFlags & SUPPORTS_PROCESS_TICK) {
-            processTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
+        if (pPluginData->dwSupportFlags & SUPPORTS_PROCESS_TICK) {
+            pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
         } else {
-            processTick = (ProcessTick_t)0;
+            pPluginData->ProcessTick = NULL;
         }
 
         if (!pPluginData->Load(m_pPluginData)) {
@@ -353,7 +350,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             // to the shared FreeLibrary push; goto cleanup
             // shrank obj 345 -> 340 (orig 360).  Volatile load
             // forces orig's mov edx,[esi] / push edx shape.
-            FreeLibrary(*(volatile HMODULE *)&pPluginData->hModule);
+            FreeLibrary(pPluginData->hModule);
             delete pPluginData;
             return FALSE;
         }
@@ -362,7 +359,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     }
 
 cleanup:
-    FreeLibrary(*(volatile HMODULE *)&pPluginData->hModule);
+    FreeLibrary(pPluginData->hModule);
     delete pPluginData;
     return FALSE;
 }

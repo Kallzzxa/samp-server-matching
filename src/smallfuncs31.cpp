@@ -708,8 +708,16 @@ void CUnk0045B070::Wrap(int a1, int a2, int a3, CArg0045B070 *a4)
         // float same slot / fcompp, frame 0xc; B18R6
         // inline cast compare was 260 vs orig 266, cast
         // hoisted before the call, no qword spill).
+        // B18R8: volatile fr assigned after the call
+        // (orig fstp qword ratio / call / fld qword /
+        // fst dword same slot / fcompp, frame 0xc;
+        // B18R7 plain fr was 260 vs orig 266, cast
+        // hoisted before the call, no qword spill.
+        // The volatile store pins the cast
+        // materialisation after the call, so ratio
+        // must spill as a qword across it).
         double limit = Method0045AFE0();
-        float fr = (float)ratio;
+        volatile float fr = (float)ratio;
         if (fr > limit) {
             return;
         }
@@ -963,11 +971,12 @@ void CUnk0045D840::Wrap()
     // reloaded at the loop head, ebp/ebx reloaded only
     // after the inner loop; B18R4 field-form outer was
     // 244 vs orig 251, cap/head not cached).
-    for (;;) {
-        e = (CElem0045D840 *)q.TryPop();
-        if (!e) {
-            break;
-        }
+    // B18R8: assignment in the while condition
+    // (orig size test jz exit, loop tail jumps back
+    // to the tail reload with ebp/ebx q-cache live;
+    // B18R7 for+break was 254 vs orig 251 -- the
+    // separate break test is the excess).
+    while ((e = (CElem0045D840 *)q.TryPop()) != 0) {
         if (!e->m_0) {
             // B18R4: explicit cnt local reloaded after
             // each call, non-volatile m_4 (orig edx=
@@ -1617,9 +1626,14 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
         // dl -- dl is the accumulator; B18R6 signed char
         // h with cast expression was same size 261, byte
         // diffs).
+        // B18R8: separate shifted-byte local (orig
+        // mov al,[ctx.m_8] / mov dl,al / shl dl,4 /
+        // xor dl,al / mov [ebp],dl -- dl is a distinct
+        // accumulator from al; B18R7 compound-assign
+        // h was same size 261, byte diffs).
         unsigned char h = (unsigned char)ctx.m_8;
-        h ^= (unsigned char)(h << 4);
-        dst[0] = h;
+        unsigned char d = (unsigned char)(h << 4);
+        dst[0] = (unsigned char)(d ^ h);
     }
     for (i = 0; i < *out; i += 8) {
         Method00463840(dst + i, dst + i + 4);
@@ -1643,7 +1657,12 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // 254 -- ebp=src / edi=i / esi=len rotation plus
     // xor ecx,ecx / mov cl / and ecx,0xf pad widening.
     // R7 n-copy was 253 with the same rotation).
-    register unsigned char *s = src;
+    // B18R8: plain src alias, register hint dropped
+    // (orig edi=src / esi=i-then-pad / ebp=len /
+    // ebx=this-then-dst; B18R7 register s + named
+    // outLen was 255 vs orig 254 -- the hint is the
+    // extra-byte suspect, s should seat edi itself).
+    unsigned char *s = src;
     // B18R5: i plain, only s register (orig edi=src /
     // esi=i-then-pad / ebp=len / ebx=this-then-dst;
     // B18R4 register i + early returns was 255 vs orig

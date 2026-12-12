@@ -230,7 +230,14 @@ extern "C" int __crtCompareStringA(int locale, int flags,
     // edi at entry; zero should coalesce into edi and
     // one fall to esi.  Expected ~892, reg swap only.
     char *converted1 = 0;
-    int one = 1;
+    // B18R8: no named one.  Orig materialises 1 in
+    // esi at entry (xor esi / inc esi, edi = 0) and
+    // reuses it for the probe args, dispatch,
+    // empty-string returns and alloc flags; a named
+    // one local (rounds 8/9 declaration-order tests
+    // inert, obj 892 vs orig 900) owns a slot/register
+    // claim of its own.  Literal 1 lets the allocator
+    // form the esi constant register itself.
     int zero = 0;
     // B18R2: declarations in reverse orig slot order
     // (pw1 [ebp-0x34], converted2 -0x38, alloc1 -0x3c,
@@ -247,10 +254,10 @@ extern "C" int __crtCompareStringA(int locale, int flags,
 
     if (g_0051C6CCCB == zero) {
         if (Import004B2148CB(zero, zero, (const unsigned short *)g_004C5074CB,
-                            one,
+                            1,
                             (const unsigned short *)g_004C5074CB,
-                            one))
-            g_0051C6CCCB = one;
+                            1))
+            g_0051C6CCCB = 1;
         else if (Import004B2068CB() == 0x78)
             g_0051C6CCCB = 2;
     }
@@ -319,7 +326,7 @@ extern "C" int __crtCompareStringA(int locale, int flags,
     // if(state==1) cannot emit that dispatch; the
     // pre-R1 form was obj 892 vs orig 900, now with
     // slot-order declarations above.
-    if (state != one)
+    if (state != 1)
         return 0;
     alloc1 = zero;
     alloc2 = zero;
@@ -335,9 +342,9 @@ extern "C" int __crtCompareStringA(int locale, int flags,
         const unsigned char *p;
         if (len1 == len2)
             return two;
-        else if (len2 > one)
-            return one;
-        else if (len1 > one)
+        else if (len2 > 1)
+            return 1;
+        else if (len1 > 1)
             return 3;
         else if (Import004B2170CB(cp, &info) == 0)
             return 0;
@@ -365,19 +372,19 @@ extern "C" int __crtCompareStringA(int locale, int flags,
         }
         if (len2 > 0) {
             if (info.m_0 < two)
-                return one;
+                return 1;
             p = info.m_6;
             if (*p == 0)
-                return one;
+                return 1;
             do {
                 if (p[1] == 0)
-                    return one;
+                    return 1;
                 if ((unsigned char)src2[0] >= p[0] &&
                     (unsigned char)src2[0] <= p[1])
                     return two;
                 p += two;
             } while (*p != 0);
-            return one;
+            return 1;
         }
     }
 
@@ -394,9 +401,9 @@ extern "C" int __crtCompareStringA(int locale, int flags,
         pw1 = (unsigned short *)Helper0049F654CB(wlen1 * 2);
         if (pw1 == 0)
             return 0;
-        alloc1 = one;
+        alloc1 = 1;
     }
-    if (Import004B2054CB(cp, one, src1, len1, pw1, wlen1)) {
+    if (Import004B2054CB(cp, 1, src1, len1, pw1, wlen1)) {
         wlen2 = Import004B2054CB(cp, 9, src2, len2, (unsigned short *)zero, zero);
         if (wlen2) {
             __try {
@@ -408,10 +415,10 @@ extern "C" int __crtCompareStringA(int locale, int flags,
             if (pw2 == 0) {
                 pw2 = (unsigned short *)Helper0049F654CB(wlen2 * 2);
                 if (pw2)
-                    alloc2 = one;
+                    alloc2 = 1;
             }
             if (pw2) {
-                if (Import004B2054CB(cp, one, src2, len2, pw2, wlen2))
+                if (Import004B2054CB(cp, 1, src2, len2, pw2, wlen2))
                     result = Import004B2148CB(locale, flags, pw1,
                                               wlen1, pw2, wlen2);
                 if (alloc2)
@@ -487,7 +494,15 @@ extern "C" int _output(CFileCB *stream, const char *format,
     // prefix[8] cost a whole extra frame slot, round 6).
     char buffer[512];
     char tmpbuf[8];
-    char ch;
+    // B18R8: register ch.  Orig keeps ch in bl for
+    // the whole loop (mov bl,[edi] at the tail, cmp
+    // bl in the class test, mov al,bl at the
+    // write_char sites, format in edi, state in
+    // ecx); a plain char local competes for a frame
+    // slot (obj code 2010 = orig 2010, bytes differ
+    // in register assignment).  The register hint
+    // should seat ch in ebx.
+    register char ch;
 
     textlen = 0;
     charsout = 0;
@@ -917,8 +932,18 @@ extern "C" int _output(CFileCB *stream, const char *format,
 // both pragmas; expected back to the round-8 plain
 // form (~3425, format promoted to edi vs orig home
 // slot -- that register wall remains).
-extern "C" int _input(CFileCB *stream, const char *format,
-                      char *arglist)
+// B18R8: volatile stream parameter.  Orig reloads
+// stream from its parameter home slot at every inc
+// site (mov edx,[ebp+8] before each __inc call,
+// stream in EDX) and never promotes it; volatile
+// format/arglist were falsified (rounds 4/6) but
+// stream was not tried.  Pinning stream to its home
+// slot should add the orig reload traffic (obj
+// 3425 vs orig 3452, -27) and free a register for
+// ch = esi / edi = zero.  extern "C" symbol
+// unchanged.
+extern "C" int _input(CFileCB *volatile stream,
+                      const char *format, char *arglist)
 {
     // B18R4: declarations in reverse orig slot order
     // (the B18R2 pattern that moved __output and

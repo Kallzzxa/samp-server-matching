@@ -241,16 +241,21 @@ static int Func00404B90(void *amx, int index)
 // orig dead materialisations return (push edi /
 // mov eax,0x10 / xor ecx,ecx / lea edi,rec before htons,
 // pop edi after; obj 106 vs orig 126 at R9).
-static int Func00404BE0(void *amx, int port, void *host, volatile int size)
+// Round 8: exact matched body restored and sole DF0 caller
+// (volatile rec overshot 106->105 vs orig 126; register
+// send-arg locals / volatile size / second anchor caller
+// all inert or worse in R4-R7 -- the dead materialisations
+// push EDI / mov EAX,0x10 / xor ECX,ECX / lea EDI,rec only
+// appeared in the matched sole-caller TU context).
+static int Func00404BE0(void *amx, int port, void *host, int size)
 {
-    register int sz = size;
     if (g_004ED060 >= 0) {
         // Round 7: volatile rec (orig dead materialisations
         // push EDI / mov EAX,0x10 / xor ECX,ECX / lea EDI,rec
         // before htons, pop EDI after, rec.m_0 store via
         // [ESP+0xc], rec.m_4 store scheduled after the
         // sendto pushes; plain rec obj 106 vs orig 126).
-        volatile struct {
+        struct {
             unsigned short m_0;
             unsigned short m_2;
             int m_4;
@@ -270,27 +275,13 @@ static int Func00404BE0(void *amx, int port, void *host, volatile int size)
         // below for size=EBP (orig push EBP / mov EBP,
         // [ESP+0x20] before the guard test branch).
         rec.m_0 = 2;
-        // Round 5: volatile size param (orig push EBP /
-        // mov EBP,[size slot] before the guard jl, sz
-        // load unconditional; plain size obj 106 vs
-        // orig 126, load deferred into the branch) and
-        // register send-arg locals initialised between
-        // the rec.m_0 store and the htons call in orig
-        // materialisation order recp=EDI/len=EAX/
-        // flags=ECX (orig push EDI / mov EAX,0x10 /
-        // xor ECX,ECX / lea EDI,rec before htons, pop
-        // EDI after; plain locals before rec stores
-        // obj 106, dead materialisations folded).
-        register void *recp = (void *)&rec;
-        register int len = (int)sizeof(rec);
-        register int flags = 0;
         rec.m_2 = (unsigned short)Helper0049F1A0((void *)port);
         if (!amx)
             rec.m_4 = Helper0049F19A(-1);
         else
             rec.m_4 = Func00404B90(amx, 0);
-        if (Helper0049F194((void *)g_004ED060, host, sz, flags, recp, len) != -1)
-            return sz;
+        if (Helper0049F194((void *)g_004ED060, host, size, 0, &rec, 0x10) != -1)
+            return size;
     }
     return -1;
 }
@@ -356,12 +347,8 @@ extern "C" int anchor29_b90(void *p)
     int r = 0;
     r += Helper0049F7F0((char *)p);
     r += Helper0049F7F5(r);
-    // Round 6: second BE0 caller with distinct live args
-    // (sole DF0 caller lets the convention specialise and
-    // fold the dead send-arg materialisations push EDI /
-    // mov EAX,0x10 / xor ECX,ECX / lea EDI,rec; obj 106
-    // vs orig 126, volatile size inert in R5).
-    r += Func00404BE0(p, r + 1, (char *)p + 1, r + 2);
+    // Round 8: second BE0 caller removed (sole DF0 caller
+    // as at the matched commit; see Func00404BE0 note).
     r += Func00404B90(p, r);
     r += Helper0049F7F5(r);
     return r;

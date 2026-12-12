@@ -1138,21 +1138,15 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             break;
         case OP_SIGN_ALT:
             if ((alt & 0xff) >= 0x80)
-                /* Batch 18 round 7 (obj 5184 vs orig 5176, +8):
-                 * round-6 DEC_ALT volatile overshot by exactly
-                 * one case's share the other way (alias x4 =
-                 * 5168, alias x3 with DEC volatile = 5184, so
-                 * DEC volatile costs +16, not +8).  Move the
-                 * single volatile RMW to SIGN_ALT instead
-                 * (DEC_ALT alias restored below): orig is
-                 * or slot,imm at 0x402770, and the volatile
-                 * load/or/store here should cost ~+8 (one
-                 * extra load+store around the or, no dec
-                 * flag/branch interaction), landing ~5176.
-                 * If it lands 5184 again, every volatile RMW
-                 * costs +16 and the -8 lives elsewhere with
-                 * all four aliases kept. */
-                alt |= ~0xff;
+                /* Batch 18 round 8 (obj 5168 vs orig 5176, -8):
+                 * round-7 SIGN_ALT volatile cost 0 vs the
+                 * alias x4 form (both 5168; DEC_ALT volatile
+                 * was 5184, +16).  SIGN alias restored here
+                 * and the single volatile RMW moves to
+                 * INC_ALT below -- the one RMW case not yet
+                 * measured volatile alone (ALIGN_ALT is the
+                 * remaining one after it). */
+                *(cell *)&alt |= ~0xff;
             break;
         case OP_EQ:
             pri = (pri == alt);
@@ -1199,7 +1193,16 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             pri = (alt == operand);
             break;
         case OP_INC_ALT:
-            (*(cell *)&alt)++; /* round 5: see ALIGN_ALT */
+            /* Round 8: the single volatile RMW (see
+             * SIGN_ALT).  Orig is inc slot at 0x402875;
+             * volatile load/inc/store vs the alias folded
+             * inc is the unmeasured cost -- DEC volatile
+             * measured +16 and SIGN volatile 0 against
+             * the 5168 alias baseline, so INC landing
+             * +8 (5176) is the hope; +0/+16 means ALIGN_ALT
+             * volatile alone is the last RMW permutation,
+             * after which the -8 lives elsewhere. */
+            alt++;
             break;
         case OP_INC:
             (*(cell *)(data + *cip++))++;
