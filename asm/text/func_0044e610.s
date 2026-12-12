@@ -1,4 +1,4 @@
-; FUN_0044e610 @ 0x0044e610, 137 bytes
+; FUN_0044e610 @ 0x0044e610, 140 bytes
 0044e610  56                       PUSH ESI
 0044e611  8b 74 24 0c              MOV ESI,dword ptr [ESP + 0xc]
 0044e615  83 3e 00                 CMP dword ptr [ESI],0x0
@@ -24,6 +24,7 @@
 0044e647  3b c1                    CMP EAX,ECX
 0044e649  73 20                    JNC 0x0044e66b
 0044e64b  eb 03                    JMP 0x0044e650
+0044e64d  8d 49 00                 ; alignment pad
 0044e650  8b ce                    MOV ECX,ESI
 0044e652  e8 29 d4 00 00           CALL 0x0045ba80
 0044e657  8b 06                    MOV EAX,dword ptr [ESI]

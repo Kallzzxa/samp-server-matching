@@ -1,4 +1,4 @@
-; FUN_0044ec50 @ 0x0044ec50, 242 bytes
+; FUN_0044ec50 @ 0x0044ec50, 245 bytes
 0044ec50  56                       PUSH ESI
 0044ec51  8b f1                    MOV ESI,ECX
 0044ec53  8b 46 04                 MOV EAX,dword ptr [ESI + 0x4]
@@ -31,6 +31,7 @@
 0044eca4  b8 a0 d5 4e 00           MOV EAX,0x4ed5a0
 0044eca9  5e                       POP ESI
 0044ecaa  c2 08 00                 RET 0x8
+0044ecad  8d 49 00                 ; alignment pad
 0044ecb0  a1 a0 d5 4e 00           MOV EAX,[0x004ed5a0]
 0044ecb5  8b 08                    MOV ECX,dword ptr [EAX]
 0044ecb7  51                       PUSH ECX

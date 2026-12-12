@@ -1,4 +1,4 @@
-; FUN_004074a0 @ 0x004074a0, 216 bytes
+; FUN_004074a0 @ 0x004074a0, 222 bytes
 004074a0  51                       PUSH ECX
 004074a1  53                       PUSH EBX
 004074a2  55                       PUSH EBP
@@ -78,6 +78,7 @@
 00407550  84 98 c8 29 4b 00        TEST byte ptr [EAX + 0x4b29c8],BL
 00407556  74 17                    JZ 0x0040756f
 00407558  eb 06                    JMP 0x00407560
+0040755a  8d 9b 00 00 00 00        ; alignment pad
 00407560  0f b6 4e 01              MOVZX ECX,byte ptr [ESI + 0x1]
 00407564  8a 81 c8 29 4b 00        MOV AL,byte ptr [ECX + 0x4b29c8]
 0040756a  46                       INC ESI

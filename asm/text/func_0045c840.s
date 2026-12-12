@@ -1,4 +1,4 @@
-; FUN_0045c840 @ 0x0045c840, 101 bytes
+; FUN_0045c840 @ 0x0045c840, 104 bytes
 0045c840  6a ff                    PUSH -0x1
 0045c842  68 bb 10 4b 00           PUSH 0x4b10bb
 0045c847  64 a1 00 00 00 00        MOV EAX,FS:[0x0]
@@ -15,6 +15,7 @@
 0045c865  89 74 24 14              MOV dword ptr [ESP + 0x14],ESI
 0045c869  76 1c                    JBE 0x0045c887
 0045c86b  eb 03                    JMP 0x0045c870
+0045c86d  8d 49 00                 ; alignment pad
 0045c870  8b 47 04                 MOV EAX,dword ptr [EDI + 0x4]
 0045c873  8b 04 b0                 MOV EAX,dword ptr [EAX + ESI*0x4]
 0045c876  50                       PUSH EAX

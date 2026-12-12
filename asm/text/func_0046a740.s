@@ -1,4 +1,4 @@
-; FUN_0046a740 @ 0x0046a740, 331 bytes
+; FUN_0046a740 @ 0x0046a740, 334 bytes
 0046a740  8b 44 24 04              MOV EAX,dword ptr [ESP + 0x4]
 0046a744  81 ec 08 02 00 00        SUB ESP,0x208
 0046a74a  53                       PUSH EBX
@@ -24,6 +24,7 @@
 0046a776  8d 7c 24 0c              LEA EDI,[ESP + 0xc]
 0046a77a  4f                       DEC EDI
 0046a77b  eb 03                    JMP 0x0046a780
+0046a77d  8d 49 00                 ; alignment pad
 0046a780  8a 47 01                 MOV AL,byte ptr [EDI + 0x1]
 0046a783  47                       INC EDI
 0046a784  84 c0                    TEST AL,AL

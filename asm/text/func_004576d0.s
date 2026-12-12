@@ -1,4 +1,4 @@
-; FUN_004576d0 @ 0x004576d0, 643 bytes
+; FUN_004576d0 @ 0x004576d0, 652 bytes
 004576d0  81 ec a0 00 00 00        SUB ESP,0xa0
 004576d6  55                       PUSH EBP
 004576d7  56                       PUSH ESI
@@ -60,6 +60,7 @@
 00457785  89 54 24 38              MOV dword ptr [ESP + 0x38],EDX
 00457789  75 1b                    JNZ 0x004577a6
 0045778b  eb 03                    JMP 0x00457790
+0045778d  8d 49 00                 ; alignment pad
 00457790  8d 44 24 2c              LEA EAX,[ESP + 0x2c]
 00457794  50                       PUSH EAX
 00457795  e8 66 9b ff ff           CALL 0x00451300
@@ -92,6 +93,7 @@
 004577f1  89 54 24 7c              MOV dword ptr [ESP + 0x7c],EDX
 004577f5  0f 84 47 01 00 00        JZ 0x00457942
 004577fb  eb 03                    JMP 0x00457800
+004577fd  8d 49 00                 ; alignment pad
 00457800  ff 8c 24 b8 00 00 00     DEC dword ptr [ESP + 0xb8]
 00457807  33 f6                    XOR ESI,ESI
 00457809  8d a4 24 00 00 00 00     LEA ESP,[ESP]
@@ -132,6 +134,7 @@
 00457883  8b eb                    MOV EBP,EBX
 00457885  0f 86 8e 00 00 00        JBE 0x00457919
 0045788b  eb 03                    JMP 0x00457890
+0045788d  8d 49 00                 ; alignment pad
 00457890  4d                       DEC EBP
 00457891  b9 04 00 00 00           MOV ECX,0x4
 00457896  8d 7c 24 10              LEA EDI,[ESP + 0x10]

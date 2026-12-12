@@ -1,4 +1,4 @@
-; FUN_0040ef20 @ 0x0040ef20, 83 bytes
+; FUN_0040ef20 @ 0x0040ef20, 86 bytes
 0040ef20  55                       PUSH EBP
 0040ef21  8b 6c 24 08              MOV EBP,dword ptr [ESP + 0x8]
 0040ef25  83 c8 ff                 OR EAX,0xffffffff
@@ -18,6 +18,7 @@
 0040ef45  89 44 24 10              MOV dword ptr [ESP + 0x10],EAX
 0040ef49  7c 25                    JL 0x0040ef70
 0040ef4b  eb 03                    JMP 0x0040ef50
+0040ef4d  8d 49 00                 ; alignment pad
 0040ef50  8b 0f                    MOV ECX,dword ptr [EDI]
 0040ef52  e8 29 94 ff ff           CALL 0x00408380
 0040ef57  39 44 24 10              CMP dword ptr [ESP + 0x10],EAX

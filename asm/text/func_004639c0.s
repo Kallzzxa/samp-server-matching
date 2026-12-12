@@ -1,4 +1,4 @@
-; FUN_004639c0 @ 0x004639c0, 386 bytes
+; FUN_004639c0 @ 0x004639c0, 389 bytes
 004639c0  51                       PUSH ECX
 004639c1  8b 81 6c 02 00 00        MOV EAX,dword ptr [ECX + 0x26c]
 004639c7  8b 54 24 0c              MOV EDX,dword ptr [ESP + 0xc]
@@ -9,6 +9,7 @@
 004639d2  57                       PUSH EDI
 004639d3  c7 44 24 10 08 00 00 00  MOV dword ptr [ESP + 0x10],0x8
 004639db  eb 03                    JMP 0x004639e0
+004639dd  8d 49 00                 ; alignment pad
 004639e0  8b 3e                    MOV EDI,dword ptr [ESI]
 004639e2  8b df                    MOV EBX,EDI
 004639e4  8b ef                    MOV EBP,EDI

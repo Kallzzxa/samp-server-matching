@@ -22,6 +22,7 @@ int HeapMode00403A63()
 }
 
 // 0x00405bf0
+#pragma optimize("t", on)
 struct CUnk00405BF0 {
     char _pad[0x4];
     int m_i4;
@@ -36,6 +37,7 @@ int Check00405BF0(CUnk00405BF0 *p, int v, int unused, int *out)
     }
     return result;
 }
+#pragma optimize("s", on)
 
 // 0x00404a08
 struct CElem00404A08 {
@@ -215,6 +217,7 @@ char *InitStream004049C4(CUnk004049C4 *p)
 }
 
 // 0x00403c25
+#pragma optimize("t", on)
 extern void *g_heap00403C25;
 extern void *(__stdcall *g_HeapAlloc00403C25)(void *heap, int flags,
                                                unsigned int size);
@@ -239,6 +242,7 @@ int AllocRegion00403C25(int v)
     g_i500403C25 = 0x10;
     return 1;
 }
+#pragma optimize("s", on)
 
 // 0x00401b4e (atoi)
 extern int Other00402C6E(int c);
@@ -271,20 +275,19 @@ extern int Other00404CB5(unsigned int size);
 void *Malloc00402C30(unsigned int size, int flag)
 {
     if (size <= 0xffffffe0) {
-        for (;;) {
-            void *p = Other00402BEA(size);
+        void *p;
+        do {
+            p = Other00402BEA(size);
             if (p) {
                 return p;
             }
-            if (!flag || !Other00404CB5(size)) {
-                break;
-            }
-        }
+        } while (flag && Other00404CB5(size));
     }
     return 0;
 }
 
 // 0x00406a7e (msize)
+#pragma optimize("t", on)
 extern int g_mode00406A7E;
 extern void *g_heap00406A7E;
 extern CRegion00403C6D *Other00403C6D(void *p);
@@ -300,6 +303,7 @@ unsigned int MSize00406A7E(void *p)
     }
     return g_HeapSize00406A7E(g_heap00406A7E, 0, p);
 }
+#pragma optimize("s", on)
 
 // 0x00402bea (malloc core)
 extern int g_mode00402BEA;
@@ -338,12 +342,10 @@ void Free00402214(void *p)
     if (!p) {
         return;
     }
-    if (g_mode00402214 == 3) {
-        CRegion00403C6D *region = Other00403C6D(p);
-        if (region) {
-            Other00403C98(region, p);
-            return;
-        }
+    CRegion00403C6D *region;
+    if (g_mode00402214 == 3 && (region = Other00403C6D(p)) != 0) {
+        Other00403C98(region, p);
+        return;
     }
     g_HeapFree00402214(g_heap00402214, 0, p);
 }
@@ -376,11 +378,8 @@ extern unsigned short *g_pctype00405844;
 
 int IsCType00405844(unsigned char c, int mask, unsigned char type)
 {
-    int result = 0;
     if (!(g_table00405844[c + 1] & type)) {
-        if (mask) {
-            result = g_pctype00405844[c] & mask;
-        }
+        int result = mask ? (g_pctype00405844[c] & mask) : 0;
         if (!result) {
             return 0;
         }

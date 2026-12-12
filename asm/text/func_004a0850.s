@@ -1,4 +1,4 @@
-; _memmove @ 0x004a0850, 672 bytes
+; _memmove @ 0x004a0850, 723 bytes
 004a0850  55                       PUSH EBP
 004a0851  8b ec                    MOV EBP,ESP
 004a0853  57                       PUSH EDI
@@ -29,7 +29,9 @@
 004a089b  03 c8                    ADD ECX,EAX
 004a089d  ff 24 85 b0 08 4a 00     JMP dword ptr [EAX*0x4 + 0x4a08b0]
 004a08a4  ff 24 8d ac 09 4a 00     JMP dword ptr [ECX*0x4 + 0x4a09ac]
+004a08ab  90                       ; alignment pad
 004a08ac  ff 24 8d 30 09 4a 00     JMP dword ptr [ECX*0x4 + 0x4a0930]
+004a08b3  90 c0 08 4a 00 ec 08 4a 00 10 09 4a 00 ; alignment pad
 004a08c0  23 d1                    AND EDX,ECX
 004a08c2  8a 06                    MOV AL,byte ptr [ESI]
 004a08c4  88 07                    MOV byte ptr [EDI],AL
@@ -44,6 +46,7 @@
 004a08de  72 cc                    JC 0x004a08ac
 004a08e0  f3 a5                    MOVSD.REP ES:EDI,ESI
 004a08e2  ff 24 95 9c 09 4a 00     JMP dword ptr [EDX*0x4 + 0x4a099c]
+004a08e9  8d 49 00                 ; alignment pad
 004a08ec  23 d1                    AND EDX,ECX
 004a08ee  8a 06                    MOV AL,byte ptr [ESI]
 004a08f0  88 07                    MOV byte ptr [EDI],AL
@@ -56,6 +59,7 @@
 004a0904  72 a6                    JC 0x004a08ac
 004a0906  f3 a5                    MOVSD.REP ES:EDI,ESI
 004a0908  ff 24 95 9c 09 4a 00     JMP dword ptr [EDX*0x4 + 0x4a099c]
+004a090f  90                       ; alignment pad
 004a0910  23 d1                    AND EDX,ECX
 004a0912  8a 06                    MOV AL,byte ptr [ESI]
 004a0914  88 07                    MOV byte ptr [EDI],AL
@@ -89,6 +93,7 @@
 004a09b0  5f                       POP EDI
 004a09b1  c9                       LEAVE
 004a09b2  c3                       RET
+004a09b3  90                       ; alignment pad
 004a09b4  8a 06                    MOV AL,byte ptr [ESI]
 004a09b6  88 07                    MOV byte ptr [EDI],AL
 004a09b8  8b 45 08                 MOV EAX,dword ptr [EBP + 0x8]
@@ -96,6 +101,7 @@
 004a09bc  5f                       POP EDI
 004a09bd  c9                       LEAVE
 004a09be  c3                       RET
+004a09bf  90                       ; alignment pad
 004a09c0  8a 06                    MOV AL,byte ptr [ESI]
 004a09c2  88 07                    MOV byte ptr [EDI],AL
 004a09c4  8a 46 01                 MOV AL,byte ptr [ESI + 0x1]
@@ -105,6 +111,7 @@
 004a09ce  5f                       POP EDI
 004a09cf  c9                       LEAVE
 004a09d0  c3                       RET
+004a09d1  8d 49 00                 ; alignment pad
 004a09d4  8a 06                    MOV AL,byte ptr [ESI]
 004a09d6  88 07                    MOV byte ptr [EDI],AL
 004a09d8  8a 46 01                 MOV AL,byte ptr [ESI + 0x1]
@@ -116,6 +123,7 @@
 004a09e8  5f                       POP EDI
 004a09e9  c9                       LEAVE
 004a09ea  c3                       RET
+004a09eb  90                       ; alignment pad
 004a09ec  8d 74 31 fc              LEA ESI,[ECX + ESI*0x1 + -0x4]
 004a09f0  8d 7c 39 fc              LEA EDI,[ECX + EDI*0x1 + -0x4]
 004a09f4  f7 c7 03 00 00 00        TEST EDI,0x3
@@ -128,8 +136,10 @@
 004a0a08  f3 a5                    MOVSD.REP ES:EDI,ESI
 004a0a0a  fc                       CLD
 004a0a0b  ff 24 95 38 0b 4a 00     JMP dword ptr [EDX*0x4 + 0x4a0b38]
+004a0a12  8b ff                    ; alignment pad
 004a0a14  f7 d9                    NEG ECX
 004a0a16  ff 24 8d e8 0a 4a 00     JMP dword ptr [ECX*0x4 + 0x4a0ae8]
+004a0a1d  8d 49 00                 ; alignment pad
 004a0a20  8b c7                    MOV EAX,EDI
 004a0a22  ba 03 00 00 00           MOV EDX,0x3
 004a0a27  83 f9 04                 CMP ECX,0x4
@@ -138,6 +148,7 @@
 004a0a2f  2b c8                    SUB ECX,EAX
 004a0a31  ff 24 85 3c 0a 4a 00     JMP dword ptr [EAX*0x4 + 0x4a0a3c]
 004a0a38  ff 24 8d 38 0b 4a 00     JMP dword ptr [ECX*0x4 + 0x4a0b38]
+004a0a3f  90 4c 0a 4a 00 70 0a 4a 00 98 0a 4a 00 ; alignment pad
 004a0a4c  8a 46 03                 MOV AL,byte ptr [ESI + 0x3]
 004a0a4f  23 d1                    AND EDX,ECX
 004a0a51  88 47 03                 MOV byte ptr [EDI + 0x3],AL
@@ -150,6 +161,7 @@
 004a0a63  f3 a5                    MOVSD.REP ES:EDI,ESI
 004a0a65  fc                       CLD
 004a0a66  ff 24 95 38 0b 4a 00     JMP dword ptr [EDX*0x4 + 0x4a0b38]
+004a0a6d  8d 49 00                 ; alignment pad
 004a0a70  8a 46 03                 MOV AL,byte ptr [ESI + 0x3]
 004a0a73  23 d1                    AND EDX,ECX
 004a0a75  88 47 03                 MOV byte ptr [EDI + 0x3],AL
@@ -164,6 +176,7 @@
 004a0a8d  f3 a5                    MOVSD.REP ES:EDI,ESI
 004a0a8f  fc                       CLD
 004a0a90  ff 24 95 38 0b 4a 00     JMP dword ptr [EDX*0x4 + 0x4a0b38]
+004a0a97  90                       ; alignment pad
 004a0a98  8a 46 03                 MOV AL,byte ptr [ESI + 0x3]
 004a0a9b  23 d1                    AND EDX,ECX
 004a0a9d  88 47 03                 MOV byte ptr [EDI + 0x3],AL
@@ -203,6 +216,7 @@
 004a0b4c  5f                       POP EDI
 004a0b4d  c9                       LEAVE
 004a0b4e  c3                       RET
+004a0b4f  90                       ; alignment pad
 004a0b50  8a 46 03                 MOV AL,byte ptr [ESI + 0x3]
 004a0b53  88 47 03                 MOV byte ptr [EDI + 0x3],AL
 004a0b56  8b 45 08                 MOV EAX,dword ptr [EBP + 0x8]
@@ -210,6 +224,7 @@
 004a0b5a  5f                       POP EDI
 004a0b5b  c9                       LEAVE
 004a0b5c  c3                       RET
+004a0b5d  8d 49 00                 ; alignment pad
 004a0b60  8a 46 03                 MOV AL,byte ptr [ESI + 0x3]
 004a0b63  88 47 03                 MOV byte ptr [EDI + 0x3],AL
 004a0b66  8a 46 02                 MOV AL,byte ptr [ESI + 0x2]
@@ -219,6 +234,7 @@
 004a0b70  5f                       POP EDI
 004a0b71  c9                       LEAVE
 004a0b72  c3                       RET
+004a0b73  90                       ; alignment pad
 004a0b74  8a 46 03                 MOV AL,byte ptr [ESI + 0x3]
 004a0b77  88 47 03                 MOV byte ptr [EDI + 0x3],AL
 004a0b7a  8a 46 02                 MOV AL,byte ptr [ESI + 0x2]

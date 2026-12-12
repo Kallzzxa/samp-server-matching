@@ -1,10 +1,11 @@
-; FUN_00496c30 @ 0x00496c30, 90 bytes
+; FUN_00496c30 @ 0x00496c30, 93 bytes
 00496c30  53                       PUSH EBX
 00496c31  8b 5c 24 10              MOV EBX,dword ptr [ESP + 0x10]
 00496c35  8b c3                    MOV EAX,EBX
 00496c37  57                       PUSH EDI
 00496c38  8d 50 01                 LEA EDX,[EAX + 0x1]
 00496c3b  eb 03                    JMP 0x00496c40
+00496c3d  8d 49 00                 ; alignment pad
 00496c40  8a 08                    MOV CL,byte ptr [EAX]
 00496c42  40                       INC EAX
 00496c43  84 c9                    TEST CL,CL

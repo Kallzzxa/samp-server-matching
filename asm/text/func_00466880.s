@@ -1,4 +1,4 @@
-; FUN_00466880 @ 0x00466880, 404 bytes
+; FUN_00466880 @ 0x00466880, 411 bytes
 00466880  6a ff                    PUSH -0x1
 00466882  68 bb 14 4b 00           PUSH 0x4b14bb
 00466887  64 a1 00 00 00 00        MOV EAX,FS:[0x0]
@@ -24,6 +24,7 @@
 004668cd  89 44 24 1c              MOV dword ptr [ESP + 0x1c],EAX
 004668d1  0f 8c 15 01 00 00        JL 0x004669ec
 004668d7  eb 07                    JMP 0x004668e0
+004668d9  8d a4 24 00 00 00 00     ; alignment pad
 004668e0  66 81 fd e8 03           CMP BP,0x3e8
 004668e5  0f 83 f5 00 00 00        JNC 0x004669e0
 004668eb  83 bc b3 e4 4d 02 00 01  CMP dword ptr [EBX + ESI*0x4 + 0x24de4],0x1

@@ -231,6 +231,12 @@ struct CId004501F0 {
         p->binaryAddress = binaryAddress;
         p->port = port;
     }
+    CId004501F0 &operator=(const CId004501F0 &other)
+    {
+        binaryAddress = other.binaryAddress;
+        port = other.port;
+        return *this;
+    }
 };
 
 struct CUnk004501F0 {
@@ -241,7 +247,9 @@ struct CUnk004501F0 {
 
 CId004501F0 CUnk004501F0::Get()
 {
-    return m_id;
+    CId004501F0 id;
+    id = m_id;
+    return id;
 }
 
 // 0x00460a40
@@ -326,7 +334,9 @@ int CUnk0045C8F0::Pop()
     if (!m_count) {
         return Fail004A12F1(0x154);
     }
-    return m_p[m_count-- - 1];
+    int r = m_p[m_count - 1];
+    m_count--;
+    return r;
 }
 
 // 0x0046a890
@@ -449,15 +459,21 @@ void __stdcall Log00494010(CUnk00494010 *p)
 
 // 0x0046fc70
 extern char g_sz004FB300[];
+extern char g_sz004BC2C0[];
+extern char *g_table004CEE18[];
 
-struct CHelper0046FC50 {
-    char *Helper(char *s);
-};
+static __declspec(noinline) char *Helper0046FC50(int i)
+{
+    if (i >= 0 && i < 0x1a) {
+        return g_table004CEE18[i];
+    }
+    return g_sz004BC2C0;
+}
 
 void Log0046FC70(int a, int b, char *c)
 {
     if (c) {
-        logprintf("%s %s %s", g_sz004FB300, c, ((CHelper0046FC50 *)c)->Helper(c));
+        logprintf("%s %s %s", g_sz004FB300, c, Helper0046FC50((int)c));
     }
 }
 
@@ -534,14 +550,18 @@ int CId0044EF50::Less(CId0044EF50 *other)
 }
 
 // 0x00468d20
-struct CHelper00468C60 {
-    char Helper(int c);
-};
+static __declspec(noinline) char Helper00468C60(char c)
+{
+    if (c > '`' && c < '{') {
+        return c - 0x20;
+    }
+    return c;
+}
 
 void Transform00468D20(unsigned char *s)
 {
     for (; *s; s++) {
-        *s = ((CHelper00468C60 *)s)->Helper(*s);
+        *s = Helper00468C60(*s);
     }
 }
 
@@ -853,8 +873,8 @@ void CUnk00488DE0::FreeAll()
             if (pElem->m_p39) {
                 free(pElem->m_p39);
             }
-            *pp = 0;
         }
+        *pp = 0;
         pp++;
         pElem++;
     }
@@ -883,8 +903,8 @@ void CUnk0049ECA0::FreeAll()
             if (pElem->m_p39) {
                 free(pElem->m_p39);
             }
-            *pp = 0;
         }
+        *pp = 0;
         pp++;
         pElem++;
     }

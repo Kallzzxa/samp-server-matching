@@ -1,4 +1,4 @@
-; FUN_00455710 @ 0x00455710, 205 bytes
+; FUN_00455710 @ 0x00455710, 212 bytes
 00455710  51                       PUSH ECX
 00455711  53                       PUSH EBX
 00455712  55                       PUSH EBP
@@ -16,6 +16,7 @@
 00455731  89 74 24 10              MOV dword ptr [ESP + 0x10],ESI
 00455735  76 5a                    JBE 0x00455791
 00455737  eb 07                    JMP 0x00455740
+00455739  8d a4 24 00 00 00 00     ; alignment pad
 00455740  8b 8d 3c 03 00 00        MOV ECX,dword ptr [EBP + 0x33c]
 00455746  0f b7 c6                 MOVZX EAX,SI
 00455749  69 c0 b8 0c 00 00        IMUL EAX,EAX,0xcb8

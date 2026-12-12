@@ -1,4 +1,4 @@
-; FUN_0044e570 @ 0x0044e570, 138 bytes
+; FUN_0044e570 @ 0x0044e570, 148 bytes
 0044e570  53                       PUSH EBX
 0044e571  8b 5c 24 0c              MOV EBX,dword ptr [ESP + 0xc]
 0044e575  56                       PUSH ESI
@@ -10,6 +10,7 @@
 0044e57f  55                       PUSH EBP
 0044e580  8b 6c 24 14              MOV EBP,dword ptr [ESP + 0x14]
 0044e584  eb 0a                    JMP 0x0044e590
+0044e586  8d a4 24 00 00 00 00 8d 49 00 ; alignment pad
 0044e590  0f b6 04 2e              MOVZX EAX,byte ptr [ESI + EBP*0x1]
 0044e594  0f b7 4c c7 08           MOVZX ECX,word ptr [EDI + EAX*0x8 + 0x8]
 0044e599  8b 54 c7 04              MOV EDX,dword ptr [EDI + EAX*0x8 + 0x4]

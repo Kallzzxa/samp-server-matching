@@ -1,4 +1,4 @@
-; FUN_0042e600 @ 0x0042e600, 781 bytes
+; FUN_0042e600 @ 0x0042e600, 784 bytes
 0042e600  83 ec 0c                 SUB ESP,0xc
 0042e603  53                       PUSH EBX
 0042e604  55                       PUSH EBP
@@ -52,6 +52,7 @@
 0042e687  3b c5                    CMP EAX,EBP
 0042e689  7c f5                    JL 0x0042e680
 0042e68b  eb 03                    JMP 0x0042e690
+0042e68d  8d 49 00                 ; alignment pad
 0042e690  8b 47 54                 MOV EAX,dword ptr [EDI + 0x54]
 0042e693  3b c1                    CMP EAX,ECX
 0042e695  8d 50 01                 LEA EDX,[EAX + 0x1]

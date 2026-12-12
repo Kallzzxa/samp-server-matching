@@ -1,4 +1,4 @@
-; FUN_00410a30 @ 0x00410a30, 1421 bytes
+; FUN_00410a30 @ 0x00410a30, 1455 bytes
 00410a30  53                       PUSH EBX
 00410a31  55                       PUSH EBP
 00410a32  8b 6c 24 0c              MOV EBP,dword ptr [ESP + 0xc]
@@ -338,6 +338,7 @@
 00410dbb  84 91 c8 29 4b 00        TEST byte ptr [ECX + 0x4b29c8],DL
 00410dc1  0f 84 13 02 00 00        JZ 0x00410fda
 00410dc7  eb 07                    JMP 0x00410dd0
+00410dc9  8d a4 24 00 00 00 00     ; alignment pad
 00410dd0  40                       INC EAX
 00410dd1  c7 45 00 94 00 00 00     MOV dword ptr [EBP],0x94
 00410dd8  0f b6 0c 18              MOVZX ECX,byte ptr [EAX + EBX*0x1]
@@ -377,6 +378,7 @@
 00410e30  b8 01 00 00 00           MOV EAX,0x1
 00410e35  0f 84 9f 01 00 00        JZ 0x00410fda
 00410e3b  eb 03                    JMP 0x00410e40
+00410e3d  8d 49 00                 ; alignment pad
 00410e40  0f b6 54 18 01           MOVZX EDX,byte ptr [EAX + EBX*0x1 + 0x1]
 00410e45  40                       INC EAX
 00410e46  84 8a c8 29 4b 00        TEST byte ptr [EDX + 0x4b29c8],CL
@@ -392,6 +394,7 @@
 00410e5f  b8 01 00 00 00           MOV EAX,0x1
 00410e64  74 29                    JZ 0x00410e8f
 00410e66  eb 08                    JMP 0x00410e70
+00410e68  8d a4 24 00 00 00 00 90  ; alignment pad
 00410e70  0f b6 54 18 01           MOVZX EDX,byte ptr [EAX + EBX*0x1 + 0x1]
 00410e75  40                       INC EAX
 00410e76  84 8a c8 29 4b 00        TEST byte ptr [EDX + 0x4b29c8],CL
@@ -412,6 +415,7 @@
 00410ea3  74 70                    JZ 0x00410f15
 00410ea5  b2 46                    MOV DL,0x46
 00410ea7  eb 07                    JMP 0x00410eb0
+00410ea9  8d a4 24 00 00 00 00     ; alignment pad
 00410eb0  0f b6 f9                 MOVZX EDI,CL
 00410eb3  84 97 c8 29 4b 00        TEST byte ptr [EDI + 0x4b29c8],DL
 00410eb9  74 03                    JZ 0x00410ebe
@@ -508,6 +512,7 @@
 00410fae  bf 01 00 00 00           MOV EDI,0x1
 00410fb3  74 1b                    JZ 0x00410fd0
 00410fb5  eb 09                    JMP 0x00410fc0
+00410fb7  8d a4 24 00 00 00 00 8b ff ; alignment pad
 00410fc0  0f b6 4c 1f 01           MOVZX ECX,byte ptr [EDI + EBX*0x1 + 0x1]
 00410fc5  8a 81 c8 29 4b 00        MOV AL,byte ptr [ECX + 0x4b29c8]
 00410fcb  47                       INC EDI

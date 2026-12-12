@@ -1,10 +1,11 @@
-; FUN_0048b850 @ 0x0048b850, 207 bytes
+; FUN_0048b850 @ 0x0048b850, 213 bytes
 0048b850  53                       PUSH EBX
 0048b851  55                       PUSH EBP
 0048b852  56                       PUSH ESI
 0048b853  8b 74 24 10              MOV ESI,dword ptr [ESP + 0x10]
 0048b857  57                       PUSH EDI
 0048b858  eb 06                    JMP 0x0048b860
+0048b85a  8d 9b 00 00 00 00        ; alignment pad
 0048b860  8b 46 10                 MOV EAX,dword ptr [ESI + 0x10]
 0048b863  83 f8 04                 CMP EAX,0x4
 0048b866  89 44 24 14              MOV dword ptr [ESP + 0x14],EAX

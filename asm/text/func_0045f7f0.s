@@ -1,4 +1,4 @@
-; FUN_0045f7f0 @ 0x0045f7f0, 2596 bytes
+; FUN_0045f7f0 @ 0x0045f7f0, 2613 bytes
 0045f7f0  6a ff                    PUSH -0x1
 0045f7f2  64 a1 00 00 00 00        MOV EAX,FS:[0x0]
 0045f7f8  68 76 12 4b 00           PUSH 0x4b1276
@@ -144,6 +144,7 @@
 0045fa0e  66 3b 28                 CMP BP,word ptr [EAX]
 0045fa11  0f 82 a0 00 00 00        JC 0x0045fab7
 0045fa17  eb 07                    JMP 0x0045fa20
+0045fa19  8d a4 24 00 00 00 00     ; alignment pad
 0045fa20  57                       PUSH EDI
 0045fa21  8d 4c 24 24              LEA ECX,[ESP + 0x24]
 0045fa25  e8 c6 b8 ff ff           CALL 0x0045b2f0
@@ -263,6 +264,7 @@
 0045fbef  c6 01 01                 MOV byte ptr [ECX],0x1
 0045fbf2  83 c4 10                 ADD ESP,0x10
 0045fbf5  e9 5a 05 00 00           JMP 0x00460154
+0045fbfa  8d 9b 00 00 00 00        ; alignment pad
 0045fc00  8b 8c 24 84 01 00 00     MOV ECX,dword ptr [ESP + 0x184]
 0045fc07  8b 41 04                 MOV EAX,dword ptr [ECX + 0x4]
 0045fc0a  33 ff                    XOR EDI,EDI
@@ -387,6 +389,7 @@
 0045fd8d  c7 00 00 00 00 00        MOV dword ptr [EAX],0x0
 0045fd93  c7 40 04 00 00 00 00     MOV dword ptr [EAX + 0x4],0x0
 0045fd9a  eb 64                    JMP 0x0045fe00
+0045fd9c  8d 64 24 00              ; alignment pad
 0045fda0  8b 57 04                 MOV EDX,dword ptr [EDI + 0x4]
 0045fda3  8b 4f 08                 MOV ECX,dword ptr [EDI + 0x8]
 0045fda6  3b d1                    CMP EDX,ECX

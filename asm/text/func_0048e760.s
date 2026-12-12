@@ -1,4 +1,4 @@
-; FUN_0048e760 @ 0x0048e760, 294 bytes
+; FUN_0048e760 @ 0x0048e760, 303 bytes
 0048e760  53                       PUSH EBX
 0048e761  55                       PUSH EBP
 0048e762  33 ed                    XOR EBP,EBP
@@ -19,6 +19,7 @@
 0048e79a  8d 9b 00 00 00 00        LEA EBX,[EBX]
 0048e7a0  ba 10 00 00 00           MOV EDX,0x10
 0048e7a5  eb 09                    JMP 0x0048e7b0
+0048e7a7  8d a4 24 00 00 00 00 8b ff ; alignment pad
 0048e7b0  66 89 b8 20 fe ff ff     MOV word ptr [EAX + 0xfffffe20],DI
 0048e7b7  66 89 38                 MOV word ptr [EAX],DI
 0048e7ba  83 c0 02                 ADD EAX,0x2

@@ -1,4 +1,4 @@
-; FUN_0046f910 @ 0x0046f910, 342 bytes
+; FUN_0046f910 @ 0x0046f910, 345 bytes
 0046f910  83 ec 08                 SUB ESP,0x8
 0046f913  55                       PUSH EBP
 0046f914  56                       PUSH ESI
@@ -28,6 +28,7 @@
 0046f958  2b d5                    SUB EDX,EBP
 0046f95a  5f                       POP EDI
 0046f95b  eb 03                    JMP 0x0046f960
+0046f95d  8d 49 00                 ; alignment pad
 0046f960  8a 08                    MOV CL,byte ptr [EAX]
 0046f962  88 0c 02                 MOV byte ptr [EDX + EAX*0x1],CL
 0046f965  40                       INC EAX

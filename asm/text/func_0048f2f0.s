@@ -1,4 +1,4 @@
-; FUN_0048f2f0 @ 0x0048f2f0, 293 bytes
+; FUN_0048f2f0 @ 0x0048f2f0, 296 bytes
 0048f2f0  64 a1 00 00 00 00        MOV EAX,FS:[0x0]
 0048f2f6  6a ff                    PUSH -0x1
 0048f2f8  68 fb 18 4b 00           PUSH 0x4b18fb
@@ -43,6 +43,7 @@
 0048f387  85 ed                    TEST EBP,EBP
 0048f389  7c 5e                    JL 0x0048f3e9
 0048f38b  eb 03                    JMP 0x0048f390
+0048f38d  8d 49 00                 ; alignment pad
 0048f390  66 81 fe e8 03           CMP SI,0x3e8
 0048f395  73 4d                    JNC 0x0048f3e4
 0048f397  0f b7 c6                 MOVZX EAX,SI

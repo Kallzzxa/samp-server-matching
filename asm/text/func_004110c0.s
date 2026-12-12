@@ -1,4 +1,4 @@
-; FUN_004110c0 @ 0x004110c0, 557 bytes
+; FUN_004110c0 @ 0x004110c0, 560 bytes
 004110c0  51                       PUSH ECX
 004110c1  53                       PUSH EBX
 004110c2  56                       PUSH ESI
@@ -87,6 +87,7 @@
 00411187  84 c0                    TEST AL,AL
 00411189  74 97                    JZ 0x00411122
 0041118b  eb 03                    JMP 0x00411190
+0041118d  8d 49 00                 ; alignment pad
 00411190  0f be c0                 MOVSX EAX,AL
 00411193  3b c2                    CMP EAX,EDX
 00411195  74 0f                    JZ 0x004111a6

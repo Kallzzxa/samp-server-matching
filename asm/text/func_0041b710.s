@@ -1,4 +1,4 @@
-; FUN_0041b710 @ 0x0041b710, 370 bytes
+; FUN_0041b710 @ 0x0041b710, 373 bytes
 0041b710  83 ec 0c                 SUB ESP,0xc
 0041b713  53                       PUSH EBX
 0041b714  8b 5c 24 1c              MOV EBX,dword ptr [ESP + 0x1c]
@@ -57,6 +57,7 @@
 0041b7c3  85 ff                    TEST EDI,EDI
 0041b7c5  0f 84 8c 00 00 00        JZ 0x0041b857
 0041b7cb  eb 03                    JMP 0x0041b7d0
+0041b7cd  8d 49 00                 ; alignment pad
 0041b7d0  8a 5c 24 30              MOV BL,byte ptr [ESP + 0x30]
 0041b7d4  8b 74 24 2c              MOV ESI,dword ptr [ESP + 0x2c]
 0041b7d8  8b d7                    MOV EDX,EDI

@@ -1,4 +1,4 @@
-; FUN_00469c80 @ 0x00469c80, 65 bytes
+; FUN_00469c80 @ 0x00469c80, 72 bytes
 00469c80  56                       PUSH ESI
 00469c81  57                       PUSH EDI
 00469c82  8b f9                    MOV EDI,ECX
@@ -8,6 +8,7 @@
 00469c92  53                       PUSH EBX
 00469c93  8b 5c 24 10              MOV EBX,dword ptr [ESP + 0x10]
 00469c97  eb 07                    JMP 0x00469ca0
+00469c99  8d a4 24 00 00 00 00     ; alignment pad
 00469ca0  8b 06                    MOV EAX,dword ptr [ESI]
 00469ca2  f7 40 04 00 00 01 00     TEST dword ptr [EAX + 0x4],0x10000
 00469ca9  74 0a                    JZ 0x00469cb5

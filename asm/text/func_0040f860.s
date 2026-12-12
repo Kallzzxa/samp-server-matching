@@ -1,4 +1,4 @@
-; FUN_0040f860 @ 0x0040f860, 348 bytes
+; FUN_0040f860 @ 0x0040f860, 351 bytes
 0040f860  8b 08                    MOV ECX,dword ptr [EAX]
 0040f862  8b 41 0c                 MOV EAX,dword ptr [ECX + 0xc]
 0040f865  83 ec 10                 SUB ESP,0x10
@@ -58,6 +58,7 @@
 0040f8f5  89 44 24 14              MOV dword ptr [ESP + 0x14],EAX
 0040f8f9  74 9e                    JZ 0x0040f899
 0040f8fb  eb 03                    JMP 0x0040f900
+0040f8fd  8d 49 00                 ; alignment pad
 0040f900  8b 4c 24 14              MOV ECX,dword ptr [ESP + 0x14]
 0040f904  8b 41 14                 MOV EAX,dword ptr [ECX + 0x14]
 0040f907  85 c0                    TEST EAX,EAX

@@ -1,4 +1,4 @@
-; FUN_00411cd0 @ 0x00411cd0, 1623 bytes
+; FUN_00411cd0 @ 0x00411cd0, 1626 bytes
 00411cd0  55                       PUSH EBP
 00411cd1  8b ec                    MOV EBP,ESP
 00411cd3  83 e4 f8                 AND ESP,0xfffffff8
@@ -10,6 +10,7 @@
 00411ce1  c7 44 24 08 01 00 00 00  MOV dword ptr [ESP + 0x8],0x1
 00411ce9  2b f8                    SUB EDI,EAX
 00411ceb  eb 03                    JMP 0x00411cf0
+00411ced  8d 49 00                 ; alignment pad
 00411cf0  8a 08                    MOV CL,byte ptr [EAX]
 00411cf2  84 c9                    TEST CL,CL
 00411cf4  74 13                    JZ 0x00411d09

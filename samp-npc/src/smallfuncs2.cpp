@@ -56,11 +56,12 @@ struct CUnk004011B0 {
 
 unsigned char CUnk004011B0::ReadBit()
 {
-    if ((m_data[m_8 >> 3] & (0x80 >> (m_8 & 7))) != 0) {
-        m_8++;
+    unsigned char c = m_data[m_8 >> 3];
+    int mask = 0x80 >> (m_8 & 7);
+    m_8++;
+    if (c & mask) {
         return 1;
     }
-    m_8++;
     return 0;
 }
 
@@ -281,8 +282,12 @@ struct CUnk00401BE0 {
 
 void CUnk00401BE0::Advance()
 {
-    if (m_0 && m_p8->m_p8 != m_p4) {
-        m_p8 = m_p8->m_p8;
+    CUnk00401BE0 *self = this;
+    if (self->m_0) {
+        CNode00401BE0 *next = self->m_p8->m_p8;
+        if (next != self->m_p4) {
+            self->m_p8 = next;
+        }
     }
 }
 
@@ -297,7 +302,7 @@ struct CUnk0041A890 {
 
 CUnk0041A890::CUnk0041A890()
 {
-    memset(&m_pp[0], 0, sizeof(m_pp));
+    memset(m_pp, 0, sizeof(m_pp));
 }
 
 // 0x00401060
@@ -362,7 +367,9 @@ void CUnk004196A0::Reset()
     m_i7163 = 0;
     m_i8107 = 0;
     for (int i = 0; i < 1000; i++) {
-        m_a[i] = m_b[i] = m_c[i] = 0;
+        m_a[i] = 0;
+        m_b[i] = 0;
+        m_c[i] = 0;
     }
 }
 
@@ -735,10 +742,7 @@ extern unsigned char g_b00415EE0[1000];
 
 unsigned char __stdcall GetByte00415EE0(unsigned short id)
 {
-    if (id >= 1000 || !g_pp00415EE0[id]) {
-        return 0;
-    }
-    return g_b00415EE0[id];
+    return (id < 1000 && g_pp00415EE0[id]) ? g_b00415EE0[id] : 0;
 }
 
 // 0x00416220
@@ -869,13 +873,10 @@ extern CVec00416320 g_vec200416320;
 
 void __stdcall SetGlobal00416320(CVec00416320 *p)
 {
-    switch (g_b00416320) {
-    case 1:
+    if (g_b00416320 == 1) {
         g_vec100416320 = *p;
-        break;
-    case 2:
+    } else if (g_b00416320 == 2) {
         g_vec200416320 = *p;
-        break;
     }
 }
 
@@ -1275,6 +1276,7 @@ CRegion00427AFE *FindRegion00427AFE(unsigned int p)
 }
 
 // 0x00424fe8
+#pragma optimize("t", on)
 struct CUnk00424FE8 {
     char _pad[0x4];
     int m_i4;

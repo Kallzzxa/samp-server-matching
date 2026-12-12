@@ -48,7 +48,8 @@ void con_kick()
         pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, (int)wPlayerId);
 
         struct in_addr in = *(struct in_addr *)&player_id;
-        logprintf("%s <#%d - %s> has been kicked.", pPlayerPool->m_szPlayerName[wPlayerId], (int)wPlayerId, inet_ntoa(in));
+        char *szName = pPlayerPool->m_szPlayerName[wPlayerId];
+        logprintf("%s <#%d - %s> has been kicked.", szName, (int)wPlayerId, inet_ntoa(in));
         pNetGame->KickPlayer(wPlayerId);
     }
 }
@@ -159,7 +160,6 @@ void con_reloadlog()
     LoadLogFile();
 }
 
-#pragma optimize("s", on)
 // 0x0048ff70
 void con_players()
 {
@@ -175,13 +175,13 @@ void con_players()
         if (pPlayerPool->m_bPlayerSlotState[i] == 1) {
             PlayerID player_id;
             pRak->GetPlayerIDFromIndex(&player_id, i);
-            logprintf("%d\t%s\t%d\t%s", i, pPlayerPool->m_szPlayerName[i],
+            char *szName = pPlayerPool->m_szPlayerName[i];
+            logprintf("%d\t%s\t%d\t%s", i, szName,
                       pRak->GetLastPing(player_id),
                       inet_ntoa(*(struct in_addr *)&player_id));
         }
     }
 }
-#pragma optimize("", on)
 
 // 0x00490020
 void con_gravity()
@@ -316,24 +316,20 @@ void con_exec()
     }
     memset(szLine, 0, sizeof(szLine));
     while (fgets(szLine, 1024, f)) {
-        int len = (int)strlen(szLine);
-        if (len > 1024) {
-            memset(szLine, 0, sizeof(szLine));
+        if (strlen(szLine) > 1024) {
             continue;
         }
-        if (len > 0 && szLine[len - 1] == '\n') {
-            szLine[len - 1] = '\0';
+        if (strlen(szLine) > 0 && szLine[strlen(szLine) - 1] == '\n') {
+            szLine[strlen(szLine) - 1] = '\0';
         }
-        len = (int)strlen(szLine);
-        if (len > 0 && szLine[len - 1] == '\r') {
-            szLine[len - 1] = '\0';
+        if (strlen(szLine) > 0 && szLine[strlen(szLine) - 1] == '\r') {
+            szLine[strlen(szLine) - 1] = '\0';
         }
         if (!szLine[0]) {
             continue;
         }
 
-        int lineLen = (int)strlen(szLine);
-        for (int i = 0; i < lineLen - 1; i++) {
+        for (int i = 0; i < strlen(szLine) - 1; i++) {
             if ((szLine[i] == '/' && szLine[i + 1] == '/') || szLine[i] == '#') {
                 szLine[i] = '\0';
                 break;

@@ -1,4 +1,4 @@
-; FUN_004138e0 @ 0x004138e0, 313 bytes
+; FUN_004138e0 @ 0x004138e0, 321 bytes
 004138e0  51                       PUSH ECX
 004138e1  8b 46 78                 MOV EAX,dword ptr [ESI + 0x78]
 004138e4  53                       PUSH EBX
@@ -15,6 +15,7 @@
 00413902  7e 33                    JLE 0x00413937
 00413904  33 c9                    XOR ECX,ECX
 00413906  eb 08                    JMP 0x00413910
+00413908  8d a4 24 00 00 00 00 90  ; alignment pad
 00413910  8b 46 60                 MOV EAX,dword ptr [ESI + 0x60]
 00413913  8b 7c 08 08              MOV EDI,dword ptr [EAX + ECX*0x1 + 0x8]
 00413917  0b 7c 08 0c              OR EDI,dword ptr [EAX + ECX*0x1 + 0xc]

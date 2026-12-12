@@ -1,4 +1,4 @@
-; FUN_004942b0 @ 0x004942b0, 276 bytes
+; FUN_004942b0 @ 0x004942b0, 279 bytes
 004942b0  81 ec 00 01 00 00        SUB ESP,0x100
 004942b6  56                       PUSH ESI
 004942b7  57                       PUSH EDI
@@ -16,6 +16,7 @@
 004942e1  f6 46 0c 10              TEST byte ptr [ESI + 0xc],0x10
 004942e5  0f 85 98 00 00 00        JNZ 0x00494383
 004942eb  eb 03                    JMP 0x004942f0
+004942ed  8d 49 00                 ; alignment pad
 004942f0  56                       PUSH ESI
 004942f1  8d 4c 24 0c              LEA ECX,[ESP + 0xc]
 004942f5  68 00 01 00 00           PUSH 0x100

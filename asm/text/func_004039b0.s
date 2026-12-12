@@ -1,10 +1,11 @@
-; FUN_004039b0 @ 0x004039b0, 36 bytes
+; FUN_004039b0 @ 0x004039b0, 42 bytes
 004039b0  33 d2                    XOR EDX,EDX
 004039b2  49                       DEC ECX
 004039b3  85 c9                    TEST ECX,ECX
 004039b5  7e 20                    JLE 0x004039d7
 004039b7  53                       PUSH EBX
 004039b8  eb 06                    JMP 0x004039c0
+004039ba  8d 9b 00 00 00 00        ; alignment pad
 004039c0  8a 04 32                 MOV AL,byte ptr [EDX + ESI*0x1]
 004039c3  8a 1c 0e                 MOV BL,byte ptr [ESI + ECX*0x1]
 004039c6  88 1c 32                 MOV byte ptr [EDX + ESI*0x1],BL

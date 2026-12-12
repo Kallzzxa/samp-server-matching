@@ -1,7 +1,8 @@
-; _strchr @ 0x0049f8c0, 195 bytes
+; _strchr @ 0x0049f8c0, 206 bytes
 0049f8b0  8d 42 ff                 LEA EAX,[EDX + -0x1]
 0049f8b3  5b                       POP EBX
 0049f8b4  c3                       RET
+0049f8b5  8d a4 24 00 00 00 00 8d 64 24 00 ; alignment pad
 0049f8c0  33 c0                    XOR EAX,EAX
 0049f8c2  8a 44 24 08              MOV AL,byte ptr [ESP + 0x8]
 0049f8c6  53                       PUSH EBX

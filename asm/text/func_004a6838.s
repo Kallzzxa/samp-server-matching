@@ -1,4 +1,4 @@
-; __read @ 0x004a6838, 160 bytes
+; __read @ 0x004a6838, 171 bytes
 004a6838  6a 0c                    PUSH 0xc
 004a683a  68 80 0a 4c 00           PUSH 0x4c0a80
 004a683f  e8 5c d2 ff ff           CALL 0x004a3aa0
@@ -38,6 +38,7 @@
 004a68b2  e8 08 00 00 00           CALL 0x004a68bf
 004a68b7  8b 45 e4                 MOV EAX,dword ptr [EBP + -0x1c]
 004a68ba  eb 21                    JMP 0x004a68dd
+004a68bc  8b 5d 08 53 e8 7b 5a 00 00 59 c3 ; alignment pad
 004a68c7  e8 cf f6 ff ff           CALL 0x004a5f9b
 004a68cc  c7 00 09 00 00 00        MOV dword ptr [EAX],0x9
 004a68d2  e8 cd f6 ff ff           CALL 0x004a5fa4

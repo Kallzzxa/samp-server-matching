@@ -1,4 +1,4 @@
-; FUN_00412c40 @ 0x00412c40, 405 bytes
+; FUN_00412c40 @ 0x00412c40, 408 bytes
 00412c40  a0 88 d1 4e 00           MOV AL,[0x004ed188]
 00412c45  81 ec 00 01 00 00        SUB ESP,0x100
 00412c4b  53                       PUSH EBX
@@ -15,6 +15,7 @@
 00412c74  e8 47 50 ff ff           CALL 0x00407cc0
 00412c79  33 c0                    XOR EAX,EAX
 00412c7b  eb 03                    JMP 0x00412c80
+00412c7d  8d 49 00                 ; alignment pad
 00412c80  88 80 8b d1 4e 00        MOV byte ptr [EAX + 0x4ed18b],AL
 00412c86  40                       INC EAX
 00412c87  3d 00 01 00 00           CMP EAX,0x100

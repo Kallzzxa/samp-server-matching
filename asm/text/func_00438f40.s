@@ -1,4 +1,4 @@
-; FUN_00438f40 @ 0x00438f40, 946 bytes
+; FUN_00438f40 @ 0x00438f40, 952 bytes
 00438f40  83 ec 34                 SUB ESP,0x34
 00438f43  8b 44 24 38              MOV EAX,dword ptr [ESP + 0x38]
 00438f47  8b 48 48                 MOV ECX,dword ptr [EAX + 0x48]
@@ -237,6 +237,7 @@
 00439213  7e 26                    JLE 0x0043923b
 00439215  c1 e5 02                 SHL EBP,0x2
 00439218  eb 06                    JMP 0x00439220
+0043921a  8d 9b 00 00 00 00        ; alignment pad
 00439220  8b 53 08                 MOV EDX,dword ptr [EBX + 0x8]
 00439223  89 04 2a                 MOV dword ptr [EDX + EBP*0x1],EAX
 00439226  8b 53 2c                 MOV EDX,dword ptr [EBX + 0x2c]

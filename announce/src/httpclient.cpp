@@ -7,7 +7,7 @@
 #include <string.h>
 
 // 0x00401920
-static __inline int StrIUpper(char c)
+static __inline char StrIUpper(char c)
 {
     if (c > '`' && c < '{') {
         return c - 0x20;
@@ -19,20 +19,23 @@ const char *stristr(const char *szString, const char *szSubString)
 {
     const char *p = szString;
     while (*p) {
-        while (*p && StrIUpper(*p) != StrIUpper(*szSubString)) {
+        while (StrIUpper(*p) != StrIUpper(*szSubString)) {
             p++;
+            if (!*p) {
+                break;
+            }
         }
         if (!*p) {
-            break;
+            return NULL;
         }
         const char *s1 = p;
         const char *s2 = szSubString;
-        while (*s2 && StrIUpper(*s1) == StrIUpper(*s2)) {
+        while (StrIUpper(*s1) == StrIUpper(*s2)) {
             s1++;
             s2++;
-        }
-        if (!*s2) {
-            return p;
+            if (!*s2) {
+                return p;
+            }
         }
         p++;
     }
@@ -163,7 +166,7 @@ void CHttpClient::Process()
             szHeader[iHeaderLen] = '\0';
             bGotHeader = true;
 
-            if (*szHdrEnd == '\n') {
+            if (szBuffer[iHeaderLen] == '\n') {
                 iTotalLen -= iHeaderLen + 2;
                 memmove(szBuffer, szBuffer + iHeaderLen + 2, iTotalLen);
             } else {
@@ -290,9 +293,9 @@ void CHttpClient::SendRequest()
     char szHeader[16384];
     bool bConnected;
     if (m_bHasBindAddress) {
-        bConnected = Connect(m_Request.host, m_Request.port & 0xFFFF, m_szBindAddress);
+        bConnected = Connect(m_Request.host, m_Request.port, m_szBindAddress);
     } else {
-        bConnected = Connect(m_Request.host, m_Request.port & 0xFFFF, NULL);
+        bConnected = Connect(m_Request.host, m_Request.port, NULL);
     }
 
     if (!bConnected) {

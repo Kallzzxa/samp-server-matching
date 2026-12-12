@@ -1,4 +1,4 @@
-; FUN_0049e3a0 @ 0x0049e3a0, 207 bytes
+; FUN_0049e3a0 @ 0x0049e3a0, 210 bytes
 0049e3a0  a1 a0 c1 51 00           MOV EAX,[0x0051c1a0]
 0049e3a5  85 c0                    TEST EAX,EAX
 0049e3a7  0f 84 c4 00 00 00        JZ 0x0049e471
@@ -44,6 +44,7 @@
 0049e415  83 c0 02                 ADD EAX,0x2
 0049e418  8d 71 01                 LEA ESI,[ECX + 0x1]
 0049e41b  eb 03                    JMP 0x0049e420
+0049e41d  8d 49 00                 ; alignment pad
 0049e420  8a 11                    MOV DL,byte ptr [ECX]
 0049e422  41                       INC ECX
 0049e423  84 d2                    TEST DL,DL

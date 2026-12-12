@@ -1,4 +1,4 @@
-; FUN_00414880 @ 0x00414880, 94 bytes
+; FUN_00414880 @ 0x00414880, 97 bytes
 00414880  51                       PUSH ECX
 00414881  8a 43 1d                 MOV AL,byte ptr [EBX + 0x1d]
 00414884  55                       PUSH EBP
@@ -18,6 +18,7 @@
 004148a7  8b 73 30                 MOV ESI,dword ptr [EBX + 0x30]
 004148aa  46                       INC ESI
 004148ab  eb 03                    JMP 0x004148b0
+004148ad  8d 49 00                 ; alignment pad
 004148b0  3b 74 24 0c              CMP ESI,dword ptr [ESP + 0xc]
 004148b4  77 1d                    JA 0x004148d3
 004148b6  8b ce                    MOV ECX,ESI

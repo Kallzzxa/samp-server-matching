@@ -1,4 +1,4 @@
-; FUN_00403250 @ 0x00403250, 245 bytes
+; FUN_00403250 @ 0x00403250, 248 bytes
 00403250  56                       PUSH ESI
 00403251  8b 74 24 0c              MOV ESI,dword ptr [ESP + 0xc]
 00403255  57                       PUSH EDI
@@ -57,6 +57,7 @@
 004032d5  8d 04 aa                 LEA EAX,[EDX + EBP*0x4]
 004032d8  8d 75 01                 LEA ESI,[EBP + 0x1]
 004032db  eb 03                    JMP 0x004032e0
+004032dd  8d 49 00                 ; alignment pad
 004032e0  e8 1b dd ff ff           CALL 0x00401000
 004032e5  83 e8 04                 SUB EAX,0x4
 004032e8  4e                       DEC ESI

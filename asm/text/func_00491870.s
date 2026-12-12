@@ -1,4 +1,4 @@
-; FUN_00491870 @ 0x00491870, 366 bytes
+; FUN_00491870 @ 0x00491870, 369 bytes
 00491870  83 ec 14                 SUB ESP,0x14
 00491873  8b 41 04                 MOV EAX,dword ptr [ECX + 0x4]
 00491876  53                       PUSH EBX
@@ -21,6 +21,7 @@
 004918a5  eb 09                    JMP 0x004918b0
 004918a7  8b 4c 24 18              MOV ECX,dword ptr [ESP + 0x18]
 004918ab  eb 03                    JMP 0x004918b0
+004918ad  8d 49 00                 ; alignment pad
 004918b0  8b 45 24                 MOV EAX,dword ptr [EBP + 0x24]
 004918b3  8b 5d 20                 MOV EBX,dword ptr [EBP + 0x20]
 004918b6  be 10 00 00 00           MOV ESI,0x10

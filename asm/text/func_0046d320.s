@@ -1,4 +1,4 @@
-; FUN_0046d320 @ 0x0046d320, 122 bytes
+; FUN_0046d320 @ 0x0046d320, 125 bytes
 0046d320  53                       PUSH EBX
 0046d321  8b 5c 24 08              MOV EBX,dword ptr [ESP + 0x8]
 0046d325  8b 13                    MOV EDX,dword ptr [EBX]
@@ -19,6 +19,7 @@
 0046d347  3b c1                    CMP EAX,ECX
 0046d349  7c f5                    JL 0x0046d340
 0046d34b  eb 0c                    JMP 0x0046d359
+0046d34d  8d 49 00                 ; alignment pad
 0046d350  8a 0c 38                 MOV CL,byte ptr [EAX + EDI*0x1]
 0046d353  40                       INC EAX
 0046d354  84 c9                    TEST CL,CL

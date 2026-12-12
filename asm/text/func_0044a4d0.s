@@ -1,4 +1,4 @@
-; FUN_0044a4d0 @ 0x0044a4d0, 355 bytes
+; FUN_0044a4d0 @ 0x0044a4d0, 366 bytes
 0044a4d0  83 ec 18                 SUB ESP,0x18
 0044a4d3  55                       PUSH EBP
 0044a4d4  56                       PUSH ESI
@@ -115,6 +115,7 @@
 0044a5ef  85 c0                    TEST EAX,EAX
 0044a5f1  7e 20                    JLE 0x0044a613
 0044a5f3  eb 0b                    JMP 0x0044a600
+0044a5f5  8d a4 24 00 00 00 00 8d 64 24 00 ; alignment pad
 0044a600  0f b6 54 01 ff           MOVZX EDX,byte ptr [ECX + EAX*0x1 + -0x1]
 0044a605  f6 82 c8 29 4b 00 01     TEST byte ptr [EDX + 0x4b29c8],0x1
 0044a60c  74 05                    JZ 0x0044a613

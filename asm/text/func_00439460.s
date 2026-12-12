@@ -1,4 +1,4 @@
-; FUN_00439460 @ 0x00439460, 417 bytes
+; FUN_00439460 @ 0x00439460, 424 bytes
 00439460  83 ec 18                 SUB ESP,0x18
 00439463  53                       PUSH EBX
 00439464  55                       PUSH EBP
@@ -50,6 +50,7 @@
 004394e2  c3                       RET
 004394e3  8b 74 24 40              MOV ESI,dword ptr [ESP + 0x40]
 004394e7  eb 07                    JMP 0x004394f0
+004394e9  8d a4 24 00 00 00 00     ; alignment pad
 004394f0  8b 4c 24 18              MOV ECX,dword ptr [ESP + 0x18]
 004394f4  8b 41 08                 MOV EAX,dword ptr [ECX + 0x8]
 004394f7  8b 54 24 3c              MOV EDX,dword ptr [ESP + 0x3c]

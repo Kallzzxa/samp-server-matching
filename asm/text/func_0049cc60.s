@@ -1,4 +1,4 @@
-; FUN_0049cc60 @ 0x0049cc60, 185 bytes
+; FUN_0049cc60 @ 0x0049cc60, 188 bytes
 0049cc60  53                       PUSH EBX
 0049cc61  56                       PUSH ESI
 0049cc62  57                       PUSH EDI
@@ -29,6 +29,7 @@
 0049cca7  85 ff                    TEST EDI,EDI
 0049cca9  76 10                    JBE 0x0049ccbb
 0049ccab  eb 03                    JMP 0x0049ccb0
+0049ccad  8d 49 00                 ; alignment pad
 0049ccb0  83 3c b1 00              CMP dword ptr [ECX + ESI*0x4],0x0
 0049ccb4  75 05                    JNZ 0x0049ccbb
 0049ccb6  46                       INC ESI

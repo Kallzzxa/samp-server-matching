@@ -1,4 +1,4 @@
-; FUN_00413d40 @ 0x00413d40, 525 bytes
+; FUN_00413d40 @ 0x00413d40, 528 bytes
 00413d40  83 ec 24                 SUB ESP,0x24
 00413d43  53                       PUSH EBX
 00413d44  55                       PUSH EBP
@@ -74,6 +74,7 @@
 00413e23  85 c0                    TEST EAX,EAX
 00413e25  0f 86 de 00 00 00        JBE 0x00413f09
 00413e2b  eb 03                    JMP 0x00413e30
+00413e2d  8d 49 00                 ; alignment pad
 00413e30  53                       PUSH EBX
 00413e31  8d 4c 24 28              LEA ECX,[ESP + 0x28]
 00413e35  33 d2                    XOR EDX,EDX

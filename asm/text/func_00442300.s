@@ -1,4 +1,4 @@
-; FUN_00442300 @ 0x00442300, 241 bytes
+; FUN_00442300 @ 0x00442300, 244 bytes
 00442300  83 ec 0c                 SUB ESP,0xc
 00442303  53                       PUSH EBX
 00442304  55                       PUSH EBP
@@ -25,6 +25,7 @@
 00442346  39 5d 04                 CMP dword ptr [EBP + 0x4],EBX
 00442349  7e 5d                    JLE 0x004423a8
 0044234b  eb 03                    JMP 0x00442350
+0044234d  8d 49 00                 ; alignment pad
 00442350  83 fb 02                 CMP EBX,0x2
 00442353  8b f3                    MOV ESI,EBX
 00442355  7d 03                    JGE 0x0044235a

@@ -1,4 +1,4 @@
-; FUN_0041c290 @ 0x0041c290, 636 bytes
+; FUN_0041c290 @ 0x0041c290, 644 bytes
 0041c290  83 ec 28                 SUB ESP,0x28
 0041c293  53                       PUSH EBX
 0041c294  55                       PUSH EBP
@@ -126,6 +126,7 @@
 0041c422  85 c0                    TEST EAX,EAX
 0041c424  7e 3e                    JLE 0x0041c464
 0041c426  eb 08                    JMP 0x0041c430
+0041c428  8d a4 24 00 00 00 00 90  ; alignment pad
 0041c430  8b 5c 24 4c              MOV EBX,dword ptr [ESP + 0x4c]
 0041c434  8b 43 08                 MOV EAX,dword ptr [EBX + 0x8]
 0041c437  8b 4c 24 24              MOV ECX,dword ptr [ESP + 0x24]

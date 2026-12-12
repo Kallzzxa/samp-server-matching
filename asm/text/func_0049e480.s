@@ -1,4 +1,4 @@
-; FUN_0049e480 @ 0x0049e480, 1954 bytes
+; FUN_0049e480 @ 0x0049e480, 1957 bytes
 0049e480  83 ec 24                 SUB ESP,0x24
 0049e483  53                       PUSH EBX
 0049e484  55                       PUSH EBP
@@ -280,6 +280,7 @@
 0049e816  8b ce                    MOV ECX,ESI
 0049e818  8d 51 01                 LEA EDX,[ECX + 0x1]
 0049e81b  eb 03                    JMP 0x0049e820
+0049e81d  8d 49 00                 ; alignment pad
 0049e820  8a 01                    MOV AL,byte ptr [ECX]
 0049e822  41                       INC ECX
 0049e823  84 c0                    TEST AL,AL

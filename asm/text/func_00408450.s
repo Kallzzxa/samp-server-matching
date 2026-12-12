@@ -1,10 +1,11 @@
-; FUN_00408450 @ 0x00408450, 66 bytes
+; FUN_00408450 @ 0x00408450, 72 bytes
 00408450  8a 01                    MOV AL,byte ptr [ECX]
 00408452  84 c0                    TEST AL,AL
 00408454  74 2b                    JZ 0x00408481
 00408456  53                       PUSH EBX
 00408457  56                       PUSH ESI
 00408458  eb 06                    JMP 0x00408460
+0040845a  8d 9b 00 00 00 00        ; alignment pad
 00408460  0f b6 32                 MOVZX ESI,byte ptr [EDX]
 00408463  8a 9e c8 28 4b 00        MOV BL,byte ptr [ESI + 0x4b28c8]
 00408469  0f b6 c0                 MOVZX EAX,AL

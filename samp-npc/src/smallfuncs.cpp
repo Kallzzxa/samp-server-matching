@@ -69,7 +69,10 @@ struct CUnk0041C9C0 {
 
 const char *CUnk0041C9C0::Get()
 {
-    return m_str.c_str();
+    if (m_str.m_cap >= 0x10) {
+        return m_str.m_ptr;
+    }
+    return m_str.m_buf;
 }
 
 // 0x0041fb60
@@ -349,6 +352,12 @@ struct CId004041C0 {
         binaryAddress = other.binaryAddress;
         port = other.port;
     }
+    CId004041C0 &operator=(const CId004041C0 &other)
+    {
+        binaryAddress = other.binaryAddress;
+        port = other.port;
+        return *this;
+    }
 };
 
 #pragma pack(push, 1)
@@ -361,7 +370,9 @@ struct CUnk004041C0 {
 
 CId004041C0 CUnk004041C0::Get()
 {
-    return CId004041C0(m_id);
+    CId004041C0 id;
+    id = m_id;
+    return id;
 }
 
 // 0x00413330

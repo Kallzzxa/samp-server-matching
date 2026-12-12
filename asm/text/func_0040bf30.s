@@ -1,4 +1,4 @@
-; FUN_0040bf30 @ 0x0040bf30, 268 bytes
+; FUN_0040bf30 @ 0x0040bf30, 276 bytes
 0040bf30  83 ec 70                 SUB ESP,0x70
 0040bf33  8b 84 24 80 00 00 00     MOV EAX,dword ptr [ESP + 0x80]
 0040bf3a  53                       PUSH EBX
@@ -19,6 +19,7 @@
 0040bf5d  7e 75                    JLE 0x0040bfd4
 0040bf5f  8b bc 24 8c 00 00 00     MOV EDI,dword ptr [ESP + 0x8c]
 0040bf66  eb 08                    JMP 0x0040bf70
+0040bf68  8d a4 24 00 00 00 00 90  ; alignment pad
 0040bf70  33 f6                    XOR ESI,ESI
 0040bf72  f6 c3 01                 TEST BL,0x1
 0040bf75  c7 44 24 10 01 00 00 00  MOV dword ptr [ESP + 0x10],0x1

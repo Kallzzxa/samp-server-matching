@@ -1,4 +1,4 @@
-; FUN_00413480 @ 0x00413480, 333 bytes
+; FUN_00413480 @ 0x00413480, 339 bytes
 00413480  53                       PUSH EBX
 00413481  8b 5c 24 08              MOV EBX,dword ptr [ESP + 0x8]
 00413485  85 db                    TEST EBX,EBX
@@ -70,6 +70,7 @@
 00413526  33 c0                    XOR EAX,EAX
 00413528  5b                       POP EBX
 00413529  c3                       RET
+0041352a  8d 9b 00 00 00 00        ; alignment pad
 00413530  3b c5                    CMP EAX,EBP
 00413532  74 f0                    JZ 0x00413524
 00413534  42                       INC EDX

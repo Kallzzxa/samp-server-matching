@@ -1,4 +1,4 @@
-; doexit @ 0x004a288f, 181 bytes
+; doexit @ 0x004a288f, 195 bytes
 004a288f  6a 08                    PUSH 0x8
 004a2891  68 18 06 4c 00           PUSH 0x4c0618
 004a2896  e8 05 12 00 00           CALL 0x004a3aa0
@@ -50,5 +50,6 @@
 004a2939  33 ff                    XOR EDI,EDI
 004a293b  33 f6                    XOR ESI,ESI
 004a293d  46                       INC ESI
+004a293e  39 7d 10 74 08 6a 08 e8 70 10 00 00 59 c3 ; alignment pad
 004a294c  e8 8a 11 00 00           CALL 0x004a3adb
 004a2951  c3                       RET

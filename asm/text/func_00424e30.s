@@ -1,4 +1,4 @@
-; FUN_00424e30 @ 0x00424e30, 532 bytes
+; FUN_00424e30 @ 0x00424e30, 535 bytes
 00424e30  83 ec 08                 SUB ESP,0x8
 00424e33  55                       PUSH EBP
 00424e34  8b 6c 24 10              MOV EBP,dword ptr [ESP + 0x10]
@@ -41,6 +41,7 @@
 00424eb1  8d 85 60 01 00 00        LEA EAX,[EBP + 0x160]
 00424eb7  89 44 24 14              MOV dword ptr [ESP + 0x14],EAX
 00424ebb  eb 03                    JMP 0x00424ec0
+00424ebd  8d 49 00                 ; alignment pad
 00424ec0  8b 4c 24 1c              MOV ECX,dword ptr [ESP + 0x1c]
 00424ec4  85 8d 54 01 00 00        TEST dword ptr [EBP + 0x154],ECX
 00424eca  74 4a                    JZ 0x00424f16

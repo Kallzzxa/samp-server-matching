@@ -1,4 +1,4 @@
-; FUN_004851d0 @ 0x004851d0, 1172 bytes
+; FUN_004851d0 @ 0x004851d0, 1180 bytes
 004851d0  83 ec 1c                 SUB ESP,0x1c
 004851d3  a1 38 c4 4f 00           MOV EAX,[0x004fc438]
 004851d8  8b 50 20                 MOV EDX,dword ptr [EAX + 0x20]
@@ -194,6 +194,7 @@
 00485450  8b 6c 24 10              MOV EBP,dword ptr [ESP + 0x10]
 00485454  33 ff                    XOR EDI,EDI
 00485456  eb 08                    JMP 0x00485460
+00485458  8d a4 24 00 00 00 00 90  ; alignment pad
 00485460  66 81 ff 00 04           CMP DI,0x400
 00485465  0f 83 d1 00 00 00        JNC 0x0048553c
 0048546b  0f b7 c7                 MOVZX EAX,DI

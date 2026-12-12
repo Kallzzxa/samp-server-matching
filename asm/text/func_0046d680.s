@@ -1,4 +1,4 @@
-; FUN_0046d680 @ 0x0046d680, 1007 bytes
+; FUN_0046d680 @ 0x0046d680, 1010 bytes
 0046d680  55                       PUSH EBP
 0046d681  8b ec                    MOV EBP,ESP
 0046d683  83 ec 60                 SUB ESP,0x60
@@ -17,6 +17,7 @@
 0046d6a3  8b 3a                    MOV EDI,dword ptr [EDX]
 0046d6a5  0f 84 aa 03 00 00        JZ 0x0046da55
 0046d6ab  eb 03                    JMP 0x0046d6b0
+0046d6ad  8d 49 00                 ; alignment pad
 0046d6b0  8b 45 fc                 MOV EAX,dword ptr [EBP + -0x4]
 0046d6b3  33 db                    XOR EBX,EBX
 0046d6b5  3b c3                    CMP EAX,EBX

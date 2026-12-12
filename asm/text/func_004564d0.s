@@ -1,4 +1,4 @@
-; FUN_004564d0 @ 0x004564d0, 367 bytes
+; FUN_004564d0 @ 0x004564d0, 373 bytes
 004564d0  53                       PUSH EBX
 004564d1  55                       PUSH EBP
 004564d2  56                       PUSH ESI
@@ -44,6 +44,7 @@
 00456550  0f 86 e8 00 00 00        JBE 0x0045663e
 00456556  33 ff                    XOR EDI,EDI
 00456558  eb 06                    JMP 0x00456560
+0045655a  8d 9b 00 00 00 00        ; alignment pad
 00456560  8b 96 3c 03 00 00        MOV EDX,dword ptr [ESI + 0x33c]
 00456566  8a 0c 17                 MOV CL,byte ptr [EDI + EDX*0x1]
 00456569  84 c9                    TEST CL,CL

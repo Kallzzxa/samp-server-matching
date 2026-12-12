@@ -1,4 +1,4 @@
-; _calloc @ 0x004a1f7c, 175 bytes
+; _calloc @ 0x004a1f7c, 187 bytes
 004a1f7c  6a 10                    PUSH 0x10
 004a1f7e  68 78 05 4c 00           PUSH 0x4c0578
 004a1f83  e8 18 1b 00 00           CALL 0x004a3aa0
@@ -55,6 +55,7 @@
 004a2019  85 c0                    TEST EAX,EAX
 004a201b  0f 85 76 ff ff ff        JNZ 0x004a1f97
 004a2021  eb 0e                    JMP 0x004a2031
+004a2023  8b 75 0c 6a 04 e8 8d 19 00 00 59 c3 ; alignment pad
 004a202f  8b c7                    MOV EAX,EDI
 004a2031  e8 a5 1a 00 00           CALL 0x004a3adb
 004a2036  c3                       RET

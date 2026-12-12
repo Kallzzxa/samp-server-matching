@@ -1,4 +1,4 @@
-; FUN_004174c0 @ 0x004174c0, 754 bytes
+; FUN_004174c0 @ 0x004174c0, 760 bytes
 004174c0  83 ec 18                 SUB ESP,0x18
 004174c3  53                       PUSH EBX
 004174c4  55                       PUSH EBP
@@ -26,6 +26,7 @@
 00417503  8d 74 3a 58              LEA ESI,[EDX + EDI*0x1 + 0x58]
 00417507  89 44 24 18              MOV dword ptr [ESP + 0x18],EAX
 0041750b  eb 03                    JMP 0x00417510
+0041750d  8d 49 00                 ; alignment pad
 00417510  8b 56 f0                 MOV EDX,dword ptr [ESI + -0x10]
 00417513  8b cd                    MOV ECX,EBP
 00417515  e8 c6 5f ff ff           CALL 0x0040d4e0
@@ -140,6 +141,7 @@
 00417662  8d 5f 28                 LEA EBX,[EDI + 0x28]
 00417665  0f 8e 29 01 00 00        JLE 0x00417794
 0041766b  eb 03                    JMP 0x00417670
+0041766d  8d 49 00                 ; alignment pad
 00417670  0f b6 4b 28              MOVZX ECX,byte ptr [EBX + 0x28]
 00417674  8b 54 24 20              MOV EDX,dword ptr [ESP + 0x20]
 00417678  6b c9 38                 IMUL ECX,ECX,0x38

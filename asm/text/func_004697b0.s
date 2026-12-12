@@ -1,9 +1,10 @@
-; FUN_004697b0 @ 0x004697b0, 61 bytes
+; FUN_004697b0 @ 0x004697b0, 64 bytes
 004697b0  8b 54 24 08              MOV EDX,dword ptr [ESP + 0x8]
 004697b4  56                       PUSH ESI
 004697b5  8b 74 24 08              MOV ESI,dword ptr [ESP + 0x8]
 004697b9  33 c9                    XOR ECX,ECX
 004697bb  eb 03                    JMP 0x004697c0
+004697bd  8d 49 00                 ; alignment pad
 004697c0  0f b6 02                 MOVZX EAX,byte ptr [EDX]
 004697c3  c1 e8 04                 SHR EAX,0x4
 004697c6  50                       PUSH EAX

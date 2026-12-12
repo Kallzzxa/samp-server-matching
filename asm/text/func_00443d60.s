@@ -1,4 +1,4 @@
-; FUN_00443d60 @ 0x00443d60, 3529 bytes
+; FUN_00443d60 @ 0x00443d60, 3532 bytes
 00443d60  81 ec c8 00 00 00        SUB ESP,0xc8
 00443d66  55                       PUSH EBP
 00443d67  8b ac 24 d0 00 00 00     MOV EBP,dword ptr [ESP + 0xd0]
@@ -568,6 +568,7 @@
 004444d6  8d 3c 0b                 LEA EDI,[EBX + ECX*0x1]
 004444d9  33 f6                    XOR ESI,ESI
 004444db  eb 03                    JMP 0x004444e0
+004444dd  8d 49 00                 ; alignment pad
 004444e0  39 4c 06 0c              CMP dword ptr [ESI + EAX*0x1 + 0xc],ECX
 004444e4  7c 48                    JL 0x0044452e
 004444e6  8b 4c 06 04              MOV ECX,dword ptr [ESI + EAX*0x1 + 0x4]

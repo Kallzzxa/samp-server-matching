@@ -1,4 +1,4 @@
-; FUN_00452530 @ 0x00452530, 181 bytes
+; FUN_00452530 @ 0x00452530, 187 bytes
 00452530  83 ec 20                 SUB ESP,0x20
 00452533  8b 44 24 24              MOV EAX,dword ptr [ESP + 0x24]
 00452537  8b 08                    MOV ECX,dword ptr [EAX]
@@ -31,6 +31,7 @@
 00452583  89 4a 1c                 MOV dword ptr [EDX + 0x1c],ECX
 00452586  33 ed                    XOR EBP,EBP
 00452588  eb 06                    JMP 0x00452590
+0045258a  8d 9b 00 00 00 00        ; alignment pad
 00452590  8b 44 24 38              MOV EAX,dword ptr [ESP + 0x38]
 00452594  8b 1c a8                 MOV EBX,dword ptr [EAX + EBP*0x4]
 00452597  85 db                    TEST EBX,EBX

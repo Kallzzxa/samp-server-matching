@@ -1,4 +1,4 @@
-; FUN_0042f610 @ 0x0042f610, 85 bytes
+; FUN_0042f610 @ 0x0042f610, 88 bytes
 0042f610  83 ec 24                 SUB ESP,0x24
 0042f613  55                       PUSH EBP
 0042f614  8b 68 0c                 MOV EBP,dword ptr [EAX + 0xc]
@@ -12,6 +12,7 @@
 0042f628  53                       PUSH EBX
 0042f629  33 db                    XOR EBX,EBX
 0042f62b  eb 03                    JMP 0x0042f630
+0042f62d  8d 49 00                 ; alignment pad
 0042f630  8b 57 0c                 MOV EDX,dword ptr [EDI + 0xc]
 0042f633  8b 04 13                 MOV EAX,dword ptr [EBX + EDX*0x1]
 0042f636  6a 00                    PUSH 0x0

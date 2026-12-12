@@ -1,4 +1,4 @@
-; FUN_00426820 @ 0x00426820, 590 bytes
+; FUN_00426820 @ 0x00426820, 599 bytes
 00426820  83 ec 18                 SUB ESP,0x18
 00426823  53                       PUSH EBX
 00426824  55                       PUSH EBP
@@ -70,6 +70,7 @@
 004268db  89 6c 24 18              MOV dword ptr [ESP + 0x18],EBP
 004268df  0f 8e 39 01 00 00        JLE 0x00426a1e
 004268e5  eb 09                    JMP 0x004268f0
+004268e7  8d a4 24 00 00 00 00 8b ff ; alignment pad
 004268f0  8a 47 0d                 MOV AL,byte ptr [EDI + 0xd]
 004268f3  84 c0                    TEST AL,AL
 004268f5  c7 44 24 10 ff ff ff ff  MOV dword ptr [ESP + 0x10],0xffffffff

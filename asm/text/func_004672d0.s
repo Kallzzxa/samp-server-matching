@@ -1,4 +1,4 @@
-; FUN_004672d0 @ 0x004672d0, 307 bytes
+; FUN_004672d0 @ 0x004672d0, 310 bytes
 004672d0  6a ff                    PUSH -0x1
 004672d2  64 a1 00 00 00 00        MOV EAX,FS:[0x0]
 004672d8  68 db 14 4b 00           PUSH 0x4b14db
@@ -61,6 +61,7 @@
 0046739e  69 f6 e8 03 00 00        IMUL ESI,ESI,0x3e8
 004673a4  8d b4 1e 00 60 00 00     LEA ESI,[ESI + EBX*0x1 + 0x6000]
 004673ab  eb 03                    JMP 0x004673b0
+004673ad  8d 49 00                 ; alignment pad
 004673b0  80 3c 3e 00              CMP byte ptr [ESI + EDI*0x1],0x0
 004673b4  74 18                    JZ 0x004673ce
 004673b6  8b 0d 38 c4 4f 00        MOV ECX,dword ptr [0x004fc438]

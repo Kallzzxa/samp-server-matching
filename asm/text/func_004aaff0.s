@@ -1,4 +1,4 @@
-; _strcmp @ 0x004aaff0, 135 bytes
+; _strcmp @ 0x004aaff0, 136 bytes
 004aaff0  8b 54 24 04              MOV EDX,dword ptr [ESP + 0x4]
 004aaff4  8b 4c 24 08              MOV ECX,dword ptr [ESP + 0x8]
 004aaff8  f7 c2 03 00 00 00        TEST EDX,0x3
@@ -26,6 +26,7 @@
 004ab02e  8b ff                    MOV EDI,EDI
 004ab030  33 c0                    XOR EAX,EAX
 004ab032  c3                       RET
+004ab033  90                       ; alignment pad
 004ab034  1b c0                    SBB EAX,EAX
 004ab036  d1 e0                    SHL EAX,0x1
 004ab038  83 c0 01                 ADD EAX,0x1

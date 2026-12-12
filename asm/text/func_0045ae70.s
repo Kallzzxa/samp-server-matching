@@ -1,4 +1,4 @@
-; FUN_0045ae70 @ 0x0045ae70, 275 bytes
+; FUN_0045ae70 @ 0x0045ae70, 281 bytes
 0045ae70  83 3d 5c ac 4c 00 ff     CMP dword ptr [0x004cac5c],-0x1
 0045ae77  53                       PUSH EBX
 0045ae78  55                       PUSH EBP
@@ -16,6 +16,7 @@
 0045aea9  c7 05 94 e1 4e 00 d4 d7 4e 00 MOV dword ptr [0x004ee194],0x4ed7d4
 0045aeb3  ba e3 00 00 00           MOV EDX,0xe3
 0045aeb8  eb 06                    JMP 0x0045aec0
+0045aeba  8d 9b 00 00 00 00        ; alignment pad
 0045aec0  8b ae 2c 06 00 00        MOV EBP,dword ptr [ESI + 0x62c]
 0045aec6  8b d8                    MOV EBX,EAX
 0045aec8  33 d9                    XOR EBX,ECX

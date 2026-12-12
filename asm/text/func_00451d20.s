@@ -1,4 +1,4 @@
-; FUN_00451d20 @ 0x00451d20, 361 bytes
+; FUN_00451d20 @ 0x00451d20, 368 bytes
 00451d20  6a ff                    PUSH -0x1
 00451d22  64 a1 00 00 00 00        MOV EAX,FS:[0x0]
 00451d28  68 bb 0d 4b 00           PUSH 0x4b0dbb
@@ -66,6 +66,7 @@
 00451df3  3b c3                    CMP EAX,EBX
 00451df5  76 40                    JBE 0x00451e37
 00451df7  eb 07                    JMP 0x00451e00
+00451df9  8d a4 24 00 00 00 00     ; alignment pad
 00451e00  8b 96 b8 03 00 00        MOV EDX,dword ptr [ESI + 0x3b8]
 00451e06  8b 0c ba                 MOV ECX,dword ptr [EDX + EDI*0x4]
 00451e09  8b 5c 24 14              MOV EBX,dword ptr [ESP + 0x14]

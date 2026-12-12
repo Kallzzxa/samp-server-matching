@@ -1,4 +1,4 @@
-; FUN_00467f60 @ 0x00467f60, 385 bytes
+; FUN_00467f60 @ 0x00467f60, 391 bytes
 00467f60  b8 00 40 00 00           MOV EAX,0x4000
 00467f65  e8 06 76 03 00           CALL 0x0049f570
 00467f6a  8b 84 24 10 40 00 00     MOV EAX,dword ptr [ESP + 0x4010]
@@ -34,6 +34,7 @@
 00467fc6  83 c4 1c                 ADD ESP,0x1c
 00467fc9  8b f0                    MOV ESI,EAX
 00467fcb  eb 03                    JMP 0x00467fd0
+00467fcd  8d 49 00                 ; alignment pad
 00467fd0  8a 08                    MOV CL,byte ptr [EAX]
 00467fd2  40                       INC EAX
 00467fd3  84 c9                    TEST CL,CL
@@ -111,6 +112,7 @@
 00468096  83 c4 4c                 ADD ESP,0x4c
 00468099  8b f0                    MOV ESI,EAX
 0046809b  eb 03                    JMP 0x004680a0
+0046809d  8d 49 00                 ; alignment pad
 004680a0  8a 08                    MOV CL,byte ptr [EAX]
 004680a2  40                       INC EAX
 004680a3  84 c9                    TEST CL,CL

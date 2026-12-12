@@ -1,4 +1,4 @@
-; FUN_00490770 @ 0x00490770, 512 bytes
+; FUN_00490770 @ 0x00490770, 518 bytes
 00490770  81 ec 08 04 00 00        SUB ESP,0x408
 00490776  53                       PUSH EBX
 00490777  55                       PUSH EBP
@@ -48,6 +48,7 @@
 004907f1  89 74 24 10              MOV dword ptr [ESP + 0x10],ESI
 004907f5  0f 84 41 01 00 00        JZ 0x0049093c
 004907fb  eb 03                    JMP 0x00490800
+004907fd  8d 49 00                 ; alignment pad
 00490800  8b 43 28                 MOV EAX,dword ptr [EBX + 0x28]
 00490803  f6 40 04 04              TEST byte ptr [EAX + 0x4],0x4
 00490807  0f 84 d3 00 00 00        JZ 0x004908e0
@@ -112,6 +113,7 @@
 004908a6  f3 a4                    MOVSB.REP ES:EDI,ESI
 004908a8  8d 50 01                 LEA EDX,[EAX + 0x1]
 004908ab  eb 03                    JMP 0x004908b0
+004908ad  8d 49 00                 ; alignment pad
 004908b0  8a 08                    MOV CL,byte ptr [EAX]
 004908b2  40                       INC EAX
 004908b3  84 c9                    TEST CL,CL

@@ -1,4 +1,4 @@
-; ___crtLCMapStringA @ 0x004aee74, 886 bytes
+; ___crtLCMapStringA @ 0x004aee74, 902 bytes
 004aee74  6a 38                    PUSH 0x38
 004aee76  68 a8 50 4c 00           PUSH 0x4c50a8
 004aee7b  e8 20 4c ff ff           CALL 0x004a3aa0
@@ -233,6 +233,7 @@
 004af163  e8 28 b0 ff ff           CALL 0x004aa190
 004af168  83 c4 0c                 ADD ESP,0xc
 004af16b  eb 10                    JMP 0x004af17d
+004af16d  33 c0 40 c3 8b 65 e8 e8 20 c8 ff ff 33 db 33 ff ; alignment pad
 004af17d  83 4d fc ff              OR dword ptr [EBP + -0x4],0xffffffff
 004af181  3b fb                    CMP EDI,EBX
 004af183  75 23                    JNZ 0x004af1a8

@@ -1,4 +1,4 @@
-; FUN_004150c0 @ 0x004150c0, 71 bytes
+; FUN_004150c0 @ 0x004150c0, 77 bytes
 004150c0  53                       PUSH EBX
 004150c1  8b d8                    MOV EBX,EAX
 004150c3  8b 42 14                 MOV EAX,dword ptr [EDX + 0x14]
@@ -12,6 +12,7 @@
 004150d3  8d 34 88                 LEA ESI,[EAX + ECX*0x4]
 004150d6  74 31                    JZ 0x00415109
 004150d8  eb 06                    JMP 0x004150e0
+004150da  8d 9b 00 00 00 00        ; alignment pad
 004150e0  0f be 46 01              MOVSX EAX,byte ptr [ESI + 0x1]
 004150e4  8b 4e 10                 MOV ECX,dword ptr [ESI + 0x10]
 004150e7  8b d7                    MOV EDX,EDI

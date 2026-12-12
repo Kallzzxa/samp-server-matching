@@ -1,4 +1,4 @@
-; FUN_00462830 @ 0x00462830, 246 bytes
+; FUN_00462830 @ 0x00462830, 252 bytes
 00462830  83 ec 08                 SUB ESP,0x8
 00462833  56                       PUSH ESI
 00462834  8b f1                    MOV ESI,ECX
@@ -34,6 +34,7 @@
 00462891  3d c0 01 00 00           CMP EAX,0x1c0
 00462896  74 27                    JZ 0x004628bf
 00462898  eb 06                    JMP 0x004628a0
+0046289a  8d 9b 00 00 00 00        ; alignment pad
 004628a0  6a 01                    PUSH 0x1
 004628a2  68 38 b2 4b 00           PUSH 0x4bb238
 004628a7  8b ce                    MOV ECX,ESI

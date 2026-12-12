@@ -1,4 +1,4 @@
-; FUN_004010d0 @ 0x004010d0, 187 bytes
+; FUN_004010d0 @ 0x004010d0, 190 bytes
 004010d0  53                       PUSH EBX
 004010d1  55                       PUSH EBP
 004010d2  8b 6c 24 0c              MOV EBP,dword ptr [ESP + 0xc]
@@ -39,6 +39,7 @@
 00401145  8d 0c 10                 LEA ECX,[EAX + EDX*0x1]
 00401148  8d 77 01                 LEA ESI,[EDI + 0x1]
 0040114b  eb 03                    JMP 0x00401150
+0040114d  8d 49 00                 ; alignment pad
 00401150  01 11                    ADD dword ptr [ECX],EDX
 00401152  83 c1 08                 ADD ECX,0x8
 00401155  4e                       DEC ESI

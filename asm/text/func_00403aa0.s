@@ -1,4 +1,4 @@
-; FUN_00403aa0 @ 0x00403aa0, 536 bytes
+; FUN_00403aa0 @ 0x00403aa0, 542 bytes
 00403aa0  83 ec 2c                 SUB ESP,0x2c
 00403aa3  0f be c9                 MOVSX ECX,CL
 00403aa6  55                       PUSH EBP
@@ -67,6 +67,7 @@
 00403b53  83 f9 0a                 CMP ECX,0xa
 00403b56  7c 21                    JL 0x00403b79
 00403b58  eb 06                    JMP 0x00403b60
+00403b5a  8d 9b 00 00 00 00        ; alignment pad
 00403b60  b8 67 66 66 66           MOV EAX,0x66666667
 00403b65  f7 e9                    IMUL ECX
 00403b67  c1 fa 02                 SAR EDX,0x2

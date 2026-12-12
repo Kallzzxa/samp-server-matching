@@ -349,7 +349,7 @@ void CConsole::AddVariable(const char *pVarName, CON_VARTYPE VarType, DWORD VarF
         VarChangeFunc();
     }
 
-    m_mapConsoleVariables.insert(std::pair<std::string, ConsoleVariable_s *>(szVarName, ConVar));
+    m_mapConsoleVariables.insert(std::pair<const std::string, ConsoleVariable_s *>(szVarName, ConVar));
 }
 
 // 0x00491c40

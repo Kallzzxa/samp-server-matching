@@ -1,4 +1,4 @@
-; FUN_0044d270 @ 0x0044d270, 194 bytes
+; FUN_0044d270 @ 0x0044d270, 197 bytes
 0044d270  83 ec 0c                 SUB ESP,0xc
 0044d273  55                       PUSH EBP
 0044d274  56                       PUSH ESI
@@ -17,6 +17,7 @@
 0044d2a4  89 6c 24 10              MOV dword ptr [ESP + 0x10],EBP
 0044d2a8  89 46 08                 MOV dword ptr [ESI + 0x8],EAX
 0044d2ab  eb 03                    JMP 0x0044d2b0
+0044d2ad  8d 49 00                 ; alignment pad
 0044d2b0  8a cb                    MOV CL,BL
 0044d2b2  8b c6                    MOV EAX,ESI
 0044d2b4  e8 37 36 fc ff           CALL 0x004108f0

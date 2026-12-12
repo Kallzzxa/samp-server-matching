@@ -1,4 +1,4 @@
-; FUN_00443760 @ 0x00443760, 1374 bytes
+; FUN_00443760 @ 0x00443760, 1377 bytes
 00443760  55                       PUSH EBP
 00443761  8b ec                    MOV EBP,ESP
 00443763  83 e4 f8                 AND ESP,0xfffffff8
@@ -269,6 +269,7 @@
 00443aa1  0f 8e 4f 01 00 00        JLE 0x00443bf6
 00443aa7  89 44 24 44              MOV dword ptr [ESP + 0x44],EAX
 00443aab  eb 03                    JMP 0x00443ab0
+00443aad  8d 49 00                 ; alignment pad
 00443ab0  8b 4f 10                 MOV ECX,dword ptr [EDI + 0x10]
 00443ab3  8b 34 08                 MOV ESI,dword ptr [EAX + ECX*0x1]
 00443ab6  03 c1                    ADD EAX,ECX

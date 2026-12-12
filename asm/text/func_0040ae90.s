@@ -1,4 +1,4 @@
-; FUN_0040ae90 @ 0x0040ae90, 93 bytes
+; FUN_0040ae90 @ 0x0040ae90, 96 bytes
 0040ae90  53                       PUSH EBX
 0040ae91  56                       PUSH ESI
 0040ae92  8b 74 24 0c              MOV ESI,dword ptr [ESP + 0xc]
@@ -13,6 +13,7 @@
 0040aeb8  74 31                    JZ 0x0040aeeb
 0040aeba  57                       PUSH EDI
 0040aebb  eb 03                    JMP 0x0040aec0
+0040aebd  8d 49 00                 ; alignment pad
 0040aec0  8b 50 08                 MOV EDX,dword ptr [EAX + 0x8]
 0040aec3  8b ce                    MOV ECX,ESI
 0040aec5  8d 78 08                 LEA EDI,[EAX + 0x8]

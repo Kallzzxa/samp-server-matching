@@ -1,4 +1,4 @@
-; FUN_0044ab00 @ 0x0044ab00, 100 bytes
+; FUN_0044ab00 @ 0x0044ab00, 106 bytes
 0044ab00  56                       PUSH ESI
 0044ab01  8b 74 24 0c              MOV ESI,dword ptr [ESP + 0xc]
 0044ab05  85 f6                    TEST ESI,ESI
@@ -10,6 +10,7 @@
 0044ab13  57                       PUSH EDI
 0044ab14  8b 7c 24 34              MOV EDI,dword ptr [ESP + 0x34]
 0044ab18  eb 06                    JMP 0x0044ab20
+0044ab1a  8d 9b 00 00 00 00        ; alignment pad
 0044ab20  0f b6 46 08              MOVZX EAX,byte ptr [ESI + 0x8]
 0044ab24  3b 44 24 1c              CMP EAX,dword ptr [ESP + 0x1c]
 0044ab28  75 34                    JNZ 0x0044ab5e

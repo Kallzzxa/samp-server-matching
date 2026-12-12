@@ -1,10 +1,11 @@
-; FUN_0042afd0 @ 0x0042afd0, 102 bytes
+; FUN_0042afd0 @ 0x0042afd0, 109 bytes
 0042afd0  55                       PUSH EBP
 0042afd1  56                       PUSH ESI
 0042afd2  57                       PUSH EDI
 0042afd3  8b f8                    MOV EDI,EAX
 0042afd5  33 c0                    XOR EAX,EAX
 0042afd7  eb 07                    JMP 0x0042afe0
+0042afd9  8d a4 24 00 00 00 00     ; alignment pad
 0042afe0  0f bf 6f 5c              MOVSX EBP,word ptr [EDI + 0x5c]
 0042afe4  8b 74 af 60              MOV ESI,dword ptr [EDI + EBP*0x4 + 0x60]
 0042afe8  8a 4e 03                 MOV CL,byte ptr [ESI + 0x3]

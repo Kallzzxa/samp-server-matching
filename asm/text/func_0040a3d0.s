@@ -1,9 +1,10 @@
-; FUN_0040a3d0 @ 0x0040a3d0, 38 bytes
+; FUN_0040a3d0 @ 0x0040a3d0, 41 bytes
 0040a3d0  8b 01                    MOV EAX,dword ptr [ECX]
 0040a3d2  85 c0                    TEST EAX,EAX
 0040a3d4  74 1c                    JZ 0x0040a3f2
 0040a3d6  ba fb ff 00 00           MOV EDX,0xfffb
 0040a3db  eb 03                    JMP 0x0040a3e0
+0040a3dd  8d 49 00                 ; alignment pad
 0040a3e0  66 21 50 14              AND word ptr [EAX + 0x14],DX
 0040a3e4  8b 40 1c                 MOV EAX,dword ptr [EAX + 0x1c]
 0040a3e7  85 c0                    TEST EAX,EAX

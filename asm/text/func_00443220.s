@@ -1,4 +1,4 @@
-; FUN_00443220 @ 0x00443220, 1333 bytes
+; FUN_00443220 @ 0x00443220, 1339 bytes
 00443220  83 ec 2c                 SUB ESP,0x2c
 00443223  56                       PUSH ESI
 00443224  8b f0                    MOV ESI,EAX
@@ -131,6 +131,7 @@
 00443393  85 ff                    TEST EDI,EDI
 00443395  0f 84 a9 03 00 00        JZ 0x00443744
 0044339b  eb 03                    JMP 0x004433a0
+0044339d  8d 49 00                 ; alignment pad
 004433a0  e8 3b c6 fc ff           CALL 0x0040f9e0
 004433a5  85 c0                    TEST EAX,EAX
 004433a7  75 0f                    JNZ 0x004433b8
@@ -325,6 +326,7 @@
 004435e7  85 f6                    TEST ESI,ESI
 004435e9  74 1b                    JZ 0x00443606
 004435eb  eb 03                    JMP 0x004435f0
+004435ed  8d 49 00                 ; alignment pad
 004435f0  8b fe                    MOV EDI,ESI
 004435f2  e8 e9 c3 fc ff           CALL 0x0040f9e0
 004435f7  85 c0                    TEST EAX,EAX

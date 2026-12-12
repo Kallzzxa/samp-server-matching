@@ -1,4 +1,4 @@
-; FUN_0045cbe0 @ 0x0045cbe0, 1001 bytes
+; FUN_0045cbe0 @ 0x0045cbe0, 1008 bytes
 0045cbe0  83 ec 08                 SUB ESP,0x8
 0045cbe3  53                       PUSH EBX
 0045cbe4  8b 5c 24 20              MOV EBX,dword ptr [ESP + 0x20]
@@ -13,6 +13,7 @@
 0045cc01  8d 4c 43 08              LEA ECX,[EBX + EAX*0x2 + 0x8]
 0045cc05  2b c2                    SUB EAX,EDX
 0045cc07  eb 07                    JMP 0x0045cc10
+0045cc09  8d a4 24 00 00 00 00     ; alignment pad
 0045cc10  66 8b 71 fe              MOV SI,word ptr [ECX + -0x2]
 0045cc14  66 89 31                 MOV word ptr [ECX],SI
 0045cc17  83 c1 fe                 ADD ECX,-0x2

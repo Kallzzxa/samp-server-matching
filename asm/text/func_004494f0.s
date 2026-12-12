@@ -1,4 +1,4 @@
-; FUN_004494f0 @ 0x004494f0, 3155 bytes
+; FUN_004494f0 @ 0x004494f0, 3172 bytes
 004494f0  81 ec 80 00 00 00        SUB ESP,0x80
 004494f6  8b 84 24 84 00 00 00     MOV EAX,dword ptr [ESP + 0x84]
 004494fd  8b 10                    MOV EDX,dword ptr [EAX]
@@ -78,6 +78,7 @@
 004495f3  3b cb                    CMP ECX,EBX
 004495f5  7e 18                    JLE 0x0044960f
 004495f7  eb 07                    JMP 0x00449600
+004495f9  8d a4 24 00 00 00 00     ; alignment pad
 00449600  c7 04 86 ff ff ff ff     MOV dword ptr [ESI + EAX*0x4],0xffffffff
 00449607  8b 4d 0c                 MOV ECX,dword ptr [EBP + 0xc]
 0044960a  40                       INC EAX
@@ -119,6 +120,7 @@
 0044968d  0f 8e 38 01 00 00        JLE 0x004497cb
 00449693  89 5c 24 34              MOV dword ptr [ESP + 0x34],EBX
 00449697  eb 07                    JMP 0x004496a0
+00449699  8d a4 24 00 00 00 00     ; alignment pad
 004496a0  8b 48 0c                 MOV ECX,dword ptr [EAX + 0xc]
 004496a3  8b 54 24 34              MOV EDX,dword ptr [ESP + 0x34]
 004496a7  8b 3c 0a                 MOV EDI,dword ptr [EDX + ECX*0x1]
@@ -572,6 +574,7 @@
 00449c67  85 c0                    TEST EAX,EAX
 00449c69  7e 65                    JLE 0x00449cd0
 00449c6b  eb 03                    JMP 0x00449c70
+00449c6d  8d 49 00                 ; alignment pad
 00449c70  8b 54 24 20              MOV EDX,dword ptr [ESP + 0x20]
 00449c74  83 3c b2 00              CMP dword ptr [EDX + ESI*0x4],0x0
 00449c78  7c 36                    JL 0x00449cb0

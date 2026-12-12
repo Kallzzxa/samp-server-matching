@@ -1,4 +1,4 @@
-; FUN_0040cf30 @ 0x0040cf30, 184 bytes
+; FUN_0040cf30 @ 0x0040cf30, 187 bytes
 0040cf30  83 ec 0c                 SUB ESP,0xc
 0040cf33  8b 4c 24 10              MOV ECX,dword ptr [ESP + 0x10]
 0040cf37  0f b7 51 0c              MOVZX EDX,word ptr [ECX + 0xc]
@@ -21,6 +21,7 @@
 0040cf65  eb 09                    JMP 0x0040cf70
 0040cf67  8b 74 24 10              MOV ESI,dword ptr [ESP + 0x10]
 0040cf6b  eb 03                    JMP 0x0040cf70
+0040cf6d  8d 49 00                 ; alignment pad
 0040cf70  8b 7c 24 2c              MOV EDI,dword ptr [ESP + 0x2c]
 0040cf74  0f b7 0c 57              MOVZX ECX,word ptr [EDI + EDX*0x2]
 0040cf78  2b c1                    SUB EAX,ECX

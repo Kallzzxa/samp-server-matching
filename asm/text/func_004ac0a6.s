@@ -1,4 +1,4 @@
-; __lseeki64 @ 0x004ac0a6, 179 bytes
+; __lseeki64 @ 0x004ac0a6, 190 bytes
 004ac0a6  6a 10                    PUSH 0x10
 004ac0a8  68 08 50 4c 00           PUSH 0x4c5008
 004ac0ad  e8 ee 79 ff ff           CALL 0x004a3aa0
@@ -42,6 +42,7 @@
 004ac133  8b 45 e0                 MOV EAX,dword ptr [EBP + -0x20]
 004ac136  8b 55 e4                 MOV EDX,dword ptr [EBP + -0x1c]
 004ac139  eb 23                    JMP 0x004ac15e
+004ac13b  8b 5d 08 53 e8 fc 01 00 00 59 c3 ; alignment pad
 004ac146  e8 50 9e ff ff           CALL 0x004a5f9b
 004ac14b  c7 00 09 00 00 00        MOV dword ptr [EAX],0x9
 004ac151  e8 4e 9e ff ff           CALL 0x004a5fa4

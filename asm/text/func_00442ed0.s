@@ -1,4 +1,4 @@
-; FUN_00442ed0 @ 0x00442ed0, 843 bytes
+; FUN_00442ed0 @ 0x00442ed0, 846 bytes
 00442ed0  83 ec 20                 SUB ESP,0x20
 00442ed3  53                       PUSH EBX
 00442ed4  55                       PUSH EBP
@@ -31,6 +31,7 @@
 00442f33  8b 5c 24 10              MOV EBX,dword ptr [ESP + 0x10]
 00442f37  8b 44 24 28              MOV EAX,dword ptr [ESP + 0x28]
 00442f3b  eb 03                    JMP 0x00442f40
+00442f3d  8d 49 00                 ; alignment pad
 00442f40  8a 8d ba 01 00 00        MOV CL,byte ptr [EBP + 0x1ba]
 00442f46  33 ff                    XOR EDI,EDI
 00442f48  84 c9                    TEST CL,CL

@@ -341,19 +341,33 @@ void CUnk0044D9B0::Free()
     }
 }
 
-#pragma optimize("s", on)
 // 0x00462940
 struct CUnk00462940 {
     CUnk00462940();
     virtual ~CUnk00462940();
-    void Init00460B10();
+    int m_4;
+    int m_8;
+    int m_c;
+    int m_10;
+    int m_14;
+    int m_18;
+    int m_1c;
+    __declspec(noinline) void Init00460B10()
+    {
+        m_4 = 0x67452301;
+        m_8 = (int)0xefcdab89;
+        m_c = (int)0x98badcfe;
+        m_10 = 0x10325476;
+        m_14 = (int)0xc3d2e1f0;
+        m_18 = 0;
+        m_1c = 0;
+    }
 };
 
 CUnk00462940::CUnk00462940()
 {
     Init00460B10();
 }
-#pragma optimize("", on)
 
 // 0x00463150
 extern int __stdcall Other00462EE0(int);

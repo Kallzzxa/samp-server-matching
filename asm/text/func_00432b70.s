@@ -1,4 +1,4 @@
-; FUN_00432b70 @ 0x00432b70, 422 bytes
+; FUN_00432b70 @ 0x00432b70, 432 bytes
 00432b70  83 ec 14                 SUB ESP,0x14
 00432b73  8b 44 24 18              MOV EAX,dword ptr [ESP + 0x18]
 00432b77  8b 08                    MOV ECX,dword ptr [EAX]
@@ -18,6 +18,7 @@
 00432b9a  89 54 24 14              MOV dword ptr [ESP + 0x14],EDX
 00432b9e  0f 8e 1d 01 00 00        JLE 0x00432cc1
 00432ba4  eb 0a                    JMP 0x00432bb0
+00432ba6  8d a4 24 00 00 00 00 8d 49 00 ; alignment pad
 00432bb0  8b 7c 24 30              MOV EDI,dword ptr [ESP + 0x30]
 00432bb4  3b 5f 04                 CMP EBX,dword ptr [EDI + 0x4]
 00432bb7  0f 8f 08 01 00 00        JG 0x00432cc5

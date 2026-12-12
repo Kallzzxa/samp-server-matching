@@ -1,4 +1,4 @@
-; FUN_00410570 @ 0x00410570, 116 bytes
+; FUN_00410570 @ 0x00410570, 122 bytes
 00410570  8b 87 28 01 00 00        MOV EAX,dword ptr [EDI + 0x128]
 00410576  85 c0                    TEST EAX,EAX
 00410578  74 6f                    JZ 0x004105e9
@@ -9,6 +9,7 @@
 00410585  7e 3d                    JLE 0x004105c4
 00410587  56                       PUSH ESI
 00410588  eb 06                    JMP 0x00410590
+0041058a  8d 9b 00 00 00 00        ; alignment pad
 00410590  8b 87 28 01 00 00        MOV EAX,dword ptr [EDI + 0x128]
 00410596  8b 34 98                 MOV ESI,dword ptr [EAX + EBX*0x4]
 00410599  8b 46 08                 MOV EAX,dword ptr [ESI + 0x8]

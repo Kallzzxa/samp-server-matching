@@ -1,4 +1,4 @@
-; FUN_0046c6d0 @ 0x0046c6d0, 286 bytes
+; FUN_0046c6d0 @ 0x0046c6d0, 289 bytes
 0046c6d0  83 ec 10                 SUB ESP,0x10
 0046c6d3  8b 44 24 28              MOV EAX,dword ptr [ESP + 0x28]
 0046c6d7  53                       PUSH EBX
@@ -20,6 +20,7 @@
 0046c705  89 44 24 34              MOV dword ptr [ESP + 0x34],EAX
 0046c709  33 f6                    XOR ESI,ESI
 0046c70b  eb 03                    JMP 0x0046c710
+0046c70d  8d 49 00                 ; alignment pad
 0046c710  8b 04 b7                 MOV EAX,dword ptr [EDI + ESI*0x4]
 0046c713  85 c0                    TEST EAX,EAX
 0046c715  0f 84 b2 00 00 00        JZ 0x0046c7cd

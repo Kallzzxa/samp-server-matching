@@ -1,4 +1,4 @@
-; ___security_error_handler @ 0x004af2fe, 319 bytes
+; ___security_error_handler @ 0x004af2fe, 328 bytes
 004af2fe  68 18 01 00 00           PUSH 0x118
 004af303  68 70 52 4c 00           PUSH 0x4c5270
 004af308  e8 93 47 ff ff           CALL 0x004a3aa0
@@ -16,6 +16,7 @@
 004af32c  59                       POP ECX
 004af32d  83 4d fc ff              OR dword ptr [EBP + -0x4],0xffffffff
 004af331  e9 08 01 00 00           JMP 0x004af43e
+004af336  33 c0 40 c3 8b 65 e8 eb ee ; alignment pad
 004af33f  8b 45 08                 MOV EAX,dword ptr [EBP + 0x8]
 004af342  48                       DEC EAX
 004af343  74 16                    JZ 0x004af35b

@@ -1,4 +1,4 @@
-; __alloc_osfhnd @ 0x004ac362, 356 bytes
+; __alloc_osfhnd @ 0x004ac362, 371 bytes
 004ac362  6a 14                    PUSH 0x14
 004ac364  68 28 50 4c 00           PUSH 0x4c5028
 004ac369  e8 32 77 ff ff           CALL 0x004a3aa0
@@ -63,6 +63,7 @@
 004ac427  ff 15 4c 20 4b 00        CALL dword ptr [0x004b204c]
 004ac42d  83 c6 24                 ADD ESI,0x24
 004ac430  e9 75 ff ff ff           JMP 0x004ac3aa
+004ac435  8b 7d dc 8b 75 e0 6a 0a e8 78 75 ff ff 59 c3 ; alignment pad
 004ac444  83 0e ff                 OR dword ptr [ESI],0xffffffff
 004ac447  8b c6                    MOV EAX,ESI
 004ac449  2b 04 bd 40 c9 51 00     SUB EAX,dword ptr [EDI*0x4 + 0x51c940]

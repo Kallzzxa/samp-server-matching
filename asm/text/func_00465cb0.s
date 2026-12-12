@@ -1,4 +1,4 @@
-; FUN_00465cb0 @ 0x00465cb0, 112 bytes
+; FUN_00465cb0 @ 0x00465cb0, 123 bytes
 00465cb0  53                       PUSH EBX
 00465cb1  55                       PUSH EBP
 00465cb2  56                       PUSH ESI
@@ -8,6 +8,7 @@
 00465cbc  bd e8 03 00 00           MOV EBP,0x3e8
 00465cc1  33 db                    XOR EBX,EBX
 00465cc3  eb 0b                    JMP 0x00465cd0
+00465cc5  8d a4 24 00 00 00 00 8d 64 24 00 ; alignment pad
 00465cd0  89 9e 60 f0 ff ff        MOV dword ptr [ESI + 0xfffff060],EBX
 00465cd6  89 1e                    MOV dword ptr [ESI],EBX
 00465cd8  89 9e c0 e0 ff ff        MOV dword ptr [ESI + 0xffffe0c0],EBX

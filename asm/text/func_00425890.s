@@ -1,4 +1,4 @@
-; FUN_00425890 @ 0x00425890, 614 bytes
+; FUN_00425890 @ 0x00425890, 621 bytes
 00425890  83 ec 18                 SUB ESP,0x18
 00425893  53                       PUSH EBX
 00425894  55                       PUSH EBP
@@ -147,6 +147,7 @@
 00425a23  85 db                    TEST EBX,EBX
 00425a25  75 48                    JNZ 0x00425a6f
 00425a27  eb 07                    JMP 0x00425a30
+00425a29  8d a4 24 00 00 00 00     ; alignment pad
 00425a30  3b 6c 24 14              CMP EBP,dword ptr [ESP + 0x14]
 00425a34  0f 83 50 ff ff ff        JNC 0x0042598a
 00425a3a  8b 56 04                 MOV EDX,dword ptr [ESI + 0x4]

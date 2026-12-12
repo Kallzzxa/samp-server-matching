@@ -1,4 +1,4 @@
-; FUN_004241c0 @ 0x004241c0, 1474 bytes
+; FUN_004241c0 @ 0x004241c0, 1483 bytes
 004241c0  83 ec 24                 SUB ESP,0x24
 004241c3  8b 44 24 38              MOV EAX,dword ptr [ESP + 0x38]
 004241c7  8b 4c 24 3c              MOV ECX,dword ptr [ESP + 0x3c]
@@ -21,6 +21,7 @@
 004241fc  89 51 28                 MOV dword ptr [ECX + 0x28],EDX
 004241ff  0f 84 a6 03 00 00        JZ 0x004245ab
 00424205  eb 09                    JMP 0x00424210
+00424207  8d a4 24 00 00 00 00 8b ff ; alignment pad
 00424210  8b 44 24 10              MOV EAX,dword ptr [ESP + 0x10]
 00424214  85 c0                    TEST EAX,EAX
 00424216  0f 85 1e 04 00 00        JNZ 0x0042463a

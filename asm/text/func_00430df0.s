@@ -1,4 +1,4 @@
-; FUN_00430df0 @ 0x00430df0, 131 bytes
+; FUN_00430df0 @ 0x00430df0, 137 bytes
 00430df0  53                       PUSH EBX
 00430df1  56                       PUSH ESI
 00430df2  57                       PUSH EDI
@@ -38,6 +38,7 @@
 00430e44  74 1d                    JZ 0x00430e63
 00430e46  8b c8                    MOV ECX,EAX
 00430e48  eb 06                    JMP 0x00430e50
+00430e4a  8d 9b 00 00 00 00        ; alignment pad
 00430e50  0f b6 11                 MOVZX EDX,byte ptr [ECX]
 00430e53  8a 92 c8 28 4b 00        MOV DL,byte ptr [EDX + 0x4b28c8]
 00430e59  88 11                    MOV byte ptr [ECX],DL

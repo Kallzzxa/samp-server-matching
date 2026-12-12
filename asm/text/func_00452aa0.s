@@ -1,4 +1,4 @@
-; FUN_00452aa0 @ 0x00452aa0, 154 bytes
+; FUN_00452aa0 @ 0x00452aa0, 161 bytes
 00452aa0  8b 54 24 04              MOV EDX,dword ptr [ESP + 0x4]
 00452aa4  81 ec 80 00 00 00        SUB ESP,0x80
 00452aaa  53                       PUSH EBX
@@ -20,6 +20,7 @@
 00452ad3  f3 ab                    STOSD.REP ES:EDI
 00452ad5  33 ed                    XOR EBP,EBP
 00452ad7  eb 07                    JMP 0x00452ae0
+00452ad9  8d a4 24 00 00 00 00     ; alignment pad
 00452ae0  8b 5c ac 50              MOV EBX,dword ptr [ESP + EBP*0x4 + 0x50]
 00452ae4  85 db                    TEST EBX,EBX
 00452ae6  bf 20 00 00 00           MOV EDI,0x20

@@ -1,4 +1,4 @@
-; FUN_004173c0 @ 0x004173c0, 108 bytes
+; FUN_004173c0 @ 0x004173c0, 111 bytes
 004173c0  53                       PUSH EBX
 004173c1  55                       PUSH EBP
 004173c2  56                       PUSH ESI
@@ -14,6 +14,7 @@
 004173d7  b0 62                    MOV AL,0x62
 004173d9  7e 10                    JLE 0x004173eb
 004173db  eb 03                    JMP 0x004173e0
+004173dd  8d 49 00                 ; alignment pad
 004173e0  38 03                    CMP byte ptr [EBX],AL
 004173e2  75 07                    JNZ 0x004173eb
 004173e4  4e                       DEC ESI

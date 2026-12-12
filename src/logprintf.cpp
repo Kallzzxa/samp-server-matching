@@ -11,12 +11,12 @@ extern void OutputDebugStringFormat(const char *szMsg); // 0x0049e3a0 (pending)
 // 0x00491fa0
 void logprintf(const char *szFormat, ...)
 {
-    char time_buf[256];
     va_list args;
-    char tmp_buf[2048];
     time_t rawtime;
-    char oem_buf[2048];
     struct tm *timeinfo;
+    char time_buf[256];
+    char tmp_buf[2048];
+    char oem_buf[2048];
 
     va_start(args, szFormat);
     vsprintf(tmp_buf, szFormat, args);
@@ -85,18 +85,17 @@ double GetElapsedTime()
 
     if (has_perf_freq) {
         LARGE_INTEGER cur;
-        LARGE_INTEGER prev;
         QueryPerformanceCounter(&cur);
+        __int64 prev;
         if (!(init_flags & 1)) {
             init_flags |= 1;
-            prev = cur;
+            prev = cur.QuadPart;
         } else {
-            prev = prev_counter;
+            prev = prev_counter.QuadPart;
         }
-        LARGE_INTEGER delta;
-        delta.QuadPart = cur.QuadPart - prev.QuadPart;
+        __int64 delta = cur.QuadPart - prev;
         prev_counter = cur;
-        return (double)delta.QuadPart / (double)perf_freq.QuadPart;
+        return (double)delta / (double)perf_freq.QuadPart;
     } else {
         double cur_sec = (double)timeGetTime() * 0.001;
         double prev;

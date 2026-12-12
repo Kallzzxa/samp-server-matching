@@ -1,4 +1,4 @@
-; FUN_00431730 @ 0x00431730, 824 bytes
+; FUN_00431730 @ 0x00431730, 831 bytes
 00431730  83 ec 0c                 SUB ESP,0xc
 00431733  53                       PUSH EBX
 00431734  55                       PUSH EBP
@@ -148,6 +148,7 @@
 004318e3  85 db                    TEST EBX,EBX
 004318e5  7e 31                    JLE 0x00431918
 004318e7  eb 07                    JMP 0x004318f0
+004318e9  8d a4 24 00 00 00 00     ; alignment pad
 004318f0  8b 4c 24 34              MOV ECX,dword ptr [ESP + 0x34]
 004318f4  8b 14 b1                 MOV EDX,dword ptr [ECX + ESI*0x4]
 004318f7  8b 4c 24 38              MOV ECX,dword ptr [ESP + 0x38]

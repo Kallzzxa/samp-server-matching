@@ -1,4 +1,4 @@
-; FUN_00406bc0 @ 0x00406bc0, 155 bytes
+; FUN_00406bc0 @ 0x00406bc0, 158 bytes
 00406bc0  83 ec 34                 SUB ESP,0x34
 00406bc3  53                       PUSH EBX
 00406bc4  8b 5c 24 40              MOV EBX,dword ptr [ESP + 0x40]
@@ -16,6 +16,7 @@
 00406be6  83 f8 0a                 CMP EAX,0xa
 00406be9  7c 0f                    JL 0x00406bfa
 00406beb  eb 03                    JMP 0x00406bf0
+00406bed  8d 49 00                 ; alignment pad
 00406bf0  8d 14 92                 LEA EDX,[EDX + EDX*0x4]
 00406bf3  d1 e2                    SHL EDX,0x1
 00406bf5  41                       INC ECX

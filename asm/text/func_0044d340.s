@@ -1,4 +1,4 @@
-; FUN_0044d340 @ 0x0044d340, 930 bytes
+; FUN_0044d340 @ 0x0044d340, 933 bytes
 0044d340  83 ec 18                 SUB ESP,0x18
 0044d343  53                       PUSH EBX
 0044d344  55                       PUSH EBP
@@ -40,6 +40,7 @@
 0044d3c4  56                       PUSH ESI
 0044d3c5  0f 85 ca 00 00 00        JNZ 0x0044d495
 0044d3cb  eb 03                    JMP 0x0044d3d0
+0044d3cd  8d 49 00                 ; alignment pad
 0044d3d0  8b 44 24 30              MOV EAX,dword ptr [ESP + 0x30]
 0044d3d4  8a 0c 38                 MOV CL,byte ptr [EAX + EDI*0x1]
 0044d3d7  03 c7                    ADD EAX,EDI

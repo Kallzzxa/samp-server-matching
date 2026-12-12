@@ -1,4 +1,4 @@
-; FUN_00440af0 @ 0x00440af0, 2223 bytes
+; FUN_00440af0 @ 0x00440af0, 2234 bytes
 00440af0  55                       PUSH EBP
 00440af1  8b ec                    MOV EBP,ESP
 00440af3  83 e4 f8                 AND ESP,0xfffffff8
@@ -157,6 +157,7 @@
 00440ca9  0f 8e fe 02 00 00        JLE 0x00440fad
 00440caf  8b 7c 24 40              MOV EDI,dword ptr [ESP + 0x40]
 00440cb3  eb 0b                    JMP 0x00440cc0
+00440cb5  8d a4 24 00 00 00 00 8d 64 24 00 ; alignment pad
 00440cc0  8b 44 24 10              MOV EAX,dword ptr [ESP + 0x10]
 00440cc4  dd 05 e8 80 4b 00        FLD double ptr [0x004b80e8]
 00440cca  8b 74 24 30              MOV ESI,dword ptr [ESP + 0x30]

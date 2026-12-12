@@ -1,4 +1,4 @@
-; __close @ 0x004a61c5, 144 bytes
+; __close @ 0x004a61c5, 155 bytes
 004a61c5  6a 0c                    PUSH 0xc
 004a61c7  68 70 0a 4c 00           PUSH 0x4c0a70
 004a61cc  e8 cf d8 ff ff           CALL 0x004a3aa0
@@ -34,6 +34,7 @@
 004a622f  e8 08 00 00 00           CALL 0x004a623c
 004a6234  8b 45 e4                 MOV EAX,dword ptr [EBP + -0x1c]
 004a6237  eb 21                    JMP 0x004a625a
+004a6239  8b 5d 08 53 e8 fe 60 00 00 59 c3 ; alignment pad
 004a6244  e8 52 fd ff ff           CALL 0x004a5f9b
 004a6249  c7 00 09 00 00 00        MOV dword ptr [EAX],0x9
 004a624f  e8 50 fd ff ff           CALL 0x004a5fa4

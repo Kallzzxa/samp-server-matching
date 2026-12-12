@@ -1,4 +1,4 @@
-; FUN_00442400 @ 0x00442400, 777 bytes
+; FUN_00442400 @ 0x00442400, 783 bytes
 00442400  83 ec 0c                 SUB ESP,0xc
 00442403  8b 44 24 10              MOV EAX,dword ptr [ESP + 0x10]
 00442407  53                       PUSH EBX
@@ -53,6 +53,7 @@
 00442493  7e 25                    JLE 0x004424ba
 00442495  8b 75 08                 MOV ESI,dword ptr [EBP + 0x8]
 00442498  eb 06                    JMP 0x004424a0
+0044249a  8d 9b 00 00 00 00        ; alignment pad
 004424a0  8b 54 24 28              MOV EDX,dword ptr [ESP + 0x28]
 004424a4  8b 0e                    MOV ECX,dword ptr [ESI]
 004424a6  e8 a5 5f fc ff           CALL 0x00408450

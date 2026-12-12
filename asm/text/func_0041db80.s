@@ -1,4 +1,4 @@
-; FUN_0041db80 @ 0x0041db80, 1054 bytes
+; FUN_0041db80 @ 0x0041db80, 1057 bytes
 0041db80  51                       PUSH ECX
 0041db81  53                       PUSH EBX
 0041db82  8b 5c 24 0c              MOV EBX,dword ptr [ESP + 0xc]
@@ -80,6 +80,7 @@
 0041dc42  0f b6 89 00 2c 4b 00     MOVZX ECX,byte ptr [ECX + 0x4b2c00]
 0041dc49  74 26                    JZ 0x0041dc71
 0041dc4b  eb 03                    JMP 0x0041dc50
+0041dc4d  8d 49 00                 ; alignment pad
 0041dc50  33 d2                    XOR EDX,EDX
 0041dc52  8a 17                    MOV DL,byte ptr [EDI]
 0041dc54  8a da                    MOV BL,DL

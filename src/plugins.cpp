@@ -159,9 +159,9 @@ CPlugins::CPlugins()
     m_pPluginData[0x11] = (void *)PluginCallPublicFS;
     m_pPluginData[0x12] = (void *)PluginCallPublicGM;
     m_pPluginData[0xe1] = (void *)PluginGetNetGame;
+    m_pPluginData[0xe4] = (void *)PluginGetConsole;
     m_pPluginData[0xe2] = (void *)PluginGetRakServer;
     m_pPluginData[0xe3] = (void *)PluginLoadFilterScriptFromMemory;
-    m_pPluginData[0xe4] = (void *)PluginGetConsole;
     m_pPluginData[0xe5] = (void *)PluginUnloadFilterScript;
 }
 
@@ -197,7 +197,6 @@ void CPlugins::DoProcessTick()
     }
 }
 
-#pragma optimize("s", on)
 // 0x00469c30
 void CPlugins::DoAmxLoad(void *pAmx)
 {
@@ -209,9 +208,7 @@ void CPlugins::DoAmxLoad(void *pAmx)
         }
     }
 }
-#pragma optimize("", on)
 
-#pragma optimize("s", on)
 // 0x00469c80
 void CPlugins::DoAmxUnload(void *pAmx)
 {
@@ -223,15 +220,11 @@ void CPlugins::DoAmxUnload(void *pAmx)
         }
     }
 }
-#pragma optimize("", on)
 
 // 0x0046a5d0
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {
-    PluginData_s *pPluginData = (PluginData_s *)malloc(sizeof(PluginData_s));
-    if (pPluginData) {
-        memset(pPluginData, 0, sizeof(PluginData_s));
-    }
+    PluginData_s *pPluginData = new PluginData_s;
 
     pPluginData->hModule = LoadLibraryA(szPluginPath);
     if (!pPluginData->hModule) {
@@ -285,9 +278,9 @@ fail:
 // 0x0046a740
 void CPlugins::LoadPlugins(const char *szSearchPath)
 {
-    char *szPlugin;
     char szPath[MAX_PATH];
     char szFullPath[MAX_PATH];
+    char *szPlugin;
 
     strcpy(szPath, szSearchPath);
     if (szPath[strlen(szPath) - 1] != '\\') {

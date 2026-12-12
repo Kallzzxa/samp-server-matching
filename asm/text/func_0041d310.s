@@ -1,4 +1,4 @@
-; FUN_0041d310 @ 0x0041d310, 293 bytes
+; FUN_0041d310 @ 0x0041d310, 299 bytes
 0041d310  83 ec 0c                 SUB ESP,0xc
 0041d313  33 d2                    XOR EDX,EDX
 0041d315  3b c2                    CMP EAX,EDX
@@ -39,6 +39,7 @@
 0041d373  80 3e 00                 CMP byte ptr [ESI],0x0
 0041d376  74 1b                    JZ 0x0041d393
 0041d378  eb 06                    JMP 0x0041d380
+0041d37a  8d 9b 00 00 00 00        ; alignment pad
 0041d380  0f b6 08                 MOVZX ECX,byte ptr [EAX]
 0041d383  8a 91 c8 28 4b 00        MOV DL,byte ptr [ECX + 0x4b28c8]
 0041d389  88 10                    MOV byte ptr [EAX],DL

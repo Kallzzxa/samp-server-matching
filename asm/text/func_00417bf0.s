@@ -1,4 +1,4 @@
-; FUN_00417bf0 @ 0x00417bf0, 3104 bytes
+; FUN_00417bf0 @ 0x00417bf0, 3160 bytes
 00417bf0  55                       PUSH EBP
 00417bf1  8b ec                    MOV EBP,ESP
 00417bf3  83 e4 f8                 AND ESP,0xfffffff8
@@ -88,6 +88,7 @@
 00417d06  7c 3e                    JL 0x00417d46
 00417d08  8b 4d 10                 MOV ECX,dword ptr [EBP + 0x10]
 00417d0b  eb 03                    JMP 0x00417d10
+00417d0d  8d 49 00                 ; alignment pad
 00417d10  83 f8 39                 CMP EAX,0x39
 00417d13  7f 18                    JG 0x00417d2d
 00417d15  8b 54 24 24              MOV EDX,dword ptr [ESP + 0x24]
@@ -131,6 +132,7 @@
 00417d86  83 f8 30                 CMP EAX,0x30
 00417d89  7c 32                    JL 0x00417dbd
 00417d8b  eb 03                    JMP 0x00417d90
+00417d8d  8d 49 00                 ; alignment pad
 00417d90  83 f8 39                 CMP EAX,0x39
 00417d93  7f 28                    JG 0x00417dbd
 00417d95  8b 54 24 18              MOV EDX,dword ptr [ESP + 0x18]
@@ -361,6 +363,7 @@
 00418047  84 c9                    TEST CL,CL
 00418049  74 13                    JZ 0x0041805e
 0041804b  eb 03                    JMP 0x00418050
+0041804d  8d 49 00                 ; alignment pad
 00418050  4a                       DEC EDX
 00418051  40                       INC EAX
 00418052  88 0a                    MOV byte ptr [EDX],CL
@@ -424,6 +427,7 @@
 00418110  8b ca                    MOV ECX,EDX
 00418112  2b ce                    SUB ECX,ESI
 00418114  eb 0a                    JMP 0x00418120
+00418116  8d a4 24 00 00 00 00 8d 49 00 ; alignment pad
 00418120  48                       DEC EAX
 00418121  dc 0d d8 6c 4b 00        FMUL double ptr [0x004b6cd8]
 00418127  dc 0d d8 6c 4b 00        FMUL double ptr [0x004b6cd8]
@@ -438,6 +442,7 @@
 00418157  85 c9                    TEST ECX,ECX
 00418159  7e 12                    JLE 0x0041816d
 0041815b  eb 03                    JMP 0x00418160
+0041815d  8d 49 00                 ; alignment pad
 00418160  49                       DEC ECX
 00418161  dc 0d d8 6c 4b 00        FMUL double ptr [0x004b6cd8]
 00418167  75 f7                    JNZ 0x00418160
@@ -513,6 +518,7 @@
 00418262  f6 c4 05                 TEST AH,0x5
 00418265  7a 27                    JP 0x0041828e
 00418267  eb 07                    JMP 0x00418270
+00418269  8d a4 24 00 00 00 00     ; alignment pad
 00418270  dc 0d b8 6c 4b 00        FMUL double ptr [0x004b6cb8]
 00418276  83 ef 08                 SUB EDI,0x8
 00418279  dc 15 b0 6c 4b 00        FCOM double ptr [0x004b6cb0]
@@ -526,6 +532,7 @@
 00418296  f6 c4 05                 TEST AH,0x5
 00418299  7a 21                    JP 0x004182bc
 0041829b  eb 03                    JMP 0x004182a0
+0041829d  8d 49 00                 ; alignment pad
 004182a0  dc 0d 08 27 4b 00        FMUL double ptr [0x004b2708]
 004182a6  4f                       DEC EDI
 004182a7  dc 15 08 6a 4b 00        FCOM double ptr [0x004b6a08]
@@ -622,6 +629,7 @@
 004183cf  89 44 24 3c              MOV dword ptr [ESP + 0x3c],EAX
 004183d3  89 74 24 38              MOV dword ptr [ESP + 0x38],ESI
 004183d7  eb 07                    JMP 0x004183e0
+004183d9  8d a4 24 00 00 00 00     ; alignment pad
 004183e0  8d 4c 24 40              LEA ECX,[ESP + 0x40]
 004183e4  8d 74 24 28              LEA ESI,[ESP + 0x28]
 004183e8  e8 83 fd fe ff           CALL 0x00408170
@@ -660,6 +668,7 @@
 0041843f  8b d0                    MOV EDX,EAX
 00418441  89 54 24 3c              MOV dword ptr [ESP + 0x3c],EDX
 00418445  eb 09                    JMP 0x00418450
+00418447  8d a4 24 00 00 00 00 8b ff ; alignment pad
 00418450  8d 4c 24 40              LEA ECX,[ESP + 0x40]
 00418454  8d 74 24 28              LEA ESI,[ESP + 0x28]
 00418458  e8 13 fd fe ff           CALL 0x00408170
@@ -831,6 +840,7 @@
 0041862e  85 d2                    TEST EDX,EDX
 00418630  0f 8e 86 01 00 00        JLE 0x004187bc
 00418636  eb 08                    JMP 0x00418640
+00418638  8d a4 24 00 00 00 00 90  ; alignment pad
 00418640  8b 54 24 10              MOV EDX,dword ptr [ESP + 0x10]
 00418644  80 3c 3a 00              CMP byte ptr [EDX + EDI*0x1],0x0
 00418648  0f 84 6e 01 00 00        JZ 0x004187bc

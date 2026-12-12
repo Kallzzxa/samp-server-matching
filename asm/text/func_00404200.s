@@ -1,4 +1,4 @@
-; FUN_00404200 @ 0x00404200, 365 bytes
+; FUN_00404200 @ 0x00404200, 368 bytes
 00404200  83 ec 10                 SUB ESP,0x10
 00404203  e8 88 f7 ff ff           CALL 0x00403990
 00404208  8b 44 24 18              MOV EAX,dword ptr [ESP + 0x18]
@@ -21,6 +21,7 @@
 00404249  53                       PUSH EBX
 0040424a  57                       PUSH EDI
 0040424b  eb 03                    JMP 0x00404250
+0040424d  8d 49 00                 ; alignment pad
 00404250  85 f6                    TEST ESI,ESI
 00404252  75 27                    JNZ 0x0040427b
 00404254  83 fd 2d                 CMP EBP,0x2d

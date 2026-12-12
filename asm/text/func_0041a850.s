@@ -1,4 +1,4 @@
-; FUN_0041a850 @ 0x0041a850, 175 bytes
+; FUN_0041a850 @ 0x0041a850, 178 bytes
 0041a850  83 ec 08                 SUB ESP,0x8
 0041a853  53                       PUSH EBX
 0041a854  c1 e0 04                 SHL EAX,0x4
@@ -12,6 +12,7 @@
 0041a867  85 ff                    TEST EDI,EDI
 0041a869  74 13                    JZ 0x0041a87e
 0041a86b  eb 03                    JMP 0x0041a870
+0041a86d  8d 49 00                 ; alignment pad
 0041a870  8b 57 08                 MOV EDX,dword ptr [EDI + 0x8]
 0041a873  e8 88 48 ff ff           CALL 0x0040f100
 0041a878  8b 3f                    MOV EDI,dword ptr [EDI]

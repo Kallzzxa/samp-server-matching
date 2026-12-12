@@ -1,4 +1,4 @@
-; TranslatorGuardHandler @ 0x004a152e, 175 bytes
+; TranslatorGuardHandler @ 0x004a152e, 178 bytes
 004a152e  55                       PUSH EBP
 004a152f  8b ec                    MOV EBP,ESP
 004a1531  51                       PUSH ECX
@@ -60,6 +60,7 @@
 004a15d2  8b 63 1c                 MOV ESP,dword ptr [EBX + 0x1c]
 004a15d5  8b 6b 20                 MOV EBP,dword ptr [EBX + 0x20]
 004a15d8  ff e0                    JMP EAX
+004a15da  33 c0 40                 ; alignment pad
 004a15dd  5b                       POP EBX
 004a15de  c9                       LEAVE
 004a15df  c3                       RET

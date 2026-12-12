@@ -1,4 +1,4 @@
-; FUN_00406850 @ 0x00406850, 208 bytes
+; FUN_00406850 @ 0x00406850, 214 bytes
 00406850  51                       PUSH ECX
 00406851  8b 54 24 08              MOV EDX,dword ptr [ESP + 0x8]
 00406855  56                       PUSH ESI
@@ -38,6 +38,7 @@
 004068b2  eb 0c                    JMP 0x004068c0
 004068b4  8b 54 24 18              MOV EDX,dword ptr [ESP + 0x18]
 004068b8  eb 06                    JMP 0x004068c0
+004068ba  8d 9b 00 00 00 00        ; alignment pad
 004068c0  46                       INC ESI
 004068c1  8d 04 37                 LEA EAX,[EDI + ESI*0x1]
 004068c4  e8 a7 f8 ff ff           CALL 0x00406170

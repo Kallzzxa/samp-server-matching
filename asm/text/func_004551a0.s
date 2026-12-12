@@ -1,4 +1,4 @@
-; FUN_004551a0 @ 0x004551a0, 725 bytes
+; FUN_004551a0 @ 0x004551a0, 731 bytes
 004551a0  55                       PUSH EBP
 004551a1  8d 6c 24 bc              LEA EBP,[ESP + -0x44]
 004551a5  6a ff                    PUSH -0x1
@@ -119,6 +119,7 @@
 00455344  76 50                    JBE 0x00455396
 00455346  33 db                    XOR EBX,EBX
 00455348  eb 06                    JMP 0x00455350
+0045534a  8d 9b 00 00 00 00        ; alignment pad
 00455350  8b 86 3c 03 00 00        MOV EAX,dword ptr [ESI + 0x33c]
 00455356  8a 0c 18                 MOV CL,byte ptr [EAX + EBX*0x1]
 00455359  03 c3                    ADD EAX,EBX

@@ -1,4 +1,4 @@
-; FUN_00465e40 @ 0x00465e40, 88 bytes
+; FUN_00465e40 @ 0x00465e40, 94 bytes
 00465e40  53                       PUSH EBX
 00465e41  55                       PUSH EBP
 00465e42  56                       PUSH ESI
@@ -11,6 +11,7 @@
 00465e52  8b 7c 24 14              MOV EDI,dword ptr [ESP + 0x14]
 00465e56  33 c0                    XOR EAX,EAX
 00465e58  eb 06                    JMP 0x00465e60
+00465e5a  8d 9b 00 00 00 00        ; alignment pad
 00465e60  8b 8c 86 e4 4d 02 00     MOV ECX,dword ptr [ESI + EAX*0x4 + 0x24de4]
 00465e67  85 c9                    TEST ECX,ECX
 00465e69  74 24                    JZ 0x00465e8f

@@ -1,4 +1,4 @@
-; FUN_0045f4c0 @ 0x0045f4c0, 798 bytes
+; FUN_0045f4c0 @ 0x0045f4c0, 804 bytes
 0045f4c0  51                       PUSH ECX
 0045f4c1  53                       PUSH EBX
 0045f4c2  55                       PUSH EBP
@@ -263,6 +263,7 @@
 0045f794  85 c0                    TEST EAX,EAX
 0045f796  76 25                    JBE 0x0045f7bd
 0045f798  eb 06                    JMP 0x0045f7a0
+0045f79a  8d 9b 00 00 00 00        ; alignment pad
 0045f7a0  8b 95 0c 07 00 00        MOV EDX,dword ptr [EBP + 0x70c]
 0045f7a6  8b 04 b2                 MOV EAX,dword ptr [EDX + ESI*0x4]
 0045f7a9  50                       PUSH EAX

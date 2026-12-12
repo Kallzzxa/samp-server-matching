@@ -1,9 +1,10 @@
-; FUN_0042af70 @ 0x0042af70, 82 bytes
+; FUN_0042af70 @ 0x0042af70, 90 bytes
 0042af70  56                       PUSH ESI
 0042af71  57                       PUSH EDI
 0042af72  8b f8                    MOV EDI,EAX
 0042af74  33 c0                    XOR EAX,EAX
 0042af76  eb 08                    JMP 0x0042af80
+0042af78  8d a4 24 00 00 00 00 90  ; alignment pad
 0042af80  0f bf 4f 5c              MOVSX ECX,word ptr [EDI + 0x5c]
 0042af84  8b 4c 8f 60              MOV ECX,dword ptr [EDI + ECX*0x4 + 0x60]
 0042af88  8a 51 03                 MOV DL,byte ptr [ECX + 0x3]

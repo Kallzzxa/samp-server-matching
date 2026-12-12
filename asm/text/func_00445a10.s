@@ -1,4 +1,4 @@
-; FUN_00445a10 @ 0x00445a10, 2183 bytes
+; FUN_00445a10 @ 0x00445a10, 2197 bytes
 00445a10  83 ec 44                 SUB ESP,0x44
 00445a13  53                       PUSH EBX
 00445a14  8b 5c 24 58              MOV EBX,dword ptr [ESP + 0x58]
@@ -344,6 +344,7 @@
 00445e4e  85 c9                    TEST ECX,ECX
 00445e50  0f 8e 0f 01 00 00        JLE 0x00445f65
 00445e56  eb 08                    JMP 0x00445e60
+00445e58  8d a4 24 00 00 00 00 90  ; alignment pad
 00445e60  8b 44 24 24              MOV EAX,dword ptr [ESP + 0x24]
 00445e64  8b 48 04                 MOV ECX,dword ptr [EAX + 0x4]
 00445e67  8b 44 24 14              MOV EAX,dword ptr [ESP + 0x14]
@@ -443,6 +444,7 @@
 00445f83  85 db                    TEST EBX,EBX
 00445f85  0f 84 d8 00 00 00        JZ 0x00446063
 00445f8b  eb 03                    JMP 0x00445f90
+00445f8d  8d 49 00                 ; alignment pad
 00445f90  8b 43 04                 MOV EAX,dword ptr [EBX + 0x4]
 00445f93  3b 45 04                 CMP EAX,dword ptr [EBP + 0x4]
 00445f96  0f 85 bc 00 00 00        JNZ 0x00446058
@@ -684,6 +686,7 @@
 00446267  85 c9                    TEST ECX,ECX
 00446269  74 16                    JZ 0x00446281
 0044626b  eb 03                    JMP 0x00446270
+0044626d  8d 49 00                 ; alignment pad
 00446270  8b 48 20                 MOV ECX,dword ptr [EAX + 0x20]
 00446273  38 51 18                 CMP byte ptr [ECX + 0x18],DL
 00446276  74 09                    JZ 0x00446281

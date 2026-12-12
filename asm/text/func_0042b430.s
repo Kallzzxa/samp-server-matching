@@ -1,4 +1,4 @@
-; FUN_0042b430 @ 0x0042b430, 2637 bytes
+; FUN_0042b430 @ 0x0042b430, 2652 bytes
 0042b430  81 ec b0 00 00 00        SUB ESP,0xb0
 0042b436  8b 8c 24 b8 00 00 00     MOV ECX,dword ptr [ESP + 0xb8]
 0042b43d  53                       PUSH EBX
@@ -237,6 +237,7 @@
 0042b734  85 f6                    TEST ESI,ESI
 0042b736  7e 3a                    JLE 0x0042b772
 0042b738  eb 06                    JMP 0x0042b740
+0042b73a  8d 9b 00 00 00 00        ; alignment pad
 0042b740  8b c5                    MOV EAX,EBP
 0042b742  8b fb                    MOV EDI,EBX
 0042b744  e8 37 10 fe ff           CALL 0x0040c780
@@ -322,6 +323,7 @@
 0042b845  7e 38                    JLE 0x0042b87f
 0042b847  8b 5c 24 28              MOV EBX,dword ptr [ESP + 0x28]
 0042b84b  eb 03                    JMP 0x0042b850
+0042b84d  8d 49 00                 ; alignment pad
 0042b850  0f b7 14 4b              MOVZX EDX,word ptr [EBX + ECX*0x2]
 0042b854  8d 44 10 02              LEA EAX,[EAX + EDX*0x1 + 0x2]
 0042b858  3b c6                    CMP EAX,ESI
@@ -810,6 +812,7 @@
 0042be64  85 ff                    TEST EDI,EDI
 0042be66  7e 16                    JLE 0x0042be7e
 0042be68  eb 06                    JMP 0x0042be70
+0042be6a  8d 9b 00 00 00 00        ; alignment pad
 0042be70  8b 44 b4 50              MOV EAX,dword ptr [ESP + ESI*0x4 + 0x50]
 0042be74  e8 97 b7 ff ff           CALL 0x00427610
 0042be79  46                       INC ESI

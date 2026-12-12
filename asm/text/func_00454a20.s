@@ -1,4 +1,4 @@
-; FUN_00454a20 @ 0x00454a20, 668 bytes
+; FUN_00454a20 @ 0x00454a20, 674 bytes
 00454a20  81 ec c0 00 00 00        SUB ESP,0xc0
 00454a26  53                       PUSH EBX
 00454a27  8b 9c 24 c8 00 00 00     MOV EBX,dword ptr [ESP + 0xc8]
@@ -47,6 +47,7 @@
 00454ab6  83 c4 10                 ADD ESP,0x10
 00454ab9  33 c0                    XOR EAX,EAX
 00454abb  eb 03                    JMP 0x00454ac0
+00454abd  8d 49 00                 ; alignment pad
 00454ac0  8b 4c 84 50              MOV ECX,dword ptr [ESP + EAX*0x4 + 0x50]
 00454ac4  85 c9                    TEST ECX,ECX
 00454ac6  75 12                    JNZ 0x00454ada
@@ -104,6 +105,7 @@
 00454b66  83 c4 24                 ADD ESP,0x24
 00454b69  33 c0                    XOR EAX,EAX
 00454b6b  eb 03                    JMP 0x00454b70
+00454b6d  8d 49 00                 ; alignment pad
 00454b70  8b 4c 84 50              MOV ECX,dword ptr [ESP + EAX*0x4 + 0x50]
 00454b74  85 c9                    TEST ECX,ECX
 00454b76  75 23                    JNZ 0x00454b9b

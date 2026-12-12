@@ -1,4 +1,4 @@
-; FUN_004872a0 @ 0x004872a0, 667 bytes
+; FUN_004872a0 @ 0x004872a0, 673 bytes
 004872a0  a1 38 c4 4f 00           MOV EAX,[0x004fc438]
 004872a5  83 ec 40                 SUB ESP,0x40
 004872a8  55                       PUSH EBP
@@ -109,6 +109,7 @@
 00487411  74 5f                    JZ 0x00487472
 00487413  bf 01 00 00 00           MOV EDI,0x1
 00487418  eb 06                    JMP 0x00487420
+0048741a  8d 9b 00 00 00 00        ; alignment pad
 00487420  66 8b 85 22 30 00 00     MOV AX,word ptr [EBP + 0x3022]
 00487427  66 03 c7                 ADD AX,DI
 0048742a  66 3d d0 07              CMP AX,0x7d0

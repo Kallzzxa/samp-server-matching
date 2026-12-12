@@ -1,4 +1,4 @@
-; __tzset_lk @ 0x004a8cfc, 666 bytes
+; __tzset_lk @ 0x004a8cfc, 680 bytes
 004a8cfc  6a 18                    PUSH 0x18
 004a8cfe  68 98 45 4c 00           PUSH 0x4c4598
 004a8d03  e8 98 ad ff ff           CALL 0x004a3aa0
@@ -163,6 +163,7 @@
 004a8f0b  59                       POP ECX
 004a8f0c  59                       POP ECX
 004a8f0d  e9 8c 00 00 00           JMP 0x004a8f9e
+004a8f12  8b 75 dc 33 ff 6a 07 e8 9c aa ff ff 59 c3 ; alignment pad
 004a8f20  80 3e 3a                 CMP byte ptr [ESI],0x3a
 004a8f23  75 3e                    JNZ 0x004a8f63
 004a8f25  46                       INC ESI

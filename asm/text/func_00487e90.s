@@ -1,9 +1,10 @@
-; FUN_00487e90 @ 0x00487e90, 200 bytes
+; FUN_00487e90 @ 0x00487e90, 208 bytes
 00487e90  53                       PUSH EBX
 00487e91  56                       PUSH ESI
 00487e92  8b d9                    MOV EBX,ECX
 00487e94  33 f6                    XOR ESI,ESI
 00487e96  eb 08                    JMP 0x00487ea0
+00487e98  8d a4 24 00 00 00 00 90  ; alignment pad
 00487ea0  0f b7 c6                 MOVZX EAX,SI
 00487ea3  8b 8c 83 00 84 00 00     MOV ECX,dword ptr [EBX + EAX*0x4 + 0x8400]
 00487eaa  85 c9                    TEST ECX,ECX

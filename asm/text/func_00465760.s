@@ -1,4 +1,4 @@
-; FUN_00465760 @ 0x00465760, 71 bytes
+; FUN_00465760 @ 0x00465760, 74 bytes
 00465760  53                       PUSH EBX
 00465761  8b 5c 24 08              MOV EBX,dword ptr [ESP + 0x8]
 00465765  56                       PUSH ESI
@@ -6,6 +6,7 @@
 00465767  8b f9                    MOV EDI,ECX
 00465769  33 f6                    XOR ESI,ESI
 0046576b  eb 03                    JMP 0x00465770
+0046576d  8d 49 00                 ; alignment pad
 00465770  66 81 fe d0 07           CMP SI,0x7d0
 00465775  73 24                    JNC 0x0046579b
 00465777  0f b7 c6                 MOVZX EAX,SI

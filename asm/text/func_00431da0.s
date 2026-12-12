@@ -1,4 +1,4 @@
-; FUN_00431da0 @ 0x00431da0, 2173 bytes
+; FUN_00431da0 @ 0x00431da0, 2176 bytes
 00431da0  83 ec 6c                 SUB ESP,0x6c
 00431da3  55                       PUSH EBP
 00431da4  8b 6c 24 74              MOV EBP,dword ptr [ESP + 0x74]
@@ -36,6 +36,7 @@
 00431e15  eb 09                    JMP 0x00431e20
 00431e17  8b 4c 24 7c              MOV ECX,dword ptr [ESP + 0x7c]
 00431e1b  eb 03                    JMP 0x00431e20
+00431e1d  8d 49 00                 ; alignment pad
 00431e20  8b 45 00                 MOV EAX,dword ptr [EBP]
 00431e23  8b 74 24 10              MOV ESI,dword ptr [ESP + 0x10]
 00431e27  3b 30                    CMP ESI,dword ptr [EAX]

@@ -1,4 +1,4 @@
-; __commit @ 0x004a3860, 177 bytes
+; __commit @ 0x004a3860, 188 bytes
 004a3860  6a 0c                    PUSH 0xc
 004a3862  68 b0 07 4c 00           PUSH 0x4c07b0
 004a3867  e8 34 02 00 00           CALL 0x004a3aa0
@@ -45,6 +45,7 @@
 004a38f3  e8 08 00 00 00           CALL 0x004a3900
 004a38f8  8b 45 e4                 MOV EAX,dword ptr [EBP + -0x1c]
 004a38fb  eb 19                    JMP 0x004a3916
+004a38fd  8b 5d 08 53 e8 3a 8a 00 00 59 c3 ; alignment pad
 004a3908  e8 8e 26 00 00           CALL 0x004a5f9b
 004a390d  c7 00 09 00 00 00        MOV dword ptr [EAX],0x9
 004a3913  83 c8 ff                 OR EAX,0xffffffff

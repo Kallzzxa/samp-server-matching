@@ -1,4 +1,4 @@
-; FUN_0049b690 @ 0x0049b690, 134 bytes
+; FUN_0049b690 @ 0x0049b690, 140 bytes
 0049b690  57                       PUSH EDI
 0049b691  8b 7c 24 10              MOV EDI,dword ptr [ESP + 0x10]
 0049b695  33 c0                    XOR EAX,EAX
@@ -22,6 +22,7 @@
 0049b6c4  3b f5                    CMP ESI,EBP
 0049b6c6  73 45                    JNC 0x0049b70d
 0049b6c8  eb 06                    JMP 0x0049b6d0
+0049b6ca  8d 9b 00 00 00 00        ; alignment pad
 0049b6d0  8b 4c 24 18              MOV ECX,dword ptr [ESP + 0x18]
 0049b6d4  8d 54 24 2c              LEA EDX,[ESP + 0x2c]
 0049b6d8  52                       PUSH EDX

@@ -1,4 +1,4 @@
-; FUN_00499090 @ 0x00499090, 519 bytes
+; FUN_00499090 @ 0x00499090, 527 bytes
 00499090  6a ff                    PUSH -0x1
 00499092  68 6b 1c 4b 00           PUSH 0x4b1c6b
 00499097  64 a1 00 00 00 00        MOV EAX,FS:[0x0]
@@ -57,6 +57,7 @@
 0049916e  0f 8c a9 00 00 00        JL 0x0049921d
 00499174  33 ff                    XOR EDI,EDI
 00499176  eb 08                    JMP 0x00499180
+00499178  8d a4 24 00 00 00 00 90  ; alignment pad
 00499180  66 81 fd e8 03           CMP BP,0x3e8
 00499185  0f 83 86 00 00 00        JNC 0x00499211
 0049918b  8b 8c be e4 4d 02 00     MOV ECX,dword ptr [ESI + EDI*0x4 + 0x24de4]

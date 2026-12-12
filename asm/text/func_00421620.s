@@ -1,4 +1,4 @@
-; FUN_00421620 @ 0x00421620, 164 bytes
+; FUN_00421620 @ 0x00421620, 170 bytes
 00421620  51                       PUSH ECX
 00421621  53                       PUSH EBX
 00421622  55                       PUSH EBP
@@ -32,6 +32,7 @@
 00421663  c3                       RET
 00421664  8b 54 24 1c              MOV EDX,dword ptr [ESP + 0x1c]
 00421668  eb 06                    JMP 0x00421670
+0042166a  8d 9b 00 00 00 00        ; alignment pad
 00421670  8b c6                    MOV EAX,ESI
 00421672  8b ca                    MOV ECX,EDX
 00421674  e8 77 c0 fe ff           CALL 0x0040d6f0

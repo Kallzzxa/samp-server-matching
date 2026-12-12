@@ -1,4 +1,4 @@
-; FUN_0040f4b0 @ 0x0040f4b0, 897 bytes
+; FUN_0040f4b0 @ 0x0040f4b0, 905 bytes
 0040f4b0  83 ec 0c                 SUB ESP,0xc
 0040f4b3  53                       PUSH EBX
 0040f4b4  8b 5c 24 1c              MOV EBX,dword ptr [ESP + 0x1c]
@@ -67,6 +67,7 @@
 0040f593  85 c0                    TEST EAX,EAX
 0040f595  0f 84 55 01 00 00        JZ 0x0040f6f0
 0040f59b  eb 03                    JMP 0x0040f5a0
+0040f59d  8d 49 00                 ; alignment pad
 0040f5a0  83 f8 5d                 CMP EAX,0x5d
 0040f5a3  74 56                    JZ 0x0040f5fb
 0040f5a5  83 f8 2d                 CMP EAX,0x2d
@@ -266,6 +267,7 @@
 0040f7c6  5b                       POP EBX
 0040f7c7  83 c4 0c                 ADD ESP,0xc
 0040f7ca  c3                       RET
+0040f7cb  eb 03 8d 49 00           ; alignment pad
 0040f7d0  3b c6                    CMP EAX,ESI
 0040f7d2  74 19                    JZ 0x0040f7ed
 0040f7d4  8b 54 24 24              MOV EDX,dword ptr [ESP + 0x24]

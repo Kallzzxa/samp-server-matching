@@ -1,4 +1,4 @@
-; FUN_0042d4b0 @ 0x0042d4b0, 271 bytes
+; FUN_0042d4b0 @ 0x0042d4b0, 278 bytes
 0042d4b0  53                       PUSH EBX
 0042d4b1  57                       PUSH EDI
 0042d4b2  8b 7c 24 0c              MOV EDI,dword ptr [ESP + 0xc]
@@ -57,6 +57,7 @@
 0042d556  5f                       POP EDI
 0042d557  5b                       POP EBX
 0042d558  c3                       RET
+0042d559  8d a4 24 00 00 00 00     ; alignment pad
 0042d560  66 3b c3                 CMP AX,BX
 0042d563  74 39                    JZ 0x0042d59e
 0042d565  8b f7                    MOV ESI,EDI

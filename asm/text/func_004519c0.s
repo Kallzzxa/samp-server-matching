@@ -1,4 +1,4 @@
-; FUN_004519c0 @ 0x004519c0, 383 bytes
+; FUN_004519c0 @ 0x004519c0, 386 bytes
 004519c0  83 ec 10                 SUB ESP,0x10
 004519c3  53                       PUSH EBX
 004519c4  55                       PUSH EBP
@@ -116,6 +116,7 @@
 00451b07  8b cb                    MOV ECX,EBX
 00451b09  8b d0                    MOV EDX,EAX
 00451b0b  eb 03                    JMP 0x00451b10
+00451b0d  8d 49 00                 ; alignment pad
 00451b10  8a 01                    MOV AL,byte ptr [ECX]
 00451b12  41                       INC ECX
 00451b13  88 02                    MOV byte ptr [EDX],AL

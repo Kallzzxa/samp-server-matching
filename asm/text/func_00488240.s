@@ -1,4 +1,4 @@
-; FUN_00488240 @ 0x00488240, 279 bytes
+; FUN_00488240 @ 0x00488240, 282 bytes
 00488240  64 a1 00 00 00 00        MOV EAX,FS:[0x0]
 00488246  6a ff                    PUSH -0x1
 00488248  68 7b 18 4b 00           PUSH 0x4b187b
@@ -12,6 +12,7 @@
 00488266  8b f1                    MOV ESI,ECX
 00488268  8d 50 01                 LEA EDX,[EAX + 0x1]
 0048826b  eb 03                    JMP 0x00488270
+0048826d  8d 49 00                 ; alignment pad
 00488270  8a 08                    MOV CL,byte ptr [EAX]
 00488272  40                       INC EAX
 00488273  84 c9                    TEST CL,CL

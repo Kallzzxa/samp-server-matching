@@ -1,4 +1,4 @@
-; FUN_004305d0 @ 0x004305d0, 172 bytes
+; FUN_004305d0 @ 0x004305d0, 175 bytes
 004305d0  83 ec 08                 SUB ESP,0x8
 004305d3  56                       PUSH ESI
 004305d4  57                       PUSH EDI
@@ -23,6 +23,7 @@
 00430609  53                       PUSH EBX
 0043060a  55                       PUSH EBP
 0043060b  eb 03                    JMP 0x00430610
+0043060d  8d 49 00                 ; alignment pad
 00430610  80 3f 00                 CMP byte ptr [EDI],0x0
 00430613  74 62                    JZ 0x00430677
 00430615  8b df                    MOV EBX,EDI

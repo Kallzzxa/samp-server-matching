@@ -1,4 +1,4 @@
-; FUN_00460230 @ 0x00460230, 1734 bytes
+; FUN_00460230 @ 0x00460230, 1746 bytes
 00460230  55                       PUSH EBP
 00460231  8b ec                    MOV EBP,ESP
 00460233  83 e4 f8                 AND ESP,0xfffffff8
@@ -404,6 +404,7 @@
 0046083a  85 c0                    TEST EAX,EAX
 0046083c  0f 86 b7 00 00 00        JBE 0x004608f9
 00460842  eb 0c                    JMP 0x00460850
+00460844  8d a4 24 00 00 00 00 eb 03 8d 49 00 ; alignment pad
 00460850  8b 83 0c 07 00 00        MOV EAX,dword ptr [EBX + 0x70c]
 00460856  8b 04 b0                 MOV EAX,dword ptr [EAX + ESI*0x4]
 00460859  8b 88 dc 05 00 00        MOV ECX,dword ptr [EAX + 0x5dc]
