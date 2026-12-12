@@ -696,3 +696,98 @@ char *Get004053A0(char *p)
     Import004B202C(p, g_sz004ED070, 0x104);
     return g_sz004ED070[0] ? g_sz004ED070 : 0;
 }
+
+// 0x0049d870
+#pragma pack(push, 1)
+struct CUnk0049D870 {
+    char _pad[0xe35];
+    void *m_pp[16];
+    void FreeAll();
+};
+#pragma pack(pop)
+
+void CUnk0049D870::FreeAll()
+{
+    for (int i = 0; i < 16; i++) {
+        if (m_pp[i]) {
+            free(m_pp[i]);
+            m_pp[i] = 0;
+        }
+    }
+}
+
+// 0x0044ea40
+extern void *__cdecl operator new(unsigned int size);
+extern void __cdecl operator delete(void *p);
+
+struct CUnk0044EA40 {
+    void *m_p;
+    int m_4;
+    int m_8;
+    int m_c;
+    void Reserve(int n);
+};
+
+void CUnk0044EA40::Reserve(int n)
+{
+    operator delete(m_p);
+    m_p = operator new(n * 4);
+    m_c = n;
+    m_4 = 0;
+    m_8 = 0;
+}
+
+// 0x0045b5b0
+struct CUnk0045B5B0 {
+    void *m_p;
+    int m_4;
+    int m_8;
+    int m_c;
+    void Reserve(int n);
+};
+
+void CUnk0045B5B0::Reserve(int n)
+{
+    operator delete(m_p);
+    m_p = operator new(n * 8);
+    m_c = n;
+    m_4 = 0;
+    m_8 = 0;
+}
+
+// 0x004879b0
+#pragma pack(push, 1)
+struct CUnk004879B0 {
+    char _pad[0x2f96];
+    int m_2f96;
+    int m_2f9a;
+    int m_2f9e;
+    int m_2fa2;
+    void Helper00485950(int v);
+    void Set(int a, int b, int c, int d);
+};
+#pragma pack(pop)
+
+void CUnk004879B0::Set(int a, int b, int c, int d)
+{
+    m_2f96 = a;
+    m_2f9a = b;
+    m_2f9e = c;
+    m_2fa2 = d;
+    Helper00485950(1);
+}
+
+// 0x0045ae40
+extern int g_i004CAC5C;
+extern int g_arr004ED7D0[];
+
+void Seed0045AE40(int v)
+{
+    v |= 1;
+    g_i004CAC5C = 0;
+    g_arr004ED7D0[0] = v;
+    for (int i = 1; i < 0x270; i++) {
+        v *= 0x10DCD;
+        g_arr004ED7D0[i] = v;
+    }
+}

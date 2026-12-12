@@ -179,7 +179,7 @@ struct CUnk00421170 {
 
 int Min00421170(int a, CUnk00421170 *p)
 {
-    return p->m_4 < p->m_8 ? p->m_4 : p->m_8;
+    return p->m_4 <= p->m_8 ? p->m_4 : p->m_8;
 }
 
 // 0x00421190
@@ -191,7 +191,7 @@ struct CUnk00421190 {
 
 int Max00421190(int a, CUnk00421190 *p)
 {
-    return p->m_4 > p->m_8 ? p->m_4 : p->m_8;
+    return p->m_4 >= p->m_8 ? p->m_4 : p->m_8;
 }
 
 // 0x004023d0
@@ -219,13 +219,160 @@ unsigned char __stdcall Wrap00402410(int x)
 }
 
 // 0x0040dbf0
+#pragma pack(push, 1)
 struct CUnk0040DBF0 {
     char _pad[0x34];
     unsigned __int64 m_qw;
     void Set(unsigned int v);
 };
+#pragma pack(pop)
 
 void CUnk0040DBF0::Set(unsigned int v)
 {
     m_qw = (unsigned __int64)v * 1000;
+}
+
+// 0x00415690
+struct CUnk00415690 {
+    char _pad[0xc];
+    int m_c;
+    int m_10;
+    unsigned char m_b14;
+    void Init(int *p, int v);
+};
+
+void CUnk00415690::Init(int *p, int v)
+{
+    m_c = v;
+    m_10 = *p;
+    m_b14 = 1;
+}
+
+// 0x00404600
+#pragma pack(push, 1)
+struct CUnk00404600 {
+    char _pad[0xc1a];
+    int m_ic1a;
+    void ClearIf(int v);
+};
+#pragma pack(pop)
+
+void CUnk00404600::ClearIf(int v)
+{
+    if (m_ic1a == v) {
+        m_ic1a = 0;
+    }
+}
+
+// 0x00401170
+struct CUnk00401170 {
+    char _pad0[0x4];
+    int m_i4;
+    char _pad1[0x4];
+    void *m_pc;
+    unsigned char m_b10;
+    void Free();
+};
+
+void CUnk00401170::Free()
+{
+    if (m_b10 && m_i4 > 2048) {
+        free(m_pc);
+    }
+}
+
+// 0x00404e70
+void Dec00404E70(int *p)
+{
+    for (unsigned int i = 0; i < 4; i++) {
+        if (p[i]-- != 0) {
+            break;
+        }
+    }
+}
+
+// 0x00404ee0
+void Dec00404EE0(int *p)
+{
+    for (unsigned int i = 0; i < 8; i++) {
+        if (p[i]-- != 0) {
+            break;
+        }
+    }
+}
+
+// 0x00426653
+struct CUnk00426653 {
+    virtual ~CUnk00426653();
+};
+
+__declspec(noinline) CUnk00426653::~CUnk00426653() {}
+
+// 0x004266b5
+struct CUnk004266B5 {
+    virtual ~CUnk004266B5();
+};
+
+__declspec(noinline) CUnk004266B5::~CUnk004266B5() {}
+
+// 0x00403240
+struct CElem00403240 {
+    unsigned char m_b0;
+    char _pad[0x119];
+};
+
+struct CUnk00403240 {
+    char _pad[0x100c];
+    CElem00403240 m_arr[1];
+    int FindFree();
+};
+
+int CUnk00403240::FindFree()
+{
+    for (int i = 0; i < 32; i++) {
+        if (!m_arr[i].m_b0) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+// 0x004041c0
+struct CId004041C0 {
+    unsigned long binaryAddress;
+    unsigned short port;
+    void CopyTo(CId004041C0 *p)
+    {
+        p->binaryAddress = binaryAddress;
+        p->port = port;
+    }
+};
+
+#pragma pack(push, 1)
+struct CUnk004041C0 {
+    char _pad[0x22d];
+    CId004041C0 m_id;
+    void Get(CId004041C0 *p);
+};
+#pragma pack(pop)
+
+void CUnk004041C0::Get(CId004041C0 *p)
+{
+    m_id.CopyTo(p);
+}
+
+// 0x00413330
+extern void __fastcall Delete004107F0(void *p);
+
+struct CUnk00413330 {
+    void Dtor00413200(int flag);
+    void Destroy(unsigned char bDelete);
+};
+
+void CUnk00413330::Destroy(unsigned char bDelete)
+{
+    Dtor00413200(1);
+    if (bDelete) {
+        Delete004107F0(this);
+    }
 }
