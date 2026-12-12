@@ -295,12 +295,14 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
             // compares, movzx edx,bx, push ebx to the
             // distance call); the ushort idd forced a
             // movzx load (+4 obj).
-            int idd = id;
+            // R13: R12 int idd reverted (266 -> 250, past
+            // orig 262); back to the ushort idd form.
+            unsigned short idd = id;
             do {
                 if ((unsigned short)i < 1000 && m_8->m_24de4[i] &&
-                    (unsigned short)i != (unsigned short)idd &&
-                    (unsigned short)idd < 1000 &&
-                    *(char *)((unsigned short)idd +
+                    (unsigned short)i != idd &&
+                    idd < 1000 &&
+                    *(char *)(idd +
                               ((int)m_8->m_25d84[i] + 0x155))) {
                     // R10: V58+V7 duplicated in both arms
                     // with the distance test negated (orig
@@ -379,10 +381,16 @@ void CUnk00493E50::Wrap(int a, unsigned short vehicle,
                 // bp,word [except] / mov edx,[vehicle]).
                 int aa = a;
                 do {
-                    if (i < 1000 && m_8->m_24de4[i] && i != except &&
-                        m_8->m_25d84[i] &&
+                    // R13: pool reloaded into a loop-local
+                    // (orig mov ecx,[esi+8] once per
+                    // iteration, both arrays indexed off
+                    // ecx); m_8-> per test was same-size,
+                    // bytes off.
+                    CPlayerPool35 *p = m_8;
+                    if (i < 1000 && p->m_24de4[i] && i != except &&
+                        p->m_25d84[i] &&
                         *(char *)(vehicle +
-                                  ((int)m_8->m_25d84[i] + 0x53d))) {
+                                  ((int)p->m_25d84[i] + 0x53d))) {
                         m_40->V7(aa, 1, 7, 1, *m_40->V58(&pid, i), 0);
                     }
                 } while (++i <= highest);
@@ -480,12 +488,20 @@ void CUnk00495280::Wrap(CPacket35 *packet)
                 gm = m_0;
                 if (fs) {
                 if (gm) {
-                    if (!fs->Method0046BF30(packet->m_0) ||
-                        !gm->Method0046EB60(packet->m_0)) {
-                        if (m_8->Method00463DA0(packet->m_0)) {
-                            player->m_2d55 = 0;
+                    // R13: explicit goto mirroring orig
+                    // branches (bf30 zero falls into the
+                    // 63da0 block, eb60 nonzero jumps to
+                    // the end); the || compound was
+                    // same-size, bytes off.
+                    if (fs->Method0046BF30(packet->m_0)) {
+                        if (gm->Method0046EB60(packet->m_0)) {
+                            goto done495280;
                         }
                     }
+                    if (m_8->Method00463DA0(packet->m_0)) {
+                        player->m_2d55 = 0;
+                    }
+                done495280:;
                 }
                 }
             }
@@ -672,11 +688,15 @@ void Func00497890(CArg00497890 *arg)
     // ax,0x3e8/jnc straight off the V57 return, movzx
     // eax,ax for the pool indexing); the separate id
     // initializer was same-size, bytes off.
-    unsigned short id;
+    // R13: id as a plain int with the bound test cast
+    // back to ushort (orig cmp ax,0x3e8/jnc then movzx
+    // eax,ax once, eax indexing both pool arrays); the
+    // ushort id was +2.
+    int id;
     // R10: nested tests (orig cmp ax,0x3e8/jnc, then each
     // pool array tested with its own jz to the epilogue);
     // the && compound was same-size, bytes off.
-    if ((id = g_0051C18C_35->V57(pid)) < 1000) {
+    if ((unsigned short)(id = g_0051C18C_35->V57(pid)) < 1000) {
         if (pool->m_24de4[id]) {
             if (pool->m_2cecc[id]) {
                 // R11: global pid copied into a local
@@ -894,7 +914,11 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
             return this;
         }
     check49aec0:
-        if (n == 0) {
+        // R13: shared retest through a volatile cast
+        // (orig test edi,edi/jbe epilogue reached from
+        // both arms); the plain retest was folded away
+        // on the cap>=n arm (-5).
+        if (*(volatile unsigned int *)&n == 0) {
             return this;
         }
         // R4: _Myptr() evaluated inline in the memmove
@@ -1129,11 +1153,16 @@ int Func0049B2C0(unsigned int *a, unsigned int *b,
     // push ebx/esi/edi / jnc past the throw / sub eax,ecx
     // / mov [aLen],eax, eax/ecx live across the pushes);
     // the trailing subtract reloaded aLen/bLen (+2).
-    if (aLen < bLen) {
-        THROW35(0x1c3);
+    // R13: empty then-arm with the subtract at the join
+    // (orig cmp eax,ecx / push ebx/esi/edi / jnc past
+    // the throw / sub eax,ecx / mov [aLen],eax, eax/ecx
+    // live across the pushes); the R12 else-arm
+    // subtract was +2.
+    if (aLen >= bLen) {
     } else {
-        aLen -= bLen;
+        THROW35(0x1c3);
     }
+    aLen -= bLen;
     __asm {
         push ebx
         push esi
@@ -1195,11 +1224,16 @@ int Func0049B340(unsigned int *a, unsigned int *b,
     // push ebx/esi/edi / jnc past the throw / sub eax,ecx
     // / mov [aLen],eax, eax/ecx live across the pushes);
     // the trailing subtract reloaded aLen/bLen (+2).
-    if (aLen < bLen) {
-        THROW35(0x306);
+    // R13: empty then-arm with the subtract at the join
+    // (orig cmp eax,ecx / push ebx/esi/edi / jnc past
+    // the throw / sub eax,ecx / mov [aLen],eax, eax/ecx
+    // live across the pushes); the R12 else-arm
+    // subtract was +2.
+    if (aLen >= bLen) {
     } else {
-        aLen -= bLen;
+        THROW35(0x306);
     }
+    aLen -= bLen;
     __asm {
         push ebx
         push esi
@@ -1310,16 +1344,21 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     // lea eax,&tmp[97], sub esi,3 / sub eax,0xc, test
     // esi,esi/jg, dec/sub-2 exit fixups, tmp[0] never
     // scan-tested); every rolled form stayed -8.
+    // R13: scan through a descending pointer (orig lea
+    // eax,&tmp[97], tests [eax+8]/[eax+4]/[eax], sub
+    // esi,3 / sub eax,0xc, dec/sub-2 exit fixups); the
+    // R9 indexed triple test was -7.
     int i;
-    for (i = 99; i > 0; i -= 3) {
-        if (tmp[i] != 0) {
+    unsigned int *sp = &tmp[97];
+    for (i = 99; i > 0; i -= 3, sp -= 3) {
+        if (sp[2] != 0) {
             break;
         }
-        if (tmp[i - 1] != 0) {
+        if (sp[1] != 0) {
             i--;
             break;
         }
-        if (tmp[i - 2] != 0) {
+        if (sp[0] != 0) {
             i -= 2;
             break;
         }
@@ -1464,9 +1503,16 @@ loop49b5c0:
         // ecx, _Ptr reloaded, test eax / sub eax,ecx);
         // the twin ternaries let VC merge the evals
         // and fold pos to 0 (-19).
-        char *p = str->dataFrom(bufp);
-        char *q = str->dataFrom(bufp);
-        unsigned int pos = p ? (unsigned int)(p - q) : 0;
+        // R13: begin iterator materialized as an object
+        // (orig two _Myptr() evals, eax then ecx, cap
+        // CSE'd in ecx, test eax / sub eax,ecx); the
+        // p/q locals let VC prove p == q and fold pos
+        // to 0 (-19).
+        struct It49B5C0 { char *p; } it49;
+        it49.p = str->dataFrom(bufp);
+        unsigned int pos =
+            it49.p ? (unsigned int)(it49.p - str->dataFrom(bufp))
+                   : 0;
         // R9: ch passed without the char cast (orig push
         // edx straight from the lea ch computation).
         str->Method0049AEC0(pos, 1, ch);
@@ -1542,6 +1588,18 @@ struct CStr0049B860 {
         m_buf[0] = 0;
         Assign(other, pos, count);
     }
+    // R13: pointer-arg assign ctor (orig push -1 /
+    // push 0 / lea eax,s interleaved with the return
+    // slot stores, push eax / mov ecx,esi before the
+    // Assign call); the reference-arg form was +8.
+    __forceinline CStr0049B860(const CStr0049B860 *other,
+                               unsigned int pos,
+                               unsigned int count) throw() {
+        m_cap = 15;
+        m_size = 0;
+        m_buf[0] = 0;
+        Assign(*other, pos, count);
+    }
     __forceinline ~CStr0049B860() throw() {
         if (m_cap >= 0x10) {
             Helper004A1368(m_ptr);
@@ -1590,7 +1648,7 @@ CStr0049B860 CUnk0049B860::Method0049B860(int radix)
     // was +8.
     CStr0049B860 s;
     Method0049B5C0(&s, radix);
-    return CStr0049B860(s, 0, (unsigned int)-1);
+    return CStr0049B860(&s, 0, (unsigned int)-1);
 }
 
 // ---- 0x0049d770 (ctor) / 0x0049dbb0 (add element) ----
@@ -1787,13 +1845,18 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     // stores; interleaving the t9/t8 declarations with
     // the stores was same-size, bytes off.
     {
+        // R13: tail temps interleaved with the stores
+        // in orig load/store order (al=a6 / dl=a5 /
+        // ecx=a7 / store cd / al=a9 / store cc / edx=a8
+        // / store d6/ce/d2); all-temps-up-front was
+        // same-size, bytes off.
         unsigned char t6 = a6;
         unsigned char t5 = a5;
         int t7 = a7;
-        unsigned char t9 = a9;
-        int t8 = a8;
         e->m_cd = t6;
+        unsigned char t9 = a9;
         e->m_cc = t5;
+        int t8 = a8;
         e->m_d6 = t9;
         e->m_ce = t7;
         e->m_d2 = t8;

@@ -216,7 +216,10 @@ __declspec(noinline) static void Func00401240(int len,
     // tail slot [ESP+4]/[ESP+0xc] load-store around the
     // queue insert comes from the frame layout alone).
     int tail = sp;
-    while (len > 0) {
+    // B18R13: guarded do-while outer loop (orig test EAX /
+    // jle exit before push EBX/ESI, bottom test EAX / jg
+    // back; plain while form same-size mismatch).
+    if (len > 0) do {
         value = 0;
         shift = 0;
         do {
@@ -286,13 +289,15 @@ __declspec(noinline) static void Func00401240(int len,
                 *(int *)(buf + d) = value;
             }
         }
-    }
+    } while (len > 0);
 }
 
 // 0x00401320: validate header, relocate (amx_Init-like)
 int Func00401320(CAmx29 *amx, char *hdr)
 {
-    if (amx->m_28 & 0x8000)
+    // B18R13: low-word sign test (orig mov EAX,[EBX+0x28] /
+    // test AH,AH / jns; & 0x8000 form obj 223 vs orig 222).
+    if ((short)amx->m_28 < 0)
         return 0x16;
     if (*(unsigned short *)(hdr + 4) != 0xf1e0)
         return 0x11;
@@ -555,7 +560,10 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
         // Round 10: ternary pad reverted (obj 194 vs orig
         // 182, R9 regression; if/else pad with the R9
         // shift/divide-before-inc order kept).
-        register char pad;
+        // B18R13: pad plain int (orig pad=AL only, BL/BH
+        // copies from the memset expansion; register char
+        // pad obj 193 vs orig 182).
+        int pad;
         if (w < 0) {
             pad = '0';
             w = -w;
@@ -650,8 +658,10 @@ __declspec(noinline) static int Func00403D30(int *state, char *sign,
     register char *fill2 = fill;
     register int *state2 = state;
     register char *sign2 = sign;
-    register int *width2 = width;
+    // B18R13: prec alias declared before width (orig
+    // prec=ESI / width=EDI; width-first order same-size).
     register int *prec2 = prec;
+    register int *width2 = width;
     switch (st) {
     case 0:
         if (c2 != '%')
@@ -692,13 +702,11 @@ __declspec(noinline) static int Func00403D30(int *state, char *sign,
             return 0;
         }
         return 1;
-    // Round 12: explicit default arm inside the switch
-    // (orig default block xor EAX,EAX / pop EBP / ret at
-    // the function tail after case 3; trailing return 0
-    // after the switch same-size mismatch).
-    default:
-        return 0;
     }
+    // B18R13: R12 default-in-switch reverted (same-size
+    // 204 -> obj 208; orig default xor EAX,EAX / pop EBP /
+    // ret is the fallthrough after case 3).
+    return 0;
 }
 
 // 0x004041B0: find value or negated value (edi = array, ebx = count,
@@ -1007,7 +1015,12 @@ int Func00405770(void *amx, void *nodep)
             n = Func00405340(size, (short)pack,
                              (short)pack,
                              (char *)node->m_4, buf);
-            Func00403250((char *)cell, buf, pack, 0, size);
+            // B18R13: pack reloaded from the field for the
+            // 0x403250 push only (orig mov ECX,[ESI+0x10]
+            // again after 0x405340, cell reloaded to EDX;
+            // hoisted pack local same-size mismatch, full
+            // de-hoist was obj 204).
+            Func00403250((char *)cell, buf, node->m_10, 0, size);
             return n;
         }
         return Helper00404EF0(cell, (void *)node->m_4, size, 1);
@@ -1173,7 +1186,11 @@ unpack:
     {
         int *src = cell;
         int *dst = cell2;
-        result = Func00406100(src, len, dst);
+        // B18R13: volatile len read at the 0x406100 call
+        // only (orig mov EDI,[cell] / mov EAX,[cell2] /
+        // mov EDX,[len] reload order; plain len ref with
+        // src/dst temps obj 160 vs orig 168).
+        result = Func00406100(src, *(volatile int *)&len, dst);
     }
     if (!result)
         return len;
@@ -1273,7 +1290,12 @@ int Func00406850(void *amx, void *nodep)
             // (char *)count + i addition canonicalised to
             // [ESI+EDI] in B18R2).
             int idx = (int)&((char *)count)[i];
-            c = *Func00406170(idx, (char *)cell);
+            // B18R13: volatile cell read for the source
+            // 0x406170 call (orig cell slot reloaded to EDX
+            // at the packed-loop back edge, EDX base for
+            // both calls; plain cell same-size mismatch).
+            c = *Func00406170(idx,
+                              (char *)*(int *volatile *)&cell);
             // Round 11: named dst temp (orig mov EAX,ESI /
             // call 0x406170 / test BL,BL / mov [EAX],BL,
             // dst pointer in EAX across the test; direct
@@ -1417,7 +1439,10 @@ __declspec(noinline) static int Func00406D10(int len, char *volatile dstp,
     // the +0x20 add / lea, 0x60 fallthrough, a via ECX
     // and the rest via EAX; inline (x&0x3f) ternary
     // obj 239 vs orig 242).
-    register int t;
+    // B18R13: t plain (orig masked value in EAX/ECX per
+    // output, no dedicated register; register t obj 249
+    // vs orig 242).
+    int t;
     if (n > 0x3f)
         return 0;
     // Round 6: inverted ternary (orig and/jne to the +0x20
@@ -1498,8 +1523,10 @@ __declspec(noinline) static int Func004083A0(char *volatile strp)
     // pushed on the common switch exit, next=EBP
     // pushed after the ch test, i=EAX, quote=CL,
     // ch=DL; plain src/next same-size mismatch).
-    register char *src;
+    // B18R13: next alias declared before src (orig
+    // src=ESI / next=EBP; src-first order same-size).
     register char *next;
+    register char *src;
     if (!str)
         return -1;
     quote = str[0];
@@ -1545,12 +1572,9 @@ __declspec(noinline) static int Func004083A0(char *volatile strp)
         // DL instead of orig CL).
         next = str + 2;
         do {
-            // Round 12: ch reloaded at the loop head
-            // (orig mov DL,[ESI] at 0x4083d2 every
-            // iteration, on top of the mov DL,[ESI+1]
-            // bottom preload/test; preload-only form
-            // same-size mismatch).
-            ch = *src;
+            // B18R13: R12 ch head-reload reverted (same-size
+            // -> obj 171 vs orig 167; preload/bottom reload
+            // form restored).
             if (ch == quote) {
                 if (*next != quote)
                     break;

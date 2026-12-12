@@ -299,7 +299,15 @@ struct CSub00490A40 {
     // the mem-init store alone may anchor the pair
     // without the volatile over-pinning.
     unsigned int m_18;
-    int m_1c;
+    // B18R13: volatile m_1c (volatile m_14 R12 same
+    // size, diff; volatile m_buf/m_18/store-order/
+    // param-order forms all same size). Orig after
+    // Assign: mov eax,[ebp+1c] / mov cl,[esp+20] /
+    // mov [edi+1c],eax / pop edi / mov [esi+2c],cl:
+    // the m_1c store sits between the byte load and
+    // pop edi, as a volatile store that cannot sink
+    // past the outer m_b2c store may anchor it there.
+    volatile int m_1c;
     // Round 8: inline Init method instead of a sub-ctor
     // (R7 placement-new obj 91 vs orig 87: null check
     // test esi,esi/jz +4 and esi/edi swapped; R6 mem-init
@@ -1055,6 +1063,15 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     // the volatile *pp test reloads at the bottom into
     // esi (discarded), and next=*pp reloads in the body
     // reusing eax for the advance mov ecx,eax.
+    // B18R13: guarded do-while over pp+next (for-form
+    // pp+next R12 same size, diff; while/goto/ref/
+    // volatile forms 59-63). Orig entry lea eax,[ecx+c]
+    // / push esi / cmp [eax],0 / jz done, body mov eax,
+    // [eax] / cmp eax,edx / jz done / mov ecx,eax, bottom
+    // mov esi,[ecx+c] prefetch test / lea eax,[ecx+c] /
+    // jnz body: an explicit guard + do-while rotation
+    // mirrors that entry/body/bottom test split exactly,
+    // instead of the for rotation collapsing it.
     CNode00407D30 *volatile *pp = &p->m_c;
     // B18R11: next declared before the loop, assigned
     // inside (pp+next-inside R10 same size, diff;
@@ -1073,12 +1090,15 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     // mov esi,[ecx+c] prefetch test / lea eax,[ecx+c]
     // / jnz: the for rotation puts the pp reseat in
     // the increment, as the bottom lea/test pair.
-    for (; *pp; pp = &p->m_c) {
-        next = *pp;
-        if (next == node) {
-            break;
-        }
-        p = next;
+    if (*pp) {
+        do {
+            next = *pp;
+            if (next == node) {
+                break;
+            }
+            p = next;
+            pp = &p->m_c;
+        } while (*pp);
     }
     if (p->m_c == node) {
         p->m_c = node->m_c;
@@ -1209,7 +1229,15 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
     // may claim eax priority and leave ecx for arr
     // instead of a callee-saved arr.
     int i;
-    int *arr = p->m_c;
+    // B18R13: const arr with member fastcall + i-first
+    // + register v (i-first R12 obj 77 vs orig 71;
+    // const arr was pre-member R2, also 77). Orig ecx=
+    // [edx+c] / [ecx]=1000000 / eax=[edx+4], ecx=arr /
+    // edx=p / eax=i throughout, esi only shrink-wrapped
+    // in loop 2: a const-qualified arr cannot be reseated,
+    // so it may claim caller-saved ecx for the whole body
+    // instead of a callee-saved register (+push/pop/mov).
+    int * const arr = p->m_c;
     arr[0] = 1000000;
     i = p->m_4;
     if (i >= 5) {
@@ -1955,10 +1983,20 @@ void CUnk0046A580::PushBack(const int &value)
     // orig esi=m_4 across both diffs, edx=size,
     // eax=cap, then eax=[ecx+8] rematerialised in
     // each arm, as an end declared after may sink.
+    // B18R13: named begin local tested in the branch
+    // condition, size/cap still via methods (methods +
+    // end R12 obj 74 vs orig 77; begin local with inline
+    // ternaries R7/R9, size/cap locals collapsing R11).
+    // Orig push esi / esi=[ecx+4] / test esi (size) /
+    // test esi / jz slow / eax=cap / cmp edx,eax / jnc
+    // slow, pop esi in both arms: begin kept in esi
+    // across both computations and retested at the
+    // branch should restore push/pop esi + the test.
+    int *begin = m_4;
     int size = Size();
     int cap = Capacity();
     int *end = m_8;
-    if ((unsigned int)size < (unsigned int)cap) {
+    if (begin && (unsigned int)size < (unsigned int)cap) {
         *end = value;
         m_8 = end + 1;
     } else {

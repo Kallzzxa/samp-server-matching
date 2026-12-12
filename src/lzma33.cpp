@@ -67,7 +67,10 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef)
     // edi=m_44; obj 77 vs orig 79 = the missing
     // push/pop edi pair -- plain locals never took a
     // callee-saved seat for the short-lived loads).
-    unsigned int diff = p->m_18;
+    // B18R13: register diff (orig edx=diff/t,
+    // ecx=limit, edi=tmp; plain diff B18R3-R12
+    // obj 77 vs orig 79).
+    register unsigned int diff = p->m_18;
     // B18R7: register pos/avail for the callee-saved
     // seats (orig ebx=pos held to the final add,
     // esi=avail clamped into m_10, edx=diff/t,
@@ -262,10 +265,18 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
                     // add edi,4 / mov [slot],edi;
                     // *dist++ twice B18R11 obj 237 vs
                     // orig 227, plain dist was 217).
+                    // B18R13: plain-copy writes as
+                    // *d++ twice, still one volatile
+                    // read + one store-back (orig edi=
+                    // [slot] / [edi]=len2 / add edi,4 /
+                    // dec ecx / [edi]=ecx / add edi,4 /
+                    // mov [slot],edi; indexed d[0]/d[1]
+                    // + d+2 B18R12 obj 219 vs orig 227,
+                    // *dist++ twice was 237).
                     unsigned int *d = dist;
-                    d[0] = len2;
-                    d[1] = delta - 1;
-                    dist = d + 2;
+                    *d++ = len2;
+                    *d++ = delta - 1;
+                    dist = d;
                     len = len2;
                     if (len2 == lenLimit) {
                         break;
@@ -417,7 +428,11 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                 // xor eax,edi / edi=m_2c / xor edx,eax /
                 // and edx,edi; hash2-first association
                 // + data local B18R11 obj 161 vs 163).
-                unsigned int *hash = p->m_24;
+                // B18R13: register hash base (orig
+                // ecx=m_24 held across both hash
+                // stores; plain hash base B18R2-R12
+                // obj 161 vs orig 163).
+                register unsigned int *hash = p->m_24;
                 unsigned int hashValue =
                     ((unsigned int)data[2] << 8) ^ hash2Value;
                 // B18R10: register mask (orig ecx=hash /
@@ -554,7 +569,11 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, volatile unsigned int
             // 211 vs orig 213, data local only tried
             // in 48b7a0 B18R11).
             unsigned char *data = p->m_0;
-            unsigned int hash2Value =
+            // B18R13: register hash2Value (orig edi=
+            // crc copy, then edi=hash2 copy held to
+            // the masked store; plain hash2
+            // B18R5-R12 obj 211 vs orig 213).
+            register unsigned int hash2Value =
                 p->m_60[data[0]] ^ data[1];
             // B18R6: register mask/oldPos for the
             // callee-saved seats (orig ebx=mask, later
@@ -663,8 +682,14 @@ struct CUnk0048B930 {
 __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, volatile unsigned int count)
 {
     register CUnk0048B930 *p = &pRef;
+    // B18R13: volatile avail local outside the loop
+    // (orig cmp [esi+0x10],4 direct; direct field
+    // test B18R2-R12 obj 164 vs orig 171, volatile
+    // avail slot shape is the 48b850 pattern).
+    volatile unsigned int avail;
     do {
-        if (p->m_10 < 4) {
+        avail = p->m_10;
+        if (avail < 4) {
             Func0048B160((CUnk0048B160 *)p);
         } else {
             // R8: mask/pos locals before the hash calc (orig

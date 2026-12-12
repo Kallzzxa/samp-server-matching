@@ -609,31 +609,34 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 for (;;) {
                     if (heap->m_4)
                         heap->m_8 = heap->m_4;
-                    // Round 12 fresh +2 lever (R11 scalar
-                    // decl reorder inert, obj 2611 vs orig
-                    // 2613; pluginTime plain local and
-                    // unsigned char channel kept): volatile
-                    // heap count. Orig keeps count in a
-                    // stack slot (mov [esp+0x14],eax at
+                    // Round 13 (B18R13): R12 volatile
+                    // count REVERTED (obj 2639 vs orig
+                    // 2613, overshot the 2611 base --
+                    // volatile reloads at every test).
+                    // Fresh +2 lever: count via a pointer
+                    // local. Orig keeps count in a stack
+                    // slot (mov [esp+0x14],eax at
                     // 0x45ffd6, reusing the packet slot;
-                    // test eax,eax/jle at 0x45ffce; loop
-                    // tail dec dword ptr [esp+0x14] /
-                    // jnz at 0x460016), never in a register
-                    // across Extract/Advance. A plain local
-                    // lets VC keep count register-resident
-                    // (dec reg/jnz, shorter); volatile
-                    // forces the orig slot store + memory
-                    // dec. Predicted 2611 -> ~2613; risk
-                    // inert if VC already slot-homes count
-                    // under register pressure (esi=this,
-                    // edi=heap, ebp=&m_254[channel] in
-                    // orig), overshoot if it also blocks
-                    // the loop rotation. No EH-scope change.
-                    volatile int count = heap->m_0;
+                    // loop tail dec dword ptr [esp+0x14]
+                    // / jnz at 0x460016), never in a
+                    // register across Extract/Advance.
+                    // Taking &count forces VC7.1 to
+                    // slot-home count and emit the memory
+                    // dec, without volatile's per-test
+                    // reloads; channel stays unsigned
+                    // char (int channel was -24) and
+                    // pluginTime stays plain (volatile
+                    // overshot). Predicted 2611 -> ~2613;
+                    // risk inert if VC sees through the
+                    // pointer, overshoot if the pointer
+                    // itself takes a slot/register.
+                    // No EH-scope change.
+                    int count = heap->m_0;
+                    int *countPtr = &count;
                     bool found = false;
                     if (count <= 0)
                         goto nextPacket;
-                    while (count-- != 0) {
+                    while ((*countPtr)-- != 0) {
                         CPacket0045F7F0 *queued = heap->m_8->m_0;
                         if (queued->m_12 == m_254[channel]) {
                             CPacket0045F7F0 *extracted =

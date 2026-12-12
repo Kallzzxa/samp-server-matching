@@ -470,7 +470,13 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
     // 126, the pad slot store/reload is the excess).
     width -= n;
     if (n != 0) {
-        int i = n;
+        // B18R13: register copy counter (orig push ebp /
+        // mov ebp,eax / copy loop dec ebp / pop ebp,
+        // ebx=out ecx=p esi=s edi=rem live around it;
+        // B18R12 register r was same size 126, byte
+        // diffs -- the ebp counter is the unseated
+        // claimant).
+        register int i = n;
         do {
             *p++ = (char)*s++;
         } while (--i != 0);
@@ -765,7 +771,15 @@ int Func004715D0(void *amx, int *params)
     // e inside Get took a caller-saved seat).
     if (pool && id < 2000) {
         register void *e = pool->m_2014[id];
-        if (e && (obj = pool->m_3f54[id])) {
+        // B18R13: nested ifs, e test separate from the
+        // obj load/test (orig push esi / mov esi,e /
+        // test esi / pop esi / jz exit, then ecx=obj
+        // load / test / jz; B18R12 manual expansion
+        // with && was 119 vs orig 121 -- exactly the
+        // push/pop esi pair, the && merged the e
+        // temporary into a caller-saved seat).
+        if (e) {
+        if ((obj = pool->m_3f54[id])) {
         // B18R4: volatile x/y homed in the frame slots
         // (orig x->[esp+4], y->[esp] over the rr zero,
         // z in edx pushed + stored to the params slot,
@@ -791,6 +805,7 @@ int Func004715D0(void *amx, int *params)
         // float reload).
         float z = *(float *)&p[4];
         rr = obj->Wrap(x, y, z);
+        }
         }
     }
     return *(int *)&rr;
@@ -1093,7 +1108,16 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
     if (p.m_node != self->m_4 &&
         (unsigned int)*k >=
             (unsigned int)p.m_node->m_key) {
-        return Ret004827F0(p);
+        // B18R13: volatile p returned directly, no
+        // identity helper on this arm (orig p homed
+        // in the key slot, lea eax,[slot] / mov edx,
+        // [eax] / mov [retptr],edx; B18R12 volatile
+        // p through Ret004827F0 was 114 vs orig 104
+        // -- the by-value parameter copy on top of
+        // the volatile homing is the excess. The
+        // volatile source alone should force the
+        // lea/load tail copy).
+        return p;
     }
     // B18R4: named e local constructed in the end block
     // (orig push ecx slot homed with m_4 there, lea

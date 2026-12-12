@@ -148,8 +148,18 @@ struct CUnk0040DA70 {
 // seat eax=type (orig mov ebx,eax) / ecx=buf /
 // esi=out instead of stack-seating type in ebp.
 // Mangling unchanged.
+// B18R13: register hint on the type parameter alone
+// in the R10 upstream order under the R12 sole caller
+// (sole caller R12 inert 508/484; register hints on
+// all three params R7 were in the old (type,buf,out)
+// order with a different caller).  Orig seating
+// eax=type (mov ebx,eax once) / ecx=buf / esi=out,
+// type never stack-seated in ebp; hinting only type
+// speaks to that seating without forcing buf/out
+// into callee-saved seats.  Mangling unchanged;
+// 419820 anchor untouched.
 static int Func0040DA70_37C(const unsigned char *buf,
-                            unsigned int type,
+                            register unsigned int type,
                             CUnk0040DA70 *out)
 {
     // Batch 18 R3: R2 register aliases inert (508/484).

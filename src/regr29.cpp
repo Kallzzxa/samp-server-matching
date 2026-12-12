@@ -312,8 +312,12 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
         // among the send pushes, push 0 / push 0x10
         // immediates; all-literal form obj 125 vs orig
         // 126, full volatile readback was 130).
+        // B18R13: sendflags also read back at the send,
+        // len literal kept (orig xor ECX,ECX dead
+        // materialisation before htons, push 0 at the
+        // send; rec-only readback obj 124 vs orig 126).
         if (Helper0049F194((void *)g_004ED060, host, size,
-                           0, sendrec, 0x10) != -1)
+                           sendflags, sendrec, 0x10) != -1)
             return size;
     }
     return -1;

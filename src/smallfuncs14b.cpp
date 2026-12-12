@@ -88,7 +88,14 @@ extern void Helper0040FCE0X(void *a, void *field);
 // first call, a itself dead after the copy so it can take
 // EAX; aa born after the first call kept a live across
 // that call, seating it in callee-saved EDI).
-static __declspec(noinline) void *Helper0040FC60(void *a, void *p)
+// B18R13: register on the p parameter only (orig EAX=a,
+// ESI=p at the 0x40fce0 call site, 34 B; R11 register on
+// both params kept a stack convention, obj 32 -- p is the
+// one live across the dummy's calls, so hinting only p
+// may seat it in callee-saved ESI and leave a free for
+// EAX).
+static __declspec(noinline) void *Helper0040FC60(void *a,
+                                                 register void *p)
 {
     void *aa = a;
     // B18R8: shaped field-walking dummy body (mirrors the
@@ -192,8 +199,14 @@ void Func0046D320(register char **out, int *rem,
     // (orig test ecx,ecx/jl strlen, test ecx,ecx/jle
     // done, loop cmp byte [eax+edi],0/inc/cmp/jl).
     if (prec >= 0) {
-        while (n < prec && ss[n]) {
-            n++;
+        // B18R13: for-loop scan with break on NUL (orig
+        // test ecx,ecx / jle done, loop cmp byte
+        // [eax+edi],0 / jz done / inc eax / cmp eax,ecx /
+        // jl; the while-&& rotation scheduled the entry
+        // tests / alignment pad differently, same size).
+        for (; n < prec; n++) {
+            if (!ss[n])
+                break;
         }
     } else {
         while (ss[n++]) {

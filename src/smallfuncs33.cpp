@@ -526,14 +526,22 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // entry and schedule the three field loads
     // through it in orig order.
     CBit0047B650 bs;
-    CParams0047B650 &par = *params;
+    // B18R13: direct params-> field access, par ref
+    // dropped, mixed free/member writes kept (par ref
+    // + mixed R12 same size, diff; par ref R11, net
+    // local R9, reversed Write16U R10 all diff). Orig
+    // lea ecx,bs / call ctor / esi=params / xor eax /
+    // mov ax,[esi+4]: params is loaded into esi only
+    // after the bs ctor, as direct field access at the
+    // first write may schedule it, without a reference
+    // binding evaluated at declaration.
     // B18R8: named ushort x reused for both writes
     // (member Write16 temp + typed params R7 same
     // size, diff). Orig xor eax/mov ax,[esi+4] then
     // xor edx/mov dx,[esi+8], both stored dword to
     // the same slot above the byte slot, as one
     // named local in the matched int-x native shape.
-    Write16U0047B650(par.m_4, &bs);
+    Write16U0047B650(params->m_4, &bs);
     // B18R12: second write via member Write16, first
     // stays free reversed (par ref R11 same size,
     // diff; both-free and both-member forms diff).
@@ -542,7 +550,7 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // 1/16/lea eax,slot/push eax/lea ecx,bs/mov
     // slot,edx: mixed forms may split the slot-lea
     // register choice ecx vs eax as in orig.
-    bs.Write16(par.m_8);
+    bs.Write16(params->m_8);
     // B18R5: aggregate-init y (member-assign R4 same
     // size, diff). Orig mov cl,[esi+c] BEFORE push 1/8,
     // lea edx,[esp+c], mov [esp+c],cl: the byte load
@@ -555,7 +563,7 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // push edx: a byte local's initializer loads cl
     // ahead of the pushes and stores only the byte,
     // with no aggregate zero-fill of the pad bytes.
-    unsigned char y = par.m_c;
+    unsigned char y = params->m_c;
     bs.Write0047B650_0044DF40((char *)&y, 8, 1);
     // B18R9: named net local at the Send (named x +
     // typed params R8 same size, diff). Orig mov
@@ -661,7 +669,6 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // lea ecx,bs / push eax / push ecx / mov ecx,
     // net: an early-declared id may keep the xor/
     // mov-ax materialisation and slot order.
-    unsigned short id;
     CBit0047B730 bs;
     Write16U0047B730(params->m_8, &bs);
     Write16U0047B730(params->m_c, &bs);
@@ -690,7 +697,16 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // lea ecx,bs / push eax / push ecx / mov ecx,net /
     // push rpc: the id initializer evaluates ahead of
     // every Send arg push, net still loads late.
-    id = params->m_4;
+    // B18R13: ushort reference id bound just before
+    // the Send (id declared before bs, assigned at
+    // Send R12 obj 211 vs orig 213; id just before
+    // Send R10 also 211, inline params->m_4 R5/R9
+    // same size diff). Orig xor eax / mov ax,[esi+4]
+    // / push 3 / lea ecx,bs / push eax / push ecx /
+    // mov ecx,net: a reference argument materialises
+    // the ushort in eax (xor+mov ax, +2 over movzx
+    // from a kept id local) ahead of the arg pushes.
+    unsigned short &id = params->m_4;
     g0047B730_004FC438->Send0047B730_00493C10(
         g0047B730_004BE8E4, &bs, id, 3);
     return 1;
@@ -888,7 +904,17 @@ int Func0047D7A0(void *amx, CParams0047D7A0 *params)
         // edi right after the write: a plain local
         // may shrink-wrap edi to that region instead
         // of pinning it for the whole function.
-        register int flag = params->m_8;
+        // B18R13: plain flag again, register dropped,
+        // nested ifs + id local + reversed Write16U
+        // kept (register flag R12 same size, diff;
+        // early-return guards R11 obj 271 reverted;
+        // plain flag was R6 with par alias, not this
+        // combination). Orig push edi / edi=[esi+8]
+        // inside the Check branch, test edi / pop edi
+        // right after the write: a plain local may
+        // shrink-wrap edi to that region instead of
+        // the register keyword pinning its allocation.
+        int flag = params->m_8;
         Write16U0047D7A0(id, &bs);
         if (flag || pool->m_2de6c[params->m_4]) {
             g_p0047D7A0_004FC438->SendC00493A40(
@@ -1032,6 +1058,20 @@ struct CBit00485DB0 {
         unsigned short w = v;
         Write((char *)&w, 16, 1);
     }
+    // B18R13: member Write8 by-value byte helper
+    // (pp alias before first call R12 same size,
+    // diff; reversed Write16U R11, member Write16
+    // R10, volatile m_307e/prev/y forms all diff).
+    // Orig push 1/8 / lea ecx,[esp+10] / push ecx /
+    // lea ecx,bs / SEH=0 / mov byte [esp+14],0xce:
+    // the by-value byte temp store sinks past the
+    // arg pushes and this setup, as a helper temp
+    // evaluated after the pushes may schedule it.
+    __forceinline void Write8(unsigned char v)
+    {
+        unsigned char w = v;
+        Write((char *)&w, 8, 1);
+    }
 };
 
 struct CByte00485DB0 {
@@ -1139,8 +1179,7 @@ void CUnk00485DB0::Wrap(char *p)
         // / lea ecx,bs / SEH state=0 / mov byte
         // [esp+14],0xce: the byte initializer store
         // may sink past the arg pushes as in orig.
-        unsigned char y = 0xce;
-        bs.Write((char *)&y, 8, 1);
+        bs.Write8(0xce);
         Write16U00485DB0(m_2d53, &bs);
         bs.Write2(pp, 0x28);
         g_p00485DB0_004FC438->Send00493D40(&bs, m_2d53, 0);
@@ -1605,7 +1644,14 @@ int __fastcall Func0048966F(CUnk0048966F *self, CPool0048966F *pool)
     // eax,si / mov ebx,[edx+eax*4+24de4] / test ebx
     // / mov eax,[edx+eax*4+25d84]: cast gives cmp si
     // + movzx without ushort-i inc/cmp overhead.
-    int i = 0;
+    // B18R13: register i (int i + casts + present
+    // R12 obj 95 vs orig 96; ushort i 98, all loop
+    // forms 95). Orig push ebx/esi/edi, edi=highest,
+    // xor esi, test edi / jl exit, mov edi,edi loop-
+    // head pad, cmp si,3e8 head: register on i may
+    // claim esi at entry and shift the loop head to
+    // the aligned offset that restores the 2-byte pad.
+    register int i = 0;
     // B18R7: plain while(i<=highest) with i++ at the
     // body end (for(;;)+bottom break R6, do-while
     // R4/R5 and for R3 all obj 95 vs orig 96). Orig
@@ -1759,7 +1805,16 @@ void CUnk0048A230::Wrap(int a1, int model)
         // lea ecx,bs / mov byte [esi],0 / SEH=-1 after
         // the Send: a named pointer local keeps esi as
         // the slot address across both volatile accesses.
-        volatile unsigned char *slot =
+        // B18R13: register slot pointer (named a at
+        // Send R12 obj 260 vs orig 261; volatile ptr
+        // R10, volatile/plain slot ref, int/uchar c
+        // all 260, ushort model 264). Orig push esi /
+        // lea esi,[ecx+edi+b7] / mov cl,[esi] / test
+        // cl / movzx edx,cl / dec edx / cmp edx,eax,
+        // and mov byte [esi],0 after the Send: register
+        // may pin esi as the slot address across both
+        // accesses and restore the missing byte.
+        register volatile unsigned char *slot =
             &((unsigned char *)this)[0xb7 + g_table0048A230[idx]];
         // B18R6: named byte c for the slot test
         // (direct *p tests + m local R5 obj 260 vs

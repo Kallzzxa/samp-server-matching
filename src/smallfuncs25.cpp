@@ -368,21 +368,22 @@ int CUnk0049DCC0::Wrap(float t)
             // load/store pairs through edx, mov eax,1
             // between the third load and store) and leave
             // esi for retval.
-            m_3a = m_86;
-            m_3e = m_8a;
-            m_42 = m_8e;
-            // B18R12: early return 1 combined with the
-            // R11 explicit else-arm retval=0 (single-
-            // return retval=1 R10/R11 161->163/166;
-            // early-return forms R3/R7-R9 were 161 but
-            // never with the explicit else assignment
-            // keeping retval live in esi).  Orig has
-            // two epilogues: mov eax,1 between the
-            // third copy load and store, pop esi /
-            // ret 4 on this path, mov eax,esi tail on
-            // the others -- the duplicated epilogue is
-            // the missing 3 bytes.
-            return 1;
+            // B18R13: REVERT R12 early return 1 (163 ->
+            // 161/166) back to retval=1 single return,
+            // fresh lever is int-tmp dword copies (int
+            // copies were only judged in the early-
+            // return forms R2/R3 161; plain float
+            // copies + retval=1 R10/R11 163/166).  Orig
+            // copies are dword load/store pairs through
+            // edx with mov eax,1 between the third load
+            // and store and retval in esi (push esi /
+            // xor esi,esi, mov eax,esi tail); spelling
+            // the copies as int assignments forces that
+            // dword form instead of x87 float copies.
+            *(int *)&m_3a = *(int *)&m_86;
+            *(int *)&m_3e = *(int *)&m_8a;
+            *(int *)&m_42 = *(int *)&m_8e;
+            retval = 1;
         } else {
             // B18R11: explicit retval=0 in the else arm
             // with the R10 retval=1 single-return form

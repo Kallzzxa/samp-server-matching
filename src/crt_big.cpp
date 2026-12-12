@@ -228,16 +228,15 @@ extern __declspec(dllimport) int __stdcall Import004B2170CB(
 // both CompareString sites); a plain locale can
 // ride a register across the dispatch.  extern "C"
 // symbol unchanged.
-// B18R12: volatile src1 too (obj 895 vs orig 900,
-// -5; R11 volatile locale inert at 895).  Orig
-// pushes src1 from its home slot at both
-// MultiByteToWideChar sites and the convertcp
-// site, reloads it for the LeadByte byte load
-// (mov ecx,[ebp+0x10] / mov cl,[ecx]) and stores
-// converted1 back to the slot; a plain src1 can
-// ride a callee-saved register across the wide
-// path and drop that slot traffic.  src2 stays
-// plain (bounded sites).  extern "C" symbol
+// B18R13: volatile flags instead of src1 (R12
+// volatile src1 overshot obj 895 -> 902 vs orig
+// 900, +2; revert it).  Orig pushes flags from
+// its home slot at both CompareString sites
+// (push [ebp+0xc] at the A and W calls) and
+// nowhere else, so pinning flags adds only that
+// bounded push-from-slot pair (~+4 from the 895
+// plain-src1 base) instead of src1's reload at
+// every wide/convertcp site.  extern "C" symbol
 // unchanged.
 // B18R10: volatile cp too (R9 volatile len1/len2
 // moved obj 892 -> 895 vs orig 900).  Orig keeps cp
@@ -247,8 +246,9 @@ extern __declspec(dllimport) int __stdcall Import004B2170CB(
 // sites); a plain cp promotes to a register and
 // drops that push-from-slot shape.  extern "C"
 // symbol unchanged.
-extern "C" int __crtCompareStringA(volatile int locale, int flags,
-                                   const char *volatile src1,
+extern "C" int __crtCompareStringA(volatile int locale,
+                                   volatile int flags,
+                                   const char *src1,
                                    volatile int len1,
                                    const char *src2,
                                    volatile int len2,
@@ -536,7 +536,17 @@ extern "C" int _output(CFileCB *stream, const char *format,
     int width;
     int wideflag;
     char *mallocbuf;
-    int doneflag;
+    // B18R13: volatile doneflag (code size already
+    // = orig 2010, 2042 judged with jump table;
+    // R12 volatile state reached size parity).
+    // Orig keeps doneflag in its frame slot
+    // (-0x64: zero store in ST_PERCENT, =1 stores
+    // in the wide-char and %n arms, cmp slot,0 at
+    // the common tail); a plain int can cache in
+    // a register across the type switch and drop
+    // the slot store/test shape.  Bounded: four
+    // sites.
+    volatile int doneflag;
     int radixchar;
     // B18R10: volatile cap.  R9 volatile arglist
     // moved obj code 2010 -> 2008 vs orig 2010
@@ -1034,7 +1044,16 @@ extern "C" int _input(CFileCB *stream,
     // Entry zero stores stay as statements in orig
     // order below (xor eax), not declaration inits.
     char *arglist_saved;
-    int malloc_flag;
+    // B18R13: volatile malloc_flag (tune on R12
+    // volatile widthflag, obj 3450 vs orig 3452,
+    // -2).  Orig keeps malloc_flag in its frame
+    // slot (-0x1d8: xor-eax zero store at entry,
+    // =1 store in the rangeset __except handler,
+    // cmp slot,1 at the shared return before the
+    // free); a plain int live across the whole
+    // conversion loop can cache in a register and
+    // drop that slot cmp.  Bounded: three sites.
+    volatile int malloc_flag;
     int range_count;
     const char *format_saved;
     unsigned short widebuf;

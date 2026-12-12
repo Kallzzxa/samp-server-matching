@@ -567,8 +567,17 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
         // address first pins node in esi ahead of
         // both stores so the child load can rise
         // ahead of the memory-or).
-        unsigned char &flag = node->m_b2;
-        flag |= 1;
+        // B18R13: flag through a pointer local instead
+        // of the reference (same-size diff; orig mov
+        // eax,[esi+8] / or byte ptr [esi+2],1 / push
+        // edi / push eax / mov [esi+20],di / call.
+        // The reference form R8-R12 reached orig size
+        // but the child load still scheduled after
+        // the or; a named pointer value bound before
+        // the or pins node in esi and lets the child
+        // load rise ahead of the memory-or).
+        unsigned char *flag = &node->m_b2;
+        *flag |= 1;
         // B18R12: w20 store as the second call
         // argument, reference flag kept (same-size
         // diff; orig mov eax,[esi+8] / or byte ptr
@@ -1610,7 +1619,14 @@ tail:
     // cb-ca R3 forms coloured a side into ecx;
     // an int rb loaded first should take edx,
     // leaving eax for the a-side lookup).
-    int rb = g_table00408450[*b];
+    // B18R13: register hint on the named rb (same-
+    // size diff; orig tail movzx edx,[edx] / movzx
+    // eax,[ecx] / movzx edx,table[edx] / movzx eax,
+    // table[eax] / sub eax,edx.  The plain named
+    // int rb R12 still coloured a side into ecx;
+    // boosting rb should seat it in edx, leaving
+    // eax for the a-side lookup and subtraction).
+    register int rb = g_table00408450[*b];
     return g_table00408450[*a] - rb;
 }
 
@@ -2165,9 +2181,18 @@ void Free00410150(int p)
     // declarations R9 still coloured base for the test
     // only; register hints boost base/count/i to their
     // edi/ebx/esi claims from entry).
+    // B18R13: i declared before count among the
+    // register trio (same-size diff; orig push edi
+    // / mov edi,[esp+8] / test edi / jz pop-ret /
+    // push ebx / mov ebx,[edi-4] / sub edi,4 / push
+    // esi / mov esi,1 / cmp ebx,esi / jle done.
+    // Declaration order base/count/i R9-R12 still
+    // coloured base for the entry test only; i
+    // ahead of count changes the allocator claim
+    // order to base/i/count for edi/esi/ebx).
     register void **base;
-    register int count;
     register int i;
+    register int count;
     // B18R7: whole body inside the if(base) block,
     // int param + goto loop kept (same-size diff;
     // orig push edi / mov edi,[esp+8] / test edi /

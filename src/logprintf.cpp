@@ -96,8 +96,18 @@ static __forceinline double ElapsedDelta(double cur_sec,
 static __forceinline double ElapsedFallback()
 {
     register double cur_sec = (double)timeGetTime() * 0.001;
-    static double prev_time = cur_sec;
-    return ElapsedDelta(cur_sec, prev_time);
+    // B18R13: volatile prev_time (whole-branch helper
+    // R12 264->263/272, delta helpers/comma/register
+    // forms all merged the x87 tails).  Volatile load
+    // + store cannot cross-jump into one shared tail:
+    // the init path must emit orig fld st0/fld st1/
+    // fsubrp/fxch/fstp prev_time and the steady path
+    // fld prev_time/fld st1/fsubrp/fxch/fstp, the
+    // duplicated tail being the missing bytes.
+    static volatile double prev_time = cur_sec;
+    double result = cur_sec - prev_time;
+    prev_time = cur_sec;
+    return result;
 }
 
 // 0x00492160

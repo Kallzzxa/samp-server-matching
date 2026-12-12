@@ -202,8 +202,12 @@ void Func0048E760(register CEnc43a *enc)
     // dword pointer-walk (orig rep stosd spec shr/adc,
     // rep stosd probs 0x80/0x39; all-dword indexed
     // regressed -6 to +9, all-ushort was -6).
-    for (i = 0; i < count; i++)
-        spec[i] = 0x400;
+    // Batch 18 R13: count guard on the spec fill
+    // (orig cmp eax,ebp/jbe skips the rep stosd when
+    // count==0; unguarded ushort fill, obj -6).
+    if (count)
+        for (i = 0; i < count; i++)
+            spec[i] = 0x400;
     {
         unsigned int *pd =
             (unsigned int *)EP43a(enc, 0x32768);
@@ -279,6 +283,12 @@ void Func0048DDE0(CEnc43a *enc)
     // loop 1 and per iteration in loop 2).
     // Batch 18 R11: pricesBase local removed again
     // with the R10 revert (inline lea at both calls).
+    // Batch 18 R13: pricesBase local restored with
+    // plain C1A0 params (orig lea esi,[ebp+0x30d34]
+    // once before loop 1, push esi at the call, lea
+    // esi per iteration in loop 2; inline lea at
+    // both calls + plain helpers, obj +88).
+    void *pricesBase = EP43a(enc, 0x30d34);
 
     for (i = 4; i < 0x80; i++) {
         unsigned int b = EB43a(enc, 0x30534 + i);
@@ -286,7 +296,7 @@ void Func0048DDE0(CEnc43a *enc)
         prices[i] = Helper43a0048C1E0(
             i - v, (b >> 1) - 1,
             EP43a(enc, 0x32966 + (v - b) * 2),
-            EP43a(enc, 0x30d34));
+            pricesBase);
     }
 
     distPrices = (unsigned int *)EP43a(enc, 0x317c8);
@@ -304,7 +314,7 @@ void Func0048DDE0(CEnc43a *enc)
             // esi=pricesBase lea'd per iteration, no pushes;
             // R6 dummy order assigned the pointers swapped).
             distPrices[i] = Helper43a0048C1A0(
-                6, i, EP43a(enc, 0x30d34), probs);
+                6, i, pricesBase, probs);
         for (i = 0xe; i < EU43a(enc, 0x88); i++)
             distPrices[i] += ((i >> 1) - 5) << 4;
         lenPrices[-2] = distPrices[0];
@@ -411,9 +421,13 @@ static __declspec(noinline) unsigned int Func0048D950(
 
     // check rep matches
     {
+        // Batch 18 R13: data fetched minus 1 once
+        // (orig dec eax before the best/bestBack/p
+        // slot stores, curData=eax in the loop;
+        // curData=data-1 per iteration, obj +2).
         unsigned char *data =
             (unsigned char *)(*(unsigned int (**)(void *))
-                EP43a(enc, 0xc))(*(void **)EP43a(enc, 0));
+                EP43a(enc, 0xc))(*(void **)EP43a(enc, 0)) - 1;
         // Batch 18 R7: bestBack/best zeroed before p
         // (orig lea ecx,[ebx+0x34], stores ebp to both
         // slots, then p slot, push edi; p in the middle,
@@ -422,7 +436,7 @@ static __declspec(noinline) unsigned int Func0048D950(
         best = 0;
         p = (unsigned int *)EP43a(enc, 0x34);
         for (i = 0; i < 4; i++) {
-            unsigned char *curData = data - 1;
+            unsigned char *curData = data;
             unsigned char *rep = curData - *p - 1;
             unsigned int l;
             if (curData[0] != rep[0] || curData[1] != rep[1]) {
@@ -573,7 +587,11 @@ int Func0048E0B0(CEnc43a &encRef,
                  // the state revert below).
                  volatile int checkEndMark,
                  unsigned int maxPackSize,
-                 unsigned int maxUnpackSize)
+                 // Batch 18 R13: volatile maxUnpackSize
+                 // only (orig arg compared from its
+                 // stack slot at processed+0x112c;
+                 // plain scalars, obj -31).
+                 volatile unsigned int maxUnpackSize)
 {
     // Batch 18 R6: register enc alias (orig enc=ebp from
     // the first instruction; plain alias enc=esi, obj -63).
@@ -993,7 +1011,11 @@ void CUnk0048F420::Method(int id, CData43a *data)
     // Batch 18 R10: plain len, volatile len2 below
     // (orig len homed esp+0x18 byte-reloaded, len2=ebx;
     // volatile len/plain len2, obj +7).
-    int len = strlen(data->m_0);
+    // Batch 18 R13: volatile len restored with
+    // plain len2 + data2 kept (orig len homed
+    // esp+0x18, byte-reloaded for the Write;
+    // plain len, obj +7).
+    volatile int len = strlen(data->m_0);
     // Batch 17 R8: b declared before w (orig w slot above
     // b slot, only 4 slot bytes differ at same size; R7
     // w-before-b allocated them swapped).
@@ -1465,7 +1487,10 @@ void Func0048F9E0(char *data, int len, CId43b id)
     // before the pushes, -2 -- volatile forces imm store).
     volatile unsigned char &b2 = bb.b2;
     b1 = 0;
-    CPlayer43b *player = g_0051C18C_43b->V36(id);
+    // Batch 18 R13: register player (orig
+    // player=ebx kept across memset/ReadBits/
+    // memcmp; plain player, obj -2).
+    register CPlayer43b *player = g_0051C18C_43b->V36(id);
     if (!player)
         return;
     // Batch 18 R4: pVersion bound before the memset (orig
@@ -1590,18 +1615,27 @@ void CUnk004905E0::Method004905E0()
         // eax=[esi+0x28], ecx=[eax] type, cases load
         // [eax+8]; if-else chain reloading m_28, obj +6).
         CConVar43b *var = itor.m_0->m_28;
-        if (var->m_0 == 0)
+        // Batch 18 R13: switch on var type (orig
+        // cmp ecx,3/ja + jump table at 0x490728;
+        // if-else chain, obj +6).
+        switch (var->m_0) {
+        case 0:
             Helper0049F710_43b(szVal, g_sz004BF400_43b,
                                *(float *)var->m_8);
-        else if (var->m_0 == 1)
+            break;
+        case 1:
             Helper0049F710_43b(szVal, g_sz004BF3F4_43b,
                                *(int *)var->m_8);
-        else if (var->m_0 == 2)
+            break;
+        case 2:
             Helper0049F710_43b(szVal, g_sz004BF3E8_43b,
                                *(unsigned char *)var->m_8);
-        else if (var->m_0 == 3)
+            break;
+        case 3:
             Helper0049F710_43b(szVal, g_sz004BF3D8_43b,
                                (char *)var->m_8);
+            break;
+        }
         // Batch 17 R4: c_str inline in the printf arg (orig
         // cmp [node+0x24],0x10 / lea name,[node+0x10] with node
         // in esi; cached name local reloaded node from home).
@@ -1713,7 +1747,10 @@ void CUnk00490770::Method00490770(int s, const char *data, void *to,
     // reloaded, cmp ebx,eax; itor slot reused for pPacket;
     // obj code -2 once the 16-byte jump table at 0x490978,
     // outside orig size, is excluded).
-    CNode43b *node = self->m_4->m_0;
+    // Batch 18 R13: register node (orig node=ebx
+    // in loop 2, head reloaded via this=edi;
+    // plain node, obj +10).
+    register CNode43b *node = self->m_4->m_0;
     while (node != self->m_4) {
         if ((unsigned char)node->m_28->m_4 & 4) {
             const char *name;
@@ -1827,7 +1864,11 @@ void CUnk00490CE0::Method00490CE0(const char *pExecLine)
     // Batch 18 R12: register off, plain i (orig
     // off=esi cmp 0x148c/jb, i=ebx, cmd=edi; register
     // i/plain off inert, obj +16).
-    int i;
+    // Batch 18 R13: register i and off both with
+    // the current layout (orig i=ebx, off=esi cmp
+    // 0x148c/jb, cmd=edi; register off only,
+    // obj +16).
+    register int i;
     register unsigned int off;
     {
         // Batch 17 R9: i/off declared before cmd, off
@@ -2091,10 +2132,10 @@ CIter43b CUnk00491590::Method00491590(CIter43b where)
     // frame 0x48; it-first direct-init, obj +19).
     if (node->m_2d)
         throw std::out_of_range("invalid map/set<T> iterator");
-    // Batch 18 R12: it as reference alias of where
-    // (orig hidden return slot incremented in place,
-    // frame 0x48; local copy it + copy-out, obj +19).
-    CIter43b &it = where;
+    // Batch 18 R13: it reference alias REVERTED
+    // (regressed 755 to 764, orig 736; local copy
+    // it + copy-out was the 755 form).
+    CIter43b it = where;
     // Batch 17 R4: y first, iterator copy-init (orig this=ebx,
     // node=ebp, frame 0x48; R3 it-first gave node=ebx, 0x4c).
     // Batch 17 R5: x/xparent declared before y/it (orig
@@ -2294,7 +2335,10 @@ CPairRet43b CUnk00491870::Method00491870(CPair43b *value)
     // value=edi; R8 node-receiver swap -37, frame 0x10).
     // Batch 18 R1: no vsize2 (the compare _Num local is the
     // second homed copy in orig).
-    CNode43b *x = m_4->m_4;
+    // Batch 18 R13: register x (orig x=ebp,
+    // y=ebx, value=edi, this homed; plain x,
+    // obj -5).
+    register CNode43b *x = m_4->m_4;
     CNode43b *y = m_4;
     // Batch 18 R6: volatile addleft (orig addleft byte
     // slot esp+0x10 stored per iteration, dword-loaded
@@ -3193,7 +3237,10 @@ void CUnk00494DC0::Wrap(CPacket43c *packet)
             // Batch 18 R12: packet id cached (orig
             // movzx edx/ax,word [edi] at each script
             // call; packet->m_0 field form, obj +3).
-            unsigned short pid = packet->m_0;
+            // Batch 18 R13: int pid (orig movzx
+            // edx/ax,word [edi] pushed full at each
+            // script call; ushort pid, obj same).
+            int pid = packet->m_0;
             player->Method00487040(buf, 0);
             // Batch 17 R5: gm local scoped in branch (orig
             // player=ebx, push ebp/mov ebp,[esi] only here;
@@ -3335,17 +3382,11 @@ void CUnk00494FD0::Wrap(CPacket43c *packet)
     return;
 kick43c:
     {
-        // Batch 18 R12: union kick slot with the R11
-        // vehicle union kept (orig xor eax/mov
-        // ax,[packet]/push eax; plain ushort kick,
-        // obj -7).
-        union {
-            int x;
-            unsigned short w;
-        } kick;
-        kick.x = 0;
-        kick.w = packet->m_0;
-        Method00494040((unsigned short)kick.x);
+        // Batch 18 R13: int kick (orig xor eax/mov
+        // ax,[packet]/push eax; union kick slot
+        // overshot -7 to +2, plain ushort was -7).
+        int kick = packet->m_0;
+        Method00494040((unsigned short)kick);
     }
 }
 // Decompiled functions from samp-server.exe (SA-MP 0.3.DL-R1),
@@ -3658,8 +3699,12 @@ void CUnk00495140::Wrap(CPacket43d *packet)
         bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x18);
         if (player) {
-            if (*(unsigned short *)buf != 0xffff &&
-                *(unsigned short *)buf <= 2000) {
+            // Batch 18 R13: vehicle word cached
+            // (orig mov ax,word [buf] cmp ax,0xffff
+            // then cmp ax,0x7d0 on the same ax;
+            // field form reloaded, obj -6).
+            unsigned short veh = *(unsigned short *)buf;
+            if (veh != 0xffff && veh <= 2000) {
                 // Batch 17 R9: gm declared before the
                 // player call (see 0x494dc0; orig push ebp
                 // before lea buf/push/call).
@@ -3790,7 +3835,11 @@ void CUnk00495490::Wrap(CPacket43d *packet)
         if (player && *(unsigned short *)buf < 2000 &&
             m_c->m_2014[*(unsigned short *)buf] &&
             player->m_53d[*(unsigned short *)buf]) {
-            CVehicle43d *vehicle =
+            // Batch 18 R13: register vehicle (orig
+            // vehicle=esi kept across dest stores
+            // and script calls; plain vehicle,
+            // obj +1).
+            register CVehicle43d *vehicle =
                 m_c->Method00467470(*(int *)buf);
             // Batch 18 R11: dest stores in orig order
             // 30/34/10/38/14/0/18/4/8 (orig interleaved
@@ -3926,8 +3975,10 @@ void CUnk004956D0::Wrap(CPacket43d *packet)
                 // locals kept (orig element=edi tested,
                 // frame 0x144; plain obj, obj -11).
                 void *volatile obj;
-                unsigned short oid =
-                    *(unsigned short *)(buf + 1);
+                // Batch 18 R13: int oid (orig mov
+                // ax,word [buf+1] cmp ax,0x7d0;
+                // ushort oid cached, obj -5).
+                int oid = *(unsigned short *)(buf + 1);
                 if (oid < 2000 &&
                     (obj = opool->m_f46280[oid])) {
                     // Batch 18 R8: buf[0] stored from
@@ -4185,7 +4236,10 @@ void CUnk00496450::Wrap(CPacket43d *packet)
     int id;
     // Batch 18 R7: signed len (orig len compared
     // 0/0x100 from its slot; unsigned len, obj -1).
-    int len;
+    // Batch 18 R13: volatile len (orig len slot
+    // zeroed, ReadBits into it, cmp 0/0x100 from
+    // the slot; plain len, obj -9).
+    volatile int len;
     char *ip;
     // Batch 18 R4: tok/pass declared at top (orig tok=edi,
     // ip homed esp+0x14 reusing tmp, id=esi; decl-at-use
@@ -4397,7 +4451,10 @@ void CUnk00496CE0::Wrap(int id)
     // pre-check cmp eax,edi/jz, bounds cmp edi,eax/jc,
     // tail inc edi/cmp edi,[ebx+0x109]/jnz; elem inside
     // do-while, obj +21).
-    CElem43d *elem;
+    // Batch 18 R13: register elem (orig elem=esi,
+    // i=edi, this=ebx, id=ebp; plain elem with
+    // register pid + b2 slot, obj -2).
+    register CElem43d *elem;
     // Batch 18 R11: register pid (orig id=ebp pushed
     // at the Send inside the loop, i=edi, elem=esi,
     // this=ebx; arg-slot id reload, obj -2).
@@ -4503,7 +4560,10 @@ void CUnk00496F60::Wrap(int id, unsigned char type, int value)
     // sprintf calls (orig pid=ebx movzx cx pushed full,
     // buf lea esp+0x20; ushort pid + buf pointer local
     // reloads, obj +8).
-    int pid;
+    // Batch 18 R13: register pid (orig pid=ebx
+    // movzx cx pushed full at script/sprintf
+    // calls; plain pid + typeInt, obj +10).
+    register int pid;
     // Batch 17 R4: pid assigned after the checks and type via a
     // volatile copy (orig frame 0x118, this at esp+4, id=ebx
     // computed after pool checks, type reloaded in dl per use;

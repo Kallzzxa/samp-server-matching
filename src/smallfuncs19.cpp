@@ -708,7 +708,14 @@ __declspec(noinline) char Helper00468C60_19(char c)
     return c;
 }
 
-char *Func00468C80(register char *s, register char *sub)
+// B18R13: plain params again in the do-while shape
+// (orig esi=s / ebp=sub / edi=s-sub / cl=c / dl=first
+// / bl=result, ecx/edx preserved across the visible
+// helper calls; B18R12 do-while + register params
+// was 172 vs orig 152 -- register params were added
+// B18R11 in the goto shape and never dropped since;
+// plain params + do-while inner is untried).
+char *Func00468C80(char *s, char *sub)
 {
     // B18R1: orig block shape exactly -- first computed
     // once per outer iteration into DL and preserved
@@ -1117,10 +1124,12 @@ struct CObj004910C0 {
 // allocation must claim the ebx/edi seats; the dummy
 // inlines away).
 static __forceinline CObj004910C0 *Ret004910C0(
-    CObj004910C0 *p, int aa, int bb)
+    CObj004910C0 *p, int aa, int bb, int cc, int dd)
 {
     (void)aa;
     (void)bb;
+    (void)cc;
+    (void)dd;
     return p;
 }
 
@@ -1183,6 +1192,18 @@ __declspec(noinline) CObj004910C0 *__stdcall Func004910C0(
     // callee-saved seats).
     register int aa = a;
     register int bb = b;
+    // B18R13: cc/dd register locals consumed by the
+    // dummy after the allocation (orig ebx/esi/edi
+    // all pushed with only esi used, alloc temp
+    // [ebp-0x14], result temp [ebp-0x18], state
+    // byte 1, shared tail; B18R12 volatile p +
+    // aa/bb dummy was 110 vs orig 114 -- exactly
+    // the ebx/edi push/pop pairs. B18R9 cc/dd
+    // claimants died at the ctor call; consuming
+    // all four after the allocation keeps them
+    // live across operator new).
+    register int cc = c;
+    register int dd = d;
     // B18R9: cc/dd as third/fourth register claimants
     // live across operator new (orig ebx/esi/edi all
     // pushed with only esi used, esp save [ebp-0x10],
@@ -1201,8 +1222,8 @@ __declspec(noinline) CObj004910C0 *__stdcall Func004910C0(
     // with aa/bb/dummy/noinline the homed result
     // temp should pull in both seats).
     volatile CObj004910C0 *p =
-        new CObj004910C0(aa, bb, c, d, e);
-    return Ret004910C0((CObj004910C0 *)p, aa, bb);
+        new CObj004910C0(aa, bb, cc, dd, e);
+    return Ret004910C0((CObj004910C0 *)p, aa, bb, cc, dd);
 }
 #pragma optimize("y", on)
 
@@ -1311,10 +1332,21 @@ CIter0049AE60 CUnk0049AE60::Wrap(CIter0049AE60 first,
     // arm with mov eax,ebx; B18R8 begin() ternary
     // return was 80 vs orig 95 -- the tails merged
     // through one shared lea/store/ret).
+    // B18R13: named iterator local in each return
+    // arm (orig cmp m_18,0x10 / jc small / mov eax,
+    // [ebx] / lea ecx,[eax+esi] / retptr load /
+    // pops / store / ret, duplicated in the small
+    // arm with mov eax,ebx; B18R12 explicit if/else
+    // with return-temporaries was 87 vs orig 95 --
+    // the tails still merged through one shared
+    // lea/store/ret. A named local per arm keeps
+    // the two tails distinct).
     if (m_18 < 16) {
-        return CIter0049AE60(buf + off);
+        CIter0049AE60 r(buf + off);
+        return r;
     }
-    return CIter0049AE60(m_4 + off);
+    CIter0049AE60 r(m_4 + off);
+    return r;
 }
 
 // 0x00482ec0 (remove list entries by id)
@@ -1517,7 +1549,15 @@ __declspec(noinline) CUnk0049B000::CUnk0049B000(const CStrExc19 &s) : m_c(s)
 {
 }
 
-CUnk0049B060::CUnk0049B060(int a, int b)
+// B18R13: noinline on the derived ctor (orig temp
+// string freed inline after the base call, m_2c/m_28
+// stores, vptr store last, NO EH state -1 store;
+// B18R12 POD pair + body assignments was 153 vs
+// orig 144 -- the 8-byte state -1 reset plus a
+// byte. Base ctor and dtor here are noinline, the
+// derived ctor plain was the asymmetry; noinline
+// is the untried frame-shape lever, not EH-collapse).
+__declspec(noinline) CUnk0049B060::CUnk0049B060(int a, int b)
     : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe))
 {
     m_28.m_4 = b;

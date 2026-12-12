@@ -382,7 +382,16 @@ int __fastcall Func0040B480(void *a, CUnk0040B480 *b)
     // the seed; plain sub lets the dummy definition seat
     // ebx=sub and a stay in ecx for seed + pgno pushes.
     void *sub = b->m_a4;
-    Helper0040A180C(sub, a, 0, local);
+    // B18R13: pgno passed as local[0], not a direct
+    // (B18R12 plain sub inert: obj 35 vs orig 31, a
+    // cached in a second callee-saved register for the
+    // seed+pgno double use). The seed already homes a
+    // in the local slot, so the pgno use through that
+    // slot needs no second live copy of a; value
+    // propagation should still emit orig push ecx for
+    // pgno, with a never leaving ecx. Mangling
+    // unchanged.
+    Helper0040A180C(sub, local[0], 0, local);
     return (int)local[0];
 }
 
@@ -508,8 +517,16 @@ int __fastcall Func0040B8C0(void *a, CUnk0040B8C0 *b)
     // slot address computation, which sub-first
     // declaration order should restore now that the
     // dummy body fixes ebx=sub from the definition side.
-    register void *sub = b->m_a4;
+    // B18R13: local declared before sub again, in the
+    // B18R12 standalone-zero context (B18R12 zero
+    // unfolded inert: same size, bytes differ; sub-
+    // first dates from B18R11). Orig push ecx (slot
+    // seed) precedes push ebx / mov ebx,[edx+0xa4];
+    // local-first declaration should seat the seed
+    // push ahead of the ebx load now that the zero
+    // store is standalone. Mangling unchanged.
     int local[1] = {(int)a};
+    register void *sub = b->m_a4;
     // B18R7: zeroing folded into the pgno argument
     // (B18R6 dummy mirror: same size, bytes differ).
     // Orig stores the zero after all argument pushes
@@ -720,6 +737,14 @@ void Func00408010(void *a)
     // (local fn type only).
     int (__cdecl *fn)(void *, __int64, void *) =
         (int (__cdecl *)(void *, __int64, void *))g_004ED540;
+    // B18R13: saved declared between fn and v, assigned
+    // after the call as before (B18R12 lo conversion
+    // inert: same size, bytes differ). Orig seats
+    // esi=fn / edi=saved with the ebx/ebp lo/hi pair
+    // after them; declaration order fn, saved, v gives
+    // the allocator that order instead of fn, pair,
+    // saved. Mangling unchanged.
+    register void *saved;
     __int64 v;
     if (!fn)
         return;
@@ -731,7 +756,6 @@ void Func00408010(void *a)
     // load sits between the call and the cdq pair, so
     // assigning it there in the __int64-fn context
     // should seat edi=saved without disturbing ebx/ebp.
-    register void *saved;
     // B18R12: int result named first, __int64 conversion
     // after the saved load (B18R11 saved-after-call: same
     // size, bytes differ). Orig call / mov edi,[0x004ed544]
@@ -846,7 +870,14 @@ static int Func00404A00(short dummy, COut00404A00 *out,
     // in its stack slot: push ecx seed, mov ecx,[esp+0x10]
     // read-back for Helper004044B0, pop ecx last (+6),
     // without the struct form's double home.
-    void *volatile prev[1] = {(void *)out};
+    // B18R13: prev plain array again, volatile only on
+    // the read at the Helper004044B0 call (B18R12
+    // volatile element: obj 106 vs orig 102, volatile
+    // over-pinning double-homes the seed). The plain
+    // seed is orig push ecx; a volatile-cast read
+    // forces mov ecx,[esp+0x10] from that slot without
+    // the volatile store. Mangling unchanged.
+    void *prev[1] = {(void *)out};
     register void *amxOld = amx;
     // B18R9: register hints on BOTH str and result
     // (B18R8 plain out + struct prev: obj 96 vs orig
@@ -869,7 +900,7 @@ static int Func00404A00(short dummy, COut00404A00 *out,
                           bOld->m_c, &b);
     if (node) {
         result = (int)((CUnk00404A00 *)node)->m_c;
-        Helper004044B0(node, prev[0], cell);
+        Helper004044B0(node, *(void *volatile *)prev, cell);
     }
     Helper0049F666(str);
     return result;
@@ -1042,14 +1073,16 @@ char *Func004056E0(void *amx, CUnk004056E0 &bRef)
     // pamx dereference byte that overshot at 144.
     // Mangling unchanged.
     void *&amxOld = amx;
-    register CUnk004056E0 *bOld = &bRef;
-    // B18R12: b as a reference alias to the bRef slot
-    // itself (B18R11 amxOld reference alias: obj 144 vs
-    // orig 143). The named b copy costs the extra byte;
-    // aliasing the slot makes &b exactly lea eax,[ebp+0xc]
-    // and every b reload the plain [ebp+0xc] slot read,
-    // with no copy to materialise. Mangling unchanged.
-    CUnk004056E0 *&b = *(CUnk004056E0 **)&bRef;
+    // B18R13: B18R12 b reference alias reverted (obj
+    // 144 -> 129 vs orig 143, the alias collapsed the
+    // frame); b is a plain named copy again, but now
+    // declared before bOld and seeded from &bRef, with
+    // bOld taken from b. Orig mov edi,[ebp+0xc] loads
+    // bOld from the slot the find call then overwrites;
+    // seeding b first lets b merge into that slot with
+    // no store-back of edi. Mangling unchanged.
+    CUnk004056E0 *b = &bRef;
+    register CUnk004056E0 *bOld = b;
     Helper00403100(amxOld, bOld->m_8, (int *)&b);
     Helper004031D0(b, plen);
     // B18R7: asymmetric early returns restored with a
@@ -1160,13 +1193,22 @@ int Func00409D30(void *dummy, unsigned int len, char *buf)
         // declaration seat exactly that interleave.
         int t0 = local.m_0;
         int t1 = local.m_4;
-        register char *dst = buf;
-        *(int *)dst = t0;
+        // B18R13: dst typed int* with indexed stores
+        // (B18R12 four int copies through char* dst:
+        // obj 151 vs orig 153, mov ecx,ebx lost). An
+        // int* dst is a distinct typed value live
+        // across all four stores, so it should
+        // materialise as orig mov ecx,ebx dest temp
+        // with [ecx]/[ecx+4]/[ecx+8]/[ecx+0xc] stores
+        // interleaved with the t2/t3 loads. Mangling
+        // unchanged.
+        register int *dst = (int *)buf;
+        dst[0] = t0;
         int t2 = local.m_8;
-        *(int *)(dst + 4) = t1;
+        dst[1] = t1;
         int t3 = local.m_c;
-        *(int *)(dst + 8) = t2;
-        *(int *)(dst + 12) = t3;
+        dst[2] = t2;
+        dst[3] = t3;
         n = 0x10;
     }
     if (len - n >= 4) {
@@ -1346,7 +1388,6 @@ int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2,
     // hint reserves edi for aa in allocation order
     // (ebp=bOld / ebx=a38 / esi=flag) while the late
     // assignment keeps the slot reload in place.
-    register CUnk0040BC20 *aa;
     register CUnk0040BC20 *bOld = b;
     // B18R10: register a38 (B18R9 aa declared-top
     // inert: same size, bytes differ). Orig ebx=&a+0x38
@@ -1356,6 +1397,15 @@ int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2,
     // and reload. Hint in declaration order after bOld
     // should seat ebp=bOld / ebx=a38.
     register int *a38 = a->m_38;
+    // B18R13: aa declared after a38, assigned late as
+    // before (B18R12 register aa at the top inert:
+    // same size, bytes differ). Orig edi is seated
+    // last (push ebx/ebp/esi/edi, edi first the cmpsd
+    // dest, then mov edi,[esp+0x14] reloads a);
+    // declaring aa after bOld/a38 gives the allocator
+    // ebp/ebx before edi instead of edi first.
+    // Mangling unchanged.
+    register CUnk0040BC20 *aa;
     if (memcmp(&a->m_40, &bOld->m_8, 8) != 0)
         goto fail;
     // B18R5: hash in a short-lived local, tested before

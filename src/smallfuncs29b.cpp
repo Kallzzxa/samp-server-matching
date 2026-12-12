@@ -216,18 +216,23 @@ static int Func00404150(int ch, int *col)
     // mov [ESI],EAX / fflush / pop ECX -- separate
     // cleanups; discarded result obj 90 vs orig 93,
     // cleanups batched into add ESP,8).
+    // B18R13: named col temp load/update/store per case
+    // (orig mov EAX,[ESI] after putchar / add ESP,4 /
+    // inc-or-dec EAX / push stream / mov [ESI],EAX /
+    // fflush / pop ECX; volatile compound update obj 90
+    // vs orig 93, cleanups batched into add ESP,8).
     switch (ch) {
     case 8:
         ch = Helper0049F565(8);
-        *(volatile int *)col -= 1;
+        { int v = *col; *col = v - 1; }
         { int ret = Helper0049F334(g_004EBE38); return ret; }
     case 13:
         ch = Helper0049F565(10);
-        *(volatile int *)col += 1;
+        { int v = *col; *col = v + 1; }
         { int ret = Helper0049F334(g_004EBE38); return ret; }
     default:
         ch = Helper0049F565((signed char)ch);
-        *(volatile int *)col += 1;
+        { int v = *col; *col = v + 1; }
         { int ret = Helper0049F334(g_004EBE38); return ret; }
     }
 }
@@ -332,7 +337,10 @@ int Func00404910(void *volatile amx, void *nodep)
         do {
             p++;
         } while (p[-1]);
-        *(volatile int *)&len = (int)(p - (name + 1));
+        // B18R13: plain len store (orig sub EAX,EDX /
+        // mov [len slot],EAX / jnz on EAX, no len reload;
+        // volatile len store obj 235 vs orig 231).
+        len = (int)(p - (name + 1));
         if (len == 0) {
             Helper0049F666(name);
             Helper00403100(amx, node->m_10, (int **)&cell);
@@ -401,7 +409,10 @@ int Func00404DF0(void *amx, void *nodep)
         if (len <= 0)
             goto nobuf;
         {
-            int size = len + 1;
+            // B18R13: register size (orig size=EDI lea
+            // [EAX+1] live across alloca/getstring, pushed
+            // to getstring; plain size obj 212 vs orig 216).
+            register int size = len + 1;
             buf = (char *)_alloca(size);
             if (!buf)
                 goto nobuf;

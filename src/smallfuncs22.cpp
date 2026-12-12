@@ -346,7 +346,15 @@ struct CStrWrap00481450 {
     // 0x7330 and the operator new call; implicit wrapper
     // special members in R10 hoisted spill/state, same
     // size).
-    __declspec(nothrow) __forceinline CStrWrap00481450() throw() {}
+    // Batch 18 R13: wrapper ctor with explicit m_s init
+    // list (orig this-spill sinks between the first
+    // string's size and buf[0] stores, state 0 inside the
+    // second string, state 1 byte store between push
+    // 0x7330 and the operator new call; R12 outer init
+    // list + implicit inner member construction stayed
+    // same size).
+    __declspec(nothrow) __forceinline CStrWrap00481450() throw()
+        : m_s() {}
     __declspec(nothrow) __forceinline ~CStrWrap00481450() throw() {}
 };
 
@@ -1052,10 +1060,14 @@ void CUnk004844B0::Wrap(float a, CMag004844B0 b, float c, float d)
     // push 1/0x10, push lea, mov ecx,esi, then the mag store
     // into that slot; R4 Write16 helper param slot scheduled
     // the store ahead of the lea, same size 240).
-    b.i = (int)(fabs(c) * 65535.0);
-    Write((char *)&b.i, 16, 1);
-    b.i = (int)(fabs(d) * 65535.0);
-    Write((char *)&b.i, 16, 1);
+    // Batch 18 R13: writes 2/3 through the Write16At
+    // pointer+value helper on the b slot (orig lea/push
+    // the slot and mov ecx,esi before the magnitude
+    // store there, while the first store lands before
+    // its lea; direct b.i stores for all three in R12
+    // kept one scheduling, same size).
+    Write16At(&b.i, (int)(fabs(c) * 65535.0));
+    Write16At(&b.i, (int)(fabs(d) * 65535.0));
 }
 
 // 0x00487730 (reset player state, respawn helpers)
@@ -1132,6 +1144,8 @@ void CUnk00487730::Wrap()
         // Batch 18: volatile z load pins load order z/x/y
         // (obj loaded x first, same size).
         int z = *(volatile int *)&m_2ff3.m_8;
+        int x = m_2ff3.m_0;
+        int y = m_2ff3.m_4;
         m_84.m_8 = m_2cfd.m_8 = z;
         // Batch 18 R3: x/y pair stores volatile, m_3022/
         // m_2cf9 back after them (orig push 0 / mov ecx,esi
@@ -1181,11 +1195,16 @@ void CUnk00487730::Wrap()
         // x/y stores, m_3022/m_2cf9 after x/y, no ecx
         // reload for the second call; R9 source order did
         // not hoist the arg setup, same size).
+        // Batch 18 R13: x/y preloaded with z and stored
+        // dest-grouped (orig loads z/x/y into ECX/EDX/EAX
+        // up front, z pair, push 0 / mov ecx,esi, then
+        // 84/88/2cfd/2d01 stores; R12 chained pairs with
+        // x/y declared after the call were 168 vs 166).
         Method00484290(0);
-        int x = m_2ff3.m_0;
-        int y = m_2ff3.m_4;
-        m_84.m_0 = m_2cfd.m_0 = x;
-        m_84.m_4 = m_2cfd.m_4 = y;
+        m_84.m_0 = x;
+        m_84.m_4 = y;
+        m_2cfd.m_0 = x;
+        m_2cfd.m_4 = y;
         m_3022 = 0;
         m_2cf9 = 1;
         Method00483630(8);
@@ -1208,9 +1227,13 @@ struct CPool00483AA0 {
     // R11 re-widened the index inside Get, 225 vs 224).
     void *Get(unsigned short id, int idx)
     {
-        if (id >= 2000)
-            return 0;
-        return m_3f54[idx];
+        // Batch 18 R13: positive bound polarity (orig cmp
+        // bx,0x7d0 / jc to the pool load, xor ecx falls
+        // through; the >= early-return form in R12 was
+        // 225 vs 224).
+        if (id < 2000)
+            return m_3f54[idx];
+        return 0;
     }
     void Method00467860(int id, unsigned short playerid);
 };
@@ -1800,8 +1823,11 @@ CPair00482A60 CUnk00482A60::Wrap(int *key)
     // 185 but that was before the alias removed the
     // second iterator slot, node-first since R5 stayed
     // same-size mismatch).
+    // Batch 18 R13: parent-first REVERTED (R12 187 vs
+    // 185; node-first was same-size), fresh lever is the
+    // if/else descent below.
+    CNode00482A60 *node = m_head->m_parent;
     CNode00482A60 *parent = m_head;
-    CNode00482A60 *node = parent->m_parent;
     // Batch 18 R6: faithful _Tree::insert types -- bool
     // _Left and a single _Where iterator decremented in
     // place (orig one iterator slot shared as decrement
@@ -1815,7 +1841,15 @@ CPair00482A60 CUnk00482A60::Wrap(int *key)
     while (!node->m_isnil) {
         parent = node;
         left = (unsigned int)*key < node->m_key;
-        node = left ? node->m_left : node->m_right;
+        // Batch 18 R13: if/else descent (orig jz to the
+        // right load, left load falls through with a jmp
+        // over it; the ternary form stayed same-size
+        // mismatch).
+        if (left) {
+            node = node->m_left;
+        } else {
+            node = node->m_right;
+        }
     }
     // Batch 18 R11: iterator p aliased onto the key
     // parameter slot (orig p slot is the key slot
@@ -2046,9 +2080,12 @@ struct CMap00483490 {
         // Round 9: begin declared before end (orig loads
         // begin into ECX, push end/push ecx; R8 end-first
         // put begin in EDX).
-        CNode00482A60 *begin =
-            (*(CNode00482A60 *volatile *)&m_head)->m_left;
+        // Batch 18 R13: end loaded first, begin derived
+        // from the end local (orig mov eax,m_head / mov
+        // ecx,[eax] / push eax / push ecx / lea eax,sret;
+        // begin-first field loads in R12 were 232 vs 231).
         CNode00482A60 *end = *(CNode00482A60 *volatile *)&m_head;
+        CNode00482A60 *begin = end->m_left;
         Method00482E00(begin, end);
         operator delete(*(CNode00482A60 *volatile *)&m_head);
         m_head = 0;
@@ -2124,7 +2161,12 @@ struct CIter00490520 {
     // and reloaded into EAX at the epilogue, node in
     // EBP; plain iterator result in R7 stayed in a
     // register/shorter slot form, 178 vs 180).
-    CNode00490520 *volatile m_0;
+    // Batch 18 R13: plain result slot on top of the R12
+    // volatile-key + kbuf-alias shape (orig result slot
+    // stored on the result/left path and reloaded at the
+    // epilogue; volatile result slot in R12 was 181 vs
+    // 180).
+    CNode00490520 *m_0;
     CIter00490520(CNode00490520 *p) : m_0(p) {}
 };
 
@@ -2324,6 +2366,11 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b, int c, int d,
     elem->m_8 = b;
     elem->m_c = c;
     elem->m_10 = d;
+    // Batch 18 R13: h loaded into a named local before
+    // the e store (orig load h into AL, store e, load f
+    // into DX, store h; R12 f/g locals alone stayed
+    // 209 vs 208).
+    unsigned char hv = h;
     elem->m_14 = e;
     // Batch 18 R12: f/g loaded into named locals at the
     // orig points (orig load h into AL, store e, load f
@@ -2331,7 +2378,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b, int c, int d,
     // then store f/g; R11 sequenced only the -1 store
     // and stayed 209 vs 208).
     unsigned short fv = f;
-    elem->m_18 = h;
+    elem->m_18 = hv;
     unsigned short gv = g;
     // Batch 18 R11: m_19 = -1 sequenced between the h
     // store and the f/g stores (orig loads f into DX
@@ -2648,7 +2695,13 @@ CUnk00492E90::CUnk00492E90(char *s, int a, int c, unsigned char d,
     // in (orig cmp d/sete/inc al, store c from ECX, load
     // f, pop esi, then 1351/1352/1353/f stores; bool
     // flag +1 at the store in R8 was 199 vs 197).
-    unsigned char flag = (unsigned char)((d == 2) + 1);
+    // Batch 18 R13: flag declared from the compare, inc
+    // as its own statement (orig cmp d,2 / sete al / inc
+    // al, store c from ECX, load f, pop esi, then the
+    // byte/f stores; the folded +1 in R12 was 199 vs
+    // 197).
+    unsigned char flag = (unsigned char)(d == 2);
+    flag++;
     m_1345 = cv;
     // Batch 18 R11: f loaded into a named local after
     // the c store (orig cmp d/sete/inc al, store c from

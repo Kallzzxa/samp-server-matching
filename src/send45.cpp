@@ -183,6 +183,17 @@ static __forceinline CPacket45 *QueuePop45(CQueue45 *q,
 // [edi+4],ebx) and spilled to the i slot at priority
 // entry (frame 0x2c); hinting mtuSize speaks to that
 // ebx seating directly.  Mangling unchanged.
+// B18R13: optimize("w",off) scoped to Send (register
+// mtuSize R12, i re-zero R11, >i test R10, QueuePop
+// zero-param R9 all inert 1590/1595, frame 0x28, no
+// ebx zero).  Dropping the no-alias-across-calls
+// assumption forces orig's reloads (packet slot,
+// queue heads, plugins count) and breaks the zero
+// proof that keeps ebx free, so the zero materializes
+// in ebx (mov ebx,0 / xor ebx,ebx in the ACK arms,
+// cmp eax,ebx + mov [edi+4],ebx in the resend loop)
+// and spills to the i slot at priority entry (0x2c).
+#pragma optimize("w", off)
 int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
                        unsigned char *isBuffered,
                        __int64 currentTime,
@@ -450,4 +461,5 @@ done:
         m_6f8++;
     return sent;
 }
+#pragma optimize("", on)
 

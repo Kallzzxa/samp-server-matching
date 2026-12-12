@@ -1394,6 +1394,18 @@ extern "C" void _ReadWriteBarrier(void);
 // then sequences before those loads, as in orig
 // mov ebx,ecx / mov edi,[ebp+0xc] / mov esi,[ebp+8]
 // / mov [ebp-0x20],ebx.  EH shape unchanged.
+// B18R13: optimize("w",off) scoped to Func004A974D
+// only, restored after (register est alias R12, plain
+// result R11, barrier R9, slot-order decls R7/R8,
+// comma R4, volatile params R3 all same-size 452,
+// edi/esi param loads scheduled ahead of mov
+// ebx,ecx).  Dropping the no-alias-across-calls
+// assumption reschedules the prolog: the volatile
+// est read (mov ebx,ecx) must precede the pCatch/
+// pExcept loads (mov edi,[ebp+0xc] / mov
+// esi,[ebp+8] / mov [ebp-0x20],ebx) as in orig.
+// EH shape unchanged; no EH-collapse.
+#pragma optimize("w", off)
 __declspec(noinline) static void *Func004A974D(
     void *volatile est, void *dummyEdx,
     CExcept36 *pExcept,
@@ -1529,6 +1541,7 @@ __declspec(noinline) static void *Func004A974D(
     }
     return result;
 }
+#pragma optimize("w", on)
 
 // ---- 0x004a98a2 (__finally funclet of CallCatchBlock) ----
 // Original reads edi/esi and the parent ebp locals; standalone

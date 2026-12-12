@@ -129,9 +129,25 @@
  * 7195; if b3/b8 materialize address slots or
  * ndiff stays 163, store shape is canonicalized
  * too and this is a permuter wall. */
-#define BLKF(i) (b3 = ROL(b0 ^ block[(i+8)&15] ^ \
+/* Batch-18 round 13 (obj 7076 vs orig 7195, -119):
+ * round-12 store-destination aliases b3/b8/b0
+ * SHRANK the function from exact size -- the
+ * reference stores let c2 drop stack-cache traffic
+ * in the S rounds.  Partial revert: BLKF/BLKS
+ * stores go back to the block[i&15] subscript and
+ * only the BLKL store keeps its alias (b0, the
+ * pre-existing read alias since round 1, 3 rounds:
+ * 32/48/64 vs 4 each for b3/b8), the smallest
+ * store-shape perturbation from the exact-size
+ * baseline.  Expected back toward 7195 (full
+ * return if the -119 was a cascade threshold, or
+ * ~7150 if the three aliases cost ~-40 each, in
+ * which case b0-store also reverts next and the
+ * store shape is closed); b3/b8 declarations
+ * removed with their uses. */
+#define BLKF(i) (block[i&15] = ROL(b0 ^ block[(i+8)&15] ^ \
                                    block[(i+2)&15] ^ block[i&15],1))
-#define BLKS(i) (b8 = ROL(block[(i+13)&15] ^ b0 ^ \
+#define BLKS(i) (block[i&15] = ROL(block[(i+13)&15] ^ b0 ^ \
                                    block[(i+2)&15] ^ block[i&15],1))
 #define BLKL(i) (b0 = ROL(block[(i+13)&15] ^ block[(i+8)&15] ^ \
                                    block[(i+2)&15] ^ b0,1))
@@ -436,8 +452,6 @@ void SHA1::Transform(unsigned long * const state,
     unsigned long * const block = this->block;
     register unsigned long a, b, c, d, e;
     unsigned long &b0 = block[0];
-    unsigned long &b3 = block[3];
-    unsigned long &b8 = block[8];
     /* Batch 18 round 3: /G7 verdict + blk local. /G7 (on
        this row since round 1, confounded with the round-1
        b0 reference and round-2 register/const hints) shrank

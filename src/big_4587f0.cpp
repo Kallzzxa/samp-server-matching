@@ -544,14 +544,6 @@ struct CRakPeer : CRakPeerBase {
     void Method004583F0(CRemote *remote, char *data);
 };
 
-// Queue a freshly allocated packet on the received packet queue.
-static void QueuePacket(CPacketQueue *queue, CPacket *packet)
-{
-    CPacket **node = queue->AllocNode();
-    *node = packet;
-    queue->Push();
-}
-
 // ---- 0x004587f0 RakPeer::RunUpdateCycle ----
 bool CRakPeer::RunUpdateCycle()
 {
@@ -684,8 +676,28 @@ bool CRakPeer::RunUpdateCycle()
                     // possible esi cascade); EH funclets
                     // 4b0fc0..4b100d/4b1c20 scope
                     // unchanged; no units.csv change.
+                    // Round 13 fresh -9 lever (B18R13;
+                    // R12 rel live-range extension inert,
+                    // obj 4789 vs orig 4780; channel 0
+                    // fidelity kept): manual queue
+                    // expansion at all three sites. The
+                    // static QueuePacket helper's node
+                    // local is gone; *queue->AllocNode()
+                    // = packet; queue->Push(); is the
+                    // orig sequence (lea esi,[ebp+0xdd0],
+                    // mov ecx,esi, call AllocNode,
+                    // mov ecx,esi, mov [eax],packet,
+                    // call Push at 0x458ab8/0x458d58/
+                    // 0x459a35) without an inline-helper
+                    // node slot/scheduling layer.
+                    // Predicted 4789 -> ~4780; risk inert
+                    // if VC already inlined identically.
+                    // EH funclets 4b0fc0..4b100d/4b1c20
+                    // scope unchanged; no units.csv
+                    // change.
                     CPacketQueue *queue = &m_dd0;
-                    QueuePacket(queue, packet);
+                    *queue->AllocNode() = packet;
+                    queue->Push();
                 }
                 if (req == first) {
                     m_3c4.Advance();
@@ -797,7 +809,8 @@ bool CRakPeer::RunUpdateCycle()
                 packet->m_6 = id.m_4;
                 packet->m_0 = (unsigned short)i;
                 CPacketQueue *queue = &m_dd0;
-                QueuePacket(queue, packet);
+                *queue->AllocNode() = packet;
+                queue->Push();
             }
             Method004564D0(id, 0, 1, 0);
             continue;
@@ -811,7 +824,8 @@ bool CRakPeer::RunUpdateCycle()
             packet->m_6 = id.m_4;
             packet->m_0 = (unsigned short)i;
             CPacketQueue *queue = &m_dd0;
-            QueuePacket(queue, packet);
+            *queue->AllocNode() = packet;
+            queue->Push();
             continue;
         }
 

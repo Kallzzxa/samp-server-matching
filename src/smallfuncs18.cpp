@@ -311,9 +311,19 @@ int Func00436170(void *a, const char *b, int c,
     // R4-R6 and naming none R7 both cost one extra
     // mov; naming exactly the three pre-push loads
     // leaves d/a as direct stack loads as in orig).
-    const char **ee = e;
-    int cc = c;
-    const char *bb = b;
+    // B18R13: register hints on the named trio
+    // (obj 40 vs orig 38; orig mov eax,[esp+14]
+    // pzTail / mov ecx,[esp+c] nBytes / mov edx,
+    // [esp+8] zSql / push esi / mov esi,[esp+14]
+    // ppStmt / push eax / mov eax,[esp+c] db /
+    // push 0/0/ecx/edx.  The plain named trio R12
+    // still cost one extra mov in the setup;
+    // boosting ee/cc/bb seats them in eax/ecx/edx
+    // ahead of the esi load, leaving d/a as the
+    // direct stack loads orig has).
+    register const char **ee = e;
+    register int cc = c;
+    register const char *bb = b;
     return Helper00436060(a, bb, cc, 0, 0, d, ee);
 }
 
@@ -766,7 +776,7 @@ struct CUnk004374A0 {
 
 extern char g_sz004B8920[];
 
-int Func004374A0(CUnk004374A0 *obj, char *volatile str)
+int Func004374A0(register CUnk004374A0 *obj, char *str)
 {
     // B18R10: volatile str parameter (obj 120 vs orig
     // 116; orig ebx=db, mov esi,0xa / call enter, mov
@@ -828,7 +838,20 @@ int Func004374A0(CUnk004374A0 *obj, char *volatile str)
     // the volatile str R10 inflated the setup;
     // a plain local lets the allocator rotate
     // db/iDb/str to ebx/esi/edi as in orig).
-    int iDb = 10;
+    // B18R13: R12 plain iDb REVERTED (130 vs orig
+    // 116, catastrophic) and R10 volatile str
+    // reverted too (120; register iDb + plain str
+    // was the 118 form), back to register iDb.
+    // Fresh lever: register hint on the obj
+    // parameter (orig push ebx / mov ebx,[esp+8]
+    // db first, esi=iDb/rc, edi=str loaded after
+    // the enter call.  Boosting obj should seat
+    // it in ebx at entry, dropping the extra mov
+    // the 118 form kept in the arm setup).
+    // Symbol: ?Func004374A0@@YAHPAUCUnk004374A0@@
+    // RAD@Z -> ?Func004374A0@@YAHPAUCUnk004374A0@@
+    // PAD@Z (volatile str dropped; report).
+    register int iDb = 10;
     Helper00407E50(obj->m_44);
     if (str && *str)
         iDb = Helper0040EF20(obj, str);
@@ -1162,10 +1185,21 @@ static __declspec(noinline) int Helper0042FC30C(register void *db,
     // it lives across the call in a callee-saved
     // register (edi at the 432960 call site, orig mov
     // edi,ecx before the finalize call).
+    // B18R13: store through db after both calls
+    // (caller obj 35 vs orig 41; orig push esi/edi
+    // / mov edi,ecx db / call finalize eax=pStmt /
+    // mov esi,eax rc.  The return r+(int)db form
+    // R10-R12 still let the caller drop both
+    // callee-saved registers and reload db/pz from
+    // stack homes; dereferencing db for a store
+    // after the calls makes db a late-used
+    // callee-saved value in the dummy, so the
+    // caller must seat it in edi at entry).
     int v = *(int *)((char *)pStmt + 0x44);
     int r = Helper0041D7C0(v);
     Helper00407E90(*(void **)((char *)db + 0x44));
-    return r + (int)db;
+    *(int *)db = r;
+    return r;
 }
 static __declspec(noinline) int Helper00434630(void *pStmt, int i,
                                                const void *volatile zData,

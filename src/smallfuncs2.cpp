@@ -386,7 +386,15 @@ int CUnk0045C8F0::Pop()
         return Fail004A12F1(0x154);
     {
         int result = m_p[count - 1];
-        m_count = count - 1;
+        // B18R13: self-RMW spelling m_count = m_count - 1
+        // under the retained optimize("s",on) (explicit
+        // count-1 store R12 31/32, upstream --m_count
+        // R11 30/32, m_count-- forms pre-s-on dec eax +
+        // store 33/32).  Spelled as a read-modify-write
+        // of the member itself with result occupying
+        // eax, favor-size should pick orig dec dword
+        // [ecx+8] after mov eax,[edx+eax*4-4].
+        m_count = m_count - 1;
         return result;
     }
     // B18R4: decrement comma-sequenced in the return

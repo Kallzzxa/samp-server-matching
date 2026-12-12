@@ -321,7 +321,14 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         int idx = CUnk00452300::Wrap(&id, (bool *)&flag);
         if (!flag)
             goto fail;
-        return Get(idx)->m_8;
+        // B18R13: Get explicitly qualified like Wrap
+        // (obj 165 vs orig 161; orig add esi,0x340
+        // once, mov ecx,esi for both calls.  The
+        // second-base form R12 still recomputed the
+        // adjustment for the unqualified Get; naming
+        // the same base for both calls makes the
+        // adjusted this one value reused across them).
+        return CUnk00452300::Get(idx)->m_8;
     }
 fail:
     return -1;
@@ -515,7 +522,8 @@ struct CElem0045C3D0 {
     // makes the store a genuine address computation).
     // B18R8: char[8] pointer field (see store below).
     // B18R9: plain volatile int field (see store).
-    volatile int m_30;
+    // B18R13: volatile double* field (see store).
+    volatile double *m_30;
     char *m_34;
 };
 
@@ -599,7 +607,15 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // /scaled-sum R6-R11 all shrank to mov+shl;
     // a sizeof(double) scale is the address-of-
     // element strength reduction in multiply form).
-    o->m_30 = size * sizeof(double);
+    // B18R13: null double* plus size, stored to the
+    // double* field (obj 151 vs orig 153; orig lea
+    // ecx,[esi*8+0] 7 bytes / mov [ebx+30],ecx.
+    // Multiply/shift/index/cast/scaled-sum/sizeof
+    // R6-R12 all shrank to mov+shl; a genuine
+    // pointer-add of size 8-byte elements to a null
+    // base, with a pointer-typed destination, is
+    // the scaled lea with zero displacement).
+    o->m_30 = (double *)0 + size;
     int uu = unused;
     o->m_28 = 0;
     o->m_2c = 0;
@@ -840,8 +856,17 @@ CUnk00463450::CUnk00463450()
             CObj00463450 *p;
         } val;
     } pair;
-    pair.key = 0;
-    pair.val.i = 0;
+    // B18R13: named register zero for every zero
+    // store (same-size diff; orig xor ebx,ebx once,
+    // then mov [esp+24],ebx trylevel / mov [esp+10],
+    // ebx key / mov [esp+14],ebx val, and the key
+    // re-zero mov [esp+10],ebx after both pushes.
+    // Literal-zero stores let each zero materialise
+    // separately; one named zero live across the
+    // whole ctor should seat ebx as in orig).
+    register int zero = 0;
+    pair.key = zero;
+    pair.val.i = zero;
     Helper00462DE0(&pair.val.i, (int *)&pair.key);
     // B18R7: typed obj local over the pair/union frame
     // (same-size diff; orig raw allocation stored into
@@ -887,7 +912,7 @@ CUnk00463450::CUnk00463450()
     // The separate statement scheduled it ahead of
     // the pushes; right-to-left argument evaluation
     // pushes &val first, then evaluates the comma).
-    Method004633B0((pair.key = 0, (int *)&pair.key),
+    Method004633B0((pair.key = zero, (int *)&pair.key),
                    &pair.val.i);
 }
 
@@ -965,27 +990,27 @@ void CUnk004649D0::Wrap(int v)
 // 0x00465320 (clear pool arrays)
 struct CUnk00465320 {
     // B18R8: volatile element type (see Wrap below).
-    volatile int m_w[1000][2000];
-    volatile int m_c[2000];
-    volatile int m_v[1000][2000];
-    volatile int m_a[2000];
-    volatile int m_b[2000];
+    // B18R13: plain elements again -- chained zero
+    // assignment over volatile elements would read
+    // each just-stored element back; plain elements
+    // let the single zero value flow store to store.
+    int m_w[1000][2000];
+    int m_c[2000];
+    int m_v[1000][2000];
+    int m_a[2000];
+    int m_b[2000];
     void Wrap();
 };
 
-// B18R12: R11 optimize("g",off) REVERTED (obj
-// 155 vs orig 92, catastrophic; back to the
-// 73-byte R10 form).  Fresh lever: optimize("s")
-// for this function only (orig push ebx/ebp/esi/
-// edi, eax=this, lea esi,[eax+0xf46280], ebp=2000,
-// ebx=0, jmp over the outer pad, inner edi=1000 /
-// lea edx,[esi-0xf46280], dec/jnz bottoms, pads
-// at both heads.  Every source shape R1-R10
-// strength-reduced/flattened to a 73-byte walk
-// under optimize-for-speed; the size optimizer
-// keeps the two-level counters, zero register
-// and alignment pads instead of flattening).
-#pragma optimize("s", on)
+// B18R13: R12 optimize("s",on) REVERTED (obj 66
+// vs orig 92; plain pre-R11 form was 73, g-off
+// 155).  Back to plain /O2, fresh lever below in
+// the body: chained zero assignments over counted
+// indexed loops (orig push ebx/ebp/esi/edi, eax=
+// this, lea esi,[eax+0xf46280], ebp=2000, ebx=0,
+// jmp over the outer pad, inner edi=1000 / lea
+// edx,[esi-0xf46280], dec/jnz bottoms, pads at
+// both heads).
 void CUnk00465320::Wrap()
 {
     // Orig: this copied to EAX, outer count EBP, zero EBX,
@@ -1103,31 +1128,23 @@ void CUnk00465320::Wrap()
     // counters and zero live across every store, and
     // the goto form keeps the entry jmp over the outer
     // pad as an explicit edge).
-    {
-        register volatile int *cursor = m_b;
-        register int zero = 0;
-        register int outer = 2000;
-    outer_loop:
-        cursor[-2000] = zero;
-        cursor[0] = zero;
-        cursor[-0x1e9420] = zero;
-        {
-            register volatile int *inner =
-                cursor - 0x3d18a0;
-            register int count = 1000;
-        inner_loop:
-            inner[0] = zero;
-            inner[0x1ec4d0] = zero;
-            inner += 2000;
-            if (--count)
-                goto inner_loop;
-        }
-        cursor++;
-        if (--outer)
-            goto outer_loop;
+    // B18R13: counted indexed loops, chained zero
+    // assignments (plain form obj 73 vs orig 92;
+    // orig ebp=2000 outer / edi=1000 inner counts,
+    // ebx=0, esi=&m_b[i] cursor, edx=&m_w[0][i]
+    // walking stride 0x1f40, dec/jnz bottoms, pads
+    // at both heads.  Cursor/countdown/register
+    // forms R1-R10 all flattened to a 73-byte walk
+    // with separate zero stores; chained assignment
+    // makes one zero value flow through every store
+    // in both loops, seating ebx and keeping i/j
+    // as the two counters instead of flattening).
+    for (int i = 0; i < 2000; i++) {
+        m_c[i] = m_b[i] = m_a[i] = 0;
+        for (int j = 0; j < 1000; j++)
+            m_v[j][i] = m_w[j][i] = 0;
     }
 }
-#pragma optimize("t", on)
 
 // 0x00467c60 (file CRC32, returns byte count)
 extern unsigned int Crc00467C20(unsigned int crc, unsigned char *buf,

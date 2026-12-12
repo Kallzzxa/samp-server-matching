@@ -1017,7 +1017,13 @@ void CUnk0045D840::Wrap()
         if (!e->m_0) {
             if (e->m_4 + 1 > 0) {
                 register void **pp = e->m_d0;
-                int i = 0;
+                // B18R13: register inner counter i (orig
+                // xor edi,edi / inc edi in the loop tail,
+                // edi pushed with ebx/ebp/esi; B18R12
+                // pp-after-call with plain i was 249 vs
+                // orig 251 -- exactly a push/pop pair,
+                // i is the unseated callee-saved claimant).
+                register int i = 0;
                 do {
                     // B18R12: pp incremented after the
                     // call (orig push ebx / call / eax=
@@ -1685,8 +1691,14 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
         // shifted copy, al keeps the original; B18R9
         // d-then-h two locals was same size 261, byte
         // diffs, the shifted value seated in al).
+        // B18R13: plain assignment h = (h<<4)^h (orig
+        // mov al,[ctx.m_8] / mov dl,al / shl dl,4 /
+        // xor dl,al / mov [ebp],dl -- dl accumulates
+        // the shifted copy, al keeps the original;
+        // B18R10 compound h ^= h<<4 was same size
+        // 261, byte diffs, al/dl roles swapped).
         unsigned char h = (unsigned char)ctx.m_8;
-        h ^= (unsigned char)(h << 4);
+        h = (unsigned char)((h << 4) ^ h);
         dst[0] = h;
     }
     // B18R12: final loop as while (orig eax=*out /
@@ -1750,15 +1762,10 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // between pop ebp and pop ebx; B18R3 goto-fail
     // single exit was 255 vs orig 254 -- the shared
     // success tail costs the extra jump).
-    // B18R12: null check split from the len checks
-    // (orig cmp edi,esi / constants stored / jz fail,
-    // then ebp=len / cmp 8 / jl / modulo / jnz fail --
-    // two separate fail branches; B18R11 combined
-    // condition was 255 vs orig 254).
-    if (!s) {
-        return 0;
-    }
-    if (len < 8 || len % 8 != 0) {
+    // B18R13: REVERT B18R12 split null check (255 ->
+    // 266 vs orig 254, regression): combined condition
+    // restored, B18R11 form.
+    if (!s || len < 8 || len % 8 != 0) {
         return 0;
     }
     for (; i < len; i += 8) {

@@ -275,7 +275,17 @@ static __forceinline void ClearProcessTick(PluginData_s *pPluginData)
 // dropping it while keeping w-off's reloads should
 // restore orig imm NULL stores / test compares with
 // no ebx push.
+// B18R13: optimize("a",off) added to the retained
+// w-off (w-off alone R9-R12, a-off alone pre-w-off R8,
+// both 345/360, ebx=0 zero register kept for the
+// else-arm NULL stores).  Dropping BOTH alias
+// assumptions forces orig's reloads (hModule per
+// GetProcAddress, Load/Supports tests, dwSupportFlags
+// memory tests) and breaks the zero CSE seating the
+// ctor zero in ebx, so orig imm NULL stores / test
+// compares with no ebx push should emit.
 #pragma optimize("w", off)
+#pragma optimize("a", off)
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {
     // Orig zeroing shape (edx=this, ecx=0, esi after) is the

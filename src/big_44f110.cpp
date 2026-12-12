@@ -495,13 +495,36 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
          * plain kbits form returns; ndiff still ~74
          * with first diff +0x2d8 = conversion hoisting
          * canonicalized too, permuter wall. */
+        /* Batch 18 round 13 (obj 2341 = orig, same
+         * size again): round-12 receivedBits hoist
+         * kept exact size, so the conversion-local
+         * class sinks like inst/elapsed.  Fresh pair
+         * lever: the sent conversion subtree is
+         * hoisted too, declared right after
+         * receivedBits, so BOTH u64->double
+         * conversions enter the forest as named
+         * locals in orig's evaluation order
+         * (received fild +0x335 before sent fild
+         * +0x39a).  Every prior form hoisted at most
+         * one conversion (received R12) or whole
+         * argument values; the sent tree sharing
+         * the c0/c4 loads with the first staging
+         * argument and packetloss is the untried
+         * forest symmetry for clusters +0x2d8/
+         * +0x310/+0x4e6.  Expected size 2341; if
+         * sentBits materializes like bytesSent/
+         * packetloss (+23..+26), it inlines back
+         * and receivedBits-only returns; ndiff
+         * still ~74 = conversion hoisting fully
+         * canonicalized, permuter wall. */
         double receivedBits = (double)s->actualBitsReceived;
+        double sentBits = (double)s->actualBitsSent;
         double elapsedSeconds = (double)elapsedTime;
         double instKbits = s->bitsPerSecondOverLastSecond * 0.001;
         double kbitsPerSecondReceived =
             receivedBits * inverseElapsedTime * 0.001;
         double kbitsPerSecondSent =
-            (double)s->actualBitsSent * inverseElapsedTime * 0.001;
+            sentBits * inverseElapsedTime * 0.001;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"

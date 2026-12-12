@@ -823,7 +823,7 @@ samp-npc,0x0042fa6d,?Wrap0042FA6D@@YAXHH@Z,samp-npc/src/smallfuncs5.cpp,
 samp-server,0x0048c670,?Get0048C670@@YAHHPAUCUnk0048C670@@HHH@Z,src/smallfuncs7.cpp,/Ob1
 samp-server,0x0041ba90,?Wrap0041BA90@@YAPAUCObj0041BA90@@PAUCUnk0041BA90@@UCArg0041BA90@@@Z,src/smallfuncs7.cpp,
 samp-server,0x00482860,?Wrap@CUnk00482860@@QAEXH@Z,src/smallfuncs7.cpp,
-samp-server,0x004061f0,?Wrap@CUnk004061F0@@QAAHHPAUCArg004061F0@@ZZ,src/smallfuncs7.cpp,
+samp-server,0x004061f0,?Wrap@CUnk004061F0@@QAAHHRAUCArg004061F0@@ZZ,src/smallfuncs7.cpp,
 samp-server,0x00411490,?Wrap00411490@@YAHHHHHH@Z,src/smallfuncs7.cpp,
 samp-server,0x004091c0,?Wrap004091C0@@YAHXZ,src/smallfuncs7.cpp,
 samp-server,0x0049d9d0,?Set@CUnk0049D9D0@@QAEXGPAUCVec0049D9D0@@0@Z,src/smallfuncs7.cpp,
@@ -1722,7 +1722,7 @@ samp-server,0x0044fe10,??1CUnk0044FDB0@@QAE@XZ,src/smallfuncs18.cpp,
 samp-server,0x0042f3d0,?Func0042F3D0@@YAXPAX@Z,src/smallfuncs18.cpp,
 samp-server,0x0044ab00,?Func0044AB00@@YAXHPAUCUnk0044AB00@@HHHHHHH@Z,src/smallfuncs18.cpp,
 samp-server,0x0044ea80,??0CUnk0044EA80@@QAE@XZ,src/smallfuncs18.cpp,
-samp-server,0x004374a0,?Func004374A0@@YAHPAUCUnk004374A0@@RAD@Z,src/smallfuncs18.cpp,/Ob1
+samp-server,0x004374a0,?Func004374A0@@YAHPAUCUnk004374A0@@PAD@Z,src/smallfuncs18.cpp,/Ob1
 samp-server,0x00423080,?Func00423080@@YAHPAUCUnk00423080@@@Z,src/smallfuncs18.cpp,
 samp-server,0x00435c10,?Func00435C10@@YAXPAUCUnk00435C10@@H@Z,src/smallfuncs18.cpp,/Ob1
 samp-server,0x00430df0,?Func00430DF0@@YAXPAXHPAUCUnk00430DF0@@@Z,src/smallfuncs18.cpp,/Ob1

@@ -378,7 +378,22 @@ extern "C" int _ms_p5_test_fdiv(void)
     // the fallthrough arm and 0 as the jump
     // target, the layout the statement forms did
     // not reproduce.
-    return z > 1.0 ? 1 : 0;
+    // B18R13: comparison materialised into a named
+    // int r, returned plain (ternary same-size in
+    // R10-R12; if/else, boolean and if-return
+    // forms all same-size before that). Orig fld
+    // [ebp-0x18] / fcomp 1.0 / fnstsw / test
+    // ah,0x41 / jnz to the out-of-line xor
+    // eax,eax, xor eax,eax / inc eax fallthrough,
+    // leave / ret on both arms: the 1/0 value is
+    // built in eax as a completed result before
+    // either epilogue. Naming r separates that
+    // materialisation from the return, so the
+    // xor/inc pair schedules as r's birth on the
+    // fallthrough arm instead of as return-value
+    // setup the compiler merges.
+    int r = z > 1.0 ? 1 : 0;
+    return r;
 }
 #pragma optimize("y", on)
 
@@ -805,7 +820,22 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // across the or/shl pair instead of treating
     // the compound updates as two separate
     // read-modify-writes of a live variable.
-    mask = -1 << s;
+    // B18R13: tail mask as compound or-assign then
+    // in-place shift, on the R12 early-declared
+    // signed mask (mask = -1 << s obj 117 vs orig
+    // 114; mask |= -1 was last tried in R7 before
+    // the early mask = 1 declaration and the
+    // signed-mask change). Orig or edx,-1 / mov
+    // ecx,esi / shl edx,cl / push 3 / pop ecx / and
+    // [eax+ebx*4],edx: the -1 is ORed in 3 bytes
+    // into the edx the test mask occupied, where
+    // a fresh -1 << s value materialises mov
+    // edx,-1 in 5 -- the persistent +3 excess.
+    // Compound updates of the same early-born
+    // signed mask keep it in edx for both the
+    // or -1 and the shl.
+    mask |= -1;
+    mask <<= s;
     m[i] &= mask;
     for (i++; i < 3; i++) {
         m[i] = 0;

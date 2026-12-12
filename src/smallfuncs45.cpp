@@ -136,7 +136,17 @@ static int Func00411CD0(const char *zMod,
     // eax,[esp+8]); plain int folds several exits to xor
     // eax. volatile forces the store/reload shape.
     volatile int rc = 1;
-    int n;
+    // B18R13: register n (size already = orig;
+    // R11/R12 z-removals inert).  Orig homes n in
+    // a register in both arms that use it: esi in
+    // the copy loop (xor esi / inc esi / cmp
+    // esi,29, zBuf[esi] terminator store) and edi
+    // in the numeric arm (mov edi,eax after
+    // Strlen30, cmp edi,10 / cmp edi,3, dec edi
+    // for the trailing 's', cmp edi,n at every
+    // unit test); a plain int competes for a
+    // frame slot beside rc/r.
+    register int n;
     // Batch 18 R3: volatile r.  R2 zBuf/z declaration
     // order was inert (obj 1749 vs orig 1757, -8).  Orig
     // reloads r from its slot at every use (fld
@@ -449,8 +459,17 @@ static int Helper00414E50_45(int p1, int op, void *v);
 static int Helper00414E90_45(void *v);           // MakeLabel (eax=v)
 static char *Helper00418920_45(void *db, const char *fmt, ...);
 static void Helper00415110_45(int b, int a, char *z, void *v);
-static int Helper00415DC0_45(CParse45 *p, void *pExpr,
-                             int target);  // sqlite3ExprCode
+// B18R13: ExprCode dummy parameter order
+// (pExpr,target,p).  Orig call site: pExpr in
+// eax (mov eax,[eax+edx+4] column default),
+// target (reg) in esi, pParse already home in
+// edi, no stack args; the (p,pExpr,target)
+// order (obj 1652 vs orig 1636, +16; R12
+// register pParse/pTab inert) claims registers
+// in the wrong sequence (the B18R4 AddOp2
+// pattern).
+static int Helper00415DC0_45(void *pExpr, int target,
+                             CParse45 *p);  // sqlite3ExprCode
 extern void __fastcall Helper0040D680_45(void *v, int addr);
 extern void __fastcall Helper0040D4E0_45(void *v, int label);
 extern void Helper00434EF0_45(CParse45 *p, void *pExpr, int dest,
@@ -616,7 +635,7 @@ __declspec(noinline) void Func004402E0(
             break;
         default:
             j1 = Helper00414E50_45(reg, 74, v);
-            Helper00415DC0_45(pParse, pCol->m_4, reg);
+            Helper00415DC0_45(pCol->m_4, reg, pParse);
             Helper0040D680_45(v, j1);
             break;
         }
@@ -954,9 +973,9 @@ static __declspec(noinline) void Helper00415110_45(int b, int a,
     Helper004078C0_45((CDate45 *)v);
     *(int *)v = x;
 }
-static __declspec(noinline) int Helper00415DC0_45(CParse45 *p,
-                                                  void *pExpr,
-                                                  int target)
+static __declspec(noinline) int Helper00415DC0_45(void *pExpr,
+                                                  int target,
+                                                  CParse45 *p)
 {
     Helper004078C0_45((CDate45 *)pExpr);
     p->m_50 = target + *(int *)pExpr;

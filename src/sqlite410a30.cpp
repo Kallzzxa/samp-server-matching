@@ -93,8 +93,17 @@ static int Func00410A30_37C(register const char *z,
     // and i in edi/eax across the switch; hinting the
     // two switch locals speaks to that seating directly
     // instead of the z convention.  Mangling unchanged.
-    register int c;
-    register int i;
+    // B18R13: plain c/i, register hints dropped (zz
+    // removal R12 inert 1726/1710, z seated edx;
+    // register c/i R9 were added in the dummy-param/
+    // zz era and retained through R12).  The hints
+    // claim callee-saved seats early and push the
+    // static-convention inference to seat z in edx;
+    // plain locals let arg1 take eax (orig mov
+    // ebx,eax, c in esi, tokenType stack-seated in
+    // ebp).  Mangling unchanged.
+    int c;
+    int i;
     c = (unsigned char)z[0];
     switch (c) {
     case '\t': case '\n': case '\f': case '\r': case ' ':

@@ -560,7 +560,27 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
     /* Declaration order is chosen to mirror the original frame
      * slots (pri lowest, codesize highest); VC7.1 allocates
      * locals in reverse declaration order. */
-    cell codesize;
+    /* Batch 18 round 13 (obj 5184 vs orig 5176, +8):
+     * round-12 SIGN+DEC volatile pair was inert (5184,
+     * like SIGN+ALIGN and SIGN+INC -- every SIGN pair
+     * is additive), so DEC_ALT reverts to the alias
+     * form below, restoring the SIGN-volatile-only
+     * 5168 form (SIGN +0, INC/DEC/ALIGN alias).  Fresh
+     * non-RMW +8 lever on that baseline: codesize is
+     * now volatile.  Orig keeps it memory-only in the
+     * top slot [esp+0x3c] (folded cmp in RET at
+     * 0x4023ef, loaded in RETN at 0x40241a), and it
+     * has only three mentions (init store, the two
+     * cip-bounds cmps), the smallest volatile dose
+     * in the function -- stk volatile was +220, hea/
+     * alt/code already volatile.  Forcing a load per
+     * cmp where obj folds/caches the plain local
+     * should add ~+3..+12, bracketing the +8 gap to
+     * 5176; risk: volatile re-slots codesize out of
+     * the top slot and cascades displacements, or it
+     * is already slot traffic both places (inert,
+     * 5168, and INC+DEC pair is next). */
+    volatile cell codesize;
     AMX_HEADER *hdr;
     cell operand;
     register unsigned char *data;
@@ -1241,12 +1261,11 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             pri--;
             break;
         case OP_DEC_ALT:
-            /* Batch 18 round 12: DEC_ALT volatile again,
-             * now paired with SIGN_ALT volatile (see
-             * INC_ALT note); alone it measured +16 in
-             * round 6 (5184).  INC_ALT/ALIGN_ALT stay
-             * alias. */
-            alt--;
+            /* Batch 18 round 13: DEC_ALT back to alias
+             * (round-12 SIGN+DEC pair inert at 5184;
+             * see codesize note).  SIGN_ALT stays
+             * volatile, INC_ALT/ALIGN_ALT alias. */
+            (*(cell *)&alt)--;
             break;
         case OP_DEC:
             (*(cell *)(data + *cip++))--;

@@ -577,7 +577,25 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * declaration.) */
     volatile unsigned int price;
     unsigned int matchPrice;
-    unsigned int repMatchPrice;
+    /* Batch 18 round 13 (obj 4539 vs orig 4548, -9,
+     * /Ob1): volatile price gained +16 (R12) and
+     * volatile lenMain +4 (4535 -> 4539), leaving
+     * +9.  Fresh volatile dose, smallest of the
+     * price family: repMatchPrice is now volatile,
+     * mirroring price.  Only 2 assignments and 4
+     * reads (initial short-rep, initial rep loop,
+     * main short-rep, main rep loop), all across
+     * price-helper calls where obj can hold it in
+     * a callee-saved register and CSE it against
+     * matchPrice; orig keeps the price family
+     * slot-resident.  Expected +5..+20, bracketing
+     * 4548; cur (catastrophic +290) and posState
+     * (-75) stay plain.  Risk: already slot
+     * traffic (inert) or the freed register
+     * tightens allocation elsewhere (posState
+     * lesson) -- then repMatchPrice reverts and
+     * volatile matchPrice is the next dose. */
+    volatile unsigned int repMatchPrice;
     volatile unsigned int optimumEndIndex;
     unsigned int cur;
     unsigned int i;
