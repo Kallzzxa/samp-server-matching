@@ -664,14 +664,15 @@ extern "C" int _sopen(const char *name, int oflag, int shflag, int pmode)
 extern double Helper004A7A29(double x, double y);
 
 #pragma optimize("y", off)
-// Round 5: align(8) by-value dummy (align(16) by-ref obj 43;
-// by-value copy may fstp straight into the argument block).
+// Round 5: align(8) dummy (align(16) by-ref obj 43). By-value
+// align(8) param is C2719 in VC7.1 too, so by-ref with the
+// align(8) local is the compilable variant.
 struct __declspec(align(8)) CAlign36 {
     double m_0;
     double m_8;
 };
 
-__declspec(noinline) static double Helper004A7A29S(CAlign36 v)
+__declspec(noinline) static double Helper004A7A29S(CAlign36 &v)
 {
     return Helper004A7A29(v.m_0, v.m_8);
 }
