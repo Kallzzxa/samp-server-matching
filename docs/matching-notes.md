@@ -704,3 +704,61 @@ Key findings:
 - Remaining samp-server: 654 recorded mismatches (124 same-size,
   61 ndiff<=8), 227 CRT lib, ~182 unchecked (mostly EH funclets +
   the 7 big above + CRT __input/__output).
+
+## Batch 16 (mega, 2026-12-12) — 2829 -> 2938/4925
+
+Six rounds, samp-server only; CI VC7.1 judge throughout.
+R1 2871/3656 CI (samp-server 2432, +53 new / 11 regressions),
+R2 2888 (2449, concmds unchecked after __thiscall compile error),
+R3 2919 (2480), R4 2925 (2486, regressions back to 11 via
+smallfuncs18 dummy cascade — reverted), R5 2938 (2499),
+R6 identical (noinline drop was a no-op). Final CI 48993998286
+success: 2938/3656; samp-server 2499/3422 (73.03%, bytes
+58.79%), samp-npc 392, announce 47, zero regressions there.
+114 new samp-server matches recorded; 5 batch-15 matches remain
+regressed despite per-callee anchors, TU split into
+sqlite37b/regr16/regr20/regr29.cpp, and noinline drop:
+0x404be0 (106/126), 0x4092d0 (prolog flip), 0x40da70 (508/436),
+0x40e500 (49/46), 0x419820 (740/726) — bodies are the matched
+9570277 form; static register-arg convention flipped by TU
+context and no lever found yet. Removed from matched.txt so the
+record stays CI-verified only. Net batch: +109 samp-server.
+
+7 big functions added as units (all C++, none matched yet):
+amx_Exec 0x401c90 obj 4632 vs orig 4579 (jump tables ~596 B in
+.text gap not in inventory — size compare misleading, code-only
+obj is smaller); StatisticsToString 0x44f110 same size 2341,
+ndiff 244 (scheduler store placement); ProcessNetworkPacket
+0x456650 3069/2989; RunUpdateCycle 0x4587f0 4764/4780;
+ReliabilityLayer receive 0x45f7f0 2620/2613 (+7);
+SHA1::Transform 0x460b40 same size 7195, ndiff 163 (BLK disp0
+xor-term scheduling; written-order swap is a no-op — permuter
+candidate); LZMA GetOptimum 0x48c780 4619/4548 (/Ob1 row).
+_main 0x492420 matched in R5 (signed gamemode loop, i != 16).
+
+Proven findings:
+- Anchor same-argument poisoning / dummy cascade: dummy-body or
+  anchor-shape changes flip static register conventions of
+  unrelated functions in the same TU. Per-callee real-caller
+  anchors + TU split are the isolation levers (not always enough).
+- va_start in shaped dummies homes the register arg to stack —
+  named params + ... tail, no va_list.
+- Variadic member puts this on stack (not ECX); __fastcall free
+  function with struct arg reproduces plain-ret thiscall shape.
+  VC7.1 has no __thiscall cast keyword — vtable-shaped struct.
+- Queue Size()/Pop() needed __forceinline; uncached At(i) per
+  field access matches orig.
+- StatisticsToString: reciprocal 1.0/elapsed once + multiply;
+  packetloss is float *100.0f, no (double) casts.
+- SHA1: local base pointer for member array -> disp8 addressing
+  (was +1094); top-level const pointers in mangling (QAK/QBE).
+- GetOptimum: single reps-rotation, shared Backward tail,
+  hoisted litProbs, do-while optimum extension.
+- Plain unsigned char temp lands at slot+3; CByte struct temp
+  at low byte. Frame-struct temps force slot order.
+- SQLite 920/923 matched; 3 mismatches are load-scheduling
+  coin flips (sqlite3_blob_open/Update/VdbeExec), no config fix.
+- EH funclet push-reg ndiff=1 class is a wall as standalone C++
+  (parent-frame entry unproducible); needs checker allowance.
+- Remaining samp-server: 547 mismatch + 15 missing-sym in CI set,
+  plus CRT lib / unchecked EH funclets outside it.
