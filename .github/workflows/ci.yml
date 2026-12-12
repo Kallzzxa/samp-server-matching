@@ -40,7 +40,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .vc71
-          key: vc71-vs2003-disc1-v2
+          key: vc71-vs2003-disc1-v3
 
       - name: Fetch VC7.1 toolchain (VS.NET 2003 Disc 1, archive.org)
         if: steps.vc71-cache.outputs.cache-hit != 'true'
@@ -61,11 +61,25 @@ jobs:
           $vcDisc = $clDisc.Directory.Parent.FullName
           $vsDisc = $vcDisc | Split-Path -Parent
           Write-Host "disc Vc7: $vcDisc"
-          Get-ChildItem $vsDisc | Select-Object Name
+          Write-Host "Vc7 subdirs: $((Get-ChildItem $vcDisc -Directory).Name -join ', ')"
+          $winH = Get-ChildItem -Path $disc -Recurse -Filter "windows.h" | Select-Object -First 3
+          foreach ($w in $winH) { Write-Host "windows.h: $($w.FullName)" }
+          if (-not $winH) {
+            Write-Host "windows.h not loose on disc; CAB files:"
+            Get-ChildItem -Path $disc -Recurse -Filter "*.cab" | Sort-Object Length -Descending |
+              Select-Object -First 10 | ForEach-Object { Write-Host "  $($_.FullName) $($_.Length)" }
+          }
           $dest = "$PWD\.vc71\Microsoft Visual Studio .NET 2003"
           New-Item -ItemType Directory -Force "$dest\Vc7" | Out-Null
           New-Item -ItemType Directory -Force "$dest\Common7\IDE" | Out-Null
           Copy-Item "$vcDisc\*" "$dest\Vc7" -Recurse -Force
+          if ($winH -and -not (Test-Path "$dest\Vc7\PlatformSDK\Include\windows.h")) {
+            $sdkInc = $winH[0].Directory.FullName
+            $sdkRoot = $sdkInc | Split-Path -Parent
+            Write-Host "copying PlatformSDK from $sdkRoot"
+            New-Item -ItemType Directory -Force "$dest\Vc7\PlatformSDK" | Out-Null
+            Copy-Item "$sdkRoot\*" "$dest\Vc7\PlatformSDK" -Recurse -Force
+          }
           foreach ($dll in "mspdb71.dll","msobj71.dll","mspdbcore.dll","msvcr71.dll","msvcp71.dll") {
             $f = Get-ChildItem -Path $disc -Recurse -Filter $dll | Select-Object -First 1
             if ($f) { Copy-Item $f.FullName "$dest\Common7\IDE" -Force; Write-Host "copied $dll from $($f.FullName)" }
