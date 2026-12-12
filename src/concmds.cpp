@@ -1,9 +1,10 @@
 // Decompiled from samp-server.exe (SA-MP 0.3.DL-R1), console commands (0x0048fbc0..0x00490295)
-// inet_ntoa is called through the IAT in the original binary, so the
-// winsock declarations in this TU need dllimport linkage.
-#define WINSOCK_API_LINKAGE __declspec(dllimport)
+// inet_ntoa is called through the IAT in the original binary, so it
+// needs dllimport linkage; rename the winsock.h declaration away and
+// declare it ourselves (VC7.1 rejects dllimport redeclaration).
+#define inet_ntoa inet_ntoa_winsock_decl
 #include "main.h"
-// inet_ntoa is called through the IAT in the original binary.
+#undef inet_ntoa
 __declspec(dllimport) char *__stdcall inet_ntoa(struct in_addr in);
 #include "concmds.h"
 
