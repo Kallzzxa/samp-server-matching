@@ -563,14 +563,30 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
         // Prev1IsChar+Prev2 case reassigns posPrev/backPrev to
         // PosPrev2/BackPrev2 and shares the reps rotation below
         // (orig has a single rep-movsd rotation, at 0x48ce87).
+        // R8: explicit optCur/optPrev pointers.  Orig keeps
+        // &optimum[cur] in EBX for the whole reconstruction
+        // (Prev1IsChar [ebx+0x53c], Prev2 [ebx+0x540],
+        // PosPrev2 [ebx+0x544], BackPrev2 [ebx+0x548],
+        // BackPrev [ebx+0x550], then State/Backs/Price at
+        // 0x48ceb3-0x48ced5 via the same base) and
+        // &optimum[posPrev] in EDX for the reps rotation
+        // (rep movsd from [edx+0x20], 0x48ce6e).  The R7 obj
+        // instead recomputes optimum[cur].Prev2 from cur
+        // twice (lea/shl at obj 0x5b2 and 0x657), stores a
+        // posPrev*12 companion slot for the rotation
+        // (obj 0x69d) and recomputes cur*12 for the Backs
+        // copy (obj 0x736); that segment (ReadMatchDistances
+        // call to GetPointerToCurrentPos call) is obj +27
+        // over orig, the largest single excess left.
+        COptimum *optCur = &p->optimum[cur];
         {
-            unsigned int posPrev = p->optimum[cur].PosPrev;
-            unsigned int backPrev = p->optimum[cur].BackPrev;
-            if (p->optimum[cur].Prev1IsChar) {
+            unsigned int posPrev = optCur->PosPrev;
+            unsigned int backPrev = optCur->BackPrev;
+            if (optCur->Prev1IsChar) {
                 posPrev--;
-                if (p->optimum[cur].Prev2) {
-                    state = p->optimum[p->optimum[cur].PosPrev2].State;
-                    if (p->optimum[cur].BackPrev2 < kNumReps)
+                if (optCur->Prev2) {
+                    state = p->optimum[optCur->PosPrev2].State;
+                    if (optCur->BackPrev2 < kNumReps)
                         state = g_004BF19C[state];
                     else
                         state = g_004BF16C[state];
@@ -587,34 +603,36 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
                 else
                     state = g_004BF13C[state];
             } else {
-                if (p->optimum[cur].Prev1IsChar &&
-                    p->optimum[cur].Prev2) {
+                if (optCur->Prev1IsChar && optCur->Prev2) {
                     state = g_004BF19C[state];
-                    posPrev = p->optimum[cur].PosPrev2;
-                    backPrev = p->optimum[cur].BackPrev2;
+                    posPrev = optCur->PosPrev2;
+                    backPrev = optCur->BackPrev2;
                 } else if (backPrev < kNumReps) {
                     state = g_004BF19C[state];
                 } else {
                     state = g_004BF16C[state];
                 }
-                if (backPrev < kNumReps) {
-                    reps[0] = p->optimum[posPrev].Backs[backPrev];
-                    for (i = 1; i <= backPrev; i++)
-                        reps[i] = p->optimum[posPrev].Backs[i - 1];
-                    for (i = backPrev + 1; i < kNumReps; i++)
-                        reps[i] = p->optimum[posPrev].Backs[i];
-                } else {
-                    reps[0] = backPrev - kNumReps;
-                    reps[1] = p->optimum[posPrev].Backs[0];
-                    reps[2] = p->optimum[posPrev].Backs[1];
-                    reps[3] = p->optimum[posPrev].Backs[2];
+                {
+                    COptimum *optPrev = &p->optimum[posPrev];
+                    if (backPrev < kNumReps) {
+                        reps[0] = optPrev->Backs[backPrev];
+                        for (i = 1; i <= backPrev; i++)
+                            reps[i] = optPrev->Backs[i - 1];
+                        for (i = backPrev + 1; i < kNumReps; i++)
+                            reps[i] = optPrev->Backs[i];
+                    } else {
+                        reps[0] = backPrev - kNumReps;
+                        reps[1] = optPrev->Backs[0];
+                        reps[2] = optPrev->Backs[1];
+                        reps[3] = optPrev->Backs[2];
+                    }
                 }
             }
         }
-        p->optimum[cur].State = state;
+        optCur->State = state;
         for (i = 0; i < kNumReps; i++)
-            p->optimum[cur].Backs[i] = reps[i];
-        price = p->optimum[cur].Price;
+            optCur->Backs[i] = reps[i];
+        price = optCur->Price;
         newLen = 0;
 
         data = GetData(p);

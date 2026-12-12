@@ -91,11 +91,27 @@ struct CUnk0040DA70 {
     void *m_20;                 // zMalloc
 };
 
-static int Func0040DA70_37C(unsigned int type,
+// Round 8: R7 three shaped callers inert (obj 508 vs orig
+// 484 incl. jump table; type stack-seated in EBP with
+// push/pop ebp in every case exit, case 4/6-7 movsx form).
+// Orig copies type EAX -> EBX at entry (push ebx / mov
+// ebx,eax / cmp ebx,0xb) and never reloads it, even across
+// the IsNaN call in case 7 (cmp ebx,6) -- a single early
+// read into a callee-saved seat. Make type top-level
+// VOLATILE (mangling stays I, cf. volatile int = H at
+// matched 0x489c40): the volatile parameter home cannot be
+// rematerialised per exit, forcing one prolog read into
+// EBX and dropping the ebp push/pop pairs (~24 bytes =
+// the whole size delta). Copied once to plain local t so
+// case 7/8-9/default reuse the register seat instead of
+// re-reading the volatile home. Buf/out, callers and the
+// matched 419820 below are untouched.
+static int Func0040DA70_37C(volatile unsigned int type,
                                                   const unsigned char *buf,
                                                   CUnk0040DA70 *out)
 {
-    switch (type) {
+    unsigned int t = type;
+    switch (t) {
     case 0:
     case 10:
     case 11:
@@ -135,7 +151,7 @@ static int Func0040DA70_37C(unsigned int type,
                           | buf[6];
         lo = (lo << 8) | buf[7];
         __int64 v = (hi << 32) | lo;
-        if (type == 6) {
+        if (t == 6) {
             out->m_0 = v;
             out->m_1c = 4;
         } else {
@@ -147,14 +163,14 @@ static int Func0040DA70_37C(unsigned int type,
     }
     case 8:
     case 9:
-        out->m_0 = type - 8;
+        out->m_0 = t - 8;
         out->m_1c = 4;
         return 0;
     default:
         out->m_14 = (void *)buf;
-        out->m_18 = (type - 12) >> 1;
+        out->m_18 = (t - 12) >> 1;
         out->m_20 = 0;
-        out->m_1c = (unsigned short)((type & 1) ? 0x1002 : 0x1010);
+        out->m_1c = (unsigned short)((t & 1) ? 0x1002 : 0x1010);
         return out->m_18;
     }
 }

@@ -231,20 +231,20 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     } else {
         needWrite0 = 1;
     }
-    // Round 7: single i = 0 after the ACK branch, before
-    // the resend loop.  Per-arm i = 0 (round 6) still gave
-    // obj 1590/frame 0x28 with no EBX zero register: the
-    // compiler proved i zero at the priority loop and
-    // turned it into a countdown slot.  Orig materializes
-    // the zero in EBX inside the arms (mov ebx,0 before
-    // adc edx,ebx in the Serialize arm, xor ebx,ebx in
-    // the needWrite0=1 arm), rematerializes it at the
-    // resend back edge (jmp to xor ebx,ebx), and spills
-    // EBX to the i slot at priority-loop entry -- the
-    // shape of one assignment after the branch whose
-    // constant live range the allocator sinks into the
-    // arms and rematerializes around the loop.
-    i = 0;
+    // Round 8: i = 0 in the priority for-init below, after
+    // the resend loop.  Round 7 i = 0 before the resend
+    // loop still gave obj 1590/frame 0x28, no EBX zero
+    // register, countdown slot at priority entry.  Orig
+    // materializes the zero in EBX inside the ACK arms
+    // (mov ebx,0 before adc edx,ebx in the Serialize arm,
+    // xor ebx,ebx in the needWrite0=1 arm), keeps EBX=0
+    // through the resend loop (cmp eax,ebx, mov [edi+4],ebx
+    // wrap stores, jmp back to xor ebx,ebx), and spills
+    // EBX to the i slot only at priority-loop entry
+    // (mov [esp+0x2c],ebx, then inc/cmp 4/jb at the tail)
+    // -- the shape of a for-init assignment after the
+    // resend loop whose constant the allocator hoists into
+    // the dead mtuSize register EBX across both loops.
     // Drain the resend queue.
     while (QueueSize45(&m_58) > 0) {
         packet = m_58.m_0[m_58.m_4];
@@ -301,7 +301,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     }
 
     // Drain the 4 priority queues.
-    for (; i < 4; i++) {
+    for (i = 0; i < 4; i++) {
         CQueue45 *q = &m_68[i];
         while (QueueSize45(q) > 0) {
             int size;
@@ -399,6 +399,44 @@ extern void Helper004078C0_45(CDate45 *p);       // computeYMD (stack p)
 static int Helper004085D0_45(const char *z, double *r);
 static int Helper00407580_45(const char *z, CDate45 *p); // parseHhMmSs
 extern int __fastcall Helper00408380_45(const char *z);  // sqlite3Strlen30
+
+static int Func00411CD0(const char *const zMod,
+                        CDate45 *const p);
+
+// Anchor: keep the static register-arg function emitted.
+// Orig parseModifier takes z in EAX and p in EBX and does
+// not push ebx (obj p=ECX, push ebx / mov ebx,ecx, frame
+// 0x6c vs orig 0x68, pop ebx at every exit, +8 bytes).
+// Rounds 1-5 anchor shapes, the round-6 top-level const
+// parameters, and the round-7 static loop anchor (placed
+// after the definition) all failed to steer p=EBX: obj
+// stayed 1765 vs orig 1757, the only diffs being push
+// ebx / mov ebx,ecx at entry, frame 0x6c vs 0x68, pop
+// ebx at exits, and the missing mov eax,ebx before the
+// localtimeOffset calls.  Round 8: the anchor call site
+// now precedes the definition (forward declaration
+// above), so the register-arg convention is fixed from
+// the first call site -- where the anchor holds p live
+// across the loop call in a callee-saved register, as
+// the amalgamation callers did -- instead of from the
+// definition body, which homes p in EBX but takes it in
+// ECX.  A global pointer table keeps the static anchor
+// emitted (data reloc).
+static int Anchor45(const char *z, CDate45 *p)
+{
+    int rc = 0;
+    while (*z) {
+        rc = Func00411CD0(z, p);
+        if (rc)
+            break;
+        p->m_8 += rc + p->m_c;
+        z += p->m_10 + 1;
+    }
+    return rc + p->m_8 + p->m_c + p->m_10;
+}
+typedef int (*Anchor45Ptr)(const char *, CDate45 *);
+Anchor45Ptr g_Anchor45Table[1] = { &Anchor45 };
+
 
 static int Func00411CD0(const char *const zMod,
                         CDate45 *const p)
@@ -914,35 +952,6 @@ __declspec(noinline) void Func004402E0(
         *pbMayReplace = seenReplace;
 }
 
-// Anchor: keep the static register-arg function emitted.
-// Orig parseModifier takes z in EAX and p in EBX and does
-// not push ebx (obj p=ECX, push ebx / mov ebx,ecx, frame
-// 0x6c vs orig 0x68, pop ebx at every exit, +8 bytes).
-// Rounds 1-5 anchor shapes and the round-6 top-level
-// const parameters all failed to steer p=EBX (obj stayed
-// 1765 vs orig 1757).  Round 7: the anchor itself is
-// static, so it gets the same register-arg convention
-// analysis as the amalgamation callers did: its own p is
-// live across the loop call in a callee-saved register,
-// and the call site then already holds p in that
-// register, which is what fixes the callee convention
-// at p=EBX.  A global pointer table keeps the static
-// anchor emitted (data reloc).
-static int Anchor45(const char *z, CDate45 *p)
-{
-    int rc = 0;
-    while (*z) {
-        rc = Func00411CD0(z, p);
-        if (rc)
-            break;
-        p->m_8 += rc + p->m_c;
-        z += p->m_10 + 1;
-    }
-    return rc + p->m_8 + p->m_c + p->m_10;
-}
-typedef int (*Anchor45Ptr)(const char *, CDate45 *);
-Anchor45Ptr g_Anchor45Table[1] = { &Anchor45 };
-
 // Anchor: force emission of Func004402E0 (MISSING SYM in CI
 // despite the plain calling anchor). Round 4: a global
 // function-pointer table holds its address as a data
@@ -1052,6 +1061,20 @@ static __declspec(noinline) int Helper00407580_45(const char *z,
 //   IndexAffinity pIdx=ESI v stack; StrAccumInit p=EAX
 //   a=ECX b=EDX mx stack; StrAccumAppend p=EBX rest
 //   stack; StrAccumFinish p=EBX.
+// Round 8: every dummy now makes the opaque extern call
+// (Helper004078C0_45) with its arguments live across it.
+// Round 7 shaped-but-pure bodies (AddOp3/AddOp2/AddOp1/
+// MakeLabel/ExprCode/TriggersExist/FkRequired/GetTempReg
+// returning arithmetic on their parameters) gave obj
+// 1584 vs orig 1636, frame 0x2c vs orig 0x40, and flipped
+// allocation (obj ebx=pTab/ebp=v/esi=pParse vs orig
+// ebp=pTab/esi=regRowid/edi=pParse/ebx=v): the compiler
+// knew those bodies were pure, so it reordered calls,
+// reused slots, and dropped the orig local slots
+// (seenReplace/regOldRowid/j2).  The real amalgamation
+// bodies call further functions, so orig call sites treat
+// them as memory-clobbering; the opaque call restores
+// that at every site.
 static __declspec(noinline) void *Helper0041C720_45(CParse45 *p)
 {
     Helper004078C0_45((CDate45 *)p);
@@ -1060,15 +1083,30 @@ static __declspec(noinline) void *Helper0041C720_45(CParse45 *p)
 static __declspec(noinline) int Helper00414DD0_45(void *v, int op,
                                                   int a, int b,
                                                   int c)
-{ return *(int *)v + op + a + b + c; }
+{
+    int x = op + a + b + c;
+    Helper004078C0_45((CDate45 *)v);
+    return x + *(int *)v;
+}
 static __declspec(noinline) int Helper00414E70_45(int p2, int p1,
                                                   int op, void *v)
-{ return p2 + p1 + op + *(int *)v; }
+{
+    int x = p2 + p1 + op;
+    Helper004078C0_45((CDate45 *)v);
+    return x + *(int *)v;
+}
 static __declspec(noinline) int Helper00414E50_45(int p1, int op,
                                                   void *v)
-{ return p1 + op + *(int *)v; }
+{
+    int x = p1 + op;
+    Helper004078C0_45((CDate45 *)v);
+    return x + *(int *)v;
+}
 static __declspec(noinline) int Helper00414E90_45(void *v)
-{ return *(int *)v; }
+{
+    Helper004078C0_45((CDate45 *)v);
+    return *(int *)v;
+}
 static __declspec(noinline) char *Helper00418920_45(void *db,
                                                     const char *fmt,
                                                     ...)
@@ -1080,7 +1118,10 @@ static __declspec(noinline) void Helper00415110_45(void *v, int a,
                                                    char *z, int b)
 { *(int *)v = a + b + z[0]; }
 static __declspec(noinline) int Helper00415DC0_45(void *pExpr)
-{ return *(int *)pExpr; }
+{
+    Helper004078C0_45((CDate45 *)pExpr);
+    return *(int *)pExpr;
+}
 static __declspec(noinline) void Helper00420EE0_45(CParse45 *p,
                                                    int onError,
                                                    const char *z,
@@ -1093,11 +1134,19 @@ static __declspec(noinline) void *Helper00410290_45(CTable45 *pTab,
                                                     CParse45 *p,
                                                     int op, int a,
                                                     int b)
-{ return (void *)(pTab->m_c + p->m_50 + op + a + b); }
+{
+    int x = pTab->m_c + op + a + b;
+    Helper004078C0_45((CDate45 *)p);
+    return (void *)(x + p->m_50);
+}
 static __declspec(noinline) int Helper0040F860_45(CParse45 *p,
                                                   CTable45 *pTab,
                                                   int a, int b)
-{ return p->m_50 + pTab->m_c + a + b; }
+{
+    int x = pTab->m_c + a + b;
+    Helper004078C0_45((CDate45 *)p);
+    return x + p->m_50;
+}
 static __declspec(noinline) void Helper00440280_45(CTable45 *pTab,
                                                    CParse45 *p,
                                                    int baseCur,
@@ -1114,7 +1163,10 @@ static __declspec(noinline) int Helper0040EC60_45(CParse45 *p, int n)
     return x + n;
 }
 static __declspec(noinline) int Helper0040EC00_45(CParse45 *p)
-{ return p->m_50; }
+{
+    Helper004078C0_45((CDate45 *)p);
+    return p->m_50;
+}
 static __declspec(noinline) void Helper0040EC90_45(CParse45 *p,
                                                    int reg, int n)
 {
@@ -1156,6 +1208,7 @@ static __declspec(noinline) void Helper004081C0_45(CStrAccum45 *p,
 {
     p->m_8 = a;
     p->m_c = b;
+    Helper004078C0_45((CDate45 *)p);
     p->m_10 = mx;
 }
 static __declspec(noinline) void Helper00412AF0_45(CStrAccum45 *p,

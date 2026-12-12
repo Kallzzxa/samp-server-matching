@@ -363,8 +363,7 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 }
 
 // 0x0046d2a0 / 0x0046d320 (printf wide/narrow string field)
-void Func0046D2A0(register char **out, int *rem,
-                  register const int *s, int width)
+void Func0046D2A0(char **out, int *rem, const int *s, int width)
 {
     int n = 0;
     register char *p = *out;
@@ -405,47 +404,8 @@ void Func0046D2A0(register char **out, int *rem,
     *out = p;
 }
 
-void Func0046D320(register char **out, int *rem,
-                  register const char *s, int width)
-{
-    int n = 0;
-    register char *p = *out;
-    if (!s) {
-        return;
-    }
-    if (width >= 0) {
-        for (; n < width; n++) {
-            if (!s[n]) {
-                break;
-            }
-        }
-    } else {
-        while (s[n++]) {
-        }
-        n--;
-    }
-    int *r = rem;
-    if (n > *r) {
-        n = *r;
-    }
-    *r -= n;
-    int pad = width - n;
-    if (n != 0) {
-        int i = n;
-        do {
-            *p++ = *s++;
-        } while (--i != 0);
-    }
-    while (pad > 0) {
-        if (*r == 0) {
-            break;
-        }
-        (*r)--;
-        pad--;
-        *p++ = ' ';
-    }
-    *out = p;
-}
+// Func0046D320 moved to src/smallfuncs14b.cpp (batch 17 round 8
+// TU-split, /Ob1).
 
 // 0x0046d580 (printf hex int field)
 extern char *Helper00468E60(int value, char *buf, int radix);
@@ -675,9 +635,9 @@ int Func004715D0(void *amx, int *params)
     if (pool && id < 2000) {
         e = pool->m_2014[id];
         if (e && (obj = pool->m_3f54[id])) {
-            volatile float x = *(float *)&params[2];
-            volatile float y = *(float *)&params[3];
-            volatile float z = *(float *)&params[4];
+            float x = *(float *)&params[2];
+            float y = *(float *)&params[3];
+            float z = *(float *)&params[4];
             r = obj->Wrap(x, y, z);
             return *(int *)&r;
         }
@@ -906,9 +866,9 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
     if (p.m_node == m_4 ||
         (unsigned int)*key < (unsigned int)p.m_node->m_key) {
         CIter004827F0 e(m_4);
-        return CIter004827F0(e);
+        return e;
     }
-    return CIter004827F0(p);
+    return p;
 }
 
 // 0x004841a0 (token class switch)
@@ -1087,8 +1047,8 @@ void CUnk00493C10::Wrap(int a, int b, unsigned short id, int type)
                 unsigned short m_0;
                 CId00493C10 m_2;
             } wrap;
-            CId00493C10 pid = *m_40->GetId(&wrap.m_2, uid);
-            m_40->Send00493C10(a, b, 1, prio, type, pid, 0, 0);
+            m_40->Send00493C10(a, b, 1, prio, type,
+                               *m_40->GetId(&wrap.m_2, uid), 0, 0);
         }
     }
 }
@@ -1172,7 +1132,7 @@ void CUnk004963F0::Wrap()
                 m_0->Helper0046DBF0(j);
             }
         }
-        i++, j++;
+        j++, i++;
     } while (i != 1000);
 }
 
@@ -1352,11 +1312,11 @@ int Func004A3359(char *buf, const char *fmt, void *args)
 // 0x0049f768 (atol)
 long Func0049F768(const char *str)
 {
-    register const unsigned char *s = (const unsigned char *)str;
     register CLoc0049F768 *loc = Helper004A577D()->m_64;
     if (loc != g_004EC39C) {
         loc = Helper004A5709();
     }
+    register const unsigned char *s = (const unsigned char *)str;
     for (;;) {
         int c = *s;
         int r;

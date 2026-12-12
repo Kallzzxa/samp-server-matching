@@ -26,7 +26,7 @@ extern "C" void *_alloca(unsigned int size);
 #pragma intrinsic(_alloca)
 
 // ---- callees (9570277 smallfuncs20.cpp shared decls) ----
-static int Helper0040E4C0(void *p, int flags); // eax=p, ecx=flags
+static int Helper0040E4C0(void *p); // eax=p; ecx=flags implicit (R8)
 extern int __fastcall Helper00408380(void *p);
 extern void Helper004080D0(void *p);
 static void Helper00415610(short dummy, short dummy2, void *p);
@@ -58,6 +58,18 @@ int Func00419E40_R20(CUnk00419E40 *p)
     return 0;
 }
 
+// Round 8: R7 definition-before-caller inert (obj 51 vs orig
+// 46: push esi, push ecx, mov eax,edx, call, mov al,[edx+3],
+// add esp,4). Every two-parameter dummy shape leaves flags
+// stack-seated; orig leaves ECX untouched (callee 0x40e4c0
+// reads flags from ECX, p from EAX). Drop the flags parameter
+// from the dummy declaration entirely: the sole declared
+// argument p tailors to EAX (mov eax,edx), ECX=flags is never
+// touched or pushed, and the dummy body reads flags from a
+// global so its test-flags-first shape is preserved. The
+// early mov al,[edx+3] filled the add-esp scheduling slot;
+// with no stack cleanup it should revert to orig
+// and esi,0xfff / test byte [edx+3],4.
 // Round 7: R6 born-in-register second caller changed nothing
 // (obj 51 vs orig 46, flags still pushed on the stack). Every
 // round so far defined the Helper0040E4C0 dummy AFTER its
@@ -78,8 +90,11 @@ struct CToken0040E4C0 {
     void *m_14;
 };
 
-static __declspec(noinline) int Helper0040E4C0(void *p, int flags)
+extern int g_flags0040E4C0_R20;
+
+static __declspec(noinline) int Helper0040E4C0(void *p)
 {
+    int flags = g_flags0040E4C0_R20;
     CToken0040E4C0 *t = (CToken0040E4C0 *)p;
     if (!(flags & 1))
         return 0x30;
@@ -97,7 +112,7 @@ struct CUnk0040E500 {
 
 int __fastcall Func0040E500(int flags, CUnk0040E500 *p)
 {
-    int n = Helper0040E4C0(p, flags) & 0xfff;
+    int n = Helper0040E4C0(p) & 0xfff; // ecx=flags left for callee
     if (!(p->m_3 & 4)) {
         if (p->m_4)
             n += Helper00408380(p->m_4) + 1;
@@ -118,7 +133,7 @@ extern void *Helper0040E500_p(void);
 
 int __fastcall anchor20_e500(int flags, int x)
 {
-    return Helper0040E4C0(Helper0040E500_p(), flags) + x;
+    return Helper0040E4C0(Helper0040E500_p()) + flags + x;
 }
 
 // 0x0040a110 (edx object zeroed 0x30 bytes, fields from stack)

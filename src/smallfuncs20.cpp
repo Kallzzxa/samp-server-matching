@@ -27,7 +27,7 @@ extern "C" void *_alloca(unsigned int size);
 static double Helper0041FD20(void *p);
 static double Helper0041FC90(void *p);
 static int Helper00415B70(int mode, void *p);
-static int Helper0040D620(int a, void *self, void *c); // eax=a, ecx=self, c stack
+static int Helper0040D620(int a, void *self, int c); // eax=a, ecx=self, c stack
 static void Helper0040D330(void *mem, int n); // esi=mem, edi=n
 extern void Helper00416F40(void *p);
 extern void Helper00408130(void *a, void *b);
@@ -168,7 +168,10 @@ static int Func0040D680(short dummy, CUnk0040D680 *self, short dummy2,
     // The direct-return form was only tried before the &c
     // dummy homed c to the stack; with no result local the
     // cleanup can reuse dead ecx as the pop target.
-    return Helper0040D620(addr, self, self->m_c);
+    // R8: c passed as int (R7 void* c still cleaned up with
+    // add esp,4, obj=17 vs orig=15 pop ecx; the int stack arg
+    // may take the pop-ecx cleanup form of 41cd60).
+    return Helper0040D620(addr, self, (int)self->m_c);
 }
 
 // 0x0040ddf0
@@ -273,7 +276,8 @@ int __fastcall Func004080B0(CUnk004080B0 *p, void *a)
 // 0x0040b480 (local slot seeded with ecx, local returned)
 extern void __stdcall Helper0040A180(void *a, int b, int *out);
 // this (b->m_a4) in ebx, a also in ecx
-static void Helper0040A180B(void *sub, ...); // ebx=sub, rest stack
+static void Helper0040A180B(void *sub, void *pgno, int create,
+                            void **pp); // ebx=sub, rest stack
 
 struct CUnk0040B480 {
     char _pad[0xa4];
@@ -289,7 +293,7 @@ int __fastcall Func0040B480(void *a, CUnk0040B480 *b)
     // across its calls so sub falls to ebx there too.
     void *local;
     void *sub = b->m_a4;
-    Helper0040A180B(sub, a, 0, &local);
+    Helper0040A180B(sub, a, 0, (void **)&local);
     return (int)local;
 }
 
@@ -340,7 +344,7 @@ int __fastcall Func0040B8C0(void *a, CUnk0040B8C0 *b)
     // esi, orig ebx.
     int local = 0;
     void *sub = b->m_a4;
-    Helper0040A180B(sub, a, 0, &local);
+    Helper0040A180B(sub, a, 0, (void **)&local);
     return local;
 }
 
@@ -462,21 +466,22 @@ int Func0040B060(void *a, __int64 offset, void **out)
 // 0x00408010 (saved callback in g_004ED540, re-entrancy guard)
 void Func00408010(void *a)
 {
-    // fn with its exact function-pointer type and saved as
-    // void*: fn void* / saved int (R6) still put fn in edi /
-    // saved in esi; orig is fn=esi, saved=edi (same size).
-    // The exact fn type changes its allocator preference
-    // class relative to the plain saved pointer.
+    // R8: saved declared first with the exact fn-pointer type
+    // (R7 exact-type fn / void* saved still put fn in edi /
+    // saved in esi; orig fn=esi, saved=edi, same size). Giving
+    // saved the fn type and the first declaration may swap
+    // their allocator preference classes.
+    int (__cdecl *saved)(void *, __int64, void *);
     int (__cdecl *fn)(void *, __int64, void *) = g_004ED540;
     if (!fn)
         return;
     __int64 v = Helper00407390(0);
-    void *saved = g_004ED544;
+    saved = (int (__cdecl *)(void *, __int64, void *))g_004ED544;
     g_004ED540 = 0;
     Helper00407E90(g_004ED530);
-    fn(saved, v, a);
+    fn((void *)saved, v, a);
     Helper00407E50(g_004ED530);
-    g_004ED544 = saved;
+    g_004ED544 = (void *)saved;
     g_004ED540 = fn;
 }
 
@@ -494,23 +499,24 @@ struct CUnk00404A00 {
 static int Func00404A00(short dummy, COut00404A00 *out, short dummy2,
                         void *amx, CUnk00404A00 *b)
 {
-    // prev uninitialized, str declared before result: prev
-    // seeded with out (R6, obj 106 vs orig 102) emitted a
-    // dead store of eax into prev's slot (its initial value
-    // is overwritten through &prev before any read) and
-    // swapped result/str to ebx/ebp. Orig push ecx merely
-    // allocates prev's slot, zeroes result (ebp) before the
-    // first call, str takes ebx, and amx loads to edx from
-    // its stack slot before the pushes.
-    void *str;
+    // R8: prev is out itself, saved by push ecx and read back
+    // from [esp+0x10] for Helper004044B0; the find out-param
+    // reuses b's slot (orig lea eax,[esp+0x1c] for both &b
+    // arguments, R7 lea &prev separate slot). amx is
+    // address-taken so it loads edx from its stack slot (orig
+    // mov edx,[esp+8]; R7 amx arrived in edx, obj=98 vs
+    // orig=102). result declared before str (orig ebp=result
+    // zeroed before the first call, ebx=str; R7 swapped).
+    void *prev = out;
     int result = 0;
-    void *prev;
+    void *str;
+    void **pamx = &amx;
     CUnk00404A00 *bOld = b;
-    Helper00403100(amx, (int)bOld->m_8, (int *)&b);
+    Helper00403100(*pamx, (int)bOld->m_8, (int *)&b);
     void *cell = b;
     str = Helper004047D0();
     void *node = Helper00404530((void *)&g_004ED050, bOld->m_4,
-                                 bOld->m_c, &prev);
+                                 bOld->m_c, &b);
     if (node) {
         result = (int)((CUnk00404A00 *)node)->m_c;
         Helper004044B0(node, prev, cell);
@@ -597,11 +603,16 @@ char *Func004056E0(void *amx, CUnk004056E0 *b)
     struct CLen004056E0 {
         int m_len;
     };
-    void *amxOld = amx;
+    // R8: amx address-taken (R7 struct len still merged into
+    // amx's dead slot [ebp+8], obj=138 vs orig=143; orig push
+    // ecx len at [ebp-4], mov edx,[ebp+8] amx, edi=b, lea
+    // eax,[ebp+0xc] &b, mov esp,ebp epilogues). Reserving the
+    // amx slot forces len into its own slot.
+    void **pamx = &amx;
     char *result = 0;
     CUnk004056E0 *bOld = b;
     CLen004056E0 len;
-    Helper00403100(amxOld, bOld->m_8, (int *)&b);
+    Helper00403100(*pamx, bOld->m_8, (int *)&b);
     Helper004031D0(b, &len.m_len);
     if (!len.m_len)
         return 0;
@@ -638,16 +649,11 @@ int Func00409D30(void *dummy, unsigned int len, void *buf)
     }
     if (len - n >= 8) {
         Import004B20B4(local);
-        // hi local declared/loaded before lo: the two-int
-        // struct copy (R6, same size) loaded eax=[local],
-        // ecx=[local+4]; orig is ecx=[local], edx=[local+4].
-        // Loading hi first reserves ecx for lo (eax is the
-        // return-value register the allocator avoids here),
-        // then both stores follow in lo/hi order.
-        int hi = ((int *)local)[1];
-        int lo = ((int *)local)[0];
-        *(int *)((char *)buf + n) = lo;
-        *(int *)((char *)buf + n + 4) = hi;
+        // R8: memcpy intrinsic for the last 8 bytes (R7 hi/lo
+        // locals loaded eax=[local+4] / ecx=[local]; orig mov
+        // ecx,[local] / mov edx,[local+4] / stores in lo/hi
+        // order, the memcpy-8 expansion shape).
+        memcpy((char *)buf + n, local, 8);
         n += 8;
     }
     return n;
@@ -755,31 +761,29 @@ struct CUnk0040BC20 {
 int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2, void *c,
                  CUnk0040BC20 *b, void *e)
 {
-    // Volatile pointer to c, all c traffic through it: orig
-    // stores the Helper00408F80 result back into c's
-    // parameter slot ([esp+0x24]) and reloads it for the
-    // second checksum and *out1, leaving edi for a (live
-    // for m_2d/m_18). Plain &c / *cp forms (R5/R6, obj 161
-    // vs orig 165) kept the hash in edi and reloaded a from
-    // the stack; volatile stores/loads cannot stay in a
-    // register, so c homes to its slot.
+    // R8: hash stored into b's own parameter slot, c untouched
+    // (orig mov [esp+0x24],eax is b's slot after the pushes,
+    // second checksum loads eax from c's slot, *out1 reloads
+    // b's slot; R7 volatile &c gave store+reload+test, obj=169
+    // vs orig=165). b original stays in ebp for the first
+    // checksum and the m_8[2]/m_8[3] compares.
     CUnk0040BC20 *aa = a;
     int *a38 = aa->m_38;
-    void *volatile *cp = &c;
-    if (memcmp(&aa->m_40, &b->m_8, 8) != 0)
+    CUnk0040BC20 *bOld = b;
+    if (memcmp(&aa->m_40, &bOld->m_8, 8) != 0)
         return 0;
-    *cp = Helper00408F80(b);
-    if (!*cp)
+    *(void **)&b = Helper00408F80(b);
+    if (!b)
         return 0;
     int flag = !aa->m_2d;
-    Helper0040BAA0(b, a38, 8, flag, a38);
-    Helper0040BAA0(*cp, a38, (int)aa->m_18, flag, a38);
-    if (a38[0] != (int)Helper00408F80(&b->m_8[2]))
+    Helper0040BAA0(bOld, a38, 8, flag, a38);
+    Helper0040BAA0(c, a38, (int)aa->m_18, flag, a38);
+    if (a38[0] != (int)Helper00408F80(&bOld->m_8[2]))
         return 0;
-    if (a38[1] != (int)Helper00408F80(&b->m_8[3]))
+    if (a38[1] != (int)Helper00408F80(&bOld->m_8[3]))
         return 0;
-    *out1 = *cp;
-    *out2 = Helper00408F80(&b->m_4);
+    *out1 = b;
+    *out2 = Helper00408F80(&bOld->m_4);
     return 1;
 }
 
@@ -869,7 +873,7 @@ static __declspec(noinline) int Helper00415B70(int mode, void *p)
     Helper00415640(&local, p);
     return local.m_8;
 }
-static __declspec(noinline) int Helper0040D620(int a, void *self, void *c)
+static __declspec(noinline) int Helper0040D620(int a, void *self, int c)
 {
     // Address-taken c: the plain named-c dummy (R2/R3) took c in
     // esi at the 0x0040d680 call site (obj 11 vs orig 15); the
@@ -878,9 +882,9 @@ static __declspec(noinline) int Helper0040D620(int a, void *self, void *c)
     // to its stack slot in the dummy -- real 0x0040d620 reads it
     // from [esp+4] -- while the fixed-arg call keeps the plain
     // pop-ecx cleanup form.
-    void **cp = &c;
+    int *cp = &c;
     if (a < ((int *)self)[0xc / 4])
-        ((void **)((char *)self + 0x14))[a * 5 + 2] = *cp;
+        ((void **)((char *)self + 0x14))[a * 5 + 2] = (void *)*cp;
     return a;
 }
 // Real sqlite3OsWrite/sqlite3OsRead dispatch through
@@ -988,11 +992,11 @@ static __declspec(noinline) void Helper0040BAA0(void *b, void *a, int size, int 
     void **ep = &e;
     int x;
     int y;
-    // size tested before a: the counter form (R6) put size
-    // in ecx and a in edx at the call sites; orig is a=ecx,
-    // size=edx. First-use order steers the static register
-    // assignment, so size is touched first here.
-    if (size > 0 && a) {
+    // R8: a tested before size (R7 size-first still gave
+    // size=ecx / a=edx at 40bc20; orig a=ecx, size=edx).
+    // First-use order steers the static register assignment,
+    // so a is touched first here.
+    if (a && size > 0) {
         x = ((int *)a)[0];
         y = ((int *)a)[1];
     } else {
@@ -1096,26 +1100,35 @@ static __declspec(noinline) void *Helper00412930(void *p, int size)
 // and named-parameter (R3) bodies all left sub in esi -- the
 // extra locals took ebx/edi ahead of it (R3 also pulled pgno/
 // create into ebx/ecx, +3 bytes).
-static __declspec(noinline) void Helper0040A180B(void *sub, ...)
+static __declspec(noinline) void Helper0040A180B(void *sub, void *pgno,
+                                                  int create, void **pp)
 {
-    // Three pointer locals live across the calls, sub used
-    // last: two locals (R6) still left sub in esi at the
-    // 0x0040b480 / 0x0040b8c0 call sites; orig is ebx. In
-    // the real 0x0040a180 esi/edi/ebp belong to other live
-    // values and sub falls to ebx -- mirror that pressure.
-    void *p1 = ((void **)sub)[0x28 / 4];
-    void *p2 = ((void **)sub)[0xc / 4];
-    void *p3 = ((void **)sub)[0x10 / 4];
-    if (p1)
-        Helper00407E90(p1);
-    if (p2)
-        Helper00407E90(p2);
-    if (p3)
-        Helper00407E90(p3);
-    if (sub)
+    // R8: mirror real 0x0040a180 pressure (ebx=sub dereferenced
+    // first and written after the calls, ebp=pgno copy, esi=0,
+    // edi=alloc result; R7 three-capture dummy still left sub
+    // in esi at 40b480/40b8c0, orig ebx). pgno/create/pp are
+    // address-taken so they stay on the stack at the call sites.
+    void **ppgno = &pgno;
+    int *pcreate = &create;
+    void ***ppp = &pp;
+    void *p28 = ((void **)sub)[0x28 / 4];
+    void *pg = *ppgno;
+    int esi0 = 0;
+    void *edi = 0;
+    if (!p28 && pg) {
+        edi = Helper004047D0();
+        edi = (void *)((int)edi + (int)pg + *pcreate - (int)pg - *pcreate);
+        if (edi)
+            ((void **)sub)[0x28 / 4] = edi;
+    }
+    if (((void **)sub)[0x1c / 4] && *(int *)sub)
+        esi0 = 1;
+    if (edi)
+        Helper00407E90(edi);
+    if (esi0)
         Helper00407E90(sub);
+    **ppp = (void *)(esi0 + *pcreate);
 }
-
 // Real 0x004044b0: prev in ecx (tested/used first), node in esi
 // and cell in edi (both live across inner calls). Mirroring that
 // use steers the static convention to the same registers at the

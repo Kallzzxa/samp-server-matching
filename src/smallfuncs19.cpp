@@ -551,18 +551,24 @@ void CUnk00466080::Wrap()
         if (Get((unsigned short)i)) {
             CId19 id;
             g_p004FC438->m_40->GetId(&id, i);
-            // Orig: n in ecx, addr in edx, j in eax (xor eax
-            // after the n load), scan falls through into the
-            // body after the n!=0 test, inc eax/cmp eax,ecx
-            // at the bottom.  R6 do-while goto swapped n/j
-            // and added a jmp (-1): a plain for loop is the
-            // orig shape.
-            int addr = (int)id.m_0;
+            // Orig load order: mov ecx,[g_i] / mov edx,addr /
+            // xor eax,eax, then test ecx / jz store, scan
+            // falls through into the body, inc eax /
+            // cmp eax,ecx / jnz at the bottom.  R7 for-loop
+            // swapped n/j (n=eax, j=ecx, signed jle + jmp to
+            // the bottom test, 157 vs 158); R6 do-while had
+            // j declared first.  Batch 17 r8: declaration
+            // order n, addr, j matching the orig load order,
+            // guarded do-while with ++j != n exit.
             int n = g_i004F6348;
-            for (int j = 0; j < n; j++) {
-                if (g_arr004F6350[j] == addr) {
-                    goto next;
-                }
+            int addr = (int)id.m_0;
+            int j = 0;
+            if (n) {
+                do {
+                    if (g_arr004F6350[j] == addr) {
+                        goto next;
+                    }
+                } while (++j != n);
             }
             g_arr004F6350[n] = addr;
             g_i004F6348 = n + 1;
@@ -657,51 +663,54 @@ CUnk00468230::CUnk00468230(char *name)
 // calls (first in DL, q in ECX): like Func00468D50 in
 // smallfuncs12, that needs the helper body visible in this
 // TU, int(char) signature, results cast to char.
-// Non-static char(char) copy, as in the matched sibling
-// Func00468D50 (smallfuncs12): body visible so ecx/edx
-// survive the calls, external linkage so the calls stay
-// plain cdecl stack-arg (static copy turned register-arg,
-// R4/R5), char return for the byte compares (cmp al,dl /
-// mov bl,al).
-__declspec(noinline) char Helper00468C60_19(char c)
-{
-    if (c > 0x60 && c < 0x7b)
-        return (char)(c - 0x20);
-    return c;
-}
+// Batch 17 r8: R7 non-static noinline copy still homed c
+// and d in stack slots, CSE'd the found-check helper(*sub)
+// against the named first, and rebuilt q from off
+// (181 vs 152) -- external linkage loses the IPA register
+// preservation.  A static MEMBER copy keeps the plain
+// cdecl stack-arg call (static free copy turned
+// register-arg, R4/R5) with the body visible for IPA
+// (ecx/edx survive, as in smallfuncs7's shaped dummy).
+// Scan condition written helper(c) != helper(*sub) with
+// no named first: LICM hoists helper(*sub) into DL once
+// per outer iteration (orig), and the found check then
+// re-calls helper(*sub) instead of CSE'ing against a
+// named local.  Inner access q[s - sub] recomputed (orig
+// edi = s - sub hoisted, [edi + ecx] with q in ecx; the
+// named off local rebuilt q via lea in R7).
+struct CToUpper19 {
+    static __declspec(noinline) char Call(char c)
+    {
+        if (c > 0x60 && c < 0x7b)
+            return (char)(c - 0x20);
+        return c;
+    }
+};
 
 char *Func00468C80(char *s, char *sub)
 {
-    // Orig: c in CL across the helper calls (ecx survives),
-    // first in DL, scan loop falls through to the *s test
-    // when c hits 0.  R6 while-loop homed c in a stack slot
-    // with reloads (+50): explicit goto scan shape.
     char c = *s;
     if (!c)
         return 0;
     for (;;) {
-        char first = (char)Helper00468C60_19(*sub);
-    scan:
-        if ((char)Helper00468C60_19(c) == first)
-            goto found;
-        c = *++s;
-        if (c)
-            goto scan;
-    found:
+        while ((char)CToUpper19::Call(c) !=
+               (char)CToUpper19::Call(*sub)) {
+            c = *++s;
+            if (!c)
+                break;
+        }
         if (!*s)
             return 0;
-        if ((char)Helper00468C60_19(*s) ==
-            (char)Helper00468C60_19(*sub)) {
+        if ((char)CToUpper19::Call(*s) ==
+            (char)CToUpper19::Call(*sub)) {
             char *q = sub;
-            int off = s - sub;
             for (;;) {
                 char d = q[1];
                 q++;
                 if (!d)
                     return s;
-                if ((char)Helper00468C60_19(
-                        *(char *)(off + (int)q)) !=
-                    (char)Helper00468C60_19(d))
+                if ((char)CToUpper19::Call(q[s - sub]) !=
+                    (char)CToUpper19::Call(d))
                     break;
             }
         }
@@ -966,23 +975,38 @@ struct CObj004910C0 {
     ~CObj004910C0();
 };
 
-// Orig has the full EH new-expression frame: ebp frame, result
-// temp and delete-cleanup temp in separate slots, EH state byte
-// 0 -> 1 before the null test, callee-saved regs pushed.
-// R6 /Ob1 trial: obj=115 vs orig=114, still esp-relative
-// frame, no ebp, no callee-saved pushes, state dword store,
-// duplicated null tail -- /Ob1 does NOT produce the orig
-// frame.  COORDINATOR: revert the /Ob1 flag on this row.
-// Orig ebp frame + ebx/esi/edi pushes + esp save slot is
-// the frame-pointer-kept shape: optimize("y",off) locally.
-#pragma optimize("y", off)
+// Orig has the full EH frame: ebp frame, sub esp,0xc,
+// ebx/esi/edi pushed, esp save slot [ebp-0x10], alloc temp
+// [ebp-0x14], result temp [ebp-0x18], EH state byte 0 -> 1
+// before the null test, single shared tail.  R7
+// optimize("y",off) on the plain new-expression gave the
+// ebp frame but no callee-saved pushes, no esp slot, a
+// state dword store and a duplicated null tail (110 vs
+// 114); R6 /Ob1 was esp-relative (115).  Batch 17 r8: this
+// is the Dinkumware _Buynode shape -- allocate, then
+// construct inside _TRY_BEGIN/_CATCH_ALL (deallocate +
+// reraise), which is what forces the ebp frame, saved
+// regs, esp slot and the state-1 transition during the
+// ctor call.  Written manually: operator new + placement
+// construct + catch(...) { operator delete; throw; }.
+extern void *__cdecl operator new(unsigned int size);
+inline void *operator new(unsigned int, void *p)
+{
+    return p;
+}
+
 CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
-    CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
-    CObj004910C0 *q = p;
-    return q;
+    CObj004910C0 *p = (CObj004910C0 *)operator new(0x30);
+    try {
+        if (p)
+            new (p) CObj004910C0(a, b, c, d, e);
+    } catch (...) {
+        operator delete(p);
+        throw;
+    }
+    return p;
 }
-#pragma optimize("y", on)
 
 // 0x0049ae60 (string erase iterator range)
 struct CUnk0049AE60 {
@@ -1016,11 +1040,21 @@ char **CUnk0049AE60::Wrap(char **out, char *first, char *last)
         p = (char *)&m_4;
     int off = first == 0 ? 0 : first - p;
     Method00469A00(off, last == 0 ? 0 : last - first);
+    // Batch 17 r8: R7 direct *out = ptr + off arms (89 vs
+    // 95) preloaded out into eax before the jb and used
+    // mov ecx,[ebx] / add ecx,esi + lea edx,[esi+edi+4].
+    // Orig per tail: mov eax,[ebx] (or mov eax,ebx) /
+    // lea ecx,[eax+esi] / mov eax,[esp+0x10] / pops /
+    // mov [eax],ecx.  Splitting each arm into a named q
+    // computed before the *out store is meant to keep the
+    // ptr in eax for the lea and delay the out load.
     if (m_18 >= 16) {
-        *out = m_4 + off;
+        char *q = m_4 + off;
+        *out = q;
         return out;
     }
-    *out = (char *)&m_4 + off;
+    char *q = (char *)&m_4 + off;
+    *out = q;
     return out;
 }
 
@@ -1154,23 +1188,20 @@ extern char g_sz004BB9B4[];
 // Orig: temp string freed right after the base-ctor call,
 // then m_2c/m_28 stores, vptr store last, no extra EH state
 // transitions -- written manually instead of derived-init.
-inline void *operator new(unsigned int, void *p)
-{
-    return p;
-}
-
 CUnk0049B060::CUnk0049B060(int a, int b)
 {
     // Orig: temp freed right after the base call, then
     // m_2c/m_28 stores, vptr last, no EH state -1 store.
-    // R6 scoped temp still emitted the 8-byte state -1
-    // store at scope exit (+8, the only diff): placement-
-    // construct the temp and destroy it explicitly so no
-    // automatic-destruction EH state is tracked for it.
-    char buf[sizeof(CStrExc19)];
-    CStrExc19 *s = new (buf) CStrExc19(g_sz004C0224, 0xe);
-    ((CCall0049B060 *)this)->Base(*s);
-    s->~CStrExc19();
+    // R7 placement-temp overshot (101 vs 144, lost funclets
+    // 4b1ca0/4b1d25): reverted to the R6 form (152 vs 144,
+    // funclets credited, only diff the 8-byte state -1
+    // store at the named temp's scope exit).  Batch 17 r8
+    // smaller lever: pass the string as an unnamed
+    // temporary argument -- its lifetime ends at the end of
+    // the full expression (free right after the base call,
+    // as orig) without a named automatic object's scope-
+    // exit EH state transition.
+    ((CCall0049B060 *)this)->Base(CStrExc19(g_sz004C0224, 0xe));
     m_2c = b;
     m_28 = a;
     m_vptr = (void *)0x004c021c;

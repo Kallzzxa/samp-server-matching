@@ -695,39 +695,29 @@ void Func00403930(int x, int y)
 // 0x0040ae90
 void *Func0040AE90(void *p_)
 {
-    // Orig: p in ESI, &cur->m_8 in EDI live across the
-    // call, pp homed in the param slot, next in EDX stored
-    // to the pp slot late, cur->m_c store after the arg
-    // pushes, i++ after the call.  R5 dropping the cur
-    // local overshot (104 vs 96); R4 cur form was same
-    // size but put p in EDI/cur in ESI.  Back to the cur
-    // form with twists: pp non-volatile (its address is
-    // taken, so it homes to the slot and reloads after
-    // the call anyway; volatile caused double loads),
-    // next/oldp named locals in orig load order, and i
-    // incremented as a separate statement after the call.
+    // Round 8: plain form, no nextp/cnextp/oldp locals and
+    // pp non-volatile.  Orig: p in ESI, pp homed in the
+    // param slot (mov [esp+0xc],ecx / reloads for both
+    // tests -- &pp is passed to the recursive call, so pp
+    // homes anyway), &cur->m_8 in EDI across the call, next
+    // in EDX stored to the pp slot after push ebx,
+    // cur->m_c store after the arg pushes, inc ebx after
+    // the call.  Rounds 3-7 nextp/cnextp reference locals
+    // put p in EDI and &cur->m_8 on the stack (98 vs 96);
+    // R1-2 plain forms had volatile pp (double loads) and
+    // i declared before pp.  Statement order here follows
+    // orig load/store order exactly.
     CNode0040AE30 *p = (CNode0040AE30 *)p_;
-    CNode0040AE30 **nextp = &p->m_8;
-    // Round 7: volatile pp.  R6 non-volatile pp stayed in
-    // EAX (85 vs 96: no param-slot reload, no lea nextp,
-    // p in EDI).  Orig homes pp in the param slot and
-    // reloads it for both tests (mov eax,[esp+0xc] /
-    // [esp+0x10]), p in ESI, &cur->m_8 in EDI.  Volatile
-    // forces the slot traffic; earlier double-load cost
-    // was in the pre-cur form.
-    CNode0040AE30 *volatile pp = *nextp;
+    CNode0040AE30 *pp = p->m_8;
     int i = 1;
-    *nextp = 0;
+    p->m_8 = 0;
     p->m_c = 0;
     while (pp) {
         CNode0040AE30 *cur = pp;
-        CNode0040AE30 *next = cur->m_8;
-        CNode0040AE30 **cnextp = &cur->m_8;
-        CNode0040AE30 *oldp = p;
-        pp = next;
+        pp = cur->m_8;
+        cur->m_c = p;
         p = cur;
-        cur->m_c = oldp;
-        *cnextp = (CNode0040AE30 *)Func0040AE30(
+        cur->m_8 = (CNode0040AE30 *)Func0040AE30(
             (CNode0040AE30 *)&pp, i);
         i++;
     }

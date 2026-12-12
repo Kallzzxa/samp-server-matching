@@ -68,8 +68,25 @@ static int Func00404B90(void *amx, int index)
 }
 
 // 0x00404BE0: register callback (esi/ebx register args in orig)
-static int Func00404BE0(void *amx, int port, void *host, int size)
+// Round 8: R7 address-taken port/host/size moved obj only
+// 106 -> 113 (orig 126): size still seats EDI, the dead
+// len/flags/recp materialisations (mov eax,0x10 / xor
+// ecx,ecx / lea edi,rec + edi push/pop = exactly the 13
+// missing bytes) still fold. Orig evidence: size is copied
+// to EBP unconditionally before the guard branch (push ebp /
+// mov ebp,[esp+0x20] / jl), while port and host are reloaded
+// from their stack slots at each point of use (mov
+// eax,[esp+0x1c] before htons, mov edx,[esp+0x1c] at the
+// send). That is volatile-parameter semantics: port/size
+// volatile int (mangling stays H, cf. matched 0x489c40),
+// host void *volatile (mangling RAX -- coordinator row:
+// ?Func00404BE0@@YAHPAXHRAXH@Z). Size is copied once to sz
+// before the guard (EBP seat, freeing EDI for the recp
+// materialisation); address-taken pointers dropped.
+static int Func00404BE0(void *amx, volatile int port,
+                        void *volatile host, volatile int size)
 {
+    int sz = size;
     if (g_004ED060 >= 0) {
         struct {
             unsigned short m_0;
@@ -102,18 +119,15 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
         int len = sizeof(rec);
         int flags = 0;
         char *recp = (char *)&rec;
-        int *sizep = &size;
-        int *portp = &port;
-        void **hostp = &host;
         rec.m_0 = 2;
-        rec.m_2 = (unsigned short)Helper0049F1A0((void *)*portp);
+        rec.m_2 = (unsigned short)Helper0049F1A0((void *)port);
         if (!amx)
             rec.m_4 = Helper0049F19A(-1);
         else
             rec.m_4 = Func00404B90(amx, 0);
-        if (Helper0049F194((void *)g_004ED060, *hostp, *sizep, flags,
+        if (Helper0049F194((void *)g_004ED060, host, sz, flags,
                            recp, len) != -1)
-            return *sizep;
+            return sz;
     }
     return -1;
 }

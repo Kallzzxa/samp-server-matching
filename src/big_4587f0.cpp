@@ -11,6 +11,30 @@
 // convention); comments give the probable RakNet meaning. It is NOT
 // yet verified byte-identical in CI.
 //
+// Batch17 R8 (obj 4789 vs orig 4780, +9, unchanged): R7
+// sink-zeroing landed (zero stores at obj 0x80 = orig) but
+// the zero/time register is edi in obj vs esi in orig, and
+// buffered/req/remote are esi in obj vs edi in orig -- a
+// global esi<->edi swap. Root candidate: `first` occupies
+// edi in obj (mov edi,eax / mov [esp+0x3c],edi / mov
+// esi,edi at req-loop entry, reload at the req==first
+// compare), while orig keeps first slot-only: mov
+// [esp+0x3c],eax / mov edi,eax at 0x1c2, cmp edi,[esp+0x3c]
+// at 0x2ea, mov [esp+0x3c],eax after Next at 0x304, mov
+// eax,[esp+0x3c] for Remove at 0x32e. Hypothesis: declare
+// first as a volatile pointer so every access goes through
+// the slot exactly as orig, freeing edi for buffered/req/
+// remote and esi for zero/time. Predicted -2 directly
+// (dropped register copies) plus cascade: queue pointer
+// cached in esi (orig lea esi,[ebp+0x3c4] + mov ecx,esi vs
+// obj repeated lea ebx), resend inc byte ptr [edi+0xc]
+// (orig 0x241, obj load/inc/store +4), remote head lea
+// edi,[eax+ecx]/cmp byte [edi],0 (orig 0x380). Frame may
+// shrink toward 0x914 if the extra spill slot goes away.
+// Risk: volatile reloads could overshoot at the three use
+// sites, but orig already shows slot access at all three.
+// EH funclets 4b0fc0..4b100d/4b1c20: no EH-scope change,
+// only regalloc; watch in CI.
 // Batch17 R7 (obj 4789 vs orig 4780, +9): R6 char channel
 // landed (xor+mov8 both sites, obj 0xf0/0x182 = orig shape)
 // but cost +8 via regalloc: obj zero-reg ebx + entry stores
@@ -506,8 +530,9 @@ bool CRakPeer::RunUpdateCycle()
 
     // Service the requested-connection queue: resend the connection
     // request once a second, give up after 6 requests.
-    CRequestedConnection *first;
-    CRequestedConnection *req = first = m_3c4.Next();
+    CRequestedConnection * volatile first;
+    CRequestedConnection *req = m_3c4.Next();
+    first = req;
     while (req) {
         if (time == 0) {
             time = Helper0044E970();
@@ -539,8 +564,8 @@ bool CRakPeer::RunUpdateCycle()
                 }
                 if (req == first) {
                     m_3c4.Advance();
-                    first = m_3c4.Next();
-                    req = first;
+                    req = m_3c4.Next();
+                    first = req;
                     continue;
                 }
                 req->m_0 = g_004CAC3C;

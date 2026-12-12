@@ -221,42 +221,48 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // locals are kept below so round 7 is a single-variable
         // change from R6.
         //
-        // Seventh hypothesis: division form. Orig computes
-        // the reciprocal once (fld 1.0 at +0x29c, fdiv st,st1
-        // at +0x2a9) and multiplies both conversions by it
-        // (fmul st1 at +0x378 and +0x3b2). That is exactly
-        // the shape VC7.1 /fp:fast reciprocal optimization
-        // produces from two divisions by the same named float
-        // elapsedTime, and division is the likely RakNet
-        // source form; an explicit inverseElapsedTime local
-        // (batch 16 through round 6) gives the scheduler
-        // multiply trees instead of division trees. Three of
-        // the six clusters (+0x2d8, +0x310, +0x373) are the
-        // actualBitsReceived u64->double conversion staging
-        // (load [esi+0xe0] into ebx, store [esp+0x50], load
-        // [esi+0xe4]) and the messagesInInternalOutputQueue
-        // load [esi+0x108] rotating around that conversion's
-        // fmul: in orig the e0 load sits one staging-copy
-        // earlier (before the [esp+0x48] store of
-        // messageDataBitsSent[3] low) and the 0x108 load
-        // sinks after [esi+0x94]/[esi+0xe8], i.e. the
-        // conversion subtree outranks the plain field loads.
-        // A division node on that subtree raises its
-        // scheduling priority in a way operand swaps (R1),
-        // /8 (R2), block-head locals (R5) and statement
-        // hoisting (R6) did not. If the reciprocal transform
-        // fires, the instruction multiset is unchanged (same
-        // size); if it does not, expect fld 1.0/fdiv/fstp st
-        // to vanish (-10 bytes, two fdiv st,st1 instead of
-        // fmul st1), which is itself the signal to revert.
-        // Packetloss stays inline so the +0x4e6 cluster
-        // remains a control.
+        // Round 7 (division form: (double)x / elapsedTime for
+        // both KBits/sec locals, hoping the /fp:fast
+        // reciprocal transform would reproduce orig's fld 1.0
+        // at +0x29c / fdiv st,st1 at +0x2a9 / fmul st1 at
+        // +0x378 and +0x3b2 while raising the conversion
+        // subtree's scheduling priority) SHRANK the obj by 6:
+        // 2335 vs orig 2341, from the same-size 2341 / ndiff
+        // 74 of rounds 4-6. The reciprocal transform did not
+        // fire as predicted, so the explicit
+        // inverseElapsedTime form is restored verbatim below
+        // (the round-6 code shape).
+        //
+        // Eighth hypothesis is therefore not a source change
+        // but a per-unit flag trial the coordinator applies:
+        // /G6 (Pentium Pro scheduling model instead of the
+        // default blended /GB). All six remaining clusters
+        // (+0x2d8/+0x310 actualBitsReceived staging placement,
+        // +0x373 load rotation, +0x4e6 packetloss conversion
+        // order, +0x60e high-dword load vs add 7, +0x72c
+        // push/shr interleave) are same-multiset instruction
+        // reorders that survived operand swaps (R1), /8 (R2),
+        // block-head locals (R5), statement hoisting (R6)
+        // and division trees (R7, at a size cost). A different
+        // processor scheduling model is the remaining lever
+        // that reorders without changing the multiset: orig
+        // consistently schedules the u64->double conversion
+        // staging (load [esi+0xe0] into ebx at +0x2d8, before
+        // the [esp+0x48] store of messageDataBitsSent[3] low;
+        // [esi+0x108] load sunk after [esi+0x94]/[esi+0xe8])
+        // as if conversion subtrees outrank plain field loads,
+        // which is a latency-model difference, not a source
+        // shape difference. If /G6 is neutral or worse, this
+        // restored form is the same-size ndiff-74 baseline to
+        // keep. Packetloss stays inline as a control cluster.
         float elapsedTime =
             (Helper0044E910() - s->connectionStartTime) * 0.001f;
+        double inverseElapsedTime = 1.0 / elapsedTime;
         double kbitsPerSecondSent =
-            (double)s->actualBitsSent / elapsedTime * 0.001;
+            (double)s->actualBitsSent * inverseElapsedTime * 0.001;
         double kbitsPerSecondReceived =
-            (double)s->actualBitsReceived / elapsedTime * 0.001;
+            (double)s->actualBitsReceived * inverseElapsedTime *
+            0.001;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"

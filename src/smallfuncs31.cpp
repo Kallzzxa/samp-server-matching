@@ -664,7 +664,13 @@ void CUnk0045B070::Wrap(int a1, int a2, int a3, CArg0045B070 *a4)
         // materialisation on a non-volatile spill).
         double d = m_470 / m_718;
         float limit = Method0045AFE0();
-        if ((float)d > limit) {
+        // R8: float copy materialised after the call, then
+        // compared (orig fstp qword d across the call / fld
+        // d / fst dword same slot / fcompp, frame 0xc; R7
+        // cast-in-compare converted before the call:
+        // fstp dword / fcomp dword, frame 8, 260 vs 266).
+        float fd = (float)d;
+        if (fd > limit) {
             return;
         }
     }
@@ -720,7 +726,12 @@ void CUnk0045B3F0::Wrap(CPair0045B3F0 *v)
             unsigned int src = (m_4 + i) % m_c;
             int f0 = m_0[src].m_0;
             buf[i].m_0 = f0;
-            buf[i].m_4 = m_0[src].m_4;
+            // R8: second field via named local too (orig
+            // push ebp / ebp=f0 / m_0 kept in eax for the
+            // m_4 load; R7 unnamed m_4 reloaded m_0 and
+            // used a 4-byte lea-esp nop, 215 vs orig 214).
+            int f1 = m_0[src].m_4;
+            buf[i].m_4 = f1;
         }
         m_8 = m_c;
         m_4 = 0;
@@ -831,13 +842,19 @@ struct CQueue0045D840 {
     }
     __forceinline void *Pop()
     {
-        if (++m_4 == m_c) {
+        // R8: head/cap locals (orig ebx=q.m_4 / ebp=q.m_c
+        // cached through Pop, this spilled once; R7 field
+        // form kept this in ebp and q fields in volatile
+        // regs, 246 vs orig 251, no ebx).
+        unsigned int head = ++m_4;
+        unsigned int cap = m_c;
+        if (head == cap) {
             m_4 = 0;
-            return m_0[m_c - 1];
-        } else if (m_4 == 0) {
-            return m_0[m_c - 1];
+            return m_0[cap - 1];
+        } else if (head == 0) {
+            return m_0[cap - 1];
         } else {
-            return m_0[m_4 - 1];
+            return m_0[head - 1];
         }
     }
 };
@@ -880,10 +897,12 @@ struct CBit0045E2E0 {
     unsigned char Method0044DA70(unsigned short *out, int bits, int a);
 };
 struct CStruct0045E2E0 {
-    unsigned char m_0;
-    char _pad;
+    // R8: two ushorts only (orig cx=y stored at s+2, ax=x
+    // at s+0, s reuses the bs param slot, frame 0x14; R7
+    // uchar+pad+2 ushorts put x at s+4, s got its own
+    // slot, frame 0x18, same size).
+    unsigned short m_0;
     unsigned short m_2;
-    unsigned short m_4;
 };
 
 struct CUnk0045E2E0 {
@@ -931,7 +950,7 @@ unsigned char CUnk0045E2E0::Wrap(CBit0045E2E0 *bs)
             y = x;
         }
         s.m_2 = y;
-        s.m_4 = x;
+        s.m_0 = x;
         Method0045D820(&s);
     }
     return 1;
@@ -955,9 +974,14 @@ struct CUnk0045E3D0 {
     unsigned char Method0045B930(int a1, CElem0045E3D0 *e, int *out);
     void Method0045B8A0(int idx, CElem0045E3D0 *e);
     void Method0045C910(CElem0045E3D0 *e);
+    // R8: w is unsigned short (orig xor eax,eax / mov
+    // ax,[edi+8] after push a2; R7 int param gave movzx
+    // hoisted before the push, 212 vs orig 214).
+    // Coordinator: callee mangling PAE G PAH (was PAE H PAH),
+    // alias to the same 0x0045dc60 target.
     unsigned char Method0045DBC0(int a1, CElem0045E3D0 *e,
-                                 unsigned char *b, int w, int *x,
-                                 int *a2);
+                                 unsigned char *b, unsigned short w,
+                                 int *x, int *a2);
     unsigned char Wrap(int a1, int *a2);
 };
 
@@ -1235,7 +1259,12 @@ void CUnk00462830::Wrap()
     // push m_20 / m_1c store / push m_4; R6 m_18 statement
     // + comma in first arg scheduled push m_20 first,
     // same size, 4 bytes swapped at +0xe7).
-    Method00460B40((m_1c = 0, m_4), (m_18 = 0, m_20));
+    // R8: volatile zeroing stores (orig m_18 store / push
+    // m_20 / m_1c store / push m_4; R7 plain comma stores
+    // let the scheduler hoist push m_20 ahead of the m_18
+    // store, same size, 4 bytes swapped at +0xe7).
+    Method00460B40((*(volatile unsigned int *)&m_1c = 0, m_4),
+                   (*(volatile unsigned int *)&m_18 = 0, m_20));
 }
 
 // ---- 0x00462a10 (UDP socket create/bind) ----
@@ -1434,7 +1463,14 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
     // temp form swapped to or cl,al with pad in cl, and
     // the p local hoisted the this reload in the tail
     // loop ahead of the lea/push pair).
-    pad = (unsigned char)((Helper0045AF90() << 4) | pad);
+    // R8: shifted random byte in its own local (orig
+    // shl al,4 / or al,dl with pad in dl, al kept for
+    // dst[1] across the memcpy; R7 inline form put pad
+    // in cl / or cl,al and reloaded it, same size).
+    {
+        unsigned char hi = (unsigned char)(Helper0045AF90() << 4);
+        pad = (unsigned char)(hi | pad);
+    }
     if (src == dst) {
         Helper004A0850(dst + 2 + padCount, src, len);
     } else {
@@ -1447,7 +1483,8 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
     ctx.Method0044E170(dst + 1, len + padCount + 1);
     {
         unsigned char h = (unsigned char)ctx.m_8;
-        dst[0] = (unsigned char)((h << 4) ^ h);
+        unsigned char hi = (unsigned char)(h << 4);
+        dst[0] = (unsigned char)(hi ^ h);
     }
     for (i = 0; i < *out; i += 8) {
         Method00463840(dst + i, dst + i + 4);
@@ -1463,28 +1500,29 @@ struct CUnk00463C60 {
 unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
                                  unsigned char *dst, int *out)
 {
-    // R7: n declared before i (orig edi=src / esi=i /
-    // ebp=len, i zeroed after the src load; R6 i-first
-    // gave ebp=src / edi=i / esi=len, 253 vs orig 254).
-    int n = len;
+    // R8: len param used directly, pad is int (orig
+    // edi=src / esi=i / ebp=len, movzx esi,pad /
+    // sub ebp,esi / lea eax,[ebp-2]; R7 n copy gave
+    // ebp=src / edi=i / esi=len and folded the -2 into
+    // the subtraction, 253 vs orig 254).
     int i = 0;
     CLocal00463B50 ctx;
-    unsigned char pad;
+    int pad;
     unsigned char hdr;
     ctx.m_8 = 0;
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;
     ctx.m_4 = 0x58bf;
-    if (src && n >= 8 && n % 8 == 0) {
-    for (; i < n; i += 8) {
+    if (src && len >= 8 && len % 8 == 0) {
+    for (; i < len; i += 8) {
         Method004639C0(&src[i], &src[i + 4]);
     }
     hdr = dst[0];
-    pad = (unsigned char)(dst[1] & 0xf);
+    pad = dst[1] & 0xf;
     // R5: revert R4 *out-inline (253->251, orig 254), keep
     // &src[i] form; pad/hdr declaration order swapped.
     {
-        int outLen = n - pad - 2;
+        int outLen = len - pad - 2;
         *out = outLen;
         ctx.Method0044E170(src + 1, outLen + pad + 1);
     }

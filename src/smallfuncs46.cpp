@@ -122,23 +122,6 @@ struct CList46 {
 };
 extern int Helper0045AF90_46();                  // 0x0045af90 rand
 
-// Round 4 ratio shape (see Update): a forceinline helper
-// returning the float in st(0). Orig keeps ratio x87-
-// resident across the now-test join (fdivp / fld 0.0f,
-// fst [esp+0x14] only, test dl,dl, fcomp 0.02f popping
-// it, fld [esp+0x14] for the inner tests); every named-
-// local form (block ternary, const ternary, function-
-// scope if/else) spilled it with fdivr + fstp + fstp
-// st(0) and a mov slot,0 / fld slot zero arm. A returned
-// float arrives in st(0) exactly like orig.
-static __forceinline float Ratio46(unsigned int a,
-                                   unsigned int b)
-{
-    if (a + b != 0)
-        return (float)a / ((float)a + (float)b);
-    return 0.0f;
-}
-
 void CUnk00460230::Update(int a1, int ip, unsigned short port,
                           int mtu, __int64 time,
                           CPlugins46 *plugins)
@@ -227,23 +210,27 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
             m_450 = 0;
     }
 
-    // Round 4: ratio from the forceinline helper above
-    // (returned in st(0), fst to its slot only). Rounds
-    // 1-3 named-local forms all spilled it (obj -32).
     if (time >= m_440) {
-        // Round 7: ratio copy-initialized inside each arm
-        // of the now test.  Const ratio before the test
-        // (round 6) still spilled (obj 1730 vs orig 1746:
-        // fdivr + fstp slot + fstp st(0), mov slot,0 zero
-        // arm, fld slot at the join).  Orig computes the
-        // ratio once before test dl,dl, stores it with
-        // fst (not fstp) to its slot, and pops it with
-        // the first fcomp 0.02f -- the shape of a common
-        // subexpression hoisted out of both arms while
-        // staying x87-resident for the first compare in
-        // each arm, with the slot copy for later uses.
+        // Round 8: one ratio, assignment form (declared
+        // uninitialized, if/else assignment), before the
+        // now test.  Round 7 per-arm copy-init duplicated
+        // the computation in both arms (obj 1815 vs orig
+        // 1746, now in eax not edx); round 6 const
+        // copy-init before the test spilled it (obj 1730:
+        // fstp slot + fstp st(0), mov slot,0 zero arm).
+        // Orig computes it once (fild m_458 / fild m_45c /
+        // fadd st(1) / fdivp st(1), fld 0.0f zero arm),
+        // test dl,dl, fst (not fstp) to its slot, then
+        // fcomp 0.02f pops it in each arm and later uses
+        // fld the slot -- a plain assigned local whose
+        // first use in both arms is the compare.
+        float ratio;
+        if (m_458 + m_45c != 0)
+            ratio = (float)m_458 /
+                    ((float)m_458 + (float)m_45c);
+        else
+            ratio = 0.0f;
         if ((unsigned char)now == 0) {
-            const float ratio = Ratio46(m_458, m_45c);
             if (ratio > 0.02f) {
                 m_468 = m_470;
                 // Orig: fcomp 0.2 / test ah,0x41 / jne to the
@@ -260,7 +247,6 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
                 m_470 = m_460 + (m_470 - m_460) * 0.5;
             }
         } else {
-            const float ratio = Ratio46(m_458, m_45c);
             if (ratio > 0.02f)
                 m_468 = m_470;
             else
@@ -490,7 +476,6 @@ void Func0049CEA0(CPacket46 *packet)
     if (!data || !dataLen)
         return;
 
-    CAddr46 addr = packet->m_8;
     // Orig frame layout is bsIn, bsOut, name, gpci, auth,
     // big in ascending address order. Round-1 obj laid out
     // bsIn, name, auth, gpci, bsOut, big: bsOut (declared
@@ -511,6 +496,25 @@ void Func0049CEA0(CPacket46 *packet)
     CBsPair46 bs(data, dataLen / 8);
     CBit46s &bsIn = bs.in;
     CBit46s &bsOut = bs.out;
+    // Round 8 layout: addr copy and reason declared after
+    // the bs pair (reason before the arrays), plus the
+    // 0x2c gap orig has between bsOut (esp+0x170+0x10c=
+    // 0x27c) and name (esp+0x2a8) -- that gap holds the
+    // s2 CStr temp at esp+0x28c.  Round 7 obj: frame
+    // 0x710 vs orig 0x748, bsIn esp+0x7c vs 0x64, name
+    // esp+0x288 vs 0x2a8, gpci 0x38c vs 0x3b4, auth
+    // 0x488 vs 0x4b8, big 0x590 vs 0x5c0, reason packed
+    // at esp+0x13 vs orig esp+0x10, s2 temp in the small
+    // region (esp+0x34) instead of the gap, and the
+    // reason decision simplified to sbb with direct dtor
+    // calls vs orig ebx EH-cleanup flags (test bl,2 /
+    // test bl,1) destroying s2/s1 at the join.  Reserving
+    // the gap and moving addr/reason declaration order
+    // shifts name/gpci/auth/big toward orig offsets and
+    // gives the s2 temp its orig region to allocate in.
+    volatile char pad46[0x2c];
+    CAddr46 addr = packet->m_8;
+    unsigned char reason;
     char name[0x100];
     char gpci[0x100];
     char auth[0x100];
@@ -604,7 +608,6 @@ void Func0049CEA0(CPacket46 *packet)
     // allocated after auth (esp+0x478, frame 0x710 vs orig
     // bsOut esp+0x170 right after bsIn, frame 0x748);
     // flattening may allocate it in declaration order.
-    unsigned char reason;
     if (!g_0051C18C_46->IsConnected46(addr) ||
             playerId > 1000) {
             reason = 4;
@@ -995,17 +998,20 @@ static int ClampLen46(char *str, unsigned int max)
 int Func0049E480(unsigned int ipIn, unsigned short port,
                  char *dataIn, int lenIn, int sock)
 {
-    // Round 5 data/len copies declared data-first still
-    // homed len in EBX / data in EDI (obj 1994 vs orig
-    // 1986, frame 0x1c vs 0x24).  Orig is ip=ESI,
-    // data=EBX, len=EDI.  Round 6: ip copy declared first,
-    // then data, then len -- declaration order ip,data,len
-    // mirrors the orig callee-saved allocation order
-    // (esi,ebx,edi) and the ip copy owns a slot toward
-    // the orig frame size.  (Parameter names only;
-    // mangling unchanged.)
-    unsigned int ip = ipIn;
+    // Orig is data=EBX, ip=ESI, len=EDI, with EBP for the
+    // gamemode/pool values in the 'i' case and frame
+    // 0x24.  Rounds 5-7 copy orders (data,len and
+    // ip,data,len, plus round-7 function-scope 'i' locals)
+    // all gave obj 1994, frame 0x18, len=EBX / data=EDI
+    // swapped, no EBP at entry (ebx reused for gamemode
+    // in the 'i' arm, pool in ebp there only).  Round 8:
+    // copies declared data, ip, len -- the orig callee-
+    // saved assignment order ebx,esi,edi -- so len homes
+    // in EDI (kept across the 'i' arm in orig, forcing
+    // gamemode into EBP) instead of EBX.  (Parameter
+    // names only; mangling unchanged.)
     char *data = dataIn;
+    unsigned int ip = ipIn;
     int len = lenIn;
     // Round 3: buf/ptr shared across the 'i'/'c'/'d'
     // cases (orig cross-jumps the c/d sendto+free tail

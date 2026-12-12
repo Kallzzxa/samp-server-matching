@@ -107,11 +107,15 @@ void Func0048E760(CEnc43a *enc)
     // R6 volatile store still had push edi+lea hoisted above
     // it, same size -- the rc local's lifetime forced edi's
     // save early; orig source passes &enc->rc inline).
-    EU43a(enc, 0x44) = 0;
+    // Batch 17 R8: 0x44 store last in source order (orig
+    // mov [esi+0x44],ebp at +0x9 before push edi/lea eax;
+    // R7 0x44-first still had push+lea hoisted above it,
+    // same size -- scheduling flips with source order).
     EU43a(enc, 0x34) = 0;
     EU43a(enc, 0x38) = 0;
     EU43a(enc, 0x3c) = 0;
     EU43a(enc, 0x40) = 0;
+    EU43a(enc, 0x44) = 0;
     Helper43a0048BDA0(EP43a(enc, 0x98)); // range encoder init
 
     // IsMatch/IsRepLong[12][16] interleaved with
@@ -168,8 +172,9 @@ void Func0048DDE0(CEnc43a *enc)
     unsigned int *lenPrices;
     unsigned int i;
     unsigned int *distPrices;
-    unsigned int *pricesBase =
-        (unsigned int *)EP43a(enc, 0x30d34);
+    // Batch 17 R8: no pricesBase local, inline EP43a at both
+    // call sites (orig lea esi,[ebp+0x30d34] once, enc=ebp,
+    // i=edi; R7 local homed at esp+0x20, enc=esi, +40).
 
     for (i = 4; i < 0x80; i++) {
         unsigned int b = EB43a(enc, 0x30534 + i);
@@ -177,7 +182,7 @@ void Func0048DDE0(CEnc43a *enc)
         prices[i] = Helper43a0048C1E0(
             i - v, (b >> 1) - 1,
             EP43a(enc, 0x32966 + (v - b) * 2),
-            pricesBase);
+            EP43a(enc, 0x30d34));
     }
 
     distPrices = (unsigned int *)EP43a(enc, 0x317c8);
@@ -190,7 +195,7 @@ void Func0048DDE0(CEnc43a *enc)
             // esi=pricesBase lea'd per iteration, no pushes;
             // R6 dummy order assigned the pointers swapped).
             distPrices[i] = Helper43a0048C1A0(
-                6, i, pricesBase, probs);
+                6, i, EP43a(enc, 0x30d34), probs);
         for (i = 0xe; i < EU43a(enc, 0x88); i++)
             distPrices[i] += ((i >> 1) - 5) << 4;
         lenPrices[-2] = distPrices[0];
@@ -237,8 +242,11 @@ static __declspec(noinline) unsigned int Func0048D950(
     volatile unsigned int best;
     unsigned int *p;
     volatile unsigned int len;
-    unsigned int mainLen;
-    unsigned int mainDist;
+    // Batch 17 R8: volatile mainLen/mainDist too (orig both
+    // homed esp+0xc/esp+0x8, enc=ebx; R7 volatile len/best
+    // +22 but obj mainDist esp+0x10, enc=eax->edi, -44).
+    volatile unsigned int mainLen;
+    volatile unsigned int mainDist;
     unsigned int i;
 
     if (EU43a(enc, 0x30) == 0) {
@@ -402,7 +410,10 @@ int Func0048E0B0(CEnc43a *enc, int checkEndMark,
     unsigned int backRes;
     unsigned int len;
     unsigned int posSlot;
-    unsigned int startPos;
+    // Batch 17 R8: volatile startPos (orig frame 0x14,
+    // startPos homed, enc=ebp; R7 volatile pos +22 but
+    // frame 0x10, enc=esi, -69).
+    volatile unsigned int startPos;
     // Batch 17 R7: volatile pos (orig pos=esi homed at
     // esp+0x10, reloaded at loop head and for probsIdx via
     // the homed slot; obj -91 kept pos purely in a register).
@@ -779,8 +790,11 @@ void CUnk0048F420::Method(int id, CData43a *data)
     // ax,[ebp+0xd5]; mov [w],eax; R6 U16_43a conversion
     // into the struct field gave movzx, -2 bytes).
     int len = strlen(data->m_0);
-    unsigned short w;
+    // Batch 17 R8: b declared before w (orig w slot above
+    // b slot, only 4 slot bytes differ at same size; R7
+    // w-before-b allocated them swapped).
     CByte43a b;
+    unsigned short w;
     int len2 = strlen(data->m_41);
     w = m_d5;
     bs.Write((char *)&w, 0x10, 1);
@@ -1199,7 +1213,10 @@ void Func0048F9E0(char *data, int len, CId43b id)
     // repe cmpsb ecx=4 inline; R4 array form emitted a call
     // despite #pragma intrinsic(strncmp)).
     char *pVersion = szVersion;
-    if (strncmp(pVersion, g_sz004BF21C_43b, 4) == 0) {
+    // Batch 17 R8: memcmp form (orig mov edi,ver/lea esi,
+    // szVersion/mov ecx,4/xor edx/repe cmpsb/jne; obj
+    // strncmp emitted a real call at the same total size).
+    if (memcmp(pVersion, g_sz004BF21C_43b, 4) == 0) {
         int iMax = g_004FC43C_43b->Method00490C80(g_sz004BF214_43b);
         CPool43b *pool = g_004FC438_43b->m_8;
         if (pool && pool->Method00465FE0() < iMax) {
@@ -1244,7 +1261,13 @@ void CUnk004905E0::Method004905E0()
     // tail mov eax,[this slot]; cmp esi,[eax+4] -- head is
     // reloaded through this, never kept; obj +15 with the
     // 16-byte jump table at 0x490728 outside orig size).
-    CNode43b *node = m_4->m_0;
+    // Batch 17 R8: head local restored for the frame (orig
+    // sub esp,0x418, obj R7 0x408, code otherwise 6 masked
+    // bytes from orig at full 344 with jump table) but the
+    // loop still compares/reloads through m_4 (orig tail
+    // cmp esi,[eax+4] via this slot).
+    CNode43b *head = m_4;
+    CNode43b *node = head->m_0;
     CIter43b itor(node);
     while (node != m_4) {
         // Batch 17 R6: no itor.m_0=node sync store (itor and
@@ -1318,8 +1341,11 @@ void CUnk00490770::Method00490770(int s, const char *data, void *to,
     // Batch 17 R5: pPacket/pCur declared at top (orig
     // this=edi, head=esi, count=ebx, pPacket=ebp; obj
     // head=ebx, count=esi, this homed).
-    char *pPacket;
-    char *pCur;
+    // Batch 17 R8: pPacket/pCur declared at use after the
+    // count loop (orig this=edi, head=esi, count=ebx,
+    // pPacket=ebp, node=ebx in loop 2; R7 top decls gave
+    // count=edi, pPacket=ebx, node=ecx, obj 532 vs full
+    // 536 with the 16-byte jump table).
     unsigned short wRuleCount = 0;
     CNode43b *head = m_4;
     CIter43b itor(head->m_0);
@@ -1330,9 +1356,9 @@ void CUnk00490770::Method00490770(int s, const char *data, void *to,
             wRuleCount++;
         itor.Method00490340();
     }
-    pPacket = (char *)Helper0049F654_43b(
+    char *pPacket = (char *)Helper0049F654_43b(
         (unsigned int)wRuleCount * 0x3e + 13);
-    pCur = pPacket;
+    char *pCur = pPacket;
     memcpy(pCur, data, 11);
     pCur += 11;
     *(unsigned short *)pCur = wRuleCount;
@@ -1429,8 +1455,12 @@ void CUnk00490CE0::Method00490CE0(const char *pExecLine)
         // Batch 17 R6: byte-offset loop (orig i=ebx,
         // offset=esi +=0x107 cmp 0x148c, cmd=edi +=0x107)
         // + inverted writable bool (orig and cl,2; setz bl).
-        for (int i = 0, off = 0; off < 0x148c;
-             i++, off += 0x107, cmd++) {
+        // Batch 17 R8: off declared before i (orig i=ebx,
+        // off=esi cmp 0x148c/jb, cmd=edi absolute; obj
+        // i=esi, off=edi, cmd=ebx offset-based, +64 with
+        // jump table, code +48).
+        for (int off = 0, i = 0; off < 0x148c;
+             off += 0x107, i++, cmd++) {
             if (Helper004A12FF_43b(szCmd, cmd->m_0) == 0) {
                 // Batch 17 R7: index form in the match branch
                 // (orig imul ebx,ebx,0x107; test byte
@@ -1448,7 +1478,11 @@ void CUnk00490CE0::Method00490CE0(const char *pExecLine)
     }
     CConVar43b *ConVar = Method00490AA0(szCmd);
     if (ConVar) {
-        bool bWritable = !(ConVar->m_4 & 2);
+        // Batch 17 R8: ==0 form (orig and cl,2/sete bl;
+        // obj shr/not/and) and if/else per switch case
+        // below (orig one shared printf block per case;
+        // obj duplicated it on both fail paths).
+        bool bWritable = (ConVar->m_4 & 2) == 0;
         if (ConVar->m_4 & 1) {
             Helper00491FA0_43b(g_sz004BF4E0_43b, szCmd);
             return;
@@ -1461,8 +1495,7 @@ void CUnk00490CE0::Method00490CE0(const char *pExecLine)
                     (float)Helper004A02AD_43b(szVal);
                 if (ConVar->m_c)
                     ConVar->m_c();
-                return;
-            }
+            } else
             Helper00491FA0_43b(g_sz004BF488_43b, szCmd,
                                *(float *)ConVar->m_8,
                                !bWritable ? g_sz004BF49C_43b
@@ -1473,8 +1506,7 @@ void CUnk00490CE0::Method00490CE0(const char *pExecLine)
                 *(int *)ConVar->m_8 = Helper0049F7F0_43b(szVal);
                 if (ConVar->m_c)
                     ConVar->m_c();
-                return;
-            }
+            } else
             Helper00491FA0_43b(g_sz004BF474_43b, szCmd,
                                *(int *)ConVar->m_8,
                                !bWritable ? g_sz004BF49C_43b
@@ -1486,8 +1518,7 @@ void CUnk00490CE0::Method00490CE0(const char *pExecLine)
                     Helper0049F7F0_43b(szVal) > 0;
                 if (ConVar->m_c)
                     ConVar->m_c();
-                return;
-            }
+            } else
             Helper00491FA0_43b(g_sz004BF460_43b, szCmd,
                                *(unsigned char *)ConVar->m_8,
                                !bWritable ? g_sz004BF49C_43b
@@ -1516,8 +1547,7 @@ void CUnk00490CE0::Method00490CE0(const char *pExecLine)
                 ConVar->m_8 = pNewStr;
                 if (ConVar->m_c)
                     ConVar->m_c();
-                return;
-            }
+            } else
             Helper00491FA0_43b(g_sz004BF448_43b, szCmd,
                                (char *)ConVar->m_8,
                                !bWritable ? g_sz004BF49C_43b
@@ -1751,7 +1781,11 @@ CIter43b CUnk00491590::Method00491590(CNode43b *node)
     Helper004A1368_43b(node);
     if (m_8 > 0)
         --m_8;
-    return CIter43b(it.m_0);
+    // Batch 17 R8: return it directly (orig lea ecx,
+    // [esp+0x6c] hidden return slot incremented in place,
+    // frame 0x48, this=ebx; obj local it at esp+0x14 plus
+    // copy-out, frame 0x4c, node=ebx, +19).
+    return it;
 }
 
 // ---- 0x00491870 (map::insert) ----
@@ -1786,7 +1820,11 @@ CPairRet43b CUnk00491870::Method00491870(CPair43b *value)
     unsigned char addleft = 1;
     while (!x->m_2d) {
         y = x;
-        addleft = value->m_0.Compare43b(x->m_c) < 0;
+        // Batch 17 R8: node string is the compare receiver
+        // (orig node capacity/size loaded first, x=ebp,
+        // y=ebx, value=edi, vsize homed twice, frame 0x14;
+        // obj value-first compare, frame 0x10, -37).
+        addleft = x->m_c.Compare43b(value->m_0) > 0;
         x = addleft ? x->m_0 : x->m_8;
     }
     p.m_0 = y;
@@ -2550,6 +2588,11 @@ void CUnk00494C30::Wrap()
     // memset and volatile both used ebx, -4 bytes).
     // Batch 17 R5: volatile member store (orig c705
     // immediate; R4 operator= still used ebx, -4 bytes).
+    // Batch 17 R8: plain global assignment first among the
+    // resets (orig c705 immediate [0x51c180],0 then lea
+    // ecx,bs then bl byte stores; R7 global-last gave
+    // mov [g],ebx after the stores, -4 exactly).
+    g_0051C180_43c = 0;
     m_5a = 0;
     m_59 = 12;
     m_5d = 1;
@@ -2558,11 +2601,6 @@ void CUnk00494C30::Wrap()
     m_6a = 0;
     m_78 = 0;
     m_5e = 2;
-    // Batch 17 R7: plain global assignment last (orig c705
-    // immediate store [0x51c180],0 scheduled before the byte
-    // stores with lea ecx,bs interleaved; R6 memset in that
-    // position still -4, plain/volatile/operator= likewise).
-    g_0051C180_43c = 0;
 }
 
 // ---- 0x00494dc0 (packet handler: byte + 0x44-byte sync block) ----
@@ -2589,8 +2627,13 @@ void CUnk00494DC0::Wrap(CPacket43c *packet)
     // bs address preloaded before the state jnz at +0x65,
     // reused by the dtor on the state!=1 path; obj if-form
     // emitted the jnz first, same size).
+    // Batch 17 R8: early-return flat form (orig lea ecx,bs
+    // preloaded before the state jnz and reused as the
+    // ReadBits this and the dtor this, push ebp before the
+    // player call; R7 goto form recomputed lea after the
+    // pushes, same size).
     if (state != 1)
-        goto done;
+        return;
     {
         a = 0;
         bs.ReadBits((char *)&a, 8, state);
@@ -2616,8 +2659,6 @@ void CUnk00494DC0::Wrap(CPacket43c *packet)
             }
         }
     }
-done:
-    ;
 }
 
 // ---- 0x00494fd0 (packet handler: byte + 0x3f-byte vehicle sync) ----
@@ -2641,8 +2682,14 @@ void CUnk00494FD0::Wrap(CPacket43c *packet)
     // after the epilogue with long jz/ja to it and lea ecx,bs
     // preloaded before the state jnz; inline else gave short
     // jumps, -8 bytes).
+    // Batch 17 R8: early-return form, kick as return path
+    // (orig kick block after the epilogue jmp'ing back to
+    // the bs dtor, long jz/ja to it, lea ecx,bs preloaded
+    // before the state jnz, push ebp before the player
+    // call; R7 goto form kept kick inline, short jumps,
+    // push ebp in the prolog, -8).
     if (state != 1)
-        goto done;
+        return;
     {
         a = 0;
         bs.ReadBits((char *)&a, 8, state);
@@ -2668,16 +2715,12 @@ void CUnk00494FD0::Wrap(CPacket43c *packet)
                     }
                 }
             } else {
-                goto kick;
+                // orig xor eax,eax; mov ax,[packet]
+                Method00494040(packet->m_0);
+                return;
             }
         }
     }
-    goto done;
-kick:
-    // orig xor eax,eax; mov ax,[packet] (ushort param)
-    Method00494040(packet->m_0);
-done:
-    ;
 }
 // Decompiled functions from samp-server.exe (SA-MP 0.3.DL-R1),
 // batch 43 part 4: CNetGame packet handlers / broadcast builders
@@ -2979,8 +3022,12 @@ void CUnk00495140::Wrap(CPacket43d *packet)
     // Batch 17 R7: goto kick/done (see 0x494fd0; orig kick
     // block after the epilogue, long jz/ja, lea ecx,bs
     // preloaded before the state jnz; inline else -8).
+    // Batch 17 R8: early-return form, kick as return path
+    // (see 0x494fd0; orig kick after the epilogue, lea
+    // ecx,bs preloaded, push ebp before the player call;
+    // R7 goto form -8, push ebp in the prolog).
     if (state != 1)
-        goto done;
+        return;
     {
         a = 0;
         bs.ReadBits((char *)&a, 8, state);
@@ -3001,16 +3048,12 @@ void CUnk00495140::Wrap(CPacket43d *packet)
                     }
                 }
             } else {
-                goto kick;
+                // orig movzx ax, byte ptr [packet]
+                Method00494040(*(unsigned char *)packet);
+                return;
             }
         }
     }
-    goto done;
-kick:
-    // orig movzx ax, byte ptr [packet]
-    Method00494040(*(unsigned char *)packet);
-done:
-    ;
 }
 
 // ---- 0x00495490 (packet handler: vehicle sync block, script
@@ -3060,7 +3103,12 @@ void CUnk00495490::Wrap(CPacket43d *packet)
         bool flag;
         unsigned char buf[0x43];
         CDest00495490 dest;
-        CPlayer43d *player = m_8->Get((unsigned short)id);
+        // Batch 17 R8: pool local (orig mov eax,[edi+8] pool
+        // cached before the id check, this=edi, frame 0x1a4,
+        // id dword slot xor ecx/mov cx/store; obj this=esi,
+        // frame 0x1a0, id word store, -7).
+        CPlayerPool43d *pool = m_8;
+        CPlayer43d *player = pool->Get((unsigned short)id);
         CBit43d bs(packet->m_10, packet->m_8, 0);
         a = 0;
         bs.ReadBits((char *)&a, 8, 1);
@@ -3145,7 +3193,12 @@ void CUnk004956D0::Wrap(CPacket43d *packet)
     unsigned char buf[0x28];
     int state = m_5e;
     if (state == 1) {
-        player = m_8->Get(packet->m_0);
+        // Batch 17 R8: pool local (orig mov ecx,[ebx+8] pool
+        // cached, this=ebx, player=esi homed esp+0x10, frame
+        // 0x144; obj this homed esp+4, player=ebx, frame
+        // 0x148, -6).
+        CPlayerPool43d *pool = m_8;
+        player = pool->Get(packet->m_0);
         CBit43d bs(packet->m_10, packet->m_8, 0);
         if (player) {
             a = 0;
@@ -3354,7 +3407,6 @@ NET43D(CUnk00496450)
 
 void CUnk00496450::Wrap(CPacket43d *packet)
 {
-    CBuf00496450 bufobj;
     // Batch 17 R2: scalar locals declared before player/bs
     // (orig this=ebx/packet=esi/player=edi zeroed and pushed as
     // the bs ctor's 0 arg; obj had this=edi + this slot store).
@@ -3364,17 +3416,22 @@ void CUnk00496450::Wrap(CPacket43d *packet)
     // Batch 17 R5: player zeroed first and passed as bs
     // copy arg (orig xor edi/push edi, this=ebx, id=esi
     // movzx; obj this=edi homed, player=esi, id=bx) + id int.
-    CPlayer43d *player = 0;
+    // Batch 17 R8: scalars/player/bs declared before the
+    // 0x201 buf (orig player=edi zeroed and pushed as the
+    // bs copy arg, this=ebx, id=esi movzx homed esp+0x18;
+    // obj this=edi homed, player=esi, id=bx, -5).
+    unsigned char a;
+    int tmp;
+    unsigned short id;
     unsigned int len;
+    char *ip;
+    CPlayer43d *player = 0;
     // Batch 17 R6: ushort id local (orig movzx esi,word
     // [packet]; cmp si,0x3e8; id homed esp+0x18, tmp slot
     // esp+0x14 = movzx eax,si; this=ebx, player=edi).
-    unsigned short id;
-    int tmp;
-    char *ip;
-    unsigned char a;
     CBit43d bs(packet->m_10, packet->m_8,
                (unsigned char)(unsigned int)player);
+    CBuf00496450 bufobj;
     if (!m_8) {
         return;
     }
@@ -3505,8 +3562,12 @@ void CUnk00496CE0::Wrap(int id)
     // Batch 17 R5: b before x (orig x slot above b; R4
     // x-first put x below b) + signed i (orig loop cmp
     // eax,edi vs Get cmp edi,eax/jb; obj merged one cmp).
-    CByte43d b;
+    // Batch 17 R8: x declared before b, Get(i) inline and
+    // m_109 != i pre-check (orig cmp eax,edi/je head, cmp
+    // edi,eax/jb bounds with xor esi else, x slot above b;
+    // R7 ternary gave jae, cmp edi,eax head, x below b, -2).
     int x;
+    CByte43d b;
     int i;
     // Batch 17 R6: i != m_109 + explicit bounds ternary
     // instead of Get (orig cmp eax,edi/je head, cmp
@@ -3515,12 +3576,9 @@ void CUnk00496CE0::Wrap(int id)
     // eax,edi/jz head, bounds cmp edi,eax/jc, tail inc edi/
     // cmp edi,eax/jnz head; for-form obj -2).
     i = 0;
-    if (m_109 != 0) {
+    if (m_109 != i) {
         do {
-            CElem43d *elem = (unsigned int)i <
-                                     (unsigned int)m_109
-                                 ? m_105[i]
-                                 : 0;
+            CElem43d *elem = Get((unsigned int)i);
             x = (int)i;
             bs.Write((char *)&x, 32, 1);
             x = m_109;
@@ -3571,9 +3629,17 @@ void CUnk00496F60::Wrap(int id, unsigned char type, int value)
     // Batch 17 R7: decl gm/result/gmret (orig slots gm
     // esp+0x1c, result +0x18, this +0x14, gmret/sub +0x10,
     // buf +0x20; R6 result/gmret/gm order, obj -4).
+    // Batch 17 R8: buf declared first, then gm/result/
+    // elem/gmret in reverse orig slot order (orig frame
+    // 0x118, this homed esp+4, gmret esp+0x10, result
+    // +0x18, gm +0x1c, buf +0x20; obj frame 0x110, slots
+    // shifted -4, -4 bytes).
+    struct CBuf43d {
+        double m_0;
+        char m_8[248];
+    } bufobj;
     CScript43d *gm;
     int result;
-    int gmret;
     // Batch 17 R2: player/sub declared at top (orig frame
     // 0x118, this at esp+4, id in ebx, type in dl; decl-at-use
     // shrank the frame to 0x110), elem at use.
@@ -3583,6 +3649,7 @@ void CUnk00496F60::Wrap(int id, unsigned char type, int value)
     // frame 0x118, id=ebx, type reloaded in dl; obj frame
     // 0x110, type cached in bl).
     CElem43d *elem;
+    int gmret;
     // Batch 17 R6: ushort pid (orig cmp cx,0x3e8; movzx
     // ebx,cx; frame 0x118, this homed esp+0x4, type dl).
     unsigned short pid;
@@ -3594,10 +3661,6 @@ void CUnk00496F60::Wrap(int id, unsigned char type, int value)
     // gave cmp byte [esp+0x13] and frame 0x110; orig type
     // reloaded dl/bl from arg slot, frame 0x118) + buf in
     // double-aligned struct for the extra frame slots.
-    struct CBuf43d {
-        double m_0;
-        char m_8[248];
-    } bufobj;
     char *buf = bufobj.m_8;
     if (!g_004FC438 || !g_004FC438->m_8 ||
         (unsigned short)id >= 1000) {

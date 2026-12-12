@@ -323,17 +323,18 @@ int CUnk0045C8F0::Pop()
     // lea+store (35).  Loading the result first, with
     // EAX then occupied by it, leaves the in-memory dec
     // as the natural form for the trailing m_count--.
-    // Round 7: m_p local declared before n.  R6 obj put
-    // count in EDX / m_p in EAX and dec+store via EDX
-    // (33 vs 32); orig count EAX, m_p EDX, dec dword
-    // [ecx+8].  p-first declaration should claim EDX for
-    // the pointer and leave EAX for count/result.
-    int *p = m_p;
-    unsigned int n = m_count;
-    if (!n)
+    // Round 7 p-first declaration still put count in EDX /
+    // m_p in EAX with dec+store via EDX (33 vs 32).  Round 8:
+    // no locals, compound m_count -= 1.  Post-decrement
+    // (rounds 1-7 in every local arrangement) keeps the
+    // count in a register for the store-back; -= 1 is a
+    // pure read-modify-write with the value dead, the form
+    // that emits orig dec dword ptr [ecx+8] directly and
+    // frees EAX for count/result, EDX for m_p.
+    if (!m_count)
         return Fail004A12F1(0x154);
-    int r = p[n - 1];
-    m_count--;
+    int r = m_p[m_count - 1];
+    m_count -= 1;
     return r;
 }
 

@@ -319,16 +319,19 @@ int CUnk0049DCC0::Wrap(float t)
             // directly (see below).
             *(volatile int *)&m_3a = *(volatile int *)&m_86;
             *(int *)&m_3e = *(int *)&m_8a;
-            // Round 7: retval = 1 sequenced before the third
-            // copy and returned via retval.  R6 return 1
-            // directly killed the esi retval (161 vs 166);
-            // R5 retval after copies was same-size with
-            // interleaved copies and mov eax,1 last.  Orig
-            // mov eax,1 sits between the third load and
-            // store, copies strict load/store through EDX.
-            retval = 1;
+            // Round 8: no early return -- retval = 1 after
+            // the copies, single return at the end.  Orig
+            // push esi / xor esi,esi keeps retval in ESI
+            // across Method0049D8D0 and the x87 else path
+            // (mov eax,esi at the shared epilogue), with
+            // mov eax,1 between the third copy load/store
+            // on the taken path.  Early return retval
+            // (rounds 5-7) let the compiler fold retval to
+            // constants and kill ESI (161 vs 166); a single
+            // return makes the initial 0 live through both
+            // branches, which is the ESI allocation.
             *(int *)&m_42 = *(int *)&m_8e;
-            return retval;
+            retval = 1;
         } else {
             float r = 1.0f / (d / t);
             m_3a = (m_86 - m_3a) * r + m_3a;
@@ -351,56 +354,30 @@ extern __declspec(dllimport) void __stdcall Import004B2264(
 
 void Func0049E3A0(const char *s)
 {
-    // Orig pushes ebx/ebp/esi/edi before the first strlen,
-    // s in EBP, buf in EBX, cursor in EAX.  Declaring
-    // buf/p/str up front (str as a local copy) is meant to
-    // force that allocation; using s directly ran strlen
-    // before the pushes and reloaded s from its slot.
-    // Round 3 (obj 211 vs orig 210 both prior rounds):
-    // early-return guard (orig jz straight to the shared
-    // ret, pushes only on the taken path) and the import
-    // length as p - buf + strlen (orig sub/add on the
-    // strlen result in ECX, not a lea of p + strlen).
-    // Round 4 no-p form made it WORSE (216 vs orig 210;
-    // round 3 with p was 211).  Revert to the round-3 body
-    // with a twist: declaration order str, buf, p (round 3
-    // was buf, p, str).  Orig pushes ebx/ebp/esi/edi before
-    // the first strlen with s in EBP and buf in EBX (mov
-    // ebx,eax only after the first memcpy); round-3 obj
-    // ran the first strlen load before the pushes and
-    // reloaded s from its slot.  str declared+initialized
-    // first is the allocation-order shape that should home
-    // it in EBP before strlen.
+    // Round 8: cursor-first form.  Orig keeps the alloc
+    // result in EAX through the first memcpy (mov edi,eax
+    // for rep movsd), only then mov ebx,eax for buf, and
+    // advances the cursor in EAX (add eax,ecx / add eax,2;
+    // length sub ecx,ebx / add ecx,eax).  Every buf-first
+    // form (rounds 1-7, 211-214 vs 210) homed buf in EBX
+    // immediately after the alloc call and computed the
+    // cursor in EDX.  Here p is the alloc cursor, buf is
+    // assigned from p after the first memcpy, and p is
+    // mutated (p += g / p += 2) so it stays the EAX cursor
+    // while buf takes EBX and str keeps EBP.
     if (!g_0051C1A0) {
         return;
     }
     const char *str = s;
-    char *buf;
-    buf = Helper0049F654(strlen(str) + g_0051C1A8 + 2);
-    memcpy(buf, g_0051C1A4, g_0051C1A8);
-    // Round 6: p declared at its point of use, after the
-    // first memcpy.  Round 5 (str,buf,p declared up front)
-    // still ran the first strlen before the pushes, homed
-    // p in EBP and reloaded s from its slot into EDX
-    // (obj 211 vs orig 210); orig pushes ebx/ebp/esi/edi
-    // before the first strlen, s in EBP, buf in EBX (mov
-    // ebx,eax only after the first memcpy), cursor in
-    // EAX.  A late-declared p cannot claim EBP ahead of
-    // str, and buf assigned before p exists should claim
-    // EBX.  (Round 1 had p at point of use but with the
-    // nested-if guard and strlen+p-buf length form; the
-    // early-return guard + p-buf+strlen form is round 3+.)
-    char *p = buf + g_0051C1A8;
+    char *p = Helper0049F654(strlen(str) + g_0051C1A8 + 2);
+    memcpy(p, g_0051C1A4, g_0051C1A8);
+    char *buf = p;
+    p += g_0051C1A8;
     *(unsigned short *)p = (unsigned short)strlen(str);
-    // Round 7: p + 2 expression form, no p += 2.  R6 obj
-    // homed p in EBP and reloaded s into EDX (211 vs 210);
-    // orig s in EBP, buf in EBX, cursor in EAX (add eax,2
-    // / sub ecx,ebx / add ecx,eax).  A mutated p claims a
-    // callee-saved register; the expression form should
-    // keep the cursor in EAX and free EBP for str.
-    memcpy(p + 2, str, strlen(str));
+    p += 2;
+    memcpy(p, str, strlen(str));
     Import004B2264(g_004EBDF4, buf,
-                   (int)(p + 2 - buf + strlen(str)), 0,
+                   (int)(p - buf + strlen(str)), 0,
                    g_0051C190, 0x10);
     Helper0049F666(buf);
 }

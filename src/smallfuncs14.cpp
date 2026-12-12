@@ -66,8 +66,8 @@ int Func00401A00(void *amx, int v, char *out)
 {
     int count;
     Helper00401920(amx, &count);
-    int lo;
     int hi;
+    int lo;
     hi = count - 1;
     lo = 0;
     if (hi >= 0) do {
@@ -117,7 +117,7 @@ int Func00403550(int *cells, int *len)
     char *end;
     err = Helper004031D0(cells, len);
     if (!err && (unsigned int)*cells <= 0xffffff) {
-        int i = *len;
+        register int i = *len;
         int total = 0;
         if (i > 0) do {
             Helper00403420(buf, &end, 10, *cells);
@@ -420,17 +420,9 @@ struct CUnk0040D250 {
     void *m_24;
 };
 
-int Func0040D250(CUnk0040D250 *p)
-{
-    Helper0040D1E0(p);
-    register void *x = p->m_24;
-    register void *y = p->m_10;
-    Helper00408130(y, x);
-    p->m_14 = 0;
-    p->m_24 = 0;
-    p->m_20 = 0;
-    return 0;
-}
+// Func0040D250 moved to src/smallfuncs14b.cpp (batch 17 round 8
+// TU-split, /Ob1); declaration kept for the Helper0040D400 dummy.
+extern int Func0040D250(CUnk0040D250 *p);
 
 // 0x0040e030
 struct CInner0040E030 {
@@ -451,9 +443,8 @@ struct CUnk0040E030 {
 
 int Func0040E030(CUnk0040E030 *p, CUnk0040E030 *a)
 {
-    CUnk0040E030 *pp;
+    register CUnk0040E030 *pp = p;
     int i;
-    pp = p;
     void *mutex = a->m_0->m_44;
     Helper00407E50(mutex);
     for (i = 0; i < pp->m_3a; i++)
@@ -473,8 +464,8 @@ int Func0040E530(CUnk0040E530 *p, int v)
 {
     int r = 0;
     if (p) {
-        CUnk0040E530 *pp = p;
         int vv = v;
+        CUnk0040E530 *pp = p;
         r = Helper0040E500(vv, pp);
         if (vv & 1)
             r = Func0040E530(pp->m_c, vv) + Func0040E530(pp->m_8, vv) + r;
@@ -544,15 +535,8 @@ void Func0040F1E0(CCtx0040F1E0 *ctx, CUnk0040F1E0 *p)
     }
 }
 
-// 0x0040fce0
-void Func0040FCE0(void *a, void *p)
-{
-    if (p) {
-        register void *aa = a;
-        Helper0040FC60(aa, p);
-        Helper00408130(aa, p);
-    }
-}
+// 0x0040fce0: Func0040FCE0 moved to src/smallfuncs14b.cpp
+// (batch 17 round 8 TU-split, /Ob1).
 
 // 0x00415640
 struct CUnk00415640 {
@@ -899,8 +883,7 @@ void CUnk0044E610::Wrap(CNode0044E610 *arg, CList0044E610 *s)
     if (s->m_4)
         s->m_8 = (CNode0044E610 **)s->m_4;
     int i = 0;
-    CNode0044E610 *a = arg;
-    while ((*s->m_8)->m_4 < a->m_4) {
+    while ((*s->m_8)->m_4 < arg->m_4) {
         s->Method0045BA80();
         if (++i == s->m_0) {
             if (s->m_4)
@@ -975,7 +958,8 @@ char *CUnk0044EF80::Wrap(char flag)
     strcpy(g_buf0044EF80, Import004B2258(m_0));
     if (flag) {
         strcat(g_buf0044EF80, ":");
-        Helper004A1DB8(m_4, g_buf0044EF80 + strlen(g_buf0044EF80), 10);
+        int len = strlen(g_buf0044EF80);
+        Helper004A1DB8(m_4, g_buf0044EF80 + len, 10);
     }
     return g_buf0044EF80;
 }
@@ -1218,9 +1202,9 @@ void CUnk00452170::Wrap(char *data, int a, int b, int c, unsigned char d,
     elem->m_0 = a;
     elem->m_4 = b;
     elem->m_8 = c;
+    elem->m_11 = f;
     elem->m_c = d;
     elem->m_d = e;
-    elem->m_11 = f;
     elem->m_13 = g;
     elem->m_14 = h;
     elem->m_28 = 0;
@@ -1572,7 +1556,7 @@ void CUnk0045C490::Wrap(void *data, int a, int b, int c, unsigned char flag)
         }
     }
     if ((unsigned char)c) {
-        void *p = m_728.Method0045BD60();
+        register void *p = m_728.Method0045BD60();
         memcpy(p, data, 0x40);
         m_58.Method0044E2A0(&p);
     } else {
@@ -1666,12 +1650,11 @@ extern void Helper0045B660(void);
 
 void CUnk0045DEF0::Wrap(CArg0045DEF0 *arg)
 {
-    CArg0045DEF0 *a = arg;
-    if (a->m_10 < 0x20) {
+    if (arg->m_10 < 0x20) {
         CNode0045DEF0 *node;
-        if (a->m_10 < m_4 && (node = m_0[a->m_10]) != 0) {
+        if (arg->m_10 < m_4 && (node = m_0[arg->m_10]) != 0) {
             if (node->m_0)
-                Method0045C470(a->m_10);
+                Method0045C470(arg->m_10);
         } else {
             CNode0045DEF0 *tmp = (CNode0045DEF0 *)Helper004A12F1(0xc);
             CNode0045DEF0 *fresh;
@@ -1681,8 +1664,8 @@ void CUnk0045DEF0::Wrap(CArg0045DEF0 *arg)
             } else {
                 fresh = 0;
             }
-            Method0045B310(fresh, 0, a->m_10);
-            node = m_0[a->m_10];
+            Method0045B310(fresh, 0, arg->m_10);
+            node = m_0[arg->m_10];
         }
         if (node->m_4)
             node->m_8 = node->m_4->m_4;

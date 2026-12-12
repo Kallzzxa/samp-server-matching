@@ -71,13 +71,6 @@ void flogprintf(const char *szFormat, ...)
 }
 
 // 0x00492160
-// Round 7: optimize("a") scoped to this function.  R6
-// comma-store merged the static-init/steady x87 tails
-// (264 vs 272; R5 old-value form 268 stored prev before
-// the subtraction).  Orig duplicates fld st(1)/fsubrp/
-// fxch/fstp prev_time on both paths -- tail duplication
-// the aliasing assumption may license.  Restored after.
-#pragma optimize("a", on)
 double GetElapsedTime()
 {
     static BOOL perf_init = FALSE;
@@ -109,21 +102,21 @@ double GetElapsedTime()
     }
 
     double cur_sec = (double)timeGetTime() * 0.001;
-    static double prev_time = cur_sec;
-    // Orig keeps cur_sec under the difference on the x87 stack
-    // and duplicates the fld st(1)/fsubrp/fxch/fstp prev_time
-    // tail for the static-init and steady paths (272).  Plain
-    // result local (rounds 1-3) and compound assignment
-    // (round 4) merged the tails (264); old-value local with
-    // the store sequenced before the subtraction (round 5)
-    // stored cur first and used fsubp (268).  Round 6: result
-    // local with the prev_time store sequenced inside the
-    // return expression, so cur_sec is still live under the
-    // difference at the store and the tails stay duplicated.
+    // Round 8: volatile prev_time.  Orig duplicates the
+    // fld st(1)/fsubrp/fxch/fstp prev_time tail on the
+    // static-init and steady paths (272), cur_sec kept under
+    // the difference on the x87 stack.  Plain result local
+    // (1-3), compound assignment (4), old-value local (5,
+    // 268), comma-store (6) and optimize("a") (7) all merged
+    // the tails into a stack spill (264).  Volatile load/store
+    // of prev_time are sequenced accesses the compiler cannot
+    // merge across the init-flag branch, and emit the same
+    // fld/fstp instructions orig has.
+    static volatile double prev_time = cur_sec;
     double result = cur_sec - prev_time;
-    return (prev_time = cur_sec, result);
+    prev_time = cur_sec;
+    return result;
 }
-#pragma optimize("t", on)
 
 // 0x00492380
 void LoadLogFile()

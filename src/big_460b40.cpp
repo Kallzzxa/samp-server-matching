@@ -119,30 +119,40 @@
  * ndiff still 163, argument order is canonicalized too and the
  * remaining untried levers are uniform unsigned int block/a..e
  * types or a per-TU /G scheduler-model flag (coordinator);
- * if it grows/cascades, revert to the plain baseline. */
-static __forceinline unsigned long BlkRol1(unsigned long a,
-                                          unsigned long b,
-                                          unsigned long c,
-                                          unsigned long d)
-{
-    return ROL(a ^ b ^ c ^ d, 1);
-}
-#define BLKS(i) (block[i&15] = BlkRol1(block[(i+13)&15], \
-                                       block[(i+8)&15], \
-                                       block[(i+2)&15], \
-                                       block[i&15]))
-#define R1S(v,w,x,y,z,i) BLKS(i); \
-    z += ((w&(x^y))^y) + block[i&15] + 0x5A827999 + ROL(v,5); \
-    w = ROL(w,30);
-#define R2S(v,w,x,y,z,i) BLKS(i); \
-    z += (w^x^y) + block[i&15] + 0x6ED9EBA1 + ROL(v,5); \
-    w = ROL(w,30);
-#define R3S(v,w,x,y,z,i) BLKS(i); \
-    z += (((w|x)&y)|(w&x)) + block[i&15] + 0x8F1BBCDC + ROL(v,5); \
-    w = ROL(w,30);
-#define R4S(v,w,x,y,z,i) BLKS(i); \
-    z += (w^x^y) + block[i&15] + 0xCA62C1D6 + ROL(v,5); \
-    w = ROL(w,30);
+ * if it grows/cascades, revert to the plain baseline.
+ * Round-7 result (ci17r7.log): EXPLODED, obj 7728 vs orig 7195
+ * (+533) -- the __forceinline argument materialization was not
+ * folded back into the expression tree; even the prologue/round
+ * 0 scheduling changed (extra early push esi, different load
+ * order), i.e. a whole-function cascade, not a local tie-break.
+ * Round-8 hypothesis -- revert the helper AND the round-6 split
+ * statements (proven no-op) back to the exact plain-macro
+ * same-size baseline (7195, ndiff 163), then apply the one
+ * remaining source lever: uniform unsigned int types for the
+ * working set (block member + local block pointer + a..e),
+ * keeping the Transform signature unsigned long * / const
+ * unsigned char * so the mangled name is unchanged.  Evidence/
+ * lever: every residual diff is the disp0 [eax] xor term
+ * consumed one scheduler slot early in obj in the 11 rounds
+ * where block[0] is a BLK xor term (i&15 in {0,3,8}); all
+ * expression-shape, statement-split and argument-list forms are
+ * now proven either canonicalized (ndiff pinned at 163) or
+ * explosive.  In VC7.1 unsigned int and unsigned long are both
+ * 32-bit but distinct IL types, and the round constants/masks
+ * (0xFF00FF00, 0x8F1BBCDC, 0xCA62C1D6) are unsigned int
+ * literals: with unsigned long operands every round tree
+ * carries int->long conversion nodes that a uniform unsigned
+ * int working set (the type the upstream Steve Reid / RakNet
+ * SHA1 code plausibly used for its uint32_t-style state, while
+ * the public state array stayed unsigned long) would not have.
+ * Removing those conversion nodes changes IL node typing/order
+ * in exactly the xor/add trees whose scheduling differs,
+ * without adding locals, statements or calls, so there is no
+ * slot-allocation or stack-cache cascade mechanism.  If CI
+ * shows ndiff still 163 at size 7195, type identity is
+ * canonicalized too and the source-form space is exhausted:
+ * remaining lever is coordinator-side per-TU scheduler-model
+ * flag trial (/G6, then /G7) on this TU only. */
 
 namespace RakNet {
 
@@ -156,7 +166,7 @@ private:
     unsigned long m_count[2];       /* +0x18 */
     unsigned char m_buffer[64];     /* +0x20 */
     unsigned char m_digest[20];     /* +0x60 */
-    unsigned long block[16];        /* +0x74 */
+    unsigned int block[16];         /* +0x74 */
 };
 
 void SHA1::Transform(unsigned long * const state,
@@ -168,8 +178,8 @@ void SHA1::Transform(unsigned long * const state,
        (this+0x7c..0xb0) and inflates the function by ~1 KB.
        Declared before a..e (decl-order swap was a proven no-op
        for the remaining disp0 scheduling diff). */
-    unsigned long *block = this->block;
-    unsigned long a, b, c, d, e;
+    unsigned int *block = this->block;
+    unsigned int a, b, c, d, e;
 
     /* Copy buffer to block */
     memcpy(block, buffer, 64);
@@ -201,12 +211,12 @@ void SHA1::Transform(unsigned long * const state,
     R1(e,a,b,c,d,16);
     R1(d,e,a,b,c,17);
     R1(c,d,e,a,b,18);
-    R1S(b,c,d,e,a,19);
+    R1(b,c,d,e,a,19);
     R2(a,b,c,d,e,20);
     R2(e,a,b,c,d,21);
     R2(d,e,a,b,c,22);
     R2(c,d,e,a,b,23);
-    R2S(b,c,d,e,a,24);
+    R2(b,c,d,e,a,24);
     R2(a,b,c,d,e,25);
     R2(e,a,b,c,d,26);
     R2(d,e,a,b,c,27);
@@ -214,15 +224,15 @@ void SHA1::Transform(unsigned long * const state,
     R2(b,c,d,e,a,29);
     R2(a,b,c,d,e,30);
     R2(e,a,b,c,d,31);
-    R2S(d,e,a,b,c,32);
+    R2(d,e,a,b,c,32);
     R2(c,d,e,a,b,33);
     R2(b,c,d,e,a,34);
-    R2S(a,b,c,d,e,35);
+    R2(a,b,c,d,e,35);
     R2(e,a,b,c,d,36);
     R2(d,e,a,b,c,37);
     R2(c,d,e,a,b,38);
     R2(b,c,d,e,a,39);
-    R3S(a,b,c,d,e,40);
+    R3(a,b,c,d,e,40);
     R3(e,a,b,c,d,41);
     R3(d,e,a,b,c,42);
     R3(c,d,e,a,b,43);
@@ -230,15 +240,15 @@ void SHA1::Transform(unsigned long * const state,
     R3(a,b,c,d,e,45);
     R3(e,a,b,c,d,46);
     R3(d,e,a,b,c,47);
-    R3S(c,d,e,a,b,48);
+    R3(c,d,e,a,b,48);
     R3(b,c,d,e,a,49);
     R3(a,b,c,d,e,50);
-    R3S(e,a,b,c,d,51);
+    R3(e,a,b,c,d,51);
     R3(d,e,a,b,c,52);
     R3(c,d,e,a,b,53);
     R3(b,c,d,e,a,54);
     R3(a,b,c,d,e,55);
-    R3S(e,a,b,c,d,56);
+    R3(e,a,b,c,d,56);
     R3(d,e,a,b,c,57);
     R3(c,d,e,a,b,58);
     R3(b,c,d,e,a,59);
@@ -246,15 +256,15 @@ void SHA1::Transform(unsigned long * const state,
     R4(e,a,b,c,d,61);
     R4(d,e,a,b,c,62);
     R4(c,d,e,a,b,63);
-    R4S(b,c,d,e,a,64);
+    R4(b,c,d,e,a,64);
     R4(a,b,c,d,e,65);
     R4(e,a,b,c,d,66);
-    R4S(d,e,a,b,c,67);
+    R4(d,e,a,b,c,67);
     R4(c,d,e,a,b,68);
     R4(b,c,d,e,a,69);
     R4(a,b,c,d,e,70);
     R4(e,a,b,c,d,71);
-    R4S(d,e,a,b,c,72);
+    R4(d,e,a,b,c,72);
     R4(c,d,e,a,b,73);
     R4(b,c,d,e,a,74);
     R4(a,b,c,d,e,75);

@@ -286,9 +286,13 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // exact swap of orig (mov edi,ecx / mov esi,eax), same
     // size 41. Helper0041DB50 convention itself is already
     // right (edi=pz, eax=db, fmt pushed).
-    int rc;
+    // R8: db copy declared first, rc initialized by the
+    // call (R6 was db param direct, R7 rc declared first;
+    // both swapped edi/esi). Dummy SetString reshaped
+    // below too (R7 obj had ecx=db / esi=pz, orig
+    // eax=db / edi=pz).
     void *db2 = db;
-    rc = Helper0042FC30(pStmt);
+    int rc = Helper0042FC30(pStmt);
     if (rc) {
         Helper0041DB50(pzErrMsg, db2,
                        (const char *)Helper00423080(db2));
@@ -576,21 +580,25 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
     // stack arg, F990 eax=db stack rc/fmt/arg, 340C0
     // esi=db ecx=rc. Helper0042F990 dummy untouched R7
     // (cascade watch matched in R6 baseline).
-    int rc;
+    // R8: single iDb/rc variable, no db copy -- the one
+    // untried combination (R2 sep+copy, R6 single+copy,
+    // R7 sep+nocopy all obj=118 vs orig=116, registers
+    // rotated ebx/esi/edi). Orig esi holds iDb then rc
+    // coalesced, ebx=db, edi=str.
     int iDb = 10;
     Helper00407E50(obj->m_44);
     if (str && *str)
         iDb = Helper0040EF20(obj, str);
     if (iDb < 0) {
-        rc = 1;
-        Helper0042F990(obj, rc, g_sz004B8920, str);
+        iDb = 1;
+        Helper0042F990(obj, iDb, g_sz004B8920, str);
     } else {
-        rc = Helper004251B0(obj, iDb);
-        Helper0042F990(obj, rc, 0);
+        iDb = Helper004251B0(obj, iDb);
+        Helper0042F990(obj, iDb, 0);
     }
-    rc = Helper004340C0(obj, rc);
+    iDb = Helper004340C0(obj, iDb);
     Helper00407E90(obj->m_44);
-    return rc;
+    return iDb;
 }
 
 // 0x00423080
@@ -888,12 +896,16 @@ static __declspec(noinline) int Helper00434630(void *pStmt, int i,
     // first (ebx=ii in orig, i param dead early -> eax=i).
     // R6 stmt+db locals gave eax=pStmt / edi=i, the exact
     // swap of orig, same size 36 (R5 stmt+ii gave 34).
-    int ii = i;
-    int rc = Helper0042FD70(pStmt, ii);
+    // R8: i used directly, no ii copy (R7 ii copy made i
+    // dead early -> eax=i but pStmt fell to the stack,
+    // obj=35 vs orig=36; orig edi=pStmt, ebx=i). i live
+    // throughout should claim ebx in the dummy and leave
+    // edi for pStmt.
+    int rc = Helper0042FD70(pStmt, i);
     if (rc == 0) {
         if (*pzData != 0) {
             char *pVar = *(char **)((char *)pStmt + 0x3c) +
-                         (ii - 1) * 40;
+                         (i - 1) * 40;
             rc = Helper0042E460(pVar, (const char *)*pzData,
                                 *pnData, *penc, *pxDel);
             if (rc == 0 && *penc != 0)
@@ -926,6 +938,10 @@ static __declspec(noinline) int Helper00436060(void *db,
     // both gave obj=37 vs orig=38 at 436170 (ppStmt on the
     // stack); plain early-store shape gave edi=ppStmt, the
     // db2/mutex/rc grabbers should push it to esi.
+    // R8: rc declared+initialized first so it claims edi
+    // (orig edi=rc, esi=ppStmt; R7 ppStmt took edi at
+    // 436170, same size).
+    int rc = 0;
     void *db2 = db;
     const char **pz = &zSql;
     int *pnBytes = &nBytes;
@@ -933,7 +949,6 @@ static __declspec(noinline) int Helper00436060(void *db,
     void **ppOld = &pOld;
     const char ***ppzTail = &pzTail;
     void *mutex;
-    int rc;
     *ppStmt = 0;
     mutex = *(void **)((char *)db2 + 0x44);
     Helper00407E50(mutex);
@@ -956,13 +971,20 @@ static __declspec(noinline) void Helper0041DB50(void *pz, void *db,
     // across both calls (esi=db, pz stack at 432960, obj=35);
     // orig edi=pz, eax=db, fmt pushed, edi=db / esi=rc in the
     // caller body.
+    // R8: keep local live across both calls (esi grabber)
+    // and db consumed first through the eax-param
+    // Helper0042FC30 (eax-param, only caller is the
+    // assigned 432960). R7 obj at 432960 had ecx=db /
+    // esi=pz; orig eax=db, edi=pz, fmt stack (real body
+    // mov esi,eax / mov edx,[edi] / mov [edi],ebx).
     va_list ap;
     int local;
+    void *keep = *(void **)pz;
     va_start(ap, fmt);
-    Helper00408130(db, (void *)fmt);
-    Helper00408130((void *)ap, &local);
+    Helper0042FC30(db);
+    Helper00408130((void *)fmt, (void *)ap);
     va_end(ap);
-    Helper00408130(0, *(void **)pz);
+    Helper00408130(0, keep);
     *(void **)pz = (void *)local;
 }
 static __declspec(noinline) int Helper00418B70(void *obj)
@@ -1045,9 +1067,13 @@ static __declspec(noinline) int Helper0042FC60(void *obj, void *z, int n,
     // pMem[0] read kept pMem callee-saved and gave edi=obj;
     // R6 z2 grabber gave obj on the stack / edi=z. Only
     // callers are Func0042FC90/0042FCB0 (assigned).
-    char *pMem = (char *)obj + 8;
-    int rc = Helper0042E460(pMem, (const char *)z, n, enc,
-                            xDel);
+    // R8: pMem inlined into the call, no local (R7 pMem
+    // local gave edi=obj at both wrappers; orig
+    // lea ebx,[esi+8] materializes pMem in ebx for
+    // SetStr, obj=esi). Obj is then the only callee-saved
+    // value live across the call besides the ebx arg.
+    int rc = Helper0042E460((char *)obj + 8, (const char *)z,
+                            n, enc, xDel);
     if (rc == 0x12)
         Helper0042EA10(obj);
     return rc;
@@ -1125,15 +1151,18 @@ static __declspec(noinline) void *Helper00412AB0(void *db,
     // zNew[n] = 0; } Orig convention: eax=z (tested first,
     // edi=z), ebx=n (lea ecx,[ebx+1]), edx=db (copied to
     // esi after the z test, live across the alloc call).
+    // R8: db used only as the alloc argument, dead after
+    // it (no db2 copy, no post-call db test). R7 db2 live
+    // across alloc+memcpy gave ecx=db at 435c10; orig
+    // edx=db pass-through (mov esi,edx in real body),
+    // eax=z tested first, ebx=n.
     if (!z)
         return 0;
     int nn = n + 1;
-    void *db2 = db;
-    char *r = (char *)Helper004154A0(db2, nn);
+    char *r = (char *)Helper004154A0(db, nn);
     if (r) {
         memcpy(r, z, n);
-        if (db2)
-            r[n] = 0;
+        r[n] = 0;
     }
     return r;
 }
@@ -1223,14 +1252,17 @@ static __declspec(noinline) int Helper004308F0(void *pParse, void *zName)
     // pParse is only dereferenced early for db and keeps its
     // stack home (orig eax=zName, pParse stack; obj had
     // eax=pParse, edi=zName).
-    void *z = zName;
+    // R8: zName used directly, no z copy (R7 copy gave
+    // ebx=zName at 435c10 -- caller emitted no mov
+    // eax,ebx and an extra mov edi,edi in the loop;
+    // orig eax=zName, mov edi,eax in real body).
     void **ppParse = &pParse;
     void *db = *(void **)*ppParse;
     int enc = ((unsigned char *)db)[0x49];
     int initbusy = ((unsigned char *)db)[0x7c];
-    int pColl = Helper0041D7C0((int)z + enc + initbusy);
+    int pColl = Helper0041D7C0((int)zName + enc + initbusy);
     if (!initbusy && !pColl)
-        pColl = Helper0041D7C0((int)db + (int)z);
+        pColl = Helper0041D7C0((int)db + (int)zName);
     return pColl;
 }
 

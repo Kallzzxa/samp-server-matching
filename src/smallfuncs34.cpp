@@ -220,9 +220,13 @@ static void Func0048BFC0(unsigned int symbol, CRange34 *rc,
         unsigned int bit = m >> 7;
         match <<= 1;
         bit &= 1;
-        unsigned int index = mask & match;
+        // R8: +mask folded into index (orig ecx=mask&match
+        // / edx=m / push bit / shr edx,8 / ecx+=mask /
+        // edx+=ecx; R7 index+mask+hi computed hi first
+        // into ecx and index into edx, same size).
+        unsigned int index = (mask & match) + mask;
         unsigned int hi = m >> 8;
-        Func0048BF20(rc, probs + (index + mask + hi), bit);
+        Func0048BF20(rc, probs + (index + hi), bit);
         m <<= 1;
         mask &= ~(m ^ match);
     } while (m < 0x10000);
@@ -260,8 +264,12 @@ static unsigned int Func0048C070(unsigned int symbol, unsigned short *probs,
         // prob-first swapped ebx/edi, same size).
         unsigned int idx =
             (unsigned int)((-(int)((symbol >> 7) & 1) >> 4) & 0x7f);
-        unsigned int prob = probs[symbol >> 8] >> 4;
-        price += prices[prob ^ idx];
+        // R8: prob unshifted, >>4 in the index expression
+        // (orig ebx=idx part / edi=prob / and ebx,0x7f /
+        // shr edi,4 / xor edi,ebx; R7 prob>>4 local swapped
+        // ebx/edi, same size).
+        unsigned int prob = probs[symbol >> 8];
+        price += prices[(prob >> 4) ^ idx];
         symbol <<= 1;
     } while (symbol < 0x10000);
     return price;
@@ -392,9 +400,14 @@ __declspec(noinline) static void Func0048C320(unsigned int *prices, unsigned sho
     unsigned int p0 = probs[0];
     unsigned int a = prices[p0 >> 4];
     unsigned int p1 = probs[1];
+    // R8: explicit p1 copy for the c index (orig probs
+    // in edx, push edi after the p1 load, edi=p1 copy /
+    // ecx=p1^0x7f0, a/b in ecx; R7 kept probs in edi
+    // from the prologue and p1 in ecx, same size).
+    unsigned int p1c = p1;
     unsigned int b = prices[(p1 ^ 0x7f0) >> 4];
     unsigned int t = prices[(p0 ^ 0x7f0) >> 4];
-    unsigned int c = prices[p1 >> 4];
+    unsigned int c = prices[p1c >> 4];
     b += t;
     c += t;
     unsigned int i;
@@ -576,12 +589,13 @@ static void Func0048C6A0(unsigned int index, CEnc34 *enc, unsigned int *out)
     // tests cur+4 (cmp [48*cur+enc+0x540],0), not cur+1 price.
     // Struct-cast access each time (no hoisted base, no macro
     // recompute): orig index=EAX->ESI, enc=ECX throughout.
-    // R7: register enc local, plain cur (orig esi=cur
-    // pushed, ecx=enc throughout; R6 register cur still
-    // flipped to ecx=cur / esi=enc, 208 vs orig 209).
-    register CEnc34 *e = enc;
-#define OPT(i) (((COpt34 *)EP(e, 0x53c))[i])
+    // R8: cur declared first, enc plain (orig index
+    // eax->esi=cur, ecx=enc throughout, no calls; R7
+    // register enc forced esi=enc / ecx=cur, 208 vs
+    // orig 209).
     unsigned int cur = index;
+    CEnc34 *e = enc;
+#define OPT(i) (((COpt34 *)EP(e, 0x53c))[i])
     unsigned int next = OPT(cur).m_10;
     unsigned int nextBack = OPT(cur).m_14;
     EI(e, 0x18) = (int)cur;
@@ -626,8 +640,11 @@ __declspec(noinline) void Func0048DC50(CEnc34 *enc, unsigned int posState)
     // mov eax,0x1a / mov ebx,0x3ffffff; R6 count-in-arg
     // scheduled ebx first, same size).
     {
-        unsigned int count = 0x1a;
+        // R8: value declared before count (orig mov
+        // eax,0x1a / mov ebx,0x3ffffff; R7 count-first
+        // locals still scheduled ebx first, same size).
         unsigned int value = 0x3ffffff;
+        unsigned int count = 0x1a;
         Func0048BED0(count, value, rc);
     }
     Func0048C150(4, rc, EPROB(enc, 0x32a4c), 0xf);
@@ -994,7 +1011,12 @@ struct CUnk0048F600 {
 
 void CUnk0048F600::Method()
 {
-    int i = 0;
+    // R8: register i, plain count, flag initialised at declaration (orig
+    // esi=i zeroed before the pool test, ebx=count,
+    // mov dl,flag / test dl, frame 0x118; R7 register
+    // count spilled to the stack, flag compared in
+    // memory, frame 0x11c, 282 vs orig 268).
+    register int i = 0;
     CEnc34 *pool = (CEnc34 *)(*(void **)EP(g_004FC438, 8));
     if (!pool) {
         return;
@@ -1010,11 +1032,10 @@ void CUnk0048F600::Method()
         unsigned short x = m_d5;
         bs.Method0044DF40((char *)&x, 0x10, 1);
         {
-            register int count =
+            int count =
                 EI(*(void **)EP(g_004FC438, 8), 0x30d50);
             for (i = 0; i <= count; i++) {
                 void *player;
-                unsigned char flag;
                 if ((unsigned short)i >= 1000) {
                     continue;
                 }
@@ -1031,7 +1052,7 @@ void CUnk0048F600::Method()
                 if (m_d5 >= 1000) {
                     continue;
                 }
-                flag = EB(player, 0x28dd + m_d5);
+                unsigned char flag = EB(player, 0x28dd + m_d5);
                 if (!flag) {
                     continue;
                 }

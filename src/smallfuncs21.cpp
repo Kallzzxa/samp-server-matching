@@ -273,24 +273,19 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         if (flag)
             return m_340.Get(idx)->m_8;
     } else {
-    // Batch 17 r7: explicit pre-guard + do-while with a
-    // named byte offset (orig cmp word [esi+8],bx / jbe,
-    // xor edi,edi, loop head reloads base into EDX, mov
-    // cl,[edx+edi], lea eax,[edx+edi], inc ebx / add
-    // edi,0xcb8 / cmp ebx,movzx m_8 / jc; r6 for-loop over
-    // base[i] was 158 vs 161).
-    unsigned int i = 0;
-    if (i < m_8) {
-        int offset = 0;
-        do {
-            CBig004538A0 *base = m_33c;
-            CElem004538A0 *elem =
-                (CElem004538A0 *)((char *)base + offset);
-            if (elem->m_0 && elem->m_1.Equal(&id))
-                return i;
-            i++;
-            offset += 0xcb8;
-        } while (i < m_8);
+    // Batch 17 r8: for-loop with byte offset, no base local
+    // (orig push ebx/edi only inside the scan branch, cmp
+    // word [esi+8],bx / jbe pre-test, xor edi,edi, loop
+    // head reloads base into EDX, mov cl,[edx+edi], lea
+    // eax,[edx+edi]; the r7 do-while pushed ebx/esi/edi up
+    // front and used add eax,edi, 160 vs 161; r6 for-loop
+    // over base[i] indexing was 158).
+    int offset = 0;
+    for (unsigned int i = 0; i < m_8; i++, offset += 0xcb8) {
+        CElem004538A0 *elem =
+            (CElem004538A0 *)((char *)m_33c + offset);
+        if (elem->m_0 && elem->m_1.Equal(&id))
+            return i;
     }
     }
     }
@@ -460,32 +455,17 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     } else {
         o->m_34 = 0;
     }
-    // Orig: lea ecx,[esi*8]/m_30, load unused into ecx,
-    // zero stores m_28/m_2c, then m_20/m_24 stores.  Put
-    // the m_24 assignment between the volatile stores so
-    // its load is scheduled before the volatile zeros
-    // while its store sinks after them.
-    // Batch 17 r5: vv/uu named locals loaded before the
-    // zero stores, no volatile (orig v=EDX, unused=ECX
-    // loaded before m_28/m_2c zeros, stores m_20/m_24
-    // after; volatile form loaded unused only, same size).
-    // Batch 17 r6: plain interleaved assignments, no locals
-    // and no volatile (orig lea ecx,[esi*8]/m_30, load
-    // unused into ECX, zero m_28/m_2c, store m_20/m_24;
-    // r5 vv/uu locals sank m_30 below the zeros, same size).
-    // Batch 17 r7: vv declared before the m_30 store and
-    // uu declared after it, stores in orig order (orig
-    // load v=EDX, lea ecx,[esi*8], store m_30, load
-    // unused=ECX, zero m_28/m_2c, store m_20/m_24; r6
-    // plain assignments loaded unused first and stored
-    // m_28 zero before the lea, same size, diff at +0x55).
-    int vv = v;
+    // Batch 17 r8: plain assignments in exact orig store
+    // order, no locals (orig load v=EDX, lea ecx,[esi*8],
+    // store m_30, load unused=ECX, zero m_28/m_2c, store
+    // m_20=EDX/m_24=ECX; r7 vv/uu locals zeroed m_28/m_2c
+    // first and sank the lea below the m_24 store, same
+    // size, diff at +0x56).
     o->m_30 = size * 8;
-    int uu = unused;
     o->m_28 = 0;
     o->m_2c = 0;
-    o->m_20 = vv;
-    o->m_24 = uu;
+    o->m_20 = v;
+    o->m_24 = unused;
     o->m_12 = src->m_12;
     o->m_10 = src->m_10;
     o->m_0 = src->m_0;
@@ -665,15 +645,14 @@ CUnk00463450::CUnk00463450()
     // Third try: pair ctor initializes both slots; explicit
     // assignments plus the new-expression temp gave frame
     // 0x10 vs orig 0xc (key, val, this spill only).
-    // Batch 17 r7: separate locals declared val-then-key,
-    // explicit zeroing, direct assignment (orig frame
-    // 0xc: key low, val high, this spill highest, raw
-    // allocation stored straight into the val slot, EH
-    // trylevel 1 around the ctor call; r6 pair-struct
-    // ctor + reference alias still got frame 0x10 with
-    // this spill lowest).
-    CObj00463450 *val;
+    // Batch 17 r8: separate locals declared key-then-val
+    // (orig frame 0xc: key low at esp+8, val high at
+    // esp+0xc, this spill at esp+0x10, zero stores key
+    // then val, raw allocation stored straight into the
+    // val slot; r7 val-then-key put val low and kept an
+    // extra frame slot, 0x10 vs 0xc, same size).
     void *key;
+    CObj00463450 *val;
     key = 0;
     val = 0;
     Helper00462DE0((int *)&val, (int *)&key);
@@ -775,24 +754,26 @@ void CUnk00465320::Wrap()
     // walks (orig zero=EBX, outer count=EBP, cursor=ESI,
     // inner count=EDI, 92 bytes; r5 volatile countdown
     // still strength-reduced to ECX/EDI/EDX/ESI at 73).
-    // Batch 17 r7: != end conditions on both walks (orig
-    // countdown EBP=2000/EDI=1000 with zero=EBX and both
-    // heads 16-aligned, 92 bytes; r6 < end-pointer form
-    // was 95, the compare/branch form is the remaining
-    // 3-byte delta candidate).
+    // Batch 17 r8: explicit countdown counters with the
+    // named zero, no end pointers (orig EBP=2000/EDI=1000
+    // dec/jne, zero=EBX, cursor ESI, inner cursor EDX
+    // recomputed from ESI, both heads 16-aligned, 92
+    // bytes; r7 end-pointer compares were 95, r5 volatile
+    // countdown without the named zero strength-reduced
+    // to 73).
     int zero = 0;
     int *p = (int *)((char *)this + 0xf46280);
-    int *end = p + 2000;
-    for (; p != end; p++) {
+    for (int i = 2000; i != 0; i--) {
         p[-0x1f40 / 4] = zero;
         p[0] = zero;
         p[-0x7a5080 / 4] = zero;
         int *q = p - 0xf46280 / 4;
-        int *qend = q + 1000 * (0x1f40 / 4);
-        for (; q != qend; q += 0x1f40 / 4) {
+        for (int j = 1000; j != 0; j--) {
             q[0] = zero;
             q[0x7a3140 / 4] = zero;
+            q += 0x1f40 / 4;
         }
+        p++;
     }
 }
 

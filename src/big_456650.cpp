@@ -137,6 +137,23 @@
 // first/timeHi/out/bs/in back -4 to orig offsets. Everything
 // else (buffer[0] found, else-if chain, lengthBits locals,
 // parameter form, channel char) untouched.
+// Batch 17 round 8 (R7 obj 3011 vs orig 2989; decl swap
+// inert, buffer[0]-found class R6/R7 = +15 over R5 best
+// 2996): eighth hypothesis = restore R5 shape (flag before
+// buffer[7], separate `found` local after PopNode) AND
+// inline length*8 in all three V08 loops -- the combination
+// never tried: R3 inline length*8 predated the else-if
+// chain (merge loss +63), R5 else-if kept lengthBits
+// locals. Orig evidence: no lengthBits spill slot; banned
+// loop shl edi,3 under the jbe guard (0x4566cc), 0x19 loop
+// lea esi,[ecx*8] (0x456790), final loop shl esi,3
+// (0x456ed3), ebx=data from 0x456763 (mov ebx,[esp+0x384],
+// mov al,[ebx]) with length in ecx -- R5 instead keeps
+// ebx=length, reloads data disp32 (+0x119) and spills the
+// final lengthBits, while orig carries 51 pad bytes vs R5
+// 31 yet is 7 smaller (45 vs 36 disp32 esp accesses).
+// Else-if chain and parameter form untouched; funclets
+// 4b0ea6/4b18db/4b1d10 (CBitB5 dtor) must stay credited.
 // Round-3: round 2 inflated 3022 -> 3109. Byte-diff vs orig shows
 // the culprits were the systemAddress-field SendTo/throttle args
 // (banned+cookie sends no longer tail-merge into the shared
@@ -357,14 +374,13 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
     CIdB5 systemAddress;
     systemAddress.m_0 = binaryAddress;
     systemAddress.m_4 = port;
-    char buffer[7];
     bool flag = false;
+    char buffer[7];
 
     if (rakPeer->V28(rakPeer->V46(systemAddress))) {
         unsigned int i;
-        int lengthBits = length * 8;
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
+            rakPeer->m_3b8.m_0[i]->V08(data, length * 8,
                                        systemAddress);
         buffer[0] = 0x24;
         buffer[1] = 0;
@@ -377,9 +393,8 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
 
     if (data[0] == 0x19 && (unsigned int)length <= 2) {
         unsigned int i;
-        int lengthBits = length * 8;
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
+            rakPeer->m_3b8.m_0[i]->V08(data, length * 8,
                                        systemAddress);
         CPendingListB5 *pending = &rakPeer->m_3c4;
         CNodeB5 *first = pending->PopNode();
@@ -424,11 +439,11 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         CPendingListB5 *pending = &rakPeer->m_3c4;
         CNodeB5 *first = pending->PopNode();
         CNodeB5 *node = first;
-        buffer[0] = 0;
+        bool found = false;
         while (node) {
             if (node->m_118 == 1 &&
                 node->m_0.Equal(&systemAddress)) {
-                buffer[0] = 1;
+                found = true;
                 if (node == first) {
                     pending->Advance();
                     first = pending->PopNode();
@@ -441,7 +456,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         }
         if (first)
             pending->SetHead(first);
-        if (buffer[0]) {
+        if (found) {
             CPacketB5 *packet = Alloc0044FD50(1);
             packet->m_10[0] = data[0];
             packet->m_c = 8;
@@ -579,9 +594,8 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
     }
 
     unsigned int i;
-    int lengthBits = length * 8;
     for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-        rakPeer->m_3b8.m_0[i]->V08(data, lengthBits, systemAddress);
+        rakPeer->m_3b8.m_0[i]->V08(data, length * 8, systemAddress);
     if (length > 0x200) {
         rakPeer->V25(rakPeer->V46(systemAddress), 0x2710);
         return;

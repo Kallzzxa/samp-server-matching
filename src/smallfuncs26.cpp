@@ -233,7 +233,14 @@ extern "C" int _ms_p5_test_fdiv(void)
         double x;
         volatile double y;
     } s;
-    double *xp = &s.x;
+    // Batch 17 r8: R7 plain address-taken x was forwarded
+    // in st(0) -- no fstp x store, fdivr/fsubr st(1) forms,
+    // 61 vs 64.  Volatile WRITE through xp forces the
+    // orig fstp [ebp-0x10] store, while plain reads of
+    // s.x still allow fld x / fdiv y / fmul y /
+    // fsubr [ebp-0x10] (volatile x reads forced the extra
+    // fld + fsubp, 66, in R3).
+    volatile double *xp = &s.x;
     s.y = 3145727.0;
     *xp = 4195835.0;
     // Round 5: R4 named temp made it worse (70 vs 64; R3
@@ -475,15 +482,15 @@ extern const double g_004B80D8;
 extern "C" int _d_inttype(double x)
 {
     if (!(Helper004A250B(x) & 0x90)) {
-        // Batch 17 r7: revert-with-twist to volatile y
-        // (r6 address-taken plain y shrank to 105 vs orig
-        // 110, fcomp-mem instead of fld y/fucompp; volatile
-        // y was exact size with only the reload scheduled
-        // ahead of fld x).  Twist: y == x operand order so
-        // the volatile reload is the second fld, matching
-        // orig fld x / fld [ebp-8] / fucompp.
+        // Batch 17 r8: R7 y == x operand order was a no-op
+        // (exact size 110, only fld y / fld x swapped vs
+        // orig fld x / fld [ebp-8] / fucompp -- the volatile
+        // y reload schedules first either way).  Twist:
+        // read x through a volatile cast on the left, so
+        // both sides are volatile reads and the left one
+        // (fld x) is sequenced before the y reload.
         volatile double y = Helper004ADF5D(x);
-        if (y == x) {
+        if (*(volatile double *)&x == y) {
             y = x / g_004B80D8;
             if (Helper004ADF5D(y) == y) {
                 return 2;
@@ -552,18 +559,18 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
         }
     }
     m[i] &= (unsigned int)-1 << s;
-    // Batch 17 r7: pointer-walk countdown tail (orig lea
-    // edi,[eax+ebx*4] / sub ecx,ebx / xor eax / rep
-    // stosd; r6 element loop with &= 0 was 115 vs 114,
-    // r5 memset was not intrinsic-expanded at 132).
-    {
-        unsigned int *tail = &m[i + 1];
-        int n = 3 - (i + 1);
-        if (n > 0) {
-            do {
-                *tail++ = 0;
-            } while (--n);
-        }
+    // Batch 17 r8: R7 pointer-walk countdown regressed to
+    // 125 (and [esi],0 loop, carry init moved late, extra
+    // i slot).  Revert toward R6 element loop (115 vs 114)
+    // with the orig tail shape as the twist: orig inc ebx
+    // (i+1) / push 3 / pop ecx / cmp ebx,ecx / jge end /
+    // lea edi,[eax+ebx*4] / sub ecx,ebx / xor eax /
+    // rep stosd -- a guarded memset after pre-incrementing
+    // i, count (3 - i) dwords (R5 unguarded memset was not
+    // intrinsic-expanded, 132; the guard + pre-increment
+    // is the missing shape).
+    if (++i < 3) {
+        memset(&m[i], 0, (3 - i) * sizeof(unsigned int));
     }
     return carry;
 }

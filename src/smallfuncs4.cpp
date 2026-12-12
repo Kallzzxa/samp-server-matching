@@ -123,16 +123,25 @@ extern int g_last0049E360;
 // 0x0049e2a0
 int Throttle0049E2A0()
 {
-    // Round 7: register pNet used for BOTH GetTick calls,
-    // no last local (comma-sequenced load still sank below
-    // the jz in R6, size 56/56).  Orig: test eax / mov ecx,
-    // [g_pNet] / jz tail-call (ecx reused), reload ecx only
-    // after the first call.  A register-allocated pNet live
-    // into both branches should hoist the load above the
-    // jz and force the post-call reload from the global.
-    register CNet0049E2A0 *pNet = g_pNet004FC438;
-    if (g_last0049E2A0 && pNet->GetTick() - g_last0049E2A0 < 1) {
-        return 1;
+    // Round 8: pNet local with explicit reload after the
+    // first call, not live across it (R7 register pNet
+    // obj 57 vs orig 56: push esi / mov esi,[g_pNet] /
+    // mov ecx,esi both calls / pop esi; R6 size 56/56
+    // but mov ecx,[g_pNet] sank below the jz).  Orig:
+    // mov eax,[last] / test eax / mov ecx,[g_pNet] / jz
+    // tail-call (ecx reused), reload mov ecx,[g_pNet]
+    // only on the fallthrough after the first call.
+    // pNet feeds the merged tail call from both paths
+    // but is reassigned after the first call, so ECX
+    // (the this register) can hold it with no callee-
+    // saved push, and the entry load may hoist above
+    // the jz because the tail use is unconditional.
+    CNet0049E2A0 *pNet = g_pNet004FC438;
+    if (g_last0049E2A0) {
+        if (pNet->GetTick() - g_last0049E2A0 < 1) {
+            return 1;
+        }
+        pNet = g_pNet004FC438;
     }
     g_last0049E2A0 = pNet->GetTick();
     return 0;
@@ -141,16 +150,25 @@ int Throttle0049E2A0()
 // 0x0049e2e0
 int Throttle0049E2E0()
 {
-    // Round 7: register pNet used for BOTH GetTick calls,
-    // no last local (comma-sequenced load still sank below
-    // the jz in R6, size 56/56).  Orig: test eax / mov ecx,
-    // [g_pNet] / jz tail-call (ecx reused), reload ecx only
-    // after the first call.  A register-allocated pNet live
-    // into both branches should hoist the load above the
-    // jz and force the post-call reload from the global.
-    register CNet0049E2A0 *pNet = g_pNet004FC438;
-    if (g_last0049E2E0 && pNet->GetTick() - g_last0049E2E0 < 2) {
-        return 1;
+    // Round 8: pNet local with explicit reload after the
+    // first call, not live across it (R7 register pNet
+    // obj 57 vs orig 56: push esi / mov esi,[g_pNet] /
+    // mov ecx,esi both calls / pop esi; R6 size 56/56
+    // but mov ecx,[g_pNet] sank below the jz).  Orig:
+    // mov eax,[last] / test eax / mov ecx,[g_pNet] / jz
+    // tail-call (ecx reused), reload mov ecx,[g_pNet]
+    // only on the fallthrough after the first call.
+    // pNet feeds the merged tail call from both paths
+    // but is reassigned after the first call, so ECX
+    // (the this register) can hold it with no callee-
+    // saved push, and the entry load may hoist above
+    // the jz because the tail use is unconditional.
+    CNet0049E2A0 *pNet = g_pNet004FC438;
+    if (g_last0049E2E0) {
+        if (pNet->GetTick() - g_last0049E2E0 < 2) {
+            return 1;
+        }
+        pNet = g_pNet004FC438;
     }
     g_last0049E2E0 = pNet->GetTick();
     return 0;
@@ -159,16 +177,25 @@ int Throttle0049E2E0()
 // 0x0049e320
 int Throttle0049E320()
 {
-    // Round 7: register pNet used for BOTH GetTick calls,
-    // no last local (comma-sequenced load still sank below
-    // the jz in R6, size 56/56).  Orig: test eax / mov ecx,
-    // [g_pNet] / jz tail-call (ecx reused), reload ecx only
-    // after the first call.  A register-allocated pNet live
-    // into both branches should hoist the load above the
-    // jz and force the post-call reload from the global.
-    register CNet0049E2A0 *pNet = g_pNet004FC438;
-    if (g_last0049E320 && pNet->GetTick() - g_last0049E320 < 25) {
-        return 1;
+    // Round 8: pNet local with explicit reload after the
+    // first call, not live across it (R7 register pNet
+    // obj 57 vs orig 56: push esi / mov esi,[g_pNet] /
+    // mov ecx,esi both calls / pop esi; R6 size 56/56
+    // but mov ecx,[g_pNet] sank below the jz).  Orig:
+    // mov eax,[last] / test eax / mov ecx,[g_pNet] / jz
+    // tail-call (ecx reused), reload mov ecx,[g_pNet]
+    // only on the fallthrough after the first call.
+    // pNet feeds the merged tail call from both paths
+    // but is reassigned after the first call, so ECX
+    // (the this register) can hold it with no callee-
+    // saved push, and the entry load may hoist above
+    // the jz because the tail use is unconditional.
+    CNet0049E2A0 *pNet = g_pNet004FC438;
+    if (g_last0049E320) {
+        if (pNet->GetTick() - g_last0049E320 < 25) {
+            return 1;
+        }
+        pNet = g_pNet004FC438;
     }
     g_last0049E320 = pNet->GetTick();
     return 0;
@@ -177,16 +204,25 @@ int Throttle0049E320()
 // 0x0049e360
 int Throttle0049E360()
 {
-    // Round 7: register pNet used for BOTH GetTick calls,
-    // no last local (comma-sequenced load still sank below
-    // the jz in R6, size 56/56).  Orig: test eax / mov ecx,
-    // [g_pNet] / jz tail-call (ecx reused), reload ecx only
-    // after the first call.  A register-allocated pNet live
-    // into both branches should hoist the load above the
-    // jz and force the post-call reload from the global.
-    register CNet0049E2A0 *pNet = g_pNet004FC438;
-    if (g_last0049E360 && pNet->GetTick() - g_last0049E360 < 25) {
-        return 1;
+    // Round 8: pNet local with explicit reload after the
+    // first call, not live across it (R7 register pNet
+    // obj 57 vs orig 56: push esi / mov esi,[g_pNet] /
+    // mov ecx,esi both calls / pop esi; R6 size 56/56
+    // but mov ecx,[g_pNet] sank below the jz).  Orig:
+    // mov eax,[last] / test eax / mov ecx,[g_pNet] / jz
+    // tail-call (ecx reused), reload mov ecx,[g_pNet]
+    // only on the fallthrough after the first call.
+    // pNet feeds the merged tail call from both paths
+    // but is reassigned after the first call, so ECX
+    // (the this register) can hold it with no callee-
+    // saved push, and the entry load may hoist above
+    // the jz because the tail use is unconditional.
+    CNet0049E2A0 *pNet = g_pNet004FC438;
+    if (g_last0049E360) {
+        if (pNet->GetTick() - g_last0049E360 < 25) {
+            return 1;
+        }
+        pNet = g_pNet004FC438;
     }
     g_last0049E360 = pNet->GetTick();
     return 0;
@@ -881,22 +917,22 @@ struct CUnk00493310 {
 
 void CUnk00493310::Clear()
 {
-    // Round 7: two cursors, q=&m_b declared first (R6
-    // struct-value zero obj 49 vs orig 38).  Orig: this in
-    // EAX, push esi, lea edx,[eax+0x18000], esi=0x1000,
-    // xor ecx,ecx, loop stores [edx-0x4000]/[edx] from ECX,
-    // add edx,4, dec esi, final [eax+0x1c000]=ecx.  With
-    // p=&m_a[i] and q=&m_b[i] both live, strength
-    // reduction should collapse p to q-0x4000 keeping q in
-    // EDX, the countdown in ESI and a register zero in
-    // ECX (scalar imm stores took EDX for the count).
-    CVal00493310 *q = m_b;
-    CVal00493310 *p = m_a;
+    // Round 8: single cursor over m_b with p[-4096] for
+    // m_a (R7 two cursors obj 63 vs orig 38: base+offset
+    // addressing, imm stores, alignment nops; R6 struct-
+    // value zero obj 49).  Orig: mov eax,ecx / push esi /
+    // lea edx,[eax+0x18000] / mov esi,0x1000 / xor ecx,ecx
+    // / loop mov [edx-0x4000],ecx / mov [edx],ecx / add
+    // edx,4 / dec esi / jnz / mov [eax+0x1c000],ecx.
+    // The single-cursor p[-N]/*p form is the proven shape
+    // of the matched 0x465160/0x4674f0 constructors in
+    // this TU; the trailing m_1c000 = 0 shares the zero
+    // register with the loop stores.
+    int *p = (int *)m_b;
     for (int i = 4096; i > 0; i--) {
-        p->m_0 = 0;
-        q->m_0 = 0;
+        p[-4096] = 0;
+        *p = 0;
         p++;
-        q++;
     }
     m_1c000 = 0;
 }

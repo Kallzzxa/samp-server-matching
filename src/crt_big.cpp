@@ -112,21 +112,21 @@ __declspec(noinline) static void writeCharCB(char ch, CFileCB *f,
         (*pnumwritten)++;
         return;
     }
-    if (--f->m_4 < 0) {
-        // Real CRT write_char passes (unsigned char)ch to
-        // _flsbuf; rounds 3-4 used (signed char), which shapes
-        // the helper body (movsx) and steers its register-arg
-        // convention away from orig ch=AL/stream=ECX/
-        // pnumwritten=ESI (charsout stayed register-resident
-        // in obj, memory-resident in orig; frame 0x258 vs
-        // orig 0x254).
-        result = Helper004A53E8CB((unsigned char)ch, f);
-    } else {
-        *f->m_0++ = ch;
-        result = (unsigned char)ch;
-    }
+    // Round 8: real CRT write_char ternary shape.  Obj
+    // call sites put ch in CL / stream in EAX and keep a
+    // persistent esi=0 zero register (2010 code vs orig
+    // 2010 + 32 table judged 2042); orig call sites are
+    // mov al,bl / mov ecx,stream / lea esi,&charsout with
+    // xor eax zero stores in case 1.  The if/else body
+    // with *pnumwritten |= result steers the helper's
+    // register-arg convention away from orig ch=AL/
+    // stream=ECX/pnumwritten=ESI; the ternary with
+    // *pnumwritten = -1 is the original source shape.
+    result = (--f->m_4 < 0)
+                 ? Helper004A53E8CB((unsigned char)ch, f)
+                 : (unsigned char)(*f->m_0++ = ch);
     if (result == -1)
-        *pnumwritten |= result;
+        *pnumwritten = -1;
     else
         (*pnumwritten)++;
 }
@@ -197,11 +197,17 @@ extern "C" int __crtCompareStringA(int locale, int flags,
                                    const char *src2, int len2,
                                    int cp)
 {
-    // Round 7: one declared FIRST.  R6 one-last left the
-    // allocator flipped (obj xor esi/xor edi/inc edi,
-    // esi=0/edi=1 vs orig edi=0/esi=1, 892 vs 900 both
-    // rounds).  Declaration order is the remaining
-    // steering: one first should claim esi, zero edi.
+    // Round 8: explicit zero local declared before one and
+    // used for the compares/alloc inits/zero pushes.  Orig
+    // xor edi,edi / xor esi,esi / inc esi (edi=0, esi=1,
+    // both persistent: push edi for MB2WC null args, mov
+    // [ebp-x],edi alloc inits); obj flipped esi=0/edi=1 in
+    // rounds 6-7 (one last, then one first -- declaration
+    // order alone is a no-op) and re-materialized both
+    // constants in the alloc blocks (892 vs 900).  A named
+    // zero with its own live range, claimed first, is the
+    // allocator steering left.
+    int zero = 0;
     int one = 1;
     int result;
     int alloc1;
@@ -213,8 +219,8 @@ extern "C" int __crtCompareStringA(int locale, int flags,
     char *converted1;
     char *converted2;
 
-    if (g_0051C6CCCB == 0) {
-        if (Import004B2148CB(0, 0, (const unsigned short *)g_004C5074CB,
+    if (g_0051C6CCCB == zero) {
+        if (Import004B2148CB(zero, zero, (const unsigned short *)g_004C5074CB,
                             one,
                             (const unsigned short *)g_004C5074CB,
                             one))
@@ -227,11 +233,11 @@ extern "C" int __crtCompareStringA(int locale, int flags,
     if (len2 > 0)
         len2 = strncntCB(src2, len2);
 
-    if (g_0051C6CCCB == 2 || g_0051C6CCCB == 0) {
+    if (g_0051C6CCCB == 2 || g_0051C6CCCB == zero) {
         int ansiCp;
         int useCp;
-        converted2 = 0;
-        converted1 = 0;
+        converted2 = (char *)zero;
+        converted1 = (char *)zero;
         if (locale == 0)
             locale = g_0051C648CB;
         useCp = cp;
@@ -265,12 +271,12 @@ extern "C" int __crtCompareStringA(int locale, int flags,
     if (g_0051C6CCCB != one)
         return 0;
 
-    alloc1 = 0;
-    alloc2 = 0;
-    result = 0;
-    if (cp == 0)
+    alloc1 = zero;
+    alloc2 = zero;
+    result = zero;
+    if (cp == zero)
         cp = g_0051C658CB;
-    if (len1 == 0 || len2 == 0) {
+    if (len1 == zero || len2 == zero) {
         CCpInfoCB info;
         // LeadByte walk is unsigned in orig (jb, not jl): the
         // real CPINFO LeadByte is BYTE, so p is unsigned char *
@@ -311,7 +317,7 @@ extern "C" int __crtCompareStringA(int locale, int flags,
         }
     }
 
-    wlen1 = Import004B2054CB(cp, 9, src1, len1, 0, 0);
+    wlen1 = Import004B2054CB(cp, 9, src1, len1, (unsigned short *)zero, zero);
     if (wlen1 == 0)
         return 0;
     __try {
@@ -327,7 +333,7 @@ extern "C" int __crtCompareStringA(int locale, int flags,
         alloc1 = one;
     }
     if (Import004B2054CB(cp, one, src1, len1, pw1, wlen1)) {
-        wlen2 = Import004B2054CB(cp, 9, src2, len2, 0, 0);
+        wlen2 = Import004B2054CB(cp, 9, src2, len2, (unsigned short *)zero, zero);
         if (wlen2) {
             __try {
                 pw2 = (unsigned short *)_alloca(wlen2 * 2);
@@ -810,13 +816,18 @@ extern "C" int _output(CFileCB *stream, const char *format,
 // (3425 vs 3452).  Round-4 volatile parameters (both)
 // FALSIFIED: 3512.  Round 6 volatile format only also
 // FALSIFIED: 3511 vs 3452 and frame shrank 0x1cc->0x1c8.
-// Round 7: plain parameters again, but format/arglist
-// accessed through reference aliases (fmt/argref) --
-// address-taken parameters home in their slots (orig inc
-// dword [ebp+0xc], add [ebp+0x10],4) without the volatile
-// reload storm.  No optimize("t") trial was made on this
-// file in R6 (the file stayed optimize("s")); /Os shapes
-// (pop ecx) are orig, so "s" is kept.
+// Round 7 reference aliases FALSIFIED: 3589 vs 3452 (plain
+// parameters were 3425).  Round 8: plain parameters again
+// plus optimize("a",off) scoped to _input.  Orig keeps
+// format/arglist in their parameter home slots (inc dword
+// [ebp+0xc], mov esi,[ebp+0xc] reload after inc calls,
+// add [ebp+0x10],4) with ch in esi and edi as zero; obj
+// promoted format to edi across calls under the aliasing
+// assumption.  Aliasing off forces the home-slot reloads
+// without the volatile storm (rounds 4/6: 3511-3512).
+// /Os shapes (pop ecx) are orig, so "s" is kept; this is
+// the last function in the file, no restore needed.
+#pragma optimize("a", off)
 extern "C" int _input(CFileCB *stream, const char *format,
                       char *arglist)
 {
@@ -848,13 +859,11 @@ extern "C" int _input(CFileCB *stream, const char *format,
     char buffer[352];
     char mbchar[2];
     unsigned short widebuf;
-    const char *&fmt = format;
-    char *&argref = arglist;
 
 loop_top:
-    if (*fmt == 0)
+    if (*format == 0)
         goto done;
-    if (Helper0049F86ECB((unsigned char)*fmt)) {
+    if (Helper0049F86ECB((unsigned char)*format)) {
         charsread--;
         do {
             charsread++;
@@ -863,11 +872,11 @@ loop_top:
         if (ch != -1)
             Helper0049F97ECB(ch, stream);
         do {
-            fmt++;
-        } while (Helper0049F86ECB((unsigned char)*fmt));
+            format++;
+        } while (Helper0049F86ECB((unsigned char)*format));
         goto loop_top;
     }
-    if (*fmt != '%')
+    if (*format != '%')
         goto literal;
 
     longvalue = 0;
@@ -884,7 +893,7 @@ loop_top:
     longflag = 1;
     longlong = 0;
     for (;;) {
-        int fc = (unsigned char)*++fmt;
+        int fc = (unsigned char)*++format;
         if (Helper0049F7F5CB(fc)) {
             widthflag++;
             width = width * 10 + fc - '0';
@@ -901,15 +910,15 @@ loop_top:
             longflag++;
             break;
         case 'I':
-            if (fmt[1] == '6' && fmt[2] == '4') {
-                fmt += 2;
+            if (format[1] == '6' && format[2] == '4') {
+                format += 2;
                 longlong++;
                 llvalue = 0;
-            } else if (fmt[1] == '3' && fmt[2] == '2') {
-                fmt += 2;
-            } else if (fmt[1] == 'd' || fmt[1] == 'i' ||
-                       fmt[1] == 'o' || fmt[1] == 'x' ||
-                       fmt[1] == 'X') {
+            } else if (format[1] == '3' && format[2] == '2') {
+                format += 2;
+            } else if (format[1] == 'd' || format[1] == 'i' ||
+                       format[1] == 'o' || format[1] == 'x' ||
+                       format[1] == 'X') {
             } else {
                 doneflag++;
             }
@@ -933,17 +942,17 @@ loop_top:
             break;
     }
     if (!suppress) {
-        arglist_saved = argref;
-        pointer = *(void **)((argref += 4) - 4);
+        arglist_saved = arglist;
+        pointer = *(void **)((arglist += 4) - 4);
     }
     doneflag = 0;
     if (!charflag) {
-        if (*fmt == 'S' || *fmt == 'C')
+        if (*format == 'S' || *format == 'C')
             charflag = 1;
         else
             charflag = -1;
     }
-    comchr = *fmt | 0x20;
+    comchr = *format | 0x20;
     if (comchr == 'n') {
     } else if (comchr == 'c' || comchr == '{') {
         charsread++;
@@ -983,11 +992,11 @@ loop_top:
     case '{':
         if (charflag > 0)
             widechar = 1;
-        fmt++;
-        format_saved = fmt;
-        if (*fmt == '^') {
-            fmt++;
-            format_saved = fmt;
+        format++;
+        format_saved = format;
+        if (*format == '^') {
+            format++;
+            format_saved = format;
             negative_rangeset = -1;
         }
         if (rangeset == 0) {
@@ -999,20 +1008,20 @@ loop_top:
                 malloc_flag = 1;
             }
         }
-        fmt = format_saved;
+        format = format_saved;
         memset(rangeset, 0, 32);
-        if (*fmt == ']') {
+        if (*format == ']') {
             lastchar = ']';
-            fmt++;
+            format++;
             rangeset[0xb] |= 0x20;
         }
         for (;;) {
-            char fc = *fmt;
+            char fc = *format;
             if (fc == ']')
                 break;
-            fmt++;
-            if (fc == '-' && lastchar != 0 && *fmt != ']') {
-                unsigned char hi = (unsigned char)*fmt++;
+            format++;
+            if (fc == '-' && lastchar != 0 && *format != ']') {
+                unsigned char hi = (unsigned char)*format++;
                 unsigned char lo = (unsigned char)lastchar;
                 int i;
                 if (lo > hi) {
@@ -1033,7 +1042,7 @@ loop_top:
                     (char)(1 << (fc & 7));
             }
         }
-        if (*fmt == 0)
+        if (*format == 0)
             goto done;
         goto string_read;
     case 'e':
@@ -1124,10 +1133,10 @@ loop_top:
         longflag = 1;
         goto sign_digits;
     default:
-        if ((unsigned char)*fmt == ch) {
+        if ((unsigned char)*format == ch) {
             assigned--;
             if (!suppress)
-                argref = arglist_saved;
+                arglist = arglist_saved;
             goto next_conversion;
         }
         goto match_fail;
@@ -1349,16 +1358,16 @@ literal: {
     charsread++;
     ch = incCB(stream);
     first_ch = ch;
-    if ((unsigned char)*fmt == ch) {
-        fmt++;
+    if ((unsigned char)*format == ch) {
+        format++;
         if (((unsigned char *)g_004EC850CB)[(unsigned char)ch * 2 +
                                             1] &
             0x80) {
             int second_ch;
             charsread++;
             second_ch = incCB(stream);
-            if ((unsigned char)*fmt == second_ch) {
-                fmt++;
+            if ((unsigned char)*format == second_ch) {
+                format++;
                 charsread--;
                 goto check_eof;
             }
@@ -1374,11 +1383,11 @@ literal: {
 
 next_conversion:
     assigned++;
-    fmt++;
+    format++;
 check_eof:
     if (ch != -1)
         goto loop_top;
-    if (fmt[0] == '%' && fmt[1] == 'n')
+    if (format[0] == '%' && format[1] == 'n')
         goto loop_top;
     goto done;
 match_fail:

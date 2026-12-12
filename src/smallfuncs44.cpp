@@ -444,8 +444,8 @@ void Func00497EF0(CRpc44A *arg)
         return;
     }
     if (!g_0051C18C44A->V64(sender) || (unsigned short)id > 1000) {
-        CByte44A reason;
-        reason.m_0 = 4;
+        unsigned char reason;
+        reason = 4;
         bsOut.Write((char *)&reason, 8, 1);
         g_0051C18C44A->V32(g_sz004C017044A, &bsOut, 1, 8, 0, sender, 0, 0);
         g_0051C18C44A->V11(sender);
@@ -459,33 +459,41 @@ void Func00497EF0(CRpc44A *arg)
         return;
     }
     if (pw.pool->Method00465FE0() >= maxPlayers) {
-        CByte44A reason;
-        reason.m_0 = 4;
+        unsigned char reason;
+        reason = 4;
         bsOut.Write((char *)&reason, 8, 1);
     } else if (v38 != 0xfde || g_004FC47044A != (local.m_0 ^ 0xfde)) {
-        CByte44A reason;
-        reason.m_0 = 1;
+        unsigned char reason;
+        reason = 1;
         bsOut.Write((char *)&reason, 8, 1);
     } else if (b27.m_0 != g_004FC43844A->m_6b) {
-        CByte44A reason;
-        reason.m_0 = 3;
+        unsigned char reason;
+        reason = 3;
         bsOut.Write((char *)&reason, 8, 1);
     } else if (Helper00468EE044A(buf) || nameLen.m_0 < 3 ||
                nameLen.m_0 > 24 || pw.pool->Method00465DE0(buf)) {
-        CByte44A reason;
-        reason.m_0 = 2;
+        unsigned char reason;
+        reason = 2;
         bsOut.Write((char *)&reason, 8, 1);
     } else {
-        if (!pw.pool->Method004661C0(id, buf, 0, 0, 1)) {
+        // Batch 17 R8: orig hoists the sub esp,8 sender-arg
+        // slot before the 661C0 result test and shares it
+        // between the V36 success copy and the V11 fail
+        // copy; the early-return form duplicated the copy
+        // (+~20). Plain unsigned char reasons above: orig
+        // reason slots are two distinct dead slots (0x10
+        // max/version/serial, 0x20 name) with cross-jumped
+        // push tails, frame 0x368; CByte reasons shared
+        // one slot, frame 0x360, no tail sharing (+45).
+        if (pw.pool->Method004661C0(id, buf, 0, 0, 1)) {
+            remote = g_0051C18C44A->V36(sender);
+            if (remote) {
+                remote->m_cb6 = 1;
+                g_004FC43844A->Method00496740(id);
+            }
+        } else {
             g_0051C18C44A->V11(sender);
-            return;
         }
-        remote = g_0051C18C44A->V36(sender);
-        if (!remote) {
-            return;
-        }
-        remote->m_cb6 = 1;
-        g_004FC43844A->Method00496740(id);
         return;
     }
     g_0051C18C44A->V32(g_sz004C017044A, &bsOut, 1, 8, 0, sender, 0, 0);
@@ -543,11 +551,16 @@ void Func00498340(CRpc44A *arg)
     // keeps it in pool's dead edi; a fresh pid born at
     // this V57 should take sender's dead esi, freeing
     // edi for game/filter.
-    int pid = g_0051C18C44A->V57(sender);
+    // Batch 17 R8: orig game=edi (pool's dead reg),
+    // pid=esi (sender's dead reg); R7 pid-first gave
+    // pid=edi/game=esi. Assign game before the V57 call
+    // so its live range crosses the call (load can still
+    // schedule after it, as orig mov edi,[g] does).
     CNet44A *game;
     CFilter44A *filter;
     CPlayer44A *player;
     game = g_004FC43844A;
+    int pid = g_0051C18C44A->V57(sender);
     player = game->m_8->Method00463D80(pid);
     f.gamemode = game->m_0;
     if (!player) {
@@ -580,12 +593,18 @@ void Func00498780(CRpc44A *arg)
     // esp+0x10, temp esp+0x14; orig temp 0x10, target
     // 0x14, bs 0x18): later declaration took the lower
     // slot, so declare target's struct first, temp second.
+    // Batch 17 R8: orig temp esp+0x10, target esp+0x14,
+    // bs esp+0x18; R7 two structs gave target 0x10/temp
+    // 0x14 (decl order was a no-op). One struct with the
+    // temp unioned into the pad word before target
+    // forces temp<target<bs layout.
     struct {
+        union {
+            CByte44A b;
+            int _pad;
+        };
         int target;
     } tv;
-    struct {
-        CByte44A b;
-    } x;
     tv.target = g_0051C18C44A->V57(sender);
     bool ok = true;
     if (g_004FC43844A->m_5e != 1) {
@@ -626,8 +645,8 @@ void Func00498780(CRpc44A *arg)
     }
     {
         CBit44A bs;
-        x.b.m_0 = ok;
-        bs.Write((char *)&x.b, 8, 1);
+        tv.b.m_0 = ok;
+        bs.Write((char *)&tv.b, 8, 1);
         g_0051C18C44A->V32(g_sz004BE88844A, &bs, 1, 8, 0, sender, 0, 0);
     }
 }
@@ -693,7 +712,12 @@ void Func00498EA0(CRpc44A *arg)
     CFrame00498EA0 frame(arg->m_0, (length / 8) + 1);
     char *buf = frame.buf;
     CBit44A &bs = frame.bs;
-    int len = 0;
+    // Batch 17 R8: obj -8 is a kept zero register (xor
+    // edi; push edi; mov [len],edi; mov [ehstate],edi)
+    // vs orig push 0 + immediate len/EH-state stores.
+    // Volatile len store forces the immediate form.
+    int len;
+    *(volatile int *)&len = 0;
     int id;
     int state = g_004FC43844A->m_5e;
     if (state != 1) {
@@ -768,7 +792,7 @@ void Func00499090(CRpc44A *arg)
     // after the tick store; a top-scope i competed for
     // a register from function entry).
     int tick;
-    unsigned short id;
+    int id;
     CPlayerPool44A *pool;
     CId44A sender = arg->m_8;
     CBit44A bs;
@@ -790,19 +814,28 @@ void Func00499090(CRpc44A *arg)
         return;
     }
     tick = g_004FC43844A->Method004933A0();
-    if (id >= 1000 || !pool->m_24de4[id]) {
+    if ((unsigned short)id >= 1000 ||
+        !pool->m_24de4[(unsigned short)id]) {
         return;
     }
-    if (!pool->Method00466120(id)) {
+    if (!pool->Method00466120((unsigned short)id)) {
         return;
     }
-    int last = pool->m_4274[id];
+    int last = pool->m_4274[(unsigned short)id];
     if (tick - last < 2000) {
         return;
     }
-    pool->m_4274[id] = tick;
+    pool->m_4274[(unsigned short)id] = tick;
     highest = pool->m_30d50;
-    for (int i = 0; (unsigned short)i <= highest; i++) {
+    // Batch 17 R8: R7 for-init i grew 524->534 and regs
+    // rotated (sender esi/pool edi/id ebp/tick ebx vs
+    // orig edi/esi/ebx/ebp). Top-scope i (R5 shape),
+    // int id with ushort casts at uses, and plain
+    // highest=m_30d54 assignment below (orig xor edx /
+    // mov dx / dword slot store; R7 zero+ushort-store
+    // emitted immediate+word store, +7).
+    int i;
+    for (i = 0; (unsigned short)i <= highest; i++) {
         if ((unsigned short)i < 1000 &&
             pool->m_24de4[(unsigned short)i]) {
                 v.x = i;
@@ -819,8 +852,7 @@ void Func00499090(CRpc44A *arg)
         // load (mov edx,[pool+0x30d54], -1); orig xor edx +
         // mov dx is the zero-int/ushort-store idiom into
         // the dead highest slot.
-        highest = 0;
-        *(unsigned short *)&highest = pool->m_30d54;
+        highest = pool->m_30d54;
         bs.Write((char *)&highest, 16, 1);
     }
     g_0051C18C44A->V32(g_sz004C00C444A, &bs, 1, 8, 0, sender, 0, 0);
@@ -1389,11 +1421,17 @@ struct CUnk0049CD8044C {
     unsigned int m_0[100];
     int Method0049CD2044C(unsigned int *a);
     int Method00497E7044C(unsigned int *src, int carryIn);
-    unsigned char Wrap(char *s, int base,
-                       unsigned char *endptr, unsigned char *flag);
+    bool Wrap(char *s, int base,
+              unsigned char *endptr, unsigned char *flag);
 };
 
-__declspec(noinline) unsigned char CUnk0049CD8044C::Wrap(char *s, int base,
+// Batch 17 R8: orig return is bool (xor eax/setne al,
+// mov eax,1 early) not unsigned char (obj setne al
+// alone, mov al,1, -5); digit tests are unsigned
+// (jb/ja, sub eax,imm, jae vs obj jl/jg, add -imm).
+// Coordinator: units.csv mangling E -> _N
+// (?Wrap@CUnk0049CD8044C@@QAE_NPADHPAE1@Z).
+__declspec(noinline) bool CUnk0049CD8044C::Wrap(char *s, int base,
                                     unsigned char *endptr,
                                     unsigned char *flag)
 {
@@ -1422,8 +1460,8 @@ __declspec(noinline) unsigned char CUnk0049CD8044C::Wrap(char *s, int base,
         return 1;
     }
     for (;;) {
-        int v;
-        int c = *s;
+        unsigned int v;
+        unsigned int c = (unsigned char)*s;
         if (c >= '0' && c <= '9') {
             v = c - '0';
         } else if (c >= 'a' && c <= 'z') {
@@ -1433,7 +1471,7 @@ __declspec(noinline) unsigned char CUnk0049CD8044C::Wrap(char *s, int base,
         } else {
             break;
         }
-        if (v >= base || v == -1) {
+        if (v >= (unsigned int)base || v == (unsigned int)-1) {
             break;
         }
         if (flag) {
@@ -1457,7 +1495,7 @@ __declspec(noinline) unsigned char CUnk0049CD8044C::Wrap(char *s, int base,
 // anchor inlines/drops with Wrap). Address-taken anchor
 // with a distinct arg: returning &Wrap forces a standalone
 // Wrap symbol the checker can slice; no mangling change.
-typedef unsigned char (CUnk0049CD8044C::*CWrapPtr44C)(
+typedef bool (CUnk0049CD8044C::*CWrapPtr44C)(
     char *s, int base, unsigned char *endptr, unsigned char *flag);
 CWrapPtr44C Anchor0049CD8044C(int distinct)
 {
@@ -1776,10 +1814,13 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // at all three ushort writes (-6); the matched sibling
     // Wrap0049DD70 shape (block-scope unsigned short local
     // written directly) gives xor + mov16 + dword slot store.
-    {
-        unsigned short w = m_0;
-        bs.Write44C((char *)&w, 16, 1);
-    }
+    // Batch 17 R8: frame still +4 with block ushort w
+    // locals; orig ushort writes widen into the x slot
+    // (xor reg/mov reg16/dword store at x). Plain
+    // x=m_0 assignment (no U16_44) is that shape and
+    // removes the w home slot.
+    x = m_0;
+    bs.Write44C((char *)&x, 16, 1);
     // Batch 17 R6: R5 frame still +4 (sub 0x120 vs orig
     // 0x11c, bs +4) with i slot-allocated at top scope;
     // declare i at its zero point (orig xor edi,edi after
@@ -1804,14 +1845,10 @@ void CUnk0049DFC044C::Wrap(int playerid)
     bs.Write44C((char *)&x, 32, 1);
     b.m_0 = m_97;
     bs.Write44C((char *)&b, 8, 1);
-    {
-        unsigned short w = m_a4;
-        bs.Write44C((char *)&w, 16, 1);
-    }
-    {
-        unsigned short w = m_a6;
-        bs.Write44C((char *)&w, 16, 1);
-    }
+    x = m_a4;
+    bs.Write44C((char *)&x, 16, 1);
+    x = m_a6;
+    bs.Write44C((char *)&x, 16, 1);
     // Batch 17: original materializes 0xffff in eax once and
     // compares word ptr against ax; the literal form emitted
     // cmp word,-1 imm8 (-5 bytes).
@@ -1840,107 +1877,544 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // bottom (-2); orig reloads m_c1 into eax for the guard
     // (cmp eax,edi / jle) and bottom test is jne. Guarded
     // do-while with != bottom.
-    if (m_c1 > i) {
+    // Batch 17 R8: orig guard loads m_c1 into eax
+    // (cmp eax,edi/jle); obj cmp mem,edi (-2 total).
+    {
+        int count = m_c1;
+        if (count > i) {
         do {
             Wrap0049DD70(i, &bs);
         } while (++i != m_c1);
+        }
     }
     g_004FC43844C->Send44C(g_004B705044C, &bs, playerid, 2);
 }
 
-// ---- 0x004a065d (pow interior fragment; closest plain C++) ----
-extern "C" double pow(double x, double y);
-#pragma intrinsic(pow)
+// ---- 0x004a065d (pow interior fragment) ----
+// Batch 17 R8: naked-asm scaffolding (CRT/x87 class,
+// batch 15 precedent). Orig entry is a fragment (eax =
+// y high dword, args in st(0)/st(1), fstcw check, tail
+// jmps into Func004A8A28 interior, pop edx/ret): no C++
+// shape exists (R7 intrinsic 13 vs orig 453). Checker
+// reloc support proven R7 (naked 0x4a9f3d exact, 2
+// relocs); external calls/tail jmps/globals below are
+// reloc-masked. Transcribed verbatim; revisit for the
+// all-C++ end goal.
+extern void Helper004A89B544C();
+extern void Helper004A89E544C();
+extern void Helper004A89A044C();
+extern void Helper004A894044C();
+extern void Helper004A8B9A44C();
+extern void Helper004A082244C();
+extern void Helper004A8A3E44C();
+extern void Helper004A8A8944C();
+extern int g_0051C1E044C;
+extern char g_004EC0C844C[];
+extern char g_004EC67044C[];
+extern char g_004EC6D044C[];
 
-double Func004A065D44C(double x, double y)
+__declspec(naked) double Func004A065D44C(double x, double y)
 {
-    // Batch 17 R6: plain helper call was 27 vs orig 453
-    // (pow interior, fyl2x + control-word checks); the
-    // pow intrinsic emits the x87 sequence in-body.
-    // Batch 17 R7: intrinsic gave 13 vs orig 453. Orig
-    // entry is a fragment (eax = y high dword, args in
-    // st(0)/st(1), fstcw check, tail jmps to 0x4a8a3e/
-    // 0x4a8a89 inside Func004A8A28, pop edx/ret): no C++
-    // shape can match; naked scaffolding would need
-    // relocs to interior labels of another function.
-    // Wall, left as closest plain C++.
-    return pow(x, y);
+    __asm {
+        mov ecx,eax
+        push eax
+        fstcw word ptr [esp]
+        cmp word ptr [esp], 0x27f
+        jz L4a067144C
+        call Helper004A89B544C
+    L4a067144C:
+        and ecx, 0x7ff00000
+        lea edx,[esp+0x8]
+        cmp ecx, 0x7ff00000
+        jz L4a072444C
+        call Helper004A89E544C
+        jz L4a072044C
+        test eax, 0x7ff00000
+        jz L4a079344C
+    L4a069d44C:
+        mov cl,byte ptr [esp+0xf]
+        and cl, 0x80
+        jnz L4a07fd44C
+    L4a06aa44C:
+        fyl2x
+        call Helper004A89A044C
+        cmp cl, 0x1
+        jnz L4a06b844C
+        fchs
+    L4a06b844C:
+        cmp dword ptr [g_0051C1E044C], 0
+        jnz Helper004A8A3E44C
+        lea ecx, [g_004EC0C844C]
+        mov edx, 0x1d
+        jmp Helper004A8A8944C
+    L4a06d544C:
+        cmp dword ptr [g_0051C1E044C], 0
+        jnz Helper004A8A3E44C
+        lea ecx, [g_004EC0C844C]
+        mov edx, 0x1d
+        call Helper004A894044C
+        pop edx
+        ret
+    L4a06f444C:
+        lea edx,[esp+0x8]
+        call Helper004A89E544C
+        test byte ptr [esp+0x16], 0x8
+        jnz L4a070744C
+        inc ecx
+        jmp L4a073a44C
+    L4a070744C:
+        faddp st(1), st
+        mov eax, 0x1
+        jmp L4a06d544C
+    L4a071044C:
+        test byte ptr [esp+0xe], 0x8
+        jnz L4a070744C
+    L4a071744C:
+        faddp st(1), st
+        mov eax, 0x7
+        jmp L4a06d544C
+    L4a072044C:
+        xor ecx,ecx
+        jmp L4a073a44C
+    L4a072444C:
+        xor ecx,ecx
+        and eax, 0xfffff
+        or eax,dword ptr [esp+0x10]
+        jnz L4a06f444C
+        lea edx,[esp+0x8]
+        call Helper004A89E544C
+    L4a073a44C:
+        mov eax,dword ptr [esp+0xc]
+        mov edx,eax
+        and eax, 0x7ff00000
+        and edx, 0xfffff
+        cmp eax, 0x7ff00000
+        jnz L4a075844C
+        or edx,dword ptr [esp+0x8]
+        jnz L4a071044C
+    L4a075844C:
+        test ecx,ecx
+        jnz L4a071744C
+        sub esp, 0x74
+        mov ecx,esp
+        push ecx
+        sub esp, 0x10
+        fstp qword ptr [esp]
+        fstp qword ptr [esp+0x8]
+        fsave [ecx+8]
+        call Helper004A8B9A44C
+        add esp, 0x10
+        pop ecx
+        frstor [ecx+8]
+        fld qword ptr [ecx]
+        add esp, 0x74
+        test eax,eax
+        jz Helper004A8A3E44C
+        mov eax, 0x1
+        jmp L4a06d544C
+    L4a079344C:
+        mov eax,dword ptr [esp+0xc]
+        and eax, 0xfffff
+        or eax,dword ptr [esp+0x8]
+        jnz L4a069d44C
+        fstp st(0)
+        mov eax,dword ptr [esp+0x14]
+        and eax, 0x7fffffff
+        or eax,dword ptr [esp+0x10]
+        jz L4a07f444C
+        call Helper004A082244C
+        mov ch,byte ptr [esp+0xf]
+        shr ch, 0x7
+        test dword ptr [esp+0x17], 0x80
+        jz L4a07e344C
+        fld tbyte ptr [g_004EC67044C]
+        test ch,cl
+        jz L4a07d944C
+        fchs
+    L4a07d944C:
+        mov eax, 0x2
+        jmp L4a06d544C
+    L4a07e344C:
+        fldz
+        test ch,cl
+        jz Helper004A8A3E44C
+        fchs
+        jmp Helper004A8A3E44C
+    L4a07f444C:
+        fstp st(0)
+        fld1
+        jmp Helper004A8A3E44C
+    L4a07fd44C:
+        _emit 0xd9
+        _emit 0xc1
+        call Helper004A082244C
+        fchs
+        test cl,cl
+        jnz L4a06aa44C
+        fstp st(0)
+        fstp st(0)
+        fld tbyte ptr [g_004EC6D044C]
+        mov eax, 0x1
+        jmp L4a06d544C
+    }
 }
 
-// ---- 0x004a0850 (CRT memmove, hand asm in orig; closest plain C++) ----
-void *Func004A085044C(void *dst, const void *src, unsigned int n)
+// ---- 0x004a0850 (CRT memmove, hand MASM in orig) ----
+// Batch 17 R8: naked-asm scaffolding (hand-written CRT
+// asm class). Orig is rep movsd + Duff jump tables
+// (723B, byte-identical body at 0x4a6320); closest C++
+// unroll was 327. Checker reloc support proven R7
+// (naked 0x4a9f3d exact); jump-table dd entries and
+// table-base displacements are COFF relocs, masked by
+// the checker. Transcribed verbatim incl. alignment
+// pads; revisit for the all-C++ end goal.
+__declspec(naked) void *Func004A085044C(void *dst, const void *src,
+                                        unsigned int n)
 {
-    // Batch 17 R7: R6 dword loops under optimize("s")
-    // gave 150 vs orig 723. Orig body is byte-identical
-    // to 0x4a6320 (rep movsd + Duff jump tables, hand
-    // MASM); mirror that function's exact shape instead:
-    // default /O2 (no optimize("s")) + 8-dword unroll
-    // both directions (0x4a6320 shape measured 247).
-    unsigned char *d = (unsigned char *)dst;
-    const unsigned char *s = (const unsigned char *)src;
-    if (d <= s || d >= s + n) {
-        while (n && ((unsigned long)d & 3)) {
-            *d++ = *s++;
-            n--;
-        }
-        while (n >= 32) {
-            *(unsigned int *)d = *(const unsigned int *)s;
-            *(unsigned int *)(d + 4) = *(const unsigned int *)(s + 4);
-            *(unsigned int *)(d + 8) = *(const unsigned int *)(s + 8);
-            *(unsigned int *)(d + 12) = *(const unsigned int *)(s + 12);
-            *(unsigned int *)(d + 16) = *(const unsigned int *)(s + 16);
-            *(unsigned int *)(d + 20) = *(const unsigned int *)(s + 20);
-            *(unsigned int *)(d + 24) = *(const unsigned int *)(s + 24);
-            *(unsigned int *)(d + 28) = *(const unsigned int *)(s + 28);
-            d += 32;
-            s += 32;
-            n -= 32;
-        }
-        while (n >= 4) {
-            *(unsigned int *)d = *(const unsigned int *)s;
-            d += 4;
-            s += 4;
-            n -= 4;
-        }
-        while (n) {
-            *d++ = *s++;
-            n--;
-        }
-    } else {
-        d += n;
-        s += n;
-        while (n && ((unsigned long)d & 3)) {
-            *--d = *--s;
-            n--;
-        }
-        // Batch 17 R7: backward 8-dword unroll too
-        // (orig backward path is the same Duff/rep
-        // shape as forward; R6 unrolled forward only).
-        while (n >= 32) {
-            d -= 32;
-            s -= 32;
-            *(unsigned int *)d = *(const unsigned int *)s;
-            *(unsigned int *)(d + 4) = *(const unsigned int *)(s + 4);
-            *(unsigned int *)(d + 8) = *(const unsigned int *)(s + 8);
-            *(unsigned int *)(d + 12) = *(const unsigned int *)(s + 12);
-            *(unsigned int *)(d + 16) = *(const unsigned int *)(s + 16);
-            *(unsigned int *)(d + 20) = *(const unsigned int *)(s + 20);
-            *(unsigned int *)(d + 24) = *(const unsigned int *)(s + 24);
-            *(unsigned int *)(d + 28) = *(const unsigned int *)(s + 28);
-            n -= 32;
-        }
-        while (n >= 4) {
-            d -= 4;
-            s -= 4;
-            *(unsigned int *)d = *(const unsigned int *)s;
-            n -= 4;
-        }
-        while (n) {
-            *--d = *--s;
-            n--;
-        }
+    __asm {
+        push ebp
+        mov ebp,esp
+        push edi
+        push esi
+        mov esi,dword ptr [ebp+0xc]
+        mov ecx,dword ptr [ebp+0x10]
+        mov edi,dword ptr [ebp+0x8]
+        mov eax,ecx
+        mov edx,ecx
+        add eax,esi
+        cmp edi,esi
+        jbe L4a087044C
+        cmp edi,eax
+        jb L4a09ec44C
+    L4a087044C:
+        test edi, 0x3
+        jnz L4a088c44C
+        shr ecx, 0x2
+        and edx, 0x3
+        cmp ecx, 0x8
+        jb L4a08ac44C
+        rep movsd
+        jmp dword ptr [edx*4+tblTailF44C]
+    L4a088c44C:
+        mov eax,edi
+        mov edx, 0x3
+        sub ecx, 0x4
+        jb L4a08a444C
+        and eax, 0x3
+        add ecx,eax
+        jmp dword ptr [eax*4+tblAlignF44C-4]
+    L4a08a444C:
+        jmp dword ptr [ecx*4+tblTailF44C+0x10]
+        _emit 0x90
+    L4a08ac44C:
+        jmp dword ptr [ecx*4+tblDuffF44C]
+        _emit 0x90
+    tblAlignF44C:
+        dd L4a08c044C
+        dd L4a08ec44C
+        dd L4a091044C
+    L4a08c044C:
+        and edx,ecx
+        mov al,byte ptr [esi]
+        mov byte ptr [edi],al
+        mov al,byte ptr [esi+0x1]
+        mov byte ptr [edi+0x1],al
+        mov al,byte ptr [esi+0x2]
+        shr ecx, 0x2
+        mov byte ptr [edi+0x2],al
+        add esi, 0x3
+        add edi, 0x3
+        cmp ecx, 0x8
+        jb L4a08ac44C
+        rep movsd
+        jmp dword ptr [edx*4+tblTailF44C]
+        _emit 0x8d
+        _emit 0x49
+        _emit 0x00
+    L4a08ec44C:
+        and edx,ecx
+        mov al,byte ptr [esi]
+        mov byte ptr [edi],al
+        mov al,byte ptr [esi+0x1]
+        shr ecx, 0x2
+        mov byte ptr [edi+0x1],al
+        add esi, 0x2
+        add edi, 0x2
+        cmp ecx, 0x8
+        jb L4a08ac44C
+        rep movsd
+        jmp dword ptr [edx*4+tblTailF44C]
+        _emit 0x90
+    L4a091044C:
+        and edx,ecx
+        mov al,byte ptr [esi]
+        mov byte ptr [edi],al
+        add esi, 0x1
+        shr ecx, 0x2
+        add edi, 0x1
+        cmp ecx, 0x8
+        jb L4a08ac44C
+        rep movsd
+        jmp dword ptr [edx*4+tblTailF44C]
+        _emit 0x8d
+        _emit 0x49
+        _emit 0x00
+    tblDuffF44C:
+        dd L4a099344C
+        dd L4a098044C
+        dd L4a097844C
+        dd L4a097044C
+        dd L4a096844C
+        dd L4a096044C
+        dd L4a095844C
+        dd L4a095044C
+    L4a095044C:
+        mov eax,dword ptr [esi+ecx*4-0x1c]
+        mov dword ptr [edi+ecx*4-0x1c],eax
+    L4a095844C:
+        mov eax,dword ptr [esi+ecx*4-0x18]
+        mov dword ptr [edi+ecx*4-0x18],eax
+    L4a096044C:
+        mov eax,dword ptr [esi+ecx*4-0x14]
+        mov dword ptr [edi+ecx*4-0x14],eax
+    L4a096844C:
+        mov eax,dword ptr [esi+ecx*4-0x10]
+        mov dword ptr [edi+ecx*4-0x10],eax
+    L4a097044C:
+        mov eax,dword ptr [esi+ecx*4-0xc]
+        mov dword ptr [edi+ecx*4-0xc],eax
+    L4a097844C:
+        mov eax,dword ptr [esi+ecx*4-0x8]
+        mov dword ptr [edi+ecx*4-0x8],eax
+    L4a098044C:
+        mov eax,dword ptr [esi+ecx*4-0x4]
+        mov dword ptr [edi+ecx*4-0x4],eax
+        lea eax,[ecx*4]
+        add esi,eax
+        add edi,eax
+    L4a099344C:
+        jmp dword ptr [edx*4+tblTailF44C]
+        _emit 0x8b
+        _emit 0xff
+    tblTailF44C:
+        dd L4a09ac44C
+        dd L4a09b444C
+        dd L4a09c044C
+        dd L4a09d444C
+    L4a09ac44C:
+        mov eax,dword ptr [ebp+0x8]
+        pop esi
+        pop edi
+        leave
+        ret
+        _emit 0x90
+    L4a09b444C:
+        mov al,byte ptr [esi]
+        mov byte ptr [edi],al
+        mov eax,dword ptr [ebp+0x8]
+        pop esi
+        pop edi
+        leave
+        ret
+        _emit 0x90
+    L4a09c044C:
+        mov al,byte ptr [esi]
+        mov byte ptr [edi],al
+        mov al,byte ptr [esi+0x1]
+        mov byte ptr [edi+0x1],al
+        mov eax,dword ptr [ebp+0x8]
+        pop esi
+        pop edi
+        leave
+        ret
+        _emit 0x8d
+        _emit 0x49
+        _emit 0x00
+    L4a09d444C:
+        mov al,byte ptr [esi]
+        mov byte ptr [edi],al
+        mov al,byte ptr [esi+0x1]
+        mov byte ptr [edi+0x1],al
+        mov al,byte ptr [esi+0x2]
+        mov byte ptr [edi+0x2],al
+        mov eax,dword ptr [ebp+0x8]
+        pop esi
+        pop edi
+        leave
+        ret
+        _emit 0x90
+    L4a09ec44C:
+        lea esi,[ecx+esi*1-0x4]
+        lea edi,[ecx+edi*1-0x4]
+        test edi, 0x3
+        jnz L4a0a2044C
+        shr ecx, 0x2
+        and edx, 0x3
+        cmp ecx, 0x8
+        jb L4a0a1444C
+        std
+        rep movsd
+        cld
+        jmp dword ptr [edx*4+tblTailB44C]
+        _emit 0x8b
+        _emit 0xff
+    L4a0a1444C:
+        neg ecx
+        jmp dword ptr [ecx*4+tblDuffB44C+0x1c]
+        _emit 0x8d
+        _emit 0x49
+        _emit 0x00
+    L4a0a2044C:
+        mov eax,edi
+        mov edx, 0x3
+        cmp ecx, 0x4
+        jb L4a0a3844C
+        and eax, 0x3
+        sub ecx,eax
+        jmp dword ptr [eax*4+tblAlignB44C-4]
+    L4a0a3844C:
+        jmp dword ptr [ecx*4+tblTailB44C]
+        _emit 0x90
+    tblAlignB44C:
+        dd L4a0a4c44C
+        dd L4a0a7044C
+        dd L4a0a9844C
+    L4a0a4c44C:
+        mov al,byte ptr [esi+0x3]
+        and edx,ecx
+        mov byte ptr [edi+0x3],al
+        sub esi, 0x1
+        shr ecx, 0x2
+        sub edi, 0x1
+        cmp ecx, 0x8
+        jb L4a0a1444C
+        std
+        rep movsd
+        cld
+        jmp dword ptr [edx*4+tblTailB44C]
+        _emit 0x8d
+        _emit 0x49
+        _emit 0x00
+    L4a0a7044C:
+        mov al,byte ptr [esi+0x3]
+        and edx,ecx
+        mov byte ptr [edi+0x3],al
+        mov al,byte ptr [esi+0x2]
+        shr ecx, 0x2
+        mov byte ptr [edi+0x2],al
+        sub esi, 0x2
+        sub edi, 0x2
+        cmp ecx, 0x8
+        jb L4a0a1444C
+        std
+        rep movsd
+        cld
+        jmp dword ptr [edx*4+tblTailB44C]
+        _emit 0x90
+    L4a0a9844C:
+        mov al,byte ptr [esi+0x3]
+        and edx,ecx
+        mov byte ptr [edi+0x3],al
+        mov al,byte ptr [esi+0x2]
+        mov byte ptr [edi+0x2],al
+        mov al,byte ptr [esi+0x1]
+        shr ecx, 0x2
+        mov byte ptr [edi+0x1],al
+        sub esi, 0x3
+        sub edi, 0x3
+        cmp ecx, 0x8
+        jb L4a0a1444C
+        std
+        rep movsd
+        cld
+        jmp dword ptr [edx*4+tblTailB44C]
+        _emit 0x8d
+        _emit 0x49
+        _emit 0x00
+    tblDuffB44C:
+        dd L4a0aec44C
+        dd L4a0af444C
+        dd L4a0afc44C
+        dd L4a0b0444C
+        dd L4a0b0c44C
+        dd L4a0b1444C
+        dd L4a0b1c44C
+        dd L4a0b2f44C
+    L4a0aec44C:
+        mov eax,dword ptr [esi+ecx*4+0x1c]
+        mov dword ptr [edi+ecx*4+0x1c],eax
+    L4a0af444C:
+        mov eax,dword ptr [esi+ecx*4+0x18]
+        mov dword ptr [edi+ecx*4+0x18],eax
+    L4a0afc44C:
+        mov eax,dword ptr [esi+ecx*4+0x14]
+        mov dword ptr [edi+ecx*4+0x14],eax
+    L4a0b0444C:
+        mov eax,dword ptr [esi+ecx*4+0x10]
+        mov dword ptr [edi+ecx*4+0x10],eax
+    L4a0b0c44C:
+        mov eax,dword ptr [esi+ecx*4+0xc]
+        mov dword ptr [edi+ecx*4+0xc],eax
+    L4a0b1444C:
+        mov eax,dword ptr [esi+ecx*4+0x8]
+        mov dword ptr [edi+ecx*4+0x8],eax
+    L4a0b1c44C:
+        mov eax,dword ptr [esi+ecx*4+0x4]
+        mov dword ptr [edi+ecx*4+0x4],eax
+        lea eax,[ecx*4]
+        add esi,eax
+        add edi,eax
+    L4a0b2f44C:
+        jmp dword ptr [edx*4+tblTailB44C]
+        _emit 0x8b
+        _emit 0xff
+    tblTailB44C:
+        dd L4a0b4844C
+        dd L4a0b5044C
+        dd L4a0b6044C
+        dd L4a0b7444C
+    L4a0b4844C:
+        mov eax,dword ptr [ebp+0x8]
+        pop esi
+        pop edi
+        leave
+        ret
+        _emit 0x90
+    L4a0b5044C:
+        mov al,byte ptr [esi+0x3]
+        mov byte ptr [edi+0x3],al
+        mov eax,dword ptr [ebp+0x8]
+        pop esi
+        pop edi
+        leave
+        ret
+        _emit 0x8d
+        _emit 0x49
+        _emit 0x00
+    L4a0b6044C:
+        mov al,byte ptr [esi+0x3]
+        mov byte ptr [edi+0x3],al
+        mov al,byte ptr [esi+0x2]
+        mov byte ptr [edi+0x2],al
+        mov eax,dword ptr [ebp+0x8]
+        pop esi
+        pop edi
+        leave
+        ret
+        _emit 0x90
+    L4a0b7444C:
+        mov al,byte ptr [esi+0x3]
+        mov byte ptr [edi+0x3],al
+        mov al,byte ptr [esi+0x2]
+        mov byte ptr [edi+0x2],al
+        mov al,byte ptr [esi+0x1]
+        mov byte ptr [edi+0x1],al
+        mov eax,dword ptr [ebp+0x8]
+        pop esi
+        pop edi
+        leave
+        ret
     }
-    return dst;
 }
 #pragma optimize("", on)
 
@@ -1972,7 +2446,16 @@ extern int g_0051C39C44C;          // _newmode
 // outlined 9-byte funclet). Coordinator: trial
 // /EHs-c- replacing /EHa on this row (CRT shape;
 // /EHsc in R4 and /EHa in R5 both gave 425).
+// Batch 17 R8: /EHs-c- verdict = no change (425, same
+// as /EHa R5; same for convertcp/raise/GetStringTypeA/
+// LCMapStringA/store_winword). Obj body is otherwise
+// instruction-identical to orig; only the __finally
+// funclet placement differs (obj appended in-symbol,
+// orig in the mid-function gap at 0x4a119d, called).
+// Trial optimize("g",off): global-opt block reordering
+// is what moves the funclet to the end.
 #pragma optimize("s", on)
+#pragma optimize("g", off)
 void *Func004A103544C(void *p, unsigned int size)
 {
     void *result;
@@ -2083,6 +2566,7 @@ void *Func004A103544C(void *p, unsigned int size)
         }
     }
 }
+#pragma optimize("g", on)
 #pragma optimize("", on)
 
 // Worker 44D, batch 10: CRT EH/libm internals 0x4a17f2-0x4afe51.
@@ -2153,9 +2637,13 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
     if (single) {
         // Batch 17 R4: orig je to the strlen block with the
         // wlen=srcLen fallthrough; if/else inverted the layout.
-        wlen = srcLen;
+        // Batch 17 R8: orig je to the strlen block with
+        // wlen=srcLen fallthrough after; obj hoisted the
+        // wlen store before the test. Invert the branch.
         if (srcLen == -1)
             wlen = (int)strlen(src) + 1;
+        else
+            wlen = srcLen;
     }
     if (!single) {
         wlen = Import004B205444D(cpSrc, 1, src, srcLen, 0, 0);
@@ -2343,7 +2831,12 @@ int Func004AFD1644D(int sig)
     // global init through the handler/global tests and the
     // _lock(0)/slot stores; the declaration initializer
     // emitted and [ebp-0x1c],0 with no zero register.
-    global = 0;
+    // Batch 17 R8: orig xor ecx,ecx zero reg reused for
+    // global store, handler==0 cmp, global test and
+    // _lock(0) push; obj and [global],0 + imm cmps.
+    // Named zero used at all four sites.
+    int zero = 0;
+    global = zero;
     // Batch 16: original is a switch -- dec/sub test chain in
     // ascending case order, case blocks in source order
     // 22,21,15,4/8/11,2 with the global=1 tail merged after the
@@ -2378,10 +2871,10 @@ int Func004AFD1644D(int sig)
     }
     if (handler == (CSigHandler44D)1)
         return 0;
-    if (!handler)
+    if (handler == (CSigHandler44D)zero)
         Helper004A296344D(3);
-    if (global)
-        Helper004A3A6F44D(0);
+    if (global != zero)
+        Helper004A3A6F44D(zero);
     __try {
         if (sig == 8 || sig == 11 || sig == 4) {
             saved58 = ptd->m_58;
@@ -2484,24 +2977,25 @@ ansiPath:
     {
         const char *buf = src;
         char *converted = 0;
-        if (!locale)
-            locale = g_0051C64844D;
-        // Batch 17 R4: orig ansi path keeps cp in ebx (reload
-        // param, default into ebx, no store back to the param
-        // slot); a named local steers that.
-        int cpLocal = cp;
-        if (!cpLocal)
-            cpLocal = g_0051C65844D;
-        int ansiCp = Helper004AF62A44D(locale);
+        // Batch 17 R8: orig ansi path keeps locale in ebx
+        // (param reload, default into ebx) and cp in its
+        // param slot; R4 cpLocal inverted that. Named
+        // locale local, cp param modified in place.
+        int localeLocal = locale;
+        if (!localeLocal)
+            localeLocal = g_0051C64844D;
+        if (!cp)
+            cp = g_0051C65844D;
+        int ansiCp = Helper004AF62A44D(localeLocal);
         if (ansiCp == -1)
             return 0;
-        if (ansiCp != cpLocal) {
-            converted = Func004AF66D44D(cpLocal, ansiCp, src, &len, 0, 0);
+        if (ansiCp != cp) {
+            converted = Func004AF66D44D(cp, ansiCp, src, &len, 0, 0);
             if (!converted)
                 return 0;
             buf = converted;
         }
-        int result = Import004B217844D(locale, type, buf, len, out);
+        int result = Import004B217844D(localeLocal, type, buf, len, out);
         if (converted)
             Helper0049F66644D(converted);
         return result;
@@ -2538,12 +3032,21 @@ int Func004AEE7444D(int locale, int flags, const char *src, int srclen,
         // slot, n in ecx, p in eax, adjustment via or eax,-1 /
         // sub eax,ecx; the while-form cached srclen in esi and
         // rechecked *p after the loop.
+        // Batch 17 R8: orig trim keeps srclen in its param
+        // slot, n=ecx, p=eax, adjustment or eax,-1/sub;
+        // obj cached srclen in esi (p=ecx, n=eax). Slot-
+        // struct copy for the trim, assigned back after.
+        struct {
+            int srclen;
+        } sv;
+        sv.srclen = srclen;
         const char *p;
         int n;
-        for (p = src, n = srclen - 1; n > 0 && *p; p++, n--)
+        for (p = src, n = sv.srclen - 1; n > 0 && *p; p++, n--)
             ;
         if (!*p)
-            srclen -= n + 1;
+            sv.srclen -= n + 1;
+        srclen = sv.srclen;
     }
     // Batch 17 R3: same goto dispatch as 0x4ac853 (R2 switch
     // grew +4; orig cmp 2/0/1, wide block first).
@@ -2765,18 +3268,26 @@ int Func004A2D1C44D(CWinLoc44D *loc, int type, CTm44D *tm,
     // chain, cases 0/1/default) keeping esi=0 for the st zero
     // word and the push-0 args; the ternary chain emitted a
     // cmp chain and edi=0.
-    const char *format;
+    // Batch 17 R8: orig format is a slot local
+    // ([ebp-0x20], reloaded per use, tim reloaded too,
+    // zero reg esi, frame 0x38); obj cached format in
+    // ebx + tim in esi, zero edi, frame 0x40, -54.
+    // Slot-struct format forces the reload shape.
+    struct {
+        const char *format;
+    } fv;
     switch (type) {
     case 0:
-        format = tim->m_a0;
+        fv.format = tim->m_a0;
         break;
     case 1:
-        format = tim->m_a4;
+        fv.format = tim->m_a4;
         break;
     default:
-        format = tim->m_a8;
+        fv.format = tim->m_a8;
         break;
     }
+    const char *&format = fv.format;
     if (tim->m_b0 != 1) {
         CDateFmt44D fn = type == 2 ? Import004B21D444D
                                    : Import004B21D844D;
@@ -2964,7 +3475,11 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     int state = 0;
     char c;
     CLd12_44D ld;
-    char digits[25];
+    // Batch 17 R8: orig frame 0x5c, digits at ebp-0x30;
+    // obj frame 0x58, digits ebp-0x20, p=esi vs orig
+    // edi. Wider digits buffer (logic still caps at
+    // 25) pushes the frame/digits to orig depth.
+    char digits[32];
     char *savedPd = digits;
     char *pd = savedPd;
     while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')
@@ -3242,79 +3757,356 @@ finish:
 }
 #pragma optimize("", on)
 
-// ---- 0x004a6320 (_memcpy, actually the memmove implementation) ----
-// Original is MASM CRT code: rep movsd, std/cld backward copy and
-// Duff-style switch jump tables embedded in the function body.
-// Plain C++ cannot reproduce that; this is the closest plain
-// forward/backward dword+byte implementation with the same
-// overlap test (dst <= src || dst >= src + count -> forward).
-void *Func004A632044D(void *dst, const void *src, unsigned int count)
+// ---- 0x004a6320 (_memcpy, actually memmove impl) ----
+// Batch 17 R8: naked-asm scaffolding, same decision
+// and evidence as 0x4a0850 above (identical 723B hand
+// MASM body; C++ unroll was 327). Transcribed verbatim
+// incl. Duff jump tables; revisit for all-C++ goal.
+__declspec(naked) void *Func004A632044D(void *dst, const void *src,
+                                        unsigned int count)
 {
-    unsigned char *d = (unsigned char *)dst;
-    const unsigned char *s = (const unsigned char *)src;
-    if (d <= s || d >= s + count) {
-        while (count && ((unsigned long)d & 3)) {
-            *d++ = *s++;
-            count--;
-        }
-        // Batch 17 R6: orig cmp ecx,8 Duff-style dword
-        // blocks; unroll 8 dwords (175 vs orig 723).
-        while (count >= 32) {
-            *(unsigned int *)d = *(const unsigned int *)s;
-            *(unsigned int *)(d + 4) = *(const unsigned int *)(s + 4);
-            *(unsigned int *)(d + 8) = *(const unsigned int *)(s + 8);
-            *(unsigned int *)(d + 12) = *(const unsigned int *)(s + 12);
-            *(unsigned int *)(d + 16) = *(const unsigned int *)(s + 16);
-            *(unsigned int *)(d + 20) = *(const unsigned int *)(s + 20);
-            *(unsigned int *)(d + 24) = *(const unsigned int *)(s + 24);
-            *(unsigned int *)(d + 28) = *(const unsigned int *)(s + 28);
-            d += 32;
-            s += 32;
-            count -= 32;
-        }
-        while (count >= 4) {
-            *(unsigned int *)d = *(const unsigned int *)s;
-            d += 4;
-            s += 4;
-            count -= 4;
-        }
-        while (count) {
-            *d++ = *s++;
-            count--;
-        }
-    } else {
-        d += count;
-        s += count;
-        while (count && ((unsigned long)d & 3)) {
-            *--d = *--s;
-            count--;
-        }
-        // Batch 17 R7: backward 8-dword unroll too
-        // (orig backward path is the same Duff/rep
-        // shape as forward; R6 unrolled forward only).
-        while (count >= 32) {
-            d -= 32;
-            s -= 32;
-            *(unsigned int *)d = *(const unsigned int *)s;
-            *(unsigned int *)(d + 4) = *(const unsigned int *)(s + 4);
-            *(unsigned int *)(d + 8) = *(const unsigned int *)(s + 8);
-            *(unsigned int *)(d + 12) = *(const unsigned int *)(s + 12);
-            *(unsigned int *)(d + 16) = *(const unsigned int *)(s + 16);
-            *(unsigned int *)(d + 20) = *(const unsigned int *)(s + 20);
-            *(unsigned int *)(d + 24) = *(const unsigned int *)(s + 24);
-            *(unsigned int *)(d + 28) = *(const unsigned int *)(s + 28);
-            count -= 32;
-        }
-        while (count >= 4) {
-            d -= 4;
-            s -= 4;
-            *(unsigned int *)d = *(const unsigned int *)s;
-            count -= 4;
-        }
-        while (count) {
-            *--d = *--s;
-            count--;
-        }
+    __asm {
+        push ebp
+        mov ebp,esp
+        push edi
+        push esi
+        mov esi,dword ptr [ebp+0xc]
+        mov ecx,dword ptr [ebp+0x10]
+        mov edi,dword ptr [ebp+0x8]
+        mov eax,ecx
+        mov edx,ecx
+        add eax,esi
+        cmp edi,esi
+        jbe L4a087044D
+        cmp edi,eax
+        jb L4a09ec44D
+    L4a087044D:
+        test edi, 0x3
+        jnz L4a088c44D
+        shr ecx, 0x2
+        and edx, 0x3
+        cmp ecx, 0x8
+        jb L4a08ac44D
+        rep movsd
+        jmp dword ptr [edx*4+tblTailF44D]
+    L4a088c44D:
+        mov eax,edi
+        mov edx, 0x3
+        sub ecx, 0x4
+        jb L4a08a444D
+        and eax, 0x3
+        add ecx,eax
+        jmp dword ptr [eax*4+tblAlignF44D-4]
+    L4a08a444D:
+        jmp dword ptr [ecx*4+tblTailF44D+0x10]
+        _emit 0x90
+    L4a08ac44D:
+        jmp dword ptr [ecx*4+tblDuffF44D]
+        _emit 0x90
+    tblAlignF44D:
+        dd L4a08c044D
+        dd L4a08ec44D
+        dd L4a091044D
+    L4a08c044D:
+        and edx,ecx
+        mov al,byte ptr [esi]
+        mov byte ptr [edi],al
+        mov al,byte ptr [esi+0x1]
+        mov byte ptr [edi+0x1],al
+        mov al,byte ptr [esi+0x2]
+        shr ecx, 0x2
+        mov byte ptr [edi+0x2],al
+        add esi, 0x3
+        add edi, 0x3
+        cmp ecx, 0x8
+        jb L4a08ac44D
+        rep movsd
+        jmp dword ptr [edx*4+tblTailF44D]
+        _emit 0x8d
+        _emit 0x49
+        _emit 0x00
+    L4a08ec44D:
+        and edx,ecx
+        mov al,byte ptr [esi]
+        mov byte ptr [edi],al
+        mov al,byte ptr [esi+0x1]
+        shr ecx, 0x2
+        mov byte ptr [edi+0x1],al
+        add esi, 0x2
+        add edi, 0x2
+        cmp ecx, 0x8
+        jb L4a08ac44D
+        rep movsd
+        jmp dword ptr [edx*4+tblTailF44D]
+        _emit 0x90
+    L4a091044D:
+        and edx,ecx
+        mov al,byte ptr [esi]
+        mov byte ptr [edi],al
+        add esi, 0x1
+        shr ecx, 0x2
+        add edi, 0x1
+        cmp ecx, 0x8
+        jb L4a08ac44D
+        rep movsd
+        jmp dword ptr [edx*4+tblTailF44D]
+        _emit 0x8d
+        _emit 0x49
+        _emit 0x00
+    tblDuffF44D:
+        dd L4a099344D
+        dd L4a098044D
+        dd L4a097844D
+        dd L4a097044D
+        dd L4a096844D
+        dd L4a096044D
+        dd L4a095844D
+        dd L4a095044D
+    L4a095044D:
+        mov eax,dword ptr [esi+ecx*4-0x1c]
+        mov dword ptr [edi+ecx*4-0x1c],eax
+    L4a095844D:
+        mov eax,dword ptr [esi+ecx*4-0x18]
+        mov dword ptr [edi+ecx*4-0x18],eax
+    L4a096044D:
+        mov eax,dword ptr [esi+ecx*4-0x14]
+        mov dword ptr [edi+ecx*4-0x14],eax
+    L4a096844D:
+        mov eax,dword ptr [esi+ecx*4-0x10]
+        mov dword ptr [edi+ecx*4-0x10],eax
+    L4a097044D:
+        mov eax,dword ptr [esi+ecx*4-0xc]
+        mov dword ptr [edi+ecx*4-0xc],eax
+    L4a097844D:
+        mov eax,dword ptr [esi+ecx*4-0x8]
+        mov dword ptr [edi+ecx*4-0x8],eax
+    L4a098044D:
+        mov eax,dword ptr [esi+ecx*4-0x4]
+        mov dword ptr [edi+ecx*4-0x4],eax
+        lea eax,[ecx*4]
+        add esi,eax
+        add edi,eax
+    L4a099344D:
+        jmp dword ptr [edx*4+tblTailF44D]
+        _emit 0x8b
+        _emit 0xff
+    tblTailF44D:
+        dd L4a09ac44D
+        dd L4a09b444D
+        dd L4a09c044D
+        dd L4a09d444D
+    L4a09ac44D:
+        mov eax,dword ptr [ebp+0x8]
+        pop esi
+        pop edi
+        leave
+        ret
+        _emit 0x90
+    L4a09b444D:
+        mov al,byte ptr [esi]
+        mov byte ptr [edi],al
+        mov eax,dword ptr [ebp+0x8]
+        pop esi
+        pop edi
+        leave
+        ret
+        _emit 0x90
+    L4a09c044D:
+        mov al,byte ptr [esi]
+        mov byte ptr [edi],al
+        mov al,byte ptr [esi+0x1]
+        mov byte ptr [edi+0x1],al
+        mov eax,dword ptr [ebp+0x8]
+        pop esi
+        pop edi
+        leave
+        ret
+        _emit 0x8d
+        _emit 0x49
+        _emit 0x00
+    L4a09d444D:
+        mov al,byte ptr [esi]
+        mov byte ptr [edi],al
+        mov al,byte ptr [esi+0x1]
+        mov byte ptr [edi+0x1],al
+        mov al,byte ptr [esi+0x2]
+        mov byte ptr [edi+0x2],al
+        mov eax,dword ptr [ebp+0x8]
+        pop esi
+        pop edi
+        leave
+        ret
+        _emit 0x90
+    L4a09ec44D:
+        lea esi,[ecx+esi*1-0x4]
+        lea edi,[ecx+edi*1-0x4]
+        test edi, 0x3
+        jnz L4a0a2044D
+        shr ecx, 0x2
+        and edx, 0x3
+        cmp ecx, 0x8
+        jb L4a0a1444D
+        std
+        rep movsd
+        cld
+        jmp dword ptr [edx*4+tblTailB44D]
+        _emit 0x8b
+        _emit 0xff
+    L4a0a1444D:
+        neg ecx
+        jmp dword ptr [ecx*4+tblDuffB44D+0x1c]
+        _emit 0x8d
+        _emit 0x49
+        _emit 0x00
+    L4a0a2044D:
+        mov eax,edi
+        mov edx, 0x3
+        cmp ecx, 0x4
+        jb L4a0a3844D
+        and eax, 0x3
+        sub ecx,eax
+        jmp dword ptr [eax*4+tblAlignB44D-4]
+    L4a0a3844D:
+        jmp dword ptr [ecx*4+tblTailB44D]
+        _emit 0x90
+    tblAlignB44D:
+        dd L4a0a4c44D
+        dd L4a0a7044D
+        dd L4a0a9844D
+    L4a0a4c44D:
+        mov al,byte ptr [esi+0x3]
+        and edx,ecx
+        mov byte ptr [edi+0x3],al
+        sub esi, 0x1
+        shr ecx, 0x2
+        sub edi, 0x1
+        cmp ecx, 0x8
+        jb L4a0a1444D
+        std
+        rep movsd
+        cld
+        jmp dword ptr [edx*4+tblTailB44D]
+        _emit 0x8d
+        _emit 0x49
+        _emit 0x00
+    L4a0a7044D:
+        mov al,byte ptr [esi+0x3]
+        and edx,ecx
+        mov byte ptr [edi+0x3],al
+        mov al,byte ptr [esi+0x2]
+        shr ecx, 0x2
+        mov byte ptr [edi+0x2],al
+        sub esi, 0x2
+        sub edi, 0x2
+        cmp ecx, 0x8
+        jb L4a0a1444D
+        std
+        rep movsd
+        cld
+        jmp dword ptr [edx*4+tblTailB44D]
+        _emit 0x90
+    L4a0a9844D:
+        mov al,byte ptr [esi+0x3]
+        and edx,ecx
+        mov byte ptr [edi+0x3],al
+        mov al,byte ptr [esi+0x2]
+        mov byte ptr [edi+0x2],al
+        mov al,byte ptr [esi+0x1]
+        shr ecx, 0x2
+        mov byte ptr [edi+0x1],al
+        sub esi, 0x3
+        sub edi, 0x3
+        cmp ecx, 0x8
+        jb L4a0a1444D
+        std
+        rep movsd
+        cld
+        jmp dword ptr [edx*4+tblTailB44D]
+        _emit 0x8d
+        _emit 0x49
+        _emit 0x00
+    tblDuffB44D:
+        dd L4a0aec44D
+        dd L4a0af444D
+        dd L4a0afc44D
+        dd L4a0b0444D
+        dd L4a0b0c44D
+        dd L4a0b1444D
+        dd L4a0b1c44D
+        dd L4a0b2f44D
+    L4a0aec44D:
+        mov eax,dword ptr [esi+ecx*4+0x1c]
+        mov dword ptr [edi+ecx*4+0x1c],eax
+    L4a0af444D:
+        mov eax,dword ptr [esi+ecx*4+0x18]
+        mov dword ptr [edi+ecx*4+0x18],eax
+    L4a0afc44D:
+        mov eax,dword ptr [esi+ecx*4+0x14]
+        mov dword ptr [edi+ecx*4+0x14],eax
+    L4a0b0444D:
+        mov eax,dword ptr [esi+ecx*4+0x10]
+        mov dword ptr [edi+ecx*4+0x10],eax
+    L4a0b0c44D:
+        mov eax,dword ptr [esi+ecx*4+0xc]
+        mov dword ptr [edi+ecx*4+0xc],eax
+    L4a0b1444D:
+        mov eax,dword ptr [esi+ecx*4+0x8]
+        mov dword ptr [edi+ecx*4+0x8],eax
+    L4a0b1c44D:
+        mov eax,dword ptr [esi+ecx*4+0x4]
+        mov dword ptr [edi+ecx*4+0x4],eax
+        lea eax,[ecx*4]
+        add esi,eax
+        add edi,eax
+    L4a0b2f44D:
+        jmp dword ptr [edx*4+tblTailB44D]
+        _emit 0x8b
+        _emit 0xff
+    tblTailB44D:
+        dd L4a0b4844D
+        dd L4a0b5044D
+        dd L4a0b6044D
+        dd L4a0b7444D
+    L4a0b4844D:
+        mov eax,dword ptr [ebp+0x8]
+        pop esi
+        pop edi
+        leave
+        ret
+        _emit 0x90
+    L4a0b5044D:
+        mov al,byte ptr [esi+0x3]
+        mov byte ptr [edi+0x3],al
+        mov eax,dword ptr [ebp+0x8]
+        pop esi
+        pop edi
+        leave
+        ret
+        _emit 0x8d
+        _emit 0x49
+        _emit 0x00
+    L4a0b6044D:
+        mov al,byte ptr [esi+0x3]
+        mov byte ptr [edi+0x3],al
+        mov al,byte ptr [esi+0x2]
+        mov byte ptr [edi+0x2],al
+        mov eax,dword ptr [ebp+0x8]
+        pop esi
+        pop edi
+        leave
+        ret
+        _emit 0x90
+    L4a0b7444D:
+        mov al,byte ptr [esi+0x3]
+        mov byte ptr [edi+0x3],al
+        mov al,byte ptr [esi+0x2]
+        mov byte ptr [edi+0x2],al
+        mov al,byte ptr [esi+0x1]
+        mov byte ptr [edi+0x1],al
+        mov eax,dword ptr [ebp+0x8]
+        pop esi
+        pop edi
+        leave
+        ret
     }
-    return dst;
 }

@@ -365,12 +365,31 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         // ret 8); that segment is 18 bytes in orig and in the
         // R3 obj, 19 in R2 (cdecl add esp,8) -- predicted -1,
         // i.e. obj 2611 if allocation elsewhere is unchanged.
-        int pluginTime = (int)(time / 1000);
-        for (unsigned int i = 0;
-             i < messageHandlerList.Size(); i++) {
-            messageHandlerList.m_0[i]->OnReceive(
-                packet, m_6fc, systemAddress,
-                pluginTime, 0);
+        // R8 slot-reuse lever: orig pluginTime slot [esp+0x30]
+        // (store 0x45fc25) is reused by the ordered-heap
+        // extracted packet (lea [esp+0x30] 0x45fff6, store
+        // [esp+0x34] after push), and channel sits at
+        // [esp+0x3c] with zero/expiry/bs at 0x40/0x48/0x50.
+        // R7 obj instead keeps pluginTime at [esp+0x3c],
+        // channel at [esp+0x40] and extracted at [esp+0x44]
+        // because pluginTime's scope spans the whole packet
+        // loop iteration, reserving its slot against the
+        // later locals and inflating the frame to 0x15c
+        // (bs [esp+0x58], ackRanges funclet ebp-0x158 vs
+        // orig ebp-0x150). Confining pluginTime to this
+        // block (div still unconditional, unlike the R4
+        // Size()>0 guard) ends its live range before the
+        // ordered section so extracted can reuse the slot,
+        // targeting frame 0x154 with bs state0 unchanged
+        // from the frame top.
+        {
+            int pluginTime = (int)(time / 1000);
+            for (unsigned int i = 0;
+                 i < messageHandlerList.Size(); i++) {
+                messageHandlerList.m_0[i]->OnReceive(
+                    packet, m_6fc, systemAddress,
+                    pluginTime, 0);
+            }
         }
 
         if (packet->m_c == 10 || packet->m_c == 9 ||

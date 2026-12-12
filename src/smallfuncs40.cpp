@@ -100,11 +100,6 @@ void CUnk00466880::Wrap(int to)
     // orig); g reloaded via volatile at send (orig reloads
     // [0x4fc438], obj retained it in an extra frame slot).
     unsigned short i = 0;
-    // R6: name/len at function scope (orig name=ESI,
-    // len=EBX, this=EBX, pool=EDI, i=EBP; obj rotated
-    // this/i/pool/name through EDI/EBX/EBP/EDI).
-    char *name;
-    int len;
     CBit40a bs;
     CPool00466880_40a *pool = g_004FC438_40a->m_8;
     int highest = m_30d50;
@@ -113,23 +108,29 @@ void CUnk00466880::Wrap(int to)
     for (; (int)i <= highest; ++i) {
             if (i < 1000 && m_24de4[i] == 1 &&
                 i != (unsigned short)to) {
+                // R8: block-scope name/len/v, v+b evaluated
+                // before strlen, b written directly and
+                // reused for the len byte (orig this=EBX,
+                // i=EBP, pool=EDI, setnz after v load into
+                // EDI, name=ESI, len=EBX, both byte Writes
+                // from the b slot; R6/R7 function-scope
+                // name/len rotated this/i/pool to
+                // EDI/EBX/EBP and deferred the v load past
+                // the first Write, +1).
                 unsigned char b;
                 int x;
                 bs.Reset();
                 b = pool->m_2de6c[i] != 0;
-                name = m_26d24[i];
-                len = strlen(name);
+                int v = pool->m_25d84[i]->m_3024;
+                char *name = m_26d24[i];
+                int len = strlen(name);
                 x = i;
                 bs.Write((char *)&x, 16, 1);
-                // R5: v inlined at its Write (a named v took
-                // EBP and spilled i to an extra frame slot;
-                // orig v=EDI, name=ESI, i stays in BP).
-                x = pool->m_25d84[i]->m_3024;
+                x = v;
                 bs.Write((char *)&x, 32, 1);
-                *(unsigned char *)&x = b;
-                bs.Write((char *)&x, 8, 1);
-                *(unsigned char *)&x = (unsigned char)len;
-                bs.Write((char *)&x, 8, 1);
+                bs.Write((char *)&b, 8, 1);
+                b = (unsigned char)len;
+                bs.Write((char *)&b, 8, 1);
                 bs.Write2(name, (unsigned char)len);
                 ((CNet40a *volatile &)g_004FC438_40a)
                     ->Send00493C10(g_sz004BB2B8_40a, &bs, to, 2);
@@ -188,7 +189,10 @@ unsigned short CUnk00466C00::Wrap(int a, int b, const char *name)
     // first, then xor).
     // R7: &row[0] address form (orig lea edi,dst before
     // xor eax,eax; plain row decay hoisted the xor).
-    memset(&m_6000[i][0], 0, 1000);
+    // R8: dst in a named pointer local first (R6/R7 inline
+    // forms still hoisted xor eax,eax ahead of lea edi).
+    unsigned char *dst = &m_6000[i][0];
+    memset(dst, 0, 1000);
     p = (CObj00466C00_40a *)Helper004A1F7C_40a(1, 0x3f);
     s = (char *)Helper004A1F7C_40a(1, 0x401);
     if (!p || !s)
@@ -366,9 +370,6 @@ struct CPkt00467860_40a {
     unsigned char m_25;
     unsigned char m_26;
     unsigned char m_27;
-    // R7: tail slot for the missing frame dword (orig bs
-    // at esp+0x14c, obj esp+0x148, all else same size).
-    int m_28;
 };
 #pragma pack(pop)
 
@@ -384,6 +385,11 @@ void CUnk00467860::Wrap(int id, int to)
     // angle branch outlined past ret); back to the R3 form
     // with pkt declared before bs for the 4-byte frame shift
     // (orig bs at esp+0x14c, obj was esp+0x148).
+    // R8: firstLen declared before pkt and the R7 pkt
+    // tail slot dropped (orig pkt.m_12 at esp+0x22, obj
+    // esp+0x1e with bs/frame already right: the missing
+    // dword sits below pkt, not at its tail).
+    int firstLen;
     CPkt00467860_40a pkt;
     CBit40a bs;
     CElem00467860_40a *elem = m_3f54[(unsigned short)id];
@@ -396,10 +402,16 @@ void CUnk00467860::Wrap(int id, int to)
         // R6: non-compound adjust (orig fst pkt.m_12, fcomp,
         // fld reload, fadd const; += loaded the const first)
         // plus firstLen below for the missing frame slot.
+        // R8: volatile reload of pkt.m_12 in the adjust
+        // (orig fst/fcomp/fld reload/fadd const/fstp; obj
+        // kept the value on the x87 stack and emitted
+        // fld const/fadd mem).
         if (pkt.m_12 < g_f004B2700_40a)
-            pkt.m_12 = pkt.m_12 + g_f004BB338_40a;
+            pkt.m_12 = *(volatile float *)&pkt.m_12 +
+                       g_f004BB338_40a;
         else if (pkt.m_12 >= g_f004BB338_40a)
-            pkt.m_12 = pkt.m_12 - g_f004BB338_40a;
+            pkt.m_12 = *(volatile float *)&pkt.m_12 -
+                       g_f004BB338_40a;
     } else {
         pkt.m_12 = elem->m_92;
     }
@@ -420,7 +432,7 @@ void CUnk00467860::Wrap(int id, int to)
     bs.Write2((char *)&pkt, 0x28);
     bs.Write2(elem->m_b7, 0x17);
     g_004FC438_40a->Send00493C10(g_sz004BB334_40a, &bs, to, 2);
-    int firstLen = strlen(elem->m_ce);
+    firstLen = strlen(elem->m_ce);
     if (firstLen != 0) {
         CBit40a bs2;
         int x;
@@ -713,8 +725,15 @@ void CUnk00468540::Process()
                     // loop, +16; literal szTmp[-1] was -8;
                     // orig lea edi,szTmp/xor ecx/mov
                     // cl,[eax-1]/dec eax peeled form).
-                    if (szTmp[strlen(szTmp) - 1] == '\r') {
-                        szTmp[strlen(szTmp) - 1] = 0;
+                    // R8: end pointer at szTmp with an
+                    // unsigned-char load (orig mov esi,p /
+                    // lea edi,szTmp / xor ecx,ecx / mov
+                    // eax,edi / mov cl,[eax-1] / dec eax /
+                    // cmp cl,0xd; double strlen was +25,
+                    // literal szTmp[-1] was -8).
+                    char *e = szTmp;
+                    if ((unsigned char)e[-1] == '\r') {
+                        e[-1] = 0;
                     } else {
                         szTmp[0] = 0;
                     }
@@ -913,7 +932,10 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
         // R6: w[i-16] first in the sum (obj loaded w[i-2]
         // into ECX before w[i-15] into EAX, swapping the
         // s0/s1 registers vs orig).
-        w[i] = w[i - 16] + s0 + s1 + w[i - 7];
+        // R8: sum in orig add order s0+s1+w[i-16]+w[i-7]
+        // (volatile loads now pin x15/x2 order, but obj
+        // still computed s1 first with w[i-16] leading).
+        w[i] = s0 + s1 + w[i - 16] + w[i - 7];
     }
     unsigned int a = ctx->m_4c[0];
     unsigned int b = ctx->m_4c[1];
@@ -959,7 +981,10 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
     // R7: i initialized in declaration, memset dst inline
     // (register hint + dst local saved EDI at entry; orig
     // push esi, i=EAX, push edi after inc eax).
-    unsigned int i = ctx->m_40;
+    // R8: register hint alone, inline memset dst kept
+    // (orig i=EAX, lea edi after shr ecx; obj i=EDX with
+    // lea hoisted; R6 paired the hint with a named dst).
+    register unsigned int i = ctx->m_40;
     ctx->m_0[i] = 0x80;
     // R5: ++i merged into the inner tests (orig i in EAX,
     // inc eax between the two cmp 0x38; obj kept i in EDX
@@ -1046,10 +1071,14 @@ void CUnk0046A1C0::Insert(int *pos, unsigned int count, const int &val)
     // eax=val, edx=begin, ecx=[eax] interleaved; capacity
     // first put EBX save at entry).
     int v = val;
-    unsigned int capacity = Capacity();
+    // R8: count test before the capacity declaration
+    // (orig push ecx v-slot, capacity=EAX, begin=EDX,
+    // count=EDI; capacity-first put capacity=EDI and
+    // count=EBX with an entry push ebx).
     if (!count) {
         return;
     }
+    unsigned int capacity = Capacity();
     if (0x3fffffff - Size() < count) {
         Method0046A0C0();
     }
@@ -1313,6 +1342,11 @@ int CUnk0046C8A0::Method(int a1, int a2, int a3, CArg40c *s)
     // regs / dead param slot, m_0/m_4 loaded via s at push.
     // R4: declaration in ascending field order (slot order
     // descending from idx; v8 gets EBP, result lowest).
+    // R8: result declared first, v28 last (orig result
+    // lowest local [esp+0x10], v28 dead param slot
+    // [esp+0x44]; both R5-R7 orders put result in the
+    // param slot, +3 from the disp32 result load).
+    int result = 0;
     int idx;
     int v8 = s->m_8;
     int vc = s->m_c;
@@ -1322,14 +1356,7 @@ int CUnk0046C8A0::Method(int a1, int a2, int a3, CArg40c *s)
     int v1c = s->m_1c;
     int v20 = s->m_20;
     int v24 = s->m_24;
-    // R5: result/v28 declaration positions swapped (only
-    // their two slots were exchanged vs orig).
-    // R6: result assigned after the v28 load (orig v28 in
-    // the dead param slot, result in the lowest local;
-    // obj had the two slots exchanged).
-    int result;
     int v28 = s->m_28;
-    result = 0;
     // R7: i seeded from result (orig xor esi,esi shared
     // for result store and loop i; obj +3 separate zero).
     for (int i = result; i < 16; i++) {
@@ -1371,10 +1398,13 @@ void Func0046D3A0(char *out, int size, double val, int width, int prec,
     // the digit loop (orig xor ebp,ebp sign, xor esi,esi i
     // after fld st0, size in EBX; R5 sign=comparison merged
     // sign/i into ESI).
+    // R8: p/i declared before sign/digit (orig sign=EBP,
+    // size=EBX, p=EDI, i=ESI, 10 in ECX; obj rotated to
+    // sign=ESI, size=EBP, i=ECX, 10 in EBX, +15).
+    char *p = out;
+    int i;
     int sign = 0;
     int digit;
-    int i;
-    char *p = out;
     if (prec < 0)
         prec = 6;
     if (size < 3) {
@@ -1484,8 +1514,13 @@ int Func0046D680(char *out, int size, int *fmt, void *amx, int *params,
     int idx;
     int maxparam;
     int remaining;
-    remaining = size;
+    // R8: maxparam/remaining/idx assignment order plus a
+    // function-scope str (orig frame 0x60, remaining
+    // ebp-4, maxparam ebp-8, idx=EDI, fmt=ECX; obj frame
+    // 0x5c, maxparam ebp-0xc, idx=ESI, params=EBX, +31).
+    char *str;
     maxparam = (unsigned int)params[0] >> 2;
+    remaining = size;
     idx = *paramidx;
     while ((char)*fmt) {
         if (remaining <= 0)
@@ -1571,7 +1606,7 @@ int Func0046D680(char *out, int size, int *fmt, void *amx, int *params,
                     Helper00403100_40c(amx, params[idx], &addr);
                     Helper004031D0_40c(addr, &len);
                     if (len > 0) {
-                        char *str = (char *)_alloca(len + 1);
+                        str = (char *)_alloca(len + 1);
                         if (str) {
                             Helper00403350_40c(str, addr, 0, len + 1);
                             char *esc = Helper004189D0_40c(g_sz004BC034_40c, str);
@@ -1617,6 +1652,10 @@ int CUnk0046F310::Method(int a1, int a2, int a3, CArg40c *s)
     // regs / dead param slot, m_0/m_4 loaded via s at push.
     // R4: declaration in ascending field order (v8/vc get
     // EBX/EBP, result lowest slot, idx highest).
+    // R8: result declared first, v28 last (orig result
+    // lowest local, mov [esp+0x1c],0 after the pushes,
+    // v28 dead param slot; R7 order swapped the slots).
+    int result = 0;
     int idx;
     int v8 = s->m_8;
     int vc = s->m_c;
@@ -1626,16 +1665,7 @@ int CUnk0046F310::Method(int a1, int a2, int a3, CArg40c *s)
     int v1c = s->m_1c;
     int v20 = s->m_20;
     int v24 = s->m_24;
-    // R5: result/v28 declaration positions swapped (only
-    // their two slots were exchanged vs orig).
-    // R6: result assigned after the v28 load (orig v28 in
-    // the dead param slot, result in the lowest local;
-    // obj had the two slots exchanged).
     int v28 = s->m_28;
-    // R7: result initialized after v28 load (orig mov
-    // [esp+0x1c],0 interleaved after FindPublic pushes;
-    // obj stored v24 there first).
-    int result = 0;
     if (!Helper00401710_40c(this, g_sz004BBF14_40c, &idx)) {
         Helper00401C50_40c(this, v28);
         Helper00401C50_40c(this, v24);
@@ -1791,7 +1821,11 @@ struct CObjArg40c {
 };
 
 // ---- 0x00470070 (create object, fixed timeout, door models x3) ----
-unsigned short Func00470070(CObjArg40c *s)
+// R8: leading amx param (orig loads s from the second
+// stack slot [esp+0x18] after sub 0xc/push esi; the
+// one-param form loaded it from [esp+0x14], +1).
+// Coordinator: mangling ?Func00470070@@YAGPAXPAUCObjArg40c@@@Z.
+unsigned short Func00470070(void *amx, CObjArg40c *s)
 {
     int id;
     CVec40c vec;
@@ -1827,7 +1861,10 @@ unsigned short Func00470070(CObjArg40c *s)
 }
 
 // ---- 0x004701c0 (create object, param timeout, attach if big) ----
-unsigned short Func004701C0(CObjArg40c *s)
+// R8: leading amx param (orig loads s from the second
+// stack slot [esp+0x1c] after sub 0xc/push ebx/push esi).
+// Coordinator: mangling ?Func004701C0@@YAGPAXPAUCObjArg40c@@@Z.
+unsigned short Func004701C0(void *amx, CObjArg40c *s)
 {
     int size = s->m_0 / 4;
     int timeout = s->m_20;
@@ -1928,12 +1965,11 @@ int Func00474420(void *amx, int *params)
     int count;
     int i;
     int *param;
-    int sz;
-    int slen;
-    int saddr;
-    char *str;
     int *addrPtr;
-    void *arr;
+    // R8: 'a'/'s' branch locals block-scoped below (orig
+    // frame 0x440, addr ebp-8, params=EBX; function-scope
+    // sz/slen/saddr/str/arr gave frame 0x448, addr
+    // ebp-0x30, params in ECX, -14).
     int big[0x100];
     if ((unsigned int)params[0] < 8) {
         Helper00491FA0_40c(g_sz004BE6EC_40c, params[0]);
@@ -2012,7 +2048,8 @@ int Func00474420(void *amx, int *params)
                 char c = format[i];
                 param--;
                 if (c == 'a') {
-                    sz = *(int *)Helper0046FCA0_40c(amx, param[1]);
+                    int sz = *(int *)Helper0046FCA0_40c(amx, param[1]);
+                    void *arr;
                     if (!Helper00403150_40c(target, sz, addrPtr,
                                             &arr)) {
                         memcpy(arr, Helper0046FCA0_40c(amx, param[0]),
@@ -2022,7 +2059,9 @@ int Func00474420(void *amx, int *params)
                         addrPtr++;
                     }
                 } else if (c == 's') {
-                    str = 0;
+                    char *str = 0;
+                    int saddr;
+                    int slen;
                     Helper00403100_40c(amx, param[0], &saddr);
                     Helper004031D0_40c(saddr, &slen);
                     if (slen > 0) {
@@ -2204,11 +2243,10 @@ int Func004747D0_40d(void *amx, int *params)
     int len2;
     int retval;
     int idx;
-    int size;
-    int cell3;
-    int *dest;
-    int len3;
-    char *str;
+    // R8: 'a'/'s' branch locals block-scoped below (orig
+    // frame 0x430, params=ESI; function-scope
+    // size/cell3/dest/len3/str gave frame 0x438 and
+    // params in ECX, -5).
     int i;
     int *addrPtr;
     int count;
@@ -2280,7 +2318,8 @@ int Func004747D0_40d(void *amx, int *params)
             char c = format[i];
             p--;
             if (c == 'a') {
-                size = *Helper40d_0046FCA0(amx, p[1]);
+                int size = *Helper40d_0046FCA0(amx, p[1]);
+                int *dest;
                 if (Helper40d_00403150(amx, size, addrPtr, &dest) == 0) {
                     memcpy(dest, Helper40d_0046FCA0(amx, *p),
                            size * sizeof(int));
@@ -2289,6 +2328,9 @@ int Func004747D0_40d(void *amx, int *params)
                     addrPtr++;
                 }
             } else if (c == 's') {
+                int cell3;
+                int len3;
+                char *str;
                 Helper40d_00403100(amx, *p, &cell3);
                 Helper40d_004031D0(cell3, &len3);
                 str = 0;
@@ -2333,27 +2375,29 @@ int Func00474E80_40d(void *amx, int *params)
     // str1 -0x14, len -0x18, len2 -0x1c, pool -0x20,
     // b word -0x24, a byte -0x28; int a/b gave movzx
     // loads and a sar-based color transform, +10).
-    CObjPool40d *pool;
-    int len2;
-    int len;
-    char *str1;
-    int cell2;
-    int cell;
-    unsigned short id;
+    // R8: declaration in orig slot order, a as an int
+    // with a byte store (orig color ebp-4, id -8, cell
+    // -0xc, cell2 -0x10, str1 -0x14, len -0x18, len2
+    // -0x1c, pool -0x20, b word -0x24, a byte -0x28;
+    // obj packed a at ebp-1 and rotated every slot, +10).
     int color;
+    unsigned short id;
+    int cell;
+    int cell2;
+    char *str1;
+    int len;
+    int len2;
+    CObjPool40d *pool;
+    unsigned short b;
+    int a;
     char *str2;
     CObj40d *obj;
-    // R6: a/b declared last (R5 first-declared byte packed
-    // at ebp-1 and shifted every slot; orig a ebp-0x28,
-    // b ebp-0x24).
-    unsigned char a;
-    unsigned short b;
     pool = g_004FC438_40d->m_14;
     if (!pool) {
         return 0;
     }
     id = (unsigned short)params[1];
-    a = (unsigned char)params[2];
+    *(unsigned char *)&a = (unsigned char)params[2];
     b = (unsigned short)params[3];
     color = params[6];
     Helper40d_00403100(amx, params[4], &cell);
@@ -2476,12 +2520,16 @@ int Func00477ED0_40d(void *amx, int *params)
     // R7: cell declared last, no zero inits (orig cell in
     // dead params slot ebp+0xc, cell2 -4, str1 -8, len
     // -0xc, len2 -0x10, str2=EDI; obj cell at ebp-4).
-    int len2;
-    int len;
-    char *str1;
-    char *str2;
-    int cell2;
+    // R8: cell/cell2/str1/len/len2/str2 declaration
+    // order (orig cell dead params slot ebp+0xc, cell2
+    // ebp-4, str1 ebp-8, len ebp-0xc, len2 ebp-0x10,
+    // str2=EDI; obj rotated cell/str1/cell2 slots).
     int cell;
+    int cell2;
+    char *str1;
+    int len;
+    int len2;
+    char *str2;
     Helper40d_00403100(amx, params[1], &cell);
     Helper40d_004031D0(cell, &len);
     if (len > 0) {
@@ -2562,14 +2610,19 @@ int Func00478240_40d(void *amx, int *params)
         // R6: early return on long name with bs declared
         // first (obj used lea ebp,[esp-0x70] frame and a
         // shared return tail, +13; orig plain ebp frame).
-        if (strlen(str) <= 0x1f) {
-            strcpy(name, str);
-            bs.Write2_40d(str, 0x20);
-            ((CNet40du *)g_004FC438_40d)
-                ->Send00493C10_40d(g_sz004BE878_40d, &bs,
-                                   (unsigned short)params[1], 2);
-            return 1;
+        // R8: early return on long name (orig jbe to the
+        // success block with the dtor/xor/jmp return-0
+        // tail inline; R7 inverted form ja'd to a shared
+        // tail at the end, +8). bs frame unchanged.
+        if (strlen(str) > 0x1f) {
+            return 0;
         }
+        strcpy(name, str);
+        bs.Write2_40d(str, 0x20);
+        ((CNet40du *)g_004FC438_40d)
+            ->Send00493C10_40d(g_sz004BE878_40d, &bs,
+                               (unsigned short)params[1], 2);
+        return 1;
     }
     return 0;
 }
@@ -2589,8 +2642,11 @@ int Func004784B0_40d(void *amx, int *params)
     // (orig re-tests cmp ax,1000 and stores 0 to the
     // player slot; the ternary form was optimized away,
     // -23). Decl order for cell ebp-4, player -8, len -0xc.
-    int len;
+    // R8: player declared before len (orig cell ebp-4,
+    // player ebp-8, len ebp-0xc; obj swapped player/len
+    // slots, -1).
     CPlayer40d *player;
+    int len;
     int cell;
     // R6: volatile params reload (orig re-tests cmp ax,1000
     // and stores 0 to the player slot; obj proved the guard
@@ -2637,7 +2693,11 @@ int Func004793F0_40d(void *amx, int *params)
     // str1 -8, flag -0xc, len -0x10, p2 -0x14, p1 -0x18).
     int cell;
     char *str1;
-    unsigned char flag;
+    // R8: flag as an int with byte stores (orig byte
+    // stores to ebp-0xc but a dword load for the call;
+    // unsigned char packed flag at ebp-1 and shifted
+    // cell/len slots, +2).
+    int flag;
     int len;
     int p2;
     int p1;
@@ -2648,7 +2708,7 @@ int Func004793F0_40d(void *amx, int *params)
     }
     p1 = params[1];
     p2 = params[2];
-    flag = 0;
+    *(unsigned char *)&flag = 0;
     Helper40d_00403100(amx, params[3], &cell);
     Helper40d_004031D0(cell, &len);
     if (len > 0) {
@@ -2691,7 +2751,7 @@ int Func004793F0_40d(void *amx, int *params)
     // R7: strlen direct in condition (orig test str3 /
     // strlen / jnz skip flag; len-slot store was +2).
     if (!str3 || strlen(str3) == 0) {
-        flag = 1;
+        *(unsigned char *)&flag = 1;
     }
     return g_004FC438_40d->m_38->Method004816D0_40d(p1, p2, str1, str2, 0,
                                                     flag, amx, str3);

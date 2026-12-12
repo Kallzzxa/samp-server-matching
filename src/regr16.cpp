@@ -172,7 +172,17 @@ extern __declspec(dllimport) int __stdcall Import004B2058(
 // should claim its callee-saved seat (EBP) at function entry
 // in the prolog interleave, not be rematerialised from the
 // parameter slot after the GetACP call.
-void *Func004092D0(char *const s)
+// Round 8: R7 register alias inert (identical obj: push
+// ebx/ebp/esi/edi, call GetACP, mov ebp,[esp+0x14]). The load
+// is deferred because the plain parameter home is known
+// unchanged across the call. Make the parameter top-level
+// VOLATILE (char *volatile / unsigned short *volatile --
+// mangling RAD/RAG, coordinator row update): the single
+// volatile read `str = s` cannot be moved across the GetACP
+// call, so it must materialise in the prolog interleave
+// (orig push ebx/ebp, mov ebp,[esp+0xc], push esi/edi).
+// Register alias kept so the volatile read seats EBP once.
+void *Func004092D0(char *volatile s)
 {
     register char *str = s;
     void *buf;
@@ -192,7 +202,7 @@ void *Func004092D0(char *const s)
     return buf;
 }
 
-void *Func00409340(unsigned short *const s)
+void *Func00409340(unsigned short *volatile s)
 {
     register unsigned short *str = s;
     void *buf;

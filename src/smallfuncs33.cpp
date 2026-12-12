@@ -177,33 +177,43 @@ extern char g00478C10_004FC400[];
 
 int Func00478C10(void *amx, int *params)
 {
+    // R8: amx_StrParam macro-block shape -- cell/len block-scoped
+    // per extraction (orig add esp,0x10 cleanup at each block end,
+    // str=EBX/len=EDI; R7 function-scope cell/len merged cleanup
+    // to add esp,0x24 and swapped EBX/EDI).
     char *str;
     char *str2;
-    int cell;
-    int len;
-    Helper00403100(amx, params[1], &cell);
-    Helper004031D0(cell, &len);
-    if (len > 0) {
-        str = (char *)_alloca(len + 1);
-        if (str) {
-            Helper00403350(str, cell, 0, len + 1);
-            Helper00403100(amx, params[2], &cell);
-            Helper004031D0(cell, &len);
-            if (len > 0) {
-                str2 = (char *)_alloca(len + 1);
-                if (str2) {
-                    Helper00403350(str2, cell, 0, len + 1);
-                } else {
-                    str2 = g00478C10_004FC400;
-                }
-            } else {
-                str2 = g00478C10_004FC400;
-            }
-            return g00478C10_004FC480.Method00478C10_0049EF10(str, str2,
-                                                               0) != 0;
+    {
+        int cell;
+        int len;
+        Helper00403100(amx, params[1], &cell);
+        Helper004031D0(cell, &len);
+        if (len > 0) {
+            str = (char *)_alloca(len + 1);
+            if (str)
+                Helper00403350(str, cell, 0, len + 1);
+        } else {
+            str = 0;
         }
     }
-    return 0;
+    if (!str)
+        return 0;
+    {
+        int cell;
+        int len;
+        Helper00403100(amx, params[2], &cell);
+        Helper004031D0(cell, &len);
+        if (len > 0) {
+            str2 = (char *)_alloca(len + 1);
+            if (str2)
+                Helper00403350(str2, cell, 0, len + 1);
+            else
+                str2 = g00478C10_004FC400;
+        } else {
+            str2 = g00478C10_004FC400;
+        }
+    }
+    return g00478C10_004FC480.Method00478C10_0049EF10(str, str2, 0) != 0;
 }
 
 // ---- 0x00479bf0 ----
@@ -216,34 +226,47 @@ extern CBan00479BF0 *g00479BF0_004FC444;
 
 int Func00479BF0(void *amx, int *params)
 {
-    char *str;
-    char *str2;
+    // R8: macro-block extraction (see 478c10; orig len=EDI,
+    // str=EBX, per-block add esp,0x10 cleanup).
     int p1;
     int p2;
-    int len;
-    int cell;
+    char *str;
+    char *str2;
     if (g00479BF0_004FC444) {
         p1 = params[1];
         p2 = params[2];
-        Helper00403100(amx, params[3], &cell);
-        Helper004031D0(cell, &len);
-        if (len > 0) {
-            str = (char *)_alloca(len + 1);
-            if (str) {
-                Helper00403350(str, cell, 0, len + 1);
-                Helper00403100(amx, params[4], &cell);
-                Helper004031D0(cell, &len);
-                if (len > 0) {
-                    str2 = (char *)_alloca(len + 1);
-                    if (str2) {
-                        Helper00403350(str2, cell, 0, len + 1);
-                        return g00479BF0_004FC444
-                            ->Method00479BF0_00497170(1, -1, p1, p2, str,
-                                                      str2, 0, 0);
-                    }
-                }
+        {
+            int cell;
+            int len;
+            Helper00403100(amx, params[3], &cell);
+            Helper004031D0(cell, &len);
+            if (len > 0) {
+                str = (char *)_alloca(len + 1);
+                if (str)
+                    Helper00403350(str, cell, 0, len + 1);
+            } else {
+                str = 0;
             }
         }
+        if (!str)
+            return 0;
+        {
+            int cell;
+            int len;
+            Helper00403100(amx, params[4], &cell);
+            Helper004031D0(cell, &len);
+            if (len > 0) {
+                str2 = (char *)_alloca(len + 1);
+                if (str2)
+                    Helper00403350(str2, cell, 0, len + 1);
+            } else {
+                str2 = 0;
+            }
+        }
+        if (!str2)
+            return 0;
+        return g00479BF0_004FC444->Method00479BF0_00497170(1, -1, p1, p2,
+                                                           str, str2, 0, 0);
     }
     return 0;
 }
@@ -258,36 +281,48 @@ extern CBan00479CF0 *g00479CF0_004FC444;
 
 int Func00479CF0(void *amx, int *params)
 {
-    char *str;
-    char *str2;
+    // R8: macro-block extraction (see 478c10).
     int p1;
     int p2;
     int p3;
-    int len;
-    int cell;
+    char *str;
+    char *str2;
     if (g00479CF0_004FC444) {
         p1 = params[1];
         p2 = params[2];
         p3 = params[3];
-        Helper00403100(amx, params[4], &cell);
-        Helper004031D0(cell, &len);
-        if (len > 0) {
-            str = (char *)_alloca(len + 1);
-            if (str) {
-                Helper00403350(str, cell, 0, len + 1);
-                Helper00403100(amx, params[5], &cell);
-                Helper004031D0(cell, &len);
-                if (len > 0) {
-                    str2 = (char *)_alloca(len + 1);
-                    if (str2) {
-                        Helper00403350(str2, cell, 0, len + 1);
-                        return g00479CF0_004FC444
-                            ->Method00479CF0_00497170(2, p1, p2, p3, str,
-                                                      str2, 0, 0);
-                    }
-                }
+        {
+            int cell;
+            int len;
+            Helper00403100(amx, params[4], &cell);
+            Helper004031D0(cell, &len);
+            if (len > 0) {
+                str = (char *)_alloca(len + 1);
+                if (str)
+                    Helper00403350(str, cell, 0, len + 1);
+            } else {
+                str = 0;
             }
         }
+        if (!str)
+            return 0;
+        {
+            int cell;
+            int len;
+            Helper00403100(amx, params[5], &cell);
+            Helper004031D0(cell, &len);
+            if (len > 0) {
+                str2 = (char *)_alloca(len + 1);
+                if (str2)
+                    Helper00403350(str2, cell, 0, len + 1);
+            } else {
+                str2 = 0;
+            }
+        }
+        if (!str2)
+            return 0;
+        return g00479CF0_004FC444->Method00479CF0_00497170(2, p1, p2, p3,
+                                                           str, str2, 0, 0);
     }
     return 0;
 }
@@ -306,39 +341,52 @@ extern CBan00479DF0 *g00479DF0_004FC444;
 
 int Func00479DF0(void *amx, int *params)
 {
+    // R8: macro-block extraction; y/z declared after the blocks
+    // so their byte slots overlay cell/len (orig frame 0x18,
+    // y at [ebp-8], z at [ebp-4]; R7 frame 0x1c, own slots).
     int p1;
     int p2;
     int p3;
     char *str;
     char *str2;
-    int len;
-    int cell;
-    unsigned char y;
-    unsigned char z;
     if (g00479DF0_004FC444) {
         p1 = params[1];
         p2 = params[2];
         p3 = params[3];
-        Helper00403100(amx, params[4], &cell);
-        Helper004031D0(cell, &len);
-        if (len > 0) {
-            str = (char *)_alloca(len + 1);
-            if (str) {
-                Helper00403350(str, cell, 0, len + 1);
-                Helper00403100(amx, params[5], &cell);
-                Helper004031D0(cell, &len);
-                if (len > 0) {
-                    str2 = (char *)_alloca(len + 1);
-                    if (str2) {
-                        Helper00403350(str2, cell, 0, len + 1);
-                        y = *(unsigned char *)&params[6];
-                        z = *(unsigned char *)&params[7];
-                        return g00479DF0_004FC444->Method00479DF0_00497170(
-                            2, p1, p2, p3, str, str2, y, z);
-                    }
-                }
+        {
+            int cell;
+            int len;
+            Helper00403100(amx, params[4], &cell);
+            Helper004031D0(cell, &len);
+            if (len > 0) {
+                str = (char *)_alloca(len + 1);
+                if (str)
+                    Helper00403350(str, cell, 0, len + 1);
+            } else {
+                str = 0;
             }
         }
+        if (!str)
+            return 0;
+        {
+            int cell;
+            int len;
+            Helper00403100(amx, params[5], &cell);
+            Helper004031D0(cell, &len);
+            if (len > 0) {
+                str2 = (char *)_alloca(len + 1);
+                if (str2)
+                    Helper00403350(str2, cell, 0, len + 1);
+            } else {
+                str2 = 0;
+            }
+        }
+        if (!str2)
+            return 0;
+        unsigned char y = *(unsigned char *)&params[6];
+        unsigned char z = *(unsigned char *)&params[7];
+        return g00479DF0_004FC444->Method00479DF0_00497170(2, p1, p2, p3,
+                                                           str, str2, y, z);
     }
     return 0;
 }
@@ -411,6 +459,11 @@ struct CNet0047B650 {
                                   int id, int type);
 };
 extern CNet0047B650 *g0047B650_004FC438;
+
+// R8: widening through a ushort parameter emits xor reg,reg /
+// mov reg16 (orig at 47b650/47b730/485db0); direct int w =
+// ushort load emitted movzx (-2 per site in R7).
+static __forceinline int U16_0047B650(unsigned short v) { return v; }
 extern char g0047B650_004BE8E4[];
 
 int Func0047B650(void *amx, int *params)
@@ -420,9 +473,9 @@ int Func0047B650(void *amx, int *params)
         CByte0047B650 y;
         int w;
     } v;
-    v.w = *(unsigned short *)&params[1];
+    v.w = U16_0047B650((unsigned short)params[1]);
     bs.Write0047B650_0044DF40((char *)&v.w, 16, 1);
-    v.w = *(unsigned short *)&params[2];
+    v.w = U16_0047B650((unsigned short)params[2]);
     bs.Write0047B650_0044DF40((char *)&v.w, 16, 1);
     v.y.m_0 = *(unsigned char *)&params[3];
     bs.Write0047B650_0044DF40((char *)&v.y, 8, 1);
@@ -456,9 +509,9 @@ int Func0047B730(void *amx, int *params)
         CByte0047B730 y;
         int w;
     } v;
-    v.w = *(unsigned short *)&params[2];
+    v.w = U16_0047B650((unsigned short)params[2]);
     bs.Write0047B730_0044DF40((char *)&v.w, 16, 1);
-    v.w = *(unsigned short *)&params[3];
+    v.w = U16_0047B650((unsigned short)params[3]);
     bs.Write0047B730_0044DF40((char *)&v.w, 16, 1);
     v.y.m_0 = *(unsigned char *)&params[4];
     bs.Write0047B730_0044DF40((char *)&v.y, 8, 1);
@@ -554,20 +607,24 @@ int Func0047D7A0(void *amx, int *params)
 {
     unsigned short w;
     CBit0047D7A0 bs;
+    // R8: params alias local live across the bs ctor (orig push
+    // esi before lea ecx,bs; R7 saved esi lazily after pool test,
+    // shifting bs/w slots by 4).
+    int *par = params;
     CPool0047D7A0 *pool = g_p0047D7A0_004FC438->m_8;
-    if (pool && (unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
-        int flag = params[2];
-        w = (unsigned short)params[1];
+    if (pool && (unsigned short)par[1] < 1000 &&
+        pool->m_24de4[(unsigned short)par[1]]) {
+        int flag = par[2];
+        w = (unsigned short)par[1];
         bs.Write((char *)&w, 16, 1);
         if (flag ||
-            pool->m_2de6c[(unsigned short)params[1]]) {
+            pool->m_2de6c[(unsigned short)par[1]]) {
             g_p0047D7A0_004FC438->SendC00493A40(
                 g_sz0047D7A0_004BE944, &bs,
-                (unsigned short)params[1], 2);
+                (unsigned short)par[1], 2);
         }
         g_p0047D7A0_004FC438->Send00493C10(
-            g_sz0047D7A0_004BE944, &bs, (unsigned short)params[1], 2);
+            g_sz0047D7A0_004BE944, &bs, (unsigned short)par[1], 2);
     }
     return 1;
 }
@@ -733,7 +790,7 @@ void CUnk00485DB0::Wrap(char *p)
         } v;
         v.y.m_0 = 0xce;
         bs.Write((char *)&v.y, 8, 1);
-        v.w = m_2d53;
+        v.w = U16_0047B650(m_2d53);
         bs.Write((char *)&v.w, 16, 1);
         bs.Write2(p, 0x28);
         g_p00485DB0_004FC438->Send00493D40(&bs, m_2d53, 0);
@@ -1174,8 +1231,11 @@ struct CUnk0048966F {
 };
 int __fastcall Func0048966F(CUnk0048966F *self, CPool0048966F *pool)
 {
+    // R8: while form (orig loop head at +0x11 with 2-byte
+    // mov edi,edi alignment pad; R7 for form emitted 1-byte nop).
     int highest = pool->m_highest;
-    for (int i = 0; i <= highest; i++) {
+    int i = 0;
+    while (i <= highest) {
         if ((unsigned short)i < 1000 &&
             pool->m_pp[(unsigned short)i]) {
             CElem0048966F *e = pool->m_pp2[(unsigned short)i];
@@ -1184,6 +1244,7 @@ int __fastcall Func0048966F(CUnk0048966F *self, CPool0048966F *pool)
                 return 1;
             }
         }
+        i++;
     }
     return 0;
 }
@@ -1209,11 +1270,13 @@ struct CUnk0048A230 {
 };
 void CUnk0048A230::Wrap(int a1, int model)
 {
-    unsigned char *p;
+    // R8: p declared in-branch with initializer (orig this=EDI,
+    // p=ESI; R7 function-scope p swapped them).
     if ((unsigned short)model >= 0x3e8 &&
         (unsigned short)model <= 0x4a9) {
         unsigned char idx = (unsigned char)(model + 0x18);
-        p = (unsigned char *)this + 0xb7 + g_table0048A230[idx];
+        unsigned char *p =
+            (unsigned char *)this + 0xb7 + g_table0048A230[idx];
         if (*p && *p - 1 == idx) {
             CBit0048A230 bs;
             unsigned short w = m_64;
@@ -1461,8 +1524,10 @@ void AnchorSmallfuncs33AC50(void *p, void *q)
 
 static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 *p)
 {
-    unsigned int d = p->m_18 - p->m_14;
+    // R8: limit declared before d (orig limit=ECX, d=EDX,
+    // interleaved loads; R7 d-first gave limit=EDX/d=ECX).
     unsigned int limit = (unsigned int)-1 - p->m_4;
+    unsigned int d = p->m_18 - p->m_14;
     if (d < limit) {
         limit = d;
     }
@@ -1575,6 +1640,40 @@ static __declspec(noinline) void Func0048AD70(CUnk0048AD70 *p)
 
 // ---- 0x0048adc0 (eax = len in orig, 9 stack args; plain ret;
 //      LzFind GetMatchesSpec2 shape) ----
+static __declspec(noinline) unsigned int *Func0048ADC0(
+    unsigned int len, unsigned int lenLimit, unsigned int matchPos,
+    unsigned int pos, unsigned char *cur, unsigned int *son,
+    unsigned int cyclicBufferPos, unsigned int cyclicBufferSize,
+    unsigned int cutValue, unsigned int *distances);
+
+// R8: shaped anchor BEFORE the callee body (as 48ac50), len
+// computed as the orig caller 48b560 does (avail clamped to
+// >= 3 in EAX); R7 end-of-TU anchor with plain load gave
+// len=ECX.
+struct CAnchor0048ADC0 {
+    unsigned char *m_0;
+    unsigned int m_4;
+    char _pad[8];
+    unsigned int m_10;
+    unsigned int m_14;
+    unsigned int m_18;
+    char _pad2[8];
+    unsigned int *m_24;
+    unsigned int *m_28;
+    unsigned int m_2c;
+    unsigned int m_30;
+};
+unsigned int *AnchorSmallfuncs33ADC0(void *p, void *q)
+{
+    CAnchor0048ADC0 *mf = (CAnchor0048ADC0 *)p;
+    unsigned int len = *(unsigned int *)q;
+    if (len < 3)
+        len = 3;
+    return Func0048ADC0(len, mf->m_10, mf->m_24[0], mf->m_4,
+                        mf->m_0, mf->m_28, mf->m_14, mf->m_18,
+                        mf->m_30, (unsigned int *)q);
+}
+
 static __declspec(noinline) unsigned int *Func0048ADC0(
     unsigned int len, unsigned int lenLimit, unsigned int matchPos,
     unsigned int pos, unsigned char *cur, unsigned int *son,
@@ -1716,10 +1815,16 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 *p, unsigned int count)
             hashValue ^= (unsigned int)p->m_0[2] << 8;
             hashValue &= p->m_2c;
             {
-                unsigned int oldPos = p->m_24[hashValue + 0x400];
-                p->m_24[hashValue + 0x400] = p->m_4;
-                p->m_24[hash2Value] = p->m_4;
-                Helper0048B7A0_0048B030(avail, oldPos, p->m_4, p->m_0,
+                // R8: hash/pos locals at the oldPos point only
+                // (orig ecx=hash base, ebx=oldPos, edi=pos, count
+                // dec in stack slot; R7 direct member access
+                // lea'd the slot address and kept count in EBX).
+                unsigned int *hash = p->m_24;
+                unsigned int oldPos = hash[hashValue + 0x400];
+                unsigned int pos = p->m_4;
+                hash[hashValue + 0x400] = pos;
+                hash[hash2Value] = pos;
+                Helper0048B7A0_0048B030(avail, oldPos, pos, p->m_0,
                                         p->m_28, p->m_14, p->m_18, p->m_30);
             }
             p->m_14++;
@@ -1767,11 +1872,15 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 *p, unsigned int count)
             unsigned int hash3Value = hashValue & 0xffff;
             hashValue ^= p->m_60[p->m_0[3]] << 5;
             hashValue &= p->m_2c;
-            unsigned int oldPos = p->m_24[hashValue + 0x10400];
-            p->m_24[hashValue + 0x10400] = p->m_4;
-            p->m_24[hash3Value + 0x400] = p->m_4;
-            p->m_24[hash2Value] = p->m_4;
-            Helper0048B850_0048B030(avail, oldPos, p->m_4, p->m_0,
+            // R8: hash/pos locals (orig eax=hash base, ebp=oldPos,
+            // ebx=pos, avail in the p arg slot; R7 lea + avail=EBP).
+            unsigned int *hash = p->m_24;
+            unsigned int oldPos = hash[hashValue + 0x10400];
+            unsigned int pos = p->m_4;
+            hash[hashValue + 0x10400] = pos;
+            hash[hash3Value + 0x400] = pos;
+            hash[hash2Value] = pos;
+            Helper0048B850_0048B030(avail, oldPos, pos, p->m_0,
                                     p->m_28, p->m_14, p->m_18, p->m_30);
             p->m_14++;
             p->m_0++;
@@ -1806,16 +1915,22 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 *p, unsigned int count)
         if (p->m_10 < 4) {
             Func0048B160((CUnk0048B160 *)p);
         } else {
+            // R8: mask/pos locals before the hash calc (orig
+            // ebp=mask then oldPos, ebx=pos; R7 no ebp push,
+            // mask as mem operand, lea slot address).
+            unsigned int mask = p->m_2c;
+            unsigned int pos = p->m_4;
             unsigned int hashValue = p->m_60[p->m_0[0]] ^ p->m_0[1];
             unsigned int hash2Value = hashValue & 0x3ff;
             hashValue ^= (unsigned int)p->m_0[2] << 8;
             unsigned int hash3Value = hashValue & 0xffff;
             hashValue ^= p->m_60[p->m_0[3]] << 5;
-            hashValue &= p->m_2c;
-            unsigned int oldPos = p->m_24[hashValue + 0x10400];
-            p->m_24[hashValue + 0x10400] = p->m_4;
-            p->m_24[hash3Value + 0x400] = p->m_4;
-            p->m_24[hash2Value] = p->m_4;
+            hashValue &= mask;
+            unsigned int *hash = p->m_24;
+            unsigned int oldPos = hash[hashValue + 0x10400];
+            hash[hashValue + 0x10400] = pos;
+            hash[hash3Value + 0x400] = pos;
+            hash[hash2Value] = pos;
             p->m_28[p->m_14] = oldPos;
             p->m_14++;
             p->m_0++;
@@ -1899,18 +2014,6 @@ __declspec(noinline) int Func0048BC40(CUnk0048BC40 *p, CProps0048BC40 *props)
     p->m_100 = copy.m_2c;
     p->m_68 = copy.m_30;
     return 0;
-}
-
-// Shaped anchor: sole caller of Func0048ADC0 (the duplicate plain
-// call in AnchorSmallfuncs33B10F3 is removed in R6 -- it poisoned
-// the static register choice toward ECX; orig len is in EAX).
-unsigned int *AnchorSmallfuncs33ADC0(void *p, void *q)
-{
-    CUnk0048B930 *mf = (CUnk0048B930 *)p;
-    unsigned int len = *(unsigned int *)q;
-    return Func0048ADC0(len, mf->m_10, mf->m_24[0], mf->m_4,
-                        mf->m_0, mf->m_28, mf->m_14, mf->m_18,
-                        mf->m_30, (unsigned int *)q);
 }
 
 // Anchor: reference every converted static register-arg function so

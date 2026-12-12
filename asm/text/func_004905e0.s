@@ -110,3 +110,6 @@
 00490721  8b e5                    MOV ESP,EBP
 00490723  5d                       POP EBP
 00490724  c3                       RET
+; jump table (inventory extension R8)
+00490725  8d 49 00 2a 06 49 00 49 06 49 00 5b 06 49 00 6e 
+00490735  06 49 00 

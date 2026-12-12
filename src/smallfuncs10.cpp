@@ -546,7 +546,11 @@ struct CElem00465EA0 {
     unsigned char m_flag[1];
     bool GetFlag(unsigned short id)
     {
-        return id < 1000 && m_flag[id];
+        // R8: reversed subscript (orig e in ECX as base,
+        // eax=movzx id as index, dl=[eax+ecx+0x155], call
+        // with no mov; R7 m_flag[id] landed e in EAX with
+        // ecx=movzx id + mov ecx,eax, obj 95 vs orig 93).
+        return id < 1000 && id[m_flag];
     }
     void Helper(int id);
 };
@@ -745,17 +749,25 @@ struct CUnk00483690 {
 #pragma pack(pop)
 
 struct CPool00483690 {
+    // R8: natural array members (orig movzx edi,ax /
+    // push ebx / ebx=m1[id] / test / pop ebx, cmp ax
+    // repeated, movzx eax,ax, edi=m2[id]; R7 char*
+    // arithmetic Gets CSE'd the bound check and movzx
+    // with p1 in EDI, obj 98 vs orig 109).
+    char _pad[0x2014];
+    void *m1[2000];
+    void *m2[2000];
     void *Get1(unsigned short id)
     {
         if (id < 2000) {
-            return *(void **)((char *)this + id * 4 + 0x2014);
+            return m1[id];
         }
         return 0;
     }
     void *Get2(unsigned short id)
     {
         if (id < 2000) {
-            return *(void **)((char *)this + id * 4 + 0x3f54);
+            return m2[id];
         }
         return 0;
     }
@@ -854,9 +866,14 @@ void __stdcall Func00463F80(int id)
                 pool->m_pp[(unsigned short)i]) {
                 CElem00463F80 *e =
                     (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
+                // R8: id-first flag address (orig e in EAX,
+                // ecx=movzx id, dl=[ecx+eax+0x14dd],
+                // mov ecx,eax; R7 e-first landed e in ECX
+                // with edx=movzx id and no mov, obj 95
+                // vs orig 97).
                 if (e && (unsigned short)id < 1024 &&
-                    *(unsigned char *)((char *)e +
-                                       (unsigned short)id + 0x14dd)) {
+                    *(unsigned char *)((unsigned short)id +
+                                       (char *)e + 0x14dd)) {
                     e->Helper(id);
                 }
             }
@@ -1305,11 +1322,17 @@ extern void __stdcall Helper00463FF0(unsigned short id);
 
 #pragma pack(push, 1)
 struct CElem004640F0 {
-    char _pad[0x1008];
+    // R8: natural 0x21-byte element (orig lea
+    // edi,[eax+0x7d] / imul edi,0x21 / mov [edi+ecx],dx
+    // word store, then int stores at [eax+0x1008..];
+    // R7 flat (char*)this+id*0x21 element with fields
+    // at 0x1008 folded the word store to [eax+0x101d],
+    // obj 130 vs orig 133).
+    char _pad[8];
     int m_8;
     int m_c;
     int m_10;
-    char _pad2[0x101d - 0x1010 - 4];
+    char _pad2[0x1d - 0x14];
     unsigned short m_word;
     char _pad3[2];
     __forceinline void Set(unsigned short w, int x, int y,
@@ -1359,8 +1382,7 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
     if (Get(id) && pool && a2 < 1000) {
         void *pe = pool->m_pp[a2];
         if (pe) {
-        CElem004640F0 *e =
-            (CElem004640F0 *)((char *)this + id * 0x21);
+        CElem004640F0 *e = &m_elem[id];
         // R7: inline Set method (orig lea edi,[eax+0x7d] /
         // imul edi,0x21 / mov [edi+ecx],dx word store first,
         // then three int stores through EDX with pool in
@@ -1660,7 +1682,16 @@ int CUnk0049F0A0::Wrap(char *name)
 
 // 0x0046fd00
 extern char g_buf0046FD00[];
-extern int Helper0046FCA0(void *amx, int value);
+// R8: callee defined in this TU as a noinline external
+// function with the original body shape (orig edx=params
+// loaded first and preserved across the 0x46fca0 call,
+// esi=amx; R7 extern declaration put params in ESI and
+// reloaded amx into EDI, same size 83, byte mismatch).
+__declspec(noinline) int Helper0046FCA0_10(void *amx, int value)
+{
+    char *base = *(char **)amx;
+    return *(int *)(base + 0x10) + (int)base + value;
+}
 extern int Helper0046D680(char *buf, int size, int a, void *amx,
                            int *params, int *idx);
 
@@ -1688,7 +1719,7 @@ char *Func0046FD00(void *amx, int *params,
     int *p = params;
     void *a = amx;
     memset(g_buf0046FD00, 0, 0x1000);
-    int r = Helper0046FCA0(a, p[idx++]);
+    int r = Helper0046FCA0_10(a, p[idx++]);
     *out = Helper0046D680(g_buf0046FD00, 0xfff, r, a, p, &idx);
     return g_buf0046FD00;
 }
@@ -1860,10 +1891,13 @@ int Func00471C40(void *amx, int *params)
     // ecx=params[2], lea eax,[ebp+0xc]; R6 a/p/v order
     // reused the amx slot for len with no push ecx and
     // params via EAX, obj 129 vs orig 130).
-    void *a = amx;
-    int v = params[2];
-    int *p = params;
-    Helper00403100(a, v, (int *)&params);
+    // R8: p assigned inside the call argument, amx
+    // direct (orig push ecx len slot, edx=amx,
+    // ebx=params, ecx=params[2], lea eax,[ebp+0xc];
+    // R7 a/v/p copies loaded params into EAX first and
+    // reused the amx slot for len, obj 129 vs orig 130).
+    int *p;
+    Helper00403100(amx, (p = params)[2], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
         Helper00403350(str, (int)params, 0, len + 1);
@@ -1894,10 +1928,12 @@ int Func004774C0(void *amx, int *params)
     // (orig edx=amx, ebx=params, ecx=params[1]; R6 a/p/v
     // order loaded params into EAX and copied to EBX with
     // amx reloaded into EAX at the tail, obj 137 vs 135).
-    void *a = amx;
-    int v = params[1];
-    int *p = params;
-    Helper00403100(a, v, (int *)&params);
+    // R8: p assigned inside the call argument, amx
+    // direct (orig edx=amx, ebx=params, ecx=params[1],
+    // lea eax,[ebp+0xc]; R7 a/v/p copies loaded params
+    // into EAX first, obj 137 vs orig 135).
+    int *p;
+    Helper00403100(amx, (p = params)[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
         Helper00403350(str, (int)params, 0, len + 1);

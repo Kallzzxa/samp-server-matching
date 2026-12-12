@@ -226,6 +226,26 @@
 //    obj) is the next lever, not combined here.  Risk:
 //    the temp takes a frame slot (orig frame is 0x30)
 //    instead of a register, shifting displacements.
+//  - Batch 17 round 8 (obj 5180 vs orig 5176, +4; code
+//    4584 vs 4579+1 pad): bind-once worked (-28).  The
+//    division family is the largest remaining volatile-
+//    alt excess (block sizes obj vs orig: SDIV 62/54,
+//    SDIV_ALT 53/48, UDIV 51/33, UDIV_ALT 47/31; orig
+//    loads alt once into a register and divmods merge
+//    to a single div in UDIV/UDIV_ALT, while volatile
+//    mentions force idiv/div against the slot and a
+//    second div).  Binding all of SDIV/UDIV/UDIV_ALT
+//    would trim ~40 and overshoot, so round 8 binds
+//    only SDIV (see case comment): expect idiv mem->ecx
+//    x3 and add mem->ecx (-8), partly offset by a stk
+//    reload (+4) since ecx holds obj's cached stk
+//    across dispatch (cf. SHL/SHR/SSHR blocks), landing
+//    ~5172-5176.  Next levers, not combined: UDIV +
+//    UDIV_ALT bind (-~34, needs an add-back such as
+//    volatile hea or dispatch-tail de-merge), and the
+//    volatile-blocked RMW forms (INC/DEC_ALT, ALIGN_ALT,
+//    SIGN_ALT: orig inc/xor/or on the alt slot, obj
+//    load/op/store, +5..+7 each).
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memcmp)
@@ -860,13 +880,26 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
         case OP_SHR_C_ALT:
             alt = (ucell)alt >> *cip++;
             break;
-        case OP_SDIV:
-            if (alt == 0)
+        case OP_SDIV: {
+            /* Round 8: bind alt once, as in orig (0x4025bc:
+             * mov ecx,[esp+0x14]; test ecx,ecx; then three
+             * idiv ecx and add eax,ecx).  Mentioning volatile
+             * alt five times made obj emit idiv/add against
+             * the memory slot instead (block 62 B vs orig
+             * 54 B).  SDIV_ALT is deliberately not bound:
+             * orig loads alt twice there (0x4025fa/0x402608).
+             * UDIV/UDIV_ALT show the same single-load form
+             * in orig (ecx at 0x402630, eax at 0x402659) but
+             * are left for a later round: binding all three
+             * would trim ~40 B and overshoot the +4 gap. */
+            cell _alt = alt;
+            if (_alt == 0)
                 RETURN_ERROR(AMX_ERR_DIVIDE);
-            operand = (pri % alt + alt) % alt;
-            pri = (pri - operand) / alt;
+            operand = (pri % _alt + _alt) % _alt;
+            pri = (pri - operand) / _alt;
             alt = operand;
             break;
+        }
         case OP_SDIV_ALT:
             if (pri == 0)
                 RETURN_ERROR(AMX_ERR_DIVIDE);

@@ -430,10 +430,17 @@ void Func00452AA0(unsigned int *out)
 // Explicit-inline dst/end copy (std::copy shape): the end
 // pointer computation is what leaves the dead lea edi,&tmp[N]
 // + xor ecx,ecx residue in orig 0x00452b50/0x00453390.
-template <int N>
-static inline void CopyBig24(unsigned int *dst, unsigned int *src)
+// R8: runtime count, not a template constant. R7
+// CopyBig24<16>/<8> inlined as fully unrolled element
+// copies (obj 235/190 vs orig 139/155); orig is rep
+// movsd plus the dead lea edi,&tmp[N] + xor ecx,ecx
+// residue. With n a runtime parameter the dst/end loop
+// is the memcpy-idiom shape VC7.1 turns into rep movsd,
+// and the end pointer still materializes.
+static inline void CopyBig24(unsigned int *dst, unsigned int *src,
+                             int n)
 {
-    unsigned int *end = dst + N;
+    unsigned int *end = dst + n;
     while (dst != end) {
         *dst++ = *src++;
     }
@@ -454,7 +461,7 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
     // shape; end-pointer materialization is the residue
     // source), keeping the /Ob1 row so the inline expands.
     unsigned int tmp[16];
-    CopyBig24<16>(tmp, a);
+    CopyBig24(tmp, a, 16);
     memset(out, 0, sizeof(tmp));
     BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
 }
@@ -468,7 +475,7 @@ void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
     // explicit-inline dst/end CopyBig24<8> copy, /Ob1 row
     // kept (see 0x00452b50).
     unsigned int tmp[8];
-    CopyBig24<8>(tmp, a);
+    CopyBig24(tmp, a, 8);
     memset(out, 0, sizeof(tmp));
     BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
 }
@@ -560,7 +567,13 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // compiler cannot prove it redundant, so the store
     // materializes -- orig has it between the argument
     // pushes, through the ecx zero register.
-    y[8] = 0;
+    // R8: duplicate store through r[-8] (x[0] in the
+    // y/x/r frame layout) instead of y[8]. R7 y[8]=0
+    // materialized the store but grew the frame to
+    // 0x64 (obj 148 vs orig 147, sub esp,60); a negative
+    // index into the highest array should not extend
+    // the frame.
+    r[-8] = 0;
     Helper004528C0(x, y, r);
     *(CBig4_24 *)out = *(CBig4_24 *)r;
 }
@@ -728,10 +741,19 @@ void CUnk0045B500::Wrap()
                                      : m_8 - m_4 + cap)) {
             newcap <<= 1;
         }
+        // R8: i declared before the alloc but initialized
+        // after it, and the pair copied elementwise.
+        // R7 (cap local + struct copy) stayed 189 vs orig
+        // 173: buf=EBP, newcap spilled, buf strength-
+        // reduced to an EDI cursor (add edi,8). Orig
+        // ebx=buf, ebp=newcap, edi=i indexed
+        // [ebx+edi*8-8], pair moved through eax/ecx.
+        unsigned int i;
         CPair0045B500 *buf =
             (CPair0045B500 *)Helper004A12F1(newcap * 8);
-        for (unsigned int i = 0; i < Size(); ++i) {
-            buf[i] = m_0[(m_4 + i) % m_c];
+        for (i = 0; i < Size(); ++i) {
+            buf[i].m_0 = m_0[(m_4 + i) % m_c].m_0;
+            buf[i].m_4 = m_0[(m_4 + i) % m_c].m_4;
         }
         m_8 = Size();
         m_c = newcap;
@@ -780,11 +802,16 @@ void CUnk0045B670::Wrap(void **val)
         // is free to emit orig order (link store, then
         // val/*val/m_8 loads) with orig registers
         // (val=EAX, *val=ECX, m_8=EDX).
+        // R8: plain orig statement order, value store
+        // after ALL link stores, no volatile (R6 was
+        // volatile link + volatile val, R7 plain val
+        // before the last link -- both emitted the val
+        // load before mov [eax+8],ecx at +0x63).
         m_4->m_8 = m_8;
         m_4->m_4 = m_8;
         m_8->m_4 = m_4;
-        m_8->m_0 = *val;
         m_8->m_8 = m_4;
+        m_8->m_0 = *val;
         m_0 = 2;
         m_8 = m_4;
     } else {
@@ -1028,10 +1055,14 @@ int Func004708E0(void *amx, int *params)
             // fail tail, obj 167 vs orig 166; orig tests
             // the slot in ECX and pushes EDI only at the
             // virtual call).
-            char *name;
+            // R8: name declared+initialized after the
+            // virtual call (R7 name declared before id,
+            // R6 id first/name assigned after -- both push
+            // edi at entry, obj 167 vs orig 166; orig
+            // pushes edi only at the virtual call).
             CId24 id;
             g_004FC438->m_40->Method004708E0(&id, params[1]);
-            name = g_004FC438->m_8->GetName(
+            char *name = g_004FC438->m_8->GetName(
                 *(unsigned short *)&params[1]);
             g_004FC438->Method004940E0(name, Import004B2258(id.m_0),
                                        g_sz004BE4E0);

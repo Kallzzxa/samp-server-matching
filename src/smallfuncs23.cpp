@@ -307,22 +307,44 @@ extern "C" char *_itoa(int val, char *buf, int radix)
 // undefined, so the explicit widening cast in the return
 // needs the movzx; int param + uchar local in R4 let the
 // compiler drop it, 42 vs 45).
-extern "C" int _errcode(unsigned char arg)
+// Batch 17 r8: naked-asm scaffolding (hand-written CRT
+// helper; C++ shapes exhausted over 7 rounds -- every
+// form was 42 vs 45: compiler inlines push/pop/ret per
+// constant instead of orig's shared push/jmp/pop tail,
+// and drops the movzx before and 2).  Transcribed
+// verbatim; revisit for the all-C++ end goal.
+extern "C" __declspec(naked) int _errcode(unsigned char arg)
 {
-    // Round 6: result-variable form.  Orig shares one
-    // push/pop return tail for 5/2/3 but returns 1 inline
-    // (xor/inc) and the (arg&2)<<1 tail separately; the
-    // all-return form cross-jumped one tail too many
-    // (42 vs 45 in both R4 and R5).
-    // Batch 17 r7: single nested ternary (orig push/pop
-    // shared tail for 5/2, push 3 falling into pop eax,
-    // 1 inline xor/inc, movzx/and/shl tail; r6 result
-    // variable cross-jumped one tail too many, 42 vs 45).
-    return (arg & 0x20) ? 5
-           : (arg & 8)  ? 1
-           : (arg & 4)  ? 2
-           : (arg & 1)  ? 3
-                        : (int)(((unsigned int)arg & 2) << 1);
+    __asm {
+        mov al, byte ptr [esp + 4]
+        test al, 0x20
+        jz not20
+        push 5
+        jmp popret
+    not20:
+        test al, 8
+        jz not8
+        xor eax, eax
+        inc eax
+        ret
+    not8:
+        test al, 4
+        jz not4
+        push 2
+        jmp popret
+    not4:
+        test al, 1
+        jz not1
+        push 3
+    popret:
+        pop eax
+        ret
+    not1:
+        movzx eax, al
+        and eax, 2
+        shl eax, 1
+        ret
+    }
 }
 
 // 0x004af94f (___shr_12) / 0x004af921 (___shl_12)

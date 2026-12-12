@@ -230,6 +230,16 @@ void CPlugins::DoAmxUnload(void *pAmx)
 // store value is not a reusable zero register candidate,
 // so orig imm stores / test compares should return and
 // ebx should die (orig pushes ecx/ebp/esi, no ebx).
+// Round 8: optimize("a",off) scoped to this function (R7
+// chained assignment still gave ebx=0, 345 vs 360).  Orig
+// reloads every field (Load for its test, hModule for each
+// GetProcAddress, dwSupportFlags for the log arg) and uses
+// imm NULL stores / test compares with no zero register --
+// the aliasing assumption is what lets obj CSE the ctor
+// zero into ebx and reuse it for NULL stores/compares.
+// Restored immediately after so matched LoadPlugins and
+// the rest of the TU are untouched.
+#pragma optimize("a", off)
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {
     // Orig zeroing shape (edx=this, ecx=0, esi after) is the
@@ -290,6 +300,7 @@ cleanup:
     delete pPluginData;
     return FALSE;
 }
+#pragma optimize("a", on)
 
 // 0x0046a740
 void CPlugins::LoadPlugins(const char *szSearchPath)
