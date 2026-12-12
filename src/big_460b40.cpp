@@ -48,44 +48,60 @@
 #define R4(v,w,x,y,z,i) z += (w^x^y) + BLK(i) + 0xCA62C1D6 + ROL(v,5); \
                         w = ROL(w,30);
 
-/* Mega batch 17 scheduler experiment, round 4 (permuter-style).
+/* Mega batch 17 scheduler experiment, round 5 (permuter-style).
  * Baseline (batch 16 / round 1): same size 7195, ndiff 163, all in
  * the BLK xor chain of rounds 19/24/32/35/40/48/51/56/64/67/72 --
  * exactly the rounds where block[0] (the disp0 [eax] operand) is a
  * xor term with i&15 in {0,3,8}.  In every affected round orig
  * consumes the block[0] term one position LATER than obj; rounds
- * 32/72 are pure preload/xor ordering swaps (mov ebx,[eax] vs
- * mov ebx,[eax+0x34] and the [eax+0x14] pair), the rest also swap
+ * 32/72 are pure preload/xor ordering swaps, the rest also swap
  * which term is preloaded into a register vs xored from memory.
  * Proven no-ops: declaration order of the block pointer vs a..e;
  * swapping the disp0 term with its neighbour in the WRITTEN xor
  * order; explicit pointer arithmetic *(block+idx) for every term
- * (round 1 -- lowers to identical IL).  Round 2's compound temp
- * chain exploded to 7680 bytes.  Round 3 (named temp preloading
- * the neighbour term in the 11 rounds, scoped declarations)
- * localized from the CI hex: size 7197 (+2; first divergence an
- * extra early BLK0 store mov [eax+0xc],edx at +0x1a0) and, worse,
- * a global cascade -- 238 instruction-diff regions vs 22 for the
- * baseline, one stack-cache home slot displaced [esp+0x1c] ->
- * [esp+0x20] (96 -> 6 uses of 0x1c, 4 -> 78 of 0x20) with spill
- * slots permuted from round 0.  The preload itself did restore
- * orig's pattern at the target rounds (11 xor reg,[eax] in both
- * orig and round-3 obj vs only 8 in baseline obj), but the scoped
- * temp declarations perturb slot allocation/scheduling globally,
- * so round 3 is reverted here.
- * Round-4 hypothesis -- reference-to-array, uniform, no extra
- * local: block is declared as unsigned long (&block)[16] bound to
- * the member array instead of an unsigned long* pointer.  The
- * baseline swap is consistent with c2 costing the bare [eax]
- * subscript node cheaper than the disp8 terms; an array-reference
- * subscript goes through a different front-end tree shape than
- * pointer subscript (which round 1 showed is canonicalized), so
- * the disp0 term may cost like the others and schedule one slot
- * later, onto orig's order, in all 11 rounds including the pure
- * ordering rounds 32/72.  No statement, local, or slot changes:
- * if it lowers to identical IL the result is the baseline ndiff
- * 163 (still better than round 3), and matched rounds keep the
- * exact plain-macro source. */
+ * (round 1); and round 4's reference-to-array declaration
+ * unsigned long (&block)[16] -- measured in ci17r4.log: obj size
+ * 7195, ndiff 163, first diff +0x7b2, obj sha256 prefix
+ * 3861f4b0863e3450, byte-identical to the baseline obj in
+ * ci16.log.  The array-reference subscript canonicalizes to the
+ * same IL as pointer subscript, so it is reverted here to keep
+ * exactly one lever vs the baseline.  Round 2's compound temp
+ * chain exploded to 7680 bytes.  Round 3 (11 scoped temp
+ * declarations preloading the neighbour term) restored orig's
+ * xor reg,[eax] pattern at the target rounds (11 in both orig
+ * and round-3 obj vs 8 in baseline obj) but cascaded globally:
+ * size 7197, 238 instruction-diff regions vs 22 baseline, one
+ * stack-cache home slot displaced [esp+0x1c] -> [esp+0x20].
+ * Round-5 hypothesis: the cascade came from the 11 scoped
+ * declarations perturbing slot allocation, not from the preload
+ * itself.  So declare ONE temp t at function scope alongside
+ * a..e (its slot, if any, is allocated in the initial frame
+ * layout) and preload by plain assignment t = block[neighbour]
+ * before each of the 11 rounds, reusing the exact neighbour
+ * choices and term positions proven in round 3 (block[3] round
+ * 19; block[5] rounds 24/35/40/51/56/67/72; block[13] rounds
+ * 32/48/64).  The other 69 rounds keep the plain macros.  If t
+ * register-allocates per round with no frame growth, this should
+ * keep round 3's local fix without its global slot displacement;
+ * if it still cascades or grows the frame, the xor ordering is a
+ * pure scheduling coin-flip for the permuter and this file should
+ * revert to the plain baseline (ndiff 163).  BLKTA/BLKTC/BLKTD
+ * put t at the A/C/D term position respectively. */
+#define BLKTA(i) (block[i&15] = ROL(t ^ block[(i+8)&15] ^ \
+                                    block[(i+2)&15] ^ block[i&15],1))
+#define BLKTC(i) (block[i&15] = ROL(block[(i+13)&15] ^ block[(i+8)&15] ^ \
+                                    t ^ block[i&15],1))
+#define BLKTD(i) (block[i&15] = ROL(block[(i+13)&15] ^ block[(i+8)&15] ^ \
+                                    block[(i+2)&15] ^ t,1))
+#define R1B(v,w,x,y,z,blk) z += ((w&(x^y))^y) + blk + 0x5A827999 + \
+                                ROL(v,5); w = ROL(w,30);
+#define R2B(v,w,x,y,z,blk) z += (w^x^y) + blk + 0x6ED9EBA1 + ROL(v,5); \
+                                w = ROL(w,30);
+#define R3B(v,w,x,y,z,blk) z += (((w|x)&y)|(w&x)) + blk + 0x8F1BBCDC + \
+                                ROL(v,5); w = ROL(w,30);
+#define R4B(v,w,x,y,z,blk) z += (w^x^y) + blk + 0xCA62C1D6 + ROL(v,5); \
+                                w = ROL(w,30);
+
 namespace RakNet {
 
 class SHA1 {
@@ -109,12 +125,11 @@ void SHA1::Transform(unsigned long * const state,
        through this instead makes block[2..15] disp32 accesses
        (this+0x7c..0xb0) and inflates the function by ~1 KB.
        Declared before a..e (decl-order swap was a proven no-op
-       for the remaining disp0 scheduling diff).  Round 4: a
-       reference-to-array instead of a pointer, to change the
-       front-end subscript shape for the disp0 term (see the
-       round-4 experiment note above). */
-    unsigned long (&block)[16] = this->block;
-    unsigned long a, b, c, d, e;
+       for the remaining disp0 scheduling diff).  Round 5: t is
+       the single function-scope preload temp (see the round-5
+       experiment note above). */
+    unsigned long *block = this->block;
+    unsigned long a, b, c, d, e, t;
 
     /* Copy buffer to block */
     memcpy(block, buffer, 64);
@@ -146,12 +161,12 @@ void SHA1::Transform(unsigned long * const state,
     R1(e,a,b,c,d,16);
     R1(d,e,a,b,c,17);
     R1(c,d,e,a,b,18);
-    R1(b,c,d,e,a,19);
+    t = block[3];  R1B(b,c,d,e,a,BLKTD(19));
     R2(a,b,c,d,e,20);
     R2(e,a,b,c,d,21);
     R2(d,e,a,b,c,22);
     R2(c,d,e,a,b,23);
-    R2(b,c,d,e,a,24);
+    t = block[5];  R2B(b,c,d,e,a,BLKTA(24));
     R2(a,b,c,d,e,25);
     R2(e,a,b,c,d,26);
     R2(d,e,a,b,c,27);
@@ -159,15 +174,15 @@ void SHA1::Transform(unsigned long * const state,
     R2(b,c,d,e,a,29);
     R2(a,b,c,d,e,30);
     R2(e,a,b,c,d,31);
-    R2(d,e,a,b,c,32);
+    t = block[13]; R2B(d,e,a,b,c,BLKTA(32));
     R2(c,d,e,a,b,33);
     R2(b,c,d,e,a,34);
-    R2(a,b,c,d,e,35);
+    t = block[5];  R2B(a,b,c,d,e,BLKTC(35));
     R2(e,a,b,c,d,36);
     R2(d,e,a,b,c,37);
     R2(c,d,e,a,b,38);
     R2(b,c,d,e,a,39);
-    R3(a,b,c,d,e,40);
+    t = block[5];  R3B(a,b,c,d,e,BLKTA(40));
     R3(e,a,b,c,d,41);
     R3(d,e,a,b,c,42);
     R3(c,d,e,a,b,43);
@@ -175,15 +190,15 @@ void SHA1::Transform(unsigned long * const state,
     R3(a,b,c,d,e,45);
     R3(e,a,b,c,d,46);
     R3(d,e,a,b,c,47);
-    R3(c,d,e,a,b,48);
+    t = block[13]; R3B(c,d,e,a,b,BLKTA(48));
     R3(b,c,d,e,a,49);
     R3(a,b,c,d,e,50);
-    R3(e,a,b,c,d,51);
+    t = block[5];  R3B(e,a,b,c,d,BLKTC(51));
     R3(d,e,a,b,c,52);
     R3(c,d,e,a,b,53);
     R3(b,c,d,e,a,54);
     R3(a,b,c,d,e,55);
-    R3(e,a,b,c,d,56);
+    t = block[5];  R3B(e,a,b,c,d,BLKTA(56));
     R3(d,e,a,b,c,57);
     R3(c,d,e,a,b,58);
     R3(b,c,d,e,a,59);
@@ -191,15 +206,15 @@ void SHA1::Transform(unsigned long * const state,
     R4(e,a,b,c,d,61);
     R4(d,e,a,b,c,62);
     R4(c,d,e,a,b,63);
-    R4(b,c,d,e,a,64);
+    t = block[13]; R4B(b,c,d,e,a,BLKTA(64));
     R4(a,b,c,d,e,65);
     R4(e,a,b,c,d,66);
-    R4(d,e,a,b,c,67);
+    t = block[5];  R4B(d,e,a,b,c,BLKTC(67));
     R4(c,d,e,a,b,68);
     R4(b,c,d,e,a,69);
     R4(a,b,c,d,e,70);
     R4(e,a,b,c,d,71);
-    R4(d,e,a,b,c,72);
+    t = block[5];  R4B(d,e,a,b,c,BLKTA(72));
     R4(c,d,e,a,b,73);
     R4(b,c,d,e,a,74);
     R4(a,b,c,d,e,75);

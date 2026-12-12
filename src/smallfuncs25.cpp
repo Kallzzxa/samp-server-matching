@@ -310,18 +310,20 @@ int CUnk0049DCC0::Wrap(float t)
         if (t >= d) {
             flag &= ~1;
             m_96 = flag;
-            // Round 4: volatile on both sides of each copy.
-            // The volatile flag store alone (round 3) did not
-            // stop obj hoisting the first copy load above
-            // and dl,0xfe (through EAX, flag store after the
-            // second load); orig is and/fstp/store, then the
-            // three copies in order through EDX. Volatile
-            // loads+stores must keep program order relative
-            // to the volatile flag store, so no load can
-            // hoist and DL is dead before the first copy.
+            // Round 4 volatile on both sides of each copy
+            // fixed the order but flipped registers (obj
+            // copies through EAX/EDX/EAX + mov eax,1 before
+            // the last store; orig all three through EDX,
+            // mov eax,1 between last load and store; same
+            // size, 4 bytes differ).  Round 5: volatile only
+            // on the FIRST copy -- that is the barrier that
+            // stops the hoist above the flag store (round 3
+            // failure); the plain second/third copies should
+            // then allocate through EDX like orig, with
+            // retval=1 materializing in EAX after.
             *(volatile int *)&m_3a = *(volatile int *)&m_86;
-            *(volatile int *)&m_3e = *(volatile int *)&m_8a;
-            *(volatile int *)&m_42 = *(volatile int *)&m_8e;
+            *(int *)&m_3e = *(int *)&m_8a;
+            *(int *)&m_42 = *(int *)&m_8e;
             retval = 1;
         } else {
             float r = 1.0f / (d / t);
@@ -355,26 +357,30 @@ void Func0049E3A0(const char *s)
     // ret, pushes only on the taken path) and the import
     // length as p - buf + strlen (orig sub/add on the
     // strlen result in ECX, not a lea of p + strlen).
-    // Round 4: no p local at all, str declared before buf.
-    // Obj homed p in EBP and reloaded s from its stack
-    // slot into EDX at every strlen; orig s is EBP (pushed
-    // before the first strlen) and the cursor p lives in
-    // EAX across the inline memcpy/strlen sequence. With
-    // p only as the buf+g_0051C1A8(+2) expression, CSE
-    // should keep it caller-saved and free EBP for str.
+    // Round 4 no-p form made it WORSE (216 vs orig 210;
+    // round 3 with p was 211).  Revert to the round-3 body
+    // with a twist: declaration order str, buf, p (round 3
+    // was buf, p, str).  Orig pushes ebx/ebp/esi/edi before
+    // the first strlen with s in EBP and buf in EBX (mov
+    // ebx,eax only after the first memcpy); round-3 obj
+    // ran the first strlen load before the pushes and
+    // reloaded s from its slot.  str declared+initialized
+    // first is the allocation-order shape that should home
+    // it in EBP before strlen.
     if (!g_0051C1A0) {
         return;
     }
     const char *str = s;
     char *buf;
+    char *p;
     buf = Helper0049F654(strlen(str) + g_0051C1A8 + 2);
     memcpy(buf, g_0051C1A4, g_0051C1A8);
-    *(unsigned short *)(buf + g_0051C1A8) =
-        (unsigned short)strlen(str);
-    memcpy(buf + g_0051C1A8 + 2, str, strlen(str));
-    Import004B2264(g_004EBDF4, buf,
-                   (int)(buf + g_0051C1A8 + 2 - buf + strlen(str)),
-                   0, g_0051C190, 0x10);
+    p = buf + g_0051C1A8;
+    *(unsigned short *)p = (unsigned short)strlen(str);
+    p += 2;
+    memcpy(p, str, strlen(str));
+    Import004B2264(g_004EBDF4, buf, (int)(p - buf + strlen(str)), 0,
+                   g_0051C190, 0x10);
     Helper0049F666(buf);
 }
 

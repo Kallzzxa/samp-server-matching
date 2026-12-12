@@ -246,10 +246,10 @@ struct CUnk00473F40 {
     // returned in EAX -- a static member, not __cdecl member
     // (QAA symbol never emitted).  units.csv row must change
     // to ?Wrap@CUnk00473F40@@SA?AUCRet00473F40@@PAUCObj00473F40@@Z
-    __declspec(dllexport) static CRet00473F40 Wrap(CObj00473F40 *p);
+    __declspec(noinline) static CRet00473F40 Wrap(CObj00473F40 *p);
 };
 
-__declspec(dllexport) CRet00473F40 CUnk00473F40::Wrap(CObj00473F40 *p)
+CRet00473F40 CUnk00473F40::Wrap(CObj00473F40 *p)
 {
     CVec00473F40 v;
     v.m_0 = p->m_4;
@@ -551,16 +551,13 @@ void CUnk00466080::Wrap()
             // Orig: n in ecx, addr in edx, j in eax, and the scan
             // falls through into the loop body after the n!=0 test
             // (do-while shape, ++j in the condition).
-            int n = g_i004F6348;
+            int j;
             int addr = (int)id.m_0;
-            int j = 0;
-            if (n) {
-            scan:
+            int n = g_i004F6348;
+            for (j = 0; j < n; j++) {
                 if (g_arr004F6350[j] == addr) {
                     goto next;
                 }
-                if (++j != n)
-                    goto scan;
             }
             g_arr004F6350[n] = addr;
             g_i004F6348 = n + 1;
@@ -657,7 +654,7 @@ CUnk00468230::CUnk00468230(char *name)
 // TU, int(char) signature, results cast to char.
 // Static: orig keeps c in CL / first in DL across helper calls,
 // which needs the compiler to know the helper's clobbers.
-static __declspec(noinline) int Helper00468C60_19(char c)
+static __declspec(noinline) int __cdecl Helper00468C60_19(char c)
 {
     if (c > 0x60 && c < 0x7b)
         return c - 0x20;
@@ -962,8 +959,9 @@ CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
     // Orig has ebp frame, ebx/esi/edi pushed, result + cleanup
     // temps in separate slots, EH state 0->1 before the null
     // test; a volatile result local forces the homed temp.
-    CObj004910C0 *volatile p = new CObj004910C0(a, b, c, d, e);
-    return p;
+    CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
+    CObj004910C0 *q = p;
+    return q;
 }
 
 // 0x0049ae60 (string erase iterator range)
@@ -998,15 +996,11 @@ char **CUnk0049AE60::Wrap(char **out, char *first, char *last)
     // reloaded per tail); a temp per branch plus volatile
     // reload of out prevents the tail merge/hoist.
     if (m_18 >= 16) {
-        char *r = buf + off;
-        **(char **volatile *)&out = r;
-        return *(char **volatile *)&out;
+        *out = buf + off;
+        return out;
     }
-    {
-        char *r = (char *)&buf + off;
-        **(char **volatile *)&out = r;
-        return *(char **volatile *)&out;
-    }
+    *out = (char *)&buf + off;
+    return out;
 }
 
 // 0x00482ec0 (remove list entries by id)
@@ -1145,11 +1139,13 @@ CUnk0049B060::CUnk0049B060(int a, int b)
     // m_2c/m_28 stores, vptr last, no EH state -1 store --
     // temp scope runs to function end and the free is
     // scheduled before the stores.
-    CStrExc19 s(g_sz004C0224, 0xe);
-    ((CCall0049B060 *)this)->Base(s);
-    m_2c = b;
-    m_28 = a;
-    m_vptr = (void *)0x004c021c;
+    {
+        CStrExc19 s(g_sz004C0224, 0xe);
+        ((CCall0049B060 *)this)->Base(s);
+    }
+    *(volatile int *)&m_2c = b;
+    *(volatile int *)&m_28 = a;
+    *(void *volatile *)&m_vptr = (void *)0x004c021c;
 }
 
 // 0x0046a0c0 (throw derived exception; orig calls base ctor

@@ -955,11 +955,16 @@ action:
 // the helper calls, which VC7.1 only does when the body is visible
 // in this TU, and on the plain cdecl stack-argument call, which a
 // static copy would turn into the register-argument convention.
-// Signature is int(char); results are cast to char.
-__declspec(noinline) int Helper00468C60_12(char c)
+// Signature is char(char): R4 obj differed from orig in
+// exactly one instruction, mov ebx,eax vs orig mov bl,al
+// for ca -- with an int return the compiler may keep the
+// full EAX, but a char return leaves the upper bits
+// undefined and forces the byte move.  The diff block's
+// movsx on each result is the same char-return shape.
+__declspec(noinline) char Helper00468C60_12(char c)
 {
     if (c > 0x60 && c < 0x7b)
-        return c - 0x20;
+        return (char)(c - 0x20);
     return c;
 }
 

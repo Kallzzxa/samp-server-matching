@@ -74,11 +74,16 @@ int CUnk0046E120::Wrap(int a1, int a2, int a3)
     // retval/idx slots.  Orig: fail block in the middle
     // (jne over it, xor eax,eax), retval=0 store before
     // the jnc, retval slot [esp+8], idx slot [esp+0x10].
-    int retval = 0;
-    int idx;
     if (!m_b68) {
         return 0;
     }
+    // Round 5: retval=0/idx declared after the guard but
+    // before the pool check.  R4 init-before-guard hoisted
+    // the store above the jne; R3 assign-after-pool sank it
+    // past the jnc.  Orig store sits between cmp di,1000
+    // and jae (matched 0x0046e010 has this shape).
+    int retval = 0;
+    int idx;
     if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         return 0;
     }
@@ -102,11 +107,16 @@ struct CUnk0046E250 {
 
 int CUnk0046E250::Wrap(int a1, int a2, int a3)
 {
-    int retval = 0;
-    int idx;
     if (!m_b68) {
         return 0;
     }
+    // Round 5: retval=0/idx declared after the guard but
+    // before the pool check.  R4 init-before-guard hoisted
+    // the store above the jne; R3 assign-after-pool sank it
+    // past the jnc.  Orig store sits between cmp di,1000
+    // and jae (matched 0x0046e010 has this shape).
+    int retval = 0;
+    int idx;
     if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         return 0;
     }
@@ -130,11 +140,16 @@ struct CUnk0046E2F0 {
 
 int CUnk0046E2F0::Wrap(int a1, int a2, int a3)
 {
-    int retval = 0;
-    int idx;
     if (!m_b68) {
         return 0;
     }
+    // Round 5: retval=0/idx declared after the guard but
+    // before the pool check.  R4 init-before-guard hoisted
+    // the store above the jne; R3 assign-after-pool sank it
+    // past the jnc.  Orig store sits between cmp di,1000
+    // and jae (matched 0x0046e010 has this shape).
+    int retval = 0;
+    int idx;
     if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         return 0;
     }
@@ -158,11 +173,16 @@ struct CUnk0046EF30 {
 
 int CUnk0046EF30::Wrap(int a1, int a2, int a3)
 {
-    int retval = 0;
-    int idx;
     if (!m_b68) {
         return 0;
     }
+    // Round 5: retval=0/idx declared after the guard but
+    // before the pool check.  R4 init-before-guard hoisted
+    // the store above the jne; R3 assign-after-pool sank it
+    // past the jnc.  Orig store sits between cmp di,1000
+    // and jae (matched 0x0046e010 has this shape).
+    int retval = 0;
+    int idx;
     if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         return 0;
     }
@@ -186,15 +206,16 @@ struct CUnk0046E0A0 {
 
 int CUnk0046E0A0::Wrap(int a1)
 {
-    // Round 4: retval/idx declared at top (C89 style),
-    // before the m_b68 check; R3 form matched everything
-    // except this/a1 register swap (orig this=EDI,
-    // a1=ESI).  Declaration order drives register picks.
-    int retval = 1;
-    int idx;
     if (!m_b68) {
         return 0;
     }
+    // Round 5: back to R3 store placement (init after
+    // guard; R4 top-decl hoisted mov eax,1 above the jne)
+    // with idx declared before retval as the register-
+    // allocation twist (orig this=EDI, a1=ESI; R3/R4 both
+    // gave this=ESI, a1=EDI, everything else identical).
+    int idx;
+    int retval = 1;
     if ((unsigned short)a1 >= 1000 ||
         !g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
         return retval;
@@ -217,11 +238,14 @@ struct CUnk0046E390 {
 
 int CUnk0046E390::Wrap(int a1)
 {
-    int retval = 0;
-    int idx;
     if (!m_b68) {
         return 0;
     }
+    // Round 5: init after guard (family store-placement
+    // fix) plus idx declared before retval -- orig has
+    // this=EDI/a1=ESI, R3/R4 both allocated this=ESI.
+    int idx;
+    int retval = 0;
     if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         return 0;
     }
@@ -271,11 +295,16 @@ struct CUnk0046E1C0 {
 
 int CUnk0046E1C0::Wrap(int a1, int a2)
 {
-    int retval = 0;
-    int idx;
     if (!m_b68) {
         return 0;
     }
+    // Round 5: retval=0/idx declared after the guard but
+    // before the pool check.  R4 init-before-guard hoisted
+    // the store above the jne; R3 assign-after-pool sank it
+    // past the jnc.  Orig store sits between cmp di,1000
+    // and jae (matched 0x0046e010 has this shape).
+    int retval = 0;
+    int idx;
     if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         return 0;
     }
@@ -1120,11 +1149,12 @@ struct CUnk0046DF60 {
 int CUnk0046DF60::Wrap(int a1, const char *a2)
 {
     int phys;
-    int retval = 0;
-    int idx;
     if (!m_b68) {
         return 0;
     }
+    // Round 5: see 0x0046e120 family note.
+    int retval = 0;
+    int idx;
     if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         return 0;
     }
@@ -1243,11 +1273,16 @@ struct CUnk0046EE60 {
 
 int CUnk0046EE60::Wrap(int a1, const char *a2, int a3, int a4, int a5)
 {
-    int retval = 0;
-    int idx;
     if (!m_b68) {
         return 0;
     }
+    // Round 5: retval=0/idx declared after the guard but
+    // before the pool check.  R4 init-before-guard hoisted
+    // the store above the jne; R3 assign-after-pool sank it
+    // past the jnc.  Orig store sits between cmp di,1000
+    // and jae (matched 0x0046e010 has this shape).
+    int retval = 0;
+    int idx;
     if (!g_pNetGame->m_8->GetSlotState((unsigned short)a1)) {
         return 0;
     }

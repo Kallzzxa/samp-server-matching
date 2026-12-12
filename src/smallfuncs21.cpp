@@ -278,12 +278,14 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         // base local is the shape for that (direct m_33c use
         // gave mov eax,[esi+33c] + add eax,edi, 160 vs 161).
         CBig004538A0 *base = m_33c;
-        // Orig: byte load is [edx+edi] off the base, then a
-        // separate lea eax,[edx+edi] for the Equal this
-        // (lea ecx,[eax+1]).  Repeated base[i] member access
-        // is that shape; a named element pointer collapsed
-        // to add eax,edi with the arg in edx (160 vs 161).
-        if (base[i].m_0.m_0 && base[i].m_0.m_1.Equal(&id))
+        // Batch 17 r5: named element pointer for Equal but
+        // occupied byte via base[i] (r4 repeated base[i]
+        // colored this=EDI + extra push, 160->174; orig
+        // byte load [edx+edi], lea eax,[edx+edi],
+        // lea ecx,[eax+1]).
+        CElem004538A0 *e = (CElem004538A0 *)
+            ((char *)base + i * sizeof(CBig004538A0));
+        if (base[i].m_0.m_0 && e->m_1.Equal(&id))
             return i;
     }
     return -1;
@@ -457,11 +459,17 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // the m_24 assignment between the volatile stores so
     // its load is scheduled before the volatile zeros
     // while its store sinks after them.
-    *(volatile int *)&o->m_30 = size * 8;
-    o->m_24 = unused;
-    *(volatile int *)&o->m_28 = 0;
-    *(volatile int *)&o->m_2c = 0;
-    o->m_20 = v;
+    // Batch 17 r5: vv/uu named locals loaded before the
+    // zero stores, no volatile (orig v=EDX, unused=ECX
+    // loaded before m_28/m_2c zeros, stores m_20/m_24
+    // after; volatile form loaded unused only, same size).
+    int vv = v;
+    int uu = unused;
+    o->m_30 = size * 8;
+    o->m_28 = 0;
+    o->m_2c = 0;
+    o->m_20 = vv;
+    o->m_24 = uu;
     o->m_12 = src->m_12;
     o->m_10 = src->m_10;
     o->m_0 = src->m_0;
@@ -611,7 +619,10 @@ void CUnk00463160::Wrap()
 // 0x00463450 (ctor: base, allocate object, insert into map)
 struct CObj00463450 {
     char _pad[0x804];
-    CObj00463450();
+    // Batch 17 r5: throw() on the ctor (orig frame 0xc, no
+    // new-expression cleanup temp slot; plain decl gave
+    // frame 0x10 in every local shape, same size).
+    CObj00463450() throw();
     void Method0044E700(void *p);
 };
 
@@ -737,14 +748,22 @@ void CUnk00465320::Wrap()
     // gave 73 bytes (cursor in ECX, no EBP/EBX).  Direct
     // indexed member-array access with i live across the
     // inner loop may force the callee-saved allocation.
-    for (int i = 0; i < 2000; i++) {
-        ((int *)((char *)this + 0xf44140))[i] = 0;
-        ((int *)((char *)this + 0xf46280))[i] = 0;
-        ((int *)((char *)this + 0x7a1200))[i] = 0;
-        for (int j = 0; j < 1000; j++) {
-            ((int *)this)[j * 2000 + i] = 0;
-            ((int *)((char *)this + 0x7a3140))[j * 2000 + i] = 0;
+    // Batch 17 r5: countdown pointer walks with volatile
+    // stores (orig outer EBP/inner EDI counts, zero EBX,
+    // cursor ESI, 92 bytes; indexed and plain pointer
+    // forms both strength-reduced to 73).
+    int *p = (int *)((char *)this + 0xf46280);
+    for (int i = 2000; i != 0; i--) {
+        *(volatile int *)&p[-0x1f40 / 4] = 0;
+        *(volatile int *)&p[0] = 0;
+        *(volatile int *)&p[-0x7a5080 / 4] = 0;
+        int *q = p - 0xf46280 / 4;
+        for (int j = 1000; j != 0; j--) {
+            *(volatile int *)&q[0] = 0;
+            *(volatile int *)&q[0x7a3140 / 4] = 0;
+            q += 0x1f40 / 4;
         }
+        p++;
     }
 }
 

@@ -391,18 +391,20 @@ void Func00497CC0(CRak44A *rak)
 
 void Func00497EF0(CRpc44A *arg)
 {
-    if (!arg->m_0 || !arg->m_4) {
+    // Batch 17 R5: orig loads arg->m_4 into eax before the
+    // m_0 test (named length local, as in the siblings), and
+    // the reject reasons are three distinct branch-scope
+    // bytes (slots esp+0x18 max-players / esp+0x10 version+
+    // serial / esp+0x20 name) whose addresses ride ecx into
+    // one cross-jumped Write tail. R4's single top reason
+    // swapped the bsIn/bsOut slots and cost +16; per-branch
+    // bytes + reason pointer + goto tail.
+    int length = arg->m_4;
+    if (!arg->m_0 || !length) {
         return;
     }
-    // Batch 17 R4: orig reason byte is one low slot (esp+0x10)
-    // shared by the 4/1/3 blocks with a single cross-jumped
-    // Write tail (push 1/8/&reason at +0x306, lea bsOut at
-    // +0x30b); per-branch CByte locals duplicated the push
-    // sequence (+45). One reason local declared first, branches
-    // assign only, single Write after the chain.
-    CByte44A reason;
     CId44A sender = arg->m_8;
-    CBit44A bsIn(arg->m_0, (arg->m_4 / 8) + 1, 0);
+    CBit44A bsIn(arg->m_0, (length / 8) + 1, 0);
     CBit44A bsOut;
     // Batch 17 R2: pool is a slot local in the original
     // (stored beside bsOut, reloaded into edi for the reject
@@ -449,16 +451,33 @@ void Func00497EF0(CRpc44A *arg)
         g_0051C18C44A->V11(sender);
         return;
     }
+    char *reasonPtr;
     if (pw.pool->Method00465FE0() >= maxPlayers) {
+        CByte44A reason;
         reason.m_0 = 4;
-    } else if (v38 != 0xfde || g_004FC47044A != (local.m_0 ^ 0xfde)) {
+        reasonPtr = (char *)&reason;
+        goto reject;
+    }
+    if (v38 != 0xfde || g_004FC47044A != (local.m_0 ^ 0xfde)) {
+        CByte44A reason;
         reason.m_0 = 1;
-    } else if (b27.m_0 != g_004FC43844A->m_6b) {
+        reasonPtr = (char *)&reason;
+        goto reject;
+    }
+    if (b27.m_0 != g_004FC43844A->m_6b) {
+        CByte44A reason;
         reason.m_0 = 3;
-    } else if (Helper00468EE044A(buf) || nameLen.m_0 < 3 ||
-               nameLen.m_0 > 24 || pw.pool->Method00465DE0(buf)) {
+        reasonPtr = (char *)&reason;
+        goto reject;
+    }
+    if (Helper00468EE044A(buf) || nameLen.m_0 < 3 ||
+        nameLen.m_0 > 24 || pw.pool->Method00465DE0(buf)) {
+        CByte44A reason;
         reason.m_0 = 2;
-    } else {
+        reasonPtr = (char *)&reason;
+        goto reject;
+    }
+    {
         if (!pw.pool->Method004661C0(id, buf, 0, 0, 1)) {
             g_0051C18C44A->V11(sender);
             return;
@@ -471,7 +490,8 @@ void Func00497EF0(CRpc44A *arg)
         g_004FC43844A->Method00496740(id);
         return;
     }
-    bsOut.Write((char *)&reason, 8, 1);
+reject:
+    bsOut.Write(reasonPtr, 8, 1);
     g_0051C18C44A->V32(g_sz004C017044A, &bsOut, 1, 8, 0, sender, 0, 0);
     g_0051C18C44A->V11(sender);
 }
@@ -522,20 +542,19 @@ void Func00498340(CRpc44A *arg)
     // and id is truncated once (movzx esi,si) for both the
     // filter and gamemode calls.
     id = g_0051C18C44A->V57(sender);
-    // Batch 17 R4: orig game=edi / player result via esi->ebx
-    // with the filter pointer (game->m_4) loaded into edi
-    // before the id truncation and buf lea; declare player
-    // first and name the filter local.
-    CPlayer44A *player;
+    // Batch 17 R5: R4 (player declared first + named filter)
+    // reached exact size but swapped game/id registers
+    // (obj game=esi id=edi, orig game=edi id=esi, only diff).
+    // Declare game first, player second, filter read inline
+    // through game->m_4 after the player test.
     CNet44A *game = g_004FC43844A;
-    player = game->m_8->Method00463D80(id);
+    CPlayer44A *player = game->m_8->Method00463D80(id);
     f.gamemode = game->m_0;
     if (!player) {
         return;
     }
-    CFilter44A *filter = game->m_4;
     id = (unsigned short)id;
-    if (filter->Method0046B200(id, buf)) {
+    if (game->m_4->Method0046B200(id, buf)) {
         if (f.gamemode) {
             f.gamemode->Method0046DE60(id, buf);
         } else {
@@ -551,12 +570,12 @@ void Func00498780(CRpc44A *arg)
     // target V57 call and sets ok=1 before the state test;
     // copying sender after the call reloaded arg->m_8.
     CId44A sender = arg->m_8;
-    // Batch 17 R4: orig target slot is esp+0x14, just below
-    // bs; declare the write temp struct first so slot order
-    // puts it low and target high.
+    // Batch 17 R5: R4 x-first reached exact size; only diff
+    // is frame 0x120 vs orig 0x11c with bs/x slots +4 and
+    // target -4. The _pad dword is the extra frame word;
+    // orig write temp is a bare 4-byte CByte slot.
     struct {
         CByte44A b;
-        int _pad;
     } x;
     // Batch 17 R3: orig target is a slot local ([esp+0x14]
     // dword store, movzx reload for filter/gamemode, dword
@@ -648,23 +667,23 @@ void Func00498EA0(CRpc44A *arg)
     char buf[256];
     buf[0] = 0;
     memset(buf + 1, 0, 255);
-    // Batch 17 R4: R3 len-after-bs kept buf high (bs esp+0x18,
-    // buf esp+0x130) and a zero register in edi; orig is buf
-    // esp+0x18 / bs esp+0x118 with the len=0 immediate store
-    // interleaved into the ctor pushes. Declare every scalar
-    // local (len/id/state/pool) before bs, as in the matched
-    // sibling layout of 0x498340, assign in orig order.
+    // Batch 17 R5: R4 scalar-first kept bs low (esp+0x18)
+    // buf high (esp+0x130) and a zero register in edi (+7);
+    // orig is buf esp+0x18 / bs esp+0x118, len sharing the
+    // buf[0] slot, len=0 immediate store in the ctor pushes,
+    // push 0. The EH object allocates first at function
+    // scope, so declare bs in an inner scope after buf and
+    // len inside it after construction.
+    {
+    CBit44A bs(arg->m_0, (length / 8) + 1, 0);
     int len = 0;
     int id;
-    int state;
-    CPlayerPool44A *pool;
-    CBit44A bs(arg->m_0, (length / 8) + 1, 0);
-    state = g_004FC43844A->m_5e;
+    int state = g_004FC43844A->m_5e;
     if (state != 1) {
         return;
     }
     id = g_0051C18C44A->V57(sender);
-    pool = g_004FC43844A->m_8;
+    CPlayerPool44A *pool = g_004FC43844A->m_8;
     if ((unsigned short)id >= 1000) {
         return;
     }
@@ -695,6 +714,7 @@ void Func00498EA0(CRpc44A *arg)
         return;
     }
     Helper00495AE044A(g_004FC43844A, id, -1, g_sz004C01B444A);
+    }
 }
 
 // ---- 0x00499090 (RPC: player list / ping request) ----
@@ -722,15 +742,17 @@ void Func00499090(CRpc44A *arg)
     // The final write temp is the dead highest slot (esp+0x14),
     // so reuse v.highest for it. m_4274 load goes to eax in the
     // original, hence the named local.
-    // Batch 17 R4: orig register order is sender=edi,
-    // pool=esi, id=ebx, tick=ebp (obj rotated pool/sender/
-    // id/tick); declare in that order, assignments unchanged.
+    // Batch 17 R5: R4 sender/pool/id/tick declaration order
+    // rotated registers (obj sender=esi pool=edi id=ebp
+    // tick=ebx; orig sender=edi pool=esi id=ebx tick=ebp).
+    // Reverse the declaration order, assignments unchanged.
     int i;
+    int tick;
+    unsigned short id;
+    CPlayerPool44A *pool;
     CId44A sender = arg->m_8;
     CBit44A bs;
-    CPlayerPool44A *pool = g_004FC43844A->m_8;
-    unsigned short id;
-    int tick;
+    pool = g_004FC43844A->m_8;
     // Batch 17: highest is a plain local cached in eax across
     // the loop (reloaded only after the Write calls, not on
     // the skip path); as a struct member it reloaded every
@@ -773,12 +795,12 @@ void Func00499090(CRpc44A *arg)
             }
     }
     {
-        // Batch 17 R4: U16_44 widening still emitted movzx;
-        // orig xor edx + mov dx,[pool+0x30d54] is the ushort
-        // local widened into the int temp (proven packet-
-        // builder idiom), stored to the dead highest slot.
-        unsigned short u = pool->m_30d54;
-        highest = u;
+        // Batch 17 R5: ushort-local widening still emitted
+        // movzx; orig xor edx + mov dx,[pool+0x30d54] is the
+        // int-lvalue view of the ushort field (CPool00499090
+        // above, defined for exactly this), stored to the
+        // dead highest slot.
+        highest = ((CPool00499090 *)pool)->m_30d54;
         bs.Write((char *)&highest, 16, 1);
     }
     g_0051C18C44A->V32(g_sz004C00C444A, &bs, 1, 8, 0, sender, 0, 0);
@@ -1347,11 +1369,11 @@ struct CUnk0049CD8044C {
     unsigned int m_0[100];
     int Method0049CD2044C(unsigned int *a);
     int Method00497E7044C(unsigned int *src, int carryIn);
-    __declspec(dllexport) unsigned char Wrap(char *s, int base,
+    unsigned char Wrap(char *s, int base,
                        unsigned char *endptr, unsigned char *flag);
 };
 
-__declspec(dllexport) __declspec(noinline) unsigned char CUnk0049CD8044C::Wrap(char *s, int base,
+__declspec(noinline) unsigned char CUnk0049CD8044C::Wrap(char *s, int base,
                                     unsigned char *endptr,
                                     unsigned char *flag)
 {
@@ -1406,9 +1428,11 @@ __declspec(dllexport) __declspec(noinline) unsigned char CUnk0049CD8044C::Wrap(c
     return overflow != 0;
 }
 
-// Batch 17 R3: noinline + passthrough anchor still MISSING
-// SYM in R2 (unreferenced member COMDAT dropped); dllexport
-// on Wrap (smallfuncs32 precedent) forces emission.
+// Batch 17 R5: dllexport did NOT force checkable emission
+// (R4 still MISSING SYM; body lands in plain .text). Force
+// COMDAT retention with /INCLUDE on the mangled name and
+// drop dllexport so the body stays a value-0 COMDAT.
+#pragma comment(linker, "/INCLUDE:?Wrap@CUnk0049CD8044C@@QAEEPADHPAEPAE@Z")
 unsigned char Anchor0049CD8044C(CUnk0049CD8044C *p, char *s, int base,
                                 unsigned char *e, unsigned char *f)
 {
@@ -1702,16 +1726,15 @@ void CUnk0049DFC044C::Wrap0049DD70(int idx, CBit44C *bs)
 
 void CUnk0049DFC044C::Wrap(int playerid)
 {
-    // Batch 17 R3: orig zeroes i (edi) during the first write;
-    // R2 dropping the top declaration cost -5. Restore it and
-    // loop on the existing i.
-    int i = 0;
+    // Batch 17 R5: frame +4 / x slot +8 vs orig; the union
+    // w member is dead since R4's block-scope ushort locals.
+    // Plain int x, i declared last and zeroed after the
+    // first write (orig xor edi,edi sits after the first
+    // Write push sequence, obj had it before the ctor).
     CBit44C bs;
-    union {
-        int x;
-        unsigned short w;
-    };
+    int x;
     CByte44C b;
+    int i;
     // Batch 17 R2: original widens each ushort member into
     // the int temp (xor reg + mov reg16 + dword slot store);
     // writing the ushort member directly gave a word store.
@@ -1723,6 +1746,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
         unsigned short w = m_0;
         bs.Write44C((char *)&w, 16, 1);
     }
+    i = 0;
     x = m_2;
     bs.Write44C((char *)&x, 32, 1);
     x = m_3a;
@@ -1773,12 +1797,14 @@ void CUnk0049DFC044C::Wrap(int playerid)
     }
     b.m_0 = *(unsigned char *)&m_c1;
     bs.Write44C((char *)&b, 8, 1);
-    // Batch 17 R4: orig loop guard is cmp m_c1,i / jle with a
-    // jne bottom test and m_c1 reloaded into eax each pass;
-    // the for-form emitted cmp-mem guard + jl bottom.
-    while (i < m_c1) {
-        Wrap0049DD70(i, &bs);
-        i++;
+    // Batch 17 R5: R4 while-form still cmp-mem guard + jl
+    // bottom (-2); orig reloads m_c1 into eax for the guard
+    // (cmp eax,edi / jle) and bottom test is jne. Guarded
+    // do-while with != bottom.
+    if (i < m_c1) {
+        do {
+            Wrap0049DD70(i, &bs);
+        } while (++i != m_c1);
     }
     g_004FC43844C->Send44C(g_004B705044C, &bs, playerid, 2);
 }
@@ -1849,13 +1875,12 @@ void *Func004A103544C(void *p, unsigned int size)
     // at the function tail and loops back to its own start,
     // with its own result/_newmode/_callnewh tail). A single
     // loop with the branch inside merged the tails (-24 bytes).
-    // Batch 17 R4: obj emits the __finally funclet in-body
-    // (+13, the whole size diff); orig outlines it. Flatten
-    // the if/else into a goto so the __try sits at function
-    // top level like the matched __freefls shape.
-    if (g_0051C93444C != 3)
-        goto systemHeap;
-    {
+    // Batch 17 R5: R4 goto-flatten made it worse (425->432
+    // vs orig 412); revert to if/else, keep the R4 block
+    // local. __try/__finally body left intact for the
+    // coordinator's per-unit /EHa trial (funclet outlining
+    // is the remaining +13).
+    if (g_0051C93444C == 3) {
         for (;;) {
             result = 0;
             if (size <= 0xffffffe0) {
@@ -1918,9 +1943,7 @@ void *Func004A103544C(void *p, unsigned int size)
                 return 0;
             }
         }
-    }
-systemHeap:
-    {
+    } else {
         // Batch 17 R3: orig else loop keeps result in eax
         // (xor eax at loop head 0x4a11a6, no slot store), unlike
         // the crtheap branch's slot result; sharing the slot
@@ -2776,6 +2799,7 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // Batch 17 R3: orig whitespace cmp order is space/tab/LF/CR
     // (already); try pd/savedPd slot order via declaration swap
     // (orig frame 0x5c, digits buffer low).
+    CLd12_44D ld;
     char digits[25];
     char *savedPd = digits;
     char *pd = savedPd;
@@ -2792,7 +2816,7 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     const char *p = nptr;
     int state = 0;
     char c;
-    CLd12_44D ld;
+    // (ld declared at top via digits block below)
     while (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')
         p++;
     for (;;) {
@@ -2804,28 +2828,23 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
                 p--;
             } else if (c == g_004ECA7444D) {
                 state = 5;
+            } else if (c == '+') {
+                // Batch 17 R5: R4 switches made it worse
+                // (1036->1042, inverted branch layout); revert
+                // to if-chain with state assigned before sign
+                // (orig push 2/pop eax materializes state
+                // first, sign store after).
+                state = 2;
+                sign = 0;
+            } else if (c == '-') {
+                state = 2;
+                sign = 0x8000;
+            } else if (c == '0') {
+                state = 1;
             } else {
-                // Batch 17 R4: orig +,-,0 dispatch is a switch
-                // (movsx/sub 0x2b/dec/dec/sub 3 test chain with
-                // push/pop state stores); the if-chain emitted
-                // cmp je pairs.
-                switch (c) {
-                case '+':
-                    sign = 0;
-                    state = 2;
-                    break;
-                case '-':
-                    sign = 0x8000;
-                    state = 2;
-                    break;
-                case '0':
-                    state = 1;
-                    break;
-                default:
-                    savedPd = pd;
-                    p--;
-                    goto finish;
-                }
+                savedPd = pd;
+                p--;
+                goto finish;
             }
             break;
         case 1:              // leading zero(s)
@@ -2840,22 +2859,12 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
                 state = 11;
             } else if (c == '0') {
                 state = 1;
+            } else if (c == 'd' || c == 'D' || c == 'e' || c == 'E') {
+                state = 6;
             } else {
-                // Batch 17 R4: orig exponent-letter test is a
-                // switch split (cmp 0x43/0x45/0x63 jle chain),
-                // not four cmp/je pairs.
-                switch (c) {
-                case 'd':
-                case 'D':
-                case 'e':
-                case 'E':
-                    state = 6;
-                    break;
-                default:
-                    p--;
-                    savedPd = pd;
-                    goto finish;
-                }
+                p--;
+                savedPd = pd;
+                goto finish;
             }
             break;
         case 2:              // after sign

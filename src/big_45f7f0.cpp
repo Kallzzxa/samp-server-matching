@@ -349,20 +349,22 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         return hasAcks;
 
     for (;;) {
-        // Orig (0x45fc00): list-size test/jbe comes BEFORE the
-        // __alldiv(time, 1000) call, the quotient is stored to a
-        // stack slot ([esp+0x30]) and reloaded per iteration --
-        // a named local computed once inside a Size() > 0 guard,
-        // not an inline argument expression (R3 inline: +15 net)
-        // and not an unconditional local (R2: div before guard).
-        if (messageHandlerList.Size() > 0) {
-            int pluginTime = (int)(time / 1000);
-            unsigned int i;
-            for (i = 0; i < messageHandlerList.Size(); i++) {
-                messageHandlerList.m_0[i]->OnReceive(
-                    packet, m_6fc, systemAddress,
-                    pluginTime, 0);
-            }
+        // R5: restore the R2 unconditional-local form (obj 2612
+        // vs orig 2613). R3 inline expression: 2627; R4 Size()>0
+        // guarded local: 2643 -- both stacked on the member
+        // IsGreaterThan change, so neither was isolated. This
+        // round keeps ONLY that member change on top of R2:
+        // orig 0x46007b..0x460097 sets ecx=this, pushes both
+        // widened ushort args, no caller add esp,8 (callee
+        // ret 8); that segment is 18 bytes in orig and in the
+        // R3 obj, 19 in R2 (cdecl add esp,8) -- predicted -1,
+        // i.e. obj 2611 if allocation elsewhere is unchanged.
+        int pluginTime = (int)(time / 1000);
+        for (unsigned int i = 0;
+             i < messageHandlerList.Size(); i++) {
+            messageHandlerList.m_0[i]->OnReceive(
+                packet, m_6fc, systemAddress,
+                pluginTime, 0);
         }
 
         if (packet->m_c == 10 || packet->m_c == 9 ||

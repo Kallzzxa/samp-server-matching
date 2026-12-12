@@ -750,16 +750,31 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
                     // Orig order (0x48d3cb-0x48d461): matched-
                     // literal call first, state table loads
                     // only after it (0x48d3d4, 0x48d410), one
-                    // stateNext variable reassigned.  The
-                    // single inline expression instead got
-                    // its table loads hoisted above the call
-                    // and spilled to slots (obj seg +17).
+                    // stateNext variable reassigned.  R5: the
+                    // split form still hoists in the R4 obj
+                    // (0xbb1-0xbf3: Rep/Char table loads, the
+                    // IsMatch GetPrice, posStateMask and
+                    // position+repLen+1 all computed before
+                    // the call and spilled to 0x50-0x68, then
+                    // reloaded after it; same in main+lit at
+                    // 0xf65-0xfad).  Those spill slots are the
+                    // frame growth (obj sub 0x7c vs orig 0x6c,
+                    // reps/repLens at +0x6c/+0x7c vs orig
+                    // +0x5c/+0x6c) and the +44/+66 call-segment
+                    // deltas around the two +lit blocks, partly
+                    // offset by the leaner initial rep loop
+                    // (-58).  A volatile table read anchors
+                    // stateNext (and, through it, both GetPrice
+                    // terms and the Char transition) after the
+                    // call, as in the original; the load form
+                    // itself is unchanged.
                     unsigned int price2 = GetMatchedLiteralPrice(
                         repData[repLen], data[repLen],
                         LiteralProbs(p, position + repLen,
                                      data[repLen - 1]),
                         (unsigned int *)EP(p, 0x30d34));
-                    unsigned int stateNext = g_004BF19C[state];
+                    unsigned int stateNext =
+                        ((volatile unsigned int *)g_004BF19C)[state];
                     price2 +=
                         GetPrice(p, EW(p, 0x32408 +
                                                   ((stateNext << 4) +
@@ -848,13 +863,16 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
                     if (len2 >= 2) {
                         // orig order as in rep+lit above
                         // (0x48d775-0x48d7f8): call first,
-                        // state loads after, stateNext reused
+                        // state loads after, stateNext reused;
+                        // volatile anchor as there (R5)
                         unsigned int price3 = GetMatchedLiteralPrice(
                             data[len - dist - 1], data[len],
                             LiteralProbs(p, position + len,
                                          data[len - 1]),
                             (unsigned int *)EP(p, 0x30d34));
-                        unsigned int stateNext = g_004BF16C[state];
+                        unsigned int stateNext =
+                            ((volatile unsigned int *)
+                                 g_004BF16C)[state];
                         price3 +=
                             GetPrice(p, EW(p, 0x32408 +
                                                       ((stateNext << 4) +

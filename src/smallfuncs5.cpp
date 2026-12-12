@@ -451,9 +451,10 @@ CUnk0049EC60::CUnk0049EC60()
 // 0x0040fda0
 struct CNode0040FDA0 {
     char _pad0[2];
-    // Bitfield: orig is `or byte ptr [esi+2],1`; a plain
-    // unsigned char |= 1 loaded/or'd/stored (+5 bytes).
-    unsigned char m_b2 : 1;
+    // Orig is `or byte ptr [esi+2],1`.  The bitfield form
+    // loaded/or'd/stored through CL (+5 bytes); a plain
+    // byte member |= 1 is the memory-or form.
+    unsigned char m_b2;
     char _pad2[8 - 3];
     CNode0040FDA0 *m_8;
     CNode0040FDA0 *m_c;
@@ -803,13 +804,14 @@ struct CUnk00497120 {
 int CUnk00497120::Find(int value)
 {
     // Orig keeps two copies of the count (esi loop bound,
-    // edi Get bound) and value in ebx; Get(i) inline CSE'd
-    // the copies away (61 vs 66).  A named bound local with
-    // the Get body spelled out keeps both live.
+    // edi reloaded from esi each iteration = inlined Get
+    // bound) and value in ebx.  Calling the inline Get(i)
+    // with value in a named local may reproduce both the
+    // edi copy and the ebx allocation; spelling the
+    // ternary out CSE'd them away (61 vs 66).
     int v = value;
-    unsigned int n = m_109;
     for (unsigned int i = 0; i != m_109; i++) {
-        CElem00497120 *elem = i < n ? m_pp[i] : 0;
+        CElem00497120 *elem = Get(i);
         if (elem->m_9 == v) {
             return elem->m_5;
         }
@@ -912,12 +914,12 @@ struct CUnk00483460 {
 
 void CUnk00483460::Dtor()
 {
-    // Orig loads ecx=[head] before pushing head; passing
-    // m_4->m_0 inline pushed head first.  Named locals
-    // (map dtor: erase(begin=leftmost, end=head)).
+    // Orig loads ecx=[head] before pushing head, then
+    // pushes head, left, &tmp.  Declaring left before
+    // head may schedule its load ahead of the pushes.
     CIterRet00483460 tmp;
+    CInner00483460 *left = m_4->m_0;
     CInner00483460 *head = m_4;
-    CInner00483460 *left = head->m_0;
     tmp = Helper(left, head);
     operator delete(m_4);
     m_4 = 0;
@@ -935,9 +937,12 @@ struct CUnk00491CB0 {
 
 void CUnk00491CB0::Dtor()
 {
+    // Orig loads ecx=[head] before pushing head, then
+    // pushes head, left, &tmp.  Declaring left before
+    // head may schedule its load ahead of the pushes.
     CIterRet00483460 tmp;
+    CInner00483460 *left = m_4->m_0;
     CInner00483460 *head = m_4;
-    CInner00483460 *left = head->m_0;
     tmp = Helper(left, head);
     operator delete(m_4);
     m_4 = 0;
@@ -1341,8 +1346,13 @@ int __fastcall Compare00408450(const unsigned char *a,
         a++;
         b++;
     }
-    int rb = g_table00408450[*b];
-    return g_table00408450[*a] - rb;
+    // Orig tail: movzx edx,[b]; movzx eax,[a];
+    // movzx edx,table[edx]; movzx eax,table[eax]; sub.
+    // Char locals declared a-then-b may load both chars
+    // before either table lookup, in edx/eax.
+    unsigned char ca = *a;
+    unsigned char cb = *b;
+    return g_table00408450[ca] - g_table00408450[cb];
 }
 
 // 0x004084a0
@@ -1861,8 +1871,9 @@ int Get0041D820(int index, int *out1, int *out2, int flag)
 void Free00410150(void **p)
 {
     // Orig keeps p in edi from entry (push edi first);
-    // early-return form loaded p into eax and lea'd edi.
-    void **q = p;
+    // early-return/plain-local forms loaded p into eax
+    // and lea'd edi.  register hint may pin edi entry.
+    register void **q = p;
     if (q) {
         int count = (int)q[-1];
         q--;

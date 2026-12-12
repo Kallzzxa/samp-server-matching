@@ -309,7 +309,7 @@ extern int Fail004A12F1(int code);
 struct CUnk0045C8F0 {
     char _pad[0x4];
     int *m_p;
-    unsigned int m_count;
+    volatile unsigned int m_count;
     int Pop();
 };
 
@@ -317,15 +317,12 @@ int CUnk0045C8F0::Pop()
 {
     // Orig: count in EAX, jnz to the success tail after the
     // fail block, m_p in EDX, mov eax,[edx+eax*4-4], then
-    // dec dword [ecx+8] in memory.  Saving the count in a
-    // local (test + index) with a separate m_count-- may
-    // pin EAX/EDX and the in-memory dec; the post-decrement
-    // index form kept the count in EDX and stored it back.
-    unsigned int n = m_count;
-    if (!n)
+    // dec dword [ecx+8] in memory.  R4 local form was worse
+    // (35 vs 33); post-decrement index with a volatile
+    // count may force the in-memory dec and EAX index.
+    if (!m_count)
         return Fail004A12F1(0x154);
-    m_count--;
-    return m_p[n - 1];
+    return m_p[m_count-- - 1];
 }
 
 // 0x0046a890

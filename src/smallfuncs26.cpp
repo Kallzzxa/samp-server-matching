@@ -169,11 +169,12 @@ int Func004A8A28(double x)
     // (21 vs 22).  Round 4: positive return first -- orig
     // is jz over the plain ret to reload+ret, i.e. the
     // masked return is the first return block in layout.
+    // Round 5: ternary form -- the if forms all merged to
+    // jne over the reload (21 vs orig 22, jz over plain ret).
     unsigned int r = ((unsigned int *)&x)[1] & 0x7ff00000;
-    if (r != 0x7ff00000) {
-        return r;
-    }
-    return *(volatile int *)((char *)&x + 4);
+    return r == 0x7ff00000
+               ? *(volatile int *)((char *)&x + 4)
+               : (int)r;
 }
 #pragma optimize("s", on)
 
@@ -233,13 +234,15 @@ extern "C" int _ms_p5_test_fdiv(void)
     } s;
     s.y = 3145727.0;
     s.x = 4195835.0;
-    // Round 4: quotient in a named temp first.  The single
-    // expression loaded s.x ahead of the quotient (extra
-    // fld + fsubp, 66 vs 64); computing t first leaves the
-    // second s.x read as the fsubr memory operand.
-    double t = s.x / s.y;
-    s.z = s.x - t * s.y;
-    return (s.z > 1.0) ? 1 : 0;
+    // Round 5: R4 named temp made it worse (70 vs 64; R3
+    // single expression was 66).  Revert to the single
+    // expression, twist: if-return instead of ternary
+    // (orig fcomp / test ah,41 / jnz to xor eax, fallthrough
+    // xor+inc).
+    s.z = s.x - (s.x / s.y) * s.y;
+    if (s.z > 1.0)
+        return 1;
+    return 0;
 }
 #pragma optimize("y", on)
 
@@ -466,15 +469,12 @@ extern const double g_004B80D8;
 extern "C" int _d_inttype(double x)
 {
     if (!(Helper004A250B(x) & 0x90)) {
-        // Both operand orders and assignment-in-condition
-        // gave fld y / fld x (2 bytes swapped vs orig
-        // fld x / fld y).  Round 4: plain (non-volatile) y
-        // assigned in its own statement -- the volatile
-        // re-read was what got scheduled ahead of x; the
-        // slot reloads after the calls happen anyway since
-        // y cannot stay in a register across them.
-        double y = Helper004ADF5D(x);
-        if (x == y) {
+        // Round 5: R4 plain y made it worse (101 vs 110; R3
+        // volatile y was same-size with fld x/fld y swapped).
+        // Revert to volatile y, twist: reversed compare
+        // y == x so the slot reload schedules after fld x.
+        volatile double y = Helper004ADF5D(x);
+        if (y == x) {
             y = x / g_004B80D8;
             if (Helper004ADF5D(y) == y) {
                 return 2;
@@ -524,28 +524,26 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // local was obj 116 vs orig 114.
     // Round 2: orig entry is and [ebp-4],0; volatile init
     // emitted mov [ebp-4],0 later (+3).
-    // Round 3 decrementing the parameter gave dec [ebp+0xc]
-    // in memory, mask in EAX, m in EDI (115 vs 114).
-    // Round 4: b local declared before carry/i/s/mask so
-    // b takes EDI, i EBX, s ESI, mask EDX, m EAX as orig;
-    // carry slot init stays and [ebp-4],0 at entry.
-    int b = bit - 1;
+    // Round 5: R4 b-local made it worse (116 vs 114; R3
+    // decrementing the parameter was 115).  Revert to the
+    // parameter decrement, twist: explicit memset for the
+    // tail (orig rep stosd) instead of the element loop.
     volatile int carry;
     carry &= 0;
-    int i = (b + 1) / 32;
-    int s = 31 - (b + 1) % 32;
+    bit -= 1;
+    int i = (bit + 1) / 32;
+    int s = 31 - (bit + 1) % 32;
     // Named mask: orig keeps 1<<s in EDX across the calls
     // and reuses it (or edx,-1; shl) for the tail mask.
     unsigned int mask = 1u << s;
     if (m[i] & mask) {
-        if (!Helper004AD47A(m, b + 1)) {
-            carry = Helper004AD4AC(m, b);
+        if (!Helper004AD47A(m, bit + 1)) {
+            carry = Helper004AD4AC(m, bit);
         }
     }
     m[i] &= (unsigned int)-1 << s;
-    for (i++; i < 3; i++) {
-        m[i] = 0;
-    }
+    if (i < 2)
+        memset(&m[i + 1], 0, (2 - i) * sizeof(unsigned int));
     return carry;
 }
 #pragma optimize("y", on)

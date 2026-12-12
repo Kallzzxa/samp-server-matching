@@ -126,20 +126,19 @@ extern "C" int __stdcall __crtInitCritSecNoSpinCount(void *p, int spin)
 
 // 0x004a9f3d (__security_check_cookie, fastcall cookie in ecx)
 extern unsigned int g_004EC7B4;
-extern void Helper004A9F0C();
+extern __declspec(noreturn) void Helper004A9F0C();
 
-// Orig: jne +1 / ret / jmp fail.  Both branch forms laid
-// out je/jmp/ret (/Os and /Ot, noreturn and plain decl).
-// Round 4: explicit goto layout -- ret as the fallthrough
-// block, fail jump after it.
+// Orig: jne +1 / ret / jmp fail.  Round 5: equality test with
+// explicit else plus noreturn fail helper (goto layout in R4
+// still inverted to je/jmp/ret).
 #pragma optimize("t", on)
 void __fastcall Func004A9F3D(unsigned int cookie)
 {
-    if (cookie != g_004EC7B4)
-        goto fail;
-    return;
-fail:
-    Helper004A9F0C();
+    if (cookie == g_004EC7B4) {
+        return;
+    } else {
+        Helper004A9F0C();
+    }
 }
 #pragma optimize("s", on)
 
@@ -296,27 +295,25 @@ extern "C" char *_itoa(int val, char *buf, int radix)
 
 // 0x004ab6aa (__errcode)
 // Orig tests AL but finishes movzx eax,al / and 2 / shl 1.
-// Widening locals off an unsigned char parameter were
-// folded away; int parameter + casts loaded the full
-// dword (42 vs 45).  Round 4: int parameter narrowed to
-// an unsigned char local first -- load is mov al, and
-// widening the local at the end needs the movzx.
-extern "C" int _errcode(int arg)
+// Round 5: faithful unsigned char parameter (upper bits
+// undefined, so the explicit widening cast in the return
+// needs the movzx; int param + uchar local in R4 let the
+// compiler drop it, 42 vs 45).
+extern "C" int _errcode(unsigned char arg)
 {
-    unsigned char c = (unsigned char)arg;
-    if (c & 0x20) {
+    if (arg & 0x20) {
         return 5;
     }
-    if (c & 8) {
+    if (arg & 8) {
         return 1;
     }
-    if (c & 4) {
+    if (arg & 4) {
         return 2;
     }
-    if (c & 1) {
+    if (arg & 1) {
         return 3;
     }
-    return (c & 2) << 1;
+    return ((unsigned int)arg & 2) << 1;
 }
 
 // 0x004af94f (___shr_12) / 0x004af921 (___shl_12)
@@ -325,33 +322,26 @@ extern "C" int _errcode(int arg)
 #pragma optimize("t", on)
 extern "C" void __shr_12(unsigned int *p)
 {
-    // Orig: EDX=p[2], ECX=p[1], copies in ESI/EDI, p[1]
-    // stored first, p[2] stored after pop edi, p[0] last.
-    // Operand-order swap kept hi/mid swapped.  Round 4:
-    // all three words loaded up front, stores written in
-    // p[1]/p[0]/p[2] source order with the natural
-    // (word>>1)|(next<<31) operand order.
+    // Round 5: hi/mid locals only, lo read field-form in the
+    // p[0] store (orig loads lo late into ECX, after the p[1]
+    // store; all-up-front in R4 swapped hi/mid registers),
+    // shifted-in bit first in the p[0] or-expression only.
     unsigned int hi = p[2];
     unsigned int mid = p[1];
-    unsigned int lo = p[0];
     p[1] = (mid >> 1) | (hi << 31);
-    p[0] = (lo >> 1) | (mid << 31);
+    p[0] = (mid << 31) | (p[0] >> 1);
     p[2] = hi >> 1;
 }
 
 extern "C" void __shl_12(unsigned int *p)
 {
-    // Orig: lo in ESI (add esi,esi), mid in EDI, p[0]
-    // stored early, p[1]/p[2] last after pop edi.
-    // All-up-front + reverse stores was 45 vs 46.  Round 4:
-    // lo/mid up front, p[0] store, then hi load, and the
-    // p[2] store written before p[1].
-    unsigned int lo = p[0];
-    unsigned int mid = p[1];
-    p[0] = lo + lo;
-    unsigned int hi = p[2];
-    p[2] = (hi << 1) | (mid >> 31);
-    p[1] = (mid + mid) | (lo >> 31);
+    // Round 5: pure field-form reverse order, no locals (R4
+    // locals made it worse, 44 vs 46; orig lo copy in ESI with
+    // add esi,esi, mid in EDI, hi loaded late into ECX, p[1]
+    // and p[2] stored after pop edi).
+    p[2] = (p[2] << 1) | (p[1] >> 31);
+    p[1] = (p[1] << 1) | (p[0] >> 31);
+    p[0] <<= 1;
 }
 #pragma optimize("s", on)
 

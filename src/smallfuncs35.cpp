@@ -117,7 +117,7 @@ struct CPlayerPool35 {
     char _pad4[0x30d50 - (0x2cecc + 1000 * 4)];
     int m_30d50;
     float Method00465D60(unsigned short id1, unsigned short id2);
-    int Method00463DA0(unsigned short id);
+    int Method00463DA0(int id);
     CPlayer35 *Get(unsigned short id)
     {
         if (id >= 1000)
@@ -262,21 +262,23 @@ NETGAME35(CUnk00493D40)
 
 void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
 {
-    CId35 pidElse;
-    CId35 pidCheck;
-    int rpc = a;
+    int i = 0;
     int highest;
-    unsigned short i = 0;
+    CId35 pidCheck;
+    CId35 pidElse;
     if (m_8) {
         highest = m_8->m_30d50;
         if (highest >= 0) {
             do {
-                if (i < 1000 && m_8->m_24de4[i] && i != id &&
-                    id < 1000 &&
-                    *(id + (char *)m_8->m_25d84[i] + 0x155)) {
+                if ((unsigned short)i < 1000 &&
+                    m_8->m_24de4[(unsigned short)i] &&
+                    (unsigned short)i != id && id < 1000 &&
+                    *(id + (char *)m_8->m_25d84[(unsigned short)i] +
+                      0x155)) {
                     CId35 *pid;
                     if (check) {
-                        float dist = m_8->Method00465D60(id, i);
+                        float dist =
+                            m_8->Method00465D60(id, (unsigned short)i);
                         if (Method00493CF0(dist)) {
                             continue;
                         }
@@ -284,9 +286,10 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                     } else {
                         pid = &pidElse;
                     }
-                    m_40->V7(rpc, 1, 7, 1, *m_40->V58(pid, i), 0);
+                    m_40->V7(a, 1, 7, 1,
+                             *m_40->V58(pid, (unsigned short)i), 0);
                 }
-            } while (++i <= highest);
+            } while ((unsigned short)++i <= highest);
         }
     }
 }
@@ -311,7 +314,7 @@ void CUnk00493E50::Wrap(int a, unsigned short vehicle,
                 do {
                     if (i < 1000 && m_8->m_24de4[i] && i != except &&
                         m_8->m_25d84[i] &&
-                        veh[(char *)m_8->m_25d84[i] + 0x53d]) {
+                        *(char *)(veh + (int)m_8->m_25d84[i] + 0x53d)) {
                         m_40->V7(a, 1, 7, 1, *m_40->V58(&pidWrap.m_2, i), 0);
                     }
                 } while (++i <= highest);
@@ -352,7 +355,9 @@ void CUnk00495280::Wrap(CPacket35 *packet)
 {
     unsigned char a;
     char buf[20];
-    CPlayer35 *player = m_8->Get(packet->m_0);
+    unsigned short pid;
+    CPlayerPool35 *pool = m_8;
+    CPlayer35 *player = pool->Get(packet->m_0);
     CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
@@ -365,8 +370,8 @@ void CUnk00495280::Wrap(CPacket35 *packet)
             if (m_4 && gm &&
                 (!m_4->Method0046BF30(packet->m_0) ||
                  !gm->Method0046EB60(packet->m_0))) {
-                unsigned short pid = packet->m_0;
-                if (m_8->Method00463DA0(pid)) {
+                pid = packet->m_0;
+                if (pool->Method00463DA0(pid)) {
                     player->m_2d55 = 0;
                 }
             }
@@ -516,9 +521,10 @@ extern int g_004C00AC_35;
 
 void Func00497890(CArg00497890 *arg)
 {
+    CPlayerPool35 *pool;
     CId35 pid = arg->m_8;
     CBit35 bs;
-    CPlayerPool35 *pool = g_004FC438_35->m_8;
+    pool = g_004FC438_35->m_8;
     unsigned short id = g_0051C18C_35->V57(pid);
     if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
@@ -643,10 +649,7 @@ struct CUnk0049AEC0 {
     // the cap load in eax across both _Myptr() evals in memmove)
     char *data()
     {
-        if (m_18 < 16) {
-            return m_bx.m_buf;
-        }
-        return m_bx.m_ptr;
+        return m_18 < 16 ? m_bx.m_buf : m_bx.m_ptr;
     }
     void Method004B08C3(); // _Xran
     void Method004B0903(); // _Xlen
@@ -862,10 +865,10 @@ int Func0049B2C0(unsigned int *a, unsigned int *b,
                  unsigned int *dst)
 {
     int result;
-    if (aLen < bLen) {
+    if (bLen > aLen) {
         THROW35(0x1c3);
     }
-    aLen -= bLen;
+    aLen = aLen - bLen;
     __asm {
         pushad
         mov ecx, bLen
@@ -909,10 +912,10 @@ int Func0049B340(unsigned int *a, unsigned int *b,
                  unsigned int *dst)
 {
     int result;
-    if (aLen < bLen) {
+    if (bLen > aLen) {
         THROW35(0x306);
     }
-    aLen -= bLen;
+    aLen = aLen - bLen;
     __asm {
         pushad
         mov ecx, bLen
@@ -979,8 +982,8 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     }
     unsigned int tmp[100];
     unsigned int carry;
-    memcpy(tmp, this, sizeof(tmp));
-    memset(this, 0, sizeof(tmp));
+    memcpy(tmp, m_0, sizeof(tmp));
+    memset(m_0, 0, sizeof(tmp));
     carry = 0;
     int i;
     for (i = 99; i > 0 && tmp[i] == 0; i--) {
@@ -1003,14 +1006,11 @@ struct CStr0049B5C0 {
         char *m_ptr;
     } m_bx;
     unsigned int m_14; // size
-    volatile unsigned int m_18; // capacity (volatile: orig
-    // re-evaluates _Myptr() at every use, no CSE of the cap test)
+    unsigned int m_18; // capacity (non-volatile: orig CSEs the
+    // cap load in ecx across both _Myptr() evals)
     char *data()
     {
-        if (m_18 < 16) {
-            return m_bx.m_buf;
-        }
-        return m_bx.m_ptr;
+        return m_18 < 16 ? m_bx.m_buf : m_bx.m_ptr;
     }
     char **Method0049AE60(char **out, char *first, char *last);
     void Method0049AEC0(unsigned int pos, unsigned int count, char ch);
@@ -1038,7 +1038,7 @@ struct CUnk0049B5C0 {
 void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
 {
     unsigned int tmpM[100];
-    memcpy(tmpM, this, sizeof(tmpM));
+    memcpy(tmpM, m_0, sizeof(tmpM));
     CBig0049B5C0 *tmp = (CBig0049B5C0 *)tmpM;
     char *last = str->data() + str->m_14;
     char *first = str->data();
@@ -1052,10 +1052,7 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
         tmp->Method0049B4C0(base, &rem);
         int ch = rem < 10 ? rem + '0' : rem + 0x37;
         char *p = str->data();
-        unsigned int pos = (unsigned int)p;
-        if (p) {
-            pos -= (unsigned int)str->data();
-        }
+        unsigned int pos = p ? (unsigned int)(p - str->data()) : 0;
         str->Method0049AEC0(pos, 1, (char)ch);
     } while (!tmp->IsZero());
 }
@@ -1091,13 +1088,13 @@ struct CStr0049B860 {
         m_size = 0;
         m_buf[0] = 0;
     }
-    __declspec(nothrow) CStr0049B860(const CStr0049B860 &other) {
+    CStr0049B860(const CStr0049B860 &other) throw() {
         m_cap = 15;
         m_size = 0;
         m_buf[0] = 0;
         Assign(other, 0, (unsigned int)-1);
     }
-    __forceinline ~CStr0049B860() {
+    __forceinline ~CStr0049B860() throw() {
         if (m_cap >= 0x10) {
             Helper004A1368(m_ptr);
         }
@@ -1225,11 +1222,31 @@ CUnk0049D770::CUnk0049D770(int a1, CVec0049D770 *a2, CVec0049D770 *a3,
     }
 }
 
+// Orig bases the element pointer at this+idx*0xd7 and reaches
+// the fields at +0xc5+off; view struct mirrors that.
+#pragma pack(push, 1)
+struct CElemView {
+    char _pad[0xc5];
+    unsigned char m_0;
+    unsigned char m_1;
+    char _pad2[0x88];
+    unsigned char m_8a;
+    char m_8b[0x40];
+    char _pad3[1];
+    unsigned char m_cc;
+    unsigned char m_cd;
+    int m_ce;
+    int m_d2;
+    unsigned char m_d6;
+};
+#pragma pack(pop)
+
 void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
                                   unsigned char a3, const char *a4,
                                   unsigned char a5, unsigned char a6,
                                   int a7, int a8, unsigned char a9)
 {
+    CElemView *e;
     int idx = m_c1;
     if (idx >= 0x10) {
         return;
@@ -1238,25 +1255,7 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
         Helper0049F666(m_e35[idx]);
     }
     m_e35[idx] = 0;
-    // Orig bases the element pointer at this+idx*0xd7 and reaches
-    // the fields at +0xc5+off; view struct mirrors that.
-#pragma pack(push, 1)
-    struct CElemView {
-        char _pad[0xc5];
-        unsigned char m_0;
-        unsigned char m_1;
-        char _pad2[0x88];
-        unsigned char m_8a;
-        char m_8b[0x40];
-        char _pad3[1];
-        unsigned char m_cc;
-        unsigned char m_cd;
-        int m_ce;
-        int m_d2;
-        unsigned char m_d6;
-    };
-#pragma pack(pop)
-    CElemView *e = (CElemView *)((char *)this + idx * 0xd7);
+    e = (CElemView *)((char *)this + idx * 0xd7);
     memset(&e->m_0, 0, 0xd7);
     char *copy = (char *)Helper004A1F7C(1, strlen(name) + 1);
     m_e35[idx] = copy;

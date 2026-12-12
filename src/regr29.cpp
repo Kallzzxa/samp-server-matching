@@ -77,24 +77,23 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
             int m_4;
             char m_8[8];
         } rec;
-        // Round 4: len/flags/recp locals materialised before
-        // htons (orig: mov eax,0x10 / xor ecx,ecx / lea edi,rec
-        // ahead of the htons call, edi popped after it) -- R2
-        // tried these locals but confounded with a second
-        // register-live caller, R3 dropped the locals for a
-        // struct-field caller; both stayed 106. Locals + sole
-        // DF0 caller (field caller removed below) is untried.
-        int len = sizeof(rec);
-        int flags = 0;
-        char *recp = (char *)&rec;
+        // Round 5: exact 9570277 body restored (R4 len/flags/
+        // recp locals changed nothing, still 106 -- the dead
+        // materialisations in orig follow from the convention,
+        // not the locals). The new lever is the caller below:
+        // size alone is field-form/memory-resident at the sole
+        // call site, so tailoring size into EDI (obj) buys the
+        // caller nothing; orig convention is amx in ESI with
+        // port/host/size on the stack (ebp loaded from stack).
+        // R3's field caller was a SECOND caller alongside the
+        // register-size DF0 call, which dominated tailoring.
         rec.m_0 = 2;
         rec.m_2 = (unsigned short)Helper0049F1A0((void *)port);
         if (!amx)
             rec.m_4 = Helper0049F19A(-1);
         else
             rec.m_4 = Func00404B90(amx, 0);
-        if (Helper0049F194((void *)g_004ED060, host, size, flags,
-                           recp, len) != -1)
+        if (Helper0049F194((void *)g_004ED060, host, size, 0, &rec, 0x10) != -1)
             return size;
     }
     return -1;
@@ -124,7 +123,10 @@ int anchor29_df0(void *amx, void *nodep)
     } else {
         buf = 0;
     }
-    return Func00404BE0(buf, port, cell, node->m_8 << 2) > 0;
+    // Round 5: size stored back to the node field and read
+    // field-form at the call (memory-resident sole-caller arg).
+    node->m_8 <<= 2;
+    return Func00404BE0(buf, port, cell, node->m_8) > 0;
 }
 
 // Anchor: reference the converted statics so their COMDATs are

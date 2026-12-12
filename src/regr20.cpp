@@ -102,27 +102,33 @@ static void Func0040A110_R20(short dummy, short dummy2, CUnk0040A110 *p,
 // (C2129); noinline dummy bodies are not units and never inlined
 // into callers. Round 3: exact 9570277 dummy bodies verbatim.
 extern int Helper0040E2B0(void);
-// Round 4: dummy body reshaped p-first (R1/R3 exact 9570277
-// flags-first dummy and R2 negated-flags dummy + second caller
-// all left the convention swapped: obj flags->eax, p->ecx vs
-// orig p->eax, flags->ecx untouched from the fastcall caller).
-// The dummy now dereferences p before any flags test, so the
-// static convention tailoring should seat p in EAX (first
-// dereferenced parameter) and leave flags in ECX; sole caller
-// and body of Func0040E500 unchanged.
+// Round 5: R4 p-first dummy made it WORSE (49 -> 53, p kept in
+// EDI across the call), so revert it with a twist: the dummy is
+// now the faithful upstream _dupedExprStructSize body (real
+// 0x0040e4c0: test flags&1 first, early 0x30 return, field
+// checks +8/+0xc/+0x14/+0x10, NO invented flags&2 branch) with
+// field-form reads, and Func0040E500 is its SOLE caller. R2
+// tried this body shape but confounded with a second caller
+// (51); R1/R3 exact 9570277 dummy (flags&2 branch) sole-caller
+// left the convention swapped (49). Faithful body + sole
+// caller is untried: orig convention eax=p, ecx=flags untouched
+// from the fastcall caller (push esi / mov eax,edx / call).
+struct CToken0040E4C0 {
+    char _pad[8];
+    void *m_8;
+    void *m_c;
+    void *m_10;
+    void *m_14;
+};
+
 static __declspec(noinline) int Helper0040E4C0(void *p, int flags)
 {
-    char *c = (char *)p;
-    if (*(void **)(c + 8) || *(void **)(c + 0xc) ||
-        *(void **)(c + 0x14) || *(void **)(c + 0x10)) {
-        if (flags & 1)
-            return 0x1018;
-    } else if (flags & 1) {
-        return 0x2008;
-    }
-    if (flags & 2)
-        return 0x40;
-    return 0x30;
+    CToken0040E4C0 *t = (CToken0040E4C0 *)p;
+    if (!(flags & 1))
+        return 0x30;
+    if (t->m_8 || t->m_c || t->m_14 || t->m_10)
+        return 0x1018;
+    return 0x2008;
 }
 
 static __declspec(noinline) void Helper00415610(short dummy, short dummy2,

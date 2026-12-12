@@ -11,6 +11,22 @@
 // convention); comments give the probable RakNet meaning. It is NOT
 // yet verified byte-identical in CI.
 //
+// Round-10 (obj 4781 vs orig 4780, +1): round-9 ping recheck
+// landed exactly (cmp eax,8/jne +0x43 at obj 0x643) but the
+// channel locals did NOT emit xor+mov8 (still movzx eax,byte
+// [esi+0xc] at obj 0xe8/0x175 vs orig xor+mov8 at 0xea/0x17c);
+// +8 = ping +5 + register reshuffle +3, so net +1 is not a
+// single site. Localised extra bytes in the remote loop head:
+// obj mov al,[esi+ecx]/add esi,ecx/test al,al (7) vs orig
+// lea edi,[eax+ecx]/cmp byte ptr [edi],0 (6) at 0x380, and
+// obj lea edx,[esi+1] for the id struct copy (+2) vs orig
+// direct mov edx,[edi+1]/mov ax,[edi+5] at 0x390. Field-wise
+// id init + m_0 == 0 test should materialise remote first
+// and drop the lea; predicted -1..-3. If it overshoots, next
+// lever is the channel param type (upstream RakNet Send /
+// CloseConnectionInternal take char orderingChannel; int
+// param + int local keeps movzx, char param may give the
+// orig xor+mov8, +1 per site).
 // Round-9 (obj 4773 vs orig 4780, -7): R2->R3 byte diff shows
 // the BitStream block was byte-neutral; all -71 came from the
 // SHA src revert, overshooting by 7. Localised from R3 hex:
@@ -495,9 +511,11 @@ bool CRakPeer::RunUpdateCycle()
     currentTimeMS = 0;
     for (i = 0; (unsigned int)i < m_8; i++) {
         CRemote *remote = &m_33c[i];
-        if (!remote->m_0)
+        if (remote->m_0 == 0)
             continue;
-        CId id = remote->m_1;
+        CId id;
+        id.m_0 = remote->m_1.m_0;
+        id.m_4 = remote->m_1.m_4;
         if (time == 0) {
             time = Helper0044E970();
             currentTimeMS = (unsigned int)(time / 1000);

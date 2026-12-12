@@ -154,6 +154,35 @@
 //    that mention alt more than once (CHKMEM_END in MOVS/
 //    CMPS/FILL) now re-read it per mention, which orig may
 //    not do; watch those three sites in the CI hex.
+//  - Batch 17 round 5 (obj 5092 vs orig 5176, -84; tables
+//    596 B both, code 4496 vs 4579+pad): localized from the
+//    R4 CI hex.  Volatile alt worked (+100): allocation is
+//    now pri=EBX, cip=EBP, data=EDI, amx=ESI (orig swaps
+//    data/amx), pri home-slot sync stores 65 vs orig 64,
+//    dispatch dec/cmp 0x88 in EAX both.  Remaining deficit
+//    is cross-jumping orig mostly lacks: 21 vs 24 rets
+//    (SYSREQ_PRI/C/BREAK share one cmp-12/sleep/variable-
+//    error suffix in obj; orig duplicates the PRI and C
+//    sleep tails inline and keeps 4 variable tails, sharing
+//    only BREAK->C sleep and BREAK/D variable), and the
+//    cip advance is shared via dispatch sub-tails in obj
+//    (jmp add-ebp-4 16x, jmp pri-reload+add 14x; add ebp,4
+//    only 25x vs orig 58x inline).  Alt now overshoots
+//    slightly (loads 55 vs orig 44).  Of the locals, stk is
+//    still register-cached in obj (ECX + 17 sync stores,
+//    sub ecx,4 10x, cmp reg,ecx 14x) while orig keeps it
+//    memory-only ([esp+0x18] load/modify/store per case,
+//    cmp reg,[esp+0x18] 16x); hea is likewise EDX-cached
+//    in obj vs memory in orig, frm is memory in both.
+//    Round 5 single variable, mirroring round 4: stk is
+//    now `volatile` to force the orig memory-only form.
+//    Expectation: +40..+80 (reload per stk mention in
+//    PUSH/POP/STACK/PROC/RET/CHKSTACK/SYSREQ params),
+//    partly offset if the freed ECX caches frm instead;
+//    watch frm slot traffic and the shared sleep suffix
+//    in the CI hex.  If this lands near 5176, the next
+//    lever is volatile hea or de-merging the SYSREQ
+//    suffixes, not both at once.
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memcmp)
@@ -339,7 +368,7 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
     cell frm;
     cell reset_hea;
     cell reset_stk;
-    cell stk;
+    volatile cell stk;
     volatile cell alt;
     register cell pri;
     cell *cip;

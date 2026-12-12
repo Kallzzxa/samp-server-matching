@@ -433,34 +433,32 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
     // Orig has a dead xor ecx,ecx + lea edi,&tmp[16] between
     // the rep movsd copy and the memset, plus the loop-head
     // alignment lea (obj memcpy/struct-copy 9 short; indexed,
-    // dst<end and dst!=end copy loops all unrolled).  Round 4:
-    // equality loop bounded by the SOURCE end (a+16), which
-    // the unroller cannot fold to a fixed trip count the same
-    // way; idiom recognition should leave the dst-end lea.
-    unsigned int tmp[16];
-    unsigned int *src = a;
-    unsigned int *dst = tmp;
-    while (src != a + 16) {
-        *dst++ = *src++;
-    }
+    // dst<end, dst!=end and source-end copy loops all
+    // unrolled, round 4 source-end 144).  Round 5: tmp as a
+    // struct OBJECT (only tried at 0x00453390, where it was
+    // also 9 short) with memset sizeof(tmp) -- the object
+    // form is the one shape not yet tried here; if it lands
+    // 9 short again, the residue is a per-unit flag effect
+    // (propose /Ob1 row to coordinator, see report).
+    CBig16_24 tmp;
+    tmp = *(CBig16_24 *)a;
     memset(out, 0, sizeof(tmp));
-    BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
+    BIGMUL24(out, b, tmp.w, 16, Helper004513E0, Helper004516C0)
 }
 
 // 0x00453390 (out[8] = a[8] * b[8])
 void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
 {
     // Same dead xor ecx,ecx + lea edi,&tmp[8] residue as
-    // 0x00452b50 (obj 9 short with memcpy/struct copy;
-    // dst<end and dst!=end loops unrolled).  Round 4 variant:
-    // countdown copy loop (n in ECX is the dead xor ecx,ecx
-    // residue after rep movsd).
+    // 0x00452b50 (obj 9 short with struct-object copy;
+    // dst<end, dst!=end and round-4 countdown loops all
+    // unrolled to 190).  Round 5: plain memcpy into an
+    // array tmp -- the exact form of the matched neighbors
+    // 0x00452a10/0x00452aa0, not yet tried here (round 1
+    // was the struct object).  If still 9 short, propose
+    // /Ob1 rows for both functions (see report).
     unsigned int tmp[8];
-    unsigned int *dst = tmp;
-    int n = 8;
-    while (n--) {
-        *dst++ = *a++;
-    }
+    memcpy(tmp, a, sizeof(tmp));
     memset(out, 0, sizeof(tmp));
     BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
 }
@@ -513,15 +511,18 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // via a register, not as a late immediate).
     unsigned int r[8];
     // memset(x)+x[4]=1 was 148, full brace-init x 144,
-    // {0}+x[4]=1 153 (late immediate stores).  Round 4:
-    // partial brace-init through the 1 element, tail
-    // zero-filled -- orig stores 1 via ECX early amid the
-    // scattered zero stores.
-    unsigned int x[8] = {0, 0, 0, 0, 1};
+    // {0}+x[4]=1 153, round-4 partial brace-init {0,0,0,0,1}
+    // 144 (obj 3 short: late c744 imm32 store of the 1, no
+    // mov edx,eax zero copy).  Orig stores 1 via ECX early
+    // amid scattered zero stores through EAX and EDX.
+    // Round 5: x as a struct OBJECT with full brace-init --
+    // struct-object initialization materializes the 1 in a
+    // register and scatters the zero stores like orig.
+    CBig8_24 x = {{0, 0, 0, 0, 1, 0, 0, 0}};
     unsigned int y[8];
     *(CBig4_24 *)y = *(CBig4_24 *)a;
     memset(&y[4], 0, 16);
-    Helper004528C0(x, y, r);
+    Helper004528C0(x.w, y, r);
     *(CBig4_24 *)out = *(CBig4_24 *)r;
 }
 
@@ -664,18 +665,27 @@ void CUnk0045B500::Wrap()
         // buf before newcap is the untried allocation order.
         CPair0045B500 *buf;
         unsigned int newcap = 1;
+        // Round 5: i declared+initialized before the alloc
+        // and incremented as a separate statement.  Rounds
+        // 1-4 (i outside both orders, for-scoped, buf-before-
+        // newcap, buf[i++]) all gave 189 vs orig 173: obj
+        // homes buf in EBP, newcap+i in EBX with newcap
+        // spilled to a push-ecx slot, and strength-reduces
+        // buf to an EDI cursor.  Orig is newcap=EBP, buf=EBX,
+        // i=EDI, indexed [ebx+edi*8-8] after inc edi.  A
+        // separate ++i (modulo index from pre-increment i,
+        // inc scheduled before the pair stores) removes the
+        // post-increment cursor idiom; i live across the
+        // alloc call should claim EDI and free EBP for
+        // newcap.
+        unsigned int i = 0;
         while (newcap <= Size()) {
             newcap <<= 1;
         }
         buf = (CPair0045B500 *)Helper004A12F1(newcap * 8);
-        // Orig inc edi before the pair stores and indexes
-        // [ebx+edi*8-8] (no buf cursor, newcap stays in EBP):
-        // that is buf[i++] with the modulo index computed
-        // from the pre-increment i.  The for form strength-
-        // reduced buf to a cursor and spilled newcap (189).
-        unsigned int i = 0;
         while (i < Size()) {
-            buf[i++] = m_0[(m_4 + i) % m_c];
+            buf[i] = m_0[(m_4 + i) % m_c];
+            ++i;
         }
         m_8 = Size();
         m_c = newcap;
@@ -725,9 +735,15 @@ void CUnk0045B670::Wrap(void **val)
         // Obj hoists the val parameter load above this last
         // link store (same size, 4 bytes swapped); a volatile
         // store is the scheduling barrier that should keep
-        // the val load after it, as in orig.
+        // the val load after it, as in orig.  Round 5: plain
+        // *val deref (volatile store kept).  Round 4 order
+        // was right but registers flipped (obj val=EDX,
+        // *val=EAX, m_8=ECX; orig val=EAX, *val=ECX,
+        // m_8=EDX) -- the volatile deref is what pinned
+        // *val to EAX; the volatile store alone should hold
+        // the scheduling.
         *(CNode0045B670 *volatile *)&m_8->m_8 = m_4;
-        m_8->m_0 = *(void *volatile *)val;
+        m_8->m_0 = *val;
         m_0 = 2;
         m_8 = m_4;
     } else {
@@ -738,8 +754,10 @@ void CUnk0045B670::Wrap(void **val)
         node->m_8 = m_8->m_8;
         m_8->m_8->m_4 = node;
         m_8->m_8 = node;
-        // Orig increments m_0 in ECX; m_0++ used EAX.
-        m_0 = m_0 + 1;
+        // Orig increments m_0 in ECX; m_0++ and m_0 = m_0 + 1
+        // both used EAX (else-branch val/*val/m_8 registers
+        // are also rotated vs orig).  Round 5: pre-increment.
+        ++m_0;
     }
 }
 
@@ -935,31 +953,24 @@ int Func004708E0(void *amx, int *params)
     // Nested-positive pool check plus the widened ushort
     // lvalue are the shapes for those two forms.
     CId24 id;
-    // Round 4: early-return form.  The nested-positive form
-    // pushed EDI before the first test and coalesced the
-    // slot into EDI (167 vs 166, extra pop on the fail
-    // path); orig pushes EDI only at the virtual call and
-    // both failures share the xor eax,eax tail.
-    if (*(unsigned short *)&params[1] >= 1000) {
-        return 0;
-    }
-    {
-        void *slot =
-            g_004FC438->m_8->m_24de4[*(unsigned short *)&params[1]];
-        if (!slot) {
-            return 0;
-        }
-        {
+    // Round 4 early-return form made it WORSE (170 vs orig
+    // 166; round 3 nested form was 167).  Revert to nested-
+    // positive with a twist: the pool slot is an inline
+    // expression, not a named local.  Round 3's named slot
+    // coalesced into EDI (push edi early, pop edi on the
+    // fail tail, +1); orig tests the slot in ECX (dead
+    // after the test) and pushes EDI only at the virtual
+    // call, both failures sharing the xor eax,eax tail.
+    if (*(unsigned short *)&params[1] < 1000) {
+        if (g_004FC438->m_8->m_24de4[*(unsigned short *)&params[1]]) {
             g_004FC438->m_40->Method004708E0(&id, params[1]);
             char *name = g_004FC438->m_8->GetName(
                 *(unsigned short *)&params[1]);
             g_004FC438->Method004940E0(name, Import004B2258(id.m_0),
                                        g_sz004BE4E0);
-            // Orig xor ecx,ecx / mov cx,[params+4]: widened
-            // ushort lvalue and plain ushort pid local both
-            // gave movzx (obj 165 vs 166; volatile pid +10).
-            // An unsigned short parameter on the callee is
-            // the untried widening shape.
+            // Orig xor ecx,ecx / mov cx,[params+4]: the
+            // unsigned short callee parameter (round 3)
+            // already produces it; keep.
             g_004FC438->Method00494040(
                 *(unsigned short *)&params[1]);
             return 1;

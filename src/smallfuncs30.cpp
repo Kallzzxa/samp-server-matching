@@ -164,21 +164,16 @@ int __fastcall Func0040E7C0(CUnk0040E7C0 *p, char c)
     // return-0 is the shape that cross-jumps.
     switch (op) {
     case 0x81:
-        // R4: separate ifs (not ||) so both cases share the
-        // identical je/cmp-c/je/xor suffix the original
-        // tail-merges (cmp 'd' / jmp into shared je).
-        if (c == 0x64) {
-            return 1;
-        }
-        if (c == 0x63) {
+        // R5: revert R4 separate ifs (obj 203 vs orig 187;
+        // second if folded to sete tails) back to the R3
+        // || form (same-size), keeping the R4 && form for
+        // 0x98 below as the twist.
+        if (c == 0x64 || c == 0x63) {
             return 1;
         }
         return 0;
     case 0x82:
-        if (c == 0x65) {
-            return 1;
-        }
-        if (c == 0x63) {
+        if (c == 0x65 || c == 0x63) {
             return 1;
         }
         return 0;
@@ -439,6 +434,13 @@ static void Func00420800(CUnk00420800 *p, int a1, int a2, int a3, int a4,
     // Separate locals shrank the frame to 0xc and homed g
     // in ebp.  A frame struct forces the slot layout.
     // a4/a5/a6 unused.
+    // R5: db/pp declared before the frame and pp used for
+    // the 41c720/416230 calls (orig ebx=p, ebp=db, edi=p
+    // copy in the prolog; obj delivered p in EBX with db
+    // in ESI and pushed ebp/edi late).  No edi local: a1
+    // is passed directly at the tail (orig reloads it).
+    void *db = p->m_0;
+    CUnk00420800 *pp = p;
     struct Frame {
         char flag;
         char _pad[3];
@@ -447,9 +449,7 @@ static void Func00420800(CUnk00420800 *p, int a1, int a2, int a3, int a4,
         void *g;
     } fr;
     fr.flag = 0;
-    void *db = p->m_0;
-    void *edi;
-    fr.x = Helper0041C720(p);
+    fr.x = Helper0041C720(pp);
     if (!fr.x) {
         return;
     }
@@ -461,20 +461,18 @@ static void Func00420800(CUnk00420800 *p, int a1, int a2, int a3, int a4,
         Helper0041ABF0(g_004B75A0, fr.name, fr.g,
                        (void *)g_004B30E0);
         db = p->m_19c;
-        edi = (void *)a1;
         fr.flag = 1;
     } else {
         db = *(void **)((char *)y + 0x18);
-        Helper00416230(p, (void *)a1, db, 1, fr.g);
+        Helper00416230(pp, (void *)a1, db, 1, fr.g);
         if (a3) {
             Helper0041ABF0(g_004B7580, *(void **)entry, fr.g,
                            (void *)a3);
         } else {
             Helper00414E70((void *)a1, db, 0x60, fr.x);
         }
-        edi = (void *)a1;
     }
-    Helper00414DD0(fr.x, 0x27, a2, db, edi);
+    Helper00414DD0(fr.x, 0x27, a2, db, (void *)a1);
     Helper00415110(-1, -14, 3, fr.x);
     Helper0040D660(fr.x, fr.flag);
 }
@@ -560,21 +558,18 @@ unsigned char CUnk0044DB30::ReadCompressed(unsigned char *output,
         if (m_8 + 1 > m_0) {
             return 0;
         }
-        // Orig: test byte [edx+ebx],al with m_8 stored
-        // before the je, output homed in EBX, one frame
-        // slot.  The named bit temp got its own stack byte
-        // (sub esp,8) and output was reloaded each pass.
-        // R4: single hoisted increment: orig stores m_8+1
-        // before the je and homes output in EBX; the two
-        // branch-local increments duplicated the store and
-        // reloaded output from the stack each pass.
-        int bit = m_c[m_8 >> 3] & (0x80 >> (m_8 % 8));
-        m_8++;
-        if (bit) {
+        // R5: faithful RakNet form (R4 named bit temp
+        // overshot to 245 vs orig 254, R3 inline was 261):
+        // inline bit test, branch-local increments, and
+        // the else branch returns ReadBits directly
+        // (orig setne al), output not homed (ebx reload).
+        if (m_c[m_8 >> 3] & (0x80 >> (m_8 % 8))) {
+            m_8++;
             output[byteCount] = hiByte;
             byteCount--;
         } else {
-            return ReadBits0044DA70(output, byteCount * 8 + 8, 1) != 0;
+            m_8++;
+            return ReadBits0044DA70(output, byteCount * 8 + 8, 1);
         }
     }
     if (m_8 + 1 > m_0) {
@@ -583,13 +578,12 @@ unsigned char CUnk0044DB30::ReadCompressed(unsigned char *output,
     if (!ReadBit0044D840(&hiByte)) {
         return 0;
     }
-    unsigned char *p = output + byteCount;
     if (hiByte) {
-        if (ReadBits0044DA70(p, 4, 1)) {
-            *p |= loByte;
+        if (ReadBits0044DA70(output + byteCount, 4, 1)) {
+            output[byteCount] |= loByte;
             return 1;
         }
-    } else if (ReadBits0044DA70(p, 8, 1)) {
+    } else if (ReadBits0044DA70(output + byteCount, 8, 1)) {
         return 1;
     }
     return 0;
@@ -803,7 +797,10 @@ __int64 Func0044E970(__int64 unused)
         int lo;
         int hi;
     } t;
-    t.lo = (int)(counter >> 32);
+    // R5: load counter's high dword directly (the >>32
+    // form homed counter hi in ESI and sign-extended
+    // t.lo with sar ecx,31; orig mov ecx,[esp+0x14]).
+    t.lo = ((I64Parts *)&counter)->hi;
     __int64 hiProd = (*( __int64 *)&t) * 1000;
     __int64 r = hiProd % g_004ED578;
     __int64 qProd = q * 1000;
@@ -909,11 +906,12 @@ struct CUnk0044FF40 {
 unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
 {
     if (m_33c && m_4 != 1) {
-        // R4: one found shared by both branches: orig homes
-        // it in the count arg stack slot with ebp=count,
-        // esi=out, edi=i; per-branch found took edi and
-        // pushed out/count back to the stack.
-        int found = 0;
+        // R5: found aliases the count arg slot (orig
+        // ebp=count, esi=out, edi=i, found zeroed in the
+        // count slot; R4 plain local added push ecx and
+        // shifted every slot, same size but wrong regs).
+        int &found = *(int *)&count;
+        found = 0;
         if (out) {
             // Orig increments out only inside the
             // found<*count store branch (add esi,6 before
@@ -1202,17 +1200,28 @@ void Func004511E0(unsigned int *a, unsigned int bits)
         // The manual carry chain computed a[0]>>rev first
         // and never preloaded a[1].  A prev/cur loop is the
         // shape the unroller produced that from.
-        // R4: carry form: orig computes cur>>(32-rem)
-        // early (right after ebp=cur<<rem, before the or)
-        // and keeps carry in edi/ebx alternating; the
-        // prev form recomputed prev>>rev per limb.
-        unsigned int carry = a[0] >> (32 - rem);
-        a[0] = a[0] << rem;
-        for (int i = 1; i < 8; i++) {
-            unsigned int cur = a[i];
-            a[i] = (cur << rem) | carry;
-            carry = cur >> (32 - rem);
-        }
+        // R5: manual unroll with named limbs (orig preloads
+        // a[1] in EBX before storing a[0]<<rem, then per
+        // limb ebp=cur<<rem / prev>>rev / or / store with
+        // the next limb loaded early; R4 carry loop was
+        // 210 vs orig 212 and never preloaded a[1]).
+        unsigned int rev = 32 - rem;
+        unsigned int l0 = a[0];
+        unsigned int l1 = a[1];
+        a[0] = l0 << rem;
+        a[1] = (l1 << rem) | (l0 >> rev);
+        unsigned int l2 = a[2];
+        a[2] = (l2 << rem) | (l1 >> rev);
+        unsigned int l3 = a[3];
+        a[3] = (l3 << rem) | (l2 >> rev);
+        unsigned int l4 = a[4];
+        a[4] = (l4 << rem) | (l3 >> rev);
+        unsigned int l5 = a[5];
+        a[5] = (l5 << rem) | (l4 >> rev);
+        unsigned int l6 = a[6];
+        a[6] = (l6 << rem) | (l5 >> rev);
+        unsigned int l7 = a[7];
+        a[7] = (l7 << rem) | (l6 >> rev);
     }
 }
 
@@ -1362,12 +1371,19 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
     // full push sequence + in-place id build in both
     // branches; the shared pre-branch id let the compiler
     // merge/common the tails (obj 17 bytes short).
+    // R5: id built by field assignment in each branch
+    // (orig a5 in EBX/ESI, word in BX/SI, pushes via EDI;
+    // R4 ctor form pushed via EBX with a5 in EDX).
     if (a2) {
-        CId30 id((unsigned int)a5, (unsigned short)a7);
+        CId30 id;
+        id.m_0 = (unsigned int)a5;
+        id.m_4 = (unsigned short)a7;
         return V21(a1, ((int *)a2)[3], ((int *)a2)[0], a3, a4, a5,
                    id, a8, a9, a10, a11, a12);
     }
-    CId30 id((unsigned int)a5, (unsigned short)a7);
+    CId30 id;
+    id.m_0 = (unsigned int)a5;
+    id.m_4 = (unsigned short)a7;
     return V21(a1, 0, 0, a3, a4, a5, id, a8, a9, a10, a11, a12);
 }
 
@@ -1393,9 +1409,12 @@ void Func00452E40(void *a1, int a2, int a3, int a4, int a5, void *a6,
     // is 0,1,4,2,3,5,6,7 (local2: 0,1,4,5,2,6,3,7) with
     // pushes interleaved; 510c0's source is local4, not
     // local1 (lea of the local4 base in both branches).
+    // R5: p6/p10/p8 declaration order (orig edi=a7,
+    // esi=a8, eax=a6) and per-limb stores in orig order
+    // below (R4 struct-copy limbs made it 279 vs 275).
+    unsigned int *p6 = (unsigned int *)a7;
     unsigned int *p10 = (unsigned int *)a8;
     unsigned int *p8 = (unsigned int *)a6;
-    unsigned int *p6 = (unsigned int *)a7;
     // R4: declaration order local1/local2/local4 and
     // struct-copy limb loads (orig interleaves load/store
     // pairs ecx/edx and zeroes upper limbs via xor eax
@@ -1404,16 +1423,22 @@ void Func00452E40(void *a1, int a2, int a3, int a4, int a5, void *a6,
     unsigned int local1[8];
     unsigned int local2[8];
     unsigned int local4[4];
-    *(C4Limbs30 *)local1 = *(C4Limbs30 *)a1;
+    local1[0] = ((unsigned int *)a1)[0];
+    local1[1] = ((unsigned int *)a1)[1];
     local1[4] = 0;
+    local1[2] = ((unsigned int *)a1)[2];
+    local1[3] = ((unsigned int *)a1)[3];
     local1[5] = 0;
     local1[6] = 0;
     local1[7] = 0;
     Helper004517F0(local1, a2);
-    *(C4Limbs30 *)local2 = *(C4Limbs30 *)p6;
+    local2[0] = p6[0];
+    local2[1] = p6[1];
     local2[4] = 0;
     local2[5] = 0;
+    local2[2] = p6[2];
     local2[6] = 0;
+    local2[3] = p6[3];
     local2[7] = 0;
     Helper004528C0(local1, local2, local1);
     *(C4Limbs30 *)local4 = *(C4Limbs30 *)local1;
@@ -1447,7 +1472,8 @@ extern "C" int anchor30(void *p)
            Get0040F4A0((CUnk0040F4A0 *)p) +
            (int)Func0040FBE0(6) +
            (Inc004103A0((CUnk004103A0 *)p), 0) +
-           (Func00414FB0(*(int *)p, p, (char *)p + 8), 0) +
+           (Func00414FB0(*(int *)p, p, *(void **)((char *)p + 8)),
+           0) +
            Func00415E40((CUnk00415E40 *)p) +
            (Func004177F0(p, (char *)p + 4, *(unsigned char *)p), 0) +
            (Func00420800((CUnk00420800 *)((char *)p + 8),
@@ -1477,12 +1503,13 @@ static __declspec(noinline) void Helper0040D690(int a, ...)
 }
 static __declspec(noinline) void Helper0040D880(int a, ...)
 {
-    // R4: third use of a after two calls: orig call site
-    // delivers a in EBX (mov ebx,esi), obj delivered it
-    // in ESI with no setup.
-    Helper00408130((void *)a, 0);
-    Helper00408130(0, (void *)a);
-    Helper00408130((void *)a, 0);
+    // R5: walk a as a linked list (orig call site delivers
+    // a in EBX with push ebx/pop ebx in the -7 case; the
+    // R4 third-use form still delivered it in ESI).
+    while (a) {
+        Helper00408130((void *)a, 0);
+        a = *(int *)((char *)a + 8);
+    }
 }
 static __declspec(noinline) void Helper0040D6B0(int a)
 {
@@ -1509,14 +1536,13 @@ static __declspec(noinline) void Helper0040F240(int a, ...)
 static __declspec(noinline) void Helper0040F150(int x, int y)
 {
     // Orig: esi=x (list, walked), ebx=y (db, preserved).
-    // R4: y dereferenced each iteration (obj put y on the
-    // stack and never saved esi in the prolog).
-    if (!x)
-        return;
-    void **arr = ((void ***)x)[3];
-    for (int i = 0; i < *(int *)x; i++) {
-        Helper00408130((void *)*(int *)y, arr[0]);
-        arr += 3;
+    // R5: walk x itself as the list pointer (R4 arr-walk
+    // still put x on the stack at the call site and never
+    // saved esi in the caller prolog).
+    int *node = (int *)x;
+    while (node) {
+        Helper00408130((void *)*(int *)y, (void *)node[0]);
+        node = (int *)node[2];
     }
     Helper00408130((void *)y, (void *)x);
 }

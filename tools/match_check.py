@@ -26,12 +26,18 @@ Designed for GitHub Actions CI (windows-latest) and local VC7.1 matching checks:
     window is [section start, __ehhandler symbol) or the whole section.
     When that prefix packs several funclets (a parent with 2+ EH states:
     22B = 11+11, 25B = 11+14, 33B = 11+11+11, ...), it is split only at
-    entry offsets referenced by DIR32 relocations from the parent's EH
-    tables (.rdata$x / __unwindtable$ / __catchsym$ / __ehfuncinfo$
-    sections) into this section -- the UnwindMap/CatchBlock action
-    pointers are the compiler's own funclet entry table, so each split
-    window is anchored exactly like a funclet symbol. No table entry, no
-    split: arbitrary substrings still never count.
+    entry offsets referenced by DIR32/DIR32NB relocations from the
+    parent's EH tables into this section -- the UnwindMap/CatchBlock
+    action pointers are the compiler's own funclet entry table, so each
+    split window is anchored exactly like a funclet symbol. A table
+    section qualifies by name (.rdata$x / __unwindtable$ / __catchsym$ /
+    __ehfuncinfo$ symbols) or by associative-COMDAT parent equality with
+    the .text$x section (same parent function). Entries at/after the
+    __ehhandler are excluded, entries are deduplicated, and the first
+    entry must be offset 0 or no split happens at all. No table entry,
+    no split: arbitrary substrings still never count, and splitting only
+    proposes windows -- exact bytes, relocation verification, and the
+    bipartite cap remain the final arbiters of credit.
     Relocations are never masked here: an 8-byte funclet is half rel32, and
     masked prefixes collide up to 35-way. A relocation crossing a window
     boundary, or a same-section relocation target outside the window, fails
@@ -61,6 +67,35 @@ Designed for GitHub Actions CI (windows-latest) and local VC7.1 matching checks:
     matched windows with distinct original funclet addresses, crediting
     min(original copies, obj windows) per exact byte+relocation pattern
     and never more originals than exist.
+
+    Plain-.text sliced crediting: VC7.1 sometimes emits a function body
+    into a shared plain .text section at a nonzero offset instead of its
+    own /Gy COMDAT (dllexport and some static/anchored cases), so the
+    value-0 COMDAT lookup reports MISSING SYM even though the exact body
+    is in the obj. When (and only when) the exact symbol has no value-0
+    COMDAT hit, a single exact definition at a nonzero offset in a code
+    section named exactly ".text" is credited by slicing the section
+    bytes at the symbol value. The slice extent is bounded by the next
+    defined function symbol in the section (or the section end): bytes
+    between the original size and that bound must be a short 0xCC
+    alignment pad, and a slice that would cross the next defined
+    function symbol is allowed only when the original tail beyond the
+    bound is a short 0xCC pad. Duplicate exact definitions, relocation
+    fields crossing the slice boundary or overlapping, unsupported
+    relocation types, and non-pad trailing bytes all fail closed.
+    Relocations are rebased to the slice; non-relocation bytes must be
+    exact, and a relocation is verified exactly whenever its target is
+    resolvable (in-slice same-section label/table, a symbol with known
+    address(es) in units.csv/lib_matched.csv, or a declared alias) --
+    an implied target that disagrees fails closed. Unresolvable targets
+    (globals, imports, TU-local names) are masked, the same standard the
+    COMDAT path has always applied. COMDAT value-0 lookup, substring
+    fallback, and comparison are unchanged, except for one allowance
+    shared with the sliced path: an original that is longer than the obj
+    body only by a trailing run of 1..15 0xCC alignment-pad bytes (the
+    0x004010d0 shape: obj 353 vs orig 356, code+table identical, tail
+    cc cc cc) counts as exact. A longer pad, a non-0xCC tail, or an obj
+    longer than the original never does.
 """
 import argparse
 import csv
@@ -180,15 +215,41 @@ def parse_coff_functions(obj_path):
     return funcs
 
 
-def compare_func_bytes(orig_bytes, obj_bytes, relocs, func_addr=0, func_sec=0):
+INT3_PAD_MAX = 15  # alignment pad before a 16-byte-aligned next function
+
+
+def _is_int3_pad(data):
+    """True for a short trailing 0xCC alignment pad (1..15 bytes, all int3)."""
+    return 0 < len(data) <= INT3_PAD_MAX and all(b == 0xCC for b in data)
+
+
+def compare_func_bytes(orig_bytes, obj_bytes, relocs, func_addr=0, func_sec=0,
+                       allow_int3_pad=False):
     """Compare compiled obj_bytes against orig_bytes, masking 4-byte COFF relocations.
 
     DIR32 relocations into the function's own section (jump-table entries,
     table-base references) are verified exactly instead of masked: the
     original dword must equal func_addr + target_symbol_value + obj addend.
+
+    With allow_int3_pad, an original longer than the obj body only by a
+    trailing 1..15-byte run of 0xCC (linker alignment pad after the
+    COMDAT, e.g. 0x004010d0 obj=353 orig=356 tail cc cc cc) still counts
+    as exact, provided every relocation lies fully inside the obj body.
+    The default preserves the historical exact-size behaviour for every
+    existing caller (funclet defined-target verification included); the
+    main unit loop opts in explicitly.
     """
+    pad = 0
     if len(orig_bytes) != len(obj_bytes):
-        return False, f"size mismatch: obj={len(obj_bytes)} vs orig={len(orig_bytes)}"
+        if allow_int3_pad and obj_bytes \
+                and len(orig_bytes) > len(obj_bytes) \
+                and _is_int3_pad(orig_bytes[len(obj_bytes):]) \
+                and all(0 <= off and off + 4 <= len(obj_bytes)
+                        for off in relocs):
+            pad = len(orig_bytes) - len(obj_bytes)
+            orig_bytes = orig_bytes[:len(obj_bytes)]
+        else:
+            return False, f"size mismatch: obj={len(obj_bytes)} vs orig={len(orig_bytes)}"
     diffs = []
     skip_until = -1
     for i in range(len(orig_bytes)):
@@ -209,6 +270,9 @@ def compare_func_bytes(orig_bytes, obj_bytes, relocs, func_addr=0, func_sec=0):
     if diffs:
         dstr = ", ".join(f"+0x{pos:x}: orig={o:02x} obj={c:02x}" for pos, o, c in diffs[:4])
         return False, f"byte mismatch ({dstr})"
+    if pad:
+        return True, (f"exact match ({len(obj_bytes)} bytes + {pad} int3 pad, "
+                      f"{len(relocs)} relocs)")
     return True, f"exact match ({len(orig_bytes)} bytes, {len(relocs)} relocs)"
 
 
@@ -262,7 +326,7 @@ def is_funclet_section(sec):
 
 
 def funclet_windows(sec, sections):
-    """Return (windows, alias_count): symbol-anchored funclet windows in sec.
+    """Return (windows, alias_count, split_info): anchored funclet windows.
 
     Each window is a dict with start/end offsets, the anchoring funclet
     symbol (or None), the parent symbol (or None) and the anchor kind.
@@ -274,7 +338,11 @@ def funclet_windows(sec, sections):
     symbols at one offset are aliases of one physical window and yield a
     single window. Only when the section has no funclet symbol at all may
     a window be anchored by the section start, and then it must end at the
-    __ehhandler symbol (or be the whole section when there is none).
+    __ehhandler symbol (or be the whole section when there is none); a
+    packed prefix is split at EH-table entry offsets only when the first
+    entry is offset 0 (see eh_table_entries). split_info is None unless
+    the EH-table split was considered, else a dict with the entry list
+    and whether the split was applied or rejected, for diagnostics.
     """
     data_len = len(sec["bytes"])
     funclet_syms = []  # (offset, symbol, parent)
@@ -301,16 +369,22 @@ def funclet_windows(sec, sections):
         end = next((b for b in boundaries if b > val), data_len)
         windows.append({"start": val, "end": end, "symbol": name,
                         "parent": parent, "anchor": "funclet-symbol"})
+    split_info = None
     if not funclet_syms:
         parent, _sym = funclet_parent_symbol(sec, sections)
         handler_offsets = [val for val, _n, _p in handler_syms if val > 0]
         if handler_offsets or not handler_syms:
             end = min(handler_offsets) if handler_offsets else data_len
             entries = eh_table_entries(sec, sections, end)
-            if entries:
+            split_info = {"entries": entries, "split": False,
+                          "rejected_first_entry": False}
+            if entries and entries[0] == 0:
                 # Split the packed prefix at the EH tables' own funclet
-                # entry offsets. Bytes before the first entry (should
-                # not happen) stay unanchored and earn nothing.
+                # entry offsets. The first entry must be the section
+                # start: a table that does not reference offset 0 does
+                # not describe this prefix from its beginning, so its
+                # later entries are not trusted as anchors either.
+                split_info["split"] = True
                 bounds = entries + [end]
                 for start, stop in zip(bounds, bounds[1:]):
                     if stop > start:
@@ -318,6 +392,8 @@ def funclet_windows(sec, sections):
                                         "symbol": None, "parent": parent,
                                         "anchor": "eh-table-reloc"})
             else:
+                if entries:
+                    split_info["rejected_first_entry"] = True
                 windows.append({"start": 0, "end": end, "symbol": None,
                                 "parent": parent,
                                 "anchor": ("section-start+ehhandler"
@@ -325,32 +401,55 @@ def funclet_windows(sec, sections):
                                            else "whole-section")})
         # Handler symbol at offset 0 with no funclet symbol: the section
         # is a bare __ehhandler stub; there is no funclet window.
-    return windows, aliases
+    return windows, aliases, split_info
+
+
+def _is_eh_table_section(other, sec):
+    """True if other can hold sec's EH tables.
+
+    Either it is named like one (.rdata$x, or it defines an
+    __unwindtable$/__catchsym$/__ehfuncinfo$/__tryblocktable$ symbol),
+    or it is an associative COMDAT belonging to the same parent
+    function section as sec (both .rdata$x tables and the .text$x
+    funclets attach to the parent via IMAGE_COMDAT_SELECT_ASSOCIATIVE,
+    so equal assoc_index means same parent regardless of section name).
+    A plain .rdata vftable/RTTI section satisfies neither and its
+    pointers into .text$x never anchor a window.
+    """
+    if other["name"].startswith(".rdata$x") or any(
+            EH_TABLE_SYMBOL_RE.match(name)
+            for name, _val, _sclass in other["symbols"]):
+        return True
+    return other["assoc_index"] is not None \
+        and sec["assoc_index"] is not None \
+        and other["assoc_index"] == sec["assoc_index"]
 
 
 def eh_table_entries(sec, sections, limit):
     """Funclet entry offsets into sec referenced by EH table relocations.
 
-    VC7.1 stores each unwind/catch funclet address as a DIR32 action
-    pointer in the parent's EH tables (.rdata$x section holding
-    __unwindtable$<parent> / __catchsym$<parent> / __ehfuncinfo$<parent>).
-    The relocation target is usually the .text$x section symbol (value 0)
-    plus an addend equal to the funclet offset, so the effective offset
-    is symbol value + signed addend. Only non-code EH-table sections
-    count: a vftable/RTTI/jump-table DIR32 in plain .rdata pointing into
-    .text$x is not a funclet entry declaration and must not anchor a
-    window. Entries at/after the __ehhandler (limit) are excluded.
+    VC7.1 stores each unwind/catch funclet address as an action pointer
+    in the parent's EH tables. The relocation target is usually the
+    .text$x section symbol (value 0) plus an addend equal to the funclet
+    offset, so the effective offset is symbol value + signed addend.
+    Only non-code EH-table sections count (see _is_eh_table_section):
+    a vftable/RTTI/jump-table pointer in plain .rdata into .text$x is
+    not a funclet entry declaration and must not anchor a window.
+    DIR32 (0x0006) and DIR32NB (0x0002) are both accepted -- the addend
+    carries the section offset either way; the image-base subtraction
+    of DIR32NB happens at link time and does not change the offset.
+    Entries at/after the __ehhandler (limit) are excluded, duplicates
+    collapse, and the result is sorted. Splitting only proposes
+    windows; credit still requires exact bytes and verified relocations.
     """
     entries = set()
     for other in sections:
         if other["index"] == sec["index"] or other["chars"] & 0x20:
             continue
-        if not other["name"].startswith(".rdata$x") and not any(
-                EH_TABLE_SYMBOL_RE.match(name)
-                for name, _val, _sclass in other["symbols"]):
+        if not _is_eh_table_section(other, sec):
             continue
         for off, (rtype, _name, sym_val, sym_sec) in other["relocs"].items():
-            if rtype != 0x0006 or sym_sec != sec["index"]:  # DIR32 only
+            if rtype not in (0x0006, 0x0002) or sym_sec != sec["index"]:
                 continue
             addend = 0
             if off + 4 <= len(other["bytes"]):
@@ -469,6 +568,30 @@ FUNCLET_SYMBOL_ALIASES = [
      "?ProcessAll@CUnk00464510@@QAEXXZ"),
     (re.compile(r"^\?\?1CObj2843c@@QAE@XZ$"),
      "?ProcessAll@CUnk00464930@@QAEXXZ"),
+    # Batch 17 round 5 funclet analysis: each TU-local base/member dtor
+    # below is tail-called by its matched parent at the canonical body,
+    # and near-miss funclet windows referencing the renamed symbol exist
+    # in the R4 log. Canonicals are matched units (0x0045c710,
+    # 0x0045bc40, 0x0044ee00, 0x00462950) or the lib_matched
+    # std::exception dtor (0x004a241b); credit still requires the
+    # original relocation field to imply exactly that address.
+    # CBase0044EA80 / CQueue0045D840 are robustness rows (no credit
+    # expected yet); CExcBase19 is the identity rename of
+    # std::exception's virtual dtor.
+    (re.compile(r"^\?\?1CBase0044E6A0@@QAE@XZ$"),
+     "?Wrap@CUnk0045C710@@QAEHXZ"),
+    (re.compile(r"^\?\?1CBase0044EB80@@QAE@XZ$"),
+     "?Free@CUnk0045BC40@@QAEXXZ"),
+    (re.compile(r"^\?\?1CBase0044EE10@@UAE@XZ$"),
+     "??1CUnk0044EE00@@UAE@XZ"),
+    (re.compile(r"^\?\?1CSha38@@QAE@XZ$"),
+     "??1CUnk00462950@@UAE@XZ"),
+    (re.compile(r"^\?\?1CBase0044EA80@@QAE@XZ$"),
+     "?Free@CUnk0045BC40@@QAEXXZ"),
+    (re.compile(r"^\?\?1CExcBase19@@UAE@XZ$"),
+     "??1exception@@UAE@XZ"),
+    (re.compile(r"^\?\?1CQueue0045D840@@QAE@XZ$"),
+     "?Free@CUnk0045BC40@@QAEXXZ"),
 ]
 
 
@@ -486,6 +609,243 @@ def resolve_funclet_alias(sym_name, sym_addrs):
                 return next(iter(known)), canonical
             return None, canonical
     return None, None
+
+
+def _is_defined_function_symbol(name, sclass):
+    """True for a symbol that can bound a plain-.text function slice.
+
+    Section symbols (.text), $L jump-table labels, and EH funclet/handler
+    symbols live inside or beside a function body and must not bound it;
+    every other EXTERNAL/STATIC definition in the section is treated as
+    a neighbouring function for extent purposes (fail closed: an unknown
+    neighbour only ever shrinks the creditable slice).
+    """
+    if sclass not in (2, 3):  # EXTERNAL or STATIC
+        return False
+    if name.startswith((".", "$")):
+        return False
+    if FUNCLET_SYMBOL_RE.match(name) or EHHANDLER_SYMBOL_RE.match(name):
+        return False
+    return True
+
+
+def find_sliced_candidate(sections, symbol):
+    """Locate an exact plain-.text nonzero-offset definition of symbol.
+
+    Returns (candidate, error): candidate is {"section": sec,
+    "offset": value} for the single creditable definition, or None.
+    error is a fail-closed reason string when exact definitions exist
+    but are ambiguous (more than one code-section definition -- the
+    caller must not fall back to a substring guess), else None when the
+    symbol simply has no sliced definition (absent, value-0 COMDAT
+    handled by the caller, or defined only in a non-.text section such
+    as .text$x, which is never sliced).
+    """
+    definitions = []
+    for sec in sections:
+        if not sec["chars"] & 0x20 or not sec["bytes"]:  # CNT_CODE
+            continue
+        for name, val, sclass in sec["symbols"]:
+            if name == symbol and sclass in (2, 3):
+                definitions.append((sec, val))
+    if len(definitions) > 1:
+        where = ", ".join(f"{sec['name']}+0x{val:x}"
+                           for sec, val in definitions)
+        return None, f"ambiguous duplicate definitions of {symbol}: {where}"
+    if len(definitions) == 1:
+        sec, val = definitions[0]
+        if sec["name"] == ".text" and val > 0:
+            return {"section": sec, "offset": val}, None
+    return None, None
+
+
+def missing_symbol_diagnostics(sections, symbol):
+    """Extra MISSING SYM context: where the exact name is defined, if
+    anywhere non-creditable, and plain-.text symbols sharing its
+    pre-@@ core (the usual mangling-typo shape, e.g. units
+    ?Func00420180@@YAXX@Z vs obj ?Func00420180@@YAXXZ). Diagnostics
+    only; never used for crediting."""
+    notes = []
+    for sec in sections:
+        if not sec["chars"] & 0x20:
+            continue
+        for name, val, sclass in sec["symbols"]:
+            if name == symbol and sclass in (2, 3):
+                notes.append(f"defined {sec['name']}+0x{val:x} (not sliced)")
+    core = symbol.split("@@", 1)[0]
+    similar = []
+    for sec in sections:
+        if sec["name"] != ".text" or not sec["chars"] & 0x20:
+            continue
+        for name, val, sclass in sec["symbols"]:
+            if val > 0 and name != symbol \
+                    and _is_defined_function_symbol(name, sclass) \
+                    and name.split("@@", 1)[0] == core \
+                    and name not in similar:
+                similar.append(name)
+    if similar:
+        notes.append("similar .text symbols: " + ", ".join(similar[:5]))
+    return "; ".join(notes)
+
+
+def compare_sliced_function(orig_bytes, func_addr, sec, start, sym_addrs=None):
+    """Verify a plain-.text slice sec["bytes"][start:...] against orig.
+
+    Returns (ok, message, slice_bytes, rebased_reloc_offsets). The slice
+    length is the original size, bounded by the next defined function
+    symbol in the section (or the section end) as described in the
+    module docstring; every ambiguity fails closed with a reason the
+    coordinator can act on. Relocation offsets are rebased by -start;
+    fields crossing either slice boundary, overlapping fields, and
+    relocation types other than DIR32/REL32 fail closed. A relocation
+    whose target resolves (in-slice same-section label/table base,
+    known address set, declared alias) must imply exactly that target
+    from the original field; unresolvable targets are masked, matching
+    the COMDAT path's standard.
+    """
+    sym_addrs = sym_addrs or {}
+    data = sec["bytes"]
+    size = len(orig_bytes)
+    if sec["name"] != ".text" or not sec["chars"] & 0x20:
+        return False, f"not a plain .text code section ({sec['name']})", b"", []
+    if not 0 < start < len(data) or size == 0:
+        return False, (f"slice start 0x{start:x} outside section "
+                       f"({len(data)} bytes) or empty original"), b"", []
+
+    neighbours = [(val, name) for name, val, sclass in sec["symbols"]
+                  if _is_defined_function_symbol(name, sclass)
+                  and start < val <= len(data)]
+    next_offset, next_name = min(neighbours) if neighbours \
+        else (len(data), None)
+    extent = next_offset - start
+    notes = []
+    if extent >= size:
+        length = size
+        trailing = data[start + size:next_offset]
+        if trailing:
+            if not _is_int3_pad(trailing):
+                bound = f"next symbol {next_name}" if next_name \
+                    else "section end"
+                return False, (f"{len(trailing)} trailing bytes before "
+                               f"{bound} are not an int3 pad "
+                               f"(extent {extent} vs orig {size})"), \
+                    data[start:start + size], []
+            notes.append(f"+{len(trailing)} obj int3 pad")
+    else:
+        # The slice would cross the next defined function symbol. Only
+        # the alignment-pad shape is creditable: the obj body ends where
+        # the next function starts and the original tail beyond it is
+        # pure 0xCC pad. Any code in that tail means the obj function is
+        # shorter than the original (or the extent is not this function).
+        if not _is_int3_pad(orig_bytes[extent:]):
+            return False, (f"slice crosses next defined symbol "
+                           f"{next_name}@+0x{next_offset:x} "
+                           f"(extent {extent} < orig {size}, original "
+                           f"tail is not an int3 pad)"), \
+                data[start:next_offset], []
+        length = extent
+        notes.append(f"+{size - extent} orig int3 pad")
+    obj_bytes = data[start:start + length]
+    if len(obj_bytes) != length:
+        return False, "slice runs past section bytes", obj_bytes, []
+
+    relocs = {}
+    for off, reloc in sec["relocs"].items():
+        if off < start < off + 4:
+            return False, f"relocation at +0x{off:x} crosses slice start", \
+                obj_bytes, []
+        if off < start + length < off + 4:
+            return False, (f"relocation at +0x{off - start:x} crosses "
+                           f"slice end"), obj_bytes, []
+        if start <= off < start + length:
+            relocs[off - start] = reloc
+        elif length == size and start + length <= off < next_offset:
+            # A fixup inside what would have to be alignment pad: the
+            # trailing bytes are data/table, not pad. Fail closed. (In
+            # the orig-int3-pad case, relocations at/after the next
+            # symbol belong to that function and are ignored.)
+            return False, (f"relocation at +0x{off - start:x} inside "
+                           f"trailing pad region"), obj_bytes, []
+    offs = sorted(relocs)
+    for a, b in zip(offs, offs[1:]):
+        if b < a + 4:
+            return False, f"overlapping relocations at +0x{a:x}/+0x{b:x}", \
+                obj_bytes, sorted(relocs)
+
+    verified = 0
+    for off in offs:
+        rtype, sym_name, sym_val, sym_sec = relocs[off]
+        if rtype not in (0x0006, 0x0014):  # DIR32, REL32 only
+            return False, (f"unsupported relocation type 0x{rtype:04x} "
+                           f"at +0x{off:x} ({sym_name})"), \
+                obj_bytes, sorted(relocs)
+        addend = struct.unpack_from("<i", obj_bytes, off)[0]
+        orig_field = struct.unpack_from("<I", orig_bytes, off)[0]
+        if rtype == 0x0014:  # REL32, VC7.1 addend convention (see funclets)
+            implied = (func_addr + off + 4
+                       + struct.unpack_from("<i", orig_bytes, off)[0]
+                       - addend) & 0xFFFFFFFF
+        else:  # DIR32
+            implied = (orig_field - addend) & 0xFFFFFFFF
+        if sym_sec == sec["index"] and length == size:
+            target_off = sym_val + addend \
+                if rtype == 0x0006 and sym_name == sec["name"] else sym_val
+            if start + length <= target_off < next_offset:
+                return False, (f"relocation at +0x{off:x} targets the "
+                               f"trailing pad region ({sym_name})"), \
+                    obj_bytes, sorted(relocs)
+        expected = None
+        if sym_sec == sec["index"] and sym_name == sec["name"]:
+            # Section-symbol base: the addend carries the target offset
+            # within the section (jump-table base). Only an in-slice
+            # table is verifiable; a table in the trailing region was
+            # already rejected above, anything further is masked like
+            # an unresolvable external.
+            if rtype == 0x0006 and start <= sym_val + addend < start + length:
+                expected = {(func_addr + sym_val - start) & 0xFFFFFFFF}
+        elif sym_sec == sec["index"] \
+                and start <= sym_val < start + length \
+                and sym_name not in sym_addrs:
+            # In-slice label (jump table) or same-offset alias: its
+            # original address is func_addr plus its slice offset.
+            expected = {(func_addr + sym_val - start) & 0xFFFFFFFF}
+        elif sym_addrs.get(sym_name):
+            # Known address(es): units.csv/lib_matched.csv. The implied
+            # target must be one of them exactly; a symbol known at
+            # several addresses (inline copies) passes only on a hit.
+            expected = sym_addrs[sym_name]
+        else:
+            target, _canonical = resolve_funclet_alias(sym_name, sym_addrs)
+            if target is not None:
+                expected = {target}
+        if expected is not None:
+            if implied not in expected:
+                want = "/".join(f"0x{a:08x}" for a in sorted(expected))
+                return False, (f"relocation target mismatch at +0x{off:x}: "
+                               f"{sym_name} known={want} "
+                               f"orig implies 0x{implied:08x}"), \
+                    obj_bytes, sorted(relocs)
+            verified += 1
+
+    diffs = []
+    skip_until = -1
+    for i in range(length):
+        if i in relocs:
+            skip_until = i + 4
+        if i < skip_until:
+            continue
+        if orig_bytes[i] != obj_bytes[i]:
+            diffs.append((i, orig_bytes[i], obj_bytes[i]))
+            if len(diffs) >= 8:
+                break
+    if diffs:
+        dstr = ", ".join(f"+0x{pos:x}: orig={o:02x} obj={c:02x}"
+                         for pos, o, c in diffs[:4])
+        return False, f"byte mismatch ({dstr})", obj_bytes, sorted(relocs)
+    note = (" " + ", ".join(notes)) if notes else ""
+    return True, (f"exact match ({length} bytes{note}, {len(relocs)} relocs "
+                  f"[{verified} verified], sliced .text+0x{start:x})"), \
+        obj_bytes, sorted(relocs)
 
 
 def verify_funclet_window(orig_bytes, funclet_addr, sec, start, sym_addrs,
@@ -609,6 +969,68 @@ def verify_funclet_section(orig_bytes, funclet_addr, sec, sym_addrs, defined,
                                  defined, load_orig_at)
 
 
+def _funclet_prefix_limit(sec):
+    """End of the funclet prefix in a .text$x section (handler offset)."""
+    handler_offsets = [val for name, val, _sclass in sec["symbols"]
+                       if EHHANDLER_SYMBOL_RE.match(name) and val > 0]
+    return min(handler_offsets) if handler_offsets else len(sec["bytes"])
+
+
+def _eh_reloc_target_kind(sym_name, target_sec):
+    """Classify an EH-table relocation target symbol for diagnostics."""
+    if sym_name == target_sec["name"] or sym_name.startswith("."):
+        return "section"
+    if sym_name.startswith("$L"):
+        return "$L"
+    if EHHANDLER_SYMBOL_RE.match(sym_name):
+        return "__ehhandler$"
+    return "other"
+
+
+def _collect_eh_diag(sections, diag):
+    """Section-name histogram + non-code relocs into .text$x, per obj.
+
+    Grouped by (from-section name, rtype, target-symbol kind,
+    eff-in-prefix-range) plus a gate tally (name gate, assoc gate,
+    rtype accepted) so one CI log shows exactly which eh_table_entries
+    gate rejects the real EH tables. Diagnostics only; no crediting
+    decision reads these counters.
+    """
+    for sec in sections:
+        diag["section_names"][sec["name"]] = \
+            diag["section_names"].get(sec["name"], 0) + 1
+    textx = {sec["index"]: sec for sec in sections
+             if sec["name"].startswith(".text$x")}
+    if not textx:
+        return
+    for other in sections:
+        if other["chars"] & 0x20:  # code sections are not EH tables
+            continue
+        name_gate = other["name"].startswith(".rdata$x") or any(
+            EH_TABLE_SYMBOL_RE.match(name)
+            for name, _val, _sclass in other["symbols"])
+        for off, (rtype, sym_name, sym_val, sym_sec) \
+                in other["relocs"].items():
+            target_sec = textx.get(sym_sec)
+            if target_sec is None:
+                continue
+            addend = 0
+            if off + 4 <= len(other["bytes"]):
+                addend = struct.unpack_from("<i", other["bytes"], off)[0]
+            eff = sym_val + addend
+            in_range = 0 <= eff < _funclet_prefix_limit(target_sec)
+            key = (other["name"], rtype,
+                   _eh_reloc_target_kind(sym_name, target_sec), in_range)
+            diag["eh_relocs_into_textx"][key] = \
+                diag["eh_relocs_into_textx"].get(key, 0) + 1
+            assoc_gate = other["assoc_index"] is not None \
+                and target_sec["assoc_index"] is not None \
+                and other["assoc_index"] == target_sec["assoc_index"]
+            gate_key = (name_gate, assoc_gate, rtype in (0x0006, 0x0002))
+            diag["eh_reloc_gates"][gate_key] = \
+                diag["eh_reloc_gates"].get(gate_key, 0) + 1
+
+
 def credit_funclets(config, candidates, sym_addrs_by_target,
                     load_orig_by_target, unit_addrs_by_target):
     """Assign funclet credits from compiled obj sections.
@@ -631,7 +1053,16 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
              "window_sizes": {}, "anchors": {}, "symbol_kinds": {},
              "no_funclet_symbol_sections": 0, "alias_windows": 0,
              "near_miss_by_symbol": {},
-             "unanchored_prefix_sections": 0}
+             "unanchored_prefix_sections": 0,
+             # EH-table split diagnostics: which sections exist at all,
+             # what relocations from non-code sections point into
+             # .text$x, and whether the split gates pass. The split has
+             # historically never fired, so these counters exist to name
+             # the failing gate from one CI log.
+             "section_names": {}, "eh_relocs_into_textx": {},
+             "eh_reloc_gates": {},
+             "eh_split": {"considered": 0, "with_entries": 0, "split": 0,
+                          "rejected_first_entry": 0, "no_entries": 0}}
     for target, wanted in sorted(config.items()):
         sym_addrs = sym_addrs_by_target.get(target, {})
         load_orig = load_orig_by_target[target]
@@ -655,6 +1086,7 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
             if cand["target"] != target:
                 continue
             sections = cand["sections"]
+            _collect_eh_diag(sections, diag)
             # Symbols defined in this obj, for defined-target verification.
             defined = {}
             for sec in sections:
@@ -690,8 +1122,21 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
                         diag["symbol_kinds"].get(kind, 0) + 1
                 if not has_funclet_sym:
                     diag["no_funclet_symbol_sections"] += 1
-                windows, aliases = funclet_windows(sec, sections)
+                windows, aliases, split_info = funclet_windows(sec, sections)
                 diag["alias_windows"] += aliases
+                if split_info is not None:
+                    diag["eh_split"]["considered"] += 1
+                    if split_info["entries"]:
+                        diag["eh_split"]["with_entries"] += 1
+                    else:
+                        diag["eh_split"]["no_entries"] += 1
+                    if split_info["split"]:
+                        diag["eh_split"]["split"] += 1
+                    if split_info["rejected_first_entry"]:
+                        diag["eh_split"]["rejected_first_entry"] += 1
+                        # Prefix bytes stay unanchored: no split, and
+                        # the fallback window is the whole prefix.
+                        diag["unanchored_prefix_sections"] += 1
                 if windows and min(w["start"] for w in windows) > 0:
                     # Bytes before the first anchored window are never
                     # credited; count them so a layout surprise is visible.
@@ -857,6 +1302,7 @@ def main():
                 funclet_config.setdefault(row["target"], {})[
                     int(row["address"], 16)] = int(parent, 16) if parent else None
     funclet_candidates = []
+    sym_addrs_cache = {}  # target -> symbol -> {known addresses}
 
     compile_failures = 0
     matched_count = 0
@@ -881,8 +1327,8 @@ def main():
         if args.compile_only:
             continue
 
+        sections, _symbols = parse_coff_sections(out_obj)
         if target in funclet_config:
-            sections, _symbols = parse_coff_sections(out_obj)
             funclet_candidates.append({"target": target, "source": src_rel,
                                        "sections": sections})
 
@@ -895,18 +1341,53 @@ def main():
                 print(f"  [SKIP] 0x{addr:08x} {sym}: missing {asm_path}")
                 continue
             total_checked += 1
-            # Match exact or substring if C++ mangled
+            # Lookup order preserves historical COMDAT crediting exactly:
+            # exact value-0 COMDAT first; then an exact plain-.text
+            # nonzero-offset definition (sliced); then the historical
+            # unique-substring COMDAT fallback. An exact sliced
+            # definition (or ambiguous duplicates) never falls through
+            # to a substring guess at a different symbol.
             found = coff_funcs.get(sym)
+            sliced = None
+            sliced_error = None
             if not found:
-                cands = [k for k in coff_funcs if sym in k]
-                if len(cands) == 1:
-                    found = coff_funcs[cands[0]]
-            if not found:
-                print(f"  [MISSING SYM] 0x{addr:08x} {sym} (avail: {list(coff_funcs.keys())[:5]})")
+                sliced, sliced_error = find_sliced_candidate(sections, sym)
+                if sliced is None and sliced_error is None:
+                    cands = [k for k in coff_funcs if sym in k]
+                    if len(cands) == 1:
+                        found = coff_funcs[cands[0]]
+            if not found and sliced is None and sliced_error is None:
+                diag = missing_symbol_diagnostics(sections, sym)
+                print(f"  [MISSING SYM] 0x{addr:08x} {sym} (avail: {list(coff_funcs.keys())[:5]})"
+                      + (f"; {diag}" if diag else ""))
                 mismatches += 1
                 continue
             orig_bytes = load_asm_bytes(asm_path)
-            ok, msg = compare_func_bytes(orig_bytes, found[0], found[1], addr, found[2])
+            if sliced_error is not None:
+                mismatches += 1
+                print(f"  [MISMATCH] 0x{addr:08x} {sym}: {sliced_error}")
+                print(f"    orig: {orig_bytes.hex()}")
+                continue
+            if sliced is not None:
+                if target not in sym_addrs_cache:
+                    sym_addrs_cache[target] = build_symbol_addresses(
+                        rows, target, base_dir)
+                ok, msg, obj_bytes, reloc_offs = compare_sliced_function(
+                    orig_bytes, addr, sliced["section"], sliced["offset"],
+                    sym_addrs_cache[target])
+                if ok:
+                    matched_count += 1
+                    print(f"  [MATCH]    0x{addr:08x} {sym}: {msg}")
+                else:
+                    mismatches += 1
+                    print(f"  [MISMATCH] 0x{addr:08x} {sym}: {msg}")
+                    print(f"    orig: {orig_bytes.hex()}")
+                    print(f"    obj:  {obj_bytes.hex()}")
+                    print(f"    relocs: {reloc_offs}")
+                continue
+            ok, msg = compare_func_bytes(orig_bytes, found[0], found[1],
+                                         addr, found[2],
+                                         allow_int3_pad=True)
             if ok:
                 matched_count += 1
                 print(f"  [MATCH]    0x{addr:08x} {sym}: {msg}")
@@ -977,6 +1458,33 @@ def main():
                   f"a funclet symbol, {diag['alias_windows']} alias "
                   f"symbols, {diag['unanchored_prefix_sections']} sections "
                   f"with unanchored prefix bytes")
+        if diag["section_names"]:
+            names = ", ".join(f"{name} x{n}" for name, n in
+                              sorted(diag["section_names"].items()))
+            print(f"  funclet candidate section names: {names}")
+        if diag["eh_relocs_into_textx"]:
+            groups = "; ".join(
+                f"{from_name} rtype=0x{rtype:04x} target={kind} "
+                f"eff-in-range={in_range} x{n}"
+                for (from_name, rtype, kind, in_range), n in sorted(
+                    diag["eh_relocs_into_textx"].items(),
+                    key=lambda kv: (-kv[1], kv[0])))
+            print(f"  EH-table relocs into .text$x: {groups}")
+            gates = "; ".join(
+                f"name-gate={name_gate} assoc-gate={assoc_gate} "
+                f"rtype-ok={rtype_ok} x{n}"
+                for (name_gate, assoc_gate, rtype_ok), n in sorted(
+                    diag["eh_reloc_gates"].items(),
+                    key=lambda kv: (-kv[1], kv[0])))
+            print(f"  EH-table reloc gates: {gates}")
+        else:
+            print("  EH-table relocs into .text$x: none")
+        split = diag["eh_split"]
+        print(f"  EH-table split: {split['considered']} sections "
+              f"considered, {split['with_entries']} with entries, "
+              f"{split['split']} split, "
+              f"{split['rejected_first_entry']} rejected "
+              f"(first entry != 0), {split['no_entries']} no entries")
         for note in diag["skipped_config"]:
             print(f"  [FUNCLET-SKIP] {note}")
         for why, n in sorted(diag["near_miss"].items(),

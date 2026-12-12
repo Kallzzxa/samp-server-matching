@@ -128,24 +128,24 @@ extern char g_004EC0D0[];
 __declspec(noreturn) __declspec(noinline) static void Helper004A1828S(
     int dummyEax, int code, void *dest)
 {
-    // Round 4: dummyEax (handler addr, live in eax in orig) used
-    // first across calls so it may take esi and dest ebx.
-    Helper004A39BA(dummyEax);
+    // Round 5: dest used first across calls (esi/ebx candidate
+    // order swapped vs R4 dummyEax-first).
+    Helper004A39BA((int)dest);
     Helper004A39BA(code);
+    Helper004A39BA(dummyEax);
     Helper004A39BA((int)dest);
     Helper004A39BA((int)dest);
     Helper004A39BA((int)dest);
 }
 #pragma optimize("s", on)
 
-// Round 4: static (handler=eax, code=ecx) form under /Ot;
-// mangling ?Func004A1815@@YAXHH@Z (units.csv row change).
-#pragma optimize("t", on)
-__declspec(noinline) static void Func004A1815(int handler, int code)
+// Round 5: R4 static HH worsened 13->17; revert to R3 fastcall
+// (code=ecx, orig push ecx) with dummy use-order twist above.
+// Mangling back to ?Func004A1815@@YIXH@Z (units.csv row revert).
+void __fastcall Func004A1815(int code)
 {
-    Helper004A1828S(handler, code, g_004EC0D0);
+    Helper004A1828S(0, code, g_004EC0D0);
 }
-#pragma optimize("s", on)
 
 // ---- 0x004a184a (__ArrayUnwind) ----
 // Gap funclet evidence: filter checks the C++ EH magic
@@ -266,10 +266,11 @@ void CFrame36::Func004A1952()
 // push ebp/mov ebp,esp/call/pop ebp/ret). Try /Ot+g-off+y-on:
 // global-opt off should stop the tail-jmp merge, frame-pointer
 // omission should keep the frame out under /Ot.
-// Round 4: /Ot + g-off + y-on (the combination the comment
-// above planned but R3 did not actually emit).
+// Round 5: R4 /Ot+g-off gave obj 10 (ebp frame); y-on was
+// planned but never actually emitted -- emit it explicitly.
 #pragma optimize("t", on)
 #pragma optimize("g", off)
+#pragma optimize("y", on)
 __declspec(noinline) void Func004A1D62()
 {
     Helper004A2804();
@@ -373,7 +374,10 @@ __declspec(noinline) static void Func004A334E(void *f)
 // steer idx to esi. Mangling ?Func004A6ACF@@YAXH@Z (units.csv).
 __declspec(noinline) static void Func004A6ACF(int idx)
 {
-    Helper0049F4CB(idx, g_0051CA54[idx]);
+    // Round 5: named table local (orig mov eax,[g] first; obj 18
+    // vs orig 17).
+    void **table = g_0051CA54;
+    Helper0049F4CB(idx, table[idx]);
 }
 #pragma optimize("t", on)
 
@@ -387,6 +391,7 @@ extern void Helper004A8A28(double x);
 // candidate) for acos entry, variadic for asin entry.
 extern void __stdcall Helper004A8A28S(const double &x);
 extern double __stdcall Helper004A264DS(const double &x);
+extern double __stdcall Helper004A271DS(const double &x);
 extern void Helper004A8A28V(double x, ...);
 extern double Helper004A271DV(double x, ...);
 
@@ -416,8 +421,11 @@ __declspec(noinline) static double Helper004A264DD(double x)
 // vs plain cdecl obj 31).
 __declspec(noinline) static double Func004A2630(double x)
 {
-    Helper004A8A28S(x);
-    return Helper004A264DS(x);
+    // Round 5: named local copy so one stack slot is fst'd once
+    // and its address passed to both stdcall callees (obj 21->20?).
+    double v = x;
+    Helper004A8A28S(v);
+    return Helper004A264DS(v);
 }
 
 __declspec(noinline) static double Helper004A271DD(double x)
@@ -427,7 +435,10 @@ __declspec(noinline) static double Helper004A271DD(double x)
 
 __declspec(noinline) static double Func004A2700(double x)
 {
-    return Helper004A271DD(Helper004A8A28D(x));
+    // Round 5: apply the R4 2630 stdcall by-ref shape (27->21 on
+    // the twin) to 2700 (obj 27, orig 20).
+    Helper004A8A28S(x);
+    return Helper004A271DS(x);
 }
 
 // ---- 0x004a264d (acos core) / 0x004a271d (asin core) ----
@@ -470,10 +481,11 @@ double Func004A271D(double x)
 // register-arg shape (frame/cur in eax/ecx, plain ret, direct
 // cmp), same 14 bytes. Round: the g-off/y-on pragmas forced an
 // ebp frame and stack args (obj 26); plain /Ot static form only.
-// Round 4: /Ot so cur takes a register (R3 /Os homed cur to
-// [esp+4], obj 18; /Ot shape should be 14 like orig).
-#pragma optimize("t", on)
-__declspec(noinline) static void Func004A293E(void *frame, void *cur)
+// Round 5: R4 /Ot worsened 18->23; revert /Os and swap params
+// (cur=eax, frame=ecx; cmp [ecx+0x10],eax shape, mangling
+// ?Func004A293E@@YAXPAX0@Z unchanged).
+#pragma optimize("s", on)
+__declspec(noinline) static void Func004A293E(void *cur, void *frame)
 {
     if (((void **)frame)[4] != cur) {
         Helper004A39BA(8);
@@ -537,7 +549,9 @@ extern "C" void __writefsdword(unsigned long offset,
 #pragma intrinsic(__readfsdword)
 #pragma intrinsic(__writefsdword)
 
-void Func004A3AA0(void **frame, int frameSize, void *scopeTable)
+// Round 5: volatile frame pointer (obj 58 vs orig 59; forces
+// base reload, top-level volatile not in mangling).
+void Func004A3AA0(void **volatile frame, int frameSize, void *scopeTable)
 {
     // Round 4: orig also saves ebx/esi/edi below the node and
     // consumes frameSize (sub esp,eax); model those stores.
@@ -576,9 +590,23 @@ __declspec(noreturn) __declspec(noinline) static int __stdcall Helper004A6965S(v
 }
 #pragma optimize("s", on)
 
+// Round 5: member noreturn dummy (this=ecx) instead of stdcall
+// dummy; caller shape mov ecx,[esp+4] / jmp core candidate.
+struct CCore68F0 {
+    __declspec(noreturn) int Core();
+};
+
+int CCore68F0::Core()
+{
+    Helper004A39BA((int)this);
+    Helper004A39BA((int)this);
+    Helper004A39BA((int)this);
+    return (int)this;
+}
+
 int Func004A68F0(void *p)
 {
-    return Helper004A6965S(p);
+    return ((CCore68F0 *)p)->Core();
 }
 
 // ---- 0x004a6e53 (_sopen) ----
@@ -636,12 +664,14 @@ extern "C" int _sopen(const char *name, int oflag, int shflag, int pmode)
 extern double Helper004A7A29(double x, double y);
 
 #pragma optimize("y", off)
-struct __declspec(align(16)) CAlign36 {
+// Round 5: align(8) by-value dummy (align(16) by-ref obj 43;
+// by-value copy may fstp straight into the argument block).
+struct __declspec(align(8)) CAlign36 {
     double m_0;
     double m_8;
 };
 
-__declspec(noinline) static double Helper004A7A29S(CAlign36 &v) /* by-ref: VC7.1 C2719 align param */
+__declspec(noinline) static double Helper004A7A29S(CAlign36 v)
 {
     return Helper004A7A29(v.m_0, v.m_8);
 }
@@ -679,7 +709,8 @@ __declspec(noreturn) __declspec(noinline) static void Helper004A8960S()
 
 struct CFrame8940 {
     void *m_0;
-    char _pad[0xc];
+    void *m_4;
+    char _pad[8];
     void *m_10;
     void *m_14;
     char _pad2[8];
@@ -697,10 +728,12 @@ __declspec(noinline) static int Func004A8940(int code, int dummyEcx,
     (void)s3;
     (void)s4;
     (void)dummyEcx;
-    (void)dummyEdx;
     volatile CFrame8940 frame;
     frame.m_0 = (void *)code;
     frame.m_10 = a;
+    // Round 5: obj 20 vs orig 23; store dummyEdx in the gap slot
+    // (orig [ebp-0x1c] area) to restore frame-store count.
+    frame.m_4 = (void *)dummyEdx;
     frame.m_14 = b;
     Helper004A8960S();
     return code;
@@ -732,8 +765,11 @@ extern "C" unsigned int _control87(unsigned int newval,
 // becomes ?Func004A89B5@@YAXI@Z (units.csv row change).
 // Round 3: R2 obj was fldcw+ret only (cw computation dead-
 // eliminated, asm does not reference cw). Volatile param
-// forces the load/and/or/store; mangling gains the volatile
-// qualifier: ?Func004A89B5@@YAXCI@Z (units.csv row change).
+// forces the load/and/or/store.
+// Round 5: top-level volatile is NOT mangled (cf. matched
+// Func00408340 volatile double -> YAHN), so the real symbol is
+// ?Func004A89B5@@YAXI@Z; units.csv YAXCI row is why R3/R4 show
+// MISSING SYM. Coordinator: fix row to YAXI, body unchanged.
 void Func004A89B5(volatile unsigned int cw)
 {
     ((volatile unsigned short *)&cw)[1] =
@@ -786,8 +822,9 @@ __declspec(noinline) static long double Func004A89E5(int dummyEax,
         CLD36 v;
         *(unsigned int *)((char *)&v + 6) = hi | 0x7fff0000;
         unsigned int lo = ((const unsigned int *)p)[0];
-        v.m_4 = (unsigned int)(((unsigned __int64)hi << 11) |
-                               (lo >> 21));
+        // Round 5: pure 32-bit shift form (shld candidate; the
+        // __int64 form may add a helper-width instruction, +2).
+        v.m_4 = (hi << 11) | (lo >> 21);
         v.m_0 = lo << 11;
         return *(long double *)&v;
     }
@@ -806,9 +843,9 @@ extern "C" unsigned int _status87(void);
 // (here [esp+4], 1-byte disp diff; plain ret vs pop edx).
 // Helper004A8957 as shaped static dummy (eax/ecx/edx args).
 // Mangling becomes ?Func004A8A4B@@YAHHPAXHG@Z (units.csv row).
-// Round 4: dummy under /Ot (R3 /Os dummy took stack args,
-// push setup in caller); fstsw asm instead of _status87 call.
-#pragma optimize("t", on)
+// Round 5: R4 /Ot dummy + fstsw worsened 54->57; revert dummy
+// to /Os, keep fstsw (isolate which change cost the 3 bytes).
+#pragma optimize("s", on)
 __declspec(noinline) static int Helper004A8957S(int a, void *name,
                                                 int code)
 {
@@ -816,6 +853,7 @@ __declspec(noinline) static int Helper004A8957S(int a, void *name,
     Helper004A39BA((int)name);
     return code;
 }
+#pragma optimize("t", on)
 
 __declspec(noinline) static int Func004A8A4B(int result, void *name,
                                              int code,
@@ -968,10 +1006,14 @@ void Func004A96E9(CExcept36 *pExcept, unsigned char flag)
 // Judged span should be contiguous 0x004a974d-0x004a9911 incl.
 // filter/handler/finally funclet (asm extension; the 0x004a98a2
 // unit then duplicates the finally funclet body).
-// Round 4: __fastcall free form (establisher=ecx, dummy=edx,
-// six stack args, plain ret like orig; member form ret 0x18
-// was the whole +2 size diff). Mangling
-// ?Func004A974D@@YIPAXPAX0PAUCExcept36@@0H00H@Z (units.csv).
+// Round 4: static free form (plain ret like orig; member form
+// ret 0x18 was the whole +2 size diff).
+// Round 5: the definition is plain static, NOT __fastcall, so
+// the emitted symbol is ?Func004A974D@@YAPAXPAX0PAUCExcept36@@
+// 0H00H@Z (YA, not YI) -- the YI units.csv row is why R4 shows
+// MISSING SYM; it is not an emission/dllexport problem. Do NOT
+// add __fastcall (that would give ret 0x18, orig is plain ret).
+// Coordinator: fix row YI->YA, body/anchor unchanged.
 
 struct CExcPtrs36 {
     CExcept36 *m_0;
@@ -1082,7 +1124,7 @@ __declspec(noinline) static void *Func004A974D(
 // Round 4: param order (pExcept,pCatch,frame) and no copy
 // shuffle (R3 frame=esi/pExcept=edi/pCatch=ecx; orig
 // ebp/esi/edi). Mangling ?Func004A98A2@@YAXPAUCExcept36@@PAX1@Z
-// approx -- verify from obj syms (units.csv row change).
+// verified correct in R4 (byte mismatch, not missing sym).
 __declspec(noinline) static void Func004A98A2(CExcept36 *pExcept,
                          void *pCatch, void *frame)
 {
@@ -1171,12 +1213,16 @@ struct CAnchor36 {
 // live, f used after the funclet call (esi candidate)
 void *Anchor23B8(void **a, int i)
 {
-    // R4: f used in a call before the funclet too, g live after.
-    void *f = a[i];
+    // Round 5: loop anchor, f held across iterations and stored
+    // to a global after (esi candidate; R4 straight-line failed).
+    void *f = a[0];
     void *g = a[i + 1];
-    Helper0049F49C(g);
-    Helper0049F49C(f);
-    Func004A23B8(f);
+    for (int j = 0; j < i; j++) {
+        f = a[j];
+        Helper0049F49C(g);
+        Func004A23B8(f);
+    }
+    g_004EBE38.m_4 = (int)f;
     Helper0049F49C(g);
     return f;
 }
@@ -1192,6 +1238,10 @@ void CAnchor36::EbxA(int n)
         Func004A383C(fd);
         Helper004AC340(i);
     }
+    // Round 5: fd stored back to the object and reused in a
+    // second funclet call after the loop (ebx candidate).
+    m_0 = fd;
+    Func004A383C(fd);
     Helper004AC340(fd);
 }
 
@@ -1199,13 +1249,15 @@ void CAnchor36::EbxA(int n)
 void CAnchor36::EbxD(int n)
 {
     // R4: fd derived, third live value after a/n.
+    // Round 5: loop anchor (R4 straight-line third-value failed).
     int a = m_0;
     int fd = a + n;
-    Helper004AC340(a);
-    Helper004AC340(n);
-    Func004A68BF(fd);
-    Helper004AC340(a);
-    Helper004AC340(n);
+    for (int i = 0; i < n; i++) {
+        Helper004AC340(a);
+        Func004A68BF(fd);
+        Helper004AC340(i);
+    }
+    m_0 = fd;
     Helper004AC340(fd);
 }
 
@@ -1222,13 +1274,13 @@ void CAnchor36::Ecx()
 // push ecx shape (orig base ebp, cur ecx)
 void CAnchor36::Afe51(void *frame)
 {
-    // R4: cur derived from m_0 and live across calls, frame
-    // also touched before (R3 cur=this gave frame=ecx/cur=eax).
-    int cur = m_0 + 1;
-    Helper004A39BA(cur);
-    Helper004A39BA((int)frame);
-    Func004AFE51(frame, cur);
-    Helper004A39BA(cur);
+    // Round 5: R4 derived-cur anchor flipped assignment to
+    // frame=ecx/cur=eax (2-byte diff); revert cur=this with
+    // frame as a derived local (twist vs R3 raw param).
+    void *fr = (char *)frame + 0;
+    Helper004A39BA(m_0);
+    Func004AFE51(fr, (int)this);
+    Helper004A39BA((int)this);
     Helper004A39BA(m_0);
 }
 
@@ -1240,7 +1292,7 @@ void CAnchor36::A293E(void *frame)
     void *cur = (void *)(m_0 + 1);
     Helper004A39BA((int)cur);
     Helper004A39BA(m_0);
-    Func004A293E(frame, cur);
+    Func004A293E(cur, frame);
     Helper004A39BA((int)cur);
     Helper004A39BA(m_0);
 }
@@ -1248,10 +1300,13 @@ void CAnchor36::A293E(void *frame)
 // 98a2: all three values live across calls before the funclet
 void CAnchor36::Catch(void *frame, CExcept36 *pExcept)
 {
-    Helper004A16A3(this);
-    Helper004A16A3(frame);
-    Func004A98A2(pExcept, this, frame);
-    Helper004A16A3(this);
+    // Round 5: loop anchor, all three values live across
+    // iterations (esi/edi candidates; ebp base remains wall).
+    for (int i = 0; i < m_0; i++) {
+        Helper004A16A3(frame);
+        Func004A98A2(pExcept, this, frame);
+        Helper004A16A3(this);
+    }
     Helper004A96E9(pExcept, 0);
 }
 
@@ -1259,26 +1314,35 @@ void CAnchor36::Catch(void *frame, CExcept36 *pExcept)
 int Anchor3900(int n)
 {
     // R4: sum and n both live, i third.
+    // Round 5: fd held in a named local, stored to a global and
+    // reused after the loop (ebx candidate).
     int sum = 0;
+    int fd = 0;
     for (int i = 0; i < n; i++) {
-        sum += i;
+        fd = i;
+        sum += fd;
         Helper004AC340(sum);
-        Func004A3900(i);
+        Func004A3900(fd);
         Helper004AC340(n);
     }
-    return sum + n;
+    g_004EBE38.m_4 = fd;
+    Func004A3900(fd);
+    return sum + n + fd;
 }
 
 // 623c: b live first, a second
 void Anchor623C(int a, int b)
 {
     // R4: fd derived third live value.
+    // Round 5: loop anchor, fd held across iterations + global
+    // store (ebx candidate; R4 straight-line failed).
     int fd = a + b;
-    Helper004AC340(b);
-    Helper004AC340(a);
-    Func004A623C(fd);
-    Helper004AC340(b);
-    Helper004AC340(a);
+    for (int i = 0; i < b; i++) {
+        Helper004AC340(a);
+        Func004A623C(fd);
+        Helper004AC340(i);
+    }
+    g_004EBE38.m_4 = fd;
     Helper004AC340(fd);
 }
 
@@ -1286,8 +1350,10 @@ void Anchor623C(int a, int b)
 int Anchor6FA3(int n)
 {
     // R4: fd derived, live across the recursive call.
+    // Round 5: fd live across two recursive calls (ebx candidate).
     int fd = n + 1;
     if (n > 0) {
+        Anchor6FA3(n - 1);
         Anchor6FA3(n - 1);
     }
     Helper004AC340(fd);
@@ -1299,26 +1365,35 @@ int Anchor6FA3(int n)
 int AnchorAC13E(int *a, int n)
 {
     // R4: element held in fd local, sum/n live around it.
+    // Round 5: fd declared outside the loop, held into a second
+    // funclet call after it (ebx candidate).
     int sum = 0;
+    int fd = 0;
     for (int i = 0; i < n; i++) {
-        int fd = a[i];
+        fd = a[i];
         Helper004AC340(sum);
         Func004AC13E(fd);
         sum += fd;
         Helper004AC340(n);
     }
-    return sum;
+    g_004EBE38.m_4 = fd;
+    Func004AC13E(fd);
+    return sum + fd;
 }
 
 void *AnchorSmallfuncs36B(void **a, int i)
 {
     // R4: f in pre/post calls, g live after (esi candidate).
-    void *f = a[i];
+    // Round 5: loop anchor, f held across iterations + global
+    // store (esi candidate; obj 14 vs orig 11).
+    void *f = a[0];
     void *g = a[i + 1];
-    Helper0049F4CB(1, g);
-    Helper0049F4CB(1, f);
-    Func004A334E(f);
-    Helper0049F4CB(1, g);
+    for (int j = 0; j < i; j++) {
+        f = a[j];
+        Helper0049F4CB(1, g);
+        Func004A334E(f);
+    }
+    g_004EBE38.m_4 = (int)f;
     Helper0049F4CB(1, f);
     return f;
 }
@@ -1326,12 +1401,16 @@ void *AnchorSmallfuncs36B(void **a, int i)
 int AnchorSmallfuncs36C(int *a, int i)
 {
     // R4: idx in pre/post calls, j live after (esi candidate).
-    int idx = a[i];
-    int j = idx + 1;
-    Helper0049F4CB(j, g_0051CA54[j]);
-    Helper0049F4CB(idx, g_0051CA54[idx]);
-    Func004A6ACF(idx);
-    Helper0049F4CB(j, g_0051CA54[j]);
+    // Round 5: loop anchor, idx held across iterations (esi
+    // candidate) + named-table body change above.
+    int idx = a[0];
+    int j = i + 1;
+    for (int k = 0; k < i; k++) {
+        idx = a[k];
+        Helper0049F4CB(j, g_0051CA54[j]);
+        Func004A6ACF(idx);
+    }
+    g_004EBE38.m_4 = idx;
     return idx + j;
 }
 
@@ -1357,7 +1436,8 @@ int Anchor8940(int code, int d1, int d2, int s1, int s2, int s3,
 // 1815: distinct handler/code values (no coalescing).
 int Anchor1815(int handler, int code)
 {
-    Func004A1815(handler, code);
+    Helper004A39BA(handler);
+    Func004A1815(code);
     return handler + code;
 }
 

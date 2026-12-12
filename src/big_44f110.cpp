@@ -189,14 +189,40 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // High. Elapsed time is float arithmetic in the original
         // (unsigned diff, * 0.001f); the KBits/sec values are
         // double. Header byte counts are total minus data.
-        // Batch 17 round 2: (x + 7) / 8 instead of >> 3 in this
-        // branch only -- same shrd/shr codegen, different subtree
-        // priority for the push-sequence clusters at +0x60e and
-        // +0x72c (orig loads the high dword before add 7, and
-        // pushes before shr). The results are deliberately not
-        // cast: the original pushes all 8 bytes for %u.
+        // The (x + 7) >> 3 results are deliberately not cast:
+        // the original pushes all 8 bytes for %u.
+        //
+        // Batch 17 round 5 localization (R4 obj, same size
+        // 2341): medium branch (rate cluster + sprintf tail)
+        // and low branch are byte-exact; the only diffs are 74
+        // bytes in 6 clusters, ALL in this high branch, each a
+        // same-multiset instruction reorder: +0x2d8/+0x310
+        // actualBitsReceived staging load/store placement amid
+        // the messageData/TotalBitsSent staging copies,
+        // +0x373 load rotation (edx [esi+0x94] / eax [esi+0xe8]
+        // / edi [esi+0x108]) around the tail-double fmul,
+        // +0x4e6 packetloss u64->float fild/and/store/load
+        // order, +0x60e high-dword load vs add 7, +0x72c
+        // push/shr interleave. These clusters are byte-identical
+        // in batch 16, round 1 (packetloss constant-first +
+        // reciprocal-first operand swaps: neutral), round 2
+        // ((x + 7) / 8 in this branch: neutral, reverted) and
+        // round 4 -- pure scheduler coin-flips, permuter
+        // candidates if the change below does not move them.
+        //
+        // Fifth hypothesis, structural: split the GetTime call
+        // into a named currentTime local, as the medium branch
+        // has, instead of inlining it in the elapsedTime
+        // initializer. That changes the statement forest at the
+        // head of this (single huge) basic block, which is what
+        // VC7.1 list-scheduler priorities are computed from;
+        // the operand-order and /8 changes only reshaped
+        // subtrees inside the sprintf argument forest and moved
+        // nothing. Codegen for the call/sub/unsigned->float
+        // sequence itself should be unchanged (same size).
+        unsigned int currentTime = Helper0044E910();
         float elapsedTime =
-            (Helper0044E910() - s->connectionStartTime) * 0.001f;
+            (currentTime - s->connectionStartTime) * 0.001f;
         double inverseElapsedTime = 1.0 / elapsedTime;
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"

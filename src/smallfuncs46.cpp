@@ -200,12 +200,16 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     unsigned char was = m_480;
     // Orig materializes now as mov edx,1 / xor edx,edx (full
     // dword) yet compares bytes (cmp dl,1 / test dl,dl).
-    // bool forms (init-from-comparison and if/else literal
-    // assignment, round 1) both gave mov dl,1 / xor dl,dl.
-    // int now: the comparison materializes a full dword and
-    // the known 0/1 range narrows the later compares to dl.
-    int now = m_478 < limit;
-    m_480 = (unsigned char)now;
+    // bool forms (round 1) gave mov dl,1 / xor dl,dl; int
+    // now (rounds 2-4) kept the dword materialization but
+    // compares stayed dword (cmp edx,1) and edx stayed
+    // occupied, flipping ecx/edx allocation through the
+    // whole adjustment block and final loop.  Round 5:
+    // unsigned char now initialized from the comparison --
+    // the comparison result materializes in EDX, the byte
+    // variable narrows the compares to dl and frees ECX.
+    unsigned char now = (unsigned char)(m_478 < limit);
+    m_480 = now;
     if (now == 1 && was == 0) {
         // Orig stores m_45c before m_458 here (the reverse
         // of the end-of-adjustment block below).
@@ -457,8 +461,14 @@ void Func0049CEA0(CPacket46 *packet)
     // inner-block scope) so allocation follows declaration.
     // Batch 16: orig cdq/and 7/add/sar = signed m_4 / 8, not
     // (m_4 + 7) >> 3.
-    CBit46s bsIn(data, dataLen / 8, 0);
-    CBit46s bsOut;
+    // Round 5: bsIn/bsOut in a SINGLE declaration.  Obj
+    // frame is 0x750 vs orig 0x748 and bsOut landed at
+    // esp+0x4b8 (orig auth slot) instead of adjacent to
+    // bsIn (orig bsIn esp+0x64, bsOut esp+0x170); separate
+    // declarations let the allocator interleave the arrays
+    // between the two EH objects.  One declaration should
+    // allocate them adjacently in declaration order.
+    CBit46s bsIn(data, dataLen / 8, 0), bsOut;
     char name[0x100];
     char gpci[0x100];
     char auth[0x100];
@@ -937,9 +947,18 @@ static int ClampLen46(char *str, unsigned int max)
     return (int)len;
 }
 
-int Func0049E480(unsigned int ip, unsigned short port, char *data,
-                 int len, int sock)
+int Func0049E480(unsigned int ip, unsigned short port,
+                 char *dataIn, int lenIn, int sock)
 {
+    // Round 5: data/len as local copies declared data-first.
+    // Obj frame is 0x20 vs orig 0x24 and data/len home in
+    // EDI/EBX, swapped vs orig EBX=data / EDI=len (len is
+    // first-used, so it claimed EBX).  Named copies in
+    // data,len declaration order should home data in EBX
+    // and len in EDI and own the extra slot orig has.
+    // (Parameter names only; mangling unchanged.)
+    char *data = dataIn;
+    int len = lenIn;
     // Round 3: buf/ptr shared across the 'i'/'c'/'d'
     // cases (orig cross-jumps the c/d sendto+free tail
     // and the shared return-1 epilogue at the end; per-

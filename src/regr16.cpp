@@ -155,20 +155,26 @@ extern __declspec(dllimport) int __stdcall Import004B2058(
 // add an address-taken anchor at the TU end: emission is then
 // guaranteed and the TU mass/symbol context moves closer to
 // the 1048-line TU where the ebp-load prolog interleave matched.
+// Round 5: parameter-direct form -- the `str = s` alias local
+// is dropped in both converters (R1 exact fragment, R2/R4
+// neighbor mass + address anchor all left the ebp load deferred
+// past the GetACP call; R3 order/const went MISSING). With s
+// itself the live parameter across both import calls, the
+// scheduler should seat it in EBP in the prolog interleave
+// (push ebx/ebp, mov ebp,[esp+0xc], push esi/edi) as in orig.
 void *Func004092D0(char *s)
 {
-    char *str = s;
     void *buf;
     int cp;
     int len;
     cp = Import004B205C() == 0;
-    len = Import004B2054(cp, 0, str, -1, 0, 0);
+    len = Import004B2054(cp, 0, s, -1, 0, 0);
     len *= 2;
     buf = Helper0049F654(len * 2);
     if (!buf) {
         return 0;
     }
-    if (!Import004B2054(cp, 0, str, -1, buf, len)) {
+    if (!Import004B2054(cp, 0, s, -1, buf, len)) {
         Helper0049F666(buf);
         buf = 0;
     }
@@ -177,17 +183,16 @@ void *Func004092D0(char *s)
 
 void *Func00409340(unsigned short *s)
 {
-    unsigned short *str = s;
     void *buf;
     int cp;
     int len;
     cp = Import004B205C() == 0;
-    len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
+    len = Import004B2058(cp, 0, s, -1, 0, 0, 0, 0);
     buf = Helper0049F654(len);
     if (!buf) {
         return 0;
     }
-    if (!Import004B2058(cp, 0, str, -1, buf, len, 0, 0)) {
+    if (!Import004B2058(cp, 0, s, -1, buf, len, 0, 0)) {
         Helper0049F666(buf);
         buf = 0;
     }

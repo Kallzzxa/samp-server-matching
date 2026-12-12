@@ -580,10 +580,13 @@ void CUnk00465EA0::Wrap(int id)
                 // element in ECX in Func00463F80; void*
                 // and CElem* both landed in EAX here, but
                 // orig keeps it in ECX for the thiscall).
-                int e = (int)m_pp2[i];
-                if (e && ((CElem00465EA0 *)e)->GetFlag(
-                             (unsigned short)id)) {
-                    ((CElem00465EA0 *)e)->Helper(id);
+                // R5: typed e + inline flag check (orig e in
+                // ECX, eax=movzx id, dl=flag; R4 int e landed
+                // in EAX with an extra mov ecx,eax).
+                CElem00465EA0 *e = m_pp2[i];
+                if (e && (unsigned short)id < 1000 &&
+                    e->m_flag[(unsigned short)id]) {
+                    e->Helper(id);
                 }
             }
         } while (++i <= highest);
@@ -614,11 +617,17 @@ int CUnk0049CD20::Wrap(int arg)
     // result=0 in the loop folded to xor eax,eax; a single
     // goto exit with result set on the found path is the
     // shape that keeps the ebx home.
+    // R5: goto exit with result set on the found path,
+    // combined with result-before-buf (R4 return-1 folded
+    // result to xor eax,eax and popped edi/esi early;
+    // orig xor ebx,ebx, buf at esp+0xc, ebx popped last).
     for (; i < 200; i++) {
         if (buf[i]) {
-            return 1;
+            result = 1;
+            goto done;
         }
     }
+done:
     return result;
 }
 
@@ -753,8 +762,15 @@ int CUnk00483690::Wrap(void *src)
     // and p2 in edi with the bound check repeated
     // (cmp ax,0x7d0 twice, movzx edi/eax); named p1/p2
     // plus explicit recheck CSE'd both away.
-    if (!(((CPool00483690 *)pool)->Get1(id) &&
-          ((CPool00483690 *)pool)->Get2(id))) {
+    // R5: named p1/p2 with separate ifs (orig p1 in EBX
+    // push/pop, cmp ax,0x7d0 repeated, p2 in EDI; R4 &&
+    // form CSE'd the recheck and both materializations).
+    void *p1 = ((CPool00483690 *)pool)->Get1(id);
+    if (!p1) {
+        return 0;
+    }
+    void *p2 = ((CPool00483690 *)pool)->Get2(id);
+    if (!p2) {
         return 0;
     }
     memcpy(m_buf, src, 0x43);
@@ -802,9 +818,12 @@ void __stdcall Func00463F80(int id)
             // and void* both landed in ECX here; orig
             // loads the element into EAX, flag via
             // ECX=movzx id, then mov ecx,eax).
+            // R5: flag check inline in the caller (orig e in
+            // EAX, ecx=movzx id, dl=flag, mov ecx,eax; the
+            // GetFlag method form landed e in ECX).
             CElem00463F80 *e = pool->Get((unsigned short)i);
-            if (e && ((CElem00463F80 *)e)->GetFlag(
-                         (unsigned short)id)) {
+            if (e && (unsigned short)id < 1024 &&
+                e->m_flag[(unsigned short)id]) {
                 ((CElem00463F80 *)e)->Helper(id);
             }
         } while (++i != 1000);
@@ -1293,13 +1312,15 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
     // (push esi only), not a member call.  The member
     // Helper + manual pe load put pool in EBX and a2 in
     // DI.  An inline pool Get is the push/pop shape.
-    void *pool = g_pNetGame->m_8;
+    // R5: typed pool (orig edi=pool, esi=a1, ebx=movzx
+    // a2, ebp=pe push/pop; void* pool landed in EBX).
+    CPlayerPoolShared *pool = g_pNetGame->m_8;
     // R4: nested named pe (464180 shape): orig push ebx /
     // movzx ebx,dx / push ebp / ebp=m_pp[a2] / test /
     // pop ebp / pop ebx with pool in edi; the flat &&
     // m_pp[a2] put pool in ebx and a2 in di.
     if (Get(a1) && pool && a2 < 1000) {
-        void *pe = ((CPlayerPoolShared *)pool)->m_pp[a2];
+        int pe = (int)pool->m_pp[a2];
         if (pe) {
         CElem004640F0 *e =
             (CElem004640F0 *)((char *)this + a1 * 0x21);
@@ -1527,12 +1548,16 @@ int Func004707E0(void *amx, int *params)
     v.m[1] = params[4];
     v.m[2] = params[5];
     CPool004707E0 *pool = (CPool004707E0 *)g_pNetGame->m_10;
-    // R4: ternary return: orig test ecx / jne to the call
-    // block with xor eax,eax fallthrough; if-return gave
-    // je to a trailing return-0 block (same size).
-    return pool ? pool->Helper(params[1], params[2], v.m[0],
-                               v.m[1], v.m[2], params[6]) != -1
-                : 0;
+    // R5: goto call block (orig test ecx / jne call with
+    // xor eax,eax fallthrough; R4 ternary gave je to a
+    // trailing return-0 block, same size).
+    if (pool) {
+        goto call;
+    }
+    return 0;
+call:
+    return pool->Helper(params[1], params[2], v.m[0], v.m[1],
+                        v.m[2], params[6]) != -1;
 }
 
 // 0x004891e0
@@ -1611,11 +1636,11 @@ extern int Helper0046D680(char *buf, int size, int a, void *amx,
 // A real call from an extern anchor function (and no
 // noinline) is the emission shape other free functions
 // in this file use.
-// R4: dllexport forces COMDAT emission (proven idiom for
-// missing-sym); the R3 extern anchor still left the
-// symbol missing in CI (inlined / not section-start).
-__declspec(dllexport) char *Func0046FD00(void *amx, int *params,
-                                         int idx, int *out)
+// R5: noinline instead of dllexport (R4 dllexport still
+// MISSING SYM: body in plain .text at nonzero offset;
+// noinline + /Gy should force its own COMDAT section).
+__declspec(noinline) char *Func0046FD00(void *amx, int *params,
+                                        int idx, int *out)
 {
     memset(g_buf0046FD00, 0, 0x1000);
     int r = Helper0046FCA0(amx, params[idx++]);
@@ -1784,11 +1809,12 @@ int Func00471C40(void *amx, int *params)
     // ecx=params[2], lea eax,[ebp+0xc].  The amx copy made
     // params load into EAX and copy to EBX, and len reused
     // the amx arg slot.  amx direct + params alias only.
+    // R5: v loaded from params before the alias is
+    // declared (orig edx=amx, ebx=params, ecx=params[2],
+    // lea eax,[ebp+0xc]; alias-first loaded params into
+    // EAX and copied to EBX).
+    int v = params[2];
     int *p = params;
-    // R4: named v loaded before the call: orig edx=amx,
-    // ebx=params, ecx=params[2], lea eax,[ebp+0xc];
-    // inline p[2] loaded params into EAX first.
-    int v = p[2];
     Helper00403100(amx, v, (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
@@ -1811,11 +1837,11 @@ int Func004774C0(void *amx, int *params)
     // Orig prolog: EDX=amx, EBX=params, ECX=params[1]
     // (see Func00471C40); amx direct + params alias only
     // (the amx copy loaded params into EAX first).
-    int *p = params;
     int len;
     char *str;
-    // R4: named v loaded before the call (see 471c40).
-    int v = p[1];
+    // R5: v before alias (see 471c40).
+    int v = params[1];
+    int *p = params;
     Helper00403100(amx, v, (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {

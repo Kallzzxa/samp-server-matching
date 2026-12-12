@@ -216,97 +216,103 @@ struct CUnk00419820 {
     void *m_10;                 // p4
 };
 
+// Round 5: faithful upstream displayP4 form (R4 dword stores +
+// born-in-eax anchor overshot 740 -> 704 vs orig 726; R2 case
+// reorder alone grew to 768). Orig evidence for upstream form:
+// zP4 local reusing the zTemp arg slot (mov ebp,[esp+0x14] /
+// mov [esp+0x14],ebp prolog, mov eax,[esp+0x20] reloads at case
+// ends), keyinfo block emitted first, memcpy ",..."/",nil"
+// dword stores with break into the shared buf[i++]=')' tail,
+// breaks + single return zP4 instead of early returns. Case
+// order is upstream: keyinfo, collseq, funcdef, int64, int32,
+// real, mem, vtab, intarray, subprogram, default.
+// DA70 above is intentionally unchanged this round: its fifth
+// hypothesis is the coordinator /Ob1 flag row (both functions
+// are SQLite amalgamation code; all 923 sqlite3.c rows are
+// /Ob1, this TU currently compiles /Ob2).
 static char *Func00419820_37C(CUnk00419820 *op,
                                                     char *buf, int n)
 {
+    char *zP4 = buf;
     switch (op->m_1) {
-    // Round 3: exact 9570277 case order restored (R2 keyinfo-
-    // first grew obj 740 -> 768 despite orig emitting the
-    // keyinfo block first).
-    case -18:
-        Helper004189F0_37C(n, buf, "program");
-        return buf;
     case -17:
     case -6: {
+        int i, j;
         CKeyInfo37C *key = (CKeyInfo37C *)op->m_10;
         Helper004189F0_37C(n, buf, "keyinfo(%d", (int)key->m_6);
-        int i = Helper00408380_37C(buf);
-        if (key->m_6) {
-            for (int j = 0; j < key->m_6; j++) {
-                CColl37C *coll = key->m_c[j];
-                if (coll) {
-                    int len = Helper00408380_37C(coll->m_0);
-                    if (i + len > n - 6) {
-                        // Round 4: dword store -- orig emits
-                        // mov dword[ebx+ebp],",..." (c7042b
-                        // 2c2e2e2e); byte stores stayed byte
-                        // stores in the split TU (obj +14).
-                        *(int *)(buf + i) = 0x2e2e2e2c; // ",..."
-                        buf[i] = ')';
-                        buf[i + 1] = 0;
-                        return buf;
-                    }
-                    buf[i++] = ',';
-                    if (key->m_8 && key->m_8[j])
-                        buf[i++] = '-';
-                    memcpy(buf + i, coll->m_0, len + 1);
-                    i += len;
-                } else if (i + 4 < n - 6) {
-                    *(int *)(buf + i) = 0x6c696e2c; // ",nil"
-                    i += 4;
+        i = Helper00408380_37C(buf);
+        for (j = 0; j < key->m_6; j++) {
+            CColl37C *coll = key->m_c[j];
+            if (coll) {
+                int len = Helper00408380_37C(coll->m_0);
+                if (i + len > n - 6) {
+                    memcpy(buf + i, ",...", 4);
+                    break;
                 }
+                buf[i++] = ',';
+                if (key->m_8 && key->m_8[j])
+                    buf[i++] = '-';
+                memcpy(buf + i, coll->m_0, len + 1);
+                i += len;
+            } else if (i + 4 < n - 6) {
+                memcpy(buf + i, ",nil", 4);
+                i += 4;
             }
         }
-        buf[i] = ')';
-        buf[i + 1] = 0;
-        return buf;
-    }
-    case -15:
-        Helper004189F0_37C(n, buf, "intarray");
-        return buf;
-    case -14:
-        Helper004189F0_37C(n, buf, "%d", (int)op->m_10);
-        return buf;
-    case -13:
-        Helper004189F0_37C(n, buf, "%lld", *(__int64 *)op->m_10);
-        return buf;
-    case -12:
-        Helper004189F0_37C(n, buf, "%.16g", *(double *)op->m_10);
-        return buf;
-    case -10: {
-        CVtab37C *vtab = (CVtab37C *)op->m_10;
-        Helper004189F0_37C(n, buf, "vtab:%p:%p", vtab->m_8, *vtab->m_8);
-        return buf;
-    }
-    case -8: {
-        CMem37C *mem = (CMem37C *)op->m_10;
-        if (mem->m_1c & 2)
-            return mem->m_14;
-        if (mem->m_1c & 4) {
-            Helper004189F0_37C(n, buf, "%lld", mem->m_0);
-            return buf;
-        }
-        if (mem->m_1c & 8) {
-            Helper004189F0_37C(n, buf, "%.16g", mem->m_8);
-            return buf;
-        }
-        return "(blob)";
-    }
-    case -5: {
-        CFuncDef37C *def = (CFuncDef37C *)op->m_10;
-        Helper004189F0_37C(n, buf, "%s(%d)", def->m_18, (int)def->m_0);
-        return buf;
+        buf[i++] = ')';
+        buf[i] = 0;
+        break;
     }
     case -4:
         Helper004189F0_37C(n, buf, "collseq(%.20s)",
                            ((CColl37C *)op->m_10)->m_0);
-        return buf;
-    default:
-        if (op->m_10)
-            return (char *)op->m_10;
-        buf[0] = 0;
-        return buf;
+        break;
+    case -5: {
+        CFuncDef37C *def = (CFuncDef37C *)op->m_10;
+        Helper004189F0_37C(n, buf, "%s(%d)", def->m_18, (int)def->m_0);
+        break;
     }
+    case -13:
+        Helper004189F0_37C(n, buf, "%lld", *(__int64 *)op->m_10);
+        break;
+    case -14:
+        Helper004189F0_37C(n, buf, "%d", (int)op->m_10);
+        break;
+    case -12:
+        Helper004189F0_37C(n, buf, "%.16g", *(double *)op->m_10);
+        break;
+    case -8: {
+        CMem37C *mem = (CMem37C *)op->m_10;
+        if (mem->m_1c & 2)
+            zP4 = mem->m_14;
+        else if (mem->m_1c & 4)
+            Helper004189F0_37C(n, buf, "%lld", mem->m_0);
+        else if (mem->m_1c & 8)
+            Helper004189F0_37C(n, buf, "%.16g", mem->m_8);
+        else
+            zP4 = "(blob)";
+        break;
+    }
+    case -10: {
+        CVtab37C *vtab = (CVtab37C *)op->m_10;
+        Helper004189F0_37C(n, buf, "vtab:%p:%p", vtab->m_8, *vtab->m_8);
+        break;
+    }
+    case -15:
+        Helper004189F0_37C(n, buf, "intarray");
+        break;
+    case -18:
+        Helper004189F0_37C(n, buf, "program");
+        break;
+    default:
+        zP4 = (char *)op->m_10;
+        if (!zP4) {
+            zP4 = buf;
+            buf[0] = 0;
+        }
+        break;
+    }
+    return zP4;
 }
 
 // ---- batch 10 F4 anchor: keep the static register-arg functions

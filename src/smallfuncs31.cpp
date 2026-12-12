@@ -656,16 +656,20 @@ struct CUnk0045B070 {
 
 void CUnk0045B070::Wrap(int a1, int a2, int a3, CArg0045B070 *a4)
 {
+    int n;
     if (m_718 > 0.0) {
-        // Orig keeps the double ratio in a stack slot across
-        // the call, reloads it, fst-stores the float local and
-        // fcompp-compares: a named float local, not a cast.
-        float ratio = (float)(m_470 / m_718);
-        if (ratio > Method0045AFE0()) {
+        // R5: double ratio spilled across the call, float
+        // limit local, float ratio assigned after the call
+        // (orig fstp qword / call / fld qword / fst dword
+        // same slot / fcompp, frame 0xc).
+        float ratio;
+        double d = m_470 / m_718;
+        float limit = Method0045AFE0();
+        ratio = (float)d;
+        if (ratio > limit) {
             return;
         }
     }
-    int n;
     if (m_484.Method00463810()) {
         n = (a4->m_0 + 7) >> 3;
         int bytes = n;
@@ -712,12 +716,11 @@ void CUnk0045B3F0::Wrap(CPair0045B3F0 *v)
             (CPair0045B3F0 *)Helper004A12F1(m_c * 16);
         for (unsigned int i = 0; i < m_c; i++) {
             unsigned int src = (m_4 + i) % m_c;
-            buf[i].m_0 = m_0[src].m_0;
-            buf[i].m_4 = m_0[src].m_4;
+            buf[i] = m_0[src];
         }
         m_8 = m_c;
-        m_c *= 2;
         m_4 = 0;
+        m_c += m_c;
         Helper004A1368(m_0);
         m_0 = buf;
     }
@@ -845,11 +848,11 @@ struct CUnk0045D840 {
 
 void CUnk0045D840::Wrap()
 {
-    // Orig caches q.m_4/q.m_c in ebx/ebp across the loop and
-    // spills this; field-form Size/Pop killed the caching.
-    // Inline-method form plus a named self local.
-    CUnk0045D840 *self = this;
+    // R5: q declared/constructed before the self local
+    // (orig esi=this, ebx=q.m_4, ebp=q.m_c cached; obj took
+    // ebp=this and reloaded q fields in caller-saved regs).
     CQueue0045D840 q;
+    CUnk0045D840 *self = this;
     q.Method0044E2A0(self->m_10);
     while (q.Size()) {
         CElem0045D840 *e = (CElem0045D840 *)q.Pop();
@@ -891,25 +894,28 @@ unsigned char CUnk0045E2E0::Wrap(CBit0045E2E0 *bs)
     unsigned short x;
     unsigned short y;
     CStruct0045E2E0 s;
+    unsigned char flag;
     Method0045D830();
     bs->Method0044DB30(&count, 0x10, 1);
     for (unsigned short i = 0; i < count; i++) {
         int pos = bs->m_8;
         if (pos + 1 <= bs->m_0) {
-            // Orig: bit test, bs->m_8 store merged before the
-            // flag branch, flag cached in bl (s.m_0 slot).
+            // R5: revert R4 flag-in-struct (230->247, orig
+            // 239); separate flag local (orig bl, loaded from
+            // its slot at loop top) with R4's merged bs->m_8
+            // store and 6-byte struct kept.
             if (bs->m_c[pos >> 3] & (0x80 >> (pos % 8))) {
                 bs->m_8 = pos + 1;
-                s.m_0 = 1;
+                flag = 1;
             } else {
                 bs->m_8 = pos + 1;
-                s.m_0 = 0;
+                flag = 0;
             }
         }
         if (!bs->Method0044DA70(&x, 0x10, 1)) {
             return 0;
         }
-        if (s.m_0) {
+        if (flag) {
             y = x;
         } else {
             if (!bs->Method0044DA70(&y, 0x10, 1)) {
@@ -957,8 +963,7 @@ unsigned char CUnk0045E3D0::Wrap(int a1, int *a2)
         char _pad[3];
         unsigned char b;
         int x;
-        unsigned short w;
-        char _pad2[2];
+        int w;
     } locals;
     if (!e) {
         return 0;
@@ -979,8 +984,10 @@ unsigned char CUnk0045E3D0::Wrap(int a1, int *a2)
         }
         return 1;
     }
-    locals.w = e->m_8;
-    if (!Method0045DBC0(a1, e, &locals.b, locals.w, &locals.x, a2)) {
+    // R5: revert R4 ushort w (216->221, orig 214); w stays
+    // the zeroed int field, e->m_8 passed directly (orig
+    // xor eax/mov ax/push eax, no w store in this branch).
+    if (!Method0045DBC0(a1, e, &locals.b, e->m_8, &locals.x, a2)) {
         return 0;
     }
     if (locals.b) {
@@ -1218,7 +1225,7 @@ void CUnk00462830::Wrap()
     }
     memset(m_20, 0, 0x40);
     memset(m_4, 0, 20);
-    m_18 = m_1c = 0;
+    m_1c = m_18 = 0;
     Method00460B40(m_4, m_20);
 }
 
@@ -1400,7 +1407,7 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
                         int *out)
 {
     CLocal00463B50 ctx;
-    unsigned char pad;
+    register unsigned char pad;
     int i;
     ctx.m_8 = 0;
     ctx.m_0 = 0xd971;
@@ -1424,8 +1431,10 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
         dst[2 + i] = Helper0045AF90();
     }
     ctx.Method0044E170(dst + 1, len + padCount + 1);
-    dst[0] = (unsigned char)(((unsigned char)ctx.m_8 << 4) ^
-                             (unsigned char)ctx.m_8);
+    {
+        unsigned char h = (unsigned char)ctx.m_8;
+        dst[0] = (unsigned char)((h << 4) ^ h);
+    }
     for (i = 0; i < *out; i += 8) {
         unsigned char *p = dst + i;
         Method00463840(p, p + 4);
@@ -1443,8 +1452,8 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
 {
     int i = 0;
     CLocal00463B50 ctx;
-    unsigned char hdr;
     unsigned char pad;
+    unsigned char hdr;
     ctx.m_8 = 0;
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;
@@ -1455,8 +1464,13 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     }
     hdr = dst[0];
     pad = (unsigned char)(dst[1] & 0xf);
-    *out = len - pad - 2;
-    ctx.Method0044E170(src + 1, *out + pad + 1);
+    // R5: revert R4 *out-inline (253->251, orig 254), keep
+    // &src[i] form; pad/hdr declaration order swapped.
+    {
+        int outLen = len - pad - 2;
+        *out = outLen;
+        ctx.Method0044E170(src + 1, outLen + pad + 1);
+    }
     unsigned char h = (unsigned char)ctx.m_8;
     if ((unsigned char)((h << 4) ^ h) != hdr) {
         return 0;

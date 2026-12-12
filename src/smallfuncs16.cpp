@@ -164,7 +164,7 @@ int Func00403610(void *amx, int *addr, int **phys, char *str, int pack,
 {
     // Orig: pack in ebx, cell homed in pack's own slot; savedPack
     // declared first so it takes ebx directly, cell via &pack.
-    int savedPack;
+    int savedPack = pack;
     unsigned int len;
     if (useWchar) {
         len = Helper0049F1BE((unsigned short *)str);
@@ -172,7 +172,6 @@ int Func00403610(void *amx, int *addr, int **phys, char *str, int pack,
         len = strlen(str);
     }
     len++;
-    savedPack = pack;
     if (savedPack) {
         len = (len + 3) >> 2;
     }
@@ -256,12 +255,13 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
 {
     // Orig: err in ebp (xor ebp right after the idiv divisor
     // use), count homed, list in ebx; err declared first.
-    int err = 0;
+    int err;
     CInner00401BA0 *inner = s->m_0;
     struct {
-        int count;
+        volatile int count;
     } fr;
     fr.count = (inner->m_28 - inner->m_24) / inner->m_a;
+    err = 0;
     char *p = (char *)inner + inner->m_24;
     if (fr.count > 0) {
         do {
@@ -445,8 +445,10 @@ void Func0040FFE0(int a, CUnk0040FFE0 *s, int b, int c)
         return;
     // Orig: jle on the movsx result before add esi,0x18 and the
     // count store; test the field, then load count inside.
-    if (list->m_0 > 0) {
-        int count = list->m_0;
+    int count = list->m_0;
+    if (count <= 0)
+        return;
+    {
         CElem0040FFE0 *p = list->m_18;
         do {
             Func0040FFE0(a, p->m_0, b, c);
@@ -501,13 +503,14 @@ int Func00401710(void *amx, char *name, int *out)
 {
     // Orig: hi in ebx, lo in ebp materialized as mov ebp,0 after
     // dec ebx (flags preserved for js); lo initialized first.
-    int lo = 0;
     int count;
-    int hi;
     int mid;
+    int hi;
+    int lo;
     char buf[32];
     Helper00401690(amx, &count);
     hi = count - 1;
+    lo = 0;
     if (hi >= 0) {
         do {
             mid = (hi + lo) / 2;
@@ -553,12 +556,11 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
     char *base = s->m_40;
     struct {
         char *ptr;
-        int b;
         int start;
     } fr;
     int total = s->m_3c->m_18;
     fr.ptr = base + s->m_c + count * 2;
-    fr.b = s->m_5;
+    int b = s->m_5;
     fr.start = total;
     int i = count - 1;
     if (i >= 0) {
@@ -570,10 +572,10 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
             memcpy(base + total, srcs[i], sizes[i]);
         } while (--i >= 0);
     }
-    base[fr.b + 3] = (char)(count >> 8);
-    base[fr.b + 5] = (char)(total >> 8);
-    base[fr.b + 6] = (char)total;
-    base[fr.b + 4] = (char)count;
+    base[b + 3] = (char)(count >> 8);
+    base[b + 5] = (char)(total >> 8);
+    base[b + 6] = (char)total;
+    base[b + 4] = (char)count;
     s->m_e += (short)(total - count * 2 - fr.start);
     s->m_10 = (short)count;
 }
@@ -605,30 +607,32 @@ int Func00404060(void *amx, CUnk00404060 *s)
     // cached in edi and reloaded at the loop head; volatile
     // reloads of s keep edi free for len.  Early return gives
     // the inline return-0 block after the len test.
-    fr.len = (*(CUnk00404060 *volatile *)&s)->m_8;
-    if (fr.len <= 0) {
+    int len = s->m_8;
+    fr.len = len;
+    if (len <= 0) {
         return 0;
     }
     {
         if ((*(CUnk00404060 *volatile *)&s)->m_c) {
-            fr.len *= 4;
+            len *= 4;
+            fr.len = len;
         }
         int i = 0;
-        fr.buf = (char *)_alloca(fr.len);
+        fr.buf = (char *)_alloca(len);
         if (fr.buf) {
             int ch = Helper004B0AB8();
             while (ch != -1) {
                 if (ch == '\r') {
                     break;
                 }
-                if (i >= fr.len - 1) {
+                if (i >= len - 1) {
                     break;
                 }
                 fr.buf[i] = (char)ch;
                 i++;
                 Helper0049F565((signed char)ch);
                 Helper0049F334(&g_004EBE38);
-                if (i < fr.len - 1) {
+                if (i < len - 1) {
                     ch = Helper004B0AB8();
                 }
             }
@@ -670,37 +674,35 @@ void Func004078C0(CUnk004078C0 *p)
 {
     // Orig: p in ebp, f in ebx; f declared before the reference
     // so it takes the first callee-saved slot in allocation.
-    int f;
-    CUnk004078C0 &r = *p;
-    if (r.m_28) {
+    if (p->m_28) {
         return;
     }
-    if (!r.m_2a) {
-        r.m_8 = 2000;
-        r.m_c = 1;
-        r.m_10 = 1;
-        r.m_28 = 1;
+    if (!p->m_2a) {
+        p->m_8 = 2000;
+        p->m_c = 1;
+        p->m_10 = 1;
+        p->m_28 = 1;
         return;
     }
-    int days = (int)((r.m_0 + 43200000) / 86400000);
+    int days = (int)((p->m_0 + 43200000) / 86400000);
     int a = (int)(((double)days - g_004B6A50) * g_004B6A48);
     int b = days + a - a / 4 + 1525;
     int c = (int)(((double)b - g_004B6A40) * g_004B6A38);
     int d = c * 36525 / 100;
     int e = b - d;
-    f = (int)((double)e * g_004B6A30);
-    r.m_10 = b - (int)((double)f * g_004B6A28) - d;
+    int f = (int)((double)e * g_004B6A30);
+    p->m_10 = b - (int)((double)f * g_004B6A28) - d;
     int month = f - 1;
     if (f >= 14)
         month = f - 13;
-    r.m_c = month;
+    p->m_c = month;
     if (month > 2) {
-        r.m_8 = c - 4716;
-        r.m_28 = 1;
+        p->m_8 = c - 4716;
+        p->m_28 = 1;
         return;
     }
-    r.m_8 = c - 4715;
-    r.m_28 = 1;
+    p->m_8 = c - 4715;
+    p->m_28 = 1;
 }
 
 // 0x00409510 (seek + read exact length)
@@ -770,10 +772,11 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len, __int64 offset)
 {
     // Orig: node in ebx, remaining in edi, offset lo/hi in
     // ebp/esi, single modulo call site; node declared first.
-    CNode0040E190 *node;
     int remaining = len;
+    CNode0040E190 *node;
     if (p->m_18 == offset && offset) {
         node = p->m_20;
+        goto have;
     } else {
         __int64 pos = 0;
         node = p->m_4;
@@ -785,6 +788,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len, __int64 offset)
             node = node->m_0;
         }
     }
+have:
     int rem = (int)Helper004A0DC0((unsigned __int64)offset, 0x3fc);
     for (;;) {
         int avail = 0x3fc - rem;
@@ -854,7 +858,7 @@ int Func00403420(char *buf, char **end, int maxlen, int value)
         *buf++ = (char)((value & 0x3f) | 0x80);
     } else {
         if (maxlen < 6)
-            return 25;
+            goto err;
         goto six;
     err:
         return 25;
@@ -883,9 +887,9 @@ __int64 Func0040D280(double d)
     if (d < (double)lim)
         return (__int64)0x8000000000000000;
     lim = (__int64)0x7fffffffffffffff;
-    if (d <= (double)lim)
-        return (__int64)d;
-    return (__int64)0x8000000000000000;
+    if (d > (double)lim)
+        return (__int64)0x8000000000000000;
+    return (__int64)d;
 }
 
 // 0x00404c60 (PAWN native: UTF-8 string with BOM, optional
@@ -914,15 +918,15 @@ int Func00404C60(void *amx, int *params)
     } fr;
     // Orig: s2 in esi (xor esi,esi before first call), buf in
     // edi, params in ebx, amx reloaded for the second call.
-    char *s2 = 0;
-    fr.code = 0x26ca;
     char *buf;
     char *cursor;
+    char *s2 = 0;
+    fr.code = 0x26ca;
     Helper00403100(amx, params[1], (int *)&fr.cells);
     Helper00403550(fr.cells, &fr.len);
     buf = (char *)_alloca(fr.len + 4);
     if (!buf) {
-        return 0;
+        goto done;
     }
     buf[0] = (char)0xef;
     buf[1] = (char)0xbb;
@@ -958,6 +962,8 @@ int Func00404C60(void *amx, int *params)
         }
     }
     return Helper00404BE0(fr.code, buf, strlen(buf) + 1) > 0;
+done:
+    return 0;
 }
 
 // 0x004073f0 (variadic fixed-width decimal field scanner)

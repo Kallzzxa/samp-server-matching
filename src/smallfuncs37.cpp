@@ -63,14 +63,14 @@ extern int Helper0049FA2F_37A(void *f, CPos37A *pos);    // _fsetpos
 
 extern int Helper00403E00_37A(void *amx, int *cells, int *params, int max);
 extern void Helper00403990_37A(void);
-static int Func00403AA0(int addr, char sign, char type, void *amx,
+static int Func00403AA0(int addr, char type, char sign, void *amx,
                         int width);
 extern char g_sz004B23AC_37A[];   // "%s"
 extern char g_sz004B238C_37A[];   // "%"
 
 // ---- 0x00403aa0 (printvalue: eax = addr, ebx = sign, ecx = type;
 //      stack amx, width) ----
-static int Func00403AA0(int addr, char sign, char type, void *amx, int width)
+static int Func00403AA0(int addr, char type, char sign, void *amx, int width)
 {
     int *phys;
     char buf[40];
@@ -98,9 +98,12 @@ static int Func00403AA0(int addr, char sign, char type, void *amx, int width)
             len = 2;
             v = -v;
         }
-        while (v >= 10) {
-            v /= 10;
-            len++;
+        {
+            int n = v;
+            while (n >= 10) {
+                n /= 10;
+                len++;
+            }
         }
         width -= len;
         if (sign != '-') {
@@ -163,9 +166,10 @@ int Func00403E00(void *amx, int *cells, int *params, int max)
     int count = 0;
     char sign;
     char fill;
+    int *p;
     if (!params) {
         int i = 0;
-        int *p = cells;
+        p = cells;
         if (*p) {
             do {
                 buf[i++] = (char)*p;
@@ -185,7 +189,7 @@ int Func00403E00(void *amx, int *cells, int *params, int max)
     }
     {
         int r;
-        int *p = cells;
+        p = cells;
         if (!*p)
             return 0;
         do {
@@ -201,7 +205,7 @@ int Func00403E00(void *amx, int *cells, int *params, int max)
                     Helper004030F0_37A(amx, 10);
                 break;
             case 1:
-                count += Func00403AA0(params[count], sign, ch, amx, width);
+                count += Func00403AA0(params[count], ch, sign, amx, width);
                 state = 0;
                 break;
             }
@@ -230,7 +234,7 @@ int Func00404200(void *amx, int *params)
     sign = 1;
     ch = Helper004B0AB8_37A();
     if (ch == -1)
-        return sign * value;
+        goto done37A;
 loop37A:
     if (col == 0) {
         if (ch == '-') {
@@ -282,6 +286,7 @@ next37A:
     ch = Helper004B0AB8_37A();
     if (ch != -1)
         goto loop37A;
+done37A:
     return sign * value;
 }
 
@@ -375,6 +380,7 @@ loop:
         if (c == '\n')
             goto term;
         if (cr) {
+            cr = 0;
             Helper0049F9EA_37A(c, f);
             goto term;
         }
@@ -404,7 +410,9 @@ static int Func00405120(int *cells, void *f, int utf8)
     int v = cells[0];
     if (v)
     for (;;) {
-        if (!utf8 || v < 0x80) {
+        if (!utf8) {
+            Helper0049FAB9_37A((unsigned char)v, f);
+        } else if (v < 0x80) {
             Helper0049FAB9_37A((unsigned char)v, f);
         } else if (v < 0x800) {
                 Helper0049FAB9_37A((unsigned char)(((v >> 6) & 0x1f) | 0xc0), f);
@@ -634,7 +642,8 @@ static int Func00405F6037B(int *src, int *dst, unsigned int offset,
             return 0;
         }
         {
-            cell = dst + (offset >> 2);
+            dst += offset >> 2;
+            cell = dst;
             shift = rem * 8;
             mask = (int)(0xffffffffu >> shift);
             keep = *cell & ~mask;
@@ -712,11 +721,8 @@ int Func004063A037B(void *amx, CUnk004063A0 *params)
     Helper0040310037B(amx, params->m_4, &dst);
     Helper004031D037B(src, &lenSrc);
     Helper004031D037B(dst, &lenDst);
-    first = *dst;
-    if (first)
-        packed = 0xffffff < (unsigned int)first;
-    else
-        packed = 0xffffff < (unsigned int)*src;
+    first = *dst ? *dst : *src;
+    packed = 0xffffff < (unsigned int)first;
     cap = params->m_c;
     if (packed) {
         cap <<= 2;
@@ -755,15 +761,15 @@ struct CUnk004066C0 {
 
 int Func004066C037B(void *amx, CUnk004066C0 *params)
 {
-    int *src;
-    int *dst;
-    int len;
-    int count;
-    int cap;
-    int endAddr;
-    int result;
-    int start;
     int done;
+    int start;
+    int result;
+    int endAddr;
+    int cap;
+    int count;
+    int len;
+    int *dst;
+    int *src;
     Helper0040310037B(amx, params->m_8, &src);
     Helper0040310037B(amx, params->m_4, &dst);
     Helper004031D037B(src, &len);
@@ -848,12 +854,15 @@ int Func0040693037B(void *amx, CUnk00406930 *params)
         endAddr = params->m_4 + (lenSrc + lenDst) * 4 + 3;
     if (Helper004061C037B(amx, endAddr))
         return Helper004030F037B(amx, 10);
-    if (!*dst) {
-        if ((unsigned int)*src > 0xffffff)
-            Func00405F6037B(src, dst, 0, lenSrc);
-        else
-            Helper0040610037B(src, lenSrc, dst);
-        return 1;
+    {
+        int *d = dst;
+        if (!*d) {
+            if ((unsigned int)*src > 0xffffff)
+                Func00405F6037B(src, d, 0, lenSrc);
+            else
+                Helper0040610037B(src, lenSrc, d);
+            return 1;
+        }
     }
     if ((unsigned int)*dst > 0xffffff) {
         i = lenSrc + lenDst;
@@ -1208,65 +1217,66 @@ static int Func00410A30_37C(const char *z, int *token)
 unsigned char Func004110C0_37C(const char *z)
 {
     unsigned char state = 0;
-    unsigned char token;
-    char c;
-    while ((c = *z) != 0) {
+    int token;
+    int i;
+    for (i = 0; z[i]; i++) {
+        char c = z[i];
         switch (c) {
         case '\t': case '\n': case '\f': case '\r': case ' ':
             token = 1;
             break;
         case '"': case '\'': case '`': {
-            char ch = z[1];
-            z++;
+            char ch = z[i + 1];
+            i++;
             if (!ch)
                 return 0;
             while (ch != c) {
-                ch = z[1];
-                z++;
+                ch = (unsigned char)z[i + 1];
+                i++;
                 if (!ch)
                     return 0;
             }
-            if (!*z)
+            if (!z[i])
                 return 0;
             token = 1;
             break;
         }
         case '-':
-            if (z[1] != '-') {
+            if (z[i + 1] != '-') {
                 token = 2;
                 break;
             }
             for (;;) {
                 if (c == '\n') {
-                    if (!*z)
+                    if (!z[i])
                         return (unsigned char)(state == 1);
                     token = 1;
                     goto next37C;
                 }
-                c = z[1];
-                z++;
+                c = z[i + 1];
+                i++;
                 if (!c)
                     return (unsigned char)(state == 1);
             }
         case '/':
-            if (z[1] != '*') {
+            if (z[i + 1] != '*') {
                 token = 2;
                 break;
             }
-            z += 2;
-            c = *z;
+            i += 2;
+            c = z[i];
             if (!c)
                 return 0;
             for (;;) {
-                if (c == '*' && z[1] == '/') {
-                    if (!*z)
+                if (c == '*' && z[i + 1] == '/') {
+                    if (!z[i])
                         return 0;
-                    z++;
+                    i++;
                     token = 1;
                     goto next37C;
                 }
-                c = z[1];
-                z++;
+                c = z[i + 1];
+                i++;
                 if (!c)
                     return 0;
             }
@@ -1274,17 +1284,17 @@ unsigned char Func004110C0_37C(const char *z)
             token = 0;
             break;
         case '[': {
-            char ch = z[1];
-            z++;
+            char ch = z[i + 1];
+            i++;
             if (!ch)
                 return 0;
             while (ch != ']') {
-                ch = z[1];
-                z++;
+                ch = (unsigned char)z[i + 1];
+                i++;
                 if (!ch)
                     return 0;
             }
-            if (!*z)
+            if (!z[i])
                 return 0;
             token = 1;
             break;
@@ -1296,41 +1306,42 @@ unsigned char Func004110C0_37C(const char *z)
             }
             {
                 int len = 1;
-                while (CT37C(z[len]) & 0x46)
+                while (CT37C(z[i + len]) & 0x46)
                     len++;
                 token = 2;
                 if (c == 'c' || c == 'C') {
                     if (len == 6 &&
-                        !Helper004084A0_37C(z, "create", 6))
+                        !Helper004084A0_37C(z + i, "create", 6))
                         token = 4;
                 } else if (c == 'e' || c == 'E') {
                     if (len == 3 &&
-                        !Helper004084A0_37C(z, "end", 3))
+                        !Helper004084A0_37C(z + i, "end", 3))
                         token = 7;
                     else if (len == 7 &&
-                             !Helper004084A0_37C(z, "explain", 7))
+                             !Helper004084A0_37C(z + i, "explain", 7))
                         token = 3;
                 } else if (c == 't' || c == 'T') {
                     if (len == 7 &&
-                        !Helper004084A0_37C(z, "trigger", 7))
+                        !Helper004084A0_37C(z + i, "trigger", 7))
                         token = 6;
                     else if (len == 4 &&
-                             !Helper004084A0_37C(z, "temp", 4))
+                             !Helper004084A0_37C(z + i, "temp", 4))
                         token = 5;
                     else if (len == 9 &&
-                             !Helper004084A0_37C(z, "temporary", 9))
+                             !Helper004084A0_37C(z + i, "temporary", 9))
                         token = 5;
                 }
-                z += len - 1;
+                i += len - 1;
             }
             break;
         }
     next37C:
         state = g_004B5C10_37C[state][token];
-        z++;
     }
     return (unsigned char)(state == 1);
 }
+
+// ---- 0x0041c290 (generateSortTail; 5 stack args, plain ret) ----
 
 // ---- 0x0041c290 (generateSortTail; 5 stack args, plain ret) ----
 struct CUnk0041C290 {
@@ -1376,16 +1387,16 @@ static void Helper0040EB30_37C(CUnk0041C290 *parse, int n, int reg);
 void Func0041C290_37C(CUnk0041C290 *parse, CSelect37C *sel, void *v,
                       int nColumn, CDest37C *dest)
 {
-    int regRowid;
-    int regRow;
-    int addr;
     COrderBy37C *order;
-    int iParm;
-    int eDest;
-    int pseudoTab;
-    int addrContinue;
     int addrBreak;
+    int addrContinue;
+    int pseudoTab;
+    int eDest;
     int iTab;
+    int iParm;
+    int addr;
+    int regRow;
+    int regRowid;
     addrBreak = Helper00414E90_37C(v);
     addrContinue = Helper00414E90_37C(v);
     order = sel->m_18;
@@ -1675,8 +1686,6 @@ static int Func0041C8B0_37D(int regPrev, CParse37D *pParse,
     int iContinue;
     int j1;
     int j2;
-    int r1;
-    int r2;
     v = pParse->m_c;
     addr = VdbeCurrentAddr37D(v);
     iContinue = VdbeMakeLabel37D(v);
@@ -1695,8 +1704,8 @@ static int Func0041C8B0_37D(int regPrev, CParse37D *pParse,
     switch (pDest->m_0) {
     case 8:                                                // SRT_Table
     case 9: {                                              // SRT_EphemTab
-        r1 = GetTempReg37D(pParse);
-        r2 = GetTempReg37D(pParse);
+        int r1 = GetTempReg37D(pParse);
+        int r2 = GetTempReg37D(pParse);
         VdbeAddOp337D(v, 30, pIn->m_8, pIn->m_c, r1);      // OP_MakeRecord
         VdbeAddOp237D(r2, pDest->m_4, 54, v);              // OP_NewRowid
         VdbeAddOp337D(v, 55, pDest->m_4, r1, r2);          // OP_Insert
@@ -1706,6 +1715,7 @@ static int Func0041C8B0_37D(int regPrev, CParse37D *pParse,
         break;
     }
     case 7: {                                              // SRT_Set
+        int r1;
         p->m_5 = CompareAffinity37D(p->m_0->m_c[0].m_0, pDest->m_1);
         r1 = GetTempReg37D(pParse);
         VdbeAddOp437D(r1, 1, pIn->m_8, v, 30,
@@ -1751,8 +1761,6 @@ void Func00421F10_37D(CParse37D *pParse, CSelect37D *p,
     int hasDistinct;
     int nResultCol;
     int i;
-    int r1;
-    int r2;
     eDest = pDest->m_0;
     iParm = pDest->m_4;
     v = pParse->m_c;
@@ -1785,7 +1793,7 @@ void Func00421F10_37D(CParse37D *pParse, CSelect37D *p,
         return;
     switch (eDest) {
     case 1: {                                               // SRT_Union
-        r1 = GetTempReg37D(pParse);
+        int r1 = GetTempReg37D(pParse);
         VdbeAddOp337D(v, 30, regResult, nColumn, r1);
         VdbeAddOp237D(r1, iParm, 70, v);
         ReleaseTempReg37D(pParse, r1);
@@ -1796,12 +1804,12 @@ void Func00421F10_37D(CParse37D *pParse, CSelect37D *p,
         break;
     case 8:
     case 9: {                                               // Table/EphemTab
-        r1 = GetTempReg37D(pParse);
+        int r1 = GetTempReg37D(pParse);
         VdbeAddOp337D(v, 30, regResult, nColumn, r1);
         if (pOrderBy) {
             PushOntoSorter37D(pParse, pOrderBy, p, r1);
         } else {
-            r2 = GetTempReg37D(pParse);
+            int r2 = GetTempReg37D(pParse);
             VdbeAddOp237D(r2, iParm, 54, v);
             VdbeAddOp337D(v, 55, iParm, r1, r2);
             VdbeChangeP537D(v, 8);
@@ -1815,7 +1823,7 @@ void Func00421F10_37D(CParse37D *pParse, CSelect37D *p,
         if (pOrderBy) {
             PushOntoSorter37D(pParse, pOrderBy, p, regResult);
         } else {
-            r1 = GetTempReg37D(pParse);
+            int r1 = GetTempReg37D(pParse);
             VdbeAddOp437D(r1, 1, regResult, v, 30,
                           (const char *)&p->m_5, 1);
             ExprCacheAffinityChange37D(pParse, 1, regResult);
@@ -1835,7 +1843,7 @@ void Func00421F10_37D(CParse37D *pParse, CSelect37D *p,
     case 10:                                                // SRT_Coroutine
     case 5:                                                 // SRT_Output
         if (pOrderBy) {
-            r1 = GetTempReg37D(pParse);
+            int r1 = GetTempReg37D(pParse);
             VdbeAddOp337D(v, 30, regResult, nColumn, r1);
             PushOntoSorter37D(pParse, pOrderBy, p, r1);
             ReleaseTempReg37D(pParse, r1);
@@ -1936,11 +1944,11 @@ int Func00424790_37D(CWalker37D *pWalker, CExpr37D *pExpr)
     int no_such_func;
     int wrong_num_args;
     int is_agg;
-    int nId;
     const char *zId;
+    int nId;
     CFuncDef37D *pDef;
-    unsigned char enc;
     int auth;
+    int enc;
     pNC = pWalker->m_c;
     pParse = pNC->m_0;
     if (pExpr->m_2 & 4)                     // EP_Resolved
@@ -2052,12 +2060,12 @@ int Func00424790_37D(CWalker37D *pWalker, CExpr37D *pExpr)
 void Func00434EF0_37D(CParse37D *pParse, CExpr37D *pExpr, int dest,
                       int jumpIfNull)
 {
+    void *v = pParse->m_c;
     int op = 0;
-    int regFree1 = 0;
-    int regFree2 = 0;
     int r1;
     int r2;
-    void *v = pParse->m_c;
+    int regFree1 = 0;
+    int regFree2 = 0;
     if (!v)
         return;
     if (!pExpr)
@@ -2226,12 +2234,12 @@ static void Helper0040EC20_37E(int regFree, void *pParse);
 void Func004351C0_37E(CParse37E *pParse, CExpr37E *pExpr, int dest,
                       int jumpIfNull)
 {
+    void *v = pParse->m_c;
     int op;
     int regFree1 = 0;
     int regFree2 = 0;
     int r1;
     int r2;
-    void *v = pParse->m_c;
     if (!v)
         return;
     if (!pExpr)
@@ -2375,12 +2383,12 @@ struct CUnk0044E430 {
 void CUnk0044E430::Method()
 {
     CUnk0044E430 *self = this;
-    CQueue37E q;
     CNode37E *e;
     CEntry37E *entry;
     int i;
     if (!self->m_0)
         return;
+    CQueue37E q;
     q.Push((void **)self);
     while (q.Size() > 0) {
         e = (CNode37E *)q.Pop();
@@ -2445,9 +2453,9 @@ void CUnk0044E700::Method(unsigned int *freq)
     node->m_10 = 0;
     CBit37E bs;
     for (int i = 0; i < 0x100; i++) {
+        unsigned char bits[256];
         CNode37E *cur = nodes[i];
         unsigned short depth = 0;
-        unsigned char bits[256];
         do {
             CNode37E *parent = cur->m_10;
             if (parent->m_8 == cur)
@@ -2604,7 +2612,7 @@ void CUnk004519C0::Method(char *name, int timeout)
     unsigned int count;
     unsigned int i;
     tick = Helper0044E910_37E();
-    if (!memcmp(name, g_sz004BAA98, 10))
+    if (!memcmp(name, (void *)g_sz004BAA98, 10))
         return;
     if (!name || !*name)
         return;
@@ -2699,7 +2707,7 @@ int Anchor37C10A30(const char *z)
 {
     int tokenType;
     int n = Func00410A30_37C(z, &tokenType);
-    return n + tokenType;
+    return n + tokenType + (unsigned char)z[0];
 }
 
 // Declaration-only static callees need bodies for modern MSVC (C2129);

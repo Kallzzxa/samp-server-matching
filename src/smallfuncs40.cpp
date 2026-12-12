@@ -111,12 +111,14 @@ void CUnk00466880::Wrap(int to)
                 int x;
                 bs.Reset();
                 b = pool->m_2de6c[i] != 0;
-                int v = pool->m_25d84[i]->m_3024;
                 char *name = m_26d24[i];
                 int len = strlen(name);
                 x = i;
                 bs.Write((char *)&x, 16, 1);
-                x = v;
+                // R5: v inlined at its Write (a named v took
+                // EBP and spilled i to an extra frame slot;
+                // orig v=EDI, name=ESI, i stays in BP).
+                x = pool->m_25d84[i]->m_3024;
                 bs.Write((char *)&x, 32, 1);
                 *(unsigned char *)&x = b;
                 bs.Write((char *)&x, 8, 1);
@@ -168,6 +170,8 @@ struct CUnk00466C00 {
 unsigned short CUnk00466C00::Wrap(int a, int b, const char *name)
 {
     unsigned short i;
+    CObj00466C00_40a *p;
+    char *s;
     for (i = 0; i < 2048; i++) {
         if (!m_0[i])
             break;
@@ -175,13 +179,12 @@ unsigned short CUnk00466C00::Wrap(int a, int b, const char *name)
     if (i == 2048)
         return -1;
     unsigned char *dst = m_6000[i];
-    CObj00466C00_40a *p;
-    char *s;
-    // R4: p alloc statement before memset (orig pushes the
-    // calloc args between lea edi,dst and rep stosd, and
-    // xor eax,eax after the lea).
-    p = (CObj00466C00_40a *)Helper004A1F7C_40a(1, 0x3f);
+    // R5: R4 alloc-before-memset was worse (+2, i moved to
+    // EDI); memset first again, but p/s declared before the
+    // loop so the scheduler can push the calloc args ahead
+    // of rep stosd while i stays in EAX.
     memset(dst, 0, 1000);
+    p = (CObj00466C00_40a *)Helper004A1F7C_40a(1, 0x3f);
     s = (char *)Helper004A1F7C_40a(1, 0x401);
     if (!p || !s)
         return -1;
@@ -369,25 +372,23 @@ struct CUnk00467860 {
 
 void CUnk00467860::Wrap(int id, int to)
 {
+    // R5: R4 angle/firstLen locals were much worse (+31,
+    // angle branch outlined past ret); back to the R3 form
+    // with pkt declared before bs for the 4-byte frame shift
+    // (orig bs at esp+0x14c, obj was esp+0x148).
+    CPkt00467860_40a pkt;
     CBit40a bs;
     CElem00467860_40a *elem = m_3f54[(unsigned short)id];
     if (elem) {
-    CPkt00467860_40a pkt;
-    // R4: separate angle local (orig fst pkt.m_12, fcomp,
-    // then fld reloads it; obj kept it on the x87 stack)
-    // plus a firstLen local for the extra frame slot.
-    float angle;
-    int firstLen;
     if ((elem->m_1c != g_f004B2700_40a ||
          elem->m_20 != g_f004B2700_40a) &&
         elem->m_82 != 0x219 && elem->m_82 != 0x21a) {
-        angle = (float)atan2(-elem->m_1c, elem->m_20) *
-                g_f004BB33C_40a;
-        pkt.m_12 = angle;
-        if (angle < g_f004B2700_40a)
-            pkt.m_12 = angle + g_f004BB338_40a;
-        else if (angle >= g_f004BB338_40a)
-            pkt.m_12 = angle - g_f004BB338_40a;
+        pkt.m_12 = (float)atan2(-elem->m_1c, elem->m_20) *
+                   g_f004BB33C_40a;
+        if (pkt.m_12 < g_f004B2700_40a)
+            pkt.m_12 += g_f004BB338_40a;
+        else if (pkt.m_12 >= g_f004BB338_40a)
+            pkt.m_12 -= g_f004BB338_40a;
     } else {
         pkt.m_12 = elem->m_92;
     }
@@ -408,8 +409,7 @@ void CUnk00467860::Wrap(int id, int to)
     bs.Write2((char *)&pkt, 0x28);
     bs.Write2(elem->m_b7, 0x17);
     g_004FC438_40a->Send00493C10(g_sz004BB334_40a, &bs, to, 2);
-    firstLen = strlen(elem->m_ce);
-    if (firstLen != 0) {
+    if (strlen(elem->m_ce) != 0) {
         CBit40a bs2;
         int x;
         int len = strlen(elem->m_ce);
@@ -684,17 +684,16 @@ void CUnk00468540::Process()
                 char *szLenField =
                     Helper00468C80_40b(m_7213, g_sz004BB578_40b);
                 if (szLenField) {
-                    // R4: tmpLen computed before the p scan
-                    // (orig folds strlen(szTmp) to 0, leaving
-                    // the szTmp[-1] check; obj emitted a real
-                    // strlen loop when it followed the scan).
-                    int tmpLen = strlen(szTmp);
+                    // R5: literal szTmp[-1] after the p scan
+                    // (orig lea edi,szTmp / mov cl,[edi-1];
+                    // the R4 tmpLen local emitted a real
+                    // strlen loop before the scan).
                     char *p = szLenField + 0x10;
                     while (*p && *p != '\n') {
                         p++;
                     }
-                    if (szTmp[tmpLen - 1] == '\r') {
-                        szTmp[tmpLen - 1] = 0;
+                    if (szTmp[-1] == '\r') {
+                        szTmp[-1] = 0;
                     } else {
                         szTmp[0] = 0;
                     }
@@ -885,7 +884,10 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
         unsigned int s0 = ROTR40B(x15, 18) ^ ROTR40B(x15, 7) ^ (x15 >> 3);
         unsigned int x2 = w[i - 2];
         unsigned int s1 = ROTR40B(x2, 17) ^ ROTR40B(x2, 19) ^ (x2 >> 10);
-        w[i] = w[i - 16] + s0 + w[i - 7] + s1; // R4 canonical order
+        // R5: orig adds s0+s1 first (add edi,eax), then
+        // w[i-16], w[i-7]; R4 canonical order computed
+        // s1 before s0.
+        w[i] = s0 + s1 + w[i - 16] + w[i - 7];
     }
     unsigned int a = ctx->m_4c[0];
     unsigned int b = ctx->m_4c[1];
@@ -929,14 +931,15 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
     unsigned int i;
     i = ctx->m_40;
     ctx->m_0[i] = 0x80;
+    // R5: ++i merged into the inner tests (orig i in EAX,
+    // inc eax between the two cmp 0x38; obj kept i in EDX
+    // and hoisted the lea edi ahead of the memset setup).
     if (i < 0x38) {
-        i++;
-        if (i < 0x38) {
+        if (++i < 0x38) {
             memset(&ctx->m_0[i], 0, 0x38 - i);
         }
     } else {
-        i++;
-        if (i < 0x40) {
+        if (++i < 0x40) {
             memset(&ctx->m_0[i], 0, 0x40 - i);
         }
         Func00469140(ctx, ctx->m_0);
@@ -980,11 +983,15 @@ struct CUnk0046A1C0 {
     int *m_c;
     unsigned int Capacity()
     {
-        return m_4 ? (unsigned int)(m_c - m_4) : 0;
+        if (m_4)
+            return (unsigned int)(m_c - m_4);
+        return 0;
     }
     unsigned int Size()
     {
-        return m_4 ? (unsigned int)(m_8 - m_4) : 0;
+        if (m_4)
+            return (unsigned int)(m_8 - m_4);
+        return 0;
     }
     void Method0046A0C0(); // _Xlen
     int *Method00469CD0(int *dst, unsigned int count, int *src); // _Ufill
@@ -997,16 +1004,17 @@ void CUnk0046A1C0::Insert(int *pos, unsigned int count, const int &val)
     // before the count test, Size() recomputed at each use
     // (begin cached in EDX), newCapacity overflow-checked
     // before the 1.5x growth is formed.
-    unsigned int capacity;
+    // R5: faithful Dinkumware if/else-if chain with no
+    // capacity local (orig capacity in EAX, count in EDI,
+    // begin cached in EDX; the cached local put capacity
+    // in EDI and duplicated the Size() null checks).
     int v = val;
-    capacity = Capacity();
     if (!count) {
         return;
-    }
-    if (0x3fffffff - Size() < count) {
+    } else if (0x3fffffff - Size() < count) {
         Method0046A0C0();
-    }
-    if (capacity < Size() + count) {
+    } else if (Capacity() < Size() + count) {
+        unsigned int capacity = Capacity();
         unsigned int newCapacity;
         if (0x3fffffff - (capacity >> 1) < capacity) {
             newCapacity = 0;
@@ -1275,8 +1283,10 @@ int CUnk0046C8A0::Method(int a1, int a2, int a3, CArg40c *s)
     int v1c = s->m_1c;
     int v20 = s->m_20;
     int v24 = s->m_24;
-    int v28 = s->m_28;
+    // R5: result/v28 declaration positions swapped (only
+    // their two slots were exchanged vs orig).
     int result = 0;
+    int v28 = s->m_28;
     for (int i = 0; i < 16; i++) {
         if (m_0[i] && !Helper00401710_40c(m_0[i], g_sz004BBF14_40c, &idx)) {
             Helper00401C50_40c(m_0[i], v28);
@@ -1312,7 +1322,8 @@ void Func0046D3A0(char *out, int size, double val, int width, int prec,
     // each __ftol), digit in the dead out slot, sign/i/p/size
     // in EBP/ESI/EDI/EBX, width decremented in EAX.
     char buf[0x44];
-    int sign = 0;
+    int digit;
+    int sign;
     int i = 0;
     char *p = out;
     if (prec < 0)
@@ -1327,11 +1338,14 @@ void Func0046D3A0(char *out, int size, double val, int width, int prec,
     }
     // R4: val itself (orig keeps it on the x87 stack, no
     // frac slot; obj spilled/reloaded a frac local).
-    if (val < g_d004B26F0_40c) {
-        sign = 1;
+    // R5: sign assigned from the comparison (orig sign in
+    // EBP, i in ESI; obj merged sign/i into ESI, spilled a
+    // zero slot and duplicated the fstp tail, +31).
+    sign = val < g_d004B26F0_40c;
+    if (sign) {
         val = -val;
     }
-    int digit = (int)val;
+    digit = (int)val;
     int n = digit;
     do {
         buf[i++] = (char)(n % 10 + '0');
@@ -1405,15 +1419,19 @@ extern char g_sz004BC034_40c[];
 int Func0046D680(char *out, int size, int *fmt, void *amx, int *params,
                  int *paramidx)
 {
-    int remaining;
-    int maxparam;
-    int idx;
-    int prec;
-    int width;
-    int zeropad;
-    int addr;
-    int len;
+    // R5: declaration in reverse orig slot order
+    // (remaining ebp-4, maxparam -8, prec -0xc, width
+    // -0x10, zeropad -0x14; obj had maxparam at -0xc,
+    // fmt in EBX instead of ECX, frame 4 smaller).
     char buf[0x40];
+    int len;
+    int addr;
+    int zeropad;
+    int width;
+    int prec;
+    int idx;
+    int maxparam;
+    int remaining;
     remaining = size;
     maxparam = (unsigned int)params[0] >> 2;
     idx = *paramidx;
@@ -1551,8 +1569,10 @@ int CUnk0046F310::Method(int a1, int a2, int a3, CArg40c *s)
     int v1c = s->m_1c;
     int v20 = s->m_20;
     int v24 = s->m_24;
-    int v28 = s->m_28;
+    // R5: result/v28 declaration positions swapped (only
+    // their two slots were exchanged vs orig).
     int result = 0;
+    int v28 = s->m_28;
     if (!Helper00401710_40c(this, g_sz004BBF14_40c, &idx)) {
         Helper00401C50_40c(this, v28);
         Helper00401C50_40c(this, v24);
@@ -1711,7 +1731,13 @@ struct CObjArg40c {
 unsigned short Func00470070(CObjArg40c *s)
 {
     int id;
-    CVec40c vec = *(CVec40c *)&s->m_8;
+    CVec40c vec;
+    // R5: field-wise vec copy (struct copy emitted
+    // lea ecx,[esi+8] and loaded all three fields up
+    // front; orig interleaves field loads with pushes).
+    vec.m_0 = s->m_8;
+    vec.m_4 = s->m_c;
+    vec.m_8 = s->m_10;
     id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, &vec, s->m_14, s->m_18, s->m_1c, 0x1d4c0);
     if (s->m_4 == 0x21a) {
@@ -1739,9 +1765,15 @@ unsigned short Func004701C0(CObjArg40c *s)
     int size = s->m_0 / 4;
     int timeout = s->m_20;
     int id;
-    CVec40c vec = *(CVec40c *)&s->m_8;
+    CVec40c vec;
     if (timeout != -1)
         timeout *= 1000;
+    // R5: field-wise vec copy after the timeout scaling
+    // (orig loads vec fields after imul timeout; struct
+    // copy loaded them before, +2).
+    vec.m_0 = s->m_8;
+    vec.m_4 = s->m_c;
+    vec.m_8 = s->m_10;
     id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, &vec, s->m_14, s->m_18, s->m_1c, timeout);
     if ((unsigned short)id && (unsigned short)id != 0xffff && size >= 9 &&
@@ -1805,27 +1837,32 @@ extern char g_sz004BE6C0_40c[];
 
 int Func00474420(void *amx, int *params)
 {
-    CUnk0046F910 *target;
-    int script;
-    int count;
-    int i;
-    int *param;
-    int formatlen;
+    // R5: declaration in reverse orig slot order (target
+    // ebp-4, addr -8, len -0x10, formatlen -0x18, format
+    // -0x20, result -0x24, funcname -0x28, addr2 -0x2c,
+    // len2 -0x30, idx -0x3c; obj frame was 8 larger and
+    // params stayed in ECX instead of EBX).
+    int big[0x100];
+    void *arr;
+    int *addrPtr;
+    char *str;
     int saddr;
-    char *format;
-    int result;
-    char *funcname;
-    int addr2;
-    int len2;
     int slen;
     int sz;
+    int *param;
+    int i;
+    int count;
     int idx;
-    void *arr;
-    int big[0x100];
-    char *str;
+    int len2;
+    int addr2;
+    char *funcname;
+    int result;
+    char *format;
+    int formatlen;
+    int script;
     int len;
-    int *addrPtr;
     int addr;
+    CUnk0046F910 *target;
     if ((unsigned int)params[0] < 8) {
         Helper00491FA0_40c(g_sz004BE6EC_40c, params[0]);
         return 0;
@@ -2068,25 +2105,29 @@ extern CConsole40d *g_004FC43C_40d;
 // ---- 0x004747d0 (PAWN native: call public function by name/format) ----
 int Func004747D0_40d(void *amx, int *params)
 {
-    char *name;
-    int cell;
-    int len;
+    // R5: declaration in reverse orig slot order (name
+    // ebp-4, cell -8, len -0xc, format -0x10, cell2 -0x14,
+    // len2 -0x30; obj frame was 8 larger, params in ECX
+    // instead of ESI).
+    int big[0x100];
+    int *p;
+    int formatLen;
+    int count;
+    int *addrPtr;
+    int i;
+    char *str;
+    int len3;
+    int *dest;
+    int cell3;
+    int size;
+    int idx;
     int retval;
+    int len2;
     int cell2;
     char *format;
-    int size;
-    int cell3;
-    int *dest;
-    int len3;
-    int idx;
-    int len2;
-    int big[0x100];
-    char *str;
-    int i;
-    int *addrPtr;
-    int count;
-    int formatLen;
-    int *p;
+    int len;
+    int cell;
+    char *name;
     if ((unsigned int)params[0] < 8) {
         Helper40d_00491FA0(g_sz004BE6EC_40d, params[0]);
         return 0;
@@ -2194,16 +2235,21 @@ int Func004747D0_40d(void *amx, int *params)
 // ---- 0x00474e80 (PAWN native: add object text/material, notify all) ----
 int Func00474E80_40d(void *amx, int *params)
 {
-    int color;
-    unsigned short id;
-    int cell;
-    int cell2;
-    char *str1;
-    int len;
-    int len2;
+    // R5: a/b as byte/word locals in reverse orig slot
+    // order (color ebp-4, id -8, cell -0xc, cell2 -0x10,
+    // str1 -0x14, len -0x18, len2 -0x1c, pool -0x20,
+    // b word -0x24, a byte -0x28; int a/b gave movzx
+    // loads and a sar-based color transform, +10).
+    unsigned char a;
+    unsigned short b;
     CObjPool40d *pool;
-    int b;
-    int a;
+    int len2;
+    int len;
+    char *str1;
+    int cell2;
+    int cell;
+    unsigned short id;
+    int color;
     char *str2;
     CObj40d *obj;
     pool = g_004FC438_40d->m_14;
@@ -2243,7 +2289,7 @@ int Func00474E80_40d(void *amx, int *params)
         !str2 || strlen(str2) == 0 || strlen(str2) > 0x20 || !obj) {
         return 0;
     }
-    obj->Method0049DB00_40d((unsigned char)a, (unsigned short)b, str1, str2,
+    obj->Method0049DB00_40d(a, b, str1, str2,
                             (unsigned char)(color >> 16) |
                             ((color & 0xff) << 16) |
                             (color & 0xff00ff00));
@@ -2330,10 +2376,13 @@ int Func00477ED0_40d(void *amx, int *params)
     // R4: cell declared last.
     int len2;
     int len;
-    char *str1;
-    int cell2;
-    char *str2;
+    // R5: permuted by observed slot position (cell takes
+    // the dead params slot ebp+0xc, str1 ebp-8, cell2
+    // ebp-4; R4 order gave cell -4, str1 +0xc, cell2 -8).
     int cell;
+    char *str1;
+    char *str2;
+    int cell2;
     Helper40d_00403100(amx, params[1], &cell);
     Helper40d_004031D0(cell, &len);
     if (len > 0) {
@@ -2383,10 +2432,13 @@ int Func00477ED0_40d(void *amx, int *params)
 // ---- 0x00478240 (PAWN native: send 32-byte name string to player) ----
 int Func00478240_40d(void *amx, int *params)
 {
-    int cell;
-    int len;
-    char name[32];
+    // R5: bs/name declared first (orig bs ebp-0x148, name
+    // -0x34, len -0x14, cell -0x10, plain ebp frame; obj
+    // used lea ebp,[esp-0x70] and a shared return tail).
     CBit40d bs;
+    char name[32];
+    int len;
+    int cell;
     if (g_004FC438_40d->m_8 && (unsigned short)params[1] < 1000 &&
         g_004FC438_40d->m_8->m_25d84[(unsigned short)params[1]]) {
         Helper40d_00403100(amx, params[2], &cell);
@@ -2402,14 +2454,15 @@ int Func00478240_40d(void *amx, int *params)
         } else {
             str = g_004FC400_40d;
         }
-        if (strlen(str) > 0x1f)
-            return 0;
-        strcpy(name, str);
-        bs.Write2_40d(str, 0x20);
-        ((CNet40du *)g_004FC438_40d)
-            ->Send00493C10_40d(g_sz004BE878_40d, &bs,
-                               (unsigned short)params[1], 2);
-        return 1;
+        if (strlen(str) <= 0x1f) {
+            strcpy(name, str);
+            bs.Write2_40d(str, 0x20);
+            ((CNet40du *)g_004FC438_40d)
+                ->Send00493C10_40d(g_sz004BE878_40d, &bs,
+                                   (unsigned short)params[1], 2);
+            return 1;
+        }
+        return 0;
     }
     return 0;
 }
@@ -2425,12 +2478,14 @@ int Func004784B0_40d(void *amx, int *params)
         !pool->m_24de4[(unsigned short)params[1]]) {
         return 0;
     }
-    int cell;
+    // R5: player via GetInline on a fresh params[1] load
+    // (orig re-tests cmp ax,1000 and stores 0 to the
+    // player slot; the ternary form was optimized away,
+    // -23). Decl order for cell ebp-4, player -8, len -0xc.
     int len;
-    CPlayer40d *player =
-        (unsigned short)params[1] < 1000
-            ? pool->m_25d84[(unsigned short)params[1]]
-            : 0;
+    CPlayer40d *player;
+    int cell;
+    player = pool->GetInline_40d((unsigned short)params[1]);
     Helper40d_00403100(amx, params[2], &cell);
     Helper40d_004031D0(cell, &len);
     if (len > 0) {
@@ -2459,12 +2514,16 @@ int Func004784B0_40d(void *amx, int *params)
 // ---- 0x004793f0 (PAWN native: forward three strings to net sub-object) ----
 int Func004793F0_40d(void *amx, int *params)
 {
-    int cell;
-    char *str1;
-    unsigned char flag;
-    int len;
-    int p2;
+    // R5: declaration in reverse orig slot order (cell
+    // ebp-4, str1 -8, flag -0xc, len -0x10, p2 -0x14,
+    // p1 -0x18; obj packed flag at ebp-1, kept a zero
+    // register and shifted every slot, +2).
     int p1;
+    int p2;
+    int len;
+    unsigned char flag;
+    char *str1;
+    int cell;
     char *str2;
     char *str3;
     if (!g_004FC438_40d) {

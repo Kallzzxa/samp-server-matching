@@ -194,16 +194,17 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // loop (mov [esp+0x2c],ebx) and compared unsigned
     // (cmp eax,4 / jb). int i gave a countdown slot and
     // adc edx,0 (frame 0x28 vs orig 0x2c).
-    // Round 4: volatile i. Plain unsigned i (round 3)
-    // still got no slot at all (frame 0x28, adc edx,0,
-    // priority loop as a 4-countdown with a mov slot,4):
-    // the compiler proved i==0 at the priority loop and
-    // strength-reduced it away. Orig reloads/increments/
-    // stores i in its slot each priority iteration (inc
-    // eax / cmp eax,4 / mov [esp+0x2c],eax / jb), which
-    // is the volatile RMW shape, and the slot restores
-    // the 0x2c frame.
-    volatile unsigned int i;
+    // Round 4 volatile i made it WORSE (1586 vs orig 1595,
+    // frame shrank to 0x20; round 3 plain was 1590/0x28).
+    // Revert to plain unsigned with a twist: i initialized
+    // at declaration, BEFORE the ACK branch, so it is live
+    // across the Serialize call and must home in callee-
+    // saved EBX as the zero register (orig mov ebx,0 /
+    // adc edx,ebx), then spill to its slot at the priority
+    // loop.  Round 3 initialized i=0 after the branch and
+    // the compiler proved it zero and strength-reduced it
+    // away (adc edx,0, countdown loop, no slot).
+    unsigned int i = 0;
 
     maxBits = mtuSize - 0x1c;
     if (m_484.Get())
@@ -228,10 +229,8 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
         needWrite0 = 1;
     }
 
-    // Orig zeroes ebx here and keeps it as the zero register
-    // through the resend loop: i is initialized before it and
+    // i was initialized at declaration (round 5, see there);
     // the priority loop reuses it without re-initializing.
-    i = 0;
     // Drain the resend queue.
     while (QueueSize45(&m_58) > 0) {
         packet = m_58.m_0[m_58.m_4];
@@ -877,32 +876,27 @@ __declspec(noinline) void Func004402E0(
 // Orig parseModifier takes z in EAX and p in EBX and does
 // not push ebx (obj p=ECX, push ebx / mov ebx,ecx, frame
 // 0x6c vs orig 0x68, pop ebx at every exit, +8 bytes).
-// Round 4: shape the anchor like the real caller
-// (sqlite3 date.c parseDate): a local DateTime whose
-// address is held across a loop over the modifier string,
-// one call per segment. Rounds 1-3 used a passed-in p
-// (round 3 also a constant "utc" second call, which
-// poisons the static convention choice); &local held
-// across the loop is what homes in EBX in the caller and
-// should steer the callee convention to p=EBX.
-int Anchor45(const char *z, int i)
+// Rounds 1-4 anchor shapes all failed to steer p=EBX
+// (single call, two calls, three live pointers, round-4
+// local-DateTime loop; obj stayed 1765 vs orig 1757,
+// push ebx / mov ebx,ecx).  Round 5: passed-in p held
+// across a loop with p's fields read AND written every
+// iteration (p live across each call in a callee-saved
+// register, z advancing by a p field) -- combines the
+// live-across property of rounds 2-3 with the loop of
+// round 4, neither of which alone flipped it.  If this
+// also fails, treat as static-convention wall/permuter.
+int Anchor45(const char *z, CDate45 *p)
 {
-    CDate45 x;
     int rc = 0;
-    x.m_8 = i;
-    x.m_c = 0;
-    x.m_10 = 0;
-    x.m_28 = 0;
-    x.m_29 = 0;
-    x.m_2a = 0;
-    x.m_2b = 0;
     while (*z) {
-        rc = Func00411CD0(z, &x);
+        rc = Func00411CD0(z, p);
         if (rc)
             break;
-        z++;
+        p->m_8 += rc + p->m_c;
+        z += p->m_10 + 1;
     }
-    return rc + x.m_8 + x.m_c + x.m_10;
+    return rc + p->m_8 + p->m_c + p->m_10;
 }
 
 // Anchor: force emission of Func004402E0 (MISSING SYM in CI

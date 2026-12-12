@@ -218,11 +218,15 @@ void CPlugins::DoAmxUnload(void *pAmx)
 }
 
 // 0x0046a5d0
-// Orig is /Os-shaped (notes: "LoadPlugin-sized code"): no zero
-// register (test eax,eax, xor ecx,ecx for the ctor zeroing,
-// mov [esi+0x18],0 imm NULL stores), where /Ot obj allocated
-// ebx=0 and reused it for every cmp/store (345 vs 360).
-#pragma optimize("s", on)
+// Round-4 /Os pragma FALSIFIED: obj 309 vs orig 360 (was 345
+// under /Ot) -- /Os also dropped the GetProcAddress edi cache.
+// Orig has no zero register and imm NULL stores
+// (mov [esi+0x18],0); obj allocated ebx=0 for the three
+// volatile NULL stores.  Round 5: memset-shaped NULL stores,
+// which materialize as imm stores and are not elided as
+// redundant against the inlined ctor zeroing the way plain
+// assignments were (round 1), without giving the allocator a
+// reusable zero value.
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {
     // Orig zeroing shape (edx=this, ecx=0, esi after) is the
@@ -253,17 +257,15 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
             pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
         } else {
-            // Orig stores the NULLs (mov [esi+0x18],0 etc.) even
-            // though the ctor zeroed them; volatile keeps the
-            // stores from being elided as redundant.
-            *(AmxLoad_t volatile *)&pPluginData->AmxLoad = NULL;
-            *(AmxUnload_t volatile *)&pPluginData->AmxUnload = NULL;
+            memset(&pPluginData->AmxLoad, 0, sizeof(AmxLoad_t));
+            memset(&pPluginData->AmxUnload, 0, sizeof(AmxUnload_t));
         }
 
         if (pPluginData->dwSupportFlags & SUPPORTS_PROCESS_TICK) {
             pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
         } else {
-            *(ProcessTick_t volatile *)&pPluginData->ProcessTick = NULL;
+            memset(&pPluginData->ProcessTick, 0,
+                   sizeof(ProcessTick_t));
         }
 
         if (!pPluginData->Load(m_pPluginData)) {
@@ -286,7 +288,6 @@ cleanup:
     delete pPluginData;
     return FALSE;
 }
-#pragma optimize("", on)
 
 // 0x0046a740
 void CPlugins::LoadPlugins(const char *szSearchPath)

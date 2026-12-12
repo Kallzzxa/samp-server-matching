@@ -113,7 +113,14 @@ __declspec(noinline) static void writeCharCB(char ch, CFileCB *f,
         return;
     }
     if (--f->m_4 < 0) {
-        result = Helper004A53E8CB((signed char)ch, f);
+        // Real CRT write_char passes (unsigned char)ch to
+        // _flsbuf; rounds 3-4 used (signed char), which shapes
+        // the helper body (movsx) and steers its register-arg
+        // convention away from orig ch=AL/stream=ECX/
+        // pnumwritten=ESI (charsout stayed register-resident
+        // in obj, memory-resident in orig; frame 0x258 vs
+        // orig 0x254).
+        result = Helper004A53E8CB((unsigned char)ch, f);
     } else {
         *f->m_0++ = ch;
         result = (unsigned char)ch;
@@ -179,8 +186,8 @@ extern __declspec(dllimport) int __stdcall Import004B2054CB(
 
 struct CCpInfoCB {
     unsigned int m_0;                  // MaxCharSize
-    char m_4[2];                       // DefaultChar
-    char m_6[12];                      // LeadByte
+    unsigned char m_4[2];              // DefaultChar (BYTE)
+    unsigned char m_6[12];             // LeadByte (BYTE)
 };
 extern __declspec(dllimport) int __stdcall Import004B2170CB(
     int cp, CCpInfoCB *info);          // GetCPInfo
@@ -262,7 +269,11 @@ extern "C" int __crtCompareStringA(int locale, int flags,
         cp = g_0051C658CB;
     if (len1 == 0 || len2 == 0) {
         CCpInfoCB info;
-        const char *p;
+        // LeadByte walk is unsigned in orig (jb, not jl): the
+        // real CPINFO LeadByte is BYTE, so p is unsigned char *
+        // and the range compares need no casts (rounds 1-4
+        // cast char operands, which promoted to signed int).
+        const unsigned char *p;
         if (len1 == len2)
             return 2;
         else if (len2 > 1)
@@ -277,8 +288,8 @@ extern "C" int __crtCompareStringA(int locale, int flags,
             for (p = info.m_6; *p != 0; p += 2) {
                 if (p[1] == 0)
                     return 3;
-                if ((unsigned char)src1[0] >= (unsigned char)p[0] &&
-                    (unsigned char)src1[0] <= (unsigned char)p[1])
+                if ((unsigned char)src1[0] >= p[0] &&
+                    (unsigned char)src1[0] <= p[1])
                     return 2;
             }
             return 3;
@@ -289,8 +300,8 @@ extern "C" int __crtCompareStringA(int locale, int flags,
             for (p = info.m_6; *p != 0; p += 2) {
                 if (p[1] == 0)
                     return 1;
-                if ((unsigned char)src2[0] >= (unsigned char)p[0] &&
-                    (unsigned char)src2[0] <= (unsigned char)p[1])
+                if ((unsigned char)src2[0] >= p[0] &&
+                    (unsigned char)src2[0] <= p[1])
                     return 2;
             }
             return 1;
@@ -779,14 +790,16 @@ extern "C" int _output(CFileCB *stream, const char *format,
 // (inc dword ptr [ebp+0xc], mov esi,[ebp+0xc], add [ebp+0x10],4)
 // with ch in esi, edi as the zero register and ebx for the flag
 // letter; obj promoted format to edi, ch to ebx and zero to esi
-// (3425 vs 3452).  Volatile parameters force the home-slot
-// reload/store shape.
-extern "C" int _input(CFileCB *stream,
-                      const char *volatile format,
-                      char *volatile arglist)
+// (3425 vs 3452).  Round-4 volatile parameters FALSIFIED:
+// 3512 vs 3452 (reloads everywhere).  Round 5 reverts to plain
+// parameters with a frame-slot twist: orig malloc_flag sits
+// 12 bytes below obj's slot (-0x1d8 vs -0x1cc) while every
+// other zeroed local is only 4 below, i.e. malloc_flag is
+// declared late in orig; move its declaration next to buffer.
+extern "C" int _input(CFileCB *stream, const char *format,
+                      char *arglist)
 {
     char *rangeset = 0;
-    int malloc_flag = 0;
     void *pointer = 0;
     int ch = 0;
     char assigned = 0;
@@ -810,6 +823,7 @@ extern "C" int _input(CFileCB *stream,
     char charflag;
     char negative_rangeset;
     char lastchar;
+    int malloc_flag = 0;
     char buffer[352];
     char mbchar[2];
     unsigned short widebuf;

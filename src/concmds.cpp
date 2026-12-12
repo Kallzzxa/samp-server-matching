@@ -63,10 +63,14 @@ void con_kick()
         // live for the %d push after the call, is the untried
         // shape: name statement before the inet_ntoa statement,
         // esi preserved so the imul must copy to eax.
-        int iPlayerId = (int)wPlayerId;
-        char *szPlayerName = pPlayerPool->m_szPlayerName[iPlayerId];
+        // Round 5: sequenced name/IP locals (round 4) but the
+        // subscript index stays the WORD wPlayerId, as in
+        // matched con_ban -- round 4's int iPlayerId subscript
+        // kept the 3-operand imul (145 vs 147).
+        char *szPlayerName = pPlayerPool->m_szPlayerName[wPlayerId];
         char *szIP = inet_ntoa(in);
-        logprintf("%s <#%d - %s> has been kicked.", szPlayerName, iPlayerId, szIP);
+        logprintf("%s <#%d - %s> has been kicked.", szPlayerName,
+                  (int)wPlayerId, szIP);
         pNetGame->KickPlayer(wPlayerId);
     }
 }
@@ -221,13 +225,18 @@ void con_players()
                 // +0x5a).  All three values as sequenced locals
                 // in orig order is the untried shape (pre-round-1
                 // had name+szIP locals but ping inline).
+                // Round-4 sequenced locals FALSIFIED: 192 vs
+                // orig 172 (round 3 was same-size, +0x5a
+                // scheduling only).  Round 5 reverts to inline
+                // ping/IP arguments with a twist: subscript
+                // name local (round 2 had it with a comma
+                // expression, round 3 an offset local).
                 char *szPlayerName =
                     pPlayerPool->m_szPlayerName[(unsigned short)i];
-                char *szIP = inet_ntoa(*(struct in_addr *)&player_id);
-                int iPing = ((CRakPing *)pRak)->GetLastPing(
-                    *(CPlayerId6 *)&player_id);
-                logprintf("%d\t%s\t%d\t%s", i, szPlayerName, iPing,
-                          szIP);
+                logprintf("%d\t%s\t%d\t%s", i, szPlayerName,
+                          ((CRakPing *)pRak)->GetLastPing(
+                              *(CPlayerId6 *)&player_id),
+                          inet_ntoa(*(struct in_addr *)&player_id));
             }
         }
     }

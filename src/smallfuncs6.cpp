@@ -266,6 +266,11 @@ CUnk00469FC0::CUnk00469FC0(const char *s)
 }
 
 // 0x00490a40
+struct CArg00490A40 {
+    char _pad[0x1c];
+    int m_1c;
+};
+
 struct CSub00490A40 {
     int m_0;
     char m_buf[16];
@@ -279,13 +284,12 @@ struct CSub00490A40 {
         m_14 = 0;
         m_buf[0] = 0;
         Assign(p, a, b);
+        // Round 5: m_1c store inside the sub-ctor (orig edi=&m_c
+        // and ebp=arg across Assign, store via [edi+0x1c]; the
+        // outer-body store gave edi=arg, ecx=&m_c, obj 83/87).
+        m_1c = ((CArg00490A40 *)p)->m_1c;
     }
     void Assign(void *p, int a, int b);
-};
-
-struct CArg00490A40 {
-    char _pad[0x1c];
-    int m_1c;
 };
 
 struct CUnk00490A40 {
@@ -306,7 +310,6 @@ CUnk00490A40::CUnk00490A40(int a, int b, int c, CArg00490A40 *arg,
     // EDI across the inlined sub-ctor Assign call, then reads
     // arg->m_1c through EBP; the manual-assign form lost both
     // registers (obj 83 vs orig 87).  No sub-pointer local.
-    m_c.m_1c = arg->m_1c;
     m_b2c = (unsigned char)unused;
     m_b2d = 0;
 }
@@ -860,10 +863,14 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     CNode00407D30 *volatile *pp =
         (CNode00407D30 *volatile *)&p->m_c;
     while (*pp) {
-        if (*pp == node) {
+        // Round 5: named next load (orig mov eax,[eax] / cmp
+        // eax,edx / mov ecx,eax on the first iteration; direct
+        // *pp compare folded to cmp [eax],edx, obj 2 short).
+        CNode00407D30 *next = *pp;
+        if (next == node) {
             break;
         }
-        p = *pp;
+        p = next;
         pp = (CNode00407D30 *volatile *)&p->m_c;
     }
     if (p->m_c == node) {
@@ -936,9 +943,11 @@ void __fastcall Fill0040F100(int dummy, CUnk0040F100 *p)
         arr[i] = 5;
         i--;
     }
-    while (i >= 1) {
-        arr[i] = 11 - i;
-        i--;
+    // Round 5: separate j for the second loop (orig recomputes
+    // esi=11-i each iteration; reusing i strength-reduced to
+    // inc esi plus alignment, obj 77 vs 71).
+    for (int j = i; j >= 1; j--) {
+        arr[j] = 11 - j;
     }
     if (p->m_b18) {
         arr[p->m_4] = 1;
@@ -987,8 +996,12 @@ extern int __stdcall Helper0049B970(unsigned int *a, unsigned int *b,
 // (units.csv must be updated to match).
 void __stdcall Wrap0049B9F0(int a, int b, CStruct0049B9F0 *out)
 {
+    // Round 5: bb local declared before local (orig edx=b loaded
+    // first, a reloaded into EAX after lea/push &local; bare
+    // params preloaded ecx=b/edx=a).
+    unsigned int *bb = (unsigned int *)b;
     CStruct0049B9F0 local;
-    Helper0049B970((unsigned int *)a, (unsigned int *)b,
+    Helper0049B970((unsigned int *)a, bb,
                    (unsigned int *)&local);
     *out = local;
 }
@@ -1009,8 +1022,11 @@ extern int __stdcall Helper0049B8F0(unsigned int *a, unsigned int *b,
 // be updated to match).
 void __stdcall Wrap0049BC40(int a, int b, CStruct0049BC40 *out)
 {
+    // Round 5: bb local declared before local (same orig shape
+    // as 0x49b9f0: edx=b first, a reloaded into EAX late).
+    unsigned int *bb = (unsigned int *)b;
     CStruct0049BC40 local;
-    Helper0049B8F0((unsigned int *)a, (unsigned int *)b,
+    Helper0049B8F0((unsigned int *)a, bb,
                    (unsigned int *)&local);
     out->m_arr[0] = local.m_arr[0];
     out->m_arr[1] = local.m_arr[1];
@@ -1262,12 +1278,15 @@ unsigned char CUnk00463110::Wrap(int a)
     // mov cl + mov bl,cl (+2); a named flag local (dead arg
     // slot reused for it, a kept in EDI via aa) should load
     // directly into BL.
+    // Round 5: bool flag declared first (orig push ebx, flag in
+    // the dead arg slot, mov bl,[esp+0x10], return bl; uchar
+    // flag gave cl + stack reload).
+    bool flag;
     int aa = a;
     if (Helper1(aa)) {
         return 1;
     }
-    unsigned char flag;
-    int p = Helper2(aa, (bool *)&flag);
+    int p = Helper2(aa, &flag);
     if (flag) {
         Helper3(aa, p);
     }
@@ -1344,11 +1363,11 @@ void CUnk0046A580::PushBack(const int *value)
         *end = *value;
         m_8 = end + 1;
     } else {
-        // Orig: edx=value, eax=m_8 (push edx/1/eax).  Declaring
-        // v before end swaps the allocation vs round 3.
-        const int *v = value;
+        // Orig: edx=value, eax=m_8 (push edx/1/eax).  Round 5:
+        // end local only, value passed as the bare parameter
+        // (v/end pair gave eax=value, edx=end).
         int *end = m_8;
-        Helper(end, 1, v);
+        Helper(end, 1, value);
     }
 }
 

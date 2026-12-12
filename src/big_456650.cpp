@@ -72,6 +72,28 @@
 // returns to 3006, flag order is proven inert and the R1
 // ebx=length allocation (not orig ebx=data) is what buys the
 // merges; remaining +17 vs orig is the pre-existing R1 delta.
+// Batch 17 round 5 (R4 obj 3006 vs orig 2989, back to R1 best):
+// fifth hypothesis, distinct from field form (R2, +83) and
+// inline length*8 (R3, +63): Handle/unhandled-id as an
+// else-if chain. Orig block order is Handle head (0x41d),
+// unhandled-id checks fallthrough (0x4b4), cookie sunk
+// (0x55e), flag-ban sunk after cookie (0x85d, push 0xea60 /
+// jmp shared V25 tail 0x8da), final no-remote (0x870).
+// R4 obj order is Handle head, flag-ban inline, cookie,
+// unhandled-id checks, final -- the sequential
+// if(Handle){...;return;} if(id) return; ... shape makes
+// VC7.1 treat the unhandled checks as cold (placed after
+// the sunk cookie block) and the flag test as hot inline,
+// and ebx stays length (data reloaded disp32 at final
+// 0x914, banned SendTo param reloads +6). Making the
+// unhandled checks the else-if fallthrough of Handle
+// (empty branches = return, packet queue in final else)
+// should sink flag-ban with the cookie block like orig
+// and keep data live in ebx across Handle for the
+// fallthrough data[0] checks. lengthBits locals and
+// parameter form kept exactly as R4/R1; frame/flag slot
+// (0x360, flag [esp+0x1a] vs orig 0x35c/0x1f) untouched
+// this round so the lever is isolated.
 // Round-3: round 2 inflated 3022 -> 3109. Byte-diff vs orig shows
 // the culprits were the systemAddress-field SendTo/throttle args
 // (banned+cookie sends no longer tail-merge into the shared
@@ -492,30 +514,24 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
                                 &flag)) {
             if (flag)
                 rakPeer->V25(rakPeer->V46(systemAddress), 0xea60);
-            return;
+        } else if (data[0] == 0x18 && length <= 3) {
+        } else if (data[0] == 0x1a && length <= 3) {
+        } else if (data[0] == 0x19 && length <= 2) {
+        } else if (data[0] == 0x1d && length <= 2) {
+        } else if ((data[0] == 0x08 || data[0] == 0x07 ||
+                    data[0] == 0x27) &&
+                   (unsigned int)length >= 5) {
+        } else if (data[0] == 0x37 && length < 0x190) {
+        } else {
+            CPacketB5 *packet = Alloc0044FD50(1);
+            packet->m_10[0] = 0x26;
+            packet->m_c = 8;
+            packet->m_2.m_0 = systemAddress.m_0;
+            packet->m_2.m_4 = systemAddress.m_4;
+            packet->m_0 = (unsigned short)
+                rakPeer->Method004538A0(systemAddress, 1);
+            rakPeer->QueuePacket(packet);
         }
-        if (data[0] == 0x18 && length <= 3)
-            return;
-        if (data[0] == 0x1a && length <= 3)
-            return;
-        if (data[0] == 0x19 && length <= 2)
-            return;
-        if (data[0] == 0x1d && length <= 2)
-            return;
-        if ((data[0] == 0x08 || data[0] == 0x07 ||
-             data[0] == 0x27) &&
-            (unsigned int)length >= 5)
-            return;
-        if (data[0] == 0x37 && length < 0x190)
-            return;
-        CPacketB5 *packet = Alloc0044FD50(1);
-        packet->m_10[0] = 0x26;
-        packet->m_c = 8;
-        packet->m_2.m_0 = systemAddress.m_0;
-        packet->m_2.m_4 = systemAddress.m_4;
-        packet->m_0 = (unsigned short)
-            rakPeer->Method004538A0(systemAddress, 1);
-        rakPeer->QueuePacket(packet);
         return;
     }
 

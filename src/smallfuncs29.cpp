@@ -52,7 +52,10 @@ __declspec(noinline) static int Helper00405F60(int *src, int *dst, int pack,
     // Simple shape: the R3 packed-test shape rotated the caller's
     // registers (dst=edi/pack=esi, +6 bytes); caller-side named
     // locals steer src=eax / dst=ecx / pack=edx instead.
-    dst[0] = src[0];
+    // Round 5: pack folded into the store so the known-zero
+    // pack at the sole call site cannot free EDX for dst
+    // (obj had dst in EDX, orig dst=ECX / pack=EDX=0).
+    dst[0] = src[0] + pack;
     if (pack)
         dst[1] = pack;
     return 0;
@@ -188,9 +191,12 @@ fail:
 // 0x00401240: pack cells (eax = len, edi = buf, dest on stack in orig)
 __declspec(noinline) static void Func00401240(int len, char *buf, int dest)
 {
-    int sp = 0;
+    // Round 5: count/sp decl swap + tail initialised from sp
+    // (orig xor ebp / xor edx / mov [esp+4],ebp: sp=EBP,
+    // count=EDX, tail slot stored from sp; obj had sp=EBX).
     int count = 0;
-    int tail = 0;
+    int sp = 0;
+    int tail = sp;
     int stack[64][2];
     while (len > 0) {
         int value = 0;
@@ -252,10 +258,17 @@ int Func00401320(CAmx29 *amx, char *hdr)
     }
     amx->m_0 = hdr;
     *(int *)(hdr + *(int *)(hdr + 0x18) - 4) = 0;
-    amx->m_1c = *(int *)(hdr + 0x14) - *(int *)(hdr + 0x10);
-    amx->m_24 = *(int *)(hdr + 0x18) - *(int *)(hdr + 0x10) - 4;
-    amx->m_18 = amx->m_1c;
-    amx->m_20 = amx->m_24;
+    {
+        // Round 5: hea/stk locals (R3 shape) combined with the
+        // R4 flat cellsize test, stores in orig order
+        // m_1c, m_18, m_24, m_20 (obj 216 vs orig 222).
+        int hea = *(int *)(hdr + 0x14) - *(int *)(hdr + 0x10);
+        int stk = *(int *)(hdr + 0x18) - *(int *)(hdr + 0x10) - 4;
+        amx->m_1c = hea;
+        amx->m_18 = hea;
+        amx->m_24 = stk;
+        amx->m_20 = stk;
+    }
     if (!amx->m_8)
         amx->m_8 = 0x401070;
     amx->m_4 = 0;
@@ -307,10 +320,14 @@ __declspec(noinline) static char *Func004039B0(char *s, int len)
 {
     int i = 0;
     int j = len - 1;
+    // Round 5: separate base local for the j accesses so the
+    // addressing is [ESI+ECX] (base=s, index=j) as orig, not
+    // [ECX+ESI]; i accesses keep the *(i+s) form ([EDX+ESI]).
+    char *base = s;
     while (j - i > 0) {
         char t = *(i + s);
-        *(i + s) = ((char *)j)[(int)s];
-        ((char *)j)[(int)s] = t;
+        *(i + s) = base[j];
+        base[j] = t;
         i++;
         j--;
     }
@@ -348,18 +365,18 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
         } while (v);
     }
     {
+        // Round 5: width itself negated (orig EBX=width, neg
+        // ebx in place) instead of a w copy (obj 180 vs 182).
         char pad;
-        int w;
         if (width < 0) {
             pad = '0';
-            w = -width;
+            width = -width;
         } else {
             pad = ' ';
-            w = width;
         }
-        if (i < w) {
-            memset(buf + i, pad, w - i);
-            i = w;
+        if (i < width) {
+            memset(buf + i, pad, width - i);
+            i = width;
         }
     }
     *(i + buf) = 0;
@@ -418,23 +435,26 @@ __declspec(noinline) static int Func00403D30(int *state, char *sign,
 }
 
 // 0x00404150: console putchar with column tracking (eax = ch, esi = col)
+// Round 5: ++*col/--*col under /Ot (R3 had them under /Os,
+// R4 /Ot with *col+=1 was 90 vs orig 93; orig load/inc/store
+// interleaved with the fflush argument push).
 #pragma optimize("t", on)
 __declspec(noinline) static void Func00404150(int ch, int *col)
 {
     switch (ch) {
     case 8:
         Helper0049F565(8);
-        *col -= 1;
+        --*col;
         Helper0049F334(g_004EBE38);
         break;
     case 13:
         Helper0049F565(10);
-        *col += 1;
+        ++*col;
         Helper0049F334(g_004EBE38);
         break;
     default:
         Helper0049F565((signed char)ch);
-        *col += 1;
+        ++*col;
         Helper0049F334(g_004EBE38);
         break;
     }
@@ -446,7 +466,8 @@ __declspec(noinline) static void Func00404150(int ch, int *col)
 __declspec(noinline) static int Func004041B0(int *array, int count,
                                              void *amx, int value)
 {
-    int val = value;
+    // Round 5: no val copy -- value itself stays in EBP
+    // (obj 76 vs orig 75).
     int i;
     for (i = 0; i < count; i++) {
         int v;
@@ -457,9 +478,9 @@ __declspec(noinline) static int Func004041B0(int *array, int count,
             Helper00403100(amx, array[i], &cell);
             v = *cell;
         }
-        if (val == v)
+        if (value == v)
             return v;
-        if (val == -v)
+        if (value == -v)
             return v;
     }
     return 0;
@@ -575,6 +596,9 @@ int Func00404810(void *amx, void *nodep)
 }
 
 // 0x00404910: register/find public variable
+// Round 5: orig inlines strlen (byte loop + len slot store);
+// obj called it (215 vs 231).  Intrinsic only for this body.
+#pragma intrinsic(strlen)
 int Func00404910(void *amx, void *nodep)
 {
     CParams29 *node = (CParams29 *)nodep;
@@ -603,6 +627,7 @@ int Func00404910(void *amx, void *nodep)
     Helper0049F666(name);
     return old;
 }
+#pragma function(strlen)
 
 // 0x00404B90: get native address by index (eax = amx, ebx = index)
 static int Func00404B90(void *amx, int index)
@@ -656,7 +681,11 @@ int Func00404DF0(void *amx, void *nodep)
     Helper00403100(amx, node->m_4, &cell);
     Helper00403100(amx, node->m_c, &cell2);
     Helper004031D0((int)cell2, &len);
-    if (len > 0 && (buf = (char *)_alloca(len + 1)) != 0) {
+    // Round 5: buf assigned by ternary first, then tested
+    // (orig len<=0 / alloca-null both fall to xor esi,esi at
+    // the tail; obj 209 vs orig 216).
+    buf = len > 0 ? (char *)_alloca(len + 1) : 0;
+    if (buf) {
         char *colon;
         Helper00403350(buf, (int)cell2, 0, len + 1);
         colon = Helper0049F8C0(buf, ':');
@@ -664,8 +693,6 @@ int Func00404DF0(void *amx, void *nodep)
             *colon = 0;
             port = Helper0049F7F0(colon + 1);
         }
-    } else {
-        buf = 0;
     }
     return Helper00404BE0(buf, port, cell, node->m_8 << 2) > 0;
 }
@@ -734,13 +761,15 @@ int Func004055A0(void *amx, void *nodep)
 int Func00405770(void *amx, void *nodep)
 {
     CParams29 *node = (CParams29 *)nodep;
-    int n;
+    // Round 5: buf declared before n, size *= 4 (orig shl
+    // ebx,2 with m_10 tested in EAX; obj 194 vs orig 185).
     char *buf;
+    int n;
     int size = node->m_c;
     if (size <= 0)
         return 0;
     if (node->m_10)
-        size <<= 2;
+        size *= 4;
     Helper00403100(amx, node->m_8, (int **)&nodep);
     buf = (char *)_alloca(size);
     if (buf && nodep) {
@@ -847,8 +876,14 @@ int Func004062F0(void *amx, void *nodep)
     int result;
     Helper00403100(amx, node->m_8, &cell);
     Helper004031D0((int)cell, &len);
-    if (len >= node->m_c)
-        len = node->m_c - 1;
+    {
+        // Round 5: named limit with len>=limit (R3 limit with
+        // limit<=len and R4 field form both swapped EAX/ECX
+        // for len/limit vs orig).
+        int limit = node->m_c;
+        if (len >= limit)
+            len = limit - 1;
+    }
     if (Func004061C0(amx, node->m_4 + len * 4 + 3))
         return Helper004030F0(amx, 10);
     Helper00403100(amx, node->m_4, &cell2);
@@ -926,7 +961,10 @@ int Func00406850(void *amx, void *nodep)
         char c;
         do {
             i++;
-            c = *Func00406170(count + i, (char *)cell);
+            // Round 5: named idx so the lea is [EDI+ESI]
+            // (base=count, index=i) as orig, not [ESI+EDI].
+            int idx = count + i;
+            c = *Func00406170(idx, (char *)cell);
             *Func00406170(i, (char *)cell) = c;
         } while (c);
         if (i == 0) {
@@ -981,7 +1019,7 @@ __declspec(noinline) static int Func00406C90(char *dst, const char *src)
     int n = ((unsigned char)*src - 0x20) & 0x3f;
     int count = n;
     src++;
-    while (n > 0) {
+    while (len > 0) {
         if (n-- > 0)
             *dst++ = (char)(((src[0] - 0x20) << 2) |
                             (((src[1] - 0x20) >> 4) & 3));
@@ -1002,19 +1040,20 @@ __declspec(noinline) static int Func00406D10(int len, char *dst,
                                              short dummy,
                                              const unsigned char *src)
 {
-    int n = len;
+    // Round 5: len parameter mutated directly (orig ESI=len,
+    // sub esi,3 in the loop; obj 240 vs orig 242).
     int a, b, c, d;
     if (len > 0x3f)
         return 0;
     *dst++ = (char)((len & 0x3f) ? (len & 0x3f) + 0x20 : 0x60);
-    while (n > 0) {
+    while (len > 0) {
         a = src[0] >> 2;
         b = src[0] << 4;
-        if (n > 1) {
+        if (len > 1) {
             b |= src[1] >> 4;
             c = src[1] << 2;
         }
-        if (n > 2) {
+        if (len > 2) {
             c |= src[2] >> 6;
             d = src[2];
         }
@@ -1025,12 +1064,12 @@ __declspec(noinline) static int Func00406D10(int len, char *dst,
             *dst++ = (char)ch;
         }
         *dst++ = (char)((b & 0x3f) ? (b & 0x3f) + 0x20 : 0x60);
-        if (n > 1)
+        if (len > 1)
             *dst++ = (char)((c & 0x3f) ? (c & 0x3f) + 0x20 : 0x60);
-        if (n > 2)
+        if (len > 2)
             *dst++ = (char)((d & 0x3f) ? (d & 0x3f) + 0x20 : 0x60);
         src += 3;
-        n -= 3;
+        len -= 3;
     }
     *dst = 0;
     return 1;
@@ -1049,7 +1088,10 @@ static void Func00407D80(int a, int b)
 // 0x004083A0: unquote string in place (edi = str, switch table in orig)
 __declspec(noinline) static int Func004083A0(char *str)
 {
-    int quote;
+    // Round 5: char quote (orig mov cl,[edi] / movsx eax,cl,
+    // quote kept in CL) and next = src+1; obj grew 167->175
+    // in R4 from TU cascade, body itself unchanged then.
+    char quote;
     int i;
     char *src;
     char *next;
@@ -1070,7 +1112,7 @@ __declspec(noinline) static int Func004083A0(char *str)
     src = str + 1;
     i = 0;
     if (*src) {
-        next = str + 2;
+        next = src + 1;
         while (*src) {
             char ch = *src;
             if (ch == quote) {
@@ -1123,7 +1165,6 @@ extern "C" int anchor29(void *p)
     Func00401240(r2, p2, r3);
     r += (int)Func004039B0(p2, r2);
     r += (int)Func004039E0(r, r2, r3, (char *)p);
-    r += Func00403D30(&r2, p3, &r4, &r3, (char)r2, p2);
     Func00404150(r2, &r3);
     r += Func004041B0(arr29, r2, p, r3);
     r += (int)Func00404480((void **)p);
@@ -1143,12 +1184,25 @@ extern "C" int anchor29(void *p)
                       (const unsigned char *)p2);
     r += Func00407390(r);
     Func00407D80(r, r);
-    r += Func004083A0(p3);
     r += Func004091B0(r);
     Func0040A330((CUnk0040A330 *)p);
     Func0040A4B0();
     r += Func0040A5F0((CUnk0040A5F0 *)p);
     Func0040B710((CUnk0040B710 *)p, r);
+    {
+        // Round 5 (403d30): dedicated anchor locals live across
+        // a call and used after, so sign/width/prec sit in
+        // callee-saved registers at the call site as in orig
+        // (state=ECX, sign=EBX, width=EDI, prec=ESI).
+        int state30 = r2;
+        char *sign30 = p3;
+        int *width30 = &r4;
+        int *prec30 = &r3;
+        r += Func004083A0(sign30);
+        r += Func00403D30(&state30, sign30, width30, prec30,
+                          (char)r2, p2);
+        r += state30 + *width30 + *prec30 + sign30[0];
+    }
     return r;
 }
 
