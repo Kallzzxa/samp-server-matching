@@ -40,7 +40,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .vc71
-          key: vc71-vs2003-v11
+          key: vc71-vs2003-v12
 
       - name: Fetch VC7.1 toolchain (VS.NET 2003 Disc 1, archive.org)
         if: steps.vc71-cache.outputs.cache-hit != 'true'
@@ -89,6 +89,15 @@ jobs:
             & "C:\Program Files\7-Zip\7z.exe" x $psdkExe "-o$psdkDir" -y | Select-Object -Last 5
             Get-ChildItem $psdkDir | Select-Object -First 20 Name
             $winH2 = Get-ChildItem -Path $psdkDir -Recurse -Filter "windows.h" | Select-Object -First 3
+            if (-not $winH2) {
+              $dark = Get-ChildItem "C:\Program Files (x86)\WiX Toolset*\bin\dark.exe" | Select-Object -First 1
+              foreach ($msi in Get-ChildItem -Path $psdkDir -Recurse -Filter "*.msi") {
+                Write-Host "dark psdk msi: $($msi.FullName)"
+                & $dark.FullName $msi.FullName -x "$($msi.FullName).dark" -o "$env:RUNNER_TEMP\psdk.wxs" 2>&1 | Select-Object -Last 3
+                $winH2 = Get-ChildItem -Path "$($msi.FullName).dark" -Recurse -Filter "windows.h" -ErrorAction SilentlyContinue | Select-Object -First 3
+                if ($winH2) { break }
+              }
+            }
             if (-not $winH2) {
               foreach ($cab in Get-ChildItem -Path $psdkDir -Recurse -Filter "*.cab" | Sort-Object Length -Descending) {
                 Write-Host "extracting cab $($cab.FullName) $($cab.Length)"
