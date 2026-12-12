@@ -40,7 +40,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .vc71
-          key: vc71-vs2003-disc1-v1
+          key: vc71-vs2003-disc1-v2
 
       - name: Fetch VC7.1 toolchain (VS.NET 2003 Disc 1, archive.org)
         if: steps.vc71-cache.outputs.cache-hit != 'true'
@@ -53,18 +53,24 @@ jobs:
           $disc = "$env:RUNNER_TEMP\disc"
           & "C:\Program Files\7-Zip\7z.exe" x $iso "-o$disc" -y | Select-Object -Last 5
           Get-ChildItem $disc | Select-Object Name
-          $msi = Get-ChildItem -Path $disc -Recurse -Filter "vs_setup.msi" | Select-Object -First 1
-          if (-not $msi) {
-            Get-ChildItem -Path $disc -Recurse -Filter "*.msi" | Select-Object FullName
-            throw "vs_setup.msi not found on disc"
+          # The disc carries a loose "Program Files" tree; copy the VC7.1
+          # toolchain straight off it (msiexec /a on vs_setup.msi fails 1603).
+          $clDisc = Get-ChildItem -Path $disc -Recurse -Filter "cl.exe" | Select-Object -First 1
+          if (-not $clDisc) { throw "cl.exe not found on disc" }
+          Write-Host "disc cl: $($clDisc.FullName)"
+          $vcDisc = $clDisc.Directory.Parent.FullName
+          $vsDisc = $vcDisc | Split-Path -Parent
+          Write-Host "disc Vc7: $vcDisc"
+          Get-ChildItem $vsDisc | Select-Object Name
+          $dest = "$PWD\.vc71\Microsoft Visual Studio .NET 2003"
+          New-Item -ItemType Directory -Force "$dest\Vc7" | Out-Null
+          New-Item -ItemType Directory -Force "$dest\Common7\IDE" | Out-Null
+          Copy-Item "$vcDisc\*" "$dest\Vc7" -Recurse -Force
+          foreach ($dll in "mspdb71.dll","msobj71.dll","mspdbcore.dll","msvcr71.dll","msvcp71.dll") {
+            $f = Get-ChildItem -Path $disc -Recurse -Filter $dll | Select-Object -First 1
+            if ($f) { Copy-Item $f.FullName "$dest\Common7\IDE" -Force; Write-Host "copied $dll from $($f.FullName)" }
+            else { Write-Host "WARNING: $dll not found on disc" }
           }
-          Write-Host "MSI: $($msi.FullName)"
-          $admin = "$PWD\.vc71\admin"
-          New-Item -ItemType Directory -Force $admin | Out-Null
-          $log = "$env:RUNNER_TEMP\msi-admin.log"
-          $p = Start-Process msiexec.exe -ArgumentList "/a `"$($msi.FullName)`" /qn TARGETDIR=`"$admin`" /l*v `"$log`"" -Wait -PassThru
-          Write-Host "msiexec /a exit: $($p.ExitCode)"
-          if ($p.ExitCode -ne 0) { Get-Content $log -Tail 40; throw "msiexec admin install failed" }
           Remove-Item $iso -Force
           Remove-Item $disc -Recurse -Force
 
