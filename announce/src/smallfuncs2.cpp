@@ -101,7 +101,7 @@ extern const char g_str100402F20[];
 extern const char g_str200402F20[];
 extern void *(__stdcall *g_GetModule00402F20)(const char *name);
 extern void *(__stdcall *g_GetProc00402F20)(void *mod, const char *name);
-extern __declspec(noreturn) void (__stdcall *g_Exit00402F20)(int code);
+extern void (__stdcall *g_Exit00402F20)(int code);
 
 void Func00402F20(int code)
 {
@@ -114,6 +114,7 @@ void Func00402F20(int code)
         }
     }
     g_Exit00402F20(code);
+    __assume(0);
 }
 
 // 0x00406210 (locale decimal point via GetLocaleInfoA-shaped call,
