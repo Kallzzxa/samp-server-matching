@@ -43,7 +43,7 @@ static __forceinline int AreFileApisANSI16(void)
     return Import004B205C() == 0;
 }
 
-__declspec(noinline) static void *Func004092D0(char *s)
+static void *Func004092D0(char *s)
 {
     char *str = s;
     void *buf;
@@ -63,7 +63,7 @@ __declspec(noinline) static void *Func004092D0(char *s)
     return buf;
 }
 
-__declspec(noinline) static void *Func00409340(unsigned short *s)
+static void *Func00409340(unsigned short *s)
 {
     unsigned short *str = s;
     void *buf;

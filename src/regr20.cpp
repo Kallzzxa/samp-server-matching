@@ -24,7 +24,7 @@ struct CUnk0040E500 {
     void *m_4;
 };
 
-__declspec(noinline) int __fastcall Func0040E500(int flags,
+int __fastcall Func0040E500(int flags,
                                                   CUnk0040E500 *p)
 {
     int n = Helper0040E4C0(p, flags) & 0xfff;

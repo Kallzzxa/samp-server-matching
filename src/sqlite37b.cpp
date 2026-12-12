@@ -42,7 +42,7 @@ struct CUnk0040DA70 {
     void *m_20;                 // zMalloc
 };
 
-static __declspec(noinline) int Func0040DA70_37C(unsigned int type,
+static int Func0040DA70_37C(unsigned int type,
                                                   const unsigned char *buf,
                                                   CUnk0040DA70 *out)
 {
@@ -161,7 +161,7 @@ struct CUnk00419820 {
     void *m_10;                 // p4
 };
 
-static __declspec(noinline) char *Func00419820_37C(CUnk00419820 *op,
+static char *Func00419820_37C(CUnk00419820 *op,
                                                     char *buf, int n)
 {
     switch (op->m_1) {

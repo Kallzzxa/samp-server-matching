@@ -63,7 +63,7 @@ static __declspec(noinline) int Func00404B90(void *amx, int index)
 // the 0x00404c60 call shape: hostname live in esi, code/buf/len
 // pushed) should force the multi-caller convention back without
 // disturbing anchor29's matched statics.
-__declspec(noinline) static int Func00404BE0(void *amx, int port,
+static int Func00404BE0(void *amx, int port,
                                              void *host, int size)
 {
     if (g_004ED060 >= 0) {
