@@ -1,0 +1,2491 @@
+// Decompiled functions from samp-server.exe (SA-MP 0.3.DL-R1),
+// batch 10 worker 42: 32 unchecked functions in
+// 0x004851d0-0x0048ba90, sizes 282-1180 bytes. Class names are
+// placeholders encoding the function address; owning modules are
+// not identified yet. Each function is verified byte-identical
+// against asm/text/func_XXXXXXXX.s in CI before it is recorded
+// in config/matched.txt.
+//
+// Families: player streaming update + checkpoint/race-checkpoint
+// packets, attached-object slot, position update (0x4851d0-
+// 0x486620); driver/on-foot/passenger sync stores, clock and
+// audio packets, file-transfer chunk sender (0x487040-0x4884a0);
+// slot/name packets, player-object ctor/reset, model-attach
+// checks (0x488a20-0x48a4c0); LZMA SDK encoder: LzmaEnc alloc,
+// match-finder GetMatches/SkipMatches (BT2/BT4) and
+// LzmaEncProps_Normalize (0x48aad0-0x48ba90, plain-ret cdecl,
+// but several callees are register-arg: 0x48b160/0x48ad70
+// eax=p, 0x48a7e0 eax/ecx/ebx, 0x48aa70 eax=alloc).
+#include <string.h>
+#pragma intrinsic(memcpy)
+#pragma intrinsic(memset)
+#pragma intrinsic(strlen)
+#pragma intrinsic(strcmp)
+#pragma intrinsic(memcmp)
+
+// ---- shared shapes for smallfuncs42 part 1 (suffix 421) ----
+// BitStream (ctor 0x0044d8a0 / dtor 0x0044d9b0 / Write 0x0044df40),
+// netgame global 0x004fc438 with filter-script (m_0) / gamemode (m_4)
+// callback objects and the player/vehicle/pickup/object/gangzone pools.
+struct CBit421 {
+    char _pad[0x114];
+    CBit421();
+    ~CBit421();
+    void Write(char *data, int bits, int flag);   // 0x0044df40
+    void Write1();                                // 0x0044de90
+    void Write2(char *data, int len);             // 0x0044dff0
+};
+
+struct CByte421 {
+    unsigned char m_0;
+    char _pad[3];
+};
+
+// filter-script side callbacks (netgame m_0)
+struct CSub421A {
+    int Method0046E120(int id, int a, int b);
+    int Method0046E390(int id);
+    int Method0046E410(int id);
+    int Method0046E470(int id);
+    int Method0046E4D0(int id);
+    int Method0046E930(int id, int a, int b);
+};
+
+// gamemode side callbacks (netgame m_4)
+struct CSub421B {
+    int Method0046B480(int id, int a, int b);
+    int Method0046B670(int id);
+    int Method0046B6E0(int id);
+    int Method0046B750(int id);
+    int Method0046B7C0(int id);
+    int Method0046BCA0(int id, int a, int b);
+};
+
+struct CPlayerPool421 {
+    int m_0[1000];
+    char _pad[0x25d84 - 0xfa0];
+    void *m_25d84[1000];
+    char _pad2[0x30d50 - 0x26d24];
+    int m_30d50;
+    int GetVW(unsigned short id)
+    {
+        if (id >= 1000)
+            return 0;
+        return m_0[id];
+    }
+    void *Get(unsigned short id)
+    {
+        if (id >= 1000)
+            return 0;
+        return m_25d84[id];
+    }
+};
+
+struct CVehiclePool421 {
+    char _pad[0xd4];
+    int m_d4[2000];
+    char _pad2[0x3f54 - 0x2014];
+    void *m_3f54[2000];
+    int m_5e94;
+    int GetVW(unsigned short id)
+    {
+        if (id >= 2000)
+            return 0;
+        return m_d4[id];
+    }
+    void *Get(unsigned short id)
+    {
+        if (id >= 2000)
+            return 0;
+        return m_3f54[id];
+    }
+    void *Method00463DC0(unsigned short id);
+    void *Method00467470(unsigned short id);
+};
+
+#pragma pack(push, 1)
+struct CElemPickup421 {
+    float m_0;
+    float m_4;
+    char _pad[0xc];
+};
+#pragma pack(pop)
+
+struct CPickupPool421 {
+    char _pad[8];
+    CElemPickup421 m_8[1];
+    char _pad2[0x14000 - 8 - 0x14];
+    void *m_14000[4096];
+    int m_18000[4096];
+    int m_1c000;
+};
+
+#pragma pack(push, 1)
+struct CElemObject421 {
+    unsigned short m_0;
+    char _pad[0x1f];
+};
+struct CObjectInfo421 {
+    char _pad[8];
+    float m_8;
+    float m_c;
+    float m_10;
+    float m_14;
+    char _pad2[1];
+    int m_19;
+};
+#pragma pack(pop)
+
+struct CObjectPool421 {
+    void *m_0[1024];
+    char _pad[0x101d - 0x1000];
+    CElemObject421 m_101d[1];
+    unsigned short Method004835D0(unsigned short id);
+    unsigned short Method00483600(unsigned short id);
+    CObjectInfo421 *Method004835B0(unsigned short id);
+    void *Get(unsigned short id)
+    {
+        if (id >= 1024)
+            return 0;
+        return m_0[id];
+    }
+};
+
+struct CGangPool421 {
+    int m_0[1000];
+    void *m_fa0[1000];
+    void *m_1f40[1000];
+    int m_2ee0;
+};
+
+struct CNet421 {
+    CSub421A *m_0;
+    CSub421B *m_4;
+    CPlayerPool421 *m_8;
+    CVehiclePool421 *m_c;
+    CPickupPool421 *m_10;
+    char _pad[0xc];
+    CObjectPool421 *m_20;
+    char _pad2[4];
+    CGangPool421 *m_28;
+    int Method004933A0();
+    void SendC00493A40(const char *rpc, CBit421 *bs, int id, int type);
+    void Send00493C10(const char *rpc, CBit421 *bs, int id, int type);
+};
+
+extern CNet421 *g421_004FC438;
+extern float g421_f004EBCFC;
+extern int g421_i004EBD00;
+extern "C" double sqrt(double);
+
+// ---- 0x004851d0 ----
+// Player streaming update: walks vehicle/player/object/pickup/gangzone
+// pools, streams entities in/out by distance to (m_2cfd, m_2d01).
+#pragma pack(push, 1)
+struct CVehicle421 {
+    char _pad[0x7a];
+    int m_7a;
+    char _pad2[4];
+    int m_82;
+    float Method004899A0(float x, float y);
+};
+struct CGang421 {
+    float Method0048F2C0(float x, float y);
+};
+struct CUnk004851D0 {
+    char _pad[0x155];
+    unsigned char m_155[1000];
+    char _pad2[0x53d - (0x155 + 1000)];
+    unsigned char m_53d[2000];
+    char _pad3[0x14dd - (0x53d + 2000)];
+    unsigned char m_14dd[1024];
+    char _pad4[0x18dd - (0x14dd + 1024)];
+    unsigned char m_18dd[4096];
+    char _pad5[0x28dd - (0x18dd + 4096)];
+    unsigned char m_28dd[1000];
+    char _pad6[0x2cfd - (0x28dd + 1000)];
+    float m_2cfd;
+    float m_2d01;
+    char _pad7[0x2d53 - 0x2d05];
+    unsigned short m_2d53;
+    char _pad8[0x2f95 - 0x2d55];
+    unsigned char m_2f95;
+    char _pad9[0x3022 - 0x2f96];
+    unsigned short m_3022;
+    void Method00484C20();
+    unsigned char Method00465B90(unsigned short id);
+    unsigned char Method00465BB0(unsigned short id);
+    unsigned char Method00463D60(unsigned short id);
+    void Method00483AA0(int id, unsigned char flag);
+    void Method00483A20(int id);
+    void Method00483B80(int id);
+    void Method00483C10(int id);
+    void Method00483C90(unsigned short id);
+    void Method00483CE0(unsigned short id);
+    void Method00483D20(int id);
+    void Method00483D60(int id);
+    void Method00483DF0(int id);
+    void Method00483E70(int id);
+    float Method00484170(float x, float y);
+    float Method00484130(float x, float y, float z);
+    void Wrap();
+};
+#pragma pack(pop)
+
+void CUnk004851D0::Wrap()
+{
+    CObjectPool421 *objPool = g421_004FC438->m_20;
+    CGangPool421 *gangPool = g421_004FC438->m_28;
+    CPickupPool421 *pickPool = g421_004FC438->m_10;
+    CVehiclePool421 *vehPool = g421_004FC438->m_c;
+    CPlayerPool421 *playerPool = g421_004FC438->m_8;
+    float thr = g421_f004EBCFC * g421_f004EBCFC;
+    int vw = playerPool->GetVW(m_2d53);
+    if (!vehPool || !playerPool || !objPool || !pickPool)
+        return;
+    Method00484C20();
+
+    // vehicles
+    int highest = vehPool->m_5e94;
+    for (int i = 1; i <= highest; i++) {
+        CVehicle421 *veh = (CVehicle421 *)vehPool->Get((unsigned short)i);
+        int vehVW = vehPool->GetVW((unsigned short)i);
+        if (veh && veh->m_7a && vw == vehVW && veh->m_82 != 0x239 &&
+            veh->m_82 != 0x23a) {
+            if (veh->Method004899A0(m_2cfd, m_2d01) <= thr) {
+                if (!Method00465B90((unsigned short)i))
+                    Method00483AA0(i, 0);
+            } else if (i != m_3022 && Method00465B90((unsigned short)i)) {
+                Method00483A20(i);
+            }
+        } else if ((unsigned short)i < 2000 && m_53d[i]) {
+            Method00483A20(i);
+        }
+    }
+
+    // players
+    highest = playerPool->m_30d50;
+    for (int i = 0; i <= highest; i++) {
+        CPlayerPool421 *pool = playerPool;
+        if (i == m_2d53)
+            continue;
+        CUnk004851D0 *player =
+            (CUnk004851D0 *)pool->Get((unsigned short)i);
+        int playerVW = pool->GetVW((unsigned short)i);
+        if (player && player->m_2f95 && player->m_2f95 != 9 &&
+            vw == playerVW) {
+            float dist;
+            if (player->m_2f95 == 3) {
+                unsigned short vehId = player->m_3022;
+                if (!vehPool->Method00463DC0(vehId))
+                    continue;
+                CVehicle421 *veh =
+                    (CVehicle421 *)vehPool->Method00467470(vehId);
+                if (!veh)
+                    continue;
+                dist = veh->Method004899A0(m_2cfd, m_2d01);
+            } else {
+                dist = player->Method00484170(m_2cfd, m_2d01);
+            }
+            if (dist <= thr) {
+                if (!Method00465BB0((unsigned short)i))
+                    Method00483B80(i);
+            } else if (Method00465BB0((unsigned short)i)) {
+                Method00483C10(i);
+            }
+        } else if ((unsigned short)i < 1000 && m_155[i]) {
+            Method00483C10(i);
+        }
+    }
+
+    // objects
+    for (int i = 0; i < 1024; i++) {
+        void *obj = objPool->Get((unsigned short)i);
+        if (obj) {
+            if (objPool->m_101d[i].m_0 != 0xffff) {
+                unsigned short attached =
+                    objPool->Method004835D0((unsigned short)i);
+                if (attached < 1000 && m_155[attached]) {
+                    if (!Method00463D60((unsigned short)i))
+                        Method00483C90((unsigned short)i);
+                } else if (Method00463D60((unsigned short)i)) {
+                    Method00483CE0((unsigned short)i);
+                }
+            } else {
+                unsigned short attached =
+                    objPool->Method00483600((unsigned short)i);
+                if (attached != 0xffff) {
+                    if (Method00465B90(
+                            objPool->Method00483600((unsigned short)i))) {
+                        if (!Method00463D60((unsigned short)i))
+                            Method00483C90((unsigned short)i);
+                    } else if (Method00463D60((unsigned short)i)) {
+                        Method00483CE0((unsigned short)i);
+                    }
+                } else {
+                    CObjectInfo421 *info =
+                        objPool->Method004835B0((unsigned short)i);
+                    if (vw != info->m_19) {
+                        if (Method00463D60((unsigned short)i))
+                            Method00483CE0((unsigned short)i);
+                    } else {
+                        float radius = info->m_14;
+                        if (Method00484130(info->m_8, info->m_c,
+                                           info->m_10) > radius * radius) {
+                            if (Method00463D60((unsigned short)i))
+                                Method00483CE0((unsigned short)i);
+                        } else if (!Method00463D60((unsigned short)i)) {
+                            Method00483C90((unsigned short)i);
+                        }
+                    }
+                }
+            }
+        } else if ((unsigned short)i < 1024 && m_14dd[i]) {
+            Method00483CE0((unsigned short)i);
+        }
+    }
+
+    // pickups
+    highest = pickPool->m_1c000;
+    for (int i = 0; i <= highest; i++) {
+        if (i < 4096) {
+            if (pickPool->m_14000[i] &&
+                (pickPool->m_18000[i] == -1 || vw == pickPool->m_18000[i])) {
+                if (Method00484170(pickPool->m_8[i].m_0,
+                                   pickPool->m_8[i].m_4) <= thr) {
+                    if (!m_18dd[i])
+                        Method00483D20(i);
+                } else if (m_18dd[i]) {
+                    Method00483D60(i);
+                }
+            } else if (m_18dd[i]) {
+                Method00483D60(i);
+            }
+        }
+    }
+
+    // gang zones
+    highest = gangPool->m_2ee0;
+    for (int i = 0; i <= highest; i++) {
+        if ((unsigned short)i < 1000 && gangPool->m_fa0[i]) {
+            CGang421 *gang = (CGang421 *)gangPool->m_1f40[i];
+            if (gang && vw == gangPool->m_0[i]) {
+                if (gang->Method0048F2C0(m_2cfd, m_2d01) <= thr) {
+                    if (!m_28dd[i])
+                        Method00483DF0(i);
+                } else if (m_28dd[i]) {
+                    Method00483E70(i);
+                }
+            } else if (m_28dd[i]) {
+                Method00483E70(i);
+            }
+        }
+    }
+}
+
+// ---- 0x00485670 ----
+extern char g421_sz004BEF54[];
+
+#pragma pack(push, 1)
+struct CUnk00485670 {
+    char _pad[0x2d53];
+    unsigned short m_2d53;
+    void Wrap(unsigned short a, unsigned char b);
+};
+#pragma pack(pop)
+
+void CUnk00485670::Wrap(unsigned short a, unsigned char b)
+{
+    CBit421 bs;
+    int x;
+    CByte421 y;
+    g421_004FC438->m_4->Method0046B480(m_2d53, a, b);
+    if (g421_004FC438->m_0)
+        g421_004FC438->m_0->Method0046E120(m_2d53, a, b);
+    unsigned short w = m_2d53;
+    x = w;
+    bs.Write((char *)&x, 16, 1);
+    x = a;
+    bs.Write((char *)&x, 16, 1);
+    y.m_0 = b;
+    bs.Write((char *)&y, 8, 1);
+    unsigned short id = m_2d53;
+    g421_004FC438->SendC00493A40(g421_sz004BEF54, &bs, id, 2);
+}
+
+// ---- 0x00485950 ----
+extern char g421_sz004BEF5C[];
+extern char g421_sz004B6C80[];
+
+#pragma pack(push, 1)
+struct CUnk00485950 {
+    char _pad[0x2d53];
+    unsigned short m_2d53;
+    char _pad2[0x2f96 - 0x2d55];
+    float m_2f96;
+    float m_2f9a;
+    float m_2f9e;
+    float m_2fa2;
+    int m_2fa6;
+    char _pad3[0x3028 - 0x2faa];
+    int m_3028;
+    void Wrap(int a);
+};
+#pragma pack(pop)
+
+void CUnk00485950::Wrap(int a)
+{
+    m_3028 = a;
+    m_2fa6 = 0;
+    CBit421 bs;
+    float x;
+    if (a) {
+        x = m_2f96;
+        bs.Write((char *)&x, 32, 1);
+        x = m_2f9a;
+        bs.Write((char *)&x, 32, 1);
+        x = m_2f9e;
+        bs.Write((char *)&x, 32, 1);
+        x = m_2fa2;
+        bs.Write((char *)&x, 32, 1);
+        unsigned short id = m_2d53;
+        g421_004FC438->Send00493C10(g421_sz004BEF5C, &bs, id, 2);
+    } else {
+        unsigned short id = m_2d53;
+        g421_004FC438->Send00493C10(g421_sz004B6C80, &bs, id, 2);
+    }
+}
+
+// ---- 0x00485a80 ----
+extern char g421_sz004BEF60[];
+extern char g421_sz004B7EC4[];
+
+#pragma pack(push, 1)
+struct CUnk00485A80 {
+    char _pad[0x2d53];
+    unsigned short m_2d53;
+    char _pad2[0x2faa - 0x2d55];
+    float m_2faa;
+    float m_2fae;
+    float m_2fb2;
+    float m_2fb6;
+    float m_2fba;
+    float m_2fbe;
+    unsigned char m_2fc2;
+    float m_2fc3;
+    int m_2fc7;
+    char _pad3[0x302c - 0x2fcb];
+    int m_302c;
+    void Wrap(int a);
+};
+#pragma pack(pop)
+
+void CUnk00485A80::Wrap(int a)
+{
+    m_302c = a;
+    m_2fc7 = 0;
+    CBit421 bs;
+    float x;
+    CByte421 y;
+    if (a) {
+        y.m_0 = m_2fc2;
+        bs.Write((char *)&y, 8, 1);
+        x = m_2faa;
+        bs.Write((char *)&x, 32, 1);
+        x = m_2fae;
+        bs.Write((char *)&x, 32, 1);
+        x = m_2fb2;
+        bs.Write((char *)&x, 32, 1);
+        x = m_2fb6;
+        bs.Write((char *)&x, 32, 1);
+        x = m_2fba;
+        bs.Write((char *)&x, 32, 1);
+        x = m_2fbe;
+        bs.Write((char *)&x, 32, 1);
+        x = m_2fc3;
+        bs.Write((char *)&x, 32, 1);
+        unsigned short id = m_2d53;
+        g421_004FC438->Send00493C10(g421_sz004BEF60, &bs, id, 2);
+    } else {
+        unsigned short id = m_2d53;
+        g421_004FC438->Send00493C10(g421_sz004B7EC4, &bs, id, 2);
+    }
+}
+
+// ---- 0x00485eb0 ----
+extern char g421_sz004BEF6C[];
+
+#pragma pack(push, 1)
+struct CUnk00485EB0 {
+    char _pad[0x2d53];
+    unsigned short m_2d53;
+    char _pad2[0x2fcb - 0x2d55];
+    int m_2fcb;
+    void Wrap(unsigned short a, int b, int c);
+};
+#pragma pack(pop)
+
+void CUnk00485EB0::Wrap(unsigned short a, int b, int c)
+{
+    m_2fcb = b != 0;
+    CBit421 bs;
+    int x;
+    unsigned short w = m_2d53;
+    x = w;
+    bs.Write((char *)&x, 16, 1);
+    x = 4;
+    bs.Write((char *)&x, 32, 1);
+    x = a;
+    bs.Write((char *)&x, 32, 1);
+    x = b;
+    bs.Write((char *)&x, 32, 1);
+    x = c;
+    bs.Write((char *)&x, 32, 1);
+    if (g421_004FC438->m_4 && g421_004FC438->m_0) {
+        g421_004FC438->m_4->Method0046BCA0(m_2d53, b, c);
+        g421_004FC438->m_0->Method0046E930(m_2d53, b, c);
+    }
+    unsigned short id = m_2d53;
+    g421_004FC438->SendC00493A40(g421_sz004BEF6C, &bs, id, 2);
+}
+
+// ---- 0x00486010 ----
+extern char g421_sz004BEF70[];
+
+#pragma pack(push, 1)
+struct CUnk00486010 {
+    char _pad[0x2d53];
+    unsigned short m_2d53;
+    char _pad2[0x2f95 - 0x2d55];
+    unsigned char m_2f95;
+    char _pad3[0x2fcf - 0x2f96];
+    unsigned short m_2fcf[11];
+    void Wrap(int a, int b);
+};
+#pragma pack(pop)
+
+void CUnk00486010::Wrap(int a, int b)
+{
+    CBit421 bs;
+    int x;
+    if (a < 11) {
+        m_2fcf[a] = (unsigned short)b;
+        unsigned short w = m_2d53;
+        x = w;
+        bs.Write((char *)&x, 16, 1);
+        x = a;
+        bs.Write((char *)&x, 32, 1);
+        x = b;
+        bs.Write((char *)&x, 16, 1);
+        unsigned short id = m_2d53;
+        g421_004FC438->Send00493C10(g421_sz004BEF70, &bs, id, 2);
+        if (m_2f95 && m_2f95 != 9) {
+            unsigned short id2 = m_2d53;
+            g421_004FC438->SendC00493A40(g421_sz004BEF70, &bs, id2, 2);
+        }
+    }
+}
+
+// ---- 0x00486130 ----
+extern char g421_sz004BEF74[];
+
+#pragma pack(push, 1)
+struct CElem421 {
+    char _pad[0x34];
+};
+struct CUnk00486130 {
+    char _pad[0x2d53];
+    unsigned short m_2d53;
+    char _pad2[0x2d59 - 0x2d55];
+    CElem421 m_2d59[10];
+    int m_2f61[10];
+    void Wrap(int idx, CElem421 *src);
+};
+#pragma pack(pop)
+
+void CUnk00486130::Wrap(int idx, CElem421 *src)
+{
+    if (idx >= 0 && idx < 10) {
+        m_2d59[idx] = *src;
+        m_2f61[idx] = 1;
+        CBit421 bs;
+        int x;
+        unsigned short w = m_2d53;
+        x = w;
+        bs.Write((char *)&x, 16, 1);
+        x = idx;
+        bs.Write((char *)&x, 32, 1);
+        bs.Write1();
+        bs.Write2((char *)src, 0x34);
+        unsigned short id = m_2d53;
+        g421_004FC438->SendC00493A40(g421_sz004BEF74, &bs, id, 2);
+        unsigned short id2 = m_2d53;
+        g421_004FC438->Send00493C10(g421_sz004BEF74, &bs, id2, 2);
+    }
+}
+
+// ---- 0x00486620 ----
+// Position update: stores pos, throttled streaming refresh, then
+// checkpoint enter/leave checks for both checkpoint slots.
+#pragma pack(push, 1)
+struct CUnk00486620 {
+    char _pad[0x2cdd];
+    int m_2cdd;
+    int m_2ce1;
+    float m_2ce5;
+    float m_2ce9;
+    float m_2ced;
+    char _pad2[0x2cfd - 0x2cf1];
+    float m_2cfd;
+    float m_2d01;
+    float m_2d05;
+    char _pad3[0x2d53 - 0x2d09];
+    unsigned short m_2d53;
+    char _pad4[0x2f96 - 0x2d55];
+    float m_2f96;
+    float m_2f9a;
+    float m_2f9e;
+    float m_2fa2;
+    int m_2fa6;
+    float m_2faa;
+    float m_2fae;
+    float m_2fb2;
+    char _pad5[0x2fc3 - 0x2fb6];
+    float m_2fc3;
+    int m_2fc7;
+    char _pad6[0x3028 - 0x2fcb];
+    int m_3028;
+    int m_302c;
+    char _pad7[0x30b1 - 0x3030];
+    int m_30b1;
+    float Method004840F0(float x, float y, float z);
+    void Method004851D0();
+    void Wrap(float x, float y, float z, unsigned char flag);
+};
+#pragma pack(pop)
+
+void CUnk00486620::Wrap(float x, float y, float z, unsigned char flag)
+{
+    m_2cfd = x;
+    m_2d01 = y;
+    m_2d05 = z;
+    if (m_2cdd) {
+        if (g421_004FC438->Method004933A0() - m_2ce1 < 5000) {
+            if (Method004840F0(m_2ce5, m_2ce9, m_2ced) > g421_f004EBCFC)
+                return;
+        }
+        m_2cdd = 0;
+        Method004851D0();
+    } else if (flag) {
+        Method004851D0();
+    } else if (g421_004FC438->Method004933A0() - m_30b1 > g421_i004EBD00) {
+        Method004851D0();
+        m_30b1 = g421_004FC438->Method004933A0();
+    }
+    if (m_3028) {
+        float dx = m_2cfd - m_2f96;
+        float dy = m_2d01 - m_2f9a;
+        float dz = m_2d05 - m_2f9e;
+        if (sqrt(dx * dx + dy * dy + dz * dz) >= m_2fa2) {
+            if (!m_2fa6) {
+                m_2fa6 = 1;
+                g421_004FC438->m_4->Method0046B670(m_2d53);
+                if (g421_004FC438->m_0)
+                    g421_004FC438->m_0->Method0046E390(m_2d53);
+            }
+        } else if (m_2fa6) {
+            m_2fa6 = 0;
+            g421_004FC438->m_4->Method0046B6E0(m_2d53);
+            if (g421_004FC438->m_0)
+                g421_004FC438->m_0->Method0046E410(m_2d53);
+        }
+    }
+    if (m_302c) {
+        float dx = m_2cfd - m_2faa;
+        float dy = m_2d01 - m_2fae;
+        float dz = m_2d05 - m_2fb2;
+        if (sqrt(dx * dx + dy * dy + dz * dz) >= m_2fc3) {
+            if (!m_2fc7) {
+                m_2fc7 = 1;
+                g421_004FC438->m_4->Method0046B750(m_2d53);
+                if (g421_004FC438->m_0)
+                    g421_004FC438->m_0->Method0046E470(m_2d53);
+            }
+        } else if (m_2fc7) {
+            m_2fc7 = 0;
+            g421_004FC438->m_4->Method0046B7C0(m_2d53);
+            if (g421_004FC438->m_0)
+                g421_004FC438->m_0->Method0046E4D0(m_2d53);
+        }
+    }
+}
+// ---- smallfuncs42 part 2: 0x00487040-0x00488360 (player sync / audio) ----
+#pragma intrinsic(strlen)
+#if !defined(_MSC_VER) && !defined(__stdcall)
+#define __stdcall
+#endif
+
+extern "C" double atan2(double y, double x);
+#pragma intrinsic(atan2)
+unsigned int Helper422_0049FE11(const void *buf, unsigned int size,
+                                unsigned int count, void *f);
+void *Helper422_0049FBE9(char *name, char *mode);
+
+struct CBit422 {
+    char _pad[0x114];
+    CBit422();
+    ~CBit422();
+    void Write422(char *data, int bits, int flag);  // 0x0044df40
+    void Write2_422(char *data, int len);           // 0x0044dff0
+};
+struct CByte422 {
+    unsigned char m_0;
+    char _pad[3];
+};
+struct CQuat422 {
+    char _pad[0x10];
+};
+struct CBlock422 {
+    char _pad[0x14];
+    float m_14;
+    float m_18;
+    char _pad2[0x30 - 0x1c];
+    float m_30;
+    float m_34;
+    float m_38;
+    char _pad3[4];
+};
+void Convert422(CQuat422 *in, CBlock422 *out);  // 0x0048f120
+
+#pragma pack(push, 1)
+struct COnFoot422 {
+    unsigned short m_0;
+    unsigned short m_2;
+    unsigned short m_4;
+    unsigned short m_6;
+    CQuat422 m_8;
+    float m_18;
+    float m_1c;
+    float m_20;
+    float m_24;
+    float m_28;
+    float m_2c;
+    float m_30;
+    unsigned char m_34;
+    unsigned char m_35;
+    unsigned char m_36;
+    unsigned char m_37;
+    char _pad[1];
+    unsigned short m_39;
+    char _pad2[0x3f - 0x3b];
+};
+struct CPass422 {
+    unsigned short m_0;
+    unsigned char m_2;
+    unsigned char m_3;
+    unsigned char m_4;
+    unsigned char m_5;
+    unsigned short m_6;
+    unsigned short m_8;
+    unsigned short m_a;
+    char _pad[0x18 - 0xc];
+};
+struct CDriver422 {
+    unsigned short m_0;
+    unsigned short m_2;
+    unsigned short m_4;
+    float m_6;
+    float m_a;
+    float m_e;
+    CQuat422 m_12;
+    unsigned char m_22;
+    unsigned char m_23;
+    unsigned char m_24;
+    char _pad[1];
+    int m_26;
+    int m_2a;
+    int m_2e;
+    int m_32;
+    int m_36;
+    int m_3a;
+    unsigned short m_3e;
+    char _pad2[0x44 - 0x40];
+};
+#pragma pack(pop)
+
+struct CObj422 {
+    float m_0;
+    float m_4;
+    float m_8;
+    char _pad[0x4c - 0xc];
+    int m_4c;
+    int m_50;
+    int m_54;
+    void Wrap422_00489560(unsigned short id, void *block, int a,
+                          unsigned short b, unsigned char c);
+    void Wrap422_00489A70(unsigned short id, unsigned char a);
+    void SetAll422_00489AE0();
+    unsigned char IsKind422_00489770();
+    unsigned char IsKind422_00489740();
+};
+struct CPool422 {
+    char _pad[0x2014];
+    void *m_2014[1];
+    char _pad2[0x3f54 - 0x2018];
+    CObj422 *m_3f54[1];
+};
+struct CVehPool422 {
+    void *Get422(unsigned short id);  // 0x00465300
+};
+struct CNet422 {
+    char _pad[0xc];
+    CPool422 *m_c;
+    char _pad2[4];
+    CVehPool422 *m_14;
+    int Method422_004933A0();
+    void Send422(const char *rpc, CBit422 *bs, unsigned short id,
+                 int type);  // 0x00493c10
+};
+extern CNet422 *g422_004FC438;
+extern char g422_004B6340[];
+extern char g422_004BEF64[];
+extern char g422_004BB244[];
+extern char g422_004BEF9C[];
+extern char g422_004B25A0[];
+extern float g422_004BB33C;
+extern float g422_004B2700;
+extern float g422_004BB338;
+extern float g422_004FC414;
+extern float g422_004BEF84;
+extern float g422_004BEF80;
+
+// ---- 0x00487040 ----
+#pragma pack(push, 1)
+struct CUnk00487040 {
+    char _pad[0x7e];
+    CDriver422 m_driver;
+    char _pad2[0x14d - 0xc2];
+    int m_14d;
+    char _pad3[0x2d09 - 0x151];
+    float m_2d09;
+    float m_2d0d;
+    CQuat422 m_2d11;
+    float m_2d21;
+    int m_2d25;
+    int m_2d29;
+    int m_2d2d;
+    unsigned short m_2d31;
+    unsigned short m_2d33;
+    int m_2d35;
+    char _pad4[0x2d55 - 0x2d39];
+    int m_2d55;
+    char _pad5[0x3022 - 0x2d59];
+    unsigned short m_3022;
+    char _pad6[0x30b6 - 0x3024];
+    int m_30b6;
+    void *m_30ba;
+    int m_30be;
+    void SetPos422_00486620(float x, float y, float z, int a);
+    void Set422_00484290(int a);
+    void Wrap422_00484080();
+    void Wrap422_00483630(unsigned char a);
+    void Wrap422(CDriver422 *src, int a2);
+};
+#pragma pack(pop)
+
+void CUnk00487040::Wrap422(CDriver422 *src, int a2)
+{
+    m_3022 = 0;
+    m_driver = *src;
+    m_14d = a2;
+    SetPos422_00486620(m_driver.m_6, m_driver.m_a, m_driver.m_e, 0);
+    m_2d11 = m_driver.m_12;
+    m_2d55 = 1;
+    CBlock422 local;
+    Convert422(&m_2d11, &local);
+    m_2d21 = atan2(-local.m_18, local.m_14) * g422_004BB33C;
+    if (m_2d21 < g422_004B2700)
+        m_2d21 += g422_004BB338;
+    else if (m_2d21 >= g422_004BB338)
+        m_2d21 -= g422_004BB338;
+    m_2d09 = (float)m_driver.m_22;
+    m_2d0d = (float)m_driver.m_23;
+    Set422_00484290(m_driver.m_24 & ~0x3f);
+    m_2d25 = m_driver.m_26;
+    m_2d29 = m_driver.m_2a;
+    m_2d2d = m_driver.m_2e;
+    m_2d31 = m_driver.m_0;
+    m_2d33 = m_driver.m_2;
+    m_2d35 = m_driver.m_4;
+    if ((m_driver.m_24 >> 6) == 1)
+        m_2d35 |= 0x10000;
+    else if ((m_driver.m_24 >> 6) == 2)
+        m_2d35 |= 0x20000;
+    else if ((m_driver.m_24 >> 6) == 3)
+        m_2d35 |= 0x40000;
+    Wrap422_00484080();
+    Wrap422_00483630(1);
+    if (m_driver.m_3e && m_driver.m_3e != 0xffff &&
+        m_driver.m_3e >= 2000 && m_driver.m_3e < 4000 &&
+        g422_004FC438->m_14 &&
+        !g422_004FC438->m_14->Get422(m_driver.m_3e - 2000)) {
+        m_driver.m_3e = 0xffff;
+        m_driver.m_32 = 0;
+        m_driver.m_36 = 0;
+        m_driver.m_3a = 0;
+    }
+    if (m_30b6 == 2 && m_30ba) {
+        int t = g422_004FC438->Method422_004933A0() - m_30be;
+        Helper422_0049FE11(&t, 1, 4, m_30ba);
+        Helper422_0049FE11(&m_driver, 1, 0x44, m_30ba);
+    }
+}
+
+// ---- 0x004872a0 ----
+#pragma pack(push, 1)
+struct CUnk004872A0 {
+    char _pad[0x27];
+    COnFoot422 m_onfoot;
+    char _pad2[0x151 - 0x66];
+    int m_151;
+    char _pad3[0x53d - 0x155];
+    unsigned char m_53d[1];
+    char _pad4[0x2d09 - 0x53e];
+    float m_2d09;
+    float m_2d0d;
+    char _pad5[0x2d31 - 0x2d11];
+    unsigned short m_2d31;
+    unsigned short m_2d33;
+    int m_2d35;
+    char _pad6[0x2d53 - 0x2d39];
+    unsigned short m_2d53;
+    int m_2d55;
+    char _pad7[0x3021 - 0x2d59];
+    unsigned char m_3021;
+    unsigned short m_3022;
+    char _pad8[0x30b6 - 0x3024];
+    int m_30b6;
+    void *m_30ba;
+    int m_30be;
+    void SetPos422_00486620(float x, float y, float z, int a);
+    void Set422_00484290(int a);
+    void Wrap422_00484080();
+    void Wrap422_00483630(unsigned char a);
+    void Wrap422(COnFoot422 *src, int a2);
+};
+#pragma pack(pop)
+
+void CUnk004872A0::Wrap422(COnFoot422 *src, int a2)
+{
+    if (!g422_004FC438->m_c)
+        return;
+    m_151 = a2;
+    if (src->m_0 >= 2000 || !m_53d[src->m_0]) {
+        m_2d55 = 0;
+        return;
+    }
+    m_3022 = src->m_0;
+    m_3021 = 0;
+    m_onfoot = *src;
+    SetPos422_00486620(m_onfoot.m_18, m_onfoot.m_1c, m_onfoot.m_20, 0);
+    m_2d09 = (float)m_onfoot.m_34;
+    m_2d0d = (float)m_onfoot.m_35;
+    Set422_00484290(m_onfoot.m_36 & ~0x3f);
+    m_2d55 = 2;
+    if (m_3022 < 2000) {
+        CObj422 *obj = g422_004FC438->m_c->m_3f54[m_3022];
+        if (obj) {
+            CBlock422 local;
+            Convert422(&m_onfoot.m_8, &local);
+            local.m_30 = m_onfoot.m_18;
+            local.m_34 = m_onfoot.m_1c;
+            local.m_38 = m_onfoot.m_20;
+            obj->Wrap422_00489560(m_2d53, &local, m_onfoot.m_30,
+                                  m_onfoot.m_39, 1);
+            obj->m_4c = m_onfoot.m_24;
+            obj->m_50 = m_onfoot.m_28;
+            obj->m_54 = m_onfoot.m_2c;
+            obj->Wrap422_00489A70(m_2d53, m_onfoot.m_37);
+            obj->SetAll422_00489AE0();
+            if (obj->IsKind422_00489770()) {
+                for (int i = 1; i < 4; i++) {
+                    unsigned short id = m_3022 + i;
+                    if (id < 2000) {
+                        CObj422 *obj2 =
+                            g422_004FC438->m_c->m_3f54[id];
+                        if (obj2 && obj2->IsKind422_00489740())
+                            obj2->Wrap422_00489560(0xffff, &local,
+                                                   m_onfoot.m_30,
+                                                   m_onfoot.m_39, 1);
+                    }
+                }
+            }
+        }
+    }
+    m_2d31 = m_onfoot.m_2;
+    m_2d33 = m_onfoot.m_4;
+    m_2d35 = m_onfoot.m_6;
+    if ((m_onfoot.m_36 >> 6) == 1)
+        m_2d35 |= 0x10000;
+    else if ((m_onfoot.m_36 >> 6) == 2)
+        m_2d35 |= 0x20000;
+    else if ((m_onfoot.m_36 >> 6) == 3)
+        m_2d35 |= 0x40000;
+    Wrap422_00484080();
+    Wrap422_00483630(2);
+    if (m_30b6 == 1 && m_30ba) {
+        int t = g422_004FC438->Method422_004933A0() - m_30be;
+        Helper422_0049FE11(&t, 1, 4, m_30ba);
+        Helper422_0049FE11(&m_onfoot, 1, 0x3f, m_30ba);
+    }
+}
+
+// ---- 0x00487550 ----
+#pragma pack(push, 1)
+struct CUnk00487550 {
+    char _pad[0x66];
+    CPass422 m_pass;
+    char _pad2[0x2d09 - 0x7e];
+    float m_2d09;
+    float m_2d0d;
+    char _pad3[0x2d31 - 0x2d11];
+    unsigned short m_2d31;
+    unsigned short m_2d33;
+    int m_2d35;
+    char _pad4[0x2d55 - 0x2d39];
+    int m_2d55;
+    char _pad5[0x3021 - 0x2d59];
+    unsigned char m_3021;
+    unsigned short m_3022;
+    void SetPos422_00486620(float x, float y, float z, int a);
+    void Set422_00484290(int a);
+    void Wrap422_00484080();
+    void Wrap422_00483630(unsigned char a);
+    void Wrap422(CPass422 *src);
+};
+#pragma pack(pop)
+
+void CUnk00487550::Wrap422(CPass422 *src)
+{
+    m_3022 = src->m_0;
+    if (g422_004FC438->m_c && m_3022 < 2000 &&
+        g422_004FC438->m_c->m_2014[m_3022]) {
+        m_pass = *src;
+        if (m_3022 < 2000) {
+            CObj422 *obj = g422_004FC438->m_c->m_3f54[m_3022];
+            if (obj) {
+                SetPos422_00486620(obj->m_0, obj->m_4, obj->m_8, 0);
+                obj->SetAll422_00489AE0();
+            }
+        }
+        m_2d09 = (float)m_pass.m_4;
+        m_2d0d = (float)m_pass.m_5;
+        Set422_00484290(m_pass.m_3 & ~0x3f);
+        m_2d55 = 3;
+        m_3021 = src->m_2 & 0x3f;
+        m_2d33 = m_pass.m_8;
+        m_2d31 = m_pass.m_6;
+        m_2d35 = m_pass.m_a;
+        if ((m_pass.m_3 >> 6) == 1)
+            m_2d35 |= 0x10000;
+        else if ((m_pass.m_3 >> 6) == 2)
+            m_2d35 |= 0x20000;
+        else if ((m_pass.m_3 >> 6) == 3)
+            m_2d35 |= 0x40000;
+        Wrap422_00484080();
+        Wrap422_00483630(3);
+    }
+}
+
+// ---- 0x004877e0 ----
+#pragma pack(push, 1)
+struct CUnk004877E0 {
+    char _pad[0x2cfd];
+    int m_2cfd;
+    int m_2d01;
+    int m_2d05;
+    char _pad2[0x2d21 - 0x2d09];
+    int m_2d21;
+    char _pad3[0x2d53 - 0x2d25];
+    unsigned short m_2d53;
+    char _pad4[0x2f61 - 0x2d55];
+    int m_2f61[10];
+    char _pad5[0x2fcf - 0x2f89];
+    char m_2fcf[0x16];
+    char _pad6[0x2fe9 - 0x2fe5];
+    unsigned char m_2fe9;
+    int m_2fea;
+    int m_2fee;
+    char _pad7[0x3020 - 0x2ff2];
+    unsigned char m_3020;
+    unsigned char m_3021;
+    unsigned short m_3022;
+    int m_3024;
+    void Wrap422_00486390(int id, int i);
+    void Wrap422(int id);
+};
+#pragma pack(pop)
+
+void CUnk004877E0::Wrap422(int id)
+{
+    CBit422 bs;
+    int x;
+    CByte422 y;
+    x = m_2d53;
+    bs.Write422((char *)&x, 16, 1);
+    y.m_0 = m_2fe9;
+    bs.Write422((char *)&y, 8, 1);
+    x = m_2fea;
+    bs.Write422((char *)&x, 32, 1);
+    x = m_2fee;
+    bs.Write422((char *)&x, 32, 1);
+    x = m_2cfd;
+    bs.Write422((char *)&x, 32, 1);
+    x = m_2d01;
+    bs.Write422((char *)&x, 32, 1);
+    x = m_2d05;
+    bs.Write422((char *)&x, 32, 1);
+    x = m_2d21;
+    bs.Write422((char *)&x, 32, 1);
+    x = m_3024;
+    bs.Write422((char *)&x, 32, 1);
+    y.m_0 = m_3020;
+    bs.Write422((char *)&y, 8, 1);
+    bs.Write2_422(m_2fcf, 0x16);
+    g422_004FC438->Send422(g422_004B6340, &bs, id, 2);
+    for (int i = 0; i < 10; i++) {
+        if (m_2f61[i])
+            Wrap422_00486390(id, i);
+    }
+}
+
+// ---- 0x00487a50 ----
+struct CSub422 {
+    void Method422_004884A0(float a);
+};
+#pragma pack(push, 1)
+struct CUnk00487A50 {
+    char _pad[0x2d53];
+    unsigned short m_2d53;
+    int m_2d55;
+    char _pad2[0x2f95 - 0x2d59];
+    unsigned char m_2f95;
+    char _pad3[0x30a7 - 0x2f96];
+    unsigned char m_30a7;
+    float m_30a8;
+    char _pad4[0x30cf - 0x30ac];
+    CSub422 *m_30cf;
+    void Method422_004868A0();
+    void Wrap422(float a);
+};
+#pragma pack(pop)
+
+void CUnk00487A50::Wrap422(float a)
+{
+    m_30a8 += a;
+    if (m_30cf)
+        m_30cf->Method422_004884A0(a);
+    if (m_2f95 && m_2f95 != 9) {
+        if (m_2d55) {
+            Method422_004868A0();
+            m_2d55 = 0;
+        }
+        if (m_30a7 && m_30a8 - g422_004FC414 >= g422_004BEF84) {
+            if (m_30a8 >= g422_004BEF80)
+                m_30a8 -= g422_004BEF80;
+            g422_004FC414 = m_30a8;
+            int t = (int)m_30a8;
+            CBit422 bs;
+            CByte422 y;
+            y.m_0 = (unsigned char)(t / 60);
+            bs.Write422((char *)&y, 8, 1);
+            y.m_0 = (unsigned char)(t % 60);
+            bs.Write422((char *)&y, 8, 1);
+            g422_004FC438->Send422(g422_004BEF64, &bs, m_2d53, 2);
+        }
+    }
+}
+
+// ---- 0x00487ce0 ----
+#pragma pack(push, 1)
+struct CElem422 {
+    char *m_0;
+    int m_4;
+    int m_8;
+    int m_c;
+    int m_10;
+    int m_14;
+    unsigned char m_18;
+    char _pad[0x1d - 0x19];
+    unsigned short m_1d;
+    unsigned short m_1f;
+};
+struct CUnk00487CE0 {
+    CElem422 m_elem[1];
+    char _pad[0x8400 - 0x21];
+    void *m_8400[1];
+    char _pad2[0x9800 - 0x8404];
+    unsigned short m_9800;
+    void Wrap422(int id);
+};
+#pragma pack(pop)
+struct CStr422 {
+    void Method422_00463220();
+};
+CStr422 *__stdcall Helper422_00462DD0(char *str, int len, CBit422 *bs,
+                                      int a);
+
+void CUnk00487CE0::Wrap422(int id)
+{
+    CBit422 bs;
+    int x;
+    CByte422 y;
+    if (m_8400[(unsigned short)id]) {
+        x = id + 0x400;
+        bs.Write422((char *)&x, 16, 1);
+        CElem422 *e = &m_elem[(unsigned short)id];
+        x = e->m_4;
+        bs.Write422((char *)&x, 32, 1);
+        x = e->m_8;
+        bs.Write422((char *)&x, 32, 1);
+        x = e->m_c;
+        bs.Write422((char *)&x, 32, 1);
+        x = e->m_10;
+        bs.Write422((char *)&x, 32, 1);
+        x = e->m_14;
+        bs.Write422((char *)&x, 32, 1);
+        y.m_0 = e->m_18;
+        bs.Write422((char *)&y, 8, 1);
+        x = e->m_1d;
+        bs.Write422((char *)&x, 16, 1);
+        x = e->m_1f;
+        bs.Write422((char *)&x, 16, 1);
+        Helper422_00462DD0(e->m_0, strlen(e->m_0) + 1, &bs, 0)
+            ->Method422_00463220();
+        g422_004FC438->Send422(g422_004BB244, &bs, m_9800, 2);
+    }
+}
+
+// ---- 0x00488240 ----
+#pragma pack(push, 1)
+struct CUnk00488240 {
+    char _pad[0x11];
+    unsigned short m_11;
+    char _pad2[0x1028 - 0x13];
+    unsigned char m_1028;
+    int m_1029;
+    unsigned char m_102d;
+    void Wrap422(char *str);
+};
+#pragma pack(pop)
+
+void CUnk00488240::Wrap422(char *str)
+{
+    int len = strlen(str);
+    CBit422 bs;
+    int x;
+    CByte422 y;
+    y.m_0 = 6;
+    bs.Write422((char *)&y, 8, 1);
+    y.m_0 = m_102d;
+    bs.Write422((char *)&y, 8, 1);
+    x = m_1029;
+    bs.Write422((char *)&x, 32, 1);
+    y.m_0 = (unsigned char)len;
+    bs.Write422((char *)&y, 8, 1);
+    bs.Write2_422(str, (unsigned char)len);
+    if (g422_004FC438)
+        g422_004FC438->Send422(g422_004BEF9C, &bs, m_11, 5);
+    m_1028 = 1;
+}
+
+// ---- 0x00488360 ----
+#pragma pack(push, 1)
+struct CUnk00488360 {
+    int m_0;
+    void *m_4;
+    unsigned char m_8;
+    char _pad[0x11 - 0x9];
+    unsigned short m_11;
+    char _pad2[0x17 - 0x13];
+    int m_17;
+    char _pad3[0x1020 - 0x1b];
+    int m_1020;
+    int m_1024;
+    void Wrap422_004881A0();
+    void Wrap422(int a1, int a2, char *a3, unsigned int a4);
+};
+#pragma pack(pop)
+
+void CUnk00488360::Wrap422(int a1, int a2, char *a3, unsigned int a4)
+{
+    if (!m_4) {
+        if (!a4) {
+            Wrap422_004881A0();
+        } else {
+            m_4 = Helper422_0049FBE9(a3, g422_004B25A0);
+            if (!m_4) {
+                Wrap422_004881A0();
+            } else {
+                CBit422 bs;
+                int x;
+                CByte422 y;
+                y.m_0 = 5;
+                bs.Write422((char *)&y, 8, 1);
+                y.m_0 = (unsigned char)a1;
+                bs.Write422((char *)&y, 8, 1);
+                x = a2;
+                bs.Write422((char *)&x, 32, 1);
+                if (g422_004FC438)
+                    g422_004FC438->Send422(g422_004BEF9C, &bs, m_11, 5);
+                m_0 = 1;
+                m_8 = 2;
+                m_17 = 0;
+                m_1024 = 0;
+                m_1020 = a4 >> 12;
+            }
+        }
+    }
+}
+// smallfuncs42 part 3: 0x004884a0, 0x00488a20, 0x00488c10,
+// 0x00489360, 0x00489790, 0x00489e00, 0x00489fc0, 0x0048a340.
+// Fragment: parent supplies includes (string.h) and unit rows.
+
+// ---- shared shapes (423) ----
+struct CBit423 {
+    char _pad[0x114];
+    CBit423();                          // 0x0044d8a0
+    ~CBit423();                         // 0x0044d9b0
+    void Reset423();                    // 0x0044d9d0
+    void Write423(char *data, int bits, int flag);  // 0x0044df40
+    void Write2_423(char *data, int len);           // 0x0044dff0
+};
+
+// byte/int Write value sharing one 4-byte stack slot
+union U423 {
+    int i;
+    unsigned char b;
+};
+
+struct CVec423 {
+    float x;
+    float y;
+    float z;
+};
+
+struct CSubA423 {  // g->m_0 pool
+    int Method423_0046DD90(int a);
+    int Method423_0046F150(int a, int b);
+    int Method423_0046E8B0(int a, int b, int c);
+    int Method423_0046E9B0(int a, int b, int c);
+};
+
+struct CSubB423 {  // g->m_4 pool
+    int Method423_0046B110(int a);
+    int Method423_0046C640(int a, int b);
+    int Method423_0046BC00(int a, int b, int c);
+    int Method423_0046BD40(int a, int b, int c);
+};
+
+struct CSubC423 {  // g->m_8 pool
+    void Method423_00465E40(int a);
+};
+
+struct CVt423 {
+    char _pad[0x10c];
+    int (__fastcall *m_10c)(void *self);
+};
+
+struct CRak423 {
+    CVt423 *m_vt;
+};
+
+struct CNet423 {
+    CSubA423 *m_0;
+    CSubB423 *m_4;
+    CSubC423 *m_8;
+    char _pad[0x40 - 0xc];
+    CRak423 *m_40;
+    int Method423_004933A0();
+    void Send423_00493C10(const char *rpc, CBit423 *bs, int id, int type);
+    void SendB423_00493B20(const char *rpc, CBit423 *bs, int id, int a,
+                           int type);
+};
+
+extern CNet423 *g423_004FC438;
+extern char g423_sz004BEF9C[];
+extern char g423_sz004BB320[];
+extern char g423_sz004BB328[];
+extern char g423_sz004BF134[];
+extern char g423_sz004BF138[];
+extern char g423_sz004BEF6C[];
+extern unsigned char g423_tab004BF068[];
+extern unsigned char g423_tab004BEFA0[];
+extern "C" int Helper423_0049FC48(void *file);  // fclose
+
+// ---- 0x004884a0 (file-transfer chunk sender, arg unused) ----
+#pragma pack(push, 1)
+struct CUnk004884A0 {
+    int m_0;
+    void *m_4;
+    unsigned char m_8;
+    char _pad9[0x11 - 0x9];
+    unsigned short m_11;
+    int m_13;
+    int m_17;
+    int m_1b;
+    char m_20[0x1000];
+    int m_1020;
+    int m_1024;
+    int Method423_004880F0();
+    void Wrap(int);
+};
+#pragma pack(pop)
+
+void CUnk004884A0::Wrap(int)
+{
+    CBit423 bs;
+    int chunk = g423_004FC438->m_40->m_vt->m_10c(g423_004FC438->m_40) - 0x28;
+    if (m_0 == 1) {
+        U423 x;
+        if (m_8 == 2) {
+            if (Method423_004880F0() == -1) {
+                bs.Reset423();
+                x.b = 2;
+                bs.Write423((char *)&x, 8, 1);
+                if (g423_004FC438) {
+                    unsigned short id = m_11;
+                    g423_004FC438->Send423_00493C10(g423_sz004BEF9C, &bs, id, 5);
+                }
+                m_8 = 0;
+                m_0 = 0;
+            } else {
+                m_1024++;
+            }
+        }
+        if (m_8 == 1) {
+            bs.Reset423();
+            x.b = 1;
+            bs.Write423((char *)&x, 8, 1);
+            if ((unsigned int)(m_13 + chunk) >= (unsigned int)m_17) {
+                chunk = m_17 - m_13;
+                m_8 = 2;
+            }
+            x.b = m_8;
+            bs.Write423((char *)&x, 8, 1);
+            x.i = m_1b;
+            bs.Write423((char *)&x, 32, 1);
+            x.i = chunk;
+            bs.Write423((char *)&x, 32, 1);
+            bs.Write2_423(&m_20[m_13], chunk);
+            if (g423_004FC438) {
+                unsigned short id = m_11;
+                g423_004FC438->Send423_00493C10(g423_sz004BEF9C, &bs, id, 5);
+            }
+            m_13 += chunk;
+        }
+        if (m_8 == 2 && m_1024 > m_1020) {
+            bs.Reset423();
+            x.b = 2;
+            bs.Write423((char *)&x, 8, 1);
+            if (g423_004FC438) {
+                unsigned short id = m_11;
+                g423_004FC438->Send423_00493C10(g423_sz004BEF9C, &bs, id, 5);
+            }
+            Helper423_0049FC48(m_4);
+            m_8 = 0;
+            m_0 = 0;
+            m_4 = 0;
+        }
+    }
+}
+
+// ---- 0x00488a20 (send slot name + data to owner) ----
+struct CUnk00488A20 {
+    void *m_0[256];
+    char *m_400[256];
+    char *m_800[256];
+    unsigned char m_c00[256];
+    unsigned short m_d00;
+    void Wrap(int id);
+};
+
+void CUnk00488A20::Wrap(int id)
+{
+    if ((unsigned short)id < 0x100) {
+        int i = (unsigned short)id;
+        if (m_0[i]) {
+            CBit423 bs;
+            int len = strlen(m_800[i]);
+            int x = id + 0x800;
+            bs.Write423((char *)&x, 16, 1);
+            bs.Write2_423(m_400[i], 0x3f);
+            x = len;
+            bs.Write423((char *)&x, 16, 1);
+            bs.Write2_423(m_800[i], (unsigned short)len);
+            unsigned short pid = m_d00;
+            g423_004FC438->Send423_00493C10(g423_sz004BB320, &bs, pid, 2);
+            m_c00[i] = 1;
+        }
+    }
+}
+
+// ---- 0x00488c10 (set slot name, resend if already sent) ----
+struct CUnk00488C10 {
+    void *m_0[256];
+    char *m_400[256];
+    char *m_800[256];
+    unsigned char m_c00[256];
+    unsigned short m_d00;
+    void Wrap(int id, char *src);
+};
+
+void CUnk00488C10::Wrap(int id, char *src)
+{
+    int i = (unsigned short)id;
+    if (m_800[i]) {
+        memset(m_800[i], 0, 0x400);
+        strncpy(m_800[i], src, 0x400);
+        CBit423 bs;
+        int len = strlen(m_800[i]);
+        int x = id + 0x800;
+        bs.Write423((char *)&x, 16, 1);
+        x = len;
+        bs.Write423((char *)&x, 16, 1);
+        bs.Write2_423(m_800[i], (unsigned short)len);
+        if (m_c00[i]) {
+            unsigned short pid = m_d00;
+            g423_004FC438->Send423_00493C10(g423_sz004BB328, &bs, pid, 2);
+        }
+    }
+}
+
+// ---- 0x00489360 (player-object ctor) ----
+#pragma pack(push, 1)
+struct CUnk00489360 {
+    CVec423 m_0;
+    char m_c[0x30];
+    CVec423 m_3c;
+    char _pad48[4];
+    CVec423 m_4c;
+    char _pad55[3];
+    CVec423 m_58;
+    char _pad61[3];
+    unsigned short m_64;
+    unsigned short m_66;
+    char _pad68[2];
+    unsigned short m_6a;
+    char _pad6c[0xe];
+    int m_7a;
+    int m_7e;
+    int m_82;
+    CVec423 m_86;
+    int m_92;
+    int m_96;
+    int m_9a;
+    int m_9e;
+    int m_a2;
+    float m_a6;
+    int m_aa;
+    int m_ae;
+    unsigned char m_b2;
+    unsigned char m_b3;
+    unsigned char m_b4;
+    unsigned short m_b5;
+    char m_b7[0xf];
+    int m_c6;
+    int m_ca;
+    char m_ce[0x21];
+    unsigned char m_ef[0x10];
+    unsigned char m_ff;
+    unsigned char m_100;
+    int m_101;
+    int m_105;
+    unsigned char m_109;
+    unsigned char m_10a;
+    CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5, int a6);
+};
+#pragma pack(pop)
+
+CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
+                           int a6)
+{
+    m_82 = a1;
+    m_92 = a3;
+    m_86 = *pos;
+    m_96 = a4;
+    m_9a = a5;
+    m_9e = a6;
+    m_a2 = 0;
+    m_0 = *pos;
+    m_100 = 0;
+    m_105 = g423_004FC438->Method423_004933A0();
+    memset(m_c, 0, 0x40);
+    m_3c = m_86;
+    memset(&m_4c, 0, 12);
+    memset(&m_58, 0, 12);
+    memset(m_b7, 0, 0x17);
+    m_c6 = -1;
+    m_ca = -1;
+    memset(m_ce, 0, 0x21);
+    m_7a = 1;
+    m_7e = 0;
+    m_6a = 0xffff;
+    m_a6 = 1000.0f;
+    m_aa = 0;
+    for (int i = 0; i < 16; i++)
+        m_ef[i] = 0xff;
+    m_ae = 0;
+    m_b2 = 0;
+    m_b3 = 0;
+    m_ff = 0;
+    m_66 = 0;
+    m_b4 = 0;
+    m_109 = 0;
+    m_10a = 0;
+    m_b5 = 0xffff;
+}
+
+// ---- 0x00489790 (player-object reset / respawn init) ----
+#pragma pack(push, 1)
+struct CUnk00489790 {
+    CVec423 m_0;
+    char m_c[0x30];
+    CVec423 m_3c;
+    char _pad48[4];
+    CVec423 m_4c;
+    char _pad55[3];
+    CVec423 m_58;
+    char _pad61[3];
+    unsigned short m_64;
+    unsigned short m_66;
+    char _pad68[2];
+    unsigned short m_6a;
+    char _pad6c[0xe];
+    int m_7a;
+    int m_7e;
+    int m_82;
+    CVec423 m_86;
+    int m_92;
+    int m_96;
+    int m_9a;
+    int m_9e;
+    int m_a2;
+    float m_a6;
+    int m_aa;
+    int m_ae;
+    unsigned char m_b2;
+    unsigned char m_b3;
+    unsigned char m_b4;
+    unsigned short m_b5;
+    char m_b7[0xf];
+    int m_c6;
+    int m_ca;
+    char m_ce[0x21];
+    unsigned char m_ef[0x10];
+    unsigned char m_ff;
+    unsigned char m_100;
+    int m_101;
+    int m_105;
+    unsigned char m_109;
+    unsigned char m_10a;
+    void Wrap();
+};
+#pragma pack(pop)
+
+void CUnk00489790::Wrap()
+{
+    memset(m_c, 0, 0x40);
+    memset(&m_4c, 0, 12);
+    memset(&m_58, 0, 12);
+    memset(m_b7, 0, 0x17);
+    m_c6 = -1;
+    m_ca = -1;
+    m_3c = m_86;
+    m_0 = m_86;
+    m_a6 = 1000.0f;
+    m_aa = 0;
+    m_ae = 0;
+    m_b2 = 0;
+    m_b3 = 0;
+    m_b4 = 0;
+    m_ff = 0;
+    m_100 = 0;
+    m_105 = g423_004FC438->Method423_004933A0();
+    m_101 = g423_004FC438->Method423_004933A0();
+    for (int i = 0; i < 16; i++)
+        m_ef[i] = 0xff;
+    CSubC423 *p8 = g423_004FC438->m_8;
+    if (p8) {
+        unsigned short id = m_64;
+        p8->Method423_00465E40(id);
+    }
+    CSubB423 *p4 = g423_004FC438->m_4;
+    if (p4 && g423_004FC438->m_0) {
+        p4->Method423_0046B110(m_64);
+        g423_004FC438->m_0->Method423_0046DD90(m_64);
+    }
+}
+
+// ---- 0x00489e00 (set fields + send update) ----
+#pragma pack(push, 1)
+struct CUnk00489E00 {
+    char _pad[0x64];
+    unsigned short m_64;
+    char _pad66[0x44];
+    int m_aa;
+    int m_ae;
+    unsigned char m_b2;
+    unsigned char m_b3;
+    void Wrap(int to, int a2, int a3, unsigned char a4, unsigned char a5);
+};
+#pragma pack(pop)
+
+void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
+                        unsigned char a5)
+{
+    m_aa = a3;
+    m_b2 = a4;
+    m_ae = a2;
+    m_b3 = a5;
+    CBit423 bs;
+    U423 x;
+    unsigned short id = m_64;
+    x.i = id;
+    bs.Write423((char *)&x, 16, 1);
+    x.i = m_ae;
+    bs.Write423((char *)&x, 32, 1);
+    x.i = m_aa;
+    bs.Write423((char *)&x, 32, 1);
+    x.b = m_b2;
+    bs.Write423((char *)&x, 8, 1);
+    x.b = m_b3;
+    bs.Write423((char *)&x, 8, 1);
+    if ((unsigned short)to != 0xffff) {
+        CSubB423 *p4 = g423_004FC438->m_4;
+        CSubA423 *p0 = g423_004FC438->m_0;
+        if (p0 && p4) {
+            p4->Method423_0046C640(m_64, (unsigned short)to);
+            p0->Method423_0046F150(m_64, (unsigned short)to);
+        }
+    }
+    g423_004FC438->SendB423_00493B20(g423_sz004BF134, &bs, id, to, 2);
+}
+
+// ---- 0x00489fc0 (attach object check + send) ----
+#pragma pack(push, 1)
+struct CUnk00489FC0 {
+    char _pad[0x64];
+    unsigned short m_64;
+    char _pad66[0x1c];
+    unsigned char m_82;
+    char _pad83[0x34];
+    unsigned char m_b7[0x17];
+    unsigned char Wrap(int to, int model);
+};
+#pragma pack(pop)
+
+unsigned char CUnk00489FC0::Wrap(int to, int model)
+{
+    if ((unsigned short)model < 1000 || (unsigned short)model > 1193)
+        return 0;
+    unsigned char bl = (unsigned char)model;
+    bl += 0x18;
+    unsigned char cl = g423_tab004BF068[bl];
+    if (cl != 0xff && cl != (unsigned char)(m_82 + 0x70))
+        return 0;
+    if ((unsigned short)to != 0xffff) {
+        CSubA423 *p0 = g423_004FC438->m_0;
+        CSubB423 *p4 = g423_004FC438->m_4;
+        if (!p0 || !p4)
+            return 0;
+        if (!(p0->Method423_0046E8B0((unsigned short)to, m_64,
+                                     (unsigned short)model) &&
+              p4->Method423_0046BC00((unsigned short)to, m_64,
+                                     (unsigned short)model))) {
+            CBit423 bs;
+            int x;
+            unsigned short id = m_64;
+            x = id;
+            bs.Write423((char *)&x, 16, 1);
+            x = model;
+            bs.Write423((char *)&x, 16, 1);
+            g423_004FC438->Send423_00493C10(g423_sz004BF138, &bs, to, 2);
+            return 0;
+        }
+    }
+    unsigned char idx = g423_tab004BEFA0[bl];
+    if (idx == 8)
+        return 0;
+    m_b7[idx] = bl + 1;
+    CBit423 bs;
+    int x = to;
+    bs.Write423((char *)&x, 16, 1);
+    x = 2;
+    bs.Write423((char *)&x, 32, 1);
+    x = m_64;
+    bs.Write423((char *)&x, 32, 1);
+    x = (unsigned short)model;
+    bs.Write423((char *)&x, 32, 1);
+    x = 0;
+    bs.Write423((char *)&x, 32, 1);
+    unsigned short id = m_64;
+    g423_004FC438->SendB423_00493B20(g423_sz004BEF6C, &bs, id, to, 2);
+    return 1;
+}
+
+// ---- 0x0048a340 (set slot + send attach update) ----
+#pragma pack(push, 1)
+struct CUnk0048A340 {
+    char _pad[0x64];
+    unsigned short m_64;
+    char _pad66[0x5f];
+    unsigned char m_c5;
+    void Wrap(unsigned char slot, int to);
+};
+#pragma pack(pop)
+
+void CUnk0048A340::Wrap(unsigned char slot, int to)
+{
+    if ((unsigned short)to != 0xffff) {
+        CSubA423 *p0 = g423_004FC438->m_0;
+        CSubB423 *p4 = g423_004FC438->m_4;
+        if (!p0 || !p4)
+            return;
+        if (!p0->Method423_0046E9B0((unsigned short)to, m_64, slot))
+            return;
+        if (!p4->Method423_0046BD40((unsigned short)to, m_64, slot))
+            return;
+    }
+    m_c5 = slot + 1;
+    CBit423 bs;
+    int x = to;
+    bs.Write423((char *)&x, 16, 1);
+    x = 1;
+    bs.Write423((char *)&x, 32, 1);
+    x = m_64;
+    bs.Write423((char *)&x, 32, 1);
+    x = slot;
+    bs.Write423((char *)&x, 32, 1);
+    x = 0;
+    bs.Write423((char *)&x, 32, 1);
+    unsigned short id = m_64;
+    g423_004FC438->SendB423_00493B20(g423_sz004BEF6C, &bs, id, to, 2);
+}
+// smallfuncs42 part 4 fragment: 0x0048a4c0 (SA-MP thiscall, ret 0xc)
+// plus LZMA SDK encoder/match-finder region (LzmaEnc.c / LzFind.c
+// shapes, plain ret = cdecl, args on stack):
+//   0x0048aad0 LzmaEnc_Alloc-like
+//   0x0048aeb0 GetMatchesSpec1-like (binary-tree match search)
+//   0x0048b030 SkipMatchesSpec-like
+//   0x0048b210 Bt2_GetMatches-like (hash2 + hash3)
+//   0x0048b3a0 Bt4_GetMatches-like via GetMatchesSpec1
+//   0x0048b560 Bt4_GetMatches-like via GetMatchesSpec2 (0x48adc0)
+//   0x0048ba90 LzmaEncProps_Normalize-like
+// Register-arg callees (eax=p etc.) are declared __fastcall
+// stand-ins; those call sites cannot match byte-identical.
+
+// ---- shared types ----
+struct CAlloc424 {
+    void *(*Alloc)(CAlloc424 *self, unsigned int size);
+    void (*Free)(CAlloc424 *self, void *p);
+};
+
+struct CBit424 {
+    char _raw[0x110];
+    CBit424();
+    ~CBit424();
+    void Write(char *data, int bits, int flag);
+};
+
+// ---- 0x0048a4c0 ----
+struct CWrap424 {
+    int Wrap(unsigned short id, unsigned short v, int a, int b);
+};
+
+struct CGlobal424 {
+    CWrap424 *m_0;
+    CWrap424 *m_4;
+    void Wrap424(int rpc, CBit424 *bs, unsigned short v,
+                 unsigned short id, unsigned char flag);
+};
+
+extern CGlobal424 *g_004FC438_424;
+
+#pragma pack(push, 1)
+struct CUnk0048A4C0 {
+    char _pad[0x64];
+    unsigned short m_64;
+    char _pad2[0xc6 - 0x66];
+    int m_c6;
+    int m_ca;
+    void Method0048A4C0(unsigned short id, int a, int b);
+};
+#pragma pack(pop)
+
+void CUnk0048A4C0::Method0048A4C0(unsigned short id, int a, int b)
+{
+    if (id != 0xffff) {
+        CWrap424 *second = g_004FC438_424->m_4;
+        if (!g_004FC438_424->m_0 || !second)
+            return;
+        if (!g_004FC438_424->m_0->Wrap(id, m_64, a, b))
+            return;
+        if (!second->Wrap(id, m_64, a, b))
+            return;
+    }
+    m_c6 = a;
+    m_ca = b;
+    {
+        CBit424 bs;
+        int saved = m_64;
+        int v = id;
+        bs.Write((char *)&v, 0x10, 1);
+        v = 3;
+        bs.Write((char *)&v, 0x20, 1);
+        v = saved;
+        bs.Write((char *)&v, 0x20, 1);
+        v = a;
+        bs.Write((char *)&v, 0x20, 1);
+        v = b;
+        bs.Write((char *)&v, 0x20, 1);
+        g_004FC438_424->Wrap424(0x4bef6c, &bs, m_64, id, 2);
+    }
+}
+
+// ---- LZMA encoder object (0x0048aad0) ----
+struct CUnk0048AAD0 {
+    char _raw[0x464];
+};
+
+#define EI424(p, o) (*(int *)((char *)(p) + (o)))
+#define EU424(p, o) (*(unsigned int *)((char *)(p) + (o)))
+#define EB424(p, o) (*(unsigned char *)((char *)(p) + (o)))
+
+// 0x0048aa90: cdecl (enc, alloc); 0x0048a7e0: orig eax=enc,
+// ecx=size, ebx=alloc; 0x0048aa70: orig eax=alloc;
+// 0x0048aab0: orig ecx=size, edx=alloc (alloc->Alloc shape).
+void Helper0048AA90_424(CUnk0048AAD0 *p, CAlloc424 *alloc);
+int __fastcall Helper0048A7E0_424(unsigned int size, CAlloc424 *alloc);
+void __fastcall Helper0048AA70_424(CAlloc424 *alloc);
+void *__fastcall Helper0048AAB0_424(unsigned int size, CAlloc424 *alloc);
+
+// LzmaEnc_Alloc-like: dictSize, then three size params, alloc.
+int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
+                 unsigned int a3, unsigned int a4, unsigned int a5,
+                 CAlloc424 *alloc)
+{
+    unsigned int dict = dictSize;
+    unsigned int historySize;
+    unsigned int size;
+    unsigned int numProbs;
+    unsigned int total;
+    if (dict > 0xe0000000) {
+        Helper0048AA90_424(p, alloc);
+        return 0;
+    }
+    if (dict >= 0xc0000000)
+        size = dict >> 3;
+    else if (dict >= 0x80000000)
+        size = dict >> 2;
+    else
+        size = dict >> 1;
+    EU424(p, 0x40) = dict + a3 + 1;
+    EU424(p, 0x44) = a5 + a4;
+    if (!Helper0048A7E0_424(((a3 + a4 + a5) >> 1) + size + 0x80000,
+                            alloc)) {
+        Helper0048AA90_424(p, alloc);
+        return 0;
+    }
+    {
+        unsigned int numHashBytes = EU424(p, 0x48);
+        EU424(p, 0x20) = a4;
+        EU424(p, 0x54) = 0;
+        if (numHashBytes == 2) {
+            numProbs = 0xffff;
+        } else {
+            unsigned int v = dict - 1;
+            v |= v >> 1;
+            v |= v >> 2;
+            v |= v >> 4;
+            v |= (v | 0x1fffe00) >> 8;
+            v >>= 1;
+            if (v > 0x1000000) {
+                if (numHashBytes == 3)
+                    v = 0xffffff;
+                else
+                    v >>= 1;
+            }
+            numProbs = v;
+        }
+        EU424(p, 0x2c) = numProbs;
+        numProbs++;
+        if (numHashBytes > 2) {
+            EU424(p, 0x54) = 0x400;
+            if (numHashBytes > 3) {
+                EU424(p, 0x54) += 0x10000;
+                if (numHashBytes > 4)
+                    EU424(p, 0x54) += 0x100000;
+            }
+        }
+        total = numProbs + EU424(p, 0x54);
+        EU424(p, 0x50) = dict;
+        EU424(p, 0x58) = total;
+        historySize = dict + 1;
+        EU424(p, 0x18) = historySize;
+        if (EB424(p, 0x1d))
+            historySize += historySize;
+        total += historySize;
+        if (EU424(p, 0x24) == 0 || EU424(p, 0x460) != total) {
+            void *buf;
+            Helper0048AA70_424(alloc);
+            EU424(p, 0x460) = total;
+            buf = Helper0048AAB0_424(total, alloc);
+            EU424(p, 0x24) = (unsigned int)(unsigned long)buf;
+            if (!buf) {
+                Helper0048AA90_424(p, alloc);
+                return 0;
+            }
+        }
+        EU424(p, 0x28) = EU424(p, 0x24) + EU424(p, 0x58) * 4;
+    }
+    return 1;
+}
+
+// ---- match finder (LzFind.c shapes) ----
+struct CMf424 {
+    unsigned char *m_0;        // cur
+    unsigned int m_4;          // pos
+    unsigned int m_8;          // posLimit
+    unsigned int m_c;
+    unsigned int m_10;         // lenLimit
+    unsigned int m_14;         // cyclicBufferPos
+    unsigned int m_18;         // cyclicBufferSize
+    unsigned int m_1c;
+    unsigned int m_20;
+    unsigned int *m_24;        // hash
+    unsigned int *m_28;        // son
+    unsigned int m_2c;         // hashMask
+    unsigned int m_30;         // cutValue
+    char _pad[0x60 - 0x34];
+    unsigned int m_60[256];    // crc table
+};
+
+// 0x0048b160 / 0x0048ad70: orig eax=p only (register arg).
+void __fastcall Helper0048B160_424(CMf424 *p);
+void __fastcall Helper0048AD70_424(CMf424 *p);
+// 0x0048adc0 GetMatchesSpec2-like, 9 stack args, cdecl.
+unsigned int *Helper0048ADC0_424(unsigned int lenLimit,
+                                 unsigned int matchPos, unsigned int pos,
+                                 unsigned char *cur, unsigned int *son,
+                                 unsigned int cyclicBufferPos,
+                                 unsigned int cyclicBufferSize,
+                                 unsigned int cutValue,
+                                 unsigned int *distances);
+
+// ---- 0x0048aeb0 GetMatchesSpec1-like ----
+__declspec(noinline) unsigned int *Func0048AEB0(unsigned int lenLimit, unsigned int matchPos,
+                           unsigned int pos, const unsigned char *cur,
+                           unsigned int *son, unsigned int cyclicBufferPos,
+                           unsigned int cyclicBufferSize,
+                           unsigned int cutValue, unsigned int *distances,
+                           unsigned int matchMinLen)
+{
+    unsigned int *ptr0 = son + (cyclicBufferPos << 1);
+    unsigned int *ptr1 = ptr0 + 1;
+    unsigned int len0 = 0;
+    unsigned int len1 = 0;
+    unsigned int delta = pos - matchPos;
+    if (cutValue == 0) {
+        *ptr0 = 0;
+        *ptr1 = 0;
+        return distances;
+    }
+    for (;;) {
+        unsigned int cyclicPos;
+        unsigned int *pair;
+        const unsigned char *pb;
+        unsigned int len;
+        cutValue--;
+        if (delta >= cyclicBufferSize) {
+            *ptr0 = 0;
+            *ptr1 = 0;
+            return distances;
+        }
+        cyclicPos = cyclicBufferPos - delta;
+        if (cyclicBufferPos < delta)
+            cyclicPos += cyclicBufferSize;
+        pair = son + (cyclicPos << 1);
+        pb = cur - delta;
+        len = len0 < len1 ? len0 : len1;
+        if (cur[len] == pb[len]) {
+            while (++len != lenLimit && cur[len] == pb[len])
+                ;
+            if (matchMinLen < len) {
+                *distances++ = len;
+                *distances++ = delta - 1;
+                if (len == lenLimit) {
+                    *ptr0 = pair[0];
+                    *ptr1 = pair[1];
+                    return distances;
+                }
+                matchMinLen = len;
+            }
+        }
+        if (pb[len] < cur[len]) {
+            *ptr1 = delta;
+            ptr1 = pair + 1;
+            matchPos = pair[1];
+            len1 = len;
+        } else {
+            *ptr0 = delta;
+            ptr0 = pair;
+            matchPos = pair[0];
+            len0 = len;
+        }
+        delta = pos - matchPos;
+        if (cutValue == 0) {
+            *ptr0 = 0;
+            *ptr1 = 0;
+            return distances;
+        }
+    }
+}
+
+// ---- 0x0048b030 SkipMatchesSpec-like ----
+__declspec(noinline) void Func0048B030(unsigned int lenLimit, unsigned int matchPos,
+                  unsigned int pos, const unsigned char *cur,
+                  unsigned int *son, unsigned int cyclicBufferPos,
+                  unsigned int cyclicBufferSize, unsigned int cutValue)
+{
+    unsigned int *ptr0 = son + (cyclicBufferPos << 1);
+    unsigned int *ptr1 = ptr0 + 1;
+    unsigned int len0 = 0;
+    unsigned int len1 = 0;
+    unsigned int delta = pos - matchPos;
+    if (cutValue == 0) {
+        *ptr0 = 0;
+        *ptr1 = 0;
+        return;
+    }
+    for (;;) {
+        unsigned int cyclicPos;
+        unsigned int *pair;
+        const unsigned char *pb;
+        unsigned int len;
+        cutValue--;
+        if (delta >= cyclicBufferSize) {
+            *ptr0 = 0;
+            *ptr1 = 0;
+            return;
+        }
+        cyclicPos = cyclicBufferPos - delta;
+        if (cyclicBufferPos < delta)
+            cyclicPos += cyclicBufferSize;
+        pair = son + (cyclicPos << 1);
+        pb = cur - delta;
+        len = len0 < len1 ? len0 : len1;
+        if (cur[len] == pb[len]) {
+            while (++len != lenLimit && cur[len] == pb[len])
+                ;
+            if (len == lenLimit) {
+                *ptr0 = pair[0];
+                *ptr1 = pair[1];
+                return;
+            }
+        }
+        if (pb[len] < cur[len]) {
+            *ptr1 = delta;
+            ptr1 = pair + 1;
+            matchPos = pair[1];
+            len1 = len;
+        } else {
+            *ptr0 = delta;
+            ptr0 = pair;
+            matchPos = pair[0];
+            len0 = len;
+        }
+        delta = pos - matchPos;
+        if (cutValue == 0) {
+            *ptr0 = 0;
+            *ptr1 = 0;
+            return;
+        }
+    }
+}
+
+// ---- 0x0048b210 Bt2_GetMatches-like ----
+unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
+{
+    unsigned int lenLimit = p->m_10;
+    unsigned char *cur;
+    unsigned int hashValue;
+    unsigned int matchPos;
+    unsigned int matchPos2;
+    unsigned int delta2;
+    unsigned int count;
+    unsigned int len;
+    if (lenLimit < 3) {
+        Helper0048B160_424(p);
+        return 0;
+    }
+    cur = p->m_0;
+    hashValue = p->m_60[cur[0]] ^ cur[1];
+    matchPos2 = p->m_24[hashValue & 0x3ff];
+    delta2 = p->m_4 - matchPos2;
+    p->m_24[hashValue & 0x3ff] = p->m_4;
+    hashValue ^= (unsigned int)cur[2] << 8;
+    hashValue &= p->m_2c;
+    matchPos = p->m_24[0x400 + hashValue];
+    p->m_24[0x400 + hashValue] = p->m_4;
+    count = 0;
+    len = 2;
+    if (delta2 < p->m_18 && cur[-(int)delta2] == cur[0]) {
+        const unsigned char *pb = cur - delta2;
+        len = 2;
+        while (len != lenLimit && cur[len] == pb[len])
+            len++;
+        distances[0] = len;
+        distances[1] = delta2 - 1;
+        count = 2;
+        if (len == lenLimit) {
+            Func0048B030(lenLimit, matchPos, p->m_4, cur, p->m_28,
+                         p->m_14, p->m_18, p->m_30);
+            p->m_14++;
+            p->m_0++;
+            p->m_4++;
+            if (p->m_4 == p->m_8)
+                Helper0048AD70_424(p);
+            return count;
+        }
+    }
+    count = (unsigned int)(Func0048AEB0(lenLimit, matchPos, p->m_4, cur,
+                                        p->m_28, p->m_14, p->m_18,
+                                        p->m_30, distances + count, len) -
+                           distances);
+    p->m_14++;
+    p->m_0++;
+    p->m_4++;
+    if (p->m_4 == p->m_8)
+        Helper0048AD70_424(p);
+    return count;
+}
+
+// ---- 0x0048b3a0 Bt4_GetMatches-like (GetMatchesSpec1) ----
+unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
+{
+    unsigned int lenLimit = p->m_10;
+    unsigned char *cur;
+    unsigned int hashValue;
+    unsigned int hash2Value;
+    unsigned int hash3Value;
+    unsigned int matchPos;
+    unsigned int matchPos3;
+    unsigned int delta2;
+    unsigned int delta3;
+    unsigned int count;
+    unsigned int len;
+    if (lenLimit < 4) {
+        Helper0048B160_424(p);
+        return 0;
+    }
+    cur = p->m_0;
+    hashValue = p->m_60[cur[0]] ^ cur[1];
+    hash2Value = hashValue & 0x3ff;
+    delta2 = p->m_4 - p->m_24[hash2Value];
+    hashValue ^= (unsigned int)cur[2] << 8;
+    hash3Value = hashValue & 0xffff;
+    matchPos3 = p->m_24[0x400 + hash3Value];
+    delta3 = p->m_4 - matchPos3;
+    hashValue ^= p->m_60[cur[3]] << 5;
+    hashValue &= p->m_2c;
+    matchPos = p->m_24[0x10400 + hashValue];
+    p->m_24[hash2Value] = p->m_4;
+    p->m_24[0x400 + hash3Value] = p->m_4;
+    p->m_24[0x10400 + hashValue] = p->m_4;
+    count = 0;
+    len = 0;
+    if (delta2 < p->m_18 && cur[-(int)delta2] == cur[0]) {
+        len = 2;
+        distances[0] = 2;
+        distances[1] = delta2 - 1;
+        count = 2;
+    }
+    if (delta2 != delta3 && delta3 < p->m_18 &&
+        cur[-(int)delta3] == cur[0]) {
+        distances[count + 1] = delta3 - 1;
+        len = 3;
+        count += 2;
+    }
+    if (count != 0) {
+        const unsigned char *pb = cur - delta3;
+        len = 3;
+        while (len != lenLimit && cur[len] == pb[len])
+            len++;
+        distances[count - 2] = len;
+        if (len == lenLimit) {
+            Func0048B030(lenLimit, matchPos, p->m_4, cur, p->m_28,
+                         p->m_14, p->m_18, p->m_30);
+            p->m_14++;
+            p->m_0++;
+            p->m_4++;
+            if (p->m_4 == p->m_8)
+                Helper0048AD70_424(p);
+            return count;
+        }
+    }
+    if (len < 3)
+        len = 3;
+    count = (unsigned int)(Func0048AEB0(lenLimit, matchPos, p->m_4, cur,
+                                        p->m_28, p->m_14, p->m_18,
+                                        p->m_30, distances + count, len) -
+                           distances);
+    p->m_14++;
+    p->m_0++;
+    p->m_4++;
+    if (p->m_4 == p->m_8)
+        Helper0048AD70_424(p);
+    return count;
+}
+
+// ---- 0x0048b560 Bt4_GetMatches-like (GetMatchesSpec2) ----
+unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
+{
+    unsigned int lenLimit = p->m_10;
+    unsigned char *cur;
+    unsigned int hashValue;
+    unsigned int hash2Value;
+    unsigned int hash3Value;
+    unsigned int matchPos;
+    unsigned int matchPos3;
+    unsigned int delta2;
+    unsigned int delta3;
+    unsigned int count;
+    unsigned int len;
+    if (lenLimit < 4) {
+        Helper0048B160_424(p);
+        return 0;
+    }
+    cur = p->m_0;
+    hashValue = p->m_60[cur[0]] ^ cur[1];
+    hash2Value = hashValue & 0x3ff;
+    delta2 = p->m_4 - p->m_24[hash2Value];
+    hashValue ^= (unsigned int)cur[2] << 8;
+    hash3Value = hashValue & 0xffff;
+    matchPos3 = p->m_24[0x400 + hash3Value];
+    delta3 = p->m_4 - matchPos3;
+    hashValue ^= p->m_60[cur[3]] << 5;
+    hashValue &= p->m_2c;
+    matchPos = p->m_24[0x10400 + hashValue];
+    p->m_24[hash2Value] = p->m_4;
+    p->m_24[0x400 + hash3Value] = p->m_4;
+    p->m_24[0x10400 + hashValue] = p->m_4;
+    count = 0;
+    len = 0;
+    if (delta2 < p->m_18 && cur[-(int)delta2] == cur[0]) {
+        len = 2;
+        distances[0] = 2;
+        distances[1] = delta2 - 1;
+        count = 2;
+    }
+    if (delta2 != delta3 && delta3 < p->m_18 &&
+        cur[-(int)delta3] == cur[0]) {
+        distances[count + 1] = delta3 - 1;
+        len = 3;
+        count += 2;
+    }
+    if (count != 0) {
+        const unsigned char *pb = cur - delta3;
+        len = 3;
+        while (len != lenLimit && cur[len] == pb[len])
+            len++;
+        distances[count - 2] = len;
+        if (len == lenLimit) {
+            p->m_28[p->m_14] = matchPos;
+            p->m_14++;
+            p->m_0++;
+            p->m_4++;
+            if (p->m_4 == p->m_8)
+                Helper0048AD70_424(p);
+            return count;
+        }
+    }
+    if (len < 3)
+        len = 3;
+    count = (unsigned int)(Helper0048ADC0_424(lenLimit, matchPos, p->m_4,
+                                              cur, p->m_28, p->m_14,
+                                              p->m_18, p->m_30,
+                                              distances + count) -
+                           distances);
+    p->m_14++;
+    p->m_0++;
+    p->m_4++;
+    if (p->m_4 == p->m_8)
+        Helper0048AD70_424(p);
+    return count;
+}
+
+// ---- 0x0048ba90 LzmaEncProps_Normalize-like ----
+struct CProps424 {
+    int m_0;                   // level
+    unsigned int m_4;          // dictSize
+    unsigned int m_8;          // reduceSize
+    unsigned int m_c;
+    int m_10;                  // lc
+    int m_14;                  // lp
+    int m_18;                  // pb
+    int m_1c;                  // algo
+    int m_20;                  // fb
+    int m_24;                  // btMode
+    int m_28;                  // numHashBytes
+    int m_2c;                  // mc
+    int m_30;
+    int m_34;                  // writeEndMark
+};
+
+void Func0048BA90(CProps424 *p)
+{
+    int level = p->m_0;
+    if (level < 0) {
+        level = 5;
+        p->m_0 = level;
+    }
+    if (p->m_4 == 0) {
+        if (level <= 5)
+            p->m_4 = (unsigned int)1 << (level * 2 + 14);
+        else
+            p->m_4 = level == 6 ? (unsigned int)1 << 25
+                                : (unsigned int)1 << 26;
+    } else if (p->m_c == 0 && p->m_4 > p->m_8) {
+        unsigned int dictSize = p->m_8;
+        int i;
+        for (i = 11; i <= 30; i++) {
+            if (dictSize <= ((unsigned int)2 << i)) {
+                p->m_4 = (unsigned int)2 << i;
+                break;
+            }
+            if (dictSize <= ((unsigned int)3 << i)) {
+                p->m_4 = (unsigned int)3 << i;
+                break;
+            }
+        }
+    }
+    if (p->m_10 < 0)
+        p->m_10 = 3;
+    if (p->m_14 < 0)
+        p->m_14 = 0;
+    if (p->m_18 < 0)
+        p->m_18 = 2;
+    if (p->m_1c < 0)
+        p->m_1c = level >= 5 ? 1 : 0;
+    if (p->m_20 < 0)
+        p->m_20 = level >= 7 ? 64 : 32;
+    if (p->m_24 < 0)
+        p->m_24 = p->m_1c != 0 ? 1 : 0;
+    if (p->m_28 < 0)
+        p->m_28 = 4;
+    if (p->m_2c == 0)
+        p->m_2c = ((p->m_20 >> 1) + 16) >> (p->m_24 ? 0 : 1);
+    if (p->m_34 < 0)
+        p->m_34 = 1;
+}
