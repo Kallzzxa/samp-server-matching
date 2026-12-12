@@ -1,0 +1,602 @@
+// Decompiled small self-contained functions from samp-server.exe
+// (SA-MP 0.3.DL-R1), batch 26: unchecked functions in
+// 0x004A0000-0x004AFFFF (samp-server focus, mostly CRT). Class names
+// are placeholders encoding the function address; owning modules are
+// not identified yet. Each function is verified byte-identical
+// against asm/text/func_XXXXXXXX.s in CI before it is recorded in
+// config/matched.txt. CRT code is /Os-shaped, so the whole batch is
+// wrapped in #pragma optimize("s", on) (restored at the bottom);
+// ebp-frame functions additionally use #pragma optimize("y", off).
+//
+// Families: unlock constant wrappers, free/operator-new thunks,
+// errno/doserrno mapping, io-handle table access, locale helpers,
+// long-double mantissa helpers, FP classification, per-thread data
+// init, security cookie init, and EH frame list unlink.
+#pragma optimize("s", on)
+
+extern void Helper004A39BA(int n);
+extern void Helper004A33DE(int n);
+extern void Helper0049F666(void *p);
+extern void Helper004A1368(void *p);
+extern void *Helper004A12F1(unsigned int n);
+extern int *Helper004A5F9B();
+extern int *Helper004A5FA4();
+extern void Helper004A9E8D();
+
+struct CMbc26 {
+    char _pad[8];
+    int m_8;
+    char _pad2[0x1d - 0xc];
+    unsigned char m_1d[256];
+};
+
+struct CPtd26 {
+    int m_0;
+    int m_4;
+    int m_8;
+    int m_c;
+    char _pad[0x14 - 0x10];
+    int m_14;
+    char _pad2[0x54 - 0x18];
+    void *m_54;
+    char _pad3[0x60 - 0x58];
+    CMbc26 *m_60;
+    char _pad4[0x88 - 0x64];
+    void *m_88;
+};
+
+struct CLoc26 {
+    char _pad[4];
+    int m_4;
+    char _pad2[0x14 - 0x8];
+    int m_14;
+    char _pad3[0x28 - 0x18];
+    int m_28;
+    char _pad4[0x48 - 0x2c];
+    unsigned short *m_48;
+};
+
+struct CIo26 {
+    void *m_0;
+    unsigned char m_4;
+    char _pad[36 - 5];
+};
+
+struct CLconv26 {
+    char *m_0;
+    char *m_4;
+    char *m_8;
+};
+
+extern CPtd26 *Helper004A577D();
+extern CMbc26 *Helper004ACFCC();
+extern unsigned char *Helper0049FB60(const unsigned char *s,
+                                     unsigned int c);
+extern int Helper004AF8A2(unsigned int a, unsigned int b,
+                          unsigned int *out);
+extern int Helper004AD47A(unsigned int *m, int bit);
+extern int Helper004AD4AC(unsigned int *m, int bit);
+extern double Helper004AB6D7(int a, int b, double x, double y,
+                             double z, int c);
+extern int Helper004AB897(int a, int b);
+extern int Helper004A250B(double x);
+extern double Helper004ADF5D(double x);
+extern void Helper004AD79E(double *out, const char *s);
+extern void Helper004AD7DB(int *out, const char *s);
+extern void Helper004A7171(void *a, void *b, void *c, void *d);
+extern void Helper004A7279(void *a, void *b, void *c);
+extern void Helper004A72DB(void *a, void *b, void *c, void *d);
+extern int Helper004AC853(int a, char *b, int c, unsigned short *d,
+                          int e, int f, int g);
+extern void *Helper004A1F7C(unsigned int n, unsigned int size);
+
+extern __declspec(dllimport) unsigned long __stdcall Import004B20BC();
+extern __declspec(dllimport) void __stdcall Import004B20C4(void *p);
+extern __declspec(dllimport) unsigned long __stdcall Import004B21BC();
+extern __declspec(dllimport) unsigned long __stdcall Import004B20B8();
+extern __declspec(dllimport) void __stdcall Import004B20B4(void *p);
+extern __declspec(dllimport) int __stdcall Import004B2058(
+    int cp, int flags, const unsigned short *w, int nw, char *s,
+    int ns, void *def, int *used);
+extern __declspec(dllimport) void __stdcall Import004B2180(int which,
+                                                           void *h);
+extern __declspec(dllimport) unsigned long __stdcall Import004B2068();
+extern __declspec(dllimport) void __stdcall Import004B2200(
+    unsigned long err);
+
+extern unsigned int g_004EC7B4;
+extern int g_004ECBA8;
+extern CLconv26 *g_004ECA54;
+extern CLconv26 g_004ECA24;
+extern CMbc26 *g_0051C6D4;
+extern int g_004EC1E4;
+extern unsigned int g_004EC4D4;
+extern void *(__stdcall *g_0051C3B0)(unsigned int idx);
+extern int (__stdcall *g_0051C3B4)(unsigned int idx, void *p);
+extern CIo26 *g_0051C940[];
+extern unsigned int g_0051C938;
+extern char g_004EC7C0;
+
+struct CDosErr26 {
+    unsigned int m_0;
+    int m_4;
+};
+
+extern CDosErr26 g_004EC4D8[];
+
+// ---- trivial / thunk wrappers ----
+void Func004A0256() {}
+int Func004ADF5A() { return 0; }
+void Func004A1368(void *p) { Helper0049F666(p); }
+void Func004A2241(void *p) { Helper004A1368(p); }
+void *Func004A22FB(unsigned int n) { return Helper004A12F1(n); }
+unsigned long Func004A69E8() { return Import004B20BC(); }
+
+// ---- unlock constant wrappers ----
+void Func004A2026() { Helper004A39BA(4); }
+void Func004A2804() { Helper004A39BA(8); }
+void Func004A573B() { Helper004A39BA(12); }
+void Func004A592C() { Helper004A39BA(12); }
+void Func004A6139() { Helper004A39BA(1); }
+void Func004A6AF2() { Helper004A39BA(1); }
+void Func004A8F17() { Helper004A39BA(7); }
+void Func004A9364() { Helper004A39BA(6); }
+void Func004AA01E() { Helper004A39BA(4); }
+void Func004AC337() { Helper004A39BA(10); }
+void Func004AC43B() { Helper004A39BA(10); }
+void Func004AC4D5() { Helper004A39BA(11); }
+void Func004AD032() { Helper004A39BA(13); }
+void Func004AD312() { Helper004A39BA(13); }
+void Func004AD9B5() { Helper004A33DE(2); }
+
+// 0x004a8a28 (double exponent-field test)
+int Func004A8A28(double x)
+{
+    int hi = ((int *)&x)[1] & 0x7ff00000;
+    if (hi == 0x7ff00000) {
+        return ((int *)&x)[1];
+    }
+    return hi;
+}
+
+// 0x004ab078 (__set_exp)
+#pragma optimize("y", off)
+extern "C" double _set_exp(double x, int e)
+{
+    double y = x;
+    ((unsigned short *)&y)[3] =
+        (unsigned short)(((e + 0x3fe) << 4) |
+                         (((unsigned short *)&x)[3] & 0x800f));
+    return y;
+}
+#pragma optimize("y", on)
+
+// 0x004a7068 (__fassign)
+#pragma optimize("y", off)
+extern "C" void _fassign(int flag, void *dest, const char *value)
+{
+    double d;
+    if (flag) {
+        Helper004AD79E(&d, value);
+        *(double *)dest = d;
+    } else {
+        Helper004AD7DB(&flag, value);
+        *(int *)dest = flag;
+    }
+}
+#pragma optimize("y", on)
+
+// 0x004a73d8 (__ms_p5_test_fdiv)
+#pragma optimize("y", off)
+extern "C" int _ms_p5_test_fdiv(void)
+{
+    double y = 3145727.0;
+    double x = 4195835.0;
+    double z = x - (x / y) * y;
+    return z > 0.0;
+}
+#pragma optimize("y", on)
+
+// 0x004a7375 (__cfltcvt)
+#pragma optimize("y", off)
+extern "C" void _cfltcvt(void *a, void *b, int fmt, void *d, void *e)
+{
+    if (fmt == 'e' || fmt == 'E') {
+        Helper004A7171(a, b, d, e);
+    } else if (fmt == 'f') {
+        Helper004A7279(a, b, d);
+    } else {
+        Helper004A72DB(a, b, d, e);
+    }
+}
+#pragma optimize("y", on)
+
+// 0x004a16a3 (_FindAndUnlinkFrame)
+extern "C" void FindAndUnlinkFrame(void *frame)
+{
+    if (Helper004A577D()->m_88 == frame) {
+        Helper004A577D()->m_88 = ((void **)frame)[1];
+        return;
+    }
+    void **node = (void **)Helper004A577D()->m_88;
+    while (node[1]) {
+        if (node[1] == frame) {
+            node[1] = ((void **)frame)[1];
+            return;
+        }
+        node = (void **)node[1];
+    }
+    Helper004A9E8D();
+}
+
+// 0x004ad4ac (__IncMan)
+extern "C" void _IncMan(unsigned int *m, int bit)
+{
+    int i = bit / 32;
+    int carry = Helper004AF8A2(m[i], 1u << (31 - (bit % 32)), &m[i]);
+    for (i--; i >= 0 && carry; i--) {
+        carry = Helper004AF8A2(m[i], 1, &m[i]);
+    }
+}
+
+// 0x004ab775 (__handle_qnan1)
+#pragma optimize("y", off)
+extern "C" double _handle_qnan1(int code, double x, int cw)
+{
+    if (!g_004ECBA8) {
+        return Helper004AB6D7(1, code, x, 0.0, x, cw);
+    }
+    *Helper004A5F9B() = 0x21;
+    Helper004AB897(cw, 0xffff);
+    return x;
+}
+#pragma optimize("y", on)
+
+// 0x004ab0a2 (__sptype)
+#pragma optimize("y", off)
+extern "C" int _sptype(double x)
+{
+    unsigned int hi = ((unsigned int *)&x)[1];
+    unsigned int lo = ((unsigned int *)&x)[0];
+    if (hi == 0x7ff00000 && lo == 0) {
+        return 1;
+    }
+    if (hi == 0xfff00000 && lo == 0) {
+        return 2;
+    }
+    int w = *(int *)((char *)&x + 6) & 0x7ff8;
+    if ((short)w == 0x7ff8) {
+        return 3;
+    }
+    if ((short)w == 0x7ff0 && ((hi & 0x7ffff) || lo)) {
+        return 4;
+    }
+    return 0;
+}
+#pragma optimize("y", on)
+
+// 0x004af8c3 (___add_12)
+extern "C" void __add_12(unsigned int *m, unsigned int *s)
+{
+    if (Helper004AF8A2(m[0], s[0], &m[0])) {
+        if (Helper004AF8A2(m[1], 1, &m[1])) {
+            m[2]++;
+        }
+    }
+    if (Helper004AF8A2(m[1], s[1], &m[1])) {
+        m[2]++;
+    }
+    Helper004AF8A2(m[2], s[2], &m[2]);
+}
+
+// 0x004acb9d (___free_lconv_num)
+extern "C" void __free_lconv_num(CLconv26 *p)
+{
+    if (!p) {
+        return;
+    }
+    if (p->m_0 != g_004ECA54->m_0 && p->m_0 != g_004ECA24.m_0) {
+        Helper0049F666(p->m_0);
+    }
+    if (p->m_4 != g_004ECA54->m_4 && p->m_4 != g_004ECA24.m_4) {
+        Helper0049F666(p->m_4);
+    }
+    if (p->m_8 != g_004ECA54->m_8 && p->m_8 != g_004ECA24.m_8) {
+        Helper0049F666(p->m_8);
+    }
+}
+
+// 0x004ac7cc (___wctomb_mt)
+#pragma optimize("y", off)
+extern "C" int __wctomb_mt(CLoc26 *loc, char *s, unsigned short wc)
+{
+    if (!s) {
+        return 0;
+    }
+    if (!loc->m_14) {
+        if (wc > 0xff) {
+            *Helper004A5F9B() = 0x2a;
+            return -1;
+        }
+        *s = (char)wc;
+        return 1;
+    }
+    int used = 0;
+    int r = Import004B2058(loc->m_4, 0, &wc, 1, s, loc->m_28, 0,
+                           &used);
+    if (r == 0 || used) {
+        *Helper004A5F9B() = 0x2a;
+        return -1;
+    }
+    return r;
+}
+#pragma optimize("y", on)
+
+// 0x004af298 (___security_init_cookie)
+#pragma optimize("y", off)
+extern "C" void __security_init_cookie(void)
+{
+    if (g_004EC7B4 == 0 || g_004EC7B4 == 0xbb40e64e) {
+        struct {
+            unsigned int m_0;
+            unsigned int m_4;
+        } t1, t2;
+        Import004B20C4(&t1);
+        unsigned int cookie = t1.m_4 ^ t1.m_0;
+        cookie ^= Import004B20BC();
+        cookie ^= Import004B21BC();
+        cookie ^= Import004B20B8();
+        Import004B20B4(&t2);
+        cookie ^= t2.m_4 ^ t2.m_0;
+        g_004EC7B4 = cookie;
+        if (!cookie) {
+            g_004EC7B4 = 0xbb40e64e;
+        }
+    }
+}
+#pragma optimize("y", on)
+
+// 0x004a69ee (__mbsrchr)
+#pragma optimize("y", off)
+extern "C" unsigned char *_mbsrchr(const unsigned char *s,
+                                    unsigned int c)
+{
+    CMbc26 *info = Helper004A577D()->m_60;
+    if (info != g_0051C6D4) {
+        info = Helper004ACFCC();
+    }
+    if (info->m_8 == 0) {
+        return Helper0049FB60(s, c);
+    }
+    const unsigned char *last = 0;
+    const unsigned char *p = s;
+    for (;;) {
+        unsigned char ch = *p;
+        unsigned int cval = ch;
+        if (info->m_1d[cval] & 4) {
+            p++;
+            ch = *p;
+            if (ch) {
+                cval = (cval << 8) | ch;
+                if (c == cval) {
+                    last = p - 1;
+                }
+            } else if (!last) {
+                last = p;
+            }
+        } else if (c == cval) {
+            last = p;
+        }
+        p++;
+        if (!ch) {
+            break;
+        }
+    }
+    return (unsigned char *)last;
+}
+#pragma optimize("y", on)
+
+// 0x004af836 (__setmode_lk)
+extern "C" int _setmode_lk(int fd, int mode)
+{
+    CIo26 *e = &g_0051C940[fd >> 5][fd & 31];
+    int old = e->m_4 & 0x80;
+    if (mode == 0x8000) {
+        e->m_4 &= 0x7f;
+    } else if (mode == 0x4000) {
+        e->m_4 |= 0x80;
+    } else {
+        *Helper004A5F9B() = 0x16;
+        return -1;
+    }
+    return old ? 0x4000 : 0x8000;
+}
+
+// 0x004a8b2c (__d_inttype)
+#pragma optimize("y", off)
+extern "C" int _d_inttype(double x)
+{
+    if (Helper004A250B(x) & 0x90) {
+        return 0;
+    }
+    double r = Helper004ADF5D(x);
+    if (x != r) {
+        return 0;
+    }
+    double q = x / 2.0;
+    if (q == Helper004ADF5D(q)) {
+        return 2;
+    }
+    return 1;
+}
+#pragma optimize("y", on)
+
+// 0x004a577d (__getptd)
+extern "C" CPtd26 *_getptd(void)
+{
+    unsigned long err = Import004B2068();
+    CPtd26 *ptd = (CPtd26 *)g_0051C3B0(g_004EC4D4);
+    if (!ptd) {
+        ptd = (CPtd26 *)Helper004A1F7C(1, 0x8c);
+        if (!ptd || !g_0051C3B4(g_004EC4D4, ptd)) {
+            Helper004A33DE(16);
+        } else {
+            ptd->m_54 = &g_004EC7C0;
+            ptd->m_14 = 1;
+            ptd->m_0 = (int)Import004B21BC();
+            ptd->m_4 = -1;
+        }
+    }
+    Import004B2200(err);
+    return ptd;
+}
+
+// 0x004ad4f9 (__RoundMan)
+#pragma optimize("y", off)
+extern "C" int _RoundMan(unsigned int *m, int bit)
+{
+    int carry = 0;
+    int i = bit - 1;
+    int idx = bit / 32;
+    int shift = 31 - (bit % 32);
+    if (m[idx] & (1u << shift)) {
+        if (!Helper004AD47A(m, bit)) {
+            carry = Helper004AD4AC(m, i);
+        }
+    }
+    m[idx] &= -1 << shift;
+    for (int j = idx + 1; j < 3; j++) {
+        m[j] = 0;
+    }
+    return carry;
+}
+#pragma optimize("y", on)
+
+// 0x004a5fad (__dosmaperr)
+extern "C" void _dosmaperr(unsigned int err)
+{
+    Helper004A577D()->m_c = (int)err;
+    for (unsigned int i = 0; i < 0x2d; i++) {
+        if (err == g_004EC4D8[i].m_0) {
+            Helper004A577D()->m_8 = g_004EC4D8[i].m_4;
+            return;
+        }
+    }
+    if (err >= 0x13 && err <= 0x24) {
+        Helper004A577D()->m_8 = 0xd;
+    } else if (err >= 0xbc && err <= 0xca) {
+        Helper004A577D()->m_8 = 8;
+    } else {
+        Helper004A577D()->m_8 = 0x16;
+    }
+}
+
+// 0x004a5501 (___isctype_mt)
+#pragma optimize("y", off)
+extern "C" int __isctype_mt(CLoc26 *loc, int c, int mask)
+{
+    if ((unsigned int)(c + 1) <= 0x100) {
+        return loc->m_48[c] & mask;
+    }
+    char buf[3];
+    int n;
+    if (loc->m_48[(unsigned char)(c >> 8)] & 0x8000) {
+        buf[0] = (char)(c >> 8);
+        buf[1] = (char)c;
+        buf[2] = 0;
+        n = 2;
+    } else {
+        buf[0] = (char)c;
+        buf[1] = 0;
+        n = 1;
+    }
+    unsigned short type;
+    if (!Helper004AC853(1, buf, n, &type, loc->m_4, loc->m_14, 1)) {
+        return 0;
+    }
+    return type & mask;
+}
+#pragma optimize("y", on)
+
+// 0x004ac164 (__set_osfhnd)
+extern "C" int _set_osfhnd(int fd, void *handle)
+{
+    if ((unsigned int)fd < g_0051C938) {
+        CIo26 *e = &g_0051C940[fd >> 5][fd & 31];
+        if (e->m_0 == (void *)-1) {
+            if (g_004EC1E4 == 1) {
+                switch (fd) {
+                case 0:
+                    Import004B2180(-10, handle);
+                    break;
+                case 1:
+                    Import004B2180(-11, handle);
+                    break;
+                case 2:
+                    Import004B2180(-12, handle);
+                    break;
+                }
+            }
+            e->m_0 = handle;
+            return 0;
+        }
+    }
+    *Helper004A5F9B() = 9;
+    *Helper004A5FA4() = 0;
+    return -1;
+}
+
+// 0x004ac1e0 (__free_osfhnd)
+extern "C" int _free_osfhnd(int fd)
+{
+    if ((unsigned int)fd < g_0051C938) {
+        CIo26 *e = &g_0051C940[fd >> 5][fd & 31];
+        if ((e->m_4 & 1) && e->m_0 != (void *)-1) {
+            if (g_004EC1E4 == 1) {
+                switch (fd) {
+                case 0:
+                    Import004B2180(-10, 0);
+                    break;
+                case 1:
+                    Import004B2180(-11, 0);
+                    break;
+                case 2:
+                    Import004B2180(-12, 0);
+                    break;
+                }
+            }
+            e->m_0 = (void *)-1;
+            return 0;
+        }
+    }
+    *Helper004A5F9B() = 9;
+    *Helper004A5FA4() = 0;
+    return -1;
+}
+
+// 0x004ad59f (__ShrMan)
+#pragma optimize("y", off)
+extern "C" void _ShrMan(unsigned int *m, int bit)
+{
+    int words = bit / 32;
+    int rem = bit % 32;
+    unsigned int mask = ~(-1 << rem);
+    int shift = 32 - rem;
+    unsigned int carry = 0;
+    for (int i = 0; i < 3; i++) {
+        unsigned int v = m[i];
+        unsigned int low = v & mask;
+        m[i] = (v >> rem) | carry;
+        carry = low << shift;
+    }
+    for (int i = 2; i >= 0; i--) {
+        if (i >= words) {
+            m[i] = m[i - words];
+        } else {
+            m[i] = 0;
+        }
+    }
+}
+#pragma optimize("y", on)
+
+#pragma optimize("t", on)
