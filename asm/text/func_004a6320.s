@@ -1,4 +1,4 @@
-; _memcpy @ 0x004a6320, 723 bytes
+; _memcpy @ 0x004a6320, 829 bytes
 004a6320  55                       PUSH EBP
 004a6321  8b ec                    MOV EBP,ESP
 004a6323  57                       PUSH EDI
@@ -70,6 +70,10 @@
 004a63f2  72 88                    JC 0x004a637c
 004a63f4  f3 a5                    MOVSD.REP ES:EDI,ESI
 004a63f6  ff 24 95 6c 64 4a 00     JMP dword ptr [EDX*0x4 + 0x4a646c]
+; jump table bytes 0x004a63fd..0x004a6420 (from original binary)
+004a63fd  8d 49 00 63 64 4a 00 50 64 4a 00 48 64 4a 00 40 
+004a640d  64 4a 00 38 64 4a 00 30 64 4a 00 28 64 4a 00 20 
+004a641d  64 4a 00 
 004a6420  8b 44 8e e4              MOV EAX,dword ptr [ESI + ECX*0x4 + -0x1c]
 004a6424  89 44 8f e4              MOV dword ptr [EDI + ECX*0x4 + -0x1c],EAX
 004a6428  8b 44 8e e8              MOV EAX,dword ptr [ESI + ECX*0x4 + -0x18]
@@ -88,6 +92,9 @@
 004a645f  03 f0                    ADD ESI,EAX
 004a6461  03 f8                    ADD EDI,EAX
 004a6463  ff 24 95 6c 64 4a 00     JMP dword ptr [EDX*0x4 + 0x4a646c]
+; jump table bytes 0x004a646a..0x004a647c (from original binary)
+004a646a  8b ff 7c 64 4a 00 84 64 4a 00 90 64 4a 00 a4 64 
+004a647a  4a 00 
 004a647c  8b 45 08                 MOV EAX,dword ptr [EBP + 0x8]
 004a647f  5e                       POP ESI
 004a6480  5f                       POP EDI
@@ -193,6 +200,10 @@
 004a658f  f3 a5                    MOVSD.REP ES:EDI,ESI
 004a6591  fc                       CLD
 004a6592  ff 24 95 08 66 4a 00     JMP dword ptr [EDX*0x4 + 0x4a6608]
+; jump table bytes 0x004a6599..0x004a65bc (from original binary)
+004a6599  8d 49 00 bc 65 4a 00 c4 65 4a 00 cc 65 4a 00 d4 
+004a65a9  65 4a 00 dc 65 4a 00 e4 65 4a 00 ec 65 4a 00 ff 
+004a65b9  65 4a 00 
 004a65bc  8b 44 8e 1c              MOV EAX,dword ptr [ESI + ECX*0x4 + 0x1c]
 004a65c0  89 44 8f 1c              MOV dword ptr [EDI + ECX*0x4 + 0x1c],EAX
 004a65c4  8b 44 8e 18              MOV EAX,dword ptr [ESI + ECX*0x4 + 0x18]
@@ -211,6 +222,9 @@
 004a65fb  03 f0                    ADD ESI,EAX
 004a65fd  03 f8                    ADD EDI,EAX
 004a65ff  ff 24 95 08 66 4a 00     JMP dword ptr [EDX*0x4 + 0x4a6608]
+; jump table bytes 0x004a6606..0x004a6618 (from original binary)
+004a6606  8b ff 18 66 4a 00 20 66 4a 00 30 66 4a 00 44 66 
+004a6616  4a 00 
 004a6618  8b 45 08                 MOV EAX,dword ptr [EBP + 0x8]
 004a661b  5e                       POP ESI
 004a661c  5f                       POP EDI
