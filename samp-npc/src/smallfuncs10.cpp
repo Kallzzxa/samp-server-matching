@@ -76,19 +76,19 @@ CUnk0040F2F0::CUnk0040F2F0()
 // 0x004102c0
 extern int Helper0040F540(int a);
 
-#pragma optimize("s", on)
 int Func004102C0(int *p)
 {
-    return Helper0040F540(*p);
+    int v = *p;
+    return Helper0040F540(v);
 }
-#pragma optimize("", on)
 
 // 0x004102d0
 extern int Helper0040F450(int a);
 
 int Func004102D0(int *p)
 {
-    return Helper0040F450(*p);
+    int v = *p;
+    return Helper0040F450(v);
 }
 
 // 0x00421150
@@ -120,7 +120,8 @@ void Func004262A6()
     Helper004261B2(0, 1, 1);
 }
 
-void Func00426275(int a)
+#pragma optimize("s", on)
+__declspec(noinline) void Func00426275(int a)
 {
     Helper004261B2(a, 0, 0);
 }
@@ -129,6 +130,7 @@ void Func00426286(int a)
 {
     Helper004261B2(a, 1, 0);
 }
+#pragma optimize("", on)
 
 // 0x00415a40
 struct CBase00415A40 {
@@ -169,7 +171,15 @@ CUnk00402430::CUnk00402430()
 }
 
 // 0x00402680 (derived ctor, base is 0x00402430 shape)
-struct CUnk00402680 : CUnk00402430 {
+struct CBase00402680 {
+    virtual ~CBase00402680();
+    int m_4;
+    int m_8;
+    int m_c;
+    CBase00402680();
+};
+
+struct CUnk00402680 : CBase00402680 {
     CUnk00402680();
 };
 
@@ -198,10 +208,12 @@ struct CUnk0040FFA0 {
     bool Wrap();
 };
 
+#pragma optimize("s", on)
 bool CUnk0040FFA0::Wrap()
 {
     return m_sub.Helper() != 0;
 }
+#pragma optimize("", on)
 
 // 0x0041bd70 / 0x0041bd90 / 0x0041bdb0
 struct CObj0041BD70 {
@@ -307,13 +319,15 @@ int Func00425E7D(int a)
 struct CSub00416AF0 {
     virtual void V0();
     virtual void V1();
-    virtual void __stdcall V2(int a, int b);
+    virtual void V2(int a, int b);
 };
 
 struct CUnk00416AF0 {
     CSub00416AF0 *m_p;
     void Wrap();
 };
+
+__declspec(noreturn) void Func00426275(int a);
 
 void CUnk00416AF0::Wrap()
 {
@@ -338,10 +352,12 @@ int Func0041FC20(CObj0041FC20 *p, int v)
 // 0x004256de
 extern int Helper00425682(int a, int b, int c);
 
+#pragma optimize("s", on)
 int Func004256DE(int a, int b)
 {
     return Helper00425682(a, b, 0x40);
 }
+#pragma optimize("", on)
 
 // 0x00429700
 struct CObj00429700 {
@@ -360,7 +376,13 @@ void Func00429700(CObj00429700 *p)
 }
 
 // 0x00410220 (derived ctor, base is 0x0040f2f0 shape)
-struct CUnk00410220 : CUnk0040F2F0 {
+struct CBase00410220 {
+    char _pad[4];
+    CSub0040F2F0 m_sub;
+    CBase00410220();
+};
+
+struct CUnk00410220 : CBase00410220 {
     char _pad[8];
     int m_10;
     int m_14;
@@ -424,7 +446,7 @@ int Func00423A00(void *amx)
 extern int g_arr004424D8[];
 extern int (__stdcall *g_pfn00435020)(int a);
 
-#pragma optimize("s", on)
+#pragma optimize("y", off)
 int Func00427965(int i)
 {
     return g_pfn00435020(g_arr004424D8[i * 2]);
@@ -449,7 +471,7 @@ struct CUnk00426630 {
 };
 
 #pragma optimize("s", on)
-CUnk00426630::~CUnk00426630()
+__declspec(noinline) CUnk00426630::~CUnk00426630()
 {
     if (m_8) {
         Helper0042458D(m_4);
@@ -461,13 +483,15 @@ CUnk00426630::~CUnk00426630()
 extern int Helper004311EB(int a, int b, char *s);
 extern char g_sz00442FA0[];
 
+#pragma optimize("s", on)
 int Func00431343(int a, int b)
 {
     return Helper004311EB(a, b, g_sz00442FA0);
 }
+#pragma optimize("", on)
 
 // 0x00402550
-extern void Helper00402450(void *p, char *s);
+extern void __stdcall Helper00402450(void *p, char *s);
 extern char g_sz0044345C[];
 
 char *__stdcall Func00402550(void *p)
@@ -484,14 +508,17 @@ struct CObj00426C2F {
 
 extern int Helper0042C43F(int a, int b, int c, int d);
 
+#pragma optimize("s", on)
 int Func00426C2F(int a, CObj00426C2F *b)
 {
     return Helper0042C43F(a, b->m_0, b->m_4, 0);
 }
+#pragma optimize("", on)
 
 // 0x004309b2
 extern int (__stdcall *g_pfn00435090)(int a);
 
+#pragma optimize("s", on)
 int Func004309B2(int a)
 {
     int r = 1;
@@ -500,8 +527,10 @@ int Func004309B2(int a)
     }
     return r;
 }
+#pragma optimize("", on)
 
 // 0x00431157
+#pragma optimize("s", on)
 int Func00431157(int *p)
 {
     for (int i = 0; i < 3; i++) {
@@ -511,6 +540,7 @@ int Func00431157(int *p)
     }
     return 1;
 }
+#pragma optimize("", on)
 
 // 0x0043113c
 #pragma optimize("s", on)
@@ -518,7 +548,9 @@ void Func0043113C(int *dst, int *src)
 {
     int n = 3;
     do {
-        *dst++ = *src++;
+        *dst = *src;
+        dst++;
+        src++;
     } while (--n);
 }
 #pragma optimize("", on)
@@ -539,7 +571,7 @@ int Func0042EF11(unsigned char a)
     if (a & 1) {
         return 3;
     }
-    return (a & 2) << 1;
+    return ((int)a & 2) << 1;
 }
 #pragma optimize("", on)
 
@@ -552,8 +584,8 @@ struct CBig004331C8 {
 
 void Func004331C8(CBig004331C8 *p)
 {
-    unsigned int m4 = p->m_4;
     unsigned int m8 = p->m_8;
+    unsigned int m4 = p->m_4;
     p->m_4 = (m4 >> 1) | (m8 << 31);
     p->m_0 = (p->m_0 >> 1) | (m4 << 31);
     p->m_8 = m8 >> 1;
@@ -566,6 +598,7 @@ struct CBig0043319A {
     unsigned int m_8;
 };
 
+#pragma optimize("s", on)
 void Func0043319A(CBig0043319A *p)
 {
     unsigned int m0 = p->m_0;
@@ -574,6 +607,7 @@ void Func0043319A(CBig0043319A *p)
     p->m_4 = (m4 << 1) | (m0 >> 31);
     p->m_8 = (p->m_8 << 1) | (m4 >> 31);
 }
+#pragma optimize("", on)
 
 // 0x00426744
 struct CObj00426744 {
@@ -642,6 +676,7 @@ extern int g_i004427AC;
 extern int Helper0042A1F1(void *a, int b, void *c, int d, int e, int f,
                           CObj00424CAC *g, int h);
 
+#pragma optimize("s", on)
 int Func00424CAC(void *a, CObj00424CAC *b)
 {
     if (b->m_8 != g_i004427AC) {
@@ -650,6 +685,7 @@ int Func00424CAC(void *a, CObj00424CAC *b)
     }
     return Helper0042A1F1(a, b->m_10, a, 0, b->m_c, b->m_14, b, 0);
 }
+#pragma optimize("", on)
 
 // 0x004303f0
 #pragma optimize("s", on)
@@ -699,15 +735,13 @@ int Func004254B0(CFile004254B0 *f)
 {
     int r = -1;
     if (f->m_c & 0x83) {
-        Helper004266E7(f);
-        r = Helper0042A7C5(f);
-        if (Helper0042A72A(f->m_10) >= 0) {
-            if (f->m_1c) {
-                Helper0042458D(f->m_1c);
-                f->m_1c = 0;
-            }
-        } else {
+        r = Helper004266E7(f);
+        Helper0042A7C5(f);
+        if (Helper0042A72A(f->m_10) < 0) {
             r = -1;
+        } else if (f->m_1c) {
+            Helper0042458D(f->m_1c);
+            f->m_1c = 0;
         }
     }
     f->m_c = 0;
@@ -731,9 +765,12 @@ int Func0041C2A0(void *amx, int *params)
 }
 
 // 0x0043311b
+#pragma optimize("s", on)
 int Func0043311B(unsigned int a, unsigned int b, unsigned int *out)
 {
     unsigned int c = a + b;
+    int r = c < a || c < b;
     *out = c;
-    return c < a || c < b;
+    return r;
 }
+#pragma optimize("", on)

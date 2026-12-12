@@ -860,8 +860,8 @@ struct CUnk00404090 {
 void CUnk00404090::Wrap(char *s, int v)
 {
     if (s) {
-        char c = *s;
-        if (c && v) {
+        int c = *s;
+        if ((char)c && v) {
             ((CInner00404090 *)((char *)this + 0x801))->Helper(c, v, 0);
         }
     }
@@ -1334,7 +1334,7 @@ void *CUnk0040F3B0::Pop()
         return operator new(0x151);
     }
     void *p = m_pp4[m_count - 1];
-    m_count--;
+    m_count -= 1;
     return p;
 }
 
@@ -1750,7 +1750,7 @@ void CUnk0041C6A0::Erase(CNode0041C6A0 *p)
 
 // 0x00415ce0
 struct CObj00415CE0 {
-    void Destroy();
+    ~CObj00415CE0();
 };
 
 extern int g_count00415CE0;
@@ -1759,11 +1759,7 @@ extern CObj00415CE0 *g_p00415CE0;
 void Release00415CE0()
 {
     if (g_count00415CE0 > 0 && --g_count00415CE0 == 0) {
-        CObj00415CE0 *p = g_p00415CE0;
-        if (p) {
-            p->Destroy();
-            operator delete(p);
-        }
+        delete g_p00415CE0;
         g_p00415CE0 = 0;
     }
 }

@@ -159,10 +159,10 @@ int Func00401A17(char *buf, const char *fmt, ...)
     f.m_p0 = buf;
     int result = Other004023F0(&f, fmt, (char *)(&fmt + 1));
     if (buf) {
-        if (--f.m_i4 < 0) {
-            Other0040224C(0, &f);
-        } else {
+        if (--f.m_i4 >= 0) {
             *f.m_p0 = 0;
+        } else {
+            Other0040224C(0, &f);
         }
     }
     return result;
@@ -219,14 +219,13 @@ void Func00406062()
         CPair00406062 a;
         CPair00406062 b;
         g_Query00406062(&a);
-        unsigned int v = a.m_hi ^ a.m_lo;
+        unsigned int v = a.m_lo ^ a.m_hi;
         v ^= g_Pid00406062();
         v ^= g_Tid00406062();
         v ^= g_Tick00406062();
         g_FileTime00406062(&b);
-        v ^= b.m_hi ^ b.m_lo;
-        g_cookie00406062 = v;
-        if (!v) {
+        v ^= b.m_lo ^ b.m_hi;
+        if (!(g_cookie00406062 = v)) {
             g_cookie00406062 = 0xbb40e64e;
         }
     }
@@ -234,8 +233,10 @@ void Func00406062()
 
 // 0x00402f50 (run onexit tables)
 extern int (__cdecl *g_fn00402F50)(int v);
-extern int (*g_t100402F50[4])();
-extern int (*g_t200402F50[2])();
+extern int (*g_t1b00402F50)();
+extern int (*g_t1e00402F50)();
+extern int (*g_t2b00402F50)();
+extern int (*g_t2e00402F50)();
 extern int Helper00403A1F();
 
 int Func00402F50(int v)
@@ -245,7 +246,7 @@ int Func00402F50(int v)
     }
     int result = 0;
     int (**p)();
-    for (p = g_t100402F50; p < g_t100402F50 + 4; p++) {
+    for (p = &g_t1b00402F50; p < &g_t1e00402F50; p++) {
         if (result) {
             break;
         }
@@ -257,7 +258,7 @@ int Func00402F50(int v)
         return result;
     }
     Func004054DE((int)Helper00403A1F);
-    for (p = g_t200402F50; p < g_t200402F50 + 2; p++) {
+    for (p = &g_t2b00402F50; p < &g_t2e00402F50; p++) {
         if (*p) {
             (*p)();
         }
@@ -274,11 +275,12 @@ extern void *Other0040444C(unsigned int size);
 extern void *(__stdcall *g_HeapAlloc00405F86)(void *heap, int flags,
                                                unsigned int size);
 extern int Other00404CB5(unsigned int size);
+extern void *Other00406500(void *dst, int c, unsigned int size);
 
 void *Func00405F86(unsigned int num, unsigned int size)
 {
-    unsigned int total = num * size;
-    unsigned int alloc = total;
+    unsigned int alloc = num * size;
+    unsigned int total = alloc;
     if (!alloc) {
         alloc = 1;
     }
@@ -290,7 +292,7 @@ void *Func00405F86(unsigned int num, unsigned int size)
                 if (total <= g_max00405F86) {
                     p = Other0040444C(total);
                     if (p) {
-                        memset(p, 0, total);
+                        Other00406500(p, 0, total);
                         break;
                     }
                 }
@@ -300,10 +302,10 @@ void *Func00405F86(unsigned int num, unsigned int size)
                 break;
             }
         }
-        if (!g_newmode00405F86 || !Other00404CB5(alloc)) {
-            break;
+        if (g_newmode00405F86 && Other00404CB5(alloc)) {
+            continue;
         }
-        p = 0;
+        break;
     }
     return p;
 }
@@ -322,7 +324,7 @@ int Func00404CD0(int c, int mask)
     }
     char buf[4];
     int len;
-    if (((unsigned char *)g_pctype00404CD0)[(c >> 8) * 2 + 1] & 0x80) {
+    if (((unsigned char *)g_pctype00404CD0)[(unsigned char)(c >> 8) * 2 + 1] & 0x80) {
         buf[1] = (char)c;
         buf[0] = (char)(c >> 8);
         buf[2] = 0;
@@ -408,25 +410,21 @@ int Func00404748(int fd, int offset, int origin)
 
 __int64 Func00405EE7(int fd, __int64 offset, int origin)
 {
-    struct {
-        int m_lo;
-        int m_hi;
-    } pos;
-    pos.m_lo = (int)offset;
-    pos.m_hi = (int)(offset >> 32);
     if ((unsigned int)fd >= g_nhandle00404748 ||
         !(g_pp00404748[fd >> 5][fd & 0x1f].m_flag & 1)) {
         g_doserrno00404748 = 0;
         g_errno00404748 = 9;
         return -1;
     }
+    __int64 pos = offset;
     int handle = Other004053C9(fd);
     if (handle == -1) {
         g_errno00404748 = 9;
         return -1;
     }
-    pos.m_lo = g_SetPtr00404748(handle, pos.m_lo, &pos.m_hi, origin);
-    if (pos.m_lo == -1) {
+    *(int *)&pos = g_SetPtr00404748(handle, (int)pos,
+                                     (int *)((char *)&pos + 4), origin);
+    if ((int)pos == -1) {
         int err = g_LastErr00404748();
         if (err) {
             Other004052F0(err);
@@ -434,7 +432,7 @@ __int64 Func00405EE7(int fd, __int64 offset, int origin)
         }
     }
     g_pp00404748[fd >> 5][fd & 0x1f].m_flag &= ~2;
-    return *(__int64 *)&pos;
+    return pos;
 }
 
 // 0x00402c6e (isspace-shaped ctype check)
@@ -451,21 +449,14 @@ int Func00402C6E(int c)
         wc[0] = 0;
         wc[1] = 0;
         char mb[2];
-        mb[0] = (char)(c >> 8);
+        mb[0] = (char)((unsigned int)c >> 8);
         mb[1] = (char)c;
-        if (!g_flag00402C6E) {
-            return 0;
+        if (g_flag00402C6E &&
+            Other00404D4E(1, mb, 2, wc, g_cp100402C6E, g_cp200402C6E, 1) &&
+            !wc[1] && (wc[0] & 8)) {
+            return 1;
         }
-        if (!Other00404D4E(1, mb, 2, wc, g_cp100402C6E, g_cp200402C6E, 1)) {
-            return 0;
-        }
-        if (wc[1]) {
-            return 0;
-        }
-        if (!(wc[0] & 8)) {
-            return 0;
-        }
-        return 1;
+        return 0;
     }
     if (g_mbmax00402C6E > 1) {
         return Func00404CD0(c, 8);
@@ -487,14 +478,12 @@ extern CElem00404748 *g_io00404A2F[1];
 
 int Func00404A2F()
 {
-    int n = g_nfile00404A2F;
-    if (!n) {
-        n = 0x200;
-    } else if (n < 0x14) {
-        n = 0x14;
+    if (!g_nfile00404A2F) {
+        g_nfile00404A2F = 0x200;
+    } else if (g_nfile00404A2F < 0x14) {
+        g_nfile00404A2F = 0x14;
     }
-    g_nfile00404A2F = n;
-    g_pp00404A2F = (CElem00404A2F **)Func00405F86(n, 4);
+    g_pp00404A2F = (CElem00404A2F **)Func00405F86(g_nfile00404A2F, 4);
     if (!g_pp00404A2F) {
         g_nfile00404A2F = 0x14;
         g_pp00404A2F = (CElem00404A2F **)Func00405F86(0x14, 4);
@@ -574,8 +563,10 @@ extern void *(__stdcall *g_Current00402FBA)();
 extern int (__stdcall *g_Terminate00402FBA)(void *process, int code);
 extern int *g_base00402FBA;
 extern int *g_cur00402FBA;
-extern int (*g_t100402FBA[2])();
-extern int (*g_t200402FBA[2])();
+extern int (*g_t1b00402FBA)();
+extern int (*g_t1e00402FBA)();
+extern int (*g_t2b00402FBA)();
+extern int (*g_t2e00402FBA)();
 extern void Other00402F20(int code);
 
 void Func00402FBA(int code, int quick, int retcaller)
@@ -586,21 +577,22 @@ void Func00402FBA(int code, int quick, int retcaller)
     g_flag200402FBA = 1;
     g_flag300402FBA = (char)retcaller;
     if (!quick) {
-        while (g_cur00402FBA > g_base00402FBA) {
-            g_cur00402FBA--;
-            if (*g_cur00402FBA) {
-                ((int (*)())*g_cur00402FBA)();
+        if (g_base00402FBA) {
+            while (--g_cur00402FBA >= g_base00402FBA) {
+                if (*g_cur00402FBA) {
+                    ((int (*)())*g_cur00402FBA)();
+                }
             }
         }
         int (**p)();
-        for (p = g_t100402FBA; p < g_t100402FBA + 2; p++) {
+        for (p = &g_t1b00402FBA; p < &g_t1e00402FBA; p++) {
             if (*p) {
                 (*p)();
             }
         }
     }
     int (**p)();
-    for (p = g_t200402FBA; p < g_t200402FBA + 2; p++) {
+    for (p = &g_t2b00402FBA; p < &g_t2e00402FBA; p++) {
         if (*p) {
             (*p)();
         }
@@ -634,34 +626,32 @@ int Func00403439()
             }
             p += Other00404AF0(p) + 1;
         }
-    }
-    char **envp = (char **)Func00402C5C(count * 4 + 4);
-    g_envp00403439 = envp;
-    if (!envp) {
-        return -1;
-    }
-    p = g_env00403439;
-    if (p) {
-        while (*p) {
-            int len = Other00404AF0(p) + 1;
-            if (*p != '=') {
-                *envp = (char *)Func00402C5C(len);
-                if (!*envp) {
-                    Other00402214(g_envp00403439);
-                    g_envp00403439 = 0;
-                    return -1;
+        char **envp = (char **)Func00402C5C(count * 4 + 4);
+        g_envp00403439 = envp;
+        if (envp) {
+            p = g_env00403439;
+            while (*p) {
+                int len = Other00404AF0(p) + 1;
+                if (*p != '=') {
+                    *envp = (char *)Func00402C5C(len);
+                    if (!*envp) {
+                        Other00402214(g_envp00403439);
+                        g_envp00403439 = 0;
+                        return -1;
+                    }
+                    Other00405620(*envp, p);
+                    envp++;
                 }
-                Other00405620(*envp, p);
-                envp++;
+                p += len;
             }
-            p += len;
+            Other00402214(g_env00403439);
+            g_env00403439 = 0;
+            *envp = 0;
+            g_flag00403439 = 1;
+            return 0;
         }
     }
-    Other00402214(g_env00403439);
-    g_env00403439 = 0;
-    *envp = 0;
-    g_flag00403439 = 1;
-    return 0;
+    return -1;
 }
 
 // 0x004033dc (skip argv[0] in command line)
@@ -671,6 +661,7 @@ extern char g_empty004033DC[];
 
 char *Func004033DC()
 {
+    int inquote = 0;
     if (!g_init004033DC) {
         Other004052D2();
     }
@@ -678,7 +669,6 @@ char *Func004033DC()
     if (!p) {
         p = g_empty004033DC;
     }
-    int inquote = 0;
     for (;;) {
         char c = *p;
         if ((unsigned char)c <= ' ') {
@@ -715,13 +705,16 @@ extern void *(__stdcall *g_VirtualAlloc00404067)(void *addr,
 
 int Func00404067(CUnk00404067 *r)
 {
+    char *end;
+    char *group;
     int bits = r->m_i8;
+    char *base = r->m_p10;
     int idx = 0;
     while (bits >= 0) {
         bits <<= 1;
         idx++;
     }
-    char *group = r->m_p10 + idx * 0x204 + 0x144;
+    group = base + idx * 0x204 + 0x144;
     char *p = group;
     for (int i = 0x3f; i != 0; i--) {
         *(char **)(p + 8) = p;
@@ -732,9 +725,9 @@ int Func00404067(CUnk00404067 *r)
     if (!g_VirtualAlloc00404067(addr, 0x8000, 0x1000, 4)) {
         return -1;
     }
-    char *end = addr + 0x7000;
+    end = addr + 0x7000;
     if (addr <= end) {
-        int n = ((end - addr) >> 12) + 1;
+        unsigned int n = ((unsigned int)(end - addr) >> 12) + 1;
         char *q = addr + 0x10;
         do {
             *(int *)(q - 8) = -1;
@@ -747,14 +740,16 @@ int Func00404067(CUnk00404067 *r)
         } while (--n);
     }
     char *head = group + 0x1f8;
-    *(char **)(head + 4) = addr + 0xc;
-    *(char **)(addr + 0xc + 8) = head;
-    *(char **)(head + 8) = end + 0xc;
-    *(char **)(end + 0xc + 4) = head;
-    ((int *)r->m_p10)[idx + 0x11] = 0;
-    ((int *)r->m_p10)[idx + 0x31] = 1;
-    char c = r->m_p10[0x43];
-    r->m_p10[0x43] = c + 1;
+    char *node = addr + 0xc;
+    *(char **)(head + 4) = node;
+    *(char **)(node + 8) = head;
+    node = end + 0xc;
+    *(char **)(head + 8) = node;
+    *(char **)(node + 4) = head;
+    ((int *)base)[idx + 0x11] = 0;
+    ((int *)base)[idx + 0x31] = 1;
+    char c = base[0x43];
+    base[0x43] = c + 1;
     if (!c) {
         r->m_i4 |= 1;
     }
@@ -773,8 +768,8 @@ struct CUnk0040224C {
     int m_i18;
 };
 
-extern CUnk0040224C *g_stdout0040224C;
-extern CUnk0040224C *g_stderr0040224C;
+extern CUnk0040224C g_stdout0040224C;
+extern CUnk0040224C g_stderr0040224C;
 extern CElem00404748 g_dummy0040224C;
 extern int Other00404A08(int fd);
 extern char *Other004049C4(CUnk0040224C *f);
@@ -802,7 +797,7 @@ int Func0040224C(int c, CUnk0040224C *f)
     int written = 0;
     f->m_ic = (flag & ~0x10) | 2;
     if (!(f->m_ic & 0x10c)) {
-        if (f == g_stdout0040224C || f == g_stderr0040224C) {
+        if (f == &g_stdout0040224C || f == &g_stderr0040224C) {
             if (!Other00404A08(fd)) {
                 Other004049C4(f);
             }
@@ -853,6 +848,8 @@ extern void *Other00405890(void *dst, const void *src, unsigned int size);
 
 char *Func0040370E()
 {
+    char *buf;
+    int len;
     int state = g_state0040370E;
     unsigned short *envw = 0;
     if (!state) {
@@ -867,7 +864,8 @@ char *Func0040370E()
             state = g_state0040370E;
         }
     }
-    if (state == 1) {
+    switch (state) {
+    case 1: {
         if (!envw) {
             envw = g_EnvW0040370E();
         }
@@ -882,9 +880,9 @@ char *Func0040370E()
             }
             p++;
         }
-        int len = p - envw + 1;
+        len = p - envw + 1;
         int bytes = g_WC2MB0040370E(0, 0, envw, len, 0, 0, 0, 0);
-        char *buf = 0;
+        buf = 0;
         if (bytes) {
             buf = (char *)Func00402C5C(bytes);
             if (buf && !g_WC2MB0040370E(0, 0, envw, len, buf, bytes, 0, 0)) {
@@ -895,7 +893,8 @@ char *Func0040370E()
         g_FreeEnvW0040370E(envw);
         return buf;
     }
-    if (state == 2 || state == 0) {
+    case 2:
+    case 0: {
         char *enva = g_EnvA0040370E();
         if (!enva) {
             return 0;
@@ -908,13 +907,14 @@ char *Func0040370E()
             }
             p++;
         }
-        int len = p - enva + 1;
-        char *buf = (char *)Func00402C5C(len);
+        len = p - enva + 1;
+        buf = (char *)Func00402C5C(len);
         if (buf) {
             Other00405890(buf, enva, len);
         }
         g_FreeEnvA0040370E(enva);
         return buf;
+    }
     }
     return 0;
 }
@@ -941,29 +941,33 @@ void Func00404F60()
     int saved = g_cookie00404F60;
     CInfo00404F60 info;
     if (g_GetInfo00404F60(g_cp00404F60, &info) == 1) {
-        unsigned short wc[0x100];
-        char upper[0x100];
-        char lower[0x100];
         char buf[0x100];
-        for (int i = 0; i < 0x100; i++) {
-            buf[i] = 0;
+        char lower[0x100];
+        char upper[0x100];
+        unsigned short wc[0x100];
+        for (unsigned int i = 0; i < 0x100; i++) {
+            buf[i] = (char)i;
         }
+        unsigned char lo = (unsigned char)info.m_lead[0];
         buf[0] = 0x20;
-        if (info.m_lead[0]) {
-            for (char *p = &info.m_lead[1]; *p; p += 2) {
-                unsigned int lo = (unsigned char)p[-1];
+        if (lo) {
+            char *p = &info.m_lead[1];
+            do {
                 unsigned int hi = (unsigned char)*p;
                 if (lo <= hi) {
                     memset(buf + lo, 0x20, hi - lo + 1);
                 }
-            }
+                p++;
+                lo = (unsigned char)*p;
+                p++;
+            } while (lo);
         }
         Other00404D4E(1, buf, 0x100, wc, g_cp00404F60, g_mbmax00404F60, 0);
         Other00406560(g_mbmax00404F60, 0x100, buf, 0x100, lower, 0x100,
                       g_cp00404F60, 0);
         Other00406560(g_mbmax00404F60, 0x200, buf, 0x100, upper, 0x100,
                       g_cp00404F60, 0);
-        for (int i = 0; i < 0x100; i++) {
+        for (unsigned int i = 0; i < 0x100; i++) {
             if (wc[i] & 1) {
                 g_ctype00404F60[i + 1] |= 0x10;
                 g_case00404F60[i] = lower[i];
@@ -975,7 +979,7 @@ void Func00404F60()
             }
         }
     } else {
-        for (int i = 0; i < 0x100; i++) {
+        for (unsigned int i = 0; i < 0x100; i++) {
             if (i >= 'A' && i <= 'Z') {
                 g_ctype00404F60[i + 1] |= 0x10;
                 g_case00404F60[i] = i + 0x20;
@@ -999,21 +1003,12 @@ struct CStartup00403830 {
     char _pad2[0x8];
 };
 
-extern CElem00404748 **g_pp00403830;
+extern CElem00404748 *g_pp00403830[1];
 extern int g_nhandle00403830;
 extern void (__stdcall *g_Startup00403830)(CStartup00403830 *si);
 extern int (__stdcall *g_FileType00403830)(int handle);
 extern int (__stdcall *g_StdHandle00403830)(int std);
 extern int (__stdcall *g_SetCount00403830)(int count);
-
-static void InitEntries00403830(CElem00404748 *e)
-{
-    for (int i = 0; i < 0x20; i++) {
-        e[i].m_handle = -1;
-        e[i].m_flag = 0;
-        e[i]._pad[0] = 0xa;
-    }
-}
 
 int Func00403830()
 {
@@ -1023,15 +1018,21 @@ int Func00403830()
         return -1;
     }
     g_nhandle00403830 = 0x20;
-    InitEntries00403830(g_pp00403830[0]);
+    for (CElem00404748 *e = g_pp00403830[0];
+         e < g_pp00403830[0] + 0x20; e++) {
+        e->m_handle = -1;
+        e->m_flag = 0;
+        e->_pad[0] = 0xa;
+    }
     g_Startup00403830(&si);
     if (si.m_cbres2 && si.m_reserved2) {
         int n = *(int *)si.m_reserved2;
         char *flags = si.m_reserved2 + 4;
         int *handles = (int *)(flags + n);
-        if (n > 0x800) {
+        if (n >= 0x800) {
             n = 0x800;
         }
+        CElem00404748 **pp = &g_pp00403830[1];
         while (g_nhandle00403830 < n) {
             CElem00404748 *e =
                 (CElem00404748 *)Func00402C5C(0x100);
@@ -1040,15 +1041,20 @@ int Func00403830()
                 break;
             }
             g_nhandle00403830 += 0x20;
-            g_pp00403830[g_nhandle00403830 / 0x20 - 1] = e;
-            InitEntries00403830(e);
+            *pp = e;
+            for (CElem00404748 *q = e; q < *pp + 0x20; q++) {
+                q->m_handle = -1;
+                q->m_flag = 0;
+                q->_pad[0] = 0xa;
+            }
+            pp++;
         }
-        for (int i = 0; i < n; i++) {
-            if (handles[i] != -1 && (flags[i] & 1) &&
-                ((flags[i] & 8) || g_FileType00403830(handles[i]))) {
+        for (int i = 0; i < n; i++, flags++, handles++) {
+            if (*handles != -1 && (*flags & 1) &&
+                ((*flags & 8) || g_FileType00403830(*handles))) {
                 CElem00404748 *e = &g_pp00403830[i >> 5][i & 0x1f];
-                e->m_handle = handles[i];
-                e->m_flag = flags[i];
+                e->m_handle = *handles;
+                e->m_flag = *flags;
             }
         }
     }
@@ -1123,31 +1129,13 @@ int Func004050EC(int cp)
         Func00404F60();
         result = 0;
     } else {
-        int idx;
+        unsigned int idx;
         for (idx = 0; idx < 5; idx++) {
             if (g_table004050EC[idx].m_cp == cp) {
-                break;
+                goto found;
             }
         }
-        if (idx < 5) {
-            memset(g_ctype004050EC, 0, 0x101);
-            for (int k = 0; k < 4; k++) {
-                char *p = g_table004050EC[idx].m_ranges[k];
-                while (*p) {
-                    for (int c = (unsigned char)p[0];
-                         c <= (unsigned char)p[1]; c++) {
-                        g_ctype004050EC[c + 1] |= g_masks004050EC[k];
-                    }
-                    p += 2;
-                }
-            }
-            g_curcp004050EC = cp;
-            g_mbflag004050EC = 1;
-            g_lcid004050EC = Helper00404F08(cp);
-            memcpy(g_dest004050EC, g_table004050EC[idx]._pad, 12);
-            Func00404F60();
-            result = 0;
-        } else {
+        {
             CInfo00404F60 info;
             if (g_GetInfo004050EC(cp, &info) != 1) {
                 if (g_flag004050EC) {
@@ -1163,14 +1151,19 @@ int Func004050EC(int cp)
                 g_lcid004050EC = 0;
                 if (info.m_max > 1) {
                     if (info.m_lead[0]) {
-                        for (char *p = &info.m_lead[1]; *p; p += 2) {
-                            for (int c = (unsigned char)p[-1];
-                                 c <= (unsigned char)p[0]; c++) {
-                                g_ctype004050EC[c + 1] |= 4;
-                            }
+                        char *p = &info.m_lead[1];
+                        if (*p) {
+                            do {
+                                unsigned int lo = (unsigned char)p[-1];
+                                unsigned int hi = (unsigned char)*p;
+                                for (unsigned int c = lo; c <= hi; c++) {
+                                    g_ctype004050EC[c + 1] |= 4;
+                                }
+                                p += 2;
+                            } while (p[-1]);
                         }
                     }
-                    for (int c = 1; c < 0xff; c++) {
+                    for (unsigned int c = 1; c < 0xff; c++) {
                         g_ctype004050EC[c + 1] |= 8;
                     }
                     g_lcid004050EC = Helper00404F08(cp);
@@ -1183,7 +1176,33 @@ int Func004050EC(int cp)
                 result = 0;
             }
         }
+        goto done;
+    found:
+        memset(g_ctype004050EC, 0, 0x101);
+        for (unsigned int k = 0; k < 4; k++) {
+            char *p = g_table004050EC[idx].m_ranges[k];
+            if (*p) {
+                do {
+                    unsigned int lo = (unsigned char)p[0];
+                    unsigned int hi = (unsigned char)p[1];
+                    if (!hi) {
+                        break;
+                    }
+                    for (unsigned int c = lo; c <= hi; c++) {
+                        g_ctype004050EC[c + 1] |= g_masks004050EC[k];
+                    }
+                    p += 2;
+                } while (*p);
+            }
+        }
+        g_curcp004050EC = cp;
+        g_mbflag004050EC = 1;
+        g_lcid004050EC = Helper00404F08(cp);
+        memcpy(g_dest004050EC, g_table004050EC[idx]._pad, 12);
+        Func00404F60();
+        result = 0;
     }
+done:
     Helper00404C12(saved);
     return result;
 }
@@ -1200,29 +1219,32 @@ extern int (__stdcall *g_LastErr004047D4)();
 int Func004047D4(int fd, const char *buf, unsigned int count)
 {
     int saved = g_cookie004047D4;
+    int newlines;
+    unsigned int w;
+    int written;
+    const char *p;
     char local[0x400];
     int result;
+    int err;
     if ((unsigned int)fd >= g_nhandle00404748 ||
         !(g_pp00404748[fd >> 5][fd & 0x1f].m_flag & 1)) {
         g_doserrno004047D4 = 0;
         g_errno004047D4 = 9;
         result = -1;
-        Helper00404C12(saved);
-        return result;
+        goto done;
     }
-    CElem00404748 *e = &g_pp00404748[fd >> 5][fd & 0x1f];
+    written = 0;
+    newlines = 0;
     if (!count) {
-        Helper00404C12(saved);
-        return 0;
+        result = 0;
+        goto done;
     }
-    if (e->m_flag & 0x20) {
+    if (g_pp00404748[fd >> 5][fd & 0x1f].m_flag & 0x20) {
         Func00405EE7(fd, 0, 2);
     }
-    int written = 0;
-    int newlines = 0;
-    int err = 0;
-    if (e->m_flag & 0x80) {
-        const char *p = buf;
+    err = 0;
+    if (g_pp00404748[fd >> 5][fd & 0x1f].m_flag & 0x80) {
+        p = buf;
         while ((unsigned int)(p - buf) < count) {
             int n = 0;
             while ((unsigned int)(p - buf) < count && n < 0x400) {
@@ -1233,8 +1255,8 @@ int Func004047D4(int fd, const char *buf, unsigned int count)
                 }
                 local[n++] = c;
             }
-            unsigned int w;
-            if (!g_Write004047D4(e->m_handle, local, n, &w, 0)) {
+            if (!g_Write004047D4(g_pp00404748[fd >> 5][fd & 0x1f].m_handle,
+                                 local, n, &w, 0)) {
                 err = g_LastErr004047D4();
                 break;
             }
@@ -1244,8 +1266,8 @@ int Func004047D4(int fd, const char *buf, unsigned int count)
             }
         }
     } else {
-        unsigned int w;
-        if (g_Write004047D4(e->m_handle, buf, count, &w, 0)) {
+        if (g_Write004047D4(g_pp00404748[fd >> 5][fd & 0x1f].m_handle,
+                             buf, count, &w, 0)) {
             written = w;
         } else {
             err = g_LastErr004047D4();
@@ -1253,20 +1275,24 @@ int Func004047D4(int fd, const char *buf, unsigned int count)
     }
     if (written) {
         result = written - newlines;
+    } else if (!err) {
+        if ((g_pp00404748[fd >> 5][fd & 0x1f].m_flag & 0x40) &&
+            buf[0] == 0x1a) {
+            result = 0;
+        } else {
+            g_errno004047D4 = 0x1c;
+            g_doserrno004047D4 = 0;
+            result = -1;
+        }
     } else if (err == 5) {
         g_doserrno004047D4 = err;
         g_errno004047D4 = 9;
         result = -1;
-    } else if (err) {
+    } else {
         Other004052F0(err);
         result = -1;
-    } else if ((e->m_flag & 0x40) && buf[0] == 0x1a) {
-        result = 0;
-    } else {
-        g_errno004047D4 = 0x1c;
-        g_doserrno004047D4 = 0;
-        result = -1;
     }
+done:
     Helper00404C12(saved);
     return result;
 }
@@ -1298,13 +1324,13 @@ extern void *Other00405518(const char *a, const char *b, int c);
 void Func004030BB(int code)
 {
     int saved = g_cookie004030BB;
-    int idx;
+    unsigned int idx;
     for (idx = 0; idx < 0x13; idx++) {
         if (g_table004030BB[idx].m_code == code) {
             break;
         }
     }
-    if (idx < 0x13) {
+    if (g_table004030BB[idx].m_code == code) {
         if (g_app004030BB == 1 ||
             (g_app004030BB == 0 && g_flag004030BB == 1)) {
             const char *msg = g_table004030BB[idx].m_msg;
@@ -1356,6 +1382,7 @@ extern const char g_str600405518[];
 
 void *Func00405518(int a, int b, int c)
 {
+    int handle = 0;
     if (!g_fn100405518) {
         void *mod = g_Load00405518(g_str100405518);
         if (!mod) {
@@ -1379,31 +1406,22 @@ void *Func00405518(int a, int b, int c)
             }
         }
     }
-    int handle = 0;
-    int use = 1;
     if (g_fn500405518) {
         int r = g_fn500405518();
-        if (r) {
-            char buf[0xc];
-            int out;
-            if (g_fn400405518(r, 1, buf, 0xc, &out) && (buf[8] & 1)) {
-                use = 1;
-            } else {
-                use = 0;
-            }
-        } else {
-            use = 0;
-        }
-        if (!use) {
-            c |= g_heaptype00405518 < 4 ? 0x200000 : 0x40000;
+        char buf[0xc];
+        int out;
+        if (!r || !g_fn400405518(r, 1, buf, 0xc, &out) || !(buf[8] & 1)) {
+            c |= (unsigned int)g_heaptype00405518 < 4 ? 0x200000 : 0x40000;
+            goto done;
         }
     }
-    if (use && g_fn200405518) {
+    if (g_fn200405518) {
         handle = g_fn200405518();
         if (handle && g_fn300405518) {
             handle = g_fn300405518(handle);
         }
     }
+done:
     return g_fn100405518(handle, a, b, c);
 }
 

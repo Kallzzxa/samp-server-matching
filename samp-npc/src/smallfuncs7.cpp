@@ -14,7 +14,7 @@ extern void __cdecl operator delete(void *p);
 // 0x0041bbb0
 extern char g_sz0041BBB0[];
 extern void Helper004240E0(const char *fmt, ...);
-extern int Helper0041BBD0();
+extern __declspec(dllimport) int __stdcall Helper0041BBD0();
 
 int Wrap0041BBB0(int dummy, int *p)
 {

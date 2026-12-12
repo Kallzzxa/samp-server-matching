@@ -267,8 +267,8 @@ struct CUnk004040C0 {
 void CUnk004040C0::Set(const char *s, void *p)
 {
     if (s) {
-        char c = *s;
-        if (c && p) {
+        int c = *s;
+        if ((char)c && p) {
             m_inner.Helper(c, p, 1);
         }
     }
@@ -655,7 +655,7 @@ void Init0040BB60(int *state)
 
 // 0x00415e60
 struct CObj00415E60 {
-    void Helper();
+    ~CObj00415E60();
 };
 
 extern int g_count00415E60;
@@ -664,11 +664,7 @@ extern CObj00415E60 *g_p00415E60;
 void Release00415E60()
 {
     if (g_count00415E60 > 0 && --g_count00415E60 == 0) {
-        CObj00415E60 *p = g_p00415E60;
-        if (p) {
-            p->Helper();
-            operator delete(p);
-        }
+        delete g_p00415E60;
         g_p00415E60 = 0;
     }
 }
