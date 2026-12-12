@@ -653,7 +653,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     EU(p, 0x1c) = 0;
 
     if (EU(p, 0x30) == 0) {
-        lenMain = ReadMatchDistances(p, &numPairs);
+        lenMain = ReadMatchDistances(p, (unsigned int *)&numPairs);
     } else {
         lenMain = EU(p, 0x20);
         numPairs = EU(p, 0x24);
@@ -840,7 +840,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         unsigned int posState110;
         unsigned short *isMatchProb;
 
-        lenMain = ReadMatchDistances(p, &numPairs);
+        lenMain = ReadMatchDistances(p, (unsigned int *)&numPairs);
         if (lenMain >= EU(p, 0x2c)) {
             EU(p, 0x24) = numPairs;
             EU(p, 0x20) = lenMain;

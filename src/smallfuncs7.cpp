@@ -590,7 +590,7 @@ void Flatten0040ADE0(CNode0040ADE0 *node, CNode0040ADE0 **out,
             // to epilogue behind 7-byte align pad; break
             // form obj 102 vs 103, pad 1 short -- return
             // was untried in volatile-params combination).
-            return result;
+            return;
         }
         cur = cur->m_8;
     }
