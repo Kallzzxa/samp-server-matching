@@ -660,12 +660,14 @@ New proven idioms:
 - Remaining wall unchanged: parent-frame EH/SEH funclets, same-size
   scheduling coin-flips, SQLite TU-context ties (3 functions).
 
-## Batch 15 (2026-12-12): 2789 -> 2823 CI-checked matched
+## Batch 15 (2026-12-12): 2789 -> 2824 CI-checked matched
 
 Large batch, 16 parallel workers x2 rounds (+8, +26; zero regressions
-every round; CI 48984839677, 48985867729 success). 3649 checked, 2823
-byte-identical in CI; progress.py 2828/4925 (5 older recorded matches
-not in the CI unit set), samp-server 2389/3422 (69.81%), bytes 44.41%.
+every round; CI 48984839677, 48985867729 success). 3649 checked, 2824
+byte-identical in CI (incl. __DestructExceptionObject after verified
+SEH funclet tail extension, CI 48986304247); progress.py 2829/4925
+(5 older recorded matches not in the CI unit set), samp-server
+2390/3422 (69.84%), bytes 44.41%.
 Round 1 was weak (+8/114 assigned) — most permuter variants were
 codegen no-ops; round 2 flips came from identification: shaped dummies
 mirroring real static callees (SQLite/RakNet/LZMA), _alloca intrinsic
