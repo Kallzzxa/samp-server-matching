@@ -125,3 +125,52 @@ Closest remaining mismatches: `CHttpClient::Process` 813 vs 812,
 offsets shifted by 0xc). Obj-smaller (missing code): `stristr` 155 vs
 181, `GetElapsedTime` 236 vs 272, `con_exec` 522 vs 580, `LoadPlugin`
 345 vs 360.
+
+## Batch 4 (2026-12-12): 160 -> 940 matched
+
+Rounds 1-11 of batch 4 took verified matches from 160/192 checked to
+940/1224 checked (progress 940/4925, 19.09%; samp-server 575/3422,
+samp-npc 340/1373, announce 25/130). No regressions in any round;
+matched.txt files only ever grew.
+
+Proven findings from this batch:
+- CRT code is systematically `/Os`-shaped (`pop ecx` cleanup,
+  `push imm/pop eax`, `and [mem],0`, no loop peeling). Wrapping CRT
+  functions in `#pragma optimize("s", on)` (restore after) matches
+  them; `/Ot` experiments were worse. Some app functions are also
+  `/Os` (scalar deleting dtors with `pop ecx`, LoadPlugin-sized code),
+  others flip the other way — judge per function from the hex.
+- SystemAddress/PlayerID-like ID structs are 6-byte `#pragma pack(1)`
+  (dword + word); by-value copies are dword+word into an 8-byte stack
+  slot. Missing pack(1) explained many exact ~10-byte deficits and
+  the RakPeer interior-pointer wrapper sizes.
+- By-value struct parameters mangle as `U...@@`, NOT `AU...@@`
+  (`?AU` is only the by-value return marker). Void parameter lists
+  mangle `XZ`, not `X@Z`. Repeated compound types back-reference
+  (`PBD` then `0`, `PAH` then `0`).
+- Ghidra asm listings omitted internal loop-alignment pads in
+  samp-server (211 files, 298 gaps). `tools/fix_asm_gaps.py` inserts
+  pad bytes (gaps <= 16) from the original binary and fixes
+  `config/functions.csv` sizes; denominator is now 812,033 bytes.
+  DoAmxLoad/DoAmxUnload matched once the 7-byte pad was restored.
+- Near-identical function families are the highest-yield expansion:
+  script callbacks (amx_FindPublic/Push/Exec variants) matched
+  58/60 in one file. Script-verify family members byte-identical
+  modulo rel32/string immediates before templating. Callback local
+  pair must be separate `int retval; int idx;` locals — a 2-int
+  struct local triggers an ebp frame + `and esp,-8`.
+- VC7.1 rejects `__thiscall` typedefs (C4234); use
+  `__fastcall` + dummy edx parameter for thiscall function pointers.
+- Zero-sized pad arrays are illegal (modern MSVC compile step fails
+  the whole CI); check pad arithmetic evaluates > 0.
+- Unfixable by plain VC7.1 C++ (skip): register-first-argument
+  convention, LTCG register preservation across calls (Greater/Less
+  0x44f050/0x44f0b0, Set 0x484290, Print 0x41b960), thiscall-body
+  with plain `ret` (0x40c470, 0x41ba90, 0x48c670), SetValue
+  0x40ba20 (plain ret with 8-byte stack arg).
+
+Closest remaining mismatches: 85 same-size byte mismatches
+(register allocation / scheduling), e.g. CHttpClient::Process
+(same size), npc Wrap 0x404090/Set 0x4040c0 (single byte
+`test al` vs `test eax` class), Greater/Less npc 0x4027d0/0x402830
+(esi/edi swap). Large remaining: main 2462 vs 2430.
