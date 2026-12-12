@@ -36,7 +36,10 @@ void *CUnk00481380::Wrap()
 // 0x0048a710
 void *Func0048A710(unsigned int n)
 {
-    return n ? Helper0049F654(n) : 0;
+    if (!n) {
+        return 0;
+    }
+    return Helper0049F654(n);
 }
 
 // 0x0048a850
@@ -358,8 +361,8 @@ void CUnk004845A0::Wrap(float f)
     } else if (f > g_004BE484) {
         f = g_004BE484;
     }
-    *(int *)&f = (int)((f + g_004BE484) * g_004BEF18);
-    Wrap2((int *)&f, 16, 1);
+    int v = (int)((f + g_004BE484) * g_004BEF18);
+    Wrap2(&v, 16, 1);
 }
 
 // 0x004891b0 / 0x0049f070 (pool element float getter, element size 0x3d)
@@ -390,10 +393,7 @@ struct CUnk0049F070 {
 float CUnk004891B0::Wrap(int id)
 {
     int idx = Find(id);
-    if (idx < 0) {
-        return g_004B2700;
-    }
-    if (m_arr[idx].m_2d == 3) {
+    if (idx >= 0 && m_arr[idx].m_2d == 3) {
         return m_arr[idx].m_35;
     }
     return g_004B2700;
@@ -402,10 +402,7 @@ float CUnk004891B0::Wrap(int id)
 float CUnk0049F070::Wrap(int id)
 {
     int idx = Find(id);
-    if (idx < 0) {
-        return g_004B2700;
-    }
-    if (m_arr[idx].m_2d == 3) {
+    if (idx >= 0 && m_arr[idx].m_2d == 3) {
         return m_arr[idx].m_35;
     }
     return g_004B2700;
@@ -621,10 +618,8 @@ struct CUnk004899D0 {
 
 unsigned char CUnk004899D0::Wrap()
 {
-    if (m_f1 != -1) {
-        return 1;
-    }
-    return m_f3 != -1 || m_f4 != -1 || m_f2 != -1 || m_ef != -1 ||
+    return m_f1 != -1 || m_f3 != -1 || m_f4 != -1 || m_f2 != -1 ||
+           m_ef != -1 ||
            m_f0 != -1 || m_f5 != -1 || m_f6 != -1 || m_f7 != -1 ||
            m_f8 != -1 || m_f9 != -1 || m_fa != -1 || m_fb != -1 ||
            m_fc != -1 || m_fd != -1 || m_fe != -1;
@@ -652,7 +647,8 @@ void CUnk00487FE0::Wrap(unsigned short id, int v, char *str)
     if (id >= 0x400 || !m_pp[id]) {
         return;
     }
-    CElem00487FE0 *e = &m_arr[id];
+    CElem00487FE0 *e =
+        (CElem00487FE0 *)((char *)this + id * 0x21);
     if (e->m_0) {
         Helper0049F666(e->m_0);
     }
@@ -747,7 +743,8 @@ int CUnk00489050::Wrap(int id, char *str, int flag)
     if (e->m_39) {
         Helper0049F666(e->m_39);
     }
-    e->m_39 = Helper004A1F7C(1, strlen(str) + 1);
+    int len = strlen(str) + 1;
+    e->m_39 = Helper004A1F7C(1, len);
     strcpy(e->m_39, str);
     return 1;
 }
@@ -771,7 +768,8 @@ int CUnk0049EF10::Wrap(int id, char *str, int flag)
     if (e->m_39) {
         Helper0049F666(e->m_39);
     }
-    e->m_39 = Helper004A1F7C(1, strlen(str) + 1);
+    int len = strlen(str) + 1;
+    e->m_39 = Helper004A1F7C(1, len);
     strcpy(e->m_39, str);
     return 1;
 }
@@ -849,10 +847,10 @@ int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
     unsigned int na = 4;
+    unsigned int nc = 4;
     while (na > 0 && a[na - 1] == 0) {
         na--;
     }
-    unsigned int nc = 4;
     while (nc > 0 && b[nc - 1] == 0) {
         nc--;
     }
@@ -871,10 +869,10 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
     unsigned int na = 3;
+    unsigned int nc = 3;
     while (na > 0 && a[na - 1] == 0) {
         na--;
     }
-    unsigned int nc = 3;
     while (nc > 0 && b[nc - 1] == 0) {
         nc--;
     }
@@ -1278,7 +1276,7 @@ double Func004A24BC(double x, double y)
         int i[2];
     } u;
     u.i[0] = ((int *)&x)[0];
-    int hi = ((int *)&y)[1] ^ ((int *)&x)[1];
+    int hi = ((int *)&x)[1] ^ ((int *)&y)[1];
     hi &= 0x7fffffff;
     hi ^= ((int *)&y)[1];
     u.i[1] = hi;

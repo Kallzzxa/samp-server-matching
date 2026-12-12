@@ -324,20 +324,19 @@ extern char *Helper0049F654(unsigned int n);
 extern __declspec(dllimport) void __stdcall Import004B2264(
     void *a, char *buf, int len, int b, void *c, int d);
 
-void Func0049E3A0(char *s)
+void Func0049E3A0(const char *s)
 {
-    if (!g_0051C1A0) {
-        return;
+    if (g_0051C1A0) {
+        char *buf = Helper0049F654(strlen(s) + g_0051C1A8 + 2);
+        memcpy(buf, g_0051C1A4, g_0051C1A8);
+        char *p = buf + g_0051C1A8;
+        *(unsigned short *)p = (unsigned short)strlen(s);
+        p += 2;
+        memcpy(p, s, strlen(s));
+        Import004B2264(g_004EBDF4, buf, (p - buf) + strlen(s), 0,
+                       g_0051C190, 0x10);
+        Helper0049F666(buf);
     }
-    char *buf = Helper0049F654(strlen(s) + g_0051C1A8 + 2);
-    memcpy(buf, g_0051C1A4, g_0051C1A8);
-    char *p = buf + g_0051C1A8;
-    *(unsigned short *)p = (unsigned short)strlen(s);
-    p += 2;
-    memcpy(p, s, strlen(s));
-    Import004B2264(g_004EBDF4, buf, (p - buf) + strlen(s), 0,
-                   g_0051C190, 0x10);
-    Helper0049F666(buf);
 }
 
 // 0x0049ede0 (add name to 2000-slot pool, element size 0x3d)

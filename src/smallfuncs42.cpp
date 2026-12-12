@@ -989,7 +989,7 @@ void CUnk004872A0::Wrap422(COnFoot422 *src, int a2)
     SetPos422_00486620(m_onfoot.m_18, m_onfoot.m_1c, m_onfoot.m_20, 0);
     m_2d09 = (float)m_onfoot.m_34;
     m_2d0d = (float)m_onfoot.m_35;
-    Set422_00484290(m_onfoot.m_36 & ~0x3f);
+    Set422_00484290(m_onfoot.m_36 & ~0xc0);
     m_2d55 = 2;
     if (m_3022 < 2000) {
         CObj422 *obj = g422_004FC438->m_c->m_3f54[m_3022];
@@ -1079,7 +1079,7 @@ void CUnk00487550::Wrap422(CPass422 *src)
         }
         m_2d09 = (float)m_pass.m_4;
         m_2d0d = (float)m_pass.m_5;
-        Set422_00484290(m_pass.m_3 & ~0x3f);
+        Set422_00484290(m_pass.m_3 & ~0xc0);
         m_2d55 = 3;
         m_3021 = src->m_2 & 0x3f;
         m_2d33 = m_pass.m_8;
@@ -1194,8 +1194,8 @@ void CUnk00487A50::Wrap422(float a)
         if (m_30a7 && m_30a8 - g422_004FC414 >= g422_004BEF84) {
             if (m_30a8 >= g422_004BEF80)
                 m_30a8 -= g422_004BEF80;
-            g422_004FC414 = m_30a8;
             int t = (int)m_30a8;
+            g422_004FC414 = m_30a8;
             CBit422 bs;
             CByte422 y;
             y.m_0 = (unsigned char)(t / 60);

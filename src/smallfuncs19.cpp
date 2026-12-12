@@ -536,8 +536,7 @@ void CUnk00466080::Wrap()
     memset(g_arr004F6350, 0, sizeof(g_arr004F6350));
     int max = m_30d50;
     m_30d54 = 0;
-    if (max >= 0) {
-    do {
+    for (; (int)i <= max; i++) {
         if (Get(i)) {
             CId19 id;
             g_p004FC438->m_40->GetId(&id, i);
@@ -555,7 +554,6 @@ void CUnk00466080::Wrap()
             m_30d54++;
         }
     next: ;
-    } while (++i <= max);
     }
 }
 
@@ -935,8 +933,7 @@ struct CObj004910C0 {
 #pragma optimize("y", off)
 CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
-    CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
-    return p;
+    return new CObj004910C0(a, b, c, d, e);
 }
 #pragma optimize("", on)
 

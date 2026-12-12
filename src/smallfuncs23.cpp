@@ -119,9 +119,10 @@ extern void Helper004A9F0C();
 
 void __fastcall Func004A9F3D(unsigned int cookie)
 {
-    if (cookie != g_004EC7B4) {
-        Helper004A9F0C();
+    if (cookie == g_004EC7B4) {
+        return;
     }
+    Helper004A9F0C();
 }
 
 // 0x004a39ba (__unlock)
@@ -264,8 +265,9 @@ extern "C" char *_itoa(int val, char *buf, int radix)
 #pragma optimize("g", on)
 
 // 0x004ab6aa (__errcode)
-extern "C" int _errcode(unsigned char c)
+extern "C" int _errcode(int arg)
 {
+    unsigned char c = (unsigned char)arg;
     if (c & 0x20) {
         return 5;
     }
@@ -284,8 +286,8 @@ extern "C" int _errcode(unsigned char c)
 // 0x004af94f (___shr_12) / 0x004af921 (___shl_12)
 extern "C" void __shr_12(unsigned int *p)
 {
-    unsigned int hi = p[2];
     unsigned int mid = p[1];
+    unsigned int hi = p[2];
     p[1] = (mid >> 1) | (hi << 31);
     p[0] = (p[0] >> 1) | (mid << 31);
     p[2] = hi >> 1;
@@ -369,7 +371,8 @@ extern char g_sz004C05FC[];
 extern __declspec(dllimport) void *__stdcall Import004B21C8(const char *s);
 extern __declspec(dllimport) void *__stdcall Import004B20AC(void *mod,
                                                             const char *s);
-extern __declspec(dllimport) void __stdcall Import004B21C4(int code);
+extern __declspec(dllimport) __declspec(noreturn) void __stdcall
+Import004B21C4(int code);
 
 extern "C" __declspec(noreturn) void __crtExitProcess(int code)
 {
@@ -504,7 +507,8 @@ extern "C" void *__sbh_find_block(void *p)
 extern void (*g_004EC0B0)();
 extern void Helper004A33DE(int n);
 extern void Helper004A5935(void *p);
-extern __declspec(dllimport) void __stdcall Import004B21B8(unsigned int code);
+extern __declspec(dllimport) __declspec(noreturn) void __stdcall
+Import004B21B8(unsigned int code);
 
 extern "C" __declspec(noreturn) void _endthreadex(unsigned int code)
 {

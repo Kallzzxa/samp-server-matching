@@ -152,10 +152,10 @@ void Func004AD9B5() { Helper004A33DE(2); }
 // 0x004a8a28 (double exponent-field test)
 int Func004A8A28(double x)
 {
-    if ((((int *)&x)[1] & 0x7ff00000) != 0x7ff00000) {
-        return ((int *)&x)[1] & 0x7ff00000;
+    if ((((int *)&x)[1] & 0x7ff00000) == 0x7ff00000) {
+        return ((int *)&x)[1];
     }
-    return ((int *)&x)[1];
+    return ((int *)&x)[1] & 0x7ff00000;
 }
 #pragma optimize("s", on)
 
@@ -198,7 +198,10 @@ extern "C" int _ms_p5_test_fdiv(void)
     volatile double x = 4195835.0;
     volatile double z;
     z = x - (x / y) * y;
-    return z > 1.0;
+    if (z > 1.0) {
+        return 0;
+    }
+    return 1;
 }
 #pragma optimize("y", on)
 
@@ -356,10 +359,7 @@ extern "C" void __security_init_cookie(void)
     cookie ^= Import004B20B8();
     Import004B20B4(&t2);
     cookie ^= t2.m_0 ^ t2.m_4;
-    g_004EC7B4 = cookie;
-    if (cookie == 0) {
-        g_004EC7B4 = 0xbb40e64e;
-    }
+    g_004EC7B4 = cookie ? cookie : 0xbb40e64e;
 }
 #pragma optimize("y", on)
 
@@ -472,8 +472,12 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
         }
     }
     m[i] &= (unsigned int)-1 << s;
-    for (i++; i < 3; i++) {
-        m[i] = 0;
+    if (++i < 3) {
+        unsigned int *p = &m[i];
+        int n = 3 - i;
+        while (n--) {
+            *p++ = 0;
+        }
     }
     return carry;
 }
@@ -586,7 +590,7 @@ extern "C" void _ShrMan(unsigned int *m, int bit)
 {
     unsigned int carry = 0;
     int words = bit / 32;
-    volatile unsigned int tmp;
+    unsigned int tmp;
     int i;
     bit %= 32;
     for (i = 0; i < 3; i++) {

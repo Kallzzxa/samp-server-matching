@@ -1336,6 +1336,12 @@ struct CQueue0045DF80 {
     {
         return m_4 > m_8 ? m_c - m_4 + m_8 : m_8 - m_4;
     }
+    unsigned int Size2()
+    {
+        unsigned int tail = m_8;
+        unsigned int head = m_4;
+        return head > tail ? m_c - head + tail : tail - head;
+    }
 };
 
 struct CElem0045DF80;
@@ -1390,9 +1396,7 @@ struct CUnk0045DF80 {
 
 CStat0045DF80 *CUnk0045DF80::Wrap(unsigned char a)
 {
-    unsigned int tail = m_68.m_8;
-    unsigned int head = m_68.m_4;
-    m_2e8.m_0 = head > tail ? m_68.m_c - head + tail : tail - head;
+    m_2e8.m_0 = m_68.Size2();
     m_2e8.m_4 = m_78.Size();
     m_2e8.m_8 = m_88.Size();
     m_2e8.m_c = m_98.Size();
@@ -1607,7 +1611,8 @@ CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, int a2, int a3)
 {
     unsigned char found;
     int idx = m_a8.Search(&key, &found);
-    if ((*m_a8.At(idx))->m_8.Size() != (*(*m_a8.At(idx))->m_8.At(0))->m_1c)
+    CPkt0045EEE0 **first = (*m_a8.At(idx))->m_8.At(0);
+    if ((*m_a8.At(idx))->m_8.Size() != (*first)->m_1c)
         return 0;
     CPkt0045EEE0 *np = Method0045C3D0(*(*m_a8.At(idx))->m_8.At(0), 0, 0,
                                       a2, a3);
@@ -1868,14 +1873,15 @@ void CUnk00463220::Wrap(char *name, int len, CBit00463220 *bs, int key)
 {
     struct {
         int _pad;
-        int m_0;
+        int v;
+        int zero;
     } x;
     if (!Method00463110(&key))
         return;
     CSub00463220 *sub = *Method004630C0(&key);
     if (!name) {
-        x.m_0 = 0;
-        bs->Method0044E080((char *)&x.m_0, 0x10, 1);
+        x.zero = 0;
+        bs->Method0044E080((char *)&x.zero, 0x10, 1);
         return;
     }
     CBit00463220 local;
@@ -1885,9 +1891,10 @@ void CUnk00463220::Wrap(char *name, int len, CBit00463220 *bs, int key)
     else
         n = strlen(name);
     sub->Method0044E570(name, n, &local);
-    x.m_0 = local.m_0;
-    bs->Method0044E080((char *)&x.m_0, 0x10, 1);
-    bs->Method0044DF40(local.m_c, (unsigned short)x.m_0, 1);
+    int bits = local.m_0;
+    x.v = bits;
+    bs->Method0044E080((char *)&x.v, 0x10, 1);
+    bs->Method0044DF40(local.m_c, (unsigned short)bits, 1);
 }
 
 // ---- 0x00463840 (XTEA-variant block encrypt, 32 rounds) ----
@@ -2208,10 +2215,9 @@ struct CUnk00464A80 {
 void CUnk00464A80::Wrap(unsigned short id, int to, unsigned int color)
 {
     CBit00464A80 bs;
-    unsigned short w = id;
-    int x = w;
+    int x = id;
     bs.Write((char *)&x, 16, 1);
-    CElem00464A80 *e = &m_0[w];
+    CElem00464A80 *e = &m_0[id];
     x = e->m_0;
     bs.Write((char *)&x, 32, 1);
     x = e->m_4;
@@ -2255,10 +2261,9 @@ struct CUnk00464BD0 {
 void CUnk00464BD0::Wrap(unsigned short id, unsigned int color)
 {
     CBit00464BD0 bs;
-    unsigned short w = id;
-    int x = w;
+    int x = id;
     bs.Write((char *)&x, 16, 1);
-    CElem00464BD0 *e = &m_0[w];
+    CElem00464BD0 *e = &m_0[id];
     x = e->m_0;
     bs.Write((char *)&x, 32, 1);
     x = e->m_4;

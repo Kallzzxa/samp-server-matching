@@ -202,7 +202,7 @@ bool CId0044F050::Greater(CId0044F050 *other)
         }
         return 0;
     }
-    return systemIndex > other->systemIndex;
+    return other->systemIndex < systemIndex;
 }
 
 // 0x0044f0b0
@@ -226,7 +226,7 @@ bool CId0044F0B0::Less(CId0044F0B0 *other)
         }
         return 0;
     }
-    return systemIndex < other->systemIndex;
+    return other->systemIndex > systemIndex;
 }
 
 // 0x00450060
@@ -1449,9 +1449,13 @@ struct CUnk00463DE0 {
 
 void CUnk00463DE0::ZeroPool()
 {
+    CElem00463DE0 *elem = m_elem;
+    void **pp = m_pp;
     for (int i = 0; i < 1024; i++) {
-        memset(&m_elem[i], 0, 0x21);
-        m_pp[i] = 0;
+        memset(elem, 0, 0x21);
+        *pp = 0;
+        elem++;
+        pp++;
     }
 }
 
@@ -1466,10 +1470,12 @@ struct CUnk004645A0 {
 
 void CUnk004645A0::ZeroArrays()
 {
+    void **p = m_pp2;
     for (int i = 0; i < 1000; i++) {
-        m_pp1[i] = 0;
-        m_pp2[i] = 0;
-        m_pp0[i] = 0;
+        p[-1000] = 0;
+        p[0] = 0;
+        p[-2000] = 0;
+        p++;
     }
     m_2ee0 = 0;
 }
@@ -1600,10 +1606,12 @@ struct CUnk00466B80 {
 
 void CUnk00466B80::ZeroArrays()
 {
+    void **p = m_pp2;
     for (int i = 0; i < 2048; i++) {
-        m_pp0[i] = 0;
-        m_pp1[i] = 0;
-        m_pp2[i] = 0;
+        p[-2048] = 0;
+        p[-1024] = 0;
+        p[0] = 0;
+        p++;
     }
 }
 

@@ -188,8 +188,7 @@ void Func004106A0(void *a, void *b)
 static int Func00418AE0(short dummy, short dummy2, void *p, int a, int b)
 {
     int aa = a;
-    int *out = &b;
-    return Helper00417BF0(p, 1, aa, out);
+    return Helper00417BF0(p, 1, aa, &b);
 }
 
 // 0x0040a5d0 (walk m_1c chain copying each link into m_8, then tail)
@@ -531,11 +530,10 @@ static void *Func00401B20(short dummy, short dummy2, char *name,
                            char **list, int count)
 {
     char **lst = list;
-    int cnt = count;
     if (!lst[0])
         return 0;
     for (int i = 0;;) {
-        if (i < cnt || cnt == -1) {
+        if (i < count || count == -1) {
             if (strcmp(name, lst[i * 2]) == 0)
                 return lst[i * 2 + 1];
             char *next = lst[i * 2 + 2];
@@ -595,10 +593,12 @@ int Func00409D30(void *dummy, unsigned int len, void *buf)
     }
     if (len - n >= 8) {
         Import004B20B4(local);
-        int lo = *(int *)local;
-        int hi = *(int *)(local + 4);
-        *(int *)((char *)buf + n) = lo;
-        *(int *)((char *)buf + n + 4) = hi;
+        struct CPair00409D30 {
+            int m_0;
+            int m_4;
+        };
+        *(CPair00409D30 *)((char *)buf + n) =
+            *(CPair00409D30 *)local;
         n += 8;
     }
     return n;
@@ -664,8 +664,8 @@ struct CUnk004129A0 {
 static void *Func004129A0(short dummy, short dummy2, int size,
                            CUnk004129A0 *a, void *b)
 {
-    void *result = 0;
     unsigned char busy = a->m_1e;
+    void *result = 0;
     if (!busy) {
         if (!b)
             return Helper00412930(size, a);

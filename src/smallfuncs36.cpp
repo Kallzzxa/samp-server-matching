@@ -136,14 +136,19 @@ void __stdcall Func004A18A8(void *ptr, unsigned int size, int count,
 }
 
 // ---- 0x004a18f0 (__finally funclet of eh_vector_destructor_iterator) ----
-// Original reads done/ptr/size/count/dtor from the parent ebp frame.
-void Func004A18F0(int done, void *ptr, unsigned int size, int count,
-                  Dtor36 dtor)
+// Original reads done/ptr/size/count/dtor from the parent ebp frame;
+// static frame-pointer form (frame in eax, same field offsets).
+#pragma optimize("t", on)
+static void Func004A18F0(void *frame)
 {
-    if (!done) {
-        Helper004A184A(ptr, size, count, dtor);
+    if (!((int *)frame)[-7]) {
+        Helper004A184A(((void **)frame)[2],
+                       (unsigned int)((int *)frame)[3],
+                       ((int *)frame)[4],
+                       (Dtor36)((void **)frame)[5]);
     }
 }
+#pragma optimize("s", on)
 
 // ---- 0x004a1908 (`eh_vector_constructor_iterator') ----
 void __stdcall Func004A1908(void *ptr, unsigned int size, int count,
@@ -165,17 +170,23 @@ void __stdcall Func004A1908(void *ptr, unsigned int size, int count,
 }
 
 // ---- 0x004a1952 (__finally funclet of eh_vector_constructor_iterator) ----
-// Original reads done/ptr/size/i/dtor from the parent ebp frame.
-void Func004A1952(int done, void *ptr, unsigned int size, int i,
-                  Dtor36 dtor)
+// Original reads done/ptr/size/i/dtor from the parent ebp frame;
+// static frame-pointer form (frame in eax, same field offsets).
+#pragma optimize("t", on)
+static void Func004A1952(void *frame)
 {
-    if (!done) {
-        Helper004A184A(ptr, size, i, dtor);
+    if (!((int *)frame)[-8]) {
+        Helper004A184A(((void **)frame)[2],
+                       (unsigned int)((int *)frame)[3],
+                       ((int *)frame)[-7],
+                       (Dtor36)((void **)frame)[6]);
     }
 }
+#pragma optimize("s", on)
 
 // ---- 0x004a1d62 (call unlock(8) funclet) ----
 #pragma optimize("g", off)
+#pragma optimize("y", on)
 void Func004A1D62()
 {
     Helper004A2804();
@@ -259,14 +270,15 @@ static void Func004A5E29(void *frame)
 // 0x004a6acf (__finally funclet, esi = stream index)
 static void Func004A6ACF(int i)
 {
-    Helper0049F4CB(i, g_0051CA54[i]);
+    void *e = g_0051CA54[i];
+    Helper0049F4CB(i, e);
 }
 
 // 0x004a6e98 (__finally funclet of _sopen)
-static void Func004A6E98(void *frame)
+static void Func004A6E98(int *frame)
 {
-    if (*(int *)((char *)frame - 0x1c)) {
-        Helper004AC340(*(int *)((char *)frame - 0x20));
+    if (frame[-7] != 0) {
+        Helper004AC340(frame[-8]);
     }
 }
 #pragma optimize("s", on)
@@ -421,12 +433,10 @@ extern "C" int _sopen(const char *name, int oflag, int shflag, int pmode)
 // ---- 0x004a7a10 (_CIpow entry: args in st(0)/st(1), align esp) ----
 extern double Helper004A7A29(double x, double y);
 
-#pragma optimize("t", on)
 __declspec(noinline) static double Func004A7A10(double x, double y)
 {
     return Helper004A7A29(x, y);
 }
-#pragma optimize("s", on)
 
 // ---- 0x004a8940 (__startTwoArgErrorHandling entry) ----
 // Original stores eax and two stack args into the frame built by
@@ -463,14 +473,16 @@ void Func004A89B5(unsigned int *slot)
 // ---- 0x004a89cc (qNaN handling: eax = class bits, value in st(0)) ----
 extern double g_004C4510;
 
-static int Func004A89CC(int code, double *x)
+#pragma optimize("t", on)
+static int Func004A89CC(int code)
 {
     if (code & 0x80000) {
         return 7;
     }
-    *x += g_004C4510;
+    (void)(g_004C4510 + g_004C4510);
     return 1;
 }
+#pragma optimize("s", on)
 
 // ---- 0x004a89e5 (__fload_withFB: double* in edx, value in st(0)) ----
 extern double Helper004A89E5Load(unsigned int hi, unsigned int lo);
@@ -674,26 +686,42 @@ call:
 
 #pragma optimize("t", on)
 
-// Anchor: keep converted static functions emitted.
-int AnchorSmallfuncs36(double *x)
+// Anchor: keep converted static functions emitted. Arguments are
+// variables kept live across calls (constant anchor calls poison
+// the static register-convention choice).
+int AnchorSmallfuncs36B(void *f)
 {
-    Func004A23B8(x);
+    Func004A23B8(f);
+    Func004A334E(f);
+    Func004A23B8(f);
+    return (int)f;
+}
+
+int AnchorSmallfuncs36C(int i)
+{
+    Func004A6ACF(i);
+    Func004A6ACF(i);
+    return i;
+}
+
+int AnchorSmallfuncs36(double *x, int n)
+{
+    Func004A18F0(x);
+    Func004A1952(x);
     Func004A2626(x);
     Func004A2A13(x);
-    Func004A334E(x);
-    Func004A383C(0);
-    Func004A3900(0);
-    Func004A623C(0);
-    Func004A68BF(0);
-    Func004A6FA3(0);
-    Func004AC13E(0);
+    Func004A383C(n);
+    Func004A3900(n);
+    Func004A623C(n);
+    Func004A68BF(n);
+    Func004A6FA3(n);
+    Func004AC13E(n);
     Func004A5B6C(x);
     Func004A5E29(x);
-    Func004A6ACF(0);
-    Func004A6E98(x);
-    Func004AFE51(x, 0);
+    Func004A6E98((int *)x);
+    Func004AFE51(x, n);
     *x = Func004A2630(*x);
     *x = Func004A2700(*x);
     *x = Func004A7A10(*x, *x);
-    return Func004A89CC(0, x);
+    return Func004A89CC(n) + n;
 }

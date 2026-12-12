@@ -443,7 +443,7 @@ struct CUnk00464950 {
 
 CUnk00464950 *CUnk00464950::Wrap()
 {
-    memset(&m_4000, 0, sizeof(m_4000));
+    memset(m_4000.m, 0, sizeof(m_4000.m));
     return this;
 }
 
@@ -619,7 +619,7 @@ int Func0045BDC0(unsigned short *key, void **elem)
     CSub0045BDC0 *s = &((CElem0045BDC0 *)*elem)->m_8;
     if (*key < (*s->Get(0))->m_14)
         return -1;
-    return *key == (*s->Get(0))->m_14 ? 0 : 1;
+    return *key != (*s->Get(0))->m_14;
 }
 
 // 0x00465820
@@ -664,10 +664,9 @@ struct CUnk00466030 {
 void CUnk00466030::Wrap()
 {
     int highest = m_highest;
-    CNode00466030 **pp = m_pp2;
-    for (int i = 0; i <= highest; i++, pp++) {
+    for (int i = 0; i <= highest; i++) {
         if (Get(i)) {
-            CNode00466030 *node = *pp;
+            CNode00466030 *node = m_pp2[i];
             if (node)
                 node->Call();
         }

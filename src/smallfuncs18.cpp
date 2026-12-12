@@ -506,14 +506,11 @@ struct CCls00410230 {
 void Func0044AB00(int a, CUnk0044AB00 *list, int b, int c, int d, int e,
                   int f, int g, int h)
 {
-    if (!list)
-        return;
-    do {
+    for (; list; list = list->m_20) {
         if (list->m_8 == b && list->m_9 == d &&
             Helper00410230(c, list->m_9, list->m_10, list->m_10))
             Helper0044AA60(a, list, e, f, g, h);
-        list = list->m_20;
-    } while (list);
+    }
 }
 
 // 0x004374a0
@@ -776,8 +773,18 @@ static __declspec(noinline) int Helper0043A5F0(int a, int b, int dummy, int c, i
                            int e) { return 0; }
 static __declspec(noinline) int Helper0042FC30(void *obj) { return 0; }
 static __declspec(noinline) int Helper00418B70(void *obj) { return 0; }
-static __declspec(noinline) int Helper004300F0(void *a, int *arr, int val, int b) { return 0; }
-static __declspec(noinline) int Helper00410230(int a, int b, int val, int c) { return 0; }
+static __declspec(noinline) int Helper004300F0(void *a, int *arr, int val, int b)
+{
+    if (a)
+        Helper00407E90(a);
+    return arr[val] + b;
+}
+static __declspec(noinline) int Helper00410230(int a, int b, int val, int c)
+{
+    if (a)
+        Helper00407E90((void *)a);
+    return b + val + c;
+}
 static __declspec(noinline) int Helper00411540(int v) { return 0; }
 static __declspec(noinline) void * Helper00416430(int a, int dummy, void *b) { return 0; }
 

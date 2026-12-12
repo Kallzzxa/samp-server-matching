@@ -835,12 +835,12 @@ int Func004717E0(CDef004717E0 *s)
     }
     int n = s->m_0 / 4;
     int vec[3] = {s->m_8, s->m_c, s->m_10};
-    int id = g_004FC438->m_c->Wrap00467530(model, (int)vec, s->m_14,
-                                           s->m_18, s->m_1c, respawn);
+    unsigned short id = (unsigned short)g_004FC438->m_c->Wrap00467530(
+        model, (int)vec, s->m_14, s->m_18, s->m_1c, respawn);
     if (id && id != 0xffff && n >= 9 && s->m_24) {
         g_004FC438->m_c->Method00467470(id)->Method00489A60();
     }
-    return (unsigned short)id;
+    return id;
 }
 
 // 0x00471a80 (PAWN native: player string)
@@ -887,16 +887,13 @@ int Func00471B70(void *amx, int *params)
     int len;
     Helper00403100(amx, params[3], &cell);
     Helper004031D0(cell, &len);
-    char *str;
+    char *str = g_004FC400;
     if (len > 0) {
-        str = (char *)_alloca(len + 1);
-        if (str) {
-            Helper00403350(str, cell, 0, len + 1);
-        } else {
-            str = g_004FC400;
+        char *tmp = (char *)_alloca(len + 1);
+        if (tmp) {
+            Helper00403350(tmp, cell, 0, len + 1);
+            str = tmp;
         }
-    } else {
-        str = g_004FC400;
     }
     Helper00495AE0(g_004FC438, (unsigned short)params[1], params[2],
                    str);
@@ -993,16 +990,13 @@ int Func00473C80(void *amx, int *params)
     int len;
     Helper00403100(amx, params[1], &cell);
     Helper004031D0(cell, &len);
-    char *str;
+    char *str = 0;
     if (len > 0) {
-        str = (char *)_alloca(len + 1);
-        if (str) {
-            Helper00403350(str, cell, 0, len + 1);
-        } else {
-            str = 0;
+        char *tmp = (char *)_alloca(len + 1);
+        if (tmp) {
+            Helper00403350(tmp, cell, 0, len + 1);
+            str = tmp;
         }
-    } else {
-        str = 0;
     }
     return g_004FC438->m_3c->Method00482FD0(str, params[2], params[3],
                                             params, amx);
@@ -1131,7 +1125,7 @@ int Func00475830(void *amx, int *params)
 // 0x00475a70 (PAWN native: create vehicle-like object)
 int Func00475A70(void *amx, int *params)
 {
-    char *str;
+    char *str = 0;
     CSub00475A70 *pool = g_004FC438->m_18;
     if (!pool) {
         return -1;
@@ -1141,14 +1135,11 @@ int Func00475A70(void *amx, int *params)
     Helper00403100(amx, params[1], &cell);
     Helper004031D0(cell, &len);
     if (len > 0) {
-        str = (char *)_alloca(len + 1);
-        if (str) {
-            Helper00403350(str, cell, 0, len + 1);
-        } else {
-            str = 0;
+        char *tmp = (char *)_alloca(len + 1);
+        if (tmp) {
+            Helper00403350(tmp, cell, 0, len + 1);
+            str = tmp;
         }
-    } else {
-        str = 0;
     }
     unsigned char r = pool->Method004651A0(str, params[3], params[4],
                                            (unsigned char)params[2],

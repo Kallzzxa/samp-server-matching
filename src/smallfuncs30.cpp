@@ -817,12 +817,14 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
     if (m_33c && m_4 != 1) {
         int found = 0;
         if (out) {
+            CId30 *o = out;
             for (unsigned short i = 0; i < m_8; i++) {
                 if (m_33c[i].m_0 && m_33c[i].m_cb0 == 8) {
                     if (found < *count) {
-                        out[found].m_0 = m_33c[i].m_1;
-                        out[found].m_4 = m_33c[i].m_5;
+                        o->m_0 = m_33c[i].m_1;
+                        o->m_4 = m_33c[i].m_5;
                     }
+                    o++;
                     found++;
                 }
             }

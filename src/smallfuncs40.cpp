@@ -97,10 +97,10 @@ struct CUnk00466880 {
 void CUnk00466880::Wrap(int to)
 {
     CBit40a bs;
+    unsigned short i = 0;
     CPool00466880_40a *pool = g_004FC438_40a->m_8;
     int highest = m_30d50;
     {
-        unsigned short i = 0;
         if (highest >= 0) {
         do {
             if (i < 1000 && m_24de4[i] == 1 &&
@@ -258,7 +258,8 @@ void CUnk00467000::Wrap(int id)
         bs.Write((char *)&x, 16, 1);
         bs.Write2(m_4000[(unsigned short)id], (unsigned short)len);
         g_004FC438_40a->SendAll00493960(g_sz004BB320_40a, &bs, 0xffff, 2);
-        memset(&m_6000[(unsigned short)id][0], 1, 1000);
+        memset((char *)this + (unsigned short)id * 1000 + 0x6000, 1,
+               1000);
     }
 }
 
@@ -907,7 +908,7 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
 // ---- 0x00469670 (SHA-256 final) ----
 void Func00469670(CSha40b *ctx, unsigned char *out)
 {
-    int i = (int)ctx->m_40;
+    unsigned int i = ctx->m_40;
     ctx->m_0[i] = 0x80;
     if ((unsigned int)i < 0x38) {
         i++;

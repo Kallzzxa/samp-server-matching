@@ -368,16 +368,21 @@ void Func0046D2A0(char **out, int *rem, const int *s, int width)
     }
     int n = 0;
     if (width < 0) {
-        while (s[n++]) {
-        }
-        n--;
-    } else if (width > 0) {
+        goto neg;
+    }
+    if (width > 0) {
         do {
             if (!s[n]) {
                 break;
             }
         } while (++n < width);
     }
+    goto done;
+neg:
+    while (s[n++]) {
+    }
+    n--;
+done:
     if (n > *rem) {
         n = *rem;
     }
@@ -405,16 +410,21 @@ void Func0046D320(char **out, int *rem, const char *s, int width)
     }
     int n = 0;
     if (width < 0) {
-        while (s[n++]) {
-        }
-        n--;
-    } else if (width > 0) {
+        goto neg;
+    }
+    if (width > 0) {
         do {
             if (!s[n]) {
                 break;
             }
         } while (++n < width);
     }
+    goto done;
+neg:
+    while (s[n++]) {
+    }
+    n--;
+done:
     if (n > *rem) {
         n = *rem;
     }
@@ -554,12 +564,18 @@ void Func0046FF70(int, CSrc0046FF70 *s)
     d.m_1 = s->m_4;
     d.m_a = s->m_8;
     d.m_e = s->m_c;
-    d.m_16 = s->m_14;
-    d.m_12 = s->m_10;
-    d.m_26 = s->m_1c;
-    d.m_1a = s->m_18;
-    d.m_2a = s->m_24;
-    d.m_1e = s->m_20;
+    int t14 = s->m_14;
+    int t10 = s->m_10;
+    d.m_16 = t14;
+    d.m_12 = t10;
+    int t1c = s->m_1c;
+    int t18 = s->m_18;
+    d.m_26 = t1c;
+    d.m_1a = t18;
+    int t24 = s->m_24;
+    int t20 = s->m_20;
+    d.m_2a = t24;
+    d.m_1e = t20;
     d.m_0 = 0xff;
     d.m_5 = 0;
     d.m_22 = s->m_28;
@@ -734,12 +750,13 @@ extern int Helper0046FCB0(void *amx, int a, void *r, int b);
 
 int Func00478B80(void *amx, int *params)
 {
+    char *str;
     int len;
     int *p = params;
     Helper00403100(amx, params[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
-        char *str = (char *)_alloca(len + 1);
+        str = (char *)_alloca(len + 1);
         if (str) {
             Helper00403350(str, (int)params, 0, len + 1);
             return g_004FC480.Helper0049EEB0(str, p[2], 0) != 0;
@@ -750,12 +767,13 @@ int Func00478B80(void *amx, int *params)
 
 int Func00478CF0(void *amx, int *params)
 {
+    char *str;
     int len;
     int *p = params;
     Helper00403100(amx, params[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
-        char *str = (char *)_alloca(len + 1);
+        str = (char *)_alloca(len + 1);
         if (str) {
             Helper00403350(str, (int)params, 0, len + 1);
             return g_004FC480.Helper0049EFB0(str, p[2], 0) != 0;
@@ -797,18 +815,17 @@ int Func00478E00(void *amx, int *params)
 
 int Func00478E80(void *amx, int *params)
 {
+    char *str;
     int len;
     int *p = params;
     Helper00403100(amx, params[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
-        char *str = (char *)_alloca(len + 1);
+        str = (char *)_alloca(len + 1);
         if (str) {
             Helper00403350(str, (int)params, 0, len + 1);
             void *r = g_004FC480.Helper0049F040(str);
-            if (r) {
-                return Helper0046FCB0(amx, p[2], r, p[3]);
-            }
+            return r ? Helper0046FCB0(amx, p[2], r, p[3]) : 0;
         }
     }
     return 0;
@@ -1188,7 +1205,7 @@ extern int Helper004A37B5(int fd, char *buf, int n);
 __declspec(noinline) int Func0049F1D4(CFile0049F1D4 *f)
 {
     register int r = 0;
-    if ((char)(f->m_c & 3) == 2 && ((short)f->m_c & 0x108)) {
+    if ((f->m_c & 3) == 2 && ((short)f->m_c & 0x108)) {
         char *base = f->m_8;
         register int n = f->m_0 - base;
         if (n > 0) {
@@ -1307,11 +1324,11 @@ int Func004A3359(char *buf, const char *fmt, void *args)
 // 0x0049f768 (atol)
 long Func0049F768(const char *str)
 {
-    const unsigned char *s = (const unsigned char *)str;
     CLoc0049F768 *loc = Helper004A577D()->m_64;
     if (loc != g_004EC39C) {
         loc = Helper004A5709();
     }
+    const unsigned char *s = (const unsigned char *)str;
     for (;;) {
         int c = *s;
         int r;
@@ -1325,9 +1342,9 @@ long Func0049F768(const char *str)
         }
         s++;
     }
-    int sign = *s++;
-    int c = sign;
-    if (sign == '-' || sign == '+') {
+    int c = *s++;
+    int sign = c;
+    if (c == '-' || c == '+') {
         c = *s++;
     }
     long r = 0;
@@ -1402,11 +1419,10 @@ extern __int64 Helper004A5DEC(void *f);
 
 int Func0049FA97(void *f, CPos0049FA97 *pos)
 {
-    __int64 r = Helper004A5DEC(f);
-    pos->m_4 = (int)(r >> 32);
-    int t = (int)r & pos->m_4;
-    pos->m_0 = (int)r;
-    return t == -1 ? -1 : 0;
+    if ((pos->m_v = Helper004A5DEC(f)) == -1) {
+        return -1;
+    }
+    return 0;
 }
 
 // 0x0049fb60 (strrchr)
@@ -1445,7 +1461,7 @@ extern char *Helper004A6900(char *dst, const char *src);
 extern int Helper004A69E8();
 extern char *Helper004A1DE2(unsigned int v, char *buf, int radix);
 
-void Func0049FF92(int a, int b)
+void Func0049FF92(int a)
 {
     register char *buf;
     if (a) {
@@ -1458,7 +1474,7 @@ void Func0049FF92(int a, int b)
     if (p[-1] != '\\' && p[-1] != '/') {
         *p++ = '\\';
     }
-    if (b) {
+    if (a) {
         *p = 't';
     } else {
         *p = 's';

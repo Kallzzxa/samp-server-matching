@@ -666,9 +666,7 @@ void CUnk0045B670::Wrap(void **val)
         m_0 = 1;
         m_8 = m_4;
     } else if (m_0 == 1) {
-        CNode0045B670 *node =
-            (CNode0045B670 *)Helper004A12F1(0xc);
-        m_8 = node;
+        m_8 = (CNode0045B670 *)Helper004A12F1(0xc);
         m_4->m_8 = m_8;
         m_4->m_4 = m_8;
         m_8->m_4 = m_4;
@@ -864,27 +862,26 @@ struct CNet24 {
     void *m_18;
     char _pad3[0x40 - 0x1c];
     CRak004708E0 *m_40;
-    void Method004940E0(char *name, char *ip);
-    void Method00494040(unsigned short playerid);
+    void Method004940E0(char *name, char *ip, char *reason);
+    void Method00494040(int playerid);
 };
 
 extern CNet24 *g_004FC438;
 extern char g_sz004BE4E0[];
-extern __declspec(dllimport) char *__stdcall Import004B2258(
-    int ip, const char *fmt);
+extern __declspec(dllimport) char *__stdcall Import004B2258(int ip);
 
 // 0x004708e0
 int Func004708E0(void *amx, int *params)
 {
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-    CId24 id;
-    g_004FC438->m_40->Method004708E0(&id, params[1]);
-    char *name =
-        g_004FC438->m_8->GetName((unsigned short)params[1]);
-    g_004FC438->Method004940E0(name, Import004B2258(id.m_0, g_sz004BE4E0));
-    g_004FC438->Method00494040((unsigned short)params[1]);
-    return 1;
+    unsigned short pid = (unsigned short)params[1];
+    if (pid < 1000 && g_004FC438->m_8->m_24de4[pid]) {
+        CId24 id;
+        g_004FC438->m_40->Method004708E0(&id, params[1]);
+        char *name = g_004FC438->m_8->GetName(pid);
+        g_004FC438->Method004940E0(name, Import004B2258(id.m_0),
+                                   g_sz004BE4E0);
+        g_004FC438->Method00494040(pid);
+        return 1;
     }
     return 0;
 }
@@ -953,17 +950,17 @@ int Func0048EAD0(CUnk0048EAD0 *s, unsigned char *out,
     *size = 5;
     out[0] = (s->m_50 * 5 + s->m_4c) * 9 + s->m_48;
     if (dict < 0x400000) {
-        unsigned int i;
-        for (i = 11; i <= 0x1e; i++) {
-            if (dict <= (unsigned int)(2 << i)) {
-                dict = 2 << i;
+        unsigned int i = 11;
+        do {
+            if (dict <= (2u << i)) {
+                dict = 2u << i;
                 break;
             }
-            if (dict <= (unsigned int)(3 << i)) {
-                dict = 3 << i;
+            if (dict <= (3u << i)) {
+                dict = 3u << i;
                 break;
             }
-        }
+        } while (++i <= 0x1e);
     } else if (dict < 0xfff00000) {
         dict = (dict + 0xfffff) & 0xfff00000;
     }

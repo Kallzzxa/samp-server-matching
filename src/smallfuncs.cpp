@@ -370,7 +370,7 @@ static __declspec(noinline) void __fastcall Helper00460B10(CUnk00462940 *p)
     p->m_10 = 0x10325476;
     p->m_14 = (int)0xC3D2E1F0;
     p->m_18 = 0;
-    p->m_1c = 0;
+    p->m_1c = p->m_18;
 }
 
 CUnk00462940::CUnk00462940() throw()

@@ -699,19 +699,12 @@ CUnk004123C0 *Func004123C0(char *name)
     void *lock = Helper00407E10(2);
     Helper00407E50(lock);
     CUnk004123C0 *node;
-    // Short-lived head forces the a1 mov eax,[g_004ED468] load
-    // (then mov edi,eax / test eax); loading straight into the
-    // long-lived node gives mov edi,[g] (8b 3d) instead.
-    CUnk004123C0 *head = (CUnk004123C0 *)g_004ED468;
-    node = head;
-    if (head) {
-        do {
-            if (!name)
-                break;
-            if (strcmp(name, node->m_10) == 0)
-                break;
-            node = node->m_c;
-        } while (node);
+    for (node = (CUnk004123C0 *)g_004ED468; node;
+         node = node->m_c) {
+        if (!name)
+            break;
+        if (strcmp(name, node->m_10) == 0)
+            break;
     }
     Helper00407E90(lock);
     return node;
@@ -745,7 +738,6 @@ __declspec(noinline) void Func00415510(CUnk00415510 *s, int idx, void *val, void
     // No local copy of cbp: original reads val/cbp straight from
     // their stack slots at the fail and store sites.
     CSub00415510 *sub;
-    CSub00415510 *nsub;
     int old;
     if (idx < 0)
         goto fail;
@@ -759,9 +751,9 @@ __declspec(noinline) void Func00415510(CUnk00415510 *s, int idx, void *val, void
     }
     {
         short dummy;
-        nsub = (CSub00415510 *)Helper004129A0(
+        sub = (CSub00415510 *)Helper004129A0(
             dummy, idx * 8 + 0x10, s->m_18, sub);
-        if (!nsub) {
+        if (!sub) {
             // Fail block sits at the alloc-failure fallthrough
             // (jnz grow skips it), as in the original layout;
             // the idx<0 check jumps forward to it.
@@ -770,11 +762,10 @@ __declspec(noinline) void Func00415510(CUnk00415510 *s, int idx, void *val, void
                 ((void (*)(void *))cbp)(val);
             return;
         }
-        s->m_4 = nsub;
-        memset(&nsub->m_8[old], 0, (idx - old) * 8 + 8);
-        nsub->m_4 = idx + 1;
-        nsub->m_0 = s->m_0;
-        sub = nsub;
+        s->m_4 = sub;
+        memset(&sub->m_8[old], 0, (idx - old) * 8 + 8);
+        sub->m_4 = idx + 1;
+        sub->m_0 = s->m_0;
     }
 slot:
     if (sub->m_8[idx].m_0 && sub->m_8[idx].m_4)

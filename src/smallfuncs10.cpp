@@ -657,15 +657,13 @@ unsigned char __stdcall Func0045B930(unsigned short key, CUnk0045B930 *p,
         }
         mid = (hi - lo) / 2 + lo;
         if (lo > hi) {
-            goto notfound;
+            *out = lo;
+            return 0;
         }
         value = p->m_arr[mid];
     }
     *out = mid;
     return 1;
-notfound:
-    *out = lo;
-    return 0;
 }
 
 // 0x00483690
@@ -856,11 +854,10 @@ void CUnk00489A70::Wrap(unsigned short id, unsigned char flag)
     }
     m_b10a = flag;
     m_bf6 = flag != 0;
-    CScript00489A70 *script = (CScript00489A70 *)g_pNetGame->m_0;
-    void *filterscripts = g_pNetGame->m_4;
-    if (script && filterscripts) {
+    if (g_pNetGame->m_0 && g_pNetGame->m_4) {
         if (!Helper0046D000(id, m_w64, flag)) {
-            script->Helper(id, m_w64, m_b10a);
+            ((CScript00489A70 *)g_pNetGame->m_0)
+                ->Helper(id, m_w64, m_b10a);
         }
     }
 }
@@ -1096,7 +1093,8 @@ struct CElem00487F60 {
 #pragma pack(pop)
 
 struct CUnk00487F60 {
-    char _pad[0x8400];
+    CElem00487F60 m_arr[1];
+    char _pad[0x8400 - 0x21];
     void *m_pp[1024];
     void Helper(unsigned short id);
     int Wrap(unsigned short id);
@@ -1110,8 +1108,7 @@ int CUnk00487F60::Wrap(unsigned short id)
     if (!m_pp[id]) {
         return 0;
     }
-    CElem00487F60 *e =
-        (CElem00487F60 *)((char *)this + id * 0x21);
+    CElem00487F60 *e = &m_arr[id];
     if (*(void **)e) {
         free(*(void **)e);
     }
@@ -1203,10 +1200,11 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
     if (a2 >= 1000) {
         return 0;
     }
-    if (!*(void **)((char *)pool + a2 * 4 + 0x24de4)) {
+    void *player = *(void **)((char *)pool + a2 * 4 + 0x24de4);
+    if (!player) {
         return 0;
     }
-    CElem004640F0 *e = (CElem004640F0 *)((char *)this + a1 * 0x21 + 0x1000);
+    CElem004640F0 *e = &m_elem[a1];
     e->m_word = a2;
     e->m_8 = a3;
     e->m_c = a4;

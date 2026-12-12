@@ -300,7 +300,7 @@ int Clear00404B60()
         g_obj00404B60.Helper();
         p = g_obj00404B60.m_0;
     }
-    return (int)p;
+    return 0;
 }
 
 // 0x004189d0
@@ -354,10 +354,12 @@ int CUnk0049F040::GetValue(int value)
     int index = Find(value);
     if (index >= 0) {
         if (*(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
-            return *(int *)((char *)this + index * 0x3d + 0x39);
+            goto found;
         }
     }
     return 0;
+found:
+    return *(int *)((char *)this + index * 0x3d + 0x39);
 }
 
 // 0x0045b1f0
@@ -704,8 +706,14 @@ struct CUnk00496EE0 {
 
 CElem00496EE0 *CUnk00496EE0::Find(int value)
 {
+    unsigned int bound = (unsigned int)m_list.m_count;
     for (unsigned int i = 0; i != (unsigned int)m_list.m_count; i++) {
-        CElem00496EE0 *elem = m_list.Get(i);
+        CElem00496EE0 *elem;
+        if (i < bound) {
+            elem = m_list.m_pp[i];
+        } else {
+            elem = 0;
+        }
         if (value == elem->m_217) {
             return elem;
         }
@@ -738,8 +746,14 @@ struct CUnk00496F20 {
 
 CElem00496F20 *CUnk00496F20::Find(int value)
 {
+    unsigned int bound = (unsigned int)m_list.m_count;
     for (unsigned int i = 0; i != (unsigned int)m_list.m_count; i++) {
-        CElem00496F20 *elem = m_list.Get(i);
+        CElem00496F20 *elem;
+        if (i < bound) {
+            elem = m_list.m_pp[i];
+        } else {
+            elem = 0;
+        }
         if (value == elem->m_21b) {
             return elem;
         }
@@ -872,8 +886,8 @@ struct CUnk00483460 {
 void CUnk00483460::Dtor()
 {
     void *local;
+    int v = m_4->m_0;
     CInner00483460 *p = m_4;
-    int v = p->m_0;
     Helper(&local, v, p);
     free(m_4);
     m_4 = 0;
@@ -892,8 +906,8 @@ struct CUnk00491CB0 {
 void CUnk00491CB0::Dtor()
 {
     void *local;
+    int v = m_4->m_0;
     CInner00483460 *p = m_4;
-    int v = p->m_0;
     Helper(&local, v, p);
     free(m_4);
     m_4 = 0;
@@ -1170,10 +1184,8 @@ CNode004827B0 * __stdcall Create00482770(int a, int b, int c,
 struct CId00455670 {
     int m_0;
     unsigned short m_4;
-    CId00455670(int ip, unsigned short port)
+    CId00455670(int ip, unsigned short port) : m_0(ip), m_4(port)
     {
-        m_0 = ip;
-        m_4 = port;
     }
 };
 #pragma pack(pop)
@@ -1289,12 +1301,16 @@ extern unsigned char g_table00408450[];
 int __fastcall Compare00408450(const unsigned char *a,
                                const unsigned char *b)
 {
-    while (*a) {
-        if (g_table00408450[*b] != g_table00408450[*a]) {
-            break;
-        }
-        a++;
-        b++;
+    unsigned char c = *a;
+    if (c) {
+        do {
+            if (g_table00408450[*b] != g_table00408450[c]) {
+                break;
+            }
+            c = a[1];
+            a++;
+            b++;
+        } while (c);
     }
     return g_table00408450[*a] - g_table00408450[*b];
 }
@@ -1302,14 +1318,19 @@ int __fastcall Compare00408450(const unsigned char *a,
 // 0x004084a0
 int Compare004084A0(const unsigned char *a, const unsigned char *b, int n)
 {
-    while (n-- > 0) {
-        unsigned char c = *a;
-        if (!c || g_table00408450[*b] != g_table00408450[c]) {
-            break;
-        }
-        a++;
-        b++;
+    if (n > 0) {
+        do {
+            unsigned char c = *a;
+            n--;
+            if (!c || g_table00408450[*b] != g_table00408450[c]) {
+                goto done;
+            }
+            a++;
+            b++;
+        } while (n > 0);
     }
+    n--;
+done:
     if (n < 0) {
         return 0;
     }
@@ -1373,12 +1394,12 @@ extern void *Helper00409270();
 
 void *Wrap004093B0(void *a)
 {
-    a = Helper004092D0(a);
-    if (!a) {
-        return a;
+    void *p = Helper004092D0(a);
+    if (!p) {
+        return p;
     }
     void *q = Helper00409270();
-    free(a);
+    free(p);
     return q;
 }
 
@@ -1787,15 +1808,16 @@ int Get0041D820(int index, int *out1, int *out2, int flag)
 // 0x00410150
 void Free00410150(void **p)
 {
-    if (p) {
-        int count = (int)p[-1];
-        p--;
+    void **q = p;
+    if (q) {
+        int count = (int)q[-1];
+        q--;
         for (int i = 1; i < count; i++) {
-            if (p[i]) {
-                Helper004080D0(p[i]);
+            if (q[i]) {
+                Helper004080D0(q[i]);
             }
         }
-        Helper004080D0(p);
+        Helper004080D0(q);
     }
 }
 

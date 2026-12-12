@@ -315,12 +315,12 @@ struct CUnk0045C8F0 {
 
 int CUnk0045C8F0::Pop()
 {
-    if (!m_count) {
-        return Fail004A12F1(0x154);
+    if (m_count) {
+        int v = m_p[m_count - 1];
+        m_count--;
+        return v;
     }
-    int v = m_p[m_count - 1];
-    m_count--;
-    return v;
+    return Fail004A12F1(0x154);
 }
 
 // 0x0046a890

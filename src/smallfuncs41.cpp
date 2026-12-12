@@ -319,13 +319,13 @@ int Func0047B4F0(void *amx, int *params)
     } else {
         str = g_004FC400_A41;
     }
-    int slen = strlen(str);
+    unsigned char slen = (unsigned char)strlen(str);
     CBitA41 bs;
     params = (int *)(unsigned short)p[1];
     bs.Write((char *)&params, 16, 1);
-    ((unsigned char *)&params)[3] = (unsigned char)slen;
+    ((unsigned char *)&params)[3] = slen;
     bs.Write((char *)&params + 3, 8, 1);
-    bs.Write2(str, (unsigned char)slen);
+    bs.Write2(str, slen);
     g_004FC438_A41->SendAll00493960(g_sz004BE8E0_A41, &bs, 0xffff, 3);
     return 1;
 }
@@ -333,10 +333,10 @@ int Func0047B4F0(void *amx, int *params)
 // ---- 0x0047b810 (PAWN native: GameTextForAll) ----
 int Func0047B810(void *amx, int *params)
 {
-    int len;
-    int time;
-    int style;
     int *p = params;
+    int time = p[2];
+    int style = p[3];
+    int len;
     Helper00403100(amx, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
     char *str;
@@ -349,8 +349,6 @@ int Func0047B810(void *amx, int *params)
     } else {
         str = 0;
     }
-    time = p[2];
-    style = p[3];
     if (!str)
         str = g_004FC400_A41;
     int slen = strlen(str);
@@ -1389,14 +1387,13 @@ int Func00482190(void *amx, int *params)
     if (str == g_sz004B6404_C41 || str[0] == '\\' || str[0] == '/') {
         return 0;
     }
-    char *p;
-    for (p = str + 1; *p; p++) {
-        if (p[-1] == '.' && p[0] == '.') {
+    for (int i = 1; str[i]; i++) {
+        if (str[i - 1] == '.' && str[i] == '.') {
             return 0;
         }
     }
-    for (p = str; *p; p++) {
-        if (*p == ':') {
+    for (int i = 0; str[i]; i++) {
+        if (str[i] == ':') {
             return 0;
         }
     }
@@ -2165,8 +2162,9 @@ struct CUnk004838C0 : CPlayerD41 {
 void CUnk004838C0::Wrap(CPktD41 *pkt)
 {
     if (g_004FC438_D41->m_c) {
+        bool ok = (m_2f95 == 2);
         memcpy((char *)this + 0x117, pkt, 0x36);
-        if (m_2f95 != 2)
+        if (!ok)
             return;
         if (pkt->m_0 != m_60)
             return;

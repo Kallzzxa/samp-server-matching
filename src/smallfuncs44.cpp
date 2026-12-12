@@ -296,15 +296,15 @@ void Func00497750(CRpc44A *arg)
     if (g_004FC43844A->m_5e != 1) {
         return;
     }
-    int id = g_0051C18C44A->V57(sender);
-    if ((unsigned short)id >= 1000) {
+    unsigned short id = g_0051C18C44A->V57(sender);
+    if (id >= 1000) {
         return;
     }
     CPlayerPool44A *pool = g_004FC43844A->m_8;
-    if (!pool->m_24de4[(unsigned short)id]) {
+    if (!pool->m_24de4[id]) {
         return;
     }
-    CPlayer44A *player = pool->m_25d84[(unsigned short)id];
+    CPlayer44A *player = pool->m_25d84[id];
     if (!player) {
         return;
     }
@@ -314,7 +314,7 @@ void Func00497750(CRpc44A *arg)
     if (player->m_2fea < 0 || player->m_2fea > 0x13f) {
         return;
     }
-    if (!pool->m_2de6c[(unsigned short)id] && !player->m_2cf5) {
+    if (!pool->m_2de6c[id] && !player->m_2cf5) {
         if (sender.NotEqual44A(&g_004EBDD444A)) {
             CRak44A *rak = g_004FC43844A->m_40;
             rak->V60(Import004B225844A(*(CInAddr44A *)&sender.m_0), 600000);
@@ -323,9 +323,9 @@ void Func00497750(CRpc44A *arg)
         return;
     }
     player->Method00487730();
-    g_004FC43844A->m_4->Method0046B000((unsigned short)id);
+    g_004FC43844A->m_4->Method0046B000(id);
     if (g_004FC43844A->m_0) {
-        g_004FC43844A->m_0->Method0046DCB0((unsigned short)id);
+        g_004FC43844A->m_0->Method0046DCB0(id);
     }
 }
 
@@ -525,27 +525,27 @@ void Func00498340(CRpc44A *arg)
 void Func00498780(CRpc44A *arg)
 {
     CId44A sender = arg->m_8;
-    int target = g_0051C18C44A->V57(sender);
+    unsigned short target = g_0051C18C44A->V57(sender);
     unsigned char ok = 1;
     if (g_004FC43844A->m_5e != 1) {
         return;
     }
-    int id = g_0051C18C44A->V57(sender);
-    if ((unsigned short)id >= 1000) {
+    unsigned short id = g_0051C18C44A->V57(sender);
+    if (id >= 1000) {
         return;
     }
     CPlayerPool44A *pool = g_004FC43844A->m_8;
-    if (!pool->m_24de4[(unsigned short)id]) {
+    if (!pool->m_24de4[id]) {
         return;
     }
     if (!pool->Method00466120(g_0051C18C44A->V57(sender))) {
         return;
     }
-    if (!g_004FC43844A->m_4->Method0046B400((unsigned short)target)) {
+    if (!g_004FC43844A->m_4->Method0046B400(target)) {
         ok = 0;
     }
     if (g_004FC43844A->m_0 && ok &&
-        !g_004FC43844A->m_0->Method0046E0A0((unsigned short)target)) {
+        !g_004FC43844A->m_0->Method0046E0A0(target)) {
         ok = 0;
     }
     if (ok) {
@@ -618,32 +618,34 @@ void Func00499090(CRpc44A *arg)
     CBit44A bs;
     int x;
     CPlayerPool44A *pool = g_004FC43844A->m_8;
-    int id = g_0051C18C44A->V57(sender);
+    unsigned short id = g_0051C18C44A->V57(sender);
     if (!g_004FC43844A) {
         return;
     }
     int tick = g_004FC43844A->Method004933A0();
-    if ((unsigned short)id >= 1000 || !pool->m_24de4[(unsigned short)id]) {
+    if (id >= 1000 || !pool->m_24de4[id]) {
         return;
     }
     if (!pool->Method00466120(id)) {
         return;
     }
-    if (tick - pool->m_4274[(unsigned short)id] < 2000) {
+    if (tick - pool->m_4274[id] < 2000) {
         return;
     }
-    pool->m_4274[(unsigned short)id] = tick;
+    pool->m_4274[id] = tick;
     int highest = pool->m_30d50;
-    unsigned short i = 0;
+    int i = 0;
     if (highest >= 0) {
         do {
-            if (i < 1000 && pool->m_24de4[i]) {
+            if ((unsigned short)i < 1000 &&
+                pool->m_24de4[(unsigned short)i]) {
                 x = i;
                 bs.Write((char *)&x, 16, 1);
-                x = pool->m_1394[i];
+                x = pool->m_1394[(unsigned short)i];
                 bs.Write((char *)&x, 32, 1);
                 CId44A pid;
-                x = g_0051C18C44A->V19(*g_0051C18C44A->V58(&pid, i));
+                x = g_0051C18C44A->V19(
+                    *g_0051C18C44A->V58(&pid, (unsigned short)i));
                 bs.Write((char *)&x, 32, 1);
             }
         } while (++i <= highest);
@@ -1092,15 +1094,14 @@ void Func00499D50(CPacket44B *packet)
 {
     char *data = packet->m_0;
     int length = packet->m_4;
-    int playerid = g_0051C18C44B->V57(packet->m_8);
+    unsigned short playerid = g_0051C18C44B->V57(packet->m_8);
     if (!data || !length) {
-        Helper00491FA044B(g_sz004C01D444B, (unsigned short)playerid);
+        Helper00491FA044B(g_sz004C01D444B, playerid);
         return;
     }
     CBit44B bs(data, length / 8 + 1, 0);
     CPlayerPool44B *pool = g_004FC43844B->m_8;
-    if (pool && (unsigned short)playerid < 1000 &&
-        pool->m_24de4[(unsigned short)playerid] &&
+    if (pool && playerid < 1000 && pool->m_24de4[playerid] &&
         pool->Method00466120(playerid)) {
         unsigned short dialogid;
         unsigned char response;
@@ -1119,12 +1120,12 @@ void Func00499D50(CPacket44B *packet)
         if (player && player->m_2d45 == dialogid) {
             if (g_004FC43844B->m_4) {
                 g_004FC43844B->m_4->Method0046C2A0(
-                    (unsigned short)playerid, dialogid, response,
+                    playerid, dialogid, response,
                     listitem, inputtext);
             }
             if (g_004FC43844B->m_0) {
                 g_004FC43844B->m_0->Method0046EE60(
-                    (unsigned short)playerid, dialogid, response,
+                    playerid, dialogid, response,
                     listitem, inputtext);
             }
         }
