@@ -12,3 +12,4 @@ build/
 
 # VC7.1 toolchain tree fetched by CI
 .vc71/
+__pycache__/
