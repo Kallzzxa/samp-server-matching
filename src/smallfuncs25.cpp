@@ -225,9 +225,9 @@ struct CElem0049DB00 {
     unsigned char m_1;
     unsigned short m_2;
     int m_4;
-    char m_8[0x40];
-    char m_48[0x40];
-    char _pad[0xd7 - 0x88];
+    char m_8[0x41];
+    char m_49[0x40];
+    char _pad[0xd7 - 0x89];
 };
 
 struct CUnk0049DB00 {
@@ -242,20 +242,19 @@ struct CUnk0049DB00 {
 void CUnk0049DB00::Wrap(unsigned char a, unsigned short b, char *c,
                         int d, char *e)
 {
-    int i = m_c1;
-    if (i < 16) {
-        if (m_ptr[i]) {
-            Helper0049F666(m_ptr[i]);
+    if (m_c1 < 16) {
+        if (m_ptr[m_c1]) {
+            Helper0049F666(m_ptr[m_c1]);
         }
-        m_ptr[i] = 0;
-        memset(&m_elem[i], 0, sizeof(CElem0049DB00));
-        m_elem[i].m_1 = a;
-        m_elem[i].m_2 = b;
-        m_elem[i].m_0 = 1;
-        m_elem[i].m_4 = d;
-        Helper004A1970(m_elem[i].m_8, c, 0x40);
-        Helper004A1970(m_elem[i].m_48, e, 0x40);
-        m_c1 = i + 1;
+        m_ptr[m_c1] = 0;
+        memset(&m_elem[m_c1], 0, sizeof(CElem0049DB00));
+        m_elem[m_c1].m_1 = a;
+        m_elem[m_c1].m_2 = b;
+        m_elem[m_c1].m_0 = 1;
+        m_elem[m_c1].m_4 = d;
+        Helper004A1970(m_elem[m_c1].m_8, c, 0x40);
+        Helper004A1970(m_elem[m_c1].m_49, e, 0x40);
+        m_c1++;
     }
 }
 
@@ -281,11 +280,14 @@ struct CUnk0049DCC0 {
 
 int CUnk0049DCC0::Wrap(float t)
 {
-    if (m_96 & 1) {
+    int retval = 0;
+    unsigned char flag = m_96;
+    if (flag & 1) {
         t *= m_98;
         float d = Method0049D8D0();
         if (t >= d) {
-            m_96 &= ~1;
+            flag &= ~1;
+            m_96 = flag;
             m_3a = m_86;
             m_3e = m_8a;
             m_42 = m_8e;
@@ -296,7 +298,7 @@ int CUnk0049DCC0::Wrap(float t)
         m_3e = (m_8a - m_3e) * r + m_3e;
         m_42 = (m_8e - m_42) * r + m_42;
     }
-    return 0;
+    return retval;
 }
 
 // 0x0049e3a0 (build prefixed buffer and hand to import)
@@ -314,13 +316,14 @@ void Func0049E3A0(char *s)
     if (!g_0051C1A0) {
         return;
     }
-    char *buf = Helper0049F654(strlen(s) + g_0051C1A8 + 2);
+    char *str = s;
+    char *buf = Helper0049F654(strlen(str) + g_0051C1A8 + 2);
     memcpy(buf, g_0051C1A4, g_0051C1A8);
     char *p = buf + g_0051C1A8;
-    *(unsigned short *)p = (unsigned short)strlen(s);
+    *(unsigned short *)p = (unsigned short)strlen(str);
     p += 2;
-    memcpy(p, s, strlen(s));
-    Import004B2264(g_004EBDF4, buf, (p - buf) + strlen(s), 0,
+    memcpy(p, str, strlen(str));
+    Import004B2264(g_004EBDF4, buf, (p - buf) + strlen(str), 0,
                    g_0051C190, 0x10);
     Helper0049F666(buf);
 }
@@ -347,8 +350,9 @@ struct CUnk0049EDE0 {
 int CUnk0049EDE0::Wrap(char *name)
 {
     int i;
-    for (i = 0; i < 2000; i++) {
-        if (!m_state[i]) {
+    int j;
+    for (i = 0, j = 0; j < 2000; i++, j++) {
+        if (!m_state[j]) {
             break;
         }
     }
@@ -423,17 +427,19 @@ extern "C" int _flsall(int flag)
     Helper004A3A6F(1);
     __try {
         for (int i = 0; i < g_0051DA60; i++) {
-            CFile25 *f = g_0051CA54[i];
-            if (f && (f->m_c & 0x83)) {
-                Helper0049F479(i, f);
+            if (g_0051CA54[i] && (g_0051CA54[i]->m_c & 0x83)) {
+                Helper0049F479(i, g_0051CA54[i]);
                 __try {
-                    if (flag == 1) {
-                        if (Helper0049F231(f) != -1) {
-                            count++;
-                        }
-                    } else if (flag == 0 && (f->m_c & 2)) {
-                        if (Helper0049F231(f) == -1) {
-                            retval = -1;
+                    if (g_0051CA54[i]->m_c & 0x83) {
+                        if (flag == 1) {
+                            if (Helper0049F231(g_0051CA54[i]) != -1) {
+                                count++;
+                            }
+                        } else if (flag == 0 &&
+                                   (g_0051CA54[i]->m_c & 2)) {
+                            if (Helper0049F231(g_0051CA54[i]) == -1) {
+                                retval = -1;
+                            }
                         }
                     }
                 } __finally {
@@ -536,25 +542,24 @@ extern "C" void *_heap_alloc(unsigned int n)
 
 extern "C" void free(void *p)
 {
-    if (!p) {
-        return;
-    }
-    if (g_0051C934 == 3) {
-        void *block;
-        Helper004A3A6F(4);
-        __try {
-            block = Helper004A487B(p);
-            if (block) {
-                Helper004A48A6(block, p);
+    if (p) {
+        if (g_0051C934 == 3) {
+            void *block;
+            Helper004A3A6F(4);
+            __try {
+                block = Helper004A487B(p);
+                if (block) {
+                    Helper004A48A6(block, p);
+                }
+            } __finally {
+                Helper004A39BA(4);
             }
-        } __finally {
-            Helper004A39BA(4);
+            if (block) {
+                return;
+            }
         }
-        if (block) {
-            return;
-        }
+        Import004B21AC(g_0051C930, 0, p);
     }
-    Import004B21AC(g_0051C930, 0, p);
 }
 
 // 0x0049f9ea (ungetc)
@@ -582,7 +587,9 @@ extern "C" int getc(CFile25 *f)
     Helper0049F44A(f);
     __try {
         if (--f->m_4 >= 0) {
-            r = (unsigned char)*f->m_0++;
+            char *p = f->m_0;
+            r = (unsigned char)*p;
+            f->m_0 = p + 1;
         } else {
             r = Helper004A5B76(f);
         }
@@ -598,8 +605,9 @@ extern "C" int putc(int c, CFile25 *f)
     Helper0049F44A(f);
     __try {
         if (--f->m_4 >= 0) {
-            *f->m_0++ = (char)c;
+            *f->m_0 = (char)c;
             r = (unsigned char)c;
+            f->m_0++;
         } else {
             r = Helper004A53E8(c, f);
         }
@@ -639,13 +647,13 @@ extern "C" int fclose(CFile25 *f)
     int r = -1;
     if (f->m_c & 0x40) {
         f->m_c = 0;
-        return r;
-    }
-    Helper0049F44A(f);
-    __try {
-        r = Helper0049FBFC(f);
-    } __finally {
-        Helper0049F49C(f);
+    } else {
+        Helper0049F44A(f);
+        __try {
+            r = Helper0049FBFC(f);
+        } __finally {
+            Helper0049F49C(f);
+        }
     }
     return r;
 }

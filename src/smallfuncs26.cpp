@@ -150,6 +150,7 @@ void Func004AD312() { Helper004A39BA(13); }
 void Func004AD9B5() { Helper004A33DE(2); }
 
 // 0x004a8a28 (double exponent-field test)
+#pragma optimize("t", on)
 int Func004A8A28(double x)
 {
     int hi = ((int *)&x)[1] & 0x7ff00000;
@@ -158,6 +159,7 @@ int Func004A8A28(double x)
     }
     return hi;
 }
+#pragma optimize("s", on)
 
 // 0x004ab078 (__set_exp)
 #pragma optimize("y", off)
@@ -176,9 +178,13 @@ extern "C" double _set_exp(double x, int e)
 extern "C" void _fassign(int flag, void *dest, const char *value)
 {
     double d;
+    struct CDbl26 {
+        int m_0;
+        int m_4;
+    };
     if (flag) {
         Helper004AD79E(&d, value);
-        *(double *)dest = d;
+        *(CDbl26 *)dest = *(CDbl26 *)&d;
     } else {
         Helper004AD7DB(&flag, value);
         *(int *)dest = flag;
@@ -190,9 +196,9 @@ extern "C" void _fassign(int flag, void *dest, const char *value)
 #pragma optimize("y", off)
 extern "C" int _ms_p5_test_fdiv(void)
 {
-    double y = 3145727.0;
-    double x = 4195835.0;
-    double z = x - (x / y) * y;
+    volatile double y = 3145727.0;
+    volatile double x = 4195835.0;
+    volatile double z = x - (x / y) * y;
     return z > 0.0;
 }
 #pragma optimize("y", on)
@@ -214,13 +220,13 @@ extern "C" void _cfltcvt(void *a, void *b, int fmt, void *d, void *e)
 // 0x004a16a3 (_FindAndUnlinkFrame)
 extern "C" void FindAndUnlinkFrame(void *frame)
 {
-    if (Helper004A577D()->m_88 == frame) {
+    if (frame == Helper004A577D()->m_88) {
         Helper004A577D()->m_88 = ((void **)frame)[1];
         return;
     }
     void **node = (void **)Helper004A577D()->m_88;
     while (node[1]) {
-        if (node[1] == frame) {
+        if (frame == node[1]) {
             node[1] = ((void **)frame)[1];
             return;
         }
@@ -264,7 +270,8 @@ extern "C" int _sptype(double x)
     if (hi == 0xfff00000 && lo == 0) {
         return 2;
     }
-    int w = *(int *)((char *)&x + 6) & 0x7ff8;
+    int w = *(int *)((char *)&x + 6);
+    w &= 0x7ff8;
     if ((short)w == 0x7ff8) {
         return 3;
     }
@@ -342,12 +349,12 @@ extern "C" void __security_init_cookie(void)
             unsigned int m_4;
         } t1, t2;
         Import004B20C4(&t1);
-        unsigned int cookie = t1.m_4 ^ t1.m_0;
+        unsigned int cookie = t1.m_0 ^ t1.m_4;
         cookie ^= Import004B20BC();
         cookie ^= Import004B21BC();
         cookie ^= Import004B20B8();
         Import004B20B4(&t2);
-        cookie ^= t2.m_4 ^ t2.m_0;
+        cookie ^= t2.m_0 ^ t2.m_4;
         g_004EC7B4 = cookie;
         if (!cookie) {
             g_004EC7B4 = 0xbb40e64e;
@@ -361,6 +368,7 @@ extern "C" void __security_init_cookie(void)
 extern "C" unsigned char *_mbsrchr(const unsigned char *s,
                                     unsigned int c)
 {
+    const unsigned char *last = 0;
     CMbc26 *info = Helper004A577D()->m_60;
     if (info != g_0051C6D4) {
         info = Helper004ACFCC();
@@ -368,12 +376,11 @@ extern "C" unsigned char *_mbsrchr(const unsigned char *s,
     if (info->m_8 == 0) {
         return Helper0049FB60(s, c);
     }
-    const unsigned char *last = 0;
     const unsigned char *p = s;
     for (;;) {
         unsigned char ch = *p;
         unsigned int cval = ch;
-        if (info->m_1d[cval] & 4) {
+        if (info->m_1d[(unsigned char)cval] & 4) {
             p++;
             ch = *p;
             if (ch) {
@@ -399,12 +406,11 @@ extern "C" unsigned char *_mbsrchr(const unsigned char *s,
 // 0x004af836 (__setmode_lk)
 extern "C" int _setmode_lk(int fd, int mode)
 {
-    CIo26 *e = &g_0051C940[fd >> 5][fd & 31];
-    int old = e->m_4 & 0x80;
+    int old = g_0051C940[fd >> 5][fd & 31].m_4 & 0x80;
     if (mode == 0x8000) {
-        e->m_4 &= 0x7f;
+        g_0051C940[fd >> 5][fd & 31].m_4 &= 0x7f;
     } else if (mode == 0x4000) {
-        e->m_4 |= 0x80;
+        g_0051C940[fd >> 5][fd & 31].m_4 |= 0x80;
     } else {
         *Helper004A5F9B() = 0x16;
         return -1;
@@ -419,15 +425,15 @@ extern "C" int _d_inttype(double x)
     if (Helper004A250B(x) & 0x90) {
         return 0;
     }
-    double r = Helper004ADF5D(x);
-    if (x != r) {
-        return 0;
+    volatile double r = Helper004ADF5D(x);
+    if (x == r) {
+        volatile double q = x / 2.0;
+        if (q == Helper004ADF5D(q)) {
+            return 2;
+        }
+        return 1;
     }
-    double q = x / 2.0;
-    if (q == Helper004ADF5D(q)) {
-        return 2;
-    }
-    return 1;
+    return 0;
 }
 #pragma optimize("y", on)
 
@@ -456,17 +462,15 @@ extern "C" CPtd26 *_getptd(void)
 extern "C" int _RoundMan(unsigned int *m, int bit)
 {
     int carry = 0;
-    int i = bit - 1;
-    int idx = bit / 32;
-    int shift = 31 - (bit % 32);
-    if (m[idx] & (1u << shift)) {
+    int i;
+    if (m[bit / 32] & (1u << (31 - (bit % 32)))) {
         if (!Helper004AD47A(m, bit)) {
-            carry = Helper004AD4AC(m, i);
+            carry = Helper004AD4AC(m, bit - 1);
         }
     }
-    m[idx] &= -1 << shift;
-    for (int j = idx + 1; j < 3; j++) {
-        m[j] = 0;
+    m[bit / 32] &= -1 << (31 - (bit % 32));
+    for (i = bit / 32 + 1; i < 3; i++) {
+        m[i] = 0;
     }
     return carry;
 }
@@ -522,8 +526,7 @@ extern "C" int __isctype_mt(CLoc26 *loc, int c, int mask)
 extern "C" int _set_osfhnd(int fd, void *handle)
 {
     if ((unsigned int)fd < g_0051C938) {
-        CIo26 *e = &g_0051C940[fd >> 5][fd & 31];
-        if (e->m_0 == (void *)-1) {
+        if (g_0051C940[fd >> 5][fd & 31].m_0 == (void *)-1) {
             if (g_004EC1E4 == 1) {
                 switch (fd) {
                 case 0:
@@ -537,7 +540,7 @@ extern "C" int _set_osfhnd(int fd, void *handle)
                     break;
                 }
             }
-            e->m_0 = handle;
+            g_0051C940[fd >> 5][fd & 31].m_0 = handle;
             return 0;
         }
     }
@@ -550,8 +553,8 @@ extern "C" int _set_osfhnd(int fd, void *handle)
 extern "C" int _free_osfhnd(int fd)
 {
     if ((unsigned int)fd < g_0051C938) {
-        CIo26 *e = &g_0051C940[fd >> 5][fd & 31];
-        if ((e->m_4 & 1) && e->m_0 != (void *)-1) {
+        if ((g_0051C940[fd >> 5][fd & 31].m_4 & 1) &&
+            g_0051C940[fd >> 5][fd & 31].m_0 != (void *)-1) {
             if (g_004EC1E4 == 1) {
                 switch (fd) {
                 case 0:
@@ -565,7 +568,7 @@ extern "C" int _free_osfhnd(int fd)
                     break;
                 }
             }
-            e->m_0 = (void *)-1;
+            g_0051C940[fd >> 5][fd & 31].m_0 = (void *)-1;
             return 0;
         }
     }
@@ -578,20 +581,17 @@ extern "C" int _free_osfhnd(int fd)
 #pragma optimize("y", off)
 extern "C" void _ShrMan(unsigned int *m, int bit)
 {
-    int words = bit / 32;
-    int rem = bit % 32;
-    unsigned int mask = ~(-1 << rem);
-    int shift = 32 - rem;
     unsigned int carry = 0;
-    for (int i = 0; i < 3; i++) {
-        unsigned int v = m[i];
-        unsigned int low = v & mask;
-        m[i] = (v >> rem) | carry;
-        carry = low << shift;
+    unsigned int tmp;
+    int i;
+    for (i = 0; i < 3; i++) {
+        tmp = m[i] & ~(-1 << (bit % 32));
+        m[i] = (m[i] >> (bit % 32)) | carry;
+        carry = tmp << (32 - (bit % 32));
     }
-    for (int i = 2; i >= 0; i--) {
-        if (i >= words) {
-            m[i] = m[i - words];
+    for (i = 2; i >= 0; i--) {
+        if (i >= bit / 32) {
+            m[i] = m[i - bit / 32];
         } else {
             m[i] = 0;
         }

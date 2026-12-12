@@ -157,7 +157,7 @@ struct CUnk00459EE0 {
     virtual ~CUnk00459EE0();
 };
 
-CUnk00459EE0::~CUnk00459EE0()
+__declspec(noinline) CUnk00459EE0::~CUnk00459EE0()
 {
 }
 
@@ -320,8 +320,10 @@ struct CUnk00450210 {
 
 void CUnk00450210::Wrap(CId24 *out, CId24 id)
 {
-    CId24 def = g_id004CAC3C;
-    for (unsigned int i = 0; i < m_w8; i++) {
+    unsigned int i;
+    CId24 def;
+    def = g_id004CAC3C;
+    for (i = 0; i < m_w8; i++) {
         if ((m_p[i].m_id.Method0044EEC0(&id) ||
              id.Method0044EEC0(&g_id004CAC3C)) &&
             m_p[i].m_b0) {
@@ -347,12 +349,16 @@ struct CBig8_24 {
     unsigned int w[8];
 };
 
+struct CBig16_24 {
+    unsigned int w[16];
+};
+
 #define BIGMUL24(out, mult, tmp, n, shiftfn, addfn)                     \
     {                                                                   \
         int shift = 0;                                                  \
-        for (int i = 0; i < (n); i++) {                                 \
+        for (unsigned int i = 0; i < (n); i++) {                        \
             unsigned int w = (mult)[i];                                 \
-            int bits = 32;                                              \
+            unsigned short bits = 32;                                   \
             if (w) {                                                    \
                 do {                                                    \
                     if (w & 1) {                                        \
@@ -367,7 +373,7 @@ struct CBig8_24 {
                     bits--;                                             \
                 } while (w);                                            \
             }                                                           \
-            shift += (unsigned short)bits;                              \
+            shift += bits;                              \
         }                                                               \
     }
 
@@ -425,7 +431,7 @@ void Func00452AA0(unsigned int *out)
 void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 {
     unsigned int tmp[16];
-    memcpy(tmp, a, 64);
+    *(CBig16_24 *)tmp = *(CBig16_24 *)a;
     memset(out, 0, 64);
     BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
 }
@@ -434,7 +440,7 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
 {
     unsigned int tmp[8];
-    memcpy(tmp, a, 32);
+    *(CBig8_24 *)tmp = *(CBig8_24 *)a;
     memset(out, 0, 32);
     BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
 }
@@ -445,7 +451,7 @@ extern void Helper004528C0(unsigned int *a, unsigned int *b,
 
 static int IsZero24(unsigned int *w)
 {
-    for (int i = 0; i < 8; i++) {
+    for (unsigned int i = 0; i < 8; i++) {
         if (w[i]) {
             return 0;
         }
@@ -463,24 +469,27 @@ void Func00452BE0(unsigned int *a, unsigned int *b, unsigned int *out)
         return;
     }
     Helper004528C0(b, out, tmp);
-    while (!IsZero24(tmp)) {
-        Helper004528C0(out, tmp, out);
-        if (IsZero24(out)) {
-            *(CBig8_24 *)out = *(CBig8_24 *)tmp;
-            return;
-        }
-        Helper004528C0(tmp, out, tmp);
+    if (IsZero24(tmp)) {
+        return;
+    }
+loop:
+    Helper004528C0(out, tmp, out);
+    if (IsZero24(out)) {
+        *(CBig8_24 *)out = *(CBig8_24 *)tmp;
+        return;
+    }
+    Helper004528C0(tmp, out, tmp);
+    if (!IsZero24(tmp)) {
+        goto loop;
     }
 }
 
 // 0x004544e0
 void Func004544E0(unsigned int *a, unsigned int *out)
 {
-    unsigned int r[8];
-    unsigned int x[8];
     unsigned int y[8];
-    memset(x, 0, 32);
-    x[4] = 1;
+    unsigned int x[8] = {0, 0, 0, 0, 1, 0, 0, 0};
+    unsigned int r[8];
     *(CBig4_24 *)y = *(CBig4_24 *)a;
     memset(&y[4], 0, 16);
     Helper004528C0(x, y, r);
@@ -563,10 +572,10 @@ struct CUnk004557F0 {
     char _pad[0x3c4 - 4];
     CSub004557F0 m_sub;
     unsigned char Method00453950(CId24 id, int a, int b);
-    unsigned char Wrap(int a, int b, char *name, int len);
+    char Wrap(int a, int b, char *name, int len);
 };
 
-unsigned char CUnk004557F0::Wrap(int a, int b, char *name, int len)
+char CUnk004557F0::Wrap(int a, int b, char *name, int len)
 {
     CId24 id;
     Method004557F0(a, b, &id);
@@ -616,7 +625,8 @@ void CUnk0045B500::Wrap()
         CPair0045B500 *buf =
             (CPair0045B500 *)Helper004A12F1(newcap * 8);
         for (unsigned int i = 0; i < Size(); i++) {
-            buf[i] = m_0[(m_4 + i) % m_c];
+            buf[i].m_0 = m_0[(m_4 + i) % m_c].m_0;
+            buf[i].m_4 = m_0[(m_4 + i) % m_c].m_4;
         }
         m_8 = Size();
         m_c = newcap;
@@ -650,12 +660,14 @@ void CUnk0045B670::Wrap(void **val)
         m_0 = 1;
         m_8 = m_4;
     } else if (m_0 == 1) {
-        m_8 = (CNode0045B670 *)Helper004A12F1(0xc);
+        CNode0045B670 *node =
+            (CNode0045B670 *)Helper004A12F1(0xc);
+        m_8 = node;
         m_4->m_8 = m_8;
         m_4->m_4 = m_8;
         m_8->m_4 = m_4;
         m_8->m_8 = m_4;
-        m_8->m_0 = *val;
+        node->m_0 = *val;
         m_0 = 2;
         m_8 = m_4;
     } else {
@@ -674,7 +686,8 @@ void CUnk0045B670::Wrap(void **val)
 struct CUnk00462760 {
     char _pad[0x4];
     char m_4[0x14];
-    __int64 m_18;
+    unsigned int m_18;
+    unsigned int m_1c;
     unsigned char m_20[64];
     void Method00460B40(void *state, void *buf);
     void Wrap(const unsigned char *data, unsigned int len);
@@ -682,15 +695,20 @@ struct CUnk00462760 {
 
 void CUnk00462760::Wrap(const unsigned char *data, unsigned int len)
 {
-    unsigned int offset = (unsigned int)(m_18 >> 3) & 0x3f;
-    m_18 += (__int64)len << 3;
+    unsigned int offset = (m_18 >> 3) & 0x3f;
+    unsigned int low = m_18 + (len << 3);
+    if (low < (len << 3)) {
+        m_1c++;
+    }
+    m_18 = low;
+    m_1c += len >> 29;
     unsigned int consumed = 0;
     if (offset + len > 0x3f) {
         consumed = 64 - offset;
         memcpy(m_20 + offset, data, consumed);
         Method00460B40(m_4, m_20);
-        for (unsigned int i = consumed + 63; i < len; i += 64) {
-            Method00460B40(m_4, (void *)(data + i - 63));
+        while (consumed + 63 < len) {
+            Method00460B40(m_4, (void *)(data + consumed));
             consumed += 64;
         }
         offset = 0;
@@ -707,7 +725,7 @@ extern unsigned char Helper0046A890(char *buf, int count);
 int Func0046A910(char *buf, char *s, int *count)
 {
     unsigned char flag = g_004FB2F8;
-    char first = *s;
+    unsigned char first = (unsigned char)*s;
     (*count)--;
     memcpy(buf, s + 1, *count);
     Helper0046A8C0(0, flag, buf, *count);
@@ -729,11 +747,11 @@ struct CLocal0046FB60 {
     char _pad3[0x38 - 0x24];
 };
 
-int Func0046FB60(void *a, void *out)
+int Func0046FB60(void *out, void *a)
 {
     CLocal0046FB60 local = *(CLocal0046FB60 *)a;
     Helper00401020(&local.m_4);
-    Helper00401020(&local.m_8);
+    Helper00401020(&local.m_4);
     Helper00401020(&local.m_20);
     if ((unsigned short)local.m_4 != 0xf1e0) {
         return 0x11;
@@ -742,7 +760,7 @@ int Func0046FB60(void *a, void *out)
     if (!buf) {
         return 0x10;
     }
-    memcpy(buf, a, local.m_4);
+    memcpy(buf, a, local.m_0);
     memset(out, 0, 0x68);
     int r = Helper00401320(out, buf);
     if (r) {
@@ -843,20 +861,19 @@ extern __declspec(dllimport) char *__stdcall Import004B2258(
 // 0x004708e0
 int Func004708E0(void *amx, int *params)
 {
-    if ((unsigned short)params[1] >= 1000) {
-        return 0;
-    }
-    if (!g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        return 0;
-    }
+    if ((unsigned short)params[1] < 1000 &&
+        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
     CId24 id;
     g_004FC438->m_40->Method004708E0(&id, params[1]);
     char *name = (unsigned short)params[1] < 1000
                      ? g_004FC438->m_8->m_26d24[(unsigned short)params[1]]
                      : 0;
     g_004FC438->Method004940E0(name, Import004B2258(id.m_0, g_sz004BE4E0));
-    g_004FC438->Method00494040((unsigned short)params[1]);
+    unsigned short pid = (unsigned short)params[1];
+    g_004FC438->Method00494040(pid);
     return 1;
+    }
+    return 0;
 }
 
 // 0x00475c10
@@ -878,12 +895,16 @@ int Func00475C10(void *amx, int *params)
     }
     Helper00403100(amx, params[3], (int *)&cell);
     Helper004031D0((int)cell, &len);
-    char *str = 0;
+    char *str;
     if (len > 0) {
         str = (char *)_alloca(len + 1);
         if (str) {
             Helper00403350(str, (int)cell, 0, len + 1);
+        } else {
+            str = 0;
         }
+    } else {
+        str = 0;
     }
     unsigned char id = (unsigned char)params[1];
     CObj00475C10 *obj = id < 0x80 ? pool->m_0[id] : 0;
@@ -906,25 +927,19 @@ struct CUnk0048EAD0 {
 // 0x0048ead0
 int Func0048EAD0(CUnk0048EAD0 *s, int unused, unsigned char *out)
 {
-    if (*(int *)out < 5) {
+    unsigned int dict = s->m_8c;
+    if (*(unsigned int *)out < 5) {
         return 5;
     }
     *(int *)out = 5;
     out[0] = (s->m_50 * 5 + s->m_4c) * 9 + s->m_48;
-    unsigned int dict = s->m_8c;
     if (dict < 0x400000) {
-        int i = 11;
-        for (;;) {
+        for (int i = 11; i <= 0x1e; i++) {
             if (dict <= (unsigned int)(2 << i)) {
                 dict = 2 << i;
                 break;
-            }
-            if (dict <= (unsigned int)(3 << i)) {
+            } else if (dict <= (unsigned int)(3 << i)) {
                 dict = 3 << i;
-                break;
-            }
-            i++;
-            if (i > 0x1e) {
                 break;
             }
         }
@@ -948,7 +963,7 @@ extern void Helper0048E080(void *a, void *b, void *c);
 int Func0048EC30(int a1, int a2, int a3, int a4, void *a5, void *a6,
                  void *a7, int a8, int a9, int a10, void *a11)
 {
-    void *p = Helper0048DFE0(a11);
+    void *p = Helper0048DFE0((void *)a10);
     if (!p) {
         return 2;
     }
@@ -957,9 +972,10 @@ int Func0048EC30(int a1, int a2, int a3, int a4, void *a5, void *a6,
         r = Func0048EAD0((CUnk0048EAD0 *)p, (int)a6,
                          (unsigned char *)a7);
         if (!r) {
-            r = Helper0048EB80(p, a1, a2, a3, a4, a8, a9, a11, a11);
-            Helper0048E080(p, a11, a11);
+            r = Helper0048EB80(p, a1, a2, a3, a4, a8, a9,
+                               (void *)a10, a11);
         }
     }
+    Helper0048E080(p, (void *)a10, a11);
     return r;
 }
