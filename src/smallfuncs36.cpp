@@ -1,0 +1,652 @@
+// Decompiled small self-contained functions from samp-server.exe
+// (SA-MP 0.3.DL-R1), batch 36 (worker36): unchecked functions in
+// 0x004A17F2-0x004AFE51 (samp-server focus, CRT/EH/libm internals).
+// Names encode the original address; call/data targets are
+// placeholders (rename once identified). Each function is verified
+// byte-identical against asm/text/func_XXXXXXXX.s in CI before it is
+// recorded in config/matched.txt. CRT code is /Os-shaped, so the
+// whole batch is wrapped in #pragma optimize("s", on) (restored at
+// the bottom).
+//
+// Families: EH runtime helpers (__ArrayUnwind, eh_vector_*_iterator,
+// FrameUnwindToState, DestructExceptionObject, CallCatchBlock and
+// their __finally funclets), SEH lock/unlock funclets, stdio _puts,
+// _sopen, __crtInitCritSecAndSpinCount, and libm asin/acos cores
+// with their register/FP-stack helper entries. Funclets and the
+// register-argument libm/SEH entries are not producible byte-exact
+// from plain C++ (parent ebp frame, esi/ebx/edi arguments, FS:[0]
+// access, jmp into a shared tail); those are written as the closest
+// faithful standalone equivalents and flagged in the batch report.
+#pragma optimize("s", on)
+
+typedef void (__fastcall *Dtor36)(void *p);
+
+extern void Helper004A39BA(int n);              // _unlock
+extern void Helper0049F49C(void *f);            // _unlock_file
+extern void Helper0049F479(int idx, void *f);   // _lock_file2-ish
+extern void Helper0049F4CB(int idx, void *f);   // _unlock_file2-ish
+extern void Helper004AC340(int fd);             // _unlock_fhandle
+extern void __stdcall Helper004A184A(void *ptr, unsigned int size,
+                                     int count, Dtor36 dtor);
+extern void Helper004A2804();                   // unlock(8) funclet
+extern int Helper004A17F2();                    // __abnormal_termination
+extern void Helper004A96E9(void *pExcept, int flag);
+extern int Helper004A1682(void *p);
+extern void *Helper004A165A(void *buf, void *p); // _CreateFrameInfo
+extern void Helper004A16A3(void *frameInfo);
+extern void *Helper004A16EF(void *handler, void *a, void *establisher,
+                            void *b, int c);
+extern void Helper004A139D(void *p, void *fn);
+extern void Helper004A9E8D();                   // _inconsistency
+extern void Helper004A9EC0(void *action, void *establisher, int code);
+
+struct CPtd36 {
+    char _pad[0x7c];
+    void *m_7c;
+    void *m_80;
+    int m_84;
+    void *m_88;
+};
+
+extern CPtd36 *Helper004A577D();                // _getptd
+
+struct CFile36 {
+    char *m_0;
+    int m_4;
+    char _pad[4];
+    int m_c;
+};
+
+extern CFile36 g_004EBE38;                      // stdout
+extern void **g_0051CA54;                       // __pioinfo table
+extern int Helper004A3E8E(void *f);             // _stbuf
+extern void Helper004A3F16(int old, void *f);   // _ftbuf
+extern unsigned int Helper004A6290(const char *s); // strlen
+extern unsigned int Helper0049FD0A(const void *buf, unsigned int size,
+                                   unsigned int count, void *f);
+extern int Helper004A53E8(int c, void *f);      // _flsbuf
+
+// ---- 0x004a17f2 (__abnormal_termination) ----
+// Original reads the SEH chain head from FS:[0]; plain C++ cannot,
+// so the chain head is a placeholder global here.
+struct CExcReg36 {
+    CExcReg36 *m_0;
+    void *m_4;
+    int m_8;
+    int *m_c;
+};
+
+extern CExcReg36 *g_pExcChain36;
+extern void Helper004A1768();                   // _except_handler3
+
+int Func004A17F2()
+{
+    int r = 0;
+    CExcReg36 *p = g_pExcChain36;
+    if (p->m_4 == (void *)&Helper004A1768) {
+        if (p->m_8 == p->m_c[3]) {
+            r = 1;
+        }
+    }
+    return r;
+}
+
+// ---- 0x004a1815 (__NLG_Notify1) ----
+// Original: push ebx/ecx, ebx = &_NLG_Destination, jmp into the
+// shared __NLG_Notify tail at 0x004a1828 (eax/ebp also live).
+extern char g_004EC0D0[];
+extern void Helper004A1828(int code, void *dest);
+
+void __fastcall Func004A1815(int code)
+{
+    Helper004A1828(code, g_004EC0D0);
+}
+
+// ---- 0x004a184a (__ArrayUnwind) ----
+void __stdcall Func004A184A(void *ptr, unsigned int size, int count,
+                            Dtor36 dtor)
+{
+    __try {
+        while (--count >= 0) {
+            ptr = (char *)ptr - size;
+            dtor(ptr);
+        }
+    } __finally {
+    }
+}
+
+// ---- 0x004a18a8 (`eh_vector_destructor_iterator') ----
+void __stdcall Func004A18A8(void *ptr, unsigned int size, int count,
+                            Dtor36 dtor)
+{
+    int done = 0;
+    ptr = (char *)ptr + size * count;
+    __try {
+        while (--count >= 0) {
+            ptr = (char *)ptr - size;
+            dtor(ptr);
+        }
+        done = 1;
+    } __finally {
+        if (!done) {
+            Helper004A184A(ptr, size, count, dtor);
+        }
+    }
+}
+
+// ---- 0x004a18f0 (__finally funclet of eh_vector_destructor_iterator) ----
+// Original reads done/ptr/size/count/dtor from the parent ebp frame.
+void Func004A18F0(int done, void *ptr, unsigned int size, int count,
+                  Dtor36 dtor)
+{
+    if (!done) {
+        Helper004A184A(ptr, size, count, dtor);
+    }
+}
+
+// ---- 0x004a1908 (`eh_vector_constructor_iterator') ----
+void __stdcall Func004A1908(void *ptr, unsigned int size, int count,
+                            Dtor36 ctor, Dtor36 dtor)
+{
+    int i = 0;
+    int done = 0;
+    __try {
+        for (; i < count; i++) {
+            ctor(ptr);
+            ptr = (char *)ptr + size;
+        }
+        done = 1;
+    } __finally {
+        if (!done) {
+            Helper004A184A(ptr, size, i, dtor);
+        }
+    }
+}
+
+// ---- 0x004a1952 (__finally funclet of eh_vector_constructor_iterator) ----
+// Original reads done/ptr/size/i/dtor from the parent ebp frame.
+void Func004A1952(int done, void *ptr, unsigned int size, int i,
+                  Dtor36 dtor)
+{
+    if (!done) {
+        Helper004A184A(ptr, size, i, dtor);
+    }
+}
+
+// ---- 0x004a1d62 (call unlock(8) funclet) ----
+void Func004A1D62()
+{
+    Helper004A2804();
+}
+
+// ---- SEH unlock funclets ----
+// Originals take the FILE*/fd in esi/ebx (parent frame register) or
+// from a parent ebp slot; standalone equivalents below use the
+// closest register/stack argument shapes.
+// 0x004a23b8: push esi; call _unlock_file
+void __fastcall Func004A23B8(void *f)
+{
+    Helper0049F49C(f);
+}
+
+// 0x004a2626: push [ebp-0x1c]; call _unlock_file
+void Func004A2626(void *f)
+{
+    Helper0049F49C(f);
+}
+
+// 0x004a2a13: push [ebp-0x20]; call _unlock_file
+void Func004A2A13(void *f)
+{
+    Helper0049F49C(f);
+}
+
+// 0x004a334e (__finally funclet of _puts): push esi; push 1
+void __fastcall Func004A334E(void *f)
+{
+    Helper0049F4CB(1, f);
+}
+
+// 0x004a383c / 0x004a3900 / 0x004a623c / 0x004a68bf / 0x004a6fa3 /
+// 0x004ac13e: push ebx; call _unlock_fhandle
+void __fastcall Func004A383C(int fd)
+{
+    Helper004AC340(fd);
+}
+
+void __fastcall Func004A3900(int fd)
+{
+    Helper004AC340(fd);
+}
+
+void __fastcall Func004A623C(int fd)
+{
+    Helper004AC340(fd);
+}
+
+void __fastcall Func004A68BF(int fd)
+{
+    Helper004AC340(fd);
+}
+
+void __fastcall Func004A6FA3(int fd)
+{
+    Helper004AC340(fd);
+}
+
+void __fastcall Func004AC13E(int fd)
+{
+    Helper004AC340(fd);
+}
+
+// 0x004a5b6c / 0x004a5e29: push [ebp+8]; call _unlock_file
+void Func004A5B6C(void *f)
+{
+    Helper0049F49C(f);
+}
+
+void Func004A5E29(void *f)
+{
+    Helper0049F49C(f);
+}
+
+// 0x004a6acf (__finally funclet, esi = stream index)
+void __fastcall Func004A6ACF(int i)
+{
+    Helper0049F4CB(i, g_0051CA54[i]);
+}
+
+// 0x004a6e98 (__finally funclet of _sopen)
+void __fastcall Func004A6E98(int flag, int fh)
+{
+    if (flag) {
+        Helper004AC340(fh);
+    }
+}
+
+// ---- 0x004a2630 / 0x004a2700 (acos/asin FP-stack entries) ----
+// Originals take x in st(0), fst it to a stack slot, classify via
+// 0x004a8a28, then call the core with eax/edx live.
+extern double Helper004A264D(double x);
+extern double Helper004A271D(double x);
+
+double Func004A2630(double x)
+{
+    return Helper004A264D(x);
+}
+
+double Func004A2700(double x)
+{
+    return Helper004A271D(x);
+}
+
+// ---- 0x004a264d (acos core) / 0x004a271d (asin core) ----
+// Originals are x87 code: x in st(0), high dword in eax, saved
+// control word pushed by the caller, shared __math_exit tail.
+extern "C" double atan(double x);
+extern "C" double sqrt(double x);
+extern double g_004EC6D0;                       // NaN constant
+extern double g_004EC6DA;                       // pi/2 constant
+
+double Func004A264D(double x)
+{
+    if (x > 1.0 || x < -1.0) {
+        return g_004EC6D0;
+    }
+    if (x == 1.0) {
+        return 0.0;
+    }
+    if (x == -1.0) {
+        return 3.141592653589793;
+    }
+    return atan(sqrt((1.0 + x) * (1.0 - x)) / x);
+}
+
+double Func004A271D(double x)
+{
+    if (x > 1.0 || x < -1.0) {
+        return g_004EC6D0;
+    }
+    if (x == 1.0 || x == -1.0) {
+        return x < 0.0 ? -g_004EC6DA : g_004EC6DA;
+    }
+    return atan(x / sqrt((1.0 + x) * (1.0 - x)));
+}
+
+// ---- 0x004a293e (__finally funclet: unlock(8) if changed) ----
+// Original compares [ebp+0x10] against edi.
+void Func004A293E(void *a, void *b)
+{
+    if (a != b) {
+        Helper004A39BA(8);
+    }
+}
+
+// ---- 0x004afe51 (__finally funclet: unlock(ecx) if changed) ----
+// Original compares [ebp-0x1c] against ecx.
+void __fastcall Func004AFE51(int cur, int saved)
+{
+    if (saved != cur) {
+        Helper004A39BA(cur);
+    }
+}
+
+// ---- 0x004a32b8 (_puts) ----
+extern "C" int puts(const char *s)
+{
+    int retval = -1;
+    Helper0049F479(1, &g_004EBE38);
+    __try {
+        int old = Helper004A3E8E(&g_004EBE38);
+        unsigned int len = Helper004A6290(s);
+        unsigned int written = Helper0049FD0A(s, 1, len, &g_004EBE38);
+        if (written == len) {
+            if (--g_004EBE38.m_4 >= 0) {
+                *g_004EBE38.m_0++ = '\n';
+            } else {
+                Helper004A53E8('\n', &g_004EBE38);
+            }
+            retval = 0;
+        }
+        Helper004A3F16(old, &g_004EBE38);
+    } __finally {
+        Helper0049F4CB(1, &g_004EBE38);
+    }
+    return retval;
+}
+
+// ---- 0x004a3aa0 (__SEH_prolog) ----
+// Original rewrites the caller's stack frame in place (pushes the
+// handler and old FS:[0], installs ebp, reserves frameSize, saves
+// ebx/esi/edi, links the new registration node into FS:[0]) and
+// returns into the caller. Not producible from plain C++; the
+// stores are reproduced against an explicit frame array here.
+extern void Helper004A3AF4();                   // __SEH_prolog handler
+
+void Func004A3AA0(void **frame, int frameSize, void *scopeTable)
+{
+    (void)frameSize;
+    frame[-4] = (void *)&Helper004A3AF4;
+    frame[-3] = g_pExcChain36;
+    frame[-2] = scopeTable;
+    frame[-1] = (void *)-1;
+    g_pExcChain36 = (CExcReg36 *)&frame[-4];
+}
+
+// ---- 0x004a68f0 (tail into _open core at 0x004a6965, arg in edi) ----
+extern int Helper004A6965(void *p);
+
+int Func004A68F0(void *p)
+{
+    return Helper004A6965(p);
+}
+
+// ---- 0x004a6e53 (_sopen) ----
+extern int __fastcall Helper004A6B6C(int shflag, int *flag, int *fh,
+                                     const char *name, int oflag,
+                                     int pmode);
+
+extern "C" int _sopen(const char *name, int oflag, int shflag, int pmode)
+{
+    int flag = 0;
+    int fh;
+    int r;
+    __try {
+        r = Helper004A6B6C(shflag, &flag, &fh, name, oflag, pmode);
+    } __finally {
+        if (flag) {
+            Helper004AC340(fh);
+        }
+    }
+    return r;
+}
+
+// ---- 0x004a7a10 (_CIpow entry: args in st(0)/st(1), align esp) ----
+extern double Helper004A7A29(double x, double y);
+
+double Func004A7A10(double x, double y)
+{
+    return Helper004A7A29(x, y);
+}
+
+// ---- 0x004a8940 (__startTwoArgErrorHandling entry) ----
+// Original stores eax and two stack args into the frame built by
+// __startOneArgErrorHandling and jumps into its middle (0x004a8960).
+extern int Helper004A8957(int code, int arg);
+
+int Func004A8940(int code, int arg, void *a, void *b)
+{
+    (void)a;
+    (void)b;
+    return Helper004A8957(code, arg);
+}
+
+// ---- 0x004a89a0 (2^x x87 core: frndint/f2xm1/fscale, x in st(0)) ----
+extern "C" double pow(double x, double y);
+
+double Func004A89A0(double x)
+{
+    return pow(2.0, x);
+}
+
+// ---- 0x004a89b5 (install default FP control word) ----
+// Original edits the caller's pushed control-word slot at [esp+4]
+// and fldcw's it; reproduced against an explicit slot here.
+extern void Helper004A89B5Fldcw(unsigned short cw);
+
+void Func004A89B5(unsigned int *slot)
+{
+    unsigned short cw = (unsigned short)((*slot & 0x300) | 0x7f);
+    ((unsigned short *)slot)[1] = cw;
+    Helper004A89B5Fldcw(cw);
+}
+
+// ---- 0x004a89cc (qNaN handling: eax = class bits, value in st(0)) ----
+extern double g_004C4510;
+
+int Func004A89CC(int code, double *x)
+{
+    if (code & 0x80000) {
+        return 7;
+    }
+    *x += g_004C4510;
+    return 1;
+}
+
+// ---- 0x004a89e5 (__fload_withFB: double* in edx, value in st(0)) ----
+extern double Helper004A89E5Load(unsigned int hi, unsigned int lo);
+
+double Func004A89E5(const double *p)
+{
+    unsigned int hi = ((const unsigned int *)p)[1];
+    if ((hi & 0x7ff00000) != 0x7ff00000) {
+        return *p;
+    }
+    return Helper004A89E5Load(hi | 0x7fff0000,
+                              ((const unsigned int *)p)[0]);
+}
+
+// ---- 0x004a8a4b (__math_exit) ----
+// Original takes the saved control word at [esp], error code in
+// edx, result code in eax, and pops edx on exit.
+extern unsigned short Helper004A8A4BFstsw();
+
+int Func004A8A4B(unsigned short cw, int code)
+{
+    if (cw == 0x27f) {
+        return code;
+    }
+    if (!(cw & 0x20)) {
+        Helper004A89B5Fldcw(cw);
+        return code;
+    }
+    if (!(Helper004A8A4BFstsw() & 0x20)) {
+        Helper004A89B5Fldcw(cw);
+        return code;
+    }
+    return Helper004A8957(8, code);
+}
+
+// ---- 0x004a961b (___FrameUnwindToState) ----
+struct CReg36 {
+    char _pad[8];
+    int m_8;
+};
+
+struct CUnwindEntry36 {
+    int m_0;
+    void *m_4;
+};
+
+struct CFuncInfo36 {
+    char _pad[4];
+    int m_4;
+    CUnwindEntry36 *m_8;
+};
+
+void Func004A961B(CReg36 *pEstablisher, void *pThrow,
+                  CFuncInfo36 *pFuncInfo, int targetState)
+{
+    (void)pThrow;
+    int state = pEstablisher->m_8;
+    Helper004A577D()->m_84++;
+    __try {
+        while (state != targetState) {
+            if (state <= -1 || state >= pFuncInfo->m_4) {
+                Helper004A9E8D();
+            }
+            CUnwindEntry36 *entry = &pFuncInfo->m_8[state];
+            state = entry->m_0;
+            if (entry->m_4) {
+                pEstablisher->m_8 = state;
+                Helper004A9EC0(entry->m_4, pEstablisher, 0x103);
+            }
+        }
+    } __finally {
+        Helper004A577D()->m_84--;
+    }
+    if (state != targetState) {
+        Helper004A9E8D();
+    }
+    pEstablisher->m_8 = state;
+}
+
+// ---- 0x004a96e9 (___DestructExceptionObject) ----
+struct CExceptInfo36 {
+    char _pad[4];
+    void *m_4;
+};
+
+struct CExcept36 {
+    int m_0;
+    char _pad[0x10 - 4];
+    int m_10;
+    int m_14;
+    void *m_18;
+    CExceptInfo36 *m_1c;
+};
+
+void Func004A96E9(CExcept36 *pExcept, int flag)
+{
+    (void)flag;
+    if (pExcept && pExcept->m_1c->m_4) {
+        __try {
+            Helper004A139D(pExcept->m_18, pExcept->m_1c->m_4);
+        } __finally {
+        }
+    }
+}
+
+// ---- 0x004a974d (CallCatchBlock, establisher in ecx) ----
+struct CUnk004A974D {
+    void *Wrap(CExcept36 *pExcept, void *pCatch, int a, void *b,
+               void *c, int d);
+};
+
+void *CUnk004A974D::Wrap(CExcept36 *pExcept, void *pCatch, int a,
+                         void *b, void *c, int d)
+{
+    void *result = this;
+    int flag = 0;
+    void *savedCatch = *(void **)((char *)pCatch - 4);
+    char frameBuf[8];
+    void *frameInfo = Helper004A165A(frameBuf, pExcept->m_18);
+    void *saved7c = Helper004A577D()->m_7c;
+    void *saved80 = Helper004A577D()->m_80;
+    Helper004A577D()->m_7c = pExcept;
+    Helper004A577D()->m_80 = (void *)a;
+    __try {
+        __try {
+            result = Helper004A16EF(pCatch, b, this, c, d);
+        } __finally {
+        }
+    } __finally {
+        *(void **)((char *)pCatch - 4) = savedCatch;
+        Helper004A16A3(frameInfo);
+        Helper004A577D()->m_7c = saved7c;
+        Helper004A577D()->m_80 = saved80;
+        if (pExcept->m_0 == (int)0xe06d7363 && pExcept->m_10 == 3 &&
+            (pExcept->m_14 == 0x19930520 ||
+             pExcept->m_14 == 0x19930521) &&
+            flag == 0 && result != 0 &&
+            Helper004A1682(pExcept->m_18)) {
+            Helper004A96E9(pExcept, Helper004A17F2());
+        }
+    }
+    return result;
+}
+
+// ---- 0x004a98a2 (__finally funclet of CallCatchBlock) ----
+// Original reads edi/esi and the parent ebp locals; standalone
+// equivalent takes them as explicit arguments.
+void Func004A98A2(void *pCatch, CExcept36 *pExcept, void *savedCatch,
+                  void *frameInfo, void *saved7c, void *saved80,
+                  int flag, void *result)
+{
+    *(void **)((char *)pCatch - 4) = savedCatch;
+    Helper004A16A3(frameInfo);
+    Helper004A577D()->m_7c = saved7c;
+    Helper004A577D()->m_80 = saved80;
+    if (pExcept->m_0 == (int)0xe06d7363 && pExcept->m_10 == 3 &&
+        (pExcept->m_14 == 0x19930520 || pExcept->m_14 == 0x19930521) &&
+        flag == 0 && result != 0 && Helper004A1682(pExcept->m_18)) {
+        Helper004A96E9(pExcept, Helper004A17F2());
+    }
+}
+
+// ---- 0x004ac4ee (___crtInitCritSecAndSpinCount) ----
+extern int g_0051C1F0;
+extern int (__stdcall *g_0051C5BC)(void *p, int spin);
+extern int __stdcall Helper004AC4DE(void *p, int spin);
+extern char g_004C0A2C[];                       // "kernel32.dll"
+extern char g_004C5040[];                       // proc name
+extern __declspec(dllimport) void *__stdcall Import004B21C8(
+    const char *name);
+extern __declspec(dllimport) void *__stdcall Import004B20AC(
+    void *module, const char *name);
+
+extern "C" int __crtInitCritSecAndSpinCount(void *p, int spin)
+{
+    int r;
+    if (!g_0051C5BC) {
+        if (g_0051C1F0 != 1) {
+            void *module = Import004B21C8(g_004C0A2C);
+            if (module) {
+                g_0051C5BC = (int (__stdcall *)(void *, int))
+                    Import004B20AC(module, g_004C5040);
+                if (g_0051C5BC) {
+                    goto call;
+                }
+            }
+        }
+        g_0051C5BC = Helper004AC4DE;
+    }
+call:
+    __try {
+        r = g_0051C5BC(p, spin);
+    } __finally {
+    }
+    return r;
+}
+
+#pragma optimize("t", on)

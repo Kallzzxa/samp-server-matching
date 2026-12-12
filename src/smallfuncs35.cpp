@@ -1,0 +1,1316 @@
+// Decompiled functions from samp-server.exe (SA-MP 0.3.DL-R1),
+// batch 35 part A: CNetGame broadcast/RPC loops (0x493960-0x493e50),
+// packet handlers (0x494f00, 0x495280, 0x4953a0, 0x495860),
+// packet dispatch switch (0x496890), RPC callback (0x497890).
+// Class names are placeholders encoding the function address.
+#include <string.h>
+
+#pragma pack(push, 1)
+struct CId35 {
+    unsigned int m_0;
+    unsigned short m_4;
+};
+#pragma pack(pop)
+
+struct CPacket35 {
+    unsigned short m_0;
+    char _pad[6];
+    int m_8;
+    int m_c;
+    char *m_10;
+};
+
+struct CRak35 {
+    virtual void V0();
+    virtual void V1();
+    virtual void V2();
+    virtual void V3();
+    virtual void V4();
+    virtual void V5();
+    virtual void V6();
+    virtual void V7(int a, int b, int c, int d, CId35 id, int e);
+    virtual void V8();
+    virtual void V9();
+    virtual CPacket35 *V10();
+    virtual void V11();
+    virtual void V12(CPacket35 *packet);
+    virtual void V13();
+    virtual void V14();
+    virtual void V15();
+    virtual void V16();
+    virtual void V17();
+    virtual void V18();
+    virtual void V19();
+    virtual void V20();
+    virtual void V21();
+    virtual void V22();
+    virtual void V23();
+    virtual void V24();
+    virtual void V25();
+    virtual void V26();
+    virtual void V27();
+    virtual void V28();
+    virtual void V29();
+    virtual void V30();
+    virtual void V31();
+    virtual void V32(int a, int b, int c, int d, unsigned char e, CId35 id, int f, int g);
+    virtual void V33();
+    virtual void V34();
+    virtual void V35();
+    virtual void V36();
+    virtual void V37();
+    virtual void V38();
+    virtual void V39();
+    virtual void V40();
+    virtual void V41();
+    virtual void V42();
+    virtual void V43();
+    virtual void V44();
+    virtual void V45();
+    virtual void V46();
+    virtual void V47();
+    virtual void V48();
+    virtual void V49();
+    virtual void V50();
+    virtual void V51();
+    virtual void V52();
+    virtual void V53();
+    virtual void V54();
+    virtual void V55();
+    virtual void V56();
+    virtual unsigned short V57(CId35 id);
+    virtual CId35 *V58(CId35 *out, int id);
+    virtual void V59();
+    virtual void V60();
+    virtual void V61();
+    virtual void V62();
+    virtual void V63();
+    virtual void V64();
+    virtual void V65();
+    virtual void V66();
+    virtual void V67();
+    virtual void V68();
+    virtual char *V69(CId35 id);
+};
+
+#pragma pack(push, 1)
+struct CPlayer35 {
+    char _pad[0x155];
+    unsigned char m_155[0x53d - 0x155];
+    unsigned char m_53d[0x2d55 - 0x53d];
+    int m_2d55;
+    void Method00483700(char *buf);
+    void Method004876A0(char *buf);
+    void Method004838C0(char *buf);
+};
+#pragma pack(pop)
+
+struct CPlayerPool35 {
+    char _pad[0x2334];
+    int m_2334[1000];
+    int m_32d4[1000];
+    char _pad2[0x24de4 - (0x32d4 + 1000 * 4)];
+    int m_24de4[1000];
+    CPlayer35 *m_25d84[1000];
+    char _pad3[0x2cecc - (0x25d84 + 1000 * 4)];
+    void *m_2cecc[1000];
+    char _pad4[0x30d50 - (0x2cecc + 1000 * 4)];
+    int m_30d50;
+    float Method00465D60(unsigned short id1, unsigned short id2);
+    int Method00463DA0(unsigned short id);
+};
+
+struct CVehiclePool35 {
+    char _pad[0x2014];
+    void *m_2014[2000];
+    void *m_3f54[2000];
+};
+
+struct CBit35 {
+    char _pad[0x114];
+    CBit35();
+    CBit35(char *data, unsigned int len, unsigned char copy);
+    ~CBit35();
+    unsigned char ReadBits(char *dst, int bits, int a);
+    unsigned char Read(char *dst, int bytes);
+    void Write2(char *data, int len);
+};
+
+struct CGameMode35 {
+    int Method0046EB60(unsigned short id);
+};
+
+struct CFilterScripts35 {
+    int Method0046BF30(unsigned short id);
+};
+
+// CNetGame-shaped placeholder; m_5e is unaligned, hence pack(1).
+#define NETGAME35(name)                                                    \
+    struct name {                                                          \
+        CGameMode35 *m_0;                                                  \
+        CFilterScripts35 *m_4;                                             \
+        CPlayerPool35 *m_8;                                                \
+        CVehiclePool35 *m_c;                                               \
+        char _pad[0x40 - 0x10];                                            \
+        CRak35 *m_40;                                                      \
+        char _pad2[0x5e - 0x44];                                           \
+        int m_5e;
+
+#pragma pack(push, 1)
+// 0x00493960 (send RPC to all players except one)
+NETGAME35(CUnk00493960)
+    void Wrap(int a, int b, unsigned short except, unsigned char type);
+};
+
+void CUnk00493960::Wrap(int a, int b, unsigned short except,
+                        unsigned char type)
+{
+    if (m_8) {
+        int prio = type == 3 ? 8 : 9;
+        int highest = m_8->m_30d50;
+        if (highest >= 0) {
+            for (unsigned short i = 0; i <= highest; i++) {
+                if (i < 1000 && m_8->m_24de4[i] == 1 && i != except &&
+                    m_8->m_25d84[i]) {
+                    CId35 pid;
+                    m_40->V32(a, b, 1, prio, type,
+                              *m_40->V58(&pid, i), 0, 0);
+                }
+            }
+        }
+    }
+}
+
+// 0x00493a40 (send RPC to players who have player id streamed in)
+NETGAME35(CUnk00493A40)
+    void Wrap(int a, int b, unsigned short id, unsigned char type);
+};
+
+void CUnk00493A40::Wrap(int a, int b, unsigned short id,
+                        unsigned char type)
+{
+    if (m_8) {
+        int highest = m_8->m_30d50;
+        if (highest >= 0) {
+            for (unsigned short i = 0; i <= highest; i++) {
+                if (i < 1000 && m_8->m_24de4[i] == 1 && i != id &&
+                    m_8->m_25d84[i] && id < 1000 &&
+                    m_8->m_25d84[i]->m_155[id]) {
+                    CId35 pid;
+                    m_40->V32(a, b, 1, 9, type,
+                              *m_40->V58(&pid, i), 0, 0);
+                }
+            }
+        }
+    }
+}
+
+// 0x00493b20 (send RPC to players who have vehicle id streamed in)
+NETGAME35(CUnk00493B20)
+    void Wrap(int a, int b, unsigned short vehicle,
+              unsigned short except, unsigned char type);
+};
+
+void CUnk00493B20::Wrap(int a, int b, unsigned short vehicle,
+                        unsigned short except, unsigned char type)
+{
+    if (m_8 && m_c) {
+        int highest = m_8->m_30d50;
+        if (highest >= 0) {
+            for (unsigned short i = 0; i <= highest; i++) {
+                if (i < 1000 && m_8->m_24de4[i] == 1 && i != except &&
+                    m_8->m_25d84[i] && vehicle < 2000 &&
+                    m_8->m_25d84[i]->m_53d[vehicle]) {
+                    CId35 pid;
+                    m_40->V32(a, b, 1, 9, type,
+                              *m_40->V58(&pid, i), 0, 0);
+                }
+            }
+        }
+    }
+}
+
+// 0x00493d40 (send RPC to players streaming in id, optional
+// distance check)
+NETGAME35(CUnk00493D40)
+    int Method00493CF0(float f);
+    void Wrap(int a, unsigned short id, unsigned char check);
+};
+
+void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
+{
+    if (m_8) {
+        int highest = m_8->m_30d50;
+        if (highest >= 0) {
+            for (unsigned short i = 0; i <= highest; i++) {
+                if (i < 1000 && m_8->m_24de4[i] && i != id &&
+                    id < 1000 && m_8->m_25d84[i]->m_155[id]) {
+                    if (check) {
+                        float dist = m_8->Method00465D60(id, i);
+                        if (Method00493CF0(dist)) {
+                            continue;
+                        }
+                        CId35 pid;
+                        m_40->V7(a, 1, 7, 1, *m_40->V58(&pid, i), 0);
+                    } else {
+                        CId35 pid;
+                        m_40->V7(a, 1, 7, 1, *m_40->V58(&pid, i), 0);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// 0x00493e50 (send RPC to players streaming in vehicle)
+NETGAME35(CUnk00493E50)
+    void Wrap(int a, unsigned short vehicle, unsigned short except);
+};
+
+void CUnk00493E50::Wrap(int a, unsigned short vehicle,
+                        unsigned short except)
+{
+    if (m_8 && m_c) {
+        void *obj = vehicle < 2000 ? m_c->m_3f54[vehicle] : 0;
+        int vehicleId = vehicle;
+        if (vehicle < 2000 && m_c->m_2014[vehicleId] && obj) {
+            int highest = m_8->m_30d50;
+            if (highest >= 0) {
+                for (unsigned short i = 0; i <= highest; i++) {
+                    if (i < 1000 && m_8->m_24de4[i] && i != except &&
+                        m_8->m_25d84[i] &&
+                        m_8->m_25d84[i]->m_53d[vehicleId]) {
+                        CId35 pid;
+                        m_40->V7(a, 1, 7, 1, *m_40->V58(&pid, i), 0);
+                    }
+                }
+            }
+        }
+    }
+}
+
+// 0x00494f00 (packet handler: byte + 31-byte block to player)
+NETGAME35(CUnk00494F00)
+    void Wrap(CPacket35 *packet);
+};
+
+void CUnk00494F00::Wrap(CPacket35 *packet)
+{
+    unsigned char a;
+    char buf[32];
+    CPlayer35 *player =
+        packet->m_0 < 1000 ? m_8->m_25d84[packet->m_0] : 0;
+    CBit35 bs(packet->m_10, packet->m_8, 0);
+    if (m_5e == 1) {
+        a = 0;
+        bs.ReadBits((char *)&a, 8, 1);
+        bs.Read(buf, 0x1f);
+        if (player) {
+            player->Method00483700(buf);
+        }
+    }
+}
+
+// 0x00495280 (packet handler: byte + 18-byte block, script check)
+NETGAME35(CUnk00495280)
+    void Wrap(CPacket35 *packet);
+};
+
+void CUnk00495280::Wrap(CPacket35 *packet)
+{
+    unsigned char a;
+    char buf[20];
+    CPlayer35 *player =
+        packet->m_0 < 1000 ? m_8->m_25d84[packet->m_0] : 0;
+    CBit35 bs(packet->m_10, packet->m_8, 0);
+    if (m_5e == 1) {
+        a = 0;
+        bs.ReadBits((char *)&a, 8, 1);
+        bs.Read(buf, 0x12);
+        if (player) {
+            player->Method004876A0(buf);
+            if (m_4 && m_0) {
+                if (!m_4->Method0046BF30(packet->m_0) ||
+                    !m_0->Method0046EB60(packet->m_0)) {
+                    if (m_8->Method00463DA0(packet->m_0)) {
+                        player->m_2d55 = 0;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// 0x004953a0 (packet handler: byte + 54-byte block, validated)
+extern unsigned char Helper0048EDC0(char *p);
+extern unsigned char Helper0048ED50(char *p);
+
+NETGAME35(CUnk004953A0)
+    void Wrap(CPacket35 *packet);
+};
+
+void CUnk004953A0::Wrap(CPacket35 *packet)
+{
+    unsigned char a;
+    char buf[56];
+    CPlayer35 *player =
+        packet->m_0 < 1000 ? m_8->m_25d84[packet->m_0] : 0;
+    CBit35 bs(packet->m_10, packet->m_8, 0);
+    if (m_5e == 1) {
+        a = 0;
+        bs.ReadBits((char *)&a, 8, 1);
+        bs.Read(buf, 0x36);
+        if (player && Helper0048EDC0(buf + 0x1e) &&
+            Helper0048ED50(buf + 2)) {
+            player->Method004838C0(buf);
+        }
+    }
+}
+
+// 0x00495860 (packet handler: byte + two dwords into pool arrays)
+NETGAME35(CUnk00495860)
+    void Wrap(CPacket35 *packet);
+};
+
+void CUnk00495860::Wrap(CPacket35 *packet)
+{
+    unsigned char a;
+    int x;
+    int y;
+    CBit35 bs(packet->m_10, packet->m_8, 0);
+    bs.ReadBits((char *)&a, 8, 1);
+    bs.ReadBits((char *)&x, 32, 1);
+    bs.ReadBits((char *)&y, 32, 1);
+    if (m_8 && packet->m_0 < 1000 && m_8->m_24de4[packet->m_0]) {
+        m_8->m_2334[packet->m_0] = x;
+        m_8->m_32d4[packet->m_0] = y;
+    }
+}
+
+// 0x00496890 (packet dispatch loop; switch jump table sits outside
+// the original function size, so this cannot byte-match under the
+// current match_check -- see matching-notes)
+extern unsigned char Helper00493380(CPacket35 *packet);
+
+NETGAME35(CUnk00496890)
+    void Method00493F50(CPacket35 *packet);
+    void Method00493FD0(CPacket35 *packet);
+    void Method00493FF0(CPacket35 *packet);
+    void Method00494010(CPacket35 *packet);
+    void Method00494DC0(CPacket35 *packet);
+    void Method00494F00(CPacket35 *packet);
+    void Method00494FD0(CPacket35 *packet);
+    void Method00495140(CPacket35 *packet);
+    void Method00495280(CPacket35 *packet);
+    void Method004953A0(CPacket35 *packet);
+    void Method00495490(CPacket35 *packet);
+    void Method004956D0(CPacket35 *packet);
+    void Method00495860(CPacket35 *packet);
+    void Method00495940(CPacket35 *packet);
+    void Method00496450(CPacket35 *packet);
+    void Wrap();
+};
+
+void CUnk00496890::Wrap()
+{
+    CPacket35 *packet;
+    while ((packet = m_40->V10()) != 0) {
+        switch (Helper00493380(packet)) {
+        case 0x18:
+            Method00493F50(packet);
+            break;
+        case 0x20:
+            Method00493FD0(packet);
+            break;
+        case 0x21:
+            Method00493FF0(packet);
+            break;
+        case 0x26:
+            Method00494010(packet);
+            break;
+        case 0xcf:
+            Method00494DC0(packet);
+            break;
+        case 0xc8:
+            Method00494FD0(packet);
+            break;
+        case 0xd3:
+            Method00495140(packet);
+            break;
+        case 0xd4:
+            Method00495280(packet);
+            break;
+        case 0xce:
+            Method004956D0(packet);
+            break;
+        case 0xcb:
+            Method00494F00(packet);
+            break;
+        case 0xc9:
+            Method00496450(packet);
+            break;
+        case 0xcd:
+            Method00495860(packet);
+            break;
+        case 0xcc:
+            Method00495940(packet);
+            break;
+        case 0xd2:
+            Method004953A0(packet);
+            break;
+        case 0xd1:
+            Method00495490(packet);
+            break;
+        }
+        m_40->V12(packet);
+    }
+}
+#pragma pack(pop)
+
+// 0x00497890 (RPC callback: reply with 0x138-byte block)
+struct CArg00497890 {
+    char _pad[8];
+    CId35 m_8;
+};
+
+extern CUnk00495860 *g_004FC438_35;
+extern CRak35 *g_0051C18C_35;
+extern CId35 g_004EBDD4_35;
+extern int g_004C00AC_35;
+
+void Func00497890(CArg00497890 *arg)
+{
+    CBit35 bs;
+    CPlayerPool35 *pool = g_004FC438_35->m_8;
+    unsigned short id = g_0051C18C_35->V57(arg->m_8);
+    if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
+        bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
+        g_0051C18C_35->V32((int)&g_004C00AC_35, (int)&bs, 1, 8, 0,
+                        arg->m_8, 0, 0);
+    }
+}
+// Decompiled small self-contained functions from samp-server.exe
+// (SA-MP 0.3.DL-R1), batch 35 part B: bigint limb helpers and
+// std::string insert in 0x00497000-0x0049BFFF (samp-server focus).
+// Class names are placeholders encoding the function address;
+// owning modules are not identified yet. Each function is verified
+// byte-identical against asm/text/func_XXXXXXXX.s in CI before it
+// is recorded in config/matched.txt.
+//
+// NOTE: most of the bigint helpers below contain an inline-asm
+// block in the original (push eax/ebx/ecx/edx/esi or pushad/popad
+// around an adc/sbb/mul/div limb loop). Plain VC7.1 C++ cannot
+// emit those register-save sequences or the adc/sbb carry loops,
+// so those are written as the closest faithful C++ (unsigned
+// __int64 carry) and flagged; they are not expected to byte-match
+// without reproducing the original __asm blocks.
+#include <string.h>
+#pragma intrinsic(memcpy)
+#pragma intrinsic(memset)
+
+extern void *memmove(void *dst, const void *src, unsigned int size);
+
+// ---- assert/throw scaffolding (0x0049b060 ctor, 0x004a2300 throw) ----
+// Original: if (cond) { CExc e(g_sz004C0258, line);
+//                       _CxxThrowException(&e, &g_004C8AA0); }
+// Exception object is 0x30 bytes; no SEH frame is emitted because
+// the throw helper never returns and the object has no destructor
+// cleanup in these callers.
+struct CExc35 {
+    char _pad[0x30];
+    CExc35(const char *file, int line);
+};
+
+extern void Helper004A2300(void *obj, void *typeInfo);
+extern char g_sz004C0258[];
+extern char g_004C8AA0[];
+
+#define THROW35(line)                                                  \
+    do {                                                               \
+        CExc35 e(g_sz004C0258, line);                                  \
+        Helper004A2300(&e, g_004C8AA0);                                \
+    } while (0)
+
+// ---- 0x00497e70 (100-limb add-with-carry-in; inline asm in orig) ----
+struct CUnk00497E70 {
+    unsigned int m_0[100];
+    int Wrap(unsigned int *src, int carryIn);
+};
+
+int CUnk00497E70::Wrap(unsigned int *src, int carryIn)
+{
+    unsigned __int64 carry = carryIn != 0;
+    for (int i = 0; i < 100; i++) {
+        carry += (unsigned __int64)m_0[i] + src[i];
+        m_0[i] = (unsigned int)carry;
+        carry >>= 32;
+    }
+    return (int)carry;
+}
+
+// ---- 0x00497ec0 (32x32->64 multiply; inline asm in orig) ----
+// Writes *hi first, then *lo (arg order verified from asm).
+void Func00497EC0(unsigned int a, unsigned int b,
+                  unsigned int *hi, unsigned int *lo)
+{
+    unsigned __int64 p = (unsigned __int64)a * b;
+    *hi = (unsigned int)(p >> 32);
+    *lo = (unsigned int)p;
+}
+
+// ---- 0x0049aec0 (std::string::insert(pos, count, ch)) ----
+struct CUnk0049AEC0 {
+    int m_0;
+    union {
+        char m_buf[16];
+        char *m_ptr;
+    };
+    unsigned int m_14; // size
+    unsigned int m_18; // capacity
+    char *data()
+    {
+        return m_18 < 16 ? m_buf : m_ptr;
+    }
+    void Method004B08C3(); // _Xran
+    void Method004B0903(); // _Xlen
+    void Method00469A80(unsigned int newSize, unsigned int oldSize);
+    CUnk0049AEC0 *Wrap(unsigned int pos, unsigned int count, char ch);
+};
+
+CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
+                                 char ch)
+{
+    if (m_14 < pos) {
+        Method004B08C3();
+    }
+    if (0xfffffffe - m_14 < count) {
+        Method004B0903();
+    }
+    if (count > 0) {
+        unsigned int n = m_14 + count;
+        if (n > 0xfffffffe) {
+            Method004B0903();
+        }
+        if (m_18 < n) {
+            Method00469A80(n, m_14);
+            if (n == 0) {
+                return this;
+            }
+        } else if (n == 0) {
+            m_14 = 0;
+            *data() = 0;
+            return this;
+        }
+        memmove(data() + pos + count, data() + pos, m_14 - pos);
+        memset(data() + pos, ch, count);
+        m_14 = n;
+        data()[n] = 0;
+    }
+    return this;
+}
+
+// ---- 0x0049b1e0 (64/32 divide; inline asm div in orig) ----
+void Func0049B1E0(unsigned int hi, unsigned int lo,
+                  unsigned int divisor, unsigned int *quot,
+                  unsigned int *rem)
+{
+    if (divisor == 0) {
+        THROW35(0x613);
+    }
+    unsigned __int64 n = ((unsigned __int64)hi << 32) | lo;
+    *quot = (unsigned int)(n / divisor);
+    *rem = (unsigned int)(n % divisor);
+}
+
+// ---- 0x0049b240 / 0x0049b3c0 / 0x0049b440 (add lo/hi at idx) ----
+// Same body with limb counts 200 / 8 / 6; assert idx < count - 1.
+// Inline-asm adc carry propagation in the original.
+struct CUnk0049B240 {
+    unsigned int m_0[200];
+    int Wrap(unsigned int lo, unsigned int hi, unsigned int idx);
+};
+
+int CUnk0049B240::Wrap(unsigned int lo, unsigned int hi, unsigned int idx)
+{
+    if (idx >= 199) {
+        THROW35(0x159);
+    }
+    unsigned __int64 carry = lo + ((unsigned __int64)hi << 32);
+    for (unsigned int i = idx; i < 200 && carry; i++) {
+        carry += m_0[i];
+        m_0[i] = (unsigned int)carry;
+        carry >>= 32;
+    }
+    return carry != 0;
+}
+
+struct CUnk0049B3C0 {
+    unsigned int m_0[8];
+    int Wrap(unsigned int lo, unsigned int hi, unsigned int idx);
+};
+
+int CUnk0049B3C0::Wrap(unsigned int lo, unsigned int hi, unsigned int idx)
+{
+    if (idx >= 7) {
+        THROW35(0x159);
+    }
+    unsigned __int64 carry = lo + ((unsigned __int64)hi << 32);
+    for (unsigned int i = idx; i < 8 && carry; i++) {
+        carry += m_0[i];
+        m_0[i] = (unsigned int)carry;
+        carry >>= 32;
+    }
+    return carry != 0;
+}
+
+struct CUnk0049B440 {
+    unsigned int m_0[6];
+    int Wrap(unsigned int lo, unsigned int hi, unsigned int idx);
+};
+
+int CUnk0049B440::Wrap(unsigned int lo, unsigned int hi, unsigned int idx)
+{
+    if (idx >= 5) {
+        THROW35(0x159);
+    }
+    unsigned __int64 carry = lo + ((unsigned __int64)hi << 32);
+    for (unsigned int i = idx; i < 6 && carry; i++) {
+        carry += m_0[i];
+        m_0[i] = (unsigned int)carry;
+        carry >>= 32;
+    }
+    return carry != 0;
+}
+
+// ---- 0x0049b2c0 (limb add, aLen >= bLen; pushad/adc in orig) ----
+int Func0049B2C0(unsigned int *a, unsigned int *b,
+                 unsigned int aLen, unsigned int bLen,
+                 unsigned int *dst)
+{
+    if (aLen < bLen) {
+        THROW35(0x1c3);
+    }
+    unsigned __int64 carry = 0;
+    unsigned int i = 0;
+    for (; i < bLen; i++) {
+        carry += (unsigned __int64)a[i] + b[i];
+        dst[i] = (unsigned int)carry;
+        carry >>= 32;
+    }
+    for (; i < aLen; i++) {
+        carry += a[i];
+        dst[i] = (unsigned int)carry;
+        carry >>= 32;
+    }
+    return (int)carry;
+}
+
+// ---- 0x0049b340 (limb subtract, aLen >= bLen; pushad/sbb in orig) ----
+// Returns the final borrow (1 on underflow).
+int Func0049B340(unsigned int *a, unsigned int *b,
+                 unsigned int aLen, unsigned int bLen,
+                 unsigned int *dst)
+{
+    if (aLen < bLen) {
+        THROW35(0x306);
+    }
+    unsigned __int64 borrow = 0;
+    unsigned int i = 0;
+    for (; i < bLen; i++) {
+        unsigned __int64 v = (unsigned __int64)a[i] - b[i] - borrow;
+        dst[i] = (unsigned int)v;
+        borrow = (v >> 32) != 0;
+    }
+    for (; i < aLen; i++) {
+        unsigned __int64 v = (unsigned __int64)a[i] - borrow;
+        dst[i] = (unsigned int)v;
+        borrow = (v >> 32) != 0;
+    }
+    return (int)borrow;
+}
+
+// ---- 0x0049b4c0 (100-limb divide by word, in place) ----
+extern void Helper0049B1E0(unsigned int hi, unsigned int lo,
+                           unsigned int divisor, unsigned int *quot,
+                           unsigned int *rem);
+
+struct CBig0049B4C0 {
+    unsigned int m_0[100];
+};
+
+struct CUnk0049B4C0 {
+    unsigned int m_0[100];
+    int Wrap(unsigned int divisor, unsigned int *rem);
+};
+
+int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
+{
+    if (divisor == 0) {
+        if (rem) {
+            *rem = 0;
+        }
+        return 1;
+    }
+    if (divisor == 1) {
+        if (rem) {
+            *rem = 0;
+        }
+        return 0;
+    }
+    CBig0049B4C0 tmp;
+    unsigned int carry;
+    tmp = *(CBig0049B4C0 *)this;
+    memset(this, 0, sizeof(CBig0049B4C0));
+    carry = 0;
+    int i = 99;
+    while (i >= 0 && tmp.m_0[i] == 0) {
+        i--;
+    }
+    while (i >= 0) {
+        Helper0049B1E0(carry, tmp.m_0[i], divisor, &m_0[i], &carry);
+        i--;
+    }
+    if (rem) {
+        *rem = carry;
+    }
+    return 0;
+}
+
+// ---- 0x0049b5c0 (100-limb to string in base 2..16) ----
+struct CStr0049B5C0 {
+    int m_0;
+    union {
+        char m_buf[16];
+        char *m_ptr;
+    };
+    unsigned int m_14; // size
+    unsigned int m_18; // capacity
+    char *data()
+    {
+        return m_18 < 16 ? m_buf : m_ptr;
+    }
+    char **Method0049AE60(char **out, char *first, char *last);
+    void Method0049AEC0(unsigned int pos, unsigned int count, char ch);
+};
+
+struct CBig0049B5C0 {
+    unsigned int m_0[100];
+    int Method0049B4C0(unsigned int divisor, unsigned int *rem);
+};
+
+struct CUnk0049B5C0 {
+    unsigned int m_0[100];
+    void Wrap(CStr0049B5C0 *str, unsigned int base);
+};
+
+void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
+{
+    CBig0049B5C0 tmp;
+    unsigned int rem;
+    tmp = *(CBig0049B5C0 *)this;
+    char *it;
+    str->Method0049AE60(&it, str->data(), str->data() + str->m_14);
+    if (base < 2 || base > 16) {
+        return;
+    }
+    for (;;) {
+        tmp.Method0049B4C0(base, &rem);
+        char ch = (char)(rem < 10 ? rem + '0' : rem + 0x37);
+        char *p = str->data();
+        unsigned int pos = p ? (unsigned int)(p - str->data()) : 0;
+        str->Method0049AEC0(pos, 1, ch);
+        int i;
+        for (i = 0; i < 100; i++) {
+            if (tmp.m_0[i]) {
+                break;
+            }
+        }
+        if (i >= 100) {
+            break;
+        }
+    }
+}
+// part35c: samp-server 0x0049b860, 0x0049d770, 0x0049dbb0 and the
+// outlined __finally funclets at 0x0049f2ff..0x0049fc91.
+// Placeholder names encode the original address.
+#include <string.h>
+#pragma intrinsic(memcpy)
+#pragma intrinsic(memset)
+#pragma intrinsic(strlen)
+#pragma intrinsic(strcpy)
+
+extern void Helper004A1368(void *p);              // free (5-byte thunk)
+extern void Helper0049F666(void *p);              // free
+extern void *Helper004A1F7C(unsigned int n, unsigned int size); // calloc
+extern char *Helper004A1970(char *dst, const char *src, unsigned int n); // strncpy
+extern void Helper0049F49C(void *f);              // _unlock_file
+extern void Helper0049F4CB(int idx, void *f);     // _unlock_file2
+
+// ---- 0x0049b860: member returning a VC7.1 SSO string by value ----
+// String layout: allocator pad, buf/ptr at +4, size +0x14, cap +0x18.
+struct CStr0049B860 {
+    char _alloc;
+    char _pad[3];
+    union {
+        char m_buf[16];
+        char *m_ptr;
+    };
+    unsigned int m_size;
+    unsigned int m_cap;
+    CStr0049B860() {
+        m_cap = 15;
+        m_size = 0;
+        m_buf[0] = 0;
+    }
+    CStr0049B860(const CStr0049B860 &other) {
+        m_cap = 15;
+        m_size = 0;
+        m_buf[0] = 0;
+        Assign(other, 0, (unsigned int)-1);
+    }
+    ~CStr0049B860() {
+        if (m_cap >= 0x10) {
+            Helper004A1368(m_ptr);
+        }
+    }
+    CStr0049B860 &Assign(const CStr0049B860 &other, unsigned int pos,
+                         unsigned int count);
+};
+
+struct CUnk0049B860 {
+    // 0x0049b5c0: fills an already-constructed string (out-param shape)
+    void Method0049B5C0(CStr0049B860 &out, int radix);
+    CStr0049B860 Method0049B860(int radix);
+};
+
+CStr0049B860 CUnk0049B860::Method0049B860(int radix)
+{
+    volatile int dummy = 0;
+    CStr0049B860 s;
+    Method0049B5C0(s, radix);
+    return s;
+}
+
+// ---- 0x0049d770 (ctor) / 0x0049dbb0 (add element) ----
+// Packed owner: 16 elements of 0xd7 bytes at +0xc5, 16 name pointers
+// at +0xe35, element count at +0xc1.
+struct CVec0049D770 {
+    int m_0;
+    int m_4;
+    int m_8;
+};
+
+#pragma pack(push, 1)
+struct CElem0049D770 {
+    unsigned char m_0;
+    unsigned char m_1;
+    char _pad[0x88];
+    unsigned char m_8a;
+    char m_8b[0x40];
+    char _pad2[1];
+    unsigned char m_cc;
+    unsigned char m_cd;
+    int m_ce;
+    int m_d2;
+    unsigned char m_d6;
+};
+
+struct CGlobal0049D770 {
+    char _pad[0x5c];
+    unsigned char m_5c;
+};
+#pragma pack(pop)
+
+extern CGlobal0049D770 *g_004FC438;
+
+#pragma pack(push, 1)
+struct CUnk0049D770 {
+    char _pad0[2];
+    int m_2;
+    int m_6;
+    char m_a[0x30];
+    CVec0049D770 m_3a;
+    char _pad1[4];
+    CVec0049D770 m_4a;
+    char _pad2[0x40];
+    unsigned char m_96;
+    unsigned char m_97;
+    char _pad3[8];
+    void *m_a0;
+    unsigned short m_a4;
+    unsigned short m_a6;
+    int m_a8;
+    int m_ac;
+    int m_b0;
+    int m_b4;
+    int m_b8;
+    int m_bc;
+    unsigned char m_c0;
+    int m_c1;
+    CElem0049D770 m_c5[16];
+    void *m_e35[16];
+
+    CUnk0049D770(int a1, CVec0049D770 *a2, CVec0049D770 *a3, void *a4);
+    void Method0049DBB0(unsigned char a1, const char *name,
+                        unsigned char a3, const char *a4,
+                        unsigned char a5, unsigned char a6,
+                        int a7, int a8, unsigned char a9);
+};
+#pragma pack(pop)
+
+CUnk0049D770::CUnk0049D770(int a1, CVec0049D770 *a2, CVec0049D770 *a3,
+                           void *a4)
+{
+    memset((char *)this + 0xa, 0, 0x40);
+    m_4a = *a3;
+    m_3a = *a2;
+    m_a0 = a4;
+    m_96 = 0;
+    if (g_004FC438 && g_004FC438->m_5c) {
+        m_97 = 1;
+    } else {
+        m_97 = 0;
+    }
+    m_2 = a1;
+    m_6 = 1;
+    m_a4 = 0xffff;
+    m_a6 = 0xffff;
+    m_a8 = 0;
+    m_ac = 0;
+    m_b0 = 0;
+    m_b4 = 0;
+    m_b8 = 0;
+    m_bc = 0;
+    m_c0 = 0;
+    m_c1 = 0;
+    CElem0049D770 *p = m_c5;
+    void **q = m_e35;
+    for (int i = 16; i != 0; i--) {
+        *q = 0;
+        memset(p, 0, 0xd7);
+        q++;
+        p++;
+    }
+}
+
+void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
+                                  unsigned char a3, const char *a4,
+                                  unsigned char a5, unsigned char a6,
+                                  int a7, int a8, unsigned char a9)
+{
+    if (m_c1 >= 0x10) {
+        return;
+    }
+    if (m_e35[m_c1]) {
+        Helper0049F666(m_e35[m_c1]);
+    }
+    CElem0049D770 *e = &m_c5[m_c1];
+    m_e35[m_c1] = 0;
+    memset(e, 0, 0xd7);
+    char *copy = (char *)Helper004A1F7C(1, strlen(name) + 1);
+    m_e35[m_c1] = copy;
+    strcpy(copy, name);
+    e->m_1 = a1;
+    e->m_0 = 2;
+    e->m_8a = a3;
+    Helper004A1970(e->m_8b, a4, 0x40);
+    e->m_cd = a6;
+    e->m_cc = a5;
+    e->m_d6 = a9;
+    e->m_ce = a7;
+    e->m_d2 = a8;
+    m_c1++;
+}
+
+// ---- outlined __finally funclets (CRT /Os shape) ----
+// These have no standalone COMDAT in the original: they run in the
+// parent frame (esi / [ebp+N] hold the FILE* or index).  Closest
+// faithful standalone forms below; register/stack-slot encoding
+// differs from the funclet bytes, so they cannot byte-match as-is.
+#pragma optimize("s", on)
+
+extern void **g_0051CA54;
+
+// 0x0049f2ff (_flsall finally: _unlock_file2(i, files[i]), i in esi)
+void __fastcall Func0049F2FF(int idx)
+{
+    Helper0049F4CB(idx, g_0051CA54[idx]);
+}
+
+// 0x0049f37a (fflush finally: _unlock_file(f), f at [ebp+8])
+void Func0049F37A(void *f)
+{
+    Helper0049F49C(f);
+}
+
+// 0x0049f549 (printf finally: _unlock_file2(1, f), f in esi)
+void __fastcall Func0049F549(void *f)
+{
+    Helper0049F4CB(1, f);
+}
+
+// 0x0049fa25 (ungetc finally: _unlock_file(f), f at [ebp+0xc])
+void Func0049FA25(void *f)
+{
+    Helper0049F49C(f);
+}
+
+// 0x0049fa8f (getc finally: _unlock_file(f), f in esi)
+void __fastcall Func0049FA8F(void *f)
+{
+    Helper0049F49C(f);
+}
+
+// 0x0049fb09 (putc finally: _unlock_file(f), f in esi)
+void __fastcall Func0049FB09(void *f)
+{
+    Helper0049F49C(f);
+}
+
+// 0x0049fbdf (_fsopen finally: _unlock_file(f), f at [ebp-0x1c])
+void Func0049FBDF(void *f)
+{
+    Helper0049F49C(f);
+}
+
+// 0x0049fc91 (fclose finally: _unlock_file(f), f in esi)
+void __fastcall Func0049FC91(void *f)
+{
+    Helper0049F49C(f);
+}
+
+#pragma optimize("t", on)
+// Part 35d: samp-server CRT region 0x0049FD00-0x004A178A.
+// All /Os-shaped CRT code. Several entries are outlined __finally
+// funclets / hand-written EH asm / x87-register-arg helpers with no
+// standalone COMDAT in the original link; those are written as the
+// closest faithful plain C++ and flagged per function.
+
+#pragma optimize("s", on)
+
+extern void Helper0049F49C(void *f); // __unlock_file
+extern void Helper004A39BA(int n);   // _unlock
+extern void Helper004A3A6F(int n);   // _lock
+extern int Helper004A39CF(int n);    // __mtinitlocknum
+extern int *Helper004A5F9B();        // _errno
+extern void Helper0049FF92(int a);   // _init_namebuf (1 arg pushed at
+                                     // this call site; cf. smallfuncs15)
+extern int Helper0049FFF3(char *s);  // _genfname
+extern void *Helper004A6020();       // __getstream
+extern int Helper004A6E53(char *name, int oflag, int shflag,
+                          int pmode); // _sopen
+extern char *Helper004A6B41(const char *s); // _strdup
+extern int Helper004A61C5(int fd);          // _close
+
+// ---- outlined __finally funclets: push [ebp+off]; call
+// __unlock_file; pop ecx; ret. No standalone symbol exists in the
+// original (parent frame shared); plain C++ cannot emit the bare
+// [ebp+off] load without a prologue. Closest faithful versions
+// below keep the file argument at the same stack position.
+// 0x0049fd00: __finally of _fputs (f = 2nd arg, [ebp+0xc])
+void Func0049FD00(void *s, void *f) { Helper0049F49C(f); }
+
+// 0x0049fe53: __finally of _fwrite (f = 4th arg, [ebp+0x14])
+void Func0049FE53(void *buf, void *size, void *count, void *f)
+{
+    Helper0049F49C(f);
+}
+
+// 0x0049ff88: __finally of _fread (f = 4th arg, [ebp+0x14])
+void Func0049FF88(void *buf, void *size, void *count, void *f)
+{
+    Helper0049F49C(f);
+}
+
+// 0x004a0222: __finally of _fseek (f = 1st arg, [ebp+0x8])
+void Func004A0222(void *f) { Helper0049F49C(f); }
+
+// ---- 0x004a003a (_tmpfile) + its __finally funclet 0x004a013e ----
+// Orig frame: stream [ebp-0x1c] (esi), flag [ebp-0x20],
+// result [ebp-0x24], fd [ebp-0x28] (ebx). The funclet at
+// 0x004a013e is the __finally body below; in the original link it
+// sits after the function and is also called inline at the end, so
+// the obj COMDAT will be orig + funclet tail (known SEH allowance
+// issue, see matching-notes batch 7/8).
+struct CFile004A003A {
+    int m_0;
+    int m_4;
+    int m_8;
+    int m_c;
+    int m_10;
+    char _pad[8];
+    char *m_1c;
+};
+
+extern char g_0051C1D0; // _namebuf
+extern int g_0051C3C0;  // __bufsiz
+
+void *Func004A003A()
+{
+    CFile004A003A *stream;
+    int flag = 0;
+    void *result = 0;
+    int fd;
+
+    if (!Helper004A39CF(2)) {
+        return 0;
+    }
+    Helper004A3A6F(2);
+    __try {
+        if (g_0051C1D0 == 0) {
+            Helper0049FF92(1);
+        } else if (Helper0049FFF3(&g_0051C1D0) != 0) {
+            goto done;
+        }
+        stream = (CFile004A003A *)Helper004A6020();
+        if (!stream) {
+            *Helper004A5F9B() = 0x18;
+            goto done;
+        }
+        flag = 1;
+        for (;;) {
+            fd = Helper004A6E53(&g_0051C1D0, 0x8542, 0x40, 0x180);
+            if (fd != -1) {
+                break;
+            }
+            if (*Helper004A5F9B() != 0x11) {
+                break;
+            }
+            if (Helper0049FFF3(&g_0051C1D0) != 0) {
+                break;
+            }
+        }
+        if (fd == -1) {
+            goto done;
+        }
+        stream->m_1c = Helper004A6B41(&g_0051C1D0);
+        if (!stream->m_1c) {
+            Helper004A61C5(fd);
+            goto done;
+        }
+        stream->m_4 = 0;
+        stream->m_0 = 0;
+        stream->m_8 = 0;
+        stream->m_c = g_0051C3C0 | 0x80;
+        stream->m_10 = fd;
+        result = stream;
+    done:;
+    } __finally {
+        if (flag) {
+            Helper0049F49C(stream);
+        }
+        Helper004A39BA(2);
+    }
+    return result;
+}
+
+// 0x004a013e: __finally funclet of Func004A003A above
+// (cmp [ebp-0x20],0 / push esi / call __unlock_file / push 2 /
+// call _unlock). No standalone COMDAT; closest faithful version:
+void Func004A013E(void *stream, int flag)
+{
+    if (flag) {
+        Helper0049F49C(stream);
+    }
+    Helper004A39BA(2);
+}
+
+// ---- 0x004a0600 (_CIpow dispatcher) ----
+// Orig takes both doubles on the x87 stack (fxch/fstp/fst into a
+// 0x14-byte stack block, eax = high dword of second operand),
+// checks __sse2_available + MXCSR mask 0x1f80 + x87 CW mask 0x7f,
+// and tail-jmps to the SSE2 pow at 0x004a7a10 when clean, else
+// calls the x87 core at 0x004a065d. x87-register arguments and
+// the stmxcsr/fnstcw checks are not producible from plain VC7.1
+// C++; closest faithful version:
+extern int g_0051C90C; // __sse2_available
+extern double Helper004A065D(double x, double y);
+extern double Helper004A7A10(double x, double y);
+
+double Func004A0600(double x, double y)
+{
+    if (g_0051C90C) {
+        return Helper004A7A10(x, y);
+    }
+    return Helper004A065D(x, y);
+}
+
+// ---- 0x004a0822 (_d_inttype-like) ----
+// Orig: double in st0, count returned in cl, scaled value left in
+// st0. Returns 0 if x is not integral, else multiplies by the
+// double constant at 0x004ec0c0 (assumed 0.5, unverified) and
+// returns 1, or 2 if the scaled value is still integral.
+// st0-in/st0-out + cl return is not producible from plain C++;
+// closest faithful version (scaling side effect lost):
+extern "C" double floor(double x);
+
+unsigned char Func004A0822(double x)
+{
+    if (x != floor(x)) {
+        return 0;
+    }
+    x *= 0.5;
+    if (x != floor(x)) {
+        return 1;
+    }
+    return 2;
+}
+
+// ---- 0x004a139d (_CallMemberFunction1) ----
+// Orig is 7 bytes of hand asm: pop eax (return addr), pop ecx
+// (this), xchg [esp],eax (member fn ptr), jmp eax. Not producible
+// from plain C++; closest faithful version:
+void Func004A139D(void *obj, void *fn)
+{
+    typedef void (__fastcall *Fn)(void *thisptr, void *edx);
+    ((Fn)fn)(obj, 0);
+}
+
+// ---- 0x004a1748 (__global_unwind2) ----
+// Orig is hand-written EH asm: saves ebx/esi/edi/ebp, pushes a
+// return label inside itself and calls the RtlUnwind import thunk
+// at 0x004b0944 (frame, label, 0, 0). The pushed label / pop
+// epilogue shape is not producible from plain C++; closest
+// faithful version:
+extern void __stdcall Helper004B0944(void *frame, void *ip,
+                                     void *record, void *value);
+
+void Func004A1748(void *frame)
+{
+    Helper004B0944(frame, 0, 0, 0);
+}
+
+// ---- 0x004a178a (__local_unwind2) ----
+// Orig is hand-written EH asm with its own FS:[0] registration
+// (handler 0x004a1768, trylevel slot updated in place) walking the
+// scope table at frame+8 from state frame+0xc down to the target,
+// calling __NLG_Notify (0x101, handler addr in eax) and each
+// non-filter handler. The SEH registration and eax-arg NLG call
+// are not producible from plain C++; closest faithful version:
+struct CScope004A178A {
+    int m_0; // previous state
+    int m_4; // filter (0 = finally-style handler)
+    void (__cdecl *m_8)();
+};
+
+struct CFrame004A178A {
+    char _pad[8];
+    CScope004A178A *m_8;
+    int m_c;
+};
+
+extern void __stdcall Helper004A181E(int code); // __NLG_Notify
+
+void Func004A178A(CFrame004A178A *frame, int target)
+{
+    while (frame->m_c != -1 && frame->m_c != target) {
+        CScope004A178A *entry = &frame->m_8[frame->m_c];
+        frame->m_c = entry->m_0;
+        if (entry->m_4 == 0) {
+            Helper004A181E(0x101);
+            entry->m_8();
+        }
+    }
+}
+
+#pragma optimize("s", off)

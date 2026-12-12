@@ -1,0 +1,1723 @@
+// Decompiled functions from samp-server.exe (SA-MP 0.3.DL-R1),
+// batch 31 (batch 9 worker 31): 44 unchecked functions in
+// 0x00453430-0x00467130, sizes 171-279 bytes. Class names are
+// placeholders encoding the function address; owning modules are
+// not identified yet. Each function is verified byte-identical
+// against asm/text/func_XXXXXXXX.s in CI before it is recorded
+// in config/matched.txt.
+//
+// Families: RakPeer Send / GetRemoteSystemFromPlayerID /
+// GetStatistics, bigint helpers, ban-list remove, BitStream
+// packet builders, circular-queue and vector push/insert,
+// SHA1 final, UDP socket create/recv, block encrypt/decrypt,
+// pool slot allocation, and pool/RPC send wrappers.
+#include <string.h>
+#pragma intrinsic(memcpy)
+#pragma intrinsic(memset)
+#pragma intrinsic(strlen)
+#pragma intrinsic(strcmp)
+#pragma intrinsic(memcmp)
+
+extern "C" void *_alloca(unsigned int size);
+#pragma intrinsic(_alloca)
+
+extern void *memmove(void *dst, const void *src, unsigned int size);
+
+// ---- shared types (0x00453430 group) ----
+#pragma pack(push, 1)
+struct CId31 {
+    unsigned int m_0;
+    unsigned short m_4;
+    unsigned char Equal(CId31 *other);
+};
+#pragma pack(pop)
+
+extern CId31 g_004CAC3C;
+
+struct CBit31 {
+    int m_0;
+    int m_4;
+    int m_8;
+    char *m_c;
+    unsigned char m_10;
+    char m_11[0x100];
+    CBit31(int size);
+    CBit31(char *data, unsigned int len, unsigned char copy);
+    ~CBit31();
+    void Write(char *data, int bits, int flag);
+    void Set(int v);
+};
+
+struct CStat31 {
+    char _pad[0x138];
+    void Add(CStat31 *other);
+};
+
+extern CStat31 g_004ED5E0;
+
+struct CStatSrc31 {
+    char _pad[4];
+    CStat31 *Method0045DF80(int a);
+};
+
+#pragma pack(push, 1)
+struct CRemote31 {
+    unsigned char m_0;
+    CId31 m_1;
+    char _pad[9];
+    CStatSrc31 m_10;
+    char _pad2[0xcb8 - 0x10 - 4];
+};
+#pragma pack(pop)
+
+struct CInner31 {
+    virtual unsigned char Send(const char *data, int bits, int prio, int rel,
+                               unsigned char channel, CId31 id);
+};
+
+void Helper004A1368(void *p);
+
+// ---- 0x00453430 ----
+struct CUnk00453430 {
+    virtual void V00(); virtual void V01(); virtual void V02();
+    virtual void V03(); virtual void V04(); virtual void V05();
+    virtual void V06(); virtual void V07(); virtual void V08();
+    virtual void V09(); virtual void V10(); virtual void V11();
+    virtual void V12(); virtual void V13(); virtual void V14();
+    virtual void V15(); virtual void V16(); virtual void V17();
+    virtual void V18(); virtual void V19(); virtual void V20();
+    virtual void V21(); virtual void V22();
+    virtual int V23(CId31 id);
+    unsigned char m_4;
+    char _pad[0x33c - 5];
+    void *m_33c;
+    char _pad2[0xc28 - 0x340];
+    CInner31 *m_c28;
+    void Method00452170(const char *data, int bits, int prio, int rel,
+                        unsigned char channel, CId31 id,
+                        unsigned char broadcast, int a);
+    unsigned char Send(const char *data, int length, int prio, int rel,
+                       unsigned char channel, CId31 id,
+                       unsigned char broadcast);
+};
+
+unsigned char CUnk00453430::Send(const char *data, int length, int prio,
+                                 int rel, unsigned char channel, CId31 id,
+                                 unsigned char broadcast)
+{
+    if (!data || length < 0 || !m_33c || m_4 == 1)
+        return 0;
+    if (!broadcast && id.Equal(&g_004CAC3C))
+        return 0;
+    if (m_c28 && V23(id) == -1)
+        return m_c28->Send(data, length * 8, prio, rel, channel, id);
+    Method00452170(data, length * 8, prio, rel, channel, id, broadcast, 0);
+    return 1;
+}
+
+// ---- 0x00453540 ----
+struct CUnk00453540 {
+    virtual void V00(); virtual void V01(); virtual void V02();
+    virtual void V03(); virtual void V04(); virtual void V05();
+    virtual void V06(); virtual void V07(); virtual void V08();
+    virtual void V09(); virtual void V10(); virtual void V11();
+    virtual void V12(); virtual void V13(); virtual void V14();
+    virtual void V15(); virtual void V16(); virtual void V17();
+    virtual void V18(); virtual void V19(); virtual void V20();
+    virtual void V21(); virtual void V22();
+    virtual int V23(CId31 id);
+    unsigned char m_4;
+    char _pad[0x33c - 5];
+    void *m_33c;
+    char _pad2[0xc28 - 0x340];
+    CInner31 *m_c28;
+    void Method00452170(const char *data, int bits, int prio, int rel,
+                        unsigned char channel, CId31 id,
+                        unsigned char broadcast, int a);
+    unsigned char Send(CBit31 *bs, int prio, int rel,
+                       unsigned char channel, CId31 id,
+                       unsigned char broadcast);
+};
+
+unsigned char CUnk00453540::Send(CBit31 *bs, int prio, int rel,
+                                 unsigned char channel, CId31 id,
+                                 unsigned char broadcast)
+{
+    if (((bs->m_0 + 7) >> 3) == 0 || !m_33c || m_4 == 1)
+        return 0;
+    if (!broadcast && id.Equal(&g_004CAC3C))
+        return 0;
+    if (m_c28 && V23(id) == -1)
+        return m_c28->Send(bs->m_c, bs->m_0, prio, rel, channel, id);
+    Method00452170(bs->m_c, bs->m_0, prio, rel, channel, id, broadcast, 0);
+    return 1;
+}
+
+// ---- 0x00453640 ----
+struct CElem31 {
+    char *m_0;
+};
+
+struct CMutex31 {
+    char _pad[0x18];
+    void Lock();
+    void Unlock();
+};
+
+struct CVec31 {
+    CElem31 **m_0;
+    unsigned int m_4;
+    void Resize(unsigned int n);
+};
+
+struct CUnk00453640 {
+    char _pad[0x394];
+    CMutex31 m_394;
+    CVec31 m_3ac;
+    void Method(const char *name);
+};
+
+void CUnk00453640::Method(const char *name)
+{
+    if (!name || !*name)
+        return;
+    if (strlen(name) > 0xf)
+        return;
+    CElem31 *found = 0;
+    CMutex31 *mutex = &m_394;
+    mutex->Lock();
+    for (unsigned int i = 0; i < m_3ac.m_4; i++) {
+        if (strcmp(name, m_3ac.m_0[i]->m_0) == 0) {
+            found = m_3ac.m_0[i];
+            m_3ac.m_0[i] = m_3ac.m_0[m_3ac.m_4 - 1];
+            m_3ac.Resize(m_3ac.m_4 - 1);
+            break;
+        }
+    }
+    mutex->Unlock();
+    if (found) {
+        Helper004A1368(found->m_0);
+        Helper004A1368(found);
+    }
+}
+
+// ---- 0x00453950 ----
+struct CElemMap31 {
+    char _pad[8];
+    int m_8;
+};
+
+struct CMap31 {
+    int Method00452300(CId31 *id, unsigned char *found);
+    CElemMap31 *Method004523A0(int i);
+};
+
+struct CUnk00453950 {
+    char _pad[8];
+    unsigned short m_8;
+    char _pad2[0x33c - 0xa];
+    CRemote31 *m_33c;
+    CMap31 m_340;
+    CRemote31 *Method(CId31 id, unsigned char a, unsigned char b);
+};
+
+CRemote31 *CUnk00453950::Method(CId31 id, unsigned char a, unsigned char b)
+{
+    if (id.Equal(&g_004CAC3C))
+        return 0;
+    if (a) {
+        unsigned char found;
+        int idx = m_340.Method00452300(&id, &found);
+        if (!found)
+            return 0;
+        return &m_33c[m_340.Method004523A0(idx)->m_8];
+    }
+    int first = -1;
+    for (unsigned int i = 0; i < m_8; i++) {
+        if (m_33c[i].m_1.Equal(&id)) {
+            if (m_33c[i].m_0)
+                return &m_33c[i];
+            if (first == -1)
+                first = i;
+        }
+    }
+    if (first == -1 || b)
+        return 0;
+    return &m_33c[first];
+}
+
+// ---- bigint helpers ----
+struct CS32_31 {
+    unsigned int m[8];
+};
+
+struct CS64_31 {
+    CS32_31 lo;
+    CS32_31 hi;
+};
+
+void Helper00452770(CS64_31 *a, CS64_31 *b, CS64_31 *out);
+unsigned char Helper004512C0(unsigned int *a, unsigned int *b);
+void Helper00451180(CS32_31 *a, CS32_31 *b);
+void Helper00452BE0(unsigned int *a, unsigned int *b, unsigned int *out);
+void Helper00454580(CS32_31 *a, CS32_31 *b);
+void Helper00451050(int *p);
+void Helper004525F0(CS64_31 *a, CS64_31 *b, CS64_31 *c, CS64_31 *d);
+
+// ---- 0x00453ef0 ----
+void Func00453EF0(CS32_31 *in, int a, int b, int c, CS32_31 *out)
+{
+    CS64_31 r;
+    CS64_31 y;
+    CS64_31 x;
+    CS32_31 one = { 1 };
+    y.hi = one;
+    memset(&y.lo, 0, 32);
+    x.lo = *in;
+    memset(&x.hi, 0, 32);
+    Helper00452770(&y, &x, &r);
+    *out = r.lo;
+}
+
+// ---- 0x00454160 ----
+void Func00454160(CS32_31 *a, CS32_31 *b)
+{
+    CS32_31 s3;
+    CS32_31 s2 = { 1 };
+    CS32_31 s1 = { 2 };
+    b->m[0] = 0xffff;
+    memset(b->m + 1, 0, 28);
+    if (Helper004512C0(b->m, a->m)) {
+        b->m[0] = 3;
+        memset(b->m + 1, 0, 28);
+    }
+    do {
+        Helper00451180(b, &s1);
+        Helper00452BE0(a->m, b->m, s3.m);
+    } while (memcmp(&s2, &s3, 32) != 0);
+}
+
+// ---- 0x00455710 ----
+struct CUnk00455710 {
+    char _pad[4];
+    unsigned char m_4;
+    char _pad2[3];
+    unsigned short m_8;
+    char _pad3[0x33c - 0xa];
+    CRemote31 *m_33c;
+    CRemote31 *Method00453950(CId31 id, unsigned char a, unsigned char b);
+    CStat31 *Method(CId31 id);
+};
+
+CStat31 *CUnk00455710::Method(CId31 id)
+{
+    if (!id.Equal(&g_004CAC3C)) {
+        CRemote31 *remote = Method00453950(id, 0, 0);
+        if (remote && !m_4)
+            return remote->m_10.Method0045DF80(1);
+        return 0;
+    }
+    unsigned char first = 1;
+    for (unsigned short i = 0; i < m_8; i++) {
+        if (m_33c[i].m_0) {
+            CStat31 *s = m_33c[i].m_10.Method0045DF80(1);
+            if (first) {
+                g_004ED5E0 = *s;
+                first = 0;
+            } else {
+                g_004ED5E0.Add(s);
+            }
+        }
+    }
+    return &g_004ED5E0;
+}
+
+// ---- 0x00455dc0 ----
+struct CUnk00455DC0 {
+    int Method00453A50(CId31 id);
+    void Method(char *data, CId31 id);
+};
+
+void CUnk00455DC0::Method(char *data, CId31 id)
+{
+    CBit31 bs(data, 4, 0);
+    int w;
+    int v;
+    bs.Write((char *)&v, 32, 1);
+    v -= Method00453A50(id);
+    bs.Set(0);
+    w = v;
+    bs.Write((char *)&w, 32, 1);
+}
+
+// ---- 0x00456040 ----
+struct CUnk00456040 {
+    unsigned char Method00455EC0(int a1, const char *data, int bits,
+                                 int a3, int a4, int a5, CId31 id,
+                                 int a7, int a8, int a9, int a10, int a11);
+    unsigned char Method(int a1, CBit31 *bs, int a3, int a4, int a5,
+                         CId31 id, int a7, int a8, int a9, int a10, int a11);
+};
+
+unsigned char CUnk00456040::Method(int a1, CBit31 *bs, int a3, int a4,
+                                   int a5, CId31 id, int a7, int a8,
+                                   int a9, int a10, int a11)
+{
+    if (bs)
+        return Method00455EC0(a1, bs->m_c, bs->m_0, a3, a4, a5, id,
+                              a7, a8, a9, a10, a11);
+    return Method00455EC0((int)bs, 0, 0, a3, a4, a5, id,
+                          a7, a8, a9, a10, a11);
+}
+
+// ---- 0x004563b0 ----
+__int64 Helper0044E970();
+int Helper0044E910();
+
+struct CUnk004563B0 {
+    virtual void V00(); virtual void V01(); virtual void V02();
+    virtual void V03(); virtual void V04(); virtual void V05();
+    virtual void V06(); virtual void V07(); virtual void V08();
+    virtual void V09();
+    virtual unsigned char V10();
+    virtual void V11();
+    virtual unsigned char V12(CBit31 *bs, int prio, int rel,
+                              unsigned char channel, CId31 id,
+                              unsigned char broadcast);
+    void Method00453AC0(const char *data, int bits, int prio, int rel,
+                        unsigned char channel, CId31 id,
+                        unsigned char broadcast, int a, __int64 time);
+    void Method(CId31 id, unsigned char flag);
+};
+
+void CUnk004563B0::Method(CId31 id, unsigned char flag)
+{
+    if (!V10())
+        return;
+    CBit31 bs(5);
+    int t;
+    unsigned char b;
+    b = 6;
+    bs.Write((char *)&b, 8, 1);
+    __int64 time = Helper0044E970();
+    t = Helper0044E910();
+    bs.Write((char *)&t, 32, 1);
+    if (flag)
+        Method00453AC0(bs.m_c, bs.m_0, 0, 6, 0, id, 0, 0, time);
+    else
+        V12(&bs, 0, 6, 0, id, 0);
+}
+
+// ---- 0x00457200 ----
+void Func00457200(CS32_31 *a, CS32_31 *b)
+{
+    CS64_31 y;
+    CS64_31 x;
+    Helper00454580(a, b);
+    x.hi = *b;
+    memset(&x.lo, 0, 32);
+    Helper00451050((int *)&x);
+    y.lo = *a;
+    memset(&y.hi, 0, 32);
+    Helper004525F0(&x, &y, &y, &x);
+    *b = y.lo;
+}
+
+extern int Helper0044E910();
+extern void *Helper004A12F1(unsigned int n);   // operator new
+extern void Helper004A1368(void *p);           // operator delete/free
+
+// Global object at 0x004F6331 (thiscall targets 0x462B20 / 0x462C60)
+struct CGlobal004F6331 {
+    void *Method00462B20(char *s);
+    void Method00462C60(int a, int b, int c, int d, int e);
+};
+extern CGlobal004F6331 g_004F6331;
+
+// ---- 0x00457610 (bigint: x = out<<128 - 1, y = a, Helper(x,y,y,x)) ----
+struct CBig4_00457610 {
+    unsigned int m[4];
+};
+extern void Helper00454CD0(unsigned int *a, unsigned int *out);
+extern void Helper004510A0(unsigned int *p);   // 256-bit decrement
+extern void Helper00452F60(unsigned int *a, unsigned int *b,
+                           unsigned int *c, unsigned int *d);
+
+void Func00457610(unsigned int *a, unsigned int *out)
+{
+    Helper00454CD0(a, out);
+    unsigned int x[8] = {0, 0, 0, 0, out[0], out[1], out[2], out[3]};
+    Helper004510A0(x);
+    unsigned int y[8] = {a[0], a[1], a[2], a[3], 0, 0, 0, 0};
+    Helper00452F60(x, y, y, x);
+    *(CBig4_00457610 *)out = *(CBig4_00457610 *)y;
+}
+
+// ---- 0x00457960 (ban-IP style gate) ----
+struct CUnk00457960 {
+    char _pad[4];
+    unsigned char m_4;
+    char _pad2[0x238 - 5];
+    unsigned short m_238;
+    char _pad3[0xc18 - 0x23a];
+    int m_c18;
+    unsigned char Method004557F0(char *ip, int port, char *name, int len);
+    unsigned char Wrap(char *ip, int port, char *name, int len);
+};
+
+unsigned char CUnk00457960::Wrap(char *ip, int port, char *name, int len)
+{
+    if (!ip || m_4 || m_c18 == -1) {
+        return 0;
+    }
+    if (len > 0xff) {
+        len = 0xff;
+    }
+    if (!name) {
+        len = 0;
+    }
+    if ((ip[0] < '0' || ip[0] > '2') &&
+        !g_004F6331.Method00462B20(ip)) {
+        return 0;
+    }
+    if ((!strcmp(ip, "127.0.0.1") || !strcmp(ip, "0.0.0.0")) &&
+        (unsigned short)port == m_238) {
+        return 0;
+    }
+    return Method004557F0(ip, port, name, len);
+}
+
+// ---- 0x00457e80 (send packet 0x1f / 0x25 or name match) ----
+#pragma pack(push, 1)
+struct CId00457E80 {
+    unsigned int m_0;
+    unsigned short m_4;
+};
+#pragma pack(pop)
+
+struct CArg00457E80 {
+    char _pad[0xcb0];
+    int m_cb0;
+};
+
+struct CUnk00457E80 {
+    char _pad[0x23a];
+    char m_23a[0x100];
+    unsigned char m_33a;
+    char _pad2[0xd95 - 0x33b];
+    unsigned char m_d95;
+    unsigned char Method00450940();
+    void Method00453AC0(char *data, int a, int b, int c, int d,
+                        CId00457E80 id, int e, int f, int tick, int g);
+    void Method004558C0(CArg00457E80 *a1, int a, int b);
+    void Method004560F0(CId00457E80 id);
+    void Wrap(CArg00457E80 *a1, unsigned int ip, unsigned short port,
+              char *name, int len);
+};
+
+void CUnk00457E80::Wrap(CArg00457E80 *a1, unsigned int ip,
+                        unsigned short port, char *name, int len)
+{
+    CId00457E80 id;
+    id.m_0 = ip;
+    id.m_4 = port;
+    if (!Method00450940()) {
+        *(unsigned char *)&len = 0x1f;
+        Method00453AC0((char *)&len, 8, 0, 8, 0, id, 0, 0,
+                       Helper0044E910(), 0);
+        a1->m_cb0 = 2;
+        return;
+    }
+    if (m_33a == len - 1 && memcmp(m_23a, name + 1, m_33a) == 0) {
+        if (!m_d95) {
+            Method004558C0(a1, 0, 0);
+        } else {
+            Method004560F0(id);
+        }
+        return;
+    }
+    *(unsigned char *)&len = 0x25;
+    Method00453AC0((char *)&len, 8, 0, 8, 0, id, 0, 0,
+                   Helper0044E910(), 0);
+    a1->m_cb0 = 2;
+}
+
+// ---- 0x00459de0 ----
+struct CBig00459DE0 {
+    unsigned int m[4];
+};
+struct CArg00459DE0 {
+    int m_0;
+};
+struct CSub00459DE0 {
+    void Method00459AE0();
+    void Method00458060(CBig00459DE0 *a, CBig00459DE0 *b);
+};
+extern void Helper0045AE40(int tick);
+
+struct CUnk00459DE0 {
+    char _pad[4];
+    unsigned char m_4;
+    char _pad2[0xc3c - 5];
+    CSub00459DE0 m_c3c;
+    char _pad3[0xd70 - 0xc3d];
+    int m_d70;
+    char m_d74[0x20];
+    unsigned char m_d94;
+    unsigned char m_d95;
+    void Method004508E0();
+    void Wrap(CArg00459DE0 *a1, void *a2, CBig00459DE0 *a3,
+              CBig00459DE0 *a4);
+};
+
+void CUnk00459DE0::Wrap(CArg00459DE0 *a1, void *a2, CBig00459DE0 *a3,
+                        CBig00459DE0 *a4)
+{
+    if (!m_4) {
+        return;
+    }
+    Helper0045AE40(Helper0044E910());
+    Method004508E0();
+    m_d95 = 1;
+    if (!a3 && !a4 && !a1 && !a2) {
+        m_d94 = 1;
+        m_c3c.Method00459AE0();
+        return;
+    }
+    if (a1 && a2) {
+        m_d70 = a1->m_0;
+        memcpy(m_d74, a2, 0x20);
+    }
+    if (a3 && a4) {
+        CBig00459DE0 x = *a3;
+        CBig00459DE0 y = *a4;
+        m_c3c.Method00458060(&x, &y);
+    }
+    m_d94 = 0;
+}
+
+// ---- 0x0045b070 (bandwidth accounting) ----
+struct CArg0045B070 {
+    int m_0;
+    char _pad[8];
+    int m_c;
+};
+struct CSub0045B070 {
+    unsigned char Method00463810();
+    void Method00463B50(int a, int b, int c, int *out);
+};
+
+struct CUnk0045B070 {
+    char _pad[0x398];
+    int m_398;
+    char _pad2[4];
+    __int64 m_3a0;
+    __int64 m_3a8;
+    char _pad3[0x470 - 0x3b0];
+    double m_470;
+    char _pad4[0x484 - 0x478];
+    CSub0045B070 m_484;
+    char _pad5[0x718 - 0x485];
+    double m_718;
+    double Method0045AFE0();
+    void Wrap(int a1, int a2, int a3, CArg0045B070 *a4);
+};
+
+void CUnk0045B070::Wrap(int a1, int a2, int a3, CArg0045B070 *a4)
+{
+    if (m_718 > 0.0) {
+        double t = m_470 / m_718;
+        if (t > Method0045AFE0()) {
+            return;
+        }
+    }
+    int bytes = (a4->m_0 + 7) >> 3;
+    int n = bytes;
+    if (m_484.Method00463810()) {
+        m_484.Method00463B50(a4->m_c, bytes, a4->m_c, &n);
+        m_3a0 += (__int64)((n - bytes) << 3);
+    }
+    m_398++;
+    m_3a8 += (__int64)(n * 8);
+    g_004F6331.Method00462C60(a1, a4->m_c, n, a2, a3);
+}
+
+// ---- 0x0045b3f0 (circular queue push, 8-byte elements) ----
+struct CPair0045B3F0 {
+    int m_0;
+    int m_4;
+};
+
+struct CUnk0045B3F0 {
+    CPair0045B3F0 *m_0;
+    unsigned int m_4;
+    unsigned int m_8;
+    unsigned int m_c;
+    void Wrap(CPair0045B3F0 *v);
+};
+
+void CUnk0045B3F0::Wrap(CPair0045B3F0 *v)
+{
+    if (m_c == 0) {
+        m_0 = (CPair0045B3F0 *)Helper004A12F1(0x80);
+        m_4 = 0;
+        m_8 = 1;
+        *m_0 = *v;
+        m_c = 0x10;
+        return;
+    }
+    m_0[m_8] = *v;
+    m_8++;
+    if (m_8 == m_c) {
+        m_8 = 0;
+    }
+    if (m_8 == m_4) {
+        CPair0045B3F0 *buf =
+            (CPair0045B3F0 *)Helper004A12F1(m_c * 16);
+        for (unsigned int i = 0; i < m_c; i++) {
+            buf[i] = m_0[(m_4 + i) % m_c];
+        }
+        m_8 = m_c;
+        m_c += m_c;
+        m_4 = 0;
+        Helper004A1368(m_0);
+        m_0 = buf;
+    }
+}
+
+// ---- 0x0045c990 (list push, 4-byte element with ctor/dtor) ----
+struct CElem0045C990 {
+    int m_0;
+    CElem0045C990();
+    ~CElem0045C990();
+};
+
+struct CUnk0045C990 {
+    CElem0045C990 *m_0;
+    unsigned int m_4;
+    unsigned int m_8;
+    void Wrap(CElem0045C990 v);
+};
+
+void CUnk0045C990::Wrap(CElem0045C990 v)
+{
+    if (m_4 == m_8) {
+        if (m_8 == 0) {
+            m_8 = 0x10;
+        } else {
+            m_8 += m_8;
+        }
+        CElem0045C990 *buf = new CElem0045C990[m_8];
+        memcpy(buf, m_0, m_4 * 4);
+        delete[] m_0;
+        m_0 = buf;
+    }
+    m_0[m_4] = v;
+    m_4++;
+}
+
+// ---- 0x0045ca80 (list insert at index) ----
+struct CElem0045CA80 {
+    int m_0;
+    CElem0045CA80();
+    ~CElem0045CA80();
+};
+
+struct CUnk0045CA80 {
+    CElem0045CA80 *m_0;
+    unsigned int m_4;
+    unsigned int m_8;
+    void Wrap(CElem0045CA80 v, unsigned int idx);
+};
+
+void CUnk0045CA80::Wrap(CElem0045CA80 v, unsigned int idx)
+{
+    if (m_4 == m_8) {
+        if (m_8 == 0) {
+            m_8 = 0x10;
+        } else {
+            m_8 += m_8;
+        }
+        CElem0045CA80 *buf = new CElem0045CA80[m_8];
+        memcpy(buf, m_0, m_4 * 4);
+        delete[] m_0;
+        m_0 = buf;
+    }
+    memmove(&m_0[idx + 1], &m_0[idx], (m_4 - idx) * 4);
+    m_0[idx] = v;
+    m_4++;
+}
+
+// ---- 0x0045d840 (drain queue, flatten sub-queues) ----
+struct CElem0045D840 {
+    unsigned char m_0;
+    char _pad[3];
+    int m_4;
+    char _pad2[0xd0 - 8];
+    void *m_d0[1];
+};
+
+struct CQueue0045D840 {
+    void **m_0;
+    unsigned int m_4;
+    unsigned int m_8;
+    unsigned int m_c;
+    CQueue0045D840();
+    ~CQueue0045D840();
+    void Method0044E2A0(void *p);
+    unsigned int Size()
+    {
+        return m_4 <= m_8 ? m_8 - m_4 : m_8 - m_4 + m_c;
+    }
+};
+
+struct CUnk0045D840 {
+    char _pad[0x10];
+    char m_10[1];
+    void Method0045C910(CElem0045D840 *e);
+    void Wrap();
+};
+
+void CUnk0045D840::Wrap()
+{
+    CQueue0045D840 q;
+    q.Method0044E2A0(m_10);
+    while (q.Size()) {
+        q.m_4++;
+        CElem0045D840 *e;
+        if (q.m_4 == q.m_c) {
+            e = (CElem0045D840 *)q.m_0[q.m_c - 1];
+            q.m_4 = 0;
+        } else if (q.m_4 == 0) {
+            e = (CElem0045D840 *)q.m_0[q.m_c - 1];
+        } else {
+            e = (CElem0045D840 *)q.m_0[q.m_4 - 1];
+        }
+        if (!e->m_0) {
+            for (int i = 0; i < e->m_4 + 1; i++) {
+                q.Method0044E2A0(&e->m_d0[i]);
+            }
+        }
+        Method0045C910(e);
+        *(int *)e = 0;
+    }
+}
+
+// ---- 0x0045e2e0 (read count + ranges from bitstream) ----
+struct CBit0045E2E0 {
+    int m_0;
+    char _pad[4];
+    int m_8;
+    unsigned char *m_c;
+    unsigned char Method0044DB30(unsigned short *out, int bits, int a);
+    unsigned char Method0044DA70(unsigned short *out, int bits, int a);
+};
+struct CStruct0045E2E0 {
+    unsigned int m_0;
+    unsigned short m_4;
+    unsigned short m_6;
+};
+
+struct CUnk0045E2E0 {
+    void Method0045D830();
+    void Method0045D820(CStruct0045E2E0 *s);
+    unsigned char Wrap(CBit0045E2E0 *bs);
+};
+
+unsigned char CUnk0045E2E0::Wrap(CBit0045E2E0 *bs)
+{
+    Method0045D830();
+    unsigned short count;
+    bs->Method0044DB30(&count, 0x10, 1);
+    for (unsigned short i = 0; i < count; i++) {
+        unsigned char bit;
+        int pos = bs->m_8;
+        if (pos + 1 <= bs->m_0) {
+            unsigned char b =
+                bs->m_c[pos >> 3] & (0x80 >> (pos % 8));
+            bs->m_8 = pos + 1;
+            bit = b != 0;
+        }
+        unsigned short x;
+        if (!bs->Method0044DA70(&x, 0x10, 1)) {
+            return 0;
+        }
+        unsigned short y;
+        if (bit) {
+            y = x;
+        } else {
+            if (!bs->Method0044DA70(&y, 0x10, 1)) {
+                return 0;
+            }
+            if (y < x) {
+                return 0;
+            }
+        }
+        CStruct0045E2E0 s;
+        s.m_4 = y;
+        s.m_6 = x;
+        Method0045D820(&s);
+    }
+    return 1;
+}
+
+// ---- 0x0045e3d0 ----
+struct CElem0045E3D0 {
+    int m_0;
+    int m_4;
+    unsigned short m_8;
+    char _pad[0x48 - 0xa];
+    int m_48[1];
+    char _pad2[0xd0 - 0x4c];
+    CElem0045E3D0 *m_d0;
+};
+
+struct CUnk0045E3D0 {
+    char _pad[0x10];
+    CElem0045E3D0 *m_10;
+    CElem0045E3D0 *m_14;
+    unsigned char Method0045B930(int a1, CElem0045E3D0 *e, int *out);
+    void Method0045B8A0(int idx, CElem0045E3D0 *e);
+    void Method0045C910(CElem0045E3D0 *e);
+    unsigned char Method0045DBC0(int a1, CElem0045E3D0 *e,
+                                 unsigned char *b, int w, int *x,
+                                 int *a2);
+    unsigned char Wrap(int a1, int *a2);
+};
+
+unsigned char CUnk0045E3D0::Wrap(int a1, int *a2)
+{
+    int y = 0;
+    int x;
+    unsigned char b = 0;
+    if (!m_10) {
+        return 0;
+    }
+    if (m_10 == m_14) {
+        if (!Method0045B930(a1, m_10, &a1)) {
+            return 0;
+        }
+        *a2 = m_10->m_48[a1];
+        Method0045B8A0(a1, m_10);
+        if (!m_10->m_4) {
+            Method0045C910(m_10);
+            m_10->m_0 = 0;
+            m_10 = 0;
+            m_14 = 0;
+        }
+        return 1;
+    }
+    if (!Method0045DBC0(a1, m_10, &b, m_10->m_8, &x, a2)) {
+        return 0;
+    }
+    if (b && !m_10->m_4) {
+        CElem0045E3D0 *e = m_10;
+        m_10 = e->m_d0;
+        Method0045C910(e);
+        e->m_0 = 0;
+    }
+    return 1;
+}
+
+// ---- 0x0045e4b0 ----
+struct CNode0045E4B0 {
+    unsigned char m_0;
+    char _pad[3];
+    int m_4;
+    unsigned short m_8;
+    char _pad2[0x48 - 0x0a];
+    int m_48;
+    char _pad3[0xc8 - 0x4c];
+    int m_c8;
+    int m_cc;
+    CNode0045E4B0 *m_d0;
+    CNode0045E4B0 *m_d4;
+};
+
+struct CArg0045E4B0 {
+    int m_0;
+};
+
+struct CUnk0045E4B0 {
+    char _pad[0x10];
+    CNode0045E4B0 *m_10;
+    CNode0045E4B0 *m_14;
+    CNode0045E4B0 *Method0045C8F0();
+    CNode0045E4B0 *Method0045D940(unsigned short a, CArg0045E4B0 *b,
+                                  CNode0045E4B0 *c, int *d,
+                                  unsigned char *e);
+    unsigned char Wrap(unsigned short a, CArg0045E4B0 *b);
+};
+
+unsigned char CUnk0045E4B0::Wrap(unsigned short a, CArg0045E4B0 *b)
+{
+    if (!m_10) {
+        m_10 = Method0045C8F0();
+        m_10->m_0 = 1;
+        m_14 = m_10;
+        m_10->m_4 = 1;
+        m_10->m_8 = a;
+        m_10->m_48 = b->m_0;
+        m_10->m_c8 = 0;
+        m_10->m_cc = 0;
+        return 1;
+    }
+    int zero = 0;
+    int idx;
+    unsigned char found = 1;
+    CNode0045E4B0 *node = Method0045D940(a, b, m_10, &idx, &found);
+    if (!found) {
+        return 0;
+    }
+    if (node) {
+        int v;
+        if (!node->m_0) {
+            v = idx;
+            node->m_4--;
+        } else {
+            v = node->m_8;
+        }
+        CNode0045E4B0 *n = Method0045C8F0();
+        n->m_8 = (unsigned short)v;
+        n->m_0 = 0;
+        n->m_4 = 1;
+        n->m_d0 = m_10;
+        n->m_d4 = node;
+        m_10 = n;
+    }
+    return 1;
+}
+
+// ---- 0x0045f3b0 / 0x00460940 (ctor/dtor, same class) ----
+struct CSub0045BC60 {
+    char _pad[0x0c];
+    CSub0045BC60() throw();
+    ~CSub0045BC60();
+};
+
+struct CSub0044EA10 {
+    char _pad[0x10];
+    CSub0044EA10();
+    ~CSub0044EA10();
+};
+
+struct CSub0045F2E0 {
+    char _pad[0x24];
+    CSub0045F2E0() throw();
+    ~CSub0045F2E0();
+};
+
+struct CSub0045D760 {
+    char _pad[0x18];
+    CSub0045D760() throw();
+    ~CSub0045D760();
+};
+
+struct CSub0045D790 {
+    char _pad[0x18];
+    CSub0045D790() throw();
+    ~CSub0045D790();
+};
+
+struct CSub0044D8D0 {
+    char _pad[0x220];
+    int m_220;
+    char _pad2[0x364 - 0x224];
+    CSub0044D8D0(int a);
+    ~CSub0044D8D0();
+};
+
+struct CSub0045B3C0 {
+    char _pad[0x60];
+    CSub0045B3C0();
+    ~CSub0045B3C0();
+};
+
+struct CSub004637D0 {
+    char _pad[0x284];
+    CSub004637D0();
+    ~CSub004637D0();
+};
+
+#pragma pack(push, 1)
+struct CSub0045BC60B {
+    char _pad[0x0c];
+    double m_c;
+    int m_14;
+    int m_18;
+    CSub0045BC60B() throw();
+    ~CSub0045BC60B();
+};
+#pragma pack(pop)
+
+struct CSub0044EA80 {
+    char _pad[4];
+    CSub0044EA80();
+    ~CSub0044EA80();
+};
+
+extern int Helper00491E10();
+extern double g_004B26F0;
+
+struct CUnk0045F3B0 {
+    CSub0045BC60 m_0;
+    CSub0044EA10 m_c;
+    CSub0045F2E0 m_1c;
+    CSub0045D760 m_40;
+    CSub0044EA10 m_58;
+    CSub0044EA10 m_68[4];
+    CSub0045D790 m_a8;
+    CSub0044D8D0 m_c0;
+    CSub0045B3C0 m_424;
+    CSub004637D0 m_484;
+    unsigned char m_708;
+    char _pad[3];
+    CSub0045BC60B m_70c;
+    CSub0044EA80 m_728;
+    void Method0045DD40();
+    void Method00460910(int a);
+    CUnk0045F3B0();
+    ~CUnk0045F3B0();
+};
+
+CUnk0045F3B0::CUnk0045F3B0() : m_c0(0x240)
+{
+    m_708 = 0;
+    m_c0.m_220 = Helper00491E10();
+    m_70c.m_c = g_004B26F0;
+    m_70c.m_18 = 0;
+    m_70c.m_14 = 0;
+    Method0045DD40();
+}
+
+CUnk0045F3B0::~CUnk0045F3B0()
+{
+    Method00460910(1);
+}
+
+// ---- 0x00462830 (SHA1-style final) ----
+extern unsigned char g_004BB23C[];
+extern unsigned char g_004BB238[];
+
+struct CUnk00462830 {
+    char _pad[4];
+    int m_4[5];
+    unsigned int m_18;
+    unsigned int m_1c;
+    unsigned char m_20[0x40];
+    unsigned char m_60[20];
+    void Method00462760(unsigned char *data, int len);
+    void Method00460B40(int *a, unsigned char *b);
+    void Wrap();
+};
+
+void CUnk00462830::Wrap()
+{
+    unsigned char buf[8];
+    buf[0] = (unsigned char)(m_1c >> 24);
+    buf[1] = (unsigned char)(m_1c >> 16);
+    buf[2] = (unsigned char)(m_1c >> 8);
+    buf[3] = (unsigned char)m_1c;
+    buf[4] = (unsigned char)(m_18 >> 24);
+    buf[5] = (unsigned char)(m_18 >> 16);
+    buf[6] = (unsigned char)(m_18 >> 8);
+    buf[7] = (unsigned char)m_18;
+    Method00462760(g_004BB23C, 1);
+    while ((m_18 & 0x1f8) != 0x1c0) {
+        Method00462760(g_004BB238, 1);
+    }
+    Method00462760(buf, 8);
+    for (int i = 0; i < 20; i++) {
+        m_60[i] = (unsigned char)(m_4[i >> 2] >> ((3 - (i & 3)) * 8));
+    }
+    memset(m_20, 0, 0x40);
+    m_4[0] = 0;
+    m_4[1] = 0;
+    m_4[2] = 0;
+    m_4[3] = 0;
+    m_4[4] = 0;
+    m_18 = 0;
+    m_1c = 0;
+    Method00460B40(m_4, m_20);
+}
+
+// ---- 0x00462a10 (UDP socket create/bind) ----
+struct CSockAddr00462A10 {
+    short m_family;
+    unsigned short m_port;
+    int m_addr;
+    char m_zero[8];
+};
+
+extern __declspec(dllimport) int __stdcall Import004B2288(int af, int type,
+                                                          int proto);
+extern __declspec(dllimport) int (__stdcall *Import004B2274)(int s, int level,
+                                                             int name,
+                                                             void *val,
+                                                             int len);
+extern __declspec(dllimport) int __stdcall Import004B2248(int s, int cmd,
+                                                          int *arg);
+extern __declspec(dllimport) unsigned short __stdcall Import004B225C(int v);
+extern __declspec(dllimport) int __stdcall Import004B2278(const char *s);
+extern __declspec(dllimport) int __stdcall Import004B2250(int s, void *addr,
+                                                          int len);
+
+int __stdcall Func00462A10(int port, int unused, const char *host)
+{
+    CSockAddr00462A10 sa;
+    int opt;
+    int s = Import004B2288(2, 2, 0);
+    if (s == -1) {
+        return -1;
+    }
+    opt = 1;
+    Import004B2274(s, 0xffff, 4, &opt, 4);
+    opt = 0x40000;
+    Import004B2274(s, 0xffff, 0x1002, &opt, 4);
+    opt = 0x4000;
+    Import004B2274(s, 0xffff, 0x1001, &opt, 4);
+    opt = 1;
+    if (Import004B2248(s, 0x8004667e, &opt) != 0) {
+        return -1;
+    }
+    Import004B2274(s, 0xffff, 0x20, &opt, 4);
+    sa.m_port = Import004B225C(port);
+    sa.m_family = 2;
+    if (host && *host) {
+        sa.m_addr = Import004B2278(host);
+    } else {
+        sa.m_addr = 0;
+    }
+    if (Import004B2250(s, &sa, 16) == -1) {
+        return -1;
+    }
+    return s;
+}
+
+// ---- 0x00462b50 (recvfrom + dispatch) ----
+extern __declspec(dllimport) int __stdcall Import004B2284(int s, void *buf,
+                                                          int len, int flags,
+                                                          void *addr,
+                                                          int *addrlen);
+extern __declspec(dllimport) unsigned short __stdcall Import004B2254(int v);
+extern int Helper0049E480(int a, int b, char *c, int d, int e);
+extern int Helper0046A910(char *a, char *b, int *c);
+extern void __stdcall Helper00456650(int a, int b, char *c, int d, void *e);
+extern char g_004F2330[];
+
+int __stdcall Func00462B50(int s, void *arg2, int *arg3)
+{
+    char buf[0x5d0];
+    CSockAddr00462A10 sa;
+    int len;
+    int n;
+    int pad;
+    len = 0x10;
+    sa.m_family = 2;
+    if (s == -1) {
+        *arg3 = -1;
+        return -1;
+    }
+    n = Import004B2284(s, buf, 0x5d4, 0, &sa, &len);
+    if (n == -1) {
+        *arg3 = 0;
+        return 0;
+    }
+    int port = Import004B2254(*(int *)((char *)&sa + 2));
+    if (n > 0) {
+        if (Helper0049E480(len, port, buf, n, s) == 0) {
+            if (Helper0046A910(g_004F2330, buf, &n) == 0) {
+                *arg3 = 0;
+            } else {
+                Helper00456650(sa.m_addr, port, g_004F2330, n, arg2);
+            }
+        }
+    }
+    return 1;
+}
+
+// ---- 0x00462f00 / 0x00462fd0 (8-byte element vector push/insert) ----
+struct CElem0045B730 {
+    int m_0;
+    int m_4;
+    CElem0045B730();
+};
+
+extern void *Helper004A0850(void *dst, void *src, unsigned int n);
+
+struct CUnk00462F00 {
+    CElem0045B730 *m_0;
+    int m_4;
+    int m_8;
+    void Push(CElem0045B730 v);
+};
+
+void CUnk00462F00::Push(CElem0045B730 v)
+{
+    if (m_4 == m_8) {
+        if (m_8 == 0) {
+            m_8 = 0x10;
+        } else {
+            m_8 += m_8;
+        }
+        CElem0045B730 *p = new CElem0045B730[m_8];
+        memcpy(p, m_0, m_4 * 8);
+        delete[] m_0;
+        m_0 = p;
+    }
+    m_0[m_4] = v;
+    m_4++;
+}
+
+struct CUnk00462FD0 {
+    CElem0045B730 *m_0;
+    int m_4;
+    int m_8;
+    void Insert(int idx, CElem0045B730 v);
+};
+
+void CUnk00462FD0::Insert(int idx, CElem0045B730 v)
+{
+    if (m_4 == m_8) {
+        if (m_8 == 0) {
+            m_8 = 0x10;
+        } else {
+            m_8 += m_8;
+        }
+        CElem0045B730 *p = new CElem0045B730[m_8];
+        memcpy(p, m_0, m_4 * 8);
+        delete[] m_0;
+        m_0 = p;
+    }
+    Helper004A0850(&m_0[idx + 1], &m_0[idx], (m_4 - idx) * 8);
+    m_0[idx] = v;
+    m_4++;
+}
+
+// ---- 0x00463b50 / 0x00463c60 (block encrypt/decrypt) ----
+struct CLocal00463B50 {
+    unsigned short m_0;
+    unsigned short m_2;
+    unsigned short m_4;
+    char _pad[2];
+    int m_8;
+    void Method0044E170(unsigned char *data, int len);
+};
+
+extern unsigned char Helper0045AF90();
+
+struct CUnk00463B50 {
+    void Method00463840(unsigned char *a, unsigned char *b);
+    void Wrap(unsigned char *src, int len, unsigned char *dst, int *out);
+};
+
+void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
+                        int *out)
+{
+    CLocal00463B50 ctx;
+    unsigned char pad = 0;
+    ctx.m_8 = 0;
+    ctx.m_0 = 0xd971;
+    ctx.m_2 = 0xce6d;
+    ctx.m_4 = 0x58bf;
+    if ((len + 2) & 7) {
+        pad = (unsigned char)(8 - ((len + 2) & 7));
+    }
+    int padCount = pad;
+    *out = len + 2 + padCount;
+    pad = (unsigned char)((Helper0045AF90() << 4) | pad);
+    if (src == dst) {
+        Helper004A0850(dst + 2 + padCount, src, len);
+    } else {
+        memcpy(dst + 2 + padCount, src, len);
+    }
+    dst[1] = pad;
+    for (int i = 0; i < padCount; i++) {
+        dst[2 + i] = Helper0045AF90();
+    }
+    ctx.Method0044E170(dst + 1, len + padCount + 1);
+    unsigned char h = (unsigned char)ctx.m_8;
+    dst[0] = (unsigned char)((h << 4) ^ h);
+    for (int i = 0; i < *out; i += 8) {
+        Method00463840(dst + i, dst + i + 4);
+    }
+}
+
+struct CUnk00463C60 {
+    void Method004639C0(unsigned char *a, unsigned char *b);
+    unsigned char Wrap(unsigned char *src, int len, unsigned char *dst,
+                       int *out);
+};
+
+unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
+                                 unsigned char *dst, int *out)
+{
+    CLocal00463B50 ctx;
+    ctx.m_8 = 0;
+    ctx.m_0 = 0xd971;
+    ctx.m_2 = 0xce6d;
+    ctx.m_4 = 0x58bf;
+    if (!src) {
+        return 0;
+    }
+    if (len < 8) {
+        return 0;
+    }
+    if (len % 8 != 0) {
+        return 0;
+    }
+    for (int i = 0; i < len; i += 8) {
+        Method004639C0(src + i, src + i + 4);
+    }
+    unsigned char hdr = dst[0];
+    int pad = dst[1] & 0xf;
+    int outLen = len - pad - 2;
+    *out = outLen;
+    ctx.Method0044E170(src + 1, outLen + pad + 1);
+    unsigned char h = (unsigned char)ctx.m_8;
+    if ((unsigned char)((h << 4) ^ h) != hdr) {
+        return 0;
+    }
+    if (src == dst) {
+        Helper004A0850(dst, src + pad + 2, *out);
+    } else {
+        memcpy(dst, src + pad + 2, *out);
+    }
+    return 1;
+}
+
+// ---- 0x004645d0 (pool slot allocation) ----
+struct CVec004645D0 {
+    int m_0;
+    int m_4;
+    int m_8;
+};
+
+#pragma pack(push, 1)
+struct CObj004645D0 {
+    char _pad[0xd5];
+    unsigned short m_d5;
+    CObj004645D0(int a, CVec004645D0 *p, int b);
+};
+#pragma pack(pop)
+
+struct CUnk004645D0 {
+    int m_0[1000];
+    int m_fa0[1000];
+    CObj004645D0 *m_1f40[1000];
+    void Method00464540();
+    unsigned short Wrap(int a, CVec004645D0 *p, int b);
+};
+
+unsigned short CUnk004645D0::Wrap(int a, CVec004645D0 *p, int b)
+{
+    unsigned short i;
+    for (i = 0; i < 1000; i++) {
+        if (!m_fa0[i]) {
+            break;
+        }
+    }
+    if (i == 1000) {
+        return (unsigned short)-1;
+    }
+    CObj004645D0 *obj = new CObj004645D0(a, p, b);
+    m_1f40[i] = obj;
+    if (!obj) {
+        return (unsigned short)-1;
+    }
+    obj->m_d5 = i;
+    m_fa0[i] = 1;
+    m_0[i] = 0;
+    Method00464540();
+    return i;
+}
+
+// ---- shared BitStream / netgame shapes (0x0044d8a0 / 0x00493c10) ----
+struct CBit00464880 {
+    char _pad[0x114];
+    CBit00464880();
+    ~CBit00464880();
+    void Write(char *data, int bits, int a);   // 0x0044df40
+    void Write2(char *data, int len);          // 0x0044dff0
+};
+
+struct CNet00464880 {
+    void Send00493C10(const char *rpc, CBit00464880 *bs, int id, int type);
+    void SendAll00493960(const char *rpc, CBit00464880 *bs, int id, int type);
+};
+
+extern CNet00464880 *g_004FC438;
+extern void *g_004FC444;
+extern char g_sz004BB24C[];
+extern char g_sz004BB258[];
+extern char g_sz004BB260[];
+extern char g_sz004B696C[];
+extern char g_sz004BB31C[];
+extern char g_sz004B69FC[];
+extern char g_sz004BB324[];
+
+void *operator new(unsigned int size);
+
+// ---- 0x00464880 (send slot id to player) ----
+struct CUnk00464880 {
+    char _pad[0xfa0];
+    void *m_fa0[1000];
+    void Wrap(int id, int to);
+};
+
+void CUnk00464880::Wrap(int id, int to)
+{
+    if ((unsigned short)id < 1000 && m_fa0[(unsigned short)id]) {
+        CBit00464880 bs;
+        int x = id;
+        bs.Write((char *)&x, 16, 1);
+        g_004FC438->Send00493C10(g_sz004BB24C, &bs, to, 2);
+    }
+}
+
+// ---- 0x00464e60 (send id + byte-swapped color to player) ----
+void __stdcall Func00464E60(int id, int v, unsigned int color)
+{
+    CBit00464880 bs;
+    int x = v;
+    bs.Write((char *)&x, 16, 1);
+    x = ((color & 0xff) << 24) | ((color & 0xff00) << 8) |
+        ((color >> 8) & 0xff00) | ((color >> 24) & 0xff);
+    bs.Write((char *)&x, 32, 1);
+    g_004FC438->Send00493C10(g_sz004BB258, &bs, id, 2);
+}
+
+// ---- 0x00464f40 (broadcast id + byte-swapped color) ----
+void __stdcall Func00464F40(int v, unsigned int color)
+{
+    CBit00464880 bs;
+    int x = v;
+    bs.Write((char *)&x, 16, 1);
+    x = ((color & 0xff) << 24) | ((color & 0xff00) << 8) |
+        ((color >> 8) & 0xff00) | ((color >> 24) & 0xff);
+    bs.Write((char *)&x, 32, 1);
+    g_004FC438->SendAll00493960(g_sz004BB258, &bs, 0xffff, 2);
+}
+
+// ---- 0x004651a0 (pool add, 128 slots, elem 0x1354) ----
+struct CElem004651A0 {
+    unsigned char m_0;
+    char _pad[0x1354 - 1];
+    CElem004651A0(int a, int b, int c, int d, int e, int f);
+};
+
+struct CUnk004651A0 {
+    CElem004651A0 *m_0[128];
+    int m_200[128];
+    unsigned char Wrap(int a, int b, int c, int d, int e, int f);
+};
+
+unsigned char CUnk004651A0::Wrap(int a, int b, int c, int d, int e, int f)
+{
+    unsigned char i = 1;
+    while (i < 0x80) {
+        if (!m_200[i]) {
+            break;
+        }
+        i++;
+    }
+    if (i == 0x80) {
+        return -1;
+    }
+    CElem004651A0 *p = new CElem004651A0(a, b, c, d, e, f);
+    if (p) {
+        m_200[i] = 1;
+        p->m_0 = i;
+        m_0[i] = p;
+        return i;
+    }
+    return -1;
+}
+
+// ---- 0x00465380 (global pool add, 2000 slots, elem 0xe75) ----
+#pragma pack(push, 1)
+struct CElem00465380 {
+    unsigned short m_0;
+    char _pad[0xe75 - 2];
+    CElem00465380(int a, int b, int c, int d);
+};
+#pragma pack(pop)
+
+struct CUnk00465380 {
+    char _pad[0x7a1200];
+    int m_7a1200[2000];
+    char _pad2[0xf44340 - (0x7a1200 + 2000 * 4)];
+    int m_f44340[2000];
+    void *m_f46280[2000];
+    unsigned short Wrap(int a, int b, int c, int d);
+};
+
+unsigned short CUnk00465380::Wrap(int a, int b, int c, int d)
+{
+    unsigned short i = 1;
+    while (i < 2000) {
+        if (!m_f44340[i] && !m_7a1200[i]) {
+            break;
+        }
+        i++;
+    }
+    if (i == 2000) {
+        return -1;
+    }
+    CElem00465380 *p = new CElem00465380(a, b, c, d);
+    m_f46280[i] = p;
+    if (p) {
+        p->m_0 = i;
+        m_f44340[i] = 1;
+        m_7a1200[i] = 0;
+        return i;
+    }
+    return -1;
+}
+
+// ---- 0x00465460 (per-player pool add, 2000 slots, elem 0xe75) ----
+#pragma pack(push, 1)
+struct CElem00465460 {
+    unsigned short m_0;
+    char _pad[0xe75 - 2];
+    CElem00465460(int a, int b, int c, int d);
+};
+#pragma pack(pop)
+
+struct CUnk00465460 {
+    void *m_0[1];
+    char _pad[0x7a1200 - 4];
+    int m_7a1200[2000];
+    char _pad2[0xf44340 - (0x7a1200 + 2000 * 4)];
+    int m_f44340[2000];
+    unsigned short Wrap(unsigned short playerid, int a, int b, int c, int d);
+};
+
+unsigned short CUnk00465460::Wrap(unsigned short playerid, int a, int b,
+                                  int c, int d)
+{
+    unsigned short i = 1;
+    while (i < 2000) {
+        if (!m_f44340[i] && !m_0[playerid * 2000 + i]) {
+            break;
+        }
+        i++;
+    }
+    if (i == 2000) {
+        return -1;
+    }
+    CElem00465460 *p = new CElem00465460(a, b, c, d);
+    if (p) {
+        p->m_0 = i;
+        m_0[playerid * 2000 + i] = (void *)1;
+        m_0[(playerid + 1001) * 2000 + i] = p;
+        m_7a1200[i] = 1;
+        return i;
+    }
+    return -1;
+}
+
+// ---- 0x00465a10 (send id + 20-byte name block to player) ----
+struct CUnk00465A10 {
+    char m_0[0x1000][20];
+    void *m_14000[0x1000];
+    void Wrap(int id, int to);
+};
+
+void CUnk00465A10::Wrap(int id, int to)
+{
+    if (id < 0x1000 && m_14000[id]) {
+        CBit00464880 bs;
+        int x = id;
+        bs.Write((char *)&x, 32, 1);
+        bs.Write2(m_0[id], 20);
+        g_004FC438->Send00493C10(g_sz004BB260, &bs, to, 2);
+    }
+}
+
+// ---- 0x00465ae0 (send id to player) ----
+struct CUnk00465AE0 {
+    char _pad[0x14000];
+    void *m_14000[0x1000];
+    void Wrap(int id, int to);
+};
+
+void CUnk00465AE0::Wrap(int id, int to)
+{
+    if (id < 0x1000 && m_14000[id]) {
+        CBit00464880 bs;
+        int x = id;
+        bs.Write((char *)&x, 32, 1);
+        g_004FC438->Send00493C10(g_sz004B696C, &bs, to, 2);
+    }
+}
+
+// ---- 0x004667d0 (send slot id to player) ----
+struct CUnk004667D0 {
+    char _pad[0x25d84];
+    void *m_25d84[1000];
+    void Wrap(int id, int to);
+};
+
+void CUnk004667D0::Wrap(int id, int to)
+{
+    if ((unsigned short)id < 1000 && m_25d84[(unsigned short)id]) {
+        CBit00464880 bs;
+        int x = id;
+        bs.Write((char *)&x, 16, 1);
+        g_004FC438->Send00493C10(g_sz004BB31C, &bs, to, 2);
+    }
+}
+
+// ---- 0x00466a20 (set per-player value, notify) ----
+#pragma pack(push, 1)
+struct CElem00466A20 {
+    char _pad[0x30b5];
+    unsigned char m_30b5;
+};
+#pragma pack(pop)
+
+struct CUnk00466A20 {
+    int m_0[1000];
+    char _pad[0x24de4 - 1000 * 4];
+    void *m_24de4[1000];
+    CElem00466A20 *Method00463D80(unsigned short id);
+    void Wrap(int id, int v);
+};
+
+void CUnk00466A20::Wrap(int id, int v)
+{
+    if ((unsigned short)id < 1000 && m_24de4[(unsigned short)id]) {
+        if (g_004FC444 && v && m_0[(unsigned short)id] != v) {
+            Method00463D80((unsigned short)id)->m_30b5 = 1;
+        }
+        if (m_0[(unsigned short)id] != v) {
+            m_0[(unsigned short)id] = v;
+            CBit00464880 bs;
+            int x = v;
+            bs.Write((char *)&x, 32, 1);
+            g_004FC438->Send00493C10(g_sz004B69FC, &bs, id, 2);
+        }
+    }
+}
+
+// ---- 0x00467130 (send id, clear shown flag) ----
+struct CUnk00467130 {
+    void *m_0[0x800];
+    char _pad[0x6000 - 0x800 * 4];
+    unsigned char m_6000[0x800][1000];
+    void Wrap(int id, int to);
+};
+
+void CUnk00467130::Wrap(int id, int to)
+{
+    if ((unsigned short)id < 0x800 && m_0[(unsigned short)id]) {
+        CBit00464880 bs;
+        int x = id;
+        bs.Write((char *)&x, 16, 1);
+        if (m_6000[(unsigned short)id][(unsigned short)to]) {
+            g_004FC438->Send00493C10(g_sz004BB324, &bs, to, 2);
+        }
+        m_6000[(unsigned short)id][(unsigned short)to] = 0;
+    }
+}
