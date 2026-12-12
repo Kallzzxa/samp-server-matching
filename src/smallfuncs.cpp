@@ -358,10 +358,12 @@ struct CUnk00462940 {
 // 0x00460b10 (SHA1 state init) is called as a plain member function after
 // the vtable store: mov [ecx], vtable / call Init / mov eax, ecx.
 
+#pragma optimize("s", on)
 CUnk00462940::CUnk00462940()
 {
     Init();
 }
+#pragma optimize("", on)
 
 // 0x00463150
 extern int __stdcall Other00462EE0(int);

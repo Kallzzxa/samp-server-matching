@@ -295,7 +295,8 @@ extern CGlobal00404B60 g_obj00404B60;
 
 int Clear00404B60()
 {
-    while (g_obj00404B60.m_0) {
+    void *p;
+    while ((p = g_obj00404B60.m_0) != 0) {
         g_obj00404B60.Helper();
     }
     return 0;
@@ -353,11 +354,9 @@ int CUnk0049F040::GetValue(int value)
     if (index < 0) {
         return 0;
     }
-    if (*(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
-        return *(int *)((char *)this + index * 0x3d + 0x39);
-    } else {
-        return 0;
-    }
+    return *(int *)((char *)this + index * 0x3d + 0x2d) == 2
+               ? *(int *)((char *)this + index * 0x3d + 0x39)
+               : 0;
 }
 
 // 0x0045b1f0
@@ -433,9 +432,8 @@ CUnk0049EC60::CUnk0049EC60()
 
 // 0x0040fda0
 struct CNode0040FDA0 {
-    char _pad[2];
-    unsigned char m_b2;
-    char _pad2[8 - 3];
+    int m_0;
+    char _pad2[8 - 4];
     CNode0040FDA0 *m_8;
     CNode0040FDA0 *m_c;
     char _pad3[0x20 - 0x10];
@@ -446,7 +444,7 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
 {
     while (node) {
         CNode0040FDA0 *child = node->m_8;
-        node->m_b2 |= 1;
+        node->m_0 |= 0x10000;
         node->m_w20 = value;
         Walk0040FDA0(child, value);
         node = node->m_c;
@@ -696,11 +694,12 @@ struct CUnk00496EE0 {
 
 CElem00496EE0 *CUnk00496EE0::Find(int value)
 {
+    int k = value;
     unsigned int bound = (unsigned int)m_109;
     unsigned int count = bound;
     for (unsigned int i = 0; i != count; i++) {
         CElem00496EE0 *elem = i < bound ? m_pp[i] : 0;
-        if (value == elem->m_217) {
+        if (k == elem->m_217) {
             return elem;
         }
     }
@@ -724,11 +723,12 @@ struct CUnk00496F20 {
 
 CElem00496F20 *CUnk00496F20::Find(int value)
 {
+    int k = value;
     unsigned int bound = (unsigned int)m_109;
     unsigned int count = bound;
     for (unsigned int i = 0; i != count; i++) {
         CElem00496F20 *elem = i < bound ? m_pp[i] : 0;
-        if (value == elem->m_21b) {
+        if (k == elem->m_21b) {
             return elem;
         }
     }
@@ -753,11 +753,12 @@ struct CUnk00497120 {
 
 int CUnk00497120::Find(int value)
 {
+    int k = value;
     unsigned int bound = (unsigned int)m_109;
     unsigned int count = bound;
     for (unsigned int i = 0; i != count; i++) {
         CElem00497120 *elem = i < bound ? m_pp[i] : 0;
-        if (elem->m_9 == value) {
+        if (elem->m_9 == k) {
             return elem->m_5;
         }
     }
@@ -856,7 +857,8 @@ void CUnk00483460::Dtor()
 {
     void *local;
     CInner00483460 *inner = m_4;
-    Helper(&local, inner->m_0, inner);
+    int a = inner->m_0;
+    Helper(&local, a, inner);
     free(m_4);
     m_4 = 0;
     m_8 = 0;
@@ -875,7 +877,8 @@ void CUnk00491CB0::Dtor()
 {
     void *local;
     CInner00483460 *inner = m_4;
-    Helper(&local, inner->m_0, inner);
+    int a = inner->m_0;
+    Helper(&local, a, inner);
     free(m_4);
     m_4 = 0;
     m_8 = 0;
@@ -1168,8 +1171,7 @@ extern CObj00455670 *__stdcall Helper00453950(CId00455670 id, int a, int b);
 
 void __stdcall Wrap00455670(int value, int ip, unsigned short port)
 {
-    CId00455670 id(ip, port);
-    CObj00455670 *obj = Helper00453950(id, 0, 1);
+    CObj00455670 *obj = Helper00453950(CId00455670(ip, port), 0, 1);
     if (obj) {
         obj->m_10.Set(value);
     }
@@ -1274,7 +1276,9 @@ int __fastcall Compare00408450(const unsigned char *a,
         a++;
         b++;
     }
-    return g_table00408450[*a] - g_table00408450[*b];
+    unsigned char cb = g_table00408450[*b];
+    unsigned char ca = g_table00408450[*a];
+    return ca - cb;
 }
 
 // 0x004084a0
@@ -1290,7 +1294,9 @@ int Compare004084A0(const unsigned char *a, const unsigned char *b, int n)
     if (n < 0) {
         return 0;
     }
-    return g_table00408450[*a] - g_table00408450[*b];
+    unsigned char cb = g_table00408450[*b];
+    unsigned char ca = g_table00408450[*a];
+    return ca - cb;
 }
 
 // 0x00463630
@@ -1350,11 +1356,12 @@ extern void *Helper00409270();
 
 void *Wrap004093B0(void *a)
 {
+    void *q;
     void *p = Helper004092D0(a);
     if (!p) {
         return p;
     }
-    void *q = Helper00409270();
+    q = Helper00409270();
     free(p);
     return q;
 }
@@ -1639,11 +1646,12 @@ struct CUnk00482730 {
 
 void CUnk00482730::FreeTree(CNode00482730 *node)
 {
-    while (!node->m_b15) {
-        FreeTree(node->m_8);
-        CNode00482730 *next = node->m_0;
-        free(node);
-        node = next;
+    CNode00482730 *p = node;
+    while (!p->m_b15) {
+        FreeTree(p->m_8);
+        CNode00482730 *next = p->m_0;
+        free(p);
+        p = next;
     }
 }
 
@@ -1765,15 +1773,13 @@ void Free00410150(void **p)
 {
     if (p) {
         int count = (int)p[-1];
-        void **base = p - 1;
+        p--;
         for (int i = 1; i < count; i++) {
-            if (base[i]) {
-                free(base[i]);
+            if (p[i]) {
+                free(p[i]);
             }
         }
-        free(base);
-    } else {
-        return;
+        free(p);
     }
 }
 

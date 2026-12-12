@@ -56,11 +56,11 @@ struct CUnk004011B0 {
 
 unsigned char CUnk004011B0::ReadBit()
 {
-    int idx = m_8;
-    m_8 = idx + 1;
-    if (m_data[idx >> 3] & (0x80 >> (idx & 7))) {
+    if (m_data[m_8 >> 3] & (0x80 >> (m_8 & 7))) {
+        m_8++;
         return 1;
     }
+    m_8++;
     return 0;
 }
 
@@ -283,9 +283,9 @@ struct CUnk00401BE0 {
 void CUnk00401BE0::Advance()
 {
     if (m_0) {
-        CNode00401BE0 *p = m_p8;
-        if (p->m_p8 != m_p4) {
-            m_p8 = p->m_p8;
+        CNode00401BE0 *next = m_p8->m_p8;
+        if (next != m_p4) {
+            m_p8 = next;
         }
     }
 }
@@ -363,18 +363,18 @@ struct CUnk004196A0 {
 };
 #pragma pack(pop)
 
-#pragma optimize("s", on)
 void CUnk004196A0::Reset()
 {
     m_i7163 = 0;
     m_i8107 = 0;
-    for (int i = 0; i < 1000; i++) {
-        m_a[i] = 0;
-        m_b[i] = 0;
-        m_c[i] = 0;
+    int *p = m_c;
+    for (int i = 1000; i != 0; i--) {
+        *(int *)((char *)p - 0x810b) = 0;
+        *(int *)((char *)p - 0xfa4) = 0;
+        *p = 0;
+        p++;
     }
 }
-#pragma optimize("", on)
 
 // ---- SystemAddress compares ----
 
@@ -1293,14 +1293,13 @@ CRegion00427AFE *FindRegion00427AFE(unsigned int p)
 // 0x00424fe8
 struct CUnk00424FE8 {
     char _pad[0x4];
-    unsigned int m_b0 : 1;
-    unsigned int m_b12 : 2;
+    int m_4;
 };
 
 int Check00424FE8(CUnk00424FE8 *p, int v, int unused, int *out)
 {
     int result = 1;
-    if (p->m_b12) {
+    if (p->m_4 & 6) {
         *out = v;
         result = 3;
     }

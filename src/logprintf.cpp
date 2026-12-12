@@ -75,7 +75,7 @@ double GetElapsedTime()
 {
     static double prev_time = 0.0;
     static LARGE_INTEGER prev_counter;
-    static unsigned char init_flags = 0;
+    static int init_flags = 0;
     static LARGE_INTEGER perf_freq;
     static BOOL has_perf_freq = FALSE;
     static BOOL perf_init = FALSE;

@@ -131,7 +131,7 @@ void ServerPasswordChanged()
 DWORD WINAPI ConsoleInputThread(LPVOID lpThreadParameter)
 {
     DWORD dwRead;
-    char buf[512];
+    char buf[500];
 
     while (true) {
         do {

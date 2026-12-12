@@ -343,10 +343,12 @@ int CUnk00403240::FindFree()
 }
 
 // 0x004041c0
+#pragma pack(push, 1)
 struct CId004041C0 {
     unsigned long binaryAddress;
     unsigned short port;
 };
+#pragma pack(pop)
 
 #pragma pack(push, 1)
 struct CUnk004041C0 {

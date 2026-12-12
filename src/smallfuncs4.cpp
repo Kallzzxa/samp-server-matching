@@ -123,44 +123,40 @@ extern int g_last0049E360;
 // 0x0049e2a0
 int Throttle0049E2A0()
 {
-    CNet0049E2A0 *net = g_pNet004FC438;
-    if (g_last0049E2A0 && net->GetTick() - g_last0049E2A0 < 1) {
+    if (g_last0049E2A0 && g_pNet004FC438->GetTick() - g_last0049E2A0 < 1) {
         return 1;
     }
-    g_last0049E2A0 = net->GetTick();
+    g_last0049E2A0 = g_pNet004FC438->GetTick();
     return 0;
 }
 
 // 0x0049e2e0
 int Throttle0049E2E0()
 {
-    CNet0049E2A0 *net = g_pNet004FC438;
-    if (g_last0049E2E0 && net->GetTick() - g_last0049E2E0 < 2) {
+    if (g_last0049E2E0 && g_pNet004FC438->GetTick() - g_last0049E2E0 < 2) {
         return 1;
     }
-    g_last0049E2E0 = net->GetTick();
+    g_last0049E2E0 = g_pNet004FC438->GetTick();
     return 0;
 }
 
 // 0x0049e320
 int Throttle0049E320()
 {
-    CNet0049E2A0 *net = g_pNet004FC438;
-    if (g_last0049E320 && net->GetTick() - g_last0049E320 < 25) {
+    if (g_last0049E320 && g_pNet004FC438->GetTick() - g_last0049E320 < 25) {
         return 1;
     }
-    g_last0049E320 = net->GetTick();
+    g_last0049E320 = g_pNet004FC438->GetTick();
     return 0;
 }
 
 // 0x0049e360
 int Throttle0049E360()
 {
-    CNet0049E2A0 *net = g_pNet004FC438;
-    if (g_last0049E360 && net->GetTick() - g_last0049E360 < 25) {
+    if (g_last0049E360 && g_pNet004FC438->GetTick() - g_last0049E360 < 25) {
         return 1;
     }
-    g_last0049E360 = net->GetTick();
+    g_last0049E360 = g_pNet004FC438->GetTick();
     return 0;
 }
 
@@ -195,11 +191,12 @@ extern CNet00476500 *g_pNet00476500;
 // 0x00476500
 int Check00476500(void *amx, CParams00476500 *params)
 {
+    CNet00476500 *net = g_pNet00476500;
     if (params->m_player < 1000 &&
-        g_pNet00476500->m_players->m_pp[params->m_player] &&
-        g_pNet00476500->m_pool && params->m_other < 0x800 &&
-        g_pNet00476500->m_pool->m_pp[params->m_other]) {
-        g_pNet00476500->m_pool->Helper(params->m_player,
+        net->m_players->m_pp[params->m_player] &&
+        net->m_pool && params->m_other < 0x800 &&
+        net->m_pool->m_pp[params->m_other]) {
+        net->m_pool->Helper(params->m_player,
                                        params->m_other);
         return 1;
     }
@@ -224,11 +221,12 @@ extern CNet004772D0 *g_pNet004772D0;
 // 0x004772d0
 int Check004772D0(void *amx, CParams00476500 *params)
 {
+    CNet004772D0 *net = g_pNet004772D0;
     if (params->m_player < 1000 &&
-        g_pNet004772D0->m_players->m_pp[params->m_player] &&
-        g_pNet004772D0->m_pool && params->m_other < 0x400 &&
-        g_pNet004772D0->m_pool->m_pp[params->m_other]) {
-        g_pNet004772D0->m_pool->Helper(params->m_player,
+        net->m_players->m_pp[params->m_player] &&
+        net->m_pool && params->m_other < 0x400 &&
+        net->m_pool->m_pp[params->m_other]) {
+        net->m_pool->Helper(params->m_player,
                                        params->m_other);
         return 1;
     }
@@ -265,13 +263,15 @@ extern int HexDigit004697B0(int nibble);
 // 0x004697b0
 void HexEncode004697B0(char *dst, unsigned char *src)
 {
+    unsigned char *s = src;
+    char *d = dst;
     int i = 0;
     while (i < 0x40) {
-        dst[i++] = (char)HexDigit004697B0(*src >> 4);
-        dst[i++] = (char)HexDigit004697B0(*src & 0xf);
-        src++;
+        d[i++] = (char)HexDigit004697B0(*s >> 4);
+        d[i++] = (char)HexDigit004697B0(*s & 0xf);
+        s++;
     }
-    dst[i] = 0;
+    d[i] = 0;
 }
 
 // ---- small member / free helpers ----
@@ -350,19 +350,16 @@ struct CUnk00489740 {
 
 unsigned char CUnk00489740::IsKind()
 {
-    if (m_82 == 0x21a) {
+    switch (m_82) {
+    case 0x21a:
         return 1;
-    }
-    if (m_82 == 0x23a) {
+    case 0x23a:
+    case 0x219:
+    case 0x239:
         return 1;
+    default:
+        return m_82 == 0x1c1;
     }
-    if (m_82 == 0x219) {
-        return 1;
-    }
-    if (m_82 == 0x239) {
-        return 1;
-    }
-    return m_82 == 0x1c1;
 }
 
 // 0x00489ae0
@@ -721,10 +718,11 @@ struct CUnk0048A950 {
 // 0x0048a950
 bool Check0048A950(CUnk0048A950 *p)
 {
-    if (p->m_b1f) {
-        return 0;
+    bool result = false;
+    if (!p->m_b1f) {
+        result = p->m_44 >= p->m_34 + p->m_3c - p->m_0;
     }
-    return p->m_44 >= p->m_34 + p->m_3c - p->m_0;
+    return result;
 }
 
 // 0x0048f870
@@ -743,14 +741,10 @@ void *Get0048F870(short id)
 unsigned int __fastcall Length00408380(const char *s)
 {
     const char *p = s;
-    if (s) {
-        while (*p) {
-            p++;
-        }
-        return (unsigned int)(p - s) & 0x3fffffff;
-    } else {
-        return (unsigned int)p;
+    while (p && *p) {
+        p++;
     }
+    return (unsigned int)(p - s) & 0x3fffffff;
 }
 
 // 0x00408f50
@@ -796,9 +790,11 @@ struct CUnk00493310 {
 void CUnk00493310::Clear()
 {
     CUnk00493310 *self = this;
-    for (int i = 0; i < 0x1000; i++) {
-        self->m_a[i] = 0;
-        self->m_b[i] = 0;
+    int *p = self->m_b;
+    for (int i = 0x1000; i != 0; i--) {
+        p[-4096] = 0;
+        *p = 0;
+        p++;
     }
     self->m_1c000 = 0;
 }
@@ -905,11 +901,10 @@ extern void (__stdcall *g_pfn0048A740)(void *a, void *b, unsigned int c,
 // 0x0048a740
 void Release0048A740(void *p)
 {
-    if (p) {
-        g_pfn0048A740(0, p, 0x1000, 4);
-    } else {
+    if (!p) {
         return;
     }
+    g_pfn0048A740(0, p, 0x1000, 4);
 }
 
 // 0x0040c620
@@ -978,9 +973,13 @@ void CUnk00466B60::ClearAll()
 struct CId00457E60 {
     int m_0;
     unsigned short m_4;
-    CId00457E60(int a, unsigned short b) : m_0(a), m_4(b) {}
+    CId00457E60(int a, unsigned short b);
 };
 #pragma pack(pop)
+
+inline CId00457E60::CId00457E60(int a, unsigned short b) : m_0(a), m_4(b)
+{
+}
 
 struct CUnk00457E60 {
     void Helper(CId00457E60 id, int flag);
@@ -1133,10 +1132,7 @@ int CNode0040E790::Check()
     if (kind == 0x5e) {
         return 0;
     }
-    if (kind <= 0x80) {
-        return 1;
-    }
-    if (kind <= 0x83) {
+    if (kind > 0x80 && kind <= 0x83) {
         return 0;
     }
     return 1;
@@ -1297,11 +1293,9 @@ int CUnk00489180::GetValue(int value)
     if (index < 0) {
         return 0;
     }
-    if (*(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
-        return *(int *)((char *)this + index * 0x3d + 0x39);
-    } else {
-        return 0;
-    }
+    return *(int *)((char *)this + index * 0x3d + 0x2d) == 2
+               ? *(int *)((char *)this + index * 0x3d + 0x39)
+               : 0;
 }
 
 // 0x0049f010
@@ -1316,11 +1310,9 @@ int CUnk0049F010::GetValue(int value)
     if (index < 0) {
         return 0;
     }
-    if (*(int *)((char *)this + index * 0x3d + 0x2d) == 1) {
-        return *(int *)((char *)this + index * 0x3d + 0x31);
-    } else {
-        return 0;
-    }
+    return *(int *)((char *)this + index * 0x3d + 0x2d) == 1
+               ? *(int *)((char *)this + index * 0x3d + 0x31)
+               : 0;
 }
 
 // 0x0045c5f0
@@ -1437,11 +1429,9 @@ struct CUnk00465160 {
 
 CUnk00465160::CUnk00465160()
 {
-    int *p = m_a;
-    for (int i = 128; i != 0; i--) {
-        p[128] = 0;
-        *p = 0;
-        p++;
+    for (int i = 0; i < 128; i++) {
+        m_b[i] = 0;
+        m_a[i] = 0;
     }
     memset(m_c, -1, 1000);
 }
@@ -1806,14 +1796,14 @@ CUnk004674F0::CUnk004674F0()
 
 // 0x00496c00
 struct CUnk00496C00 {
-    void Helper(int a, const char *s, int length);
     void SetString(const char *s);
 };
 
+extern void Helper00467C20(int a, const char *s, int length);
+
 void CUnk00496C00::SetString(const char *s)
 {
-    int length = strlen(s);
-    Helper(0, s, length);
+    Helper00467C20(0, s, strlen(s));
 }
 
 // 0x0048dd00

@@ -218,10 +218,12 @@ void __stdcall Wrap0049C9D0(int a, int b, int c)
 // ---- misc ----
 
 // 0x004501f0
+#pragma pack(push, 1)
 struct CId004501F0 {
     unsigned long binaryAddress;
     unsigned short port;
 };
+#pragma pack(pop)
 
 struct CUnk004501F0 {
     char _pad[0x234];
@@ -316,7 +318,9 @@ int CUnk0045C8F0::Pop()
     if (!m_count) {
         return Fail004A12F1(0x154);
     }
-    return m_p[--m_count];
+    int v = m_p[m_count - 1];
+    m_count--;
+    return v;
 }
 
 // 0x0046a890

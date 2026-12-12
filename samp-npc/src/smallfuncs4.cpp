@@ -267,7 +267,7 @@ struct CUnk004040C0 {
 void CUnk004040C0::Set(const char *s, void *p)
 {
     if (s) {
-        int c = *s;
+        char c = *s;
         if (c && p) {
             m_inner.Helper(c, p, 1);
         }
@@ -341,7 +341,7 @@ extern int __stdcall IsSet0041C0A0(unsigned short id);
 int Callback0041C0A0(int unused, CId0041C0A0 *id)
 {
     if (id->port < 1000) {
-        void **pp = g_p0041C0A0->m_pp;
+        register void **pp = g_p0041C0A0->m_pp;
         if (pp[id->port]) {
             return IsSet0041C0A0(id->port);
         }
@@ -369,7 +369,7 @@ extern unsigned char __stdcall GetByte0041BFE0(unsigned short id);
 int Callback0041BFE0(int unused, CId0041BFE0 *id)
 {
     if (id->port < 1000) {
-        void **pp = g_p0041BFE0->m_pp;
+        register void **pp = g_p0041BFE0->m_pp;
         if (pp[id->port]) {
             return GetByte0041BFE0(id->port);
         }
@@ -389,7 +389,7 @@ unsigned char Check00423680(void *a, CObj00423680 *b)
 {
     int *out;
     Helper00423680(a, b->m_4, (void **)&out);
-    return *out >= 0xffffff;
+    return *out >= 0xffffff ? 1 : 0;
 }
 
 // 0x00404050
@@ -416,7 +416,7 @@ extern void __stdcall Helper0040F420(void *p, int n, int count, void (*fn)());
 struct CUnk0040F420 {
     void *m_p0;
     char _pad[0x4];
-    int m_8;
+    unsigned int m_8;
     void Clear();
 };
 
@@ -455,24 +455,29 @@ struct CStr0041CC80 {
     };
     unsigned int m_size;
     unsigned int m_cap;
+    ~CStr0041CC80()
+    {
+        if (m_cap >= 0x10) {
+            operator delete(m_ptr);
+        }
+        m_cap = 0xf;
+        m_size = 0;
+        m_buf[0] = 0;
+    }
 };
 
-struct CUnk0041CC80 {
-    char _pad[0xc];
+struct CBase0041CC80 {
+    char _pad[0x8];
+    virtual ~CBase0041CC80();
+};
+
+struct CUnk0041CC80 : CBase0041CC80 {
     CStr0041CC80 m_str;
     virtual ~CUnk0041CC80();
-    void BaseDtor();
 };
 
 CUnk0041CC80::~CUnk0041CC80()
 {
-    if (m_str.m_cap >= 0x10) {
-        operator delete(m_str.m_ptr);
-    }
-    m_str.m_cap = 0xf;
-    m_str.m_size = 0;
-    m_str.m_buf[0] = 0;
-    BaseDtor();
 }
 
 // 0x00402a60
@@ -663,9 +668,10 @@ extern CObj00415E60 *g_p00415E60;
 void Release00415E60()
 {
     if (g_count00415E60 > 0 && --g_count00415E60 == 0) {
-        if (g_p00415E60) {
-            g_p00415E60->Helper();
-            operator delete(g_p00415E60);
+        register CObj00415E60 *p = g_p00415E60;
+        if (p) {
+            p->Helper();
+            operator delete(p);
         }
         g_p00415E60 = 0;
     }
@@ -714,13 +720,14 @@ extern int Helper00422400(int a, int b, int c);
 
 int Dispatch00422400(int unused, CObj00422400 *p)
 {
-    switch (p->m_c) {
+    int c = p->m_c;
+    switch (c) {
     case 0:
-        return Helper00422400(p->m_4, p->m_8, 0);
+        return Helper00422400(p->m_4, p->m_8, c);
     case 1:
-        return Helper00422400(p->m_4, p->m_8, 1);
+        return Helper00422400(p->m_4, p->m_8, c);
     case 2:
-        return Helper00422400(p->m_4, p->m_8, 2);
+        return Helper00422400(p->m_4, p->m_8, c);
     default:
         return 0;
     }
@@ -1326,14 +1333,13 @@ int Check0042C950(void *h, int flag)
     int t = Import10042C950(h);
     if (t == -1) {
         Helper0042C950(Import20042C950());
-        return -1;
-    }
-    if ((t & 1) && (flag & 2)) {
+    } else if ((t & 1) && (flag & 2)) {
         *Err0042C950() = 0xd;
         *DosErr0042C950() = 5;
-        return -1;
+    } else {
+        return 0;
     }
-    return 0;
+    return -1;
 }
 
 // 0x0042f2ef

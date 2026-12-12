@@ -8,7 +8,7 @@
 
 // 0x00401920
 #define StrIUpper(c) (((c) > '`' && (c) < '{') ? (c) - 0x20 : (c))
-#define StrIUpper2(c) (((c) > '`' && (c) < '{') ? (c) + ('A' - 'a') : (c))
+#define StrIUpper2(c) (((c) > '`' && (c) < '{') ? (c) + -0x20 : (c))
 
 const char *stristr(const char *szString, const char *szSubString)
 {
@@ -23,12 +23,10 @@ const char *stristr(const char *szString, const char *szSubString)
         if (!*p) {
             return NULL;
         }
-        const char *s1 = p;
-        const char *s2 = szSubString;
-        while (StrIUpper(*s1) == StrIUpper2(*s2)) {
-            s2++;
-            s1++;
-            if (!*s2) {
+        int i = 0;
+        while (StrIUpper(p[i]) == StrIUpper2(szSubString[i])) {
+            i++;
+            if (!szSubString[i]) {
                 return p;
             }
         }
@@ -144,6 +142,7 @@ void CHttpClient::Process()
     bool bGotContentLen;
 
     iTotalLen = 0;
+    iContentLen = 0;
     bGotHeader = false;
     bGotContentLen = false;
     iHeaderLen = 0;
@@ -178,16 +177,15 @@ void CHttpClient::Process()
             if (szLenField) {
                 bGotContentLen = true;
                 const char *p = szLenField + 16;
-                int n = 0;
                 while (*p != '\n' && *p != '\0') {
                     p++;
-                    n++;
+                    iContentLen++;
                 }
-                memcpy(szContentLen, p - n, n);
-                if (szContentLen[n - 1] == '\r') {
-                    szContentLen[n - 1] = '\0';
+                memcpy(szContentLen, p - iContentLen, iContentLen);
+                if (szContentLen[iContentLen - 1] == '\r') {
+                    szContentLen[iContentLen - 1] = '\0';
                 } else {
-                    szContentLen[n] = '\0';
+                    szContentLen[iContentLen] = '\0';
                 }
                 iContentLen = atoi(szContentLen);
                 if (iContentLen > 64000) {
@@ -292,11 +290,11 @@ void CHttpClient::SendRequest()
 {
     char szHeader[16384];
     if (m_bHasBindAddress) {
-        if (!Connect(m_Request.host, m_Request.port, m_szBindAddress)) {
+        if (!Connect(m_Request.host, (int)m_Request.port, m_szBindAddress)) {
             return;
         }
     } else {
-        if (!Connect(m_Request.host, m_Request.port, NULL)) {
+        if (!Connect(m_Request.host, (int)m_Request.port, NULL)) {
             return;
         }
     }
