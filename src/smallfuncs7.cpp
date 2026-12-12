@@ -586,11 +586,10 @@ void Flatten0040ADE0(CNode0040ADE0 *node, CNode0040ADE0 **out,
         }
         out = &cur->m_8;
         if (!cur->m_8) {
-            // B19R2: return result in-loop (orig jz straight
-            // to epilogue behind 7-byte align pad; break
-            // form obj 102 vs 103, pad 1 short -- return
-            // was untried in volatile-params combination).
-            return;
+            // B19R2 tried in-loop return here: it broke a
+            // CI-verified match (stale assignment data);
+            // break form is the matched one, do not retry.
+            break;
         }
         cur = cur->m_8;
     }

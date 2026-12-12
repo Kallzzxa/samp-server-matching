@@ -3273,7 +3273,7 @@ samp-server,0x0048c4d0,?Func0048C4D0@@YAXPAUCCountAlloc34@@I@Z,src/smallfuncs34.
 samp-server,0x0048c4f0,?Func0048C4F0@@YAIPAUCEnc34@@PAI@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048c570,?Func0048C570@@YAIIPAUCEnc34@@I@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048c5b0,?Func0048C5B0@@YAIIPAUCEnc34@@II@Z,src/smallfuncs34.cpp,/Ob1
-samp-server,0x0048c6a0,?Func0048C6A0@@YAXIAPAUCEnc34@@PAI@Z,src/smallfuncs34.cpp,/Ob1
+samp-server,0x0048c6a0,?Func0048C6A0@@YAXIPAUCEnc34@@PAI@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048dc50,?Func0048DC50@@YAXAAUCEnc34@@I@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048dd50,?Func0048DD50@@YAXPAUCEnc34@@I@Z,src/smallfuncs34.cpp,/Ob1
 samp-server,0x0048dd90,?Func0048DD90@@YAXPAUCEnc34@@@Z,src/smallfuncs34.cpp,/Ob1
@@ -3622,7 +3622,7 @@ samp-server,0x0049dfc0,?Wrap@CUnk0049DFC044C@@QAEXH@Z,src/smallfuncs44.cpp,
 samp-server,0x004a065d,?Func004A065D44C@@YANNN@Z,src/smallfuncs44.cpp,
 samp-server,0x004a0850,?Func004A085044C@@YAPAXPAXPBXI@Z,src/smallfuncs44.cpp,
 samp-server,0x004a1035,?Func004A103544C@@YAPAXPAXI@Z,src/smallfuncs44.cpp,/EHs-c-
-samp-server,0x004a2d1c,?Func004A2D1C44D@@YAHPAUCWinLoc44D@@HRAUCTm44D@@PAPADPAIPAUCTimInfo44D@@@Z,src/smallfuncs44.cpp,/EHs-c-
+samp-server,0x004a2d1c,?Func004A2D1C44D@@YAHPAUCWinLoc44D@@HPCUCTm44D@@PAPADPAIPAUCTimInfo44D@@@Z,src/smallfuncs44.cpp,/EHs-c-
 samp-server,0x004a57ee,?Func004A57EE44D@@YGXPAUCTidData44D@@@Z,src/smallfuncs44.cpp,
 samp-server,0x004a6320,?Func004A632044D@@YAPAXPAXPBXI@Z,src/smallfuncs44.cpp,
 samp-server,0x004ac853,?Func004AC85344D@@YAHHPBDHPAGHHH@Z,src/smallfuncs44.cpp,/EHs-c-
