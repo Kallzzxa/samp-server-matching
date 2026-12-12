@@ -86,9 +86,11 @@ void __stdcall Func0049B720(unsigned int *a, unsigned int *b,
                             unsigned int i1, unsigned int j0,
                             unsigned int j1)
 {
-    CBig25 *d = (CBig25 *)dst;
-    memset(d, 0, 8 * sizeof(unsigned int));
-    if (!i1 || !j1) {
+    memset(dst, 0, 8 * sizeof(unsigned int));
+    if (!i1) {
+        return;
+    }
+    if (!j1) {
         return;
     }
     for (unsigned int i = i0; i < i1; i++) {
@@ -96,7 +98,7 @@ void __stdcall Func0049B720(unsigned int *a, unsigned int *b,
             unsigned int lo;
             unsigned int hi;
             Helper00497EC0(a[i], b[j], &lo, &hi);
-            d->Add8(lo, hi, i + j);
+            ((CBig25 *)dst)->Add8(lo, hi, i + j);
         }
     }
 }
@@ -107,9 +109,11 @@ void __stdcall Func0049B7C0(unsigned int *a, unsigned int *b,
                             unsigned int i1, unsigned int j0,
                             unsigned int j1)
 {
-    CBig25 *d = (CBig25 *)dst;
-    memset(d, 0, 6 * sizeof(unsigned int));
-    if (!i1 || !j1) {
+    memset(dst, 0, 6 * sizeof(unsigned int));
+    if (!i1) {
+        return;
+    }
+    if (!j1) {
         return;
     }
     for (unsigned int i = i0; i < i1; i++) {
@@ -117,7 +121,7 @@ void __stdcall Func0049B7C0(unsigned int *a, unsigned int *b,
             unsigned int lo;
             unsigned int hi;
             Helper00497EC0(a[i], b[j], &lo, &hi);
-            d->Add6(lo, hi, i + j);
+            ((CBig25 *)dst)->Add6(lo, hi, i + j);
         }
     }
 }
@@ -231,12 +235,12 @@ struct CUnk0049DB00 {
     int m_c1;
     CElem0049DB00 m_elem[16];
     void *m_ptr[16];
-    void Wrap(unsigned char a, unsigned short b, char *c, int d, char *e);
+    void Wrap(unsigned char a, unsigned short b, char *c, char *e, int d);
 };
 #pragma pack()
 
 void CUnk0049DB00::Wrap(unsigned char a, unsigned short b, char *c,
-                        int d, char *e)
+                        char *e, int d)
 {
     int idx = m_c1;
     if (idx < 16) {
@@ -311,16 +315,17 @@ extern __declspec(dllimport) void __stdcall Import004B2264(
 
 void Func0049E3A0(char *s)
 {
+    char *str = s;
     if (!g_0051C1A0) {
         return;
     }
-    char *buf = Helper0049F654(strlen(s) + g_0051C1A8 + 2);
+    char *buf = Helper0049F654(strlen(str) + g_0051C1A8 + 2);
     memcpy(buf, g_0051C1A4, g_0051C1A8);
     char *p = buf + g_0051C1A8;
-    *(unsigned short *)p = (unsigned short)strlen(s);
+    *(unsigned short *)p = (unsigned short)strlen(str);
     p += 2;
-    memcpy(p, s, strlen(s));
-    Import004B2264(g_004EBDF4, buf, (p - buf) + strlen(s), 0,
+    memcpy(p, str, strlen(str));
+    Import004B2264(g_004EBDF4, buf, (p - buf) + strlen(str), 0,
                    g_0051C190, 0x10);
     Helper0049F666(buf);
 }

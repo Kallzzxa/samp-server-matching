@@ -158,21 +158,22 @@ extern "C" char *_mbschr(const unsigned char *s, unsigned int c)
     if (loc->m_8 == 0) {
         return Helper0049F8C0((const char *)s, c);
     }
-    while (*s != 0) {
-        if (loc->m_1c[*s + 1] & 4) {
+    int ch;
+    while ((ch = *s) != 0) {
+        if (loc->m_1c[(unsigned char)ch + 1] & 4) {
             s++;
             if (!*s) {
                 return 0;
             }
-            if (c == ((unsigned int)(s[-1] << 8) | *s)) {
+            if (c == (unsigned int)((ch << 8) | *s)) {
                 return (char *)(s - 1);
             }
-        } else if (c == *s) {
+        } else if (c == (unsigned int)ch) {
             break;
         }
         s++;
     }
-    return (c == *s) ? (char *)s : 0;
+    return (c == (unsigned int)ch) ? (char *)s : 0;
 }
 #pragma optimize("y", on)
 
@@ -209,18 +210,18 @@ char *Func004B094A(CUnk004B094A *k)
             }
         }
     } else {
-        char *p;
         if (state & 3) {
-            p = g_004C5410 + k->m_8 * 8 + 6;
+            result = g_004C5410 + k->m_8 * 8 + 6;
         } else if (state & 0xc) {
-            p = g_004C5410 + k->m_8 * 8 + 4;
+            result = g_004C5410 + k->m_8 * 8 + 4;
         } else if (state & 0x10) {
-            p = g_004C5410 + k->m_8 * 8 + 2;
+            result = g_004C5410 + k->m_8 * 8 + 2;
         } else {
-            p = g_004C5410 + k->m_8 * 8;
+            result = g_004C5410 + k->m_8 * 8;
         }
-        if ((p[0] == 0 || p[0] == (char)0xe0) && p[1] != 0) {
-            result = p;
+        if (!((result[0] == 0 || result[0] == (char)0xe0) &&
+              result[1] != 0)) {
+            result = 0;
         }
     }
     return result;
