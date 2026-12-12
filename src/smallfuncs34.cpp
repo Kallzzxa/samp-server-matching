@@ -112,7 +112,7 @@ __declspec(noinline) static void Func0048BDD0(CRange34 *rc)
         CStream34 *stream = rc->m_24;
         int r = ((int (*)(CStream34 *, unsigned char *, unsigned int))
                  stream->Write)(stream, rc->m_20, size);
-        if ((unsigned int)r != size) {
+        if (size != (unsigned int)r) {
             rc->m_30 = 9;
         }
         rc->m_28 += size;
@@ -173,11 +173,11 @@ __declspec(noinline) static void Func0048BF20(CRange34 *rc, unsigned short *prob
     unsigned int bound = (rc->m_0 >> 11) * *prob;
     if (!symbol) {
         rc->m_0 = bound;
-        *prob = (unsigned short)(*prob + ((0x800 - *prob) >> 5));
+        *prob += (unsigned short)((0x800 - *prob) >> 5);
     } else {
         rc->m_8 += bound;
         rc->m_0 -= bound;
-        *prob = (unsigned short)(*prob - (*prob >> 5));
+        *prob -= (unsigned short)(*prob >> 5);
     }
     if (rc->m_0 < 0x1000000) {
         rc->m_0 <<= 8;
@@ -237,11 +237,13 @@ static void Func0048C020(unsigned int *prices)
 static unsigned int Func0048C070(unsigned int symbol, unsigned short *probs,
                           unsigned int *prices)
 {
-    unsigned int m = symbol | 0x100;
     unsigned int price = 0;
+    unsigned int m = symbol | 0x100;
     do {
-        unsigned int bit = (m >> 7) & 1;
-        unsigned int prob = probs[m >> 8];
+        unsigned int prob;
+        unsigned int bit;
+        prob = probs[m >> 8];
+        bit = (m >> 7) & 1;
         price += prices[(prob >> 4) ^
                         (unsigned int)((-(int)bit >> 4) & 0x7f)];
         m <<= 1;
@@ -300,8 +302,8 @@ __declspec(noinline) static void Func0048C150(int numBits, CRange34 *rc,
     }
 }
 
-// 0x0048c1a0
-__declspec(noinline) unsigned int Func0048C1A0(unsigned int value, unsigned int numBits,
+// 0x0048c1a0 (orig: numBits=ecx, value=edx, probs=edi, prices=esi)
+__declspec(noinline) static unsigned int Func0048C1A0(unsigned int numBits, unsigned int value,
                           unsigned short *probs, unsigned int *prices)
 {
     unsigned int m = (1 << numBits) | value;
@@ -319,8 +321,8 @@ __declspec(noinline) unsigned int Func0048C1A0(unsigned int value, unsigned int 
 __declspec(noinline) static unsigned int Func0048C1E0(unsigned int value, unsigned int numBits,
                           unsigned short *probs, unsigned int *prices)
 {
-    unsigned int v = value;
     unsigned int n = numBits;
+    unsigned int v = value;
     unsigned int m = 1;
     unsigned int price = 0;
     while (n != 0) {
@@ -372,17 +374,17 @@ static void Func0048C320(unsigned int *prices, unsigned short *probs,
                      prices[(probs[0] ^ 0x7f0) >> 4];
     unsigned int i;
     for (i = 0; i < num && i < 8; i++) {
-        out[i] = a + Func0048C1A0(i, 3,
+        out[i] = a + Func0048C1A0(3, i,
             (unsigned short *)((char *)probs + 4 + (posState << 4)),
             prices);
     }
     for (; i < num && i < 0x10; i++) {
-        out[i] = c + Func0048C1A0(i - 8, 3,
+        out[i] = c + Func0048C1A0(3, i - 8,
             (unsigned short *)((char *)probs + 0x104 + (posState << 4)),
             prices);
     }
     for (; i < num; i++) {
-        out[i] = b + Func0048C1A0(i - 0x10, 8,
+        out[i] = b + Func0048C1A0(8, i - 0x10,
             (unsigned short *)((char *)probs + 0x204), prices);
     }
 }
@@ -482,9 +484,9 @@ static unsigned int Func0048C570(unsigned int posState, CEnc34 *enc,
     return EU(enc, 0x30d34 + a * 4) + EU(enc, 0x30d34 + b * 4);
 }
 
-// 0x0048c5b0
-static unsigned int Func0048C5B0(unsigned int state, CEnc34 *enc,
-                                 unsigned int posState, unsigned int len)
+// 0x0048c5b0 (orig: state=eax, enc=ecx, posState=edx, len=stack)
+static unsigned int Func0048C5B0(unsigned int posState, CEnc34 *enc,
+                                 unsigned int state, unsigned int len)
 {
     if (state == 0) {
         unsigned int a =
@@ -511,8 +513,9 @@ static unsigned int Func0048C5B0(unsigned int state, CEnc34 *enc,
     }
 }
 
-// 0x0048c6a0 (optimum path move; elem stride 0x30 at enc+0x53c)
-static void Func0048C6A0(unsigned int index, CEnc34 *enc, unsigned int *out)
+// 0x0048c6a0 (optimum path move; elem stride 0x30 at enc+0x53c;
+// orig: index=eax, enc=ecx, out=stack)
+static void Func0048C6A0(CEnc34 *enc, unsigned int index, unsigned int *out)
 {
     unsigned int cur = index;
     unsigned int next = EU(enc, 0x54c + index * 0x30);
@@ -942,10 +945,11 @@ void Func00491132(void *p)
 }
 
 // Anchor: keeps the static register-arg functions emitted.  Statics
-// with real in-TU callers (BED0/BF20/C110/C150/C1E0/C270/C320/C470/
-// C490/E660) are deliberately not anchored: constant anchor calls
-// skew VC7.1's custom register convention away from the original
-// (e.g. C1E0 value/numBits swapped, C470 num in EDI not EBX).
+// with real in-TU callers (BED0/BF20/C110/C150/C1A0/C1E0/C270/C320/
+// C430/C470/C490/E660) are deliberately not anchored: constant anchor
+// calls skew VC7.1's custom register convention away from the
+// original (e.g. C490 len in ECX not EBX, BED0 value on stack not
+// EBX, C430 index on stack not EDI, C470 num on stack not EBX).
 extern "C" int anchor34(void *p)
 {
     CRange34 *rc = (CRange34 *)p;
@@ -965,23 +969,11 @@ extern "C" int anchor34(void *p)
                              (unsigned int *)EP(enc, 0x30d34)) +
            (int)Func0048C070(EB(enc, 0), (unsigned short *)EP(enc, 0x60),
                              (unsigned int *)EP(enc, 0x30d34)) +
-           (Func0048C150(EB(enc, 0x50), rc,
-                         (unsigned short *)EP(enc, 0x60), EB(enc, 1)), 0) +
-           (Func0048C430((CLen34 *)EP(enc, 0x32a6c), EB(enc, 0x50),
-                         (unsigned int *)EP(enc, 0x30d34)), 0) +
-           (Func0048C470((CLen34 *)EP(enc, 0x32a6c),
-                         1 << EU(enc, 0x50),
-                         (unsigned int *)EP(enc, 0x30d34)), 0) +
-           (Func0048C490(EB(enc, 0), EB(enc, 1),
-                         (CLen34 *)EP(enc, 0x32a6c), rc,
-                         EI(enc, 0x64) == 0,
-                         (unsigned int *)EP(enc, 0x30d34)), 0) +
-           (Func0048BED0(EB(enc, 0x50), EU(enc, 0x58), rc), 0) +
            (Func0048DD50(enc, EB(enc, 0x58)), 0) +
            (Func0048C4D0((CCountAlloc34 *)p, 0), 0) +
            (int)Func0048C570(0, enc, 0) +
-           (int)Func0048C5B0(EB(enc, 0x44), enc, EB(enc, 0x50),
+           (int)Func0048C5B0(EB(enc, 0x50), enc, EB(enc, 0x44),
                              EB(enc, 1)) +
-           (Func0048C6A0(EB(enc, 0x18), enc, &u), 0) +
+           (Func0048C6A0(enc, EB(enc, 0x18), &u), 0) +
            (Func0048E9A0(enc, 0, 0), 0);
 }

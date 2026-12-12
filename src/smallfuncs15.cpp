@@ -186,12 +186,12 @@ void __stdcall Func00462D10(char *out)
     if (!host || !host->m_c[0]) {
         return;
     }
-    int i = 0;
+    char **p = host->m_c;
     do {
-        strcpy(out, Import004B2258(*(int *)host->m_c[i]));
+        strcpy(out, Import004B2258(*(int *)*p));
         out += 16;
-        i++;
-    } while (i < 10 && host->m_c[i]);
+        p++;
+    } while (p < host->m_c + 10 && *p);
 }
 
 // 0x00465cb0 (player pool ctor)
@@ -359,8 +359,8 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 // 0x0046d2a0 / 0x0046d320 (printf wide/narrow string field)
 void Func0046D2A0(char **out, int *rem, const int *s, int width)
 {
-    int n = 0;
     char *p = *out;
+    int n = 0;
     if (!s) {
         return;
     }
@@ -396,8 +396,8 @@ void Func0046D2A0(char **out, int *rem, const int *s, int width)
 
 void Func0046D320(char **out, int *rem, const char *s, int width)
 {
-    int n = 0;
     char *p = *out;
+    int n = 0;
     if (!s) {
         return;
     }
@@ -735,7 +735,7 @@ int Func00478B80(void *amx, int *params)
     int *p = params;
     int len;
     char *str;
-    Helper00403100(amx, params[1], (int *)&params);
+    Helper00403100(amx, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
         str = (char *)_alloca(len + 1);
@@ -752,7 +752,7 @@ int Func00478CF0(void *amx, int *params)
     int *p = params;
     int len;
     char *str;
-    Helper00403100(amx, params[1], (int *)&params);
+    Helper00403100(amx, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
         str = (char *)_alloca(len + 1);
@@ -1119,8 +1119,8 @@ struct CUnk004963F0 {
 void CUnk004963F0::Wrap()
 {
     Helper004935F0(0);
-    for (int i = 0; i < 1000; i++) {
-        if (m_8->m_24de4[(unsigned short)i]) {
+    for (unsigned short i = 0; i < 1000; i++) {
+        if (m_8->m_24de4[i]) {
             m_14->Helper00465760((unsigned short)i);
             Helper00495DC0((unsigned short)i);
             m_4->Helper0046AE10((unsigned short)i);
@@ -1187,7 +1187,8 @@ extern int Helper004A37B5(int fd, char *buf, int n);
 __declspec(noinline) int Func0049F1D4(CFile0049F1D4 *f)
 {
     register int r = 0;
-    if ((f->m_c & 3) == 2 && ((short)f->m_c & 0x108)) {
+    int flags = f->m_c;
+    if ((flags & 3) == 2 && ((short)flags & 0x108)) {
         char *base = f->m_8;
         register int n = f->m_0 - base;
         if (n > 0) {
@@ -1306,8 +1307,8 @@ int Func004A3359(char *buf, const char *fmt, void *args)
 // 0x0049f768 (atol)
 long Func0049F768(const char *str)
 {
-    const unsigned char *s = (const unsigned char *)str;
     CLoc0049F768 *loc = Helper004A577D()->m_64;
+    const unsigned char *s = (const unsigned char *)str;
     if (loc != g_004EC39C) {
         loc = Helper004A5709();
     }
@@ -1367,10 +1368,13 @@ int Func0049F97E(int c, CFile0049F1D4 *f)
         if (!f->m_8) {
             Helper004A5A53(f);
         }
-        if (f->m_4 == 0 || f->m_0 != f->m_8) {
-            if (f->m_0 == f->m_8) {
-                f->m_0++;
+        if (f->m_0 == f->m_8) {
+            if (f->m_4 != 0) {
+                return -1;
             }
+            f->m_0++;
+        }
+        {
             f->m_0--;
             if (!(f->m_c & 0x40)) {
                 *f->m_0 = (char)c;
@@ -1446,23 +1450,20 @@ extern char *Helper004A1DE2(unsigned int v, char *buf, int radix);
 void Func0049FF92(int a)
 {
     register char *buf;
-    if (a) {
-        buf = &g_0051C1D0;
-    } else {
+    if (!a) {
         buf = &g_0051C1C0;
+    } else {
+        buf = &g_0051C1D0;
     }
     Helper004A68F0(buf, "x");
     char *p = buf + 1;
     if (p[-1] != '\\' && p[-1] != '/') {
         *p++ = '\\';
     }
-    switch (a) {
-    case 0:
+    if (a == 0) {
         *p = 's';
-        break;
-    default:
+    } else {
         *p = 't';
-        break;
     }
     p++;
     Helper004A1DE2(Helper004A69E8(), p, 0x20);

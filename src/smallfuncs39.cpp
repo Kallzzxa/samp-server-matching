@@ -1303,11 +1303,11 @@ void CUnk0045DD40::Wrap()
     m_2dc = 0;
     m_b4 = 0;
     __int64 t2_0045DD40 = Helper0044E970_0045DD40();
-    m_470 = g_004BB058_0045DD40;
     m_438 = t2_0045DD40;
-    m_448 = m_438 + m_2d8 * 2000 + 500000;
+    m_470 = g_004BB058_0045DD40;
     m_460 = g_004BB058_0045DD40;
     m_468 = g_004B26F0_0045DD40;
+    m_448 = m_438 + m_2d8 * 2000 + 500000;
     m_440 = m_448 + 250000;
     m_28 = m_2e8.m_118;
     m_2d5 = 0;
@@ -1613,29 +1613,32 @@ CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, int a2, int a3)
     int idx = m_a8.Search(&key, &found);
     CPkt0045EEE0 **first = (*m_a8.At(idx))->m_8.At(0);
     if ((*m_a8.At(idx))->m_8.Size() != (*first)->m_1c)
-        return 0;
+        goto fail;
     CPkt0045EEE0 *np = Method0045C3D0(*(*m_a8.At(idx))->m_8.At(0), 0, 0,
                                       a2, a3);
     np->m_30 = 0;
     int total = 0;
-    for (unsigned int i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
+    unsigned int i;
+    for (i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
         np->m_30 += (*(*m_a8.At(idx))->m_8.At(i))->m_30;
         total += ((*(*m_a8.At(idx))->m_8.At(i))->m_30 + 7) >> 3;
     }
     np->m_34 = (char *)Helper004A12F1_45EEE0(total);
     int offset = 0;
-    for (unsigned int i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
+    for (i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
         memcpy(np->m_34 + offset, (*(*m_a8.At(idx))->m_8.At(i))->m_34,
                ((*(*m_a8.At(idx))->m_8.At(i))->m_30 + 7) >> 3);
         offset += ((*(*m_a8.At(idx))->m_8.At(i))->m_30 + 7) >> 3;
     }
-    for (unsigned int i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
+    for (i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
         Helper004A1368_45EEE0((*(*m_a8.At(idx))->m_8.At(i))->m_34);
         m_728.Method0044EB60(*(*m_a8.At(idx))->m_8.At(i));
     }
     delete *m_a8.At(idx);
     m_a8.Remove(idx);
     return np;
+fail:
+    return 0;
 }
 
 // ---- 0x0045f190 (expire split-packet groups) ----
@@ -1872,7 +1875,6 @@ struct CUnk00463220 {
 void CUnk00463220::Wrap(char *name, int len, CBit00463220 *bs, int key)
 {
     struct {
-        int _pad;
         int v;
         int zero;
     } x;
@@ -2214,11 +2216,10 @@ struct CUnk00464A80 {
 
 void CUnk00464A80::Wrap(unsigned short id, int to, unsigned int color)
 {
-    int x;
+    int x = id;
     CBit00464A80 bs;
-    x = id;
     bs.Write((char *)&x, 16, 1);
-    CElem00464A80 *e = &m_0[id];
+    CElem00464A80 *e = &m_0[x];
     x = e->m_0;
     bs.Write((char *)&x, 32, 1);
     x = e->m_4;
@@ -2261,11 +2262,10 @@ struct CUnk00464BD0 {
 
 void CUnk00464BD0::Wrap(unsigned short id, unsigned int color)
 {
-    int x;
+    int x = id;
     CBit00464BD0 bs;
-    x = id;
     bs.Write((char *)&x, 16, 1);
-    CElem00464BD0 *e = &m_0[id];
+    CElem00464BD0 *e = &m_0[x];
     x = e->m_0;
     bs.Write((char *)&x, 32, 1);
     x = e->m_4;
@@ -2591,13 +2591,13 @@ struct CUnk00466550 {
 int CUnk00466550::Wrap(unsigned short id, int reason)
 {
     if (id >= 1000) {
-        return 0;
+        goto fail;
     }
     if (!m_24de4[id]) {
-        return 0;
+        goto fail;
     }
     if (!m_25d84[id]) {
-        return 0;
+        goto fail;
     }
     unsigned char r = (unsigned char)reason;
     g_net00466550->m_4->Method0046AE90(id, r);
@@ -2641,4 +2641,6 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
     Method00466080();
     Method00465C50();
     return 1;
+fail:
+    return 0;
 }

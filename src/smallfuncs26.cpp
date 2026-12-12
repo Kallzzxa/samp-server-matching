@@ -152,10 +152,10 @@ void Func004AD9B5() { Helper004A33DE(2); }
 // 0x004a8a28 (double exponent-field test)
 int Func004A8A28(double x)
 {
-    if ((((int *)&x)[1] & 0x7ff00000) != 0x7ff00000) {
-        return ((int *)&x)[1] & 0x7ff00000;
+    if ((((int *)&x)[1] & 0x7ff00000) == 0x7ff00000) {
+        return ((int *)&x)[1];
     }
-    return ((int *)&x)[1];
+    return ((int *)&x)[1] & 0x7ff00000;
 }
 #pragma optimize("s", on)
 
@@ -194,11 +194,11 @@ extern "C" void _fassign(int flag, void *dest, const char *value)
 #pragma optimize("y", off)
 extern "C" int _ms_p5_test_fdiv(void)
 {
-    volatile double x;
-    volatile double y;
     volatile double z;
-    y = 3145727.0;
+    volatile double y;
+    volatile double x;
     x = 4195835.0;
+    y = 3145727.0;
     z = x - (x / y) * y;
     if (z > 1.0) {
         return 0;
@@ -429,7 +429,8 @@ extern "C" int _d_inttype(double x)
     }
     double y = Helper004ADF5D(x);
     if (x == y) {
-        y = x / 2.0;
+        static const double two = 2.0;
+        y = x / two;
         if (y == Helper004ADF5D(y)) {
             return 2;
         }
@@ -463,14 +464,12 @@ extern "C" CPtd26 *_getptd(void)
 #pragma optimize("y", off)
 extern "C" int _RoundMan(unsigned int *m, int bit)
 {
-    int i;
+    int i = bit / 32;
     int carry = 0;
-    int b = bit - 1;
-    i = (b + 1) / 32;
-    int s = 31 - (b + 1) % 32;
+    int s = 31 - bit % 32;
     if (m[i] & (1u << s)) {
-        if (!Helper004AD47A(m, b + 1)) {
-            carry = Helper004AD4AC(m, b);
+        if (!Helper004AD47A(m, bit)) {
+            carry = Helper004AD4AC(m, bit - 1);
         }
     }
     m[i] &= (unsigned int)-1 << s;
@@ -594,11 +593,10 @@ extern "C" void _ShrMan(unsigned int *m, int bit)
     unsigned int tmp;
     int words = bit / 32;
     unsigned int carry = 0;
-    bit %= 32;
     for (i = 0; i < 3; i++) {
         tmp = m[i] & ~((unsigned int)-1 << bit);
         m[i] = (m[i] >> bit) | carry;
-        carry = tmp << (32 - bit);
+        carry = tmp << bit;
     }
     for (i = 2; i >= 0; i--) {
         if (i >= words) {

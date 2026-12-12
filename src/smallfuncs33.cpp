@@ -394,14 +394,11 @@ extern char g0047B650_004BE8E4[];
 int Func0047B650(void *amx, int *params)
 {
     CBit0047B650 bs;
-    int x;
-    unsigned short w;
     CByte0047B650 y;
-    w = (unsigned short)params[1];
-    x = w;
+    int x;
+    x = (unsigned short)params[1];
     bs.Write0047B650_0044DF40((char *)&x, 16, 1);
-    w = (unsigned short)params[2];
-    x = w;
+    x = (unsigned short)params[2];
     bs.Write0047B650_0044DF40((char *)&x, 16, 1);
     y.m_0 = (unsigned char)params[3];
     bs.Write0047B650_0044DF40((char *)&y, 8, 1);
@@ -422,8 +419,8 @@ struct CByte0047B730 {
     char _pad[3];
 };
 struct CNet0047B730 {
-    void Send0047B730_00493C10(const char *rpc, CBit0047B730 *bs, int id,
-                               int type);
+    void Send0047B730_00493C10(const char *rpc, CBit0047B730 *bs,
+                               unsigned short id, unsigned char type);
 };
 extern CNet0047B730 *g0047B730_004FC438;
 extern char g0047B730_004BE8E4[];
@@ -431,19 +428,18 @@ extern char g0047B730_004BE8E4[];
 int Func0047B730(void *amx, int *params)
 {
     CBit0047B730 bs;
-    int x;
-    unsigned short w;
     CByte0047B730 y;
-    w = (unsigned short)params[2];
-    x = w;
+    int x;
+    unsigned short sid;
+    x = (unsigned short)params[2];
     bs.Write0047B730_0044DF40((char *)&x, 16, 1);
-    w = (unsigned short)params[3];
-    x = w;
+    x = (unsigned short)params[3];
     bs.Write0047B730_0044DF40((char *)&x, 16, 1);
     y.m_0 = (unsigned char)params[4];
     bs.Write0047B730_0044DF40((char *)&y, 8, 1);
+    sid = (unsigned short)params[1];
     g0047B730_004FC438->Send0047B730_00493C10(
-        g0047B730_004BE8E4, &bs, (unsigned short)params[1], 3);
+        g0047B730_004BE8E4, &bs, sid, 3);
     return 1;
 }
 
@@ -709,17 +705,17 @@ void CUnk00485DB0::Wrap(char *p)
     m_307e = m_3075;
     if (Method004842C0(p)) {
         CBit00485DB0 bs;
-        CByte00485DB0 b;
-        int x;
-        b.m_0 = 0xce;
-        bs.Write((char *)&b, 8, 1);
-        x = m_2d53;
-        bs.Write((char *)&x, 16, 1);
+        union {
+            CByte00485DB0 b;
+            int x;
+        } v;
+        unsigned short w = m_2d53;
+        v.b.m_0 = 0xce;
+        bs.Write((char *)&v.b, 8, 1);
+        v.x = w;
+        bs.Write((char *)&v.x, 16, 1);
         bs.Write2(p, 0x28);
-        {
-            int sid = m_2d53;
-            g_p00485DB0_004FC438->Send00493D40(&bs, sid, 0);
-        }
+        g_p00485DB0_004FC438->Send00493D40(&bs, w, 0);
     }
 }
 
@@ -733,8 +729,10 @@ struct CBit00486270 {
 };
 
 struct CNet00486270 {
-    void SendC00493A40(const char *rpc, CBit00486270 *bs, int id, int type);
-    void Send00493C10(const char *rpc, CBit00486270 *bs, int id, int type);
+    void SendC00493A40(const char *rpc, CBit00486270 *bs,
+                       unsigned short id, unsigned char type);
+    void Send00493C10(const char *rpc, CBit00486270 *bs,
+                      unsigned short id, unsigned char type);
 };
 
 extern CNet00486270 *g_p00486270_004FC438;
@@ -761,15 +759,16 @@ void CUnk00486270::Wrap(int idx)
         memset(&m_2d59[idx], 0, 0x34);
         m_2f61[idx] = 0;
         CBit00486270 bs;
-        int x = m_2d53;
+        unsigned short w = m_2d53;
+        int x = w;
         bs.Write((char *)&x, 16, 1);
         x = idx;
         bs.Write((char *)&x, 32, 1);
         bs.Write0();
         g_p00486270_004FC438->SendC00493A40(g_sz00486270_004BEF74, &bs,
-                                            m_2d53, 2);
+                                            w, 2);
         g_p00486270_004FC438->Send00493C10(g_sz00486270_004BEF74, &bs,
-                                           m_2d53, 2);
+                                           w, 2);
     }
 }
 
@@ -855,9 +854,9 @@ struct CUnk00486480 {
 void CUnk00486480::Wrap(unsigned char a, int b, int c, int d)
 {
     CBit00486480 bs;
-    unsigned char y;
+    CByte00486480 y;
     int x;
-    y = a;
+    y.m_0 = a;
     bs.Write((char *)&y, 8, 1);
     x = b;
     bs.Write((char *)&x, 32, 1);
@@ -1157,8 +1156,8 @@ int __fastcall Func0048966F(CUnk0048966F *self, CPool0048966F *pool)
     int highest = pool->m_highest;
     int i;
     for (i = 0; i <= highest; i++) {
-        if ((unsigned short)i < 1000 && pool->m_pp[i]) {
-            CElem0048966F *e = pool->m_pp2[i];
+        if ((unsigned short)i < 1000 && pool->m_pp[(unsigned short)i]) {
+            CElem0048966F *e = pool->m_pp2[(unsigned short)i];
             if (e && e->m_3022 == self->m_64) {
                 if (e->m_2f95 == 2 || e->m_2f95 == 3) {
                     return 1;
@@ -1334,7 +1333,7 @@ void CUnk0048A870::Wrap()
 // ---- 0x0048a970 (orig: eax=s, esi preset for 0x48a870 call) ----
 struct CUnk0048A970 {
 };
-extern bool Helper0048A950(CUnk0048A970 *s);
+extern int Helper0048A950(CUnk0048A970 *s);
 extern void Helper0048A920(CUnk0048A970 *s);
 static void Helper0048A970_0048A870(CUnk0048A970 *s); // esi = s in orig
 static __declspec(noinline) void Func0048A970(CUnk0048A970 *s)
@@ -1477,7 +1476,7 @@ struct CUnk0048ACA0 {
 
 static void Helper0048ACA0_0048A870(CUnk0048ACA0 *p); // esi = p in orig
 
-__declspec(noinline) void Func0048ACA0(CUnk0048ACA0 *p, int flag)
+static __declspec(noinline) void Func0048ACA0(CUnk0048ACA0 *p, int flag)
 {
     for (unsigned int i = 0; i < p->m_58; i++) {
         p->m_24[i] = 0;
@@ -1507,7 +1506,7 @@ extern void Helper0048AD40_0048AD10(int value, unsigned int array,
                                     unsigned int count);
 extern void Helper0048AD40_0048A850(CUnk0048AD40 *p, int v);
 
-__declspec(noinline) void Func0048AD40(CUnk0048AD40 *p)
+static __declspec(noinline) void Func0048AD40(CUnk0048AD40 *p)
 {
     int v = p->Get0048AD40();
     Helper0048AD40_0048AD10(v, p->m_24, p->m_460);
@@ -1606,8 +1605,8 @@ struct CUnk0048B160 {
 
 static __declspec(noinline) void Func0048B160(CUnk0048B160 *p)
 {
-    p->m_0++;
     p->m_14++;
+    p->m_0++;
     p->m_4++;
     if (p->m_4 == p->m_8) {
         Func0048AD70((CUnk0048AD70 *)p);

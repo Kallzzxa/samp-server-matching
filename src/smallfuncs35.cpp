@@ -235,9 +235,9 @@ NETGAME35(CUnk00493B20)
 void CUnk00493B20::Wrap(int a, int b, unsigned short vehicle,
                         unsigned short except, unsigned char type)
 {
+    struct { unsigned short m_0; CId35 m_2; } pidWrap;
     int highest;
     unsigned short i = 0;
-    CId35 pid;
     if (m_8 && m_c) {
         highest = m_8->m_30d50;
         if (highest >= 0) {
@@ -246,7 +246,7 @@ void CUnk00493B20::Wrap(int a, int b, unsigned short vehicle,
                     m_8->m_25d84[i] && vehicle < 2000 &&
                     m_8->m_25d84[i]->m_53d[vehicle]) {
                     m_40->V32(a, b, 1, 9, type,
-                              *m_40->V58(&pid, i), 0, 0);
+                              *m_40->V58(&pidWrap.m_2, i), 0, 0);
                 }
             } while (++i <= highest);
         }
@@ -304,8 +304,7 @@ void CUnk00493E50::Wrap(int a, unsigned short vehicle,
                 do {
                     if (i < 1000 && m_8->m_24de4[i] && i != except &&
                         m_8->m_25d84[i] &&
-                        *(unsigned char *)((unsigned int)vehicle +
-                                       (unsigned int)m_8->m_25d84[i]->m_53d)) {
+                        vehicle[m_8->m_25d84[i]->m_53d]) {
                         m_40->V7(a, 1, 7, 1, *m_40->V58(&pidWrap.m_2, i), 0);
                     }
                 } while (++i <= highest);
@@ -346,8 +345,6 @@ void CUnk00495280::Wrap(CPacket35 *packet)
 {
     unsigned char a;
     char buf[20];
-    CFilterScripts35 *fs = m_4;
-    CGameMode35 *gm = m_0;
     CPlayerPool35 *pool = m_8;
     CPlayer35 *player = pool->Get(packet->m_0);
     CBit35 bs(packet->m_10, packet->m_8, 0);
@@ -358,9 +355,9 @@ void CUnk00495280::Wrap(CPacket35 *packet)
         bs.Read(buf, 0x12);
         if (player) {
             player->Method004876A0(buf);
-            if (fs && gm) {
-                if (!fs->Method0046BF30(packet->m_0) ||
-                    !gm->Method0046EB60(packet->m_0)) {
+            if (m_4 && m_0) {
+                if (!m_4->Method0046BF30(packet->m_0) ||
+                    !m_0->Method0046EB60(packet->m_0)) {
                     if (m_8->Method00463DA0(packet->m_0)) {
                         player->m_2d55 = 0;
                     }
@@ -512,9 +509,10 @@ extern int g_004C00AC_35;
 
 void Func00497890(CArg00497890 *arg)
 {
+    CPlayerPool35 *pool;
     CId35 pid = arg->m_8;
     CBit35 bs;
-    CPlayerPool35 *pool = g_004FC438_35->m_8;
+    pool = g_004FC438_35->m_8;
     unsigned short id = g_0051C18C_35->V57(pid);
     if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
@@ -903,6 +901,11 @@ struct CStr0049B860 {
         m_buf[0] = 0;
         Assign(other, 0, (unsigned int)-1);
     }
+    ~CStr0049B860() {
+        if (m_cap >= 0x10) {
+            Helper004A1368(m_ptr);
+        }
+    }
     CStr0049B860 &Assign(const CStr0049B860 &other, unsigned int pos,
                          unsigned int count);
 };
@@ -917,11 +920,7 @@ CStr0049B860 CUnk0049B860::Method0049B860(int radix)
 {
     CStr0049B860 s;
     Method0049B5C0(s, radix);
-    CStr0049B860 r(s);
-    if (s.m_cap >= 0x10) {
-        Helper004A1368(s.m_ptr);
-    }
-    return r;
+    return CStr0049B860(s);
 }
 
 // ---- 0x0049d770 (ctor) / 0x0049dbb0 (add element) ----

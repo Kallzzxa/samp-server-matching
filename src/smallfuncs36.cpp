@@ -21,6 +21,21 @@
 
 typedef void (__fastcall *Dtor36)(void *p);
 
+// Member form for outlined __finally funclets: this (ecx) stands
+// in for the parent ebp frame, /Os emits push [ecx+N] / pop ecx.
+struct CFrame36 {
+    void Func004A18F0();
+    void Func004A1952();
+    void Func004A2626();
+    void Func004A2A13();
+    void Func004A334E();
+    void Func004A5B6C();
+    void Func004A5E29();
+    void Func004A6ACF();
+    void Func004A6E98();
+    void Func004A293E(void *cur);
+};
+
 extern void Helper004A39BA(int n);              // _unlock
 extern void Helper0049F49C(void *f);            // _unlock_file
 extern void Helper0049F479(int idx, void *f);   // _lock_file2-ish
@@ -82,12 +97,10 @@ extern void Helper004A1768();                   // _except_handler3
 
 int Func004A17F2()
 {
-    int r = 0;
     CExcReg36 *p = g_pExcChain36;
-    if (p->m_4 == (void *)&Helper004A1768 && p->m_c[3] == p->m_8) {
-        r = 1;
-    }
-    return r;
+    return (p->m_4 == (void *)&Helper004A1768 && p->m_c[3] == p->m_8)
+               ? 1
+               : 0;
 }
 
 // ---- 0x004a1815 (__NLG_Notify1) ----
@@ -105,7 +118,7 @@ void __fastcall Func004A1815(int code)
 void __stdcall Func004A184A(void *ptr, unsigned int size, int count,
                             Dtor36 dtor)
 {
-    volatile int _reserved[3];
+    volatile int _reserved[6];
     __try {
         while (--count >= 0) {
             ptr = (char *)ptr - size;
@@ -137,17 +150,15 @@ void __stdcall Func004A18A8(void *ptr, unsigned int size, int count,
 // ---- 0x004a18f0 (__finally funclet of eh_vector_destructor_iterator) ----
 // Original reads done/ptr/size/count/dtor from the parent ebp frame;
 // static frame-pointer form (frame in eax, same field offsets).
-#pragma optimize("t", on)
-static void Func004A18F0(void *frame)
+void CFrame36::Func004A18F0()
 {
-    if (!((int *)frame)[-7]) {
-        Helper004A184A(((void **)frame)[2],
-                       (unsigned int)((int *)frame)[3],
-                       ((int *)frame)[4],
-                       (Dtor36)((void **)frame)[5]);
+    if (!((int *)this)[-7]) {
+        Helper004A184A(((void **)this)[2],
+                       (unsigned int)((int *)this)[3],
+                       ((int *)this)[4],
+                       (Dtor36)((void **)this)[5]);
     }
 }
-#pragma optimize("s", on)
 
 // ---- 0x004a1908 (`eh_vector_constructor_iterator') ----
 void __stdcall Func004A1908(void *ptr, unsigned int size, int count,
@@ -171,26 +182,22 @@ void __stdcall Func004A1908(void *ptr, unsigned int size, int count,
 // ---- 0x004a1952 (__finally funclet of eh_vector_constructor_iterator) ----
 // Original reads done/ptr/size/i/dtor from the parent ebp frame;
 // static frame-pointer form (frame in eax, same field offsets).
-#pragma optimize("t", on)
-static void Func004A1952(void *frame)
+void CFrame36::Func004A1952()
 {
-    if (!((int *)frame)[-8]) {
-        Helper004A184A(((void **)frame)[2],
-                       (unsigned int)((int *)frame)[3],
-                       ((int *)frame)[-7],
-                       (Dtor36)((void **)frame)[6]);
+    if (!((int *)this)[-8]) {
+        Helper004A184A(((void **)this)[2],
+                       (unsigned int)((int *)this)[3],
+                       ((int *)this)[-7],
+                       (Dtor36)((void **)this)[6]);
     }
 }
-#pragma optimize("s", on)
 
 // ---- 0x004a1d62 (call unlock(8) funclet) ----
-#pragma optimize("g", off)
+#pragma optimize("s", on)
 void Func004A1D62()
 {
     Helper004A2804();
 }
-#pragma optimize("g", on)
-#pragma optimize("s", on)
 
 // ---- SEH unlock funclets ----
 // Originals take the FILE*/fd in esi/ebx (parent frame register) or
@@ -204,17 +211,19 @@ static void Func004A23B8(void *f)
     Helper0049F49C(f);
 }
 
-// 0x004a2626: push [ebp-0x1c]; call _unlock_file
-static void Func004A2626(void *frame)
+// 0x004a2626: push [ebp-0x1c]; call _unlock_file (member form)
+#pragma optimize("s", on)
+void CFrame36::Func004A2626()
 {
-    Helper0049F49C(*(void **)((char *)frame - 0x1c));
+    Helper0049F49C(*(void **)((char *)this - 0x1c));
 }
 
-// 0x004a2a13: push [ebp-0x20]; call _unlock_file
-static void Func004A2A13(void *frame)
+// 0x004a2a13: push [ebp-0x20]; call _unlock_file (member form)
+void CFrame36::Func004A2A13()
 {
-    Helper0049F49C(*(void **)((char *)frame - 0x20));
+    Helper0049F49C(*(void **)((char *)this - 0x20));
 }
+#pragma optimize("t", on)
 
 
 // 0x004a383c / 0x004a3900 / 0x004a623c / 0x004a68bf / 0x004a6fa3 /
@@ -250,30 +259,25 @@ static void Func004AC13E(int fd)
 }
 
 // 0x004a5b6c / 0x004a5e29: push [ebp+8]; call _unlock_file
-static void Func004A5B6C(void *frame)
+// (member form)
+#pragma optimize("s", on)
+void CFrame36::Func004A5B6C()
 {
-    Helper0049F49C(*(void **)((char *)frame + 8));
+    Helper0049F49C(*(void **) ((char *)this + 8));
 }
 
-static void Func004A5E29(void *frame)
+void CFrame36::Func004A5E29()
 {
-    Helper0049F49C(*(void **)((char *)frame + 8));
+    Helper0049F49C(*(void **) ((char *)this + 8));
 }
 
-
-struct CFrame36 {
-    void Func004A334E();
-    void Func004A6ACF();
-};
-
-// 0x004a6e98 (__finally funclet of _sopen)
-static void Func004A6E98(int *frame)
+// 0x004a6e98 (__finally funclet of _sopen, member form)
+void CFrame36::Func004A6E98()
 {
-    if (frame[-7] != 0) {
-        Helper004AC340(frame[-8]);
+    if (((int *)this)[-7] != 0) {
+        Helper004AC340(((int *)this)[-8]);
     }
 }
-#pragma optimize("s", on)
 
 // 0x004a334e (__finally funclet of _puts): push esi; push 1;
 // member form (this in ecx) under /Os for pop-ecx cleanup.
@@ -345,14 +349,12 @@ double Func004A271D(double x)
 
 // ---- 0x004a293e (__finally funclet: unlock(8) if changed) ----
 // Original compares [ebp+0x10] against edi.
-#pragma optimize("t", on)
-static void Func004A293E(void *frame, void *cur)
+void CFrame36::Func004A293E(void *cur)
 {
-    if (((void **)frame)[4] != cur) {
+    if (((void **)this)[4] != cur) {
         Helper004A39BA(8);
     }
 }
-#pragma optimize("s", on)
 
 // ---- 0x004afe51 (__finally funclet: unlock(ecx) if changed) ----
 // Original compares [ebp-0x1c] against ecx: static frame pointer
@@ -417,18 +419,10 @@ int Func004A68F0(void *p)
 }
 
 // ---- 0x004a6e53 (_sopen) ----
-#pragma optimize("t", on)
-__declspec(noinline) static int Helper004A6B6C(int *flag, int *fh,
-                                               const char *name,
-                                               int oflag, int pmode,
-                                               void *shflag)
-{
-    if (shflag) {
-        return *flag + *fh + name[0] + oflag + pmode;
-    }
-    return *flag + *fh + name[0] + oflag + pmode + 1;
-}
-#pragma optimize("s", on)
+struct CUnk004A6B6C {
+    int Call(int *flag, int *fh, const char *name, int oflag,
+             int pmode);
+};
 
 extern "C" int _sopen(const char *name, int oflag, int shflag, int pmode)
 {
@@ -436,8 +430,8 @@ extern "C" int _sopen(const char *name, int oflag, int shflag, int pmode)
     int fh;
     int r;
     __try {
-        r = Helper004A6B6C(&flag, &fh, name, oflag, pmode,
-                            (void *)shflag);
+        r = ((CUnk004A6B6C *)shflag)->Call(&flag, &fh, name, oflag,
+                                            pmode);
     } __finally {
         if (flag) {
             Helper004AC340(fh);
@@ -495,7 +489,7 @@ static int Func004A89CC(int code)
     if (code & 0x80000) {
         return 7;
     }
-    (void)(g_004C4510 + g_004C4510);
+    (void)g_004C4510;
     return 1;
 }
 #pragma optimize("s", on)
@@ -503,8 +497,12 @@ static int Func004A89CC(int code)
 // ---- 0x004a89e5 (__fload_withFB: double* in edx, value in st(0)) ----
 extern double Helper004A89E5Load(unsigned int hi, unsigned int lo);
 
-double Func004A89E5(const double *p)
+#pragma optimize("t", on)
+static double Func004A89E5(const double *a, const double *b,
+                           const double *p)
 {
+    (void)a;
+    (void)b;
     unsigned int hi = ((const unsigned int *)p)[1];
     if ((hi & 0x7ff00000) != 0x7ff00000) {
         return *p;
@@ -512,6 +510,7 @@ double Func004A89E5(const double *p)
     return Helper004A89E5Load(hi | 0x7fff0000,
                               ((const unsigned int *)p)[0]);
 }
+#pragma optimize("s", on)
 
 // ---- 0x004a8a4b (__math_exit) ----
 // Original takes the saved control word at [esp], error code in
@@ -555,14 +554,15 @@ void Func004A961B(CReg36 *pEstablisher, void *pThrow,
                   CFuncInfo36 *pFuncInfo, int targetState)
 {
     (void)pThrow;
+    CFuncInfo36 *funcInfo = pFuncInfo;
     int state = pEstablisher->m_8;
     Helper004A577D()->m_84++;
     __try {
         while (state != targetState) {
-            if (state <= -1 || state >= pFuncInfo->m_4) {
+            if (state <= -1 || state >= funcInfo->m_4) {
                 Helper004A9E8D();
             }
-            CUnwindEntry36 *entry = &pFuncInfo->m_8[state];
+            CUnwindEntry36 *entry = &funcInfo->m_8[state];
             state = entry->m_0;
             __try {
                 if (entry->m_4) {
@@ -602,7 +602,7 @@ void Func004A96E9(CExcept36 *pExcept, int flag)
     if (pExcept && pExcept->m_1c->m_4) {
         __try {
             Helper004A139D(pExcept->m_18, pExcept->m_1c->m_4);
-        } __except (1) {
+        } __finally {
         }
     }
 }
@@ -679,7 +679,7 @@ extern __declspec(dllimport) void *__stdcall Import004B20AC(
 
 extern "C" int __crtInitCritSecAndSpinCount(void *p, int spin)
 {
-    volatile int reserved;
+    volatile int reserved[2];
     void *module;
     int r;
     if (!g_0051C5BC) {
@@ -745,12 +745,12 @@ void CAnchor36::EbxD(int n)
 
 void CAnchor36::Ecx()
 {
-    Func004A2626(this);
-    Func004A2A13(this);
-    Func004A5B6C(this);
-    Func004A5E29(this);
-    Func004A6E98((int *)this);
-    Func004A293E(this, this);
+    ((CFrame36 *)this)->Func004A2626();
+    ((CFrame36 *)this)->Func004A2A13();
+    ((CFrame36 *)this)->Func004A5B6C();
+    ((CFrame36 *)this)->Func004A5E29();
+    ((CFrame36 *)this)->Func004A6E98();
+    ((CFrame36 *)this)->Func004A293E(this);
 }
 
 void CAnchor36::Afe51(int cur)
@@ -812,8 +812,9 @@ int AnchorSmallfuncs36C(int i)
 
 int AnchorSmallfuncs36(double *x, int n)
 {
-    Func004A18F0(x);
-    Func004A1952(x);
+    ((CFrame36 *)x)->Func004A18F0();
+    ((CFrame36 *)x)->Func004A1952();
+    *x = Func004A89E5(x, x, x);
     *x = Func004A2630(*x);
     *x = Func004A2700(*x);
     *x = Func004A7A10(*x, *x);

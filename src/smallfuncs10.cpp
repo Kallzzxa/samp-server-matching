@@ -59,29 +59,29 @@ struct CUnk0045B7D0 {
 
 int CUnk0045B7D0::Find(void *key, unsigned char *found)
 {
-    if (m_count) {
-        int hi = m_count - 1;
-        int mid = m_count / 2;
-        int lo = 0;
-        int r;
-        do {
-            r = Helper0045B000(key, &m_arr[mid]);
-            if (!r) {
-                *found = 1;
-                return mid;
-            }
-            if (r < 0) {
-                hi = mid - 1;
-            } else {
-                lo = mid + 1;
-            }
-            mid = (hi - lo) / 2 + lo;
-        } while (lo <= hi);
+    if (!m_count) {
         *found = 0;
-        return lo;
+        return 0;
     }
+    int hi = m_count - 1;
+    int mid = m_count / 2;
+    int lo = 0;
+    int r;
+    do {
+        r = Helper0045B000(key, &m_arr[mid]);
+        if (!r) {
+            *found = 1;
+            return mid;
+        }
+        if (r < 0) {
+            hi = mid - 1;
+        } else {
+            lo = mid + 1;
+        }
+        mid = (hi - lo) / 2 + lo;
+    } while (lo <= hi);
     *found = 0;
-    return 0;
+    return lo;
 }
 
 // 0x0045c620
@@ -95,29 +95,29 @@ struct CUnk0045C620 {
 
 int CUnk0045C620::Find(void *key, unsigned char *found)
 {
-    if (m_count) {
-        int hi = m_count - 1;
-        int mid = m_count / 2;
-        int lo = 0;
-        int r;
-        do {
-            r = Helper0045BDC0(key, &m_arr[mid]);
-            if (!r) {
-                *found = 1;
-                return mid;
-            }
-            if (r < 0) {
-                hi = mid - 1;
-            } else {
-                lo = mid + 1;
-            }
-            mid = (hi - lo) / 2 + lo;
-        } while (lo <= hi);
+    if (!m_count) {
         *found = 0;
-        return lo;
+        return 0;
     }
+    int hi = m_count - 1;
+    int mid = m_count / 2;
+    int lo = 0;
+    int r;
+    do {
+        r = Helper0045BDC0(key, &m_arr[mid]);
+        if (!r) {
+            *found = 1;
+            return mid;
+        }
+        if (r < 0) {
+            hi = mid - 1;
+        } else {
+            lo = mid + 1;
+        }
+        mid = (hi - lo) / 2 + lo;
+    } while (lo <= hi);
     *found = 0;
-    return 0;
+    return lo;
 }
 
 // 0x0045c790
@@ -131,29 +131,29 @@ struct CUnk0045C790 {
 
 int CUnk0045C790::Find(void *key, unsigned char *found)
 {
-    if (m_count) {
-        int hi = m_count - 1;
-        int mid = m_count / 2;
-        int lo = 0;
-        int r;
-        do {
-            r = Helper0045B860(key, &m_arr[mid]);
-            if (!r) {
-                *found = 1;
-                return mid;
-            }
-            if (r < 0) {
-                hi = mid - 1;
-            } else {
-                lo = mid + 1;
-            }
-            mid = (hi - lo) / 2 + lo;
-        } while (lo <= hi);
+    if (!m_count) {
         *found = 0;
-        return lo;
+        return 0;
     }
+    int hi = m_count - 1;
+    int mid = m_count / 2;
+    int lo = 0;
+    int r;
+    do {
+        r = Helper0045B860(key, &m_arr[mid]);
+        if (!r) {
+            *found = 1;
+            return mid;
+        }
+        if (r < 0) {
+            hi = mid - 1;
+        } else {
+            lo = mid + 1;
+        }
+        mid = (hi - lo) / 2 + lo;
+    } while (lo <= hi);
     *found = 0;
-    return 0;
+    return lo;
 }
 
 // 0x00462e50
@@ -167,29 +167,29 @@ struct CUnk00462E50 {
 
 int CUnk00462E50::Find(void *key, unsigned char *found)
 {
-    if (m_count) {
-        int hi = m_count - 1;
-        int mid = m_count / 2;
-        int lo = 0;
-        int r;
-        do {
-            r = Helper00462DE0(key, &m_arr[mid]);
-            if (!r) {
-                *found = 1;
-                return mid;
-            }
-            if (r < 0) {
-                hi = mid - 1;
-            } else {
-                lo = mid + 1;
-            }
-            mid = (hi - lo) / 2 + lo;
-        } while (lo <= hi);
+    if (!m_count) {
         *found = 0;
-        return lo;
+        return 0;
     }
+    int hi = m_count - 1;
+    int mid = m_count / 2;
+    int lo = 0;
+    int r;
+    do {
+        r = Helper00462DE0(key, &m_arr[mid]);
+        if (!r) {
+            *found = 1;
+            return mid;
+        }
+        if (r < 0) {
+            hi = mid - 1;
+        } else {
+            lo = mid + 1;
+        }
+        mid = (hi - lo) / 2 + lo;
+    } while (lo <= hi);
     *found = 0;
-    return 0;
+    return lo;
 }
 
 // 0x0045c580
@@ -535,14 +535,14 @@ struct CUnk00465EA0 {
 
 void CUnk00465EA0::Wrap(int id)
 {
+    unsigned short i = 0;
     int highest = m_highest;
     if (highest >= 0) {
-        unsigned short i = 0;
         do {
             if ((unsigned short)i != (unsigned short)id && m_pp[i]) {
                 CElem00465EA0 *e = m_pp2[i];
                 if (e && (unsigned short)id < 1000 &&
-                    *(unsigned char *)((unsigned short)id + (char *)e +
+                    *(unsigned char *)((char *)e + (unsigned short)id +
                                        0x155)) {
                     e->Helper(id);
                 }
@@ -560,8 +560,8 @@ struct CUnk0049CD20 {
 
 int CUnk0049CD20::Wrap(int arg)
 {
-    int buf[200];
     int result = 0;
+    int buf[200];
     Helper(arg, buf);
     memcpy(m_arr, buf, 400);
     for (int i = 100; i < 200; i++) {
@@ -629,6 +629,7 @@ struct CUnk0045B930 {
 unsigned char __stdcall Func0045B930(unsigned short key, CUnk0045B930 *p,
                                      int *out)
 {
+    int *o = out;
     int lo = 0;
     int hi = p->m_4 - 1;
     int mid = p->m_4 / 2;
@@ -641,12 +642,12 @@ unsigned char __stdcall Func0045B930(unsigned short key, CUnk0045B930 *p,
         }
         mid = (hi - lo) / 2 + lo;
         if (lo > hi) {
-            *out = lo;
+            *o = lo;
             return 0;
         }
         value = p->m_arr[mid];
     }
-    *out = mid;
+    *o = mid;
     return 1;
 }
 
@@ -664,17 +665,25 @@ struct CUnk00483690 {
 int CUnk00483690::Wrap(void *src)
 {
     void *pool = g_pNetGame->m_c;
-    if (pool) {
-        if (*(unsigned short *)src < 2000 &&
-            *(void **)((char *)pool + *(unsigned short *)src * 4 + 0x2014) &&
-            *(unsigned short *)src < 2000 &&
-            *(void **)((char *)pool + *(unsigned short *)src * 4 + 0x3f54)) {
-            memcpy(m_buf, src, 0x43);
-            m_2f91 = 1;
-            return 1;
-        }
+    if (!pool) {
+        return 0;
     }
-    return 0;
+    unsigned short id = *(unsigned short *)src;
+    if (id >= 2000) {
+        return 0;
+    }
+    if (!*(void **)((char *)pool + id * 4 + 0x2014)) {
+        return 0;
+    }
+    if (id >= 2000) {
+        return 0;
+    }
+    if (!*(void **)((char *)pool + id * 4 + 0x3f54)) {
+        return 0;
+    }
+    memcpy(m_buf, src, 0x43);
+    m_2f91 = 1;
+    return 1;
 }
 
 // 0x00463f80
@@ -687,14 +696,14 @@ struct CElem00463F80 {
 
 void __stdcall Func00463F80(int id)
 {
+    int i = 0;
     CPlayerPoolShared *pool = g_pNetGame->m_8;
     if (pool) {
-        int i = 0;
         do {
             if ((unsigned short)i < 1000 && pool->m_pp[(unsigned short)i]) {
                 CElem00463F80 *e = (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
                 if (e && (unsigned short)id < 1024 &&
-                    *(unsigned char *)((unsigned short)id + (char *)e +
+                    *(unsigned char *)((char *)e + (unsigned short)id +
                                        0x14dd)) {
                     e->Helper(id);
                 }
@@ -713,14 +722,14 @@ struct CElem00463FF0 {
 
 void __stdcall Func00463FF0(int id)
 {
+    int i = 0;
     CPlayerPoolShared *pool = g_pNetGame->m_8;
     if (pool) {
-        int i = 0;
         do {
             if ((unsigned short)i < 1000 && pool->m_pp[(unsigned short)i]) {
                 CElem00463FF0 *e = (CElem00463FF0 *)pool->m_pp2[(unsigned short)i];
                 if (e && (unsigned short)id < 1024 &&
-                    *(unsigned char *)((unsigned short)id + (char *)e +
+                    *(unsigned char *)((char *)e + (unsigned short)id +
                                        0x14dd)) {
                     e->Helper(id);
                 e->Helper2(id);
@@ -811,7 +820,8 @@ void CUnk00489A70::Wrap(unsigned short id, unsigned char flag)
     m_b10a = flag;
     m_bf6 = flag != 0;
     CScript00489A70 *script = (CScript00489A70 *)g_pNetGame->m_0;
-    if (script && g_pNetGame->m_4) {
+    void *other = g_pNetGame->m_4;
+    if (script && other) {
         if (!Helper0046D000(id, m_w64, flag)) {
             script->Helper(id, m_w64, m_b10a);
         }
@@ -843,20 +853,20 @@ struct CUnk00483A20 {
 
 void CUnk00483A20::Wrap(int id)
 {
-    id = (unsigned short)id;
-    if (!m_flag[id]) {
+    unsigned short uid = (unsigned short)id;
+    if (!m_flag[uid]) {
         return;
     }
-    int w = m_w2d53;
+    unsigned short w = m_w2d53;
     ((CPool00483A20 *)g_pNetGame->m_c)->Helper(id, w);
-    m_flag[id] = 0;
+    m_flag[uid] = 0;
     m_count--;
     CScript00483A20 *script = (CScript00483A20 *)g_pNetGame->m_0;
     if (g_pNetGame->m_4) {
-        ((CScript00483A20 *)g_pNetGame->m_4)->Helper(id, m_w2d53);
+        ((CScript00483A20 *)g_pNetGame->m_4)->Helper(uid, m_w2d53);
     }
     if (script) {
-        script->Helper(id, m_w2d53);
+        script->Helper(uid, m_w2d53);
     }
 }
 
@@ -888,20 +898,20 @@ void CUnk00483C10::Wrap(int id)
     if (!g_pNetGame->m_8) {
         return;
     }
-    id = (unsigned short)id;
-    if (!m_flag[id]) {
+    unsigned short uid = (unsigned short)id;
+    if (!m_flag[uid]) {
         return;
     }
-    int w = m_w2d53;
+    unsigned short w = m_w2d53;
     ((CPool00483C10 *)g_pNetGame->m_8)->Helper(id, w);
-    m_flag[id] = 0;
+    m_flag[uid] = 0;
     m_count--;
     CScript00483C10 *script = (CScript00483C10 *)g_pNetGame->m_0;
     if (g_pNetGame->m_4) {
-        ((CScript00483C10 *)g_pNetGame->m_4)->Helper(id, m_w2d53);
+        ((CScript00483C10 *)g_pNetGame->m_4)->Helper(uid, m_w2d53);
     }
     if (script) {
-        script->Helper(id, m_w2d53);
+        script->Helper(uid, m_w2d53);
     }
 }
 
@@ -939,17 +949,17 @@ void CUnk00483DF0::Wrap(int id)
     if (m_count > 0x32) {
         return;
     }
-    id = (unsigned short)id;
-    int w = m_w2d53;
+    unsigned short uid = (unsigned short)id;
+    unsigned short w = m_w2d53;
     ((CPool00483DF0 *)g_pNetGame->m_28)->Helper(id, w);
-    m_flag[id]++;
+    m_flag[uid]++;
     m_count++;
     CScript00483DF0 *script = (CScript00483DF0 *)g_pNetGame->m_0;
     if (g_pNetGame->m_4) {
-        ((CScript00483DF0 *)g_pNetGame->m_4)->Helper(id, m_w2d53);
+        ((CScript00483DF0 *)g_pNetGame->m_4)->Helper(uid, m_w2d53);
     }
     if (script) {
-        script->Helper(id, m_w2d53);
+        script->Helper(uid, m_w2d53);
     }
 }
 
@@ -984,23 +994,23 @@ void CUnk00483B80::Wrap(int id)
     if (!g_pNetGame->m_8) {
         return;
     }
-    id = (unsigned short)id;
-    if (m_flag[id]) {
+    unsigned short uid = (unsigned short)id;
+    if (m_flag[uid]) {
         return;
     }
     if (m_count > 200) {
         return;
     }
-    int w = m_w2d53;
+    unsigned short w = m_w2d53;
     ((CPool00483B80 *)g_pNetGame->m_8)->Helper(id, w);
-    m_flag[id]++;
+    m_flag[uid]++;
     m_count++;
     CScript00483B80 *script = (CScript00483B80 *)g_pNetGame->m_0;
     if (g_pNetGame->m_4) {
-        ((CScript00483B80 *)g_pNetGame->m_4)->Helper(id, m_w2d53);
+        ((CScript00483B80 *)g_pNetGame->m_4)->Helper(uid, m_w2d53);
     }
     if (script) {
-        script->Helper(id, m_w2d53);
+        script->Helper(uid, m_w2d53);
     }
 }
 
@@ -1032,17 +1042,17 @@ void CUnk00483E70::Wrap(int id)
     if (!g_pNetGame->m_28) {
         return;
     }
-    id = (unsigned short)id;
-    int w = m_w2d53;
+    unsigned short uid = (unsigned short)id;
+    unsigned short w = m_w2d53;
     ((CPool00483E70 *)g_pNetGame->m_28)->Helper(id, w);
-    m_flag[id] = 0;
+    m_flag[uid] = 0;
     m_count--;
     CScript00483E70 *script = (CScript00483E70 *)g_pNetGame->m_0;
     if (g_pNetGame->m_4) {
-        ((CScript00483E70 *)g_pNetGame->m_4)->Helper(id, m_w2d53);
+        ((CScript00483E70 *)g_pNetGame->m_4)->Helper(uid, m_w2d53);
     }
     if (script) {
-        script->Helper(id, m_w2d53);
+        script->Helper(uid, m_w2d53);
     }
 }
 
@@ -1063,17 +1073,20 @@ struct CUnk00487F60 {
 
 int CUnk00487F60::Wrap(unsigned short id)
 {
-    if (id < 1024 && m_pp[id]) {
-        CElem00487F60 *e = (CElem00487F60 *)((char *)this + id * 0x21);
-        if (*(void **)e) {
-            free(*(void **)e);
-        }
-        Helper(id);
-        memset(e, 0, 0x21);
-        m_pp[id] = 0;
-        return 1;
+    if (id >= 1024) {
+        return 0;
     }
-    return 0;
+    if (!m_pp[id]) {
+        return 0;
+    }
+    CElem00487F60 *e = (CElem00487F60 *)((char *)this + id * 0x21);
+    if (*(void **)e) {
+        free(*(void **)e);
+    }
+    Helper(id);
+    memset(e, 0, 0x21);
+    m_pp[id] = 0;
+    return 1;
 }
 
 // 0x00464180
@@ -1099,15 +1112,18 @@ struct CUnk00464180 {
 int CUnk00464180::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int a5)
 {
     void *pool = g_pNetGame->m_c;
-    if (a1 < 1024 && m_pp[a1] && pool && a2 < 2000 &&
-        *(void **)((char *)pool + a2 * 4 + 0x2014)) {
-        CElem00464180 *e = &m_elem[a1];
-        e->m_word = a2;
-        e->m_8 = a3;
-        e->m_c = a4;
-        e->m_10 = a5;
-        Helper00463FF0(a1);
-        return 1;
+    if (a1 < 1024) {
+        void *pp = m_pp[a1];
+        if (pp && pool && a2 < 2000 &&
+            *(void **)((char *)pool + a2 * 4 + 0x2014)) {
+            char *e = (char *)this + a1 * 0x21;
+            *(unsigned short *)(e + 0x101f) = a2;
+            *(int *)(e + 0x1008) = a3;
+            *(int *)(e + 0x100c) = a4;
+            *(int *)(e + 0x1010) = a5;
+            Helper00463FF0(a1);
+            return 1;
+        }
     }
     return 0;
 }
@@ -1136,15 +1152,18 @@ struct CUnk004640F0 {
 int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int a5)
 {
     void *pool = g_pNetGame->m_8;
-    if (a1 < 1024 && m_pp[a1] && pool && a2 < 1000 &&
-        *(void **)((char *)pool + a2 * 4 + 0x24de4)) {
-        CElem004640F0 *e = &m_elem[a1];
-        e->m_word = a2;
-        e->m_8 = a3;
-        e->m_c = a4;
-        e->m_10 = a5;
-        Helper00463FF0(a1);
-        return 1;
+    if (a1 < 1024) {
+        void *pp = m_pp[a1];
+        if (pp && pool && a2 < 1000 &&
+            *(void **)((char *)pool + a2 * 4 + 0x24de4)) {
+            char *e = (char *)this + a1 * 0x21;
+            *(unsigned short *)(e + 0x101d) = a2;
+            *(int *)(e + 0x1008) = a3;
+            *(int *)(e + 0x100c) = a4;
+            *(int *)(e + 0x1010) = a5;
+            Helper00463FF0(a1);
+            return 1;
+        }
     }
     return 0;
 }
@@ -1167,18 +1186,21 @@ struct CUnk00464210 {
 
 int CUnk00464210::Wrap(unsigned short id)
 {
-    if (id < 1024 && m_pp[id]) {
-        CElem00464210 *e =
-            (CElem00464210 *)((char *)this + id * 0x21 + 0x1000);
-        if (*(void **)e) {
-            free(*(void **)e);
-        }
-        e->Helper(id);
-        memset(e, 0, 0x21);
-        m_pp[id] = 0;
-        return 1;
+    if (id >= 1024) {
+        return 0;
     }
-    return 0;
+    if (!m_pp[id]) {
+        return 0;
+    }
+    CElem00464210 *e =
+        (CElem00464210 *)((char *)this + id * 0x21 + 0x1000);
+    if (*(void **)e) {
+        free(*(void **)e);
+    }
+    e->Helper(id);
+    memset(e, 0, 0x21);
+    m_pp[id] = 0;
+    return 1;
 }
 
 // 0x004677d0
@@ -1201,11 +1223,13 @@ int CUnk004677D0::Wrap(unsigned short id)
     if (id < 2000 && m_pp[id]) {
         CElem004677D0 *e = m_pp2[id];
         if (e) {
-            ((unsigned char *)this)[(unsigned char)(e->m_b82 + 0x70)]--;
+            unsigned char idx = (unsigned char)(e->m_b82 + 0x70);
+            ((unsigned char *)this)[idx]--;
+            CElem004677D0 *e2 = m_pp2[id];
             m_pp[id] = 0;
-            if (m_pp2[id]) {
-                e->Helper();
-                operator delete(e);
+            if (e2) {
+                e2->Helper();
+                operator delete(e2);
             }
             m_pp2[id] = 0;
             UpdateHighest();
@@ -1225,7 +1249,7 @@ struct CUnk004656C0 {
     int Wrap(unsigned short a1, unsigned short a2);
 };
 
-int CUnk004656C0::Wrap(unsigned short a1, unsigned short a2)
+int CUnk004656C0::Wrap(unsigned short a2, unsigned short a1)
 {
     if (*(void **)((char *)this + a1 * 4 + 0x7a1200)) {
         CElem004656C0 **pp = &m_arr[(a2 + 1001) * 2000 + a1];
@@ -1236,11 +1260,10 @@ int CUnk004656C0::Wrap(unsigned short a1, unsigned short a2)
             operator delete(e);
             *pp = 0;
             CElem004656C0 **q = &m_arr[a1];
-            for (int i = 0; i < 1000; i++) {
+            for (int i = 0; i < 1000; i++, q += 2000) {
                 if (*q) {
                     return 1;
                 }
-                q += 2000;
             }
             *(void **)((char *)this + a1 * 4 + 0x7a1200) = 0;
             return 1;
@@ -1307,16 +1330,16 @@ int CUnk00465960::Wrap(int id)
 {
     CUnk00465960 *self = this;
     if (id < 4096 && m_used[id]) {
+        int i = 0;
         CPlayerPoolShared *pool = g_pNetGame->m_8;
         if (pool) {
-            int i = 0;
             do {
                 if ((unsigned short)i < 1000 &&
                     pool->m_pp[(unsigned short)i]) {
                     CElem00465960 *e =
                         (CElem00465960 *)pool->m_pp2[(unsigned short)i];
                     if (e && (unsigned short)id < 1000 &&
-                        *(unsigned char *)((unsigned short)id + (char *)e +
+                        *(unsigned char *)((char *)e + (unsigned short)id +
                                            0x18dd)) {
                         e->Helper(id);
                     }
@@ -1332,20 +1355,21 @@ int CUnk00465960::Wrap(int id)
 }
 
 // 0x004707e0
+struct CVec004707E0 { int m_0; int m_4; int m_8; };
+
 struct CPool004707E0 {
-    int Helper(int a1, int a2, int a3, int a4, int a5, int a6);
+    int Helper(int a1, int a2, CVec004707E0 v, int a6);
 };
 
 int Func004707E0(void *amx, int *params)
 {
-    struct { int m_0; int m_4; int m_8; } v;
+    CVec004707E0 v;
     v.m_0 = params[3];
     v.m_4 = params[4];
     v.m_8 = params[5];
     CPool004707E0 *pool = (CPool004707E0 *)g_pNetGame->m_10;
     if (pool) {
-        return pool->Helper(params[1], params[2], v.m_0, v.m_4, v.m_8,
-                             params[6]) != -1;
+        return pool->Helper(params[1], params[2], v, params[6]) != -1;
     }
     return 0;
 }
@@ -1579,22 +1603,21 @@ extern void Helper00495CC0(void *net, int a, char *buf);
 
 int Func00471C40(void *amx, int *params)
 {
-    char *str;
-    int len;
+    struct { char *str; int len; } v;
     int *p = params;
     Helper00403100(amx, params[2], (int *)&params);
-    Helper004031D0((int)params, &len);
-    if (len > 0) {
-        str = (char *)_alloca(len + 1);
-        if (str) {
-            Helper00403350(str, (int)params, 0, len + 1);
+    Helper004031D0((int)params, &v.len);
+    if (v.len > 0) {
+        v.str = (char *)_alloca(v.len + 1);
+        if (v.str) {
+            Helper00403350(v.str, (int)params, 0, v.len + 1);
         } else {
-            str = g_buf00471C40;
+            v.str = g_buf00471C40;
         }
     } else {
-        str = g_buf00471C40;
+        v.str = g_buf00471C40;
     }
-    Helper00495CC0(g_pNetGame, p[1], str);
+    Helper00495CC0(g_pNetGame, p[1], v.str);
     return 1;
 }
 
@@ -1606,21 +1629,20 @@ extern int Helper0046FCB0(void *amx, int a, int r);
 
 int Func004774C0(void *amx, int *params)
 {
-    char *str;
-    int len;
+    struct { char *str; int len; } v;
     int *p = params;
     Helper00403100(amx, params[1], (int *)&params);
-    Helper004031D0((int)params, &len);
-    if (len > 0) {
-        str = (char *)_alloca(len + 1);
-        if (str) {
-            Helper00403350(str, (int)params, 0, len + 1);
+    Helper004031D0((int)params, &v.len);
+    if (v.len > 0) {
+        v.str = (char *)_alloca(v.len + 1);
+        if (v.str) {
+            Helper00403350(v.str, (int)params, 0, v.len + 1);
         } else {
-            str = 0;
+            v.str = 0;
         }
     } else {
-        str = 0;
+        v.str = 0;
     }
-    int r = ((CConsole004774C0 *)g_pConsole)->Helper(str, p[3]);
+    int r = ((CConsole004774C0 *)g_pConsole)->Helper(v.str, p[3]);
     return Helper0046FCB0(amx, p[2], r);
 }

@@ -85,6 +85,7 @@ void Func00452CA0(CBig4 *a, CBig4 *b, CBig4 *q, CBig4 *r);
 void Func00452F60(CBig8 *a, CBig8 *b, CBig8 *q, CBig8 *r);
 void Func004530F0(CBig4 *a, CBig4 *b, CBig4 *r);
 void Func00453EF0(CBig8 *a, CBig8 *out, int x, int y, int z);
+void Func00453EF0(CBig8 *a, CBig8 *out);
 void Func00454160(CBig8 *a, CBig8 *b);
 void Func00454880(CBig4 *a, CBig4 *e, CBig4 *n, CBig4 *out);
 void Func00457200(CBig8 *a, CBig8 *b);
@@ -196,8 +197,9 @@ void Func00452770(CBig16 *a, CBig16 *b, CBig16 *r)
             goto done;
         }
     }
-    if (Helper004513A0(&t, r))
-        return;
+    if (!Helper004513A0(&t, r))
+        goto done;
+    return;
 done:
     while (bits) {
         if (!Helper004513A0(&t, r))
@@ -245,8 +247,9 @@ void Func004528C0(CBig8 *a, CBig8 *b, CBig8 *r)
             goto done;
         }
     }
-    if (Helper004512C0(&t, r))
-        return;
+    if (!Helper004512C0(&t, r))
+        goto done;
+    return;
 done:
     while (bits) {
         if (!Helper004512C0(&t, r))
@@ -384,7 +387,7 @@ void Func004530F0(CBig4 *a, CBig4 *b, CBig4 *r)
     int bits = 1;
     CBig4 t = *b;
     *r = *a;
-    if ((int)t.m[3] >= 0) {
+    if (!(t.m[3] & 0x80000000)) {
         if (Helper00450FF0(r, &t)) {
             int i;
             for (i = 3; i >= 0; i--) {
@@ -403,7 +406,7 @@ void Func004530F0(CBig4 *a, CBig4 *b, CBig4 *r)
                     bits++;
                 }
             }
-            while ((int)t.m[3] >= 0 && Helper00450FF0(r, &t)) {
+            while (!(t.m[3] & 0x80000000) && Helper00450FF0(r, &t)) {
                 Helper004517B0(&t);
                 bits++;
             }
@@ -416,8 +419,9 @@ void Func004530F0(CBig4 *a, CBig4 *b, CBig4 *r)
             goto done;
         }
     }
-    if (Helper00450FF0(&t, r))
-        return;
+    if (!Helper00450FF0(&t, r))
+        goto done;
+    return;
 done:
     while (bits) {
         if (!Helper00450FF0(&t, r))
@@ -813,7 +817,7 @@ void CUnk00458060::Wrap(CBig4 *a, CBig4 *b)
     Func00454240(&m_c4, &m_f4, &m_124);
     Helper00452530(&m_20, &m_f4, &m_c4);
     Func00457200((CBig8 *)&m_20, (CBig8 *)&m_40);
-    Func00453EF0((CBig8 *)&m_20, (CBig8 *)&m_60, 0, 0, 0);
+    Func00453EF0((CBig8 *)&m_20, (CBig8 *)&m_60);
     Func00457610(&m_c4, &m_d4);
     Helper004544E0(&m_c4, &m_e4);
     Func00457610(&m_f4, &m_104);
@@ -1623,10 +1627,10 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
     if (broadcast) {
         if (id.Equal(&g_004CAC3C)) {
             Method00453AC0(bs.m_c, bs.m_0, 0, 8, 0, id, 1, 0,
-                           Helper0044E910());
+                           ((__int64 (*)())Helper0044E910)());
         } else {
             Method00453AC0(bs.m_c, bs.m_0, 0, 8, 0, id, 0, 0,
-                           Helper0044E910());
+                           ((__int64 (*)())Helper0044E910)());
         }
     } else {
         if (id.Equal(&g_004CAC3C)) {
@@ -1673,7 +1677,7 @@ void CRak38::Method004564D0(CId38 id, unsigned char a, unsigned char b,
 // ---- 0x00457a30 (Shutdown) ----
 void CRak38::Method00457A30(int a, int b)
 {
-    unsigned short count = m_8;
+    int count = m_8;
     if (a > 0) {
         for (unsigned short i = 0; i < count; i++)
             Method00455B00(m_33c[i].m_1, 0, a);
@@ -1737,6 +1741,7 @@ void CRak38::Method00457A30(int a, int b)
 // ---- 0x00457ca0 (Receive) ----
 void *CRak38::Method00457CA0()
 {
+    CPacket38 *packet;
     if (!V10())
         return 0;
     for (unsigned int i = 0; i < m_3b8.m_4; i++)
@@ -1748,7 +1753,7 @@ void *CRak38::Method00457CA0()
     }
     if (!m_de8.Size())
         return 0;
-    CPacket38 *packet = (CPacket38 *)m_de8.m_0[m_de8.m_4];
+    packet = (CPacket38 *)m_de8.m_0[m_de8.m_4];
     if (++m_de8.m_4 == m_de8.m_c)
         m_de8.m_4 = 0;
     if (packet->m_8 >= 5 && packet->m_10[0] == 0x28) {

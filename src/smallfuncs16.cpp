@@ -206,8 +206,8 @@ extern int Helper0049F1BE(unsigned short *s);
 int Func00403610(void *amx, int *addr, int **phys, char *str, int pack,
                  int useWchar)
 {
-    unsigned int len;
     int *ptr;
+    unsigned int len;
     if (useWchar) {
         len = Helper0049F1BE((unsigned short *)str);
     } else {
@@ -244,9 +244,9 @@ struct CUnk0040BDE0 {
 
 unsigned char Func0040BDE0(CUnk0040BDE0 *s, unsigned int *out, int *out2)
 {
-    int count = s->m_4 - 1;
-    unsigned int threshold = s->m_0;
     unsigned int best = 0xffffffff;
+    unsigned int threshold = s->m_0;
+    int count = s->m_4 - 1;
     if (count >= 0) {
         CElem0040BDE0 *e = &s->m_8[count];
         count++;
@@ -475,9 +475,9 @@ void Func0040FFE0(int a, CUnk0040FFE0 *s, int b, int c)
     Func0040FFE0(a, s->m_1c, b, c);
     CList0040FFE0 *list = s->m_8;
     if (list) {
+        CElem0040FFE0 *p = list->m_18;
         int count = list->m_0;
         if (count > 0) {
-            CElem0040FFE0 *p = list->m_18;
             do {
                 Func0040FFE0(a, p->m_0, b, c);
                 p++;
@@ -533,10 +533,10 @@ int Func00401710(void *amx, char *name, int *out)
     int count;
     char buf[32];
     Helper00401690(amx, &count);
-    int lo = 0;
     int hi = count - 1;
+    int lo = 0;
+    int mid;
     if (hi >= 0) {
-        int mid;
         do {
             mid = (lo + hi) / 2;
             Helper004016B0(amx, mid, buf);
@@ -620,8 +620,8 @@ struct CUnk00404060 {
 int Func00404060(void *amx, CUnk00404060 *s)
 {
     volatile int len;
-    char *buf;
     int *cell;
+    volatile char *buf;
     Helper00403990();
     len = s->m_8;
     if (len <= 0) {
@@ -631,7 +631,7 @@ int Func00404060(void *amx, CUnk00404060 *s)
         len *= 4;
     }
     int i = 0;
-    buf = (char *)_alloca(len);
+    buf = (volatile char *)_alloca(len);
     if (!buf) {
         return i;
     }
@@ -643,7 +643,7 @@ int Func00404060(void *amx, CUnk00404060 *s)
         if (i >= len - 1) {
             break;
         }
-        buf[i++] = (char)ch;
+        ((char *)buf)[i++] = (char)ch;
         Helper0049F565((signed char)ch);
         Helper0049F334(&g_004EBE38);
         if (i < len - 1) {
@@ -653,9 +653,9 @@ int Func00404060(void *amx, CUnk00404060 *s)
     if (ch == '\r') {
         Helper0049F565('\n');
     }
-    buf[i] = 0;
+    ((char *)buf)[i] = 0;
     Helper00403100R(amx, s->m_4, &cell);
-    Helper00403250R(cell, buf, s->m_c, 0, len);
+    Helper00403250R(cell, (char *)buf, s->m_c, 0, len);
     return i;
 }
 
@@ -887,6 +887,7 @@ done:
 
 // 0x0040d280 (CRT-shaped double->__int64 range check, _ftol2-like)
 #pragma optimize("s", on)
+#pragma optimize("y", on)
 __int64 Func0040D280(double d)
 {
     __int64 lim;

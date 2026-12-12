@@ -129,7 +129,7 @@ struct CRak44A {
     V44A(37) V44A(38) V44A(39) V44A(40) V44A(41) V44A(42) V44A(43)
     V44A(44) V44A(45) V44A(46) V44A(47) V44A(48) V44A(49) V44A(50)
     V44A(51) V44A(52) V44A(53) V44A(54) V44A(55) V44A(56)
-    virtual unsigned short V57(CId44A id);                // slot 0xe4
+    virtual int V57(CId44A id);                           // slot 0xe4
     virtual CId44A *V58(CId44A *out, int id);             // slot 0xe8
     V44A(59)
     virtual void V60(char *ip, int ms);                   // slot 0xf0
@@ -323,9 +323,9 @@ void Func00497750(CRpc44A *arg)
         return;
     }
     player->Method00487730();
-    g_004FC43844A->m_4->Method0046B000(id);
+    g_004FC43844A->m_4->Method0046B000((unsigned short)id);
     if (g_004FC43844A->m_0) {
-        g_004FC43844A->m_0->Method0046DCB0(id);
+        g_004FC43844A->m_0->Method0046DCB0((unsigned short)id);
     }
 }
 
@@ -525,7 +525,7 @@ void Func00498340(CRpc44A *arg)
 void Func00498780(CRpc44A *arg)
 {
     CId44A sender = arg->m_8;
-    unsigned short target = g_0051C18C44A->V57(sender);
+    int target = g_0051C18C44A->V57(sender);
     if (g_004FC43844A->m_5e != 1) {
         return;
     }
@@ -541,11 +541,11 @@ void Func00498780(CRpc44A *arg)
     if (!pool->Method00466120(g_0051C18C44A->V57(sender))) {
         return;
     }
-    if (!g_004FC43844A->m_4->Method0046B400(target)) {
+    if (!g_004FC43844A->m_4->Method0046B400((unsigned short)target)) {
         ok = 0;
     }
     if (g_004FC43844A->m_0 && ok &&
-        !g_004FC43844A->m_0->Method0046E0A0(target)) {
+        !g_004FC43844A->m_0->Method0046E0A0((unsigned short)target)) {
         ok = 0;
     }
     if (ok) {
@@ -556,9 +556,12 @@ void Func00498780(CRpc44A *arg)
     }
     {
         CBit44A bs;
-        CByte44A x;
-        x.m_0 = ok;
-        bs.Write((char *)&x, 8, 1);
+        struct {
+            CByte44A b;
+            int _pad;
+        } x;
+        x.b.m_0 = ok;
+        bs.Write((char *)&x.b, 8, 1);
         g_0051C18C44A->V32(g_sz004BE88844A, &bs, 1, 8, 0, sender, 0, 0);
     }
 }
@@ -1537,7 +1540,9 @@ void CUnk0049DFC044C::Wrap(int playerid)
     CBit44C bs;
     int x;
     CByte44C b;
-    x = m_0;
+    unsigned short w;
+    w = m_0;
+    x = w;
     bs.Write44C((char *)&x, 16, 1);
     x = m_2;
     bs.Write44C((char *)&x, 32, 1);
@@ -1557,9 +1562,11 @@ void CUnk0049DFC044C::Wrap(int playerid)
     bs.Write44C((char *)&x, 32, 1);
     b.m_0 = m_97;
     bs.Write44C((char *)&b, 8, 1);
-    x = m_a4;
+    w = m_a4;
+    x = w;
     bs.Write44C((char *)&x, 16, 1);
-    x = m_a6;
+    w = m_a6;
+    x = w;
     bs.Write44C((char *)&x, 16, 1);
     if (m_a4 != 0xffff || m_a6 != 0xffff) {
         x = m_a8;

@@ -46,12 +46,12 @@ static void Helper0040D1E0(void *p); // EAX = p
 extern void Helper00408130(void *a, void *b);
 extern int __fastcall Helper00408070(void *a, void *b);
 static void Helper0040D400(void *a, void *b); // 0x0040d400: register-arg (EAX first), declaration only
-static int __fastcall Helper0040E500(int v, void *p);
+extern int __fastcall Helper0040E500(int v, void *p); // ECX = v, EDX = p
 static void Helper0040DCD0(void *p); // EAX = p
-static void Helper0040FC60(void *a); // EAX = a
-static int Helper0040E2C0(void *a); // EAX = a
-static int Helper004156D0(void *a); // EAX = a
-static int Helper0040E300(void *a); // EAX = a
+static void Helper0040FC60(void *a, void *p); // EAX = a, ESI = p
+static int Helper0040E2C0(void *a, void *ctx); // EAX = a, EBX = ctx
+static int Helper004156D0(void *a, void *p); // EAX = a, ESI = p
+static int Helper0040E300(void *a, void *ctx); // EAX = a, EBX = ctx
 extern int Helper00415750(void *a, void *p);
 extern int Helper0041A910(void *a, void *p);
 static int Helper0040ECE0(void *field, void *a); // EDI=field, a on stack
@@ -66,9 +66,8 @@ int Func00401A00(void *amx, int v, char *out)
 {
     int count;
     Helper00401920(amx, &count);
-    int lo;
     int hi = count - 1;
-    lo = 0;
+    int lo = 0;
     while (lo <= hi) {
         int mid = (lo + hi) / 2;
         Helper00401970(amx, mid, out, &count);
@@ -258,8 +257,7 @@ int Func00405950(void *amx, CUnk004058D0 *s)
             int cell;
             if (Helper0049FF46(&cell, 4, 1, s->m_4) != 1)
                 break;
-            *ptr = *Helper00401020(&cell);
-            ptr++;
+            *ptr++ = *Helper00401020(&cell);
         }
         return i;
     }
@@ -385,37 +383,23 @@ struct CUnk0040C4E0 {
 
 void Func0040C4E0(CUnk0040C4E0 *s)
 {
-    int i = 0;
-    if (i < s->m_0) {
-        CElem0040C4E0 **pp = s->m_4;
-        CElem0040C4E0 *e;
-        do {
-            e = *pp;
-            int n = e->m_c + 1;
-            unsigned char f = e->m_a;
-            e->m_c = n;
-            if (!f)
-                Helper0040C280();
-            i++;
-            pp++;
-        } while (i < s->m_0);
+    for (int i = 0; i < s->m_0; i++) {
+        CElem0040C4E0 *e = s->m_4[i];
+        int n = e->m_c + 1;
+        unsigned char f = e->m_a;
+        e->m_c = n;
+        if (!f)
+            Helper0040C280();
     }
 }
 
 // 0x0040c520
 void Func0040C520(CUnk0040C4E0 *s)
 {
-    int i = 0;
-    if (i < s->m_0) {
-        CElem0040C4E0 **pp = s->m_4;
-        CElem0040C4E0 *e;
-        do {
-            e = *pp;
-            if (--e->m_c == 0)
-                Helper0040C2A0();
-            i++;
-            pp++;
-        } while (i < s->m_0);
+    for (int i = 0; i < s->m_0; i++) {
+        CElem0040C4E0 *e = s->m_4[i];
+        if (--e->m_c == 0)
+            Helper0040C2A0();
     }
 }
 
@@ -548,7 +532,7 @@ void Func0040F1E0(CCtx0040F1E0 *ctx, CUnk0040F1E0 *p)
 void Func0040FCE0(void *a, void *p)
 {
     if (p) {
-        Helper0040FC60(a);
+        Helper0040FC60(a, p);
         Helper00408130(a, p);
     }
 }
@@ -582,7 +566,7 @@ int Func00415640(CCb00415640 *a, CUnk00415640 *p)
         if (p->m_3 & 8) {
             if (Helper00415750(a, p->m_10))
                 return 2;
-        } else if (Helper0040E2C0(p->m_10)) {
+        } else if (Helper0040E2C0(p->m_10, a)) {
             return 2;
         }
     }
@@ -603,9 +587,9 @@ int Func00415750(CCb00415640 *a, CUnk00415750 *p)
             r = a->m_4(a, (CUnk00415640 *)p);
             if (r)
                 break;
-            if (Helper004156D0(a))
+            if (Helper004156D0(a, p))
                 return 2;
-            if (Helper0040E300(p))
+            if (Helper0040E300(p, a))
                 return 2;
             p = p->m_1c;
         } while (p);
@@ -674,8 +658,8 @@ struct CUnk0042D470 {
     unsigned char m_43;
 };
 
-// Callee at 0x00428400: EAX=a, ECX=p, remaining arguments on stack.
-static int Helper00428400(int a, CUnk0042D470 *p, ...);
+// Callee at 0x00428400: EAX=a, ECX=p, b/c/d on stack.
+static int Helper00428400(int a, CUnk0042D470 *p, int b, int c, int d);
 
 int Func0042D470(CUnk0042D470 *p, int a, int b, int c)
 {
@@ -885,9 +869,8 @@ void CUnk0044E610::Wrap(CNode0044E610 *arg, CList0044E610 *s)
     }
     if (s->m_4)
         s->m_8 = (CNode0044E610 **)s->m_4;
-    CNode0044E610 *a = arg;
     int i = 0;
-    while ((*s->m_8)->m_4 < a->m_4) {
+    while ((*s->m_8)->m_4 < arg->m_4) {
         s->Method0045BA80();
         if (++i == s->m_0) {
             if (s->m_4)
@@ -1655,21 +1638,21 @@ extern void Helper0045B660(void);
 
 void CUnk0045DEF0::Wrap(CArg0045DEF0 *arg)
 {
-    if (arg->m_10 >= 0x20)
-        return;
-    CNode0045DEF0 *node;
-    if (arg->m_10 < m_4 && (node = m_0[arg->m_10]) != 0) {
-        if (node->m_0)
-            Method0045C470(arg->m_10);
-    } else {
-        CNode0045DEF0 *tmp = (CNode0045DEF0 *)Helper004A12F1(0xc);
-        node = tmp ? tmp->Method0045B660() : 0;
-        Method0045B310(node, 0, arg->m_10);
-        node = m_0[arg->m_10];
+    if (arg->m_10 < 0x20) {
+        CNode0045DEF0 *node;
+        if (arg->m_10 < m_4 && (node = m_0[arg->m_10]) != 0) {
+            if (node->m_0)
+                Method0045C470(arg->m_10);
+        } else {
+            CNode0045DEF0 *tmp = (CNode0045DEF0 *)Helper004A12F1(0xc);
+            node = tmp ? tmp->Method0045B660() : 0;
+            Method0045B310(node, 0, arg->m_10);
+            node = m_0[arg->m_10];
+        }
+        if (node->m_4)
+            node->m_8 = node->m_4->m_4;
+        node->Method0045B670(&arg);
     }
-    if (node->m_4)
-        node->m_8 = node->m_4->m_4;
-    node->Method0045B670(&arg);
 }
 
 // Batch 10 F6 anchor: keep the static register-arg callee declaration
@@ -1683,52 +1666,120 @@ extern "C" void AnchorB10F6Smallfuncs14(void *a, void *b)
 // noinline dummy bodies are not units and never inlined into callers.
 // Shaped dummies: arguments must be live in the body or VC7.1 drops
 // the register setup at call sites (empty dummy = dead argument).
+// Real 0x0040d400: EAX=a (passed to 0x40d250, memcpy dst),
+// EBX=b (memcpy src, word/dwords written after).
 static __declspec(noinline) void Helper0040D400(void *a, void *b)
 {
-    Helper00407E50(a);
-    Helper00407E90(b);
+    Func0040D250((CUnk0040D250 *)a);
+    memcpy(a, b, 0x28);
+    ((unsigned short *)b)[0xe] = 1;
+    ((int *)b)[8] = 0;
+    ((int *)b)[9] = 0;
 }
+// Real 0x0040d1e0: EAX=p, word at p+0x1c selects the cleanup path.
 static __declspec(noinline) void Helper0040D1E0(void *p)
 {
-    Helper00407E50(p);
-    Helper00407E90(p);
+    unsigned short w = ((unsigned short *)p)[0xe];
+    if (!(w & 0x2460))
+        return;
+    if (w & 0x2000) {
+        Helper00407E50(*(void **)p);
+        Helper00407E90(p);
+    } else if (w & 0x400) {
+        void *fn = ((void **)p)[8];
+        if (fn) {
+            ((void (*)(void *))fn)(((void **)p)[5]);
+            ((void **)p)[8] = 0;
+        }
+    } else if (w & 0x20) {
+        Helper00407E50(*(void **)p);
+    } else if (w & 0x40) {
+        Helper00407E90(p);
+    }
 }
-static __declspec(noinline) void Helper0040FC60(void *a)
+// Real 0x0040fc60: EAX=a (stack arg to the walks), ESI=p
+// (fields +0/+8/+0xc/+0x10/+0x14/+0x18/+0x1c/+0x28/+0x2c).
+static __declspec(noinline) void Helper0040FC60(void *a, void *p)
 {
-    Helper00407E50(a);
-    Helper00407E90(a);
+    void **q = (void **)p;
+    Helper00407E50(q[0]);
+    Helper00408130(a, q[2]);
+    Helper00408130(a, q[3]);
+    Helper00407E50(q[4]);
+    Helper00408130(a, q[5]);
+    Helper00407E50(q[6]);
+    Helper00408130(a, q[7]);
+    Helper00408130(a, q[0xa]);
+    Helper00408130(a, q[0xb]);
 }
-static __declspec(noinline) int Helper0040E2C0(void *a)
+// Real 0x0040e2c0: EAX=a (count at [a], entries at [a+0xc]),
+// EBX=ctx (passed to 0x415640 each iteration).
+static __declspec(noinline) int Helper0040E2C0(void *a, void *ctx)
 {
-    Helper00407E50(a);
-    int r = *(int *)a;
-    Helper00407E90(a);
-    return r;
+    if (!a)
+        return 0;
+    int n = *(int *)a;
+    char *e = (char *)((void **)a)[3];
+    if (n <= 0)
+        return 0;
+    do {
+        if (Func00415640((CCb00415640 *)ctx, *(CUnk00415640 **)e))
+            return 2;
+        e += 0x14;
+    } while (--n > 0);
+    return 0;
 }
-static __declspec(noinline) int Helper004156D0(void *a)
+// Real 0x004156d0: EAX=a (ctx, into EBX), ESI=p (fields
+// +0/+0xc/+0x10/+0x14/+0x18/+0x28/+0x2c walked in order).
+static __declspec(noinline) int Helper004156D0(void *a, void *p)
 {
-    Helper00407E50(a);
-    int r = *(int *)a;
-    Helper00407E90(a);
-    return r;
+    void **q = (void **)p;
+    if (Helper0040E2C0(q[0], a))
+        return 2;
+    if (Func00415640((CCb00415640 *)a, (CUnk00415640 *)q[3]))
+        return 2;
+    if (Helper0040E2C0(q[4], a))
+        return 2;
+    if (Func00415640((CCb00415640 *)a, (CUnk00415640 *)q[5]))
+        return 2;
+    if (Helper0040E2C0(q[6], a))
+        return 2;
+    if (Func00415640((CCb00415640 *)a, (CUnk00415640 *)q[0xa]))
+        return 2;
+    return Func00415640((CCb00415640 *)a, (CUnk00415640 *)q[0xb]) ? 2 : 0;
 }
-static __declspec(noinline) int Helper0040E300(void *a)
+// Real 0x0040e300: EAX=a ([a+8] array, short count), EBX=ctx
+// (passed to 0x415750 each iteration).
+static __declspec(noinline) int Helper0040E300(void *a, void *ctx)
 {
-    Helper00407E50(a);
-    int r = *(int *)a;
-    Helper00407E90(a);
-    return r;
+    void *arr = ((void **)a)[2];
+    if (!arr)
+        return 0;
+    short n = *(short *)arr;
+    char *e = (char *)arr + 0x18;
+    if (n <= 0)
+        return 0;
+    do {
+        if (Func00415750((CCb00415640 *)ctx, *(CUnk00415750 **)e))
+            return 2;
+        e += 0x38;
+    } while (--n > 0);
+    return 0;
 }
+// Real 0x004080a0: EAX=p, pushed for the import call.
 static __declspec(noinline) int Helper004080A0(void *p)
 {
-    Helper00407E50(p);
-    int r = *(int *)p;
-    Helper00407E90(p);
-    return r;
+    return (int)Helper004A1368(p);
 }
+extern int g_004ED420[];
+extern int g_004ED444[];
+// Real 0x004073a0: EAX=a, ECX=b (index into the counter arrays).
 static __declspec(noinline) int Helper004073A0(int a, int b)
 {
-    return a + b + Helper0042D320();
+    int r = g_004ED420[b] += a;
+    if (r > g_004ED444[b])
+        g_004ED444[b] = r;
+    return r;
 }
 static __declspec(noinline) void *Helper0040ACD0(void *a, void *b)
 {
@@ -1736,15 +1787,14 @@ static __declspec(noinline) void *Helper0040ACD0(void *a, void *b)
     Helper00407E90(b);
     return a;
 }
+// Real 0x0040dcd0: EAX=p, walks [p+0x88] via +8, byte +0x62 set.
 static __declspec(noinline) void Helper0040DCD0(void *p)
 {
-    Helper00407E50(p);
-    Helper00407E90(p);
-}
-static __declspec(noinline) int __fastcall Helper0040E500(int v, void *p)
-{
-    // Shaped dummy: both arguments live (ECX=v, EDX=p at the call).
-    return v + ((unsigned char *)p)[3];
+    void *q = ((void **)p)[0x22];
+    while (q) {
+        ((unsigned char *)q)[0x62] = 1;
+        q = ((void **)q)[2];
+    }
 }
 // Shaped dummy for the EDI-arg callee at 0x0040ece0: field is
 // dereferenced and live across the call, a is the stack argument.
@@ -1758,9 +1808,22 @@ static __declspec(noinline) int Helper0040ECE0(void *field, void *a)
     Helper00407E90(a);
     return r;
 }
-static __declspec(noinline) int Helper00428400(int a, CUnk0042D470 *p, ...)
+// Real 0x00428400: EAX=a (into EBX), ECX=p (into ESI, fields
+// +4/+0x20/+0x28/+0x30/+0x38/+0x3a/+0x5c/+0x60), b/c/d on stack.
+static __declspec(noinline) int Helper00428400(int a, CUnk0042D470 *p,
+                                               int b, int c, int d)
 {
-    return a + p->m_40 + Helper0042D320();
+    int *q = (int *)p;
+    void *sub = ((void **)p)[((short *)p)[0x2e] + 0x18];
+    Helper0042D320();
+    int r = a + b;
+    if (r > q[0xc] + (q[0xa] ? q[0xa] : 0))
+        return 0;
+    if (a + ((unsigned short *)p)[0x1c] + q[8] > c + d)
+        return 0;
+    if (((unsigned char *)sub)[2])
+        return (int)sub;
+    return r + ((unsigned short *)p)[0x1d];
 }
 static __declspec(noinline) void Helper00443CD0(CUnk00443D00 *s, CArg00443D00 *a) {}
 static __declspec(noinline) void Helper004326A0(CUnk00443D00 *s, CArg00443D00 *a) {}

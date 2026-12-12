@@ -182,16 +182,18 @@ extern char g_004B6B10[];
 
 static void *Func0040FBE0(unsigned char c)
 {
-    if (c == 6) {
+    switch (c) {
+    case 6:
         return g_004B6AF0;
-    } else if (c == 7) {
+    case 7:
         return g_004B6B10;
-    } else if (c == 8) {
+    case 8:
         return g_004B6B04;
-    } else if (c == 9) {
+    case 9:
         return g_004B6AFC;
+    default:
+        return g_004B6AE4;
     }
-    return g_004B6AE4;
 }
 
 // ---- 0x00414fb0: eax=op, ecx=a, edx=b (static register args) ----
@@ -813,12 +815,13 @@ struct CUnk0044FF40 {
 unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
 {
     if (m_33c && m_4 != 1) {
+        unsigned short *cnt = count;
         int found = 0;
         if (out) {
             CId30 *o = out;
             for (int i = 0; i < m_8; i++) {
                 if (m_33c[i].m_0 && m_33c[i].m_cb0 == 8) {
-                    if (found < *count) {
+                    if (found < *cnt) {
                         o->m_0 = m_33c[i].m_1;
                         o->m_4 = m_33c[i].m_5;
                     }
@@ -834,7 +837,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
                 }
             }
         }
-        *count = (unsigned short)found;
+        *cnt = (unsigned short)found;
         return 0;
     }
     *count = 0;
@@ -1113,10 +1116,9 @@ extern void Helper00451120(unsigned int *dst, unsigned int *src);
 void Func00452E40(void *a1, int a2, int a3, int a4, int a5, void *a6,
                   int a7, void *a8, int a9, void *a10)
 {
-    unsigned int local4[4];
-    unsigned int local3[8];
     unsigned int local2[8];
     unsigned int local1[8];
+    unsigned int local4[4];
     unsigned int *p1 = (unsigned int *)a1;
     local1[0] = p1[0];
     local1[1] = p1[1];
@@ -1136,11 +1138,11 @@ void Func00452E40(void *a1, int a2, int a3, int a4, int a5, void *a6,
     local2[5] = 0;
     local2[6] = 0;
     local2[7] = 0;
-    Helper004528C0(local3, local2, local3);
-    local4[0] = local3[0];
-    local4[1] = local3[1];
-    local4[2] = local3[2];
-    local4[3] = local3[3];
+    Helper004528C0(local1, local2, local1);
+    local4[0] = local1[0];
+    local4[1] = local1[1];
+    local4[2] = local1[2];
+    local4[3] = local1[3];
     unsigned int *p8 = (unsigned int *)a8;
     unsigned int *p10 = (unsigned int *)a10;
     p10[0] = p8[0];

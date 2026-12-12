@@ -183,6 +183,12 @@ struct CNet421u {
                       unsigned short id, unsigned char type);
 };
 
+// Passing a ushort member through a ushort parameter (same
+// conversion as the proven Send decl above) emits
+// xor reg,reg; mov reg16,[member]; a direct int x = member
+// (or a block-scope ushort copy) emits movzx instead, -2 bytes.
+inline int U16_421(unsigned short v) { return v; }
+
 extern CNet421 *g421_004FC438;
 extern float g421_f004EBCFC;
 extern int g421_i004EBD00;
@@ -406,12 +412,10 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     CBit421 bs;
     int x;
     CByte421 y;
-    int av = a;
-    int bv = b;
-    g421_004FC438->m_4->Method0046B480(m_2d53, av, bv);
+    g421_004FC438->m_4->Method0046B480(m_2d53, a, b);
     if (g421_004FC438->m_0)
-        g421_004FC438->m_0->Method0046E120(m_2d53, av, bv);
-    x = m_2d53;
+        g421_004FC438->m_0->Method0046E120(m_2d53, a, b);
+    x = U16_421(m_2d53);
     bs.Write((char *)&x, 16, 1);
     x = a;
     bs.Write((char *)&x, 16, 1);
@@ -539,7 +543,7 @@ void CUnk00485EB0::Wrap(unsigned short a, int b, int c)
     CBit421 bs;
     int x;
     int aa = a;
-    x = m_2d53;
+    x = U16_421(m_2d53);
     bs.Write((char *)&x, 16, 1);
     x = 4;
     bs.Write((char *)&x, 32, 1);
@@ -580,7 +584,7 @@ void CUnk00486010::Wrap(int a, int b)
     int x;
     if (a < 11) {
         m_2fcf[a] = (unsigned short)b;
-        x = m_2d53;
+        x = U16_421(m_2d53);
         bs.Write((char *)&x, 16, 1);
         x = a;
         bs.Write((char *)&x, 32, 1);
@@ -619,10 +623,7 @@ void CUnk00486130::Wrap(int idx, CElem421 *src)
         m_2f61[idx] = 1;
         CBit421 bs;
         int x;
-        {
-            unsigned short w = m_2d53;
-            x = w;
-        }
+        x = U16_421(m_2d53);
         bs.Write((char *)&x, 16, 1);
         x = idx;
         bs.Write((char *)&x, 32, 1);
@@ -698,7 +699,7 @@ void CUnk00486620::Wrap(float x, float y, float z, unsigned char flag)
         float dy = m_2d01 - m_2f9a;
         float dx = m_2cfd - m_2f96;
         float dist = sqrt(dx * dx + dy * dy + dz * dz);
-        if (dist >= m_2fa2) {
+        if (!(dist < m_2fa2)) {
             if (!m_2fa6) {
                 m_2fa6 = 1;
                 g421_004FC438->m_4->Method0046B670(m_2d53);
@@ -717,7 +718,7 @@ void CUnk00486620::Wrap(float x, float y, float z, unsigned char flag)
         float dy = m_2d01 - m_2fae;
         float dx = m_2cfd - m_2faa;
         float dist = sqrt(dx * dx + dy * dy + dz * dz);
-        if (dist >= m_2fc3) {
+        if (!(dist < m_2fc3)) {
             if (!m_2fc7) {
                 m_2fc7 = 1;
                 g421_004FC438->m_4->Method0046B750(m_2d53);
@@ -855,7 +856,7 @@ struct CNet422 {
     CVehPool422 *m_14;
     int Method422_004933A0();
     void Send422(const char *rpc, CBit422 *bs, unsigned short id,
-                 int type);  // 0x00493c10
+                 unsigned char type);  // 0x00493c10
 };
 extern CNet422 *g422_004FC438;
 extern char g422_004B6340[];
@@ -1143,7 +1144,7 @@ void CUnk004877E0::Wrap422(int id)
     CBit422 bs;
     int x;
     CByte422 y;
-    x = m_2d53;
+    x = U16_421(m_2d53);
     bs.Write422((char *)&x, 16, 1);
     y.m_0 = m_2fe9;
     bs.Write422((char *)&y, 8, 1);
@@ -1271,9 +1272,9 @@ void CUnk00487CE0::Wrap422(int id)
         bs.Write422((char *)&x, 32, 1);
         y.m_0 = e->m_18;
         bs.Write422((char *)&y, 8, 1);
-        x = e->m_1d;
+        x = U16_421(e->m_1d);
         bs.Write422((char *)&x, 16, 1);
-        x = e->m_1f;
+        x = U16_421(e->m_1f);
         bs.Write422((char *)&x, 16, 1);
         Helper422_00462DD0(e->m_0, strlen(e->m_0) + 1, &bs, 0)
             ->Method422_00463220();
@@ -1781,7 +1782,7 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     CBit423 bs;
     int x;
     CByte423 y;
-    x = m_64;
+    x = U16_421(m_64);
     bs.Write423((char *)&x, 16, 1);
     x = m_ae;
     bs.Write423((char *)&x, 32, 1);
@@ -1952,15 +1953,15 @@ struct CUnk0048A4C0 {
     char _pad2[0xc6 - 0x66];
     int m_c6;
     int m_ca;
-    void Method0048A4C0(int id, int a, int b);
+    void Method0048A4C0(unsigned short id, int a, int b);
 };
 #pragma pack(pop)
 
-void CUnk0048A4C0::Method0048A4C0(int id, int a, int b)
+void CUnk0048A4C0::Method0048A4C0(unsigned short id, int a, int b)
 {
     int aa = a;
     int bb = b;
-    if ((unsigned short)id != 0xffff) {
+    if (id != 0xffff) {
         CWrap424 *first = g_004FC438_424->m_0;
         CWrap424 *second = g_004FC438_424->m_4;
         if (!first || !second)

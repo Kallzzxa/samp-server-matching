@@ -358,27 +358,24 @@ struct CUnk00462940 {
 // 0x00460b10 (SHA1 state init) is called after the vtable store:
 // mov [ecx], vtable / call Init / mov eax, ecx. The original TU defined
 // Init alongside the ctor, so VC7.1 knew the callee preserves ECX and
-// did not save this in a callee-saved register across the call. A static
-// __fastcall noinline dummy with the real body (stores via ECX only)
-// reproduces that known-callee register tracking; the dummy is not a
-// unit and is never inlined into the ctor.
-static __declspec(noinline) void __fastcall Helper00460B10(CUnk00462940 *p)
+// did not save this in a callee-saved register across the call. An
+// in-TU noinline member definition with the real body (stores via
+// ECX only) reproduces that known-callee register tracking.
+__declspec(noinline) void CUnk00462940::Init()
 {
-    p->m_4 = 0x67452301;
-    p->m_8 = (int)0xEFCDAB89;
-    p->m_c = (int)0x98BADCFE;
-    p->m_10 = 0x10325476;
-    p->m_14 = (int)0xC3D2E1F0;
-    p->m_18 = 0;
-    p->m_1c = p->m_18;
+    m_4 = 0x67452301;
+    m_8 = (int)0xEFCDAB89;
+    m_c = (int)0x98BADCFE;
+    m_10 = 0x10325476;
+    m_14 = (int)0xC3D2E1F0;
+    m_18 = 0;
+    m_1c = m_18;
 }
 
-#pragma optimize("g", off)
 CUnk00462940::CUnk00462940() throw()
 {
-    Helper00460B10(this);
+    Init();
 }
-#pragma optimize("", on)
 
 // 0x00463150
 extern int __stdcall Other00462EE0(int);

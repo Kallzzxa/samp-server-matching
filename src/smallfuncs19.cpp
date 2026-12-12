@@ -531,8 +531,8 @@ struct CUnk00466080 {
 
 void CUnk00466080::Wrap()
 {
-    int max;
     int i = 0;
+    int max;
     g_i004F6348 = 0;
     memset(g_arr004F6350, 0, sizeof(g_arr004F6350));
     max = m_30d50;
@@ -623,12 +623,13 @@ CUnk00468230::CUnk00468230(char *name)
 {
     char buf[0x190];
     memset(m_8, 0, 0x720b);
-    m_7213[0] = 0;
-    m_7213[1] = 0;
-    m_7213[2] = 0;
-    m_7213[3] = 0;
-    m_7213[4] = 0;
-    m_7213[5] = 0;
+    int *q = m_7213;
+    q[0] = 0;
+    q[1] = 0;
+    q[2] = 0;
+    q[3] = 0;
+    q[4] = 0;
+    q[5] = 0;
     memset(m_722b, 0, 0x100);
     if (name) {
         m_732c = 1;
@@ -929,6 +930,7 @@ struct CObj004910C0 {
     char _pad[0x30];
     CObj004910C0(int a, int b, int c, int d, int e);
     ~CObj004910C0();
+    void operator delete(void *p);
 };
 
 #pragma optimize("y", off)
@@ -1063,6 +1065,7 @@ struct CExcBase19 {
 
 struct CUnk0046A000 : CExcBase19 {
     CStrExc19 m_c;
+    virtual ~CUnk0046A000();
     __declspec(noinline) CUnk0046A000(const CStrExc19 &s);
     CUnk0046A000(const CUnk0046A000 &other);
 };
@@ -1076,6 +1079,7 @@ struct CUnk0049B000 : CExcBase19 {
 struct CUnk0049B060 : CUnk0049B000 {
     int m_28;
     int m_2c;
+    virtual ~CUnk0049B060();
     CUnk0049B060(int a, int b);
 };
 

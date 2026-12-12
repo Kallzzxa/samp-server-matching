@@ -77,18 +77,14 @@ void CUnk0044DD10::Wrap(int v)
 // 0x0044df40 (BitStream write bits)
 void CBit21::Method0044DF40(char *data, int bits, int flag)
 {
-    int offset;
-    unsigned char byte;
     if (bits <= 0)
         return;
     Method0044DC30(bits);
-    offset = m_0 & 7;
+    int offset = m_0 & 7;
     while (bits > 0) {
-        byte = (unsigned char)*data;
-        if (bits < 8 && (unsigned char)flag) {
-            int sh = 8 - bits;
-            byte = (unsigned char)(byte << sh);
-        }
+        unsigned char byte = (unsigned char)*data;
+        if (bits < 8 && (unsigned char)flag)
+            byte = (unsigned char)(byte << (8 - bits));
         if (offset == 0) {
             m_c[m_0 >> 3] = byte;
         } else {
@@ -117,8 +113,8 @@ void Func0044E070()
 void CBit21::Method0044E080(unsigned char *data, int bits,
                             unsigned char flag)
 {
-    unsigned char byteMatch = (unsigned char)((flag != 0) - 1);
     int i = (bits >> 3) - 1;
+    unsigned char byteMatch = (unsigned char)((flag != 0) - 1);
     for (; i > 0; i--) {
         if (data[i] == byteMatch) {
             Method0044DE90();
@@ -128,24 +124,22 @@ void CBit21::Method0044E080(unsigned char *data, int bits,
             return;
         }
     }
-    data += i;
+    unsigned char *p = data + i;
     if (flag) {
-        if ((data[0] & 0xf0) == 0) {
-            Method0044DE90();
-            Write((char *)data, 4, 1);
-        } else {
-            Method0044DE70();
-            Write((char *)data, 8, 1);
-        }
+        if ((p[0] & 0xf0) == 0)
+            goto write4;
+    } else if ((p[0] & 0xf0) != 0xf0) {
+        goto write8;
     } else {
-        if ((data[0] & 0xf0) == 0xf0) {
-            Method0044DE90();
-            Write((char *)data, 4, 1);
-        } else {
-            Method0044DE70();
-            Write((char *)data, 8, 1);
-        }
+        goto write4;
     }
+write8:
+    Method0044DE70();
+    Write((char *)p, 8, 1);
+    return;
+write4:
+    Method0044DE90();
+    Write((char *)p, 4, 1);
 }
 
 // 0x0044e1a0 (ctor: clear flag at +0x258)
@@ -236,17 +230,11 @@ __declspec(noinline) int CUnk00452300::Wrap(CId21 *key, bool *found)
             goto notfound;
         r = Helper0044FD20(key, &m_0[mid]);
     }
-    {
-        int r = mid;
-        *found = true;
-        return r;
-    }
-notfound:;
-    {
-        int r = lo;
-        *found = false;
-        return r;
-    }
+    *found = true;
+    return mid;
+notfound:
+    *found = false;
+    return lo;
 }
 
 // 0x004538a0 (ID lookup: binary search or linear scan)
@@ -282,7 +270,7 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         return -1;
     }
     for (unsigned int i = 0; i < m_8; i++) {
-        if (i[m_33c].m_0.m_0 && i[m_33c].m_0.m_1.Equal(&id))
+        if (m_33c[i].m_0.m_0 && m_33c[i].m_0.m_1.Equal(&id))
             return i;
     }
     return -1;
@@ -292,10 +280,10 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
 struct CUnk00455190 {
     char _pad[4];
     volatile bool m_4;
-    unsigned char Wrap();
+    bool Wrap();
 };
 
-unsigned char CUnk00455190::Wrap()
+bool CUnk00455190::Wrap()
 {
     return m_4 == 0;
 }
@@ -333,10 +321,10 @@ int *CUnk0045B2F0::Wrap(int i)
 struct CUnk0045B3B0 {
     char _pad[0x10];
     void *volatile m_10;
-    unsigned char Wrap();
+    bool Wrap();
 };
 
-unsigned char CUnk0045B3B0::Wrap()
+bool CUnk0045B3B0::Wrap()
 {
     return m_10 == 0;
 }
@@ -631,8 +619,8 @@ struct CUnk00463450 : CBase00463450 {
 CUnk00463450::CUnk00463450()
 {
     struct CPair00463450 {
-        CObj00463450 *val;
         int key;
+        CObj00463450 *val;
     } pair;
     pair.key = 0;
     pair.val = 0;
@@ -721,9 +709,9 @@ struct CUnk00465320 {
 
 void CUnk00465320::Wrap()
 {
+    int *p = (int *)((char *)this + 0xf46280);
     int zero = 0;
     int i = 2000;
-    int *p = (int *)((char *)this + 0xf46280);
     int j;
     do {
         p[-0x1f40 / 4] = zero;

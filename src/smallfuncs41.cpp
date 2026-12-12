@@ -124,7 +124,13 @@ struct CNetA41u {
                       unsigned short id, unsigned char type);
     void SendAll00493960(const char *rpc, CBitA41 *bs,
                          unsigned short id, unsigned char type);
+    void Send00493A40(const char *rpc, CBitA41 *bs,
+                      unsigned short id, unsigned char type);
 };
+
+// Ushort-parameter conversion emits xor reg,reg; mov reg16,[src]
+// (proven Send decl); direct int x = ushort emits movzx (-2).
+inline int U16_A41(unsigned short v) { return v; }
 
 extern CNetA41 *g_004FC438_A41;
 extern CSubA41 *g_004FC43C_A41;
@@ -208,8 +214,9 @@ int Func0047A230(void *amx, int *params)
         bs.Write((char *)&x, 32, 1);
         *(int *)&x = w;
         bs.Write((char *)&x, 32, 1);
-        g_004FC438_A41->Send00493C10(g_sz004BE884_A41, &bs,
-                                     (unsigned short)params[1], 2);
+        ((CNetA41u *)g_004FC438_A41)
+            ->Send00493C10(g_sz004BE884_A41, &bs,
+                           (unsigned short)params[1], 2);
         return 1;
     }
     return 0;
@@ -252,7 +259,7 @@ int Func0047A490(void *amx, int *params)
             success = 0;
     }
     CBitA41 bs;
-    x = id;
+    x = U16_A41(id);
     bs.Write((char *)&x, 16, 1);
     b.m_0 = slen;
     bs.Write((char *)&b, 8, 1);
@@ -263,7 +270,8 @@ int Func0047A490(void *amx, int *params)
         if (g_004FC43C_A41 &&
             g_004FC43C_A41->Method00490C80(g_sz004BE8B0_A41))
             Helper00491FA0(g_sz004BE890_A41, oldname, str);
-        g_004FC438_A41->SendAll00493960(g_sz004BE88C_A41, &bs, 0xffff, 2);
+        ((CNetA41u *)g_004FC438_A41)
+            ->SendAll00493960(g_sz004BE88C_A41, &bs, 0xffff, 2);
     }
     return success;
 }
@@ -273,14 +281,10 @@ int Func0047B370(void *amx, int *params)
 {
     int len;
     CPlayerPoolA41 *pool = g_004FC438_A41->m_8;
-    if ((unsigned short)params[1] >= 1000)
-        return 0;
-    if (!pool->m_24de4[(unsigned short)params[1]])
-        return 0;
-    if ((unsigned short)params[2] >= 1000)
-        return 0;
-    if (!pool->m_24de4[(unsigned short)params[2]])
-        return 0;
+    if ((unsigned short)params[1] < 1000 &&
+        pool->m_24de4[(unsigned short)params[1]] &&
+        (unsigned short)params[2] < 1000 &&
+        pool->m_24de4[(unsigned short)params[2]]) {
     int *p = params;
     Helper00403100(amx, p[3], (int *)&params);
     Helper004031D0((int)params, &len);
@@ -296,7 +300,7 @@ int Func0047B370(void *amx, int *params)
     }
     unsigned char slen = (unsigned char)strlen(str);
     CBitA41 bs;
-    params = (int *)(unsigned short)p[2];
+    params = (int *)U16_A41((unsigned short)p[2]);
     bs.Write((char *)&params, 16, 1);
     ((unsigned char *)&params)[3] = slen;
     bs.Write((char *)&params + 3, 8, 1);
@@ -304,6 +308,8 @@ int Func0047B370(void *amx, int *params)
     ((CNetA41u *)g_004FC438_A41)
         ->Send00493C10(g_sz004BE8E0_A41, &bs, (unsigned short)p[1], 3);
     return 1;
+    }
+    return 0;
 }
 
 // ---- 0x0047b4f0 (PAWN native: SendClientMessageToAll) ----
@@ -311,10 +317,8 @@ int Func0047B4F0(void *amx, int *params)
 {
     int len;
     CPlayerPoolA41 *pool = g_004FC438_A41->m_8;
-    if ((unsigned short)params[1] >= 1000)
-        return 0;
-    if (!pool->m_24de4[(unsigned short)params[1]])
-        return 0;
+    if ((unsigned short)params[1] < 1000 &&
+        pool->m_24de4[(unsigned short)params[1]]) {
     int *p = params;
     Helper00403100(amx, p[2], (int *)&params);
     Helper004031D0((int)params, &len);
@@ -330,7 +334,7 @@ int Func0047B4F0(void *amx, int *params)
     }
     unsigned char slen = (unsigned char)strlen(str);
     CBitA41 bs;
-    params = (int *)(unsigned short)p[1];
+    params = (int *)U16_A41((unsigned short)p[1]);
     bs.Write((char *)&params, 16, 1);
     ((unsigned char *)&params)[3] = slen;
     bs.Write((char *)&params + 3, 8, 1);
@@ -338,6 +342,8 @@ int Func0047B4F0(void *amx, int *params)
     ((CNetA41u *)g_004FC438_A41)
         ->SendAll00493960(g_sz004BE8E0_A41, &bs, 0xffff, 3);
     return 1;
+    }
+    return 0;
 }
 
 // ---- 0x0047b810 (PAWN native: GameTextForAll) ----
@@ -372,7 +378,8 @@ int Func0047B810(void *amx, int *params)
     params = (int *)slen;
     bs.Write((char *)&params, 32, 1);
     bs.Write2(str, slen);
-    g_004FC438_A41->SendAll00493960(g_sz004BE8E8_A41, &bs, 0xffff, 3);
+    ((CNetA41u *)g_004FC438_A41)
+        ->SendAll00493960(g_sz004BE8E8_A41, &bs, 0xffff, 3);
     return 1;
 }
 
@@ -413,8 +420,9 @@ int Func0047B970(void *amx, int *params)
     time = slen;
     bs.Write((char *)&time, 32, 1);
     bs.Write2(str, slen);
-    g_004FC438_A41->Send00493C10(g_sz004BE8E8_A41, &bs,
-                                 (unsigned short)params[1], 3);
+    ((CNetA41u *)g_004FC438_A41)
+        ->Send00493C10(g_sz004BE8E8_A41, &bs,
+                       (unsigned short)params[1], 3);
     return 1;
 }
 
@@ -463,7 +471,7 @@ int Func0047D495(void *amx, int *params)
         bool b8 = params[8] != 0;
         int p9 = params[9];
         int p10 = params[10];
-        int x = (unsigned short)params[1];
+        int x = U16_A41((unsigned short)params[1]);
         bs.Write((char *)&x, 16, 1);
         CByteA41 b;
         b.m_0 = (unsigned char)len1;
@@ -493,11 +501,13 @@ int Func0047D495(void *amx, int *params)
         x = p9;
         bs.Write((char *)&x, 32, 1);
         if (p10 || pool->m_2de6c[(unsigned short)params[1]])
-            g_004FC438_A41->Send00493A40(g_sz004BE940_A41, &bs,
-                                         (unsigned short)params[1], 2);
+            ((CNetA41u *)g_004FC438_A41)
+                ->Send00493A40(g_sz004BE940_A41, &bs,
+                               (unsigned short)params[1], 2);
         if (p10 == 0 || p10 == 1)
-            g_004FC438_A41->Send00493C10(g_sz004BE940_A41, &bs,
-                                         (unsigned short)params[1], 2);
+            ((CNetA41u *)g_004FC438_A41)
+                ->Send00493C10(g_sz004BE940_A41, &bs,
+                               (unsigned short)params[1], 2);
     }
     return 1;
 }
@@ -513,10 +523,10 @@ int Func0047DEAC(void *amx, int *params)
         if (obj->m_96 & 1) {
             obj->m_96 = obj->m_96 & 0xfe;
             CBitA41 bs2;
-            int x = id;
+            int x = U16_A41(id);
             bs2.Write((char *)&x, 16, 1);
-            g_004FC438_A41->SendAll00493960(g_sz004BE95C_A41, &bs2,
-                                            0xffff, 2);
+            ((CNetA41u *)g_004FC438_A41)
+                ->SendAll00493960(g_sz004BE95C_A41, &bs2, 0xffff, 2);
         }
         int p2 = params[2];
         int p3 = params[3];
@@ -526,7 +536,7 @@ int Func0047DEAC(void *amx, int *params)
         int p7 = params[7];
         int p8 = params[8];
         CBitA41 bs;
-        int x = id;
+        int x = U16_A41(id);
         bs.Write((char *)&x, 16, 1);
         x = *(int *)&obj->m_3a;
         bs.Write((char *)&x, 32, 1);
@@ -548,7 +558,8 @@ int Func0047DEAC(void *amx, int *params)
         bs.Write((char *)&x, 32, 1);
         x = p8;
         bs.Write((char *)&x, 32, 1);
-        g_004FC438_A41->SendAll00493960(g_sz004BE958_A41, &bs, 0xffff, 2);
+        ((CNetA41u *)g_004FC438_A41)
+            ->SendAll00493960(g_sz004BE958_A41, &bs, 0xffff, 2);
         result = obj->Method0049D910(p2, p3, p4, p5, p6, p7, p8);
     }
     return (int)(result * g_004BE954_A41);
@@ -645,6 +656,13 @@ struct CNetB41 {
     void SendC00493A40(const char *rpc, CBitB41 *bs, int id, int type);
 };
 
+struct CNetB41u {
+    void Send00493C10(const char *rpc, CBitB41 *bs,
+                      unsigned short id, unsigned char type);
+    void SendC00493A40(const char *rpc, CBitB41 *bs,
+                       unsigned short id, unsigned char type);
+};
+
 extern CNetB41 *g_004FC438_B41;
 extern char g_004FC400_B41[];   // empty string fallback
 extern char g_004BE96C_B41[];
@@ -713,8 +731,9 @@ int Func0047EF25(void *amx, int *params)
     bs.Write2(str2, (unsigned char)c);
     x = color;
     bs.Write((char *)&x, 32, 1);
-    g_004FC438_B41->Send00493C10(g_004BE96C_B41, &bs,
-                                 (unsigned short)params[1], 2);
+    ((CNetB41u *)g_004FC438_B41)
+        ->Send00493C10(g_004BE96C_B41, &bs,
+                       (unsigned short)params[1], 2);
     return 1;
 }
 
@@ -792,8 +811,9 @@ int Func0047F275(void *amx, int *params)
     bs.Write((char *)&params + 3, 8, 1);
     params = p;
     Helper00462DD0(str1, strlen(str1) + 1, &bs, 0)->Method00463220();
-    g_004FC438_B41->Send00493C10(g_004BE96C_B41, &bs,
-                                 (unsigned short)params[1], 2);
+    ((CNetB41u *)g_004FC438_B41)
+        ->Send00493C10(g_004BE96C_B41, &bs,
+                       (unsigned short)params[1], 2);
     return 1;
 }
 
@@ -831,7 +851,7 @@ int Func004802D5(void *amx, int *params)
     if ((unsigned char)strlen(str) > 0x90)
         return 0;
     CBitB41 bs;
-    int x = (unsigned short)params[1];
+    int x = U16_A41((unsigned short)params[1]);
     bs.Write((char *)&x, 16, 1);
     x = v1;
     bs.Write((char *)&x, 32, 1);
@@ -842,8 +862,9 @@ int Func004802D5(void *amx, int *params)
     unsigned char c = (unsigned char)strlen(str);
     bs.Write((char *)&c, 8, 1);
     bs.Write2(str, (unsigned char)c);
-    g_004FC438_B41->SendC00493A40(g_004BE990_B41, &bs,
-                                  (unsigned short)params[1], 2);
+    ((CNetB41u *)g_004FC438_B41)
+        ->SendC00493A40(g_004BE990_B41, &bs,
+                       (unsigned short)params[1], 2);
     return 1;
 }
 
@@ -925,8 +946,9 @@ int Func004804D0(void *amx, int *params)
     default:
         return 0;
     }
-    g_004FC438_B41->Send00493C10(g_004BE994_B41, &bs,
-                                 (unsigned short)params[1], 2);
+    ((CNetB41u *)g_004FC438_B41)
+        ->Send00493C10(g_004BE994_B41, &bs,
+                       (unsigned short)params[1], 2);
     return 1;
 }
 
@@ -970,8 +992,9 @@ int Func004807F5(void *amx, int *params)
     x = v4;
     bs.Write((char *)&x, 32, 1);
     bs.Write((char *)&b, 8, 1);
-    g_004FC438_B41->Send00493C10(g_004B704C_B41, &bs,
-                                 (unsigned short)params[1], 2);
+    ((CNetB41u *)g_004FC438_B41)
+        ->Send00493C10(g_004B704C_B41, &bs,
+                       (unsigned short)params[1], 2);
     return 1;
 }
 

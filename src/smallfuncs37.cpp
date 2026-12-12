@@ -518,6 +518,7 @@ extern char g_004B257437B[];
 // set env var, into dst[size]; src in eax in orig. Returns dst or 0.
 static char *Func004053D037B(char *src, char *dst, unsigned int size)
 {
+    char *p = src;
     char *env = Helper004053A037B(g_004B258837B);
     if (!env)
         env = Helper004053A037B(g_004B258437B);
@@ -529,15 +530,7 @@ static char *Func004053D037B(char *src, char *dst, unsigned int size)
         return 0;
     if (strlen(env) + 1 >= size)
         return 0;
-    {
-        char *d = dst;
-        const char *s = env;
-        char c;
-        do {
-            c = *s++;
-            *d++ = c;
-        } while (c);
-    }
+    strcpy(dst, env);
     {
         unsigned int len = strlen(dst);
         if (len == 0)
@@ -549,7 +542,6 @@ static char *Func004053D037B(char *src, char *dst, unsigned int size)
         }
     }
     {
-        char *p = src;
         char *colon = Helper0049FB6037B(p, ':');
         if (colon) {
             char *bar;
@@ -586,9 +578,9 @@ static char *Func004053D037B(char *src, char *dst, unsigned int size)
             return 0;
         {
             char *end = dst;
-            while (*end)
-                end++;
-            memcpy(end, p, strlen(p) + 1);
+            while (*end++)
+                ;
+            memcpy(end - 1, p, strlen(p) + 1);
         }
     }
     {

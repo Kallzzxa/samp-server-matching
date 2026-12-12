@@ -220,8 +220,7 @@ struct CUnk00466ED0 {
 
 void CUnk00466ED0::Wrap(int id, int playerid)
 {
-    void *obj = (unsigned short)id < 2048 ? m_0[(unsigned short)id] : 0;
-    if (obj) {
+    if ((unsigned short)id < 2048 && m_0[(unsigned short)id]) {
         CBit40a bs;
         int x;
         int len = strlen(m_4000[(unsigned short)id]);
@@ -247,8 +246,7 @@ struct CUnk00467000 {
 
 void CUnk00467000::Wrap(int id)
 {
-    void *obj = (unsigned short)id < 2048 ? m_0[(unsigned short)id] : 0;
-    if (obj) {
+    if ((unsigned short)id < 2048 && m_0[(unsigned short)id]) {
         CBit40a bs;
         int x;
         int len = strlen(m_4000[(unsigned short)id]);

@@ -39,11 +39,9 @@ extern int (__stdcall *g_004B2224)(int c);
 __declspec(noinline) static int Helper00406190(int index, int *array,
                                                int flag)
 {
-    int v;
+    int v = array[index];
     if ((unsigned int)*array > 0xffffff)
         v = *(unsigned char *)Func00406170(index, (char *)array);
-    else
-        v = array[index];
     if (flag)
         return g_004B2224(v);
     return v;
@@ -281,8 +279,8 @@ __declspec(noinline) static char *Func004039B0(char *s, int len)
     int j = len - 1;
     while (j - i > 0) {
         char t = *(i + s);
-        *(i + s) = *(s + j);
-        *(s + j) = t;
+        *(i + s) = *(j + s);
+        *(j + s) = t;
         i++;
         j--;
     }
@@ -380,17 +378,17 @@ static void Func00404150(int ch, int *col)
     switch (ch) {
     case 8:
         Helper0049F565(8);
-        (*col)--;
+        --*col;
         Helper0049F334(g_004EBE38);
         break;
     case 13:
         Helper0049F565(10);
-        (*col)++;
+        ++*col;
         Helper0049F334(g_004EBE38);
         break;
     default:
         Helper0049F565((signed char)ch);
-        (*col)++;
+        ++*col;
         Helper0049F334(g_004EBE38);
         break;
     }
@@ -555,22 +553,20 @@ int Func00404910(void *amx, void *nodep)
 static int Func00404B90(void *amx, int index)
 {
     int result = Helper0049F170(amx);
-    if (result != -1)
-        return result;
-    {
+    if (result == -1) {
         void *hdr = Helper0049F16A(amx);
         if (hdr) {
             int **table = *(int ***)((char *)hdr + 0xc);
             int count = 0;
-            if (*table) {
-                int **p = table;
+            int **p = table;
+            if (*p) {
                 do {
                     p++;
                     count++;
                 } while (*p);
             }
             if (index < count)
-                return *table[index];
+                return *(index + table)[0];
         }
     }
     return result;

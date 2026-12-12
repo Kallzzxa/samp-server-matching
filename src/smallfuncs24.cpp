@@ -431,20 +431,18 @@ void Func00452AA0(unsigned int *out)
 void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 {
     unsigned int tmp[16];
-    unsigned int *mult = b;
     memcpy(tmp, a, 64);
     memset(out, 0, 64);
-    BIGMUL24(out, mult, tmp, 16, Helper004513E0, Helper004516C0)
+    BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
 }
 
 // 0x00453390 (out[8] = a[8] * b[8])
 void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
 {
     unsigned int tmp[8];
-    unsigned int *mult = b;
     memcpy(tmp, a, 32);
     memset(out, 0, 32);
-    BIGMUL24(out, mult, tmp, 8, Helper004511E0, Helper00451180)
+    BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
 }
 
 // ---- modular-arithmetic wrappers ----
@@ -489,25 +487,13 @@ loop:
 // 0x004544e0
 void Func004544E0(unsigned int *a, unsigned int *out)
 {
-    unsigned int r[8];
-    unsigned int y[8];
     unsigned int x[8];
-    x[0] = 0;
-    x[1] = 0;
-    x[2] = 0;
-    x[3] = 0;
+    unsigned int y[8];
+    unsigned int r[8];
+    memset(x, 0, sizeof(x));
     x[4] = 1;
-    x[5] = 0;
-    x[6] = 0;
-    x[7] = 0;
-    y[0] = a[0];
-    y[1] = a[1];
-    y[2] = a[2];
-    y[3] = a[3];
-    y[4] = 0;
-    y[5] = 0;
-    y[6] = 0;
-    y[7] = 0;
+    memcpy(y, a, 16);
+    memset(y + 4, 0, 16);
     Helper004528C0(x, y, r);
     *(CBig4_24 *)out = *(CBig4_24 *)r;
 }

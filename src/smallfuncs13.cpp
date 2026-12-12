@@ -356,13 +356,12 @@ struct CUnk004845A0 {
 
 void CUnk004845A0::Wrap(float f)
 {
-    int v;
     if (f < g_004BEF1C) {
         f = g_004BEF1C;
     } else if (f > g_004BE484) {
         f = g_004BE484;
     }
-    v = (int)((f + g_004BE484) * g_004BEF18);
+    int v = (int)((f + g_004BE484) * g_004BEF18);
     Wrap2(&v, 16, 1);
 }
 
@@ -394,19 +393,19 @@ struct CUnk0049F070 {
 float CUnk004891B0::Wrap(int id)
 {
     int idx = Find(id);
-    if (idx < 0 || m_arr[idx].m_2d != 3) {
-        return g_004B2700;
+    if (idx >= 0 && m_arr[idx].m_2d == 3) {
+        return m_arr[idx].m_35;
     }
-    return m_arr[idx].m_35;
+    return g_004B2700;
 }
 
 float CUnk0049F070::Wrap(int id)
 {
     int idx = Find(id);
-    if (idx < 0 || m_arr[idx].m_2d != 3) {
-        return g_004B2700;
+    if (idx >= 0 && m_arr[idx].m_2d == 3) {
+        return m_arr[idx].m_35;
     }
-    return m_arr[idx].m_35;
+    return g_004B2700;
 }
 
 // 0x0048ed50 / 0x0048edc0 (vector bounds checks, cdecl)
@@ -659,8 +658,7 @@ void CUnk00487FE0::Wrap(unsigned short id, int v, char *str)
     if (id >= 0x400 || !m_pp[id]) {
         return;
     }
-    CElem00487FE0 *e =
-        (CElem00487FE0 *)(id * 0x21 + (char *)this);
+    CElem00487FE0 *e = &m_arr[id];
     if (e->m_0) {
         Helper0049F666(e->m_0);
     }
@@ -860,19 +858,19 @@ extern int __stdcall Helper0049B7C0(unsigned int *a, unsigned int *b,
 int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
-    unsigned int na = 4;
+    int na = 4;
     while (na > 0 && a[na - 1] == 0) {
         na--;
     }
-    unsigned int nc = 4;
+    int nc = 4;
     while (nc > 0 && b[nc - 1] == 0) {
         nc--;
     }
-    unsigned int ia = 0;
+    int ia = 0;
     while (ia < na && a[ia] == 0) {
         ia++;
     }
-    unsigned int ic = 0;
+    int ic = 0;
     while (ic < nc && b[ic] == 0) {
         ic++;
     }
@@ -882,19 +880,19 @@ int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
 int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
-    unsigned int na = 3;
+    int na = 3;
     while (na > 0 && a[na - 1] == 0) {
         na--;
     }
-    unsigned int nc = 3;
+    int nc = 3;
     while (nc > 0 && b[nc - 1] == 0) {
         nc--;
     }
-    unsigned int ia = 0;
+    int ia = 0;
     while (ia < na && a[ia] == 0) {
         ia++;
     }
-    unsigned int ic = 0;
+    int ic = 0;
     while (ic < nc && b[ic] == 0) {
         ic++;
     }
@@ -1312,13 +1310,11 @@ int Func004AF8A2(unsigned int a, unsigned int b, unsigned int *out)
 // 0x004ad56b (copy 12-byte mantissa)
 void Func004AD56B(int *dst, int *src)
 {
-    char *d = (char *)dst;
-    char *s = (char *)src;
-    int diff = d - s;
+    int diff = (char *)dst - (char *)src;
     int i = 3;
     do {
-        *(int *)(s + diff) = *(int *)s;
-        s += 4;
+        *(int *)((char *)src + diff) = *src;
+        src++;
     } while (--i);
 }
 

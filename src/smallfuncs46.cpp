@@ -110,7 +110,7 @@ struct CUnk00460230 {
                         CBit46 *bs);             // 0x0045b070
     int Send46(CBit46 *bs, int mtu,
                unsigned char *isBuffered, __int64 time,
-               int ip, int port,
+               CAddr46 addr,
                CPlugins46 *plugins);             // 0x0045e610
     void Update(int a1, int ip, unsigned short port, int mtu,
                 __int64 time, CPlugins46 *plugins);
@@ -133,7 +133,9 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
         m_438 = time;
         return;
     }
-    m_478 += (double)(time - m_438) * 0.000001 * m_470;
+    double elapsed = (double)(time - m_438);
+    elapsed *= 0.000001;
+    m_478 += elapsed * m_470;
     if (m_478 > m_470)
         m_478 = m_470;
     m_438 = time;
@@ -141,8 +143,7 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
 
     if (!m_40.Method0045B3B0()) {
         if (time > m_b8 && m_b8 != 0 &&
-            (unsigned __int64)(time - m_b8) >
-                (unsigned __int64)m_2e0 * 1000) {
+            (time - m_b8) > (__int64)m_2e0 * 1000) {
             m_2d4 = 1;
             return;
         }
@@ -155,31 +156,30 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     while (m_478 > limit) {
         unsigned char isBuffered;
         m_c0.Reset46();
-        Send46(&m_c0, mtu, &isBuffered, time, ip, port, plugins);
+        Send46(&m_c0, mtu, &isBuffered, time, addr, plugins);
         if (m_c0.m_0 <= 0)
             break;
-        if (m_720 == 0 && m_724 == 0) {
-            Method0045B070(a1, addr, &m_c0);
-        } else {
+        if (m_720 > 0 || m_724 > 0) {
             char *buf = (char *)Helper004A12F1_46(0x5e0);
-            int bytes = (m_c0.m_0 + 7) >> 3;
-            memcpy(buf, m_c0.m_c, bytes);
-            *(int *)(buf + 0x5d4) = bytes;
+            memcpy(buf, m_c0.m_c, (m_c0.m_0 + 7) >> 3);
+            *(int *)(buf + 0x5d4) = (m_c0.m_0 + 7) >> 3;
             *(__int64 *)(buf + 0x5d8) =
                 time + (unsigned __int64)m_720 * 1000;
             if (m_724 > 0)
                 *(__int64 *)(buf + 0x5d8) +=
                     Helper0045AF90_46() % m_724;
             ((CList46 *)&m_70c)->Push46((int)buf);
+        } else {
+            Method0045B070(a1, addr, &m_c0);
         }
         m_478 -= (double)(m_c0.m_0 + 0xe0);
     }
 
     unsigned char was = m_480;
-    unsigned char now = m_478 < limit ? 1 : 0;
-    m_480 = now;
+    int now = m_478 < limit ? 1 : 0;
+    m_480 = (unsigned char)now;
     if (now == 1 && was == 0) {
-        __int64 t = time + (__int64)m_2d8 * 2000;
+        __int64 t = time + (unsigned int)(m_2d8 * 2000);
         m_458 = 0;
         m_45c = 0;
         m_448 = t;
@@ -189,10 +189,8 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     }
 
     if (time >= m_440) {
-        float ratio;
-        if (m_458 + m_45c == 0)
-            ratio = 0.0f;
-        else
+        float ratio = 0.0f;
+        if (m_458 + m_45c != 0)
             ratio = (float)m_458 / ((float)m_458 + (float)m_45c);
 
         if (now == 0) {
@@ -242,7 +240,7 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
             }
         }
 
-        __int64 t = time + (__int64)m_2d8 * 2000 + 0x7a120;
+        __int64 t = time + (unsigned int)(m_2d8 * 2000) + 0x7a120;
         m_448 = t;
         m_440 = t + 0x3d090;
         m_458 = 0;
@@ -252,12 +250,11 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     }
 
     for (unsigned int i = 0; i < m_710; ) {
-        char *buf = m_70c[i];
-        if (*(__int64 *)(buf + 0x5d8) < time) {
+        if (*(__int64 *)(m_70c[i] + 0x5d8) < time) {
             m_c0.Reset46();
-            m_c0.Write46(buf, *(int *)(buf + 0x5d4));
+            m_c0.Write46(m_70c[i], *(int *)(m_70c[i] + 0x5d4));
             Method0045B070(a1, addr, &m_c0);
-            Helper004A1368_46(buf);
+            Helper004A1368_46(m_70c[i]);
             if (i != m_710 - 1)
                 m_70c[i] = m_70c[m_710 - 1];
             m_710--;

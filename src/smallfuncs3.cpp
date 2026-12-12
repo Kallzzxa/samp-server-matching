@@ -128,13 +128,13 @@ struct CUnk0044DE90 {
 void CUnk0044DE90::Write1()
 {
     Ensure0044DC30(1);
-    if ((m_0 & 7) == 0) {
-        m_c[m_0 >> 3] = 0x80;
-        m_0++;
+    int bits = m_0;
+    if ((bits & 7) == 0) {
+        m_c[bits >> 3] = 0x80;
     } else {
-        m_c[m_0 >> 3] |= 0x80 >> (m_0 & 7);
-        m_0++;
+        m_c[bits >> 3] |= 0x80 >> (bits & 7);
     }
+    m_0++;
 }
 
 // ---- SystemAddress-like: binaryAddress/port/systemIndex ----
@@ -192,6 +192,13 @@ struct CId0044F050 {
     bool Greater(CId0044F050 *other);
 };
 
+__declspec(noinline) unsigned char CId0044F050::GreaterBase(
+    CId0044F050 *other)
+{
+    return binaryAddress > other->binaryAddress ||
+           (binaryAddress == other->binaryAddress && port > other->port);
+}
+
 bool CId0044F050::Greater(CId0044F050 *other)
 {
     if (g_b004ED5A8) {
@@ -210,6 +217,13 @@ struct CId0044F0B0 {
     unsigned char EqualBase(CId0044F0B0 *other);
     bool Less(CId0044F0B0 *other);
 };
+
+__declspec(noinline) unsigned char CId0044F0B0::LessBase(
+    CId0044F0B0 *other)
+{
+    return binaryAddress < other->binaryAddress ||
+           (binaryAddress == other->binaryAddress && port < other->port);
+}
 
 bool CId0044F0B0::Less(CId0044F0B0 *other)
 {
@@ -257,12 +271,10 @@ void CUnk00450090::Dispatch(char *s, void *p)
 }
 
 // 0x004500d0
-#pragma pack(push, 1)
 struct CId004500D0 {
     unsigned int binaryAddress;
     unsigned short port;
 };
-#pragma pack(pop)
 
 extern CId004500D0 g_id004CAC3C;
 
@@ -1434,13 +1446,9 @@ struct CUnk00463DE0 {
 
 void CUnk00463DE0::ZeroPool()
 {
-    void **pp = m_pp;
-    CElem00463DE0 *elem = m_elem;
-    for (int i = 1024; i > 0; i--) {
-        memset(elem, 0, 0x21);
-        *pp = 0;
-        elem++;
-        pp++;
+    for (int i = 0; i < 1024; i++) {
+        memset(&m_elem[i], 0, 0x21);
+        m_pp[i] = 0;
     }
 }
 
@@ -1455,12 +1463,10 @@ struct CUnk004645A0 {
 
 void CUnk004645A0::ZeroArrays()
 {
-    void **p = m_pp2;
-    for (int i = 1000; i > 0; i--) {
-        p[-1000] = 0;
-        p[0] = 0;
-        p[-2000] = 0;
-        p++;
+    for (int i = 0; i < 1000; i++) {
+        m_pp0[i] = 0;
+        m_pp1[i] = 0;
+        m_pp2[i] = 0;
     }
     m_2ee0 = 0;
 }
@@ -1573,7 +1579,7 @@ int CUnk00465DE0::FindByName(char *name)
 {
     for (unsigned short i = 0; i < 1000; i++) {
         if (!m_pp[i])
-            break;
+            continue;
         if (StrCmp004A12FF(m_name[i], name) == 0) {
             return 1;
         }
@@ -1591,12 +1597,10 @@ struct CUnk00466B80 {
 
 void CUnk00466B80::ZeroArrays()
 {
-    void **p = m_pp2;
-    for (int i = 2048; i > 0; i--) {
-        p[-4096] = 0;
-        p[-2048] = 0;
-        p[0] = 0;
-        p++;
+    for (int i = 0; i < 2048; i++) {
+        m_pp0[i] = 0;
+        m_pp1[i] = 0;
+        m_pp2[i] = 0;
     }
 }
 

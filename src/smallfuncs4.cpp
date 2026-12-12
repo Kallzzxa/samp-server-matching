@@ -123,7 +123,8 @@ extern int g_last0049E360;
 // 0x0049e2a0
 int Throttle0049E2A0()
 {
-    if (g_last0049E2A0 && g_pNet004FC438->GetTick() - g_last0049E2A0 < 1) {
+    CNet0049E2A0 *net = g_pNet004FC438;
+    if (g_last0049E2A0 && net->GetTick() - g_last0049E2A0 < 1) {
         return 1;
     }
     g_last0049E2A0 = g_pNet004FC438->GetTick();
@@ -133,7 +134,8 @@ int Throttle0049E2A0()
 // 0x0049e2e0
 int Throttle0049E2E0()
 {
-    if (g_last0049E2E0 && g_pNet004FC438->GetTick() - g_last0049E2E0 < 2) {
+    CNet0049E2A0 *net = g_pNet004FC438;
+    if (g_last0049E2E0 && net->GetTick() - g_last0049E2E0 < 2) {
         return 1;
     }
     g_last0049E2E0 = g_pNet004FC438->GetTick();
@@ -143,7 +145,8 @@ int Throttle0049E2E0()
 // 0x0049e320
 int Throttle0049E320()
 {
-    if (g_last0049E320 && g_pNet004FC438->GetTick() - g_last0049E320 < 25) {
+    CNet0049E2A0 *net = g_pNet004FC438;
+    if (g_last0049E320 && net->GetTick() - g_last0049E320 < 25) {
         return 1;
     }
     g_last0049E320 = g_pNet004FC438->GetTick();
@@ -153,7 +156,8 @@ int Throttle0049E320()
 // 0x0049e360
 int Throttle0049E360()
 {
-    if (g_last0049E360 && g_pNet004FC438->GetTick() - g_last0049E360 < 25) {
+    CNet0049E2A0 *net = g_pNet004FC438;
+    if (g_last0049E360 && net->GetTick() - g_last0049E360 < 25) {
         return 1;
     }
     g_last0049E360 = g_pNet004FC438->GetTick();
@@ -281,7 +285,7 @@ void Sha256Init004695C0(CSha256004695C0 *ctx)
     ctx->m_state[7] = 0x5be0cd19;
 }
 
-static __declspec(noinline) int HexDigit004697B0(int nibble)
+__declspec(noinline) int HexDigit004697B0(int nibble)
 {
     nibble += '0';
     if (nibble > '9') {
@@ -706,10 +710,10 @@ void Fill00469990(int *dst, int *end, int *src)
 struct CUnk0040BA20 {
     char _pad[0x58];
     long long m_value;
-    long long SetValue(long long value);
+    long long __fastcall SetValue(long long value);
 };
 
-long long CUnk0040BA20::SetValue(long long value)
+long long __fastcall CUnk0040BA20::SetValue(long long value)
 {
     if (!(value < -1)) {
         m_value = value;
@@ -745,10 +749,7 @@ struct CUnk0048A950 {
 // 0x0048a950
 bool Check0048A950(CUnk0048A950 *p)
 {
-    if (p->m_b1f) {
-        return 0;
-    }
-    return p->m_44 >= p->m_34 + p->m_3c - p->m_0;
+    return p->m_b1f ? 0 : (p->m_44 >= p->m_34 + p->m_3c - p->m_0);
 }
 
 // 0x0048f870
@@ -930,11 +931,9 @@ extern void (__stdcall *g_pfn0048A740)(void *a, void *b, unsigned int c,
 // 0x0048a740
 void Release0048A740(void *p)
 {
-    if (p) {
-        goto call;
+    if (!p) {
+        return;
     }
-    return;
-call:
     g_pfn0048A740(0, p, 0x1000, 4);
 }
 
@@ -1004,10 +1003,8 @@ void CUnk00466B60::ClearAll()
 struct CId00457E60 {
     int m_0;
     unsigned short m_4;
-    CId00457E60(int a, unsigned short b)
+    CId00457E60(int a, unsigned short b) : m_0(a), m_4(b)
     {
-        m_4 = b;
-        m_0 = a;
     }
 };
 #pragma pack(pop)
@@ -1318,9 +1315,13 @@ struct CUnk00489180 {
 int CUnk00489180::GetValue(int value)
 {
     int index = Find(value);
-    if (index >= 0 && *(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
+    if (index < 0) {
+        goto zero;
+    }
+    if (*(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
         goto found;
     }
+zero:
     return 0;
 found:
     return *(int *)((char *)this + index * 0x3d + 0x39);
@@ -1335,9 +1336,13 @@ struct CUnk0049F010 {
 int CUnk0049F010::GetValue(int value)
 {
     int index = Find(value);
-    if (index >= 0 && *(int *)((char *)this + index * 0x3d + 0x2d) == 1) {
+    if (index < 0) {
+        goto zero;
+    }
+    if (*(int *)((char *)this + index * 0x3d + 0x2d) == 1) {
         goto found;
     }
+zero:
     return 0;
 found:
     return *(int *)((char *)this + index * 0x3d + 0x31);
@@ -1457,12 +1462,10 @@ struct CUnk00465160 {
 
 CUnk00465160::CUnk00465160()
 {
-    int i = 128;
-    int *p = m_a;
-    do {
-        p[128] = 0;
-        *p++ = 0;
-    } while (--i);
+    for (int i = 0; i < 128; i++) {
+        m_b[i] = 0;
+        m_a[i] = 0;
+    }
     memset(m_c, -1, 1000);
 }
 
