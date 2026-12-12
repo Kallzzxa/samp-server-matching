@@ -838,11 +838,15 @@ struct CUnk00488DE0 {
 
 void CUnk00488DE0::FreeAll()
 {
-    for (int i = 0; i < 800; i++) {
-        if (m_pp[i] && m_elem[i].m_p39) {
-            free(m_elem[i].m_p39);
-            m_pp[i] = 0;
+    void **pp = m_pp;
+    CElem00488DE0 *pElem = m_elem;
+    for (int i = 800; i != 0; i--) {
+        if (*pp && pElem->m_p39) {
+            free(pElem->m_p39);
+            *pp = 0;
         }
+        pp++;
+        pElem++;
     }
 }
 
@@ -862,11 +866,15 @@ struct CUnk0049ECA0 {
 
 void CUnk0049ECA0::FreeAll()
 {
-    for (int i = 0; i < 2000; i++) {
-        if (m_pp[i] && m_elem[i].m_p39) {
-            free(m_elem[i].m_p39);
-            m_pp[i] = 0;
+    void **pp = m_pp;
+    CElem0049ECA0 *pElem = m_elem;
+    for (int i = 2000; i != 0; i--) {
+        if (*pp && pElem->m_p39) {
+            free(pElem->m_p39);
+            *pp = 0;
         }
+        pp++;
+        pElem++;
     }
 }
 

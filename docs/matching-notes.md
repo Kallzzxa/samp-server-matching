@@ -69,3 +69,59 @@ TrimTrailingSpaces same size (register allocation),
 DoAmxLoad/DoAmxUnload 72 vs 65 (extra loop-alignment nop),
 LoadPlugin 345 vs 360, stristr 155 vs 181, GetElapsedTime 236 vs 272,
 con_exec 522 vs 580 (obj smaller = missing code paths).
+
+## Iteration 2026-12-12 batch 3: 51 -> 160 matched
+
+192 functions checked (71 before + 121 new units), 160 byte-identical,
+32 mismatched. samp-server 129/3422, samp-npc 24/1373 (first npc units),
+announce 7/130. New source: `src/smallfuncs.cpp`, `src/smallfuncs2.cpp`,
+`samp-npc/src/smallfuncs.cpp` — small self-contained functions with
+placeholder class names encoding the address (owning modules not yet
+identified).
+
+Mismatch fixes that landed:
+- `TrimTrailingSpaces` returns `char *` (keeps `s` in eax, index in ecx).
+- CRT `strlwr` instead of an inlined local helper; no `szVarName[255]`
+  store in `FindVariable`/`AddVariable` (absent in original).
+- `inet_ntoa` called through the IAT: winsock.h declaration renamed away
+  with a macro, then redeclared `__declspec(dllimport)` (VC7.1 rejects
+  dllimport redeclaration, C2375; `WINSOCK_API_LINKAGE` define had no
+  effect with the CI headers). Fixed `con_ban`.
+- `con_players` cached `RakServerInterface *pRak` local.
+
+New proven facts / idioms:
+- Member functions defined in-class are not emitted out-of-line by VC7.1;
+  define them out-of-line so match_check finds a COMDAT copy.
+- Struct parameters mangle as `PAU`, class as `PAV`.
+- Bool-returning helpers often compile to `setcc al` with no `xor eax`
+  in the original: return `unsigned char`, not `bool` (bool return
+  normalizes via `sbb`/`neg`). Same for `IsValidPlayerId` and the
+  stdcall bool wrappers.
+- Scalar deleting destructors (`??_G...UAEPAXI@Z`) match when the plain
+  destructor is `__declspec(noinline)`; otherwise VC7.1 inlines the empty
+  dtor body into `??_G` and hoists the flag test. samp-npc scalar dtors
+  still mismatch (original uses `pop ecx` cleanup, obj `add esp,4`).
+- Pool getter idiom `void *Get(WORD id) { if (id >= LIMIT) return 0;
+  return m_pp[id]; }` matches across pools (limits 1000/2000, array
+  offsets 0x1394..0x25d84). Struct-array pools: element size 0x3d,
+  pointer array immediately after (800*0x3d = 0xbea0, 2000*0x3d =
+  0x1dc90); element structs need `#pragma pack(1)` or sizeof rounds to
+  0x3c.
+- Unaligned fields (offset not multiple of alignment) need
+  `#pragma pack(1)` on the placeholder struct, including `__int64`
+  members at 0x34.
+- Countdown pointer-walk loops (`for (i = N; i != 0; i--) { ...; pp++; }`)
+  match the FreeAll family; index loops strength-reduce differently.
+- `0x00460b10` is a SHA1 context init (0x67452301, 0xefcdab89,
+  0x98badcfe, 0x10325476, 0xc3d2e1f0); it is the call target inside the
+  still-mismatched ctor at `0x00462940`.
+- EAX-first-argument functions (custom register convention) cannot be
+  produced by plain VC7.1 C++; skipped, no naked/inline-asm tricks.
+
+Closest remaining mismatches: `CHttpClient::Process` 813 vs 812,
+`con_players` 173 vs 172, `Pop` same size, `SendRequest` 277 vs 280,
+`con_kick` 145 vs 147, `Clear` 20 vs 18, `DoAmxLoad`/`DoAmxUnload`
+72 vs 65 (loop-alignment nop in obj), `logprintf` same size (frame
+offsets shifted by 0xc). Obj-smaller (missing code): `stristr` 155 vs
+181, `GetElapsedTime` 236 vs 272, `con_exec` 522 vs 580, `LoadPlugin`
+345 vs 360.
