@@ -2683,7 +2683,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         // Batch 17 R3: pointer len loop (orig eax=cur+len,
         // edx=cur+lenLimit, neg-delta slot).
         unsigned char *pp = cur + len;
-        while (pp != cur + lenLimit && pp[-(int)delta2] == *pp)
+        while (pp != cur + lenLimit && *(pp - (int)delta2) == *pp) // R4: subscript form ICEs VC7.1 (C1001 at this line)
             pp++;
         len = (unsigned int)(pp - cur);
         distances[count - 2] = len;
@@ -2762,7 +2762,7 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
         // Batch 17 R3: pointer len loop (orig eax=cur+len,
         // edx=cur+lenLimit, neg-delta slot).
         unsigned char *pp = cur + len;
-        while (pp != cur + lenLimit && pp[-(int)delta2] == *pp)
+        while (pp != cur + lenLimit && *(pp - (int)delta2) == *pp) // R4: subscript form ICEs VC7.1 (C1001 at this line)
             pp++;
         len = (unsigned int)(pp - cur);
         distances[count - 2] = len;
