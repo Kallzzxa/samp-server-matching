@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-extern void TrimTrailingSpaces(char *s); // 0x00490260
+extern char *TrimTrailingSpaces(char *s); // 0x00490260
 
 // 0x00491d70
 CConsole::CConsole()
@@ -349,7 +349,7 @@ void CConsole::AddVariable(const char *pVarName, CON_VARTYPE VarType, DWORD VarF
         VarChangeFunc();
     }
 
-    m_mapConsoleVariables.insert(std::make_pair(std::string(szVarName), ConVar));
+    m_mapConsoleVariables[szVarName] = ConVar;
 }
 
 // 0x00491c40

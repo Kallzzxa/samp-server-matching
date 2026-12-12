@@ -208,11 +208,11 @@ struct CUnk0040C200 {
 
 void *CUnk0040C200::Steal()
 {
-    if (!this) {
-        return 0;
+    void *p = 0;
+    if (this) {
+        p = m_p;
+        m_p = 0;
     }
-    void *p = m_p;
-    m_p = 0;
     return p;
 }
 
@@ -287,7 +287,7 @@ struct CUnk00492DA0 {
 
 void CUnk00492DA0::Clear()
 {
-    memset(m_buf, 0, 4000);
+    memset(m_buf, 0, sizeof(m_buf));
 }
 
 // 0x0045b9a0

@@ -47,7 +47,8 @@ void con_kick()
         PlayerID player_id;
         pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, (int)wPlayerId);
 
-        logprintf("%s <#%d - %s> has been kicked.", pPlayerPool->m_szPlayerName[wPlayerId], (int)wPlayerId, inet_ntoa(*(struct in_addr *)&player_id));
+        char *szPlayerName = pPlayerPool->m_szPlayerName[wPlayerId];
+        logprintf("%s <#%d - %s> has been kicked.", szPlayerName, (int)wPlayerId, inet_ntoa(*(struct in_addr *)&player_id));
         pNetGame->KickPlayer(wPlayerId);
     }
 }
@@ -169,8 +170,7 @@ void con_players()
     CPlayerPool *pPlayerPool = pNetGame->m_pPlayerPool;
     logprintf("ID\tName\tPing\tIP");
 
-    WORD i = 0;
-    while (i < 1000) {
+    for (WORD i = 0; i < 1000; i++) {
         if (pPlayerPool->m_bPlayerSlotState[i] == 1) {
             PlayerID player_id;
             pRak->GetPlayerIDFromIndex(&player_id, i);
@@ -178,7 +178,6 @@ void con_players()
                       pRak->GetLastPing(player_id),
                       inet_ntoa(*(struct in_addr *)&player_id));
         }
-        i++;
     }
 }
 
@@ -280,7 +279,7 @@ void con_cmdlist()
 }
 
 // 0x00490260
-void TrimTrailingSpaces(char *szString)
+char *TrimTrailingSpaces(char *szString)
 {
     int iPos = (int)strlen(szString) - 1;
     while (iPos >= 0) {
@@ -290,6 +289,7 @@ void TrimTrailingSpaces(char *szString)
         szString[iPos] = '\0';
         iPos--;
     }
+    return szString;
 }
 
 // 0x004909c0

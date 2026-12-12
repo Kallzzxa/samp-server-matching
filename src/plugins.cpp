@@ -200,6 +200,7 @@ void CPlugins::DoProcessTick()
 }
 
 // 0x00469c30
+#pragma optimize("s", on)
 void CPlugins::DoAmxLoad(void *pAmx)
 {
     for (std::vector<PluginData_s *>::iterator itor = m_Plugins.begin();
@@ -222,6 +223,7 @@ void CPlugins::DoAmxUnload(void *pAmx)
         }
     }
 }
+#pragma optimize("", on)
 
 // 0x0046a5d0
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
