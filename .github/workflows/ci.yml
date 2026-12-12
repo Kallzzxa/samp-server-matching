@@ -40,7 +40,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .vc71
-          key: vc71-vs2003-v7
+          key: vc71-vs2003-v8
 
       - name: Fetch VC7.1 toolchain (VS.NET 2003 Disc 1, archive.org)
         if: steps.vc71-cache.outputs.cache-hit != 'true'
@@ -91,11 +91,15 @@ jobs:
             if (-not $winH2) {
               # PlatformSDK files live inside the setup MSI cabinets.
               foreach ($srcDisc in $disc, $disc2) {
-                $msi = Join-Path $srcDisc "vs_setup.msi"
-                if (Test-Path $msi) {
+                $msiFile = Get-ChildItem -Path $srcDisc -Recurse -Depth 3 -Filter "vs_setup.msi" | Select-Object -First 1
+                Write-Host "srcDisc=$srcDisc msi=$($msiFile.FullName)"
+                if ($msiFile) {
+                  $msi = $msiFile.FullName
                   $msiOut = "$env:RUNNER_TEMP\msi-$([IO.Path]::GetFileName($srcDisc))"
                   Write-Host "extracting $msi -> $msiOut"
                   & "C:\Program Files\7-Zip\7z.exe" x $msi "-o$msiOut" -y | Select-Object -Last 3
+                  Get-ChildItem -Path $msiOut -Recurse -Filter "*.msm" |
+                    ForEach-Object { Write-Host "msm: $($_.Name) $($_.Length)" }
                   foreach ($msm in Get-ChildItem -Path $msiOut -Recurse -Filter "*.msm") {
                     & "C:\Program Files\7-Zip\7z.exe" x $msm.FullName "-o$($msm.FullName).out" -y | Out-Null
                   }
