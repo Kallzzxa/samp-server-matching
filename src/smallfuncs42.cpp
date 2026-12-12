@@ -3296,7 +3296,7 @@ __declspec(noinline) unsigned int *Func0048AEB0(
     // the alias kept the same size, wrong bytes).
     const unsigned char *&curRef = cur;
     // B18R12: plain sizeRef, delta test through it.
-    unsigned int &sizeRef = cyclicBufferSize;
+    volatile unsigned int &sizeRef = cyclicBufferSize;
     // Batch 17 R9: do-while(cutValue) with the decrement
     // at the loop head and one shared zeroing exit (orig
     // entry test, loop head reloads cyclicBufferPos,
