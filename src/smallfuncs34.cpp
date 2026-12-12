@@ -186,7 +186,8 @@ __declspec(noinline) static void Func0048BF20(CRange34 *rc, unsigned short *prob
 }
 
 // 0x0048bf80
-static void Func0048BF80(unsigned int symbol, CRange34 *rc, unsigned short *probs)
+static void Func0048BF80(unsigned int symbol, unsigned short *probs,
+                         CRange34 *rc)
 {
     unsigned int m = symbol | 0x100;
     do {
@@ -251,7 +252,7 @@ unsigned int Func0048C070(unsigned int symbol, unsigned short *probs,
 
 // 0x0048c0b0
 static unsigned int Func0048C0B0(unsigned int match, unsigned int symbol,
-                                 unsigned short *probs, unsigned int *prices)
+                                 unsigned int *prices, unsigned short *probs)
 {
     unsigned int m = symbol | 0x100;
     unsigned int mask = 0x100;
@@ -278,9 +279,7 @@ __declspec(noinline) static void Func0048C110(unsigned int numBits,
 {
     unsigned int m = 1;
     while (numBits != 0) {
-        unsigned int bit;
-        numBits--;
-        bit = (value >> numBits) & 1;
+        unsigned int bit = (value >> --numBits) & 1;
         Func0048BF20(rc, probs + m, bit);
         m = (m << 1) | bit;
     }
@@ -320,11 +319,12 @@ __declspec(noinline) unsigned int Func0048C1A0(unsigned int value, unsigned int 
 __declspec(noinline) static unsigned int Func0048C1E0(unsigned int value, unsigned int numBits,
                           unsigned short *probs, unsigned int *prices)
 {
-    unsigned int m = 1;
     unsigned int price = 0;
+    unsigned int m = 1;
     while (numBits != 0) {
         unsigned int bit = value & 1;
-        price += prices[(probs[m] >> 4) ^
+        unsigned int prob = probs[m];
+        price += prices[(prob >> 4) ^
                         (unsigned int)((-(int)bit >> 4) & 0x7f)];
         m = (m << 1) | bit;
         value >>= 1;
@@ -581,13 +581,17 @@ void Func0048DD50(CEnc34 *enc, unsigned int posState)
 // 0x0048dd90
 __declspec(noinline) void Func0048DD90(CEnc34 *enc)
 {
+    unsigned int i = 0;
     unsigned int *prices = (unsigned int *)EP(enc, 0x30d34);
     unsigned short *probs = EPROB(enc, 0x32a4c);
     unsigned int *out = (unsigned int *)EP(enc, 0x323c8);
-    unsigned int i;
-    for (i = 0; i < 0x10; i++) {
+    for (;;) {
         *out = Func0048C1E0(i, 4, probs, prices);
+        i++;
         out++;
+        if (i >= 0x10) {
+            break;
+        }
     }
     EI(enc, 0x84) = 0;
 }
@@ -600,11 +604,11 @@ extern void Helper0048BBD0(char *p);
 // 0x0048df80 (encoder init)
 void Func0048DF80(CEnc34 *enc)
 {
-    char local[0x38];
+    int local[0x38 / 4];
     Func0048BD40((CRange34 *)EP(enc, 0x98));
     Helper0048A9B0(EP(enc, 0xd0));
     Helper0048BA50(local);
-    Helper0048BC40(enc, local + 4);
+    Helper0048BC40(enc, local + 1);
     Helper0048BBD0((char *)EP(enc, 0x30534));
     Func0048C020((unsigned int *)EP(enc, 0x30d34));
     EI(enc, 0x60) = 0;
@@ -672,10 +676,14 @@ __declspec(noinline) void Func0048E890(CEnc34 *enc)
         Helper0048DDE0(enc);
         Func0048DD90(enc);
     }
-    EU(enc, 0x376b8) = EU(enc, 0x2c) - 1;
-    EU(enc, 0x32e70) = EU(enc, 0x2c) - 1;
-    Func0048C470((CLen34 *)EP(enc, 0x32a6c), 1 << EU(enc, 0x50),
-                 (unsigned int *)EP(enc, 0x30d34));
+    {
+        unsigned int v = EU(enc, 0x2c) - 1;
+        unsigned int n = 1 << EU(enc, 0x50);
+        EU(enc, 0x376b8) = v;
+        EU(enc, 0x32e70) = v;
+        Func0048C470((CLen34 *)EP(enc, 0x32a6c), n,
+                     (unsigned int *)EP(enc, 0x30d34));
+    }
     Func0048C470((CLen34 *)EP(enc, 0x372b4), 1 << EU(enc, 0x50),
                  (unsigned int *)EP(enc, 0x30d34));
 }
@@ -883,7 +891,8 @@ void CUnk0048F600::Method()
     }
     {
         CLocal34 local;
-        int id = m_d5;
+        unsigned short w = m_d5;
+        int id = w;
         int count;
         int i;
         Helper0044DF40(&local, EP(&local, 4), 0x10, 1);
@@ -935,9 +944,9 @@ extern "C" int anchor34(void *p)
            (Func0048BE10(rc), 0) +
            (Func0048BED0(1, 1, rc), 0) +
            (Func0048BF20(rc, (unsigned short *)p, 0), 0) +
-           (Func0048BF80(0, rc, (unsigned short *)p), 0) +
+           (Func0048BF80(0, (unsigned short *)p, rc), 0) +
            (Func0048BFC0(0, rc, (unsigned short *)p, 0), 0) +
-           (int)Func0048C0B0(0, 0, (unsigned short *)p, &u) +
+           (int)Func0048C0B0(0, 0, &u, (unsigned short *)p) +
            (Func0048C110(1, rc, (unsigned short *)p, 0), 0) +
            (Func0048C150(1, rc, (unsigned short *)p, 0), 0) +
            (int)Func0048C1E0(0, 1, (unsigned short *)p, &u) +

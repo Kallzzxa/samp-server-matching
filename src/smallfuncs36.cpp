@@ -186,88 +186,91 @@ void Func004A1D62()
 
 // ---- SEH unlock funclets ----
 // Originals take the FILE*/fd in esi/ebx (parent frame register) or
-// from a parent ebp slot; standalone equivalents below use the
-// closest register/stack argument shapes.
+// from a parent ebp slot. Static register-arg forms below (frame
+// pointer in eax for the [ebp+N] ones); /Ot is required for the
+// static register convention, restored to /Os after the block.
+#pragma optimize("t", on)
 // 0x004a23b8: push esi; call _unlock_file
-void __fastcall Func004A23B8(void *f)
+static void Func004A23B8(void *f)
 {
     Helper0049F49C(f);
 }
 
 // 0x004a2626: push [ebp-0x1c]; call _unlock_file
-void Func004A2626(void *f)
+static void Func004A2626(void *frame)
 {
-    Helper0049F49C(f);
+    Helper0049F49C(((void **)frame)[-7]);
 }
 
 // 0x004a2a13: push [ebp-0x20]; call _unlock_file
-void Func004A2A13(void *f)
+static void Func004A2A13(void *frame)
 {
-    Helper0049F49C(f);
+    Helper0049F49C(((void **)frame)[-8]);
 }
 
 // 0x004a334e (__finally funclet of _puts): push esi; push 1
-void __fastcall Func004A334E(void *f)
+static void Func004A334E(void *f)
 {
     Helper0049F4CB(1, f);
 }
 
 // 0x004a383c / 0x004a3900 / 0x004a623c / 0x004a68bf / 0x004a6fa3 /
 // 0x004ac13e: push ebx; call _unlock_fhandle
-void __fastcall Func004A383C(int fd)
+static void Func004A383C(int fd)
 {
     Helper004AC340(fd);
 }
 
-void __fastcall Func004A3900(int fd)
+static void Func004A3900(int fd)
 {
     Helper004AC340(fd);
 }
 
-void __fastcall Func004A623C(int fd)
+static void Func004A623C(int fd)
 {
     Helper004AC340(fd);
 }
 
-void __fastcall Func004A68BF(int fd)
+static void Func004A68BF(int fd)
 {
     Helper004AC340(fd);
 }
 
-void __fastcall Func004A6FA3(int fd)
+static void Func004A6FA3(int fd)
 {
     Helper004AC340(fd);
 }
 
-void __fastcall Func004AC13E(int fd)
+static void Func004AC13E(int fd)
 {
     Helper004AC340(fd);
 }
 
 // 0x004a5b6c / 0x004a5e29: push [ebp+8]; call _unlock_file
-void Func004A5B6C(void *f)
+static void Func004A5B6C(void *frame)
 {
-    Helper0049F49C(f);
+    Helper0049F49C(((void **)frame)[2]);
 }
 
-void Func004A5E29(void *f)
+static void Func004A5E29(void *frame)
 {
-    Helper0049F49C(f);
+    Helper0049F49C(((void **)frame)[2]);
 }
 
 // 0x004a6acf (__finally funclet, esi = stream index)
-void __fastcall Func004A6ACF(int i)
+static void Func004A6ACF(int i)
 {
     Helper0049F4CB(i, g_0051CA54[i]);
 }
 
 // 0x004a6e98 (__finally funclet of _sopen)
-void __fastcall Func004A6E98(int flag, int fh)
+static void Func004A6E98(void *frame)
 {
-    if (flag) {
-        Helper004AC340(fh);
+    if (((int *)frame)[-7]) {
+        Helper004AC340(((int *)frame)[-8]);
     }
 }
+#pragma optimize("s", on)
 
 // ---- 0x004a2630 / 0x004a2700 (acos/asin FP-stack entries) ----
 // Originals take x in st(0), fst it to a stack slot, classify via
@@ -328,13 +331,16 @@ void Func004A293E(void *a, void *b)
 }
 
 // ---- 0x004afe51 (__finally funclet: unlock(ecx) if changed) ----
-// Original compares [ebp-0x1c] against ecx.
-void __fastcall Func004AFE51(int cur, int saved)
+// Original compares [ebp-0x1c] against ecx: static frame pointer
+// in eax, cur as second register argument in ecx.
+#pragma optimize("t", on)
+static void Func004AFE51(void *frame, int cur)
 {
-    if (saved != cur) {
+    if (((int *)frame)[-7] != cur) {
         Helper004A39BA(cur);
     }
 }
+#pragma optimize("s", on)
 
 // ---- 0x004a32b8 (_puts) ----
 extern "C" int puts(const char *s)
@@ -662,8 +668,23 @@ call:
 
 #pragma optimize("t", on)
 
-// Anchor: keep converted static function emitted.
+// Anchor: keep converted static functions emitted.
 int AnchorSmallfuncs36(double *x)
 {
+    Func004A23B8(x);
+    Func004A2626(x);
+    Func004A2A13(x);
+    Func004A334E(x);
+    Func004A383C(0);
+    Func004A3900(0);
+    Func004A623C(0);
+    Func004A68BF(0);
+    Func004A6FA3(0);
+    Func004AC13E(0);
+    Func004A5B6C(x);
+    Func004A5E29(x);
+    Func004A6ACF(0);
+    Func004A6E98(x);
+    Func004AFE51(x, 0);
     return Func004A89CC(0, x);
 }

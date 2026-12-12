@@ -99,9 +99,9 @@ void CUnk00466880::Wrap(int to)
     CBit40a bs;
     CPool00466880_40a *pool = g_004FC438_40a->m_8;
     int highest = m_30d50;
-    if (highest >= 0) {
-        unsigned short i = 0;
-        do {
+    {
+        unsigned short i;
+        for (i = 0; i <= highest; i++) {
             if (i < 1000 && m_24de4[i] == 1 &&
                 i != (unsigned short)to) {
                 struct {
@@ -124,7 +124,7 @@ void CUnk00466880::Wrap(int to)
                 bs.Write2(name, (unsigned char)len);
                 g_004FC438_40a->Send00493C10(g_sz004BB2B8_40a, &bs, to, 2);
             }
-        } while (++i <= highest);
+        }
     }
 }
 
@@ -165,12 +165,12 @@ struct CUnk00466C00 {
 
 unsigned short CUnk00466C00::Wrap(int a, int b, const char *name)
 {
-    unsigned short i;
-    for (i = 0; i < 2048; i++) {
-        if (!m_0[i])
+    int i;
+    for (i = 0; (unsigned short)i < 2048; i++) {
+        if (!m_0[(unsigned short)i])
             break;
     }
-    if (i == 2048)
+    if ((unsigned short)i == 2048)
         return 0xffff;
     memset(m_6000[i], 0, 1000);
     CObj00466C00_40a *p =
@@ -218,7 +218,8 @@ struct CUnk00466ED0 {
 
 void CUnk00466ED0::Wrap(int id, int playerid)
 {
-    if ((unsigned short)id < 2048 && m_0[(unsigned short)id]) {
+    void *obj = (unsigned short)id < 2048 ? m_0[(unsigned short)id] : 0;
+    if (obj) {
         CBit40a bs;
         int x;
         int len = strlen(m_4000[(unsigned short)id]);
@@ -244,7 +245,8 @@ struct CUnk00467000 {
 
 void CUnk00467000::Wrap(int id)
 {
-    if ((unsigned short)id < 2048 && m_0[(unsigned short)id]) {
+    void *obj = (unsigned short)id < 2048 ? m_0[(unsigned short)id] : 0;
+    if (obj) {
         CBit40a bs;
         int x;
         int len = strlen(m_4000[(unsigned short)id]);
@@ -362,13 +364,12 @@ void CUnk00467860::Wrap(int id, int to)
     if ((elem->m_1c != g_f004B2700_40a ||
          elem->m_20 != g_f004B2700_40a) &&
         elem->m_82 != 0x219 && elem->m_82 != 0x21a) {
-        float angle = (float)(atan2(-elem->m_1c, elem->m_20) *
-                              g_f004BB33C_40a);
-        if (angle < g_f004B2700_40a)
-            angle += g_f004BB338_40a;
-        else if (angle >= g_f004BB338_40a)
-            angle -= g_f004BB338_40a;
-        pkt.m_12 = angle;
+        pkt.m_12 = (float)(atan2(-elem->m_1c, elem->m_20) *
+                           g_f004BB33C_40a);
+        if (pkt.m_12 < g_f004B2700_40a)
+            pkt.m_12 += g_f004BB338_40a;
+        else if (pkt.m_12 >= g_f004BB338_40a)
+            pkt.m_12 -= g_f004BB338_40a;
     } else {
         pkt.m_12 = elem->m_92;
     }
@@ -905,16 +906,16 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
 // ---- 0x00469670 (SHA-256 final) ----
 void Func00469670(CSha40b *ctx, unsigned char *out)
 {
-    unsigned int i = ctx->m_40;
+    int i = (int)ctx->m_40;
     ctx->m_0[i] = 0x80;
-    if (i < 0x38) {
+    if ((unsigned int)i < 0x38) {
         i++;
-        if (i < 0x38) {
+        if ((unsigned int)i < 0x38) {
             memset(&ctx->m_0[i], 0, 0x38 - i);
         }
     } else {
         i++;
-        if (i < 0x40) {
+        if ((unsigned int)i < 0x40) {
             memset(&ctx->m_0[i], 0, 0x40 - i);
         }
         Func00469140(ctx, ctx->m_0);
@@ -1629,7 +1630,7 @@ unsigned short Func00470070(CObjArg40c *s)
     vec.m_0 = s->m_8;
     vec.m_8 = s->m_10;
     vec.m_4 = s->m_c;
-    int id = g_004FC438_40c->m_c->Method00467530(
+    unsigned short id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, &vec, s->m_14, s->m_18, s->m_1c, 0x1d4c0);
     if (s->m_4 == 0x21a) {
         g_004FC438_40c->m_c->Method00467530(0x23a, &vec, s->m_14, s->m_18,
@@ -1647,7 +1648,7 @@ unsigned short Func00470070(CObjArg40c *s)
         g_004FC438_40c->m_c->Method00467530(0x239, &vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
     }
-    return (unsigned short)id;
+    return id;
 }
 
 // ---- 0x004701c0 (create object, param timeout, attach if big) ----
@@ -2118,8 +2119,8 @@ int Func00474E80_40d(void *amx, int *params)
         return 0;
     }
     obj->Method0049DB00_40d(a, b, str1, str2,
-                            ((color & 0xff) << 16) |
                             ((color >> 16) & 0xff) |
+                            ((color & 0xff) << 16) |
                             (color & 0xff00ff00));
     CPlayerPool40d *playerPool = g_004FC438_40d->m_8;
     if (!playerPool) {
@@ -2332,7 +2333,7 @@ int Func004793F0_40d(void *amx, int *params)
     }
     int p1 = params[1];
     int p2 = params[2];
-    unsigned char flag = 0;
+    bool flag = false;
     int cell;
     int len;
     Helper40d_00403100(amx, params[3], &cell);
@@ -2378,7 +2379,7 @@ int Func004793F0_40d(void *amx, int *params)
         return 0;
     }
     if (!str3 || (len = strlen(str3)) == 0) {
-        flag = 1;
+        flag = true;
     }
     return g_004FC438_40d->m_38->Method004816D0_40d(p1, p2, str1, str2, 0,
                                                     flag, amx, str3);

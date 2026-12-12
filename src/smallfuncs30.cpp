@@ -585,8 +585,9 @@ struct CUnk0044E1D0 {
 void CUnk0044E1D0::Decode(char *data, unsigned int bits, void *out)
 {
     if (bits > 0) {
+        CNode0044E1D0 *node;
         CBitLocal30 bs(data, (bits + 7) >> 3, 0);
-        CNode0044E1D0 *node = m_0;
+        node = m_0;
         for (; bits > 0; bits--) {
             if (!bs.ReadBit0044D9F0()) {
                 node = node->m_8;
@@ -824,14 +825,16 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
     }
     int found = 0;
     if (out) {
+        CId30 *cur = out;
         for (int i = 0; i < m_8; i++) {
             CEntry0044FF40 *e = &m_33c[i];
             if (e->m_0 && e->m_cb0 == 8) {
                 if (found < *count) {
-                    out[found].m_0 = e->m_1;
-                    out[found].m_4 = e->m_5;
+                    cur->m_0 = e->m_1;
+                    cur->m_4 = e->m_5;
                 }
                 found++;
+                cur++;
             }
         }
     } else {
@@ -1194,5 +1197,11 @@ extern "C" int anchor30(void *p)
 
 // Declaration-only static callees need bodies for modern MSVC (C2129);
 // noinline dummy bodies are not units and never inlined into callers.
-static __declspec(noinline) int Func00407BF0(CSub0040BDD0 *p) { return 0; }
-static __declspec(noinline) int Func0040C340(CSub0040C370 *p) { return 0; }
+static __declspec(noinline) int Func00407BF0(CSub0040BDD0 *p)
+{
+    return *(int *)p;
+}
+static __declspec(noinline) int Func0040C340(CSub0040C370 *p)
+{
+    return *(int *)p;
+}

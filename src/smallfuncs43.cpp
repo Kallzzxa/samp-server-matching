@@ -1022,18 +1022,19 @@ void Func0048F8A0(CPlayer43b *player)
     CBit43b bs(15);
     CByte43b b;
     int x;
+    CId43b *pid = &player->m_1;
     player->m_cb0 = 5;
     b.m_0 = 0x22;
     bs.Write((char *)&b, 8, 1);
-    x = player->m_1.m_0;
+    x = pid->m_0;
     bs.Write((char *)&x, 32, 1);
-    x = player->m_1.m_4;
+    x = pid->m_4;
     bs.Write((char *)&x, 16, 1);
-    x = g_0051C18C_43b->V57(player->m_1);
+    x = g_0051C18C_43b->V57(*pid);
     bs.Write((char *)&x, 16, 1);
     x = g_004FC470_43b;
     bs.Write((char *)&x, 32, 1);
-    g_0051C18C_43b->V9(&bs, 0, 8, 0, player->m_1, 0);
+    g_0051C18C_43b->V9(&bs, 0, 8, 0, *pid, 0);
 }
 
 // ---- 0x0048f9e0 (client join: version string check) ----
@@ -2339,7 +2340,8 @@ void CUnk00494DC0::Wrap(CPacket43c *packet)
 {
     unsigned char a;
     char buf[0x44];
-    CPlayer43c *player = m_8->Get(packet->m_0);
+    CPlayerPool43c *pool = m_8;
+    CPlayer43c *player = pool->Get(packet->m_0);
     CBit43c bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
@@ -3139,9 +3141,9 @@ struct CUnk00496CE0 {
 
 void CUnk00496CE0::Wrap(int id)
 {
-    CByte43d b;
-    int x;
     CBit43d bs;
+    int x;
+    CByte43d b;
     if (m_109) {
         for (int i = 0; i != m_109; i++) {
             CElem43d *elem = Get(i);

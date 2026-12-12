@@ -265,9 +265,9 @@ static char *Func004039B0(char *s, int len)
     int i = 0;
     int j = len - 1;
     while (j - i > 0) {
-        char t = s[i];
-        s[i] = s[j];
-        s[j] = t;
+        char t = *(i + s);
+        *(i + s) = *(s + j);
+        *(s + j) = t;
         i++;
         j--;
     }
@@ -707,9 +707,11 @@ static int Func00406100(int *src, int count, int *dst)
 {
     int i;
     if ((unsigned int)*src > 0xffffff) {
-        for (i = count - 1; i >= 0; i--) {
+        i = count - 1;
+        while (i >= 0) {
             int shift = (3 - (i & 3)) * 8;
             dst[i] = (src[i >> 2] >> shift) & 0xff;
+            i--;
         }
         dst[count] = 0;
         return 0;

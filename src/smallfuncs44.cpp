@@ -229,8 +229,8 @@ int CUnk00497170::Wrap(unsigned char a1, int a2, int a3, int a4,
                        unsigned char a8)
 {
     CElem00497170 *e = (CElem00497170 *)Helper004A1F7C44A(1, 0x229);
-    e->m_1 = a2;
     e->m_0 = a1;
+    e->m_1 = a2;
     e->m_5 = a3;
     e->m_9 = a4;
     Helper004A197044A(e->m_d, a5, 0x104);
@@ -620,6 +620,7 @@ void Func00499090(CRpc44A *arg)
 {
     CId44A sender = arg->m_8;
     CBit44A bs;
+    int x;
     CPlayerPool44A *pool = g_004FC43844A->m_8;
     int id = g_0051C18C44A->V57(sender);
     if (!g_004FC43844A) {
@@ -641,7 +642,7 @@ void Func00499090(CRpc44A *arg)
     if (highest >= 0) {
         do {
             if (i < 1000 && pool->m_24de4[i]) {
-                int x = i;
+                x = i;
                 bs.Write((char *)&x, 16, 1);
                 x = pool->m_1394[i];
                 bs.Write((char *)&x, 32, 1);
@@ -651,7 +652,7 @@ void Func00499090(CRpc44A *arg)
             }
         } while (++i <= highest);
     }
-    int x = pool->m_30d54;
+    x = pool->m_30d54;
     bs.Write((char *)&x, 16, 1);
     g_0051C18C44A->V32(g_sz004C00C444A, &bs, 1, 8, 0, sender, 0, 0);
 }

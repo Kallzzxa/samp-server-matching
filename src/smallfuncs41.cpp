@@ -333,9 +333,9 @@ int Func0047B4F0(void *amx, int *params)
 // ---- 0x0047b810 (PAWN native: GameTextForAll) ----
 int Func0047B810(void *amx, int *params)
 {
+    int *p = params;
     int time;
     int len;
-    int *p = params;
     Helper00403100(amx, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
     char *str;
@@ -446,10 +446,10 @@ int Func0047D495(void *amx, int *params)
         int len1 = strlen(str1);
         int len2 = strlen(str2);
         int p4 = params[4];
-        unsigned char b5 = params[5] != 0;
-        unsigned char b6 = params[6] != 0;
-        unsigned char b7 = params[7] != 0;
-        unsigned char b8 = params[8] != 0;
+        bool b5 = params[5] != 0;
+        bool b6 = params[6] != 0;
+        bool b7 = params[7] != 0;
+        bool b8 = params[8] != 0;
         int p9 = params[9];
         int p10 = params[10];
         int x = (unsigned short)params[1];
@@ -753,25 +753,25 @@ int Func0047F275(void *amx, int *params)
     CBitB41 bs;
     int x = tdid;
     bs.Write((char *)&x, 16, 1);
-    unsigned char c = 2;
-    bs.Write((char *)&c, 8, 1);
-    c = b1;
-    bs.Write((char *)&c, 8, 1);
-    c = b2;
-    bs.Write((char *)&c, 8, 1);
-    c = (unsigned char)strlen(str2);
-    bs.Write((char *)&c, 8, 1);
-    bs.Write2(str2, (unsigned char)c);
-    c = b3;
-    bs.Write((char *)&c, 8, 1);
-    c = b4;
-    bs.Write((char *)&c, 8, 1);
+    ((unsigned char *)&x)[3] = 2;
+    bs.Write((char *)&x + 3, 8, 1);
+    ((unsigned char *)&x)[3] = b1;
+    bs.Write((char *)&x + 3, 8, 1);
+    ((unsigned char *)&x)[3] = b2;
+    bs.Write((char *)&x + 3, 8, 1);
+    ((unsigned char *)&x)[3] = (unsigned char)strlen(str2);
+    bs.Write((char *)&x + 3, 8, 1);
+    bs.Write2(str2, ((unsigned char *)&x)[3]);
+    ((unsigned char *)&x)[3] = b3;
+    bs.Write((char *)&x + 3, 8, 1);
+    ((unsigned char *)&x)[3] = b4;
+    bs.Write((char *)&x + 3, 8, 1);
     x = v1;
     bs.Write((char *)&x, 32, 1);
     x = v2;
     bs.Write((char *)&x, 32, 1);
-    c = b5;
-    bs.Write((char *)&c, 8, 1);
+    ((unsigned char *)&x)[3] = b5;
+    bs.Write((char *)&x + 3, 8, 1);
     Helper00462DD0(str1, strlen(str1) + 1, &bs, 0)->Method00463220();
     g_004FC438_B41->Send00493C10(g_004BE96C_B41, &bs,
                                  (unsigned short)params[1], 2);
@@ -1375,7 +1375,8 @@ int Func00482190(void *amx, int *params)
         } else {
             return 0;
         }
-        if (str == g_sz004B6404_C41 || str[0] == '\\' || str[0] == '/') {
+        char c = str[0];
+        if (str == g_sz004B6404_C41 || c == '\\' || c == '/') {
             return 0;
         }
         char *p;
@@ -1411,8 +1412,8 @@ int Func00482190(void *amx, int *params)
 int Func00482330(void *amx, int *params)
 {
     void *db = 0;
-    unsigned int id = params[1];
-    if (id - 1 < g_004FC40C_C41.m_count) {
+    int id = params[1];
+    if ((unsigned int)(id - 1) < g_004FC40C_C41.m_count) {
         db = g_004FC40C_C41.m_pp[id - 1];
     }
     if (!db) {
@@ -1537,6 +1538,9 @@ struct CUnk004828B0 {
     unsigned int m_8;
     void Method004825B0(CNodeC41 *node);
     void Method004826D0(CNodeC41 *node);
+    CNodeC41 *Method00482770(CNodeC41 *left, CNodeC41 *parent,
+                             CNodeC41 *right, CPairC41 *pair,
+                             unsigned char color);
     CIterC41 Method(unsigned char addleft, CNodeC41 *where, CPairC41 *val);
 };
 
@@ -1546,7 +1550,7 @@ CIterC41 CUnk004828B0::Method(unsigned char addleft, CNodeC41 *where,
     if (0x1ffffffe <= m_8) {
         throw CLengthC41(CStrC41(g_sz004BEDF0_C41, 0x13));
     }
-    CNodeC41 *newnode = Helper00482770(m_4, where, m_4, val, 0);
+    CNodeC41 *newnode = Method00482770(m_4, where, m_4, val, 0);
     ++m_8;
     if (where == m_4) {
         m_4->m_parent = newnode;
@@ -1861,7 +1865,7 @@ tail:
     CPairC41 pair;
     pair.m_first = m_c;
     pair.m_second = timer;
-    Method00482A60(&pair);
+    CPairResC41 res = Method00482A60(&pair);
     return m_c;
 }
 
@@ -2155,9 +2159,8 @@ void CUnk004838C0::Wrap(CPktD41 *pkt)
 {
     if (!g_004FC438_D41->m_c)
         return;
-    unsigned char state = m_2f95;
     memcpy((char *)this + 0x117, pkt, 0x36);
-    if (state != 2)
+    if (m_2f95 != 2)
         return;
     if (pkt->m_0 != m_60)
         return;
@@ -2408,9 +2411,9 @@ struct CUnk00484C20 : CPlayerD41 {
 
 void CUnk00484C20::Wrap()
 {
+    CPoolD41 *pool = g_004FC438_D41->m_8;
     if (g_004FC438_D41->m_54 != 1)
         return;
-    CPoolD41 *pool = g_004FC438_D41->m_8;
     if (!pool)
         return;
     CPlayerD41 *player = pool->Get(m_2d53);

@@ -33,11 +33,13 @@ extern void Helper00416F40(void);
 extern void Helper00408130(void *a, void *b);
 extern int Helper00417BF0(void *p, int a, int b, int *out);
 static void Helper0040A530(void *p);
-extern void Helper0040D360(void *p, __int64 v);
+static void Helper0040D360(void *p, __int64 v); // esi=p, v on stack
+extern void Helper0040D250(void *p);
 static void *Helper0040D020(void *p); // eax=p
 static void *Helper0040BA50(void *p); // eax=p
 static int Helper00408070(void *a, void *p); // eax=a, ecx=p
-extern int Helper0040E2B0(void);
+static int Helper0040E2B0(void); // static: preserves edx at call site
+extern void Helper00415640(void *local, void *p);
 static char *Helper00406170(int idx, int *cells); // eax=idx, edx=cells
 extern void __fastcall Helper00408FA0(void *p);
 extern int __stdcall Helper00407AF0(void *local, int mode, void *b,
@@ -243,13 +245,14 @@ void __fastcall Func0040D130(short dummy, CUnk0040D130 *p)
     p->m_28 = 1;
 }
 
-// 0x004080b0 (ecx object, edx arg)
+// 0x004080b0 (ecx object, edx arg: plain __fastcall; the helper
+// takes eax=a, ecx=p and preserves edx for the import tail)
 struct CUnk004080B0 {
     char _pad[0xe8];
     unsigned short m_e8;
 };
 
-static int Func004080B0(void *a, CUnk004080B0 *p)
+int __fastcall Func004080B0(CUnk004080B0 *p, void *a)
 {
     if (Helper00408070(a, p))
         return p->m_e8;
@@ -582,8 +585,7 @@ int Func00409D30(void *dummy, unsigned int len, void *buf)
     }
     if (len - n >= 8) {
         Import004B20B4(local);
-        *(int *)((char *)buf + n) = *(int *)local;
-        *(int *)((char *)buf + n + 4) = *(int *)(local + 4);
+        memcpy((char *)buf + n, local, 8);
         n += 8;
     }
     return n;
@@ -752,7 +754,7 @@ int __fastcall Func0040D8D0(CUnk0040D8D0 *p, int hint)
 int Anchor20F4(void *p, int i)
 {
     int r = Func00406190(i, (int *)p, i) +
-            Func004080B0(p, (CUnk004080B0 *)p) +
+            Func004080B0((CUnk004080B0 *)p, p) +
             Func00418AE0((short)i, (short)i, p, i, i) +
             (Func00401B20((short)i, (short)i, (char *)p, (char **)p,
                           i) != 0) +
@@ -767,7 +769,24 @@ int Anchor20F4(void *p, int i)
 // noinline dummy bodies are not units and never inlined into callers.
 static __declspec(noinline) double Helper0041FD20(void *p) { return 0; }
 static __declspec(noinline) double Helper0041FC90(void *p) { return 0; }
-static __declspec(noinline) int Helper00415B70(int mode, void *p) { return 0; }
+// Dummy body mirrors the real 0x00415b70 usage (mode stored into a
+// stack struct and returned, p pushed as second call arg) so the
+// static convention picks eax=mode, ecx=p; a bare "return 0" body
+// picked ecx=mode, edx=p and cost the 0x00415ba0 trio 2 bytes each.
+static __declspec(noinline) int Helper00415B70(int mode, void *p)
+{
+    struct CLocal00415B70 {
+        int m_0;
+        int m_4;
+        int m_8;
+        int m_c;
+    } local;
+    local.m_0 = 0x40e5e0;
+    local.m_4 = 0x40e6c0;
+    local.m_8 = mode;
+    Helper00415640(&local, p);
+    return local.m_8;
+}
 static __declspec(noinline) int Helper0040D620(int a, void *p) { return 0; }
 static __declspec(noinline) void Helper0040A530(void *p) {}
 static __declspec(noinline) void * Helper0040D020(void *p) { return 0; }
@@ -775,7 +794,13 @@ static __declspec(noinline) void * Helper0040BA50(void *p) { return 0; }
 static __declspec(noinline) char * Helper00406170(int idx, int *cells) { return 0; }
 static __declspec(noinline) void * Helper00408F80(void *p) { return 0; }
 static __declspec(noinline) void Helper0040E390(int v) {}
-static __declspec(noinline) int Helper0040BD90(int v) { return 0; }
+// Real 0x0040bd90 is add eax,0x21 / shr eax,0xc / ret; mirroring it
+// makes the static convention take v in eax (a bare "return 0" body
+// took ecx, dropping the mov eax,ecx at 0x0040bda0).
+static __declspec(noinline) int Helper0040BD90(int v)
+{
+    return (unsigned int)(v + 0x21) >> 0xc;
+}
 static __declspec(noinline) int Helper0040E4C0(void *p, int flags) { return 0; }
 static __declspec(noinline) int Helper00407390(int idx) { return 0; }
 static __declspec(noinline) void * Helper00404530(void *g, void *a, void *b, void **out) { return 0; }
@@ -785,4 +810,33 @@ static __declspec(noinline) void Helper0040BAA0(void *b, void *a, int size, int 
                            void *e) {}
 
 // Dummy bodies for declaration-only static callees (C2129).
-static __declspec(noinline) int Helper00408070(void *a, void *p) { return 0; }
+// Real 0x00408070 tests ecx=p then eax=a against [ecx+0xf8]/[ecx+0xfc]
+// and preserves edx; mirroring it makes the static convention pick
+// eax=a, ecx=p (a bare "return 0" body picked ecx=a, edx=p).
+struct CUnk00408070 {
+    char _pad[0xf8];
+    void *m_f8;
+    void *m_fc;
+};
+static __declspec(noinline) int Helper00408070(void *a, void *p)
+{
+    return p && a && a >= ((CUnk00408070 *)p)->m_f8 &&
+           a < ((CUnk00408070 *)p)->m_fc;
+}
+
+// Real 0x0040d360 (sqlite3VdbeMemSetInt64) takes p in esi (live
+// across the 0x0040d250 call) and the __int64 on the stack; mirroring
+// the body makes the static convention do the same at the
+// 0x0040ddb0 / 0x0040ddd0 call sites.
+static __declspec(noinline) void Helper0040D360(void *p, __int64 v)
+{
+    Helper0040D250(p);
+    *(__int64 *)p = v;
+    *(short *)((char *)p + 0x1c) = 4;
+    *((char *)p + 0x1e) = 1;
+}
+
+// Real 0x0040e2b0 is mov eax,0x28 / ret; as a static callee the
+// compiler knows it preserves edx, so 0x00415610 keeps its object
+// pointer in edx across the call instead of saving it (+2 bytes).
+static __declspec(noinline) int Helper0040E2B0(void) { return 0x28; }

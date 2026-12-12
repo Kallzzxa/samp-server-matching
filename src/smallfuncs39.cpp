@@ -1302,8 +1302,9 @@ void CUnk0045DD40::Wrap()
     m_420 = 4;
     m_2dc = 0;
     m_b4 = 0;
-    m_438 = Helper0044E970_0045DD40();
+    __int64 t2_0045DD40 = Helper0044E970_0045DD40();
     m_470 = g_004BB058_0045DD40;
+    m_438 = t2_0045DD40;
     m_448 = m_438 + m_2d8 * 2000 + 500000;
     m_460 = g_004BB058_0045DD40;
     m_468 = g_004B26F0_0045DD40;
@@ -1333,9 +1334,7 @@ struct CQueue0045DF80 {
     unsigned int m_c;
     unsigned int Size()
     {
-        if (m_8 >= m_4)
-            return m_8 - m_4;
-        return m_c - m_4 + m_8;
+        return m_4 > m_8 ? m_c - m_4 + m_8 : m_8 - m_4;
     }
 };
 
@@ -1866,15 +1865,15 @@ struct CUnk00463220 {
 
 void CUnk00463220::Wrap(char *name, int len, CBit00463220 *bs, int key)
 {
+    int x;
     if (!Method00463110(&key))
         return;
     CSub00463220 *sub = *Method004630C0(&key);
     if (!name) {
-        int x = 0;
+        x = 0;
         bs->Method0044E080((char *)&x, 0x10, 1);
         return;
     }
-    int x;
     CBit00463220 local;
     int n;
     if (len > 0 && (int)strlen(name) >= len)
@@ -1898,8 +1897,8 @@ struct CUnk00463840 {
 
 void CUnk00463840::Wrap(unsigned char *a, unsigned char *b)
 {
-    unsigned int *pa = (unsigned int *)a;
-    unsigned int *pb = (unsigned int *)b;
+    unsigned int *pa = (unsigned int *)b;
+    unsigned int *pb = (unsigned int *)a;
     unsigned int sum = 0;
     for (int i = 0; i < 32; i++) {
         *pb += (((*pa << 4) ^ (*pa >> 5)) + *pa) ^ (sum + m_25c[sum & 3]);
@@ -1920,8 +1919,8 @@ struct CUnk004639C0 {
 
 void CUnk004639C0::Wrap(unsigned char *a, unsigned char *b)
 {
-    unsigned int *pa = (unsigned int *)a;
-    unsigned int *pb = (unsigned int *)b;
+    unsigned int *pa = (unsigned int *)b;
+    unsigned int *pb = (unsigned int *)a;
     unsigned int sum = m_26c;
     for (int i = 0; i < 32; i++) {
         *pa -= (((*pb << 4) ^ (*pb >> 5)) + *pb) ^
@@ -2215,8 +2214,8 @@ void CUnk00464A80::Wrap(unsigned short id, int to, unsigned int color)
     bs.Write((char *)&x, 32, 1);
     x = m_0[id].m_c;
     bs.Write((char *)&x, 32, 1);
-    x = ((color >> 24) & 0xff) | ((color >> 8) & 0xff00) |
-        ((color << 8) & 0xff0000) | (color << 24);
+    x = (((color & 0xff0000) | (color >> 16)) >> 8) |
+        (((color & 0xff00) | (color << 16)) << 8);
     bs.Write((char *)&x, 32, 1);
     g_net00464A80->Send00493C10(g_sz004BB254_00464A80, &bs, to, 2);
 }
@@ -2260,8 +2259,8 @@ void CUnk00464BD0::Wrap(unsigned short id, unsigned int color)
     bs.Write((char *)&x, 32, 1);
     x = m_0[id].m_c;
     bs.Write((char *)&x, 32, 1);
-    x = ((color >> 24) & 0xff) | ((color >> 8) & 0xff00) |
-        ((color << 8) & 0xff0000) | (color << 24);
+    x = (((color & 0xff0000) | (color >> 16)) >> 8) |
+        (((color & 0xff00) | (color << 16)) << 8);
     bs.Write((char *)&x, 32, 1);
     g_net00464BD0->SendAll00493960(g_sz004BB254_00464BD0, &bs, 0xffff, 2);
 }

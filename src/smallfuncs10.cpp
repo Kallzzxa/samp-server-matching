@@ -304,10 +304,11 @@ int CUnk0049EEB0::Wrap(char *name, int value, int force)
         }
     }
     CElem0049EEB0 *e = &m_elem[idx];
-    if (!force && e->m_29) {
+    if (force) {
+        e->m_29 = 1;
+    } else if (e->m_29) {
         return 0;
     }
-    e->m_29 = 1;
     e->m_2d = 1;
     e->m_31 = value;
     return 1;
@@ -342,10 +343,11 @@ int CUnk0049EFB0::Wrap(char *name, int value, int force)
         }
     }
     CElem0049EFB0 *e = &m_elem[idx];
-    if (!force && e->m_29) {
+    if (force) {
+        e->m_29 = 1;
+    } else if (e->m_29) {
         return 0;
     }
-    e->m_29 = 1;
     e->m_2d = 3;
     e->m_35 = value;
     return 1;
@@ -436,9 +438,10 @@ void CUnk0045CB80::Wrap(unsigned char flag)
         return;
     }
     if (m_8 > 0x200 && !flag) {
-        if (m_0) {
-            Helper004A18A8(m_0, 4, *(int *)(m_0 - 4), g_sz0045CB80);
-            operator delete(m_0 - 4);
+        if (char *p = m_0) {
+            char *base = p - 4;
+            Helper004A18A8(p, 4, *(int *)base, g_sz0045CB80);
+            operator delete(base);
         }
         m_8 = 0;
         m_0 = 0;
@@ -472,11 +475,11 @@ void CUnk00465E40::Wrap(int id)
         if (!m_pp[i]) {
             continue;
         }
-        if (id >= 2000) {
+        if ((unsigned short)id >= 2000) {
             continue;
         }
         CElem00465E40 *e = m_pp2[i];
-        if (!e->m_flag[id]) {
+        if (!e->m_flag[(unsigned short)id]) {
             continue;
         }
         e->Helper(id);
@@ -509,11 +512,11 @@ void CUnk00465F00::Wrap(int id)
         if (!m_pp[i]) {
             continue;
         }
-        if (id >= 1000) {
+        if ((unsigned short)id >= 1000) {
             continue;
         }
         CElem00465F00 *e = m_pp2[i];
-        if (!e->m_flag[id]) {
+        if (!e->m_flag[(unsigned short)id]) {
             continue;
         }
         e->Helper(id);
@@ -640,24 +643,25 @@ struct CUnk0045B930 {
 unsigned char __stdcall Func0045B930(CUnk0045B930 *p, unsigned short key,
                                      int *out)
 {
-    int lo = 0;
     int hi = p->m_4 - 1;
-    int mid = (lo + hi + 1) / 2;
-    for (;;) {
-        if (key == p->m_arr[mid]) {
-            *out = mid;
-            return 1;
-        }
-        if (key < p->m_arr[mid]) {
+    int mid = p->m_4 / 2;
+    int lo = 0;
+    unsigned short value = p->m_arr[mid];
+    while (key != value) {
+        if (key < value) {
             hi = mid - 1;
         } else {
             lo = mid + 1;
         }
         mid = (hi - lo) / 2 + lo;
         if (lo > hi) {
-            break;
+            goto notfound;
         }
+        value = p->m_arr[mid];
     }
+    *out = mid;
+    return 1;
+notfound:
     *out = lo;
     return 0;
 }
@@ -851,10 +855,11 @@ void CUnk00489A70::Wrap(unsigned short id, unsigned char flag)
     m_b10a = flag;
     m_bf6 = flag != 0;
     CScript00489A70 *script = (CScript00489A70 *)g_pNetGame->m_0;
+    void *filterscripts = g_pNetGame->m_4;
     if (!script) {
         return;
     }
-    if (!g_pNetGame->m_4) {
+    if (!filterscripts) {
         return;
     }
     if (!Helper0046D000(id, m_w64, flag)) {
@@ -1429,7 +1434,8 @@ struct CElem004891E0 {
 #pragma pack(pop)
 
 struct CUnk004891E0 {
-    CElem004891E0 m_elem[1];
+    CElem004891E0 m_elem[800];
+    void *m_pp[800];
     int Find(char *name);
     void UpdateHighest();
     int Wrap(char *name);
@@ -1446,8 +1452,8 @@ int CUnk004891E0::Wrap(char *name)
     if (p) {
         free(p);
     }
-    memset(e, 0, 0x3d);
-    *(void **)((char *)this + idx * 4 + 0xbea0) = 0;
+    memset(e, 0, sizeof(CElem004891E0));
+    m_pp[idx] = 0;
     UpdateHighest();
     return 1;
 }
@@ -1461,7 +1467,8 @@ struct CElem0049F0A0 {
 #pragma pack(pop)
 
 struct CUnk0049F0A0 {
-    CElem0049F0A0 m_elem[1];
+    CElem0049F0A0 m_elem[2000];
+    void *m_pp[2000];
     int Find(char *name);
     void UpdateHighest();
     int Wrap(char *name);
@@ -1478,8 +1485,8 @@ int CUnk0049F0A0::Wrap(char *name)
     if (p) {
         free(p);
     }
-    memset(e, 0, 0x3d);
-    *(void **)((char *)this + idx * 4 + 0x1dc90) = 0;
+    memset(e, 0, sizeof(CElem0049F0A0));
+    m_pp[idx] = 0;
     UpdateHighest();
     return 1;
 }

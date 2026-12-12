@@ -36,10 +36,9 @@ void *CUnk00481380::Wrap()
 // 0x0048a710
 void Func0048A710(void *p)
 {
-    if (!p) {
-        return;
+    if (p) {
+        Helper0049F654(p);
     }
-    Helper0049F654(p);
 }
 
 // 0x0048a850
@@ -393,19 +392,19 @@ struct CUnk0049F070 {
 float CUnk004891B0::Wrap(int id)
 {
     int idx = Find(id);
-    if (idx >= 0 && m_arr[idx].m_2d == 3) {
-        return m_arr[idx].m_35;
+    if (idx < 0 || m_arr[idx].m_2d != 3) {
+        return g_004B2700;
     }
-    return g_004B2700;
+    return m_arr[idx].m_35;
 }
 
 float CUnk0049F070::Wrap(int id)
 {
     int idx = Find(id);
-    if (idx >= 0 && m_arr[idx].m_2d == 3) {
-        return m_arr[idx].m_35;
+    if (idx < 0 || m_arr[idx].m_2d != 3) {
+        return g_004B2700;
     }
-    return g_004B2700;
+    return m_arr[idx].m_35;
 }
 
 // 0x0048ed50 / 0x0048edc0 (vector bounds checks, cdecl)
@@ -618,22 +617,52 @@ struct CUnk004899D0 {
 
 unsigned char CUnk004899D0::Wrap()
 {
-    return m_f1 != -1 ||
-           m_f3 != -1 ||
-           m_f4 != -1 ||
-           m_f2 != -1 ||
-           m_ef != -1 ||
-           m_f0 != -1 ||
-           m_f5 != -1 ||
-           m_f6 != -1 ||
-           m_f7 != -1 ||
-           m_f8 != -1 ||
-           m_f9 != -1 ||
-           m_fa != -1 ||
-           m_fb != -1 ||
-           m_fc != -1 ||
-           m_fd != -1 ||
-           m_fe != -1;
+    if (m_f1 != -1) {
+        return 1;
+    }
+    if (m_f3 != -1) {
+        return 1;
+    }
+    if (m_f4 != -1) {
+        return 1;
+    }
+    if (m_f2 != -1) {
+        return 1;
+    }
+    if (m_ef != -1) {
+        return 1;
+    }
+    if (m_f0 != -1) {
+        return 1;
+    }
+    if (m_f5 != -1) {
+        return 1;
+    }
+    if (m_f6 != -1) {
+        return 1;
+    }
+    if (m_f7 != -1) {
+        return 1;
+    }
+    if (m_f8 != -1) {
+        return 1;
+    }
+    if (m_f9 != -1) {
+        return 1;
+    }
+    if (m_fa != -1) {
+        return 1;
+    }
+    if (m_fb != -1) {
+        return 1;
+    }
+    if (m_fc != -1) {
+        return 1;
+    }
+    if (m_fd != -1) {
+        return 1;
+    }
+    return m_fe != -1;
 }
 
 // 0x00487fe0 (set pool element name, element size 0x21)
@@ -658,14 +687,14 @@ void CUnk00487FE0::Wrap(unsigned short id, int v, char *str)
     if (id >= 0x400 || !m_pp[id]) {
         return;
     }
-    CElem00487FE0 *e = &m_arr[id];
-    if (e->m_0) {
-        Helper0049F666(e->m_0);
+    CElem00487FE0 &e = m_arr[id];
+    if (e.m_0) {
+        Helper0049F666(e.m_0);
     }
     int len = strlen(str) + 1;
-    e->m_0 = Helper004A1F7C(1, len);
-    strcpy(e->m_0, str);
-    e->m_4 = v;
+    e.m_0 = Helper004A1F7C(1, len);
+    strcpy(e.m_0, str);
+    e.m_4 = v;
     Helper1(id);
     Helper2(id);
 }
@@ -743,8 +772,9 @@ int CUnk00489050::Wrap(int id, char *str, int flag)
             return 0;
         }
     }
+    int f = flag;
     CElem00489050 *e = &m_arr[idx];
-    if (!flag) {
+    if (!f) {
         if (e->m_29) {
             return 0;
         }
@@ -769,8 +799,9 @@ int CUnk0049EF10::Wrap(int id, char *str, int flag)
             return 0;
         }
     }
+    int f = flag;
     CElem00489050 *e = &m_arr[idx];
-    if (!flag) {
+    if (!f) {
         if (e->m_29) {
             return 0;
         }
@@ -860,12 +891,16 @@ struct CUnk0049B8F0 {
 int CUnk0049B8F0::Wrap(unsigned int *a, int b, unsigned int *c)
 {
     unsigned int na = 4;
-    while (na > 0 && a[na - 1] == 0) {
+    unsigned int *pa = a + 3;
+    while (na > 0 && *pa == 0) {
         na--;
+        pa--;
     }
     unsigned int nc = 4;
-    while (nc > 0 && c[nc - 1] == 0) {
+    unsigned int *pc = c + 3;
+    while (nc > 0 && *pc == 0) {
         nc--;
+        pc--;
     }
     unsigned int ia = 0;
     while (ia < na && a[ia] == 0) {
@@ -885,12 +920,16 @@ struct CUnk0049B970 {
 int CUnk0049B970::Wrap(unsigned int *a, int b, unsigned int *c)
 {
     unsigned int na = 3;
-    while (na > 0 && a[na - 1] == 0) {
+    unsigned int *pa = a + 2;
+    while (na > 0 && *pa == 0) {
         na--;
+        pa--;
     }
     unsigned int nc = 3;
-    while (nc > 0 && c[nc - 1] == 0) {
+    unsigned int *pc = c + 2;
+    while (nc > 0 && *pc == 0) {
         nc--;
+        pc--;
     }
     unsigned int ia = 0;
     while (ia < na && a[ia] == 0) {
@@ -994,10 +1033,9 @@ void CUnk00494040::Wrap(int id)
 {
     if ((unsigned short)id < 1000) {
         CId00494040 pid;
-        CRak00494040 *rak = m_40;
-        rak->GetId(&pid, (unsigned short)id);
+        m_40->GetId(&pid, (unsigned short)id);
         if (pid.Helper("x")) {
-            rak->Kick(pid);
+            m_40->Kick(pid);
         }
         if (m_8->m_pp[(unsigned short)id]) {
             m_8->Notify(id, 2);
@@ -1293,8 +1331,11 @@ double Func004A24BC(double x, double y)
         int i[2];
     } u;
     u.i[0] = ((int *)&x)[0];
-    u.i[1] = ((((int *)&y)[1] ^ ((int *)&x)[1]) & 0x7fffffff) ^
-             ((int *)&y)[1];
+    int hi = ((int *)&y)[1];
+    hi ^= ((int *)&x)[1];
+    hi &= 0x7fffffff;
+    hi ^= ((int *)&y)[1];
+    u.i[1] = hi;
     return u.d;
 }
 
@@ -1315,7 +1356,8 @@ void Func004AD56B(int *dst, int *src)
 {
     int i = 3;
     do {
-        *dst++ = *src++;
+        src[dst - src] = *src;
+        src++;
     } while (--i);
 }
 

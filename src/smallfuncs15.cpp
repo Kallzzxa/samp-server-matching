@@ -372,7 +372,10 @@ void Func0046D2A0(char **out, int *rem, const int *s, int width)
         }
         n--;
     } else {
-        while (n < width && s[n]) {
+        while (n < width) {
+            if (!s[n]) {
+                break;
+            }
             n++;
         }
     }
@@ -436,7 +439,8 @@ extern char *Helper00468E60(int value, char *buf, int radix);
 void Func0046D580(char *out, int rem, int value, int width, int flag)
 {
     char buf[68];
-    int len = strlen(Helper00468E60(value, buf, 16));
+    Helper00468E60(value, buf, 16);
+    int len = strlen(buf);
     if (len < width) {
         while (len < width) {
             if (!rem) {
@@ -547,8 +551,8 @@ void Func0046FF70(int, CSrc0046FF70 *s)
 {
     CPacket0046FF70 d;
     d.m_1 = s->m_4;
-    d.m_a = s->m_8;
     d.m_e = s->m_c;
+    d.m_a = s->m_8;
     d.m_16 = s->m_14;
     d.m_12 = s->m_10;
     d.m_26 = s->m_1c;
@@ -586,10 +590,12 @@ extern int *Helper004892A0(int model, int type);
 
 int Func00470390(void *amx, int *params)
 {
-    if (params[1] < 400 || params[1] > 611) {
+    int model = params[1];
+    int type = params[2];
+    if (model < 400 || model > 611) {
         return 0;
     }
-    int *v = Helper004892A0(params[1], params[2]);
+    int *v = Helper004892A0(model, type);
     if (!v) {
         return 0;
     }
@@ -727,9 +733,9 @@ extern int Helper0046FCB0(void *amx, int a, void *r, int b);
 
 int Func00478B80(void *amx, int *params)
 {
-    int len;
     int *p = params;
-    Helper00403100(amx, params[1], (int *)&params);
+    int len;
+    Helper00403100(amx, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
         char *str = (char *)_alloca(len + 1);
@@ -743,9 +749,9 @@ int Func00478B80(void *amx, int *params)
 
 int Func00478CF0(void *amx, int *params)
 {
-    int len;
     int *p = params;
-    Helper00403100(amx, params[1], (int *)&params);
+    int len;
+    Helper00403100(amx, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
         char *str = (char *)_alloca(len + 1);
@@ -790,9 +796,9 @@ int Func00478E00(void *amx, int *params)
 
 int Func00478E80(void *amx, int *params)
 {
-    int len;
     int *p = params;
-    Helper00403100(amx, params[1], (int *)&params);
+    int len;
+    Helper00403100(amx, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
         char *str = (char *)_alloca(len + 1);
@@ -1299,11 +1305,12 @@ int Func004A3359(char *buf, const char *fmt, void *args)
 // 0x0049f768 (atol)
 long Func0049F768(const char *str)
 {
+    const unsigned char *s;
     CLoc0049F768 *loc = Helper004A577D()->m_64;
     if (loc != g_004EC39C) {
         loc = Helper004A5709();
     }
-    const unsigned char *s = (const unsigned char *)str;
+    s = (const unsigned char *)str;
     for (;;) {
         int c = *s;
         int r;
@@ -1395,8 +1402,10 @@ extern __int64 Helper004A5DEC(void *f);
 int Func0049FA97(void *f, CPos0049FA97 *pos)
 {
     __int64 r = Helper004A5DEC(f);
-    pos->m_v = r;
-    return ((int)r & pos->m_4) != -1 ? 0 : -1;
+    pos->m_4 = (int)(r >> 32);
+    int t = (int)r & pos->m_4;
+    pos->m_0 = (int)r;
+    return t != -1 ? 0 : -1;
 }
 
 // 0x0049fb60 (strrchr)
@@ -1437,7 +1446,10 @@ extern char *Helper004A1DE2(unsigned int v, char *buf, int radix);
 
 void Func0049FF92(int a, int b)
 {
-    char *buf = !a ? &g_0051C1C0 : &g_0051C1D0;
+    char *buf = &g_0051C1C0;
+    if (a) {
+        buf = &g_0051C1D0;
+    }
     Helper004A68F0(buf, "x");
     char *p = buf + 1;
     if (p[-1] != '\\' && p[-1] != '/') {
@@ -1486,9 +1498,10 @@ int Func004A0154(CFile0049F1D4 *f, int offset, int whence)
         whence = 0;
     }
     Func0049F1D4(f);
-    if ((char)f->m_c < 0) {
-        f->m_c &= ~3;
-    } else if ((f->m_c & 1) && (f->m_c & 8) && !(f->m_c & 0x400)) {
+    int flags = f->m_c;
+    if ((char)flags < 0) {
+        f->m_c = flags & ~3;
+    } else if ((flags & 1) && (flags & 8) && !(flags & 0x400)) {
         ((int *)f)[6] = 0x200;
     }
     return Helper004A6F1C(f->m_10, offset, whence) == -1 ? -1 : 0;

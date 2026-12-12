@@ -597,8 +597,12 @@ int Func0047F6D0(void *amx, int *params)
     bs.Write((char *)&x, 32, 1);
     x = params[6];
     bs.Write((char *)&x, 32, 1);
-    g_p0047F6D0_004FC438->Send00493C10(
-        g_sz0047F6D0_004BE970, &bs, (unsigned short)params[1], 2);
+    {
+        unsigned short w = (unsigned short)params[1];
+        int id = w;
+        g_p0047F6D0_004FC438->Send00493C10(g_sz0047F6D0_004BE970,
+                                           &bs, id, 2);
+    }
     return 1;
 }
 
@@ -839,8 +843,12 @@ void CUnk00486480::Wrap(unsigned char a, int b, int c, int d)
     bs.Write((char *)&x, 16, 1);
     x = d;
     bs.Write((char *)&x, 16, 1);
-    g_p00486480_004FC438->Send00493C10(g_sz00486480_004BEF78, &bs,
-                                       m_2d53, 2);
+    {
+        unsigned short w = m_2d53;
+        x = w;
+        g_p00486480_004FC438->Send00493C10(g_sz00486480_004BEF78,
+                                           &bs, x, 2);
+    }
 }
 
 // ---- 0x004880f0 ----
@@ -1128,8 +1136,9 @@ int __fastcall Func0048966F(CUnk0048966F *self, CPool0048966F *pool)
 {
     int highest = pool->m_highest;
     for (int i = 0; i <= highest; i++) {
-        if ((unsigned short)i < 1000 && pool->m_pp[(unsigned short)i]) {
-            CElem0048966F *e = pool->m_pp2[(unsigned short)i];
+        unsigned short idx = (unsigned short)i;
+        if (idx < 1000 && pool->m_pp[idx]) {
+            CElem0048966F *e = pool->m_pp2[idx];
             if (e && e->m_3022 == self->m_64 &&
                 (e->m_2f95 == 2 || e->m_2f95 == 3)) {
                 return 1;
@@ -1351,12 +1360,12 @@ void Func0048A9B0(CUnk0048A9B0 *s)
     s->m_24 = 0;
     Func0048A990((CUnk0048A990 *)s);
     unsigned int *p = s->m_60;
-    for (unsigned int i = 0; i < 0x100; i++) {
+    for (unsigned int i = 0; i < 0x100; i++, p++) {
         unsigned int c = i;
         for (int k = 0; k < 8; k++) {
             c = (c >> 1) ^ (0xedb88320 & ~((c & 1) - 1));
         }
-        *p++ = c;
+        *p = c;
     }
 }
 
@@ -1402,8 +1411,8 @@ struct CUnk0048AC50 {
 
 static __declspec(noinline) void Func0048AC50(CUnk0048AC50 *p)
 {
-    unsigned int limit = 0xffffffffu - p->m_4;
     unsigned int d = p->m_18 - p->m_14;
+    unsigned int limit = 0xffffffffu - p->m_4;
     if (d < limit) {
         limit = d;
     }
@@ -1447,17 +1456,20 @@ static void Helper0048ACA0_0048A870(CUnk0048ACA0 *p); // esi = p in orig
 
 __declspec(noinline) void Func0048ACA0(CUnk0048ACA0 *p, int flag)
 {
-    memset(p->m_24, 0, p->m_58 * sizeof(unsigned int));
-    p->m_0 = p->m_34;
-    p->m_c = p->m_18;
-    p->m_4 = p->m_18;
-    p->m_14 = 0;
-    p->m_5c = 0;
-    p->m_1c = 0;
+    CUnk0048ACA0 *s = p;
+    unsigned int v;
+    memset(s->m_24, 0, s->m_58 * sizeof(unsigned int));
+    s->m_0 = s->m_34;
+    v = s->m_18;
+    s->m_c = v;
+    s->m_4 = v;
+    s->m_14 = 0;
+    s->m_5c = 0;
+    s->m_1c = 0;
     if (flag != 0) {
-        Helper0048ACA0_0048A870(p);
+        Helper0048ACA0_0048A870(s);
     }
-    Func0048AC50((CUnk0048AC50 *)p);
+    Func0048AC50((CUnk0048AC50 *)s);
 }
 
 // ---- 0x0048ad40 (esi = p in orig; plain ret) ----
@@ -1572,9 +1584,14 @@ struct CUnk0048B160 {
 
 static __declspec(noinline) void Func0048B160(CUnk0048B160 *p)
 {
-    p->m_14++;
-    p->m_0++;
-    if (++p->m_4 == p->m_8) {
+    unsigned int a = p->m_14 + 1;
+    unsigned char *b = p->m_0 + 1;
+    unsigned int c;
+    p->m_14 = a;
+    c = p->m_4 + 1;
+    p->m_0 = b;
+    p->m_4 = c;
+    if (c == p->m_8) {
         Func0048AD70((CUnk0048AD70 *)p);
     }
 }
