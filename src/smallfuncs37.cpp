@@ -2167,8 +2167,8 @@ void Func004351C0_37E(CParse37E *pParse, CExpr37E *pExpr, int dest,
         Helper00414DD0_37E(v, 0x1b, r1, dest, jumpIfNull != 0);
         break;
     }
-    Helper0040EC20_37E(regFree1, p);
-    Helper0040EC20_37E(regFree2, p);
+    Helper0040EC20_37E(regFree1, pParse);
+    Helper0040EC20_37E(regFree2, pParse);
 }
 #undef regFree1
 #undef regFree2
