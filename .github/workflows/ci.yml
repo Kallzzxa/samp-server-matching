@@ -40,7 +40,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .vc71
-          key: vc71-vs2003-v9
+          key: vc71-vs2003-v10
 
       - name: Fetch VC7.1 toolchain (VS.NET 2003 Disc 1, archive.org)
         if: steps.vc71-cache.outputs.cache-hit != 'true'
@@ -110,6 +110,16 @@ jobs:
                     $winDark = Get-ChildItem -Path "$msiOut-dark" -Recurse -Filter "windows.h" -ErrorAction SilentlyContinue | Select-Object -First 3
                     foreach ($w in $winDark) { Write-Host "dark windows.h: $($w.FullName)" }
                     if ($winDark) { $winH2 = $winDark }
+                    if (-not $winH2) {
+                      foreach ($msm in Get-ChildItem -Path $msiOut -Recurse -Filter "*.msm" |
+                          Where-Object { $_.Name -match "zWin32|SDK|zIE_|zCom_|zTapi|zWMI|zMmc|zADSI" }) {
+                        Write-Host "dark msm: $($msm.Name)"
+                        & $dark.FullName $msm.FullName -x "$($msm.FullName).dark" -o "$env:RUNNER_TEMP\msm.wxs" 2>&1 | Select-Object -Last 2
+                        $winDark = Get-ChildItem -Path "$($msm.FullName).dark" -Recurse -Filter "windows.h" -ErrorAction SilentlyContinue | Select-Object -First 3
+                        foreach ($w in $winDark) { Write-Host "dark msm windows.h: $($w.FullName)" }
+                        if ($winDark) { $winH2 = $winDark; break }
+                      }
+                    }
                   }
                   $winH2 = Get-ChildItem -Path $msiOut -Recurse -Filter "windows.h" | Select-Object -First 3
                   foreach ($w in $winH2) { Write-Host "msi windows.h: $($w.FullName)" }
