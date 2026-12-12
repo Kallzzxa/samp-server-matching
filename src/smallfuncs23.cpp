@@ -93,17 +93,26 @@ extern "C" unsigned int _clear87(void);
 #pragma intrinsic(_status87)
 #pragma intrinsic(_clear87)
 
-#pragma optimize("t", on)
 extern "C" unsigned int _statfp(void)
 {
-    return _status87();
+    __asm {
+        push ecx
+        fstsw word ptr [esp]
+        movsx eax, word ptr [esp]
+        pop ecx
+    }
 }
 
 extern "C" unsigned int _clrfp(void)
 {
-    return _clear87();
+    __asm {
+        push ecx
+        fnstsw word ptr [esp]
+        fnclex
+        movsx eax, word ptr [esp]
+        pop ecx
+    }
 }
-#pragma optimize("s", on)
 
 // 0x004ac4de (___crtInitCritSecNoSpinCount)
 extern __declspec(dllimport) void __stdcall Import004B203C(void *p);
@@ -121,9 +130,8 @@ extern __declspec(noreturn) void Helper004A9F0C();
 
 void __fastcall Func004A9F3D(unsigned int cookie)
 {
-    if (cookie == g_004EC7B4)
-        return;
-    Helper004A9F0C();
+    if (cookie != g_004EC7B4)
+        Helper004A9F0C();
 }
 
 // 0x004a39ba (__unlock)
@@ -258,6 +266,7 @@ static __declspec(noinline) void Helper004A1D7A(int val, char *buf,
     buf[2] = 0;
 }
 
+#pragma optimize("s", on)
 #pragma optimize("y", off)
 extern "C" char *_itoa(int val, char *buf, int radix)
 {
@@ -278,23 +287,28 @@ extern "C" int _errcode(int arg)
     int r;
     if (c & 0x20) {
         r = 5;
-    } else if (c & 8) {
-        return 1;
-    } else if (c & 4) {
-        r = 2;
-    } else if (c & 1) {
-        r = 3;
-    } else {
-        return (c & 2) << 1;
+        goto done;
     }
-    return r;
+    if (c & 8) {
+        return 1;
+    }
+    if (c & 4) {
+        r = 2;
+        goto done;
+    }
+    if (c & 1) {
+        r = 3;
+    done:
+        return r;
+    }
+    return (c & 2) << 1;
 }
 
 // 0x004af94f (___shr_12) / 0x004af921 (___shl_12)
 extern "C" void __shr_12(unsigned int *p)
 {
-    unsigned int mid = p[1];
     unsigned int hi = p[2];
+    unsigned int mid = p[1];
     p[1] = (mid >> 1) | (hi << 31);
     p[0] = (p[0] >> 1) | (mid << 31);
     p[2] = hi >> 1;
@@ -303,18 +317,17 @@ extern "C" void __shr_12(unsigned int *p)
 extern "C" void __shl_12(unsigned int *p)
 {
     unsigned int lo = p[0];
+    p[0] = lo + lo;
     unsigned int mid = p[1];
-    unsigned int hi = p[2];
-    p[0] = lo << 1;
-    p[1] = (mid << 1) | (lo >> 31);
-    p[2] = (hi << 1) | (mid >> 31);
+    p[1] = (mid + mid) | (lo >> 31);
+    p[2] = (p[2] + p[2]) | (mid >> 31);
 }
 
 // 0x004a24dd (__isnan)
 #pragma optimize("t", on)
 extern "C" int _isnan(double x)
 {
-    unsigned short w = *(int *)((char *)&x + 6) & 0x7ff8;
+    int w = *(int *)((char *)&x + 6) & 0x7ff8;
     if (w == 0x7ff0 &&
         ((((unsigned int *)&x)[1] & 0x7ffff) != 0 ||
          ((unsigned int *)&x)[0] != 0))
@@ -390,6 +403,7 @@ extern "C" void __crtExitProcess(int code)
         }
     }
     Import004B21C4(code);
+    __assume(0);
 }
 #pragma optimize("g", on)
 
@@ -528,6 +542,7 @@ extern "C" void _endthreadex(unsigned int code)
     }
     Helper004A5935(ptd);
     Import004B21B8(code);
+    __assume(0);
 }
 #pragma optimize("g", on)
 

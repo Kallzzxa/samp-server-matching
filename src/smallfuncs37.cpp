@@ -519,7 +519,6 @@ extern char g_004B257437B[];
 static char *Func004053D037B(char *src, char *dst, unsigned int size)
 {
     char *p = src;
-    char set[3];
     char *env = Helper004053A037B(g_004B258837B);
     if (!env)
         env = Helper004053A037B(g_004B258437B);
@@ -556,9 +555,7 @@ static char *Func004053D037B(char *src, char *dst, unsigned int size)
         if (*p == '\\' || *p == '/') {
             if (p[1] == '\\' || p[1] == '/') {
                 char *sep;
-                set[0] = '\\';
-                set[1] = '/';
-                set[2] = 0;
+                char set[3] = {'\\', '/', 0};
                 p += 2;
                 sep = Helper0049FB2037B(p, set);
                 if (sep)
@@ -646,8 +643,8 @@ static int Func00405F6037B(int *src, int *dst, int offset, int length)
             cell = dst + (offset >> 2);
             rem = offset & 3;
             v = (int)(~(0xffffffffu >> (rem * 8)) &
-                      (unsigned int)*cell);
-            v >>= (4 - rem) * 8;
+                      (unsigned int)*cell) >>
+                (4 - rem) * 8;
         }
         length += rem;
         i = rem;
@@ -1459,8 +1456,7 @@ static char *Func00419820_37C(CUnk00419820 *op, char *buf, int n)
                     buf[i++] = ',';
                     if (key->m_8 && key->m_8[j])
                         buf[i++] = '-';
-                    for (int k = 0; k <= len; k++)
-                        buf[i + k] = coll->m_0[k];
+                    memcpy(buf + i, coll->m_0, len + 1);
                     i += len;
                 } else if (i + 4 < n - 6) {
                     buf[i] = ',';
@@ -2754,10 +2750,7 @@ void CUnk004519C0::Method(char *name, int timeout)
     CElem37E *elem = (CElem37E *)operator new(8);
     char *copy = (char *)operator new(0x10);
     elem->m_0 = copy;
-    if (timeout)
-        elem->m_4 = tick + timeout;
-    else
-        elem->m_4 = 0;
+    elem->m_4 = timeout ? tick + timeout : 0;
     strcpy(copy, name);
     mutex->Lock();
     m_3ac.Push(elem);

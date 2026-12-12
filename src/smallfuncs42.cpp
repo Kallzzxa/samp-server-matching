@@ -252,8 +252,8 @@ void CUnk004851D0::Wrap()
     CPickupPool421 *pickPool = g421_004FC438->m_10;
     CVehiclePool421 *vehPool = g421_004FC438->m_c;
     CPlayerPool421 *playerPool = g421_004FC438->m_8;
-    float thr = g421_f004EBCFC * g421_f004EBCFC;
     int vw = playerPool->GetVW(m_2d53);
+    float thr = g421_f004EBCFC * g421_f004EBCFC;
     if (!vehPool || !playerPool || !objPool || !pickPool)
         return;
     Method00484C20();
@@ -410,19 +410,17 @@ struct CUnk00485670 {
 void CUnk00485670::Wrap(unsigned short a, unsigned char b)
 {
     CBit421 bs;
-    union {
-        int x;
-        unsigned char y;
-    } u;
+    int x;
+    CByte421 y;
     g421_004FC438->m_4->Method0046B480(m_2d53, a, b);
     if (g421_004FC438->m_0)
         g421_004FC438->m_0->Method0046E120(m_2d53, a, b);
-    u.x = U16_421(m_2d53);
-    bs.Write((char *)&u, 16, 1);
-    u.x = a;
-    bs.Write((char *)&u, 16, 1);
-    u.y = b;
-    bs.Write((char *)&u, 8, 1);
+    x = U16_421(m_2d53);
+    bs.Write((char *)&x, 16, 1);
+    x = a;
+    bs.Write((char *)&x, 16, 1);
+    y.m_0 = b;
+    bs.Write((char *)&y, 8, 1);
     ((CNet421u *)g421_004FC438)
         ->SendC00493A40(g421_sz004BEF54, &bs, m_2d53, 2);
 }
@@ -555,9 +553,11 @@ void CUnk00485EB0::Wrap(unsigned short a, int b, int c)
     bs.Write((char *)&x, 32, 1);
     x = c;
     bs.Write((char *)&x, 32, 1);
-    if (g421_004FC438->m_4 && g421_004FC438->m_0) {
-        g421_004FC438->m_4->Method0046BCA0(m_2d53, b, c);
-        g421_004FC438->m_0->Method0046E930(m_2d53, b, c);
+    CSub421B *p4 = g421_004FC438->m_4;
+    CSub421A *p0 = g421_004FC438->m_0;
+    if (p4 && p0) {
+        p4->Method0046BCA0(m_2d53, b, c);
+        p0->Method0046E930(m_2d53, b, c);
     }
     ((CNet421u *)g421_004FC438)
         ->SendC00493A40(g421_sz004BEF6C, &bs, m_2d53, 2);
@@ -592,8 +592,7 @@ void CUnk00486010::Wrap(int a, int b)
         bs.Write((char *)&x, 16, 1);
         ((CNet421u *)g421_004FC438)
             ->Send00493C10(g421_sz004BEF70, &bs, m_2d53, 2);
-        unsigned char v = m_2f95;
-        if (v && v != 9) {
+        if (m_2f95 && m_2f95 != 9) {
             ((CNet421u *)g421_004FC438)
                 ->SendC00493A40(g421_sz004BEF70, &bs, m_2d53, 2);
         }
@@ -620,10 +619,10 @@ struct CUnk00486130 {
 void CUnk00486130::Wrap(int idx, CElem421 *src)
 {
     if (idx >= 0 && idx < 10) {
-        CBit421 bs;
-        int x;
         m_2d59[idx] = *src;
         m_2f61[idx] = 1;
+        CBit421 bs;
+        int x;
         x = U16_421(m_2d53);
         bs.Write((char *)&x, 16, 1);
         x = idx;
@@ -700,7 +699,7 @@ void CUnk00486620::Wrap(float x, float y, float z, unsigned char flag)
         float dy = m_2d01 - m_2f9a;
         float dx = m_2cfd - m_2f96;
         float dist = sqrt(dx * dx + dy * dy + dz * dz);
-        if (dist >= m_2fa2) {
+        if (!(dist < m_2fa2)) {
             if (!m_2fa6) {
                 m_2fa6 = 1;
                 g421_004FC438->m_4->Method0046B670(m_2d53);
@@ -719,7 +718,7 @@ void CUnk00486620::Wrap(float x, float y, float z, unsigned char flag)
         float dy = m_2d01 - m_2fae;
         float dx = m_2cfd - m_2faa;
         float dist = sqrt(dx * dx + dy * dy + dz * dz);
-        if (dist >= m_2fc3) {
+        if (!(dist < m_2fc3)) {
             if (!m_2fc7) {
                 m_2fc7 = 1;
                 g421_004FC438->m_4->Method0046B750(m_2d53);
@@ -1148,7 +1147,7 @@ void CUnk004877E0::Wrap422(int id)
     CBit422 bs;
     int x;
     CByte422 y;
-    int i = 0;
+    int i;
     x = U16_421(m_2d53);
     bs.Write422((char *)&x, 16, 1);
     y.m_0 = m_2fe9;
@@ -1172,7 +1171,7 @@ void CUnk004877E0::Wrap422(int id)
     bs.Write2_422(m_2fcf, 0x16);
     g422_004FC438->Send422(g422_004B6340, &bs, id, 2);
     int *p = m_2f61;
-    for (; i < 10; i++) {
+    for (i = 0; i < 10; i++) {
         if (*p)
             Wrap422_00486390(id, i);
         p++;
@@ -1213,8 +1212,8 @@ void CUnk00487A50::Wrap422(float a)
         if (m_30a7 && m_30a8 - g422_004FC414 >= g422_004BEF84) {
             if (m_30a8 >= g422_004BEF80)
                 m_30a8 -= g422_004BEF80;
-            int t = (int)m_30a8;
             g422_004FC414 = m_30a8;
+            int t = (int)m_30a8;
             CBit422 bs;
             CByte422 y;
             y.m_0 = (unsigned char)(t / 60);
@@ -1261,9 +1260,8 @@ void CUnk00487CE0::Wrap422(int id)
     int x;
     CByte422 y;
     unsigned short uid = (unsigned short)id;
-    int v = id + 0x400;
+    x = id + 0x400;
     if (m_8400[uid]) {
-        x = v;
         bs.Write422((char *)&x, 16, 1);
         CElem422 *e = &m_elem[uid];
         x = e->m_4;
@@ -1670,22 +1668,11 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     m_6a = 0xffff;
     m_a6 = 1000.0f;
     m_aa = 0;
-    m_ef[0] = 0xff;
-    m_ef[1] = 0xff;
-    m_ef[2] = 0xff;
-    m_ef[3] = 0xff;
-    m_ef[4] = 0xff;
-    m_ef[5] = 0xff;
-    m_ef[6] = 0xff;
-    m_ef[7] = 0xff;
-    m_ef[8] = 0xff;
-    m_ef[9] = 0xff;
-    m_ef[10] = 0xff;
-    m_ef[11] = 0xff;
-    m_ef[12] = 0xff;
-    m_ef[13] = 0xff;
-    m_ef[14] = 0xff;
-    m_ef[15] = 0xff;
+    {
+        unsigned char *q = m_ef;
+        for (int i = 0; i < 16; i++)
+            *q++ = 0xff;
+    }
     m_ae = 0;
     m_b2 = 0;
     m_b3 = 0;
@@ -1764,22 +1751,11 @@ void CUnk00489790::Wrap()
     m_100 = 0;
     m_105 = g423_004FC438->Method423_004933A0();
     m_101 = g423_004FC438->Method423_004933A0();
-    m_ef[0] = 0xff;
-    m_ef[1] = 0xff;
-    m_ef[2] = 0xff;
-    m_ef[3] = 0xff;
-    m_ef[4] = 0xff;
-    m_ef[5] = 0xff;
-    m_ef[6] = 0xff;
-    m_ef[7] = 0xff;
-    m_ef[8] = 0xff;
-    m_ef[9] = 0xff;
-    m_ef[10] = 0xff;
-    m_ef[11] = 0xff;
-    m_ef[12] = 0xff;
-    m_ef[13] = 0xff;
-    m_ef[14] = 0xff;
-    m_ef[15] = 0xff;
+    {
+        unsigned char *q = m_ef;
+        for (int i = 0; i < 16; i++)
+            *q++ = 0xff;
+    }
     CSubC423 *p8 = g423_004FC438->m_8;
     if (p8) {
         int id = m_64;
@@ -1827,11 +1803,11 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     y.m_0 = m_b3;
     bs.Write423((char *)&y, 8, 1);
     if ((unsigned short)to != 0xffff) {
-        if (g423_004FC438->m_0 && g423_004FC438->m_4) {
-            g423_004FC438->m_4->Method423_0046C640(
-                m_64, (unsigned short)to);
-            g423_004FC438->m_0->Method423_0046F150(
-                m_64, (unsigned short)to);
+        CSubB423 *p4 = g423_004FC438->m_4;
+        CSubA423 *p0 = g423_004FC438->m_0;
+        if (p0 && p4) {
+            p4->Method423_0046C640(m_64, (unsigned short)to);
+            p0->Method423_0046F150(m_64, (unsigned short)to);
         }
     }
     ((CNet423u *)g423_004FC438)
@@ -1925,13 +1901,15 @@ void CUnk0048A340::Wrap(unsigned char slot, int to)
     }
     m_c5 = slot + 1;
     CBit423 bs;
+    int id = m_64;
+    int slotv = slot;
     int x = to;
     bs.Write423((char *)&x, 16, 1);
     x = 1;
     bs.Write423((char *)&x, 32, 1);
-    x = m_64;
+    x = id;
     bs.Write423((char *)&x, 32, 1);
-    x = slot;
+    x = slotv;
     bs.Write423((char *)&x, 32, 1);
     x = 0;
     bs.Write423((char *)&x, 32, 1);
@@ -2294,9 +2272,10 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     unsigned int lenLimit = p->m_10;
     unsigned char *cur;
     unsigned int hashValue;
+    unsigned int hash2Value;
     unsigned int matchPos;
-    unsigned int matchPos2;
     unsigned int delta2;
+    unsigned int pos;
     unsigned int count;
     unsigned int len;
     if (lenLimit < 3) {
@@ -2305,13 +2284,14 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     }
     cur = p->m_0;
     hashValue = p->m_60[cur[0]] ^ cur[1];
-    matchPos2 = p->m_24[hashValue & 0x3ff];
-    delta2 = p->m_4 - matchPos2;
-    p->m_24[hashValue & 0x3ff] = p->m_4;
+    hash2Value = hashValue & 0x3ff;
     hashValue ^= (unsigned int)cur[2] << 8;
     hashValue &= p->m_2c;
+    pos = p->m_4;
     matchPos = p->m_24[0x400 + hashValue];
-    p->m_24[0x400 + hashValue] = p->m_4;
+    delta2 = pos - p->m_24[hash2Value];
+    p->m_24[hash2Value] = pos;
+    p->m_24[0x400 + hashValue] = pos;
     count = 0;
     len = 2;
     if (delta2 < p->m_18 && cur[-(int)delta2] == cur[0]) {
@@ -2354,8 +2334,8 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     unsigned int hash2Value;
     unsigned int hash3Value;
     unsigned int matchPos;
-    unsigned int matchPos3;
     unsigned int delta2;
+    unsigned int pos;
     unsigned int delta3;
     unsigned int count;
     unsigned int len;
@@ -2366,17 +2346,17 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     cur = p->m_0;
     hashValue = p->m_60[cur[0]] ^ cur[1];
     hash2Value = hashValue & 0x3ff;
-    delta2 = p->m_4 - p->m_24[hash2Value];
     hashValue ^= (unsigned int)cur[2] << 8;
     hash3Value = hashValue & 0xffff;
-    matchPos3 = p->m_24[0x400 + hash3Value];
-    delta3 = p->m_4 - matchPos3;
     hashValue ^= p->m_60[cur[3]] << 5;
     hashValue &= p->m_2c;
+    pos = p->m_4;
+    delta2 = pos - p->m_24[hash2Value];
+    delta3 = pos - p->m_24[0x400 + hash3Value];
     matchPos = p->m_24[0x10400 + hashValue];
-    p->m_24[hash2Value] = p->m_4;
-    p->m_24[0x400 + hash3Value] = p->m_4;
-    p->m_24[0x10400 + hashValue] = p->m_4;
+    p->m_24[hash2Value] = pos;
+    p->m_24[0x400 + hash3Value] = pos;
+    p->m_24[0x10400 + hashValue] = pos;
     count = 0;
     len = 0;
     if (delta2 < p->m_18 && cur[-(int)delta2] == cur[0]) {
@@ -2393,7 +2373,6 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     }
     if (count != 0) {
         const unsigned char *pb = cur - delta3;
-        len = 3;
         while (len != lenLimit && cur[len] == pb[len])
             len++;
         distances[count - 2] = len;
@@ -2430,8 +2409,8 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     unsigned int hash2Value;
     unsigned int hash3Value;
     unsigned int matchPos;
-    unsigned int matchPos3;
     unsigned int delta2;
+    unsigned int pos;
     unsigned int delta3;
     unsigned int count;
     unsigned int len;
@@ -2442,17 +2421,17 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     cur = p->m_0;
     hashValue = p->m_60[cur[0]] ^ cur[1];
     hash2Value = hashValue & 0x3ff;
-    delta2 = p->m_4 - p->m_24[hash2Value];
     hashValue ^= (unsigned int)cur[2] << 8;
     hash3Value = hashValue & 0xffff;
-    matchPos3 = p->m_24[0x400 + hash3Value];
-    delta3 = p->m_4 - matchPos3;
     hashValue ^= p->m_60[cur[3]] << 5;
     hashValue &= p->m_2c;
+    pos = p->m_4;
+    delta2 = pos - p->m_24[hash2Value];
+    delta3 = pos - p->m_24[0x400 + hash3Value];
     matchPos = p->m_24[0x10400 + hashValue];
-    p->m_24[hash2Value] = p->m_4;
-    p->m_24[0x400 + hash3Value] = p->m_4;
-    p->m_24[0x10400 + hashValue] = p->m_4;
+    p->m_24[hash2Value] = pos;
+    p->m_24[0x400 + hash3Value] = pos;
+    p->m_24[0x10400 + hashValue] = pos;
     count = 0;
     len = 0;
     if (delta2 < p->m_18 && cur[-(int)delta2] == cur[0]) {
@@ -2469,7 +2448,6 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     }
     if (count != 0) {
         const unsigned char *pb = cur - delta3;
-        len = 3;
         while (len != lenLimit && cur[len] == pb[len])
             len++;
         distances[count - 2] = len;

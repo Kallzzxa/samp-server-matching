@@ -30,6 +30,7 @@
 #pragma intrinsic(strlen)
 #pragma intrinsic(strcmp)
 #pragma intrinsic(strncmp)
+#pragma intrinsic(memcmp)
 
 extern void Helper004A1368_45(void *p);          // 0x004a1368 free
 
@@ -58,16 +59,16 @@ struct CBit45 {
 
 struct CRange45 {
     char _pad[0xc];
-    int Size();                                    // 0x0045c5e0
+    unsigned int Size();                           // 0x0045c5e0
     int Serialize(CBit45 *out, int maxBits,
                   unsigned char clear);            // 0x0045d560
 };
 
 struct CQueue45 {
     CPacket45 **m_0;         // data
-    int m_4;                 // head
-    int m_8;                 // tail
-    int m_c;                 // capacity
+    unsigned int m_4;        // head
+    unsigned int m_8;        // tail
+    unsigned int m_c;        // capacity
     void Insert(CPacket45 **packet, int pos);      // 0x00450f10
     void InsertSequenced(unsigned short seq,
                          CPacket45 **packet);      // 0x0045e4b0
@@ -95,7 +96,7 @@ struct CPlugin45 {
 
 struct CPlugins45 {
     CPlugin45 **m_0;
-    int m_4;
+    unsigned int m_4;
 };
 
 struct CPool45 {
@@ -146,7 +147,7 @@ struct CUnk0045E610 {
              int addrIp, int addrPort, CPlugins45 *plugins);
 };
 
-static int QueueSize45(CQueue45 *q)
+static unsigned int QueueSize45(CQueue45 *q)
 {
     if (q->m_4 > q->m_8)
         return q->m_c - q->m_4 + q->m_8;
@@ -155,10 +156,9 @@ static int QueueSize45(CQueue45 *q)
 
 static CPacket45 *QueuePop45(CQueue45 *q)
 {
-    CPacket45 *packet = q->m_0[q->m_4];
     if (++q->m_4 == q->m_c)
         q->m_4 = 0;
-    return packet;
+    return q->m_0[q->m_4 == 0 ? q->m_c - 1 : q->m_4 - 1];
 }
 
 int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
@@ -219,7 +219,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
             CAddr45 addr;
             addr.m_0 = addrIp;
             addr.m_4 = (unsigned short)addrPort;
-            for (i = 0; i < plugins->m_4; i++)
+            for (unsigned int i = 0; i < plugins->m_4; i++)
                 plugins->m_0[i]->V9(packet, m_6f8, addr,
                                     timeMs, 1);
         }
@@ -274,8 +274,7 @@ priority:
                 CAddr45 addr;
                 addr.m_0 = addrIp;
                 addr.m_4 = (unsigned short)addrPort;
-                int j;
-                for (j = 0; j < plugins->m_4; j++)
+                for (unsigned int j = 0; j < plugins->m_4; j++)
                     plugins->m_0[j]->V9(packet, m_6f8, addr,
                                         timeMs, 1);
             }
@@ -349,7 +348,7 @@ static int Func00411CD0(const char *zMod, CDate45 *p)
     z[n] = 0;
     switch (z[0]) {
     case 'l': {
-        if (strcmp(z, "localtime") == 0) {
+        if (memcmp(z, "localtime", 10) == 0) {
             Helper004076B0_45(p);
             p->m_0 += Helper00411BA0_45(p);
             Helper00407AA0_45(p);
@@ -358,12 +357,12 @@ static int Func00411CD0(const char *zMod, CDate45 *p)
         break;
     }
     case 'u': {
-        if (strcmp(z, "unixepoch") == 0 && p->m_2a) {
+        if (memcmp(z, "unixepoch", 10) == 0 && p->m_2a) {
             p->m_0 = (p->m_0 + 43200) / 86400 +
                      21086676 * (__int64)10000000;
             Helper00407AA0_45(p);
             rc = 0;
-        } else if (strcmp(z, "utc") == 0) {
+        } else if (memcmp(z, "utc", 4) == 0) {
             __int64 c1;
             Helper004076B0_45(p);
             c1 = Helper00411BA0_45(p);
@@ -375,7 +374,7 @@ static int Func00411CD0(const char *zMod, CDate45 *p)
         break;
     }
     case 'w': {
-        if (strncmp(z, "weekday ", 8) == 0 &&
+        if (memcmp(z, "weekday ", 8) == 0 &&
             Helper004085D0_45(&z[8], &r) > 0 &&
             (n = (int)r) == r && n >= 0 && r < 7) {
             __int64 Z;
@@ -393,7 +392,7 @@ static int Func00411CD0(const char *zMod, CDate45 *p)
         break;
     }
     case 's': {
-        if (strncmp(z, "start of ", 9) != 0)
+        if (memcmp(z, "start of ", 9) != 0)
             break;
         z += 9;
         Helper004078C0_45(p);
@@ -402,15 +401,15 @@ static int Func00411CD0(const char *zMod, CDate45 *p)
         p->m_20 = 0.0;
         p->m_2b = 0;
         p->m_2a = 0;
-        if (strcmp(z, "month") == 0) {
+        if (memcmp(z, "month", 6) == 0) {
             p->m_10 = 1;
             rc = 0;
-        } else if (strcmp(z, "year") == 0) {
+        } else if (memcmp(z, "year", 5) == 0) {
             Helper004078C0_45(p);
             p->m_c = 1;
             p->m_10 = 1;
             rc = 0;
-        } else if (strcmp(z, "day") == 0) {
+        } else if (memcmp(z, "day", 4) == 0) {
             rc = 0;
         }
         break;
@@ -455,19 +454,19 @@ static int Func00411CD0(const char *zMod, CDate45 *p)
         Helper004076B0_45(p);
         rc = 0;
         rRounder = r < 0 ? -0.5 : +0.5;
-        if (n == 3 && strcmp(z, "day") == 0) {
+        if (n == 3 && memcmp(z, "day", 4) == 0) {
             p->m_0 += (__int64)(r * 86400000.0 + rRounder);
-        } else if (n == 4 && strcmp(z, "hour") == 0) {
+        } else if (n == 4 && memcmp(z, "hour", 5) == 0) {
             p->m_0 += (__int64)(r * (86400000.0 / 24.0) +
                                 rRounder);
-        } else if (n == 6 && strcmp(z, "minute") == 0) {
+        } else if (n == 6 && memcmp(z, "minute", 7) == 0) {
             p->m_0 += (__int64)(r * (86400000.0 / (24.0 * 60.0)) +
                                 rRounder);
-        } else if (n == 6 && strcmp(z, "second") == 0) {
+        } else if (n == 6 && memcmp(z, "second", 7) == 0) {
             p->m_0 += (__int64)(r * (86400000.0 /
                                       (24.0 * 60.0 * 60.0)) +
                                 rRounder);
-        } else if (n == 5 && strcmp(z, "month") == 0) {
+        } else if (n == 5 && memcmp(z, "month", 6) == 0) {
             int x, y;
             Helper00407A90_45(p);
             p->m_c += (int)r;
@@ -481,7 +480,7 @@ static int Func00411CD0(const char *zMod, CDate45 *p)
             if (y != r)
                 p->m_0 += (__int64)((r - y) * 30.0 * 86400000.0 +
                                     rRounder);
-        } else if (n == 4 && strcmp(z, "year") == 0) {
+        } else if (n == 4 && memcmp(z, "year", 5) == 0) {
             int y = (int)r;
             Helper00407A90_45(p);
             p->m_8 += y;

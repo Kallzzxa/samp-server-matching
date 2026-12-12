@@ -269,11 +269,9 @@ struct CUnk004300C0 {
 
 int Func004300C0(CUnk004300C0 &r)
 {
-    CUnk004300C0 *p = &r;
     Helper0042FF90();
-    CUnk004300C0 *q = p;
-    q->Method();
-    return q->m_1e;
+    r.Method();
+    return r.m_1e;
 }
 
 // 0x00407370
@@ -429,9 +427,8 @@ void Func004167E0(int a)
 {
     __int64 v;
     Helper00412DE0(8, &v);
-    if (v < 0)
-        v = -v;
-    Helper0040DDD0(a, v);
+    unsigned __int64 u = v < 0 ? -v : v;
+    Helper0040DDD0(a, (__int64)u);
 }
 
 // 0x00409410
@@ -596,8 +593,8 @@ __declspec(noinline) void *Func0040AE30(void *ppp, int n)
     CNode0040AE30 *cur = *pp;
     if (!cur)
         return r;
-    *pp = cur->m_8;
     cur->m_c = r;
+    *pp = cur->m_8;
     cur->m_8 = (CNode0040AE30 *)Func0040AE30(pp, m);
     return cur;
 }
@@ -640,16 +637,14 @@ void *Func0040AE90(void *pp)
 {
     CNode0040AE30 *p = (CNode0040AE30 *)pp;
     pp = p->m_8;
-    int i = 1;
     p->m_8 = 0;
     p->m_c = 0;
-    while (pp) {
+    for (int i = 1; pp; i++) {
         CNode0040AE30 *cur = (CNode0040AE30 *)pp;
         pp = cur->m_8;
         cur->m_c = p;
         cur->m_8 = (CNode0040AE30 *)Func0040AE30(&pp, i);
         p = cur;
-        i++;
     }
     return p;
 }

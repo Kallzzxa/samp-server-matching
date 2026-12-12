@@ -123,41 +123,45 @@ extern int g_last0049E360;
 // 0x0049e2a0
 int Throttle0049E2A0()
 {
-    if (g_last0049E2A0 && g_pNet004FC438->GetTick() - g_last0049E2A0 < 1) {
-        return 1;
+    CNet0049E2A0 *net = g_pNet004FC438;
+    if (!g_last0049E2A0 || net->GetTick() - g_last0049E2A0 >= 1) {
+        g_last0049E2A0 = net->GetTick();
+        return 0;
     }
-    g_last0049E2A0 = g_pNet004FC438->GetTick();
-    return 0;
+    return 1;
 }
 
 // 0x0049e2e0
 int Throttle0049E2E0()
 {
-    if (g_last0049E2E0 && g_pNet004FC438->GetTick() - g_last0049E2E0 < 2) {
-        return 1;
+    CNet0049E2A0 *net = g_pNet004FC438;
+    if (!g_last0049E2E0 || net->GetTick() - g_last0049E2E0 >= 2) {
+        g_last0049E2E0 = net->GetTick();
+        return 0;
     }
-    g_last0049E2E0 = g_pNet004FC438->GetTick();
-    return 0;
+    return 1;
 }
 
 // 0x0049e320
 int Throttle0049E320()
 {
-    if (g_last0049E320 && g_pNet004FC438->GetTick() - g_last0049E320 < 25) {
-        return 1;
+    CNet0049E2A0 *net = g_pNet004FC438;
+    if (!g_last0049E320 || net->GetTick() - g_last0049E320 >= 25) {
+        g_last0049E320 = net->GetTick();
+        return 0;
     }
-    g_last0049E320 = g_pNet004FC438->GetTick();
-    return 0;
+    return 1;
 }
 
 // 0x0049e360
 int Throttle0049E360()
 {
-    if (g_last0049E360 && g_pNet004FC438->GetTick() - g_last0049E360 < 25) {
-        return 1;
+    CNet0049E2A0 *net = g_pNet004FC438;
+    if (!g_last0049E360 || net->GetTick() - g_last0049E360 >= 25) {
+        g_last0049E360 = net->GetTick();
+        return 0;
     }
-    g_last0049E360 = g_pNet004FC438->GetTick();
-    return 0;
+    return 1;
 }
 
 // ---- native parameter checks ----
@@ -199,7 +203,7 @@ extern CNet00476500 *g_pNet00476500;
 int Check00476500(void *amx, CParams00476500 *params)
 {
     unsigned short player = params->m_player;
-    unsigned short other;
+    int other;
     CNet00476500 *net;
     CPool2_00476500 *pool;
     if (player >= 1000)
@@ -247,7 +251,7 @@ extern CNet004772D0 *g_pNet004772D0;
 int Check004772D0(void *amx, CParams00476500 *params)
 {
     unsigned short player = params->m_player;
-    unsigned short other;
+    int other;
     CNet004772D0 *net;
     CPool2_004772D0 *pool;
     if (player >= 1000)
@@ -391,16 +395,8 @@ struct CUnk00489740 {
 unsigned char CUnk00489740::IsKind()
 {
     int kind = m_82;
-    if (kind == 0x21a) {
-        return 1;
-    }
-    if (kind == 0x23a) {
-        return 1;
-    }
-    if (kind == 0x219) {
-        return 1;
-    }
-    if (kind == 0x239) {
+    if (kind == 0x21a || kind == 0x23a || kind == 0x219 ||
+        kind == 0x239) {
         return 1;
     }
     return kind == 0x1c1;
@@ -728,7 +724,7 @@ struct CUnk0040BA20 {
 
 long long __fastcall CUnk0040BA20::SetValue(long long value)
 {
-    if (value >= -1) {
+    if (value > -2) {
         m_value = value;
     }
     return m_value;
@@ -833,10 +829,10 @@ struct CUnk00493310 {
 void CUnk00493310::Clear()
 {
     int *p = m_b;
-    for (int i = 0x1000; i != 0; i--) {
+    int *end = m_b + 0x1000;
+    while (p != end) {
         p[-0x1000] = 0;
-        *p = 0;
-        p++;
+        *p++ = 0;
     }
     m_1c000 = 0;
 }
@@ -943,9 +939,7 @@ extern void (__stdcall *g_pfn0048A740)(void *a, void *b, unsigned int c,
 // 0x0048a740
 void Release0048A740(void *p)
 {
-    if (!p) {
-        return;
-    } else {
+    if (p) {
         g_pfn0048A740(0, p, 0x1000, 4);
     }
 }
@@ -1015,6 +1009,7 @@ void CUnk00466B60::ClearAll()
 struct CId00457E60 {
     int m_0;
     unsigned short m_4;
+    CId00457E60() {}
     CId00457E60(int a, unsigned short b) : m_0(a), m_4(b)
     {
     }
@@ -1027,7 +1022,10 @@ struct CUnk00457E60 {
 
 void CUnk00457E60::Wrap(int a, unsigned short b)
 {
-    Helper(CId00457E60(a, b), 0);
+    CId00457E60 id;
+    id.m_0 = a;
+    id.m_4 = b;
+    Helper(id, 0);
 }
 
 // 0x0045b030
@@ -1326,11 +1324,16 @@ struct CUnk00489180 {
 int CUnk00489180::GetValue(int value)
 {
     int index = Find(value);
-    if (index >= 0) {
-        if (*(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
-            return *(int *)((char *)this + index * 0x3d + 0x39);
+    if (index < 0) {
+        goto zero;
+    }
+    {
+        char *base = (char *)this + index * 0x3d;
+        if (*(int *)(base + 0x2d) == 2) {
+            return *(int *)(base + 0x39);
         }
     }
+zero:
     return 0;
 }
 
@@ -1343,11 +1346,16 @@ struct CUnk0049F010 {
 int CUnk0049F010::GetValue(int value)
 {
     int index = Find(value);
-    if (index >= 0) {
-        if (*(int *)((char *)this + index * 0x3d + 0x2d) == 1) {
-            return *(int *)((char *)this + index * 0x3d + 0x31);
+    if (index < 0) {
+        goto zero;
+    }
+    {
+        char *base = (char *)this + index * 0x3d;
+        if (*(int *)(base + 0x2d) == 1) {
+            return *(int *)(base + 0x31);
         }
     }
+zero:
     return 0;
 }
 
@@ -1471,7 +1479,9 @@ CUnk00465160::CUnk00465160()
         *p = 0;
         p++;
     }
-    memset(m_c, -1, 1000);
+    for (int i = 0; i < 250; i++) {
+        ((int *)m_c)[i] = -1;
+    }
 }
 
 // 0x004517b0

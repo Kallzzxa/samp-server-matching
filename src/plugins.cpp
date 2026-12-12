@@ -221,8 +221,9 @@ void CPlugins::DoAmxUnload(void *pAmx)
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {
     PluginData_s *pPluginData = new PluginData_s;
-    pPluginData->hModule = LoadLibraryA(szPluginPath);
-    if (!pPluginData->hModule) {
+    HMODULE hModule = LoadLibraryA(szPluginPath);
+    pPluginData->hModule = hModule;
+    if (!hModule) {
         delete pPluginData;
         return FALSE;
     }
@@ -233,7 +234,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 
     if (pPluginData->Load && pPluginData->Supports) {
         pPluginData->dwSupportFlags = pPluginData->Supports();
-        if ((int)(pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) {
+        if ((pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) {
             logprintf("  Unsupported version - This plugin requires version %x.",
                       pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK);
             goto cleanup;

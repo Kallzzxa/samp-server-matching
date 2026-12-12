@@ -128,11 +128,13 @@ struct CUnk0044DE90 {
 void CUnk0044DE90::Write1()
 {
     Ensure0044DC30(1);
-    if ((m_0 & 7) == 0) {
-        m_c[m_0 >> 3] = 0x80;
-    } else {
-        m_c[m_0 >> 3] |= 0x80 >> (m_0 & 7);
+    int bits = m_0;
+    if ((bits & 7) == 0) {
+        m_c[bits >> 3] = 0x80;
+        m_0++;
+        return;
     }
+    m_c[bits >> 3] |= 0x80 >> (bits & 7);
     m_0++;
 }
 
@@ -1446,14 +1448,11 @@ struct CUnk00463DE0 {
 
 void CUnk00463DE0::ZeroPool()
 {
-    CUnk00463DE0 *self = this;
-    void **pp = self->m_pp;
-    CElem00463DE0 *e = self->m_elem;
-    for (int i = 0; i < 1024; i++) {
+    void **pp = m_pp;
+    CElem00463DE0 *e = m_elem;
+    for (int i = 0; i < 1024; i++, e++, pp++) {
         memset(e, 0, 0x21);
         *pp = 0;
-        e++;
-        pp++;
     }
 }
 
@@ -1468,13 +1467,12 @@ struct CUnk004645A0 {
 
 void CUnk004645A0::ZeroArrays()
 {
-    CUnk004645A0 *self = this;
     for (int i = 0; i < 1000; i++) {
-        self->m_pp1[i] = 0;
-        self->m_pp2[i] = 0;
-        self->m_pp0[i] = 0;
+        m_pp1[i] = 0;
+        m_pp2[i] = 0;
+        m_pp0[i] = 0;
     }
-    self->m_2ee0 = 0;
+    m_2ee0 = 0;
 }
 
 // 0x004647e0
@@ -1605,11 +1603,10 @@ struct CUnk00466B80 {
 
 void CUnk00466B80::ZeroArrays()
 {
-    CUnk00466B80 *self = this;
     for (int i = 0; i < 2048; i++) {
-        self->m_pp0[i] = 0;
-        self->m_pp1[i] = 0;
-        self->m_pp2[i] = 0;
+        m_pp0[i] = 0;
+        m_pp1[i] = 0;
+        m_pp2[i] = 0;
     }
 }
 

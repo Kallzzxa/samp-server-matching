@@ -176,14 +176,16 @@ void Func0040DDF0(CUnk0040DDF0 *a, void *b)
 // 0x004106a0 (esi carried the second pointer in the original)
 static void Func004106A0(void *a, void *b)
 {
+    void *bb = b;
     Helper00416F40();
-    Helper00408130(a, b);
+    Helper00408130(a, bb);
 }
 
 // 0x00418ae0 (edx + stack, second stack slot passed by address)
 int __fastcall Func00418AE0(short dummy, void *p, int a, int b)
 {
-    return Helper00417BF0(p, 1, a, &b);
+    int *bp = &b;
+    return Helper00417BF0(p, 1, a, bp);
 }
 
 // 0x0040a5d0 (walk m_1c chain copying each link into m_8, then tail)
@@ -268,8 +270,9 @@ struct CUnk0040B480 {
 
 int __fastcall Func0040B480(void *a, CUnk0040B480 *b)
 {
-    Helper0040A180B(b->m_a4, a, 0, (int *)&a);
-    return (int)a;
+    void *local = a;
+    Helper0040A180B(b->m_a4, a, 0, (int *)&local);
+    return (int)local;
 }
 
 // 0x00415610 (edx object: zero Helper0040E2B0() bytes, set vtable)
@@ -301,8 +304,9 @@ static int Func00406190(int idx, int *cells, int flag)
 int Func0040B0A0(void *a, void *b, void *c)
 {
     int local;
-    Helper00408FA0(&local);
-    return Helper00407AF0(a, &local, 4, b, c);
+    int *lp = &local;
+    Helper00408FA0(lp);
+    return Helper00407AF0(a, lp, 4, b, c);
 }
 
 // 0x0040b8c0
@@ -313,8 +317,7 @@ struct CUnk0040B8C0 {
 
 int __fastcall Func0040B8C0(void *a, CUnk0040B8C0 *b)
 {
-    int local = (int)a;
-    local = 0;
+    int local = 0;
     Helper0040A180B(b->m_a4, a, 0, &local);
     return local;
 }
@@ -326,12 +329,18 @@ struct CUnk0040E3A0 {
     int *m_c;
 };
 
+struct CEntry0040E3A0 {
+    int m_0;
+    char _pad[0x10];
+};
+
 void __fastcall Func0040E3A0(short dummy, CUnk0040E3A0 *p)
 {
     if (!p)
         return;
+    CEntry0040E3A0 *arr = (CEntry0040E3A0 *)p->m_c;
     for (int i = 0; i < p->m_0; i++)
-        Helper0040E390(p->m_c[i * 5]);
+        Helper0040E390(arr[i].m_0);
 }
 
 // 0x0040bda0 (ecx index, edx object)
@@ -402,8 +411,10 @@ struct CUnk0040E500 {
 int __fastcall Func0040E500(int flags, CUnk0040E500 *p)
 {
     int n = Helper0040E4C0(p, flags) & 0xfff;
-    if ((p->m_3 & 4) == 0 && p->m_4)
-        n += Helper00408380(p->m_4) + 1;
+    if (!(p->m_3 & 4)) {
+        if (p->m_4)
+            n += Helper00408380(p->m_4) + 1;
+    }
     return (n + 7) & ~7;
 }
 
@@ -434,20 +445,23 @@ static void Func0040A110(short dummy, short dummy2, CUnk0040A110 *p,
 int Func0040B060(void *a, void *b, void *c, void **out)
 {
     int local;
-    int r = Helper00407AD0(a, &local, 4, b, c);
+    int *lp = &local;
+    int r = Helper00407AD0(a, lp, 4, b, c);
     if (!r)
-        *out = Helper00408F80(&local);
+        *out = Helper00408F80(lp);
     return r;
 }
 
 // 0x00408010 (saved callback in g_004ED540, re-entrancy guard)
 void Func00408010(void *a)
 {
-    int (__cdecl *fn)(void *, __int64, void *) = g_004ED540;
+    void *saved;
+    int (__cdecl *fn)(void *, __int64, void *);
+    fn = g_004ED540;
     if (!fn)
         return;
     __int64 v = Helper00407390(0);
-    void *saved = g_004ED544;
+    saved = g_004ED544;
     g_004ED540 = 0;
     Helper00407E90(g_004ED530);
     fn(saved, v, a);
@@ -470,10 +484,10 @@ int __fastcall COut00404A00::Method00404A00(void *amx,
     void *outLocal = this;
     int result = 0;
     CUnk00404A00 *bOld = b;
-    Helper00403100(amx, (int)b->m_8, (int *)&outLocal);
+    Helper00403100(amx, (int)b->m_8, (int *)&b);
     void *str = Helper004047D0();
     void *node = Helper00404530((void *)&g_004ED050, bOld->m_4,
-                                 bOld->m_c, (void **)&outLocal);
+                                 bOld->m_c, (void **)&b);
     if (node) {
         result = (int)((CUnk00404A00 *)node)->m_c;
         ((COut00404A00 *)outLocal)->Method004044B0();
@@ -516,16 +530,21 @@ int Func00409600(CUnk00409600 *a, void *b, int c)
 static void *Func00401B20(short dummy, short dummy2, char *name,
                            char **list, int count)
 {
+    struct CPair00401B20 {
+        char *m_0;
+        char *m_4;
+    };
+    CPair00401B20 *lst = (CPair00401B20 *)list;
     int i = 0;
-    if (!list[0])
+    if (!lst[0].m_0)
         return 0;
     for (;;) {
         if (i >= count && count != -1)
             return 0;
-        if (strcmp(name, list[i * 2]) == 0)
-            return list[i * 2 + 1];
+        if (strcmp(name, lst[i].m_0) == 0)
+            return lst[i].m_4;
         i++;
-        if (!list[i * 2])
+        if (!lst[i].m_0)
             return 0;
     }
 }
@@ -539,9 +558,9 @@ struct CUnk004056E0 {
 
 char *Func004056E0(void *amx, CUnk004056E0 *b)
 {
+    int len;
     char *result = 0;
     CUnk004056E0 *bOld = b;
-    int len;
     Helper00403100(amx, b->m_8, (int *)&b);
     Helper004031D0(b, &len);
     if (!len)
@@ -577,8 +596,12 @@ int Func00409D30(void *dummy, unsigned int len, void *buf)
         n += 4;
     }
     if (len - n >= 8) {
+        struct CPair00409D30 {
+            int m_0;
+            int m_4;
+        };
         Import004B20B4(local);
-        memcpy((char *)buf + n, local, 8);
+        *(CPair00409D30 *)((char *)buf + n) = *(CPair00409D30 *)local;
         n += 8;
     }
     return n;
@@ -787,7 +810,7 @@ static __declspec(noinline) int Helper00415B70(int mode, void *p)
 static __declspec(noinline) int Helper0040D620(int a, void *self, ...)
 {
     if (a < ((int *)self)[0xc / 4])
-        Helper00407E90(self);
+        return a + ((int *)self)[0xc / 4];
     return a;
 }
 static __declspec(noinline) int Helper00407AF0(void *a, ...)
@@ -842,12 +865,13 @@ static __declspec(noinline) int Helper0040BD90(int v)
 static __declspec(noinline) int Helper0040E4C0(void *p, int flags)
 {
     char *c = (char *)p;
-    if (!(flags & 1))
-        return 0x30;
-    if (*(void **)(c + 8) || *(void **)(c + 0xc) ||
-        *(void **)(c + 0x14) || *(void **)(c + 0x10))
-        return 0x1018;
-    return 0x2008;
+    if (flags & 1) {
+        if (*(void **)(c + 8) || *(void **)(c + 0xc) ||
+            *(void **)(c + 0x14) || *(void **)(c + 0x10))
+            return 0x1018;
+        return 0x2008;
+    }
+    return 0x30;
 }
 extern int g_arr004ED420[];
 static __declspec(noinline) int Helper00407390(int idx)

@@ -774,8 +774,8 @@ int Func0046FA70(void *out, char *name)
 // 0x00470990 (PAWN native: player IP / name message)
 int Func00470990(void *amx, int *params)
 {
-    if ((unsigned short)params[1] >= 1000 ||
-        !g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
         return 0;
     }
     int len;
@@ -841,7 +841,7 @@ int Func004717E0(CDef004717E0 *s)
     }
     int n = s->m_0 / 4;
     int vec[3] = {s->m_8, s->m_c, s->m_10};
-    unsigned short id = g_004FC438->m_c->Wrap00467530(
+    int id = (unsigned short)g_004FC438->m_c->Wrap00467530(
         model, (int)vec, s->m_14, s->m_18, s->m_1c, respawn);
     if (id && id != 0xffff && n >= 9 && s->m_24) {
         g_004FC438->m_c->Method00467470(id)->Method00489A60();
@@ -885,8 +885,8 @@ int Func00471B70(void *amx, int *params)
     if (!g_004FC438->m_8) {
         return 0;
     }
-    if ((unsigned short)params[1] >= 1000 ||
-        !g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
         return 0;
     }
     char *str;
@@ -912,11 +912,10 @@ done:
 int Func00472B70(void *amx, int *params)
 {
     CBit32 bs;
-    if ((unsigned short)params[1] < 1000 &&
-        g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        g_004FC438->m_8->m_2334[(unsigned short)params[1]] = 0;
-        g_004FC438->Send00493C10(g_sz004BE528, &bs,
-                                 (unsigned short)params[1], 2);
+    unsigned short id = (unsigned short)params[1];
+    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+        g_004FC438->m_8->m_2334[id] = 0;
+        g_004FC438->Send00493C10(g_sz004BE528, &bs, id, 2);
         return 1;
     }
     return 0;
@@ -958,9 +957,9 @@ int Func004739B0(void *amx, int *params)
     if (stats) {
         stats += 0x2f8;
         if (stats) {
-            f = (float)((double)*(unsigned __int64 *)(stats + 0x98) *
+            f = (float)(*(unsigned __int64 *)(stats + 0x98) *
                         g_004BA754 /
-                        (double)*(unsigned __int64 *)(stats + 0xc0));
+                        *(unsigned __int64 *)(stats + 0xc0));
         }
     }
     return *(int *)&f;
@@ -1078,8 +1077,8 @@ int Func00474240(void *amx, int *params)
 // 0x004756b0 (PAWN native: create per-player object)
 int Func004756B0(void *amx, int *params)
 {
-    if ((unsigned short)params[1] >= 1000 ||
-        !g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
+    unsigned short id = (unsigned short)params[1];
+    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
         return 0;
     }
     int v1[3];
@@ -1091,7 +1090,7 @@ int Func004756B0(void *amx, int *params)
     v2[1] = params[7];
     v2[2] = params[8];
     unsigned short oid = (unsigned short)g_004FC438->m_14->Method00465460(
-        (unsigned short)params[1], params[2], v1, v2, params[9]);
+        id, params[2], v1, v2, params[9]);
     if (oid != 0xffff && oid < 2000 &&
         (unsigned short)params[1] < 1000) {
         CObj00475830 *obj = (CObj00475830 *)g_004FC438->m_14->m_pp[
@@ -1134,12 +1133,12 @@ int Func00475830(void *amx, int *params)
 // 0x00475a70 (PAWN native: create vehicle-like object)
 int Func00475A70(void *amx, int *params)
 {
+    int cell;
+    int len;
     CSub00475A70 *pool = g_004FC438->m_18;
     if (!pool) {
         return -1;
     }
-    int cell;
-    int len;
     Helper00403100(amx, params[1], &cell);
     Helper004031D0(cell, &len);
     char *str;
@@ -1153,7 +1152,7 @@ int Func00475A70(void *amx, int *params)
     }
     str = 0;
 done:
-    int r = pool->Method004651A0(str, params[3], params[4],
+    unsigned char r = pool->Method004651A0(str, params[3], params[4],
                                            (unsigned char)params[2],
                                            params[5], params[6]);
     if (r == 0xff) {
@@ -1196,8 +1195,8 @@ int Func00475B50(void *amx, int *params)
 int Func00476010(void *amx, int *params)
 {
     CPool00476010 *pool = g_004FC438->m_1c;
-    if (!pool || (unsigned short)params[1] >= 0x800 ||
-        !pool->m_pp[(unsigned short)params[1]]) {
+    unsigned short id = (unsigned short)params[1];
+    if (!pool || id >= 0x800 || !pool->m_pp[id]) {
         return 0;
     }
     int cell;

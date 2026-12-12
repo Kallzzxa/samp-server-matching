@@ -13,6 +13,7 @@
 // accessors (0x423100-0x4374a0), and EH ctor/dtor members
 // (0x44e6a0-0x44fe10).
 #include <string.h>
+#include <stdarg.h>
 #pragma intrinsic(memcpy)
 
 void *operator new(unsigned int size);
@@ -151,25 +152,31 @@ extern int g_004ED290;
 
 void Func004308D0(void)
 {
-    CItem004308D0 *p;
-    for (p = g_004CA398; p < g_004CA3F8; p++)
-        Helper0040F440(&g_004ED290);
+    CItem004308D0 *p = g_004CA398;
+    do {
+        p->Init0040F440(&g_004ED290);
+        p++;
+    } while (p < g_004CA3F8);
 }
 
 void Func004340A0(void)
 {
-    CItem004308D0 *p;
-    for (p = g_004CA208; p < g_004CA308; p++)
-        Helper0040F440(&g_004ED290);
+    CItem004308D0 *p = g_004CA208;
+    do {
+        p->Init0040F440(&g_004ED290);
+        p++;
+    } while (p < g_004CA308);
 }
 
 void Func00438610(void)
 {
-    CItem004308D0 *p;
-    for (p = g_004CA3F8; p < g_004CAA58; p++)
-        Helper0040F440(&g_004ED290);
-    Helper004340A0();
-    Helper004308D0();
+    CItem004308D0 *p = g_004CA3F8;
+    do {
+        p->Init0040F440(&g_004ED290);
+        p++;
+    } while (p < g_004CAA58);
+    Func004340A0();
+    Func004308D0();
 }
 
 // 0x0042ea10
@@ -278,12 +285,18 @@ struct CUnk00427040 {
 
 void Func00427040(CUnk00427040 *p)
 {
-    if (!Helper0040D5C0(p->m_a4)) {
-        if (!p->m_4)
-            Helper00426F60();
-        else if (p->m_4c >= 0 && (p->m_4c > 0 || p->m_48 > 0))
-            Helper00426F60();
-    }
+    if (Helper0040D5C0(p->m_a4))
+        return;
+    if (!p->m_4)
+        goto call;
+    if (p->m_4c < 0)
+        return;
+    if (p->m_4c > 0)
+        goto call;
+    if (p->m_48 == 0)
+        return;
+call:
+    Helper00426F60();
 }
 
 // 0x00423100
@@ -298,10 +311,8 @@ struct CUnk00423100 {
 int Func00423100(CUnk00423100 *p)
 {
     if (p) {
-        if (!Helper00418B70(p)) {
-            p = (CUnk00423100 *)0x195c8;
-            return Helper0041D7C0((int)p);
-        }
+        if (!Helper00418B70(p))
+            return Helper0041D7C0(0x195c8);
         if (!p->m_1e)
             return p->m_18 & p->m_14;
     }
@@ -425,15 +436,14 @@ struct CUnk00431D50 {
 
 int Func00431D50(void *a, CUnk00431D50 *node, int idx)
 {
-    int r = 0;
     if (node->m_1c) {
-        r = Func00431D50(a, node->m_1c, idx);
+        int r = Func00431D50(a, node->m_1c, idx);
         if (r)
             return r;
     }
     if (idx < node->m_0->m_0)
-        r = Helper004300F0(a, node->m_0->m_c[idx * 5]);
-    return r;
+        return Helper004300F0(a, node->m_0->m_c[idx * 5]);
+    return 0;
 }
 
 // 0x0042f440 / 0x0042f3d0
@@ -621,11 +631,12 @@ void Func00430DF0(int a, void *obj, CUnk00430DF0 *src)
 {
     int len;
     char *dst;
+    void *objv = obj;
     char *s = (char *)Helper0041FFB0(src->m_0);
     len = (int)Helper0041FF70(src->m_0);
     if (!s)
         return;
-    dst = (char *)Helper0042F250(obj, (__int64)len + 1);
+    dst = (char *)Helper0042F250(objv, (__int64)len + 1);
     if (!dst)
         return;
     memcpy(dst, s, len + 1);
@@ -634,7 +645,7 @@ void Func00430DF0(int a, void *obj, CUnk00430DF0 *src)
         *t = g_sz004B28C8[(unsigned char)*t];
         t++;
     }
-    Helper0042FCB0(obj, dst, -1, (void *)0x4080d0);
+    Helper0042FCB0(objv, dst, -1, (void *)0x4080d0);
     (void)a;
 }
 
@@ -761,10 +772,14 @@ int AnchorSmallfuncs18(CUnk00432960 *p, CUnk0042E910 *q)
 
 // Declaration-only static callees need bodies for modern MSVC (C2129);
 // noinline dummy bodies are not units and never inlined into callers.
+extern void Helper00414DD0(int a, int b, int c, void *d, int e);
 static __declspec(noinline) void Helper00414E50(int a, int b, ...)
 {
-    if (b + 1 == 101)
-        Helper00407E90((void *)a);
+    va_list ap;
+    va_start(ap, b);
+    void *p = va_arg(ap, void *);
+    va_end(ap);
+    Helper00414DD0(0, 0, a, p, b);
 }
 static __declspec(noinline) int Helper0043A5F0(int a, ...)
 {
@@ -781,23 +796,41 @@ static __declspec(noinline) int Helper0042FC30(void *obj)
 }
 static __declspec(noinline) int Helper00434630(int a, int b, ...)
 {
+    va_list ap;
+    va_start(ap, b);
+    int c = va_arg(ap, int);
+    int d = va_arg(ap, int);
+    int e = va_arg(ap, int);
+    va_end(ap);
     int r = b + ((int *)a)[0x3c / 4];
     int x = ((int *)a)[1];
     int y = ((int *)a)[2];
+    int z = ((int *)a)[3];
     Helper00407E90((void *)a);
-    return r + x - y + ((int *)a)[3];
+    return r + x - y + z + c + d + e + ((int *)a)[4];
 }
 static __declspec(noinline) int Helper00436060(int a, int d, ...)
 {
-    int r = a + *(int *)d;
-    Helper00407E90((void *)d);
-    return r + ((int *)d)[1];
+    va_list ap;
+    va_start(ap, d);
+    int b = va_arg(ap, int);
+    int c = va_arg(ap, int);
+    va_end(ap);
+    int r = *(int *)d;
+    Helper00407E90((void *)a);
+    return r + ((int *)d)[1] + b + c;
 }
 static __declspec(noinline) void Helper0041DB50(void *p, void *a, ...)
 {
+    va_list ap;
+    va_start(ap, a);
+    void *q = va_arg(ap, void *);
+    va_end(ap);
     int x = *(int *)p;
-    Helper00407E90((void *)x);
+    int y = ((int *)p)[1];
+    Helper00407E90(q);
     *(int *)a = x + ((int *)a)[1];
+    ((int *)a)[2] = y + ((int *)a)[3];
 }
 static __declspec(noinline) int Helper00418B70(void *obj)
 {
@@ -808,18 +841,31 @@ static __declspec(noinline) int Helper00418B70(void *obj)
 static __declspec(noinline) int Helper0042E460(void *obj, int a, void *sub,
                                                ...)
 {
+    va_list ap;
+    va_start(ap, sub);
+    int b = va_arg(ap, int);
+    int c = va_arg(ap, int);
+    va_end(ap);
     int o = ((int *)obj)[0x10 / 4];
     int x = ((int *)sub)[0x10 / 4];
-    int y = a + o;
+    int y = ((int *)sub)[0x14 / 4];
+    int z = ((int *)obj)[0x14 / 4];
     Helper00407E90(sub);
-    return y + x + ((int *)sub)[0x14 / 4];
+    return a + o + x - y + z + b + c + ((int *)sub)[0x18 / 4];
 }
 static __declspec(noinline) int Helper0042FC60(void *obj, unsigned char flag,
                                                int b, ...)
 {
-    int r = flag + b;
-    Helper00407E90(obj);
-    return r + ((int *)obj)[2];
+    va_list ap;
+    va_start(ap, b);
+    void *a = va_arg(ap, void *);
+    int c = va_arg(ap, int);
+    va_end(ap);
+    int r = Helper0042E460((void *)b, flag, (char *)obj + 8,
+                           (int)a, c);
+    if (r == 0x12)
+        Helper0042EA10(obj);
+    return r;
 }
 static __declspec(noinline) int Helper004300F0(void *a, ...)
 {
@@ -849,7 +895,9 @@ static __declspec(noinline) int Helper00411540(int v)
 }
 static __declspec(noinline) void *Helper00416430(int a, void *b)
 {
-    return (char *)b + a;
+    int x = ((int *)b)[0];
+    Helper00407E50((void *)a);
+    return (char *)b + a + x - x;
 }
 
 // Dummy bodies for declaration-only static callees (C2129).
@@ -872,7 +920,9 @@ static __declspec(noinline) int Helper0040D5C0(void *p)
 }
 static __declspec(noinline) int Helper004308F0(void *obj, int a)
 {
-    return a + ((int *)obj)[3];
+    int x = ((int *)obj)[3];
+    Helper00407E50(obj);
+    return a + x + ((int *)obj)[4];
 }
 
 // Shaped dummy bodies for the SQLite static callees above: VC7.1
@@ -1022,15 +1072,16 @@ static __declspec(noinline) int Helper0040EF20(void *db, char *s)
     char *p = (char *)db;
     int i;
     char *name = 0;
+    int z = ((int *)p)[2];
     if (!s)
         return -1;
     for (i = 0; i < *(int *)(p + 4); i++) {
         name = *(char **)(*(char **)(p + 0xc) + i * 20 + 8);
         if (name && !strcmp(name, s))
-            return i;
+            return i + z - z;
     }
     Helper00407E90(s);
-    return -1 + (int)name + ((int *)p)[1];
+    return -1 + (int)name + ((int *)p)[1] + z;
 }
 
 static __declspec(noinline) int Helper004251B0(void *db, int idx)
@@ -1039,6 +1090,7 @@ static __declspec(noinline) int Helper004251B0(void *db, int idx)
     int i;
     int rc = 0;
     void *bt = 0;
+    int z = ((int *)p)[2];
     for (i = 0; i < *(int *)(p + 4) && !rc; i++) {
         if (i == idx || idx == 10) {
             bt = *(void **)(*(char **)(p + 0xc) + i * 20 + 0xc);
@@ -1047,7 +1099,7 @@ static __declspec(noinline) int Helper004251B0(void *db, int idx)
         }
     }
     Helper00407E90(bt);
-    return rc + ((int *)p)[1];
+    return rc + ((int *)p)[1] + z;
 }
 
 static __declspec(noinline) void *Helper00412BE0(void *p0, int a,

@@ -120,17 +120,11 @@ void __fastcall Func004A1815(int code)
 void __stdcall Func004A184A(void *ptr, unsigned int size, int count,
                             Dtor36 dtor)
 {
-    volatile int _reserved[6];
     __try {
-    loop:
-        if (--count < 0) {
-            goto done;
+        while (--count >= 0) {
+            ptr = (char *)ptr - size;
+            dtor(ptr);
         }
-        ptr = (char *)ptr - size;
-        dtor(ptr);
-        goto loop;
-    done:
-        ;
     } __finally {
     }
 }
@@ -200,7 +194,7 @@ void CFrame36::Func004A1952()
 }
 
 // ---- 0x004a1d62 (call unlock(8) funclet) ----
-#pragma optimize("s", on)
+#pragma optimize("t", on)
 void Func004A1D62()
 {
     Helper004A2804();
@@ -302,24 +296,21 @@ void CFrame36::Func004A6ACF()
 // ---- 0x004a2630 / 0x004a2700 (acos/asin FP-stack entries) ----
 // Originals take x in st(0), fst it to a stack slot, classify via
 // 0x004a8a28, then call the core with eax/edx live.
-extern double Helper004A264D();
+extern double Helper004A264D(double x);
 extern double Helper004A271D(double x);
 extern void Helper004A8A28(double x);
 
-#pragma optimize("t", on)
 __declspec(noinline) static double Func004A2630(double x)
 {
     Helper004A8A28(x);
-    return Helper004A264D();
+    return Helper004A264D(x);
 }
 
 __declspec(noinline) static double Func004A2700(double x)
 {
-    double y = x;
-    Helper004A8A28(y);
-    return Helper004A271D(y);
+    Helper004A8A28(x);
+    return Helper004A271D(x);
 }
-#pragma optimize("s", on)
 
 // ---- 0x004a264d (acos core) / 0x004a271d (asin core) ----
 // Originals are x87 code: x in st(0), high dword in eax, saved
@@ -378,12 +369,15 @@ static void Func004AFE51(void *frame, int cur)
 // ---- 0x004a32b8 (_puts) ----
 extern "C" int puts(const char *s)
 {
+    int written;
+    int old;
     int retval = -1;
+    int len;
     Helper0049F479(1, &g_004EBE38);
     __try {
-        int old = Helper004A3E8E(&g_004EBE38);
-        unsigned int len = Helper004A6290(s);
-        unsigned int written = Helper0049FD0A(s, 1, len, &g_004EBE38);
+        old = Helper004A3E8E(&g_004EBE38);
+        len = (int)Helper004A6290(s);
+        written = (int)Helper0049FD0A(s, 1, len, &g_004EBE38);
         if (written == len) {
             if (--g_004EBE38.m_4 >= 0) {
                 *g_004EBE38.m_0++ = '\n';
@@ -450,10 +444,12 @@ extern "C" int _sopen(const char *name, int oflag, int shflag, int pmode)
 // ---- 0x004a7a10 (_CIpow entry: args in st(0)/st(1), align esp) ----
 extern double Helper004A7A29(double x, double y);
 
+#pragma optimize("y", off)
 __declspec(noinline) static double Func004A7A10(double x, double y)
 {
     return Helper004A7A29(x, y);
 }
+#pragma optimize("y", on)
 
 // ---- 0x004a8940 (__startTwoArgErrorHandling entry) ----
 // Original stores eax and two stack args into the frame built by
@@ -606,11 +602,11 @@ struct CExcept36 {
 void Func004A96E9(CExcept36 *pExcept, int flag)
 {
     (void)flag;
-    __try {
-        if (pExcept && pExcept->m_1c->m_4) {
+    if (pExcept && pExcept->m_1c->m_4) {
+        __try {
             Helper004A139D(pExcept->m_18, pExcept->m_1c->m_4);
+        } __finally {
         }
-    } __finally {
     }
 }
 
@@ -686,7 +682,9 @@ extern __declspec(dllimport) void *__stdcall Import004B20AC(
 
 extern "C" int __crtInitCritSecAndSpinCount(void *p, int spin)
 {
+    volatile int reserved[2];
     void *module;
+    int r;
     if (!g_0051C5BC) {
         if (g_0051C1F0 != 1) {
             module = Import004B21C8(g_004C0A2C);
@@ -702,9 +700,10 @@ extern "C" int __crtInitCritSecAndSpinCount(void *p, int spin)
     }
 call:
     __try {
-        return g_0051C5BC(p, spin);
+        r = g_0051C5BC(p, spin);
     } __finally {
     }
+    return r;
 }
 
 #pragma optimize("t", on)

@@ -45,9 +45,9 @@ int Func00478840(void *amx, int *params)
 {
     CPool00478840 *pool = g00478840_004FC438->m_8;
     if (pool) {
-        if ((unsigned short)params[1] < 1000 &&
-            pool->m_24de4[(unsigned short)params[1]]) {
-            CPlayer00478840 *player = pool->Get((unsigned short)params[1]);
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000 && pool->m_24de4[id]) {
+            CPlayer00478840 *player = pool->Get(id);
             int cell;
             int len;
             Helper00403100(amx, params[2], &cell);
@@ -91,9 +91,9 @@ int Func00478920(void *amx, int *params)
 {
     CPool00478920 *pool = g00478920_004FC438->m_8;
     if (pool) {
-        if ((unsigned short)params[1] < 1000 &&
-            pool->m_24de4[(unsigned short)params[1]]) {
-            CPlayer00478920 *player = pool->Get((unsigned short)params[1]);
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000 && pool->m_24de4[id]) {
+            CPlayer00478920 *player = pool->Get(id);
             int cell;
             int len;
             Helper00403100(amx, params[2], &cell);
@@ -133,9 +133,9 @@ int Func004789E0(void *amx, int *params)
 {
     CPool004789E0 *pool = g004789E0_004FC438->m_8;
     if (pool) {
-        if ((unsigned short)params[1] < 1000 &&
-            pool->m_24de4[(unsigned short)params[1]]) {
-            CPlayer004789E0 *player = pool->Get((unsigned short)params[1]);
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000 && pool->m_24de4[id]) {
+            CPlayer004789E0 *player = pool->Get(id);
             int cell;
             int len;
             Helper00403100(amx, params[2], &cell);
@@ -166,9 +166,9 @@ int Func00478C10(void *amx, int *params)
     Helper00403100(amx, params[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
-        char *str = (char *)_alloca(len + 1);
+        char *str = (char *)_alloca(++len);
         if (str) {
-            Helper00403350(str, (int)params, 0, len + 1);
+            Helper00403350(str, (int)params, 0, len);
             Helper00403100(amx, p[2], (int *)&params);
             Helper004031D0((int)params, &len);
             char *str2;
@@ -356,9 +356,9 @@ int Func00479FE0(void *amx, int *params)
 {
     CPool00479FE0 *pool = g00479FE0_004FC438->m_8;
     if (pool) {
-        if ((unsigned short)params[1] < 1000 &&
-            pool->m_24de4[(unsigned short)params[1]]) {
-            CPlayer00479FE0 *player = pool->Get((unsigned short)params[1]);
+        unsigned short id = (unsigned short)params[1];
+        if (id < 1000 && pool->m_24de4[id]) {
+            CPlayer00479FE0 *player = pool->Get(id);
             if (g00479FE0_004FC444 && player) {
                 int cell;
                 int len;
@@ -401,9 +401,11 @@ int Func0047B650(void *amx, int *params)
     CBit0047B650 bs;
     int x;
     CByte0047B650 y;
-    x = (unsigned short)params[1];
+    unsigned short w = (unsigned short)params[1];
+    x = w;
     bs.Write0047B650_0044DF40((char *)&x, 16, 1);
-    x = (unsigned short)params[2];
+    w = (unsigned short)params[2];
+    x = w;
     bs.Write0047B650_0044DF40((char *)&x, 16, 1);
     y.m_0 = (unsigned char)params[3];
     bs.Write0047B650_0044DF40((char *)&y, 8, 1);
@@ -436,9 +438,11 @@ int Func0047B730(void *amx, int *params)
     CByte0047B730 y;
     int x;
     unsigned short sid;
-    x = (unsigned short)params[2];
+    unsigned short w = (unsigned short)params[2];
+    x = w;
     bs.Write0047B730_0044DF40((char *)&x, 16, 1);
-    x = (unsigned short)params[3];
+    w = (unsigned short)params[3];
+    x = w;
     bs.Write0047B730_0044DF40((char *)&x, 16, 1);
     y.m_0 = (unsigned char)params[4];
     bs.Write0047B730_0044DF40((char *)&y, 8, 1);
@@ -487,11 +491,11 @@ int Func0047C710(void *amx, int *params)
     int x = params[2];
     bs.Write0047C710_0044DF40((char *)&x, 32, 1);
     CPool0047C710 *pool = g0047C710_004FC438->m_8;
-    if ((unsigned short)params[1] < 1000 &&
-        pool->m_24de4[(unsigned short)params[1]]) {
-        int cur = pool->Get((unsigned short)params[1]);
+    unsigned short id = (unsigned short)params[1];
+    if (id < 1000 && pool->m_24de4[id]) {
+        int cur = pool->Get(id);
         int total = params[2] + cur;
-        pool->Set((unsigned short)params[1], total);
+        pool->Set(id, total);
         g0047C710_004FC438->Send0047C710_00493C10(
             g0047C710_004BE90C, &bs, (unsigned short)params[1], 2);
         return 1;
@@ -814,7 +818,8 @@ void CUnk00486390::Wrap(int unused, int idx)
 {
     if (m_2f61[idx]) {
         CBit00486390 bs;
-        int x = (unsigned short)m_2d53;
+        unsigned short w = m_2d53;
+        int x = w;
         bs.Write((char *)&x, 16, 1);
         x = idx;
         bs.Write((char *)&x, 32, 1);
@@ -857,8 +862,8 @@ struct CUnk00486480 {
 void CUnk00486480::Wrap(unsigned char a, int b, int c, int d)
 {
     CBit00486480 bs;
-    int x;
     CByte00486480 y;
+    int x;
     y.m_0 = a;
     bs.Write((char *)&y, 8, 1);
     x = b;
@@ -1157,8 +1162,7 @@ struct CUnk0048966F {
 int __fastcall Func0048966F(CUnk0048966F *self, CPool0048966F *pool)
 {
     int highest = pool->m_highest;
-    int i = 0;
-    if (highest >= 0) do {
+    for (int i = 0; i <= highest; i++) {
         if ((unsigned short)i < 1000 && pool->m_pp[(unsigned short)i]) {
             CElem0048966F *e = pool->m_pp2[(unsigned short)i];
             if (e && e->m_3022 == self->m_64) {
@@ -1167,7 +1171,7 @@ int __fastcall Func0048966F(CUnk0048966F *self, CPool0048966F *pool)
                 }
             }
         }
-    } while (++i <= highest);
+    }
     return 0;
 }
 
@@ -1437,7 +1441,8 @@ static __declspec(noinline) void Func0048AC50(CUnk0048AC50 *p)
     unsigned int d = p->m_18;
     unsigned int base = p->m_4;
     unsigned int start = p->m_14;
-    unsigned int limit = (unsigned int)-1 - base;
+    unsigned int limit = (unsigned int)-1;
+    limit -= base;
     d -= start;
     if (d < limit) {
         limit = d;
@@ -1611,17 +1616,10 @@ struct CUnk0048B160 {
 
 static __declspec(noinline) void Func0048B160(CUnk0048B160 *p)
 {
-    unsigned int a = p->m_14;
-    unsigned char *b = p->m_0;
-    a++;
-    b++;
-    p->m_14 = a;
-    unsigned int c = p->m_4;
-    p->m_0 = b;
-    unsigned int d = p->m_8;
-    c++;
-    p->m_4 = c;
-    if (c == d) {
+    p->m_14++;
+    p->m_0++;
+    p->m_4++;
+    if (p->m_4 == p->m_8) {
         Func0048AD70((CUnk0048AD70 *)p);
     }
 }

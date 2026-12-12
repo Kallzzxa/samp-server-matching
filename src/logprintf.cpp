@@ -89,10 +89,10 @@ double GetElapsedTime()
     if (has_perf_freq) {
         LARGE_INTEGER cur;
         QueryPerformanceCounter(&cur);
-        static LARGE_INTEGER prev_counter = cur;
-        __int64 delta = cur.QuadPart - prev_counter.QuadPart;
+        static __int64 prev_counter = cur.QuadPart;
+        __int64 delta = cur.QuadPart - prev_counter;
         double result = (double)delta;
-        prev_counter = cur;
+        prev_counter = cur.QuadPart;
         return result / (double)perf_freq.QuadPart;
     } else {
         double cur_sec = (double)timeGetTime() * 0.001;

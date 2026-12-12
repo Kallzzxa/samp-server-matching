@@ -531,7 +531,7 @@ struct CUnk00466080 {
 
 void CUnk00466080::Wrap()
 {
-    unsigned short i = 0;
+    int i = 0;
     int max;
     g_i004F6348 = 0;
     memset(g_arr004F6350, 0, sizeof(g_arr004F6350));
@@ -539,7 +539,7 @@ void CUnk00466080::Wrap()
     m_30d54 = 0;
     if (max >= 0) {
     do {
-        if (Get(i)) {
+        if (Get((unsigned short)i)) {
             CId19 id;
             g_p004FC438->m_40->GetId(&id, i);
             int addr = (int)id.m_0;
@@ -624,17 +624,19 @@ struct CUnk00468230 {
 CUnk00468230::CUnk00468230(char *name)
 {
     char buf[0x190];
+    int *q = m_7213;
+    char *dst = m_722b;
     memset(m_8, 0, 0x720b);
-    m_7213[0] = 0;
-    m_7213[1] = 0;
-    m_7213[2] = 0;
-    m_7213[3] = 0;
-    m_7213[4] = 0;
-    m_7213[5] = 0;
-    memset(m_722b, 0, 0x100);
+    q[0] = 0;
+    q[1] = 0;
+    q[2] = 0;
+    q[3] = 0;
+    q[4] = 0;
+    q[5] = 0;
+    memset(dst, 0, 0x100);
     if (name) {
         m_732c = 1;
-        strcpy(m_722b, name);
+        strcpy(dst, name);
     } else {
         m_732c = 0;
     }
@@ -938,7 +940,8 @@ struct CObj004910C0 {
 CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
     CObj004910C0 *o = new CObj004910C0(a, b, c, d, e);
-    return o;
+    CObj004910C0 *r = o;
+    return r;
 }
 #pragma optimize("", on)
 
@@ -963,11 +966,7 @@ char **CUnk0049AE60::Wrap(char **out, char *first, char *last)
     int off = first ? first - p : 0;
     int count = last ? last - first : 0;
     Method00469A00(off, count);
-    if (m_18 < 16) {
-        *out = (char *)&m_4 + off;
-        return out;
-    }
-    *out = m_4 + off;
+    *out = off + MyPtr();
     return out;
 }
 
@@ -1096,8 +1095,8 @@ extern char g_sz004BB9B4[];
 CUnk0049B060::CUnk0049B060(int a, int b)
     : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe))
 {
-    m_28 = a;
     m_2c = b;
+    m_28 = a;
 }
 
 // 0x0046a0c0 (throw exception; orig calls 0x0046a000 directly)

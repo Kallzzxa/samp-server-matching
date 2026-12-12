@@ -96,8 +96,8 @@ struct CUnk00466880 {
 
 void CUnk00466880::Wrap(int to)
 {
-    unsigned short i = 0;
     CBit40a bs;
+    unsigned short i = 0;
     CPool00466880_40a *pool = g_004FC438_40a->m_8;
     int highest = m_30d50;
     {
@@ -262,7 +262,7 @@ void CUnk00467000::Wrap(int id)
         bs.Write((char *)&x, 16, 1);
         bs.Write2(m_4000[(unsigned short)id], (unsigned short)len);
         g_004FC438_40a->SendAll00493960(g_sz004BB320_40a, &bs, 0xffff, 2);
-        memset(m_6000[(unsigned short)id], 1, 1000);
+        memset((char *)this + 0x6000 + (unsigned short)id * 1000, 1, 1000);
         }
     }
 }
@@ -914,9 +914,7 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
 {
     unsigned int i = ctx->m_40;
     ctx->m_0[i] = 0x80;
-    int small = (unsigned int)i < 0x38;
-    i++;
-    if (small) {
+    if ((unsigned int)i++ < 0x38) {
         if ((unsigned int)i < 0x38) {
             memset(&ctx->m_0[i], 0, 0x38 - i);
         }
@@ -1636,7 +1634,7 @@ unsigned short Func00470070(CObjArg40c *s)
     vec.m_8 = s->m_10;
     vec.m_0 = s->m_8;
     vec.m_4 = s->m_c;
-    unsigned short id = g_004FC438_40c->m_c->Method00467530(
+    int id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, &vec, s->m_14, s->m_18, s->m_1c, 0x1d4c0);
     if (s->m_4 == 0x21a) {
         g_004FC438_40c->m_c->Method00467530(0x23a, &vec, s->m_14, s->m_18,
@@ -1668,7 +1666,7 @@ unsigned short Func004701C0(CObjArg40c *s)
     vec.m_8 = s->m_10;
     vec.m_0 = s->m_8;
     vec.m_4 = s->m_c;
-    unsigned short id = g_004FC438_40c->m_c->Method00467530(
+    int id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, &vec, s->m_14, s->m_18, s->m_1c, timeout);
     if (id && id != 0xffff && size >= 9 && s->m_24)
         g_004FC438_40c->m_c->Method00467470(id)->Method00489A60();

@@ -49,9 +49,9 @@ static void Helper0040D400(void *a, void *b); // 0x0040d400: register-arg (EAX f
 extern int __fastcall Helper0040E500(int v, void *p); // ECX = v, EDX = p
 static void Helper0040DCD0(void *p); // EAX = p
 static void Helper0040FC60(void *a, void *p); // EAX = a, ESI = p
-static int Helper0040E2C0(void *a, void *ctx); // EAX = a, EBX = ctx
-static int Helper004156D0(void *a, void *p); // EAX = a, ESI = p
-static int Helper0040E300(void *a, void *ctx); // EAX = a, EBX = ctx
+static int Helper0040E2C0(void *a); // EAX = a, EBX = ctx (preserved)
+static int Helper004156D0(void *a); // EAX = a, ESI = p (preserved)
+static int Helper0040E300(void *a); // EAX = a, EBX = ctx (preserved)
 extern int Helper00415750(void *a, void *p);
 extern int Helper0041A910(void *a, void *p);
 static int Helper0040ECE0(void *field, void *a); // EDI=field, a on stack
@@ -70,10 +70,11 @@ int Func00401A00(void *amx, int v, char *out)
     int hi = count - 1;
     if (hi >= 0) do {
         int mid = (lo + hi) / 2;
+        int vv = v;
         Helper00401970(amx, mid, out, &count);
-        if (count > v)
+        if (count > vv)
             hi = mid - 1;
-        else if (count < v)
+        else if (count < vv)
             lo = mid + 1;
         else
             return 0;
@@ -110,16 +111,18 @@ store:
 // 0x00403550
 int Func00403550(int *cells, int *len)
 {
-    int buf[2];
-    int err = Helper004031D0(cells, len);
+    int err;
     char *end;
+    int buf[2];
+    err = Helper004031D0(cells, len);
     if (!err && (unsigned int)*cells <= 0xffffff) {
         int total = 0;
-        for (int i = *len; i > 0; i--) {
+        int i = *len;
+        if (i > 0) do {
             Helper00403420((char *)buf, &end, 10, *cells);
-            total += end - (char *)buf;
             cells++;
-        }
+            total += end - (char *)buf;
+        } while (--i);
         *len = total;
     }
     return err;
@@ -230,7 +233,7 @@ struct CUnk004058D0 {
 
 int Func004058D0(int cell, CUnk004058D0 *s)
 {
-    int *ptr;
+    int *volatile ptr;
     Helper00403100((void *)cell, s->m_8, (int **)&ptr);
     if (ptr) {
         int count = s->m_c;
@@ -258,8 +261,7 @@ int Func00405950(void *amx, CUnk004058D0 *s)
             int cell;
             if (Helper0049FF46(&cell, 4, 1, s->m_4) != 1)
                 break;
-            int v = *Helper00401020(&cell);
-            *ptr = v;
+            *ptr = *Helper00401020(&cell);
             ptr++;
         }
         return i;
@@ -293,9 +295,11 @@ struct CUnk00408130 {
 void Func00408130(CUnk00408130 *a, void *b)
 {
     if (Helper00408070(b, a)) {
-        *(void **)b = a->m_f4;
+        void *old = a->m_f4;
+        *(void **)b = old;
+        int n = a->m_ec - 1;
         a->m_f4 = b;
-        a->m_ec--;
+        a->m_ec = n;
     } else {
         Func004080D0(b);
     }
@@ -386,25 +390,29 @@ struct CUnk0040C4E0 {
 void Func0040C4E0(CUnk0040C4E0 *s)
 {
     CElem0040C4E0 **pp = s->m_4;
-    for (int i = 0; i < s->m_0; i++) {
-        CElem0040C4E0 *e = *pp++;
-        int n = e->m_c + 1;
+    int i = 0;
+    if (i < s->m_0) do {
+        CElem0040C4E0 *e = *pp;
+        int n = e->m_c;
         unsigned char f = e->m_a;
-        e->m_c = n;
+        e->m_c = n + 1;
         if (!f)
             Helper0040C280();
-    }
+        pp++;
+    } while (++i < s->m_0);
 }
 
 // 0x0040c520
 void Func0040C520(CUnk0040C4E0 *s)
 {
     CElem0040C4E0 **pp = s->m_4;
-    for (int i = 0; i < s->m_0; i++) {
-        CElem0040C4E0 *e = *pp++;
+    int i = 0;
+    if (i < s->m_0) do {
+        CElem0040C4E0 *e = *pp;
         if (--e->m_c == 0)
             Helper0040C2A0();
-    }
+        pp++;
+    } while (++i < s->m_0);
 }
 
 // 0x0040d250
@@ -420,7 +428,9 @@ struct CUnk0040D250 {
 int Func0040D250(CUnk0040D250 *p)
 {
     Helper0040D1E0(p);
-    Helper00408130(p->m_10, p->m_24);
+    void *x = p->m_24;
+    void *y = p->m_10;
+    Helper00408130(y, x);
     p->m_14 = 0;
     p->m_24 = 0;
     p->m_20 = 0;
@@ -443,11 +453,9 @@ struct CUnk0040E030 {
 int Func0040E030(CUnk0040E030 *p, CUnk0040E030 *a)
 {
     Helper00407E50(a->m_0->m_44);
-    for (int i = 0; i < p->m_3a; i++) {
-        char *y = p->m_3c + i * 0x28;
-        char *x = a->m_3c + i * 0x28;
-        Helper0040D400(x, y);
-    }
+    int off = 0;
+    for (int i = 0; i < p->m_3a; i++, off += 0x28)
+        Helper0040D400(a->m_3c + off, p->m_3c + off);
     Helper00407E90(a->m_0->m_44);
     return 0;
 }
@@ -463,8 +471,9 @@ int Func0040E530(CUnk0040E530 *p, int v)
 {
     int r = 0;
     if (p) {
+        int vv = v;
         CUnk0040E530 *pp = p;
-        r = Helper0040E500(v, pp);
+        r = Helper0040E500(vv, pp);
         if (v & 1)
             r = Func0040E530(p->m_c, v) + Func0040E530(p->m_8, v) + r;
     }
@@ -536,9 +545,11 @@ void Func0040F1E0(CCtx0040F1E0 *ctx, CUnk0040F1E0 *p)
 // 0x0040fce0
 void Func0040FCE0(void *a, void *p)
 {
-    if (p) {
-        Helper0040FC60(a, p);
-        Helper00408130(a, p);
+    void *pp = p;
+    if (pp) {
+        void *aa = a;
+        Helper0040FC60(aa, pp);
+        Helper00408130(aa, pp);
     }
 }
 
@@ -571,7 +582,7 @@ int Func00415640(CCb00415640 *a, CUnk00415640 *p)
         if (p->m_3 & 8) {
             if (Helper00415750(a, p->m_10))
                 return 2;
-        } else if (Helper0040E2C0(p->m_10, a)) {
+        } else if (Helper0040E2C0(p->m_10)) {
             return 2;
         }
     }
@@ -592,9 +603,9 @@ int Func00415750(CCb00415640 *a, CUnk00415750 *p)
             r = a->m_4(a, (CUnk00415640 *)p);
             if (r)
                 break;
-            if (Helper004156D0(a, p))
+            if (Helper004156D0(a))
                 return 2;
-            if (Helper0040E300(p, a))
+            if (Helper0040E300(p))
                 return 2;
             p = p->m_1c;
         } while (p);
@@ -617,13 +628,15 @@ int Func004161C0(void *a, CUnk004161C0 *p)
 {
     if (p) {
         do {
-            if (p->m_2 & 0x2000)
+            unsigned short w = p->m_2;
+            if (w & 0x2000)
                 break;
             int r;
-            if (p->m_2 & 0x800) {
+            if (w & 0x800) {
                 r = Helper0041A910(a, p->m_10);
             } else {
-                r = Helper0040ECE0(p->m_10, a);
+                void *field = p->m_10;
+                r = Helper0040ECE0(field, a);
             }
             if (r)
                 return 1;
@@ -676,7 +689,9 @@ int Func0042D470(CUnk0042D470 *p, int a, int b, int c)
         if (r)
             return r;
     }
-    return Helper00428400(a, p, b, c, 0);
+    int cc = c;
+    int bb = b;
+    return Helper00428400(a, p, bb, cc, 0);
 }
 
 // 0x0042db30
@@ -691,7 +706,9 @@ int Func0042DB30(CUnk0042D470 *p, int a, int b, int c)
         return 4;
     if (!p->m_40)
         return 8;
-    return Helper00428400(a, p, b, c, 1);
+    int cc = c;
+    int bb = b;
+    return Helper00428400(a, p, bb, cc, 1);
 }
 extern double *Helper004154A0(void *p, int a);
 extern void Helper0042E950(void *p, double v);
@@ -735,9 +752,9 @@ void Func00443D00(CUnk00443D00 *s, CArg00443D00 *a, int b)
 {
     if (!a)
         return;
+    CInner00443D00 *inner = s->m_0;
     if (a->m_6 & 0x20)
         return;
-    CInner00443D00 *inner = s->m_0;
     Helper00443CD0(s, a);
     if (s->m_40 || inner->m_1e)
         return;
@@ -797,16 +814,16 @@ struct CUnk0044DFF0 {
 
 void CUnk0044DFF0::Wrap(char *data, int len)
 {
-    if (len) {
-      if (data) {
-        if (!(m_0 & 7)) {
-            Method0044DC30(len * 8);
-            memcpy(m_c + ((m_0 + 7) >> 3), data, len);
-            m_0 = m_0 + len * 8;
-        } else {
-            Method0044DF40(data, len * 8, 1);
-        }
-      }
+    if (!len)
+        return;
+    if (!data)
+        return;
+    if (!(m_0 & 7)) {
+        Method0044DC30(len * 8);
+        memcpy(m_c + ((m_0 + 7) >> 3), data, len);
+        m_0 += len * 8;
+    } else {
+        Method0044DF40(data, len * 8, 1);
     }
 }
 
@@ -877,16 +894,14 @@ void CUnk0044E610::Wrap(CNode0044E610 *arg, CList0044E610 *s)
     if (s->m_4)
         s->m_8 = (CNode0044E610 **)s->m_4;
     int i = 0;
-    if ((*s->m_8)->m_4 < arg->m_4) {
-        do {
-            s->Method0045BA80();
-            if (++i == s->m_0) {
-                if (s->m_4)
-                    s->m_8 = (CNode0044E610 **)s->m_4->m_4;
-                s->Method0045B670(&arg);
-                return;
-            }
-        } while ((*s->m_8)->m_4 < arg->m_4);
+    while ((*s->m_8)->m_4 < arg->m_4) {
+        s->Method0045BA80();
+        if (++i == s->m_0) {
+            if (s->m_4)
+                s->m_8 = (CNode0044E610 **)s->m_4->m_4;
+            s->Method0045B670(&arg);
+            return;
+        }
     }
     s->Method0044E360(&arg);
 }
@@ -953,7 +968,8 @@ char *CUnk0044EF80::Wrap(char flag)
 {
     strcpy(g_buf0044EF80, Import004B2258(m_0));
     if (flag) {
-        strcat(g_buf0044EF80, (char *)&g_w0044EF80);
+        *(unsigned short *)(g_buf0044EF80 + strlen(g_buf0044EF80)) =
+            g_w0044EF80;
         Helper004A1DB8(m_4, g_buf0044EF80 + strlen(g_buf0044EF80), 10);
     }
     return g_buf0044EF80;
@@ -1657,17 +1673,16 @@ extern void Helper0045B660(void);
 
 void CUnk0045DEF0::Wrap(CArg0045DEF0 *arg)
 {
-    unsigned char idx = arg->m_10;
-    if (idx < 0x20) {
+    if (arg->m_10 < 0x20) {
         CNode0045DEF0 *node;
-        if (idx < m_4 && (node = m_0[idx]) != 0) {
+        if (arg->m_10 < m_4 && (node = m_0[arg->m_10]) != 0) {
             if (node->m_0)
-                Method0045C470(idx);
+                Method0045C470(arg->m_10);
         } else {
             CNode0045DEF0 *tmp = (CNode0045DEF0 *)Helper004A12F1(0xc);
             node = tmp ? tmp->Method0045B660() : 0;
-            Method0045B310(node, 0, idx);
-            node = m_0[idx];
+            Method0045B310(node, 0, arg->m_10);
+            node = m_0[arg->m_10];
         }
         if (node->m_4)
             node->m_8 = node->m_4->m_4;
@@ -1737,7 +1752,7 @@ static __declspec(noinline) void Helper0040FC60(void *a, void *p)
 }
 // Real 0x0040e2c0: EAX=a (count at [a], entries at [a+0xc]),
 // EBX=ctx (passed to 0x415640 each iteration).
-static __declspec(noinline) int Helper0040E2C0(void *a, void *ctx)
+static __declspec(noinline) int Helper0040E2C0(void *a)
 {
     if (!a)
         return 0;
@@ -1746,7 +1761,7 @@ static __declspec(noinline) int Helper0040E2C0(void *a, void *ctx)
     if (n <= 0)
         return 0;
     do {
-        if (Func00415640((CCb00415640 *)ctx, *(CUnk00415640 **)e))
+        if (Func00415640((CCb00415640 *)a, *(CUnk00415640 **)e))
             return 2;
         e += 0x14;
     } while (--n > 0);
@@ -1755,18 +1770,18 @@ static __declspec(noinline) int Helper0040E2C0(void *a, void *ctx)
 // (body above already mirrors 0x0040e2c0: EAX=a, EBX=ctx)
 // Real 0x004156d0: EAX=a (ctx, into EBX), ESI=p (fields
 // +0/+0xc/+0x10/+0x14/+0x18/+0x28/+0x2c walked in order).
-static __declspec(noinline) int Helper004156D0(void *a, void *p)
+static __declspec(noinline) int Helper004156D0(void *a)
 {
-    void **q = (void **)p;
-    if (Helper0040E2C0(q[0], a))
+    void **q = (void **)a;
+    if (Helper0040E2C0(q[0]))
         return 2;
     if (Func00415640((CCb00415640 *)a, (CUnk00415640 *)q[3]))
         return 2;
-    if (Helper0040E2C0(q[4], a))
+    if (Helper0040E2C0(q[4]))
         return 2;
     if (Func00415640((CCb00415640 *)a, (CUnk00415640 *)q[5]))
         return 2;
-    if (Helper0040E2C0(q[6], a))
+    if (Helper0040E2C0(q[6]))
         return 2;
     if (Func00415640((CCb00415640 *)a, (CUnk00415640 *)q[0xa]))
         return 2;
@@ -1774,7 +1789,7 @@ static __declspec(noinline) int Helper004156D0(void *a, void *p)
 }
 // Real 0x0040e300: EAX=a ([a+8] array, short count), EBX=ctx
 // (passed to 0x415750 each iteration).
-static __declspec(noinline) int Helper0040E300(void *a, void *ctx)
+static __declspec(noinline) int Helper0040E300(void *a)
 {
     void *arr = ((void **)a)[2];
     if (!arr)
@@ -1784,7 +1799,7 @@ static __declspec(noinline) int Helper0040E300(void *a, void *ctx)
         return 0;
     char *e = (char *)arr + 0x18;
     do {
-        if (Func00415750((CCb00415640 *)ctx, *(CUnk00415750 **)e))
+        if (Func00415750((CCb00415640 *)a, *(CUnk00415750 **)e))
             return 2;
         e += 0x38;
     } while (--n > 0);

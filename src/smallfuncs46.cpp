@@ -49,7 +49,7 @@ struct CBit46 {
     int m_0;                 // bits written / read offset base
     char _pad[0xc - 0x4];
     char *m_c;               // data
-    char _pad2[0x10c - 0x10];
+    char _pad2[0x114 - 0x10];
     CBit46();                                    // 0x0044d8a0
     CBit46(char *data, unsigned int bytes,
            unsigned char copy);                  // 0x0044d930
@@ -80,7 +80,7 @@ struct CUnk00460230 {
     } m_40;
     __int64 m_b8;            // last receive time (timeout check)
     CBit46 m_c0;             // outgoing BitStream
-    char _pad3[0x2d4 - (0xc0 + 0x10c)];
+    char _pad3[0x2d4 - (0xc0 + 0x114)];
     unsigned char m_2d4;     // timed out flag
     char _pad4[0x2d8 - 0x2d5];
     int m_2d8;               // ping (ms)
@@ -126,10 +126,6 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
                           int mtu, __int64 time,
                           CPlugins46 *plugins)
 {
-    CAddr46 addr;
-    addr.m_0 = ip;
-    addr.m_4 = port;
-
     if (time <= m_438) {
         m_438 = time;
         return;
@@ -157,7 +153,12 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     while (m_478 > limit) {
         unsigned char isBuffered;
         m_c0.Reset46();
-        Send46(&m_c0, mtu, &isBuffered, time, addr, plugins);
+        {
+            CAddr46 addr;
+            addr.m_0 = ip;
+            addr.m_4 = port;
+            Send46(&m_c0, mtu, &isBuffered, time, addr, plugins);
+        }
         if (m_c0.m_0 <= 0)
             break;
         if (m_720 > 0 || m_724 > 0) {
@@ -171,6 +172,9 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
                     Helper0045AF90_46() % m_724;
             ((CList46 *)&m_70c)->Push46((int)buf);
         } else {
+            CAddr46 addr;
+            addr.m_0 = ip;
+            addr.m_4 = port;
             Method0045B070(a1, addr, &m_c0);
         }
         m_478 -= (double)(m_c0.m_0 + 0xe0);
@@ -254,7 +258,12 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
         if (*(__int64 *)(m_70c[i] + 0x5d8) < time) {
             m_c0.Reset46();
             m_c0.Write46(m_70c[i], *(int *)(m_70c[i] + 0x5d4));
-            Method0045B070(a1, addr, &m_c0);
+            {
+                CAddr46 addr;
+                addr.m_0 = ip;
+                addr.m_4 = port;
+                Method0045B070(a1, addr, &m_c0);
+            }
             Helper004A1368_46(m_70c[i]);
             if (i != m_710 - 1)
                 m_70c[i] = m_70c[m_710 - 1];
@@ -296,9 +305,9 @@ struct CBig46 {
 };
 
 struct CPool46 {
-    void *Get46(unsigned short id);                 // 0x00463da0
+    void *Get46(int id);                            // 0x00463da0
     int FindByName46(char *name);                   // 0x00465de0
-    int AddPlayer46(unsigned short id, char *name,
+    int AddPlayer46(int id, char *name,
                     char *auth, char *gpci,
                     int flag);                      // 0x004661c0
 };
@@ -309,7 +318,7 @@ struct CNetGame46 {
     char _pad2[0x6b - 0xc];
     unsigned char m_6b;      // mod byte
     void KickPlayer46(int id);                      // 0x00494040
-    void OnPlayerConnect46(unsigned short id);      // 0x00496740
+    void OnPlayerConnect46(int id);                 // 0x00496740
 };
 extern CNetGame46 *g_004FC438_46;
 extern int g_004FC470_46;    // challenge value
@@ -337,7 +346,7 @@ struct CRakPeer46 {
     V46(45) V46(46) V46(47) V46(48) V46(49) V46(50) V46(51) V46(52)
     V46(53) V46(54) V46(55) V46(56)
     virtual unsigned short GetIndex46(CAddr46 addr); // slot 0xe4
-    virtual CAddr46 GetAddress46(unsigned short id); // slot 0xe8
+    virtual CAddr46 GetAddress46(int id);           // slot 0xe8
     V46(59) V46(60) V46(61) V46(62) V46(63)
     virtual unsigned char IsConnected46(CAddr46 addr); // slot 0x100
 };
@@ -509,20 +518,22 @@ done:
 // 0x004868a0 CPlayer::BroadcastSync
 // =====================================================================
 struct CNetGame46b {
-    void Broadcast46(CBit46 *bs, unsigned short id,
+    void Broadcast46(CBit46 *bs, int id,
                      unsigned char flag);          // 0x00493d40
-    void Broadcast2_46(CBit46 *bs, unsigned short a,
-                       unsigned short b);          // 0x00493e50
+    void Broadcast2_46(CBit46 *bs, int a,
+                       int b);                     // 0x00493e50
 };
 extern CNetGame46b *g_004FC438_46b;
 
 static void WriteByte46(CBit46 *bs, unsigned char value)
 {
-    bs->WriteBits46((char *)&value, 8, 1);
+    unsigned char temp = value;
+    bs->WriteBits46((char *)&temp, 8, 1);
 }
-static void WriteWord46(CBit46 *bs, unsigned short value)
+static void WriteWord46(CBit46 *bs, int value)
 {
-    bs->WriteBits46((char *)&value, 16, 1);
+    int temp = value;
+    bs->WriteBits46((char *)&temp, 16, 1);
 }
 static void WriteDword46(CBit46 *bs, int value)
 {
@@ -742,11 +753,11 @@ struct CConsole46 {
 extern CConsole46 *g_004FC43C_46;
 
 struct CPool46b {
-    void *Get46(unsigned short id);                 // 0x00463da0
-    char *GetName46(unsigned short id);             // 0x00465c30
+    void *Get46(int id);                            // 0x00463da0
+    char *GetName46(int id);                        // 0x00465c30
     int Count46();                                  // 0x00466b10
     int NpcCount46();                               // 0x00465fe0
-    int Score46(unsigned short id);                 // 0x0046fda0
+    int Score46(int id);                            // 0x0046fda0
     char _pad[0x2de6c];
     int m_2de6c[1000];       // NPC flags
 };
@@ -774,7 +785,7 @@ extern int Helper0049E2E0_46(unsigned int ip);
 extern int Helper0049E320_46(unsigned int ip);
 extern int Helper0049E360_46(unsigned int ip);
 extern void Helper0049E3A0_46(const char *msg);     // RCON reply
-extern unsigned char Helper00466020_46(unsigned short id);
+extern unsigned char Helper00466020_46(int id);
 
 static int ClampLen46(char *str, int max)
 {
@@ -871,18 +882,18 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
         *(unsigned short *)ptr = (unsigned short)players;
         ptr += 2;
         for (int i = 0; i < 1000; i++) {
-            if (!pool->Get46((unsigned short)i))
+            if (!pool->Get46(i))
                 continue;
             if (pool->m_2de6c[i] != 0)
                 continue;
-            if (!Helper00466020_46((unsigned short)i))
+            if (!Helper00466020_46(i))
                 continue;
-            char *name = pool->GetName46((unsigned short)i);
+            char *name = pool->GetName46(i);
             unsigned char nameLen = (unsigned char)strlen(name);
             *ptr++ = nameLen;
             memcpy(ptr, name, nameLen);
             ptr += nameLen;
-            *(int *)ptr = pool->Score46((unsigned short)i);
+            *(int *)ptr = pool->Score46(i);
             ptr += 4;
         }
         Helper004B2264_46(sock, buf, ptr - buf, 0,
@@ -908,23 +919,23 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
         *(unsigned short *)ptr = (unsigned short)players;
         ptr += 2;
         for (int i = 0; i < 1000; i++) {
-            if (!pool->Get46((unsigned short)i))
+            if (!pool->Get46(i))
                 continue;
             if (pool->m_2de6c[i] != 0)
                 continue;
-            if (!Helper00466020_46((unsigned short)i))
+            if (!Helper00466020_46(i))
                 continue;
             *ptr++ = (char)i;
-            char *name = pool->GetName46((unsigned short)i);
+            char *name = pool->GetName46(i);
             unsigned char nameLen = (unsigned char)strlen(name);
             *ptr++ = nameLen;
             memcpy(ptr, name, nameLen);
             ptr += nameLen;
-            *(int *)ptr = pool->Score46((unsigned short)i);
+            *(int *)ptr = pool->Score46(i);
             ptr += 4;
             {
                 CAddr46 addr =
-                    g_0051C18C_46->GetAddress46((unsigned short)i);
+                    g_0051C18C_46->GetAddress46(i);
                 *(int *)ptr = g_0051C18C_46->GetPing46(addr);
                 ptr += 4;
             }

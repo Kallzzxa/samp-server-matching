@@ -133,7 +133,7 @@ DWORD WINAPI ConsoleInputThread(LPVOID lpThreadParameter)
     char buf[512];
     DWORD dwRead;
 
-    for (;;) {
+    while (1) {
         do {
             ReadConsoleA(GetStdHandle(STD_INPUT_HANDLE), buf, 255,
                          (DWORD *)&dwRead, NULL);
@@ -249,17 +249,11 @@ int main(int argc, char **argv, char **envp)
     pConsole->SetVariableFlags("useartwork", CON_VARFLAG_READONLY);
     pConsole->SetVariableFlags("artpath", CON_VARFLAG_READONLY);
 
-    if (pConsole->GetIntVariable("lagcompmode") > 0) {
-        pConsole->AddStringVariable("lagcomp", CON_VARFLAG_READONLY | CON_VARFLAG_RULE, "On");
-    } else {
-        pConsole->AddStringVariable("lagcomp", CON_VARFLAG_READONLY | CON_VARFLAG_RULE, "Off");
-    }
+    pConsole->AddStringVariable("lagcomp", CON_VARFLAG_READONLY | CON_VARFLAG_RULE,
+                                pConsole->GetIntVariable("lagcompmode") > 0 ? "On" : "Off");
 
-    if (bUseArtwork) {
-        pConsole->AddStringVariable("artwork", CON_VARFLAG_READONLY | CON_VARFLAG_RULE, "Yes");
-    } else {
-        pConsole->AddStringVariable("artwork", CON_VARFLAG_READONLY | CON_VARFLAG_RULE, "No");
-    }
+    pConsole->AddStringVariable("artwork", CON_VARFLAG_READONLY | CON_VARFLAG_RULE,
+                                bUseArtwork ? "Yes" : "No");
 
     pConsole->AddStringVariable("version", CON_VARFLAG_READONLY | CON_VARFLAG_RULE, "0.3.DL-R1");
 

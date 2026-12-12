@@ -153,10 +153,10 @@ void Func004AD9B5() { Helper004A33DE(2); }
 int Func004A8A28(double x)
 {
     int r = ((int *)&x)[1] & 0x7ff00000;
-    if (r != 0x7ff00000) {
-        return r;
+    if (r == 0x7ff00000) {
+        return ((int *)&x)[1];
     }
-    return ((int *)&x)[1];
+    return r;
 }
 #pragma optimize("s", on)
 
@@ -201,10 +201,7 @@ extern "C" int _ms_p5_test_fdiv(void)
     x = 4195835.0;
     y = 3145727.0;
     z = x - (x / y) * y;
-    if (z > 1.0) {
-        return 1;
-    }
-    return 0;
+    return (z > 1.0) ? 1 : 0;
 }
 #pragma optimize("y", on)
 
@@ -425,18 +422,17 @@ extern "C" int _setmode_lk(int fd, int mode)
 #pragma optimize("y", off)
 extern "C" int _d_inttype(double x)
 {
-    if (Helper004A250B(x) & 0x90) {
-        return 0;
+    if (!(Helper004A250B(x) & 0x90)) {
+        double y = Helper004ADF5D(x);
+        if (x == y) {
+            y = x / 2.0;
+            if (y == Helper004ADF5D(y)) {
+                return 2;
+            }
+            return 1;
+        }
     }
-    double y = Helper004ADF5D(x);
-    if (x != y) {
-        return 0;
-    }
-    y = x / 2.0;
-    if (y != Helper004ADF5D(y)) {
-        return 1;
-    }
-    return 2;
+    return 0;
 }
 #pragma optimize("y", on)
 
@@ -464,13 +460,13 @@ extern "C" CPtd26 *_getptd(void)
 #pragma optimize("y", off)
 extern "C" int _RoundMan(unsigned int *m, int bit)
 {
-    int bitm1 = bit - 1;
-    int i = (bitm1 + 1) / 32;
+    bit--;
+    int i = (bit + 1) / 32;
     int carry = 0;
-    int s = 31 - (bitm1 + 1) % 32;
+    int s = 31 - (bit + 1) % 32;
     if (m[i] & (1u << s)) {
-        if (!Helper004AD47A(m, bitm1 + 1)) {
-            carry = Helper004AD4AC(m, bitm1);
+        if (!Helper004AD47A(m, bit + 1)) {
+            carry = Helper004AD4AC(m, bit);
         }
     }
     m[i] &= (unsigned int)-1 << s;
@@ -590,20 +586,16 @@ extern "C" int _free_osfhnd(int fd)
 #pragma optimize("y", off)
 extern "C" void _ShrMan(unsigned int *m, int bit)
 {
-    unsigned int carry;
-    int words;
     unsigned int tmp;
+    int words;
+    unsigned int carry;
     words = bit / 32;
-    {
-        int r = bit % 32;
-        unsigned int mask = ~((unsigned int)-1 << r);
-        bit = 32 - r;
-        carry = 0;
-        for (int i = 0; i < 3; i++) {
-            tmp = m[i] & mask;
-            m[i] = (m[i] >> r) | carry;
-            carry = tmp << bit;
-        }
+    bit %= 32;
+    carry = 0;
+    for (int i = 0; i < 3; i++) {
+        tmp = m[i] & ~((unsigned int)-1 << bit);
+        m[i] = (m[i] >> bit) | carry;
+        carry = tmp << (32 - bit);
     }
     for (int i = 2; i >= 0; i--) {
         if (i >= words) {

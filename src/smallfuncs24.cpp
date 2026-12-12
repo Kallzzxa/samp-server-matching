@@ -431,8 +431,8 @@ void Func00452AA0(unsigned int *out)
 void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 {
     unsigned int tmp[16];
-    *(CBig16_24 *)tmp = *(CBig16_24 *)a;
-    memset(out, 0, 64);
+    memcpy(tmp, a, sizeof(tmp));
+    memset(out, 0, sizeof(tmp));
     BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
 }
 
@@ -440,8 +440,8 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
 {
     unsigned int tmp[8];
-    *(CBig8_24 *)tmp = *(CBig8_24 *)a;
-    memset(out, 0, 32);
+    memcpy(tmp, a, sizeof(tmp));
+    memset(out, 0, sizeof(tmp));
     BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
 }
 
@@ -487,11 +487,9 @@ loop:
 // 0x004544e0
 void Func004544E0(unsigned int *a, unsigned int *out)
 {
-    unsigned int x[8];
+    unsigned int x[8] = {0, 0, 0, 0, 1, 0, 0, 0};
     unsigned int y[8];
     unsigned int r[8];
-    memset(x, 0, sizeof(x));
-    x[4] = 1;
     *(CBig4_24 *)y = *(CBig4_24 *)a;
     memset(&y[4], 0, 16);
     Helper004528C0(x, y, r);
@@ -632,7 +630,8 @@ void CUnk0045B500::Wrap()
         CPair0045B500 *buf =
             (CPair0045B500 *)Helper004A12F1(newcap * 8);
         for (unsigned int i = 0; i < Size(); i++) {
-            buf[i] = m_0[(m_4 + i) % m_c];
+            buf[i].m_0 = m_0[(m_4 + i) % m_c].m_0;
+            buf[i].m_4 = m_0[(m_4 + i) % m_c].m_4;
         }
         m_8 = Size();
         m_c = newcap;
@@ -666,14 +665,12 @@ void CUnk0045B670::Wrap(void **val)
         m_0 = 1;
         m_8 = m_4;
     } else if (m_0 == 1) {
-        CNode0045B670 *node =
-            (CNode0045B670 *)Helper004A12F1(0xc);
-        m_8 = node;
-        m_4->m_8 = node;
-        m_4->m_4 = node;
-        node->m_4 = m_4;
-        node->m_8 = m_4;
-        node->m_0 = *val;
+        m_8 = (CNode0045B670 *)Helper004A12F1(0xc);
+        m_4->m_8 = m_8;
+        m_4->m_4 = m_8;
+        m_8->m_4 = m_4;
+        m_8->m_8 = m_4;
+        m_8->m_0 = *val;
         m_0 = 2;
         m_8 = m_4;
     } else {
@@ -875,9 +872,9 @@ extern __declspec(dllimport) char *__stdcall Import004B2258(int ip);
 // 0x004708e0
 int Func004708E0(void *amx, int *params)
 {
+    CId24 id;
     if ((unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
-        CId24 id;
         g_004FC438->m_40->Method004708E0(&id, params[1]);
         char *name = g_004FC438->m_8->GetName(
             (unsigned short)params[1]);

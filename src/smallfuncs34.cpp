@@ -133,7 +133,8 @@ static void Func0048BE10(CRange34 *rc)
                 Func0048BDD0(rc);
             }
             cache = 0xff;
-        } while (--rc->m_10 != 0);
+            rc->m_10--;
+        } while (rc->m_10 != 0);
         rc->m_4 = (unsigned char)(rc->m_8 >> 24);
     }
     rc->m_10++;
@@ -153,10 +154,10 @@ __declspec(noinline) static void Func0048BEB0(CRange34 *rc)
 __declspec(noinline) static void Func0048BED0(unsigned int count, unsigned int value, CRange34 *rc)
 {
     do {
-        count--;
         rc->m_0 >>= 1;
-        rc->m_8 += (unsigned int)(rc->m_0 &
-                    (unsigned int)(-(int)((value >> count) & 1)));
+        count--;
+        rc->m_8 += rc->m_0 &
+                    (unsigned int)(-(int)((value >> count) & 1));
         if (rc->m_0 < 0x1000000) {
             rc->m_0 <<= 8;
             Func0048BE10(rc);
@@ -206,7 +207,7 @@ static void Func0048BFC0(unsigned int symbol, CRange34 *rc,
         unsigned int bit = (m >> 7) & 1;
         unsigned int idx;
         match <<= 1;
-        idx = (m >> 8) + mask + (mask & match);
+        idx = (m >> 8) + (mask + (mask & match));
         Func0048BF20(rc, probs + idx, bit);
         m <<= 1;
         mask &= ~(m ^ match);
@@ -240,8 +241,8 @@ static unsigned int Func0048C070(unsigned int symbol, unsigned short *probs,
     unsigned int price = 0;
     unsigned int m = symbol | 0x100;
     do {
-        unsigned int bit;
         unsigned int prob;
+        unsigned int bit;
         bit = (m >> 7) & 1;
         prob = probs[m >> 8];
         price += prices[(prob >> 4) ^
@@ -308,7 +309,7 @@ __declspec(noinline) static unsigned int Func0048C1A0(unsigned int numBits, unsi
                           unsigned short *probs, unsigned int *prices)
 {
     unsigned int price = 0;
-    unsigned int m = value | (1 << numBits);
+    unsigned int m = value | (1u << numBits);
     while (m != 1) {
         unsigned int bit = m & 1;
         m >>= 1;
@@ -322,8 +323,8 @@ __declspec(noinline) static unsigned int Func0048C1A0(unsigned int numBits, unsi
 __declspec(noinline) static unsigned int Func0048C1E0(unsigned int value, unsigned int numBits,
                           unsigned short *probs, unsigned int *prices)
 {
-    unsigned int m = 1;
     unsigned int price = 0;
+    unsigned int m = 1;
     while (numBits != 0) {
         unsigned int prob = probs[m];
         unsigned int bit = value & 1;
@@ -408,10 +409,10 @@ static void Func0048C320(unsigned int *prices, unsigned short *probs,
 // 0x0048c430 (orig: esi=len, edi=index, stack=prices, ret 4)
 __declspec(noinline) static void Func0048C430(CLen34 *len, unsigned int index, unsigned int *prices)
 {
+    unsigned int num = EU(len, 0x404);
     unsigned int *out =
         (unsigned int *)((char *)len + index * 0x440 + 0x408);
-    Func0048C320(prices, (unsigned short *)len, index, EU(len, 0x404),
-                 out);
+    Func0048C320(prices, (unsigned short *)len, index, num, out);
     EU(len, 0x4808 + index * 4) = EU(len, 0x404);
 }
 
@@ -419,10 +420,9 @@ __declspec(noinline) static void Func0048C430(CLen34 *len, unsigned int index, u
 __declspec(noinline) static void Func0048C470(CLen34 *len, unsigned int num, unsigned int *prices)
 {
     unsigned int i = 0;
-    if (i < num) {
-        do {
-            Func0048C430(len, i, prices);
-        } while (++i < num);
+    while (i < num) {
+        Func0048C430(len, i, prices);
+        i++;
     }
 }
 
@@ -434,7 +434,7 @@ __declspec(noinline) static void Func0048C490(unsigned int symbol,
 {
     Func0048C270((unsigned short *)len, rc, symbol, posState);
     if (check) {
-        if (--EU(len, 0x4808 + posState * 4) == 0) {
+        if ((EU(len, 0x4808 + posState * 4) -= 1) == 0) {
             Func0048C430(len, posState, prices);
         }
     }
@@ -505,8 +505,8 @@ static unsigned int Func0048C570(unsigned int posState, CEnc34 *enc,
 }
 
 // 0x0048c5b0 (orig: state=eax, enc=ecx, posState=edx, len=stack)
-static unsigned int Func0048C5B0(unsigned int posState, CEnc34 *enc,
-                                 unsigned int state, unsigned int len)
+static unsigned int Func0048C5B0(unsigned int state, CEnc34 *enc,
+                                 unsigned int posState, unsigned int len)
 {
     if (state == 0) {
         unsigned int b = EW(enc, 0x325a0 + posState * 2) >> 4;
@@ -535,7 +535,7 @@ static unsigned int Func0048C5B0(unsigned int posState, CEnc34 *enc,
 
 // 0x0048c6a0 (optimum path move; elem stride 0x30 at enc+0x53c;
 // orig: index=eax, enc=ecx, out=stack)
-static void Func0048C6A0(CEnc34 *enc, unsigned int index, unsigned int *out)
+static void Func0048C6A0(unsigned int index, CEnc34 *enc, unsigned int *out)
 {
     unsigned int cur = index;
     unsigned int next = EU(enc, 0x54c + index * 0x30);
@@ -583,7 +583,11 @@ __declspec(noinline) void Func0048DC50(CEnc34 *enc, unsigned int posState)
     Func0048C490(0, posState, (CLen34 *)EP(enc, 0x32a6c), rc,
                  EI(enc, 0x64) == 0, (unsigned int *)EP(enc, 0x30d34));
     Func0048C110(6, rc, EPROB(enc, 0x32768), 0x3f);
-    Func0048BED0(0x1a, 0x3ffffff, rc);
+    {
+        unsigned int count = 0x1a;
+        unsigned int value = 0x3ffffff;
+        Func0048BED0(count, value, rc);
+    }
     Func0048C150(4, rc, EPROB(enc, 0x32a4c), 0xf);
 }
 
@@ -592,11 +596,13 @@ extern void __fastcall Helper0048DD00(CEnc34 *enc);
 // 0x0048dd50 (flush)
 static void Func0048DD50(CEnc34 *enc, unsigned int posState)
 {
-    CRange34 *rc = (CRange34 *)EP(enc, 0x98);
+    CRange34 *rc;
+    int flag = EI(enc, 0x68);
     EI(enc, 0x6c) = 1;
-    if (EI(enc, 0x68)) {
+    if (flag) {
         Func0048DC50(enc, EU(enc, 0x58) & posState);
     }
+    rc = (CRange34 *)EP(enc, 0x98);
     Func0048BEB0(rc);
     Func0048BDD0(rc);
     Helper0048DD00(enc);
@@ -640,10 +646,9 @@ extern void Helper0048AA90(void *p, void *q);
 // 0x0048e040 (encoder free)
 void Func0048E040(CEnc34 *enc, CAlloc34 *alloc)
 {
-    CAlloc34 *a = alloc;
-    Helper0048AA90(EP(enc, 0xd0), a);
-    Helper0048E010(enc, a);
-    Func0048BD80(a, (CRange34 *)EP(enc, 0x98));
+    Helper0048AA90(EP(enc, 0xd0), alloc);
+    Helper0048E010(enc, alloc);
+    Func0048BD80(alloc, (CRange34 *)EP(enc, 0x98));
 }
 
 extern int Helper0048AAD0(void *mf, unsigned int a, unsigned int b,
@@ -805,8 +810,8 @@ int Func0048EB80(CEnc34 *enc, void *dest, unsigned int *destLen,
     local.dest = dest;
     EI(enc, 0x68) = writeEndMark;
     *(void **)EP(enc, 0xbc) = &local;
-    local.vtbl = (void *)0x0048ea00;
     local.field = 0;
+    local.vtbl = (void *)0x0048ea00;
     r = Func0048E9C0(enc, (unsigned int)src, srcLen, 0,
                      (unsigned int)alloc, (unsigned int)allocBig);
     if (r == 0) {
@@ -988,8 +993,8 @@ extern "C" int anchor34(void *p)
            (Func0048DD50(enc, EB(enc, 0x58)), 0) +
            (Func0048C4D0((CCountAlloc34 *)p, 0), 0) +
            (int)Func0048C570(0, enc, 0) +
-           (int)Func0048C5B0(EB(enc, 0x50), enc, EB(enc, 0x44),
+           (int)Func0048C5B0(EB(enc, 0x44), enc, EB(enc, 0x50),
                              EB(enc, 1)) +
-           (Func0048C6A0(enc, EB(enc, 0x18), &u), 0) +
+           (Func0048C6A0(EB(enc, 0x18), enc, &u), 0) +
            (Func0048E9A0(enc, 0, 0), 0);
 }

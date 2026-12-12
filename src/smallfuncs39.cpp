@@ -995,7 +995,8 @@ int CUnk0045D560::Wrap(CBit0045D560 *out, int maxBits, unsigned char clear)
         do {
             if (bits > maxBits)
                 break;
-            if (Method0045B2F0(i)->m_0 == Method0045B2F0(i)->m_2)
+            bool single = Method0045B2F0(i)->m_0 == Method0045B2F0(i)->m_2;
+            if (single)
                 bs.Method0044DE90();
             else
                 bs.Method0044DE70();
@@ -1077,7 +1078,8 @@ CNode0045D940 *CUnk0045D940::Wrap(unsigned short key, int *value,
         }
         return Method0045CBE0(key, value, i, 0, node, arg);
     }
-    if (node->m_d0[i]->m_0 == 1 && node->m_d0[i]->m_4 == 0x20) {
+    CNode0045D940 *child = node->m_d0[i];
+    if (child->m_0 == 1 && child->m_4 == 0x20) {
         if (i == idx + 1) {
             *found = 0;
             return 0;
@@ -1301,9 +1303,8 @@ void CUnk0045DD40::Wrap()
     m_420 = 4;
     m_2dc = 0;
     m_b4 = 0;
-    __int64 t2_0045DD40 = Helper0044E970_0045DD40();
+    m_438 = Helper0044E970_0045DD40();
     m_470 = g_004BB058_0045DD40;
-    m_438 = t2_0045DD40;
     m_460 = g_004BB058_0045DD40;
     m_468 = g_004B26F0_0045DD40;
     m_448 = m_438 + m_2d8 * 2000 + 500000;
@@ -1340,6 +1341,10 @@ struct CQueue0045DF80 {
         unsigned int tail = m_8;
         unsigned int head = m_4;
         return head > tail ? m_c - head + tail : tail - head;
+    }
+    unsigned int Size3()
+    {
+        return m_8 < m_4 ? m_c - m_4 + m_8 : m_8 - m_4;
     }
 };
 
@@ -1395,7 +1400,7 @@ struct CUnk0045DF80 {
 
 CStat0045DF80 *CUnk0045DF80::Wrap(unsigned char a)
 {
-    m_2e8.m_0 = m_68.Size();
+    m_2e8.m_0 = m_68.Size3();
     m_2e8.m_4 = m_78.Size();
     m_2e8.m_8 = m_88.Size();
     m_2e8.m_c = m_98.Size();
@@ -1464,7 +1469,7 @@ void CUnk0045E0D0::Wrap(unsigned short value)
         Method0045B2F0(i)->m_0--;
         if (i > 0) {
             CElem0045E0D0 *cur = Method0045B2F0(i);
-            if (cur->m_0 == Method0045B2F0(i - 1)->m_2 + 1) {
+            if (Method0045B2F0(i - 1)->m_2 + 1 == cur->m_0) {
                 Method0045B2F0(i - 1)->m_2 = cur->m_2;
                 Method0045D800(i);
             }
@@ -1611,8 +1616,7 @@ CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, int a2, int a3)
     unsigned char found;
     int idx = m_a8.Search(&key, &found);
     CPkt0045EEE0 **first = (*m_a8.At(idx))->m_8.At(0);
-    if ((*m_a8.At(idx))->m_8.Size() != (*first)->m_1c)
-        return 0;
+    if ((*m_a8.At(idx))->m_8.Size() == (*first)->m_1c) {
     CPkt0045EEE0 *np = Method0045C3D0(*(*m_a8.At(idx))->m_8.At(0), 0, 0,
                                       a2, a3);
     np->m_30 = 0;
@@ -1636,6 +1640,8 @@ CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, int a2, int a3)
     delete *m_a8.At(idx);
     m_a8.Remove(idx);
     return np;
+    }
+    return 0;
 }
 
 // ---- 0x0045f190 (expire split-packet groups) ----
@@ -2067,10 +2073,10 @@ struct CElem00464340 {
 struct CUnk00464340 {
     int m_0[1024];
     CElem00464340 m_1000[1024];
-    void Wrap(int id, int to);
+    void Wrap(unsigned short id, int to);
 };
 
-void CUnk00464340::Wrap(int id, int to)
+void CUnk00464340::Wrap(unsigned short id, int to)
 {
     if (!m_0[id]) {
         return;
@@ -2095,11 +2101,9 @@ void CUnk00464340::Wrap(int id, int to)
     bs.Write((char *)&x, 32, 1);
     b.m_0 = m_1000[id].m_18;
     bs.Write((char *)&b, 8, 1);
-    unsigned short w = m_1000[id].m_1d;
-    x = w;
+    x = m_1000[id].m_1d;
     bs.Write((char *)&x, 16, 1);
-    w = m_1000[id].m_1f;
-    x = w;
+    x = m_1000[id].m_1f;
     bs.Write((char *)&x, 16, 1);
     Helper00462DD0_00464340()->EncodeString(
         m_1000[id].m_0,
@@ -2208,12 +2212,12 @@ struct CElem00464A80 {
 
 struct CUnk00464A80 {
     CElem00464A80 m_0[1];
-    void Wrap(unsigned short id, int to, unsigned int color);
+    void Wrap(int to, unsigned short id, unsigned int color);
 };
 
-void CUnk00464A80::Wrap(unsigned short id, int to, unsigned int color)
+void CUnk00464A80::Wrap(int to, unsigned short id, unsigned int color)
 {
-    int x = *(int *)&id;
+    int x = id;
     CBit00464A80 bs;
     bs.Write((char *)&x, 16, 1);
     CElem00464A80 *e = &m_0[id];
@@ -2259,7 +2263,7 @@ struct CUnk00464BD0 {
 
 void CUnk00464BD0::Wrap(unsigned short id, unsigned int color)
 {
-    int x = *(int *)&id;
+    int x = id;
     CBit00464BD0 bs;
     bs.Write((char *)&x, 16, 1);
     CElem00464BD0 *e = &m_0[id];

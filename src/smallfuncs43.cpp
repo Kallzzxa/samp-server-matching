@@ -629,12 +629,12 @@ struct CUnk0048F2F0 {
 void CUnk0048F2F0::Method(int v)
 {
     CPool43a *pool;
+    unsigned short i = 0;
     m_b0 = v;
     pool = (CPool43a *)POOL43a();
     if (pool) {
         CBit43a bs;
         int x = U16_43a(m_d5);
-        unsigned short i = 0;
         int highest;
         void *player;
         bs.Write((char *)&x, 0x10, 1);
@@ -701,9 +701,9 @@ void CUnk0048F420::Method(int id, CData43a *data)
     x = data->m_8a;
     bs.Write((char *)&x, 0x20, 1);
     pool = POOL43a();
-    if (pool && (unsigned short)id < 1000 &&
-        *(void **)EP43a(pool, 0x25d84 +
-                        (unsigned short)id * 4)) {
+    unsigned short uid = (unsigned short)id;
+    if (pool && uid < 1000 &&
+        *(void **)EP43a(pool, 0x25d84 + uid * 4)) {
         g_p004FC43843a->Send(g_sz004BF20C43a, &bs, id, 2);
     }
 }
@@ -739,8 +739,8 @@ void CUnk0048F710::Method(char *name, char *name2, int v,
     local.m_8a = w;
     CPool43a *pool = (CPool43a *)POOL43a();
     if (pool) {
-        unsigned short i = 0;
         int highest = pool->m_30d50;
+        unsigned short i = 0;
         void *player;
         if (highest >= 0) {
             do {
@@ -1034,8 +1034,8 @@ void Func0048F8A0(CPlayer43b *player)
 {
     CPlayer43b *p = player;
     CBit43b bs(15);
-    CByte43b b;
     int x;
+    CByte43b b;
     p->m_cb0 = 5;
     b.m_0 = 0x22;
     bs.Write((char *)&b, 8, 1);
@@ -1952,7 +1952,7 @@ void CUnk00492F60::Wrap(unsigned short id)
         unsigned char count = m_1352;
         b.m_0 = count;
         bs.Write((char *)&b, 8, 1);
-        if (count) {
+        if (count > 0) {
             char *e = m_21[0].m_0;
             for (unsigned int i = count; i != 0; i--) {
                 bs.Write2(e, 0x20);
@@ -1964,7 +1964,7 @@ void CUnk00492F60::Wrap(unsigned short id)
             count = m_1353;
             b.m_0 = count;
             bs.Write((char *)&b, 8, 1);
-            if (count) {
+            if (count > 0) {
                 char *e = m_21[0].m_20;
                 for (unsigned int i = count; i != 0; i--) {
                     bs.Write2(e, 0x20);
@@ -2050,8 +2050,8 @@ NETGAME43C(CUnk004942B0)
 
 void CUnk004942B0::Wrap()
 {
-    CFile43c *file;
     char buf[0x100];
+    CFile43c *file;
     m_40->V62();
     file = Helper0049FBE9("samp.ban", "r");
     if (file) {
@@ -2319,11 +2319,11 @@ NETGAME43C(CUnk00494DC0)
 
 void CUnk00494DC0::Wrap(CPacket43c *packet)
 {
+    char buf[0x44];
     unsigned char a;
     CPlayerPool43c *pool = m_8;
     CPlayer43c *player = pool->Get(packet->m_0);
     CBit43c bs(packet->m_10, packet->m_8, 0);
-    char buf[0x44];
     if (m_5e == 1) {
         a = 0;
         bs.ReadBits((char *)&a, 8, m_5e);
@@ -2815,10 +2815,9 @@ void CUnk004956D0::Wrap(CPacket43d *packet)
         CPlayer43d *m_0;
     } ploc;
     ploc.m_0 = m_8->Get(packet->m_0);
-    CPlayer43d *player = ploc.m_0;
     char buf[0x28];
     CBit43d bs(packet->m_10, packet->m_8, 0);
-    if (player) {
+    if (ploc.m_0) {
         a = 0;
         bs.ReadBits((char *)&a, 8, 1);
         bs.Read(buf, 0x28);
@@ -2831,7 +2830,7 @@ void CUnk004956D0::Wrap(CPacket43d *packet)
                 buf[0] = 4;
             }
         }
-        memcpy(player->m_307f, buf, 0x28);
+        memcpy(ploc.m_0->m_307f, buf, 0x28);
         if (!m_4->Method0046CDD0(packet->m_0, buf[0x27], buf[0],
                                  *(unsigned short *)(buf + 1),
                                  buf + 0x1b)) {
@@ -3135,10 +3134,10 @@ void CUnk00496CE0::Wrap(int id)
         int x;
     } loc;
     if (m_109) {
-        unsigned int i = 0;
         int pid = id;
+        int i = 0;
         do {
-            CElem43d *elem = Get(i);
+            CElem43d *elem = Get((unsigned int)i);
             loc.x = i;
             bs.Write((char *)&loc.x, 32, 1);
             loc.x = m_109;

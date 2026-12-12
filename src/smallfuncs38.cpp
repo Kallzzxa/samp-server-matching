@@ -162,9 +162,10 @@ done:
 // ---- 0x00452770 (16-word remainder: r = a % b) ----
 void Func00452770(CBig16 *a, CBig16 *b, CBig16 *r)
 {
+    int bits;
     CBig16 t = *b;
     *r = *a;
-    int bits = 1;
+    bits = 1;
     if (!(t.m[15] & 0x80000000)) {
         if (Helper004513A0(r, &t)) {
             int i;
@@ -212,9 +213,10 @@ done:
 // ---- 0x004528c0 (8-word remainder) ----
 void Func004528C0(CBig8 *a, CBig8 *b, CBig8 *r)
 {
+    int bits;
     CBig8 t = *b;
     *r = *a;
-    int bits = 1;
+    bits = 1;
     if (!(t.m[7] & 0x80000000)) {
         if (Helper004512C0(r, &t)) {
             int i;
@@ -264,8 +266,8 @@ void Func00452CA0(CBig4 *a, CBig4 *b, CBig4 *q, CBig4 *r)
 {
     CBig4 t = *b;
     *r = *a;
-    int bits = 1;
     memset(q, 0, sizeof(CBig4));
+    int bits = 1;
     if (!(t.m[3] & 0x80000000)) {
         if (Helper00450FF0(r, &t)) {
             int i;
@@ -384,9 +386,10 @@ done:
 // ---- 0x004530f0 (4-word remainder) ----
 void Func004530F0(CBig4 *a, CBig4 *b, CBig4 *r)
 {
+    int bits;
     CBig4 t = *b;
     *r = *a;
-    int bits = 1;
+    bits = 1;
     if (!(t.m[3] & 0x80000000)) {
         if (Helper00450FF0(r, &t)) {
             int i;
@@ -1604,7 +1607,8 @@ void CRak38::Method004560F0(CId38 id)
     sha.Update((char *)&id + 4, 2);
     sha.Update((char *)this + 0xd9c, 0x14);
     sha.Final();
-    memcpy(buf + 1, sha.Digest(), 0x14);
+    char *digest = sha.Digest();
+    memcpy(buf + 1, digest, 0x14);
     *(int *)(buf + 0x15) = *(int *)((char *)this + 0xc3c);
     memcpy(buf + 0x19, (char *)this + 0xc5c, 0x20);
     Method00453AC0(buf, 0x1c8, 0, 6, 0, id, 0, 0, Helper0044E910());
@@ -1613,11 +1617,11 @@ void CRak38::Method004560F0(CId38 id)
 // ---- 0x00456240 (send stored bitstream) ----
 void CRak38::Method00456240(CId38 id, unsigned char broadcast)
 {
-    CBit38 bs(((m_c.m_0 + 7) >> 3) + 1);
     struct {
         unsigned char m_0;
         char _pad[3];
     } b;
+    CBit38 bs(((m_c.m_0 + 7) >> 3) + 1);
     b.m_0 = 0x29;
     bs.Write((char *)&b, 8, 1);
     bs.Write2(m_c.m_c, (m_c.m_0 + 7) >> 3);
@@ -1674,8 +1678,7 @@ void CRak38::Method004564D0(CId38 id, unsigned char a, unsigned char b,
 // ---- 0x00457a30 (Shutdown) ----
 void CRak38::Method00457A30(int a, int b)
 {
-    unsigned short w = m_8;
-    int count = w;
+    int count = m_8;
     if ((unsigned int)a > 0) {
         for (unsigned short i = 0; i < count; i++)
             Method00455B00(m_33c[i].m_1, 0, a);

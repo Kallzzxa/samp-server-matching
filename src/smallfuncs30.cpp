@@ -496,7 +496,7 @@ unsigned char CUnk0044DB30::ReadCompressed(unsigned char *output,
             return ReadBits0044DA70(output, byteCount * 8 + 8, 1) != 0;
         }
         m_8++;
-        *(output + byteCount) = hiByte;
+        output[byteCount] = hiByte;
         byteCount--;
     }
     if (m_8 + 1 > m_0) {
@@ -505,8 +505,7 @@ unsigned char CUnk0044DB30::ReadCompressed(unsigned char *output,
     if (!ReadBit0044D840(&hiByte)) {
         return 0;
     }
-    unsigned char *p =
-        (unsigned char *)(byteCount + (int)output);
+    unsigned char *p = output + byteCount;
     if (hiByte) {
         if (!ReadBits0044DA70(p, 4, 1)) {
             return 0;
@@ -818,11 +817,12 @@ struct CUnk0044FF40 {
 unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
 {
     if (m_33c && m_4 != 1) {
+        unsigned short *cnt = count;
         int found = 0;
         if (out) {
             for (int i = 0; i < m_8; i++) {
                 if (m_33c[i].m_0 && m_33c[i].m_cb0 == 8) {
-                    if (found < *count) {
+                    if (found < *cnt) {
                         out->m_0 = m_33c[i].m_1;
                         out->m_4 = m_33c[i].m_5;
                     }
@@ -838,7 +838,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
                 }
             }
         }
-        *count = (unsigned short)found;
+        *cnt = (unsigned short)found;
         return 0;
     }
     *count = 0;
@@ -1033,13 +1033,10 @@ void Func004511E0(unsigned int *a, unsigned int bits)
         memset(a, 0, words * 4);
     }
     if (rem) {
-        unsigned int prev = a[0];
-        a[0] = prev << rem;
-        for (int i = 1; i < 8; i++) {
-            unsigned int cur = a[i];
-            a[i] = (cur << rem) | (prev >> (32 - rem));
-            prev = cur;
+        for (int i = 7; i > 0; i--) {
+            a[i] = (a[i] << rem) | (a[i - 1] >> (32 - rem));
         }
+        a[0] <<= rem;
     }
 }
 
@@ -1094,14 +1091,13 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                                    int a8, int a9, int a10, int a11,
                                    int a12)
 {
+    CId30 id(a6, (unsigned short)a1);
     (void)a7;
     if (a2) {
-        return V21(a1, ((int *)a2)[3], ((int *)a2)[0], a3, a4, a5,
-                   CId30(a6, (unsigned short)a1), a8, a9, a10, a11,
-                   a12);
+        return V21(a1, ((int *)a2)[3], ((int *)a2)[0], a3, a4, a5, id,
+                   a8, a9, a10, a11, a12);
     }
-    return V21(a1, 0, 0, a3, a4, a5, CId30(a6, (unsigned short)a1),
-               a8, a9, a10, a11, a12);
+    return V21(a1, 0, 0, a3, a4, a5, id, a8, a9, a10, a11, a12);
 }
 
 // ---- 0x00452e40: bigint combine (cdecl, 10 args) ----
@@ -1138,7 +1134,10 @@ void Func00452E40(void *a1, int a2, int a3, int a4, int a5, void *a6,
     *(C4Limbs30 *)local4 = *(C4Limbs30 *)local1;
     unsigned int *p8 = (unsigned int *)a8;
     unsigned int *p10 = (unsigned int *)a10;
-    *(C4Limbs30 *)p10 = *(C4Limbs30 *)p8;
+    p10[0] = p8[0];
+    p10[1] = p8[1];
+    p10[2] = p8[2];
+    p10[3] = p8[3];
     (void)a3;
     (void)a4;
     (void)a5;

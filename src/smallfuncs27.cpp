@@ -54,10 +54,9 @@ extern void Helper004AFE8F(CLd27 *p, const CLd27 *q);
 extern "C" void __multtenpow12(CLd27 *p, int power, int flag)
 {
     unsigned int cookie = g_004EC7B4;
-    {
     const CLd27 *table = g_004ECD78 - 8;
-    if (power != 0) {
     CLd27 tmp;
+    if (power != 0) {
         if (power < 0) {
             power = -power;
             table = g_004ECED8 - 8;
@@ -79,7 +78,6 @@ extern "C" void __multtenpow12(CLd27 *p, int power, int flag)
                 Helper004AFE8F(p, e);
             }
         }
-    }
     }
     __security_check_cookie(cookie);
 }
@@ -210,16 +208,17 @@ char *Func004B094A(CUnk004B094A *k)
     unsigned short code = k->m_8;
     unsigned int state = k->m_c;
     if (state & 0x100) {
-        for (int i = 0; i < 12; i++) {
-            if (g_004C5398[i].m_0 == code) {
+        for (CEntry004B094A *e = g_004C5398; e < g_004C5398 + 12;
+             e++) {
+            if (e->m_0 == code) {
                 if (state & 3) {
-                    return g_004C5398[i].m_8;
+                    return e->m_8;
                 } else if (state & 0xc) {
-                    return g_004C5398[i].m_6;
+                    return e->m_6;
                 } else if (state & 0x10) {
-                    return g_004C5398[i].m_4;
+                    return e->m_4;
                 } else {
-                    return g_004C5398[i].m_2;
+                    return e->m_2;
                 }
             }
         }
