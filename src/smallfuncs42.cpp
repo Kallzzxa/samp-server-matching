@@ -2628,6 +2628,8 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     return count;
 }
 
+// Batch 17 R4: b3a0/b560 decl-order + no-pos changes reverted --
+// they trigger VC7.1 internal compiler error C1001 at the len loop.
 // ---- 0x0048b3a0 Bt4_GetMatches-like (GetMatchesSpec1) ----
 unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
 {
@@ -2636,12 +2638,10 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     unsigned int hashValue;
     unsigned int hash2Value;
     unsigned int hash3Value;
-    // Batch 17 R4: no pos local; delta2/delta3 declared
-    // before matchPos (orig ecx=cur, edi=crc, ebp=hash2;
-    // pos local gave edx=cur, ebp=crc and hash reloads).
-    unsigned int delta2;
-    unsigned int delta3;
     unsigned int matchPos;
+    unsigned int delta2;
+    unsigned int pos;
+    unsigned int delta3;
     unsigned int count;
     unsigned int len;
     if (lenLimit < 4) {
@@ -2655,12 +2655,13 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     hash3Value = hashValue & 0xffff;
     hashValue ^= p->m_60[cur[3]] << 5;
     hashValue &= p->m_2c;
-    delta2 = p->m_4 - p->m_24[hash2Value];
-    delta3 = p->m_4 - p->m_24[0x400 + hash3Value];
+    pos = p->m_4;
+    delta2 = pos - p->m_24[hash2Value];
+    delta3 = pos - p->m_24[0x400 + hash3Value];
     matchPos = p->m_24[0x10400 + hashValue];
-    p->m_24[hash2Value] = p->m_4;
-    p->m_24[0x400 + hash3Value] = p->m_4;
-    p->m_24[0x10400 + hashValue] = p->m_4;
+    p->m_24[hash2Value] = pos;
+    p->m_24[0x400 + hash3Value] = pos;
+    p->m_24[0x10400 + hashValue] = pos;
     count = 0;
     len = 0;
     if (delta2 < p->m_18 && cur[-(int)delta2] == cur[0]) {
@@ -2683,7 +2684,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         // Batch 17 R3: pointer len loop (orig eax=cur+len,
         // edx=cur+lenLimit, neg-delta slot).
         unsigned char *pp = cur + len;
-        while (pp != cur + lenLimit && *(pp - (int)delta2) == *pp) // R4: subscript form ICEs VC7.1 (C1001 at this line)
+        while (pp != cur + lenLimit && pp[-(int)delta2] == *pp)
             pp++;
         len = (unsigned int)(pp - cur);
         distances[count - 2] = len;
@@ -2715,12 +2716,10 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     unsigned int hashValue;
     unsigned int hash2Value;
     unsigned int hash3Value;
-    // Batch 17 R4: no pos local; delta2/delta3 declared
-    // before matchPos (orig ecx=cur, edi=crc, ebp=hash2;
-    // pos local gave edx=cur, ebp=crc and hash reloads).
-    unsigned int delta2;
-    unsigned int delta3;
     unsigned int matchPos;
+    unsigned int delta2;
+    unsigned int pos;
+    unsigned int delta3;
     unsigned int count;
     unsigned int len;
     if (lenLimit < 4) {
@@ -2734,12 +2733,13 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     hash3Value = hashValue & 0xffff;
     hashValue ^= p->m_60[cur[3]] << 5;
     hashValue &= p->m_2c;
-    delta2 = p->m_4 - p->m_24[hash2Value];
-    delta3 = p->m_4 - p->m_24[0x400 + hash3Value];
+    pos = p->m_4;
+    delta2 = pos - p->m_24[hash2Value];
+    delta3 = pos - p->m_24[0x400 + hash3Value];
     matchPos = p->m_24[0x10400 + hashValue];
-    p->m_24[hash2Value] = p->m_4;
-    p->m_24[0x400 + hash3Value] = p->m_4;
-    p->m_24[0x10400 + hashValue] = p->m_4;
+    p->m_24[hash2Value] = pos;
+    p->m_24[0x400 + hash3Value] = pos;
+    p->m_24[0x10400 + hashValue] = pos;
     count = 0;
     len = 0;
     if (delta2 < p->m_18 && cur[-(int)delta2] == cur[0]) {
@@ -2762,7 +2762,7 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
         // Batch 17 R3: pointer len loop (orig eax=cur+len,
         // edx=cur+lenLimit, neg-delta slot).
         unsigned char *pp = cur + len;
-        while (pp != cur + lenLimit && *(pp - (int)delta2) == *pp) // R4: subscript form ICEs VC7.1 (C1001 at this line)
+        while (pp != cur + lenLimit && pp[-(int)delta2] == *pp)
             pp++;
         len = (unsigned int)(pp - cur);
         distances[count - 2] = len;
