@@ -36,11 +36,14 @@ jobs:
         run: python tools/match_check.py --compile-only
 
       - name: Optional VC7.1 byte-matching check
-        if: ${{ secrets.VC71_TOOLCHAIN_URL != '' || vars.VC71_TOOLCHAIN_URL != '' }}
         env:
           VC71_URL: ${{ secrets.VC71_TOOLCHAIN_URL || vars.VC71_TOOLCHAIN_URL }}
         shell: pwsh
         run: |
+          if (-not $env:VC71_URL) {
+            Write-Host "VC71_TOOLCHAIN_URL not configured; skipping VC7.1 byte-match check."
+            exit 0
+          }
           $zip = "$env:RUNNER_TEMP\vc71.zip"
           Invoke-WebRequest -Uri $env:VC71_URL -OutFile $zip
           Expand-Archive -Path $zip -DestinationPath "$env:RUNNER_TEMP\vc71" -Force
