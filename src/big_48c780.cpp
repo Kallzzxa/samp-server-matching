@@ -74,15 +74,25 @@ extern unsigned int g_004BF1CC[]; // kStateUpdateShortRep
 // advanced up front, then a dec-count pointer loop.  The
 // index do-while form keeps both index and pointer live in
 // the loop (inc/cmp/add per iteration).
+// Batch 18 round 2: bind target and optimumEndIndex once,
+// as orig (one slot load, e.g. 0x48d176 mov ecx,[esp+0x18],
+// target already in EBX, one store back at 0x48d198).
+// optimumEndIndex itself is now volatile (see GetOptimum
+// header): without the bind, the macro's four mentions
+// would force four volatile loads per extend site.
 #define EXTEND_OPTIMUM(target)                                     \
-    if (optimumEndIndex < (target)) {                              \
-        COptimum *opt = &p->optimum[optimumEndIndex];              \
-        unsigned int n = (target) - optimumEndIndex;               \
-        optimumEndIndex += n;                                      \
-        do                                                         \
-            (++opt)->Price = kInfinityPrice;                       \
-        while (--n);                                               \
-    }
+    do {                                                           \
+        unsigned int _tgt = (target);                              \
+        unsigned int _oe = optimumEndIndex;                        \
+        if (_oe < _tgt) {                                          \
+            COptimum *opt = &p->optimum[_oe];                      \
+            unsigned int n = _tgt - _oe;                           \
+            optimumEndIndex = _oe + n;                             \
+            do                                                     \
+                (++opt)->Price = kInfinityPrice;                   \
+            while (--n);                                           \
+        }                                                          \
+    } while (0)
 
 // ---- callees (static, same TU in the original) ----
 
@@ -361,6 +371,29 @@ static __inline unsigned char *GetData(CLzmaEnc *p)
 // rep loop cascade into tighter allocation elsewhere
 // (the R8 optPrev lesson); if obj overshoots, the next
 // lever is restoring the optPrev pointer rotation.
+//
+// Batch 18 round 2: `optimumEndIndex` is now volatile.
+// Orig keeps it memory-only in slot [esp+0x18]: loaded
+// once and stored once per EXTEND site (0x48d176 /
+// 0x48d198 and the four siblings), reloaded for the
+// main-loop test, never held in a callee-saved register
+// across the loop.  Obj frame is 0x68 vs orig 0x6c --
+// exactly one slot short -- consistent with obj
+// register-caching optimumEndIndex (or another loop
+// variable) and never homing it.  Volatile forces the
+// slot (frame 0x68 -> 0x6c expected) plus a load at
+// each mention: initial max computation, the
+// optimum[i] init loop bound, main-loop test, and one
+// bind-once load/store per EXTEND (macro rewritten to
+// bind target+index once, orig form, so volatile does
+// not multiply loads per mention).  Expected +10..+30
+// against the -25 gap.  Round-1 volatile position
+// kept: orig-faithful arg-slot traffic, no local
+// evidence it hurt (mismatch detail absent in this VM).
+// Risk: the freed register caches posState/state and
+// offsets the gain, or frame growth shifts every slot
+// displacement the wrong way if obj's missing slot is
+// a different variable.
 unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                         unsigned int *backRes)
 {
@@ -376,7 +409,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     unsigned int price;
     unsigned int matchPrice;
     unsigned int repMatchPrice;
-    unsigned int optimumEndIndex;
+    volatile unsigned int optimumEndIndex;
     unsigned int cur;
     unsigned int i;
     unsigned char *data;

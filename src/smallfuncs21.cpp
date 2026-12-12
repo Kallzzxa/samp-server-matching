@@ -289,19 +289,17 @@ scan:
     // registers (orig cmp word [esi+8],bx / jbe entry,
     // movzx+cmp+jc bottom, push ebx/edi only here;
     // r9 for-loop obj 167 vs orig 161).
+    // Batch 18 r2: unsigned index + array subscript
+    // (orig cmp word [esi+8],bx/jbe entry, movzx+cmp+jc
+    // bottom, offset=EDI, base reloaded EDX each iter,
+    // lea eax,[edx+edi]; r1 signed do-while over an
+    // explicit offset local still mismatched).
     {
-    register int i = 0;
-    register int offset = 0;
-    if (i < m_8) {
-        do {
-            char *base = (char *)m_33c;
-            CElem004538A0 *elem =
-                (CElem004538A0 *)(base + offset);
-            if (elem->m_0 && elem->m_1.Equal(&id))
-                return i;
-            i++;
-            offset += 0xcb8;
-        } while (i < m_8);
+    unsigned int i = 0;
+    while (i < (unsigned int)m_8) {
+        if (m_33c[i].m_0.m_0 && m_33c[i].m_0.m_1.Equal(&id))
+            return i;
+        i++;
     }
     }
     return -1;
@@ -441,11 +439,15 @@ struct CElem0045C3D0 {
     char _pad2[1];
     unsigned short m_12;
     char _pad3[0x20 - 0x14];
-    int m_20;
-    int m_24;
-    int m_28;
-    int m_2c;
-    int m_30;
+    // Batch 18 r2: volatile middle fields lock the
+    // store order (orig m_30, load unused, m_28/m_2c
+    // zero, m_20/m_24; r1 volatile uu load alone did
+    // not pin the schedule).
+    volatile int m_20;
+    volatile int m_24;
+    volatile int m_28;
+    volatile int m_2c;
+    volatile int m_30;
     char *m_34;
 };
 
@@ -477,16 +479,12 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // r8 plain assignments reordered to zero/load/store
     // m_24 ahead of the lea, same size, diff at +0x56).
     int vv = v;
-    volatile CElem0045C3D0 *vo = o;
-    vo->m_30 = size * 8;
-    // Batch 18 r1: volatile load pins unused=ECX load
-    // between m_30 and m_28 stores (r9 plain uu load
-    // sank below the zero stores, diff at +0x60).
-    int uu = *(volatile int *)&unused;
-    vo->m_28 = 0;
-    vo->m_2c = 0;
-    vo->m_20 = vv;
-    vo->m_24 = uu;
+    o->m_30 = size * 8;
+    int uu = unused;
+    o->m_28 = 0;
+    o->m_2c = 0;
+    o->m_20 = vv;
+    o->m_24 = uu;
     o->m_12 = src->m_12;
     o->m_10 = src->m_10;
     o->m_0 = src->m_0;
@@ -675,14 +673,18 @@ CUnk00463450::CUnk00463450()
     // (orig frame 0xc key+val+this-spill, raw alloc
     // stored straight into val slot; r9 typed pair
     // struct kept a new-expression temp, frame 0x10).
-    void *p[2];
-    p[0] = 0;
-    p[1] = 0;
-    Helper00462DE0((int *)&p[1], (int *)&p[0]);
-    p[1] = new CObj00463450;
-    ((CObj00463450 *)p[1])->Method0044E700(g_obj004CE240);
-    p[0] = 0;
-    Method004633B0((int *)&p[0], (int *)&p[1]);
+    // Batch 18 r2: separate int locals, val declared
+    // before key (orig frame 0xc key low/val high/this
+    // spill, raw alloc stored straight into val slot;
+    // r1 void* pair array and r9 typed pair struct both
+    // kept a new-expression temp slot, frame 0x10).
+    int val = 0;
+    int key = 0;
+    Helper00462DE0(&val, &key);
+    val = (int)new CObj00463450;
+    ((CObj00463450 *)val)->Method0044E700(g_obj004CE240);
+    key = 0;
+    Method004633B0(&key, &val);
 }
 
 // 0x004636c0 (ctor: member subobject ctor at +0)
@@ -761,6 +763,22 @@ struct CUnk00465320 {
     void Wrap();
 };
 
+// Batch 18 r2: forceinline inner walk (orig inner
+// count=EDI, inner cursor=EDX, zero=EBX, outer
+// count=EBP, cursor=ESI, both heads aligned, 92 B;
+// r1 register do-while in one body still strength-
+// reduced toward the 73 B shape).
+static __forceinline void ClearInner00465320(register int *q,
+                                             register int zero)
+{
+    register int j = 1000;
+    do {
+        q[0] = zero;
+        q[0x7a3140 / 4] = zero;
+        q += 0x1f40 / 4;
+    } while (--j != 0);
+}
+
 void CUnk00465320::Wrap()
 {
     // Orig: this copied to EAX, outer count EBP, zero EBX,
@@ -793,19 +811,11 @@ void CUnk00465320::Wrap()
     register int zero = 0;
     register int i = 2000;
     register int *p = (int *)(base + 0xf46280);
-    register int j;
-    register int *q;
     do {
         p[-0x1f40 / 4] = zero;
         p[0] = zero;
         p[-0x7a5080 / 4] = zero;
-        q = p - 0xf46280 / 4;
-        j = 1000;
-        do {
-            q[0] = zero;
-            q[0x7a3140 / 4] = zero;
-            q += 0x1f40 / 4;
-        } while (--j != 0);
+        ClearInner00465320(p - 0xf46280 / 4, zero);
         p++;
     } while (--i != 0);
 }

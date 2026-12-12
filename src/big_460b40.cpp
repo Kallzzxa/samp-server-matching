@@ -254,8 +254,33 @@ void SHA1::Transform(unsigned long * const state,
        (this+0x7c..0xb0) and inflates the function by ~1 KB.
        Declared before a..e (decl-order swap was a proven no-op
        for the remaining disp0 scheduling diff). */
-    unsigned long *block = this->block;
-    unsigned long a, b, c, d, e;
+    /* Batch 18 round 2: register/const hints. The /G7 row
+       and the round-1 b0 reference alias are both kept, so
+       this is the single source change vs round 1; their
+       verdicts come from the round-1 CI ndiff vs the ~163
+       baseline (first diff +0x7b2). Every expression-shape,
+       statement-split, argument-list, type-identity and
+       decl-order lever is proven canonicalized or explosive
+       (rounds 1-9 above); the untested input class is
+       declaration qualifiers on the working set itself.
+       block becomes a const pointer local (base-invariant
+       alias info for every block[i] load/store node) and
+       a..e become register locals (enregistration priority
+       in the scheduler forest). Orig keeps &block in EAX
+       and a..e rotating through registers/stack-cache slots
+       for all 80 rounds, so neither hint should change the
+       instruction multiset or size (7195); they only change
+       IL node flags/priorities, which is exactly the
+       tie-break input that decides whether the disp0 xor
+       term is consumed one slot early (obj) or late (orig)
+       in the 11 S rounds. If CI shows ndiff still 163,
+       qualifiers are canonicalized too and the remaining
+       lever is only the scheduler-model flag verdict
+       (/G7 now on the row; revert it if it hurt vs ~163);
+       if size grows or diffs cascade outside the 11 rounds,
+       revert to the plain declarations. */
+    unsigned long * const block = this->block;
+    register unsigned long a, b, c, d, e;
     unsigned long &b0 = block[0];
 
     /* Copy buffer to block */

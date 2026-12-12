@@ -116,7 +116,7 @@ struct CPlayerPool35 {
     void *m_2cecc[1000];
     char _pad4[0x30d50 - (0x2cecc + 1000 * 4)];
     int m_30d50;
-    float Method00465D60(unsigned short id1, unsigned short id2);
+    float Method00465D60(int id1, int id2);
     int Method00463DA0(int id);
     CPlayer35 *Get(unsigned short id)
     {
@@ -281,12 +281,12 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                 if ((unsigned short)st.i < 1000 &&
                     m_8->m_24de4[(unsigned short)st.i] &&
                     (unsigned short)st.i != idc && idc < 1000 &&
-                    *(char *)((int)m_8->m_25d84[(unsigned short)st.i] +
-                              idc + 0x155)) {
+                    *(char *)(idc +
+                              ((int)m_8->m_25d84[(unsigned short)st.i] +
+                               0x155))) {
                     CId35 *pid;
                     if (check) {
-                        float dist = m_8->Method00465D60(
-                            idc, (unsigned short)st.i);
+                        float dist = m_8->Method00465D60(idc, st.i);
                         if (Method00493CF0(dist)) {
                             continue;
                         }
@@ -315,14 +315,20 @@ void CUnk00493E50::Wrap(int a, unsigned short vehicle,
     unsigned short i = 0;
     if (m_8 && m_c) {
         void *obj = m_c->Get(vehicle);
-        if (vehicle < 2000 && m_c->m_2014[vehicle] && obj) {
+        // R2: widen vehicle into an int local after the Get
+        // (orig movzx eax,ax / mov [vehicle slot],eax, then
+        // reloads it as EDX in the loop) and put it first in
+        // the streamed-byte address so it is the SIB base:
+        // cmp byte [edx+ecx+0x53d],0.
+        int veh = vehicle;
+        if (veh < 2000 && m_c->m_2014[veh] && obj) {
             highest = m_8->m_30d50;
             if (highest >= 0) {
                 do {
                     if (i < 1000 && m_8->m_24de4[i] && i != except &&
                         m_8->m_25d84[i] &&
-                        *(char *)((int)m_8->m_25d84[i] + vehicle +
-                                  0x53d)) {
+                        *(char *)(veh +
+                                  ((int)m_8->m_25d84[i] + 0x53d))) {
                         m_40->V7(a, 1, 7, 1, *m_40->V58(&pidWrap.m_2, i), 0);
                     }
                 } while (++i <= highest);
@@ -370,7 +376,6 @@ NETGAME35(CUnk00495280)
 void CUnk00495280::Wrap(CPacket35 *packet)
 {
     CFrame00495280 fr;
-    int pid;
     CPlayer35 *player = m_8->Get(packet->m_0);
     CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
@@ -380,17 +385,22 @@ void CUnk00495280::Wrap(CPacket35 *packet)
         bs.Read(fr.buf, 0x12);
         if (player) {
             player->Method004876A0(fr.buf);
-            if (m_4 && m_0 &&
+            // R2: cache m_0 in a local before the m_4 test
+            // (orig mov ebp,[esi] speculative, push ebp late
+            // in this branch) and build pid in a union local
+            // to this block (orig xor edx,edx/mov dx,[packet],
+            // no slot) instead of a function-top int.
+            CGameMode35 *gm = m_0;
+            if (m_4 && gm &&
                 (!m_4->Method0046BF30(packet->m_0) ||
-                 !m_0->Method0046EB60(packet->m_0))) {
-                // Orig: xor edx,edx / mov dx,[packet] / push edx,
-                // no slot, player=ebx. R7 int+ushort-store and R8
-                // two-ushort aggregate both took a slot (frame
-                // +4, ebp push). Declare pid at function top so
-                // the zero+low-word stores register-promote.
-                pid = 0;
-                *(unsigned short *)&pid = packet->m_0;
-                if (m_8->Method00463DA0(pid)) {
+                 !gm->Method0046EB60(packet->m_0))) {
+                union {
+                    int i;
+                    unsigned short s;
+                } pid;
+                pid.i = 0;
+                pid.s = packet->m_0;
+                if (m_8->Method00463DA0(pid.i)) {
                     player->m_2d55 = 0;
                 }
             }
@@ -550,11 +560,15 @@ void Func00497890(CArg00497890 *arg)
     // [eax+4]. Materialize &arg->m_8 first and declare pool
     // ahead of the pid locals (assigned after the bs ctor,
     // as orig) to rotate allocation back.
+    // R2: declare pool first (assigned after the bs ctor,
+    // as orig) so allocation order is pool/pidLo/pidHi =
+    // esi/edi/bx.
+    CPlayerPool35 *pool;
     CId35 *pidp = &arg->m_8;
     unsigned int pidLo = pidp->m_0;
     unsigned short pidHi = pidp->m_4;
     CBit35 bs;
-    CPlayerPool35 *pool = g_004FC438_35->m_8;
+    pool = g_004FC438_35->m_8;
     CId35 pid1;
     pid1.m_0 = pidLo;
     pid1.m_4 = pidHi;
@@ -701,24 +715,22 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
 {
     // Orig regs: pos=ebx, count=ebp, this=esi, n=edi (spilled
     // to the pos slot, reloaded for the size store), buf addr
-    // ebp after count dies. R8 rotated count->edi, n->ebp and
-    // CSE'd the _Myptr() evals. Cache count first, then this,
-    // so allocation order is pos/count/this/n as orig.
-    unsigned int cnt = count;
-    CUnk0049AEC0 *self = this;
-    if (self->m_14 < pos) {
-        self->Method004B08C3();
+    // ebp after count dies, edi pushed only after the
+    // count>0 test. R2: drop the cnt/self caches (they forced
+    // early callee-saved pushes) and use params/this directly.
+    if (m_14 < pos) {
+        Method004B08C3();
     }
-    if (0xffffffff - self->m_14 <= cnt) {
-        self->Method004B0903();
+    if (0xffffffff - m_14 <= count) {
+        Method004B0903();
     }
-    if (!(0 < cnt)) {
-        return self;
+    if (!(0 < count)) {
+        return this;
     }
     {
-        unsigned int n = self->m_14 + cnt;
+        unsigned int n = m_14 + count;
         if (0xfffffffe < n) {
-            self->Method004B0903();
+            Method004B0903();
         }
         unsigned int p0 = pos;
         pos = n; // orig spills n into the dead pos slot
@@ -726,27 +738,28 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
         // cap>=n is the out-of-line arm (jae) where n==0 stores
         // size=0, data()[0]=0, returns (buf/ptr two epilogues);
         // n!=0 joins memmove. Keep the two n==0 arms unmerged.
-        if (self->m_18 < n) {
-            self->Method00469A80(n, self->m_14);
+        if (m_18 < n) {
+            Method00469A80(n, m_14);
             if (n == 0) {
-                return self;
+                return this;
             }
         } else if (n == 0) {
-            self->m_14 = n;
-            *self->data() = 0;
-            return self;
+            m_14 = n;
+            *data() = 0;
+            return this;
         }
         // Orig evaluates _Myptr() twice for memmove (src in ecx
         // first, dst in eax second, cap CSE'd in eax, buf addr
-        // kept in ebp through the final data()[size] store).
-        char *src = self->data() + p0;
-        char *dst = self->data() + p0 + cnt;
-        memmove(dst, src, self->m_14 - p0);
-        memset(self->data() + p0, ch, cnt);
-        self->m_14 = pos;
-        self->data()[pos] = 0;
+        // kept in ebp through the final store, which is
+        // mov byte [eax+ebp],0 with eax=n: n first operand).
+        char *src = data() + p0;
+        char *dst = data() + p0 + count;
+        memmove(dst, src, m_14 - p0);
+        memset(data() + p0, ch, count);
+        m_14 = pos;
+        *(char *)(pos + (int)data()) = 0;
     }
-    return self;
+    return this;
 }
 
 // ---- 0x0049b1e0 (64/32 divide; inline asm div in orig) ----
@@ -922,8 +935,9 @@ int CUnk0049B440::Wrap(unsigned int lo, unsigned int hi, unsigned int idx)
 
 // ---- 0x0049b2c0 (limb add, aLen >= bLen; pushad/adc in orig) ----
 // Orig has an ebp frame (push ebp/mov ebp,esp ... mov esp,ebp/pop
-// ebp = the 4-byte deficit); force frame-pointer retention.
-#pragma optimize("y", off)
+// ebp). R2: drop optimize("y",off) -- the __asm operand
+// references should force the ebp frame on their own, without
+// the pragma's push-order side effects.
 int Func0049B2C0(unsigned int *a, unsigned int *b,
                  unsigned int aLen, unsigned int bLen,
                  unsigned int *dst)
@@ -1016,8 +1030,6 @@ int Func0049B340(unsigned int *a, unsigned int *b,
     return result;
 }
 
-#pragma optimize("y", on)
-
 // ---- 0x0049b4c0 (100-limb divide by word, in place) ----
 extern void Helper0049B1E0(unsigned int hi, unsigned int lo,
                            unsigned int divisor, unsigned int *quot,
@@ -1050,16 +1062,17 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     // prologue (+esi/edi pushed early, loop-align pad): the
     // CBig struct local carries 8-byte stack alignment. A
     // plain limb array is 4-aligned, as orig sub esp,0x194.
-    unsigned int carry;
+    // R2: tmp declared before carry (orig carry slot sits
+    // below tmp: [esp+0xc] vs tmp at [esp+0x10]) and the
+    // top-limb scan as a condition loop (orig unrolls it
+    // by 3: tmp[i]/tmp[i-1]/tmp[i-2] per iteration).
     unsigned int tmp[100];
+    unsigned int carry;
     memcpy(tmp, this, sizeof(tmp));
     memset(m_0, 0, sizeof(tmp));
     carry = 0;
     int i;
-    for (i = 99; i > 0; i--) {
-        if (tmp[i] != 0) {
-            break;
-        }
+    for (i = 99; i > 0 && tmp[i] == 0; i--) {
     }
     while (i >= 0) {
         Helper0049B1E0(carry, tmp[i], divisor, &m_0[i], &carry);
@@ -1118,16 +1131,18 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
     // and second data() CSE'd into a register copy. Plain
     // limb array drops the struct alignment (cf. 49b4c0);
     // volatile _Ptr above forces the data() reloads.
+    // R2: it/rem declared before tmpM (orig they share the
+    // slot below tmp at [esp+0xc]) and first/last evaluated
+    // as call arguments via data() (orig computes last in
+    // edx, then first in ecx, cap CSE'd, &buf in edi).
+    char *it;
+    unsigned int rem;
     unsigned int tmpM[100];
     memcpy(tmpM, this, sizeof(tmpM));
     CBig0049B5C0 *tmp = (CBig0049B5C0 *)tmpM;
     char *bufp = (char *)&str->m_bx; // orig keeps &buf in edi
-    char *last = (str->m_18 < 16 ? bufp : *(char *volatile *)bufp) +
-                 str->m_14;
-    char *first = str->m_18 < 16 ? bufp : *(char *volatile *)bufp;
-    char *it;
-    str->Method0049AE60(&it, first, last);
-    unsigned int rem;
+    str->Method0049AE60(&it, str->data(),
+                        str->data() + str->m_14);
     if (base < 2 || base > 16) {
         return;
     }
@@ -1184,7 +1199,7 @@ struct CStr0049B860 {
         m_buf[0] = 0;
         Assign(other, 0, (unsigned int)-1);
     }
-    __forceinline ~CStr0049B860() throw() {
+    __forceinline ~CStr0049B860() {
         if (m_cap >= 0x10) {
             Helper004A1368(m_ptr);
         }
@@ -1195,7 +1210,7 @@ struct CStr0049B860 {
 
 struct CUnk0049B860 {
     // 0x0049b5c0: fills an already-constructed string (out-param shape)
-    void Method0049B5C0(CStr0049B860 &out, int radix);
+    void Method0049B5C0(CStr0049B860 *out, int radix);
     CStr0049B860 Method0049B860(int radix);
 };
 
@@ -1208,8 +1223,11 @@ CStr0049B860 CUnk0049B860::Method0049B860(int radix)
     // added a local + second copy (210). Return a temporary
     // copy-constructed from s: materializes in the return
     // slot with no named local.
+    // R2: out-param as pointer (not reference) and dtor
+    // without throw() -- orig EH state store sits after
+    // the arg pushes, no state change around Assign/~s.
     CStr0049B860 s;
-    Method0049B5C0(s, radix);
+    Method0049B5C0(&s, radix);
     return CStr0049B860(s);
 }
 
@@ -1348,19 +1366,21 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     // memset). Plain this/name form: no self/n caches, which
     // rotated allocation in earlier rounds.
     int idx = m_c1;
-    CElemView *e;
     if (idx >= 0x10) {
         return;
     }
     if (m_e35[idx]) {
         Helper0049F666(m_e35[idx]);
     }
-    e = (CElemView *)((char *)this + idx * 0xd7);
+    // R2: e as an initializer after the free (orig push
+    // ebp at the imul/lea, not in the prolog) and the
+    // calloc store split from strcpy (orig stores eax to
+    // m_e35[idx], then inline strcpy eax<-edi, no reload).
+    CElemView *e = (CElemView *)((char *)this + idx * 0xd7);
     m_e35[idx] = 0;
     memset(&e->m_0, 0, 0xd7);
-    strcpy((char *)(m_e35[idx] =
-                        Helper004A1F7C(1, strlen(name) + 1)),
-           name);
+    m_e35[idx] = Helper004A1F7C(1, strlen(name) + 1);
+    strcpy((char *)m_e35[idx], name);
     e->m_1 = a1;
     e->m_0 = 2;
     e->m_8a = a3;

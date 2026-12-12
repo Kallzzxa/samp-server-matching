@@ -1327,12 +1327,15 @@ void Func004A96E9(CExcept36 *pExcept, unsigned char flag)
 // unit then duplicates the finally funclet body).
 // Round 4: static free form (plain ret like orig; member form
 // ret 0x18 was the whole +2 size diff).
-// Round 5: the definition is plain static, NOT __fastcall, so
-// the emitted symbol is ?Func004A974D@@YAPAXPAX0PAUCExcept36@@
-// 0H00H@Z (YA, not YI) -- the YI units.csv row is why R4 shows
-// MISSING SYM; it is not an emission/dllexport problem. Do NOT
-// add __fastcall (that would give ret 0x18, orig is plain ret).
-// Coordinator: fix row YI->YA, body/anchor unchanged.
+// Round 5: the definition is plain static, NOT __fastcall
+// (that would give ret 0x18, orig is plain ret).
+// Batch 18 R2: volatile est param mangles RAX (not RAPAX);
+// emitted symbol is
+// ?Func004A974D@@YAPAXRAXPAXPAUCExcept36@@1H11H@Z and the
+// units.csv row now carries exactly that (missing-sym fix:
+// RAPAXPAX...1H11H -> RAXPAX...1H11H). Body/anchor unchanged
+// this round; judge is whether the B18R1 volatile-est +
+// register-result form now byte-matches the 452 B span.
 
 struct CExcPtrs36 {
     CExcept36 *m_0;
@@ -1369,7 +1372,7 @@ __declspec(noinline) static void *Func004A974D(
     // initialized from est at the declaration, so the
     // ebx claim is tied to the first local's initializer
     // instead of a later assignment statement.
-    // Batch 18: volatile est param (mangling RAPAX) +
+    // Batch 18: volatile est param (mangling RAX) +
     // register result alias -- the volatile read claims
     // EBX before the edi/esi param loads (orig mov EBX,ECX
     // / mov EDI,[EBP+0xc] / mov ESI,[EBP+8]; R9 obj loaded

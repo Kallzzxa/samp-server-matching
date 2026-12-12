@@ -796,11 +796,17 @@ struct CUnk0040BA20 {
 // the __int64 lands at [esp+4] exactly. >= -1 test is
 // cmp high,-1 / jl skip / jg store / cmp low,-1 / jb
 // skip; volatile reload into eax/edx for the return.
-// COORDINATOR units.csv: ?SetValue@CUnk0040BA20@@QAA_J_JZZ
-// -> ?SetValue0040BA20@@YI_JPAUCUnk0040BA20@@H_JZZ
+// B18R2: VC7.1 ignores __fastcall on variadic functions
+// (B18 emitted cdecl YA...ZZ, self on stack -- proven
+// matching-notes wall). Non-variadic __fastcall free fn
+// is the closest producible shape: body exact, only
+// ret 8 vs orig plain ret remains (caller-cleanup +
+// ECX=self is unproducible in plain VC7.1 C++).
+// COORDINATOR units.csv: ?SetValue0040BA20@@YA_JPAUCUnk0040BA20@@H_JZZ
+// -> ?SetValue0040BA20@@YI_JPAUCUnk0040BA20@@H_J@Z
 long long __fastcall SetValue0040BA20(CUnk0040BA20 *self,
                                       int dummy,
-                                      long long value, ...)
+                                      long long value)
 {
     if (value >= -1) {
         self->m_value = value;
@@ -943,10 +949,15 @@ void CUnk00493310::Clear()
     // (orig mov eax,ecx this / lea edx,[eax+0x18000] cursor
     // / mov esi,0x1000 / xor ecx,ecx zero; R9 kept this in
     // ECX, cursor in EAX, obj 49 vs orig 38).
-    register CUnk00493310 *self = this;
+    // B18R2: plain self (EAX), register i decl-init before
+    // zero (orig mov eax,ecx / lea edx,[eax+0x18000] /
+    // mov esi,0x1000 / xor ecx,ecx; register self in B18
+    // competed for a callee-saved register with i).
+    CUnk00493310 *self = this;
     int *p = (int *)self->m_b;
+    register int i = 4096;
     int zero = 0;
-    for (int i = 4096; i != 0; i--) {
+    for (; i != 0; i--) {
         p[-4096] = zero;
         *p = zero;
         p++;

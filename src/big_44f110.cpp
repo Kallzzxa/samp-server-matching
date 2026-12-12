@@ -298,6 +298,36 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->messageDataBitsSent;
         unsigned __int64 * const messageTotalBitsSent =
             s->messageTotalBitsSent;
+        // Batch 18 round 2: packetloss hoist (the lever named
+        // at the end of the round-1 note). The /G7 row and the
+        // round-1 base pointers are both kept, so this is the
+        // single source change vs round 1; their verdicts come
+        // from the round-1 CI ndiff vs the ~74 baseline.
+        // Packetloss was the last inline FP tree in the call
+        // (cluster +0x4e6: u64->float fild/and/store/load
+        // order vs orig); hoisting it into a named double
+        // local at the branch head, BEFORE elapsedTime and
+        // the kbits locals, moves its conversion tree to the
+        // front of the statement forest -- the same class of
+        // perturbation as the round-6/9 kbits hoists, which
+        // were neutral because c2 sank the computation back
+        // to the argument slot, but packetloss's tree shares
+        // the actualBitsSent (0xc0/0xc4) loads with the
+        // kbitsPerSecondSent conversion and the (x+7)>>3
+        // staging, so its forest position can flip the
+        // +0x2d8/+0x310 staging tie-breaks as a side effect.
+        // Double local matches the 8-byte vararg slot
+        // (orig fstp double [esp] at +0x571); the RHS stays
+        // float arithmetic (100.0f, no casts) so the value
+        // and instruction multiset should be unchanged and
+        // size should stay 2341. If CI shows ndiff still ~74
+        // with first diff +0x2d8, hoisting is canonicalized
+        // like every earlier lever and this function is a
+        // permuter wall at same-size/ndiff~74; if it grows,
+        // the local materialized a store/load pair -- revert
+        // to the inline form.
+        double packetloss = s->reliableMessageTotalBitsResent *
+                            100.0f / s->actualBitsSent;
         float elapsedTime =
             (Helper0044E910() - s->connectionStartTime) * 0.001f;
         double inverseElapsedTime = 1.0 / elapsedTime;
@@ -378,8 +408,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->messagesReceivedValid,
             s->messagesReceivedInvalid,
             s->duplicateMessagesReceived,
-            s->reliableMessageTotalBitsResent * 100.0f /
-                s->actualBitsSent,
+            packetloss,
             s->packetsSent,
             s->acksSent,
             s->acksInSendBuffer,

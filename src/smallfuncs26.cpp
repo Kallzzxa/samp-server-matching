@@ -261,7 +261,13 @@ extern "C" int _ms_p5_test_fdiv(void)
     // volatile write forwarded x in st(1), 64 same-size;
     // R9 negated form was 66 vs orig 64).  Expected orig
     // fstp x / fld x / fdiv y / fmul y / fsubr [ebp-0x10].
-    s.z = s.x - (s.x / s.y) * s.y;
+    // Batch 18 R2: named quotient temp (orig fld x /
+    // fdiv y / fmul y / fsubr [ebp-0x10] / fstp z; plain
+    // difference kept x in st(1) with fst/fstp st(0),
+    // negated form cost fchs +2).  q stays in st(0), so
+    // s.x - q is the single fsubr memory op.
+    double q = (s.x / s.y) * s.y;
+    s.z = s.x - q;
     if (s.z > 1.0)
         return 1;
     return 0;
@@ -568,14 +574,20 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // one idiv, remainder feeds s; R9 (b+1) forms were
     // obj 117 vs orig 114).  Orig edi=bit-1, lea edi+1
     // for the division and the first call.
+    // Batch 18 R2: b=bit-1 local restored for the calls
+    // while div/mod stay in bit terms (orig edi=bit-1,
+    // lea eax,[edi+1] for idiv, lea ecx,[edi+1] first
+    // call, push edi _IncMan; R1 bit-only lost edi, R9
+    // (b+1) div/mod was 117 vs 114).
+    int b = bit - 1;
     int i = bit / 32;
     int s = 31 - bit % 32;
     // Named mask: orig keeps 1<<s in EDX across the calls
     // and reuses it (or edx,-1; shl) for the tail mask.
     unsigned int mask = 1u << s;
     if (m[i] & mask) {
-        if (!Helper004AD47A(m, bit)) {
-            carry = Helper004AD4AC(m, bit - 1);
+        if (!Helper004AD47A(m, b + 1)) {
+            carry = Helper004AD4AC(m, b);
         }
     }
     m[i] &= (unsigned int)-1 << s;

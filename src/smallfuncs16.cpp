@@ -159,11 +159,6 @@ extern int Helper00403250(int dest, char *str, int pack, int useWchar,
 extern int Helper00401C50(void *amx, int value);
 extern int Helper0049F1BE(unsigned short *s);
 
-// Batch 18: volatile pack param -- volatile read seats
-// pack2=ebx straight from the pack slot (orig mov
-// ebx,[esp+0x24] after strlen; R9 plain was obj 135 vs
-// orig 133, an extra reg-reg copy).  Cell still aliases
-// pack's slot via the reference below.
 int Func00403610(void *amx, int *addr, int **phys, char *str,
                  volatile int pack, int useWchar)
 {
@@ -318,7 +313,12 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
     // kept count in ebx and list on the stack, obj 13 short).
     CInner00401BA0 *inner = s->m_0;
     char *p = (char *)inner + inner->m_24;
-    int count = (inner->m_28 - inner->m_24) / inner->m_a;
+    // Batch 18 R2: named short stride (orig cx=m_a loaded
+    // before the idiv, cmp cx,8 in loop, cx reloaded at
+    // loop bottom for p+=movsx cx; field-form reads let
+    // the compiler drop the cx home).
+    short stride = inner->m_a;
+    int count = (inner->m_28 - inner->m_24) / stride;
     int err = 0;
     if (count > 0) {
         void *list2 = list;
@@ -328,12 +328,12 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
                 int r;
                 if (!list2)
                     goto seterr;
-                if (inner->m_a == 8) {
+                if (stride == 8) {
                     name = (char *)inner + *(int *)(p + 4);
                 } else {
                     name = p + 4;
                 }
-                r = (int)Helper00401B20(inner->m_a, inner->m_a,
+                r = (int)Helper00401B20(stride, stride,
                                         name, (char **)list2,
                                         arg);
                 if (r) {
@@ -346,7 +346,7 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
                 err = 0x13;
             next:;
             }
-            p += inner->m_a;
+            p += stride;
         } while (--count);
     }
     if (!err) {
@@ -587,7 +587,12 @@ int Func00401710(void *amx, char *name, int *out)
     register int hi;
     char buf[32];
     Helper00401690(amx, &count);
-    hi = count - 1;
+    // Batch 18 R2: hi=count then hi-- as separate
+    // statements (orig mov ebx,[count slot] / dec ebx /
+    // mov ebp,0 preserving dec flags for js; R1 lo-first
+    // decl with hi=count-1 still swapped hi/lo).
+    hi = count;
+    hi--;
     lo = 0;
     if (lo <= hi) do {
         mid = (hi + lo) / 2;
@@ -653,11 +658,16 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
         int b;
         int start;
     } fr;
+    // Batch 18 R2: register count copy first (orig
+    // ebx=count loaded before ebp=base, lea esi ptr from
+    // ebx*2, tail reloads ebx from count slot; R1 fr
+    // struct alone left count on the stack).
+    register int count2 = count;
     register char *base = s->m_40;
     int total = s->m_3c->m_18;
-    fr.ptr = base + s->m_c + count * 2;
+    fr.ptr = base + s->m_c + count2 * 2;
     fr.b = s->m_5;
-    int i = count - 1;
+    int i = count2 - 1;
     fr.start = total;
     if (i >= 0) {
         do {
@@ -668,12 +678,12 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
             memcpy(base + total, srcs[i], sizes[i]);
         } while (--i >= 0);
     }
-    base[fr.b + 3] = (char)(count >> 8);
+    base[fr.b + 3] = (char)(count2 >> 8);
     base[fr.b + 5] = (char)(total >> 8);
     base[fr.b + 6] = (char)total;
-    base[fr.b + 4] = (char)count;
-    s->m_e += (short)(total - count * 2 - fr.start);
-    s->m_10 = (short)count;
+    base[fr.b + 4] = (char)count2;
+    s->m_e += (short)(total - count2 * 2 - fr.start);
+    s->m_10 = (short)count2;
 }
 
 // 0x00404060 (console line input into PAWN string)
@@ -798,9 +808,10 @@ void Func004078C0(CUnk004078C0 * volatile p)
     int e = b - d;
     f = (int)((double)e * g_004B6A30);
     p2->m_10 = b - (int)((double)f * g_004B6A28) - d;
-    int month = f - 1;
-    if (f >= 14)
-        month = f - 13;
+    // Batch 18 R2: ternary month (orig cmp ebx,0xe / lea
+    // eax,[ebx-1] / jl / lea eax,[ebx-0xd] -- both leas
+    // materialized; if-form sank one lea).
+    int month = f < 14 ? f - 1 : f - 13;
     p2->m_c = month;
     if (month <= 2)
         goto le;
@@ -898,8 +909,17 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len, __int64 offset)
     // edi homed [esp+0x10], node=ebx, rem=esi; R9 dest
     // param itself homed/updated in its own slot with
     // extra traffic, obj 245 vs orig 228).
-    int remaining = len;
-    char *dest2 = dest;
+    // Batch 18 R2: dest2 aliases len's own slot (orig
+    // dest homed/updated in [esp+0x1c] = len slot) and
+    // remaining struct-wrapped (orig push ecx local at
+    // [esp+0x10], edi=remaining homed there; R1 plain
+    // dest2 local got its own slot).
+    struct {
+        int remaining;
+    } fr;
+    fr.remaining = len;
+    char *&dest2 = *(char **)&len;
+    dest2 = dest;
     register CNode0040E190 *node;
     if (p->m_18 == offset && offset) {
         node = p->m_20;
@@ -920,19 +940,19 @@ have_node:
     register int rem = (int)((unsigned __int64)offset % 0x3fc);
     for (;;) {
         int avail = 0x3fc - rem;
-        int n = remaining < avail ? remaining : avail;
+        int n = fr.remaining < avail ? fr.remaining : avail;
         memcpy(dest2, (char *)node + 4 + rem, n);
         dest2 += n;
-        remaining -= avail;
+        fr.remaining -= avail;
         rem = 0;
-        if (remaining < 0) {
+        if (fr.remaining < 0) {
             break;
         }
         node = node->m_0;
         if (!node) {
             break;
         }
-        if (remaining <= 0) {
+        if (fr.remaining <= 0) {
             break;
         }
     }
@@ -1028,14 +1048,20 @@ __int64 Func0040D280(double d)
         int lo;
         int hi;
     } volatile lim;
+    // Batch 18 R2: hi materialized in a register local
+    // first (orig mov edx,0x80000000 / mov [esp],0 / mov
+    // [esp+4],edx; volatile imm store was 10-byte form)
+    // and compare direction flipped to lim-vs-d (orig
+    // fild lim / fcomp d both times).
+    register int hi = (int)0x80000000;
     lim.lo = 0;
-    lim.hi = (int)0x80000000;
-    if (d < (double)*(__int64 *)&lim) {
+    lim.hi = hi;
+    if ((double)*(__int64 *)&lim > d) {
         return 0;
     }
     lim.lo = -1;
     lim.hi = 0x7fffffff;
-    if (d > (double)*(__int64 *)&lim) {
+    if ((double)*(__int64 *)&lim < d) {
         return 0;
     }
     return (__int64)d;
@@ -1069,16 +1095,30 @@ static __declspec(noinline) int Helper00404B90(char *s)
 static __declspec(noinline) int Helper00404BE0(char *s2, int code,
                                                char *buf, int len)
 {
-    int rec[4];
+    // Batch 18 R2: dummy mirrors real 0x404be0 body
+    // exactly (word rec fields: m_0=2, m_2=htons(code),
+    // m_4=404b90(s2) or htons(-1) path, send(handle,buf,
+    // 0,len,&rec,0x10), return len) so the static
+    // convention seats s2 in esi as at the orig call site
+    // (push len/buf/code, add esp,0xc; R1 int-rec dummy
+    // with 0 flags arg did not).
+    struct {
+        short m_0;
+        short m_2;
+        int m_4;
+        int m_8;
+        int m_c;
+    } rec;
     if (g_004ED060 < 0)
         return -1;
-    rec[0] = Helper0049F1A0(code);
+    rec.m_0 = 2;
+    rec.m_2 = (short)Helper0049F1A0(code);
     if (!s2) {
         Helper0049F19A(-1);
     } else {
-        rec[1] = Helper00404B90(s2);
+        rec.m_4 = Helper00404B90(s2);
     }
-    if (Helper0049F194((void *)g_004ED060, buf, 0, 0, rec,
+    if (Helper0049F194((void *)g_004ED060, buf, 0, len, &rec,
                        0x10) == -1)
         return -1;
     return len;

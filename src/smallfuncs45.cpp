@@ -138,8 +138,14 @@ static int Func00411CD0(const char *zMod,
     volatile int rc = 1;
     int n;
     double r;
-    char *z, zBuf[30];
-    z = zBuf;
+    // Batch 18 R2: zBuf declared before z, z copy-init at
+    // declaration (upstream date.c order: char zBuf[30];
+    // char *z = zBuf;).  The combined declaration +
+    // assignment form put z's slot/store traffic ahead of
+    // the buffer; orig frame 0x68 with the copy loop
+    // walking zMod in eax against a zBuf base in edi.
+    char zBuf[30];
+    char *z = zBuf;
     for (n = 0; n < 29 && zMod[n]; n++)
         z[n] = (char)g_UpperToLower45[(unsigned char)zMod[n]];
     z[n] = 0;
@@ -436,6 +442,14 @@ __declspec(noinline) void Func004402E0(
     int iCur;
     CIndex45 *pIdx;
     int seenReplace = 0;
+    // Batch 18 R2: errMsg/zSep/zErr at function scope
+    // (upstream declares StrAccum errMsg inside the case,
+    // but obj frame was 0x30 vs orig 0x40 -- one 0x14
+    // struct slot short; case-scope locals reuse slots
+    // instead of owning the orig frame region).
+    CStrAccum45 errMsg;
+    const char *zSep;
+    char *zErr;
     int regOldRowid = (rowidChng && isUpdate) ? rowidChng
                                              : regRowid;
 
@@ -585,9 +599,6 @@ __declspec(noinline) void Func004402E0(
         case 2:
         case 3: {
             int j;
-            CStrAccum45 errMsg;
-            const char *zSep;
-            char *zErr;
             Helper004081C0_45(&errMsg, 0, 0, 200);
             errMsg.m_4 = pTab->m_0;
             zSep = pIdx->m_4 > 1 ? "columns " : "column ";

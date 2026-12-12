@@ -299,6 +299,27 @@
 //    kept two tails this is a no-op and the -16 is
 //    elsewhere (dispatch-tail sharing / alt RMW excess
 //    are the next levers, not combined here).
+//  - Batch 18 round 2: `code` is now a volatile pointer
+//    (`unsigned char *volatile`, not pointer-to-volatile).
+//    Orig keeps code memory-only in slot [esp+0x2c] and
+//    loads it at every use (13 slot loads: cip init x2,
+//    RET/RETN/CALL/SCTRL/LCTRL, SAVE_STATE sites, HALT;
+//    never register-cached across dispatch), while obj
+//    has the operand/code/data slot rotation (obj
+//    0x2c/0x30/0x34 vs orig 0x34/0x2c/0x30), i.e. plain
+//    operand took code's slot and the register-home
+//    slots for code/data sit above it.  Volatile puts
+//    code in the same allocation/traffic class as
+//    volatile alt/hea, which sit in their orig slots:
+//    hypothesis is code reclaims 0x2c, data's home
+//    falls to 0x30 and operand rises to 0x34, fixing
+//    every displacement in that trio at once.  Size
+//    expectation +0..+12 (load per mention where obj
+//    CSE'd code in a caller-saved register within a
+//    block; encodings otherwise equal).  Round-1
+//    register-data + divide-tail split kept: both are
+//    orig-faithful and there is no local evidence they
+//    hurt (mismatch detail not present in this VM).
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memcmp)
@@ -493,7 +514,7 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
     AMX_HEADER *hdr;
     cell operand;
     register unsigned char *data;
-    unsigned char *code;
+    unsigned char *volatile code;
     volatile cell hea;
     cell frm;
     cell reset_hea;

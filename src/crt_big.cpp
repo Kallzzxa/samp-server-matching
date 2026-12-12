@@ -209,15 +209,19 @@ extern "C" int __crtCompareStringA(int locale, int flags,
     // should claim esi first and zero fall to edi.
     int one = 1;
     int zero = 0;
+    // B18R2: declarations in reverse orig slot order
+    // (pw1 [ebp-0x34], converted2 -0x38, alloc1 -0x3c,
+    // result -0x40, alloc2 -0x44, wlen1 -0x48, wlen2
+    // -0x4c, pw2 -0x50; converted1 is edi, no slot).
+    unsigned short *pw2;
+    int wlen2;
+    int wlen1;
+    int alloc2;
     int result;
     int alloc1;
-    int alloc2;
-    int wlen1;
-    int wlen2;
-    unsigned short *pw1;
-    unsigned short *pw2;
-    char *converted1;
     char *converted2;
+    unsigned short *pw1;
+    char *converted1;
 
     if (g_0051C6CCCB == zero) {
         if (Import004B2148CB(zero, zero, (const unsigned short *)g_004C5074CB,
@@ -233,105 +237,11 @@ extern "C" int __crtCompareStringA(int locale, int flags,
     if (len2 > 0)
         len2 = strncntCB(src2, len2);
 
-    // B18: orig layout is wide-path fallthrough with the
-    // ANSI/convertcp block outlined at 0x4b0508 (cmp state,2
-    // je / cmp state,0 je / cmp state,1 jne return-0), so
-    // the source is restructured wide-first; previous
-    // ANSI-first form was obj 892 vs orig 900.
-    if (g_0051C6CCCB == one) {
-        alloc1 = zero;
-        alloc2 = zero;
-        result = zero;
-        if (cp == zero)
-            cp = g_0051C658CB;
-        if (len1 == zero || len2 == zero) {
-            CCpInfoCB info;
-            // LeadByte walk is unsigned in orig (jb, not jl): the
-            // real CPINFO LeadByte is BYTE, so p is unsigned char *
-            // and the range compares need no casts (rounds 1-4
-            // cast char operands, which promoted to signed int).
-            const unsigned char *p;
-            if (len1 == len2)
-                return 2;
-            else if (len2 > one)
-                return one;
-            else if (len1 > one)
-                return 3;
-            else if (Import004B2170CB(cp, &info) == 0)
-                return 0;
-            if (len1 > 0) {
-                if (info.m_0 < 2)
-                    return 3;
-                for (p = info.m_6; *p != 0; p += 2) {
-                    if (p[1] == 0)
-                        return 3;
-                    if ((unsigned char)src1[0] >= p[0] &&
-                        (unsigned char)src1[0] <= p[1])
-                        return 2;
-                }
-                return 3;
-            }
-            if (len2 > 0) {
-                if (info.m_0 < 2)
-                    return one;
-                for (p = info.m_6; *p != 0; p += 2) {
-                    if (p[1] == 0)
-                        return one;
-                    if ((unsigned char)src2[0] >= p[0] &&
-                        (unsigned char)src2[0] <= p[1])
-                        return 2;
-                }
-                return one;
-            }
-        }
-
-        wlen1 = Import004B2054CB(cp, 9, src1, len1, (unsigned short *)zero, zero);
-        if (wlen1 == 0)
-            return 0;
-        __try {
-            pw1 = (unsigned short *)_alloca(wlen1 * 2);
-        } __except (1) {
-            Helper004AB999CB();
-            pw1 = 0;
-        }
-        if (pw1 == 0) {
-            pw1 = (unsigned short *)Helper0049F654CB(wlen1 * 2);
-            if (pw1 == 0)
-                return 0;
-            alloc1 = one;
-        }
-        if (Import004B2054CB(cp, one, src1, len1, pw1, wlen1)) {
-            wlen2 = Import004B2054CB(cp, 9, src2, len2, (unsigned short *)zero, zero);
-            if (wlen2) {
-                __try {
-                    pw2 = (unsigned short *)_alloca(wlen2 * 2);
-                } __except (1) {
-                    Helper004AB999CB();
-                    pw2 = 0;
-                }
-                if (pw2 == 0) {
-                    pw2 = (unsigned short *)Helper0049F654CB(wlen2 * 2);
-                    if (pw2)
-                        alloc2 = one;
-                }
-                if (pw2) {
-                    if (Import004B2054CB(cp, one, src2, len2, pw2, wlen2))
-                        result = Import004B2148CB(locale, flags, pw1,
-                                                  wlen1, pw2, wlen2);
-                    if (alloc2)
-                        Helper0049F666CB(pw2);
-                }
-            }
-        }
-        if (alloc1)
-            Helper0049F666CB(pw1);
-        return result;
-    }
     if (g_0051C6CCCB == 2 || g_0051C6CCCB == zero) {
         int ansiCp;
         int useCp;
-        converted2 = (char *)zero;
         converted1 = (char *)zero;
+        converted2 = (char *)zero;
         if (locale == 0)
             locale = g_0051C648CB;
         useCp = cp;
@@ -362,7 +272,102 @@ extern "C" int __crtCompareStringA(int locale, int flags,
         }
         return result;
     }
-    return 0;
+    // B18R2: dispatch restored to orig order
+    // (cmp state,2 je ANSI / cmp state,0 je ANSI /
+    // cmp state,1 jne return-0, wide fallthrough,
+    // ANSI outlined at 0x4b0506).  B18R1 wide-first
+    // if(state==1) cannot emit that dispatch; the
+    // pre-R1 form was obj 892 vs orig 900, now with
+    // slot-order declarations above.
+    if (g_0051C6CCCB != one)
+        return 0;
+    alloc1 = zero;
+    alloc2 = zero;
+    result = zero;
+    if (cp == zero)
+        cp = g_0051C658CB;
+    if (len1 == zero || len2 == zero) {
+        CCpInfoCB info;
+        // LeadByte walk is unsigned in orig (jb, not jl): the
+        // real CPINFO LeadByte is BYTE, so p is unsigned char *
+        // and the range compares need no casts (rounds 1-4
+        // cast char operands, which promoted to signed int).
+        const unsigned char *p;
+        if (len1 == len2)
+            return 2;
+        else if (len2 > one)
+            return one;
+        else if (len1 > one)
+            return 3;
+        else if (Import004B2170CB(cp, &info) == 0)
+            return 0;
+        if (len1 > 0) {
+            if (info.m_0 < 2)
+                return 3;
+            for (p = info.m_6; *p != 0; p += 2) {
+                if (p[1] == 0)
+                    return 3;
+                if ((unsigned char)src1[0] >= p[0] &&
+                    (unsigned char)src1[0] <= p[1])
+                    return 2;
+            }
+            return 3;
+        }
+        if (len2 > 0) {
+            if (info.m_0 < 2)
+                return one;
+            for (p = info.m_6; *p != 0; p += 2) {
+                if (p[1] == 0)
+                    return one;
+                if ((unsigned char)src2[0] >= p[0] &&
+                    (unsigned char)src2[0] <= p[1])
+                    return 2;
+            }
+            return one;
+        }
+    }
+
+    wlen1 = Import004B2054CB(cp, 9, src1, len1, (unsigned short *)zero, zero);
+    if (wlen1 == 0)
+        return 0;
+    __try {
+        pw1 = (unsigned short *)_alloca(wlen1 * 2);
+    } __except (1) {
+        Helper004AB999CB();
+        pw1 = 0;
+    }
+    if (pw1 == 0) {
+        pw1 = (unsigned short *)Helper0049F654CB(wlen1 * 2);
+        if (pw1 == 0)
+            return 0;
+        alloc1 = one;
+    }
+    if (Import004B2054CB(cp, one, src1, len1, pw1, wlen1)) {
+        wlen2 = Import004B2054CB(cp, 9, src2, len2, (unsigned short *)zero, zero);
+        if (wlen2) {
+            __try {
+                pw2 = (unsigned short *)_alloca(wlen2 * 2);
+            } __except (1) {
+                Helper004AB999CB();
+                pw2 = 0;
+            }
+            if (pw2 == 0) {
+                pw2 = (unsigned short *)Helper0049F654CB(wlen2 * 2);
+                if (pw2)
+                    alloc2 = one;
+            }
+            if (pw2) {
+                if (Import004B2054CB(cp, one, src2, len2, pw2, wlen2))
+                    result = Import004B2148CB(locale, flags, pw1,
+                                              wlen1, pw2, wlen2);
+                if (alloc2)
+                    Helper0049F666CB(pw2);
+            }
+        }
+    }
+    if (alloc1)
+        Helper0049F666CB(pw1);
+    return result;
 }
 
 // ---- 0x004a3fce (__output) ----
@@ -403,28 +408,36 @@ extern "C" int _output(CFileCB *stream, const char *format,
     // mallocbuf/state) kept 2010 but in the wrong store
     // order; B18 declares in orig store order and assigns
     // state separately before the loop.
-    int textlen = 0;
-    int charsout = 0;
-    char *mallocbuf = 0;
-    int state;
+    // B18R2: declarations in reverse orig slot order
+    // (state -0x70, cap -0x6c, radixchar -0x68, doneflag
+    // -0x64, mallocbuf -0x60, wideflag -0x5c, width
+    // -0x58, prefixlen -0x54, prefix -0x50, charsout
+    // -0x4c, textlen -0x48, text -0x44, precision -0x40,
+    // flags -0x3c); entry zero stores as statements in
+    // orig order below, not declaration initializers.
     int flags;
-    int width;
     int precision;
-    int cap;
-    int doneflag;
-    int wideflag;
-    int prefixlen;
-    int radixchar;
     const char *text;
-    // Orig prefix is 2 bytes (only [0]/[1] ever written; slot
-    // [ebp-0x50] with prefixlen at -0x54): prefix[8] cost a
-    // whole extra frame slot (obj frame 0x258 vs orig 0x254,
-    // every scalar slot shifted).  Round 6.
+    int textlen;
+    int charsout;
     char prefix[2];
+    int prefixlen;
+    int width;
+    int wideflag;
+    char *mallocbuf;
+    int doneflag;
+    int radixchar;
+    int cap;
+    int state;
+    // Orig prefix is 2 bytes (only [0]/[1] ever written;
+    // prefix[8] cost a whole extra frame slot, round 6).
     char buffer[512];
     char tmpbuf[8];
     char ch;
 
+    textlen = 0;
+    charsout = 0;
+    mallocbuf = 0;
     state = 0;
     while ((ch = *format++) != 0 && charsout >= 0) {
         int cls;
@@ -841,7 +854,13 @@ extern "C" int _output(CFileCB *stream, const char *format,
 extern "C" int _input(CFileCB *stream, const char *format,
                       char *arglist)
 {
+    // B18R2: declaration initializers in orig entry
+    // store order: rangeset [ebp-0x1bc], malloc_flag
+    // -0x1d8, pointer -0x1b0, ch -0x194, assigned
+    // -0x195 (byte), charsread -0x184, nassigned -0x1b8
+    // (xor eax stores).  malloc_flag was declared last.
     char *rangeset = 0;
+    int malloc_flag = 0;
     void *pointer = 0;
     int ch = 0;
     char assigned = 0;
@@ -865,7 +884,6 @@ extern "C" int _input(CFileCB *stream, const char *format,
     char charflag;
     char negative_rangeset;
     char lastchar;
-    int malloc_flag = 0;
     char buffer[352];
     char mbchar[2];
     unsigned short widebuf;

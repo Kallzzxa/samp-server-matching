@@ -99,8 +99,36 @@ Designed for GitHub Actions CI (windows-latest) and local VC7.1 matching checks:
     shared with the sliced path: an original that is longer than the obj
     body only by a trailing run of 1..15 0xCC alignment-pad bytes (the
     0x004010d0 shape: obj 353 vs orig 356, code+table identical, tail
-    cc cc cc) counts as exact. A longer pad, a non-0xCC tail, or an obj
-    longer than the original never does.
+    cc cc cc) counts as exact. A longer pad or a non-0xCC tail never
+    does; an obj longer than the original counts only under the SEH
+    funclet-tail rule below.
+
+    SEH funclet-tail extension (compare_seh_tail_extension): some CRT
+    units (e.g. _realloc 0x004a1035) compile with the __finally funclet
+    appended inside the parent symbol, while the original outlines it
+    in a gap and calls it. Such a unit is credited only when the obj
+    body is exactly [original parent bytes][funclet chunk(s)]: prefix
+    non-relocation bytes exact, every same-section relocation verified
+    exactly (internal target = parent address + offset), and the tail
+    partitioned solely at offsets referenced from the prefix, each
+    chunk anchored by a prefix reference whose original field implies
+    an outlined-funclet address whose original bytes are exact against
+    the chunk (plus at most a short 0xCC pad), chunk relocations
+    verified the same way. Unreferenced tail bytes, a chunk with no
+    original asm, disagreeing anchors, boundary-crossing or
+    unsupported relocations all fail closed, so the path can only ever
+    credit a body that is byte-for-byte the original parent plus its
+    own outlined funclet(s) relocated in-symbol. Credit counts the
+    parent address once; an outlined funclet that is also a units.csv
+    row keeps its own separate credit (distinct address, no double
+    count). __except filter/handler funclets referenced only from an
+    SEH scope table in another section are NOT covered: without the
+    original scope-table bytes there is no original field implying the
+    funclet address, and deriving it by searching the original for
+    matching bytes would be circular. Covering those needs original
+    scope-table data (e.g. a config table of orig scope entries) so
+    the DIR32/DIR32NB fields can be verified exactly like the call
+    sites here.
 """
 import argparse
 import csv
@@ -700,8 +728,16 @@ FUNCLET_SYMBOL_ALIASES = [
     # the element dtor (DIR32) and call eh_vector_destructor_iterator
     # (REL32 to 0x004a18a8); VC7.1 emits that call as ??_M, which had
     # no alias, so an exact window could only fail as
-    # unresolved-symbol. Signature is identical to the canonical unit
-    # (stdcall void(void *, unsigned int, int, dtor)). operator
+    # unresolved-symbol. Round 2 spelling fix: the compiler-generated
+    # symbol is ??_M@YGXPAXIHP6EX0@Z@Z -- the element-dtor pointer is
+    # __thiscall (E), as the round-1 CI near misses showed
+    # (unresolved-symbol x4). The canonical unit symbol keeps the I
+    # (__fastcall) spelling because smallfuncs36 declares its fake
+    # Func004A18A8 with a __fastcall dtor-pointer typedef; that only
+    # changes the fake name, not the matched body at 0x004a18a8, and
+    # the alias lookup must use the units.csv spelling verbatim.
+    # Signature is otherwise identical (stdcall void(void *,
+    # unsigned int, int, dtor)). operator
     # delete[] (??_V) is the same 5-byte jmp-to-free thunk as operator
     # delete at 0x004a1368 in this binary, and the Dinkumware
     # basic_string<char> dtor body is the matched string clear at
@@ -711,7 +747,7 @@ FUNCLET_SYMBOL_ALIASES = [
     # _Tidy-lite dtors, reached through the defined-target fallback
     # like CStrExc19. Every rule still requires the original field to
     # imply exactly the canonical address.
-    (re.compile(r"^\?\?_M@YGXPAXIHP6IX0@Z@Z$"),
+    (re.compile(r"^\?\?_M@YGXPAXIHP6EX0@Z@Z$"),
      "?Func004A18A8@@YGXPAXIHP6IX0@Z@Z"),
     (re.compile(r"^\?\?_V@YAXPAX@Z$"),
      "?Func004A1368@@YAXPAX@Z"),
@@ -1152,6 +1188,229 @@ def verify_funclet_section(orig_bytes, funclet_addr, sec, sym_addrs, defined,
                                  defined, load_orig_at)
 
 
+def _reloc_implied(orig_field_bytes, base_addr, off_in_base, rtype, addend):
+    """Address of the relocation target symbol implied by an orig field.
+
+    REL32 (VC7.1 addend convention, as in verify_funclet_window):
+    target = field_addr + 4 + orig_field - addend.
+    DIR32: target = orig_field - addend.
+    For a same-section symbol the effective target offset is
+    sym_val + addend (label value, or section symbol plus addend), and
+    the address the original field points at for that effective offset
+    is implied + addend (REL32) resp. the field itself (DIR32); the
+    caller adds that correction where it needs the effective address.
+    """
+    if rtype == 0x0014:  # REL32
+        return (base_addr + off_in_base + 4
+                + struct.unpack_from("<i", orig_field_bytes, 0)[0]
+                - addend) & 0xFFFFFFFF
+    return (struct.unpack_from("<I", orig_field_bytes, 0)[0]
+            - addend) & 0xFFFFFFFF
+
+
+def compare_seh_tail_extension(orig_bytes, func_addr, sec, sym_addrs=None,
+                               load_orig_at=None):
+    """Verify obj body == orig parent bytes + in-symbol SEH funclet tail.
+
+    sec is the value-0 COMDAT section dict for the unit; its bytes must
+    be longer than orig_bytes, with the first len(orig_bytes) bytes the
+    exact parent (non-relocation bytes exact, same-section relocations
+    verified exactly, resolvable external targets verified exactly,
+    unresolvable externals masked -- the COMDAT standard) and the
+    remaining tail partitioned into funclet chunks at exactly the
+    offsets referenced by same-section relocations from the prefix.
+    The first chunk must start at len(orig_bytes) (no unreferenced
+    tail bytes), every prefix reference to a chunk must imply the same
+    outlined-funclet address from its original field, that address
+    must lie outside the parent, and the original bytes there
+    (load_orig_at) must equal the chunk bytes except for at most a
+    trailing 1..15-byte 0xCC pad, with chunk relocations verified
+    exactly (same-section targets placed in parent/chunk coordinates,
+    resolvable externals by known address/alias). Anything else --
+    crossing/overlapping/unsupported relocations, a reference into a
+    chunk pad, a missing original funclet, disagreeing anchors --
+    fails closed. Returns (ok, message).
+    """
+    sym_addrs = sym_addrs or {}
+    if load_orig_at is None:
+        return False, "seh-tail: no original-byte loader"
+    obj = sec["bytes"]
+    prefix_len = len(orig_bytes)
+    if not sec["chars"] & 0x20 or sec["name"].startswith(".text$x"):
+        return False, f"seh-tail: not a parent code section ({sec['name']})"
+    if prefix_len == 0 or len(obj) <= prefix_len:
+        return False, (f"seh-tail: obj={len(obj)} not longer than "
+                       f"orig={prefix_len}")
+    relocs = sec["relocs"]
+    offs = sorted(relocs)
+    for off in offs:
+        if off < 0 or off + 4 > len(obj):
+            return False, f"seh-tail: relocation at +0x{off:x} outside body"
+        if off < prefix_len < off + 4:
+            return False, (f"seh-tail: relocation at +0x{off:x} crosses "
+                           f"parent/tail boundary")
+        if relocs[off][0] not in (0x0006, 0x0014):
+            return False, (f"seh-tail: unsupported relocation type "
+                           f"0x{relocs[off][0]:04x} at +0x{off:x} "
+                           f"({relocs[off][1]})")
+    for a, b in zip(offs, offs[1:]):
+        if b < a + 4:
+            return False, f"seh-tail: overlapping relocations +0x{a:x}/+0x{b:x}"
+
+    def external_ok(off, rtype, sym_name, addend, orig_field, base, rel_off):
+        """(ok, verified) for a non-same-section relocation."""
+        implied = _reloc_implied(orig_field, base, rel_off, rtype, addend)
+        expected = sym_addrs.get(sym_name)
+        if not expected:
+            target, _canonical = resolve_funclet_alias(sym_name, sym_addrs)
+            expected = {target} if target is not None else None
+        if expected is None:
+            return True, False  # masked, the COMDAT standard
+        if implied not in expected:
+            want = "/".join(f"0x{a:08x}" for a in sorted(expected))
+            return False, (f"seh-tail: relocation target mismatch at "
+                           f"+0x{off:x}: {sym_name} known={want} "
+                           f"orig implies 0x{implied:08x}")
+        return True, True
+
+    def effective_addr(orig_field, base, rel_off, rtype, addend):
+        """Address the orig field points at for eff = sym_val + addend."""
+        if rtype == 0x0014:
+            return (_reloc_implied(orig_field, base, rel_off, rtype, addend)
+                    + addend) & 0xFFFFFFFF
+        return struct.unpack_from("<I", orig_field, 0)[0]
+
+    # Prefix: exact bytes; same-section refs into the tail anchor chunks.
+    verified = 0
+    tail_refs = {}  # chunk start offset -> set of implied funclet addrs
+    for off in offs:
+        if off >= prefix_len:
+            continue
+        rtype, sym_name, sym_val, sym_sec = relocs[off]
+        addend = struct.unpack_from("<i", obj, off)[0]
+        orig_field = orig_bytes[off:off + 4]
+        if sym_sec == sec["index"]:
+            eff = sym_val + addend
+            if not 0 <= eff < len(obj):
+                return False, (f"seh-tail: same-section target "
+                               f"+0x{eff:x} outside body at +0x{off:x}")
+            implied_eff = effective_addr(orig_field, func_addr, off,
+                                         rtype, addend)
+            if eff < prefix_len:
+                if implied_eff != (func_addr + eff) & 0xFFFFFFFF:
+                    return False, (f"seh-tail: internal target mismatch "
+                                   f"at +0x{off:x}: orig implies "
+                                   f"0x{implied_eff:08x}, expected "
+                                   f"0x{(func_addr + eff) & 0xFFFFFFFF:08x}")
+                verified += 1
+            else:
+                tail_refs.setdefault(eff, set()).add(implied_eff)
+        else:
+            ok, ver = external_ok(off, rtype, sym_name, addend, orig_field,
+                                  func_addr, off)
+            if not ok:
+                return False, ver
+            verified += bool(ver)
+    skip_until = -1
+    for i in range(prefix_len):
+        if i in relocs:
+            skip_until = i + 4
+        if i < skip_until:
+            continue
+        if orig_bytes[i] != obj[i]:
+            return False, (f"seh-tail: prefix byte mismatch at +0x{i:x}: "
+                           f"orig={orig_bytes[i]:02x} obj={obj[i]:02x}")
+
+    starts = sorted(tail_refs)
+    if not starts or starts[0] != prefix_len:
+        return False, ("seh-tail: tail not anchored at parent end "
+                       f"(referenced offsets: "
+                       f"{[hex(s) for s in starts] or 'none'}, "
+                       f"parent ends +0x{prefix_len:x})")
+    chunks = []  # (start, end, funclet_addr, orig_chunk_bytes)
+    for start, end in zip(starts, starts[1:] + [len(obj)]):
+        implied = tail_refs[start]
+        if len(implied) != 1:
+            return False, (f"seh-tail: chunk +0x{start:x} anchors "
+                           f"disagree: "
+                           f"{sorted(hex(a) for a in implied)}")
+        funclet_addr = next(iter(implied))
+        if func_addr <= funclet_addr < func_addr + prefix_len:
+            return False, (f"seh-tail: chunk +0x{start:x} implies "
+                           f"0x{funclet_addr:08x} inside the parent")
+        orig_chunk = load_orig_at(funclet_addr)
+        if orig_chunk is None:
+            return False, (f"seh-tail: no original bytes at implied "
+                           f"funclet 0x{funclet_addr:08x} "
+                           f"(chunk +0x{start:x})")
+        if len(orig_chunk) > end - start:
+            return False, (f"seh-tail: chunk +0x{start:x} is "
+                           f"{end - start}B, original funclet "
+                           f"0x{funclet_addr:08x} is {len(orig_chunk)}B")
+        pad = obj[start + len(orig_chunk):end]
+        if pad and not _is_int3_pad(pad):
+            return False, (f"seh-tail: chunk +0x{start:x} trailing "
+                           f"{len(pad)}B past original funclet "
+                           f"0x{funclet_addr:08x} are not an int3 pad")
+        chunks.append((start, end, funclet_addr, orig_chunk))
+
+    def placed(eff):
+        """Original address of obj offset eff, or None if in a pad."""
+        if eff < prefix_len:
+            return (func_addr + eff) & 0xFFFFFFFF
+        for start, _end, funclet_addr, orig_chunk in chunks:
+            if start <= eff < start + len(orig_chunk):
+                return (funclet_addr + eff - start) & 0xFFFFFFFF
+        return None
+
+    # Tail chunks: exact bytes and relocations in funclet coordinates.
+    for start, end, funclet_addr, orig_chunk in chunks:
+        chunk_relocs = {off: relocs[off] for off in offs
+                        if start <= off < end}
+        for off, (rtype, sym_name, sym_val, sym_sec) in chunk_relocs.items():
+            if off + 4 > start + len(orig_chunk):
+                return False, (f"seh-tail: relocation at +0x{off:x} in "
+                               f"chunk pad / crossing chunk end")
+            addend = struct.unpack_from("<i", obj, off)[0]
+            orig_field = orig_chunk[off - start:off - start + 4]
+            if sym_sec == sec["index"]:
+                eff = sym_val + addend
+                want = placed(eff) if 0 <= eff < len(obj) else None
+                if want is None:
+                    return False, (f"seh-tail: chunk relocation at "
+                                   f"+0x{off:x} targets +0x{eff:x} "
+                                   f"(pad/outside body)")
+                implied_eff = effective_addr(orig_field, funclet_addr,
+                                             off - start, rtype, addend)
+                if implied_eff != want:
+                    return False, (f"seh-tail: chunk target mismatch at "
+                                   f"+0x{off:x}: orig implies "
+                                   f"0x{implied_eff:08x}, expected "
+                                   f"0x{want:08x}")
+                verified += 1
+            else:
+                ok, ver = external_ok(off, rtype, sym_name, addend,
+                                      orig_field, funclet_addr, off - start)
+                if not ok:
+                    return False, ver
+                verified += bool(ver)
+        skip_until = -1
+        for i in range(len(orig_chunk)):
+            if start + i in chunk_relocs:
+                skip_until = i + 4
+            if i < skip_until:
+                continue
+            if orig_chunk[i] != obj[start + i]:
+                return False, (f"seh-tail: chunk 0x{funclet_addr:08x} "
+                               f"byte mismatch at +0x{i:x}: "
+                               f"orig={orig_chunk[i]:02x} "
+                               f"obj={obj[start + i]:02x}")
+    desc = ", ".join(f"+0x{s:x}={e - s}B->0x{a:08x}"
+                     for s, e, a, _o in chunks)
+    return True, (f"exact match ({prefix_len} bytes + SEH funclet tail "
+                  f"[{desc}], {len(offs)} relocs [{verified} verified])")
+
+
 def _funclet_prefix_limit(sec):
     """End of the funclet prefix in a .text$x section (handler offset)."""
     handler_offsets = [val for name, val, _sclass in sec["symbols"]
@@ -1234,6 +1493,12 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
              "instances": 0, "alias_credits": 0, "near_miss": {},
              "skipped_config": [], "uncredited": [],
              "uncredited_reasons": {},
+             # Per-original near-miss reasons: windows whose
+             # non-relocation bytes matched this original but whose
+             # relocation failed verification. Diagnostics only; this
+             # separates "displacement produced, target wrong/absent"
+             # from "shape never produced" for each uncredited addr.
+             "near_miss_by_addr": {},
              "window_sizes": {}, "anchors": {}, "symbol_kinds": {},
              "no_funclet_symbol_sections": 0, "alias_windows": 0,
              "near_miss_by_symbol": {},
@@ -1353,6 +1618,8 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
                             details[addr] = why
                         elif status == "reloc":
                             near.add(why)
+                            diag["near_miss_by_addr"].setdefault(
+                                (target, addr), set()).add(why)
                     if not matches:
                         # Near misses are per unmatched window (once per
                         # distinct reason), not per window x original
@@ -1512,6 +1779,7 @@ def main():
                     int(row["address"], 16)] = int(parent, 16) if parent else None
     funclet_candidates = []
     sym_addrs_cache = {}  # target -> symbol -> {known addresses}
+    orig_bytes_cache = {}  # (base_dir, address) -> orig bytes or None
 
     compile_failures = 0
     matched_count = 0
@@ -1601,6 +1869,31 @@ def main():
             ok, msg = compare_func_bytes(orig_bytes, found[0], found[1],
                                          addr, found[2],
                                          allow_int3_pad=True)
+            if not ok and len(found[0]) > len(orig_bytes):
+                # SEH funclet-tail shape: obj = orig parent + in-symbol
+                # __finally funclet(s) the original outlines and calls.
+                # Exact verification only (see compare_seh_tail_
+                # extension); a failure here leaves the mismatch as-is.
+                if target not in sym_addrs_cache:
+                    sym_addrs_cache[target] = build_symbol_addresses(
+                        rows, target, base_dir)
+
+                def load_orig_at(a, base_dir=base_dir):
+                    key = (base_dir, a)
+                    if key not in orig_bytes_cache:
+                        p = os.path.join(base_dir, "asm", "text",
+                                         f"func_{a:08x}.s")
+                        orig_bytes_cache[key] = load_asm_bytes(p) \
+                            if os.path.exists(p) else None
+                    return orig_bytes_cache[key]
+
+                ok, seh_msg = compare_seh_tail_extension(
+                    orig_bytes, addr, sections[found[2] - 1],
+                    sym_addrs_cache[target], load_orig_at)
+                if ok:
+                    msg = seh_msg
+                else:
+                    msg = f"{msg}; {seh_msg}"
             if ok:
                 matched_count += 1
                 print(f"  [MATCH]    0x{addr:08x} {sym}: {msg}")
@@ -1718,6 +2011,13 @@ def main():
                 addrs = ", ".join(f"0x{a:08x}" for a in by_reason[reason])
                 print(f"  [FUNCLET-UNCREDITED-{reason.upper()}] "
                       f"{len(by_reason[reason])}: {addrs}")
+            for target, addr in diag["uncredited"]:
+                reasons = sorted(diag["near_miss_by_addr"].get(
+                    (target, addr), ()))
+                detail = "; ".join(reasons[:4]) if reasons else \
+                    "no reloc-near window (displacement/shape not produced)"
+                print(f"  [FUNCLET-UNCREDITED-DETAIL] 0x{addr:08x}: "
+                      f"{detail}")
 
     if compile_failures > 0:
         sys.exit(1)

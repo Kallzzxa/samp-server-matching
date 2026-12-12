@@ -214,6 +214,24 @@
 // chain, lengthBits locals, parameter form untouched.
 // Funclets 4b0ea6/4b18db/4b1d10 (CBitB5 dtor) must stay
 // credited; no units.csv change.
+// Batch 18 round 2: /tmp/b18/mismatch_r2.json was absent in
+// this worker, so the round-1 buffer[8] alias result is
+// unverified and kept (no blind revert). Fresh lever:
+// guard-sunk lengthBits. Orig tests plugin count and jbe-
+// skips BEFORE computing length*8 in all three V08 loops
+// (banned guard 0x4566b9/shl edi,3 0x4566cc; 0x19 guard
+// 0x456784/lea esi,[ecx*8] 0x456790; final guard
+// 0x456ec0/shl esi,3 0x456ed3), while the source computed
+// lengthBits unconditionally before each for. Wrapping
+// each V08 loop in if (m_3b8.m_4) with lengthBits declared
+// inside forces the orig guard-then-shift order and keeps
+// the shift register (edi/esi/esi) out of the guard path;
+// inline length*8 (R3/R8, merge loss) and unconditional
+// locals (R5 best 2996, final local spilled) both differ.
+// Predicted -3..-10 if the guard merges with the for
+// guard; risk is a duplicated size test (+6/loop) if not.
+// Buffer[8] alias, else-if chain, parameter form kept;
+// funclets 4b0ea6/4b18db/4b1d10 scope unchanged.
 #include <string.h>
 #pragma intrinsic(memcpy)
 
@@ -416,10 +434,12 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
 
     if (rakPeer->V28(rakPeer->V46(systemAddress))) {
         unsigned int i;
-        int lengthBits = length * 8;
-        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
-                                       systemAddress);
+        if (rakPeer->m_3b8.m_4) {
+            int lengthBits = length * 8;
+            for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+                rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
+                                           systemAddress);
+        }
         buffer[0] = 0x24;
         buffer[1] = 0;
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
@@ -431,10 +451,12 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
 
     if (data[0] == 0x19 && (unsigned int)length <= 2) {
         unsigned int i;
-        int lengthBits = length * 8;
-        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
-                                       systemAddress);
+        if (rakPeer->m_3b8.m_4) {
+            int lengthBits = length * 8;
+            for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+                rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
+                                           systemAddress);
+        }
         CPendingListB5 *pending = &rakPeer->m_3c4;
         CNodeB5 *first = pending->PopNode();
         CNodeB5 *node = first;
@@ -633,9 +655,12 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
     }
 
     unsigned int i;
-    int lengthBits = length * 8;
-    for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-        rakPeer->m_3b8.m_0[i]->V08(data, lengthBits, systemAddress);
+    if (rakPeer->m_3b8.m_4) {
+        int lengthBits = length * 8;
+        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
+                                       systemAddress);
+    }
     if (length > 0x200) {
         rakPeer->V25(rakPeer->V46(systemAddress), 0x2710);
         return;

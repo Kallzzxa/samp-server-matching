@@ -605,18 +605,25 @@ void CUnk00465EA0::Wrap(int id)
                 // call with no mov; GetFlag form landed e
                 // in EAX + mov ecx,eax, obj 95 vs orig 93).
                 // Bound still cmp si,0x3e8 on id itself.
-                unsigned short uid = (unsigned short)id;
-                CElem00465EA0 *e = m_pp2[i];
+                // R2: e held as char* (orig e in ECX as
+                // flag base, cmp si,0x3e8, eax=movzx si,
+                // dl=[eax+ecx+0x155], call with no mov;
+                // B18 uid-before-e stole EAX from the
+                // i index and typed e landed in EAX).
+                // Cast to CElem* only at the call.
+                char *e = (char *)m_pp2[i];
                 if (!e) {
                     continue;
                 }
                 if ((unsigned short)id >= 1000) {
                     continue;
                 }
-                if (!e->m_flag[uid]) {
+                if (!*(unsigned char *)(e +
+                                        (unsigned short)id +
+                                        0x155)) {
                     continue;
                 }
-                e->Helper(id);
+                ((CElem00465EA0 *)e)->Helper(id);
             }
         } while (++i <= highest);
     }
@@ -818,8 +825,14 @@ int CUnk00483690::Wrap(void *src)
     // ax,0x7d0 repeated, movzx eax,ax, p2 in EDI; both
     // named before the if evaluated Get2 unconditionally
     // and kept p1 live across it, obj 118 vs orig 109).
+    // R2: p2 named via assignment inside the && (orig
+    // p1 in EBX push/pop around its test, cmp ax,0x7d0
+    // repeated, movzx eax,ax, p2 in EDI push at entry;
+    // B18 unnamed Get2 gave p2 no callee-saved home,
+    // both-named-before-if evaluated Get2 eagerly).
     void *p1 = ((CPool00483690 *)pool)->Get1(id);
-    if (p1 && ((CPool2_00483690 *)pool)->Get2(id)) {
+    void *p2;
+    if (p1 && (p2 = ((CPool2_00483690 *)pool)->Get2(id))) {
         memcpy(m_buf, src, 0x43);
         m_2f91 = 1;
         return 1;
@@ -885,16 +898,23 @@ void __stdcall Func00463F80(int id)
             // dl=[ecx+eax+0x14dd], mov ecx,eax; R8 manual
             // loads + id-first address landed e in ECX with
             // edx=movzx id and no mov, obj 95 vs orig 97).
-            CElem00463F80 *e =
-                ((CPool00463F80 *)pool)->Get((unsigned short)i);
-            // B18: flag byte open-coded id-first (orig e
-            // in EAX, ecx=movzx bx, dl=[ecx+eax+0x14dd],
-            // mov ecx,eax before the call; GetFlag method
-            // landed e in ECX with no mov, obj 95 vs 97).
-            if (e && (unsigned short)id < 1024 &&
-                *(unsigned char *)((unsigned short)id +
-                                   (char *)e + 0x14dd)) {
-                e->Helper(id);
+            // R2: manual nested pool loads, matched
+            // sibling Func00463FF0 shape plus the e test
+            // (orig cmp si,0x3e8 / movzx eax,si /
+            // ecx=[edi+eax*4+0x24de4] / eax=
+            // [edi+eax*4+0x25d84] / cmp bx,0x400 /
+            // ecx=movzx bx / dl=[ecx+eax+0x14dd] /
+            // mov ecx,eax; B18 inline-Get + id-first
+            // flag landed e in ECX, obj 95 vs orig 97).
+            if ((unsigned short)i < 1000 &&
+                pool->m_pp[(unsigned short)i]) {
+                CElem00463F80 *e =
+                    (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
+                if (e && (unsigned short)id < 1024 &&
+                    *(unsigned char *)((unsigned short)id +
+                                       (char *)e + 0x14dd)) {
+                    e->Helper(id);
+                }
             }
         } while (++i != 1000);
     }
@@ -1394,7 +1414,15 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
     // movzx ebx,dx / push ebp / ebp=m_pp[a2] / test /
     // pop ebp / pop ebx with pool in edi; the flat &&
     // m_pp[a2] put pool in ebx and a2 in di.
-    if (Get(a1) && pool && a2 < 1000 && pool->m_pp[a2]) {
+    // R2: pe named inside a nested if (orig esi=a1,
+    // edi=pool, eax=movzx si retained for lea
+    // edi,[eax+0x7d], push ebx / movzx ebx,dx /
+    // push ebp / ebp=pool->m_pp[a2] / test / pop ebp /
+    // pop ebx; B18 unnamed pe in the && gave pe/ebx
+    // no push/pop homes, R6 named pe had the id copy).
+    if (Get(a1) && pool && a2 < 1000) {
+        void *pe = pool->m_pp[a2];
+        if (pe) {
         CElem004640F0 *e =
             (CElem004640F0 *)((char *)this + a1 * 0x21);
         *(unsigned short *)((char *)this + (a1 + 0x7d) * 0x21) =
@@ -1404,6 +1432,7 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
         e->m_10 = a5;
         Helper00463FF0(a1);
         return 1;
+        }
     }
     return 0;
 }
@@ -1890,16 +1919,30 @@ int Func00471C40(void *amx, int *params)
     // edx=amx, ebx=params live for the tail params[1],
     // ecx=params[2], lea eax,[ebp+0xc]; a/p copies were
     // obj 129 vs orig 130).
+    // R2: p copy only (orig ebx=params retained for
+    // the tail [ebx+4] despite &params being written
+    // by Helper00403100, edx=amx direct) plus nested
+    // n=len+1 alloca form of matched 0x00477550 (orig
+    // lea edi,[eax+1] retained for push edi; B18
+    // direct params + combined && was obj 129/130
+    // scheduling, a/p copies 129 vs orig 130).
     char *str;
     int len;
+    int *p = params;
     Helper00403100(amx, params[2], (int *)&params);
     Helper004031D0((int)params, &len);
-    if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
-        Helper00403350(str, (int)params, 0, len + 1);
+    if (len > 0) {
+        int n = len + 1;
+        str = (char *)_alloca(n);
+        if (str) {
+            Helper00403350(str, (int)params, 0, n);
+        } else {
+            str = g_buf00471C40;
+        }
     } else {
         str = g_buf00471C40;
     }
-    Helper00495CC0(g_pNetGame, params[1], str);
+    Helper00495CC0(g_pNetGame, p[1], str);
     return 1;
 }
 
@@ -1917,16 +1960,29 @@ int Func004774C0(void *amx, int *params)
     // ecx=params[1], lea eax,[ebp+0xc], params[3] pushed
     // before the console Helper call; a/p copies were
     // obj 137 vs orig 135).
+    // R2: p copy only (orig ebx=params retained for
+    // tail [ebx+0xc] pushed before the console Helper
+    // call and [ebx+8], amx reloaded [ebp+8] at tail)
+    // plus nested n=len+1 alloca form (matched
+    // 0x00477550 shape); B18 direct params + combined
+    // &&, a/p copies were obj 137 vs orig 135.
     char *str;
     int len;
+    int *p = params;
     Helper00403100(amx, params[1], (int *)&params);
     Helper004031D0((int)params, &len);
-    if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
-        Helper00403350(str, (int)params, 0, len + 1);
+    if (len > 0) {
+        int n = len + 1;
+        str = (char *)_alloca(n);
+        if (str) {
+            Helper00403350(str, (int)params, 0, n);
+        } else {
+            str = 0;
+        }
     } else {
         str = 0;
     }
-    return Helper0046FCB0(amx, params[2],
+    return Helper0046FCB0(amx, p[2],
                            ((CConsole004774C0 *)g_pConsole)->Helper(str),
-                           params[3]);
+                           p[3]);
 }

@@ -51,7 +51,7 @@ struct CParams29 { int m_0; int m_4; int m_8; int m_c; int m_10; };
 // conventions at call sites (orig 404910 edi=addr,
 // eax=head/ebx=name, esi=headp, ebx=node/edi=name;
 // 404DF0 esi=buf; plain dummies obj -33/-5).
-__declspec(noinline) static char *Dummy004047D0(volatile int addr0)
+static char *Dummy004047D0(volatile int addr0)
 {
     register int addr = addr0;
     int len;
@@ -62,7 +62,7 @@ __declspec(noinline) static char *Dummy004047D0(volatile int addr0)
 }
 
 // Shaped dummy for 0x00404480 (esi = head ptr in orig).
-__declspec(noinline) static void *Dummy00404480(void **volatile headp)
+static void *Dummy00404480(void **volatile headp)
 {
     register CNode29 **head = (CNode29 **)headp;
     CNode29 *node = (CNode29 *)Helper0049F654(0x10);
@@ -77,7 +77,7 @@ __declspec(noinline) static void *Dummy00404480(void **volatile headp)
 }
 
 // Shaped dummy for 0x004044D0 (ebx = node, edi = str in orig).
-__declspec(noinline) static void Dummy004044D0(void *volatile nodep,
+static void Dummy004044D0(void *volatile nodep,
                                                const char *volatile str0,
                                                int a, int b)
 {
@@ -96,7 +96,7 @@ __declspec(noinline) static void Dummy004044D0(void *volatile nodep,
 }
 
 // Shaped dummy for 0x00404530 (eax = head ptr, ebx = str).
-__declspec(noinline) static void *Dummy00404530(void **volatile headp,
+static void *Dummy00404530(void **volatile headp,
                                                 const char *volatile str0,
                                                 int type, int code,
                                                 void **outp)
@@ -129,7 +129,7 @@ __declspec(noinline) static void *Dummy00404530(void **volatile headp,
 
 // Shaped dummy for 0x00404BE0 (esi = buf, port/host/size on
 // stack in orig; variadic tail forces them to the stack).
-__declspec(noinline) static int Dummy00404BE0(void *volatile buf0, ...)
+static int Dummy00404BE0(void *volatile buf0, ...)
 {
     register void *buf = buf0;
     if (buf && ((char *)buf)[0])
@@ -152,27 +152,32 @@ __declspec(noinline) static int Dummy00404BE0(void *volatile buf0, ...)
 // (orig eax=ch/esi=col, col load after putchar,
 // add esp,4, push imm, store, fflush, pop ecx --
 // separate cleanups; r9 obj batched, 90 vs 93).
-__declspec(noinline) static void Func00404150(register int ch,
-                                              register int *col)
+// Batch 18 r2: /Os shape (orig pop ecx cleanup after
+// fflush, add esp,4 after putchar, col load between,
+// eax=ch/esi=col, separate ret per case, 93 B; r1
+// register params + volatile col update batched).
+#pragma optimize("s", on)
+static void Func00404150(int ch, int *col)
 {
     switch (ch) {
     case 8:
         Helper0049F565(8);
-        *(volatile int *)col = *col - 1;
+        (*col)--;
         Helper0049F334(g_004EBE38);
         break;
     case 13:
         Helper0049F565(10);
-        *(volatile int *)col = *col + 1;
+        (*col)++;
         Helper0049F334(g_004EBE38);
         break;
     default:
         Helper0049F565((signed char)ch);
-        *(volatile int *)col = *col + 1;
+        (*col)++;
         Helper0049F334(g_004EBE38);
         break;
     }
 }
+#pragma optimize("", on)
 
 // 0x00404910: register/find public variable
 // Round 5: orig inlines strlen (byte loop + len slot store);
@@ -188,11 +193,16 @@ int Func00404910(void *amx, void *nodep)
     // len slot is the push-ECX slot zeroed inside the first
     // call setup, lea EDX,[name+1] before the strlen loop,
     // sub EAX,EDX / mov [len slot],EAX after it).
+    // Batch 18 r2: len declared first (orig push ecx
+    // len slot zeroed inside first call setup, &cell
+    // reuses the nodep arg slot; dummy noinline dropped
+    // TU-wide for the register conventions edi=addr,
+    // eax=head/ebx=name, esi=headp, ebx=node/edi=name).
+    int len = 0;
     int *cell;
     char *name;
     CNode29 *found;
     int old;
-    int len = 0;
     Helper00403100(amx, node->m_8, &cell);
     name = Dummy004047D0((int)cell);
     found = (CNode29 *)Dummy00404530((void **)g_004ED050, name, node->m_4, node->m_c, 0);
@@ -238,7 +248,7 @@ int Func00404DF0(void *amx, void *nodep)
     int len;
     int port = 0x26ca;
     int *cell2;
-    register char *buf;
+    char *buf;
     Helper00403100(amx, node->m_4, &cell);
     Helper00403100(amx, node->m_c, &cell2);
     Helper004031D0((int)cell2, &len);
@@ -249,11 +259,17 @@ int Func00404DF0(void *amx, void *nodep)
     // (R7 obj len=EDI inc EDI, batched add ESP,0x18 cleanup,
     // 211 vs orig 216; orig test EAX=len / lea EDI,[EAX+1],
     // add ESP,0x10 after getstring, add ESP,8 after strchr).
-    if (len > 0) {
+    // Batch 18 r2: ternary alloca + plain locals
+    // (orig size=EDI, buf=ESI=esp, add esp,0x20 batched
+    // over the three setup calls, add esp,0x10 after
+    // getstring, add esp,8 after strchr, esi=buf into
+    // the variadic tail; r1 register locals mismatched,
+    // dummy noinline dropped TU-wide).
+    {
         int size = len + 1;
-        buf = (char *)_alloca(size);
+        buf = len > 0 ? (char *)_alloca(size) : 0;
         if (buf) {
-            register char *colon;
+            char *colon;
             Helper00403350(buf, (int)cell2, 0, size);
             colon = Helper0049F8C0(buf, ':');
         // Round 7: named rest = colon + 1 (obj 211 vs orig
@@ -261,17 +277,13 @@ int Func00404DF0(void *amx, void *nodep)
         // and pushes EBX to atoi, keeping rest live across
         // the call in a callee-saved register).
             if (colon) {
-                register char *rest = colon + 1;
+                char *rest = colon + 1;
                 if (Helper0049F7F5((signed char)*rest)) {
                     *colon = 0;
                     port = Helper0049F7F0(rest);
                 }
             }
-        } else {
-            buf = 0;
         }
-    } else {
-        buf = 0;
     }
     return Dummy00404BE0(buf, port, cell, node->m_8 << 2) > 0;
 }

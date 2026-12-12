@@ -81,12 +81,20 @@ void con_kick()
         // the name into callee-saved ebx before inet_ntoa;
         // a register hint is the remaining lever that speaks
         // to seating without changing semantics or frame.
-        register char *szPlayerName =
-            pPlayerPool->m_szPlayerName[wPlayerId];
-
+        // Batch 18 R2: name as a direct logprintf argument
+        // expression (as in matched con_ban), plain
+        // inet_ntoa.  Register hint (R1) and the forceinline
+        // wrapper (round 9) both left the imul/lea sunk past
+        // inet_ntoa: a named local's lea is sinkable to its
+        // single push use.  An argument expression value must
+        // survive the inet_ntoa call evaluated for the later
+        // argument, so it should claim callee-saved ebx
+        // before the call, as orig (lea ebx,[eax+ebx+
+        // 0x26d24] before call inet_ntoa).
         struct in_addr in = *(struct in_addr *)&player_id;
-        logprintf("%s <#%d - %s> has been kicked.", szPlayerName,
-                  (int)wPlayerId, InetNtoaNamed(szPlayerName, in));
+        logprintf("%s <#%d - %s> has been kicked.",
+                  pPlayerPool->m_szPlayerName[wPlayerId],
+                  (int)wPlayerId, inet_ntoa(in));
         pNetGame->KickPlayer(wPlayerId);
     }
 }
@@ -245,13 +253,19 @@ void con_players()
                 // round-9 wrapper was inert, same size,
                 // imul/lea still after inet_ntoa/GetLastPing
                 // instead of orig esi before both calls.
-                register char *szPlayerName =
-                    pPlayerPool->m_szPlayerName[(unsigned short)i];
-                logprintf("%d\t%s\t%d\t%s", i, szPlayerName,
+                // Batch 18 R2: direct name expression +
+                // plain inet_ntoa (see con_kick).  Orig
+                // imul/lea esi before inet_ntoa, inet result
+                // pushed before the GetLastPing by-value copy
+                // (right-to-left argument evaluation); the
+                // named local + wrapper sank the lea past
+                // both calls.
+                logprintf("%d\t%s\t%d\t%s", i,
+                          pPlayerPool->m_szPlayerName[
+                              (unsigned short)i],
                           ((CRakPing *)pRak)->GetLastPing(
                               *(CPlayerId6 *)&player_id),
-                          InetNtoaNamed(
-                              szPlayerName,
+                          inet_ntoa(
                               *(struct in_addr *)&player_id));
             }
         }

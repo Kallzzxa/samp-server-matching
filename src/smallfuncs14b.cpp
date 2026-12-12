@@ -29,10 +29,12 @@ extern void Helper0040D170(void *q);
 extern void Helper0040AC90(void *q);
 extern void Helper0042E3E0(void *p);
 extern void Helper0040D250X(void *p); // stand-in: mutual recursion breaks static convention
-// Batch 18 r1: volatile dummy param + register alias
-// pins EAX=p at the caller (orig mov eax,esi; r9 plain
-// dummy gave stack convention, obj 39 vs orig 41).
-static __declspec(noinline) void Helper0040D1E0(void *volatile p0)
+// Batch 18 r2: dummy noinline dropped (r1 volatile
+// param + noinline still stack convention; /Ob1 only
+// inlines __inline, so a plain static dummy stays a
+// call and VC7.1 can pick the eax register convention,
+// orig mov eax,esi, 41 B).
+static void Helper0040D1E0(void *volatile p0)
 {
     register void *p = p0;
     unsigned short w = ((unsigned short *)p)[0xe];
@@ -63,10 +65,10 @@ static void Helper0040E580(void *field); // EBX = field
 extern void Helper0040F240(void *a, void *field);
 extern void Helper004158D0(void *a, void *field);
 extern void Helper0040FCE0X(void *a, void *field);
-// Batch 18 r1: volatile dummy params + register
-// aliases pin EAX=a / ESI=p at the caller (orig
-// mov eax,edi; r9 plain dummy obj 32 vs orig 34).
-static __declspec(noinline) void *Helper0040FC60(void *volatile a,
+// Batch 18 r2: dummy noinline dropped as above
+// (orig mov eax,edi + esi=p, 34 B; r1 volatile +
+// noinline still mismatched).
+static void *Helper0040FC60(void *volatile a,
                                                  void *volatile p0)
 {
     register void *p = p0;
@@ -82,7 +84,7 @@ static __declspec(noinline) void *Helper0040FC60(void *volatile a,
     Helper004158D0(aa, ((void **)p)[0xb]);
     return aa;
 }
-static __declspec(noinline) void Helper0040E580(void *field)
+static void Helper0040E580(void *field)
 {
     if (field)
         Helper00407E50(((void **)field)[1]);
@@ -125,8 +127,12 @@ void Func0040FCE0(void *a, void *p)
 // update) + register alias ss (orig s=EDI,width reloaded in
 // ECX,rem=ESI,copy counter EBP pushed in-loop; obj s=EBP,
 // width cached in EDI). Register out kept (orig out=EBX).
+// Batch 18 r2: volatile width param (orig width
+// loaded ECX from stack for the scan, reloaded from
+// the stack slot for pad; r1 w local cached it).
+// Mangling: ...RBDH -> ...RBDRH (coordinator row).
 void Func0046D320(register char **out, int *rem,
-                  const char *volatile s, int width)
+                  const char *volatile s, volatile int width)
 {
     register const char *ss = s;
     int n = 0;
@@ -134,15 +140,8 @@ void Func0046D320(register char **out, int *rem,
     if (!ss) {
         return;
     }
-    // Batch 18 r1: width loaded once into a local for
-    // the scan bound, reloaded volatile for pad (orig
-    // width=ECX from stack, pad recomputed from stack
-    // width, rem=ESI pushed late, copy counter EBP
-    // pushed in-loop; r9 obj cached width in EDI and
-    // s in EBP, 121 vs orig 125).
-    int w = *(volatile int *)&width;
-    if (w >= 0) {
-        for (; n < w; n++) {
+    if (width >= 0) {
+        for (; n < width; n++) {
             if (!ss[n]) {
                 break;
             }
@@ -157,7 +156,7 @@ void Func0046D320(register char **out, int *rem,
         n = *r;
     }
     *r -= n;
-    int pad = *(volatile int *)&width - n;
+    int pad = width - n;
     if (n != 0) {
         int i = n;
         do {

@@ -483,10 +483,16 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
     if (!node) {
         return;
     }
+    // B18R2: w20 store as the second call argument
+    // (assignment expression). R1 do-while+w20-first
+    // still split/mis-ordered the flag RMW. Orig: eax=
+    // m_8 / or byte [esi+2],1 / push edi / push eax /
+    // mov [esi+20],di / call -- the store schedules
+    // after both arg pushes, as an argument-side
+    // assignment evaluated around the pushes would.
     do {
-        node->m_w20 = value;
         node->m_b2 |= 1;
-        Walk0040FDA0(node->m_8, value);
+        Walk0040FDA0(node->m_8, node->m_w20 = value);
         node = node->m_c;
     } while (node);
 }
@@ -979,8 +985,7 @@ struct CUnk00491CB0 {
     char _pad[4];
     CInner00483460 *m_4;
     int m_8;
-    void Helper(CIterRet00483460 *out, CInner00483460 *a,
-                CInner00483460 *b);
+    CIterRet00483460 Helper(CIter00491CB0 a, CIter00491CB0 b);
     void Dtor();
 };
 
@@ -997,14 +1002,18 @@ void CUnk00491CB0::Dtor()
     // both arguments value loads the scheduler must
     // materialise in ecx/eax before the pushes, freeing
     // eax for the &tmp lea.
-    // B18: explicit-out shaped dummy (sret spelled as
-    // first explicit arg) with left local only. Iterator
-    // by-value form obj 48 vs orig 46; orig mov eax,
-    // [esi+4] / mov ecx,[eax] / push eax / push ecx /
-    // lea eax,&tmp / push eax / mov ecx,esi.
-    CInner00483460 *left = m_4->m_0;
-    CIterRet00483460 tmp;
-    Helper(&tmp, left, m_4);
+    // B18R2: port the exact form that flipped the
+    // 0x00483460 twin in B18R1 (named iterator locals,
+    // both materialised before the call, sret return).
+    // Explicit-out form here and the reinterpret-cast
+    // iterator form both missed; orig bytes are the
+    // twin's: mov eax,[esi+4] / mov ecx,[eax] / push
+    // eax / push ecx / lea eax,&tmp / push eax.
+    CIter00491CB0 left;
+    left.m_0 = m_4->m_0;
+    CIter00491CB0 head;
+    head.m_0 = m_4;
+    CIterRet00483460 tmp = Helper(left, head);
     operator delete(m_4);
     m_4 = 0;
     m_8 = 0;
@@ -1424,9 +1433,14 @@ int __fastcall Compare00408450(const unsigned char *a,
     // same size) loaded *a into ecx before *b; orig tail
     // movzx edx,[edx] / movzx eax,[ecx] / movzx edx,
     // table[edx] / movzx eax,table[eax] / sub eax,edx.
-    int rb;
-    return (rb = g_table00408450[*b],
-            (int)g_table00408450[*a] - rb);
+    // B18R2: unsigned char rb as its own statement.
+    // Comma-sequenced int rb (R1) and named int ra/rb
+    // both put the a-side load in ecx; a byte-typed
+    // b-side result should take edx (movzx edx,[edx]
+    // / movzx edx,table[edx]) leaving eax for the
+    // a-side table result and the subtraction.
+    unsigned char rb = g_table00408450[*b];
+    return (int)g_table00408450[*a] - rb;
 }
 
 // 0x004084a0
@@ -1942,7 +1956,7 @@ int Get0041D820(int index, int *out1, int *out2, int flag)
 }
 
 // 0x00410150
-void Free00410150(void **volatile p)
+void Free00410150(int p)
 {
     // Early-return guard on a copy of p: the if(base)
     // block form (R8) loaded p into eax for the null
@@ -1955,10 +1969,14 @@ void Free00410150(void **volatile p)
     // early return makes base live from entry to the
     // final Helper call on every path, so it should
     // claim edi at entry instead of eax for the test.
-    // B18: volatile param pins slot traffic (orig push
-    // edi / mov edi,[esp+8] / test edi; plain param obj
-    // mov eax,[esp+4] first). Mangling PAPAX -> RAPAX.
-    void **base = p;
+    // B18R2: int param (volatile-pointer param R1 and
+    // plain pointer forms all loaded p into eax for
+    // the null test). A scalar int param live across
+    // the Helper calls should claim edi at entry:
+    // orig push edi / mov edi,[esp+8] / test edi / jz
+    // pop-ret / mov ebx,[edi-4] / sub edi,4.
+    // Mangling RAPAX -> H (report to coordinator).
+    void **base = (void **)p;
     if (!base)
         return;
     int count = (int)base[-1];

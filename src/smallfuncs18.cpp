@@ -44,11 +44,13 @@ static int Helper00434630(void *pStmt, int i,
 static int Helper00436060(void *db, const char *volatile zSql,
                           volatile int nBytes,
                           volatile int saveSqlFlag,
-                          void *volatile pOld, void **ppStmt,
+                          void *volatile pOld,
+                          register void **ppStmt,
                           const char **volatile pzTail);
                           // sqlite3LockAndPrepare: eax=db, esi=ppStmt,
                           // zSql/nBytes/flag/pOld/pzTail stack
-static void Helper0041DB50(void *pz, void *db, const char *fmt, ...); // sqlite3SetString: edi=pz, eax=db, fmt stack
+static void Helper0041DB50(register void *pz, void *db,
+                           const char *fmt, ...); // sqlite3SetString: edi=pz, eax=db, fmt stack
 static void *Helper0042FD10(void *obj, int idx); // columnMem: ESI/EDI
 static int Helper0042FD70(void *obj, int idx); // vdbeUnbind: EAX=idx, ESI=obj
 extern void *Helper0041FFB0(void *p);
@@ -952,7 +954,7 @@ static __declspec(noinline) int Helper00436060(void *db,
                                                volatile int nBytes,
                                                volatile int saveSqlFlag,
                                                void *volatile pOld,
-                                               void **ppStmt,
+                                               register void **ppStmt,
                                                const char **volatile pzTail)
 {
     // R7: faithful LockAndPrepare entry (*ppStmt = 0 first,
@@ -979,6 +981,11 @@ static __declspec(noinline) int Helper00436060(void *db,
     // claimants; remaining claimants rc/db2/ppStmt
     // (orig edi=rc, ebx=db, esi=ppStmt; R9 obj=40 vs
     // orig 38 at 436170). Only caller is 436170.
+    // B18R2: register ppStmt -- volatile-param form alone
+    // did not flip 436170 (sibling bindText did); boost
+    // ppStmt priority so it seats esi (orig mov esi,
+    // [esp+0x14] after push esi) instead of edi/stack,
+    // leaving edi=rc / ebx=db2 in the dummy.
     int rc = 0;
     void *db2 = db;
     *ppStmt = 0;
@@ -995,7 +1002,8 @@ static __declspec(noinline) int Helper00436060(void *db,
         rc++;
     return rc;
 }
-static __declspec(noinline) void Helper0041DB50(void *pz, void *db,
+static __declspec(noinline) void Helper0041DB50(register void *pz,
+                                                void *db,
                                                 const char *fmt, ...)
 {
     // R6: no pz2/db2 copies. db consumed by the first call only
@@ -1016,6 +1024,11 @@ static __declspec(noinline) void Helper0041DB50(void *pz, void *db,
     // ebx=z (VMPrintf result), fmt stack. db live across
     // the fmt/ap call and reused for DbFree should claim
     // esi, pz (used only after) edi, z ebx.
+    // B18R2: register pz (named-fmt caller form alone did
+    // not flip 432960). Boost pz so it seats edi (orig
+    // mov edi,[esp+0x14] late, reusing edi after mov
+    // eax,edi), db esi / z ebx in the dummy; only
+    // caller is 432960.
     va_list ap;
     va_start(ap, fmt);
     Helper00408130((void *)fmt, (void *)ap);
@@ -1517,10 +1530,17 @@ static __declspec(noinline) int Helper0040EF20(register void *db,
     // so db/i/pDb are the only callee-saved claimants
     // and db can seat ebx (R9 obj=118 vs orig 116 at
     // 4374a0, caller copies remained). Only caller 4374a0.
+    // B18R2: n back to a plain local -- removing it as a
+    // claimant may have let db rise above ebx (edi/esi,
+    // conflicting with str/iDb at the caller, keeping
+    // the extra copy). n live across strlen/strcmp
+    // claims a callee-saved reg and pushes db down to
+    // ebx (orig i=esi, pDb=edi, db=ebx). register db +
+    // volatile s kept.
     int i = -1;
     if (s) {
         char *pDb;
-        volatile int n = (int)strlen(s);
+        int n = (int)strlen(s);
         for (i = ((int *)db)[1] - 1,
              pDb = *(char **)((char *)db + 8) + i * 16;
              i >= 0; i--, pDb -= 16) {

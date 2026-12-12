@@ -110,7 +110,7 @@ struct CUnk00460230 {
     void Method0045B070(int a1, CAddr46 addr,
                         CBit46 *bs);             // 0x0045b070
     int Send46(CBit46 *bs, int mtu,
-               unsigned char *isBuffered, __int64 time,
+               bool *isBuffered, __int64 time,
                CAddr46 addr,
                CPlugins46 *plugins);             // 0x0045e610
     void Update(int a1, int ip, unsigned short port, int mtu,
@@ -155,7 +155,11 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
         limit = m_470;
 
     while (m_478 > limit) {
-        unsigned char isBuffered;
+        // Batch 18 R2: bool isBuffered (upstream
+        // ReliabilityLayer::Update/Send use bool*).  Orig
+        // lea ecx,[esp+0x27] byte slot inside the frame;
+        // unsigned char rounds plateaued obj 1730/1746.
+        bool isBuffered;
         m_c0.Reset46();
         {
             CAddr46 addr;
@@ -544,7 +548,11 @@ void Func0049CEA0(CPacket46 *packet)
 
     pool = g_004FC438_46->m_8;
     memset(name, 0, sizeof(name));
-    unsigned short playerId = g_0051C18C_46->GetIndex46(addr);
+    // Batch 18 R2: int playerId.  Orig mov esi,eax /
+    // movzx ebx,si immediately after GetIndex, ebx (full
+    // int) pushed to GetAddress and used at every later
+    // site; a ushort local rematerializes movzx per use.
+    int playerId = g_0051C18C_46->GetIndex46(addr);
     // Batch 18: discarded by-value return (orig push
     // playerId / lea eax,[esp+0x24] sret temp / call
     // [edx+0xe8], result never read).  A named addr2
@@ -1061,7 +1069,11 @@ int Func0049E480(unsigned int ip, unsigned short port,
     int langLen;
     int playersI;
     int maxPlayers;
-    unsigned char password;
+    // Batch 18 R2: bool password (orig byte store/test
+    // in the 'i' case; unsigned char rounds left obj
+    // frame 0x18-0x20 vs orig 0x24, data/len homes
+    // swapped -- bool slot allocation differs).
+    bool password;
     int total;
     if (len <= 4)
         return 0;

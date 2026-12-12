@@ -213,13 +213,21 @@ void *Func004092D0(char *volatile s)
 // seat EBP (cp=ESI, buf=EDI unchanged in both).
 void *Func00409340(unsigned short *volatile s)
 {
-    // Batch 18 R1: register-hint all four locals in orig seat
-    // order (len=EBX, str=EBP, cp=ESI, buf=EDI); R9 hinted only
-    // len/str and str still won EBX.
+    // Batch 18 R2: R1 register-hinting all four locals risks
+    // disturbing cp=ESI/buf=EDI (already correct); revert to
+    // register len/str only. New lever: len is BORN before
+    // str (dead len=0 store ahead of the volatile str=s
+    // read) so allocator seat priority gives len EBX and
+    // str EBP (orig push ebx/ebp, mov ebp,[esp+0xc],
+    // mov ebx,eax after WideCharToMultiByte). R9 declared
+    // len first but str was born first via its initializer
+    // and won EBX.
     register int len;
-    register unsigned short *str = s;
-    register int cp;
-    register void *buf;
+    register unsigned short *str;
+    void *buf;
+    int cp;
+    len = 0;
+    str = s;
     cp = Import004B205C() == 0;
     len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
     buf = Helper0049F654(len);

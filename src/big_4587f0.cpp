@@ -212,6 +212,24 @@
 // ptr [edi+0xc] shape). Decl order, chain form, channel
 // char untouched; EH funclets 4b0fc0..4b100d/4b1c20 scope
 // unchanged; no units.csv change.
+// Batch 18 round 2: /tmp/b18/mismatch_r2.json was absent in
+// this worker, so the round-1 requested-queue local result
+// is unverified and kept (no blind revert). Fresh lever:
+// buffered-packet queue via a local pointer
+// (CBufferedQueue *bufferedQueue = &m_7f4), same idiom as
+// round 1 / ProcessNetworkPacket pending. Orig entry is
+// lea ecx,[ebp+0x7f4] (0x45886a) but the loop tail caches
+// lea edi,[ebp+0x7f4] (0x458991) and reuses mov ecx,edi
+// for both Advance (0x458997) and First (0x45899e) before
+// edi is overwritten with the next buffered packet --
+// exactly a queue local whose live range ends at the
+// First() result. Member form risks re-lea [ebp+0x7f4]
+// disp32 at Advance/First (+4 each vs mov ecx,reg).
+// Predicted -4..-8 plus possible edi/esi cascade into
+// the requested loop (queue esi cache, resend inc byte
+// ptr [edi+0xc]). Decl order, chain form, channel char,
+// requested local kept; EH funclets 4b0fc0..4b100d/
+// 4b1c20 scope unchanged; no units.csv change.
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memcmp)
@@ -545,7 +563,8 @@ bool CRakPeer::RunUpdateCycle()
     currentTimeMS = 0;
 
     // Flush buffered packets.
-    CBufferedPacket *buffered = m_7f4.First();
+    CBufferedQueue *bufferedQueue = &m_7f4;
+    CBufferedPacket *buffered = bufferedQueue->First();
     while (buffered) {
         if (!buffered->m_28) {
             if (time == 0)
@@ -564,8 +583,8 @@ bool CRakPeer::RunUpdateCycle()
         } else {
             Method004564D0(buffered->m_d, 0, 1, buffered->m_c);
         }
-        m_7f4.Advance();
-        buffered = m_7f4.First();
+        bufferedQueue->Advance();
+        buffered = bufferedQueue->First();
     }
 
     // Service the requested-connection queue: resend the connection

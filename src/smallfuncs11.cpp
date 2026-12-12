@@ -702,10 +702,14 @@ void *Func0040AE90(void *p_)
     // ebx, cur->m_c store after the arg pushes, inc ebx
     // after the call. pp declared first so it claims the
     // param slot; no nextp/volatile (rotated p to EDI).
+    // R2: materialize &p->m_8 (orig lea eax,[esi+8] before
+    // the zero store) and fold i++ into the call argument
+    // (orig inc ebx after the call, push ebx before it).
     CNode0040AE30 *pp;
     CNode0040AE30 *p = (CNode0040AE30 *)p_;
-    pp = p->m_8;
-    p->m_8 = 0;
+    CNode0040AE30 **head = &p->m_8;
+    pp = *head;
+    *head = 0;
     p->m_c = 0;
     int i = 1;
     while (pp) {
@@ -714,8 +718,7 @@ void *Func0040AE90(void *p_)
         cur->m_c = p;
         p = cur;
         cur->m_8 = (CNode0040AE30 *)Func0040AE30(
-            (CNode0040AE30 *)&pp, i);
-        i++;
+            (CNode0040AE30 *)&pp, i++);
     }
     return p;
 }

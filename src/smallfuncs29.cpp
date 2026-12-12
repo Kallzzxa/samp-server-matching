@@ -222,10 +222,18 @@ __declspec(noinline) static void Func00401240(int len,
                 shift += 8;
             }
         }
-        while (count != 0 && stack[sp][0] > len) {
-            *(int *)(stack[sp][0] + buf) = stack[sp][1];
-            sp = (sp + 1) % 64;
-            count--;
+        // Batch 18 R2: count test at the bottom only (orig
+        // test EDX,jz entry / load+cmp stack[sp][0],jle exit /
+        // dec EDX,jnz back to the load; the while form tests
+        // count again at the top of every iteration).
+        if (count != 0) {
+            do {
+                if (stack[sp][0] <= len)
+                    break;
+                *(int *)(stack[sp][0] + buf) = stack[sp][1];
+                sp = (sp + 1) % 64;
+                count--;
+            } while (count != 0);
         }
         dest -= 4;
         if (dest > len || (dest == len && dest == 0)) {
@@ -266,21 +274,31 @@ int Func00401320(CAmx29 *amx, char *hdr)
         int cod = *(int *)(hdr + 0xc);
         int dat = *(int *)(hdr + 0x14);
         int hea = *(int *)hdr;
-        register char *buf = hdr + cod;
+        // Batch 18 R2: cod + hdr operand order (orig
+        // lea EDI,[ECX+ESI], cod base / hdr index).
+        register char *buf = cod + hdr;
         Func00401240(hea - cod, buf, dat - cod);
     }
     amx->m_0 = hdr;
-    *(int *)(hdr + *(int *)(hdr + 0x18) - 4) = 0;
+    // Batch 18 R2: offset + hdr (orig mov [EAX+ESI-4],0).
+    *(int *)(*(int *)(hdr + 0x18) + hdr - 4) = 0;
     // Batch 18: hlw/stk locals interleaved with the stores
     // (orig ECX=hlw stored to m_1c, EDI reload hdr+0x10,
     // EDX=stk, EAX=ECX copy to m_18, ECX=EDX copy to m_20,
     // m_8 test scheduled before m_24/m_20 stores; R9 direct
     // field form obj 208 vs orig 222, no EDI at all).
     {
-        int hlw = *(int *)(hdr + 0x14) - *(int *)(hdr + 0x10);
+        // Batch 18 R2: dat temps loaded first (orig
+        // mov EAX,[ESI+0x10] / mov ECX,[ESI+0x14] / sub ECX,EAX,
+        // then dat reloaded into EDI for the stk sub).
+        int dat = *(int *)(hdr + 0x10);
+        int hlw = *(int *)(hdr + 0x14) - dat;
         int stk;
         amx->m_1c = hlw;
-        stk = *(int *)(hdr + 0x18) - *(int *)(hdr + 0x10) - 4;
+        {
+            int dat2 = *(int *)(hdr + 0x10);
+            stk = *(int *)(hdr + 0x18) - dat2 - 4;
+        }
         amx->m_18 = hlw;
         if (!amx->m_8)
             amx->m_8 = 0x401070;
@@ -340,16 +358,20 @@ __declspec(noinline) static char *Func004039B0(char *s, int len)
     // encoded [ECX+ESI] at +0x15/+0x1b, canonicalised to
     // *(j + s); orig [ESI+ECX] has s as base, matching the
     // *(i + s) i-access [EDX+ESI] first-addend-as-base rule).
-    while (j - i > 0) {
-        // Batch 18: separate u temp for the j byte (orig
-        // mov AL,[EDX+ESI] / mov BL,[ESI+ECX]; R9 direct
-        // *(s+j) still encoded [ECX+ESI] at +0x15/+0x1b).
-        char t = *(i + s);
-        char u = *(s + j);
-        *(i + s) = u;
-        *(s + j) = t;
-        i++;
-        j--;
+    // Batch 18 R2: integer base escapes pointer SIB
+    // canonicalisation (orig i-access [EDX+ESI] i base,
+    // j-access [ESI+ECX] s base; pointer forms encoded
+    // [ECX+ESI] for the j access in R9/B18R1).
+    {
+        int base = (int)s;
+        while (j - i > 0) {
+            char t = *(char *)(i + base);
+            char u = *(char *)(base + j);
+            *(char *)(i + base) = u;
+            *(char *)(base + j) = t;
+            i++;
+            j--;
+        }
     }
     return s;
 }
@@ -406,9 +428,13 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
             pad = ' ';
         }
         if (i < w) {
-            int n = w - i;
-            memset(buf + i, pad, n);
-            i += n;
+            // Batch 18 R2: count computed in w itself (orig
+            // sub EBX,ESI, n in EBX for the BL/BH pad copies)
+            // and i + buf memset destination (orig
+            // lea EDI,[ESI+EBP], i base / buf index).
+            w -= i;
+            memset(i + buf, pad, w);
+            i += w;
         }
     }
     *(i + buf) = 0;
@@ -439,9 +465,13 @@ __declspec(noinline) static int Func00403D30(int *state, char *signp,
     // seat order sign=EBX/width=EDI/prec=ESI/fill=EBP, state
     // direct in ECX, c on stack. R9 permuted positions put
     // state on the stack (obj mov ECX,[esp+4] at +0x1).
+    // Batch 18 R2: alias order sign/prec/width/fill for the
+    // allocator sequence EBX/ESI/EDI/EBP (orig sign=EBX,
+    // prec=ESI, width=EDI, fill=EBP; B18R1 sign/width/prec/
+    // fill seats width/prec swapped if sequence-driven).
     register char *sign = signp;
-    register int *width = widthp;
     register int *prec = precp;
+    register int *width = widthp;
     register char *fill = fillp;
     switch (*state) {
     case 0:
@@ -730,10 +760,14 @@ int Func00405770(void *amx, void *nodep)
     // Batch 18: n declared first (orig push ECX slot
     // [EBP-4] for n), register aliases node=ESI/size=EBX/
     // buf=EDI in orig seat order; R9 obj 194 vs orig 185.
+    // Batch 18 R2: declaration order n/size/node/buf for
+    // orig push ECX(n slot)/EBX(size)/ESI(node), EDI(buf)
+    // pushed after the size test (B18R1 n/node/size/buf).
     int n;
+    register int size;
     register CParams29 *node = (CParams29 *)nodep;
-    register int size = node->m_c;
     register char *buf;
+    size = node->m_c;
     if (size <= 0)
         return 0;
     if (node->m_10)
@@ -840,7 +874,11 @@ int Func004062F0(void *amx, void *nodep)
     CParams29 *node = (CParams29 *)nodep;
     int *cell;
     int *cell2;
-    int len;
+    // Batch 18 R2: len lives in the nodep parameter slot
+    // (orig lea EDX,[node slot] for &len, clamp store and
+    // final load hit that slot; frame is sub ESP,8 for
+    // cell/cell2 only).
+    int &len = *(int *)&nodep;
     int result;
     Helper00403100(amx, node->m_8, &cell);
     Helper004031D0((int)cell, &len);
@@ -911,7 +949,11 @@ int Func00406540(void *amx, void *nodep)
 int Func00406850(void *amx, void *nodep)
 {
     CParams29 *node = (CParams29 *)nodep;
-    int *cell;
+    // Batch 18 R2: cell lives in the nodep parameter slot
+    // (orig lea EAX,[node slot] for &cell, cell reloaded
+    // from that slot around the 0x406170 calls; the
+    // push ECX slot is len).
+    int *&cell = *(int **)&nodep;
     int len;
     int start;
     register int count;
@@ -930,10 +972,10 @@ int Func00406850(void *amx, void *nodep)
         char c;
         do {
             i++;
-            // Batch 18: register count + plain count+i (orig
-            // lea EAX,[EDI+ESI] count=EDI base; R9 compound
-            // idx still encoded [ESI+EDI] at +0x73/+0xa2).
-            int idx = count + i;
+            // Batch 18 R2: pointer-cast count+i (orig
+            // lea EAX,[EDI+ESI] count=EDI base; plain integer
+            // count+i still canonicalised to [ESI+EDI]).
+            int idx = (int)((char *)count + i);
             c = *Func00406170(idx, (char *)cell);
             *Func00406170(i, (char *)cell) = c;
         } while (c);
@@ -944,9 +986,11 @@ int Func00406850(void *amx, void *nodep)
         return 1;
     }
     do {
-        int idx = count;
+        int idx;
         i++;
-        idx += i;
+        // Batch 18 R2: same pointer-cast form (orig
+        // lea ECX,[EDI+ESI] at the unpacked loop head).
+        idx = (int)((char *)count + i);
         cell[i] = cell[idx];
     } while (cell[i]);
     return 1;
@@ -1012,10 +1056,13 @@ __declspec(noinline) static int Func00406D10(int len, char *volatile dstp,
                                              short dummy,
                                              const unsigned char *src)
 {
-    // Batch 18: volatile dst param (mangling RAD) +
-    // register alias seats dst=EDI, len=EAX->ESI (orig sub
-    // ESP,0x10, src=EBX slot stored back, a=EDX/b=EAX/
-    // c=EBP/d slot; R9 register len obj 239 vs orig 242).
+    // Batch 18 R2: explicit src/len/dst register aliases
+    // declared in orig push order EBX/ESI/EDI (orig sub
+    // ESP,0x10, push EBX src slot / push ESI len=EAX /
+    // push EDI dst=ECX, src slot stored back each
+    // iteration, a=EDX/b=EAX/c=EBP/d slot).
+    register const unsigned char *s = src;
+    register int n = len;
     register char *dst = dstp;
     // Round 7: locals declared d,c,b,a (obj 240 vs orig 242;
     // orig a=EDX, b=EAX, c=EBP, d in its own stack slot
@@ -1026,30 +1073,31 @@ __declspec(noinline) static int Func00406D10(int len, char *volatile dstp,
     // 240 vs orig 242; orig sub ESP,0x10 frame, len=ESI/
     // dst=EDI, a=EDX/b=EAX/c=EBP/d stack slot).
     int a, b, c, d;
-    if (len > 0x3f)
+    if (n > 0x3f)
         return 0;
     // Round 6: inverted ternary (orig and/jne to the +0x20
     // add with the 0x60 fallthrough; obj je to 0x60).
-    *dst++ = (char)((len & 0x3f) == 0 ? 0x60 : (len & 0x3f) + 0x20);
-    while (len > 0) {
-        a = src[0] >> 2;
-        b = src[0] << 4;
-        if (len > 1) {
-            b |= src[1] >> 4;
-            c = src[1] << 2;
+    *dst++ = (char)((n & 0x3f) == 0 ? 0x60 : (n & 0x3f) + 0x20);
+    while (n > 0) {
+        a = s[0] >> 2;
+        b = s[0] << 4;
+        if (n > 1) {
+            b |= s[1] >> 4;
+            c = s[1] << 2;
         }
-        if (len > 2) {
-            c |= src[2] >> 6;
-            d = src[2];
+        if (n > 2) {
+            c |= s[2] >> 6;
+            d = s[2];
         }
         *dst++ = (char)((a & 0x3f) == 0 ? 0x60 : (a & 0x3f) + 0x20);
         *dst++ = (char)((b & 0x3f) == 0 ? 0x60 : (b & 0x3f) + 0x20);
-        if (len > 1)
+        if (n > 1)
             *dst++ = (char)((c & 0x3f) == 0 ? 0x60 : (c & 0x3f) + 0x20);
-        if (len > 2)
+        if (n > 2)
             *dst++ = (char)((d & 0x3f) == 0 ? 0x60 : (d & 0x3f) + 0x20);
-        src += 3;
-        len -= 3;
+        s += 3;
+        n -= 3;
+        src = s;
     }
     *dst = 0;
     return 1;
@@ -1104,19 +1152,21 @@ __declspec(noinline) static int Func004083A0(char *volatile strp)
             if (ch == quote) {
                 if (*next != quote)
                     break;
-                str[i] = quote;
+                // Batch 18 R2: i + str stores (orig
+                // mov [EAX+EDI],CL, i base / str index).
+                *(i + str) = quote;
                 i++;
                 next++;
                 src++;
             } else {
-                str[i] = ch;
+                *(i + str) = ch;
                 i++;
             }
             next++;
             src++;
         }
     }
-    str[i] = 0;
+    *(i + str) = 0;
     return i;
 }
 

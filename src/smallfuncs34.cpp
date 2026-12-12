@@ -219,15 +219,15 @@ static void Func0048BFC0(unsigned int symbol, CRange34 *rc,
         // and pushed index into edx, same size).
         unsigned int bit = m >> 7;
         match <<= 1;
-        // B18R1: index before bit &= 1 (orig shr eax,7 /
-        // shl ebp,1 / and eax,1 / mov ecx,ebx / and
-        // ecx,ebp; R9 obj scheduled and eax,1 before
-        // shl ebp,1).  Index expression between the
-        // shift and the and gives the scheduler a
-        // dependent chain to interleave, delaying the
-        // and past the shl.
-        unsigned int index = (m >> 8) + ((mask & match) + mask);
+        // B18R2: sequential index chain in orig order
+        // (ecx=mask&match, then ecx+=mask, edx=m>>8,
+        // edx+=ecx; B18R1 single index expression still
+        // mismatched).  bit&=1 between chain steps so
+        // and eax,1 lands after shl ebp,1 as in orig.
+        unsigned int index = mask & match;
         bit &= 1;
+        index += mask;
+        index += m >> 8;
         Func0048BF20(rc, probs + index, bit);
         m <<= 1;
         mask &= ~(m ^ match);
@@ -259,26 +259,19 @@ static unsigned int Func0048C070(unsigned int symbol, unsigned short *probs,
                           unsigned int *prices)
 {
     unsigned int price = 0;
-    symbol |= 0x100;
+    // B18R2: upstream m local instead of mutating the
+    // symbol parameter, plain bit/prob in upstream
+    // order (orig ecx=m, ebx=bit, edi=prob, eax=price;
+    // B18R1 register decl-swap still mismatched, the
+    // parameter copy changes allocator seating).
+    unsigned int m = symbol | 0x100;
     do {
-        // R9: register idx/prob, idx built in two steps
-        // around the prob load (orig ebx=symbol>>7 /
-        // and ebx,1 / edi=symbol>>8 / movzx edi,prob /
-        // neg ebx / sar ebx,4 / and ebx,0x7f / shr edi,4
-        // / xor edi,ebx; R8 unshifted prob was inert --
-        // edi=idx / ebx=prob swap persisted, same size).
-        // B18R1: prob declared before idx, assignments in
-        // orig compute order (orig ebx=bit / edi=prob;
-        // R9 idx-first declaration gave edi=bit /
-        // ebx=prob swap, same size).
-        register unsigned int prob;
-        register unsigned int idx;
-        idx = (symbol >> 7) & 1;
-        prob = probs[symbol >> 8];
-        idx = (unsigned int)((-(int)idx >> 4) & 0x7f);
-        price += prices[(prob >> 4) ^ idx];
-        symbol <<= 1;
-    } while (symbol < 0x10000);
+        unsigned int bit = (m >> 7) & 1;
+        unsigned int prob = probs[m >> 8];
+        price += prices[(prob >> 4) ^
+                        (unsigned int)((-(int)bit >> 4) & 0x7f)];
+        m <<= 1;
+    } while (m < 0x10000);
     return price;
 }
 
@@ -439,19 +432,26 @@ __declspec(noinline) static void Func0048C320(unsigned int *prices,
             (unsigned short *)((char *)probs + 4 + (posState << 4)),
             3, i, prices);
     }
-    for (; i < 0x10; i++) {
-        if (i >= num) {
-            return;
+    // B18R2: hoisted loop bases as in orig (second
+    // loop stores probs+(posState<<4) in the reused
+    // a slot, edi=base+0x104 per iteration; third
+    // loop edi=probs+0x204 hoisted before the loop).
+    {
+        unsigned short *base2 =
+            (unsigned short *)((char *)probs + (posState << 4));
+        for (; i < 0x10; i++) {
+            if (i >= num) {
+                return;
+            }
+            out[i] = c + Func0048C1A0(base2 + 0x82, 3, i - 8,
+                                      prices);
         }
-        out[i] = c + Func0048C1A0(
-            (unsigned short *)((char *)probs + 0x104 +
-                               (posState << 4)),
-            3, i - 8, prices);
     }
-    for (; i < num; i++) {
-        out[i] = b + Func0048C1A0(
-            (unsigned short *)((char *)probs + 0x204), 8, i - 0x10,
-            prices);
+    {
+        unsigned short *base3 = probs + 0x102;
+        for (; i < num; i++) {
+            out[i] = b + Func0048C1A0(base3, 8, i - 0x10, prices);
+        }
     }
 }
 
@@ -619,38 +619,42 @@ static void Func0048C6A0(unsigned int index, CEnc34 *enc, unsigned int *out)
     // cur alone also flipped, but that was with the
     // alias present).
     register unsigned int cur = index;
-#define OPT(i) (((COpt34 *)EP(enc, 0x53c))[i])
-    // B18R1: register next/nextBack (orig push
-    // ebx/ebp/esi, esi=cur, edx=next, ebp=nextBack,
-    // push edi after the loads, nop pad to loop head
-    // at +0x20; R9 obj 208 vs orig 209, pad missing).
-    register unsigned int next = OPT(cur).m_10;
-    register unsigned int nextBack = OPT(cur).m_14;
+    // B18R2: enc-relative base pointers instead of the
+    // OPT struct-array macro (orig edi=cur*0x30+enc
+    // with fields at +0x53c/+0x540/+0x544/+0x548,
+    // eax=next*0x30+enc with stores at +0x54c/+0x550/
+    // +0x53c and next-1 stores at +0x50c/+0x51c/+0x520;
+    // B18R1 register next/nextBack still mismatched).
+    char *curBase = (char *)enc + cur * 0x30;
+    register unsigned int next = EU(curBase, 0x54c);
+    register unsigned int nextBack = EU(curBase, 0x550);
     EI(enc, 0x18) = (int)cur;
     do {
-        if (OPT(cur).m_0 != 0) {
-            OPT(next).m_10 = next - 1;
-            OPT(next).m_14 = 0xffffffff;
-            OPT(next).m_0 = 0;
-            if (OPT(cur).m_4 != 0) {
-                OPT(next - 1).m_0 = 0;
-                OPT(next - 1).m_10 = OPT(cur).m_8;
-                OPT(next - 1).m_14 = OPT(cur).m_c;
+        curBase = (char *)enc + cur * 0x30;
+        if (EU(curBase, 0x53c) != 0) {
+            char *nextBase = (char *)enc + next * 0x30;
+            EU(nextBase, 0x54c) = next - 1;
+            EU(nextBase, 0x550) = 0xffffffff;
+            EU(nextBase, 0x53c) = 0;
+            if (EU(curBase, 0x540) != 0) {
+                EU(nextBase, 0x50c) = 0;
+                EU(nextBase, 0x51c) = EU(curBase, 0x544);
+                EU(nextBase, 0x520) = EU(curBase, 0x548);
             }
         }
         {
-            unsigned int nn = OPT(next).m_10;
-            unsigned int nnBack = OPT(next).m_14;
-            OPT(next).m_10 = cur;
-            OPT(next).m_14 = nextBack;
+            char *nextBase = (char *)enc + next * 0x30;
+            unsigned int nn = EU(nextBase, 0x54c);
+            unsigned int nnBack = EU(nextBase, 0x550);
+            EU(nextBase, 0x54c) = cur;
+            EU(nextBase, 0x550) = nextBack;
             cur = next;
             next = nn;
             nextBack = nnBack;
         }
     } while (cur != 0);
-    *out = OPT(0).m_14;
-    EI(enc, 0x1c) = (int)OPT(0).m_10;
-#undef OPT
+    *out = EU(enc, 0x550);
+    EI(enc, 0x1c) = EI(enc, 0x54c);
 }
 
 // 0x0048dc50 (write end marker)
@@ -661,19 +665,20 @@ __declspec(noinline) void Func0048DC50(CEnc34 *enc, unsigned int posState)
                                            posState) * 2), 1);
     Func0048BF20(rc, EPROB(enc, 0x32588 + EU(enc, 0x44) * 2), 0);
     EU(enc, 0x44) = g_004BF16C[EU(enc, 0x44)];
-    Func0048C490(0, posState, (CLen34 *)EP(enc, 0x32a6c), rc,
-                 EI(enc, 0x64) == 0, (unsigned int *)EP(enc, 0x30d34));
-    Func0048C110(6, rc, EPROB(enc, 0x32768), 0x3f);
+    // B18R2: len/prices locals hoisted before the
+    // C490 call (orig lea ebx,[ebp+0x32a6c] before
+    // xor eax,eax / push check / push esi; B18R1
+    // count-dependency still mismatched).  BED0 args
+    // back to plain literals (orig mov eax,0x1a /
+    // mov ebx,0x3ffffff, esi=rc already seated).
     {
-        // B18R1: value expressed through count (orig
-        // mov eax,0x1a / mov ebx,0x3ffffff; R9 count
-        // local + literal value still loaded ebx
-        // first).  (1<<count)-1 constant-folds to
-        // 0x3ffffff but keeps an IR dependency on
-        // count, so eax=count should schedule first.
-        unsigned int count = 0x1a;
-        Func0048BED0(count, (1u << count) - 1, rc);
+        CLen34 *len = (CLen34 *)EP(enc, 0x32a6c);
+        unsigned int *prices = (unsigned int *)EP(enc, 0x30d34);
+        Func0048C490(0, posState, len, rc, EI(enc, 0x64) == 0,
+                     prices);
     }
+    Func0048C110(6, rc, EPROB(enc, 0x32768), 0x3f);
+    Func0048BED0(0x1a, 0x3ffffff, rc);
     Func0048C150(4, rc, EPROB(enc, 0x32a4c), 0xf);
 }
 
@@ -995,13 +1000,22 @@ void Func0048F000(float w, float x, float y, float z,
     // m10/m01/m20 after each diagonal store, m02
     // after the m10 store, m21/m12 paired late
     // after yz+wx is computed).
+    // B18R2: squares via local copies self-multiplied
+    // at this unit's /Ob2 (orig fld w / fld st(0) /
+    // fmulp, squares kept on the x87 stack; B18R1
+    // const-ref helper still mismatched, parameter
+    // self-assign was only tried at /Ob1 in R5).
     float *p00 = m00;
-    float ww = Sq0048F000(w);
+    float ww = w;
+    ww *= ww;
     float *p11 = m11;
     float *p22 = m22;
-    float xx = Sq0048F000(x);
-    float yy = Sq0048F000(y);
-    float zz = Sq0048F000(z);
+    float xx = x;
+    xx *= xx;
+    float yy = y;
+    yy *= yy;
+    float zz = z;
+    zz *= zz;
     float xy;
     float wz;
     float xz;
@@ -1096,18 +1110,24 @@ void CUnk0048F600::Method()
         // [x],cx and grew the frame 0x118->0x11c, obj 284
         // vs orig 268).  register count for ebx (orig
         // ebx=count / esi=i; R6 count spilled to stack).
-        unsigned short x = m_d5;
+        // B18R2: int x (orig xor ecx,ecx / mov cx,m_d5 /
+        // mov [x],ecx full dword store) and split
+        // player1/player2 locals below (orig ecx=
+        // player1 tested and discarded, eax=player2;
+        // B18R1 pool/i reorder still mismatched).
+        unsigned int x = m_d5;
         bs.Method0044DF40((char *)&x, 0x10, 1);
         {
             count = EI(*(void **)EP(g_004FC438, 8), 0x30d50);
             for (; i <= count; i++) {
+                void *player1;
                 void *player;
                 if ((unsigned short)i >= 1000) {
                     continue;
                 }
-                player = *(void **)EP(pool, 0x24de4 +
-                                            (unsigned short)i * 4);
-                if (!player) {
+                player1 = *(void **)EP(pool, 0x24de4 +
+                                             (unsigned short)i * 4);
+                if (!player1) {
                     continue;
                 }
                 player = *(void **)EP(pool, 0x25d84 +

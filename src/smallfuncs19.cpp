@@ -694,6 +694,13 @@ char *Func00468C80(char *s, char *sub)
     // and q[s-sub] in the inner loop: obj=189 vs orig
     // 152. Named first + p/q should let the visible
     // helper body preserve CL/DL/ECX as in 468d50.
+    // B18R2: hybrid never tried -- named first (R1 scan)
+    // + q[s - sub] inner (R9/R7 form). Lockstep p/q did
+    // not flip: p is an extra pointer claimant and
+    // addressing is [p], but orig is exactly edi=s-sub
+    // hoisted once (mov edi,esi / sub edi,ebp / nop)
+    // with [edi+ecx], q=ecx preserved across calls.
+    // q[s-sub] after q++ is the orig expression.
     char c = *s;
     if (!c)
         return 0;
@@ -708,14 +715,13 @@ char *Func00468C80(char *s, char *sub)
             return 0;
         if ((char)Helper00468C60_19(*s) ==
             (char)Helper00468C60_19(*sub)) {
-            char *p = s;
             char *q = sub;
             for (;;) {
                 char d = q[1];
                 q++;
                 if (!d)
                     return s;
-                if ((char)Helper00468C60_19(*++p) !=
+                if ((char)Helper00468C60_19(q[s - sub]) !=
                     (char)Helper00468C60_19(d))
                     break;
             }
@@ -1006,7 +1012,18 @@ CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
     // [ebp-0x18] with EH state 0 between the stores
     // and state byte 1 before the null test -- the
     // return-value temp shape, not a named local.
-    return new CObj004910C0(a, b, c, d, e);
+    // B18R2: direct return-new inside try/catch-rethrow
+    // (combination untried: R8 try/catch had a named p,
+    // handler inline, 129; R1 direct return has no try).
+    // Orig pushes ebx/esi/edi + esp save [ebp-0x10] with
+    // only esi used -- the _TRY_BEGIN frame shape; a
+    // rethrow-only catch should outline as a funclet
+    // while the return temp/state-1 shape stays.
+    try {
+        return new CObj004910C0(a, b, c, d, e);
+    } catch (...) {
+        throw;
+    }
 }
 #pragma optimize("y", on)
 
@@ -1051,9 +1068,15 @@ CIter0049AE60 CUnk0049AE60::Wrap(CIter0049AE60 first,
     // (orig duplicated tails, jc to the small-string
     // tail; merged MyPtr()+off return gave obj=89 vs
     // orig 95).
-    if (m_18 < 16)
-        return CIter0049AE60((char *)&m_4 + off);
-    return CIter0049AE60(m_4 + off);
+    // B18R2: condition inverted to orig block layout --
+    // cmp [edi+0x18],0x10 / jc small-string tail, large
+    // tail fallthrough first (mov eax,[ebx] / lea ecx,
+    // [eax+esi] / ... / ret 0xc), small tail after it.
+    // R1 if(<16) puts the small tail first / jumps over
+    // the large one, the mirror layout.
+    if (m_18 >= 16)
+        return CIter0049AE60(m_4 + off);
+    return CIter0049AE60((char *)&m_4 + off);
 }
 
 // 0x00482ec0 (remove list entries by id)
@@ -1200,8 +1223,15 @@ CUnk0049B060::CUnk0049B060(int a, int b)
     // store last; no EH state -1 store after the temp
     // string free). Mem-init form gave obj=153 vs
     // orig 144 (+9, the state -1 store class).
-    m_2c = b;
-    m_28 = a;
+    // B18R2: both params pre-loaded into locals (bb
+    // first) before either store -- orig loads eax=b,
+    // edx=a, ecx=SEH-prev, then stores m_2c/m_28/vptr
+    // back to back. Plain body assignments let the
+    // scheduler interleave load/store pairs.
+    int bb = b;
+    int aa = a;
+    m_2c = bb;
+    m_28 = aa;
 }
 
 // 0x0046a0c0 (throw derived exception; orig calls base ctor

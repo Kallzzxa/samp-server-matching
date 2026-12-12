@@ -410,10 +410,14 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // pushed only in main; oid local may claim EDI early
     // and merge the cold epilogue at the end, +13 long
     // jumps).
-    int best = 0xffff;
-    int count;
-    float bestdist;
+    // B18R2: pool load first, decl count/best/bestdist
+    // (orig ESI=pool before AX id cmp, best store sunk
+    // after CMP/MOV EBP,ECX; best local below count,
+    // bestdist reuses the dead id arg slot).
     CPlayerPool32 *pool = g_004FC438->m_8;
+    int count;
+    int best = 0xffff;
+    float bestdist;
     if (id < 2000 && m_2014[id] && pool) {
         bestdist = 100000.0f;
         count = pool->m_30d50;
@@ -600,7 +604,10 @@ struct CStr32 {
     CStr32 &Assign00469D40(const CStr32 &right, unsigned int pos,
                            unsigned int count);
     CStr32 &Assign00469E30(const char *ptr, unsigned int count);
-    __forceinline void _Tidy()
+    // B18R2: throw() tidy (orig catch-all handler has
+    // no EH state reset around the tidy stores; nested
+    // try in catch retained from round 1).
+    __forceinline void _Tidy() throw()
     {
         if (m_cap >= 16) {
             Helper004A1368(m_ptr);
@@ -877,18 +884,22 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     int f0 = f[0];
     int f1 = f[1];
     int f2 = f[2];
-    // Batch 18: decls ret/e0/idx/e1/e2, stores in orig
-    // order e0, ret=1, e1, e2 (R9 sequential init rotated
-    // ret->arg slot, e1->ret local; same size slot diffs).
-    int ret;
-    int e0;
+    // B18R2: decls idx/e0/ret/e1/e2 (orig idx highest
+    // local, e0 middle, ret lowest, e1/e2 in dead e/f
+    // arg slots), stores e0/e1/e2 then ret=1 last so
+    // the ret store sinks between the lookup pushes
+    // (orig store order e0, [pushes], ret=1, e1, e2;
+    // R9 sequential decl-init rotated the slots, R1
+    // ret-first decl order also missed).
     int idx;
+    int e0;
+    int ret;
     int e1;
     int e2;
     e0 = e[0];
-    ret = 1;
     e1 = e[1];
     e2 = e[2];
+    ret = 1;
     if (Helper00401710(this, g_sz004BBEE4, &idx) == 0) {
         Helper00401C50(this, f2);
         Helper00401C50(this, f1);
@@ -961,19 +972,17 @@ int Func00470990(void *amx, int *params)
     g_004FC438->m_40->GetId(&pid, params[1]);
     ip = pid.m_0;
     {
-        // Batch 18: int cell (matched StrParam natives use
-        // int cell; orig cell reuses params arg slot).
-        int cell;
+        // B18R2: cell in the params arg slot itself via
+        // (int *)&params (matched StrParam shape, orig
+        // LEA ECX,[EBP+0xc], params ptr live in EDI for
+        // the tail params[1] reloads; R1 int cell local
+        // took a frame slot).  Combined len/alloca test
+        // as in matched 0x00473d50.
         int len;
-        Helper00403100(amx, params[2], &cell);
-        Helper004031D0(cell, &len);
-        if (len > 0) {
-            str = (char *)_alloca(len + 1);
-            if (str) {
-                Helper00403350(str, cell, 0, len + 1);
-            } else {
-                str = 0;
-            }
+        Helper00403100(amx, params[2], (int *)&params);
+        Helper004031D0((int)params, &len);
+        if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
+            Helper00403350(str, (int)params, 0, len + 1);
         } else {
             str = 0;
         }
@@ -1046,12 +1055,17 @@ int Func004717E0(CDef004717E0 *s)
         Helper00491FA0(g_sz004BE4F8);
         return 0;
     }
-    int n = s->m_0 / 4;
-    // Batch 18: vec as struct copy from s+8 (orig loads
-    // m_c->ECX early, m_10->EDX, m_8->EAX, stores sunk
-    // between Create pushes; field assigns obj -2).
+    // B18R2: vec field assigns in orig load order
+    // m_4 (ECX early), m_8 (EDX), m_0 (EAX, stored
+    // first), n division after the vec loads (orig
+    // CDQ/AND/ADD interleaved with the m_c/m_10 loads,
+    // SAR EDI,2 sunk to just before the Create call;
+    // R1 struct copy and old m_0/m_8/m_4 order missed).
     struct CVec004717E0 { int m_0; int m_4; int m_8; } vec;
-    vec = *(CVec004717E0 *)((char *)s + 8);
+    vec.m_4 = s->m_c;
+    vec.m_8 = s->m_10;
+    vec.m_0 = s->m_8;
+    int n = s->m_0 / 4;
     model = ((CPool004717E0 *)g_004FC438->m_c)
                 ->Create00467530(model, (int)&vec, s->m_14,
                                  s->m_18, s->m_1c, respawn);
@@ -1221,17 +1235,14 @@ int Func00473C80(void *amx, int *params)
         return 0;
     }
     {
-        int cell;
+        // B18R2: cell in params arg slot via (int *)&params
+        // (orig LEA EAX,[EBP+0xc], params live in EDI for
+        // the tail fields; R1 int cell local missed).
         int len;
-        Helper00403100(amx, params[1], &cell);
-        Helper004031D0(cell, &len);
-        if (len > 0) {
-            str = (char *)_alloca(len + 1);
-            if (str) {
-                Helper00403350(str, cell, 0, len + 1);
-            } else {
-                str = 0;
-            }
+        Helper00403100(amx, params[1], (int *)&params);
+        Helper004031D0((int)params, &len);
+        if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
+            Helper00403350(str, (int)params, 0, len + 1);
         } else {
             str = 0;
         }
@@ -1300,18 +1311,22 @@ int Func00474240(void *amx, int *params)
     // params=EBP (obj 222 vs orig 220); R7 char[32]
     // after s was 237, R6 struct after s 222/EBP.
     char *s = Helper0048F870(*(unsigned short *)&params[1]);
-    // Batch 18: struct buffers + widened ushort lvalue
-    // (orig XOR EAX / MOV AX,[params+4]; interleaved
-    // ECX/EDX zero stores, s=ESI sunk into stores).
-    struct CBuf00474240 { int m[8]; } b1 = {0};
-    struct CBuf00474240 b2 = {0};
+    // B18R2: plain char buffers + explicit memsets
+    // (orig interleaved ECX/EDX dword zero stores for
+    // both 32-byte buffers, MOV ESI,EAX/TEST sunk into
+    // the store sequence; R1 struct ={0} and R9 int[8]
+    // ={0} both missed, char[32] ={0} was 237 in R7).
+    char b1[32];
+    char b2[32];
+    memset(b1, 0, sizeof(b1));
+    memset(b2, 0, sizeof(b2));
     if (s) {
         char *colon = Helper0049F8C0(s, ':');
         if (colon) {
-            Helper004A1970((char *)&b1, s, colon - s);
-            strcpy((char *)&b2, colon + 1);
-            Helper0046FCB0(amx, params[2], (char *)&b1, params[3]);
-            Helper0046FCB0(amx, params[4], (char *)&b2, params[5]);
+            Helper004A1970(b1, s, colon - s);
+            strcpy(b2, colon + 1);
+            Helper0046FCB0(amx, params[2], b1, params[3]);
+            Helper0046FCB0(amx, params[4], b2, params[5]);
             return 1;
         }
     }
@@ -1337,7 +1352,11 @@ int Func004756B0(void *amx, int *params)
     // cold block also at the end.  Pid-local tail
     // below already matches orig shape.
     if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
-    struct CVec004756B0 { int m_0; int m_4; int m_8; } v1, v2;
+    // B18R2: v2 declared before v1 (orig v2 slots below
+    // v1 slots, stores still v1 fields then v2 fields;
+    // joint v1,v2 declaration missed).
+    struct CVec004756B0 { int m_0; int m_4; int m_8; } v2;
+    struct CVec004756B0 v1;
     v1.m_0 = params[3];
     v1.m_4 = params[4];
     v1.m_8 = params[5];
@@ -1407,15 +1426,16 @@ int Func00475830(void *amx, int *params)
     }
     {
         int *vec = obj->Method0049D8C0();
-        // Batch 18: int cell (orig cell reuses amx arg
-        // slot, PUSH EDI late; obj +1).
-        int cell;
-        Helper00403100(amx, params[3], &cell);
-        *(int *)cell = vec[0];
-        Helper00403100(amx, params[4], &cell);
-        *(int *)cell = vec[1];
-        Helper00403100(amx, params[5], &cell);
-        *(int *)cell = vec[2];
+        // B18R2: cell in the amx arg slot via (int *)&amx
+        // (orig LEA EAX,[ESP+0x14] = amx slot, amx live
+        // in EDI loaded after the vec call; R1 int cell
+        // local took a frame slot, obj +1).
+        Helper00403100(amx, params[3], (int *)&amx);
+        *(int *)amx = vec[0];
+        Helper00403100(amx, params[4], (int *)&amx);
+        *(int *)amx = vec[1];
+        Helper00403100(amx, params[5], (int *)&amx);
+        *(int *)amx = vec[2];
         return 1;
     }
 }

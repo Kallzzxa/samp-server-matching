@@ -356,22 +356,20 @@ struct CUnk004845A0 {
 
 void CUnk004845A0::Wrap(float f)
 {
-    // B18: clamp a distinct float local g (address never
-    // taken, so it can live purely in st0) and store the
-    // scaled int into f's own slot. Clamping f itself
-    // (obj 96 vs orig 92) homes f because &f is taken
-    // later, costing a reload/store pair; orig keeps the
-    // clamped value in st0 through fadd [mem] / fmul
-    // [mem] / ftol, then stores eax into f's slot after
-    // push 1 / push 16 and lea's that slot.
-    float g = f;
-    if (g < g_004BEF1C) {
-        g = g_004BEF1C;
-    } else if (g > g_004BE484) {
-        g = g_004BE484;
+    // B18R2: clamp f itself (its address is never taken,
+    // so it stays in st0 through fadd/fmul/ftol) and put
+    // the scaled int in a distinct local v. B18's g copy
+    // plus *(int *)&f still homed f for the &f; orig
+    // stores eax into f's slot only after push 1 /
+    // push 16 and lea's that slot -- the delayed homing
+    // of a dead-param-slot-reusing v, not of f itself.
+    if (f < g_004BEF1C) {
+        f = g_004BEF1C;
+    } else if (f > g_004BE484) {
+        f = g_004BE484;
     }
-    *(int *)&f = (int)((g + g_004BE484) * g_004BEF18);
-    Wrap2((int *)&f, 16, 1);
+    int v = (int)((f + g_004BE484) * g_004BEF18);
+    Wrap2(&v, 16, 1);
 }
 
 // 0x004891b0 / 0x0049f070 (pool element float getter, element size 0x3d)
@@ -402,29 +400,34 @@ struct CUnk0049F070 {
 float CUnk004891B0::Wrap(int id)
 {
     int idx = Find(id);
-    // B18: nested ternary. Same-size diff showed obj
-    // inverting to jne + success fld fallthrough with
-    // the default out-of-line; orig is jl default /
-    // imul / cmp type,3 / je success, default fld as
-    // fallthrough, success fld out-of-line, each with
-    // its own pop/ret. A ternary whose false arm is the
-    // default in both nests should keep je-to-success
-    // instead of the compiler inverting it to jne.
-    return idx < 0 ? g_004B2700
-                   : (m_arr[idx].m_2d == 3 ? m_arr[idx].m_35
-                                            : g_004B2700);
+    // B18R2: two early returns of the same default.
+    // Orig is jl default / imul / mov ecx,[eax+esi+0x2d]
+    // / add eax,esi / cmp ecx,3 / je success, default
+    // fld fallthrough, success fld [eax+0x35] out-of-line
+    // -- the merged duplicate-default block of
+    // if/if/return. B18's nested ternary (and the older
+    // && form) inverted to jne + success fallthrough.
+    if (idx < 0) {
+        return g_004B2700;
+    }
+    if (m_arr[idx].m_2d == 3) {
+        return m_arr[idx].m_35;
+    }
+    return g_004B2700;
 }
 
 float CUnk0049F070::Wrap(int id)
 {
     int idx = Find(id);
-    // B18: same nested-ternary idiom as twin 0x004891b0
-    // (identical diff pattern: obj jne + success fld
-    // fallthrough, orig je success out-of-line with the
-    // default fld as fallthrough).
-    return idx < 0 ? g_004B2700
-                   : (m_arr[idx].m_2d == 3 ? m_arr[idx].m_35
-                                            : g_004B2700);
+    // B18R2: same duplicate-default early-return idiom
+    // as twin 0x004891b0 (identical orig layout).
+    if (idx < 0) {
+        return g_004B2700;
+    }
+    if (m_arr[idx].m_2d == 3) {
+        return m_arr[idx].m_35;
+    }
+    return g_004B2700;
 }
 
 // 0x0048ed50 / 0x0048edc0 (vector bounds checks, cdecl)
@@ -879,15 +882,25 @@ int Func00481BE0(void *amx, int *params)
 // edi, j = i the mov eax,edx copy into the volatile
 // register, and the bare dst parameter the late
 // esi/ecx reloads.
-void __stdcall Func00496C30(char *dst, int unused, char *src)
+struct CUnk00496C30 {
+    void Wrap(char *dst, int unused, char *src);
+};
+
+void CUnk00496C30::Wrap(char *dst, int unused, char *src)
 {
-    // B18: no explicit len guard -- orig's jz empty path
-    // (dst reloaded into ecx, [eax+ecx]=0, esi never
-    // pushed) is the compiler's own zero-trip guard for
-    // the rotated loop, with the terminator store copied
-    // into both paths. The explicit if/else form (obj 83
-    // vs orig 93) lost exactly the 3+7 loop-alignment
-    // pads; the plain rotated loop should restore them.
+    // B18R2: out-of-line member definition (units row
+    // ?Func00496C30@@YGXPADH0@Z ->
+    // ?Wrap@CUnk00496C30@@QAEXPADH0@Z). Call sites in
+    // smallfuncs22 are member calls with this in ecx;
+    // ecx is unused in orig but a live thiscall this
+    // still steers allocation (cl in the loop, dst
+    // reloaded into ecx on the empty path) in a way the
+    // free __stdcall form (B18 plain rotated loop) did
+    // not reproduce. Earlier missing-sym rounds used
+    // in-class/anchored forms; an out-of-line definition
+    // emits its COMDAT like the other Wrap members.
+    // Body unchanged from B18: no explicit len guard,
+    // len first, i, then j = i, bare dst parameter.
     int len = strlen(src);
     int i = 0;
     int j = i;
@@ -927,12 +940,24 @@ int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
     // and ic=eax. With no aa/bb aliases and each counter
     // born at its loop, b's load should sink past the
     // first trim and ic should stay in volatile eax.
+    // B18R2: explicit end-pointer walks for the trims
+    // (twin A/B vs 0x0049b970's for-loop form). Orig
+    // lea eax,[ebp+0xc] / cmp [eax],0 / jne / dec edi /
+    // sub eax,4 / test edi / ja is a walking pointer,
+    // not an index strength reduction; B18's a[na-1]
+    // index form still mismatched. Volatile out kept.
     unsigned int na = 4;
-    while (na > 0 && a[na - 1] == 0)
+    unsigned int *pa = a + 3;
+    while (na > 0 && *pa == 0) {
         na--;
+        pa--;
+    }
     unsigned int nc = 4;
-    while (nc > 0 && b[nc - 1] == 0)
+    unsigned int *pb = b + 3;
+    while (nc > 0 && *pb == 0) {
         nc--;
+        pb--;
+    }
     unsigned int ia = 0;
     while (ia < na && a[ia] == 0)
         ia++;
@@ -957,24 +982,28 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
     // na=edi, trims a, then b=ebx, nc=edx, trims b,
     // then ia=esi, ic=eax zeroed late. Declaring bb
     // after the a-trim should sink b's load to match.
-    struct CBig0049B970 {
-        unsigned int m_0[3];
-    };
-    CBig0049B970 *aa = (CBig0049B970 *)a;
-    unsigned int na = 3;
-    while (na > 0 && aa->m_0[na - 1] == 0)
-        na--;
-    CBig0049B970 *bb = (CBig0049B970 *)b;
-    unsigned int nc = 3;
-    while (nc > 0 && bb->m_0[nc - 1] == 0)
-        nc--;
-    unsigned int ia = 0;
-    while (ia < na && aa->m_0[ia] == 0)
-        ia++;
-    unsigned int ic = 0;
-    while (ic < nc && bb->m_0[ic] == 0)
-        ic++;
-    return Helper0049B7C0((unsigned int *)aa, (unsigned int *)bb,
+    // B18R2: for-loop counters, plain a/b (twin A/B vs
+    // 0x0049b8f0's end-pointer walks). B18's struct-cast
+    // aliases still mismatched; orig lea eax,[ebp+8]
+    // trim + [ebp+esi*4] forward scan is also the
+    // rotation of for (na = 3; na > 0 && a[na-1] == 0;
+    // na--) with each counter born in its for header,
+    // which should keep na=edi, nc=edx, ia=esi, ic=eax
+    // and sink b's load past the first trim. Volatile
+    // out kept for the mov+push at the call.
+    unsigned int na;
+    for (na = 3; na > 0 && a[na - 1] == 0; na--)
+        ;
+    unsigned int nc;
+    for (nc = 3; nc > 0 && b[nc - 1] == 0; nc--)
+        ;
+    unsigned int ia;
+    for (ia = 0; ia < na && a[ia] == 0; ia++)
+        ;
+    unsigned int ic;
+    for (ic = 0; ic < nc && b[ic] == 0; ic++)
+        ;
+    return Helper0049B7C0(a, b,
                           out, (int)ia, (int)na, (int)ic,
                           (int)nc);
 }
@@ -1479,9 +1508,18 @@ void Func004AD56B(int *volatile dst, int *src)
     // condition is --n is the form that strength-reduces
     // dst to the diff and materialises the count in edx
     // via push/pop under optimize("s").
+    // B18R2: non-volatile aliases, src alias first.
+    // B18 incremented the volatile dst parameter itself,
+    // forcing a store back to dst's stack slot every
+    // iteration; orig has no slot traffic -- src walks
+    // in eax, dst is the ecx diff, push 3/pop edx count.
+    // Volatile dst now only delays its single load
+    // behind src's (eax=[esp+8] before ecx=[esp+4]).
+    int *s = src;
+    int *d = dst;
     int n = 3;
     do {
-        *dst++ = *src++;
+        *d++ = *s++;
     } while (--n);
 }
 

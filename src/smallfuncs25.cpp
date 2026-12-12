@@ -302,41 +302,27 @@ int CUnk0049DCC0::Wrap(float t)
     // Flag declared before retval + plain field assignments
     // (the vec struct copy addressed through EAX/ECX+0x3a
     // and retval never got a callee-saved register).
-    // Batch 18: flag/copy union (orig copies through EDX,
-    // the flag register; obj copied through EAX, 2-byte diff).
-    union {
-        unsigned char b;
-        int i;
-    } flag;
-    flag.b = m_96;
+    // Batch 18 R2: plain flag + plain int tmp copies, no
+    // union and no volatile (orig flag in DL, copies
+    // strict load/store through EDX x3 once DL is dead,
+    // mov eax,1 between the third load and store; R1
+    // flag/copy union with volatile copies still copied
+    // through EAX, 2-byte diff).  Single return kept.
+    unsigned char flag = m_96;
     int retval = 0;
-    if (flag.b & 1) {
+    if (flag & 1) {
         t *= m_98;
         float d = Method0049D8D0();
         if (t >= d) {
-            flag.b &= ~1;
-            m_96 = flag.b;
-            // Round 8 single-return form fixed the size
-            // (166) and the ESI retval, but the copies
-            // interleaved through EAX/EDX (load 86, load 8a,
-            // store 3a, load 8e, store 42, store 3e, mov
-            // eax,1 last).  Orig is strict load/store through
-            // EDX x3 with mov eax,1 between the third load
-            // and store.  Round 9: volatile on both sides of
-            // all three copies (round 4 fixed the order but
-            // flipped registers when retval was not yet in
-            // ESI; now ESI is claimed and DL is dead after
-            // the flag store, so EDX is the copy register),
-            // retval = 1 sequenced inside the third copy's
-            // comma so mov eax,1 lands between its volatile
-            // load and store.  Single return kept.
-            flag.i = *(volatile int *)&m_86;
-            *(volatile int *)&m_3a = flag.i;
-            flag.i = *(volatile int *)&m_8a;
-            *(volatile int *)&m_3e = flag.i;
-            flag.i = *(volatile int *)&m_8e;
+            flag &= ~1;
+            m_96 = flag;
+            int tmp = *(int *)&m_86;
+            *(int *)&m_3a = tmp;
+            tmp = *(int *)&m_8a;
+            *(int *)&m_3e = tmp;
+            tmp = *(int *)&m_8e;
             retval = 1;
-            *(volatile int *)&m_42 = flag.i;
+            *(int *)&m_42 = tmp;
         } else {
             float r = 1.0f / (d / t);
             m_3a = (m_86 - m_3a) * r + m_3a;

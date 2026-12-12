@@ -336,11 +336,13 @@ int CUnk0045C8F0::Pop()
     // decrement after (orig MOV EAX,[ECX+8] / MOV
     // EDX,[ECX+4] / MOV EAX,[EDX+EAX*4-4] / DEC [ECX+8];
     // pre-decrement subscript obj did DEC EAX + store).
+    // B18R2: post-decrement in the subscript itself
+    // (orig MOV EAX,[ECX+8] / MOV EDX,[ECX+4] / MOV
+    // EAX,[EDX+EAX*4-4] / DEC [ECX+8]; R1 volatile
+    // dec-after-load and R9 pre-decrement both missed).
     if (!m_count)
         return Fail004A12F1(0x154);
-    int r = m_p[m_count - 1];
-    (*(volatile unsigned int *)&m_count)--;
-    return r;
+    return m_p[m_count-- - 1];
 }
 
 // 0x0046a890

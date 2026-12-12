@@ -285,14 +285,19 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                       *(volatile DWORD *)&pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK);
             goto cleanup;
         }
-        if (pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES) {
+        // Batch 18 R2: volatile flags loads force orig
+        // test dword ptr [esi+4],0x10000 / 0x20000 memory
+        // tests (imm NULL stores in the else branches then
+        // have no cmp-reg,ebx zero-register use keeping
+        // ebx=0 alive; obj 345 vs orig 360).
+        if (*(volatile DWORD *)&pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES) {
             pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
             pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
         } else {
             ClearAmxCallbacks(pPluginData);
         }
 
-        if (pPluginData->dwSupportFlags & SUPPORTS_PROCESS_TICK) {
+        if (*(volatile DWORD *)&pPluginData->dwSupportFlags & SUPPORTS_PROCESS_TICK) {
             pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
         } else {
             ClearProcessTick(pPluginData);

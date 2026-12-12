@@ -195,12 +195,13 @@ void CUnk004940D0::Wrap()
 }
 
 // ---- std::string-shaped member (VC7.1 SSO layout, 0x1c bytes) ----
-struct CStr22 {
-    // Round 7: real VC7.1 std::string layout (allocator dword
-    // at 0, buf +4, size +0x14, cap +0x18, sizeof 0x1c) --
-    // EH funclets 4b1710/1b/40/4b add 0x10/0x2c to this and
-    // jmp the out-of-line string dtor 0x00490740, so the two
-    // strings sit at 0x10/0x2c with no int between them.
+// Batch 18 R2: Dinkumware shape -- _String_val base ctor
+// sets cap/size, derived basic_string ctor body sets
+// buf[0].  The base/derived boundary is the fresh lever
+// for orig 481450's this-spill sinking between the first
+// string's size store and buf[0] store (R1 volatile
+// cap/size in a flat ctor did not move the spill).
+struct CStrBase22 {
     int m_alloc;
     union {
         char m_buf[16];
@@ -208,16 +209,23 @@ struct CStr22 {
     };
     unsigned int m_size;
     unsigned int m_cap;
+    __forceinline CStrBase22() throw() {
+        m_cap = 15;
+        m_size = 0;
+    }
+};
+
+struct CStr22 : CStrBase22 {
+    // Round 7: real VC7.1 std::string layout (allocator dword
+    // at 0, buf +4, size +0x14, cap +0x18, sizeof 0x1c) --
+    // EH funclets 4b1710/1b/40/4b add 0x10/0x2c to this and
+    // jmp the out-of-line string dtor 0x00490740, so the two
+    // strings sit at 0x10/0x2c with no int between them.
     // Round 9: throw() string ctor (orig 481450 sinks the
     // this-spill after the first string's cap/size stores and
     // the state-0 store after the second string's cap/size;
     // obj R8 stored spill/state-0 up front, same size).
     __forceinline CStr22() throw() {
-        // Batch 18: volatile cap/size stores (orig this-spill
-        // sinks between size store and buf[0] store; obj hoisted
-        // the spill ahead of cap/size, same size).
-        *(volatile unsigned int *)&m_cap = 15;
-        *(volatile unsigned int *)&m_size = 0;
         m_buf[0] = 0;
     }
     // Round 8: Dinkumware _THROW0 dtor.  Orig 481510 sets EH
@@ -847,7 +855,11 @@ struct CUnk004844B0 {
         // 1/0x10 and mov ecx,esi, as in writes 2/3; writing
         // &v directly in R5 let the first store sink ahead of
         // push 0x10 (same size, +0x90 scheduling only).
-        int x = v;
+        // Batch 18 R2: volatile temp for writes 2/3 (orig
+        // lea temp / push temp / mov ecx,esi / store temp;
+        // R1 volatile b-slot store alone left writes 2/3
+        // scheduling off, same size).
+        volatile int x = v;
         Write((char *)&x, 16, 1);
     }
     void Wrap(float a, float b, float c, float d);
@@ -952,12 +964,18 @@ void CUnk00487730::Wrap()
         int y = m_2ff3.m_4;
         m_84.m_8 = z;
         m_2cfd.m_8 = z;
+        // Batch 18 R2: m_3022/m_2cf9 stores sequenced
+        // between the z pair and the x/y pairs (orig
+        // push 0 / mov ecx,esi for Method00484290 sits
+        // there, with m_3022/m_2cf9 stores after x/y;
+        // R1 volatile z load alone did not hoist the
+        // arg setup, same size).
+        m_3022 = 0;
+        m_2cf9 = 1;
         m_84.m_0 = x;
         m_84.m_4 = y;
         m_2cfd.m_0 = x;
         m_2cfd.m_4 = y;
-        m_3022 = 0;
-        m_2cf9 = 1;
         Method00484290(0);
         Method00483630(8);
     }
@@ -1017,21 +1035,10 @@ struct CUnk00483AA0 {
 };
 #pragma pack(pop)
 
-// Batch 18: shaped same-TU dummy bodies (orig mov ecx,this
-// sits between the arg pushes at both notify sites; obj put
-// it after both pushes, same size).
-__declspec(noinline) void CPool00483AA0::Method00467860(
-    int id, unsigned short playerid)
-{
-    m_3f54[id] = (void *)(int)playerid;
-}
-
-__declspec(noinline) void CSub00483AA0A::Method0046ECA0(
-    int id, int playerid)
-{
-    m_0 = id + playerid;
-}
-
+// Batch 18 R2: shaped dummy bodies removed again (they
+// let the caller trust ECX/EDX preservation the orig
+// external callees do not offer); the pid local below is
+// the fresh lever for mov ecx,this between the pushes.
 void CUnk00483AA0::Wrap(int id, unsigned char flag)
 {
     // Round 9: pool/subA as references (orig mov ecx,ebp /
@@ -1064,7 +1071,12 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // Get site and added reloads, 234 vs 224.  R6 locals
     // still had the pid local, which scheduled mov ecx
     // after both pushes).
-    pool.Method00467860(id, m_2d53);
+    // Batch 18 R2: named ushort pid local (orig xor ecx /
+    // mov cx,pid / push ecx / mov ecx,pool / push id;
+    // field-form pid in R1 scheduled mov ecx,pool after
+    // both pushes, same size).
+    unsigned short pid = m_2d53;
+    pool.Method00467860(id, pid);
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -1474,8 +1486,15 @@ struct CIter00482A60 {
 struct CPair00482A60 {
     CNode00482A60 *m_first;
     unsigned char m_second;
+    // Batch 18 R2: body assignments second-then-first
+    // (orig first-insert and found returns store
+    // [sret+4] before [sret]; member-init order in R1
+    // stored first-then-second, same size).
     CPair00482A60(CIter00482A60 f, unsigned char sec)
-        : m_first(f.m_0), m_second(sec) {}
+    {
+        m_second = sec;
+        m_first = f.m_0;
+    }
 };
 
 struct CUnk00482A60 {
@@ -1648,14 +1667,19 @@ struct CMap00483490 {
         // working node both live (orig root in EBP pushed in the
         // prologue, working node in EDI, mov ebp,edi per round;
         // single-variable forms pushed EBP late inside, -4).
-        // Batch 18: faithful _Node form (orig root=EBP,
-        // _Node=EDI, mov edi,ebp before the isnil test,
-        // mov ebp,edi at loop end; obj -2).
-        CNode00482A60 *node;
-        for (; !root->m_isnil; root = node) {
-            Method00482730(root->m_right);
-            node = root->m_left;
-            Helper004A1368(root);
+        // Batch 18 R2: do-while _Node form (orig root=EBP,
+        // _Node=EDI, initial isnil cmp on root then
+        // mov edi,ebp, loop-end isnil cmp on _Node with
+        // mov ebp,edi before the back-edge; R1 for-form
+        // tested root at the loop head, obj -2).
+        CNode00482A60 *node = root;
+        if (!node->m_isnil) {
+            do {
+                Method00482730(node->m_right);
+                node = node->m_left;
+                Helper004A1368(root);
+                root = node;
+            } while (!node->m_isnil);
         }
     }
     __forceinline void ClearInline()
@@ -1748,12 +1772,11 @@ CNode00490520 *CUnk00490520::Wrap(CKey00490520 *key)
     // node=EBX, size copy in EBP, 177 vs 180).
     CNode00490520 *node = m_head->m_parent;
     CNode00490520 *result = m_head;
-    // Batch 18: early-return form (orig jnz to the shared
-    // epilogue; obj -1).
-    if (node->m_isnil) {
-        return result;
-    }
-    {
+    // Batch 18 R2: positive guard around the loop (orig
+    // jnz to the shared epilogue before the key loads,
+    // loop head reached by jmp with the kbuf slot reload
+    // on the back edge; R1 early-return form was obj -1).
+    if (!node->m_isnil) {
         // Round 6: manual compare (R4 shape, 171) with the key
         // cap/buf in volatile locals so they home to stack
         // slots and reload per iteration as in orig (sub
@@ -1819,17 +1842,18 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b, int c, int d,
     // after the scan (orig this=EBX, id=ESI, s=EDI loaded
     // at +0x38; R8 str local + early elem spilled this to
     // a stack slot, 224 vs 208).
-    unsigned short id = 0;
-    do {
+    // Batch 18 R2: plain for-scan (orig movzx eax,si /
+    // test slot / inc esi / cmp si,0x400 / jc, exit
+    // cmp si,0x400 / or ax,0xffff; R1 do-while with
+    // explicit widening was obj +1).
+    unsigned short id;
+    for (id = 0; id < 1024; id++) {
         if (!m_8400[id]) {
             break;
         }
-        id++;
-        // Batch 18: explicit ushort widening in the scan
-        // test (orig cmp si,0x400; obj +1).
-    } while ((unsigned short)id < 1024);
-    if ((unsigned short)id == 1024) {
-        return 0xffff;
+    }
+    if (id == 1024) {
+        return (unsigned short)-1;
     }
     // Round 9: calloc result in a buf local, elem taken
     // after the calloc (orig movzx ebp,si after the calloc,
@@ -2113,9 +2137,11 @@ CUnk00492E90::CUnk00492E90(char *s, int a, int c, unsigned char d,
     if (strlen(str) >= 32) {
         str[31] = zero;
     }
-    // Batch 18: dest as (char *)self + 1 (orig lea
-    // esi,[edx+1] / sub esi,edi inline copy; obj +2).
-    strcpy((char *)self + 1, str);
+    // Batch 18 R2: named dest local (orig lea
+    // esi,[edx+1] / mov eax,edi / sub esi,edi inline
+    // copy; R1 cast-expression dest was obj +2).
+    char *dest = (char *)self + 1;
+    strcpy(dest, str);
     // Round 9: c stored before m_1351 (orig loads a/c up
     // front, stores a, load/store e, cmp d/sete/inc, stores
     // c from ECX, loads f, then 1351/1352/1353/f).

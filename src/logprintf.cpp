@@ -123,13 +123,15 @@ double GetElapsedTime()
     // should duplicate across the init-guard branch instead
     // of cross-jumping into a spill.
     static double prev_time = cur_sec;
-    // Batch 18 R1: comma-sequenced delta/store/return; plain
-    // and helper forms both tail-merged to 264 vs orig 272
-    // (orig duplicates fld st(1)/fsubrp/fxch/fstp prev_time
-    // on init and steady paths). Also proposing /Ob1 unit
-    // flag for this row (see report).
-    double delta;
-    return delta = cur_sec - prev_time, prev_time = cur_sec, delta;
+    // Batch 18 R2: revert R1 comma form to the plain
+    // delta/store/return, now under the new /Ob1 unit flag
+    // (plain form tail-merged to 264 vs orig 272 only ever
+    // ran /Ob2; /Ob1 weaker cross-jumping should duplicate
+    // the fld st(1)/fsubrp/fxch/fstp prev_time tail across
+    // the static-init guard as orig does).
+    double delta = cur_sec - prev_time;
+    prev_time = cur_sec;
+    return delta;
 }
 
 // 0x00492380

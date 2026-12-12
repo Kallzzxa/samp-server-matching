@@ -107,7 +107,13 @@ struct CPool004715D0 {
         if (id >= 2000) {
             return 0;
         }
-        if (!m_2014[id]) {
+        // B18R2: explicit e temporary (B18 tested
+        // m_2014[id] in place). Orig push esi / mov
+        // esi,[eax+ecx*4+0x2014] / test esi,esi / pop esi
+        // / jz fail, then the m_3f54 load -- a named e
+        // that dies before the obj load, seated in esi.
+        void *e = m_2014[id];
+        if (!e) {
             return 0;
         }
         return m_3f54[id];
@@ -382,9 +388,13 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 // register params was inert (128 both rounds).
 void Func0046D2A0(char **volatile out, int *rem, const int *s, int width)
 {
+    // B18R2: declaration order o, p, n matching orig
+    // instruction order (ebx=out / ecx=*ebx / push esi /
+    // esi=s / xor eax,eax); B18 declared n between o
+    // and p, zeroing eax before the *out load.
     register char **o = out;
-    int n = 0;
     register char *p = *o;
+    int n = 0;
     if (!s) {
         return;
     }
@@ -414,10 +424,12 @@ void Func0046D2A0(char **volatile out, int *rem, const int *s, int width)
             *p++ = (char)*s++;
         } while (--i != 0);
     }
-    while (pad > 0) {
-        if (*r == 0) {
-            break;
-        }
+    // B18R2: pad loop as while-&& (orig test pad,jle /
+    // mov eax,[edi] / test eax,jz exit / dec eax /
+    // store / dec pad / store ' ' / inc p / test pad,
+    // jg head is the && rotation; B18's if-break inside
+    // while costs an extra jump to the exit).
+    while (pad > 0 && *r != 0) {
         (*r)--;
         pad--;
         *p++ = ' ';
@@ -894,21 +906,20 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
         }
     }
     CIter004827F0 p(y);
-    // B18: explicit copy-construction on both returns
-    // (obj 81 vs orig 104; the empty dtor did not block
-    // NRVO elision). Orig homes p in the key slot and e
-    // in a push-ecx slot, then lea eax,[slot] / mov
-    // edx,[eax] / mov [retptr],edx in each return block
-    // -- an inlined copy ctor taking the local by
-    // reference. Returning CIter(p)/CIter(e) should
-    // materialise that copy instead of eliding p/e
-    // straight into *retptr.
-    if (p.m_node == m_4 ||
-        (unsigned int)*key < (unsigned int)p.m_node->m_key) {
-        CIter004827F0 e(m_4);
-        return CIter004827F0(e);
-    }
-    return CIter004827F0(p);
+    // B18R2: ternary return, Dinkumware _Tree::find
+    // shape (p == end() || key < p->key ? end() : p).
+    // Orig je/jc to the end block (e in the push-ecx
+    // slot) with the p copy block fallthrough first,
+    // p homed in the key slot, lea+load copy to
+    // *retptr in both blocks. B18's if/return-copy form
+    // puts the e block first; the ternary keeps the
+    // p-return fallthrough and materialises end() as
+    // the out-of-line CIter(m_4) temporary.
+    return (p.m_node == m_4 ||
+            (unsigned int)*key <
+                (unsigned int)p.m_node->m_key)
+               ? CIter004827F0(m_4)
+               : p;
 }
 
 // 0x004841a0 (token class switch)
@@ -1356,16 +1367,20 @@ int Func004A3359(char *buf, const char *fmt, void *args)
 // 0x0049f768 (atol)
 long Func0049F768(const char *str)
 {
-    // B18: register hint on s only, declared before loc
-    // (same-size diff: obj loc=ESI,s=EDI; orig loc=EDI,
-    // s=ESI, visible at +0x8/+0xb/+0x18/+0x1a). R9 kept
-    // the only hint on loc and stayed swapped; s is the
-    // longer-lived pointer and should claim ESI first.
-    register const unsigned char *s = (const unsigned char *)str;
-    CLoc0049F768 *loc = Helper004A577D()->m_64;
+    // B18R2: register hints on both, loc declared and
+    // seated first, s only after the loc setup (orig
+    // push esi/push edi, loc=edi from the helper calls,
+    // then mov esi,[esp+0xc] for str). B18 hinted s
+    // alone before loc and the pair stayed swapped
+    // (obj loc=esi,s=edi vs orig loc=edi,s=esi);
+    // declaration order should claim edi for loc and
+    // esi for s.
+    register CLoc0049F768 *loc = Helper004A577D()->m_64;
     if (loc != g_004EC39C) {
         loc = Helper004A5709();
     }
+    register const unsigned char *s =
+        (const unsigned char *)str;
     for (;;) {
         int c = *s;
         int r;

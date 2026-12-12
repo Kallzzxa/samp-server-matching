@@ -210,7 +210,8 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // mov [edi+4],ebx wrap stores) and spills it to the
     // i slot at priority entry (frame 0x2c).  TU split
     // (round 9) alone was inert: still 1590 vs orig 1595.
-    unsigned int i = 0;
+    // Batch 18 R2: i scoped to the priority for-loop
+    // (see loop below); no function-scope i.
 
     maxBits = mtuSize - 0x1c;
     if (m_484.Get())
@@ -304,7 +305,16 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     }
 
     // Drain the 4 priority queues.
-    for (; i < 4; i++) {
+    // Batch 18 R2: for-scoped unsigned i.  Function-scope
+    // i=0 + no-init (R1) and function-scope i + for-init
+    // (round 8) both gave obj 1590/frame 0x28 with no EBX
+    // zero: the allocator proves the zero dead until
+    // priority entry.  A loop-scoped i has no pre-loop
+    // lifetime at all, so its zero is a pure loop-entry
+    // constant the allocator can hoist into dead EBX
+    // across the ACK arms/resend loop (orig mov ebx,0 /
+    // xor ebx,ebx, spill at priority entry, frame 0x2c).
+    for (unsigned int i = 0; i < 4; i++) {
         CQueue45 *q = &m_68[i];
         while (QueueSize45(q) > 0) {
             int size;

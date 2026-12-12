@@ -270,6 +270,15 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         return true;
 
     bool hasAcks = false;
+    // B18R2: packet/extracted declarations hoisted to the
+    // scopes of acksLimit/pluginTime (assignments stay in
+    // place).  Orig shares acksLimit/packet [esp+0x14] and
+    // pluginTime/extracted [esp+0x30], frame 0x154; obj
+    // frame 0x15c with packet/extracted in own slots.
+    // R9 anonymous unions forcing the sharing FALSIFIED
+    // (2611 -> 2627); same-scope disjoint live ranges are
+    // the non-union lever for VC7.1 slot sharing.
+    CPacket0045F7F0 *packet;
     int messageHoleLimit = Func00491DE0();
     int messagesLimit = Func00491DF0();
     // B18: R9 anonymous unions (acksLimit/packet and
@@ -356,7 +365,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         }
     }
 
-    CPacket0045F7F0 *packet = DeserializePacket(&bs, time);
+    packet = DeserializePacket(&bs, time);
     if (!packet)
         return hasAcks;
 
@@ -374,6 +383,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         // B18: plain pluginTime local (R9 union reverted,
         // see acksLimit note above).
         int pluginTime = (int)(time / 1000);
+        CPacket0045F7F0 *extracted;
         for (unsigned int i = 0;
              i < messageHandlerList.Size(); i++) {
             messageHandlerList.m_0[i]->OnReceive(
@@ -539,7 +549,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                     while (count-- != 0) {
                         CPacket0045F7F0 *queued = heap->m_8->m_0;
                         if (queued->m_12 == m_254[channel]) {
-                            CPacket0045F7F0 *extracted =
+                            extracted =
                                 (CPacket0045F7F0 *)
                                     heap->Extract();
                             m_c.Push(&extracted);

@@ -119,18 +119,21 @@ static __declspec(noinline) int Helper0040E4C0(void *p)
 // 0x0040e500 (ecx flags, edx object)
 struct CUnk0040E500 {
     char _pad[3];
-    // Batch 18 R1: volatile m_3 forces orig memory test
-    // (and esi,0xfff / test byte ptr [edx+3],4); plain field
-    // hoisted mov al,[edx+3] ahead of the mask (+1 byte, obj
-    // 47 vs 46 even under /Ob1).
-    volatile unsigned char m_3;
+    // Batch 18 R2: R1 volatile m_3 still reads the byte into
+    // a register (volatile value semantics); orig is the
+    // bitfield test idiom test byte ptr [edx+3],4 after
+    // and esi,0xfff. Declare bit 2 of byte +3 as a 1-bit
+    // field so the test stays a memory operand (obj 47->46).
+    unsigned char _b0 : 2;
+    unsigned char m_3bit : 1;
+    unsigned char _b3 : 5;
     void *m_4;
 };
 
 int __fastcall Func0040E500(int flags, CUnk0040E500 *p)
 {
     int n = Helper0040E4C0(p) & 0xfff; // ecx=flags left for callee
-    if (!(p->m_3 & 4)) {
+    if (!p->m_3bit) {
         if (p->m_4)
             n += Helper00408380(p->m_4) + 1;
     }

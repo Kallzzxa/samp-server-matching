@@ -73,7 +73,10 @@ int Func00401A00(void *amx, int v, char *out)
     register int hi = count - 1;
     register int lo = 0;
     if (hi >= 0) do {
-        int mid = (lo + hi) / 2;
+        // B18R2: hi+lo addend order flipped vs B18 (orig
+        // lea eax,[edi+ebx], lo=EDI/hi=EBX; addend order
+        // drives base/index choice in the lea encoding).
+        int mid = (hi + lo) / 2;
         Helper00401970(amx, mid, out, &count);
         if (count > v)
             hi = mid - 1;
@@ -127,8 +130,11 @@ int Func00403550(int *cells, int *len)
         register int total = 0;
         if (i > 0) do {
             Helper00403420(buf, &end, 10, *cells);
-            cells++;
+            // B18R2: total update before cells++ (orig sub
+            // edx,eax / add esp,0x10 / add esi,4 / add edi,edx:
+            // end-buf computed, cells bump, then total add).
             total += end - buf;
+            cells++;
         } while (--i);
         *len = total;
     }
@@ -456,8 +462,10 @@ int Func0040E030(CUnk0040E030 *volatile p, CUnk0040E030 *a)
     // B18: mutex load sequenced before pp decl-init and
     // register i (orig pp=EBP,i=EDI; obj pp=EDI at +0xa).
     void *mutex = a->m_0->m_44;
-    register CUnk0040E030 *pp = p;
+    // B18R2: register i declared before pp (orig pp=EBP,
+    // i=EDI; B18 pp-first still seated pp in EDI).
     register int i;
+    register CUnk0040E030 *pp = p;
     Helper00407E50(mutex);
     for (i = 0; i < pp->m_3a; i++)
         Helper0040D400(&a->m_3c[i], &pp->m_3c[i]);
@@ -481,7 +489,11 @@ int Func0040E530(CUnk0040E530 *p, int v)
         // emitted the 2-byte swap edx first at +0x12/+0x14).
         r = Helper0040E500(v, p);
         if (v & 1)
-            r = Func0040E530(p->m_c, v) + Func0040E530(p->m_8, v) + r;
+            // B18R2: (F(m_8)+r)+F(m_c) parse tree, R-to-L eval
+            // (orig calls m_c first->EBP, m_8 second->EAX, then
+            // add eax,edi(r) / add eax,ebp; B18 form added in
+            // the opposite order).
+            r = Func0040E530(p->m_8, v) + r + Func0040E530(p->m_c, v);
     }
     return r;
 }
@@ -979,9 +991,12 @@ char *CUnk0044EF80::Wrap(char flag)
         // ax,[":" word] / mov [edi],ax before strlen loop;
         // obj hoisted mov ecx,[word] + mov eax,g_buf ahead
         // of the word store at +0x39).
-        char *dst = strcat(g_buf0044EF80, ":");
-        dst += strlen(dst);
-        Helper004A1DB8(m_4, dst, 10);
+        // B18R2: no dst local, direct g_buf+strlen(g_buf)
+        // (orig word store [edi],ax, then strlen loop eax=
+        // g_buf/edx=g_buf+1, lea ecx,[eax+g_buf]; dst local
+        // hoisted the word load ahead of the store).
+        strcat(g_buf0044EF80, ":");
+        Helper004A1DB8(m_4, g_buf0044EF80 + strlen(g_buf0044EF80), 10);
     }
     return g_buf0044EF80;
 }
@@ -1588,8 +1603,12 @@ void CUnk0045C490::Wrap(void *data, int a, int b, int c, unsigned char flag)
         // B18: q decl-init from alloc, p decl-init from q
         // (orig mov edi,eax / mov [esp+0x20],eax; obj stored
         // the &p slot before mov edi at +0x52).
+        // B18R2: p declared first, assigned separately after
+        // q decl-init (orig mov edi,eax / mov [esp+0x20],eax
+        // p-slot / lea eax,[esp+0x20] before rep movsd).
+        void *p;
         void *q = m_728.Method0045BD60();
-        void *p = q;
+        p = q;
         memcpy(q, data, 0x40);
         m_58.Method0044E2A0(&p);
     } else {
@@ -1674,7 +1693,7 @@ struct CArg0045DEF0 {
 struct CUnk0045DEF0 {
     CNode0045DEF0 **m_0;
     unsigned int m_4;
-    void Method0045C470(unsigned char index);
+    void *Method0045C470(unsigned char index); // 0x45c470 returns m_0[i]
     void Method0045B310(CNode0045DEF0 *node, int a, int index);
     void Wrap(CArg0045DEF0 *volatile arg);
 };
@@ -1695,7 +1714,11 @@ void CUnk0045DEF0::Wrap(CArg0045DEF0 *volatile arg)
         CNode0045DEF0 *node;
         if (a->m_10 < self->m_4 && (node = self->m_0[a->m_10]) != 0) {
             if (node->m_0)
-                self->Method0045C470(a->m_10);
+                // B18R2: assign callee return (0x45c470 returns
+                // m_0[i] in EAX; orig merge at +0x69 uses EAX
+                // as node on both arms, void decl forced a
+                // reload / different merge register).
+                node = (CNode0045DEF0 *)self->Method0045C470(a->m_10);
         } else {
             CNode0045DEF0 *tmp = (CNode0045DEF0 *)Helper004A12F1(0xc);
             CNode0045DEF0 *fresh;

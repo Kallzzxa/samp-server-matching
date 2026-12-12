@@ -114,67 +114,70 @@ static int Func0040DA70_37C(unsigned int type,
                                                   const unsigned char *volatile buf,
                                                   CUnk0040DA70 *volatile out)
 {
-    switch (type) {
+    register unsigned int t = type;
+    register const unsigned char *b = buf;
+    register CUnk0040DA70 *o = out;
+    switch (t) {
     case 0:
     case 10:
     case 11:
-        out->m_1c = 1;
+        o->m_1c = 1;
         return 0;
     case 1:
-        out->m_0 = (signed char)buf[0];
-        out->m_1c = 4;
+        o->m_0 = (signed char)b[0];
+        o->m_1c = 4;
         return 1;
     case 2:
-        out->m_0 = ((signed char)buf[0] << 8) | buf[1];
-        out->m_1c = 4;
+        o->m_0 = ((signed char)b[0] << 8) | b[1];
+        o->m_1c = 4;
         return 2;
     case 3:
-        out->m_0 = (((signed char)buf[0] << 8) | buf[1]) << 8 | buf[2];
-        out->m_1c = 4;
+        o->m_0 = (((signed char)b[0] << 8) | b[1]) << 8 | b[2];
+        o->m_1c = 4;
         return 3;
     case 4:
-        out->m_0 = ((((signed char)buf[0] << 8) | buf[1]) << 8 | buf[2])
-                   << 8 | buf[3];
-        out->m_1c = 4;
+        o->m_0 = ((((signed char)b[0] << 8) | b[1]) << 8 | b[2])
+                   << 8 | b[3];
+        o->m_1c = 4;
         return 4;
     case 5: {
-        __int64 hi = ((signed char)buf[0] << 8) | buf[1];
-        unsigned int lo = (((unsigned int)buf[2] << 8) | buf[3]) << 8
-                          | buf[4];
-        lo = (lo << 8) | buf[5];
-        out->m_0 = (hi << 32) | lo;
-        out->m_1c = 4;
+        __int64 hi = ((signed char)b[0] << 8) | b[1];
+        unsigned int lo = (((unsigned int)b[2] << 8) | b[3]) << 8
+                          | b[4];
+        lo = (lo << 8) | b[5];
+        o->m_0 = (hi << 32) | lo;
+        o->m_1c = 4;
         return 6;
     }
     case 6:
     case 7: {
-        __int64 hi = ((((signed char)buf[0] << 8) | buf[1]) << 8
-                      | buf[2]) << 8 | buf[3];
-        unsigned int lo = (((unsigned int)buf[4] << 8) | buf[5]) << 8
-                          | buf[6];
-        lo = (lo << 8) | buf[7];
+        __int64 hi = ((((signed char)b[0] << 8) | b[1]) << 8
+                      | b[2]) << 8 | b[3];
+        unsigned int lo = (((unsigned int)b[4] << 8) | b[5]) << 8
+                          | b[6];
+        lo = (lo << 8) | b[7];
         __int64 v = (hi << 32) | lo;
-        if (type == 6) {
-            out->m_0 = v;
-            out->m_1c = 4;
+        if (t == 6) {
+            o->m_0 = v;
+            o->m_1c = 4;
         } else {
-            *(__int64 *)&out->m_8 = v;
-            out->m_1c = (unsigned short)(Helper00408340_37C(out->m_8)
+            *(__int64 *)&o->m_8 = v;
+            o->m_1c = (unsigned short)(Helper00408340_37C(o->m_8)
                                          ? 1 : 8);
         }
         return 8;
     }
     case 8:
     case 9:
-        out->m_0 = type - 8;
-        out->m_1c = 4;
+        o->m_0 = t - 8;
+        o->m_1c = 4;
         return 0;
     default:
-        out->m_14 = (void *)buf;
-        out->m_18 = (type - 12) >> 1;
-        out->m_20 = 0;
-        out->m_1c = (unsigned short)((type & 1) ? 0x1002 : 0x1010);
-        return out->m_18;
+        o->m_14 = (void *)b;
+        o->m_18 = (t - 12) >> 1;
+        o->m_20 = 0;
+        o->m_1c = (unsigned short)((t & 1) ? 0x1002 : 0x1010);
+        return o->m_18;
     }
 }
 

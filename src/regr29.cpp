@@ -232,14 +232,16 @@ static int Func00404B90(void *amx, int index)
 // Round 9: exact 9570277 body restored (see neighbor-context
 // note above); R6-R8 locals/address-taken/volatile forms
 // dropped.
-// Batch 18 R1: parameter order (port, host, size, amx) --
-// orig tailored convention is amx in ESI with port/host/size
-// as stack args in that order (port [esp+0x1c] htons arg,
-// host pushed to send, size in EBP/return). Declaring amx
-// last lets tailoring seat only amx in a register while the
-// first three stay stack-seated; mangling becomes
-// ?Func00404BE0@@YAHHPAXH0@Z (coordinator row update).
-static int Func00404BE0(int port, void *host, int size, void *amx)
+// Batch 18 R2: R1 parameter reorder (port,host,size,amx)
+// fights the proven 9570277 tailored convention (amx=ESI,
+// port/host/size stack in that order); revert to matched
+// order (mangling back to ?Func00404BE0@@YAHPAXH0H@Z,
+// coordinator row revert). New lever: explicit send-arg
+// locals len/flags/recp declared before the guard so the
+// orig dead materialisations return (push edi /
+// mov eax,0x10 / xor ecx,ecx / lea edi,rec before htons,
+// pop edi after; obj 106 vs orig 126 at R9).
+static int Func00404BE0(void *amx, int port, void *host, int size)
 {
     if (g_004ED060 >= 0) {
         struct {
@@ -248,13 +250,16 @@ static int Func00404BE0(int port, void *host, int size, void *amx)
             int m_4;
             char m_8[8];
         } rec;
+        int len = 0x10;
+        int flags = 0;
+        void *recp = &rec;
         rec.m_0 = 2;
         rec.m_2 = (unsigned short)Helper0049F1A0((void *)port);
         if (!amx)
             rec.m_4 = Helper0049F19A(-1);
         else
             rec.m_4 = Func00404B90(amx, 0);
-        if (Helper0049F194((void *)g_004ED060, host, size, 0, &rec, 0x10) != -1)
+        if (Helper0049F194((void *)g_004ED060, host, size, flags, recp, len) != -1)
             return size;
     }
     return -1;
@@ -286,7 +291,7 @@ int anchor29_df0(void *amx, void *nodep)
     }
     // Round 9: exact 9570277 call expression restored
     // (R5 field-form store-back dropped).
-    return Func00404BE0(port, cell, node->m_8 << 2, buf) > 0;
+    return Func00404BE0(buf, port, cell, node->m_8 << 2) > 0;
 }
 
 // Round 9 following neighbor (verbatim 9570277, renamed;
