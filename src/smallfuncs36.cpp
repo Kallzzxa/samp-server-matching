@@ -582,7 +582,7 @@ extern char g_004EC110[];
 extern void Helper004A8957();
 extern void Helper004A8A3E();
 void Func004A89B5(unsigned int cw);
-static int Func004A89CC(int code);
+int Func004A89CC(int code);
 int Func004A8A4B(int result, void *name, int code,
                  unsigned short cw);
 
@@ -1076,7 +1076,7 @@ extern volatile double g_004C4510;
 // Round 6: static register-arg convention flipped by TU context
 // (obj 28 vs orig 25); naked scaffolding like the rest of the
 // hand-written CRT entries in this file.
-__declspec(naked) static int Func004A89CC(int code)
+__declspec(naked) int Func004A89CC(int code)
 {
     __asm {
         test eax, 0x80000
