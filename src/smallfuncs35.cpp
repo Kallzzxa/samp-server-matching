@@ -165,6 +165,7 @@ NETGAME35(CUnk00493960)
 void CUnk00493960::Wrap(int a, int b, unsigned short except,
                         unsigned char type)
 {
+    CId35 pid;
     int prio;
     unsigned short i = 0;
     if (m_8) {
@@ -177,7 +178,6 @@ void CUnk00493960::Wrap(int a, int b, unsigned short except,
             do {
                 if (i < 1000 && m_8->m_24de4[i] == 1 && i != except &&
                     m_8->m_25d84[i]) {
-                    CId35 pid;
                     m_40->V32(a, b, 1, prio, type,
                               *m_40->V58(&pid, i), 0, 0);
                 }
@@ -194,6 +194,7 @@ NETGAME35(CUnk00493A40)
 void CUnk00493A40::Wrap(int a, int b, unsigned short id,
                         unsigned char type)
 {
+    CId35 pid;
     unsigned short i = 0;
     if (m_8) {
         int highest = m_8->m_30d50;
@@ -202,7 +203,6 @@ void CUnk00493A40::Wrap(int a, int b, unsigned short id,
                 if (i < 1000 && m_8->m_24de4[i] == 1 && i != id &&
                     m_8->m_25d84[i] && id < 1000 &&
                     m_8->m_25d84[i]->m_155[id]) {
-                    CId35 pid;
                     m_40->V32(a, b, 1, 9, type,
                               *m_40->V58(&pid, i), 0, 0);
                 }
@@ -220,6 +220,7 @@ NETGAME35(CUnk00493B20)
 void CUnk00493B20::Wrap(int a, int b, unsigned short vehicle,
                         unsigned short except, unsigned char type)
 {
+    CId35 pid;
     unsigned short i = 0;
     if (m_8 && m_c) {
         int highest = m_8->m_30d50;
@@ -228,7 +229,6 @@ void CUnk00493B20::Wrap(int a, int b, unsigned short vehicle,
                 if (i < 1000 && m_8->m_24de4[i] == 1 && i != except &&
                     m_8->m_25d84[i] && vehicle < 2000 &&
                     m_8->m_25d84[i]->m_53d[vehicle]) {
-                    CId35 pid;
                     m_40->V32(a, b, 1, 9, type,
                               *m_40->V58(&pid, i), 0, 0);
                 }
@@ -246,7 +246,8 @@ NETGAME35(CUnk00493D40)
 
 void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
 {
-    unsigned short i = 0;
+    CId35 pid;
+    int i = 0;
     if (m_8) {
         int highest = m_8->m_30d50;
         if (highest >= 0) {
@@ -258,10 +259,8 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                         if (Method00493CF0(dist)) {
                             continue;
                         }
-                        CId35 pid;
                         m_40->V7(a, 1, 7, 1, *m_40->V58(&pid, i), 0);
                     } else {
-                        CId35 pid;
                         m_40->V7(a, 1, 7, 1, *m_40->V58(&pid, i), 0);
                     }
                 }
@@ -278,14 +277,10 @@ NETGAME35(CUnk00493E50)
 void CUnk00493E50::Wrap(int a, unsigned short vehicle,
                         unsigned short except)
 {
+    CId35 pid;
     unsigned short i = 0;
     if (m_8 && m_c) {
-        void *obj;
-        if (vehicle < 2000) {
-            obj = m_c->m_3f54[vehicle];
-        } else {
-            obj = 0;
-        }
+        void *obj = vehicle < 2000 ? m_c->m_3f54[vehicle] : 0;
         int vehicleId = vehicle;
         if (vehicle < 2000 && m_c->m_2014[vehicleId] && obj) {
             int highest = m_8->m_30d50;
@@ -294,7 +289,6 @@ void CUnk00493E50::Wrap(int a, unsigned short vehicle,
                     if (i < 1000 && m_8->m_24de4[i] && i != except &&
                         m_8->m_25d84[i] &&
                         m_8->m_25d84[i]->m_53d[vehicleId]) {
-                        CId35 pid;
                         m_40->V7(a, 1, 7, 1, *m_40->V58(&pid, i), 0);
                     }
                 } while (++i <= highest);
@@ -312,12 +306,8 @@ void CUnk00494F00::Wrap(CPacket35 *packet)
 {
     unsigned char a;
     char buf[32];
-    CPlayer35 *player;
-    if (packet->m_0 < 1000) {
-        player = m_8->m_25d84[packet->m_0];
-    } else {
-        player = 0;
-    }
+    CPlayer35 *player =
+        packet->m_0 < 1000 ? m_8->m_25d84[packet->m_0] : 0;
     CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
@@ -339,12 +329,8 @@ void CUnk00495280::Wrap(CPacket35 *packet)
 {
     unsigned char a;
     char buf[20];
-    CPlayer35 *player;
-    if (packet->m_0 < 1000) {
-        player = m_8->m_25d84[packet->m_0];
-    } else {
-        player = 0;
-    }
+    CPlayer35 *player =
+        packet->m_0 < 1000 ? m_8->m_25d84[packet->m_0] : 0;
     CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
@@ -379,12 +365,8 @@ void CUnk004953A0::Wrap(CPacket35 *packet)
 {
     unsigned char a;
     char buf[56];
-    CPlayer35 *player;
-    if (packet->m_0 < 1000) {
-        player = m_8->m_25d84[packet->m_0];
-    } else {
-        player = 0;
-    }
+    CPlayer35 *player =
+        packet->m_0 < 1000 ? m_8->m_25d84[packet->m_0] : 0;
     CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
@@ -513,10 +495,12 @@ extern int g_004C00AC_35;
 
 void Func00497890(CArg00497890 *arg)
 {
+    CPlayerPool35 *pool;
+    unsigned short id;
     CId35 pid = arg->m_8;
     CBit35 bs;
-    CPlayerPool35 *pool = g_004FC438_35->m_8;
-    unsigned short id = g_0051C18C_35->V57(pid);
+    pool = g_004FC438_35->m_8;
+    id = g_0051C18C_35->V57(pid);
     if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
         g_0051C18C_35->V32((int)&g_004C00AC_35, (int)&bs, 1, 8, 0,

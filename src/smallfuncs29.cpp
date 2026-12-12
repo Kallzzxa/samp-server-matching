@@ -23,7 +23,7 @@ extern int Helper0049F170(void *amx);
 extern void *Helper0049F16A(void *amx);
 extern int Helper0049F1A0(void *a);
 extern int Helper0049F19A(int a);
-extern int Helper0049F194(void *a, void *b, int c, int d, void *e, int f, int g);
+extern int Helper0049F194(void *a, void *b, int c, int d, void *e, int f);
 extern int Helper0049FA47(void *f);                 // fgetc-ish
 extern int Helper0049F9EA(int c, void *f);          // ungetc-ish
 extern char *Helper0049F8C0(char *s, int c);        // strchr
@@ -44,7 +44,7 @@ extern int Helper00404BE0(int a, int b, int c);
 extern int __fastcall Helper00405340(int size, void *f, char *buf);
 extern int __fastcall Helper004061C0(int addr, void *amx);
 extern int __fastcall Helper00406100(int *src, int n, int *dst);
-extern int Helper004064E0(int *a, int *b, int n, int flag);
+extern int Helper004064E0(int *a, int *b, void *amx, int zero);
 extern char * __fastcall Helper00406170(int n, char *base);
 extern void __fastcall Helper00401000(char *p);
 extern int Helper00403250(char *dst, const char *src, int pack, int wide, unsigned int size);
@@ -247,9 +247,10 @@ int Func00403250(char *dst, const char *src, int pack, int wide, unsigned int si
             memcpy(dst, src, len);
         }
         {
-            char *p = dst + (len >> 2) * 4;
-            int k = (len >> 2) + 1;
-            if ((len >> 2) >= 0) {
+            int q = len >> 2;
+            char *p = dst + q * 4;
+            int k = q + 1;
+            if (q >= 0) {
                 do {
                     Helper00401000(p);
                     p -= 4;
@@ -583,9 +584,9 @@ int Func00404BE0(int a, int b, int c)
             cb = Helper0049F19A(-1);
         else
             cb = Helper00404B90((void *)a, 0);
-        if (Helper0049F194((void *)g_004ED060, (void *)b, c, 0, &rec, 0, 0x10) == -1)
+        rec.m_4 = cb;
+        if (Helper0049F194((void *)g_004ED060, (void *)b, c, 0, &rec, 0x10) == -1)
             return -1;
-        (void)cb;
         return c;
     }
 }
@@ -682,10 +683,10 @@ int Func004055A0(void *amx, void *nodep)
 int Func00405770(void *amx, void *nodep)
 {
     CParams29 *node = (CParams29 *)nodep;
+    int size = node->m_c;
     int n;
     int *cell;
     char *buf;
-    int size = node->m_c;
     if (size <= 0)
         return 0;
     if (node->m_10)
@@ -797,7 +798,7 @@ int Func004064E0(int *a, int *b, int count, int flag)
     int i;
     int va = 0, vb = 0;
     for (i = 0; i < count; i++) {
-        va = Helper00406190(i, a, flag);
+        va = Helper00406190(i + flag, a, flag);
         vb = Helper00406190(i, b, flag);
         if (va != vb)
             break;
@@ -830,7 +831,7 @@ int Func00406540(void *amx, void *nodep)
         n = node->m_10;
     if (!n)
         return 0;
-    result = Helper004064E0(a, b, n, node->m_c);
+    result = Helper004064E0(a, b, amx, 0);
     if (!result && n != node->m_10)
         result = lena - lenb;
     return result;
@@ -884,9 +885,8 @@ int Func00406BC0(void *amx, void *nodep)
     int limit = 10;
     int digits = 1;
     int result;
-    int i;
     if (value < 0) {
-        neg = 1;
+        neg = digits;
         digits = 2;
         value = -value;
     }
@@ -896,8 +896,8 @@ int Func00406BC0(void *amx, void *nodep)
     }
     result = digits;
     buf[digits] = 0;
-    for (i = digits - 1; i >= neg; i--) {
-        buf[i] = (char)('0' + value % 10);
+    while (--digits >= neg) {
+        buf[digits] = (char)('0' + value % 10);
         value /= 10;
     }
     if (neg)

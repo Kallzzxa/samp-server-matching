@@ -150,8 +150,11 @@ unsigned char CUnk00453540::Send(CBit31 *bs, int prio, int rel,
     if (!broadcast) {
         if (id.Equal(&g_004CAC3C))
             return 0;
-        if (m_c28 && V23(id) == -1)
-            return m_c28->Send(bs->m_c, bs->m_0, prio, rel, channel, id);
+        if (m_c28 && V23(id) == -1) {
+            int bits = bs->m_0;
+            const char *data = bs->m_c;
+            return m_c28->Send(data, bits, prio, rel, channel, id);
+        }
     }
     Method00452170(bs->m_c, bs->m_0, prio, rel, channel, id, broadcast, 0);
     return 1;
@@ -230,6 +233,8 @@ CRemote31 *CUnk00453950::Method(CId31 id, unsigned char a, unsigned char b)
 {
     if (id.Equal(&g_004CAC3C))
         return 0;
+    int first = -1;
+    unsigned int i = 0;
     if (a) {
         unsigned char found;
         int idx = m_340.Method00452300(&id, &found);
@@ -237,10 +242,7 @@ CRemote31 *CUnk00453950::Method(CId31 id, unsigned char a, unsigned char b)
             return &m_33c[m_340.Method004523A0(idx)->m_8];
         return 0;
     }
-    int first;
-    unsigned int i;
-    first = -1;
-    for (i = 0; i < m_8; i++) {
+    for (; i < m_8; i++) {
         if (m_33c[i].m_1.Equal(&id)) {
             if (m_33c[i].m_0)
                 return &m_33c[i];
@@ -372,9 +374,12 @@ unsigned char CUnk00456040::Method(int a1, CBit31 *bs, int a3, int a4,
                                    int a5, CId31 id, int a7, int a8,
                                    int a9, int a10, int a11)
 {
-    if (bs)
-        return Method00455EC0(a1, bs->m_c, bs->m_0, a3, a4, a5, id,
+    if (bs) {
+        const char *data = bs->m_c;
+        int bits = bs->m_0;
+        return Method00455EC0(a1, data, bits, a3, a4, a5, id,
                               a7, a8, a9, a10, a11);
+    }
     return Method00455EC0(a1, 0, 0, a3, a4, a5, id,
                           a7, a8, a9, a10, a11);
 }
@@ -404,11 +409,11 @@ void CUnk004563B0::Method(CId31 id, unsigned char flag)
     if (!V10())
         return;
     CBit31 bs(5);
-    int t;
     struct {
         unsigned char m_0;
         char _pad[3];
     } b;
+    int t;
     b.m_0 = 6;
     bs.Write((char *)&b, 8, 1);
     __int64 time = Helper0044E970();
@@ -455,14 +460,24 @@ extern void Helper004510A0(unsigned int *p);   // 256-bit decrement
 extern void Helper00452F60(unsigned int *a, unsigned int *b,
                            unsigned int *c, unsigned int *d);
 
+struct CBig8_00457610 {
+    CBig4_00457610 lo;
+    CBig4_00457610 hi;
+};
+
 void Func00457610(unsigned int *a, unsigned int *out)
 {
+    CBig8_00457610 y;
+    CBig8_00457610 x;
     Helper00454CD0(out, a);
-    unsigned int x[8] = {0, 0, 0, 0, a[0], a[1], a[2], a[3]};
-    Helper004510A0(x);
-    unsigned int y[8] = {out[0], out[1], out[2], out[3], 0, 0, 0, 0};
-    Helper00452F60(x, y, y, x);
-    *(CBig4_00457610 *)a = *(CBig4_00457610 *)y;
+    x.hi = *(CBig4_00457610 *)a;
+    memset(&x.lo, 0, 16);
+    Helper004510A0((unsigned int *)&x);
+    y.lo = *(CBig4_00457610 *)out;
+    memset(&y.hi, 0, 16);
+    Helper00452F60((unsigned int *)&x, (unsigned int *)&y,
+                   (unsigned int *)&y, (unsigned int *)&x);
+    *(CBig4_00457610 *)a = y.lo;
 }
 
 // ---- 0x00457960 (ban-IP style gate) ----
@@ -538,12 +553,13 @@ void CUnk00457E80::Wrap(CArg00457E80 *a1, unsigned int ip,
 {
     if (!Method00450940()) {
         *(unsigned char *)&len = 0x1f;
+        int tick = Helper0044E910();
         Method00453AC0((char *)&len, 8, 0, 8, 0,
-                       *(CId00457E80 *)&ip, 0, 0, Helper0044E910(), 0);
+                       *(CId00457E80 *)&ip, 0, 0, tick, 0);
         a1->m_cb0 = 2;
         return;
     }
-    if (m_33a == len - 1 && memcmp(m_23a, name + 1, m_33a) == 0) {
+    if (m_33a == len - 1 && memcmp(name + 1, m_23a, m_33a) == 0) {
         if (!m_d95) {
             Method004558C0(a1, 0, 0);
         } else {
@@ -552,8 +568,9 @@ void CUnk00457E80::Wrap(CArg00457E80 *a1, unsigned int ip,
         return;
     }
     *(unsigned char *)&len = 0x25;
+    int tick = Helper0044E910();
     Method00453AC0((char *)&len, 8, 0, 8, 0,
-                   *(CId00457E80 *)&ip, 0, 0, Helper0044E910(), 0);
+                   *(CId00457E80 *)&ip, 0, 0, tick, 0);
     a1->m_cb0 = 2;
 }
 
@@ -684,7 +701,8 @@ void CUnk0045B3F0::Wrap(CPair0045B3F0 *v)
         return;
     }
     m_0[m_8] = *v;
-    if (++m_8 == m_c) {
+    m_8++;
+    if (m_8 == m_c) {
         m_8 = 0;
     }
     if (m_8 == m_4) {
@@ -704,7 +722,7 @@ void CUnk0045B3F0::Wrap(CPair0045B3F0 *v)
 // ---- 0x0045c990 (list push, 4-byte element with ctor/dtor) ----
 struct CElem0045C990 {
     int m_0;
-    CElem0045C990() throw();
+    CElem0045C990();
     ~CElem0045C990();
 };
 
@@ -735,7 +753,7 @@ void CUnk0045C990::Wrap(CElem0045C990 v)
 // ---- 0x0045ca80 (list insert at index) ----
 struct CElem0045CA80 {
     int m_0;
-    CElem0045CA80() throw();
+    CElem0045CA80();
     ~CElem0045CA80();
 };
 
@@ -841,10 +859,10 @@ struct CUnk0045E2E0 {
 
 unsigned char CUnk0045E2E0::Wrap(CBit0045E2E0 *bs)
 {
+    CStruct0045E2E0 s;
     unsigned short count;
     unsigned short x;
     unsigned short y;
-    CStruct0045E2E0 s;
     Method0045D830();
     bs->Method0044DB30(&count, 0x10, 1);
     for (unsigned short i = 0; i < count; i++) {
@@ -902,6 +920,7 @@ unsigned char CUnk0045E3D0::Wrap(int a1, int *a2)
 {
     int x;
     unsigned char b;
+    CElem0045E3D0 *e;
     if (!m_10) {
         return 0;
     }
@@ -925,7 +944,7 @@ unsigned char CUnk0045E3D0::Wrap(int a1, int *a2)
         return 0;
     }
     if (b && !m_10->m_4) {
-        CElem0045E3D0 *e = m_10;
+        e = m_10;
         m_10 = e->m_d0;
         Method0045C910(e);
         e->m_0 = 0;
@@ -1129,14 +1148,15 @@ struct CUnk00462830 {
 void CUnk00462830::Wrap()
 {
     unsigned char buf[8];
-    buf[0] = (unsigned char)(m_1c >> 24);
-    buf[1] = (unsigned char)(m_1c >> 16);
-    buf[2] = (unsigned char)(m_1c >> 8);
-    buf[3] = (unsigned char)m_1c;
-    buf[4] = (unsigned char)(m_18 >> 24);
-    buf[5] = (unsigned char)(m_18 >> 16);
-    buf[6] = (unsigned char)(m_18 >> 8);
-    buf[7] = (unsigned char)m_18;
+    unsigned char *p = buf;
+    *p++ = (unsigned char)(m_1c >> 24);
+    *p++ = (unsigned char)(m_1c >> 16);
+    *p++ = (unsigned char)(m_1c >> 8);
+    *p++ = (unsigned char)m_1c;
+    *p++ = (unsigned char)(m_18 >> 24);
+    *p++ = (unsigned char)(m_18 >> 16);
+    *p++ = (unsigned char)(m_18 >> 8);
+    *p = (unsigned char)m_18;
     Method00462760(g_004BB23C, 1);
     while ((m_18 & 0x1f8) != 0x1c0) {
         Method00462760(g_004BB238, 1);
@@ -1232,11 +1252,11 @@ int __stdcall Func00462B50(int s, void *arg2, int *arg3)
     if (n != -1) {
         int port = Import004B2254(*(int *)((char *)&sa + 2));
         if (n > 0) {
-            if (Helper0049E480(len, port, buf, n, s) == 0) {
-                if (Helper0046A910(g_004F2330, buf, &n) == 0) {
-                    *arg3 = 0;
-                } else {
+            if (Helper0049E480(sa.m_addr, port, buf, n, s) == 0) {
+                if (Helper0046A910(g_004F2330, buf, &n) != 0) {
                     Helper00456650(sa.m_addr, port, g_004F2330, n, arg2);
+                } else {
+                    *arg3 = 0;
                 }
             }
         }
@@ -1296,12 +1316,11 @@ void CUnk00462FD0::Insert(int idx, CElem0045B730 v)
         }
         CElem0045B730 *p = new CElem0045B730[m_8];
         memcpy(p, m_0, m_4 * 8);
-        delete[] m_0;
+        Helper004A1368(m_0);
         m_0 = p;
     }
-    CElem0045B730 *p = &m_0[idx];
-    Helper004A0850(p + 1, p, (m_4 - idx) * 8);
-    *p = v;
+    Helper004A0850(&m_0[idx + 1], &m_0[idx], (m_4 - idx) * 8);
+    m_0[idx] = v;
     m_4++;
 }
 
@@ -1364,17 +1383,20 @@ struct CUnk00463C60 {
 unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
                                  unsigned char *dst, int *out)
 {
+    int i;
+    unsigned char hdr;
+    int pad;
     CLocal00463B50 ctx;
     ctx.m_8 = 0;
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;
     ctx.m_4 = 0x58bf;
     if (src && len >= 8 && len % 8 == 0) {
-        for (int i = 0; i < len; i += 8) {
+        for (i = 0; i < len; i += 8) {
             Method004639C0(src + i, src + i + 4);
         }
-        unsigned char hdr = dst[0];
-        int pad = dst[1] & 0xf;
+        hdr = dst[0];
+        pad = dst[1] & 0xf;
         int outLen = len - pad - 2;
         *out = outLen;
         ctx.Method0044E170(src + 1, outLen + pad + 1);
@@ -1473,7 +1495,8 @@ struct CUnk00464880 {
 void CUnk00464880::Wrap(int id, int to)
 {
     if ((unsigned short)id < 1000) {
-    if (m_fa0[(unsigned short)id]) {
+    void *p = m_fa0[(unsigned short)id];
+    if (p) {
         CBit00464880 bs;
         int x = id;
         bs.Write((char *)&x, 16, 1);
@@ -1667,7 +1690,8 @@ struct CUnk004667D0 {
 void CUnk004667D0::Wrap(int id, int to)
 {
     if ((unsigned short)id < 1000) {
-    if (m_25d84[(unsigned short)id]) {
+    void *p = m_25d84[(unsigned short)id];
+    if (p) {
         CBit00464880 bs;
         int x = id;
         bs.Write((char *)&x, 16, 1);
@@ -1696,13 +1720,14 @@ void CUnk00466A20::Wrap(int id, int v)
 {
     if ((unsigned short)id < 1000) {
     if (m_24de4[(unsigned short)id]) {
-        if (g_004FC444 && v && m_0[(unsigned short)id] != v) {
+        int value = v;
+        if (g_004FC444 && value && m_0[(unsigned short)id] != value) {
             Method00463D80((unsigned short)id)->m_30b5 = 1;
         }
-        if (m_0[(unsigned short)id] != v) {
-            m_0[(unsigned short)id] = v;
+        if (m_0[(unsigned short)id] != value) {
+            m_0[(unsigned short)id] = value;
             CBit00464880 bs;
-            int x = v;
+            int x = value;
             bs.Write((char *)&x, 32, 1);
             g_004FC438->Send00493C10(g_sz004B69FC, &bs, id, 2);
         }
@@ -1721,7 +1746,8 @@ struct CUnk00467130 {
 void CUnk00467130::Wrap(int to, int id)
 {
     if ((unsigned short)id < 0x800) {
-    if (m_0[(unsigned short)id]) {
+    void *p = m_0[(unsigned short)id];
+    if (p) {
         CBit00464880 bs;
         int x = id;
         bs.Write((char *)&x, 16, 1);

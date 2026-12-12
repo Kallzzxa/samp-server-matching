@@ -66,7 +66,7 @@ __declspec(noinline) void Func0048BD40(CRange34 *rc)
 }
 
 // 0x0048bd50
-int Func0048BD50(CRange34 *rc, CAlloc34 *alloc)
+__declspec(noinline) int Func0048BD50(CRange34 *rc, CAlloc34 *alloc)
 {
     if (!rc->m_20) {
         rc->m_20 = (unsigned char *)alloc->Alloc(alloc, 0x10000);
@@ -293,7 +293,7 @@ __declspec(noinline) void Func0048C150(CRange34 *rc, unsigned short *probs,
 }
 
 // 0x0048c1a0
-unsigned int Func0048C1A0(unsigned int value, unsigned int numBits,
+__declspec(noinline) unsigned int Func0048C1A0(unsigned int value, unsigned int numBits,
                           unsigned short *probs, unsigned int *prices)
 {
     unsigned int m = (1 << numBits) | value;
@@ -308,7 +308,7 @@ unsigned int Func0048C1A0(unsigned int value, unsigned int numBits,
 }
 
 // 0x0048c1e0
-__declspec(noinline) unsigned int Func0048C1E0(unsigned int value, unsigned int numBits,
+__declspec(noinline) unsigned int __fastcall Func0048C1E0(unsigned int value, unsigned int numBits,
                           unsigned short *probs, unsigned int *prices)
 {
     unsigned int m = 1;
@@ -376,7 +376,7 @@ void Func0048C320(unsigned int *prices, unsigned short *probs,
 }
 
 // 0x0048c430 (orig: esi=len, edi=index, stack=prices, ret 4)
-__declspec(noinline) void Func0048C430(CLen34 *len, unsigned int index, unsigned int *prices)
+__declspec(noinline) void __fastcall Func0048C430(CLen34 *len, unsigned int index, unsigned int *prices)
 {
     Func0048C320(prices, (unsigned short *)len, index, EU(len, 0x404),
                  (unsigned int *)EP(len, 0x408 + index * 0x440));
@@ -384,7 +384,7 @@ __declspec(noinline) void Func0048C430(CLen34 *len, unsigned int index, unsigned
 }
 
 // 0x0048c470
-__declspec(noinline) void Func0048C470(CLen34 *len, unsigned int num, unsigned int *prices)
+__declspec(noinline) void __fastcall Func0048C470(CLen34 *len, unsigned int num, unsigned int *prices)
 {
     unsigned int i;
     for (i = 0; i < num; i++) {
@@ -674,7 +674,7 @@ __declspec(noinline) void Func0048E890(CEnc34 *enc)
 extern void Helper0048E760(CEnc34 *enc);
 
 // 0x0048e900
-int Func0048E900(CEnc34 *enc, unsigned int size, CAlloc34 *alloc,
+__declspec(noinline) int __fastcall Func0048E900(CEnc34 *enc, unsigned int size, CAlloc34 *alloc,
                  unsigned int a4)
 {
     unsigned int dict = EU(enc, 0x8c);
@@ -712,30 +712,26 @@ int Func0048E900(CEnc34 *enc, unsigned int size, CAlloc34 *alloc,
 }
 
 // 0x0048e9a0
-__declspec(noinline) void Func0048E9A0(CEnc34 *enc, unsigned int a, unsigned int b)
+__declspec(noinline) void __fastcall Func0048E9A0(CEnc34 *enc, unsigned int a, unsigned int b)
 {
     EB(enc, 0xef) = 1;
     EU(enc, 0x104) = a;
     EU(enc, 0x11c) = b;
 }
 
-extern void Helper0048E9A0(unsigned int a, unsigned int b);
-extern int Helper0048E900(unsigned int size, void *alloc,
-                          unsigned int a4);
-
 // 0x0048e9c0 (orig: enc in eax for e9a0, in esi for e900)
 __declspec(noinline) int Func0048E9C0(CEnc34 *enc, unsigned int a, unsigned int b,
                  unsigned int c, unsigned int d, unsigned int e)
 {
-    Helper0048E9A0(a, b);
+    Func0048E9A0(enc, a, b);
     EI(enc, 0x74) = 1;
-    return Helper0048E900(d, (void *)d, e);
+    return Func0048E900(enc, c, (CAlloc34 *)d, e);
 }
 
 extern int Helper0048E0B0(CEnc34 *enc, int a, int b, int c);
 
 // 0x0048ea50
-int Func0048EA50(CEnc34 *enc, CStream34 *stream)
+__declspec(noinline) int Func0048EA50(CEnc34 *enc, CStream34 *stream)
 {
     for (;;) {
         int r = Helper0048E0B0(enc, 0, 0, 0);
@@ -759,8 +755,6 @@ int Func0048EA50(CEnc34 *enc, CStream34 *stream)
     }
 }
 
-extern int Helper0048EA50(void *progress);
-
 // 0x0048eb80 (LzmaEnc_Encode shape, 9 stack args)
 int Func0048EB80(CEnc34 *enc, void *dest, unsigned int *destLen,
                  void *src, unsigned int srcLen, int writeEndMark,
@@ -782,7 +776,7 @@ int Func0048EB80(CEnc34 *enc, void *dest, unsigned int *destLen,
     r = Func0048E9C0(enc, (unsigned int)src, srcLen, 0,
                      (unsigned int)alloc, (unsigned int)allocBig);
     if (r == 0) {
-        r = Helper0048EA50(progress);
+        r = Func0048EA50(enc, (CStream34 *)progress);
         if (r == 0 && (EU(enc, 0x78) != srcLen || EU(enc, 0x7c) != 0)) {
             r = 11;
         }
@@ -803,16 +797,31 @@ int __stdcall Func0048ECC0(int a1, int a2, int a3, int a4, int a5,
                            int a6, int a7, int a8, int a9, int a10,
                            int a11, int a12, int a13)
 {
-    int props[14];
-    Helper0048BA50(props);
-    props[1] = a8;
-    props[0] = a7;
-    props[4] = a9;
-    props[6] = a11;
-    props[5] = a10;
-    props[8] = a12;
-    props[13] = a13;
-    return Helper0048EC30(a1, a2, a3, a4, props, a5, a6, 0, 0,
+    struct {
+        int level;
+        unsigned int dictSize;
+        int _2;
+        int _3;
+        int lc;
+        int lp;
+        int pb;
+        int _7;
+        int algo;
+        int _9;
+        int _10;
+        int _11;
+        int _12;
+        int fb;
+    } props;
+    Helper0048BA50(&props);
+    props.level = a7;
+    props.dictSize = (unsigned int)a8;
+    props.lc = a9;
+    props.lp = a10;
+    props.pb = a11;
+    props.algo = a12;
+    props.fb = a13;
+    return Helper0048EC30(a1, a2, a3, a4, &props, a5, a6, 0, 0,
                           (void *)0x004d4938, (void *)0x004d4938);
 }
 
@@ -826,9 +835,9 @@ void Func0048F000(float w, float x, float y, float z,
     float xx = x * x;
     float yy = y * y;
     float zz = z * z;
-    *m00 = ww + xx - yy - zz;
-    *m11 = ww - xx + yy - zz;
-    *m22 = ww - xx - yy + zz;
+    *m00 = xx - yy - zz + ww;
+    *m11 = yy - xx - zz + ww;
+    *m22 = zz - yy - xx + ww;
     *m10 = (x * y + w * z) * 2.0f;
     *m01 = (x * y - w * z) * 2.0f;
     *m20 = (x * z - w * y) * 2.0f;

@@ -444,8 +444,8 @@ unsigned char CUnk0044DA70::ReadBits(unsigned char *output,
         return 0;
     }
     memset(output, 0, (numberOfBitsToRead + 7) >> 3);
-    unsigned char *outputPtr = output;
     int offsetMod8 = m_8 & 7;
+    unsigned char *outputPtr = output;
     do {
         unsigned char dataByte = *outputPtr;
         dataByte |= (unsigned char)(m_c[m_8 >> 3] << offsetMod8);
@@ -597,7 +597,7 @@ void CUnk0044E1D0::Decode(char *data, unsigned int bits, void *out)
     if (bits > 0) {
         CBitLocal30 bs(data, (bits + 7) >> 3, 0);
         CNode0044E1D0 *node = m_0;
-        while (bits > 0) {
+        for (; bits > 0; bits--) {
             if (!bs.ReadBit0044D9F0()) {
                 node = node->m_8;
             } else {
@@ -607,7 +607,6 @@ void CUnk0044E1D0::Decode(char *data, unsigned int bits, void *out)
                 ((CBitOut30 *)out)->Write0044DF40((char *)node, 8, 1);
                 node = m_0;
             }
-            bits--;
         }
     }
 }
@@ -825,12 +824,16 @@ struct CUnk0044FF40 {
 
 unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
 {
-    if (!m_33c || m_4 == 1) {
+    if (!m_33c) {
         *count = 0;
         return 0;
     }
+    if (m_4 == 1) {
+        *count = 0;
+        return 0;
+    }
+    int found = 0;
     if (out) {
-        int found = 0;
         for (int i = 0; i < m_8; i++) {
             CEntry0044FF40 *e = &m_33c[i];
             if (e->m_0 && e->m_cb0 == 8) {
@@ -841,17 +844,15 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
                 found++;
             }
         }
-        *count = (unsigned short)found;
     } else {
-        int found = 0;
         for (int i = 0; i < m_8; i++) {
             CEntry0044FF40 *e = &m_33c[i];
             if (e->m_0 && e->m_cb0 == 8) {
                 found++;
             }
         }
-        *count = (unsigned short)found;
     }
+    *count = (unsigned short)found;
     return 0;
 }
 
@@ -930,9 +931,8 @@ unsigned char CUnk004504D0::Method(int a1, int flag)
     if (V10()) {
         return 0;
     }
-    unsigned char f = (unsigned char)flag;
-    V55(f);
-    if (f) {
+    V55(flag);
+    if ((unsigned char)flag) {
         m_7dc = new CNew30;
         m_7dc->Method0044E700(a1);
     } else {

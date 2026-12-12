@@ -82,12 +82,10 @@ extern void Helper004A1768();                   // _except_handler3
 
 int Func004A17F2()
 {
-    int r = 0;
     CExcReg36 *p = g_pExcChain36;
-    if (p->m_4 == (void *)&Helper004A1768) {
-        if (p->m_8 == p->m_c[3]) {
-            r = 1;
-        }
+    int r = 0;
+    if (p->m_4 == (void *)&Helper004A1768 && p->m_8 == p->m_c[3]) {
+        r = 1;
     }
     return r;
 }
@@ -114,6 +112,7 @@ void __stdcall Func004A184A(void *ptr, unsigned int size, int count,
             dtor(ptr);
         }
     } __finally {
+        (void)_reserved[0];
     }
 }
 
@@ -177,11 +176,13 @@ void Func004A1952(int done, void *ptr, unsigned int size, int i,
 
 // ---- 0x004a1d62 (call unlock(8) funclet) ----
 #pragma optimize("g", off)
+#pragma optimize("y", on)
 void Func004A1D62()
 {
     Helper004A2804();
 }
 #pragma optimize("g", on)
+#pragma optimize("s", on)
 
 // ---- SEH unlock funclets ----
 // Originals take the FILE*/fd in esi/ebx (parent frame register) or
@@ -386,9 +387,10 @@ int Func004A68F0(void *p)
 }
 
 // ---- 0x004a6e53 (_sopen) ----
-extern int __fastcall Helper004A6B6C(int shflag, int *flag, int *fh,
-                                     const char *name, int oflag,
-                                     int pmode);
+struct CUnk004A6B6C {
+    int Call(int *flag, int *fh, const char *name, int oflag,
+             int pmode);
+};
 
 extern "C" int _sopen(const char *name, int oflag, int shflag, int pmode)
 {
@@ -396,8 +398,8 @@ extern "C" int _sopen(const char *name, int oflag, int shflag, int pmode)
     int fh;
     int r;
     __try {
-        r = ((int (__fastcall *)(int, ...))&Helper004A6B6C)(
-            shflag, &flag, &fh, name, oflag, pmode);
+        r = ((CUnk004A6B6C *)shflag)->Call(&flag, &fh, name, oflag,
+                                            pmode);
     } __finally {
         if (flag) {
             Helper004AC340(fh);
@@ -635,9 +637,11 @@ extern __declspec(dllimport) void *__stdcall Import004B20AC(
 
 extern "C" int __crtInitCritSecAndSpinCount(void *p, int spin)
 {
+    void *module;
+    int r;
     if (!g_0051C5BC) {
         if (g_0051C1F0 != 1) {
-            void *module = Import004B21C8(g_004C0A2C);
+            module = Import004B21C8(g_004C0A2C);
             if (module) {
                 g_0051C5BC = (int (__stdcall *)(void *, int))
                     Import004B20AC(module, g_004C5040);
@@ -650,9 +654,10 @@ extern "C" int __crtInitCritSecAndSpinCount(void *p, int spin)
     }
 call:
     __try {
-        return g_0051C5BC(p, spin);
+        r = g_0051C5BC(p, spin);
     } __finally {
     }
+    return r;
 }
 
 #pragma optimize("t", on)
