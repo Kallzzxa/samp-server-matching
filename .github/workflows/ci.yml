@@ -155,6 +155,18 @@ jobs:
           Get-Content "$env:RUNNER_TEMP\match.txt" >> $env:GITHUB_STEP_SUMMARY
           exit $rc
 
+      - name: LTCG register-convention probe (non-failing)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $cl = Get-ChildItem -Path ".vc71" -Recurse -Filter "cl.exe" | Select-Object -First 1
+          $vcRoot = $cl.Directory.Parent.FullName
+          $ide = Get-ChildItem -Path ".vc71" -Recurse -Filter "mspdb71.dll" | Select-Object -First 1
+          $env:PATH = "$($cl.Directory.FullName);$($ide.Directory.FullName);$env:PATH"
+          $env:INCLUDE = "$vcRoot\include;$vcRoot\PlatformSDK\Include"
+          $env:LIB = "$vcRoot\lib;$vcRoot\PlatformSDK\lib"
+          python tools/ltcg_probe.py --cl "$($cl.FullName)"
+
       - name: Progress report
         if: always()
         shell: pwsh
