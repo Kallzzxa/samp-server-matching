@@ -911,18 +911,6 @@ int __stdcall Func004841A0(unsigned char c)
     case 8:
     case 9:
         return 1;
-    case 10:
-    case 11:
-    case 12:
-    case 13:
-    case 14:
-    case 15:
-        return 10;
-    case 16:
-    case 17:
-    case 18:
-    case 39:
-        return 8;
     case 22:
     case 23:
     case 24:
@@ -946,16 +934,28 @@ int __stdcall Func004841A0(unsigned char c)
     case 37:
     case 38:
         return 7;
-    case 40:
-        return 12;
+    case 16:
+    case 17:
+    case 18:
+    case 39:
+        return 8;
     case 41:
     case 42:
     case 43:
         return 9;
+    case 10:
+    case 11:
+    case 12:
+    case 13:
+    case 14:
+    case 15:
+        return 10;
     case 44:
     case 45:
     case 46:
         return 11;
+    case 40:
+        return 12;
     default:
         return -1;
     }
@@ -1002,32 +1002,32 @@ int *Func004892A0(int model, int type)
         return 0;
     }
     CElem004892A0 *e = &g_004CFCE8[model - 400];
-    switch (type) {
-    case 2:
+    switch (type - 1) {
+    case 1:
         return (int *)((char *)e + 0xc);
-    case 3:
+    case 2:
         return (int *)((char *)e + 0x18);
-    case 4:
+    case 3:
         return (int *)((char *)e + 0x24);
-    case 5:
+    case 4:
         return (int *)((char *)e + 0x30);
-    case 6:
+    case 5:
         return (int *)((char *)e + 0x3c);
-    case 7:
+    case 6:
         return (int *)((char *)e + 0x48);
-    case 8: {
+    case 7: {
         int v = e->m_54;
         memset(g_004FC41C, 0, 12);
         g_004FC41C[2] = v;
         return g_004FC41C;
     }
-    case 9: {
+    case 8: {
         int v = e->m_58;
         memset(g_004FC41C, 0, 12);
         g_004FC41C[2] = v;
         return g_004FC41C;
     }
-    case 1:
+    case 0:
     default:
         return 0;
     }
