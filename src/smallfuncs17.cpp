@@ -234,12 +234,17 @@ int Func00412450(CUnk00412450 *node, int flag)
     void *lock = Helper00407E10(2);
     Helper00407E50(lock);
     Helper00407D30(node);
-    CUnk00412450 *head = g_004ED468;
-    if (!flag && head) {
-        node->m_c = head->m_c;
-        head->m_c = node;
-        Helper00407E90(lock);
-        return 0;
+    CUnk00412450 *head;
+    if (!flag) {
+        head = g_004ED468;
+        if (head) {
+            node->m_c = head->m_c;
+            head->m_c = node;
+            Helper00407E90(lock);
+            return 0;
+        }
+    } else {
+        head = g_004ED468;
     }
     node->m_c = head;
     g_004ED468 = node;
@@ -265,22 +270,23 @@ struct CUnk0041A910 {
 
 int Func0041A910(void *a, CUnk0041A910 *node)
 {
-    while (node) {
+    for (; node; node = node->m_1c) {
         if (Helper0040ECE0(a, node->m_0))
-            return 1;
+            goto found;
         if (Helper00420930(a, node->m_8))
-            return 1;
+            goto found;
         if (Helper004161C0(a, node->m_c))
-            return 1;
+            goto found;
         if (Helper004161C0(a, node->m_14))
-            return 1;
-        node = node->m_1c;
+            goto found;
     }
     return 0;
+found:
+    return 1;
 }
 
 extern void __fastcall Helper0040D1E0(void *p);
-extern void Helper00414B80(void *a, int b, int c);
+extern void __fastcall Helper00414B80(int size, int zero, void *sub);
 
 // 0x004154a0
 struct CSub004154A0 {
@@ -314,7 +320,7 @@ void *Func004154A0(CUnk004154A0 *s, int size)
         sub->m_1c = 1;
         return sub->m_14;
     }
-    Helper00414B80(sub, size, 0);
+    Helper00414B80(size, 0, sub);
     sub->m_1c = 0x2000;
     sub->m_0 = s->m_0;
     if (sub->m_14)
@@ -379,15 +385,17 @@ int Func004133E0(CUnk004133E0 *s, void *a)
     CList004133E0 *list = node->m_0;
     Helper00407E50(list->m_0);
     CNode004133E0 **pp = &list->m_3c;
-    while (*pp != node)
-        pp = &(*pp)->m_4;
+    CNode004133E0 *cur = *pp;
+    while (cur != node) {
+        pp = &cur->m_4;
+        cur = *pp;
+    }
     *pp = node->m_4;
     Helper004080D0(node);
     s->m_18 = 0;
     Helper00407E90(list->m_0);
     Helper00409840();
-    list->m_38--;
-    if (!list->m_38)
+    if (--list->m_38 == 0)
         Helper00413320(s->m_4, a);
     Helper00409860();
     return 0;
@@ -437,8 +445,8 @@ void Func0041ACA0(CUnk0041ACA0 *s)
 {
     if (!s)
         return;
+    --s->m_20;
     void *a = s->m_0;
-    s->m_20 = (unsigned short)(s->m_20 - 1);
     if (s->m_20 > 0)
         return;
     CUnk0041ACA0::CSub0041ACA0 *sub = s->m_14;
@@ -489,8 +497,9 @@ void Func004158D0(void *a, void *b)
         else
             Helper0040E580(s->m_10);
     }
-    if (!(s->m_3 & 0x40))
-        Helper00408130(a, s);
+    if (s->m_3 & 0x40)
+        return;
+    Helper00408130(a, s);
 }
 
 // 0x0041d930
@@ -523,6 +532,7 @@ void Func0041D930(void)
 }
 
 extern void Helper004106A0(void *a, void *b);
+extern void Helper004106A0(void *a, int b);
 
 // 0x00416f40
 struct CElem00416F40 {
@@ -555,10 +565,15 @@ void Func00416F40(CUnk00416F40 *s)
             if (elem->m_12 & 1)
                 Func004158D0(a, elem->m_0);
             unsigned char f = elem->m_12;
-            if (f & 0x10)
-                Helper004106A0(a, elem->m_c);
-            else if (f & 0x20)
-                Helper004106A0(a, elem->m_c);
+            if (f & 0x10) {
+                void *mc = elem->m_c;
+                Helper004106A0(a, mc);
+                elem->m_c = mc;
+            } else if (f & 0x20) {
+                void *mc = elem->m_c;
+                Helper004106A0(a, (int)mc);
+                elem->m_c = mc;
+            }
             elem++;
         } while (--n);
     }
@@ -599,13 +614,12 @@ int Func00419210(CUnk00419210 *s)
             return r;
         int size = (sub->m_84 + 4) * sub->m_30;
         void *a0 = s->m_0;
-        int carry = 0;
         r = Helper0040B0A0(sub->m_40, size, 0, s->m_c);
         if (r)
             return r;
-        size += 4;
-        carry += (unsigned int)size < 4 ? 1 : 0;
-        r = Helper00407AF0(a0, sub->m_84, size, carry, sub->m_40);
+        __int64 total = (unsigned int)size + 4;
+        r = Helper00407AF0(a0, sub->m_84, (int)total,
+                           (int)(total >> 32), sub->m_40);
         if (r)
             return r;
     }
@@ -636,7 +650,8 @@ __int64 Func004170E0(int a, void *b)
         return 0;
     if (s->m_0 == 0x98)
         return Helper004106C0(s->m_18, a);
-    __int64 r = Func004170E0(a, s->m_c) | Func004170E0(a, s->m_8);
+    __int64 r = Func004170E0(a, s->m_c);
+    r |= Func004170E0(a, s->m_8);
     if (s->m_3 & 8)
         r |= Helper00410700(a, s->m_10);
     else
@@ -657,10 +672,11 @@ CUnk004123C0 *Func004123C0(char *name)
         return 0;
     void *lock = Helper00407E10(2);
     Helper00407E50(lock);
-    void *head = g_004ED468;
-    CUnk004123C0 *node = (CUnk004123C0 *)head;
+    CUnk004123C0 *node = (CUnk004123C0 *)g_004ED468;
     if (node) {
-        while (name && strcmp(name, node->m_10) != 0) {
+        while (name) {
+            if (strcmp(name, node->m_10) == 0)
+                break;
             node = node->m_c;
             if (!node)
                 break;
@@ -670,7 +686,7 @@ CUnk004123C0 *Func004123C0(char *name)
     return node;
 }
 
-extern void *Helper004129A0(void *a, void *b, int size);
+extern void *__fastcall Helper004129A0(void *a, int size, void *b);
 
 // 0x00415510
 struct CSlot00415510 {
@@ -694,32 +710,38 @@ struct CUnk00415510 {
 __declspec(noinline) void Func00415510(CUnk00415510 *s, int idx, void *val, void *cbp)
 {
     void (*cb)(void *p) = (void (*)(void *))cbp;
-    if (idx < 0) {
-        if (cb)
-            cb(val);
-        return;
+    CSub00415510 *sub;
+    int old;
+    if (idx < 0)
+        goto fail;
+    sub = s->m_4;
+    if (!sub) {
+        old = 0;
+    } else {
+        old = sub->m_4;
+        if (old > idx)
+            goto slot;
     }
-    CSub00415510 *sub = s->m_4;
-    int old = sub ? sub->m_4 : 0;
-    if (!sub || old <= idx) {
+    {
         CSub00415510 *nsub = (CSub00415510 *)Helper004129A0(
-            s->m_18, sub, idx * 8 + 0x10);
-        if (!nsub) {
-            if (cb)
-                cb(val);
-            return;
-        }
+            s->m_18, idx * 8 + 0x10, sub);
+        if (!nsub)
+            goto fail;
         memset(&nsub->m_8[old], 0, (idx - old) * 8 + 8);
         s->m_4 = nsub;
         nsub->m_4 = idx + 1;
         nsub->m_0 = s->m_0;
         sub = nsub;
     }
-    CSlot00415510 *slot = &sub->m_8[idx];
-    if (slot->m_0 && slot->m_4)
-        slot->m_4(slot->m_0);
-    slot->m_0 = val;
-    slot->m_4 = cb;
+slot:
+    if (sub->m_8[idx].m_0 && sub->m_8[idx].m_4)
+        sub->m_8[idx].m_4(sub->m_8[idx].m_0);
+    sub->m_8[idx].m_0 = val;
+    sub->m_8[idx].m_4 = cb;
+    return;
+fail:
+    if (cb)
+        cb(val);
 }
 
 extern int __fastcall Helper004103B0(void *a, void *b);
@@ -850,15 +872,16 @@ int Func00416FC0(CUnk00416FC0 *s, int val, int flag)
         CElem00416FC0 *nbuf =
             (CElem00416FC0 *)Helper00412930(s->m_18 * 0x50);
         s->m_1c = nbuf;
-        if (!nbuf && (flag & 1)) {
-            Func004158D0(a, (void *)val);
+        if (!nbuf) {
+            if (flag & 1)
+                Func004158D0(a, (void *)val);
             s->m_1c = old;
             return 0;
         }
         memcpy(nbuf, old, s->m_14 * 0x28);
         if (old != s->m_20)
             Helper00408130(a, old);
-        s->m_18 = Helper004080B0(a, s->m_1c) / 0x28;
+        s->m_18 = (int)((unsigned int)Helper004080B0(a, s->m_1c) / 0x28);
     }
     int idx = s->m_14;
     CElem00416FC0 *elem = &s->m_1c[idx];
