@@ -772,7 +772,7 @@ int Func0047EF25(void *amx, int *params)
     style = (unsigned char)par[3];
     *(unsigned short *)&model = (unsigned short)par[4];
     Helper00403100(amx, par[5], &addr);
-    Helper004031D0(addr, &len);
+    Helper004031D0(addr, (int *)&len);
     if (len > 0 && (str1 = (char *)_alloca(len + 1)) != 0) {
         Helper00403350(str1, addr, 0, len + 1);
     } else {
@@ -935,7 +935,7 @@ int Func004802D5(void *amx, int *params)
     int addr;
     char *str;
     Helper00403100(amx, params[2], &addr);
-    Helper004031D0(addr, &len);
+    Helper004031D0(addr, (int *)&len);
     if (len > 0) {
         str = (char *)_alloca(len + 1);
         if (str)
@@ -1050,7 +1050,7 @@ int Func004807F5(void *amx, int *params)
     int addr;
     char *str;
     Helper00403100(amx, params[2], &addr);
-    Helper004031D0(addr, &len);
+    Helper004031D0(addr, (int *)&len);
     if (len > 0) {
         str = (char *)_alloca(len + 1);
         if (str)
@@ -1116,7 +1116,7 @@ int Func004809F5(void *amx, int *params)
         int addr;
         int len;
         Helper00403100(amx, params[4], &addr);
-        Helper004031D0(addr, &len);
+        Helper004031D0(addr, (int *)&len);
         if (len > 0 && (str1 = (char *)_alloca(len + 1)) != 0) {
             Helper00403350(str1, addr, 0, len + 1);
         } else {
@@ -1128,7 +1128,7 @@ int Func004809F5(void *amx, int *params)
         int addr;
         int len;
         Helper00403100(amx, params[6], &addr);
-        Helper004031D0(addr, &len);
+        Helper004031D0(addr, (int *)&len);
         if (len > 0 && (str2 = (char *)_alloca(len + 1)) != 0) {
             Helper00403350(str2, addr, 0, len + 1);
         } else {
@@ -1141,7 +1141,7 @@ int Func004809F5(void *amx, int *params)
         int addr;
         int len;
         Helper00403100(amx, params[7], &addr);
-        Helper004031D0(addr, &len);
+        Helper004031D0(addr, (int *)&len);
         if (len > 0 && (str3 = (char *)_alloca(len + 1)) != 0) {
             Helper00403350(str3, addr, 0, len + 1);
         } else {
@@ -1154,7 +1154,7 @@ int Func004809F5(void *amx, int *params)
         int addr;
         int len;
         Helper00403100(amx, params[5], &addr);
-        Helper004031D0(addr, &len);
+        Helper004031D0(addr, (int *)&len);
         if (len > 0 && (str4 = (char *)_alloca(len + 1)) != 0) {
             Helper00403350(str4, addr, 0, len + 1);
         } else {
@@ -1394,7 +1394,7 @@ int Func00481C60(void *amx, int *params)
     }
     {
     Helper00403100(amx, params[2], &addr);
-    Helper004031D0(addr, &len);
+    Helper004031D0(addr, (int *)&len);
     if (len > 0) {
         str = (char *)_alloca(len + 1);
         if (str)
@@ -1983,7 +1983,7 @@ int CUnk00482FD0::Method(char *name, int interval, int repeat, int *params,
     timer->m_10b = 0;
     timer->m_10f = amx;
     Helper00403100(amx, params[4], &addr);
-    Helper004031D0(addr, &len);
+    Helper004031D0(addr, (int *)&len);
     if (len > 0) {
         format = (char *)_alloca(len + 1);
         if (format)

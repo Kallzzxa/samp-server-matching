@@ -216,7 +216,7 @@ int Func00404910(void *amx, void *nodep)
     char *name;
     CNode29 *found;
     int old;
-    Helper00403100(amx, node->m_8, &cell);
+    Helper00403100(amx, node->m_8, (int **)&cell);
     name = Dummy004047D0((int)cell);
     found = (CNode29 *)Dummy00404530((void **)g_004ED050, name, node->m_4, node->m_c, 0);
     if (!found) {
@@ -243,7 +243,7 @@ int Func00404910(void *amx, void *nodep)
         len = (int)(p - (name + 1));
         if (len == 0) {
             Helper0049F666(name);
-            Helper00403100(amx, node->m_10, &cell);
+            Helper00403100(amx, node->m_10, (int **)&cell);
             name = Dummy004047D0((int)cell);
         }
     }
