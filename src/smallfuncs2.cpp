@@ -354,8 +354,15 @@ int CUnk0045C8F0::Pop()
     // at the return, the count decrement has no register
     // to fold into and should emit orig dec dword [ecx+8]
     // after mov eax,[edx+eax*4-4].
-    int result = m_p[m_count - 1];
-    return (m_count--, result);
+    // B18R5: pointer-arithmetic deref + plain trailing
+    // decrement (comma R4, cast-this R3, subscript forms
+    // R2/R9 all dec eax + store, 33/32).  The scaled
+    // subscript ties count to the result register; a
+    // deref of m_p+m_count-1 frees eax for the result
+    // load so m_count-- emits orig dec dword [ecx+8].
+    int result = *(m_p + m_count - 1);
+    m_count--;
+    return result;
 }
 
 // 0x0046a890

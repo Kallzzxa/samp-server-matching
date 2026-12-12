@@ -221,7 +221,13 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // mov [edi+4],ebx wrap stores) and spilled to the
     // i slot at priority entry.  Priority loop has no
     // init (see below).
-    unsigned int i;
+    // B18R5: register hint on i (zero-test spelling R4,
+    // arm zeroing R3, for-scoped R2 all inert 1590/1595,
+    // frame 0x28, adc edx,0).  Orig i/zero lives in ebx
+    // through the resend loop and spills at priority
+    // entry (frame 0x2c); the hint speaks directly to
+    // that callee-saved seating.
+    register unsigned int i;
 
     maxBits = mtuSize - 0x1c;
     if (m_484.Get())

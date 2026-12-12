@@ -270,7 +270,11 @@ struct CUnk00401BA0 {
 // EDX, list/count on stack, caller cleanup).  R9 generic
 // dummy was obj 138 vs orig 143 (ecx=m_a preserved, edx=name,
 // push arg/list, add esp,8, lea pad at loop head).
-static __declspec(noinline) void *Helper00401B20(short dummy,
+// Round 5: dummy1 typed int (orig eax=arg loaded for its
+// stack push and left in eax at the call, ecx=stride,
+// edx=name; short dummy1 forced a movsx/setup of eax from
+// the short arg cast, obj 147 vs orig 143).
+static __declspec(noinline) void *Helper00401B20(int dummy,
                                                  short dummy2,
                                                  char *name,
                                                  char **list,
@@ -344,7 +348,7 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
                 // ecx=stride, edx=name).  Passing stride
                 // for dummy1 forced an extra eax setup
                 // (obj 147 vs orig 143).
-                r = (int)Helper00401B20((short)arg, stride,
+                r = (int)Helper00401B20(arg, stride,
                                         name, (char **)list2,
                                         arg);
                 if (!r)
@@ -600,8 +604,11 @@ int Func00401710(void *amx, char *name, int *out)
     // mov ebp,0 / js entry, cmp ebp,ebx / jle bottom;
     // unassigned decls + separate assignments seated
     // hi/lo swapped at the same size in every prior form).
+    // Round 5: lo plain, hi register only (orig hi=ebx
+    // dec/js, lo=ebp mov ebp,0 after dec; register lo
+    // claimed ebx ahead of hi at the same size).
     register int hi = count - 1;
-    register int lo = 0;
+    int lo = 0;
     if (hi >= 0) do {
         mid = (hi + lo) / 2;
         Helper004016B0(amx, mid, buf);
@@ -677,12 +684,16 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
     // ebx=count loaded before ebp=base, lea esi ptr from
     // ebx*2, tail reloads ebx from count slot; R1 fr
     // struct alone left count on the stack).
-    register int count2 = count;
+    // Round 5: no count2 register copy -- count param used
+    // directly (orig ebx=count at entry but ebx reused for
+    // sizes[i] in the loop, so the tail reloads ebx from
+    // the count slot; a register copy proved count live in
+    // ebx across the loop and dropped that reload, -7).
     register char *base = s->m_40;
     int total = s->m_3c->m_18;
-    fr.ptr = base + s->m_c + count2 * 2;
+    fr.ptr = base + s->m_c + count * 2;
     fr.b = s->m_5;
-    int i = count2 - 1;
+    int i = count - 1;
     fr.start = total;
     if (i >= 0) {
         do {
@@ -812,51 +823,52 @@ void Func004078C0(CUnk004078C0 * volatile p)
     // entry, ebx=f pushed in main path only; f-first
     // with volatile param was same-size mismatch, and
     // p2-first was only tried with a plain param in R8).
-    // Round 4: no p2 alias at all -- use the volatile
-    // parameter directly (each field access reads the
-    // volatile home once, so the compiler homes p itself
-    // in ebp at entry as orig push ecx/push ebp/mov
-    // ebp,[esp+0xc]), and f born as a register
-    // initializer in the main path only (orig ebx=f
-    // pushed only there; every p2-alias form seated
-    // p=ebx/f=ebp at the same size).
+    // Round 5: R4 direct volatile-p reverted (obj 328 vs
+    // orig 287: every field access reloaded p). Restore
+    // the register p2 alias, but keep R4's f born as a
+    // register initializer in the main path -- that
+    // combination was never tried (pre-R4 f was an
+    // unassigned register decl at the top, seating
+    // p=ebx/f=ebp; an initializer-born f should claim
+    // ebx at its defining ftol call, leaving ebp to p2).
+    register CUnk004078C0 *p2 = p;
     // Orig: p in ebp, f in ebx, m_28 store duplicated after
     // each m_8 store, month cmp after the m_c store with c
     // loaded before pop ebx.  R6 f declared first took ebp
     // and p ebx, and the tail merged m_28 ahead of the cmp:
     // f declared in the main path only, tail as explicit
     // goto so both year/m_28 store pairs stay duplicated.
-    if (p->m_28) {
+    if (p2->m_28) {
         return;
     }
-    if (!p->m_2a) {
-        p->m_8 = 2000;
-        p->m_c = 1;
-        p->m_10 = 1;
-        p->m_28 = 1;
+    if (!p2->m_2a) {
+        p2->m_8 = 2000;
+        p2->m_c = 1;
+        p2->m_10 = 1;
+        p2->m_28 = 1;
         return;
     }
-    int days = (int)((p->m_0 + 43200000) / 86400000);
+    int days = (int)((p2->m_0 + 43200000) / 86400000);
     int a = (int)(((double)days - g_004B6A50) * g_004B6A48);
     int b = days + a - a / 4 + 1525;
     int c = (int)(((double)b - g_004B6A40) * g_004B6A38);
     int d = c * 36525 / 100;
     int e = b - d;
     register int f = (int)((double)e * g_004B6A30);
-    p->m_10 = b - (int)((double)f * g_004B6A28) - d;
+    p2->m_10 = b - (int)((double)f * g_004B6A28) - d;
     // Batch 18 R2: ternary month (orig cmp ebx,0xe / lea
     // eax,[ebx-1] / jl / lea eax,[ebx-0xd] -- both leas
     // materialized; if-form sank one lea).
     int month = f < 14 ? f - 1 : f - 13;
-    p->m_c = month;
+    p2->m_c = month;
     if (month <= 2)
         goto le;
-    p->m_8 = c - 4716;
-    p->m_28 = 1;
+    p2->m_8 = c - 4716;
+    p2->m_28 = 1;
     return;
 le:
-    p->m_8 = c - 4715;
-    p->m_28 = 1;
+    p2->m_8 = c - 4715;
+    p2->m_28 = 1;
 }
 
 // 0x00409510 (seek + read exact length)
@@ -960,7 +972,12 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len, __int64 offset)
     // dest homed/updated in [esp+0x1c] = dest slot,
     // len reloaded at tail for offset+len; R2 aliasing
     // len destroyed len, forcing a spill, obj +18).
-    char *&dest2 = dest;
+    // Round 5: dest2 a plain local, not a reference alias
+    // of the dest slot (orig dest homed/updated in its
+    // slot and reloaded into edi at the loop head; the
+    // reference forced a slot reload+store pair around
+    // every use, obj 245 vs orig 228).
+    char *dest2 = dest;
     register CNode0040E190 *node;
     if (p->m_18 == offset && offset) {
         node = p->m_20;
@@ -1084,39 +1101,27 @@ __int64 Func0040D280(double d)
     // edx,0x80000000 / mov [esp],0 / mov [esp+4],edx /
     // fild qword [esp], shared xor-eax return block
     // between the compares; R9 __int64 lim was 81 vs 80).
-    // Round 4: lim as a volatile union with a named
-    // __int64 view (orig fild qword [esp] both times;
-    // the cast-through-pointer form cost +1, obj 81 vs
-    // orig 80 -- a union member read needs no address
-    // materialisation for the conversion).
-    union {
-        __int64 v;
-        struct {
-            int lo;
-            int hi;
-        };
-    } volatile lim;
-    // Batch 18 R2: hi materialized in a register local
-    // first (orig mov edx,0x80000000 / mov [esp],0 / mov
-    // [esp+4],edx; volatile imm store was 10-byte form)
-    // and compare direction flipped to lim-vs-d (orig
-    // fild lim / fcomp d both times).
-    register int hi = (int)0x80000000;
-    lim.lo = 0;
-    lim.hi = hi;
+    // Round 5: R4 volatile union reverted (obj 113 vs
+    // orig 80). Fresh form: lim a plain volatile __int64
+    // assigned the two limits whole (orig mov
+    // edx,0x80000000 / mov [esp],0 / mov [esp+4],edx /
+    // fild qword [esp], second limit imm stores; the
+    // lo/hi struct + cast form was 81, the extra byte
+    // being address materialisation for the cast).
+    volatile __int64 lim;
+    lim = (__int64)0x80000000 << 32;
     // Batch 18 R3: explicit goto layout with the shared
     // return-0 block written between the compares (orig
     // test ah,0x41/jne over xor eax,eax/add esp,8/ret,
     // then test ah,5/jnp back to it; R2 nested ifs sank
     // the block and cost +1).
-    if (!((double)lim.v > d))
+    if (!((double)lim > d))
         goto second;
 ret0:
     return 0;
 second:
-    lim.lo = -1;
-    lim.hi = 0x7fffffff;
-    if ((double)lim.v < d)
+    lim = 0x7fffffffffffffff;
+    if ((double)lim < d)
         goto ret0;
     return (__int64)d;
 }
@@ -1249,9 +1254,16 @@ int Func00404C60(void *amx, int *params)
     // jmp send tail on both; the if-only form let the
     // compiler keep the entry zero and drop both).
     if (fr.len2 > 0) {
-        s2 = (char *)_alloca(fr.len2 + 1);
+        // Round 5: len2+1 computed once in a register local
+        // shared by the alloca and the GetString size arg
+        // (orig lea ebx,[len2+1], alloca from ebx, push ebx
+        // as size; recomputing fr.len2+1 at the call cost
+        // the reload+inc, obj 380 vs orig 386 with the
+        // dummy tailoring still short).
+        register int len2p1 = fr.len2 + 1;
+        s2 = (char *)_alloca(len2p1);
         if (s2) {
-            Helper00403350(s2, (int)fr.cells2, 0, fr.len2 + 1);
+            Helper00403350(s2, (int)fr.cells2, 0, len2p1);
             cursor = Helper0049F8C0(s2, ':');
             if (cursor) {
                 if (Helper0049F7F5(cursor[1])) {

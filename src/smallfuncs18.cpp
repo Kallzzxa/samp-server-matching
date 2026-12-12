@@ -243,11 +243,19 @@ int Func00436170(int a, int b, int c, int d, int e)
     // / mov eax,[esp+0xc] db / push 0/0/ecx/edx.  The
     // register ppStmt local alone still cost two extra
     // movs in the argument setup).
+    // B18R5: db named last (obj 40 vs orig 38; orig
+    // mov eax,[esp+0x14] pzTail / mov ecx,[esp+0xc]
+    // nBytes / mov edx,[esp+8] zSql / push esi /
+    // mov esi,[esp+0x14] ppStmt / push eax / mov
+    // eax,[esp+0xc] db / push 0/0/ecx/edx -- db is
+    // loaded after the pzTail push, as a last-declared
+    // local would be).
     const char **pzTail = (const char **)e;
     int nBytes = c;
     const char *zSql = (const char *)b;
     void **ppStmt = (void **)d;
-    return Helper00436060((void *)a, zSql, nBytes, 0, 0,
+    void *db = (void *)a;
+    return Helper00436060(db, zSql, nBytes, 0, 0,
                           ppStmt, pzTail);
 }
 
@@ -339,11 +347,19 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // push eax / mov eax,edi / mov edi,pzErrMsg / call
     // SetString / add esp,8.  The register db alias +
     // named fmt form shrank/cross-jumped the tail).
-    int rc;
-    rc = Helper0042FC30(pStmt);
+    // B18R5: register db copy + unified return, fmt
+    // nested (obj 35 vs orig 41; orig push esi/edi,
+    // edi=db from ecx with eax=pStmt passing into
+    // finalize, esi=rc, jz shared epilogue, push edi
+    // / call errmsg / push eax / mov eax,edi / mov
+    // edi,pzErrMsg / call SetString / add esp,8.
+    // The plain upstream form let db/pz stay stack
+    // reloads and dropped both callee-saved regs).
+    register void *db2 = db;
+    int rc = Helper0042FC30(pStmt);
     if (rc) {
-        Helper0041DB50(pzErrMsg, db,
-                       (const char *)Helper00423080(db));
+        Helper0041DB50(pzErrMsg, db2,
+                       (const char *)Helper00423080(db2));
     }
     return rc;
 }
@@ -641,11 +657,15 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
     // mov esi,1 / push fmt / push esi sharing the
     // F990 tail with the checkpoint arm).  Earlier
     // separate-var forms assigned iDb in the arms.
+    // B18R5: ternary iDb after the mutex enter (obj
+    // 118 vs orig 116; orig mov esi,0xa before the
+    // enter call, edi=str loaded after it, test edi
+    // / cmp byte [edi],0 / push edi / call EF20 with
+    // esi=result, error arm mov esi,1 sharing the
+    // F990 tail).
     int rc;
-    int iDb = 10;
     Helper00407E50(obj->m_44);
-    if (str && *str)
-        iDb = Helper0040EF20(obj, str);
+    int iDb = (str && *str) ? Helper0040EF20(obj, str) : 10;
     if (iDb < 0) {
         rc = 1;
         Helper0042F990(obj, rc, g_sz004B8920, str);

@@ -214,9 +214,13 @@ __declspec(noinline) static void Func00401240(int len,
         value = 0;
         shift = 0;
         do {
-            c = (unsigned char)buf[len - 1];
+            // Round 5: mask at the load (orig mov BL,
+            // [EDI+EAX-1] / dec EAX / and EBX,0x7f / shl
+            // EBX,CL / add ECX,7 / or ESI,EBX; masking in
+            // the shift expression same-size mismatch).
+            c = (unsigned char)buf[len - 1] & 0x7f;
             len--;
-            value |= (c & 0x7f) << shift;
+            value |= c << shift;
             shift += 7;
         // Batch 18 R3: signed-char sign test (orig mov BL,
         // [EDI+EAX-1] / test BL,BL / js back to the xor EBX
@@ -314,14 +318,22 @@ int Func00401320(CAmx29 *amx, char *hdr)
             // CSEs against dat) and field copies below
             // (orig mov EAX,ECX hlw copy to m_18, mov
             // ECX,EDX stk copy to m_20; obj 212 vs 222).
-            int dat2 = *(volatile int *)(hdr + 0x10);
+            // Round 5: register dat2 (orig mov EDI,
+            // [ESI+0x10] reusing the buf register, sub
+            // EDX,EDI; plain dat2 obj 212 vs orig 222)
+            // and the m_8 check after the m_24/m_20
+            // stores (orig test m_8 scheduled before
+            // those stores, conditional store after
+            // pop EDI; check-between-copies form obj
+            // 212, copies folded to direct stores).
+            register int dat2 = *(volatile int *)(hdr + 0x10);
             stk = *(int *)(hdr + 0x18) - dat2 - 4;
         }
         amx->m_18 = amx->m_1c;
-        if (!amx->m_8)
-            amx->m_8 = 0x401070;
         amx->m_24 = stk;
         amx->m_20 = amx->m_24;
+        if (!amx->m_8)
+            amx->m_8 = 0x401070;
     }
     amx->m_4 = 0;
     Func004010D0(amx);
@@ -385,12 +397,18 @@ __declspec(noinline) static char *Func004039B0(char *s, int len)
     // in R9/B18R1/R2), *(i + s) keeps [EDX+ESI] i base.
     {
         struct CRev29 { char c[1]; };
-        while (j - i > 0) {
-            char t = *(i + s);
-            *(i + s) = ((CRev29 *)s)->c[j];
-            ((CRev29 *)s)->c[j] = t;
-            i++;
-            j--;
+        // Round 5: explicit j>0 guard + do-while (orig
+        // dec ECX / test ECX / jle exit before push EBX,
+        // bottom mov EAX,ECX / sub EAX,EDX / test / jg;
+        // rotated while(j-i>0) same-size mismatch).
+        if (j > 0) {
+            do {
+                char t = *(i + s);
+                *(i + s) = ((CRev29 *)s)->c[j];
+                ((CRev29 *)s)->c[j] = t;
+                i++;
+                j--;
+            } while (j - i > 0);
         }
     }
     return s;
@@ -440,7 +458,11 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
     } else {
         unsigned int v = (unsigned int)value;
         do {
-            char c = (char)('0' + (v & 0xf));
+            // Round 5: register byte c/pad (orig c=AL
+            // cmp AL,0x39 with store before the +7 fixup,
+            // pad=AL duplicated into BL/BH for memset;
+            // plain byte locals obj 193 vs orig 182).
+            register char c = (char)('0' + (v & 0xf));
             *(i + buf) = c;
             if (c > '9')
                 *(i + buf) = (char)(c + 7);
@@ -449,7 +471,7 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
         } while (v);
     }
     {
-        char pad;
+        register char pad;
         if (w < 0) {
             pad = '0';
             w = -w;
@@ -494,14 +516,19 @@ __declspec(noinline) static int Func00403D30(int *state, char *sign,
     // stack, fill loaded to EBP; natural-parameter form
     // B18R3 same-size mismatch, earlier alias orders were
     // sign-first).
+    // Round 5: register state alias declared first
+    // (orig state=ECX loaded [ECX] at entry, sign=EBX,
+    // width=EDI, prec=ESI, fill=EBP; param-direct state
+    // same-size mismatch).
+    register int *state2 = state;
     register int *prec2 = prec;
     register int *width2 = width;
     register char *sign2 = sign;
-    switch (*state) {
+    switch (*state2) {
     case 0:
         if (c != '%')
             return -1;
-        *state = 1;
+        *state2 = 1;
         *fill = 0;
         *sign2 = '.';
         *width2 = 0;
@@ -514,7 +541,7 @@ __declspec(noinline) static int Func00403D30(int *state, char *sign,
         }
         if (c >= '0' && c <= '9') {
             *width2 = c - '0';
-            *state = 2;
+            *state2 = 2;
             return 0;
         }
         goto checkdot;
@@ -527,7 +554,7 @@ __declspec(noinline) static int Func00403D30(int *state, char *sign,
         if (c == '.' || c == ',') {
             *sign2 = c;
             *prec2 = 0;
-            *state = 3;
+            *state2 = 3;
             return 0;
         }
         return 1;
@@ -791,10 +818,16 @@ int Func00405770(void *amx, void *nodep)
     // (orig push ECX n slot / EBX size / ESI node, EDI buf
     // after the size test; register-alias form obj 204 vs
     // orig 185, worse than R9 plain 194).
+    // Round 5: n declared first plain (orig push ECX
+    // n slot [EBP-4] before push EBX/ESI, node=ESI,
+    // size=EBX, buf=EDI pushed after the size test)
+    // plus goto-fail layout below (orig single shared
+    // return-0 epilogue; nested if(buf&&nodep) form
+    // obj 204 vs orig 185, duplicated epilogues).
+    int n;
     CParams29 *node = (CParams29 *)nodep;
     int size;
     char *buf;
-    int n;
     size = node->m_c;
     if (size <= 0)
         return 0;
@@ -802,7 +835,9 @@ int Func00405770(void *amx, void *nodep)
         size *= 4;
     Helper00403100(amx, node->m_8, (int **)&nodep);
     buf = (char *)_alloca(size);
-    if (buf && nodep) {
+    if (!buf || !nodep)
+        goto fail;
+    {
         if (node->m_10) {
             // Batch 18 R3: second dummy short copies the
             // pack already in ECX (orig ECX=node->m_10 from
@@ -817,6 +852,7 @@ int Func00405770(void *amx, void *nodep)
         }
         return Helper00404EF0((int *)nodep, (void *)node->m_4, size, 1);
     }
+fail:
     Helper004030F0(amx, 10);
     return 0;
 }
@@ -929,13 +965,20 @@ int Func004062F0(void *amx, void *nodep)
         if (len >= cap)
             len = cap - 1;
     }
-    if (Func004061C0(amx2, node->m_4 + len * 4 + 3))
-        return Helper004030F0(amx2, 10);
+    // Round 5: inverted tests with goto (orig test
+    // EAX / jz unpack fallthrough to the error return,
+    // test result / jz return-len, three separate
+    // epilogues; positive-return form obj 160 vs orig
+    // 168, epilogues cross-jumped/merged).
+    if (!Func004061C0(amx2, node->m_4 + len * 4 + 3))
+        goto unpack;
+    return Helper004030F0(amx2, 10);
+unpack:
     Helper00403100(amx2, node->m_4, &cell2);
     result = Func00406100(cell, len, cell2);
-    if (result)
-        return Helper004030F0(amx2, result);
-    return len;
+    if (!result)
+        return len;
+    return Helper004030F0(amx2, result);
 }
 
 // 0x004064E0: compare cell arrays
@@ -998,7 +1041,10 @@ int Func00406850(void *amx, void *nodep)
     int len;
     register int start;
     int count;
-    int i;
+    // Round 5: register i (orig i=ESI coalesced from
+    // start via dec ESI after the cell load, count=EDI;
+    // plain i same-size mismatch).
+    register int i;
     Helper00403100(amx, node->m_4, &cell);
     Helper004031D0((int)cell, &len);
     start = node->m_8;
@@ -1120,8 +1166,13 @@ __declspec(noinline) static int Func00406D10(int len, char *volatile dstp,
     // Round 4: register a/b too (orig a=EDX, b=EAX, c=EBP,
     // d stack slot; plain a/b obj 239 vs orig 242).
     register int a, b;
-    register int c;
+    // Round 5: c plain with d/c declaration order
+    // (orig push EBP / mov EBP,[c home slot] at loop
+    // entry, c=EBP, d in its own slot [esp+0x1c];
+    // register a/b/c obj 239 vs orig 242, c home-slot
+    // load folded away).
     int d;
+    int c;
     if (n > 0x3f)
         return 0;
     // Round 6: inverted ternary (orig and/jne to the +0x20
@@ -1176,8 +1227,12 @@ __declspec(noinline) static int Func004083A0(char *volatile strp)
     register char ch;
     register char quote;
     int i;
-    char *src;
-    char *next;
+    // Round 5: register src/next aliases (orig src=ESI
+    // pushed on the common switch exit, next=EBP
+    // pushed after the ch test, i=EAX, quote=CL,
+    // ch=DL; plain src/next same-size mismatch).
+    register char *src;
+    register char *next;
     if (!str)
         return -1;
     quote = str[0];

@@ -378,13 +378,24 @@ void CUnk004845A0::Wrap(float f)
     // in source. Unlike B18's g-copy form, f itself is
     // clamped in st0 and its address is taken only after
     // the ftol, so no fstp/reload of f should appear.
+    // B18R5: v in an inner scope born after the clamp
+    // (obj 96 vs orig 92 in R2/R3/R4 alike). Orig stores
+    // eax into f's dead param slot after push 1 / push
+    // 16 and lea's that slot, with no frame slot; a
+    // function-scope v (declared at the assignment or
+    // before the clamp) and *(int *)&f both cost +4.
+    // A block-scope v whose lifetime starts only once
+    // f is dead is the allocation shape that can reuse
+    // the param slot instead of homing to the frame.
     if (f < g_004BEF1C) {
         f = g_004BEF1C;
     } else if (f > g_004BE484) {
         f = g_004BE484;
     }
-    *(int *)&f = (int)((f + g_004BE484) * g_004BEF18);
-    Wrap2((int *)&f, 16, 1);
+    {
+        int v = (int)((f + g_004BE484) * g_004BEF18);
+        Wrap2(&v, 16, 1);
+    }
 }
 
 // 0x004891b0 / 0x0049f070 (pool element float getter, element size 0x3d)
@@ -433,10 +444,18 @@ float CUnk004891B0::Wrap(int id)
     // separately for m_2d and m_35 lets the m_2d load
     // use [eax+esi+0x2d] before add eax,esi materialises
     // the element base for [eax+0x35].
-    if (idx >= 0 && m_arr[idx].m_2d == 3) {
-        return m_arr[idx].m_35;
-    }
-    return g_004B2700;
+    // B18R5: ternary over the double index (twin A/B vs
+    // 0x0049f070's goto form; R4 positive-&& if-return
+    // was same-size diff). Orig jl default / imul / mov
+    // ecx,[eax+esi+0x2d] / add eax,esi / cmp ecx,3 / je
+    // success, default fld fallthrough, success fld
+    // [eax+0x35] out-of-line: a ?: expression makes the
+    // compiler materialise the element base in eax for
+    // the true arm while the m_2d test still loads
+    // through [eax+esi+0x2d], and lays the false arm
+    // (default) as the fallthrough.
+    return idx >= 0 && m_arr[idx].m_2d == 3 ? m_arr[idx].m_35
+                                            : g_004B2700;
 }
 
 float CUnk0049F070::Wrap(int id)
@@ -459,12 +478,26 @@ float CUnk0049F070::Wrap(int id)
     // elem test inside idx >= 0 keeps elem live across
     // the m_2d load for the [eax+esi+0x2d] / add eax,esi
     // / [eax+0x35] scheduling.
-    if (idx >= 0) {
+    // B18R5: goto-shared default tail (twin A/B vs
+    // 0x004891b0's ternary; R4 nested positive form was
+    // same-size diff). Orig jl default / imul / mov
+    // ecx,[eax+esi+0x2d] / add eax,esi / cmp ecx,3 / je
+    // success with one default fld block reached from
+    // both tests and the success fld out-of-line after
+    // it. An explicit goto label for the default makes
+    // that shared tail a single block the jl can target
+    // directly, while elem stays live across the m_2d
+    // load for the add eax,esi / [eax+0x35] scheduling.
+    if (idx < 0) {
+        goto def0049F070;
+    }
+    {
         CElem004891B0 *elem = &m_arr[idx];
         if (elem->m_2d == 3) {
             return elem->m_35;
         }
     }
+def0049F070:
     return g_004B2700;
 }
 
@@ -956,19 +989,34 @@ void CUnk00496C30::Wrap(char *dst, int unused, char *src)
     // bare parameter reload (ecx) on the empty path and
     // the esi load inside the loop path, and dst[j] with
     // j in eax gives the [eax+ecx] addressing.
+    // B18R5: plain while (i != len) with the terminator
+    // store after the loop, no explicit empty guard
+    // (obj 82 vs orig 93 with the R4 early return).
+    // Orig mov edx,0 (flags-preserving, not xor) / mov
+    // edi,eax (len) / mov eax,edx (j = i) / jz empty on
+    // the strlen sub's ZF, push esi + dst load only on
+    // the non-empty path, 7-byte lea esp,[esp] loop pad,
+    // bottom inc edx / cmp edx,edi / jne, and a second
+    // full epilogue on the empty path (dst reloaded
+    // into ecx, mov [eax+ecx],0). That is the rotation
+    // of while (i != len) with i = 0: the entry test
+    // folds to len != 0 on the sub flags, the skipped
+    // loop tail-duplicates the dst[j] = 0 epilogue
+    // before esi is pushed, and the bottom test is the
+    // jne. The explicit if (!len) guard (R3/R4) let the
+    // compiler test len separately and merge the
+    // epilogues, losing the mov-0, the pad and the
+    // duplicated tail.
     int len = strlen(src);
     int i = 0;
     int j = i;
-    if (!len) {
-        dst[j] = 0;
-        return;
-    }
-    do {
+    while (i != len) {
         char c = src[i];
         if (c >= '-' && c <= 'z') {
             dst[j++] = c;
         }
-    } while (++i != len);
+        i++;
+    }
     dst[j] = 0;
 }
 
@@ -981,7 +1029,7 @@ extern int __stdcall Helper0049B7C0(unsigned int *a, unsigned int *b,
                                     int ic, int nc);
 
 int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
-                           unsigned int *out)
+                           register unsigned int *out)
 {
     // B18: volatile out (units row -> PAI0RAI). Obj 117
     // vs orig 119: orig loads out with mov eax,[esp+24]
@@ -1041,8 +1089,19 @@ int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
     // materialise in eax (mov eax,[esp+0x24] / push
     // eax) at the point o is born, just before the
     // call, after ic has freed eax.
-    unsigned int *o = *(unsigned int *volatile *)&out;
-    return Helper0049B720(a, b, o, (int)ia, (int)na,
+    // B18R5: register out parameter, passed plain
+    // (twin A/B vs 0x0049b970's separate o declaration;
+    // volatile param, &out[0], (int)out and the R4
+    // volatile-cast read into o all stayed same-size
+    // diff). Orig push edx (nc) / push eax (ic) / mov
+    // eax,[esp+0x24] (out) / push edi / push esi / push
+    // eax: out is loaded into the register ic just
+    // freed, mid-push-sequence, not pushed from its
+    // slot. A register hint on the parameter is the
+    // remaining source shape that asks for out in a
+    // register at its single use without a live local
+    // copy crossing the trim loops.
+    return Helper0049B720(a, b, out, (int)ia, (int)na,
                           (int)ic, (int)nc);
 }
 
@@ -1097,7 +1156,19 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
     // by the ic push -- and o is then pushed from
     // there: mov eax,[esp+0x24] / push edi / push esi
     // / push eax.
-    unsigned int *o = out;
+    // B18R5: o declared uninitialised, assigned in a
+    // separate statement (twin A/B vs 0x0049b8f0's
+    // register parameter; R4 initialised o from the
+    // volatile out and stayed same-size diff). Orig
+    // push edx (nc) / push eax (ic) / mov eax,[esp+0x24]
+    // (out) / push edi / push esi / push eax. Splitting
+    // declaration from assignment moves o's birth to
+    // the assignment point just before the call, so the
+    // volatile read should schedule into eax once the
+    // ic push frees it, rather than being copy-
+    // propagated back to a push of out's slot.
+    unsigned int *o;
+    o = out;
     return Helper0049B7C0(a, b, o, (int)ia, (int)na,
                           (int)ic, (int)nc);
 }
@@ -1579,7 +1650,7 @@ int Func004AF8A2(unsigned int a, unsigned int b, unsigned int *out)
 }
 
 // 0x004ad56b (copy 12-byte mantissa)
-void Func004AD56B(int *volatile dst, int *src)
+void Func004AD56B(int *dst, int *src)
 {
     // B18: volatile dst (units row -> RAHPAH). Same-size
     // diff: obj walks dst in eax with src as the diff in
@@ -1629,6 +1700,20 @@ void Func004AD56B(int *volatile dst, int *src)
     // n = 3 materialised push 3 / pop edx under /Os,
     // dec edx / jne tail. Volatile dst kept for the
     // single delayed load behind src's.
+    // B18R5: volatile dropped from dst (units row
+    // RAHPAH -> PAHPAH; R4 explicit diff + volatile
+    // dst was
+    // same-size diff). Orig mov eax,[esp+8] (src) / mov
+    // ecx,[esp+4] (dst) / push 3 / pop edx / sub ecx,eax
+    // / push esi, loop mov esi,[eax] / mov [ecx+eax],esi
+    // / add eax,4 / dec edx / jne. The explicit diff
+    // already pins src walking in eax and dst as the ecx
+    // diff; the volatile qualifier was only there to
+    // delay dst's load behind src's in the pre-diff
+    // forms and now just perturbs the load/push/sub
+    // scheduling. Plain dst with the diff written in
+    // source should load src first for the sub's eax
+    // operand and dst into ecx.
     int n = 3;
     int diff = (char *)dst - (char *)src;
     do {

@@ -316,7 +316,10 @@ int CUnk0049DCC0::Wrap(float t)
     // not retval = 1 feeding a merged epilogue; it also
     // frees EAX so the copies can go through EDX.
     unsigned char flag = m_96;
-    int retval = 0;
+    // B18R5: register retval (orig push esi / xor esi,esi;
+    // memcpy R4 shrank to 159/166, int tmp R2/R3 161/166,
+    // retval never claimed esi).
+    register int retval = 0;
     if (flag & 1) {
         t *= m_98;
         float d = Method0049D8D0();
@@ -332,7 +335,14 @@ int CUnk0049DCC0::Wrap(float t)
             // load/store pairs through edx, mov eax,1
             // between the third load and store) and leave
             // esi for retval.
-            memcpy(&m_3a, &m_86, 12);
+            // B18R5: 12-byte struct assignment copy (memcpy
+            // R4 159/166, int tmp copies through eax).
+            // A struct copy is one block after the flag
+            // store; with eax for return 1 and esi taken
+            // by retval it should copy through edx x3 as
+            // orig, mov eax,1 between 3rd load/store.
+            struct CVec25 { int a, b, c; };
+            *(CVec25 *)&m_3a = *(CVec25 *)&m_86;
             return 1;
         } else {
             float r = 1.0f / (d / t);

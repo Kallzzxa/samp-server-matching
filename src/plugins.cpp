@@ -321,14 +321,20 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             amxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
             amxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
         } else {
-            amxLoad = NULL;
-            amxUnload = NULL;
+            // B18R5: cast-to-function-pointer zero stores
+            // (reference alias R4, guard R3, volatile R2
+            // all kept ebx=0, 346/360).  A typed cast
+            // constant is not the ctor's reusable zero
+            // value, so orig imm NULL stores should emit
+            // and ebx should die.
+            amxLoad = (AmxLoad_t)0;
+            amxUnload = (AmxUnload_t)0;
         }
 
         if (*(volatile DWORD *)&pPluginData->dwSupportFlags & SUPPORTS_PROCESS_TICK) {
             processTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
         } else {
-            processTick = NULL;
+            processTick = (ProcessTick_t)0;
         }
 
         if (!pPluginData->Load(m_pPluginData)) {

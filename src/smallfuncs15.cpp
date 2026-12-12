@@ -107,12 +107,14 @@ struct CPool004715D0 {
         if (id >= 2000) {
             return 0;
         }
-        // B18R2: explicit e temporary (B18 tested
-        // m_2014[id] in place). Orig push esi / mov
+        // B18R5: register e (orig push esi / mov
         // esi,[eax+ecx*4+0x2014] / test esi,esi / pop esi
-        // / jz fail, then the m_3f54 load -- a named e
-        // that dies before the obj load, seated in esi.
-        void *e = m_2014[id];
+        // / jz fail, then the m_3f54 load; B18R4 plain e
+        // was 119 vs orig 121 -- exactly the push/pop
+        // esi pair, e optimised into a caller-saved
+        // register. The register hint seats the dying
+        // temporary in esi).
+        register void *e = m_2014[id];
         if (!e) {
             return 0;
         }
@@ -401,7 +403,13 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
     // esi=s / xor eax,eax); B18 declared n between o
     // and p, zeroing eax before the *out load.
     register char **o = out;
-    register char *p = *o;
+    // B18R5: p plain, only o register (orig ebx=out /
+    // ecx=*ebx=p / esi=s / eax=n / edi=rem / ebp=copy
+    // counter; B18R4 register p + width guard was same
+    // size 126, byte diffs -- the register hint on p
+    // is the allocation suspect, ecx is its natural
+    // seat once o claims ebx).
+    char *p = *o;
     int n = 0;
     if (!s) {
         return;
@@ -913,6 +921,19 @@ struct CUnk004827F0 {
     CIter004827F0 Wrap(int *key);
 };
 
+// B18R5: by-value identity return path (orig p homed
+// in the key slot / e in the push-ecx slot, lea eax,
+// [slot] / mov edx,[eax] / mov [retptr],edx in both
+// tails -- a copy-construction into the return slot
+// that is not elided; B18R4 named e + empty dtor was
+// still elided, 81 vs orig 104). Returning through a
+// by-value parameter forces the homed local plus the
+// lea/load copy in each tail.
+__forceinline CIter004827F0 Ret004827F0(CIter004827F0 v)
+{
+    return v;
+}
+
 CIter004827F0 CUnk004827F0::Wrap(int *key)
 {
     CNode004827F0 *x = m_4->m_parent;
@@ -937,7 +958,7 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
     if (p.m_node != m_4 &&
         (unsigned int)*key >=
             (unsigned int)p.m_node->m_key) {
-        return p;
+        return Ret004827F0(p);
     }
     // B18R4: named e local constructed in the end block
     // (orig push ecx slot homed with m_4 there, lea
@@ -945,7 +966,7 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
     // the p block; B18R3 return-temporary was elided
     // into *retptr, 81 vs orig 104).
     CIter004827F0 e(m_4);
-    return e;
+    return Ret004827F0(e);
 }
 
 // 0x004841a0 (token class switch)
@@ -1412,7 +1433,13 @@ long Func0049F768(const char *str)
         if (loc->m_28 > 1) {
             r = Helper004A5501(loc, c, 8);
         } else {
-            r = (unsigned char)loc->m_48[c] & 8;
+            // B18R5: low-byte table access (orig mov
+            // ecx,[edi+0x48] / movzx eax,byte
+            // [ecx+eax*2] / and eax,8 -- a byte load at
+            // the ushort stride, not a ushort load
+            // truncated after; B18R4 cast form was same
+            // size 136, byte diffs).
+            r = ((unsigned char *)loc->m_48)[c * 2] & 8;
         }
         if (!r) {
             break;

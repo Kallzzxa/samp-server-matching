@@ -150,8 +150,15 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     Method0045B2D0();
 
     if (!m_40.Method0045B3B0()) {
+        // B18R5: 32-bit timeout product.  Orig mov
+        // edx,1000 / mul edx / cmp ecx,edx / cmp esi,eax:
+        // m_2e0 * 1000 is a 32-bit unsigned product
+        // zero-extended for the __int64 compare, not a
+        // 64-bit multiply.  The (__int64)m_2e0 cast form
+        // (obj 1730 vs orig 1746) invites __allmul-style
+        // widening; casting the product keeps mul edx.
         if (time > m_b8 && m_b8 != 0 &&
-            (time - m_b8) > (__int64)m_2e0 * 1000) {
+            (time - m_b8) > (__int64)(m_2e0 * 1000)) {
             m_2d4 = 1;
             return;
         }
@@ -674,30 +681,26 @@ void Func0049CEA0(CPacket46 *packet)
             unsigned int out = 0;
             big.Method0049CD80(auth, 0x10, 0, 0);
             big.Method0049B4C0(0x3e9, &out);
-            // B18R4: expression temporaries, nested
-            // ternary.  Named s1/s2 locals (B18) left obj
-            // 1537 vs orig 1646 (-109): the scoped locals
-            // let the compiler destroy each string at its
-            // scope exit and drop the shared cleanup-flag
-            // join.  Orig flags in ebx (=1 after first
-            // B860, =3 after second, slot esp+0x30), shared
-            // join testing bl,2 / bl,1 before each ~CStr46,
-            // reason byte stored per arm, s1 temp at
-            // esp+0x3c, s2 at esp+0x28c, second size
-            // compared against ebx=1 (cmp [eax+0x14],ebx /
-            // jbe reason=1) -- both temporaries live across
-            // the whole reason decision, the shape of one
-            // full expression, not nested scopes.  (Round-9
-            // temporaries in the old layout were 1553 vs
-            // named 1595; with the current layout/bool
-            // failed the flag join is the missing ~100 B.)
-            if (out == 0)
-                reason = big.Method0049B860(0x10).m_14 > 0x28
-                             ? 1
-                             : (big.Method0049B860(0x10).m_14 > 0
-                                    ? 0
-                                    : 1);
-            else
+            // B18R5: named s1 + expression-temporary s2,
+            // second compare > 1.  B18R4 nested-ternary
+            // temporaries left obj 1555 vs orig 1646 and
+            // compared the second size > 0; orig cmp
+            // [eax+0x14],ebx (ebx=1) / jbe reason=1, i.e.
+            // size <= 1 rejects.  Orig flags ebx=1 after
+            // the first B860 (slot esp+0x30), slot=3
+            // before the second, shared join testing
+            // bl,2 / bl,1: s1 named (live across the
+            // whole decision) with s2 a short-circuit
+            // temporary in the condition is the shape
+            // that keeps both EH flags in one join.
+            if (out == 0) {
+                CStr46 s1 = big.Method0049B860(0x10);
+                if (s1.m_14 > 0x28 ||
+                    big.Method0049B860(0x10).m_14 <= 1)
+                    reason = 1;
+                else
+                    reason = 0;
+            } else
                 reason = 1;
         }
         if (reason != 0) {
@@ -1281,7 +1284,14 @@ int Func0049E480(unsigned int ip, unsigned short port,
         g_0051C1A8_46 = 11;
         p += 11;
         if (len >= 13) {
-            int passLen = *(unsigned short *)p;
+            // B18R5: ushort length locals.  Orig mov
+            // ax,[ebx] / movzx ebp,ax for passLen (and
+            // movzx ebp,word for cmdLen), ebp holding
+            // each length across the malloc/memcpy; int
+            // locals (obj 1974 vs orig 1986) load movzx
+            // straight to the int home and skip the
+            // ax staging.
+            unsigned short passLen = *(unsigned short *)p;
             p += 2;
             // B18R4: named passEnd.  Orig stores
             // passLen+13 to a frame slot (mov [esp+0x28],
@@ -1301,7 +1311,8 @@ int Func0049E480(unsigned int ip, unsigned short port,
                                      "rcon_password")) == 0) {
                     int cmdOff = passEnd + 2;
                     if (len >= cmdOff) {
-                        int cmdLen = *(unsigned short *)p;
+                        unsigned short cmdLen =
+                            *(unsigned short *)p;
                         p += 2;
                         if (len >= cmdOff + cmdLen) {
                             char *cmd = (char *)

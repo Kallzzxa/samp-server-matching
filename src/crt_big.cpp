@@ -139,9 +139,21 @@ __declspec(noinline) static void writeCharCB(CFileCB *f, char ch,
         (*pnumwritten)++;
 }
 
-__declspec(noinline) static void writeMultiCharCB(int ch, int num,
-                                                  CFileCB *f,
-                                                  int *pnumwritten)
+// B18R5: helper parameter order follows orig register
+// assignment (the B18R3 writeChar stream-first pattern
+// applied to the other two helpers).  Orig write_multi
+// call sites: push stream / lea eax,&charsout / push
+// padding / push ch -- pnumwritten is the only register
+// arg (EAX), the rest stack.  Orig write_string: push
+// len / mov edi,stream / lea eax,&charsout / lea
+// ecx,text -- s=ECX, stream=EDI, pnumwritten=EAX, len
+// stack.  Declaring in that order should claim those
+// registers; the old (ch,num,f,pnum) / (s,len,f,pnum)
+// orders left obj 2010 = orig 2010 with call-site
+// shuffling.  Expected ~2010, sites byte-closer.
+__declspec(noinline) static void writeMultiCharCB(int *pnumwritten,
+                                                  int ch, int num,
+                                                  CFileCB *f)
 {
     while (num-- > 0) {
         writeCharCB(f, (char)ch, pnumwritten);
@@ -150,9 +162,10 @@ __declspec(noinline) static void writeMultiCharCB(int ch, int num,
     }
 }
 
-__declspec(noinline) static void writeStringCB(const char *s, int len,
+__declspec(noinline) static void writeStringCB(const char *s,
                                                CFileCB *f,
-                                               int *pnumwritten)
+                                               int *pnumwritten,
+                                               int len)
 {
     if ((f->m_c & 0x40) && f->m_8 == 0) {
         *pnumwritten += len;
@@ -219,16 +232,6 @@ extern "C" int __crtCompareStringA(int locale, int flags,
     char *converted1 = 0;
     int one = 1;
     int zero = 0;
-    // B18R4: named two.  Orig materialises ebx=2 at the
-    // state dispatch (push 2 / pop ebx / cmp ecx,ebx) and
-    // reuses it for the empty-string return (mov eax,ebx),
-    // both LeadByte returns, the MaxCharSize compares
-    // (cmp [ebp-0x30],ebx / jb) and the LeadByte walk step
-    // (add eax,ebx).  Literal 2s let obj fold each site
-    // shorter (892 vs 900); a named two live across the
-    // GetCPInfo call should claim callee-saved ebx at the
-    // dispatch and be reused at every site below.
-    int two = 2;
     // B18R2: declarations in reverse orig slot order
     // (pw1 [ebp-0x34], converted2 -0x38, alloc1 -0x3c,
     // result -0x40, alloc2 -0x44, wlen1 -0x48, wlen2
@@ -256,6 +259,16 @@ extern "C" int __crtCompareStringA(int locale, int flags,
     if (len2 > 0)
         len2 = strncntCB(src2, len2);
 
+    // B18R5: two declared+initialised at the dispatch,
+    // not at entry.  B18R4 named two at entry was inert
+    // (892 vs 900): hoisted materialisation at entry is
+    // not orig push 2 / pop ebx at the dispatch (after
+    // the strncnt calls), reused for the empty-string
+    // return (mov eax,ebx), LeadByte returns,
+    // MaxCharSize compares and walk step (add eax,ebx).
+    // A late declaration makes the first materialisation
+    // the dispatch compare itself, claiming ebx there.
+    int two = 2;
     if (g_0051C6CCCB == two || g_0051C6CCCB == zero) {
         int ansiCp;
         int useCp;
@@ -808,12 +821,10 @@ extern "C" int _output(CFileCB *stream, const char *format,
                 }
                 padding = width - prefixlen - textlen;
                 if ((flags & 0xc) == 0)
-                    writeMultiCharCB(' ', padding, stream,
-                                     &charsout);
-                writeStringCB(prefix, prefixlen, stream, &charsout);
+                    writeMultiCharCB(&charsout, ' ', padding, stream);
+                writeStringCB(prefix, stream, &charsout, prefixlen);
                 if ((flags & 8) && (flags & 4) == 0)
-                    writeMultiCharCB('0', padding, stream,
-                                     &charsout);
+                    writeMultiCharCB(&charsout, '0', padding, stream);
                 if (wideflag) {
                     const unsigned short *wp =
                         (const unsigned short *)text;
@@ -825,14 +836,13 @@ extern "C" int _output(CFileCB *stream, const char *format,
                         wp++;
                         if (n <= 0)
                             break;
-                        writeStringCB(tmpbuf, n, stream, &charsout);
+                        writeStringCB(tmpbuf, stream, &charsout, n);
                     }
                 } else {
-                    writeStringCB(text, textlen, stream, &charsout);
+                    writeStringCB(text, stream, &charsout, textlen);
                 }
                 if (flags & 4)
-                    writeMultiCharCB(' ', padding, stream,
-                                     &charsout);
+                    writeMultiCharCB(&charsout, ' ', padding, stream);
             }
         freemem:
             if (mallocbuf != 0) {
@@ -921,7 +931,7 @@ extern "C" int _input(CFileCB *stream, const char *format,
     char negative;
     char widechar;
     char assigned;
-    int ch;
+    register int ch;
     char suppress;
     char longflag;
     int width;
@@ -929,7 +939,6 @@ extern "C" int _input(CFileCB *stream, const char *format,
     int charsread;
     char doneflag;
     char buffer[352];
-    int zero;
     rangeset = 0;
     malloc_flag = 0;
     pointer = 0;
@@ -957,20 +966,20 @@ loop_top:
     if (*format != '%')
         goto literal;
 
-    // B18R3: named zero local, first materialised here
-    // (orig xor edi,edi at the '%' conversion init, int
-    // stores via edi, byte stores imm8 0; entry stores
-    // stay xor eax).  Obj promoted format to edi, ch to
-    // ebx, zero to esi (3425 vs 3452); a persistent zero
-    // claiming edi should push format back to its home
-    // slot [ebp+0xc] and ch to esi, as in orig.
-    // Expected size up toward 3452.
-    zero = 0;
-    longvalue = zero;
+    // B18R5: named zero dropped, ch declared register.
+    // B18R3 zero (claim edi, push format home, ch to
+    // esi) was inert and B18R4 slot order kept 3425 vs
+    // 3452; the zero local still owns a frame slot and a
+    // register claim competing with ch/format.  Orig:
+    // xor edi,edi zero at the conversion init, ch in
+    // esi, format in its home slot.  Removing the zero
+    // local (literal 0 stores) plus the register hint on
+    // ch should seat ch=esi and leave edi for the zero.
+    longvalue = 0;
     lastchar = 0;
-    count = zero;
-    widthflag = zero;
-    width = zero;
+    count = 0;
+    widthflag = 0;
+    width = 0;
     negative_rangeset = 0;
     negative = 0;
     suppress = 0;
@@ -978,7 +987,7 @@ loop_top:
     widechar = 0;
     charflag = 0;
     longflag = 1;
-    longlong = zero;
+    longlong = 0;
     for (;;) {
         int fc = (unsigned char)*++format;
         if (Helper0049F7F5CB(fc)) {

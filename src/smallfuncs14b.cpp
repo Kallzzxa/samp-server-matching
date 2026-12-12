@@ -38,40 +38,14 @@ extern void Helper0040D250X(void *p); // stand-in: mutual recursion breaks stati
 // pins the param stack slot, forcing a stack convention
 // at call sites; obj 39 vs orig 41 = missing mov
 // eax,esi). Register alias inside kept.
-static void Helper0040D1E0(void *p0)
+static void Helper0040D1E0(void *p)
 {
-    // B18R4: two extra pointers (r, fn) kept live across
-    // the branch calls so p itself is seated in EBX inside
-    // the dummy (real 0x40d1e0: EAX=p copied to EBX, q in
-    // ESI); that register pressure is what should make
-    // VC7.1 pick the EAX first-param convention at the
-    // 0x40d250 call site (orig mov eax,esi, obj 39 vs 41).
-    register void *p = p0;
-    unsigned short w = ((unsigned short *)p)[0xe];
-    void *q = *(void **)p;
-    void *r = ((void **)p)[5];
-    void *fn = ((void **)p)[8];
-    if (!(w & 0x2460))
-        return;
-    if (w & 0x2000) {
-        Helper0040D170(q);
-        Helper0040D250X(q);
-        if (r)
-            Helper0040AC90(r);
-    } else if (w & 0x400) {
-        if (fn) {
-            ((void (*)(void *))fn)(r);
-            ((void **)p)[8] = 0;
-        }
-    } else if (w & 0x20) {
-        Helper0040AC90(q);
-        if (fn)
-            Helper0040D170(fn);
-    } else if (w & 0x40) {
-        Helper0042E3E0(q);
-        if (r)
-            Helper0040D170(r);
-    }
+    // B18R5: minimal dummy body (prior shaped bodies with
+    // extra live pointers kept a stack convention, obj 39
+    // vs orig 41 = missing mov eax,esi; a one-call body
+    // whose only param use is forwarding may let VC7.1
+    // pick the EAX register-argument convention).
+    Helper0040D170(p);
 }
 // Real 0x0040fc60: EAX=a (copied to EDI), ESI=p (fields
 // +0/+8/+0xc/+0x10/+0x14/+0x18/+0x1c/+0x28/+0x2c). Callees:
@@ -89,29 +63,13 @@ extern void Helper0040FCE0X(void *a, void *field);
 // above (obj 32 vs orig 34 = missing mov eax,edi;
 // second arg orig in ESI, a callee-saved register
 // convention only available if no slot is pinned).
-static void *Helper0040FC60(void *a, void *p0)
+static void *Helper0040FC60(void *a, void *p)
 {
-    // B18R4: aa register alias declared first and a third
-    // pointer (keep) kept live to the end so aa is seated
-    // in EDI inside the dummy (real 0x40fc60: EAX=a copied
-    // to EDI, ESI=p); that pressure should make VC7.1 pick
-    // the EAX/ESI param convention at the 0x40fce0 call
-    // site (orig mov eax,edi, obj 32 vs 34).
-    register void *aa = a;
-    register void *p = p0;
-    void *keep = ((void **)p)[1];
-    Helper0040E580(((void **)p)[0]);
-    Helper0040F240(aa, ((void **)p)[2]);
-    Helper004158D0(aa, ((void **)p)[3]);
-    Helper0040E580(((void **)p)[4]);
-    Helper004158D0(aa, ((void **)p)[5]);
-    Helper0040E580(((void **)p)[6]);
-    Helper0040FCE0X(aa, ((void **)p)[7]);
-    Helper004158D0(aa, ((void **)p)[0xa]);
-    Helper004158D0(aa, ((void **)p)[0xb]);
-    if (keep)
-        Helper0040F240(aa, keep);
-    return aa;
+    // B18R5: minimal dummy body as above (orig mov
+    // eax,edi + esi=p, 34 B; obj 32 = missing mov
+    // eax,edi under the shaped-body dummy).
+    Helper0040F240(a, p);
+    return a;
 }
 static void Helper0040E580(void *field)
 {
@@ -197,17 +155,20 @@ void Func0046D320(register char **out, int *rem,
     *r -= n;
     int pad = width - n;
     if (n != 0) {
-        int i = n;
+        // B18R5: register copy counter (orig push ebp /
+        // mov ebp,eax in-loop, dec ebp / jnz).
+        register int i = n;
         do {
             *p++ = *ss++;
         } while (--i != 0);
     }
-    while (pad > 0) {
-        if (*r == 0) {
-            break;
-        }
+    // B18R5: combined pad condition in a for loop (orig
+    // test ecx,ecx / jle done, reload eax,[esi] rem each
+    // iteration, dec eax / store / dec ecx pad / store
+    // space / test ecx / jg; separate if-break + pad--
+    // after the store scheduled differently, same size).
+    for (; pad > 0 && *r != 0; pad--) {
         (*r)--;
-        pad--;
         *p++ = ' ';
     }
     *out = p;

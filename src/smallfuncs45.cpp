@@ -154,8 +154,17 @@ static int Func00411CD0(const char *zMod,
     // walking zMod in eax against a zBuf base in edi.
     char zBuf[30];
     char *z = zBuf;
-    for (n = 0; n < 29 && zMod[n]; n++)
-        z[n] = (char)g_UpperToLower45[(unsigned char)zMod[n]];
+    // B18R5: pointer-walk copy loop.  Orig lea
+    // edi,zBuf / sub edi,eax (zMod) / mov cl,[eax] /
+    // inc esi (n) / mov [edi+eax],dl / inc eax / cmp
+    // esi,29: zMod itself walks in eax against the
+    // zBuf-zMod base in edi, n counted in esi.  The
+    // indexed zMod[n] form (obj = orig 1757, bytes
+    // differ) keeps a separate index addressing mode;
+    // walking the parameter is the upstream shape
+    // once zMod is a mutable pointer.
+    for (n = 0; n < 29 && *zMod; n++)
+        z[n] = (char)g_UpperToLower45[(unsigned char)*zMod++];
     z[n] = 0;
     switch (z[0]) {
     case 'l': {
@@ -396,7 +405,15 @@ extern void __fastcall Helper0040D680_45(void *v, int addr);
 extern void __fastcall Helper0040D4E0_45(void *v, int label);
 extern void Helper00434EF0_45(CParse45 *p, void *pExpr, int dest,
                               int jumpIfNull);   // ExprIfTrue
-static void Helper00420EE0_45(CParse45 *p, int onError,
+// B18R5: HaltConstraint dummy parameter order
+// (onError,p,z,b).  Orig convention p=EBX/onError=ESI
+// (both callee-saved, live across the call); the
+// (p,onError,z,b) order (obj 1684 vs orig 1636 after
+// B18R4 AddOp reorders) seats p first.  MSVC static
+// register assignment follows parameter order, so
+// onError-first should claim the callee-saved pair in
+// orig order and drop call-site shuffling.
+static void Helper00420EE0_45(int onError, CParse45 *p,
                               const char *z, int b); // HaltConstraint
 static void *Helper00410290_45(CTable45 *pTab, CParse45 *p, int op,
                                int a, int b);    // TriggersExist
@@ -528,7 +545,7 @@ __declspec(noinline) void Func004402E0(
         if (onError == 4)
             Helper00414E70_45(ignoreDest, 0, 1, v);
         else
-            Helper00420EE0_45(pParse, onError, 0, 0);
+            Helper00420EE0_45(onError, pParse, 0, 0);
         Helper0040D4E0_45(v, allOk);
     }
 
@@ -548,7 +565,7 @@ __declspec(noinline) void Func004402E0(
         case 1:
         case 2:
         case 3:
-            Helper00420EE0_45(pParse, onError,
+            Helper00420EE0_45(onError, pParse,
                               "PRIMARY KEY must be unique", -2);  // P4_STATIC
             break;
         case 5: {
@@ -641,7 +658,7 @@ __declspec(noinline) void Func004402E0(
                                   : " is not unique",
                               -1);
             zErr = Helper00412BE0_45(&errMsg);
-            Helper00420EE0_45(pParse, onError, zErr, 0);
+            Helper00420EE0_45(onError, pParse, zErr, 0);
             Helper00408130_45(errMsg.m_4, zErr);
             break;
         }
@@ -852,8 +869,8 @@ static __declspec(noinline) int Helper00415DC0_45(CParse45 *p,
     p->m_50 = target + *(int *)pExpr;
     return target + p->m_50;
 }
-static __declspec(noinline) void Helper00420EE0_45(CParse45 *p,
-                                                   int onError,
+static __declspec(noinline) void Helper00420EE0_45(int onError,
+                                                   CParse45 *p,
                                                    const char *z,
                                                    int b)
 {

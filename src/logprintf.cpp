@@ -72,11 +72,9 @@ void flogprintf(const char *szFormat, ...)
 
 // Round 9 helper for GetElapsedTime (see below).
 static __forceinline double ElapsedDelta(double cur_sec,
-                                         double &prev_time)
+                                         double prev_time)
 {
-    double result = cur_sec - prev_time;
-    prev_time = cur_sec;
-    return result;
+    return cur_sec - prev_time;
 }
 
 // 0x00492160
@@ -140,8 +138,16 @@ double GetElapsedTime()
     // stored to prev_time, forcing fld st(1) / fsubrp /
     // fxch / fstp prev_time duplicated on the static-init
     // and steady paths as in orig.
-    double result = cur_sec - prev_time;
-    return (prev_time = cur_sec, result);
+    // B18R5: by-value helper (by-ref helper R3/round 9,
+    // comma store R4, volatile round 8 all merged tails
+    // 264/272).  Prev passed by value keeps cur_sec under
+    // the difference on the x87 stack while the separate
+    // prev_time store follows, so fld st(1)/fsubrp/fxch/
+    // fstp prev_time should duplicate on init/steady
+    // paths as in orig.
+    double result = ElapsedDelta(cur_sec, prev_time);
+    prev_time = cur_sec;
+    return result;
 }
 
 // 0x00492380

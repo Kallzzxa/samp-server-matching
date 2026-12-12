@@ -758,7 +758,20 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
         case OP_ALIGN_ALT:
             operand = *cip++;
             if ((ucell)operand < sizeof(cell))
-                alt ^= sizeof(cell) - operand;
+                /* Batch 18 round 5 (obj 5200 vs orig 5176, +24;
+                 * round-4 scoped-temp tail was inert): the four
+                 * alt RMW cases (ALIGN_ALT xor slot,edx 0x40217f,
+                 * SIGN_ALT or slot,imm 0x402770, INC_ALT inc slot
+                 * 0x402875, DEC_ALT dec slot 0x4028bb) are single
+                 * memory RMWs in orig, but volatile alt makes VC
+                 * emit load/op/store (+5..7 each, ~+24 total --
+                 * the whole overshoot).  Writing through a
+                 * non-volatile alias of the same slot restores
+                 * the folded RMW form (cf. INC_I pointer deref)
+                 * while every other alt mention stays volatile.
+                 * Expected -20..-28, landing ~5172-5180; risk:
+                 * taking &alt changes its slot allocation. */
+                *(cell *)&alt ^= sizeof(cell) - operand;
             break;
         case OP_LCTRL:
             operand = *cip++;
@@ -1125,7 +1138,7 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             break;
         case OP_SIGN_ALT:
             if ((alt & 0xff) >= 0x80)
-                alt |= ~0xff;
+                *(cell *)&alt |= ~0xff; /* round 5: see ALIGN_ALT */
             break;
         case OP_EQ:
             pri = (pri == alt);
@@ -1172,7 +1185,7 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             pri = (alt == operand);
             break;
         case OP_INC_ALT:
-            alt++;
+            (*(cell *)&alt)++; /* round 5: see ALIGN_ALT */
             break;
         case OP_INC:
             (*(cell *)(data + *cip++))++;
@@ -1187,7 +1200,7 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             pri--;
             break;
         case OP_DEC_ALT:
-            alt--;
+            (*(cell *)&alt)--; /* round 5: see ALIGN_ALT */
             break;
         case OP_DEC:
             (*(cell *)(data + *cip++))--;

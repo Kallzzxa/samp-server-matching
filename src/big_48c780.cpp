@@ -83,17 +83,34 @@ extern unsigned int g_004BF1CC[]; // kStateUpdateShortRep
 // optimumEndIndex itself is now volatile (see GetOptimum
 // header): without the bind, the macro's four mentions
 // would force four volatile loads per extend site.
+/* Batch 18 round 5 (obj 4470 vs orig 4548, -78, /Ob1):
+ * round-4 explicit Backs unrolls were inert (VC already
+ * unrolled).  The EXTEND sites are the remaining chunk:
+ * orig keeps index, count and pointer all live per site
+ * (0x48d176 load optimumEndIndex slot, lea target, cmp,
+ * lea &optimum[oe], store pointer to scratch slot
+ * [esp+0x80], count = target - oe, store optimumEndIndex
+ * advanced up front, reload pointer, dec-count loop,
+ * restore cur from its slot) -- the transform of the
+ * upstream index-while macro, not of a hand-shaped
+ * pointer loop.  The pointer form above strength-reduces
+ * leaner than orig at all 5 sites.  Restore the upstream
+ * index form (bind target/index once for the volatile
+ * optimumEndIndex, store advanced value before the loop
+ * as orig does): expected +8..15 per site, +40..75
+ * total, landing ~4510-4545.  Risk: VC strength-reduces
+ * it back to the same pointer loop (inert, like the
+ * unrolls), then the gap is reconstruction allocation. */
 #define EXTEND_OPTIMUM(target)                                     \
     do {                                                           \
         unsigned int _tgt = (target);                              \
         unsigned int _oe = optimumEndIndex;                        \
         if (_oe < _tgt) {                                          \
-            COptimum *opt = &p->optimum[_oe];                      \
-            unsigned int n = _tgt - _oe;                           \
-            optimumEndIndex = _oe + n;                             \
-            do                                                     \
-                (++opt)->Price = kInfinityPrice;                   \
-            while (--n);                                           \
+            optimumEndIndex = _tgt;                                \
+            do {                                                   \
+                _oe++;                                             \
+                p->optimum[_oe].Price = kInfinityPrice;            \
+            } while (_oe < _tgt);                                  \
         }                                                          \
     } while (0)
 

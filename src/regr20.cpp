@@ -137,13 +137,17 @@ struct CUnk0040E500 {
 
 int __fastcall Func0040E500(int flags, CUnk0040E500 *p)
 {
+    // B18R5: nested-if form with the volatile byte
+    // (B18R4 goto form + volatile m_3: obj 47 vs orig
+    // 46, mov al,[edx+3] still hoisted ahead of and
+    // esi,0xfff). The goto/label shape lets the
+    // scheduler fill the mask slot with the byte load;
+    // a single nested condition keeps the volatile
+    // test as orig test byte ptr [edx+3],4 after the
+    // mask. Mangling and /Ob1 row unchanged.
     int n = Helper0040E4C0(p) & 0xfff; // ecx=flags left for callee
-    if (p->m_3 & 4)
-        goto done20;
-    if (!p->m_4)
-        goto done20;
-    n += Helper00408380(p->m_4) + 1;
-done20:
+    if (!(p->m_3 & 4) && p->m_4)
+        n += Helper00408380(p->m_4) + 1;
     return (n + 7) & ~7;
 }
 

@@ -320,11 +320,16 @@ static int Func00410A30_37C(const char *z, int dummy1,
 // z in EDX.
 extern const char *Helper00410A30_z(void);
 
-int Anchor37C10A30(int seed)
+// B18R5: anchor takes z as its own parameter (dummy
+// params R4 inert 1726/1710, z in edx; helper-return z
+// R1-R4 born in eax at the call yet seated edx in the
+// callee).  A parameter-sourced z changes the caller
+// seating inference so arg1 takes eax (orig mov
+// ebx,eax) with tokenType stack-seated in ebp.
+int Anchor37C10A30(const char *z, int seed)
 {
     int tokenType = seed;
-    int r = Func00410A30_37C(Helper00410A30_z(), seed,
-                             seed + 1, &tokenType);
+    int r = Func00410A30_37C(z, seed, seed + 1, &tokenType);
     return r + tokenType;
 }
 

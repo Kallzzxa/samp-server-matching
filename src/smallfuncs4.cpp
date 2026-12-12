@@ -824,17 +824,29 @@ struct CUnk0040BA20 {
 // orig mov edx,[esp+8] / cmp edx,-1 shape, 33 bytes.
 // COORDINATOR units.csv: ?SetValue@CUnk0040BA20@@QAA_J_JZZ
 // -> confirm mangling from obj (expected QI_J_JZZ form).
-long long __fastcall CUnk0040BA20::SetValue(long long value, ...)
+// B18R5: free __fastcall form actually judged (member
+// variadic R3/R4 ignored __fastcall, this on stack,
+// obj 48/33; R2 described this form but R3 superseded
+// it before a verdict).  Self in ECX, dummy in EDX,
+// __int64 at [esp+4]; only ret 8 vs orig plain ret
+// should remain (~35/33).  Struct declaration above
+// kept for the member name; definition is free.
+// COORDINATOR units.csv: ?SetValue@CUnk0040BA20@@QAA_J_JZZ
+// -> ?SetValue0040BA20@@YI_JPAUCUnk0040BA20@@H_J@Z
+long long __fastcall SetValue0040BA20(CUnk0040BA20 *self,
+                                      int dummy,
+                                      long long value)
 {
+    (void)dummy;
     if (value >= -1) {
-        m_value = value;
+        self->m_value = value;
     }
-    return m_value;
+    return self->m_value;
 }
 
 long long Anchor0040BA20(CUnk0040BA20 *self, long long value)
 {
-    return self->SetValue(value);
+    return SetValue0040BA20(self, 0, value);
 }
 
 // 0x0046fdc0

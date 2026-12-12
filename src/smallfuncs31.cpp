@@ -656,6 +656,15 @@ struct CUnk0045B070 {
 
 void CUnk0045B070::Wrap(int a1, int a2, int a3, CArg0045B070 *a4)
 {
+    // B18R5: plain double ratio declared before n and
+    // outside the guard (orig frame 0xc, ratio qword
+    // spill at [esp+8] above the n slot, fstp qword /
+    // call / fld qword / fst dword same slot / fcompp;
+    // B18R4 union inside the guard was 260 vs orig 266,
+    // conversion hoisted before the call, no spill).
+    // Declaring ratio first seats it in the top frame
+    // slot so the cast materialises on the dead spill.
+    double ratio;
     int n;
     if (m_718 > 0.0) {
         // R7: plain double ratio (R6 volatile gave fld qword /
@@ -683,9 +692,8 @@ void CUnk0045B070::Wrap(int a1, int a2, int a3, CArg0045B070 *a4)
         // / fst dword same slot / fcompp; B18R3 struct
         // member was 260 vs orig 266, conversion still
         // hoisted before the call).
-        union CRatio0045B070 { double m_d; float m_f; } ratio;
-        ratio.m_d = m_470 / m_718;
-        if ((float)ratio.m_d > Method0045AFE0()) {
+        ratio = m_470 / m_718;
+        if ((float)ratio > Method0045AFE0()) {
             return;
         }
     }
@@ -924,21 +932,17 @@ void CUnk0045D840::Wrap()
     CElem0045D840 *e;
     CQueue0045D840 q;
     q.Method0044E2A0(m_10);
+    // B18R5: fused TryPop (register cap/head) combined
+    // with the B18R4 cnt-reload inner loop -- never
+    // tried together (orig ebp=q.m_c / ebx=q.m_4 cached
+    // from the size test through the pop arms, ecx=tail
+    // reloaded at the loop head, ebp/ebx reloaded only
+    // after the inner loop; B18R4 field-form outer was
+    // 244 vs orig 251, cap/head not cached).
     for (;;) {
-        unsigned int size = q.m_4 > q.m_8
-                                ? q.m_c - q.m_4 + q.m_8
-                                : q.m_8 - q.m_4;
-        if (!size) {
+        e = (CElem0045D840 *)q.TryPop();
+        if (!e) {
             break;
-        }
-        q.m_4++;
-        if (q.m_4 == q.m_c) {
-            e = (CElem0045D840 *)q.m_0[q.m_c - 1];
-            q.m_4 = 0;
-        } else if (q.m_4 == 0) {
-            e = (CElem0045D840 *)q.m_0[q.m_c - 1];
-        } else {
-            e = (CElem0045D840 *)q.m_0[q.m_4 - 1];
         }
         if (!e->m_0) {
             // B18R4: explicit cnt local reloaded after
@@ -1568,14 +1572,15 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
     }
     ctx.Method0044E170(p1, len + padCount + 1);
     {
-        // B18R4: header byte as direct double-read
-        // expression, no pad reuse (orig mov al,[ctx.m_8]
-        // / mov dl,al / shl dl,4 / xor dl,al / mov
-        // [ebp],dl, pad slot untouched; R9 pad reuse
-        // same size, byte diffs -- the pad store/reload
-        // is the suspect).
-        dst[0] = (unsigned char)(((unsigned char)ctx.m_8 << 4) ^
-                                 (unsigned char)ctx.m_8);
+        // B18R5: named header byte local (orig mov
+        // al,[ctx.m_8] / mov dl,al / shl dl,4 / xor
+        // dl,al / mov [ebp],dl -- one byte load copied
+        // to dl, mirroring the 0x00463c60 h shape;
+        // B18R4 direct double-read expression was same
+        // size 261, byte diffs -- the second ctx.m_8
+        // read is the suspect).
+        unsigned char h = (unsigned char)ctx.m_8;
+        dst[0] = (unsigned char)((h << 4) ^ h);
     }
     for (i = 0; i < *out; i += 8) {
         Method00463840(dst + i, dst + i + 4);
@@ -1600,7 +1605,12 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // xor ecx,ecx / mov cl / and ecx,0xf pad widening.
     // R7 n-copy was 253 with the same rotation).
     register unsigned char *s = src;
-    register int i = 0;
+    // B18R5: i plain, only s register (orig edi=src /
+    // esi=i-then-pad / ebp=len / ebx=this-then-dst;
+    // B18R4 register i + early returns was 255 vs orig
+    // 254 -- the register hint on i is the extra byte
+    // suspect, s alone should still seat edi).
+    int i = 0;
     CLocal00463B50 ctx;
     // B18R2: no pad local -- i is reused for the pad
     // count (orig esi=i then movzx esi,al pad, no pad

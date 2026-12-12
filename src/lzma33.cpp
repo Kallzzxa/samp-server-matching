@@ -68,8 +68,13 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 *p)
     if (diff < limit) {
         limit = diff;
     }
-    unsigned int avail = p->m_c - pos;
+    // B18R5: avail load split from the subtraction
+    // (orig esi=m_c / edi=m_44 / esi-=ebx; B18R4
+    // fused avail=m_c-pos load still mismatched at
+    // the same size).
+    unsigned int avail = p->m_c;
     tmp = p->m_44;
+    avail -= pos;
     unsigned int t = avail;
     if (t > tmp) {
         t -= tmp;
@@ -138,22 +143,22 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     unsigned int cyclicBufferPos, unsigned int cyclicBufferSize,
     unsigned int cutValue, unsigned int *distances)
 {
-    // B18R4: delta assigned at the loop head after the
-    // cut test, inner compare as pb[len2]/cur[len2]
-    // (orig ecx=pos-matchPos recomputed at the tail
-    // with pos/matchPos/cutValue/cyclicSize/cyclicPos
-    // all reloaded from stack, diff=pb-cur spilled to
-    // the push-ecx slot, edi=cur+1, dl=[edx+edi] cmp
-    // dl,[edi]; B18R2 hoisted delta + B18R3 volatile
-    // diff gave obj 206 vs orig 227).
+    // B18R5: delta computed before the loop and
+    // recomputed at the tail, plain diff local for
+    // the inner compare (orig ecx=pos-matchPos before
+    // the loop and at the tail, cutValue/cyclicSize/
+    // cyclicPos reloaded from stack, diff=pb-cur
+    // spilled to the push-ecx slot, edi=cur+1,
+    // dl=[edx+edi] cmp dl,[edi]; B18R4 head-assigned
+    // delta + pb[len2] compare was 228 vs orig 227,
+    // volatile diff B18R3 gave 206).
     unsigned int len2;
-    unsigned int delta;
+    unsigned int delta = pos - matchPos;
     son[cyclicBufferPos] = matchPos;
     for (;;) {
         if (cutValue-- == 0) {
             return distances;
         }
-        delta = pos - matchPos;
         if (delta >= cyclicBufferSize) {
             return distances;
         }
@@ -164,9 +169,12 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
             unsigned char *pb = cur - delta;
             matchPos = *pair;
             if (pb[len] == cur[len] && pb[0] == cur[0]) {
-                for (len2 = 1; len2 != lenLimit; len2++) {
-                    if (pb[len2] != cur[len2]) {
-                        break;
+                {
+                    int diff = (int)(pb - cur);
+                    for (len2 = 1; len2 != lenLimit; len2++) {
+                        if (cur[len2 + diff] != cur[len2]) {
+                            break;
+                        }
                     }
                 }
                 if (len < len2) {
@@ -179,6 +187,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
                 }
             }
         }
+        delta = pos - matchPos;
     }
 }
 
@@ -282,9 +291,16 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 *p, unsigned int count)
             // the store (orig and eax,0x3ff after the
             // main hash store), mask local loaded after
             // the hash base (orig ecx=hash, edi=mask).
-            unsigned int hashValue = p->m_60[p->m_0[0]] ^ p->m_0[1];
-            unsigned int hash2Value = hashValue;
-            hashValue ^= (unsigned int)p->m_0[2] << 8;
+            // B18R5: hash2/hash as separate locals, not
+            // mutated copies (orig edi=crc[m_0[0]] /
+            // eax=m_0[1] / xor edx,edx / dh=m_0[2] /
+            // ecx=m_24 / eax^=edi / edi=m_2c / edx^=eax
+            // / edx&=edi; B18R2-R4 copy-mutate forms
+            // still mismatched, obj 162 vs orig 163).
+            unsigned int hash2Value =
+                p->m_60[p->m_0[0]] ^ p->m_0[1];
+            unsigned int hashValue =
+                hash2Value ^ ((unsigned int)p->m_0[2] << 8);
             {
                 unsigned int *hash = p->m_24;
                 unsigned int mask = p->m_2c;
@@ -315,9 +331,23 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 *p, unsigned int count)
                 // eax,ecx, then all three stores;
                 // B18R3 register locals compared pos2
                 // directly and skipped the eax copy).
-                p->m_14++;
-                p->m_0++;
-                if (++p->m_4 == p->m_8) {
+                // B18R5: register tail locals, stores
+                // before the test (orig ebx=m_14 /
+                // edi=m_0 / edx=m_4 / ecx=m_8 loads,
+                // inc ebx/edi/edx, mov eax,edx / cmp
+                // eax,ecx, stores, jnz; B18R4 direct
+                // field increments still mismatched).
+                register unsigned int cyc = p->m_14;
+                register unsigned char *buf = p->m_0;
+                register unsigned int pos2 = p->m_4;
+                unsigned int limit = p->m_8;
+                cyc++;
+                buf++;
+                pos2++;
+                p->m_14 = cyc;
+                p->m_0 = buf;
+                p->m_4 = pos2;
+                if (pos2 == limit) {
                     Func0048AD70((CUnk0048AD70 *)p);
                 }
             }
@@ -361,12 +391,21 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 *p, unsigned int count)
             // / and edi,0x3ff after the main store),
             // mask local loaded early (orig ebx=mask,
             // later ebx=pos).
-            unsigned int hashValue = p->m_60[p->m_0[0]] ^ p->m_0[1];
-            unsigned int hash2Value = hashValue;
+            // B18R5: hash2/hash3/hash as separate
+            // locals, mask loaded between hash2 and
+            // hash3 (orig edi=crc[m_0[0]] / eax=m_0[1]
+            // / ebx=m_2c / dh=m_0[2] / ecx=crc[m_0[3]]
+            // / eax^=edi / edi=eax / eax^=edx / shl
+            // ecx,5 / ecx^=eax / edx=eax / eax=m_24 /
+            // ecx&=ebx; copy-mutate forms still
+            // mismatched, obj 208 vs orig 213).
+            unsigned int hash2Value =
+                p->m_60[p->m_0[0]] ^ p->m_0[1];
             unsigned int mask = p->m_2c;
-            hashValue ^= (unsigned int)p->m_0[2] << 8;
-            unsigned int hash3Value = hashValue;
-            hashValue ^= p->m_60[p->m_0[3]] << 5;
+            unsigned int hash3Value =
+                hash2Value ^ ((unsigned int)p->m_0[2] << 8);
+            unsigned int hashValue =
+                hash3Value ^ (p->m_60[p->m_0[3]] << 5);
             hashValue &= mask;
             unsigned int *hash = p->m_24;
             unsigned int oldPos = hash[hashValue + 0x10400];
@@ -395,9 +434,23 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 *p, unsigned int count)
                 // eax,ecx, then all three stores;
                 // B18R3 register locals compared pos2
                 // directly and skipped the eax copy).
-                p->m_14++;
-                p->m_0++;
-                if (++p->m_4 == p->m_8) {
+                // B18R5: register tail locals, stores
+                // before the test (orig ebx=m_14 /
+                // edi=m_0 / edx=m_4 / ecx=m_8 loads,
+                // inc ebx/edi/edx, mov eax,edx / cmp
+                // eax,ecx, stores, jnz; B18R4 direct
+                // field increments still mismatched).
+                register unsigned int cyc = p->m_14;
+                register unsigned char *buf = p->m_0;
+                register unsigned int pos2 = p->m_4;
+                unsigned int limit = p->m_8;
+                cyc++;
+                buf++;
+                pos2++;
+                p->m_14 = cyc;
+                p->m_0 = buf;
+                p->m_4 = pos2;
+                if (pos2 == limit) {
                     Func0048AD70((CUnk0048AD70 *)p);
                 }
             }
@@ -434,15 +487,25 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 *p, unsigned int count)
             // ebp=mask then oldPos, ebx=pos; R7 no ebp push,
             // mask as mem operand, lea slot address).
             unsigned int mask = p->m_2c;
-            unsigned int pos = p->m_4;
+            unsigned int pos;
             // B18R2: hash2/hash3 as unmasked copies,
             // masked at the stores (orig and edx,0xffff
             // / and edi,0x3ff after the main store).
-            unsigned int hashValue = p->m_60[p->m_0[0]] ^ p->m_0[1];
-            unsigned int hash2Value = hashValue;
-            hashValue ^= (unsigned int)p->m_0[2] << 8;
-            unsigned int hash3Value = hashValue;
-            hashValue ^= p->m_60[p->m_0[3]] << 5;
+            // B18R5: hash2/hash3/hash as separate
+            // locals, pos loaded after hash2 (orig
+            // edi=crc[m_0[0]] / eax=m_0[1] / ebp=m_2c
+            // / ebx=m_4 / dh=m_0[2] / ecx=crc[m_0[3]]
+            // / eax^=edi / shl ecx,5 / edi=eax /
+            // eax^=edx / ecx^=eax / ecx&=ebp / edx=eax;
+            // copy-mutate forms still mismatched, obj
+            // 169 vs orig 171).
+            unsigned int hash2Value =
+                p->m_60[p->m_0[0]] ^ p->m_0[1];
+            pos = p->m_4;
+            unsigned int hash3Value =
+                hash2Value ^ ((unsigned int)p->m_0[2] << 8);
+            unsigned int hashValue =
+                hash3Value ^ (p->m_60[p->m_0[3]] << 5);
             hashValue &= mask;
             unsigned int *hash = p->m_24;
             unsigned int oldPos = hash[hashValue + 0x10400];
@@ -469,9 +532,23 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 *p, unsigned int count)
                 // eax,ecx, then all three stores;
                 // B18R3 register locals compared pos2
                 // directly and skipped the eax copy).
-                p->m_14++;
-                p->m_0++;
-                if (++p->m_4 == p->m_8) {
+                // B18R5: register tail locals, stores
+                // before the test (orig ebx=m_14 /
+                // edi=m_0 / edx=m_4 / ecx=m_8 loads,
+                // inc ebx/edi/edx, mov eax,edx / cmp
+                // eax,ecx, stores, jnz; B18R4 direct
+                // field increments still mismatched).
+                register unsigned int cyc = p->m_14;
+                register unsigned char *buf = p->m_0;
+                register unsigned int pos2 = p->m_4;
+                unsigned int limit = p->m_8;
+                cyc++;
+                buf++;
+                pos2++;
+                p->m_14 = cyc;
+                p->m_0 = buf;
+                p->m_4 = pos2;
+                if (pos2 == limit) {
                     Func0048AD70((CUnk0048AD70 *)p);
                 }
             }

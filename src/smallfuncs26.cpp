@@ -230,7 +230,7 @@ extern "C" int _ms_p5_test_fdiv(void)
     // forced the extra fld+fsubp).
     struct {
         volatile double z;
-        double x;
+        volatile double x;
         volatile double y;
     } s;
     // Batch 17 r8: R7 plain address-taken x was forwarded
@@ -246,7 +246,7 @@ extern "C" int _ms_p5_test_fdiv(void)
     // address local cost +4 in R2, plain reads of s.x
     // still allow the fsubr memory form).
     s.y = 3145727.0;
-    *(volatile double *)&s.x = 4195835.0;
+    s.x = 4195835.0;
     // Round 5: R4 named temp made it worse (70 vs 64; R3
     // single expression was 66).  Revert to the single
     // expression, twist: if-return instead of ternary
@@ -281,7 +281,21 @@ extern "C" int _ms_p5_test_fdiv(void)
     // the earlier plain-difference attempts either had
     // volatile x reads (extra fld + fsubp) or the xp
     // pointer local (+4).
-    s.z = s.x - (s.x / s.y) * s.y;
+    // Batch 18 R5: x is a volatile field (so the store
+    // is the orig fld x-const / fstp [ebp-0x10]) but
+    // every read casts volatile away. R4 wrote through
+    // a volatile cast into a plain field and read it
+    // plain, same-size diff; fully volatile x reads
+    // forced the extra fld + fsubp (66). Orig fld
+    // [ebp-0x10] / fdiv [ebp-8] / fmul [ebp-8] / fsubr
+    // [ebp-0x10] / fstp [ebp-0x18] / fld [ebp-0x18] /
+    // fcomp 1.0: x is reloaded from its slot for the
+    // division and used as the fsubr memory operand,
+    // never held in st(1) across it. Plain-cast reads
+    // of a volatile field keep the slot traffic of the
+    // store while letting the scheduler pick the
+    // memory-operand forms for the reads.
+    s.z = *(double *)&s.x - (*(double *)&s.x / s.y) * s.y;
     if (s.z > 1.0)
         return 1;
     return 0;
@@ -616,8 +630,21 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
             carry = Helper004AD4AC(m, b);
         }
     }
+    // Batch 18 R5: compound shift on the reassigned
+    // mask (obj 117 vs orig 114 in R3/R4). Orig tail or
+    // edx,-1 / mov ecx,esi / shl edx,cl / push 3 / pop
+    // ecx / and [eax+ebx*4],edx: the -1 is materialised
+    // in edx, the register the test mask occupied, with
+    // the 3-byte or idiom, then shifted in place. The
+    // R4 mask = -1; m[i] &= mask << s form still cost
+    // +3, i.e. the shift result went to a fresh register
+    // (mov edx,-1, 5 bytes) instead of reusing mask's.
+    // mask <<= s is an in-place update of the same
+    // variable, which should keep it in edx for both
+    // the or -1 and the shl, with s reloaded into cl.
     mask = (unsigned int)-1;
-    m[i] &= mask << s;
+    mask <<= s;
+    m[i] &= mask;
     for (i++; i < 3; i++) {
         m[i] = 0;
     }

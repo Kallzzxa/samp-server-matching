@@ -460,7 +460,7 @@ struct CNode0040FDA0 {
     // single memory RMW orig has: eax=[esi+8] /
     // or byte ptr [esi+2],1 / push edi / push eax /
     // mov [esi+20],di / call.
-    volatile unsigned char m_b2;
+    unsigned char m_b2;
     char _pad2[8 - 3];
     CNode0040FDA0 *m_8;
     CNode0040FDA0 *m_c;
@@ -503,6 +503,13 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
     // tail test.  The w20-as-argument assignment form
     // split the volatile flag RMW; a plain store
     // statement schedules after the arg pushes).
+    // B18R5: plain byte flag (obj 51 vs orig 47; orig
+    // mov eax,[esi+8] / or byte ptr [esi+2],1 / push
+    // edi / push eax / mov [esi+0x20],di / call --
+    // a volatile |= is a separate volatile read and
+    // write, split into mov cl/or cl/mov; the plain
+    // byte with named child + w20 store before the
+    // call is the untried combination).
     do {
         CNode0040FDA0 *child = node->m_8;
         node->m_b2 |= 1;
@@ -1437,8 +1444,10 @@ int __fastcall Compare00408450(const unsigned char *a,
             if (g_table00408450[c] != tb) {
                 break;
             }
-            c = a[1];
-            a++;
+            // B18R5: preincrement load (same-size diff;
+            // orig mov al,[ecx+1] / inc ecx / inc edx /
+            // test al / jnz loop).
+            c = *++a;
             b++;
         } while (c);
     }
@@ -1473,9 +1482,11 @@ int __fastcall Compare00408450(const unsigned char *a,
     // movzx eax,table[eax] / sub eax,edx -- naming
     // the raw bytes as ints should load edx=b-byte
     // then eax=a-byte before either table lookup.
-    unsigned char cb = *b;
-    unsigned char ca = *a;
-    return g_table00408450[ca] - g_table00408450[cb];
+    // B18R5: single subtraction expression (orig tail
+    // movzx edx,[edx] / movzx eax,[ecx] / movzx edx,
+    // table[edx] / movzx eax,table[eax] / sub eax,edx;
+    // named cb/ca locals put the a-side load in ecx).
+    return g_table00408450[*a] - g_table00408450[*b];
 }
 
 // 0x004084a0
@@ -2032,15 +2043,16 @@ void Free00410150(int p)
     // / jl loop -- pretest count<=i, bottom i<count).
     int count = (int)base[-1];
     base--;
-    int i = 1;
-    if (i < count) {
-        do {
-            void *e = base[i];
-            if (e) {
-                Helper004080D0(e);
-            }
-            i++;
-        } while (i < count);
+    // B18R5: for-loop, element inline (same-size diff;
+    // orig cmp ebx,esi / jle done pretest, loop mov
+    // eax,[edi+esi*4] / test eax / jz next / push eax
+    // / call / add esp,4, inc esi / cmp esi,ebx / jl
+    // loop -- the rotated for form, element loaded
+    // once into eax).
+    for (int i = 1; i < count; i++) {
+        if (base[i]) {
+            Helper004080D0(base[i]);
+        }
     }
     Helper004080D0(base);
 }

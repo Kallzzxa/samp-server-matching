@@ -74,20 +74,36 @@
  * (inert).  Risk: extra add per S round (+11..+22) if
  * the lea chain cannot fold both statements; then
  * revert to single-add blk form (7195, ndiff 163). */
-#define R1XB(v,w,x,y,z,i,BLKX) blk = BLKX(i); \
-                        z += ((w&(x^y))^y); \
+/* Batch-18 round 5 (same size 7195, first diff +0x7b2):
+ * round-4 split-add was inert.  Fresh lever: statement
+ * order inside the S rounds -- z += f now comes BEFORE
+ * blk = BLKX(i), so the f subtree enters the scheduler
+ * forest ahead of the BLK xor chain.  Every prior lever
+ * perturbed the xor tree itself or split the add; none
+ * reordered the two independent subtrees (f reads w/x/y,
+ * BLK reads block[]; semantically commute).  Orig
+ * interleaves them with the disp0 xor term consumed last
+ * (round 19: preload [esp+0x2c], xor ebp, xor [esp+0x38],
+ * xor [eax] at 0x46130f); register pressure from the
+ * earlier f tree is the untried tie-break input that can
+ * flip which BLK term is preloaded vs xored from memory.
+ * Same instruction multiset, size should stay 7195;
+ * ndiff still 163 = statement order canonicalized too,
+ * permuter wall. */
+#define R1XB(v,w,x,y,z,i,BLKX) z += ((w&(x^y))^y); \
+                        blk = BLKX(i); \
                         z += blk + 0x5A827999 + ROL(v,5); \
                         w = ROL(w,30);
-#define R2XB(v,w,x,y,z,i,BLKX) blk = BLKX(i); \
-                        z += (w^x^y); \
+#define R2XB(v,w,x,y,z,i,BLKX) z += (w^x^y); \
+                        blk = BLKX(i); \
                         z += blk + 0x6ED9EBA1 + ROL(v,5); \
                         w = ROL(w,30);
-#define R3XB(v,w,x,y,z,i,BLKX) blk = BLKX(i); \
-                        z += (((w|x)&y)|(w&x)); \
+#define R3XB(v,w,x,y,z,i,BLKX) z += (((w|x)&y)|(w&x)); \
+                        blk = BLKX(i); \
                         z += blk + 0x8F1BBCDC + ROL(v,5); \
                         w = ROL(w,30);
-#define R4XB(v,w,x,y,z,i,BLKX) blk = BLKX(i); \
-                        z += (w^x^y); \
+#define R4XB(v,w,x,y,z,i,BLKX) z += (w^x^y); \
+                        blk = BLKX(i); \
                         z += blk + 0xCA62C1D6 + ROL(v,5); \
                         w = ROL(w,30);
 

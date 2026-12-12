@@ -720,17 +720,23 @@ void *Func0040AE90(void *p_)
     // param slot [esp+0xc]) with reloads for both tests
     // and the next store after push ebx, while &cur->m_8
     // stays in edi across the call.
-    CNode0040AE30 *pp[1];
+    // B18R5: pp IS the parameter slot (array local R4,
+    // named nextp R3 both 83/96, pp register-seated).
+    // Orig homes pp at [esp+0xc] -- the p_ slot itself --
+    // with reloads for both tests and lea eax,[esp+0x10]
+    // (slot addr after pushes) as the recursive arg.
+    // Aliasing pp onto &p_ forces exactly that homing.
+    CNode0040AE30 **pp = (CNode0040AE30 **)&p_;
     CNode0040AE30 *p = (CNode0040AE30 *)p_;
     CNode0040AE30 **head = &p->m_8;
-    pp[0] = *head;
+    *pp = *head;
     *head = 0;
     p->m_c = 0;
     int i = 1;
-    while (pp[0]) {
-        CNode0040AE30 *cur = pp[0];
+    while (*pp) {
+        CNode0040AE30 *cur = *pp;
         CNode0040AE30 **nextp = &cur->m_8;
-        pp[0] = *nextp;
+        *pp = *nextp;
         cur->m_c = p;
         p = cur;
         *nextp = (CNode0040AE30 *)Func0040AE30(

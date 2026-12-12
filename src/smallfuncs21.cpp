@@ -304,19 +304,24 @@ scan:
     // lea eax,[edx+edi]; r1 signed do-while over an
     // explicit offset local still mismatched).
     {
-    // B18R4: named element pointer per iteration (obj
-    // 165 vs orig 161; orig mov edx,[esi+0x33c] / mov
-    // cl,[edx+edi] / lea eax,[edx+edi] / lea ecx,[eax+1]
-    // -- one element address computed once and reused
-    // for the flag test and the Equal this pointer.
-    // The double m_33c[i] subscript form recomputes or
-    // reloads around the &&, +4).
+    // B18R5: explicit byte offset + index, guarded
+    // do-while (obj 165 vs orig 161; orig ebx=i,
+    // edi=offset, cmp word [esi+8],bx / jbe entry,
+    // mov edx,[esi+0x33c] / mov cl,[edx+edi] / lea
+    // eax,[edx+edi] in the loop, movzx+inc ebx+add
+    // edi,0xcb8+cmp+jc at the bottom.  The m_33c[i]
+    // subscript recomputes i*0xcb8 around the &&).
     unsigned int i = 0;
-    while (i < (unsigned int)m_8) {
-        CElem004538A0 *e = &m_33c[i].m_0;
-        if (e->m_0 && e->m_1.Equal(&id))
-            return i;
-        i++;
+    int offset = 0;
+    if (m_8) {
+        do {
+            CElem004538A0 *e =
+                (CElem004538A0 *)((char *)m_33c + offset);
+            if (e->m_0 && e->m_1.Equal(&id))
+                return i;
+            i++;
+            offset += 0xcb8;
+        } while (i < (unsigned int)m_8);
     }
     }
     return -1;
@@ -512,7 +517,10 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // across the store; volatile parameter reads are
     // sequenced against the volatile field stores).
     int vv = v;
-    o->m_30 = size * 8;
+    // B18R5: address-form size*8 (obj 151 vs orig 153;
+    // orig lea ecx,[esi*8] 7 bytes, plain size*8
+    // shrank to mov+shl, -2).
+    o->m_30 = (int)&((int (*)[2])0)[size];
     int uu = unused;
     o->m_28 = 0;
     o->m_2c = 0;
@@ -718,21 +726,26 @@ CUnk00463450::CUnk00463450()
     // ctor on eax, obj stored back into val slot, then
     // Method with ecx=eax; B18R2 val=(int)new plus cast
     // back for the Method call was same-size diff).
-    int val = 0;
+    // B18R5: union val (obj 172 vs orig 163; orig raw
+    // allocation stored into the val slot, ctor on
+    // eax, constructed pointer stored back into val
+    // after the Method argument push, frame 0xc key
+    // low / val high / this spill.  The split
+    // allocation/ctor form kept an obj local and a
+    // fourth slot; a union gives the new-expression
+    // a typed destination in the same slot Helper
+    // and Method004633B0 see as int).
+    union {
+        int i;
+        CObj00463450 *p;
+    } val;
     int key = 0;
-    Helper00462DE0(&val, &key);
-    // B18R4: split allocation/ctor (same-size diff; orig
-    // raw allocation stored into the val slot before the
-    // null test, ctor on eax, constructed pointer stored
-    // back into val after the Method argument push.
-    // The single new-expression assigned through an obj
-    // local stores val only once, after construction).
-    val = (int)operator new(0x804);
-    CObj00463450 *obj = val ? new ((void *)val) CObj00463450 : 0;
-    val = (int)obj;
-    obj->Method0044E700(g_obj004CE240);
+    val.i = 0;
+    Helper00462DE0(&val.i, &key);
+    val.p = new CObj00463450;
+    val.p->Method0044E700(g_obj004CE240);
     key = 0;
-    Method004633B0(&key, &val);
+    Method004633B0(&key, &val.i);
 }
 
 // 0x004636c0 (ctor: member subobject ctor at +0)
@@ -806,8 +819,13 @@ void CUnk004649D0::Wrap(int v)
     g_p004FC438->SendAll00493960(g_sz004BB250, &bs, 0xffff, 2);
 }
 
-// 0x00465320 (clear pool arrays; this points inside the pool)
+// 0x00465320 (clear pool arrays)
 struct CUnk00465320 {
+    int m_w[1000][2000];
+    int m_c[2000];
+    int m_v[1000][2000];
+    int m_a[2000];
+    int m_b[2000];
     void Wrap();
 };
 
@@ -857,19 +875,21 @@ void CUnk00465320::Wrap()
     // with no zero register and no alignment pads;
     // indexing w[j][i] keeps both counters and the
     // cursor live, forcing the callee-saved set).
-    char *base = (char *)this;
-    int *a = (int *)(base + 0xf44340);
-    int *b = (int *)(base + 0xf46280);
-    int *c = (int *)(base + 0x7a1200);
-    int (*w)[2000] = (int (*)[2000])base;
-    int (*v)[2000] = (int (*)[2000])(base + 0x7a3140);
+    // B18R5: one pool struct, member arrays (obj 121
+    // vs orig 92; orig esi=&m_b[i] cursor, stores
+    // [esi-0x1f40]=m_a[i] / [esi]=m_b[i] /
+    // [esi-0x7a5080]=m_c[i], edx=&m_w[0][i] walking
+    // stride 0x1f40 over m_w/m_v rows, ebp=2000,
+    // edi=1000, ebx=0, both heads 16-aligned.  Five
+    // separate base pointers kept five cursors and
+    // recomputed j*2000 in the inner address).
     for (int i = 0; i < 2000; i++) {
-        a[i] = 0;
-        b[i] = 0;
-        c[i] = 0;
+        m_a[i] = 0;
+        m_b[i] = 0;
+        m_c[i] = 0;
         for (int j = 0; j < 1000; j++) {
-            w[j][i] = 0;
-            v[j][i] = 0;
+            m_w[j][i] = 0;
+            m_v[j][i] = 0;
         }
     }
 }

@@ -788,10 +788,17 @@ bool CRakPeer::RunUpdateCycle()
                 bytes = (bits + 7) >> 3;
             }
 
-            // Round 4: no packetId local (orig cl only, no
-            // slot); inline data[0] tests, CSE in register.
-#define packetId ((unsigned char)data[0])
+            // Round 5: R4 packetId macro reverted (obj 4783
+            // vs orig 4780) -- same recompute trap as the
+            // 45f7f0 diff macro (+42 there): data[0] was
+            // reloaded per test. Orig loads cl once
+            // (0x459009 mov cl,[eax]) after state in edx
+            // (0x458ffc) and cmp cl,imm at every dispatch
+            // test, so the local is declared AFTER state
+            // (pre-R4 order was packetId-then-state, never
+            // tried state-then-packetId).
             state = remote->m_cb0;
+            unsigned char packetId = (unsigned char)data[0];
 
             if (state == 6) {
                 if (packetId == 0x0b) {
@@ -1031,6 +1038,5 @@ bool CRakPeer::RunUpdateCycle()
         }
     }
 
-#undef packetId
     return true;
 }

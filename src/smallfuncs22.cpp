@@ -235,7 +235,16 @@ struct CStr22 {
         m_size = 0;
         m_buf[0] = 0;
     }
-    __forceinline CStr22() throw() { TidyInit(); }
+    // Batch 18 R5: cap-only member-init, size/buf in the body
+    // (orig cap, size, this-spill/state store, buf[0] per
+    // string; R4 TidyInit call and R3 cap+size init list both
+    // kept the spill/state hoisted ahead of the stores, same
+    // size 184).
+    __forceinline CStr22() throw() : m_cap(15)
+    {
+        m_size = 0;
+        m_buf[0] = 0;
+    }
     // Round 8: Dinkumware _THROW0 dtor.  Orig 481510 sets EH
     // state 1 once and destroys both strings inline with no
     // state transitions (obj R7 tracked the pair stepwise:
@@ -245,13 +254,15 @@ struct CStr22 {
     // orig 481510 inlines free+reset for both strings, so
     // the defined inline body must stay (coordinator: alias
     // ??1CStr22@@QAE@XZ -> 0x00490740 for the funclets).
-    ~CStr22() throw() {
+    // Batch 18 R5: __forceinline dtor reusing TidyInit for
+    // the reset (orig 481510 one EH state 1, both strings
+    // destroyed inline, cap/size/buf resets; plain inline
+    // dtor in R3 was tracked stepwise, 154 vs 142).
+    __forceinline ~CStr22() throw() {
         if (m_cap >= 0x10) {
             Helper004A1368(m_ptr);
         }
-        m_cap = 15;
-        m_size = 0;
-        m_buf[0] = 0;
+        TidyInit();
     }
     __forceinline const char *Ptr() const
     {
@@ -357,11 +368,15 @@ struct CUnk00481510 {
     // + definition (R3 had it only in this comment; obj
     // still tracked the member destructions stepwise,
     // 154 vs 142).
-    ~CUnk00481510() throw();
+    // Batch 18 R5: outer throw() REVERTED -- it collapsed
+    // the EH frame entirely (94 vs 142; orig keeps the frame
+    // with state 1 through body + member destruction).  The
+    // fresh lever is the __forceinline string dtor above.
+    ~CUnk00481510();
 };
 #pragma pack(pop)
 
-CUnk00481510::~CUnk00481510() throw()
+CUnk00481510::~CUnk00481510()
 {
     CSub00481510 *sub = (CSub00481510 *)m_0;
     if (sub) {
@@ -913,8 +928,15 @@ void CUnk004844B0::Wrap(float a, float b, float c, float d)
     int &mag = *(int *)&b;
     mag = (int)(fabs(b) * 65535.0);
     Write((char *)&mag, 16, 1);
-    Write16((int)(fabs(c) * 65535.0));
-    Write16((int)(fabs(d) * 65535.0));
+    // Batch 18 R5: writes 2/3 also through the b-slot mag
+    // reference (orig lea ecx/edx,[esp+0x14] = b slot after
+    // push 1/0x10, push lea, mov ecx,esi, then the mag store
+    // into that slot; R4 Write16 helper param slot scheduled
+    // the store ahead of the lea, same size 240).
+    mag = (int)(fabs(c) * 65535.0);
+    Write((char *)&mag, 16, 1);
+    mag = (int)(fabs(d) * 65535.0);
+    Write((char *)&mag, 16, 1);
 }
 
 // 0x00487730 (reset player state, respawn helpers)
@@ -992,9 +1014,14 @@ void CUnk00487730::Wrap()
         // pair and the x/y pairs, m_3022/m_2cf9 after x/y;
         // R3 dest-grouped volatile stores pinned the arg
         // setup after them, same size).
+        // Batch 18 R5: dest-grouped plain stores (orig push
+        // 0 / mov ecx,esi between the z pair and the x/y
+        // stores 84,88,2cfd,2d01, then m_3022/m_2cf9; R4
+        // component-interleaved pairs did not hoist the arg
+        // setup there, same size 166).
         m_84.m_0 = x;
-        m_2cfd.m_0 = x;
         m_84.m_4 = y;
+        m_2cfd.m_0 = x;
         m_2cfd.m_4 = y;
         m_3022 = 0;
         m_2cf9 = 1;
@@ -1114,13 +1141,18 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // ecx,ebx between the pushes at the second site; R3
     // subB-first references colored subA into ECX and
     // scheduled the mov after both pushes, same size).
-    CSub00483AA0A &subA = *(CSub00483AA0A *)g_pNet00483AA0->m_0;
-    CSub00483AA0B &subB = *(CSub00483AA0B *)g_pNet00483AA0->m_4;
-    if (&subB) {
-        subB.Method0046C0A0(uid, m_2d53);
+    // Batch 18 R5: field-form sub calls, no sub locals
+    // (orig loads m_4 into ECX, tests it, loads m_0 into
+    // EBX before the first call, mov ecx,ebx between the
+    // pushes at the second site; R4 subA/subB references
+    // scheduled that mov after both pushes, same size 224).
+    if (g_pNet00483AA0->m_4) {
+        ((CSub00483AA0B *)g_pNet00483AA0->m_4)
+            ->Method0046C0A0(uid, m_2d53);
     }
-    if (&subA) {
-        subA.Method0046ECA0(uid, m_2d53);
+    if (g_pNet00483AA0->m_0) {
+        ((CSub00483AA0A *)g_pNet00483AA0->m_0)
+            ->Method0046ECA0(uid, m_2d53);
     }
 }
 
@@ -1551,8 +1583,11 @@ CPair00482A60 CUnk00482A60::Wrap(int *key)
     // parent/head in ESI loaded first, node/root in EAX;
     // node-first in R3 colored an extra mov into the
     // descent, 189 vs 185).
+    // Batch 18 R5: parent-first reverted (R4 obj 191, worse
+    // than R3 189); fresh lever is the _Y iterator copy
+    // below, node-first again.
+    CNode00482A60 *node = m_head->m_parent;
     CNode00482A60 *parent = m_head;
-    CNode00482A60 *node = parent->m_parent;
     unsigned char left = 1;
     while (!node->m_isnil) {
         parent = node;
@@ -1560,6 +1595,13 @@ CPair00482A60 CUnk00482A60::Wrap(int *key)
         node = left ? node->m_left : node->m_right;
     }
     CIter00482A60 p(parent);
+    // Batch 18 R5: faithful _Tree::insert _Y copy of _P --
+    // decrement and key-compare through _Y, found return
+    // carries _Y (orig lea ecx,&p hoisted above the jne,
+    // shared as first-insert sret and decrement this, key
+    // reload from that slot after the decrement; R4
+    // decrementing p itself was 191 vs 185).
+    CIter00482A60 y = p;
     // Batch 18: &p local scoped inside the left block (orig
     // lea ecx,&p before the jne, shared as first-insert
     // sret and decrement this; function-scope pp in R9 and
@@ -1576,9 +1618,10 @@ CPair00482A60 CUnk00482A60::Wrap(int *key)
             // left slot for the first sret, 189 vs 185).
             return CPair00482A60(Method004828B0(1, parent, key), 1, 0);
         }
-        pp->Method00482670();
+        (void)pp;
+        y.Method00482670();
     }
-    if (p.m_0->m_key < (unsigned int)*key) {
+    if (y.m_0->m_key < (unsigned int)*key) {
         // Round 7: direct temp return at the second insert
         // (orig takes the node from [eax] return value, sret
         // slot reuses &p at [esp+0x18]; assign-into-p in R6
@@ -1586,7 +1629,7 @@ CPair00482A60 CUnk00482A60::Wrap(int *key)
         // insert keeps assign-into-p (temp there was worse).
         return CPair00482A60(Method004828B0(left, parent, key), 1);
     }
-    return CPair00482A60(p, 0, 0);
+    return CPair00482A60(y, 0, 0);
 }
 
 struct CUnk00482E00 {
@@ -1719,12 +1762,18 @@ struct CMap00483490 {
         // ebp after advancing edi, mov ebp,edi after the
         // post-free cmp; R3 for-form put root=node in the
         // increment ahead of the test, 229 vs 231).
-        CNode00482A60 *node = root;
-        while (!node->m_isnil) {
-            Method00482730(node->m_right);
-            node = node->m_left;
-            Helper004A1368(root);
-            root = node;
+        // Batch 18 R5: guard + do-while (orig head isnil cmp
+        // on root/EBP with mov edi,ebp, post-free isnil cmp
+        // on node/EDI via AL, mov ebp,edi, jz back; R4 while
+        // form rotated to a single test, 229 vs 231).
+        if (!root->m_isnil) {
+            CNode00482A60 *node = root;
+            do {
+                Method00482730(node->m_right);
+                node = node->m_left;
+                Helper004A1368(root);
+                root = node;
+            } while (!node->m_isnil);
         }
     }
     __forceinline void ClearInline()
@@ -1830,8 +1879,13 @@ CNode00490520 *CUnk00490520::Wrap(CKey00490520 *key)
         // Explicit nsize test: orig test ebx,ebx / je
         // tie-break before the min with the key size.
         unsigned int ksize = key->m_str.m_size;
-        volatile unsigned int kcap = key->m_str.m_cap;
+        // Batch 18 R5: kbuf declared before kcap (orig kcap
+        // slot [esp+0x14] stored before kbuf slot [esp+0x1c],
+        // kbuf slot reloaded into ECX on the back edge, kcap
+        // reloaded at the loop head; R4 kcap-first decl was
+        // 179 vs 180).
         volatile const char *kbuf = key->m_str.m_buf;
+        volatile unsigned int kcap = key->m_str.m_cap;
         do {
             const char *kptr =
                 kcap >= 0x10 ? *(char *const *)kbuf
@@ -1921,11 +1975,14 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b, int c, int d,
     // the f/g loads and their stores).
     char *buf = (char *)Helper004A1F7C(1, strlen(s) + 1);
     CElem00487E90 *elem = &m_elem[id];
-    elem->m_0 = buf;
     // Batch 18 R4: strcpy through the buf local (orig
     // mov edi,eax calloc result as dest, no elem->m_0
     // reload; R3 member-form dest reloaded it, 209 vs 208).
-    strcpy(buf, s);
+    // Batch 18 R5: assignment-expression dest (orig elem
+    // address in ECX, mov [ecx],eax calloc result, mov
+    // edi,eax, inline byte copy; R4 plain strcpy(buf,s)
+    // regressed to 221 vs 208).
+    strcpy(elem->m_0 = buf, s);
     elem->m_4 = a;
     elem->m_8 = b;
     elem->m_c = c;
@@ -2212,8 +2269,14 @@ CUnk00492E90::CUnk00492E90(char *s, int a, int c, unsigned char d,
     // ahead of the sete, 199 vs 197).
     self->m_1341 = a;
     self->m_1349 = e;
-    self->m_1351 = (d == 2) + 1;
+    // Batch 18 R5: named flag local (orig cmp d/sete/inc
+    // al, store c from ECX, load f into ECX, pop esi, then
+    // 1351/1352/1353/f stores; R4 inline 1351 expression
+    // sequenced the byte store ahead of the f load, same
+    // size 197).
+    unsigned char flag = (unsigned char)((d == 2) + 1);
     self->m_1345 = c;
+    self->m_1351 = flag;
     self->m_1352 = zero;
     self->m_1353 = zero;
     self->m_134d = f;

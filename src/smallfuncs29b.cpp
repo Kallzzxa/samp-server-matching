@@ -173,20 +173,26 @@ static void Func00404150(int ch, int *col)
     // declarations let the compiler batch both
     // cleanups into one add esp,8; variadic calls are
     // cleaned at the call site).
+    // B18R5: compound assignment (obj 90 vs orig 93;
+    // orig mov eax,[esi] after putchar, add esp,4,
+    // inc/dec eax, push stream, mov [esi],eax,
+    // fflush, pop ecx -- load/inc/store scheduled
+    // around the two separate cleanups.  Postfix
+    // (*col)++ batched both cleanups).
     switch (ch) {
     case 8:
         Helper0049F565(8);
-        (*col)--;
+        *col -= 1;
         Helper0049F334(g_004EBE38);
         return;
     case 13:
         Helper0049F565(10);
-        (*col)++;
+        *col += 1;
         Helper0049F334(g_004EBE38);
         return;
     default:
         Helper0049F565((signed char)ch);
-        (*col)++;
+        *col += 1;
         Helper0049F334(g_004EBE38);
         return;
     }
@@ -229,9 +235,12 @@ int Func00404910(void *volatile amx, void *nodep)
     // in stack slots, none register-resident).
     volatile int len = 0;
     volatile int cell;
-    char *name;
-    CNode29 *found;
-    int old;
+    // B18R5: register locals in orig allocation order
+    // (same-size diff; orig ebx=found, edi=name,
+    // esi=old, ebp=node, push ebx/ebp/esi/edi).
+    register CNode29 *found;
+    register char *name;
+    register int old;
     Helper00403100(amx, node->m_8, (int **)&cell);
     name = Dummy004047D0(cell);
     found = (CNode29 *)Dummy00404530((void **)g_004ED050, name, node->m_4, node->m_c, 0);
@@ -307,11 +316,16 @@ int Func00404DF0(void *amx, void *nodep)
         // eax / jle to the shared xor esi,esi tail,
         // lea edi,[eax+1] size only on the taken path,
         // test esi,esi / jz to the same xor tail).
-        int size = len + 1;
+        // B18R5: size computed only on the len>0 path
+        // (obj 212 vs orig 216; orig test eax,eax /
+        // jle shared xor esi,esi tail, lea edi,[eax+1]
+        // only after the test, test esi,esi / jz to
+        // the same tail).
         buf = 0;
-        if (len > 0)
+        if (len > 0) {
+            int size = len + 1;
             buf = (char *)_alloca(size);
-        if (buf) {
+            if (buf) {
             char *colon;
             Helper00403350(buf, (int)cell2, 0, size);
             colon = Helper0049F8C0(buf, ':');
@@ -320,11 +334,15 @@ int Func00404DF0(void *amx, void *nodep)
         // and pushes EBX to atoi, keeping rest live across
         // the call in a callee-saved register).
             if (colon) {
-                char *rest = colon + 1;
-                if (Helper0049F7F5((signed char)*rest)) {
+                // B18R5: no rest local (orig movsx
+                // ecx,byte [edi+1] before lea ebx,
+                // [edi+1], push ecx / isdigit, push
+                // ebx, mov byte [edi],0, atoi).
+                if (Helper0049F7F5((signed char)colon[1])) {
                     *colon = 0;
-                    port = Helper0049F7F0(rest);
+                    port = Helper0049F7F0(colon + 1);
                 }
+            }
             }
         }
     }

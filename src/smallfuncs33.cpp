@@ -489,8 +489,12 @@ int Func0047B650(void *amx, int *params)
     unsigned short *par = (unsigned short *)params;
     bs.Write16(par[2]);
     bs.Write16(par[4]);
-    CByte0047B650 y;
-    y.m_0 = ((unsigned char *)par)[12];
+    // B18R5: aggregate-init y (member-assign R4 same
+    // size, diff). Orig mov cl,[esi+c] BEFORE push 1/8,
+    // lea edx,[esp+c], mov [esp+c],cl: the byte load
+    // is evaluated ahead of the Write arg pushes, as
+    // an initializer evaluated at declaration may be.
+    CByte0047B650 y = { ((unsigned char *)par)[12] };
     bs.Write0047B650_0044DF40((char *)&y, 8, 1);
     g0047B650_004FC438->SendAll0047B650_00493960(g0047B650_004BE8E4, &bs,
                                                  0xffff, 3);
@@ -535,14 +539,20 @@ int Func0047B730(void *amx, int *params)
     // are ushort lvalue loads par[4]/par[6]/par[2].
     CBit0047B730 bs;
     unsigned short *par = (unsigned short *)params;
-    unsigned short id = par[2];
     Write16U0047B730(&bs, par[4]);
     Write16U0047B730(&bs, par[6]);
-    CByte0047B730 y;
-    y.m_0 = ((unsigned char *)par)[16];
+    // B18R5: no id local, par[2] inline at the Send
+    // (id local + par alias R4 same size, diff; inline
+    // *(ushort*)&params[1] pre-alias R2 also diff).
+    // Orig xor eax/mov ax,[esi+4] only after the byte
+    // write, at the Send: the ushort lvalue load must
+    // be evaluated there, not hoisted with a local.
+    // Aggregate-init y as at 47b650 (mov cl,[esi+10]
+    // before the push 1/8 arg pushes).
+    CByte0047B730 y = { ((unsigned char *)par)[16] };
     bs.Write0047B730_0044DF40((char *)&y, 8, 1);
     g0047B730_004FC438->Send0047B730_00493C10(
-        g0047B730_004BE8E4, &bs, id, 3);
+        g0047B730_004BE8E4, &bs, par[2], 3);
     return 1;
 }
 
@@ -657,17 +667,25 @@ int Func0047D7A0(void *amx, int *params)
     // natives' Check/Get pool helpers.
     CBit0047D7A0 bs;
     CPool0047D7A0 *pool = g_p0047D7A0_004FC438->m_8;
-    if (pool && pool->Check((unsigned short)params[1])) {
+    // B18R5: ushort* par alias at EVERY id site, with
+    // the Check method (Check + (ushort)params[1]
+    // casts R4 same size, diff; par alias without
+    // Check R2 diff). Orig reloads the low word at
+    // each use -- mov ax,[esi+4]/cmp ax,3e8/movzx ecx,
+    // ax for Check, movzx eax,word [esi+4] for the
+    // m_2de6c index, xor ecx/mov cx,[esi+4] and xor
+    // eax/mov ax,[esi+4] at the sends -- genuine
+    // ushort lvalue loads par[2], never a kept id.
+    unsigned short *par = (unsigned short *)params;
+    if (pool && pool->Check(par[2])) {
         register int flag = params[2];
-        Write16U0047D7A0(&bs, (unsigned short)params[1]);
-        if (flag ||
-            pool->m_2de6c[(unsigned short)params[1]]) {
+        Write16U0047D7A0(&bs, par[2]);
+        if (flag || pool->m_2de6c[par[2]]) {
             g_p0047D7A0_004FC438->SendC00493A40(
-                g_sz0047D7A0_004BE944, &bs,
-                (unsigned short)params[1], 2);
+                g_sz0047D7A0_004BE944, &bs, par[2], 2);
         }
         g_p0047D7A0_004FC438->Send00493C10(
-            g_sz0047D7A0_004BE944, &bs, (unsigned short)params[1], 2);
+            g_sz0047D7A0_004BE944, &bs, par[2], 2);
     }
     return 1;
 }
@@ -850,11 +868,17 @@ void CUnk00485DB0::Wrap(char *p)
         // declared (allocated) before y, as in the
         // matched direct-w form at 48a640.
         CBit00485DB0 bs;
-        unsigned short w;
+        // B18R5: w initialized at declaration, before y
+        // (declared-uninit + late assign R4 same size,
+        // diff). Orig w slot above y slot, but xor edx/
+        // mov dx,[esi+2d53]/mov [slot],edx only after
+        // the byte write: an initializer whose store
+        // the scheduler delays past the first Write,
+        // rather than a separate assignment statement.
+        unsigned short w = m_2d53;
         CByte00485DB0 y;
         y.m_0 = 0xce;
         bs.Write((char *)&y, 8, 1);
-        w = m_2d53;
         bs.Write((char *)&w, 16, 1);
         bs.Write2(pp, 0x28);
         g_p00485DB0_004FC438->Send00493D40(&bs, m_2d53, 0);
@@ -1310,12 +1334,16 @@ int __fastcall Func0048966F(CUnk0048966F *self, CPool0048966F *pool)
             if ((unsigned short)i < 1000 &&
                 pool->m_pp[(unsigned short)i]) {
                 CElem0048966F *e = pool->m_pp2[(unsigned short)i];
-                if (e) {
-                    unsigned short id = e->m_3022;
-                    if (id == self->m_64 &&
-                        (e->m_2f95 == 2 || e->m_2f95 == 3)) {
-                        return 1;
-                    }
+                // B18R5: direct field compare, no id local
+                // (id local + do-while R4 obj 95 vs orig
+                // 96). Orig mov bx,[eax+3022] / cmp bx,
+                // [ecx+64]: the ushort field is loaded
+                // into BX and compared in 16 bits against
+                // memory, with no named local forcing a
+                // separate materialisation.
+                if (e && e->m_3022 == self->m_64 &&
+                    (e->m_2f95 == 2 || e->m_2f95 == 3)) {
+                    return 1;
                 }
             }
         } while (++i <= highest);
@@ -1356,13 +1384,20 @@ void CUnk0048A230::Wrap(int a1, int model)
     // B18: register p, no self alias (orig this=EDI,
     // p=ESI, model=EBX; self alias gave this=ESI, p=EDI,
     // same size).
-    if ((unsigned short)model >= 0x3e8 &&
-        (unsigned short)model <= 0x4a9) {
+    // B18R5: named ushort m for the range test and
+    // idx (cast form + union temp R4 obj 260 vs orig
+    // 261). Orig push ebx / ebx=model / cmp bx,3e8 /
+    // cmp bx,4a9 / mov al,bl / add al,18 / movzx eax,
+    // al, while the second write stores full ebx: a
+    // ushort local m alongside the int model gives
+    // the 16-bit compares and byte idx derivation.
+    unsigned short m = (unsigned short)model;
+    if (m >= 0x3e8 && m <= 0x4a9) {
         // B18R2: int idx (orig mov al,bl / add al,18 /
         // movzx eax,al, idx kept in eax for the final
         // movzx edx,cl / dec edx / cmp edx,eax; uchar
         // idx missed).
-        int idx = (unsigned char)(model + 0x18);
+        int idx = (unsigned char)(m + 0x18);
         register unsigned char *p =
             (unsigned char *)this + 0xb7 + g_table0048A230[idx];
         if (*p && *p - 1 == idx) {

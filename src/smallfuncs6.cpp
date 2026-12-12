@@ -328,7 +328,15 @@ struct CSub00490A40 {
         // store ahead of the push ebp arg evaluation;
         // constant propagation still emits the imm store.
         m_buf[0] = 0;
-        m_14 = 0;
+        // B18R5: m_14 = a, the 0 Assign argument (m_14
+        // = 0 literal + mem-init sub-ctor R4 same size,
+        // diff). Orig push 0 / m_18=15 / m_14=0 / push
+        // ebp / mov ecx,edi / m_buf[0]=0: tying the
+        // store value to a, whose push 0 already
+        // precedes the m_18 store, may pull the m_14
+        // store ahead of push ebp; constant propagation
+        // still emits the immediate store.
+        m_14 = a;
         Assign(p, a, b);
         // Round 5: m_1c store inside the sub-ctor (orig edi=&m_c
         // and ebp=arg across Assign, store via [edi+0x1c]; the
@@ -942,8 +950,22 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     // edx / mov [ecx+c],edx: pp=&p->m_c is the loop
     // induction value in EAX while p stays in ECX for
     // the final unlink through p, not through *pp.
+    // B18R5: pp loop as for(;;) with two breaks
+    // (pp while R4 obj 59 vs orig 67; Next() ref 61,
+    // volatile while 60, for+break/recheck 59). Orig
+    // entry lea eax,[ecx+c] / cmp [eax],0, body mov
+    // eax,[eax] / cmp eax,edx / jz exit, bottom mov
+    // ecx,eax / mov esi,[ecx+c] prefetch test / lea
+    // eax,[ecx+c] / jnz body, then cmp [ecx+c],edx:
+    // two separate break tests keep both *pp loads
+    // (entry cmp via pp, body reload) and the bottom
+    // prefetch, instead of one CSE'd while condition.
     CNode00407D30 **pp = &p->m_c;
-    while (*pp && *pp != node) {
+    for (;;) {
+        if (!*pp)
+            break;
+        if (*pp == node)
+            break;
         p = *pp;
         pp = &p->m_c;
     }
@@ -1035,16 +1057,21 @@ void __fastcall Fill0040F100(int dummy, CUnk0040F100 *p)
     // second loop (mov esi,11/sub esi,eax): arr and
     // i are the two enregistered locals, p stays in
     // its fastcall EDX for the m_b18/m_4 reloads.
+    // B18R5: register arr/i with for loops (register
+    // + while R4 obj 77 vs orig 71; const/plain arr
+    // for forms also 77). Orig ecx=arr / edx=p / eax=i
+    // throughout, esi pushed only inside the second
+    // loop (mov esi,11 / sub esi,eax): the for
+    // increment placement may keep arr in ecx instead
+    // of a callee-saved register.
     register int *arr = p->m_c;
     arr[0] = 1000000;
-    register int i = p->m_4;
-    while (i >= 5) {
+    register int i;
+    for (i = p->m_4; i >= 5; i--) {
         arr[i] = 5;
-        i--;
     }
-    while (i >= 1) {
+    for (; i >= 1; i--) {
         arr[i] = 11 - i;
-        i--;
     }
     if (p->m_b18) {
         arr[p->m_4] = 1;
@@ -1107,11 +1134,13 @@ struct CUnk0049B9F0 {
     // across the copy. COORDINATOR mangling change
     // QAEXRAIPAIPAUCStruct0049B9F0@@@Z ->
     // QAEPAUCStruct0049B9F0@@RAIPAIPAU2@@Z.
-    CStruct0049B9F0 *Wrap(unsigned int *volatile a, unsigned int *b,
+    // B18R5: plain a (volatile-a + return-out R4 same
+    // size, diff). Mangling RAIPAI -> PAIPAI (report).
+    CStruct0049B9F0 *Wrap(unsigned int *a, unsigned int *b,
                            CStruct0049B9F0 *out);
 };
 
-CStruct0049B9F0 *CUnk0049B9F0::Wrap(unsigned int *volatile a,
+CStruct0049B9F0 *CUnk0049B9F0::Wrap(unsigned int *a,
                                     unsigned int *b,
                                     CStruct0049B9F0 *out)
 {
@@ -1147,8 +1176,17 @@ CStruct0049B9F0 *CUnk0049B9F0::Wrap(unsigned int *volatile a,
     // pinning a's slot should sequence it after the
     // lea/push, leaving b to load into edx first.
     // Mangling PAIRAI -> RAIPAI (report).
+    // B18R5: bb local declared before local, plain a,
+    // return out kept (volatile-a R4 same size, diff;
+    // aa/bb locals pre-return-out R8 diff). Orig mov
+    // edx,[esp+8] (b) first, sub esp,18, lea eax,
+    // [esp] / push eax, mov eax,[esp+20] (a), push
+    // edx / push eax: bb's initialisation ahead of
+    // local's declaration loads b into edx first,
+    // leaving a to reload into eax after the lea.
+    unsigned int *bb = b;
     CStruct0049B9F0 local;
-    Helper0049B970(a, b, (unsigned int *)&local);
+    Helper0049B970(a, bb, (unsigned int *)&local);
     out->m_arr[0] = local.m_arr[0];
     out->m_arr[1] = local.m_arr[1];
     out->m_arr[2] = local.m_arr[2];
@@ -1182,11 +1220,13 @@ struct CUnk0049BC40 {
     // eax=out at ret. COORDINATOR mangling change
     // QAEXRAIPAIPAUCStruct0049BC40@@@Z ->
     // QAEPAUCStruct0049BC40@@RAIPAIPAU2@@Z.
-    CStruct0049BC40 *Wrap(unsigned int *volatile a, unsigned int *b,
+    // B18R5: plain a, twin of 49b9f0. Mangling
+    // RAIPAI -> PAIPAI (report to coordinator).
+    CStruct0049BC40 *Wrap(unsigned int *a, unsigned int *b,
                            CStruct0049BC40 *out);
 };
 
-CStruct0049BC40 *CUnk0049BC40::Wrap(unsigned int *volatile a,
+CStruct0049BC40 *CUnk0049BC40::Wrap(unsigned int *a,
                                     unsigned int *b,
                                     CStruct0049BC40 *out)
 {
@@ -1210,8 +1250,14 @@ CStruct0049BC40 *CUnk0049BC40::Wrap(unsigned int *volatile a,
     // Orig edx=[esp+8] (b) / sub esp,20 / lea eax,
     // [esp] / push eax / eax=[esp+28] (a) / push edx
     // / push eax. Mangling PAIRAI -> RAIPAI (report).
+    // B18R5: bb local before local, twin of 49b9f0
+    // (volatile-a + return-out R4 same size, diff).
+    // Orig mov edx,[esp+8] (b) first, sub esp,20,
+    // lea eax,[esp] / push eax, mov eax,[esp+28]
+    // (a), push edx / push eax.
+    unsigned int *bb = b;
     CStruct0049BC40 local;
-    Helper0049B8F0(a, b, (unsigned int *)&local);
+    Helper0049B8F0(a, bb, (unsigned int *)&local);
     out->m_arr[0] = local.m_arr[0];
     out->m_arr[1] = local.m_arr[1];
     out->m_arr[2] = local.m_arr[2];
@@ -1614,14 +1660,21 @@ void CUnk0046A580::PushBack(const int *value)
     // edx,eax / jnc slow: both diffs are open-coded
     // ternaries on m_4 in the condition itself, with
     // the capacity test merging into the slow jump.
+    // B18R5: end local only, value direct, with the
+    // inline ternaries (end+v + ternaries R4 obj 76
+    // vs orig 77; end-only with Size()/Capacity()
+    // 77/77 reg-swapped). Orig fast eax=[ecx+8] /
+    // edx=[esp+8] / edx=[edx] / [eax]=edx, slow edx=
+    // [esp+8] / eax=[ecx+8] / push edx/1/eax: value
+    // loads straight from its arg slot into edx in
+    // both arms, end rematerialised in eax.
     int *end = m_8;
-    const int *v = value;
     if ((unsigned int)(m_4 ? m_8 - m_4 : 0) <
         (unsigned int)(m_4 ? m_c - m_4 : 0)) {
-        *end = *v;
+        *end = *value;
         m_8 = end + 1;
     } else {
-        Helper(end, 1, v);
+        Helper(end, 1, value);
     }
 }
 

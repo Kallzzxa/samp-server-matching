@@ -226,11 +226,20 @@ void *Func00409340(unsigned short *volatile s)
     // size seats flipped).  The volatile read still
     // forces the prolog load; a plain alias should take
     // the second seat EBP while register len takes EBX.
+    // Round 5: register len declared (unassigned) FIRST,
+    // ahead of the plain str alias, assigned at its
+    // defining call (orig len=ebx mov ebx,eax, str=ebp
+    // prolog load, cp=esi, buf=edi; R4 plain str with
+    // len born as initializer still seated str=ebx/
+    // len=ebp at the same size -- declaration order of
+    // the register local is the untried lever combined
+    // with the plain alias).
+    register int len;
     unsigned short *str = s;
     void *buf;
     int cp;
     cp = Import004B205C() == 0;
-    register int len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
+    len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
     buf = Helper0049F654(len);
     if (!buf) {
         return 0;

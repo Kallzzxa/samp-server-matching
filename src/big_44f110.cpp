@@ -369,8 +369,17 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // size unchanged (2341 after flag revert), +0x373
         // cluster flips or ndiff stays ~74 = hoisting fully
         // canonicalized, permuter wall.
-        double instKbitsPerSecond =
-            s->bitsPerSecondOverLastSecond * 0.001;
+        /* Batch 18 round 5 (obj 2364 vs orig 2341, +23):
+         * round-4 base-pointer removal was inert, so the +23
+         * is the two FP hoists (packetloss R2 + instKbits
+         * R3), as the round-4 note predicted.  Inline the
+         * instKbits tree back into the call (single
+         * variable; packetloss hoist kept as the remaining
+         * forest perturbation).  Expected -10..-23 if its
+         * local materialized a store/load pair, landing
+         * ~2341-2354; if size stays 2364, packetloss is the
+         * materialized one and it inlines next, restoring
+         * the exact-size ndiff-74 form. */
         double kbitsPerSecondReceived =
             (double)s->actualBitsReceived * inverseElapsedTime *
             0.001;
@@ -471,7 +480,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->orderedMessagesInOrder,
             s->splitMessagesWaitingForReassembly,
             s->messagesInInternalOutputQueue,
-            instKbitsPerSecond,
+            s->bitsPerSecondOverLastSecond * 0.001,
             (double)elapsedTime,
             kbitsPerSecondSent,
             kbitsPerSecondReceived);

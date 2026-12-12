@@ -1393,10 +1393,15 @@ __declspec(noinline) static void *Func004A974D(
     // scheduler reorders; a comma chain sequences the est
     // read first, so mov ebx,ecx precedes mov edi,[ebp+0xc]
     // / mov esi,[ebp+8] as in orig.  Mangling unchanged.
-    register void *result;
-    register void *pCat;
-    register CExcept36 *pExc;
-    result = est, pCat = pCatch, pExc = pExcept;
+    // B18R5: initializer-at-declaration in orig order
+    // (comma chain R4, volatile params R3 still loaded
+    // edi/esi before mov ebx,ecx, 457/452).  Declaration
+    // initializers sequence in declaration order, so
+    // mov ebx,ecx (result=est) precedes mov edi,[ebp+0xc]
+    // / mov esi,[ebp+8].  Mangling unchanged.
+    register void *result = est;
+    register void *pCat = pCatch;
+    register CExcept36 *pExc = pExcept;
     int flag;
     void *saved80;
     void *saved7c;

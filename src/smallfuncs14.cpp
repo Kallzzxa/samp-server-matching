@@ -76,8 +76,13 @@ int Func00401A00(void *amx, int v, char *out)
     // xor edi,edi ahead of dec + add test ebx,ebx, obj 120
     // vs orig 121; one declaration statement may keep the
     // initializers in program order across the flag-live gap).
+    // B18R5: plain while (lo <= hi) instead of if+do-while
+    // (orig dec ebx / mov edi,0 / js: compiler proves lo=0
+    // so the entry test is hi>=0 on dec flags, lo=0
+    // materialized as mov edi,0 between dec and js; the
+    // explicit if+do form hoisted xor edi,edi + test).
     register int hi = count - 1, lo = 0;
-    if (hi >= 0) do {
+    while (lo <= hi) {
         // B18R2: hi+lo addend order flipped vs B18 (orig
         // lea eax,[edi+ebx], lo=EDI/hi=EBX; addend order
         // drives base/index choice in the lea encoding).
@@ -89,7 +94,7 @@ int Func00401A00(void *amx, int v, char *out)
             return 0;
         else
             lo = mid + 1;
-    } while (lo <= hi);
+    }
     *out = 0;
     return 0x13;
 }
@@ -139,16 +144,16 @@ int Func00403550(int *cells, int *len)
         // mov ebx,[ebp] / push edi / xor edi,edi: i=EBX,
         // total=EDI; R9 decl-order swap still allocated
         // i=EDI,total=EBX at +0x28).
-        register int i = *len;
+        // B18R5: for-loop rotation instead of if+do-while
+        // (orig test ebx,ebx / jle exit, dec ebx / jnz at
+        // the bottom, err reloaded mov eax,[esp+0x14] only
+        // on the loop-ran path before *len store).
         register int total = 0;
-        if (i > 0) do {
+        for (register int i = *len; i > 0; i--) {
             Helper00403420(buf, &end, 10, *cells);
-            // B18R2: total update before cells++ (orig sub
-            // edx,eax / add esp,0x10 / add esi,4 / add edi,edx:
-            // end-buf computed, cells bump, then total add).
             total += end - buf;
             cells++;
-        } while (--i);
+        }
         *len = total;
     }
     return err;
@@ -480,15 +485,14 @@ int Func0040E030(CUnk0040E030 *volatile p,
 {
     // B18: mutex load sequenced before pp decl-init and
     // register i (orig pp=EBP,i=EDI; obj pp=EDI at +0xa).
-    void *mutex = a->m_0->m_44;
-    // B18R2: register i declared before pp (orig pp=EBP,
-    // i=EDI; B18 pp-first still seated pp in EDI).
-    // B18R4: register dropped from pp (orig pp=EBP,i=EDI,
-    // push ebp/mov ebp,p before push edi; register pp may
-    // seat pp in EDI and i in EBP, same size).
-    register int i;
-    CUnk0040E030 *pp = p;
-    Helper00407E50(mutex);
+    // B18R5: mutex inlined into the call (orig mov
+    // eax,[a] / mov ecx,[eax] / mov edx,[ecx+0x44] before
+    // push ebp / mov ebp,p / push edi / push edx) and
+    // register pp with plain i (orig pp=EBP pushed first,
+    // i=EDI xor after the lock call).
+    register CUnk0040E030 *pp = p;
+    int i;
+    Helper00407E50(a->m_0->m_44);
     for (i = 0; i < pp->m_3a; i++)
         Helper0040D400(&a->m_3c[i], &pp->m_3c[i]);
     Helper00407E90(a->m_0->m_44);
@@ -525,9 +529,15 @@ int Func0040E530(CUnk0040E530 *p, int v)
             // call's arg pushes: rc in callee-saved EBP
             // across the m_8 call; plain rc spilled/reused
             // a slot, obj 70 vs orig 74 = push+mov+pop ebp).
+            // B18R5: direct return of the sum (orig separate
+            // epilogue pop ebp/edi/ebx/esi on this arm vs
+            // mov eax,edi merge on the even arm; assigning
+            // r then returning let the compiler accumulate
+            // into edi and drop push/mov/pop ebp, 70 vs 74)
+            // + register r8.
             register int rc = Func0040E530(p->m_c, v);
-            int r8 = Func0040E530(p->m_8, v);
-            r = r8 + r + rc;
+            register int r8 = Func0040E530(p->m_8, v);
+            return r8 + r + rc;
         }
     }
     return r;
@@ -1035,12 +1045,16 @@ char *CUnk0044EF80::Wrap(char flag)
         // movzx edx,word [esi+4] / push 10 / lea ecx,
         // [eax+g_buf]: port load scheduled before the
         // lea; inline strlen expression may lea first).
-        int len = strlen(g_buf0044EF80);
+        // B18R5: register len/port (orig len in EAX from
+        // sub eax,edx, port movzx edx before push 10 /
+        // lea ecx,[eax+g_buf]; plain locals may spill or
+        // schedule the lea ahead of the port load).
+        register int len = strlen(g_buf0044EF80);
         // B18R4: port bound to a local after len (orig sub
         // eax,edx / movzx edx,word [esi+4] / push 10 / lea
         // ecx,[eax+g_buf]: port load before the arg pushes;
         // inline m_4 arg evaluated after lea/push, same size).
-        int port = m_4;
+        register int port = m_4;
         Helper004A1DB8(port, g_buf0044EF80 + len, 10);
     }
     return g_buf0044EF80;
@@ -1658,7 +1672,13 @@ void CUnk0045C490::Wrap(void *data, int a, int b, int c, unsigned char flag)
         // eax: &p lea hoisted ahead of the copy and esi
         // loaded after the alloc call; memcpy intrinsic
         // scheduled the lea/esi load differently, same size).
-        void *p = m_728.Method0045BD60();
+        // B18R5: p bound by reference to the a parameter
+        // slot (orig mov [esp+0x20],eax stores p into a's
+        // slot, lea eax,[esp+0x20] hoisted before rep
+        // movsd, push eax after; a fresh p local took a
+        // different slot / lea position, same size).
+        void *&p = *(void **)&a;
+        p = m_728.Method0045BD60();
         struct CBlock0045C490 { int m_0[16]; };
         *(CBlock0045C490 *)p = *(CBlock0045C490 *)data;
         m_58.Method0044E2A0(&p);
@@ -1775,7 +1795,13 @@ void CUnk0045DEF0::Wrap(CArg0045DEF0 *volatile arg)
                 // m_0[i] in EAX; orig merge at +0x69 uses EAX
                 // as node on both arms, void decl forced a
                 // reload / different merge register).
-                node = (CNode0045DEF0 *)self->Method0045C470(a->m_10);
+                // B18R5: explicit unsigned char cast (orig
+                // mov cl,[ebx+0x10] / cmp cl,0x20 / movzx
+                // eax,cl / push ecx: only CL is set, upper
+                // bytes are leftover this; uncast promotion
+                // may movzx ecx,byte instead, same size).
+                node = (CNode0045DEF0 *)self->Method0045C470(
+                    (unsigned char)a->m_10);
         } else {
             CNode0045DEF0 *tmp = (CNode0045DEF0 *)Helper004A12F1(0xc);
             CNode0045DEF0 *fresh;

@@ -110,8 +110,16 @@ void con_kick()
         // logprintf argument pushes, so mov eax,esi / imul
         // eax,eax,25 / lea ebx,[eax+ebx+0x26d24] should land
         // before push ecx / call inet_ntoa as in orig.
-        char (&szPlayerName)[25] =
-            pPlayerPool->m_szPlayerName[wPlayerId];
+        // B18R5: explicit byte arithmetic for the name
+        // (reference binding R4, helper R3, direct R2,
+        // register R1 all inert 145/147, lea sank past
+        // inet_ntoa).  A computed char* value (imul+lea
+        // as arithmetic, not a subscript address) is a
+        // value the scheduler must materialize at the
+        // assignment, before the inet_ntoa push, claiming
+        // ebx (orig lea ebx,[eax+ebx+0x26d24] pre-call).
+        char *szPlayerName = (char *)pPlayerPool + 0x26d24 +
+                             (int)wPlayerId * 25;
         logprintf("%s <#%d - %s> has been kicked.",
                   szPlayerName,
                   (int)wPlayerId, inet_ntoa(in));
@@ -284,9 +292,12 @@ void con_players()
                 // B18R4: reference-to-array name binding
                 // (see con_kick); orig imul esi,esi,25 / lea
                 // esi,[esi+ebp+0x26d24] before inet_ntoa.
-                char (&szPlayerName)[25] =
-                    pPlayerPool->m_szPlayerName[
-                        (unsigned short)i];
+                // B18R5: explicit byte arithmetic (see
+                // con_kick); orig imul esi,esi,25 / lea
+                // esi,[esi+ebp+0x26d24] before inet_ntoa.
+                char *szPlayerName =
+                    (char *)pPlayerPool + 0x26d24 +
+                    (unsigned short)i * 25;
                 logprintf("%d\t%s\t%d\t%s", i,
                           szPlayerName,
                           ((CRakPing *)pRak)->GetLastPing(

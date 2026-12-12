@@ -241,7 +241,7 @@ static int Func00404B90(void *amx, int index)
 // orig dead materialisations return (push edi /
 // mov eax,0x10 / xor ecx,ecx / lea edi,rec before htons,
 // pop edi after; obj 106 vs orig 126 at R9).
-static int Func00404BE0(void *amx, int port, void *host, int size)
+static int Func00404BE0(void *amx, int port, void *host, volatile int size)
 {
     register int sz = size;
     if (g_004ED060 >= 0) {
@@ -264,10 +264,21 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
         // form obj 106 vs orig 126) plus register sz alias
         // below for size=EBP (orig push EBP / mov EBP,
         // [ESP+0x20] before the guard test branch).
-        int len = 0x10;
-        int flags = 0;
-        void *recp = &rec;
         rec.m_0 = 2;
+        // Round 5: volatile size param (orig push EBP /
+        // mov EBP,[size slot] before the guard jl, sz
+        // load unconditional; plain size obj 106 vs
+        // orig 126, load deferred into the branch) and
+        // register send-arg locals initialised between
+        // the rec.m_0 store and the htons call in orig
+        // materialisation order recp=EDI/len=EAX/
+        // flags=ECX (orig push EDI / mov EAX,0x10 /
+        // xor ECX,ECX / lea EDI,rec before htons, pop
+        // EDI after; plain locals before rec stores
+        // obj 106, dead materialisations folded).
+        register void *recp = &rec;
+        register int len = (int)sizeof(rec);
+        register int flags = 0;
         rec.m_2 = (unsigned short)Helper0049F1A0((void *)port);
         if (!amx)
             rec.m_4 = Helper0049F19A(-1);

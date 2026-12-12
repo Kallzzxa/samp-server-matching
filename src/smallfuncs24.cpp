@@ -479,9 +479,19 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
     // movsd, dead xor ecx,ecx + lea edi,&tmp[16], lea
     // ecx,[ecx] loop pad; memcpy + end-diff memset
     // folded the residue, obj 130 vs orig 139).
+    // R5: explicit dst/src/end pointer-loop copy (orig
+    // rep movsd, dead xor ecx,ecx + lea edi,&tmp[16],
+    // lea ecx,[ecx] pad; CopyEnd24+memset-diff folded
+    // the residue, obj 130 vs orig 139).  Idiom
+    // recognition should leave the end in EDI.
     unsigned int tmp[16];
-    unsigned int *end = CopyEnd24(tmp, a, 16);
-    memset(out, 0, (char *)end - (char *)tmp);
+    unsigned int *dst = tmp;
+    unsigned int *srcp = a;
+    unsigned int *end = tmp + 16;
+    while (dst != end) {
+        *dst++ = *srcp++;
+    }
+    memset(out, 0, sizeof(tmp));
     BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
 }
 
@@ -505,9 +515,18 @@ void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
     // stores, lea edi,&tmp[8] sunk between stores 6
     // and 7, lea ecx,[ecx] pad; memcpy + end-diff
     // memset folded the residue, obj 146 vs orig 155).
+    // R5: pointer-loop copy as 0x00452b50 (orig xor
+    // eax,eax / rep movsd / xor ecx,ecx, unrolled out
+    // stores, lea edi,&tmp[8] sunk between stores 6/7;
+    // CopyEnd24 form obj 146 vs orig 155).
     unsigned int tmp[8];
-    unsigned int *end = CopyEnd24(tmp, a, 8);
-    memset(out, 0, (char *)end - (char *)tmp);
+    unsigned int *dst = tmp;
+    unsigned int *srcp = a;
+    unsigned int *end = tmp + 8;
+    while (dst != end) {
+        *dst++ = *srcp++;
+    }
+    memset(out, 0, sizeof(tmp));
     BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
 }
 
@@ -576,7 +595,12 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // elements interleaved with them, and the duplicate
     // x[0]=0 written just before the call so the scheduler
     // can sink it between the pushes.
-    unsigned int x[8];
+    // R5: partial brace-init x combined with the
+    // struct-copy/memset y below (orig scattered x
+    // stores EAX/EDX, mov ecx,1 early, y[7] sunk between
+    // pushes; clean memset form obj 148 vs orig 147,
+    // brace-init with old y form was 144).
+    unsigned int x[8] = {0, 0, 0, 0, 1};
     unsigned int y[8];
     // R9: x[4]=1 first, through a register one and a
     // volatile store, so it materializes early as
@@ -610,8 +634,6 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // high zeros through ECX with y[7] sunk between the
     // pushes; explicit element stores in orig order
     // were obj 142 vs orig 147).
-    memset(x, 0, sizeof(x));
-    x[4] = 1;
     *(CBig4_24 *)y = *(CBig4_24 *)a;
     memset(&y[4], 0, 16);
     Helper004528C0(x, y, r);
@@ -811,7 +833,10 @@ void CUnk0045B500::Wrap()
         // buf/i priority boosted over newcap so newcap
         // falls to ebp and buf/i take ebx/edi as in orig
         // (R8 ebx=newcap, edi=buf, ecx=i).
-        unsigned int i;
+        // R5: i for-scoped in the loop below, combined
+        // with the memcpy pair copy (orig ebx=buf,
+        // ebp=newcap, edi=i indexed [ebx+edi*8-8];
+        // i declared before alloc + memcpy obj 189/173).
         register CPair0045B500 *buf =
             (CPair0045B500 *)Helper004A12F1(newcap * 8);
         // R2: single modulo into idx, elementwise pair
@@ -825,7 +850,7 @@ void CUnk0045B500::Wrap()
         // R4: pair copy via memcpy (orig inc edi before
         // the pair loads, stores [ebx+edi*8-8]/-4 through
         // eax/ecx; elementwise copy was obj 190/173).
-        for (i = 0; i < Size(); i++) {
+        for (unsigned int i = 0; i < Size(); i++) {
             unsigned int idx = (m_4 + i) % m_c;
             memcpy(&buf[i], &m_0[idx], 8);
         }
@@ -897,7 +922,11 @@ void CUnk0045B670::Wrap(void **val)
         // mov ecx,[eax] / mov edx,[esi+8] / mov [edx],ecx;
         // volatile value+tail locals rotated registers,
         // same size 189).
-        m_8->m_0 = *(void *volatile *)val;
+        // R5: subscript form val[0] (orig mov eax,
+        // [esp+0xc] / mov ecx,[eax] / mov edx,[esi+8]
+        // after the link stores; volatile-deref form
+        // hoisted the val load, same size 189).
+        m_8->m_0 = val[0];
         m_0 = 2;
         m_8 = m_4;
     } else {
@@ -1146,9 +1175,13 @@ int Func004708E0(void *amx, int *params)
         goto fail;
     }
     {
+    // R5: name declared before id, assigned after the
+    // virtual call (orig push edi at the call, name in
+    // EDI; name declared at assignment obj 163/166).
+    char *name;
     CId24 id;
     g_004FC438->m_40->Method004708E0(&id, params[1]);
-    char *name = g_004FC438->m_8->GetName(
+    name = g_004FC438->m_8->GetName(
         *(unsigned short *)&params[1]);
     g_004FC438->Method004940E0(name, Import004B2258(id.m_0),
                                g_sz004BE4E0);

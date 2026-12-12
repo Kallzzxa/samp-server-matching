@@ -119,10 +119,16 @@ static int Func0040DA70_37C(unsigned int type,
     // stays in caller-saved ECX (never preserved), so a
     // register hint forcing a callee-saved seat for b
     // adds push/pop in case exits. t=EBX/o=ESI hints kept.
+    // B18R5: R4 flat-shift form REGRESSED 508 -> 552/484;
+    // reverted to nested hi/lo below. Fresh twist: switch
+    // on the type parameter itself (t alias kept only for
+    // case 6-9/default reads) -- orig copies eax->ebx once
+    // and dispatches on ebx; switching on the alias gave
+    // stack-seated type in ebp with push/pop case exits.
     register unsigned int t = type;
     const unsigned char *b = buf;
     register CUnk0040DA70 *o = out;
-    switch (t) {
+    switch (type) {
     case 0:
     case 10:
     case 11:
@@ -136,37 +142,32 @@ static int Func0040DA70_37C(unsigned int type,
         o->m_0 = ((signed char)b[0] << 8) | b[1];
         o->m_1c = 4;
         return 2;
-    // B18R4: faithful upstream sqlite3VdbeSerialGet shift
-    // forms for cases 3-7 (nested shift/or hi/lo split was
-    // 508/484, case 4/6-7 movsx form vs orig xor eax,eax /
-    // mov ah,[ecx] / mov al,[ecx+1] byte packing, case 5
-    // xor ebx,ebx / or ebx,eax hi word).  The flat
-    // (signed char)b[0]<<24 | b[1]<<16 | ... expressions
-    // are the source shape VC7.1 packs into ah/al and
-    // zero-register or-combines; anchor/volatile params
-    // unchanged, mangling unchanged.
     case 3:
-        o->m_0 = ((signed char)b[0] << 16) | (b[1] << 8) | b[2];
+        o->m_0 = (((signed char)b[0] << 8) | b[1]) << 8 | b[2];
         o->m_1c = 4;
         return 3;
     case 4:
-        o->m_0 = ((__int64)(signed char)b[0] << 24) |
-                 (b[1] << 16) | (b[2] << 8) | b[3];
+        o->m_0 = ((((signed char)b[0] << 8) | b[1]) << 8 | b[2])
+                   << 8 | b[3];
         o->m_1c = 4;
         return 4;
-    case 5:
-        o->m_0 = ((__int64)(signed char)b[0] << 40) |
-                 ((__int64)b[1] << 32) | (b[2] << 24) |
-                 (b[3] << 16) | (b[4] << 8) | b[5];
+    case 5: {
+        __int64 hi = ((signed char)b[0] << 8) | b[1];
+        unsigned int lo = (((unsigned int)b[2] << 8) | b[3]) << 8
+                          | b[4];
+        lo = (lo << 8) | b[5];
+        o->m_0 = (hi << 32) | lo;
         o->m_1c = 4;
         return 6;
+    }
     case 6:
     case 7: {
-        __int64 v = ((__int64)(signed char)b[0] << 56) |
-                    ((__int64)b[1] << 48) |
-                    ((__int64)b[2] << 40) |
-                    ((__int64)b[3] << 32) | (b[4] << 24) |
-                    (b[5] << 16) | (b[6] << 8) | b[7];
+        __int64 hi = ((((signed char)b[0] << 8) | b[1]) << 8
+                      | b[2]) << 8 | b[3];
+        unsigned int lo = (((unsigned int)b[4] << 8) | b[5]) << 8
+                          | b[6];
+        lo = (lo << 8) | b[7];
+        __int64 v = (hi << 32) | lo;
         if (t == 6) {
             o->m_0 = v;
             o->m_1c = 4;

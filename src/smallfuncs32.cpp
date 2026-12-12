@@ -430,7 +430,16 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // guard test jumps short to the shared cold block
     // right after the guard, orig layout; && form put
     // the cold epilogue at the end (+13 long jumps).
+    // B18R5: goto-main layout -- orig cold OR AX,0xffff
+    // block sits between the guard tests and main
+    // (short JNC/JZ/JNZ); if/else and positive-guard
+    // forms both sank it to the end (+13/+14 long jumps).
     if (id < 2000 && m_2014[id] && pool) {
+        goto main;
+    }
+    return 0xffff;
+main:
+    {
         count = pool->m_30d50;
         bestdist = 100000.0f;
         if (count >= 0) {
@@ -456,8 +465,6 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
             } while ((unsigned short)i <= count);
         }
         return (unsigned short)best;
-    } else {
-        return 0xffff;
     }
 }
 
@@ -690,13 +697,13 @@ void CStr32::_Copy(unsigned int newsize, unsigned int oldlen)
     try {
         newptr = (char *)operator new(newcap + 1);
     } catch (CBadAlloc32 &) {
-        // B18R4: retry allocate sized from newsize
-        // directly (orig handler MOV EAX,newsize /
-        // MOV [newcap],EAX / INC EAX / PUSH EAX; sizing
-        // from newcap reloads the slot, +3).
+        // B18R5: retry allocate sized from newcap after
+        // the assignment (orig handler MOV EAX,newsize /
+        // MOV [newcap],EAX / INC EAX / PUSH EAX keeps
+        // EAX live; R4 newsize+1 form was +3).
         newcap = newsize;
         try {
-            newptr = (char *)operator new(newsize + 1);
+            newptr = (char *)operator new(newcap + 1);
         } catch (...) {
             _Tidy();
             throw;
@@ -900,9 +907,15 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     if (!m_68) {
         return 0;
     }
-    int f0 = f[0];
-    int f1 = f[1];
-    int f2 = f[2];
+    // B18R5: vec struct copies (orig f[1]/f[2]/f[0] to
+    // EBX/EBP/EDI, e[0] to the top local, e[1]/e[2] to
+    // the dead e/f arg slots, ret local lowest; scalar
+    // locals in every decl order rotated the slots).
+    struct CVec0046F1C0 { int m_0; int m_4; int m_8; };
+    CVec0046F1C0 fv = *(CVec0046F1C0 *)f;
+    CVec0046F1C0 ev = *(CVec0046F1C0 *)e;
+    int idx;
+    int ret = 1;
     // B18R2: decls idx/e0/ret/e1/e2 (orig idx highest
     // local, e0 middle, ret lowest, e1/e2 in dead e/f
     // arg slots), stores e0/e1/e2 then ret=1 last so
@@ -924,22 +937,13 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // aliases forced the slots but scheduled the
     // stores as through-reference writes.  Store
     // order e0, ret=1, e1, e2 as in orig.
-    int idx;
-    int e0;
-    int ret;
-    int e2;
-    int e1;
-    e0 = e[0];
-    ret = 1;
-    e1 = e[1];
-    e2 = e[2];
     if (Helper00401710(this, g_sz004BBEE4, &idx) == 0) {
-        Helper00401C50(this, f2);
-        Helper00401C50(this, f1);
-        Helper00401C50(this, f0);
-        Helper00401C50(this, e2);
-        Helper00401C50(this, e1);
-        Helper00401C50(this, e0);
+        Helper00401C50(this, fv.m_8);
+        Helper00401C50(this, fv.m_4);
+        Helper00401C50(this, fv.m_0);
+        Helper00401C50(this, ev.m_8);
+        Helper00401C50(this, ev.m_4);
+        Helper00401C50(this, ev.m_0);
         Helper00401C50(this, c);
         Helper00401C50(this, b);
         Helper00401C50(this, a);
@@ -1004,16 +1008,19 @@ int Func00470990(void *amx, int *params)
     // from pid, so its home slot [ebp-8] and the
     // by-value push at inet_ntoa come from the
     // struct copy, not a volatile pin.
+    // B18R5: pid declared before ip (orig pid [ebp-0x10]
+    // below ip [ebp-8] below len [ebp-4]) and scalar
+    // ip.m_0 store (struct copy was +2).
     char *name;
     char *str;
-    CInAddr32 ip;
     CId32 pid;
+    CInAddr32 ip;
     unsigned short id = (unsigned short)params[1];
     if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
         return 0;
     }
     g_004FC438->m_40->GetId(&pid, params[1]);
-    ip = *(CInAddr32 *)&pid;
+    ip.m_0 = pid.m_0;
     {
         // B18R2: cell in the params arg slot itself via
         // (int *)&params (matched StrParam shape, orig
@@ -1113,9 +1120,15 @@ int Func004717E0(CDef004717E0 *s)
     // m_8, m_4 interleaved with the arg pushes;
     // field-by-field assigns in load order left the
     // function 2 bytes short).
+    // B18R5: vec field assigns in orig store order
+    // m_0, m_8, m_4 (brace-init was -2; orig loads
+    // m_c into ECX early, stores it last between the
+    // arg pushes, SAR EDI,2 after PUSH EBX).
     int n = s->m_0 / 4;
-    struct CVec004717E0 { int m_0; int m_4; int m_8; }
-        vec = { s->m_8, s->m_c, s->m_10 };
+    struct CVec004717E0 { int m_0; int m_4; int m_8; } vec;
+    vec.m_0 = s->m_8;
+    vec.m_8 = s->m_10;
+    vec.m_4 = s->m_c;
     model = ((CPool004717E0 *)g_004FC438->m_c)
                 ->Create00467530(model, (int)&vec, s->m_14,
                                  s->m_18, s->m_1c, respawn);
@@ -1280,6 +1293,10 @@ int Func00473C80(void *amx, int *params)
     // B18R4: no params alias (params itself stays in
     // EDI across the cell-slot overwrite; the alias
     // forced a second copy, +4).
+    // B18R5: len declared at function scope before str
+    // (orig single local [ebp-4], LEA EAX,[ebp-4] pushed
+    // before params[1]/amx; block-scoped len was +1).
+    int len;
     char *str;
     unsigned int n = (unsigned int)params[0];
     if (n < 16) {
@@ -1294,7 +1311,6 @@ int Func00473C80(void *amx, int *params)
         // B18R2: cell in params arg slot via (int *)&params
         // (orig LEA EAX,[EBP+0xc], params live in EDI for
         // the tail fields; R1 int cell local missed).
-        int len;
         Helper00403100(amx, params[1], (int *)&params);
         Helper004031D0((int)params, &len);
         if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
@@ -1407,7 +1423,20 @@ int Func004756B0(void *amx, int *params)
     // 200); R7 nested guard + dist was 207 with the
     // cold block also at the end.  Pid-local tail
     // below already matches orig shape.
+    // B18R5: goto-main layout (orig cold return-0 block
+    // right after the guard, short JNC/JNZ; positive
+    // guard sank it to the end, +11 long jumps).  Vec
+    // locals declared before the guard for the goto.
+    struct CVec004756B0 { int m_0; int m_4; int m_8; } v2;
+    struct CVec004756B0 v1;
+    int dist;
+    unsigned short oid;
     if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+        goto main;
+    }
+    return 0;
+main:
+    {
     // B18R2: v2 declared before v1 (orig v2 slots below
     // v1 slots, stores still v1 fields then v2 fields;
     // joint v1,v2 declaration missed).
@@ -1415,13 +1444,10 @@ int Func004756B0(void *amx, int *params)
     // (orig EDX load/store sequence v1 fields then
     // v2 fields, v2 homed below v1; field assigns
     // scheduled differently, +7).
-    struct CVec004756B0 { int m_0; int m_4; int m_8; } v2;
-    struct CVec004756B0 v1;
     v1 = *(CVec004756B0 *)&params[3];
     v2 = *(CVec004756B0 *)&params[6];
-    int dist = params[9];
-    unsigned short oid =
-        (unsigned short)g_004FC438->m_14->Method00465460(
+    dist = params[9];
+    oid = (unsigned short)g_004FC438->m_14->Method00465460(
             id, params[2], &v1, &v2, dist);
     // Round 7: pid local loaded after the oid tests
     // (orig CMP DI,0xffff / CMP DI,2000, then MOV
@@ -1450,7 +1476,6 @@ int Func004756B0(void *amx, int *params)
     }
     return oid;
     }
-    return 0;
 }
 
 // 0x00475830 (PAWN native: per-player object position to cells)
@@ -1502,16 +1527,18 @@ int Func00475830(void *amx, int *params)
     }
     {
         int *vec = obj->Method0049D8C0();
-        void *amx2 = amx;
+        // B18R5: no amx2 alias (orig MOV EDI,[amx slot]
+        // after the vec call, cell reuses that slot;
+        // the alias copy was +1).
         // B18R2: cell in the amx arg slot via (int *)&amx
         // (orig LEA EAX,[ESP+0x14] = amx slot, amx live
         // in EDI loaded after the vec call; R1 int cell
         // local took a frame slot, obj +1).
-        Helper00403100(amx2, params[3], (int *)&amx);
+        Helper00403100(amx, params[3], (int *)&amx);
         *(int *)amx = vec[0];
-        Helper00403100(amx2, params[4], (int *)&amx);
+        Helper00403100(amx, params[4], (int *)&amx);
         *(int *)amx = vec[1];
-        Helper00403100(amx2, params[5], (int *)&amx);
+        Helper00403100(amx, params[5], (int *)&amx);
         *(int *)amx = vec[2];
         return 1;
     }
