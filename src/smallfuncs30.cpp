@@ -641,7 +641,7 @@ static void Func00420800(CUnk00420800 *p, int a1, int a2, int a3, int a4,
     // stack slot per branch/tail, frame exactly 0x10;
     // volatile aa1 local obj 264 vs orig 268).
     void *pp = p;
-    void *db = pp->m_0;
+    void *db = *(void **)pp;
     fr.flag = 0;
     fr.x = Helper0041C720(pp);
     if (!fr.x) {
