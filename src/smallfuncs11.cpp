@@ -693,17 +693,16 @@ void Func00403930(int x, int y)
 }
 
 // 0x0040ae90
-// B19: shaped clear-head dummy (register headp R14,
-// comma store R13, reference head R11, explicit headp
-// R12 all 94/96: head zero folded to imm store
-// [esi+8]).  A static dummy taking &p->m_8 by value
-// puts the address in EAX (register-arg convention),
-// forcing orig lea eax,[esi+8] / mov [esp+0xc],ecx /
-// mov dword [eax],0 (+2 bytes).
-static __forceinline void Clear0040AE90(CNode0040AE30 **pp)
-{
-    *pp = 0;
-}
+// B19R2: shaped clear-head dummy REVERTED (R1 inert
+// 94/96, canonicalized like register headp R14,
+// comma store R13, plain reference head R11, explicit
+// headp R12). Volatile reference head instead, bound
+// before the pp store and zeroed after it: orig lea
+// eax,[esi+8] / mov [esp+0xc],ecx / mov dword [eax],0
+// materialises &p->m_8 ahead of the pp store; a plain
+// reference folded to an imm store [esi+8], but the
+// volatile store through the bound reference cannot
+// fold its address (+2 bytes).
 
 void *Func0040AE90(void *p_)
 {
@@ -768,8 +767,9 @@ void *Func0040AE90(void *p_)
     // compiler fold headp into an imm store to
     // [esi+8] (the missing 2 bytes), a comma chain
     // sequences the lea ahead of the pp store.
+    CNode0040AE30 *volatile &head = p->m_8;
     *pp = p->m_8;
-    Clear0040AE90(&p->m_8);
+    head = 0;
     p->m_c = 0;
     // B18R7: pre-test + do-while (for-loop R6 94/96,
     // while + i++ in call arg R5 94/96).  Orig layout is

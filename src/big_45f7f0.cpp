@@ -442,7 +442,19 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         // (obj 2627 vs orig 2613, overshot R7 2611):
         // plain unconditional local restored. Fresh +2
         // lever at the ordered channel below.
-        int pluginTime = (int)(time / 1000);
+        // B19R2: extracted/pluginTime slot alias, second
+        // sharing (acksLimit/packet alias R1 inert 2611
+        // vs orig 2613, frame 0x15c vs orig 0x154; kept).
+        // Orig shares pluginTime/extracted at [esp+0x30]:
+        // pluginTime dead after the handler loop,
+        // extracted first assigned in the ordering-heap
+        // loop. Declaring the extracted slot here and
+        // aliasing pluginTime onto it forces that sharing
+        // like the acksLimit alias; both sharings together
+        // are the frame -8. Risk inert/cascade like R1.
+        CPacket0045F7F0 *extractedSlot;
+        int &pluginTime = *(int *)&extractedSlot;
+        pluginTime = (int)(time / 1000);
         for (unsigned int i = 0;
              i < messageHandlerList.Size(); i++) {
             messageHandlerList.m_0[i]->OnReceive(
@@ -648,9 +660,10 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                     while (count-- > 0) {
                         CPacket0045F7F0 *queued = heap->m_8->m_0;
                         if (queued->m_12 == m_254[channel]) {
-                            CPacket0045F7F0 *extracted =
-                                (CPacket0045F7F0 *)
-                                    heap->Extract();
+                            CPacket0045F7F0 *&extracted =
+                                extractedSlot;
+                            extracted = (CPacket0045F7F0 *)
+                                heap->Extract();
                             m_c.Push(&extracted);
                             m_254[channel]++;
                             found = true;

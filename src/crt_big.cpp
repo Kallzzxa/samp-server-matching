@@ -265,17 +265,21 @@ extern "C" int __crtCompareStringA(volatile int locale,
     // Declare+initialise converted1 first so it claims
     // edi at entry; zero should coalesce into edi and
     // one fall to esi.  Expected ~892, reg swap only.
-    // B19R1: volatile converted1, no entry init
-    // (obj 895 vs orig 900).  Orig converted1 is a
-    // frame slot ([ebp-0x34], shared with pw1):
-    // zero store in the ANSI arm, mov slot,eax
-    // after ___convertcp, cmp slot,edi, mov
-    // eax,slot for src1, push slot at the free.
-    // The =0 declaration claimed edi (the zero
-    // register) and dropped that slot traffic
-    // (~-5, the whole gap); volatile forces the
-    // slot form and zero=0 below still forms edi.
-    char *volatile converted1;
+    // B19R2: plain converted1, no entry init (dose
+    // down: B19R1 volatile converted1 overshot
+    // obj 895 -> 906 vs orig 900 and grew the SEH
+    // frame 0x40 -> 0x44, i.e. volatile gave it a
+    // slot of its own instead of orig's slot
+    // [ebp-0x34] shared with pw1).  The untried
+    // intermediate is dropping only the =0 entry
+    // init that claimed edi (the zero register):
+    // zero=0 below should form edi=0/esi=1 as in
+    // orig and converted1, first assigned in the
+    // ANSI arm, should take the shared slot form
+    // (zero store, mov slot,eax after
+    // ___convertcp, cmp slot,edi, push slot at
+    // the free) without volatile's extra slot.
+    char *converted1;
     // B18R8: no named one.  Orig materialises 1 in
     // esi at entry (xor esi / inc esi, edi = 0) and
     // reuses it for the probe args, dispatch,
@@ -518,19 +522,14 @@ struct CUnicodeStringCB {
 // lose the slot update/reload pair (obj code 2010
 // = orig 2010, bytes differ at those sites).
 // extern "C" symbol unchanged.
-// B19R1: volatile stream parameter (code size
-// already = orig 2010, 2042 judged with the jump
-// table).  Orig keeps stream in its parameter
-// home slot at every helper site (mov ecx,
-// [stream] write_char, push [stream]
-// write_multi_char, mov edi,[stream]
-// write_string) and never register-resident
-// across the loop; a plain stream can claim a
-// callee-saved register and rotate the
-// edi/esi/ebx assignment at those sites.
-// Bounded: eight helper sites.  extern "C"
-// symbol unchanged.
-extern "C" int _output(CFileCB *volatile stream,
+// B19R2: volatile stream REVERTED (B19R1 dose
+// overshot: obj code 2010 -> 2021 vs orig 2010,
+// 2042 judged with the jump table; the eight
+// helper-site slot reloads cost +11, so plain
+// stream was already byte-cheaper).  Next
+// bounded slot local instead: volatile
+// wideflag below.
+extern "C" int _output(CFileCB *stream,
                        const char *format,
                        char *volatile arglist)
 {
@@ -567,7 +566,16 @@ extern "C" int _output(CFileCB *volatile stream,
     char prefix[2];
     int prefixlen;
     int width;
-    int wideflag;
+    // B19R2: volatile wideflag (on the stream
+    // revert above, code size back to orig 2010).
+    // Orig keeps wideflag in its frame slot
+    // (-0x5c: mov slot,eax / and slot,0 zeroing
+    // in ST_NORMAL, mov slot,1 in the wide arms,
+    // cmp slot,0 at the type tail); a plain int
+    // can cache in a register across the switch
+    // and drop that slot store/cmp shape.
+    // Bounded: six slot sites in orig.
+    volatile int wideflag;
     // B18R14: volatile mallocbuf (code size already
     // = orig 2010, 2042 judged with jump table;
     // R13 volatile doneflag inert).  Orig keeps
@@ -1115,7 +1123,17 @@ extern "C" int _input(CFileCB *stream,
     // through that do-while and drop the slot
     // dec/test shape.  Bounded: two sites.
     int range_count; /* B18R15: volatile +54, reverted */
-    const char *format_saved;
+    // B19R2: volatile format_saved (B19R1 volatile
+    // arglist_saved + range_count revert moved obj
+    // 3504 -> 3450 vs orig 3452, -2: keep both).
+    // Orig keeps format_saved in its frame slot
+    // (-0x1d0: store at the scanset entry and the
+    // '^' arm, reload format=format_saved before
+    // the rangeset walk); a plain pointer can ride
+    // a register through the alloca/malloc calls
+    // and drop that slot store/reload pair.
+    // Bounded: three sites, +2 dose target.
+    const char *volatile format_saved;
     unsigned short widebuf;
     int longlong;
     char mbchar[2];

@@ -487,14 +487,8 @@ struct CBig8Ctor24 {
     }
 };
 
-// B19: zeroing default ctor (see Func004544E0).
-struct CBig8Zero24 {
-    unsigned int w[8];
-    CBig8Zero24()
-    {
-        memset(w, 0, sizeof(w));
-    }
-};
+extern "C" void _ReadWriteBarrier(void);
+#pragma intrinsic(_ReadWriteBarrier)
 
 // 0x00452b50 (out[16] = a[16] * b[16])
 void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
@@ -560,12 +554,19 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
     // should still emit rep movsd/rep stosd while the
     // loop bound materializes &tmp[16] in EDI and the
     // counter reset is the xor ecx,ecx.
+    // B19R2: B19 index loops REVERTED for the copy
+    // (obj 270 vs orig 139: both loops unrolled).
+    // Dose split: memcpy copy (rep movsd, obj 130
+    // form) + index-loop zero only (orig xor ecx,ecx
+    // / xor eax,eax / lea edi,&tmp[16] dead end / mov
+    // edi,out / mov ecx,0x10 / rep stosd / lea
+    // ecx,[ecx] pad).  The zero index loop's counter
+    // reset and bound are the dead xor/lea residue;
+    // idiom recognition should still rep-stosd it.
+    // Predict +9 toward orig 139.
     unsigned int tmp[16];
-    unsigned int i;
-    for (i = 0; i < 16; i++) {
-        tmp[i] = a[i];
-    }
-    for (i = 0; i < 16; i++) {
+    memcpy(tmp, a, sizeof(tmp));
+    for (unsigned int i = 0; i < 16; i++) {
         out[i] = 0;
     }
     if (0) {
@@ -654,8 +655,16 @@ void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
     // +0xb where obj has mov ecx,8 instead of xor eax).
     // Materializing zero first should claim EAX across
     // the rep movsd, which does not touch EAX.
+    // B19R2: B19 zero-first was inert (same size,
+    // diff still +0xb: obj mov ecx,8 before xor
+    // eax,eax).  Compiler barrier between the zero
+    // init and the memcpy pins the xor eax,eax
+    // ahead of the rep-movsd setup at zero byte
+    // cost (orig push edi / xor eax,eax / mov ecx,8
+    // / lea edi,tmp / rep movsd).
     unsigned int tmp[8];
     unsigned int zero = 0;
+    _ReadWriteBarrier();
     memcpy(tmp, a, sizeof(tmp));
     // R11: zero out through a pointer loop bounded by
     // an explicit tmp-end local with a != test (orig
@@ -793,8 +802,18 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // orig 147).  Inline ctor memsets give both scattered
     // store groups; DSE drops y's low zero stores and
     // leaves the high four, y[7] included.
-    CBig8Zero24 x;
-    x.w[4] = 1;
+    // B19R2: B19 zeroing-ctor x/y REVERTED (obj 163
+    // vs orig 147, +20 over the 143 form).  Back to
+    // the R11 brace-init form (obj 145, closest)
+    // with x as a struct-object brace init instead
+    // of a plain array (orig x zero stores scattered
+    // through EAX/EDX, mov ecx,1 early, duplicate
+    // x[0] store between the pushes; plain-array
+    // brace x + brace y + double volatile obj 145
+    // vs orig 147).  Struct init scheduling may
+    // scatter the stores and keep the duplicate.
+    // Predict +2 toward orig 147.
+    CBig8_24 x = {{0, 0, 0, 0, 1, 0, 0, 0}};
     // B18R12: single volatile duplicate x[0]=0 split
     // between the x and y initializers (orig x stores
     // scattered through EAX/EDX with mov ecx,1 early,
@@ -831,9 +850,11 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // store can merge with the brace-init x[0] store
     // or with each other, and the second can sink
     // between the pushes.
-    CBig8Zero24 y;
-    *(CBig4_24 *)y.w = *(CBig4_24 *)a;
-    Helper004528C0(x.w, y.w, r);
+    unsigned int y[8] = {a[0], a[1], a[2], a[3],
+                         0, 0, 0, 0};
+    *(volatile unsigned int *)x.w = 0;
+    *(volatile unsigned int *)x.w = 0;
+    Helper004528C0(x.w, y, r);
     *(CBig4_24 *)out = *(CBig4_24 *)r;
 }
 
@@ -1059,7 +1080,16 @@ void CUnk0045B500::Wrap()
         // may claim the EBP home for newcap without
         // the hint-driven homes for buf/i that cost
         // the extra 2 bytes.
-        register unsigned int newcap = 1;
+        // B19R2: B19 early-return guard alone inert
+        // (obj 175 vs orig 173, prolog still push
+        // ebp).  Plain newcap under the guard (orig
+        // push esi / mov esi,ecx / push edi / edi=
+        // m_c / test / jz epilogue, ebx/ebp pushed
+        // only inside; register newcap claimed the
+        // entry push ebp, all-plain was only tried
+        // in the if-block form, also 175).  Predict
+        // prolog flips, -2 toward orig 173.
+        unsigned int newcap = 1;
         while (newcap <= SizeGrow()) {
             newcap <<= 1;
         }
@@ -1162,16 +1192,18 @@ void CUnk0045B670::Wrap(void *&val)
         // mismatch).  The local may claim the EAX/ECX
         // load pair and sink the cleanup.
         {
-            // B19: compiler barrier between the value
-            // load and the m_8 store (orig mov eax,
-            // [esp+0xc] / mov ecx,[eax] / mov edx,
-            // [esi+8] / mov [edx],ecx; value-local form
-            // same size 189, byte mismatch at +0x69
-            // where obj loads edx=m_8 before the val
-            // address).  The barrier pins the val load
-            // ahead of the m_8 reload at zero byte cost.
-            void *value = val;
-            _ReadWriteBarrier();
+            // B19R2: B19 barrier REVERTED (same size,
+            // first diff moved earlier +0x69 -> +0x4e:
+            // second-branch link reloads rotated).
+            // Volatile deref of the val address instead
+            // (orig mov eax,[esp+0xc] / mov ecx,[eax]
+            // / mov edx,[esi+8] / mov [edx],ecx; plain
+            // value local loads edx=m_8 first).  The
+            // volatile load may pin the val-address/
+            // deref pair ahead of the m_8 reload
+            // without the barrier's backward scheduling
+            // effect on the link stores.
+            void *value = *(void *volatile *)&val;
             m_8->m_0 = value;
         }
         m_0 = 2;
@@ -1479,10 +1511,18 @@ int Func004708E0(void *amx, int *params)
     // orig 166, xor+jmp folded to a select).  Explicit
     // goto arms mirror the orig branch layout and may
     // resist the select fold.
+    // B19R2: B19 goto layout alone inert (obj 163
+    // vs orig 166, xor edi,edi + jmp folded to a
+    // select).  Compiler barrier in the bound-fail
+    // arm only: the asymmetric scheduling fence may
+    // force the real branch layout (orig cmp ax,
+    // 0x3e8 / jc lea / xor edi,edi / jmp over lea)
+    // at zero byte cost.  Predict +3 toward 166.
     if (*(unsigned short *)&params[1] < 1000) {
         goto have_name;
     }
     name = 0;
+    _ReadWriteBarrier();
     goto name_done;
 have_name:
     name = g_004FC438->m_8->m_26d24[

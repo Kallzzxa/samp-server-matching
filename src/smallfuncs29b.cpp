@@ -151,6 +151,13 @@ static int Dummy00404BE0(void *volatile buf0, ...)
     return -1;
 }
 
+// B19R2: forceinline tail for 0x00404150 (see below).
+static __forceinline int Tail00404150(int *col, int delta)
+{
+    *col += delta;
+    return Helper0049F334(g_004EBE38);
+}
+
 // 0x00404150: console putchar with column tracking (eax = ch, esi = col)
 // Round 8: postfix (*col)--/++ (R7 obj 90 vs orig 93 batched
 // add ESP,8 cleanup; orig add ESP,4 after putchar, col load
@@ -239,16 +246,24 @@ static int Func00404150(int ch, int *col)
     // The side-effecting argument expression should
     // flush the putchar cleanup before the stream
     // push instead of batching add ESP,8).
+    // B19R2: per-case tail factored into a __forceinline
+    // helper (B19R1 comma-compound in fflush arg inert,
+    // obj 90 vs orig 93, cleanups still batched add
+    // ESP,8; orig add ESP,4 after putchar, col load/inc,
+    // push stream, store, fflush, pop ECX per case).
+    // The inline boundary between putchar and the col
+    // update/fflush should flush the putchar cleanup
+    // before the stream push.
     switch (ch) {
     case 8:
         Helper0049F565(8);
-        return Helper0049F334((*col -= 1, g_004EBE38));
+        return Tail00404150(col, -1);
     case 13:
         Helper0049F565(10);
-        return Helper0049F334((*col += 1, g_004EBE38));
+        return Tail00404150(col, 1);
     default:
         Helper0049F565((signed char)ch);
-        return Helper0049F334((*col += 1, g_004EBE38));
+        return Tail00404150(col, 1);
     }
 }
 
@@ -306,6 +321,14 @@ int Func00404910(void *volatile amx, void *nodep)
     // only written by 0x403100.  The cell = 0 store is
     // bytes orig does not have and its slot addressing
     // hoists a mov ahead of push ECX).
+    // B19R2: free called through a variadic cast at
+    // all three sites in this function (B19R1 len=0 /
+    // cell-not-zeroed overshot 234 -> 221 vs orig 231;
+    // orig add ESP,8 after 0x4030f0 then push EDI/free/
+    // add ESP,4, add ESP,0x10 batched in the empty-name
+    // arm, add ESP,8 after 0x4044d0 then push EDI/free/
+    // add ESP,4 -- free cleanup separate each time,
+    // plain cdecl free lets it batch into neighbours).
     int len = 0;
     // Round 7: cell lives in the nodep parameter slot
     // (orig lea EAX,[ESP+0x1c] &cell in the dead nodep
@@ -335,7 +358,7 @@ int Func00404910(void *volatile amx, void *nodep)
             Helper004030F0(amx, 0x10);
             {
                 int ret = (int)amx;
-                Helper0049F666(name);
+                ((void (*)(void *, ...))Helper0049F666)(name);
                 return ret;
             }
         }
@@ -365,13 +388,13 @@ int Func00404910(void *volatile amx, void *nodep)
         // restored, orig mov [len slot],EAX / jnz EAX).
         *(volatile int *)&len = (int)(p - end);
         if (len == 0) {
-            Helper0049F666(name);
+            ((void (*)(void *, ...))Helper0049F666)(name);
             Helper00403100(amx, node->m_10, (int **)&cell);
             name = Dummy004047D0((int)cell);
         }
     }
     Dummy004044D0(found, name, node->m_4, node->m_c);
-    Helper0049F666(name);
+    ((void (*)(void *, ...))Helper0049F666)(name);
     return old;
 }
 #pragma function(strlen)
@@ -446,8 +469,15 @@ int Func00404DF0(void *amx, void *nodep)
             // Round 10: register colon/rest (orig colon=EDI
             // from strchr, rest=EBX lea [EDI+1] live across
             // isdigit into atoi; plain locals obj 212 vs 216).
+            // B19R2: getstring/isdigit/atoi also called
+            // through variadic casts (B19R1 strchr
+            // variadic decl inert, obj 212 vs orig 216;
+            // orig add ESP,0x10 after getstring, add
+            // ESP,8 after strchr, add ESP,4 after
+            // isdigit, add ESP,4 after atoi -- every
+            // cleanup separate, plain decls batch).
             register char *colon;
-            Helper00403350(buf, (int)cell2, 0, size);
+            ((int (*)(char *, int, int, unsigned int, ...))Helper00403350)(buf, (int)cell2, 0, size);
             colon = Helper0049F8C0(buf, ':');
         // Round 7: named rest = colon + 1 (obj 211 vs orig
         // 216; orig lea ebx,[edi+1] before the isdigit call
@@ -460,9 +490,9 @@ int Func00404DF0(void *amx, void *nodep)
                 // [EDI],0 / atoi; colon[1] form obj 210 vs
                 // orig 216).
                 register char *rest = colon + 1;
-                if (Helper0049F7F5((signed char)*rest)) {
+                if (((int (*)(int, ...))Helper0049F7F5)((signed char)*rest)) {
                     *colon = 0;
-                    port = Helper0049F7F0(rest);
+                    port = ((int (*)(const char *, ...))Helper0049F7F0)(rest);
                 }
             }
             }

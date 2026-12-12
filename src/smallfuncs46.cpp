@@ -150,15 +150,18 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     Method0045B2D0();
 
     if (!m_40.Method0045B3B0()) {
-        // B18R5: 32-bit timeout product.  Orig mov
-        // edx,1000 / mul edx / cmp ecx,edx / cmp esi,eax:
-        // m_2e0 * 1000 is a 32-bit unsigned product
-        // zero-extended for the __int64 compare, not a
-        // 64-bit multiply.  The (__int64)m_2e0 cast form
-        // (obj 1730 vs orig 1746) invites __allmul-style
-        // widening; casting the product keeps mul edx.
+        // B19R2: unsigned __int64 timeout product.  Orig
+        // mov eax,m_2e0 / mov edx,1000 / mul edx (edx:eax
+        // full unsigned product) at both this site and
+        // the delayed-send site; the B18R5/R6 cast-the-
+        // 32-bit-product form emits imul + xor edx,edx
+        // instead (obj 1743 vs orig 1746).  The signed
+        // (__int64)m_2e0 widening invited __allmul, but
+        // the unsigned widening is the form VC7.1
+        // strength-reduces to the single mul edx.
         if (time > m_b8 && m_b8 != 0 &&
-            (time - m_b8) > (__int64)(m_2e0 * 1000)) {
+            (time - m_b8) >
+                (__int64)((unsigned __int64)m_2e0 * 1000)) {
             m_2d4 = 1;
             return;
         }
@@ -200,17 +203,12 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
             char *buf = (char *)Helper004A12F1_46(0x5e0);
             memcpy(buf, m_c0.m_c, (m_c0.m_0 + 7) >> 3);
             *(int *)(buf + 0x5d4) = (m_c0.m_0 + 7) >> 3;
-            // B18R6: 32-bit delay product (the B18R5
-            // timeout pattern at the delayed-send
-            // site).  Orig mov eax,m_720 / mov
-            // edx,1000 / mul edx / add eax,esi(time lo)
-            // / adc edx,ecx(time hi): the product is
-            // 32-bit unsigned, zero-extended into the
-            // __int64 add.  The (unsigned __int64)
-            // m_720 cast invites 64-bit widening of
-            // the multiply (obj 1743 vs orig 1746).
+            // B19R2: unsigned __int64 delay product
+            // (same mul edx form as the timeout site
+            // above; orig add eax,esi(time lo) / adc
+            // edx,ecx(time hi) on the mul result).
             *(__int64 *)(buf + 0x5d8) =
-                time + (unsigned __int64)(m_720 * 1000);
+                time + (unsigned __int64)m_720 * 1000;
             if (m_724 > 0)
                 *(__int64 *)(buf + 0x5d8) +=
                     Helper0045AF90_46() % m_724;
@@ -463,7 +461,18 @@ struct CBsPair46 {
 struct CBig46 {
     // Orig big object at esp+0x5c0 with frame top ~0x754;
     // 0x40 gave frame 0x5d0 vs orig 0x748.
-    char _pad[0x190];
+    // B19R2: pad +0x28 (0x190 -> 0x1b8).  B19R1 volatile
+    // length bytes were near-inert (1580 -> 1581 vs orig
+    // 1646) and obj frame is 0x720 vs orig 0x748: the
+    // s2 temp gap after bsOut (orig name at esp+0x2a8,
+    // big at esp+0x5c0) is not reserved in obj layout,
+    // pulling big and the frame top 0x28 low.  Growing
+    // the trailing pad restores the orig frame size and
+    // EH-state offset without moving any local below
+    // big; the real object size is unknown (only its
+    // base offset is observed), so this is layout
+    // compensation, not a size claim.
+    char _pad[0x1b8];
     unsigned char Method0049CD80(char *data, int len,
                                  unsigned char *a,
                                  unsigned char *b); // 0x0049cd80
@@ -1173,8 +1182,21 @@ extern void Helper0049E3A0_46(const char *msg);     // RCON reply
 extern void *Helper0049F654_46(unsigned int size);  // 0x0049f654 malloc
 extern void Helper0049F666_46(void *p);             // 0x0049f666 free
 
-int Func0049E480(unsigned int ip, unsigned short port,
-                 char *data, int len, int sock)
+// B19R2: register hints on the ip/data/len parameters.
+// B19R1 dropping the four local register hints was
+// inert (same size, frame 0x20 vs orig 0x24, only
+// ebx/ebp/esi saved vs orig ebx/ebp/esi/edi, first diff
+// +0x2): the locals were not claiming the pool, len
+// simply never homes in a callee-saved register.  Orig
+// homes len=edi / data=ebx / ip=esi / ptr=ebp for the
+// whole function; parameter register hints (mangling
+// unchanged) are the untried claim on that pool --
+// rounds 5-9 tried register copies, not hints on the
+// parameters themselves.
+int Func0049E480(register unsigned int ip,
+                 unsigned short port,
+                 register char *data, register int len,
+                 int sock)
 {
     // Batch 18: parameters used directly, no copies.
     // Orig prolog sub esp,0x24 / push ebx,ebp,esi,edi /

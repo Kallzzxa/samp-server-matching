@@ -1415,10 +1415,20 @@ extern "C" void _ReadWriteBarrier(void);
 // [ebp-0x20],ebx) as in orig.  EH shape unchanged; no
 // EH-collapse.
 #pragma optimize("a", off)
+// B19R2: register hints on the pExcept/pCatch params
+// (R1 alias-drop same size 452, first diff +0xd: obj
+// mov edi,[ebp+0xc] / mov esi,[ebp+8] ahead of mov
+// ebx,ecx; barrier, slot-order decls, comma chain,
+// volatile params, optimize a/w-off all closed).  The
+// hints claim edi/esi as param homes at entry, which
+// reschedules their loads against the volatile est
+// read claiming ebx first (orig mov ebx,ecx / mov
+// edi,[ebp+0xc] / mov esi,[ebp+8] / mov [ebp-0x20],
+// ebx).  Mangling unchanged (register is not mangled).
 __declspec(noinline) static void *Func004A974D(
     void *volatile est, void *dummyEdx,
-    CExcept36 *pExcept,
-    void *pCatch, int a, void *b, void *c, int d)
+    register CExcept36 *pExcept,
+    register void *pCatch, int a, void *b, void *c, int d)
 {
     (void)dummyEdx;
     // B18R12: register est alias claimed before every

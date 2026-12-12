@@ -333,6 +333,17 @@ struct CUnk0045C8F0 {
 // prefix --m_count with count/result locals was
 // only ever tried under s-on, pre-s forms were
 // subscript/comma/cast/reference shapes at 33).
+// B19R2: dose response -- s-off overshot to 36
+// vs orig 32 (volatile trailing decrement reload
+// traffic, prefix diff at +0x1c), so optimize("s")
+// restored (31 base, dec dword [ecx+8] tail,
+// pop ecx cleanup) and the decrement respelled
+// through a non-volatile cast-this subscript:
+// dec eax + store is +1 against the in-memory
+// dec, landing size-exact at 32 with the cleanup
+// and tail forms as the remaining byte diffs.
+// Cast-this was only tried pre-s-on (B18R3, 33).
+#pragma optimize("s", on)
 int CUnk0045C8F0::Pop()
 {
     // Orig: count in EAX, jnz to the success tail after
@@ -407,7 +418,7 @@ int CUnk0045C8F0::Pop()
         // 30/32).  With result occupying eax, favor-size
         // should pick orig dec dword [ecx+8] after mov
         // eax,[edx+eax*4-4] for the trailing decrement.
-        --m_count;
+        ((unsigned int *)this)[2]--;
         return result;
     }
     // B18R4: decrement comma-sequenced in the return
@@ -429,6 +440,8 @@ int CUnk0045C8F0::Pop()
     // the count-1 store has no register to fold into
     // and should emit orig dec dword [ecx+8].
 }
+
+#pragma optimize("", on)
 
 // 0x0046a890
 unsigned char Checksum0046A890(unsigned char *p, unsigned int len)

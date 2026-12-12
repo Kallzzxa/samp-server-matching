@@ -565,8 +565,15 @@ bool CRakPeer::RunUpdateCycle()
     // Slot-order lever targeting the +9; risk frame
     // reshuffle.  EH funclets unchanged; no
     // units.csv change.
-    char *data;
-    int bits;
+    // B19R2: data/bits hoist inert (4789), reverted
+    // to dispatch-loop declarations below; scoped
+    // socket local for recv+requested sites only
+    // (whole-function socket local was -31; remote
+    // Update site stays member load). Two of three
+    // disp32 m_c18 pushes become reg/slot pushes,
+    // dosing the -31 toward the -9 gap; live range
+    // dies before the remote loop.
+    int socket = m_c18;
     // Round 14 fresh -9 lever (B18R14; R13 manual
     // queue expansion inert, obj 4789 vs orig 4780,
     // kept; channel 0 fidelity kept): whole-function
@@ -588,7 +595,7 @@ bool CRakPeer::RunUpdateCycle()
     // the reliability layers by the socket layer helper.
     do {
         int error;
-        result = g_004F6331.Recv(m_c18, this, &error);
+        result = g_004F6331.Recv(socket, this, &error);
         if (result == -1) {
             if (error == 10054)                // WSAECONNRESET
                 result = 0;
@@ -671,7 +678,7 @@ bool CRakPeer::RunUpdateCycle()
                 req->m_c++;
                 req->m_8 = currentTimeMS + 1000;
                 buf[0] = 0x18;
-                g_004F6331.Send(m_c18, buf, 3, req->m_0.m_0,
+                g_004F6331.Send(socket, buf, 3, req->m_0.m_0,
                                 req->m_0.m_4);
             } else {
                 if (req->m_10) {
@@ -890,6 +897,8 @@ bool CRakPeer::RunUpdateCycle()
         }
 
         // Dispatch every packet the reliability layer has ready.
+        char *data;
+        int bits;
         while ((bits = rel->Method0045BE10(&data)) > 0) {
             int bytes;
             if (m_7dc) {

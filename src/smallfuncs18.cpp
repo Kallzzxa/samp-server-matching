@@ -45,7 +45,7 @@ static int Helper00436060(void *db, const char *volatile zSql,
                           volatile int nBytes,
                           volatile int saveSqlFlag,
                           void *volatile pOld,
-                          register void **ppStmt,
+                          void **ppStmt,
                           const char **volatile pzTail);
                           // sqlite3LockAndPrepare: eax=db, esi=ppStmt,
                           // zSql/nBytes/flag/pOld/pzTail stack
@@ -507,7 +507,13 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // edi=pz/eax=db, so db2/rc are the only
     // callee-saved claimants (orig edi=db, esi=rc;
     // obj 35 vs orig 41).
-    void *db2 = db;
+    // B19R2: register hint moved rc -> db2 (R1 dose
+    // landed exact size 41 with only the edi/esi
+    // seats swapped: obj esi=db / edi=rc vs orig
+    // edi=db / esi=rc; the register rc claimed edi
+    // first, so boosting db2 instead should seat
+    // db2=edi and leave rc=esi).
+    register void *db2 = db;
     // B18R14: register pzErrMsg copy declared
     // before the finalize call (obj 43 with the
     // R13 dummy store, 35 before it, vs orig 41;
@@ -519,7 +525,7 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // after db, forcing the callee-saved pair
     // instead of stack reloads of db/pz).
     /* B18R15: register pz 43->35/41, removed */
-    register int rc = Helper0042FC30C(pStmt);
+    int rc = Helper0042FC30C(pStmt);
     if (rc) {
         // B18R11: errmsg nested in the SetString
         // call, register db2/rc kept (obj 35 vs
@@ -1305,7 +1311,7 @@ static __declspec(noinline) int Helper00436060(void *db,
                                                volatile int nBytes,
                                                volatile int saveSqlFlag,
                                                void *volatile pOld,
-                                               register void **ppStmt,
+                                               void **ppStmt,
                                                const char **volatile pzTail)
 {
     // R7: faithful LockAndPrepare entry (*ppStmt = 0 first,
@@ -1338,6 +1344,13 @@ static __declspec(noinline) int Helper00436060(void *db,
     // [esp+0x14] after push esi) instead of edi/stack,
     // leaving edi=rc / ebx=db2 in the dummy.
     int rc = 0;
+    // B19R2: register ppStmt dropped (R1 volatile
+    // db2 landed exact size 38 at 436170 with only
+    // ppStmt seated edi vs orig esi; with db2 homed
+    // the claimants are rc/ppStmt only and the
+    // register boost made ppStmt claim edi ahead
+    // of rc -- plain ppStmt should fall to esi
+    // behind rc=edi, as in the real body).
     // B19R1: volatile db2 copy cannot coalesce with
     // the db parameter, so db is dead after the copy
     // and enters in eax (orig mov ebx,eax in the
@@ -1932,16 +1945,15 @@ static __declspec(noinline) int Helper0040EF20(register void *db,
     int i = -1;
     if (s) {
         char *pDb;
-        // B19R1: volatile n (orig n in a stack slot
-        // [esp+0x10]) plus the late db deref below
-        // keep db live across the loop calls as a
-        // callee-saved claimant (orig ebx=db, i=esi,
-        // pDb=edi, s=ebp).  Plain n was a fourth
-        // claimant and db was dead after loop init,
-        // seating db in a caller-saved register and
-        // costing the 4374a0 caller a mov copy
-        // (118 vs orig 116 in the plain-str form).
-        volatile int n = (int)strlen(s);
+        // B19R2: n plain again, late db deref below
+        // kept (B19R1 volatile n + late deref moved
+        // 4374a0 118 -> 119 vs orig 116, prefix push
+        // esi vs orig mov ebx; volatile n was also
+        // the B18R1 dose reverted in R2.  Split dose:
+        // plain n as fourth claimant plus db live
+        // across the loop calls via the late deref
+        // is the untried half).
+        int n = (int)strlen(s);
         for (i = ((int *)db)[1] - 1,
              pDb = *(char **)((char *)db + 8) + i * 16;
              i >= 0; i--, pDb -= 16) {

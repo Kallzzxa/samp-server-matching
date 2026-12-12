@@ -304,8 +304,15 @@ void *Func00409340(unsigned short *volatile s)
     // claim ebx/edi priority so the forced early
     // volatile read seats str in ebp). Mangling
     // PAG->RAG, coordinator row update.
-    register void *buf;
+    // B19R2: len declared before buf (dose response:
+    // B19R1 volatile param forced the early load but
+    // str still seated EBX -- obj push EBX / mov
+    // EBX,[ESP+8] vs orig push EBX/EBP / mov
+    // EBP,[ESP+0xc], len=EBX; buf-first declaration
+    // gave buf seat priority. Len first should claim
+    // EBX, buf EDI, str EBP, cp ESI).
     register int len;
+    register void *buf;
     unsigned short *str = s;
     register int cp = Import004B205C() == 0;
     len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);

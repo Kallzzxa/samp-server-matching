@@ -1095,10 +1095,18 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     // jnz body: an explicit guard + do-while rotation
     // mirrors that entry/body/bottom test split exactly,
     // instead of the for rotation collapsing it.
-    while (*p->NextPtr()) {
-        if (*p->NextPtr() == node) {
-            break;
-        }
+    // B19R2: combined && condition over NextPtr()
+    // (inner-break NextPtr R1 obj 60 vs orig 67, up
+    // from 59: dose helps). Orig entry lea eax,[ecx+c]
+    // / cmp [eax],0, body mov eax,[eax] / cmp eax,edx,
+    // bottom mov esi,[ecx+c] prefetch test / lea eax,
+    // [ecx+c] / jnz body, then cmp [ecx+c],edx: that
+    // is the rotated while(next && next != node)
+    // p = next shape, with the bottom esi prefetch
+    // being the first && test of the next iteration
+    // and the lea feeding the second. The inner-break
+    // form lacks that first-test prefetch.
+    while (*p->NextPtr() && *p->NextPtr() != node) {
         p = *p->NextPtr();
     }
     if (p->m_c == node) {
@@ -1147,147 +1155,9 @@ void CUnk00489910::Set(const char *s)
     }
 }
 
-// 0x0040f100
-struct CUnk0040F100 {
-    char _pad[4];
-    int m_4;
-    char _pad2[0xc - 8];
-    int *m_c;
-    char _pad3[0x18 - 0x10];
-    unsigned char m_b18;
-    void __fastcall Fill(CUnk0040F100 *p);
-};
+// 0x0040f100 Fill moved to src/split19_w32.cpp
+// (B19R2 TU-split isolation; see that file).
 
-// Round 9: revert R8 optimize("g",off) -- catastrophic
-// (obj 142 vs orig 71: ebp frame, every local on the
-// stack).  Back to plain /O2, but restructure: plain
-// (non-volatile) arr local and ONE induction variable
-// continuing across both loops (orig EAX is the index
-// in both, ECX=arr, EDX=p throughout; the R8/R7 j-loop
-// + volatile pointee pinned arr in ESI, obj 77).
-// while (i >= 1) arr[i] = 11 - i keeps i live into the
-// second loop head exactly as orig (cmp eax,1 right
-// after the first loop, push esi / mov esi,11 /
-// sub esi,eax inside).
-// B18R8: __fastcall MEMBER (ref-alias R7 obj 83 vs
-// orig 71; free fastcall forms 77). Orig ecx=[edx+c]
-// first (ecx overwritten, never read), edx=p / eax=i
-// throughout, esi only inside the second loop: ecx
-// is an unused this, edx the p argument, so arr
-// claims ecx instead of a callee-saved register.
-// COORDINATOR mangling ?Fill0040F100@@YIXHPAUCUnk0040F100@@@Z
-// -> ?Fill@CUnk0040F100@@QIXPAU1@@Z.
-void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
-{
-    // B18R2: const arr local + descending for loops
-    // sharing i. No-arr form (R1) reloads m_c through
-    // the stores; while+plain-arr was obj 77/71. A
-    // const-qualified arr should pin ecx=[edx+c] for
-    // the whole body with eax=i, edx=p, esi only
-    // inside the second loop (mov esi,11/sub esi,eax).
-    // B18R3: reference alias for p (const-arr and
-    // plain-arr forms both obj 77/71). Orig keeps
-    // edx=p / ecx=arr / eax=i with esi saved only
-    // inside the second loop; accessing fields
-    // through a reference may pin edx/ecx that way
-    // instead of spilling arr to a callee-saved reg.
-    // B18R4: register arr/i + while loops (reference
-    // alias R3 and const/plain arr for forms obj 77
-    // vs orig 71). Orig ecx=arr / edx=p / eax=i for
-    // the whole body, esi pushed only inside the
-    // second loop (mov esi,11/sub esi,eax): arr and
-    // i are the two enregistered locals, p stays in
-    // its fastcall EDX for the m_b18/m_4 reloads.
-    // B18R5: register arr/i with for loops (register
-    // + while R4 obj 77 vs orig 71; const/plain arr
-    // for forms also 77). Orig ecx=arr / edx=p / eax=i
-    // throughout, esi pushed only inside the second
-    // loop (mov esi,11 / sub esi,eax): the for
-    // increment placement may keep arr in ecx instead
-    // of a callee-saved register.
-    // B18R6: guarded do-while loops (register arr/i
-    // for R5 and while R4 obj 77 vs orig 71). Orig
-    // ecx=arr / edx=p / eax=i throughout, cmp eax,5
-    // jl / body / dec eax / cmp eax,5 jge, then cmp
-    // eax,1 jl / push esi / mov esi,11 / sub esi,eax
-    // / store / dec / cmp eax,1 jge / pop esi: the
-    // guard+do-while shape mirrors that rotation and
-    // keeps esi shrink-wrapped inside the 2nd loop.
-    // B18R7: reference alias for the arr field
-    // (register arr/i + guarded do-while R6 obj 77
-    // vs orig 71; const/plain arr and reference-to-p
-    // forms also 77). Orig ecx=arr / edx=p / eax=i
-    // throughout, esi pushed only inside the second
-    // loop: binding arr as a reference to p->m_c may
-    // keep the field value in ecx with p in edx and
-    // no callee-saved spill for arr.
-    // B18R12: i declared before arr, assigned after
-    // the arr[0] store (register v R11 obj 77 vs
-    // orig 71; arr-first in every prior form). Orig
-    // ecx=[edx+c] / [ecx]=1000000 / eax=[edx+4] with
-    // ecx=arr, edx=p, eax=i throughout and esi only
-    // shrink-wrapped in loop 2: i-first declaration
-    // may claim eax priority and leave ecx for arr
-    // instead of a callee-saved arr.
-    // B19R1: register i + plain arr + direct 11-i
-    // store, no v local (register const arr R14 obj
-    // 77 vs orig 71, diff at +0x22: second loop 6
-    // bytes long, arr in callee-saved reg). Orig ecx=
-    // arr / edx=p / eax=i throughout, esi shrink-
-    // wrapped only for mov esi,11/sub esi,eax: hinting
-    // i alone claims eax, leaving ecx for plain arr
-    // and esi for the 11-i temporary.
-    register int i;
-    // B18R13: const arr with member fastcall + i-first
-    // + register v (i-first R12 obj 77 vs orig 71;
-    // const arr was pre-member R2, also 77). Orig ecx=
-    // [edx+c] / [ecx]=1000000 / eax=[edx+4], ecx=arr /
-    // edx=p / eax=i throughout, esi only shrink-wrapped
-    // in loop 2: a const-qualified arr cannot be reseated,
-    // so it may claim caller-saved ecx for the whole body
-    // instead of a callee-saved register (+push/pop/mov).
-    // B18R14: register const arr (const arr + member
-    // fastcall + i-first + register v R13 obj 77 vs
-    // orig 71; register arr/i was pre-member R4/R5,
-    // also 77). Orig ecx=[edx+c] / [ecx]=1000000 /
-    // eax=[edx+4], ecx=arr / edx=p / eax=i throughout,
-    // esi only shrink-wrapped in loop 2 for 11-i:
-    // register on the const arr in the member form
-    // may claim caller-saved ecx for the whole body
-    // instead of a callee-saved register (+push/pop).
-    int *arr = p->m_c;
-    arr[0] = 1000000;
-    i = p->m_4;
-    if (i >= 5) {
-        do {
-            arr[i] = 5;
-        } while (--i >= 5);
-    }
-    if (i >= 1) {
-        do {
-            // B18R10: named v for 11-i (member fastcall +
-            // guarded do-while R9 obj 77 vs orig 71; arr
-            // took a callee-saved reg). Orig ecx=arr /
-            // edx=p / eax=i throughout, esi pushed only
-            // inside the second loop (mov esi,11 / sub
-            // esi,eax / store / pop esi): a v local live
-            // only in this loop body claims shrink-wrapped
-            // esi, freeing ecx for arr.
-            // B18R11: register v (named v R10 obj 77
-            // vs orig 71; register arr/i pre-v also
-            // 77). Orig ecx=arr / edx=p / eax=i, esi
-            // pushed only inside the second loop for
-            // mov esi,11 / sub esi,eax: register on
-            // the short-lived v may claim shrink-
-            // wrapped esi for v, freeing ecx for arr
-            // instead of a callee-saved arr.
-            arr[i] = 11 - i;
-        } while (--i >= 1);
-    }
-    if (p->m_b18) {
-        arr[p->m_4] = 1;
-    }
-}
 #pragma optimize("t", on)
 
 // 0x0048c230
@@ -2030,12 +1900,20 @@ void CUnk0046A580::PushBack(const int &value)
     // keeps both diffs as condition values in edx/eax
     // instead of named locals, with end live into both
     // arms rematerialising in eax.
+    // B19R2: else arm passes m_8 field, not end local
+    // (inline-condition R1 inert obj 76 vs orig 77).
+    // Orig slow arm edx=[esp+8] / eax=[ecx+8] / push
+    // edx/1/eax: end rematerialises from the field in
+    // eax there, while fast arm eax=[ecx+8] / edx=
+    // [esp+8] / edx=[edx] / [eax]=edx. End live only
+    // into the fast arm may claim eax there and free
+    // the slow-arm reload ordering (+1).
     int *end = m_8;
     if ((unsigned int)Size() < (unsigned int)Capacity()) {
         *end = value;
         m_8 = end + 1;
     } else {
-        Helper(end, 1, &value);
+        Helper(m_8, 1, &value);
     }
 }
 

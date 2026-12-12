@@ -354,7 +354,12 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
     // [ebx+0x28] shared with the count<=0 fallthrough;
     // separate s/list locals cost an unconditional
     // s reload, obj 147 vs orig 143).
-    void *reg = s;
+    // B19R2: register reg (orig push ecx/ebx, mov ebx,s
+    // at +0x2, ebp=err only after idiv; R1 named stride
+    // inert obj 145, obj pushes ebp at +0x2 -- plain reg
+    // loses ebx seat to err; single register reg variable
+    // not tried, R8 register copies were separate locals).
+    register void *reg = s;
     CInner00401BA0 *inner = ((CUnk00401BA0 *)reg)->m_0;
     char *p = (char *)inner + inner->m_24;
     // Round 8: stride read from the field at every use, no
@@ -736,16 +741,21 @@ loop:
     if (lo <= hi)
         goto loop;
 fail:
+    // B19R2: volatile-pointee stores COMBINED with the
+    // B19R1 volatile out param (each alone inert obj 169
+    // vs orig 178; orig duplicated epilogues reload out
+    // [esp+0x40] in both, lea ebx pad -- combo may block
+    // cross-jump sharing of the store tail). Predict +9.
     // B18R13: volatile *out stores in both epilogues
     // (orig fail/success epilogues duplicated at
     // 0x40179b/0x4017b2 with different pop/store
     // interleaves; R12 goto-success was inert at obj 169
     // vs orig 178, the epilogues cross-jumped shared).
     // Predict +9 toward orig.
-    *out = 0x7fffffff;
+    *(volatile int *)out = 0x7fffffff;
     return 0x13;
 success:
-    *out = mid;
+    *(volatile int *)out = mid;
     return 0;
 }
 
@@ -774,8 +784,14 @@ struct CUnk0040CF30 {
 // the missing 11 at obj 176 vs orig 187, and the cached
 // seat blocks ptr's esi home/reload).  Mangling
 // PAG->PCG.  Predict +4 toward orig.
+// B19R2: sizes ALSO top-level volatile (B19R1 volatile
+// pointee alone inert obj 176 vs orig 187; orig reloads
+// sizes param itself mov edi,[esp+0x2c] every iteration
+// plus ptr home/reload block + lea pad = missing 11 --
+// plain param caches sizes in a callee-saved seat).
+// Mangling PCG->RCG (coordinator row). Predict +11.
 void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
-                  volatile unsigned short *sizes)
+                  volatile unsigned short *volatile sizes)
 {
     // Orig: base in ebp, ptr in esi homed in the first fr
     // slot and reloaded only at the loop bottom (esi is the
@@ -1130,7 +1146,12 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // esi evicts offset-hi to a slot cmp).  Plain rem
     // homes and reloads at the copy loop, freeing esi
     // for offset-hi.  Predict -3 toward orig.
-    int rem = (int)((unsigned __int64)offset % 0x3fc);
+    // B19R2: explicit Helper004A0DC0 stdcall (orig call
+    // 0x4a0dc0 push 0/0x3fc/esi/ebp, no add esp; % intrinsic
+    // emits __aullrem 0x4a0f20 relocation mismatch, obj 231
+    // vs orig 228 -- explicit call was only tried duplicated
+    // in both branches pre-hoist, now single hoisted site).
+    int rem = (int)Helper004A0DC0((unsigned __int64)offset, 0x3fc);
     if (p->m_18 == offset && offset) {
         node = p->m_20;
         goto have_node;
@@ -1287,7 +1308,10 @@ __int64 Func0040D280(double d)
     // mov [esp+4],edx with lim at [esp]; every hi-after-
     // lim form was obj 81 vs orig 80, the extra byte an
     // addressing form).  Predict -1.
-    register int hi = (int)0x80000000;
+    // B19R2: unsigned hi/lim (B19R1 int[2] inert obj 81
+    // vs orig 80; unsigned half-stores may drop the extra
+    // addressing byte on lo store). Predict -1.
+    register unsigned int hi = 0x80000000;
     // B18R13: lim a plain __int64, union dropped (orig
     // mov [esp],0 / mov [esp+4],edx / fild qword [esp];
     // every union-member/pointer-index form was obj 81
@@ -1299,7 +1323,7 @@ __int64 Func0040D280(double d)
     // pointer-index forms were all 81 -- an array
     // local addresses [esp]/[esp+4] with no member or
     // cast materialisation).  Predict -1 toward orig.
-    int lim[2];
+    unsigned int lim[2];
     // Batch 18 round 9: register hi local (orig mov
     // edx,0x80000000 / mov [esp],0 / mov [esp+4],edx -- the
     // limit materialised in a register before the lo store;
@@ -1341,7 +1365,7 @@ __int64 Func0040D280(double d)
 ret0:
     return 0;
 second:
-    lim[0] = -1;
+    lim[0] = 0xffffffff;
     lim[1] = 0x7fffffff;
     if (!((double)*(__int64 *)lim >= d))
         goto ret0;
@@ -1474,7 +1498,7 @@ int Func00404C60(void *amx, int *params)
     // params2 was inert at obj 380 vs orig 386 -- the
     // initializer-born s2 lets the compiler fold both
     // xor blocks as proven-zero).  Predict +6.
-    register char *s2;
+    char *s2; // B19R2: register dropped, &s2 volatile store below (C2103)
     register char *buf;
     // B18R13: params2 plain, only s2/buf register-hinted
     // (orig ebx=params until params[2], esi=s2 xor-zeroed
@@ -1496,7 +1520,12 @@ int Func00404C60(void *amx, int *params)
     // fully-volatile cursor overshot to obj 396 vs orig
     // 386 (plain was 380).  Predict +6 toward orig.
     char *&cursor = *(char **)&params;
-    s2 = 0;
+    // B19R2: entry/clear s2 zero via volatile cast store
+    // (B19R1 lenTemp inert obj 380 vs orig 386; orig xor
+    // esi,esi at entry AND clear block + jmp send = 6 --
+    // plain s2=0 proved redundant and folded; volatile
+    // store cannot fold). Predict +6 toward orig.
+    *(char *volatile *)&s2 = 0;
     fr.code = 0x26ca;
     // Round 11: amx volatile-read at the FIRST call too
     // (orig mov edx,[ebp+8] amx at entry and reloaded
@@ -1590,7 +1619,7 @@ send:
     return Helper00404BE0(s2, *(volatile int *)&fr.code, buf,
                           strlen(buf) + 1) > 0;
 clear:
-    s2 = 0;
+    *(char *volatile *)&s2 = 0;
     goto send;
 fail:
     return (int)s2;

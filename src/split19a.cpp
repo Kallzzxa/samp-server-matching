@@ -9,6 +9,11 @@
 // (4910c0 cleaned to the plain _Buynode shape: y-off +
 // named p, apparatus dropped as inert) -- the ONLY new
 // variable is TU context mass/neighbors.
+// B19R2 verdict: TU-split isolation INERT -- all
+// three sizes identical post-split (172/110/153);
+// TU context mass/neighbors are not the cause.
+// File kept as isolation only; R2 tries one new
+// structural form per function below.
 // VC7.1 /O2 /Ob2 /GF /Gy /MT /EHsc; CI is the judge.
 //
 // CSVROWS
@@ -120,7 +125,16 @@ char *Func00468C80(char *s, char *sub)
     // byte locals in the goto shape was 172 vs orig
     // 152 -- the hints forced homing/extension).
     char c = *s;
-    char first;
+    // B19R2: first merged into d (TU-split inert,
+    // 172 vs orig 152).  Orig uses DL for both:
+    // first in DL across the scan, recheck result
+    // in DL, inner d in DL -- one byte local with
+    // disjoint live ranges.  Separate first/d
+    // locals are two allocator claimants the
+    // goto shape may home separately, collapsing
+    // ecx/edx preservation across the visible
+    // helper calls; a single d should coalesce
+    // into DL as in orig.
     char d;
     // B18R14: register q alone (orig ecx=q loaded
     // before the recheck pair and preserved across
@@ -134,9 +148,9 @@ char *Func00468C80(char *s, char *sub)
     if (!c)
         return 0;
 outer00468C80:
-    first = (char)Helper00468C60_19((unsigned char)*sub);
+    d = (char)Helper00468C60_19((unsigned char)*sub);
 scan00468C80:
-    if ((char)Helper00468C60_19(c) == first)
+    if ((char)Helper00468C60_19(c) == d)
         goto check00468C80;
     c = *++s;
     if (c)
@@ -208,9 +222,28 @@ struct CObj004910C0 {
     ~CObj004910C0();
 };
 
+// B19R2: member-function (thiscall) form -- the
+// upstream _Tree::_Buynode shape (TU-split inert,
+// 110 vs orig 114, exactly the ebx/edi push/pop
+// pair).  Every free-function claimant/dummy/
+// volatile/register apparatus was inert because
+// the compiler saw the values die at the ctor
+// call; a member entry seats `this` (the tree /
+// allocator object, dead after allocate inlines
+// to operator new) in a callee-saved register
+// across the allocation, which is the orig
+// ebx/edi save shape.  Stack args and ret 0x14
+// are unchanged; ecx=this is never read in orig.
+// COORDINATOR mangling:
+// ?Wrap@CTree004910C0@@QAEPAUCObj004910C0@@HHHHH@Z
+struct CTree004910C0 {
+    int m_0;
+    CObj004910C0 *Wrap(int a, int b, int c, int d, int e);
+};
+
 #pragma optimize("y", off)
-CObj004910C0 *__stdcall Func004910C0(int a, int b, int c,
-                                     int d, int e)
+CObj004910C0 *CTree004910C0::Wrap(int a, int b, int c,
+                                  int d, int e)
 {
     CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
     return p;
@@ -318,7 +351,20 @@ struct CUnk0049B060 : CUnk0049B000 {
         // pair subobject is fully constructed by
         // the initializer, so the reset is dead.
         // Not a second base, no throw()).
-        CPair0049B060(int a, int b)
+        // B19R2: throw() on the pair ctor (TU-split
+        // inert, 153 vs orig 144).  Orig has NO EH
+        // state -1 store after the temp-string free
+        // (the 8-byte store + 1 = the whole gap):
+        // after the base call and temp free, the
+        // m_2c/m_28 stores and vptr store cannot
+        // throw, so the state reset is dead -- but
+        // a plain pair-ctor mem-init is EH-tracked
+        // as a member construction and keeps it.
+        // A nothrow pair ctor makes the member
+        // init provably non-throwing.  Not the
+        // B18R7 throw() on the derived ctor itself
+        // (collapsed the frame to 101).
+        CPair0049B060(int a, int b) throw()
         {
             m_4 = b;
             m_0 = a;

@@ -493,7 +493,21 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * price (volatile only in the main-loop phase)
      * is the tune that remains. */
     volatile unsigned int lenMain;
-    unsigned int numPairs;
+    /* B19R2 (obj 4539 vs orig 4548, -9, /Ob1): the
+     * one hypothesis this round is volatile
+     * numPairs, smallest remaining plain local of
+     * the slot-resident family (9 mentions: saved/
+     * restored via EU(p,0x24), match-loop bounds
+     * across price-helper calls; volatile price
+     * +16, lenMain +4, numAvailableBytes +16 kept,
+     * repMatchPrice -16 / matchPrice inert /
+     * matchByte inert reverted, posState/cur stay
+     * plain).  Expected +3..+15 bracketing 4548;
+     * risk: freed register tightens allocation
+     * elsewhere (repMatchPrice lesson) -- then it
+     * reverts and the volatile family is closed
+     * at 4539. */
+    volatile unsigned int numPairs;
     unsigned int repLens[kNumReps];
     unsigned int reps[kNumReps];
     unsigned int repMaxIndex;

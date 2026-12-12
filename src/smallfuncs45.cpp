@@ -131,11 +131,18 @@ static int Func00411CD0(const char *zMod,
     // ?Func00411CD0@@YAHQBDRAUCDate45@@@Z ->
     // ?Func00411CD0@@YAHPBDRAUCDate45@@@Z (QBD -> PBD).
     register CDate45 *p = pIn;
-    // Orig stores rc to its stack slot at every assignment
-    // and reloads it at the return (mov [esp+8],0 / mov
-    // eax,[esp+8]); plain int folds several exits to xor
-    // eax. volatile forces the store/reload shape.
-    volatile int rc = 1;
+    // B19R2: plain rc again (upstream date.c int rc = 1).
+    // Volatile rc dated from the 1765-byte era; with the
+    // indexed copy loop the entry now matches orig and
+    // size is exact, but the default block sits +0x1d
+    // late (ja disp at +0x4b), i.e. the case arms total
+    // 29 bytes too much before it.  Orig rc stores reuse
+    // the zero register (mov [esp+8],eax in the 's' month/
+    // day arms, mov [esp+8],0 + reload in 'l'); a volatile
+    // rc forces a 7-byte imm32 store at every rc = 0/1
+    // site.  Plain rc should shrink those arms toward
+    // orig and pull the default block earlier.
+    int rc = 1;
     // B18R13: register n (size already = orig;
     // R11/R12 z-removals inert).  Orig homes n in
     // a register in both arms that use it: esi in
@@ -611,42 +618,36 @@ __declspec(noinline) void Func004402E0(
     // round-9 transcription fixes is untried together.
     int regOldRowid = (rowidChng && isUpdate) ? rowidChng
                                              : regRowid;
-    // B19R1: upstream NOT NULL loop restored verbatim
-    // (insert.c: int regData = regRowid + 1;
-    // for(i=0; i<nCol; i++){ onError =
-    // pTab->aCol[i].notNull; ... regData+i ... }).
-    // Transcription had invented a pCol pointer walk
-    // + reg counter (obj 1652 vs orig 1636, +16;
-    // B18R9 manual byte-offset walk regressed to
-    // 1668, R10 pointer walk back to 1652, R11
-    // regData removal inert with the counter kept).
-    // Orig loop tail 0x440423 reloads THREE induction
-    // slots -- i [esp+0x20], regData+i [esp+0x14],
-    // aCol byte offset [esp+0x18] += 0x18 -- the
-    // strength-reduced form of aCol[i] + regData+i,
-    // and each arm reloads aCol base + offset
-    // (mov eax,[ebp+0x10] / movzx edx,[eax+ecx+0x14]
-    // / add eax,ecx) instead of walking a pointer.
-    // regData declared in upstream local position
-    // (after j2/j3 would be ideal; kept here after
-    // regOldRowid to avoid reshuffling every slot).
-    int regData;
+    // B19R2: revert the B19R1 upstream indexed NOT NULL
+    // loop -- it regressed obj 1652 -> 1684 vs orig 1636
+    // and shrank the frame to 0x38 vs orig 0x40 (the
+    // strength-reduced induction slots did not
+    // materialise; pParse lost its edi home and reloads
+    // [esp+0x4c] at the MayAbort/db sites, onError took
+    // esi, overrideError is cached in ecx with an extra
+    // loop-head reload block).  Back to the B18R10
+    // pointer walk + reg counter at function scope
+    // (the 1652 base); the new lever this round is the
+    // GetVdbe dummy body below.
+    CColumn45 *pCol;
+    int reg;
 
     v = Helper0041C720_45(pParse);
     nCol = pTab->m_c;
-    regData = regRowid + 1;
 
-    for (i = 0; i < nCol; i++) {
+    pCol = pTab->m_10;
+    reg = regRowid + 1;
+    for (i = 0; i < nCol; i++, reg++, pCol++) {
         if (i == pTab->m_8)
             continue;
-        onError = pTab->m_10[i].m_14;
+        onError = pCol->m_14;
         if (onError == 0)
             continue;
         if (overrideError != 99)
             onError = overrideError;
         else if (onError == 99)
             onError = 2;
-        if (onError == 5 && pTab->m_10[i].m_4 == 0)
+        if (onError == 5 && pCol->m_4 == 0)
             onError = 2;
         switch (onError) {
         case 2:
@@ -654,22 +655,19 @@ __declspec(noinline) void Func004402E0(
         case 1:
         case 3: {
             char *zMsg;
-            j1 = Helper00414DD0_45(v, 5, 19, onError,
-                                   regData + i);
+            j1 = Helper00414DD0_45(v, 5, 19, onError, reg);
             zMsg = Helper00418920_45(pParse->m_0,
                                      "%s.%s may not be NULL",
-                                     pTab->m_4,
-                                     pTab->m_10[i].m_0);
+                                     pTab->m_4, pCol->m_0);
             Helper00415110_45(-1, -1, zMsg, v);  // P4_DYNAMIC
             break;
         }
         case 4:
-            Helper00414E70_45(ignoreDest, regData + i, 73, v);
+            Helper00414E70_45(ignoreDest, reg, 73, v);
             break;
         default:
-            j1 = Helper00414E50_45(regData + i, 74, v);
-            Helper00415DC0_45(pTab->m_10[i].m_4, regData + i,
-                              pParse);
+            j1 = Helper00414E50_45(reg, 74, v);
+            Helper00415DC0_45(pCol->m_4, reg, pParse);
             Helper0040D680_45(v, j1);
             break;
         }
@@ -958,11 +956,24 @@ static __declspec(noinline) int Helper00407580_45(const char *z,
 // p=EDI, AddOp3 v=EAX, AddOp2 p2=EAX/p1=ECX/op=EDX,
 // HaltConstraint p=EBX/onError=ESI, StrAccumAppend/
 // Finish p=EBX) and the 0x40 frame.
+// B19R2: GetVdbe dummy mimics the real body (upstream
+// sqlite3GetVdbe: if (!p->pVdbe) p->pVdbe =
+// sqlite3VdbeCreate(p->db); return p->pVdbe).  The
+// opaque body took p in esi at the call site, stealing
+// regRowid's orig esi home, pushing regRowid to edi and
+// leaving pParse slot-resident with reloads at every
+// MayAbort/db/ExprCode site; orig convention is p=EDI
+// with pParse homed in edi from entry.  A dummy whose
+// only post-call use is the p->m_c store/return is the
+// shaped-body form that should seat p in edi.  (B18R9
+// real-body dummies regressed collectively; this single
+// dummy on the reverted 1652 base is untried.)
+extern void *Helper0041C720Create_45(void *db);
 static __declspec(noinline) void *Helper0041C720_45(CParse45 *p)
 {
-    void *v = p->m_c;
-    Helper004078C0_45((CDate45 *)p);
-    return (char *)v + p->m_50;
+    if (!p->m_c)
+        p->m_c = Helper0041C720Create_45(p->m_0);
+    return p->m_c;
 }
 static __declspec(noinline) int Helper00414DD0_45(void *v, int op,
                                                   int a, int b,

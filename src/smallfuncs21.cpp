@@ -209,6 +209,14 @@ struct CUnk00452300 {
     int m_4;
     int Wrap(CId21 *key, bool *found);
     CElem00452300 *Get(int idx);
+    // B19R2: see 0x004538a0 Wrap below.
+    __forceinline int Wrap2(CId21 id, unsigned char &flag)
+    {
+        int idx = Wrap(&id, (bool *)&flag);
+        if (!flag)
+            return -1;
+        return Get(idx)->m_8;
+    }
 };
 
 __declspec(noinline) int CUnk00452300::Wrap(CId21 *key, bool *found)
@@ -336,19 +344,17 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         /* B19R1 compile fix: reference-to-this is
          * C2102 in VC7.1 (CI 49040694626); plain sub
          * local restored (known 165 vs orig 161). */
-        CUnk00452300 *sub =
-            (CUnk00452300 *)((char *)this + 0x340);
-        int idx = sub->Wrap(&id, (bool *)&flag);
-        if (!flag)
-            goto fail;
-        // B18R13: Get explicitly qualified like Wrap
-        // (obj 165 vs orig 161; orig add esi,0x340
-        // once, mov ecx,esi for both calls.  The
-        // second-base form R12 still recomputed the
-        // adjustment for the unqualified Get; naming
-        // the same base for both calls makes the
-        // adjusted this one value reused across them).
-        return sub->Get(idx)->m_8;
+        // B19R2: flag branch as forceinline member of
+        // the sub-object class itself (obj 165 vs orig
+        // 161; orig add esi,0x340 once, mov ecx,esi for
+        // both Wrap and Get.  Every local form R9-R14
+        // kept esi as unadjusted this and recomputed
+        // lea ecx,[esi+0x340] for Get, +4.  Inside an
+        // inlined member the adjusted pointer IS this,
+        // one value the allocator seats in esi across
+        // both calls; scan path branches before it).
+        return ((CUnk00452300 *)((char *)this + 0x340))
+            ->Wrap2(id, flag);
     }
 fail:
     return -1;
@@ -543,7 +549,7 @@ struct CElem0045C3D0 {
     // B18R8: char[8] pointer field (see store below).
     // B18R9: plain volatile int field (see store).
     // B18R13: volatile double* field (see store).
-    volatile double *m_30;
+    volatile char (*m_30)[8];
     char *m_34;
 };
 
@@ -641,12 +647,14 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // multiply/shift/index-cast forms shrank to
     // mov+shl; &p[size] is the scaled-lea-with-
     // zero-displacement address computation).
-    // B19R1: unsigned multiply (obj 151 vs orig 153;
-    // orig lea ecx,[esi*8+0] 7 bytes.  Signed multiply/
-    // shift/index/cast forms R6-R14 all shrank to
-    // mov+shl; an unsigned scale is the untried
-    // strength-reduction input for the scaled lea).
-    o->m_30 = (double *)((unsigned int)size * 8u);
+    // B19R1: unsigned multiply inert (151 vs orig 153).
+    // B19R2: pointer-to-array[8] field, null base plus
+    // size (orig lea ecx,[esi*8+0] 7 bytes; multiply/
+    // shift/index/cast/pointer-add-to-double forms
+    // R6-R14+B19R1 all shrank to mov+shl, -2.  Scaling
+    // by a whole 8-byte array type is the remaining
+    // address-computation shape for the scaled lea).
+    o->m_30 = (char (*)[8])0 + size;
     int uu = unused;
     o->m_28 = 0;
     o->m_2c = 0;
@@ -938,8 +946,19 @@ CUnk00463450::CUnk00463450()
     // that slot, leaving pair+this-spill = orig 0xc
     // frame with pair low / this high; comma val
     // store in the Method argument kept).
-    CObj00463450 *&obj = pair.val.p;
-    obj = new CObj00463450;
+    // B19R2: assignment expression as Method this, no
+    // obj local/reference (same-size diff, frame 0x10
+    // vs orig 0xc, pair +4: the R1 reference alias
+    // materialised its own slot between this-spill
+    // and pair.  Orig raw alloc stored into val slot,
+    // ctor on eax, push g_obj, mov ecx,eax, trylevel=0,
+    // val=eax, call -- exactly pair.val.p = new with
+    // the assignment value as this; no fourth slot,
+    // pair low / this-spill high as orig.  Funclet
+    // risk flagged: R9 assignment-this was suspect
+    // for two lost EH funclets, but that form kept
+    // the comma val store; this drops it).
+    (pair.val.p = new CObj00463450)
     // B18R11: val store as comma in the Method
     // argument, obj local kept (same-size diff;
     // orig push g_obj / mov ecx,eax / trylevel=0 /
@@ -949,7 +968,7 @@ CUnk00463450::CUnk00463450()
     // store part of the call setup so it can sink
     // after the push and ecx load, without the
     // assignment-expression this of R9).
-    obj->Method0044E700((pair.val.p = obj, g_obj004CE240));
+        ->Method0044E700(g_obj004CE240);
     // B18R8: key re-zero as comma in the first
     // argument (same-size diff; orig lea edx,[esp+c]
     // push edx / lea eax,[esp+c] push eax / mov ecx,
@@ -1040,24 +1059,21 @@ struct CUnk00465320 {
     // assignment over volatile elements would read
     // each just-stored element back; plain elements
     // let the single zero value flow store to store.
-    // B19R1: element type with user-defined assignment
-    // (obj 73 vs orig 92; every plain/volatile/cursor/
-    // countdown/register form R1-R14 flattened to a
-    // 73-byte walk with no counters, zero register or
-    // alignment pads.  An inline operator= makes each
-    // store a call-shaped access the loop optimizer
-    // cannot flatten/interchange, keeping i/j counters,
-    // ebx zero and both aligned heads as in orig;
-    // layout and stores unchanged).
-    struct CInt {
-        int m_0;
-        CInt &operator=(int v) { m_0 = v; return *this; }
-    };
-    CInt m_w[1000][2000];
-    CInt m_c[2000];
-    CInt m_v[1000][2000];
-    CInt m_a[2000];
-    CInt m_b[2000];
+    // B19R1: user-defined assignment inert (73 vs
+    // orig 92), reverted.  B19R2: volatile elements
+    // on the INNER arrays only, outer plain (orig
+    // ebp=2000/edi=1000 dec/jnz, ebx=0, esi=&m_b[i],
+    // edx=&m_w[0][i] stride 0x1f40, pads both heads.
+    // Volatile-everywhere R8 and every plain form
+    // flattened to a 73-byte walk; volatile inner
+    // stores alone block the interchange that hoists
+    // the plain outer stores into the flat walk,
+    // keeping both counters and the zero register).
+    volatile int m_w[1000][2000];
+    int m_c[2000];
+    volatile int m_v[1000][2000];
+    int m_a[2000];
+    int m_b[2000];
     void Wrap();
 };
 

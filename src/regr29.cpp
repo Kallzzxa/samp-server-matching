@@ -292,7 +292,15 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
         // pop EDI after, args recomputed at the send;
         // plain/register locals inert obj 106 vs 126,
         // volatile rec alone 105).
-        volatile int sendlen = 0x10;
+        // B19R2: dose down -- B19R1 sendlen readback
+        // overshot obj 124 -> 128 vs orig 126 (+4, not
+        // the predicted +2: dword volatile store + slot
+        // reload push vs push 0x10).  Narrow sendlen to
+        // volatile unsigned char: byte store (4 vs 7)
+        // and movzx reload push (+1 over dword reload)
+        // nets -2, landing orig size with the dead
+        // materialisations and sendrec readback kept.
+        volatile unsigned char sendlen = 0x10;
         volatile int sendflags = 0;
         void *volatile sendrec = &rec;
         rec.m_0 = 2;

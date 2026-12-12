@@ -687,7 +687,21 @@ void CUnk00465EA0::Wrap(int id)
             if (p) {
                 CElem00465EA0 *e = m_pp2[i];
                 if (e) {
-                    CallIf00465EA0(id, e);
+                    // B19R2: flag+Helper via the member
+                    // CallIfFlag under the R1 nested
+                    // p/e guards (R1 CallIf dummy obj
+                    // 95 vs orig 93: e in EAX, movzx
+                    // ecx,si, dl=[ecx+eax+0x155], mov
+                    // ecx,eax; orig e in ECX, movzx
+                    // eax,si, dl=[eax+ecx+0x155], push
+                    // esi, call no mov).  e as this
+                    // should claim ECX for the flag
+                    // base and the call, leaving EAX
+                    // for the movzx id; member form
+                    // under continue guards was 95,
+                    // nested p-first guards never
+                    // combined with it.
+                    e->CallIfFlag(id);
                 }
             }
     }
@@ -1017,7 +1031,15 @@ void __stdcall Func00463F80(int id)
     // R7: register e (orig e in EAX, ecx=movzx id,
     // dl=[ecx+eax+0x14dd], mov ecx,eax; plain typed e
     // landed in ECX with no mov, obj 95 vs orig 97).
-    register CElem00463F80 *e = 0;
+    // B19R2: e held as int, assigned from the inline
+    // pool Get below (R1 volatile-param dummy obj 95
+    // vs orig 97, e still in ECX with movzx edx,bx;
+    // orig e in EAX, movzx ecx,bx, dl=[ecx+eax+0x14dd],
+    // push ebx, mov ecx,eax).  The Get return value
+    // homes in EAX and the int type has no thiscall
+    // claim on ECX, so the flag index should take
+    // ECX and the cast call materialize mov ecx,eax.
+    register int e = 0;
     if (pool) {
         do {
             // Orig loads the element pointer into EAX, tests
@@ -1057,24 +1079,25 @@ void __stdcall Func00463F80(int id)
             // ECX with no mov, obj 95 vs orig 97).  The
             // movzx-id-first scheduling should claim ECX
             // and leave EAX for e.
-            if ((unsigned short)i < 1000 &&
-                pool->m_pp[(unsigned short)i]) {
-                e = (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
+            e = (int)((CPool00463F80 *)pool)->Get(
+                (unsigned short)i);
+            if (e) {
                 // R6: flag via char* subscript, matched
                 // 0x00463ff0 form (orig e in EAX, cmp
                 // bx,0x400, ecx=movzx id, dl=[ecx+eax+
                 // 0x14dd], push ebx, mov ecx,eax; e2 copy
                 // folded, obj 95/97).
-                if (e && (unsigned short)id < 1024 &&
-                    Flag00463F80(e, id)) {
+                if ((unsigned short)id < 1024 &&
+                    *(unsigned char *)(e +
+                                      (unsigned short)id +
+                                      0x14dd)) {
                     // R11: call through an explicit self
                     // copy (orig e in EAX, ecx=movzx id,
                     // dl=[ecx+eax+0x14dd], push ebx, mov
                     // ecx,eax, call; variadic dummy alone
                     // obj 96 vs orig 97).  The copy is the
                     // mov ecx,eax materialization.
-                    CElem00463F80 *self = e;
-                    self->Helper(id);
+                    ((CElem00463F80 *)e)->Helper(id);
                 }
             }
         } while (++i != 1000);
@@ -1663,8 +1686,21 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
         // dx/esi/edi are all occupied, so the a2 index
         // copy and pe should claim the ebx/ebp push/pop
         // homes (+3 bytes).
-        CElem004640F0 *e =
-            (CElem004640F0 *)((char *)this + a1 * 0x21);
+        // B19R2: revert the B19 e-before-pe-check
+        // (obj 128 vs orig 133, worse than the 130
+        // register-pe form: e folded eax=this+a1*0x21
+        // early, a2 in CX, pe in EBX only, word store
+        // [eax+0x101d]).  Fresh dose: widened idx
+        // local initialized before the pe check and
+        // used for e after it, register pe kept
+        // (orig eax=movzx si retained across push
+        // ebx / movzx ebx,dx / push ebp / ebp=pe /
+        // pop ebp / pop ebx, lea edi,[eax+0x7d],
+        // imul eax,0x21, [edi+ecx]=dx).  idx live
+        // across the check should hold EAX, with
+        // ecx=this, dx=a2, esi=a1, edi=pool forcing
+        // the a2 copy and pe into ebx/ebp.
+        unsigned int idx = a1;
         register void *pe = 0;
         if (a2 < 1000) {
             // B18R12: register index copy and register
@@ -1705,6 +1741,8 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
             pe = ((CPool004640F0 *)pool)->m_pp[a2];
         }
         if (pe) {
+        CElem004640F0 *e =
+            (CElem004640F0 *)((char *)this + idx * 0x21);
         e->Set(a2, a3, a4, a5);
         Helper00463FF0(a1);
         // R5: pe live to the return test (orig push ebx /
@@ -2187,234 +2225,3 @@ int Func00473D50(void *amx, int *params)
     return 1;
 }
 
-// 0x00471c40
-extern char g_buf00471C40[];
-
-extern void Helper00495CC0(void *net, int v, const char *str);
-
-struct CNet00471C40 {
-    void Helper(int v, const char *str);
-};
-
-int Func00471C40(void *amx, int *params)
-{
-    // B18: direct amx/params, str declared before len
-    // (matched 0x00473d50 shape; orig push ecx len slot,
-    // edx=amx, ebx=params live for the tail params[1],
-    // ecx=params[2], lea eax,[ebp+0xc]; a/p copies were
-    // obj 129 vs orig 130).
-    // R2: p copy only (orig ebx=params retained for
-    // the tail [ebx+4] despite &params being written
-    // by Helper00403100, edx=amx direct) plus nested
-    // n=len+1 alloca form of matched 0x00477550 (orig
-    // lea edi,[eax+1] retained for push edi; B18
-    // direct params + combined && was obj 129/130
-    // scheduling, a/p copies 129 vs orig 130).
-    // R3: playerid scalar saved before GetAddr
-    // overwrites params, no p copy (orig ebx=params,
-    // ecx=[ebx+8], tail eax=[ebx+4]; p copy was
-    // obj 132 vs orig 130).
-    // R4: direct params with the nested n=len+1 form
-    // (orig ebx=params retained for tail [ebx+4] despite
-    // &params written by Helper00403100; playerid scalar
-    // was same size 130, byte mismatch; direct+combined
-    // && was 129, p copy+nested was 132).
-    // R6: register str + free-function tail below (orig
-    // ebx=params, esi=str, eax=[ebx+4], ecx=g, push
-    // esi/eax/ecx, call; member-call tail obj 127/130).
-    // R7: plain str with the free-function tail
-    // (orig ebx=params, edi=n, esi=str, eax=[ebx+4],
-    // ecx=g, push esi/eax/ecx; register str + free
-    // tail same size 130, byte mismatch).
-    // R8: len declared before str (orig push ecx len
-    // slot, ebx=params, edi=n, esi=str, eax=[ebx+4],
-    // ecx=g, push esi/eax/ecx; str-before-len free-
-    // tail form same size 130, byte mismatch).
-    // B18R9: register str initialized to the fallback
-    // buffer up front, no else assignments (orig ebx=
-    // params, edi=n, esi=str, mov esi,buf at the shared
-    // fail label, eax=[ebx+4], ecx=g, push esi/eax/ecx;
-    // plain str + else assignments same size 130, byte
-    // mismatch).  The initializer should sink to the
-    // fail path in ESI.
-    // R10: goto fail label shape, plain str (orig ebx=
-    // params, edi=n, esi=str, mov esi,0x4fc400 only at
-    // the shared fail label, jmp over it on success,
-    // eax=[ebx+4], ecx=g, push esi/eax/ecx; register
-    // str pre-initialized to the buffer obj 131 vs
-    // orig 130).  The explicit label may place the
-    // fallback store exactly at the fail target.
-    // R11: register str with the goto fail shape (orig
-    // ebx=params, edi=n, esi=str, mov esi,0x4fc400 at
-    // the fail label, eax=[ebx+4], ecx=g, push
-    // esi/eax/ecx; plain str + goto same size 130,
-    // byte mismatch).  The hint may claim the ESI
-    // home across the alloca and the tail call.
-    // B18R12: str declared before len under the
-    // register+goto shape (orig push ecx len slot,
-    // edx=amx, push ebx, ebx=params, ecx=params[2],
-    // push esi, push edi, lea eax,[ebp+0xc]; R11
-    // len-first same size 130, byte mismatch).
-    // Declaration order may fix the push scheduling.
-    // B18R13: p copy of params + plain str in the
-    // matched-neighbor nested if/else shape (orig
-    // push ecx len slot, edx=amx, push ebx, ebx=
-    // params retained for tail eax=[ebx+4] despite
-    // &params being overwritten by Helper00403100,
-    // ecx=[ebx+8], edi=n, esi=str, mov esi,0x4fc400
-    // at the shared fail label, push esi/eax/ecx;
-    // R12 register str + goto shape reading the
-    // overwritten params[1] same size 130, byte
-    // mismatch).  The p copy is the ebx home orig
-    // reads the tail playerid from; the nested else
-    // assignments are the matched 0x00477550 shape
-    // with the buffer as the fallback.
-    // B18R14: revert the R13 p-copy + nested
-    // if/else (obj 132 vs orig 130, regression from
-    // same-size) to the R12 register str + goto
-    // shape, str declared before len, direct params
-    // (orig push ecx len slot, edx=amx, push ebx,
-    // ebx=params retained for tail eax=[ebx+4]
-    // despite &params being overwritten by
-    // Helper00403100, ecx=[ebx+8], edi=n, esi=str,
-    // mov esi,0x4fc400 at the shared fail label,
-    // jmp over it on success, push esi/eax/ecx).
-    // B19: p copy of params under the retained R12/R14
-    // register str + goto shape (R14 direct params same
-    // size 130, byte mismatch at +0x5: obj loads params
-    // into ECX first; orig push ecx len slot / edx=amx /
-    // push ebx / ebx=params / ecx=[ebx+8] / push esi /
-    // push edi / lea eax,[ebp+0xc], tail eax=[ebx+4]
-    // despite &params overwritten; R13 p copy + nested
-    // else was 132, p copy + goto never tried).  The
-    // copy is the ebx home orig reads params[2]/[1]
-    // from and should fix the entry push scheduling.
-    int *p = params;
-    register char *str;
-    int len;
-    Helper00403100(amx, p[2], (int *)&params);
-    Helper004031D0((int)params, &len);
-    if (len > 0) {
-        int n = len + 1;
-        str = (char *)_alloca(n);
-        if (str) {
-            Helper00403350(str, (int)params, 0, n);
-            goto done;
-        }
-    }
-    str = g_buf00471C40;
-done:
-    Helper00495CC0(g_pNetGame, p[1], str);
-    return 1;
-}
-
-// 0x004774c0
-struct CConsole004774C0 {
-    char *Helper(char *str);
-};
-extern int Helper0046FCB0(void *amx, int a, void *r, int b);
-
-int Func004774C0(void *amx, int *params)
-{
-    // B18: direct amx/params, str declared before len
-    // (matched 0x00473d50 shape; orig push ecx len slot,
-    // edx=amx, ebx=params live for tail params[2]/[3],
-    // ecx=params[1], lea eax,[ebp+0xc], params[3] pushed
-    // before the console Helper call; a/p copies were
-    // obj 137 vs orig 135).
-    // R2: p copy only (orig ebx=params retained for
-    // tail [ebx+0xc] pushed before the console Helper
-    // call and [ebx+8], amx reloaded [ebp+8] at tail)
-    // plus nested n=len+1 alloca form (matched
-    // 0x00477550 shape); B18 direct params + combined
-    // &&, a/p copies were obj 137 vs orig 135.
-    // R3: params[2]/params[3] scalars saved before
-    // GetAddr overwrites params, no p copy (orig
-    // ebx=params, [ebx+0xc] pushed before the console
-    // Helper call, [ebx+8] after; p copy was
-    // obj 137 vs orig 135).
-    // R4: direct params with the nested n=len+1 form,
-    // tail args read from params in the call expression
-    // (orig ebx=params, [ebx+0xc] pushed before the
-    // console Helper call, [ebx+8] after; a/b scalars
-    // were obj 143 vs orig 135, direct+combined 137).
-    // R6: p copy retained in EBX + nested tail below
-    // (orig [ebx+0xc] pushed before the console call,
-    // [ebx+8] after, add esp,0x10; split-result form
-    // same size but params3 pushed after the call).
-    // B18R13: register p copy (orig push ebx, ebx=
-    // params retained for [ebx+0xc] pushed before
-    // the console Helper call and [ebx+8] after,
-    // edi=n, esi=str, xor esi,esi at the fail label,
-    // add esp,0x10; R12 plain p + register str=0 +
-    // len-first same size 135, byte mismatch).  The
-    // hint may claim the EBX home and its push
-    // scheduling at entry.
-    // B19: amx copy declared before the register p copy
-    // (R14 register p + str-first same size 135, byte
-    // mismatch at +0x5: obj loads params into ECX first;
-    // orig push ecx len slot / edx=amx / push ebx / ebx=
-    // params / ecx=[ebx+4] / push esi / push edi / lea
-    // eax,[ebp+0xc], tail edx=[ebp+8] reload).  Naming
-    // the amx copy first should seat edx=amx ahead of
-    // the ebx=params load in orig order.
-    void *a = amx;
-    register int *p = params;
-    // R7: register str (orig ebx=params, edi=n,
-    // esi=str, [ebx+0xc] pushed before the console
-    // call, [ebx+8] after, add esp,0x10; plain str
-    // obj 137 vs orig 135).
-    // R8: str zero-initialized up front, no else
-    // assignments (orig xor esi,esi only at the fail
-    // label, ebx=params, edi=n, esi=str, [ebx+0xc]
-    // pushed before the console call; register str +
-    // else assignments obj 137 vs orig 135).  The
-    // initializer should sink to the fail path.
-    // B18R9: register str with the zero initializer
-    // (orig ebx=params, edi=n, esi=str, xor esi,esi at
-    // the fail label, [ebx+0xc] pushed before the
-    // console call, [ebx+8] after, add esp,0x10; plain
-    // zero-init str same size 135, byte mismatch).
-    // R10: goto fail label shape, plain str (orig ebx=
-    // params, edi=n, esi=str, xor esi,esi only at the
-    // shared fail label, jmp over it on success,
-    // [ebx+0xc] pushed before the console Helper call,
-    // [ebx+8] after, add esp,0x10; register str with
-    // zero initializer same size 135, byte mismatch).
-    // B18R12: revert R10 goto shape + R11 split result
-    // (obj 137 vs orig 135) to the B18R9 register
-    // str=0 if-form with the nested tail call (same
-    // size 135, byte mismatch), with len declared
-    // before str as the new lever (orig push ecx len
-    // slot, edx=amx, push ebx, ebx=params, ecx=
-    // params[1], push esi, push edi, lea eax,[ebp+
-    // 0xc], xor esi,esi at the fail label, [ebx+0xc]
-    // pushed before the console Helper call, [ebx+8]
-    // after, add esp,0x10; R9 str-first declaration).
-    // B18R14: str declared before len again, now
-    // under the R13 register p copy (orig push ecx
-    // len slot, edx=amx, push ebx, ebx=params, ecx=
-    // [ebx+4], push esi, push edi, lea eax,[ebp+
-    // 0xc], xor esi,esi at the fail label, [ebx+0xc]
-    // pushed before the console Helper call, [ebx+8]
-    // after, add esp,0x10; R13 register p + len-first
-    // same size 135, byte mismatch, R12 plain p +
-    // len-first also same size).  Declaration order
-    // under the register-p pressure may fix the
-    // push scheduling at entry.
-    register char *str = 0;
-    int len;
-    Helper00403100(a, p[1], (int *)&params);
-    Helper004031D0((int)params, &len);
-    if (len > 0) {
-        int n = len + 1;
-        str = (char *)_alloca(n);
-        if (str) {
-            Helper00403350(str, (int)params, 0, n);
-        }
-    }
-    return Helper0046FCB0(
-        a, p[2],
-        ((CConsole004774C0 *)g_pConsole)->Helper(str),
-        p[3]);
-}

@@ -601,7 +601,15 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
      * or the INC+DEC pair remains) or the stk lesson
      * repeats at smaller scale and it overshoots. */
     cell codesize;
-    AMX_HEADER *hdr;
+    /* B19R2 (obj 5168 vs orig 5176, -8): volatile
+     * hdr pointer, fresh non-RMW dose (codesize
+     * inert, frm +20, reset_hea +172, stk +220).
+     * Orig stores hdr in its slot [esp+0x34] and
+     * reloads per deref; obj caches it in eax
+     * across the entry derefs. Forcing a slot load
+     * at the ~6 entry + 2 LCTRL derefs should add
+     * ~+8; risk overshoot if every deref reloads. */
+    AMX_HEADER *volatile hdr;
     cell operand;
     register unsigned char *data;
     unsigned char *volatile code;

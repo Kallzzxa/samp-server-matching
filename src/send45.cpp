@@ -228,7 +228,13 @@ int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
     // (frame 0x24). volatile forces the slot + RMW shape.
     volatile int ackBits = 0;
     int maxBits;
-    unsigned char needWrite0;
+    // B19R2: volatile needWrite0 (B19 literal-zero
+    // inert 1590/1595). Orig byte slot traffic at
+    // every site: mov byte [slot],0/1 stores, mov
+    // al,[slot] reload at both tests; obj caches
+    // it. Volatile forces the slot reloads, ~+5
+    // toward 1595 and the 0x2c frame.
+    volatile unsigned char needWrite0;
     CPacket45 *packet;
     // Orig i is unsigned: it lives in ebx as the zero
     // register through the resend loop (mov ebx,0 / adc

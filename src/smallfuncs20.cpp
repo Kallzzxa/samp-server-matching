@@ -394,7 +394,14 @@ int __fastcall Func0040B480(void *a, CUnk0040B480 *b)
     // hint forces a callee-saved seat for sub ahead of
     // the seed; plain sub lets the dummy definition seat
     // ebx=sub and a stay in ecx for seed + pgno pushes.
-    void *sub = b->m_a4;
+    // B19R2: register hint on sub (B19R1 unnamed
+    // address-take in dummy C inert for the seat: same
+    // size, only sub=esi vs orig ebx at +0x1/+0x3/
+    // +0x1c). Hint was dropped at B18R12 when a was
+    // cached (+4); now a stays in ecx and size is
+    // exact, so the hint should seat ebx=sub alone.
+    // Mangling unchanged.
+    register void *sub = b->m_a4;
     // B18R13: pgno passed as local[0], not a direct
     // (B18R12 plain sub inert: obj 35 vs orig 31, a
     // cached in a second callee-saved register for the
@@ -480,13 +487,19 @@ static __declspec(noinline) void Helper0040A180B(void *sub,
     // &pgno/&create/&pp directly still homes all three
     // to their stack slots with no live locals, leaving
     // sub first for ebx (pPage/eCreate keep esi/ebp).
-    void *pPage = 0;
+    // B19R2: pPage local dropped, zero written direct
+    // (B19R1 unnamed address-takes + plain sub: same
+    // size, sub=edi vs orig ebx). pPage is a third
+    // callee-saved value in the dummy allocation the
+    // caller mirrors, seating sub third (edi); with
+    // only eCreate beside sub, sub should seat ebx.
+    // Mangling unchanged.
     int eCreate = *(int *)&create;
     if (!((void **)sub)[0x28 / 4] && eCreate)
         ((void **)sub)[0x28 / 4] = Helper004047D0();
     if (*(void **)&pgno)
         Helper00407E90(sub);
-    **(void ***)&pp = eCreate ? sub : pPage;
+    **(void ***)&pp = eCreate ? sub : (void *)0;
 }
 
 struct CUnk0040B8C0 {
@@ -772,7 +785,14 @@ void Func00408010(void *a)
     // Allocator seats the pair in reverse declaration
     // order here, so saved-first should give esi=fn /
     // edi=saved. Mangling unchanged.
-    void *saved;
+    // B19R2: saved retyped int (B19R1 saved-before-fn
+    // inert: same size, fn=edi/saved=esi vs orig
+    // fn=esi/saved=edi). Declaration order and register
+    // hints are closed; a scalar-int saved changes its
+    // allocator class against the fn pointer, which
+    // should seat fn=esi first and saved=edi.
+    // Mangling unchanged.
+    int saved;
     int (__cdecl *fn)(void *, __int64, void *) =
         (int (__cdecl *)(void *, __int64, void *))g_004ED540;
     // B18R13: saved declared between fn and v, assigned
@@ -806,7 +826,7 @@ void Func00408010(void *a)
     // the saved load, so converting lo to v only there
     // seats that order instead of cdq right after the call.
     int lo = Helper00407390(0);
-    saved = g_004ED544;
+    saved = (int)g_004ED544;
     v = lo;
     // B18R9: named lo/hi locals extracted from the
     // __int64 right after the call (B18R8 saved-before-
@@ -818,9 +838,9 @@ void Func00408010(void *a)
     // ebx=lo / ebp=hi in declaration order via cdq.
     g_004ED540 = 0;
     Helper00407E90(g_004ED530);
-    fn(saved, v, a);
+    fn((void *)saved, v, a);
     Helper00407E50(g_004ED530);
-    g_004ED544 = saved;
+    g_004ED544 = (void *)saved;
     g_004ED540 =
         (int (__cdecl *)(void *, int, int, void *))fn;
 }
@@ -938,7 +958,16 @@ static int Func00404A00(short dummy, COut00404A00 *out,
     // values that live across the free call should
     // seat ebx=str / ebp=result zeroed before the
     // first call, as in orig.
-    register void *str;
+    // B19R2: register hint dropped from str, kept on
+    // bOld/result/cell (B19R1 register bOld: obj 106 vs
+    // orig 102, +10 over the 96 plain form -- prev home
+    // materialised but with a +4 extra, obj push ebx
+    // first vs orig push ecx). Str is assigned from the
+    // Helper004047D0 call and live across two calls, so
+    // it should still seat ebx plain; dropping its hint
+    // frees the allocation order that double-seated the
+    // prev home. Mangling unchanged.
+    void *str;
     register int result = 0;
     // B19R1: register hint on bOld too (obj 96 vs orig
     // 102, -6 = orig push ecx prev home / mov ecx,
@@ -1030,7 +1059,16 @@ struct CUnk004056E0 {
     int m_8;
 };
 
-char *Func004056E0(void *amx, CUnk004056E0 &bRef)
+// B19R2: b plain pointer parameter again (B19R1 amxOld
+// alias-first inert: obj 144 vs orig 143, prefix +0x8
+// mov vs orig push edi; reference b dates from B18R9,
+// before struct len / amx alias / plain result). A plain
+// b parameter slot is itself orig [ebp+0xc] find out-slot
+// (&b lea, reloads after), with bOld=edi keeping the
+// original; the reference form needs the extra &bRef
+// copy byte. Mangling: ?Func004056E0@@YAPADPAXAAUCUnk004056E0@@@Z
+// -> ?Func004056E0@@YAPADPAXPAUCUnk004056E0@@@Z.
+char *Func004056E0(void *amx, CUnk004056E0 *bParam)
 {
     // B18R9: b as a reference parameter plus a named
     // b slot local (B18R8 struct len: obj 139 vs orig
@@ -1153,7 +1191,7 @@ char *Func004056E0(void *amx, CUnk004056E0 &bRef)
     // bOld from the slot the find call then overwrites;
     // seeding b first lets b merge into that slot with
     // no store-back of edi. Mangling unchanged.
-    CUnk004056E0 *b = &bRef;
+    CUnk004056E0 *b = bParam;
     register CUnk004056E0 *bOld = b;
     Helper00403100(amxOld, bOld->m_8, (int *)&b);
     Helper004031D0(b, &len.m_0);
@@ -1311,7 +1349,17 @@ int Func00409D30(void *dummy, unsigned int len, char *buf)
         // expansion loads ecx=lo / edx=hi before both
         // [esi+ebx] stores, as in orig; memcpy-8 (B18R5)
         // interleaves. Mangling unchanged.
-        *(CPair00409D30 *)(buf + n) = *(CPair00409D30 *)&local;
+        // B19R2: tail through a named pair temp filled
+        // field by field (B19R1 direct pair assignment
+        // inert: same size, +0x82 obj stores lo before
+        // loading hi vs orig mov edx,[esp+0x10] second).
+        // Both temp fields live simultaneously force
+        // ecx=lo / edx=hi loads before either
+        // [esi+ebx] store. Mangling unchanged.
+        CPair00409D30 tail;
+        tail.m_0 = local.m_0;
+        tail.m_4 = local.m_4;
+        *(CPair00409D30 *)(buf + n) = tail;
         n += 8;
     }
     return n;
@@ -1543,8 +1591,17 @@ int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2,
         // pushes; computing flag ahead of the call
         // seats mov esi,ecx before them. Mangling
         // unchanged.
-        register int flag;
-        Helper0040BAA0(bOld, a38, 8, flag = !c2d, a38);
+        // B19R2: flag computed before the call (B19R1
+        // positive nesting worked: same size, only
+        // +0x3e obj mov edx,ebx vs orig mov edx,8 -- the
+        // flag assignment inside argument evaluation
+        // seats the a38 copy in edx ahead of the size
+        // load). Precomputing flag (mov esi,ecx) before
+        // push ebx should restore orig push ebx / mov
+        // edx,8 / mov eax,ebp / mov esi,ecx order in
+        // the nested context. Mangling unchanged.
+        register int flag = !c2d;
+        Helper0040BAA0(bOld, a38, 8, flag, a38);
         Helper0040BAA0(c, a38, (int)aa->m_18, flag, a38);
         if (a38[0] == (int)Helper00408F80(&bOld->m_8[2]) &&
             a38[1] == (int)Helper00408F80(&bOld->m_8[3])) {

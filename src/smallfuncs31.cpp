@@ -1022,9 +1022,18 @@ void CUnk0045D840::Wrap()
             // register i after pp inside the guard was
             // 249 vs orig 251 -- exactly a push/pop
             // pair, i never claimed edi).
-            if (e->m_4 + 1 > 0) { /* B18R15: i-before-guard 249->245/251, reverted */
+            // B19R2: register i zeroed BEFORE the guard,
+            // combined with the B19R1 volatile-cast loop
+            // condition (dose response: volatile cond
+            // alone 245 -> 249 vs orig 251; i-before-
+            // guard alone in B18R15 was 249 -> 245
+            // without it. Orig mov EDX,[ESI+4] / xor
+            // EDI,EDI / inc EDX / test / jle, lea
+            // EBX,[ESI+0xd0] only inside -- i claims
+            // EDI push/pop, the remaining +2).
+            register int i = 0;
+            if (e->m_4 + 1 > 0) {
                 register void **pp = e->m_d0;
-                register int i = 0;
                 do {
                     // B18R12: pp incremented after the
                     // call (orig push ebx / call / eax=
@@ -1760,13 +1769,20 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // ebx=this-then-dst; B18R7 register s + named
     // outLen was 255 vs orig 254 -- the hint is the
     // extra-byte suspect, s should seat edi itself).
+    // B19R2: i declared/zeroed before the s alias
+    // (B19R1 return casts inert, obj 255 vs orig 254,
+    // prefix +0x5 orig push ESI obj mov -- the s load
+    // hoists above push ESI/EDI; orig sub ESP,0xc /
+    // push EBX/EBP/ESI/EDI / mov EDI,[ESP+0x20] / xor
+    // ESI,ESI. Birthing i first should seat the pushes
+    // before the EDI load).
+    int i = 0;
     unsigned char *s = src;
     // B18R5: i plain, only s register (orig edi=src /
     // esi=i-then-pad / ebp=len / ebx=this-then-dst;
     // B18R4 register i + early returns was 255 vs orig
     // 254 -- the register hint on i is the extra byte
     // suspect, s alone should still seat edi).
-    int i = 0;
     CLocal00463B50 ctx;
     // B18R2: no pad local -- i is reused for the pad
     // count (orig esi=i then movzx esi,al pad, no pad

@@ -593,7 +593,15 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
         // was 51. Indexed addressing ((uchar*)node)[2]
         // is the untried form for the single or byte
         // ptr [esi+2],1 orig has).
-        ((unsigned char *)node)[2] |= 1;
+        // B19R2: plain member flag as comma in the
+        // first call argument, w20 plain before the
+        // call (B19 indexed flag 52/47 inert; R8
+        // reference flag reached 47 but its unknown
+        // alias blocks hoisting the child load
+        // across the or). Known-offset member or in
+        // a discarded comma result should emit the
+        // single or byte ptr [esi+2],1 and let
+        // eax=[esi+8] rise ahead of it (orig order).
         node->m_w20 = value;
         // B18R12: w20 store as the second call
         // argument, reference flag kept (same-size
@@ -605,7 +613,7 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
         // with the reference flag the memory-or
         // holds and the argument-side store sinks
         // after both pushes as in orig).
-        Walk0040FDA0(node->m_8, value);
+        Walk0040FDA0((node->m_b2 |= 1, node->m_8), value);
         node = node->m_c;
     } while (node);
 }
@@ -1659,8 +1667,22 @@ tail:
     // eax,table[eax]/sub eax,edx -- destroying b
     // (edx) with its table result leaves eax for
     // the a-side lookup).
-    b = (const unsigned char *)g_table00408450[*b];
-    return g_table00408450[*a] - (int)b;
+    // B19R2: volatile-ordered raw-byte loads, rb
+    // statement between them and the return (B19
+    // b-reuse inert: obj movzx ecx,[ecx] first).
+    // Orig movzx edx,[edx]/movzx eax,[ecx]/movzx
+    // edx,table[edx]/movzx eax,table[eax]/sub.
+    // Volatile reads pin b-load before a-load;
+    // rb=table[cb] pins b-table before a-table;
+    // register ca/cb claim eax/edx over ecx.
+    register int ca;
+    register int cb;
+    cb = *(volatile const unsigned char *)b;
+    ca = *(volatile const unsigned char *)a;
+    {
+        int rb = g_table00408450[cb];
+        return g_table00408450[ca] - rb;
+    }
 }
 
 // 0x004084a0
@@ -2176,156 +2198,30 @@ int Get0041D820(int index, int *out1, int *out2, int flag)
 }
 
 // 0x00410150
-void Free00410150(int p)
+void Free00410150(int *p)
 {
-    // Early-return guard on a copy of p: the if(base)
-    // block form (R8) loaded p into eax for the null
-    // test, pushed ebx/esi/edi inside the branch and
-    // lea'd edi,[eax-4], as did base=p-1, p-- on the
-    // parameter, register param/local and char*
-    // base-=4 (R7). Orig pushes edi first, mov
-    // edi,[esp+8], test edi, jz to the pop/ret, then
-    // mov ebx,[edi-4] / sub edi,4 / push esi. An
-    // early return makes base live from entry to the
-    // final Helper call on every path, so it should
-    // claim edi at entry instead of eax for the test.
-    // B18R2: int param (volatile-pointer param R1 and
-    // plain pointer forms all loaded p into eax for
-    // the null test). A scalar int param live across
-    // the Helper calls should claim edi at entry:
-    // orig push edi / mov edi,[esp+8] / test edi / jz
-    // pop-ret / mov ebx,[edi-4] / sub edi,4.
-    // Mangling RAPAX -> H (report to coordinator).
-    // B18R9: base/count/i all declared up front, in
-    // orig register order, assigned after the guard
-    // (same-size diff; orig push edi / mov edi,
-    // [esp+8] / test edi / jz pop-ret / push ebx /
-    // mov ebx,[edi-4] / sub edi,4 / push esi / mov
-    // esi,1 / cmp ebx,esi / jle done.  Every form so
-    // far declared count/i inside the guarded block,
-    // so the allocator coloured base only for the
-    // test; up-front declarations give base/count/i
-    // their edi/ebx/esi claims from entry).
-    // B18R10: register hints on all three up-front
-    // locals (same-size diff; orig push edi / mov edi,
-    // [esp+8] / test edi / jz pop-ret / push ebx / mov
-    // ebx,[edi-4] / sub edi,4 / push esi / mov esi,1 /
-    // cmp ebx,esi / jle done.  The plain up-front
-    // declarations R9 still coloured base for the test
-    // only; register hints boost base/count/i to their
-    // edi/ebx/esi claims from entry).
-    // B18R13: i declared before count among the
-    // register trio (same-size diff; orig push edi
-    // / mov edi,[esp+8] / test edi / jz pop-ret /
-    // push ebx / mov ebx,[edi-4] / sub edi,4 / push
-    // esi / mov esi,1 / cmp ebx,esi / jle done.
-    // Declaration order base/count/i R9-R12 still
-    // coloured base for the entry test only; i
-    // ahead of count changes the allocator claim
-    // order to base/i/count for edi/esi/ebx).
-    // B19: base initialised in its declaration (same
-    // size; orig push edi/mov edi,[esp+8]/test edi,
-    // obj mov eax,[esp+4] for the test. Declared-then-
-    // assigned R9-R14 coloured base for the test only;
-    // init-in-declaration claims edi at the load).
-    register int *base = (int *)p;
-    register int i;
-    register int count;
-    // B18R7: whole body inside the if(base) block,
-    // int param + goto loop kept (same-size diff;
-    // orig push edi / mov edi,[esp+8] / test edi /
-    // jz pop-ret, push ebx / mov ebx,[edi-4] / sub
-    // edi,4 / push esi / mov esi,1 / cmp ebx,esi /
-    // jle done, aligned head, mov eax,[edi+esi*4].
-    // The early-return form made base live on every
-    // path and the allocator loaded p into eax for
-    // the test before moving it; the block form was
-    // only tried with a pointer parameter (R8), not
-    // with the int param + goto loop combination).
-    // B18R8: early-return guard + goto loop (same-size
-    // diff; orig push edi / mov edi,[esp+8] / test edi
-    // / jz pop-ret, push ebx / mov ebx,[edi-4] / sub
-    // edi,4 / push esi / mov esi,1 / cmp ebx,esi / jle
-    // done, head mov eax,[edi+esi*4].  R7 if-block+goto
-    // and the early-return for/do forms all mismatched;
-    // this combination is untried).
-    // B18R11: base assigned before the guard and
-    // the guard tests base (same-size diff; orig
-    // push edi / mov edi,[esp+8] / test edi / jz
-    // pop-ret / push ebx / mov ebx,[edi-4] / sub
-    // edi,4.  Guarding on p loaded it into eax for
-    // the test and only then moved it to base;
-    // with base live from entry it should claim
-    // edi at the load itself).
-    // B18R14: int* base/element (same-size diff;
-    // orig push edi / mov edi,[esp+8] / test edi
-    // / jz pop-ret / push ebx / mov ebx,[edi-4]
-    // / sub edi,4 / push esi / mov esi,1.  Every
-    // void** form coloured base for the entry
-    // test only; a scalar int* base live across
-    // both Helper calls should claim edi at the
-    // load itself).
-    if (!base) {
+    // B19R2: natural source form (B19 init-in-decl
+    // inert, obj mov eax,[esp+4] for the test vs
+    // orig push edi/mov edi,[esp+8]/test edi).
+    // Every explicit base=p/base--/i=1 form coloured
+    // the copy for the test only; using p itself
+    // throughout (count=p[-1], i=0 loop over p[i],
+    // Helper(p-1) tail) lets strength reduction
+    // seat p-1 in edi, count in ebx, i+1 in esi --
+    // orig mov ebx,[edi-4]/sub edi,4/mov esi,1/
+    // cmp ebx,esi/jle, loop [edi+esi*4].
+    // Mangling H -> PAH (report to coordinator).
+    if (!p) {
         return;
     }
     {
-    // B18R3: i declared/initialised before count
-    // and the base-- (int-param form R2 same size
-    // mismatched; pointer/volatile-pointer params
-    // loaded p into eax for the test). Orig push
-    // edi / mov edi,[esp+8] / test edi / jz pop-ret
-    // / push ebx / mov ebx,[edi-4] / sub edi,4 /
-    // push esi / mov esi,1. Naming i ahead of count
-    // may fix allocation order edi=base, ebx=count,
-    // esi=i from entry instead of eax-then-move.
-    // B18R4: count/base--/i in orig order, guarded
-    // do-while, named element (same-size diff; orig
-    // push ebx / mov ebx,[edi-4] / sub edi,4 / push
-    // esi / mov esi,1 / cmp ebx,esi / jle done, loop
-    // mov eax,[edi+esi*4] / test eax / jz next / push
-    // eax / call / add esp,4 / inc esi / cmp esi,ebx
-    // / jl loop -- pretest count<=i, bottom i<count).
-    count = base[-1];
-    base--;
-    // B18R5: for-loop, element inline (same-size diff;
-    // orig cmp ebx,esi / jle done pretest, loop mov
-    // eax,[edi+esi*4] / test eax / jz next / push eax
-    // / call / add esp,4, inc esi / cmp esi,ebx / jl
-    // loop -- the rotated for form, element loaded
-    // once into eax).
-    // B18R6: explicit goto loop (same-size diff; orig
-    // cmp ebx,esi / jle done pretest, lea ebx,[ebx]
-    // alignment pad, loop mov eax,[edi+esi*4] / test
-    // eax / jz next / push eax / call / add esp,4,
-    // inc esi / cmp esi,ebx / jl loop.  The for form
-    // rotated differently; the goto form keeps the
-    // pretest and the bottom jl as separate edges).
-    {
-        i = 1;
-        if (count <= i)
-            goto done;
-    loop:
-        // B18R12: named element local in the goto
-        // loop (same-size diff; orig mov eax,
-        // [edi+esi*4] / test eax / jz next / push
-        // eax / call.  The inline base[i] twice
-        // R11 coloured base for the entry test;
-        // a named element live across the Helper
-        // call pins the eax load/test/push shape
-        // and base in edi from entry).
-        {
-            int e = base[i];
-            if (e) {
-                Helper004080D0((void *)e);
+        int count = p[-1];
+        for (int i = 0; i < count - 1; i++) {
+            if (p[i]) {
+                Helper004080D0((void *)p[i]);
             }
         }
-        i++;
-        if (i < count)
-            goto loop;
-    done:
-        ;
-    }
-    Helper004080D0((void *)base);
+        Helper004080D0((void *)(p - 1));
     }
 }
 

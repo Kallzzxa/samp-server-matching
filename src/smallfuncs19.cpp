@@ -922,26 +922,6 @@ extern void __cdecl operator delete(void *p);
 struct CIter0049AE60 {
     char *m_0;
     CIter0049AE60(char *p) : m_0(p) {}
-    // B19R1: upstream Dinkumware iterator operators.
-    // Orig null guards are exactly operator-'s: first
-    // tested/jnz sub else xor esi (off), last tested/
-    // jz skip sub (count) -- manual buf/bp/off/count
-    // expansions (B18R10-R14) stuck at 87 vs orig 95
-    // with merged tails. Real operator-/operator+ plus
-    // _Myptr()/begin() below is the untried combination:
-    // lea ebx,[edi+4] CSE'd across the call, branchy
-    // jc/mov eax,[ebx]/mov eax,ebx expansions, esi=off,
-    // duplicated lea ecx,[eax+esi] ret tails.
-    int operator-(CIter0049AE60 rhs) const
-    {
-        if (m_0 == 0)
-            return 0;
-        return m_0 - rhs.m_0;
-    }
-    CIter0049AE60 operator+(int n) const
-    {
-        return CIter0049AE60(m_0 + n);
-    }
 };
 
 struct CUnk0049AE60 {
@@ -950,15 +930,19 @@ struct CUnk0049AE60 {
     char _pad[0x14 - 8];
     int m_14;
     unsigned int m_18;
-    char *_Myptr()
-    {
-        if (m_18 < 16)
-            return (char *)&m_4;
-        return m_4;
-    }
+    // B19R2: branchy if/else begin() (operator-/+
+    // + _Myptr R1 regressed to 80 vs orig 95, same
+    // as ternary begin() B18R8; best was B18R9
+    // begin()+ternary off/count+if/else return
+    // arms at 89). Restoring R9 shape with branchy
+    // begin arms: orig first expansion cmp/lea
+    // ebx,[edi+4]/jc/mov eax,ebx or mov eax,[ebx],
+    // not a branchless ternary select (-6).
     CIter0049AE60 begin()
     {
-        return CIter0049AE60(_Myptr());
+        if (m_18 < 16)
+            return CIter0049AE60((char *)&m_4);
+        return CIter0049AE60(m_4);
     }
     void Method00469A00(int off, int count);
     CIter0049AE60 Wrap(CIter0049AE60 first, CIter0049AE60 last);
@@ -967,9 +951,14 @@ struct CUnk0049AE60 {
 CIter0049AE60 CUnk0049AE60::Wrap(CIter0049AE60 first,
                                  CIter0049AE60 last)
 {
-    int off = first - begin();
-    Method00469A00(off, last - first);
-    return begin() + off;
+    CIter0049AE60 b = begin();
+    int off = first.m_0 == 0 ? 0 : first.m_0 - b.m_0;
+    Method00469A00(off,
+                   last.m_0 == 0 ? 0 : last.m_0 - first.m_0);
+    if (m_18 < 16) {
+        return CIter0049AE60((char *)&m_4 + off);
+    }
+    return CIter0049AE60(m_4 + off);
 }
 
 // 0x00482ec0 (remove list entries by id)

@@ -167,8 +167,24 @@ struct CUnk0040DA70 {
 // push/pop in case exits.  Mangling unchanged;
 // 419820 anchor untouched.
 // B18R15: s-on 508->441/484, pragma reverted
-static int Func0040DA70_37C(const unsigned char *buf,
-                            register unsigned int type,
+// B19R2: R1 upstream 16-bit-chunk form regressed
+// 508->540 vs orig 484, reverted to hi/lo below.
+// Param order back to (type, buf, out), plain, no
+// register hint: orig seating eax=type (mov ebx,eax)
+// / ecx=buf / esi=out is the static-convention
+// assignment for THIS order (arg1 eax, arg2 ecx,
+// arg3 edx->esi live across the case-7 call); the
+// R10 upstream order seats buf in eax by convention
+// and type fell to stack-seated ebp (push ebp prefix
+// vs orig push ebx).  Anchor below passes
+// (token, p, p) same-value as at matched 9570277.
+// COORDINATOR units.csv: symbol ->
+// ?Func0040DA70_37C@@YAHIPBEPAUCUnk0040DA70@@@Z and
+// drop the /Ob1 flag on this row (matched form was
+// /Ob2; /Ob1 arrived after the TU split and every
+// /Ob1 round stack-seated type at 508+).
+static int Func0040DA70_37C(unsigned int type,
+                            const unsigned char *buf,
                             CUnk0040DA70 *out)
 {
     // Batch 18 R3: R2 register aliases inert (508/484).
@@ -205,34 +221,28 @@ static int Func0040DA70_37C(const unsigned char *buf,
                    << 8 | buf[3];
         out->m_1c = 4;
         return 4;
-    // B19R1: upstream sqlite3VdbeSerialGet u64 x built
-    // in 16-bit chunks (orig case 5 lo bytes 2-5 via
-    // DH/DL, hi sign-extended, or-zero idioms; case 6/7
-    // AH/AL byte packing -- the hi/lo split form was
-    // 508 vs orig 484 with type stack-seated; x<<16
-    // decomposition is the upstream shape the orig
-    // byte packing comes from).  B18R15 revert of
-    // optimize("s") kept: s-on obj 441 dropped the
-    // jump table orig carries.
     case 5: {
-        __int64 x = ((signed char)buf[0] << 8) | buf[1];
-        x = (x << 16) | (((unsigned short)buf[2] << 8) | buf[3]);
-        x = (x << 16) | (((unsigned short)buf[4] << 8) | buf[5]);
-        out->m_0 = x;
+        __int64 hi = ((signed char)buf[0] << 8) | buf[1];
+        unsigned int lo = (((unsigned int)buf[2] << 8) | buf[3]) << 8
+                          | buf[4];
+        lo = (lo << 8) | buf[5];
+        out->m_0 = (hi << 32) | lo;
         out->m_1c = 4;
         return 6;
     }
     case 6:
     case 7: {
-        __int64 x = ((signed char)buf[0] << 8) | buf[1];
-        x = (x << 16) | (((unsigned short)buf[2] << 8) | buf[3]);
-        x = (x << 16) | (((unsigned short)buf[4] << 8) | buf[5]);
-        x = (x << 16) | (((unsigned short)buf[6] << 8) | buf[7]);
+        __int64 hi = ((((signed char)buf[0] << 8) | buf[1]) << 8
+                      | buf[2]) << 8 | buf[3];
+        unsigned int lo = (((unsigned int)buf[4] << 8) | buf[5]) << 8
+                          | buf[6];
+        lo = (lo << 8) | buf[7];
+        __int64 x = (hi << 32) | lo;
         if (type == 6) {
             out->m_0 = x;
             out->m_1c = 4;
         } else {
-            memcpy(&out->m_8, &x, 8);
+            *(__int64 *)&out->m_8 = x;
             out->m_1c = (unsigned short)(Helper00408340_37C(out->m_8)
                                          ? 1 : 8);
         }
@@ -462,8 +472,8 @@ int Anchor37F4_37B(void *p, int i)
            // takes eax (orig mov ebx,eax), buf ecx,
            // out esi.  Mangling unchanged; 419820 anchor
            // untouched.
-           Func0040DA70_37C((const unsigned char *)p,
-                            (unsigned int)token,
+           Func0040DA70_37C((unsigned int)token,
+                            (const unsigned char *)p,
                             (CUnk0040DA70 *)p) +
            Dummy00410A30_37B((const char *)p, &token) +
            Dummy0041C8B0_37B(i, p, p, p, p, i, p, i, i) +

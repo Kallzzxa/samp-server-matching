@@ -119,7 +119,7 @@ static int Func00403AA0(int addr, char type, char sign, void *amx, int width)
         }
         Helper004039E0_37A(*phys, 0, 0, buf);
         Helper0049F4EE_37A(g_sz004B23AC_37A, buf);
-        for (; width > 0; width--)
+        while (width-- > 0) // B19R2: trailing form rotation vs c/x
             Helper0049F565_37A(' ');
         return 1;
     }
@@ -149,9 +149,10 @@ static int Func00403AA0(int addr, char type, char sign, void *amx, int width)
         { char *b = buf; // B18R7: orig lea buf before *phys load
           Helper004039E0_37A(*phys, 1, 0, b); }
         Helper0049F4EE_37A(g_sz004B23AC_37A, buf);
-        while (width > 0) {
-            Helper0049F565_37A(' ');
-            width--;
+        if (width > 0) { // B19R2: guarded do-while trailing (x)
+            do {
+                Helper0049F565_37A(' ');
+            } while (--width > 0);
         }
         return 1;
     }
@@ -199,9 +200,8 @@ int Func00403E00(void *amx, int *cells, int *params, int max)
         }
     } else if (*cells) {
         int r; // B18R15: r local restored (351->352)
-        p = cells;
-        do {
-            ch = (char)*p;
+        do { // B19R2: cells param walk (orig ebp), no p copy
+            ch = (char)*cells;
             r = Helper00403D30_37A(&width, &state, &sign, &prec,
                                    (int)ch, &fill);
             // B18R13: if-chain, orig cmp -1/0/1 order (shrink +19)
@@ -214,8 +214,8 @@ int Func00403E00(void *amx, int *cells, int *params, int max)
                 count += Func00403AA0(params[count], ch, sign, amx, width);
                 state = 0;
             }
-            p++;
-        } while (*p);
+            cells++;
+        } while (*cells);
     }
     return count; // B18R8: orig returns count (edi 0) on both paths
 }
@@ -234,11 +234,12 @@ int Func00404200(void *amx, int *volatile params) // B18R10: orig params slot re
     int ch; // B19R1: plain ch/digit (orig ebp/edi; struct
     int digit; // slots overshot to +4)
     Helper00403990_37A();
-    base = params[1];
-    if (base < 2) // B18R7: orig separate jl/jg
-        return 0;
-    if (base > 36)
-        return 0;
+    { int b = params[1]; // B19R2: register copy cmp eax,2/36 with
+      base = b;          // slot store between (orig); volatile
+      if (b < 2)         // base reloads gave mov ecx,[eax+4] prefix
+          return 0;
+      if (b > 36)
+          return 0; }
     col = 0;
     value = 0;
     sign = 1;
@@ -310,8 +311,11 @@ letter37A:
 //      stack file, size, utf8) ----
 // B18R2: volatile utf8 param (orig stack slot read/modified).
 static int Func00404EF0(int *dst, unsigned int size, volatile int utf8,
-                        void *f) // B18R9: f stack tail (orig), utf8 slot
+                        void *fIn) // B18R9: f stack tail (orig), utf8 slot
 {
+    struct { void *f; } fs; // B19R2: f slot reloads (orig [esp+20]
+    fs.f = fIn;             // per getc), grow -17
+#define f fs.f
     // B18R4: reverse decl = orig locals minVal/cr/pos.
     CPos37A pos;
     volatile int cr; // B18R7: orig cr slot cmp/setz store
@@ -426,6 +430,7 @@ term:
     return index;
 #undef c
 #undef index
+#undef f
 }
 #undef pending
 #undef max
@@ -653,7 +658,8 @@ static int Func00405F6037B(int *src, int *dst, int offset, int lengthIn)
     int length = lengthIn; // B19R1: local copy steers length->ebp
     // (orig push ebp/mov ebp,[len]; obj had ebx; volatile +22)
     // B18R2: decl order rem/count/shift/shift2 = orig slot order.
-    int rem; // B18R6: rem slot reused as loop count (orig)
+    struct { int rem; } rm; // B19R2: rem/count struct slot (orig
+#define rem rm.rem          // dec [slot]; obj frame sub 8 vs orig c)
     int shift;
     int shift2;
     int *cell;
@@ -732,6 +738,7 @@ static int Func00405F6037B(int *src, int *dst, int offset, int lengthIn)
         return 0;
     }
 }
+#undef rem
 
 // ---- 0x004063a0 (313 bytes): strcat native. params[1] = dest,
 // params[2] = src, params[3] = maxlength (cells). Returns the
@@ -743,8 +750,11 @@ struct CUnk004063A0 {
     int m_c;
 };
 
-int Func004063A037B(void *amx, CUnk004063A0 *volatile params) // B18R10: orig params esi reloads
+int Func004063A037B(void *amxIn, CUnk004063A0 *volatile params) // B18R10: orig params esi reloads
 {
+    struct { void *amx; } am; // B19R2: amx slot reloads (orig
+    am.amx = amxIn;           // [esp+20] per call), grow -3
+#define amx am.amx
     // B18R4: reverse decl, plain lens (slot store only on clamp).
     struct { int lenSrc; int lenDst; } ls; // B18R9: both len slots (orig)
 #define lenSrc ls.lenSrc
@@ -794,6 +804,7 @@ int Func004063A037B(void *amx, CUnk004063A0 *volatile params) // B18R10: orig pa
         return Helper004030F037B(amx, result);
     return lenSrc;
 }
+#undef amx
 #undef total
 #undef packed
 #undef cap
@@ -821,7 +832,8 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
 #define len cnt.len
     int *src;
     int *dst;
-    register int start; /* B18R16: register start */
+    int start; // B19R2: plain start (register hint pushed ebx at
+               // entry; orig ebx=start pushed late in packed branch)
     int done;
     int endAddr;
     Helper0040310037B(amx, params->m_8, &src);
@@ -890,7 +902,9 @@ int Func0040693037B(void *amx, CUnk00406930 *params)
     int lenSrc; // B18R9: plain (struct slot overshot +19)
     int lenDst;
     int *src;
-    int *dst;
+    struct { int *dst; } ds; // B19R2: dst slot reload per iter
+#define dst ds.dst           // (orig ecx=[dst slot], edi=pos*4);
+                             // R1 direct index alone overshot +7
     int i; // B18R10: i reused for endAddr (orig ecx, no extra slot)
     struct { int pos; } ps; // B18R13: pos slot (grow -1)
 #define pos ps.pos
@@ -944,6 +958,7 @@ int Func0040693037B(void *amx, CUnk00406930 *params)
     }
     return 1;
 }
+#undef dst
 
 #undef pos
 // CSVROWS
@@ -1013,6 +1028,7 @@ unsigned char Func004110C0_37C(const char *z)
     // B18R4: token reuses c (orig al), state in struct slot,
     // mask local for orig bl=0x46.
     char c; // B18R10: REVERT R9 volatile c (+120 regression)
+    int token; // B19R2: separate token (upstream shape), c=char
     struct { int len; } ln; // B18R14: len slot reloads (grow -18)
 #define len ln.len
     struct { unsigned char mask; } mk; // B18R13: mask struct slot, not volatile (shrink +18)
@@ -1024,11 +1040,11 @@ unsigned char Func004110C0_37C(const char *z)
         switch (c) {
         // B18R3: case order = orig block layout (; / - [ quote ws)
         case ';':
-            c = 0;
+            token = 0;
             break;
         case '/':
             if (z[1] != '*') {
-                c = 2;
+                token = 2;
                 break;
             }
             z += 2;
@@ -1040,7 +1056,7 @@ unsigned char Func004110C0_37C(const char *z)
                     if (!*z)
                         return 0;
                     z++;
-                    c = 1;
+                    token = 1;
                     goto next37C;
                 }
                 c = z[1];
@@ -1050,14 +1066,14 @@ unsigned char Func004110C0_37C(const char *z)
             }
         case '-':
             if (z[1] != '-') {
-                c = 2;
+                token = 2;
                 break;
             }
             for (;;) {
                 if (c == '\n') {
                     if (!*z)
                         return (unsigned char)(st.state == 1);
-                    c = 1;
+                    token = 1;
                     goto next37C;
                 }
                 c = z[1];
@@ -1078,7 +1094,7 @@ unsigned char Func004110C0_37C(const char *z)
             }
             if (!*z)
                 return 0;
-            c = 2;
+            token = 2;
             break;
         }
         case '"': case '\'': case '`': {
@@ -1094,15 +1110,15 @@ unsigned char Func004110C0_37C(const char *z)
             }
             if (!*z)
                 return 0;
-            c = 2;
+            token = 2;
             break;
         }
         case '\t': case '\n': case '\f': case '\r': case ' ':
-            c = 1;
+            token = 1;
             break;
         default:
             if (!(CT37C(c) & mask)) {
-                c = 2;
+                token = 2;
                 break;
             }
             {
@@ -1116,41 +1132,41 @@ unsigned char Func004110C0_37C(const char *z)
                 // jmp next; default token 2 shared tail.
                 switch (c) {
                 case 'c': case 'C':
-                    c = 2;
+                    token = 2;
                     if (len == 6 &&
                         !Helper004084A0_37C(z, "create", len))
-                        c = 4;
+                        token = 4;
                     z += len - 1;
                     goto next37C;
                 case 't': case 'T':
-                    c = 2;
+                    token = 2;
                     if (len == 7) {
                         if (!Helper004084A0_37C(z, "trigger", len))
-                            c = 6;
+                            token = 6;
                     } else if (len == 4 || len == 9) {
                         // B18R4: shared strncmp tail (orig).
                         if (!Helper004084A0_37C(
                                 z, len == 4 ? "temp" : "temporary",
                                 len))
-                            c = 5;
+                            token = 5;
                     }
                     z += len - 1;
                     goto next37C;
                 case 'e': case 'E':
                     if (len == 3) {
-                        c = 2;
+                        token = 2;
                         if (!Helper004084A0_37C(z, "end", len))
-                            c = 7;
+                            token = 7;
                     } else if (len == 7) { // B18R6: orig mov al,3 before test
-                        c = 3;
+                        token = 3;
                         if (Helper004084A0_37C(z, "explain", len))
-                            c = 2;
+                            token = 2;
                     } else
-                        c = 2;
+                        token = 2;
                     z += len - 1;
                     goto next37C;
                 default:
-                    c = 2;
+                    token = 2;
                     z += len - 1;
                     goto next37C;
                 }
@@ -1158,7 +1174,7 @@ unsigned char Func004110C0_37C(const char *z)
             break;
         }
     next37C:
-        st.state = g_004B5C10_37C[st.state][(unsigned char)c];
+        st.state = g_004B5C10_37C[st.state][token];
         z++;
     }
     return (unsigned char)(st.state == 1);
@@ -1212,8 +1228,11 @@ static int Helper004197C0_37C(int p3, int p1, int p2, void *v, ...); // B18R4: e
 static void Helper0040EB30_37C(void *parse, int n, int reg); // B18R3: orig eax=parse, ecx=n, edi=reg
 
 void Func0041C290_37C(CUnk0041C290 *parse, CSelect37C *sel, void *v,
-                      int nColumn, CDest37C *volatile dest) // B18R10
+                      int nColumnIn, CDest37C *volatile dest) // B18R10
 {
+    struct { int nColumn; } nc; // B19R2: nColumn slot reloads
+    nc.nColumn = nColumnIn;     // (orig loop/default), grow -16
+#define nColumn nc.nColumn
     // B18R4: reverse decl = orig slots, plain (no volatile).
     struct { int addr; int pseudoTab; } ap; // B18R13: addr/pseudoTab slots (grow -16)
 #define addr ap.addr
@@ -1287,6 +1306,7 @@ void Func0041C290_37C(CUnk0041C290 *parse, CSelect37C *sel, void *v,
     Helper0040D4E0_37C(v, addrBreak);
     if (eDest == 5 || eDest == 10)
         AddOp2C290(0, pseudoTab, 0x2b, v);
+#undef nColumn
 #undef order
 }
 #undef addrBreak
@@ -1542,8 +1562,7 @@ static int Func0041C8B0_37D(int regPrev, CParse37D *pParse,
     int addr; int iContinue; // B18R9: plain (struct slot overshot +16)
     int j1;
     int j2;
-    int r1; // B18R11: r1/r2 hoisted, reused across cases (orig regs)
-    int r2;
+    // B19R2: r1/r2 case-local decls (hoisted pair shrink +8 test)
     v = pParse->m_c;
     int nIn = pIn->m_c; // B18R12: cached nMem; B18R14: REVERT R13 iMem cache (668->648), pIn->m_8 reloads
     addr = VdbeCurrentAddr37D(v);
@@ -1563,8 +1582,8 @@ static int Func0041C8B0_37D(int regPrev, CParse37D *pParse,
     switch (pDest->m_0) {
     case 8:                                                // SRT_Table
     case 9: {                                              // SRT_EphemTab
-        r1 = GetTempReg37D(pParse);
-        r2 = GetTempReg37D(pParse);
+        int r1 = GetTempReg37D(pParse);
+        int r2 = GetTempReg37D(pParse);
         VdbeAddOp337D(v, 30, pIn->m_8, nIn, r1);      // OP_MakeRecord
         VdbeAddOp2C8B0(r2, pDest->m_4, 54, v);              // OP_NewRowid
         VdbeAddOp337D(v, 55, pDest->m_4, r1, r2);          // OP_Insert
@@ -1575,7 +1594,7 @@ static int Func0041C8B0_37D(int regPrev, CParse37D *pParse,
     }
     case 7: {                                              // SRT_Set
         p->m_5 = CompareAffinity37D(p->m_0->m_c[0].m_0, pDest->m_1, &p->m_5); // B18R5
-        r1 = GetTempReg37D(pParse);
+        int r1 = GetTempReg37D(pParse);
         VdbeAddOp437D(r1, 1, pIn->m_8, v, 30,
                       (const char *)&p->m_5, 1);
         ExprCacheAffinityChange37D(pParse, 1, pIn->m_8);
@@ -1615,9 +1634,9 @@ void Func00421F10_37D(CParse37D *pParse, CSelect37D *p,
     // B18R4: reverse decl = orig slots.
     struct { void *v; } vs; // B18R13: v slot reloads (grow -33)
 #define v vs.v
-    struct { int hasDistinct; int i; } hd; // B18R12: flag/i slots (grow -33)
+    struct { int hasDistinct; } hd; // B18R12: flag slot (grow -33)
 #define hasDistinct hd.hasDistinct
-#define i hd.i
+    int i; // B19R2: plain i (orig column-loop register), grow -9
     volatile int eDest; // B18R7: orig eDest slot reloads
     struct { int iParm; int nResultCol; int regResult; } sl; // B18R9: orig slots
 #define iParm sl.iParm
@@ -1723,7 +1742,6 @@ void Func00421F10_37D(CParse37D *pParse, CSelect37D *p,
         VdbeAddOp337D(v, 115, p->m_30, iBreak, -1);
 }
 #undef hasDistinct
-#undef i
 #undef v
 #undef iParm
 #undef nResultCol
@@ -1816,9 +1834,7 @@ int Func00424790_37D(CWalker37D *pWalker, CExpr37D *volatile pExpr) // B18R10: o
 #define nId sl.nId
     struct { CParse37D *pParse; } slot37D; // B18R5: struct slot, edi reused db/pDef
     CNameCtx37D *pNC; // B18R14: no pParse alias, slot reloads (shrink +36)
-    int nRef;
-    CFuncDef37D *pDef;
-    int auth;
+    // B19R2: pDef/auth/nRef case-scoped (frame slot shrink +32)
     pNC = pWalker->m_c;
     slot37D.pParse = pNC->m_0;
     if (pExpr->m_2 & 4)                     // EP_Resolved
@@ -1845,6 +1861,8 @@ int Func00424790_37D(CWalker37D *pWalker, CExpr37D *volatile pExpr) // B18R10: o
     }
     case 155:                               // TK_CONST_FUNC
     case 151: {                             // TK_FUNCTION
+        CFuncDef37D *pDef;
+        int auth;
         pList = (CExprList37D *)pExpr->m_10;
         no_such_func = 0;
         wrong_num_args = 0;
@@ -1912,7 +1930,7 @@ int Func00424790_37D(CWalker37D *pWalker, CExpr37D *volatile pExpr) // B18R10: o
     case 20:                                // TK_EXISTS
     case 72:                                // TK_IN
         if (pExpr->m_2 & 0x800) {           // EP_xIsSelect
-            nRef = pNC->m_c;
+            int nRef = pNC->m_c;
             if (pNC->m_16)
                 ErrorMsg37D(slot37D.pParse, "subqueries prohibited in CHECK constraints");
             WalkSelect37D(pWalker, (CSelect37D *)pExpr->m_10);
@@ -1932,7 +1950,7 @@ int Func00424790_37D(CWalker37D *pWalker, CExpr37D *volatile pExpr) // B18R10: o
 
 // ---- 0x00434ef0 sqlite3ExprIfTrue (pParse kept in EBX in orig) ----
 void Func00434EF0_37D(CParse37D *pParse, CExpr37D *pExpr, int dest,
-                      int jumpIfNull)
+                      volatile int jumpIfNull) // B19R2: orig slot reloads, shrink +4
 {
     int regFree1 = 0; // B19R1: regFree decl/init first (orig
     int regFree2 = 0; // push-ecx slot + pParse arg slot, zeroed
@@ -2108,9 +2126,12 @@ static void Helper0040EC20_37E(int regFree, void *pParse);
 void Func004351C0_37E(CParse37E *pParse, CExpr37E *pExpr, int dest,
                       volatile int jumpIfNull) // B18R14: REVERT R13 volatile dest (same->728)
 {
-    int regFree1 = 0; // B19R1: plain regFree pair decl-first
-    int regFree2 = 0; // (orig push ecx + arg slot; struct pair
-    void *v = pParse->m_c; // gave sub esp,8 prefix mismatch)
+    struct { int regFree1; int regFree2; } rf; // B19R2: struct pair
+    rf.regFree1 = 0; // decl-first (R1 plain decl-first shrank
+    rf.regFree2 = 0; // same-size 720->716; struct-after-v was 720
+#define regFree1 rf.regFree1 // with sub esp,8 prefix)
+#define regFree2 rf.regFree2
+    void *v = pParse->m_c;
     int r1;
     int r2;
     if (!v)
@@ -2183,6 +2204,8 @@ void Func004351C0_37E(CParse37E *pParse, CExpr37E *pExpr, int dest,
     Helper0040EC20_37E(regFree1, pParse);
     Helper0040EC20_37E(regFree2, pParse);
 }
+#undef regFree1
+#undef regFree2
 
 // ---- shared Huffman tree shapes (0x0044e430 / 0x0044e700) ----
 struct CNode37E {
@@ -2268,7 +2291,8 @@ void CUnk0044E430::Method()
     CQueue37E q;
     struct { CNode37E *e; } es; // B18R13: e slot (grow -6)
 #define e es.e
-    CEntry37E *entry;
+    struct { CEntry37E *entry; } en; // B19R2: entry slot (grow -6;
+#define entry en.entry               // plain entry/do-while inert R1)
     int i; // B19R1: plain i (orig edi countdown)
     q.Push((void **)&self->m_0);
     for (;;) { // B18R10: orig size test at loop head, break form
@@ -2291,6 +2315,7 @@ void CUnk0044E430::Method()
     } while (--i);
     self->m_0 = 0;
 }
+#undef entry
 #undef e
 
 #undef self
@@ -2346,7 +2371,8 @@ void CUnk0044E700::Method(unsigned int *freq)
     }
     node->m_10 = 0;
     CNode37E *cur;
-    int depth; // B18R11: orig ecx depth, movzx only for index/test
+    unsigned short depth; // B19R2: ushort depth (orig test cx,
+                          // movzx index), grow -3; root local inert
     CBit37E bs;
     struct { CEntry37E *entry; } en; // B18R14: entry slot (grow -3)
     en.entry = &m_4[0];
@@ -2358,16 +2384,16 @@ void CUnk0044E700::Method(unsigned int *freq)
         do {
             CNode37E *parent = cur->m_10;
             // B18R2: separate stores (orig two store blocks).
-            if (parent->m_8 == cur) // B18R12: orig movzx eax,cx index
-                bits[(unsigned short)depth] = 0;
+            if (parent->m_8 == cur)
+                bits[depth] = 0;
             else
-                bits[(unsigned short)depth] = 1;
+                bits[depth] = 1;
             cur = parent;
             depth++;
         } while (cur != root); // B19R1: compare vs root local
-        if ((unsigned short)depth > 0) { // B18R12: orig test cx/cx, movzx
-            unsigned char *p = &bits[(unsigned short)depth];
-            int n = (unsigned short)depth;
+        if (depth > 0) {
+            unsigned char *p = &bits[depth];
+            int n = depth;
             do {
                 if (*--p)
                     bs.Write1();
@@ -2511,13 +2537,15 @@ void CUnk004519C0::Method(char *name, int timeout)
     unsigned int count;
     CElem37E **cur; // B18R14: restore pre-R12 hybrid (390): cur walk, vec[i] stores
     CElem37E **vec;
-    CMutex37E *mutex; // B18R9: plain ebp (volatile overshot +7)
+    struct { CMutex37E *mutex; } mu; // B19R2: mutex slot store/
+#define mutex mu.mutex               // reload (orig [esp+14], ebp=cur)
     volatile int tick; // B18R6: orig tick slot loads
     struct { CUnk004519C0 *self; } slot; // B18R11: orig this slot reloads
     slot.self = this;
 #define self slot.self
     tick = Helper0044E910_37E();
-    if (!memcmp(g_sz004BAA98, name, 10)) // B19R1: arg swap (orig edi=global, esi=name)
+    if (!memcmp(name, g_sz004BAA98, 10)) // B19R2: revert R1 swap
+    // (inert, prefix bf/b9 both ways; orig esi=name, edi=global)
         return;
     if (!name || !*name)
         return;
@@ -2554,6 +2582,7 @@ void CUnk004519C0::Method(char *name, int timeout)
     self->m_3ac.Push(elem);
     mutex->Unlock();
 }
+#undef mutex
 #undef self
 
 // CSVROWS

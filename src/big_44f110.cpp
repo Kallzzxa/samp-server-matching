@@ -541,8 +541,20 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
          * and the plain dual-hoist form returns. */
         const double receivedBits = (double)s->actualBitsReceived;
         const double sentBits = (double)s->actualBitsSent;
-        double elapsedSeconds = (double)elapsedTime;
-        double instKbits = s->bitsPerSecondOverLastSecond * 0.001;
+        // B19R2: const elapsed/inst too, completing the
+        // qualifier set (const kbits R1 inert, same diff
+        // +0x386 orig mov [esp+0x78],ecx staging store
+        // before the received-kbits fmul 0.001, obj swaps
+        // them; const conversion locals B18R14 moved the
+        // first diff +0x2d8 -> +0x386). Elapsed/inst are
+        // the last plain FP locals in the forest; their
+        // IL qualifier flags are the remaining scheduler
+        // tie-break input at that slot. Size should stay
+        // 2341; unchanged diff = qualifiers exhausted,
+        // permuter wall.
+        const double elapsedSeconds = (double)elapsedTime;
+        const double instKbits =
+            s->bitsPerSecondOverLastSecond * 0.001;
         // B19R1: const kbits locals too (same size,
         // first diff moved +0x2d8 -> +0x386 under the
         // B18R14 const conversion locals: orig mov

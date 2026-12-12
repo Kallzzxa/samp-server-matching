@@ -7,6 +7,9 @@
 // inverted-branch return inert).  TU isolation is the
 // fresh lever: scheduling/tail-duplication may flip in
 // a TU of its own.  Predict +6 toward orig if it flips.
+extern "C" void _ReadWriteBarrier(void);
+#pragma intrinsic(_ReadWriteBarrier)
+
 // 0x004078c0 (civil date from millisecond timestamp)
 extern double g_004B6A28;
 extern double g_004B6A30;
@@ -125,11 +128,21 @@ void Func004078C0(register CUnk004078C0 *p)
     // fallthrough with duplicated pop/ret, le arm after;
     // every goto-le form merged the arms at obj 281).
     // Predict +6 toward orig 287.
+    // B19R2: TU-split alone inert (obj 281 vs orig
+    // 287, arms still merged arithmetically).
+    // Compiler barrier at the head of each year arm:
+    // the fences are asymmetric scheduling side
+    // effects the tail merger may not fold across,
+    // forcing the duplicated year/m_28 store pairs
+    // + epilogues (orig 0x4079c1 / 0x4079d0) at zero
+    // byte cost.  Predict +6 toward orig 287.
     if (month > 2) {
+        _ReadWriteBarrier();
         *(volatile int *)&p->m_8 = c - 4716;
         *(volatile unsigned char *)&p->m_28 = 1;
         return;
     }
+    _ReadWriteBarrier();
     *(volatile int *)&p->m_8 = c - 4715;
     *(volatile unsigned char *)&p->m_28 = 1;
 }

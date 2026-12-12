@@ -70,70 +70,6 @@ void flogprintf(const char *szFormat, ...)
     fflush(pLogFile);
 }
 
-// Round 9 helper for GetElapsedTime (see below).
-// B18R7: helper also stores prev_time (delta-only helper
-// by-value R5 / by-ref R3, comma store R4, register hint
-// R6 all merged the tails, 264/272).  Delta+store as one
-// inlined block should duplicate across the static-init
-// guard (orig fld st(1)/fsubrp/fxch/fstp prev_time on
-// both paths) instead of cross-jumping into a spill.
-static __forceinline double ElapsedDelta(double cur_sec,
-                                         double &prev_time)
-{
-    double result = cur_sec - prev_time;
-    prev_time = cur_sec;
-    return result;
-}
-
-// B18R12: whole fallback branch in a forceinline helper
-// (optimize("s",off) R11 inert, 264/272, dropped;
-// delta-only helpers/comma/register forms all merged
-// the x87 tails).  The static prev_time guard inside
-// an inlined helper body is a separate block, so the
-// fld st(1)/fsubrp/fxch/fstp prev_time tail should
-// duplicate across the guard (orig init and steady
-// paths) instead of cross-jumping into a spill.
-static __forceinline double ElapsedFallback()
-{
-    // B18R14: plain cur_sec, register hint dropped
-    // (volatile prev_time R13 tuned 263->261/272; the
-    // register hint predates it).  Orig keeps cur_sec
-    // on the x87 stack across the guard (fld st0/fld
-    // st1 init, fld prev_time/fld st1 steady, fsubrp/
-    // fxch/fstp prev_time both paths); a plain local
-    // lets that duplicated tail emit in full.
-    double cur_sec = (double)timeGetTime() * 0.001;
-    // B18R13: volatile prev_time (whole-branch helper
-    // R12 264->263/272, delta helpers/comma/register
-    // forms all merged the x87 tails).  Volatile load
-    // + store cannot cross-jump into one shared tail:
-    // the init path must emit orig fld st0/fld st1/
-    // fsubrp/fxch/fstp prev_time and the steady path
-    // fld prev_time/fld st1/fsubrp/fxch/fstp, the
-    // duplicated tail being the missing bytes.
-    // B19R1: manual init guard with the tail duplicated
-    // in source (obj 261 vs orig 272; compiler static-
-    // init guard forms -- helpers, volatile prev_time,
-    // comma, register -- all cross-jumped the init and
-    // steady x87 tails into one shared copy, -11.
-    // Orig emits fld/fsubrp/fxch/fstp prev_time on both
-    // paths; an explicit branch with both tails written
-    // out forces that duplication, prev_time zero-init
-    // so no compiler guard remains).
-    static volatile double prev_time;
-    static bool prev_init = false;
-    if (!prev_init) {
-        prev_init = true;
-        prev_time = cur_sec;
-        double result = cur_sec - prev_time;
-        prev_time = cur_sec;
-        return result;
-    }
-    double result = cur_sec - prev_time;
-    prev_time = cur_sec;
-    return result;
-}
-
 // 0x00492160
 double GetElapsedTime()
 {
@@ -165,7 +101,22 @@ double GetElapsedTime()
         return (double)delta.QuadPart / (double)perf_freq.QuadPart;
     }
 
-    return ElapsedFallback();
+    // B19R2: fallback inline in GetElapsedTime with a
+    // plain function-static prev_time (obj 255 vs orig
+    // 272; R1 manual guard in the helper regressed
+    // 261->255, helper forms 261-264 all merged the
+    // x87 tails.  Orig guard byte is SHARED: bit0 =
+    // prev_counter init, bit1 = prev_time init, same
+    // function scope -- the fallback static lives in
+    // this function, not a helper.  In-function, the
+    // guard test eax,2 / or ecx,eax and duplicated
+    // fld/fsubrp/fxch/fstp prev_time tails on init
+    // and steady paths should emit in full).
+    double cur_sec = (double)timeGetTime() * 0.001;
+    static double prev_time = cur_sec;
+    double result = cur_sec - prev_time;
+    prev_time = cur_sec;
+    return result;
 }
 
 // 0x00492380

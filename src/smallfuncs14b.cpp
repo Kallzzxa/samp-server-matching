@@ -183,8 +183,13 @@ void Func0040FCE0(void *a, void *p)
 // pinning/scheduling it differently). Mangling
 // ?Func0046D320@@YAXPAPADPAHRBDH@Z ->
 // ?Func0046D320@@YAXPAPADPAHRBDHH@Z (coordinator row).
+// B19R2: plain s, volatile dropped (B19R1 plain ss
+// inert, ss still ESI vs orig EDI, diffs +0x7/+0x9/+0xf;
+// volatile s param may pin ss copy seat -- plain upstream
+// %s param copy may take EDI, r ESI). Mangling
+// RBD->PBD (coordinator row).
 void Func0046D320(register char **out, int *rem,
-                  const char *volatile s, int width, int prec)
+                  const char *s, int width, int prec)
 {
     register char *p = *out;
     // B19R1: plain ss, no register hint (orig s=EDI,

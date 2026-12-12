@@ -243,9 +243,20 @@ extern "C" int _ms_p5_test_fdiv(void)
     // R7 if/else returns kept, the struct wrapper
     // is the remaining shape that can perturb
     // the quotient-first scheduling.
-    volatile double y;
-    volatile double x;
-    volatile double z;
+    // B19R2: slot-order struct revived with the
+    // current expression (B19R1 volatile quotient
+    // read moved obj 64 -> 65 vs orig 64, frame
+    // sub esp,0x10 vs orig 0x18 -- one separate
+    // volatile slot coalesces away.  The struct
+    // was dropped in B18R8 before the y*quotient
+    // swap R12 and named-r split R14; fields
+    // z/x/y force the full 0x18 frame with
+    // z=[ebp-0x18], x=[ebp-0x10], y=[ebp-8]).
+    struct {
+        volatile double z;
+        volatile double x;
+        volatile double y;
+    } s;
     // Batch 17 r8: R7 plain address-taken x was forwarded
     // in st(0) -- no fstp x store, fdivr/fsubr st(1) forms,
     // 61 vs 64.  Volatile WRITE through xp forces the
@@ -258,8 +269,8 @@ extern "C" int _ms_p5_test_fdiv(void)
     // then fld x/fdiv y/fmul y/fsubr [ebp-0x10]; the xp
     // address local cost +4 in R2, plain reads of s.x
     // still allow the fsubr memory form).
-    y = 3145727.0;
-    x = 4195835.0;
+    s.y = 3145727.0;
+    s.x = 4195835.0;
     // Round 5: R4 named temp made it worse (70 vs 64; R3
     // single expression was 66).  Revert to the single
     // expression, twist: if-return instead of ternary
@@ -361,7 +372,7 @@ extern "C" int _ms_p5_test_fdiv(void)
     // and orig fld x / fdiv y / fmul y / fsubr
     // [ebp-0x10], the plain LHS taking the fsubr
     // memory operand with no ordering constraint.
-    z = *(double *)&x - y * (x / y);
+    s.z = *(double *)&s.x - s.y * (*(double *)&s.x / s.y);
     // Batch 18 R6: boolean return expression instead
     // of if-return (R5 form same-size diff). Orig
     // fld [ebp-0x18] / fcomp 1.0 / fnstsw / test
@@ -418,7 +429,7 @@ extern "C" int _ms_p5_test_fdiv(void)
     // than as declaration setup the compiler
     // merges into the return.
     int r;
-    r = z > 1.0 ? 1 : 0;
+    r = s.z > 1.0 ? 1 : 0;
     return r;
 }
 #pragma optimize("y", on)
@@ -887,11 +898,22 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // Guarded memset() call form regressed to 134 in
     // B18R8; the do-while is the source shape the
     // idiom recogniser turns into rep stosd).
-    i++;
-    if (i < 3) {
-        do {
-            m[i] = 0;
-        } while (++i < 3);
+    // B19R2: named limit (B19R1 guarded do-while
+    // overshot 117 -> 112 vs orig 114; orig keeps
+    // 3 in ecx -- push 3 / pop ecx / inc ebx / cmp
+    // ebx,ecx / jge / lea edi,[eax+ebx*4] / sub
+    // ecx,ebx / xor eax / rep stosd.  A named
+    // limit live across the guard and the count
+    // subtraction should materialise ecx=3 the
+    // same way instead of folding the literal).
+    {
+        int limit = 3;
+        i++;
+        if (i < limit) {
+            do {
+                m[i] = 0;
+            } while (++i < limit);
+        }
     }
     return carry;
 }

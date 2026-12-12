@@ -217,12 +217,14 @@ __declspec(noinline) static void Func00401240(int len,
     // jle exit before push EBX/ESI, bottom test EAX / jg
     // back; plain while form same-size mismatch).
     if (len > 0) do {
-        // B19: c scoped inside the guarded block (obj
-        // pushed EBX before EBP at entry; orig push EBP /
-        // xor EBP / xor EDX / test EAX, EBX/ESI pushed
-        // only after the len>0 guard -- function-scope
-        // register c may hoist the EBX save).
-        register char c;
+        // B19R2: c plain, scoped inside the guard (R1
+        // register c scoped inside was inert: obj still
+        // push EBX before EBP at entry, orig push EBP /
+        // xor EBP / xor EDX / test EAX with EBX/ESI
+        // pushed only after the len>0 guard -- register
+        // keyword may force the entry save; BL allocation
+        // should survive as the only callee-saved byte).
+        char c;
         value = 0;
         shift = 0;
         // B18R14: explicit c zero third (orig xor ESI /
@@ -302,12 +304,10 @@ __declspec(noinline) static void Func00401240(int len,
 // 0x00401320: validate header, relocate (amx_Init-like)
 int Func00401320(CAmx29 *amx, char *hdr)
 {
-    // B19: buf/dat2 register decls hoisted to function
-    // scope (orig push EDI before the compact-flag jz,
-    // EDI=buf then reused for the dat reload; block-
-    // scoped decls obj 215 vs orig 222).
+    // B19R2: buf register decl hoisted only (R1 hoisting
+    // buf+dat2 overshot 215 -> 223 vs orig 222; dat2
+    // register decl back inside its block below).
     register char *buf;
-    register int dat2;
     // B18R13: low-word sign test (orig mov EAX,[EBX+0x28] /
     // test AH,AH / jns; & 0x8000 form obj 223 vs orig 222).
     if ((short)amx->m_28 < 0)
@@ -394,7 +394,7 @@ int Func00401320(CAmx29 *amx, char *hdr)
             // those stores, conditional store after
             // pop EDI; check-between-copies form obj
             // 212, copies folded to direct stores).
-            dat2 = *(volatile int *)(hdr + 0x10);
+            register int dat2 = *(volatile int *)(hdr + 0x10);
             stk = *(int *)(hdr + 0x18) - dat2 - 4;
         }
         // Round 9: m_8 loaded into a named temp before the
@@ -517,6 +517,12 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
     // EBX,EDX) and b=buf (EBP, orig mov EBP,[esp+0x10]),
     // neg declared before i for neg=EDI/i=ESI; R9 register
     // neg seated neg=EBX/width=EDI, obj 185 vs orig 182.
+    // B19R2: count plain, declared first (orig push ECX
+    // count slot first, sub EBX,ESI / mov ECX,EBX / count
+    // slot store / EDX=count across REP; R1 unsigned char
+    // pad inert at obj 193 vs orig 182, count-as-w-alias
+    // frame has no push-ECX slot).
+    int count;
     register int w = widthp;
     register char *buf = bufp;
     // Batch 18 R3: neg/i register too, declared after
@@ -618,14 +624,7 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
             // after; inline w-i with i=w obj 189 vs 182,
             // w kept live across the memset).
             {
-                // Round 12: count is a reference alias of
-                // w, mutated in place (orig sub EBX,ESI
-                // count in the w register, mov ECX,EBX /
-                // count slot store / EDX=count across REP,
-                // add ESI,EAX after; separate named count
-                // obj 195 vs orig 182, +6 over inline).
-                int &count = w;
-                count -= i;
+                count = w - i;
                 memset(i + buf, pad, count);
                 i += count;
             }
@@ -681,14 +680,18 @@ __declspec(noinline) static int Func00403D30(int *volatile state, char *sign,
     // Round 11: unsigned state value (orig mov EDX,[ECX] /
     // cmp EDX,3 / ja default, byte-table-free jump table;
     // signed st same-size mismatch).
-    unsigned int st = (unsigned int)*state;
+    // B19R2: single volatile read via state2 (R1 volatile
+    // state param obj 208 vs orig 204: st=*state plus
+    // state2=state below read the volatile pointer twice;
+    // orig mov EDX,[ECX] once at entry).
+    register int *state2 = state;
+    unsigned int st = (unsigned int)*state2;
     // Round 10: c cached in a register char alias (orig
     // mov AL,[ESP+4] once before push EBP, cmp AL,imm in
     // every case, movsx EAX/EDX,AL for the digits; param-
     // direct c same-size mismatch).
     register char c2 = c;
     register char *fill2 = fill;
-    register int *state2 = state;
     register char *sign2 = sign;
     // B18R13: prec alias declared before width (orig
     // prec=ESI / width=EDI; width-first order same-size).
@@ -1042,12 +1045,10 @@ int Func00405770(void *amx, void *nodep)
     if (!buf || !cell)
         goto fail;
     {
-        // B19: field retest at this site only (orig
-        // mov ECX,[ESI+0x10] / test ECX after the alloca
-        // checks; hoisted pack local obj 182 vs orig
-        // 185 -- full de-hoist was 204, push-site reload
-        // was 193, this single retest is untried).
-        if (node->m_10) {
+        // B19R2: R1 field retest reverted (182 -> 197 vs
+        // orig 185); pack local test restored, dummy1
+        // below reloads the field instead.
+        if (pack) {
             // Batch 18 R3: second dummy short copies the
             // pack already in ECX (orig ECX=node->m_10 from
             // the test load, EDX garbage at the 0x405340
@@ -1057,8 +1058,12 @@ int Func00405770(void *amx, void *nodep)
             // [EBP-4],EAX scheduled after the 0x403250
             // pushes, mov EAX,[EBP-4] reload after the
             // call; plain n assignment same-size).
-            *(volatile int *)&n = Func00405340(size, (short)pack,
-                             (short)pack,
+            // B19R2: dummy1 from the field (orig ECX=
+            // node->m_10 full load at the 0x405340 call,
+            // EDX garbage; (short)pack dummy obj 182 vs
+            // orig 185).
+            *(volatile int *)&n = Func00405340(size,
+                             (short)node->m_10, (short)pack,
                              (char *)node->m_4, buf);
             // B18R14: R13 pack field reload reverted
             // (same-size -> obj 193 vs orig 185; hoisted
@@ -1226,26 +1231,21 @@ unpack:
     // [cell] / mov EAX,[cell2] / mov EDX,[len] reload
     // order into 0x406100; direct cell/len/cell2 args
     // obj 162 vs orig 168).
-    {
-        // B19: register src/dst temps (orig mov EDI,
-        // [cell] / mov EAX,[cell2] / mov EDX,[len] reload
-        // order into 0x406100; plain temps obj 160 vs
-        // orig 168).
-        register int *src = cell;
-        register int *dst = cell2;
-        // B18R13: volatile len read at the 0x406100 call
-        // only (orig mov EDI,[cell] / mov EAX,[cell2] /
-        // mov EDX,[len] reload order; plain len ref with
-        // src/dst temps obj 160 vs orig 168).
-        result = Func00406100(src, *(volatile int *)&len, dst);
-    }
-    if (!result)
-        // B18R14: volatile len read at the return too
-        // (orig mov EAX,[len slot] at 0x40638d after the
-        // 0x406100 result test; plain len return obj
-        // 160 vs orig 168).
-        return *(volatile int *)&len;
-    return Helper004030F0(amx2, result);
+    // B19R2: volatile slot reads direct as arguments, no
+    // src/dst temps (R1 register temps inert at obj 160
+    // vs orig 168; orig mov EDI,[cell] / mov EAX,[cell2]
+    // / mov EDX,[len] reloads before add ESP,0xc, len
+    // reloaded again at the return -- the three slot
+    // reloads plus return reload are the missing 8).
+    result = Func00406100(*(int *volatile *)&cell,
+                          *(volatile int *)&len,
+                          *(int *volatile *)&cell2);
+    // B19R2: result test inverted (orig test EAX / jz to
+    // the return-len epilogue, error fallthrough; the
+    // if(!result) form may cross-jump the epilogues).
+    if (result)
+        return Helper004030F0(amx2, result);
+    return *(volatile int *)&len;
 }
 
 // 0x004064E0: compare cell arrays
@@ -1340,12 +1340,13 @@ int Func00406850(void *amx, void *nodep)
             // lea EAX,[EDI+ESI] count=EDI base / i index;
             // (char *)count + i addition canonicalised to
             // [ESI+EDI] in B18R2).
-            // B19: array-of-char struct member (obj lea
-            // EAX,[ESI+EDI] i base; orig [EDI+ESI] count
-            // base at +0x73 and +0xa2 -- same trick that
-            // matched 0x004039b0's [ESI+ECX]).
-            struct CIdx29 { char c[1]; };
-            int idx = (int)&((CIdx29 *)count)->c[i];
+            // B19R2: i + count operand order (R1 struct-
+            // member form inert: obj lea EAX,[ESI+EDI]
+            // i base, orig [EDI+ESI] count base at +0x73
+            // and +0xa2; start+count above already encodes
+            // count as base, so base follows the second
+            // operand here).
+            int idx = i + count;
             // B18R14: R13 volatile cell read reverted
             // (same-size -> obj 220 vs orig 214; plain
             // cell restored for the source 0x406170 call).
@@ -1384,9 +1385,8 @@ int Func00406850(void *amx, void *nodep)
     // iteration is the indexed form compiled down).
     do {
         i++;
-        // B19: struct-member index (see packed loop).
-        struct CIdx29b { char c[1]; };
-        cell[i] = cell[(int)&((CIdx29b *)count)->c[i]];
+        // B19R2: i + count index (see packed loop).
+        cell[i] = cell[i + count];
     } while (cell[i]);
     return 1;
 }
@@ -1472,10 +1472,13 @@ __declspec(noinline) static int Func00406D10(int len, char *volatile dstp,
     // stack slot; plain a,b,c,d obj 239 vs orig 242).
     // Round 4: register a/b too (orig a=EDX, b=EAX, c=EBP,
     // d stack slot; plain a/b obj 239 vs orig 242).
-    // B19: plain a/b (obj sub ESP,8 frame; orig sub
-    // ESP,0x10 with a/b/c/d home slots, a=EDX/b=EAX
-    // promoted -- register a/b obj 245 vs orig 242).
-    int a, b;
+    // B19R2: a/b/c/d as a frame struct (R1 plain a/b obj
+    // 245 vs orig 242, sub ESP,8; orig sub ESP,0x10 with
+    // a/b/c/d home slots, c home loaded to EBP at loop
+    // entry, d slot stored/reloaded, a=EDX/b=EAX
+    // promoted -- struct temp should reserve the 0x10
+    // frame while fields promote).
+    struct CEnc29 { int a, b, c, d; } v;
     // Round 5: c plain with d/c declaration order
     // (orig push EBP / mov EBP,[c home slot] at loop
     // entry, c=EBP, d in its own slot [esp+0x1c];
@@ -1485,8 +1488,7 @@ __declspec(noinline) static int Func00406D10(int len, char *volatile dstp,
     // push EBP / mov EBP,[ESP+0x18] at loop entry, c
     // computed lea EBP,[ECX*4] only on the n>1 arm;
     // c = 0 with c-before-d obj 249 vs orig 242).
-    int c;
-    int d;
+    // (c/d are v.c/v.d fields now, B19R2.)
     // Round 6: c zero-initialised (orig c home slot in
     // the sub-0x10 frame, push EBP / mov EBP,[c slot] at
     // loop entry, d slot beside it; uninitialised c obj
@@ -1514,22 +1516,22 @@ __declspec(noinline) static int Func00406D10(int len, char *volatile dstp,
     // before push EBP, bottom sub ESI,3 / test ESI / jg
     // back to the byte loads; while form obj 249 vs 242).
     if (n > 0) do {
-        a = s[0] >> 2;
-        b = s[0] << 4;
+        v.a = s[0] >> 2;
+        v.b = s[0] << 4;
         // Round 8: nested n>2 inside n>1 (orig cmp ESI,2 /
         // lea EBP,[ECX*4] c computed on both arms, d slot
         // store only on n>2; flat ifs obj 239 vs orig 242).
         if (n > 1) {
-            b |= s[1] >> 4;
+            v.b |= s[1] >> 4;
             // B18R14: c precomputed before the n > 2 test
             // (orig lea EBP,[ECX*4] before cmp ESI,2 /
             // jle outputs, or EBP,EBX s[2]>>6 only on the
             // n > 2 arm; per-arm c assignment obj 249
             // vs orig 242).
-            c = s[1] << 2;
+            v.c = s[1] << 2;
             if (n > 2) {
-                c |= s[2] >> 6;
-                d = s[2];
+                v.c |= s[2] >> 6;
+                v.d = s[2];
             }
         }
         // Round 12: a output inverted, via ECX in orig
@@ -1537,16 +1539,16 @@ __declspec(noinline) static int Func00406D10(int len, char *volatile dstp,
         // lea ECX,[EDX+0x20]; b/c/d and the header use
         // the jnz-add / mov 0x60 form -- unified ternary
         // for a obj 249 vs orig 242).
-        t = a & 0x3f;
+        t = v.a & 0x3f;
         *dst++ = (char)(t == 0 ? 0x60 : t + 0x20);
-        t = b & 0x3f;
+        t = v.b & 0x3f;
         *dst++ = (char)(t ? t + 0x20 : 0x60);
         if (n > 1) {
-            t = c & 0x3f;
+            t = v.c & 0x3f;
             *dst++ = (char)(t ? t + 0x20 : 0x60);
         }
         if (n > 2) {
-            t = d & 0x3f;
+            t = v.d & 0x3f;
             *dst++ = (char)(t ? t + 0x20 : 0x60);
         }
         s += 3;
@@ -1574,16 +1576,17 @@ __declspec(noinline) static int Func004083A0(char *volatile strp)
     // register alias seats str=EDI; register quote/ch for
     // quote=CL/ch=DL (orig mov CL,[EDI]/movsx EAX,CL,
     // cmp DL,CL; R9 quote-first inert, quote stayed DL).
-    // B19: pointer aliases declared next/src/str, str
-    // last (obj str=ESI/quote=DL, test ESI / mov DL,
-    // [ESI]; orig str=EDI/quote=CL, src=ESI, next=EBP
-    // -- str-first decl order seated str in ESI).
+    // B19R2: str plain alias, src/next register (R1 decl
+    // order next/src/str inert: obj str=ESI/quote=DL,
+    // orig str=EDI/quote=CL, src=ESI, next=EBP, ch=DL,
+    // i=EAX -- register keyword on str may win it the
+    // first callee-saved seat ESI ahead of src).
     register char *next;
     register char *src;
     register char ch;
     register char quote;
     register int i;
-    register char *str = strp;
+    char *str = strp;
     if (!str)
         return -1;
     quote = str[0];
