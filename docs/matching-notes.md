@@ -471,3 +471,49 @@ Remaining unchecked: 21 functions >1500 bytes (incl. amx_Exec
 functions. Closest remaining: ~300 same-size/diff<=2 scheduling
 mismatches; switch jump tables and SEH funclet tails still need
 match_check allowances.
+
+## Batch 11 (2026-12-12): 2567 -> 2627 matched
+
+No new small functions remain unchecked (only 19 functions >1500 bytes,
+~192 EH funclets at 0x4bxxxx, CRT lib functions), so this batch was two
+closest-mismatch fix passes over the 376 samp-server mismatches that were
+same-size or within 4 bytes, plus 3 big functions decompiled into
+`src/smallfuncs45.cpp`: RakNet `ReliabilityLayer::Send` (0x45e610),
+SQLite `parseModifier` (0x411cd0) and `sqlite3GenerateConstraintChecks`
+(0x4402e0) — the latter two exist in the amalgamation but were unmapped;
+all three still mismatch (register scheduling / /Ob1-vs-/Ob2 for SQLite).
+3639 checked, 2627 byte-identical, zero regressions.
+samp-server 2188/3422, samp-npc 392/1373, announce 47/130.
+Round 1 fixed 46, round 3 (second hypothesis per function) fixed 14 more.
+
+New proven idioms:
+- Shaped dummy bodies steer static-callee register choice (ESI/EDI/EBX):
+  a dummy that mimics the callee's parameter use makes the caller set up
+  args in the original registers (smallfuncs18 SQLite statics: 9/12).
+  An empty dummy = dead arg, no register setup at all (call to an
+  ESI-convention callee). Constant anchor calls poison the static
+  convention choice; remove the anchor when a real in-TU caller exists
+  or shape it like the real caller (LZMA smallfuncs34).
+- `unsigned short` local widened (`int x = w`) rematerializes
+  `xor reg,reg; mov reg16,[member]` per use; direct cast gives `movzx`.
+  The -2/-4 packet-builder deficits were exactly this. Callee
+  declarations must be exactly `(unsigned short id, unsigned char type)`.
+- Pool-fail `return 0` vs `return retval` changes VC7.1 block layout
+  (fail block in the middle vs merged into the shared exit); positive
+  restructure `if (ptr) { ... } return sentinel;` for jz-to-fail layout.
+- ECX preserved into a call means thiscall on a sub-object / `this`
+  passthrough, even when the wrapper was declared stdcall free.
+  Verify callee signatures from `ret imm` + register use — several
+  arg-order/type errors were hiding in declarations.
+- Declaration order drives stack slots (reverse) and register picks;
+  a struct local forces separate slots where lifetimes would merge.
+  SIB base/index follows operand order (`*(j+s)` vs `*(s+j)`).
+- Inventory fragments: 0x47f275/0x47d495 (and likely 0x47ef25,
+  0x4802d5, 0x4807f5, 0x4809f5, 0x47deac, 0x488794) start 5 bytes into
+  the real function (`push ebp; lea ebp,[esp-0x70]`); a plain COMDAT
+  can never byte-match the fragment range — units need the true entry
+  address/size or a match_check allowance.
+- Remaining wall: outlined EH/SEH funclets whose arg is the parent
+  frame in ESI/EBX/EBP (only the base-register encoding differs),
+  same-size scheduling coin-flips (permuter territory), switch jump
+  tables, SEH funclet tails.
