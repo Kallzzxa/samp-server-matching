@@ -327,12 +327,11 @@ struct CUnk00416AF0 {
     void Wrap();
 };
 
-__declspec(noreturn) void Func00426275(int a);
-
 void CUnk00416AF0::Wrap()
 {
     m_p->V2(0, 0);
     Func00426275(1);
+    __assume(0);
 }
 
 // 0x0041fc20
