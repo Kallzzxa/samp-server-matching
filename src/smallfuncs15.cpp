@@ -417,7 +417,11 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
     // register p alone, with r kept, was never tried:
     // B18R6 combined it with dropping r, 144).
     register char *p = *o;
-    int *r;
+    // B18R12: register r (orig edi=rem loaded at the
+    // clamp after the count, *edi through clamp/pad;
+    // B18R11 register p + plain r was same size 126,
+    // byte diffs -- r is the unseated claimant).
+    register int *r;
     int n = 0;
     // B18R10: register s alias used throughout (orig
     // ebx=out / ecx=p / esi=s / edi=rem / ebp=copy
@@ -752,7 +756,16 @@ int Func004715D0(void *amx, int *params)
     // cmp cx,2000 / movzx, push esi / mov esi,e / test /
     // pop esi / jz, then obj load+test -- the shape of a
     // getter whose e temporary dies before the obj load.
-    if (pool && (obj = pool->Get(id))) {
+    // B18R12: Get expanded manually in Wrap with a
+    // named register e (orig eax=pool / ecx=id / edx=
+    // params live at the m_2014 load, push esi / mov
+    // esi,e / test / pop esi / jz, then ecx=obj load/
+    // test; B18R11 register obj + inline Get was 119
+    // vs orig 121 -- exactly the push/pop esi pair,
+    // e inside Get took a caller-saved seat).
+    if (pool && id < 2000) {
+        register void *e = pool->m_2014[id];
+        if (e && (obj = pool->m_3f54[id])) {
         // B18R4: volatile x/y homed in the frame slots
         // (orig x->[esp+4], y->[esp] over the rr zero,
         // z in edx pushed + stored to the params slot,
@@ -778,6 +791,7 @@ int Func004715D0(void *amx, int *params)
         // float reload).
         float z = *(float *)&p[4];
         rr = obj->Wrap(x, y, z);
+        }
     }
     return *(int *)&rr;
 }
@@ -1086,7 +1100,12 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
     // eax,[esp+0xc] / load / copy to *retptr, mirroring
     // the p block; B18R3 return-temporary was elided
     // into *retptr, 81 vs orig 104).
-    volatile CIter004827F0 e(self->m_4);
+    // B18R12: plain e, volatile p only above (orig p
+    // homed in the key slot, e in the push-ecx slot,
+    // lea+load copy in both tails; B18R11 volatile
+    // p+e was 118 vs orig 104, plain both B18R9 94 --
+    // one volatile local is the middle shape).
+    CIter004827F0 e(self->m_4);
     return Ret004827F0(e);
 }
 

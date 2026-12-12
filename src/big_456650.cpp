@@ -470,14 +470,30 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         // (obj 3117 vs orig 2989, +121 over R4 2996):
         // unconditional lengthBits locals restored in
         // all three V08 loops exactly as R4.
+        // Round 12 fresh -7 lever (R11 one-loop plugins
+        // local in the 0x19 block inert, obj 2996 vs
+        // orig 2989; that local reverted to member form
+        // below): two-loop dose -- ONE plugins local
+        // shared by both banned loops (V08 + V07), so
+        // its live range crosses the buffer stores and
+        // the second loop head, unlike the single-loop
+        // local VC rematerialised from rakPeer. Whole-
+        // function plugins local (B18R7, five loops +
+        // Handle arg) overshot to 2957 (-39); two loops
+        // in one block target roughly -7 without
+        // touching the 0x19/final/ping loops or the
+        // Handle arg, which stay member form.
+        // Funclets 4b0ea6/4b18db/4b1d10 scope unchanged;
+        // no units.csv change.
+        CPluginVecB5 *plugins = &rakPeer->m_3b8;
         int lengthBits = length * 8;
-        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
-                                       systemAddress);
+        for (i = 0; i < plugins->m_4; i++)
+            plugins->m_0[i]->V08(data, lengthBits,
+                                 systemAddress);
         buffer[0] = 0x24;
         buffer[1] = 0;
-        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V07(buffer, 16, systemAddress);
+        for (i = 0; i < plugins->m_4; i++)
+            plugins->m_0[i]->V07(buffer, 16, systemAddress);
         g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
                           binaryAddress, port);
         return;
@@ -486,22 +502,13 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
     if (data[0] == 0x19 && (unsigned int)length <= 2) {
         unsigned int i;
         int lengthBits = length * 8;
-        // Round 11 fresh lever (R10 found-alias reverted
-        // below, back to R8 2996 vs orig 2989): plugin-list
-        // local pointer in THIS loop only. Whole-function
-        // plugins local (B18R7) overshot to 2957 (-39 vs
-        // 2996) across five V07/V08 loops plus the Handle
-        // arg; a single-loop dose targets the remaining
-        // -7 (about -39/6 sites) without touching the
-        // banned/final/ping loops or the Handle arg, which
-        // stay member form. Local dies before the pending
-        // local below, so its esi cache is undisturbed.
-        // Funclets 4b0ea6/4b18db/4b1d10 scope unchanged;
-        // no units.csv change.
-        CPluginVecB5 *plugins = &rakPeer->m_3b8;
-        for (i = 0; i < plugins->m_4; i++)
-            plugins->m_0[i]->V08(data, lengthBits,
-                                 systemAddress);
+        // Round 12: R11 one-loop plugins local here
+        // REVERTED (inert, obj 2996 vs orig 2989):
+        // member form restored; the two-loop dose is
+        // the shared banned-block local above.
+        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
+                                       systemAddress);
         CPendingListB5 *pending = &rakPeer->m_3c4;
         CNodeB5 *first = pending->PopNode();
         CNodeB5 *node = first;

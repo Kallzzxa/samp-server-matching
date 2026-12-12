@@ -463,13 +463,43 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
          * materializes an 8-byte store/load pair, size
          * grows and the inline form returns.  ndiff
          * still ~74 = integer hoisting canonicalized
-         * too, permuter wall. */
-        unsigned __int64 bytesSent = (s->actualBitsSent + 7) >> 3;
+         * too, permuter wall.  (Round 12: bytesSent
+         * hoist REGRESSED +26 to 2367 -- the u64 local
+         * materialized, like packetloss; reverted
+         * below to the inline first argument,
+         * restoring the exact-size 2341 form, and a
+         * fresh hoist replaces it.) */
+        /* Batch 18 round 12 (obj 2367 vs orig 2341, +26):
+         * bytesSent u64 hoist materialized, so it is
+         * reverted to inline (exact-size form).  Fresh
+         * hoist class: the received conversion subtree
+         * alone -- (double)actualBitsReceived into a
+         * named local declared FIRST, before the
+         * elapsed/inst FP pair, with kbitsPerSecond-
+         * Received consuming it.  Every prior FP hoist
+         * was a whole argument value (packetloss +23
+         * materialized; inst/elapsed sink inert; kbits
+         * order inert); the bare u64->double conversion
+         * is the subtree whose e0 load sits one slot
+         * late in clusters +0x2d8/+0x310 (orig load
+         * [esi+0xe0] into ebx at +0x2d8, fild at
+         * +0x335, received fstp at +0x396 before the
+         * sent fild at +0x39a), and it has never
+         * entered the forest as its own named local.
+         * FP locals of this shape sink to the argument
+         * slot (inst/elapsed precedent), so size
+         * should return to 2341 with the received
+         * tree's forest priority raised ahead of the
+         * staging copies; if it materializes like
+         * bytesSent/packetloss, size grows and the
+         * plain kbits form returns; ndiff still ~74
+         * with first diff +0x2d8 = conversion hoisting
+         * canonicalized too, permuter wall. */
+        double receivedBits = (double)s->actualBitsReceived;
         double elapsedSeconds = (double)elapsedTime;
         double instKbits = s->bitsPerSecondOverLastSecond * 0.001;
         double kbitsPerSecondReceived =
-            (double)s->actualBitsReceived * inverseElapsedTime *
-            0.001;
+            receivedBits * inverseElapsedTime * 0.001;
         double kbitsPerSecondSent =
             (double)s->actualBitsSent * inverseElapsedTime * 0.001;
         Helper0049F710(
@@ -509,7 +539,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             "Elapsed time (sec):\t\t\t%.1f\n"
             "KBits per second sent:\t\t\t%.1f\n"
             "KBits per second received:\t\t%.1f\n",
-            bytesSent,
+            (s->actualBitsSent + 7) >> 3,
             s->messageSendBuffer[0], s->messageSendBuffer[1],
             s->messageSendBuffer[2], s->messageSendBuffer[3],
             s->messagesSent[0], s->messagesSent[1],

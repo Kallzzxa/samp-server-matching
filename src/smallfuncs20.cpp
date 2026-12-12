@@ -375,7 +375,13 @@ int __fastcall Func0040B480(void *a, CUnk0040B480 *b)
     // 0x0040b8c0 keeps Helper0040A180B as its sole caller,
     // which also retaylors that dummy for b8c0 alone.
     void *local[1] = {a};
-    register void *sub = b->m_a4;
+    // B18R12: sub plain, register hint dropped (B18R11
+    // named address-taken pgno inert: obj 35 vs orig 31,
+    // a cached in a second callee-saved register). The
+    // hint forces a callee-saved seat for sub ahead of
+    // the seed; plain sub lets the dummy definition seat
+    // ebx=sub and a stay in ecx for seed + pgno pushes.
+    void *sub = b->m_a4;
     Helper0040A180C(sub, a, 0, local);
     return (int)local[0];
 }
@@ -512,7 +518,17 @@ int __fastcall Func0040B8C0(void *a, CUnk0040B8C0 *b)
     // lets the scheduler hoist it ahead of the pushes.
     // As part of the last-pushed argument's evaluation
     // it seats between push ecx and the call.
-    Helper0040A180B(sub, (local[0] = 0, a), 0, (void **)local);
+    // B18R12: zero store standalone again, unfolded from
+    // the pgno argument (B18R11 sub-first inert: same
+    // size, bytes differ; zero-fold dates from B18R7,
+    // before the dummy moved before the caller and
+    // became sole-caller). Orig mov [esp+0x10],0 sits
+    // after all argument pushes; in the current dummy
+    // context the scheduler should sink the standalone
+    // store there instead of seating it in pgno's
+    // evaluation.
+    local[0] = 0;
+    Helper0040A180B(sub, a, 0, (void **)local);
     return local[0];
 }
 
@@ -716,8 +732,15 @@ void Func00408010(void *a)
     // assigning it there in the __int64-fn context
     // should seat edi=saved without disturbing ebx/ebp.
     register void *saved;
-    v = Helper00407390(0);
+    // B18R12: int result named first, __int64 conversion
+    // after the saved load (B18R11 saved-after-call: same
+    // size, bytes differ). Orig call / mov edi,[0x004ed544]
+    // / cdq / mov ebx,eax / mov ebp,edx: the cdq sits after
+    // the saved load, so converting lo to v only there
+    // seats that order instead of cdq right after the call.
+    int lo = Helper00407390(0);
     saved = g_004ED544;
+    v = lo;
     // B18R9: named lo/hi locals extracted from the
     // __int64 right after the call (B18R8 saved-before-
     // call: obj 99 vs orig 95). The fused (int)v /
@@ -817,7 +840,13 @@ static int Func00404A00(short dummy, COut00404A00 *out,
     // for Helper004044B0, with pop ecx last; the volatile
     // member double-homed it (+4) and the plain struct
     // merged into a register (-6). Mangling unchanged.
-    void *prev[1] = {(void *)out};
+    // B18R12: prev element volatile (B18R11 plain array
+    // inert: obj 96 vs orig 102; volatile struct member
+    // B18R10 overshot 106). A volatile element must live
+    // in its stack slot: push ecx seed, mov ecx,[esp+0x10]
+    // read-back for Helper004044B0, pop ecx last (+6),
+    // without the struct form's double home.
+    void *volatile prev[1] = {(void *)out};
     register void *amxOld = amx;
     // B18R9: register hints on BOTH str and result
     // (B18R8 plain out + struct prev: obj 96 vs orig
@@ -1014,7 +1043,13 @@ char *Func004056E0(void *amx, CUnk004056E0 &bRef)
     // Mangling unchanged.
     void *&amxOld = amx;
     register CUnk004056E0 *bOld = &bRef;
-    CUnk004056E0 *b = bOld;
+    // B18R12: b as a reference alias to the bRef slot
+    // itself (B18R11 amxOld reference alias: obj 144 vs
+    // orig 143). The named b copy costs the extra byte;
+    // aliasing the slot makes &b exactly lea eax,[ebp+0xc]
+    // and every b reload the plain [ebp+0xc] slot read,
+    // with no copy to materialise. Mangling unchanged.
+    CUnk004056E0 *&b = *(CUnk004056E0 **)&bRef;
     Helper00403100(amxOld, bOld->m_8, (int *)&b);
     Helper004031D0(b, plen);
     // B18R7: asymmetric early returns restored with a
@@ -1086,7 +1121,6 @@ int Func00409D30(void *dummy, unsigned int len, char *buf)
         // dest temp for the interleaved edx/eax
         // load/store expansion through [ecx]/[ecx+4]/
         // [ecx+8]/[ecx+0xc].
-        register char *dst = buf;
         // B18R8: head copy as a struct assignment
         // through dst (B18R7 memcpy head + char* buf:
         // same size, bytes differ). Orig mov ecx,ebx
@@ -1116,8 +1150,23 @@ int Func00409D30(void *dummy, unsigned int len, char *buf)
         // values through the named dst should expand
         // with that ecx temp and interleave, where the
         // memcpy-16 expansion stores through ebx.
-        *(__int64 *)dst = *(__int64 *)&local;
-        *((__int64 *)dst + 1) = *((__int64 *)&local + 1);
+        // B18R12: four int copies through named temps,
+        // dst declared between the first load pair and
+        // the stores (B18R11 __int64 pair: obj 151 vs
+        // orig 153, mov ecx,ebx lost). Orig mov edx,
+        // [esp+0xc] / mov eax,[esp+0x10] / mov ecx,ebx /
+        // [ecx]=edx / load / [ecx+4]=eax / load /
+        // [ecx+8] / [ecx+0xc]; temps live across the dst
+        // declaration seat exactly that interleave.
+        int t0 = local.m_0;
+        int t1 = local.m_4;
+        register char *dst = buf;
+        *(int *)dst = t0;
+        int t2 = local.m_8;
+        *(int *)(dst + 4) = t1;
+        int t3 = local.m_c;
+        *(int *)(dst + 8) = t2;
+        *(int *)(dst + 12) = t3;
         n = 0x10;
     }
     if (len - n >= 4) {
@@ -1290,7 +1339,14 @@ int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2,
     // reserves edi for it in allocation order while
     // the late assignment keeps the slot reload at
     // exactly that point.
-    CUnk0040BC20 *aa;
+    // B18R12: register aa (B18R11 register flag inert:
+    // same size, bytes differ). Orig edi is the cmpsd
+    // dest first, then mov edi,[esp+0x14] reloads a
+    // after the hash store for the m_2d/m_18 reads; the
+    // hint reserves edi for aa in allocation order
+    // (ebp=bOld / ebx=a38 / esi=flag) while the late
+    // assignment keeps the slot reload in place.
+    register CUnk0040BC20 *aa;
     register CUnk0040BC20 *bOld = b;
     // B18R10: register a38 (B18R9 aa declared-top
     // inert: same size, bytes differ). Orig ebx=&a+0x38

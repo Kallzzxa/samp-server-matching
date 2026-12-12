@@ -380,7 +380,15 @@ struct CUnk00481450 {
 // size and buf[0] stores, state 0 inside the second
 // string; R9 wrappers + explicit init list hoisted both,
 // same size).
-CUnk00481450::CUnk00481450(char *name)
+// Batch 18 R12: explicit init list again, now with the
+// R11 explicit nothrow wrapper ctor/dtor (orig this-spill
+// sinks between the first string's size and buf[0]
+// stores, state 0 inside the second string, state 1 byte
+// store between push 0x7330 and the operator new call;
+// R9 init list had implicit wrapper special members and
+// R11 explicit wrappers were constructed implicitly,
+// both same size -- the combination is untried).
+CUnk00481450::CUnk00481450(char *name) : m_10(), m_2c()
 {
     m_0 = new CAlloc00481450(name);
     m_4 = 0;
@@ -431,7 +439,14 @@ CUnk00481510::~CUnk00481510()
     // cmp edi,ebx, state 1, calls through edi, mov [esi],
     // ebx; field form in R9 was 143 vs 142, the earlier
     // pointer local tracked members stepwise).
-    CAlloc00481450 *&sub = m_0;
+    // Batch 18 R12: plain pointer local again, now that
+    // the R11 throw() operator delete and the nothrow
+    // string dtor are in place (orig edi=m_0 loaded before
+    // xor ebx, cmp edi,ebx, state 1 dword store, jz, calls
+    // through edi, mov [esi],ebx; the pointer local tracked
+    // members stepwise only before those two changes, and
+    // the R10/R11 reference alias stayed 143 vs 142).
+    CAlloc00481450 *sub = m_0;
     if (sub) {
         ((CSub00481510 *)sub)->Method004688A0();
         // Batch 18 R11: free through the throw() operator
@@ -442,7 +457,7 @@ CUnk00481510::~CUnk00481510()
         // the body free looking potentially-throwing,
         // 143 vs 142).  Same alias target 0x004a1368.
         operator delete(sub);
-        sub = 0;
+        m_0 = 0;
     }
 }
 
@@ -1095,12 +1110,20 @@ void CUnk00487730::Wrap()
         // inc edi / add ebx,4 / cmp edi,0xa / jl; the
         // indexed m_2f61[i] form in R10 recomputed the
         // element address in the loop, 168 vs 166).
+        // Batch 18 R12: do-while slot walk (orig loop
+        // head is the cmp dword [ebx],0 itself with no
+        // entry test/jump or pad, tail inc edi / add
+        // ebx,4 / cmp edi,0xa / jl back to the head; the
+        // R11 for-form slot walk stayed 168 vs 166).
         int *slot = m_2f61;
-        for (int i = 0; i < 10; i++, slot++) {
+        int i = 0;
+        do {
             if (*slot) {
                 Method00486270(i);
             }
-        }
+            i++;
+            slot++;
+        } while (i < 10);
         // Round 9: named locals declared z/x/y, z pair stored
         // first (orig loads 2ffb->ECX, 2ff3->EDX, 2ff7->EAX,
         // stores 8c/2d05, push 0/mov ecx,esi, then
@@ -1179,11 +1202,15 @@ struct CVeh00483AA0 {
 struct CPool00483AA0 {
     char _pad[0x3f54];
     void *m_3f54[2000];
-    void *Get(unsigned short id)
+    // Batch 18 R12: bound and index split (orig cmp
+    // bx,0x7d0 on the id low word, pool load indexed by
+    // the movzx'd edi uid; Get((unsigned short)id) in
+    // R11 re-widened the index inside Get, 225 vs 224).
+    void *Get(unsigned short id, int idx)
     {
         if (id >= 2000)
             return 0;
-        return m_3f54[id];
+        return m_3f54[idx];
     }
     void Method00467860(int id, unsigned short playerid);
 };
@@ -1253,7 +1280,8 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
     // byte index, both notify pushes and the inc;
     // Get(uid) with int uid in R10 widened the bound
     // cmp/load, 228 vs 224).
-    CVeh00483AA0 *obj = (CVeh00483AA0 *)pool.Get((unsigned short)id);
+    CVeh00483AA0 *obj =
+        (CVeh00483AA0 *)pool.Get((unsigned short)id, uid);
     if (flag) {
         float thr = g_f004EBCFC * g_f004EBCFC;
         if (!(obj->Method004899A0(m_2cfd, m_2d01) <= thr)) {
@@ -1765,8 +1793,15 @@ CPair00482A60 CUnk00482A60::Wrap(int *key)
     // Batch 18 R5: parent-first reverted (R4 obj 191, worse
     // than R3 189); fresh lever is the _Y iterator copy
     // below, node-first again.
-    CNode00482A60 *node = m_head->m_parent;
+    // Batch 18 R12: parent declared/loaded first again,
+    // now with the R11 p-aliases-key-slot shape (orig
+    // esi=m_head, eax=[esi+4] root, parent stays esi
+    // through the descent; parent-first in R4 was 191 vs
+    // 185 but that was before the alias removed the
+    // second iterator slot, node-first since R5 stayed
+    // same-size mismatch).
     CNode00482A60 *parent = m_head;
+    CNode00482A60 *node = parent->m_parent;
     // Batch 18 R6: faithful _Tree::insert types -- bool
     // _Left and a single _Where iterator decremented in
     // place (orig one iterator slot shared as decrement
@@ -1978,7 +2013,14 @@ struct CMap00483490 {
             do {
                 Method00482730(node->m_right);
                 node = node->m_left;
-                Helper004A1368(root);
+                // Batch 18 R12: free through the throw()
+                // operator delete at all three 483490 sites
+                // (orig EH state 0 stored once at entry and
+                // -1 before the erase call, no state stores
+                // around any free; the plain Helper004A1368
+                // decl leaves each free potentially-throwing,
+                // 232 vs 231).  Same alias target 0x004a1368.
+                operator delete(root);
                 root = node;
             } while (!node->m_isnil);
         }
@@ -2008,7 +2050,7 @@ struct CMap00483490 {
             (*(CNode00482A60 *volatile *)&m_head)->m_left;
         CNode00482A60 *end = *(CNode00482A60 *volatile *)&m_head;
         Method00482E00(begin, end);
-        Helper004A1368(*(CNode00482A60 *volatile *)&m_head);
+        operator delete(*(CNode00482A60 *volatile *)&m_head);
         m_head = 0;
         m_size = 0;
     }
@@ -2049,7 +2091,7 @@ CUnk00483490::~CUnk00483490()
         do {
             Method00482540(it->m_value);
             if (it->m_value) {
-                Helper004A1368((void *)it->m_value);
+                operator delete((void *)it->m_value);
                 it->m_value = 0;
             }
             CIterInc00483490 tmp(it);
@@ -2099,7 +2141,15 @@ struct CUnk00490520 {
 // Batch 18 R11: volatile key parameter dropped, kbuf
 // aliased onto the key slot below instead (R10 was
 // 181 vs 180).
-CNode00490520 *CUnk00490520::Wrap(CKey00490520 *key)
+// Batch 18 R12: volatile key parameter restored ON TOP
+// of the R11 kbuf-aliases-key-slot shape (orig kcap slot
+// and result slot are the two sub-esp locals, kbuf lives
+// in the key param slot and is reloaded into ECX on the
+// back edge; volatile key alone in R10 was 181 vs 180
+// and the plain-key alias alone in R11 collapsed to
+// 166 vs 180 -- the combination is untried; top-level
+// volatile is not mangled).
+CNode00490520 *CUnk00490520::Wrap(CKey00490520 *volatile key)
 {
     // Round 9: node declared before result (orig node=EBP
     // pushed first, result in the stack slot, kcap reload
@@ -2275,15 +2325,22 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b, int c, int d,
     elem->m_c = c;
     elem->m_10 = d;
     elem->m_14 = e;
+    // Batch 18 R12: f/g loaded into named locals at the
+    // orig points (orig load h into AL, store e, load f
+    // into DX, store h, load g into AX, store m_19=-1,
+    // then store f/g; R11 sequenced only the -1 store
+    // and stayed 209 vs 208).
+    unsigned short fv = f;
     elem->m_18 = h;
+    unsigned short gv = g;
     // Batch 18 R11: m_19 = -1 sequenced between the h
     // store and the f/g stores (orig loads f into DX
     // and g into AX, stores m_19 = -1, then stores
     // f/g; f/g/-1 source order in R10 stored -1 after
     // f/g with an extra reload, 209 vs 208).
     elem->m_19 = -1;
-    elem->m_1d = f;
-    elem->m_1f = g;
+    elem->m_1d = fv;
+    elem->m_1f = gv;
     m_8400[id] = 1;
     Method00487CE0(id);
     return id;
@@ -2570,7 +2627,14 @@ CUnk00492E90::CUnk00492E90(char *s, int a, int c, unsigned char d,
     int av = a;
     int cv = c;
     m_1341 = av;
-    m_1349 = e;
+    // Batch 18 R12: e loaded into a named local between
+    // the a store and the e store (orig loads a/c up
+    // front, stores a, loads e, stores e, cmp d/sete/inc
+    // al, stores c from ECX, loads f, pop esi, then the
+    // byte/f stores; direct m_1349 = e in R11 stayed
+    // 199 vs 197).
+    int ev = e;
+    m_1349 = ev;
     // Batch 18 R5: named flag local (orig cmp d/sete/inc
     // al, store c from ECX, load f into ECX, pop esi, then
     // 1351/1352/1353/f stores; R4 inline 1351 expression

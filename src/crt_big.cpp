@@ -228,6 +228,17 @@ extern __declspec(dllimport) int __stdcall Import004B2170CB(
 // both CompareString sites); a plain locale can
 // ride a register across the dispatch.  extern "C"
 // symbol unchanged.
+// B18R12: volatile src1 too (obj 895 vs orig 900,
+// -5; R11 volatile locale inert at 895).  Orig
+// pushes src1 from its home slot at both
+// MultiByteToWideChar sites and the convertcp
+// site, reloads it for the LeadByte byte load
+// (mov ecx,[ebp+0x10] / mov cl,[ecx]) and stores
+// converted1 back to the slot; a plain src1 can
+// ride a callee-saved register across the wide
+// path and drop that slot traffic.  src2 stays
+// plain (bounded sites).  extern "C" symbol
+// unchanged.
 // B18R10: volatile cp too (R9 volatile len1/len2
 // moved obj 892 -> 895 vs orig 900).  Orig keeps cp
 // in its home slot as well (cmp [ebp+0x20],edi /
@@ -237,7 +248,7 @@ extern __declspec(dllimport) int __stdcall Import004B2170CB(
 // drops that push-from-slot shape.  extern "C"
 // symbol unchanged.
 extern "C" int __crtCompareStringA(volatile int locale, int flags,
-                                   const char *src1,
+                                   const char *volatile src1,
                                    volatile int len1,
                                    const char *src2,
                                    volatile int len2,
@@ -513,15 +524,13 @@ extern "C" int _output(CFileCB *stream, const char *format,
     int precision;
     const char *text;
     int textlen;
-    // B18R11: volatile charsout.  R10 volatile cap was
-    // inert (obj code still 2008 vs orig 2010, 2042
-    // judged with jump table).  Orig tests charsout
-    // from its slot in the loop head (cmp [ebp-0x4c],0)
-    // and returns it from the slot (mov eax,[ebp-0x4c]);
-    // the address-taken plain int can still cache the
-    // value in a register for those two reads.  Casts
-    // at the helper sites keep the int* convention.
-    volatile int charsout;
+    // B18R12: revert R11 volatile charsout -- it
+    // regressed obj code 2008 -> 2003 vs orig 2010
+    // (2042 judged with jump table); the plain
+    // address-taken int already owns the orig slot
+    // cmp/return shape.  Casts at the helper sites
+    // below are now plain &charsout.
+    int charsout;
     char prefix[2];
     int prefixlen;
     int width;
@@ -539,7 +548,16 @@ extern "C" int _output(CFileCB *stream, const char *format,
     // the __cfltcvt call; a plain cap can ride a
     // register across the switch.
     volatile int cap;
-    int state;
+    // B18R12: volatile state (on the charsout revert
+    // above, obj code 2003 vs orig 2010).  Orig
+    // stores state to its slot [ebp-0x70] after the
+    // transition-table load, compares it against 7
+    // from the register, and reloads it at the loop
+    // tail (mov ecx,[ebp-0x70]); a plain int can
+    // stay in ecx across the switch and drop the
+    // slot store/reload pair.  Bounded: one store,
+    // one switch read per iteration.
+    volatile int state;
     // Orig prefix is 2 bytes (only [0]/[1] ever written;
     // prefix[8] cost a whole extra frame slot, round 6).
     char buffer[512];
@@ -677,10 +695,10 @@ extern "C" int _output(CFileCB *stream, const char *format,
             if (((unsigned char *)g_004EC850CB)[(unsigned char)ch * 2 +
                                                 1] &
                 0x80) {
-                writeCharCB(stream, ch, (int *)&charsout);
+                writeCharCB(stream, ch, &charsout);
                 ch = *format++;
             }
-            writeCharCB(stream, ch, (int *)&charsout);
+            writeCharCB(stream, ch, &charsout);
             break;
         case 7:                        // ST_TYPE
             switch (ch) {
@@ -913,10 +931,10 @@ extern "C" int _output(CFileCB *stream, const char *format,
                 }
                 padding = width - prefixlen - textlen;
                 if ((flags & 0xc) == 0)
-                    writeMultiCharCB((int *)&charsout, ' ', padding, stream);
-                writeStringCB(prefix, stream, (int *)&charsout, prefixlen);
+                    writeMultiCharCB(&charsout, ' ', padding, stream);
+                writeStringCB(prefix, stream, &charsout, prefixlen);
                 if ((flags & 8) && (flags & 4) == 0)
-                    writeMultiCharCB((int *)&charsout, '0', padding, stream);
+                    writeMultiCharCB(&charsout, '0', padding, stream);
                 if (wideflag) {
                     const unsigned short *wp =
                         (const unsigned short *)text;
@@ -928,13 +946,13 @@ extern "C" int _output(CFileCB *stream, const char *format,
                         wp++;
                         if (n <= 0)
                             break;
-                        writeStringCB(tmpbuf, stream, (int *)&charsout, n);
+                        writeStringCB(tmpbuf, stream, &charsout, n);
                     }
                 } else {
-                    writeStringCB(text, stream, (int *)&charsout, textlen);
+                    writeStringCB(text, stream, &charsout, textlen);
                 }
                 if (flags & 4)
-                    writeMultiCharCB((int *)&charsout, ' ', padding, stream);
+                    writeMultiCharCB(&charsout, ' ', padding, stream);
             }
         freemem:
             if (mallocbuf != 0) {
@@ -1034,7 +1052,18 @@ extern "C" int _input(CFileCB *stream,
     // the conversion switch and drop the slot
     // inc/reload pairs.
     volatile int nassigned;
-    int widthflag;
+    // B18R12: volatile widthflag (on the assigned
+    // revert above, obj 3494 vs orig 3452; plain
+    // base was 3429).  Orig keeps widthflag in its
+    // frame slot (-0x1b4: zero store at conversion
+    // init, inc dword slot in the flag loop, mov
+    // ecx,slot at the width check, cmp slot,0 at
+    // the c/float/string/digit tests, mov slot,1
+    // in the c arm); a plain int can cache in a
+    // register across the conversion switch and
+    // drop the slot inc/cmp shape.  Int volatile,
+    // like nassigned (R10, +3), not a byte flag.
+    volatile int widthflag;
     void *pointer;
     unsigned __int64 llvalue;
     char negative_rangeset;
@@ -1043,16 +1072,12 @@ extern "C" int _input(CFileCB *stream,
     char lastchar;
     char negative;
     char widechar;
-    // B18R11: volatile assigned.  R10 volatile
-    // nassigned moved obj 3426 -> 3429 vs orig 3452.
-    // Orig keeps assigned in its byte slot (zero store
-    // at entry, inc/dec byte slot at next_conversion
-    // and the default arm, cmp byte slot at the EOF
-    // return test); a plain char can cache in a
-    // register across the conversion switch and drop
-    // the slot inc/dec/test shape.  Bounded sites,
-    // unlike charsread/width slot traffic everywhere.
-    volatile char assigned;
+    // B18R12: revert R11 volatile assigned -- it
+    // regressed obj 3429 -> 3494 vs orig 3452 (+65);
+    // the plain char already owns the orig byte-slot
+    // inc/dec/test shape at next_conversion, the
+    // default arm and the EOF return test.
+    char assigned;
     register int ch;
     char suppress;
     char longflag;

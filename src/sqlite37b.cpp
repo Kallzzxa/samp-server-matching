@@ -136,15 +136,18 @@ struct CUnk0040DA70 {
 // convention assignment for that order, not (type,buf,
 // out).  Mangling ?Func0040DA70_37C@@YAHPBEIPAU
 // CUnk0040DA70@@@Z (coordinator row update).
-// B18R11: optimize("y",on) scoped to DA70 only
-// (upstream param order R10, loop caller R9, token
-// source R8, register hints R7 all 508/484, type
-// stack-seated in ebp with push/pop case exits).
-// Forcing frame-pointer omission removes the ebp
-// frame type seats in, so the static convention
-// should seat eax=type (orig mov ebx,eax) /
-// ecx=buf / esi=out.  Mangling unchanged.
-#pragma optimize("y", on)
+// B18R11 optimize("y",on) was inert (508/484):
+// dropped.  B18R12: sole caller again -- the R9
+// loop-shaped second caller is deleted below,
+// leaving only the combined Anchor37F4_37B sum
+// calling DA70 in the R10 upstream parameter order
+// (buf, type, out).  Upstream order was only ever
+// judged with two callers, sole caller only with
+// the old (type, buf, out) order; the static-
+// convention inference over one call site should
+// seat eax=type (orig mov ebx,eax) / ecx=buf /
+// esi=out instead of stack-seating type in ebp.
+// Mangling unchanged.
 static int Func0040DA70_37C(const unsigned char *buf,
                             unsigned int type,
                             CUnk0040DA70 *out)
@@ -223,7 +226,6 @@ static int Func0040DA70_37C(const unsigned char *buf,
         return out->m_18;
     }
 }
-#pragma optimize("", on)
 
 
 
@@ -441,24 +443,6 @@ int Anchor37F4_37B(void *p, int i)
            Dummy00410A30_37B((const char *)p, &token) +
            Dummy0041C8B0_37B(i, p, p, p, p, i, p, i, i) +
            token;
-}
-
-// B18R9: second, loop-shaped caller for DA70 (combined
-// sum anchor + token-sourced type R8, register params
-// R7 all 508/484, type stack-seated in ebp).  A caller
-// that feeds type from a loop counter with buf/out
-// live across iterations changes the static-convention
-// inference so type takes eax (orig mov ebx,eax),
-// buf ecx, out esi.  Combined anchor and the matched
-// 419820 anchor below are untouched; mangling unchanged.
-int Anchor37B_DA70Loop(void *p, int i)
-{
-    int total = 0;
-    for (int k = 0; k < i; k++)
-        total += Func0040DA70_37C((const unsigned char *)p,
-                                  (unsigned int)k,
-                                  (CUnk0040DA70 *)p);
-    return total;
 }
 
 // Matched 419820 dedicated caller -- unchanged since R6,

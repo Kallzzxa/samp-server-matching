@@ -105,12 +105,35 @@
  * blk,[blk+const] + add z,blk vs lea z + add slot),
  * size 7195; if a copy materializes per S round or
  * ndiff stays 163, consumer shape is canonicalized
+ * too and this is a permuter wall.
+ * Batch-18 round 12 (obj 7195 = orig, first diff
+ * +0x7b2): round-11 consumer shape was inert (same
+ * size, cluster unchanged), so it is kept as the
+ * exact-size baseline and the perturbation moves to
+ * the BLK store destination: in the 11 S rounds the
+ * block[i&15] store is written through scalar
+ * reference aliases b3/b8/b0 (BLKF stores block[3],
+ * BLKS block[8], BLKL block[0] -- the same b0 alias
+ * that already supplies the disp0 read term, so
+ * BLKL now reads and writes through one alias).
+ * Every prior lever perturbed the xor read terms,
+ * the add consumer, statement order or qualifiers;
+ * the store node's IL shape (array subscript
+ * base+disp vs reference deref) is the one node in
+ * the round never varied, and orig schedules that
+ * store as its own phase (round 19: xor chain, rol,
+ * [eax+0xc] store, slot add, disp0 term last).
+ * b0's precedent says a reference alias folds to
+ * [eax] addressing without materializing (exact
+ * size kept since round 1), so size should stay
+ * 7195; if b3/b8 materialize address slots or
+ * ndiff stays 163, store shape is canonicalized
  * too and this is a permuter wall. */
-#define BLKF(i) (block[i&15] = ROL(b0 ^ block[(i+8)&15] ^ \
+#define BLKF(i) (b3 = ROL(b0 ^ block[(i+8)&15] ^ \
                                    block[(i+2)&15] ^ block[i&15],1))
-#define BLKS(i) (block[i&15] = ROL(block[(i+13)&15] ^ b0 ^ \
+#define BLKS(i) (b8 = ROL(block[(i+13)&15] ^ b0 ^ \
                                    block[(i+2)&15] ^ block[i&15],1))
-#define BLKL(i) (block[i&15] = ROL(block[(i+13)&15] ^ block[(i+8)&15] ^ \
+#define BLKL(i) (b0 = ROL(block[(i+13)&15] ^ block[(i+8)&15] ^ \
                                    block[(i+2)&15] ^ b0,1))
 /* Batch-18 round-3 variants: BLK result materialized into the
  * named local blk before the z += statement (see note below).
@@ -413,6 +436,8 @@ void SHA1::Transform(unsigned long * const state,
     unsigned long * const block = this->block;
     register unsigned long a, b, c, d, e;
     unsigned long &b0 = block[0];
+    unsigned long &b3 = block[3];
+    unsigned long &b8 = block[8];
     /* Batch 18 round 3: /G7 verdict + blk local. /G7 (on
        this row since round 1, confounded with the round-1
        b0 reference and round-2 register/const hints) shrank

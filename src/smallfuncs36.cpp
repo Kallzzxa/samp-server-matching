@@ -1400,6 +1400,17 @@ __declspec(noinline) static void *Func004A974D(
     void *pCatch, int a, void *b, void *c, int d)
 {
     (void)dummyEdx;
+    // B18R12: register est alias claimed before every
+    // other local (plain result R11, barrier R9,
+    // slot-order decls R7/R8, comma R4, volatile
+    // params R3 all same-size 452, edi/esi param loads
+    // scheduled ahead of mov ebx,ecx).  The alias is
+    // the first live range in the function, so ebx is
+    // claimed for est before the pCatch/pExcept loads
+    // (orig mov ebx,ecx / mov edi,[ebp+0xc] / mov
+    // esi,[ebp+8] / mov [ebp-0x20],ebx).  EH shape and
+    // mangling unchanged.
+    register void *estReg = est;
     char frameBuf[8];
     // Rounds 6-8 (flag-at-declaration, result-first
     // assignment, estSaved copy) all scheduled the edi/esi
@@ -1443,7 +1454,7 @@ __declspec(noinline) static void *Func004A974D(
     // slot order).  The initializer sequences the est
     // read at the declaration point, before flag/saved
     // Catch, so mov ebx,ecx precedes the param loads.
-    void *result = est;
+    void *result = estReg;
     // B18R9: compiler barrier after the result claim
     // (slot-order decls R7, initializer R8, comma R4,
     // volatile params R3 all same-size with edi/esi

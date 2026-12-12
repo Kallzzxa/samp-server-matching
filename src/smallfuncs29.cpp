@@ -211,11 +211,11 @@ __declspec(noinline) static void Func00401240(int len,
     // Round 8: c is a register char (orig mov BL,[EDI+EAX-1] /
     // and EBX,0x7f; int c with mask at the load same-size).
     register char c;
-    // Round 11: tail is volatile (orig tail homed in the
-    // [ESP+4] slot, mov [ESP+4],EBP zero store at entry,
-    // mov EBX,[ESP+0xc] load / mov [ESP+0xc],EBX store
-    // around each queue insert; plain tail same-size).
-    volatile int tail = sp;
+    // Round 12: volatile tail reverted (R11 obj 222 vs
+    // orig 214, +8; plain tail was same-size 214, orig
+    // tail slot [ESP+4]/[ESP+0xc] load-store around the
+    // queue insert comes from the frame layout alone).
+    int tail = sp;
     while (len > 0) {
         value = 0;
         shift = 0;
@@ -386,7 +386,11 @@ int Func00401320(CAmx29 *amx, char *hdr)
             // m_20 = m_24 field-copy form obj 223 vs 222).
             int has = amx->m_8;
             int stk2 = stk;
-            amx->m_18 = amx->m_1c;
+            // Round 12: m_18 from hlw directly (orig
+            // mov EAX,ECX hlw copy / mov [EBX+0x18],EAX;
+            // field-copy amx->m_1c obj 223 vs orig 222,
+            // the extra byte is the m_1c reload).
+            amx->m_18 = hlw;
             amx->m_24 = stk;
             amx->m_20 = stk2;
             if (!has)
@@ -578,7 +582,14 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
             // after; inline w-i with i=w obj 189 vs 182,
             // w kept live across the memset).
             {
-                int count = w - i;
+                // Round 12: count is a reference alias of
+                // w, mutated in place (orig sub EBX,ESI
+                // count in the w register, mov ECX,EBX /
+                // count slot store / EDX=count across REP,
+                // add ESI,EAX after; separate named count
+                // obj 195 vs orig 182, +6 over inline).
+                int &count = w;
+                count -= i;
                 memset(i + buf, pad, count);
                 i += count;
             }
@@ -681,8 +692,13 @@ __declspec(noinline) static int Func00403D30(int *state, char *sign,
             return 0;
         }
         return 1;
+    // Round 12: explicit default arm inside the switch
+    // (orig default block xor EAX,EAX / pop EBP / ret at
+    // the function tail after case 3; trailing return 0
+    // after the switch same-size mismatch).
+    default:
+        return 0;
     }
-    return 0;
 }
 
 // 0x004041B0: find value or negated value (edi = array, ebx = count,
@@ -958,7 +974,12 @@ int Func00405770(void *amx, void *nodep)
     // push; hoisted pack local same-size mismatch).
     // Round 10: de-hoist reverted (obj 204 vs orig 185,
     // R9 regression); pack hoisted local restored.
-    int pack = node->m_10;
+    // Round 12: size loaded/tested before pack (orig
+    // mov EBX,[ESI+0xc] / test EBX / push EDI / jle zero,
+    // then mov EAX,[ESI+0x10] pack test / shl EBX,2;
+    // pack hoisted before the size load obj 204 vs 185,
+    // R9 full de-hoist also 204 -- this keeps one pack
+    // local, only its load moves after the size test).
     size = node->m_c;
     // Round 6: shared zero epilogue (orig push EDI before
     // the size test, jle to the common return-0 epilogue
@@ -966,6 +987,8 @@ int Func00405770(void *amx, void *nodep)
     // the epilogue, obj 204 vs orig 185).
     if (size <= 0)
         goto zero;
+    {
+    int pack = node->m_10;
     // Round 11: shift form (orig shl EBX,2 on the pack
     // arm; size *= 4 obj 204 vs orig 185).
     if (pack)
@@ -988,6 +1011,7 @@ int Func00405770(void *amx, void *nodep)
             return n;
         }
         return Helper00404EF0(cell, (void *)node->m_4, size, 1);
+    }
     }
 fail:
     Helper004030F0(amx, 10);
@@ -1100,7 +1124,12 @@ int Func004062F0(void *amx, void *nodep)
     // reloaded for the clamp store, mov EDX,[len] into
     // 0x406100 and mov EAX,[len] at return; plain ref
     // obj 160 vs orig 168).
-    volatile int &len = *(volatile int *)&nodep;
+    // Round 12: len plain reference again, cell/cell2
+    // volatile kept (orig addr lea uses EAX clamped-len
+    // value, no len reload before 0x4061c0, reloads only
+    // after the calls into 0x406100/at return; volatile
+    // len + src/dst temps obj 162 vs orig 168).
+    int &len = *(int *)&nodep;
     int result;
     Helper00403100(amx2, node->m_8, (int **)&cell);
     Helper004031D0((int)cell, (int *)&len);
@@ -1250,7 +1279,11 @@ int Func00406850(void *amx, void *nodep)
             // dst pointer in EAX across the test; direct
             // *Func00406170 store same-size mismatch).
             {
-                char *dst = Func00406170(i, (char *)cell);
+                // Round 12: register dst (orig mov EAX,ESI
+                // / call 0x406170 / test BL,BL / mov
+                // [EAX],BL, dst in EAX across the test;
+                // plain named dst same-size mismatch).
+                register char *dst = Func00406170(i, (char *)cell);
                 *dst = c;
             }
         } while (c);
@@ -1409,8 +1442,13 @@ __declspec(noinline) static int Func00406D10(int len, char *volatile dstp,
                 c = s[1] << 2;
             }
         }
+        // Round 12: a output inverted, via ECX in orig
+        // (and EDX,0x3f / mov ECX,0x60 / jz store /
+        // lea ECX,[EDX+0x20]; b/c/d and the header use
+        // the jnz-add / mov 0x60 form -- unified ternary
+        // for a obj 249 vs orig 242).
         t = a & 0x3f;
-        *dst++ = (char)(t ? t + 0x20 : 0x60);
+        *dst++ = (char)(t == 0 ? 0x60 : t + 0x20);
         t = b & 0x3f;
         *dst++ = (char)(t ? t + 0x20 : 0x60);
         if (n > 1) {
@@ -1507,6 +1545,12 @@ __declspec(noinline) static int Func004083A0(char *volatile strp)
         // DL instead of orig CL).
         next = str + 2;
         do {
+            // Round 12: ch reloaded at the loop head
+            // (orig mov DL,[ESI] at 0x4083d2 every
+            // iteration, on top of the mov DL,[ESI+1]
+            // bottom preload/test; preload-only form
+            // same-size mismatch).
+            ch = *src;
             if (ch == quote) {
                 if (*next != quote)
                     break;

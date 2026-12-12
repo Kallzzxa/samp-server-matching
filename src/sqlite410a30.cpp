@@ -77,7 +77,16 @@ static int Helper00410990_37C(const char *z, int len)
 static int Func00410A30_37C(register const char *z,
                             int *token)
 {
-    register const char *zz = z;
+    // B18R12: no zz alias -- z used directly
+    // (dummy params dropped R11, helper-before R10,
+    // register c/i R9, register z R8 all inert
+    // 1726/1710, z seated edx).  The zz copy gives
+    // the allocator a second live range for the
+    // string pointer, seating the parameter in edx
+    // and zz in ebx; with one live range the static
+    // convention should seat z itself in eax (orig
+    // mov ebx,eax, tokenType stack-seated in ebp).
+    // Mangling unchanged.
     // B18R9: register hints on c/i (register z param R8,
     // parser-loop anchor R7 all inert 1726/1710, z in
     // edx).  Orig seats c in esi (movzx esi,byte [ebx])
@@ -86,20 +95,20 @@ static int Func00410A30_37C(register const char *z,
     // instead of the z convention.  Mangling unchanged.
     register int c;
     register int i;
-    c = (unsigned char)zz[0];
+    c = (unsigned char)z[0];
     switch (c) {
     case '\t': case '\n': case '\f': case '\r': case ' ':
         i = 1;
-        while (CT37C(zz[i]) & 1)
+        while (CT37C(z[i]) & 1)
             i++;
         *token = 0x95;
         return i;
     case '-':
-        if (zz[1] == '-') {
+        if (z[1] == '-') {
             i = 2;
-            c = (unsigned char)zz[2];
+            c = (unsigned char)z[2];
             while (c && c != '\n') {
-                c = (unsigned char)zz[i + 1];
+                c = (unsigned char)z[i + 1];
                 i++;
             }
             *token = 0x95;
@@ -123,15 +132,15 @@ static int Func00410A30_37C(register const char *z,
         *token = 0x58;
         return 1;
     case '/':
-        if (zz[1] == '*' && zz[2]) {
+        if (z[1] == '*' && z[2]) {
             i = 3;
-            c = (unsigned char)zz[2];
+            c = (unsigned char)z[2];
             for (;;) {
-                if (c == '*' && zz[i] == '/') {
+                if (c == '*' && z[i] == '/') {
                     i++;
                     break;
                 }
-                c = (unsigned char)zz[i];
+                c = (unsigned char)z[i];
                 if (!c)
                     break;
                 i++;
@@ -146,23 +155,23 @@ static int Func00410A30_37C(register const char *z,
         return 1;
     case '=':
         *token = 0x4c;
-        return 1 + (zz[1] == '=');
+        return 1 + (z[1] == '=');
     case '<':
-        if (zz[1] == '=') { *token = 0x4e; return 2; }
-        if (zz[1] == '>') { *token = 0x4b; return 2; }
-        if (zz[1] == '<') { *token = 0x54; return 2; }
+        if (z[1] == '=') { *token = 0x4e; return 2; }
+        if (z[1] == '>') { *token = 0x4b; return 2; }
+        if (z[1] == '<') { *token = 0x54; return 2; }
         *token = 0x4f;
         return 1;
     case '>':
-        if (zz[1] == '=') { *token = 0x50; return 2; }
-        if (zz[1] == '>') { *token = 0x55; return 2; }
+        if (z[1] == '=') { *token = 0x50; return 2; }
+        if (z[1] == '>') { *token = 0x55; return 2; }
         *token = 0x4d;
         return 1;
     case '!':
-        *token = (zz[1] == '=') ? 0x4b : 0x94;
+        *token = (z[1] == '=') ? 0x4b : 0x94;
         return 2;
     case '|':
-        if (zz[1] == '|') { *token = 0x5b; return 2; }
+        if (z[1] == '|') { *token = 0x5b; return 2; }
         *token = 0x53;
         return 1;
     case ',':
@@ -176,15 +185,15 @@ static int Func00410A30_37C(register const char *z,
         return 1;
     case '"': case '\'': case '`':
         i = 1;
-        c = (unsigned char)zz[1];
+        c = (unsigned char)z[1];
         if (c) {
             for (;;) {
-                if (c == (unsigned char)zz[0]) {
-                    if ((unsigned char)zz[i + 1] != (unsigned char)zz[0])
+                if (c == (unsigned char)z[0]) {
+                    if ((unsigned char)z[i + 1] != (unsigned char)z[0])
                         break;
                     i++;
                 }
-                c = (unsigned char)zz[i + 1];
+                c = (unsigned char)z[i + 1];
                 i++;
                 if (!c)
                     break;
@@ -201,7 +210,7 @@ static int Func00410A30_37C(register const char *z,
         *token = 0x1a;
         return i + 1;
     case '.':
-        if (!(CT37C(zz[1]) & 4)) {
+        if (!(CT37C(z[1]) & 4)) {
             *token = 0x76;
             return 1;
         }
@@ -211,36 +220,36 @@ static int Func00410A30_37C(register const char *z,
     number37C:
         *token = 0x81;
         i = 0;
-        while (CT37C(zz[i]) & 4)
+        while (CT37C(z[i]) & 4)
             i++;
-        if (zz[i] == '.') {
+        if (z[i] == '.') {
             i++;
-            while (CT37C(zz[i]) & 4)
+            while (CT37C(z[i]) & 4)
                 i++;
             *token = 0x82;
         }
-        if (zz[i] == 'e' || zz[i] == 'E') {
-            if ((CT37C(zz[i + 1]) & 4) ||
-                ((zz[i + 1] == '+' || zz[i + 1] == '-') &&
-                 (CT37C(zz[i + 2]) & 4))) {
+        if (z[i] == 'e' || z[i] == 'E') {
+            if ((CT37C(z[i + 1]) & 4) ||
+                ((z[i + 1] == '+' || z[i + 1] == '-') &&
+                 (CT37C(z[i + 2]) & 4))) {
                 i += 2;
-                while (CT37C(zz[i]) & 4)
+                while (CT37C(z[i]) & 4)
                     i++;
                 *token = 0x82;
             }
         }
-        if (CT37C(zz[i]) & 0x46) {
+        if (CT37C(z[i]) & 0x46) {
             i++;
             *token = 0x94;
-            while (CT37C(zz[i]) & 0x46)
+            while (CT37C(z[i]) & 0x46)
                 i++;
         }
         return i;
     case '[':
         i = 1;
-        c = (unsigned char)zz[0];
+        c = (unsigned char)z[0];
         while (c != ']') {
-            c = (unsigned char)zz[i];
+            c = (unsigned char)z[i];
             if (!c)
                 break;
             i++;
@@ -250,15 +259,15 @@ static int Func00410A30_37C(register const char *z,
     case '?':
         *token = 0x85;
         i = 1;
-        if (CT37C(zz[1]) & 4) {
-            while (CT37C(zz[i]) & 4)
+        if (CT37C(z[1]) & 4) {
+            while (CT37C(z[i]) & 4)
                 i++;
         }
         return i;
     case '#':
-        if (CT37C(zz[1]) & 4) {
+        if (CT37C(z[1]) & 4) {
             i = 1;
-            while (CT37C(zz[i]) & 4)
+            while (CT37C(z[i]) & 4)
                 i++;
             if (i > 1) {
                 *token = 0x84;
@@ -271,7 +280,7 @@ static int Func00410A30_37C(register const char *z,
         int nId = 0;
         *token = 0x85;
         i = 1;
-        c = (unsigned char)zz[1];
+        c = (unsigned char)z[1];
         if (!c) {
             *token = 0x94;
             return 1;
@@ -283,7 +292,7 @@ static int Func00410A30_37C(register const char *z,
                 if (nId <= 0)
                     break;
                 for (;;) {
-                    c = (unsigned char)zz[i + 1];
+                    c = (unsigned char)z[i + 1];
                     i++;
                     if (!c || (CT37C(c) & 1)) {
                         if (c == ')')
@@ -297,12 +306,12 @@ static int Func00410A30_37C(register const char *z,
                         goto varDone37C;
                     }
                 }
-            } else if (c == ':' && zz[i + 1] == ':') {
+            } else if (c == ':' && z[i + 1] == ':') {
                 i++;
             } else {
                 break;
             }
-            c = (unsigned char)zz[i + 1];
+            c = (unsigned char)z[i + 1];
             i++;
             if (!c)
                 break;
@@ -313,14 +322,14 @@ static int Func00410A30_37C(register const char *z,
         return i;
     }
     case 'X': case 'x':
-        if (zz[1] == '\'') {
+        if (z[1] == '\'') {
             *token = 0x83;
             i = 2;
-            c = (unsigned char)zz[2];
+            c = (unsigned char)z[2];
             while (c && c != '\'') {
                 if (!(CT37C(c) & 8))
                     *token = 0x94;
-                c = (unsigned char)zz[i + 1];
+                c = (unsigned char)z[i + 1];
                 i++;
             }
             if ((i & 1) == 0 && c)
@@ -331,14 +340,14 @@ static int Func00410A30_37C(register const char *z,
         goto identifier37C;
     default:
     identifier37C:
-        if (!(CT37C(zz[0]) & 0x46)) {
+        if (!(CT37C(z[0]) & 0x46)) {
             *token = 0x94;
             return 1;
         }
         i = 1;
-        while (CT37C(zz[i]) & 0x46)
+        while (CT37C(z[i]) & 0x46)
             i++;
-        *token = Helper00410990_37C(zz, i);
+        *token = Helper00410990_37C(z, i);
         return i;
     }
 }

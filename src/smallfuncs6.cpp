@@ -280,12 +280,19 @@ struct CSub00490A40 {
     // ecx,edi / m_buf[0]=0 / call: the volatile byte
     // store may sink past the arg push + ecx=edi while
     // the plain m_14 store stays ahead of push ebp.
-    volatile char m_buf[16];
+    // B18R12: volatile swapped from m_buf to m_14
+    // (volatile m_buf + param order R11 same size,
+    // diff; volatile m_14 was pre-mem-init R1).
+    // Orig push 0 / [edi+18]=15 / [edi+14]=0 / push
+    // ebp / mov ecx,edi / byte [edi+4]=0: volatile
+    // m_14 anchors its store before push ebp while
+    // the plain byte store sinks past push+ecx.
+    char m_buf[16];
     // Round 6: m_14/m_18 volatile so the init stores act as a
     // scheduling barrier (orig push 0 / stores m_18=15,m_14=0 /
     // push ebp / mov ecx,edi / m_buf[0]=0; plain fields let the
     // push ebp + ecx=edi hoist ahead of both stores).
-    int m_14;
+    volatile int m_14;
     // B18R8: plain m_18 (volatile m_18 + mem-init
     // R7 same size, diff). Orig push 0 / m_18=15 /
     // m_14=0 / push ebp / mov ecx,edi / m_buf[0]=0:
@@ -1058,13 +1065,20 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     // spans the loop may keep the body reload in eax
     // and the bottom prefetch in esi.
     CNode00407D30 *next;
-    while (*pp) {
+    // B18R12: for-form pp+next, advance in the
+    // increment (while pp+next R10/R11 same size,
+    // diff; for forms were without pp+next). Orig
+    // lea eax,[ecx+c] / push esi / cmp [eax],0 entry,
+    // mov eax,[eax] / cmp eax,edx body, mov ecx,eax /
+    // mov esi,[ecx+c] prefetch test / lea eax,[ecx+c]
+    // / jnz: the for rotation puts the pp reseat in
+    // the increment, as the bottom lea/test pair.
+    for (; *pp; pp = &p->m_c) {
         next = *pp;
         if (next == node) {
             break;
         }
         p = next;
-        pp = &p->m_c;
     }
     if (p->m_c == node) {
         p->m_c = node->m_c;
@@ -1186,9 +1200,18 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
     // loop: binding arr as a reference to p->m_c may
     // keep the field value in ecx with p in edx and
     // no callee-saved spill for arr.
+    // B18R12: i declared before arr, assigned after
+    // the arr[0] store (register v R11 obj 77 vs
+    // orig 71; arr-first in every prior form). Orig
+    // ecx=[edx+c] / [ecx]=1000000 / eax=[edx+4] with
+    // ecx=arr, edx=p, eax=i throughout and esi only
+    // shrink-wrapped in loop 2: i-first declaration
+    // may claim eax priority and leave ecx for arr
+    // instead of a callee-saved arr.
+    int i;
     int *arr = p->m_c;
     arr[0] = 1000000;
-    int i = p->m_4;
+    i = p->m_4;
     if (i >= 5) {
         do {
             arr[i] = 5;
@@ -1907,7 +1930,6 @@ void CUnk0046A580::PushBack(const int &value)
     // eax=m_c-esi sar2 / cmp edx,eax / jnc slow:
     // begin is a named local kept in esi across both
     // ternary computations, adding push/pop esi.
-    int *begin = m_4;
     // B18R10: begin AND end locals with const-ref value
     // (begin-only + const ref R9 obj 74 vs orig 77;
     // end+v pre-const-ref 76, end-only 77 reg-swapped).
@@ -1917,7 +1939,6 @@ void CUnk0046A580::PushBack(const int &value)
     // [ecx+8] / push edx/1/eax: end live into both arms
     // reserves eax, begin keeps esi (push/pop), and the
     // reference value loads into edx in each arm.
-    int *end = m_8;
     // B18R11: named size/cap locals materialised
     // before the branch (begin+end+inline ternaries
     // R10 obj 68 vs orig 77: the condition collapsed
@@ -1926,8 +1947,17 @@ void CUnk0046A580::PushBack(const int &value)
     // sar2 / cmp edx,eax / jnc slow: both diffs are
     // computed values in edx/eax, as named locals
     // evaluated before the test should force.
-    int size = !begin ? 0 : end - begin;
-    int cap = begin ? m_c - begin : 0;
+    // B18R12: size/cap via Size()/Capacity() methods,
+    // no begin/end locals before the branch (named
+    // size/cap from begin/end R11 still obj 68: the
+    // algebra collapsed). The methods read m_4/m_8/
+    // m_c fields directly, so no end<m_c collapse;
+    // orig esi=m_4 across both diffs, edx=size,
+    // eax=cap, then eax=[ecx+8] rematerialised in
+    // each arm, as an end declared after may sink.
+    int size = Size();
+    int cap = Capacity();
+    int *end = m_8;
     if ((unsigned int)size < (unsigned int)cap) {
         *end = value;
         m_8 = end + 1;

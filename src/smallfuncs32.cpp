@@ -479,6 +479,14 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     // the epilogue at the end (+23).
     if (id < 2000 && m_2014[id] && pool) {
         int i = 0;
+        // B18R12: oid copied from id inside main before
+        // the BESTDIST32 macro overwrites the id arg
+        // slot, loop index reads oid (orig EBX=movzx id
+        // kept across the loop, bestdist imm store to
+        // the dead id slot; R11 macro with loop reading
+        // id itself forced reloads from the overwritten
+        // slot, +6).
+        unsigned short oid = id;
         BESTDIST32 = 100000.0f;
         count = pool->m_30d50;
         if (count >= 0) {
@@ -489,8 +497,8 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
                     CPlayer32 *player =
                         pool->m_25d84[(unsigned short)i];
                     if (player->m_2f95 && player->m_2f95 != 9 &&
-                        ((unsigned char *)player)[0x53d + id]) {
-                        CObj32 *obj = m_3f54[id];
+                        ((unsigned char *)player)[0x53d + oid]) {
+                        CObj32 *obj = m_3f54[oid];
                         float dist = player->Method004840F0(
                             *(float *)obj, *(float *)((char *)obj + 4),
                             *(float *)((char *)obj + 8));
@@ -764,9 +772,13 @@ void CStr32::_Copy(unsigned int newsize, unsigned int oldlen)
         // the assignment (orig handler MOV EAX,newsize /
         // MOV [newcap],EAX / INC EAX / PUSH EAX keeps
         // EAX live; R4 newsize+1 form was +3).
-        newcap = newsize;
         try {
-            NEWPTR32 = Alloc00469A80(newcap + 1);
+            // B18R12: assignment-expression sizing (orig
+            // handler MOV EAX,newsize / MOV [newcap],EAX /
+            // INC EAX / PUSH EAX keeps EAX live; the R5
+            // separate newcap=newsize statement let the
+            // compiler reload newcap for the +1, +3).
+            NEWPTR32 = Alloc00469A80((newcap = newsize) + 1);
         } catch (...) {
             // B18R8: tidy stores spelled inline in orig
             // order cap/size/buf (handler 0x469b8b: delete
@@ -1026,10 +1038,14 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // orig load order (EBX=f[1]/EBP=f[2]/EDI=f[0]);
     // the int[3] array form rotated the L slots at
     // the same size.
-    struct { int f0; int f1; int f2; } fv;
-    fv.f1 = f[1];
-    fv.f2 = f[2];
-    fv.f0 = f[0];
+    // B18R12: fv as register scalar locals decl-init
+    // in orig load order (EBX=f[1]/EBP=f[2]/EDI=f[0],
+    // no frame home); struct/array fv forms rotated
+    // the L slots or rescheduled the e0/ret stores at
+    // the same size.
+    register int f1 = f[1];
+    register int f2 = f[2];
+    register int f0 = f[0];
     L.e0 = e[0];
     e2 = e[2];
     e1 = e[1];
@@ -1056,9 +1072,9 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // stores as through-reference writes.  Store
     // order e0, ret=1, e1, e2 as in orig.
     if (Helper00401710(this, g_sz004BBEE4, &L.idx) == 0) {
-        Helper00401C50(this, fv.f2);
-        Helper00401C50(this, fv.f1);
-        Helper00401C50(this, fv.f0);
+        Helper00401C50(this, f2);
+        Helper00401C50(this, f1);
+        Helper00401C50(this, f0);
         Helper00401C50(this, e2);
         Helper00401C50(this, e1);
         Helper00401C50(this, L.e0);
@@ -1163,8 +1179,13 @@ int Func00470990(void *amx, int *params)
     if ((unsigned short)params[1] < 1000 &&
         g_004FC438->m_8->m_24de4[(unsigned short)params[1]]) {
     g_004FC438->m_40->GetId(&pid, params[1]);
-    ip = pid.m_0;
     {
+        // B18R12: ip store moved adjacent to the
+        // StrParam call (orig MOV [ebp-8],EAX sunk
+        // between the cell LEA/PUSH and the amx load;
+        // storing ip right after GetId scheduled it
+        // before the params[2] load, +2).
+        ip = pid.m_0;
         // B18R2: cell in the params arg slot itself via
         // (int *)&params (matched StrParam shape, orig
         // LEA ECX,[EBP+0xc], params ptr live in EDI for
@@ -1291,19 +1312,24 @@ int Func004717E0(CDef004717E0 *s)
     // SAR EDI,2 sunk to the call; decl-init n in R6
     // folded the numerator copy away, -2).
     int n;
-    int vec[3];
-    vec[1] = s->m_c;
+    // B18R12: vec as a struct with field assigns
+    // (orig vec stores via ESP offsets interleaved
+    // with the arg pushes, vec[1] store last; the
+    // int[3] array form was -2, as if the array base
+    // LEA folded into a push).
+    struct { int v0; int v1; int v2; } vec;
+    vec.v1 = s->m_c;
     // B18R11: n in two steps around the vec[0] store
     // (orig EAX=s->m_0 / ECX=s->m_c / CDQ / AND / ADD /
     // MOV EDI,EAX, vec[0] store after, SAR EDI,2 sunk
     // to the call; one-step n = s->m_0 / 4 folded the
     // numerator copy away, -2).
     n = s->m_0;
-    vec[0] = s->m_8;
+    vec.v0 = s->m_8;
     n /= 4;
-    vec[2] = s->m_10;
+    vec.v2 = s->m_10;
     model = ((CPool004717E0 *)g_004FC438->m_c)
-                ->Create00467530(model, (int)vec, s->m_14,
+                ->Create00467530(model, (int)&vec, s->m_14,
                                  s->m_18, s->m_1c, respawn);
     if ((unsigned short)model != 0 &&
         (unsigned short)model != 0xffff && n >= 9 && s->m_24) {
@@ -1493,12 +1519,17 @@ int Func00473C80(void *amx, int *params)
     // JNC over the first cold block, CMP EAX,0x410 JBE
     // over the second, main after both; else-if main
     // and no-n reloading forms were both +1).
-    unsigned int n = (unsigned int)params[0];
-    if (n < 16) {
+    // B18R12: n a signed int local, unsigned casts
+    // only in the compares (orig MOV EAX,[EDI] /
+    // CMP EAX,0x10 JNC / CMP EAX,0x410 JBE / PUSH EAX
+    // in both cold blocks; the unsigned n local in
+    // R7/R8/R11 was +1).
+    int n = params[0];
+    if ((unsigned int)n < 16) {
         Helper00491FA0(g_sz004BE5C8, n);
         return 0;
     }
-    if (n > 0x410) {
+    if ((unsigned int)n > 0x410) {
         Helper00491FA0(g_sz004BE59C, n);
         return 0;
     }
@@ -1691,13 +1722,20 @@ int Func004756B0(void *amx, int *params)
     // MOVZX EAX,DI epilogue); separate oid early
     // returns (R6) duplicated the epilogue.
     {
-        unsigned short pid = (unsigned short)params[1];
+        // B18R12: pid loaded inside the oid tests
+        // (orig CMP DI,0xffff / CMP DI,2000 / MOV
+        // SI,[ESI+4] / JNC end / CMP SI,1000; loading
+        // pid before the tests hoisted the MOV SI
+        // above the oid compares, +2).
         if ((unsigned short)oid != 0xffff &&
-            (unsigned short)oid < 2000 && pid < 1000) {
-            CObj00475830 *obj = (CObj00475830 *)g_004FC438->m_14
-                ->m_pp[(pid + 1001) * 2000 + (unsigned short)oid];
-            if (obj) {
-                obj->Method0049DFC0(pid);
+            (unsigned short)oid < 2000) {
+            unsigned short pid = (unsigned short)params[1];
+            if (pid < 1000) {
+                CObj00475830 *obj = (CObj00475830 *)g_004FC438->m_14
+                    ->m_pp[(pid + 1001) * 2000 + (unsigned short)oid];
+                if (obj) {
+                    obj->Method0049DFC0(pid);
+                }
             }
         }
     }
@@ -1751,7 +1789,14 @@ int Func00475830(void *amx, int *params)
     // R10 volatile params[1] re-read forced a reload,
     // +5, and a plain id local CSE'd the re-check
     // away).  Signature stays plain PAH.
-    struct { unsigned short id; unsigned short oid; } L;
+    // B18R12: L volatile so the id/oid re-checks
+    // reload from memory and cannot CSE against the
+    // outer guard (orig CMP CX,2000 then CMP
+    // AX,1000, both long JNC to the cold block, id
+    // kept in AX; the plain R11 struct folded the
+    // re-check, -7; volatile params R9 reloaded
+    // every params[] read, +5).
+    volatile struct { unsigned short id; unsigned short oid; } L;
     L.id = (unsigned short)params[1];
     if (L.id >= 1000 || !g_004FC438->m_8->m_24de4[L.id]) {
         return 0;

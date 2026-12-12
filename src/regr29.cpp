@@ -307,8 +307,13 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
         // / lea EDI,rec dead materialisations, pop EDI
         // after, then push 0x10 / lea ECX,rec / push 0 at
         // the send; volatile readback obj 130 vs orig 126).
+        // Round 12: sendrec read back at the send, flags/
+        // len literals kept (orig lea ECX,rec / push ECX
+        // among the send pushes, push 0 / push 0x10
+        // immediates; all-literal form obj 125 vs orig
+        // 126, full volatile readback was 130).
         if (Helper0049F194((void *)g_004ED060, host, size,
-                           0, &rec, 0x10) != -1)
+                           0, sendrec, 0x10) != -1)
             return size;
     }
     return -1;

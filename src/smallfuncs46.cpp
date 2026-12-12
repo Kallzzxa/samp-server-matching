@@ -238,7 +238,18 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     // compares all plateaued at obj 1730 vs orig 1746;
     // a bool comparison result is the form VC7.1
     // materializes as full-dword mov/xor with byte tests.
-    bool was = m_480;
+    // B18R12: volatile was (obj 1743 vs orig 1746,
+    // -3; R11 volatile limit inert at 1743, kept).
+    // Orig loads was as a byte into cl (mov
+    // cl,[ebx+0x480]), stores now from dl, then
+    // tests cl,cl -- the was value is materialised
+    // in a byte register/slot across the now
+    // computation, not folded into the m_480 test.
+    // A plain bool can fold was back into a direct
+    // m_480 compare and drop that byte traffic;
+    // volatile forces the store/test shape at this
+    // single use site.
+    volatile bool was = m_480;
     bool now = m_478 < limit;
     m_480 = now;
     if (now && !was) {
@@ -718,13 +729,32 @@ void Func0049CEA0(CPacket46 *volatile packet)
     // allocated after auth (esp+0x478, frame 0x710 vs orig
     // bsOut esp+0x170 right after bsIn, frame 0x748);
     // flattening may allocate it in declaration order.
-    if (!g_0051C18C_46->IsConnected46(addr) ||
-            playerId > 1000) {
+    // B18R12: separate reject tests (obj 1578 vs
+    // orig 1646, -68; R11 volatile reason inert at
+    // 1578, kept for the byte-slot shape; the R10
+    // goto-out-of-s1 revert stays reverted).  Orig
+    // jumps from each test straight to its outlined
+    // reason store (IsConnected jz / cmp si,1000 ja
+    // -> reason 4 at 0x49d439; version cmp jne /
+    // challenge xor cmp jne -> reason 1 at
+    // 0x49d432), with the modByte reason-3 store
+    // inline; the combined || forms invite one
+    // shared reason store plus a merged jump pair
+    // per check instead of the per-test outlined
+    // arms.
+    if (!g_0051C18C_46->IsConnected46(addr)) {
             reason = 4;
             goto reject;
         }
-        if (version != 0xfde ||
-            (challenge ^ 0xfde) != g_004FC470_46) {
+        if (playerId > 1000) {
+            reason = 4;
+            goto reject;
+        }
+        if (version != 0xfde) {
+            reason = 1;
+            goto reject;
+        }
+        if ((challenge ^ 0xfde) != g_004FC470_46) {
             reason = 1;
             goto reject;
         }
@@ -1145,7 +1175,15 @@ int Func0049E480(unsigned int ip, unsigned short port,
     // orig 0x24 frame.  Mangling unchanged (parameter
     // names are not encoded).
     char *buf;
-    char *ptr;
+    // B18R12: register ptr (size already = orig;
+    // R11 register gameLen inert).  Orig homes ptr
+    // in ebp through the 'c'/'d' loops (mov
+    // ebp,buf / add ebp,11, byte/word/dword stores
+    // and memcpy dest through ebp, ptr-buf from
+    // ebp at the send) while buf is saved to a
+    // slot; a plain char* competes for a frame
+    // slot like buf/pool beside it.
+    register char *ptr;
     // Round 4: pool at function scope, shared by the
     // 'i'/'c'/'d' cases. Obj frame is 0x20 vs orig 0x24
     // (one slot short) and data/len home in EDI/EBX,

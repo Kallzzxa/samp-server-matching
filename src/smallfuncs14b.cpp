@@ -13,7 +13,7 @@
 extern void Helper00408130(void *a, void *b);
 extern void *Helper00407E50(void *p);
 static void Helper0040D1E0(void *p); // EAX = p
-static void *Helper0040FC60(void *p, void *a); // ESI = p, EAX = a (reversed, B18R9)
+static void *Helper0040FC60(void *a, void *p); // EAX = a, ESI = p (B18R12)
 
 // R9: dummy definitions moved BEFORE the callers (were at TU
 // end): with only declarations visible at the call sites VC7.1
@@ -79,9 +79,18 @@ extern void Helper0040FCE0X(void *a, void *field);
 // 34 B; plain shaped reversed noinline dummy kept a
 // stack convention, obj 32 -- register params on the
 // static dummy definition itself not tried before).
-static __declspec(noinline) void *Helper0040FC60(register void *p,
-                                                 register void *a)
+// B18R12: dummy mirrors the real 0x0040fc60 signature/body
+// order -- parameters (a,p) again (R9 reversed order, R10
+// noinline, R11 register params all inert, obj 32 vs orig
+// 34 = missing mov eax,edi, convention EDI=a/ESI=p) and
+// the aa copy of a is the FIRST statement, before the
+// first Helper0040E580 call (real: mov edi,eax before the
+// first call, a itself dead after the copy so it can take
+// EAX; aa born after the first call kept a live across
+// that call, seating it in callee-saved EDI).
+static __declspec(noinline) void *Helper0040FC60(void *a, void *p)
 {
+    void *aa = a;
     // B18R8: shaped field-walking dummy body (mirrors the
     // real 0x40fc60 call pattern) but plain static without
     // noinline in this split TU: the shaped body was only
@@ -90,7 +99,6 @@ static __declspec(noinline) void *Helper0040FC60(register void *p,
     // 34 = missing mov eax,edi; orig EAX=a, ESI=p fields
     // +0/+8/+0xc/+0x10/+0x14/+0x18/+0x1c/+0x28/+0x2c).
     Helper0040E580(((void **)p)[0]);
-    void *aa = a;
     Helper0040F240(aa, ((void **)p)[2]);
     Helper004158D0(aa, ((void **)p)[3]);
     Helper0040E580(((void **)p)[4]);
@@ -140,7 +148,7 @@ void Func0040FCE0(void *a, void *p)
         // stack slot, obj 32 vs orig 34) + reversed dummy
         // call order (p, aa) per the dummy above.
         register void *aa = a;
-        Helper0040FC60(p, aa);
+        Helper0040FC60(aa, p); // B18R12: (a,p) order, see dummy
         Helper00408130(aa, p);
     }
 }
@@ -198,10 +206,16 @@ void Func0046D320(register char **out, int *rem,
     // reloads mov eax,[esi] each iteration; the r alias
     // seated esi/scheduled the reloads differently,
     // same size).
-    if (n > *rem) {
-        n = *rem;
+    // B18R12: register r alias born HERE, after the scan
+    // (orig push esi / mov esi,rem between the scan and
+    // the clamp; the pre-R11 alias was born at function
+    // top and R11 direct rem scheduled the esi load /
+    // clamp reloads differently, same size).
+    register int *r = rem;
+    if (n > *r) {
+        n = *r;
     }
-    *rem -= n;
+    *r -= n;
     int pad = width - n;
     if (n != 0) {
         // B18R5: register copy counter (orig push ebp /
@@ -228,9 +242,9 @@ void Func0046D320(register char **out, int *rem,
     // same size).
     if (pad > 0) {
         do {
-            if (!*rem)
+            if (!*r)
                 break;
-            (*rem)--;
+            (*r)--;
             pad--;
             *p++ = ' ';
         } while (pad > 0);

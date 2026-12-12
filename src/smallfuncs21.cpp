@@ -252,7 +252,15 @@ struct CBig004538A0 {
     char _pad[0xcb8 - 7];
 };
 
-struct CUnk004538A0 {
+// B18R12: sub-object as a second base class at
+// +0x340 (obj 165 vs orig 161; orig add esi,0x340
+// once, mov ecx,esi for both Wrap and Get.  Member,
+// reference, pointer and register-pointer forms
+// R9-R11 all recomputed lea ecx,[esi+0x340] for
+// Get, +4; a base-subobject this-adjustment is a
+// value the front end caches across both base
+// method calls, destroying this as in orig).
+struct CHead004538A0 {
     char _pad[8];
     // B18R8: volatile count (obj 165 vs orig 161;
     // orig cmp word ptr [esi+8],bx / jbe entry, loop
@@ -264,7 +272,9 @@ struct CUnk004538A0 {
     volatile unsigned short m_8;
     char _pad2[0x33c - 0x0a];
     CBig004538A0 *m_33c;
-    CUnk00452300 m_340;
+};
+
+struct CUnk004538A0 : CHead004538A0, CUnk00452300 {
     int Wrap(CId21 id, unsigned char flag);
 };
 
@@ -308,11 +318,10 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         // recomputed lea ecx,[esi+0x340] for Get;
         // boosting sub's priority should seat it in
         // esi itself across both calls).
-        register CUnk00452300 *sub = &m_340;
-        int idx = sub->Wrap(&id, (bool *)&flag);
+        int idx = CUnk00452300::Wrap(&id, (bool *)&flag);
         if (!flag)
             goto fail;
-        return sub->Get(idx)->m_8;
+        return Get(idx)->m_8;
     }
 fail:
     return -1;
@@ -584,7 +593,13 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // address-cast and scaled-sum forms all shrank
     // to mov+shl; a shift of the esi-resident size
     // is the untried strength-reduction input).
-    o->m_30 = size << 3;
+    // B18R12: sizeof-scaled multiply (obj 151 vs
+    // orig 153; orig lea ecx,[esi*8+0] 7 bytes.
+    // Plain multiply/shift/array-index/address-cast
+    // /scaled-sum R6-R11 all shrank to mov+shl;
+    // a sizeof(double) scale is the address-of-
+    // element strength reduction in multiply form).
+    o->m_30 = size * sizeof(double);
     int uu = unused;
     o->m_28 = 0;
     o->m_2c = 0;
@@ -809,8 +824,17 @@ CUnk00463450::CUnk00463450()
     // separate key local left the slot order and zero
     // schedule to the allocator; the pair struct pins
     // key/val adjacency in orig order).
+    // B18R12: volatile key member (same-size diff;
+    // orig lea edx push / lea eax push / mov ecx,
+    // esi / key=0 store / call Method004633B0 --
+    // the re-zero lands after both pushes and the
+    // ecx load.  The comma-in-argument form R8
+    // still scheduled the store inside the push
+    // sequence; a volatile store is sequenced
+    // against the call setup and should sink to
+    // just before the call, frame/EH unchanged).
     struct {
-        int key;
+        volatile int key;
         union {
             int i;
             CObj00463450 *p;
@@ -818,7 +842,7 @@ CUnk00463450::CUnk00463450()
     } pair;
     pair.key = 0;
     pair.val.i = 0;
-    Helper00462DE0(&pair.val.i, &pair.key);
+    Helper00462DE0(&pair.val.i, (int *)&pair.key);
     // B18R7: typed obj local over the pair/union frame
     // (same-size diff; orig raw allocation stored into
     // the val slot, ctor on eax, push g_obj / mov ecx,
@@ -863,7 +887,7 @@ CUnk00463450::CUnk00463450()
     // The separate statement scheduled it ahead of
     // the pushes; right-to-left argument evaluation
     // pushes &val first, then evaluates the comma).
-    Method004633B0((pair.key = 0, &pair.key),
+    Method004633B0((pair.key = 0, (int *)&pair.key),
                    &pair.val.i);
 }
 
@@ -949,17 +973,19 @@ struct CUnk00465320 {
     void Wrap();
 };
 
-// B18R11: global optimizations off for this
-// function only (obj 73 vs orig 92; orig push ebx/
-// ebp/esi/edi, eax=this, lea esi,[eax+0xf46280],
-// ebp=2000, ebx=0, jmp over the outer pad, inner
-// edi=1000 / lea edx,[esi-0xf46280], dec/jnz
-// bottoms, pads at both heads.  Every source shape
-// R1-R10 strength-reduced/flattened to a 73-byte
-// walk under global optimization; disabling it
-// keeps the two-level counters, zero register and
-// alignment pads the orig block layout has).
-#pragma optimize("g", off)
+// B18R12: R11 optimize("g",off) REVERTED (obj
+// 155 vs orig 92, catastrophic; back to the
+// 73-byte R10 form).  Fresh lever: optimize("s")
+// for this function only (orig push ebx/ebp/esi/
+// edi, eax=this, lea esi,[eax+0xf46280], ebp=2000,
+// ebx=0, jmp over the outer pad, inner edi=1000 /
+// lea edx,[esi-0xf46280], dec/jnz bottoms, pads
+// at both heads.  Every source shape R1-R10
+// strength-reduced/flattened to a 73-byte walk
+// under optimize-for-speed; the size optimizer
+// keeps the two-level counters, zero register
+// and alignment pads instead of flattening).
+#pragma optimize("s", on)
 void CUnk00465320::Wrap()
 {
     // Orig: this copied to EAX, outer count EBP, zero EBX,
@@ -1101,7 +1127,7 @@ void CUnk00465320::Wrap()
             goto outer_loop;
     }
 }
-#pragma optimize("g", on)
+#pragma optimize("t", on)
 
 // 0x00467c60 (file CRC32, returns byte count)
 extern unsigned int Crc00467C20(unsigned int crc, unsigned char *buf,

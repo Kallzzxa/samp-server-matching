@@ -205,6 +205,11 @@ static int Func00404150(int ch, int *col)
     // fflush, pop ecx -- load/inc/store scheduled
     // around the two separate cleanups.  Postfix
     // (*col)++ batched both cleanups).
+    // Round 12: fflush result via a named ret per case
+    // (orig per case add ESP,4 after putchar, col load/
+    // inc-or-dec, push stream, store, fflush, pop ECX,
+    // ret -- separate cleanups; direct return obj 90 vs
+    // orig 93, cleanups batched into add ESP,8).
     // Round 11: putchar result assigned back to ch per
     // case (orig per case putchar / mov EAX,[ESI] /
     // add ESP,4 / inc-or-dec EAX / push stream /
@@ -215,15 +220,15 @@ static int Func00404150(int ch, int *col)
     case 8:
         ch = Helper0049F565(8);
         *(volatile int *)col -= 1;
-        return Helper0049F334(g_004EBE38);
+        { int ret = Helper0049F334(g_004EBE38); return ret; }
     case 13:
         ch = Helper0049F565(10);
         *(volatile int *)col += 1;
-        return Helper0049F334(g_004EBE38);
+        { int ret = Helper0049F334(g_004EBE38); return ret; }
     default:
         ch = Helper0049F565((signed char)ch);
         *(volatile int *)col += 1;
-        return Helper0049F334(g_004EBE38);
+        { int ret = Helper0049F334(g_004EBE38); return ret; }
     }
 }
 
@@ -273,13 +278,18 @@ int Func00404910(void *volatile amx, void *nodep)
     // obj 211 vs orig 231, loop folded to a name[0]
     // test, volatile len = 0 obj 233).
     int len;
-    *(volatile int *)&len = 0;
+    // Round 12: cell zeroed, len not (orig mov dword
+    // [ESP+0x1c],0 inside the first call setup is the
+    // cell slot in the dead nodep arg slot; len slot
+    // [ESP+0x10] only stored after the strlen loop.
+    // Volatile len = 0 obj 233 vs orig 231).
     // Round 7: cell lives in the nodep parameter slot
     // (orig lea EAX,[ESP+0x1c] &cell in the dead nodep
     // slot, mov EDI,[ESP+0x28] cell reload after each
     // 0x403100, len alone in the push-ECX slot; volatile
     // cell local obj 225 vs orig 231).
     int *&cell = *(int **)&nodep;
+    cell = 0;
     // B18R5: register locals in orig allocation order
     // (same-size diff; orig ebx=found, edi=name,
     // esi=old, ebp=node, push ebx/ebp/esi/edi).
@@ -429,8 +439,12 @@ tail:
     // (orig mov EDX,[EBP+0xc] / mov EAX,[EDX+8] /
     // shl EAX,2 after EDI is reused for size/colon;
     // node local obj 212 vs orig 216).
+    // Round 12: explicit ternary return (orig xor ECX,
+    // ECX / test EAX,EAX / setg CL / mov EAX,ECX after
+    // the BE0 call; plain > 0 bool obj 212 vs orig 216).
     return Dummy00404BE0(buf, port, cell,
-                         ((CParams29 *)nodep)->m_8 << 2) > 0;
+                         ((CParams29 *)nodep)->m_8 << 2) > 0
+               ? 1 : 0;
 }
 
 

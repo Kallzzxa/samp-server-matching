@@ -173,11 +173,13 @@ int Func004798D0(void *amx, int *params)
 {
     // Round 3 (b18): register par, plain params/str1 (volatile reloads +56). Round 7: decl order str1/cell/len/pool (slots -4/-8/-c/-10
     // as orig), cell/len reused for second string, str2 register.
-    register int *par = params;
     char *str1;
     int cell;
     int len;
     CPool28A41 *pool = g_004FC438_A41->m_28;
+    // Round 12 (b18): pool loaded/tested before par (orig
+    // ecx=pool, test/store slot, then esi=params).
+    register int *par = params;
     char *str2;
     // Round 7 (b18): flat early-return guard (orig body
     // fallthrough, jz/jnc to the return-0 tail after return 1).
@@ -255,9 +257,12 @@ int Func0047A230(void *amx, int *params)
             z = params[4];
             w = params[5];
             bs.Write((char *)&x, 32, 1);
-            bs.Write((char *)&y, 32, 1);
-            bs.Write((char *)&z, 32, 1);
-            bs.Write((char *)&w, 32, 1);
+            // Round 12 (b18): y/z/w by-value Write temps
+            // reusing the x slot (orig load local, store
+            // temp, lea temp per Write; x itself direct).
+            Write32A41(&bs, y);
+            Write32A41(&bs, z);
+            Write32A41(&bs, w);
             ((CNetA41u *)g_004FC438_A41)
                 ->Send00493C10(g_sz004BE884_A41, &bs,
                                (unsigned short)params[1], 2);
@@ -306,10 +311,16 @@ int Func0047A490(void *amx, int *params)
     // expression assignment, no ternary).
     // Round 9 (b18): nested success stores (orig test bl/jz,
     // mov byte [ebp+0xf],1 before the method-result jz, then 0).
+    // Round 12 (b18): success byte stored after the method
+    // call (orig test bl/jz store-0, call, test eax,
+    // mov byte [params+3],1, jz skip store-0).
     if (slen) {
+        int found = g_004FC438_A41->m_8->Method00465DE0(str);
         *(volatile unsigned char *)((unsigned char *)&params + 3) = 1;
-        if (g_004FC438_A41->m_8->Method00465DE0(str))
+        if (found)
             *(volatile unsigned char *)((unsigned char *)&params + 3) = 0;
+    } else {
+        *(volatile unsigned char *)((unsigned char *)&params + 3) = 0;
     }
     CBitA41 bs;
     Write16UA41(&bs, id);
@@ -340,8 +351,10 @@ int Func0047B370(void *amx, int *params) // Round 5: plain params (mangling PAH)
     // Round 7: plain cell local (compiler reuses params slot for
     // cell and Write temps, ebp+0xc/+0xf), no p alias slot.
     int len;
-    register int *par = params;
+    // Round 12 (b18): pool loaded before par (orig ecx=pool
+    // across the guard, then edi=params).
     CPlayerPoolA41 *pool = g_004FC438_A41->m_8;
+    register int *par = params;
     // Round 7 (b18): single compound guard (orig pool in ecx
     // across all four checks, jnc/jz to one return-0 tail).
     // Round 10 (b18): separate guard ifs.
@@ -402,7 +415,7 @@ int Func0047B4F0(void *amx, int *params) // Round 5: plain params (mangling PAH)
     } else {
         str = g_004FC400_A41;
     }
-    int slen = strlen(str); // Round 8 (b18): int slen (ebx)
+    register int slen = strlen(str); // Round 12 (b18): slen in ebx
     CBitA41 bs;
     // Round 11 (b18): U16 conversion into params-slot temp
     // (orig xor eax/mov ax,[par+4], mov [params],eax).
@@ -443,7 +456,7 @@ int Func0047B810(void *amx, int *params)
     time = par[2];
     if (!str)
         str = g_004FC400_A41;
-    int slen = strlen(str);
+    register int slen = strlen(str); // Round 12 (b18): slen in edi
     if (!slen)
         return 0;
     CBitA41 bs;
@@ -487,10 +500,13 @@ int Func0047B970(void *amx, int *params)
     } else {
         str = 0;
     }
-    if (!str)
-        str = g_004FC400_A41;
+    // Round 12 (b18): time/style loaded/stored in the
+    // fallback shadow (orig test esi, eax=time, ecx=style,
+    // stores, jnz skip fallback).
     time = par[3];
     style = par[4];
+    if (!str)
+        str = g_004FC400_A41;
     int slen = strlen(str);
     if (!slen)
         return 0;
@@ -597,14 +613,21 @@ int Func0047D495(void *amx, int *params)
             bs.Write0();
         x = cell2;
         bs.Write((char *)&x, 32, 1);
-        if (p10 || pool->m_2de6c[(unsigned short)params[1]])
-            ((CNetA41u *)g_004FC438_A41)
-                ->Send00493A40(g_sz004BE940_A41, &bs,
-                               (unsigned short)params[1], 2);
-        if (p10 == 0 || p10 == 1)
-            ((CNetA41u *)g_004FC438_A41)
-                ->Send00493C10(g_sz004BE940_A41, &bs,
-                               (unsigned short)params[1], 2);
+        // Round 12 (b18): explicit send layout (orig test
+        // edi, pool-entry test jz second send, send A, test
+        // edi/cmp 1, send B fallthrough).
+        if (!p10 && !pool->m_2de6c[(unsigned short)params[1]])
+            goto sendb41d;
+        ((CNetA41u *)g_004FC438_A41)
+            ->Send00493A40(g_sz004BE940_A41, &bs,
+                           (unsigned short)params[1], 2);
+        if (p10 && p10 != 1)
+            goto done41d;
+    sendb41d:
+        ((CNetA41u *)g_004FC438_A41)
+            ->Send00493C10(g_sz004BE940_A41, &bs,
+                           (unsigned short)params[1], 2);
+    done41d:;
     }
     return 1;
 }
@@ -807,7 +830,7 @@ int Func0047EF25(void *amx, int *params)
     // Round 7: Write temps in params slot (ebp+0x7c/+0x7f, frame
     // -4, bs ebp-0xd8), int tdid/model with word stores (dword
     // loads at write), int slen locals (ebx, movzx push).
-    int style; // Round 10: int style slot
+    unsigned char style; // Round 12 (b18): byte style slot +0x63
     char *str1;
     char *str2;
     int color;
@@ -953,7 +976,7 @@ int Func0047F275(void *amx, int *params)
     if (len2 <= 0)
         return 0;
     len2++;
-    char *str2 = (char *)_alloca(len2);
+    register char *str2 = (char *)_alloca(len2); // Round 12: edi
     if (!str2)
         return 0;
     Helper00403350(str2, addr2, 0, len2);
@@ -1011,7 +1034,11 @@ int Func004802D5(void *amx, int *params)
         return 0;
     if ((unsigned short)params[1] >= 1000)
         return 0;
-    if (!pool->m_24de4[(unsigned short)params[1]])
+    // Round 12 (b18): entry cached in edi across the
+    // GetPlayer recheck (orig edi=m_24de4[id], test edi,
+    // cmp ax again, eax=m_25d84[id]).
+    void *entry = pool->m_24de4[(unsigned short)params[1]];
+    if (!entry)
         return 0;
     player = pool->GetPlayerB41((unsigned short)params[1]);
     if (!player)
@@ -1073,7 +1100,10 @@ int Func004804D0(void *amx, int *params)
     // player block, veh cross-jumps into the send suffix);
     // flat guard ifs, register vehid/a/b.
     CBitB41 bs;
-    int v = params[3];
+    // Round 12 (b18): params in ebx (orig ctor, ebx=params,
+    // v=par[3] slot store before the guard).
+    register int *par = params;
+    int v = par[3];
     CPlayerPoolB41 *pool;
     register unsigned short tdid;
     if (!g_004FC438_B41)
@@ -1081,11 +1111,11 @@ int Func004804D0(void *amx, int *params)
     pool = g_004FC438_B41->m_8;
     if (!pool)
         return 0;
-    if ((unsigned short)params[1] >= 1000)
+    if ((unsigned short)par[1] >= 1000)
         return 0;
-    if (!pool->m_24de4[(unsigned short)params[1]])
+    if (!pool->m_24de4[(unsigned short)par[1]])
         return 0;
-    tdid = (unsigned short)params[2];
+    tdid = (unsigned short)par[2];
     if (tdid >= 1000)
         return 0;
     if (!pool->m_24de4[tdid])
@@ -1132,7 +1162,7 @@ int Func004804D0(void *amx, int *params)
     }
     ((CNetB41u *)g_004FC438_B41)
         ->Send00493C10(g_004BE994_B41, &bs,
-                       (unsigned short)params[1], 2);
+                       (unsigned short)par[1], 2);
     return 1;
     }
 }
@@ -1145,9 +1175,12 @@ int Func004807F5(void *amx, int *params)
         return 0;
     if (!g_004FC438_B41->m_8)
         return 0;
-    if ((unsigned short)params[1] >= 1000)
+    // Round 12 (b18): params in esi after the pool test
+    // (orig eax=g, eax=pool, esi=params, cmp cx).
+    register int *par = params;
+    if ((unsigned short)par[1] >= 1000)
         return 0;
-    if (!g_004FC438_B41->m_8->m_24de4[(unsigned short)params[1]])
+    if (!g_004FC438_B41->m_8->m_24de4[(unsigned short)par[1]])
         return 0;
     {
     // Round 4: decl in orig slot order (b +0x60, len +0x5c, c
@@ -1162,7 +1195,7 @@ int Func004807F5(void *amx, int *params)
     int v1;
     CBitB41 bs;
     char *str;
-    Helper00403100(amx, params[2], &addr);
+    Helper00403100(amx, par[2], &addr);
     Helper004031D0(addr, (int *)&len);
     // Round 7 (b18): && extraction (orig jle/jz to the single
     // fallback block).
@@ -1175,11 +1208,11 @@ int Func004807F5(void *amx, int *params)
         // Round 6 (b18): v/b assignments after strlen (orig
         // loads interleaved between strlen and first Write).
         int slen = strlen(str); // Round 9 (b18): full ebx slen
-        v3 = params[5];
-        v1 = params[3];
-        v2 = params[4];
-        addr = params[6];
-        b = (unsigned char)params[7];
+        v3 = par[5];
+        v1 = par[3];
+        v2 = par[4];
+        addr = par[6];
+        b = (unsigned char)par[7];
         c = (unsigned char)slen;
         bs.Write((char *)&c, 8, 1);
         bs.Write2(str, (unsigned char)slen);
@@ -1195,7 +1228,7 @@ int Func004807F5(void *amx, int *params)
     Write8B41(&bs, b);
     ((CNetB41u *)g_004FC438_B41)
         ->Send00493C10(g_004B704C_B41, &bs,
-                       (unsigned short)params[1], 2);
+                       (unsigned short)par[1], 2);
     return 1;
     }
     return 0;
@@ -1220,13 +1253,13 @@ int Func004809F5(void *amx, int *params)
     int playerid;
     if (!g_004FC438_B41->m_8)
         return 0;
-    {
-        unsigned short pid16 = (unsigned short)params[1];
-        playerid = U16_A41(pid16);
-        if (pid16 >= 1000 ||
-            !g_004FC438_B41->m_8->m_24de4[playerid])
-            return 0;
-    }
+    // Round 12 (b18): playerid direct from the U16
+    // conversion (orig xor eax/mov ax, store slot +0x3c,
+    // cmp ax, movzx edx,ax for the entry test).
+    playerid = U16_A41((unsigned short)params[1]);
+    if ((unsigned short)playerid >= 1000 ||
+        !g_004FC438_B41->m_8->m_24de4[playerid])
+        return 0;
     tdid = (unsigned short)params[2];
     style = (unsigned char)params[3];
     Helper00403100(amx, params[4], (int *)&str2);
@@ -1511,10 +1544,16 @@ int Func00481C60(void *amx, int *params)
     if (count > 0) {
         arr = e->m_8;
         char **pp = arr;
-        for (i = 0; i < count; i++, pp++) {
+        // Round 12 (b18): explicit rotated loop (orig jmp
+        // head, str slot reload on the back edge, inc edi/
+        // add edx,4, cmp edi,count, jl).
+        i = 0;
+        do {
             if (!strcmp(str, *pp))
                 goto found41c;
-        }
+            i++;
+            pp++;
+        } while (i < count);
     }
 notfound41c:
     Helper0046FCB0(amx, params[3], g_sz004B6404_C41, params[4]);
@@ -1563,7 +1602,9 @@ int Func00481DF0(void *amx, int *params)
     }
     count = e->m_4;
     // Round 3 (b18): for loop, no count>0 guard (orig test/jle).
-    {
+    // Round 12 (b18): arr load only when count > 0 (orig
+    // test eax/jle return-0 tail, then arr load+store).
+    if (count > 0) {
         arr = e->m_8;
         char **p;
         for (i = 0, p = arr; i < count; i++, p++) {
@@ -1622,7 +1663,9 @@ int Func00481F40(void *amx, int *params)
     }
     count = e->m_4;
     // Round 3 (b18): for loop, no count>0 guard (orig test/jle).
-    {
+    // Round 12 (b18): arr load only when count > 0 (orig
+    // test eax/jle return-f tail, then arr load+store).
+    if (count > 0) {
         arr = e->m_8;
         // Round 9 (b18): for loop form (orig rotated loop,
         // count reload + jl at the bottom).
@@ -1677,7 +1720,11 @@ int Func00482190(void *amx, int *params)
         char *p = str + 1;
         char ch = *p;
         while (ch) {
-            if (p[-1] == '.' && ch == '.')
+            // Round 12 (b18): dot in dl at the loop head
+            // (orig mov dl,'.' / cmp [ecx-1],dl / cmp [ecx],dl,
+            // bl=next char at the bottom).
+            char dot = '.';
+            if (p[-1] == dot && ch == dot)
                 return 0;
             ch = *++p;
         }
@@ -2036,8 +2083,12 @@ CIterC41 CUnk00482B20::Method(CIterC41 where)
                 }
                 if (sib->m_isnil) {
                     goto ascend41;
-                } else if (sib->m_right->m_color == 1 &&
-                           sib->m_left->m_color == 1) {
+                } else if (sib->m_left->m_color == 1 &&
+                           sib->m_right->m_color == 1) {
+                    // Round 12 (b18): far child tested first
+                    // in the right branch too (orig edx=
+                    // sib->right, ecx=sib->left, both black
+                    // ascend; mirror of the left branch).
                     sib->m_color = 0;
                     goto ascend41;
                 } else {
@@ -2152,7 +2203,11 @@ int CUnk00482FD0::Method(char *name, int interval, int repeat, int *params,
         while (fmtlen--) {
             char ch = format[fmtlen];
             --p;
-            int *phys = 0; // Round 10: plain phys local
+            // Round 12 (b18): phys in the dead params slot
+            // (orig mov [ebp+0x14],0 per iteration, lea
+            // [ebp+0x14] pushed to amx_Allot).
+            int *&phys = *(int **)&params;
+            phys = 0;
             if (ch == 'a') {
                 size = *(int *)Helper0046FCA0(amx, p[1]);
                 if (!Helper00403150(amx, size, out, &phys)) {
@@ -2475,12 +2530,11 @@ void CUnk00483320::Wrap(int elapsed)
             if (Helper00401710(p, it.m_0->m_10, &out) == 0) {
                 // Round 9 (b18): cached count/arr (orig edi=
                 // count, ebp=arr, esi=i, no timer reloads).
-                {
-                    int cnt = it.m_0->m_10->m_113;
-                    int *args = it.m_0->m_10->m_117;
-                    for (int i = 0; i < cnt; i++)
-                        Helper00401C50(p, args[i]);
-                }
+                // Round 12 (b18): direct field loop, no
+                // cnt/args cache locals (compiler keeps
+                // edi=cnt, ebp=args itself).
+                for (int i = 0; i < it.m_0->m_10->m_113; i++)
+                    Helper00401C50(p, it.m_0->m_10->m_117[i]);
                 int local;
                 Helper00401C90(p, &local, out);
             }
@@ -2537,9 +2591,12 @@ void CUnk004838C0::Wrap(CPktD41 *pkt)
         return;
     memcpy((char *)this + 0x117, pkt, 0x36);
     // Round 6 (b18): positive nesting (orig cmp/jnz to exit).
-    if (m_2f95 == 2 && m_60 == pkt->m_0 && pkt->m_0 < 2000) {
+    // Round 12 (b18): pkt id cached in ax (orig mov ax,[pkt],
+    // cmp [this+0x60],ax, cmp ax,0x7d0, movzx ecx,ax).
+    unsigned short id = pkt->m_0;
+    if (m_2f95 == 2 && m_60 == id && id < 2000) {
         CVehPoolD41 *veh =
-            (CVehPoolD41 *)g_004FC438_D41->m_c->m_3f54[pkt->m_0];
+            (CVehPoolD41 *)g_004FC438_D41->m_c->m_3f54[id];
         if (veh) {
         {
         CBlockD41 quat;
@@ -2556,8 +2613,8 @@ void CUnk004838C0::Wrap(CPktD41 *pkt)
         if (sub4) {
             CSubD41 *sub0 = g_004FC438_D41->m_0;
             if (sub0 &&
-                sub4->Method46CF80(m_2d53, pkt->m_0) &&
-                sub0->Method46F760(m_2d53, pkt->m_0))
+                sub4->Method46CF80(m_2d53, id) &&
+                sub0->Method46F760(m_2d53, id))
                 m_2f8d = 1;
         }
         }
@@ -2634,9 +2691,10 @@ unsigned char CUnk004842C0::Wrap(CPkt2D41 *pkt)
     // Round 7: switch(type) layout, net local (ebp), ushort id
     // (xor edi/mov di), type in bl.
     unsigned char b = pkt->m_27;
-    if (b < 0x16)
-        return 0;
-    if (b > 0x22 && b != 0x26)
+    // Round 12 (b18): single compound range guard (orig cmp
+    // al,0x16/jc fail, cmp al,0x22/jbe ok, cmp al,0x26/jz ok,
+    // one shared fail epilog).
+    if (b < 0x16 || (b > 0x22 && b != 0x26))
         return 0;
     unsigned char type = pkt->m_0;
     // Round 4: self declared before net (self slot esp+4, net
@@ -2747,8 +2805,9 @@ void CUnk00484600::Wrap()
         }
     }
     Method484290(0);
-    m_3076 = 0xffff;
-    m_3078 = 0xffff;
+    // Round 12 (b18): chained 0xffff stores (orig one
+    // mov eax,0xffff feeding both word stores).
+    m_3076 = m_3078 = 0xffff;
     {
         int *w = (int *)m_2fcf;
         w[0] = 0x03e703e7;
@@ -2815,10 +2874,7 @@ void CUnk00484600::Wrap()
     m_151 = 0;
     m_2d47 = 0;
     m_30b5 = 0;
-    m_1f = 0xffff;
-    m_21 = 0xffff;
-    m_23 = 0xffff;
-    m_25 = 0xffff;
+    m_1f = m_21 = m_23 = m_25 = 0xffff; // Round 12: one eax load
 }
 
 // ---- 0x00484c20 ----
@@ -2832,6 +2888,7 @@ void CUnk00484C20::Wrap()
         return;
     CPoolD41 *pool = g_004FC438_D41->m_8;
     CPlayerD41 *self = this; // Round 3 (b18): plain self
+    int i = 0; // Round 12 (b18): ebp=0 zero register up front
     if (!pool)
         return;
     CPlayerD41 *player = pool->Get(self->m_2d53);
@@ -2842,7 +2899,6 @@ void CUnk00484C20::Wrap()
     self->m_2fe5 = g_004FC438_D41->Method004933A0();
     CBitD41 bs;
     int count = pool->Method466B10();
-    int i; // Round 6 (b18): int counter (orig ebp, movzx edi,bp)
     --count;
     Write8D41(&bs, 0xd0);
     Write32D41(&bs, count);
@@ -2895,8 +2951,11 @@ void CUnk00484EB0::Wrap(char *str, unsigned char a)
     CBitD41 bs;
     int i = 0; // Round 4: int counter (orig inc esi, cmp si,0x3e8)
     Write16UD41(&bs, m_2d53);
-    Write8D41(&bs, a);
-    bs.Wrap44DFF0(str, a);
+    // Round 12 (b18): a cached in bl (orig mov bl,[a slot],
+    // byte temp store, movzx eax,bl for the Write2 length).
+    register unsigned char ra = a;
+    Write8D41(&bs, ra);
+    bs.Wrap44DFF0(str, ra);
     if (g_004FC438_D41->m_6c) {
         // Round 11 (b18): dist before pool (orig ebx=pool,
         // edx=dist stored to temp slot, lea edi=pp).
@@ -2948,9 +3007,13 @@ void CUnk00485020::Wrap(unsigned char a, unsigned short b)
             // (orig ebp=name2, edi=name1, GetName(b) reads the
             // b param slot for its bound check).
             // Round 10: inline GetName args (revert name locals).
+            // Round 12 (b18): name2 local only (orig ebp=
+            // GetName(id) first, edi=GetName(b) inline with
+            // the word param-slot bound check).
+            char *name2 = g_004FC438_D41->m_8->GetName(m_2d53);
             Helper00491FA0(g_004BEF24_D41,
                            g_004FC438_D41->m_8->GetName(b),
-                           g_004FC438_D41->m_8->GetName(m_2d53),
+                           name2,
                            g_004FC438_D41->Method494420(ra));
         }
     }

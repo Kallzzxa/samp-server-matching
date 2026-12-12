@@ -680,7 +680,14 @@ void CUnk0045B070::Wrap(int a1, int a2, int a3, CArg0045B070 *a4)
     // on the double pins only the qword spill/reload
     // across the call; the plain fr cast then
     // materialises as fst dword on the dead spill).
-    volatile double ratio;
+    // B18R12: plain ratio + reversed compare below
+    // (orig fstp qword ratio / call / fld qword / fst
+    // dword same slot / fcompp; B18R11 volatile ratio
+    // + inline call LHS cast was 268 vs orig 266,
+    // B18R10 named limit 264. Call-first evaluation
+    // forces the plain double to spill as a qword
+    // across the call, cast materialises after it).
+    double ratio;
     int n;
     if (m_718 > 0.0) {
         // R7: plain double ratio (R6 volatile gave fld qword /
@@ -740,7 +747,7 @@ void CUnk0045B070::Wrap(int a1, int a2, int a3, CArg0045B070 *a4)
         // limit local was 264 vs orig 266 -- the limit
         // home/reload scheduling is the 2-byte gap.
         // Inline call was only tried with plain ratio).
-        if ((float)ratio > Method0045AFE0()) {
+        if (Method0045AFE0() < (float)ratio) {
             return;
         }
     }
@@ -1012,7 +1019,15 @@ void CUnk0045D840::Wrap()
                 register void **pp = e->m_d0;
                 int i = 0;
                 do {
-                    q.Method0044E2A0(pp++);
+                    // B18R12: pp incremented after the
+                    // call (orig push ebx / call / eax=
+                    // e->m_4 / inc edi / add ebx,4 / inc
+                    // eax / cmp; B18R11 pp++ in the arg
+                    // was 249 vs orig 251 -- the post-
+                    // increment scheduled before the
+                    // call, shortening the loop tail).
+                    q.Method0044E2A0(pp);
+                    pp++;
                 } while (++i < e->m_4 + 1);
                 cap = q.m_c;
                 head = q.m_4;
@@ -1674,8 +1689,15 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
         h ^= (unsigned char)(h << 4);
         dst[0] = h;
     }
-    for (i = 0; i < *out; i += 8) {
+    // B18R12: final loop as while (orig eax=*out /
+    // xor esi,esi / test eax / jle exit / nop align /
+    // body / eax=*out reload / add esi,8 / cmp / jl;
+    // B18R11 for form was same size 261, byte diffs --
+    // the for rotation is the suspect).
+    i = 0;
+    while (i < *out) {
         Method00463840(dst + i, dst + i + 4);
+        i += 8;
     }
 }
 
@@ -1728,7 +1750,15 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // between pop ebp and pop ebx; B18R3 goto-fail
     // single exit was 255 vs orig 254 -- the shared
     // success tail costs the extra jump).
-    if (!s || len < 8 || len % 8 != 0) {
+    // B18R12: null check split from the len checks
+    // (orig cmp edi,esi / constants stored / jz fail,
+    // then ebp=len / cmp 8 / jl / modulo / jnz fail --
+    // two separate fail branches; B18R11 combined
+    // condition was 255 vs orig 254).
+    if (!s) {
+        return 0;
+    }
+    if (len < 8 || len % 8 != 0) {
         return 0;
     }
     for (; i < len; i += 8) {

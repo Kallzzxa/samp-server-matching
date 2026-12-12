@@ -797,14 +797,22 @@ check00468C80:
     // the named local homed and ecx/edx preservation
     // collapsed; the recomputed form lets LICM hoist
     // s-sub into edi).
-inner00468C80:
-    d = q[1];
-    q++;
-    if (!d)
-        return s;
-    if ((char)Helper00468C60_19((unsigned char)q[s - sub]) ==
-        (char)Helper00468C60_19(d))
-        goto inner00468C80;
+    // B18R12: inner loop as do-while, outer goto
+    // shape kept (orig dl=q[1] / inc ecx / test dl /
+    // jz return / helper(q[s-sub]) result bl / push
+    // edx / helper(d) / cmp bl,al / jz head -- a
+    // do-while condition, q in ecx and d in dl
+    // preserved across the visible helper calls;
+    // B18R11 goto inner + register params was 172
+    // vs orig 152).
+    do {
+        d = q[1];
+        q++;
+        if (!d)
+            return s;
+    } while ((char)Helper00468C60_19(
+                 (unsigned char)q[s - sub]) ==
+             (char)Helper00468C60_19(d));
 advance00468C80:
     c = *++s;
     if (c)
@@ -1183,9 +1191,18 @@ __declspec(noinline) CObj004910C0 *__stdcall Func004910C0(
     // aa/bb alone was 110 vs orig 114 -- exactly the
     // ebx/edi push/pop pairs. Four arg locals live
     // across the allocation call claim both seats).
-    register CObj004910C0 *p =
+    // B18R12: volatile p in the current combination
+    // (orig ebx/esi/edi all pushed with only esi
+    // used, alloc temp [ebp-0x14], result temp
+    // [ebp-0x18], state byte 1, shared tail; B18R11
+    // noinline + register p was inert 110 vs orig
+    // 114 -- exactly the ebx/edi push/pop pairs.
+    // Volatile p was only tried alone, B18R5 102;
+    // with aa/bb/dummy/noinline the homed result
+    // temp should pull in both seats).
+    volatile CObj004910C0 *p =
         new CObj004910C0(aa, bb, c, d, e);
-    return Ret004910C0(p, aa, bb);
+    return Ret004910C0((CObj004910C0 *)p, aa, bb);
 }
 #pragma optimize("y", on)
 
@@ -1262,9 +1279,31 @@ CIter0049AE60 CUnk0049AE60::Wrap(CIter0049AE60 first,
     // B18R9 89 -- register hints on buf/off in this
     // shape were never tried together).
     register char *buf = (char *)&m_4;
-    CIter0049AE60 b(m_18 < 16 ? buf : m_4);
-    register int off = first.m_0 == 0 ? 0 : first.m_0 - b.m_0;
-    Method00469A00(off, last.m_0 == 0 ? 0 : last.m_0 - first.m_0);
+    // B18R12: explicit if/else branches, no ternaries
+    // (orig cmp m_18,0x10 / lea ebx,[edi+4] / jc /
+    // mov eax,[ebx] / jmp / mov eax,ebx, then ecx=
+    // first / test / jnz / xor esi,esi / jmp / sub,
+    // eax=last / test / jz skip sub; B18R11 register
+    // buf/off + ternary b/off/count was 87 vs orig
+    // 95 -- the ternaries compile branchless and
+    // merge the expansions).
+    char *bp;
+    if (m_18 < 16) {
+        bp = buf;
+    } else {
+        bp = m_4;
+    }
+    register int off;
+    if (first.m_0 == 0) {
+        off = 0;
+    } else {
+        off = first.m_0 - bp;
+    }
+    int count = (int)last.m_0;
+    if (count != 0) {
+        count -= (int)first.m_0;
+    }
+    Method00469A00(off, count);
     // B18R9: second MyPtr expansion as explicit
     // if/else return arms (orig cmp m_18,0x10 / jc /
     // mov eax,[ebx] / lea ecx,[eax+esi] / retptr load
@@ -1410,8 +1449,19 @@ struct CUnk0049B060 : CUnk0049B000 {
     // the 8-byte state -1 reset plus a byte. Const
     // members are fully constructed by the
     // mem-inits, so the reset after them is dead).
-    const int m_28;
-    const int m_2c;
+    // B18R12: POD pair member + body assignments
+    // below (orig temp string freed inline after the
+    // base call, m_2c/m_28 stores, vptr store last,
+    // NO EH state -1 store; B18R11 base-body-visible
+    // const members was 153 vs orig 144 -- the
+    // 8-byte state -1 reset plus a byte. A trivially
+    // destructible pair subobject is not EH-tracked,
+    // so the reset after its stores is dead. Not the
+    // B18R9 second base).
+    struct CPair0049B060 {
+        int m_0;
+        int m_4;
+    } m_28;
     CUnk0049B060(int a, int b);
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store
@@ -1468,8 +1518,10 @@ __declspec(noinline) CUnk0049B000::CUnk0049B000(const CStrExc19 &s) : m_c(s)
 }
 
 CUnk0049B060::CUnk0049B060(int a, int b)
-    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)), m_28(a), m_2c(b)
+    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe))
 {
+    m_28.m_4 = b;
+    m_28.m_0 = a;
 }
 
 __declspec(noinline) CUnk0049B060::~CUnk0049B060()

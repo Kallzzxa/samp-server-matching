@@ -173,7 +173,17 @@ static __forceinline CPacket45 *QueuePop45(CQueue45 *q,
     return q->m_0[q->m_4 == zero ? q->m_c - 1 : q->m_4 - 1];
 }
 
-int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
+// B18R12: register hint on the mtuSize parameter
+// (i re-zeroed in for-init R11, >i test R10, QueuePop
+// zero-param R9 all inert 1590/1595, frame 0x28, no
+// ebx zero).  Orig seats mtuSize in ebx, then reuses
+// ebx for the zero materialized in the ACK arms (mov
+// ebx,0 before adc edx,ebx / xor ebx,ebx), kept
+// through the resend loop (cmp eax,ebx, mov
+// [edi+4],ebx) and spilled to the i slot at priority
+// entry (frame 0x2c); hinting mtuSize speaks to that
+// ebx seating directly.  Mangling unchanged.
+int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
                        unsigned char *isBuffered,
                        __int64 currentTime,
                        int addrIp, int addrPort,

@@ -272,10 +272,16 @@ void *Func00409340(register unsigned short *s)
     // inc in the push sequence, len=ebx, s=ebp prolog
     // load, buf=edi; plain cp in R10 was same-size
     // mismatch with seats flipped).  Predict seats flip.
+    // Round 12: buf born as a register initializer at the
+    // malloc call (orig buf=edi mov edi,eax after malloc,
+    // len=ebx, s=ebp prolog load, cp=esi; R11 cp/len
+    // initializer-born with plain buf was same-size with
+    // seats flipped -- buf claiming edi at its defining
+    // call is the untried seat-priority lever).
+    // Predict same size, seats flip.
     register int cp = Import004B205C() == 0;
-    void *buf;
     register int len = Import004B2058(cp, 0, s, -1, 0, 0, 0, 0);
-    buf = Helper0049F654(len);
+    register void *buf = Helper0049F654(len);
     if (!buf) {
         return 0;
     }

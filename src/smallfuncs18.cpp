@@ -302,7 +302,19 @@ int Func00436170(void *a, const char *b, int c,
     // on the wrapper parameter itself; boosting d at
     // its home slot should seat it in esi with the
     // single late load and drop the extra mov).
-    return Helper00436060(a, b, c, 0, 0, d, e);
+    // B18R12: named locals for e/c/b only, in orig
+    // load order (obj 40 vs orig 38; orig mov eax,
+    // [esp+14] pzTail / mov ecx,[esp+c] nBytes /
+    // mov edx,[esp+8] zSql / push esi / mov esi,
+    // [esp+14] ppStmt / push eax / mov eax,[esp+c]
+    // db / push 0/0/ecx/edx.  Naming all five
+    // R4-R6 and naming none R7 both cost one extra
+    // mov; naming exactly the three pre-push loads
+    // leaves d/a as direct stack loads as in orig).
+    const char **ee = e;
+    int cc = c;
+    const char *bb = b;
+    return Helper00436060(a, bb, cc, 0, 0, d, ee);
 }
 
 // 0x0042e970
@@ -350,7 +362,15 @@ struct CUnk00432960 {
     void Method0041DB50(void *q, void *self);
 };
 
-static int Helper0042FC30C(void *pStmt, register void *db);
+// B18R12: clone parameters swapped, db first
+// (obj 35 vs orig 41; orig push esi/edi / mov
+// edi,ecx db / call finalize eax=pStmt / mov
+// esi,eax rc.  With pStmt first the dummy seated
+// db on the stack at this call site and both
+// callee-saved registers were dropped; db as the
+// first parameter is the ecx candidate and pStmt
+// second the eax candidate, as in orig).
+static int Helper0042FC30C(register void *db, void *pStmt);
 // Per-caller clone of the finalize dummy for 432960
 // (B18R10): db rides as a second parameter shaped to
 // seat edi in the dummy body, so the caller must load
@@ -457,7 +477,7 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // with pzErrMsg left as the late stack reload
     // into edi, is the untried combination).
     register void *db2 = db;
-    register int rc = Helper0042FC30C(pStmt, db2);
+    register int rc = Helper0042FC30C(db2, pStmt);
     if (rc) {
         // B18R11: errmsg nested in the SetString
         // call, register db2/rc kept (obj 35 vs
@@ -801,7 +821,14 @@ int Func004374A0(CUnk004374A0 *obj, char *volatile str)
     // F990 tail.  The plain local cost one extra mov
     // in the arm setup; the register hint boosts iDb
     // to first claim on esi ahead of obj/str).
-    register int iDb = 10;
+    // B18R12: plain iDb, register hint dropped
+    // (obj 130 vs orig 116; orig ebx=db, esi=iDb/rc
+    // coalesced, edi=str, mov esi,0xa before the
+    // enter call.  The register iDb R8 paired with
+    // the volatile str R10 inflated the setup;
+    // a plain local lets the allocator rotate
+    // db/iDb/str to ebx/esi/edi as in orig).
+    int iDb = 10;
     Helper00407E50(obj->m_44);
     if (str && *str)
         iDb = Helper0040EF20(obj, str);
@@ -1127,8 +1154,8 @@ static __declspec(noinline) int Helper0042FC30(void *obj)
 // vdbeUnbind call and dereference after it, forcing home/stack
 // slots for them (plain shape gave edx=pStmt, ecx=i, eax=zData);
 // pStmt/i stay register params, db local live across calls.
-static __declspec(noinline) int Helper0042FC30C(void *pStmt,
-                                                register void *db)
+static __declspec(noinline) int Helper0042FC30C(register void *db,
+                                                void *pStmt)
 {
     // Clone body: pStmt consumed early (eax=pStmt), db
     // dereferenced after the call and returned late so

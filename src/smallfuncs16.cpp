@@ -289,7 +289,15 @@ struct CUnk00401BA0 {
 // loop and cmp cx,8, edx=name formed in-branch; R10
 // name-first variadic dummy was obj 145 vs orig 143, the
 // extra 2 bytes a stride setup).  Predict -2.
-static __declspec(noinline) void *Helper00401B20(short stride,
+// Round 12: three named params + variadic tail (orig
+// eax=arg loaded for its stack push, ecx=stride cx,
+// edx=name, push arg/list, add esp,8; the int dummy1 was
+// only tried in the fixed dummy at obj 147 and the
+// variadic tail only with two named params at 145/146 --
+// the combination mirrors all three register contents).
+// Predict -3 toward orig 143.
+static __declspec(noinline) void *Helper00401B20(int dummy1,
+                                                 short stride,
                                                  char *name,
                                                  ...)
 {
@@ -301,6 +309,7 @@ static __declspec(noinline) void *Helper00401B20(short stride,
     va_start(ap, name);
     CPair00401B20 *lst = va_arg(ap, CPair00401B20 *);
     int count = va_arg(ap, int);
+    (void)dummy1;
     (void)stride;
     int i;
     for (i = 0; lst[i].m_0; i++) {
@@ -377,7 +386,7 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
                 // push, ecx=stride, edx=name, push arg/list,
                 // add esp,8; the int dummy1 forced an extra
                 // eax setup, obj 147 vs orig 143).
-                r = (int)Helper00401B20(inner->m_a, name,
+                r = (int)Helper00401B20(arg, inner->m_a, name,
                                         (char **)reg, arg);
                 if (!r)
                     goto seterr;
@@ -670,6 +679,11 @@ int Func00401710(void *amx, char *name, int *out)
     // pad before the strcmp loop; R10 if/do-while form
     // was obj 169 vs orig 178, missing the pad and the
     // flag-preserving mov).  Predict +9 toward orig.
+    // Round 12: success block moved after the fail block
+    // via goto (orig fail epilogue at 0x40179b, success
+    // epilogue duplicated after it at 0x4017b2, jge to it
+    // from the cmp test; R11 inline success shared the
+    // epilogue, obj 169 vs orig 178).  Predict +9.
     hi = count;
     if (--hi < 0)
         goto fail;
@@ -684,8 +698,7 @@ loop:
         } else if (cmp < 0) {
             lo = mid + 1;
         } else {
-            *out = mid;
-            return 0;
+            goto success;
         }
     }
     if (lo <= hi)
@@ -693,6 +706,9 @@ loop:
 fail:
     *out = 0x7fffffff;
     return 0x13;
+success:
+    *out = mid;
+    return 0;
 }
 
 // 0x0040cf30 (pack entries with big-endian offset table)
@@ -757,8 +773,15 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
     // at the tail; the fr struct form cost a 2-byte struct
     // addressing setup, obj 189 vs orig 187).  Reverse
     // declaration order keeps the slot layout.  Predict -2.
-    int start;
-    int b;
+    // Round 12: b/start volatile locals, reloaded into
+    // register copies in the tail block below (orig b/start
+    // homed [esp+0x14]/[esp+0x18] after the i test and
+    // reloaded edi/esi in the exit block; plain locals let
+    // the compiler rematerialise both at the tail, obj 176
+    // vs orig 187, and volatile struct members were only
+    // tried with a volatile count param).  Predict +11.
+    volatile int start;
+    volatile int b;
     char *ptr;
     // Batch 18 R2: register count copy first (orig
     // ebx=count loaded before ebp=base, lea esi ptr from
@@ -810,14 +833,16 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
         // esi=start; R10 count-only volatile reload was
         // obj 176 vs orig 187, s kept live in a register
         // across the loop).  Predict +4 toward orig.
+        register int b2 = b;
         register CUnk0040CF30 *s2 =
             *(CUnk0040CF30 *volatile *)&s;
         register int count2 = *(volatile int *)&count;
-        base[b + 3] = (char)(count2 >> 8);
-        base[b + 5] = (char)(total >> 8);
-        base[b + 6] = (char)total;
-        base[b + 4] = (char)count2;
-        s2->m_e += (short)(total - count2 * 2 - start);
+        register int start2 = start;
+        base[b2 + 3] = (char)(count2 >> 8);
+        base[b2 + 5] = (char)(total >> 8);
+        base[b2 + 6] = (char)total;
+        base[b2 + 4] = (char)count2;
+        s2->m_e += (short)(total - count2 * 2 - start2);
         s2->m_10 = (short)count2;
     }
 }
@@ -984,14 +1009,19 @@ void Func004078C0(register CUnk004078C0 *p)
     // materialized; if-form sank one lea).
     int month = f < 14 ? f - 1 : f - 13;
     p->m_c = month;
+    // Round 12: volatile m_8/m_28 stores in both year arms
+    // (orig year/m_28 store pairs and epilogues duplicated
+    // at 0x4079c1 and 0x4079d0; plain stores let the
+    // compiler merge the arms into one store pair, obj 281
+    // vs orig 287).  Predict +6 toward orig.
     if (month <= 2)
         goto le;
-    p->m_8 = c - 4716;
-    p->m_28 = 1;
+    *(volatile int *)&p->m_8 = c - 4716;
+    *(volatile unsigned char *)&p->m_28 = 1;
     return;
 le:
-    p->m_8 = c - 4715;
-    p->m_28 = 1;
+    *(volatile int *)&p->m_8 = c - 4715;
+    *(volatile unsigned char *)&p->m_28 = 1;
 }
 
 // 0x00409510 (seek + read exact length)
@@ -1127,6 +1157,15 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // slot and reloaded into edi at the loop head; the
     // reference forced a slot reload+store pair around
     // every use, obj 245 vs orig 228).
+    // Round 12: rem modulo hoisted above the node
+    // selection (orig single __aullrem call site after the
+    // join at 0x40e1ed; every join-after-selection form
+    // tail-duplicated the call into both node branches,
+    // obj 245 vs orig 228 -- the duplicated push/push/
+    // push/push/call/mov sequence is the +17).  A single
+    // call site before the branch cannot duplicate.
+    // Predict -17 toward orig.
+    register int rem = (int)((unsigned __int64)offset % 0x3fc);
     if (p->m_18 == offset && offset) {
         node = p->m_20;
         goto have_node;
@@ -1149,7 +1188,6 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
         }
     }
 have_node:
-    register int rem = (int)((unsigned __int64)offset % 0x3fc);
     // Round 4: explicit goto loop with the orig bottom
     // test order (js tail on remaining<0, node=node->m_0,
     // jz tail, jg loop head on remaining>0).
@@ -1296,8 +1334,13 @@ __int64 Func0040D280(double d)
     // -- scheduler emits lo first from a hi-first source
     // order; every lo-first form was obj 81 vs orig 80).
     // Predict -1.
-    lim.hi = hi;
-    lim.lo = 0;
+    // Round 12: lim halves written via pointer index into
+    // the __int64 (orig mov [esp],0 / mov [esp+4],edx /
+    // fild qword [esp]; every union-member form was obj 81
+    // vs orig 80, the extra byte an addressing form on the
+    // lo store).  Predict -1.
+    ((int *)&lim.v)[1] = hi;
+    ((int *)&lim.v)[0] = 0;
     // Batch 18 R3: explicit goto layout with the shared
     // return-0 block written between the compares (orig
     // test ah,0x41/jne over xor eax,eax/add esp,8/ret,
@@ -1315,8 +1358,8 @@ __int64 Func0040D280(double d)
 ret0:
     return 0;
 second:
-    lim.lo = -1;
-    lim.hi = 0x7fffffff;
+    ((int *)&lim.v)[0] = -1;
+    ((int *)&lim.v)[1] = 0x7fffffff;
     if (!((double)lim.v >= d))
         goto ret0;
     return (__int64)d;
@@ -1509,7 +1552,15 @@ int Func00404C60(void *amx, int *params)
     // the tail, reached from len2<=0 jle and alloca-fail jz;
     // the fallthrough s2=0 clear merged into the send tail
     // and dropped that block, obj 380 vs orig 386).
-    if (fr.len2 <= 0)
+    // Round 12: volatile fr.len2 test read + volatile
+    // fr.code read at the send call (orig reloads code
+    // mov edx,[ebp-0x10] after the strlen loop and loads
+    // len2 mov eax,[ebp-0x14] for test+lea; plain fr.code
+    // can stay in a register across the send and plain
+    // fr.len2 loads once -- the volatile reads force both
+    // slot reloads.  R11 volatile amx reads were inert
+    // at obj 380 vs orig 386).  Predict +6 toward orig.
+    if (*(volatile int *)&fr.len2 <= 0)
         goto clear;
     {
         register int len2p1 = fr.len2 + 1;
@@ -1527,7 +1578,8 @@ int Func00404C60(void *amx, int *params)
         }
     }
 send:
-    return Helper00404BE0(s2, fr.code, buf, strlen(buf) + 1) > 0;
+    return Helper00404BE0(s2, *(volatile int *)&fr.code, buf,
+                          strlen(buf) + 1) > 0;
 clear:
     s2 = 0;
     goto send;

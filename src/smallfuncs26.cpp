@@ -337,8 +337,20 @@ extern "C" int _ms_p5_test_fdiv(void)
     // the named subtrahend, so z = x - z is the
     // in-place fsubr-memory form with z's slot
     // written once by the final fstp.
-    z = (*(double *)&x / y) * y;
-    z = *(double *)&x - z;
+    // B18R12: R11 two-statement z regressed to
+    // obj 70 vs orig 64 (+6) -- reverted to the
+    // single expression, multiply operands
+    // swapped: y * quotient instead of quotient
+    // * y. Orig fld [ebp-0x10] / fdiv [ebp-8] /
+    // fmul [ebp-8] / fsubr [ebp-0x10] / fstp
+    // [ebp-0x18] / fld [ebp-0x18]: y is only
+    // ever a memory operand, the quotient stays
+    // in st0. Writing y as the left operand
+    // makes its memory form the primary term
+    // the scheduler builds fdiv/fmul/fsubr
+    // around, instead of loading y into st0
+    // for a register multiply.
+    z = *(double *)&x - y * (*(double *)&x / y);
     // Batch 18 R6: boolean return expression instead
     // of if-return (R5 form same-size diff). Orig
     // fld [ebp-0x18] / fcomp 1.0 / fnstsw / test
@@ -696,6 +708,21 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // scheduler materialises first, with i's quotient
     // parked until the test, matching that order and
     // keeping mask in edx for the or -1 tail.
+    // B18R12: mask declared and initialised to
+    // 1 before s/i, shifted after them (obj 117
+    // vs orig 114 through R11; every mask form
+    // tried was born after the idiv). Orig idiv,
+    // push 0x1f / pop esi / sub esi,edx (s),
+    // xor edx,edx / inc edx / mov ecx,esi / shl
+    // edx,cl (1<<s in edx), mov ebx,eax (i):
+    // the 1 is materialised in edx as its own
+    // xor/inc pair. Naming mask before the
+    // div/mod makes that pair an independent
+    // computation the scheduler can place
+    // against the idiv/s sequence instead of
+    // folding 1 into the shift as a 5-byte
+    // immediate load (+3).
+    int mask = 1;
     int s = 31 - bit % 32;
     int i = bit / 32;
     // Batch 18 R3: mask unnamed, scoped to the test
@@ -738,7 +765,6 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // xor/inc and or -1 in edx for both, with
     // m[i] & mask / m[i] &= mask converting at
     // the memory op only.
-    int mask = 1;
     mask <<= s;
     if (m[i] & mask) {
         if (!Helper004AD47A(m, b + 1)) {

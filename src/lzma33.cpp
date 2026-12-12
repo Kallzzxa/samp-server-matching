@@ -100,8 +100,19 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef)
     // edx=m_20 / cmp esi,edx / jbe / mov esi,edx;
     // if/else t + direct field clamp B18R2-R9 still
     // mismatched at the same size).
-    unsigned int t = avail > tmp ? avail - tmp
-                                 : (avail != 0 ? 1 : 0);
+    // B18R12: t as if/else chain, ternary clamps
+    // kept (orig edx=avail copy / cmp edx,edi / ja
+    // sub / test edx / jbe keep / mov edx,1; nested
+    // ternary t B18R10-R11 obj 77 vs orig 79,
+    // if/else was only tried pre-ternary-clamps).
+    unsigned int t;
+    if (avail > tmp) {
+        t = avail - tmp;
+    } else if (avail != 0) {
+        t = 1;
+    } else {
+        t = 0;
+    }
     limit = t < limit ? t : limit;
     {
         unsigned int cap = p->m_20;
@@ -243,8 +254,18 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
                     }
                 }
                 if (len < len2) {
-                    *dist++ = len2;
-                    *dist++ = delta - 1;
+                    // B18R12: dist writes through a plain
+                    // copy, one volatile read + one
+                    // volatile store-back (orig edi=
+                    // [dist slot] reload / [edi]=len2 /
+                    // add edi,4 / dec ecx / [edi]=ecx /
+                    // add edi,4 / mov [slot],edi;
+                    // *dist++ twice B18R11 obj 237 vs
+                    // orig 227, plain dist was 217).
+                    unsigned int *d = dist;
+                    d[0] = len2;
+                    d[1] = delta - 1;
+                    dist = d + 2;
                     len = len2;
                     if (len2 == lenLimit) {
                         break;
@@ -389,10 +410,16 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             unsigned char *data = p->m_0;
             unsigned int hash2Value =
                 p->m_60[data[0]] ^ data[1];
-            unsigned int hashValue =
-                hash2Value ^ ((unsigned int)data[2] << 8);
             {
+                // B18R12: hash base loaded before the
+                // mask, hashValue associated byte2-term
+                // first (orig dh=data[2] / ecx=m_24 /
+                // xor eax,edi / edi=m_2c / xor edx,eax /
+                // and edx,edi; hash2-first association
+                // + data local B18R11 obj 161 vs 163).
                 unsigned int *hash = p->m_24;
+                unsigned int hashValue =
+                    ((unsigned int)data[2] << 8) ^ hash2Value;
                 // B18R10: register mask (orig ecx=hash /
                 // edi=mask, then edi=pos for both hash
                 // stores, ebx=oldPos, ebp=avail; plain
@@ -520,17 +547,24 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, volatile unsigned int
             // ecx,5 / ecx^=eax / edx=eax / eax=m_24 /
             // ecx&=ebx; copy-mutate forms still
             // mismatched, obj 208 vs orig 213).
+            // B18R12: data pointer local for the byte
+            // loads (orig ecx=m_0 once / dl=[ecx] /
+            // eax=[ecx+1] / dh=[ecx+2] / ecx=[ecx+3];
+            // repeated p->m_0 indexing B18R5-R11 obj
+            // 211 vs orig 213, data local only tried
+            // in 48b7a0 B18R11).
+            unsigned char *data = p->m_0;
             unsigned int hash2Value =
-                p->m_60[p->m_0[0]] ^ p->m_0[1];
+                p->m_60[data[0]] ^ data[1];
             // B18R6: register mask/oldPos for the
             // callee-saved seats (orig ebx=mask, later
             // ebx=pos, ebp=oldPos; B18R5 plain locals
             // shrank obj to 201 vs orig 213).
             register unsigned int mask = p->m_2c;
             unsigned int hash3Value =
-                hash2Value ^ ((unsigned int)p->m_0[2] << 8);
+                hash2Value ^ ((unsigned int)data[2] << 8);
             unsigned int hashValue =
-                hash3Value ^ (p->m_60[p->m_0[3]] << 5);
+                hash3Value ^ (p->m_60[data[3]] << 5);
             hashValue &= mask;
             // B18R10: register hash base (orig eax=m_24
             // held across the three hash stores, ebp=
@@ -662,15 +696,21 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, volatile unsigned int
             // / ebp=m_2c / ebx=m_4 / dh=m_0[2] / ecx=
             // crc[m_0[3]] / eax^=edi; fused hash2 then
             // pos B18R5-R10 obj 164 vs orig 171).
-            register unsigned int crcValue = p->m_60[p->m_0[0]];
-            unsigned char byte1 = p->m_0[1];
+            // B18R12: data pointer local for the byte
+            // loads (orig ecx=m_0 once / dl=[ecx] /
+            // eax=[ecx+1] / dh=[ecx+2] / ecx=[ecx+3];
+            // repeated p->m_0 indexing + crc/byte1
+            // split B18R11 obj 164 vs orig 171).
+            unsigned char *data = p->m_0;
+            register unsigned int crcValue = p->m_60[data[0]];
+            unsigned char byte1 = data[1];
             pos = p->m_4;
             register unsigned int hash2Value =
                 crcValue ^ byte1;
             register unsigned int hash3Value =
-                hash2Value ^ ((unsigned int)p->m_0[2] << 8);
+                hash2Value ^ ((unsigned int)data[2] << 8);
             register unsigned int hashValue =
-                hash3Value ^ (p->m_60[p->m_0[3]] << 5);
+                hash3Value ^ (p->m_60[data[3]] << 5);
             hashValue &= mask;
             // B18R10: register hash base (orig eax=m_24
             // held across the three hash stores, ebp=

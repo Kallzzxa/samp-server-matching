@@ -774,7 +774,10 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
                  * interaction lands exactly 5176.  If obj
                  * stays 5184, every SIGN pair is additive
                  * and SIGN+DEC / INC+DEC pairs or a non-RMW
-                 * +8 lever remain. */
+                 * +8 lever remain.  (Round 12: SIGN+INC
+                 * also stayed 5184; INC_ALT reverts to
+                 * alias and DEC_ALT is volatile instead,
+                 * the SIGN+DEC pair -- see DEC_ALT.) */
                 *(cell *)&alt ^= sizeof(cell) - operand;
             break;
         case OP_LCTRL:
@@ -1204,11 +1207,26 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             pri = (alt == operand);
             break;
         case OP_INC_ALT:
-            /* Batch 18 round 11: INC_ALT volatile again,
-             * now paired with SIGN_ALT volatile (see
-             * ALIGN_ALT note); alone it measured +16 in
-             * round 8 (5184).  DEC_ALT stays alias. */
-            alt++;
+            /* Batch 18 round 12 (obj 5184 vs orig 5176,
+             * +8): round-11 SIGN+INC volatile pair also
+             * stayed 5184, so SIGN pair costs are
+             * additive for ALIGN and INC.  INC_ALT
+             * reverts to the alias form here and the
+             * volatile RMW moves to DEC_ALT below,
+             * making the pair SIGN+DEC volatile -- the
+             * last unmeasured SIGN pair (singles: SIGN
+             * +0, INC/DEC/ALIGN +16 each; alias-x4
+             * 5168, orig +8 in the middle).  DEC_ALT's
+             * block sits in the DEC family phase, not
+             * beside INC_PRI/SLESS as INC_ALT does, so
+             * its cascade interaction with the SIGN_ALT
+             * load/or/store need not match INC's; a -8
+             * interaction lands exactly 5176.  If obj
+             * stays 5184, every SIGN pair is additive
+             * and INC+DEC (two +16 singles, needs a -24
+             * interaction) or a non-RMW +8 lever on the
+             * alias-x4 5168 form remains. */
+            (*(cell *)&alt)++;
             break;
         case OP_INC:
             (*(cell *)(data + *cip++))++;
@@ -1223,9 +1241,12 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
             pri--;
             break;
         case OP_DEC_ALT:
-            /* Round 7: alias restored (see SIGN_ALT);
-             * DEC_ALT volatile measured +16 in round 6. */
-            (*(cell *)&alt)--;
+            /* Batch 18 round 12: DEC_ALT volatile again,
+             * now paired with SIGN_ALT volatile (see
+             * INC_ALT note); alone it measured +16 in
+             * round 6 (5184).  INC_ALT/ALIGN_ALT stay
+             * alias. */
+            alt--;
             break;
         case OP_DEC:
             (*(cell *)(data + *cip++))--;

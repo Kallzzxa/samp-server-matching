@@ -568,9 +568,18 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
         // both stores so the child load can rise
         // ahead of the memory-or).
         unsigned char &flag = node->m_b2;
-        node->m_w20 = value;
         flag |= 1;
-        Walk0040FDA0(node->m_8, value);
+        // B18R12: w20 store as the second call
+        // argument, reference flag kept (same-size
+        // diff; orig mov eax,[esi+8] / or byte ptr
+        // [esi+2],1 / push edi / push eax / mov
+        // [esi+20],di / call.  The w20-as-argument
+        // form was tried with volatile (R2) and
+        // plain (R7) flags, both splitting the RMW;
+        // with the reference flag the memory-or
+        // holds and the argument-side store sinks
+        // after both pushes as in orig).
+        Walk0040FDA0(node->m_8, node->m_w20 = value);
         node = node->m_c;
     } while (node);
 }
@@ -1593,8 +1602,16 @@ tail:
     // form coloured a side into ecx or byte loads;
     // int-typed operands force both lookups to
     // zero-extend into edx/eax for the subtraction).
-    return (int)g_table00408450[*a] -
-           (int)g_table00408450[*b];
+    // B18R12: named int rb as its own statement
+    // (same-size diff; orig tail movzx edx,[edx] /
+    // movzx eax,[ecx] / movzx edx,table[edx] /
+    // movzx eax,table[eax] / sub eax,edx.  The
+    // int-cast subtraction R11 and uchar rb R2 /
+    // cb-ca R3 forms coloured a side into ecx;
+    // an int rb loaded first should take edx,
+    // leaving eax for the a-side lookup).
+    int rb = g_table00408450[*b];
+    return g_table00408450[*a] - rb;
 }
 
 // 0x004084a0
@@ -2218,8 +2235,19 @@ void Free00410150(int p)
         if (count <= i)
             goto done;
     loop:
-        if (base[i]) {
-            Helper004080D0(base[i]);
+        // B18R12: named element local in the goto
+        // loop (same-size diff; orig mov eax,
+        // [edi+esi*4] / test eax / jz next / push
+        // eax / call.  The inline base[i] twice
+        // R11 coloured base for the entry test;
+        // a named element live across the Helper
+        // call pins the eax load/test/push shape
+        // and base in edi from entry).
+        {
+            void *e = base[i];
+            if (e) {
+                Helper004080D0(e);
+            }
         }
         i++;
         if (i < count)

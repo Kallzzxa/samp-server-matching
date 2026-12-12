@@ -734,9 +734,15 @@ void *Func0040AE90(void *p_)
     // dword [eax],0 materializes &p->m_8; a reference
     // forces that lea instead of an imm store to
     // [esi+8] (the missing 2 bytes).
-    CNode0040AE30 *&head = p->m_8;
-    *pp = head;
-    head = 0;
+    // B18R12: explicit head-pointer local (reference
+    // alias head R11, no-nextp R10, plain while R9 all
+    // 94/96).  Orig lea eax,[esi+8] / mov [esp+0xc],ecx
+    // / mov dword [eax],0 materializes &p->m_8 in eax
+    // before the zero store; a named headp forces that
+    // lea instead of an imm store to [esi+8].
+    CNode0040AE30 **headp = &p->m_8;
+    *pp = *headp;
+    *headp = 0;
     p->m_c = 0;
     // B18R7: pre-test + do-while (for-loop R6 94/96,
     // while + i++ in call arg R5 94/96).  Orig layout is

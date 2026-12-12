@@ -374,8 +374,21 @@ int CUnk0045C8F0::Pop()
     // mov eax,[ecx+8] / mov edx,[ecx+4] / mov
     // eax,[edx+eax*4-4] / dec dword [ecx+8] for the
     // --m_count index, with no count local.
-    if (!m_count)
+    // B18R12: explicit count/result form under the
+    // retained optimize("s",on) (upstream --m_count
+    // R11 overshot the other way, 30/32; explicit
+    // store R8/R10 was 31/32 but never under s-on).
+    // Count in eax for the test and the scaled load,
+    // result occupying eax afterwards, leaves the
+    // count-1 store as orig dec dword [ecx+8].
+    unsigned int count = m_count;
+    if (!count)
         return Fail004A12F1(0x154);
+    {
+        int result = m_p[count - 1];
+        m_count = count - 1;
+        return result;
+    }
     // B18R4: decrement comma-sequenced in the return
     // expression (cast-this RMW R3 still dec eax + store,
     // 33/32).  With result already in eax and this in ecx
@@ -394,7 +407,6 @@ int CUnk0045C8F0::Pop()
     // eax + store, 33/32).  With result occupying eax,
     // the count-1 store has no register to fold into
     // and should emit orig dec dword [ecx+8].
-    return m_p[--m_count];
 }
 #pragma optimize("", on)
 

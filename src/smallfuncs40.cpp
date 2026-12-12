@@ -2101,21 +2101,26 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     unsigned short id;
     id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)vec, s->m_14, s->m_18, s->m_1c, 0x1d4c0);
-    if (s->m_4 == 0x21a) {
+    // B18R12: switch dispatch (orig cmp 0x21a/jne to
+    // cmp 0x219, id=EDI, movzx eax,di return; two-if
+    // form B18R11 was +1).
+    switch (s->m_4) {
+    case 0x21a:
         g_004FC438_40c->m_c->Method00467530(0x23a, (int)vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
         g_004FC438_40c->m_c->Method00467530(0x23a, (int)vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
         g_004FC438_40c->m_c->Method00467530(0x23a, (int)vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
-    }
-    if (s->m_4 == 0x219) {
+        break;
+    case 0x219:
         g_004FC438_40c->m_c->Method00467530(0x239, (int)vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
         g_004FC438_40c->m_c->Method00467530(0x239, (int)vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
         g_004FC438_40c->m_c->Method00467530(0x239, (int)vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
+        break;
     }
     return id;
 }
@@ -2128,6 +2133,11 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
 {
     // B18R2: id/vec declared before size/timeout (orig
     // vec at esp+0x10..0x18, size/timeout in regs).
+    // B18R12: vec declared before id/size/timeout
+    // (orig vec at esp+0xc after sub 0xc/push ebx/
+    // esi/edi, size=EBX, timeout=EAX, id=EDI; vec
+    // declared after timeout B18R11 was +2).
+    CVec40c vec;
     unsigned short id;
     int size = s->m_0 / 4;
     // B18R8: timeout if-form (orig eax=m_20, cmp -1/jz
@@ -2144,7 +2154,6 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
     // (orig ecx=m_8, edx=m_c, stores vec+4/vec+0
     // interleaved with pushes, then m_10 to vec+8;
     // int[3] form B18R10 was +2).
-    CVec40c vec;
     vec.m_4 = s->m_c;
     vec.m_0 = s->m_8;
     vec.m_8 = s->m_10;
@@ -2324,11 +2333,13 @@ int Func00474420(void *amx, int *volatile params)
         // load/test, thirteen dword stores, count
         // store last, jz; full memset B18R10 collapsed
         // to rep stosd, obj -81).
-        memset(big, 0, 3 * sizeof(int));
+        // B18R12: memset dose raised to 6 cells (orig
+        // 16 scalar stores, formatlen load/test after
+        // the third, count store last; 3-cell dose
+        // B18R11 overshot to +17, each extra memset
+        // cell replaces a 6-byte scalar store).
+        memset(big, 0, 6 * sizeof(int));
         int fl = formatlen;
-        big[3] = 0;
-        big[4] = 0;
-        big[5] = 0;
         big[6] = 0;
         big[7] = 0;
         big[8] = 0;
@@ -3058,7 +3069,11 @@ int Func004784B0_40d(void *amx, int *params)
     // player=0 arm kept; plain re-cast let the
     // compiler prove the second check redundant and
     // drop it, obj -21).
-    unsigned short id2 = *(volatile unsigned short *)&params[1];
+    // B18R12: id bound as a reference for the second
+    // get (orig ax retained across both cmp ax,1000
+    // tests, movzx eax,ax load, player store ebp-8;
+    // volatile reload B18R11 was +1).
+    unsigned short &id2 = *(unsigned short *)&params[1];
     if (id2 < 1000)
         player = pool->m_25d84[id2];
     else
@@ -3185,7 +3200,12 @@ int Func004793F0_40d(void *amx, int *params)
     // B18R6: short-circuit flag test (orig test str3
     // jz flag-store, strlen stored to len slot ebp-0x10,
     // jnz skip; R5 ternary was +10).
-    if (!str3 || (len = strlen(str3)) == 0) {
+    // B18R12: nested flag tests (orig test str3 jz
+    // flag-store, strlen stored to len ebp-0x10, test
+    // eax jnz skip; short-circuit form B18R11 was -1).
+    if (!str3) {
+        *(unsigned char *)&flag = 1;
+    } else if ((len = strlen(str3)) == 0) {
         *(unsigned char *)&flag = 1;
     }
     return g_004FC438_40d->m_38->Method004816D0_40d(p1, p2, str1, str2, 0,

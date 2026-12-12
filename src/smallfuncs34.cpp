@@ -315,7 +315,11 @@ static unsigned int Func0048C070(unsigned short &probsRef,
     // (orig push ebx / xor eax,eax / or ecx,0x100 /
     // push edi / lea ebx,[ebx] alignment; price-first
     // B18R5-R10 obj 63 vs orig 64).
-    symbol |= 0x100;
+    // B18R12: register m copy of symbol|0x100 (orig
+    // or ecx,0x100 / lea ebx,[ebx] align / ebx=ecx;
+    // mutated parameter B18R5-R11 obj 63 vs orig 64,
+    // m-copy was only tried pre-reference-params).
+    register unsigned int m = symbol | 0x100;
     register unsigned int price = 0;
     // B18R5: mutate the symbol parameter in place
     // (orig or ecx,0x100 on the parameter register,
@@ -336,17 +340,17 @@ static unsigned int Func0048C070(unsigned short &probsRef,
         // ebx=price load, edi=prob/idx, eax=price,
         // ecx=symbol; reference params B18R8 inert,
         // obj 63 vs orig 64).
-        register int bit = (symbol >> 7) & 1;
+        register int bit = (m >> 7) & 1;
         // B18R10: plain prob, register idx (orig edi=
         // prob then edi=idx, ebx=bit then ebx=prices
         // load, eax=price, ecx=symbol; register prob
         // + plain idx B18R9 obj 63 vs orig 64).
-        unsigned int prob = (&probsRef)[symbol >> 8];
+        unsigned int prob = (&probsRef)[m >> 8];
         register unsigned int idx = (prob >> 4) ^
                            (unsigned int)((-bit >> 4) & 0x7f);
-        symbol <<= 1;
+        m <<= 1;
         price += (&pricesRef)[idx];
-    } while (symbol < 0x10000);
+    } while (m < 0x10000);
     return price;
 }
 
@@ -492,9 +496,14 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     // allocator, ecx=p1^0x7f0 / eax=p0^0x7f0 / ebp=c;
     // reference params B18R8 inert, obj 263 vs
     // orig 261).
+    // B18R12: p1c copy local restored for c (orig
+    // edi=p1 copy / ecx=p1^0x7f0 / edi>>=4 / ebp=c;
+    // dropped in B18R9, SIB loop1 B18R11 still
+    // mismatched at the same size).
+    unsigned int p1c = p1;
     b = prices[(p1 ^ 0x7f0) >> 4];
     unsigned int t = prices[(p0 ^ 0x7f0) >> 4];
-    c = prices[p1 >> 4];
+    c = prices[p1c >> 4];
     b += t;
     c += t;
     for (i = 0; i < 8; i++) {
@@ -742,11 +751,18 @@ static void Func0048C6A0(unsigned int index, CEnc34 &encRef, unsigned int *out)
             }
         }
         {
-            unsigned int nn = EU(enc, next * 0x30 + 0x54c);
-            unsigned int nnBack = EU(enc, next * 0x30 + 0x550);
-            EU(enc, next * 0x30 + 0x54c) = cur;
-            EU(enc, next * 0x30 + 0x550) = nextBack;
-            cur = next;
+            // B18R12: oldNext copy tested before the
+            // tail loads/stores (orig edi=next / test
+            // edi,edi early, ebx=nextBack copy, stores
+            // indexed, esi=edi, jnz at the end; opt0
+            // base B18R11 obj 208 vs orig 209, oldNext
+            // alone B18R10 overshot pre-opt0).
+            register unsigned int oldNext = next;
+            unsigned int nn = EU(enc, oldNext * 0x30 + 0x54c);
+            unsigned int nnBack = EU(enc, oldNext * 0x30 + 0x550);
+            EU(enc, oldNext * 0x30 + 0x54c) = cur;
+            EU(enc, oldNext * 0x30 + 0x550) = nextBack;
+            cur = oldNext;
             next = nn;
             nextBack = nnBack;
             if (cur == 0) {
@@ -799,9 +815,15 @@ __declspec(noinline) void Func0048DC50(CEnc34 &encRef, unsigned int posState)
         // test ecx / setz dl, state store after, ebx=
         // len lea, xor eax; check inline in the call
         // B18R5-R9 still mismatched at the same size).
-        int check = EI(enc, 0x64) == 0;
+        // B18R12: newState loaded before check, state
+        // store after check (orig edx=state / eax=
+        // g[state] / lea prices+push / ecx=m_64 /
+        // setz dl / mov [m_44],eax; check-first
+        // B18R10-R11 still mismatched same size).
         unsigned int state = EU(enc, 0x44);
-        EU(enc, 0x44) = g_004BF16C[state];
+        unsigned int newState = g_004BF16C[state];
+        int check = EI(enc, 0x64) == 0;
+        EU(enc, 0x44) = newState;
         CLen34 *len = (CLen34 *)EP(enc, 0x32a6c);
         Func0048C490(0, posState, len, rc, check,
                      (unsigned int *)EP(enc, 0x30d34));
@@ -1198,25 +1220,25 @@ void Func0048F000(float w, float x, float y, float z,
     // st0,st0, second term reused on the x87 stack;
     // inline (t)+(t) B18R7-R8 still mismatched at
     // the same size, recomputation suspected).
-    float s10 = wz + xy;
-    *p10 = s10 + s10;
+    // B18R12: inline (t)+(t) cross sums at the
+    // B18R11 declaration points, s locals dropped
+    // (orig fld wz / fadd xy via fld st0 dup, fxch
+    // reuse for m01; named s locals B18R9-R11 obj
+    // 203 vs orig 205, inline was only tried with
+    // predeclared cross locals B18R7-R8).
+    *p10 = (wz + xy) + (wz + xy);
     float *p02 = m02;
-    float s01 = xy - wz;
-    *p01 = s01 + s01;
+    *p01 = (xy - wz) + (xy - wz);
     float xz = x * z;
     float wy = w * y;
-    float s20 = xz - wy;
-    *p20 = s20 + s20;
-    float s02 = wy + xz;
-    *p02 = s02 + s02;
+    *p20 = (xz - wy) + (xz - wy);
+    *p02 = (wy + xz) + (wy + xz);
     float yz = y * z;
     float wx = w * x;
     float *p21 = m21;
     float *p12 = m12;
-    float s21 = wx + yz;
-    *p21 = s21 + s21;
-    float s12 = yz - wx;
-    *p12 = s12 + s12;
+    *p21 = (wx + yz) + (wx + yz);
+    *p12 = (yz - wx) + (yz - wx);
 }
 
 // ---- SA-MP member with EH frame ----
@@ -1340,7 +1362,12 @@ void CUnk0048F600::Method()
                 if (id >= 1000) {
                     continue;
                 }
-                unsigned char flag = EB(player, 0x28dd + id);
+                // B18R12: flag through id-offset base
+                // (orig movzx ecx,cx / mov dl,[ecx+eax+
+                // 0x28dd] SIB; EB(player,0x28dd+id)
+                // B18R5-R11 obj 271 vs orig 268).
+                unsigned char flag =
+                    EB((char *)player + id, 0x28dd);
                 if (!flag) {
                     continue;
                 }

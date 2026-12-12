@@ -735,6 +735,24 @@ bool CRakPeer::RunUpdateCycle()
         // lost-connection Send: orig pushes channel 0
         // at 0x458bf9 (rel 8 at 0x458c04, prio 3 at
         // 0x458c08); size-neutral correctness fix.
+        // Round 12 fresh -9 lever (R11 head-only rel
+        // inert, obj 4789 vs orig 4780; channel 0 above
+        // kept): extend rel's live range through the
+        // packet dispatch loop -- BE10 loop head, B060
+        // in the 0x0c branch, C520 in pong, B030 in
+        // 0x22 now go through rel instead of
+        // remote->m_10 member form. The head-only local
+        // was rematerialised as lea ecx,[edi+0x10] at
+        // each site; a rel live across the whole
+        // dispatch (orig lea ecx,[edi+0x10] also at
+        // BE10 0x4590c4, B060 0x459080, C520 0x45932f,
+        // B030 0x459865) forces a callee-saved cache or
+        // slot, targeting mov ecx,reg at up to eleven
+        // sites. Predicted -4..-9; risk register
+        // pressure in dispatch (bytes/state/packetId)
+        // reshuffles pads the other way. EH funclets
+        // 4b0fc0..4b100d/4b1c20 scope unchanged; no
+        // units.csv change.
         CReliability *rel = &remote->m_10;
 
         // Detect lost connections: no reliable data for 5 seconds
@@ -828,7 +846,7 @@ bool CRakPeer::RunUpdateCycle()
         // Dispatch every packet the reliability layer has ready.
         char *data;
         int bits;
-        while ((bits = remote->m_10.Method0045BE10(&data)) > 0) {
+        while ((bits = rel->Method0045BE10(&data)) > 0) {
             int bytes;
             if (m_7dc) {
                 // Huffman decompression.
@@ -881,7 +899,7 @@ bool CRakPeer::RunUpdateCycle()
                     if (!Method00450820(data, bytes, id)) {
                         Method004564D0(id, 0, 1, 0);
                         V25(V46(id),
-                            remote->m_10.Method0045B060());
+                            rel->Method0045B060());
                     }
                 }
                 goto free_data;
@@ -942,7 +960,7 @@ bool CRakPeer::RunUpdateCycle()
                     if (remote->m_778 == 0xffff ||
                         remote->m_778 > elapsed)
                         remote->m_778 = (unsigned short)elapsed;
-                    remote->m_10.Method0045C520(
+                    rel->Method0045C520(
                         (unsigned short)elapsed);
                     remote->m_774++;
                     if (remote->m_774 == 5)
@@ -1072,7 +1090,7 @@ bool CRakPeer::RunUpdateCycle()
                 remote->m_7.m_4 = port;
                 remote->m_cb0 = 8;
                 if (!isState5)
-                    remote->m_10.Method0045B030(
+                    rel->Method0045B030(
                         remote->m_8ac ? remote->m_89c : 0);
                 CPacket *packet = Alloc0044FD70(13, (int)data);
                 packet->m_c = 0x68;

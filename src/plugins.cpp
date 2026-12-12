@@ -280,7 +280,17 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {
     // Orig zeroing shape (edx=this, ecx=0, esi after) is the
     // inlined PluginData_s constructor from a plain new.
-    PluginData_s *pPluginData = new PluginData_s;
+    // B18R12: register hint on pPluginData under the
+    // retained optimize("w",off) (helper clears R11,
+    // upstream shape R10, plain fields R8 all 345/360,
+    // ebx=0 zero register kept for the else-arm NULL
+    // stores).  Seating pPluginData in esi from the
+    // allocation changes the allocator pressure at the
+    // ctor zeroing so the zero should die in ecx (orig
+    // xor ecx,ecx / mov edx,eax, imm NULL stores, test
+    // compares, no ebx push) instead of being kept in
+    // callee-saved ebx.  Mangling unchanged.
+    register PluginData_s *pPluginData = new PluginData_s;
     pPluginData->hModule = LoadLibraryA(szPluginPath);
     if (!pPluginData->hModule) {
         delete pPluginData;

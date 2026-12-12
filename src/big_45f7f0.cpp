@@ -609,7 +609,27 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 for (;;) {
                     if (heap->m_4)
                         heap->m_8 = heap->m_4;
-                    int count = heap->m_0;
+                    // Round 12 fresh +2 lever (R11 scalar
+                    // decl reorder inert, obj 2611 vs orig
+                    // 2613; pluginTime plain local and
+                    // unsigned char channel kept): volatile
+                    // heap count. Orig keeps count in a
+                    // stack slot (mov [esp+0x14],eax at
+                    // 0x45ffd6, reusing the packet slot;
+                    // test eax,eax/jle at 0x45ffce; loop
+                    // tail dec dword ptr [esp+0x14] /
+                    // jnz at 0x460016), never in a register
+                    // across Extract/Advance. A plain local
+                    // lets VC keep count register-resident
+                    // (dec reg/jnz, shorter); volatile
+                    // forces the orig slot store + memory
+                    // dec. Predicted 2611 -> ~2613; risk
+                    // inert if VC already slot-homes count
+                    // under register pressure (esi=this,
+                    // edi=heap, ebp=&m_254[channel] in
+                    // orig), overshoot if it also blocks
+                    // the loop rotation. No EH-scope change.
+                    volatile int count = heap->m_0;
                     bool found = false;
                     if (count <= 0)
                         goto nextPacket;

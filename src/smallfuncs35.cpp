@@ -290,12 +290,18 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
             // slot] before the loop, push ebp / cmp dx,bx
             // inside); params direct left both in slots.
             int aa = a;
-            unsigned short idd = id;
+            // R12: idd as a plain int (orig mov ebx,dword
+            // [id slot], cmp dx,bx / cmp bx,1000 word
+            // compares, movzx edx,bx, push ebx to the
+            // distance call); the ushort idd forced a
+            // movzx load (+4 obj).
+            int idd = id;
             do {
                 if ((unsigned short)i < 1000 && m_8->m_24de4[i] &&
-                    (unsigned short)i != idd &&
-                    idd < 1000 &&
-                    *(char *)(idd + ((int)m_8->m_25d84[i] + 0x155))) {
+                    (unsigned short)i != (unsigned short)idd &&
+                    (unsigned short)idd < 1000 &&
+                    *(char *)((unsigned short)idd +
+                              ((int)m_8->m_25d84[i] + 0x155))) {
                     // R10: V58+V7 duplicated in both arms
                     // with the distance test negated (orig
                     // lea eax,[esp+18] / lea eax,[esp+1e]
@@ -348,12 +354,11 @@ void CUnk00493E50::Wrap(int a, unsigned short vehicle,
         // edx,ax / mov edx,m_3f54[edx], then cmp ax,2000
         // again for m_2014); the Get() call form was
         // same-size, bytes off.
-        void *obj;
-        if (vehicle < 2000) {
-            obj = m_c->m_3f54[vehicle];
-        } else {
-            obj = 0;
-        }
+        // R12: obj as a ternary initializer (orig cmp
+        // ax,2000/jc load vs xor edx,edx/jmp join, then
+        // cmp ax,2000 again for m_2014); the R11 branch
+        // assignment let VC CSE the vehicle test.
+        void *obj = vehicle < 2000 ? m_c->m_3f54[vehicle] : 0;
         // R4: vehicle param used directly as the index --
         // VC7.1 itself widens the param slot (orig movzx
         // eax,ax / mov [esp+0x24],eax, reload [esp+0x24] as
@@ -462,13 +467,17 @@ void CUnk00495280::Wrap(CPacket35 *packet)
             // jumps forward to the 63da0 block, eb60
             // nonzero jumps to end); the &&/|| compound
             // was same-size, bytes off.
-            gm = m_0;
             // R11: filter-scripts pointer cached in fs
             // (orig mov ecx,[esi+4] / test ecx, ecx kept
             // for the bf30 call); m_4 direct reloaded it,
             // same-size, bytes off.
+            // R12: fs loaded before gm (orig mov ecx,
+            // [esi+4] / test ecx / mov ebp,[esi]
+            // speculative / jz / test ebp); gm-first
+            // reversed the two loads, same-size.
             {
                 CFilterScripts35 *fs = m_4;
+                gm = m_0;
                 if (fs) {
                 if (gm) {
                     if (!fs->Method0046BF30(packet->m_0) ||
@@ -676,7 +685,14 @@ void Func00497890(CArg00497890 *arg)
                 // V69 ecx/vtable loads); passing the
                 // global directly was same-size, bytes off.
                 {
-                    CId35 pid2 = g_004EBDD4_35;
+                    // R12: pid2 filled field-wise (orig
+                    // mov esi,[4ebdd4] / mov si,[4ebdd8]
+                    // partial-register struct copy into
+                    // the sub-8 arg block); the R11 whole
+                    // -struct copy was +2.
+                    CId35 pid2;
+                    pid2.m_0 = g_004EBDD4_35.m_0;
+                    pid2.m_4 = g_004EBDD4_35.m_4;
                     bs.Write2(g_0051C18C_35->V69(pid2), 0x138);
                 }
                 g_0051C18C_35->V32((int)&g_004C00AC_35,
@@ -858,6 +874,12 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
         // lost it (-5).
         if (m_18 < n) {
             Method00469A80(n, m_14);
+            // R12: goto the shared n==0 test (orig grow
+            // falls to test edi/jbe epilogue and the
+            // cap>=n arm jumps back to that same test,
+            // jnz af1d); the sequential second test let
+            // VC drop the cap>=n retest (-5).
+            goto check49aec0;
         } else if (n == 0) {
             // R5: buf/ptr arms written out with separate
             // returns (orig two epilogues: mov eax,[esi+4]
@@ -871,6 +893,7 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
             }
             return this;
         }
+    check49aec0:
         if (n == 0) {
             return this;
         }
@@ -1102,10 +1125,15 @@ int Func0049B2C0(unsigned int *a, unsigned int *b,
     // ebx/esi/edi / jnc past the throw / sub eax,ecx /
     // mov [aLen],eax / pushad, eax/ecx live across);
     // the R10 goto form forced aLen/bLen reloads (+7).
+    // R12: subtract in the else arm (orig cmp eax,ecx /
+    // push ebx/esi/edi / jnc past the throw / sub eax,ecx
+    // / mov [aLen],eax, eax/ecx live across the pushes);
+    // the trailing subtract reloaded aLen/bLen (+2).
     if (aLen < bLen) {
         THROW35(0x1c3);
+    } else {
+        aLen -= bLen;
     }
-    aLen -= bLen;
     __asm {
         push ebx
         push esi
@@ -1163,10 +1191,15 @@ int Func0049B340(unsigned int *a, unsigned int *b,
     // ebx/esi/edi / jnc past the throw / sub eax,ecx /
     // mov [aLen],eax / pushad, eax/ecx live across);
     // the R10 goto form forced aLen/bLen reloads (+7).
+    // R12: subtract in the else arm (orig cmp eax,ecx /
+    // push ebx/esi/edi / jnc past the throw / sub eax,ecx
+    // / mov [aLen],eax, eax/ecx live across the pushes);
+    // the trailing subtract reloaded aLen/bLen (+2).
     if (aLen < bLen) {
         THROW35(0x306);
+    } else {
+        aLen -= bLen;
     }
-    aLen -= bLen;
     __asm {
         push ebx
         push esi
@@ -1300,9 +1333,14 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     {
         int diff = (char *)this - (char *)tmp;
         for (; i >= 0; i--) {
-            Helper0049B1E0(carry, tmp[i], divisor,
-                           (unsigned int *)((char *)&tmp[i] +
-                                            diff),
+            // R12: quot materialized in its own local
+            // (orig lea edx,[edi+esi*4] / lea eax,
+            // [esp+edx+0x14] computed before the carry
+            // load and the pushes); the inline quot
+            // expression was -7.
+            unsigned int *quot =
+                (unsigned int *)((char *)&tmp[i] + diff);
+            Helper0049B1E0(carry, tmp[i], divisor, quot,
                            &carry);
         }
     }
@@ -1329,6 +1367,16 @@ struct CStr0049B5C0 {
             return m_bx.m_buf;
         }
         return m_bx.m_ptr;
+    }
+    // R12: dataFrom(bufp) as in 49aec0 (orig edi=&buf
+    // kept for both _Myptr() evals, cap CSE'd in ecx,
+    // _Ptr reloaded per eval).
+    char *dataFrom(char *bufp)
+    {
+        if (m_18 < 16) {
+            return bufp;
+        }
+        return *(char *volatile *)bufp;
     }
     char **Method0049AE60(char **out, char *first, char *last);
     void Method0049AEC0(unsigned int pos, unsigned int count, char ch);
@@ -1411,8 +1459,13 @@ loop49b5c0:
         // through an iterator object so it is not CSE'd away.
         // Orig evaluates data() twice (eax, then ecx with cap
         // CSE'd in ecx) BEFORE test eax,eax / je skip-sub.
-        char *p = str->m_18 < 16 ? bufp : *(char *volatile *)bufp;
-        char *q = str->m_18 < 16 ? bufp : *(char *volatile *)bufp;
+        // R12: p/q through dataFrom(bufp) (orig two
+        // _Myptr() evals, eax then ecx, cap CSE'd in
+        // ecx, _Ptr reloaded, test eax / sub eax,ecx);
+        // the twin ternaries let VC merge the evals
+        // and fold pos to 0 (-19).
+        char *p = str->dataFrom(bufp);
+        char *q = str->dataFrom(bufp);
         unsigned int pos = p ? (unsigned int)(p - q) : 0;
         // R9: ch passed without the char cast (orig push
         // edx straight from the lea ch computation).
@@ -1530,10 +1583,14 @@ CStr0049B860 CUnk0049B860::Method0049B860(int radix)
     // return copy (orig lea edx,[esp+0x10] / push edx
     // for the fill, lea eax,s after push -1/push 0 for
     // the inline Assign), no throw() change.
+    // R12: return via the assign-ctor temporary (orig
+    // return slot default-init inline, pushes -1/0/lea
+    // s interleaved into the Assign call, s destroyed
+    // inline); the R11 sp pointer + copy-ctor temporary
+    // was +8.
     CStr0049B860 s;
-    CStr0049B860 *sp = &s;
-    Method0049B5C0(sp, radix);
-    return CStr0049B860(*sp);
+    Method0049B5C0(&s, radix);
+    return CStr0049B860(s, 0, (unsigned int)-1);
 }
 
 // ---- 0x0049d770 (ctor) / 0x0049dbb0 (add element) ----
@@ -1713,9 +1770,14 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     // push 0x40, store m_1, push eax, lea/push m_8b,
     // store m_0=2, store m_8a, call); sequential stores
     // before the call were same-size, bytes off.
-    Helper004A1970(e->m_8b,
-                   (e->m_1 = a1, e->m_0 = 2, e->m_8a = a3, a4),
-                   0x40);
+    // R12: head stores comma-sequenced in the third
+    // argument (orig load cl=a1/eax=a4/dl=a3, push 0x40,
+    // store m_1, push eax, lea/push m_8b, store m_0=2,
+    // store m_8a, call; right-to-left arg evaluation);
+    // the R11 second-arg comma stored before push 0x40,
+    // same-size, bytes off.
+    Helper004A1970(e->m_8b, a4,
+                   (e->m_1 = a1, e->m_0 = 2, e->m_8a = a3, 0x40));
     // R9: tail values loaded into temps in orig order
     // (al=a6 / dl=a5 / ecx=a7, store cd, al=a9, store
     // cc, edx=a8, store d6/ce/d2); plain sequential

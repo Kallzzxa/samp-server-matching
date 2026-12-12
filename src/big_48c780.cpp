@@ -471,7 +471,28 @@ static __inline unsigned char *GetData(CLzmaEnc *p)
 unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                         unsigned int *backRes)
 {
-    unsigned int lenMain;
+    /* Batch 18 round 12 (obj 4535 vs orig 4548, -13,
+     * /Ob1): round-11 volatile price gained +16 over
+     * the 4519 form (price reverts nothing; posState/
+     * cur stay plain), leaving +13.  Fresh lever:
+     * lenMain is now volatile, mirroring price/
+     * position/optimumEndIndex/numAvailableBytes.
+     * Orig keeps it slot-resident (saved/restored via
+     * EU(p,0x20), reloaded for the numFastBytes and
+     * newLen tests, the EXTEND_OPTIMUM(cur+lenMain)
+     * target and the len<=lenMain match loops),
+     * while obj can hold it in a callee-saved register
+     * across the main-loop phases and CSE the loop
+     * bounds.  ~14 mentions, most already slot
+     * traffic, so expected +8..+25 landing
+     * ~4543-4560, bracketing 4548; risk: the
+     * posState lesson repeats (freed register
+     * tightens allocation elsewhere, size falls) or
+     * the cur lesson (reload cascade overshoots) --
+     * then lenMain reverts and partial volatile
+     * price (volatile only in the main-loop phase)
+     * is the tune that remains. */
+    volatile unsigned int lenMain;
     unsigned int numPairs;
     unsigned int repLens[kNumReps];
     unsigned int reps[kNumReps];
@@ -550,7 +571,10 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * tightens allocation elsewhere, size falls) or
      * the cur lesson (reload cascade overshoots) --
      * then price reverts and volatile lenMain or the
-     * ascending optimum-init loop is next. */
+     * ascending optimum-init loop is next.  (Round
+     * 12: volatile price gained +16 to 4535, -13
+     * short; volatile lenMain added -- see its
+     * declaration.) */
     volatile unsigned int price;
     unsigned int matchPrice;
     unsigned int repMatchPrice;

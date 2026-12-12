@@ -520,8 +520,11 @@ void Func00497EF0(CRpc44A *arg)
         // (orig byte in dead slot esp+0x20, lea ecx then
         // jmp push tail; member helper shared the 0x10
         // slot with version/serial, -4).
-        unsigned char reason = 2;
-        bsOut.Write((char *)&reason, 8, 1);
+        // Batch 18 R12: name branch member WriteByte
+        // like version/serial R11 (orig mov byte
+        // [esp+0x20],2 / lea ecx / jmp push tail; the
+        // plain Write duplicates the push tail, +17).
+        ((CBit44AWriteByte *)&bsOut)->WriteByte(2);
     } else {
         // Batch 17 R8: orig hoists the sub esp,8 sender-arg
         // slot before the 661C0 result test and shares it
@@ -651,10 +654,14 @@ void Func00498340(CRpc44A *arg)
     // Batch 18 R10: pid16 as unsigned short (orig
     // movzx esi,si in place; int pid16 took its own
     // register assignment beside pid).
-    unsigned short pid16 = (unsigned short)pid;
-    if (filter->Method0046B200(pid16, f.buf)) {
+    // Batch 18 R12: pid truncated in place after the
+    // R11 filter-into-game reuse (orig movzx esi,si
+    // between lea buf and the pushes; the separate
+    // ushort pid16 widened into a scratch at push).
+    pid = (unsigned short)pid;
+    if (filter->Method0046B200(pid, f.buf)) {
         if (f.gamemode) {
-            f.gamemode->Method0046DE60(pid16, f.buf);
+            f.gamemode->Method0046DE60(pid, f.buf);
         } else {
             player->Method00484EB0(f.buf, f.len);
         }
@@ -707,10 +714,13 @@ void Func00498780(CRpc44A *arg)
     // direct (orig ebp=[arg+8]/ax=word[arg+0xc] for
     // this copy, esi/di sender for the later ones).
     f.target = g_0051C18C44A->V57(arg->m_8);
+    // Batch 18 R12: ok=1 assigned before the state
+    // test (orig cmp [m_5e],1 / mov bl,1 / jnz; the
+    // after-test assignment scheduled past the jnz).
+    ok = 1;
     if (g_004FC43844A->m_5e != 1) {
         return;
     }
-    ok = 1;
     // Batch 17 R2: original loads pool into ebp right after
     // the state test (before the id V57) and reloads it fresh
     // through g_004FC438 for the 66120 call.
@@ -879,16 +889,20 @@ void Func00498EA0(CRpc44A *arg)
     if ((unsigned short)id >= 1000) {
         return;
     }
-    if (!pool->m_24de4[(unsigned short)id]) {
+    // Batch 18 R8: id16 widened once (orig ebx=movzx si
+    // feeding both script calls, esi id for 66120 and
+    // the final helper; per-use casts re-widened).
+    // Batch 18 R12: id16 born before the array test
+    // (orig movzx ebx,si feeds the m_24de4 index and
+    // both script calls; born after 66120 it took a
+    // second widening for the index).
+    int id16 = (unsigned short)id;
+    if (!pool->m_24de4[id16]) {
         return;
     }
     if (!pool->Method00466120(id)) {
         return;
     }
-    // Batch 18 R8: id16 widened once (orig ebx=movzx si
-    // feeding both script calls, esi id for 66120 and
-    // the final helper; per-use casts re-widened).
-    int id16 = (unsigned short)id;
     frame.bs.ReadBits((char *)&len, 32, 1);
     if (len < 2 || len > 0xff) {
         return;
@@ -995,7 +1009,9 @@ void Func00499090(CRpc44A *arg)
     // id=ebx tick=ebp born at their calls; top-scope
     // declarations rotated sender/pool at exact size).
     int tick;
-    int id;
+    // Batch 18 R12: id born by initializer at the V57
+    // below (orig id=ebx from the call, tick=ebp; the
+    // predeclared id competed from function entry).
     // Batch 17: highest is a plain local cached in eax across
     // the loop (reloaded only after the Write calls, not on
     // the skip path); as a struct member it reloaded every
@@ -1008,7 +1024,7 @@ void Func00499090(CRpc44A *arg)
         unsigned short _pad;
         CId44A pid;
     } w;
-    id = g_0051C18C44A->V57(sender);
+    int id = g_0051C18C44A->V57(sender);
     if (!g_004FC43844A) {
         return;
     }
@@ -2078,7 +2094,15 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // all three short writes (orig xor reg/mov reg16/
     // dword store at x; reference-param helper still
     // widened movzx, -6 total).
-    Write16U44C(&bs, m_0);
+    // Batch 18 R12: first short write as a block-scope
+    // ushort local written directly (matched sibling
+    // Wrap0049DD70 shape; orig xor eax/mov ax,[esi]/
+    // dword store at x -- this site still widened
+    // movzx through the helper, -2, a4/a6 fixed).
+    {
+        unsigned short w = m_0;
+        bs.Write44C((char *)&w, 16, 1);
+    }
     // Batch 17 R6: R5 frame still +4 (sub 0x120 vs orig
     // 0x11c, bs +4) with i slot-allocated at top scope;
     // declare i at its zero point (orig xor edi,edi after
@@ -3056,10 +3080,14 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
         if (!wv.wlen)
             return 0;
     }
+    // Batch 18 R12: __except(1) alloca guard (crt_big
+    // precedent: the outlined funclet gap fits a
+    // constant-1 filter; the _exception_code compare
+    // inflated the in-body funclet, +39).
     __try {
         pw = (unsigned short *)_alloca(wv.wlen * 2);
         memset(pw, 0, wv.wlen * 2);
-    } __except (_exception_code() == 0xc00000fdUL) {
+    } __except (1) {
         pw = 0;
         Helper004AB99944D();
     }
@@ -3328,9 +3356,16 @@ int Func004AFD1644D(int sig)
             // jge; slot-struct i reloaded per iteration).
             // Batch 18 R7: bound addends swapped (orig
             // edx=[83c] / esi=[838] / add edx,esi).
-            for (i = g_004EC83844D;
-                 i < g_004EC83C44D + g_004EC83844D; i++) {
+            // Batch 18 R12: explicit top-test loop
+            // (orig cmp eax,edx / jge exit at the loop
+            // head, bound recomputed per iteration; the
+            // for-form rotated the test to the bottom).
+            i = g_004EC83844D;
+            for (;;) {
+                if (i >= g_004EC83C44D + g_004EC83844D)
+                    break;
                 ptd->m_54[i * 3 + 2] = 0;
+                i++;
             }
         } else {
             *slot = 0;
@@ -3413,10 +3448,13 @@ int Func004AC85344D(int type, const char *src, int len,
         // ebx,[edi+edi] once, alloca + memset push ebx;
         // wlen*2 twice recomputed the lea per use).
         int pwBytes = wlen * 2;
+        // Batch 18 R12: __except(1) alloca guard
+        // (crt_big precedent; _exception_code compare
+        // inflated the in-body funclet, +45).
         __try {
             pw = (unsigned short *)_alloca(pwBytes);
             memset(pw, 0, pwBytes);
-        } __except (_exception_code() == 0xc00000fdUL) {
+        } __except (1) {
             pw = 0;
             Helper004AB99944D();
         }
@@ -3560,9 +3598,12 @@ int Func004AEE7444D(int locale, int flags, const char *src, int srclen,
         wlen = Import004B205444D(cp, (flag != 0) * 8 + 1, src, srclen, 0, 0);
         if (!wlen)
             return 0;
+        // Batch 18 R12: __except(1) alloca guard
+        // (crt_big precedent; three _exception_code
+        // compares inflated the funclets, +106).
         __try {
             pw1 = (unsigned short *)_alloca(wlen * 2);
-        } __except (_exception_code() == 0xc00000fdUL) {
+        } __except (1) {
             pw1 = 0;
             Helper004AB99944D();
         }
@@ -3586,9 +3627,12 @@ int Func004AEE7444D(int locale, int flags, const char *src, int srclen,
                                   (unsigned short *)dst, dstlen);
             goto cleanup1;
         }
+        // Batch 18 R12: __except(1) alloca guard
+        // (crt_big precedent; three _exception_code
+        // compares inflated the funclets, +106).
         __try {
             pw2 = (unsigned short *)_alloca(result * 2);
-        } __except (_exception_code() == 0xc00000fdUL) {
+        } __except (1) {
             pw2 = 0;
             Helper004AB99944D();
         }
@@ -3656,7 +3700,7 @@ ansiPath2:
             __try {
                 buf2 = (char *)_alloca(mlen);
                 memset(buf2, 0, mlen);
-            } __except (_exception_code() == 0xc00000fdUL) {
+            } __except (1) {
                 buf2 = 0;
                 Helper004AB99944D();
             }
@@ -3888,12 +3932,19 @@ manual:
         // (orig eax=format, edx=0, inc eax/inc edx/cmp
         // *eax,cl/jz loop; next=format+1/run=1 while
         // form rotated the loop, +6).
-        const char *next = fv.format;
+        // Batch 18 R12: next in a slot struct (orig
+        // next slot [ebp-0x24] stored after the run
+        // scan and reloaded at each format advance;
+        // a plain local stayed in a register, -29).
+        struct {
+            const char *next;
+        } nv;
+        nv.next = fv.format;
         int run = 0;
         do {
-            next++;
+            nv.next++;
             run++;
-        } while (*next == *fv.format);
+        } while (*nv.next == *fv.format);
         switch (*fv.format) {
         case 'a':
         case 'A': {
@@ -3903,9 +3954,9 @@ manual:
             // the +5/+3 on a reloaded eax, -5 total).
             const char *fmt = fv.format;
             if (!Helper004A956044D(fmt, g_004C076444D))
-                next = fmt + 5;
+                nv.next = fmt + 5;
             else if (!Helper004A956044D(fmt, g_004C076044D))
-                next = fmt + 3;
+                nv.next = fmt + 3;
             code = 'p';
             break;
         }
@@ -3979,7 +4030,7 @@ manual:
                 else
                     ampm++;
             }
-            fv.format = next;
+            fv.format = nv.next;
             continue;
         }
         case 'y':
@@ -3994,7 +4045,7 @@ manual:
         if (code) {
             if (!Helper004A2AB644D(out, code, loc, tm, tim, flag))
                 return 0;
-            fv.format = next;
+            fv.format = nv.next;
             continue;
         }
         COPYCHAR44D(fv.format);
@@ -4109,23 +4160,29 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
                 p--;
             } else if (c == g_004ECA7444D) {
                 state = 5;
-            } else if (c == '+') {
-                // Batch 17 R5: R4 switches made it worse
-                // (1036->1042, inverted branch layout); revert
-                // to if-chain with state assigned before sign
-                // (orig push 2/pop eax materializes state
-                // first, sign store after).
-                state = 2;
-                sign = 0;
-            } else if (c == '-') {
-                state = 2;
-                sign = 0x8000;
-            } else if (c == '0') {
-                state = 1;
             } else {
-                savedPd = pd;
-                p--;
-                goto finish;
+                // Batch 18 R12: case-0 tail as switch(c)
+                // (orig movsx eax,bl / sub 0x2b dec chain
+                // for '+','-','0' after the digit/point
+                // tests; the if-chain cmp-per-case was
+                // -14 -- R4's switches were elsewhere).
+                switch (c) {
+                case '+':
+                    sign = 0;
+                    state = 2;
+                    break;
+                case '-':
+                    sign = 0x8000;
+                    state = 2;
+                    break;
+                case '0':
+                    state = 1;
+                    break;
+                default:
+                    savedPd = pd;
+                    p--;
+                    goto finish;
+                }
             }
             break;
         case 1:              // leading zero(s)

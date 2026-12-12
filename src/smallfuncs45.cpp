@@ -230,22 +230,30 @@ static int Func00411CD0(const char *zMod,
     case 's': {
         if (strncmp(zBuf, "start of ", 9) != 0)
             break;
-        char *z = zBuf + 9;
+        // B18R12: no named z in the 's' arm either
+        // (size already = orig; R11 removed the
+        // function-scope z, inert).  Orig lea
+        // esi,[esp+0x29] (zBuf + 9) fresh at every
+        // strcmp in this arm and owns no z slot or
+        // store; the char *z = zBuf + 9 local invites
+        // a slot plus reloads at each arm.  The
+        // numeric arm keeps its walking z.
+
         Helper004078C0_45(p);
         p->m_29 = 1;
         p->m_14 = p->m_18 = 0;
         p->m_20 = 0.0;
         p->m_2b = 0;
         p->m_2a = 0;
-        if (strcmp(z, "month") == 0) {
+        if (strcmp(zBuf + 9, "month") == 0) {
             p->m_10 = 1;
             rc = 0;
-        } else if (strcmp(z, "year") == 0) {
+        } else if (strcmp(zBuf + 9, "year") == 0) {
             Helper004078C0_45(p);
             p->m_c = 1;
             p->m_10 = 1;
             rc = 0;
-        } else if (strcmp(z, "day") == 0) {
+        } else if (strcmp(zBuf + 9, "day") == 0) {
             rc = 0;
         }
         break;
@@ -515,8 +523,20 @@ extern void Helper00408130_45(void *db, char *z); // sqlite3DbFree
 // row to
 // ?Func004402E0@@YAXPAUCParse45@@PAUCTable45@@HHPAHHHHHPAH@Z
 // (one more H).  No source change needed for emission.
+// B18R12: register pParse/pTab parameters (obj
+// 1652 vs orig 1636, +16; R11 no-regData inert).
+// Orig homes pTab in ebp and pParse in edi from
+// entry (mov ebp,[pTab] / mov edi,[pParse]
+// interleaved with the regOldRowid select, before
+// the GetVdbe call with p=edi) and reads both
+// from those registers at every field load and
+// call site; plain parameters invite slot reloads
+// plus shuffling around the dummy conventions.
+// Register hints seat the pair at entry.  Mangling
+// unchanged (register is not encoded).
 __declspec(noinline) void Func004402E0(
-    CParse45 *pParse, CTable45 *pTab, int baseCur,
+    register CParse45 *pParse, register CTable45 *pTab,
+    int baseCur,
                   int regRowid, int *aRegIdx, int rowidChng,
                   int isUpdate, int overrideError,
                   int ignoreDest, int *pbMayReplace)

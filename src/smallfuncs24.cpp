@@ -544,16 +544,21 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
     // end materialization in EDI without a store.
     unsigned int tmp[16];
     memcpy(tmp, a, sizeof(tmp));
-    // R11: zero out through a pointer loop bounded by
-    // the tmp end (orig rep movsd / xor ecx,ecx /
-    // xor eax,eax / lea edi,&tmp[16] dead end / mov
-    // edi,out / mov ecx,0x10 / rep stosd / lea
-    // ecx,[ecx] pad; DummyEnd24 dummy folded, obj 130
-    // vs orig 139).  The loop counter zero and the
-    // tmp-end bound are the two dead materializations;
-    // idiom recognition should still emit rep stosd.
-    for (unsigned int *p = tmp; p < tmp + 16; p++) {
-        out[p - tmp] = 0;
+    // B18R12: revert R11 pointer-loop zeroing (obj 155
+    // vs orig 139, +25: the 16-word loop unrolled
+    // instead of idiom-recognizing) to the memset form,
+    // sized by an explicit end pointer with the value
+    // through a named zero (orig rep movsd / xor
+    // ecx,ecx / xor eax,eax / lea edi,&tmp[16] dead end
+    // / mov edi,out / mov ecx,0x10 / rep stosd / lea
+    // ecx,[ecx] pad; plain memset and end+zero+__assume
+    // with sizeof size both folded the residue, obj
+    // 130).  The byte-difference size forces the end
+    // materialization while the named zero claims ECX.
+    {
+        unsigned int *end = tmp + 16;
+        unsigned int zero = 0;
+        memset(out, zero, (char *)end - (char *)tmp);
     }
     BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
 }
@@ -607,9 +612,19 @@ void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
     // end bound are the dead materializations; the
     // stores should still unroll through ECX=out.
     {
+        // B18R12: explicit index counter alongside the
+        // pointer bound, stores through the index (orig
+        // xor eax,eax / rep movsd / xor ecx,ecx / mov
+        // ecx,out / unrolled eax stores / lea edi,
+        // &tmp[8] sunk between stores 6 and 7 / lea
+        // ecx,[ecx] pad; R11 pointer-only loop reached
+        // orig size 155, byte mismatch).  The counter
+        // zero is the xor ecx,ecx the pointer-only form
+        // may not materialize; out[i] keeps ECX=out.
         unsigned int *end = tmp + 8;
-        for (unsigned int *p = tmp; p != end; p++) {
-            out[p - tmp] = 0;
+        unsigned int i = 0;
+        for (unsigned int *p = tmp; p != end; p++, i++) {
+            out[i] = 0;
         }
     }
     BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
@@ -695,22 +710,19 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // forms were obj 142-144 vs orig 147).  Two init
     // lists give the scheduler both store groups at once.
     unsigned int x[8] = {0, 0, 0, 0, 1, 0, 0, 0};
+    // B18R12: single volatile duplicate x[0]=0 split
+    // between the x and y initializers (orig x stores
+    // scattered through EAX/EDX with mov ecx,1 early,
+    // a loads interleaved, xor ecx,ecx for the y high
+    // zeros, mov [esp+0x20],ecx re-storing x[0] between
+    // the argument pushes; R11 double volatile store
+    // after both inits obj 145 vs orig 147, single
+    // store there merged with the brace-init store).
+    // Separated from the x initializer by the y init
+    // group, the volatile store cannot merge and the
+    // scheduler can sink it between the pushes.
+    *(volatile unsigned int *)x = 0;
     unsigned int y[8] = {a[0], a[1], a[2], a[3], 0, 0, 0, 0};
-    // R10: volatile duplicate x[0]=0 store just before
-    // the call (orig xor ecx,ecx for the y high zeros,
-    // then mov [esp+0x20],ecx re-storing x[0] between
-    // the argument pushes; brace-init pair alone obj
-    // 142 vs orig 147).  Volatile keeps the store the
-    // optimizer would otherwise prove redundant.
-    // R11: the volatile duplicate written twice (orig
-    // x[0] stored early through EAX, then re-stored
-    // through ECX between the argument pushes; a
-    // single volatile store merged with the brace-init
-    // x[0] store, obj 142 vs orig 147).  Two volatile
-    // stores cannot merge with each other or with the
-    // initializer store, forcing the duplicate.
-    *(volatile unsigned int *)x = 0;
-    *(volatile unsigned int *)x = 0;
     Helper004528C0(x, y, r);
     *(CBig4_24 *)out = *(CBig4_24 *)r;
 }
@@ -876,6 +888,13 @@ struct CUnk0045B500 {
     void Wrap();
 };
 
+// B18R12: optimize("s",on) scoped to Wrap only (orig
+// 173 bytes tight: edi=cap/i, ebp=newcap, ebx=buf, no
+// spills, size recomputed per copy iteration; every
+// source shape R7-R11 obj 185-190 vs orig 173).
+// Favor-size may drop the extra register homes/spills
+// the /O2 allocator keeps.  Restored after Wrap.
+#pragma optimize("s", on)
 void CUnk0045B500::Wrap()
 {
     // R7: clean Size() form throughout (orig edi=cap,
@@ -920,6 +939,7 @@ void CUnk0045B500::Wrap()
         m_0 = buf;
     }
 }
+#pragma optimize("", on)
 
 extern "C" void _ReadWriteBarrier(void);
 #pragma intrinsic(_ReadWriteBarrier)
@@ -982,7 +1002,19 @@ void CUnk0045B670::Wrap(void *&val)
         m_4->m_4 = m_8;
         m_8->m_4 = m_4;
         m_8->m_8 = m_4;
-        m_8->m_0 = val;
+        // B18R12: value through an explicit local in
+        // the second branch too, mirroring first/else
+        // (orig link stores with per-statement m_4/m_8
+        // reloads, then mov eax,[esp+0xc] / mov ecx,
+        // [eax] / mov edx,[esi+8] / mov [edx],ecx, add
+        // esp,4 before m_0=2; R11 first-branch local +
+        // flattened second branch same size 189, byte
+        // mismatch).  The local may claim the EAX/ECX
+        // load pair and sink the cleanup.
+        {
+            void *value = val;
+            m_8->m_0 = value;
+        }
         m_0 = 2;
         m_8 = m_4;
     } else {
@@ -1191,10 +1223,16 @@ struct CNet24 {
     // GetName obj 163 vs orig 166, manual form 162).
     char *GetName(unsigned short id)
     {
-        if (id >= 1000) {
-            return 0;
+        // B18R12: positive bound test (orig cmp ax,
+        // 0x3e8 / jc to the lea block, xor edi,edi on
+        // bound fail, jmp over the lea; inverted
+        // early-return form obj 163 vs orig 166, missing
+        // exactly the xor+jmp layout).  The positive
+        // form puts the name lea in the taken branch.
+        if (id < 1000) {
+            return m_8->m_26d24[id];
         }
-        return m_8->m_26d24[id];
+        return 0;
     }
     void Method004940E0(char *name, char *ip, char *reason);
     void Method00494040(unsigned short playerid);
