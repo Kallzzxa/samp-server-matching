@@ -234,7 +234,10 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 
     if (pPluginData->Load && pPluginData->Supports) {
         pPluginData->dwSupportFlags = pPluginData->Supports();
-        if ((int)(pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) <= 0x220) {
+        if ((int)(pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) {
+            logprintf("  Unsupported version - This plugin requires version %x.",
+                      pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK);
+        } else {
             if (pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES) {
                 pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
                 pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
@@ -253,9 +256,6 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                 m_Plugins.push_back(pPluginData);
                 return TRUE;
             }
-        } else {
-            logprintf("  Unsupported version - This plugin requires version %x.",
-                      pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK);
         }
     } else {
         logprintf("  Plugin does not conform to architecture.");

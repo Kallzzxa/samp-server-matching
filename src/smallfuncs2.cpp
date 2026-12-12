@@ -221,23 +221,6 @@ void __stdcall Wrap0049C9D0(int a, int b, int c)
 struct CId004501F0 {
     unsigned long binaryAddress;
     unsigned short port;
-    CId004501F0() {}
-    CId004501F0(const CId004501F0 &other)
-    {
-        binaryAddress = other.binaryAddress;
-        port = other.port;
-    }
-    void CopyTo(CId004501F0 *p)
-    {
-        p->binaryAddress = binaryAddress;
-        p->port = port;
-    }
-    CId004501F0 &operator=(const CId004501F0 &other)
-    {
-        binaryAddress = other.binaryAddress;
-        port = other.port;
-        return *this;
-    }
 };
 
 struct CUnk004501F0 {
@@ -333,9 +316,7 @@ int CUnk0045C8F0::Pop()
     if (!m_count) {
         return Fail004A12F1(0x154);
     }
-    int iValue = m_p[m_count - 1];
-    m_count--;
-    return iValue;
+    return m_p[--m_count];
 }
 
 // 0x0046a890

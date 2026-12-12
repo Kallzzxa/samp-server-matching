@@ -56,11 +56,11 @@ struct CUnk004011B0 {
 
 unsigned char CUnk004011B0::ReadBit()
 {
-    if (m_data[m_8 >> 3] & (0x80 >> (m_8 & 7))) {
-        m_8++;
+    int idx = m_8;
+    m_8 = idx + 1;
+    if (m_data[idx >> 3] & (0x80 >> (idx & 7))) {
         return 1;
     }
-    m_8++;
     return 0;
 }
 
@@ -283,8 +283,9 @@ struct CUnk00401BE0 {
 void CUnk00401BE0::Advance()
 {
     if (m_0) {
-        if (m_p8->m_p8 != m_p4) {
-            m_p8 = m_p8->m_p8;
+        CNode00401BE0 *p = m_p8;
+        if (p->m_p8 != m_p4) {
+            m_p8 = p->m_p8;
         }
     }
 }
@@ -362,6 +363,7 @@ struct CUnk004196A0 {
 };
 #pragma pack(pop)
 
+#pragma optimize("s", on)
 void CUnk004196A0::Reset()
 {
     m_i7163 = 0;
@@ -372,6 +374,7 @@ void CUnk004196A0::Reset()
         m_c[i] = 0;
     }
 }
+#pragma optimize("", on)
 
 // ---- SystemAddress compares ----
 
@@ -880,9 +883,13 @@ extern CVec00416320 g_vec200416320;
 void __stdcall SetGlobal00416320(CVec00416320 *p)
 {
     if (g_b00416320 == 1) {
-        g_vec100416320 = *p;
+        g_vec100416320.m_0 = p->m_0;
+        g_vec100416320.m_4 = p->m_4;
+        g_vec100416320.m_8 = p->m_8;
     } else if (g_b00416320 == 2) {
-        g_vec200416320 = *p;
+        g_vec200416320.m_0 = p->m_0;
+        g_vec200416320.m_4 = p->m_4;
+        g_vec200416320.m_8 = p->m_8;
     }
 }
 
@@ -1286,13 +1293,14 @@ CRegion00427AFE *FindRegion00427AFE(unsigned int p)
 // 0x00424fe8
 struct CUnk00424FE8 {
     char _pad[0x4];
-    int m_i4;
+    unsigned int m_b0 : 1;
+    unsigned int m_b12 : 2;
 };
 
 int Check00424FE8(CUnk00424FE8 *p, int v, int unused, int *out)
 {
     int result = 1;
-    if (p->m_i4 & 6) {
+    if (p->m_b12) {
         *out = v;
         result = 3;
     }

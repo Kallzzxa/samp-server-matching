@@ -7,21 +7,8 @@
 #include <string.h>
 
 // 0x00401920
-static __inline char StrIUpper(char c)
-{
-    if (c > '`' && c < '{') {
-        return c - 0x20;
-    }
-    return c;
-}
-
-static __inline char StrIUpper2(char c)
-{
-    if (c > '`' && c < '{') {
-        return c + ('A' - 'a');
-    }
-    return c;
-}
+#define StrIUpper(c) (((c) > '`' && (c) < '{') ? (c) - 0x20 : (c))
+#define StrIUpper2(c) (((c) > '`' && (c) < '{') ? (c) + ('A' - 'a') : (c))
 
 const char *stristr(const char *szString, const char *szSubString)
 {
@@ -157,7 +144,6 @@ void CHttpClient::Process()
     bool bGotContentLen;
 
     iTotalLen = 0;
-    iContentLen = 0;
     bGotHeader = false;
     bGotContentLen = false;
     iHeaderLen = 0;
@@ -305,15 +291,14 @@ bool CHttpClient::Connect(const char *szHost, unsigned short usPort, const char 
 void CHttpClient::SendRequest()
 {
     char szHeader[16384];
-    bool bConnected;
     if (m_bHasBindAddress) {
-        bConnected = Connect(m_Request.host, m_Request.port, m_szBindAddress);
+        if (!Connect(m_Request.host, m_Request.port, m_szBindAddress)) {
+            return;
+        }
     } else {
-        bConnected = Connect(m_Request.host, m_Request.port, NULL);
-    }
-
-    if (!bConnected) {
-        return;
+        if (!Connect(m_Request.host, m_Request.port, NULL)) {
+            return;
+        }
     }
 
     switch (m_Request.rtype) {

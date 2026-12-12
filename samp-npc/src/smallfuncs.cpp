@@ -346,18 +346,6 @@ int CUnk00403240::FindFree()
 struct CId004041C0 {
     unsigned long binaryAddress;
     unsigned short port;
-    CId004041C0() {}
-    CId004041C0(const CId004041C0 &other)
-    {
-        binaryAddress = other.binaryAddress;
-        port = other.port;
-    }
-    CId004041C0 &operator=(const CId004041C0 &other)
-    {
-        binaryAddress = other.binaryAddress;
-        port = other.port;
-        return *this;
-    }
 };
 
 #pragma pack(push, 1)

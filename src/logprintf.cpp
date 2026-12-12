@@ -11,42 +11,45 @@ extern void OutputDebugStringFormat(const char *szMsg); // 0x0049e3a0 (pending)
 // 0x00491fa0
 void logprintf(const char *szFormat, ...)
 {
-    time_t rawtime;
-    char _pad[4];
+    struct {
+        time_t rawtime;
+        char time_buf[256];
+        char _pad[4];
+        char tmp_buf[2048];
+        char _pad2[4];
+        char oem_buf[2048];
+        char _pad3[4];
+    } locals;
     struct tm *timeinfo;
-    char time_buf[256];
-    char tmp_buf[2048];
-    char oem_buf[2048];
-    char _pad2[8];
     va_list args;
 
     va_start(args, szFormat);
-    vsprintf(tmp_buf, szFormat, args);
+    vsprintf(locals.tmp_buf, szFormat, args);
 
-    CharToOemA(tmp_buf, oem_buf);
-    puts(oem_buf);
+    CharToOemA(locals.tmp_buf, locals.oem_buf);
+    puts(locals.oem_buf);
     fflush(stdout);
 
     if (pLogFile) {
         if (pConsole) {
             if (pConsole->GetBoolVariable("timestamp")) {
-                rawtime = time(NULL);
-                timeinfo = localtime(&rawtime);
-                strftime(time_buf, sizeof(time_buf), pConsole->GetStringVariable("logtimeformat"), timeinfo);
-                fprintf(pLogFile, "%s %s\n", time_buf, tmp_buf);
+                locals.rawtime = time(NULL);
+                timeinfo = localtime(&locals.rawtime);
+                strftime(locals.time_buf, sizeof(locals.time_buf), pConsole->GetStringVariable("logtimeformat"), timeinfo);
+                fprintf(pLogFile, "%s %s\n", locals.time_buf, locals.tmp_buf);
             } else {
-                fprintf(pLogFile, "%s\n", tmp_buf);
+                fprintf(pLogFile, "%s\n", locals.tmp_buf);
             }
         } else {
-            fprintf(pLogFile, "%s\n", tmp_buf);
+            fprintf(pLogFile, "%s\n", locals.tmp_buf);
         }
         fflush(pLogFile);
     }
 
     if (wRconUser != 0xFFFF) {
-        pNetGame->SendClientMessage(wRconUser, 0xFFFFFFFF, tmp_buf);
+        pNetGame->SendClientMessage(wRconUser, 0xFFFFFFFF, locals.tmp_buf);
     } else if (bOutputDebug) {
-        OutputDebugStringFormat(tmp_buf);
+        OutputDebugStringFormat(locals.tmp_buf);
     }
 }
 
@@ -72,7 +75,7 @@ double GetElapsedTime()
 {
     static double prev_time = 0.0;
     static LARGE_INTEGER prev_counter;
-    static DWORD init_flags = 0;
+    static unsigned char init_flags = 0;
     static LARGE_INTEGER perf_freq;
     static BOOL has_perf_freq = FALSE;
     static BOOL perf_init = FALSE;
@@ -97,9 +100,8 @@ double GetElapsedTime()
             prev = prev_counter;
         }
         __int64 delta = cur.QuadPart - prev.QuadPart;
-        double result = (double)delta / (double)perf_freq.QuadPart;
         prev_counter = cur;
-        return result;
+        return (double)delta / (double)perf_freq.QuadPart;
     } else {
         double cur_sec = (double)timeGetTime() * 0.001;
         double prev;
@@ -109,9 +111,8 @@ double GetElapsedTime()
         } else {
             prev = prev_time;
         }
-        double result = cur_sec - prev;
         prev_time = cur_sec;
-        return result;
+        return cur_sec - prev;
     }
 }
 

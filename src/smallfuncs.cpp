@@ -345,6 +345,7 @@ void CUnk0044D9B0::Free()
 struct CUnk00462940 {
     CUnk00462940();
     virtual ~CUnk00462940();
+    void Init();
     int m_4;
     int m_8;
     int m_c;
@@ -354,20 +355,13 @@ struct CUnk00462940 {
     int m_1c;
 };
 
-// 0x00460b10 is the constructor of the base subobject (SHA1 state init);
-// calling it as a constructor is what lets VC7.1 keep `this` in ecx across
-// the call (mov eax, ecx afterwards, no esi save).
-struct CBase00462940 {
-    CBase00462940();
-};
-void *operator new(unsigned int, void *p);
+// 0x00460b10 (SHA1 state init) is called as a plain member function after
+// the vtable store: mov [ecx], vtable / call Init / mov eax, ecx.
 
-#pragma optimize("s", on)
 CUnk00462940::CUnk00462940()
 {
-    new (this) CBase00462940;
+    Init();
 }
-#pragma optimize("", on)
 
 // 0x00463150
 extern int __stdcall Other00462EE0(int);
