@@ -361,8 +361,10 @@ void CUnk004845A0::Wrap(float f)
     } else if (f > g_004BE484) {
         f = g_004BE484;
     }
-    *(int *)&f = (int)((f + g_004BE484) * g_004BEF18);
-    Wrap2((int *)&f, 16, 1);
+    f += g_004BE484;
+    f *= g_004BEF18;
+    int v = (int)f;
+    Wrap2(&v, 16, 1);
 }
 
 // 0x004891b0 / 0x0049f070 (pool element float getter, element size 0x3d)
@@ -393,23 +395,15 @@ struct CUnk0049F070 {
 float CUnk004891B0::Wrap(int id)
 {
     int idx = Find(id);
-    if (idx >= 0) {
-        if (m_arr[idx].m_2d == 3) {
-            return m_arr[idx].m_35;
-        }
-    }
-    return g_004B2700;
+    return idx >= 0 && m_arr[idx].m_2d == 3 ? m_arr[idx].m_35
+                                            : g_004B2700;
 }
 
 float CUnk0049F070::Wrap(int id)
 {
     int idx = Find(id);
-    if (idx >= 0) {
-        if (m_arr[idx].m_2d == 3) {
-            return m_arr[idx].m_35;
-        }
-    }
-    return g_004B2700;
+    return idx >= 0 && m_arr[idx].m_2d == 3 ? m_arr[idx].m_35
+                                            : g_004B2700;
 }
 
 // 0x0048ed50 / 0x0048edc0 (vector bounds checks, cdecl)
@@ -855,6 +849,13 @@ __declspec(noinline) void CUnk00496C30::Wrap(int unused, char *dst,
     dst[j] = 0;
 }
 
+// Anchor: Wrap above is not emitted without an in-TU caller
+// (MISSING SYM in CI despite noinline); force emission.
+void Anchor00496C30(CUnk00496C30 *o, char *dst, char *src)
+{
+    o->Wrap(0, dst, src);
+}
+
 // 0x0049b8f0 / 0x0049b970 (trim zero limbs, forward to core)
 extern int __stdcall Helper0049B720(unsigned int *a, unsigned int *b,
                                     unsigned int *out, int ia, int na,
@@ -866,15 +867,15 @@ extern int __stdcall Helper0049B7C0(unsigned int *a, unsigned int *b,
 int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
+    unsigned int ia = 0;
     unsigned int na = 4;
-    while (na && a[na - 1] == 0) {
+    while (na > 0 && a[na - 1] == 0) {
         na--;
     }
     unsigned int nc = 4;
-    while (nc && b[nc - 1] == 0) {
+    while (nc > 0 && b[nc - 1] == 0) {
         nc--;
     }
-    unsigned int ia = 0;
     while (ia < na && a[ia] == 0) {
         ia++;
     }
@@ -888,15 +889,15 @@ int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
 int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
+    unsigned int ia = 0;
     unsigned int na = 3;
-    while (na && a[na - 1] == 0) {
+    while (na > 0 && a[na - 1] == 0) {
         na--;
     }
     unsigned int nc = 3;
-    while (nc && b[nc - 1] == 0) {
+    while (nc > 0 && b[nc - 1] == 0) {
         nc--;
     }
-    unsigned int ia = 0;
     while (ia < na && a[ia] == 0) {
         ia++;
     }
@@ -1128,48 +1129,48 @@ int Func004A220D(const char *s, const char *fmt, ...)
     return Helper004AA206(&f, fmt, &fmt + 1);
 }
 
-// 0x0049fb20 (strpbrk) / 0x004acce0 (strcspn): bitset scan
+// 0x0049fb20 (strpbrk) / 0x004acce0 (strcspn): bitset scan.
+// Orig uses BTS/BT [esp],eax on a push-allocated 32-byte map;
+// here map is the asm operand (same size, [ebp-32] encoding) --
+// the VC7.1 CRT source's inline asm (no _bittestandset intrinsic
+// in VC7.1; declaring it emits a call, manual bit ops are ~2x
+// the size). __asm scaffolding, batch 15 precedent.
 char *Func0049FB20(const char *s, const char *set)
 {
-    long map[8];
-    map[0] = 0;
-    map[1] = 0;
-    map[2] = 0;
-    map[3] = 0;
-    map[4] = 0;
-    map[5] = 0;
-    map[6] = 0;
-    map[7] = 0;
+    long map[8] = {0};
     const unsigned char *p = (const unsigned char *)set;
     while (*p) {
-        unsigned char c = *p++;
-        map[c >> 5] |= 1 << (c & 31);
+        unsigned int c = *p++;
+        __asm {
+            mov eax, c
+            bts dword ptr map, eax
+        }
     }
     const unsigned char *q = (const unsigned char *)s;
     while (*q) {
-        unsigned char c = *q++;
-        if (map[c >> 5] & (1 << (c & 31))) {
-            return (char *)q - 1;
+        unsigned int c = *q++;
+        __asm {
+            mov eax, c
+            bt dword ptr map, eax
+            jc found
         }
+        continue;
+    found:
+        return (char *)q - 1;
     }
     return 0;
 }
 
 unsigned int Func004ACCE0(const char *s, const char *set)
 {
-    long map[8];
-    map[0] = 0;
-    map[1] = 0;
-    map[2] = 0;
-    map[3] = 0;
-    map[4] = 0;
-    map[5] = 0;
-    map[6] = 0;
-    map[7] = 0;
+    long map[8] = {0};
     const unsigned char *p = (const unsigned char *)set;
     while (*p) {
-        unsigned char c = *p++;
-        map[c >> 5] |= 1 << (c & 31);
+        unsigned int c = *p++;
+        __asm {
+            mov eax, c
+            bts dword ptr map, eax
+        }
     }
     const unsigned char *q = (const unsigned char *)s;
     int count = -1;
@@ -1181,7 +1182,13 @@ unsigned int Func004ACCE0(const char *s, const char *set)
             break;
         }
         q++;
-    } while (!(map[c >> 5] & (1 << (c & 31))));
+        __asm {
+            movzx eax, byte ptr c
+            bt dword ptr map, eax
+            jc done
+        }
+    } while (1);
+done:
     return count;
 }
 
@@ -1338,11 +1345,11 @@ int Func004AF8A2(unsigned int a, unsigned int b, unsigned int *out)
 // 0x004ad56b (copy 12-byte mantissa)
 void Func004AD56B(int *dst, int *src)
 {
+    int *p = src;
     int n = 3;
     do {
-        *dst = *src;
-        src++;
-        dst++;
+        dst[p - src] = *p;
+        p++;
     } while (--n);
 }
 

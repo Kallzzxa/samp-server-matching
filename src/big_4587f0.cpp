@@ -11,6 +11,17 @@
 // convention); comments give the probable RakNet meaning. It is NOT
 // yet verified byte-identical in CI.
 //
+// Round-7 (obj 4788 vs orig 4780, round-6 overshot +24):
+// requested-connection resend stores in orig order (inc byte
+// ptr [req+0xc] at 0x241, then next-time, then buf[0]=0x18;
+// obj loaded/inc/stored m_c in a register, +4); pong ping
+// slot is an unsigned int local (orig movzx esi,word at
+// 0xae0/test esi/jbe, reused for ping*3; obj test di then a
+// second movzx, +4); 0x22 reply BitStream stays in scope
+// across the ping/broadcast calls (orig dtor at 0x11b6,
+// after them; obj destroyed it before); SHA1 XOR loop
+// walks a src=data+1 pointer (orig difference-pointer
+// induction at 0xecd, obj had loop-alignment padding).
 // Round-6 (obj 4764 vs orig 4780): disconnect tests are
 // !Method0045D440()/!Method0045D4E0() (orig jz to the disconnect
 // block at 0x58c8c/0x58ca1, source had them positive); Huffman
@@ -421,9 +432,9 @@ bool CRakPeer::RunUpdateCycle()
             bool unassigned = req->m_0.Equal(&g_004CAC3C) == 1;
             if (!lastRequest && !unassigned) {
                 char buf[3];
-                buf[0] = 0x18;
                 req->m_c++;
                 req->m_8 = currentTimeMS + 1000;
+                buf[0] = 0x18;
                 g_004F6331.Send(m_c18, buf, 3, req->m_0.m_0,
                                 req->m_0.m_4);
             } else {
@@ -641,9 +652,10 @@ bool CRakPeer::RunUpdateCycle()
                 currentTimeMS = (unsigned int)(time / 1000);
                 int elapsed = currentTimeMS > sendTime
                     ? currentTimeMS - sendTime : 0;
-                if (!((unsigned int)remote->m_74c[remote->m_774].m_0 > 0) ||
-                    ((unsigned int)elapsed <
-                         (unsigned int)remote->m_74c[remote->m_774].m_0 * 3 &&
+                unsigned int pingTime =
+                    remote->m_74c[remote->m_774].m_0;
+                if (!(pingTime > 0) ||
+                    ((unsigned int)elapsed < pingTime * 3 &&
                      (unsigned int)elapsed < 1200)) {
                     remote->m_74c[remote->m_774].m_0 =
                         (unsigned short)elapsed;
@@ -740,9 +752,10 @@ bool CRakPeer::RunUpdateCycle()
                     char decrypted[16];
                     memcpy(cipher, data + 0x15, 32);
                     m_c3c.Wrap((int)cipher, (int)keystream);
+                    char *src = data + 1;
                     int j;
                     for (j = 0; j < 16; j++)
-                        decrypted[j] = keystream[j] ^ data[j + 1];
+                        decrypted[j] = keystream[j] ^ src[j];
                     Method004558C0(remote, (CBig4 *)decrypted, 1);
                 }
             sha_done:
@@ -783,17 +796,15 @@ bool CRakPeer::RunUpdateCycle()
                 packet->m_0 =
                     (unsigned short)Method004538A0(id, 1);
                 Method00452280(packet);
-                {
-                    CBitStream out(7);
-                    char c = 0x1e;
-                    unsigned int myIp = id.m_0;
-                    unsigned short myPort = id.m_4;
-                    out.Write(&c, 8, 1);
-                    out.Write((char *)&myIp, 32, 1);
-                    out.Write((char *)&myPort, 16, 1);
-                    Method00453AC0(out.m_c, out.m_0, 0, 8, 0, id, 0,
-                                   0, (__int64)Helper0044E910());
-                }
+                CBitStream out(7);
+                char c = 0x1e;
+                unsigned int myIp = id.m_0;
+                unsigned short myPort = id.m_4;
+                out.Write(&c, 8, 1);
+                out.Write((char *)&myIp, 32, 1);
+                out.Write((char *)&myPort, 16, 1);
+                Method00453AC0(out.m_c, out.m_0, 0, 8, 0, id, 0,
+                               0, (__int64)Helper0044E910());
                 if (!isState5) {
                     Method004563B0(id, 1);
                     Method00456240(id, 1);

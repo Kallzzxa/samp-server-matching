@@ -106,11 +106,11 @@ void CUnk00466880::Wrap(int to)
         do {
             if (i < 1000 && m_24de4[i] == 1 &&
                 i != (unsigned short)to) {
+                int x;
                 struct {
                     unsigned char m_0;
                     char _pad[3];
                 } b;
-                int x;
                 bs.Reset();
                 b.m_0 = (unsigned char)(pool->m_2de6c[i] != 0);
                 int v = pool->m_25d84[i]->m_3024;
@@ -175,8 +175,7 @@ unsigned short CUnk00466C00::Wrap(int a, int b, const char *name)
     }
     if (i == 2048)
         return -1;
-    unsigned char *dst = m_6000[i];
-    memset(dst, 0, 1000);
+    memset(m_6000[i], 0, sizeof(m_6000[i]));
     CObj00466C00_40a *p =
         (CObj00466C00_40a *)Helper004A1F7C_40a(1, 0x3f);
     char *s = (char *)Helper004A1F7C_40a(1, 0x401);
@@ -302,6 +301,7 @@ void CUnk004672D0::Wrap(int id, char *text)
 
 // ---- 0x00467860 (vehicle spawn packet + plate + trailer) ----
 extern "C" double atan2(double y, double x);
+#pragma intrinsic(atan2)
 extern float g_f004B2700_40a;
 extern float g_f004BB338_40a;
 extern float g_f004BB33C_40a;
@@ -376,7 +376,7 @@ void CUnk00467860::Wrap(int id, int to)
                    g_f004BB33C_40a;
         if (pkt.m_12 < g_f004B2700_40a)
             pkt.m_12 += g_f004BB338_40a;
-        if (pkt.m_12 >= g_f004BB338_40a)
+        else if (pkt.m_12 >= g_f004BB338_40a)
             pkt.m_12 -= g_f004BB338_40a;
     } else {
         pkt.m_12 = elem->m_92;
@@ -566,7 +566,7 @@ extern int Helper0049F7F0_40b(const char *s);               // atoi
 extern char *Helper004A1970_40b(char *dst, const char *src, unsigned int n);
 extern int Helper0049F710_40b(char *dst, const char *fmt, ...); // sprintf
 extern void Helper00491FA0_40b(const char *fmt, ...);       // logprintf
-extern void *__stdcall Import004B2038_40b(int ms);          // Sleep (thunk)
+extern __declspec(dllimport) int __stdcall Import004B2038_40b(int ms); // Sleep
 extern void *Helper0049FBE9_40b(const char *name, const char *mode);
 extern int Helper0049FC48_40b(void *f);                     // fclose
 
@@ -680,9 +680,8 @@ void CUnk00468540::Process()
                     // No copy into szTmp in orig either; the
                     // strlen(szTmp) folds to 0 (memset above),
                     // leaving the szTmp[-1] check.
-                    int tmpLen = strlen(szTmp);
-                    if (szTmp[tmpLen - 1] == '\r') {
-                        szTmp[tmpLen - 1] = 0;
+                    if (szTmp[strlen(szTmp) - 1] == '\r') {
+                        szTmp[strlen(szTmp) - 1] = 0;
                     } else {
                         szTmp[0] = 0;
                     }
@@ -869,11 +868,11 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
         // Batch 17: s0 first -- orig loads w[i-15] (mov eax,
         // [edx-0x34]) before w[i-2] (mov ecx,[edx]); obj had
         // the two loads swapped at +0xa9.
-        unsigned int s0 = ROTR40B(w[i - 15], 18) ^ ROTR40B(w[i - 15], 7) ^
-                          (w[i - 15] >> 3);
-        unsigned int s1 = ROTR40B(w[i - 2], 17) ^ ROTR40B(w[i - 2], 19) ^
-                          (w[i - 2] >> 10);
-        w[i] = w[i - 16] + s0 + w[i - 7] + s1;
+        unsigned int x15 = w[i - 15];
+        unsigned int x2 = w[i - 2];
+        unsigned int s0 = ROTR40B(x15, 18) ^ ROTR40B(x15, 7) ^ (x15 >> 3);
+        unsigned int s1 = ROTR40B(x2, 17) ^ ROTR40B(x2, 19) ^ (x2 >> 10);
+        w[i] = s0 + s1 + w[i - 16] + w[i - 7];
     }
     unsigned int a = ctx->m_4c[0];
     unsigned int b = ctx->m_4c[1];
@@ -916,7 +915,7 @@ void Func00469670(CSha40b *ctx, unsigned char *out)
     // int i + casts put it in EDX, 4 bytes differ).
     unsigned int i = ctx->m_40;
     ctx->m_0[i] = 0x80;
-    if (i < 0x38) {
+    if (ctx->m_40 < 0x38) {
         i++;
         if (i < 0x38) {
             memset(&ctx->m_0[i], 0, 0x38 - i);
@@ -980,17 +979,24 @@ struct CUnk0046A1C0 {
 
 void CUnk0046A1C0::Insert(int *pos, unsigned int count, const int &val)
 {
+    // Orig (MSVC7.1 <vector> insert): capacity cached in EAX
+    // before the count test, Size() recomputed at each use
+    // (begin cached in EDX), newCapacity overflow-checked
+    // before the 1.5x growth is formed.
     int v = val;
+    unsigned int capacity = Capacity();
     if (!count) {
         return;
     }
     if (0x3fffffff - Size() < count) {
         Method0046A0C0();
     }
-    if (Capacity() < Size() + count) {
-        unsigned int newCapacity = Capacity() + (Capacity() >> 1);
-        if (0x3fffffff - (Capacity() >> 1) < Capacity()) {
+    if (capacity < Size() + count) {
+        unsigned int newCapacity;
+        if (0x3fffffff - (capacity >> 1) < capacity) {
             newCapacity = 0;
+        } else {
+            newCapacity = capacity + (capacity >> 1);
         }
         if (newCapacity < Size() + count) {
             newCapacity = Size() + count;
@@ -1147,25 +1153,22 @@ struct CVec3_40b {
 
 struct CUnk0046C6D0 {
     void *m_0[16];
-    // Batch 17: a/b/c are int in orig (param slots pushed
-    // directly, no movzx widening). Mangling becomes
-    // ?Wrap@CUnk0046C6D0@@QAEHHHHPAUCVec3_40b@@0@Z --
-    // coordinator must update config/units.csv.
-    unsigned char Wrap(int a, int b, int c, int d, CVec3_40b *e,
-                       CVec3_40b *f);
+    // Batch 17: a/b/c and the return are int in orig
+    // (?Wrap@CUnk0046C6D0@@QAEHHHHPAUCVec3_40b@@0@Z).
+    int Wrap(int a, int b, int c, int d, CVec3_40b *e, CVec3_40b *f);
 };
 
-unsigned char CUnk0046C6D0::Wrap(int a, int b, int c, int d,
-                                CVec3_40b *e, CVec3_40b *f)
+int CUnk0046C6D0::Wrap(int a, int b, int c, int d, CVec3_40b *e,
+                       CVec3_40b *f)
 {
     int retval = 1;
     int idx;
-    int e0 = e->m_0;
-    int e4 = e->m_4;
-    int e8 = e->m_8;
     int f0 = f->m_0;
     int f4 = f->m_4;
     int f8 = f->m_8;
+    int e0 = e->m_0;
+    int e4 = e->m_4;
+    int e8 = e->m_8;
     for (int i = 0; i < 16; i++) {
         if (m_0[i] &&
             Helper00401710_40b(m_0[i], g_sz004BBEE4_40b, &idx) == 0) {
@@ -1234,10 +1237,9 @@ struct CUnk0046C8A0 {
 
 int CUnk0046C8A0::Method(int a1, int a2, int a3, CArg40c *s)
 {
-    // Batch 17: orig copies m_8..m_28 into regs/slots before
-    // the FindPublic call (m_0/m_4 loaded via s at push time);
-    // a struct copy was optimized away (-27 bytes).
-    int v28 = s->m_28;
+    // Orig slot order: result, v24..v10, vc, idx; v8/v28 in
+    // regs / dead param slot, m_0/m_4 loaded via s at push.
+    int result = 0;
     int v24 = s->m_24;
     int v20 = s->m_20;
     int v1c = s->m_1c;
@@ -1246,7 +1248,7 @@ int CUnk0046C8A0::Method(int a1, int a2, int a3, CArg40c *s)
     int v10 = s->m_10;
     int vc = s->m_c;
     int v8 = s->m_8;
-    int result = 0;
+    int v28 = s->m_28;
     int idx;
     for (int i = 0; i < 16; i++) {
         if (m_0[i] && !Helper00401710_40c(m_0[i], g_sz004BBF14_40c, &idx)) {
@@ -1279,6 +1281,9 @@ extern double g_d004B2708_40c;   // 10.0
 void Func0046D3A0(char *out, int size, double val, int width, int prec,
                   int zeropad)
 {
+    // Orig keeps val/frac on the x87 stack (fld st0 before
+    // each __ftol), digit in the dead out slot, sign/i/p/size
+    // in EBP/ESI/EDI/EBX, width decremented in EAX.
     char buf[0x44];
     int sign = 0;
     int i = 0;
@@ -1293,12 +1298,12 @@ void Func0046D3A0(char *out, int size, double val, int width, int prec,
         *(int *)p = 0x4e614e;   // "NaN"
         return;
     }
-    if (val < g_d004B26F0_40c) {
+    if (val < 0.0) {
         sign = 1;
         val = -val;
     }
-    int n = (int)val;
-    int intpart = n;
+    int digit = (int)val;
+    int n = digit;
     do {
         buf[i++] = (char)(n % 10 + '0');
         if (i > 0x40)
@@ -1307,7 +1312,9 @@ void Func0046D3A0(char *out, int size, double val, int width, int prec,
     } while (n);
     if (sign)
         buf[i++] = '-';
-    while (i < width && size) {
+    while (i < width) {
+        if (!size)
+            break;
         *p++ = (char)(zeropad ? '0' : ' ');
         width--;
         size--;
@@ -1320,11 +1327,9 @@ void Func0046D3A0(char *out, int size, double val, int width, int prec,
         size--;
     }
     i = 0;
-    double frac = val;
-    int digit = intpart;
     while (i < prec) {
-        frac = (frac - digit) * g_d004B2708_40c;
-        digit = (int)frac;
+        val = (val - digit) * 10.0;
+        digit = (int)val;
         buf[i++] = (char)(digit % 10 + '0');
         if (i > 0x40)
             break;
@@ -1333,9 +1338,11 @@ void Func0046D3A0(char *out, int size, double val, int width, int prec,
         *p++ = '.';
         size--;
         if (size) {
-            for (int j = 0; j < i && size; j++) {
+            for (int j = 0; j < i; j++) {
                 *p++ = buf[j];
                 size--;
+                if (!size)
+                    break;
             }
         }
     }
@@ -1372,24 +1379,23 @@ int Func0046D680(char *out, int size, int *fmt, void *amx, int *params,
                  int *paramidx)
 {
     char buf[0x40];
-    int addr;
     int len;
+    int addr;
     int zeropad;
     int width;
     int prec;
     int maxparam;
     int remaining;
     int idx;
-    remaining = size;
     maxparam = (unsigned int)params[0] >> 2;
+    remaining = size;
     idx = *paramidx;
-    while ((char)*fmt) {
+    for (; (char)*fmt; fmt++) {
         if (remaining <= 0)
             break;
         if ((char)*fmt != '%') {
             *out++ = (char)*fmt;
             remaining--;
-            fmt++;
             continue;
         }
         fmt++;
@@ -1491,7 +1497,6 @@ int Func0046D680(char *out, int size, int *fmt, void *amx, int *params,
             *out++ = c;
             remaining--;
         }
-        fmt++;
     }
     *out = 0;
     *paramidx = idx;
@@ -1507,8 +1512,9 @@ struct CUnk0046F310 {
 
 int CUnk0046F310::Method(int a1, int a2, int a3, CArg40c *s)
 {
-    // Batch 17: same hoisted field copies as 0x0046c8a0.
-    int v28 = s->m_28;
+    // Orig slot order: result, v24..v10, vc, idx; v8/v28 in
+    // regs / dead param slot, m_0/m_4 loaded via s at push.
+    int result = 0;
     int v24 = s->m_24;
     int v20 = s->m_20;
     int v1c = s->m_1c;
@@ -1517,7 +1523,7 @@ int CUnk0046F310::Method(int a1, int a2, int a3, CArg40c *s)
     int v10 = s->m_10;
     int vc = s->m_c;
     int v8 = s->m_8;
-    int result = 0;
+    int v28 = s->m_28;
     int idx;
     if (!Helper00401710_40c(this, g_sz004BBF14_40c, &idx)) {
         Helper00401C50_40c(this, v28);
@@ -1676,11 +1682,12 @@ struct CObjArg40c {
 // ---- 0x00470070 (create object, fixed timeout, door models x3) ----
 unsigned short Func00470070(CObjArg40c *s)
 {
+    int id;
     CVec40c vec;
     vec.m_0 = s->m_8;
     vec.m_4 = s->m_c;
     vec.m_8 = s->m_10;
-    int id = g_004FC438_40c->m_c->Method00467530(
+    id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, &vec, s->m_14, s->m_18, s->m_1c, 0x1d4c0);
     if (s->m_4 == 0x21a) {
         g_004FC438_40c->m_c->Method00467530(0x23a, &vec, s->m_14, s->m_18,
@@ -1705,13 +1712,14 @@ unsigned short Func00470070(CObjArg40c *s)
 unsigned short Func004701C0(CObjArg40c *s)
 {
     int size = s->m_0 / 4;
-    int timeout = s->m_20 == -1 ? -1 : s->m_20 * 1000;
+    int id;
     CVec40c vec;
     vec.m_0 = s->m_8;
     vec.m_4 = s->m_c;
     vec.m_8 = s->m_10;
-    int id = g_004FC438_40c->m_c->Method00467530(
-        s->m_4, &vec, s->m_14, s->m_18, s->m_1c, timeout);
+    id = g_004FC438_40c->m_c->Method00467530(
+        s->m_4, &vec, s->m_14, s->m_18, s->m_1c,
+        s->m_20 == -1 ? -1 : s->m_20 * 1000);
     if ((unsigned short)id && (unsigned short)id != 0xffff && size >= 9 &&
         s->m_24)
         g_004FC438_40c->m_c->Method00467470(id)->Method00489A60();
@@ -1794,7 +1802,6 @@ int Func00474420(void *amx, int *params)
     CUnk0046F910 *target;
     int script;
     int i;
-    result = 0;
     if ((unsigned int)params[0] < 8) {
         Helper00491FA0_40c(g_sz004BE6EC_40c, params[0]);
         return 0;
@@ -1826,6 +1833,7 @@ int Func00474420(void *amx, int *params)
             format = 0;
         }
     }
+    result = 0;
     for (script = -1; script < 16; script++) {
         if (script == -1) {
             target = g_004FC438_40c->m_0;
@@ -1963,8 +1971,7 @@ struct CBit40d {
 };
 
 struct CObj40d {
-    void Method0049DB00_40d(unsigned char a, unsigned short b, char *c,
-                            char *d, int e);
+    void Method0049DB00_40d(int a, int b, char *c, char *d, int e);
     void Method0049DBB0_40d(unsigned char a, const char *name,
                             unsigned char b, const char *c,
                             unsigned char d, unsigned char e, int f,
@@ -1996,7 +2003,7 @@ struct CPlayerPool40d {
     char _pad2[0x30d50 - 0x26d24];
     int m_30d50;
     void *GetPlayer_40d(int id);                 // 0x00463da0
-    CPlayer40d *GetInline_40d(unsigned short id)
+    __forceinline CPlayer40d *GetInline_40d(unsigned short id)
     {
         if (id >= 1000) {
             return 0;
@@ -2007,7 +2014,7 @@ struct CPlayerPool40d {
 
 struct CSub38_40d {
     int Method004816D0_40d(int a, int b, char *c, char *d, int e,
-                           unsigned char f, void *amx, char *g);
+                           int f, void *amx, char *g);
 };
 
 struct CNet40d {
@@ -2022,7 +2029,7 @@ struct CNet40d {
 
 struct CNet40du {
     void Send00493C10_40d(const char *rpc, CBit40d *bs,
-                          unsigned short id, unsigned char type);
+                          unsigned short id, int type);
 };
 
 extern CNet40d *g_004FC438_40d;
@@ -2109,10 +2116,10 @@ int Func004747D0_40d(void *amx, int *params)
     addrs[14] = 0;
     addrs[15] = 0;
     count = 0;
+    addrPtr = addrs;
+    p = &params[formatLen + 3];
     i = formatLen;
     if (formatLen) {
-        addrPtr = addrs;
-        p = &params[formatLen + 3];
         do {
             i--;
             char c = format[i];
@@ -2174,7 +2181,6 @@ int Func00474E80_40d(void *amx, int *params)
     unsigned short id;
     int color;
     char *str2;
-    CObj40d *obj;
     pool = g_004FC438_40d->m_14;
     if (!pool) {
         return 0;
@@ -2207,7 +2213,7 @@ int Func00474E80_40d(void *amx, int *params)
     } else {
         str2 = g_004FC400_40d;
     }
-    obj = id < 2000 ? pool->m_f46280[id] : 0;
+    CObj40d *obj = id < 2000 ? pool->m_f46280[id] : 0;
     if (!str1 || strlen(str1) == 0 || strlen(str1) > 0x20 ||
         !str2 || strlen(str2) == 0 || strlen(str2) > 0x20 || !obj) {
         return 0;
@@ -2294,14 +2300,13 @@ int Func00477ED0_40d(void *amx, int *params)
 {
     char buf[512];
     char host[256];
-    // Batch 17: cell declared last -- orig cell reuses the
-    // dead params slot (ebp+0xc), str1 at ebp-8, cell2 ebp-4;
-    // obj had cell/str1 slots swapped (4 bytes differ).
+    // Orig slots: len2 ebp-0x10, len ebp-0xc, str1 ebp-8,
+    // cell2 ebp-4, cell in dead params slot ebp+0xc, str2 EDI.
+    int len2;
+    int len;
+    char *str1;
     int cell2;
     char *str2;
-    int len2;
-    char *str1;
-    int len;
     int cell;
     Helper40d_00403100(amx, params[1], &cell);
     Helper40d_004031D0(cell, &len);
@@ -2352,10 +2357,10 @@ int Func00477ED0_40d(void *amx, int *params)
 // ---- 0x00478240 (PAWN native: send 32-byte name string to player) ----
 int Func00478240_40d(void *amx, int *params)
 {
-    int cell;
-    int len;
-    char name[32];
     CBit40d bs;
+    char name[32];
+    int len;
+    int cell;
     if (g_004FC438_40d->m_8 && (unsigned short)params[1] < 1000 &&
         g_004FC438_40d->m_8->m_25d84[(unsigned short)params[1]]) {
         Helper40d_00403100(amx, params[2], &cell);
@@ -2396,9 +2401,9 @@ int Func004784B0_40d(void *amx, int *params)
     if (id >= 1000 || !pool->m_24de4[id]) {
         return 0;
     }
+    int len;
     CPlayer40d *player = pool->GetInline_40d((unsigned short)params[1]);
     int cell;
-    int len;
     Helper40d_00403100(amx, params[2], &cell);
     Helper40d_004031D0(cell, &len);
     if (len > 0) {
@@ -2427,8 +2432,8 @@ int Func004784B0_40d(void *amx, int *params)
 // ---- 0x004793f0 (PAWN native: forward three strings to net sub-object) ----
 int Func004793F0_40d(void *amx, int *params)
 {
-    int p2;
     int p1;
+    int p2;
     int len;
     unsigned char flag;
     char *str1;

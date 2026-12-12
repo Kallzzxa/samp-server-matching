@@ -9,18 +9,30 @@ Designed for GitHub Actions CI (windows-latest) and local VC7.1 matching checks:
     all units cleanly to .obj and verifies syntax/types + unit mappings.
   - If config/funclets.csv exists (target,address[,parent] rows): EH unwind
     funclets listed there are credited ([MATCH-FUNCLET], counted separately)
-    only when a compiled obj contains the funclet as a whole .text$x (or
-    funclet-symbol/associative COMDAT) section whose non-relocation bytes are
-    exact AND every relocation target verifies exactly against the original
-    field (REL32/DIR32; target symbol must resolve to one known address via
-    units.csv/lib_matched.csv, or be defined in the same obj with bytes exact
-    at the implied target address). Relocations are never masked here: an
-    8-byte funclet is half rel32, and masked prefixes collide up to 35-way.
-    Crediting is multiplicity-aware: identical obj copies (same funclet
-    symbol, e.g. an inline parent in several TUs) count once, so the number
-    credited in an equivalence class never exceeds the number of distinct
-    parent instances producing it. A non-empty parent column additionally
-    requires the obj funclet's parent symbol to resolve to that address.
+    only when a compiled obj contains the funclet as a symbol-anchored
+    sub-window of a .text$x (or funclet-symbol/associative COMDAT) section
+    whose non-relocation bytes are exact AND every relocation target
+    verifies exactly against the original field (REL32/DIR32; target symbol
+    must resolve to one known address via units.csv/lib_matched.csv, or be
+    defined in the same obj with bytes exact at the implied target address).
+    VC7.1 packs one .text$x section per EH parent as [unwind/catch funclet
+    bytes..., 10-byte __ehhandler], so a section is larger than any single
+    funclet (21B = 11B funclet + handler); whole-section equality therefore
+    credits nothing. A creditable window must start exactly at a
+    __unwindfunclet$/__catchfunclet$ symbol offset and end exactly at the
+    next funclet/handler symbol offset (or the section end), with size
+    exactly the original funclet size: arbitrary substrings never count.
+    The only symbol-less fallback is a section with no funclet symbol whose
+    window is [section start, __ehhandler symbol) or the whole section.
+    Relocations are never masked here: an 8-byte funclet is half rel32, and
+    masked prefixes collide up to 35-way. A relocation crossing a window
+    boundary, or a same-section relocation target outside the window, fails
+    closed. Crediting is multiplicity-aware: identical obj copies (same
+    funclet symbol, e.g. an inline parent in several TUs) count once, so the
+    number credited in an equivalence class never exceeds the number of
+    distinct parent instances producing it. A non-empty parent column
+    additionally requires the obj funclet's parent symbol to resolve to that
+    address.
 """
 import argparse
 import csv
@@ -180,15 +192,16 @@ def funclet_parent_symbol(sec, sections):
     """Return (parent_symbol, funclet_symbol) for a candidate section.
 
     Parent identity comes from the __unwindfunclet$<parent>$<state> symbol
-    name when present, else from the associative COMDAT parent section's
-    value-0 symbol. Either may be None; unknown parents are handled
-    conservatively by the multiplicity dedupe in credit_funclets().
+    name when present (at any offset: VC7.1 packs funclets before the
+    __ehhandler in one .text$x section), else from the associative COMDAT
+    parent section's value-0 symbol, else the __ehhandler$<parent> symbol.
+    Either may be None; unknown parents are handled conservatively by the
+    multiplicity dedupe in credit_funclets().
     """
     for name, val, sclass in sec["symbols"]:
-        if val == 0:
-            m = FUNCLET_SYMBOL_RE.match(name)
-            if m:
-                return m.group(1), name
+        m = FUNCLET_SYMBOL_RE.match(name)
+        if m:
+            return m.group(1), name
     parent = None
     if sec["assoc_index"] and 0 < sec["assoc_index"] <= len(sections):
         for name, val, sclass in sections[sec["assoc_index"] - 1]["symbols"]:
@@ -197,11 +210,10 @@ def funclet_parent_symbol(sec, sections):
                 break
     if parent is None:
         for name, val, sclass in sec["symbols"]:
-            if val == 0:
-                m = EHHANDLER_SYMBOL_RE.match(name)
-                if m:
-                    parent = m.group(1)
-                    break
+            m = EHHANDLER_SYMBOL_RE.match(name)
+            if m:
+                parent = m.group(1)
+                break
     return parent, None
 
 
@@ -215,8 +227,63 @@ def is_funclet_section(sec):
         return False
     if sec["name"].startswith(".text$x") or sec["assoc_index"]:
         return True
-    return any(val == 0 and FUNCLET_SYMBOL_RE.match(name)
+    return any(FUNCLET_SYMBOL_RE.match(name)
                for name, val, sclass in sec["symbols"])
+
+
+def funclet_windows(sec, sections):
+    """Return (windows, alias_count): symbol-anchored funclet windows in sec.
+
+    Each window is a dict with start/end offsets, the anchoring funclet
+    symbol (or None), the parent symbol (or None) and the anchor kind.
+    A window starts exactly at a __unwindfunclet$/__catchfunclet$ symbol
+    offset and ends exactly at the next funclet/handler symbol offset or
+    the section end, mirroring the VC7.1 .text$x layout [funclet(s)...,
+    __ehhandler]. No other start offset is ever considered, so funclet
+    bytes occurring at an unanchored offset earn nothing. Multiple funclet
+    symbols at one offset are aliases of one physical window and yield a
+    single window. Only when the section has no funclet symbol at all may
+    a window be anchored by the section start, and then it must end at the
+    __ehhandler symbol (or be the whole section when there is none).
+    """
+    data_len = len(sec["bytes"])
+    funclet_syms = []  # (offset, symbol, parent)
+    handler_syms = []  # (offset, symbol, parent)
+    for name, val, sclass in sec["symbols"]:
+        if not 0 <= val < data_len:
+            continue
+        m = FUNCLET_SYMBOL_RE.match(name)
+        if m:
+            funclet_syms.append((val, name, m.group(1)))
+            continue
+        m = EHHANDLER_SYMBOL_RE.match(name)
+        if m:
+            handler_syms.append((val, name, m.group(1)))
+    boundaries = sorted({val for val, _n, _p in funclet_syms + handler_syms})
+    windows = []
+    seen_offsets = set()
+    aliases = 0
+    for val, name, parent in sorted(funclet_syms):
+        if val in seen_offsets:
+            aliases += 1
+            continue
+        seen_offsets.add(val)
+        end = next((b for b in boundaries if b > val), data_len)
+        windows.append({"start": val, "end": end, "symbol": name,
+                        "parent": parent, "anchor": "funclet-symbol"})
+    if not funclet_syms:
+        parent, _sym = funclet_parent_symbol(sec, sections)
+        handler_offsets = [val for val, _n, _p in handler_syms if val > 0]
+        if handler_offsets:
+            windows.append({"start": 0, "end": min(handler_offsets),
+                            "symbol": None, "parent": parent,
+                            "anchor": "section-start+ehhandler"})
+        elif not handler_syms:
+            windows.append({"start": 0, "end": data_len, "symbol": None,
+                            "parent": parent, "anchor": "whole-section"})
+        # Handler symbol at offset 0 with no funclet symbol: the section
+        # is a bare __ehhandler stub; there is no funclet window.
+    return windows, aliases
 
 
 def build_symbol_addresses(rows, target, base_dir):
@@ -241,44 +308,61 @@ def build_symbol_addresses(rows, target, base_dir):
     return addrs
 
 
-def verify_funclet_section(orig_bytes, funclet_addr, sec, sym_addrs, defined,
-                           load_orig_at):
-    """Strictly verify one obj section against one original funclet.
+def verify_funclet_window(orig_bytes, funclet_addr, sec, start, sym_addrs,
+                          defined, load_orig_at):
+    """Strictly verify one symbol-anchored window against an original funclet.
 
-    Returns (status, detail): status "match" only if the section is exactly
-    the funclet size, every non-relocation byte is exact, and every
-    relocation field in the original equals the value the linker would
-    produce for the resolved target symbol. Status "reloc" means the
-    non-relocation bytes matched but a relocation could not be verified
-    (near miss, for diagnostics); "bytes" means no resemblance.
+    The window is sec["bytes"][start:start + len(orig_bytes)]; the caller
+    (funclet_windows + credit_funclets) guarantees start is a funclet-symbol
+    offset (or the section-start fallback) and that the window ends exactly
+    at the next boundary symbol or the section end, so the size here is
+    exact by construction, never a substring search.
+
+    Returns (status, detail): status "match" only if every non-relocation
+    byte is exact and every relocation field in the original equals the
+    value the linker would produce for the resolved target symbol. Status
+    "reloc" means the non-relocation bytes matched but a relocation could
+    not be verified (near miss, for diagnostics); "bytes" means no
+    resemblance. A relocation crossing either window boundary fails closed:
+    the window is then not a self-contained funclet.
 
     REL32 (0x0014): orig == target - (field_addr + 4) + addend, the VC7.1
     convention already relied on by tools/sqlite_units.py.
     DIR32 (0x0006): orig == target + addend.
-    Target resolution: same-section symbol (address from funclet_addr),
+    Target resolution: same-section symbol inside the window (address from
+    funclet_addr; a same-section target outside the window, e.g. the
+    sibling __ehhandler, has no known original address and fails closed),
     else a symbol defined in the same obj whose section bytes are exact at
     the target address implied by the original field, else a symbol with
     exactly one known address in sym_addrs. Anything else fails closed.
     """
-    obj_bytes = sec["bytes"]
-    if len(obj_bytes) != len(orig_bytes):
+    size = len(orig_bytes)
+    obj_bytes = sec["bytes"][start:start + size]
+    if len(obj_bytes) != size:
         return "bytes", "size"
-    relocs = sec["relocs"]
+    # Relocations fully inside the window, rebased to window offsets.
+    relocs = {off - start: r for off, r in sec["relocs"].items()
+              if start <= off < start + size}
+    crossing = sorted(off for off in sec["relocs"]
+                      if off < start < off + 4
+                      or off < start + size < off + 4)
     offs = sorted(relocs)
-    for off in offs:
-        if off + 4 > len(obj_bytes):
-            return "reloc", f"reloc-out-of-range@{off}"
-    for a, b in zip(offs, offs[1:]):
-        if b < a + 4:
-            return "reloc", f"reloc-overlap@{a}"
-    masked = bytearray(obj_bytes)
-    for off in offs:
-        masked[off:off + 4] = b"\x00\x00\x00\x00"
-    for i in range(len(orig_bytes)):
-        if any(off <= i < off + 4 for off in offs):
+    # Non-relocation bytes exact; relocation fields (including the part of
+    # a boundary-crossing field inside the window) are excluded here and
+    # verified exactly below, never merely masked.
+    skip = [(off, off + 4) for off in offs]
+    skip += [(max(off, start) - start, min(off + 4, start + size) - start)
+             for off in crossing]
+    for i in range(size):
+        if any(a <= i < b for a, b in skip):
             continue
         if orig_bytes[i] != obj_bytes[i]:
             return "bytes", f"byte@{i}"
+    if crossing:
+        return "reloc", f"reloc-crosses-window@{crossing[0] - start}"
+    for a, b in zip(offs, offs[1:]):
+        if b < a + 4:
+            return "reloc", f"reloc-overlap@{a}"
     targets = []
     for off in offs:
         rtype, sym_name, sym_val, sym_sec = relocs[off]
@@ -293,7 +377,10 @@ def verify_funclet_section(orig_bytes, funclet_addr, sec, sym_addrs, defined,
         else:
             implied = (orig_field - addend) & 0xFFFFFFFF
         if sym_sec == sec["index"]:
-            target = (funclet_addr + sym_val) & 0xFFFFFFFF
+            if not start <= sym_val < start + size:
+                return "reloc", (f"same-section-target-outside-window:"
+                                 f"{sym_name}@{sym_val}")
+            target = (funclet_addr + sym_val - start) & 0xFFFFFFFF
         elif sym_name in defined:
             # Defined in this obj (e.g. inline dtor under a TU-local fake
             # name): identity is proven by exact bytes at the implied
@@ -318,6 +405,15 @@ def verify_funclet_section(orig_bytes, funclet_addr, sec, sym_addrs, defined,
     return "match", ", ".join(targets) if targets else "no relocs"
 
 
+def verify_funclet_section(orig_bytes, funclet_addr, sec, sym_addrs, defined,
+                           load_orig_at):
+    """Whole-section special case of verify_funclet_window (start 0)."""
+    if len(sec["bytes"]) != len(orig_bytes):
+        return "bytes", "size"
+    return verify_funclet_window(orig_bytes, funclet_addr, sec, 0, sym_addrs,
+                                 defined, load_orig_at)
+
+
 def credit_funclets(config, candidates, sym_addrs_by_target,
                     load_orig_by_target, unit_addrs_by_target):
     """Assign funclet credits from compiled obj sections.
@@ -334,7 +430,10 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
     credits = []
     diag = {"sections": 0, "textx_sections": 0, "textx_sizes": {},
              "instances": 0, "deduped": 0, "near_miss": {},
-             "skipped_config": [], "uncredited": []}
+             "skipped_config": [], "uncredited": [],
+             "window_sizes": {}, "anchors": {}, "symbol_kinds": {},
+             "no_funclet_symbol_sections": 0, "alias_windows": 0,
+             "unanchored_prefix_sections": 0}
     for target, wanted in sorted(config.items()):
         sym_addrs = sym_addrs_by_target.get(target, {})
         load_orig = load_orig_by_target[target]
@@ -378,50 +477,90 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
                     diag["textx_sections"] += 1
                     size = len(sec["bytes"])
                     diag["textx_sizes"][size] = diag["textx_sizes"].get(size, 0) + 1
-                if not is_funclet_section(sec) or len(sec["bytes"]) not in by_size:
+                if not is_funclet_section(sec):
                     continue
-                matches = []
-                detail = None
-                for addr in by_size[len(sec["bytes"])]:
-                    status, why = verify_funclet_section(
-                        orig_by_addr[addr], addr, sec, sym_addrs, defined,
-                        load_orig)
-                    if status == "match":
-                        matches.append(addr)
-                        detail = why
-                    elif status == "reloc":
-                        diag["near_miss"][why] = diag["near_miss"].get(why, 0) + 1
-                if not matches:
-                    continue
-                parent, funclet_sym = funclet_parent_symbol(sec, sections)
-                masked = bytearray(sec["bytes"])
-                for off in sec["relocs"]:
-                    masked[off:off + 4] = b"\x00\x00\x00\x00"
-                signature = (bytes(masked),
-                             tuple(sorted((off, r[0], r[1])
-                                          for off, r in sec["relocs"].items())))
-                if funclet_sym:
-                    key = ("sym", funclet_sym)
-                elif parent:
-                    nth = occurrence.get((parent, signature), 0)
-                    occurrence[(parent, signature)] = nth + 1
-                    key = ("parent", parent, signature, nth)
-                else:
-                    # No parent identity: count an equivalence class once
-                    # globally rather than risk counting one inline parent
-                    # compiled into many TUs as many distinct parents.
-                    key = ("unknown", signature)
-                if key in instances:
-                    diag["deduped"] += 1
-                    continue
-                instances[key] = {"matches": matches, "parent": parent,
-                                  "source": cand["source"],
-                                  "section": sec["name"], "detail": detail}
+                has_funclet_sym = False
+                for name, val, sclass in sec["symbols"]:
+                    if FUNCLET_SYMBOL_RE.match(name):
+                        has_funclet_sym = True
+                        kind = ("unwind" if name.startswith("__unwind")
+                                else "catch")
+                    elif EHHANDLER_SYMBOL_RE.match(name):
+                        kind = "ehhandler"
+                    else:
+                        kind = "other"
+                    diag["symbol_kinds"][kind] = \
+                        diag["symbol_kinds"].get(kind, 0) + 1
+                if not has_funclet_sym:
+                    diag["no_funclet_symbol_sections"] += 1
+                windows, aliases = funclet_windows(sec, sections)
+                diag["alias_windows"] += aliases
+                if windows and min(w["start"] for w in windows) > 0:
+                    # Bytes before the first anchored window are never
+                    # credited; count them so a layout surprise is visible.
+                    diag["unanchored_prefix_sections"] += 1
+                for win in windows:
+                    size = win["end"] - win["start"]
+                    diag["window_sizes"][size] = \
+                        diag["window_sizes"].get(size, 0) + 1
+                    diag["anchors"][win["anchor"]] = \
+                        diag["anchors"].get(win["anchor"], 0) + 1
+                    if size not in by_size:
+                        continue
+                    matches = []
+                    details = {}
+                    for addr in by_size[size]:
+                        status, why = verify_funclet_window(
+                            orig_by_addr[addr], addr, sec, win["start"],
+                            sym_addrs, defined, load_orig)
+                        if status == "match":
+                            matches.append(addr)
+                            details[addr] = why
+                        elif status == "reloc":
+                            diag["near_miss"][why] = \
+                                diag["near_miss"].get(why, 0) + 1
+                    if not matches:
+                        continue
+                    parent = win["parent"]
+                    funclet_sym = win["symbol"]
+                    masked = bytearray(
+                        sec["bytes"][win["start"]:win["end"]])
+                    win_relocs = {off - win["start"]: r
+                                  for off, r in sec["relocs"].items()
+                                  if win["start"] <= off < win["end"]}
+                    for off in win_relocs:
+                        masked[off:off + 4] = b"\x00\x00\x00\x00"
+                    signature = (bytes(masked),
+                                 tuple(sorted((off, r[0], r[1])
+                                              for off, r
+                                              in win_relocs.items())))
+                    if funclet_sym:
+                        key = ("sym", funclet_sym)
+                    elif parent:
+                        nth = occurrence.get((parent, signature), 0)
+                        occurrence[(parent, signature)] = nth + 1
+                        key = ("parent", parent, signature, nth)
+                    else:
+                        # No parent identity: count an equivalence class
+                        # once globally rather than risk counting one
+                        # inline parent compiled into many TUs as many
+                        # distinct parents.
+                        key = ("unknown", signature)
+                    if key in instances:
+                        diag["deduped"] += 1
+                        continue
+                    instances[key] = {
+                        "matches": matches, "details": details,
+                        "parent": parent, "source": cand["source"],
+                        "section": sec["name"],
+                        "window_start": win["start"], "window_size": size,
+                        "anchor": win["anchor"]}
         diag["instances"] += len(instances)
 
         credited = set()
         for inst in sorted(instances.values(),
                            key=lambda d: (d["source"], d["section"],
+                                          d["window_start"],
                                           d["parent"] or "")):
             eligible = []
             for addr in inst["matches"]:
@@ -441,7 +580,10 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
                             "source": inst["source"],
                             "section": inst["section"],
                             "parent": inst["parent"],
-                            "detail": inst["detail"]})
+                            "window_start": inst["window_start"],
+                            "window_size": inst["window_size"],
+                            "anchor": inst["anchor"],
+                            "detail": inst["details"][addr]})
         for addr in sorted(orig_by_addr):
             if addr not in credited:
                 diag["uncredited"].append((target, addr))
@@ -595,7 +737,9 @@ def main():
         for c in credits:
             print(f"  [MATCH-FUNCLET] 0x{c['address']:08x} {c['target']} "
                   f"from {c['source']} section {c['section']} "
-                  f"parent={c['parent']} relocs: {c['detail']}")
+                  f"window @{c['window_start']}+{c['window_size']} "
+                  f"({c['anchor']}) parent={c['parent']} "
+                  f"relocs: {c['detail']}")
         print(f"Funclet summary: {len(credits)}/{total_wanted} credited "
               f"({diag['instances']} distinct obj instances, "
               f"{diag['deduped']} duplicate copies deduped, "
@@ -604,6 +748,21 @@ def main():
             sizes = ", ".join(f"{size}B x{n}" for size, n in
                               sorted(diag["textx_sizes"].items()))
             print(f"  .text$x section sizes: {sizes}")
+        if diag["window_sizes"]:
+            sizes = ", ".join(f"{size}B x{n}" for size, n in
+                              sorted(diag["window_sizes"].items()))
+            print(f"  funclet window sizes: {sizes}")
+        if diag["anchors"] or diag["symbol_kinds"]:
+            anchors = ", ".join(f"{k} x{n}" for k, n in
+                                sorted(diag["anchors"].items()))
+            kinds = ", ".join(f"{k} x{n}" for k, n in
+                              sorted(diag["symbol_kinds"].items()))
+            print(f"  funclet windows by anchor: {anchors}; "
+                  f"symbols in funclet sections: {kinds}; "
+                  f"{diag['no_funclet_symbol_sections']} sections without "
+                  f"a funclet symbol, {diag['alias_windows']} alias "
+                  f"symbols, {diag['unanchored_prefix_sections']} sections "
+                  f"with unanchored prefix bytes")
         for note in diag["skipped_config"]:
             print(f"  [FUNCLET-SKIP] {note}")
         for why, n in sorted(diag["near_miss"].items(),

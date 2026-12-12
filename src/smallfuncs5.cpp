@@ -461,15 +461,12 @@ struct CNode0040FDA0 {
 
 void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
 {
-    int v = value;
-    if (node) {
-        do {
-            CNode0040FDA0 *child = node->m_8;
-            node->m_b2 |= 1;
-            node->m_w20 = (unsigned short)v;
-            Walk0040FDA0(child, (unsigned short)v);
-            node = node->m_c;
-        } while (node);
+    while (node) {
+        CNode0040FDA0 *child = node->m_8;
+        node->m_b2 |= 1;
+        node->m_w20 = value;
+        Walk0040FDA0(child, value);
+        node = node->m_c;
     }
 }
 
@@ -791,7 +788,8 @@ struct CUnk00497120 {
     unsigned int m_109;
     CElem00497120 *Get(unsigned int i)
     {
-        if (i < m_109) {
+        unsigned int n = m_109;
+        if (i < n) {
             return m_pp[i];
         }
         return 0;
@@ -802,8 +800,7 @@ struct CUnk00497120 {
 
 int CUnk00497120::Find(int value)
 {
-    unsigned int count = m_109;
-    for (unsigned int i = 0; i != count; i++) {
+    for (unsigned int i = 0; i != m_109; i++) {
         CElem00497120 *elem = Get(i);
         if (elem->m_9 == value) {
             return elem->m_5;
@@ -907,9 +904,7 @@ struct CUnk00483460 {
 
 void CUnk00483460::Dtor()
 {
-    CInner00483460 *last = m_4;
-    CInner00483460 *first = m_4->m_0;
-    CIterRet00483460 tmp = Helper(first, last);
+    CIterRet00483460 tmp = Helper(m_4->m_0, m_4);
     operator delete(m_4);
     m_4 = 0;
     m_8 = 0;
@@ -926,9 +921,7 @@ struct CUnk00491CB0 {
 
 void CUnk00491CB0::Dtor()
 {
-    CInner00483460 *last = m_4;
-    CInner00483460 *first = m_4->m_0;
-    CIterRet00483460 tmp = Helper(first, last);
+    CIterRet00483460 tmp = Helper(m_4->m_0, m_4);
     operator delete(m_4);
     m_4 = 0;
     m_8 = 0;
@@ -1331,9 +1324,9 @@ int __fastcall Compare00408450(const unsigned char *a,
         a++;
         b++;
     }
-    unsigned char cb = *b;
-    unsigned char ca = *a;
-    return g_table00408450[ca] - g_table00408450[cb];
+    int rb = g_table00408450[*b];
+    int ra = g_table00408450[*a];
+    return ra - rb;
 }
 
 // 0x004084a0
@@ -1854,9 +1847,10 @@ void Free00410150(void **p)
     if (!p) {
         return;
     }
+    int i;
     int count = (int)p[-1];
     p--;
-    for (int i = 1; i < count; i++) {
+    for (i = 1; i < count; i++) {
         if (p[i]) {
             Helper004080D0(p[i]);
         }

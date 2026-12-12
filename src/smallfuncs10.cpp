@@ -563,12 +563,15 @@ struct CUnk00465EA0 {
 void CUnk00465EA0::Wrap(int id)
 {
     int highest = m_highest;
-    int i = 0;
+    // Orig: counter in EBX, param in ESI, EAX holds the
+    // zero-extended counter across iterations (xor eax,eax
+    // first, movzx eax,bx at the bottom) and cmp bx,si at
+    // the top: the counter itself is unsigned short.
+    unsigned short i = 0;
     if (highest >= 0) {
         do {
-            if ((unsigned short)i != (unsigned short)id &&
-                m_pp[(unsigned short)i]) {
-                CElem00465EA0 *e = m_pp2[(unsigned short)i];
+            if (i != (unsigned short)id && m_pp[i]) {
+                CElem00465EA0 *e = m_pp2[i];
                 if (e && e->GetFlag((unsigned short)id)) {
                     e->Helper(id);
                 }
@@ -592,8 +595,15 @@ int CUnk0049CD20::Wrap(int arg)
     memcpy(m_arr, buf, 400);
     unsigned int i = 100;
     do {
+        // Orig keeps result in EBX across the Helper call
+        // (xor ebx,ebx before it, mov eax,ebx on the
+        // not-found exit) instead of folding it to a
+        // constant xor eax,eax: result is also assigned
+        // inside the scan loop.
         if (buf[i]) {
             return 1;
+        } else {
+            result = 0;
         }
     } while (++i < 200);
     return result;
@@ -719,10 +729,17 @@ int CUnk00483690::Wrap(void *src)
         return 0;
     }
     unsigned short id = *(unsigned short *)src;
-    if (!((CPool00483690 *)pool)->Get1(id)) {
+    // Orig re-checks id < 2000 for the second array and
+    // materializes each element pointer separately (first
+    // in EBX with push/pop, second in EDI) instead of
+    // CSE-ing the bound check and the movzx: each Get
+    // result lands in its own named variable.
+    void *p1 = ((CPool00483690 *)pool)->Get1(id);
+    if (!p1) {
         return 0;
     }
-    if (!((CPool00483690 *)pool)->Get2(id)) {
+    void *p2 = ((CPool00483690 *)pool)->Get2(id);
+    if (!p2) {
         return 0;
     }
     memcpy(m_buf, src, 0x43);
@@ -761,10 +778,15 @@ void __stdcall Func00463F80(int id)
     CPool00463F80 *pool = (CPool00463F80 *)g_pNetGame->m_8;
     if (pool) {
         do {
-            CElem00463F80 *e =
-                (CElem00463F80 *)pool->Get((unsigned short)i);
-            if (e && e->GetFlag((unsigned short)id)) {
-                e->Helper(id);
+            // Orig loads the element pointer into EAX, tests
+            // the flag byte via ECX=movzx id, then mov ecx,eax
+            // for the thiscall; a typed CElem* lands in ECX
+            // directly and drops those 2 bytes.  Holding it
+            // as void* and casting at the uses is that shape.
+            void *e = pool->Get((unsigned short)i);
+            if (e && ((CElem00463F80 *)e)->GetFlag(
+                         (unsigned short)id)) {
+                ((CElem00463F80 *)e)->Helper(id);
             }
         } while (++i != 1000);
     }
@@ -1182,6 +1204,7 @@ struct CUnk00464180 {
         }
         return 0;
     }
+    void Helper(unsigned short id);
     int Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int a5);
 };
 
@@ -1194,7 +1217,11 @@ int CUnk00464180::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
         CElem00464180 *e =
             (CElem00464180 *)((char *)this + a1 * 0x21);
         e->Set(a2, a3, a4, a5);
-        Helper00463FF0(a1);
+        // Orig stores word/a3/a4/a5 serially through EDX and
+        // never recycles ECX: the trailing call is a member
+        // call, so ECX (this) stays live across the stores
+        // and no mov ecx,this is needed before push/call.
+        Helper(a1);
         return 1;
         }
     }
@@ -1234,6 +1261,7 @@ struct CUnk004640F0 {
         }
         return 0;
     }
+    void Helper(unsigned short id);
     int Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int a5);
 };
 
@@ -1245,8 +1273,18 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
         if (pe) {
         CElem004640F0 *e =
             (CElem004640F0 *)((char *)this + a1 * 0x21);
-        e->Set(a2, a3, a4, a5);
-        Helper00463FF0(a1);
+        // Orig addresses the word store separately:
+        // lea edi,[eax+0x7d] / imul edi,0x21 / mov [edi+ecx],dx
+        // (0x7d*0x21 = 0x101d), then the three int stores
+        // serially through EDX with ECX (this) kept live.
+        *(unsigned short *)((char *)this + (a1 + 0x7d) * 0x21) =
+            a2;
+        e->m_8 = a3;
+        e->m_c = a4;
+        e->m_10 = a5;
+        // Member call keeps ECX (this) live across the
+        // stores, forcing the serial EDX load/store chain.
+        Helper(a1);
         return 1;
         }
     }
@@ -1450,13 +1488,19 @@ struct CPool004707E0 {
 
 int Func004707E0(void *amx, int *params)
 {
-    CVec004707E0 v;
+    // Orig keeps the vector in a 12-byte stack frame
+    // (sub esp,0xc), stores params[3..5] into it before
+    // the pool check, and pushes the by-value copy back
+    // off the stack; a plain local is scalar-replaced
+    // into EBX/ESI/EDI.  Volatile forces the stack home.
+    volatile CVec004707E0 v;
     v.m[0] = params[3];
     v.m[1] = params[4];
     v.m[2] = params[5];
     CPool004707E0 *pool = (CPool004707E0 *)g_pNetGame->m_10;
     if (pool) {
-        return pool->Helper(params[1], params[2], v,
+        return pool->Helper(params[1], params[2],
+                            *(CVec004707E0 *)&v,
                             params[6]) != -1;
     }
     return 0;
@@ -1532,7 +1576,11 @@ extern int Helper0046FCA0(void *amx, int value);
 extern int Helper0046D680(char *buf, int size, int a, void *amx,
                            int *params, int *idx);
 
-char *Func0046FD00(void *amx, int *params, int idx, int *out)
+// MISSING SYM in CI even with the data anchor below: the
+// symbol never reaches the obj section list.  noinline
+// forces a standalone COMDAT emission.
+__declspec(noinline) char *Func0046FD00(void *amx, int *params,
+                                        int idx, int *out)
 {
     memset(g_buf0046FD00, 0, 0x1000);
     int r = Helper0046FCA0(amx, params[idx++]);
@@ -1693,8 +1741,13 @@ int Func00471C40(void *amx, int *params)
 {
     char *str;
     int len;
+    // Orig prolog loads amx into EDX first, then params
+    // into EBX and params[2] into ECX; a plain int* alias
+    // loads params into EAX and copies to EBX (+2 bytes).
+    // Copying amx first is that load order.
+    void *a = amx;
     int *p = params;
-    Helper00403100(amx, p[2], (int *)&params);
+    Helper00403100(a, p[2], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
         Helper00403350(str, (int)params, 0, len + 1);
@@ -1713,10 +1766,13 @@ extern int Helper0046FCB0(void *amx, int a, void *r, int b);
 
 int Func004774C0(void *amx, int *params)
 {
+    // Orig prolog: EDX=amx, EBX=params, ECX=params[1]
+    // (see Func00471C40); copy amx before aliasing params.
+    void *a = amx;
     int *p = params;
     int len;
     char *str;
-    Helper00403100(amx, p[1], (int *)&params);
+    Helper00403100(a, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
         Helper00403350(str, (int)params, 0, len + 1);

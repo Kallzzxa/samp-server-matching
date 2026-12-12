@@ -980,9 +980,8 @@ int Func00468D50(const char *a, const char *b, unsigned int n)
         char cb = (char)Helper00468C60_12(b0);
         b++;
         if (ca != cb) {
-            char cb2 = (char)Helper00468C60_12((unsigned char)b[-1]);
-            char ca2 = (char)Helper00468C60_12((unsigned char)*a);
-            return ca2 - cb2;
+            int cb2 = Helper00468C60_12((unsigned char)b[-1]);
+            return (char)Helper00468C60_12((unsigned char)*a) - (char)cb2;
         }
         a++;
         if (!a0)

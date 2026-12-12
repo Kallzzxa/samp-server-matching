@@ -42,6 +42,25 @@
 extern unsigned int Helper0044E910();                        // RakNet::GetTime
 extern int Helper0049F710(char *buf, const char *fmt, ...); // sprintf
 
+// Batch 17 round 2: the medium-branch rate statics (orig
+// 0x004ed5c8/0x004ed5d0/0x004ed5d8) as file-scope non-static
+// globals, not function statics. Round 1 interleaved the rate
+// computations with the static updates and got WORSE (+2 bytes:
+// sub edx,[lastBytesReceived] became mov ebx,[...]/sub ecx,ebx,
+// reloc-masked diff 137 -> 241 bytes realigned), while the two
+// high-branch operand-order swaps were exactly neutral (every
+// high cluster byte-identical to the pre-round-1 obj). The
+// original serializes each static store between the loads of
+// the two dwords of the corresponding s field (0x44f1b3 store
+// low, load +0xc4, store high, fstp, load +0xe0, store, fstp
+// st, load +0xe4, store) and stores lastTime before the first
+// s load of the sprintf setup (0x44f1f3) -- exactly the
+// ordering a may-alias global forces, and which a function
+// static (address never taken, provably not *s) does not.
+unsigned int g_StatisticsToString_lastTime;
+unsigned __int64 g_StatisticsToString_lastBytesSent;
+unsigned __int64 g_StatisticsToString_lastBytesReceived;
+
 struct RakNetStatistics {
     unsigned int messageSendBuffer[4];              // 0x00 SP/HP/MP/LP
     unsigned int messagesSent[4];                   // 0x10
@@ -102,30 +121,34 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // full but only their low 32 bits take part in the
         // difference, which is converted as unsigned int. The
         // time difference is converted as signed int.
-        static unsigned int lastTime = 0;
-        static unsigned __int64 lastBytesSent = 0;
-        static unsigned __int64 lastBytesReceived = 0;
         unsigned int currentTime = Helper0044E910();
-        if (lastTime == 0)
-            lastTime = s->connectionStartTime;
+        if (g_StatisticsToString_lastTime == 0)
+            g_StatisticsToString_lastTime = s->connectionStartTime;
         double inverseElapsedTime =
-            1.0 / ((int)(currentTime - lastTime) * 0.001);
-        // Batch 17: rate computations interleaved with the static
-        // updates. In the original, fstp bytesReceivedPerSecond
-        // lands between the lastBytesSent and lastBytesReceived
-        // stores (0x44f1d4) and the c4/e0 loads are not hoisted
-        // ahead of the sent store; grouping both computations
-        // before both stores made the scheduler group the loads.
+            1.0 / ((int)(currentTime - g_StatisticsToString_lastTime) *
+                   0.001);
+        // Grouped computations, then grouped updates (the
+        // pre-round-1 form; round 1's interleave regressed).
+        // The updates are split into dword stores through a
+        // pointer cast so each s-field load stays between its
+        // two stores, as in the original.
         double bytesSentPerSecond =
-            (double)(unsigned int)(s->actualBitsSent - lastBytesSent) *
+            (double)(unsigned int)(s->actualBitsSent -
+                                   g_StatisticsToString_lastBytesSent) *
             inverseElapsedTime;
-        lastBytesSent = s->actualBitsSent;
         double bytesReceivedPerSecond =
             (double)(unsigned int)(s->actualBitsReceived -
-                                   lastBytesReceived) *
+                                   g_StatisticsToString_lastBytesReceived) *
             inverseElapsedTime;
-        lastBytesReceived = s->actualBitsReceived;
-        lastTime = Helper0044E910();
+        *(unsigned int *)&g_StatisticsToString_lastBytesSent =
+            (unsigned int)s->actualBitsSent;
+        *((unsigned int *)&g_StatisticsToString_lastBytesSent + 1) =
+            (unsigned int)(s->actualBitsSent >> 32);
+        *(unsigned int *)&g_StatisticsToString_lastBytesReceived =
+            (unsigned int)s->actualBitsReceived;
+        *((unsigned int *)&g_StatisticsToString_lastBytesReceived + 1) =
+            (unsigned int)(s->actualBitsReceived >> 32);
+        g_StatisticsToString_lastTime = Helper0044E910();
         Helper0049F710(
             buffer, "Messages in Send buffer: %u\n"
             "Messages sent: %u\n"
@@ -168,8 +191,12 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // High. Elapsed time is float arithmetic in the original
         // (unsigned diff, * 0.001f); the KBits/sec values are
         // double. Header byte counts are total minus data.
-        // The (x + 7) >> 3 results are deliberately not cast:
-        // the original pushes all 8 bytes for %u conversions.
+        // Batch 17 round 2: (x + 7) / 8 instead of >> 3 in this
+        // branch only -- same shrd/shr codegen, different subtree
+        // priority for the push-sequence clusters at +0x60e and
+        // +0x72c (orig loads the high dword before add 7, and
+        // pushes before shr). The results are deliberately not
+        // cast: the original pushes all 8 bytes for %u.
         float elapsedTime =
             (Helper0044E910() - s->connectionStartTime) * 0.001f;
         double inverseElapsedTime = 1.0 / elapsedTime;
@@ -210,30 +237,30 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             "Elapsed time (sec):\t\t\t%.1f\n"
             "KBits per second sent:\t\t\t%.1f\n"
             "KBits per second received:\t\t%.1f\n",
-            (s->actualBitsSent + 7) >> 3,
+            (s->actualBitsSent + 7) / 8,
             s->messageSendBuffer[0], s->messageSendBuffer[1],
             s->messageSendBuffer[2], s->messageSendBuffer[3],
             s->messagesSent[0], s->messagesSent[1],
             s->messagesSent[2], s->messagesSent[3],
-            (s->messageDataBitsSent[0] + 7) >> 3,
-            (s->messageDataBitsSent[1] + 7) >> 3,
-            (s->messageDataBitsSent[2] + 7) >> 3,
-            (s->messageDataBitsSent[3] + 7) >> 3,
+            (s->messageDataBitsSent[0] + 7) / 8,
+            (s->messageDataBitsSent[1] + 7) / 8,
+            (s->messageDataBitsSent[2] + 7) / 8,
+            (s->messageDataBitsSent[3] + 7) / 8,
             ((s->messageTotalBitsSent[0] - s->messageDataBitsSent[0]) +
-             7) >> 3,
+             7) / 8,
             ((s->messageTotalBitsSent[1] - s->messageDataBitsSent[1]) +
-             7) >> 3,
+             7) / 8,
             ((s->messageTotalBitsSent[2] - s->messageDataBitsSent[2]) +
-             7) >> 3,
+             7) / 8,
             ((s->messageTotalBitsSent[3] - s->messageDataBitsSent[3]) +
-             7) >> 3,
-            (s->messageTotalBitsSent[0] + 7) >> 3,
-            (s->messageTotalBitsSent[1] + 7) >> 3,
-            (s->messageTotalBitsSent[2] + 7) >> 3,
-            (s->messageTotalBitsSent[3] + 7) >> 3,
-            (s->actualBitsReceived + s->badBitsReceived + 7) >> 3,
-            (s->actualBitsReceived + 7) >> 3,
-            (s->badBitsReceived + 7) >> 3,
+             7) / 8,
+            (s->messageTotalBitsSent[0] + 7) / 8,
+            (s->messageTotalBitsSent[1] + 7) / 8,
+            (s->messageTotalBitsSent[2] + 7) / 8,
+            (s->messageTotalBitsSent[3] + 7) / 8,
+            (s->actualBitsReceived + s->badBitsReceived + 7) / 8,
+            (s->actualBitsReceived + 7) / 8,
+            (s->badBitsReceived + 7) / 8,
             s->packetsReceivedGood + s->packetsReceivedBad,
             s->packetsReceivedGood,
             s->packetsReceivedBad,
@@ -245,28 +272,24 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->messagesReceivedValid,
             s->messagesReceivedInvalid,
             s->duplicateMessagesReceived,
-            // Batch 17: constant-first operand order (same fmul
-            // float sequence) to shift the u64->float conversion
-            // subtree priority; orig interleaves fild/and/store
-            // at 0x44f5f6-0x44f609, grouped form did not.
-            100.0f * s->reliableMessageTotalBitsResent /
+            s->reliableMessageTotalBitsResent * 100.0f /
                 s->actualBitsSent,
             s->packetsSent,
             s->acksSent,
             s->acksInSendBuffer,
             s->messagesWaitingForAck,
-            (s->ackBitsSent + 7) >> 3,
+            (s->ackBitsSent + 7) / 8,
             s->sentPacketsContainingOnlyAcks,
             s->sentPacketsWithOnlyAcksAndResends,
             s->reliableMessagesResent,
-            (s->reliableMessageDataBitsResent + 7) >> 3,
+            (s->reliableMessageDataBitsResent + 7) / 8,
             ((s->reliableMessageTotalBitsResent -
-              s->reliableMessageDataBitsResent) + 7) >> 3,
-            (s->reliableMessageTotalBitsResent + 7) >> 3,
+              s->reliableMessageDataBitsResent) + 7) / 8,
+            (s->reliableMessageTotalBitsResent + 7) / 8,
             s->messagesSplit,
             s->messagesUnsplit,
             s->messageSplitsPerformed,
-            (s->additionalEncryptionBits + 7) >> 3,
+            (s->additionalEncryptionBits + 7) / 8,
             s->sequencedMessagesOutOfOrder,
             s->sequencedMessagesInOrder,
             s->orderedMessagesOutOfOrder,
@@ -275,14 +298,8 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->messagesInInternalOutputQueue,
             s->bitsPerSecondOverLastSecond * 0.001,
             (double)elapsedTime,
-            // Batch 17: reciprocal-first operand order (same
-            // fmul ST1 / fmul 0.001 sequence) to shift conversion
-            // subtree priority: orig loads actualBitsReceived
-            // mid-copy-sequence (0x44f3e8) and stores it at
-            // 0x44f41f, and loads messagesInInternalOutputQueue
-            // after the received fmul (0x44f490).
-            inverseElapsedTime * (double)s->actualBitsSent * 0.001,
-            inverseElapsedTime * (double)s->actualBitsReceived *
+            (double)s->actualBitsSent * inverseElapsedTime * 0.001,
+            (double)s->actualBitsReceived * inverseElapsedTime *
                 0.001);
     } else if (verbosityLevel == 4) {
         // Low: same counters as medium, without the rates.

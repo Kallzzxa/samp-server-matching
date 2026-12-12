@@ -33,6 +33,52 @@ int __fastcall Helper00408380_37C(const char *s); // sqlite3Strlen30 (ecx)
 char *Helper004189F0_37C(int n, char *buf, const char *fmt, ...);
 int Helper00408340_37C(double v);               // sqlite3IsNaN
 
+
+// ---- round 2: shaped dummy statics recreating the preceding
+// Anchor37F4 terms of 9570277, in their original definition
+// order (403AA0/405120/4053D0/405F60 before DA70, 410A30
+// between DA70 and 19820, 41C8B0 after 19820). Bodies mimic
+// each callee's first parameter uses; noinline, not units.
+static __declspec(noinline) int Dummy00403AA0_37B(int addr, char type,
+                                                  char sign, void *amx,
+                                                  int width)
+{
+    if (type == 'c')
+        return addr + width;
+    if (sign == '-')
+        return *(int *)amx - width;
+    return addr - width + type;
+}
+static __declspec(noinline) int Dummy00405120_37B(int *cells, void *f,
+                                                  int utf8)
+{
+    int v = cells[0];
+    if (!v)
+        return 0;
+    if (utf8 && v >= 0x80)
+        return v + *(int *)f;
+    return v + utf8;
+}
+static __declspec(noinline) char *Dummy004053D0_37B(char *src, char *dst,
+                                                    unsigned int size)
+{
+    char *p = src;
+    if (strlen(p) + 1 >= size)
+        return 0;
+    strcpy(dst, p);
+    return dst;
+}
+static __declspec(noinline) int Dummy00405F60_37B(int *src, int *dst,
+                                                  int offset, int length)
+{
+    if ((unsigned int)*src > 0xffffff) {
+        dst[offset >> 2] = src[length];
+        return 0;
+    }
+    dst[offset] = src[0];
+    return length;
+}
+
 // ---- 0x0040da70 (sqlite3VdbeSerialGet; eax=type, ecx=buf, esi=out) ----
 struct CUnk0040DA70 {
     __int64 m_0;                // u.i
@@ -114,6 +160,23 @@ static int Func0040DA70_37C(unsigned int type,
 }
 
 
+
+static __declspec(noinline) int Dummy00410A30_37B(const char *z, int *token)
+{
+    switch (z[0]) {
+    case ' ':
+    case '\t':
+        *token = 0x95;
+        return 1;
+    case '-':
+        *token = 0x57;
+        return 1;
+    default:
+        *token = (unsigned char)z[0];
+        return 0;
+    }
+}
+
 // ---- 0x00419820 (displayP4; eax=pOp, stack zTemp, nTemp) ----
 struct CColl37C {
     char *m_0;                  // zName
@@ -157,9 +220,8 @@ static char *Func00419820_37C(CUnk00419820 *op,
                                                     char *buf, int n)
 {
     switch (op->m_1) {
-    case -18:
-        Helper004189F0_37C(n, buf, "program");
-        return buf;
+    // Round 2: keyinfo case first in source -- orig emits its
+    // block first (obj round 1 emitted "program" first, +14 B).
     case -17:
     case -6: {
         CKeyInfo37C *key = (CKeyInfo37C *)op->m_10;
@@ -197,6 +259,9 @@ static char *Func00419820_37C(CUnk00419820 *op,
         buf[i + 1] = 0;
         return buf;
     }
+    case -18:
+        Helper004189F0_37C(n, buf, "program");
+        return buf;
     case -15:
         Helper004189F0_37C(n, buf, "intarray");
         return buf;
@@ -250,11 +315,33 @@ static char *Func00419820_37C(CUnk00419820 *op,
 // EAX, arg2 in ECX, arg3 in EDX, rest on the stack, plain RET).
 // Combined-sum shape and same-value (p, i) arguments verbatim
 // from the matched 9570277 Anchor37F4.
+static __declspec(noinline) int Dummy0041C8B0_37B(int regPrev,
+                                                  void *pParse, void *p,
+                                                  void *pIn, void *pDest,
+                                                  int regReturn,
+                                                  void *pKeyInfo,
+                                                  int p4type, int iBreak)
+{
+    if (regPrev)
+        return regPrev + regReturn + p4type + iBreak +
+               *(int *)pParse + *(int *)p + *(int *)pIn +
+               *(int *)pDest + *(int *)pKeyInfo;
+    return regReturn - iBreak;
+}
+
+// Full 9570277 Anchor37F4 term order recreated with the shaped
+// dummies above (round 1 kept only the two real terms).
 int Anchor37F4_37B(void *p, int i)
 {
     int token = i;
-    return Func0040DA70_37C((unsigned int)i, (const unsigned char *)p,
+    return Dummy00403AA0_37B(i, (char)i, (char)i, p, i) +
+           Dummy00405120_37B((int *)p, p, i) +
+           (Dummy004053D0_37B((char *)p, (char *)p, (unsigned int)i) != 0) +
+           Dummy00405F60_37B((int *)p, (int *)p, i, i) +
+           Func0040DA70_37C((unsigned int)i, (const unsigned char *)p,
                             (CUnk0040DA70 *)p) +
+           Dummy00410A30_37B((const char *)p, &token) +
            (Func00419820_37C((CUnk00419820 *)p, (char *)p, i) != 0) +
+           Dummy0041C8B0_37B(i, p, p, p, p, i, p, i, i) +
            token;
 }

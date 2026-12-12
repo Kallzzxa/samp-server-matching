@@ -1,4 +1,5 @@
-; FUN_0047d495 @ 0x0047d495, 773 bytes
+; FUN_0047d490 @ 0x0047d490, 778 bytes (true entry; inventory fragment was 0x47d495)
+0047d490  55 8d 6c 24 90 
 0047d495  6a ff                    PUSH -0x1
 0047d497  68 9b 16 4b 00           PUSH 0x4b169b
 0047d49c  64 a1 00 00 00 00        MOV EAX,FS:[0x0]

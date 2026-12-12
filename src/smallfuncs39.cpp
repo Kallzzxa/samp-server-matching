@@ -26,7 +26,7 @@ extern "C" void *_alloca(unsigned int size);
 extern void *memmove(void *dst, const void *src, unsigned int size);
 
 void *operator new(unsigned int size);
-void *operator new(unsigned int size, void *place);
+inline void *operator new(unsigned int, void *place) { return place; }
 
 // ---- 0x00459b40 (RakPeer Startup) ----
 struct CRemote00459B40 {
@@ -143,9 +143,9 @@ unsigned char CUnk00459B40::Wrap(unsigned short maxConnections, int port,
     }
     if (m_4) {
         char buf[0x9c]; // frame 0xa8 in orig
-        // Batch 17: init at declaration (obj materialized a fresh
-        // xor-zero for the thread args instead of reusing EDI=0).
-        unsigned int threadId = 0;
+        // Batch 17 r2: orig stores EDI=0 into threadId slot inside
+        // the push sequence; assign zero just before the call.
+        unsigned int threadId;
         memset(m_3dc, 0, 0x400);
         m_7f0 = 0;
         m_7ec = 0;
@@ -162,6 +162,7 @@ unsigned char CUnk00459B40::Wrap(unsigned short maxConnections, int port,
         else
             m_234 = Import00459B40_004B2278(buf);
         if (!m_5) {
+            threadId = 0;
             m_374 = Helper00459B40_004A1EF1(0, 0x200000, Thread00459B40,
                                             this, 0, &threadId);
             if (!m_374) {
@@ -194,7 +195,6 @@ unsigned int Func0045AE70()
     // seed check; b is mt[1], next b comes from *q before q++.
     unsigned int *p = g_0045AE70_mt;
     unsigned int *q = g_0045AE70_mt + 2;
-    unsigned int *r = g_0045AE70_mt;
     if (g_0045AE70_mti < -1)
         Helper0045AE70_0045AE40(0x1105);
     // Batch 17: orig loads mt[0]/mt[1] absolute, not via p.
@@ -211,6 +211,7 @@ unsigned int Func0045AE70()
         b = *q;
         q++;
     }
+    unsigned int *r = g_0045AE70_mt;
     for (i = 0x18c; i != 0; i--) {
         unsigned int y = (a & 0x80000000) | (b & 0x7fffffff);
         *p = *r ^ (y >> 1) ^ ((b & 1) ? 0x9908b0df : 0);
@@ -249,7 +250,7 @@ struct CPacket0045BE90 {
     int m_20;
     int m_24;
     char _pad4[0x30 - 0x28];
-    int m_30;
+    unsigned int m_30;
     char *m_34;
     char _pad5[0x40 - 0x38];
 };
@@ -274,28 +275,24 @@ struct CUnk0045BE90 {
 
 int CUnk0045BE90::Wrap(CBit0045BE90 *bs, CPacket0045BE90 *packet)
 {
-    // Batch 16: orig keeps packet in ESI, bs in EDI, start in EBP;
-    // ushort fields materialize via xor+mov16 (widened lvalue).
-    struct {
-        unsigned char m_0;
-        char _pad[3];
-    } rel;
-    int x;
-    *(unsigned short *)&x = packet->m_0;
-    rel.m_0 = (unsigned char)packet->m_c;
+    // Batch 17 r2: orig packet=ESI bs=EDI, rel in bs param slot,
+    // x in packet param slot, no frame locals; plain temps with
+    // widening assignments (xor+mov16), rel/x before start load.
+    unsigned char rel = (unsigned char)packet->m_c;
+    int x = packet->m_0;
     int start = bs->m_0;
     bs->Write((char *)&x, 16, 1);
     bs->Write((char *)&rel, m_420, 1);
     if (packet->m_c == 7 || packet->m_c == 10 || packet->m_c == 9) {
         bs->Write((char *)&packet->m_10, 5, 1);
-        *(unsigned short *)&x = packet->m_12;
+        x = packet->m_12;
         bs->Write((char *)&x, 16, 1);
     }
-    // Batch 17: orig test/seta/test -- bool temp materialized.
-    bool hasSplit = packet->m_1c > 0;
+    // Orig test/seta/test al: unsigned char temp, not bool.
+    unsigned char hasSplit = packet->m_1c > 0;
     if (hasSplit) {
         bs->Write1();
-        *(unsigned short *)&x = packet->m_14;
+        x = packet->m_14;
         bs->Write((char *)&x, 16, 1);
         x = packet->m_18;
         bs->WriteCompressed((char *)&x, 32, 1);
@@ -304,7 +301,7 @@ int CUnk0045BE90::Wrap(CBit0045BE90 *bs, CPacket0045BE90 *packet)
     } else {
         bs->Write0();
     }
-    x = *(unsigned short *)&packet->m_30;
+    x = (unsigned short)packet->m_30;
     bs->WriteCompressed((char *)&x, 16, 1);
     bs->WriteAligned(packet->m_34, (packet->m_30 + 7) >> 3);
     return bs->m_0 - start;
@@ -363,7 +360,9 @@ struct CUnk0045BFB0 {
 
 CPacket0045BFB0 *CUnk0045BFB0::Wrap(CBit0045BFB0 *bs, int a2, int a3)
 {
-    // Batch 17: plain byte temps (orig has no frame sub).
+    // Batch 17 r2: orig temps reuse param slots (push ecx frame);
+    // len is unsigned (movzx/cmp/jbe, shr shifts).
+    unsigned int len;
     unsigned char rel;
     unsigned char bit;
     if (bs->m_0 - bs->m_8 < 16)
@@ -398,11 +397,10 @@ CPacket0045BFB0 *CUnk0045BFB0::Wrap(CBit0045BFB0 *bs, int a2, int a3)
     }
     packet->m_18 = 0;
     packet->m_1c = 0;
-    unsigned short len;
-    if (!bs->ReadCompressed(&len, 16, 1))
+    if (!bs->ReadCompressed((unsigned short *)&len, 16, 1))
         goto fail;
     packet->m_30 = len;
-    if (len <= 0)
+    if (!len)
         goto fail;
     if (((len + 7) >> 3) >= 0x5d4)
         goto fail;
@@ -434,7 +432,7 @@ struct CPacket0045C120 {
     int m_20;
     int m_24;
     char _pad4[0x30 - 0x28];
-    int m_30;
+    unsigned int m_30;
     char *m_34;
     char _pad5[0x40 - 0x38];
 };
@@ -487,8 +485,8 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
 {
     packet->m_1c = 1;
     int headerBits = Method0045B1F0(packet);
-    int payload = mtu - 0x1c;
     int dataBytes = (packet->m_30 + 7) >> 3;
+    int payload = mtu - 0x1c;
     int headerBytes = (headerBits + 7) >> 3;
     if (m_484.Method00463810())
         payload -= 8;
@@ -618,74 +616,29 @@ CNode0045CBE0 *CUnk0045CBE0::Wrap(unsigned short key, int *data, int index,
         node->m_c8 = newNode;
     }
     if (index >= 16) {
-        int src = 16;
+        // Batch 17 r2: index-form copies (orig src ptr spilled to
+        // param slot, dst in EBP, count in EDI; pointer form in r1
+        // compiled to compact offset loops, -130 bytes).
         int dst = 0;
-        if (index > 16) {
-            unsigned short *s = &node->m_8[16];
-            unsigned short *d = &newNode->m_8[0];
-            int n = index - 16;
-            dst = n;
-            src = index;
-            do {
-                *d++ = *s++;
-            } while (--n);
-        }
-        newNode->m_8[dst] = key;
-        dst++;
-        if (src < 32) {
-            unsigned short *s = &node->m_8[src];
-            unsigned short *d = &newNode->m_8[dst];
-            int n = 32 - src;
-            do {
-                *d++ = *s++;
-            } while (--n);
-        }
+        int i;
+        for (i = 16; i < index; i++)
+            newNode->m_8[dst++] = node->m_8[i];
+        newNode->m_8[dst++] = key;
+        for (i = index; i < 32; i++)
+            newNode->m_8[dst++] = node->m_8[i];
         int count = 0;
         if (node->m_0) {
-            int sidx = 16;
-            if (index > 16) {
-                int *s = &node->m_48[16];
-                int *d = &newNode->m_48[0];
-                int n = index - 16;
-                count = n;
-                sidx = index;
-                do {
-                    *d++ = *s++;
-                } while (--n);
-            }
-            newNode->m_48[count] = *data;
-            count++;
-            if (sidx < 32) {
-                int *s = &node->m_48[sidx];
-                int *d = &newNode->m_48[count];
-                int n = 32 - sidx;
-                do {
-                    *d++ = *s++;
-                } while (--n);
-            }
+            for (i = 16; i < index; i++)
+                newNode->m_48[count++] = node->m_48[i];
+            newNode->m_48[count++] = *data;
+            for (i = index; i < 32; i++)
+                newNode->m_48[count++] = node->m_48[i];
         } else {
-            int sidx = 16;
-            if (index > 16) {
-                CNode0045CBE0 **s = &node->m_d0[17];
-                CNode0045CBE0 **d = &newNode->m_d0[0];
-                int n = index - 16;
-                count = n;
-                sidx = index + 1;
-                do {
-                    *d++ = *s++;
-                } while (--n);
-            }
-            newNode->m_d0[count] = child;
-            count++;
-            if (sidx + 1 < node->m_4 + 1) {
-                CNode0045CBE0 **s = &node->m_d0[sidx + 1];
-                CNode0045CBE0 **d = &newNode->m_d0[count];
-                int n = node->m_4 + 1 - (sidx + 1);
-                do {
-                    *d++ = *s++;
-                    count++;
-                } while (--n);
-            }
+            for (i = 17; i < index + 1; i++)
+                newNode->m_d0[count++] = node->m_d0[i];
+            newNode->m_d0[count++] = child;
+            for (i = index + 2; i < node->m_4 + 1; i++)
+                newNode->m_d0[count++] = node->m_d0[i];
             out->m_4 = 2;
             out->m_0 = newNode->m_8[0];
             memmove(&newNode->m_8[0], &newNode->m_8[1],
@@ -815,9 +768,13 @@ unsigned char CUnk0045CFD0::Wrap(int index, CNode0045CFD0 *node,
         right = node->m_d0[index];
     }
     if (left->m_0) {
+        // Batch 17 r2: orig i + data-ptr in stack slots, key-ptr in
+        // EAX, node kept in EBP through the loop.
+        unsigned short *kp = right->m_8;
+        int *dp = right->m_48;
         for (int i = 0; i < right->m_4; i++) {
-            left->m_8[left->m_4] = right->m_8[i];
-            left->m_48[left->m_4] = right->m_48[i];
+            left->m_8[left->m_4] = *kp++;
+            left->m_48[left->m_4] = *dp++;
             left->m_4++;
         }
     } else {
@@ -910,7 +867,7 @@ unsigned char CUnk0045D290::Wrap(char *data, int bits, int priority,
                                  int reliability, unsigned char channel,
                                  unsigned char copy, int mtu, int a8, int a9)
 {
-    CPacket0045D290 *packet;
+    register CPacket0045D290 *packet;
     int bytes;
     if (reliability > 10 || reliability < 0)
         reliability = 8;
@@ -995,52 +952,49 @@ struct CUnk0045D560 {
 int CUnk0045D560::Wrap(CBit0045D560 *out, int maxBits, unsigned char clear)
 {
     CBit0045D560 bs;
-    // Batch 17: orig keeps bits/ranges in memory slots (RMW per
-    // range); frame struct forces separate slots.
-    struct {
-        int bits;
-        int ranges;
-        int x;
-    } f;
+    // Batch 17 r2: frame struct overshot frame by 4; plain locals
+    // (orig bits in slot, bitsWritten in EBP, i in EDI).
+    int bits;
+    int ranges = 0;
+    int x;
     unsigned int i = 0;
     int bitsWritten = 0;
-    f.ranges = 0;
     if (Method0045B300() > 0) {
-        f.bits = 0x31;
+        bits = 0x31;
         do {
-            if (f.bits > maxBits)
+            if (bits > maxBits)
                 break;
             bool single = Method0045B2F0(i)->m_0 == Method0045B2F0(i)->m_2;
             if (single)
                 bs.Method0044DE90();
             else
                 bs.Method0044DE70();
-            *(unsigned short *)&f.x = Method0045B2F0(i)->m_0;
-            bs.Method0044DF40((char *)&f.x, 0x10, 1);
-            f.bits += 0x11;
+            x = Method0045B2F0(i)->m_0;
+            bs.Method0044DF40((char *)&x, 0x10, 1);
+            bits += 0x11;
             bitsWritten += 0x11;
             if (Method0045B2F0(i)->m_0 != Method0045B2F0(i)->m_2) {
-                *(unsigned short *)&f.x = Method0045B2F0(i)->m_2;
-                bs.Method0044DF40((char *)&f.x, 0x10, 1);
-                f.bits += 0x10;
+                x = Method0045B2F0(i)->m_2;
+                bs.Method0044DF40((char *)&x, 0x10, 1);
+                bits += 0x10;
                 bitsWritten += 0x10;
             }
-            f.ranges++;
+            ranges++;
             i++;
         } while (i < Method0045B300());
     }
     int old = out->m_0;
-    f.x = f.ranges;
-    out->Method0044E080((char *)&f.x, 0x10, 1);
+    x = ranges;
+    out->Method0044E080((char *)&x, 0x10, 1);
     bitsWritten += out->m_0 - old;
     out->Method0044DD20(&bs, bs.m_0);
-    if (clear && (unsigned short)f.ranges) {
-        int remaining = Method0045B300() - (unsigned short)f.ranges;
+    if (clear && (unsigned short)ranges) {
+        int remaining = Method0045B300() - (unsigned short)ranges;
         for (i = 0; i < (unsigned int)remaining; i++) {
-            CElem0045D560 *src = Method0045B2F0((unsigned short)f.ranges + i);
+            CElem0045D560 *src = Method0045B2F0((unsigned short)ranges + i);
             *Method0045B2F0(i) = *src;
         }
-        Method0045C820((unsigned short)f.ranges);
+        Method0045C820((unsigned short)ranges);
     }
     return bitsWritten;
 }
@@ -1066,8 +1020,8 @@ struct CArg0045D940 {
 struct CUnk0045D940 {
     unsigned char Method0045B930(unsigned short key, CNode0045D940 *node,
                                  int *out);
-    int Method0045BAA0(CNode0045D940 *node, int i);
-    int Method0045BAD0(CNode0045D940 *node, int i);
+    unsigned char Method0045BAA0(CNode0045D940 *node, int i);
+    unsigned char Method0045BAD0(CNode0045D940 *node, int i);
     void Method0045BBA0(CNode0045D940 *node, int i, CArg0045D940 *out);
     void Method0045BB00(CNode0045D940 *node, int i, CArg0045D940 *out);
     CNode0045D940 *Method0045CBE0(unsigned short key, int *value, int idx,
@@ -1081,71 +1035,72 @@ CNode0045D940 *CUnk0045D940::Wrap(unsigned short key, int *value,
                                   CNode0045D940 *node, CArg0045D940 *arg,
                                   unsigned char *found)
 {
-    int i;
+    // Batch 17 r2: orig leaf path is the out-of-line tail block
+    // (jne past the whole non-leaf body); idx reuses node slot.
     int idx;
+    int i;
     int idx2;
     if (Method0045B930(key, node, &idx))
         i = idx + 1;
     else
         i = idx;
-    if (node->m_0) {
-        if (i == idx + 1) {
-            *found = 0;
-            return 0;
-        }
-        return Method0045CBE0(key, value, i, 0, node, arg);
-    }
-    // Batch 17: orig reloads node->m_d0[i] (no child cache).
-    if (node->m_d0[i]->m_0 == 1 && node->m_d0[i]->m_4 == 0x20) {
-        if (i == idx + 1) {
-            *found = 0;
-            return 0;
-        }
-        if (Method0045BAA0(node, i)) {
-            arg->m_4 = 1;
-            if (key > node->m_d0[i]->m_8[0]) {
-                Method0045BBA0(node, i, arg);
-                Method0045B930(key, node->m_d0[i], &idx2);
-                Method0045CBE0(key, value, idx2, 0, node->m_d0[i], 0);
-            } else {
-                CNode0045D940 *prev = node->m_d0[i - 1];
-                CNode0045D940 *cur = node->m_d0[i];
-                arg->m_0 = cur->m_8[0];
-                arg->m_2 = key;
-                prev->m_8[prev->m_4] = cur->m_8[0];
-                prev->m_48[prev->m_4] = cur->m_48[0];
-                prev->m_4++;
-                cur->m_8[0] = key;
-                cur->m_48[0] = *value;
+    if (!node->m_0) {
+        if (node->m_d0[i]->m_0 == 1 && node->m_d0[i]->m_4 == 0x20) {
+            if (i == idx + 1) {
+                *found = 0;
+                return 0;
             }
-            node->m_8[i - 1] = node->m_d0[i]->m_8[0];
-            return 0;
-        }
-        if (Method0045BAD0(node, i)) {
-            arg->m_4 = 1;
-            if (key < node->m_d0[i]->m_8[node->m_d0[i]->m_4 - 1]) {
-                Method0045BB00(node, i, arg);
-                Method0045B930(key, node->m_d0[i], &idx2);
-                Method0045CBE0(key, value, idx2, 0, node->m_d0[i], 0);
-            } else {
-                arg->m_0 = node->m_d0[i + 1]->m_8[0];
-                Method0045CBE0(key, value, 0, 0, node->m_d0[i + 1], 0);
-                arg->m_2 = key;
+            if (Method0045BAA0(node, i)) {
+                arg->m_4 = 1;
+                if (key > node->m_d0[i]->m_8[0]) {
+                    Method0045BBA0(node, i, arg);
+                    Method0045B930(key, node->m_d0[i], &idx2);
+                    Method0045CBE0(key, value, idx2, 0, node->m_d0[i], 0);
+                } else {
+                    CNode0045D940 *prev = node->m_d0[i - 1];
+                    CNode0045D940 *cur = node->m_d0[i];
+                    arg->m_0 = cur->m_8[0];
+                    arg->m_2 = key;
+                    prev->m_8[prev->m_4] = cur->m_8[0];
+                    prev->m_48[prev->m_4] = cur->m_48[0];
+                    prev->m_4++;
+                    cur->m_8[0] = key;
+                    cur->m_48[0] = *value;
+                }
+                node->m_8[i - 1] = node->m_d0[i]->m_8[0];
+                return 0;
             }
-            node->m_8[i] = node->m_d0[i + 1]->m_8[0];
-            return 0;
+            if (Method0045BAD0(node, i)) {
+                arg->m_4 = 1;
+                if (key < node->m_d0[i]->m_8[node->m_d0[i]->m_4 - 1]) {
+                    Method0045BB00(node, i, arg);
+                    Method0045B930(key, node->m_d0[i], &idx2);
+                    Method0045CBE0(key, value, idx2, 0, node->m_d0[i], 0);
+                } else {
+                    arg->m_0 = node->m_d0[i + 1]->m_8[0];
+                    Method0045CBE0(key, value, 0, 0, node->m_d0[i + 1], 0);
+                    arg->m_2 = key;
+                }
+                node->m_8[i] = node->m_d0[i + 1]->m_8[0];
+                return 0;
+            }
         }
+        CNode0045D940 *result = Wrap(key, value, node->m_d0[i], arg, found);
+        if (arg->m_4 == 1 && i > 0 && node->m_8[i - 1] == arg->m_0)
+            node->m_8[i - 1] = arg->m_2;
+        if (!result)
+            return 0;
+        if (!result->m_0) {
+            result->m_4--;
+            return Method0045CBE0(arg->m_0, value, i, result, node, arg);
+        }
+        return Method0045CBE0(result->m_8[0], value, i, result, node, arg);
     }
-    CNode0045D940 *result = Wrap(key, value, node->m_d0[i], arg, found);
-    if (arg->m_4 == 1 && i > 0 && node->m_8[i - 1] == arg->m_0)
-        node->m_8[i - 1] = arg->m_2;
-    if (!result)
+    if (i == idx + 1) {
+        *found = 0;
         return 0;
-    if (!result->m_0) {
-        result->m_4--;
-        return Method0045CBE0(arg->m_0, value, i, result, node, arg);
     }
-    return Method0045CBE0(result->m_8[0], value, i, result, node, arg);
+    return Method0045CBE0(key, value, i, 0, node, arg);
 }
 
 // ---- 0x0045dbc0 (Huffman tree remove, recursive) ----
@@ -1324,7 +1279,8 @@ void CUnk0045DD40::Wrap()
     m_470 = g_004BB058_0045DD40;
     m_460 = g_004BB058_0045DD40;
     m_468 = g_004B26F0_0045DD40;
-    m_448 = m_438 + m_2d8 * 2000 + 500000;
+    __int64 deadline = m_438 + m_2d8 * 2000 + 500000;
+    m_448 = deadline;
     // Batch 16: orig computes m_440 from a copy of m_448 (mov edx,eax /
     // mov eax,ecx) before the zero stores, stores delayed past them;
     // m_28 load/store between the two computations.
@@ -1333,7 +1289,7 @@ void CUnk0045DD40::Wrap()
     m_2d4 = 0;
     m_b8 = 0;
     m_bc = 0;
-    m_440 = m_448 + 250000;
+    m_440 = deadline + 250000;
     m_458 = 0;
     m_480 = 0;
     m_450 = 0;
@@ -1412,9 +1368,10 @@ struct CUnk0045DF80 {
 
 CStat0045DF80 *CUnk0045DF80::Wrap(unsigned char a)
 {
-    // Batch 17: orig lea stats into ECX first, load order m_8,m_4.
+    // Batch 17 r2: orig lea ecx,[esi+2e8] after first Size, spill
+    // to stack slot; stats local declared after the first store.
+    m_2e8.m_0 = m_68.Size();
     CStat0045DF80 *stats = &m_2e8;
-    stats->m_0 = m_68.Size();
     m_2e8.m_4 = m_78.Size();
     m_2e8.m_8 = m_88.Size();
     m_2e8.m_c = m_98.Size();
@@ -1461,26 +1418,28 @@ void CUnk0045E0D0::Wrap(unsigned short value)
     }
     unsigned char found;
     unsigned int i = Method0045C790(&value, &found);
+    // Batch 17 r2: orig caches value in BP/EBX widened once.
+    unsigned short v = value;
     if (i == Method0045B300()) {
         i--;
-        if (value == Method0045B2F0(i)->m_2 + 1) {
+        if (v == Method0045B2F0(i)->m_2 + 1) {
             Method0045B2F0(i)->m_2++;
             return;
         }
-        if (value > Method0045B2F0(i)->m_2 + 1) {
+        if (v > Method0045B2F0(i)->m_2 + 1) {
             pair.m_0 = value;
             pair.m_2 = value;
             Method0045D7A0(&value, &pair);
         }
         return;
     }
-    if (value < Method0045B2F0(i)->m_0 - 1) {
+    if (v < Method0045B2F0(i)->m_0 - 1) {
         pair.m_0 = value;
         pair.m_2 = value;
         Method0045D810(&pair, i);
         return;
     }
-    if (value == Method0045B2F0(i)->m_0 - 1) {
+    if (v == Method0045B2F0(i)->m_0 - 1) {
         Method0045B2F0(i)->m_0--;
         if (i > 0) {
             CElem0045E0D0 *cur = Method0045B2F0(i);
@@ -1491,9 +1450,9 @@ void CUnk0045E0D0::Wrap(unsigned short value)
         }
         return;
     }
-    if (value >= Method0045B2F0(i)->m_0 && value <= Method0045B2F0(i)->m_2)
+    if (v >= Method0045B2F0(i)->m_0 && v <= Method0045B2F0(i)->m_2)
         return;
-    if (value == Method0045B2F0(i)->m_2 + 1) {
+    if (v == Method0045B2F0(i)->m_2 + 1) {
         Method0045B2F0(i)->m_2++;
         if (i < Method0045B300() - 1 &&
             Method0045B2F0(i + 1)->m_0 == Method0045B2F0(i)->m_2 + 1) {
@@ -1635,6 +1594,7 @@ struct CUnk0045EEE0 {
 
 CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, int a2, int a3)
 {
+    int total;
     unsigned int i;
     unsigned char found;
     int idx = m_a8.Search(&key, &found);
@@ -1649,8 +1609,9 @@ CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, int a2, int a3)
     // pre-round-1 form (separate total/offset, for-scoped i) colored
     // the accumulator into the a3 slot. Try the RakNet-style shape:
     // one i and one total (reused as copy offset), declared here.
-    // Batch 17: total declared here (orig reuses first param slot).
-    int total = 0;
+    // Batch 17 r2: total declared before i (orig total in key
+    // slot, i in a2 slot; obj was shifted one param later).
+    total = 0;
     for (i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
         np->m_30 += (*(*m_a8.At(idx))->m_8.At(i))->m_30;
         total += ((*(*m_a8.At(idx))->m_8.At(i))->m_30 + 7) >> 3;
@@ -2028,7 +1989,7 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
                                   float z, float draw, int vw,
                                   unsigned char los)
 {
-    register unsigned short i;
+    unsigned short i;
     for (i = 0; i < 1024; i++) {
         if (!m_0[i]) {
             break;
@@ -2113,9 +2074,10 @@ void CUnk00464340::Wrap(unsigned short id, int to)
     if (!m_0[id]) {
         return;
     }
-    // Batch 17: orig stores full id dword into x slot.
-    int x = *(int *)&id;
+    // Batch 17 r2: orig id dword live in ESI across bs ctor, x
+    // store after ctor; declare bs first, x after.
     CBit00464340 bs;
+    int x = *(int *)&id;
     struct {
         unsigned char m_0;
         char _pad[3];
@@ -2133,9 +2095,15 @@ void CUnk00464340::Wrap(unsigned short id, int to)
     bs.Write((char *)&x, 32, 1);
     b.m_0 = m_1000[id].m_18;
     bs.Write((char *)&b, 8, 1);
-    x = m_1000[id].m_1d;
+    {
+        unsigned short w = m_1000[id].m_1d;
+        x = w;
+    }
     bs.Write((char *)&x, 16, 1);
-    x = m_1000[id].m_1f;
+    {
+        unsigned short w = m_1000[id].m_1f;
+        x = w;
+    }
     bs.Write((char *)&x, 16, 1);
     Helper00462DD0_00464340()->EncodeString(
         m_1000[id].m_0,
@@ -2202,11 +2170,9 @@ void CUnk004646A0::Wrap(unsigned short id, int to)
     CBit004646A0 bs;
     // Batch 17: s slot sits below bs in orig frame.
     CStruct004646A0 s;
-    if (id >= 1000)
-        return;
-    if (!m_fa0[id])
-        return;
-    {
+    // Batch 17 r2: orig positive-nested (shared EH cleanup, no
+    // duplicated early-return dtor block).
+    if (id < 1000 && m_fa0[id]) {
         CElem004646A0 *e = m_1f40[id];
         s.m_0 = id;
         s.m_2 = e->m_1;
@@ -2254,10 +2220,10 @@ struct CUnk00464A80 {
 
 void CUnk00464A80::Wrap(int to, unsigned short id, unsigned int color)
 {
-    // Batch 17: e declared first to steer this->ESI, id->EDI
-    // (obj had them swapped); computed after the id write.
-    CElem00464A80 *e;
+    // Batch 17 r2: bs first, then e, then x (coloring steer for
+    // this->ESI / id->EDI; e-first in r1 still swapped).
     CBit00464A80 bs;
+    CElem00464A80 *e;
     int x = *(int *)&id;
     bs.Write((char *)&x, 16, 1);
     e = &m_0[id];
@@ -2303,9 +2269,9 @@ struct CUnk00464BD0 {
 
 void CUnk00464BD0::Wrap(unsigned short id, unsigned int color)
 {
-    // Batch 17: e declared first (this->ESI, id->EDI steer).
-    CElem00464BD0 *e;
+    // Batch 17 r2: bs first, then e, then x (coloring steer).
     CBit00464BD0 bs;
+    CElem00464BD0 *e;
     int x = *(int *)&id;
     bs.Write((char *)&x, 16, 1);
     e = &m_0[id];
@@ -2372,13 +2338,16 @@ void CUnk00465560::Wrap(float dt)
     int i = 0;
     if (highest >= 0) {
         do {
-            if ((unsigned short)i < 1000 &&
-                pool->m_24de4[(unsigned short)i]) {
+            if (i < 1000 && pool->m_24de4[i]) {
                 int *used = m_7a1200;
-                for (int j = 0; j < 2000; j++, used++) {
-                    if (*used && m_0[(unsigned short)i * 2000 + j]) {
+                // Batch 17 r2: orig inner counter is a memory
+                // countdown slot (0x7d0), j separate index.
+                int j = 0;
+                int remaining = 2000;
+                do {
+                    if (*used && m_0[i * 2000 + j]) {
                         CObj00465560 *obj = (CObj00465560 *)
-                            m_0[((unsigned short)i + 1001) * 2000 + j];
+                            m_0[(i + 1001) * 2000 + j];
                         if (obj->Method0049DCC0(dt) & 1) {
                             g_net00465560->m_4->Method0046B9A0(
                                 (unsigned short)i, j);
@@ -2388,14 +2357,17 @@ void CUnk00465560::Wrap(float dt)
                             }
                         }
                     }
-                }
+                    j++;
+                    used++;
+                } while (--remaining);
             }
         } while (++i <= highest);
     }
     {
         int *used = m_7a1200;
         int *flag = m_f44340;
-    for (int j = 0; j < 2000; j++, used++, flag++) {
+        int remaining = 2000;
+    for (int j = 0; remaining; j++, used++, flag++, remaining--) {
         if (!*used && *flag) {
             if (m_f46280[j]->Method0049DCC0(dt) & 1) {
                 g_net00465560->m_4->Method0046B930(j);
@@ -2540,7 +2512,7 @@ int CUnk004661C0::Wrap(unsigned short id, char *name, char *pass,
     m_2cecc[id] = 0;
     m_0[id] = 0;
     m_32d4[id] = 0;
-    unsigned char isNpc;
+    bool isNpc;
     if (npc) {
         m_2de6c[id] = 1;
         isNpc = 1;
@@ -2644,12 +2616,13 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
     if (id < 1000 && m_24de4[id] && m_25d84[id]) {
     // Round 4: write temps declared first (frame 0x120,
     // r stored into the x slot before the callback).
+    // Batch 17 r2: r first (orig zero=EBX, r=EBP; obj swapped).
+    int r = (unsigned char)reason;
     int x;
     struct {
         unsigned char m_0;
         char _pad[3];
     } b;
-    int r = (unsigned char)reason;
     g_net00466550->m_4->Method0046AE90(id, r);
     if (g_net00466550->m_0) {
         g_net00466550->m_0->Method0046DC50(id, r);

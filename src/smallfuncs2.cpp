@@ -315,14 +315,15 @@ struct CUnk0045C8F0 {
 
 int CUnk0045C8F0::Pop()
 {
-    if (!m_count) {
-        return Fail004A12F1(0x154);
+    if (m_count) {
+        // Orig loads m_p[m_count - 1] with the count in EAX, then
+        // decs m_count in memory; fail block is the fallthrough
+        // tail in the obj layout this shape produces.
+        int v = m_p[m_count - 1];
+        --m_count;
+        return v;
     }
-    // Orig loads m_p[m_count - 1] with the count in EAX, then
-    // decs m_count in memory (pre-decrement stored it back).
-    int v = m_p[m_count - 1];
-    m_count--;
-    return v;
+    return Fail004A12F1(0x154);
 }
 
 // 0x0046a890

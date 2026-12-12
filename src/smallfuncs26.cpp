@@ -162,10 +162,14 @@ int Func004A8A28(double x)
     // Orig layout: masked value in EAX, JZ to the reload;
     // the != form keeps the masked return as fallthrough
     // (obj was 21 vs 22, keeping the unmasked copy in ECX).
-    if ((((unsigned int *)&x)[1] & 0x7ff00000) != 0x7ff00000) {
-        return ((int *)&x)[1] & 0x7ff00000;
+    // Round 2: masked value in EAX as fallthrough return,
+    // volatile re-read only on the equal path (orig reload
+    // mov eax,[esp+8]); plain re-read CSEd into ECX copy.
+    unsigned int r = ((unsigned int *)&x)[1] & 0x7ff00000;
+    if (r == 0x7ff00000) {
+        return *(volatile int *)((char *)&x + 4);
     }
-    return ((int *)&x)[1];
+    return r;
 }
 #pragma optimize("s", on)
 
@@ -213,10 +217,13 @@ extern "C" int _ms_p5_test_fdiv(void)
     // y=-8): separate volatile doubles were obj 66 vs
     // orig 64; the struct forces the orig fld/fstp slot
     // traffic and fsubr x shape.
-    volatile struct {
-        double z;
+    // Round 2: x non-volatile field so its second read is
+    // the fsubr memory operand (orig), not an extra fld +
+    // fsubp; z/y stay volatile for slot store/reload.
+    struct {
+        volatile double z;
         double x;
-        double y;
+        volatile double y;
     } s;
     s.y = 3145727.0;
     s.x = 4195835.0;
@@ -452,7 +459,7 @@ extern "C" int _d_inttype(double x)
         // Orig fld order x,y then result,y with y reloaded
         // from its slot after the call (no extra temp);
         // swapped comparison operands are that shape.
-        if (y == x) {
+        if (x == y) { // round 2: orig fld x then fld y
             y = x / g_004B80D8;
             if (Helper004ADF5D(y) == y) {
                 return 2;
@@ -500,7 +507,10 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // Volatile: orig carry lives in [ebp-4] (and-mem-0
     // init, store after IncMan, reload at exit); a plain
     // local was obj 116 vs orig 114.
-    volatile int carry = 0;
+    // Round 2: orig entry is and [ebp-4],0; volatile init
+    // emitted mov [ebp-4],0 later (+3).
+    volatile int carry;
+    carry &= 0;
     // Orig b in EDI / i in EBX (obj swapped, which also
     // forced a mov edi,edx before the tail rep stosd);
     // declaring i before b is meant to steer that.

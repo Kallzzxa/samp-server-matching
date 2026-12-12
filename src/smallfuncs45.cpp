@@ -179,7 +179,11 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                        CPlugins45 *plugins)
 {
     int sent = 0;
-    int ackBits = 0;
+    // Orig keeps the never-read ackBits in its own slot
+    // (zeroed at entry, load/add/store in the reliable
+    // branch, frame 0x2c); plain int was dead-eliminated
+    // (frame 0x24). volatile forces the slot + RMW shape.
+    volatile int ackBits = 0;
     int maxBits;
     unsigned char needWrite0;
     CPacket45 *packet;
@@ -348,7 +352,7 @@ extern const unsigned char g_CtypeMap45[];       // 0x004b29c8
 
 static void Helper004076B0_45(CDate45 *p);       // computeJD (esi=p)
 static __int64 Helper00411BA0_45(CDate45 *p);    // localtimeOffset (eax=p)
-static void Helper00407AA0_45(CDate45 *p);       // clearYMD_HMS_TZ (eax=p)
+static CDate45 *Helper00407AA0_45(CDate45 *p);   // clearYMD_HMS_TZ (eax=p)
 static void Helper00407A90_45(CDate45 *p);       // computeYMD_HMS (esi=p)
 extern void Helper004078C0_45(CDate45 *p);       // computeYMD (stack p)
 // getValue: orig z=EAX, &r on stack, add esp,4. The variadic
@@ -359,7 +363,11 @@ extern int __fastcall Helper00408380_45(const char *z);  // sqlite3Strlen30
 
 static int Func00411CD0(const char *zMod, CDate45 *p)
 {
-    int rc = 1;
+    // Orig stores rc to its stack slot at every assignment
+    // and reloads it at the return (mov [esp+8],0 / mov
+    // eax,[esp+8]); plain int folds several exits to xor
+    // eax. volatile forces the store/reload shape.
+    volatile int rc = 1;
     int n;
     double r;
     char *z, zBuf[30];
@@ -617,9 +625,12 @@ extern void Helper00408130_45(void *db, char *z); // sqlite3DbFree
 
 // OE_None 0, OE_Rollback 1, OE_Abort 2, OE_Fail 3,
 // OE_Ignore 4, OE_Replace 5, OE_Default 99.
-// noinline + anchor below: CI reported MISSING SYM for this
-// unreferenced definition.
-__declspec(noinline) void Func004402E0(
+// CI reports MISSING SYM for this definition even with the
+// calling anchor below; taking its address in the anchor and
+// dropping noinline are the round-2 emission hypotheses.
+// NOTE: this is SQLite -- units.csv row should also get /Ob1
+// like parseModifier (currently compiled /Ob2 with Send).
+void Func004402E0(
     CParse45 *pParse, CTable45 *pTab, int baseCur,
                   int regRowid, int *aRegIdx, int rowidChng,
                   int isUpdate, int overrideError,
@@ -834,14 +845,23 @@ __declspec(noinline) void Func004402E0(
 // mov ebx,ecx, frame 0x6c vs orig 0x68).
 int Anchor45(const char *z, CDate45 *p, int i)
 {
+    // Two calls: p stays live across the first, so the anchor
+    // must home it in a callee-saved register and pass it
+    // from there to the second call (orig convention p=EBX;
+    // single-call anchor passed p in ECX).
     int rc = Func00411CD0(z, p);
+    rc += Func00411CD0(z, p);
     return rc + i + p->m_8 + p->m_c;
 }
 
-// Anchor: force emission of Func004402E0 (MISSING SYM in CI).
-void Anchor45b(CParse45 *p, CTable45 *t, int *a, int *b)
+// Anchor: force emission of Func004402E0 (MISSING SYM in CI
+// despite the plain calling anchor). Returning its address
+// makes the definition address-taken, which VC7.1 cannot
+// discard or inline away.
+void *Anchor45b(CParse45 *p, CTable45 *t, int *a, int *b)
 {
     Func004402E0(p, t, 0, 0, a, 0, 0, 0, 0, b);
+    return (void *)&Func004402E0;
 }
 
 // Declaration-only static callees need bodies for modern MSVC
@@ -868,11 +888,15 @@ static __declspec(noinline) __int64 Helper00411BA0_45(CDate45 *p)
     Helper004076B0_45(&x);
     return x.m_0 - p->m_0;
 }
-static __declspec(noinline) void Helper00407AA0_45(CDate45 *p)
+// Returning p forces the p=EAX convention (orig call sites
+// mov eax,ebx before the call; the void dummy took p in ECX
+// and obj omitted the mov). Callers ignore the result.
+static __declspec(noinline) CDate45 *Helper00407AA0_45(CDate45 *p)
 {
     p->m_28 = 0;
     p->m_29 = 0;
     p->m_2b = 0;
+    return p;
 }
 static __declspec(noinline) void Helper00407A90_45(CDate45 *p)
 {

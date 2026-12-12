@@ -28,6 +28,32 @@ extern "C" void *_alloca(unsigned int size);
 // ---- callees (9570277 smallfuncs20.cpp shared decls) ----
 static int Helper0040E4C0(void *p, int flags); // eax=p, ecx=flags
 extern int __fastcall Helper00408380(void *p);
+extern void Helper004080D0(void *p);
+static void Helper00415610(short dummy, short dummy2, void *p);
+
+// Round 2: dummy-neighbor context (verbatim 9570277 neighbors,
+// renamed _R20) + exact-shape dummy + second real-caller shape.
+// 0x00419e40 (free the m_4 chain, then Helper00415610)
+struct CUnk00419E40 {
+    char _pad[4];
+    void *m_4;
+};
+
+int Func00419E40_R20(CUnk00419E40 *p)
+{
+    CUnk00419E40 *pp = p;
+    void *n = pp->m_4;
+    if (n) {
+        do {
+            void *cur = n;
+            n = *(void **)n;
+            Helper004080D0(cur);
+        } while (n);
+    }
+    short dummy, dummy2;
+    Helper00415610(dummy, dummy2, pp);
+    return 0;
+}
 
 // 0x0040e500 (ecx flags, edx object)
 struct CUnk0040E500 {
@@ -46,19 +72,65 @@ int __fastcall Func0040E500(int flags, CUnk0040E500 *p)
     return (n + 7) & ~7;
 }
 
+// Second real caller shape (0x004200f0 call site: p live in EBX,
+// flags in EDI, result & 0xfff, then m_3/m_4 test) -- gives the
+// static convention a second, distinct-argument caller.
+int anchor20_e4c0(CUnk0040E500 *p, int flags, int *out)
+{
+    int n = Helper0040E4C0(p, flags);
+    int r = n & 0xfff;
+    if (!(p->m_3 & 4)) {
+        if (p->m_4)
+            r += Helper00408380(p->m_4) + 1;
+    }
+    *out = r;
+    return n;
+}
+
+// 0x0040a110 (edx object zeroed 0x30 bytes, fields from stack)
+struct CUnk0040A110 {
+    char _pad[0x10];
+    int m_10;
+    int m_14;
+    int m_18;
+    int m_1c;
+    int m_20;
+    int m_24;
+};
+
+static void Func0040A110_R20(short dummy, short dummy2, CUnk0040A110 *p,
+                          int a, int b, int c, int d, int e)
+{
+    memset(p, 0, 0x30);
+    p->m_14 = a;
+    p->m_18 = b;
+    p->m_1c = c;
+    p->m_20 = d;
+    p->m_24 = e;
+    p->m_10 = 100;
+}
+
 // Declaration-only static callees need bodies for modern MSVC
 // (C2129); noinline dummy bodies are not units and never inlined
-// into callers. Body verbatim from 9570277 (early returns).
+// into callers. Round 2: body reshaped to the exact real 0x0040e4c0
+// parameter use (test flags&1 first, then p fields in order
+// +8/+0xc/+0x14/+0x10); Helper00415610 dummy below.
 static __declspec(noinline) int Helper0040E4C0(void *p, int flags)
 {
     char *c = (char *)p;
-    if (flags & 1) {
-        if (*(void **)(c + 8) || *(void **)(c + 0xc) ||
-            *(void **)(c + 0x14) || *(void **)(c + 0x10))
-            return 0x1018;
-        return 0x2008;
-    }
-    if (flags & 2)
-        return 0x40;
-    return 0x30;
+    if (!(flags & 1))
+        return 0x30;
+    if (*(void **)(c + 8) || *(void **)(c + 0xc) ||
+        *(void **)(c + 0x14) || *(void **)(c + 0x10))
+        return 0x1018;
+    return 0x2008;
+}
+
+// Shaped dummy: real 0x00415610 zeroes Helper0040E2B0() bytes at p
+// (p in edx); memset shape keeps p the live third parameter.
+static __declspec(noinline) void Helper00415610(short dummy, short dummy2,
+                                                void *p)
+{
+    memset(p, 0, dummy + dummy2 + 0x30);
+    *(int *)p = 0x4b3098;
 }

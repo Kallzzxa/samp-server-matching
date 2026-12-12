@@ -258,7 +258,12 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         }
 
         if (!pPluginData->Load(m_pPluginData)) {
-            goto cleanup;
+            // Orig duplicates the cleanup here and cross-jumps
+            // to the shared FreeLibrary push; goto cleanup
+            // shrank obj 345 -> 340 (orig 360).
+            FreeLibrary(pPluginData->hModule);
+            delete pPluginData;
+            return FALSE;
         }
         m_Plugins.push_back(pPluginData);
         return TRUE;

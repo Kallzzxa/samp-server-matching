@@ -262,24 +262,25 @@ NETGAME35(CUnk00493D40)
 
 void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
 {
-    unsigned short i = 0;
+    CId35 pidElse;
+    CId35 pidCheck;
     int highest;
+    unsigned short i = 0;
     if (m_8) {
         highest = m_8->m_30d50;
         if (highest >= 0) {
             do {
                 if (i < 1000 && m_8->m_24de4[i] && i != id &&
-                    id < 1000 && m_8->m_25d84[i]->m_155[id]) {
+                    id < 1000 &&
+                    *(id + (char *)m_8->m_25d84[i] + 0x155)) {
                     if (check) {
                         float dist = m_8->Method00465D60(id, i);
                         if (Method00493CF0(dist)) {
                             continue;
                         }
-                        CId35 pid;
-                        m_40->V7(a, 1, 7, 1, *m_40->V58(&pid, i), 0);
+                        m_40->V7(a, 1, 7, 1, *m_40->V58(&pidCheck, i), 0);
                     } else {
-                        CId35 pid;
-                        m_40->V7(a, 1, 7, 1, *m_40->V58(&pid, i), 0);
+                        m_40->V7(a, 1, 7, 1, *m_40->V58(&pidElse, i), 0);
                     }
                 }
             } while (++i <= highest);
@@ -307,7 +308,7 @@ void CUnk00493E50::Wrap(int a, unsigned short vehicle,
                 do {
                     if (i < 1000 && m_8->m_24de4[i] && i != except &&
                         m_8->m_25d84[i] &&
-                        m_8->m_25d84[i]->m_53d[veh]) {
+                        *(veh + (char *)m_8->m_25d84[i] + 0x53d)) {
                         m_40->V7(a, 1, 7, 1, *m_40->V58(&pidWrap.m_2, i), 0);
                     }
                 } while (++i <= highest);
@@ -348,7 +349,6 @@ void CUnk00495280::Wrap(CPacket35 *packet)
 {
     unsigned char a;
     char buf[20];
-    CGameMode35 *gm;
     CPlayerPool35 *pool = m_8;
     CPlayer35 *player = pool->Get(packet->m_0);
     CBit35 bs(packet->m_10, packet->m_8, 0);
@@ -359,10 +359,9 @@ void CUnk00495280::Wrap(CPacket35 *packet)
         bs.Read(buf, 0x12);
         if (player) {
             player->Method004876A0(buf);
-            gm = m_0;
-            if (m_4 && gm &&
+            if (m_4 && m_0 &&
                 (!m_4->Method0046BF30(packet->m_0) ||
-                 !gm->Method0046EB60(packet->m_0))) {
+                 !m_0->Method0046EB60(packet->m_0))) {
                 if (m_8->Method00463DA0(packet->m_0)) {
                     player->m_2d55 = 0;
                 }
@@ -513,10 +512,9 @@ extern int g_004C00AC_35;
 
 void Func00497890(CArg00497890 *arg)
 {
-    CPlayerPool35 *pool;
+    CPlayerPool35 *pool = g_004FC438_35->m_8;
     CId35 pid = arg->m_8;
     CBit35 bs;
-    pool = g_004FC438_35->m_8;
     unsigned short id = g_0051C18C_35->V57(pid);
     if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
@@ -635,12 +633,12 @@ struct CUnk0049AEC0 {
     union {
         char m_buf[16];
         char *m_ptr;
-    };
+    } m_bx;
     unsigned int m_14; // size
     unsigned int m_18; // capacity
     char *data()
     {
-        return m_18 < 16 ? m_buf : m_ptr;
+        return m_18 < 16 ? m_bx.m_buf : m_bx.m_ptr;
     }
     void Method004B08C3(); // _Xran
     void Method004B0903(); // _Xlen
@@ -858,6 +856,7 @@ int Func0049B2C0(unsigned int *a, unsigned int *b,
 {
     int result;
     unsigned int *pa = a;
+    unsigned int *pb = b;
     unsigned int *pd = dst;
     if (aLen < bLen) {
         THROW35(0x1c3);
@@ -896,7 +895,7 @@ int Func0049B2C0(unsigned int *a, unsigned int *b,
         mov result, ecx
         popad
     }
-    return result + (pa != a) + (pd != dst);
+    return result + (pa != a) + (pb != b) + (pd != dst);
 }
 
 // ---- 0x0049b340 (limb subtract, aLen >= bLen; pushad/sbb in orig) ----
@@ -907,6 +906,7 @@ int Func0049B340(unsigned int *a, unsigned int *b,
 {
     int result;
     unsigned int *pa = a;
+    unsigned int *pb = b;
     unsigned int *pd = dst;
     if (aLen < bLen) {
         THROW35(0x306);
@@ -945,7 +945,7 @@ int Func0049B340(unsigned int *a, unsigned int *b,
         mov result, ecx
         popad
     }
-    return result + (pa != a) + (pd != dst);
+    return result + (pa != a) + (pb != b) + (pd != dst);
 }
 
 // ---- 0x0049b4c0 (100-limb divide by word, in place) ----
@@ -979,7 +979,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     struct CTmp49B4C0 { unsigned int m[100]; };
     CTmp49B4C0 tmpS;
     unsigned int carry;
-    memcpy(tmpS.m, this, sizeof(tmpS));
+    tmpS = *(CTmp49B4C0 *)this;
     memset(this, 0, sizeof(tmpS));
     carry = 0;
     int i = 99;
@@ -1002,12 +1002,12 @@ struct CStr0049B5C0 {
     union {
         char m_buf[16];
         char *m_ptr;
-    };
+    } m_bx;
     unsigned int m_14; // size
     unsigned int m_18; // capacity
     char *data()
     {
-        return m_18 < 16 ? m_buf : m_ptr;
+        return m_18 < 16 ? m_bx.m_buf : m_bx.m_ptr;
     }
     char **Method0049AE60(char **out, char *first, char *last);
     void Method0049AEC0(unsigned int pos, unsigned int count, char ch);
@@ -1036,8 +1036,8 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
 {
     CBig0049B5C0 tmp;
     tmp = *(CBig0049B5C0 *)this;
-    char *last = str->data() + str->m_14;
     char *first = str->data();
+    char *last = str->data() + str->m_14;
     char *it;
     str->Method0049AE60(&it, first, last);
     unsigned int rem;
@@ -1048,8 +1048,7 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
         tmp.Method0049B4C0(base, &rem);
         int ch = rem < 10 ? rem + '0' : rem + 0x37;
         char *p = str->data();
-        char *q = str->data();
-        unsigned int pos = p ? (unsigned int)(p - q) : 0;
+        unsigned int pos = p ? (unsigned int)(p - str->data()) : 0;
         str->Method0049AEC0(pos, 1, (char)ch);
     } while (!tmp.IsZero());
 }
@@ -1080,18 +1079,18 @@ struct CStr0049B860 {
     };
     unsigned int m_size;
     unsigned int m_cap;
-    CStr0049B860() {
+    __forceinline CStr0049B860() {
         m_cap = 15;
         m_size = 0;
         m_buf[0] = 0;
     }
-    CStr0049B860(const CStr0049B860 &other) {
+    __forceinline CStr0049B860(const CStr0049B860 &other) {
         m_cap = 15;
         m_size = 0;
         m_buf[0] = 0;
         Assign(other, 0, (unsigned int)-1);
     }
-    ~CStr0049B860() {
+    __forceinline ~CStr0049B860() {
         if (m_cap >= 0x10) {
             Helper004A1368(m_ptr);
         }
@@ -1219,22 +1218,23 @@ CUnk0049D770::CUnk0049D770(int a1, CVec0049D770 *a2, CVec0049D770 *a3,
     }
 }
 
-__declspec(noinline) void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
+void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
                                   unsigned char a3, const char *a4,
                                   unsigned char a5, unsigned char a6,
                                   int a7, int a8, unsigned char a9)
 {
-    if (m_c1 >= 0x10) {
+    int idx = m_c1;
+    if (idx >= 0x10) {
         return;
     }
-    if (m_e35[m_c1]) {
-        Helper0049F666(m_e35[m_c1]);
+    if (m_e35[idx]) {
+        Helper0049F666(m_e35[idx]);
     }
-    CElem0049D770 *e = &m_c5[m_c1];
-    m_e35[m_c1] = 0;
+    CElem0049D770 *e = &m_c5[idx];
+    m_e35[idx] = 0;
     memset(e, 0, 0xd7);
     char *copy = (char *)Helper004A1F7C(1, strlen(name) + 1);
-    m_e35[m_c1] = copy;
+    m_e35[idx] = copy;
     strcpy(copy, name);
     e->m_1 = a1;
     e->m_0 = 2;

@@ -9,10 +9,9 @@
 // turned them static, factored the test into a __forceinline
 // AreFileApisANSI16 helper, and added wrapper/address anchors --
 // that apparatus is what flipped the prolog scheduling (static
-// convention tailoring to the anchor callers). This file restores
-// the exact 9570277 fragment (TU head includes included) in its
-// own TU: external linkage forces the plain stack argument, and
-// there is no in-TU caller to tailor to.
+// convention tailoring to the anchor callers). Round 1 restored the exact fragment alone and the flip
+// persisted (obj load deferred past the GetACP call), so round 2
+// recreates the dummy-neighbor TU context around it.
 // VC7.1 /O2 /Ob2 /GF /Gy /MT /EHsc; CI is the judge.
 //
 // CSVROWS
@@ -25,6 +24,116 @@ extern "C" double log(double x);
 extern "C" double log10(double x);
 extern "C" void *_alloca(unsigned int size);
 #pragma intrinsic(_alloca)
+
+// Round 2: dummy-neighbor TU context -- verbatim preceding
+// smallfuncs16@9570277 definitions (renamed _R16) restored
+// before, floatlog neighbor after, bodies below unchanged.
+// 0x00407d90 / 0x00407da0 (tail-call through global fn pointer if set)
+typedef void (*Fn00407D90)();
+extern Fn00407D90 g_004ED46C;
+typedef void (*Fn00407DA0)();
+extern Fn00407DA0 g_004ED470;
+
+void Func00407D90_R16()
+{
+    if (g_004ED46C)
+        g_004ED46C();
+}
+
+void Func00407DA0_R16()
+{
+    if (g_004ED470)
+        g_004ED470();
+}
+
+// 0x00408340 (NaN check: returns 1 iff x != x)
+int Func00408340_R16(volatile double x)
+{
+    double y = x;
+    return y != x;
+}
+
+// 0x00401a80 (tag lookup: search 4 tag ids at +0x2c, values at +0x3c)
+struct CUnk00401A80 {
+    char _pad[0x2c];
+    int m_2c[4];
+    int m_3c[4];
+};
+
+int Func00401A80_R16(CUnk00401A80 *s, int v, int *out)
+{
+    int i = 0;
+    int *p = s->m_2c;
+    for (; i < 4; i++, p++) {
+        if (*p == v)
+            break;
+    }
+    if (i >= 4)
+        return 0x17;
+    *out = s->m_3c[i];
+    return 0;
+}
+
+// 0x00403350 (amx_GetString shape: unpack packed cells or copy
+// unpacked cells into buf, NUL-terminate, truncate to size)
+int Func00403350_R16(char *buf, int *cells, int pack, unsigned int size)
+{
+    int i = 0;
+    if ((unsigned int)*cells > 0xffffff) {
+        int cell = 0;
+        int shift = 3;
+        if (size <= 0)
+            goto done;
+        for (;;) {
+            if (shift == 3) {
+                cell = *cells;
+                cells++;
+            }
+            int v = cell >> (shift * 8);
+            if (pack)
+                ((short *)buf)[i] = (char)v;
+            else
+                buf[i] = (char)v;
+            if (!buf[i++])
+                break;
+            shift = (shift - 1) & 3;
+            if ((unsigned int)i >= size)
+                goto done;
+        }
+    } else if (pack) {
+        if (*cells) {
+            for (;;) {
+                if ((unsigned int)i >= size)
+                    goto done;
+                ((short *)buf)[i] = (short)*cells;
+                cells++;
+                int next = *cells;
+                i++;
+                if (!next)
+                    break;
+            }
+        }
+    } else {
+        if (*cells) {
+            for (;;) {
+                if ((unsigned int)i >= size)
+                    goto done;
+                buf[i] = (char)*cells;
+                cells++;
+                int next = *cells;
+                i++;
+                if (!next)
+                    break;
+            }
+        }
+    }
+done:
+    if ((unsigned int)i >= size)
+        i = (int)size - 1;
+    if (i >= 0)
+        buf[i] = 0;
+    return 0;
+}
 
 // 0x004092d0 / 0x00409340 (codepage string conversion, malloc'd)
 extern void *Helper0049F654(unsigned int size);
@@ -76,3 +185,26 @@ void *Func00409340(unsigned short *s)
     }
     return buf;
 }
+
+// Following neighbor (verbatim 9570277, renamed).
+// 0x00405e00 (PAWN native: floatlog, result bits in eax)
+extern int Helper004030F0(void *amx, int err);
+extern double g_d004B26F0;
+extern float g_f004B2700;
+extern double g_d004B2708;
+
+int Func00405E00_R16(void *amx, int *params)
+{
+    float value = *(float *)&params[1];
+    float base = *(float *)&params[2];
+    if (value <= g_d004B26F0 || base <= g_f004B2700) {
+        return Helper004030F0(amx, 0x1a);
+    }
+    if (base == g_d004B2708) {
+        value = (float)log10(value);
+    } else {
+        value = (float)(log(value) / log(base));
+    }
+    return *(int *)&value;
+}
+

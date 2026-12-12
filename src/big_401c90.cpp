@@ -91,10 +91,31 @@
 //    0x402e73..0x4030c7 makes the recorded size 5176 =
 //    4579 code + 1 pad + 596 table, directly comparable to
 //    the obj COMDAT (code + pad + tables).
-//  - Known remaining oddity: SYSREQ_D sleep tail (0x402bf5)
-//    returns EAX loaded from the frm slot ([esp+0x2c] after
-//    two pops), not 12 as in the SYSREQ_PRI/C sleep tails;
-//    no plausible source form identified yet.
+//  - SYSREQ_D sleep tail (0x402bf5) returns EAX loaded from
+//    the operand slot ([esp+0x2c] after two pops = slot
+//    0x34), not 12 as in the SYSREQ_PRI/C sleep tails: the
+//    result variable (operand, slot 0x34, also SWITCH count
+//    and BREAK result) is never assigned in the SYSREQ_D
+//    branch, which tests amx->error directly, yet the sleep
+//    tail returns it (stale value; operand there holds the
+//    native address in EAX, never homed).  Round 2 models
+//    this literally: sleep tails return operand (PRI/C/
+//    BREAK/HALT fold to 12 after the cmp, D reloads slot).
+//  - Batch 17 round 2 (obj 4932 vs orig 5176, -244): no obj
+//    hex in CI log, localized from orig asm.  Orig has 13
+//    duplicated RETURN_ERROR tails, 4 sleep tails, pri sync
+//    after every def, pri reload (0x402ce4) after pointer
+//    stores, data/amx home-slot reloads after PUSH_R/FILL/
+//    MOVS/CMPS.  Round-5 register hints (amx/data/pri/cip,
+//    pre-&pri) may uniformize allocation and let VC merge
+//    tails/elide syncs; now only pri+alt are register
+//    (upstream-plausible), amx/data/cip plain.  Small forms:
+//    RET/RETN two stk += sizeof(cell) interleaved with the
+//    loads (orig add eax,4 twice); SDIV remainder in operand
+//    with alt assigned last (orig early alt-slot spill +
+//    reload/store at 0x4025d6/0x4025e1, like SDIV_ALT/UDIV
+//    temp form); ADD_C/SMUL_C via operand (orig loads EAX
+//    before the op).
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memcmp)
@@ -266,7 +287,7 @@ enum OPCODE {
         amx->reset_hea = reset_hea; \
     } while (0)
 
-extern "C" int amx_Exec(register AMX *amx, cell *retval, int index)
+extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
 {
     /* Declaration order is chosen to mirror the original frame
      * slots (pri lowest, codesize highest); VC7.1 allocates
@@ -274,16 +295,16 @@ extern "C" int amx_Exec(register AMX *amx, cell *retval, int index)
     cell codesize;
     AMX_HEADER *hdr;
     cell operand;
-    register unsigned char *data;
+    unsigned char *data;
     unsigned char *code;
     cell hea;
     cell frm;
     cell reset_hea;
     cell reset_stk;
     cell stk;
-    cell alt;
+    register cell alt;
     register cell pri;
-    register cell *cip;
+    cell *cip;
 
     if (amx->callback == 0)
         return AMX_ERR_CALLBACK;
@@ -588,16 +609,18 @@ extern "C" int amx_Exec(register AMX *amx, cell *retval, int index)
             break;
         case OP_RET:
             frm = *(cell *)(data + stk);
-            operand = *(cell *)(data + stk + sizeof(cell));
-            stk += 2 * sizeof(cell);
+            stk += sizeof(cell);
+            operand = *(cell *)(data + stk);
+            stk += sizeof(cell);
             if ((ucell)operand >= (ucell)codesize)
                 RETURN_ERROR(AMX_ERR_MEMACCESS);
             cip = (cell *)(code + operand);
             break;
         case OP_RETN:
             frm = *(cell *)(data + stk);
-            operand = *(cell *)(data + stk + sizeof(cell));
-            stk += 2 * sizeof(cell);
+            stk += sizeof(cell);
+            operand = *(cell *)(data + stk);
+            stk += sizeof(cell);
             if ((ucell)operand >= (ucell)codesize)
                 RETURN_ERROR(AMX_ERR_MEMACCESS);
             stk += *(cell *)(data + stk) + sizeof(cell);
@@ -716,9 +739,9 @@ extern "C" int amx_Exec(register AMX *amx, cell *retval, int index)
         case OP_SDIV:
             if (alt == 0)
                 RETURN_ERROR(AMX_ERR_DIVIDE);
-            operand = alt;
-            alt = (pri % operand + operand) % operand;
-            pri = (pri - alt) / operand;
+            operand = (pri % alt + alt) % alt;
+            pri = (pri - operand) / alt;
+            alt = operand;
             break;
         case OP_SDIV_ALT:
             if (pri == 0)
@@ -768,10 +791,12 @@ extern "C" int amx_Exec(register AMX *amx, cell *retval, int index)
             pri = ~pri;
             break;
         case OP_ADD_C:
-            pri += *cip++;
+            operand = *cip++;
+            pri += operand;
             break;
         case OP_SMUL_C:
-            pri *= *cip++;
+            operand = *cip++;
+            pri *= operand;
             break;
         case OP_ZERO_PRI:
             pri = 0;
@@ -904,7 +929,7 @@ extern "C" int amx_Exec(register AMX *amx, cell *retval, int index)
                 break;
             if (operand == AMX_ERR_SLEEP) {
                 SAVE_SLEEP();
-                return AMX_ERR_SLEEP;
+                return operand;
             }
             RETURN_ERROR(operand);
             break;
@@ -917,7 +942,7 @@ extern "C" int amx_Exec(register AMX *amx, cell *retval, int index)
                 break;
             if (operand == AMX_ERR_SLEEP) {
                 SAVE_SLEEP();
-                return AMX_ERR_SLEEP;
+                return operand;
             }
             RETURN_ERROR(operand);
             break;
@@ -926,14 +951,13 @@ extern "C" int amx_Exec(register AMX *amx, cell *retval, int index)
             SAVE_STATE();
             pri = ((AMX_NATIVE)(ucell)operand)(amx,
                                                (cell *)(data + stk));
-            operand = amx->error;
-            if (operand == 0)
+            if (amx->error == 0)
                 break;
-            if (operand == AMX_ERR_SLEEP) {
+            if (amx->error == AMX_ERR_SLEEP) {
                 SAVE_SLEEP();
-                return AMX_ERR_SLEEP;
+                return operand;
             }
-            RETURN_ERROR(operand);
+            RETURN_ERROR(amx->error);
             break;
         case OP_SYMBOL:
             cip = (cell *)((unsigned char *)cip + *cip +
@@ -977,7 +1001,7 @@ extern "C" int amx_Exec(register AMX *amx, cell *retval, int index)
                 if (operand != 0) {
                     if (operand == AMX_ERR_SLEEP) {
                         SAVE_SLEEP();
-                        return AMX_ERR_SLEEP;
+                        return operand;
                     }
                     RETURN_ERROR(operand);
                 }
@@ -999,7 +1023,7 @@ extern "C" int amx_Exec(register AMX *amx, cell *retval, int index)
             if (operand == AMX_ERR_SLEEP) {
                 amx->reset_stk = reset_stk;
                 amx->reset_hea = reset_hea;
-                return AMX_ERR_SLEEP;
+                return operand;
             }
             RETURN_ERROR(operand);
             break;

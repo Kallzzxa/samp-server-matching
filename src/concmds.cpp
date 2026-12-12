@@ -52,7 +52,13 @@ void con_kick()
         pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, (int)wPlayerId);
 
         struct in_addr in = *(struct in_addr *)&player_id;
-        logprintf("%s <#%d - %s> has been kicked.", pPlayerPool->m_szPlayerName[wPlayerId], (int)wPlayerId, inet_ntoa(in));
+        // Orig materializes the name pointer into ebx (pool dead
+        // after) before the inet_ntoa call; a named local live
+        // across that call is the shape that pins the lea there
+        // (inline name arg let the scheduler defer it past the
+        // call, 145 vs 147).
+        char *szPlayerName = pPlayerPool->m_szPlayerName[wPlayerId];
+        logprintf("%s <#%d - %s> has been kicked.", szPlayerName, (int)wPlayerId, inet_ntoa(in));
         pNetGame->KickPlayer(wPlayerId);
     }
 }
@@ -207,7 +213,12 @@ void con_players()
                           szPlayerName,
                           ((CRakPing *)pRak)->GetLastPing(
                               *(CPlayerId6 *)&player_id),
-                          inet_ntoa(*(struct in_addr *)&player_id));
+                          // Comma-sequencing the name read before
+                          // inet_ntoa: orig does imul/lea esi
+                          // before loading player_id, obj deferred
+                          // the lea past both calls (same size).
+                          (szPlayerName,
+                           inet_ntoa(*(struct in_addr *)&player_id)));
             }
         }
     }

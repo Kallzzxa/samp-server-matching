@@ -272,6 +272,7 @@ struct CSub00490A40 {
     int m_14;
     unsigned int m_18;
     int m_1c;
+    CSub00490A40() {}
     CSub00490A40(void *p, int a, int b)
     {
         m_18 = 15;
@@ -299,8 +300,14 @@ struct CUnk00490A40 {
 
 CUnk00490A40::CUnk00490A40(int a, int b, int c, CArg00490A40 *arg,
                            int unused)
-    : m_0(a), m_4(b), m_8(c), m_c(arg, 0, -1)
 {
+    m_4 = b;
+    m_0 = a;
+    m_8 = c;
+    m_c.m_18 = 15;
+    m_c.m_14 = 0;
+    m_c.m_buf[0] = 0;
+    m_c.Assign(arg, 0, -1);
     m_c.m_1c = arg->m_1c;
     m_b2c = (unsigned char)unused;
     m_b2d = 0;
@@ -846,10 +853,10 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     if (!p) {
         return;
     }
-    CNode00407D30 *next = p->m_c;
-    while (next && next != node) {
-        p = next;
-        next = p->m_c;
+    CNode00407D30 **pp = &p->m_c;
+    while (*pp && *pp != node) {
+        p = *pp;
+        pp = &p->m_c;
     }
     if (p->m_c == node) {
         p->m_c = node->m_c;
@@ -911,13 +918,16 @@ void __fastcall Fill0040F100(int dummy, CUnk0040F100 *p)
 {
     int *arr = p->m_c;
     arr[0] = 1000000;
-    int i;
-    for (i = p->m_4; i >= 5; i--) {
+    int i = p->m_4;
+    while (i >= 5) {
         arr[i] = 5;
+        i--;
     }
-    for (; i >= 1; i--) {
-        int v = 11 - i;
+    int v;
+    while (i >= 1) {
+        v = 11 - i;
         arr[i] = v;
+        i--;
     }
     if (p->m_b18) {
         arr[p->m_4] = 1;
@@ -963,7 +973,14 @@ CStruct0049B9F0 __stdcall Wrap0049B9F0(int a, int b)
     CStruct0049B9F0 local;
     Helper0049B970((unsigned int *)a, (unsigned int *)b,
                    (unsigned int *)&local);
-    return local;
+    CStruct0049B9F0 r;
+    r.m_arr[0] = local.m_arr[0];
+    r.m_arr[1] = local.m_arr[1];
+    r.m_arr[2] = local.m_arr[2];
+    r.m_arr[3] = local.m_arr[3];
+    r.m_arr[4] = local.m_arr[4];
+    r.m_arr[5] = local.m_arr[5];
+    return r;
 }
 
 struct CStruct0049BC40 {
@@ -979,7 +996,16 @@ CStruct0049BC40 __stdcall Wrap0049BC40(int a, int b)
     CStruct0049BC40 local;
     Helper0049B8F0((unsigned int *)a, (unsigned int *)b,
                    (unsigned int *)&local);
-    return local;
+    CStruct0049BC40 r;
+    r.m_arr[0] = local.m_arr[0];
+    r.m_arr[1] = local.m_arr[1];
+    r.m_arr[2] = local.m_arr[2];
+    r.m_arr[3] = local.m_arr[3];
+    r.m_arr[4] = local.m_arr[4];
+    r.m_arr[5] = local.m_arr[5];
+    r.m_arr[6] = local.m_arr[6];
+    r.m_arr[7] = local.m_arr[7];
+    return r;
 }
 
 // ---- free / destructors ----
@@ -1217,10 +1243,10 @@ struct CUnk00463110 {
 
 unsigned char CUnk00463110::Wrap(int a)
 {
+    bool flag;
     if (Helper1(a)) {
         return 1;
     }
-    bool flag;
     int p = Helper2(a, &flag);
     if (flag) {
         Helper3(a, p);
@@ -1293,14 +1319,13 @@ struct CUnk0046A580 {
 
 void CUnk0046A580::PushBack(const int *value)
 {
+    const int *v = value;
     if ((unsigned int)Size() < (unsigned int)Capacity()) {
         int *end = m_8;
-        *end = *value;
+        *end = *v;
         m_8 = end + 1;
     } else {
-        const int *v = value;
-        int *end = m_8;
-        Helper(end, 1, v);
+        Helper(m_8, 1, v);
     }
 }
 

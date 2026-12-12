@@ -431,14 +431,17 @@ void Func00452AA0(unsigned int *out)
 void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 {
     // Orig has a dead xor ecx,ecx + lea edi,&tmp[16] between
-    // the rep movsd copy and the memset (obj was 9 bytes
-    // short: that residue + loop-alignment lea).  An explicit
-    // copy loop is the shape that may leave that residue;
-    // memcpy/struct copy eliminated it.
+    // the rep movsd copy and the memset, plus the loop-head
+    // alignment lea (obj memcpy/struct-copy 9 short; indexed
+    // copy loop unrolled to 235).  End-pointer copy loop is
+    // the shape that idiom-recognizes to rep movsd while
+    // leaving the end-pointer lea residue.
     unsigned int tmp[16];
-    for (unsigned int i = 0; i < 16; i++) {
-        tmp[i] = a[i];
-    }
+    unsigned int *dst = tmp;
+    unsigned int *end = tmp + 16;
+    do {
+        *dst++ = *a++;
+    } while (dst < end);
     memset(out, 0, sizeof(tmp));
     BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
 }
@@ -447,12 +450,16 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
 {
     // Same dead xor ecx,ecx + lea edi,&tmp[8] residue as
-    // 0x00452b50 (obj 9 short); struct-object tmp here as
-    // the alternate shape, copy loop there.
-    CBig8_24 tmp;
-    tmp = *(CBig8_24 *)a;
+    // 0x00452b50 (obj 9 short with memcpy and with struct
+    // copy alike); end-pointer copy loop, see there.
+    unsigned int tmp[8];
+    unsigned int *dst = tmp;
+    unsigned int *end = tmp + 8;
+    do {
+        *dst++ = *a++;
+    } while (dst < end);
     memset(out, 0, sizeof(tmp));
-    BIGMUL24(out, b, tmp.w, 8, Helper004511E0, Helper00451180)
+    BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
 }
 
 // ---- modular-arithmetic wrappers ----
@@ -504,9 +511,12 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     unsigned int r[8];
     unsigned int x[8];
     unsigned int y[8];
+    // memset(x)+x[4]=1 with memcpy(y) overshot to 148;
+    // brace-init x with struct-copy y was 144.  Hybrid:
+    // memset x form, struct-copy y form.
     memset(x, 0, sizeof(x));
     x[4] = 1;
-    memcpy(y, a, 16);
+    *(CBig4_24 *)y = *(CBig4_24 *)a;
     memset(&y[4], 0, 16);
     Helper004528C0(x, y, r);
     *(CBig4_24 *)out = *(CBig4_24 *)r;
@@ -645,17 +655,16 @@ void CUnk0045B500::Wrap()
 {
     if (m_c) {
         // Orig: newcap in EBP, buf in EBX, i in EDI, no
-        // stack slot.  Declaring i/buf before newcap is
-        // meant to steer that allocation (obj spilled
-        // newcap and used a buf cursor in EDI).
-        unsigned int i = 0;
+        // stack slot, Size() recomputed per iteration.
+        // i declared outside (both orders) stayed 189 vs
+        // 173; i scoped to the for is the untried shape.
         unsigned int newcap = 1;
         while (newcap <= Size()) {
             newcap <<= 1;
         }
         CPair0045B500 *buf =
             (CPair0045B500 *)Helper004A12F1(newcap * 8);
-        for (; i < Size(); i++) {
+        for (unsigned int i = 0; i < Size(); i++) {
             // Single pair assignment: orig computes the modulo
             // index once and copies both dwords; two field
             // assignments recomputed the division.
@@ -698,13 +707,16 @@ void CUnk0045B670::Wrap(void **val)
         m_8 = m_4;
     } else if (m_0 == 1) {
         m_8 = (CNode0045B670 *)Helper004A12F1(0xc);
+        // Orig loads *val (mov eax,[esp+0xc]; mov ecx,[eax])
+        // before the final m_8 reload; v declared at the
+        // store was a no-op (obj still loaded m_8 first).
+        // Loading v right after the alloc, before the link
+        // stores, is the untried placement.
+        void *v = *val;
         m_4->m_8 = m_8;
         m_4->m_4 = m_8;
         m_8->m_4 = m_4;
         m_8->m_8 = m_4;
-        // Orig loads *val before m_8 here; a v local forces
-        // that order (direct store computed m_8 first).
-        void *v = *val;
         m_8->m_0 = v;
         m_0 = 2;
         m_8 = m_4;
@@ -923,10 +935,13 @@ int Func004708E0(void *amx, int *params)
             g_004FC438->Method004940E0(name, Import004B2258(id.m_0),
                                        g_sz004BE4E0);
             // Orig xor ecx,ecx / mov cx,[params+4]: widened
-            // ushort lvalue at the call, not movzx (a volatile
-            // pid local made obj 10 bytes too big).
-            g_004FC438->Method00494040(
-                *(unsigned short *)&params[1]);
+            // ushort lvalue gave movzx (obj 165 vs 166, -1;
+            // volatile pid local was +10).  Plain ushort pid
+            // local widened at the call rematerializes
+            // xor+mov16 (batch 11 idiom).
+            unsigned short pid =
+                *(unsigned short *)&params[1];
+            g_004FC438->Method00494040(pid);
             return 1;
         }
     }

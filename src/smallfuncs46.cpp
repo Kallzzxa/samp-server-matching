@@ -182,18 +182,18 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
 
     unsigned char was = m_480;
     // Orig materializes now as mov edx,1 / xor edx,edx (full
-    // dword) yet compares bytes (cmp dl,1 / test dl,dl): bool
-    // assigned int literals in if/else, not bool-init from the
-    // comparison (that gave mov dl,1 / xor dl,dl, -3 bytes).
-    bool now;
-    if (m_478 < limit)
-        now = 1;
-    else
-        now = 0;
+    // dword) yet compares bytes (cmp dl,1 / test dl,dl).
+    // bool forms (init-from-comparison and if/else literal
+    // assignment, round 1) both gave mov dl,1 / xor dl,dl.
+    // int now: the comparison materializes a full dword and
+    // the known 0/1 range narrows the later compares to dl.
+    int now = m_478 < limit;
     m_480 = (unsigned char)now;
     if (now == 1 && was == 0) {
-        m_458 = 0;
+        // Orig stores m_45c before m_458 here (the reverse
+        // of the end-of-adjustment block below).
         m_45c = 0;
+        m_458 = 0;
         __int64 t = time + (unsigned int)(m_2d8 * 2000);
         m_448 = t;
         m_440 = m_448 + 0x3d090;
@@ -204,10 +204,14 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     if (time >= m_440) {
         // Orig keeps ratio on the x87 stack across the join
         // (fdivp / fld 0.0f, then fst [esp+0x14] only) and
-        // compares it in place (fcom, fld st(0) dup); the
-        // if/else assignment spilled it (fstp + fstp st(0),
-        // mov mem,0, fld mem at every use). Ternary form.
-        float ratio = (m_458 + m_45c) != 0
+        // compares it in place (fcom, fld st(0) dup), popping
+        // it only at the m_470 *= 2 tail (fstp st(0)). Both
+        // the if/else assignment and the plain ternary
+        // (round 1) spilled it (fdivr + fstp [esp+0x14] +
+        // fstp st(0), mov mem,0, fld mem at every use).
+        // const float is the round-2 hypothesis for keeping
+        // the value x87-resident.
+        const float ratio = (m_458 + m_45c) != 0
                           ? (float)m_458 /
                                 ((float)m_458 + (float)m_45c)
                           : 0.0f;
@@ -403,8 +407,15 @@ extern CRakPeer46 *g_0051C18C_46;
 // add esp,0x10 instead of 0xc after the query logprintf).
 extern char *__stdcall Helper004B2258_46(int ip);  // inet_ntoa
 extern unsigned char Helper00468EE0_46(char *name); // name check
-extern int Helper0044EEC0_46(CAddr46 *a, CAddr46 *b); // 0x0044eec0
-extern char *Helper0044EF80_46(CAddr46 *addr, char flag); // 0x0044ef80
+// Orig banned-address check is a member call: mov ecx,
+// offset g_banned / push &addr / call, test al,al (bool).
+// The cdecl declaration gave push &g_banned / push &addr /
+// add esp,8 / test eax,eax. Same for the address-to-string
+// helper: lea ecx,[addr] / push 1 / call (this=&addr).
+struct CAddrMethod46 {
+    unsigned char Equals46(CAddr46 *other);      // 0x0044eec0
+    char *ToString46(char flag);                 // 0x0044ef80
+};
 
 void Func0049CEA0(CPacket46 *packet)
 {
@@ -416,15 +427,24 @@ void Func0049CEA0(CPacket46 *packet)
         return;
 
     CAddr46 addr = packet->m_8;
+    // Orig frame layout is bsIn, bsOut, name, gpci, auth,
+    // big in ascending address order. Round-1 obj laid out
+    // bsIn, name, auth, gpci, bsOut, big: bsOut (declared
+    // second but only used on the reject path) was allocated
+    // after the arrays, and auth/gpci followed declaration
+    // order. Hoist every large local to the top in orig
+    // order (name, gpci, auth; big at function scope, not
+    // inner-block scope) so allocation follows declaration.
     // Batch 16: orig cdq/and 7/add/sar = signed m_4 / 8, not
     // (m_4 + 7) >> 3.
     CBit46s bsIn(packet->m_0, packet->m_4 / 8, 0);
     CBit46s bsOut;
+    char name[0x100];
+    char gpci[0x100];
+    char auth[0x100];
+    CBig46 big;
 
     pool = g_004FC438_46->m_8;
-    char name[0x100];
-    char auth[0x100];
-    char gpci[0x100];
     memset(name, 0, sizeof(name));
     unsigned short playerId = g_0051C18C_46->GetIndex46(addr);
     CAddr46 addr2 = g_0051C18C_46->GetAddress46(playerId);
@@ -483,7 +503,7 @@ void Func0049CEA0(CPacket46 *packet)
         gpci[gpciLen] = 0;
     }
 
-    if (Helper0044EEC0_46(&g_004EBDD4_46, &addr)) {
+    if (((CAddrMethod46 *)&g_004EBDD4_46)->Equals46(&addr)) {
         Helper00491FA0_46("Invalid client connecting from %s",
                           Helper004B2258_46(addr.m_0));
         g_0051C18C_46->CloseConnection46(addr);
@@ -492,13 +512,12 @@ void Func0049CEA0(CPacket46 *packet)
     if (pool->Get46(playerId)) {
         Helper00491FA0_46("Player slot (%u) is taken. Kicking %s.",
                           playerId,
-                          Helper0044EF80_46(&addr, 1));
+                          ((CAddrMethod46 *)&addr)->ToString46(1));
         g_004FC438_46->KickPlayer46(playerId);
         goto done;
     }
 
     {
-        CBig46 big;
         unsigned char reason;
         if (!g_0051C18C_46->IsConnected46(addr) ||
             playerId > 1000) {
@@ -975,7 +994,7 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
         char *ptr = buf + 11;
         *(unsigned short *)ptr = (unsigned short)players;
         ptr += 2;
-        for (unsigned short i = 0; i < 1000; i++) {
+        for (int i = 0; i < 1000; i++) {
             if (!pool->Get46(i))
                 continue;
             if (pool->m_2de6c[i] != 0)
@@ -1013,7 +1032,7 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
         char *ptr = buf + 11;
         *(unsigned short *)ptr = (unsigned short)players;
         ptr += 2;
-        for (unsigned short i = 0; i < 1000; i++) {
+        for (int i = 0; i < 1000; i++) {
             if (!pool->Get46(i))
                 continue;
             if (pool->m_2de6c[i] != 0)
@@ -1119,4 +1138,10 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
     default:
         return 1;
     }
+    // Round 1 changed the 'i'/'c'/'d' case exits to break
+    // (orig jumps to the shared mov eax,1 epilogue) but left
+    // no return after the switch: obj grew +72 bytes.
+    // Orig loop counters are int (xor ebx,ebx / inc ebx /
+    // cmp ebx,1000 / jl, push ebx); only players is ushort.
+    return 1;
 }

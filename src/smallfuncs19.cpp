@@ -242,10 +242,14 @@ struct CRet00473F40 {
 extern float Helper0048EE30(CVec00473F40 *v);
 
 struct CUnk00473F40 {
-    __declspec(noinline) CRet00473F40 __cdecl Wrap(CObj00473F40 *p);
+    // Orig: no this, one stack arg, plain ret, float-struct
+    // returned in EAX -- a static member, not __cdecl member
+    // (QAA symbol never emitted).  units.csv row must change
+    // to ?Wrap@CUnk00473F40@@SA?AUCRet00473F40@@PAUCObj00473F40@@Z
+    __declspec(noinline) static CRet00473F40 Wrap(CObj00473F40 *p);
 };
 
-__declspec(noinline) CRet00473F40 __cdecl CUnk00473F40::Wrap(CObj00473F40 *p)
+__declspec(noinline) CRet00473F40 CUnk00473F40::Wrap(CObj00473F40 *p)
 {
     CVec00473F40 v;
     v.m_0 = p->m_4;
@@ -545,14 +549,11 @@ void CUnk00466080::Wrap()
             // falls through into the loop body after the n!=0 test
             // (do-while shape, ++j in the condition).
             int addr = (int)id.m_0;
-            int j = 0;
             int n = g_i004F6348;
-            if (n) {
-                do {
-                    if (g_arr004F6350[j] == addr) {
-                        goto next;
-                    }
-                } while (++j != n);
+            for (int j = 0; j < n; j++) {
+                if (g_arr004F6350[j] == addr) {
+                    goto next;
+                }
             }
             g_arr004F6350[n] = addr;
             g_i004F6348 = n + 1;
@@ -642,26 +643,26 @@ CUnk00468230::CUnk00468230(char *name)
 }
 
 // 0x00468c80 (case-insensitive substring search)
-extern int Helper00468C60(char c);
+// Orig compares only AL/DL after each call (cmp al,dl /
+// cmp bl,al): the tolower helper returns char, and char args
+// are pushed in ECX/EAX with only the low byte set.
+extern char Helper00468C60(char c);
 
 char *Func00468C80(char *s, char *sub)
 {
-    // Orig keeps *s in CL across the first-char scan, the
-    // first-char value in DL, and walks the inner compare
-    // with q in ECX / (s - sub) in EDI prefetching q[1] in DL.
     char c = *s;
     if (!c)
         return 0;
     for (;;) {
-        char first = (char)Helper00468C60(*sub);
-        while ((char)Helper00468C60(c) != first) {
+        char first = Helper00468C60(*sub);
+        while (Helper00468C60(c) != first) {
             c = *++s;
             if (!c)
                 break;
         }
         if (!*s)
             return 0;
-        if ((char)Helper00468C60(*s) == (char)Helper00468C60(*sub)) {
+        if (Helper00468C60(*s) == Helper00468C60(*sub)) {
             char *q = sub;
             int off = s - sub;
             for (;;) {
@@ -669,8 +670,8 @@ char *Func00468C80(char *s, char *sub)
                 q++;
                 if (!d)
                     return s;
-                char r = (char)Helper00468C60(*(char *)(off + (int)q));
-                if (r != (char)Helper00468C60(d))
+                char r = Helper00468C60(*(char *)(off + (int)q));
+                if (r != Helper00468C60(d))
                     break;
             }
         }
@@ -938,17 +939,14 @@ struct CObj004910C0 {
 // Orig has the full EH new-expression frame: ebp frame, result
 // temp and delete-cleanup temp in separate slots, EH state byte
 // 0 -> 1 before the null test, callee-saved regs pushed.
-#pragma optimize("y", off)
 CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
     // Orig has result + cleanup temps in separate slots and
-    // callee-saved regs pushed; a named local is that shape
-    // (direct return merged the temps and dropped the saves).
-    CObj004910C0 *p;
-    p = new CObj004910C0(a, b, c, d, e);
+    // ebx/esi/edi pushed; init-form named local, no optimize
+    // pragma (the pragma dropped 4 bytes of saves/frame).
+    CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
     return p;
 }
-#pragma optimize("y", on)
 
 // 0x0049ae60 (string erase iterator range)
 struct CUnk0049AE60 {
@@ -967,21 +965,21 @@ struct CUnk0049AE60 {
 
 char **CUnk0049AE60::Wrap(char **out, char *first, char *last)
 {
+    // Orig keeps ebx = &m_4 across the call and uses it in
+    // both duplicated return tails.
+    char **buf = &m_4;
     char *p;
     if (m_18 >= 16)
-        p = m_4;
+        p = *buf;
     else
-        p = (char *)&m_4;
+        p = (char *)buf;
     int off = first == 0 ? 0 : first - p;
     Method00469A00(off, last == 0 ? 0 : last - first);
-    // Orig duplicates the whole return tail per MyPtr branch
-    // (jb to a second copy); explicit duplicated returns are
-    // that shape (the shared MyPtr() call merged them).
     if (m_18 >= 16) {
-        *out = m_4 + off;
+        *out = *buf + off;
         return out;
     }
-    *out = (char *)&m_4 + off;
+    *out = (char *)buf + off;
     return out;
 }
 
@@ -1109,8 +1107,8 @@ extern char g_sz004BB9B4[];
 CUnk0049B060::CUnk0049B060(int a, int b)
     : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe))
 {
-    m_2c = b;
     m_28 = a;
+    m_2c = b;
 }
 
 // 0x0046a0c0 (throw derived exception; orig calls base ctor

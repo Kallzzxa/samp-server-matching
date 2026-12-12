@@ -272,10 +272,14 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         return -1;
     }
     for (unsigned int i = 0; i < m_8; i++) {
-        // Orig materializes the element pointer (lea eax,[edx+edi])
-        // and derives the Equal this from it (lea ecx,[eax+1]).
+        // Orig keeps the array base in edx, materializes the
+        // element pointer with lea eax,[edx+edi] and derives
+        // the Equal this from it (lea ecx,[eax+1]); a named
+        // base local is the shape for that (direct m_33c use
+        // gave mov eax,[esi+33c] + add eax,edi, 160 vs 161).
+        CBig004538A0 *base = m_33c;
         CElem004538A0 *e = (CElem004538A0 *)
-            ((char *)m_33c + i * sizeof(CBig004538A0));
+            ((char *)base + i * sizeof(CBig004538A0));
         if (e->m_0 && e->m_1.Equal(&id))
             return i;
     }
@@ -445,10 +449,12 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     } else {
         o->m_34 = 0;
     }
-    // Orig store order: m_30, m_28, m_2c, m_20, m_24.
-    o->m_30 = size * 8;
-    o->m_28 = 0;
-    o->m_2c = 0;
+    // Orig store order: lea ecx,[esi*8]/m_30, m_28, m_2c, m_20,
+    // m_24.  Plain stores were rescheduled (zero stores first,
+    // lea last); volatile pins the first three in order.
+    *(volatile int *)&o->m_30 = size * 8;
+    *(volatile int *)&o->m_28 = 0;
+    *(volatile int *)&o->m_2c = 0;
     o->m_20 = v;
     o->m_24 = unused;
     o->m_12 = src->m_12;
@@ -618,19 +624,22 @@ struct CUnk00463450 : CBase00463450 {
 
 CUnk00463450::CUnk00463450()
 {
-    // Orig frame is 0xc: the new-expression cleanup temp
-    // reuses the val slot.  A typed CObj* val assigned the
-    // new expression directly is that shape (a void* val plus
-    // a cast allocated a separate temp slot, shifting every
-    // frame offset by 4).  val is declared first so it sits
-    // above key, as in orig (key at esp+8, val at esp+0xc).
-    CObj00463450 *val = 0;
-    void *key = 0;
-    Helper00462DE0((int *)&val, (int *)&key);
-    val = new CObj00463450;
-    val->Method0044E700(g_obj004CE240);
-    key = 0;
-    Method004633B0((int *)&key, (int *)&val);
+    // Orig frame is 0xc: key low, val high, no separate
+    // new-expression temp slot.  Separate val/key locals
+    // still got frame 0x10; a typed pair struct (key first,
+    // CObj* val so new assigns without a cast temp) forces
+    // the two slots adjacent in orig order.
+    struct CPair00463450 {
+        void *key;
+        CObj00463450 *val;
+    } pair;
+    pair.key = 0;
+    pair.val = 0;
+    Helper00462DE0((int *)&pair.val, (int *)&pair.key);
+    pair.val = new CObj00463450;
+    pair.val->Method0044E700(g_obj004CE240);
+    pair.key = 0;
+    Method004633B0((int *)&pair.key, (int *)&pair.val);
 }
 
 // 0x004636c0 (ctor: member subobject ctor at +0)
@@ -712,21 +721,21 @@ struct CUnk00465320 {
 void CUnk00465320::Wrap()
 {
     // Orig: outer count in EBP, zero in EBX, cursor in ESI,
-    // inner count in EDI.  Counted for loops with a literal
-    // zero are that shape (do-while kept counts in ECX/EDX).
-    int *p = (int *)((char *)this + 0xf46280);
-    int zero = 0;
-    for (int i = 2000; i != 0; i--) {
-        p[-0x1f40 / 4] = zero;
-        p[0] = zero;
-        p[-0x7a5080 / 4] = zero;
-        int *q = p - 0xf46280 / 4;
-        for (int j = 1000; j != 0; j--) {
-            q[0] = zero;
-            q[0x7a3140 / 4] = zero;
-            q += 0x1f40 / 4;
+    // inner count in EDI, both loop heads 16-aligned with
+    // lea esp,[esp] pads (92 bytes).  Countdown pointer loops
+    // gave ECX/EDX counts and 73 bytes; ascending index loops
+    // over the [1000][2000] arrays keep i live across the
+    // inner loop, forcing callee-saved allocation.
+    for (int i = 0; i < 2000; i++) {
+        int *p = (int *)((char *)this + 0xf46280) + i;
+        p[-0x1f40 / 4] = 0;
+        p[0] = 0;
+        p[-0x7a5080 / 4] = 0;
+        int *q = (int *)this + i;
+        for (int j = 0; j < 1000; j++) {
+            q[j * (0x1f40 / 4)] = 0;
+            q[j * (0x1f40 / 4) + 0x7a3140 / 4] = 0;
         }
-        p++;
     }
 }
 

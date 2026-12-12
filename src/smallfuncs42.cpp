@@ -249,8 +249,10 @@ void CUnk004851D0::Wrap()
 {
     // Round 2: gang pool declared first, assigned last
     // (slot esp+0x20, obj pool esp+0x24).
-    CGangPool421 *gangPool;
+    // Batch 17 R2: objPool declared before gangPool (slots
+    // obj esp+0x24, gang esp+0x20 in original).
     CObjectPool421 *objPool = g421_004FC438->m_20;
+    CGangPool421 *gangPool;
     CPickupPool421 *pickPool = g421_004FC438->m_10;
     CVehiclePool421 *vehPool = g421_004FC438->m_c;
     CPlayerPool421 *playerPool = g421_004FC438->m_8;
@@ -320,7 +322,7 @@ void CUnk004851D0::Wrap()
         // element loaded and tested, no lea of m_101d).
         void *obj = objPool->m_0[(unsigned short)i];
         if (obj) {
-            if (objPool->m_101d[i].m_0 != 0xffff) {
+            if (objPool->m_101d[(unsigned short)i].m_0 != 0xffff) {
                 unsigned short attached =
                     objPool->Method004835D0((unsigned short)i);
                 if (attached < 1000 && m_155[attached]) {
@@ -367,10 +369,11 @@ void CUnk004851D0::Wrap()
     highest = pickPool->m_1c000;
     for (int i = 0; i <= highest; i++) {
         if (i < 4096) {
-            if (pickPool->m_14000[i] &&
-                (pickPool->m_18000[i] == -1 || vw == pickPool->m_18000[i])) {
-                if (Method00484170(pickPool->m_8[i].m_0,
-                                   pickPool->m_8[i].m_4) <= thr) {
+            if (pickPool->m_14000[(unsigned short)i] &&
+                (pickPool->m_18000[(unsigned short)i] == -1 ||
+                 vw == pickPool->m_18000[(unsigned short)i])) {
+                if (Method00484170(pickPool->m_8[(unsigned short)i].m_0,
+                                   pickPool->m_8[(unsigned short)i].m_4) <= thr) {
                     if (!m_18dd[i])
                         Method00483D20(i);
                 } else if (m_18dd[i]) {
@@ -385,9 +388,11 @@ void CUnk004851D0::Wrap()
     // gang zones
     highest = gangPool->m_2ee0;
     for (int i = 0; i <= highest; i++) {
-        if ((unsigned short)i < 1000 && gangPool->m_fa0[i]) {
-            CGang421 *gang = (CGang421 *)gangPool->m_1f40[i];
-            if (gang && vw == gangPool->m_0[i]) {
+        if ((unsigned short)i < 1000 &&
+            gangPool->m_fa0[(unsigned short)i]) {
+            CGang421 *gang =
+                (CGang421 *)gangPool->m_1f40[(unsigned short)i];
+            if (gang && vw == gangPool->m_0[(unsigned short)i]) {
                 if (gang->Method0048F2C0(m_2cfd, m_2d01) <= thr) {
                     if (!m_28dd[i])
                         Method00483DF0(i);
@@ -420,11 +425,14 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
         unsigned short w;
         char _pad[2];
     } v;
-    // Batch 17: no sub4 local (original loads m_4 into ecx).
-    g421_004FC438->m_4->Method0046B480(m_2d53, a, b);
+    // Batch 17 R2: sub4 local restored (R1 removal flipped
+    // id to eax / global to ecx, +2 bytes); U16 widening for
+    // the xor+mov16 dword slot store below.
+    CSub421B *sub4 = g421_004FC438->m_4;
+    sub4->Method0046B480(m_2d53, a, b);
     if (g421_004FC438->m_0)
         g421_004FC438->m_0->Method0046E120(m_2d53, a, b);
-    v.w = m_2d53;
+    *(int *)&v.w = U16_421(m_2d53);
     bs.Write((char *)&v.w, 16, 1);
     *(int *)&v.w = *(int *)&a;
     bs.Write((char *)&v.w, 16, 1);
@@ -939,14 +947,16 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
     m_2d55 = 1;
     CBlock422 local;
     Convert422(&m_2d11, &local);
-    // Batch 17: assignment as its own statement -- original
-    // keeps the angle on the FPU stack (fcom const; fst m_2d21)
-    // instead of fstp + fld reload for the comparison.
-    m_2d21 = (float)atan2(-local.m_10, local.m_14) * g422_004BB33C;
-    if (m_2d21 < g422_004B2700)
-        m_2d21 += g422_004BB338;
-    else if (m_2d21 >= g422_004BB338)
-        m_2d21 -= g422_004BB338;
+    // Batch 17 R2: angle local compared before the store
+    // (original fcom const; fst m_2d21; branch fadd/fsub).
+    float angle = (float)atan2(-local.m_10, local.m_14) *
+                  g422_004BB33C;
+    if (angle < g422_004B2700)
+        m_2d21 = angle + g422_004BB338;
+    else if (angle >= g422_004BB338)
+        m_2d21 = angle - g422_004BB338;
+    else
+        m_2d21 = angle;
     m_2d09 = (float)m_driver.m_22;
     m_2d0d = (float)m_driver.m_23;
     Set422_00484290(m_driver.m_24 & ~0xc0);
@@ -1139,9 +1149,13 @@ void CUnk00487550::Wrap422(CPass422 *src)
         // 33 c0 8a 46 69); unsigned char local gave movzx and
         // an early slot store.
         int b3 = m_pass.m_3;
+        // Batch 17 R2: masked arg computed before the fild
+        // conversions (original mov ecx,esi early, and/push
+        // before the second fstp).
+        int arg = b3 & ~0xc0;
         m_2d09 = (float)b4;
         m_2d0d = (float)b5;
-        Set422_00484290(b3 & ~0xc0);
+        Set422_00484290(arg);
         unsigned short s8 = m_pass.m_8;
         unsigned short s6 = m_pass.m_6;
         m_2d55 = 3;
@@ -1270,7 +1284,9 @@ void CUnk00487A50::Wrap422(float a)
             // CByte struct write temp (low slot byte).
             // Batch 17: assignment inside the conversion --
             // original fld m_30a8; push edi; mov [g],ecx; ftol.
-            int t = (int)(g422_004FC414 = m_30a8);
+            // Batch 17 R2: comma form (original fld m_30a8;
+            // push; mov [g],ecx; _ftol).
+            int t = (g422_004FC414 = m_30a8, (int)m_30a8);
             CBit422 bs;
             CByte422 y;
             y.m_0 = (unsigned char)(t / 60);
@@ -1450,6 +1466,8 @@ struct CByte423 {
     char _pad[3];
 };
 
+inline int U16_423(unsigned short v) { return v; }
+
 // byte/int Write value sharing one 4-byte stack slot
 union U423 {
     int i;
@@ -1544,15 +1562,14 @@ void CUnk004884A0::Wrap(int)
 {
     // Round 2: write union declared at function scope ahead
     // of bs (extra 4-byte slot below bs, frame sub 0x11c).
-    U423 x;
+    // Batch 17 R2: declaration order bs, file, x -- the
+    // extra 4-byte slot sits between the write slot and bs
+    // (frame sub 0x11c); plain file local (volatile added
+    // slot traffic at the fclose, removing it shrank the
+    // frame and shortened the early-return jmp).
     CBit423 bs;
-    // Batch 16: an extra 4-byte local slot sits between the
-    // write slot and bs (frame sub 0x11c, bs at esp+0x10);
-    // the file pointer local also explains the fclose block
-    // (push file / m_8 = 0 / m_0 = 0 / call / m_4 = 0).
-    // Round 3: volatile file local forces its stack slot
-    // (extra dword below bs, frame sub 0x11c).
-    void *file; // Batch 17: plain local (volatile added slot traffic)
+    void *file;
+    U423 x;
     int chunk = g423_004FC438->m_40->m_vt->m_10c(g423_004FC438->m_40) - 0x28;
     // Early return: je into the body, dtor + jmp epilogue on
     // the fallthrough, body ends with dtor + pop ebx.
@@ -1745,8 +1762,9 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     memset(&m_4c, 0, 12);
     memset(&m_58, 0, 12);
     memset(m_b7, 0, 0x17);
-    m_c6 = -1;
-    m_ca = -1;
+    int neg = -1;
+    m_c6 = neg;
+    m_ca = neg;
     memset(m_ce, 0, 0x21);
     m_7a = 1;
     m_7e = 0;
@@ -1756,22 +1774,22 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     // Batch 17: sixteen individual byte stores like the
     // matched-shape reset 0x489790 (f1,f3,f4,f2,ef,f0,f5..fe);
     // the index loop collapsed to unaligned dword stores.
-    m_ef[0] = 0xff;
-    m_ef[1] = 0xff;
-    m_ef[2] = 0xff;
-    m_ef[3] = 0xff;
-    m_ef[4] = 0xff;
-    m_ef[5] = 0xff;
-    m_ef[6] = 0xff;
-    m_ef[7] = 0xff;
-    m_ef[8] = 0xff;
-    m_ef[9] = 0xff;
-    m_ef[10] = 0xff;
-    m_ef[11] = 0xff;
-    m_ef[12] = 0xff;
-    m_ef[13] = 0xff;
-    m_ef[14] = 0xff;
-    m_ef[15] = 0xff;
+    m_ef[0] = (unsigned char)neg;
+    m_ef[1] = (unsigned char)neg;
+    m_ef[2] = (unsigned char)neg;
+    m_ef[3] = (unsigned char)neg;
+    m_ef[4] = (unsigned char)neg;
+    m_ef[5] = (unsigned char)neg;
+    m_ef[6] = (unsigned char)neg;
+    m_ef[7] = (unsigned char)neg;
+    m_ef[8] = (unsigned char)neg;
+    m_ef[9] = (unsigned char)neg;
+    m_ef[10] = (unsigned char)neg;
+    m_ef[11] = (unsigned char)neg;
+    m_ef[12] = (unsigned char)neg;
+    m_ef[13] = (unsigned char)neg;
+    m_ef[14] = (unsigned char)neg;
+    m_ef[15] = (unsigned char)neg;
     m_ae = 0;
     m_b2 = 0;
     m_b3 = 0;
@@ -1839,9 +1857,18 @@ void CUnk00489790::Wrap()
     int neg = -1;
     m_c6 = neg;
     m_ca = neg;
-    CVec423 v = m_86;
-    m_3c = v;
-    m_0 = v;
+    // Batch 17 R2: field-wise copy through locals (original
+    // loads eax/ecx/edx once, stores m_3c then m_0; struct
+    // assignment took lea + edi and flipped neg/zero regs).
+    float vx = m_86.x;
+    float vy = m_86.y;
+    float vz = m_86.z;
+    m_3c.x = vx;
+    m_3c.y = vy;
+    m_3c.z = vz;
+    m_0.x = vx;
+    m_0.y = vy;
+    m_0.z = vz;
     m_a6 = 1000.0f;
     m_aa = 0;
     m_ae = 0;
@@ -1910,7 +1937,9 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
         unsigned short w;
         char _pad[2];
     } v;
-    v.w = m_64;
+    // Batch 17 R2: U16 widening (xor ecx,ecx; mov cx,[m_64];
+    // dword slot store), not a word store.
+    *(int *)&v.w = U16_423(m_64);
     bs.Write423((char *)&v.w, 16, 1);
     *(int *)&v.w = m_ae;
     bs.Write423((char *)&v.w, 32, 1);
@@ -1980,20 +2009,28 @@ bool CUnk00489FC0::Wrap(int to, int model)
     if (idx == 8)
         return 0;
     m_b7[idx] = bl + 1;
-    int id = m_64;
+    // Batch 17 R2: modelv declared before id (original
+    // ebx=m_64, ebp=model16); write temp in a struct with a
+    // trailing dword (last zero write at slot+4).
     int modelv = (unsigned short)model;
+    int id = m_64;
     CBit423 bs;
-    int x = to;
-    bs.Write423((char *)&x, 16, 1);
-    x = 2;
-    bs.Write423((char *)&x, 32, 1);
-    x = id;
-    bs.Write423((char *)&x, 32, 1);
-    x = modelv;
-    bs.Write423((char *)&x, 32, 1);
-    x = 0;
-    bs.Write423((char *)&x, 32, 1);
-    g423_004FC438->SendB423_00493B20(g423_sz004BEF6C, &bs, id, to, 2);
+    struct {
+        int x;
+        int _pad;
+    } v;
+    v.x = to;
+    bs.Write423((char *)&v.x, 16, 1);
+    v.x = 2;
+    bs.Write423((char *)&v.x, 32, 1);
+    v.x = id;
+    bs.Write423((char *)&v.x, 32, 1);
+    v.x = modelv;
+    bs.Write423((char *)&v.x, 32, 1);
+    v._pad = 0;
+    bs.Write423((char *)&v._pad, 32, 1);
+    ((CNet423u *)g423_004FC438)
+        ->SendB423_00493B20(g423_sz004BEF6C, &bs, m_64, to, 2);
     return 1;
 }
 
@@ -2090,7 +2127,9 @@ struct CUnk0048A4C0 {
 };
 #pragma pack(pop)
 
-void CUnk0048A4C0::Method0048A4C0(int id, int a, int b)
+// Batch 17 R2: parameter order is (aa, id, bb) -- original
+// ebx=aa, ebp=id (cmp bp,0xffff), edi=bb.
+void CUnk0048A4C0::Method0048A4C0(int a, int id, int b)
 {
     // Round 4: id16 declared first (ebp=id, ebx=aa, edi=bb).
     unsigned short id16 = (unsigned short)id;
@@ -2110,8 +2149,10 @@ void CUnk0048A4C0::Method0048A4C0(int id, int a, int b)
     m_ca = bb;
     {
         CBit424 bs;
-        unsigned short saved = m_64;
-        int v = id; // Batch 17: full dword store of ebp, not movzx id16
+        // Batch 17 R2: v declared before int saved (slots
+        // saved below v, movzx ecx,[m_64] dword store).
+        int v = id;
+        int saved = m_64;
         bs.Write((char *)&v, 0x10, 1);
         v = 3;
         bs.Write((char *)&v, 0x20, 1);
@@ -2156,10 +2197,12 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
 {
     // Round 2: dictSize parameter used directly (edi from
     // entry); default shift computed first, then overridden.
-    unsigned int historySize;
-    unsigned int size;
-    unsigned int numProbs;
+    // Batch 17 R2: local order reversed (original edi=
+    // dictSize, ebp=a4); shared fail block via goto.
     unsigned int total;
+    unsigned int numProbs;
+    unsigned int size;
+    unsigned int historySize;
     if (dictSize > 0xe0000000) {
         Helper0048AA90_424(p, alloc);
         return 0;
@@ -2172,10 +2215,8 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
     EU424(p, 0x40) = dictSize + a3 + 1;
     EU424(p, 0x44) = a5 + a4;
     if (!Helper0048A7E0_424(p, ((a3 + a4 + a5) >> 1) + size + 0x80000,
-                            alloc)) {
-        Helper0048AA90_424(p, alloc);
-        return 0;
-    }
+                            alloc))
+        goto fail;
     {
         unsigned int numHashBytes = EU424(p, 0x48);
         EU424(p, 0x20) = a4;
@@ -2221,14 +2262,15 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
             EU424(p, 0x460) = total;
             buf = Helper0048AAB0_424(alloc, total, alloc);
             EU424(p, 0x24) = (unsigned int)(unsigned long)buf;
-            if (!buf) {
-                Helper0048AA90_424(p, alloc);
-                return 0;
-            }
+            if (!buf)
+                goto fail;
         }
         EU424(p, 0x28) = EU424(p, 0x24) + EU424(p, 0x58) * 4;
     }
     return 1;
+fail:
+    Helper0048AA90_424(p, alloc);
+    return 0;
 }
 
 // ---- match finder (LzFind.c shapes) ----
@@ -2299,7 +2341,7 @@ __declspec(noinline) unsigned int *Func0048AEB0(unsigned int lenLimit, unsigned 
         return distances;
     }
     for (;;) {
-        unsigned int cyclicPos;
+        int cyclicPos;
         unsigned int *pair;
         const unsigned char *pb;
         unsigned int len;
@@ -2309,14 +2351,16 @@ __declspec(noinline) unsigned int *Func0048AEB0(unsigned int lenLimit, unsigned 
             *ptr1 = 0;
             return distances;
         }
-        cyclicPos = cyclicBufferPos - delta;
-        if (cyclicBufferPos < delta)
-            cyclicPos += cyclicBufferSize;
-        pair = son + (cyclicPos << 1);
+        // Batch 17 R2: signed cyclicPos (branchless sbb/and
+        // in original) and index len loop (neg-delta slot).
+        cyclicPos = (int)cyclicBufferPos - (int)delta;
+        if ((int)cyclicBufferPos < (int)delta)
+            cyclicPos += (int)cyclicBufferSize;
+        pair = son + ((unsigned int)cyclicPos << 1);
         pb = cur - delta;
         len = len0 < len1 ? len0 : len1;
         if (cur[len] == pb[len]) {
-            while (++len != lenLimit && cur[len] == pb[len])
+            while (++len != lenLimit && cur[len] == cur[len - delta])
                 ;
             if (matchMinLen < len) {
                 *distances++ = len;
@@ -2366,7 +2410,7 @@ __declspec(noinline) void Func0048B030(unsigned int lenLimit, unsigned int match
         return;
     }
     for (;;) {
-        unsigned int cyclicPos;
+        int cyclicPos;
         unsigned int *pair;
         const unsigned char *pb;
         unsigned int len;
@@ -2376,14 +2420,16 @@ __declspec(noinline) void Func0048B030(unsigned int lenLimit, unsigned int match
             *ptr1 = 0;
             return;
         }
-        cyclicPos = cyclicBufferPos - delta;
-        if (cyclicBufferPos < delta)
-            cyclicPos += cyclicBufferSize;
-        pair = son + (cyclicPos << 1);
+        // Batch 17 R2: signed cyclicPos (branchless sbb/and
+        // in original) and index len loop (neg-delta slot).
+        cyclicPos = (int)cyclicBufferPos - (int)delta;
+        if ((int)cyclicBufferPos < (int)delta)
+            cyclicPos += (int)cyclicBufferSize;
+        pair = son + ((unsigned int)cyclicPos << 1);
         pb = cur - delta;
         len = len0 < len1 ? len0 : len1;
         if (cur[len] == pb[len]) {
-            while (++len != lenLimit && cur[len] == pb[len])
+            while (++len != lenLimit && cur[len] == cur[len - delta])
                 ;
             if (len == lenLimit) {
                 *ptr0 = pair[0];
@@ -2440,14 +2486,11 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     count = 0;
     len = 2;
     if (delta2 < p->m_18 && cur[-(int)delta2] == cur[0]) {
-        // Batch 17: pointer len loop (edi=cur+2 .. cur+lenLimit,
-        // neg delta slot), as in original.
-        const unsigned char *pb = cur - delta2;
-        const unsigned char *pp = cur + 2;
-        const unsigned char *lim = cur + lenLimit;
-        while (pp != lim && *pp == pb[pp - cur])
-            pp++;
-        len = (unsigned int)(pp - cur);
+        // Batch 17 R2: index len loop (original neg-delta
+        // slot, [edi+neg] vs [edi]); R1 pointer loop gave
+        // pb-pointer arithmetic and merged Advance tails.
+        while (len != lenLimit && cur[len] == cur[len - delta2])
+            len++;
         distances[0] = len;
         distances[1] = delta2 - 1;
         count = 2;
@@ -2507,23 +2550,19 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         distances[1] = delta2 - 1;
         count = 2;
     }
-    // Batch 17: delta starts as delta2, replaced by delta3
-    // (original edx); pointer len loop (eax=cur+len).
-    unsigned int delta = delta2;
+    // Batch 17 R2: delta2 overwritten by delta3 (LzFind
+    // shape), index len loop; R1 extra delta local + pointer
+    // loop inflated b3a0 by 80 bytes.
     if (delta2 != delta3 && delta3 < p->m_18 &&
         cur[-(int)delta3] == cur[0]) {
         distances[count + 1] = delta3 - 1;
         len = 3;
         count += 2;
-        delta = delta3;
+        delta2 = delta3;
     }
     if (count != 0) {
-        const unsigned char *pb = cur - delta;
-        const unsigned char *pp = cur + len;
-        const unsigned char *lim = cur + lenLimit;
-        while (pp != lim && *pp == pb[pp - cur])
-            pp++;
-        len = (unsigned int)(pp - cur);
+        while (len != lenLimit && cur[len] == cur[len - delta2])
+            len++;
         distances[count - 2] = len;
         if (len == lenLimit) {
             Func0048B030(lenLimit, matchPos, p->m_4, cur, p->m_28,
@@ -2583,23 +2622,19 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
         distances[1] = delta2 - 1;
         count = 2;
     }
-    // Batch 17: delta starts as delta2, replaced by delta3
-    // (original edx); pointer len loop (eax=cur+len).
-    unsigned int delta = delta2;
+    // Batch 17 R2: delta2 overwritten by delta3 (LzFind
+    // shape), index len loop; R1 extra delta local + pointer
+    // loop inflated b3a0 by 80 bytes.
     if (delta2 != delta3 && delta3 < p->m_18 &&
         cur[-(int)delta3] == cur[0]) {
         distances[count + 1] = delta3 - 1;
         len = 3;
         count += 2;
-        delta = delta3;
+        delta2 = delta3;
     }
     if (count != 0) {
-        const unsigned char *pb = cur - delta;
-        const unsigned char *pp = cur + len;
-        const unsigned char *lim = cur + lenLimit;
-        while (pp != lim && *pp == pb[pp - cur])
-            pp++;
-        len = (unsigned int)(pp - cur);
+        while (len != lenLimit && cur[len] == cur[len - delta2])
+            len++;
         distances[count - 2] = len;
         if (len == lenLimit) {
             p->m_28[p->m_14] = matchPos;

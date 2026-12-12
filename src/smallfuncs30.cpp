@@ -146,9 +146,10 @@ struct CUnk0040E7C0 {
 
 int __fastcall Func0040E7C0(CUnk0040E7C0 *p, char c)
 {
-    if (c == 0x62) {
-        return 1;
-    }
+    // Orig jumps forward to the shared return-1 block (case
+    // 0x83) when c == 0x62; an early return 1 was emitted
+    // inline and the 0x81/0x98 tails cross-jumped wrongly.
+    if (c != 0x62) {
     while (p->m_0 == 0x9d || p->m_0 == 0x9c) {
         p = p->m_8;
     }
@@ -171,8 +172,10 @@ int __fastcall Func0040E7C0(CUnk0040E7C0 *p, char c)
         }
         return c == 0x64 || c == 0x63;
     case 0x83:
-        return 1;
+        break;
     }
+    }
+    return 1;
 }
 
 // ---- 0x0040fbe0: al=index, returns table entry address (jump table) ----
@@ -212,8 +215,8 @@ static void Helper0040D6B0(int a);
 
 static void Func00414FB0(int op, void *a0, void *b0)
 {
-    void *a = a0;
     void *b = b0;
+    void *a = a0;
     if (!a) {
         return;
     }
@@ -387,7 +390,7 @@ static void Helper00416230(void *p, ...);
 static void Helper00414E70(void *g, void *y, int n, ...);
 static void Helper00414DD0(void *entry, ...);
 static void Helper00415110(int a, int b, int c, ...);
-static void Helper0040D660(void *entry, int dummy, unsigned char flag);
+static void Helper0040D660(void *entry, unsigned char flag);
 extern int g_004B30DC;
 extern int g_004B30E0;
 extern char g_004B7580[];
@@ -427,17 +430,17 @@ static void Func00420800(CUnk00420800 *p, int a1, int a2, int a3, int a4,
         flag = 1;
     } else {
         db = *(void **)((char *)y + 0x18);
-        Helper00416230(p, name, db, 1, g);
+        Helper00416230(p, (void *)a1, db, 1, g);
         if (a3) {
             Helper0041ABF0(g_004B7580, *(void **)entry, g, (void *)a3);
         } else {
-            Helper00414E70(name, db, 0x60, x);
+            Helper00414E70((void *)a1, db, 0x60, x);
         }
-        edi = name;
+        edi = (void *)a1;
     }
     Helper00414DD0(x, 0x27, a2, db, edi);
     Helper00415110(-1, -14, 3, x);
-    Helper0040D660(x, 0, flag);
+    Helper0040D660(x, flag);
 }
 
 // ---- BitStream family (m_0 bits used, m_4 allocated, m_8 read
@@ -521,11 +524,11 @@ unsigned char CUnk0044DB30::ReadCompressed(unsigned char *output,
         if (m_8 + 1 > m_0) {
             return 0;
         }
-        if (!(m_c[m_8 >> 3] & (0x80 >> (m_8 % 8)))) {
-            m_8++;
+        unsigned char bit = m_c[m_8 >> 3] & (0x80 >> (m_8 % 8));
+        m_8++;
+        if (!bit) {
             return ReadBits0044DA70(output, byteCount * 8 + 8, 1) != 0;
         }
-        m_8++;
         output[byteCount] = hiByte;
         byteCount--;
     }
@@ -737,12 +740,11 @@ __int64 Func0044E970(__int64 unused)
     }
     __int64 counter;
     Import004B20B4(&counter);
-    unsigned __int64 q =
-        ((unsigned __int64)counter * 1000) /
-        (unsigned __int64)g_004ED578;
-    return (__int64)((((unsigned __int64)(counter >> 32) * 1000) %
-                       (unsigned __int64)g_004ED578) +
-                      q * 1000);
+    // Orig order: counter*1000, /freq, (counterHi)*1000,
+    // %freq, q*1000 + rem; signed _allmul/_alldiv/_allrem.
+    __int64 q = (counter * 1000) / g_004ED578;
+    __int64 r = ((counter >> 32) * 1000) % g_004ED578;
+    return q * 1000 + r;
 }
 
 // ---- 0x0044ec50: tree iterator advance ----
@@ -844,19 +846,20 @@ struct CUnk0044FF40 {
 unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
 {
     if (m_33c && m_4 != 1) {
+        unsigned short &cnt = *count;
         if (out) {
             int found = 0;
             for (int i = 0; i < m_8; i++) {
                 CEntry0044FF40 *e = &m_33c[i];
                 if (e->m_0 && e->m_cb0 == 8) {
-                    if (found < *count) {
+                    if (found < cnt) {
                         *out = *(CId30 *)((char *)e + 1);
                     }
                     out++;
                     found++;
                 }
             }
-            *count = (unsigned short)found;
+            cnt = (unsigned short)found;
         } else {
             int found = 0;
             CEntry0044FF40 *e = m_33c;
@@ -865,7 +868,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
                     found++;
                 }
             }
-            *count = (unsigned short)found;
+            cnt = (unsigned short)found;
         }
         return 0;
     }
@@ -1123,13 +1126,30 @@ void Func004511E0(unsigned int *a, unsigned int bits)
         memset(a, 0, words * 4);
     }
     if (rem) {
-        unsigned int prev = a[0];
-        a[0] = prev << rem;
-        for (int i = 1; i < 8; i++) {
-            unsigned int cur = a[i];
-            a[i] = (cur << rem) | (prev >> (32 - rem));
-            prev = cur;
-        }
+        // Orig computes each limb's right-shift carry before
+        // the or/store (shr cur early, result in ebp).
+        unsigned int carry = a[0] >> (32 - rem);
+        a[0] <<= rem;
+        unsigned int cur = a[1];
+        a[1] = (cur << rem) | carry;
+        carry = cur >> (32 - rem);
+        cur = a[2];
+        a[2] = (cur << rem) | carry;
+        carry = cur >> (32 - rem);
+        cur = a[3];
+        a[3] = (cur << rem) | carry;
+        carry = cur >> (32 - rem);
+        cur = a[4];
+        a[4] = (cur << rem) | carry;
+        carry = cur >> (32 - rem);
+        cur = a[5];
+        a[5] = (cur << rem) | carry;
+        carry = cur >> (32 - rem);
+        cur = a[6];
+        a[6] = (cur << rem) | carry;
+        carry = cur >> (32 - rem);
+        cur = a[7];
+        a[7] = (cur << rem) | carry;
     }
 }
 
@@ -1268,21 +1288,18 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                                    int a8, int a9, int a10, int a11,
                                    int a12)
 {
-    // CId constructed inline in the argument list: the original
-    // pushes a12..a8 via EDI (interleaved with the a2 field
-    // loads), builds the id in place (sub esp,8), then pushes
-    // a5..a1.  Volatile fields force that load scheduling.
-    struct CVol30 {
-        volatile int m_0;
-        char _pad[8];
-        volatile int m_c;
-    };
+    // Orig id dword is a5 (ebx/esi), id word is (unsigned
+    // short)a7; a6 is unused.  Pushes a12..a8 via EDI,
+    // interleaved with the a2 field loads, id built in
+    // place (sub esp,8), then a5..a1.
     if (a2) {
-        return V21(a1, ((CVol30 *)a2)->m_c, ((CVol30 *)a2)->m_0, a3, a4, a5,
-                   CId30(a6, (unsigned short)a1), a8, a9, a10, a11, a12);
+        return V21(a1, ((int *)a2)[3], ((int *)a2)[0], a3, a4, a5,
+                   CId30((unsigned int)a5, (unsigned short)a7), a8, a9,
+                   a10, a11, a12);
     }
-    return V21(a1, 0, 0, a3, a4, a5, CId30(a6, (unsigned short)a1),
-               a8, a9, a10, a11, a12);
+    return V21(a1, 0, 0, a3, a4, a5,
+               CId30((unsigned int)a5, (unsigned short)a7), a8, a9,
+               a10, a11, a12);
 }
 
 // ---- 0x00452e40: bigint combine (cdecl, 10 args) ----
@@ -1300,12 +1317,12 @@ struct C4Limbs30 {
 void Func00452E40(void *a1, int a2, int a3, int a4, int a5, void *a6,
                   int a7, void *a8, int a9, void *a10)
 {
-    // Orig: edi=arg5 (local2 source + final add), eax=arg5
-    // (compare/copy source), esi=arg7 (output).  a3/a4/a6/a8/a9/
-    // a10 unused.
-    unsigned int *p6 = (unsigned int *)a5;
-    unsigned int *p8 = (unsigned int *)a5;
-    unsigned int *p10 = (unsigned int *)a7;
+    // Orig: edi=a7 (local2 source + final add), eax=a6
+    // (compare/copy source), esi=a8 (output).  a3/a4/a5/a9/a10
+    // unused.
+    unsigned int *p6 = (unsigned int *)a7;
+    unsigned int *p8 = (unsigned int *)a6;
+    unsigned int *p10 = (unsigned int *)a8;
     unsigned int local2[8];
     unsigned int local1[8];
     unsigned int local4[4];
@@ -1358,7 +1375,7 @@ extern "C" int anchor30(void *p)
            Get0040F4A0((CUnk0040F4A0 *)p) +
            (int)Func0040FBE0(6) +
            (Inc004103A0((CUnk004103A0 *)p), 0) +
-           (Func00414FB0(*(int *)p, p, (char *)p + 4), 0) +
+           (Func00414FB0(*(int *)p, p, ((void **)p)[1]), 0) +
            Func00415E40((CUnk00415E40 *)p) +
            (Func004177F0(p, (char *)p + 4, *(unsigned char *)p), 0) +
            (Func00420800((CUnk00420800 *)p, *(int *)p, ((int *)p)[1],
@@ -1396,7 +1413,14 @@ static __declspec(noinline) void Helper0040D6B0(int a)
 }
 static __declspec(noinline) void Helper0040E580(int x, int y)
 {
-    Helper00408130((void *)x, (void *)y);
+    // Orig: ebx=x (list, walked), edi=y (db, preserved).
+    if (!x)
+        return;
+    void **arr = ((void ***)x)[3];
+    for (int i = 0; i < *(int *)x; i++) {
+        Helper00408130((void *)y, arr[0]);
+        arr += 5;
+    }
     Helper00408130((void *)y, (void *)x);
 }
 static __declspec(noinline) void Helper0040F240(int a, ...)
@@ -1405,8 +1429,14 @@ static __declspec(noinline) void Helper0040F240(int a, ...)
 }
 static __declspec(noinline) void Helper0040F150(int x, int y)
 {
-    int v = *(int *)x;
-    Helper00408130((void *)v, (void *)y);
+    // Orig: esi=x (list, walked), ebx=y (db, preserved).
+    if (!x)
+        return;
+    void **arr = ((void ***)x)[3];
+    for (int i = 0; i < *(int *)x; i++) {
+        Helper00408130((void *)y, arr[0]);
+        arr += 3;
+    }
     Helper00408130((void *)y, (void *)x);
 }
 static __declspec(noinline) void Helper00416BD0(int a, ...)
@@ -1440,9 +1470,10 @@ static __declspec(noinline) void Helper00415110(int a, int b, int c, ...)
     Helper00408130((void *)a, (void *)b);
     Helper00408130((void *)c, (void *)a);
 }
-static __declspec(noinline) void Helper0040D660(void *entry, int dummy,
+static __declspec(noinline) void Helper0040D660(void *entry,
                                                 unsigned char flag)
 {
-    (void)dummy;
-    Helper00408130(entry, (void *)(int)flag);
+    // Orig tail: eax=x, dl=flag (sqlite3VdbeChangeP5 shape).
+    if (entry)
+        Helper00408130(entry, (void *)(int)flag);
 }

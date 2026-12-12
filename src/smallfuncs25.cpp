@@ -306,10 +306,10 @@ int CUnk0049DCC0::Wrap(float t)
         if (t >= d) {
             flag &= ~1;
             m_96 = flag;
-            m_3a = m_86;
-            m_3e = m_8a;
-            m_42 = m_8e;
-            return 1;
+            *(int *)&m_3a = *(int *)&m_86;
+            *(int *)&m_3e = *(int *)&m_8a;
+            *(int *)&m_42 = *(int *)&m_8e;
+            retval = 1;
         } else {
             float r = 1.0f / (d / t);
             m_3a = (m_86 - m_3a) * r + m_3a;
@@ -337,12 +337,13 @@ void Func0049E3A0(const char *s)
     // buf/p/str up front (str as a local copy) is meant to
     // force that allocation; using s directly ran strlen
     // before the pushes and reloaded s from its slot.
-    const char *str = s;
     char *buf;
+    char *p;
+    const char *str = s;
     if (g_0051C1A0) {
         buf = Helper0049F654(strlen(str) + g_0051C1A8 + 2);
         memcpy(buf, g_0051C1A4, g_0051C1A8);
-        char *p = buf + g_0051C1A8;
+        p = buf + g_0051C1A8;
         *(unsigned short *)p = (unsigned short)strlen(str);
         p += 2;
         memcpy(p, str, strlen(str));
@@ -620,17 +621,17 @@ extern int Helper004A53E8(int c, void *f); // _flsbuf
 extern "C" int getc(CFile25 *f)
 {
     int r;
-    CFile25 *fp = f;
-    Helper0049F44A(fp);
+    Helper0049F44A(f);
     __try {
         // Ternary form: orig keeps the result in EAX on both
         // paths and stores r once after the join; the if/else
-        // form stored r inside the fast path via ECX.  fp local
-        // is the orig ESI copy of the stream pointer.
-        r = (--fp->m_4 >= 0) ? (unsigned char)*fp->m_0++
-                             : Helper004A5B76(fp);
+        // form stored r inside the fast path via ECX.  Prefix
+        // is byte-identical; only the EH funclet tail in the
+        // obj exceeds the inventory size.
+        r = (--f->m_4 >= 0) ? (unsigned char)*f->m_0++
+                            : Helper004A5B76(f);
     } __finally {
-        Helper0049F49C(fp);
+        Helper0049F49C(f);
     }
     return r;
 }
@@ -744,95 +745,46 @@ extern "C" unsigned int fread(void *buf, unsigned int size,
     return r;
 }
 
-#pragma optimize("s", on)
+#pragma optimize("t", on)
 
 // 0x0049f8c0 (strchr, dword-at-a-time)
-// Note: inventory range starts 0x10 bytes before the real
-// entry (alignment nops + a return tail), so this can at
-// best close the gap until the unit range is corrected.
-// Orig: pattern byte in EBX, s in EDX, constants in
-// EDI/ESI; declaring ebx first is meant to steer that.
+// Note: inventory range starts 0x12 bytes before the real
+// entry (alignment nops + a return tail); orig body is
+// 188 bytes from 0x0049f8d2.  Canonical CRT form under /Ot:
+// /Os gave an ebp frame, the literal asm-mimic under /Ot
+// was 259 bytes.
 extern "C" char *strchr(const char *s, int c)
 {
-    unsigned int ebx = (unsigned char)c;
-    unsigned int eax = ebx << 8;
-    const char *edx = s;
-    if ((unsigned int)edx & 3) {
-        char cl;
-        do {
-            cl = *edx++;
-            if (cl == (char)ebx) {
-                return (char *)edx - 1;
-            }
-            if (!cl) {
-                return 0;
-            }
-        } while ((unsigned int)edx & 3);
-    }
-    ebx |= eax;
-    eax = ebx;
-    ebx <<= 16;
-    ebx |= eax;
-    for (;;) {
-    next_dword:
-        unsigned int ecx = *(unsigned int *)edx;
-        unsigned int esi = 0x7efefeff;
-        unsigned int edi = 0x7efefeff;
-        eax = ecx;
-        ecx ^= ebx;
-        esi += eax;
-        edi += ecx;
-        ecx = ~ecx;
-        eax = ~eax;
-        ecx ^= edi;
-        eax ^= esi;
-        edx += 4;
-        ecx &= 0x81010100;
-        if (ecx) {
-            break;
+    unsigned char ch = (unsigned char)c;
+    while ((unsigned int)s & 3) {
+        if (*s == ch) {
+            return (char *)s;
         }
-        eax &= 0x81010100;
-        if (!eax) {
-            continue;
-        }
-        eax &= 0x01010100;
-        if (eax) {
+        if (!*s) {
             return 0;
         }
-        esi &= 0x80000000;
-        if (esi) {
-            continue;
+        s++;
+    }
+    unsigned int pattern = ch | (ch << 8);
+    pattern |= pattern << 16;
+    for (;;) {
+        unsigned int dword = *(unsigned int *)s;
+        if (((dword ^ pattern) - 0x01010101) & ~(dword ^ pattern) &
+            0x80808080) {
+            break;
         }
-        return 0;
+        if (((dword - 0x01010101) & ~dword & 0x80808080)) {
+            return 0;
+        }
+        s += 4;
     }
-    // Orig byte-tests via AL/AH (cmp al,bl / cmp ah,bl,
-    // shr eax,16, cmp al,bl / cmp ah,bl); byte-pointer
-    // access to eax is that shape, (eax>>8) shifted ECX.
-    eax = *(unsigned int *)(edx - 4);
-    if (((unsigned char *)&eax)[0] == (unsigned char)ebx) {
-        return (char *)edx - 4;
+    for (;;) {
+        if (*s == ch) {
+            return (char *)s;
+        }
+        if (!*s) {
+            return 0;
+        }
+        s++;
     }
-    if (!((unsigned char *)&eax)[0]) {
-        return 0;
-    }
-    if (((unsigned char *)&eax)[1] == (unsigned char)ebx) {
-        return (char *)edx - 3;
-    }
-    if (!((unsigned char *)&eax)[1]) {
-        return 0;
-    }
-    eax >>= 16;
-    if (((unsigned char *)&eax)[0] == (unsigned char)ebx) {
-        return (char *)edx - 2;
-    }
-    if (!((unsigned char *)&eax)[0]) {
-        return 0;
-    }
-    if (((unsigned char *)&eax)[1] == (unsigned char)ebx) {
-        return (char *)edx - 1;
-    }
-    if (!((unsigned char *)&eax)[1]) {
-        return 0;
-    }
-    goto next_dword;
 }

@@ -219,7 +219,9 @@ char *Func004B094A(CUnk004B094A *k)
         // cmp [esi+table],dx / jb) with i in ECX; an offset
         // loop is that shape (array indexing put the table
         // base in ESI and used a signed compare).
-        for (unsigned int off = 0, i = 0; off < 0x78;
+        // i declared before off: orig xor ecx,ecx before
+        // xor esi,esi (only 2 bytes differed).
+        for (unsigned int i = 0, off = 0; off < 0x78;
              off += 10, i++) {
             if (*(unsigned short *)((char *)g_004C5398 + off) ==
                 k->m_8) {

@@ -86,7 +86,7 @@ struct CBit0045F7F0 {        // BitStream (0x114 bytes)
     CBit0045F7F0(char *data, unsigned int bytes,
                  unsigned char copy);        // 0x0044d930
     ~CBit0045F7F0();                         // 0x0044d9b0
-    unsigned char ReadBit(unsigned char *out); // 0x0044d840
+    unsigned char ReadBit(bool *out); // 0x0044d840
 };
 
 struct CRange0045F7F0 {
@@ -267,7 +267,6 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     if (!data)
         return true;
 
-    CPacket0045F7F0 *packet;
     bool hasAcks = false;
     int messageHoleLimit = Func00491DE0();
     int messagesLimit = Func00491DF0();
@@ -291,7 +290,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     __int64 time = Func0044E970();
     CRangeList0045F7F0 ackRanges;
 
-    bs.ReadBit((unsigned char *)&hasAcks);
+    bs.ReadBit(&hasAcks);
     if (hasAcks) {
         if (!ackRanges.Deserialize(&bs))
             return false;
@@ -314,6 +313,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                  seq >= ackRanges.At(i)->m_0 &&
                  seq <= ackRanges.At(i)->m_2;
                  seq++) {
+                hasAcks = true;
                 m_414++;
                 int ping = RemoveFromResendList(seq, time);
                 if (time >= m_448 && ping != -1 &&
@@ -342,19 +342,17 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         }
     }
 
-    packet = DeserializePacket(&bs, time);
+    CPacket0045F7F0 *packet = DeserializePacket(&bs, time);
     if (!packet)
         return hasAcks;
 
     for (;;) {
-        if (messageHandlerList.Size() > 0) {
-            int pluginTime = (int)(time / 1000);
-            unsigned int i;
-            for (i = 0; i < messageHandlerList.Size(); i++) {
-                messageHandlerList.m_0[i]->OnReceive(
-                    packet, m_6fc, systemAddress,
-                    pluginTime, 0);
-            }
+        int pluginTime = (int)(time / 1000);
+        for (unsigned int i = 0;
+             i < messageHandlerList.Size(); i++) {
+            messageHandlerList.m_0[i]->OnReceive(
+                packet, m_6fc, systemAddress,
+                pluginTime, 0);
         }
 
         if (packet->m_c == 10 || packet->m_c == 9 ||
@@ -433,26 +431,27 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
 
         if (packet->m_c == 10 || packet->m_c == 7) {
             // Sequenced.
-            unsigned char channel = packet->m_10;
-            if (channel >= 0x20)
+            if (packet->m_10 >= 0x20)
                 goto freePacket;
-            if (Func0045B230(packet->m_12, m_294[channel])) {
-                m_3b0++;
-                goto freePacket;
+            if (!Func0045B230(packet->m_12,
+                              m_294[packet->m_10])) {
+                m_3b4++;
+                if (packet->m_1c > 0) {
+                    InsertSplitPacket(packet, time);
+                    packet = BuildSplitPacket(packet->m_14,
+                                              time);
+                    if (!packet)
+                        goto nextPacket;
+                    m_294[packet->m_10] = packet->m_12 + 1;
+                    m_c.Push(&packet);
+                } else {
+                    m_294[packet->m_10] = packet->m_12 + 1;
+                    m_c.Push(&packet);
+                }
+                goto nextPacket;
             }
-            m_3b4++;
-            if (packet->m_1c > 0) {
-                InsertSplitPacket(packet, time);
-                packet = BuildSplitPacket(packet->m_14, time);
-                if (!packet)
-                    goto nextPacket;
-                m_294[packet->m_10] = packet->m_12 + 1;
-                m_c.Push(&packet);
-            } else {
-                m_294[channel] = packet->m_12 + 1;
-                m_c.Push(&packet);
-            }
-            goto nextPacket;
+            m_3b0++;
+            goto freePacket;
         }
 
         if (packet->m_1c > 0) {
@@ -466,12 +465,12 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
 
         if (packet->m_c == 9) {
             // Ordered.
-            unsigned char channel = packet->m_10;
-            if (channel >= 0x20)
+            if (packet->m_10 >= 0x20)
                 goto freePacket;
-            if (packet->m_12 != m_254[channel]) {
+            if (packet->m_12 != m_254[packet->m_10]) {
                 m_3b8++;
-                CHeap0045F7F0 *heap = GetOrderingHeap(channel);
+                CHeap0045F7F0 *heap =
+                    GetOrderingHeap(packet->m_10);
                 if (heap && heap->m_0 > messageHoleLimit) {
                     Func00491FA0(
                         "[warning] Too many out-of-order "
@@ -485,6 +484,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 InsertOrderedPacket(packet);
                 goto nextPacket;
             }
+            unsigned char channel = packet->m_10;
             m_3bc++;
             m_c.Push(&packet);
             m_254[channel]++;
