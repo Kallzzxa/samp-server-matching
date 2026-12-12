@@ -79,28 +79,37 @@ CUnk0045C830::CUnk0045C830()
 }
 
 // 0x0045d810
-extern int Helper0045CA80(void *p);
-
-struct CUnk0045D810 {
+// Tail-jumps to thiscall Helper0045CA80 (ret 8): ecx (this) is
+// preserved, first stack arg is replaced by p->m_0.
+struct CArg0045D810 {
     void *m_0;
 };
 
-int Func0045D810(CUnk0045D810 *p)
+struct CUnk0045D810 {
+    int Helper(void *p, int x);
+    int Wrap(CArg0045D810 *p, int x);
+};
+
+int CUnk0045D810::Wrap(CArg0045D810 *p, int x)
 {
-    return Helper0045CA80(p->m_0);
+    return Helper(p->m_0, x);
 }
 
 // 0x0045d820
-extern int Helper0045C990(void *p);
-
-struct CUnk0045D820 {
+// Tail-jumps to thiscall Helper0045C990 (ret 4): ecx (this) is
+// preserved, stack arg is replaced by p->m_0.
+struct CArg0045D820 {
     void *m_0;
 };
 
-int Func0045D820(CUnk0045D820 *p)
+struct CUnk0045D820 {
+    int Helper(void *p);
+    int Wrap(CArg0045D820 *p);
+};
+
+int CUnk0045D820::Wrap(CArg0045D820 *p)
 {
-    void *q = *(void **)p;
-    return Helper0045C990(q);
+    return Helper(p->m_0);
 }
 
 // 0x00463350
@@ -145,7 +154,19 @@ struct CUnk0044EC30 {
 };
 
 // 0x0044ee80
-struct CUnk0044EE80 : CUnk0044EC30 {
+// Declaration-only base placeholder: in the original the base ctor
+// (0x0044ec30) lives in another TU, so this is kept in esi across
+// the call. Defining the base ctor in this TU (as CUnk0044EC30
+// below, for its own match) lets VC7.1 preserve this in edx.
+struct CBase0044EE80 {
+    virtual ~CBase0044EE80();
+    int m_4;
+    int m_8;
+    int m_c;
+    CBase0044EE80();
+};
+
+struct CUnk0044EE80 : CBase0044EE80 {
     CUnk0044EE80();
 };
 
@@ -413,7 +434,7 @@ void CUnk0045ECA0::Wrap(int a, int b, int c)
 // 0x00464950
 struct CUnk00464950 {
     char _pad[0x4000];
-    char m_4000[0x1000];
+    int m_4000[0x400];
     CUnk00464950 *Wrap();
 };
 
@@ -592,11 +613,12 @@ struct CElem0045BDC0 {
 
 int Func0045BDC0(unsigned short *key, void **elem)
 {
-    CSub0045BDC0 *s = (CSub0045BDC0 *)((char *)*elem + 8);
+    CSub0045BDC0 *s = &((CElem0045BDC0 *)*elem)->m_8;
     CNode0045BDC0 *n = *s->Get(0);
-    if (*key < n->m_14)
+    unsigned short k = *key;
+    if (k < n->m_14)
         return -1;
-    return *key != (*s->Get(0))->m_14;
+    return k != (*s->Get(0))->m_14;
 }
 
 // 0x00465820
@@ -629,15 +651,20 @@ struct CUnk00466030 {
     CNode00466030 *m_pp2[1000];
     char _pad2[0x30d50 - 0x25d84 - 4000];
     int m_highest;
+    void *Get(unsigned short i)
+    {
+        if (i >= 1000)
+            return 0;
+        return m_pp[i];
+    }
     void Wrap();
 };
 
 void CUnk00466030::Wrap()
 {
     CNode00466030 **pp = m_pp2;
-    int highest = m_highest;
-    for (unsigned short i = 0; i <= highest; i++, pp++) {
-        if (i < 1000 && m_pp[i] && *pp)
+    for (int i = 0; i <= m_highest; i++, pp++) {
+        if (Get(i) && *pp)
             (*pp)->Call();
     }
 }
@@ -645,7 +672,7 @@ void CUnk00466030::Wrap()
 // 0x00451050
 void Func00451050(int *p)
 {
-    for (int i = 0; i < 16; i += 4) {
+    for (unsigned int i = 0; i < 16; i += 4) {
         int *q = &p[i];
         if (q[0]--)
             return;
@@ -912,7 +939,16 @@ action:
 }
 
 // 0x00468d50
-extern char Helper00468C60(unsigned char c);
+// Static copy of the toupper helper (0x00468c60, matched above as
+// Func00468C60): the original caller relies on ecx/edx surviving
+// the helper calls, which VC7.1 only does when the body is visible
+// in this TU. Signature is int(char); results are cast to char.
+static __declspec(noinline) int Helper00468C60(char c)
+{
+    if (c > 0x60 && c < 0x7b)
+        return c - 0x20;
+    return c;
+}
 
 int Func00468D50(const char *a, const char *b, unsigned int n)
 {
@@ -920,12 +956,12 @@ int Func00468D50(const char *a, const char *b, unsigned int n)
         return 0;
     do {
         unsigned char a0 = (unsigned char)*a;
-        char ca = Helper00468C60(a0);
-        char cb = Helper00468C60((unsigned char)*b);
+        char ca = (char)Helper00468C60(a0);
+        char cb = (char)Helper00468C60((unsigned char)*b);
         b++;
         if (ca != cb)
-            return Helper00468C60((unsigned char)*a) -
-                   Helper00468C60((unsigned char)b[-1]);
+            return (char)Helper00468C60((unsigned char)*a) -
+                   (char)Helper00468C60((unsigned char)b[-1]);
         a++;
         if (!a0)
             return 0;
@@ -1007,16 +1043,14 @@ extern void *g_pConsole0046FEF0;
 
 int Func0046FEF0(void *amx, int *params)
 {
-    char *str = 0;
+    char *str;
     int len;
     Helper00403100(amx, params[1], (int *)&params);
     Helper004031D0((int)params, &len);
-    if (len > 0) {
-        int size = len + 1;
-        str = (char *)_alloca(size);
-        if (str) {
-            Helper00403350(str, (int)params, 0, size);
-        }
+    if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
+        Helper00403350(str, (int)params, 0, len + 1);
+    } else {
+        str = 0;
     }
     ((CConsole0046FEF0 *)g_pConsole0046FEF0)->Helper("x", str);
     return 0;

@@ -123,44 +123,40 @@ extern int g_last0049E360;
 // 0x0049e2a0
 int Throttle0049E2A0()
 {
-    CNet0049E2A0 *p = g_pNet004FC438;
-    if (g_last0049E2A0 && p->GetTick() - g_last0049E2A0 < 1) {
+    if (g_last0049E2A0 && g_pNet004FC438->GetTick() - g_last0049E2A0 < 1) {
         return 1;
     }
-    g_last0049E2A0 = p->GetTick();
+    g_last0049E2A0 = g_pNet004FC438->GetTick();
     return 0;
 }
 
 // 0x0049e2e0
 int Throttle0049E2E0()
 {
-    CNet0049E2A0 *p = g_pNet004FC438;
-    if (g_last0049E2E0 && p->GetTick() - g_last0049E2E0 < 2) {
+    if (g_last0049E2E0 && g_pNet004FC438->GetTick() - g_last0049E2E0 < 2) {
         return 1;
     }
-    g_last0049E2E0 = p->GetTick();
+    g_last0049E2E0 = g_pNet004FC438->GetTick();
     return 0;
 }
 
 // 0x0049e320
 int Throttle0049E320()
 {
-    CNet0049E2A0 *p = g_pNet004FC438;
-    if (g_last0049E320 && p->GetTick() - g_last0049E320 < 25) {
+    if (g_last0049E320 && g_pNet004FC438->GetTick() - g_last0049E320 < 25) {
         return 1;
     }
-    g_last0049E320 = p->GetTick();
+    g_last0049E320 = g_pNet004FC438->GetTick();
     return 0;
 }
 
 // 0x0049e360
 int Throttle0049E360()
 {
-    CNet0049E2A0 *p = g_pNet004FC438;
-    if (g_last0049E360 && p->GetTick() - g_last0049E360 < 25) {
+    if (g_last0049E360 && g_pNet004FC438->GetTick() - g_last0049E360 < 25) {
         return 1;
     }
-    g_last0049E360 = p->GetTick();
+    g_last0049E360 = g_pNet004FC438->GetTick();
     return 0;
 }
 
