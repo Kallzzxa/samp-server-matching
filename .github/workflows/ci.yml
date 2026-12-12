@@ -40,7 +40,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .vc71
-          key: vc71-vs2003-v8
+          key: vc71-vs2003-v9
 
       - name: Fetch VC7.1 toolchain (VS.NET 2003 Disc 1, archive.org)
         if: steps.vc71-cache.outputs.cache-hit != 'true'
@@ -103,6 +103,14 @@ jobs:
                   foreach ($msm in Get-ChildItem -Path $msiOut -Recurse -Filter "*.msm") {
                     & "C:\Program Files\7-Zip\7z.exe" x $msm.FullName "-o$($msm.FullName).out" -y | Out-Null
                   }
+                  $dark = Get-ChildItem "C:\Program Files (x86)\WiX Toolset*\bin\dark.exe" | Select-Object -First 1
+                  if ($dark) {
+                    Write-Host "dark: $($dark.FullName)"
+                    & $dark.FullName $msi -x "$msiOut-dark" -o "$env:RUNNER_TEMP\vs_setup.wxs" 2>&1 | Select-Object -Last 5
+                    $winDark = Get-ChildItem -Path "$msiOut-dark" -Recurse -Filter "windows.h" -ErrorAction SilentlyContinue | Select-Object -First 3
+                    foreach ($w in $winDark) { Write-Host "dark windows.h: $($w.FullName)" }
+                    if ($winDark) { $winH2 = $winDark }
+                  }
                   $winH2 = Get-ChildItem -Path $msiOut -Recurse -Filter "windows.h" | Select-Object -First 3
                   foreach ($w in $winH2) { Write-Host "msi windows.h: $($w.FullName)" }
                   if ($winH2) { break }
@@ -110,7 +118,14 @@ jobs:
                 }
               }
             }
-            if (-not $winH2) { throw "windows.h not found loose or in MSI cabinets" }
+            if (-not $winH2) {
+              Write-Host "disc2 top-level:"
+              Get-ChildItem $disc2 | ForEach-Object { Write-Host "  $($_.Name)" }
+              Write-Host "disc2 CABs:"
+              Get-ChildItem -Path $disc2 -Recurse -Filter "*.cab" | Sort-Object Length -Descending |
+                Select-Object -First 15 | ForEach-Object { Write-Host "  $($_.FullName) $($_.Length)" }
+              throw "windows.h not found loose or in MSI cabinets"
+            }
             $sdkRoot = $winH2[0].Directory.Parent.FullName
             Write-Host "copying PlatformSDK from $sdkRoot"
             robocopy $sdkRoot "$dest\Vc7\PlatformSDK" /E /NFL /NDL /NJH /NJS /NP | Out-Null
