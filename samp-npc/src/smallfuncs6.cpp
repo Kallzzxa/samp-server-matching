@@ -843,9 +843,9 @@ extern void *Helper004245FE(void *p, unsigned int size);
 void CUnk004013F0::Reserve(int bits)
 {
     if (bits > 0) {
-        int total = m_0 + bits;
+        int total = bits + m_0;
         if (total > 0 &&
-            ((m_4 - 1) & ~7) < ((total - 1) & ~7)) {
+            ((total - 1) & ~7) > ((m_4 - 1) & ~7)) {
             total += total;
             int bytes = (total + 7) >> 3;
             if (m_c == m_buf) {

@@ -374,7 +374,7 @@ void __stdcall Wrap0040E240(int idx, CQueue0040E240 *q)
         }
     } else {
         for (int i = idx; i < q->m_1 - 1; i++) {
-            ((int *)&q->m_cd)[i] = ((int *)&q->m_cd)[i + 1];
+            ((int *)&q->m_d1)[i] = ((int *)&q->m_d1)[i + 1];
         }
     }
     q->m_1--;

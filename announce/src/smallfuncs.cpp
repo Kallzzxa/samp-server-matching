@@ -346,15 +346,14 @@ void Free00402214(void *p)
     if (!p) {
         return;
     }
-    CRegion00403C6D *region = 0;
     if (g_mode00402214 == 3) {
-        region = Other00403C6D(p);
+        CRegion00403C6D *region = Other00403C6D(p);
+        if (region) {
+            Other00403C98(region, p);
+            return;
+        }
     }
-    if (region) {
-        Other00403C98(region, p);
-    } else {
-        g_HeapFree00402214(g_heap00402214, 0, p);
-    }
+    g_HeapFree00402214(g_heap00402214, 0, p);
 }
 
 // 0x00403a7d (heap init)

@@ -213,11 +213,11 @@ struct CUnk0045C580 {
 int CUnk0045C580::Insert(void *key, int *value)
 {
     unsigned char found;
-    int pos = Search(key, &found);
+    unsigned int pos = Search(key, &found);
     if (found) {
         return -1;
     }
-    if (pos >= m_count) {
+    if (pos >= (unsigned int)m_count) {
         Append(*value);
         return m_count - 1;
     }
@@ -238,11 +238,11 @@ struct CUnk0045C6B0 {
 int CUnk0045C6B0::Insert(void *key, int *value)
 {
     unsigned char found;
-    int pos = Search(key, &found);
+    unsigned int pos = Search(key, &found);
     if (found) {
         return -1;
     }
-    if (pos >= m_count) {
+    if (pos >= (unsigned int)m_count) {
         Append(*value);
         return m_count - 1;
     }
@@ -263,11 +263,11 @@ struct CUnk0045D7A0 {
 int CUnk0045D7A0::Insert(void *key, int *value)
 {
     unsigned char found;
-    int pos = Search(key, &found);
+    unsigned int pos = Search(key, &found);
     if (found) {
         return -1;
     }
-    if (pos >= m_count) {
+    if (pos >= (unsigned int)m_count) {
         Append(*value);
         return m_count - 1;
     }

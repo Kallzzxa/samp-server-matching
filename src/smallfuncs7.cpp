@@ -2027,8 +2027,8 @@ extern void *Helper0049F654(unsigned int size);
 void CUnk0044DC30::Reserve(int bits)
 {
     if (bits > 0) {
-        int capacity = m_0 + bits;
-        if (capacity > 0 && ((m_4 - 1) & ~7) < ((capacity - 1) & ~7)) {
+        int capacity = bits + m_0;
+        if (capacity > 0 && ((capacity - 1) & ~7) > ((m_4 - 1) & ~7)) {
             capacity += capacity;
             int bytes = (capacity + 7) >> 3;
             if (m_c == m_buf) {

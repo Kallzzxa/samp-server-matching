@@ -14,11 +14,12 @@ extern void __cdecl operator delete(void *p);
 // 0x0041bbb0
 extern char g_sz0041BBB0[];
 extern void Helper004240E0(const char *fmt, ...);
+extern int Helper0041BBD0();
 
 int Wrap0041BBB0(int dummy, int *p)
 {
     if (!*p) {
-        return *p;
+        return Helper0041BBD0();
     }
     Helper004240E0(g_sz0041BBB0, (unsigned int)*p >> 2, 0);
     return 0;
