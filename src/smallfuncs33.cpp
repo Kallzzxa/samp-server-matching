@@ -1530,6 +1530,35 @@ void AnchorSmallfuncs33AC50(void *p, void *q)
     Func0048AC50((CUnk0048AC50 *)((char *)q + *(int *)p));
 }
 
+// Local copy of the helper body (unit definition moved to
+// src/lzma33.cpp in R9) so the static register convention at the
+// matched call sites below is tailored as in the pre-split TU;
+// this copy is not unit-checked.
+static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 *p)
+{
+    unsigned int limit = (unsigned int)-1 - p->m_4;
+    unsigned int d = p->m_18 - p->m_14;
+    if (d < limit) {
+        limit = d;
+    }
+    unsigned int avail = p->m_c - p->m_4;
+    unsigned int t = avail;
+    if (t > p->m_44) {
+        t -= p->m_44;
+    } else if (t != 0) {
+        t = 1;
+    }
+    if (t < limit) {
+        limit = t;
+    }
+    if (avail > p->m_20) {
+        avail = p->m_20;
+    }
+    p->m_10 = avail;
+    p->m_8 = p->m_4 + limit;
+    return p;
+}
+
 // R9: definition moved to src/lzma33.cpp (TU-split);
 // declaration + anchor stay here so matched callers
 // 48aca0/48ad70 keep their eax=p call convention.

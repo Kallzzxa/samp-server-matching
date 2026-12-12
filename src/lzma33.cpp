@@ -180,6 +180,38 @@ void AnchorLzma33Helpers(void *p, void *q)
     Func0048AD70((CUnk0048AD70 *)((char *)q + *(int *)p));
 }
 
+// Local copies of the matched helpers (defined in
+// src/smallfuncs33.cpp) so the static register convention at the
+// call sites below is tailored as in the pre-split TU; these
+// copies are not unit-checked.
+extern void Helper0048AD40(void *p);
+extern void Helper0048A970(void *p);
+static __declspec(noinline) void Func0048AD70(CUnk0048AD70 *p)
+{
+    if (p->m_4 == 0xffffffffu) {
+        Helper0048AD40(p);
+    }
+    if (!p->m_1c && p->m_44 == p->m_c - p->m_4) {
+        Helper0048A970(p);
+    }
+    if (p->m_14 == p->m_18) {
+        p->m_14 = 0;
+    }
+    Func0048AC50((CUnk0048AC50 *)p);
+}
+static __declspec(noinline) void Func0048B160(CUnk0048B160 *p)
+{
+    unsigned int cyc = p->m_14;
+    unsigned char *buf = p->m_0;
+    p->m_14 = cyc + 1;
+    unsigned int pos = p->m_4;
+    p->m_0 = buf + 1;
+    p->m_4 = pos + 1;
+    if (pos + 1 == p->m_8) {
+        Func0048AD70((CUnk0048AD70 *)p);
+    }
+}
+
 // ---- 0x0048b7a0 (stack args, cdecl; bt3 skip loop) ----
 struct CUnk0048B7A0 {
     unsigned char *m_0;

@@ -893,7 +893,7 @@ struct CUnk0044E610 {
 void CUnk0044E610::Wrap(CNode0044E610 *volatile arg, CList0044E610 *s)
 {
     if (!s->m_0) {
-        s->Method0044E360(&arg);
+        s->Method0044E360((void *)&arg);
         return;
     }
     if (s->m_4)
@@ -905,11 +905,11 @@ void CUnk0044E610::Wrap(CNode0044E610 *volatile arg, CList0044E610 *s)
         if (++i == s->m_0) {
             if (s->m_4)
                 s->m_8 = (CNode0044E610 **)s->m_4->m_4;
-            s->Method0045B670(&arg);
+            s->Method0045B670((void *)&arg);
             return;
         }
     }
-    s->Method0044E360(&arg);
+    s->Method0044E360((void *)&arg);
 }
 
 // 0x0044ed70
@@ -1700,7 +1700,7 @@ void CUnk0045DEF0::Wrap(CArg0045DEF0 *volatile arg)
         }
         if (node->m_4)
             node->m_8 = node->m_4->m_4;
-        node->Method0045B670(&arg);
+        node->Method0045B670((void *)&arg);
     }
 }
 
