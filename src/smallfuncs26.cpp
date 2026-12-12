@@ -152,10 +152,10 @@ void Func004AD9B5() { Helper004A33DE(2); }
 // 0x004a8a28 (double exponent-field test)
 int Func004A8A28(double x)
 {
-    if ((((int *)&x)[1] & 0x7ff00000) == 0x7ff00000) {
-        return ((int *)&x)[1];
+    if ((((int *)&x)[1] & 0x7ff00000) != 0x7ff00000) {
+        return ((int *)&x)[1] & 0x7ff00000;
     }
-    return ((int *)&x)[1] & 0x7ff00000;
+    return ((int *)&x)[1];
 }
 #pragma optimize("s", on)
 
@@ -194,9 +194,11 @@ extern "C" void _fassign(int flag, void *dest, const char *value)
 #pragma optimize("y", off)
 extern "C" int _ms_p5_test_fdiv(void)
 {
-    volatile double y = 3145727.0;
-    volatile double x = 4195835.0;
+    volatile double x;
+    volatile double y;
     volatile double z;
+    y = 3145727.0;
+    x = 4195835.0;
     z = x - (x / y) * y;
     if (z > 1.0) {
         return 0;
@@ -425,7 +427,7 @@ extern "C" int _d_inttype(double x)
     if (Helper004A250B(x) & 0x90) {
         return 0;
     }
-    volatile double y = Helper004ADF5D(x);
+    double y = Helper004ADF5D(x);
     if (x == y) {
         y = x / 2.0;
         if (y == Helper004ADF5D(y)) {
@@ -461,8 +463,8 @@ extern "C" CPtd26 *_getptd(void)
 #pragma optimize("y", off)
 extern "C" int _RoundMan(unsigned int *m, int bit)
 {
-    int carry = 0;
     int i;
+    int carry = 0;
     int b = bit - 1;
     i = (b + 1) / 32;
     int s = 31 - (b + 1) % 32;
@@ -588,10 +590,10 @@ extern "C" int _free_osfhnd(int fd)
 #pragma optimize("y", off)
 extern "C" void _ShrMan(unsigned int *m, int bit)
 {
-    unsigned int carry = 0;
-    int words = bit / 32;
-    unsigned int tmp;
     int i;
+    unsigned int tmp;
+    int words = bit / 32;
+    unsigned int carry = 0;
     bit %= 32;
     for (i = 0; i < 3; i++) {
         tmp = m[i] & ~((unsigned int)-1 << bit);

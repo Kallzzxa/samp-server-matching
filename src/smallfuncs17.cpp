@@ -32,7 +32,7 @@ extern void Helper0040FCE0(void *a, void *b);
 extern void *__fastcall Helper00412930(int size);
 static void Helper004081C0(void *buf, void *a, int b, int c);
 extern void Helper00417BF0(void *a, int b, int c, void *d);
-extern int __fastcall Helper00412BE0(void *buf);
+static int Helper00412BE0(void *buf); // EBX=buf
 extern void *Helper00407E10(int a);
 extern void Helper00407E50(void *p);
 extern void Helper00407E90(void *p);
@@ -180,7 +180,7 @@ struct CUnk0041FF10 {
 extern char g_sz0041FF10[];
 static void Helper0041DB50(void *buf, const char *s); // EDI=buf, s on stack
 
-static int Func0041FF10(CUnk0041FF10 *s, int flag)
+static int __fastcall Func0041FF10(CUnk0041FF10 *s, int flag)
 {
     if (flag) {
         if (s->m_0->m_1e0 <= 0)
@@ -230,12 +230,12 @@ extern CUnk00412450 *g_004ED468;
 
 int Func00412450(CUnk00412450 *node, int flag)
 {
+    short dummy;
     int r = Helper00443A410();
     if (r)
         return r;
     void *lock = Helper00407E10(2);
     Helper00407E50(lock);
-    short dummy;
     Helper00407D30(dummy, node);
     CUnk00412450 *head;
     if (!flag) {
@@ -431,8 +431,8 @@ int Func00411410(int a, int len1, char *s1, int len2, char *s2)
 
 // Takes the sub node in EAX (the loop variable's register).
 static int Helper00416300(void *p);
-extern void Helper00416970(void);
-extern void Helper004163B0(void);
+static void Helper00416970(void *s); // EBX=s
+static void Helper004163B0(void *s); // EBX=s
 static void Helper00410490(void *p);
 
 // 0x0041aca0
@@ -468,8 +468,8 @@ void Func0041ACA0(CUnk0041ACA0 *s)
             sub = next;
         } while (sub);
     }
-    Helper00416970();
-    Helper004163B0();
+    Helper00416970(s);
+    Helper004163B0(s);
     Helper00408130(a, s->m_4);
     Helper00408130(a, s->m_28);
     Helper0040FCE0(a, s->m_1c);
@@ -500,9 +500,10 @@ void Func004158D0(void *a, void *b)
     if (!(s->m_3 & 0x20)) {
         Func004158D0(a, s->m_8);
         Func004158D0(a, s->m_c);
-        if (!(s->m_3 & 0x10) && (s->m_22 & 1))
+        unsigned char f = s->m_3;
+        if (!(f & 0x10) && (s->m_22 & 1))
             Helper00408130(a, s->m_4);
-        if (s->m_3 & 8)
+        if (f & 8)
             Helper0040FCE0(a, s->m_10);
         else {
             void *p = s->m_10;
@@ -543,8 +544,7 @@ void Func0041D930(void)
     g_004CA160.m_0();
 }
 
-extern void Helper004106A0(void *a, void *b);
-extern void Helper004106A0(void *a, int b);
+static void Helper004106A0(void *mc, void *a); // ESI=mc, a on stack
 
 // 0x00416f40
 struct CElem00416F40 {
@@ -569,22 +569,18 @@ struct CUnk00416F40 {
 
 void Func00416F40(CUnk00416F40 *s)
 {
+    int n = s->m_14;
     void *a = s->m_0->m_0;
     CElem00416F40 *elem = s->m_1c;
-    int n = s->m_14;
     if (n > 0) {
         do {
             if (elem->m_12 & 1)
                 Func004158D0(a, elem->m_0);
             unsigned char f = elem->m_12;
             if (f & 0x10) {
-                void *mc = elem->m_c;
-                Helper004106A0(a, mc);
-                elem->m_c = mc;
+                Helper004106A0(elem->m_c, a);
             } else if (f & 0x20) {
-                void *mc = elem->m_c;
-                Helper004106A0(a, (int)mc);
-                elem->m_c = mc;
+                Helper004106A0(elem->m_c, a);
             }
             elem++;
         } while (--n);
@@ -653,7 +649,7 @@ int Func00419210(CUnk00419210 *s)
 
 static __int64 Helper004106C0(void *a, int b); // ESI=a, EDX=b
 // Takes s->m_10 in EAX, a on stack.
-extern __int64 Helper00410700(int a);
+static __int64 Helper00410700(void *field, int a);
 
 // 0x004170e0
 struct CUnk004170E0 {
@@ -678,8 +674,7 @@ __int64 Func004170E0(int a, void *b)
     __int64 r = Func004170E0(a, s->m_c);
     r |= Func004170E0(a, s->m_8);
     if (s->m_3 & 8) {
-        (void)*(void *volatile *)&s->m_10;
-        r |= Helper00410700(a);
+        r |= Helper00410700(s->m_10, a);
     } else
         r |= Func00417170(a, (CUnk00417170 *)s->m_10);
     return r;
@@ -698,13 +693,15 @@ CUnk004123C0 *Func004123C0(char *name)
         return 0;
     void *lock = Helper00407E10(2);
     Helper00407E50(lock);
-    CUnk004123C0 *node;
-    for (node = (CUnk004123C0 *)g_004ED468; node;
-         node = node->m_c) {
-        if (!name)
-            break;
-        if (strcmp(name, node->m_10) == 0)
-            break;
+    CUnk004123C0 *node = (CUnk004123C0 *)g_004ED468;
+    if (node) {
+        do {
+            if (!name)
+                break;
+            if (strcmp(name, node->m_10) == 0)
+                break;
+            node = node->m_c;
+        } while (node);
     }
     Helper00407E90(lock);
     return node;
@@ -742,12 +739,12 @@ __declspec(noinline) void Func00415510(CUnk00415510 *s, int idx, void *val, void
     if (idx < 0)
         goto fail;
     sub = s->m_4;
-    if (!sub) {
-        old = 0;
-    } else {
+    if (sub) {
         old = sub->m_4;
         if (old > idx)
             goto slot;
+    } else {
+        old = 0;
     }
     {
         short dummy;
@@ -897,8 +894,8 @@ struct CUnk00416FC0 {
 int Func00416FC0(CUnk00416FC0 *s, int val, int flag)
 {
     if (s->m_14 >= s->m_18) {
-        void *a = s->m_0->m_0;
         CElem00416FC0 *old = s->m_1c;
+        void *a = s->m_0->m_0;
         CElem00416FC0 *nbuf =
             (CElem00416FC0 *)Helper00412930(s->m_18 * 0x50);
         s->m_1c = nbuf;
@@ -1023,8 +1020,7 @@ CUnk0041A470 *Func0041A470(void *a, CUnk0041A470 *src, void *c)
     dst->m_2c = Helper00420310(a, src->m_2c, c);
     dst->m_30 = 0;
     dst->m_34 = 0;
-    int f = 0;
-    *(unsigned short *)&f = src->m_6;
+    int f = src->m_6;
     f &= 0xfff7;
     dst->m_24 = 0;
     dst->m_38 = -1;
@@ -1165,29 +1161,199 @@ extern "C" int anchor17(void *p)
 
 // Declaration-only static callees need bodies for modern MSVC (C2129);
 // noinline dummy bodies are not units and never inlined into callers.
-static __declspec(noinline) int * Helper00412900(int size) { return 0; }
-static __declspec(noinline) unsigned char Helper004157B0(void *p) { return 0; }
-static __declspec(noinline) unsigned char Helper00415810(int a, unsigned char b) { return 0; }
-static __declspec(noinline) void Helper00414E70(int a, int b, int c, void *d) {}
-static __declspec(noinline) void Helper004081C0(void *buf, void *a, int b, int c) {}
-static __declspec(noinline) void Helper00412510(int size, void **out) {}
-static __declspec(noinline) void Helper0040D1E0(void *p) {}
-static __declspec(noinline) int Helper004113F0(int len, char *p) { return 0; }
-static __declspec(noinline) int Helper00416300(void *p) { return 0; }
-static __declspec(noinline) void Helper00410490(void *p) {}
-static __declspec(noinline) int Helper004191D0(void *p) { return 0; }
-static __declspec(noinline) int Helper004103B0(void *a, void *b) { return 0; }
-static __declspec(noinline) void * Helper00409170(void *a, void *b) { return 0; }
-static __declspec(noinline) void * Helper00409AB0(int a) { return 0; }
-static __declspec(noinline) int Helper0041FE60(int a, unsigned char flag) { return 0; }
-static __declspec(noinline) int Helper0041FEF0(int a, unsigned char flag) { return 0; }
-static __declspec(noinline) int Helper00419710(int a8, int b) { return 0; }
-static __declspec(noinline) int Helper0040DE90(int a, int b, void *func, int zero) { return 0; }
-static __declspec(noinline) int Helper004127C0(int a, int b) { return 0; }
-static __declspec(noinline) void Helper0041DB50(void *buf, const char *s) {}
-static __declspec(noinline) int Helper0040ECE0(void *field, void *a) { return 0; }
-static __declspec(noinline) void Helper0040E580(void *p) {}
-static __declspec(noinline) __int64 Helper004106C0(void *a, int b) { return 0; }
+// Shaped dummies: arguments live across a call / dereferenced, or
+// VC7.1 drops the register setup at call sites (dead argument).
+static __declspec(noinline) int * Helper00412900(int size)
+{
+    return (int *)Helper00407E10(size);
+}
+static __declspec(noinline) unsigned char Helper004157B0(void *p)
+{
+    Helper00407E50(p);
+    unsigned char r = ((unsigned char *)p)[1];
+    Helper00407E90(p);
+    return r;
+}
+static __declspec(noinline) unsigned char Helper00415810(int a, unsigned char b)
+{
+    unsigned char r = Helper004157B0((void *)a);
+    if (!r)
+        return b;
+    if (!b)
+        return (unsigned char)(r + b);
+    return r;
+}
+static __declspec(noinline) void Helper00414E70(int a, int b, int c, void *d)
+{
+    if (d)
+        *(int *)d = a + b + c;
+}
+static __declspec(noinline) void Helper004081C0(void *buf, void *a, int b, int c)
+{
+    ((int *)buf)[0] = *(int *)a + b + c;
+    ((int *)buf)[1] = b;
+}
+static __declspec(noinline) void Helper00412510(int size, void **out)
+{
+    *out = Helper00407E10(size);
+    if (*out)
+        *(int *)*out = size;
+}
+static __declspec(noinline) void Helper0040D1E0(void *p)
+{
+    Helper00407E50(p);
+    Helper00407E90(p);
+}
+static __declspec(noinline) int Helper004113F0(int len, char *p)
+{
+    Helper00407E50(p);
+    int r = len + p[0];
+    Helper00407E90(p);
+    return r;
+}
+static __declspec(noinline) int Helper00416300(void *p)
+{
+    Helper00407E50(p);
+    int r = *(int *)p;
+    Helper00407E90(p);
+    return r;
+}
+static __declspec(noinline) void Helper00410490(void *p)
+{
+    Helper00407E50(p);
+    Helper00407E90(p);
+}
+static __declspec(noinline) int Helper004191D0(void *p)
+{
+    Helper00407E50(p);
+    int r = *(int *)p;
+    Helper00407E90(p);
+    return r;
+}
+static __declspec(noinline) int Helper004103B0(void *a, void *b)
+{
+    Helper00407E50(a);
+    int r = *(int *)a + *(int *)b;
+    Helper00407E90(a);
+    return r;
+}
+static __declspec(noinline) void * Helper00409170(void *a, void *b)
+{
+    Helper00407E50(a);
+    void *r = (char *)a + *(int *)b;
+    Helper00407E90(a);
+    return r;
+}
+static __declspec(noinline) void * Helper00409AB0(int a)
+{
+    return Helper00407E10(a);
+}
+static __declspec(noinline) int Helper0041FE60(int a, unsigned char flag)
+{
+    if (!a)
+        return 0;
+    if (((unsigned short *)a)[0xe] & 1)
+        return 0;
+    Helper00407E50((void *)a);
+    int r = flag + ((int *)a)[5];
+    Helper00407E90((void *)a);
+    return r;
+}
+static __declspec(noinline) int Helper0041FEF0(int a, unsigned char flag)
+{
+    if (((char *)a)[0x1c] & 0x10)
+        return ((int *)a)[6];
+    return Helper0041FE60(a, flag);
+}
+static __declspec(noinline) int Helper00419710(int a8, int b)
+{
+    Helper0040D1E0((void *)a8);
+    for (int i = 0; i < 9; i++)
+        ((int *)a8)[i] = ((int *)b)[i];
+    if (((unsigned short *)a8)[0xe] & 0x12)
+        return a8;
+    return 0;
+}
+static __declspec(noinline) int Helper0040DE90(int a, int b, void *func, int zero)
+{
+    Helper00407E50((void *)a);
+    int r = ((int (*)(int))func)(b) + zero + *(int *)a;
+    Helper00407E90((void *)a);
+    return r;
+}
+static __declspec(noinline) int Helper004127C0(int a, int b)
+{
+    Helper00407E50((void *)a);
+    int r = *(int *)a + b;
+    Helper00407E90((void *)a);
+    return r;
+}
+static __declspec(noinline) void Helper0041DB50(void *buf, const char *s)
+{
+    Helper00407E50(buf);
+    strcpy((char *)buf, s);
+    Helper00407E90(buf);
+}
+static __declspec(noinline) int Helper0040ECE0(void *field, void *a)
+{
+    if (!field)
+        return 0;
+    int n = *(int *)field;
+    Helper00407E50(a);
+    int r = n + ((int *)field)[3];
+    Helper00407E90(a);
+    return r;
+}
+static __declspec(noinline) void Helper0040E580(void *p)
+{
+    Helper00407E50(p);
+    Helper00407E90(p);
+}
+static __declspec(noinline) __int64 Helper004106C0(void *a, int b)
+{
+    Helper00407E50(a);
+    __int64 r = *(int *)a + b;
+    Helper00407E90(a);
+    return r;
+}
+static __declspec(noinline) int Helper00412BE0(void *buf)
+{
+    Helper00407E50(buf);
+    int r = *(int *)buf + ((int *)buf)[1];
+    Helper00407E90(buf);
+    return r;
+}
+static __declspec(noinline) __int64 Helper00410700(void *field, int a)
+{
+    Helper00407E50(field);
+    __int64 r = *(int *)field + a;
+    Helper00407E90(field);
+    return r;
+}
+static __declspec(noinline) void Helper004106A0(void *mc, void *a)
+{
+    Helper00407E50(a);
+    ((int *)mc)[0] += *(int *)a;
+    Helper00407E90(a);
+}
+static __declspec(noinline) void Helper00416970(void *s)
+{
+    void *sub = ((void **)s)[9];
+    if (sub) {
+        Helper00407E50(sub);
+        ((void **)s)[9] = 0;
+        Helper00407E90(sub);
+    }
+}
+static __declspec(noinline) void Helper004163B0(void *s)
+{
+    void *sub = ((void **)s)[4];
+    if (sub) {
+        Helper00407E50(sub);
+        ((void **)s)[4] = 0;
+        Helper00407E90(sub);
+    }
+}
 static __declspec(noinline) void Helper00414B80(int zero, int size, short dummy, void *sub) {}
 static __declspec(noinline) int Helper0040B0A0(void *mc, void *m40, short dummy, void *m40b, int size, int zero) { return 0; }
 static __declspec(noinline) int Helper00407AF0(void *m40, short dummy, int m84, void *a0, int m84b, int lo, int hi) { return 0; }

@@ -231,11 +231,12 @@ struct CUnk0040D4E0 {
 void *__fastcall Func0040D4E0(CUnk0040D4E0 *p, int i)
 {
     void *r = p->m_20;
-    if (!r)
-        return r;
-    void **q = (void **)r - i - 1;
-    *q = p->m_c;
-    return q;
+    if (r) {
+        void **q = (void **)r - i - 1;
+        *q = p->m_c;
+        return q;
+    }
+    return r;
 }
 
 // 0x004108d0
@@ -268,10 +269,10 @@ struct CUnk004300C0 {
 
 int Func004300C0(CUnk004300C0 &r)
 {
-    CUnk004300C0 *p = &r;
+    CUnk004300C0 &p = r;
     Helper0042FF90();
-    p->Method();
-    return p->m_1e;
+    p.Method();
+    return p.m_1e;
 }
 
 // 0x00407370
@@ -427,7 +428,7 @@ void Func004167E0(int a)
 {
     __int64 v;
     Helper00412DE0(8, &v);
-    Helper0040DDD0(a, v < 0 ? -v : v);
+    Helper0040DDD0(a, v >= 0 ? v : -v);
 }
 
 // 0x00409410
@@ -578,8 +579,7 @@ __declspec(noinline) void *Func0040AE30(void *ppp, int n)
 {
     CNode0040AE30 **pp = (CNode0040AE30 **)ppp;
     CNode0040AE30 *node = *pp;
-    if (!node)
-        return node;
+    if (node) {
     if (n == 1) {
         *pp = node->m_8;
         node->m_8 = 0;
@@ -596,6 +596,8 @@ __declspec(noinline) void *Func0040AE30(void *ppp, int n)
     *pp = next;
     cur->m_8 = (CNode0040AE30 *)Func0040AE30(pp, m);
     return cur;
+    }
+    return node;
 }
 
 // 0x00403930
@@ -635,14 +637,14 @@ void Func00403930(int x, int y)
 void *Func0040AE90(void *pp)
 {
     CNode0040AE30 *p = (CNode0040AE30 *)pp;
-    CNode0040AE30 *next = p->m_8;
+    CNode0040AE30 *volatile next = p->m_8;
     p->m_8 = 0;
     p->m_c = 0;
     for (int i = 1; next; i++) {
         CNode0040AE30 *cur = next;
         next = cur->m_8;
         cur->m_c = p;
-        cur->m_8 = (CNode0040AE30 *)Func0040AE30(&next, i);
+        cur->m_8 = (CNode0040AE30 *)Func0040AE30((void *)&next, i);
         p = cur;
     }
     return p;

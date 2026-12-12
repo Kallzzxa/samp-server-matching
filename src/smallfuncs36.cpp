@@ -82,9 +82,9 @@ extern void Helper004A1768();                   // _except_handler3
 
 int Func004A17F2()
 {
-    CExcReg36 *p = g_pExcChain36;
     int r = 0;
-    if (p->m_4 == (void *)&Helper004A1768 && p->m_8 == p->m_c[3]) {
+    CExcReg36 *p = g_pExcChain36;
+    if (p->m_4 == (void *)&Helper004A1768 && p->m_c[3] == p->m_8) {
         r = 1;
     }
     return r;
@@ -112,7 +112,6 @@ void __stdcall Func004A184A(void *ptr, unsigned int size, int count,
             dtor(ptr);
         }
     } __finally {
-        (void)_reserved[0];
     }
 }
 
@@ -186,7 +185,6 @@ static void Func004A1952(void *frame)
 
 // ---- 0x004a1d62 (call unlock(8) funclet) ----
 #pragma optimize("g", off)
-#pragma optimize("y", on)
 void Func004A1D62()
 {
     Helper004A2804();
@@ -218,11 +216,6 @@ static void Func004A2A13(void *frame)
     Helper0049F49C(*(void **)((char *)frame - 0x20));
 }
 
-// 0x004a334e (__finally funclet of _puts): push esi; push 1
-static void Func004A334E(void *f)
-{
-    Helper0049F4CB(1, f);
-}
 
 // 0x004a383c / 0x004a3900 / 0x004a623c / 0x004a68bf / 0x004a6fa3 /
 // 0x004ac13e: push ebx; call _unlock_fhandle
@@ -267,12 +260,11 @@ static void Func004A5E29(void *frame)
     Helper0049F49C(*(void **)((char *)frame + 8));
 }
 
-// 0x004a6acf (__finally funclet, esi = stream index)
-static void Func004A6ACF(int i)
-{
-    void *e = g_0051CA54[i];
-    Helper0049F4CB(i, e);
-}
+
+struct CFrame36 {
+    void Func004A334E();
+    void Func004A6ACF();
+};
 
 // 0x004a6e98 (__finally funclet of _sopen)
 static void Func004A6E98(int *frame)
@@ -283,10 +275,23 @@ static void Func004A6E98(int *frame)
 }
 #pragma optimize("s", on)
 
+// 0x004a334e (__finally funclet of _puts): push esi; push 1;
+// member form (this in ecx) under /Os for pop-ecx cleanup.
+void CFrame36::Func004A334E()
+{
+    Helper0049F4CB(1, this);
+}
+
+// 0x004a6acf (__finally funclet, esi = stream index); member form.
+void CFrame36::Func004A6ACF()
+{
+    Helper0049F4CB((int)this, g_0051CA54[(int)this]);
+}
+
 // ---- 0x004a2630 / 0x004a2700 (acos/asin FP-stack entries) ----
 // Originals take x in st(0), fst it to a stack slot, classify via
 // 0x004a8a28, then call the core with eax/edx live.
-extern double Helper004A264D(double x);
+extern double Helper004A264D();
 extern double Helper004A271D(double x);
 extern void Helper004A8A28(double x);
 
@@ -294,13 +299,14 @@ extern void Helper004A8A28(double x);
 __declspec(noinline) static double Func004A2630(double x)
 {
     Helper004A8A28(x);
-    return Helper004A264D(x);
+    return Helper004A264D();
 }
 
 __declspec(noinline) static double Func004A2700(double x)
 {
-    Helper004A8A28(x);
-    return Helper004A271D(x);
+    double y = x;
+    Helper004A8A28(y);
+    return Helper004A271D(y);
 }
 #pragma optimize("s", on)
 
@@ -339,12 +345,14 @@ double Func004A271D(double x)
 
 // ---- 0x004a293e (__finally funclet: unlock(8) if changed) ----
 // Original compares [ebp+0x10] against edi.
-void Func004A293E(void *a, void *b)
+#pragma optimize("t", on)
+static void Func004A293E(void *frame, void *cur)
 {
-    if (a != b) {
+    if (((void **)frame)[4] != cur) {
         Helper004A39BA(8);
     }
 }
+#pragma optimize("s", on)
 
 // ---- 0x004afe51 (__finally funclet: unlock(ecx) if changed) ----
 // Original compares [ebp-0x1c] against ecx: static frame pointer
@@ -409,10 +417,18 @@ int Func004A68F0(void *p)
 }
 
 // ---- 0x004a6e53 (_sopen) ----
-struct CUnk004A6B6C {
-    int Call(int *flag, int *fh, const char *name, int oflag,
-             int pmode);
-};
+#pragma optimize("t", on)
+__declspec(noinline) static int Helper004A6B6C(int *flag, int *fh,
+                                               const char *name,
+                                               int oflag, int pmode,
+                                               void *shflag)
+{
+    if (shflag) {
+        return *flag + *fh + name[0] + oflag + pmode;
+    }
+    return *flag + *fh + name[0] + oflag + pmode + 1;
+}
+#pragma optimize("s", on)
 
 extern "C" int _sopen(const char *name, int oflag, int shflag, int pmode)
 {
@@ -420,8 +436,8 @@ extern "C" int _sopen(const char *name, int oflag, int shflag, int pmode)
     int fh;
     int r;
     __try {
-        r = ((CUnk004A6B6C *)shflag)->Call(&flag, &fh, name, oflag,
-                                            pmode);
+        r = Helper004A6B6C(&flag, &fh, name, oflag, pmode,
+                            (void *)shflag);
     } __finally {
         if (flag) {
             Helper004AC340(fh);
@@ -471,7 +487,7 @@ void Func004A89B5(unsigned int *slot)
 }
 
 // ---- 0x004a89cc (qNaN handling: eax = class bits, value in st(0)) ----
-extern double g_004C4510;
+extern volatile double g_004C4510;
 
 #pragma optimize("t", on)
 static int Func004A89CC(int code)
@@ -586,7 +602,7 @@ void Func004A96E9(CExcept36 *pExcept, int flag)
     if (pExcept && pExcept->m_1c->m_4) {
         __try {
             Helper004A139D(pExcept->m_18, pExcept->m_1c->m_4);
-        } __finally {
+        } __except (1) {
         }
     }
 }
@@ -633,20 +649,22 @@ void *CUnk004A974D::Wrap(CExcept36 *pExcept, void *pCatch, int a,
 // ---- 0x004a98a2 (__finally funclet of CallCatchBlock) ----
 // Original reads edi/esi and the parent ebp locals; standalone
 // equivalent takes them as explicit arguments.
-void Func004A98A2(void *pCatch, CExcept36 *pExcept, void *savedCatch,
-                  void *frameInfo, void *saved7c, void *saved80,
-                  int flag, void *result)
+#pragma optimize("t", on)
+static void Func004A98A2(void *frame, CExcept36 *pExcept,
+                         void *pCatch)
 {
-    *(void **)((char *)pCatch - 4) = savedCatch;
-    Helper004A16A3(frameInfo);
-    Helper004A577D()->m_7c = saved7c;
-    Helper004A577D()->m_80 = saved80;
+    *(void **)((char *)pCatch - 4) = ((void **)frame)[-14];
+    Helper004A16A3(((void **)frame)[-15]);
+    Helper004A577D()->m_7c = ((void **)frame)[-16];
+    Helper004A577D()->m_80 = ((void **)frame)[-17];
     if (pExcept->m_0 == (int)0xe06d7363 && pExcept->m_10 == 3 &&
         (pExcept->m_14 == 0x19930520 || pExcept->m_14 == 0x19930521) &&
-        flag == 0 && result != 0 && Helper004A1682(pExcept->m_18)) {
+        ((int *)frame)[-18] == 0 && ((void **)frame)[-8] != 0 &&
+        Helper004A1682(pExcept->m_18)) {
         Helper004A96E9(pExcept, Helper004A17F2());
     }
 }
+#pragma optimize("s", on)
 
 // ---- 0x004ac4ee (___crtInitCritSecAndSpinCount) ----
 extern int g_0051C1F0;
@@ -661,6 +679,7 @@ extern __declspec(dllimport) void *__stdcall Import004B20AC(
 
 extern "C" int __crtInitCritSecAndSpinCount(void *p, int spin)
 {
+    volatile int reserved;
     void *module;
     int r;
     if (!g_0051C5BC) {
@@ -686,21 +705,108 @@ call:
 
 #pragma optimize("t", on)
 
-// Anchor: keep converted static functions emitted. Arguments are
-// variables kept live across calls (constant anchor calls poison
-// the static register-convention choice).
+// Anchors: keep converted static functions emitted. Batch 12:
+// dedicated shaped anchors per funclet family -- the anchor keeps
+// the argument value live in a callee-saved register (esi/ebx) or
+// passes `this` (ecx) so the static convention may assign the
+// funclet argument to the original register. Each ebx copy gets a
+// different anchor shape so CI shows which shape steers the choice.
+struct CAnchor36 {
+    void Esi();
+    void EbxA(int n);
+    void EbxD(int n);
+    void Ecx();
+    void Afe51(int cur);
+    void Catch(void *frame, CExcept36 *pExcept);
+};
+
+void CAnchor36::Esi()
+{
+    Helper0049F49C(this);
+    Func004A23B8(this);
+    Helper0049F49C(this);
+}
+
+void CAnchor36::EbxA(int n)
+{
+    Helper004AC340(n);
+    Func004A383C(n);
+    Helper004AC340(n);
+    Helper004AC340((int)this);
+}
+
+void CAnchor36::EbxD(int n)
+{
+    Helper004AC340((int)this);
+    Func004A68BF(n);
+    Helper004AC340(n);
+    Helper004AC340((int)this);
+}
+
+void CAnchor36::Ecx()
+{
+    Func004A2626(this);
+    Func004A2A13(this);
+    Func004A5B6C(this);
+    Func004A5E29(this);
+    Func004A6E98((int *)this);
+    Func004A293E(this, this);
+}
+
+void CAnchor36::Afe51(int cur)
+{
+    Func004AFE51(this, cur);
+    Helper004A39BA(cur);
+    Helper004A39BA((int)this);
+}
+
+void CAnchor36::Catch(void *frame, CExcept36 *pExcept)
+{
+    Helper004A16A3(frame);
+    Func004A98A2(frame, pExcept, this);
+    Helper004A16A3(frame);
+    Helper004A96E9(pExcept, 0);
+}
+
+void Anchor3900(int n)
+{
+    for (int i = 0; i < n; i++) {
+        Func004A3900(i);
+    }
+}
+
+void Anchor623C(int a, int b)
+{
+    Helper004AC340(a);
+    Func004A623C(a);
+    Helper004AC340(b);
+    Helper004AC340(a);
+}
+
+int Anchor6FA3(int n)
+{
+    Func004A6FA3(n);
+    Func004A6FA3(n);
+    return n;
+}
+
+void AnchorAC13E(int *a, int i)
+{
+    Func004AC13E(a[i]);
+    Func004AC13E(a[i]);
+}
+
 int AnchorSmallfuncs36B(void *f)
 {
-    Func004A23B8(f);
-    Func004A334E(f);
-    Func004A23B8(f);
+    ((CFrame36 *)f)->Func004A334E();
+    ((CFrame36 *)f)->Func004A334E();
     return (int)f;
 }
 
 int AnchorSmallfuncs36C(int i)
 {
-    Func004A6ACF(i);
-    Func004A6ACF(i);
+    ((CFrame36 *)i)->Func004A6ACF();
+    ((CFrame36 *)i)->Func004A6ACF();
     return i;
 }
 
@@ -708,18 +814,6 @@ int AnchorSmallfuncs36(double *x, int n)
 {
     Func004A18F0(x);
     Func004A1952(x);
-    Func004A2626(x);
-    Func004A2A13(x);
-    Func004A383C(n);
-    Func004A3900(n);
-    Func004A623C(n);
-    Func004A68BF(n);
-    Func004A6FA3(n);
-    Func004AC13E(n);
-    Func004A5B6C(x);
-    Func004A5E29(x);
-    Func004A6E98((int *)x);
-    Func004AFE51(x, n);
     *x = Func004A2630(*x);
     *x = Func004A2700(*x);
     *x = Func004A7A10(*x, *x);

@@ -531,15 +531,16 @@ struct CUnk00466080 {
 
 void CUnk00466080::Wrap()
 {
-    unsigned short i = 0;
+    int max;
+    int i = 0;
     g_i004F6348 = 0;
     memset(g_arr004F6350, 0, sizeof(g_arr004F6350));
-    int max = m_30d50;
+    max = m_30d50;
     m_30d54 = 0;
-    for (; (int)i <= max; i++) {
-        if (Get(i)) {
+    for (; (unsigned short)i <= max; i++) {
+        if (Get((unsigned short)i)) {
             CId19 id;
-            g_p004FC438->m_40->GetId(&id, i);
+            g_p004FC438->m_40->GetId(&id, (unsigned short)i);
             int addr = (int)id.m_0;
             int n = g_i004F6348;
             int j = 0;
@@ -1092,8 +1093,7 @@ CUnk0049B060::CUnk0049B060(int a, int b)
 // 0x0046a0c0 (throw exception; orig calls 0x0046a000 directly)
 void Func0046A0C0()
 {
-    CStrExc19 s(g_sz004BB9B4, 0x12);
-    throw CUnk0046A000(s);
+    throw CUnk0046A000(CStrExc19(g_sz004BB9B4, 0x12));
 }
 
 // 0x0046a000 / 0x0049b000 (exception ctor from string)

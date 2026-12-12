@@ -77,15 +77,18 @@ void CUnk0044DD10::Wrap(int v)
 // 0x0044df40 (BitStream write bits)
 void CBit21::Method0044DF40(char *data, int bits, int flag)
 {
+    int offset;
+    unsigned char byte;
     if (bits <= 0)
         return;
     Method0044DC30(bits);
-    int offset = m_0 & 7;
-    unsigned char byte;
+    offset = m_0 & 7;
     while (bits > 0) {
         byte = (unsigned char)*data;
-        if (bits < 8 && (unsigned char)flag)
-            byte = (unsigned char)(byte << (8 - bits));
+        if (bits < 8 && (unsigned char)flag) {
+            int sh = 8 - bits;
+            byte = (unsigned char)(byte << sh);
+        }
         if (offset == 0) {
             m_c[m_0 >> 3] = byte;
         } else {
@@ -94,10 +97,10 @@ void CBit21::Method0044DF40(char *data, int bits, int flag)
                 m_c[(m_0 >> 3) + 1] =
                     (unsigned char)(byte << (8 - offset));
         }
-        if (bits < 8)
-            m_0 += bits;
-        else
+        if (bits >= 8)
             m_0 += 8;
+        else
+            m_0 += bits;
         bits -= 8;
         data++;
     }
@@ -114,8 +117,8 @@ void Func0044E070()
 void CBit21::Method0044E080(unsigned char *data, int bits,
                             unsigned char flag)
 {
+    unsigned char byteMatch = (unsigned char)((flag != 0) - 1);
     int i = (bits >> 3) - 1;
-    unsigned char byteMatch = flag ? 0x00 : 0xff;
     for (; i > 0; i--) {
         if (data[i] == byteMatch) {
             Method0044DE90();
@@ -233,11 +236,17 @@ __declspec(noinline) int CUnk00452300::Wrap(CId21 *key, bool *found)
             goto notfound;
         r = Helper0044FD20(key, &m_0[mid]);
     }
-    *found = true;
-    return mid;
-notfound:
-    *found = false;
-    return lo;
+    {
+        int r = mid;
+        *found = true;
+        return r;
+    }
+notfound:;
+    {
+        int r = lo;
+        *found = false;
+        return r;
+    }
 }
 
 // 0x004538a0 (ID lookup: binary search or linear scan)
@@ -273,7 +282,7 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         return -1;
     }
     for (unsigned int i = 0; i < m_8; i++) {
-        if (m_33c[i].m_0.m_0 && m_33c[i].m_0.m_1.Equal(&id))
+        if (i[m_33c].m_0.m_0 && i[m_33c].m_0.m_1.Equal(&id))
             return i;
     }
     return -1;
@@ -288,8 +297,7 @@ struct CUnk00455190 {
 
 unsigned char CUnk00455190::Wrap()
 {
-    bool v = m_4;
-    return !v;
+    return m_4 == 0;
 }
 
 // 0x0045ae30 (cdecl wrapper over import)
@@ -330,8 +338,7 @@ struct CUnk0045B3B0 {
 
 unsigned char CUnk0045B3B0::Wrap()
 {
-    void *p = m_10;
-    return p == 0;
+    return m_10 == 0;
 }
 
 // 0x0045b660 (ctor: zero three fields, order 4/8/0)
@@ -449,11 +456,18 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     o->m_2c = 0;
     o->m_20 = v;
     o->m_24 = unused;
-    o->m_12 = src->m_12;
-    o->m_10 = src->m_10;
-    o->m_0 = src->m_0;
-    o->m_8 = src->m_8;
-    o->m_c = src->m_c;
+    {
+        unsigned short t12 = src->m_12;
+        unsigned char t10 = src->m_10;
+        unsigned short t0 = src->m_0;
+        int t8 = src->m_8;
+        int tc = src->m_c;
+        o->m_12 = t12;
+        o->m_10 = t10;
+        o->m_0 = t0;
+        o->m_8 = t8;
+        o->m_c = tc;
+    }
     return o;
 }
 
@@ -616,15 +630,17 @@ struct CUnk00463450 : CBase00463450 {
 
 CUnk00463450::CUnk00463450()
 {
-    CObj00463450 *val;
-    int key;
-    key = 0;
-    val = 0;
-    Helper00462DE0((int *)&val, &key);
-    val = new CObj00463450;
-    val->Method0044E700(g_obj004CE240);
-    key = 0;
-    Method004633B0(&key, (int *)&val);
+    struct CPair00463450 {
+        CObj00463450 *val;
+        int key;
+    } pair;
+    pair.key = 0;
+    pair.val = 0;
+    Helper00462DE0((int *)&pair.val, &pair.key);
+    pair.val = new CObj00463450;
+    pair.val->Method0044E700(g_obj004CE240);
+    pair.key = 0;
+    Method004633B0(&pair.key, (int *)&pair.val);
 }
 
 // 0x004636c0 (ctor: member subobject ctor at +0)
@@ -705,15 +721,16 @@ struct CUnk00465320 {
 
 void CUnk00465320::Wrap()
 {
-    int *p = (int *)((char *)this + 0xf46280);
-    int i = 2000;
     int zero = 0;
+    int i = 2000;
+    int *p = (int *)((char *)this + 0xf46280);
+    int j;
     do {
         p[-0x1f40 / 4] = zero;
         p[0] = zero;
         p[-0x7a5080 / 4] = zero;
         int *q = p - 0xf46280 / 4;
-        int j = 1000;
+        j = 1000;
         do {
             q[0] = zero;
             q[0x7a3140 / 4] = zero;

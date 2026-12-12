@@ -108,9 +108,8 @@ extern void Helper004031D0(CArg004061F0 *p, int *out);
 
 int Wrap004061F0(int a, CArg004061F0 *p)
 {
-    int local;
     int b = p->m_4;
-    local = 0;
+    int local = 0;
     if (!Helper00403100(a, b, &p)) {
         Helper004031D0(p, &local);
     }
@@ -126,7 +125,8 @@ int Wrap00411490(int dummy, int a, int b, int c, int d)
     if (result) {
         return result;
     }
-    return a - c;
+    a -= c;
+    return a;
 }
 
 // 0x004091c0
@@ -198,7 +198,7 @@ struct CUnk0044E8E0 {
 
 void CUnk0044E8E0::Wrap(CObj0044E8E0 *p, int stride, int count, Fn0044E8E0 fn)
 {
-    for (int i = 0; i < count; i++) {
+    while (count-- > 0) {
         fn(p);
         p = (CObj0044E8E0 *)((char *)p + stride);
     }
@@ -341,10 +341,9 @@ int Wrap00437360(CArg00437360 *p, int a, int b, int c, int d, int e, int f,
                  int g)
 {
     int result;
-    Helper00407E50(p->m_44),
-        result = Helper00433740(p, a, b, c, d, e, f, g)->Helper2(),
-        Helper00407E90(p->m_44);
-    return result;
+    return Helper00407E50(p->m_44),
+           result = Helper00433740(p, a, b, c, d, e, f, g)->Helper2(),
+           Helper00407E90(p->m_44), result;
 }
 
 // 0x0040ade0
@@ -821,6 +820,8 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     m_c++;
     CNode00482F40 *node = (CNode00482F40 *)operator new(0x11b);
     Helper004A1970((char *)node, name, 0xff);
+    local.m_0 = m_c;
+    local.m_4 = node;
     node->m_107 = b;
     node->m_ff = a;
     node->m_103 = a;
@@ -828,8 +829,6 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
-    local.m_0 = m_c;
-    local.m_4 = node;
     Helper(&local.m_8, &local);
     return m_c;
 }
@@ -851,8 +850,7 @@ void CUnk00492E40::Wrap(unsigned char idx, char *str)
             str[0x1f] = 0;
         }
         Helper();
-        char *dst = &m_sz[idx][0];
-        strcpy(dst, str);
+        strcpy(m_sz[idx], str);
     }
 }
 
@@ -1107,17 +1105,19 @@ extern CGlobal00475D30 *g_p00475D30;
 
 int Wrap00475D30(int dummy, CArg00475D30 *p)
 {
-    if (!g_p00475D30->GetPlayer(p->m_w8)) {
+    unsigned short w = p->m_w8;
+    int id = w;
+    if (!g_p00475D30->GetPlayer(id)) {
         return 0;
     }
     if (!g_p00475D30->m_18) {
         return 0;
     }
     if (p->m_b4 >= 0x80) {
-        ((CObj00475D30 *)0)->Helper(p->m_w8);
+        ((CObj00475D30 *)0)->Helper(id);
         return 1;
     }
-    g_p00475D30->m_18->m_pp[p->m_b4]->Helper(p->m_w8);
+    g_p00475D30->m_18->m_pp[p->m_b4]->Helper(id);
     return 1;
 }
 
@@ -1148,20 +1148,23 @@ struct CUnk00453A50 {
 
 void *CUnk00453A50::Wrap(int a, unsigned short b)
 {
-    CObj00453A50 *obj = Helper(CId00453A50(a, b), 1, 1);
+    CId00453A50 id(a, b);
+    CObj00453A50 *obj = Helper(id, 1, 1);
     if (!obj) {
         return 0;
     }
     void *result = 0;
     int best = 0xffff;
+    int i = 0;
     CItem00453A50 *item = obj->m_items;
-    for (int i = 0; i < 5; i++, item++) {
-        if (item->m_w0 == 0xffff) {
+    for (; i < 5; i++, item++) {
+        unsigned short w = item->m_w0;
+        if (w == 0xffff) {
             break;
         }
-        if (item->m_w0 < best) {
+        if (w < best) {
             result = item->m_4;
-            best = item->m_w0;
+            best = w;
         }
     }
     return result;
@@ -1377,12 +1380,12 @@ extern __declspec(dllimport) void __stdcall Import00409751(int a, int b, int c,
 
 int Wrap00409750(CArg00409750 *p, int *out)
 {
+    int result = 1;
     if (p->m_bc >= 2) {
-        int value = 1;
-        *out = value;
+        *out = result;
         return 0;
     }
-    int result = Import00409750(p->m_8, g_counter00409750 + 1, 0, 1, 0);
+    result = Import00409750(p->m_8, g_counter00409750 + 1, 0, 1, 0);
     if (result) {
         Import00409751(p->m_8, g_counter00409750 + 1, 0, 1, 0);
     }
@@ -1666,8 +1669,7 @@ unsigned char CUnk00492DC0::Wrap(unsigned char idx, char *str)
     if (idx >= 2) {
         return (unsigned char)-1;
     }
-    unsigned int i = idx;
-    unsigned char count = m_b1352[i];
+    unsigned char count = m_b1352[idx];
     if (count >= 0x20) {
         return (unsigned char)-1;
     }
@@ -1675,8 +1677,8 @@ unsigned char CUnk00492DC0::Wrap(unsigned char idx, char *str)
         str[0x1f] = 0;
     }
     Helper();
-    strcpy(m_sz[count][i], str);
-    m_b1352[i]++;
+    strcpy(m_sz[count][idx], str);
+    m_b1352[idx]++;
     return count;
 }
 
@@ -1746,16 +1748,8 @@ int CUnk0045BE10::Wrap(int *out)
     if (m_b708) {
         return 0;
     }
-    unsigned int count;
-    if (m_10 <= m_14) {
-        count = m_14 - m_10;
-    } else {
-        count = m_18 - m_10 + m_14;
-    }
-    if (count > 0) {
-        unsigned int next = m_10 + 1;
-        m_10 = next;
-        if (next == m_18) {
+    if ((m_10 <= m_14 ? m_14 - m_10 : m_18 - m_10 + m_14) > 0) {
+        if (++m_10 == m_18) {
             m_10 = 0;
         }
         CNode0045BE10 *node = m_c[(m_10 ? m_10 : m_18) - 1];
@@ -1852,14 +1846,11 @@ void CUnk0044EAF0::Clear()
         m_4 = next;
         if (next == m_c) {
             m_4 = 0;
-            p = m_0[m_c - 1];
-            operator delete(p);
+            operator delete(p = m_0[m_c - 1]);
         } else if (!next) {
-            p = m_0[m_c - 1];
-            operator delete(p);
+            operator delete(p = m_0[m_c - 1]);
         } else {
-            p = m_0[next - 1];
-            operator delete(p);
+            operator delete(p = m_0[next - 1]);
         }
     }
 }
@@ -1928,9 +1919,9 @@ int CUnk004903A0::Compare(unsigned int pos, unsigned int count,
         count = available;
     }
     if (count) {
+        const char *s = m_0.c_str() + pos;
         unsigned int len = count < n ? count : n;
-        const char *s = m_0.c_str();
-        int result = memcmp(s + pos, str, len);
+        int result = memcmp(s, str, len);
         if (result) {
             return result;
         }
@@ -1968,8 +1959,9 @@ CUnk00469A00 *CUnk00469A00::Erase(unsigned int pos, unsigned int count)
         count = available;
     }
     if (count > 0) {
-        memmove(m_0.data() + pos, m_0.data() + pos + count,
-                available - count);
+        char *src = m_0.data() + pos + count;
+        char *dst = m_0.data() + pos;
+        memmove(dst, src, available - count);
         m_0.m_14 -= count;
         m_0.data()[m_0.m_14] = 0;
     }
@@ -2030,9 +2022,9 @@ extern void *Helper0049F654(unsigned int size);
 void CUnk0044DC30::Reserve(int bits)
 {
     if (bits > 0) {
-        int capacity = m_0 + bits;
+        int capacity = bits + m_0;
         if (capacity > 0) {
-            if (((m_4 - 1) & ~7) < ((capacity - 1) & ~7)) {
+            if (((capacity - 1) & ~7) > ((m_4 - 1) & ~7)) {
             capacity *= 2;
             int bytes = (capacity + 7) >> 3;
             if (m_c == m_buf) {
@@ -2247,9 +2239,9 @@ static void *Func00416450(void *a, void *b)
     return ret;
 }
 
-int Anchor7G1(void *p)
+int Anchor7G1(void *p, void *q)
 {
-    return Func00416450(p, p) != 0;
+    return Func00416450(p, q) != 0;
 }
 
 static __declspec(noinline) void *Helper00416430(void *a, void *b, void *c)

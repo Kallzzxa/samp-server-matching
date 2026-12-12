@@ -443,7 +443,8 @@ struct CUnk00464950 {
 
 CUnk00464950 *CUnk00464950::Wrap()
 {
-    memset(m_4000.m, 0, sizeof(m_4000.m));
+    int *p = m_4000.m;
+    memset(p, 0, sizeof(m_4000.m));
     return this;
 }
 
@@ -616,10 +617,11 @@ struct CElem0045BDC0 {
 
 int Func0045BDC0(unsigned short *key, void **elem)
 {
+    int k = *key;
     CSub0045BDC0 *s = &((CElem0045BDC0 *)*elem)->m_8;
-    if (*key < (*s->Get(0))->m_14)
+    if (k < (*s->Get(0))->m_14)
         return -1;
-    return *key != (*s->Get(0))->m_14;
+    return k != (*s->Get(0))->m_14;
 }
 
 // 0x00465820
@@ -958,7 +960,7 @@ int Func00468D50(const char *a, const char *b, unsigned int n)
 {
     if (!n)
         return 0;
-    do {
+    while (n--) {
         unsigned char a0 = (unsigned char)*a;
         char ca = (char)Helper00468C60(a0);
         char cb = (char)Helper00468C60((unsigned char)*b);
@@ -969,7 +971,7 @@ int Func00468D50(const char *a, const char *b, unsigned int n)
         a++;
         if (!a0)
             return 0;
-    } while (--n);
+    }
     return 0;
 }
 

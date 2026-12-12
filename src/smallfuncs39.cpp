@@ -2214,8 +2214,9 @@ struct CUnk00464A80 {
 
 void CUnk00464A80::Wrap(unsigned short id, int to, unsigned int color)
 {
+    int x;
     CBit00464A80 bs;
-    int x = id;
+    x = id;
     bs.Write((char *)&x, 16, 1);
     CElem00464A80 *e = &m_0[id];
     x = e->m_0;
@@ -2260,8 +2261,9 @@ struct CUnk00464BD0 {
 
 void CUnk00464BD0::Wrap(unsigned short id, unsigned int color)
 {
+    int x;
     CBit00464BD0 bs;
-    int x = id;
+    x = id;
     bs.Write((char *)&x, 16, 1);
     CElem00464BD0 *e = &m_0[id];
     x = e->m_0;

@@ -373,6 +373,7 @@ static __declspec(noinline) void __fastcall Helper00460B10(CUnk00462940 *p)
     p->m_1c = p->m_18;
 }
 
+#pragma optimize("g", off)
 CUnk00462940::CUnk00462940() throw()
 {
     Helper00460B10(this);

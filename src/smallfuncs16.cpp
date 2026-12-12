@@ -45,8 +45,8 @@ void Func00407DA0()
 // 0x00408340 (NaN check: returns 1 iff x != x)
 int Func00408340(volatile double x)
 {
-    volatile double y = x;
-    return x != y;
+    double y = x;
+    return y != x;
 }
 
 // 0x00401a80 (tag lookup: search 4 tag ids at +0x2c, values at +0x3c)
@@ -145,10 +145,10 @@ extern __declspec(dllimport) int __stdcall Import004B2058(
 
 void *Func004092D0(char *s)
 {
-    void *buf;
     char *str = s;
     int cp = Import004B205C() == 0;
     int len = Import004B2054(cp, 0, str, -1, 0, 0);
+    void *buf;
     len *= 2;
     buf = Helper0049F654(len * 2);
     if (buf) {
@@ -162,10 +162,9 @@ void *Func004092D0(char *s)
 
 void *Func00409340(unsigned short *s)
 {
-    int len;
     unsigned short *str = s;
     int cp = Import004B205C() == 0;
-    len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
+    int len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
     void *buf = Helper0049F654(len);
     if (buf) {
         if (!Import004B2058(cp, 0, str, -1, buf, len, 0, 0)) {
@@ -207,8 +206,8 @@ extern int Helper0049F1BE(unsigned short *s);
 int Func00403610(void *amx, int *addr, int **phys, char *str, int pack,
                  int useWchar)
 {
-    int *ptr;
     unsigned int len;
+    int *ptr;
     if (useWchar) {
         len = Helper0049F1BE((unsigned short *)str);
     } else {
@@ -218,8 +217,7 @@ int Func00403610(void *amx, int *addr, int **phys, char *str, int pack,
     if (pack) {
         len = (len + 3) >> 2;
     }
-    int err = Helper00403150(amx, len, addr, &ptr);
-    if (err) {
+    if (int err = Helper00403150(amx, len, addr, &ptr)) {
         return err;
     }
     if (phys) {
@@ -293,12 +291,11 @@ extern int __fastcall Helper00401B20(short dummy, char *name, void *list,
 
 int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
 {
-    int count;
-    void *lst = list;
-    CInner00401BA0 *inner = s->m_0;
-    count = (inner->m_28 - inner->m_24) / inner->m_a;
-    char *p = (char *)inner + inner->m_24;
     int err = 0;
+    CInner00401BA0 *inner = s->m_0;
+    void *lst = list;
+    int count = (inner->m_28 - inner->m_24) / inner->m_a;
+    char *p = (char *)inner + inner->m_24;
     if (count > 0) {
         do {
             if (!*(int *)p) {
@@ -477,13 +474,15 @@ void Func0040FFE0(int a, CUnk0040FFE0 *s, int b, int c)
     s->m_c = Helper00422300(a, s->m_c, b, c);
     Func0040FFE0(a, s->m_1c, b, c);
     CList0040FFE0 *list = s->m_8;
-    int count;
-    if (list && (count = list->m_0) > 0) {
-        CElem0040FFE0 *p = list->m_18;
-        do {
-            Func0040FFE0(a, p->m_0, b, c);
-            p++;
-        } while (--count);
+    if (list) {
+        int count = list->m_0;
+        if (count > 0) {
+            CElem0040FFE0 *p = list->m_18;
+            do {
+                Func0040FFE0(a, p->m_0, b, c);
+                p++;
+            } while (--count);
+        }
     }
 }
 

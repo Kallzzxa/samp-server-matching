@@ -431,18 +431,20 @@ void Func00452AA0(unsigned int *out)
 void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 {
     unsigned int tmp[16];
+    unsigned int *mult = b;
     memcpy(tmp, a, 64);
     memset(out, 0, 64);
-    BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
+    BIGMUL24(out, mult, tmp, 16, Helper004513E0, Helper004516C0)
 }
 
 // 0x00453390 (out[8] = a[8] * b[8])
 void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
 {
     unsigned int tmp[8];
+    unsigned int *mult = b;
     memcpy(tmp, a, 32);
     memset(out, 0, 32);
-    BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
+    BIGMUL24(out, mult, tmp, 8, Helper004511E0, Helper00451180)
 }
 
 // ---- modular-arithmetic wrappers ----
@@ -487,9 +489,25 @@ loop:
 // 0x004544e0
 void Func004544E0(unsigned int *a, unsigned int *out)
 {
-    unsigned int x[8] = {0, 0, 0, 0, 1, 0, 0, 0};
-    unsigned int y[8] = {a[0], a[1], a[2], a[3], 0, 0, 0, 0};
     unsigned int r[8];
+    unsigned int y[8];
+    unsigned int x[8];
+    x[0] = 0;
+    x[1] = 0;
+    x[2] = 0;
+    x[3] = 0;
+    x[4] = 1;
+    x[5] = 0;
+    x[6] = 0;
+    x[7] = 0;
+    y[0] = a[0];
+    y[1] = a[1];
+    y[2] = a[2];
+    y[3] = a[3];
+    y[4] = 0;
+    y[5] = 0;
+    y[6] = 0;
+    y[7] = 0;
     Helper004528C0(x, y, r);
     *(CBig4_24 *)out = *(CBig4_24 *)r;
 }
@@ -666,12 +684,14 @@ void CUnk0045B670::Wrap(void **val)
         m_0 = 1;
         m_8 = m_4;
     } else if (m_0 == 1) {
-        m_8 = (CNode0045B670 *)Helper004A12F1(0xc);
-        m_4->m_8 = m_8;
-        m_4->m_4 = m_8;
-        m_8->m_4 = m_4;
-        m_8->m_8 = m_4;
-        m_8->m_0 = *val;
+        CNode0045B670 *node =
+            (CNode0045B670 *)Helper004A12F1(0xc);
+        m_8 = node;
+        m_4->m_8 = node;
+        m_4->m_4 = node;
+        node->m_4 = m_4;
+        node->m_8 = m_4;
+        node->m_0 = *val;
         m_0 = 2;
         m_8 = m_4;
     } else {
@@ -949,7 +969,11 @@ int Func0048EAD0(CUnk0048EAD0 *s, unsigned char *out,
     unsigned int dict = s->m_8c;
     *size = 5;
     out[0] = (s->m_50 * 5 + s->m_4c) * 9 + s->m_48;
-    if (dict < 0x400000) {
+    if (dict >= 0x400000) {
+        if (dict < 0xfff00000) {
+            dict = (dict + 0xfffff) & 0xfff00000;
+        }
+    } else {
         unsigned int i = 11;
         do {
             if (dict <= (2u << i)) {
@@ -961,8 +985,6 @@ int Func0048EAD0(CUnk0048EAD0 *s, unsigned char *out,
                 break;
             }
         } while (++i <= 0x1e);
-    } else if (dict < 0xfff00000) {
-        dict = (dict + 0xfffff) & 0xfff00000;
     }
     out[2] = (unsigned char)(dict >> 8);
     out[1] = (unsigned char)dict;

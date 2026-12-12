@@ -27,8 +27,8 @@ extern "C" void *_alloca(unsigned int size);
 static double Helper0041FD20(void *p);
 static double Helper0041FC90(void *p);
 static int Helper00415B70(int mode, void *p);
-static int Helper0040D620(int a, void *p); // eax=a, ecx=p
-extern void Helper0040D330(void *a, void *b);
+static int Helper0040D620(void *self, int a, void *p); // ecx=self, eax=a, p stack
+static void Helper0040D330(void *mem, int n); // esi=mem, edi=n
 extern void Helper00416F40(void);
 extern void Helper00408130(void *a, void *b);
 extern int Helper00417BF0(void *p, int a, int b, int *out);
@@ -37,15 +37,15 @@ static void Helper0040D360(void *p, __int64 v); // esi=p, v on stack
 extern void Helper0040D250(void *p);
 static void *Helper0040D020(void *p); // eax=p
 static void *Helper0040BA50(void *p); // eax=p
-static int Helper00408070(void *a, void *p); // eax=a, ecx=p
+static int Helper00408070(void *p, void *a); // ecx=p, eax=a
 static int Helper0040E2B0(void); // static: preserves edx at call site
 extern void Helper00415640(void *local, void *p);
 static char *Helper00406170(int idx, int *cells); // eax=idx, edx=cells
 extern void __fastcall Helper00408FA0(void *p);
-extern int __stdcall Helper00407AF0(void *local, int mode, void *b,
-                                     void *c); // a in eax
-extern int __stdcall Helper00407AD0(void *local, int mode, void *b,
-                                     void *c); // a in eax
+static int Helper00407AF0(void *a, void *local, int mode, void *b,
+                          void *c); // eax=a, rest stack
+static int Helper00407AD0(void *a, void *local, int mode, void *b,
+                          void *c); // eax=a, rest stack
 static void *Helper00408F80(void *p); // eax=p
 static void Helper0040E390(int v);
 static void Helper00415610(short dummy, short dummy2, void *p);
@@ -71,22 +71,21 @@ struct COut00404A00 {
 };
 extern void Helper0049F666(void *p);
 extern char *Helper0049FC99(char *dst, void *src);
-static char *Helper00405120(int *cells, void *f, int utf8); // eax=cells
+static char *Helper00405120(void *b, int *cells, int utf8); // eax=b, esi=cells
 extern int Helper00403350(char *buf, int *cells, int pack,
                            unsigned int size);
 static int Helper004053D0(char *buf, char *path, int size); // eax=buf
 extern int Helper004A022C(char *path);
 extern int Helper004A6AFB(char *path, int a);
-static void *Helper00412930(int size, void *p);
+static void *Helper00412930(void *p, int size); // esi=p, ecx=size
 extern void *Helper004128E0(void *p, int size);
 static void Helper0040BAA0(void *b, void *a, int size, int flag,
                            void *e); // eax=b, ecx=a, edx=size
 
 extern __declspec(dllimport) int __cdecl Import004CA14C(void *p);
 extern __declspec(dllimport) int __stdcall Import004B2224(int v);
-extern __declspec(dllimport) int __stdcall Import004B206C(void *a,
-                                                           int *c,
-                                                           int d);
+extern __declspec(dllimport) int __stdcall Import004B206C(void *a, void *b,
+                                                           int *c, int d);
 extern __declspec(dllimport) int __stdcall Import004B2074(void *p);
 extern __declspec(dllimport) void __stdcall Import004B20C0(void *p);
 extern __declspec(dllimport) int __stdcall Import004B20BC(void);
@@ -162,7 +161,7 @@ struct CUnk0040D680 {
 
 int __cdecl CUnk0040D680::Method0040D680(int a)
 {
-    return Helper0040D620(a, m_c);
+    return Helper0040D620(this, a, m_c);
 }
 
 // 0x0040ddf0
@@ -173,22 +172,20 @@ struct CUnk0040DDF0 {
 
 void Func0040DDF0(CUnk0040DDF0 *a, void *b)
 {
-    Helper0040D330(&a->m_8, b);
+    Helper0040D330(&a->m_8, (int)b);
 }
 
 // 0x004106a0 (esi carried the second pointer in the original)
-void Func004106A0(void *a, void *b)
+static void Func004106A0(void *a, void *b)
 {
-    void *bb = b;
     Helper00416F40();
-    Helper00408130(a, bb);
+    Helper00408130(a, b);
 }
 
 // 0x00418ae0 (edx + stack, second stack slot passed by address)
 static int Func00418AE0(short dummy, short dummy2, void *p, int a, int b)
 {
-    int aa = a;
-    return Helper00417BF0(p, 1, aa, &b);
+    return Helper00417BF0(p, 1, a, &b);
 }
 
 // 0x0040a5d0 (walk m_1c chain copying each link into m_8, then tail)
@@ -255,7 +252,7 @@ struct CUnk004080B0 {
 
 int __fastcall Func004080B0(CUnk004080B0 *p, void *a)
 {
-    if (Helper00408070(a, p))
+    if (Helper00408070(p, a))
         return p->m_e8;
     return Import004CA14C(a);
 }
@@ -263,7 +260,7 @@ int __fastcall Func004080B0(CUnk004080B0 *p, void *a)
 // 0x0040b480 (local slot seeded with ecx, local returned)
 extern void __stdcall Helper0040A180(void *a, int b, int *out);
 // this (b->m_a4) in ebx, a also in ecx
-static void Helper0040A180B(void *a, int b, int *out, void *sub);
+static void Helper0040A180B(void *sub, void *a, int b, int *out);
 
 struct CUnk0040B480 {
     char _pad[0xa4];
@@ -273,10 +270,7 @@ struct CUnk0040B480 {
 int __fastcall Func0040B480(void *a, CUnk0040B480 *b)
 {
     int local = (int)a;
-    void *sub = b->m_a4;
-    Helper0040A180(a, 0, &local);
-    if (sub)
-        return local;
+    Helper0040A180B(b->m_a4, a, 0, &local);
     return local;
 }
 
@@ -311,7 +305,7 @@ int Func0040B0A0(void *a, void *b, void *c)
     int local;
     Helper00408FA0(&local);
     int r = (int)a;
-    r = Helper00407AF0(&local, 4, b, c);
+    r = Helper00407AF0(a, &local, 4, b, c);
     return r;
 }
 
@@ -324,9 +318,8 @@ struct CUnk0040B8C0 {
 int __fastcall Func0040B8C0(void *a, CUnk0040B8C0 *b)
 {
     volatile int local = (int)a;
-    void *sub = b->m_a4;
     local = 0;
-    Helper0040A180B(a, 0, (int *)&local, sub);
+    Helper0040A180B(b->m_a4, a, 0, (int *)&local);
     return local;
 }
 
@@ -446,7 +439,7 @@ int Func0040B060(void *a, void *b, void *c, void **out)
 {
     int local;
     int r = (int)a;
-    r = Helper00407AD0(&local, 4, b, c);
+    r = Helper00407AD0(a, &local, 4, b, c);
     if (!r)
         *out = Helper00408F80(&local);
     return r;
@@ -455,13 +448,11 @@ int Func0040B060(void *a, void *b, void *c, void **out)
 // 0x00408010 (saved callback in g_004ED540, re-entrancy guard)
 void Func00408010(void *a)
 {
-    void *saved;
     int (__cdecl *fn)(void *, __int64, void *) = g_004ED540;
     if (!fn)
         return;
-    __int64 v = 0;
-    v = Helper00407390(0);
-    saved = g_004ED544;
+    __int64 v = Helper00407390(0);
+    void *saved = g_004ED544;
     g_004ED540 = 0;
     Helper00407E90(g_004ED530);
     fn(saved, v, a);
@@ -480,9 +471,9 @@ struct CUnk00404A00 {
 
 int COut00404A00::Method00404A00(void *amx, CUnk00404A00 *b)
 {
-    void *outLocal = this;
     int result = 0;
     CUnk00404A00 *bOld = b;
+    void *outLocal = this;
     Helper00403100(amx, (int)b->m_8, (int *)&b);
     void *str = Helper004047D0();
     void *node = Helper00404530((void *)&g_004ED050, bOld->m_4,
@@ -505,13 +496,14 @@ struct CUnk00409600 {
 
 int Func00409600(CUnk00409600 *a, void *b, int c)
 {
-    int local;
     int result = 0;
     CUnk00409600 *aa = a;
+    int local;
     int err;
-    int (__stdcall *getErr)(void) = g_004B2068;
+    int (__stdcall *getErr)(void);
     local = c & 0x7fffffff;
-    int r = Import004B206C(aa->m_8, &local, 0);
+    int r = Import004B206C(aa->m_8, b, &local, 0);
+    getErr = g_004B2068;
     if (r == -1) {
         err = getErr();
         if (err)
@@ -529,20 +521,17 @@ fail:
 static void *Func00401B20(short dummy, short dummy2, char *name,
                            char **list, int count)
 {
+    int i = 0;
     char **lst = list;
     if (!lst[0])
         return 0;
-    for (int i = 0;;) {
-        if (i < count || count == -1) {
-            if (strcmp(name, lst[i * 2]) == 0)
-                return lst[i * 2 + 1];
-            char *next = lst[i * 2 + 2];
-            i++;
-            if (!next)
-                return 0;
-        } else {
+    for (;; i++) {
+        if (i >= count && count != -1)
             return 0;
-        }
+        if (strcmp(name, lst[i * 2]) == 0)
+            return lst[i * 2 + 1];
+        if (!lst[i * 2 + 2])
+            return 0;
     }
 }
 
@@ -555,20 +544,20 @@ struct CUnk004056E0 {
 
 char *Func004056E0(void *amx, CUnk004056E0 *b)
 {
-    int len;
     char *result = 0;
     CUnk004056E0 *bOld = b;
     int addr = b->m_8;
+    unsigned int len;
     Helper00403100(amx, addr, (int *)&b);
-    Helper004031D0(b, &len);
+    Helper004031D0(b, (int *)&len);
     if (!len)
-        return 0;
+        return result;
     if (*(unsigned int *)b > 0xffffff) {
         char *buf = (char *)_alloca(len + 1);
         if (buf)
             result = Helper0049FC99(buf, bOld->m_4);
     } else {
-        result = Helper00405120((int *)bOld->m_4, 0, 1);
+        result = Helper00405120(b, (int *)bOld->m_4, 1);
     }
     return result;
 }
@@ -593,12 +582,10 @@ int Func00409D30(void *dummy, unsigned int len, void *buf)
     }
     if (len - n >= 8) {
         Import004B20B4(local);
-        struct CPair00409D30 {
-            int m_0;
-            int m_4;
-        };
-        *(CPair00409D30 *)((char *)buf + n) =
-            *(CPair00409D30 *)local;
+        int a = *(int *)local;
+        int b = *(int *)(local + 4);
+        *(int *)((char *)buf + n) = a;
+        *(int *)((char *)buf + n + 4) = b;
         n += 8;
     }
     return n;
@@ -612,15 +599,16 @@ struct CUnk00405AE0 {
 
 unsigned char Func00405AE0(void *amx, CUnk00405AE0 *b)
 {
-    int len;
     int result = 1;
+    int len;
     Helper00403100(amx, b->m_4, (int *)&b);
     Helper004031D0(b, &len);
     if (len > 0) {
-        char *buf = (char *)_alloca(len + 1);
+        int n = len + 1;
+        char *buf = (char *)_alloca(n);
         if (buf) {
             char path[0x104];
-            Helper00403350(buf, (int *)b, 0, len + 1);
+            Helper00403350(buf, (int *)b, 0, n);
             int rr = Helper004053D0(buf, path, 0x104);
             if (rr)
                 result = Helper004A022C(path);
@@ -636,15 +624,16 @@ struct CUnk00405A40 {
 
 unsigned char Func00405A40(void *amx, CUnk00405A40 *b)
 {
-    int len;
     int result = 1;
+    int len;
     Helper00403100(amx, b->m_4, (int *)&b);
     Helper004031D0(b, &len);
     if (len > 0) {
-        char *buf = (char *)_alloca(len + 1);
+        int n = len + 1;
+        char *buf = (char *)_alloca(n);
         if (buf) {
             char path[0x104];
-            Helper00403350(buf, (int *)b, 0, len + 1);
+            Helper00403350(buf, (int *)b, 0, n);
             int rr = Helper004053D0(buf, path, 0x104);
             if (rr)
                 result = Helper004A6AFB(path, 0);
@@ -668,11 +657,11 @@ static void *Func004129A0(short dummy, short dummy2, int size,
     void *result = 0;
     if (!busy) {
         if (!b)
-            return Helper00412930(size, a);
-        if (Helper00408070(b, a)) {
+            return Helper00412930(a, size);
+        if (Helper00408070(a, b)) {
             if (size <= a->m_e8)
                 return b;
-            result = Helper00412930(size, a);
+            result = Helper00412930(a, size);
             if (result) {
                 memcpy(result, b, a->m_e8);
                 Helper00408130(a, b);
@@ -775,6 +764,7 @@ int Anchor20F4(void *p, int i)
             (Func004129A0((short)i, (short)i, i, (CUnk004129A0 *)p,
                           p) != 0);
     Func0040A5D0((short)i, (short)i, (CNode0040A5D0 **)p);
+    Func004106A0(p, p);
     Func0040A110((short)i, (short)i, (CUnk0040A110 *)p, i, i, i, i, i);
     return r;
 }
@@ -801,10 +791,52 @@ static __declspec(noinline) int Helper00415B70(int mode, void *p)
     Helper00415640(&local, p);
     return local.m_8;
 }
-static __declspec(noinline) int Helper0040D620(int a, void *p) { return 0; }
-static __declspec(noinline) void Helper0040A530(void *p) {}
-static __declspec(noinline) void * Helper0040D020(void *p) { return 0; }
-static __declspec(noinline) void * Helper0040BA50(void *p) { return 0; }
+static __declspec(noinline) int Helper0040D620(void *self, int a, void *p)
+{
+    if (a < ((int *)self)[0xc / 4]) {
+        int *arr = (int *)((void **)self)[0x14 / 4];
+        arr[a * 5 + 2] = (int)p;
+    }
+    return a;
+}
+static __declspec(noinline) int Helper00407AF0(void *a, void *local,
+                                               int mode, void *b, void *c)
+{
+    typedef int (__cdecl *Fn)(void *, void *, int, void *, void *);
+    return ((Fn *)a)[3](a, local, mode, b, c);
+}
+static __declspec(noinline) int Helper00407AD0(void *a, void *local,
+                                               int mode, void *b, void *c)
+{
+    typedef int (__cdecl *Fn)(void *, void *, int, void *, void *);
+    return ((Fn *)a)[2](a, local, mode, b, c);
+}
+static __declspec(noinline) void Helper0040A530(void *p)
+{
+    if (p) {
+        Helper00407E90(p);
+        *(void **)((char *)p + 8) = 0;
+    }
+}
+static __declspec(noinline) void Helper0040D330(void *mem, int n)
+{
+    char *p = (char *)mem;
+    Helper0040D250(p);
+    *(unsigned short *)(p + 0x1c) = 0x4010;
+    p[0x1e] = 4;
+    *(int *)(p + 0x18) = 0;
+    p[0x1f] = 1;
+    *(int *)p = n < 0 ? 0 : n;
+}
+static __declspec(noinline) void * Helper0040D020(void *p)
+{
+    void *q = *(void **)((char *)p + 4);
+    return *(void **)q;
+}
+static __declspec(noinline) void * Helper0040BA50(void *p)
+{
+    return (char *)p + 0xa8;
+}
 static __declspec(noinline) char * Helper00406170(int idx, int *cells) { return 0; }
 static __declspec(noinline) void * Helper00408F80(void *p) { return 0; }
 static __declspec(noinline) void Helper0040E390(int v) {}
@@ -815,11 +847,45 @@ static __declspec(noinline) int Helper0040BD90(int v)
 {
     return (unsigned int)(v + 0x21) >> 0xc;
 }
-static __declspec(noinline) int Helper0040E4C0(void *p, int flags) { return 0; }
-static __declspec(noinline) int Helper00407390(int idx) { return 0; }
-static __declspec(noinline) void * Helper00404530(void *g, void *a, void *b, void **out) { return 0; }
-static __declspec(noinline) char * Helper00405120(int *cells, void *f, int utf8) { return 0; }
-static __declspec(noinline) int Helper004053D0(char *buf, char *path, int size) { return 0; }
+static __declspec(noinline) int Helper0040E4C0(void *p, int flags)
+{
+    char *c = (char *)p;
+    if (!(flags & 1))
+        return 0x30;
+    if (*(void **)(c + 8) || *(void **)(c + 0xc) ||
+        *(void **)(c + 0x14) || *(void **)(c + 0x10))
+        return 0x1018;
+    return 0x2008;
+}
+extern int g_arr004ED420[];
+static __declspec(noinline) int Helper00407390(int idx)
+{
+    return g_arr004ED420[idx];
+}
+static __declspec(noinline) void *Helper00404530(void *g, void *a, void *b,
+                                                 void **out)
+{
+    if (((void **)g)[2])
+        Helper00407E90(g);
+    *out = b;
+    return a;
+}
+static __declspec(noinline) char *Helper00405120(void *b, int *cells,
+                                                 int utf8)
+{
+    int n = *cells;
+    Helper00407E90(b);
+    if (utf8 && n)
+        return (char *)cells + n;
+    return (char *)b;
+}
+static __declspec(noinline) int Helper004053D0(char *buf, char *path,
+                                               int size)
+{
+    if (buf[0])
+        Helper00407E90(buf);
+    return path[0] + size;
+}
 static __declspec(noinline) void Helper0040BAA0(void *b, void *a, int size, int flag,
                            void *e) {}
 
@@ -832,7 +898,7 @@ struct CUnk00408070 {
     void *m_f8;
     void *m_fc;
 };
-static __declspec(noinline) int Helper00408070(void *a, void *p)
+static __declspec(noinline) int Helper00408070(void *p, void *a)
 {
     return p && a && a >= ((CUnk00408070 *)p)->m_f8 &&
            a < ((CUnk00408070 *)p)->m_fc;
@@ -871,23 +937,34 @@ static __declspec(noinline) void Helper00415610(short dummy, short dummy2,
 // across its inner calls); mirroring that use makes the static
 // convention do the same at the 0x004129a0 call sites instead of
 // the __fastcall edx object setup.
-static __declspec(noinline) void *Helper00412930(int size, void *p)
+static __declspec(noinline) void *Helper00412930(void *p, int size)
 {
+    char *c = (char *)p;
+    if (c && !c[0x1e] && c[0xea] &&
+        size <= *(unsigned short *)(c + 0xe8) && *(void **)(c + 0xf4)) {
+        void *r = *(void **)(c + 0xf4);
+        *(void **)(c + 0xf4) = *(void **)r;
+        return r;
+    }
     void *r = Helper004128E0(p, size);
-    if (r)
-        Helper00408130(p, r);
+    if (!r && c)
+        c[0x1e] = 1;
     return r;
 }
 
 // Real 0x0040a180 (sqlite3PcacheFetch) takes the sub-object in ebx
 // (live across its inner calls) with a/0/&local pushed on the stack;
 // mirroring that use keeps sub in ebx at the 0x0040b8c0 call site.
-static __declspec(noinline) void Helper0040A180B(void *a, int b, int *out,
-                                                 void *sub)
+static __declspec(noinline) void Helper0040A180B(void *sub, void *a, int b,
+                                                 int *out)
 {
-    if (((void **)sub)[0x28 / 4])
+    if (!((void **)sub)[0x28 / 4] && a) {
         Helper00408130(a, out);
+        ((void **)sub)[0x28 / 4] = out;
+    }
     *out = b;
-    if (((void **)sub)[0x1c / 4])
+    if (((void **)sub)[0x1c / 4] && !*(void **)sub)
         *out += (int)a;
+    if (((void **)sub)[0x10 / 4])
+        Helper00408130(sub, a);
 }

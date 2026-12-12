@@ -48,7 +48,8 @@ void con_kick()
         pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, (int)wPlayerId);
 
         struct in_addr in = *(struct in_addr *)&player_id;
-        logprintf("%s <#%d - %s> has been kicked.", pPlayerPool->m_szPlayerName[wPlayerId], (int)wPlayerId, inet_ntoa(in));
+        char *szIp = inet_ntoa(in);
+        logprintf("%s <#%d - %s> has been kicked.", pPlayerPool->m_szPlayerName[wPlayerId], (int)wPlayerId, szIp);
         pNetGame->KickPlayer(wPlayerId);
     }
 }
@@ -171,15 +172,17 @@ void con_players()
     pPlayerPool = pNetGame->m_pPlayerPool;
     logprintf("ID\tName\tPing\tIP");
 
-    WORD i = 0;
-    while (i < 1000) {
-        if (pPlayerPool->m_bPlayerSlotState[i] == 1) {
+    int i = 0;
+    while ((unsigned short)i < 1000) {
+        if (pPlayerPool->m_bPlayerSlotState[(unsigned short)i] == 1) {
             PlayerID player_id;
-            pRak->GetPlayerIDFromIndex(&player_id, i);
+            pRak->GetPlayerIDFromIndex(&player_id, (unsigned short)i);
             PlayerID player_id_copy = player_id;
-            logprintf("%d\t%s\t%d\t%s", i, pPlayerPool->m_szPlayerName[i],
-                      pRak->GetLastPing(player_id_copy),
-                      inet_ntoa(*(struct in_addr *)&player_id_copy));
+            char *szIp = inet_ntoa(*(struct in_addr *)&player_id_copy);
+            int iPing = pRak->GetLastPing(player_id_copy);
+            logprintf("%d\t%s\t%d\t%s", (unsigned short)i,
+                      pPlayerPool->m_szPlayerName[(unsigned short)i],
+                      iPing, szIp);
         }
         i++;
     }

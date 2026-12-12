@@ -178,7 +178,7 @@ NETGAME35(CUnk00493960)
 void CUnk00493960::Wrap(int a, int b, unsigned short except,
                         unsigned char type)
 {
-    CId35 pid;
+    struct { unsigned short m_0; CId35 m_2; } pidWrap;
     int highest;
     unsigned short i = 0;
     int prio;
@@ -193,7 +193,7 @@ void CUnk00493960::Wrap(int a, int b, unsigned short except,
                 if (i < 1000 && m_8->m_24de4[i] == 1 && i != except &&
                     m_8->m_25d84[i]) {
                     m_40->V32(a, b, 1, prio, type,
-                              *m_40->V58(&pid, i), 0, 0);
+                              *m_40->V58(&pidWrap.m_2, i), 0, 0);
                 }
             } while (++i <= highest);
         }
@@ -208,7 +208,7 @@ NETGAME35(CUnk00493A40)
 void CUnk00493A40::Wrap(int a, int b, unsigned short id,
                         unsigned char type)
 {
-    CId35 pid;
+    struct { unsigned short m_0; CId35 m_2; } pidWrap;
     int highest;
     unsigned short i = 0;
     if (m_8) {
@@ -219,7 +219,7 @@ void CUnk00493A40::Wrap(int a, int b, unsigned short id,
                     m_8->m_25d84[i] && id < 1000 &&
                     m_8->m_25d84[i]->m_155[id]) {
                     m_40->V32(a, b, 1, 9, type,
-                              *m_40->V58(&pid, i), 0, 0);
+                              *m_40->V58(&pidWrap.m_2, i), 0, 0);
                 }
             } while (++i <= highest);
         }
@@ -235,9 +235,9 @@ NETGAME35(CUnk00493B20)
 void CUnk00493B20::Wrap(int a, int b, unsigned short vehicle,
                         unsigned short except, unsigned char type)
 {
-    CId35 pid;
     int highest;
     unsigned short i = 0;
+    CId35 pid;
     if (m_8 && m_c) {
         highest = m_8->m_30d50;
         if (highest >= 0) {
@@ -262,8 +262,8 @@ NETGAME35(CUnk00493D40)
 
 void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
 {
-    CId35 pid;
-    int i = 0;
+    struct { unsigned short m_0; CId35 m_2; } pidWrap;
+    unsigned short i = 0;
     if (m_8) {
         int highest = m_8->m_30d50;
         if (highest >= 0) {
@@ -275,9 +275,9 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                         if (Method00493CF0(dist)) {
                             continue;
                         }
-                        m_40->V7(a, 1, 7, 1, *m_40->V58(&pid, i), 0);
+                        m_40->V7(a, 1, 7, 1, *m_40->V58(&pidWrap.m_2, i), 0);
                     } else {
-                        m_40->V7(a, 1, 7, 1, *m_40->V58(&pid, i), 0);
+                        m_40->V7(a, 1, 7, 1, *m_40->V58(&pidWrap.m_2, i), 0);
                     }
                 }
             } while (++i <= highest);
@@ -293,7 +293,7 @@ NETGAME35(CUnk00493E50)
 void CUnk00493E50::Wrap(int a, unsigned short vehicle,
                         unsigned short except)
 {
-    CId35 pid;
+    struct { unsigned short m_0; CId35 m_2; } pidWrap;
     int highest;
     unsigned short i = 0;
     if (m_8 && m_c) {
@@ -304,8 +304,9 @@ void CUnk00493E50::Wrap(int a, unsigned short vehicle,
                 do {
                     if (i < 1000 && m_8->m_24de4[i] && i != except &&
                         m_8->m_25d84[i] &&
-                        vehicle[m_8->m_25d84[i]->m_53d]) {
-                        m_40->V7(a, 1, 7, 1, *m_40->V58(&pid, i), 0);
+                        *(unsigned char *)((unsigned int)vehicle +
+                                       (unsigned int)m_8->m_25d84[i]->m_53d)) {
+                        m_40->V7(a, 1, 7, 1, *m_40->V58(&pidWrap.m_2, i), 0);
                     }
                 } while (++i <= highest);
             }
@@ -345,6 +346,8 @@ void CUnk00495280::Wrap(CPacket35 *packet)
 {
     unsigned char a;
     char buf[20];
+    CFilterScripts35 *fs = m_4;
+    CGameMode35 *gm = m_0;
     CPlayerPool35 *pool = m_8;
     CPlayer35 *player = pool->Get(packet->m_0);
     CBit35 bs(packet->m_10, packet->m_8, 0);
@@ -355,8 +358,6 @@ void CUnk00495280::Wrap(CPacket35 *packet)
         bs.Read(buf, 0x12);
         if (player) {
             player->Method004876A0(buf);
-            CFilterScripts35 *fs = m_4;
-            CGameMode35 *gm = m_0;
             if (fs && gm) {
                 if (!fs->Method0046BF30(packet->m_0) ||
                     !gm->Method0046EB60(packet->m_0)) {
@@ -511,8 +512,8 @@ extern int g_004C00AC_35;
 
 void Func00497890(CArg00497890 *arg)
 {
-    CBit35 bs;
     CId35 pid = arg->m_8;
+    CBit35 bs;
     CPlayerPool35 *pool = g_004FC438_35->m_8;
     unsigned short id = g_0051C18C_35->V57(pid);
     if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
@@ -902,11 +903,6 @@ struct CStr0049B860 {
         m_buf[0] = 0;
         Assign(other, 0, (unsigned int)-1);
     }
-    ~CStr0049B860() {
-        if (m_cap >= 0x10) {
-            Helper004A1368(m_ptr);
-        }
-    }
     CStr0049B860 &Assign(const CStr0049B860 &other, unsigned int pos,
                          unsigned int count);
 };
@@ -921,7 +917,11 @@ CStr0049B860 CUnk0049B860::Method0049B860(int radix)
 {
     CStr0049B860 s;
     Method0049B5C0(s, radix);
-    return s;
+    CStr0049B860 r(s);
+    if (s.m_cap >= 0x10) {
+        Helper004A1368(s.m_ptr);
+    }
+    return r;
 }
 
 // ---- 0x0049d770 (ctor) / 0x0049dbb0 (add element) ----
@@ -1113,15 +1113,39 @@ void CFrame35::Func0049FA25()
     Helper0049F49C(((void **)this)[3]);
 }
 
-// 0x0049fa8f (getc finally: _unlock_file(f), f in esi)
-void CFrame35::Func0049FA8F()
+// 0x0049fa8f / 0x0049fb09 (getc/putc finally: _unlock_file(f),
+// f in esi): static form + shaped anchors below (batch 12
+// experiment: anchor keeps the value live in esi across calls so
+// the static convention may assign the argument to esi).
+#pragma optimize("t", on)
+static void Func0049FA8F(void *f)
 {
+    Helper0049F49C(f);
+}
+
+static void Func0049FB09(void *f)
+{
+    Helper0049F49C(f);
+}
+#pragma optimize("s", on)
+
+struct CAnchor35 {
+    void M();
+    void N(void *other);
+};
+
+void CAnchor35::M()
+{
+    Helper0049F49C(this);
+    Func0049FA8F(this);
     Helper0049F49C(this);
 }
 
-// 0x0049fb09 (putc finally: _unlock_file(f), f in esi)
-void CFrame35::Func0049FB09()
+void CAnchor35::N(void *other)
 {
+    Helper0049F49C(other);
+    Func0049FB09(other);
+    Helper0049F49C(other);
     Helper0049F49C(this);
 }
 
@@ -1386,8 +1410,6 @@ extern "C" void anchor35(void *p)
     f->Func0049F37A();
     f->Func0049F549();
     f->Func0049FA25();
-    f->Func0049FA8F();
-    f->Func0049FB09();
     f->Func0049FBDF();
     f->Func0049FC91();
     f->Func0049FD00();

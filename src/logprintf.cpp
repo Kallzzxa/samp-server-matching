@@ -73,12 +73,12 @@ void flogprintf(const char *szFormat, ...)
 // 0x00492160
 double GetElapsedTime()
 {
-    static double prev_time = 0.0;
-    static LARGE_INTEGER prev_counter;
-    static int init_flags = 0;
-    static LARGE_INTEGER perf_freq;
-    static BOOL has_perf_freq = FALSE;
     static BOOL perf_init = FALSE;
+    static BOOL has_perf_freq = FALSE;
+    static LARGE_INTEGER perf_freq;
+    static int init_flags = 0;
+    static LARGE_INTEGER prev_counter;
+    static double prev_time = 0.0;
 
     if (!perf_init) {
         LARGE_INTEGER freq;

@@ -410,11 +410,11 @@ void CUnk004563B0::Method(CId31 id, unsigned char flag)
     if (!V10())
         return;
     CBit31 bs(5);
-    int t;
     struct {
         unsigned char m_0;
         char _pad[3];
     } b;
+    int t;
     b.m_0 = 6;
     bs.Write((char *)&b, 8, 1);
     __int64 time = Helper0044E970();
@@ -923,8 +923,8 @@ struct CUnk0045E3D0 {
 unsigned char CUnk0045E3D0::Wrap(int a1, int *a2)
 {
     int x = 0;
-    unsigned char b = 0;
     CElem0045E3D0 *e;
+    unsigned char b = 0;
     if (!m_10) {
         return 0;
     }
@@ -1309,14 +1309,13 @@ struct CUnk00462FD0 {
 
 void CUnk00462FD0::Insert(int idx, CElem0045B730 v)
 {
-    CElem0045B730 *p;
     if (m_4 == m_8) {
         if (m_8 == 0) {
             m_8 = 0x10;
         } else {
             m_8 += m_8;
         }
-        p = new CElem0045B730[m_8];
+        CElem0045B730 *p = new CElem0045B730[m_8];
         memcpy(p, m_0, m_4 * 8);
         delete[] m_0;
         m_0 = p;
@@ -1385,13 +1384,14 @@ struct CUnk00463C60 {
 unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
                                  unsigned char *dst, int *out)
 {
+    int i;
     CLocal00463B50 ctx;
     ctx.m_8 = 0;
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;
     ctx.m_4 = 0x58bf;
     if (src && len >= 8 && len % 8 == 0) {
-        for (int i = 0; i < len; i += 8) {
+        for (i = 0; i < len; i += 8) {
             Method004639C0(src + i, src + i + 4);
         }
         unsigned char hdr = dst[0];

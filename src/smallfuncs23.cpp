@@ -93,6 +93,7 @@ extern "C" unsigned int _clear87(void);
 #pragma intrinsic(_status87)
 #pragma intrinsic(_clear87)
 
+#pragma optimize("t", on)
 extern "C" unsigned int _statfp(void)
 {
     return _status87();
@@ -102,6 +103,7 @@ extern "C" unsigned int _clrfp(void)
 {
     return _clear87();
 }
+#pragma optimize("s", on)
 
 // 0x004ac4de (___crtInitCritSecNoSpinCount)
 extern __declspec(dllimport) void __stdcall Import004B203C(void *p);
@@ -119,9 +121,11 @@ extern void Helper004A9F0C();
 
 void __fastcall Func004A9F3D(unsigned int cookie)
 {
-    if (cookie == g_004EC7B4) {
-        return;
+    if (cookie != g_004EC7B4) {
+        goto fail;
     }
+    return;
+fail:
     Helper004A9F0C();
 }
 
@@ -254,11 +258,12 @@ struct CXtoa23 {
 #pragma optimize("y", off)
 extern "C" char *_itoa(int val, char *buf, int radix)
 {
+    int neg = 0;
     if (radix == 10 && val < 0) {
-        ((CXtoa23 *)buf)->Method(10, 1);
-    } else {
-        ((CXtoa23 *)buf)->Method(radix, 0);
+        radix = 10;
+        neg = 1;
     }
+    ((CXtoa23 *)buf)->Method(radix, neg);
     return buf;
 }
 #pragma optimize("y", on)
@@ -280,7 +285,7 @@ extern "C" int _errcode(int arg)
     if (c & 1) {
         return 3;
     }
-    return (c & 2) << 1;
+    return ((unsigned int)c & 2) << 1;
 }
 
 // 0x004af94f (___shr_12) / 0x004af921 (___shl_12)
@@ -295,8 +300,8 @@ extern "C" void __shr_12(unsigned int *p)
 
 extern "C" void __shl_12(unsigned int *p)
 {
-    unsigned int lo = p[0];
     unsigned int mid = p[1];
+    unsigned int lo = p[0];
     p[0] = lo << 1;
     p[1] = (mid << 1) | (lo >> 31);
     p[2] = (p[2] << 1) | (mid >> 31);
@@ -307,11 +312,11 @@ extern "C" void __shl_12(unsigned int *p)
 extern "C" int _isnan(double x)
 {
     int w = *(int *)((char *)&x + 6) & 0x7ff8;
-    if ((short)w == 0x7ff0 &&
+    if (w == 0x7ff0 &&
         ((((unsigned int *)&x)[1] & 0x7ffff) || ((unsigned int *)&x)[0])) {
         return 1;
     }
-    if ((short)w == 0x7ff8) {
+    if (w == 0x7ff8) {
         return 1;
     }
     return 0;
@@ -374,6 +379,7 @@ extern __declspec(dllimport) void *__stdcall Import004B20AC(void *mod,
 extern __declspec(dllimport) __declspec(noreturn) void __stdcall
 Import004B21C4(int code);
 
+#pragma optimize("t", on)
 extern "C" __declspec(noreturn) void __crtExitProcess(int code)
 {
     void *mod = Import004B21C8(g_sz004C060C);
@@ -386,6 +392,7 @@ extern "C" __declspec(noreturn) void __crtExitProcess(int code)
     }
     Import004B21C4(code);
 }
+#pragma optimize("s", on)
 
 // ---- SEH __try/__finally lock wrappers ----
 // 0x004b0ab8 (__getch)
@@ -510,6 +517,7 @@ extern void Helper004A5935(void *p);
 extern __declspec(dllimport) __declspec(noreturn) void __stdcall
 Import004B21B8(unsigned int code);
 
+#pragma optimize("t", on)
 extern "C" __declspec(noreturn) void _endthreadex(unsigned int code)
 {
     if (g_004EC0B0) {
@@ -522,5 +530,6 @@ extern "C" __declspec(noreturn) void _endthreadex(unsigned int code)
     Helper004A5935(ptd);
     Import004B21B8(code);
 }
+#pragma optimize("s", on)
 
 #pragma optimize("t", on)

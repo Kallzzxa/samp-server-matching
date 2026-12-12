@@ -296,15 +296,15 @@ void Func00497750(CRpc44A *arg)
     if (g_004FC43844A->m_5e != 1) {
         return;
     }
-    unsigned short id = g_0051C18C44A->V57(sender);
-    if (id >= 1000) {
+    int id = g_0051C18C44A->V57(sender);
+    if ((unsigned short)id >= 1000) {
         return;
     }
     CPlayerPool44A *pool = g_004FC43844A->m_8;
-    if (!pool->m_24de4[id]) {
+    if (!pool->m_24de4[(unsigned short)id]) {
         return;
     }
-    CPlayer44A *player = pool->m_25d84[id];
+    CPlayer44A *player = pool->m_25d84[(unsigned short)id];
     if (!player) {
         return;
     }
@@ -526,10 +526,10 @@ void Func00498780(CRpc44A *arg)
 {
     CId44A sender = arg->m_8;
     unsigned short target = g_0051C18C44A->V57(sender);
-    unsigned char ok = 1;
     if (g_004FC43844A->m_5e != 1) {
         return;
     }
+    unsigned char ok = 1;
     unsigned short id = g_0051C18C44A->V57(sender);
     if (id >= 1000) {
         return;

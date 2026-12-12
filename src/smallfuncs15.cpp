@@ -187,14 +187,11 @@ void __stdcall Func00462D10(char *out)
         return;
     }
     int i = 0;
-    while (i < 10) {
+    do {
         strcpy(out, Import004B2258(*(int *)host->m_c[i]));
         out += 16;
         i++;
-        if (!host->m_c[i]) {
-            break;
-        }
-    }
+    } while (i < 10 && host->m_c[i]);
 }
 
 // 0x00465cb0 (player pool ctor)
@@ -362,33 +359,28 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 // 0x0046d2a0 / 0x0046d320 (printf wide/narrow string field)
 void Func0046D2A0(char **out, int *rem, const int *s, int width)
 {
+    int n = 0;
     char *p = *out;
     if (!s) {
         return;
     }
-    int n = 0;
     if (width < 0) {
-        goto neg;
-    }
-    if (width > 0) {
-        do {
+        while (s[n++]) {
+        }
+        n--;
+    } else if (width > 0) {
+        for (; n < width; n++) {
             if (!s[n]) {
                 break;
             }
-        } while (++n < width);
+        }
     }
-    goto done;
-neg:
-    while (s[n++]) {
-    }
-    n--;
-done:
     if (n > *rem) {
         n = *rem;
     }
     *rem -= n;
     width -= n;
-    for (int i = n; i != 0; i--) {
+    for (; n != 0; n--) {
         *p++ = (char)*s++;
     }
     while (width > 0) {
@@ -404,33 +396,28 @@ done:
 
 void Func0046D320(char **out, int *rem, const char *s, int width)
 {
+    int n = 0;
     char *p = *out;
     if (!s) {
         return;
     }
-    int n = 0;
     if (width < 0) {
-        goto neg;
-    }
-    if (width > 0) {
-        do {
+        while (s[n++]) {
+        }
+        n--;
+    } else if (width > 0) {
+        for (; n < width; n++) {
             if (!s[n]) {
                 break;
             }
-        } while (++n < width);
+        }
     }
-    goto done;
-neg:
-    while (s[n++]) {
-    }
-    n--;
-done:
     if (n > *rem) {
         n = *rem;
     }
     *rem -= n;
     width -= n;
-    for (int i = n; i != 0; i--) {
+    for (; n != 0; n--) {
         *p++ = *s++;
     }
     while (width > 0) {
@@ -564,18 +551,12 @@ void Func0046FF70(int, CSrc0046FF70 *s)
     d.m_1 = s->m_4;
     d.m_a = s->m_8;
     d.m_e = s->m_c;
-    int t14 = s->m_14;
-    int t10 = s->m_10;
-    d.m_16 = t14;
-    d.m_12 = t10;
-    int t1c = s->m_1c;
-    int t18 = s->m_18;
-    d.m_26 = t1c;
-    d.m_1a = t18;
-    int t24 = s->m_24;
-    int t20 = s->m_20;
-    d.m_2a = t24;
-    d.m_1e = t20;
+    d.m_12 = s->m_10;
+    d.m_16 = s->m_14;
+    d.m_1a = s->m_18;
+    d.m_26 = s->m_1c;
+    d.m_1e = s->m_20;
+    d.m_2a = s->m_24;
     d.m_0 = 0xff;
     d.m_5 = 0;
     d.m_22 = s->m_28;
@@ -670,14 +651,15 @@ int Func00470B30(void *amx, int *params)
 // 0x004715d0 (PAWN native: distance to object)
 int Func004715D0(void *amx, int *params)
 {
-    float f = 0;
     CPool004715D0 *pool = g_004FC438->m_c;
-    unsigned short id = (unsigned short)params[1];
-    if (pool && id < 2000 && pool->m_2014[id] && pool->m_3f54[id]) {
-        float x = *(float *)&params[2];
-        float y = *(float *)&params[3];
-        float z = *(float *)&params[4];
-        f = pool->m_3f54[id]->Wrap(x, y, z);
+    int id = params[1];
+    float f = 0;
+    if (pool && (unsigned short)id < 2000 &&
+        pool->m_2014[(unsigned short)id] &&
+        pool->m_3f54[(unsigned short)id]) {
+        f = pool->m_3f54[(unsigned short)id]->Wrap(
+            *(float *)&params[2], *(float *)&params[3],
+            *(float *)&params[4]);
     }
     return *(int *)&f;
 }
@@ -750,9 +732,9 @@ extern int Helper0046FCB0(void *amx, int a, void *r, int b);
 
 int Func00478B80(void *amx, int *params)
 {
-    char *str;
-    int len;
     int *p = params;
+    int len;
+    char *str;
     Helper00403100(amx, params[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
@@ -767,9 +749,9 @@ int Func00478B80(void *amx, int *params)
 
 int Func00478CF0(void *amx, int *params)
 {
-    char *str;
-    int len;
     int *p = params;
+    int len;
+    char *str;
     Helper00403100(amx, params[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
@@ -1137,13 +1119,13 @@ struct CUnk004963F0 {
 void CUnk004963F0::Wrap()
 {
     Helper004935F0(0);
-    for (unsigned short i = 0; i != 1000; i++) {
-        if (m_8->m_24de4[i]) {
-            m_14->Helper00465760(i);
-            Helper00495DC0(i);
-            m_4->Helper0046AE10(i);
+    for (int i = 0; i < 1000; i++) {
+        if (m_8->m_24de4[(unsigned short)i]) {
+            m_14->Helper00465760((unsigned short)i);
+            Helper00495DC0((unsigned short)i);
+            m_4->Helper0046AE10((unsigned short)i);
             if (m_0) {
-                m_0->Helper0046DBF0(i);
+                m_0->Helper0046DBF0((unsigned short)i);
             }
         }
     }
@@ -1324,11 +1306,11 @@ int Func004A3359(char *buf, const char *fmt, void *args)
 // 0x0049f768 (atol)
 long Func0049F768(const char *str)
 {
+    const unsigned char *s = (const unsigned char *)str;
     CLoc0049F768 *loc = Helper004A577D()->m_64;
     if (loc != g_004EC39C) {
         loc = Helper004A5709();
     }
-    const unsigned char *s = (const unsigned char *)str;
     for (;;) {
         int c = *s;
         int r;
@@ -1385,7 +1367,7 @@ int Func0049F97E(int c, CFile0049F1D4 *f)
         if (!f->m_8) {
             Helper004A5A53(f);
         }
-        if (f->m_0 != f->m_8 || f->m_4 == 0) {
+        if (f->m_4 == 0 || f->m_0 != f->m_8) {
             if (f->m_0 == f->m_8) {
                 f->m_0++;
             }
@@ -1474,10 +1456,13 @@ void Func0049FF92(int a)
     if (p[-1] != '\\' && p[-1] != '/') {
         *p++ = '\\';
     }
-    if (a) {
-        *p = 't';
-    } else {
+    switch (a) {
+    case 0:
         *p = 's';
+        break;
+    default:
+        *p = 't';
+        break;
     }
     p++;
     Helper004A1DE2(Helper004A69E8(), p, 0x20);

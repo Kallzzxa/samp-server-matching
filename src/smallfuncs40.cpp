@@ -222,9 +222,10 @@ void CUnk00466ED0::Wrap(int id, int playerid)
 {
     void *obj = (unsigned short)id < 2048 ? m_0[(unsigned short)id] : 0;
     if (obj) {
-        int x = id;
         CBit40a bs;
+        int x;
         int len = strlen(m_4000[(unsigned short)id]);
+        x = id;
         bs.Write((char *)&x, 16, 1);
         bs.Write2((char *)m_2000[(unsigned short)id], 0x3f);
         x = len;
@@ -258,8 +259,7 @@ void CUnk00467000::Wrap(int id)
         bs.Write((char *)&x, 16, 1);
         bs.Write2(m_4000[(unsigned short)id], (unsigned short)len);
         g_004FC438_40a->SendAll00493960(g_sz004BB320_40a, &bs, 0xffff, 2);
-        memset((char *)this + (unsigned short)id * 1000 + 0x6000, 1,
-               1000);
+        memset(m_6000[(unsigned short)id], 1, 1000);
     }
 }
 
@@ -1629,10 +1629,10 @@ struct CObjArg40c {
 unsigned short Func00470070(CObjArg40c *s)
 {
     CVec40c vec;
-    vec.m_0 = s->m_8;
     vec.m_8 = s->m_10;
+    vec.m_0 = s->m_8;
     vec.m_4 = s->m_c;
-    unsigned short id = g_004FC438_40c->m_c->Method00467530(
+    int id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, &vec, s->m_14, s->m_18, s->m_1c, 0x1d4c0);
     if (s->m_4 == 0x21a) {
         g_004FC438_40c->m_c->Method00467530(0x23a, &vec, s->m_14, s->m_18,
@@ -1641,7 +1641,8 @@ unsigned short Func00470070(CObjArg40c *s)
                                             s->m_1c, -1);
         g_004FC438_40c->m_c->Method00467530(0x23a, &vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
-    } else if (s->m_4 == 0x219) {
+    }
+    if (s->m_4 == 0x219) {
         g_004FC438_40c->m_c->Method00467530(0x239, &vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
         g_004FC438_40c->m_c->Method00467530(0x239, &vec, s->m_14, s->m_18,
@@ -1656,12 +1657,14 @@ unsigned short Func00470070(CObjArg40c *s)
 unsigned short Func004701C0(CObjArg40c *s)
 {
     int size = s->m_0 / 4;
-    int timeout = s->m_20 == -1 ? -1 : s->m_20 * 1000;
+    int timeout = -1;
+    if (s->m_20 != -1)
+        timeout = s->m_20 * 1000;
     CVec40c vec;
+    vec.m_8 = s->m_10;
     vec.m_0 = s->m_8;
     vec.m_4 = s->m_c;
-    vec.m_8 = s->m_10;
-    unsigned short id = g_004FC438_40c->m_c->Method00467530(
+    int id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, &vec, s->m_14, s->m_18, s->m_1c, timeout);
     if (id && id != 0xffff && size >= 9 && s->m_24)
         g_004FC438_40c->m_c->Method00467470(id)->Method00489A60();
@@ -1959,6 +1962,11 @@ struct CNet40d {
     char _pad3[0x38 - 0x18];
     CSub38_40d *m_38;
     void Send00493C10_40d(const char *rpc, CBit40d *bs, int id, int type);
+};
+
+struct CNet40du {
+    void Send00493C10_40d(const char *rpc, CBit40d *bs,
+                          unsigned short id, unsigned char type);
 };
 
 extern CNet40d *g_004FC438_40d;
@@ -2275,13 +2283,14 @@ int Func00478240_40d(void *amx, int *params)
         } else {
             str = g_004FC400_40d;
         }
-        if (strlen(str) <= 0x1f) {
-            strcpy(name, str);
-            bs.Write2_40d(str, 0x20);
-            g_004FC438_40d->Send00493C10_40d(g_sz004BE878_40d, &bs,
-                                             (unsigned short)params[1], 2);
-            return 1;
-        }
+        if (strlen(str) > 0x1f)
+            return 0;
+        strcpy(name, str);
+        bs.Write2_40d(str, 0x20);
+        ((CNet40du *)g_004FC438_40d)
+            ->Send00493C10_40d(g_sz004BE878_40d, &bs,
+                               (unsigned short)params[1], 2);
+        return 1;
     }
     return 0;
 }

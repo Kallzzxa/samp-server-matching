@@ -394,9 +394,9 @@ extern char g0047B650_004BE8E4[];
 int Func0047B650(void *amx, int *params)
 {
     CBit0047B650 bs;
-    CByte0047B650 y;
     int x;
     unsigned short w;
+    CByte0047B650 y;
     w = (unsigned short)params[1];
     x = w;
     bs.Write0047B650_0044DF40((char *)&x, 16, 1);
@@ -432,10 +432,13 @@ int Func0047B730(void *amx, int *params)
 {
     CBit0047B730 bs;
     int x;
+    unsigned short w;
     CByte0047B730 y;
-    x = (unsigned short)params[2];
+    w = (unsigned short)params[2];
+    x = w;
     bs.Write0047B730_0044DF40((char *)&x, 16, 1);
-    x = (unsigned short)params[3];
+    w = (unsigned short)params[3];
+    x = w;
     bs.Write0047B730_0044DF40((char *)&x, 16, 1);
     y.m_0 = (unsigned char)params[4];
     bs.Write0047B730_0044DF40((char *)&y, 8, 1);
@@ -529,21 +532,19 @@ int Func0047D7A0(void *amx, int *params)
 {
     CBit0047D7A0 bs;
     int x;
+    unsigned short w = (unsigned short)params[1];
     CPool0047D7A0 *pool = g_p0047D7A0_004FC438->m_8;
     if (pool) {
-        if ((unsigned short)params[1] < 1000 &&
-            pool->m_24de4[(unsigned short)params[1]]) {
+        if (w < 1000 && pool->m_24de4[w]) {
             int flag = params[2];
-            x = (unsigned short)params[1];
+            x = w;
             bs.Write((char *)&x, 16, 1);
-            if (flag || pool->m_2de6c[(unsigned short)params[1]]) {
-                unsigned short w = (unsigned short)params[1];
+            if (flag || pool->m_2de6c[w]) {
                 int sid = w;
                 g_p0047D7A0_004FC438->SendC00493A40(
                     g_sz0047D7A0_004BE944, &bs, sid, 2);
             }
             {
-                unsigned short w = (unsigned short)params[1];
                 int sid = w;
                 g_p0047D7A0_004FC438->Send00493C10(
                     g_sz0047D7A0_004BE944, &bs, sid, 2);
@@ -708,17 +709,15 @@ void CUnk00485DB0::Wrap(char *p)
     m_307e = m_3075;
     if (Method004842C0(p)) {
         CBit00485DB0 bs;
-        int x;
         CByte00485DB0 b;
+        int x;
         b.m_0 = 0xce;
         bs.Write((char *)&b, 8, 1);
-        unsigned short w = m_2d53;
-        x = w;
+        x = m_2d53;
         bs.Write((char *)&x, 16, 1);
         bs.Write2(p, 0x28);
         {
-            unsigned short w2 = m_2d53;
-            int sid = w2;
+            int sid = m_2d53;
             g_p00485DB0_004FC438->Send00493D40(&bs, sid, 0);
         }
     }
@@ -856,9 +855,9 @@ struct CUnk00486480 {
 void CUnk00486480::Wrap(unsigned char a, int b, int c, int d)
 {
     CBit00486480 bs;
-    CByte00486480 y;
+    unsigned char y;
     int x;
-    y.m_0 = a;
+    y = a;
     bs.Write((char *)&y, 8, 1);
     x = b;
     bs.Write((char *)&x, 32, 1);
@@ -1156,13 +1155,12 @@ struct CUnk0048966F {
 int __fastcall Func0048966F(CUnk0048966F *self, CPool0048966F *pool)
 {
     int highest = pool->m_highest;
-    for (unsigned short i = 0; i <= highest; i++) {
-        if (i < 1000 && pool->m_pp[i]) {
+    int i;
+    for (i = 0; i <= highest; i++) {
+        if ((unsigned short)i < 1000 && pool->m_pp[i]) {
             CElem0048966F *e = pool->m_pp2[i];
             if (e && e->m_3022 == self->m_64) {
-                switch (e->m_2f95) {
-                case 2:
-                case 3:
+                if (e->m_2f95 == 2 || e->m_2f95 == 3) {
                     return 1;
                 }
             }

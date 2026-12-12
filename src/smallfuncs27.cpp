@@ -54,12 +54,9 @@ extern void Helper004AFE8F(CLd27 *p, const CLd27 *q);
 extern "C" void __multtenpow12(CLd27 *p, int power, int flag)
 {
     unsigned int cookie = g_004EC7B4;
-    if (power != 0) {
-    // Table (ebx) scoped to the power block, so the epilogue pops
-    // ebx before the __security_check_cookie call (original:
-    // mov ecx,[ebp-4] / pop ebx / call), not after it.
-    CLd27 tmp;
     const CLd27 *table = g_004ECD78 - 8;
+    if (power != 0) {
+    CLd27 tmp;
         if (power < 0) {
             power = -power;
             table = g_004ECED8 - 8;
@@ -193,19 +190,19 @@ extern char g_004C5410[];
 
 char *Func004B094A(CUnk004B094A *k)
 {
+    unsigned short code = k->m_8;
     unsigned int state = k->m_c;
     if (state & 0x100) {
-        unsigned short code = k->m_8;
-        for (unsigned int i = 0; i < 12; i++) {
-            if (*(unsigned short *)(g_004C5398 + i * 10) == code) {
+        for (unsigned int i = 0; i < 120; i += 10) {
+            if (*(unsigned short *)(g_004C5398 + i) == code) {
                 if (state & 3) {
-                    return g_004C5398 + i * 10 + 8;
+                    return g_004C5398 + i + 8;
                 } else if (state & 0xc) {
-                    return g_004C5398 + i * 10 + 6;
+                    return g_004C5398 + i + 6;
                 } else if (state & 0x10) {
-                    return g_004C5398 + i * 10 + 4;
+                    return g_004C5398 + i + 4;
                 } else {
-                    return g_004C5398 + i * 10 + 2;
+                    return g_004C5398 + i + 2;
                 }
             }
         }

@@ -182,18 +182,16 @@ extern char g_004B6B10[];
 
 static void *Func0040FBE0(unsigned char c)
 {
-    switch (c) {
-    case 6:
+    if (c == 6) {
         return g_004B6AF0;
-    case 7:
+    } else if (c == 7) {
         return g_004B6B10;
-    case 8:
+    } else if (c == 8) {
         return g_004B6B04;
-    case 9:
+    } else if (c == 9) {
         return g_004B6AFC;
-    default:
-        return g_004B6AE4;
     }
+    return g_004B6AE4;
 }
 
 // ---- 0x00414fb0: eax=op, ecx=a, edx=b (static register args) ----
@@ -818,7 +816,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
         int found = 0;
         if (out) {
             CId30 *o = out;
-            for (unsigned short i = 0; i < m_8; i++) {
+            for (int i = 0; i < m_8; i++) {
                 if (m_33c[i].m_0 && m_33c[i].m_cb0 == 8) {
                     if (found < *count) {
                         o->m_0 = m_33c[i].m_1;
@@ -829,8 +827,9 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
                 }
             }
         } else {
-            for (unsigned short i = 0; i < m_8; i++) {
-                if (m_33c[i].m_0 && m_33c[i].m_cb0 == 8) {
+            CEntry0044FF40 *e = m_33c;
+            for (int i = m_8; i > 0; i--, e++) {
+                if (e->m_0 && e->m_cb0 == 8) {
                     found++;
                 }
             }
@@ -1114,10 +1113,10 @@ extern void Helper00451120(unsigned int *dst, unsigned int *src);
 void Func00452E40(void *a1, int a2, int a3, int a4, int a5, void *a6,
                   int a7, void *a8, int a9, void *a10)
 {
-    unsigned int local1[8];
-    unsigned int local2[8];
-    unsigned int local3[8];
     unsigned int local4[4];
+    unsigned int local3[8];
+    unsigned int local2[8];
+    unsigned int local1[8];
     unsigned int *p1 = (unsigned int *)a1;
     local1[0] = p1[0];
     local1[1] = p1[1];

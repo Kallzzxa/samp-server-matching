@@ -1,0 +1,986 @@
+// Decompiled functions from samp-server.exe (SA-MP 0.3.DL-R1),
+// batch 12 worker 10: 4 of the remaining unchecked functions
+// over 1500 bytes. Each function is verified byte-identical
+// against asm/text/func_XXXXXXXX.s in CI before it is recorded
+// in config/matched.txt.
+//
+// 0x00460230 (1746 bytes): RakNet ReliabilityLayer::Update
+// (thiscall, RET 0x1c). Congestion window (doubles at
+// +0x460/+0x468/+0x470/+0x478) refill by elapsed time, drain
+// via ReliabilityLayer::Send (0x45e610) into the BitStream at
+// +0xc0, send immediately or queue delayed copies (0x5e0-byte
+// blocks, send time at +0x5d8) in the list at +0x70c, then
+// the periodic window adjustment from the ACK ratio counters
+// at +0x458/+0x45c and flush due delayed packets.
+//
+// 0x0049cea0 (1646 bytes): SA-MP CNetGame::Packet_ClientJoin
+// (cdecl, Packet* arg). Reads version/name/auth/gpci from the
+// packet BitStream, validates slot, version 0xfde, challenge,
+// name and auth key, then AddPlayer or rejects with a reason
+// byte over RPC 0x82 and closes the connection.
+//
+// 0x004868a0 (1938 bytes): SA-MP CPlayer::BroadcastSync
+// (thiscall, no args). Builds onfoot (0xcf) / driver (0xc8) /
+// passenger (0xd3) sync plus aim (0xcb), trailer (0xd2) and
+// unoccupied (0xd1) sync BitStreams and broadcasts them.
+//
+// 0x0049e480 (1957 bytes): SA-MP query/RCON packet handler
+// (cdecl, ip/port/data/len/socket). "SAMP" magic, opcode at
+// data[10]: 'p' ping, 'i' info, 'c' clients, 'd' detailed,
+// 'r' rules, 'x' RCON.
+#include <string.h>
+#pragma intrinsic(memcpy)
+#pragma intrinsic(memset)
+#pragma intrinsic(strlen)
+#pragma intrinsic(strcmp)
+
+extern void *Helper004A12F1_46(unsigned int size);  // 0x004a12f1 malloc
+extern void Helper004A1368_46(void *p);             // 0x004a1368 free
+extern void Helper00491FA0_46(const char *fmt, ...); // logprintf
+
+#pragma pack(push, 1)
+struct CAddr46 {
+    int m_0;                 // ip
+    unsigned short m_4;      // port
+};
+#pragma pack(pop)
+
+struct CBit46 {
+    int m_0;                 // bits written / read offset base
+    char _pad[0xc - 0x4];
+    char *m_c;               // data
+    void Ctor46();                               // 0x0044d8a0
+    CBit46 *Wrap46(char *data, unsigned int bytes,
+                   unsigned char copy);          // 0x0044d930
+    void Free46();                               // 0x0044d9b0
+    void Reset46();                              // 0x0044d9d0
+    unsigned char ReadBits46(unsigned char *out, int bits,
+                             unsigned char align); // 0x0044da70
+    unsigned char ReadCompressed46(char *out, int bytes); // 0x0044de00
+    void Write0_46();                            // 0x0044de70
+    void Write1_46();                            // 0x0044de90
+    void WriteBits46(char *data, int bits,
+                     unsigned char align);       // 0x0044df40
+    void Write46(char *data, int bytes);         // 0x0044dff0
+    void WriteQuat46(float w, float x, float y, float z); // 0x004844b0
+    void WriteVec46(float x, float y, float z);  // 0x00486580
+};
+
+// =====================================================================
+// 0x00460230 RakNet ReliabilityLayer::Update
+// =====================================================================
+struct CPlugins46;
+
+struct CUnk00460230 {
+    char _pad[0x40];
+    struct {
+        char _pad[0x78];
+        unsigned char Method0045B3B0();          // 0x0045b3b0
+    } m_40;
+    __int64 m_b8;            // last receive time (timeout check)
+    CBit46 m_c0;             // outgoing BitStream
+    char _pad3[0x2d4 - 0xd0];
+    unsigned char m_2d4;     // timed out flag
+    char _pad4[0x2d8 - 0x2d5];
+    int m_2d8;               // ping (ms)
+    char _pad5[0x2e0 - 0x2dc];
+    unsigned int m_2e0;      // timeout (ms)
+    char _pad6[0x438 - 0x2e4];
+    __int64 m_438;           // last update time
+    __int64 m_440;           // next window adjustment
+    __int64 m_448;           // window start
+    int m_450;               // window counter
+    int m_454;               // zero-ratio counter
+    unsigned int m_458;      // ACKs in window
+    unsigned int m_45c;      // packets in window
+    double m_460;            // min window
+    double m_468;            // max window
+    double m_470;            // congestion window
+    double m_478;            // available window
+    unsigned char m_480;     // was below limit
+    char _pad7[0x70c - 0x481];
+    char **m_70c;            // delayed packet list
+    unsigned int m_710;      // delayed list size
+    char _pad8[0x720 - 0x714];
+    unsigned int m_720;      // artificial delay (ms)
+    unsigned int m_724;      // artificial delay variance
+
+    void Method0045B2D0();                       // 0x0045b2d0
+    void Method0045B070(int a1, CAddr46 addr,
+                        CBit46 *bs);             // 0x0045b070
+    int Send46(CBit46 *bs, int mtu,
+               unsigned char *isBuffered, __int64 time,
+               int ip, int port,
+               CPlugins46 *plugins);             // 0x0045e610
+    void Update(int a1, int ip, unsigned short port, int mtu,
+                __int64 time, CPlugins46 *plugins);
+};
+
+struct CList46 {
+    void Push46(int value);                      // 0x0045b5f0
+};
+extern int Helper0045AF90_46();                  // 0x0045af90 rand
+
+void CUnk00460230::Update(int a1, int ip, unsigned short port,
+                          int mtu, __int64 time,
+                          CPlugins46 *plugins)
+{
+    CAddr46 addr;
+    addr.m_0 = ip;
+    addr.m_4 = port;
+
+    if (time <= m_438) {
+        m_438 = time;
+        return;
+    }
+    m_478 += (double)(time - m_438) * 0.000001 * m_470;
+    if (m_478 > m_470)
+        m_478 = m_470;
+    m_438 = time;
+    Method0045B2D0();
+
+    if (!m_40.Method0045B3B0()) {
+        if (time > m_b8 && m_b8 != 0 &&
+            (unsigned __int64)(time - m_b8) >
+                (unsigned __int64)m_2e0 * 1000) {
+            m_2d4 = 1;
+            return;
+        }
+    }
+
+    double limit = (double)(mtu * 8 + 0xe0);
+    if (limit > m_470)
+        limit = m_470;
+
+    while (m_478 > limit) {
+        unsigned char isBuffered;
+        m_c0.Reset46();
+        Send46(&m_c0, mtu, &isBuffered, time, ip, port, plugins);
+        if (m_c0.m_0 <= 0)
+            break;
+        if (m_720 == 0 && m_724 == 0) {
+            Method0045B070(a1, addr, &m_c0);
+        } else {
+            char *buf = (char *)Helper004A12F1_46(0x5e0);
+            int bytes = (m_c0.m_0 + 7) >> 3;
+            memcpy(buf, m_c0.m_c, bytes);
+            *(int *)(buf + 0x5d4) = bytes;
+            *(__int64 *)(buf + 0x5d8) =
+                time + (unsigned __int64)m_720 * 1000;
+            if (m_724 > 0)
+                *(__int64 *)(buf + 0x5d8) +=
+                    Helper0045AF90_46() % m_724;
+            ((CList46 *)&m_70c)->Push46((int)buf);
+        }
+        m_478 -= (double)(m_c0.m_0 + 0xe0);
+    }
+
+    unsigned char was = m_480;
+    unsigned char now = m_478 < limit ? 1 : 0;
+    m_480 = now;
+    if (now == 1 && was == 0) {
+        __int64 t = time + (__int64)m_2d8 * 2000;
+        m_458 = 0;
+        m_45c = 0;
+        m_448 = t;
+        m_440 = t + 0x3d090;
+        if (++m_450 == -1)
+            m_450 = 0;
+    }
+
+    if (time >= m_440) {
+        float ratio;
+        if (m_458 + m_45c == 0)
+            ratio = 0.0f;
+        else
+            ratio = (float)m_458 / ((float)m_458 + (float)m_45c);
+
+        if (now == 0) {
+            if (ratio > 0.02f) {
+                m_468 = m_470;
+                m_460 *= ratio <= 0.2 ? 0.9 : 0.5;
+                if (m_460 < 144400.0)
+                    m_460 = 144400.0;
+                m_454 = 0;
+                m_470 = m_460 + (m_470 - m_460) * 0.5;
+            }
+        } else {
+            if (ratio > 0.02f)
+                m_468 = m_470;
+            else
+                m_460 = m_470;
+            if (ratio == 0.0f) {
+                if (++m_454 == 10) {
+                    m_468 = 0.0;
+                    m_454 = 0;
+                }
+            } else {
+                m_454 = 0;
+            }
+            if (m_468 != 0.0) {
+                if (ratio > 0.2) {
+                    m_460 *= 0.5;
+                    if (m_460 < 144400.0)
+                        m_460 = 144400.0;
+                }
+                double x = (m_468 - m_460) * 0.5;
+                if (x < 36100.0) {
+                    if (ratio == 0.0f) {
+                        m_468 *= 1.5;
+                    } else if (ratio < 0.02f) {
+                        m_468 *= 1.05;
+                    } else if (ratio < 0.04f) {
+                        m_460 *= 0.9;
+                        if (m_460 < 144400.0)
+                            m_460 = 144400.0;
+                    }
+                    x = (m_468 - m_460) * 0.5;
+                }
+                m_470 = m_460 + x;
+            } else {
+                m_470 = m_470 * 2.0;
+            }
+        }
+
+        __int64 t = time + (__int64)m_2d8 * 2000 + 0x7a120;
+        m_448 = t;
+        m_440 = t + 0x3d090;
+        m_458 = 0;
+        m_45c = 0;
+        if (++m_450 == -1)
+            m_450 = 0;
+    }
+
+    for (unsigned int i = 0; i < m_710; ) {
+        char *buf = m_70c[i];
+        if (*(__int64 *)(buf + 0x5d8) < time) {
+            m_c0.Reset46();
+            m_c0.Write46(buf, *(int *)(buf + 0x5d4));
+            Method0045B070(a1, addr, &m_c0);
+            Helper004A1368_46(buf);
+            if (i != m_710 - 1)
+                m_70c[i] = m_70c[m_710 - 1];
+            m_710--;
+        } else {
+            i++;
+        }
+    }
+}
+
+// =====================================================================
+// 0x0049cea0 CNetGame::Packet_ClientJoin
+// =====================================================================
+struct CPacket46 {
+    char *m_0;               // data
+    int m_4;                 // length in bits
+    CAddr46 m_8;             // sender address
+};
+
+struct CStr46 {
+    int m_0;
+    union {
+        char *m_4;
+        char m_buf[16];
+    };
+    unsigned int m_14;       // size
+    unsigned int m_18;       // capacity
+    ~CStr46();               // 0x00490740
+};
+
+struct CBig46 {
+    char _pad[0x40];
+    unsigned char Method0049CD80(char *data, int len,
+                                 unsigned char *a,
+                                 unsigned char *b); // 0x0049cd80
+    int Method0049B4C0(unsigned int a,
+                       unsigned int *out);          // 0x0049b4c0
+    CStr46 Method0049B860(int radix);               // 0x0049b860
+};
+
+struct CPool46 {
+    void *Get46(unsigned short id);                 // 0x00463da0
+    int FindByName46(char *name);                   // 0x00465de0
+    int AddPlayer46(unsigned short id, char *name,
+                    char *auth, char *gpci,
+                    int flag);                      // 0x004661c0
+};
+
+struct CNetGame46 {
+    char _pad[0x8];
+    CPool46 *m_8;            // player pool
+    char _pad2[0x6b - 0xc];
+    unsigned char m_6b;      // mod byte
+    void KickPlayer46(int id);                      // 0x00494040
+    void OnPlayerConnect46(unsigned short id);      // 0x00496740
+};
+extern CNetGame46 *g_004FC438_46;
+extern int g_004FC470_46;    // challenge value
+extern CAddr46 g_004EBDD4_46; // banned address
+extern int g_004EBDDC_46;
+extern int g_004EBDE0_46;
+extern unsigned char g_004C0170_46; // reject RPC id (0x82)
+
+#define V46(n) virtual void V##n();
+struct CRakPeer46 {
+    V46(0) V46(1) V46(2) V46(3) V46(4) V46(5) V46(6) V46(7) V46(8)
+    V46(9) V46(10)
+    virtual void CloseConnection46(CAddr46 addr);   // slot 0x2c
+    V46(12) V46(13) V46(14) V46(15) V46(16) V46(17) V46(18) V46(19)
+    V46(20) V46(21) V46(22) V46(23) V46(24) V46(25) V46(26) V46(27)
+    V46(28) V46(29) V46(30) V46(31) V46(32) V46(33)
+    virtual void SendRPC46(unsigned char *rpcId, CBit46 *bs,
+                           int priority, int reliability,
+                           int channel, CAddr46 addr,
+                           int a, int b, int c, int d,
+                           int e);                  // slot 0x8c
+    virtual void *GetRemote46(CAddr46 addr);        // slot 0x90
+    V46(37) V46(38) V46(39) V46(40) V46(41) V46(42) V46(43) V46(44)
+    V46(45) V46(46) V46(47) V46(48) V46(49) V46(50) V46(51) V46(52)
+    V46(53) V46(54) V46(55) V46(56)
+    virtual unsigned short GetIndex46(CAddr46 addr); // slot 0xe4
+    virtual CAddr46 GetAddress46(unsigned short id); // slot 0xe8
+    V46(59) V46(60) V46(61) V46(62) V46(63)
+    virtual unsigned char IsConnected46(CAddr46 addr); // slot 0x100
+};
+extern CRakPeer46 *g_0051C18C_46;
+
+extern char *Helper004B2258_46(int ip);  // inet_ntoa import
+extern unsigned char Helper00468EE0_46(char *name); // name check
+extern int Helper0044EEC0_46(CAddr46 *a, CAddr46 *b); // 0x0044eec0
+extern char *Helper0044EF80_46(CAddr46 *addr, char flag); // 0x0044ef80
+
+void Func0049CEA0(CPacket46 *packet)
+{
+    if (!packet->m_0 || !packet->m_4)
+        return;
+
+    CAddr46 addr = packet->m_8;
+    CBit46 bsIn;
+    bsIn.Wrap46(packet->m_0, (packet->m_4 + 7) >> 3, 0);
+    CBit46 bsOut;
+    bsOut.Ctor46();
+
+    CPool46 *pool = g_004FC438_46->m_8;
+    char name[0x100];
+    char auth[0x100];
+    char gpci[0x100];
+    memset(name, 0, sizeof(name));
+    unsigned short playerId = g_0051C18C_46->GetIndex46(addr);
+    CAddr46 addr2 = g_0051C18C_46->GetAddress46(playerId);
+    (void)addr2;
+    memset(auth, 0, sizeof(auth));
+    memset(gpci, 0, sizeof(gpci));
+
+    int version;
+    unsigned char nameLen, modByte, authLen, gpciLen;
+    int challenge;
+    bsIn.ReadBits46((unsigned char *)&version, 0x20, 1);
+    bsIn.ReadBits46(&nameLen, 8, 1);
+    bsIn.ReadBits46(&modByte, 8, 1);
+    bsIn.ReadCompressed46(name, nameLen);
+    name[nameLen] = 0;
+    bsIn.ReadBits46((unsigned char *)&challenge, 0x20, 1);
+    bsIn.ReadBits46(&authLen, 8, 1);
+
+    if (!authLen) {
+        Helper00491FA0_46("(0) Invalid client connecting from %s",
+                          Helper004B2258_46(addr.m_0));
+        g_0051C18C_46->CloseConnection46(addr);
+        goto done;
+    }
+    {
+        char *remote = (char *)g_0051C18C_46->GetRemote46(addr);
+        if (!remote || remote[0xcb5] != 1) {
+            Helper00491FA0_46("(1) Invalid client connecting from %s",
+                              Helper004B2258_46(addr.m_0));
+            g_0051C18C_46->CloseConnection46(addr);
+            goto done;
+        }
+    }
+    bsIn.ReadCompressed46(auth, authLen);
+    auth[authLen] = 0;
+    if (bsIn.m_0 - *(int *)((char *)&bsIn + 8) > 0) {
+        bsIn.ReadBits46(&gpciLen, 8, 1);
+        if (gpciLen > 0x18) {
+            Helper00491FA0_46("Invalid client connecting from %s",
+                              Helper004B2258_46(addr.m_0));
+            g_0051C18C_46->CloseConnection46(addr);
+            goto done;
+        }
+    } else {
+        gpciLen = 0;
+    }
+    if (gpciLen == 0) {
+        memcpy(gpci, "unknown", 8);
+    } else {
+        bsIn.ReadCompressed46(gpci, gpciLen);
+        gpci[gpciLen] = 0;
+    }
+
+    if (Helper0044EEC0_46(&g_004EBDD4_46, &addr)) {
+        Helper00491FA0_46("Invalid client connecting from %s",
+                          Helper004B2258_46(addr.m_0));
+        g_0051C18C_46->CloseConnection46(addr);
+        goto done;
+    }
+    if (pool->Get46(playerId)) {
+        Helper00491FA0_46("Player slot (%u) is taken. Kicking %s.",
+                          playerId,
+                          Helper0044EF80_46(&addr, 1));
+        g_004FC438_46->KickPlayer46(playerId);
+        goto done;
+    }
+
+    {
+        CBig46 big;
+        unsigned char reason;
+        if (!g_0051C18C_46->IsConnected46(addr) ||
+            playerId > 1000) {
+            reason = 4;
+            goto reject;
+        }
+        if (version != 0xfde ||
+            (challenge ^ 0xfde) != g_004FC470_46) {
+            reason = 1;
+            goto reject;
+        }
+        if (modByte != g_004FC438_46->m_6b) {
+            reason = 3;
+            goto reject;
+        }
+        if ((int)strlen(name) != nameLen ||
+            Helper00468EE0_46(name) != 0 ||
+            nameLen < 3 || nameLen > 0x14 ||
+            pool->FindByName46(name) != 0) {
+            reason = 2;
+            goto reject;
+        }
+
+        {
+            unsigned int out = 0;
+            big.Method0049CD80(auth, 0x10, 0, 0);
+            big.Method0049B4C0(0x3e9, &out);
+            if (out == 0) {
+                CStr46 s1 = big.Method0049B860(0x10);
+                if (s1.m_14 > 0x28) {
+                    reason = 1;
+                } else {
+                    CStr46 s2 = big.Method0049B860(0x10);
+                    reason = s2.m_14 > 1 ? 0 : 1;
+                }
+            } else {
+                reason = 1;
+            }
+        }
+        if (reason != 0) {
+            Helper00491FA0_46("Invalid client connecting from %s",
+                              Helper004B2258_46(addr.m_0));
+            g_0051C18C_46->CloseConnection46(addr);
+            goto done;
+        }
+        {
+            CStr46 s = big.Method0049B860(0x10);
+            char *authStr = s.m_18 < 0x10 ? s.m_buf : s.m_4;
+            int ok = pool->AddPlayer46(playerId, name, authStr,
+                                       gpci, 0);
+            if (!ok) {
+                g_0051C18C_46->CloseConnection46(addr);
+            } else {
+                char *remote =
+                    (char *)g_0051C18C_46->GetRemote46(addr);
+                if (remote) {
+                    remote[0xcb6] = 1;
+                    g_004FC438_46->OnPlayerConnect46(playerId);
+                }
+            }
+            goto done;
+        }
+
+reject:
+        bsOut.WriteBits46((char *)&reason, 8, 1);
+        g_0051C18C_46->SendRPC46(&g_004C0170_46, &bsOut, 1, 6, 0,
+                                 addr, 0, 0, g_004EBDDC_46,
+                                 g_004EBDE0_46, 0);
+        g_0051C18C_46->CloseConnection46(addr);
+    }
+
+done:
+    bsOut.Free46();
+    bsIn.Free46();
+}
+
+// =====================================================================
+// 0x004868a0 CPlayer::BroadcastSync
+// =====================================================================
+struct CNetGame46b {
+    void Broadcast46(CBit46 *bs, unsigned short id,
+                     unsigned char flag);          // 0x00493d40
+    void Broadcast2_46(CBit46 *bs, unsigned short a,
+                       unsigned short b);          // 0x00493e50
+};
+extern CNetGame46b *g_004FC438_46b;
+
+static void WriteByte46(CBit46 *bs, unsigned char value)
+{
+    bs->WriteBits46((char *)&value, 8, 1);
+}
+static void WriteWord46(CBit46 *bs, unsigned short value)
+{
+    int temp = value;
+    bs->WriteBits46((char *)&temp, 16, 1);
+}
+static void WriteDword46(CBit46 *bs, int value)
+{
+    bs->WriteBits46((char *)&value, 32, 1);
+}
+static unsigned char HealthNibble46(unsigned char health,
+                                    unsigned char armour)
+{
+    unsigned char byte = 0;
+    if (health > 0 && health < 100)
+        byte = (health / 7) << 4;
+    else if (health >= 100)
+        byte = 0xf0;
+    if (armour > 0 && armour < 100)
+        byte |= armour / 7;
+    else if (armour >= 100)
+        byte |= 0x0f;
+    return byte;
+}
+
+#pragma pack(push, 1)
+struct CUnk004868A0 {
+    char _pad[0x27];
+    unsigned short m_27;     // driver: vehicle id
+    unsigned short m_29;     // driver: left/right keys
+    unsigned short m_2b;     // driver: up/down keys
+    unsigned short m_2d;     // driver: keys
+    float m_2f[4];           // driver: quaternion
+    float m_3f[3];           // driver: position
+    float m_4b[3];           // driver: velocity
+    float m_57;              // driver: vehicle health
+    unsigned char m_5b;      // driver: player health
+    unsigned char m_5c;      // driver: armour
+    unsigned char m_5d;      // driver: weapon
+    unsigned char m_5e;      // driver: siren
+    unsigned char m_5f;      // driver: gear state
+    unsigned short m_60;     // driver: trailer id
+    int m_62;                // driver: hydra thrust / train speed
+    char m_66[0x18];         // passenger sync data
+    unsigned short m_7e;     // onfoot: left/right keys
+    unsigned short m_80;     // onfoot: up/down keys
+    unsigned short m_82;     // onfoot: keys
+    float m_84[3];           // onfoot: position
+    float m_90[4];           // onfoot: quaternion
+    unsigned char m_a0;      // onfoot: health
+    unsigned char m_a1;      // onfoot: armour
+    unsigned char m_a2;      // onfoot: weapon
+    unsigned char m_a3;      // onfoot: special action
+    float m_a4[3];           // onfoot: velocity
+    float m_b0[3];           // onfoot: surfing offset
+    unsigned short m_bc;     // onfoot: surfing vehicle
+    int m_be;                // onfoot: animation
+    char m_c2[0x43];         // unoccupied sync data
+    char _pad3[0x117 - 0x105];
+    char m_117[0x36];        // trailer sync data
+    char _pad4[0x2cdd - 0x14d];
+    int m_2cdd;              // spectating / not spawned
+    char _pad5[0x2cf9 - 0x2ce1];
+    int m_2cf9;              // keys enabled
+    char _pad6[0x2d53 - 0x2cfd];
+    unsigned short m_2d53;   // player id
+    int m_2d55;              // state (dword)
+    char _pad7[0x2f89 - 0x2d59];
+    int m_2f89;              // aim sync pending
+    int m_2f8d;              // trailer sync pending
+    int m_2f91;              // unoccupied sync pending
+    unsigned char m_2f95;    // state (byte)
+
+    void BroadcastSync();
+};
+#pragma pack(pop)
+
+void CUnk004868A0::BroadcastSync()
+{
+    CBit46 bs;
+    bs.Ctor46();
+    if (m_2cdd != 0) {
+        bs.Free46();
+        return;
+    }
+
+    if (m_2f95 == 1 && m_2d55 == 1) {
+        // Onfoot sync.
+        if (m_2cf9 == 0) {
+            m_7e = 0;
+            m_80 = 0;
+            m_82 = 0;
+        }
+        WriteByte46(&bs, 0xcf);
+        WriteWord46(&bs, m_2d53);
+        if (m_7e != 0) {
+            bs.Write1_46();
+            WriteWord46(&bs, m_7e);
+        } else {
+            bs.Write0_46();
+        }
+        if (m_80 != 0) {
+            bs.Write1_46();
+            WriteWord46(&bs, m_80);
+        } else {
+            bs.Write0_46();
+        }
+        WriteWord46(&bs, m_82);
+        bs.Write46((char *)m_84, 0xc);
+        bs.WriteQuat46(m_90[0], m_90[1], m_90[2], m_90[3]);
+        WriteByte46(&bs, HealthNibble46(m_a0, m_a1));
+        WriteByte46(&bs, m_a2 & 0x3f);
+        WriteByte46(&bs, m_a3);
+        bs.WriteVec46(m_a4[0], m_a4[1], m_a4[2]);
+        if (m_bc != 0) {
+            bs.Write1_46();
+            WriteWord46(&bs, m_bc);
+            bs.Write46((char *)m_b0, 0xc);
+        } else {
+            bs.Write0_46();
+        }
+        if (m_be != 0) {
+            bs.Write1_46();
+            WriteDword46(&bs, m_be);
+        } else {
+            bs.Write0_46();
+        }
+        g_004FC438_46b->Broadcast46(&bs, m_2d53, 1);
+    } else if (m_2f95 == 2 && m_2d55 == 2) {
+        // Driver sync.
+        if (m_2cf9 == 0) {
+            m_29 = 0;
+            m_2b = 0;
+            m_2d = 0;
+        }
+        WriteByte46(&bs, 0xc8);
+        WriteWord46(&bs, m_2d53);
+        WriteWord46(&bs, m_27);
+        WriteWord46(&bs, m_29);
+        WriteWord46(&bs, m_2b);
+        WriteWord46(&bs, m_2d);
+        bs.WriteQuat46(m_2f[0], m_2f[1], m_2f[2], m_2f[3]);
+        bs.Write46((char *)m_3f, 0xc);
+        bs.WriteVec46(m_4b[0], m_4b[1], m_4b[2]);
+        WriteWord46(&bs, (unsigned short)(int)m_57);
+        WriteByte46(&bs, HealthNibble46(m_5b, m_5c));
+        WriteByte46(&bs, m_5d & 0x3f);
+        if (m_5e != 0)
+            bs.Write1_46();
+        else
+            bs.Write0_46();
+        if (m_5f != 0)
+            bs.Write1_46();
+        else
+            bs.Write0_46();
+        if (m_62 != 0) {
+            bs.Write1_46();
+            WriteDword46(&bs, m_62);
+        } else {
+            bs.Write0_46();
+        }
+        if (m_60 != 0) {
+            bs.Write1_46();
+            WriteWord46(&bs, m_60);
+        } else {
+            bs.Write0_46();
+        }
+        g_004FC438_46b->Broadcast46(&bs, m_2d53, 1);
+    } else if (m_2f95 == 3 && m_2d55 == 3) {
+        // Passenger sync.
+        if (m_2cf9 == 0) {
+            *(unsigned short *)(m_66 + 6) = 0;
+            *(unsigned short *)(m_66 + 8) = 0;
+            *(unsigned short *)(m_66 + 0xa) = 0;
+        }
+        unsigned short keys = *(unsigned short *)(m_66 + 0xa);
+        if ((m_66[3] & 0x3f) == 0x2b)
+            *(unsigned short *)(m_66 + 0xa) =
+                (unsigned char)keys & 0xfb;
+        WriteByte46(&bs, 0xd3);
+        WriteWord46(&bs, m_2d53);
+        bs.Write46(m_66, 0x18);
+        g_004FC438_46b->Broadcast46(&bs, m_2d53, 1);
+        *(unsigned short *)(m_66 + 0xa) = keys;
+    }
+
+    if (m_2f89 != 0) {
+        bs.Reset46();
+        WriteByte46(&bs, 0xcb);
+        WriteWord46(&bs, m_2d53);
+        bs.Write46((char *)this, 0x1f);
+        g_004FC438_46b->Broadcast46(&bs, m_2d53, 1);
+        m_2f89 = 0;
+    }
+    if (m_2f8d != 0) {
+        bs.Reset46();
+        WriteByte46(&bs, 0xd2);
+        WriteWord46(&bs, m_2d53);
+        bs.Write46(m_117, 0x36);
+        g_004FC438_46b->Broadcast46(&bs, m_2d53, 1);
+        m_2f8d = 0;
+    }
+    if (m_2f91 != 0) {
+        bs.Reset46();
+        WriteByte46(&bs, 0xd1);
+        WriteWord46(&bs, m_2d53);
+        bs.Write46(m_c2, 0x43);
+        g_004FC438_46b->Broadcast2_46(
+            &bs, *(unsigned short *)m_c2, m_2d53);
+        m_2f91 = 0;
+    }
+    bs.Free46();
+}
+
+// =====================================================================
+// 0x0049e480 query / RCON packet handler
+// =====================================================================
+struct CConsole46 {
+    char *GetString46(const char *name);            // 0x00490ba0
+    int GetInt46(const char *name);                 // 0x00490c80
+    unsigned char GetBool46(const char *name);      // 0x00490cc0
+    void Method00490CE0(const char *cmd);           // 0x00490ce0
+    void Method00490770(int sock, const char *data,
+                        void *addr, int addrLen);   // 0x00490770
+};
+extern CConsole46 *g_004FC43C_46;
+
+struct CPool46b {
+    void *Get46(unsigned short id);                 // 0x00463da0
+    char *GetName46(unsigned short id);             // 0x00465c30
+    int Count46();                                  // 0x00466b10
+    int NpcCount46();                               // 0x00465fe0
+    int Score46(unsigned short id);                 // 0x0046fda0
+    char _pad[0x2de6c];
+    int m_2de6c[1000];       // NPC flags
+};
+
+struct CNetGame46c {
+    char _pad[0x8];
+    CPool46b *m_8;
+    char _pad2[0x5e - 0xc];
+    int m_5e;                // started flag
+};
+extern CNetGame46c *g_004FC438_46c;
+extern unsigned char g_004FC458_46;  // log queries
+extern CAddr46 g_0051C190_46;        // reply sockaddr (family/port/ip)
+extern int g_0051C1A0_46;            // RCON reply active
+extern char *g_0051C1A4_46;          // RCON packet data
+extern int g_0051C1A8_46;            // RCON header length
+extern int g_004EBDF4_46;            // RCON socket
+
+extern unsigned short Helper004B225C_46(unsigned short port); // htons
+extern int Helper004B2264_46(int sock, char *data, int len,
+                             int flags, void *addr,
+                             int addrLen);          // sendto
+extern int Helper0049E2A0_46(unsigned int ip);       // throttle
+extern int Helper0049E2E0_46(unsigned int ip);
+extern int Helper0049E320_46(unsigned int ip);
+extern int Helper0049E360_46(unsigned int ip);
+extern void Helper0049E3A0_46(const char *msg);     // RCON reply
+extern unsigned char Helper00466020_46(unsigned short id);
+
+static int ClampLen46(char *str, int max)
+{
+    int len = (int)strlen(str);
+    return len > max ? max : len;
+}
+
+int Func0049E480(unsigned int ip, unsigned short port, char *data,
+                 int len, int sock)
+{
+    if (len <= 4)
+        return 0;
+    if (*(int *)data != 0x504d4153)  // "SAMP"
+        return 0;
+    if (!g_004FC438_46c || g_004FC438_46c->m_5e != 1)
+        return 0;
+    if (len < 11)
+        return 1;
+
+    *(unsigned short *)&g_0051C190_46 = 2;
+    g_0051C190_46.m_4 = Helper004B225C_46(port);
+    g_0051C190_46.m_0 = ip;
+    if (g_004FC458_46)
+        Helper00491FA0_46("[query:%c] from %s", data[10],
+                          Helper004B2258_46(ip));
+
+    switch (data[10]) {
+    case 'p':
+        if (Helper0049E2A0_46(ip))
+            return 1;
+        if (len != 15)
+            return 1;
+        Helper004B2264_46(sock, data, len, 0, &g_0051C190_46, 16);
+        return 1;
+
+    case 'i': {
+        if (!g_004FC43C_46->GetBool46("query"))
+            return 1;
+        if (Helper0049E2E0_46(ip))
+            return 1;
+        char *hostname = g_004FC43C_46->GetString46("hostname");
+        int hostLen = ClampLen46(hostname, 50);
+        char *gamemode = g_004FC43C_46->GetString46("gamemodetext");
+        int gameLen = ClampLen46(gamemode, 30);
+        char *language = g_004FC43C_46->GetString46("language");
+        int langLen = ClampLen46(language, 30);
+        CPool46b *pool = g_004FC438_46c->m_8;
+        if (!pool)
+            return 1;
+        int players = pool->Count46();
+        int maxPlayers = g_004FC43C_46->GetInt46("maxplayers") -
+                         pool->NpcCount46();
+        unsigned char password =
+            g_004FC43C_46->GetString46("password")[0] != 0;
+        int total = hostLen + gameLen + langLen + 0x1c;
+        char *buf = (char *)Helper004A12F1_46(total);
+        memcpy(buf, data, 11);
+        char *ptr = buf + 11;
+        *ptr++ = password;
+        *(unsigned short *)ptr = (unsigned short)players;
+        ptr += 2;
+        *(unsigned short *)ptr = (unsigned short)maxPlayers;
+        ptr += 2;
+        *(int *)ptr = hostLen;
+        ptr += 4;
+        memcpy(ptr, hostname, hostLen);
+        ptr += hostLen;
+        *(int *)ptr = gameLen;
+        ptr += 4;
+        memcpy(ptr, gamemode, gameLen);
+        ptr += gameLen;
+        *(int *)ptr = langLen;
+        ptr += 4;
+        memcpy(ptr, language, langLen);
+        Helper004B2264_46(sock, buf, total, 0, &g_0051C190_46, 16);
+        Helper004A1368_46(buf);
+        return 1;
+    }
+
+    case 'c':
+    case 'd': {
+        if (!g_004FC43C_46->GetBool46("query"))
+            return 1;
+        if (Helper0049E360_46(ip))
+            return 1;
+        CPool46b *pool = g_004FC438_46c->m_8;
+        if (!pool)
+            return 1;
+        int players = pool->Count46();
+        if (players > 100)
+            return 1;
+        char *buf = (char *)Helper004A12F1_46(
+            players * (data[10] == 'c' ? 0x1d : 0x22) + 0xd);
+        memcpy(buf, data, 11);
+        char *ptr = buf + 11;
+        *(unsigned short *)ptr = (unsigned short)players;
+        ptr += 2;
+        for (int i = 0; i < 1000; i++) {
+            if (!pool->Get46((unsigned short)i))
+                continue;
+            if (pool->m_2de6c[i] != 0)
+                continue;
+            if (!Helper00466020_46((unsigned short)i))
+                continue;
+            if (data[10] == 'd')
+                *ptr++ = (char)i;
+            char *name = pool->GetName46((unsigned short)i);
+            unsigned char nameLen = (unsigned char)strlen(name);
+            *ptr++ = nameLen;
+            memcpy(ptr, name, nameLen);
+            ptr += nameLen;
+            *(int *)ptr = pool->Score46((unsigned short)i);
+            ptr += 4;
+            if (data[10] == 'd') {
+                CAddr46 addr =
+                    g_0051C18C_46->GetAddress46((unsigned short)i);
+                *(int *)ptr = ((int (__thiscall *)(void *,
+                    CAddr46))(*(void ***)g_0051C18C_46)[0x13])(
+                    g_0051C18C_46, addr);
+                ptr += 4;
+            }
+        }
+        Helper004B2264_46(sock, buf, ptr - buf, 0,
+                          &g_0051C190_46, 16);
+        Helper004A1368_46(buf);
+        return 1;
+    }
+
+    case 'r':
+        if (!g_004FC43C_46->GetBool46("query"))
+            return 1;
+        if (Helper0049E320_46(ip))
+            return 1;
+        g_004FC43C_46->Method00490770(sock, data, &g_0051C190_46,
+                                      16);
+        return 1;
+
+    case 'x': {
+        if (!g_004FC43C_46->GetBool46("query"))
+            return 1;
+        if (!g_004FC43C_46->GetBool46("rcon"))
+            return 1;
+        if (Helper0049E360_46(ip))
+            return 1;
+        g_0051C1A4_46 = data;
+        g_004EBDF4_46 = sock;
+        g_0051C1A8_46 = 11;
+        if (len >= 13) {
+            int passLen = *(unsigned short *)(data + 11);
+            if (len >= passLen + 13) {
+                char *pass =
+                    (char *)Helper004A12F1_46(passLen + 1);
+                memcpy(pass, data + 13, passLen);
+                pass[passLen] = 0;
+                if (strcmp(pass, g_004FC43C_46->GetString46(
+                                     "rcon_password")) == 0) {
+                    int cmdOff = passLen + 15;
+                    if (len >= cmdOff) {
+                        int cmdLen =
+                            *(unsigned short *)(data + cmdOff - 2);
+                        if (len >= cmdOff + cmdLen) {
+                            char *cmd = (char *)
+                                Helper004A12F1_46(cmdLen + 1);
+                            memcpy(cmd, data + cmdOff, cmdLen);
+                            cmd[cmdLen] = 0;
+                            if (g_004FC43C_46) {
+                                g_0051C1A0_46 = 1;
+                                g_004FC43C_46->Method00490CE0(cmd);
+                                g_0051C1A0_46 = 0;
+                            }
+                            Helper004A1368_46(cmd);
+                        } else {
+                            Helper004A1368_46(pass);
+                            pass = 0;
+                        }
+                    } else {
+                        Helper004A1368_46(pass);
+                        pass = 0;
+                    }
+                } else {
+                    Helper00491FA0_46("BAD RCON ATTEMPT BY: %s",
+                                      Helper004B2258_46(ip));
+                    g_0051C1A0_46 = 1;
+                    Helper0049E3A0_46("Invalid RCON password.");
+                    g_0051C1A0_46 = 0;
+                }
+                if (pass)
+                    Helper004A1368_46(pass);
+            }
+        }
+        g_0051C1A8_46 = 0;
+        g_0051C1A4_46 = 0;
+        g_004EBDF4_46 = -1;
+        return 1;
+    }
+
+    default:
+        return 1;
+    }
+}
