@@ -3239,6 +3239,7 @@ __declspec(noinline) unsigned int *Func0048AEB0(
     // [cyclicBufferPos] reload at each loop head;
     // the alias kept the same size, wrong bytes).
     const unsigned char *&curRef = cur;
+    unsigned int &sizeRef = cyclicBufferSize;
     // Batch 17 R9: do-while(cutValue) with the decrement
     // at the loop head and one shared zeroing exit (orig
     // entry test, loop head reloads cyclicBufferPos,
