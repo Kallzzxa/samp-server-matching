@@ -793,3 +793,15 @@ int AnchorSmallfuncs18(CUnk00432960 *p, CUnk0042E910 *q)
 {
     return Func00432960(p, q, 0, p) + Func0042E910(0, q, 0, 0, 0, 0, 0);
 }
+
+// Declaration-only static callees need bodies for modern MSVC (C2129);
+// noinline dummy bodies are not units and never inlined into callers.
+static __declspec(noinline) void Helper00414E50(int a, int b, int dummy, void *p) {}
+static __declspec(noinline) int Helper0043A5F0(int a, int b, int dummy, int c, int d,
+                           int e) { return 0; }
+static __declspec(noinline) int Helper0042FC30(void *obj) { return 0; }
+static __declspec(noinline) int Helper00418B70(void *obj) { return 0; }
+static __declspec(noinline) int Helper004300F0(void *a, int *arr, int val, int b) { return 0; }
+static __declspec(noinline) int Helper00410230(int a, int b, int val, int c) { return 0; }
+static __declspec(noinline) int Helper00411540(int v) { return 0; }
+static __declspec(noinline) void * Helper00416430(int a, int dummy, void *b) { return 0; }

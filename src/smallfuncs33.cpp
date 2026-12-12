@@ -1854,3 +1854,11 @@ void AnchorSmallfuncs33B10F3(void *p, void *q)
                  0, (unsigned int *)q);
     Func0048B160((CUnk0048B160 *)p);
 }
+
+// Declaration-only static callees need bodies for modern MSVC (C2129);
+// noinline dummy bodies are not units and never inlined into callers.
+static __declspec(noinline) void Helper0048ACA0_0048A870(CUnk0048ACA0 *p) {}
+static __declspec(noinline) void Helper0048AD70_0048A970(CUnk0048AD70 *p) {}
+static __declspec(noinline) void Helper0048AD40(CUnk0048AD70 *p) {}
+static __declspec(noinline) void Helper0048B160(void *p) {}
+static __declspec(noinline) void Helper0048AD70(void *p) {}

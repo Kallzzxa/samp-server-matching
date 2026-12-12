@@ -1191,3 +1191,8 @@ extern "C" int anchor30(void *p)
            (Func004177F0(p, p, 0), 0) +
            (Func00420800((CUnk00420800 *)p, 0, 0, 0, 0, 0, 0), 0);
 }
+
+// Declaration-only static callees need bodies for modern MSVC (C2129);
+// noinline dummy bodies are not units and never inlined into callers.
+static __declspec(noinline) int Func00407BF0(CSub0040BDD0 *p) { return 0; }
+static __declspec(noinline) int Func0040C340(CSub0040C370 *p) { return 0; }

@@ -2801,3 +2801,35 @@ int Anchor37F4(void *p, int i)
                             (CDest37D *)p, (CDest37D *)p, i, p, i, i) +
            token;
 }
+
+// Declaration-only static callees need bodies for modern MSVC (C2129);
+// noinline dummy bodies are not units and never inlined into callers.
+static __declspec(noinline) char * Helper004039E0_37A(int value, int hex, int width, char *buf) { return 0; }
+static __declspec(noinline) void Helper00404150_37A(int ch, int *col) {}
+static __declspec(noinline) int Helper00403AA0_37A(int addr, char type, char sign, void *amx,
+                              int width) { return 0; }
+static __declspec(noinline) int Helper00405F6037B(int *src, int *dst, int offset, int length) { return 0; }
+static __declspec(noinline) int Helper0040610037B(int *src, int count, int *dst) { return 0; }
+static __declspec(noinline) char * Helper0040617037B(int index, char *base) { return 0; }
+static __declspec(noinline) int Helper0040619037B(int index, int *cells, int flag) { return 0; }
+static __declspec(noinline) int Helper00410990_37C(const char *z, int len) { return 0; }
+static __declspec(noinline) int Helper00414E90_37C(void *v) { return 0; }
+static __declspec(noinline) int Helper0040EC00_37C(CUnk0041C290 *parse) { return 0; }
+static __declspec(noinline) void Helper00414DD0_37C(void *v, int op, int a, int b, int c) {}
+static __declspec(noinline) int Helper00414E70_37C(int a, int b, int op, void *v) { return 0; }
+static __declspec(noinline) void Helper00414E50_37C(int a, int op, void *v) {}
+static __declspec(noinline) void Helper0040D660_37C(void *v, int p5) {}
+static __declspec(noinline) int VdbeCurrentAddr37D(void *v) { return 0; }
+static __declspec(noinline) int VdbeMakeLabel37D(void *v) { return 0; }
+static __declspec(noinline) int VdbeAddOp137D(int p1, int op, void *v) { return 0; }
+static __declspec(noinline) int VdbeAddOp237D(int p2, int p1, int op, void *v) { return 0; }
+static __declspec(noinline) int VdbeAddOp337D(void *v, int op, int p1, int p2, int p3) { return 0; }
+static __declspec(noinline) int VdbeAddOp437D(void *v, int op, int p1, int p2, int p3,
+                         const char *p4, int p5) { return 0; }
+static __declspec(noinline) void VdbeChangeP537D(void *v, int p5) {}
+static __declspec(noinline) int GetTempReg37D(CParse37D *pParse) { return 0; }
+static __declspec(noinline) int Helper00414E90_37E(void *v) { return 0; }
+static __declspec(noinline) void Helper0040EA90_37E(void *pParse) {}
+static __declspec(noinline) void Helper0040EAA0_37E(void *pParse, int one) {}
+static __declspec(noinline) void Helper00414E70_37E(int dest, int r1, int op, void *v) {}
+static __declspec(noinline) void Helper00414DD0_37E(void *v, int op, int r1, int dest, int flag) {}

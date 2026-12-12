@@ -3242,3 +3242,8 @@ void CUnk00496F60::Wrap(int id, unsigned char type, int value)
         sub->Method00496B70(1, value, buf, elem->m_21f, id);
     }
 }
+
+// Declaration-only static callees need bodies for modern MSVC (C2129);
+// noinline dummy bodies are not units and never inlined into callers.
+static __declspec(noinline) unsigned int Helper43a0048BDA0(void *rc) { return 0; }
+static __declspec(noinline) void Helper43a0048C4D0(CEnc43a *enc, unsigned int len) {}

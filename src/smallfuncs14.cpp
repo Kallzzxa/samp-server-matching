@@ -1664,3 +1664,7 @@ extern "C" void AnchorB10F6Smallfuncs14(void *a, void *b)
 {
     Helper0040D400(a, b);
 }
+
+// Declaration-only static callees need bodies for modern MSVC (C2129);
+// noinline dummy bodies are not units and never inlined into callers.
+static __declspec(noinline) void Helper0040D400(void *a, void *b) {}

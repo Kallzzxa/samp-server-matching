@@ -762,3 +762,24 @@ int Anchor20F4(void *p, int i)
     Func0040A110((short)i, (short)i, (CUnk0040A110 *)p, i, i, i, i, i);
     return r;
 }
+
+// Declaration-only static callees need bodies for modern MSVC (C2129);
+// noinline dummy bodies are not units and never inlined into callers.
+static __declspec(noinline) double Helper0041FD20(void *p) { return 0; }
+static __declspec(noinline) double Helper0041FC90(void *p) { return 0; }
+static __declspec(noinline) int Helper00415B70(int mode, void *p) { return 0; }
+static __declspec(noinline) int Helper0040D620(int a, void *p) { return 0; }
+static __declspec(noinline) void Helper0040A530(void *p) {}
+static __declspec(noinline) void * Helper0040D020(void *p) { return 0; }
+static __declspec(noinline) void * Helper0040BA50(void *p) { return 0; }
+static __declspec(noinline) char * Helper00406170(int idx, int *cells) { return 0; }
+static __declspec(noinline) void * Helper00408F80(void *p) { return 0; }
+static __declspec(noinline) void Helper0040E390(int v) {}
+static __declspec(noinline) int Helper0040BD90(int v) { return 0; }
+static __declspec(noinline) int Helper0040E4C0(void *p, int flags) { return 0; }
+static __declspec(noinline) int Helper00407390(int idx) { return 0; }
+static __declspec(noinline) void * Helper00404530(void *g, void *a, void *b, void **out) { return 0; }
+static __declspec(noinline) char * Helper00405120(int *cells, void *f, int utf8) { return 0; }
+static __declspec(noinline) int Helper004053D0(char *buf, char *path, int size) { return 0; }
+static __declspec(noinline) void Helper0040BAA0(void *b, void *a, int size, int flag,
+                           void *e) {}

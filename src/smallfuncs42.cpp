@@ -2484,3 +2484,11 @@ void Func0048BA90(CProps424 *p)
     if (p->m_34 < 0)
         p->m_34 = 1;
 }
+
+// Declaration-only static callees need bodies for modern MSVC (C2129);
+// noinline dummy bodies are not units and never inlined into callers.
+static __declspec(noinline) void Helper0048AA70_424(CAlloc424 *alloc) {}
+static __declspec(noinline) void * Helper0048AAB0_424(CAlloc424 *alloc, unsigned int size,
+                                CAlloc424 *alloc2) { return 0; }
+static __declspec(noinline) void Helper0048B160_424(CMf424 *p) {}
+static __declspec(noinline) void Helper0048AD70_424(CMf424 *p) {}
