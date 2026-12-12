@@ -341,6 +341,7 @@ void CUnk0044D9B0::Free()
     }
 }
 
+#pragma optimize("s", on)
 // 0x00462940
 struct CUnk00462940 {
     CUnk00462940();
@@ -352,6 +353,7 @@ CUnk00462940::CUnk00462940()
 {
     Init00460B10();
 }
+#pragma optimize("", on)
 
 // 0x00463150
 extern int __stdcall Other00462EE0(int);

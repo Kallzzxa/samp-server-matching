@@ -14,7 +14,9 @@ void logprintf(const char *szFormat, ...)
     char time_buf[256];
     va_list args;
     char tmp_buf[2048];
+    time_t rawtime;
     char oem_buf[2048];
+    struct tm *timeinfo;
 
     va_start(args, szFormat);
     vsprintf(tmp_buf, szFormat, args);
@@ -26,8 +28,8 @@ void logprintf(const char *szFormat, ...)
     if (pLogFile) {
         if (pConsole) {
             if (pConsole->GetBoolVariable("timestamp")) {
-                time_t rawtime = time(NULL);
-                strftime(time_buf, sizeof(time_buf), pConsole->GetStringVariable("logtimeformat"), localtime(&rawtime));
+                rawtime = time(NULL);
+                strftime(time_buf, sizeof(time_buf), pConsole->GetStringVariable("logtimeformat"), timeinfo = localtime(&rawtime));
                 fprintf(pLogFile, "%s %s\n", time_buf, tmp_buf);
             } else {
                 fprintf(pLogFile, "%s\n", tmp_buf);
@@ -91,9 +93,10 @@ double GetElapsedTime()
         } else {
             prev = prev_counter;
         }
-        LONGLONG delta = cur.QuadPart - prev.QuadPart;
+        LARGE_INTEGER delta;
+        delta.QuadPart = cur.QuadPart - prev.QuadPart;
         prev_counter = cur;
-        return (double)delta / (double)perf_freq.QuadPart;
+        return (double)delta.QuadPart / (double)perf_freq.QuadPart;
     } else {
         double cur_sec = (double)timeGetTime() * 0.001;
         double prev;

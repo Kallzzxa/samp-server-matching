@@ -43,7 +43,7 @@ struct CUnk00402AB0 {
 
 unsigned char CUnk00402AB0::Check()
 {
-    return ((m_4 + 7) & ~7) > 0;
+    return ((m_4 + 7) & ~7) > 0 ? 1 : 0;
 }
 
 // 0x004011b0
@@ -56,9 +56,12 @@ struct CUnk004011B0 {
 
 unsigned char CUnk004011B0::ReadBit()
 {
-    unsigned char b = (m_data[m_8 >> 3] & (0x80 >> (m_8 & 7))) != 0;
+    if ((m_data[m_8 >> 3] & (0x80 >> (m_8 & 7))) != 0) {
+        m_8++;
+        return 1;
+    }
     m_8++;
-    return b;
+    return 0;
 }
 
 // ---- queue advance: count++, mark head, head = head->next ----
@@ -278,11 +281,8 @@ struct CUnk00401BE0 {
 
 void CUnk00401BE0::Advance()
 {
-    if (m_0) {
-        CNode00401BE0 *p = m_p8->m_p8;
-        if (p != m_p4) {
-            m_p8 = p;
-        }
+    if (m_0 && m_p8->m_p8 != m_p4) {
+        m_p8 = m_p8->m_p8;
     }
 }
 
@@ -297,7 +297,7 @@ struct CUnk0041A890 {
 
 CUnk0041A890::CUnk0041A890()
 {
-    memset(m_pp, 0, sizeof(m_pp));
+    memset(&m_pp[0], 0, sizeof(m_pp));
 }
 
 // 0x00401060
@@ -362,9 +362,7 @@ void CUnk004196A0::Reset()
     m_i7163 = 0;
     m_i8107 = 0;
     for (int i = 0; i < 1000; i++) {
-        m_a[i] = 0;
-        m_b[i] = 0;
-        m_c[i] = 0;
+        m_a[i] = m_b[i] = m_c[i] = 0;
     }
 }
 
@@ -421,10 +419,12 @@ int CId00402750::Less(CId00402750 *other)
 }
 
 // 0x00434c00
+#pragma pack(push, 1)
 struct CId00434C00 {
     unsigned long binaryAddress;
     unsigned short port;
 };
+#pragma pack(pop)
 
 extern CId00434C00 g_id00434C00src;
 extern CId00434C00 g_id00434C00dst;
@@ -602,10 +602,7 @@ struct CUnk004183F0 {
 
 void CUnk004183F0::SetName(unsigned short id)
 {
-    char *dst = m_names[id];
-    char *src = m_src;
-    while ((*dst++ = *src++) != 0) {
-    }
+    strcpy(m_names[id], m_src);
     m_wfa0 = id;
 }
 
@@ -645,10 +642,8 @@ void CUnk00403ED0::SetData(unsigned char *src, int len)
         len = 0xff;
     }
     if (!src) {
-        m_b333 = 0;
-        return;
-    }
-    if (len > 0) {
+        len = 0;
+    } else if (len > 0) {
         memcpy(m_buf, src, len);
     }
     m_b333 = (unsigned char)len;
@@ -682,7 +677,7 @@ unsigned short CUnk00404700::Count()
         return 0;
     }
     int count = 0;
-    for (int i = 0; i < m_w7; i++) {
+    for (unsigned short i = 0; i < m_w7; i++) {
         if (m_p334[i].m_b0 && !m_p334[i].m_b70f && m_p334[i].m_ic62 == 8) {
             count++;
         }
@@ -740,10 +735,10 @@ extern unsigned char g_b00415EE0[1000];
 
 unsigned char __stdcall GetByte00415EE0(unsigned short id)
 {
-    if (id < 1000 && g_pp00415EE0[id]) {
-        return g_b00415EE0[id];
+    if (id >= 1000 || !g_pp00415EE0[id]) {
+        return 0;
     }
-    return 0;
+    return g_b00415EE0[id];
 }
 
 // 0x00416220
@@ -766,10 +761,12 @@ unsigned char __stdcall GetByte00416220(unsigned short id)
 }
 
 // 0x00415fd0
+#pragma pack(push, 1)
 struct CElem200415FD0 {
     unsigned short m_w0;
     char _pad[0x3d];
 };
+#pragma pack(pop)
 
 struct CElem300415FD0 {
     unsigned short m_w0;
@@ -872,10 +869,13 @@ extern CVec00416320 g_vec200416320;
 
 void __stdcall SetGlobal00416320(CVec00416320 *p)
 {
-    if (g_b00416320 == 1) {
+    switch (g_b00416320) {
+    case 1:
         g_vec100416320 = *p;
-    } else if (g_b00416320 == 2) {
+        break;
+    case 2:
         g_vec200416320 = *p;
+        break;
     }
 }
 
@@ -885,7 +885,7 @@ extern const char g_sz0041B940[];
 
 const char *GetString0041B940(int id)
 {
-    if (id >= 0 && id < 26) {
+    if (id >= 0 && (unsigned int)id < 26) {
         return g_table0041B940[id];
     }
     return g_sz0041B940;
@@ -946,10 +946,8 @@ struct CNode0041C500 {
 
 CNode0041C500 *TreeMin0041C500(CNode0041C500 *p)
 {
-    CNode0041C500 *n = p->m_left;
-    while (!n->m_b15) {
-        p = n;
-        n = n->m_left;
+    while (!p->m_left->m_b15) {
+        p = p->m_left;
     }
     return p;
 }
@@ -964,10 +962,8 @@ struct CNode0041C4E0 {
 
 CNode0041C4E0 *TreeMax0041C4E0(CNode0041C4E0 *p)
 {
-    CNode0041C4E0 *n = p->m_right;
-    while (!n->m_b15) {
-        p = n;
-        n = n->m_right;
+    while (!p->m_right->m_b15) {
+        p = p->m_right;
     }
     return p;
 }
@@ -1020,7 +1016,7 @@ unsigned char Greater004051E0(unsigned int *a, unsigned int *b)
 void ShiftLeft004052B0(unsigned int *p)
 {
     unsigned int carry = 0;
-    for (int i = 0; i < 16; i++) {
+    for (unsigned int i = 0; i < 16; i++) {
         unsigned int v = p[i];
         p[i] = (v << 1) | carry;
         carry = v >> 31;
@@ -1083,6 +1079,7 @@ unsigned char Checksum0041DCC0(unsigned char *p, unsigned int len)
 }
 
 // 0x004266d1
+#pragma optimize("s", on)
 int WcsLen004266D1(unsigned short *s)
 {
     unsigned short *p = s;
@@ -1090,6 +1087,7 @@ int WcsLen004266D1(unsigned short *s)
     }
     return p - s - 1;
 }
+#pragma optimize("", on)
 
 // 0x00424120
 void Extract00424120(char *src, char *dst)
@@ -1097,14 +1095,14 @@ void Extract00424120(char *src, char *dst)
     while (*src == ' ') {
         src++;
     }
-    if (!*src) {
+    if (*src) {
+        while (*src && *src != ' ' && *src != '-' && *src != '/') {
+            *dst++ = *src++;
+        }
         *dst = 0;
-        return;
+    } else {
+        *dst = 0;
     }
-    while (*src && *src != ' ' && *src != '-' && *src != '/') {
-        *dst++ = *src++;
-    }
-    *dst = 0;
 }
 
 // 0x0041e3f0
@@ -1167,7 +1165,7 @@ int Get00420FD0(CUnk00420FD0 *p)
     if (!v) {
         v = (int)p->m_p0 + p->m_p0->m_i10;
     }
-    return *(int *)(p->m_p14 + v + 8) >> 2;
+    return (int)(*(unsigned int *)(p->m_p14 + v + 8) >> 2);
 }
 
 // ---- MT19937 ----
@@ -1207,6 +1205,7 @@ unsigned int Rand0040D9B0()
 }
 
 // ---- CRT / heap helpers (also in announce) ----
+#pragma optimize("s", on)
 
 // 0x00427a4b
 extern int g_osver00427A4B;
@@ -1225,7 +1224,7 @@ extern char g_buf00430458[0x101];
 extern int g_i100430458;
 extern int g_i200430458;
 extern int g_i300430458;
-extern int g_arr00430458[3];
+extern char g_arr00430458[12];
 
 void InitGlobals00430458()
 {
@@ -1283,9 +1282,11 @@ struct CUnk00424FE8 {
 
 int Check00424FE8(CUnk00424FE8 *p, int v, int unused, int *out)
 {
+    int result = 1;
     if (p->m_i4 & 6) {
         *out = v;
-        return 3;
+        result = 3;
     }
-    return 1;
+    return result;
 }
+#pragma optimize("", on)

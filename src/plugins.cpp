@@ -153,7 +153,6 @@ CPlugins::CPlugins()
     m_AMXExports[41] = (void *)amx_StrLen;
     m_AMXExports[42] = (void *)amx_UTF8Check;
     m_AMXExports[43] = (void *)amx_UTF8Get;
-    m_AMXExports[0x2c / 4 - 11] = (void *)amx_Align16; // see exact slots above
 
     m_pPluginData[0]    = (void *)logprintf;
     m_pPluginData[0x10] = (void *)m_AMXExports;
@@ -178,7 +177,6 @@ CPlugins::~CPlugins()
         FreeLibrary(pPluginData->hModule);
         delete pPluginData;
     }
-    m_Plugins.clear();
 }
 
 // 0x004699b0
@@ -199,6 +197,7 @@ void CPlugins::DoProcessTick()
     }
 }
 
+#pragma optimize("s", on)
 // 0x00469c30
 void CPlugins::DoAmxLoad(void *pAmx)
 {
@@ -210,7 +209,9 @@ void CPlugins::DoAmxLoad(void *pAmx)
         }
     }
 }
+#pragma optimize("", on)
 
+#pragma optimize("s", on)
 // 0x00469c80
 void CPlugins::DoAmxUnload(void *pAmx)
 {
@@ -222,11 +223,15 @@ void CPlugins::DoAmxUnload(void *pAmx)
         }
     }
 }
+#pragma optimize("", on)
 
 // 0x0046a5d0
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {
-    PluginData_s *pPluginData = new PluginData_s;
+    PluginData_s *pPluginData = (PluginData_s *)malloc(sizeof(PluginData_s));
+    if (pPluginData) {
+        memset(pPluginData, 0, sizeof(PluginData_s));
+    }
 
     pPluginData->hModule = LoadLibraryA(szPluginPath);
     if (!pPluginData->hModule) {
@@ -244,7 +249,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     }
 
     pPluginData->dwSupportFlags = pPluginData->Supports();
-    if ((pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) {
+    if ((int)(pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) {
         logprintf("  Unsupported version - This plugin requires version %x.",
                   pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK);
         goto fail;
@@ -280,6 +285,7 @@ fail:
 // 0x0046a740
 void CPlugins::LoadPlugins(const char *szSearchPath)
 {
+    char *szPlugin;
     char szPath[MAX_PATH];
     char szFullPath[MAX_PATH];
 
@@ -292,7 +298,7 @@ void CPlugins::LoadPlugins(const char *szSearchPath)
     logprintf("Server Plugins");
     logprintf("--------------");
 
-    char *szPlugin = strtok(pConsole->GetStringVariable("plugins"), " ");
+    szPlugin = strtok(pConsole->GetStringVariable("plugins"), " ");
     while (szPlugin) {
         logprintf(" Loading plugin: %s", szPlugin);
         strcpy(szFullPath, szPath);

@@ -43,13 +43,12 @@ void con_kick()
 
     CPlayerPool *pPlayerPool = pNetGame->m_pPlayerPool;
     WORD wPlayerId = (WORD)atoi(szArg);
-    int iPlayerId = wPlayerId;
-    if (wPlayerId < 1000 && pPlayerPool->m_bPlayerSlotState[iPlayerId]) {
+    if (wPlayerId < 1000 && pPlayerPool->m_bPlayerSlotState[wPlayerId]) {
         PlayerID player_id;
-        pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, iPlayerId);
+        pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, (int)wPlayerId);
 
         struct in_addr in = *(struct in_addr *)&player_id;
-        logprintf("%s <#%d - %s> has been kicked.", pPlayerPool->m_szPlayerName[iPlayerId], iPlayerId, inet_ntoa(in));
+        logprintf("%s <#%d - %s> has been kicked.", pPlayerPool->m_szPlayerName[wPlayerId], (int)wPlayerId, inet_ntoa(in));
         pNetGame->KickPlayer(wPlayerId);
     }
 }
@@ -160,6 +159,7 @@ void con_reloadlog()
     LoadLogFile();
 }
 
+#pragma optimize("s", on)
 // 0x0048ff70
 void con_players()
 {
@@ -181,6 +181,7 @@ void con_players()
         }
     }
 }
+#pragma optimize("", on)
 
 // 0x00490020
 void con_gravity()
@@ -303,22 +304,16 @@ void con_varlist()
 void con_exec()
 {
     char *szFile = strtok(NULL, " ");
-    if (!szFile) {
-        logprintf("Usage:");
-        logprintf("  exec <filename>");
-        return;
-    }
-
-    char szFilename[1024];
-    sprintf(szFilename, "%s.cfg", szFile);
-    FILE *f = fopen(szFilename, "r");
-    if (!f) {
-        logprintf("Unable to exec file '%s'.", szFilename);
-        return;
-    }
+    if (szFile) {
 
     char szLine[1025];
     char szVar[1025];
+    sprintf(szLine, "%s.cfg", szFile);
+    FILE *f = fopen(szLine, "r");
+    if (!f) {
+        logprintf("Unable to exec file '%s'.", szLine);
+        return;
+    }
     memset(szLine, 0, sizeof(szLine));
     while (fgets(szLine, 1024, f)) {
         int len = (int)strlen(szLine);
@@ -358,6 +353,10 @@ void con_exec()
     }
 
     fclose(f);
+    } else {
+        logprintf("Usage:");
+        logprintf("  exec <filename>");
+    }
 }
 
 // 0x004ea848

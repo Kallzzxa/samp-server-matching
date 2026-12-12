@@ -223,9 +223,8 @@ struct CId004501F0 {
     unsigned short port;
     CId004501F0() {}
     CId004501F0(const CId004501F0 &other)
+        : binaryAddress(other.binaryAddress), port(other.port)
     {
-        binaryAddress = other.binaryAddress;
-        port = other.port;
     }
     void CopyTo(CId004501F0 *p)
     {
@@ -327,9 +326,7 @@ int CUnk0045C8F0::Pop()
     if (!m_count) {
         return Fail004A12F1(0x154);
     }
-    int v = m_p[m_count - 1];
-    m_count--;
-    return v;
+    return m_p[m_count-- - 1];
 }
 
 // 0x0046a890
@@ -452,12 +449,15 @@ void __stdcall Log00494010(CUnk00494010 *p)
 
 // 0x0046fc70
 extern char g_sz004FB300[];
-extern char *Helper0046FC50(char *s);
+
+struct CHelper0046FC50 {
+    char *Helper(char *s);
+};
 
 void Log0046FC70(int a, int b, char *c)
 {
     if (c) {
-        logprintf("%s %s %s", g_sz004FB300, c, Helper0046FC50(c));
+        logprintf("%s %s %s", g_sz004FB300, c, ((CHelper0046FC50 *)c)->Helper(c));
     }
 }
 
@@ -534,12 +534,14 @@ int CId0044EF50::Less(CId0044EF50 *other)
 }
 
 // 0x00468d20
-extern char Helper00468C60(int c);
+struct CHelper00468C60 {
+    char Helper(int c);
+};
 
 void Transform00468D20(unsigned char *s)
 {
     for (; *s; s++) {
-        *s = Helper00468C60(*s);
+        *s = ((CHelper00468C60 *)s)->Helper(*s);
     }
 }
 
@@ -690,7 +692,7 @@ int Compare0044FD20(CId0044FD20 *a, CId0044FD20 *b)
 
 // 0x004053a0
 extern char g_sz004ED070[];
-extern void __stdcall Import004B202C(char *a, char *b, int c);
+extern __declspec(dllimport) void __stdcall Import004B202C(char *a, char *b, int c);
 
 char *Get004053A0(char *p)
 {
@@ -806,9 +808,10 @@ extern unsigned int g_crcTable004CE738[];
 unsigned int Crc3200467C20(unsigned int crc, unsigned char *data,
                            unsigned int len)
 {
+    unsigned char *p = data;
     crc = ~crc;
-    for (; len != 0; len--) {
-        crc = g_crcTable004CE738[(crc ^ *data++) & 0xFF] ^ (crc >> 8);
+    while (len--) {
+        crc = g_crcTable004CE738[(crc ^ *p++) & 0xFF] ^ (crc >> 8);
     }
     return ~crc;
 }
@@ -846,8 +849,10 @@ void CUnk00488DE0::FreeAll()
     void **pp = m_pp;
     CElem00488DE0 *pElem = m_elem;
     for (int i = 800; i != 0; i--) {
-        if (*pp && pElem->m_p39) {
-            free(pElem->m_p39);
+        if (*pp) {
+            if (pElem->m_p39) {
+                free(pElem->m_p39);
+            }
             *pp = 0;
         }
         pp++;
@@ -874,8 +879,10 @@ void CUnk0049ECA0::FreeAll()
     void **pp = m_pp;
     CElem0049ECA0 *pElem = m_elem;
     for (int i = 2000; i != 0; i--) {
-        if (*pp && pElem->m_p39) {
-            free(pElem->m_p39);
+        if (*pp) {
+            if (pElem->m_p39) {
+                free(pElem->m_p39);
+            }
             *pp = 0;
         }
         pp++;

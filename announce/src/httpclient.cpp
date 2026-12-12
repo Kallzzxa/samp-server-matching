@@ -7,58 +7,36 @@
 #include <string.h>
 
 // 0x00401920
+static __inline int StrIUpper(char c)
+{
+    if (c > '`' && c < '{') {
+        return c - 0x20;
+    }
+    return c;
+}
+
 const char *stristr(const char *szString, const char *szSubString)
 {
     const char *p = szString;
-    if (!*p) {
-        return NULL;
-    }
-
-    for (;;) {
-        while (*p) {
-            int c1 = *p;
-            int c2 = *szSubString;
-            if (c1 > '`' && c1 < '{') {
-                c1 -= 0x20;
-            }
-            if (c2 > '`' && c2 < '{') {
-                c2 -= 0x20;
-            }
-            if (c1 == c2) {
-                break;
-            }
+    while (*p) {
+        while (*p && StrIUpper(*p) != StrIUpper(*szSubString)) {
             p++;
         }
         if (!*p) {
-            return NULL;
+            break;
         }
-
         const char *s1 = p;
         const char *s2 = szSubString;
-        while (*s2) {
-            int c1 = *s1;
-            int c2 = *s2;
-            if (c1 > '`' && c1 < '{') {
-                c1 -= 0x20;
-            }
-            if (c2 > '`' && c2 < '{') {
-                c2 -= 0x20;
-            }
-            if (c1 != c2) {
-                break;
-            }
+        while (*s2 && StrIUpper(*s1) == StrIUpper(*s2)) {
             s1++;
             s2++;
         }
         if (!*s2) {
             return p;
         }
-
         p++;
-        if (!*p) {
-            return NULL;
-        }
     }
+    return NULL;
 }
 
 // 0x004010c0
@@ -162,7 +140,7 @@ void CHttpClient::Process()
 
     bool bGotHeader = false;
     bool bGotContentLen = false;
-    int iReceived = 0;
+    int iReceived;
     int iTotalLen = 0;
     int iContentLen = 0;
     int iHeaderLen = 0;
@@ -312,9 +290,9 @@ void CHttpClient::SendRequest()
     char szHeader[16384];
     bool bConnected;
     if (m_bHasBindAddress) {
-        bConnected = Connect(m_Request.host, m_Request.port, m_szBindAddress);
+        bConnected = Connect(m_Request.host, m_Request.port & 0xFFFF, m_szBindAddress);
     } else {
-        bConnected = Connect(m_Request.host, m_Request.port, NULL);
+        bConnected = Connect(m_Request.host, m_Request.port & 0xFFFF, NULL);
     }
 
     if (!bConnected) {

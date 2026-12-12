@@ -7,6 +7,8 @@
 // it is recorded in announce/config/matched.txt.
 #include <string.h>
 
+#pragma optimize("s", on)
+
 // 0x00403a63 (heap mode from OS version)
 extern int g_osver00403A63;
 extern unsigned int g_osbuild00403A63;
@@ -27,11 +29,12 @@ struct CUnk00405BF0 {
 
 int Check00405BF0(CUnk00405BF0 *p, int v, int unused, int *out)
 {
+    int result = 1;
     if (p->m_i4 & 6) {
         *out = v;
-        return 3;
+        result = 3;
     }
-    return 1;
+    return result;
 }
 
 // 0x00404a08
@@ -82,7 +85,7 @@ extern char g_buf00404F37[0x101];
 extern int g_i100404F37;
 extern int g_i200404F37;
 extern int g_i300404F37;
-extern int g_arr00404F37[3];
+extern char g_arr00404F37[12];
 
 void InitGlobals00404F37()
 {
@@ -127,7 +130,7 @@ extern CMap004052F0 g_table004052F0[0x2d];
 void DosMapErr004052F0(unsigned int code)
 {
     g_doserrno004052F0 = code;
-    for (int i = 0; i < 0x2d; i++) {
+    for (unsigned int i = 0; i < 0x2d; i++) {
         if (code == g_table004052F0[i].m_code) {
             g_errno004052F0 = g_table004052F0[i].m_errno;
             return;
@@ -141,7 +144,7 @@ void DosMapErr004052F0(unsigned int code)
 }
 
 // 0x00404cb5
-extern int (*g_fn00404CB5)(int);
+extern int (__cdecl *g_fn00404CB5)(int);
 
 int CallHandler00404CB5(int v)
 {
@@ -242,18 +245,18 @@ extern int Other00402C6E(int c);
 
 int Atoi00401B4E(const char *p)
 {
-    while (Other00402C6E(*p)) {
+    while (Other00402C6E((unsigned char)*p)) {
         p++;
     }
-    int c = *p++;
+    int c = (unsigned char)*p++;
     int sign = c;
     if (c == '-' || c == '+') {
-        c = *p++;
+        c = (unsigned char)*p++;
     }
     int v = 0;
-    while (c >= '0' && c <= '9') {
-        v = v * 10 + (c - '0');
-        c = *p++;
+    while ((c = (c >= '0' && c <= '9') ? c - '0' : -1) != -1) {
+        v = v * 10 + c;
+        c = (unsigned char)*p++;
     }
     if (sign == '-') {
         v = -v;
@@ -267,21 +270,18 @@ extern int Other00404CB5(unsigned int size);
 
 void *Malloc00402C30(unsigned int size, int flag)
 {
-    if (size > 0xffffffe0) {
-        return 0;
-    }
-    for (;;) {
-        void *p = Other00402BEA(size);
-        if (p) {
-            return p;
-        }
-        if (!flag) {
-            return 0;
-        }
-        if (!Other00404CB5(size)) {
-            return 0;
+    if (size <= 0xffffffe0) {
+        for (;;) {
+            void *p = Other00402BEA(size);
+            if (p) {
+                return p;
+            }
+            if (!flag || !Other00404CB5(size)) {
+                break;
+            }
         }
     }
+    return 0;
 }
 
 // 0x00406a7e (msize)
@@ -293,8 +293,10 @@ extern unsigned int (__stdcall *g_HeapSize00406A7E)(void *heap, int flags,
 
 unsigned int MSize00406A7E(void *p)
 {
-    if (g_mode00406A7E == 3 && Other00403C6D(p)) {
-        return ((unsigned int *)p)[-1] - 9;
+    if (g_mode00406A7E == 3) {
+        if (Other00403C6D(p)) {
+            return ((unsigned int *)p)[-1] - 9;
+        }
     }
     return g_HeapSize00406A7E(g_heap00406A7E, 0, p);
 }
@@ -333,16 +335,17 @@ extern int (__stdcall *g_HeapFree00402214)(void *heap, int flags, void *p);
 
 void Free00402214(void *p)
 {
-    if (p) {
-        if (g_mode00402214 == 3) {
-            CRegion00403C6D *region = Other00403C6D(p);
-            if (region) {
-                Other00403C98(region, p);
-                return;
-            }
-        }
-        g_HeapFree00402214(g_heap00402214, 0, p);
+    if (!p) {
+        return;
     }
+    if (g_mode00402214 == 3) {
+        CRegion00403C6D *region = Other00403C6D(p);
+        if (region) {
+            Other00403C98(region, p);
+            return;
+        }
+    }
+    g_HeapFree00402214(g_heap00402214, 0, p);
 }
 
 // 0x00403a7d (heap init)
@@ -357,17 +360,13 @@ extern int Other00403C25(int v);
 int HeapInit00403A7D(int v)
 {
     g_heap00403A7D = g_HeapCreate00403A7D(v == 0, 0x1000, 0);
-    if (!g_heap00403A7D) {
-        return 0;
+    if (g_heap00403A7D) {
+        g_mode00403A7D = Other00403A63();
+        if (g_mode00403A7D != 3 || Other00403C25(0x3f8)) {
+            return 1;
+        }
+        g_HeapDestroy00403A7D(g_heap00403A7D);
     }
-    g_mode00403A7D = Other00403A63();
-    if (g_mode00403A7D != 3) {
-        return 1;
-    }
-    if (Other00403C25(0x3f8)) {
-        return 1;
-    }
-    g_HeapDestroy00403A7D(g_heap00403A7D);
     return 0;
 }
 
@@ -377,20 +376,23 @@ extern unsigned short *g_pctype00405844;
 
 int IsCType00405844(unsigned char c, int mask, unsigned char type)
 {
-    if (g_table00405844[c + 1] & type) {
-        return 1;
+    int result = 0;
+    if (!(g_table00405844[c + 1] & type)) {
+        if (mask) {
+            result = g_pctype00405844[c] & mask;
+        }
+        if (!result) {
+            return 0;
+        }
     }
-    if (mask) {
-        return (g_pctype00405844[c] & mask) != 0;
-    }
-    return 0;
+    return 1;
 }
 
 // 0x00402013
 extern int g_flag00402013;
 extern void Other00403232();
 extern void Other004030BB(int v);
-extern void (*g_Exit00402013)(int v);
+extern void (__cdecl *g_Exit00402013)(int v);
 
 void Exit00402013(int v)
 {
@@ -405,7 +407,7 @@ void Exit00402013(int v)
 extern int g_flag00403232;
 extern int g_flag200403232;
 extern void Other004030BB(int v);
-extern void (*g_fn00403232)();
+extern void (__cdecl *g_fn00403232)();
 
 void Cleanup00403232()
 {
@@ -418,3 +420,5 @@ void Cleanup00403232()
         Other004030BB(0xff);
     }
 }
+
+#pragma optimize("", on)
