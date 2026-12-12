@@ -1477,6 +1477,9 @@ unsigned char CRak38::Method00453750(char *ip)
 }
 
 // ---- 0x00453ac0 (RakPeer::Send core) ----
+struct CHuff38 {
+    void Encode(char *data, int len, CBit38 *bs);
+};
 unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                                      int rel, char channel, CId38 id,
                                      unsigned char broadcast, int a,
@@ -1516,9 +1519,6 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
         }
         if (m_3c4.m_41c) {
             CBit38 bs(bytes);
-            struct CHuff38 {
-                void Encode(char *data, int len, CBit38 *bs);
-            };
             ((CHuff38 *)m_3c4.m_41c)->Encode(data, bytes, &bs);
             m_3c4.m_428 += (bs.m_0 + 7) >> 3;
             remote->m_10.Send(bs.m_c, bs.m_0, prio, rel,

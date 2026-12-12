@@ -1260,7 +1260,6 @@ int __fastcall Func0048966F(CUnk0048966F *self, CPool0048966F *pool)
             }
         }
     } while (++i <= highest);
-    }
     return 0;
 }
 

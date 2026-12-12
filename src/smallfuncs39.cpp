@@ -486,7 +486,7 @@ CPacket0045BFB0 *CUnk0045BFB0::Wrap(CBit0045BFB0 *bs, int a2, int a3)
     // Batch 18: bool bit2 (orig push-ecx frame, xor ebx
     // only at len read; uchar r9 +19).
     bool bit2 = false;
-    if (!bs->ReadBit(&bit2))
+    if (!bs->ReadBit((unsigned char *)&bit2))
         goto fail;
     if (bit2) {
         Helper0045BFB0_00491FA0(g_sz0045BFB0);
