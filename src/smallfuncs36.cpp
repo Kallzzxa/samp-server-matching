@@ -621,7 +621,7 @@ struct __declspec(align(16)) CAlign36 {
     double m_8;
 };
 
-__declspec(noinline) static double Helper004A7A29S(CAlign36 v)
+__declspec(noinline) static double Helper004A7A29S(CAlign36 &v) /* by-ref: VC7.1 C2719 align param */
 {
     return Helper004A7A29(v.m_0, v.m_8);
 }
