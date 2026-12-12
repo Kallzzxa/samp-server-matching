@@ -210,8 +210,18 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // mov [edi+4],ebx wrap stores) and spills it to the
     // i slot at priority entry (frame 0x2c).  TU split
     // (round 9) alone was inert: still 1590 vs orig 1595.
-    // Batch 18 R2: i scoped to the priority for-loop
-    // (see loop below); no function-scope i.
+    // Batch 18 R2 for-scoped i was inert (1590 vs orig
+    // 1595, frame 0x28 vs 0x2c, no EBX zero).  R3:
+    // function-scope i, zeroed inside the ACK arms at
+    // the exact orig materialization points (mov ebx,0
+    // interleaved in the m_368 64-bit add after the
+    // Serialize call; xor ebx,ebx after the shared
+    // needWrite0=1 store), then live as the zero
+    // register through the resend loop (cmp eax,ebx,
+    // mov [edi+4],ebx wrap stores) and spilled to the
+    // i slot at priority entry.  Priority loop has no
+    // init (see below).
+    unsigned int i;
 
     maxBits = mtuSize - 0x1c;
     if (m_484.Get())
@@ -225,15 +235,18 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
             sent = 1;
             m_368 += m_1c.Serialize(bitStream,
                                     mtuSize * 8 - 0xe1, 1);
+            i = 0;
             if (m_1c.Size() == 0)
                 m_28 = currentTime;
             needWrite0 = 0;
         } else {
             m_28 = currentTime;
             needWrite0 = 1;
+            i = 0;
         }
     } else {
         needWrite0 = 1;
+        i = 0;
     }
     // Round 8: i = 0 in the priority for-init below, after
     // the resend loop.  Round 7 i = 0 before the resend
@@ -304,17 +317,12 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
         AddResend(packet, currentTime, 0, 0);
     }
 
-    // Drain the 4 priority queues.
-    // Batch 18 R2: for-scoped unsigned i.  Function-scope
-    // i=0 + no-init (R1) and function-scope i + for-init
-    // (round 8) both gave obj 1590/frame 0x28 with no EBX
-    // zero: the allocator proves the zero dead until
-    // priority entry.  A loop-scoped i has no pre-loop
-    // lifetime at all, so its zero is a pure loop-entry
-    // constant the allocator can hoist into dead EBX
-    // across the ACK arms/resend loop (orig mov ebx,0 /
-    // xor ebx,ebx, spill at priority entry, frame 0x2c).
-    for (unsigned int i = 0; i < 4; i++) {
+    // Drain the 4 priority queues.  i was zeroed in the
+    // ACK arms above (R3, see declaration); no for-init,
+    // so the zero stays live in EBX across the resend
+    // loop and spills to the i slot here (orig mov
+    // [esp+0x2c],ebx, frame 0x2c, inc/cmp 4/jb tail).
+    for (; i < 4; i++) {
         CQueue45 *q = &m_68[i];
         while (QueueSize45(q) > 0) {
             int size;

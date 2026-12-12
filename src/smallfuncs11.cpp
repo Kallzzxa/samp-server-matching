@@ -705,6 +705,14 @@ void *Func0040AE90(void *p_)
     // R2: materialize &p->m_8 (orig lea eax,[esi+8] before
     // the zero store) and fold i++ into the call argument
     // (orig inc ebx after the call, push ebx before it).
+    // B18R3: named nextp = &cur->m_8 live across the call
+    // (obj 83 vs orig 96: pp kept in a register, no slot
+    // homing/reloads).  Orig lea edi,[eax+8] before the
+    // pushes and mov [edi],eax after the call is a named
+    // next-pointer variable, and forcing it (plus pp read
+    // through *nextp) should push pp back into its stack
+    // slot with reloads for both tests.  nextp on the R1
+    // base rotated p to EDI; retrying on the R2 base.
     CNode0040AE30 *pp;
     CNode0040AE30 *p = (CNode0040AE30 *)p_;
     CNode0040AE30 **head = &p->m_8;
@@ -714,10 +722,11 @@ void *Func0040AE90(void *p_)
     int i = 1;
     while (pp) {
         CNode0040AE30 *cur = pp;
-        pp = cur->m_8;
+        CNode0040AE30 **nextp = &cur->m_8;
+        pp = *nextp;
         cur->m_c = p;
         p = cur;
-        cur->m_8 = (CNode0040AE30 *)Func0040AE30(
+        *nextp = (CNode0040AE30 *)Func0040AE30(
             (CNode0040AE30 *)&pp, i++);
     }
     return p;

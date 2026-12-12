@@ -51,10 +51,15 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 *p)
     // the compare, esi=avail=m_c-ebx, final store
     // m_8=ebx+ecx; B18R1 decl-swap still mismatched).
     // Trial with /Ob1 row for this TU (see report).
+    // B18R3: diff local first (orig edx=m_18 / ebx=m_4 /
+    // edi=m_14, edx-=edi once, cmp edx,ecx; B18R2 pos
+    // local with m_18-m_14 written twice still
+    // mismatched, same size).
+    unsigned int diff = p->m_18 - p->m_14;
     unsigned int pos = p->m_4;
     unsigned int limit = (unsigned int)-1 - pos;
-    if (p->m_18 - p->m_14 < limit) {
-        limit = p->m_18 - p->m_14;
+    if (diff < limit) {
+        limit = diff;
     }
     unsigned int avail = p->m_c - pos;
     unsigned int t = avail;
@@ -148,13 +153,18 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
             unsigned char *pb = cur - delta;
             matchPos = *pair;
             if (pb[len] == cur[len] && pb[0] == cur[0]) {
-                unsigned char *pb1 = pb + 1;
+                // B18R3: volatile diff slot (orig push ecx
+                // slot, edx=pb-cur stored, reloaded at the
+                // inner-loop head, edi=cur+1, dl=[edx+edi]
+                // cmp dl,[edi]; B18R2 pb1/cur1 pointer pair
+                // kept diff in a register, obj 216 vs
+                // orig 227).
                 unsigned char *cur1 = cur + 1;
+                volatile int diff = (int)(pb - cur);
                 for (len2 = 1; len2 != lenLimit; len2++) {
-                    if (*pb1 != *cur1) {
+                    if (cur1[diff] != *cur1) {
                         break;
                     }
-                    pb1++;
                     cur1++;
                 }
                 if (len < len2) {
@@ -292,10 +302,18 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 *p, unsigned int count)
                 // eax=edx cmp eax,ecx, stores after;
                 // B18R1 interleaved stores still
                 // mismatched).
-                unsigned int cyc = p->m_14 + 1;
-                unsigned char *buf = p->m_0 + 1;
-                unsigned int pos2 = p->m_4 + 1;
+                // B18R3: register tail locals, loads then
+                // incs (orig ebx=m_14 / edi=m_0 / edx=m_4 /
+                // ecx=m_8, inc ebx/edi/edx, eax=edx cmp
+                // eax,ecx, stores after; B18R2 load+1
+                // locals folded toward memory incs).
+                register unsigned int cyc = p->m_14;
+                register unsigned char *buf = p->m_0;
+                register unsigned int pos2 = p->m_4;
                 unsigned int limit = p->m_8;
+                cyc++;
+                buf++;
+                pos2++;
                 p->m_14 = cyc;
                 p->m_0 = buf;
                 p->m_4 = pos2;
@@ -365,10 +383,18 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 *p, unsigned int count)
                 // eax=edx cmp eax,ecx, stores after;
                 // B18R1 interleaved stores still
                 // mismatched).
-                unsigned int cyc = p->m_14 + 1;
-                unsigned char *buf = p->m_0 + 1;
-                unsigned int pos2 = p->m_4 + 1;
+                // B18R3: register tail locals, loads then
+                // incs (orig ebx=m_14 / edi=m_0 / edx=m_4 /
+                // ecx=m_8, inc ebx/edi/edx, eax=edx cmp
+                // eax,ecx, stores after; B18R2 load+1
+                // locals folded toward memory incs).
+                register unsigned int cyc = p->m_14;
+                register unsigned char *buf = p->m_0;
+                register unsigned int pos2 = p->m_4;
                 unsigned int limit = p->m_8;
+                cyc++;
+                buf++;
+                pos2++;
                 p->m_14 = cyc;
                 p->m_0 = buf;
                 p->m_4 = pos2;
@@ -432,10 +458,18 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 *p, unsigned int count)
                 // eax=edx cmp eax,ecx, stores after;
                 // B18R1 interleaved stores still
                 // mismatched).
-                unsigned int cyc = p->m_14 + 1;
-                unsigned char *buf = p->m_0 + 1;
-                unsigned int pos2 = p->m_4 + 1;
+                // B18R3: register tail locals, loads then
+                // incs (orig ebx=m_14 / edi=m_0 / edx=m_4 /
+                // ecx=m_8, inc ebx/edi/edx, eax=edx cmp
+                // eax,ecx, stores after; B18R2 load+1
+                // locals folded toward memory incs).
+                register unsigned int cyc = p->m_14;
+                register unsigned char *buf = p->m_0;
+                register unsigned int pos2 = p->m_4;
                 unsigned int limit = p->m_8;
+                cyc++;
+                buf++;
+                pos2++;
                 p->m_14 = cyc;
                 p->m_0 = buf;
                 p->m_4 = pos2;

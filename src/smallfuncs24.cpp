@@ -464,11 +464,13 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
     // mov ecx,0x10 / rep stosd), size as byte difference;
     // B18 register end/zero declared before the copy was
     // folded/scheduled away.  Plain 0 for the memset value.
-    unsigned int tmp[16];
-    memcpy(tmp, a, sizeof(tmp));
-    unsigned int *end = tmp + 16;
-    memset(out, 0, (char *)end - (char *)tmp);
-    BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
+    // R3: struct-object copy-init for tmp (orig rep
+    // movsd, dead xor ecx,ecx + lea edi,&tmp[16], lea
+    // ecx,[ecx] loop pad; memcpy + end-diff memset
+    // folded the residue, obj 130 vs orig 139).
+    CBig16_24 tmp = *(CBig16_24 *)a;
+    memset(out, 0, sizeof(tmp));
+    BIGMUL24(out, b, tmp.w, 16, Helper004513E0, Helper004516C0)
 }
 
 // 0x00453390 (out[8] = a[8] * b[8])
@@ -486,11 +488,14 @@ void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
     // (orig xor eax,eax / rep movsd / xor ecx,ecx /
     // unrolled out stores with lea edi,&tmp[8] sunk
     // between stores 6 and 7); B18 register form folded.
-    unsigned int tmp[8];
-    memcpy(tmp, a, sizeof(tmp));
-    unsigned int *end = tmp + 8;
-    memset(out, 0, (char *)end - (char *)tmp);
-    BIGMUL24(out, b, tmp, 8, Helper004511E0, Helper00451180)
+    // R3: struct-object copy-init for tmp (orig xor
+    // eax,eax / rep movsd / xor ecx,ecx, unrolled out
+    // stores, lea edi,&tmp[8] sunk between stores 6
+    // and 7, lea ecx,[ecx] pad; memcpy + end-diff
+    // memset folded the residue, obj 146 vs orig 155).
+    CBig8_24 tmp = *(CBig8_24 *)a;
+    memset(out, 0, sizeof(tmp));
+    BIGMUL24(out, b, tmp.w, 8, Helper004511E0, Helper00451180)
 }
 
 // ---- modular-arithmetic wrappers ----
@@ -605,7 +610,16 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     unsigned int a3 = a[3];
     y[2] = a2;
     y[3] = a3;
-    memset(&y[4], 0, 16);
+    // R3: explicit y[4..7] stores through a third zero
+    // register declared at this point, a direct (orig
+    // xor ecx,ecx after the a loads, y[4]/y[5], y[2]
+    // store, y[6], lea r, y[3], y[7] sunk between the
+    // argument pushes; R2 memset(&y[4]) was 144/147).
+    register unsigned int z3 = 0;
+    y[4] = z3;
+    y[5] = z3;
+    y[6] = z3;
+    y[7] = z3;
     Helper004528C0(x, y, r);
     *(CBig4_24 *)out = *(CBig4_24 *)r;
 }
@@ -757,16 +771,18 @@ void CUnk0045B500::Wrap()
         // R2: lo/hi declared before newcap (orig ecx=m_4 /
         // edx=m_8 loaded before push ebx/ebp, ebp=1 after;
         // B18 newcap-first declaration order).
-        unsigned int lo0 = m_4;
-        unsigned int hi0 = m_8;
+        // R3: single lo/hi pair, no lo0/hi0 duplicates
+        // (orig edi=cap, ecx=m_4, edx=m_8, push ebx/ebp,
+        // ebp=1, size recomputed from ecx/edx/edi, buf
+        // EBX, i EDI; duplicated lo/hi was obj 190/173).
+        unsigned int lo = m_4;
+        unsigned int hi = m_8;
         unsigned int newcap = 1;
         // B18: hoist m_4/m_8 into lo/hi for the grow loop
         // (orig ecx=m_4/edx=m_8 loaded once before the
         // loop, eax=edx-ecx, add eax,edi cap; Size()
         // reload per iteration was obj 189 vs orig 173).
         // Later Size() calls still recompute from members.
-        unsigned int lo = lo0;
-        unsigned int hi = hi0;
         // Rounds 1-5 all gave 189 vs orig 173: obj homes
         // buf in EBP, newcap spilled to a push-ecx slot,
         // i in EBX (round 5: i initialized before the
@@ -885,7 +901,12 @@ void CUnk0045B670::Wrap(void **val)
             // mov ecx,[eax] / mov edx,[esi+8] /
             // mov [edx],ecx; B18 volatile *val pinned the
             // load but rotated the store registers).
-            void *value = *val;
+            // R3: volatile deref pins the *val load after
+            // the last link store (orig mov [eax+8],ecx /
+            // mov eax,[esp+0xc] / mov ecx,[eax] / mov
+            // edx,[esi+8]; plain locals hoisted the val
+            // load above the link store, same size 189).
+            void *value = *(void *volatile *)val;
             CNode0045B670 *tail = m_8;
             tail->m_0 = value;
         }
@@ -1120,8 +1141,14 @@ int Func004708E0(void *amx, int *params)
     // ecx=[edx+ecx*4+0x24de4], eax=g retained for the
     // m_40 load); B18 manual combined condition with a
     // volatile element load broke the g CSE.
-    if (!g_004FC438->m_8->GetPlayer(
-            *(unsigned short *)&params[1])) {
+    // R3: manual bound-first combined condition (orig
+    // mov ax,[esi+4] / cmp ax,0x3e8 / movzx ecx,ax /
+    // eax=g / edx=[eax+8] / ecx=[edx+ecx*4+0x24de4],
+    // eax=g retained for the m_40 load, both failures
+    // to one fail tail; inline GetPlayer loaded the
+    // pool first, obj 162 vs orig 166).
+    if (*(unsigned short *)&params[1] >= 1000 ||
+        !g_004FC438->m_8->m_24de4[*(unsigned short *)&params[1]]) {
         return 0;
     }
     CId24 id;

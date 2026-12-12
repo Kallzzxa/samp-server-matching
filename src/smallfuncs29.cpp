@@ -215,7 +215,11 @@ __declspec(noinline) static void Func00401240(int len,
             len--;
             value |= (c & 0x7f) << shift;
             shift += 7;
-        } while (len > 0 && (buf[len - 1] & 0x80));
+        // Batch 18 R3: signed-char sign test (orig mov BL,
+        // [EDI+EAX-1] / test BL,BL / js back to the xor EBX
+        // reload; the & 0x80 form encodes test byte,0x80 at
+        // the same size).
+        } while (len > 0 && buf[len - 1] < 0);
         if (buf[len] & 0x40) {
             while (shift < 32) {
                 value |= 0xff << shift;
@@ -296,14 +300,19 @@ int Func00401320(CAmx29 *amx, char *hdr)
         int stk;
         amx->m_1c = hlw;
         {
-            int dat2 = *(int *)(hdr + 0x10);
+            // Batch 18 R3: volatile reload (orig mov EDI,
+            // [ESI+0x10] after the m_1c store; plain dat2
+            // CSEs against dat) and field copies below
+            // (orig mov EAX,ECX hlw copy to m_18, mov
+            // ECX,EDX stk copy to m_20; obj 212 vs 222).
+            int dat2 = *(volatile int *)(hdr + 0x10);
             stk = *(int *)(hdr + 0x18) - dat2 - 4;
         }
-        amx->m_18 = hlw;
+        amx->m_18 = amx->m_1c;
         if (!amx->m_8)
             amx->m_8 = 0x401070;
         amx->m_24 = stk;
-        amx->m_20 = stk;
+        amx->m_20 = amx->m_24;
     }
     amx->m_4 = 0;
     Func004010D0(amx);
@@ -358,17 +367,17 @@ __declspec(noinline) static char *Func004039B0(char *s, int len)
     // encoded [ECX+ESI] at +0x15/+0x1b, canonicalised to
     // *(j + s); orig [ESI+ECX] has s as base, matching the
     // *(i + s) i-access [EDX+ESI] first-addend-as-base rule).
-    // Batch 18 R2: integer base escapes pointer SIB
-    // canonicalisation (orig i-access [EDX+ESI] i base,
-    // j-access [ESI+ECX] s base; pointer forms encoded
-    // [ECX+ESI] for the j access in R9/B18R1).
+    // Batch 18 R3: array-of-char struct member for the
+    // j access (orig [ESI+ECX] s base / j index; pointer
+    // and integer-base forms canonicalised to [ECX+ESI]
+    // in R9/B18R1/R2), *(i + s) keeps [EDX+ESI] i base.
     {
-        int base = (int)s;
+        struct CRev29 { char c[1]; };
         while (j - i > 0) {
-            char t = *(char *)(i + base);
-            char u = *(char *)(base + j);
-            *(char *)(i + base) = u;
-            *(char *)(base + j) = t;
+            char t = *(i + s);
+            char u = ((CRev29 *)s)->c[j];
+            *(i + s) = u;
+            ((CRev29 *)s)->c[j] = t;
             i++;
             j--;
         }
@@ -387,8 +396,12 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
     // neg seated neg=EBX/width=EDI, obj 185 vs orig 182.
     register int w = widthp;
     register char *buf = bufp;
-    int neg = 0;
-    int i = 0;
+    // Batch 18 R3: neg/i register too, declared after
+    // w/buf (orig neg=EDI/i=ESI, xor EDI before xor ESI,
+    // neg homed in the buf param slot around memset;
+    // obj 193 vs orig 182 with plain neg/i).
+    register int neg = 0;
+    register int i = 0;
     if (!hex) {
         if (value < 0) {
             // Round 6: chained assignment (orig mov esi,1 /
@@ -456,23 +469,15 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
 // width=EDI, prec=ESI, c/fill on stack (fill loaded to EBP).
 // Putting sign/fill and width/prec in each other's positions
 // should rotate the callee-saved assignment onto orig's.
-__declspec(noinline) static int Func00403D30(int *state, char *signp,
-                                             int *widthp, int *precp,
-                                             char c, char *fillp)
+__declspec(noinline) static int Func00403D30(int *state, char *sign,
+                                             int *width, int *prec,
+                                             char c, char *fill)
 {
-    // Batch 18: natural parameter order (same type sequence,
-    // same mangling) + register aliases declared in orig
-    // seat order sign=EBX/width=EDI/prec=ESI/fill=EBP, state
-    // direct in ECX, c on stack. R9 permuted positions put
-    // state on the stack (obj mov ECX,[esp+4] at +0x1).
-    // Batch 18 R2: alias order sign/prec/width/fill for the
-    // allocator sequence EBX/ESI/EDI/EBP (orig sign=EBX,
-    // prec=ESI, width=EDI, fill=EBP; B18R1 sign/width/prec/
-    // fill seats width/prec swapped if sequence-driven).
-    register char *sign = signp;
-    register int *prec = precp;
-    register int *width = widthp;
-    register char *fill = fillp;
+    // Batch 18 R3: no register aliases -- use the natural
+    // parameters directly (orig state=ECX, sign=EBX,
+    // width=EDI, prec=ESI, c on stack, fill loaded to EBP;
+    // alias orders in B18R1/R2 both same-size mismatch,
+    // aliases may be reseating width/prec).
     switch (*state) {
     case 0:
         if (c != '%')
@@ -776,10 +781,13 @@ int Func00405770(void *amx, void *nodep)
     buf = (char *)_alloca(size);
     if (buf && nodep) {
         if (node->m_10) {
-            // Dummy shorts carry values already in ecx/edx at the
-            // orig call site (pack / amx), so no zeroing setup.
+            // Batch 18 R3: second dummy short copies the
+            // pack already in ECX (orig ECX=node->m_10 from
+            // the test load, EDX garbage at the 0x405340
+            // call; the (short)amx dummy forced a stack
+            // reload/movsx setup, obj 194 vs orig 185).
             n = Func00405340(size, (short)node->m_10,
-                             (short)(int)amx,
+                             (short)node->m_10,
                              (char *)node->m_4, buf);
             Func00403250((char *)nodep, buf, node->m_10, 0, size);
             return n;
@@ -871,7 +879,10 @@ int Func00406230(void *amx, void *nodep)
 // 0x004062F0: get unpacked string cell
 int Func004062F0(void *amx, void *nodep)
 {
-    CParams29 *node = (CParams29 *)nodep;
+    // Batch 18 R3: register node alias (orig node=ESI
+    // pushed after amx=EBX, len temp=EDI; plain node
+    // local same-size mismatch in B18R2).
+    register CParams29 *node = (CParams29 *)nodep;
     int *cell;
     int *cell2;
     // Batch 18 R2: len lives in the nodep parameter slot
@@ -972,10 +983,11 @@ int Func00406850(void *amx, void *nodep)
         char c;
         do {
             i++;
-            // Batch 18 R2: pointer-cast count+i (orig
-            // lea EAX,[EDI+ESI] count=EDI base; plain integer
-            // count+i still canonicalised to [ESI+EDI]).
-            int idx = (int)((char *)count + i);
+            // Batch 18 R3: subscript-address form (orig
+            // lea EAX,[EDI+ESI] count=EDI base / i index;
+            // (char *)count + i addition canonicalised to
+            // [ESI+EDI] in B18R2).
+            int idx = (int)&((char *)count)[i];
             c = *Func00406170(idx, (char *)cell);
             *Func00406170(i, (char *)cell) = c;
         } while (c);
@@ -988,9 +1000,9 @@ int Func00406850(void *amx, void *nodep)
     do {
         int idx;
         i++;
-        // Batch 18 R2: same pointer-cast form (orig
+        // Batch 18 R3: same subscript-address form (orig
         // lea ECX,[EDI+ESI] at the unpacked loop head).
-        idx = (int)((char *)count + i);
+        idx = (int)&((char *)count)[i];
         cell[i] = cell[idx];
     } while (cell[i]);
     return 1;
@@ -1072,7 +1084,12 @@ __declspec(noinline) static int Func00406D10(int len, char *volatile dstp,
     // outputs below (R7 obj push ECX frame, len=EDI/dst=ESI,
     // 240 vs orig 242; orig sub ESP,0x10 frame, len=ESI/
     // dst=EDI, a=EDX/b=EAX/c=EBP/d stack slot).
-    int a, b, c, d;
+    // Batch 18 R3: register c (orig c=EBP, push EBP only
+    // on the loop path with a home-slot load, d in its
+    // stack slot; plain a,b,c,d obj 239 vs orig 242).
+    int a, b;
+    register int c;
+    int d;
     if (n > 0x3f)
         return 0;
     // Round 6: inverted ternary (orig and/jne to the +0x20
@@ -1121,8 +1138,11 @@ __declspec(noinline) static int Func004083A0(char *volatile strp)
     // quote=CL/ch=DL (orig mov CL,[EDI]/movsx EAX,CL,
     // cmp DL,CL; R9 quote-first inert, quote stayed DL).
     register char *str = strp;
-    register char quote;
+    // Batch 18 R3: ch declared before quote (orig
+    // quote=CL/ch=DL, cmp DL,CL; quote-first register
+    // order in B18R1/R2 same-size mismatch).
     register char ch;
+    register char quote;
     int i;
     char *src;
     char *next;

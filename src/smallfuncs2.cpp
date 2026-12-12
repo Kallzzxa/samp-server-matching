@@ -340,9 +340,17 @@ int CUnk0045C8F0::Pop()
     // (orig MOV EAX,[ECX+8] / MOV EDX,[ECX+4] / MOV
     // EAX,[EDX+EAX*4-4] / DEC [ECX+8]; R1 volatile
     // dec-after-load and R9 pre-decrement both missed).
+    // B18R3: decrement through a cast this-pointer after
+    // the result load (obj 33 vs orig 32: DEC EAX + store
+    // back).  An RMW spelled through ((unsigned int*)this)[2]
+    // is a memory operation the allocator cannot fold into
+    // the count register, so it should emit DEC [ECX+8]
+    // with result in EAX and m_p in EDX.
     if (!m_count)
         return Fail004A12F1(0x154);
-    return m_p[m_count-- - 1];
+    int result = m_p[m_count - 1];
+    ((unsigned int *)this)[2]--;
+    return result;
 }
 
 // 0x0046a890

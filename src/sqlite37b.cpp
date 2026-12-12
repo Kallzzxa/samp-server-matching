@@ -114,8 +114,13 @@ static int Func0040DA70_37C(unsigned int type,
                                                   const unsigned char *volatile buf,
                                                   CUnk0040DA70 *volatile out)
 {
+    // Batch 18 R3: R2 register aliases inert (508/484).
+    // Drop register from the buf alias only: orig buf
+    // stays in caller-saved ECX (never preserved), so a
+    // register hint forcing a callee-saved seat for b
+    // adds push/pop in case exits. t=EBX/o=ESI hints kept.
     register unsigned int t = type;
-    register const unsigned char *b = buf;
+    const unsigned char *b = buf;
     register CUnk0040DA70 *o = out;
     switch (t) {
     case 0:

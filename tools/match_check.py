@@ -66,12 +66,26 @@ Designed for GitHub Actions CI (windows-latest) and local VC7.1 matching checks:
     same standing as a units.csv row under a TU-local fake name.
 
     Crediting is multiplicity-aware: the original binary keeps many
-    identical funclet copies (not ICF-folded), and each obj window
-    occurrence is a distinct instance in the final link, so windows are
-    NOT deduped by parent symbol. A maximum bipartite assignment pairs
-    matched windows with distinct original funclet addresses, crediting
-    min(original copies, obj windows) per exact byte+relocation pattern
-    and never more originals than exist.
+    identical funclet copies (not ICF-folded), and each distinct parent
+    window occurrence is a distinct instance in the final link, so
+    identical windows from different parents/TUs are NOT deduped by
+    pattern. A maximum bipartite assignment pairs matched windows with
+    distinct original funclet addresses, crediting min(original copies,
+    distinct obj windows) per exact byte+relocation pattern and never
+    more originals than exist; a multiplicity-capped original therefore
+    needs another reproduced parent copy, not a checker change. The one
+    dedup is by physical instance identity, because the checker compiles
+    some sources several times under different flag variants and an
+    external (COMDAT/inline) parent body can be emitted into many objs
+    while the linker keeps exactly one copy: windows for the same
+    parent slot from the same source, or for the same external parent
+    slot from any source, are one instance (their matched-original sets
+    are unioned, so the instance can still earn at most one credit).
+    A static/unknown parent in another TU is a distinct instance, as
+    are distinct parents with identical windows. Without this, one
+    physical funclet counted in two flag-variant compiles (or in ten
+    COMDAT copies) could credit two (or ten) distinct original
+    addresses -- phantom multiplicity.
 
     Plain-.text sliced crediting: VC7.1 sometimes emits a function body
     into a shared plain .text section at a nonzero offset instead of its
@@ -128,7 +142,13 @@ Designed for GitHub Actions CI (windows-latest) and local VC7.1 matching checks:
     matching bytes would be circular. Covering those needs original
     scope-table data (e.g. a config table of orig scope entries) so
     the DIR32/DIR32NB fields can be verified exactly like the call
-    sites here.
+    sites here. Checked batch 18 round 3: asm/ holds only .text
+    function asm and config/ only CSV inventories (funclets.csv is
+    exactly the 183 Unwind@ EH funclets of functions.csv; no .rdata,
+    scope-table, or EH-table dump), so no exact scope-table anchoring
+    is possible from repo data and none of the uncredited funclets is
+    an SEH filter/handler -- they are C++ EH unwind funclets whose
+    walls are parent-frame displacement or multiplicity.
 """
 import argparse
 import csv
@@ -1480,13 +1500,20 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
     config: {target: {address: parent_address_or_None}}.
     candidates: [{target, source, sections}] per compiled obj.
     Returns (credits, diagnostics); credits are dicts with address, target,
-    source, section, parent_symbol, detail. Every obj window occurrence
-    is a distinct instance (the original keeps many identical funclet
-    copies, not ICF-folded, so windows are not deduped by parent symbol);
-    a maximum bipartite assignment pairs instances with distinct
-    original addresses, so an exact byte+relocation pattern is credited
-    min(original copies, obj windows) times and no original address is
-    ever credited twice.
+    source, section, parent_symbol, detail. Every distinct parent window
+    occurrence is a distinct instance (the original keeps many identical
+    funclet copies, not ICF-folded, so identical windows from distinct
+    parents/TUs are not deduped by pattern); a maximum bipartite
+    assignment pairs instances with distinct original addresses, so an
+    exact byte+relocation pattern is credited min(original copies,
+    distinct obj windows) times and no original address is ever credited
+    twice. Windows that are the same physical instance -- same parent
+    slot recompiled from the same source under another flag variant, or
+    the same external (COMDAT/inline) parent slot emitted into several
+    objs, of which the linker keeps one -- are merged into one instance
+    with the union of their matched originals before assignment, so one
+    physical funclet can never credit two original addresses. Static or
+    unknown parents in different TUs stay distinct instances.
     """
     credits = []
     diag = {"sections": 0, "textx_sections": 0, "textx_sizes": {},
@@ -1511,7 +1538,11 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
              "section_names": {}, "eh_relocs_into_textx": {},
              "eh_reloc_gates": {},
              "eh_split": {"considered": 0, "with_entries": 0, "split": 0,
-                          "rejected_first_entry": 0, "no_entries": 0}}
+                          "rejected_first_entry": 0, "no_entries": 0},
+             # Instance-identity merging (see docstring): raw matched
+             # windows vs distinct physical instances after merging
+             # same-source flag-variant / external-parent duplicates.
+             "raw_instances": 0, "duplicate_instances_merged": 0}
     for target, wanted in sorted(config.items()):
         sym_addrs = sym_addrs_by_target.get(target, {})
         load_orig = load_orig_by_target[target]
@@ -1552,6 +1583,22 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
                             and _is_defined_function_symbol(name, sclass) \
                             and (sec, val) not in defined.get(name, ()):
                         defined.setdefault(name, []).append((sec, val))
+            # Parent storage classes in this obj, for instance identity:
+            # an EXTERNAL parent is one linked symbol however many objs
+            # emit it (COMDAT/inline), a STATIC parent is TU-local.
+            parent_sclasses = {}
+            for sec in sections:
+                if not sec["chars"] & 0x20 \
+                        or sec["name"].startswith(".text$x"):
+                    continue
+                for name, _val, sclass in sec["symbols"]:
+                    if _is_defined_function_symbol(name, sclass):
+                        parent_sclasses.setdefault(name, set()).add(sclass)
+            # Window slot ordinal per parent within this obj, assigned
+            # to every window (matched or not) in section order so the
+            # k-th funclet of a parent aligns across flag-variant
+            # recompiles of the same source.
+            slot_counters = {}
             for sec in sections:
                 diag["sections"] += 1
                 if sec["name"].startswith(".text$x"):
@@ -1599,6 +1646,9 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
                     diag["unanchored_prefix_sections"] += 1
                 for win in windows:
                     size = win["end"] - win["start"]
+                    slot_key = win["parent"] or f"\x00{sec['index']}"
+                    slot = slot_counters.get(slot_key, 0)
+                    slot_counters[slot_key] = slot + 1
                     window_sizes_seen.add(size)
                     diag["window_sizes"][size] = \
                         diag["window_sizes"].get(size, 0) + 1
@@ -1643,16 +1693,52 @@ def credit_funclets(config, candidates, sym_addrs_by_target,
                                 diag["near_miss_by_symbol"].get(sym, 0) + 1
                         continue
                     # Multiplicity: this window occurrence is its own
-                    # instance even if the same parent/signature was
-                    # already seen in another TU or section. The
-                    # bipartite assignment below caps credits at the
-                    # number of original copies of the pattern.
+                    # instance even if an identical window was already
+                    # seen from another parent or TU. The bipartite
+                    # assignment below caps credits at the number of
+                    # original copies of the pattern. The identity key
+                    # names the physical instance for the merge below:
+                    # same external parent slot anywhere, or same
+                    # parent slot from the same source (flag-variant
+                    # recompile), is one instance; a static/unknown
+                    # parent in another TU is a different one. A
+                    # parentless window is identified by its slot in
+                    # its source. Mixed/unknown storage class never
+                    # merges across sources (no proof of identity).
+                    parent = win["parent"]
+                    sclasses = parent_sclasses.get(parent, set()) \
+                        if parent else set()
+                    if parent and sclasses == {2}:  # EXTERNAL parent
+                        identity = ("external-parent", parent, slot)
+                    elif parent:
+                        identity = ("source-parent", cand["source"],
+                                    parent, slot)
+                    else:
+                        identity = ("source-window", cand["source"],
+                                    sec["name"], win["start"], size)
                     instances.append({
                         "matches": matches, "details": details,
-                        "parent": win["parent"], "source": cand["source"],
+                        "parent": parent, "source": cand["source"],
                         "section": sec["name"],
                         "window_start": win["start"], "window_size": size,
-                        "anchor": win["anchor"]})
+                        "anchor": win["anchor"], "identity": identity})
+        # Merge duplicate physical instances (see above) before
+        # assignment: union of matched originals, first attribution
+        # kept, so a merged instance earns at most one credit while
+        # losing none of the patterns its copies reproduced.
+        diag["raw_instances"] += len(instances)
+        merged = {}
+        for inst in instances:
+            keep = merged.get(inst["identity"])
+            if keep is None:
+                merged[inst["identity"]] = inst
+                continue
+            diag["duplicate_instances_merged"] += 1
+            for addr in inst["matches"]:
+                if addr not in keep["matches"]:
+                    keep["matches"].append(addr)
+                    keep["details"][addr] = inst["details"][addr]
+        instances = list(merged.values())
         diag["instances"] += len(instances)
 
         # Maximum bipartite assignment instances -> original addresses
@@ -1942,8 +2028,10 @@ def main():
                   f"({c['anchor']}) parent={c['parent']} "
                   f"relocs: {c['detail']}")
         print(f"Funclet summary: {len(credits)}/{total_wanted} credited "
-              f"({diag['instances']} matched obj window occurrences, "
-              f"{diag['alias_credits']} via symbol alias, "
+              f"({diag['instances']} distinct matched obj window "
+              f"instances from {diag['raw_instances']} occurrences, "
+              f"{diag['duplicate_instances_merged']} duplicate instances "
+              f"merged, {diag['alias_credits']} via symbol alias, "
               f"{diag['textx_sections']} .text$x sections seen)")
         if diag["textx_sizes"]:
             sizes = ", ".join(f"{size}B x{n}" for size, n in

@@ -250,9 +250,15 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
             int m_4;
             char m_8[8];
         } rec;
-        int len = 0x10;
-        int flags = 0;
-        void *recp = &rec;
+        // Batch 18 R3: R2 plain locals inert (106/126).
+        // Register-hint the send-arg locals in orig
+        // materialisation order (recp=EDI claimed first:
+        // push edi / lea edi,rec; len=EAX 0x10; flags=ECX
+        // 0) so the dead pre-htons materialisations and
+        // push/pop edi return.
+        register void *recp = &rec;
+        register int len = 0x10;
+        register int flags = 0;
         rec.m_0 = 2;
         rec.m_2 = (unsigned short)Helper0049F1A0((void *)port);
         if (!amx)

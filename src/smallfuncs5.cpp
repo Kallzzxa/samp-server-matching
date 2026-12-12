@@ -454,7 +454,13 @@ struct CNode0040FDA0 {
     // Orig is `or byte ptr [esi+2],1`.  The bitfield form
     // loaded/or'd/stored through CL (+5 bytes); a plain
     // byte member |= 1 is the memory-or form.
-    unsigned char m_b2;
+    // B18R3: volatile byte (plain byte obj 52/47,
+    // RMW split mov cl,[esi+2] / or cl,1 / mov
+    // [esi+2],cl). A volatile |= should emit the
+    // single memory RMW orig has: eax=[esi+8] /
+    // or byte ptr [esi+2],1 / push edi / push eax /
+    // mov [esi+20],di / call.
+    volatile unsigned char m_b2;
     char _pad2[8 - 3];
     CNode0040FDA0 *m_8;
     CNode0040FDA0 *m_c;
@@ -1439,8 +1445,17 @@ int __fastcall Compare00408450(const unsigned char *a,
     // b-side result should take edx (movzx edx,[edx]
     // / movzx edx,table[edx]) leaving eax for the
     // a-side table result and the subtraction.
-    unsigned char rb = g_table00408450[*b];
-    return (int)g_table00408450[*a] - rb;
+    // B18R3: int cb/ca char-value locals, b first
+    // (uchar rb statement R2 same size mismatched;
+    // named table results and char locals put the
+    // a-side in ecx). Orig tail movzx edx,[edx] /
+    // movzx eax,[ecx] / movzx edx,table[edx] /
+    // movzx eax,table[eax] / sub eax,edx -- naming
+    // the raw bytes as ints should load edx=b-byte
+    // then eax=a-byte before either table lookup.
+    int cb = *b;
+    int ca = *a;
+    return g_table00408450[ca] - g_table00408450[cb];
 }
 
 // 0x004084a0
@@ -1979,9 +1994,19 @@ void Free00410150(int p)
     void **base = (void **)p;
     if (!base)
         return;
+    // B18R3: i declared/initialised before count
+    // and the base-- (int-param form R2 same size
+    // mismatched; pointer/volatile-pointer params
+    // loaded p into eax for the test). Orig push
+    // edi / mov edi,[esp+8] / test edi / jz pop-ret
+    // / push ebx / mov ebx,[edi-4] / sub edi,4 /
+    // push esi / mov esi,1. Naming i ahead of count
+    // may fix allocation order edi=base, ebx=count,
+    // esi=i from entry instead of eax-then-move.
+    int i = 1;
     int count = (int)base[-1];
     base--;
-    for (int i = 1; i < count; i++) {
+    for (; i < count; i++) {
         if (base[i]) {
             Helper004080D0(base[i]);
         }

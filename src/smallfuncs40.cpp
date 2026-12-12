@@ -104,7 +104,10 @@ void CUnk00466880::Wrap(int to)
     int x;
     CPool00466880_40a *pool;
     int highest;
-    unsigned short i;
+    // B18R3: i zeroed before bs ctor, do-while tail
+    // (orig xor esi/ebp before ctor, cmp highest,0 jl,
+    // inc ebp/movzx esi,bp/cmp esi,highest jle tail).
+    unsigned short i = 0;
     CBit40a bs;
     pool = g_004FC438_40a->m_8;
     highest = m_30d50;
@@ -113,7 +116,8 @@ void CUnk00466880::Wrap(int to)
     // B18R2: i seeded in the for-init, guards nested
     // (orig xor ebp,ebp before bs ctor, cmp bp,1000 /
     // cmp slot,1 / cmp bp,to-word as separate jcc).
-    for (i = 0; (int)i <= highest; ++i) {
+    if (highest >= 0)
+    do {
             if (i < 1000)
             if (m_24de4[i] == 1)
             if (i != (unsigned short)to) {
@@ -137,7 +141,7 @@ void CUnk00466880::Wrap(int to)
                 bs.Write2(name, (unsigned char)len);
                 g_004FC438_40a->Send00493C10(g_sz004BB2B8_40a, &bs, to, 2);
             }
-    }
+    } while ((int)++i <= highest);
 }
 
 // ---- 0x00466c00 (global TextDraw create, 2048 slots) ----
@@ -177,10 +181,12 @@ struct CUnk00466C00 {
 
 unsigned short CUnk00466C00::Wrap(int a, int b, const char *name)
 {
+    // B18R3: i declared/initialized first (orig push
+    // ecx slot, xor eax, push ebx, mov [slot],eax).
+    unsigned short i = 0;
     CObj00466C00_40a *p;
     char *s;
-    unsigned short i;
-    for (i = 0; i < 2048; i++) {
+    for (; i < 2048; i++) {
         if (!m_0[i])
             break;
     }
@@ -439,17 +445,17 @@ void CUnk00467860::Wrap(int id, int to)
     bs.Write2((char *)&pkt, 0x28);
     bs.Write2(elem->m_b7, 0x17);
     g_004FC438_40a->Send00493C10(g_sz004BB334_40a, &bs, to, 2);
-    // B18R2: firstLen reuses the x3 slot (orig strlen
-    // result stored [esp+0x10], the pkt.m_0/x slot, jz).
-    x3 = strlen(elem->m_ce);
-    if (x3 != 0) {
+    // B18R3: firstLen and the bs2 x both reuse the pkt
+    // slot at esp+0x10 (orig strlen stored [esp+0x10]
+    // jz, bs2 x lea/store at the same base; x3 at
+    // esp+0xc is only the trailer x).
+    if ((*(int *)&pkt = strlen(elem->m_ce)) != 0) {
         CBit40a bs2;
-        int x;
         int len = strlen(elem->m_ce);
-        x = id;
-        bs2.Write((char *)&x, 16, 1);
-        *(unsigned char *)&x = (unsigned char)len;
-        bs2.Write((char *)&x, 8, 1);
+        *(int *)&pkt = id;
+        bs2.Write((char *)&pkt, 16, 1);
+        *(unsigned char *)&pkt = (unsigned char)len;
+        bs2.Write((char *)&pkt, 8, 1);
         bs2.Write2(elem->m_ce, (unsigned char)len);
         g_004FC438_40a->Send00493C10(g_sz004BB330_40a, &bs2, to, 2);
     }
@@ -664,14 +670,19 @@ struct CUnk00468540 {
 // ---- 0x00468540 (CHttpClient::Process) ----
 void CUnk00468540::Process()
 {
-    char szRecvBuffer[0x1000];
-    char szContentType[0x100];
-    char szTmp[0x48];
-    char szStatus[4];
-    int iContentLen;
-    int iTotalLen;
-    unsigned char bGotContentLen;
+    // B18R3: declaration in orig slot order (flags,
+    // iTotalLen esp+0x14, iContentLen +0x18, szStatus
+    // +0x1c, szTmp +0x20, szContentType +0x68,
+    // szRecvBuffer +0x168; arrays-first put every
+    // scalar at disp32).
     unsigned char bGotHeader;
+    unsigned char bGotContentLen;
+    int iTotalLen;
+    int iContentLen;
+    char szStatus[4];
+    char szTmp[0x48];
+    char szContentType[0x100];
+    char szRecvBuffer[0x1000];
     int iReceived;
 
     memset(szTmp, 0, 0x40);
@@ -929,6 +940,10 @@ extern unsigned int g_004CEB60_40b[];
 // ---- 0x00469140 (SHA-256 transform) ----
 void Func00469140(CSha40b *ctx, unsigned char *data)
 {
+    // B18R3: state locals declared before w (orig
+    // b/c/d/f/g slots esp+0x10..0x20 below w at
+    // esp+0x24; w-first put them past w at disp32).
+    unsigned int a, b, c, d, e, f, g, h;
     unsigned int w[64];
     unsigned int i;
     int j;
@@ -962,14 +977,14 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
                      (x2 >> 10)) +
                w[i - 16] + w[i - 7];
     }
-    unsigned int a = ctx->m_4c[0];
-    unsigned int b = ctx->m_4c[1];
-    unsigned int c = ctx->m_4c[2];
-    unsigned int d = ctx->m_4c[3];
-    unsigned int e = ctx->m_4c[4];
-    unsigned int f = ctx->m_4c[5];
-    unsigned int g = ctx->m_4c[6];
-    unsigned int h = ctx->m_4c[7];
+    a = ctx->m_4c[0];
+    b = ctx->m_4c[1];
+    c = ctx->m_4c[2];
+    d = ctx->m_4c[3];
+    e = ctx->m_4c[4];
+    f = ctx->m_4c[5];
+    g = ctx->m_4c[6];
+    h = ctx->m_4c[7];
     for (i = 0; i < 64; i++) {
         unsigned int s1 = ROTR40B(e, 11) ^ ROTR40B(e, 6) ^ ROTR40B(e, 25);
         unsigned int ch = ((~e) & g) ^ (e & f);
@@ -997,7 +1012,11 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
 }
 
 // ---- 0x00469670 (SHA-256 final) ----
-void Func00469670(CSha40b *volatile ctx, unsigned char *out)
+// B18R3: ctx non-volatile (orig ctx=ESI throughout,
+// out loaded to EDI only after the second transform;
+// volatile forced a stack reload per ctx use, +130).
+// Coordinator: mangling ?Func00469670@@YAXPAUCSha40b@@PAE@Z.
+void Func00469670(CSha40b *ctx, unsigned char *out)
 {
     // Batch 17: truly unsigned index (orig keeps it in EAX;
     // int i + casts put it in EDX, 4 bytes differ).
@@ -1078,10 +1097,14 @@ struct CUnk0046A1C0 {
     }
     void Method0046A0C0(); // _Xlen
     int *Method00469CD0(int *dst, unsigned int count, int *src); // _Ufill
-    void Insert(int *volatile pos, unsigned int count, const int &val);
+    void Insert(int *pos, unsigned int count, const int &val);
 };
 
-void CUnk0046A1C0::Insert(int *volatile pos, unsigned int count,
+// B18R3: pos non-volatile (orig pos loaded from its
+// param slot into EDI/EBX per branch, no forced
+// reloads). Coordinator: mangling
+// ?Insert@CUnk0046A1C0@@QAEXPAHIABH@Z.
+void CUnk0046A1C0::Insert(int *pos, unsigned int count,
                           const int &val)
 {
     // Orig (MSVC7.1 <vector> insert): capacity cached in EAX
@@ -1464,14 +1487,14 @@ void Func0046D3A0(char *out, int size, double val, int width, int prec,
     digit = (int)val;
     i = 0;
     int n = digit;
-    // B18R2: quotient first (orig single idiv, dl=
-    // remainder stored, cmp esi,0x40/jg, test quotient).
+    // B18R3: % and /= on n (orig single idiv, dl=
+    // remainder stored, cmp esi,0x40/jg, test quotient
+    // in eax; the q/n-q*10 form risks imul/sub).
     do {
-        int q = n / 10;
-        buf[i++] = (char)(n - q * 10 + '0');
+        buf[i++] = (char)(n % 10 + '0');
         if (i > 0x40)
             break;
-        n = q;
+        n /= 10;
     } while (n);
     if (sign)
         buf[i++] = '-';
@@ -1546,7 +1569,11 @@ extern char g_sz004BC034_40c[];
 // cached EDI, frame 0x5c vs 0x60, +31 R7/R8 inert).
 // Coordinator: mangling params becomes RAH (volatile
 // pointer): ?Func0046D680@@YAHPADHPAHPAXRAHPAH@Z.
-int Func0046D680(char *out, int size, int *volatile fmt, void *amx,
+// B18R3: fmt non-volatile, params stays volatile
+// (orig fmt=ECX cached with write-backs to its param
+// slot, params reloaded from [ebp+0x18] per use;
+// volatile fmt forced a reload per *fmt test, +115).
+int Func0046D680(char *out, int size, int *fmt, void *amx,
                  int *volatile params, int *paramidx)
 {
     // R7: faithful while(*fmt) loop with shared fmt++ tail
@@ -1874,10 +1901,10 @@ struct CObjArg40c {
 // Coordinator: mangling ?Func00470070@@YAGPAXPAUCObjArg40c@@@Z.
 unsigned short Func00470070(void *amx, CObjArg40c *s)
 {
-    // B18R2: id truly unsigned short (R9 comment said so
-    // but code kept int id + cast; orig movzx eax,di).
-    unsigned short id;
+    // B18R3: vec declared before id (orig vec at
+    // esp+0, id=EDI, movzx eax,di at return).
     CVec40c vec;
+    unsigned short id;
     // R5: field-wise vec copy (struct copy emitted
     // lea ecx,[esi+8] and loaded all three fields up
     // front; orig interleaves field loads with pushes).
@@ -1921,9 +1948,13 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
     int timeout = s->m_20;
     if (timeout != -1)
         timeout *= 1000;
+    // B18R3: vec fields in natural order (orig loads
+    // m_8/m_c first, stores m_4/m_0/m_8 interleaved
+    // with the pushes; the m_0/m_8/m_4 order is
+    // 470070's scheduling, not this one's).
     vec.m_0 = s->m_8;
-    vec.m_8 = s->m_10;
     vec.m_4 = s->m_c;
+    vec.m_8 = s->m_10;
     id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, &vec, s->m_14, s->m_18, s->m_1c, timeout);
     if (id && id != 0xffff && size >= 9 &&
@@ -2048,11 +2079,13 @@ int Func00474420(void *amx, int *volatile params)
             formatlen = strlen(format);
         } else {
             format = 0;
-            formatlen = 0;
         }
     } else {
+        // B18R3: formatlen left unset on the null path
+        // (orig xor eax,eax shared tail stores only
+        // format=0 at ebp-0x20; formatlen ebp-0x18 is
+        // written only by the strlen path).
         format = 0;
-        formatlen = 0;
     }
     // B18R2: script seeded before result zero (orig
     // script=EBX -1, result slot ebp-0x24).
@@ -2276,7 +2309,10 @@ struct CConsole40d {
 extern CConsole40d *g_004FC43C_40d;
 
 // ---- 0x004747d0 (PAWN native: call public function by name/format) ----
-int Func004747D0_40d(void *volatile amx, int *params)
+// B18R3: amx non-volatile (orig amx=EBX throughout,
+// params=ESI; volatile forced reloads, +35).
+// Coordinator: mangling ?Func004747D0_40d@@YAHPAXPAH@Z.
+int Func004747D0_40d(void *amx, int *params)
 {
     // R5: declaration in reverse orig slot order (name
     // ebp-4, cell -8, len -0xc, format -0x10, cell2 -0x14,
@@ -2433,11 +2469,15 @@ int Func00474E80_40d(void *amx, int *params)
     // -0x14, len -0x18, len2 -0x1c, pool -0x20, b -0x24,
     // a -0x28; R8 decl order gave str1 ebp-4/color
     // ebp-0x14, every other slot right, +10).
-    char *str1;
+    // B18R3: declaration in exact orig slot order
+    // (color ebp-4, id/obj -8, cell -0xc, cell2 -0x10,
+    // str1 -0x14, len -0x18, len2 -0x1c, pool -0x20,
+    // b -0x24, a -0x28).
+    int color;
     unsigned short id;
     int cell;
     int cell2;
-    int color;
+    char *str1;
     int len;
     int len2;
     CObjPool40d *pool;
@@ -2568,10 +2608,11 @@ int Func00475080_40d(void *amx, int *params)
 // ---- 0x00477ed0 (PAWN native: shell-execute formatted URL/command) ----
 int Func00477ED0_40d(void *amx, int *params)
 {
-    // B18R2: host declared before buf (orig frame
-    // 0x310, buf/host slot order vs R9).
-    char host[256];
+    // B18R3: buf declared before host, reverting
+    // B18R2 (orig buf ebp-0x310, host ebp-0x110,
+    // scalars ebp-4..-0x10 above both).
     char buf[512];
+    char host[256];
     // Orig slots: len2 ebp-0x10, len ebp-0xc, str1 ebp-8,
     // cell2 ebp-4, cell in dead params slot ebp+0xc, str2 EDI.
     // R4: cell declared last.
@@ -2653,12 +2694,18 @@ int Func00478240_40d(void *amx, int *params)
     // lea ebp,[esp-0x70], +13 and lost funclet 4b15f0;
     // R7 inverted form kept the frame but outlined a
     // shared return-0 tail, +8).
-    // B18R2: retval seeded before pool load (orig mov
-    // [ebp-4],0 EH state slot, pool in ECX).
-    int retval = 0;
+    // B18R3: plain early-return chain, no retval local
+    // (orig pool=ECX, ax=params[1] word, cmp ax,1000
+    // jnc, player test, strlen cmp 0x1f ja, all to the
+    // one inline dtor/return-0 block; success has its
+    // own dtor/return-1; nested-if+retval was -9).
     CPlayerPool40d *pool = g_004FC438_40d->m_8;
-    if (pool && (unsigned short)params[1] < 1000 &&
-        pool->m_25d84[(unsigned short)params[1]]) {
+    if (!pool)
+        return 0;
+    if ((unsigned short)params[1] >= 1000)
+        return 0;
+    if (!pool->m_25d84[(unsigned short)params[1]])
+        return 0;
     Helper40d_00403100(amx, params[2], &cell);
     Helper40d_004031D0(cell, &len);
     char *str;
@@ -2672,16 +2719,14 @@ int Func00478240_40d(void *amx, int *params)
     } else {
         str = g_004FC400_40d;
     }
-    if (strlen(str) <= 0x1f) {
-        strcpy(name, str);
-        bs.Write2_40d(str, 0x20);
-        ((CNet40du *)g_004FC438_40d)
-            ->Send00493C10_40d(g_sz004BE878_40d, &bs,
-                               (unsigned short)params[1], 2);
-        retval = 1;
-    }
-    }
-    return retval;
+    if (strlen(str) > 0x1f)
+        return 0;
+    strcpy(name, str);
+    bs.Write2_40d(str, 0x20);
+    ((CNet40du *)g_004FC438_40d)
+        ->Send00493C10_40d(g_sz004BE878_40d, &bs,
+                           (unsigned short)params[1], 2);
+    return 1;
 }
 
 // ---- 0x004784b0 (PAWN native: player sub-object string pair check) ----
@@ -2691,8 +2736,13 @@ int Func004784B0_40d(void *amx, int *params)
     if (!pool) {
         return 0;
     }
-    if ((unsigned short)params[1] >= 1000 ||
-        !pool->m_24de4[(unsigned short)params[1]]) {
+    // B18R3: guard split into two ifs (orig cmp
+    // ax,1000 jnc return, then m_24de4 test jz return,
+    // ax retained for the GetInline cmp).
+    if ((unsigned short)params[1] >= 1000) {
+        return 0;
+    }
+    if (!pool->m_24de4[(unsigned short)params[1]]) {
         return 0;
     }
     // R9: GetInline takes int, plain params[1] (orig ax
@@ -2757,11 +2807,12 @@ int Func004793F0_40d(void *amx, int *params)
     if (!g_004FC438_40d) {
         return 0;
     }
-    // B18R2: flag byte-store between p1/p2 loads (orig
-    // mov [ebp-0xc],0 interleaved with the pushes).
+    // B18R3: p1/p2 loads before the flag byte-store
+    // (orig p1 store ebp-0x18, p2 in ECX, flag byte
+    // store after the pushes, p2 store ebp-0x14).
     p1 = params[1];
-    *(unsigned char *)&flag = 0;
     p2 = params[2];
+    *(unsigned char *)&flag = 0;
     Helper40d_00403100(amx, params[3], &cell);
     Helper40d_004031D0(cell, &len);
     if (len > 0) {

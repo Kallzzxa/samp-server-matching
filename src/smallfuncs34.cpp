@@ -207,8 +207,14 @@ static void Func0048BF80(unsigned int symbol, CRange34 *rc,
 }
 
 // 0x0048bfc0
-static void Func0048BFC0(unsigned int symbol, CRange34 *rc,
-                         unsigned short *probs, unsigned int match)
+// B18R3: upstream parameter order (rc, probs, symbol,
+// match); orig caller pushes match/probs/rc with symbol
+// alone in EAX and the body reloads rc/probs from stack
+// each iteration.  Our (symbol, rc, probs, match) order
+// seats rc/probs in ECX/EDX.  Mangling becomes
+// ?Func0048BFC0@@YAXPAUCRange34@@PAGII@Z.
+static void Func0048BFC0(CRange34 *rc, unsigned short *probs,
+                         unsigned int symbol, unsigned int match)
 {
     unsigned int mask = 0x100;
     unsigned int m = symbol | mask;
@@ -255,8 +261,14 @@ static void Func0048C020(unsigned int *prices)
 }
 
 // 0x0048c070
-static unsigned int Func0048C070(unsigned int symbol, unsigned short *probs,
-                          unsigned int *prices)
+// B18R3: upstream parameter order (probs, symbol,
+// prices); orig symbol=ECX, probs=ESI, prices=EDX,
+// price=EAX.  Our (symbol, probs, prices) order seats
+// symbol in EAX.  Mangling becomes
+// ?Func0048C070@@YAIPAGIPAI@Z.
+static unsigned int Func0048C070(unsigned short *probs,
+                                 unsigned int symbol,
+                                 unsigned int *prices)
 {
     unsigned int price = 0;
     // B18R2: upstream m local instead of mutating the
@@ -437,13 +449,19 @@ __declspec(noinline) static void Func0048C320(unsigned int *prices,
     // a slot, edi=base+0x104 per iteration; third
     // loop edi=probs+0x204 hoisted before the loop).
     {
-        unsigned short *base2 =
+        // B18R3: base2 in a struct slot; orig stores the
+        // hoisted base in the reused a slot and reloads
+        // EDI from it (+0x104) every iteration.  A plain
+        // local stays in a register (obj 249 vs orig 261
+        // after the B18R2 hoist).
+        struct { unsigned short *base2; } s2;
+        s2.base2 =
             (unsigned short *)((char *)probs + (posState << 4));
         for (; i < 0x10; i++) {
             if (i >= num) {
                 return;
             }
-            out[i] = c + Func0048C1A0(base2 + 0x82, 3, i - 8,
+            out[i] = c + Func0048C1A0(s2.base2 + 0x82, 3, i - 8,
                                       prices);
         }
     }
@@ -636,7 +654,12 @@ static void Func0048C6A0(unsigned int index, CEnc34 *enc, unsigned int *out)
             EU(nextBase, 0x54c) = next - 1;
             EU(nextBase, 0x550) = 0xffffffff;
             EU(nextBase, 0x53c) = 0;
-            if (EU(curBase, 0x540) != 0) {
+            // B18R3: tested field via optimum-array
+            // indexing; orig recomputes EBX=cur*0x30+0x540
+            // (lea/shl) and cmps [EBX+ECX],0 instead of
+            // [EDI+0x540] (obj 205 vs orig 209 = that
+            // recompute).  Other fields keep curBase.
+            if (((COpt34 *)EP(enc, 0x53c))[cur].m_4 != 0) {
                 EU(nextBase, 0x50c) = 0;
                 EU(nextBase, 0x51c) = EU(curBase, 0x544);
                 EU(nextBase, 0x520) = EU(curBase, 0x548);
@@ -664,18 +687,17 @@ __declspec(noinline) void Func0048DC50(CEnc34 *enc, unsigned int posState)
     Func0048BF20(rc, EPROB(enc, 0x32408 + ((EU(enc, 0x44) << 4) +
                                            posState) * 2), 1);
     Func0048BF20(rc, EPROB(enc, 0x32588 + EU(enc, 0x44) * 2), 0);
-    EU(enc, 0x44) = g_004BF16C[EU(enc, 0x44)];
-    // B18R2: len/prices locals hoisted before the
-    // C490 call (orig lea ebx,[ebp+0x32a6c] before
-    // xor eax,eax / push check / push esi; B18R1
-    // count-dependency still mismatched).  BED0 args
-    // back to plain literals (orig mov eax,0x1a /
-    // mov ebx,0x3ffffff, esi=rc already seated).
+    // B18R3: check local computed before the state
+    // store, len/prices inline (orig: prices lea/push,
+    // m_64 test/setz, state store, lea ebx len,
+    // xor eax, push check/rc; B18R2 hoisted len/prices
+    // locals still mismatched, same size).
     {
-        CLen34 *len = (CLen34 *)EP(enc, 0x32a6c);
-        unsigned int *prices = (unsigned int *)EP(enc, 0x30d34);
-        Func0048C490(0, posState, len, rc, EI(enc, 0x64) == 0,
-                     prices);
+        int check = EI(enc, 0x64) == 0;
+        EU(enc, 0x44) = g_004BF16C[EU(enc, 0x44)];
+        Func0048C490(0, posState, (CLen34 *)EP(enc, 0x32a6c),
+                     rc, check,
+                     (unsigned int *)EP(enc, 0x30d34));
     }
     Func0048C110(6, rc, EPROB(enc, 0x32768), 0x3f);
     Func0048BED0(0x1a, 0x3ffffff, rc);
@@ -1005,11 +1027,13 @@ void Func0048F000(float w, float x, float y, float z,
     // fmulp, squares kept on the x87 stack; B18R1
     // const-ref helper still mismatched, parameter
     // self-assign was only tried at /Ob1 in R5).
-    float *p00 = m00;
+    // B18R3: direct out parameters (orig loads each
+    // pointer at its store: m00/m11/m22 around the
+    // squares, m10/m01/m20 after each diagonal store);
+    // only m02/m21/m12 keep locals for the late paired
+    // loads.  B18R2 all-locals still mismatched.
     float ww = w;
     ww *= ww;
-    float *p11 = m11;
-    float *p22 = m22;
     float xx = x;
     xx *= xx;
     float yy = y;
@@ -1023,23 +1047,20 @@ void Func0048F000(float w, float x, float y, float z,
     float yz;
     float wx;
     float t;
-    *p00 = xx - yy - zz + ww;
-    float *p10 = m10;
-    *p11 = yy - xx - zz + ww;
-    float *p01 = m01;
-    *p22 = zz - (yy + xx) + ww;
-    float *p20 = m20;
+    *m00 = xx - yy - zz + ww;
+    *m11 = yy - xx - zz + ww;
+    *m22 = zz - (yy + xx) + ww;
     xy = x * y;
     wz = w * z;
     t = xy + wz;
-    *p10 = t + t;
+    *m10 = t + t;
     float *p02 = m02;
     t = xy - wz;
-    *p01 = t + t;
+    *m01 = t + t;
     xz = x * z;
     wy = w * y;
     t = xz - wy;
-    *p20 = t + t;
+    *m20 = t + t;
     t = xz + wy;
     *p02 = t + t;
     yz = y * z;
@@ -1125,13 +1146,16 @@ void CUnk0048F600::Method()
                 if ((unsigned short)i >= 1000) {
                     continue;
                 }
-                player1 = *(void **)EP(pool, 0x24de4 +
-                                             (unsigned short)i * 4);
+                // B18R3: one idx local (orig movzx eax,si
+                // once, eax*4 reused for both player
+                // loads; obj 271 vs orig 268 = the extra
+                // movzx from two (unsigned short)i casts).
+                unsigned int idx = (unsigned short)i;
+                player1 = *(void **)EP(pool, 0x24de4 + idx * 4);
                 if (!player1) {
                     continue;
                 }
-                player = *(void **)EP(pool, 0x25d84 +
-                                            (unsigned short)i * 4);
+                player = *(void **)EP(pool, 0x25d84 + idx * 4);
                 if (!player) {
                     continue;
                 }
@@ -1188,12 +1212,14 @@ extern "C" int anchor34(void *p)
            (Func0048BDA0(rc), 0) +
            (Func0048BF80(EB(enc, 0), (CRange34 *)EP(enc, 0x98),
                          (unsigned short *)EU(enc, 0x60)), 0) +
-           (Func0048BFC0(EB(enc, 0), (CRange34 *)EP(enc, 0x98),
-                         (unsigned short *)EU(enc, 0x60), EB(enc, 1)), 0) +
+           (Func0048BFC0((CRange34 *)EP(enc, 0x98),
+                         (unsigned short *)EU(enc, 0x60),
+                         EB(enc, 0), EB(enc, 1)), 0) +
            (int)Func0048C0B0(EB(enc, 0x13), EB(enc, 0x80),
                              (unsigned short *)EP(enc, 0x60),
                              (unsigned int *)EP(enc, 0x30d34)) +
-           (int)Func0048C070(EB(enc, 0), (unsigned short *)EP(enc, 0x60),
+           (int)Func0048C070((unsigned short *)EP(enc, 0x60),
+                             EB(enc, 0),
                              (unsigned int *)EP(enc, 0x30d34)) +
            (Func0048DD50(enc, EB(enc, 0x58)), 0) +
            (Func0048C4D0((CCountAlloc34 *)p, 0), 0) +

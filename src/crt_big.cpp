@@ -104,7 +104,15 @@ __declspec(noinline) static int strncntCB(const char *s, int n)
     return n - i - 1;
 }
 
-__declspec(noinline) static void writeCharCB(char ch, CFileCB *f,
+// B18R3: stream-first parameter order.  Orig call sites
+// mov ecx,stream / lea esi,&charsout / mov al,bl; with
+// (ch, f, pnumwritten) obj put ch in CL and stream in
+// EAX and kept a persistent esi=0.  MSVC static-function
+// register assignment follows parameter order, so
+// (f, ch, pnumwritten) should claim ECX/AL/ESI and break
+// the esi zero.  Expected code ~2010 (judged 2042 with
+// the 32 B jump table), call sites byte-closer.
+__declspec(noinline) static void writeCharCB(CFileCB *f, char ch,
                                              int *pnumwritten)
 {
     int result;
@@ -136,7 +144,7 @@ __declspec(noinline) static void writeMultiCharCB(int ch, int num,
                                                   int *pnumwritten)
 {
     while (num-- > 0) {
-        writeCharCB((char)ch, f, pnumwritten);
+        writeCharCB(f, (char)ch, pnumwritten);
         if (*pnumwritten == -1)
             break;
     }
@@ -151,7 +159,7 @@ __declspec(noinline) static void writeStringCB(const char *s, int len,
         return;
     }
     while (len-- > 0) {
-        writeCharCB(*s++, f, pnumwritten);
+        writeCharCB(f, *s++, pnumwritten);
         if (*pnumwritten == -1)
             break;
     }
@@ -199,14 +207,16 @@ extern "C" int __crtCompareStringA(int locale, int flags,
 {
     // Round 8 explicit zero-before-one was inert (892 vs
     // 900, obj still xor esi / xor edi / inc edi: esi=0,
-    // edi=1).  Orig xor edi,edi / xor esi,esi / inc esi
-    // (edi=0, esi=1, both persistent: push edi for MB2WC
-    // null args, mov [ebp-x],edi alloc inits, mov
-    // [ebp-x],esi alloc flags).  Round 9: both locals kept
-    // but one declared first -- in rounds 6-7 one-first had
-    // zero as a bare literal (the constant claimed esi);
-    // with zero as a named local declared second, one
-    // should claim esi first and zero fall to edi.
+    // edi=1); round 9 one-declared-first also kept
+    // esi=0/edi=1.  Orig xor edi,edi / xor esi,esi /
+    // inc esi (edi=0, esi=1).  B18R3: converted1 is edi
+    // in orig (no slot, zero-initialised in the ANSI
+    // block from the edi zero), so the edi zero is likely
+    // converted1's register coalesced with the constant.
+    // Declare+initialise converted1 first so it claims
+    // edi at entry; zero should coalesce into edi and
+    // one fall to esi.  Expected ~892, reg swap only.
+    char *converted1 = 0;
     int one = 1;
     int zero = 0;
     // B18R2: declarations in reverse orig slot order
@@ -221,7 +231,6 @@ extern "C" int __crtCompareStringA(int locale, int flags,
     int alloc1;
     char *converted2;
     unsigned short *pw1;
-    char *converted1;
 
     if (g_0051C6CCCB == zero) {
         if (Import004B2148CB(zero, zero, (const unsigned short *)g_004C5074CB,
@@ -543,10 +552,10 @@ extern "C" int _output(CFileCB *stream, const char *format,
             if (((unsigned char *)g_004EC850CB)[(unsigned char)ch * 2 +
                                                 1] &
                 0x80) {
-                writeCharCB(ch, stream, &charsout);
+                writeCharCB(stream, ch, &charsout);
                 ch = *format++;
             }
-            writeCharCB(ch, stream, &charsout);
+            writeCharCB(stream, ch, &charsout);
             break;
         case 7:                        // ST_TYPE
             switch (ch) {
@@ -866,6 +875,7 @@ extern "C" int _input(CFileCB *stream, const char *format,
     char assigned = 0;
     int charsread = 0;
     int nassigned = 0;
+    int zero;
     int width;
     int widthflag;
     int count;
@@ -907,11 +917,20 @@ loop_top:
     if (*format != '%')
         goto literal;
 
-    longvalue = 0;
+    // B18R3: named zero local, first materialised here
+    // (orig xor edi,edi at the '%' conversion init, int
+    // stores via edi, byte stores imm8 0; entry stores
+    // stay xor eax).  Obj promoted format to edi, ch to
+    // ebx, zero to esi (3425 vs 3452); a persistent zero
+    // claiming edi should push format back to its home
+    // slot [ebp+0xc] and ch to esi, as in orig.
+    // Expected size up toward 3452.
+    zero = 0;
+    longvalue = zero;
     lastchar = 0;
-    count = 0;
-    widthflag = 0;
-    width = 0;
+    count = zero;
+    widthflag = zero;
+    width = zero;
     negative_rangeset = 0;
     negative = 0;
     suppress = 0;
@@ -919,7 +938,7 @@ loop_top:
     widechar = 0;
     charflag = 0;
     longflag = 1;
-    longlong = 0;
+    longlong = zero;
     for (;;) {
         int fc = (unsigned char)*++format;
         if (Helper0049F7F5CB(fc)) {

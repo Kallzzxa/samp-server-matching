@@ -156,7 +156,14 @@ static int Dummy00404BE0(void *volatile buf0, ...)
 // fflush, add esp,4 after putchar, col load between,
 // eax=ch/esi=col, separate ret per case, 93 B; r1
 // register params + volatile col update batched).
-#pragma optimize("s", on)
+// Batch 18 r3: return per case, no optimize pragma
+// (r2 /Os obj 56 vs orig 93: the three case tails
+// cross-jumped into one shared putchar/col/fflush
+// block; orig duplicates the full tail per case with
+// its own pop ecx / ret, default fallthrough then
+// 13 then 8 blocks -- the /Ot switch layout with a
+// return ending each case instead of a break to a
+// common epilogue).
 static void Func00404150(int ch, int *col)
 {
     switch (ch) {
@@ -164,20 +171,19 @@ static void Func00404150(int ch, int *col)
         Helper0049F565(8);
         (*col)--;
         Helper0049F334(g_004EBE38);
-        break;
+        return;
     case 13:
         Helper0049F565(10);
         (*col)++;
         Helper0049F334(g_004EBE38);
-        break;
+        return;
     default:
         Helper0049F565((signed char)ch);
         (*col)++;
         Helper0049F334(g_004EBE38);
-        break;
+        return;
     }
 }
-#pragma optimize("", on)
 
 // 0x00404910: register/find public variable
 // Round 5: orig inlines strlen (byte loop + len slot store);
@@ -198,8 +204,15 @@ int Func00404910(void *amx, void *nodep)
     // reuses the nodep arg slot; dummy noinline dropped
     // TU-wide for the register conventions edi=addr,
     // eax=head/ebx=name, esi=headp, ebx=node/edi=name).
+    // Batch 18 r3: volatile cell (obj 213 vs orig 231;
+    // orig lea eax,[esp+0x1c] &cell in the dead nodep
+    // arg slot, mov edi,[esp+0x28] cell reload after
+    // the first 403100, lea eax,[esp+0x20] / mov edi,
+    // [esp+0x2c] again in the empty-name arm -- cell
+    // is homed in a stack slot and reloaded at every
+    // use, never register-resident across the calls).
     int len = 0;
-    int *cell;
+    int *volatile cell;
     char *name;
     CNode29 *found;
     int old;
@@ -266,8 +279,15 @@ int Func00404DF0(void *amx, void *nodep)
     // the variadic tail; r1 register locals mismatched,
     // dummy noinline dropped TU-wide).
     {
+        // Batch 18 r3: buf = 0 / if form instead of the
+        // ternary (obj 215 vs orig 216; orig test eax,
+        // eax / jle to the shared xor esi,esi tail,
+        // lea edi,[eax+1] size only on the taken path,
+        // test esi,esi / jz to the same xor tail).
         int size = len + 1;
-        buf = len > 0 ? (char *)_alloca(size) : 0;
+        buf = 0;
+        if (len > 0)
+            buf = (char *)_alloca(size);
         if (buf) {
             char *colon;
             Helper00403350(buf, (int)cell2, 0, size);

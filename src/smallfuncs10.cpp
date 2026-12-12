@@ -582,7 +582,13 @@ void CUnk00465EA0::Wrap(int id)
             if (i == (unsigned short)id) {
                 continue;
             }
-            if (!m_pp[i]) {
+            // R3: one e variable reused for both array
+            // loads (orig ecx=m_pp[i] test, then ecx=
+            // m_pp2[i] test, eax=movzx id, dl=flag, call
+            // with no mov; char* e only for the second
+            // load landed in EAX + mov ecx,eax, 95/93).
+            void *e = m_pp[i];
+            if (!e) {
                 continue;
             }
             {
@@ -611,14 +617,14 @@ void CUnk00465EA0::Wrap(int id)
                 // B18 uid-before-e stole EAX from the
                 // i index and typed e landed in EAX).
                 // Cast to CElem* only at the call.
-                char *e = (char *)m_pp2[i];
+                e = m_pp2[i];
                 if (!e) {
                     continue;
                 }
                 if ((unsigned short)id >= 1000) {
                     continue;
                 }
-                if (!*(unsigned char *)(e +
+                if (!*(unsigned char *)((char *)e +
                                         (unsigned short)id +
                                         0x155)) {
                     continue;
@@ -830,12 +836,18 @@ int CUnk00483690::Wrap(void *src)
     // repeated, movzx eax,ax, p2 in EDI push at entry;
     // B18 unnamed Get2 gave p2 no callee-saved home,
     // both-named-before-if evaluated Get2 eagerly).
+    // R3: nested positive ifs, p2 scoped inside the p1
+    // branch (orig p1 in EBX push/pop around its test,
+    // cmp ax,0x7d0 repeated, movzx eax,ax, p2 in EDI;
+    // &&-assignment form CSE'd the recheck, obj 98/109).
     void *p1 = ((CPool00483690 *)pool)->Get1(id);
-    void *p2;
-    if (p1 && (p2 = ((CPool2_00483690 *)pool)->Get2(id))) {
-        memcpy(m_buf, src, 0x43);
-        m_2f91 = 1;
-        return 1;
+    if (p1) {
+        void *p2 = ((CPool2_00483690 *)pool)->Get2(id);
+        if (p2) {
+            memcpy(m_buf, src, 0x43);
+            m_2f91 = 1;
+            return 1;
+        }
     }
     return 0;
 }
@@ -906,13 +918,19 @@ void __stdcall Func00463F80(int id)
             // ecx=movzx bx / dl=[ecx+eax+0x14dd] /
             // mov ecx,eax; B18 inline-Get + id-first
             // flag landed e in ECX, obj 95 vs orig 97).
+            // R3: id bound tested before the e load, flag
+            // via the typed member (orig e in EAX, cmp
+            // bx,0x400, ecx=movzx bx, dl=[ecx+eax+0x14dd],
+            // mov ecx,eax; bound-after-load landed e in
+            // ECX with no mov, obj 95 vs orig 97).  The
+            // movzx-id-first scheduling should claim ECX
+            // and leave EAX for e.
             if ((unsigned short)i < 1000 &&
-                pool->m_pp[(unsigned short)i]) {
+                pool->m_pp[(unsigned short)i] &&
+                (unsigned short)id < 1024) {
                 CElem00463F80 *e =
                     (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
-                if (e && (unsigned short)id < 1024 &&
-                    *(unsigned char *)((unsigned short)id +
-                                       (char *)e + 0x14dd)) {
+                if (e && e->m_flag[(unsigned short)id]) {
                     e->Helper(id);
                 }
             }
@@ -1374,6 +1392,19 @@ struct CElem004640F0 {
     int m_10;
     char _pad2[0x101d - 0x1010 - 4];
     unsigned short m_word;
+    // R3: __forceinline Set like matched sibling
+    // 0x00464180 (orig lea edi,[eax+0x7d] / imul edi,0x21
+    // / mov [edi+ecx],dx, int stores through
+    // eax=this+a1*0x21; explicit (a1+0x7d)*0x21 word
+    // store plus separate e stores was obj 136/133).
+    __forceinline void Set(unsigned short w, int x, int y,
+                           int z)
+    {
+        m_word = w;
+        m_8 = x;
+        m_c = y;
+        m_10 = z;
+    }
 };
 #pragma pack(pop)
 
@@ -1425,11 +1456,7 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
         if (pe) {
         CElem004640F0 *e =
             (CElem004640F0 *)((char *)this + a1 * 0x21);
-        *(unsigned short *)((char *)this + (a1 + 0x7d) * 0x21) =
-            a2;
-        e->m_8 = a3;
-        e->m_c = a4;
-        e->m_10 = a5;
+        e->Set(a2, a3, a4, a5);
         Helper00463FF0(a1);
         return 1;
         }
@@ -1926,9 +1953,13 @@ int Func00471C40(void *amx, int *params)
     // lea edi,[eax+1] retained for push edi; B18
     // direct params + combined && was obj 129/130
     // scheduling, a/p copies 129 vs orig 130).
+    // R3: playerid scalar saved before GetAddr
+    // overwrites params, no p copy (orig ebx=params,
+    // ecx=[ebx+8], tail eax=[ebx+4]; p copy was
+    // obj 132 vs orig 130).
     char *str;
     int len;
-    int *p = params;
+    int playerid = params[1];
     Helper00403100(amx, params[2], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
@@ -1942,7 +1973,7 @@ int Func00471C40(void *amx, int *params)
     } else {
         str = g_buf00471C40;
     }
-    Helper00495CC0(g_pNetGame, p[1], str);
+    Helper00495CC0(g_pNetGame, playerid, str);
     return 1;
 }
 
@@ -1966,9 +1997,15 @@ int Func004774C0(void *amx, int *params)
     // plus nested n=len+1 alloca form (matched
     // 0x00477550 shape); B18 direct params + combined
     // &&, a/p copies were obj 137 vs orig 135.
+    // R3: params[2]/params[3] scalars saved before
+    // GetAddr overwrites params, no p copy (orig
+    // ebx=params, [ebx+0xc] pushed before the console
+    // Helper call, [ebx+8] after; p copy was
+    // obj 137 vs orig 135).
     char *str;
     int len;
-    int *p = params;
+    int a = params[2];
+    int b = params[3];
     Helper00403100(amx, params[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
@@ -1982,7 +2019,7 @@ int Func004774C0(void *amx, int *params)
     } else {
         str = 0;
     }
-    return Helper0046FCB0(amx, p[2],
+    return Helper0046FCB0(amx, a,
                            ((CConsole004774C0 *)g_pConsole)->Helper(str),
-                           p[3]);
+                           b);
 }

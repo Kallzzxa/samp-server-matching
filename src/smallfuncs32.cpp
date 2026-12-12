@@ -418,7 +418,11 @@ unsigned short CObjPool32::Wrap004676E0(unsigned short id)
     int count;
     int best = 0xffff;
     float bestdist;
-    if (id < 2000 && m_2014[id] && pool) {
+    // B18R3: nested positive ifs (not && chain) so each
+    // guard test jumps short to the shared cold block
+    // right after the guard, orig layout; && form put
+    // the cold epilogue at the end (+13 long jumps).
+    if (id < 2000) if (m_2014[id]) if (pool) {
         bestdist = 100000.0f;
         count = pool->m_30d50;
         int i = 0;
@@ -669,6 +673,12 @@ void CStr32::_Copy(unsigned int newsize, unsigned int oldlen)
     // lacked orig ESP save [ebp-0x10] + state byte=2
     // (jmp disp 0x22 vs orig 0x29, exactly those 7 bytes);
     // nested-try-in-catch forces both, tidy handlers merge.
+    // B18R3: no outer catch-all -- orig has ONE tidy
+    // handler (0x469b8b); the outer catch-all duplicated
+    // the _Tidy body (+18).  Only the retry allocate is
+    // guarded by catch-all, as in the Dinkumware outline
+    // where the first allocate's non-bad_alloc throw
+    // propagates untidied.
     try {
         newptr = (char *)operator new(newcap + 1);
     } catch (CBadAlloc32 &) {
@@ -679,9 +689,6 @@ void CStr32::_Copy(unsigned int newsize, unsigned int oldlen)
             _Tidy();
             throw;
         }
-    } catch (...) {
-        _Tidy();
-        throw;
     }
     if (oldlen > 0) {
         memcpy(newptr, MyPtr(), oldlen);
@@ -891,14 +898,20 @@ int CUnk0046F1C0::Wrap0046F1C0(int a, int b, int c, int d, int *e,
     // (orig store order e0, [pushes], ret=1, e1, e2;
     // R9 sequential decl-init rotated the slots, R1
     // ret-first decl order also missed).
+    // B18R3: e1/e2 as references aliasing the dead e/f
+    // arg slots themselves (orig stores e1->[e slot],
+    // e2->[f slot] and reloads them at push time);
+    // plain locals rotated through the frame slots.
+    // Store order e0, e2, e1 (e slot overwritten last,
+    // after e[1] is read), ret=1 last.
     int idx;
     int e0;
     int ret;
-    int e1;
-    int e2;
+    int &e1 = *(int *)&e;
+    int &e2 = *(int *)&f;
     e0 = e[0];
-    e1 = e[1];
     e2 = e[2];
+    e1 = e[1];
     ret = 1;
     if (Helper00401710(this, g_sz004BBEE4, &idx) == 0) {
         Helper00401C50(this, f2);
@@ -961,6 +974,11 @@ int Func00470990(void *amx, int *params)
     // params=EBX, size/name=EDI, slot test in ESI at
     // the same 264 size.  Later params[1] reloads
     // (GetName guard, KickPlayer) stay as-is.
+    // B18R3: params alias p declared up front (orig
+    // params=EDI from entry; the cell overwrites the
+    // params arg slot, so tail reads must go through
+    // the register-resident alias, not the slot).
+    int *p = params;
     char *name;
     char *str;
     volatile unsigned int ip; // orig ip slot [ebp-8], reload at inet_ntoa
@@ -987,13 +1005,13 @@ int Func00470990(void *amx, int *params)
             str = 0;
         }
     }
-    name = g_004FC438->m_8->GetName((unsigned short)params[1]);
+    name = g_004FC438->m_8->GetName((unsigned short)p[1]);
     g_004FC438->Method004940E0(name, Import004B2258(*(CInAddr32 *)&ip),
                                str);
     // Round 6: KickPlayer takes WORD (src/main.h), so the
     // call itself zero-extends via XOR EDX,EDX / MOV DX,
     // [params+4]; the R5 int-local form gave MOVZX (-2).
-    g_004FC438->Method00494040((unsigned short)params[1]);
+    g_004FC438->Method00494040((unsigned short)p[1]);
     return 1;
 }
 
@@ -1061,11 +1079,16 @@ int Func004717E0(CDef004717E0 *s)
     // CDQ/AND/ADD interleaved with the m_c/m_10 loads,
     // SAR EDI,2 sunk to just before the Create call;
     // R1 struct copy and old m_0/m_8/m_4 order missed).
+    // B18R3: n division interleaved between the vec
+    // assigns (orig EAX=m_0/ECX=m_c/CDQ/PUSH EDI/AND/
+    // ADD, then EDX=m_10, EAX=m_8 store; n computed
+    // after all vec stores sank the CDQ sequence).
     struct CVec004717E0 { int m_0; int m_4; int m_8; } vec;
+    int n;
     vec.m_4 = s->m_c;
+    n = s->m_0 / 4;
     vec.m_8 = s->m_10;
     vec.m_0 = s->m_8;
-    int n = s->m_0 / 4;
     model = ((CPool004717E0 *)g_004FC438->m_c)
                 ->Create00467530(model, (int)&vec, s->m_14,
                                  s->m_18, s->m_1c, respawn);
@@ -1224,8 +1247,12 @@ int Func00473C80(void *amx, int *params)
     // size/tmp/goto kept params=EBX, size=EDI and
     // loaded params fields before g/m_3c at the same
     // 195 size.  Count checks through n kept.
+    // B18R3: params alias p up front (orig params=EDI;
+    // cell overwrites the params arg slot, tail fields
+    // and the params argument itself read via EDI).
+    int *p = params;
     char *str;
-    unsigned int n = (unsigned int)params[0];
+    unsigned int n = (unsigned int)p[0];
     if (n < 16) {
         Helper00491FA0(g_sz004BE5C8, n);
         return 0;
@@ -1247,8 +1274,7 @@ int Func00473C80(void *amx, int *params)
             str = 0;
         }
     }
-    return g_004FC438->m_3c->Method00482FD0(str, params[2], params[3],
-                                           params, amx);
+    return g_004FC438->m_3c->Method00482FD0(str, p[2], p[3], p, amx);
 }
 
 // 0x00473ff0 (PAWN native: hash two strings, store result)
@@ -1376,12 +1402,20 @@ int Func004756B0(void *amx, int *params)
     // (orig CMP DI,0xffff, CMP DI,2000, MOV SI,[params+4],
     // CMP SI,1000, index, PUSH ESI -- Get's oid-then-id
     // checks; manual m_pp index obj +7).
-    if (oid != 0xffff) {
-        CObj00475830 *obj =
-            (CObj00475830 *)g_004FC438->m_14->Get(
-                (unsigned short)params[1], oid);
-        if (obj) {
-            obj->Method0049DFC0((unsigned short)params[1]);
+    // B18R3: manual tail, no inline Get (Get form obj
+    // 175 vs orig 200 -- its checks/index CSE'd away).
+    // Orig order: CMP DI,0xffff / CMP DI,2000 / MOV
+    // SI,[params+4] / CMP SI,1000 / index / PUSH ESI,
+    // so pid is loaded before the oid branches resolve
+    // and the three tests are explicit here.
+    {
+        unsigned short pid = (unsigned short)params[1];
+        if (oid != 0xffff && oid < 2000 && pid < 1000) {
+            CObj00475830 *obj = (CObj00475830 *)g_004FC438->m_14
+                ->m_pp[(pid + 1001) * 2000 + oid];
+            if (obj) {
+                obj->Method0049DFC0(pid);
+            }
         }
     }
     return oid;
@@ -1419,22 +1453,29 @@ int Func00475830(void *amx, int *params)
     if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) {
         return 0;
     }
+    // B18R3: id local passed to Get (orig AX reused for
+    // the second CMP AX,1000 after CMP CX,2000; fresh
+    // params[1] reload cost +12) and amx alias taken
+    // after the vec call (orig MOV EDI,[amx slot] there,
+    // cell reuses the amx slot; passing the overwritten
+    // amx variable to calls 2/3 forced slot reloads).
     CObj00475830 *obj = (CObj00475830 *)g_004FC438->m_14->Get(
-        (unsigned short)params[1], (unsigned short)params[2]);
+        id, (unsigned short)params[2]);
     if (!obj) {
         return 0;
     }
     {
         int *vec = obj->Method0049D8C0();
+        void *amx2 = amx;
         // B18R2: cell in the amx arg slot via (int *)&amx
         // (orig LEA EAX,[ESP+0x14] = amx slot, amx live
         // in EDI loaded after the vec call; R1 int cell
         // local took a frame slot, obj +1).
-        Helper00403100(amx, params[3], (int *)&amx);
+        Helper00403100(amx2, params[3], (int *)&amx);
         *(int *)amx = vec[0];
-        Helper00403100(amx, params[4], (int *)&amx);
+        Helper00403100(amx2, params[4], (int *)&amx);
         *(int *)amx = vec[1];
-        Helper00403100(amx, params[5], (int *)&amx);
+        Helper00403100(amx2, params[5], (int *)&amx);
         *(int *)amx = vec[2];
         return 1;
     }

@@ -320,6 +320,26 @@
 //    register-data + divide-tail split kept: both are
 //    orig-faithful and there is no local evidence they
 //    hurt (mismatch detail not present in this VM).
+//  - Batch 18 round 3 (obj 5116 vs orig 5176, -60): split
+//    the MEMACCESS error tail by check family.  Orig has
+//    THREE duplicated MEMACCESS tails in three load/store
+//    forms -- 0x402d15 hea-first (eax=reset_hea,
+//    edx=reset_stk), 0x402d30 stk-first (ecx=reset_stk,
+//    edx=reset_hea), 0x402db7 stk-first (eax=reset_stk,
+//    ecx=reset_hea) -- with the check sites distributed
+//    over all three (LOAD_I/STRB_I/FILL-alt -> db7,
+//    LODB_I/LIDX/MOVS-pri -> d15, STOR_I/LIDX_B -> d30,
+//    MOVS/CMPS ends mixed).  All three macros funnelled
+//    into the one RETURN_ERROR text, so VC cross-jumps
+//    them into a single tail; that missing duplication is
+//    the ~60-byte chunk.  CHKMEM keeps the hea-first
+//    RETURN_ERROR, CHKMEM_D now writes stk-first, and
+//    CHKMEM_END writes hea-first through the operand slot
+//    (distinct tail, cf. db7's eax/ecx pair).  Expected
+//    +54..+58 (two extra 27 B tails) if obj merged to one,
+//    +27 if it kept two, landing ~5143-5174.  Round-1/2
+//    levers kept (slot-rotation intent; size alone does
+//    not prove they hurt byte identity).
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memcmp)
@@ -469,11 +489,17 @@ enum OPCODE {
  * but the macro as written mentions volatile alt three
  * times, so VC emits three volatile loads per site (the
  * 55-vs-44 alt-load overshoot measured in round 5). */
+/* Round 3: stk-first tail (orig 0x402d30/0x402db7 form),
+ * distinct from CHKMEM's hea-first RETURN_ERROR so the
+ * two families cannot cross-jump into one tail. */
 #define CHKMEM_D() do { \
         cell _alt = alt; \
         if (((_alt >= hea) && (_alt < stk)) || \
-            ((ucell)_alt >= (ucell)amx->stp)) \
-            RETURN_ERROR(AMX_ERR_MEMACCESS); \
+            ((ucell)_alt >= (ucell)amx->stp)) { \
+            amx->stk = reset_stk; \
+            amx->hea = reset_hea; \
+            return AMX_ERR_MEMACCESS; \
+        } \
     } while (0)
 
 /* End-of-range check used by MOVS/CMPS/FILL: note the strict
@@ -484,11 +510,20 @@ enum OPCODE {
  * and cmps that register three times; the old macro
  * re-read volatile alt and re-added the length per mention
  * at the MOVS/CMPS/FILL alt-end sites. */
+/* Round 3: third tail form, hea-first but reset_stk
+ * routed through the operand slot (orig third tail
+ * 0x402db7 uses the eax/ecx pair instead of d15's
+ * eax/edx; the slot store is what keeps this copy from
+ * cross-jumping into either sibling). */
 #define CHKMEM_END(addr, len) do { \
         cell _end = (addr) + (len); \
         if (((_end > hea) && (_end < stk)) || \
-            ((ucell)_end > (ucell)amx->stp)) \
-            RETURN_ERROR(AMX_ERR_MEMACCESS); \
+            ((ucell)_end > (ucell)amx->stp)) { \
+            operand = reset_stk; \
+            amx->hea = reset_hea; \
+            amx->stk = operand; \
+            return AMX_ERR_MEMACCESS; \
+        } \
     } while (0)
 
 #define SAVE_STATE() do { \

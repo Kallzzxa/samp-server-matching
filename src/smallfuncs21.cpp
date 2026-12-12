@@ -267,15 +267,24 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
     // (orig jne to shared -1, this=ESI, offset=EDI, i=EBX;
     // r5 flat form duplicated the -1 tail, colored this=EDI
     // and pushed ESI before the flag test, 174 vs 161).
-    if (!id.Equal(&g_id004CAC3C)) {
-    if (flag) {
-        int idx = m_340.Wrap(&id, (bool *)&flag);
-        if (flag)
-            return m_340.Get(idx)->m_8;
-    } else {
+    // B18R3: explicit shared fail label for both top
+    // -1 returns (orig jne to the shared or eax,-1 /
+    // pop esi / ret 0xc after Equal, je to the same
+    // tail when flag clears after Wrap, scan keeps its
+    // own -1 tail after pop edi/ebx; B18R2 nested form
+    // obj 168 vs orig 161 = one duplicated 7-byte -1
+    // tail). Scan body unchanged.
+    if (id.Equal(&g_id004CAC3C))
+        goto fail;
+    if (!flag)
         goto scan;
+    {
+        int idx = m_340.Wrap(&id, (bool *)&flag);
+        if (!flag)
+            goto fail;
+        return m_340.Get(idx)->m_8;
     }
-    }
+fail:
     return -1;
 scan:
     // Batch 17 r9: scan block after the shared return -1
@@ -478,13 +487,18 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // unused=ECX, zero m_28/m_2c, store m_20=EDX/m_24=ECX;
     // r8 plain assignments reordered to zero/load/store
     // m_24 ahead of the lea, same size, diff at +0x56).
-    int vv = v;
+    // B18R3: direct parameter assignments, no vv/uu
+    // locals (orig mov edx,[esp+0x1c] v / lea ecx,[esi*8]
+    // / mov [ebx+0x30],ecx / mov ecx,[esp+0x20] unused /
+    // zero m_28/m_2c / mov [ebx+0x20],edx / mov
+    // [ebx+0x24],ecx: v and unused are loaded straight
+    // from their param slots around the volatile m_30
+    // store; B18R2 vv/uu locals were same-size diff).
     o->m_30 = size * 8;
-    int uu = unused;
     o->m_28 = 0;
     o->m_2c = 0;
-    o->m_20 = vv;
-    o->m_24 = uu;
+    o->m_20 = v;
+    o->m_24 = unused;
     o->m_12 = src->m_12;
     o->m_10 = src->m_10;
     o->m_0 = src->m_0;
@@ -678,11 +692,18 @@ CUnk00463450::CUnk00463450()
     // spill, raw alloc stored straight into val slot;
     // r1 void* pair array and r9 typed pair struct both
     // kept a new-expression temp slot, frame 0x10).
+    // B18R3: typed obj local for the new-expression,
+    // val assigned from obj before Method0044E700
+    // (orig raw allocation stored into the val slot,
+    // ctor on eax, obj stored back into val slot, then
+    // Method with ecx=eax; B18R2 val=(int)new plus cast
+    // back for the Method call was same-size diff).
     int val = 0;
     int key = 0;
     Helper00462DE0(&val, &key);
-    val = (int)new CObj00463450;
-    ((CObj00463450 *)val)->Method0044E700(g_obj004CE240);
+    CObj00463450 *obj = new CObj00463450;
+    val = (int)obj;
+    obj->Method0044E700(g_obj004CE240);
     key = 0;
     Method004633B0(&key, &val);
 }
@@ -763,22 +784,6 @@ struct CUnk00465320 {
     void Wrap();
 };
 
-// Batch 18 r2: forceinline inner walk (orig inner
-// count=EDI, inner cursor=EDX, zero=EBX, outer
-// count=EBP, cursor=ESI, both heads aligned, 92 B;
-// r1 register do-while in one body still strength-
-// reduced toward the 73 B shape).
-static __forceinline void ClearInner00465320(register int *q,
-                                             register int zero)
-{
-    register int j = 1000;
-    do {
-        q[0] = zero;
-        q[0x7a3140 / 4] = zero;
-        q += 0x1f40 / 4;
-    } while (--j != 0);
-}
-
 void CUnk00465320::Wrap()
 {
     // Orig: this copied to EAX, outer count EBP, zero EBX,
@@ -807,6 +812,15 @@ void CUnk00465320::Wrap()
     // head, dec ebp/edi + jnz bottoms, zero=EBX,
     // cursor=ESI, inner cursor=EDX, 92 bytes; r9
     // for-loops strength-reduced to 73).
+    // B18R3: explicit goto inner loop in one body, no
+    // forceinline helper (orig outer count=EBP, zero=
+    // EBX, cursor=ESI, inner count=EDI, inner cursor=
+    // EDX recomputed as lea edx,[esi-0xf46280] each
+    // outer pass, both heads 16-aligned, 92 B; B18R2
+    // forceinline inner still obj 73). The goto loop
+    // keeps j/q as named locals live across the inner
+    // stores instead of strength-reducing to an end
+    // pointer.
     char *base = (char *)this;
     register int zero = 0;
     register int i = 2000;
@@ -815,7 +829,16 @@ void CUnk00465320::Wrap()
         p[-0x1f40 / 4] = zero;
         p[0] = zero;
         p[-0x7a5080 / 4] = zero;
-        ClearInner00465320(p - 0xf46280 / 4, zero);
+        {
+            register int j = 1000;
+            register int *q = p - 0xf46280 / 4;
+        inner:
+            q[0] = zero;
+            q[0x7a3140 / 4] = zero;
+            q += 0x1f40 / 4;
+            if (--j != 0)
+                goto inner;
+        }
         p++;
     } while (--i != 0);
 }

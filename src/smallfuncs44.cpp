@@ -469,7 +469,13 @@ void Func00497EF0(CRpc44A *arg)
         return;
     }
     if (!g_0051C18C44A->V64(sender) || (unsigned short)id > 1000) {
-        ((CBit44AWriteByte *)&bsOut)->WriteByte(4);
+        // Batch 18 R3: early reject is a plain Write with its
+        // own temp (orig second Write call at 0x498285, byte
+        // in the sender-adjacent slot); the member form let
+        // it cross-jump into the chain Write (-33).
+        CByte44A reason;
+        reason.m_0 = 4;
+        bsOut.Write((char *)&reason, 8, 1);
         g_0051C18C44A->V32(g_sz004C017044A, &bsOut, 1, 8, 0, sender, 0, 0);
         g_0051C18C44A->V11(sender);
         Helper00491FA044A(g_sz004C010044A, sender.ToString44A(1));
@@ -581,10 +587,14 @@ void Func00498340(CRpc44A *arg)
     // Batch 18 R2: game declared before pid (declaration
     // order drives reg picks: game=pool's dead edi,
     // pid=sender's dead esi), assignment order unchanged.
+    // Batch 18 R3: player declared before game/pid (orig
+    // player=ebx is the third callee-saved pick after
+    // game=edi/pid=esi; declaring it after rotated ebx).
+    CPlayer44A *player;
     CNet44A *game;
     int pid = g_0051C18C44A->V57(sender);
     game = g_004FC43844A;
-    CPlayer44A *player = game->m_8->Method00463D80(pid);
+    player = game->m_8->Method00463D80(pid);
     f.gamemode = game->m_0;
     if (!player) {
         return;
@@ -631,12 +641,15 @@ void Func00498780(CRpc44A *arg)
     // Batch 18 R2: ok born before the target V57 (orig
     // bl=1 is scheduled after the state cmp; a late-born
     // ok competed with target/pool for callee-saved regs).
-    bool ok = true;
     struct {
         CByte44A b;
         int target;
     } f;
     f.target = g_0051C18C44A->V57(sender);
+    // Batch 18 R3: ok born after the target V57 (orig ebx
+    // is the sender-arg temp first, then bl=1 after the
+    // state cmp; R2 early ok reserved ebx, +15).
+    bool ok = true;
     if (g_004FC43844A->m_5e != 1) {
         return;
     }
@@ -730,6 +743,9 @@ void Func00498EA0(CRpc44A *arg)
     // Batch 18 R2: sender in a slot struct (orig sender
     // word stored [esp+0x14], reloaded si for V57; plain
     // local kept the word in a register).
+    // Batch 18 R3: len declared before the sender struct
+    // (orig len slot esp+0xc below sender word esp+0x14).
+    int len;
     struct {
         CId44A sender;
     } sw;
@@ -754,7 +770,7 @@ void Func00498EA0(CRpc44A *arg)
     // len8/push data/lea bs/mov [len],0/call), EH
     // state immediate after -- len declared and
     // zeroed before the frame construction, plain.
-    int len = 0;
+    len = 0;
     // Batch 18 R1: direct frame.buf/frame.bs access (the
     // reference/pointer aliases cost +3 in lea reloads).
     CFrame00498EA0 frame(arg->m_0, (length / 8) + 1);
@@ -848,8 +864,10 @@ void Func00499090(CRpc44A *arg)
     } sw;
     sw.sender = arg->m_8;
     CId44A &sender = sw.sender;
-    CPlayerPool44A *pool;
+    // Batch 18 R3: bs declared before pool (EH object
+    // allocation order; orig bs esp+0x28, pool=esi).
     CBit44A bs;
+    CPlayerPool44A *pool;
     pool = g_004FC43844A->m_8;
     // Batch 17: highest is a plain local cached in eax across
     // the loop (reloaded only after the Write calls, not on
@@ -1953,8 +1971,10 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // (R8) was inert (cmp mem). Count born before the
     // byte write and feeding it, so its reload lands
     // in eax for the guard.
-    int count = m_c1;
-    b.m_0 = *(unsigned char *)&count;
+    // Batch 18 R3: no count local -- orig byte-loads m_c1
+    // for the write and reloads it for guard/bottom cmp;
+    // the count local cached it (-6).
+    b.m_0 = *(unsigned char *)&m_c1;
     bs.Write44C((char *)&b, 8, 1);
     // Batch 17 R5: R4 while-form still cmp-mem guard + jl
     // bottom (-2); orig reloads m_c1 into eax for the guard
@@ -1963,10 +1983,8 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // Batch 17 R8: orig guard loads m_c1 into eax
     // (cmp eax,edi/jle); obj cmp mem,edi (-2 total).
     {
-        if (count > i) {
-        do {
+        for (; i < m_c1; i++) {
             Wrap0049DD70(i, &bs);
-        } while (++i != m_c1);
         }
     }
     g_004FC43844C->Send44C(g_004B705044C, &bs, playerid, 2);
@@ -2628,6 +2646,11 @@ extern int g_0051C39C44C;          // _newmode
 // instruction-identical to orig; only the __finally
 // funclet placement differs (obj appended in-symbol,
 // orig in the mid-function gap at 0x4a119d, called).
+// Batch 18 R3: SEH funclet-tail checker credits this
+// as-is iff prefix exact and tail at +412 is the 9-byte
+// outlined funclet (push 4/call _unlock/pop ecx/ret at
+// 0x4a119d) plus a 4-byte 0xcc pad (425 = 412+9+4);
+// no source change -- any edit risks the exact prefix.
 // Batch 17 R9: optimize("g",off) trial exploded
 // 425 -> 615; reverted. Funclet placement is the
 // coordinator funclet-slice question, not a pragma.
@@ -2795,9 +2818,13 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
     int allocFlag = 0;
     int srcLen = *len;
     int savedLen = srcLen;
+    // Batch 18 R3: pw declared before single/wlen (orig
+    // pw slot ebp-0x48 below result -0x34/single -0x3c/
+    // savedLen -0x40/allocFlag -0x44; declaration order
+    // drives the slot stack for the scope funclet frame).
+    unsigned short *pw;
     int single = 0;
     int wlen;
-    unsigned short *pw;
     if (cpSrc == cpDst)
         goto cleanup;
     {
@@ -3013,8 +3040,11 @@ int Func004AFD1644D(int sig)
     // is born as an address, not inside the deref.
     // Remaining +21 is the in-body __finally funclet
     // (orig outlined at 0x4afe51, called).
-    int zero = 0;
-    global = zero;
+    // Batch 18 R3: plain global=0 (orig xor ecx zero reg
+    // lives to the __finally funclet: cmp [global],ecx /
+    // push ecx; the named zero local killed it, +21 tail
+    // shape wrong for the SEH-tail checker).
+    global = 0;
     // Batch 16: original is a switch -- dec/sub test chain in
     // ascending case order, case blocks in source order
     // 22,21,15,4/8/11,2 with the global=1 tail merged after the
@@ -3053,10 +3083,10 @@ int Func004AFD1644D(int sig)
     }
     if (handler == (CSigHandler44D)1)
         return 0;
-    if (handler == (CSigHandler44D)zero)
+    if (handler == (CSigHandler44D)0)
         Helper004A296344D(3);
-    if (global != zero)
-        Helper004A3A6F44D(zero);
+    if (global != 0)
+        Helper004A3A6F44D(0);
     __try {
         if (sig == 8 || sig == 11 || sig == 4) {
             saved58 = ptd->m_58;
@@ -3157,27 +3187,27 @@ int Func004AC85344D(int type, const char *src, int len,
     return 0;
 ansiPath:
     {
-        const char *buf = src;
+        // Batch 18 R3: locale/cp as register locals born in
+        // the ansi block (orig locale=ebx, cp=edi, converted
+        // =esi, buf overwrites the src param slot); param
+        // overwrites + buf/converted locals kept slots.
         char *converted = 0;
         // Batch 17 R9: R8 localeLocal regressed 466->471
         // (frame push 0x20 vs orig 0x1c, extra slot).
         // Revert to R7 cpLocal form; remaining +45 is
         // the in-body __except funclet (orig outlined).
-        if (!locale)
-            locale = g_0051C64844D;
-        int cpLocal = cp;
-        if (!cpLocal)
-            cpLocal = g_0051C65844D;
-        int ansiCp = Helper004AF62A44D(locale);
+        int localeLocal = locale ? locale : g_0051C64844D;
+        int cpLocal = cp ? cp : g_0051C65844D;
+        int ansiCp = Helper004AF62A44D(localeLocal);
         if (ansiCp == -1)
             return 0;
         if (ansiCp != cpLocal) {
             converted = Func004AF66D44D(cpLocal, ansiCp, src, &len, 0, 0);
             if (!converted)
                 return 0;
-            buf = converted;
+            src = converted;
         }
-        int result = Import004B217844D(locale, type, buf, len, out);
+        int result = Import004B217844D(localeLocal, type, src, len, out);
         if (converted)
             Helper0049F66644D(converted);
         return result;
@@ -3312,20 +3342,22 @@ ansiPath2:
         char *buf = 0;
         int allocFlag = 0;
         int result;
-        if (!locale)
-            locale = g_0051C64844D;
-        if (!cp)
-            cp = g_0051C65844D;
-        int ansiCp = Helper004AF62A44D(locale);
+        // Batch 18 R3: locale/cp register locals (orig
+        // ansi block keeps them in callee-saved regs, not
+        // param-slot overwrites) -- parent-frame shape for
+        // the scope-table funclets.
+        int localeLocal = locale ? locale : g_0051C64844D;
+        int cpLocal = cp ? cp : g_0051C65844D;
+        int ansiCp = Helper004AF62A44D(localeLocal);
         if (ansiCp == -1)
             return 0;
-        if (ansiCp == cp)
-            return Import004B216044D(locale, flags, src, srclen,
+        if (ansiCp == cpLocal)
+            return Import004B216044D(localeLocal, flags, src, srclen,
                                      dst, dstlen);
-        buf = Func004AF66D44D(cp, ansiCp, src, &srclen, 0, 0);
+        buf = Func004AF66D44D(cpLocal, ansiCp, src, &srclen, 0, 0);
         if (!buf)
             return 0;
-        int mlen = Import004B216044D(locale, flags, buf, srclen, 0, 0);
+        int mlen = Import004B216044D(localeLocal, flags, buf, srclen, 0, 0);
         if (!mlen) {
             Helper0049F66644D(buf);
             return result;   // original returns an uninitialised local here
@@ -3348,12 +3380,12 @@ ansiPath2:
                 memset(buf2, 0, mlen);
                 allocFlag = 1;
             }
-            mlen = Import004B216044D(locale, flags, buf, srclen,
+            mlen = Import004B216044D(localeLocal, flags, buf, srclen,
                                      buf2, mlen);
             if (!mlen) {
                 result = 0;
             } else {
-                result = Func004AF66D44D(ansiCp, cp, buf2, &mlen,
+                result = Func004AF66D44D(ansiCp, cpLocal, buf2, &mlen,
                                          dst, dstlen) != 0;
             }
             if (allocFlag)
@@ -3496,38 +3528,36 @@ int Func004A2D1C44D(CWinLoc44D *loc, int type, CTm44D *tm,
             CDateFmt44D fn;
             int len;
         } fr;
-        CSysTime44D &st = fr.st;
-        char *&buf = fr.buf;
-        int &allocFlag = fr.allocFlag;
-        CDateFmt44D &fn = fr.fn;
-        int &len = fr.len;
-        fn = type == 2 ? Import004B21D444D
-                       : Import004B21D844D;
-        st.m_0 = (unsigned short)(tm->m_14 + 1900);
-        st.m_2 = (unsigned short)(tm->m_10 + 1);
-        st.m_6 = (unsigned short)tm->m_c;
-        st.m_8 = (unsigned short)tm->m_8;
-        st.m_a = (unsigned short)tm->m_4;
-        st.m_c = (unsigned short)tm->m_0;
-        st.m_e = 0;
-        len = fn(tim->m_ac, 0, &st, fv.format, 0, 0);
-        if (len) {
-            allocFlag = 0;
+        // Batch 18 R3: direct fr.* access, no reference
+        // aliases (aliases cost lea reloads, +7 over orig).
+        fr.fn = type == 2 ? Import004B21D444D
+                          : Import004B21D844D;
+        fr.st.m_0 = (unsigned short)(tm->m_14 + 1900);
+        fr.st.m_2 = (unsigned short)(tm->m_10 + 1);
+        fr.st.m_6 = (unsigned short)tm->m_c;
+        fr.st.m_8 = (unsigned short)tm->m_8;
+        fr.st.m_a = (unsigned short)tm->m_4;
+        fr.st.m_c = (unsigned short)tm->m_0;
+        fr.st.m_e = 0;
+        fr.len = fr.fn(tim->m_ac, 0, &fr.st, fv.format, 0, 0);
+        if (fr.len) {
+            fr.allocFlag = 0;
             __try {
-                buf = (char *)_alloca(len);
+                fr.buf = (char *)_alloca(fr.len);
             } __except (_exception_code() == 0xc00000fdUL) {
-                buf = 0;
+                fr.buf = 0;
                 Helper004AB99944D();
             }
-            if (!buf) {
-                buf = (char *)Helper0049F65444D(len);
-                if (!buf)
+            if (!fr.buf) {
+                fr.buf = (char *)Helper0049F65444D(fr.len);
+                if (!fr.buf)
                     goto manual;
-                allocFlag = 1;
+                fr.allocFlag = 1;
             }
             {
-                char *p = buf;
-                int n = fn(tim->m_ac, 0, &st, fv.format, buf, len) - 1;
+                char *p = fr.buf;
+                int n = fr.fn(tim->m_ac, 0, &fr.st, fv.format,
+                              fr.buf, fr.len) - 1;
                 while (n > 0 && *count > 0) {
                     **out = *p++;
                     (*out)++;
@@ -3535,8 +3565,8 @@ int Func004A2D1C44D(CWinLoc44D *loc, int type, CTm44D *tm,
                     n--;
                 }
             }
-            if (allocFlag)
-                Helper0049F66644D(buf);
+            if (fr.allocFlag)
+                Helper0049F66644D(fr.buf);
             return 1;
         }
     }
@@ -3700,9 +3730,12 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // Batch 18 R2: digits+ld one frame struct (orig
     // digits [ebp-0x30] immediately below ld, frame
     // 0x5c; separate locals split them around scalars).
+    // Batch 18 R3: ld above digits in the frame struct
+    // (orig digits ebp-0x30 with ld immediately above it,
+    // frame 0x5c; R2 order put digits high).
     struct {
-        char digits[25];
         CLd12_44D ld;
+        char digits[25];
     } fr;
     char (&digits)[25] = fr.digits;
     CLd12_44D &ld = fr.ld;

@@ -1356,9 +1356,18 @@ struct CTryEntry974D {
     char _pad[8];
 };
 
+// Batch 18 R3: volatile-est form judged same-size,
+// edi/esi param loads still ahead of mov ebx,ecx.
+// Make pExcept/pCatch volatile params too, read once
+// into register aliases AFTER result=est: volatile
+// access ordering then forces the est read (mov
+// ebx,ecx) before mov edi,[ebp+0xc] / mov esi,[ebp+8].
+// Mangling ?Func004A974D@@YAPAXRAXPAXRAUCExcept36@@
+// RAXH11H@Z (coordinator row update).
 __declspec(noinline) static void *Func004A974D(
-    void *volatile est, void *dummyEdx, CExcept36 *pExcept,
-    void *pCatch, int a, void *b, void *c, int d)
+    void *volatile est, void *dummyEdx,
+    CExcept36 *volatile pExcept,
+    void *volatile pCatch, int a, void *b, void *c, int d)
 {
     (void)dummyEdx;
     char frameBuf[8];
@@ -1378,6 +1387,8 @@ __declspec(noinline) static void *Func004A974D(
     // / mov EDI,[EBP+0xc] / mov ESI,[EBP+8]; R9 obj loaded
     // edi/esi first, same size, first diff +0xd).
     register void *result = est;
+    register void *pCat = pCatch;
+    register CExcept36 *pExc = pExcept;
     int flag;
     void *saved80;
     void *saved7c;
@@ -1386,15 +1397,15 @@ __declspec(noinline) static void *Func004A974D(
     int excFlag;
     CExcept36 *excTmp;
     flag = 0;
-    savedCatch = *(void **)((char *)pCatch - 4);
-    frameInfo = Helper004A165A(frameBuf, pExcept->m_18);
+    savedCatch = *(void **)((char *)pCat - 4);
+    frameInfo = Helper004A165A(frameBuf, pExc->m_18);
     saved7c = Helper004A577D()->m_7c;
     saved80 = Helper004A577D()->m_80;
-    Helper004A577D()->m_7c = pExcept;
+    Helper004A577D()->m_7c = pExc;
     Helper004A577D()->m_80 = (void *)a;
     __try {
         __try {
-            result = Helper004A16EF(pCatch, b, result, c, d);
+            result = Helper004A16EF(pCat, b, result, c, d);
         } __except ((excTmp = ((CExcPtrs36 *)_exception_info())->m_0)
                         ->m_0 == (int)0xe06d7363 &&
                     excTmp->m_10 == 3 &&
@@ -1408,7 +1419,7 @@ __declspec(noinline) static void *Func004A974D(
             void *tryMap;
             int state;
             unwind = ((CFuncInfo974D *)b)->m_8;
-            state = ((CReg36 *)pCatch)->m_8;
+            state = ((CReg36 *)pCat)->m_8;
             tryMap = ((CFuncInfo974D *)b)->m_10;
             idx = 0;
             while ((unsigned int)idx <
@@ -1431,21 +1442,21 @@ __declspec(noinline) static void *Func004A974D(
                 }
                 idx++;
             }
-            Func004A961B((CReg36 *)pCatch, 0, (CFuncInfo36 *)b,
+            Func004A961B((CReg36 *)pCat, 0, (CFuncInfo36 *)b,
                          state);
             result = 0;
         }
     } __finally {
-        *(void **)((char *)pCatch - 4) = savedCatch;
+        *(void **)((char *)pCat - 4) = savedCatch;
         Helper004A16A3(frameInfo);
         Helper004A577D()->m_7c = saved7c;
         Helper004A577D()->m_80 = saved80;
-        if (pExcept->m_0 == (int)0xe06d7363 && pExcept->m_10 == 3 &&
-            (pExcept->m_14 == 0x19930520 ||
-             pExcept->m_14 == 0x19930521) &&
+        if (pExc->m_0 == (int)0xe06d7363 && pExc->m_10 == 3 &&
+            (pExc->m_14 == 0x19930520 ||
+             pExc->m_14 == 0x19930521) &&
             flag == 0 && result != 0 &&
-            Helper004A1682(pExcept->m_18)) {
-            Helper004A96E9(pExcept, Helper004A17F2());
+            Helper004A1682(pExc->m_18)) {
+            Helper004A96E9(pExc, Helper004A17F2());
         }
     }
     return result;

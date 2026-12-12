@@ -240,9 +240,13 @@ extern "C" int _ms_p5_test_fdiv(void)
     // s.x still allow fld x / fdiv y / fmul y /
     // fsubr [ebp-0x10] (volatile x reads forced the extra
     // fld + fsubp, 66, in R3).
-    volatile double *xp = &s.x;
+    // Batch 18 R3: volatile-cast write instead of the
+    // xp pointer local (orig fld x-const/fstp [ebp-0x10]
+    // then fld x/fdiv y/fmul y/fsubr [ebp-0x10]; the xp
+    // address local cost +4 in R2, plain reads of s.x
+    // still allow the fsubr memory form).
     s.y = 3145727.0;
-    *xp = 4195835.0;
+    *(volatile double *)&s.x = 4195835.0;
     // Round 5: R4 named temp made it worse (70 vs 64; R3
     // single expression was 66).  Revert to the single
     // expression, twist: if-return instead of ternary
@@ -582,10 +586,12 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     int b = bit - 1;
     int i = bit / 32;
     int s = 31 - bit % 32;
-    // Named mask: orig keeps 1<<s in EDX across the calls
-    // and reuses it (or edx,-1; shl) for the tail mask.
-    unsigned int mask = 1u << s;
-    if (m[i] & mask) {
+    // Batch 18 R3: mask unnamed, scoped to the test
+    // (orig 1<<s in EDX for test [eax+ebx*4],edx, then
+    // EDX dead so tail -1<<s reuses it via or edx,-1/
+    // shl edx,cl; R2 named mask stayed live across the
+    // calls and forced extra tail traffic, +3).
+    if (m[i] & (1u << s)) {
         if (!Helper004AD47A(m, b + 1)) {
             carry = Helper004AD4AC(m, b);
         }

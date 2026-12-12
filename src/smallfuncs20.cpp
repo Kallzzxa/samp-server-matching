@@ -27,7 +27,10 @@ extern "C" void *_alloca(unsigned int size);
 static double Helper0041FD20(void *p);
 static double Helper0041FC90(void *p);
 static int Helper00415B70(int mode, void *p);
-static int Helper0040D620(void *self, int addr, int val);
+struct CVal0040D620 {
+    int m_0;
+};
+static int Helper0040D620(void *self, int addr, CVal0040D620 val);
 static void Helper0040D330(void *mem, int n); // esi=mem, edi=n
 extern void Helper00416F40(void *p);
 extern void Helper00408130(void *a, void *b);
@@ -162,17 +165,15 @@ struct CUnk0040D680 {
 
 int CUnk0040D680::Method0040D680(int addr, ...)
 {
-    // B18R2: helper in real sqlite3VdbeChangeP2 arg order
-    // (self, addr, val) with a body mirroring it (see dummy
-    // below), instead of the R10 (addr, self, dummy=0, c)
-    // shape whose zero dummy needed materialising. Orig:
-    // mov eax,[ecx+0xc] / push eax / mov eax,[esp+8] / call
-    // / pop ecx / ret -- self passes through in ecx, addr
-    // in eax, val the sole stack arg. With self first the
-    // static convention can assign ecx=self, eax=addr and
-    // leave address-taken val on the stack; the variadic
-    // member keeps plain ret + pop-ecx cleanup.
-    return Helper0040D620(this, addr, (int)m_c);
+    // B18R3: val passed as a 4-byte struct by value (B18R2
+    // plain int val, obj 21 vs orig 15). A struct argument
+    // is always stack-passed, so the static convention
+    // cannot pull val into edx: orig mov eax,[ecx+0xc] /
+    // push eax is the struct copy, addr then loads eax
+    // from its slot, self stays in ecx, pop ecx cleanup.
+    CVal0040D620 val;
+    val.m_0 = (int)m_c;
+    return Helper0040D620(this, addr, val);
 }
 
 // 0x0040ddf0
@@ -287,16 +288,18 @@ struct CUnk0040B480 {
 
 int __fastcall Func0040B480(void *a, CUnk0040B480 *b)
 {
-    // B18R2: sub declared before local (local-first +
-    // register sub + volatile dummy param in R10 still
-    // left sub in esi; orig ebx, push ecx local slot first
-    // in the instruction stream regardless). First-declared
-    // callee-saved value should take ebx; the dummy below
-    // now mirrors the real sqlite3PcacheFetch opening.
+    // B18R3: local as a 1-element array seeded with a,
+    // declared before sub (B18R2 sub-first + plain local,
+    // obj 27 vs orig 31). Orig push ecx / push ebx / mov
+    // ebx,[edx+0xa4] / lea eax,[esp+4]: the local slot is
+    // allocated by pushing its seed (a in ecx), which a
+    // plain uninitialised local never materialises (obj
+    // presumably mov eax,esp, -4 with the missing
+    // push/pop ecx pair).
+    void *local[1] = {a};
     register void *sub = b->m_a4;
-    void *local;
-    Helper0040A180B(sub, a, 0, (void **)&local);
-    return (int)local;
+    Helper0040A180B(sub, a, 0, local);
+    return (int)local[0];
 }
 
 // 0x00415610 (edx object: zero Helper0040E2B0() bytes, set vtable)
@@ -342,12 +345,17 @@ struct CUnk0040B8C0 {
 
 int __fastcall Func0040B8C0(void *a, CUnk0040B8C0 *b)
 {
-    // B18R2: sub declared before local (see 0x0040b480);
-    // orig zeroes the local slot after the pushes.
+    // B18R3: local as a 1-element array seeded with a
+    // then zeroed, declared before sub (see 0x0040b480;
+    // B18R2 obj 35 vs orig 39). Orig push ecx / push ebx
+    // / lea eax,[esp+4] / pushes / mov [esp+0x10],0: the
+    // slot comes from pushing the ecx seed, the zero
+    // store lands after the argument pushes.
+    int local[1] = {(int)a};
     register void *sub = b->m_a4;
-    int local = 0;
-    Helper0040A180B(sub, a, 0, (void **)&local);
-    return local;
+    local[0] = 0;
+    Helper0040A180B(sub, a, 0, (void **)local);
+    return local[0];
 }
 
 // 0x0040e3a0 (edx object, array of 0x14-byte entries at m_c)
@@ -485,6 +493,13 @@ void Func00408010(void *a)
     // across both calls should take ebx/ebp in declaration
     // order, leaving esi/edi for fn/saved in first-use
     // order; hi = lo >> 31 is the cdq.
+    // B18R3: hi computed after the saved load and the
+    // guard clear (B18R2 hi immediately after the call,
+    // obj 94 vs orig 95). Orig interleaves mov edi,saved
+    // / mov ebx,eax / push g_004ED530 / mov ebp,edx (cdq)
+    // / mov g_004ED540,0, so the cdq is scheduled late;
+    // delaying the hi expression in source should pull
+    // the same scheduling (and the missing byte) back.
     int (__cdecl *fn)(void *, int, int, void *) = g_004ED540;
     int lo;
     int hi;
@@ -492,9 +507,9 @@ void Func00408010(void *a)
     if (!fn)
         return;
     lo = Helper00407390(0);
-    hi = lo >> 31;
     saved = g_004ED544;
     g_004ED540 = 0;
+    hi = lo >> 31;
     Helper00407E90(g_004ED530);
     fn(saved, lo, hi, a);
     Helper00407E50(g_004ED530);
@@ -530,16 +545,14 @@ static int Func00404A00(short dummy, COut00404A00 *out, short dummy2,
     // result zeroed early / ebx=str). A struct local cannot
     // merge into the parameter slot, so push ecx materialises
     // as its allocation+init.
-    // B18R2: prev as a 1-element array local (R9/R10 struct
-    // prev + register result/str: obj=100 vs orig=102) and
-    // locals declared in orig callee-saved push order
-    // ebx=str, ebp=result, esi=bOld, edi=cell, node last
-    // (reuses esi). Array init from ecx should materialise
-    // as the orig push ecx slot read back at [esp+0x10];
-    // declaration order, not register hints, seats the
-    // four callee-saved values.
-    void *prev[1];
-    prev[0] = out;
+    // B18R3: prev as a volatile pointer local (B18R2
+    // 1-element array, obj 100 vs orig 102). Orig push
+    // ecx first, prev read back mov ecx,[esp+0x10], pop
+    // ecx last: exactly the missing push/pop pair. A
+    // volatile local must home in its own stack slot
+    // seeded from ecx, unlike the array/struct forms
+    // that merged into out's register.
+    void *volatile prev = out;
     void *str;
     int result = 0;
     CUnk00404A00 *bOld = b;
@@ -553,7 +566,7 @@ static int Func00404A00(short dummy, COut00404A00 *out, short dummy2,
                           bOld->m_c, &b);
     if (node) {
         result = (int)((CUnk00404A00 *)node)->m_c;
-        Helper004044B0(node, prev[0], cell);
+        Helper004044B0(node, prev, cell);
     }
     Helper0049F666(str);
     return result;
@@ -626,8 +639,15 @@ struct CUnk004056E0 {
     int m_8;
 };
 
-char *Func004056E0(void *amx, CUnk004056E0 *b)
+char *Func004056E0(void *amx, CUnk004056E0 *volatile b)
 {
+    // B18R3: volatile b param pins b to its stack slot
+    // (B18R2 plain b + address-taken len, obj 145 vs orig
+    // 143). Orig reloads b from [ebp+0xc] for the second
+    // call and the size compare, pushing only esi/edi;
+    // plain b is kept in a third callee-saved register
+    // across the calls (the extra push/pop pair).
+    // Mangling: PAUCUnk004056E0@@ -> QAUCUnk004056E0@@.
     // len inside a struct local: plain int (R1-R4), array
     // (R5) and volatile int (R6, obj 136 vs orig 143) all
     // merged into amx's dead parameter slot ([ebp+8]),
@@ -682,13 +702,13 @@ char *Func004056E0(void *amx, CUnk004056E0 *b)
 // 0x00409d30 (fill buf from import chunks: 16, then 4, 4, 8)
 int Func00409D30(void *dummy, unsigned int len, void *buf)
 {
-    // B18R2: local as a 16-byte struct, copies as struct
-    // assignments (memcpy-16 / __int64 / lo-hi locals all
-    // interleaved a store between the loads; orig loads
-    // edx/eax pair, stores, loads edx/eax pair, stores for
-    // 16 bytes, and ecx/edx both loaded before either
-    // store for 8). A struct assignment is one value copy,
-    // so the scheduler pairs loads before stores.
+    // B18R3: the 16-byte copy as two 8-byte pair
+    // assignments (B18R2 one 16-byte struct assignment,
+    // same size, bytes differ). Orig is two load-pair /
+    // store-pair groups (edx/eax, edx/eax), the shape of
+    // two independent 8-byte value copies; one 16-byte
+    // copy lets the scheduler pick different registers
+    // for the four words.
     struct CLocal00409D30 {
         int m_0;
         int m_4;
@@ -702,7 +722,9 @@ int Func00409D30(void *dummy, unsigned int len, void *buf)
     int n = 0;
     if (len >= 0x10) {
         Import004B20C0(&local);
-        *(CLocal00409D30 *)buf = local;
+        ((CPair00409D30 *)buf)[0] = *(CPair00409D30 *)&local;
+        ((CPair00409D30 *)buf)[1] =
+            *(CPair00409D30 *)((char *)&local + 8);
         n = 0x10;
     }
     if (len - n >= 4) {
@@ -833,9 +855,17 @@ struct CUnk0040BC20 {
     int m_40[2];
 };
 
-int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2, void *c,
-                 CUnk0040BC20 *volatile b, void *e)
+int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2,
+                 void *volatile c, CUnk0040BC20 *volatile b,
+                 void *e)
 {
+    // B18R3: volatile c param pins c to its stack slot
+    // (B18R2 volatile b only, obj 169 vs orig 165). Orig
+    // loads c once, mov eax,[esp+0x28], for the second
+    // checksum and pushes only ebx/ebp/esi/edi; plain c
+    // is kept in a callee-saved register across the
+    // first checksum (extra push/pop + moves).
+    // Mangling: ...PAPAX1PAXRAU1@2@Z -> ...PAPAX1QAXRAU1@2@Z.
     // R8: hash stored into b's own parameter slot, c untouched
     // (orig mov [esp+0x24],eax is b's slot after the pushes,
     // second checksum loads eax from c's slot, *out1 reloads
@@ -961,14 +991,14 @@ static __declspec(noinline) int Helper00415B70(int mode, void *p)
     return local.m_8;
 }
 static __declspec(noinline) int Helper0040D620(void *self, int addr,
-                                                int val)
+                                                CVal0040D620 val)
 {
-    // B18R2: mirror real sqlite3VdbeChangeP2(p, addr, val):
-    // p dereferenced first (ecx), addr compared (eax), val
-    // address-taken so it stays in its stack slot (real
+    // B18R3: mirror real sqlite3VdbeChangeP2(p, addr, val):
+    // p dereferenced (ecx), addr compared (eax), val a
+    // by-value struct so it stays in its stack slot (real
     // callee reads it from [esp+4]). Return addr so the
     // caller's eax passes through as in orig.
-    int *vp = &val;
+    int *vp = &val.m_0;
     if (addr < ((int *)self)[0xc / 4])
         ((void **)((char *)self + 0x14))[addr * 5 + 2] =
             (void *)*vp;

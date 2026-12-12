@@ -333,14 +333,17 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
                 } else {
                     name = p + 4;
                 }
+                // Batch 18 R3: both failures goto the one
+                // shared seterr block (orig jz seterr from
+                // !list and from r==0, single mov ebp,0x13,
+                // store fallthrough then jmp loop bottom;
+                // R2 if/else duplicated the err store, +4).
                 r = (int)Helper00401B20(stride, stride,
                                         name, (char **)list2,
                                         arg);
-                if (r) {
-                    *(int *)p = r;
-                } else {
-                    err = 0x13;
-                }
+                if (!r)
+                    goto seterr;
+                *(int *)p = r;
                 goto next;
             seterr:
                 err = 0x13;
@@ -594,7 +597,12 @@ int Func00401710(void *amx, char *name, int *out)
     hi = count;
     hi--;
     lo = 0;
-    if (lo <= hi) do {
+    // Batch 18 R3: hi>=lo condition form (orig hi=ebx
+    // dec/js entry, lo=ebp, cmp ebp,ebx jle bottom;
+    // lo<=hi seated hi/lo swapped at same size in
+    // R1/R2 -- hi as first compare operand may seat
+    // hi=ebx/lo=ebp with the orig cmp direction).
+    if (hi >= lo) do {
         mid = (hi + lo) / 2;
         Helper004016B0(amx, mid, buf);
         int cmp = strcmp(buf, name);
@@ -606,7 +614,7 @@ int Func00401710(void *amx, char *name, int *out)
             *out = mid;
             return 0;
         }
-    } while (lo <= hi);
+    } while (hi >= lo);
     *out = 0x7fffffff;
     return 0x13;
 }
@@ -678,12 +686,17 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
             memcpy(base + total, srcs[i], sizes[i]);
         } while (--i >= 0);
     }
-    base[fr.b + 3] = (char)(count2 >> 8);
+    // Batch 18 R3: tail reads the count parameter slot
+    // (orig reload block at loop exit: edi=b, ecx=s,
+    // ebx=count, esi=start -- ebx was reused for
+    // sizes[i] in the loop; R2 tail count2 stayed in
+    // ebx with no reload, obj 180 vs orig 187).
+    base[fr.b + 3] = (char)(count >> 8);
     base[fr.b + 5] = (char)(total >> 8);
     base[fr.b + 6] = (char)total;
-    base[fr.b + 4] = (char)count2;
-    s->m_e += (short)(total - count2 * 2 - fr.start);
-    s->m_10 = (short)count2;
+    base[fr.b + 4] = (char)count;
+    s->m_e += (short)(total - count * 2 - fr.start);
+    s->m_10 = (short)count;
 }
 
 // 0x00404060 (console line input into PAWN string)
@@ -782,8 +795,13 @@ void Func004078C0(CUnk004078C0 * volatile p)
     // register p2 (orig ebp=p pushed at entry, ebx=f pushed
     // only in the main path; R8 p2-first gave ebx=p, ebp=f
     // and merged the tail pops/stores).
-    register int f;
+    // Batch 18 R3: p2 declared before f, now combined
+    // with the volatile param (orig ebp=p pushed at
+    // entry, ebx=f pushed in main path only; f-first
+    // with volatile param was same-size mismatch, and
+    // p2-first was only tried with a plain param in R8).
     register CUnk004078C0 *p2 = p;
+    register int f;
     // Orig: p in ebp, f in ebx, m_28 store duplicated after
     // each m_8 store, month cmp after the m_c store with c
     // loaded before pop ebx.  R6 f declared first took ebp
@@ -918,8 +936,11 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len, __int64 offset)
         int remaining;
     } fr;
     fr.remaining = len;
-    char *&dest2 = *(char **)&len;
-    dest2 = dest;
+    // Batch 18 R3: dest2 aliases dest's own slot (orig
+    // dest homed/updated in [esp+0x1c] = dest slot,
+    // len reloaded at tail for offset+len; R2 aliasing
+    // len destroyed len, forcing a spill, obj +18).
+    char *&dest2 = dest;
     register CNode0040E190 *node;
     if (p->m_18 == offset && offset) {
         node = p->m_20;
@@ -1056,14 +1077,20 @@ __int64 Func0040D280(double d)
     register int hi = (int)0x80000000;
     lim.lo = 0;
     lim.hi = hi;
-    if ((double)*(__int64 *)&lim > d) {
-        return 0;
-    }
+    // Batch 18 R3: explicit goto layout with the shared
+    // return-0 block written between the compares (orig
+    // test ah,0x41/jne over xor eax,eax/add esp,8/ret,
+    // then test ah,5/jnp back to it; R2 nested ifs sank
+    // the block and cost +1).
+    if (!((double)*(__int64 *)&lim > d))
+        goto second;
+ret0:
+    return 0;
+second:
     lim.lo = -1;
     lim.hi = 0x7fffffff;
-    if ((double)*(__int64 *)&lim < d) {
-        return 0;
-    }
+    if ((double)*(__int64 *)&lim < d)
+        goto ret0;
     return (__int64)d;
 }
 
@@ -1170,7 +1197,13 @@ int Func00404C60(void *amx, int *params)
     buf[0] = (char)0xef;
     buf[1] = (char)0xbb;
     buf[2] = (char)0xbf;
-    if ((unsigned int)*fr.cells <= 0xffffff) {
+    // Batch 18 R3: packed test first in source (orig
+    // cmp [ecx],0xffffff/ja to the packed block placed
+    // after the unpacked loop, unpacked fallthrough;
+    // R2 <=-first inverted the layout, obj -6).
+    if ((unsigned int)*fr.cells > 0xffffff) {
+        Helper00403350(buf + 3, (int)fr.cells, 0, 0x7fffffff);
+    } else {
         cursor = buf + 3;
         while (*fr.cells) {
             Helper00403420(cursor, &cursor,
@@ -1179,8 +1212,6 @@ int Func00404C60(void *amx, int *params)
             fr.cells++;
         }
         *cursor = 0;
-    } else {
-        Helper00403350(buf + 3, (int)fr.cells, 0, 0x7fffffff);
     }
     Helper00403100(*(void *volatile *)&amx, params2[2],
                    (int *)&fr.cells2);

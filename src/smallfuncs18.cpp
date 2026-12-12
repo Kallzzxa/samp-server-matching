@@ -229,8 +229,16 @@ int Func004346C0(int a, int b, int c, int d, int e)
 // 0x00436170
 int Func00436170(int a, int b, int c, int d, int e)
 {
+    // B18R3: register ppStmt local in the wrapper itself
+    // (obj 40 vs orig 38; orig push esi / mov esi,
+    // [esp+0x14] for ppStmt, eax=db, zSql/nBytes/0/0/
+    // pzTail pushed, add esp,0x14 / pop esi).  Dummy-side
+    // volatile/register shaping (B18R1/R2) left obj at 40;
+    // boosting ppStmt at the call site should seat it in
+    // esi with a single push/pop pair and no extra mov.
+    register void **ppStmt = (void **)d;
     return Helper00436060((void *)a, (const char *)b, c, 0, 0,
-                          (void **)d, (const char **)e);
+                          ppStmt, (const char **)e);
 }
 
 // 0x0042e970
@@ -307,14 +315,19 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // mov edi,pz / call SetString / add esp,8). A named
     // fmt live across the SetString argument setup should
     // restore the two-pending-push cleanup shape.
+    // B18R3: unified return (obj 40 vs orig 41; orig jz
+    // to the shared epilogue, mov eax,esi / pop esi with
+    // no xor eax,eax zero arm -- the upstream
+    // vacuumFinalize shape, rc returned on both paths).
+    // The R9 early-return tail let the compiler shrink
+    // the zero path by a byte.
     register void *db2 = db;
     int rc = Helper0042FC30(pStmt);
     if (rc) {
         const char *fmt = (const char *)Helper00423080(db2);
         Helper0041DB50(pzErrMsg, db2, fmt);
-        return rc;
     }
-    return 0;
+    return rc;
 }
 
 // 0x004344d0
@@ -610,8 +623,15 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
         iDb = 1;
         Helper0042F990(obj, iDb, g_sz004B8920, str);
     } else {
-        iDb = Helper004251B0(obj, iDb);
-        Helper0042F990(obj, iDb, 0);
+        // B18R3: nested checkpoint call inside the error
+        // call's argument (obj 118 vs orig 116; orig push
+        // esi / call 4251b0 / mov esi,eax / push 0 / push
+        // esi / mov eax,ebx / call 42f990 / add esp,0xc --
+        // the 4251b0 argument slot is never cleaned
+        // separately, its cleanup batches into the 42f990
+        // add esp,0xc shared with the error arm).  The
+        // two-statement form cleans each call separately.
+        Helper0042F990(obj, iDb = Helper004251B0(obj, iDb), 0);
     }
     iDb = Helper004340C0(obj, iDb);
     Helper00407E90(obj->m_44);

@@ -230,6 +230,25 @@
 // ptr [edi+0xc]). Decl order, chain form, channel char,
 // requested local kept; EH funclets 4b0fc0..4b100d/
 // 4b1c20 scope unchanged; no units.csv change.
+// Batch 18 round 3 (obj 4797 vs orig 4780, +17; best 4789):
+// B18 R1 requested-queue local + R2 buffered-queue local
+// together cost +8 over the R9 shape, so both reverted to
+// member form (m_3c4/m_7f4). Fresh lever on the restored
+// base: shared CloseConnection tail. Orig sinks the
+// disconnect packet fill to 0x459a19 and falls into one
+// Method004564D0(id,0,1,0) tail at 0x459a4e; the state
+// 1/2 timeout duplicates the arg setup (0x458d9b) but
+// jumps to the shared call at 0x459a68. Source duplicated
+// the whole call+continue in both branches; now the
+// disconnect branch gotos a label inside the timeout
+// branch, forcing one shared setup+call+continue tail
+// (state hoisted above the disconnect test so the goto
+// crosses no initialization).
+// Predicted 4789 -> 4789 if VC7.1 already merged it, down
+// to ~4765 if not (orig shares only the call, so a large
+// drop overshoots orig shape and exposes other excess).
+// EH funclets 4b0fc0..4b100d/4b1c20 scope unchanged; no
+// units.csv change.
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memcmp)
@@ -563,8 +582,7 @@ bool CRakPeer::RunUpdateCycle()
     currentTimeMS = 0;
 
     // Flush buffered packets.
-    CBufferedQueue *bufferedQueue = &m_7f4;
-    CBufferedPacket *buffered = bufferedQueue->First();
+    CBufferedPacket *buffered = m_7f4.First();
     while (buffered) {
         if (!buffered->m_28) {
             if (time == 0)
@@ -583,15 +601,14 @@ bool CRakPeer::RunUpdateCycle()
         } else {
             Method004564D0(buffered->m_d, 0, 1, buffered->m_c);
         }
-        bufferedQueue->Advance();
-        buffered = bufferedQueue->First();
+        m_7f4.Advance();
+        buffered = m_7f4.First();
     }
 
     // Service the requested-connection queue: resend the connection
     // request once a second, give up after 6 requests.
-    CSub3C4 *requested = &m_3c4;
     CRequestedConnection *first;
-    CRequestedConnection *req = first = requested->Next();
+    CRequestedConnection *req = first = m_3c4.Next();
     while (req) {
         if (time == 0) {
             time = Helper0044E970();
@@ -622,18 +639,18 @@ bool CRakPeer::RunUpdateCycle()
                     QueuePacket(&m_dd0, packet);
                 }
                 if (req == first) {
-                    requested->Advance();
-                    first = requested->Next();
+                    m_3c4.Advance();
+                    first = m_3c4.Next();
                     req = first;
                     continue;
                 }
                 req->m_0 = g_004CAC3C;
             }
         }
-        req = requested->Next();
+        req = m_3c4.Next();
     }
     if (first)
-        requested->Remove(first);
+        m_3c4.Remove(first);
 
     // Walk the remote system list.
     time = 0;
@@ -666,6 +683,7 @@ bool CRakPeer::RunUpdateCycle()
 
         remote->m_10.Update(m_c18, id, m_c0c, time, &m_3b8);
 
+        int state;
         if (remote->m_10.Method0045B280() ||
             ((remote->m_cb0 == 1 || remote->m_cb0 == 2) &&
              !remote->m_10.Method0045D440()) ||
@@ -675,7 +693,7 @@ bool CRakPeer::RunUpdateCycle()
               remote->m_cb0 == 6 || remote->m_cb0 == 7) &&
              currentTimeMS > (unsigned int)remote->m_898 &&
              currentTimeMS - remote->m_898 > 10000)) {
-            int state = remote->m_cb0;
+            state = remote->m_cb0;
             if (state == 8 || state == 4 || state == 1 ||
                 state == 3) {
                 CPacket *packet = Alloc0044FD50(1);
@@ -692,8 +710,7 @@ bool CRakPeer::RunUpdateCycle()
                 packet->m_0 = (unsigned short)i;
                 QueuePacket(&m_dd0, packet);
             }
-            Method004564D0(id, 0, 1, 0);
-            continue;
+            goto close_remote;
         }
 
         if (remote->m_10.Method0045B270()) {
@@ -707,9 +724,10 @@ bool CRakPeer::RunUpdateCycle()
             continue;
         }
 
-        int state = remote->m_cb0;
+        state = remote->m_cb0;
         if ((state == 1 || state == 2) &&
             currentTimeMS - remote->m_780 > 20000) {
+        close_remote:
             Method004564D0(id, 0, 1, 0);
             continue;
         }

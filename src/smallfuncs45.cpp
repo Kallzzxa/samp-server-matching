@@ -137,7 +137,15 @@ static int Func00411CD0(const char *zMod,
     // eax. volatile forces the store/reload shape.
     volatile int rc = 1;
     int n;
-    double r;
+    // Batch 18 R3: volatile r.  R2 zBuf/z declaration
+    // order was inert (obj 1749 vs orig 1757, -8).  Orig
+    // reloads r from its slot at every use (fld
+    // [esp+0x10] before each compare/arithmetic arm,
+    // rRounder at [esp+0x18]); a plain double lets the
+    // allocator keep r on the x87 stack across arms and
+    // drop those reloads.  Volatile pins r to its slot
+    // and forces the orig reload shape.
+    volatile double r;
     // Batch 18 R2: zBuf declared before z, z copy-init at
     // declaration (upstream date.c order: char zBuf[30];
     // char *z = zBuf;).  The combined declaration +
@@ -178,7 +186,7 @@ static int Func00411CD0(const char *zMod,
     }
     case 'w': {
         if (strncmp(z, "weekday ", 8) == 0 &&
-            Helper004085D0_45(&z[8], &r) > 0 &&
+            Helper004085D0_45(&z[8], (double *)&r) > 0 &&
             (n = (int)r) == r && n >= 0 && r < 7) {
             __int64 Z;
             Helper00407A90_45(p);
@@ -222,7 +230,7 @@ static int Func00411CD0(const char *zMod,
     case '0': case '1': case '2': case '3': case '4':
     case '5': case '6': case '7': case '8': case '9': {
         double rRounder;
-        n = Helper004085D0_45(z, &r);
+        n = Helper004085D0_45(z, (double *)&r);
         if (z[n] == ':') {
             const char *z2 = z;
             CDate45 tx;
@@ -442,14 +450,15 @@ __declspec(noinline) void Func004402E0(
     int iCur;
     CIndex45 *pIdx;
     int seenReplace = 0;
-    // Batch 18 R2: errMsg/zSep/zErr at function scope
-    // (upstream declares StrAccum errMsg inside the case,
-    // but obj frame was 0x30 vs orig 0x40 -- one 0x14
-    // struct slot short; case-scope locals reuse slots
-    // instead of owning the orig frame region).
-    CStrAccum45 errMsg;
-    const char *zSep;
-    char *zErr;
+    // Batch 18 R3: errMsg/zSep/zErr back inside the
+    // case block (upstream shape).  R2 function-scope
+    // declarations regressed obj to 1684 vs orig 1636
+    // (+48; round-8 opaque dummies with case-scope
+    // errMsg were 1648) -- the function-scope 0x14
+    // struct disturbed slot allocation for the whole
+    // index loop instead of owning only the orig
+    // errMsg slot at frame+0x34.  Case scope plus the
+    // round-9 transcription fixes is untried together.
     int regOldRowid = (rowidChng && isUpdate) ? rowidChng
                                              : regRowid;
 
@@ -599,6 +608,9 @@ __declspec(noinline) void Func004402E0(
         case 2:
         case 3: {
             int j;
+            CStrAccum45 errMsg;
+            const char *zSep;
+            char *zErr;
             Helper004081C0_45(&errMsg, 0, 0, 200);
             errMsg.m_4 = pTab->m_0;
             zSep = pIdx->m_4 > 1 ? "columns " : "column ";

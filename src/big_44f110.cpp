@@ -331,6 +331,36 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         float elapsedTime =
             (Helper0044E910() - s->connectionStartTime) * 0.001f;
         double inverseElapsedTime = 1.0 / elapsedTime;
+        // Batch 18 round 3: /G7 verdict + inst-KBits hoist.
+        // /G7 (on this row since round 1, confounded with the
+        // round-1 base pointers and round-2 packetloss hoist)
+        // shrank obj to 2280 vs orig 2341 (-61); pre-/G7 this
+        // function was exact-size 2341 with ndiff 74 in 6
+        // same-multiset reorder clusters. Orig asm shape is
+        // blended-model, not Pentium 4: zero LEA, zero
+        // CMOV/FCOMI, x87 FILD/FMUL/FSTP throughout (20 FILD,
+        // 15 FMUL), 27 SHRD+SHR pairs for the (x+7)>>3 u64
+        // shifts, AND ESP,-8 frame alignment, and aggressive
+        // interleave of the conversion trees with the staging
+        // copies. A -61 selection-level shrink under /G7 is
+        // not a source-fixable missing chunk -- restoring it
+        // in source would overshoot once the flag is reverted
+        // -- so recommendation: REVERT /G7 on this row
+        // (coordinator applies; units.csv flag /G7 -> empty),
+        // expected size back to 2341. Fresh hypothesis (the
+        // single source change vs round 2): hoist the last
+        // inline FP tree, bitsPerSecondOverLastSecond * 0.001
+        // (Inst KBits), into a named local before the kbits
+        // locals. Cluster +0x373 is the load rotation around
+        // exactly that tail-double fmul; every other FP tree
+        // in the call is now a named local (packetloss,
+        // kbits sent/received), so this is the one forest
+        // perturbation of that class not yet tried. Expected:
+        // size unchanged (2341 after flag revert), +0x373
+        // cluster flips or ndiff stays ~74 = hoisting fully
+        // canonicalized, permuter wall.
+        double instKbitsPerSecond =
+            s->bitsPerSecondOverLastSecond * 0.001;
         double kbitsPerSecondReceived =
             (double)s->actualBitsReceived * inverseElapsedTime *
             0.001;
@@ -431,7 +461,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->orderedMessagesInOrder,
             s->splitMessagesWaitingForReassembly,
             s->messagesInInternalOutputQueue,
-            s->bitsPerSecondOverLastSecond * 0.001,
+            instKbitsPerSecond,
             (double)elapsedTime,
             kbitsPerSecondSent,
             kbitsPerSecondReceived);

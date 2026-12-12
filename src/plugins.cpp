@@ -273,8 +273,23 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     pPluginData->Unload = (Unload_t)GetProcAddress(pPluginData->hModule, "Unload");
     pPluginData->Supports = (Supports_t)GetProcAddress(pPluginData->hModule, "Supports");
 
-    if (*(volatile Load_t *)&pPluginData->Load &&
-        *(volatile Supports_t *)&pPluginData->Supports) {
+    // Batch 18 R3: guard-clause form (orig layout: test
+    // Load / jz conform-log block at the tail, test
+    // Supports / jz same, main body fallthrough, version
+    // and Load-fail exits cross-jump to shared cleanup).
+    // R2 volatile flags tests only moved obj 345 -> 346
+    // vs orig 360, ebx=0 zero register still alive for
+    // the imm NULL stores; the if/else nesting kept a
+    // zero use on the conform path.  Early-exit form
+    // removes that nesting so the ctor zero should die
+    // in ecx (orig xor ecx,ecx / mov edx,eax, imm NULL
+    // stores, test compares, no ebx push).
+    if (!*(volatile Load_t *)&pPluginData->Load ||
+        !*(volatile Supports_t *)&pPluginData->Supports) {
+        logprintf("  Plugin does not conform to architecture.");
+        goto cleanup;
+    }
+    {
         pPluginData->dwSupportFlags = pPluginData->Supports();
         if ((int)(pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) {
             // Orig reloads dwSupportFlags for the log argument
@@ -314,8 +329,6 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         }
         m_Plugins.push_back(pPluginData);
         return TRUE;
-    } else {
-        logprintf("  Plugin does not conform to architecture.");
     }
 
 cleanup:

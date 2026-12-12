@@ -12,8 +12,8 @@
 
 extern void Helper00408130(void *a, void *b);
 extern void *Helper00407E50(void *p);
-static void Helper0040D1E0(void *volatile p); // EAX = p
-static void *Helper0040FC60(void *volatile a, void *volatile p); // EAX = a, ESI = p
+static void Helper0040D1E0(void *p); // EAX = p
+static void *Helper0040FC60(void *a, void *p); // EAX = a, ESI = p
 
 // R9: dummy definitions moved BEFORE the callers (were at TU
 // end): with only declarations visible at the call sites VC7.1
@@ -34,7 +34,11 @@ extern void Helper0040D250X(void *p); // stand-in: mutual recursion breaks stati
 // inlines __inline, so a plain static dummy stays a
 // call and VC7.1 can pick the eax register convention,
 // orig mov eax,esi, 41 B).
-static void Helper0040D1E0(void *volatile p0)
+// B18R3: volatile dropped from dummy param (volatile
+// pins the param stack slot, forcing a stack convention
+// at call sites; obj 39 vs orig 41 = missing mov
+// eax,esi). Register alias inside kept.
+static void Helper0040D1E0(void *p0)
 {
     register void *p = p0;
     unsigned short w = ((unsigned short *)p)[0xe];
@@ -68,8 +72,11 @@ extern void Helper0040FCE0X(void *a, void *field);
 // Batch 18 r2: dummy noinline dropped as above
 // (orig mov eax,edi + esi=p, 34 B; r1 volatile +
 // noinline still mismatched).
-static void *Helper0040FC60(void *volatile a,
-                                                 void *volatile p0)
+// B18R3: volatile dropped from both dummy params as
+// above (obj 32 vs orig 34 = missing mov eax,edi;
+// second arg orig in ESI, a callee-saved register
+// convention only available if no slot is pinned).
+static void *Helper0040FC60(void *a, void *p0)
 {
     register void *p = p0;
     Helper0040E580(((void **)p)[0]);
@@ -140,11 +147,19 @@ void Func0046D320(register char **out, int *rem,
     if (!ss) {
         return;
     }
-    if (width >= 0) {
-        for (; n < width; n++) {
-            if (!ss[n]) {
-                break;
-            }
+    // B18R3: scan limit is a FIFTH argument (precision,
+    // caller Helper0046D320_40c in smallfuncs40.cpp passes
+    // width, prec): orig mov ecx,[esp+0x1c] before the
+    // scan (entry+0x14) but mov ecx,[esp+0x1c] after push
+    // esi for the pad (entry+0x10 = width). Signature
+    // unchanged per coordinator; prec read from the slot
+    // after volatile width. Scan as while-&& rotation
+    // (orig test ecx,ecx/jl strlen, test ecx,ecx/jle
+    // done, loop cmp byte [eax+edi],0/inc/cmp/jl).
+    int prec = (&width)[1];
+    if (prec >= 0) {
+        while (n < prec && ss[n]) {
+            n++;
         }
     } else {
         while (ss[n++]) {

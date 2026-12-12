@@ -44,6 +44,14 @@ static __forceinline char *InetNtoaNamed(char *szPlayerName,
     return inet_ntoa(in);
 }
 
+// Batch 18 R3 helper for con_kick/con_players: name-side
+// forceinline (see con_kick).
+static __forceinline char *PlayerName45(CPlayerPool *pPlayerPool,
+                                        WORD wPlayerId)
+{
+    return pPlayerPool->m_szPlayerName[wPlayerId];
+}
+
 // 0x0048fc00
 void con_kick()
 {
@@ -81,19 +89,20 @@ void con_kick()
         // the name into callee-saved ebx before inet_ntoa;
         // a register hint is the remaining lever that speaks
         // to seating without changing semantics or frame.
-        // Batch 18 R2: name as a direct logprintf argument
-        // expression (as in matched con_ban), plain
-        // inet_ntoa.  Register hint (R1) and the forceinline
-        // wrapper (round 9) both left the imul/lea sunk past
-        // inet_ntoa: a named local's lea is sinkable to its
-        // single push use.  An argument expression value must
-        // survive the inet_ntoa call evaluated for the later
-        // argument, so it should claim callee-saved ebx
-        // before the call, as orig (lea ebx,[eax+ebx+
-        // 0x26d24] before call inet_ntoa).
+        // Batch 18 R2 direct name argument expression was
+        // inert too (145 vs 147, imul/lea still sank past
+        // inet_ntoa; register hint R1 and inet-side wrapper
+        // round 9 likewise).  R3: name computed through a
+        // forceinline helper taking pool+id as arguments --
+        // the helper's argument evaluation (pool in ebx, id
+        // copy mov eax,esi / imul eax,eax,25) is sequenced
+        // as a call frame before the inet_ntoa argument, so
+        // the lea should land in callee-saved ebx before
+        // call inet_ntoa, as orig (lea ebx,[eax+ebx+
+        // 0x26d24] before the call, push ecx ip first).
         struct in_addr in = *(struct in_addr *)&player_id;
         logprintf("%s <#%d - %s> has been kicked.",
-                  pPlayerPool->m_szPlayerName[wPlayerId],
+                  PlayerName45(pPlayerPool, wPlayerId),
                   (int)wPlayerId, inet_ntoa(in));
         pNetGame->KickPlayer(wPlayerId);
     }
@@ -253,16 +262,17 @@ void con_players()
                 // round-9 wrapper was inert, same size,
                 // imul/lea still after inet_ntoa/GetLastPing
                 // instead of orig esi before both calls.
-                // Batch 18 R2: direct name expression +
-                // plain inet_ntoa (see con_kick).  Orig
-                // imul/lea esi before inet_ntoa, inet result
-                // pushed before the GetLastPing by-value copy
-                // (right-to-left argument evaluation); the
-                // named local + wrapper sank the lea past
-                // both calls.
+                // Batch 18 R2 direct name expression was
+                // inert (same size, imul/lea still after
+                // inet_ntoa/GetLastPing).  R3: name through
+                // the forceinline PlayerName45 helper (see
+                // con_kick); orig imul esi,esi,25 / lea
+                // esi,[esi+ebp+0x26d24] before inet_ntoa,
+                // inet result pushed before the GetLastPing
+                // by-value copy.
                 logprintf("%d\t%s\t%d\t%s", i,
-                          pPlayerPool->m_szPlayerName[
-                              (unsigned short)i],
+                          PlayerName45(pPlayerPool,
+                                       (unsigned short)i),
                           ((CRakPing *)pRak)->GetLastPing(
                               *(CPlayerId6 *)&player_id),
                           inet_ntoa(

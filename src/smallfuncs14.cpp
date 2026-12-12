@@ -71,7 +71,12 @@ int Func00401A00(void *amx, int v, char *out)
     // separate assignments let scheduler hoist xor edi,edi
     // before dec + add test ebx,ebx, obj 120 vs orig 121).
     register int hi = count - 1;
-    register int lo = 0;
+    // B18R3: lo zeroing made dependent on hi (hi & 0) so it
+    // cannot hoist ahead of dec ebx; scheduled between dec
+    // and js with flags live, VC7.1 must materialize it as
+    // mov edi,0 (orig) instead of xor edi,edi + test ebx,ebx
+    // (obj 120 vs orig 121).
+    register int lo = hi & 0;
     if (hi >= 0) do {
         // B18R2: hi+lo addend order flipped vs B18 (orig
         // lea eax,[edi+ebx], lo=EDI/hi=EBX; addend order
@@ -121,7 +126,13 @@ int Func00403550(int *cells, int *len)
     int err;
     char *end;
     err = Helper004031D0(cells, len);
-    if (!err && (unsigned int)*cells <= 0xffffff) {
+    // B18R3: early-return guard instead of && compound
+    // (orig test eax,eax / mov [esp+0xc],eax / jnz exit:
+    // err slot store scheduled between test and branch;
+    // && form may store before the test).
+    if (err)
+        return err;
+    if ((unsigned int)*cells <= 0xffffff) {
         // B18: decl-initializers i then total (orig push ebx /
         // mov ebx,[ebp] / push edi / xor edi,edi: i=EBX,
         // total=EDI; R9 decl-order swap still allocated
@@ -457,7 +468,13 @@ struct CUnk0040E030 {
 // + register alias: the volatile read cannot sink past the
 // Helper00407E50 call (orig mov ebp,[esp+8] before push edi/call;
 // obj loaded pp after the call). R8 register alias alone inert.
-int Func0040E030(CUnk0040E030 *volatile p, CUnk0040E030 *a)
+// B18R3: top-level volatile a too (orig reloads a from its
+// stack slot every loop iteration and again at exit for the
+// unlock load, never caching it in a register; non-volatile
+// a may be register-cached, shuffling pp/i allocation).
+// Mangling PAU1 -> RAU1 (coordinator row update).
+int Func0040E030(CUnk0040E030 *volatile p,
+                 CUnk0040E030 *volatile a)
 {
     // B18: mutex load sequenced before pp decl-init and
     // register i (orig pp=EBP,i=EDI; obj pp=EDI at +0xa).
@@ -488,12 +505,20 @@ int Func0040E530(CUnk0040E530 *p, int v)
         // mov ecx,ebx / mov edx,esi fastcall setup; locals
         // emitted the 2-byte swap edx first at +0x12/+0x14).
         r = Helper0040E500(v, p);
-        if (v & 1)
+        if (v & 1) {
             // B18R2: (F(m_8)+r)+F(m_c) parse tree, R-to-L eval
             // (orig calls m_c first->EBP, m_8 second->EAX, then
             // add eax,edi(r) / add eax,ebp; B18 form added in
             // the opposite order).
-            r = Func0040E530(p->m_8, v) + r + Func0040E530(p->m_c, v);
+            // B18R3: explicit rc/r8 locals in call order
+            // (orig calls m_c first -> EBP, m_8 second ->
+            // EAX, push ebp delayed until after the m_c
+            // load; expression form may seat the first
+            // result elsewhere / push ebp earlier).
+            int rc = Func0040E530(p->m_c, v);
+            int r8 = Func0040E530(p->m_8, v);
+            r = r8 + r + rc;
+        }
     }
     return r;
 }
@@ -996,7 +1021,12 @@ char *CUnk0044EF80::Wrap(char flag)
         // g_buf/edx=g_buf+1, lea ecx,[eax+g_buf]; dst local
         // hoisted the word load ahead of the store).
         strcat(g_buf0044EF80, ":");
-        Helper004A1DB8(m_4, g_buf0044EF80 + strlen(g_buf0044EF80), 10);
+        // B18R3: explicit len local (orig sub eax,edx /
+        // movzx edx,word [esi+4] / push 10 / lea ecx,
+        // [eax+g_buf]: port load scheduled before the
+        // lea; inline strlen expression may lea first).
+        int len = strlen(g_buf0044EF80);
+        Helper004A1DB8(m_4, g_buf0044EF80 + len, 10);
     }
     return g_buf0044EF80;
 }
@@ -1606,10 +1636,12 @@ void CUnk0045C490::Wrap(void *data, int a, int b, int c, unsigned char flag)
         // B18R2: p declared first, assigned separately after
         // q decl-init (orig mov edi,eax / mov [esp+0x20],eax
         // p-slot / lea eax,[esp+0x20] before rep movsd).
-        void *p;
-        void *q = m_728.Method0045BD60();
-        p = q;
-        memcpy(q, data, 0x40);
+        // B18R3: p decl-init directly from alloc, no q
+        // (orig mov edi,eax / mov [esp+0x20],eax: p is
+        // both the memcpy dst register and the &p stack
+        // slot; q/p split may store the slot first).
+        void *p = m_728.Method0045BD60();
+        memcpy(p, data, 0x40);
         m_58.Method0044E2A0(&p);
     } else {
         m_58.Method0044E2A0(&data);
@@ -1710,15 +1742,20 @@ void CUnk0045DEF0::Wrap(CArg0045DEF0 *volatile arg)
     // this=ESI; obj this=EDI at +0x5, tmp took ESI).
     register CUnk0045DEF0 *self = this;
     register CArg0045DEF0 *a = arg;
-    if (a->m_10 < 0x20) {
+    // B18R3: index bound once to a byte local (orig single
+    // mov cl,[ebx+0x10] / cmp cl,0x20 / movzx eax,cl, cl
+    // pushed for 0x45c470; alloc path rematerializes it as
+    // movzx ecx/edx,byte [ebx+0x10] after calls clobber cl).
+    unsigned char index = a->m_10;
+    if (index < 0x20) {
         CNode0045DEF0 *node;
-        if (a->m_10 < self->m_4 && (node = self->m_0[a->m_10]) != 0) {
+        if (index < self->m_4 && (node = self->m_0[index]) != 0) {
             if (node->m_0)
                 // B18R2: assign callee return (0x45c470 returns
                 // m_0[i] in EAX; orig merge at +0x69 uses EAX
                 // as node on both arms, void decl forced a
                 // reload / different merge register).
-                node = (CNode0045DEF0 *)self->Method0045C470(a->m_10);
+                node = (CNode0045DEF0 *)self->Method0045C470(index);
         } else {
             CNode0045DEF0 *tmp = (CNode0045DEF0 *)Helper004A12F1(0xc);
             CNode0045DEF0 *fresh;
@@ -1728,8 +1765,8 @@ void CUnk0045DEF0::Wrap(CArg0045DEF0 *volatile arg)
             } else {
                 fresh = 0;
             }
-            self->Method0045B310(fresh, 0, a->m_10);
-            node = self->m_0[a->m_10];
+            self->Method0045B310(fresh, 0, index);
+            node = self->m_0[index];
         }
         if (node->m_4)
             node->m_8 = node->m_4->m_4;

@@ -270,15 +270,18 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         return true;
 
     bool hasAcks = false;
-    // B18R2: packet/extracted declarations hoisted to the
-    // scopes of acksLimit/pluginTime (assignments stay in
-    // place).  Orig shares acksLimit/packet [esp+0x14] and
-    // pluginTime/extracted [esp+0x30], frame 0x154; obj
-    // frame 0x15c with packet/extracted in own slots.
-    // R9 anonymous unions forcing the sharing FALSIFIED
-    // (2611 -> 2627); same-scope disjoint live ranges are
-    // the non-union lever for VC7.1 slot sharing.
-    CPacket0045F7F0 *packet;
+    // B18R3: nested-scope slot sharing.  Orig shares
+    // acksLimit/packet [esp+0x14] and pluginTime/extracted
+    // [esp+0x30], frame 0x154; obj 2611/2613 frame 0x15c.
+    // R9 anonymous unions FALSIFIED (2611 -> 2627) and
+    // B18R2 same-scope hoisting did not share either:
+    // VC7.1 gives same-scope locals distinct slots
+    // regardless of disjoint live ranges, and only reuses
+    // slots across nested/disjoint scopes.  So packet is
+    // declared in a nested block after the ack section
+    // (acksLimit dead there) and extracted inside the
+    // ordering-heap block (pluginTime dead there).
+    // Expected: frame 0x15c -> 0x154, size ~2611-2613.
     int messageHoleLimit = Func00491DE0();
     int messagesLimit = Func00491DF0();
     // B18: R9 anonymous unions (acksLimit/packet and
@@ -365,7 +368,8 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         }
     }
 
-    packet = DeserializePacket(&bs, time);
+    {
+    CPacket0045F7F0 *packet = DeserializePacket(&bs, time);
     if (!packet)
         return hasAcks;
 
@@ -383,7 +387,6 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         // B18: plain pluginTime local (R9 union reverted,
         // see acksLimit note above).
         int pluginTime = (int)(time / 1000);
-        CPacket0045F7F0 *extracted;
         for (unsigned int i = 0;
              i < messageHandlerList.Size(); i++) {
             messageHandlerList.m_0[i]->OnReceive(
@@ -549,7 +552,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                     while (count-- != 0) {
                         CPacket0045F7F0 *queued = heap->m_8->m_0;
                         if (queued->m_12 == m_254[channel]) {
-                            extracted =
+                            CPacket0045F7F0 *extracted =
                                 (CPacket0045F7F0 *)
                                     heap->Extract();
                             m_c.Push(&extracted);
@@ -581,4 +584,5 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
 
     m_6fc++;
     return true;
+    }
 }

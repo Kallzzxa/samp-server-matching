@@ -169,22 +169,23 @@ extern char g_sz004BE95C_A41[];
 extern float g_004BE954_A41;
 
 // ---- 0x004798d0 (PAWN native: two strings + int + 4 bools + int) ----
-int Func004798D0(void *amx, int * volatile params)
+int Func004798D0(void *amx, int *params)
 {
-    // Round 7: decl order str1/cell/len/pool (slots -4/-8/-c/-10
+    // Round 3 (b18): register par, plain params/str1 (volatile reloads +56). Round 7: decl order str1/cell/len/pool (slots -4/-8/-c/-10
     // as orig), cell/len reused for second string, str2 register.
-    char * volatile str1;
+    register int *par = params;
+    char *str1;
     int cell;
     int len;
     CPool28A41 *pool = g_004FC438_A41->m_28;
     char *str2;
     if (!pool)
         return 0;
-    if ((unsigned short)params[1] >= 1000)
+    if ((unsigned short)par[1] >= 1000)
         return 0;
-    if (!pool->m_fa0[(unsigned short)params[1]])
+    if (!pool->m_fa0[(unsigned short)par[1]])
         return 0;
-    Helper00403100(amx, params[2], &cell);
+    Helper00403100(amx, par[2], &cell);
     Helper004031D0(cell, (int *)&len);
     if (len > 0) {
         str1 = (char *)_alloca(len + 1);
@@ -195,7 +196,7 @@ int Func004798D0(void *amx, int * volatile params)
     } else {
         str1 = 0;
     }
-    Helper00403100(amx, params[3], &cell);
+    Helper00403100(amx, par[3], &cell);
     Helper004031D0(cell, &len);
     if (len > 0) {
         str2 = (char *)_alloca(len + 1);
@@ -208,15 +209,15 @@ int Func004798D0(void *amx, int * volatile params)
     }
     if (!str1 || !str2)
         return 0;
-    CObj28A41 *obj = pool->Get0046FE10(U16_A41((unsigned short)params[1]));
+    CObj28A41 *obj = pool->Get0046FE10(U16_A41((unsigned short)par[1]));
     if (!obj)
         return 0;
-    bool b8 = params[8] != 0;
-    bool b7 = params[7] != 0;
-    bool b6 = params[6] != 0;
-    bool b5 = params[5] != 0;
-    obj->Method0048F710(str1, str2, params[4], b5, b6, b7, b8,
-                        params[9]);
+    bool b8 = par[8] != 0;
+    bool b7 = par[7] != 0;
+    bool b6 = par[6] != 0;
+    bool b5 = par[5] != 0;
+    obj->Method0048F710(str1, str2, par[4], b5, b6, b7, b8,
+                        par[9]);
     return 1;
 }
 
@@ -226,22 +227,15 @@ int Func0047A230(void *amx, int *params)
     // Round 7: x/y/z/w stack locals before bs (frame 0x128, bs at
     // esp+0x18), direct &local writes, nested guard (jne body).
     CBitA41 bs;
-    float x;
-    int pad41;
-    int y;
-    int z;
-    int w;
     CPlayerPoolA41 *pool = g_004FC438_A41->m_8;
     if ((unsigned short)params[1] < 1000) {
         if (pool->m_25d84[(unsigned short)params[1]]) {
-            x = *(float *)&params[2];
-            y = params[3];
-            z = params[4];
-            w = params[5];
-            WriteFloatA41(&bs, x);
-            Write32A41(&bs, y);
-            Write32A41(&bs, z);
-            Write32A41(&bs, w);
+            // Round 3 (b18): direct by-value writes from params
+            // (orig fld/fstp + temp stores, no x/y/z/w locals).
+            WriteFloatA41(&bs, *(float *)&params[2]);
+            Write32A41(&bs, params[3]);
+            Write32A41(&bs, params[4]);
+            Write32A41(&bs, params[5]);
             ((CNetA41u *)g_004FC438_A41)
                 ->Send00493C10(g_sz004BE884_A41, &bs,
                                (unsigned short)params[1], 2);
@@ -258,7 +252,7 @@ int Func0047A490(void *amx, int *params)
     // len (eax load + lea edi,[len+1]), register str (no str slot,
     // cell/len shift to -0x14/-0x18), Write16U by-value temp -0x1c.
     unsigned char success;
-    volatile int len;
+    int len; // Round 3 (b18): plain len, no volatile reloads
     int cell;
     char oldname[25];
     char *str;
@@ -320,12 +314,9 @@ int Func0047B370(void *amx, int * volatile params)
     Helper00403100(amx, par[3], (int *)&params);
     Helper004031D0((int)params, &len);
     char *str;
-    if (len > 0) {
-        str = (char *)_alloca(len + 1);
-        if (str)
-            Helper00403350(str, (int)params, 0, len + 1);
-        else
-            str = g_004FC400_A41;
+    // Round 3 (b18): alloca-in-condition form.
+    if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
+        Helper00403350(str, (int)params, 0, len + 1);
     } else {
         str = g_004FC400_A41;
     }
@@ -355,12 +346,9 @@ int Func0047B4F0(void *amx, int * volatile params)
     Helper00403100(amx, par[2], (int *)&params);
     Helper004031D0((int)params, &len);
     char *str;
-    if (len > 0) {
-        str = (char *)_alloca(len + 1);
-        if (str)
-            Helper00403350(str, (int)params, 0, len + 1);
-        else
-            str = g_004FC400_A41;
+    // Round 3 (b18): alloca-in-condition form.
+    if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
+        Helper00403350(str, (int)params, 0, len + 1);
     } else {
         str = g_004FC400_A41;
     }
@@ -399,8 +387,8 @@ int Func0047B810(void *amx, int *params)
     } else {
         str = 0;
     }
+    time = par[2]; // Round 3 (b18): time before style (orig load order)
     style = par[3];
-    time = par[2];
     if (!str)
         str = g_004FC400_A41;
     int slen = strlen(str);
@@ -426,7 +414,7 @@ int Func0047B970(void *amx, int *params)
     int time;
     int style;
     int cell;
-    volatile int len;
+    int len; // Round 3 (b18): plain len
     register int *par = params;
     CPlayerPoolA41 *pool = g_004FC438_A41->m_8;
     if (!pool || (unsigned short)par[1] >= 1000 ||
@@ -474,7 +462,7 @@ int Func0047D495(void *amx, int *params)
     // down 4 to orig), id via ushort local for xor+mov cx.
     volatile int p10;
     volatile int len1a;
-    char *str1;
+    char * volatile str1; // Round 3 (b18): pin str1 slot +0x48
     int cell2;
     int cell1;
     int x;
@@ -776,7 +764,7 @@ int Func0047EF25(void *amx, int *params)
         return 0;
     if (!pool->m_24de4[(unsigned short)params[1]])
         return 0;
-    int *par = params;
+    register int *par = params; // Round 3 (b18)
     params = (int *)g_004FC438_B41->m_14;
     if (!params)
         return 0;
@@ -847,7 +835,7 @@ int Func0047F275(void *amx, int *params)
         return 0;
     if (!pool->m_24de4[(unsigned short)par[1]])
         return 0;
-    CTdPoolB41 *tdpool = (CTdPoolB41 *)g_004FC438_B41->m_14;
+    CTdPoolB41 * volatile tdpool = (CTdPoolB41 *)g_004FC438_B41->m_14; // Round 3 (b18): pin slot +0x44
     if (!tdpool)
         return 0;
     // Round 7: tdid word store into params slot, b1 before b2,
@@ -938,7 +926,7 @@ int Func004802D5(void *amx, int *params)
         return 0;
     // Round 7: inline GetPlayer rechecks id<1000 (cmp ax,jae),
     // len/addr decl swap, v assign order, int slen, Write16U.
-    CPlayerB41 *player = pool->GetPlayerB41((unsigned short)params[1]);
+    CPlayerB41 * volatile player = pool->GetPlayerB41((unsigned short)params[1]); // Round 3 (b18)
     if (!player)
         return 0;
     if (!player->m_2f95 || player->m_2f95 == 9)
@@ -987,8 +975,7 @@ int Func004804D0(void *amx, int *params)
     CPlayerPoolB41 *pool;
     CBitB41 bs;
     int *par = params;
-    int v = par[3];
-    int pad = v;
+    volatile int v = par[3]; // Round 3 (b18): pin v slot, drop pad
     register unsigned short tdid;
     if (g_004FC438_B41 && (pool = g_004FC438_B41->m_8) &&
         (unsigned short)par[1] < 1000 &&
@@ -1053,7 +1040,7 @@ int Func004807F5(void *amx, int *params)
         g_004FC438_B41->m_8->m_24de4[(unsigned short)params[1]]) {
     // Round 7: volatile len, assign v3/v2/v1/b/v4, int slen.
     CBitB41 bs;
-    int len;
+    volatile int len; // Round 3 (b18)
     unsigned char b;
     unsigned char c;
     int v4;
@@ -1176,11 +1163,15 @@ int Func004809F5(void *amx, int *params)
     }
     Write16B41(&bs, tdid);
     Write8B41(&bs, (unsigned char)style);
-    Write8B41(&bs, (unsigned char)len1);
+    // Round 3 (b18): byte temps in style slot (+0x60) as orig.
+    *(unsigned char *)&style = (unsigned char)len1;
+    bs.Write((char *)&style, 8, 1);
     bs.Write2(str1, (unsigned char)len1);
-    Write8B41(&bs, (unsigned char)len2);
+    *(unsigned char *)&style = (unsigned char)len2;
+    bs.Write((char *)&style, 8, 1);
     bs.Write2(str2, (unsigned char)len2);
-    Write8B41(&bs, (unsigned char)len3);
+    *(unsigned char *)&style = (unsigned char)len3;
+    bs.Write((char *)&style, 8, 1);
     bs.Write2(str3, (unsigned char)len3);
     Helper00462DD0(str4, strlen(str4) + 1, &bs, 0)->Method00463220();
     g_004FC438_B41->Send00493C10(g_004BE998_B41, &bs, playerid, 2);
@@ -1414,11 +1405,11 @@ int Func00481C60(void *amx, int *params)
         str = 0;
     }
     count = e->m_4;
-    if (count > 0) {
+    // Round 3 (b18): for loop, no count>0 guard (orig test/jle).
+    {
         arr = e->m_8;
-        char **p = arr;
-        i = 0;
-        while (i < count) {
+        char **p;
+        for (i = 0, p = arr; i < count; i++, p++) {
             if (!strcmp(str, *p)) {
                 if (i >= 0 && i < count) {
                     char *value = arr[(e->m_10 + 1) * count + i];
@@ -1432,8 +1423,6 @@ int Func00481C60(void *amx, int *params)
                 }
                 break;
             }
-            i++;
-            p++;
         }
     }
     Helper0046FCB0(amx, params[3], g_sz004B6404_C41, params[4]);
@@ -1471,11 +1460,11 @@ int Func00481DF0(void *amx, int *params)
         str = 0;
     }
     count = e->m_4;
-    if (count > 0) {
+    // Round 3 (b18): for loop, no count>0 guard (orig test/jle).
+    {
         arr = e->m_8;
-        char **p = arr;
-        i = 0;
-        while (i < count) {
+        char **p;
+        for (i = 0, p = arr; i < count; i++, p++) {
             if (!strcmp(str, *p)) {
                 if (i >= 0 && i < count) {
                     char *value = arr[(e->m_10 + 1) * count + i];
@@ -1485,8 +1474,6 @@ int Func00481DF0(void *amx, int *params)
                 }
                 return 0;
             }
-            i++;
-            p++;
         }
     }
     return 0;
@@ -1525,11 +1512,11 @@ int Func00481F40(void *amx, int *params)
         str = 0;
     }
     count = e->m_4;
-    if (count > 0) {
+    // Round 3 (b18): for loop, no count>0 guard (orig test/jle).
+    {
         arr = e->m_8;
-        char **p = arr;
-        i = 0;
-        while (i < count) {
+        char **p;
+        for (i = 0, p = arr; i < count; i++, p++) {
             if (!strcmp(str, *p)) {
                 if (i >= 0 && i < count) {
                     char *value = arr[(e->m_10 + 1) * count + i];
@@ -1539,8 +1526,6 @@ int Func00481F40(void *amx, int *params)
                 }
                 return *(int *)&f;
             }
-            i++;
-            p++;
         }
     }
     return *(int *)&f;
@@ -1577,14 +1562,10 @@ int Func00482190(void *amx, int *params)
             } while (*++p);
         }
     }
-    if (str[0]) {
-        char *p = str;
-        char ch = *p;
-        do {
-            if (ch == ':')
-                return 0;
-            ch = *++p;
-        } while (ch);
+    // Round 3 (b18): indexed colon scan (orig al-cached loop).
+    for (int i = 0; str[i]; i++) {
+        if (str[i] == ':')
+            return 0;
     }
     Helper0049F710(buf, g_sz004BED0C_C41, str);
     if (Helper0043A910(buf, (void **)&db)) {
@@ -1815,6 +1796,12 @@ struct CUnk00482B20 {
     CIterC41 Method(CIterC41 where);
 };
 
+// Round 3 (b18): STL _Color (isnil => black) for sib children.
+static __forceinline unsigned char Color41(CNodeC41 *n)
+{
+    return n->m_isnil ? 1 : n->m_color;
+}
+
 CIterC41 CUnk00482B20::Method(CIterC41 where)
 {
     // Round 7: STL erase(iterator) by value (param slot reused
@@ -1893,13 +1880,13 @@ CIterC41 CUnk00482B20::Method(CIterC41 where)
                     Method004826D0(fixparent);
                     sib = fixparent->m_right;
                 }
-                if (sib->m_left->m_color == 1 &&
-                    sib->m_right->m_color == 1) {
+                if (Color41(sib->m_left) == 1 &&
+                    Color41(sib->m_right) == 1) {
                     sib->m_color = 0;
                     fixnode = fixparent;
                     fixparent = fixparent->m_parent;
                 } else {
-                    if (sib->m_right->m_color == 1) {
+                    if (Color41(sib->m_right) == 1) {
                         sib->m_left->m_color = 1;
                         sib->m_color = 0;
                         Method004825B0(sib);
@@ -1919,13 +1906,13 @@ CIterC41 CUnk00482B20::Method(CIterC41 where)
                     Method004825B0(fixparent);
                     sib = fixparent->m_left;
                 }
-                if (sib->m_right->m_color == 1 &&
-                    sib->m_left->m_color == 1) {
+                if (Color41(sib->m_right) == 1 &&
+                    Color41(sib->m_left) == 1) {
                     sib->m_color = 0;
                     fixnode = fixparent;
                     fixparent = fixparent->m_parent;
                 } else {
-                    if (sib->m_left->m_color == 1) {
+                    if (Color41(sib->m_left) == 1) {
                         sib->m_right->m_color = 1;
                         sib->m_color = 0;
                         Method004826D0(sib);
@@ -2039,7 +2026,7 @@ int CUnk00482FD0::Method(char *name, int interval, int repeat, int *params,
                         Helper00403350(str, saddr, 0, slen + 1);
                     }
                 }
-                volatile int slen2 = (int)strlen(str);
+                int slen2 = (int)strlen(str); // Round 3 (b18): plain, revert volatile
                 if (slen2) {
                     if (!Helper00403150(amx, (int)strlen(str) + 1, out,
                                         &phys)) {
@@ -2084,7 +2071,7 @@ int CUnk00482FD0::Method(char *name, int interval, int repeat, int *params,
 // ===== part D =====
 // Batch 10 worker 41 part D: 0x483320-0x485020 (SA-MP CPlayer family)
 struct CVecD41 { float x, y, z; };
-struct CBlockD41 { char _pad[0x40]; };
+struct CBlockD41 { char _pad[0x30]; }; // Round 3 (b18): quat frame size
 struct CPktD41 { unsigned short m_0; char _pad[0x34]; };
 struct CValD41 { int m_0; };
 struct CByteValD41 { unsigned char m_0; char _pad[3]; };
@@ -2314,7 +2301,7 @@ void CUnk00483320::Wrap(int elapsed)
 {
     CIterD41 it;
     it.m_0 = *(CNodeD41 **)m_4;
-    it.m_4 = (int)this;
+    CUnk00483320 *self = this; // Round 3 (b18): this local, no it.m_4 store
     if (it.m_0 == m_4)
         return;
     do {
@@ -2342,8 +2329,8 @@ void CUnk00483320::Wrap(int elapsed)
             if (it.m_0->m_10->m_107)
                 it.m_0->m_10->m_103 = it.m_0->m_10->m_ff;
             else {
-                Method482540(it.m_0->m_10);
-                Method4832C0(it.m_0->m_c);
+                self->Method482540(it.m_0->m_10);
+                self->Method4832C0(it.m_0->m_c);
             }
             it.m_0 = saved.m_0;
         }
@@ -2489,7 +2476,7 @@ unsigned char CUnk004842C0::Wrap(CPkt2D41 *pkt)
         return 0;
     unsigned char type = pkt->m_0;
     CNetD41 *net = g_004FC438_D41;
-    CUnk004842C0 * volatile self = this;
+    CUnk004842C0 *self = this; // Round 3 (b18): plain self, no volatile reloads
     if (type == 1) {
         int id;
         *(unsigned short *)&id = pkt->m_1;
@@ -2642,8 +2629,9 @@ void CUnk00484600::Wrap()
     // Round 7: explicit offset memset (xor ecx/lea edx shape).
     {
         int *z = m_307f;
-        for (int k = 0; k < 10; k++)
-            z[k] = 0;
+        // Round 3 (b18): explicit stores (orig unrolled via edx).
+        z[0] = 0; z[1] = 0; z[2] = 0; z[3] = 0; z[4] = 0;
+        z[5] = 0; z[6] = 0; z[7] = 0; z[8] = 0; z[9] = 0;
     }
     m_2cf1 = 0;
     m_14d = 0;
@@ -2666,7 +2654,7 @@ void CUnk00484C20::Wrap()
     if (g_004FC438_D41->m_54 != 1)
         return;
     CPoolD41 *pool = g_004FC438_D41->m_8;
-    CPlayerD41 * volatile self = this;
+    CPlayerD41 *self = this; // Round 3 (b18): plain self
     if (!pool)
         return;
     CPlayerD41 *player = pool->Get(self->m_2d53);
@@ -2724,7 +2712,7 @@ void CUnk00484EB0::Wrap(char *str, unsigned char a)
     // Round 7: int i with != 1000 loop (jne), id local for
     // xor eax/mov ax, frame -4 (this=ebp).
     CBitD41 bs;
-    int i = 0;
+    unsigned short i = 0; // Round 3 (b18): ushort counter (cmp si)
     Write16UD41(&bs, m_2d53);
     Write8D41(&bs, a);
     bs.Wrap44DFF0(str, a);
@@ -2735,14 +2723,12 @@ void CUnk00484EB0::Wrap(char *str, unsigned char a)
         // cmp si,0x3e8 jae in original).
         void **pp = &pool->m_24de4[0];
         do {
-            if ((unsigned short)i != m_2d53 &&
-                (unsigned short)i < 1000 && *pp &&
-                pool->Method465D60(m_2d53, (unsigned short)i) <= dist)
-                g_004FC438_D41->Wrap493C10(g_004BE8E0_D41, &bs,
-                                           (unsigned short)i, 3);
+            if (i != m_2d53 && i < 1000 && *pp &&
+                pool->Method465D60(m_2d53, i) <= dist)
+                g_004FC438_D41->Wrap493C10(g_004BE8E0_D41, &bs, i, 3);
             i++;
             pp++;
-        } while ((unsigned short)i != 1000);
+        } while (i != 1000);
         g_004FC438_D41->Wrap493C10(g_004BE8E0_D41, &bs, m_2d53, 3);
     } else {
         g_004FC438_D41->Wrap493960(g_004BE8E0_D41, &bs, 0xffff, 3);
@@ -2770,15 +2756,15 @@ void CUnk00485020::Wrap(unsigned char a, unsigned short b)
     Write16UD41(&bs, m_2d53);
     g_004FC438_D41->Wrap493960(g_004BEF50_D41, &bs, m_2d53, 2);
     if (g_004FC43C_D41 && g_004FC43C_D41->GetIntVariable(g_004BE8B0_D41)) {
-        CPoolD41 *pool = g_004FC438_D41->m_8;
         if (b == 0xffff) {
-            Helper00491FA0(g_004BEF3C_D41, pool->GetName(m_2d53),
+            Helper00491FA0(g_004BEF3C_D41,
+                           g_004FC438_D41->m_8->GetName(m_2d53),
                            (int)a);
         } else {
             char *name1;
             char *name2;
-            name2 = pool->GetName(m_2d53);
-            name1 = pool->GetName(b);
+            name2 = g_004FC438_D41->m_8->GetName(m_2d53);
+            name1 = g_004FC438_D41->m_8->GetName(b);
             Helper00491FA0(g_004BEF24_D41, name1, name2,
                            g_004FC438_D41->Method494420(a));
         }

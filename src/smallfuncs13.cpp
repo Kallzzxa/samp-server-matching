@@ -363,12 +363,18 @@ void CUnk004845A0::Wrap(float f)
     // stores eax into f's slot only after push 1 /
     // push 16 and lea's that slot -- the delayed homing
     // of a dead-param-slot-reusing v, not of f itself.
+    // B18R3: v declared before the clamp so its home
+    // slot is allocated first and reuses f's dead param
+    // slot (orig mov [esp+0x10],eax / lea that slot after
+    // push 1 / push 16, no frame slot; B18R2 obj 96 vs
+    // orig 92 with v declared at the assignment).
+    int v;
     if (f < g_004BEF1C) {
         f = g_004BEF1C;
     } else if (f > g_004BE484) {
         f = g_004BE484;
     }
-    int v = (int)((f + g_004BE484) * g_004BEF18);
+    v = (int)((f + g_004BE484) * g_004BEF18);
     Wrap2(&v, 16, 1);
 }
 
@@ -400,32 +406,35 @@ struct CUnk0049F070 {
 float CUnk004891B0::Wrap(int id)
 {
     int idx = Find(id);
-    // B18R2: two early returns of the same default.
-    // Orig is jl default / imul / mov ecx,[eax+esi+0x2d]
-    // / add eax,esi / cmp ecx,3 / je success, default
-    // fld fallthrough, success fld [eax+0x35] out-of-line
-    // -- the merged duplicate-default block of
-    // if/if/return. B18's nested ternary (and the older
-    // && form) inverted to jne + success fallthrough.
-    if (idx < 0) {
+    // B18R3: single negated-or default return (twin A/B
+    // vs 0x0049f070). Orig jl default / imul / mov
+    // ecx,[eax+esi+0x2d] / add eax,esi / cmp ecx,3 / je
+    // success, default fld fallthrough, success fld
+    // [eax+0x35] out-of-line is exactly
+    // if (idx < 0 || m_2d != 3) return default; the
+    // B18R2 duplicate-default form was same-size diff.
+    if (idx < 0 || m_arr[idx].m_2d != 3) {
         return g_004B2700;
     }
-    if (m_arr[idx].m_2d == 3) {
-        return m_arr[idx].m_35;
-    }
-    return g_004B2700;
+    return m_arr[idx].m_35;
 }
 
 float CUnk0049F070::Wrap(int id)
 {
     int idx = Find(id);
-    // B18R2: same duplicate-default early-return idiom
-    // as twin 0x004891b0 (identical orig layout).
+    // B18R3: duplicate-default returns over a single
+    // element pointer (twin A/B vs 0x004891b0's
+    // negated-or index form). Orig mov ecx,[eax+esi+0x2d]
+    // before add eax,esi, then fld [eax+0x35] on the
+    // success path: one elem pointer live across the
+    // m_2d test lets the scheduler load m_2d through
+    // base+offset before materialising elem in eax.
     if (idx < 0) {
         return g_004B2700;
     }
-    if (m_arr[idx].m_2d == 3) {
-        return m_arr[idx].m_35;
+    CElem004891B0 *elem = &m_arr[idx];
+    if (elem->m_2d == 3) {
+        return elem->m_35;
     }
     return g_004B2700;
 }
@@ -901,14 +910,22 @@ void CUnk00496C30::Wrap(char *dst, int unused, char *src)
     // emits its COMDAT like the other Wrap members.
     // Body unchanged from B18: no explicit len guard,
     // len first, i, then j = i, bare dst parameter.
+    // B18R3: explicit len guard + do-while (orig je
+    // empty straight after mov eax,edx (j = i) on the
+    // flags of the strlen sub, push esi / dst load only
+    // inside the branch, loop bottom inc edx / cmp
+    // edx,edi / jne, terminator store duplicated on
+    // both paths; B18R2 plain for-loop obj 84 vs 93).
     int len = strlen(src);
     int i = 0;
     int j = i;
-    for (; i != len; i++) {
-        char c = src[i];
-        if (c >= '-' && c <= 'z') {
-            dst[j++] = c;
-        }
+    if (len) {
+        do {
+            char c = src[i];
+            if (c >= '-' && c <= 'z') {
+                dst[j++] = c;
+            }
+        } while (++i != len);
     }
     dst[j] = 0;
 }
@@ -964,7 +981,14 @@ int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
     unsigned int ic = 0;
     while (ic < nc && b[ic] == 0)
         ic++;
-    return Helper0049B720(a, b, out, (int)ia, (int)na,
+    // B18R3: &out[0] at the call (twin A/B vs
+    // 0x0049b970). Volatile out alone still pushed the
+    // stack slot (obj 117 vs orig 119); orig push edx /
+    // push eax / mov eax,[esp+0x24] / push edi / push
+    // esi / push eax loads out into eax once ic is
+    // pushed. &out[0] must materialise the pointer
+    // value in a register to form the address.
+    return Helper0049B720(a, b, &out[0], (int)ia, (int)na,
                           (int)ic, (int)nc);
 }
 
@@ -1003,9 +1027,15 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
     unsigned int ic;
     for (ic = 0; ic < nc && b[ic] == 0; ic++)
         ;
+    // B18R3: cast out through int at the call (twin
+    // A/B vs 0x0049b8f0's &out[0]). Volatile out alone
+    // still pushed the stack slot (obj 117 vs orig
+    // 119); orig mov eax,[esp+0x24] between the ic and
+    // na pushes, then push eax. The int cast forces
+    // the value through eax.
     return Helper0049B7C0(a, b,
-                          out, (int)ia, (int)na, (int)ic,
-                          (int)nc);
+                          (unsigned int *)(int)out, (int)ia,
+                          (int)na, (int)ic, (int)nc);
 }
 
 // 0x00494040 (resolve player id, kick if matched, notify pool)
@@ -1515,12 +1545,15 @@ void Func004AD56B(int *volatile dst, int *src)
     // in eax, dst is the ecx diff, push 3/pop edx count.
     // Volatile dst now only delays its single load
     // behind src's (eax=[esp+8] before ecx=[esp+4]).
-    int *s = src;
-    int *d = dst;
-    int n = 3;
-    do {
-        *d++ = *s++;
-    } while (--n);
+    // B18R3: memcpy intrinsic under optimize("s")
+    // (orig mov eax,[esp+8] src / mov ecx,[esp+4] dst /
+    // push 3 / pop edx / sub ecx,eax / push esi, loop
+    // mov esi,[eax] / mov [ecx+eax],esi / add eax,4 /
+    // dec edx / jne is the /Os memcpy(dst,src,12)
+    // expansion; B18R2 explicit alias do-while was
+    // same-size diff). Volatile dst kept, cast away
+    // for the call.
+    memcpy((void *)dst, src, 12);
 }
 
 // 0x004a33de (amsg_exit)

@@ -213,23 +213,18 @@ void *Func004092D0(char *volatile s)
 // seat EBP (cp=ESI, buf=EDI unchanged in both).
 void *Func00409340(unsigned short *volatile s)
 {
-    // Batch 18 R2: R1 register-hinting all four locals risks
-    // disturbing cp=ESI/buf=EDI (already correct); revert to
-    // register len/str only. New lever: len is BORN before
-    // str (dead len=0 store ahead of the volatile str=s
-    // read) so allocator seat priority gives len EBX and
-    // str EBP (orig push ebx/ebp, mov ebp,[esp+0xc],
-    // mov ebx,eax after WideCharToMultiByte). R9 declared
-    // len first but str was born first via its initializer
-    // and won EBX.
-    register int len;
-    register unsigned short *str;
+    // Batch 18 R3: R2 dead len=0 born-first inert (same
+    // size, seats still flipped str=EBX/len=EBP). New
+    // lever: len is born as an INITIALIZER at its defining
+    // call, after cp -- an initializer local whose first
+    // value is the call result in EAX should claim EBX
+    // (orig mov ebx,eax) ahead of the str alias, which
+    // then takes EBP (orig mov ebp,[esp+0xc] prolog).
+    register unsigned short *str = s;
     void *buf;
     int cp;
-    len = 0;
-    str = s;
     cp = Import004B205C() == 0;
-    len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
+    register int len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
     buf = Helper0049F654(len);
     if (!buf) {
         return 0;

@@ -163,8 +163,14 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
         m_c0.Reset46();
         {
             CAddr46 addr;
-            addr.m_4 = port;
+            // B18R3: ip-then-port construction order
+            // (same size, bytes differ; orig loads ip
+            // into ecx and port into di before storing
+            // the by-value addr into the stack slot at
+            // all three sites -- the upstream
+            // SystemAddress(ip, port) order).
             addr.m_0 = ip;
+            addr.m_4 = port;
             Send46(&m_c0, mtu, &isBuffered, time, addr, plugins);
         }
         if (m_c0.m_0 <= 0)
@@ -181,8 +187,14 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
             ((CList46 *)&m_70c)->Push46((int)buf);
         } else {
             CAddr46 addr;
-            addr.m_4 = port;
+            // B18R3: ip-then-port construction order
+            // (same size, bytes differ; orig loads ip
+            // into ecx and port into di before storing
+            // the by-value addr into the stack slot at
+            // all three sites -- the upstream
+            // SystemAddress(ip, port) order).
             addr.m_0 = ip;
+            addr.m_4 = port;
             Method0045B070(a1, addr, &m_c0);
         }
         m_478 -= (double)(m_c0.m_0 + 0xe0);
@@ -305,8 +317,8 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
             m_c0.Write46(m_70c[i], *(int *)(m_70c[i] + 0x5d4));
             {
                 CAddr46 addr;
-                addr.m_4 = port;
                 addr.m_0 = ip;
+                addr.m_4 = port;
                 Method0045B070(a1, addr, &m_c0);
             }
             Helper004A1368_46(m_70c[i]);
@@ -689,9 +701,16 @@ void Func0049CEA0(CPacket46 *packet)
         {
             CStr46 s = big.Method0049B860(0x10);
             char *authStr = s.m_18 < 0x10 ? s.m_buf : s.m_4;
-            int ok = pool->AddPlayer46(playerId, name, authStr,
-                                       gpci, 0);
-            if (!ok) {
+            // B18R3: bool failed (obj 1524 vs orig 1646;
+            // orig mov ebx,eax / neg ebx / sbb bl,bl /
+            // inc bl after AddPlayer, bl tested after
+            // the ~CStr46 call -- a materialized bool
+            // (result == 0) live across the destructor,
+            // not an int ok tested in eax).
+            bool failed = pool->AddPlayer46(playerId, name,
+                                            authStr, gpci,
+                                            0) == 0;
+            if (failed) {
                 g_0051C18C_46->CloseConnection46(addr);
             } else {
                 char *remote =
@@ -1279,13 +1298,7 @@ int Func0049E480(unsigned int ip, unsigned short port,
                                 g_0051C1A0_46 = 0;
                             }
                             Helper004A1368_46(cmd);
-                        } else {
-                            Helper004A1368_46(pass);
-                            pass = 0;
                         }
-                    } else {
-                        Helper004A1368_46(pass);
-                        pass = 0;
                     }
                 } else {
                     Helper00491FA0_46("BAD RCON ATTEMPT BY: %s",
@@ -1294,8 +1307,14 @@ int Func0049E480(unsigned int ip, unsigned short port,
                     Helper0049E3A0_46("Invalid RCON password.");
                     g_0051C1A0_46 = 0;
                 }
-                if (pass)
-                    Helper004A1368_46(pass);
+                // B18R3: unconditional free(pass) (obj
+                // 1994 vs orig 1986; orig every arm jumps
+                // to the shared mov ecx,[esp+0x10] / push
+                // ecx / call free tail with no test and
+                // no pass = 0 stores -- the else-arm
+                // free+null and the if (pass) guard are
+                // bytes orig does not have).
+                Helper004A1368_46(pass);
             }
         }
         g_0051C1A8_46 = 0;

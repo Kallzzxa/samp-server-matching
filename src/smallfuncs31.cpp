@@ -672,12 +672,14 @@ void CUnk0045B070::Wrap(int a1, int a2, int a3, CArg0045B070 *a4)
         // st(0), 264; volatile pins the spill/reload
         // across the call, the cast adds the fst dword
         // materialisation on the dead spill slot).
-        // B18R2: no d/limit locals -- cast+call inline
-        // (orig fstp qword spill / call / fld qword /
-        // fst dword same slot / fcompp, limit stays in
-        // st(1); named d+limit locals, volatile or plain,
-        // all missed at 260-264 vs orig 266).
-        if ((float)(m_470 / m_718) > Method0045AFE0()) {
+        // B18R3: ratio spilled through a struct member
+        // (orig fstp qword [esp+8] / call / fld qword /
+        // fst dword same slot / fcompp, frame 0xc;
+        // B18R2 cast+call inline was 260 vs orig 266,
+        // named/volatile d+limit locals 260-264).
+        struct CRatio0045B070 { double m_0; } ratio;
+        ratio.m_0 = m_470 / m_718;
+        if ((float)ratio.m_0 > Method0045AFE0()) {
             return;
         }
     }
@@ -729,7 +731,13 @@ void CUnk0045B3F0::Wrap(CPair0045B3F0 *v)
         // lea ecx,[ecx] / ebp=m_0[src].m_0 stored, m_0 kept
         // in eax for m_4; R6 field-form reused eax and
         // reloaded m_0, 215 vs orig 214).
-        for (unsigned int i = 0; i < m_c; i++) {
+        // B18R3: do-while form (orig xor ecx,ecx / test
+        // eax,eax / jbe exit / push ebp / lea ecx,[ecx]
+        // pad / head; B18R2 for+register f0 was 215 vs
+        // orig 214).
+        unsigned int i = 0;
+        if (m_c) {
+        do {
             unsigned int src = (m_4 + i) % m_c;
             // R9: both fields loaded before either store
             // (orig push ebp / ebp=m_0[src].m_0 / store /
@@ -747,6 +755,7 @@ void CUnk0045B3F0::Wrap(CPair0045B3F0 *v)
             register int f0 = m_0[src].m_0;
             buf[i].m_0 = f0;
             buf[i].m_4 = m_0[src].m_4;
+        } while (++i < m_c);
         }
         m_8 = m_c;
         m_4 = 0;
@@ -836,7 +845,11 @@ void CUnk0045CA80::Wrap(CVal0045CA80 v, unsigned int idx)
 struct CElem0045D840 {
     unsigned char m_0;
     char _pad[3];
-    int m_4;
+    // B18R3: volatile count (orig reloads e->m_4 every
+    // inner iteration -- mov eax,[esi+4] / inc eax /
+    // cmp edi,eax -- plus the initial edx load/test;
+    // B18R2 field form cached it, 244 vs orig 251).
+    volatile int m_4;
     char _pad2[0xd0 - 8];
     void *m_d0[1];
 };
@@ -1525,11 +1538,16 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
     } else {
         memcpy(dst + 2 + padCount, src, len);
     }
-    *(dst + 1) = pad;
+    // B18R3: p1 pointer local reused for the ctx call
+    // (orig lea edi,[ebp+1] after the merge / mov
+    // [edi],al / push edi; B18R2 *(dst+1) store with
+    // dst+1 recomputed for the call, same size).
+    unsigned char *p1 = dst + 1;
+    *p1 = pad;
     for (i = 0; i < padCount; i++) {
         dst[2 + i] = Helper0045AF90();
     }
-    ctx.Method0044E170(dst + 1, len + padCount + 1);
+    ctx.Method0044E170(p1, len + padCount + 1);
     {
         // R9: header byte reuses pad (orig mov dl,al /
         // shl dl,4 / xor dl,al; R8 hi local took cl).
@@ -1570,7 +1588,13 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     ctx.m_0 = 0xd971;
     ctx.m_2 = 0xce6d;
     ctx.m_4 = 0x58bf;
-    if (s && len >= 8 && len % 8 == 0) {
+    unsigned char h;
+    // B18R3: goto-fail single exit (orig jz/jl/jnz all
+    // to the xor al,al tail, success tails duplicated;
+    // B18R2 nested-if was 255 vs orig 254).
+    if (!s || len < 8 || len % 8 != 0) {
+        goto fail;
+    }
     for (; i < len; i += 8) {
         Method004639C0(&s[i], &s[i + 4]);
     }
@@ -1585,9 +1609,9 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         *out = outLen;
         ctx.Method0044E170(s + 1, outLen + i + 1);
     }
-    unsigned char h = (unsigned char)ctx.m_8;
+    h = (unsigned char)ctx.m_8;
     if ((unsigned char)((h << 4) ^ h) != hdr) {
-        return 0;
+        goto fail;
     }
     if (s == dst) {
         Helper004A0850(dst, s + i + 2, *out);
@@ -1595,7 +1619,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         memcpy(dst, s + i + 2, *out);
     }
     return 1;
-    }
+fail:
     return 0;
 }
 

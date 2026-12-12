@@ -782,6 +782,7 @@ void Fill00469990(int *dst, int *end, int *src)
 struct CUnk0040BA20 {
     char _pad[0x58];
     volatile long long m_value;
+    long long __fastcall SetValue(long long value, ...);
 };
 
 // B18: variadic __fastcall FREE function, dummy second arg
@@ -804,19 +805,28 @@ struct CUnk0040BA20 {
 // ECX=self is unproducible in plain VC7.1 C++).
 // COORDINATOR units.csv: ?SetValue0040BA20@@YA_JPAUCUnk0040BA20@@H_JZZ
 // -> ?SetValue0040BA20@@YI_JPAUCUnk0040BA20@@H_J@Z
-long long __fastcall SetValue0040BA20(CUnk0040BA20 *self,
-                                      int dummy,
-                                      long long value)
+// B18R3: variadic __fastcall MEMBER form.  The free
+// variadic __fastcall was ignored (cdecl, self on stack)
+// and the non-variadic member/free forms leave ret 8;
+// the untested combination is a member: VC7.1 may keep
+// this in ECX for a member even when variadic, while
+// the ellipsis forces caller cleanup (plain ret) --
+// exactly the caller shape at 0x447f82 (push high/low,
+// mov ecx,esi, call, no cleanup).  Body unchanged.
+// COORDINATOR units.csv: ?SetValue0040BA20@@YI_JPAUCUnk0040BA20@@H_J@Z
+// -> member symbol, confirm mangling from obj
+// (expected ?SetValue@CUnk0040BA20@@QI_J_JZZ)
+long long CUnk0040BA20::SetValue(long long value, ...)
 {
     if (value >= -1) {
-        self->m_value = value;
+        m_value = value;
     }
-    return self->m_value;
+    return m_value;
 }
 
 long long Anchor0040BA20(CUnk0040BA20 *self, long long value)
 {
-    return SetValue0040BA20(self, 0, value);
+    return self->SetValue(value);
 }
 
 // 0x0046fdc0
@@ -916,10 +926,20 @@ struct CUnk00493310 {
     CVal00493310 m_a[4096];
     CVal00493310 m_b[4096];
     int m_1c000;
-    void Clear();
+    CUnk00493310();
 };
 
-void CUnk00493310::Clear()
+// B18R3: this is a CONSTRUCTOR, not Clear().  Sole caller
+// 0x4936bf: push 0x1c004 / call operator new / mov ecx,eax
+// / call 0x493310 / store EAX as the object pointer.
+// That forces this live in EAX for the implicit return
+// (orig mov eax,ecx first, EAX untouched), freeing ECX
+// for the zero register and pushing the count into ESI
+// -- the allocation every Clear() form missed (obj 49
+// vs orig 38).  Body unchanged from B18R2.
+// COORDINATOR units.csv: ?Clear@CUnk00493310@@QAEXXZ
+// -> ??0CUnk00493310@@QAE@XZ
+CUnk00493310::CUnk00493310()
 {
     // Round 8: single cursor over m_b with p[-4096] for
     // m_a (R7 two cursors obj 63 vs orig 38: base+offset

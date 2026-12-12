@@ -37,6 +37,9 @@
 // so VC7.1 register allocation at the call sites is steered the
 // same way).  Under /Ob1 they are not inlined.
 
+#include <string.h>
+#pragma intrinsic(memcpy)
+
 struct COptimum {
     unsigned int Price;       // 0x00
     unsigned int State;       // 0x04
@@ -394,6 +397,26 @@ static __inline unsigned char *GetData(CLzmaEnc *p)
 // offsets the gain, or frame growth shifts every slot
 // displacement the wrong way if obj's missing slot is
 // a different variable.
+//
+// Batch 18 round 3 (obj 4438 vs orig 4548, -110, /Ob1):
+// the reps rotation is upstream's two memcpy calls, not
+// index loops.  Orig 0x48ce4b-0x48ce85: reps[0] =
+// Backs[backPrev], then rep movsd of backPrev dwords
+// from &Backs[0] to &reps[1] (0x48ce6e, skipped when
+// backPrev == 0 via the jc at 0x48ce5a), then rep movsd
+// of 4-(backPrev+1) dwords from &Backs[backPrev+1] to
+// &reps[backPrev+1] (0x48ce83, skipped when backPrev+1
+// >= 4) -- exactly intrinsic memcpy expansion of the
+// SDK shape.  The two for loops here strength-reduce to
+// a leaner pointer walk; that rotation block is ~106 B
+// in orig and is the missing chunk.  Expected +40..+90
+// (two guarded rep-movsd expansions with their lea/cmp
+// scaffolding, less the loop bodies they replace),
+// landing ~4478-4528; the else-branch explicit copy
+// and the optCur Backs loop stay (orig shows explicit
+// loads/stores there, 0x48ce87 / 0x48cea3).  Round-1/2
+// volatile levers kept for the same reason as in
+// big_401c90: slot intent, size is not byte identity.
 unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                         unsigned int *backRes)
 {
@@ -669,11 +692,15 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                     state = g_004BF16C[state];
                 }
                 if (backPrev < kNumReps) {
+                    // upstream SDK shape: two memcpy calls
+                    // (orig rep movsd at 0x48ce6e/0x48ce83)
                     reps[0] = p->optimum[posPrev].Backs[backPrev];
-                    for (i = 1; i <= backPrev; i++)
-                        reps[i] = p->optimum[posPrev].Backs[i - 1];
-                    for (i = backPrev + 1; i < kNumReps; i++)
-                        reps[i] = p->optimum[posPrev].Backs[i];
+                    memcpy(&reps[1], p->optimum[posPrev].Backs,
+                           backPrev * sizeof(unsigned int));
+                    memcpy(&reps[backPrev + 1],
+                           &p->optimum[posPrev].Backs[backPrev + 1],
+                           (kNumReps - 1 - backPrev) *
+                               sizeof(unsigned int));
                 } else {
                     reps[0] = backPrev - kNumReps;
                     reps[1] = p->optimum[posPrev].Backs[0];

@@ -675,10 +675,15 @@ CUnk00468230::CUnk00468230(char *name)
 // access q[s - sub] recomputed (orig edi = s - sub
 // hoisted, [edi + ecx] with q in ecx; the R7 named off
 // local rebuilt q via lea).
-__declspec(noinline) char Helper00468C60_19(char c)
+// B18R3: int(char) signature -- orig helper returns
+// MOVSX EAX,AL (int), and callers compare only AL/DL
+// (cast to char at the call sites, already present).
+// char(char) forced byte-extension at every call
+// (obj 189 vs orig 152).
+__declspec(noinline) int Helper00468C60_19(char c)
 {
     if (c > 0x60 && c < 0x7b)
-        return (char)(c - 0x20);
+        return c - 0x20;
     return c;
 }
 
@@ -1019,11 +1024,14 @@ CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
     // only esi used -- the _TRY_BEGIN frame shape; a
     // rethrow-only catch should outline as a funclet
     // while the return temp/state-1 shape stays.
-    try {
-        return new CObj004910C0(a, b, c, d, e);
-    } catch (...) {
-        throw;
-    }
+    // B18R3: named result local, no try (try/rethrow
+    // handler outlined inline, obj 138 vs orig 114;
+    // direct return-new was 102-110, missing the
+    // result temp [ebp-0x18] + state byte 1).  The
+    // named p is that result temp; the new-expression
+    // cleanup supplies alloc temp/state 0/funclet.
+    CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
+    return p;
 }
 #pragma optimize("y", on)
 
@@ -1061,7 +1069,15 @@ struct CUnk0049AE60 {
 CIter0049AE60 CUnk0049AE60::Wrap(CIter0049AE60 first,
                                  CIter0049AE60 last)
 {
-    int off = first.m_0 == 0 ? 0 : first.m_0 - MyPtr();
+    // B18R3: buf local taken at entry (orig LEA
+    // EBX,[EDI+4] second instruction, EBX preserved
+    // across the call for the tail) and both MyPtr
+    // expansions written manually against buf; the
+    // MyPtr() form let the compiler merge/CSE the two
+    // expansions (obj 84 vs orig 95).
+    char *buf = (char *)&m_4;
+    int off = first.m_0 == 0 ? 0
+              : first.m_0 - (m_18 < 16 ? buf : m_4);
     Method00469A00(off, last.m_0 == 0 ? 0 : last.m_0 - first.m_0);
     // B18R1: explicit if/else returns so each MyPtr
     // branch carries its own lea/store/pop/ret tail
@@ -1076,7 +1092,7 @@ CIter0049AE60 CUnk0049AE60::Wrap(CIter0049AE60 first,
     // the large one, the mirror layout.
     if (m_18 >= 16)
         return CIter0049AE60(m_4 + off);
-    return CIter0049AE60((char *)&m_4 + off);
+    return CIter0049AE60(buf + off);
 }
 
 // 0x00482ec0 (remove list entries by id)
@@ -1197,6 +1213,12 @@ struct CUnk0049B060 : CUnk0049B000 {
     int m_28;
     int m_2c;
     CUnk0049B060(int a, int b);
+    // B18R3: virtual dtor declared (orig vptr store
+    // last, after m_2c/m_28, with no EH state -1 store
+    // after the temp-string free; without a virtual
+    // in the derived class obj kept the state -1
+    // store, 153 vs orig 144).
+    virtual ~CUnk0049B060();
 };
 
 extern char g_sz004C0224[];

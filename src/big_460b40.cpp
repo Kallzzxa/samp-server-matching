@@ -59,13 +59,19 @@
                                    block[(i+2)&15] ^ block[i&15],1))
 #define BLKL(i) (block[i&15] = ROL(block[(i+13)&15] ^ block[(i+8)&15] ^ \
                                    block[(i+2)&15] ^ b0,1))
-#define R1X(v,w,x,y,z,i,BLKX) z += ((w&(x^y))^y) + BLKX(i) + 0x5A827999 + ROL(v,5); \
+/* Batch-18 round-3 variants: BLK result materialized into the
+ * named local blk before the z += statement (see note below). */
+#define R1XB(v,w,x,y,z,i,BLKX) blk = BLKX(i); \
+                        z += ((w&(x^y))^y) + blk + 0x5A827999 + ROL(v,5); \
                         w = ROL(w,30);
-#define R2X(v,w,x,y,z,i,BLKX) z += (w^x^y) + BLKX(i) + 0x6ED9EBA1 + ROL(v,5); \
+#define R2XB(v,w,x,y,z,i,BLKX) blk = BLKX(i); \
+                        z += (w^x^y) + blk + 0x6ED9EBA1 + ROL(v,5); \
                         w = ROL(w,30);
-#define R3X(v,w,x,y,z,i,BLKX) z += (((w|x)&y)|(w&x)) + BLKX(i) + 0x8F1BBCDC + \
+#define R3XB(v,w,x,y,z,i,BLKX) blk = BLKX(i); \
+                        z += (((w|x)&y)|(w&x)) + blk + 0x8F1BBCDC + \
                              ROL(v,5); w = ROL(w,30);
-#define R4X(v,w,x,y,z,i,BLKX) z += (w^x^y) + BLKX(i) + 0xCA62C1D6 + ROL(v,5); \
+#define R4XB(v,w,x,y,z,i,BLKX) blk = BLKX(i); \
+                        z += (w^x^y) + blk + 0xCA62C1D6 + ROL(v,5); \
                         w = ROL(w,30);
 
 /* Mega batch 17 scheduler experiment, round 6 (permuter-style).
@@ -282,6 +288,38 @@ void SHA1::Transform(unsigned long * const state,
     unsigned long * const block = this->block;
     register unsigned long a, b, c, d, e;
     unsigned long &b0 = block[0];
+    /* Batch 18 round 3: /G7 verdict + blk local. /G7 (on
+       this row since round 1, confounded with the round-1
+       b0 reference and round-2 register/const hints) shrank
+       obj to 6989 vs orig 7195 (-206); pre-/G7 this function
+       was exact-size 7195 with ndiff 163, all same-multiset
+       xor-order swaps in the 11 S rounds. Orig asm shape is
+       blended-model, not Pentium 4: all 80 rounds end in
+       LEA reg,[z+f+const32] (81 LEA total; complex LEA is
+       exactly what the P4 model avoids), every ROL is the
+       SHL/SHR/OR expansion (192 SHL / 256 SHR / 312 OR, zero
+       ROL/ROR), 954 MOVs of stack-cache traffic, and
+       aggressive interleave of the BLK/f/ROL chains. A -206
+       selection-level shrink is not a source-fixable missing
+       chunk (adding it back in source overshoots once the
+       flag is reverted), so recommendation: REVERT /G7 on
+       this row (coordinator applies; units.csv flag /G7 ->
+       empty), expected size back to 7195. Fresh hypothesis
+       (single source change vs round 2, b0/register/const
+       kept): in the 11 S rounds only, materialize the BLK
+       result into this named local blk (R*XB macros) before
+       the z += statement. Distinct from round 6's split
+       (reload of block[i&15], re-merged, no-op) and round
+       5's preload temp t (+2, cascade): orig already adds
+       the BLK value from a stack-cache slot (e.g. round 19
+       store [esp+0x50], add ebp,[esp+0x50]), so giving that
+       slot a source identity is the one materialization
+       shape not yet tried, and it changes the disp0 term's
+       consumer from the add tree to a plain assignment.
+       Expected: size 7195 after flag revert (or +2 like
+       round 5 if blk gets its own slot -- then revert blk
+       and this is a permuter wall at ndiff ~163). */
+    unsigned long blk;
 
     /* Copy buffer to block */
     memcpy(block, buffer, 64);
@@ -313,12 +351,12 @@ void SHA1::Transform(unsigned long * const state,
     R1(e,a,b,c,d,16);
     R1(d,e,a,b,c,17);
     R1(c,d,e,a,b,18);
-    R1X(b,c,d,e,a,19,BLKF);
+    R1XB(b,c,d,e,a,19,BLKF);
     R2(a,b,c,d,e,20);
     R2(e,a,b,c,d,21);
     R2(d,e,a,b,c,22);
     R2(c,d,e,a,b,23);
-    R2X(b,c,d,e,a,24,BLKS);
+    R2XB(b,c,d,e,a,24,BLKS);
     R2(a,b,c,d,e,25);
     R2(e,a,b,c,d,26);
     R2(d,e,a,b,c,27);
@@ -326,15 +364,15 @@ void SHA1::Transform(unsigned long * const state,
     R2(b,c,d,e,a,29);
     R2(a,b,c,d,e,30);
     R2(e,a,b,c,d,31);
-    R2X(d,e,a,b,c,32,BLKL);
+    R2XB(d,e,a,b,c,32,BLKL);
     R2(c,d,e,a,b,33);
     R2(b,c,d,e,a,34);
-    R2X(a,b,c,d,e,35,BLKF);
+    R2XB(a,b,c,d,e,35,BLKF);
     R2(e,a,b,c,d,36);
     R2(d,e,a,b,c,37);
     R2(c,d,e,a,b,38);
     R2(b,c,d,e,a,39);
-    R3X(a,b,c,d,e,40,BLKS);
+    R3XB(a,b,c,d,e,40,BLKS);
     R3(e,a,b,c,d,41);
     R3(d,e,a,b,c,42);
     R3(c,d,e,a,b,43);
@@ -342,15 +380,15 @@ void SHA1::Transform(unsigned long * const state,
     R3(a,b,c,d,e,45);
     R3(e,a,b,c,d,46);
     R3(d,e,a,b,c,47);
-    R3X(c,d,e,a,b,48,BLKL);
+    R3XB(c,d,e,a,b,48,BLKL);
     R3(b,c,d,e,a,49);
     R3(a,b,c,d,e,50);
-    R3X(e,a,b,c,d,51,BLKF);
+    R3XB(e,a,b,c,d,51,BLKF);
     R3(d,e,a,b,c,52);
     R3(c,d,e,a,b,53);
     R3(b,c,d,e,a,54);
     R3(a,b,c,d,e,55);
-    R3X(e,a,b,c,d,56,BLKS);
+    R3XB(e,a,b,c,d,56,BLKS);
     R3(d,e,a,b,c,57);
     R3(c,d,e,a,b,58);
     R3(b,c,d,e,a,59);
@@ -358,15 +396,15 @@ void SHA1::Transform(unsigned long * const state,
     R4(e,a,b,c,d,61);
     R4(d,e,a,b,c,62);
     R4(c,d,e,a,b,63);
-    R4X(b,c,d,e,a,64,BLKL);
+    R4XB(b,c,d,e,a,64,BLKL);
     R4(a,b,c,d,e,65);
     R4(e,a,b,c,d,66);
-    R4X(d,e,a,b,c,67,BLKF);
+    R4XB(d,e,a,b,c,67,BLKF);
     R4(c,d,e,a,b,68);
     R4(b,c,d,e,a,69);
     R4(a,b,c,d,e,70);
     R4(e,a,b,c,d,71);
-    R4X(d,e,a,b,c,72,BLKS);
+    R4XB(d,e,a,b,c,72,BLKS);
     R4(c,d,e,a,b,73);
     R4(b,c,d,e,a,74);
     R4(a,b,c,d,e,75);

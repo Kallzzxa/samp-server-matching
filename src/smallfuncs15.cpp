@@ -386,8 +386,16 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 // mov ebx,[esp+8], width reloaded in EDX, rem in EDI; obj kept
 // width in EBX and reloaded out at the end). R8 dropping the
 // register params was inert (128 both rounds).
-void Func0046D2A0(char **volatile out, int *rem, const int *s, int width)
+void Func0046D2A0(char **volatile out, int *volatile rem,
+                  const int *s, int width)
 {
+    // B18R3: volatile rem param pins rem to its stack
+    // slot (B18R2 plain rem, obj 128 vs orig 126). Orig
+    // reloads rem mov edi,[esp+0x14] after the count
+    // loop, pushing only ebx/esi/edi; plain rem is kept
+    // in a callee-saved register across the count (the
+    // extra push/pop pair).
+    // Mangling: RAPADPAHPBHH -> RAPADQAHPBHH.
     // B18R2: declaration order o, p, n matching orig
     // instruction order (ebx=out / ecx=*ebx / push esi /
     // esi=s / xor eax,eax); B18 declared n between o
@@ -660,7 +668,13 @@ int Func00470B30(void *amx, int *params)
 // 0x004715d0 (PAWN native: distance to object)
 int Func004715D0(void *amx, int *params)
 {
-    float r = 0;
+    // B18R3: single rr local seeded 0, assigned the Wrap
+    // result, returned on both paths (B18R2 separate r
+    // fail local + rr success local, obj 123 vs orig
+    // 121). Orig has one slot: mov [esp],0, overwritten
+    // by y on the success path, fstp result into the
+    // params slot; the fail path loads that same zero.
+    float rr = 0;
     CPool004715D0 *pool = g_004FC438->m_c;
     unsigned short id = (unsigned short)params[1];
     CPool004715D0::CObj004715D0 *obj;
@@ -673,14 +687,9 @@ int Func004715D0(void *amx, int *params)
         float x = *(float *)&params[2];
         float y = *(float *)&params[3];
         float z = *(float *)&params[4];
-        // R9: separate rr for the success return (orig fstp
-        // to the params slot + own load/ret, fail path loads
-        // r=0 from [esp]; plain r merged both returns, 112,
-        // volatile x/y/z overshot with fld/fstp pushes, 125).
-        float rr = obj->Wrap(x, y, z);
-        return *(int *)&rr;
+        rr = obj->Wrap(x, y, z);
     }
-    return *(int *)&r;
+    return *(int *)&rr;
 }
 
 // 0x00472fb0 (PAWN native: player time to cells)
@@ -906,20 +915,20 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
         }
     }
     CIter004827F0 p(y);
-    // B18R2: ternary return, Dinkumware _Tree::find
-    // shape (p == end() || key < p->key ? end() : p).
-    // Orig je/jc to the end block (e in the push-ecx
-    // slot) with the p copy block fallthrough first,
-    // p homed in the key slot, lea+load copy to
-    // *retptr in both blocks. B18's if/return-copy form
-    // puts the e block first; the ternary keeps the
-    // p-return fallthrough and materialises end() as
-    // the out-of-line CIter(m_4) temporary.
-    return (p.m_node == m_4 ||
-            (unsigned int)*key <
-                (unsigned int)p.m_node->m_key)
-               ? CIter004827F0(m_4)
-               : p;
+    // B18R3: inverted-condition if/return (B18R2 ternary
+    // return, obj 113 vs orig 104). Orig je/jc to the
+    // end block (e in the push-ecx slot) with the p copy
+    // block fallthrough first, p homed in the key slot,
+    // lea+load copy to *retptr in both blocks -- two
+    // distinct return locals, not one ternary temporary
+    // merged through a shared copy. Testing the success
+    // condition first keeps the p block fallthrough.
+    if (p.m_node != m_4 &&
+        (unsigned int)*key >=
+            (unsigned int)p.m_node->m_key) {
+        return p;
+    }
+    return CIter004827F0(m_4);
 }
 
 // 0x004841a0 (token class switch)
@@ -1367,20 +1376,19 @@ int Func004A3359(char *buf, const char *fmt, void *args)
 // 0x0049f768 (atol)
 long Func0049F768(const char *str)
 {
-    // B18R2: register hints on both, loc declared and
-    // seated first, s only after the loc setup (orig
+    // B18R3: s declared first but assigned only after
+    // the loc setup (B18R2 loc declared+seated first,
+    // s declared after, same size, bytes differ). Orig
     // push esi/push edi, loc=edi from the helper calls,
-    // then mov esi,[esp+0xc] for str). B18 hinted s
-    // alone before loc and the pair stayed swapped
-    // (obj loc=esi,s=edi vs orig loc=edi,s=esi);
-    // declaration order should claim edi for loc and
-    // esi for s.
+    // then mov esi,[esp+0xc] for str: s claims the
+    // first callee-saved register by declaration while
+    // loc, assigned first, takes edi.
+    register const unsigned char *s;
     register CLoc0049F768 *loc = Helper004A577D()->m_64;
     if (loc != g_004EC39C) {
         loc = Helper004A5709();
     }
-    register const unsigned char *s =
-        (const unsigned char *)str;
+    s = (const unsigned char *)str;
     for (;;) {
         int c = *s;
         int r;

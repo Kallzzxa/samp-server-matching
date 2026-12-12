@@ -225,17 +225,12 @@ int __fastcall Func0041FF10(CUnk0041FF10 *s, int flag)
     // ecx at the call). Orig test edx / mov eax,[ecx] /
     // je: db materialises in eax before the flag branch.
     CSub0041FF10 *db = s->m_0;
-    // B18R2: nested early-return layout mirroring the orig
-    // block order (flag arm first, then the s->m_c8 arm,
-    // success block last) instead of one || condition, and
-    // pz seated before the stores (orig lea edi,[ecx+0x5c]
-    // before mov [ecx+0x58],0x13 / mov byte [ecx+0x38],2).
-    if (flag) {
-        if (db->m_1e0 <= 0)
-            return 0;
-    } else if (s->m_c8 <= 0) {
+    // B18R3: one ternary i64 test (orig both arms branch
+    // straight to the success block on >0, fall into the
+    // shared xor eax fail; B18R2 nested returns obj=93 vs
+    // orig 88). pz still seated before the stores.
+    if ((flag ? db->m_1e0 : s->m_c8) <= 0)
         return 0;
-    }
     {
         char *pz = &s->m_5c[0];
         s->m_58 = 0x13; // SQLITE_CONSTRAINT
@@ -302,13 +297,16 @@ int Func00412450(CUnk00412450 *node, int flag)
         // eax,[g] / jnz else / test eax / jz else, else arm
         // stores eax with no reload). Unlock+return stays
         // duplicated per arm (orig twin epilogues).
-        // B18R2: no flag copy local (B18R1 f copy still
-        // mismatched); head loaded as its own statement
-        // before the flag test so the load can schedule
-        // between test eax,eax and the branches, else arm
-        // reusing head with no reload.
+        // B18R3: explicit gotos to the push-head arm (orig
+        // mov eax,[flag] / test eax / mov eax,[g] / jnz
+        // else / test eax / jz else; B18R2 && form same
+        // size, wrong layout). Head loaded once, reused.
         CUnk00412450 *head = g_004ED468;
-        if (!flag && head != 0) {
+        if (flag)
+            goto push_head;
+        if (!head)
+            goto push_head;
+        {
             // R9: store through an int-array member (R8 char*
             // cast still emitted add eax,0xc / mov [eax],esi,
             // obj=105 vs orig=103; orig mov [eax+0xc],esi).
@@ -323,6 +321,7 @@ int Func00412450(CUnk00412450 *node, int flag)
             Helper00407E90(lock);
             return 0;
         }
+    push_head:
         n->m_c = head;
         g_004ED468 = n;
         // R9: unlock+return duplicated in the else arm (orig
@@ -751,33 +750,50 @@ struct CUnk004170E0 {
 __int64 Func004170E0(int a, void *b)
 {
     CUnk004170E0 *s = (CUnk004170E0 *)b;
-    // R7: mask uninitialized (assigned from the first recursive
-    // call on every path that uses it; orig edi/ebx take
-    // eax/edx directly, no zeroing; obj=131 vs orig=129).
-    __int64 mask;
+    // B18R3: mask as lo/hi pair (orig or edi,eax / or
+    // ebx,edx per arm with pops interleaved; B18R2 whole-i64
+    // arm locals obj=123 vs orig 129, shared epilogue).
+    // Separate lo/hi ors should force both ors per arm.
+    struct CMask004170E0 {
+        union {
+            __int64 q;
+            struct {
+                int lo;
+                int hi;
+            };
+        };
+    };
+    CMask004170E0 mask;
     if (s == 0)
         return 0;
     if (s->m_0 == 0x98) {
         return Helper004106C0((int *)a, (int)s->m_18);
     }
-    mask = Func004170E0(a, s->m_c);
-    mask |= Func004170E0(a, s->m_8);
+    mask.q = Func004170E0(a, s->m_c);
+    {
+        CMask004170E0 r;
+        r.q = Func004170E0(a, s->m_8);
+        mask.lo |= r.lo;
+        mask.hi |= r.hi;
+    }
     // R6: plain & test (R5 != 0 gave mov al,[esi+3] / test al,8;
     // orig test byte ptr [esi+3],8).
     // B18R1: direct return per arm so each arm carries its
     // own or+epilogue like the orig (shared return gave a
     // jmp to the common epilogue: obj=131 vs orig=129).
-    // B18R2: arm result seated in its own local before the
-    // or (orig or edi,eax / mov eax,edi / pop edi / or
-    // ebx,edx interleaved epilogue per arm; B18R1 direct
-    // return expression still mismatched).
     if (s->m_3 & 8) {
-        __int64 r = Helper00410700(s->m_10, a);
-        return mask | r;
+        CMask004170E0 r;
+        r.q = Helper00410700(s->m_10, a);
+        mask.lo |= r.lo;
+        mask.hi |= r.hi;
+        return mask.q;
     }
     {
-        __int64 r = Func00417170(a, (CUnk00417170 *)s->m_10);
-        return mask | r;
+        CMask004170E0 r;
+        r.q = Func00417170(a, (CUnk00417170 *)s->m_10);
+        mask.lo |= r.lo;
+        mask.hi |= r.hi;
+        return mask.q;
     }
 }
 
@@ -812,15 +828,15 @@ CUnk004123C0 *Func004123C0(char *name)
         CUnk004123C0 *head = (CUnk004123C0 *)g_004ED468;
         node = head;
         if (head) {
-            // B18R2: for-loop with the node test at the
-            // bottom (orig name test / strcmp / advance /
-            // test edi / jnz name-test; the while+break form
-            // re-tests name at the top and lays the advance
-            // differently).
-            for (; node; node = node->m_c) {
+            // B18R3: explicit do-while (orig name test at
+            // loop top, advance, test edi / jnz name-test;
+            // B18R2 for form same size, node re-test rotated
+            // to the top).
+            do {
                 if (!name || strcmp(name, node->m_10) == 0)
                     break;
-            }
+                node = node->m_c;
+            } while (node);
         }
     }
     Helper00407E90(lock);
@@ -889,17 +905,13 @@ have:
     // B18R1: index the slot array on every access (orig
     // [esi+ebx*8+8]/[esi+ebx*8+0xc] with no slot pointer;
     // materializing pAuxData cost +5: obj=176 vs orig=171).
-    // B18R2: old value/callback seated in locals under a
-    // nested test (orig mov ecx,[esi+ebx*8+8] / test ecx /
-    // jz / mov eax,[esi+ebx*8+0xc] / test eax / jz / push
-    // ecx / call eax; B18R1 repeated indexing reloads the
-    // slot base per access).
-    if (sub->m_8[idx].m_0) {
-        void *oldVal = sub->m_8[idx].m_0;
-        void (*oldCb)(void *) = sub->m_8[idx].m_4;
-        if (oldCb)
-            oldCb(oldVal);
-    }
+    // B18R3: single && test with direct indexed accesses
+    // (orig mov ecx,[esi+ebx*8+8] / test ecx / jz / mov
+    // eax,[esi+ebx*8+0xc] / test eax / jz / push ecx /
+    // call eax; B18R2 named locals obj=176 vs orig 171,
+    // slot base materialized). CSE should keep ecx/eax.
+    if (sub->m_8[idx].m_0 && sub->m_8[idx].m_4)
+        sub->m_8[idx].m_4(sub->m_8[idx].m_0);
     sub->m_8[idx].m_0 = val;
     sub->m_8[idx].m_4 = (void (*)(void *))cbp;
     return;
@@ -969,11 +981,12 @@ int Func0041D1B0(void *a, CNode0041D1B0 *node)
                                                (char *)db + 0x114);
     }
     if (!pMod) {
-        // B18R1: rc seated before the call (orig mov esi,1
-        // after add esp,8 in the fail arm; obj one byte
-        // short at 177 vs 178).
-        rc = 1;
+        // B18R3: rc seated after the call (orig push edi /
+        // mov edi,[esp+0x18] / push fmt / call / add esp,8
+        // / mov esi,1; B18R1 rc-before-call obj=180 vs
+        // orig 178, esi live across the ErrorMsg setup).
         Helper00418B00(a, g_sz0041D1B0, (void *)zMod);
+        rc = 1;
     } else {
         zErr = 0;
         rc = Helper0041CF00(db, node, pMod, pMod->m_0->m_8,
@@ -1028,6 +1041,12 @@ void Func0041B890(CUnk0041B890 *p)
     CUnk0041B890 &s = *p;
     temp1 = s.m_4;
     temp2 = s.m_24;
+    // B18R3: pElem2 seated right after the copies, before
+    // the HashInit/HashClear calls (orig esi=temp2.m_8 from
+    // the copy load, live across both calls, test esi at
+    // loop 1; B18R2 in-loop declaration reloads the temp2
+    // slot, part of obj=207 vs orig 198).
+    CNode0041B890 *pElem2 = temp2.m_8;
     Helper00408FE0(&s.m_24);
     Helper00408FF0((char *)&s + 0x14);
     // B18R1: no pHead1 register local (R9 kept temp1.m_8 in
@@ -1038,8 +1057,7 @@ void Func0041B890(CUnk0041B890 *p)
     // jz done / body / mov esi,[esi] / test esi / jnz body,
     // with the temp1.m_8 reload only on the loop-ran path;
     // the for form re-tests at the top).
-    if (temp2.m_8) {
-        CNode0041B890 *pElem2 = temp2.m_8;
+    if (pElem2) {
         do {
             Helper00416C30(0, pElem2->m_8);
             pElem2 = pElem2->m_0;
@@ -1126,12 +1144,13 @@ int Func00416FC0(CUnk00416FC0 *s, int val, volatile int flag)
     idx = ss->m_14;
     pTerm = &ss->m_1c[idx];
     ss->m_14 = idx + 1;
-    // B18R2: tail stores in orig order (m_0, m_12 byte from
-    // the flag slot, m_14, m_4=-1; B18R1 volatile flag with
-    // m_14 before m_12 still mismatched).
+    // B18R3: tail stores in orig store order (mov [ecx],
+    // val / mov dl,flag / mov [ecx+0x14],ebp / pop ebp /
+    // mov [ecx+0x12],dl / mov [ecx+4],-1; B18R2 m_12
+    // before m_14 obj=200 vs orig 201).
     pTerm->m_0 = val;
-    pTerm->m_12 = (unsigned char)flag;
     pTerm->m_14 = ss;
+    pTerm->m_12 = (unsigned char)flag;
     pTerm->m_4 = -1;
     return idx;
 }
@@ -1319,16 +1338,24 @@ CUnk00415950 *Func00415950(void *volatile a, void *b, void *c)
     // mov edx,[esp+0x34] / mov ecx,[edx] / mov [esp+0x10],eax).
     {
         int *pi = &i;
-        for (*pi = 0; *pi < ((CUnk00415950 *)b)->m_0;
-             (*pi)++, pItem++, pOldItem++) {
-            void *pOldExpr = pOldItem->m_0;
-            pItem->m_0 = Helper00420310(db, pOldExpr, c);
-            pItem->m_4 = Helper00412A70(db, pOldItem->m_4);
-            pItem->m_8 = Helper00412A70(db, pOldItem->m_8);
-            pItem->m_c = pOldItem->m_c;
-            pItem->m_d = 0;
-            pItem->m_e = pOldItem->m_e;
-            pItem->m_10 = pOldItem->m_10;
+        // B18R3: guarded do-while (orig cmp [b],0 / mov
+        // [esp+0x10],0 / jle done, bottom cmp i,[b] / jl
+        // body; B18R2 for form obj=238 vs orig 236).
+        if (((CUnk00415950 *)b)->m_0 > 0) {
+            *pi = 0;
+            do {
+                void *pOldExpr = pOldItem->m_0;
+                pItem->m_0 = Helper00420310(db, pOldExpr, c);
+                pItem->m_4 = Helper00412A70(db, pOldItem->m_4);
+                pItem->m_8 = Helper00412A70(db, pOldItem->m_8);
+                pItem->m_c = pOldItem->m_c;
+                pItem->m_d = 0;
+                pItem->m_e = pOldItem->m_e;
+                pItem->m_10 = pOldItem->m_10;
+                (*pi)++;
+                pItem++;
+                pOldItem++;
+            } while (*pi < ((CUnk00415950 *)b)->m_0);
         }
     }
     return dst;
@@ -1542,13 +1569,16 @@ static __declspec(noinline) void Helper00414E70(int a, int b, int c, ...)
 static __declspec(noinline) void Helper00414E70B(void *v, int c,
                                                  int b, int a)
 {
-    // B18R2: parameters in real sqlite3VdbeAddOp2(p, op, p1,
-    // p2) order, forwarded identity-order to AddOp3; v is
-    // dereferenced and written after the call (real AddOp2
-    // reads p->db / p->nOp around the AddOp3 call), so v
-    // homes on the stack while op/p1/p2 take edx/ecx/eax.
+    // B18R3: a/b/c captured in eax/ecx/edx order before v is
+    // touched (B18R2 identity forward still obj=31 vs orig
+    // 26 push eax / xor eax / xor ecx / mov edx,0x78).
+    // First-use order in the clone body should steer the
+    // call-site register setups to that sequence, v stack.
+    int aa = a;
+    int bb = b;
+    int cc = c;
     if (((unsigned char *)v)[0x38])
-        Helper00414DD0((int)v, c, b, a, 0);
+        Helper00414DD0((int)v, cc, bb, aa, 0);
     ((int *)v)[0xe]++;
 }
 // Real 0x004081c0 stores: EAX=buf, ECX=a, EDX=b, c on stack.
@@ -1787,24 +1817,22 @@ static __declspec(noinline) int Helper0041FE60B(int a,
         return 0;
     if (w & 0x4000)
         Helper00407E50((void *)z);
-    // B18R2: mirror the real ValueText shape -- enc widened
-    // to an int local (real movzx edi,bl), masked copies
-    // passed on, flag itself still tested after the calls
-    // (real test bl,8 / and edi,~8 / cmp [esi+0x1f],edi), so
-    // flag takes bl as a clobbered byte argument and the
-    // wrappers emit mov eax,[esp+4] / push ebx / mov bl,N /
-    // call / pop ebx / ret.
+    // B18R3: full enc passed on to stringify (real
+    // VdbeMemStringify(pVal, enc); B18R2 passed enc&~8 and
+    // wrappers stayed 15 vs orig 14). Masking only for the
+    // final compare, flag still tested after the calls, so
+    // flag should seat in bl directly from the widened enc.
     {
         int enc = flag;
         if (b1c & 2) {
             Helper0041FE60BStringify((void *)z,
-                                      (unsigned char)(enc & ~8));
+                                      (unsigned char)enc);
             if ((flag & 8) != 0 && Helper004196B0(z) != 0)
                 return 0;
             Helper00407E90((void *)z);
         } else {
             Helper0041FE60BStringify((void *)z,
-                                      (unsigned char)(enc & ~8));
+                                      (unsigned char)enc);
         }
         if (b1f == (enc & ~8))
             return z;

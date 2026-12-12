@@ -155,7 +155,10 @@ int __fastcall Func0040E7C0(CUnk0040E7C0 *p, char c)
     if (c != 0x62) {
     // B18: op assigned in the loop condition (single
     // al load per iteration) then reloaded after it.
-    unsigned char op;
+    // B18R3: op as int (orig movzx eax,al / add eax,-0x5e
+    // / cmp 0x3a table dispatch; uchar switch obj 183
+    // vs orig 187).
+    int op;
     while ((op = p->m_0) == 0x9d || op == 0x9c) {
         p = p->m_8;
     }
@@ -278,31 +281,35 @@ __declspec(noinline) static void Func00414FB0(int op, void *a, void *b)
     if (!x) {
         return;
     }
-    switch (op) {
-    case -0x10:
-    case -0xf:
-    case -0xd:
-    case -0xc:
-    case -0xb:
-    case -0x6:
-    case -0x1:
+    // B18R3: switch on op+0x12 with remapped cases (orig
+    // add eax,0x12 / cmp 0x11 / byte+dword tables, cases
+    // pop edi/pop esi/ret each; negative-case switch
+    // obj 150 vs orig 166).
+    switch (op + 0x12) {
+    case 0x2:
+    case 0x3:
+    case 0x5:
+    case 0x6:
+    case 0x7:
+    case 0xc:
+    case 0x11:
         Helper00408130(y, x);
         return;
-    case -0x7:
+    case 0xb:
         Helper0040D690(*(int *)x, y);
         Helper0040D880((int)x, 0);
         Helper00408130(y, x);
         return;
-    case -0x5:
+    case 0xd:
         Helper0040D690((int)x, y);
         return;
-    case -0x8:
+    case 0xa:
         Helper0040D430();
         return;
-    case -0xa:
+    case 0x8:
         Helper004103D0();
         return;
-    case -0x12:
+    case 0x0:
         Helper0040D6B0(1);
         return;
     default:
@@ -384,8 +391,11 @@ static void Func004177F0(void *a, void *b, unsigned char op)
     // B18: return per case (orig pops/ret in every case,
     // push ebx/esi after the range check; break form
     // obj 284 vs orig 280).
+    // B18R3: pb dereferenced through b directly (orig
+    // eax=pa, ecx=b preserved into every case load;
+    // pb local obj 284 vs orig 280).
     CNode004177F0 *pa = ((CNode004177F0 *)a)->m_8;
-    CNode004177F0 *pb = (CNode004177F0 *)b;
+#define pb ((CNode004177F0 *)b)
     switch (op) {
     case 0xa0:
     case 0xc2:
@@ -443,6 +453,8 @@ static void Func004177F0(void *a, void *b, unsigned char op)
         return;
     }
 }
+
+#undef pb
 
 // ---- 0x00420800: eax=this (static register arg), 6 stack args,
 //      SQLite NestedParse family (CREATE TABLE / DELETE FROM
@@ -503,7 +515,10 @@ static void Func00420800(CUnk00420800 *p, int a1, int a2, int a3, int a4,
         void *x;
         void *name;
         void *g;
-    } fr;
+    // B18R3: whole frame volatile (orig stores name/g/x
+    // to the 0x10 frame and reloads them in every branch
+    // and at the tail; plain frame obj 251 vs orig 268).
+    } volatile fr;
     // R9: db assigned after flag store, call args unswapped
     // to orig order (orig ebx=p, ebp=db, edi=a1, esi=x;
     // 0x414e70 eax=a1/ecx=db/edx=0x60/stack x, 0x415110
@@ -637,12 +652,15 @@ unsigned char CUnk0044DB30::ReadCompressed(unsigned char *output,
     // B18R2: hi/lo are the dead params themselves (orig
     // byte stores to unsignedData/numberOfBitsToRead slots,
     // lea of the former for ReadBit; ref aliases obj>254).
+    // B18R3: lo byte stored through a uchar alias (orig
+    // mov byte [esp+0x18],0/0xf0; int assignment emitted
+    // dword imm stores, obj 271 vs orig 254).
     if (unsignedData) {
         unsignedData = 0;
-        numberOfBitsToRead = 0;
+        *(unsigned char *)&numberOfBitsToRead = 0;
     } else {
         unsignedData = 0xff;
-        numberOfBitsToRead = 0xf0;
+        *(unsigned char *)&numberOfBitsToRead = 0xf0;
     }
     while (byteCount > 0) {
         if (m_8 + 1 > m_0) {
@@ -912,7 +930,11 @@ __int64 Func0044E970()
     // scheduler hoisted q*1000 ahead of the remainder,
     // obj 165 vs orig 155).
     __int64 prod = *(__int64 *)&cp * 1000;
-    __int64 q = prod / g_004ED578;
+    // B18R3: quotient reuses the counter slot (orig q hi
+    // stored into the counter-hi frame slot and reloaded
+    // for q*1000, frame sub esp,8 only; separate q local
+    // obj 171 vs orig 155).
+    counter = prod / g_004ED578;
     // B18R2: t declared after q (orig ecx=counter-hi kept
     // across mul/div, ebx=uninit t-hi, ebp=q-lo; t-first
     // homed hi in esi / freq in edi,ebx).
@@ -920,7 +942,7 @@ __int64 Func0044E970()
     ((I64Parts *)&t)->lo = cp.hi;
     __int64 hiProd = t * 1000;
     __int64 r = hiProd % g_004ED578;
-    return r + q * 1000;
+    return r + counter * 1000;
 }
 
 // ---- 0x0044ec50: tree iterator advance ----
@@ -1059,8 +1081,15 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
             // the found inc), with ebp=count, esi=out and
             // found in the count arg slot.  out++ outside
             // the if kept out/count on the stack.
-            for (int i = 0; i < m_8; i++) {
-                CEntry0044FF40 *e = &m_33c[i];
+            // B18R3: explicit byte-offset induction (orig
+            // edx offset += 0xcb8, e=m_33c reloaded + edx
+            // each iteration, edi=i; &m_33c[i] strength-
+            // reduced to a walking pointer, obj 196 vs
+            // orig 213).
+            for (int i = 0, off = 0; i < m_8;
+                 i++, off += (int)sizeof(CEntry0044FF40)) {
+                CEntry0044FF40 *e =
+                    (CEntry0044FF40 *)((char *)m_33c + off);
                 if (e->m_0 && e->m_cb0 == 8) {
                     if (found < *count) {
                         out->m_0 = e->m_1;
@@ -1332,8 +1361,13 @@ void Func004511E0(unsigned int *a, unsigned int bits)
     unsigned int words = bits >> 5;
     unsigned int rem = bits & 31;
     if (words) {
-        for (int i = 7 - (int)words; i >= 0; i--) {
-            a[i + words] = a[i];
+        // B18R3: dst pointer decremented alongside i (orig
+        // lea edi,[edx+(i+words)*4] once, store [edi],
+        // sub edi,4 per iteration; a[i+words] indexing
+        // obj 210 vs orig 212).
+        unsigned int *dst = &a[7];
+        for (int i = 7 - (int)words; i >= 0; i--, dst--) {
+            *dst = a[i];
         }
         memset(a, 0, words * 4);
     }
@@ -1573,16 +1607,19 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         int f0 = ((CArg00451910 *)a2)->m_0;
         int f3 = ((CArg00451910 *)a2)->m_c;
         CId30 id;
-        id.m_0 = a6; // B18R2: orig ebx/esi=a6, word=a7, a5 pushed separately
-        id.m_4 = (unsigned short)a7;
-        return V21(a1, f3, f0, a3, a4, a5, id,
+        // B18R3: mapping from push sequence: V21(a1, f3,
+        // f0, a6, a7, a8, id(a9,(ushort)a10), a8, a9, a10,
+        // a11, a12); a3/a4/a5 unused (obj 178 vs 174).
+        id.m_0 = a9;
+        id.m_4 = (unsigned short)a10;
+        return V21(a1, f3, f0, a6, a7, a8, id,
                    a8, a9, a10, a11, a12);
     }
     {
         CId30 id;
-        id.m_0 = a6; // B18R2: orig ebx/esi=a6, word=a7, a5 pushed separately
-        id.m_4 = (unsigned short)a7;
-        return V21(a1, 0, 0, a3, a4, a5, id,
+        id.m_0 = a9;
+        id.m_4 = (unsigned short)a10;
+        return V21(a1, 0, 0, a6, a7, a8, id,
                    a8, a9, a10, a11, a12);
     }
 }
@@ -1652,13 +1689,16 @@ void Func00452E40(void *a1, int a2, int a3, int a4, int a5, void *a6,
     local1[6] = 0;
     local1[7] = 0;
     Helper004517F0(local1, a2);
-    local2[0] = ((unsigned int *)a6)[0];
-    local2[1] = ((unsigned int *)a6)[1];
+    // B18R3: mapping from stack offsets: local2 source
+    // is a4 (edi), out is a5 (esi), copy/compare source
+    // is a3; a6..a10 unused (obj 267 vs orig 275).
+    local2[0] = ((unsigned int *)a4)[0];
+    local2[1] = ((unsigned int *)a4)[1];
     local2[4] = 0;
     local2[5] = 0;
-    local2[2] = ((unsigned int *)a6)[2];
+    local2[2] = ((unsigned int *)a4)[2];
     local2[6] = 0;
-    local2[3] = ((unsigned int *)a6)[3];
+    local2[3] = ((unsigned int *)a4)[3];
     local2[7] = 0;
     Helper004528C0(local1, local2, local1);
     // B18R2: explicit limb copies (orig local4 loads
@@ -1668,15 +1708,15 @@ void Func00452E40(void *a1, int a2, int a3, int a4, int a5, void *a6,
     local4[1] = local1[1];
     local4[2] = local1[2];
     local4[3] = local1[3];
-    ((unsigned int *)a7)[0] = ((unsigned int *)a5)[0];
-    ((unsigned int *)a7)[1] = ((unsigned int *)a5)[1];
-    ((unsigned int *)a7)[2] = ((unsigned int *)a5)[2];
-    ((unsigned int *)a7)[3] = ((unsigned int *)a5)[3];
-    if (Helper00450FF0((unsigned int *)a5, local4)) {
-        Helper004510C0((unsigned int *)a7, local4);
+    ((unsigned int *)a5)[0] = ((unsigned int *)a3)[0];
+    ((unsigned int *)a5)[1] = ((unsigned int *)a3)[1];
+    ((unsigned int *)a5)[2] = ((unsigned int *)a3)[2];
+    ((unsigned int *)a5)[3] = ((unsigned int *)a3)[3];
+    if (Helper00450FF0((unsigned int *)a3, local4)) {
+        Helper004510C0((unsigned int *)a5, local4);
     } else {
-        Helper004510C0((unsigned int *)a7, local4);
-        Helper00451120((unsigned int *)a7, (unsigned int *)a6);
+        Helper004510C0((unsigned int *)a5, local4);
+        Helper00451120((unsigned int *)a5, (unsigned int *)a4);
     }
 }
 

@@ -308,6 +308,13 @@ int CUnk0049DCC0::Wrap(float t)
     // mov eax,1 between the third load and store; R1
     // flag/copy union with volatile copies still copied
     // through EAX, 2-byte diff).  Single return kept.
+    // B18R3: early return 1 in the t >= d branch (same
+    // size, byte diff).  Orig has two epilogues: mov
+    // eax,1 scheduled between the third copy load and
+    // store, then pop esi / ret 4 directly -- no mov
+    // eax,esi on that path.  That is an early return,
+    // not retval = 1 feeding a merged epilogue; it also
+    // frees EAX so the copies can go through EDX.
     unsigned char flag = m_96;
     int retval = 0;
     if (flag & 1) {
@@ -321,8 +328,8 @@ int CUnk0049DCC0::Wrap(float t)
             tmp = *(int *)&m_8a;
             *(int *)&m_3e = tmp;
             tmp = *(int *)&m_8e;
-            retval = 1;
             *(int *)&m_42 = tmp;
+            return 1;
         } else {
             float r = 1.0f / (d / t);
             m_3a = (m_86 - m_3a) * r + m_3a;
