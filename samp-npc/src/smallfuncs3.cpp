@@ -5,6 +5,7 @@
 // CI before it is recorded in samp-npc/config/matched.txt.
 #include <string.h>
 #include <stdlib.h>
+#include <new>
 
 // ---- BitStream ----
 
@@ -127,10 +128,9 @@ void CUnk00401640::Write1()
     Ensure(1);
     if ((m_0 & 7) == 0) {
         m_pc[m_0 >> 3] = 0x80;
-        m_0++;
-        return;
+    } else {
+        m_pc[m_0 >> 3] |= 0x80 >> (m_0 & 7);
     }
-    m_pc[m_0 >> 3] |= 0x80 >> (m_0 & 7);
     m_0++;
 }
 
@@ -424,11 +424,10 @@ struct CUnk00402F30 {
 void CUnk00402F30::Wrap()
 {
     char *p = *(char **)((char *)this - 0xaaa);
-    if (!p) {
-        return;
+    if (p) {
+        ((CInner00402F30 *)((char *)this - 0xdde))
+            ->Helper(*(CId00402F30 *)(p + 1));
     }
-    ((CInner00402F30 *)((char *)this - 0xdde))
-        ->Helper(*(CId00402F30 *)(p + 1));
 }
 
 // 0x00402f60
@@ -856,11 +855,8 @@ struct CUnk00404090 {
 
 void CUnk00404090::Wrap(char *s, int v)
 {
-    if (s) {
-        char c = *s;
-        if (c && v) {
-            ((CInner00404090 *)((char *)this + 0x801))->Helper(c, v, 0);
-        }
+    if (s && *s && v) {
+        ((CInner00404090 *)((char *)this + 0x801))->Helper(*s, v, 0);
     }
 }
 
@@ -869,6 +865,12 @@ void CUnk00404090::Wrap(char *s, int v)
 struct CId00404100 {
     unsigned long binaryAddress;
     unsigned short port;
+    CId00404100 &operator=(const CId00404100 &o)
+    {
+        binaryAddress = o.binaryAddress;
+        port = o.port;
+        return *this;
+    }
 };
 
 extern CId00404100 g_id00404100;
@@ -1085,15 +1087,15 @@ void CUnk0040EFF0::Set(unsigned int v)
 unsigned char __stdcall IsGreater0040DC50(unsigned short a, unsigned short b)
 {
     if (b > 0x7fff) {
-        if (a >= b - 0x7ffe && a < b) {
-            return 1;
+        if (a < b - 0x7ffe || a >= b) {
+            return 0;
         }
-        return 0;
-    }
-    if (a >= (unsigned short)(b + 0x8000) || a < b) {
         return 1;
     }
-    return 0;
+    if (a < (unsigned short)(b + 0x8000) && a >= b) {
+        return 0;
+    }
+    return 1;
 }
 
 // ---- queue clear / insert / trim (node next at a fixed offset) ----
@@ -1155,7 +1157,7 @@ void CUnk00404B20::Clear()
 struct CNode00404970 {
     char _pad[0x116];
     unsigned char m_b116;
-    CNode00404970 *m_next;
+    CNode00404970 *volatile m_next;
 };
 
 struct CUnk00404970 {
@@ -1181,7 +1183,7 @@ void CUnk00404970::Advance()
 struct CNode00404B60 {
     char _pad[0x29];
     unsigned char m_b29;
-    CNode00404B60 *m_next;
+    CNode00404B60 *volatile m_next;
 };
 
 struct CUnk00404B60 {
@@ -1309,7 +1311,7 @@ void CUnk0040E690::Push(int v)
 struct CUnk0040F3B0 {
     char _pad[0x4];
     void **m_pp4;
-    unsigned int m_count;
+    volatile unsigned int m_count;
     void *Pop();
 };
 
@@ -1319,7 +1321,7 @@ void *CUnk0040F3B0::Pop()
         return operator new(0x151);
     }
     void *p = m_pp4[m_count - 1];
-    m_count--;
+    --m_count;
     return p;
 }
 
@@ -1484,11 +1486,8 @@ extern unsigned char __stdcall GetByte00415EE0(unsigned short id);
 
 int Get0041BED0(int unused, CArg0041BED0 *p)
 {
-    if (p->m_w4 < 1000) {
-        register void **pp = g_p0041BED0->m_pp;
-        if (pp[p->m_w4]) {
-            return GetByte00415EE0(p->m_w4);
-        }
+    if (p->m_w4 < 1000 && g_p0041BED0->m_pp[p->m_w4]) {
+        return GetByte00415EE0(p->m_w4);
     }
     return 0;
 }
@@ -1509,11 +1508,8 @@ extern unsigned short __stdcall GetWord00415FD0(unsigned short id);
 
 int Get0041BFB0(int unused, CArg0041BFB0 *p)
 {
-    if (p->m_w4 < 1000) {
-        register void **pp = g_p0041BFB0->m_pp;
-        if (pp[p->m_w4]) {
-            return GetWord00415FD0(p->m_w4);
-        }
+    if (p->m_w4 < 1000 && g_p0041BFB0->m_pp[p->m_w4]) {
+        return GetWord00415FD0(p->m_w4);
     }
     return 0;
 }
@@ -1542,12 +1538,8 @@ extern int __stdcall Get00416290(unsigned short id);
 
 int Get0041C0D0(int unused, CArg0041C0D0 *p)
 {
-    if (p->m_w4 < 2000) {
-        register CPool20041C0D0 *p8 = g_p0041C0D0->m_p8;
-        register void *elem = p8->m_pp[p->m_w4];
-        if (elem) {
-            return Get00416290(p->m_w4);
-        }
+    if (p->m_w4 < 2000 && g_p0041C0D0->m_p8->m_pp[p->m_w4]) {
+        return Get00416290(p->m_w4);
     }
     return 0;
 }
@@ -1729,12 +1721,12 @@ struct CUnk0041C6A0 {
 
 void CUnk0041C6A0::Erase(CNode0041C6A0 *p)
 {
-    register CNode0041C6A0 *cur = p;
+    CNode0041C6A0 *cur = p;
     while (!cur->m_b15) {
         Erase(cur->m_p8);
-        CNode0041C6A0 *next = cur->m_p0;
-        operator delete(cur);
-        cur = next;
+        cur = cur->m_p0;
+        operator delete(p);
+        p = cur;
     }
 }
 
@@ -1751,7 +1743,7 @@ extern CObj00415CE0 *g_p00415CE0;
 void Release00415CE0()
 {
     if (g_count00415CE0 > 0 && --g_count00415CE0 == 0) {
-        register CObj00415CE0 *p = g_p00415CE0;
+        CObj00415CE0 *p = g_p00415CE0;
         if (p) {
             p->Destroy();
             operator delete(p);
@@ -1772,7 +1764,8 @@ extern CObj00415E20 *g_p00415E20;
 void Acquire00415E20()
 {
     if (++g_count00415E20 == 1) {
-        g_p00415E20 = new CObj00415E20;
+        void *mem = operator new(sizeof(CObj00415E20));
+        g_p00415E20 = mem ? new (mem) CObj00415E20 : (CObj00415E20 *)0;
     }
 }
 

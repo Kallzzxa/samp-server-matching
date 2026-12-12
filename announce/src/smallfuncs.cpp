@@ -21,7 +21,7 @@ int HeapMode00403A63()
     return 3;
 }
 
-#pragma optimize("", on)
+#pragma optimize("t", on)
 
 // 0x00405bf0
 struct CUnk00405BF0 {
@@ -274,13 +274,21 @@ extern int Other00404CB5(unsigned int size);
 
 void *Malloc00402C30(unsigned int size, int flag)
 {
-    void *p;
-    if (size > 0xffffffe0) {
-        return 0;
+    if (size <= 0xffffffe0) {
+        for (;;) {
+            void *p = Other00402BEA(size);
+            if (p) {
+                return p;
+            }
+            if (!flag) {
+                return p;
+            }
+            if (!Other00404CB5(size)) {
+                return 0;
+            }
+        }
     }
-    while (!(p = Other00402BEA(size)) && flag && Other00404CB5(size)) {
-    }
-    return p;
+    return 0;
 }
 
 // 0x00406a7e (msize)
@@ -339,12 +347,14 @@ void Free00402214(void *p)
     if (!p) {
         return;
     }
-    CRegion00403C6D *region;
-    if (g_mode00402214 == 3 && (region = Other00403C6D(p))) {
-        Other00403C98(region, p);
-    } else {
-        g_HeapFree00402214(g_heap00402214, 0, p);
+    if (g_mode00402214 == 3) {
+        CRegion00403C6D *region = Other00403C6D(p);
+        if (region) {
+            Other00403C98(region, p);
+            return;
+        }
     }
+    g_HeapFree00402214(g_heap00402214, 0, p);
 }
 
 // 0x00403a7d (heap init)

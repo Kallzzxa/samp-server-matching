@@ -128,10 +128,11 @@ struct CUnk0044DE90 {
 void CUnk0044DE90::Write1()
 {
     Ensure0044DC30(1);
-    if ((m_0 & 7) == 0) {
-        m_c[m_0 >> 3] = 0x80;
+    int pos = m_0;
+    if ((pos & 7) == 0) {
+        m_c[pos >> 3] = 0x80;
     } else {
-        m_c[m_0 >> 3] |= 0x80 >> (m_0 & 7);
+        m_c[pos >> 3] |= 0x80 >> (pos & 7);
     }
     m_0++;
 }
@@ -292,9 +293,12 @@ struct CUnk004500D0 {
 void CUnk004500D0::GetId(CId004500D0 *out, int index)
 {
     if (index >= 0 && index < m_w8 && m_p[index].m_cb0 == 8) {
-        *out = m_p[index].m_id;
+        CId004500D0 *src = &m_p[index].m_id;
+        out->binaryAddress = src->binaryAddress;
+        out->port = src->port;
     } else {
-        *out = g_id004CAC3C;
+        out->binaryAddress = g_id004CAC3C.binaryAddress;
+        out->port = g_id004CAC3C.port;
     }
 }
 
@@ -333,9 +337,12 @@ struct CUnk00450130 {
 void CUnk00450130::GetId(CId00450130 *out, int index)
 {
     if (index >= 0 && index < m_w8) {
-        *out = m_p[index].m_id;
+        CId00450130 *src = &m_p[index].m_id;
+        out->binaryAddress = src->binaryAddress;
+        out->port = src->port;
     } else {
-        *out = g_id004CAC3C_2;
+        out->binaryAddress = g_id004CAC3C_2.binaryAddress;
+        out->port = g_id004CAC3C_2.port;
     }
 }
 
@@ -1446,14 +1453,9 @@ struct CUnk00463DE0 {
 
 void CUnk00463DE0::ZeroPool()
 {
-    CElem00463DE0 *p = m_elem;
-    int i = 1024;
-    void **pp = m_pp;
-    for (; i != 0; i--) {
-        memset(p, 0, 0x21);
-        *pp = 0;
-        p++;
-        pp++;
+    for (int i = 0; i < 1024; i++) {
+        memset(&m_elem[i], 0, 0x21);
+        m_pp[i] = 0;
     }
 }
 
@@ -1468,16 +1470,12 @@ struct CUnk004645A0 {
 
 void CUnk004645A0::ZeroArrays()
 {
-    CUnk004645A0 *self = this;
-    int i = 1000;
-    void **p = self->m_pp2;
-    for (; i != 0; i--) {
-        p[-1000] = 0;
-        *p = 0;
-        p[-2000] = 0;
-        p++;
+    for (int i = 0; i < 1000; i++) {
+        m_pp1[i] = 0;
+        m_pp2[i] = 0;
+        m_pp0[i] = 0;
     }
-    self->m_2ee0 = 0;
+    m_2ee0 = 0;
 }
 
 // 0x004647e0
@@ -1586,13 +1584,11 @@ extern int __cdecl StrCmp004A12FF(const char *a, const char *b);
 
 int CUnk00465DE0::FindByName(char *name)
 {
-    unsigned short i = 0;
-    do {
-        if (i < 1000 && m_pp[i] &&
-            StrCmp004A12FF(m_name[i], name) == 0) {
+    for (unsigned short i = 0; i < 1000; i++) {
+        if (m_pp[i] && StrCmp004A12FF(m_name[i], name) == 0) {
             return 1;
         }
-    } while (++i < 1000);
+    }
     return 0;
 }
 
@@ -1606,14 +1602,10 @@ struct CUnk00466B80 {
 
 void CUnk00466B80::ZeroArrays()
 {
-    CUnk00466B80 *self = this;
-    int i = 2048;
-    void **p = self->m_pp2;
-    for (; i != 0; i--) {
-        p[-4096] = 0;
-        p[-2048] = 0;
-        *p = 0;
-        p++;
+    for (int i = 0; i < 2048; i++) {
+        m_pp0[i] = 0;
+        m_pp1[i] = 0;
+        m_pp2[i] = 0;
     }
 }
 

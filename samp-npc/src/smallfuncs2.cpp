@@ -56,11 +56,9 @@ struct CUnk004011B0 {
 
 unsigned char CUnk004011B0::ReadBit()
 {
-    if (m_data[m_8 >> 3] & (0x80 >> (m_8 & 7))) {
-        m_8++;
+    if (m_data[m_8 >> 3] & (0x80 >> (m_8++ & 7))) {
         return 1;
     }
-    m_8++;
     return 0;
 }
 
@@ -282,11 +280,8 @@ struct CUnk00401BE0 {
 
 void CUnk00401BE0::Advance()
 {
-    if (m_0) {
-        CNode00401BE0 *next = m_p8->m_p8;
-        if (next != m_p4) {
-            m_p8 = next;
-        }
+    if (m_0 && m_p8->m_p8 != m_p4) {
+        m_p8 = m_p8->m_p8;
     }
 }
 
@@ -367,12 +362,10 @@ void CUnk004196A0::Reset()
 {
     m_i7163 = 0;
     m_i8107 = 0;
-    int *p = m_c;
-    for (int i = 1000; i != 0; i--) {
-        *(int *)((char *)p - 0x810b) = 0;
-        *(int *)((char *)p - 0xfa4) = 0;
-        *p = 0;
-        p++;
+    for (int i = 0; i < 1000; i++) {
+        m_a[i] = 0;
+        m_b[i] = 0;
+        m_c[i] = 0;
     }
 }
 
@@ -1288,7 +1281,7 @@ CRegion00427AFE *FindRegion00427AFE(unsigned int p)
     return 0;
 }
 
-#pragma optimize("", on)
+#pragma optimize("t", on)
 
 // 0x00424fe8
 struct CUnk00424FE8 {

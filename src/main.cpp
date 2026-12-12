@@ -131,15 +131,15 @@ void ServerPasswordChanged()
 DWORD WINAPI ConsoleInputThread(LPVOID lpThreadParameter)
 {
     DWORD dwRead;
-    char buf[500];
+    char buf[512];
 
     while (true) {
         do {
             ReadConsoleA(GetStdHandle(STD_INPUT_HANDLE), buf, 255, &dwRead, NULL);
         } while (dwRead <= 2);
 
-        WaitForSingleObject(hConsoleExecuteEvent, INFINITE);
         buf[dwRead - 2] = '\0';
+        WaitForSingleObject(hConsoleExecuteEvent, INFINITE);
         flogprintf("Console input: %s", buf);
         pConsole->Execute(buf);
         SetEvent(hConsoleExecuteEvent);

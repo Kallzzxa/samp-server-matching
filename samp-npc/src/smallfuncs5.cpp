@@ -98,37 +98,34 @@ struct CNet0041C010 {
 };
 
 extern CNet0041C010 *g_pNet0041C010;
-extern unsigned char __stdcall Helper00416080(CArg0041C010 *p);
+extern unsigned char __stdcall Helper00416080(unsigned short id);
 
 int Wrap0041C010(int dummy, CArg0041C010 *p)
 {
-    void **pp = g_pNet0041C010->m_pp;
-    if (p->m_w4 < 1000 && pp[p->m_w4]) {
-        return (unsigned char)Helper00416080(p);
+    if (p->m_w4 < 1000 && g_pNet0041C010->m_pp[p->m_w4]) {
+        return Helper00416080(p->m_w4);
     }
     return 0;
 }
 
 // 0x0041c040
-extern unsigned char __stdcall Helper004160E0(CArg0041C010 *p);
+extern unsigned char __stdcall Helper004160E0(unsigned short id);
 
 int Wrap0041C040(int dummy, CArg0041C010 *p)
 {
-    void **pp = g_pNet0041C010->m_pp;
-    if (p->m_w4 < 1000 && pp[p->m_w4]) {
-        return (unsigned char)Helper004160E0(p);
+    if (p->m_w4 < 1000 && g_pNet0041C010->m_pp[p->m_w4]) {
+        return Helper004160E0(p->m_w4);
     }
     return 0;
 }
 
 // 0x0041c070
-extern unsigned char __stdcall Helper00416220(CArg0041C010 *p);
+extern unsigned char __stdcall Helper00416220(unsigned short id);
 
 int Wrap0041C070(int dummy, CArg0041C010 *p)
 {
-    void **pp = g_pNet0041C010->m_pp;
-    if (p->m_w4 < 1000 && pp[p->m_w4]) {
-        return (unsigned char)Helper00416220(p);
+    if (p->m_w4 < 1000 && g_pNet0041C010->m_pp[p->m_w4]) {
+        return Helper00416220(p->m_w4);
     }
     return 0;
 }
@@ -253,9 +250,10 @@ struct CArg0041C410 {
 int Wrap0041C410(int amx, CArg0041C410 *p, void *a)
 {
     if (p->m_w4 < 1000 && g_pNet0041C010->m_pp[p->m_w4]) {
+        int length = p->m_c;
         char *elem = (char *)g_pNet0041C010->m_pp +
                      p->m_w4 * 0x19 + 0xfbb;
-        return Copy0041B9A0((CArg0041B9A0 *)amx, p->m_8, elem, p->m_c);
+        return Copy0041B9A0((CArg0041B9A0 *)amx, p->m_8, elem, length);
     }
     return 0;
 }
@@ -284,7 +282,7 @@ int Get0041FB70(CArg0041FB70 *p, int index, int *out)
     }
     if ((index < p->m_18 || index >= p->m_20) && index >= 0 &&
         index < p->m_24) {
-        *out = base + index;
+        *out = index + base;
         return 0;
     }
     *out = 0;
@@ -360,12 +358,14 @@ int Alloc0041FBC0(CArg0041FBC0 *p, int n, int *out1, int *out2)
     if (!base) {
         base = (int)p->m_0 + p->m_0->m_10;
     }
-    if ((unsigned int)(p->m_20 - n * 4 - p->m_18) < 0x40) {
+    int limit = p->m_20;
+    int bytes = n * 4;
+    if ((unsigned int)(limit - bytes - p->m_18) < 0x40) {
         return 0x10;
     }
     *out1 = p->m_18;
     *out2 = p->m_18 + base;
-    p->m_18 += n * 4;
+    p->m_18 += bytes;
     return 0;
 }
 
@@ -580,9 +580,11 @@ int Copy0041E410(CArg0041E410 *p, int index, char *dst)
     } else {
         src += 4;
     }
-    while ((*dst = *src++)) {
-        dst++;
-    }
+    char c;
+    do {
+        c = *src++;
+        *dst++ = c;
+    } while (c);
     return 0;
 }
 
@@ -622,20 +624,17 @@ struct CLocal0041C260 {
 
 struct CArg0041C260 {
     char _pad[4];
-    int m_4;
-    int m_8;
-    int m_c;
+    CLocal0041C260 m_4;
 };
 
 extern void __stdcall Helper00416320(CLocal0041C260 *local);
 
 int Wrap0041C260(int dummy, CArg0041C260 *p)
 {
-    void **pp = g_pNet0041C010->m_pp;
-    if (!pp) {
+    if (!g_pNet0041C010->m_pp) {
         return 0;
     }
-    CLocal0041C260 local = *(CLocal0041C260 *)((char *)p + 4);
+    CLocal0041C260 local = p->m_4;
     Helper00416320(&local);
     return 1;
 }
@@ -653,7 +652,8 @@ extern void __stdcall Helper0040A030(CId0040B770 id, int a, int b,
 
 void __stdcall Wrap0040B770(CId0040B770 id, int a, int b)
 {
-    Helper0040A030(id, a, 0, b);
+    CId0040B770 copy = id;
+    Helper0040A030(copy, a, 0, b);
 }
 
 // 0x00421110
@@ -717,7 +717,7 @@ void *Get00421580()
         g_obj00421580.Helper();
         p = g_obj00421580.m_0;
     }
-    return 0;
+    return p;
 }
 
 // 0x00415630
@@ -773,14 +773,17 @@ struct CUnk0042A7C5 {
     int m_0;
     int m_4;
     void *m_8;
-    unsigned short m_wc;
+    union {
+        int m_c;
+        unsigned short m_wc;
+    };
 };
 
 extern void Helper0042458D(void *p);
 
 void Clear0042A7C5(CUnk0042A7C5 *p)
 {
-    if ((p->m_wc & 0x83) && (p->m_wc & 8)) {
+    if ((p->m_c & 0x83) && (p->m_c & 8)) {
         Helper0042458D(p->m_8);
         p->m_wc &= ~0x408;
         p->m_0 = 0;
@@ -874,7 +877,12 @@ extern void Helper0042A4EE(void *p);
 
 int Wrap00425486(void *p)
 {
-    void *q = Import00425486(p) ? 0 : Import00425487();
+    void *q;
+    if (Import00425486(p)) {
+        q = 0;
+    } else {
+        q = Import00425487();
+    }
     if (q) {
         Helper0042A4EE(q);
         return -1;
@@ -889,6 +897,7 @@ extern __declspec(dllimport) void __stdcall Import00427A1A(void *p);
 
 extern void Cleanup004276BE_2(int a);
 
+#pragma optimize("y", off)
 void Wrap00427A1A(int a)
 {
     void **entry = g_table00427A1A[a];
@@ -897,6 +906,7 @@ void Wrap00427A1A(int a)
     }
     Import00427A1A(entry[0]);
 }
+#pragma optimize("y", on)
 
 #pragma optimize("t", on)
 // 0x00420a40

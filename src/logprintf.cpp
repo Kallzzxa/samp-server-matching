@@ -100,8 +100,9 @@ double GetElapsedTime()
             prev = prev_counter;
         }
         __int64 delta = cur.QuadPart - prev.QuadPart;
+        double result = (double)delta / (double)perf_freq.QuadPart;
         prev_counter = cur;
-        return (double)delta / (double)perf_freq.QuadPart;
+        return result;
     } else {
         double cur_sec = (double)timeGetTime() * 0.001;
         double prev;
@@ -111,8 +112,9 @@ double GetElapsedTime()
         } else {
             prev = prev_time;
         }
+        double result = cur_sec - prev;
         prev_time = cur_sec;
-        return cur_sec - prev;
+        return result;
     }
 }
 

@@ -7,8 +7,8 @@
 #include <string.h>
 
 // 0x00401920
-#define StrIUpper(c) (((c) > '`' && (c) < '{') ? (c) - 0x20 : (c))
-#define StrIUpper2(c) (((c) > '`' && (c) < '{') ? (c) + -0x20 : (c))
+#define StrIUpper(c) (char)(((c) > '`' && (c) < '{') ? (c) - 0x20 : (c))
+#define StrIUpper2(c) (char)(((c) > '`' && (c) < '{') ? (c) + -0x20 : (c))
 
 const char *stristr(const char *szString, const char *szSubString)
 {
@@ -135,14 +135,14 @@ void CHttpClient::Process()
     char szStatus[4];
 
     int iReceived;
-    int iTotalLen;
     int iContentLen;
+    int iTotalLen;
     int iHeaderLen;
     bool bGotHeader;
     bool bGotContentLen;
 
-    iTotalLen = 0;
     iContentLen = 0;
+    iTotalLen = 0;
     bGotHeader = false;
     bGotContentLen = false;
     iHeaderLen = 0;
@@ -205,7 +205,7 @@ void CHttpClient::Process()
     closesocket(m_iSocket);
     szBuffer[iTotalLen] = '\0';
 
-    if (strncmp(szHeader, "HTTP", 4) != 0) {
+    if (memcmp(szHeader, "HTTP", 4) != 0) {
         m_iError = HTTP_ERROR_MALFORMED;
         return;
     }
@@ -290,11 +290,11 @@ void CHttpClient::SendRequest()
 {
     char szHeader[16384];
     if (m_bHasBindAddress) {
-        if (!Connect(m_Request.host, (int)m_Request.port, m_szBindAddress)) {
+        if (!Connect(m_Request.host, m_Request.port, m_szBindAddress)) {
             return;
         }
     } else {
-        if (!Connect(m_Request.host, (int)m_Request.port, NULL)) {
+        if (!Connect(m_Request.host, m_Request.port, NULL)) {
             return;
         }
     }

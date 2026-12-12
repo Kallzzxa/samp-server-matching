@@ -218,7 +218,6 @@ void CPlugins::DoAmxUnload(void *pAmx)
 }
 
 // 0x0046a5d0
-#pragma optimize("s", on)
 BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 {
     PluginData_s *pPluginData = new PluginData_s;
@@ -266,7 +265,6 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     delete pPluginData;
     return FALSE;
 }
-#pragma optimize("", on)
 
 // 0x0046a740
 void CPlugins::LoadPlugins(const char *szSearchPath)

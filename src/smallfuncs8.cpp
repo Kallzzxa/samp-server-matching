@@ -1401,22 +1401,19 @@ struct CUnk0046AF20 {
 
 int CUnk0046AF20::Wrap()
 {
-    struct {
-        int m_0;
-        int m_4;
-    } local;
-    local.m_0 = 0;
+    int retval = 0;
+    int idx;
     for (int i = 0; i < 16; i++) {
         if (m_pp[i]) {
-            if (!Helper00401710(m_pp[i], g_sz0046AF20, &local.m_4)) {
-                Helper00401C90(m_pp[i], &local.m_0, local.m_4);
-                if (!local.m_0) {
+            if (!Helper00401710(m_pp[i], g_sz0046AF20, &idx)) {
+                Helper00401C90(m_pp[i], &retval, idx);
+                if (!retval) {
                     return 0;
                 }
             }
         }
     }
-    return local.m_0;
+    return retval;
 }
 
 // 0x0046af90
@@ -1429,22 +1426,19 @@ struct CUnk0046AF90 {
 
 int CUnk0046AF90::Wrap()
 {
-    struct {
-        int m_0;
-        int m_4;
-    } local;
-    local.m_0 = 0;
+    int retval = 0;
+    int idx;
     for (int i = 0; i < 16; i++) {
         if (m_pp[i]) {
-            if (!Helper00401710(m_pp[i], g_sz0046AF90, &local.m_4)) {
-                Helper00401C90(m_pp[i], &local.m_0, local.m_4);
-                if (!local.m_0) {
+            if (!Helper00401710(m_pp[i], g_sz0046AF90, &idx)) {
+                Helper00401C90(m_pp[i], &retval, idx);
+                if (!retval) {
                     return 0;
                 }
             }
         }
     }
-    return local.m_0;
+    return retval;
 }
 
 // ---- script callbacks: single unguarded 5-arg, retval init 0 ----
