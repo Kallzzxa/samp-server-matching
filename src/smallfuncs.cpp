@@ -343,7 +343,7 @@ void CUnk0044D9B0::Free()
 
 // 0x00462940
 struct CUnk00462940 {
-    CUnk00462940();
+    CUnk00462940() throw();
     virtual ~CUnk00462940();
     void Init();
     int m_4;
@@ -358,7 +358,7 @@ struct CUnk00462940 {
 // 0x00460b10 (SHA1 state init) is called as a plain member function after
 // the vtable store: mov [ecx], vtable / call Init / mov eax, ecx.
 
-CUnk00462940::CUnk00462940()
+CUnk00462940::CUnk00462940() throw()
 {
     Init();
 }

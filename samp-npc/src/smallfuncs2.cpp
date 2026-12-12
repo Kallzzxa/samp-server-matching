@@ -280,8 +280,11 @@ struct CUnk00401BE0 {
 
 void CUnk00401BE0::Advance()
 {
-    if (m_0 && m_p8->m_p8 != m_p4) {
-        m_p8 = m_p8->m_p8;
+    if (m_0) {
+        CNode00401BE0 *next = m_p8->m_p8;
+        if (next != m_p4) {
+            m_p8 = next;
+        }
     }
 }
 
@@ -360,12 +363,14 @@ struct CUnk004196A0 {
 
 void CUnk004196A0::Reset()
 {
+    char *p = (char *)m_c;
     m_i7163 = 0;
     m_i8107 = 0;
     for (int i = 0; i < 1000; i++) {
-        m_a[i] = 0;
-        m_b[i] = 0;
-        m_c[i] = 0;
+        *(int *)(p - 0x810b) = 0;
+        *(int *)(p - 0xfa4) = 0;
+        *(int *)p = 0;
+        p += 4;
     }
 }
 
@@ -1286,13 +1291,15 @@ CRegion00427AFE *FindRegion00427AFE(unsigned int p)
 // 0x00424fe8
 struct CUnk00424FE8 {
     char _pad[0x4];
-    int m_4;
+    unsigned int m_b0 : 1;
+    unsigned int m_b1 : 1;
+    unsigned int m_b2 : 1;
 };
 
 int Check00424FE8(CUnk00424FE8 *p, int v, int unused, int *out)
 {
     int result = 1;
-    if (p->m_4 & 6) {
+    if (p->m_b1 || p->m_b2) {
         *out = v;
         result = 3;
     }

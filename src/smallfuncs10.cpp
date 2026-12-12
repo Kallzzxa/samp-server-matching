@@ -1,0 +1,1670 @@
+
+// Decompiled small self-contained functions from samp-server.exe
+// (SA-MP 0.3.DL-R1), batch 10. Class names are placeholders encoding
+// the function address; owning modules are not identified yet. Each
+// function is verified byte-identical against asm/text/func_XXXXXXXX.s
+// in CI before it is recorded in config/matched.txt.
+//
+// Families: sorted-array binary search + insert (0x45b7d0..), pool
+// notify loops, pool element delete, stream-in/out flag helpers,
+// label attach/delete, and PAWN natives with an alloca string
+// argument (Helper00403100 = amx_GetAddr, Helper004031D0 =
+// amx_StrLen, Helper00403350 = amx_GetString).
+#include <string.h>
+
+extern void *__cdecl operator new(unsigned int size);
+extern void __cdecl operator delete(void *p);
+extern void __cdecl free(void *p);
+extern void *_alloca(unsigned int size);
+extern int Helper00403100(void *amx, int addr, int *phys);
+extern int Helper004031D0(int phys, int *len);
+extern int Helper00403350(char *str, int phys, int a, int len);
+extern void Helper00491FA0(const char *fmt, ...);
+
+// Player pool reached through the global net game object: pool pointer
+// at +0x8, player pointer array at pool+0x24de4, second array at
+// pool+0x25d84, highest occupied index at pool+0x30d50.
+struct CPlayerPoolShared {
+    char _pad[0x24de4];
+    void *m_pp[1000];
+    void *m_pp2[1000];
+    char _pad3[0x30d50 - 0x25d84 - 4000];
+    int m_highest;
+};
+
+struct CNetGameShared {
+    void *m_0;
+    void *m_4;
+    CPlayerPoolShared *m_8;
+    void *m_c;
+    void *m_10;
+    void *m_14;
+    char _pad[0x28 - 0x18];
+    void *m_28;
+    char _pad2[0x40 - 0x2c];
+    void *m_40;
+};
+
+extern CNetGameShared *g_pNetGame;
+extern void *g_pConsole;
+
+// 0x0045b7d0
+extern int Helper0045B000(void *key, void *elem);
+
+struct CUnk0045B7D0 {
+    int *m_arr;
+    int m_count;
+    int Find(void *key, unsigned char *found);
+};
+
+int CUnk0045B7D0::Find(void *key, unsigned char *found)
+{
+    if (!m_count) {
+        *found = 0;
+        return 0;
+    }
+    int lo = 0;
+    int hi = m_count - 1;
+    int mid = (lo + hi + 1) / 2;
+    for (;;) {
+        int r = Helper0045B000(key, &m_arr[mid]);
+        if (!r) {
+            *found = 1;
+            return mid;
+        }
+        if (r > 0) {
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;
+        }
+        mid = (hi - lo) / 2 + lo;
+        if (lo > hi) {
+            break;
+        }
+    }
+    *found = 0;
+    return lo;
+}
+
+// 0x0045c620
+extern int Helper0045BDC0(void *key, void *elem);
+
+struct CUnk0045C620 {
+    int *m_arr;
+    int m_count;
+    int Find(void *key, unsigned char *found);
+};
+
+int CUnk0045C620::Find(void *key, unsigned char *found)
+{
+    if (!m_count) {
+        *found = 0;
+        return 0;
+    }
+    int lo = 0;
+    int hi = m_count - 1;
+    int mid = (lo + hi + 1) / 2;
+    for (;;) {
+        int r = Helper0045BDC0(key, &m_arr[mid]);
+        if (!r) {
+            *found = 1;
+            return mid;
+        }
+        if (r > 0) {
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;
+        }
+        mid = (hi - lo) / 2 + lo;
+        if (lo > hi) {
+            break;
+        }
+    }
+    *found = 0;
+    return lo;
+}
+
+// 0x0045c790
+extern int Helper0045B860(void *key, void *elem);
+
+struct CUnk0045C790 {
+    int *m_arr;
+    int m_count;
+    int Find(void *key, unsigned char *found);
+};
+
+int CUnk0045C790::Find(void *key, unsigned char *found)
+{
+    if (!m_count) {
+        *found = 0;
+        return 0;
+    }
+    int lo = 0;
+    int hi = m_count - 1;
+    int mid = (lo + hi + 1) / 2;
+    for (;;) {
+        int r = Helper0045B860(key, &m_arr[mid]);
+        if (!r) {
+            *found = 1;
+            return mid;
+        }
+        if (r > 0) {
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;
+        }
+        mid = (hi - lo) / 2 + lo;
+        if (lo > hi) {
+            break;
+        }
+    }
+    *found = 0;
+    return lo;
+}
+
+// 0x00462e50
+extern int Helper00462DE0(void *key, void *elem);
+
+struct CUnk00462E50 {
+    struct CElem00462E50 { int m_0; int m_4; } *m_arr;
+    int m_count;
+    int Find(void *key, unsigned char *found);
+};
+
+int CUnk00462E50::Find(void *key, unsigned char *found)
+{
+    if (!m_count) {
+        *found = 0;
+        return 0;
+    }
+    int lo = 0;
+    int hi = m_count - 1;
+    int mid = (lo + hi + 1) / 2;
+    for (;;) {
+        int r = Helper00462DE0(key, &m_arr[mid]);
+        if (!r) {
+            *found = 1;
+            return mid;
+        }
+        if (r > 0) {
+            lo = mid + 1;
+        } else {
+            hi = mid - 1;
+        }
+        mid = (hi - lo) / 2 + lo;
+        if (lo > hi) {
+            break;
+        }
+    }
+    *found = 0;
+    return lo;
+}
+
+// 0x0045c580
+struct CUnk0045C580 {
+    void *m_arr;
+    int m_count;
+    int Search(void *key, unsigned char *found);
+    void Append(int value);
+    void InsertAt(int value, int pos);
+    int Insert(void *key, int *value);
+};
+
+int CUnk0045C580::Insert(void *key, int *value)
+{
+    unsigned char found;
+    int pos = Search(key, &found);
+    if (found) {
+        return -1;
+    }
+    if (pos >= m_count) {
+        Append(*value);
+        return m_count - 1;
+    }
+    InsertAt(*value, pos);
+    return pos;
+}
+
+// 0x0045c6b0
+struct CUnk0045C6B0 {
+    void *m_arr;
+    int m_count;
+    int Search(void *key, unsigned char *found);
+    void Append(int value);
+    void InsertAt(int value, int pos);
+    int Insert(void *key, int *value);
+};
+
+int CUnk0045C6B0::Insert(void *key, int *value)
+{
+    unsigned char found;
+    int pos = Search(key, &found);
+    if (found) {
+        return -1;
+    }
+    if (pos >= m_count) {
+        Append(*value);
+        return m_count - 1;
+    }
+    InsertAt(*value, pos);
+    return pos;
+}
+
+// 0x0045d7a0
+struct CUnk0045D7A0 {
+    void *m_arr;
+    int m_count;
+    int Search(void *key, unsigned char *found);
+    void Append(int value);
+    void InsertAt(int value, int pos);
+    int Insert(void *key, int *value);
+};
+
+int CUnk0045D7A0::Insert(void *key, int *value)
+{
+    unsigned char found;
+    int pos = Search(key, &found);
+    if (found) {
+        return -1;
+    }
+    if (pos >= m_count) {
+        Append(*value);
+        return m_count - 1;
+    }
+    InsertAt(*value, pos);
+    return pos;
+}
+
+// 0x0049eeb0
+#pragma pack(push, 1)
+struct CElem0049EEB0 {
+    char _pad[0x29];
+    int m_29;
+    int m_2d;
+    int m_31;
+    int m_35;
+    char _pad3[0x3d - 0x35 - 4];
+};
+#pragma pack(pop)
+
+struct CUnk0049EEB0 {
+    CElem0049EEB0 m_elem[1];
+    int Find(char *name);
+    int Create(char *name);
+    int Wrap(char *name, int value, int force);
+};
+
+int CUnk0049EEB0::Wrap(char *name, int value, int force)
+{
+    int idx = Find(name);
+    if (idx < 0) {
+        idx = Create(name);
+        if (idx < 0) {
+            return 0;
+        }
+    }
+    CElem0049EEB0 *e = &m_elem[idx];
+    if (!force && e->m_29) {
+        return 0;
+    }
+    e->m_29 = 1;
+    e->m_2d = 1;
+    e->m_31 = value;
+    return 1;
+}
+
+// 0x0049efb0
+#pragma pack(push, 1)
+struct CElem0049EFB0 {
+    char _pad[0x29];
+    int m_29;
+    int m_2d;
+    int m_31;
+    int m_35;
+    char _pad3[0x3d - 0x35 - 4];
+};
+#pragma pack(pop)
+
+struct CUnk0049EFB0 {
+    CElem0049EFB0 m_elem[1];
+    int Find(char *name);
+    int Create(char *name);
+    int Wrap(char *name, int value, int force);
+};
+
+int CUnk0049EFB0::Wrap(char *name, int value, int force)
+{
+    int idx = Find(name);
+    if (idx < 0) {
+        idx = Create(name);
+        if (idx < 0) {
+            return 0;
+        }
+    }
+    CElem0049EFB0 *e = &m_elem[idx];
+    if (!force && e->m_29) {
+        return 0;
+    }
+    e->m_29 = 1;
+    e->m_2d = 3;
+    e->m_35 = value;
+    return 1;
+}
+
+// 0x00468ee0
+unsigned char Func00468EE0(char *s)
+{
+    for (; *s; s++) {
+        char c = *s;
+        if (c >= '0' && c <= '9') {
+            continue;
+        }
+        if (c >= 'A' && c <= 'Z') {
+            continue;
+        }
+        if (c >= 'a' && c <= 'z') {
+            continue;
+        }
+        if (c == ']' || c == '[' || c == '_' || c == '$' || c == '=' ||
+            c == '(' || c == ')' || c == '@' || c == '.') {
+            continue;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+// 0x00468370
+extern int __stdcall Helper0049F1B8(void *p, char *s, int len, int a);
+
+struct CUnk00468370 {
+    void *m_0;
+    int m_4;
+    unsigned char Wrap(char *s);
+};
+
+unsigned char CUnk00468370::Wrap(char *s)
+{
+    if (Helper0049F1B8(m_0, s, (int)strlen(s), 0) < 0) {
+        m_4 = 4;
+        return 0;
+    }
+    return 1;
+}
+
+// 0x00469080
+extern int Helper00468F70(char *s);
+
+void Func00469080(char *s)
+{
+    int changed;
+    char *p;
+    do {
+        changed = 0;
+        p = s;
+        if (*p) {
+            for (;;) {
+                if (Helper00468F70(p) != -1) {
+                    strcpy(p, p + 8);
+                    changed = 1;
+                } else {
+                    p++;
+                }
+                if (!*p) {
+                    break;
+                }
+            }
+        }
+    } while (changed);
+    *p = 0;
+}
+
+// 0x0045cb80
+extern void __stdcall Helper004A18A8(void *p, int a, int count, void *dtor);
+extern char g_sz0045CB80[];
+
+struct CUnk0045CB80 {
+    char *m_0;
+    int m_4;
+    unsigned int m_8;
+    void Wrap(unsigned char flag);
+};
+
+void CUnk0045CB80::Wrap(unsigned char flag)
+{
+    if (!m_8) {
+        return;
+    }
+    if (m_8 > 0x200 && !flag) {
+        if (m_0) {
+            Helper004A18A8(m_0, 4, *(int *)(m_0 - 4), g_sz0045CB80);
+            operator delete(m_0 - 4);
+        }
+        m_8 = 0;
+        m_0 = 0;
+    }
+    m_4 = 0;
+}
+
+// 0x00465e40
+struct CElem00465E40 {
+    char _pad[0x53d];
+    unsigned char m_flag[1];
+    void Helper(int id);
+};
+
+struct CUnk00465E40 {
+    char _pad[0x24de4];
+    void *m_pp[1000];
+    CElem00465E40 *m_pp2[1000];
+    char _pad3[0x30d50 - 0x25d84 - 4000];
+    int m_highest;
+    void Wrap(int id);
+};
+
+void CUnk00465E40::Wrap(int id)
+{
+    int highest = m_highest;
+    if (highest < 0) {
+        return;
+    }
+    for (unsigned short i = 0; i <= highest; i++) {
+        if (!m_pp[i]) {
+            continue;
+        }
+        if (id >= 2000) {
+            continue;
+        }
+        CElem00465E40 *e = m_pp2[i];
+        if (!e->m_flag[id]) {
+            continue;
+        }
+        e->Helper(id);
+    }
+}
+
+// 0x00465f00
+struct CElem00465F00 {
+    char _pad[0x28dd];
+    unsigned char m_flag[1];
+    void Helper(int id);
+};
+
+struct CUnk00465F00 {
+    char _pad[0x24de4];
+    void *m_pp[1000];
+    CElem00465F00 *m_pp2[1000];
+    char _pad3[0x30d50 - 0x25d84 - 4000];
+    int m_highest;
+    void Wrap(int id);
+};
+
+void CUnk00465F00::Wrap(int id)
+{
+    int highest = m_highest;
+    if (highest < 0) {
+        return;
+    }
+    for (unsigned short i = 0; i <= highest; i++) {
+        if (!m_pp[i]) {
+            continue;
+        }
+        if (id >= 1000) {
+            continue;
+        }
+        CElem00465F00 *e = m_pp2[i];
+        if (!e->m_flag[id]) {
+            continue;
+        }
+        e->Helper(id);
+    }
+}
+
+// 0x00465ea0
+struct CElem00465EA0 {
+    char _pad[0x155];
+    unsigned char m_flag[1];
+    void Helper(int id);
+};
+
+struct CUnk00465EA0 {
+    char _pad[0x24de4];
+    void *m_pp[1000];
+    CElem00465EA0 *m_pp2[1000];
+    char _pad3[0x30d50 - 0x25d84 - 4000];
+    int m_highest;
+    void Wrap(int id);
+};
+
+void CUnk00465EA0::Wrap(int id)
+{
+    int highest = m_highest;
+    if (highest < 0) {
+        return;
+    }
+    for (unsigned short i = 0; i <= highest; i++) {
+        if (i == id) {
+            continue;
+        }
+        if (!m_pp[i]) {
+            continue;
+        }
+        CElem00465EA0 *e = m_pp2[i];
+        if (!e) {
+            continue;
+        }
+        if (id >= 1000) {
+            continue;
+        }
+        if (!e->m_flag[id]) {
+            continue;
+        }
+        e->Helper(id);
+    }
+}
+
+// 0x0049cd20
+struct CUnk0049CD20 {
+    int m_arr[100];
+    void Helper(int arg, int *buf);
+    int Wrap(int arg);
+};
+
+int CUnk0049CD20::Wrap(int arg)
+{
+    int buf[200];
+    Helper(arg, buf);
+    memcpy(m_arr, buf, 400);
+    for (int i = 100; i < 200; i++) {
+        if (buf[i]) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// 0x0044ded0
+struct CUnk0044DED0 {
+    int m_0;
+    int m_4;
+    int m_8;
+    char *m_c;
+    void Align();
+    unsigned char Wrap(char *dst, int bits);
+};
+
+unsigned char CUnk0044DED0::Wrap(char *dst, int bits)
+{
+    if (bits <= 0) {
+        return 0;
+    }
+    Align();
+    if (m_8 + bits * 8 > m_0) {
+        return 0;
+    }
+    memcpy(dst, m_c + (m_8 >> 3), bits);
+    m_8 += bits * 8;
+    return 1;
+}
+
+// 0x0044de00
+struct CUnk0044DE00 {
+    int m_0;
+    int m_4;
+    int m_8;
+    char *m_c;
+    unsigned char Helper(char *dst, int bits, int a);
+    unsigned char Wrap(char *dst, int bytes);
+};
+
+unsigned char CUnk0044DE00::Wrap(char *dst, int bytes)
+{
+    if (m_8 & 7) {
+        return Helper(dst, bytes * 8, 1);
+    }
+    if (m_8 + bytes * 8 > m_0) {
+        return 0;
+    }
+    memcpy(dst, m_c + (m_8 >> 3), bytes);
+    m_8 += bytes * 8;
+    return 1;
+}
+
+// 0x0045b930
+struct CUnk0045B930 {
+    int m_0;
+    int m_4;
+    unsigned short m_arr[1];
+};
+
+unsigned char __stdcall Func0045B930(CUnk0045B930 *p, unsigned short key,
+                                     int *out)
+{
+    int lo = 0;
+    int hi = p->m_4 - 1;
+    int mid = (lo + hi + 1) / 2;
+    for (;;) {
+        if (key == p->m_arr[mid]) {
+            *out = mid;
+            return 1;
+        }
+        if (key < p->m_arr[mid]) {
+            hi = mid - 1;
+        } else {
+            lo = mid + 1;
+        }
+        mid = (hi - lo) / 2 + lo;
+        if (lo > hi) {
+            break;
+        }
+    }
+    *out = lo;
+    return 0;
+}
+
+// 0x00483690
+#pragma pack(push, 1)
+struct CUnk00483690 {
+    char _pad[0xc2];
+    char m_buf[0x43];
+    char _pad2[0x2f91 - 0xc2 - 0x43];
+    int m_2f91;
+    int Wrap(void *src);
+};
+#pragma pack(pop)
+
+int CUnk00483690::Wrap(void *src)
+{
+    void *pool = g_pNetGame->m_c;
+    if (!pool) {
+        return 0;
+    }
+    unsigned short id = *(unsigned short *)src;
+    if (id >= 2000) {
+        return 0;
+    }
+    if (!*(void **)((char *)pool + id * 4 + 0x2014)) {
+        return 0;
+    }
+    if (id >= 2000) {
+        return 0;
+    }
+    if (!*(void **)((char *)pool + id * 4 + 0x3f54)) {
+        return 0;
+    }
+    memcpy(m_buf, src, 0x43);
+    m_2f91 = 1;
+    return 1;
+}
+
+// 0x00463f80
+struct CElem00463F80 {
+    char _pad[0x14dd];
+    unsigned char m_flag[1];
+    void Helper(int id);
+    void Helper2(int id);
+};
+
+void __stdcall Func00463F80(int id)
+{
+    CPlayerPoolShared *pool = g_pNetGame->m_8;
+    if (!pool) {
+        return;
+    }
+    for (int i = 0; i < 1000; i++) {
+        if (!pool->m_pp[i]) {
+            continue;
+        }
+        CElem00463F80 *e = (CElem00463F80 *)pool->m_pp2[i];
+        if (!e) {
+            continue;
+        }
+        if ((unsigned short)id >= 1024) {
+            continue;
+        }
+        if (!e->m_flag[(unsigned short)id]) {
+            continue;
+        }
+        e->Helper(id);
+    }
+}
+
+// 0x00463ff0
+struct CElem00463FF0 {
+    char _pad[0x14dd];
+    unsigned char m_flag[1];
+    void Helper(int id);
+    void Helper2(int id);
+};
+
+void __stdcall Func00463FF0(int id)
+{
+    CPlayerPoolShared *pool = g_pNetGame->m_8;
+    if (!pool) {
+        return;
+    }
+    for (int i = 0; i < 1000; i++) {
+        if (!pool->m_pp[i]) {
+            continue;
+        }
+        CElem00463FF0 *e = (CElem00463FF0 *)pool->m_pp2[i];
+        if (!e) {
+            continue;
+        }
+        if ((unsigned short)id >= 1024) {
+            continue;
+        }
+        if (!e->m_flag[(unsigned short)id]) {
+            continue;
+        }
+        e->Helper(id);
+            e->Helper2(id);
+    }
+}
+
+// 0x004657b0
+struct CElem004657B0 {
+    void Helper();
+};
+
+struct CUnk004657B0 {
+    int Wrap(unsigned short id);
+};
+
+int CUnk004657B0::Wrap(unsigned short id)
+{
+    if (id >= 2000) {
+        return 0;
+    }
+    if (!*(void **)((char *)this + id * 4 + 0xf44340)) {
+        return 0;
+    }
+    CElem004657B0 *e =
+        *(CElem004657B0 **)((char *)this + id * 4 + 0xf46280);
+    if (!e) {
+        return 0;
+    }
+    *(void **)((char *)this + id * 4 + 0xf44340) = 0;
+    e->Helper();
+    operator delete(e);
+    *(void **)((char *)this + id * 4 + 0xf46280) = 0;
+    return 1;
+}
+
+// 0x00464810
+struct CElem00464810 {
+    void Helper();
+};
+
+struct CUnk00464810 {
+    char _pad[0xfa0];
+    void *m_pp[1000];
+    CElem00464810 *m_pp2[1000];
+    void UpdateHighest();
+    int Wrap(unsigned short id);
+};
+
+int CUnk00464810::Wrap(unsigned short id)
+{
+    if (id >= 1000) {
+        return 0;
+    }
+    if (!m_pp[id]) {
+        return 0;
+    }
+    CElem00464810 *e = m_pp2[id];
+    if (!e) {
+        return 0;
+    }
+    e->Helper();
+    operator delete(e);
+    m_pp[id] = 0;
+    m_pp2[id] = 0;
+    UpdateHighest();
+    return 1;
+}
+
+// 0x00489a70
+extern int __stdcall Helper0046D000(int id, int a, int flag);
+
+struct CScript00489A70 {
+    void Helper(int id, int a, int flag);
+};
+
+#pragma pack(push, 1)
+struct CUnk00489A70 {
+    char _pad[0x64];
+    unsigned short m_w64;
+    char _pad2[0xf6 - 0x64 - 2];
+    unsigned char m_bf6;
+    char _pad3[0x10a - 0xf6 - 1];
+    unsigned char m_b10a;
+    void Wrap(unsigned short id, unsigned char flag);
+};
+#pragma pack(pop)
+
+void CUnk00489A70::Wrap(unsigned short id, unsigned char flag)
+{
+    if (flag == m_b10a) {
+        return;
+    }
+    m_b10a = flag;
+    m_bf6 = flag != 0;
+    CScript00489A70 *script = (CScript00489A70 *)g_pNetGame->m_0;
+    if (!script) {
+        return;
+    }
+    if (!g_pNetGame->m_4) {
+        return;
+    }
+    if (!Helper0046D000(id, m_w64, flag)) {
+        script->Helper(id, m_w64, m_b10a);
+    }
+}
+
+// 0x00483a20
+struct CPool00483A20 {
+    void Helper(int id, int a);
+};
+
+struct CScript00483A20 {
+    void Helper(int id, int a);
+};
+
+#pragma pack(push, 1)
+struct CUnk00483A20 {
+    char _pad[0x53d];
+    unsigned char m_flag[1];
+    char _pad2[0x2cc9 - 0x53d - 1];
+    int m_count;
+    char _pad3[0x2d53 - 0x2cc9 - 4];
+    unsigned short m_w2d53;
+    char _pad4[0x30b5 - 0x2d53 - 2];
+    unsigned char m_b30b5;
+    void Wrap(int id);
+};
+#pragma pack(pop)
+
+void CUnk00483A20::Wrap(int id)
+{
+    if (!m_flag[id]) {
+        return;
+    }
+    ((CPool00483A20 *)g_pNetGame->m_c)->Helper(id, m_w2d53);
+    m_flag[id] = 0;
+    m_count--;
+    if (g_pNetGame->m_4) {
+        ((CScript00483A20 *)g_pNetGame->m_4)->Helper(id, m_w2d53);
+    }
+    if (g_pNetGame->m_0) {
+        ((CScript00483A20 *)g_pNetGame->m_0)->Helper(id, m_w2d53);
+    }
+}
+
+// 0x00483c10
+struct CPool00483C10 {
+    void Helper(int id, int a);
+};
+
+struct CScript00483C10 {
+    void Helper(int id, int a);
+};
+
+#pragma pack(push, 1)
+struct CUnk00483C10 {
+    char _pad[0x155];
+    unsigned char m_flag[1];
+    char _pad2[0x2cc5 - 0x155 - 1];
+    int m_count;
+    char _pad3[0x2d53 - 0x2cc5 - 4];
+    unsigned short m_w2d53;
+    char _pad4[0x30b5 - 0x2d53 - 2];
+    unsigned char m_b30b5;
+    void Wrap(int id);
+};
+#pragma pack(pop)
+
+void CUnk00483C10::Wrap(int id)
+{
+    if (!g_pNetGame->m_8) {
+        return;
+    }
+    if (!m_flag[id]) {
+        return;
+    }
+    ((CPool00483C10 *)g_pNetGame->m_8)->Helper(id, m_w2d53);
+    m_flag[id] = 0;
+    m_count--;
+    if (g_pNetGame->m_4) {
+        ((CScript00483C10 *)g_pNetGame->m_4)->Helper(id, m_w2d53);
+    }
+    if (g_pNetGame->m_0) {
+        ((CScript00483C10 *)g_pNetGame->m_0)->Helper(id, m_w2d53);
+    }
+}
+
+// 0x00483df0
+struct CPool00483DF0 {
+    void Helper(int id, int a);
+};
+
+struct CScript00483DF0 {
+    void Helper(int id, int a);
+};
+
+#pragma pack(push, 1)
+struct CUnk00483DF0 {
+    char _pad[0x28dd];
+    unsigned char m_flag[1];
+    char _pad2[0x2cd9 - 0x28dd - 1];
+    int m_count;
+    char _pad3[0x2d53 - 0x2cd9 - 4];
+    unsigned short m_w2d53;
+    char _pad4[0x30b5 - 0x2d53 - 2];
+    unsigned char m_b30b5;
+    void Wrap(int id);
+};
+#pragma pack(pop)
+
+void CUnk00483DF0::Wrap(int id)
+{
+    if (m_b30b5) {
+        return;
+    }
+    if (!g_pNetGame->m_28) {
+        return;
+    }
+    if (m_count > 0x32) {
+        return;
+    }
+    ((CPool00483DF0 *)g_pNetGame->m_28)->Helper(id, m_w2d53);
+    m_flag[id]++;
+    m_count++;
+    if (g_pNetGame->m_4) {
+        ((CScript00483DF0 *)g_pNetGame->m_4)->Helper(id, m_w2d53);
+    }
+    if (g_pNetGame->m_0) {
+        ((CScript00483DF0 *)g_pNetGame->m_0)->Helper(id, m_w2d53);
+    }
+}
+
+// 0x00483b80
+struct CPool00483B80 {
+    void Helper(int id, int a);
+};
+
+struct CScript00483B80 {
+    void Helper(int id, int a);
+};
+
+#pragma pack(push, 1)
+struct CUnk00483B80 {
+    char _pad[0x155];
+    unsigned char m_flag[1];
+    char _pad2[0x2cc5 - 0x155 - 1];
+    int m_count;
+    char _pad3[0x2d53 - 0x2cc5 - 4];
+    unsigned short m_w2d53;
+    char _pad4[0x30b5 - 0x2d53 - 2];
+    unsigned char m_b30b5;
+    void Wrap(int id);
+};
+#pragma pack(pop)
+
+void CUnk00483B80::Wrap(int id)
+{
+    if (m_b30b5) {
+        return;
+    }
+    if (!g_pNetGame->m_8) {
+        return;
+    }
+    if (m_flag[id]) {
+        return;
+    }
+    if (m_count > 200) {
+        return;
+    }
+    ((CPool00483B80 *)g_pNetGame->m_8)->Helper(id, m_w2d53);
+    m_flag[id]++;
+    m_count++;
+    if (g_pNetGame->m_4) {
+        ((CScript00483B80 *)g_pNetGame->m_4)->Helper(id, m_w2d53);
+    }
+    if (g_pNetGame->m_0) {
+        ((CScript00483B80 *)g_pNetGame->m_0)->Helper(id, m_w2d53);
+    }
+}
+
+// 0x00483e70
+struct CPool00483E70 {
+    void Helper(int id, int a);
+};
+
+struct CScript00483E70 {
+    void Helper(int id, int a);
+};
+
+#pragma pack(push, 1)
+struct CUnk00483E70 {
+    char _pad[0x28dd];
+    unsigned char m_flag[1];
+    char _pad2[0x2cd9 - 0x28dd - 1];
+    int m_count;
+    char _pad3[0x2d53 - 0x2cd9 - 4];
+    unsigned short m_w2d53;
+    char _pad4[0x30b5 - 0x2d53 - 2];
+    unsigned char m_b30b5;
+    void Wrap(int id);
+};
+#pragma pack(pop)
+
+void CUnk00483E70::Wrap(int id)
+{
+    if (!g_pNetGame->m_28) {
+        return;
+    }
+    ((CPool00483E70 *)g_pNetGame->m_28)->Helper(id, m_w2d53);
+    m_flag[id] = 0;
+    m_count--;
+    if (g_pNetGame->m_4) {
+        ((CScript00483E70 *)g_pNetGame->m_4)->Helper(id, m_w2d53);
+    }
+    if (g_pNetGame->m_0) {
+        ((CScript00483E70 *)g_pNetGame->m_0)->Helper(id, m_w2d53);
+    }
+}
+
+// 0x00487f60
+#pragma pack(push, 1)
+struct CElem00487F60 {
+    char m_buf[0x21];
+};
+#pragma pack(pop)
+
+struct CUnk00487F60 {
+    char _pad[0x8400];
+    void *m_pp[1024];
+    void Helper(int id);
+    int Wrap(unsigned short id);
+};
+
+int CUnk00487F60::Wrap(unsigned short id)
+{
+    if (id >= 1024) {
+        return 0;
+    }
+    if (!m_pp[id]) {
+        return 0;
+    }
+    CElem00487F60 *e =
+        (CElem00487F60 *)((char *)this + id * 0x21);
+    if (*(void **)e) {
+        free(*(void **)e);
+    }
+    Helper(id);
+    memset(e, 0, 0x21);
+    m_pp[id] = 0;
+    return 1;
+}
+
+// 0x00464180
+extern void __stdcall Helper00463FF0(int id);
+
+#pragma pack(push, 1)
+struct CElem00464180 {
+    char _pad[8];
+    int m_8;
+    int m_c;
+    int m_10;
+    char _pad2[0x1f - 0x10 - 4];
+    unsigned short m_word;
+};
+#pragma pack(pop)
+
+struct CUnk00464180 {
+    void *m_pp[1024];
+    CElem00464180 m_elem[1];
+    int Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int a5);
+};
+
+int CUnk00464180::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int a5)
+{
+    if (a1 >= 1024) {
+        return 0;
+    }
+    if (!m_pp[a1]) {
+        return 0;
+    }
+    void *pool = g_pNetGame->m_c;
+    if (!pool) {
+        return 0;
+    }
+    if (a2 >= 2000) {
+        return 0;
+    }
+    if (!*(void **)((char *)pool + a2 * 4 + 0x2014)) {
+        return 0;
+    }
+    CElem00464180 *e = (CElem00464180 *)((char *)this + a1 * 0x21 + 0x1000);
+    e->m_word = a2;
+    e->m_8 = a3;
+    e->m_c = a4;
+    e->m_10 = a5;
+    Helper00463FF0(a1);
+    return 1;
+}
+
+// 0x004640f0
+extern void __stdcall Helper00463FF0(int id);
+
+#pragma pack(push, 1)
+struct CElem004640F0 {
+    char _pad[8];
+    int m_8;
+    int m_c;
+    int m_10;
+    char _pad2[0x1d - 0x10 - 4];
+    unsigned short m_word;
+};
+#pragma pack(pop)
+
+struct CUnk004640F0 {
+    void *m_pp[1024];
+    CElem004640F0 m_elem[1];
+    int Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int a5);
+};
+
+int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int a5)
+{
+    if (a1 >= 1024) {
+        return 0;
+    }
+    if (!m_pp[a1]) {
+        return 0;
+    }
+    void *pool = g_pNetGame->m_8;
+    if (!pool) {
+        return 0;
+    }
+    if (a2 >= 1000) {
+        return 0;
+    }
+    if (!*(void **)((char *)pool + a2 * 4 + 0x24de4)) {
+        return 0;
+    }
+    CElem004640F0 *e = (CElem004640F0 *)((char *)this + a1 * 0x21 + 0x1000);
+    e->m_word = a2;
+    e->m_8 = a3;
+    e->m_c = a4;
+    e->m_10 = a5;
+    Helper00463FF0(a1);
+    return 1;
+}
+
+// 0x00464210
+extern void __stdcall Helper00463F80(int id);
+
+#pragma pack(push, 1)
+struct CElem00464210 {
+    char m_buf[0x21];
+};
+#pragma pack(pop)
+
+struct CUnk00464210 {
+    void *m_pp[1024];
+    void *m_elem;
+    int Wrap(unsigned short id);
+};
+
+int CUnk00464210::Wrap(unsigned short id)
+{
+    if (id >= 1024) {
+        return 0;
+    }
+    if (!m_pp[id]) {
+        return 0;
+    }
+    CElem00464210 *e =
+        (CElem00464210 *)((char *)this + id * 0x21 + 0x1000);
+    if (*(void **)e) {
+        free(*(void **)e);
+    }
+    Helper00463F80(id);
+    memset(e, 0, 0x21);
+    m_pp[id] = 0;
+    return 1;
+}
+
+// 0x004677d0
+struct CElem004677D0 {
+    char _pad[0x82];
+    unsigned char m_b82;
+    void Helper();
+};
+
+struct CUnk004677D0 {
+    char _pad[0x2014];
+    void *m_pp[2000];
+    CElem004677D0 *m_pp2[2000];
+    void UpdateHighest();
+    int Wrap(unsigned short id);
+};
+
+int CUnk004677D0::Wrap(unsigned short id)
+{
+    if (id >= 2000) {
+        return 0;
+    }
+    if (!m_pp[id]) {
+        return 0;
+    }
+    CElem004677D0 *e = m_pp2[id];
+    if (!e) {
+        return 0;
+    }
+    ((unsigned char *)this)[(unsigned char)(e->m_b82 + 0x70)]--;
+    m_pp[id] = 0;
+    if (e) {
+        e->Helper();
+        operator delete(e);
+    }
+    m_pp2[id] = 0;
+    UpdateHighest();
+    return 1;
+}
+
+// 0x004656c0
+struct CElem004656C0 {
+    void Helper();
+};
+
+struct CUnk004656C0 {
+    CElem004656C0 *m_arr[1];
+    int Wrap(unsigned short a1, unsigned short a2);
+};
+
+int CUnk004656C0::Wrap(unsigned short a1, unsigned short a2)
+{
+    if (!*(void **)((char *)this + a1 * 4 + 0x7a1200)) {
+        return 0;
+    }
+    int idx = (a2 + 1001) * 2000 + a1;
+    CElem004656C0 *e = m_arr[idx];
+    if (!e) {
+        return 0;
+    }
+    m_arr[a2 * 2000 + a1] = 0;
+    e->Helper();
+    operator delete(e);
+    m_arr[idx] = 0;
+    for (int i = 0; i < 1000; i++) {
+        if (m_arr[i * 2000 + a1]) {
+            return 1;
+        }
+    }
+    *(void **)((char *)this + a1 * 4 + 0x7a1200) = 0;
+    return 1;
+}
+
+// 0x004658c0
+struct CElem004658C0 {
+    int m_0;
+    int m_4;
+    int m_8;
+    int m_c;
+    int m_10;
+};
+
+struct CUnk004658C0 {
+    CElem004658C0 m_elem[4096];
+    int m_used[4096];
+    int m_arr2[4096];
+    void Helper();
+    int Wrap(int a1, int a2, int a3, int a4, int a5, int a6);
+};
+
+int CUnk004658C0::Wrap(int a1, int a2, int a3, int a4, int a5, int a6)
+{
+    int i;
+    for (i = 0; i < 4096; i++) {
+        if (!m_used[i]) {
+            break;
+        }
+    }
+    if (i == 4096) {
+        return -1;
+    }
+    m_elem[i].m_0 = a1;
+    m_elem[i].m_4 = a2;
+    m_elem[i].m_8 = a3;
+    m_elem[i].m_c = a4;
+    m_elem[i].m_10 = a5;
+    m_used[i] = 1;
+    m_arr2[i] = a6;
+    Helper();
+    return i;
+}
+
+// 0x00465960
+struct CElem00465960 {
+    char _pad[0x18dd];
+    unsigned char m_flag[1];
+    void Helper(int id);
+};
+
+struct CUnk00465960 {
+    char _pad[0x14000];
+    int m_used[4096];
+    int m_arr2[4096];
+    void Helper();
+    int Wrap(int id);
+};
+
+int CUnk00465960::Wrap(int id)
+{
+    if (id >= 4096) {
+        return 0;
+    }
+    if (!m_used[id]) {
+        return 0;
+    }
+    CPlayerPoolShared *pool = g_pNetGame->m_8;
+    if (pool) {
+        for (int i = 0; i < 1000; i++) {
+            if (!pool->m_pp[i]) {
+                continue;
+            }
+            CElem00465960 *e = (CElem00465960 *)pool->m_pp2[i];
+            if (!e) {
+                continue;
+            }
+            if (!e->m_flag[id]) {
+                continue;
+            }
+            e->Helper(id);
+        }
+    }
+    m_used[id] = 0;
+    m_arr2[id] = 0;
+    Helper();
+    return 1;
+}
+
+// 0x004707e0
+struct CPool004707E0 {
+    int Helper(int a1, int a2, int a3, int a4, int a5, int a6);
+};
+
+int Func004707E0(void *amx, int *params)
+{
+    int v[3];
+    v[0] = params[3];
+    v[1] = params[4];
+    v[2] = params[5];
+    CPool004707E0 *pool = (CPool004707E0 *)g_pNetGame->m_10;
+    if (!pool) {
+        return 0;
+    }
+    return pool->Helper(params[1], params[2], v[0], v[1], v[2],
+                         params[6]) != -1;
+}
+
+// 0x004891e0
+#pragma pack(push, 1)
+struct CElem004891E0 {
+    char _pad[0x39];
+    void *m_39;
+};
+#pragma pack(pop)
+
+struct CUnk004891E0 {
+    CElem004891E0 m_elem[1];
+    int Find(char *name);
+    void UpdateHighest();
+    int Wrap(char *name);
+};
+
+int CUnk004891E0::Wrap(char *name)
+{
+    int idx = Find(name);
+    if (idx < 0) {
+        return 0;
+    }
+    CElem004891E0 *e = &m_elem[idx];
+    if (e->m_39) {
+        free(e->m_39);
+    }
+    memset(e, 0, 0x3d);
+    *(void **)((char *)this + idx * 4 + 0xbea0) = 0;
+    UpdateHighest();
+    return 1;
+}
+
+// 0x0049f0a0
+#pragma pack(push, 1)
+struct CElem0049F0A0 {
+    char _pad[0x39];
+    void *m_39;
+};
+#pragma pack(pop)
+
+struct CUnk0049F0A0 {
+    CElem0049F0A0 m_elem[1];
+    int Find(char *name);
+    void UpdateHighest();
+    int Wrap(char *name);
+};
+
+int CUnk0049F0A0::Wrap(char *name)
+{
+    int idx = Find(name);
+    if (idx < 0) {
+        return 0;
+    }
+    CElem0049F0A0 *e = &m_elem[idx];
+    if (e->m_39) {
+        free(e->m_39);
+    }
+    memset(e, 0, 0x3d);
+    *(void **)((char *)this + idx * 4 + 0x1dc90) = 0;
+    UpdateHighest();
+    return 1;
+}
+
+// 0x0046fd00
+extern char g_buf0046FD00[];
+extern int Helper0046FCA0(int *params, int value);
+extern int Helper0046D680(char *buf, int size, int a, int *p1, int *p2,
+                           int *idx);
+
+char *Func0046FD00(void *amx, int *params, int idx, int *out)
+{
+    memset(g_buf0046FD00, 0, 0x1000);
+    int r = Helper0046FCA0(params, params[idx]);
+    idx++;
+    *out = Helper0046D680(g_buf0046FD00, 0xfff, r, params, params, &idx);
+    return g_buf0046FD00;
+}
+
+// 0x004501a0
+struct CSub004501A0 {
+    int m_0;
+    void Helper1();
+    void Helper2();
+    void Write(void *data, unsigned int size);
+};
+
+struct CUnk004501A0 {
+    char _pad[0x120];
+    CSub004501A0 m_sub;
+    char _pad2[0x34c - 0x120 - 4];
+    CSub004501A0 m_sub2;
+    void Wrap(void *data, unsigned int size);
+};
+
+void CUnk004501A0::Wrap(void *data, unsigned int size)
+{
+    m_sub2.Helper1();
+    m_sub.Helper2();
+    if (data && size > 0) {
+        m_sub.Write(data, size);
+    }
+    m_sub2.Helper2();
+}
+
+// 0x004630c0
+struct CUnk004630C0 {
+    char _pad[0xc];
+    int m_c;
+    unsigned char Check(void *key);
+    int Helper(int a);
+    int Search(void *key, unsigned char *found);
+    void InsertAt(void *key, int pos);
+    int Wrap(void *key);
+};
+
+int CUnk004630C0::Wrap(void *key)
+{
+    if (Check(key)) {
+        return Helper(m_c) + 4;
+    }
+    unsigned char found;
+    int pos = Search(key, &found);
+    InsertAt(key, pos);
+    return Helper(pos) + 4;
+}
+
+// 0x00477550
+struct CConsole00477550 {
+    int Helper(char *str);
+};
+
+int Func00477550(void *amx, int *params)
+{
+    char *str = 0;
+    int len;
+    Helper00403100(amx, params[1], &params[1]);
+    Helper004031D0(params[1], &len);
+    if (len > 0) {
+        str = (char *)_alloca(len + 1);
+        if (str) {
+            Helper00403350(str, params[1], 0, len + 1);
+        }
+    }
+
+    return ((CConsole00477550 *)g_pConsole)->Helper(str);
+
+}
+
+// 0x004775c0
+struct CConsole004775C0 {
+    unsigned char Helper(char *str);
+};
+
+int Func004775C0(void *amx, int *params)
+{
+    char *str = 0;
+    int len;
+    Helper00403100(amx, params[1], &params[1]);
+    Helper004031D0(params[1], &len);
+    if (len > 0) {
+        str = (char *)_alloca(len + 1);
+        if (str) {
+            Helper00403350(str, params[1], 0, len + 1);
+        }
+    }
+
+    return (unsigned char)((CConsole004775C0 *)g_pConsole)->Helper(str);
+
+}
+
+// 0x00473090
+extern char g_sz00473090[];
+
+int Func00473090(void *amx, int *params)
+{
+    char *str = 0;
+    int len;
+    Helper00403100(amx, params[1], &params[1]);
+    Helper004031D0(params[1], &len);
+    if (len > 0) {
+        str = (char *)_alloca(len + 1);
+        if (str) {
+            Helper00403350(str, params[1], 0, len + 1);
+        }
+    }
+
+    Helper00491FA0(g_sz00473090, str);
+    return 0;
+
+}
+
+// 0x00473d50
+struct CConsole00473D50 {
+    void Helper(char *str);
+};
+
+int Func00473D50(void *amx, int *params)
+{
+    char *str = 0;
+    int len;
+    Helper00403100(amx, params[1], &params[1]);
+    Helper004031D0(params[1], &len);
+    if (len > 0) {
+        str = (char *)_alloca(len + 1);
+        if (str) {
+            Helper00403350(str, params[1], 0, len + 1);
+        }
+    }
+
+    ((CConsole00473D50 *)g_pConsole)->Helper(str);
+    return 1;
+
+}
+
+// 0x00471c40
+extern char g_buf00471C40[];
+extern void Helper00495CC0(void *net, int a, char *buf);
+
+int Func00471C40(void *amx, int *params)
+{
+    char *str = 0;
+    int len;
+    Helper00403100(amx, params[2], &params[2]);
+    Helper004031D0(params[2], &len);
+    if (len > 0) {
+        str = (char *)_alloca(len + 1);
+        if (str) {
+            Helper00403350(str, params[2], 0, len + 1);
+        }
+    }
+
+    Helper00495CC0(g_pNetGame, params[1], g_buf00471C40);
+    return 1;
+
+}
+
+// 0x004774c0
+struct CConsole004774C0 {
+    int Helper(char *str, int a);
+};
+extern int Helper0046FCB0(void *amx, int a, int r);
+
+int Func004774C0(void *amx, int *params)
+{
+    char *str = 0;
+    int len;
+    Helper00403100(amx, params[1], &params[1]);
+    Helper004031D0(params[1], &len);
+    if (len > 0) {
+        str = (char *)_alloca(len + 1);
+        if (str) {
+            Helper00403350(str, params[1], 0, len + 1);
+        }
+    }
+
+    int r = ((CConsole004774C0 *)g_pConsole)->Helper(str, params[3]);
+    return Helper0046FCB0(amx, params[2], r);
+
+}

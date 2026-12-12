@@ -309,7 +309,7 @@ extern int Fail004A12F1(int code);
 struct CUnk0045C8F0 {
     char _pad[0x4];
     int *m_p;
-    volatile unsigned int m_count;
+    unsigned int m_count;
     int Pop();
 };
 

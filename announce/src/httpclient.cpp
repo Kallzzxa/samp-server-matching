@@ -13,7 +13,10 @@
 const char *stristr(const char *szString, const char *szSubString)
 {
     const char *p = szString;
-    while (*p) {
+    if (!*p) {
+        return NULL;
+    }
+    for (;;) {
         while (StrIUpper(*p) != StrIUpper2(*szSubString)) {
             p++;
             if (!*p) {
@@ -23,16 +26,18 @@ const char *stristr(const char *szString, const char *szSubString)
         if (!*p) {
             return NULL;
         }
-        int i = 0;
-        while (StrIUpper(p[i]) == StrIUpper2(szSubString[i])) {
-            i++;
-            if (!szSubString[i]) {
+        const char *s2 = szSubString;
+        while (StrIUpper(p[s2 - szSubString]) == StrIUpper2(*s2)) {
+            s2++;
+            if (!*s2) {
                 return p;
             }
         }
         p++;
+        if (!*p) {
+            return NULL;
+        }
     }
-    return NULL;
 }
 
 // 0x004010c0
@@ -141,10 +146,10 @@ void CHttpClient::Process()
     bool bGotHeader;
     bool bGotContentLen;
 
-    iContentLen = 0;
-    iTotalLen = 0;
     bGotHeader = false;
     bGotContentLen = false;
+    iContentLen = 0;
+    iTotalLen = 0;
     iHeaderLen = 0;
 
     while ((iReceived = recv(m_iSocket, szRecvBuffer, sizeof(szRecvBuffer), 0)) > 0) {
@@ -290,11 +295,11 @@ void CHttpClient::SendRequest()
 {
     char szHeader[16384];
     if (m_bHasBindAddress) {
-        if (!Connect(m_Request.host, m_Request.port, m_szBindAddress)) {
+        if (!Connect(m_Request.host, (unsigned short)(int)m_Request.port, m_szBindAddress)) {
             return;
         }
     } else {
-        if (!Connect(m_Request.host, m_Request.port, NULL)) {
+        if (!Connect(m_Request.host, (unsigned short)(int)m_Request.port, NULL)) {
             return;
         }
     }

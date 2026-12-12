@@ -237,30 +237,34 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         if ((int)(pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) {
             logprintf("  Unsupported version - This plugin requires version %x.",
                       pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK);
-        } else {
-            if (pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES) {
-                pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
-                pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
-            } else {
-                pPluginData->AmxLoad = NULL;
-                pPluginData->AmxUnload = NULL;
-            }
-
-            if (pPluginData->dwSupportFlags & SUPPORTS_PROCESS_TICK) {
-                pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
-            } else {
-                pPluginData->ProcessTick = NULL;
-            }
-
-            if (pPluginData->Load(m_pPluginData)) {
-                m_Plugins.push_back(pPluginData);
-                return TRUE;
-            }
+            goto cleanup;
         }
+        if (pPluginData->dwSupportFlags & SUPPORTS_AMX_NATIVES) {
+            pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
+            pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
+        } else {
+            pPluginData->AmxLoad = NULL;
+            pPluginData->AmxUnload = NULL;
+        }
+
+        if (pPluginData->dwSupportFlags & SUPPORTS_PROCESS_TICK) {
+            pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
+        } else {
+            pPluginData->ProcessTick = NULL;
+        }
+
+        if (pPluginData->Load(m_pPluginData)) {
+            m_Plugins.push_back(pPluginData);
+            return TRUE;
+        }
+        FreeLibrary(pPluginData->hModule);
+        delete pPluginData;
+        return FALSE;
     } else {
         logprintf("  Plugin does not conform to architecture.");
     }
 
+cleanup:
     FreeLibrary(pPluginData->hModule);
     delete pPluginData;
     return FALSE;
@@ -271,7 +275,7 @@ void CPlugins::LoadPlugins(const char *szSearchPath)
 {
     char szPath[MAX_PATH];
     char szFullPath[MAX_PATH];
-    char *szPlugin;
+    char *szPlugin = NULL;
 
     strcpy(szPath, szSearchPath);
     if (szPath[strlen(szPath) - 1] != '\\') {
