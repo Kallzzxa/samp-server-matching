@@ -430,3 +430,44 @@ Closest remaining: same-size scheduling in broadcast/packet family
 (0x493960-0x4953a0), BitStream ReadCompressed +17, quaternion
 0x48f000 FP scheduling, SEH funclet-tail set above. Older closest:
 81 same-size mismatches, main 2462 vs 2430, Pop 33 vs 32.
+
+## Batch 10 (2026-12-12): 2473 -> 2567 matched
+
+252 new samp-server units (`src/smallfuncs37.cpp`..`smallfuncs44.cpp` —
+every remaining unchecked non-funclet function under 1500 bytes), then
+two fix rounds. 3636 checked, 2567 byte-identical, zero regressions.
+samp-server 2128/3422, samp-npc 392/1373, announce 47/130.
+
+KEY DISCOVERY — register-arg convention is plain static functions,
+not LTCG: VC7.1 `/O2` static free functions use a custom register
+convention directly in the .obj (arg1=EAX, arg2=ECX, arg3=EDX, arg4+
+on stack, plain RET), proven by `src/probe_ltcg.cpp` +
+`tools/ltcg_probe.py` in CI (probe bodies byte-identical to original
+patterns 0x40a330/0x40b9a0/0x40b960). No /GL needed (the /GL+/LTCG
+probe variant failed in CI: link cannot load msobj71.dll). Converting
+EAX-arg mismatches to static free functions (pointer = first param)
+plus an anchor caller per file so COMDATs emit unlocked most of the
+batch gain: +61 in fix round 1 (smallfuncs29/30 getters and AMX
+helpers, LZMA range coder in smallfuncs33/34, Karatsuba unsigned
+compare in smallfuncs44), +25 in fix round 2 (diff<=2 idiom fixes).
+Args in ESI/EBX/EDI remain unproducible (compiler chooses those
+registers itself for some statics; dummy-body shape influences the
+choice). Static declaration-only callees need a noinline dummy
+definition in the same TU or modern MSVC fails with C2129; the dummy
+body's register use influences the call-site convention. /Os kills
+the static register convention (funclets under /Os stay stack-arg;
+wrap in `#pragma optimize("t", on)`).
+
+Library identification: 0x401000-0x409fff Pawn AMX + amxcons (static
+helpers), 0x40da70-0x4351c0 remaining SQLite 3.7.0.1 statics not
+mapped by sqlite_units.py, 0x451d20-0x4583f0 RakPeer + RSA bigint,
+0x459b40-0x45f4c0 ReliabilityLayer/MT19937/Huffman B+tree,
+0x463840/0x4639c0 XTEA variant, 0x4798d0-0x485020 PAWN natives (not
+zlib — no zlib version/error strings in the binary),
+0x48aad0-0x48e760 LZMA SDK encoder, 0x49ba40-0x49c9f0 Karatsuba
+bigint, 0x497750-0x49d510 SA-MP RPC handlers + native registration.
+Remaining unchecked: 21 functions >1500 bytes (incl. amx_Exec
+19.5 KB at 0x43b030), 185 EH funclets at 0x4bxxxx, 227 CRT lib
+functions. Closest remaining: ~300 same-size/diff<=2 scheduling
+mismatches; switch jump tables and SEH funclet tails still need
+match_check allowances.
