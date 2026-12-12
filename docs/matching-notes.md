@@ -300,3 +300,52 @@ Closest remaining: ~87 batch-7 mismatches (mostly LTCG register-arg
 in 0x40xxxx range, packet-builder +-2, same-size scheduling), SEH
 six pending match_check ICF-funclet allowance. Older closest: 81
 same-size samp-server mismatches, main 2462 vs 2430, Pop 33 vs 32.
+
+## Batch 8 (2026-12-12): 1367 -> 1470 matched
+
+139 new samp-server units (`src/smallfuncs24.cpp`..`smallfuncs27.cpp`),
+4 CI rounds, 103 newly byte-identical, zero regressions. 2082 checked,
+1470 matched. samp-server 1031/3422, samp-npc 392/1373, announce
+47/130 (npc/announce regression-only). Per file: smallfuncs24 36/45,
+smallfuncs25 26/44, smallfuncs26 38/44, smallfuncs27 3/6.
+
+Range reality check: 0x480000-0x48FFFF is mostly register-arg
+zlib/LZMA (unproducible), so smallfuncs24 drew mainly from
+0x450000-0x47FFFF; 0x4B0000-0x4BFFFF is 183/199 EH unwind funclets
+(no standalone COMDAT symbol — unproducible), leaving only 6 real
+functions for smallfuncs27.
+
+New proven facts / idioms:
+- Bigint shift-add: `unsigned short bits` gives orig `add edi,0xffff`
+  (int bits gives `dec edi`, -5 bytes); unsigned loop index for `jb`.
+- SEH funclet family grew: 12 more CRT wrappers (flsall, fflush,
+  printf, heap_alloc, ungetc, getc, putc, fsopen, fclose, fputs,
+  fwrite, fread) verified body-prefix-identical, obj = orig +
+  outlined __finally funclet(s) only. Still blocked on a match_check
+  ICF-funclet allowance, not source. `free` funclet sits inline in
+  orig vs at COMDAT end in obj (placement, same size).
+- dllimport function-pointer declarations make VC7.1 cache the IAT
+  pointer in a callee-saved register (`mov ebx,[IAT]; call ebx`),
+  matching orig getch/wtomb_environ shapes.
+- `volatile double` prevents FP constant-folding (ms_p5_test_fdiv
+  body recovered) but overshoots elsewhere (d_inttype: plain -9,
+  volatile +7; x/2.0 -> fmul 0.5 vs orig fdiv still open).
+- Wrong arg order is visible in stack-slot displacements and flips
+  exactly 2 bytes (0x49db00: strings before int, PAD0H not PADH0);
+  wrong arg roles likewise (0x48ead0 LZMA props: s/out/size-ptr).
+- Non-virtual dtor mangles QAE, virtual UAE — vptr store needs a
+  dummy virtual member + non-virtual dtor (0x459ee0 matched).
+  Unreferenced member emission still unreliable: 0x4557f0 stays
+  MISSING SYM despite pointer-to-member global + noinline + caller.
+- stdcall mangling counts every param: 3 ptr + 4 int = PAI00IIII
+  (one missing I = MISSING SYM for the bigint trio; 0x49b690 matched
+  after fix, 0x49b720/0x49b7c0 remain -3/-2 register allocation).
+- strchr orig entry is at +0x10 behind a cold block + pad;
+  cold-block-before-entry layout is not producible from plain source.
+
+Closest remaining: 0x49db00-class fixed; same-size scheduling
+(0x45b670, 0x4b094a, security_init_cookie pop placement), +-1..3
+(0x4708e0, 0x49e3a0, 0x48ead0, RoundMan/ShrMan), bigint prolog dead
+xor/lea -9 (0x452b50/0x453390), GS-cookie tail (0x4b00c1), LTCG
+ecx-preservation (0x49dcc0), SEH funclet dozen above. Older closest:
+81 same-size samp-server mismatches, main 2462 vs 2430, Pop 33 vs 32.
