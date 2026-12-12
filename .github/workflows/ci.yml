@@ -40,7 +40,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .vc71
-          key: vc71-vs2003-v10
+          key: vc71-vs2003-v11
 
       - name: Fetch VC7.1 toolchain (VS.NET 2003 Disc 1, archive.org)
         if: steps.vc71-cache.outputs.cache-hit != 'true'
@@ -79,68 +79,38 @@ jobs:
             } else { Write-Host "Vc7\$sub absent on disc" }
           }
           if (-not (Test-Path "$dest\Vc7\PlatformSDK\Include\windows.h")) {
-            # PlatformSDK ships on Disc 2.
-            $iso2 = "$env:RUNNER_TEMP\vs2003-disc2.iso"
-            $url2 = "https://archive.org/download/vsnet2003/MSDN%20Visual%20Studio%20NET%202003%20-%20Enterprise%20Architect%20%28Disc%202%29%28Disc%202083%29%28May%202003%29%28X09-51499%29.ISO"
-            curl.exe -L --fail --retry 5 --retry-all-errors --speed-limit 200000 --speed-time 60 -o $iso2 $url2
-            if ((Get-Item $iso2).Length -ne 473169920) { throw "Disc2 ISO size mismatch: $((Get-Item $iso2).Length)" }
-            $disc2 = "$env:RUNNER_TEMP\disc2"
-            & "C:\Program Files\7-Zip\7z.exe" x $iso2 "-o$disc2" -y | Select-Object -Last 5
-            $winH2 = Get-ChildItem -Path $disc2 -Recurse -Filter "windows.h" | Select-Object -First 3
-            foreach ($w in $winH2) { Write-Host "disc2 windows.h: $($w.FullName)" }
+            # PlatformSDK headers are not loose on the VS2003 discs; use the
+            # standalone Platform SDK Feb 2003 (Win2003) from archive.org.
+            $psdkExe = "$env:RUNNER_TEMP\en_platformsdk_win2003.exe"
+            $psdkUrl = "https://archive.org/download/en_platformsdk_win2003_20030326/en_platformsdk_win2003.exe"
+            curl.exe -L --fail --retry 5 --retry-all-errors --speed-limit 200000 --speed-time 60 -o $psdkExe $psdkUrl
+            if ((Get-Item $psdkExe).Length -ne 340488704) { throw "PSDK size mismatch: $((Get-Item $psdkExe).Length)" }
+            $psdkDir = "$env:RUNNER_TEMP\psdk"
+            & "C:\Program Files\7-Zip\7z.exe" x $psdkExe "-o$psdkDir" -y | Select-Object -Last 5
+            Get-ChildItem $psdkDir | Select-Object -First 20 Name
+            $winH2 = Get-ChildItem -Path $psdkDir -Recurse -Filter "windows.h" | Select-Object -First 3
             if (-not $winH2) {
-              # PlatformSDK files live inside the setup MSI cabinets.
-              foreach ($srcDisc in $disc, $disc2) {
-                $msiFile = Get-ChildItem -Path $srcDisc -Recurse -Depth 3 -Filter "vs_setup.msi" | Select-Object -First 1
-                Write-Host "srcDisc=$srcDisc msi=$($msiFile.FullName)"
-                if ($msiFile) {
-                  $msi = $msiFile.FullName
-                  $msiOut = "$env:RUNNER_TEMP\msi-$([IO.Path]::GetFileName($srcDisc))"
-                  Write-Host "extracting $msi -> $msiOut"
-                  & "C:\Program Files\7-Zip\7z.exe" x $msi "-o$msiOut" -y | Select-Object -Last 3
-                  Get-ChildItem -Path $msiOut -Recurse -Filter "*.msm" |
-                    ForEach-Object { Write-Host "msm: $($_.Name) $($_.Length)" }
-                  foreach ($msm in Get-ChildItem -Path $msiOut -Recurse -Filter "*.msm") {
-                    & "C:\Program Files\7-Zip\7z.exe" x $msm.FullName "-o$($msm.FullName).out" -y | Out-Null
-                  }
-                  $dark = Get-ChildItem "C:\Program Files (x86)\WiX Toolset*\bin\dark.exe" | Select-Object -First 1
-                  if ($dark) {
-                    Write-Host "dark: $($dark.FullName)"
-                    & $dark.FullName $msi -x "$msiOut-dark" -o "$env:RUNNER_TEMP\vs_setup.wxs" 2>&1 | Select-Object -Last 5
-                    $winDark = Get-ChildItem -Path "$msiOut-dark" -Recurse -Filter "windows.h" -ErrorAction SilentlyContinue | Select-Object -First 3
-                    foreach ($w in $winDark) { Write-Host "dark windows.h: $($w.FullName)" }
-                    if ($winDark) { $winH2 = $winDark }
-                    if (-not $winH2) {
-                      foreach ($msm in Get-ChildItem -Path $msiOut -Recurse -Filter "*.msm" |
-                          Where-Object { $_.Name -match "zWin32|SDK|zIE_|zCom_|zTapi|zWMI|zMmc|zADSI" }) {
-                        Write-Host "dark msm: $($msm.Name)"
-                        & $dark.FullName $msm.FullName -x "$($msm.FullName).dark" -o "$env:RUNNER_TEMP\msm.wxs" 2>&1 | Select-Object -Last 2
-                        $winDark = Get-ChildItem -Path "$($msm.FullName).dark" -Recurse -Filter "windows.h" -ErrorAction SilentlyContinue | Select-Object -First 3
-                        foreach ($w in $winDark) { Write-Host "dark msm windows.h: $($w.FullName)" }
-                        if ($winDark) { $winH2 = $winDark; break }
-                      }
-                    }
-                  }
-                  $winH2 = Get-ChildItem -Path $msiOut -Recurse -Filter "windows.h" | Select-Object -First 3
-                  foreach ($w in $winH2) { Write-Host "msi windows.h: $($w.FullName)" }
-                  if ($winH2) { break }
-                  Get-ChildItem $msiOut | Select-Object -First 20 Name
-                }
+              foreach ($cab in Get-ChildItem -Path $psdkDir -Recurse -Filter "*.cab" | Sort-Object Length -Descending) {
+                Write-Host "extracting cab $($cab.FullName) $($cab.Length)"
+                & "C:\Program Files\7-Zip\7z.exe" x $cab.FullName "-o$($cab.FullName).out" -y | Out-Null
+                $winH2 = Get-ChildItem -Path "$($cab.FullName).out" -Recurse -Filter "windows.h" | Select-Object -First 3
+                if ($winH2) { break }
               }
             }
-            if (-not $winH2) {
-              Write-Host "disc2 top-level:"
-              Get-ChildItem $disc2 | ForEach-Object { Write-Host "  $($_.Name)" }
-              Write-Host "disc2 CABs:"
-              Get-ChildItem -Path $disc2 -Recurse -Filter "*.cab" | Sort-Object Length -Descending |
-                Select-Object -First 15 | ForEach-Object { Write-Host "  $($_.FullName) $($_.Length)" }
-              throw "windows.h not found loose or in MSI cabinets"
-            }
+            foreach ($w in $winH2) { Write-Host "psdk windows.h: $($w.FullName)" }
+            if (-not $winH2) { throw "windows.h not found in Platform SDK package" }
             $sdkRoot = $winH2[0].Directory.Parent.FullName
             Write-Host "copying PlatformSDK from $sdkRoot"
             robocopy $sdkRoot "$dest\Vc7\PlatformSDK" /E /NFL /NDL /NJH /NJS /NP | Out-Null
-            Remove-Item $iso2 -Force
-            Remove-Item $disc2 -Recurse -Force
+            if (-not (Test-Path "$dest\Vc7\PlatformSDK\Include\windows.h")) {
+              # Flat layout: assemble Include/Lib from wherever files landed.
+              New-Item -ItemType Directory -Force "$dest\Vc7\PlatformSDK\Include" | Out-Null
+              New-Item -ItemType Directory -Force "$dest\Vc7\PlatformSDK\Lib" | Out-Null
+              Get-ChildItem -Path $psdkDir -Recurse -Filter "*.h" | Copy-Item -Destination "$dest\Vc7\PlatformSDK\Include" -Force
+              Get-ChildItem -Path $psdkDir -Recurse -Filter "*.lib" | Copy-Item -Destination "$dest\Vc7\PlatformSDK\Lib" -Force
+            }
+            Remove-Item $psdkExe -Force
+            Remove-Item $psdkDir -Recurse -Force
           }
           foreach ($dll in "mspdb71.dll","msobj71.dll","mspdbcore.dll","msvcr71.dll","msvcp71.dll") {
             $f = Get-ChildItem -Path "$disc\Program Files" -Recurse -Filter $dll | Select-Object -First 1
