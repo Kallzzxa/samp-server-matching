@@ -11,12 +11,12 @@ extern void OutputDebugStringFormat(const char *szMsg); // 0x0049e3a0 (pending)
 // 0x00491fa0
 void logprintf(const char *szFormat, ...)
 {
-    char time_buf[256];
-    char tmp_buf[2048];
-    char oem_buf[2048];
-    va_list args;
     time_t rawtime;
+    char time_buf[256];
+    va_list args;
+    char tmp_buf[2048];
     struct tm *timeinfo;
+    char oem_buf[2048];
 
     va_start(args, szFormat);
     vsprintf(tmp_buf, szFormat, args);

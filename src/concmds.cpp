@@ -3,6 +3,8 @@
 // winsock declarations in this TU need dllimport linkage.
 #define WINSOCK_API_LINKAGE __declspec(dllimport)
 #include "main.h"
+// inet_ntoa is called through the IAT in the original binary.
+__declspec(dllimport) char *__stdcall inet_ntoa(struct in_addr in);
 #include "concmds.h"
 
 #include <stdio.h>
@@ -166,7 +168,8 @@ void con_players()
     CPlayerPool *pPlayerPool = pNetGame->m_pPlayerPool;
     logprintf("ID\tName\tPing\tIP");
 
-    for (WORD i = 0; i < 1000; i++) {
+    WORD i = 0;
+    while (i < 1000) {
         if (pPlayerPool->m_bPlayerSlotState[i] == 1) {
             PlayerID player_id;
             pRak->GetPlayerIDFromIndex(&player_id, i);
@@ -174,6 +177,7 @@ void con_players()
                       pRak->GetLastPing(player_id),
                       inet_ntoa(*(struct in_addr *)&player_id));
         }
+        i++;
     }
 }
 
@@ -275,12 +279,15 @@ void con_cmdlist()
 }
 
 // 0x00490260
-void TrimTrailingSpaces(char *s)
+void TrimTrailingSpaces(char *szString)
 {
-    int i = (int)strlen(s) - 1;
-    while (i >= 0 && (s[i] == ' ' || s[i] == '\t')) {
-        s[i] = '\0';
-        i--;
+    int iPos = (int)strlen(szString) - 1;
+    while (iPos >= 0) {
+        if (szString[iPos] != ' ' && szString[iPos] != '\t') {
+            break;
+        }
+        szString[iPos] = '\0';
+        iPos--;
     }
 }
 

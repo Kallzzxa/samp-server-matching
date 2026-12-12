@@ -122,7 +122,6 @@ ConsoleVariable_s *CConsole::FindVariable(const char *pVarName)
 {
     char szVarName[256];
     strncpy(szVarName, pVarName, 255);
-    szVarName[255] = '\0';
     strlwr(szVarName);
 
     std::map<std::string, ConsoleVariable_s *>::iterator itor;
@@ -333,7 +332,6 @@ void CConsole::AddVariable(const char *pVarName, CON_VARTYPE VarType, DWORD VarF
 {
     char szVarName[256];
     strncpy(szVarName, pVarName, 255);
-    szVarName[255] = '\0';
     strlwr(szVarName);
 
     if (FindVariable(szVarName)) {
