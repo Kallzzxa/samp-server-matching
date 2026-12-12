@@ -97,16 +97,21 @@ extern void Helper004A1768();                   // _except_handler3
 
 int Func004A17F2()
 {
-    int retval = 0;
-    CExcReg36 *p;
+    // FS:[0] chain head and the ecx/edx register shape are not
+    // producible from plain C++ (round 1: storing p forced a stack
+    // slot); the body is the original instruction sequence.
     __asm {
+        xor eax, eax
         mov ecx, dword ptr fs:[0]
-        mov p, ecx
+        cmp dword ptr [ecx+4], offset Helper004A1768
+        jne done
+        mov edx, dword ptr [ecx+0xc]
+        mov edx, dword ptr [edx+0xc]
+        cmp dword ptr [ecx+8], edx
+        jne done
+        mov eax, 1
+    done:
     }
-    if (p->m_4 == (void *)&Helper004A1768 && p->m_8 == p->m_c[3]) {
-        retval = 1;
-    }
-    return retval;
 }
 
 // ---- 0x004a1815 (__NLG_Notify1) ----
@@ -121,16 +126,18 @@ void __fastcall Func004A1815(int code)
 }
 
 // ---- 0x004a184a (__ArrayUnwind) ----
+// Gap funclet evidence: filter checks the C++ EH magic
+// (0xe06d7363) and calls terminate() on a C++ exception, otherwise
+// continues the search; handler swallows. That is the VC7.1
+// codegen for a throw() function, not __try/__except (round 1
+// __except(1) added an inline filter/handler and kept push 8;
+// original frame push is 0x14).
 void __stdcall Func004A184A(void *ptr, unsigned int size, int count,
-                            Dtor36 dtor)
+                            Dtor36 dtor) throw()
 {
-    volatile int reserved[3];
-    __try {
-        while (--count >= 0) {
-            ptr = (char *)ptr - size;
-            dtor(ptr);
-        }
-    } __except (1) {
+    while (--count >= 0) {
+        ptr = (char *)ptr - size;
+        dtor(ptr);
     }
 }
 
@@ -426,8 +433,11 @@ int Func004A68F0(void *p)
 
 // ---- 0x004a6e53 (_sopen) ----
 struct CUnk004A6B6C {
+    // Variadic member: this (shflag) in ecx, caller cleans the
+    // stack args (original add esp,0x14); plain thiscall let the
+    // callee clean and dropped the add esp.
     int Call(int *flag, int *fh, const char *name, int oflag,
-             int pmode);
+             int pmode, ...);
 };
 
 extern "C" int _sopen(const char *name, int oflag, int shflag, int pmode)
@@ -604,15 +614,19 @@ struct CExcept36 {
     CExceptInfo36 *m_1c;
 };
 
-void Func004A96E9(CExcept36 *pExcept, int flag)
+extern __declspec(noreturn) void Helper004A9E58();  // terminate
+
+// Gap funclet evidence: filter is `flag` itself (cmp byte
+// [ebp+0xc],0 / setne) and the handler tail-jumps to terminate.
+// So flag is the __except filter (BOOLEAN param), not a test
+// inside the handler (round 1 shape). Mangling changes H -> E.
+void Func004A96E9(CExcept36 *pExcept, unsigned char flag)
 {
     if (pExcept && pExcept->m_1c->m_4) {
         __try {
             Helper004A139D(pExcept->m_18, pExcept->m_1c->m_4);
-        } __except (1) {
-            if (flag) {
-                Helper004A9E8D();
-            }
+        } __except (flag) {
+            Helper004A9E58();
         }
     }
 }
@@ -687,10 +701,19 @@ extern __declspec(dllimport) void *__stdcall Import004B21C8(
 extern __declspec(dllimport) void *__stdcall Import004B20AC(
     void *module, const char *name);
 
+extern "C" unsigned long _exception_code(void);
+extern __declspec(dllimport) void __stdcall Import004B2200(
+    unsigned long code);  // SetLastError
+
+// Gap funclet evidence: filter stores GetExceptionCode() into a
+// local ([ebp-0x1c]) and returns EXCEPTION_EXECUTE_HANDLER;
+// handler calls SetLastError(8) on STATUS_NO_MEMORY
+// (0xc0000017) and returns 0. The code local explains the
+// original frame push 0x10 and r at [ebp-0x20].
 extern "C" int __crtInitCritSecAndSpinCount(void *p, int spin)
 {
-    volatile int reserved[3];
     void *module;
+    unsigned long code;
     int r;
     if (!g_0051C5BC) {
         if (g_0051C1F0 != 1) {
@@ -708,7 +731,10 @@ extern "C" int __crtInitCritSecAndSpinCount(void *p, int spin)
 call:
     __try {
         r = g_0051C5BC(p, spin);
-    } __except (1) {
+    } __except (code = _exception_code(), 1) {
+        if (code == 0xc0000017UL) {
+            Import004B2200(8);
+        }
         r = 0;
     }
     return r;

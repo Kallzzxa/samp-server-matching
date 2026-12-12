@@ -545,9 +545,11 @@ void CUnk00466080::Wrap()
             // Orig: n in ecx, addr in edx, j in eax, and the scan
             // falls through into the loop body after the n!=0 test
             // (do-while shape, ++j in the condition).
+            // j declared first so it takes eax and n loads into
+            // ecx (round-1 order gave n=eax via the a1 load).
+            int j = 0;
             int n = g_i004F6348;
             int addr = (int)id.m_0;
-            int j = 0;
             if (n) {
                 do {
                     if (g_arr004F6350[j] == addr) {
@@ -940,15 +942,18 @@ struct CObj004910C0 {
     static void operator delete(void *p);
 };
 
-// Orig has the full EH new-expression frame: result temp and
-// delete-cleanup temp in separate slots, EH state byte 0 -> 1
-// before the null test, callee-saved regs pushed. A non-static
-// operator delete declaration cannot serve as the cleanup
-// function, which collapsed the state machine in the old obj.
+// Orig has the full EH new-expression frame: ebp frame, result
+// temp and delete-cleanup temp in separate slots, EH state byte
+// 0 -> 1 before the null test, callee-saved regs pushed. Needs
+// both the static operator delete (cleanup function) and
+// optimize("y", off) for the ebp frame; either alone collapsed
+// half the shape (round 1 dropped the pragma and got worse).
+#pragma optimize("y", off)
 CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
     return new CObj004910C0(a, b, c, d, e);
 }
+#pragma optimize("y", on)
 
 // 0x0049ae60 (string erase iterator range)
 struct CUnk0049AE60 {

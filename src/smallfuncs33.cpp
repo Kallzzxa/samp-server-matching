@@ -862,8 +862,8 @@ struct CUnk00486480 {
 void CUnk00486480::Wrap(unsigned char a, int b, int c, int d)
 {
     CBit00486480 bs;
-    int x;
     CByte00486480 y;
+    int x;
     y.m_0 = a;
     bs.Write((char *)&y, 8, 1);
     x = b;
@@ -1438,10 +1438,10 @@ struct CUnk0048AC50 {
 
 static __declspec(noinline) void Func0048AC50(CUnk0048AC50 *p)
 {
-    unsigned int limit = (unsigned int)-1 - p->m_4;
     unsigned int d = p->m_18;
     unsigned int base = p->m_4;
     unsigned int start = p->m_14;
+    unsigned int limit = (unsigned int)-1 - base;
     d -= start;
     if (d < limit) {
         limit = d;
@@ -1450,11 +1450,11 @@ static __declspec(noinline) void Func0048AC50(CUnk0048AC50 *p)
     unsigned int t = avail;
     if (t > p->m_44) {
         t -= p->m_44;
-        if (t < limit) {
-            limit = t;
-        }
     } else if (t > 0) {
         t = 1;
+    }
+    if (t < limit) {
+        limit = t;
     }
     if (avail > p->m_20) {
         avail = p->m_20;
@@ -1888,20 +1888,79 @@ void AnchorSmallfuncs33B10F3(void *p, void *q)
 {
     Func0048A7C0((CAlloc0048A7C0 *)p, (CUnk0048A7C0 *)q);
     Func0048A7E0((CUnk0048A7E0 *)p, 0, (CAlloc0048A7E0 *)q);
-    Func0048A970((CUnk0048A970 *)p);
     Func0048A990((CUnk0048A990 *)p);
     Func0048AA70((CAlloc0048AA70 *)p, (CUnk0048AA70 *)q);
-    Func0048AD70((CUnk0048AD70 *)p);
     Func0048ADC0(0, 0, 0, 0, (unsigned char *)p, (unsigned int *)q, 0, 0,
                  0, (unsigned int *)q);
-    Func0048B160((CUnk0048B160 *)p);
 }
 
 // Declaration-only static callees need bodies for modern MSVC (C2129);
 // noinline dummy bodies are not units and never inlined into callers.
-static __declspec(noinline) void Helper0048ACA0_0048A870(CUnk0048ACA0 *p) {}
-static __declspec(noinline) void Helper0048A970_0048A870(CUnk0048A970 *s) {}
-static __declspec(noinline) void Helper0048AD70_0048A970(CUnk0048AD70 *p) {}
-static __declspec(noinline) void Helper0048AD40(CUnk0048AD70 *p) {}
-static __declspec(noinline) void Helper0048B160(void *p) {}
-static __declspec(noinline) void Helper0048AD70(void *p) {}
+static __declspec(noinline) void Helper0048A870Shaped(CUnk0048A870 *s)
+{
+    if (s->m_1c) {
+        return;
+    }
+    if (s->m_5c) {
+        return;
+    }
+    if (s->m_1f) {
+        unsigned int n = s->m_4 - s->m_c - 1;
+        if (n > s->m_4c) {
+            n = s->m_4c;
+        }
+        s->m_c += n;
+        if (!(s->m_4c -= n)) {
+            s->m_1c = 1;
+        }
+        return;
+    }
+    unsigned int buf = s->m_0 - s->m_4 + s->m_c;
+    unsigned int size = s->m_3c - buf + s->m_34;
+    if (!size) {
+        return;
+    }
+    for (;;) {
+        s->m_5c = s->m_38->m_read(s->m_38, (void *)buf, &size);
+        if (s->m_5c) {
+            return;
+        }
+        if (!size) {
+            s->m_1c = 1;
+            return;
+        }
+        s->m_c += size;
+        if (s->m_c - s->m_4 > s->m_44) {
+            return;
+        }
+        buf = s->m_0 - s->m_4 + s->m_c;
+        size = s->m_3c - buf + s->m_34;
+        if (!size) {
+            return;
+        }
+    }
+}
+static void Helper0048ACA0_0048A870(CUnk0048ACA0 *p)
+{
+    Helper0048A870Shaped((CUnk0048A870 *)p);
+}
+static void Helper0048A970_0048A870(CUnk0048A970 *s)
+{
+    Helper0048A870Shaped((CUnk0048A870 *)s);
+}
+static void Helper0048AD70_0048A970(CUnk0048AD70 *p)
+{
+    Func0048A970((CUnk0048A970 *)p);
+}
+static void Helper0048AD40(CUnk0048AD70 *p)
+{
+    Func0048AD40((CUnk0048AD40 *)p);
+}
+static void Helper0048B160(void *p)
+{
+    Func0048B160((CUnk0048B160 *)p);
+}
+static void Helper0048AD70(void *p)
+{
+    Func0048AD70((CUnk0048AD70 *)p);
+}

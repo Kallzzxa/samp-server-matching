@@ -567,13 +567,33 @@ void Func00498780(CRpc44A *arg)
 }
 
 // ---- 0x00498ea0 (RPC: set player name) ----
-// Batch 15: original frame layout is len/sender/buf/bs low->high
-// (buf at esp+0x18, bs at esp+0x118); declaring buf before bs put
-// bs low and buf high, shifting ~289 bytes. Declare bs before buf
-// (allocation is reverse-declaration for these two). Also: length
-// is divided by 8 (cdq/and/add/sar), not shifted; len is not
-// zero-initialized (no xor edi / len=0 store, pool check is
-// test eax,eax); pool is loaded before the id>=1000 check.
+// Round 2: round 1 proved declaration order does NOT move buf/bs
+// (bs low at esp+0x18, buf high at esp+0x130 in both orders; the
+// EH object is allocated first). Original is buf esp+0x18, bs
+// esp+0x118, so force it with a frame struct { buf; bs; }: members
+// construct in declaration order, buf zeroing (byte0 + memset of
+// the remaining 255 = the char[256]={0} pattern) before the bs
+// ctor, and the length/8 division (cdq/and/add/sar, kept from
+// round 1) inside the bs member initializer. len=0 is a separate
+// assignment after construction (original: immediate store
+// scheduled into the ctor push sequence, no zero register kept --
+// pool check is test eax,eax; round 1 removing it helped there
+// but dropped the store). m_5e is loaded to eax before cmp in
+// the original, hence the named local. Final helper arg is the
+// constant format string (kept from round 1).
+struct CBuf00498EA0 {
+    char m_0;
+    char m_1[255];
+    CBuf00498EA0() : m_0(0) { memset(m_1, 0, sizeof(m_1)); }
+};
+
+struct CFrame00498EA0 {
+    CBuf00498EA0 buf;
+    CBit44A bs;
+    CFrame00498EA0(char *data, int length)
+        : bs(data, (length / 8) + 1, 0) {}
+};
+
 void Func00498EA0(CRpc44A *arg)
 {
     int length = arg->m_4;
@@ -581,10 +601,11 @@ void Func00498EA0(CRpc44A *arg)
         return;
     }
     CId44A sender = arg->m_8;
-    CBit44A bs(arg->m_0, (length / 8) + 1, 0);
-    char buf[256] = {0};
+    CFrame00498EA0 f(arg->m_0, length);
     int len;
-    if (g_004FC43844A->m_5e != 1) {
+    len = 0;
+    int state = g_004FC43844A->m_5e;
+    if (state != 1) {
         return;
     }
     int id = g_0051C18C44A->V57(sender);
@@ -598,44 +619,56 @@ void Func00498EA0(CRpc44A *arg)
     if (!pool->Method00466120(id)) {
         return;
     }
-    bs.ReadBits((char *)&len, 32, 1);
+    f.bs.ReadBits((char *)&len, 32, 1);
     if (len < 2 || len > 0xff) {
         return;
     }
-    memset(buf, 0, sizeof(buf));
-    bs.Read(buf, len);
-    buf[len] = 0;
-    Helper004690D044A(buf);
-    if (strlen(buf) < 2) {
+    memset((char *)&f.buf, 0, 256);
+    f.bs.Read((char *)&f.buf, len);
+    ((char *)&f.buf)[len] = 0;
+    Helper004690D044A((char *)&f.buf);
+    if (strlen((char *)&f.buf) < 2) {
         return;
     }
-    if (g_004FC43844A->m_4->Method0046B2D0((unsigned short)id, buf)) {
+    if (g_004FC43844A->m_4->Method0046B2D0((unsigned short)id,
+                                           (char *)&f.buf)) {
         return;
     }
     if (!g_004FC43844A->m_0) {
         return;
     }
-    if (g_004FC43844A->m_0->Method0046DF60((unsigned short)id, buf)) {
+    if (g_004FC43844A->m_0->Method0046DF60((unsigned short)id,
+                                           (char *)&f.buf)) {
         return;
     }
-    // 0x495ae0 is the variadic format-and-send (this,id,value,fmt);
-    // original passes the constant format string, not buf.
     Helper00495AE044A(g_004FC43844A, id, -1, g_sz004C01B444A);
 }
 
 // ---- 0x00499090 (RPC: player list / ping request) ----
 inline int U16_44(unsigned short v) { return v; }
 
+// Widened-ushort-lvalue view of the pool: m_30d54 read through an
+// int lvalue gives xor edx + mov dx in the original, not movzx.
+struct CPool00499090 {
+    char _pad[0x30d54];
+    int m_30d54;
+};
+
 void Func00499090(CRpc44A *arg)
 {
-    // Batch 15: original layout x/highest/sender/pid/bs low->high
-    // (x esp+0x10, highest esp+0x14, sender esp+0x18, pid esp+0x22);
-    // a struct local forces x/highest adjacency. Loop counter is
-    // int i (x = i stores ebp directly; index/compare use
-    // (unsigned short)i: cmp bp / movzx edi,bp). m_30d54 widening
-    // is xor edx + mov dx (widened ushort lvalue), +2 bytes vs
-    // movzx, which is exactly the size deficit. id declared
-    // before pool to steer id->edi / pool->esi coloring.
+    // Round 2: keep round 1's wins (id declared first steers
+    // pool->esi / id->edi; struct v puts x esp+0x10, highest
+    // esp+0x14, sender esp+0x18). Revert round 1's loop: casting
+    // (unsigned short)i at every use dropped the edi index cache
+    // and the loop rotation/padding. Original loop is int i in
+    // ebp with edi = (unsigned short)i cached across iterations
+    // (xor edi init, movzx edi,bp + cmp edi,highest at the
+    // bottom, cmp bp,1000 at the top, x = i stores ebp), i.e.
+    // the loop condition itself is (unsigned short)i <= highest.
+    // pid slot is +2 (lea esp+0x26): wrap it behind a ushort.
+    // The final write temp is the dead highest slot (esp+0x14),
+    // so reuse v.highest for it. m_4274 load goes to eax in the
+    // original, hence the named local.
     unsigned short id;
     CId44A sender = arg->m_8;
     CBit44A bs;
@@ -655,27 +688,31 @@ void Func00499090(CRpc44A *arg)
     if (!pool->Method00466120(id)) {
         return;
     }
-    if (tick - pool->m_4274[id] < 2000) {
+    int last = pool->m_4274[id];
+    if (tick - last < 2000) {
         return;
     }
     pool->m_4274[id] = tick;
     v.highest = pool->m_30d50;
     int i;
-    for (i = 0; i <= v.highest; i++) {
+    for (i = 0; (unsigned short)i <= v.highest; i++) {
         if ((unsigned short)i < 1000 &&
             pool->m_24de4[(unsigned short)i]) {
                 v.x = i;
                 bs.Write((char *)&v.x, 16, 1);
                 v.x = pool->m_1394[(unsigned short)i];
                 bs.Write((char *)&v.x, 32, 1);
-                CId44A pid;
+                struct {
+                    unsigned short _pad;
+                    CId44A pid;
+                } w;
                 v.x = g_0051C18C44A->V19(
-                    *g_0051C18C44A->V58(&pid, (unsigned short)i));
+                    *g_0051C18C44A->V58(&w.pid, (unsigned short)i));
                 bs.Write((char *)&v.x, 32, 1);
             }
     }
-    v.x = *(unsigned short *)&pool->m_30d54;
-    bs.Write((char *)&v.x, 16, 1);
+    v.highest = *(unsigned short *)&((CPool00499090 *)pool)->m_30d54;
+    bs.Write((char *)&v.highest, 16, 1);
     g_0051C18C44A->V32(g_sz004C00C444A, &bs, 1, 8, 0, sender, 0, 0);
 }
 
@@ -1455,20 +1492,17 @@ struct CByte44C {
 // slot per write site in the original (local slot, dead idx slot,
 // dead bs slot), and strlen lengths stay in ebx across the byte
 // write -- i.e. each write is a short-lived temp, as from inlined
-// per-write helpers, not one persistent b/x local pair. The short
-// write widens via xor+mov cx (U16_44), not movzx.
+// per-write helpers, not one persistent b/x local pair. Round 2:
+// the short write is NOT a helper -- U16_44 on a helper parameter
+// still emitted movzx (ndiff 33, all of it that one widening);
+// U16_44 on the member directly, as in the matched Wrap below,
+// gives xor ecx + mov cx. So the short write is inlined at the
+// call site with a block-scope temp.
 inline void WriteByte44C(CBit44C *bs, unsigned char v)
 {
     CByte44C b;
     b.m_0 = v;
     bs->Write44C((char *)&b, 8, 1);
-}
-
-inline void WriteShort44C(CBit44C *bs, unsigned short v)
-{
-    int x;
-    x = U16_44(v);
-    bs->Write44C((char *)&x, 16, 1);
 }
 
 inline void WriteInt44C(CBit44C *bs, int v)
@@ -1546,7 +1580,11 @@ void CUnk0049DFC044C::Wrap0049DD70(int idx, CBit44C *bs)
     if (m_c5[idx].m_0 == 1) {
         WriteByte44C(pbs, m_c5[idx].m_0);
         WriteByte44C(pbs, m_c5[idx].m_1);
-        WriteShort44C(pbs, m_c5[idx].m_2);
+        {
+            int x;
+            x = U16_44(m_c5[idx].m_2);
+            pbs->Write44C((char *)&x, 16, 1);
+        }
         unsigned char len = (unsigned char)strlen(m_c5[idx].m_8);
         WriteByte44C(pbs, len);
         pbs->Write244C(m_c5[idx].m_8, len);

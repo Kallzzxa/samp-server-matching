@@ -293,15 +293,27 @@ void CUnk00493340::ClearSlot(unsigned short id)
 // 0x00404b60
 struct CGlobal00404B60 {
     CGlobal00404B60 *m_0;
-    void Helper();
+    char _pad[4];
+    void *m_8;
 };
+
+// Callee 0x004044b0 is a static free function (node in ESI, out in
+// ECX); the shaped dummy mirrors its body so this call site gets the
+// same register convention.
+static __declspec(noinline) void Helper004044B0(CGlobal00404B60 *node,
+                                                CGlobal00404B60 **out)
+{
+    *out = node->m_0;
+    free(node->m_8);
+    free(node);
+}
 
 extern CGlobal00404B60 g_obj00404B60;
 
 int Clear00404B60()
 {
     while (g_obj00404B60.m_0) {
-        g_obj00404B60.Helper();
+        Helper004044B0(g_obj00404B60.m_0, &g_obj00404B60.m_0);
     }
     return 0;
 }
@@ -355,12 +367,10 @@ struct CUnk0049F040 {
 int CUnk0049F040::GetValue(int value)
 {
     int index = Find(value);
-    if (index >= 0) {
-        if (*(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
-            return *(int *)((char *)this + index * 0x3d + 0x39);
-        }
-    }
-    return 0;
+    return index >= 0 &&
+                   *(int *)((char *)this + index * 0x3d + 0x2d) == 2
+               ? *(int *)((char *)this + index * 0x3d + 0x39)
+               : 0;
 }
 
 // 0x0045b1f0
@@ -437,7 +447,7 @@ CUnk0049EC60::CUnk0049EC60()
 // 0x0040fda0
 struct CNode0040FDA0 {
     char _pad0[2];
-    unsigned char m_b2;
+    unsigned char m_b2 : 1;
     char _pad2[8 - 3];
     CNode0040FDA0 *m_8;
     CNode0040FDA0 *m_c;
@@ -450,7 +460,7 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
     unsigned short v = value;
     while (node) {
         CNode0040FDA0 *child = node->m_8;
-        node->m_b2 |= 1;
+        node->m_b2 = 1;
         node->m_w20 = v;
         Walk0040FDA0(child, v);
         node = node->m_c;
@@ -780,14 +790,10 @@ struct CUnk00497120 {
 int CUnk00497120::Find(int value)
 {
     int k = value;
-    for (unsigned int i = 0; i != (unsigned int)m_109; i++) {
-        unsigned int bound = (unsigned int)m_109;
-        CElem00497120 *elem;
-        if (i < bound) {
-            elem = m_pp[i];
-        } else {
-            elem = 0;
-        }
+    int count = m_109;
+    unsigned int bound = (unsigned int)count;
+    for (unsigned int i = 0; i != (unsigned int)count; i++) {
+        CElem00497120 *elem = i < bound ? m_pp[i] : 0;
         if (elem->m_9 == k) {
             return elem->m_5;
         }
@@ -890,8 +896,9 @@ struct CUnk00483460 {
 
 void CUnk00483460::Dtor()
 {
-    CIterRet00483460 tmp = Helper(m_4->m_0, m_4);
-    free(m_4);
+    CInner00483460 *head = m_4;
+    CIterRet00483460 tmp = Helper(head->m_0, head);
+    operator delete(m_4);
     m_4 = 0;
     m_8 = 0;
 }
@@ -907,8 +914,9 @@ struct CUnk00491CB0 {
 
 void CUnk00491CB0::Dtor()
 {
-    CIterRet00483460 tmp = Helper(m_4->m_0, m_4);
-    free(m_4);
+    CInner00483460 *head = m_4;
+    CIterRet00483460 tmp = Helper(head->m_0, head);
+    operator delete(m_4);
     m_4 = 0;
     m_8 = 0;
 }
@@ -1195,15 +1203,14 @@ struct CObj00455670 {
     CSub00455670 m_10;
 };
 
-extern CObj00455670 *__stdcall Helper00453950(CId00455670 id,
-                                              unsigned char a,
-                                              unsigned char b);
+struct CUnk00455670 {
+    CObj00455670 *Helper00453950(CId00455670 id, unsigned char a,
+                                  unsigned char b);
+    void Wrap(int value, CId00455670 id);
+};
 
-void __stdcall Wrap00455670(int value, int ip, unsigned short port)
+void CUnk00455670::Wrap(int value, CId00455670 id)
 {
-    CId00455670 id;
-    id.m_0 = ip;
-    id.m_4 = port;
     CObj00455670 *obj = Helper00453950(id, 0, 1);
     if (obj) {
         obj->m_10.Set(value);
@@ -1311,30 +1318,34 @@ int __fastcall Compare00408450(const unsigned char *a,
         a++;
         b++;
     }
-    return g_table00408450[*a] - g_table00408450[*b];
+    int cb = g_table00408450[*b];
+    return g_table00408450[*a] - cb;
 }
 
 // 0x004084a0
 int Compare004084A0(const unsigned char *a, const unsigned char *b, int n)
 {
-    int count = n;
-    if (count > 0) {
+    unsigned char c;
+    if (n > 0) {
         do {
-            unsigned char c = *a;
-            count--;
+            c = *a;
+            n--;
             if (!c || g_table00408450[c] != g_table00408450[*b]) {
                 goto done;
             }
             a++;
             b++;
-        } while (count > 0);
+        } while (n > 0);
     }
-    count--;
+    n--;
 done:
-    if (count < 0) {
+    if (n < 0) {
         return 0;
     }
-    return g_table00408450[*a] - g_table00408450[*b];
+    {
+        int cb = g_table00408450[*b];
+        return g_table00408450[*a] - cb;
+    }
 }
 
 // 0x00463630
@@ -1390,16 +1401,34 @@ void *Wrap004093E0()
 
 // 0x004093b0
 extern void *Helper004092D0(void *a);
-extern void *Helper00409270();
+extern __declspec(dllimport) int __stdcall Import00409270(
+    int cp, int flags, void *src, int cch, void *dst, int cb, int a,
+    int b);
+
+// Callee 0x00409270 is sqlite's static unicodeToUtf8 (arg in EBX);
+// the shaped dummy mirrors its body so p is allocated to EBX here.
+static __declspec(noinline) void *Helper00409270(void *p)
+{
+    int nByte = Import00409270(0xfde9, 0, p, -1, 0, 0, 0, 0);
+    void *q = Malloc0049F654(nByte);
+    if (!q) {
+        return 0;
+    }
+    nByte = Import00409270(0xfde9, 0, p, -1, q, nByte, 0, 0);
+    if (nByte == 0) {
+        free(q);
+        q = 0;
+    }
+    return q;
+}
 
 void *Wrap004093B0(void *a)
 {
-    void *q;
     void *p = Helper004092D0(a);
     if (!p) {
         return p;
     }
-    q = Helper00409270();
+    void *q = Helper00409270(p);
     free(p);
     return q;
 }
@@ -1810,12 +1839,14 @@ int Get0041D820(int index, int *out1, int *out2, int flag)
 void Free00410150(void **p)
 {
     if (p) {
+        int i = 1;
         int count = (int)p[-1];
         p--;
-        for (int i = 1; i < count; i++) {
+        while (i < count) {
             if (p[i]) {
                 Helper004080D0(p[i]);
             }
+            i++;
         }
         Helper004080D0(p);
     }

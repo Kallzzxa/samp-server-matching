@@ -1308,12 +1308,15 @@ void CUnk0045DD40::Wrap()
     m_460 = g_004BB058_0045DD40;
     m_468 = g_004B26F0_0045DD40;
     m_448 = m_438 + m_2d8 * 2000 + 500000;
-    m_440 = m_448 + 250000;
     m_28 = m_2e8.m_118;
     m_2d5 = 0;
     m_2d4 = 0;
     m_b8 = 0;
     m_bc = 0;
+    // Batch 15 round 2: original stores m_440 after the m_2d5/m_2d4/
+    // m_b8/m_bc zero stores (calc hoisted, stores delayed); assigning
+    // it here matches that source/store order.
+    m_440 = m_448 + 250000;
     m_458 = 0;
     m_480 = 0;
     m_450 = 0;
@@ -1334,17 +1337,11 @@ struct CQueue0045DF80 {
     unsigned int m_c;
     unsigned int Size()
     {
-        return m_4 > m_8 ? m_c - m_4 + m_8 : m_8 - m_4;
-    }
-    unsigned int Size2()
-    {
-        unsigned int tail = m_8;
-        unsigned int head = m_4;
-        return head > tail ? m_c - head + tail : tail - head;
-    }
-    unsigned int Size3()
-    {
-        return m_8 < m_4 ? m_c - m_4 + m_8 : m_8 - m_4;
+        // Batch 15 round 2: original is cmp head,tail / ja wrap with
+        // the normal arm as fallthrough at all five sites; the
+        // m_4 > m_8 ? wrap : normal form puts wrap in fallthrough
+        // (jbe normal). Swapped arms give ja wrap + normal fallthrough.
+        return m_4 <= m_8 ? m_8 - m_4 : m_c - m_4 + m_8;
     }
 };
 
@@ -1400,7 +1397,7 @@ struct CUnk0045DF80 {
 
 CStat0045DF80 *CUnk0045DF80::Wrap(unsigned char a)
 {
-    m_2e8.m_0 = m_68.Size3();
+    m_2e8.m_0 = m_68.Size();
     m_2e8.m_4 = m_78.Size();
     m_2e8.m_8 = m_88.Size();
     m_2e8.m_c = m_98.Size();
@@ -1620,23 +1617,26 @@ CPkt0045EEE0 *CUnk0045EEE0::Wrap(int key, int a2, int a3)
     CPkt0045EEE0 *np = Method0045C3D0(*(*m_a8.At(idx))->m_8.At(0), 0, 0,
                                       a2, a3);
     np->m_30 = 0;
-    // Batch 15: the original accumulates the byte total (then the
-    // copy offset) in the dead `key` parameter slot ([esp+0x24]);
-    // separate total/offset locals colored into the a3 slot instead
-    // (the only 10 differing bytes). Reuse key explicitly.
-    key = 0;
-    for (unsigned int i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
+    // Batch 15 round 2: round 1 reused `key` explicitly and shrank
+    // the frame (ndiff 10 -> 42); reverted. Original accumulates in
+    // the dead key slot ([esp+0x24]), i spills to the a2 slot; the
+    // pre-round-1 form (separate total/offset, for-scoped i) colored
+    // the accumulator into the a3 slot. Try the RakNet-style shape:
+    // one i and one total (reused as copy offset), declared here.
+    unsigned int i;
+    int total = 0;
+    for (i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
         np->m_30 += (*(*m_a8.At(idx))->m_8.At(i))->m_30;
-        key += ((*(*m_a8.At(idx))->m_8.At(i))->m_30 + 7) >> 3;
+        total += ((*(*m_a8.At(idx))->m_8.At(i))->m_30 + 7) >> 3;
     }
-    np->m_34 = (char *)Helper004A12F1_45EEE0(key);
-    key = 0;
-    for (unsigned int i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
-        memcpy(np->m_34 + key, (*(*m_a8.At(idx))->m_8.At(i))->m_34,
+    np->m_34 = (char *)Helper004A12F1_45EEE0(total);
+    total = 0;
+    for (i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
+        memcpy(np->m_34 + total, (*(*m_a8.At(idx))->m_8.At(i))->m_34,
                ((*(*m_a8.At(idx))->m_8.At(i))->m_30 + 7) >> 3);
-        key += ((*(*m_a8.At(idx))->m_8.At(i))->m_30 + 7) >> 3;
+        total += ((*(*m_a8.At(idx))->m_8.At(i))->m_30 + 7) >> 3;
     }
-    for (unsigned int i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
+    for (i = 0; i < (*m_a8.At(idx))->m_8.Size(); i++) {
         Helper004A1368_45EEE0((*(*m_a8.At(idx))->m_8.At(i))->m_34);
         m_728.Method0044EB60(*(*m_a8.At(idx))->m_8.At(i));
     }

@@ -46,7 +46,7 @@ static void Helper0040D1E0(void *p); // EAX = p
 extern void Helper00408130(void *a, void *b);
 static int Helper00408070(void *a, void *b); // ECX=a, EAX=b
 static void Helper0040D400(void *a, void *b); // 0x0040d400: register-arg (EAX first), declaration only
-static int Helper0040E500(int dummy, int v, void *p); // ECX = v, EDX = p
+static int __fastcall Helper0040E500(int v, void *p); // ECX = v, EDX = p
 static void Helper0040DCD0(void *p); // EAX = p
 static void Helper0040FC60(void *a, void *p); // EAX = a, ESI = p
 static int Helper0040E2C0(void *a, void *list); // EBX = a (Walker), EAX = list
@@ -261,7 +261,8 @@ int Func00405950(void *amx, CUnk004058D0 *s)
             int cell;
             if (Helper0049FF46(&cell, 4, 1, s->m_4) != 1)
                 break;
-            *ptr++ = *Helper00401020(&cell);
+            *ptr = *Helper00401020(&cell);
+            ptr++;
         }
         return i;
     }
@@ -402,14 +403,12 @@ void Func0040C4E0(CUnk0040C4E0 *s)
 // 0x0040c520
 void Func0040C520(CUnk0040C4E0 *s)
 {
-    CElem0040C4E0 **pp = s->m_4;
-    int i = 0;
-    if (i < s->m_0) do {
-        CElem0040C4E0 *e = *pp;
+    int i;
+    for (i = 0; i < s->m_0; i++) {
+        CElem0040C4E0 *e = s->m_4[i];
         if (--e->m_c == 0)
             Helper0040C2A0(e);
-        pp++;
-    } while (++i < s->m_0);
+    }
 }
 
 // 0x0040d250
@@ -440,21 +439,25 @@ struct CInner0040E030 {
     void *m_44;
 };
 
+struct CElem0040E030 {
+    char _pad[0x28];
+};
+
 struct CUnk0040E030 {
     CInner0040E030 *m_0;
     char _pad[0x3a - 4];
     short m_3a;
-    char *m_3c;
+    CElem0040E030 *m_3c;
 };
 
 int Func0040E030(CUnk0040E030 *p, CUnk0040E030 *a)
 {
-    int i;
     CUnk0040E030 *pp = p;
     CUnk0040E030 *aa = a;
+    int i;
     Helper00407E50(aa->m_0->m_44);
     for (i = 0; i < pp->m_3a; i++)
-        Helper0040D400(aa->m_3c + i * 0x28, pp->m_3c + i * 0x28);
+        Helper0040D400(&aa->m_3c[i], &pp->m_3c[i]);
     Helper00407E90(aa->m_0->m_44);
     return 0;
 }
@@ -470,7 +473,7 @@ int Func0040E530(CUnk0040E530 *p, int v)
 {
     int r = 0;
     if (p) {
-        r = Helper0040E500(0, v, p);
+        r = Helper0040E500(v, p);
         if (v & 1)
             r = Func0040E530(p->m_c, v) + Func0040E530(p->m_8, v) + r;
     }
@@ -969,8 +972,7 @@ char *CUnk0044EF80::Wrap(char flag)
 {
     strcpy(g_buf0044EF80, Import004B2258(m_0));
     if (flag) {
-        char *end = g_buf0044EF80 + strlen(g_buf0044EF80);
-        *(unsigned short *)end = g_w0044EF80;
+        strcat(g_buf0044EF80, ":");
         Helper004A1DB8(m_4, g_buf0044EF80 + strlen(g_buf0044EF80), 10);
     }
     return g_buf0044EF80;
@@ -1213,9 +1215,9 @@ void CUnk00452170::Wrap(char *data, int a, int b, int c, unsigned char d,
     elem->m_0 = a;
     elem->m_4 = b;
     elem->m_8 = c;
+    elem->m_c = d;
     elem->m_d = e;
     elem->m_11 = f;
-    elem->m_c = d;
     elem->m_13 = g;
     elem->m_14 = h;
     elem->m_28 = 0;
@@ -1716,14 +1718,19 @@ static __declspec(noinline) void Helper0040D400(void *a, void *b)
 // cleanup path; q=[p] is the second live pointer (ESI in the
 // 0x20 branch), which is what keeps p itself out of ESI at the
 // 0x0040d250 call site (original `mov eax,esi` was missing).
-static __declspec(noinline) void Helper0040D1E0(void *p)
+static __declspec(noinline) void Helper0040D1E0(void *p0)
 {
+    // Local copy mirrors real mov ebx,eax: p0 arrives in EAX, the
+    // copy is the preserved register. Calling Func0040D250 here
+    // made the convention stack-arg (mutual recursion); an extern
+    // stand-in keeps the same call shape without the cycle.
+    void *p = p0;
     unsigned short w = ((unsigned short *)p)[0xe];
     if (!(w & 0x2460))
         return;
     if (w & 0x2000) {
         Helper00407E50(*(void **)p);
-        Func0040D250((CUnk0040D250 *)p);
+        Helper0041A910(p, 0);
     } else if (w & 0x400) {
         void *fn = ((void **)p)[8];
         if (fn) {
@@ -1760,29 +1767,33 @@ static __declspec(noinline) int Helper0042D320(CUnk0042D470 *p)
     if (p->m_43 == 3)
         return ((int *)p)[0x14];
     int *q = (int *)p;
+    void *key = (void *)q[0x11];
     p->m_43 = 0;
-    int rc = Helper00422300(q[0x11], q[0x12], q[0x13], (int)&q[0x14]);
+    int rc = Helper00422300((int)key, q[0x12], q[0x13], (int)&q[0x14]);
     if (!rc) {
-        Helper00407E50((void *)q[0x11]);
+        Helper00407E50(key);
         q[0x11] = 0;
     }
     return rc;
 }
-// Real 0x0040e500: ECX=v (unused), EDX=p (fields +3/+4 read).
-// Three-arg static dummy: dummy=EAX (dead), v=ECX, p=EDX, so the
-// caller sets ECX before EDX like the original.
-static __declspec(noinline) int Helper0040E500(int dummy, int v, void *p)
+// Real 0x0040e500: ECX=v, EDX=p (fields +3/+4 read), plain ret:
+// exactly __fastcall. The old 3-arg static dummy gave v on the
+// stack and p in ECX at the 0x0040e530 call site (+2 bytes).
+static __declspec(noinline) int __fastcall Helper0040E500(int v, void *p)
 {
     return v + ((int *)p)[1] + ((unsigned char *)p)[3];
 }
 // Real 0x0040fc60: EAX=a (stack arg to the walks), ESI=p
 // (fields +0/+8/+0xc/+0x10/+0x14/+0x18/+0x1c/+0x28/+0x2c).
-static __declspec(noinline) void Helper0040FC60(void *a, void *p)
+static __declspec(noinline) void Helper0040FC60(void *a0, void *p)
 {
+    // Local copy mirrors real mov edi,eax: a0 arrives in EAX, the
+    // copy is preserved across the walks. Using the parameter
+    // directly made the convention EDI=a at 0x0040fce0 (missing
+    // the original mov eax,edi, -2 bytes).
+    void *a = a0;
     void **q = (void **)p;
-    void *x = *(void **)a;
-    Helper00407E50(x);
-    x = q[0];
+    void *x = q[0];
     Helper00407E50(x);
     Helper00408130(a, q[2]);
     Helper00408130(a, q[3]);
@@ -1797,7 +1808,10 @@ static __declspec(noinline) void Helper0040FC60(void *a, void *p)
 }
 // Real 0x0040e2c0 sqlite3WalkExprList: EBX=a (Walker, preserved
 // across the 0x415640 calls, never dereferenced here), EAX=list
-// (nExpr at [list], items at [list+0xc], stride 0x14).
+// (nExpr at [list], items at [list+0xc], stride 0x14). The dummy
+// calls an extern stand-in, not Func00415640: the mutual recursion
+// forced a stack-arg convention (push/add at 0x00415640, +4 bytes
+// in round 0, worse in round 1).
 static __declspec(noinline) int Helper0040E2C0(void *a, void *list)
 {
     if (!list)
@@ -1807,7 +1821,7 @@ static __declspec(noinline) int Helper0040E2C0(void *a, void *list)
     if (n <= 0)
         return 0;
     do {
-        if (Func00415640((CCb00415640 *)a, *(CUnk00415640 **)e))
+        if (Helper0041A910(a, *(void **)e))
             return 2;
         e += 0x14;
     } while (--n > 0);

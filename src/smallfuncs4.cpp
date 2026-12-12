@@ -123,9 +123,8 @@ extern int g_last0049E360;
 // 0x0049e2a0
 int Throttle0049E2A0()
 {
-    CNet0049E2A0 *net = g_pNet004FC438;
-    if (!g_last0049E2A0 || net->GetTick() - g_last0049E2A0 >= 1) {
-        g_last0049E2A0 = net->GetTick();
+    if (!g_last0049E2A0 || g_pNet004FC438->GetTick() - g_last0049E2A0 >= 1) {
+        g_last0049E2A0 = g_pNet004FC438->GetTick();
         return 0;
     }
     return 1;
@@ -135,19 +134,20 @@ int Throttle0049E2A0()
 int Throttle0049E2E0()
 {
     CNet0049E2A0 *net = g_pNet004FC438;
-    if (!g_last0049E2E0 || net->GetTick() - g_last0049E2E0 >= 2) {
-        g_last0049E2E0 = net->GetTick();
-        return 0;
+    if (g_last0049E2E0 && net->GetTick() - g_last0049E2E0 < 2) {
+        return 1;
     }
-    return 1;
+    g_last0049E2E0 = g_pNet004FC438->GetTick();
+    return 0;
 }
 
 // 0x0049e320
 int Throttle0049E320()
 {
+    int last = g_last0049E320;
     CNet0049E2A0 *net = g_pNet004FC438;
-    if (!g_last0049E320 || net->GetTick() - g_last0049E320 >= 25) {
-        g_last0049E320 = net->GetTick();
+    if (!last || net->GetTick() - last >= 25) {
+        g_last0049E320 = g_pNet004FC438->GetTick();
         return 0;
     }
     return 1;
@@ -158,10 +158,11 @@ int Throttle0049E360()
 {
     CNet0049E2A0 *net = g_pNet004FC438;
     if (!g_last0049E360 || net->GetTick() - g_last0049E360 >= 25) {
-        g_last0049E360 = net->GetTick();
+        g_last0049E360 = g_pNet004FC438->GetTick();
         return 0;
+    } else {
+        return 1;
     }
-    return 1;
 }
 
 // ---- native parameter checks ----
@@ -395,8 +396,16 @@ struct CUnk00489740 {
 unsigned char CUnk00489740::IsKind()
 {
     int kind = m_82;
-    if (kind == 0x21a || kind == 0x23a || kind == 0x219 ||
-        kind == 0x239) {
+    if (kind == 0x21a) {
+        return 1;
+    }
+    if (kind == 0x23a) {
+        return 1;
+    }
+    if (kind == 0x219) {
+        return 1;
+    }
+    if (kind == 0x239) {
         return 1;
     }
     return kind == 0x1c1;
@@ -719,10 +728,10 @@ void Fill00469990(int *dst, int *end, int *src)
 struct CUnk0040BA20 {
     char _pad[0x58];
     long long m_value;
-    long long SetValue(long long value, ...);
+    long long __fastcall SetValue(long long value);
 };
 
-long long CUnk0040BA20::SetValue(long long value, ...)
+long long __fastcall CUnk0040BA20::SetValue(long long value)
 {
     if (value >= -1) {
         m_value = value;
@@ -829,12 +838,12 @@ struct CUnk00493310 {
 void CUnk00493310::Clear()
 {
     int *p = m_b;
-    int *end = m_b + 0x1000;
+    int *end = &m_1c000;
     while (p != end) {
         p[-0x1000] = 0;
         *p++ = 0;
     }
-    m_1c000 = 0;
+    *end = 0;
 }
 
 // 0x0040a3d0
@@ -1324,7 +1333,10 @@ struct CUnk00489180 {
 int CUnk00489180::GetValue(int value)
 {
     int index = Find(value);
-    if (index >= 0 && *(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
+    if (index < 0) {
+        return 0;
+    }
+    if (*(int *)((char *)this + index * 0x3d + 0x2d) == 2) {
         return *(int *)((char *)this + index * 0x3d + 0x39);
     }
     return 0;
@@ -1339,7 +1351,10 @@ struct CUnk0049F010 {
 int CUnk0049F010::GetValue(int value)
 {
     int index = Find(value);
-    if (index >= 0 && *(int *)((char *)this + index * 0x3d + 0x2d) == 1) {
+    if (index < 0) {
+        return 0;
+    }
+    if (*(int *)((char *)this + index * 0x3d + 0x2d) == 1) {
         return *(int *)((char *)this + index * 0x3d + 0x31);
     }
     return 0;

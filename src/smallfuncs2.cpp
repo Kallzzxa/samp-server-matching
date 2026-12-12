@@ -318,7 +318,7 @@ int CUnk0045C8F0::Pop()
     if (!m_count) {
         return Fail004A12F1(0x154);
     }
-    int v = *(m_p + m_count - 1);
+    int v = *((m_count - 1) + m_p);
     m_count--;
     return v;
 }

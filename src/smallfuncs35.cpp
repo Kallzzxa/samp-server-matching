@@ -301,11 +301,11 @@ void CUnk00493E50::Wrap(int a, unsigned short vehicle,
         if (vehicle < 2000 && m_c->m_2014[vehicle] && obj) {
             highest = m_8->m_30d50;
             if (highest >= 0) {
+                int veh = vehicle;
                 do {
                     if (i < 1000 && m_8->m_24de4[i] && i != except &&
                         m_8->m_25d84[i] &&
-                        *(unsigned char *)(vehicle +
-                                           (int)m_8->m_25d84[i] + 0x53d)) {
+                        m_8->m_25d84[i]->m_53d[veh]) {
                         m_40->V7(a, 1, 7, 1, *m_40->V58(&pidWrap.m_2, i), 0);
                     }
                 } while (++i <= highest);
@@ -346,10 +346,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
 {
     unsigned char a;
     char buf[20];
-    CFilterScripts35 *fs;
-    CGameMode35 *gm;
-    CPlayerPool35 *pool = m_8;
-    CPlayer35 *player = pool->Get(packet->m_0);
+    CPlayer35 *player = m_8->Get(packet->m_0);
     CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
@@ -358,8 +355,8 @@ void CUnk00495280::Wrap(CPacket35 *packet)
         bs.Read(buf, 0x12);
         if (player) {
             player->Method004876A0(buf);
-            fs = m_4;
-            gm = m_0;
+            CFilterScripts35 *fs = m_4;
+            CGameMode35 *gm = m_0;
             if (fs && gm) {
                 if (!fs->Method0046BF30(packet->m_0) ||
                     !gm->Method0046EB60(packet->m_0)) {

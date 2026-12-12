@@ -195,9 +195,14 @@ extern "C" void _fassign(int flag, void *dest, const char *value)
 #pragma optimize("y", off)
 extern "C" int _ms_p5_test_fdiv(void)
 {
-    volatile double y;
-    volatile double x;
-    volatile double z;
+    // Original stores x/y/z to distinct slots, reads x once
+    // (fdiv/fmul memory operands, fsubr x) and reloads z for the
+    // compare: /Op (precise FP) codegen, as in the CRT cpu_disp
+    // TU. Needs per-unit /Op flag; volatile locals (round 1)
+    // double-read x and reused the y slot for z.
+    double y;
+    double x;
+    double z;
     y = 3145727.0;
     x = 4195835.0;
     z = x - (x / y) * y;
@@ -458,23 +463,26 @@ extern "C" CPtd26 *_getptd(void)
 
 // 0x004ad4f9 (__RoundMan)
 #pragma optimize("y", off)
+extern "C" void *memset(void *dst, int c, unsigned int n);
+#pragma intrinsic(memset)
+
 extern "C" int _RoundMan(unsigned int *m, int bit)
 {
+    // Original keeps bit-1 in edi throughout (lea edi+1 for the
+    // division and the first call, push edi for _IncMan) and
+    // zeroes the tail with an unguarded rep stosd (memset).
     int carry = 0;
-    int i = bit / 32;
-    int s = 31 - bit % 32;
+    bit--;
+    int i = (bit + 1) / 32;
+    int s = 31 - (bit + 1) % 32;
     if (m[i] & (1u << s)) {
-        if (!Helper004AD47A(m, bit)) {
-            carry = Helper004AD4AC(m, bit - 1);
+        if (!Helper004AD47A(m, bit + 1)) {
+            carry = Helper004AD4AC(m, bit);
         }
     }
     m[i] &= (unsigned int)-1 << s;
     if (++i < 3) {
-        unsigned int *p = &m[i];
-        int n = 3 - i;
-        while (n--) {
-            *p++ = 0;
-        }
+        memset(&m[i], 0, (3 - i) * sizeof(unsigned int));
     }
     return carry;
 }
@@ -585,14 +593,14 @@ extern "C" int _free_osfhnd(int fd)
 #pragma optimize("y", off)
 extern "C" void _ShrMan(unsigned int *m, int bit)
 {
-    unsigned int carry;
-    int words;
-    unsigned int tmp;
-    words = bit / 32;
+    // Original: m in ebx, explicit mask in edi, tmp spilled to
+    // [ebp-0xc], bit kept in edx across the loop.
+    unsigned int carry = 0;
+    int words = bit / 32;
     bit %= 32;
-    carry = 0;
+    unsigned int mask = ~((unsigned int)-1 << bit);
     for (int i = 0; i < 3; i++) {
-        tmp = m[i] & ~((unsigned int)-1 << bit);
+        unsigned int tmp = m[i] & mask;
         m[i] = (m[i] >> bit) | carry;
         carry = tmp << (32 - bit);
     }

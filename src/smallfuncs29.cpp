@@ -34,12 +34,23 @@ static void Helper0040A440(int a);
 static int Func004061C0(void *amx, int addr);
 extern int Helper00404EF0(void *dst, int n, int flag);
 // Real 0x00405f60: EAX=src, ECX=dst, EDX=pack, size on stack.
-// Empty dummy (as in smallfuncs37) keeps the default static register
-// convention; a shaped body that indexes by pack made the caller put
-// pack in EAX, src in EDX, dst in ESI instead.
+// Shaped dummy mirroring the real body's first parameter uses
+// (*src packed test, pack & 3, dst + pack, length); an empty body
+// lets the caller drop the argument setup entirely.
 __declspec(noinline) static int Helper00405F60(int *src, int *dst, int pack,
                                                int length)
 {
+    if ((unsigned int)*src > 0xffffff) {
+        int rem = pack & 3;
+        if (rem == 0) {
+            dst[pack >> 2] = src[0];
+            dst[(pack + length) >> 2] = 0;
+            return 0;
+        }
+        ((char *)dst)[pack + length] = (char)src[1];
+        return 0;
+    }
+    dst[pack] = src[length];
     return 0;
 }
 __declspec(noinline) static char *Func00406170(int index, char *base);
@@ -277,9 +288,9 @@ __declspec(noinline) static char *Func004039B0(char *s, int len)
     int i = 0;
     int j = len - 1;
     while (j - i > 0) {
-        char t = *(i + s);
-        *(i + s) = *(s + j);
-        *(s + j) = t;
+        char t = s[i];
+        s[i] = s[j];
+        s[j] = t;
         i++;
         j--;
     }
@@ -555,8 +566,12 @@ static int Func00404B90(void *amx, int index)
         if (hdr) {
             int **table = *(int ***)((char *)hdr + 0xc);
             int count = 0;
-            while (table[count])
-                count++;
+            if (*table) {
+                int **p = table;
+                do {
+                    count++;
+                } while (*++p);
+            }
             if (index < count)
                 return table[index][0];
         }
@@ -778,8 +793,11 @@ int Func004062F0(void *amx, void *nodep)
     int result;
     Helper00403100(amx, node->m_8, &cell);
     Helper004031D0((int)cell, &len);
-    if (len >= node->m_c)
-        len = node->m_c - 1;
+    {
+        int cap = node->m_c;
+        if (len >= cap)
+            len = cap - 1;
+    }
     if (Func004061C0(amx, node->m_4 + len * 4 + 3))
         return Helper004030F0(amx, 10);
     Helper00403100(amx, node->m_4, &cell2);

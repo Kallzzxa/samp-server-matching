@@ -794,6 +794,10 @@ struct CUnk004844B0 {
     void Write(char *data, int bits, int a);
     void Write0();
     void Write1();
+    __forceinline void Write16(int v)
+    {
+        Write((char *)&v, 16, 1);
+    }
     void Wrap(float a, float b, float c, float d);
 };
 
@@ -819,12 +823,9 @@ void CUnk004844B0::Wrap(float a, float b, float c, float d)
     } else {
         Write0();
     }
-    int v = (int)(fabs(b) * 65535.0);
-    Write((char *)&v, 16, 1);
-    v = (int)(fabs(c) * 65535.0);
-    Write((char *)&v, 16, 1);
-    v = (int)(fabs(d) * 65535.0);
-    Write((char *)&v, 16, 1);
+    Write16((int)(fabs(b) * 65535.0));
+    Write16((int)(fabs(c) * 65535.0));
+    Write16((int)(fabs(d) * 65535.0));
 }
 
 // 0x00487730 (reset player state, respawn helpers)
@@ -959,7 +960,10 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
             return;
         }
     }
-    pool->Method00467860(id, m_2d53);
+    {
+        int pid = m_2d53;
+        pool->Method00467860(id, pid);
+    }
     m_53d[uid]++;
     m_2cc9++;
     CSub22B *subB = g_pNet00483AA0->m_4;
@@ -968,7 +972,8 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         ((CSub00483AA0B *)subB)->Method0046C0A0(uid, m_2d53);
     }
     if (subA) {
-        ((CSub00483AA0A *)subA)->Method0046ECA0(uid, m_2d53);
+        int pid = m_2d53;
+        ((CSub00483AA0A *)subA)->Method0046ECA0(uid, pid);
     }
 }
 
@@ -1109,22 +1114,22 @@ int CUnk00493520::Wrap(char *name)
         }
         Helper004A220D(name, g_sz004BFA60, buf, &n);
         Helper0049F710(g_buf0051C080, g_sz004BFA4C, buf);
-        if (Helper00469110(g_buf0051C080)) {
-            if (!m_30) {
-                m_30 = n;
-            }
-            m_30--;
-            m_34 = 1;
-            return 1;
+        if (!Helper00469110(g_buf0051C080)) {
+            return 0;
         }
-        return 0;
-    }
-    Helper0049F710(g_buf0051C080, g_sz004BFA4C, name);
-    if (Helper00469110(g_buf0051C080)) {
-        m_30 = 0;
+        if (!m_30) {
+            m_30 = n;
+        }
+        m_30--;
+        m_34 = 1;
         return 1;
     }
-    return 0;
+    Helper0049F710(g_buf0051C080, g_sz004BFA4C, name);
+    if (!Helper00469110(g_buf0051C080)) {
+        return 0;
+    }
+    m_30 = 0;
+    return 1;
 }
 
 // 0x004938c0 (periodic announce via shell execute)
@@ -1775,9 +1780,7 @@ struct CUnk0048F1A0 {
     int m_b0;
     int m_b4;
     int m_b8;
-    int m_bc;
-    int m_c0;
-    int m_c4;
+    CVec0048F1A0 m_bc;
     char _pad[0xd4 - 0xc8];
     unsigned char m_d4;
     CUnk0048F1A0(int a, CVec0048F1A0 *p, int b);
@@ -1805,9 +1808,7 @@ CUnk0048F1A0::CUnk0048F1A0(int a, CVec0048F1A0 *p, int b)
     m_5 = 0;
 done:;
     m_15 = b;
-    m_bc = p->m_0;
-    m_c0 = p->m_4;
-    m_c4 = p->m_8;
+    m_bc = *p;
     m_b8 = b;
     m_b4 = 0;
     m_1d = 0;

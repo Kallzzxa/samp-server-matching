@@ -271,7 +271,7 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         return -1;
     }
     for (unsigned int i = 0; i < m_8; i++) {
-        if (m_33c[i].m_0.m_0 && m_33c[i].m_0.m_1.Equal(&id))
+        if ((m_33c + i)->m_0.m_0 && (m_33c + i)->m_0.m_1.Equal(&id))
             return i;
     }
     return -1;
@@ -445,18 +445,11 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     o->m_2c = 0;
     o->m_20 = v;
     o->m_24 = unused;
-    {
-        unsigned short t12 = src->m_12;
-        unsigned char t10 = src->m_10;
-        unsigned short t0 = src->m_0;
-        int t8 = src->m_8;
-        int tc = src->m_c;
-        o->m_12 = t12;
-        o->m_10 = t10;
-        o->m_0 = t0;
-        o->m_8 = t8;
-        o->m_c = tc;
-    }
+    o->m_12 = src->m_12;
+    o->m_10 = src->m_10;
+    o->m_0 = src->m_0;
+    o->m_8 = src->m_8;
+    o->m_c = src->m_c;
     return o;
 }
 
@@ -619,17 +612,14 @@ struct CUnk00463450 : CBase00463450 {
 
 CUnk00463450::CUnk00463450()
 {
-    struct {
-        int key;
-        CObj00463450 *val;
-    } pair;
-    pair.key = 0;
-    pair.val = 0;
-    Helper00462DE0((int *)&pair.val, &pair.key);
-    pair.val = new CObj00463450;
-    pair.val->Method0044E700(g_obj004CE240);
-    pair.key = 0;
-    Method004633B0(&pair.key, (int *)&pair.val);
+    int pair[2];
+    pair[0] = 0;
+    pair[1] = 0;
+    Helper00462DE0(&pair[1], &pair[0]);
+    pair[1] = (int)new CObj00463450;
+    ((CObj00463450 *)pair[1])->Method0044E700(g_obj004CE240);
+    pair[0] = 0;
+    Method004633B0(&pair[0], &pair[1]);
 }
 
 // 0x004636c0 (ctor: member subobject ctor at +0)

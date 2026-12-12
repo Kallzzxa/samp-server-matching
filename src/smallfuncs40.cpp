@@ -97,12 +97,9 @@ struct CUnk00466880 {
 void CUnk00466880::Wrap(int to)
 {
     CBit40a bs;
-    unsigned short i = 0;
     CPool00466880_40a *pool = g_004FC438_40a->m_8;
     int highest = m_30d50;
-    {
-        if (highest >= 0) {
-        do {
+    for (unsigned short i = 0; i <= highest; i++) {
             if (i < 1000 && m_24de4[i] == 1 &&
                 i != (unsigned short)to) {
                 struct {
@@ -119,14 +116,13 @@ void CUnk00466880::Wrap(int to)
                 bs.Write((char *)&x, 16, 1);
                 x = v;
                 bs.Write((char *)&x, 32, 1);
-                bs.Write((char *)&b, 8, 1);
-                b.m_0 = (unsigned char)len;
-                bs.Write((char *)&b, 8, 1);
+                *(unsigned char *)&x = b.m_0;
+                bs.Write((char *)&x, 8, 1);
+                *(unsigned char *)&x = (unsigned char)len;
+                bs.Write((char *)&x, 8, 1);
                 bs.Write2(name, (unsigned char)len);
                 g_004FC438_40a->Send00493C10(g_sz004BB2B8_40a, &bs, to, 2);
             }
-        } while (++i <= highest);
-        }
     }
 }
 
@@ -914,32 +910,30 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
 void Func00469670(CSha40b *ctx, unsigned char *out)
 {
     unsigned int i = ctx->m_40;
-    ctx->m_0[i] = 0x80;
-    if ((unsigned int)i++ < 0x38) {
-        if ((unsigned int)i < 0x38) {
+    if (i < 0x38) {
+        ctx->m_0[i] = 0x80;
+        i++;
+        if (i < 0x38) {
             memset(&ctx->m_0[i], 0, 0x38 - i);
         }
     } else {
-        if ((unsigned int)i < 0x40) {
+        ctx->m_0[i] = 0x80;
+        i++;
+        if (i < 0x40) {
             memset(&ctx->m_0[i], 0, 0x40 - i);
         }
         Func00469140(ctx, ctx->m_0);
         memset(ctx->m_0, 0, 0x38);
     }
-    unsigned int bits = ctx->m_40 << 3;
-    if (ctx->m_44 > (unsigned int)(-1 - (int)bits)) {
-        ctx->m_48++;
-    }
-    bits += ctx->m_44;
-    ctx->m_44 = bits;
-    ctx->m_0[0x3f] = (unsigned char)bits;
-    ctx->m_0[0x3e] = (unsigned char)(bits >> 8);
-    ctx->m_0[0x3d] = (unsigned char)(bits >> 16);
-    ctx->m_0[0x3c] = (unsigned char)(bits >> 24);
-    ctx->m_0[0x3b] = (unsigned char)ctx->m_48;
-    ctx->m_0[0x3a] = (unsigned char)(ctx->m_48 >> 8);
-    ctx->m_0[0x39] = (unsigned char)(ctx->m_48 >> 16);
-    ctx->m_0[0x38] = (unsigned char)(ctx->m_48 >> 24);
+    *(__int64 *)&ctx->m_44 += ctx->m_40 * 8;
+    ctx->m_0[0x3f] = (unsigned char)*(__int64 *)&ctx->m_44;
+    ctx->m_0[0x3e] = (unsigned char)(*(__int64 *)&ctx->m_44 >> 8);
+    ctx->m_0[0x3d] = (unsigned char)(*(__int64 *)&ctx->m_44 >> 16);
+    ctx->m_0[0x3c] = (unsigned char)(*(__int64 *)&ctx->m_44 >> 24);
+    ctx->m_0[0x3b] = (unsigned char)(*(__int64 *)&ctx->m_44 >> 32);
+    ctx->m_0[0x3a] = (unsigned char)(*(__int64 *)&ctx->m_44 >> 40);
+    ctx->m_0[0x39] = (unsigned char)(*(__int64 *)&ctx->m_44 >> 48);
+    ctx->m_0[0x38] = (unsigned char)(*(__int64 *)&ctx->m_44 >> 56);
     Func00469140(ctx, ctx->m_0);
     for (int j = 0; j < 4; j++) {
         out[j] = (unsigned char)(ctx->m_4c[0] >> ((3 - j) * 8));

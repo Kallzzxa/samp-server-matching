@@ -1174,8 +1174,7 @@ void CUnk00462830::Wrap()
     memset(m_20, 0, 0x40);
     memset(m_4, 0, 20);
     m_18 = 0;
-    m_1c = 0;
-    Method00460B40(m_4, m_20);
+    Method00460B40((m_1c = 0, m_4), m_20);
 }
 
 // ---- 0x00462a10 (UDP socket create/bind) ----
@@ -1259,10 +1258,11 @@ int __stdcall Func00462B50(int s, void *arg2, int *arg3)
     n = Import004B2284(s, buf, 0x5d4, 0, &sa, &len);
     if (n != -1) {
         int port = Import004B2254(*(int *)((char *)&sa + 2));
-        if (n > 0 && Helper0049E480(sa.m_addr, port, buf, n, s) == 0 &&
+        int bytes = n;
+        if (bytes > 0 &&
+            Helper0049E480(sa.m_addr, port, buf, bytes, s) == 0 &&
             Helper0046A910(g_004F2330, buf, &n) == 0) {
-            *arg3 = 0;
-            return 1;
+            return (*arg3 = 0, 1);
         }
         Helper00456650(sa.m_addr, port, g_004F2330, n, arg2);
         return 1;

@@ -303,9 +303,9 @@ static int Func00406190(int idx, int *cells, int flag)
 // 0x0040b0a0
 int Func0040B0A0(void *a, void *b, void *c)
 {
-    int local;
-    Helper00408FA0(&local);
-    return Helper00407AF0(a, &local, 4, b, c);
+    int local[1];
+    Helper00408FA0(local);
+    return Helper00407AF0(a, local, 4, b, c);
 }
 
 // 0x0040b8c0
@@ -443,10 +443,10 @@ static void Func0040A110(short dummy, short dummy2, CUnk0040A110 *p,
 int Func0040B060(void *a, void *b, void *c, void **out)
 {
     int r;
-    int local;
-    r = Helper00407AD0(a, &local, 4, b, c);
+    int local[1];
+    r = Helper00407AD0(a, local, 4, b, c);
     if (!r)
-        *out = Helper00408F80(&local);
+        *out = Helper00408F80(local);
     return r;
 }
 
@@ -454,16 +454,15 @@ int Func0040B060(void *a, void *b, void *c, void **out)
 void Func00408010(void *a)
 {
     int (__cdecl *fn)(void *, __int64, void *) = g_004ED540;
-    void *saved;
     if (!fn)
         return;
     __int64 v = Helper00407390(0);
-    saved = g_004ED544;
+    int saved = (int)g_004ED544;
     g_004ED540 = 0;
     Helper00407E90(g_004ED530);
-    fn(saved, v, a);
+    fn((void *)saved, v, a);
     Helper00407E50(g_004ED530);
-    g_004ED544 = saved;
+    g_004ED544 = (void *)saved;
     g_004ED540 = fn;
 }
 
@@ -598,7 +597,8 @@ int Func00409D30(void *dummy, unsigned int len, void *buf)
             int m_4;
         };
         Import004B20B4(local);
-        *(C8 *)((char *)buf + n) = *(C8 *)local;
+        C8 tmp = *(C8 *)local;
+        *(C8 *)((char *)buf + n) = tmp;
         n += 8;
     }
     return n;
@@ -875,6 +875,8 @@ static __declspec(noinline) int Helper0040E4C0(void *p, int flags)
             return 0x1018;
         return 0x2008;
     }
+    if (flags & 2)
+        return 0x40;
     return 0x30;
 }
 extern int g_arr004ED420[];
@@ -977,17 +979,19 @@ static __declspec(noinline) void *Helper00412930(void *p, int size)
 // mirroring that use keeps sub in ebx at the 0x0040b8c0 call site.
 static __declspec(noinline) void Helper0040A180B(void *sub, ...)
 {
-    // x and y live across the inner calls take esi/edi, pushing
-    // sub to ebx (x alone left sub in edi at 0x0040b8c0; the plain
-    // two-test shape put sub itself in esi).
+    // Mirror sqlite3PcacheFetch: sub dereferenced before/after every
+    // inner call (fields 0x28/0x1c/0x10/0x8/0x4/0x14), one other value
+    // live across calls. x+y live-across left sub in esi; sub itself
+    // must be the highest-priority callee-saved value to land in ebx.
     void *x = ((void **)sub)[0x28 / 4];
-    void *y = ((void **)sub)[0x1c / 4];
-    if (x) {
-        Helper00408130(sub, x);
-        Helper00407E90(x);
+    if (!x) {
+        Helper00408130(sub, ((void **)sub)[0x1c / 4]);
+        x = ((void **)sub)[0x28 / 4];
     }
-    if (y)
-        Helper00408130(sub, y);
+    if (x)
+        Helper00407E90(x);
     if (((void **)sub)[0x10 / 4])
-        Helper00408130(sub, sub);
+        Helper00408130(sub, ((void **)sub)[0x8 / 4]);
+    if (((void **)sub)[0x4 / 4])
+        Helper00408130(sub, ((void **)sub)[0x14 / 4]);
 }

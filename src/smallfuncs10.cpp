@@ -15,7 +15,8 @@
 extern void *__cdecl operator new(unsigned int size);
 extern void __cdecl operator delete(void *p);
 extern void __cdecl free(void *p);
-extern void *_alloca(unsigned int size);
+extern "C" void *_alloca(unsigned int size);
+#pragma intrinsic(_alloca)
 extern int Helper00403100(void *amx, int addr, int *phys);
 extern int Helper004031D0(int phys, int *len);
 extern int Helper00403350(char *str, int phys, int a, int len);
@@ -521,6 +522,10 @@ void CUnk00465F00::Wrap(int id)
 struct CElem00465EA0 {
     char _pad[0x155];
     unsigned char m_flag[1];
+    bool GetFlag(unsigned short id)
+    {
+        return id < 1000 && m_flag[id];
+    }
     void Helper(int id);
 };
 
@@ -546,16 +551,9 @@ void CUnk00465EA0::Wrap(int id)
                 continue;
             }
             CElem00465EA0 *e = m_pp2[i];
-            if (!e) {
-                continue;
+            if (e && e->GetFlag((unsigned short)id)) {
+                e->Helper(id);
             }
-            if ((unsigned short)id >= 1000) {
-                continue;
-            }
-            if (!e->m_flag[(unsigned short)id]) {
-                continue;
-            }
-            e->Helper(id);
         } while (++i <= highest);
     }
 }
@@ -646,7 +644,10 @@ unsigned char __stdcall Func0045B930(unsigned short key, CUnk0045B930 *p,
     hi = p->m_4 - 1;
     mid = p->m_4 / 2;
     value = p->m_arr[mid];
-    while (key != value) {
+    for (;;) {
+        if (key == value) {
+            break;
+        }
         if (key < value) {
             hi = mid - 1;
         } else {
@@ -743,12 +744,11 @@ void __stdcall Func00463F80(int id)
     if (pool) {
         do {
             if ((unsigned short)i < 1000 && pool->m_pp[(unsigned short)i]) {
-                CElem00463F80 *e =
-                    (CElem00463F80 *)pool->m_pp2[(unsigned short)i];
+                void *e = pool->m_pp2[(unsigned short)i];
                 if (e && (unsigned short)id < 1024 &&
                     *(unsigned char *)((char *)e + (unsigned short)id +
                                        0x14dd)) {
-                    e->Helper(id);
+                    ((CElem00463F80 *)e)->Helper(id);
                 }
             }
         } while (++i != 1000);
@@ -1146,6 +1146,13 @@ struct CElem00464180 {
     int m_10;
     char _pad2[0x1f - 0x10 - 4];
     unsigned short m_word;
+    void Set(unsigned short w, int x, int y, int z)
+    {
+        m_word = w;
+        m_8 = x;
+        m_c = y;
+        m_10 = z;
+    }
 };
 #pragma pack(pop)
 
@@ -1168,10 +1175,7 @@ int CUnk00464180::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
     if (Get(a1) && pool && a2 < 2000) {
         void *pe = *(void **)((char *)pool + a2 * 4 + 0x2014);
         if (pe) {
-        m_elem[a1].m_word = a2;
-        m_elem[a1].m_8 = a3;
-        m_elem[a1].m_c = a4;
-        m_elem[a1].m_10 = a5;
+        m_elem[a1].Set(a2, a3, a4, a5);
         Helper00463FF0(a1);
         return 1;
         }
@@ -1191,6 +1195,13 @@ struct CElem004640F0 {
     char _pad2[0x1d - 0x10 - 4];
     unsigned short m_word;
     char _pad3[2];
+    void Set(unsigned short w, int x, int y, int z)
+    {
+        m_word = w;
+        m_8 = x;
+        m_c = y;
+        m_10 = z;
+    }
 };
 #pragma pack(pop)
 
@@ -1213,10 +1224,7 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
     if (Get(a1) && pool && a2 < 1000) {
         void *pe = *(void **)((char *)pool + a2 * 4 + 0x24de4);
         if (pe) {
-        m_elem[a1].m_word = a2;
-        m_elem[a1].m_8 = a3;
-        m_elem[a1].m_c = a4;
-        m_elem[a1].m_10 = a5;
+        m_elem[a1].Set(a2, a3, a4, a5);
         Helper00463FF0(a1);
         return 1;
         }
@@ -1643,14 +1651,8 @@ int Func00473D50(void *amx, int *params)
     int len;
     Helper00403100(amx, params[1], (int *)&params);
     Helper004031D0((int)params, &len);
-    if (len > 0) {
-        int n = len + 1;
-        str = (char *)_alloca(n);
-        if (str) {
-            Helper00403350(str, (int)params, 0, n);
-        } else {
-            str = 0;
-        }
+    if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
+        Helper00403350(str, (int)params, 0, len + 1);
     } else {
         str = 0;
     }
@@ -1669,14 +1671,8 @@ int Func00471C40(void *amx, int *params)
     int *p = params;
     Helper00403100(amx, params[2], (int *)&params);
     Helper004031D0((int)params, &len);
-    if (len > 0) {
-        int n = len + 1;
-        str = (char *)_alloca(n);
-        if (str) {
-            Helper00403350(str, (int)params, 0, n);
-        } else {
-            str = g_buf00471C40;
-        }
+    if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
+        Helper00403350(str, (int)params, 0, len + 1);
     } else {
         str = g_buf00471C40;
     }
@@ -1697,14 +1693,8 @@ int Func004774C0(void *amx, int *params)
     int *p = params;
     Helper00403100(amx, params[1], (int *)&params);
     Helper004031D0((int)params, &len);
-    if (len > 0) {
-        int n = len + 1;
-        str = (char *)_alloca(n);
-        if (str) {
-            Helper00403350(str, (int)params, 0, n);
-        } else {
-            str = 0;
-        }
+    if (len > 0 && (str = (char *)_alloca(len + 1)) != 0) {
+        Helper00403350(str, (int)params, 0, len + 1);
     } else {
         str = 0;
     }

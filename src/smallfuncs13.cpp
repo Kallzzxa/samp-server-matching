@@ -361,9 +361,7 @@ void CUnk004845A0::Wrap(float f)
     } else if (f > g_004BE484) {
         f = g_004BE484;
     }
-    f += g_004BE484;
-    f *= g_004BEF18;
-    int v = (int)f;
+    int v = (int)((f + g_004BE484) * g_004BEF18);
     Wrap2(&v, 16, 1);
 }
 
@@ -395,8 +393,11 @@ struct CUnk0049F070 {
 float CUnk004891B0::Wrap(int id)
 {
     int idx = Find(id);
-    if (idx >= 0 && m_arr[idx].m_2d == 3) {
-        return m_arr[idx].m_35;
+    if (idx >= 0) {
+        switch (m_arr[idx].m_2d) {
+        case 3:
+            return m_arr[idx].m_35;
+        }
     }
     return g_004B2700;
 }
@@ -404,8 +405,11 @@ float CUnk004891B0::Wrap(int id)
 float CUnk0049F070::Wrap(int id)
 {
     int idx = Find(id);
-    if (idx >= 0 && m_arr[idx].m_2d == 3) {
-        return m_arr[idx].m_35;
+    if (idx >= 0) {
+        switch (m_arr[idx].m_2d) {
+        case 3:
+            return m_arr[idx].m_35;
+        }
     }
     return g_004B2700;
 }

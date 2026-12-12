@@ -427,10 +427,7 @@ void Func004167E0(void *a)
 {
     __int64 v;
     Helper00412DE0(8, &v);
-    if (v < 0) {
-        v = -(v ^ (__int64)0x8000000000000000ULL);
-    }
-    Helper0040DDD0(a, v);
+    Helper0040DDD0(a, v < 0 ? -(v ^ (__int64)0x8000000000000000ULL) : v);
 }
 
 // 0x00409410

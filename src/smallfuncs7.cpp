@@ -25,18 +25,68 @@ struct CUnk0048C670 {
     int m_arr[1][0x110];
 };
 
-static __declspec(noinline) int Helper0048C5B0(int a, CUnk0048C670 *self,
-                                               int b, int d)
+// Dummy body mirrors the real callee at 0x48c5b0 (LZMA price helper,
+// already matched from src/smallfuncs34.cpp): state=EAX, enc=ECX,
+// posState=EDX, len on stack.  Mirroring its exact parameter use
+// (word probs at enc+0x325a0/0x325e8, price table at enc+0x30d34)
+// steers this call site to forward EAX/ECX/EDX untouched and push
+// only the len argument, as in the original.  NOTE: the LZMA TU is
+// /Ob1 (every smallfuncs34 unit carries it); this unit likely needs
+// the same per-unit flag in config/units.csv.
+static __declspec(noinline) unsigned int
+Helper0048C5B0(unsigned int state, CUnk0048C670 *enc,
+               unsigned int posState, unsigned int len)
 {
-    if (!a) {
-        return self->m_arr[b][d] + d;
+    if (state == 0) {
+        unsigned int b =
+            *(unsigned short *)((char *)enc + 0x325a0 + posState * 2) >> 4;
+        unsigned int a =
+            (*(unsigned short *)((char *)enc + 0x325e8 +
+                                 ((posState << 4) + len) * 2) ^
+             0x7f0) >>
+            4;
+        return *(unsigned int *)((char *)enc + 0x30d34 + a * 4) +
+               *(unsigned int *)((char *)enc + 0x30d34 + b * 4);
     }
-    return self->m_arr[b][0] + a;
+    {
+        unsigned int a =
+            (*(unsigned short *)((char *)enc + 0x325a0 + posState * 2) ^
+             0x7f0) >>
+            4;
+        unsigned int price =
+            *(unsigned int *)((char *)enc + 0x30d34 + a * 4);
+        if (state == 1) {
+            unsigned int b =
+                *(unsigned short *)((char *)enc + 0x325b8 + posState * 2) >>
+                4;
+            return price +
+                   *(unsigned int *)((char *)enc + 0x30d34 + b * 4);
+        }
+        {
+            unsigned int b =
+                *(unsigned short *)((char *)enc + 0x325d0 + posState * 2) >>
+                4;
+            unsigned int c =
+                (*(unsigned short *)((char *)enc + 0x325b8 + posState * 2) ^
+                 0x7f0) >>
+                4;
+            b ^= (unsigned int)(((int)(2 - state) >> 4) & 0x7f);
+            return price +
+                   *(unsigned int *)((char *)enc + 0x30d34 + b * 4) +
+                   *(unsigned int *)((char *)enc + 0x30d34 + c * 4);
+        }
+    }
 }
 
+// Orig: esi = stack arg2 (d), push esi as the callee's len, then
+// index = d * 0x110 + stack arg1 (c): the added term is
+// m_arr[d][c], not m_arr[d][d] as in round 1 (which let the
+// compiler drop c entirely and shrink the function by 10 bytes).
 static int Get0048C670(int a, CUnk0048C670 *self, int b, int c, int d)
 {
-    return Helper0048C5B0(a, self, b, d) + self->m_arr[d][d];
+    return (int)(Helper0048C5B0((unsigned int)a, self, (unsigned int)b,
+                                (unsigned int)d) +
+                 (unsigned int)self->m_arr[d][c]);
 }
 
 int Anchor7G2(int a, CUnk0048C670 *self, int b, int c, int d)
@@ -830,11 +880,9 @@ struct CNode00482F40 {
 };
 #pragma pack(pop)
 
-struct CLocal00482F40 {
+struct CPair00482F40 {
     int m_0;
     CNode00482F40 *m_4;
-    int m_8;
-    int m_c;
 };
 
 extern void Helper004A1970(char *dst, const char *src, int size);
@@ -842,7 +890,13 @@ extern void Helper004A1970(char *dst, const char *src, int size);
 struct CUnk00482F40 {
     char _pad[0xc];
     int m_c;
-    void Helper(CLocal00482F40 *local, int *a);
+    // Callee at 0x482a60 is a map insert returning a pair by value:
+    // hidden sret pointer is stack arg1, the value pair pointer is
+    // stack arg2 (its mangling in smallfuncs22 is
+    // ?Wrap@CUnk00482A60@@QAE?AUCPair00482A60@@PAH@Z).  Round 1 had
+    // the two pointers as explicit args in the opposite order,
+    // which swapped the pushes.
+    CPair00482F40 Helper(CPair00482F40 *value);
     int Wrap(const char *name, int a, int b, int c);
 };
 
@@ -855,13 +909,13 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     node->m_ff = a;
     node->m_103 = a;
     node->m_10f = c;
-    CLocal00482F40 local;
-    local.m_0 = m_c;
-    local.m_4 = node;
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
-    Helper(&local, &local.m_8);
+    CPair00482F40 value;
+    value.m_0 = m_c;
+    value.m_4 = node;
+    CPair00482F40 result = Helper(&value);
     return m_c;
 }
 
@@ -882,7 +936,7 @@ void CUnk00492E40::Wrap(unsigned char idx, char *str)
             str[0x1f] = 0;
         }
         Helper();
-        strcpy(m_sz[idx], *(char *volatile *)&str);
+        strcpy(m_sz[idx], str);
     }
 }
 
@@ -1163,6 +1217,7 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
 struct CId00453A50 {
     int m_0;
     unsigned short m_w4;
+    CId00453A50(int a, unsigned short b) : m_0(a), m_w4(b) {}
 };
 #pragma pack(pop)
 
@@ -1184,10 +1239,7 @@ struct CUnk00453A50 {
 
 void *CUnk00453A50::Wrap(int a, unsigned short b)
 {
-    CId00453A50 id;
-    id.m_0 = a;
-    id.m_w4 = b;
-    CObj00453A50 *obj = Helper(id, 1, 1);
+    CObj00453A50 *obj = Helper(CId00453A50(a, b), 1, 1);
     if (!obj) {
         return 0;
     }
@@ -1196,12 +1248,13 @@ void *CUnk00453A50::Wrap(int a, unsigned short b)
     int i = 0;
     CItem00453A50 *item = obj->m_items;
     for (; i < 5; i++, item++) {
-        if (item->m_w0 == 0xffff) {
+        unsigned short w = item->m_w0;
+        if (w == 0xffff) {
             break;
         }
-        if (item->m_w0 < best) {
+        if (w < best) {
             result = item->m_4;
-            best = item->m_w0;
+            best = w;
         }
     }
     return result;
@@ -1422,11 +1475,17 @@ int Wrap00409750(CArg00409750 *p, int *out)
         *out = 1;
         return 0;
     }
-    result = Import00409750(p->m_8, 1 + g_counter00409750, 0, 1, 0);
-    if (result) {
-        Import00409751(p->m_8, 1 + g_counter00409750, 0, 1, 0);
+    {
+        int counter = g_counter00409750 + 1;
+        int id = p->m_8;
+        result = Import00409750(id, counter, 0, 1, 0);
     }
-    *out = result == 0;
+    if (result) {
+        int counter = g_counter00409750 + 1;
+        int id = p->m_8;
+        Import00409751(id, counter, 0, 1, 0);
+    }
+    *out = result ? 0 : 1;
     return 0;
 }
 
@@ -1890,11 +1949,11 @@ void CUnk0044EAF0::Clear()
         m_4 = next;
         if (next == m_c) {
             m_4 = 0;
-            operator delete(m_0[m_c - 1]);
+            operator delete(*(m_0 + m_c - 1));
         } else if (!next) {
-            operator delete(m_0[m_c - 1]);
+            operator delete(*(m_0 + m_c - 1));
         } else {
-            operator delete(m_0[next - 1]);
+            operator delete(*(m_0 + next - 1));
         }
     }
 }
@@ -1955,6 +2014,7 @@ extern void Helper004B08C3();
 int CUnk004903A0::Compare(unsigned int pos, unsigned int count,
                           const char *str, unsigned int n) const
 {
+    unsigned int count2 = n;
     if (m_0.m_14 < pos) {
         Helper004B08C3();
     }
@@ -1963,16 +2023,16 @@ int CUnk004903A0::Compare(unsigned int pos, unsigned int count,
         count = available;
     }
     if (count) {
-        unsigned int len = count < n ? count : n;
+        unsigned int len = count < count2 ? count : count2;
         int result = memcmp(m_0.c_str() + pos, str, len);
         if (result) {
             return result;
         }
     }
-    if (count < n) {
+    if (count < count2) {
         return -1;
     }
-    return count != n;
+    return count != count2;
 }
 
 // 0x00469a00
@@ -2068,9 +2128,9 @@ extern void *Helper0049F654(unsigned int size);
 void CUnk0044DC30::Reserve(int bits)
 {
     if (bits > 0) {
-        int capacity = bits + m_0;
+        int capacity = m_0 + bits;
         if (capacity > 0 &&
-            ((m_4 - 1) & ~7) < ((capacity - 1) & ~7)) {
+            ((capacity - 1) & ~7) > ((m_4 - 1) & ~7)) {
             capacity *= 2;
             int bytes = (capacity + 7) >> 3;
             if (m_c == m_buf) {
@@ -2272,30 +2332,83 @@ unsigned char CUnk00466120::Wrap(unsigned short id)
 }
 
 // 0x00416450
-// Static register convention (arg1=EAX, arg2=ECX; callers set eax/ecx
-// and no stack args). The callee at 0x416430 takes (EAX, ECX, EDX) and
-// dereferences arg1; the shaped dummy mirrors that use so this call
-// site forwards EAX/ECX untouched and only sets EDX=arg2.
-static __declspec(noinline) void *Helper00416430(void *a, void *b, void *c)
+// Identified: SQLite sqlite3FindDb(db, pName) from the amalgamation
+// (src/sqlite/sqlite3.c, SQLITE_PRIVATE = static, TU built /Ob1 --
+// this unit likely needs the same per-unit flag in units.csv).
+//   zName = sqlite3NameFromToken(db, pName);   // 0x416430, matched
+//   i = sqlite3FindDbName(db, zName);          // 0x40ef20, matched
+//   sqlite3DbFree(db, zName);                  // 0x408130, cdecl stack
+//   return i;
+// Register evidence: entry EAX=pName, ECX=db (saved to EBX, which is
+// where FindDbName expects db; zName goes on the stack there);
+// NameFromToken wants pName=EAX, db=EDX (mov edx,ebx before the
+// call), exactly as its matched body uses them.  The shaped dummies
+// below mirror the real callee bodies' parameter use so the call
+// sites set up those registers; round 1's generic dummy instead
+// put this function's own args in ECX/ESI.
+extern void *Helper00412930(void *db, int size);
+extern int Helper004083A0(char *z);
+extern int Helper00408380(const char *z);
+extern int Helper00408450(const char *a, const char *b);
+
+// sqlite3DbStrNDup(db, z, n) shape: test z, allocate n+1 via db.
+static __declspec(noinline) char *Helper00412AB0(void *db, const char *z,
+                                                 int n)
 {
-    if (!a) {
+    if (!z) {
         return 0;
     }
-    if (b != c) {
-        return b;
+    char *p = (char *)Helper00412930(db, n + 1);
+    if (p) {
+        memcpy(p, z, n);
+        p[n] = 0;
     }
-    return *(void **)a;
+    return p;
 }
 
-extern void *Helper0040EF20(void *p);
+// sqlite3NameFromToken(db, pName) shape: test/deref pName
+// (z at +0, n at +4), pass db through to DbStrNDup, dequote result.
+static __declspec(noinline) void *Helper00416430(void *db, void *pName)
+{
+    char *zName;
+    if (pName) {
+        zName = Helper00412AB0(db, *(char **)pName, ((int *)pName)[1]);
+        Helper004083A0(zName);
+    } else {
+        zName = 0;
+    }
+    return zName;
+}
+
+// sqlite3FindDbName(db, zName) shape: db->nDb at +4, db->aDb at +8
+// (0x10-byte entries, zName first), scan backwards comparing names,
+// -1 when not found.  db is used across calls (EBX in the original),
+// zName is a stack argument there.
+static __declspec(noinline) int Helper0040EF20(void *db, const char *zName)
+{
+    int i = -1;
+    if (zName) {
+        int len = Helper00408380(zName);
+        char *aDb = *(char **)((char *)db + 8);
+        for (i = *(int *)((char *)db + 4) - 1; i >= 0; i--) {
+            char *z = *(char **)(aDb + i * 0x10);
+            if (len == Helper00408380(z) &&
+                Helper00408450(z, zName) == 0) {
+                break;
+            }
+        }
+    }
+    return i;
+}
+
 extern void *Helper00408130(void *a, void *b);
 
-static void *Func00416450(void *a, void *b)
+static void *Func00416450(void *db, void *pName)
 {
-    void *result = Helper00416430(a, b, b);
-    void *ret = Helper0040EF20(result);
-    Helper00408130(b, result);
-    return ret;
+    void *zName = Helper00416430(db, pName);
+    int i = Helper0040EF20(db, (const char *)zName);
+    Helper00408130(db, zName);
+    return (void *)i;
 }
 
 int Anchor7G1(void *p, void *q)

@@ -38,14 +38,14 @@ extern unsigned int g_004EC7B4;
 extern char *Helper0049F654(unsigned int n);
 extern void Helper0049F666(void *p);
 
-// 0x004b00c1 (___multtenpow12; original built with /GS: VC7.1 /GS
-// epilogue pops callee-saved regs before __security_check_cookie,
-// which a manual cookie call cannot reproduce -- this unit needs
-// the /GS flag in units.csv)
+// 0x004b00c1 (___multtenpow12; original built with /GS, cookie at
+// [ebp-4] above the 12-byte tmp at [ebp-0x10]. VC7.1 /GS only
+// instruments functions with a local buffer: the CRT _LDOUBLE tmp
+// is a struct wrapping unsigned short[6], which is the buffer
+// shape that triggers it -- a struct of three unsigned ints does
+// not. This unit needs the /GS flag in units.csv.)
 struct CLd27 {
-    unsigned int m_0;
-    unsigned int m_1;
-    unsigned int m_2;
+    unsigned short m_0[6];
 };
 
 extern CLd27 g_004ECD78[];

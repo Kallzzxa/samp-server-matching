@@ -581,15 +581,20 @@ struct CUnk00486010 {
 void CUnk00486010::Wrap(int a, int b)
 {
     CBit421 bs;
-    int x;
     if (a < 11) {
         m_2fcf[a] = (unsigned short)b;
-        x = U16_421(m_2d53);
-        bs.Write((char *)&x, 16, 1);
-        x = a;
-        bs.Write((char *)&x, 32, 1);
-        x = b;
-        bs.Write((char *)&x, 16, 1);
+        // Batch 15: original materializes the id as xor eax,eax;
+        // mov ax,[m_2d53] with a full dword store to the write
+        // slot (as in matched 0x48a640) -- i.e. an unsigned short
+        // local written directly, not an int widened via U16_421
+        // (which emitted movzx, -2 bytes). The same slot is then
+        // reused for the int writes.
+        unsigned short w = m_2d53;
+        bs.Write((char *)&w, 16, 1);
+        *(int *)&w = a;
+        bs.Write((char *)&w, 32, 1);
+        *(int *)&w = b;
+        bs.Write((char *)&w, 16, 1);
         ((CNet421u *)g421_004FC438)
             ->Send00493C10(g421_sz004BEF70, &bs, m_2d53, 2);
         if (m_2f95 && m_2f95 != 9) {
@@ -622,11 +627,15 @@ void CUnk00486130::Wrap(int idx, CElem421 *src)
         m_2d59[idx] = *src;
         m_2f61[idx] = 1;
         CBit421 bs;
-        int x;
-        x = U16_421(m_2d53);
-        bs.Write((char *)&x, 16, 1);
-        x = idx;
-        bs.Write((char *)&x, 32, 1);
+        // Batch 15: see 0x486010 -- unsigned short local written
+        // directly gives xor ecx,ecx; mov cx,[m_2d53] + full
+        // dword slot store (matched 0x48a640 shape, incl. the EH
+        // state store interleaved before the slot store);
+        // U16_421 widening emitted movzx, -2 bytes.
+        unsigned short w = m_2d53;
+        bs.Write((char *)&w, 16, 1);
+        *(int *)&w = idx;
+        bs.Write((char *)&w, 32, 1);
         bs.Write1();
         bs.Write2((char *)src, 0x34);
         ((CNet421u *)g421_004FC438)
@@ -1212,12 +1221,15 @@ void CUnk00487A50::Wrap422(float a)
         if (m_30a7 && m_30a8 - g422_004FC414 >= g422_004BEF84) {
             if (m_30a8 >= g422_004BEF80)
                 m_30a8 -= g422_004BEF80;
-            // Batch 15: original stores m_30a8 to the global before
-            // the (int) conversion call (mov ecx / fld / push edi /
-            // mov [g],ecx / call _ftol); converting first emitted
-            // fld/call/store instead (only differing bytes).
-            g422_004FC414 = m_30a8;
-            int t = (int)m_30a8;
+            // Batch 15: original interleaves the global store with
+            // the (int) conversion (mov ecx,[m_30a8] / fld / push
+            // edi / mov [g],ecx / call _ftol). Converting first
+            // emitted fld/call/store; storing first (round 1)
+            // emitted load/store/fld/push/call. A single
+            // assignment expression ties the store to the
+            // conversion, so it should schedule just before the
+            // _ftol call while the fld still reads m_30a8.
+            int t = (int)(g422_004FC414 = m_30a8);
             CBit422 bs;
             CByte422 y;
             y.m_0 = (unsigned char)(t / 60);

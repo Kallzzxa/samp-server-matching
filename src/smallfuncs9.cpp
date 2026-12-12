@@ -59,17 +59,17 @@ int CUnk0046E120::Wrap(int a1, int a2, int a3)
     }
     int idx;
     int retval = 0;
-    if ((unsigned short)a1 >= 1000 ||
-        !g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
-        return 0;
+    if ((unsigned short)a1 < 1000 &&
+        g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
+        if (!Helper00401710(this, g_sz0046E120, &idx)) {
+            Helper00401C50(this, a3);
+            Helper00401C50(this, a2);
+            Helper00401C50(this, a1);
+            Helper00401C90(this, &retval, idx);
+        }
+        return retval;
     }
-    if (!Helper00401710(this, g_sz0046E120, &idx)) {
-        Helper00401C50(this, a3);
-        Helper00401C50(this, a2);
-        Helper00401C50(this, a1);
-        Helper00401C90(this, &retval, idx);
-    }
-    return retval;
+    return 0;
 }
 
 // 0x0046e250
@@ -88,17 +88,17 @@ int CUnk0046E250::Wrap(int a1, int a2, int a3)
     }
     int idx;
     int retval = 0;
-    if ((unsigned short)a1 >= 1000 ||
-        !g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
-        return 0;
+    if ((unsigned short)a1 < 1000 &&
+        g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
+        if (!Helper00401710(this, g_sz0046E250, &idx)) {
+            Helper00401C50(this, a3);
+            Helper00401C50(this, a2);
+            Helper00401C50(this, a1);
+            Helper00401C90(this, &retval, idx);
+        }
+        return retval;
     }
-    if (!Helper00401710(this, g_sz0046E250, &idx)) {
-        Helper00401C50(this, a3);
-        Helper00401C50(this, a2);
-        Helper00401C50(this, a1);
-        Helper00401C90(this, &retval, idx);
-    }
-    return retval;
+    return 0;
 }
 
 // 0x0046e2f0
@@ -117,17 +117,17 @@ int CUnk0046E2F0::Wrap(int a1, int a2, int a3)
     }
     int idx;
     int retval = 0;
-    if ((unsigned short)a1 >= 1000 ||
-        !g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
-        return 0;
+    if ((unsigned short)a1 < 1000 &&
+        g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
+        if (!Helper00401710(this, g_sz0046E2F0, &idx)) {
+            Helper00401C50(this, a3);
+            Helper00401C50(this, a2);
+            Helper00401C50(this, a1);
+            Helper00401C90(this, &retval, idx);
+        }
+        return retval;
     }
-    if (!Helper00401710(this, g_sz0046E2F0, &idx)) {
-        Helper00401C50(this, a3);
-        Helper00401C50(this, a2);
-        Helper00401C50(this, a1);
-        Helper00401C90(this, &retval, idx);
-    }
-    return retval;
+    return 0;
 }
 
 // 0x0046ef30
@@ -146,17 +146,17 @@ int CUnk0046EF30::Wrap(int a1, int a2, int a3)
     }
     int idx;
     int retval = 0;
-    if ((unsigned short)a1 >= 1000 ||
-        !g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
-        return 0;
+    if ((unsigned short)a1 < 1000 &&
+        g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
+        if (!Helper00401710(this, g_sz0046EF30, &idx)) {
+            Helper00401C50(this, a3);
+            Helper00401C50(this, a2);
+            Helper00401C50(this, a1);
+            Helper00401C90(this, &retval, idx);
+        }
+        return retval;
     }
-    if (!Helper00401710(this, g_sz0046EF30, &idx)) {
-        Helper00401C50(this, a3);
-        Helper00401C50(this, a2);
-        Helper00401C50(this, a1);
-        Helper00401C90(this, &retval, idx);
-    }
-    return retval;
+    return 0;
 }
 
 // 0x0046e0a0
@@ -170,17 +170,18 @@ struct CUnk0046E0A0 {
 
 int CUnk0046E0A0::Wrap(int a1)
 {
+    int playerid = a1;
     if (!m_b68) {
         return 0;
     }
     int retval = 1;
-    if ((unsigned short)a1 >= 1000 ||
-        !g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
+    if ((unsigned short)playerid >= 1000 ||
+        !g_pNetGame->m_8->m_pp[(unsigned short)playerid]) {
         return retval;
     }
     int idx;
     if (!Helper00401710(this, g_sz0046E0A0, &idx)) {
-    Helper00401C50(this, a1);
+        Helper00401C50(this, playerid);
         Helper00401C90(this, &retval, idx);
     }
     return retval;
@@ -197,20 +198,21 @@ struct CUnk0046E390 {
 
 int CUnk0046E390::Wrap(int a1)
 {
+    int playerid = a1;
     if (!m_b68) {
         return 0;
     }
     int idx;
     int retval = 0;
-    if ((unsigned short)a1 >= 1000 ||
-        !g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
-        return 0;
+    if ((unsigned short)playerid < 1000 &&
+        g_pNetGame->m_8->m_pp[(unsigned short)playerid]) {
+        if (!Helper00401710(this, g_sz0046E390, &idx)) {
+            Helper00401C50(this, playerid);
+            Helper00401C90(this, &retval, idx);
+        }
+        return retval;
     }
-    if (!Helper00401710(this, g_sz0046E390, &idx)) {
-    Helper00401C50(this, a1);
-        Helper00401C90(this, &retval, idx);
-    }
-    return retval;
+    return 0;
 }
 
 // 0x0046e010
@@ -257,18 +259,16 @@ int CUnk0046E1C0::Wrap(int a1, int a2)
     }
     int idx;
     int retval = 0;
-    if ((unsigned short)a1 >= 1000) {
-        return 0;
+    if ((unsigned short)a1 < 1000 &&
+        g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
+        if (!Helper00401710(this, g_sz0046E1C0, &idx)) {
+            Helper00401C50(this, a2);
+            Helper00401C50(this, a1);
+            Helper00401C90(this, &retval, idx);
+        }
+        return retval;
     }
-    if (!g_pNetGame->m_8->m_pp[(unsigned short)a1]) {
-        return 0;
-    }
-    if (!Helper00401710(this, g_sz0046E1C0, &idx)) {
-        Helper00401C50(this, a2);
-        Helper00401C50(this, a1);
-        Helper00401C90(this, &retval, idx);
-    }
-    return retval;
+    return 0;
 }
 
 // ---- script callbacks: loop, early return / more arg counts ----
@@ -1364,11 +1364,10 @@ int CUnk0046DE60::Wrap(int a1, char *a2)
         Helper00403350(a2, phys, 0, len + 1);
         Helper004031B0(this, addr);
     }
-    if (retval && (unsigned short)a1 < 1000) {
-        CPool0046DE60 *pool = g_p0046DE60->m_8;
-        if (pool->m_pp[(unsigned short)a1]) {
-            pool->Get((unsigned short)a1)->Helper(a2, (int)strlen(a2));
-        }
+    if (retval && (unsigned short)a1 < 1000 &&
+        g_p0046DE60->m_8->m_pp[(unsigned short)a1]) {
+        g_p0046DE60->m_8->Get((unsigned short)a1)
+            ->Helper(a2, (int)strlen(a2));
     }
     return retval;
 }

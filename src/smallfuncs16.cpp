@@ -145,15 +145,18 @@ extern __declspec(dllimport) int __stdcall Import004B2058(
 
 void *Func004092D0(char *s)
 {
+    char *str = s;
     void *buf;
-    int cp = Import004B205C() == 0;
-    int len = Import004B2054(cp, 0, s, -1, 0, 0);
+    int cp;
+    int len;
+    cp = Import004B205C() == 0;
+    len = Import004B2054(cp, 0, str, -1, 0, 0);
     len *= 2;
     buf = Helper0049F654(len * 2);
     if (!buf) {
         return 0;
     }
-    if (!Import004B2054(cp, 0, s, -1, buf, len)) {
+    if (!Import004B2054(cp, 0, str, -1, buf, len)) {
         Helper0049F666(buf);
         buf = 0;
     }
@@ -162,14 +165,17 @@ void *Func004092D0(char *s)
 
 void *Func00409340(unsigned short *s)
 {
+    unsigned short *str = s;
     void *buf;
-    int cp = Import004B205C() == 0;
-    int len = Import004B2058(cp, 0, s, -1, 0, 0, 0, 0);
+    int cp;
+    int len;
+    cp = Import004B205C() == 0;
+    len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
     buf = Helper0049F654(len);
     if (!buf) {
         return 0;
     }
-    if (!Import004B2058(cp, 0, s, -1, buf, len, 0, 0)) {
+    if (!Import004B2058(cp, 0, str, -1, buf, len, 0, 0)) {
         Helper0049F666(buf);
         buf = 0;
     }
@@ -216,7 +222,7 @@ int Func00403610(void *amx, int *addr, int **phys, char *str, int pack,
     }
     savedPack = pack;
     len++;
-    if (pack) {
+    if (savedPack) {
         len = (len + 3) >> 2;
     }
     if (int err = Helper00403150(amx, len, addr, (int **)&pack)) {
@@ -478,9 +484,10 @@ void Func0040FFE0(int a, CUnk0040FFE0 *s, int b, int c)
     Func0040FFE0(a, s->m_1c, b, c);
     CList0040FFE0 *list = s->m_8;
     if (list) {
+        CElem0040FFE0 *p;
         int count = list->m_0;
         if (count > 0) {
-            CElem0040FFE0 *p = list->m_18;
+            p = list->m_18;
             do {
                 Func0040FFE0(a, p->m_0, b, c);
                 p++;
@@ -891,20 +898,17 @@ done:
 }
 
 // 0x0040d280 (CRT-shaped double->__int64 range check, _ftol2-like)
-#pragma optimize("s", on)
-#pragma optimize("y", on)
 __int64 Func0040D280(double d)
 {
     __int64 lim;
-    *(volatile __int64 *)&lim = (__int64)0x8000000000000000;
+    lim = (__int64)0x8000000000000000;
     if ((double)lim > d)
         return (__int64)0x8000000000000000;
-    *(volatile __int64 *)&lim = (__int64)0x7fffffffffffffff;
+    lim = (__int64)0x7fffffffffffffff;
     if ((double)lim < d)
         return (__int64)0x8000000000000000;
     return (__int64)d;
 }
-#pragma optimize("", on)
 
 // 0x00404c60 (PAWN native: UTF-8 string with BOM, optional
 // "codepage:" prefix parsed from second string)

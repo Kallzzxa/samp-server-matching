@@ -268,7 +268,7 @@ void Func00452CA0(CBig4 *a, CBig4 *b, CBig4 *q, CBig4 *r)
     *r = *a;
     memset(q, 0, sizeof(CBig4));
     int bits = 1;
-    if (!(t.m[3] & 0x80000000)) {
+    if ((int)t.m[3] >= 0) {
         if (Helper00450FF0(r, &t)) {
             int i;
             for (i = 3; i >= 0; i--) {
@@ -287,7 +287,7 @@ void Func00452CA0(CBig4 *a, CBig4 *b, CBig4 *q, CBig4 *r)
                     bits++;
                 }
             }
-            while (!(t.m[3] & 0x80000000) && Helper00450FF0(r, &t)) {
+            while ((int)t.m[3] >= 0 && Helper00450FF0(r, &t)) {
                 Helper004517B0(&t);
                 bits++;
             }
@@ -1608,10 +1608,14 @@ void CRak38::Method004560F0(CId38 id)
     sha.Update((char *)this + 0xd9c, 0x14);
     sha.Final();
     char *digest = sha.Digest();
-    memcpy(buf + 1, digest, 0x14);
+    struct SDigest38 {
+        int m[5];
+    };
+    *(SDigest38 *)(buf + 1) = *(SDigest38 *)digest;
     *(int *)(buf + 0x15) = *(int *)((char *)this + 0xc3c);
     memcpy(buf + 0x19, (char *)this + 0xc5c, 0x20);
-    Method00453AC0(buf, 0x1c8, 0, 6, 0, id, 0, 0, Helper0044E910());
+    Method00453AC0(buf, 0x1c8, 0, 6, 0, id, 0, 0,
+                   (unsigned int)Helper0044E910());
 }
 
 // ---- 0x00456240 (send stored bitstream) ----

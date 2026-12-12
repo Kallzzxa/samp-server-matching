@@ -55,7 +55,7 @@ extern void Helper00407360(void *amx);
 extern void Helper00407DE0(void *amx);
 extern void Helper00404B60(void *amx);
 extern void Helper004A2300(int a, int b);
-extern int Helper00495AE0(void *net, int id, int a, char *s);
+extern int Helper00495AE0(void *net, unsigned short id, int a, char *s);
 
 extern __declspec(dllimport) int __stdcall Import004B2060(void *h);
 extern __declspec(dllimport) unsigned int __stdcall Import004B20BC();
@@ -264,7 +264,7 @@ struct CSub00475B50 {
 
 struct CPool00476010 {
     void *m_pp[0x800];
-    void Method004672D0(int id, char *s);
+    void Method004672D0(unsigned short id, char *s);
 };
 
 struct CPool00477A00 {
@@ -841,7 +841,7 @@ int Func004717E0(CDef004717E0 *s)
     }
     int n = s->m_0 / 4;
     int vec[3] = {s->m_8, s->m_c, s->m_10};
-    int id = (unsigned short)g_004FC438->m_c->Wrap00467530(
+    unsigned short id = g_004FC438->m_c->Wrap00467530(
         model, (int)vec, s->m_14, s->m_18, s->m_1c, respawn);
     if (id && id != 0xffff && n >= 9 && s->m_24) {
         g_004FC438->m_c->Method00467470(id)->Method00489A60();
@@ -1196,8 +1196,11 @@ int Func00475B50(void *amx, int *params)
 int Func00476010(void *amx, int *params)
 {
     CPool00476010 *pool = g_004FC438->m_1c;
+    if (!pool) {
+        return 0;
+    }
     unsigned short id = (unsigned short)params[1];
-    if (!pool || id >= 0x800 || !pool->m_pp[id]) {
+    if (id >= 0x800 || !pool->m_pp[id]) {
         return 0;
     }
     int cell;
@@ -1215,7 +1218,7 @@ int Func00476010(void *amx, int *params)
     }
     str = g_004FC400;
 done:
-    pool->Method004672D0((unsigned short)params[1], str);
+    pool->Method004672D0(*(unsigned short *)&params[1], str);
     return 1;
 }
 

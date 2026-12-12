@@ -745,8 +745,8 @@ extern int Helper0046FCB0(void *amx, int a, void *r, int b);
 
 int Func00478B80(void *amx, int *params)
 {
-    int len;
     int *p = params;
+    int len;
     Helper00403100(amx, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
@@ -763,7 +763,7 @@ int Func00478CF0(void *amx, int *params)
 {
     int len;
     int *p = params;
-    Helper00403100(amx, p[1], (int *)&params);
+    Helper00403100(amx, params[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
         char *str = (char *)_alloca(len + 1);
@@ -808,8 +808,8 @@ int Func00478E00(void *amx, int *params)
 
 int Func00478E80(void *amx, int *params)
 {
-    int len;
     int *p = params;
+    int len;
     Helper00403100(amx, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len <= 0) {
@@ -1033,6 +1033,7 @@ int *Func004892A0(int model, int type)
         return g_004FC41C;
     }
     case 1:
+        return 0;
     default:
         return 0;
     }
@@ -1142,9 +1143,8 @@ struct CUnk004963F0 {
 void CUnk004963F0::Wrap()
 {
     Helper004935F0(0);
-    unsigned short i = 0;
     int j = 0;
-    do {
+    for (unsigned short i = 0; i < 1000; i++, j++) {
         if (((CPool004963F0 *)m_8)->IsConn(i)) {
             m_14->Helper00465760(i);
             Helper00495DC0(i);
@@ -1153,8 +1153,7 @@ void CUnk004963F0::Wrap()
                 m_0->Helper0046DBF0(j);
             }
         }
-        j++;
-    } while (++i != 1000);
+    }
 }
 
 // ---- CRT-shaped (/Os) ----
@@ -1333,11 +1332,12 @@ int Func004A3359(char *buf, const char *fmt, void *args)
 // 0x0049f768 (atol)
 long Func0049F768(const char *str)
 {
+    register const unsigned char *s;
     CLoc0049F768 *loc = Helper004A577D()->m_64;
     if (loc != g_004EC39C) {
         loc = Helper004A5709();
     }
-    register const unsigned char *s = (const unsigned char *)str;
+    s = (const unsigned char *)str;
     for (;;) {
         int c = *s;
         int r;
@@ -1484,15 +1484,11 @@ void Func0049FF92(int a)
     if (p[-1] != '\\' && p[-1] != '/') {
         *p++ = '\\';
     }
-    switch (a) {
-    case 0:
-        *p = 's';
-        break;
-    default:
-        *p = 't';
-        break;
+    if (a) {
+        *p++ = 't';
+    } else {
+        *p++ = 's';
     }
-    p++;
     Helper004A1DE2(Helper004A69E8(), p, 0x20);
     Helper004A6900(buf, "y");
 }
