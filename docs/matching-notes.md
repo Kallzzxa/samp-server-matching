@@ -562,3 +562,51 @@ New proven idioms:
 - Remaining wall unchanged: parent-frame EH/SEH funclets (base
   register encoding only), SEH funclet tails + jump tables needing
   match_check allowances, same-size scheduling coin-flips.
+
+## Batch 13 (2026-12-12): 2685 -> 2718 matched
+
+Large batch, 18 parallel workers round 1 (+20, zero regressions, CI
+48979511904), 17 workers round 2 second hypotheses (+13, zero
+regressions, CI 48980483180). 3649 checked, 2718 byte-identical.
+samp-server 2279/3422, samp-npc 392/1373, announce 47/130.
+
+Key findings:
+- SQLite big five added as /Ob1 units (sqlite3VXPrintf 0x417bf0,
+  sqlite3ExprCodeTarget 0x437710, sqlite3VdbeExec 0x43b030,
+  sqlite3Pragma 0x447960, yy_reduce 0x44b600 — NOT sqlite3Parser,
+  that is already matched at 0x44d270). All five mismatch with obj
+  LARGER than orig by exactly the jump-table size sitting in the
+  .text gap after the function body (COMDAT includes the table,
+  asm inventory excludes it). Not a config/define issue: yy_reduce
+  has no SQLITE_OMIT_* blocks and callees prove WAL/vacuum/auth/
+  trigger/vtab features are present. Fix needed in match_check:
+  compare prefix + verify tail table against gap bytes (or extend
+  asm files with table bytes). 0 of 916 matched SQLite functions
+  have jump tables — the switch-heavy remainder is exactly this.
+- Unchecked region classified: 183/185 functions at 0x4bxxxx are
+  pure EH unwind funclets (parent-frame [EBP-X], no standalone
+  COMDAT); only ___crtCompareStringA 0x4b0241 and __strlwr
+  0x4b0afb are real CRT. __strlwr decompiled into smallfuncs47
+  (obj 252 vs orig 253, funclet-tail class). __input 0x4aa206 /
+  __output 0x4a3fce are real CRT entries missed by lib_match
+  (SEH+GS prologs), same for the two above.
+- Pawn AMX pinned to 3.2.3664 era (file_version 6-8, 137 opcodes,
+  amx_Exec 0x401c90 with 137-entry dispatch table in .text).
+  Upstream adoption gain is small (amx_Exec + <=8 core mismatches)
+  and needs jump-table allowance first; natives region is SA-MP's
+  own code.
+- New idioms: struct-by-value return with pack(1) (0x4500d0);
+  param-order swaps from slot evidence (0x466ed0, 0x464a80,
+  0x48c5b0, 0x48c6a0 — update units.csv mangling when signature
+  changes); hybrid ushort-id local for guard + fresh params[1]
+  reload at final call (removing the local entirely overshoots:
+  inline Get/Set recheck elided); __asm fstsw/fnstsw for
+  _statfp/_clrfp (no VC7.1 intrinsic); BitStream size 0x114 with
+  real ctor/dtor EH frame (smallfuncs46 big functions still
+  mismatch but closer: Update 1727/1746, ClientJoin 1579/1646,
+  BroadcastSync 1702/1938, RCON 1986/1957, Send 1566/1595,
+  parseModifier 1741/1626 with /Ob1 + memcmp intrinsic).
+- Remaining wall unchanged: parent-frame EH/SEH funclets, jump
+  tables + SEH funclet tails needing match_check allowance,
+  same-size scheduling coin-flips. Next lever is the match_check
+  table/funclet allowance, not more permuter rounds alone.
