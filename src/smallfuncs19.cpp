@@ -172,8 +172,12 @@ struct CUnk00450650 {
 void CUnk00450650::Wrap(double v, unsigned short a, unsigned short b)
 {
     if (m_33c) {
-        for (unsigned short i = 0; i < m_8; i++) {
-            m_33c[i].m_10.Method(v, a, b);
+        unsigned short i = 0;
+        if (i < m_8) {
+            do {
+                m_33c[i].m_10.Method(v, a, b);
+                i++;
+            } while (i < m_8);
         }
     }
     m_c30 = v;
@@ -236,7 +240,11 @@ struct CRet00473F40 {
 
 extern float Helper0048EE30(CVec00473F40 *v);
 
-CRet00473F40 Func00473F40(CObj00473F40 *p)
+struct CUnk00473F40 {
+    CRet00473F40 Wrap(CObj00473F40 *p);
+};
+
+CRet00473F40 CUnk00473F40::Wrap(CObj00473F40 *p)
 {
     CVec00473F40 v;
     v.m_0 = p->m_4;
@@ -432,8 +440,7 @@ CUnk0045AA80::CUnk0045AA80()
 // 0x0045c840 (dtor: free array elements, then vector member)
 struct CVec0045C840 {
     void **m_0;
-    int m_4;
-    unsigned int m_8;
+    unsigned int m_4;
     ~CVec0045C840();
 };
 
@@ -445,7 +452,7 @@ struct CUnk0045C840 {
 
 CUnk0045C840::~CUnk0045C840()
 {
-    for (unsigned int i = 0; i < m_4.m_8; i++) {
+    for (unsigned int i = 0; i < m_4.m_4; i++) {
         Helper004A1368(m_4.m_0[i]);
     }
 }
@@ -518,9 +525,7 @@ void CUnk00466080::Wrap()
         return;
     }
     for (unsigned short i = 0; (int)i <= m_30d50; i++) {
-        if (i >= 1000 || !m_24de4[i]) {
-            continue;
-        }
+        if (i < 1000 && m_24de4[i]) {
         CId19 id;
         g_p004FC438->m_40->GetId(&id, i);
         int addr = (int)id.m_0;
@@ -542,6 +547,7 @@ void CUnk00466080::Wrap()
         m_30d54++;
     next:
         ;
+        }
     }
 }
 
@@ -569,10 +575,11 @@ struct CUnk00466730 {
 int CUnk00466730::Wrap(float dt)
 {
     if (m_30d50 >= 0) {
+        float f = dt;
         CPlayer00466730 **pp = m_25d84;
         for (int n = m_30d50 + 1; n != 0; n--) {
             if (pp[-1000]) {
-                (*pp)->Method00487A50(dt);
+                (*pp)->Method00487A50(f);
             }
             pp++;
         }
@@ -597,7 +604,12 @@ struct CUnk00468230 {
     int m_0;
     int m_4;
     char m_8[0x720b];
-    int m_7213[6];
+    int m_7213;
+    int m_7217;
+    int m_721b;
+    int m_721f;
+    int m_7223;
+    int m_7227;
     char m_722b[0x101];
     int m_732c;
     CUnk00468230(char *name);
@@ -608,12 +620,12 @@ CUnk00468230::CUnk00468230(char *name)
 {
     char buf[0x18c];
     memset(m_8, 0, 0x720b);
-    m_7213[0] = 0;
-    m_7213[1] = 0;
-    m_7213[2] = 0;
-    m_7213[3] = 0;
-    m_7213[4] = 0;
-    m_7213[5] = 0;
+    m_7213 = 0;
+    m_7217 = 0;
+    m_721b = 0;
+    m_721f = 0;
+    m_7223 = 0;
+    m_7227 = 0;
     memset(m_722b, 0, 0x100);
     if (name) {
         m_732c = 1;
@@ -627,23 +639,28 @@ CUnk00468230::CUnk00468230(char *name)
 }
 
 // 0x00468c80 (case-insensitive substring search)
-extern char Helper00468C60(char c);
+extern char Helper00468C60(int c);
 
 char *Func00468C80(char *s, char *sub)
 {
-    char c = *s;
-    if (!c) {
+    int c = *s;
+    if (!(char)c) {
         return 0;
     }
     for (;;) {
-        char first = Helper00468C60(*sub);
+        char first = Helper00468C60((unsigned char)*sub);
         while (Helper00468C60(c) != first) {
             c = *++s;
-            if (!c) {
-                return 0;
+            if (!(char)c) {
+                goto check;
             }
         }
-        if (Helper00468C60(*s) == Helper00468C60(*sub)) {
+    check:
+        if (!*s) {
+            return 0;
+        }
+        if (Helper00468C60((unsigned char)*s) ==
+            Helper00468C60((unsigned char)*sub)) {
             char *p = sub;
             int diff = s - sub;
             for (;;) {
@@ -651,13 +668,14 @@ char *Func00468C80(char *s, char *sub)
                 if (!d) {
                     return s;
                 }
-                if (Helper00468C60(p[diff]) != Helper00468C60(d)) {
+                if (Helper00468C60((unsigned char)p[diff]) !=
+                    Helper00468C60((unsigned char)d)) {
                     break;
                 }
             }
         }
         c = *++s;
-        if (!c) {
+        if (!(char)c) {
             return 0;
         }
     }
@@ -675,7 +693,8 @@ void Func0046D4E0(char *out, int rem, int value, int width, int flag)
         value = -value;
         neg = 1;
     }
-    int len = strlen(Helper00468DC0(value, buf, 10));
+    Helper00468DC0(value, buf, 10);
+    int len = strlen(buf);
     if (neg) {
         *out++ = '-';
     }
@@ -703,7 +722,8 @@ void Func0046D4E0(char *out, int rem, int value, int width, int flag)
 void Func0046D600(char *out, int rem, int value, int width, int flag)
 {
     char buf[68];
-    int len = strlen(Helper00468E60(value, buf, 2));
+    Helper00468E60(value, buf, 2);
+    int len = strlen(buf);
     if (len < width) {
         while (len < width) {
             if (!rem) {
@@ -773,10 +793,10 @@ struct CUnk00463500 : CBase00463360 {
 CUnk00463500::~CUnk00463500()
 {
     for (unsigned int i = 0; i < Method0045C5E0(); i++) {
-        void **p = Method00463150(i);
-        if (*p) {
-            ((CObj00463500 *)*p)->Method0044E6F0();
-            Helper004A1368(*p);
+        void *obj = *Method00463150(i);
+        if (obj) {
+            ((CObj00463500 *)obj)->Method0044E6F0();
+            Helper004A1368(obj);
         }
     }
 }
@@ -784,7 +804,7 @@ CUnk00463500::~CUnk00463500()
 // 0x00463580 (singleton acquire)
 struct CObj00463580 {
     char _pad[0x18];
-    CObj00463580 *Construct00463450();
+    CObj00463580();
 };
 
 extern int g_i004F6338;
@@ -793,14 +813,7 @@ extern CObj00463580 *g_p004F6334;
 void Func00463580()
 {
     if (++g_i004F6338 == 1) {
-        void *p = operator new(sizeof(CObj00463580));
-        CObj00463580 *obj;
-        if (p) {
-            obj = ((CObj00463580 *)p)->Construct00463450();
-        } else {
-            obj = 0;
-        }
-        g_p004F6334 = obj;
+        g_p004F6334 = new CObj00463580;
     }
 }
 
@@ -896,14 +909,17 @@ unsigned short Func00475F70(int amx, CParams00475F70 *params)
     Helper00403100((void *)amx, params->m_c, &cells);
     int len;
     Helper004031D0(cells, &len);
-    char *str = g_sz004FC400;
+    char *str;
     if (len > 0) {
         char *buf = (char *)_alloca(len + 1);
         if (buf) {
             Helper00403350(buf, cells, 0, len + 1);
             str = buf;
+            goto done;
         }
     }
+    str = g_sz004FC400;
+done:
     return pool->Method00466C00(params->m_4, params->m_8, str);
 }
 
@@ -915,7 +931,8 @@ struct CObj004910C0 {
 
 CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
-    return new CObj004910C0(a, b, c, d, e);
+    CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
+    return p;
 }
 
 // 0x0049ae60 (string erase iterator range)
@@ -924,19 +941,29 @@ struct CUnk0049AE60 {
     char *m_4;
     char _pad[0x14 - 8];
     int m_14;
-    int m_18;
+    unsigned int m_18;
     void Method00469A00(int off, int count);
     char **Wrap(char **out, char *first, char *last);
 };
 
 char **CUnk0049AE60::Wrap(char **out, char *first, char *last)
 {
-    char *p = m_18 < 16 ? (char *)&m_4 : m_4;
-    int off = first ? first - p : 0;
-    int count = last ? last - first : 0;
+    char *base = (char *)&m_4;
+    char *p = m_18 < 16 ? base : m_4;
+    int off = 0;
+    if (first) {
+        off = first - p;
+    }
+    int count = 0;
+    if (last) {
+        count = last - first;
+    }
     Method00469A00(off, count);
-    p = m_18 < 16 ? (char *)&m_4 : m_4;
-    *out = p + off;
+    if (m_18 >= 16) {
+        *out = m_4 + off;
+        return out;
+    }
+    *out = base + off;
     return out;
 }
 
@@ -971,19 +998,22 @@ void CUnk00482EC0::Wrap(int id)
 {
     CNode00482EC0 *head = m_4;
     CIter00482EC0 it;
-    it.m_0 = head->m_0;
-    while (it.m_0 != head) {
-        if (it.m_0->m_10->m_10f == id) {
-            Method00482540(it.m_0->m_10);
-            if (it.m_0->m_10) {
-                Helper004A1368(it.m_0->m_10);
-                it.m_0->m_10 = 0;
+    CNode00482EC0 *node = head->m_0;
+    it.m_0 = node;
+    while (node != head) {
+        if (node->m_10->m_10f == id) {
+            Method00482540(node->m_10);
+            if (node->m_10) {
+                Helper004A1368(node->m_10);
+                node->m_10 = 0;
             }
-            Method00482B20(&it, it.m_0);
+            Method00482B20(&it, node);
             head = m_4;
-            it.m_0 = head->m_0;
+            node = head->m_0;
+            it.m_0 = node;
         } else {
             it.Next00482610();
+            node = it.m_0;
         }
     }
 }
@@ -996,14 +1026,14 @@ struct CStrExc19 {
     int m_18;
     void Assign(const CStrExc19 *other, int off, int count);
     void AssignStr(const char *s, int len);
-    CStrExc19(const CStrExc19 &other)
+    __forceinline CStrExc19(const CStrExc19 &other)
     {
         m_14 = 0;
         m_18 = 15;
         m_buf[0] = 0;
         Assign(&other, 0, -1);
     }
-    CStrExc19(const char *s, int len)
+    __forceinline CStrExc19(const char *s, int len)
     {
         m_14 = 0;
         m_18 = 15;
@@ -1049,14 +1079,17 @@ extern char g_sz004BB9B4[];
 
 // 0x0049b060 (derived exception ctor)
 CUnk0049B060::CUnk0049B060(int a, int b)
-    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)), m_28(a), m_2c(b)
+    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe))
 {
+    m_2c = b;
+    m_28 = a;
 }
 
 // 0x0046a0c0 (throw exception)
 void Func0046A0C0()
 {
-    throw CUnk0046A000(CStrExc19(g_sz004BB9B4, 0x12));
+    CStrExc19 s(g_sz004BB9B4, 0x12);
+    throw CUnk0046A000(s);
 }
 
 // 0x0046a000 / 0x0049b000 (exception ctor from string)
