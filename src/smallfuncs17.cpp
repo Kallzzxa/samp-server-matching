@@ -36,7 +36,9 @@ extern int __fastcall Helper00412BE0(void *buf);
 extern void *Helper00407E10(int a);
 extern void Helper00407E50(void *p);
 extern void Helper00407E90(void *p);
-extern void __fastcall Helper00407D30(void *p);
+// EDX carries the node, ECX is ignored by the callee; the short
+// dummy is left unset so VC7.1 emits no ECX setup at the call.
+extern void __fastcall Helper00407D30(short dummy, void *p);
 extern void Func004158D0(void *a, void *b);
 
 // 0x0041ffb0
@@ -233,7 +235,8 @@ int Func00412450(CUnk00412450 *node, int flag)
         return r;
     void *lock = Helper00407E10(2);
     Helper00407E50(lock);
-    Helper00407D30(node);
+    short dummy;
+    Helper00407D30(dummy, node);
     CUnk00412450 *head;
     if (!flag) {
         head = g_004ED468;
@@ -252,7 +255,8 @@ int Func00412450(CUnk00412450 *node, int flag)
     return 0;
 }
 
-extern int Helper0040ECE0(void *a, void *b);
+// EDX carries the field, ECX is ignored by the callee (see above).
+extern int __fastcall Helper0040ECE0(short dummy, void *b, void *a);
 extern int Helper00420930(void *a, void *b);
 extern int Helper004161C0(void *a, void *b);
 
@@ -271,7 +275,8 @@ struct CUnk0041A910 {
 int Func0041A910(void *a, CUnk0041A910 *node)
 {
     for (; node; node = node->m_1c) {
-        if (Helper0040ECE0(a, node->m_0))
+        short dummy;
+        if (Helper0040ECE0(dummy, node->m_0, a))
             goto found;
         if (Helper00420930(a, node->m_8))
             goto found;
@@ -286,7 +291,8 @@ found:
 }
 
 extern void __fastcall Helper0040D1E0(void *p);
-extern void __fastcall Helper00414B80(int size, int zero, void *sub);
+// ECX=size, EAX=0, sub on stack; EDX is ignored by the callee.
+extern void __fastcall Helper00414B80(int size, short dummy, void *sub);
 
 // 0x004154a0
 struct CSub004154A0 {
@@ -320,7 +326,8 @@ void *Func004154A0(CUnk004154A0 *s, int size)
         sub->m_1c = 1;
         return sub->m_14;
     }
-    Helper00414B80(size, 0, sub);
+    short dummy;
+    Helper00414B80(size, dummy, sub);
     sub->m_1c = 0x2000;
     sub->m_0 = s->m_0;
     if (sub->m_14)
@@ -419,7 +426,8 @@ int Func00411410(int a, int len1, char *s1, int len2, char *s2)
     return r;
 }
 
-extern int __fastcall Helper00416300(void *p);
+// Takes the sub node in EAX (the loop variable's register).
+extern int Helper00416300(void);
 extern void Helper00416970(void);
 extern void Helper004163B0(void);
 extern void __fastcall Helper00410490(void *p);
@@ -445,16 +453,15 @@ void Func0041ACA0(CUnk0041ACA0 *s)
 {
     if (!s)
         return;
-    --s->m_20;
-    void *a = s->m_0;
-    if (s->m_20 > 0)
+    if (--s->m_20 > 0)
         return;
+    void *a = s->m_0;
     CUnk0041ACA0::CSub0041ACA0 *sub = s->m_14;
     if (sub) {
         CUnk0041ACA0::CSub0041ACA0 *next;
         do {
             next = sub->m_20;
-            Helper00416300(sub);
+            Helper00416300();
             sub = next;
         } while (sub);
     }
@@ -581,9 +588,11 @@ void Func00416F40(CUnk00416F40 *s)
         Helper00408130(a, s->m_1c);
 }
 
-extern int __fastcall Helper004191D0(void *p);
+// Takes sub in EAX.
+extern int Helper004191D0(void);
 extern int Helper0040B0A0(void *a, int b, int c, void *d);
-extern int Helper00407AF0(void *a, int b, int c, int d, void *e);
+// Takes sub->m_40 in EAX, the rest on stack.
+extern int Helper00407AF0(void *a, int b, int c, int d);
 extern int Helper00413AD0(void *p);
 
 // 0x00419210
@@ -609,17 +618,20 @@ int Func00419210(CUnk00419210 *s)
 {
     CSub00419210 *sub = s->m_10;
     if (sub->m_5 != 2) {
-        int r = Helper004191D0(sub);
+        (void)*(void *volatile *)&s->m_10;
+        int r = Helper004191D0();
         if (r)
             return r;
         int size = (sub->m_84 + 4) * sub->m_30;
         void *a0 = s->m_0;
-        r = Helper0040B0A0(sub->m_40, size, 0, s->m_c);
+        (void)*(void *volatile *)&s->m_c;
+        r = Helper0040B0A0(sub->m_40, size, 0, a0);
         if (r)
             return r;
         __int64 total = (unsigned int)size + 4;
+        (void)*(void *volatile *)&sub->m_40;
         r = Helper00407AF0(a0, sub->m_84, (int)total,
-                           (int)(total >> 32), sub->m_40);
+                           (int)(total >> 32));
         if (r)
             return r;
     }
@@ -628,7 +640,8 @@ int Func00419210(CUnk00419210 *s)
 }
 
 extern __int64 __fastcall Helper004106C0(void *a, int b);
-extern __int64 Helper00410700(int a, void *b);
+// Takes s->m_10 in EAX, a on stack.
+extern __int64 Helper00410700(int a);
 
 // 0x004170e0
 struct CUnk004170E0 {
@@ -652,9 +665,10 @@ __int64 Func004170E0(int a, void *b)
         return Helper004106C0(s->m_18, a);
     __int64 r = Func004170E0(a, s->m_c);
     r |= Func004170E0(a, s->m_8);
-    if (s->m_3 & 8)
-        r |= Helper00410700(a, s->m_10);
-    else
+    if (s->m_3 & 8) {
+        (void)*(void *volatile *)&s->m_10;
+        r |= Helper00410700(a);
+    } else
         r |= Func00417170(a, (CUnk00417170 *)s->m_10);
     return r;
 }
@@ -674,13 +688,13 @@ CUnk004123C0 *Func004123C0(char *name)
     Helper00407E50(lock);
     CUnk004123C0 *node = (CUnk004123C0 *)g_004ED468;
     if (node) {
-        while (name) {
+        do {
+            if (!name)
+                break;
             if (strcmp(name, node->m_10) == 0)
                 break;
             node = node->m_c;
-            if (!node)
-                break;
-        }
+        } while (node);
     }
     Helper00407E90(lock);
     return node;
@@ -897,7 +911,8 @@ extern void *__fastcall Helper00409AB0(int a);
 extern int Helper004091C0(void);
 extern void *Helper0049F654(int size);
 extern void Helper0049F666(void *p);
-extern void *__fastcall Helper00409270(void *p);
+// Takes buf in EBX (the register buf already lives in).
+extern void *Helper00409270(void);
 extern void *__fastcall Helper004093B0(void *p);
 extern int (__stdcall *g_004B20E4)(void *a, int b, void *c, int d);
 extern int (__stdcall *g_004B20E0)(void *a, int b, void *c, int d);
@@ -923,7 +938,7 @@ int Func00418E10(CUnk00418E10 *s, int a, void *b)
         }
         fn(str, len, buf, 0);
         Helper0049F666(str);
-        conv = Helper00409270(buf);
+        conv = Helper00409270();
         Helper0049F666(buf);
     } else {
         int (__stdcall *fn)(void *a, int b, void *c, int d) = g_004B20E0;
@@ -992,7 +1007,9 @@ CUnk0041A470 *Func0041A470(void *a, CUnk0041A470 *src, void *c)
     dst->m_2c = Helper00420310(a, src->m_2c, c);
     dst->m_30 = 0;
     dst->m_34 = 0;
-    int f = src->m_6 & 0xfff7;
+    int f = 0;
+    *(unsigned short *)&f = src->m_6;
+    f &= 0xfff7;
     dst->m_24 = 0;
     dst->m_38 = -1;
     dst->m_3c = -1;
@@ -1087,8 +1104,10 @@ int Func00415FE0(CUnk00415FE0 *a, CUnk00415FE0 *b)
 {
     if (!a || !b)
         return a == b ? 0 : 2;
-    if (!(a->m_2hi & 8) && !(b->m_2hi & 8) &&
-        !((b->m_2lo ^ a->m_2lo) & 0x10) && a->m_0 == b->m_0) {
+    unsigned short af0 = a->m_2;
+    unsigned short bf0 = b->m_2;
+    if (!(af0 & 0x800) && !(bf0 & 0x800) &&
+        !((bf0 ^ af0) & 0x10) && a->m_0 == b->m_0) {
         if (Func00415FE0(a->m_8, b->m_8))
             return 2;
         if (Func00415FE0(a->m_c, b->m_c))
@@ -1098,7 +1117,7 @@ int Func00415FE0(CUnk00415FE0 *a, CUnk00415FE0 *b)
         return 2;
     if (a->m_18 != b->m_18 || a->m_1c != b->m_1c)
         return 2;
-    unsigned int af = a->m_2;
+    unsigned short af = a->m_2;
     if (af & 0x400) {
         if (!(b->m_2 & 0x400))
             return 2;

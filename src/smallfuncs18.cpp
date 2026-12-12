@@ -38,6 +38,7 @@ extern void __fastcall Helper00434410(void *obj);
 extern int __fastcall Helper0042FC30(void *obj);
 extern void *Helper00423080(void *obj);
 extern void Helper004308D0(void);
+extern void Helper0040F440(void *p);
 extern void Helper004340A0(void);
 extern int __fastcall Helper0040D5C0(void *p);
 extern void Helper00426F60(void);
@@ -59,11 +60,12 @@ extern int Helper00410230(int a, int b);
 extern void Helper0044AA60(int a, void *list, int b, int c, int d, int e);
 extern void Helper00407E50(void *p);
 extern int Helper0040EF20(char *s);
-extern int Helper004251B0(int v);
-extern int __fastcall Helper004340C0(void *obj, int v);
+extern int __stdcall Helper004251B0(int v);
+extern int __fastcall Helper004340C0(int v, void *obj);
 extern int __fastcall Helper00411540(int v);
 extern void Helper0040D360(void *p, int a, int b);
-extern void *Helper00416430(int a, void *b);
+extern void *__fastcall Helper00416430(int a, void *b);
+extern void *__fastcall Helper0042FD10(void *obj, void *idx);
 extern int __fastcall Helper004308F0(void *obj, int a);
 extern void Helper00408130(void *a, void *b);
 extern void *Helper0041FF70(void *p);
@@ -145,21 +147,21 @@ void Func004308D0(void)
 {
     for (CItem004308D0 *p = g_004CA398;
          (int)p < (int)(g_004CA398 + 3); p++)
-        p->Init0040F440(&g_004ED290);
+        Helper0040F440(&g_004ED290);
 }
 
 void Func004340A0(void)
 {
     for (CItem004308D0 *p = g_004CA208;
          (int)p < (int)(g_004CA208 + 8); p++)
-        p->Init0040F440(&g_004ED290);
+        Helper0040F440(&g_004ED290);
 }
 
 void Func00438610(void)
 {
     for (CItem004308D0 *p = g_004CA3F8;
          (int)p < (int)(g_004CA3F8 + 51); p++)
-        p->Init0040F440(&g_004ED290);
+        Helper0040F440(&g_004ED290);
     Helper004340A0();
     Helper004308D0();
 }
@@ -228,8 +230,7 @@ struct CCls0042FD10 {
 
 int Func00434560(CUnk00434560 *obj, int a, void *idx)
 {
-    void *r = Helper0041FFB0(
-        ((CCls0042FD10 *)obj)->Method0042FD10(idx));
+    void *r = Helper0041FFB0(Helper0042FD10(obj, idx));
     Helper00434410(obj);
     (void)a;
     return (int)r;
@@ -237,8 +238,7 @@ int Func00434560(CUnk00434560 *obj, int a, void *idx)
 
 int Func00434600(CUnk00434600 *obj, int a, void *idx)
 {
-    void *r = Helper0040DDA0(
-        ((CCls0042FD10 *)obj)->Method0042FD10(idx));
+    void *r = Helper0040DDA0(Helper0042FD10(obj, idx));
     Helper00434410(obj);
     (void)a;
     return (int)r;
@@ -280,6 +280,7 @@ struct CUnk00427040 {
     void *m_a4;
 };
 
+#pragma optimize("s", on)
 void Func00427040(CUnk00427040 *p)
 {
     if (!Helper0040D5C0(p->m_a4)) {
@@ -289,6 +290,7 @@ void Func00427040(CUnk00427040 *p)
             Helper00426F60();
     }
 }
+#pragma optimize("", on)
 
 // 0x00423100
 struct CUnk00423100 {
@@ -346,7 +348,7 @@ struct CUnk0042E910 {
     char *m_28;
     char _pad2[0x30 - 0x2c];
     unsigned short m_30;
-    int Wrap(int a, int b, int c, int d);
+    __declspec(noinline) int Wrap(int a, int b, int c, int d);
 };
 
 __declspec(noinline) int CUnk0042E910::Wrap(int a, int b, int c,
@@ -451,14 +453,15 @@ struct CUnk00431D50 {
 int Func00431D50(void *a, CUnk00431D50 *node, int idx)
 {
     CUnk00431D50 *next = node->m_1c;
+    int r = 0;
     if (next) {
-        int r = Func00431D50(a, next, idx);
+        r = Func00431D50(a, next, idx);
         if (r)
             return r;
     }
     if (idx < node->m_0->m_0)
-        return Helper004300F0(a, node->m_0->m_c[idx * 5]);
-    return 0;
+        r = Helper004300F0(a, node->m_0->m_c[idx * 5]);
+    return r;
 }
 
 // 0x0042f440 / 0x0042f3d0
@@ -550,21 +553,23 @@ extern char g_sz004B8920[];
 
 int Func004374A0(CUnk004374A0 *obj, char *str)
 {
+    CUnk004374A0 *o = obj;
+    char *s = str;
     int n = 10;
-    Helper00407E50(obj->m_44);
-    if (str && *str) {
-        n = Helper0040EF20(str);
+    Helper00407E50(o->m_44);
+    if (s && *s) {
+        n = Helper0040EF20(s);
         if (n < 0) {
             n = 1;
-            obj->Method0042F990(n, g_sz004B8920, str);
+            o->Method0042F990(n, g_sz004B8920, s);
             goto done;
         }
     }
     n = Helper004251B0(n);
-    obj->Method0042F990(n, 0, (void *)n);
+    o->Method0042F990(n, 0, (void *)n);
 done:
-    int r = Helper004340C0(obj, n);
-    Helper00407E90(obj->m_44);
+    int r = Helper004340C0(n, o);
+    Helper00407E90(o->m_44);
     return r;
 }
 

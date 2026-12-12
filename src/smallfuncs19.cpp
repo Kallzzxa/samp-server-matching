@@ -242,10 +242,10 @@ struct CRet00473F40 {
 extern float Helper0048EE30(CVec00473F40 *v);
 
 struct CUnk00473F40 {
-    CRet00473F40 __cdecl Wrap(CObj00473F40 *p);
+    __declspec(noinline) CRet00473F40 __cdecl Wrap(CObj00473F40 *p);
 };
 
-CRet00473F40 __cdecl CUnk00473F40::Wrap(CObj00473F40 *p)
+__declspec(noinline) CRet00473F40 __cdecl CUnk00473F40::Wrap(CObj00473F40 *p)
 {
     CVec00473F40 v;
     v.m_0 = p->m_4;
@@ -525,7 +525,7 @@ struct CUnk00466080 {
 
 void CUnk00466080::Wrap()
 {
-    unsigned short i = 0;
+    int i = 0;
     g_i004F6348 = 0;
     memset(g_arr004F6350, 0, sizeof(g_arr004F6350));
     int max = m_30d50;
@@ -534,15 +534,17 @@ void CUnk00466080::Wrap()
         return;
     }
     do {
-        if (i < 1000 && m_24de4[i]) {
+        if ((unsigned short)i < 1000 && m_24de4[(unsigned short)i]) {
             CId19 id;
             g_p004FC438->m_40->GetId(&id, i);
             int addr = (int)id.m_0;
             int n = g_i004F6348;
-            for (int j = 0; j != n; j++) {
+            int j = 0;
+            while (j != n) {
                 if (g_arr004F6350[j] == addr) {
                     goto next;
                 }
+                j++;
             }
             g_arr004F6350[n] = addr;
             g_i004F6348 = n + 1;
@@ -550,7 +552,7 @@ void CUnk00466080::Wrap()
         }
     next:
         i++;
-    } while ((int)i <= max);
+    } while (i <= max);
 }
 
 // 0x00466730 (process players, timers)
@@ -588,12 +590,12 @@ int CUnk00466730::Wrap(float dt)
         } while (--n != 0);
     }
     m_138c += dt;
-    if (m_138c >= g_f004BB318) {
+    if (m_138c > g_f004BB318) {
         Method00466030();
         m_138c = 0;
     }
     m_1390 += dt;
-    if (m_1390 >= g_f004BB314) {
+    if (m_1390 > g_f004BB314) {
         m_1390 = 0;
     }
     return 1;
@@ -637,7 +639,7 @@ CUnk00468230::CUnk00468230(char *name)
 }
 
 // 0x00468c80 (case-insensitive substring search)
-extern int Helper00468C60(char c);
+extern char Helper00468C60(char c);
 
 char *Func00468C80(char *s, char *sub)
 {
@@ -646,7 +648,7 @@ char *Func00468C80(char *s, char *sub)
         return 0;
     }
     for (;;) {
-        char first = (char)Helper00468C60((unsigned char)*sub);
+        char first = Helper00468C60(*sub);
         while (Helper00468C60(c) != first) {
             c = *++s;
             if (!c) {
@@ -656,8 +658,7 @@ char *Func00468C80(char *s, char *sub)
         if (!*s) {
             return 0;
         }
-        if (Helper00468C60((unsigned char)*s) ==
-            Helper00468C60((unsigned char)*sub)) {
+        if (Helper00468C60(*s) == Helper00468C60(*sub)) {
             char *p = sub;
             int diff = s - sub;
             for (;;) {
@@ -665,8 +666,7 @@ char *Func00468C80(char *s, char *sub)
                 if (!d) {
                     return s;
                 }
-                if (Helper00468C60((unsigned char)p[diff]) !=
-                    Helper00468C60(d)) {
+                if (Helper00468C60(p[diff]) != Helper00468C60(d)) {
                     break;
                 }
             }
@@ -928,10 +928,12 @@ struct CObj004910C0 {
     ~CObj004910C0();
 };
 
+#pragma optimize("y", off)
 CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
 {
     return new CObj004910C0(a, b, c, d, e);
 }
+#pragma optimize("", on)
 
 // 0x0049ae60 (string erase iterator range)
 struct CUnk0049AE60 {
@@ -941,31 +943,20 @@ struct CUnk0049AE60 {
     int m_14;
     unsigned int m_18;
     void Method00469A00(int off, int count);
-    char *MyPtr()
-    {
-        if (m_18 < 16) {
-            return (char *)&m_4;
-        }
-        return m_4;
-    }
     char **Wrap(char **out, char *first, char *last);
 };
 
 char **CUnk0049AE60::Wrap(char **out, char *first, char *last)
 {
-    char *p = MyPtr();
-    int off;
-    if (first) {
-        off = first - p;
-    } else {
-        off = 0;
-    }
-    int count = (int)last;
-    if (count) {
-        count -= (int)first;
-    }
+    char *p = m_18 < 16 ? (char *)&m_4 : m_4;
+    int off = first ? first - p : 0;
+    int count = last ? last - first : 0;
     Method00469A00(off, count);
-    *out = MyPtr() + off;
+    if (m_18 < 16) {
+        *out = (char *)&m_4 + off;
+        return out;
+    }
+    *out = m_4 + off;
     return out;
 }
 
@@ -1030,8 +1021,8 @@ struct CStrExc19 {
     void AssignStr(const char *s, int len);
     __forceinline CStrExc19(const CStrExc19 &other)
     {
-        m_18 = 15;
         m_14 = 0;
+        m_18 = 15;
         m_buf[0] = 0;
         Assign(&other, 0, -1);
     }
@@ -1060,13 +1051,13 @@ struct CExcBase19 {
 
 struct CUnk0046A000 : CExcBase19 {
     CStrExc19 m_c;
-    CUnk0046A000(const CStrExc19 &s) throw();
+    __declspec(noinline) CUnk0046A000(const CStrExc19 &s);
     CUnk0046A000(const CUnk0046A000 &other);
 };
 
 struct CUnk0049B000 : CExcBase19 {
     CStrExc19 m_c;
-    CUnk0049B000(const CStrExc19 &s) throw();
+    __declspec(noinline) CUnk0049B000(const CStrExc19 &s);
     CUnk0049B000(const CUnk0049B000 &other);
 };
 
@@ -1087,24 +1078,19 @@ CUnk0049B060::CUnk0049B060(int a, int b)
     m_28 = a;
 }
 
-struct CUnk0046A0C0 : CUnk0046A000 {
-    virtual ~CUnk0046A0C0();
-    CUnk0046A0C0(const CStrExc19 &s) : CUnk0046A000(s) {}
-};
-
-// 0x0046a0c0 (throw exception)
+// 0x0046a0c0 (throw exception; orig calls 0x0046a000 directly)
 void Func0046A0C0()
 {
     CStrExc19 s(g_sz004BB9B4, 0x12);
-    throw CUnk0046A0C0(s);
+    throw CUnk0046A000(s);
 }
 
 // 0x0046a000 / 0x0049b000 (exception ctor from string)
-CUnk0046A000::CUnk0046A000(const CStrExc19 &s) throw() : m_c(s)
+__declspec(noinline) CUnk0046A000::CUnk0046A000(const CStrExc19 &s) : m_c(s)
 {
 }
 
-CUnk0049B000::CUnk0049B000(const CStrExc19 &s) throw() : m_c(s)
+__declspec(noinline) CUnk0049B000::CUnk0049B000(const CStrExc19 &s) : m_c(s)
 {
 }
 

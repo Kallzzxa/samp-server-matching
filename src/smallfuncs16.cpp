@@ -45,7 +45,7 @@ void Func00407DA0()
 // 0x00408340 (NaN check: returns 1 iff x != x)
 int Func00408340(volatile double x)
 {
-    double y = x;
+    volatile double y = x;
     return x != y;
 }
 
@@ -60,11 +60,9 @@ int Func00401A80(CUnk00401A80 *s, int v, int *out)
 {
     int i = 0;
     int *p = s->m_2c;
-    while (*p != v) {
-        i++;
-        p++;
-        if (i >= 4)
-            return 0x17;
+    for (; i < 4; i++, p++) {
+        if (*p == v)
+            break;
     }
     if (i >= 4)
         return 0x17;
@@ -147,17 +145,15 @@ extern __declspec(dllimport) int __stdcall Import004B2058(
 
 void *Func004092D0(char *s)
 {
-    char *str;
     int cp;
     int len;
     void *buf;
-    str = s;
     cp = Import004B205C() == 0;
-    len = Import004B2054(cp, 0, str, -1, 0, 0);
+    len = Import004B2054(cp, 0, s, -1, 0, 0);
     len *= 2;
     buf = Helper0049F654(len * 2);
     if (buf) {
-        if (!Import004B2054(cp, 0, str, -1, buf, len)) {
+        if (!Import004B2054(cp, 0, s, -1, buf, len)) {
             Helper0049F666(buf);
             buf = 0;
         }
@@ -167,16 +163,11 @@ void *Func004092D0(char *s)
 
 void *Func00409340(unsigned short *s)
 {
-    unsigned short *str;
-    int cp;
-    int len;
-    void *buf;
-    str = s;
-    cp = Import004B205C() == 0;
-    len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
-    buf = Helper0049F654(len);
+    int cp = Import004B205C() == 0;
+    int len = Import004B2058(cp, 0, s, -1, 0, 0, 0, 0);
+    void *buf = Helper0049F654(len);
     if (buf) {
-        if (!Import004B2058(cp, 0, str, -1, buf, len, 0, 0)) {
+        if (!Import004B2058(cp, 0, s, -1, buf, len, 0, 0)) {
             Helper0049F666(buf);
             buf = 0;
         }
@@ -225,8 +216,8 @@ int Func00403610(void *amx, int *addr, int **phys, char *str, int pack,
     if (pack) {
         len = (len + 3) >> 2;
     }
-    int err = Helper00403150(amx, len, addr, (int **)&useWchar);
-    int *physLocal = (int *)useWchar;
+    int err = Helper00403150(amx, len, addr, (int **)&pack);
+    int *physLocal = (int *)pack;
     if (err) {
         return err;
     }
@@ -257,8 +248,8 @@ unsigned char Func0040BDE0(CUnk0040BDE0 *s, unsigned int *out, int *out2)
     unsigned int best = -1;
     unsigned int threshold = s->m_0;
     int count = s->m_4;
-    CElem0040BDE0 *e = &s->m_8[count - 1];
     if (count > 0) {
+        CElem0040BDE0 *e = &s->m_8[count - 1];
         do {
             while (e->m_0 < e->m_c) {
             unsigned int v = e->m_8[e->m_4[e->m_0]];
@@ -301,8 +292,10 @@ extern int __fastcall Helper00401B20(short dummy, char *name, void *list,
 
 int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
 {
+    int count;
+    void *lst = list;
     CInner00401BA0 *inner = s->m_0;
-    int count = (inner->m_28 - inner->m_24) / inner->m_a;
+    count = (inner->m_28 - inner->m_24) / inner->m_a;
     char *p = (char *)inner + inner->m_24;
     int err = 0;
     if (count > 0) {
@@ -310,14 +303,14 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
             if (!*(int *)p) {
                 char *name;
                 int r;
-                if (!list)
+                if (!lst)
                     goto seterr;
                 if (inner->m_a == 8) {
                     name = (char *)inner + *(int *)(p + 4);
                 } else {
                     name = p + 4;
                 }
-                r = Helper00401B20(inner->m_a, name, list, arg);
+                r = Helper00401B20(inner->m_a, name, lst, arg);
                 if (!r)
                     goto seterr;
                 *(int *)p = r;
@@ -483,15 +476,13 @@ void Func0040FFE0(int a, CUnk0040FFE0 *s, int b, int c)
     s->m_c = Helper00422300(a, s->m_c, b, c);
     Func0040FFE0(a, s->m_1c, b, c);
     CList0040FFE0 *list = s->m_8;
-    if (list) {
+    if (list && list->m_0 > 0) {
         int count = list->m_0;
-        if (count > 0) {
-            CElem0040FFE0 *p = list->m_18;
-            do {
-                Func0040FFE0(a, p->m_0, b, c);
-                p++;
-            } while (--count);
-        }
+        CElem0040FFE0 *p = list->m_18;
+        do {
+            Func0040FFE0(a, p->m_0, b, c);
+            p++;
+        } while (--count);
     }
 }
 
@@ -628,7 +619,7 @@ struct CUnk00404060 {
 
 int Func00404060(void *amx, CUnk00404060 *s)
 {
-    int len;
+    volatile int len;
     char *buf;
     int *cell;
     Helper00403990();
@@ -825,7 +816,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len, __int64 offset)
 int Func00403420(char *buf, char **end, int maxlen, int value)
 {
     char *p = buf;
-    int dl;
+    char dl;
     if (end) {
         *end = p;
     }
@@ -836,7 +827,7 @@ int Func00403420(char *buf, char **end, int maxlen, int value)
     } else if (value < 0x800) {
         if (maxlen < 2)
             return 25;
-        dl = ((value >> 6) & 0x1f) | 0xc0;
+        dl = (char)(((value >> 6) & 0x1f) | 0xc0);
         goto cont1;
     } else if (value < 0x10000) {
         if (maxlen < 3)
@@ -845,36 +836,44 @@ int Func00403420(char *buf, char **end, int maxlen, int value)
             return 25;
         if (value == 0xfffe || value == 0xffff)
             return 25;
-        dl = ((value >> 12) & 0x0f) | 0xe0;
+        dl = (char)(((value >> 12) & 0x0f) | 0xe0);
         goto cont2;
     } else if (value < 0x200000) {
         if (maxlen < 4)
             return 25;
-        dl = ((value >> 18) & 0x07) | 0xf0;
+        dl = (char)(((value >> 18) & 0x07) | 0xf0);
         goto cont3;
     } else if (value < 0x4000000) {
         if (maxlen < 5)
             return 25;
-        dl = ((value >> 24) & 0x03) | 0xf8;
+        dl = (char)(((value >> 24) & 0x03) | 0xf8);
         goto cont4;
     } else {
         if (maxlen < 6)
             return 25;
-        dl = ((value >> 30) & 0x01) | 0xfc;
+        dl = (char)(((value >> 30) & 0x01) | 0xfc);
     }
-    *p++ = (char)dl;
-    dl = ((value >> 24) & 0x3f) | 0x80;
+    *p = dl;
+    dl = (char)((value >> 24) & 0x3f);
+    p++;
+    dl |= (char)0x80;
 cont4:
-    *p++ = (char)dl;
-    dl = ((value >> 18) & 0x3f) | 0x80;
+    *p = dl;
+    dl = (char)((value >> 18) & 0x3f);
+    p++;
+    dl |= (char)0x80;
 cont3:
-    *p++ = (char)dl;
-    dl = ((value >> 12) & 0x3f) | 0x80;
+    *p = dl;
+    dl = (char)((value >> 12) & 0x3f);
+    p++;
+    dl |= (char)0x80;
 cont2:
-    *p++ = (char)dl;
-    dl = ((value >> 6) & 0x3f) | 0x80;
+    *p = dl;
+    dl = (char)((value >> 6) & 0x3f);
+    p++;
+    dl |= (char)0x80;
 cont1:
-    *p++ = (char)dl;
+    *p++ = dl;
     *p++ = (char)((value & 0x3f) | 0x80);
     goto done;
 last:
@@ -892,11 +891,11 @@ __int64 Func0040D280(double d)
 {
     __int64 lim;
     *(volatile __int64 *)&lim = (__int64)0x8000000000000000;
-    if (d < (double)lim)
-        return 0;
+    if ((double)lim > d)
+        return (__int64)0x8000000000000000;
     *(volatile __int64 *)&lim = (__int64)0x7fffffffffffffff;
-    if (d > (double)lim)
-        return 0;
+    if ((double)lim < d)
+        return (__int64)0x8000000000000000;
     return (__int64)d;
 }
 #pragma optimize("", on)
