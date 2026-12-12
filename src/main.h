@@ -23,6 +23,56 @@ public:
     virtual void Stub11() = 0;
     virtual void Stub12() = 0;
     virtual void SetAllowedPlayers(unsigned short numberAllowed) = 0; // vtable +0x34
+    virtual void Stub14() = 0;
+    virtual unsigned short GetConnectedPlayers() = 0; // vtable +0x3c
+    virtual void Stub16() = 0;
+    virtual void Stub17() = 0;
+    virtual void Stub18() = 0;
+    virtual int GetLastPing(PlayerID playerId) = 0; // vtable +0x4c
+    virtual void Stub20() = 0;
+    virtual void Stub21() = 0;
+    virtual void Stub22() = 0;
+    virtual void Stub23() = 0;
+    virtual void Stub24() = 0;
+    virtual void Stub25() = 0;
+    virtual void Stub26() = 0;
+    virtual void Stub27() = 0;
+    virtual void Stub28() = 0;
+    virtual void Stub29() = 0;
+    virtual void Stub30() = 0;
+    virtual void Stub31() = 0;
+    virtual void Stub32() = 0;
+    virtual void Stub33() = 0;
+    virtual void Stub34() = 0;
+    virtual void Stub35() = 0;
+    virtual void Stub36() = 0;
+    virtual void Stub37() = 0;
+    virtual void Stub38() = 0;
+    virtual void Stub39() = 0;
+    virtual void Stub40() = 0;
+    virtual void Stub41() = 0;
+    virtual void Stub42() = 0;
+    virtual void Stub43() = 0;
+    virtual void Stub44() = 0;
+    virtual void Stub45() = 0;
+    virtual void Stub46() = 0;
+    virtual void Stub47() = 0;
+    virtual void Stub48() = 0;
+    virtual void Stub49() = 0;
+    virtual void Stub50() = 0;
+    virtual void Stub51() = 0;
+    virtual void Stub52() = 0;
+    virtual void Stub53() = 0;
+    virtual void Stub54() = 0;
+    virtual void Stub55() = 0;
+    virtual void Stub56() = 0;
+    virtual void Stub57() = 0;
+    virtual void GetPlayerIDFromIndex(struct PlayerID *playerId, int index) = 0; // vtable +0xe8
+};
+
+struct PlayerID {
+    unsigned long binaryAddress;
+    unsigned short port;
 };
 
 class CGameMode {

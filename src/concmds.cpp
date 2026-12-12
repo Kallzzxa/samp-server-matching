@@ -38,13 +38,11 @@ void con_kick()
     CPlayerPool *pPlayerPool = pNetGame->m_pPlayerPool;
     WORD wPlayerId = (WORD)atoi(szArg);
     if (wPlayerId < 1000 && pPlayerPool->m_bPlayerSlotState[wPlayerId]) {
-        unsigned char player_id[8] = {0};
-        void **vtable = *(void ***)pNetGame->m_pRak;
-        typedef void (__fastcall *GetPlayerIDFromIndexFn)(void *, void *, void *, int);
-        ((GetPlayerIDFromIndexFn)vtable[0xe8 / 4])(pNetGame->m_pRak, 0, player_id, (int)wPlayerId);
+        PlayerID player_id;
+        pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, (int)wPlayerId);
 
         struct in_addr in;
-        in.S_un.S_addr = *(unsigned long *)player_id;
+        in.S_un.S_addr = player_id.binaryAddress;
         logprintf("%s <#%d - %s> has been kicked.", pPlayerPool->m_szPlayerName[wPlayerId], (int)wPlayerId, inet_ntoa(in));
         pNetGame->KickPlayer(wPlayerId);
     }
@@ -61,13 +59,11 @@ void con_ban()
     CPlayerPool *pPlayerPool = pNetGame->m_pPlayerPool;
     WORD wPlayerId = (WORD)atoi(szArg);
     if (wPlayerId < 1000 && pPlayerPool->m_bPlayerSlotState[wPlayerId]) {
-        unsigned char player_id[8] = {0};
-        void **vtable = *(void ***)pNetGame->m_pRak;
-        typedef void (__fastcall *GetPlayerIDFromIndexFn)(void *, void *, void *, int);
-        ((GetPlayerIDFromIndexFn)vtable[0xe8 / 4])(pNetGame->m_pRak, 0, player_id, (int)wPlayerId);
+        PlayerID player_id;
+        pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, (int)wPlayerId);
 
         struct in_addr in;
-        in.S_un.S_addr = *(unsigned long *)player_id;
+        in.S_un.S_addr = player_id.binaryAddress;
         logprintf("%s <#%d - %s> has been banned.", pPlayerPool->m_szPlayerName[wPlayerId], (int)wPlayerId, inet_ntoa(in));
         pNetGame->AddBan(pPlayerPool->m_szPlayerName[wPlayerId], inet_ntoa(in), "CONSOLE BAN");
         pNetGame->KickPlayer(wPlayerId);
@@ -162,13 +158,7 @@ void con_reloadlog()
 // 0x0048ff70
 void con_players()
 {
-    void *pRak = pNetGame->m_pRak;
-    void **vtable = *(void ***)pRak;
-    typedef WORD (__fastcall *GetConnectedPlayersFn)(void *, void *);
-    typedef void (__fastcall *GetPlayerIDFromIndexFn)(void *, void *, void *, int);
-    typedef int (__fastcall *GetLastPingFn)(void *, void *, DWORD, WORD);
-
-    if (((GetConnectedPlayersFn)vtable[0x3c / 4])(pRak, 0) == 0) {
+    if (pNetGame->m_pRak->GetConnectedPlayers() == 0) {
         return;
     }
 
@@ -177,11 +167,11 @@ void con_players()
 
     for (int i = 0; i < 1000; i++) {
         if (pPlayerPool->m_bPlayerSlotState[i] == 1) {
-            unsigned char player_id[8] = {0};
-            ((GetPlayerIDFromIndexFn)vtable[0xe8 / 4])(pRak, 0, player_id, i);
+            PlayerID player_id;
+            pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, i);
             struct in_addr in;
-            in.S_un.S_addr = *(unsigned long *)player_id;
-            int ping = ((GetLastPingFn)vtable[0x4c / 4])(pRak, 0, *(DWORD *)player_id, *(WORD *)(player_id + 4));
+            in.S_un.S_addr = player_id.binaryAddress;
+            int ping = pNetGame->m_pRak->GetLastPing(player_id);
             logprintf("%d\t%s\t%d\t%s", i, pPlayerPool->m_szPlayerName[i], ping, inet_ntoa(in));
         }
     }
@@ -287,13 +277,9 @@ void con_cmdlist()
 // 0x00490260
 void TrimTrailingSpaces(char *s)
 {
-    int i = (int)strlen(s);
-    while (i-- > 0) {
-        if (s[i] == ' ' || s[i] == '\t') {
-            s[i] = '\0';
-        } else {
-            break;
-        }
+    char *p = s + strlen(s);
+    while (p > s && (p[-1] == ' ' || p[-1] == '\t')) {
+        *--p = '\0';
     }
 }
 

@@ -27,8 +27,7 @@ void logprintf(const char *szFormat, ...)
     if (pLogFile) {
         if (pConsole) {
             if (pConsole->GetBoolVariable("timestamp")) {
-                time_t rawtime;
-                time(&rawtime);
+                time_t rawtime = time(NULL);
                 struct tm *timeinfo = localtime(&rawtime);
                 strftime(time_buf, sizeof(time_buf), pConsole->GetStringVariable("logtimeformat"), timeinfo);
                 fprintf(pLogFile, "%s %s\n", time_buf, tmp_buf);
@@ -41,7 +40,7 @@ void logprintf(const char *szFormat, ...)
         fflush(pLogFile);
     }
 
-    if (wRconUser != 0xFFFF && pNetGame) {
+    if (wRconUser != 0xFFFF) {
         pNetGame->SendClientMessage(wRconUser, 0xFFFFFFFF, tmp_buf);
     } else if (bOutputDebug) {
         OutputDebugStringFormat(tmp_buf);
