@@ -40,7 +40,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .vc71
-          key: vc71-vs2003-v6
+          key: vc71-vs2003-v7
 
       - name: Fetch VC7.1 toolchain (VS.NET 2003 Disc 1, archive.org)
         if: steps.vc71-cache.outputs.cache-hit != 'true'
@@ -96,6 +96,9 @@ jobs:
                   $msiOut = "$env:RUNNER_TEMP\msi-$([IO.Path]::GetFileName($srcDisc))"
                   Write-Host "extracting $msi -> $msiOut"
                   & "C:\Program Files\7-Zip\7z.exe" x $msi "-o$msiOut" -y | Select-Object -Last 3
+                  foreach ($msm in Get-ChildItem -Path $msiOut -Recurse -Filter "*.msm") {
+                    & "C:\Program Files\7-Zip\7z.exe" x $msm.FullName "-o$($msm.FullName).out" -y | Out-Null
+                  }
                   $winH2 = Get-ChildItem -Path $msiOut -Recurse -Filter "windows.h" | Select-Object -First 3
                   foreach ($w in $winH2) { Write-Host "msi windows.h: $($w.FullName)" }
                   if ($winH2) { break }
