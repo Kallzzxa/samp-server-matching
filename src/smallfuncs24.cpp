@@ -564,9 +564,21 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
         // orig 139, residue folded, R11 pointer loop
         // 155).  The hints may pin the end lea in EDI
         // and the zero xor in ECX without unrolling.
+        // B18R14: memset size as element difference
+        // times sizeof, not byte difference (orig xor
+        // ecx,ecx / xor eax,eax / lea edi,&tmp[16] dead
+        // end / mov edi,out / mov ecx,0x10 / rep stosd
+        // / lea ecx,[ecx] pad; R13 register end/zero
+        // with byte-diff size obj 130 vs orig 139, the
+        // residue folded).  The multiply form keeps
+        // the end in the size expression as a pointer
+        // subtraction the folder may materialize in
+        // EDI before scaling, instead of cancelling
+        // the byte difference outright.
         register unsigned int *end = tmp + 16;
         register unsigned int zero = 0;
-        memset(out, zero, (char *)end - (char *)tmp);
+        memset(out, zero,
+               (end - tmp) * sizeof(unsigned int));
     }
     BIGMUL24(out, b, tmp, 16, Helper004513E0, Helper004516C0)
 }
@@ -639,9 +651,19 @@ void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
         // named zero may claim ECX for its xor before
         // ECX is reloaded with out, while the stores
         // keep using the EAX zero.
+        // B18R14: less-than bound test instead of
+        // not-equal (orig xor eax,eax / rep movsd /
+        // xor ecx,ecx / mov ecx,out / unrolled eax
+        // stores with xor esi,esi and lea edi,&tmp[8]
+        // sunk before the last store / lea ecx,[ecx]
+        // pad; R13 pointer loop with != test and named
+        // zero same size 155, byte mismatch).  The <
+        // test changes the unroll trip-count proof
+        // and may reschedule the end lea and the zero
+        // xor into their orig slots.
         unsigned int *end = tmp + 8;
         unsigned int zero = 0;
-        for (unsigned int *p = tmp; p != end; p++) {
+        for (unsigned int *p = tmp; p < end; p++) {
             out[p - tmp] = zero;
         }
     }
@@ -751,10 +773,23 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // The 12-byte memset matches the three ECX zero
     // stores and leaves the duplicate to the
     // volatile pair.
+    // B18R14: volatile duplicate pair split around
+    // the y construction, one store before it and
+    // one after (orig x stores scattered through
+    // EAX/EDX with mov ecx,1 early, a loads
+    // interleaved, xor ecx,ecx stores at y[4..6]
+    // only, mov [esp+0x20],ecx re-storing x[0]
+    // between the argument pushes; R13 both volatile
+    // stores after the y memset obj 143 vs orig
+    // 147, one 4-byte store short).  Separated by
+    // the y copy/memset group, neither volatile
+    // store can merge with the brace-init x[0] store
+    // or with each other, and the second can sink
+    // between the pushes.
+    *(volatile unsigned int *)x = 0;
     unsigned int y[8];
     *(CBig4_24 *)y = *(CBig4_24 *)a;
     memset(&y[4], 0, 12);
-    *(volatile unsigned int *)x = 0;
     *(volatile unsigned int *)x = 0;
     Helper004528C0(x, y, r);
     *(CBig4_24 *)out = *(CBig4_24 *)r;
@@ -963,7 +998,16 @@ void CUnk0045B500::Wrap()
         // register hints lets the favor-size allocator
         // pick the orig homes itself and may shed the
         // last 2 bytes of hint-driven push/pop or pad.
-        unsigned int newcap = 1;
+        // B18R14: register hint on newcap only, buf
+        // and i plain (orig edi=cap then i, ebp=
+        // newcap, ebx=buf, no spills, lea esp,[esp]
+        // grow-loop pad; R13 all-plain locals under
+        // optimize("s") obj 175 vs orig 173, R12
+        // all-register also 175).  The single hint
+        // may claim the EBP home for newcap without
+        // the hint-driven homes for buf/i that cost
+        // the extra 2 bytes.
+        register unsigned int newcap = 1;
         while (newcap <= SizeGrow()) {
             newcap <<= 1;
         }
@@ -1025,9 +1069,19 @@ void CUnk0045B670::Wrap(void *&val)
         // before the store, as in orig.
         CNode0045B670 *node =
             (CNode0045B670 *)Helper004A12F1(0xc);
-        void *value = val;
+        // B18R14: value address taken before the m_4
+        // store, dereferenced after it (orig mov ecx,
+        // [esp+0xc] / mov [esi+4],eax / mov edx,[ecx]
+        // / mov [eax],edx, link stores reloading m_4;
+        // R13 value local loaded before the store
+        // same size 189, byte mismatch).  Splitting
+        // the address load from the deref across the
+        // store mirrors the orig interleave exactly:
+        // ECX claims the val address, the store sinks
+        // between it and the EDX deref.
+        void **vp = &val;
         m_4 = node;
-        node->m_0 = value;
+        node->m_0 = *vp;
         m_4->m_8 = m_4;
         m_4->m_4 = m_4;
         m_0 = 1;
@@ -1280,7 +1334,23 @@ struct CNet24 {
         // xor+jmp still folded).  The conditional
         // expression's two arms may materialize both
         // the xor edi,edi arm and the jmp over the lea.
-        return id < 1000 ? m_8->m_26d24[id] : 0;
+        // B18R14: if/else assignment to a local,
+        // single return (orig cmp ax,0x3e8 / jc to
+        // the lea, xor edi,edi on bound fail, jmp
+        // over lea edi,[eax+edx+0x26d24]; R13 ternary
+        // obj 163 vs orig 166, R12 positive if/return
+        // also 163, the xor+jmp folded both times).
+        // The named local's two assignment arms may
+        // materialize both the xor edi,edi arm and
+        // the jmp over the lea, where the expression
+        // forms selected without them.
+        char *name;
+        if (id < 1000) {
+            name = m_8->m_26d24[id];
+        } else {
+            name = 0;
+        }
+        return name;
     }
     void Method004940E0(char *name, char *ip, char *reason);
     void Method00494040(unsigned short playerid);

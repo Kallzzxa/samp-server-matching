@@ -321,10 +321,17 @@ int Func00436170(void *a, const char *b, int c,
     // boosting ee/cc/bb seats them in eax/ecx/edx
     // ahead of the esi load, leaving d/a as the
     // direct stack loads orig has).
-    register const char **ee = e;
-    register int cc = c;
-    register const char *bb = b;
-    return Helper00436060(a, bb, cc, 0, 0, d, ee);
+    // B18R14: direct arguments again, volatile d
+    // kept (obj 40 vs orig 38; orig mov eax,
+    // [esp+14] pzTail / mov ecx,[esp+c] nBytes /
+    // mov edx,[esp+8] zSql / push esi / mov esi,
+    // [esp+14] ppStmt / push eax / mov eax,
+    // [esp+c] db / push 0/0/ecx/edx.  Direct form
+    // R7 predated the volatile ppStmt parameter
+    // R10; with d homed by type the scheduler
+    // loads e/c/b ahead of the esi load itself,
+    // dropping the trio's extra mov).
+    return Helper00436060(a, b, c, 0, 0, d, e);
 }
 
 // 0x0042e970
@@ -487,6 +494,17 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // with pzErrMsg left as the late stack reload
     // into edi, is the untried combination).
     register void *db2 = db;
+    // B18R14: register pzErrMsg copy declared
+    // before the finalize call (obj 43 with the
+    // R13 dummy store, 35 before it, vs orig 41;
+    // orig push esi/edi / mov edi,ecx db / call
+    // finalize / mov esi,eax rc / push edi /
+    // call errmsg / push eax / mov eax,edi /
+    // mov edi,[esp+14] pz / call SetString.
+    // Boosting pz gives edi a second claimant
+    // after db, forcing the callee-saved pair
+    // instead of stack reloads of db/pz).
+    register void *pz = pzErrMsg;
     register int rc = Helper0042FC30C(db2, pStmt);
     if (rc) {
         // B18R11: errmsg nested in the SetString
@@ -501,7 +519,7 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
         // was only tried without the register hints
         // R4/R5, and makes fmt a pending push so
         // db2/rc must stay in edi/esi).
-        Helper0041DB50(pzErrMsg, db2,
+        Helper0041DB50(pz, db2,
                        (const char *)Helper00423080(db2));
     }
     return rc;
@@ -776,7 +794,7 @@ struct CUnk004374A0 {
 
 extern char g_sz004B8920[];
 
-int Func004374A0(register CUnk004374A0 *obj, char *str)
+int Func004374A0(CUnk004374A0 *obj, register char *str)
 {
     // B18R10: volatile str parameter (obj 120 vs orig
     // 116; orig ebx=db, mov esi,0xa / call enter, mov
@@ -851,6 +869,14 @@ int Func004374A0(register CUnk004374A0 *obj, char *str)
     // Symbol: ?Func004374A0@@YAHPAUCUnk004374A0@@
     // RAD@Z -> ?Func004374A0@@YAHPAUCUnk004374A0@@
     // PAD@Z (volatile str dropped; report).
+    // B18R14: register obj R13 dropped (120 vs
+    // orig 116; 118 form had plain obj) and
+    // register hint moved to the str parameter
+    // (orig ebx=db, esi=iDb/rc, edi=str loaded
+    // after the enter call, test edi / cmp byte
+    // [edi],0.  Boosting str should seat it in
+    // edi at its late load, dropping the extra
+    // mov in the arm setup).
     register int iDb = 10;
     Helper00407E50(obj->m_44);
     if (str && *str)
@@ -1198,8 +1224,11 @@ static __declspec(noinline) int Helper0042FC30C(register void *db,
     int v = *(int *)((char *)pStmt + 0x44);
     int r = Helper0041D7C0(v);
     Helper00407E90(*(void **)((char *)db + 0x44));
-    *(int *)db = r;
-    return r;
+    // B18R14: R13 dummy deref store REVERTED
+    // (caller 35 -> 43 vs orig 41, regression);
+    // back to return r+(int)db, fresh lever is
+    // the register pz copy in the caller above.
+    return r + (int)db;
 }
 static __declspec(noinline) int Helper00434630(void *pStmt, int i,
                                                const void *volatile zData,

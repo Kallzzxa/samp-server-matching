@@ -95,7 +95,14 @@ static __forceinline double ElapsedDelta(double cur_sec,
 // paths) instead of cross-jumping into a spill.
 static __forceinline double ElapsedFallback()
 {
-    register double cur_sec = (double)timeGetTime() * 0.001;
+    // B18R14: plain cur_sec, register hint dropped
+    // (volatile prev_time R13 tuned 263->261/272; the
+    // register hint predates it).  Orig keeps cur_sec
+    // on the x87 stack across the guard (fld st0/fld
+    // st1 init, fld prev_time/fld st1 steady, fsubrp/
+    // fxch/fstp prev_time both paths); a plain local
+    // lets that duplicated tail emit in full.
+    double cur_sec = (double)timeGetTime() * 0.001;
     // B18R13: volatile prev_time (whole-branch helper
     // R12 264->263/272, delta helpers/comma/register
     // forms all merged the x87 tails).  Volatile load

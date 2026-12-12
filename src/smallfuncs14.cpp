@@ -103,7 +103,6 @@ int Func00401A00(void *amx, int v, char *out)
     // xor edi,edi ahead of dec + test ebx,ebx, obj 120 vs
     // orig 121 -- the register hint on lo may force its
     // early allocation/zeroing, plain lo seated by use).
-    int lo;
     register int hi = count;
     // B18R11: split decrement statement + explicit hi>=0
     // guard, lo=0 sequenced between them in program order
@@ -119,7 +118,15 @@ int Func00401A00(void *amx, int v, char *out)
     // edi,edi ahead of dec + test ebx,ebx, obj 120 vs
     // orig 121 -- the assignment value feeding the cmp
     // sequences lo's materialization after the dec).
-    if ((lo = 0) <= hi) do {
+    // B18R14: lo declared+initialized only AFTER hi--
+    // (orig dec ebx / mov edi,0 / js: lo materialized
+    // with dec flags live, forcing 5-byte mov, obj 120
+    // vs orig 121; every prior form declared lo before
+    // the decrement, letting xor edi,edi hoist ahead of
+    // dec + test ebx,ebx -- scope birth after dec may
+    // anchor the materialization in the dec->js gap).
+    register int lo = 0;
+    if (lo <= hi) do {
         // B18R2: hi+lo addend order flipped vs B18 (orig
         // lea eax,[edi+ebx], lo=EDI/hi=EBX; addend order
         // drives base/index choice in the lea encoding).
@@ -217,8 +224,17 @@ int Func00403550(register int *cells, register int *len)
         // dec ebx / jnz, diff sub edx,eax before add
         // esp,0x10; total+= in the body scheduled the
         // adds/dec differently, same size).
-        for (; i > 0; cells++, total += end - buf, i--) {
+        // B18R14: plain while, updates sequenced in body
+        // total/cells/i (orig loop bottom sub edx,eax /
+        // add esp,0x10 / add esi,4 / add edi,edx / dec
+        // ebx / jnz; for-update clause in R12 and
+        // if+do-while before R5 scheduled the bottom
+        // adds/dec differently, same size).
+        while (i > 0) {
             Helper00403420(buf, &end, 10, *cells);
+            total += end - buf;
+            cells++;
+            i--;
         }
         *len = total;
     }
@@ -578,6 +594,13 @@ int Func0040E030(CUnk0040E030 *volatile p,
     // edi,ecx / jl; for form scheduled inc/cmp
     // differently, same size).
     i = 0;
+    // B18R14: entry-if + do-while with off born inside
+    // the guard (orig xor edi,edi / cmp word [ebp+0x3a],
+    // di / jle exit, only then push ebx/esi / xor esi,
+    // esi; R7 entry-if had no off local and R11-R13
+    // while form births off before the entry test,
+    // scheduling pushes/xor differently, same size).
+    if (pp->m_3a > i) {
     // B18R11: explicit byte-offset walk, pp element
     // computed before a element (orig xor esi,esi offset,
     // loop mov eax,[a] / mov ebx,[ebp+0x3c] / mov
@@ -586,11 +609,9 @@ int Func0040E030(CUnk0040E030 *volatile p,
     // &m_3c[i] form strength-reduced/scheduled the base
     // loads and offset add differently, same size).
     register int off = 0;
-    // B18R13: bound-left comparison in the while form
-    // (orig entry cmp word [ebp+0x3a],di / jle, bound as
-    // cmp left operand; R6 bound-left was in the for form
-    // and R10 while form kept i<bound, same size).
-    while (pp->m_3a > i) {
+    // (B18R13 bound-left while form superseded by B18R14
+    // entry-if; bottom test i<bound = orig cmp edi,ecx.)
+    do {
         // B18R12: ae element computed before pe (orig mov
         // eax,[a] / mov ebx,[ebp+0x3c] / mov eax,[eax+0x3c]
         // / add ebx,esi / add eax,esi: the a base load is
@@ -601,6 +622,7 @@ int Func0040E030(CUnk0040E030 *volatile p,
         Helper0040D400(ae, pe);
         i++;
         off += 0x28;
+    } while (i < pp->m_3a);
     }
     Helper00407E90(a->m_0->m_44);
     return 0;
@@ -632,7 +654,6 @@ int Func0040E530(register CUnk0040E530 *p, register int v)
     // pushes; R12 register rc at top and R7 plain rc
     // inside the odd block both seated the ebp push/store
     // differently, same size).
-    int rc;
     register int r = 0;
     // B18R10: early-return structure (orig xor eax,eax /
     // test esi / jz ret0, even arm mov eax,edi separate
@@ -687,6 +708,14 @@ int Func0040E530(register CUnk0040E530 *p, register int v)
             // call inline in the return (orig mov ebp,eax
             // between the m_8 arg pushes; comma form seated
             // the rc store elsewhere, same size).
+            // B18R14: register rc born uninitialized
+            // inside the odd arm, assigned separately
+            // (orig push ebp after m_c load, mov ebp,eax
+            // between m_8 arg pushes; R12 register rc at
+            // function top, R13 plain rc at top, R4/R8
+            // decl-init/comma forms seated ebp push/store
+            // differently, same size).
+            register int rc;
             rc = Func0040E530(p->m_c, v);
             return Func0040E530(p->m_8, v) + r + rc;
         }
@@ -1226,7 +1255,12 @@ char *CUnk0044EF80::Wrap(char flag)
         // forms scheduled the lea/pop differently, same
         // size).
         register char *dst = g_buf0044EF80;
-        dst += strlen(g_buf0044EF80);
+        // B18R14: strlen through dst, not g_buf (orig
+        // mov eax,g_buf / lea edx,[eax+1] / pop edi /
+        // scan / sub eax,edx / lea ecx,[eax+g_buf];
+        // strlen(g_buf) in R11-R13 scheduled the eax
+        // seat/pop/lea differently, same size).
+        dst += strlen(dst);
         // B18R3: explicit len local (orig sub eax,edx /
         // movzx edx,word [esi+4] / push 10 / lea ecx,
         // [eax+g_buf]: port load scheduled before the
@@ -1898,8 +1932,14 @@ void CUnk0045C490::Wrap(void *data, int a, int b, int c, unsigned char flag)
         // / mov ecx,0x10 / lea eax,[flag slot] / rep movsd
         // / push eax; R10 memcpy had no src local and R12
         // src paired with struct assignment, same size).
+        // B18R14: &p seated in a local before the copy
+        // (orig lea eax,[flag slot] before rep movsd,
+        // push eax after; &p formed at the call in
+        // R9-R13 scheduled the lea differently, same
+        // size).
+        void **pp = &p;
         memcpy(q, src, 0x40);
-        m_58.Method0044E2A0(&p);
+        m_58.Method0044E2A0(pp);
     } else {
         m_58.Method0044E2A0(&data);
     }
@@ -2046,7 +2086,12 @@ void CUnk0045DEF0::Wrap(CArg0045DEF0 *volatile arg)
             // the merge differently, same size).
             register CNode0045DEF0 *tmp =
                 (CNode0045DEF0 *)Helper004A12F1(0xc);
-            CNode0045DEF0 *fresh;
+            // B18R14: register fresh (orig alloc merge
+            // mov eax,edi / xor eax,eax, fresh pushed
+            // for 0x45b310 straight from EAX; plain
+            // fresh in R8-R13 seated the merge/push
+            // differently, same size).
+            register CNode0045DEF0 *fresh;
             if (tmp) {
                 tmp->Method0045B660();
                 fresh = tmp;

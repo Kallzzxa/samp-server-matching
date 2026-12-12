@@ -297,10 +297,19 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
         void *volatile sendrec = &rec;
         rec.m_0 = 2;
         rec.m_2 = (unsigned short)Helper0049F1A0((void *)port);
-        if (amx)
-            rec.m_4 = Func00404B90(amx, 0);
-        else
-            rec.m_4 = Helper0049F19A(-1);
+        // B18R14: callback result in a named local,
+        // rec.m_4 stored after it (orig result in EAX,
+        // mov [rec+4],EAX scheduled among the send
+        // pushes; direct rec.m_4 assignment obj 124
+        // vs orig 126).
+        {
+            int cb;
+            if (amx)
+                cb = Func00404B90(amx, 0);
+            else
+                cb = Helper0049F19A(-1);
+            rec.m_4 = cb;
+        }
         // Round 11: send args recomputed as literals/&rec
         // at the call, volatile locals only written before
         // htons (orig push EDI / mov EAX,0x10 / xor ECX,ECX
@@ -312,12 +321,11 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
         // among the send pushes, push 0 / push 0x10
         // immediates; all-literal form obj 125 vs orig
         // 126, full volatile readback was 130).
-        // B18R13: sendflags also read back at the send,
-        // len literal kept (orig xor ECX,ECX dead
-        // materialisation before htons, push 0 at the
-        // send; rec-only readback obj 124 vs orig 126).
+        // B18R14: R13 sendflags readback reverted (obj
+        // 124 -> 129 vs orig 126; literal 0 flags at
+        // the send restored, sendrec readback kept).
         if (Helper0049F194((void *)g_004ED060, host, size,
-                           sendflags, sendrec, 0x10) != -1)
+                           0, sendrec, 0x10) != -1)
             return size;
     }
     return -1;

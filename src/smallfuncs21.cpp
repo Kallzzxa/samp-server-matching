@@ -318,7 +318,17 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         // recomputed lea ecx,[esi+0x340] for Get;
         // boosting sub's priority should seat it in
         // esi itself across both calls).
-        int idx = CUnk00452300::Wrap(&id, (bool *)&flag);
+        // B18R14: mutated self pointer (obj 165 vs
+        // orig 161; orig add esi,0x340 once, mov
+        // ecx,esi for both calls.  Base/member/ref/
+        // pointer forms R9-R13 recomputed lea ecx,
+        // [esi+0x340] for Get; a self local advanced
+        // in place is one value live across both
+        // calls, seating esi itself as in orig).
+        void *self = this;
+        self = (char *)self + 0x340;
+        int idx = ((CUnk00452300 *)self)->Wrap(&id,
+                                               (bool *)&flag);
         if (!flag)
             goto fail;
         // B18R13: Get explicitly qualified like Wrap
@@ -328,7 +338,7 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         // adjustment for the unqualified Get; naming
         // the same base for both calls makes the
         // adjusted this one value reused across them).
-        return CUnk00452300::Get(idx)->m_8;
+        return ((CUnk00452300 *)self)->Get(idx)->m_8;
     }
 fail:
     return -1;
@@ -615,7 +625,13 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // pointer-add of size 8-byte elements to a null
     // base, with a pointer-typed destination, is
     // the scaled lea with zero displacement).
-    o->m_30 = (double *)0 + size;
+    // B18R14: address of subscripted null double
+    // array (obj 151 vs orig 153; orig lea ecx,
+    // [esi*8+0] 7 bytes.  Pointer-add R13 and
+    // multiply/shift/index-cast forms shrank to
+    // mov+shl; &p[size] is the scaled-lea-with-
+    // zero-displacement address computation).
+    o->m_30 = &((double *)0)[size];
     int uu = unused;
     o->m_28 = 0;
     o->m_2c = 0;
@@ -865,9 +881,15 @@ CUnk00463450::CUnk00463450()
     // separately; one named zero live across the
     // whole ctor should seat ebx as in orig).
     register int zero = 0;
-    pair.key = zero;
-    pair.val.i = zero;
-    Helper00462DE0(&pair.val.i, (int *)&pair.key);
+    // B18R14: both zero stores as commas in the
+    // Helper arguments (same-size diff; orig lea
+    // eax val push / lea ecx key push / trylevel=
+    // ebx / key=ebx / val=ebx / call.  Separate
+    // zero statements R13 scheduled ahead of the
+    // pushes; comma stores are part of the call
+    // setup and sink after both pushes).
+    Helper00462DE0((pair.val.i = zero, &pair.val.i),
+                   (pair.key = zero, (int *)&pair.key));
     // B18R7: typed obj local over the pair/union frame
     // (same-size diff; orig raw allocation stored into
     // the val slot, ctor on eax, push g_obj / mov ecx,
@@ -1139,10 +1161,22 @@ void CUnk00465320::Wrap()
     // makes one zero value flow through every store
     // in both loops, seating ebx and keeping i/j
     // as the two counters instead of flattening).
-    for (int i = 0; i < 2000; i++) {
-        m_c[i] = m_b[i] = m_a[i] = 0;
-        for (int j = 0; j < 1000; j++)
-            m_v[j][i] = m_w[j][i] = 0;
+    // B18R14: unsigned counters, separate zero
+    // stores (counted signed/chained R13 inert
+    // at 73 vs orig 92; orig ebp=2000/edi=1000
+    // dec/jnz countdowns, ebx=0, esi=&m_b[i],
+    // edx=&m_w[0][i] stride 0x1f40, pads at both
+    // heads.  Unsigned bounds are the dec/jnz
+    // countdown input, keeping i/j as counters
+    // instead of flattening to a flat walk).
+    for (unsigned int i = 0; i < 2000; i++) {
+        m_a[i] = 0;
+        m_b[i] = 0;
+        m_c[i] = 0;
+        for (unsigned int j = 0; j < 1000; j++) {
+            m_w[j][i] = 0;
+            m_v[j][i] = 0;
+        }
     }
 }
 

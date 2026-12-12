@@ -282,7 +282,17 @@ extern "C" int __crtCompareStringA(volatile int locale,
     unsigned short *pw2;
     int wlen2;
     int wlen1;
-    int alloc2;
+    // B18R14: volatile alloc2 (smaller dose toward
+    // 900: obj 895, R13 volatile flags inert, R12
+    // volatile src1 overshot to 902).  Orig keeps
+    // alloc2 in its frame slot (-0x44: zero store
+    // at wide entry, =1 store after the malloc
+    // fallback, cmp slot,0 before the free); a
+    // plain int live across both conversions can
+    // cache in a register and drop that slot cmp.
+    // Bounded: three sites, vs src1's reload at
+    // every wide/convertcp site.
+    volatile int alloc2;
     int result;
     int alloc1;
     char *converted2;
@@ -535,7 +545,17 @@ extern "C" int _output(CFileCB *stream, const char *format,
     int prefixlen;
     int width;
     int wideflag;
-    char *mallocbuf;
+    // B18R14: volatile mallocbuf (code size already
+    // = orig 2010, 2042 judged with jump table;
+    // R13 volatile doneflag inert).  Orig keeps
+    // mallocbuf in its frame slot (-0x60: xor-eax
+    // zero store at entry, cmp slot,0 at the
+    // freemem tail, zero store after the free);
+    // a plain pointer can cache in a register
+    // across the type switch and drop the slot
+    // cmp/store shape.  Bounded: entry, float
+    // malloc arm, freemem tail.
+    volatile char *mallocbuf;
     // B18R13: volatile doneflag (code size already
     // = orig 2010, 2042 judged with jump table;
     // R12 volatile state reached size parity).
@@ -805,8 +825,8 @@ extern "C" int _output(CFileCB *stream, const char *format,
                         mallocbuf = (char *)Helper0049F654CB(
                             precision + 349);
                         if (mallocbuf != 0) {
-                            text = mallocbuf;
-                            buf = mallocbuf;
+                            text = (char *)mallocbuf;
+                            buf = (char *)mallocbuf;
                         } else {
                             precision = 163;
                         }
@@ -966,7 +986,7 @@ extern "C" int _output(CFileCB *stream, const char *format,
             }
         freemem:
             if (mallocbuf != 0) {
-                Helper0049F666CB(mallocbuf);
+                Helper0049F666CB((char *)mallocbuf);
                 mallocbuf = 0;
             }
             break;
@@ -1054,7 +1074,15 @@ extern "C" int _input(CFileCB *stream,
     // conversion loop can cache in a register and
     // drop that slot cmp.  Bounded: three sites.
     volatile int malloc_flag;
-    int range_count;
+    // B18R14: volatile range_count (obj 3450 vs
+    // orig 3452, -2; R13 volatile malloc_flag
+    // inert).  Orig keeps range_count in its
+    // frame slot (-0x1d4: store hi-lo+1 in the
+    // rangeset walk, dec dword slot at the loop
+    // bottom); a plain int can ride a register
+    // through that do-while and drop the slot
+    // dec/test shape.  Bounded: two sites.
+    volatile int range_count;
     const char *format_saved;
     unsigned short widebuf;
     int longlong;

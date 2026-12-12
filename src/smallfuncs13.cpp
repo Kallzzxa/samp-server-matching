@@ -479,13 +479,27 @@ void CUnk004845A0::Wrap(CArg004845A0 u)
     // materialises in the frame (+4); c carries
     // the clamp in st0 while u stays untouched
     // until &(u.i = ...) reuses its param slot.
-    float c = u.f;
-    if (c < g_004BEF1C) {
-        c = g_004BEF1C;
-    } else if (c > g_004BE484) {
-        c = g_004BE484;
+    // B18R14: R13 named float copy REVERTED --
+    // regressed obj 96 to 104 vs orig 92. Back to
+    // clamping u.f in place with the scaled int
+    // inline (R12 shape), new lever: the store
+    // and address as a comma expression in the
+    // first argument instead of &(u.i = ...).
+    // Orig push 1 / push 16 / mov ecx,esi / mov
+    // [esp+0x10],eax / lea eax,[esp+0x10] / push
+    // eax: store into u's param slot completes
+    // before the lea forms its address, both
+    // during right-to-left argument evaluation.
+    // (u.i = ..., &u.i) writes that store-then-
+    // address order in source, where &(u.i = ...)
+    // lets the compiler form &u.i first and home
+    // u to a frame slot (+4 through R12).
+    if (u.f < g_004BEF1C) {
+        u.f = g_004BEF1C;
+    } else if (u.f > g_004BE484) {
+        u.f = g_004BE484;
     }
-    Wrap2(&(u.i = (int)((c + g_004BE484) * g_004BEF18)), 16, 1);
+    Wrap2((u.i = (int)((u.f + g_004BE484) * g_004BEF18), &u.i), 16, 1);
 }
 
 // 0x004891b0 / 0x0049f070 (pool element float getter, element size 0x3d)
@@ -529,7 +543,22 @@ float CUnk004891B0::Wrap(volatile int id)
     // of reserving a stack home at entry, which
     // also frees the entry scheduling for the
     // id load ahead of push esi.
-    register int idx = Find(id);
+    // B18R14: id copied into a plain local first,
+    // Find called on the copy (twin A/B vs
+    // 0x0049f070's split id copy below; register
+    // idx + nested e-first body same-size in
+    // R13). Orig mov eax,[esp+4] / push esi /
+    // push eax / mov esi,ecx / call Find: id is
+    // loaded before esi is saved and this is
+    // copied only after the push. Naming the
+    // volatile read as id2's birth makes that
+    // load the earliest live range, so it
+    // schedules ahead of push esi with id2 in
+    // eax for the push, instead of the Find
+    // argument evaluation loading id after the
+    // prologue pushes.
+    int id2 = id;
+    register int idx = Find(id2);
     // B18R3: single negated-or default return (twin A/B
     // vs 0x0049f070). Orig jl default / imul / mov
     // ecx,[eax+esi+0x2d] / add eax,esi / cmp ecx,3 / je
@@ -676,8 +705,22 @@ float CUnk0049F070::Wrap(volatile int id)
     // that birth register through the jl/imul
     // instead of treating idx as a stack local
     // whose home must be reserved at entry.
+    // B18R14: id copied into a plain local in a
+    // split declaration/assignment, Find called
+    // on the copy (twin A/B vs 0x004891b0's
+    // initialised id copy above; split register
+    // idx + uninitialised t/e same-size in R13).
+    // Orig mov eax,[esp+4] / push esi / push
+    // eax / mov esi,ecx / call Find: id loads
+    // before esi is saved, this copied after
+    // the push. The split id2 assignment makes
+    // the volatile read a standalone statement
+    // whose load schedules ahead of push esi,
+    // with id2 in eax for the argument push.
     register int idx;
-    idx = Find(id);
+    int id2;
+    id2 = id;
+    idx = Find(id2);
     // B18R3: duplicate-default returns over a single
     // element pointer (twin A/B vs 0x004891b0's
     // negated-or index form). Orig mov ecx,[eax+esi+0x2d]
@@ -1375,9 +1418,26 @@ void CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     // after the strlen sub, so the mov-0 and the
     // j = i copy land in that order instead of
     // folding into a merged zeroing.
+    // B18R14: src copied into a plain local s
+    // as the very first statement, strlen and
+    // the loop read through s (obj 88 vs orig
+    // 93; signature and volatile dst unchanged).
+    // Orig push ebx / mov ebx,[esp+0x10] (src)
+    // / mov eax,ebx / push edi / lea edx,[eax+1]
+    // strlen scan, loop mov cl,[edx+ebx]: src
+    // is homed in ebx before edi is pushed and
+    // the scan starts from a copy in eax, with
+    // ebx kept as the loop base. Naming s first
+    // makes that ebx home the earliest live
+    // range; strlen(s) then copies it to eax
+    // for the scan while s stays live for the
+    // [edx+ebx] loop load, instead of the bare
+    // parameter being reloaded or the scan
+    // walking ebx itself.
+    char *s = src;
     int i;
     int j;
-    int len = strlen(src);
+    int len = strlen(s);
     i = 0;
     j = i;
     if (!len) {
@@ -1401,7 +1461,7 @@ void CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         // separate i++ statement the compiler
         // folds into a merged exit.
         do {
-            char c = src[i];
+            char c = s[i];
             if (c >= '-' && c <= 'z') {
                 dst[j++] = c;
             }
@@ -1473,7 +1533,21 @@ void __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
     // callee-saved pushes, before na materialises.
     // Naming aa first makes a's load the earliest
     // live range, claiming ebp at that point.
-    unsigned int *aa = a;
+    // B18R14: aa declared uninitialised, assigned
+    // in a separate statement (twin A/B vs
+    // 0x0049b970's register aa below; initialised
+    // aa + while loops + initialised o same-size
+    // in R13). Orig push ebx / push ebp / mov
+    // ebp,[esp+0xc] (a) / push esi / push edi /
+    // mov edi,4: a's load interleaves between
+    // the callee-saved pushes, before na
+    // materialises. Splitting aa's declaration
+    // from the assignment moves its birth to
+    // the assignment point, freeing the entry
+    // scheduling for that load between the
+    // ebp and esi pushes.
+    unsigned int *aa;
+    aa = a;
     // B18R12: ia/ic declared uninitialised up
     // front, before the trims (twin A/B vs
     // 0x0049b970's ia/ic initialised up front;
@@ -1652,7 +1726,20 @@ int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
     // makes a's load the earliest live range, so
     // it should claim ebp at that point instead of
     // after all four pushes.
-    unsigned int *aa = a;
+    // B18R14: register hint on the initialised
+    // aa (twin A/B vs 0x0049b8f0's split aa
+    // above; plain aa + for loops + split o
+    // same-size through R13 once R12's up-front
+    // zeroes were reverted). Orig push ebx /
+    // push ebp / mov ebp,[esp+0xc] (a) / push
+    // esi / push edi / mov edi,3: a is born in
+    // ebp between the callee-saved pushes and
+    // stays there for both scans and the call.
+    // A register hint asks the allocator to
+    // claim that callee-saved home at aa's
+    // birth instead of treating aa as a stack
+    // local whose home is reserved at entry.
+    register unsigned int *aa = a;
     // B18R10: ia/ic declared (uninitialised) up
     // front, before the trims (twin A/B vs
     // 0x0049b8f0's aa-first mirror; aa + bb +
@@ -2393,7 +2480,18 @@ void Func004AD56B(int *dst, int *src)
     // loop makes its esi home part of the entry
     // allocation the push esi schedules against,
     // instead of a body-local born at the load.
-    int n = 3;
+    // B18R14: register hint on n (n-first for
+    // form + t declared before the loop
+    // same-size in R13). Orig mov eax,[esp+8]
+    // (src) / mov ecx,[esp+4] (dst) / push 3 /
+    // pop edx / sub ecx,eax / push esi, loop
+    // dec edx / jne: the count materialises in
+    // edx between the loads and the sub, via
+    // push/pop. A register hint on n asks for
+    // that edx home at its birth, scheduling
+    // the push/pop pair against the two loads
+    // instead of sinking it past the sub.
+    register int n = 3;
     int diff = (char *)dst - (char *)src;
     int t;
     for (; n; n--) {

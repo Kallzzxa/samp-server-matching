@@ -576,7 +576,31 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * short; volatile lenMain added -- see its
      * declaration.) */
     volatile unsigned int price;
-    unsigned int matchPrice;
+    /* B18R14 (obj 4523 vs orig 4548, -25, /Ob1):
+     * round-13 volatile repMatchPrice REGRESSED -16
+     * from the 4539 form (volatile price +16 R12,
+     * volatile lenMain +4 R13, both kept), so
+     * repMatchPrice reverts to plain below,
+     * restoring 4539 exactly.  Fresh dose of the
+     * same family for the remaining +9: matchPrice
+     * is now volatile, mirroring price.  Same
+     * mention profile as repMatchPrice (2
+     * assignments, 4 reads: initial repMatchPrice
+     * derivation and main-match price, main-loop
+     * repMatchPrice derivation and match+literal
+     * price), all across price-helper calls where
+     * obj can hold it in a callee-saved register
+     * and CSE it against price/repMatchPrice; orig
+     * keeps the price family slot-resident.
+     * Expected +5..+20, bracketing 4548; cur
+     * (catastrophic +290) and posState (-75) stay
+     * plain.  Risk: the repMatchPrice lesson
+     * repeats (freed register tightens allocation
+     * elsewhere, size falls below 4539) -- then
+     * matchPrice reverts too and the price-family
+     * volatile route is closed at 4539, leaving
+     * partial-volatile price or a structural +9. */
+    volatile unsigned int matchPrice;
     /* Batch 18 round 13 (obj 4539 vs orig 4548, -9,
      * /Ob1): volatile price gained +16 (R12) and
      * volatile lenMain +4 (4535 -> 4539), leaving
@@ -595,7 +619,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * tightens allocation elsewhere (posState
      * lesson) -- then repMatchPrice reverts and
      * volatile matchPrice is the next dose. */
-    volatile unsigned int repMatchPrice;
+    unsigned int repMatchPrice; /* B18R14: volatile reverted, -16 */
     volatile unsigned int optimumEndIndex;
     unsigned int cur;
     unsigned int i;

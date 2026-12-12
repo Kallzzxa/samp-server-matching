@@ -394,7 +394,14 @@ int CUnk0045C8F0::Pop()
         // of the member itself with result occupying
         // eax, favor-size should pick orig dec dword
         // [ecx+8] after mov eax,[edx+eax*4-4].
-        m_count = m_count - 1;
+        // B18R14: trailing prefix decrement --m_count
+        // under the retained optimize("s",on) (self-RMW
+        // spelling R13 31/32, explicit count-1 store
+        // R12 31/32, upstream subscript --m_count R11
+        // 30/32).  With result occupying eax, favor-size
+        // should pick orig dec dword [ecx+8] after mov
+        // eax,[edx+eax*4-4] for the trailing decrement.
+        --m_count;
         return result;
     }
     // B18R4: decrement comma-sequenced in the return

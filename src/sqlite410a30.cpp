@@ -74,7 +74,15 @@ static int Helper00410990_37C(const char *z, int len)
 // COORDINATOR units.csv:
 // ?Func00410A30_37C@@YAHPBDHHPAH@Z ->
 // ?Func00410A30_37C@@YAHPBDPAH@Z
-static int Func00410A30_37C(register const char *z,
+// B18R14: plain z parameter, register hint dropped
+// (plain c/i R13 inert 1726/1710, z seated edx; the
+// register z hint R8 was retained through R13 and
+// plain z was never judged with helper-before +
+// parser-loop anchor + plain c/i).  Without the hint
+// the static convention should seat arg1 in eax
+// (orig mov ebx,eax, c in esi, tokenType stack-seated
+// in ebp).  Mangling unchanged.
+static int Func00410A30_37C(const char *z,
                             int *token)
 {
     // B18R12: no zz alias -- z used directly

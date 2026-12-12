@@ -763,7 +763,15 @@ char *Func00468C80(char *s, char *sub)
     char c = *s;
     char first;
     char d;
-    char *q;
+    // B18R14: register q alone (orig ecx=q loaded
+    // before the recheck pair and preserved across
+    // the visible helper calls, [edi+ecx] inner
+    // addressing, cl=c / dl=first+d / bl=result;
+    // B18R13 plain params + plain q in the do-while
+    // shape was 172 vs orig 152 -- register params
+    // and register byte locals were tried, register
+    // q seating ecx was not).
+    register char *q;
     if (!c)
         return 0;
 outer00468C80:
@@ -1124,12 +1132,13 @@ struct CObj004910C0 {
 // allocation must claim the ebx/edi seats; the dummy
 // inlines away).
 static __forceinline CObj004910C0 *Ret004910C0(
-    CObj004910C0 *p, int aa, int bb, int cc, int dd)
+    CObj004910C0 *p, int aa, int bb, int cc, int dd, int ee)
 {
     (void)aa;
     (void)bb;
     (void)cc;
     (void)dd;
+    (void)ee;
     return p;
 }
 
@@ -1221,9 +1230,18 @@ __declspec(noinline) CObj004910C0 *__stdcall Func004910C0(
     // Volatile p was only tried alone, B18R5 102;
     // with aa/bb/dummy/noinline the homed result
     // temp should pull in both seats).
+    // B18R14: ee as fifth register claimant, all
+    // five args consumed by the dummy after the
+    // allocation (orig ebx/esi/edi all pushed with
+    // only esi used, alloc temp [ebp-0x14], result
+    // temp [ebp-0x18], state byte 1, shared tail;
+    // B18R13 four claimants aa-dd was 110 vs orig
+    // 114 -- exactly the ebx/edi push/pop pairs.
+    // e was the one arg never claimed).
+    register int ee = e;
     volatile CObj004910C0 *p =
-        new CObj004910C0(aa, bb, cc, dd, e);
-    return Ret004910C0((CObj004910C0 *)p, aa, bb, cc, dd);
+        new CObj004910C0(aa, bb, cc, dd, ee);
+    return Ret004910C0((CObj004910C0 *)p, aa, bb, cc, dd, ee);
 }
 #pragma optimize("y", on)
 
@@ -1320,7 +1338,14 @@ CIter0049AE60 CUnk0049AE60::Wrap(CIter0049AE60 first,
     } else {
         off = first.m_0 - bp;
     }
-    int count = (int)last.m_0;
+    // B18R14: register count (orig edi=this / ebx=
+    // buf / esi=off preserved across the call,
+    // eax=count loaded/tested/subtracted then
+    // pushed; B18R13 named iterator locals with
+    // plain count was 87 vs orig 95 -- register
+    // buf/off were tried, count is the unclaimed
+    // value live into the call).
+    register int count = (int)last.m_0;
     if (count != 0) {
         count -= (int)first.m_0;
     }
@@ -1493,6 +1518,21 @@ struct CUnk0049B060 : CUnk0049B000 {
     struct CPair0049B060 {
         int m_0;
         int m_4;
+        // B18R14: pair ctor, mem-init below (orig
+        // temp string freed inline after the base
+        // call, m_2c/m_28 stores, vptr store last,
+        // NO EH state -1 store; B18R13 noinline
+        // derived ctor + POD pair body assignments
+        // was 153 vs orig 144 -- the 8-byte state
+        // -1 reset plus a byte. A mem-initialised
+        // pair subobject is fully constructed by
+        // the initializer, so the reset is dead.
+        // Not a second base, no throw()).
+        CPair0049B060(int a, int b)
+        {
+            m_4 = b;
+            m_0 = a;
+        }
     } m_28;
     CUnk0049B060(int a, int b);
     // B18R3: virtual dtor declared (orig vptr store
@@ -1558,10 +1598,8 @@ __declspec(noinline) CUnk0049B000::CUnk0049B000(const CStrExc19 &s) : m_c(s)
 // derived ctor plain was the asymmetry; noinline
 // is the untried frame-shape lever, not EH-collapse).
 __declspec(noinline) CUnk0049B060::CUnk0049B060(int a, int b)
-    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe))
+    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)), m_28(a, b)
 {
-    m_28.m_4 = b;
-    m_28.m_0 = a;
 }
 
 __declspec(noinline) CUnk0049B060::~CUnk0049B060()

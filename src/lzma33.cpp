@@ -77,6 +77,13 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef)
     // ecx=limit; plain pos/avail B18R2-R6 still
     // mismatched at the same size).
     register unsigned int pos = p->m_4;
+    // B18R14: register avail predeclared before tmp,
+    // assigned at its orig load point below (orig
+    // edx=m_18 / push ebx / ebx=m_4 / push esi /
+    // push edi / edi=m_14, esi=avail loaded only
+    // after the first clamp; avail declared at the
+    // load B18R2-R13 obj 77 vs orig 79).
+    register unsigned int avail;
     register unsigned int tmp = p->m_14;
     // B18R9: limit built in two steps (orig or ecx,-1 /
     // sub ecx,ebx, ecx=limit / edx=diff; reference param
@@ -94,7 +101,7 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef)
     // (orig esi=m_c / edi=m_44 / esi-=ebx; B18R4
     // fused avail=m_c-pos load still mismatched at
     // the same size).
-    register unsigned int avail = p->m_c;
+    avail = p->m_c;
     tmp = p->m_44;
     avail -= pos;
     // B18R10: t as nested ternary and the m_20 clamp
@@ -275,7 +282,13 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
                     // *dist++ twice was 237).
                     unsigned int *d = dist;
                     *d++ = len2;
-                    *d++ = delta - 1;
+                    // B18R14: delta pre-decremented in
+                    // the write (orig add edi,4 / dec
+                    // ecx / [edi]=ecx / add edi,4, delta
+                    // recomputed at the tail; delta - 1
+                    // expression B18R5-R13 obj 221 vs
+                    // orig 227).
+                    *d++ = --delta;
                     dist = d;
                     len = len2;
                     if (len2 == lenLimit) {
@@ -418,7 +431,11 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             // eax=[ecx+1] / dh=[ecx+2], then ecx=m_24;
             // repeated p->m_0 indexing B18R2-R10 obj
             // 161 vs orig 163).
-            unsigned char *data = p->m_0;
+            // B18R14: register data (orig ecx=m_0 for
+            // the byte loads, then ecx=m_24 hash base;
+            // plain data local B18R11-R13 obj 161 vs
+            // orig 163).
+            register unsigned char *data = p->m_0;
             unsigned int hash2Value =
                 p->m_60[data[0]] ^ data[1];
             {
@@ -568,7 +585,11 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, volatile unsigned int
             // repeated p->m_0 indexing B18R5-R11 obj
             // 211 vs orig 213, data local only tried
             // in 48b7a0 B18R11).
-            unsigned char *data = p->m_0;
+            // B18R14: register data (orig ecx=m_0 for
+            // the byte loads, ecx=crc[data[3]] after;
+            // plain data local B18R12-R13 obj 211 vs
+            // orig 213).
+            register unsigned char *data = p->m_0;
             // B18R13: register hash2Value (orig edi=
             // crc copy, then edi=hash2 copy held to
             // the masked store; plain hash2
@@ -686,10 +707,11 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, volatile unsigned int
     // (orig cmp [esi+0x10],4 direct; direct field
     // test B18R2-R12 obj 164 vs orig 171, volatile
     // avail slot shape is the 48b850 pattern).
-    volatile unsigned int avail;
+    // B18R14: REVERT B18R13 volatile avail (164 ->
+    // 180 vs orig 171); back to the direct field
+    // test cmp [esi+0x10],4.
     do {
-        avail = p->m_10;
-        if (avail < 4) {
+        if (p->m_10 < 4) {
             Func0048B160((CUnk0048B160 *)p);
         } else {
             // R8: mask/pos locals before the hash calc (orig
@@ -699,7 +721,12 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, volatile unsigned int
             // callee-saved seats (orig ebp=mask,
             // ebx=pos; B18R5 plain locals shrank obj
             // to 159 vs orig 171).
-            register unsigned int mask = p->m_2c;
+            // B18R14: mask assignment split to its
+            // orig load point after byte1 below (orig
+            // edi=crc[data[0]] / eax=data[1] / ebp=
+            // m_2c / ebx=m_4; mask loaded at entry
+            // B18R6-R13 obj 164 vs orig 171).
+            register unsigned int mask;
             register unsigned int pos;
             // B18R2: hash2/hash3 as unmasked copies,
             // masked at the stores (orig and edx,0xffff
@@ -729,6 +756,7 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, volatile unsigned int
             unsigned char *data = p->m_0;
             register unsigned int crcValue = p->m_60[data[0]];
             unsigned char byte1 = data[1];
+            mask = p->m_2c;
             pos = p->m_4;
             register unsigned int hash2Value =
                 crcValue ^ byte1;

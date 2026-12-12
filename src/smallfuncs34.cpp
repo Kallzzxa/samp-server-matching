@@ -324,7 +324,13 @@ static unsigned int Func0048C070(unsigned short &probsRef,
     // push edi / lea ebx,[ebx] align; m-first
     // register form B18R12 obj 63 vs orig 64).
     register unsigned int price = 0;
-    register unsigned int m = symbol | 0x100;
+    // B18R14: symbol parameter mutated in place with
+    // register price declared first (orig push ebx /
+    // xor eax,eax / or ecx,0x100 / push edi / lea
+    // ebx,[ebx] align, ecx=m throughout; m-copy
+    // B18R12-R13 obj 63 vs orig 64, mutation was only
+    // tried before the price-first declaration).
+    symbol |= 0x100;
     // B18R5: mutate the symbol parameter in place
     // (orig or ecx,0x100 on the parameter register,
     // ecx=m / ebx=bit / edi=prob / eax=price) with
@@ -344,17 +350,17 @@ static unsigned int Func0048C070(unsigned short &probsRef,
         // ebx=price load, edi=prob/idx, eax=price,
         // ecx=symbol; reference params B18R8 inert,
         // obj 63 vs orig 64).
-        register int bit = (m >> 7) & 1;
+        register int bit = (symbol >> 7) & 1;
         // B18R10: plain prob, register idx (orig edi=
         // prob then edi=idx, ebx=bit then ebx=prices
         // load, eax=price, ecx=symbol; register prob
         // + plain idx B18R9 obj 63 vs orig 64).
-        unsigned int prob = (&probsRef)[m >> 8];
+        unsigned int prob = (&probsRef)[symbol >> 8];
         register unsigned int idx = (prob >> 4) ^
                            (unsigned int)((-bit >> 4) & 0x7f);
-        m <<= 1;
+        symbol <<= 1;
         price += (&pricesRef)[idx];
-    } while (m < 0x10000);
+    } while (symbol < 0x10000);
     return price;
 }
 
@@ -536,15 +542,17 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
         // loop edi=[slot] / add edi,0x104; pre-offset
         // base2 B18R10-R12 still mismatched same size,
         // orig shape was only tried pre-p1c-restore).
+        // B18R14: REVERT B18R13 (same size -> 263 vs
+        // orig 261); base2 pre-offset by 0x104 again
+        // as in B18R10-R12.
         unsigned short *base2 =
-            (unsigned short *)((char *)&probsRef + (posState << 4));
+            (unsigned short *)((char *)&probsRef +
+                               (posState << 4) + 0x104);
         for (; i < 0x10; i++) {
             if (i >= num) {
                 return;
             }
-            out[i] = Func0048C1A0(
-                (unsigned short *)((char *)base2 + 0x104), 3,
-                                  i - 8, prices) + c;
+            out[i] = Func0048C1A0(base2, 3, i - 8, prices) + c;
         }
     }
     // B18R7: c reused for num in loop 3 (orig ebp=c
@@ -553,7 +561,11 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     // parameter B18R6 was 263 vs orig 261).
     c = num;
     if (i < c) {
-        unsigned short *base3 = &probsRef + 0x102;
+        // B18R14: register base3 (orig edi=probs+0x204
+        // loaded once before loop 3 and held across
+        // every call, loop head lea edx,[ebx-0x10]
+        // only; plain base3 B18R6-R13 mismatched).
+        register unsigned short *base3 = &probsRef + 0x102;
         for (; i < c; i++) {
             out[i] = Func0048C1A0(base3, 8, i - 0x10,
                                   prices) + b;
@@ -731,7 +743,11 @@ static void Func0048C6A0(unsigned int index, CEnc34 &encRef, unsigned int *out)
     // obj 208-212 vs orig 209, R10 oldNext overshot
     // and is reverted below).
     char *opt0 = (char *)enc + cur * 0x30;
-    unsigned int next = *(unsigned int *)(opt0 + 0x54c);
+    // B18R14: register next (orig edx=next held across
+    // the loop, esi=cur / ebp=nextBack / ecx=enc;
+    // plain next B18R6-R13 obj 208-212 vs orig 209).
+    register unsigned int next =
+        *(unsigned int *)(opt0 + 0x54c);
     register unsigned int nextBack =
         *(unsigned int *)(opt0 + 0x550);
     EI(enc, 0x18) = (int)cur;
@@ -739,8 +755,10 @@ static void Func0048C6A0(unsigned int index, CEnc34 &encRef, unsigned int *out)
     // next / test edi,edi before the tail loads,
     // jnz at the end; break-if at the tail
     // B18R10-R12 obj 208 vs orig 209).
-    register unsigned int oldNext;
-    do {
+    // B18R14: REVERT B18R13 do-while (208 -> 212 vs
+    // orig 209); back to the B18R12 break-if tail
+    // with oldNext declared in the tail block.
+    for (;;) {
         // B18R9: curOpt base pointer local for the
         // price/m_44/m_48 loads (orig edi=cur*0x30+enc,
         // [edi+0x53c]/[edi+0x544]/[edi+0x548], eax=next
@@ -772,7 +790,7 @@ static void Func0048C6A0(unsigned int index, CEnc34 &encRef, unsigned int *out)
             // indexed, esi=edi, jnz at the end; opt0
             // base B18R11 obj 208 vs orig 209, oldNext
             // alone B18R10 overshot pre-opt0).
-            oldNext = next;
+            register unsigned int oldNext = next;
             unsigned int nn = EU(enc, oldNext * 0x30 + 0x54c);
             unsigned int nnBack = EU(enc, oldNext * 0x30 + 0x550);
             EU(enc, oldNext * 0x30 + 0x54c) = cur;
@@ -780,8 +798,11 @@ static void Func0048C6A0(unsigned int index, CEnc34 &encRef, unsigned int *out)
             cur = oldNext;
             next = nn;
             nextBack = nnBack;
+            if (oldNext == 0) {
+                break;
+            }
         }
-    } while (oldNext != 0);
+    }
     *out = EU(enc, 0x550);
     EI(enc, 0x1c) = (int)EU(enc, 0x54c);
 }
@@ -795,6 +816,14 @@ static void Func0048C6A0(unsigned int index, CEnc34 &encRef, unsigned int *out)
 __declspec(noinline) void Func0048DC50(CEnc34 &encRef, unsigned int posState)
 {
     register CEnc34 *enc = &encRef;
+    // B18R14: len pointer predeclared before rc,
+    // assigned at its orig lea point below (orig
+    // push ebx first / push ebp / eax=m_44<<4 /
+    // push esi / add eax,ecx / push edi, lea ebx,
+    // [ebp+0x32a6c] only after the state store;
+    // len declared at the lea B18R5-R13 mismatched
+    // at the same size).
+    CLen34 *len;
     // B18R7: register rc (orig esi=rc held across
     // all five calls, edi=prob temp, ebp=enc,
     // ebx=len/value; plain rc B18R5-R6 still
@@ -840,7 +869,7 @@ __declspec(noinline) void Func0048DC50(CEnc34 &encRef, unsigned int posState)
         unsigned int newState = g_004BF16C[state];
         int check = EI(enc, 0x64) == 0;
         EU(enc, 0x44) = newState;
-        CLen34 *len = (CLen34 *)EP(enc, 0x32a6c);
+        len = (CLen34 *)EP(enc, 0x32a6c);
         Func0048C490(0, posState, len, rc, check,
                      (unsigned int *)EP(enc, 0x30d34));
     }
@@ -1214,7 +1243,14 @@ void Func0048F000(float w, float x, float y, float z,
     // (orig fxch / fadd st2 / fsubr st1 / fadd st3;
     // zz - (yy + xx) + ww B18R5-R9 still mismatched
     // at the same size).
-    *p22 = xx - (yy + zz) + ww;
+    // B18R14: m22 back to zz - (yy + xx) + ww, the
+    // orig fxch / fadd st2 (yy+xx) / fsubr st1 /
+    // fadd st3 association, now combined with the
+    // B18R13 const-reference helper squares (that
+    // association was only tried with plain w*w
+    // squares B18R5-R9; helper + xx-(yy+zz) B18R13
+    // obj 203 vs orig 205).
+    *p22 = zz - (yy + xx) + ww;
     float *p20 = m20;
     // B18R11: cross products declared at their
     // assignment points, not predeclared with the
@@ -1353,7 +1389,10 @@ void CUnk0048F600::Method()
                 // once, eax*4 reused for both player
                 // loads; obj 271 vs orig 268 = the extra
                 // movzx from two (unsigned short)i casts).
-                unsigned int idx = (unsigned short)i;
+                // B18R14: register idx (orig eax=idx held
+                // across both player loads; plain idx
+                // B18R3-R13 obj 271 vs orig 268).
+                register unsigned int idx = (unsigned short)i;
                 // B18R9: player1 tested inline, no named
                 // local (orig ecx=player1 load/test/
                 // discard, eax=player2, edi=pool /

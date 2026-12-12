@@ -517,8 +517,30 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
          * and receivedBits-only returns; ndiff
          * still ~74 = conversion hoisting fully
          * canonicalized, permuter wall. */
-        double receivedBits = (double)s->actualBitsReceived;
-        double sentBits = (double)s->actualBitsSent;
+        /* B18R14 (obj 2341 = orig, same size again):
+         * round-13 dual conversion hoist was inert
+         * (exact size, cluster +0x2d8 unchanged), so
+         * hoisting/declaration-order of the FP locals
+         * is fully canonicalized.  Fresh qualifier
+         * lever on the same form: both conversion
+         * locals are now const.  Every prior lever
+         * changed statement/forest shape (hoists,
+         * order swaps, base pointers, reference temp,
+         * division form, /G6//G7); none changed the
+         * IL qualifier flags on the conversion trees
+         * themselves, which is a scheduler tie-break
+         * input for the +0x2d8 e0-load slot (orig mov
+         * ebx,[esi+0xe0] between the staging load and
+         * its [esp+0x48] store, obj one slot later).
+         * Const locals used once should sink to the
+         * argument slots exactly as the plain ones
+         * did, size staying 2341; if ndiff/first-diff
+         * are unchanged, qualifiers are canonicalized
+         * too and this is a permuter wall; if size
+         * grows, const materialized a store/load pair
+         * and the plain dual-hoist form returns. */
+        const double receivedBits = (double)s->actualBitsReceived;
+        const double sentBits = (double)s->actualBitsSent;
         double elapsedSeconds = (double)elapsedTime;
         double instKbits = s->bitsPerSecondOverLastSecond * 0.001;
         double kbitsPerSecondReceived =

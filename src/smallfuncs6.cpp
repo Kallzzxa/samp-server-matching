@@ -411,7 +411,19 @@ CUnk00490A40::CUnk00490A40(int a, int b, int c, CArg00490A40 *arg,
                            int unused)
     : m_0(a), m_4(b), m_8(c), m_c(-1, arg, 0)
 {
-    m_b2c = (unsigned char)unused;
+    // B18R14: named byte c for the outer m_b2c store
+    // (volatile m_1c R13 same size, diff; volatile
+    // m_buf/m_14, param-order, variadic forms all
+    // same size). Orig after Assign: mov eax,[ebp+1c]
+    // / mov cl,[esp+20] / mov [edi+1c],eax / pop edi
+    // / mov [esi+2c],cl / mov byte [esi+2d],0: the
+    // byte load interleaves before the m_1c store
+    // and pop edi, as a named local evaluated in
+    // the outer body across the inlined sub-ctor
+    // may schedule it, instead of a direct cast
+    // store evaluated at the assignment.
+    unsigned char c = (unsigned char)unused;
+    m_b2c = c;
     m_b2d = 0;
 }
 
@@ -1090,15 +1102,21 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     // mov esi,[ecx+c] prefetch test / lea eax,[ecx+c]
     // / jnz: the for rotation puts the pp reseat in
     // the increment, as the bottom lea/test pair.
-    if (*pp) {
-        do {
-            next = *pp;
-            if (next == node) {
-                break;
-            }
-            p = next;
-            pp = &p->m_c;
-        } while (*pp);
+    // B18R14: next assigned in the while condition
+    // itself (guarded do-while pp+next R13 same
+    // size, diff; for/while/goto/ref/volatile forms
+    // 59-63). Orig lea eax,[ecx+c] / push esi / cmp
+    // [eax],0 entry, mov eax,[eax] / cmp eax,edx
+    // body, mov ecx,eax / mov esi,[ecx+c] prefetch
+    // test / lea eax,[ecx+c] / jnz body, then cmp
+    // [ecx+c],edx: one condition with the assignment
+    // keeps both *pp loads (entry cmp via pp, body
+    // reload into eax) and the bottom esi prefetch,
+    // instead of the do-while rotation collapsing
+    // the entry/body test split.
+    while ((next = *pp) != 0 && next != node) {
+        p = next;
+        pp = &p->m_c;
     }
     if (p->m_c == node) {
         p->m_c = node->m_c;
@@ -1237,7 +1255,16 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
     // in loop 2: a const-qualified arr cannot be reseated,
     // so it may claim caller-saved ecx for the whole body
     // instead of a callee-saved register (+push/pop/mov).
-    int * const arr = p->m_c;
+    // B18R14: register const arr (const arr + member
+    // fastcall + i-first + register v R13 obj 77 vs
+    // orig 71; register arr/i was pre-member R4/R5,
+    // also 77). Orig ecx=[edx+c] / [ecx]=1000000 /
+    // eax=[edx+4], ecx=arr / edx=p / eax=i throughout,
+    // esi only shrink-wrapped in loop 2 for 11-i:
+    // register on the const arr in the member form
+    // may claim caller-saved ecx for the whole body
+    // instead of a callee-saved register (+push/pop).
+    register int * const arr = p->m_c;
     arr[0] = 1000000;
     i = p->m_4;
     if (i >= 5) {
@@ -1992,11 +2019,21 @@ void CUnk0046A580::PushBack(const int &value)
     // slow, pop esi in both arms: begin kept in esi
     // across both computations and retested at the
     // branch should restore push/pop esi + the test.
-    int *begin = m_4;
+    // B18R14: REVERT R13 named begin tested in the
+    // branch (obj 85 vs orig 77; R12 methods + end
+    // obj 74); lever on top is end declared BEFORE
+    // size/cap. Orig push esi / esi=[ecx+4] / test
+    // esi / edx=size / test esi / jz slow / eax=cap
+    // / cmp edx,eax / jnc slow, fast eax=[ecx+8] /
+    // edx=value, slow edx=value / eax=[ecx+8]: end
+    // live across both method computations may
+    // claim a callee-saved register (push/pop) and
+    // rematerialise in eax in each arm, restoring
+    // the 3 bytes R12 lacked without a begin test.
+    int *end = m_8;
     int size = Size();
     int cap = Capacity();
-    int *end = m_8;
-    if (begin && (unsigned int)size < (unsigned int)cap) {
+    if ((unsigned int)size < (unsigned int)cap) {
         *end = value;
         m_8 = end + 1;
     } else {

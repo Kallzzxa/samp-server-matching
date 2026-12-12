@@ -507,12 +507,10 @@ void Func00497EF0(CRpc44A *arg)
         unsigned char reason = 4;
         bsOut.Write((char *)&reason, 8, 1);
     } else if (v38 != 0xfde || g_004FC47044A != (local.m_0 ^ 0xfde)) {
-        // Batch 18 R13: version branch plain Write own
-        // temp (orig mov byte [esp+0x10],1 / lea ecx /
-        // jmp push tail; member form shared the serial
-        // tail and undershot -4, serial/name stay member).
-        unsigned char reason = 1;
-        bsOut.Write((char *)&reason, 8, 1);
+        // Batch 18 R14: revert R13 plain Write (1085 ->
+        // 1106 regression) back to member WriteByte,
+        // sharing the serial/name push tail as in R12.
+        ((CBit44AWriteByte *)&bsOut)->WriteByte(1);
     } else if (b27.m_0 != g_004FC43844A->m_6b) {
         // Batch 18 R11: serial branch member WriteByte
         // like version (orig serial byte esp+0x10 jmps
@@ -561,7 +559,9 @@ void Func00498340(CRpc44A *arg)
 {
     // Batch 17 R4: orig loads arg->m_4 into edx before the
     // m_0 test completes (named length local, as in 0x498ea0).
-    int length = arg->m_4;
+    // Batch 18 R14: data stored to the union slot before
+    // the length load (orig ecx=[arg] test, edx=[arg+4]
+    // between; length-first rotated the two loads).
     // Batch 18 R13: data/len union in the frame struct
     // (orig data stored to the len slot esp+0x10 and
     // reloaded for the bs ctor, len byte-read into the
@@ -575,6 +575,7 @@ void Func00498340(CRpc44A *arg)
         char buf[256];
     } f;
     f.data = arg->m_0;
+    int length = arg->m_4;
     if (!f.data || !length) {
         return;
     }
@@ -887,8 +888,10 @@ void Func00498EA0(CRpc44A *arg)
     // Batch 18 R1: direct frame.buf/frame.bs access (the
     // reference/pointer aliases cost +3 in lea reloads).
     CFrame00498EA0 frame(data, (length / 8) + 1);
-    int state = g_004FC43844A->m_5e;
-    if (state != 1) {
+    // Batch 18 R14: direct m_5e test (orig ecx=[g] /
+    // eax=[ecx+0x5e] / cmp eax,1; the named state local
+    // kept eax live into the sender reload).
+    if (g_004FC43844A->m_5e != 1) {
         return;
     }
     // Batch 18 R4: id born by initializer at the V57
@@ -1029,7 +1032,9 @@ void Func00499090(CRpc44A *arg)
     // Batch 18 R5: tick/id declared after bs/pool (orig
     // id=ebx tick=ebp born at their calls; top-scope
     // declarations rotated sender/pool at exact size).
-    int tick;
+    // Batch 18 R14: tick born by initializer at the
+    // 4933a0 call below (orig ebp from the call; the
+    // predeclared tick competed from function entry).
     // Batch 18 R12: id born by initializer at the V57
     // below (orig id=ebx from the call, tick=ebp; the
     // predeclared id competed from function entry).
@@ -1049,7 +1054,7 @@ void Func00499090(CRpc44A *arg)
     if (!g_004FC43844A) {
         return;
     }
-    tick = g_004FC43844A->Method004933A0();
+    int tick = g_004FC43844A->Method004933A0();
     if ((unsigned short)id >= 1000 ||
         !pool->m_24de4[(unsigned short)id]) {
         return;
@@ -2158,7 +2163,10 @@ void CUnk0049DFC044C::Wrap(int playerid)
         // cmp word [m_a4],ax; ushort local widened
         // differently, -2).
         int neg = 0xffff;
-        if (m_a4 != neg || m_a6 != neg) {
+        // Batch 18 R14: negated && form (orig cmp ax /
+        // jnz body / cmp ax / jz skip; the || form
+        // emitted the second cmp as a widening, -2).
+        if (!(m_a4 == neg && m_a6 == neg)) {
         x = m_a8;
         bs.Write44C((char *)&x, 32, 1);
         x = m_ac;
@@ -3107,9 +3115,13 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
     // precedent: the outlined funclet gap fits a
     // constant-1 filter; the _exception_code compare
     // inflated the in-body funclet, +39).
+    // Batch 18 R14: named pwBytes (orig lea eax,
+    // [esi+esi] feeding alloca and the memset push;
+    // wlen*2 twice recomputed it beside the funclet).
+    int pwBytes = wlen * 2;
     __try {
-        pw = (unsigned short *)_alloca(wlen * 2);
-        memset(pw, 0, wlen * 2);
+        pw = (unsigned short *)_alloca(pwBytes);
+        memset(pw, 0, pwBytes);
     } __except (1) {
         pw = 0;
         Helper004AB99944D();
@@ -3289,7 +3301,13 @@ int Func004AFD1644D(int sig)
     // (i -0x28 between saved58 -0x2c and ptd -0x24;
     // inner-scope i took a different slot).
     int i;
-    CPtd44D *ptd;
+    // Batch 18 R14: ptd in a slot struct (orig ptd
+    // slot [ebp-0x24] stored in the siglookup case
+    // and reloaded ebx in the global cases; plain
+    // ptd stayed register-only beside the funclet).
+    struct {
+        CPtd44D *ptd;
+    } pv;
     // Batch 18 R8: slot declared before handler (orig
     // slot=esi born as the address, handler=edi;
     // handler-first declaration rotated the pair).
@@ -3341,13 +3359,13 @@ int Func004AFD1644D(int sig)
     case 4:
     case 8:
     case 11:
-        ptd = Helper004A577D44D();
+        pv.ptd = Helper004A577D44D();
         // Batch 18 R9: slot and handler split into
         // separate assignments (orig esi = siglookup
         // result + 8, edi = [esi]; the nested
         // assignment kept slot in a scratch register).
         slot = (CSigHandler44D *)(
-            Helper004AFCE844D(ptd->m_54, sig) + 2);
+            Helper004AFCE844D(pv.ptd->m_54, sig) + 2);
         handler = *slot;
         break;
     case 2:
@@ -3366,11 +3384,11 @@ int Func004AFD1644D(int sig)
         Helper004A3A6F44D(0);
     __try {
         if (sig == 8 || sig == 11 || sig == 4) {
-            saved58 = ptd->m_58;
-            ptd->m_58 = 0;
+            saved58 = pv.ptd->m_58;
+            pv.ptd->m_58 = 0;
             if (sig == 8) {
-                saved5c = ptd->m_5c;
-                ptd->m_5c = 0x8c;
+                saved5c = pv.ptd->m_5c;
+                pv.ptd->m_5c = 0x8c;
             }
         }
         if (sig == 8) {
@@ -3387,7 +3405,7 @@ int Func004AFD1644D(int sig)
             for (;;) {
                 if (i >= g_004EC83C44D + g_004EC83844D)
                     break;
-                ptd->m_54[i * 3 + 2] = 0;
+                pv.ptd->m_54[i * 3 + 2] = 0;
                 i++;
             }
         } else {
@@ -3398,7 +3416,7 @@ int Func004AFD1644D(int sig)
             Helper004A39BA44D(0);
     }
     if (sig == 8)
-        ((CSigHandler2_44D)handler)(8, ptd->m_5c);
+        ((CSigHandler2_44D)handler)(8, pv.ptd->m_5c);
     else
         handler(sig);
     if (sig == 8 || sig == 11 || sig == 4) {
@@ -3406,9 +3424,9 @@ int Func004AFD1644D(int sig)
         // ecx,[saved58] / mov [ebx+0x58],ecx, eax for
         // saved5c; the R11 named tmp added a copy
         // beside the in-body __finally, +21).
-        ptd->m_58 = saved58;
+        pv.ptd->m_58 = saved58;
         if (sig == 8)
-            ptd->m_5c = saved5c;
+            pv.ptd->m_5c = saved5c;
     }
     return 0;
 }
@@ -3455,36 +3473,45 @@ int Func004AC85344D(int type, const char *src, int len,
         // order pw -0x2c / wlen -0x28 / result -0x24 /
         // allocFlag -0x20 (frame 0x1c; result/alloc-first
         // split the pw/wlen slots).
-        unsigned short *pw;
-        int wlen;
-        int result = 0;
-        int allocFlag = 0;
+        // Batch 18 R14: wide locals in one frame struct
+        // in that slot order, direct fr.* access (orig
+        // pw=esi/wlen=edi/result/allocFlag all slot-
+        // stored; separate locals split around the
+        // __except(1) funclet, +29).
+        struct {
+            unsigned short *pw;
+            int wlen;
+            int result;
+            int allocFlag;
+        } fr;
+        fr.result = 0;
+        fr.allocFlag = 0;
         if (!cp)
             cp = g_0051C65844D;
         // Batch 18 R7: flag arithmetic (orig setnz al /
         // lea eax,[eax*8+1]; ternary was cmp/branch).
-        wlen = Import004B205444D(cp, (flag != 0) * 8 + 1, src, len, 0, 0);
-        if (!wlen)
+        fr.wlen = Import004B205444D(cp, (flag != 0) * 8 + 1, src, len, 0, 0);
+        if (!fr.wlen)
             return 0;
         // Batch 18 R11: named pwBytes (orig lea
         // ebx,[edi+edi] once, alloca + memset push ebx;
         // wlen*2 twice recomputed the lea per use).
-        int pwBytes = wlen * 2;
+        int pwBytes = fr.wlen * 2;
         // Batch 18 R12: __except(1) alloca guard
         // (crt_big precedent; _exception_code compare
         // inflated the in-body funclet, +45).
         __try {
-            pw = (unsigned short *)_alloca(pwBytes);
-            memset(pw, 0, pwBytes);
+            fr.pw = (unsigned short *)_alloca(pwBytes);
+            memset(fr.pw, 0, pwBytes);
         } __except (1) {
-            pw = 0;
+            fr.pw = 0;
             Helper004AB99944D();
         }
-        if (!pw) {
-            pw = (unsigned short *)Helper004A1F7C44D(2, wlen);
-            if (!pw)
+        if (!fr.pw) {
+            fr.pw = (unsigned short *)Helper004A1F7C44D(2, fr.wlen);
+            if (!fr.pw)
                 return 0;
-            allocFlag = 1;
+            fr.allocFlag = 1;
         }
         // Batch 18 R5: second call length is the first
         // call's return in eax (orig push eax; wlen slot
@@ -3493,11 +3520,11 @@ int Func004AC85344D(int type, const char *src, int len,
         // test eax/jz, push eax; named n took a slot
         // reload in the prefix).
         int n;
-        if ((n = Import004B205444D(cp, 1, src, len, pw, wlen)))
-            result = Import004B217444D(type, pw, n, out);
-        if (allocFlag)
-            Helper0049F66644D(pw);
-        return result;
+        if ((n = Import004B205444D(cp, 1, src, len, fr.pw, fr.wlen)))
+            fr.result = Import004B217444D(type, fr.pw, n, out);
+        if (fr.allocFlag)
+            Helper0049F66644D(fr.pw);
+        return fr.result;
     }
     return 0;
 ansiPath:
@@ -3613,10 +3640,16 @@ int Func004AEE7444D(int locale, int flags, const char *src, int srclen,
         int alloc1;
         int alloc2;
         int wlen;
-        int result;
+        // Batch 18 R14: result in a slot struct (orig
+        // result=edi plus slot [ebp-0x2c] stored at
+        // both assignments; plain result stayed in a
+        // register beside the three funclets, +55).
+        struct {
+            int result;
+        } rv;
         unsigned short *pw2;
         unsigned short *pw1;
-        result = 0;
+        rv.result = 0;
         alloc1 = 0;
         alloc2 = 0;
         if (!cp)
@@ -3644,14 +3677,14 @@ int Func004AEE7444D(int locale, int flags, const char *src, int srclen,
         }
         if (!Import004B205444D(cp, 1, src, srclen, pw1, wlen))
             goto cleanup1;
-        result = Import004B215C44D(locale, flags, pw1, wlen, 0, 0);
-        if (!result)
+        rv.result = Import004B215C44D(locale, flags, pw1, wlen, 0, 0);
+        if (!rv.result)
             goto cleanup1;
         // Batch 18 R11: flags high-byte test (orig
         // test byte ptr [ebp+0xd],0x4; flags & 0x400
         // emitted a dword test/and in the prefix).
         if (((unsigned char *)&flags)[1] & 4) {
-            if (dstlen && result <= dstlen)
+            if (dstlen && rv.result <= dstlen)
                 Import004B215C44D(locale, flags, pw1, wlen,
                                   (unsigned short *)dst, dstlen);
             goto cleanup1;
@@ -3660,24 +3693,24 @@ int Func004AEE7444D(int locale, int flags, const char *src, int srclen,
         // (crt_big precedent; three _exception_code
         // compares inflated the funclets, +106).
         __try {
-            pw2 = (unsigned short *)_alloca(result * 2);
+            pw2 = (unsigned short *)_alloca(rv.result * 2);
         } __except (1) {
             pw2 = 0;
             Helper004AB99944D();
         }
         if (!pw2) {
-            pw2 = (unsigned short *)Helper0049F65444D(result * 2);
+            pw2 = (unsigned short *)Helper0049F65444D(rv.result * 2);
             if (!pw2)
                 goto cleanup1;
             alloc2 = 1;
         }
-        if (Import004B215C44D(locale, flags, pw1, wlen, pw2, result)) {
+        if (Import004B215C44D(locale, flags, pw1, wlen, pw2, rv.result)) {
             // Batch 18 R13: single call, ternary dst args
             // (orig push 0/0 then cmp dstlen cross-jumped
             // push pair into one call; the if/else two
             // calls duplicated the push sequence beside
             // the three __except(1) funclets, +58).
-            result = Import004B205844D(cp, 0, pw2, result,
+            rv.result = Import004B205844D(cp, 0, pw2, rv.result,
                                        dstlen ? dst : (char *)0,
                                        dstlen ? dstlen : 0, 0, 0);
         }
@@ -3686,7 +3719,7 @@ int Func004AEE7444D(int locale, int flags, const char *src, int srclen,
             Helper0049F66644D(pw2);
         if (alloc1)
             Helper0049F66644D(pw1);
-        return result;
+        return rv.result;
     }
     return 0;
 ansiPath2:
@@ -3960,9 +3993,12 @@ manual:
         struct {
             int flag;
         } fl;
-        fl.flag = 0;
         char &code = fv.code;
+        // Batch 18 R14: code zeroed before flag (orig
+        // mov byte [ebp-0x19],0 / xor edx / flag store;
+        // flag-first scheduled the byte store late).
         code = 0;
+        fl.flag = 0;
         // Batch 18 R6: run/next do-while from format
         // (orig eax=format, edx=0, inc eax/inc edx/cmp
         // *eax,cl/jz loop; next=format+1/run=1 while
@@ -4232,7 +4268,11 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
                 state = 11;
             } else if (c == '0') {
                 state = 1;
-            } else if (c == 'd' || c == 'D' || c == 'e' || c == 'E') {
+            } else if ((c > 'C' && c <= 'E') ||
+                       (c > 'c' && c <= 'e')) {
+                // Batch 18 R14: exponent-letter range test
+                // (orig cmp bl,0x43/0x45/0x63/0x65 chain;
+                // the four equality cmps were -7).
                 state = 6;
             } else {
                 p--;

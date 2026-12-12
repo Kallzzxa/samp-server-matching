@@ -392,7 +392,22 @@ extern "C" int _ms_p5_test_fdiv(void)
     // xor/inc pair schedules as r's birth on the
     // fallthrough arm instead of as return-value
     // setup the compiler merges.
-    int r = z > 1.0 ? 1 : 0;
+    // B18R14: r declared uninitialised, assigned
+    // in a separate statement (initialised r
+    // same-size in R13; ternary/if-else/boolean
+    // return forms all same-size before that).
+    // Orig fld [ebp-0x18] / fcomp 1.0 / fnstsw
+    // / test ah,0x41 / jnz to xor eax,eax, xor
+    // eax,eax / inc eax fallthrough, leave/ret
+    // on both arms. Splitting r's declaration
+    // from the ?: assignment moves its birth
+    // to the assignment point after the fcomp,
+    // so the xor/inc pair schedules as that
+    // assignment on the fallthrough arm rather
+    // than as declaration setup the compiler
+    // merges into the return.
+    int r;
+    r = z > 1.0 ? 1 : 0;
     return r;
 }
 #pragma optimize("y", on)
@@ -737,9 +752,25 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // against the idiv/s sequence instead of
     // folding 1 into the shift as a 5-byte
     // immediate load (+3).
-    int mask = 1;
+    // B18R14: mask declared uninitialised before
+    // s/i, assigned 1 in a separate statement
+    // after them (obj 117 vs orig 114; R12
+    // initialised mask = 1 at the early
+    // declaration, R8 declared+initialised it
+    // at the shift point). Orig idiv, push
+    // 0x1f / pop esi / sub esi,edx (s), xor
+    // edx,edx / inc edx / mov ecx,esi / shl
+    // edx,cl (1<<s in edx), mov ebx,eax (i):
+    // the 1 materialises as the 3-byte xor/inc
+    // pair in edx after s, not as a 5-byte mov
+    // edx,1 at entry. The split assignment
+    // places mask's birth at that point while
+    // the early declaration still reserves its
+    // edx home against the idiv scheduling.
+    int mask;
     int s = 31 - bit % 32;
     int i = bit / 32;
+    mask = 1;
     // Batch 18 R3: mask unnamed, scoped to the test
     // (orig 1<<s in EDX for test [eax+ebx*4],edx, then
     // EDX dead so tail -1<<s reuses it via or edx,-1/

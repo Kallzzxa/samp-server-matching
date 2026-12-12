@@ -193,7 +193,16 @@ static __forceinline CPacket45 *QueuePop45(CQueue45 *q,
 // in ebx (mov ebx,0 / xor ebx,ebx in the ACK arms,
 // cmp eax,ebx + mov [edi+4],ebx in the resend loop)
 // and spills to the i slot at priority entry (0x2c).
-#pragma optimize("w", off)
+// B18R14: optimize("a",off) scoped to Send replacing
+// w-off (w-off R13 inert 1590/1595, frame 0x28, no ebx
+// zero; a-off never tried here).  Dropping the
+// assume-no-aliasing assumption forces orig's reloads
+// (packet slot, queue heads, plugins count) and breaks
+// the zero proof, so the zero materializes in ebx (mov
+// ebx,0 / xor ebx,ebx in the ACK arms, cmp eax,ebx +
+// mov [edi+4],ebx in the resend loop) and spills to
+// the i slot at priority entry (frame 0x2c).
+#pragma optimize("a", off)
 int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
                        unsigned char *isBuffered,
                        __int64 currentTime,

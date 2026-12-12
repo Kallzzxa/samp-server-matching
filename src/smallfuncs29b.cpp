@@ -221,19 +221,21 @@ static int Func00404150(int ch, int *col)
     // inc-or-dec EAX / push stream / mov [ESI],EAX /
     // fflush / pop ECX; volatile compound update obj 90
     // vs orig 93, cleanups batched into add ESP,8).
+    // B18R14: col store inside the fflush argument via
+    // comma operator (orig push stream / mov [ESI],EAX
+    // store scheduled inside the fflush call setup;
+    // separate store statement obj 90 vs orig 93,
+    // cleanups batched into add ESP,8).
     switch (ch) {
     case 8:
         ch = Helper0049F565(8);
-        { int v = *col; *col = v - 1; }
-        { int ret = Helper0049F334(g_004EBE38); return ret; }
+        { int v = *col; int ret = Helper0049F334((*col = v - 1, g_004EBE38)); return ret; }
     case 13:
         ch = Helper0049F565(10);
-        { int v = *col; *col = v + 1; }
-        { int ret = Helper0049F334(g_004EBE38); return ret; }
+        { int v = *col; int ret = Helper0049F334((*col = v + 1, g_004EBE38)); return ret; }
     default:
         ch = Helper0049F565((signed char)ch);
-        { int v = *col; *col = v + 1; }
-        { int ret = Helper0049F334(g_004EBE38); return ret; }
+        { int v = *col; int ret = Helper0049F334((*col = v + 1, g_004EBE38)); return ret; }
     }
 }
 
@@ -334,13 +336,18 @@ int Func00404910(void *volatile amx, void *nodep)
         // sub EAX,EDX / len slot store; ch-temp loop obj 225
         // vs orig 231).
         char *p = name;
+        // B18R14: named end = name + 1 formed before the
+        // loop (orig lea EDX,[EAX+1] before the strlen
+        // loop, sub EAX,EDX after it; inline name + 1 in
+        // the len expression obj 235 vs orig 231).
+        char *end = name + 1;
         do {
             p++;
         } while (p[-1]);
-        // B18R13: plain len store (orig sub EAX,EDX /
-        // mov [len slot],EAX / jnz on EAX, no len reload;
-        // volatile len store obj 235 vs orig 231).
-        len = (int)(p - (name + 1));
+        // B18R14: R13 plain len store reverted (obj
+        // 235 -> 219 vs orig 231; volatile len store
+        // restored, orig mov [len slot],EAX / jnz EAX).
+        *(volatile int *)&len = (int)(p - end);
         if (len == 0) {
             Helper0049F666(name);
             Helper00403100(amx, node->m_10, (int **)&cell);
@@ -373,7 +380,10 @@ int Func00404DF0(void *amx, void *nodep)
     volatile int port = 0x26ca;
     volatile int len;
     int *volatile cell;
-    char *buf;
+    // B18R14: register buf (orig buf=ESI, the amx
+    // register reused, xor ESI,ESI on the nobuf tail;
+    // plain buf obj 212 vs orig 216).
+    register char *buf;
     Helper00403100(amx, node->m_4, (int **)&cell);
     Helper00403100(amx, node->m_c, (int **)&cell2);
     Helper004031D0((int)cell2, (int *)&len);

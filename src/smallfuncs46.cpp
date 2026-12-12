@@ -329,7 +329,18 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
                 // op, matching orig's join at 0x4607b3
                 // where the tested ST value takes
                 // fadd m_460 directly.
-                double x = (m_468 - m_460) * 0.5;
+                // B18R14: volatile x (obj 1743 vs
+                // orig 1746, -3; R13 was-revert
+                // restored the base, R11 volatile
+                // limit inert).  Orig stores x to
+                // its frame slot and compares from
+                // the slot (fcomp slot vs 36100)
+                // before the recompute and final
+                // fadd m_460; a plain double can
+                // stay x87-resident and drop the
+                // slot store/compare.  Bounded:
+                // two stores, one compare, one read.
+                volatile double x = (m_468 - m_460) * 0.5;
                 if (x < 36100.0) {
                     if (ratio == 0.0f) {
                         m_468 *= 1.5;
@@ -617,7 +628,19 @@ void Func0049CEA0(CPacket46 *volatile packet)
     volatile unsigned char reason;
     int version;
     int challenge = 0;
-    unsigned char nameLen, modByte, authLen = 0, gpciLen = 0;
+    // B18R14: volatile nameLen (obj 1578 vs orig
+    // 1646, -68; R13 reject-test revert restored
+    // the base, goto-out-of-s1 stays reverted,
+    // no EH-shape change).  Orig keeps nameLen
+    // in its byte slot (esp+0x1e: ReadBits store,
+    // movzx reloads for ReadCompressed, the NUL
+    // store and the strlen/bounds tests); a
+    // plain unsigned char can ride a register
+    // between those sites and drop the reload
+    // shape.  Cast at ReadBits strips volatile
+    // for the unsigned char* convention.
+    volatile unsigned char nameLen;
+    unsigned char modByte, authLen = 0, gpciLen = 0;
     CBsPair46 bs(data, dataLen / 8);
     CBit46s &bsIn = bs.in;
     CBit46s &bsOut = bs.out;
@@ -664,7 +687,7 @@ void Func0049CEA0(CPacket46 *volatile packet)
     // at esp+0x2b (read second) is compared against m_6b,
     // the byte at esp+0x1e (read third) is the name length.
     bsIn.ReadBits46(&modByte, 8, 1);
-    bsIn.ReadBits46(&nameLen, 8, 1);
+    bsIn.ReadBits46((unsigned char *)&nameLen, 8, 1);
     bsIn.ReadCompressed46(name, nameLen);
     name[nameLen] = 0;
     bsIn.ReadBits46((unsigned char *)&challenge, 0x20, 1);
@@ -1310,7 +1333,14 @@ int Func0049E480(unsigned int ip, unsigned short port,
             return 1;
         // Orig players is unsigned short (cmp si,0x64 / ja,
         // movzx eax,si for the alloc size, mov word [ptr],si).
-        unsigned short players =
+        // B18R14: register players (size already
+        // = orig; R13 register maxPlayers inert).
+        // Orig homes players in si in both loops
+        // (cmp si,0x64 / ja, movzx eax,si for the
+        // alloc size, mov word [ptr],si); a plain
+        // unsigned short competes for a frame
+        // slot like buf/pool beside it.
+        register unsigned short players =
             (unsigned short)pool->Count46();
         if (players > 100)
             return 1;
@@ -1354,7 +1384,14 @@ int Func0049E480(unsigned int ip, unsigned short port,
         pool = g_004FC438_46c->m_8;
         if (!pool)
             return 1;
-        unsigned short players =
+        // B18R14: register players (size already
+        // = orig; R13 register maxPlayers inert).
+        // Orig homes players in si in both loops
+        // (cmp si,0x64 / ja, movzx eax,si for the
+        // alloc size, mov word [ptr],si); a plain
+        // unsigned short competes for a frame
+        // slot like buf/pool beside it.
+        register unsigned short players =
             (unsigned short)pool->Count46();
         if (players > 100)
             return 1;

@@ -609,34 +609,30 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 for (;;) {
                     if (heap->m_4)
                         heap->m_8 = heap->m_4;
-                    // Round 13 (B18R13): R12 volatile
-                    // count REVERTED (obj 2639 vs orig
-                    // 2613, overshot the 2611 base --
-                    // volatile reloads at every test).
-                    // Fresh +2 lever: count via a pointer
-                    // local. Orig keeps count in a stack
-                    // slot (mov [esp+0x14],eax at
-                    // 0x45ffd6, reusing the packet slot;
-                    // loop tail dec dword ptr [esp+0x14]
-                    // / jnz at 0x460016), never in a
-                    // register across Extract/Advance.
-                    // Taking &count forces VC7.1 to
-                    // slot-home count and emit the memory
-                    // dec, without volatile's per-test
-                    // reloads; channel stays unsigned
-                    // char (int channel was -24) and
-                    // pluginTime stays plain (volatile
-                    // overshot). Predicted 2611 -> ~2613;
-                    // risk inert if VC sees through the
-                    // pointer, overshoot if the pointer
-                    // itself takes a slot/register.
+                    // Round 14 (B18R14): R13 countPtr
+                    // inert (obj 2611 vs orig 2613),
+                    // reverted to plain count (volatile
+                    // count 2639, int channel -24,
+                    // volatile pluginTime overshoot all
+                    // stay reverted). Fresh +2 lever:
+                    // while (count-- > 0) instead of
+                    // while (count-- != 0). Orig tail
+                    // is dec dword ptr [esp+0x14] / jnz
+                    // at 0x460016 with the signed jle
+                    // entry guard at 0x45ffd0; the > 0
+                    // form cannot fold the tail test
+                    // into dec/jnz as freely and targets
+                    // an explicit cmp/jg or head test,
+                    // +2 toward orig. Semantics equal
+                    // under the count <= 0 guard above
+                    // the loop. Risk inert if VC
+                    // strength-reduces back to dec/jnz.
                     // No EH-scope change.
                     int count = heap->m_0;
-                    int *countPtr = &count;
                     bool found = false;
                     if (count <= 0)
                         goto nextPacket;
-                    while ((*countPtr)-- != 0) {
+                    while (count-- > 0) {
                         CPacket0045F7F0 *queued = heap->m_8->m_0;
                         if (queued->m_12 == m_254[channel]) {
                             CPacket0045F7F0 *extracted =

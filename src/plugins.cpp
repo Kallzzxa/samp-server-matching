@@ -284,9 +284,16 @@ static __forceinline void ClearProcessTick(PluginData_s *pPluginData)
 // memory tests) and breaks the zero CSE seating the
 // ctor zero in ebx, so orig imm NULL stores / test
 // compares with no ebx push should emit.
+// B18R14: a-off dropped (a+w-off R13 inert 345/360);
+// fresh lever is the register hint on szPluginPath
+// below (register pPluginData R12, w-off R9-R13, helper
+// clears R11, upstream shape R10 all ebx=0).  Seating
+// the path in a callee-saved register claims ebx at
+// entry, so the ctor zero cannot be kept there for
+// the else-arm NULL stores -- orig imm NULL stores /
+// test compares, no ebx zero.  Mangling unchanged.
 #pragma optimize("w", off)
-#pragma optimize("a", off)
-BOOL CPlugins::LoadPlugin(const char *szPluginPath)
+BOOL CPlugins::LoadPlugin(register const char *szPluginPath)
 {
     // Orig zeroing shape (edx=this, ecx=0, esi after) is the
     // inlined PluginData_s constructor from a plain new.

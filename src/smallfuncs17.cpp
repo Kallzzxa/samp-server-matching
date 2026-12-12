@@ -83,7 +83,15 @@ int Func0041FFB0(register int a)
     // The hint on the parameter itself should seat the
     // eax load before the ebx save, unlike the entry
     // copy/volatile forms tried at B18R9/B18R10.
-    return Helper0041FE60B(a, 1);
+    // B18R14: enc seated in a named local before the
+    // call (B18R13 register parameter same size, wrong
+    // layout; orig mov eax,[esp+4] / push ebx / mov
+    // bl,1). Argument setup for a named enc should
+    // evaluate a into eax first and only then save
+    // ebx / seat bl, instead of the literal form
+    // seating bl around the eax load.
+    unsigned char enc = 1;
+    return Helper0041FE60B(a, enc);
 }
 
 // 0x0041ffc0
@@ -98,7 +106,10 @@ int Func0041FFC0(register int a)
     // B18R12: capture clone, as in 41ffb0.
     // B18R13: clone reverted to B18R11 form plus
     // register parameter a, as in 41ffb0.
-    return Helper0041FE60B(a, 2);
+    // B18R14: named enc local, as in 41ffb0 (orig mov
+    // eax,[esp+4] / push ebx / mov bl,2).
+    unsigned char enc = 2;
+    return Helper0041FE60B(a, enc);
 }
 
 // 0x0041ff70
@@ -312,13 +323,21 @@ int __fastcall Func0041FF10(CUnk0041FF10 *s, int flag)
     // its own return 0 (orig single xor eax / ret at
     // 41ff2c, both arms branching to it). Sharing the
     // fail epilogue should shave the B18R11 excess.
+    // B18R14: flag-arm lo test in orig polarity (B18R13
+    // shared-fail word tests same size, wrong layout;
+    // orig hi jg ok / jl fail / lo ja ok, fall-through
+    // into the xor eax fail at 41ff2c, else arm after
+    // it). Branching to ok on lo!=0 lets the fail
+    // block sit right after the flag arm like the
+    // orig, instead of je-fail with ok fall-through.
     if (flag) {
         if (db->m_1e4 > 0)
             goto ok41ff10;
         if (db->m_1e4 < 0)
             goto fail41ff10;
-        if (db->m_1e0lo == 0)
-            goto fail41ff10;
+        if (db->m_1e0lo != 0)
+            goto ok41ff10;
+        goto fail41ff10;
     } else {
         if (s->m_cc < 0)
             goto fail41ff10;
@@ -451,7 +470,14 @@ int Func00412450(CUnk00412450 *node, int flag)
         // stay in eax across both arms instead of the
         // direct g_004ED468 re-reads aliasing forces.
         {
-        int f = flag;
+        // B18R14: volatile flag-slot read (B18R13 head
+        // local + plain flag copy same size, wrong
+        // layout; orig mov eax,[flag] / test eax / mov
+        // eax,[g] / jnz push / test eax / jz push). The
+        // observable load pins the flag test ahead of
+        // the head load instead of letting the plain
+        // copy sink behind it.
+        int f = *(volatile int *)&flag;
         CUnk00412450 *head = g_004ED468;
         if (f)
             goto push12450;
@@ -961,7 +987,6 @@ __int64 Func004170E0(int a, void *b)
     // ebx=hi). Declaring aa first should claim ebp
     // (with its push/pop, the missing 2 bytes) before
     // the mask pair claims edi/ebx.
-    register int aa;
     register int maskLo, maskHi;
     // B18R8: register copy of a (B18R7 in-place ors
     // obj=127 vs orig=129; orig ebp=a pushed in the
@@ -991,7 +1016,17 @@ __int64 Func004170E0(int a, void *b)
         __int64 r = Helper004106C0B((int)s->m_18, (int *)a);
         return r;
     }
-    aa = a;
+    // B18R14: aa declared+seated only here, after the
+    // 0x98 arm and after maskLo/maskHi (obj=127 vs
+    // orig=129; orig push ebx / push ebp / mov
+    // ebp,[a] / push edi in the recursive arm, ebp=a,
+    // edi=lo, ebx=hi). Declaring aa at function scope
+    // (B18R13 aa-first, B18R12 seated here but declared
+    // above) lets the compiler reload the a slot per
+    // call and skip push/pop ebp; a declaration whose
+    // scope starts in this arm should claim ebp with
+    // its push/pop, the missing 2 bytes.
+    register int aa = a;
     {
         CMask004170E0 r;
         r.q = Func004170E0(aa, s->m_c);
@@ -1113,8 +1148,18 @@ CUnk004123C0 *Func004123C0(char *name)
             // strcmp inline, advance, test edi / jnz back
             // to the name test, ebp=name / edi=node /
             // ebx=lock). The for form rotates exactly so.
+            // B18R14: register zNode seated per pass
+            // inside the for loop (B18R13 lock-first
+            // decl order same size, wrong layout; orig
+            // ebp=name tested at the loop top, esi=
+            // node->m_10, edi=node, ebx=lock, strcmp
+            // inline). zNode was last tried at B18R8
+            // under the do-while, before the B18R10 for
+            // form and B18R13 decl order; here it should
+            // claim esi for the inline strcmp walk.
             for (; node; node = node->m_c) {
-                if (!zName || strcmp(zName, node->m_10) == 0)
+                register char *zNode = node->m_10;
+                if (!zName || strcmp(zName, zNode) == 0)
                     break;
             }
         }
@@ -1232,11 +1277,21 @@ have:
         // ecx / call eax). Capturing oldVal/oldCb forces
         // the ecx/eax seats and the push ecx call setup
         // instead of re-reading the slot for the call.
+        // B18R14: oldCb loaded only under oldVal
+        // (obj=174 vs orig=171; orig mov ecx,[esi+ebx*8+8]
+        // / test ecx / jz stores / mov eax,[esi+ebx*8+0xc]
+        // / test eax / jz stores / push ecx / call eax).
+        // Capturing both fields up front (B18R9) loads
+        // oldCb unconditionally; nesting its load under
+        // the oldVal test mirrors the orig branch shape
+        // and should drop the excess scheduling moves.
         void *oldVal = *(void **)((char *)sub + idx * 8 + 8);
-        void (*oldCb)(void *) =
-            *(void (**)(void *))((char *)sub + idx * 8 + 0xc);
-        if (oldVal && oldCb)
-            oldCb(oldVal);
+        if (oldVal) {
+            void (*oldCb)(void *) =
+                *(void (**)(void *))((char *)sub + idx * 8 + 0xc);
+            if (oldCb)
+                oldCb(oldVal);
+        }
         // B18R11: volatile stack-slot reloads of val/cbp
         // for the tail stores (obj=174 vs orig=171; orig
         // mov edx,[esp+0x1c] / mov eax,[esp+0x20] / stores
@@ -1287,8 +1342,15 @@ struct CRes0041D1B0 {
     } * m_0;
 };
 
-int Func0041D1B0(void *a, CNode0041D1B0 *node)
+// B18R14: register node parameter (obj=177 vs
+int Func0041D1B0(void *a, register CNode0041D1B0 *node)
 {
+    // orig=178; orig push ebx / mov ebx,[a] / push ebp /
+    // mov ebp,[node slot] / test byte ptr [ebp+0x22],0x10,
+    // ebp=node through GetVTable/HashFind). The hint on
+    // the parameter itself should claim ebp at entry,
+    // restoring the missing byte the register rc/zMod/
+    // db/pMod set (B18R13) could not.
     // R7: R3 declaration order and R3 dummy shapes (R3
     // obj=177 vs orig=178; R5 obj=196, R6 dummy twists
     // obj=190). No pParse copies (R5 copies reloaded a from
@@ -1411,8 +1473,16 @@ struct CUnk0041B890 {
     unsigned char m_4a;
 };
 
-void Func0041B890(CUnk0041B890 *p)
+// B18R14: register p parameter (obj=207 vs orig=198;
+void Func0041B890(register CUnk0041B890 *p)
 {
+    // orig push ebx / push ebp / mov ebp,[p slot], ebp=p
+    // through both temp copies, HashInit/HashClear lea
+    // eax/ebx,[ebp+...] and the [ebp+0x4a] byte RMW).
+    // The hint on the parameter itself should claim ebp
+    // at entry and drop p reloads across the calls,
+    // unlike the direct parameter (B18R4) / reference
+    // alias (R7) forms.
     // R6: temp2 declared first (R5 temp1-first gave esi=temp1 /
     // edi=temp2 and temp slots 4 bytes low; orig edi=temp1 /
     // esi=temp2, temp1 at esp+0x10, temp2 at esp+0x20).
@@ -1611,7 +1681,13 @@ int Func00416FC0(CUnk00416FC0 *s, int val, int flag)
             return 0;
         }
         memcpy(ss->m_1c, pOld, sizeof(CElem00416FC0) * ss->m_14);
-        if (pOld != ss->m_20) {
+        // B18R14: inline-array compare as char* address
+        // arithmetic (obj=200 vs orig=201; orig lea
+        // ecx,[ebp+0x20] / cmp ebx,ecx, ebp=s so the
+        // earlier mov ecx,[ebp] needs its disp8 byte).
+        // The (char*)ss+0x20 form should seat ss in ebp
+        // for that lea instead of the m_20 array decay.
+        if ((char *)pOld != (char *)ss + 0x20) {
             Helper00408130(db, pOld);
         }
         ss->m_18 = (int)((unsigned int)Helper004080B0(db, ss->m_1c) /
@@ -1784,7 +1860,13 @@ CUnk00415950 *Func00415950(void *volatile a, void *b, void *c)
     // cannot move across the test (4092d0 lever); mangling
     // RAXPAX1 for the coordinator.
     register void *db = a;
-    CUnk00415950 *src = (CUnk00415950 *)b;
+    // B18R14: register src (B18R13 register pItem/
+    // pOldItem same size, wrong layout; orig push ebp /
+    // mov ebp,a / push edi / mov edi,b / test edi,
+    // src fields read through edi until edi=pItem).
+    // The hint should claim edi for src at entry
+    // instead of leaving its seat to the plain copy.
+    register CUnk00415950 *src = (CUnk00415950 *)b;
     // B18R13: register pItem/pOldItem (same size, wrong
     // layout; orig edi=pItem walked +0x14 per pass,
     // esi=pOldItem likewise, ebp=db, ebx=dst). The hints

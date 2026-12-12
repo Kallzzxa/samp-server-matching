@@ -551,12 +551,28 @@ bool CRakPeer::RunUpdateCycle()
     int i;
     unsigned int currentTimeMS;
     int result;
+    // Round 14 fresh -9 lever (B18R14; R13 manual
+    // queue expansion inert, obj 4789 vs orig 4780,
+    // kept; channel 0 fidelity kept): whole-function
+    // socket local. Orig loads [ebp+0xc18] disp32
+    // (6B) at all three sites (Recv loop head
+    // 0x458820, requested Send 0x458a53, rel Update
+    // 0x458c57); a socket local declared with the
+    // top scalars targets a disp8 slot load (3B) or
+    // register at each, -3 x 3 = -9, against one
+    // entry load/store before the recv loop.
+    // Predicted 4789 -> ~4780; risk inert if VC
+    // rematerialises from this, or the extra slot
+    // reshuffles time/i/currentTimeMS layout. EH
+    // funclets 4b0fc0..4b100d/4b1c20 scope unchanged;
+    // no units.csv change.
+    int socket = m_c18;
 
     // Drain the socket; each successful receive is dispatched into
     // the reliability layers by the socket layer helper.
     do {
         int error;
-        result = g_004F6331.Recv(m_c18, this, &error);
+        result = g_004F6331.Recv(socket, this, &error);
         if (result == -1) {
             if (error == 10054)                // WSAECONNRESET
                 result = 0;
@@ -639,7 +655,7 @@ bool CRakPeer::RunUpdateCycle()
                 req->m_c++;
                 req->m_8 = currentTimeMS + 1000;
                 buf[0] = 0x18;
-                g_004F6331.Send(m_c18, buf, 3, req->m_0.m_0,
+                g_004F6331.Send(socket, buf, 3, req->m_0.m_0,
                                 req->m_0.m_4);
             } else {
                 if (req->m_10) {
@@ -781,7 +797,7 @@ bool CRakPeer::RunUpdateCycle()
             }
         }
 
-        rel->Update(m_c18, id, m_c0c, time, &m_3b8);
+        rel->Update(socket, id, m_c0c, time, &m_3b8);
 
         int state;
         if (rel->Method0045B280() ||

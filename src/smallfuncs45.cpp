@@ -280,7 +280,15 @@ static int Func00411CD0(const char *zMod,
         // (obj = orig 1757, bytes differ).  Same lever as
         // volatile r (R3), applied to the rounder slot.
         volatile double rRounder;
-        char *z = zBuf;
+        // B18R14: register z in the numeric arm
+        // (size already = orig; R13 register n
+        // inert).  Orig walks z in a register
+        // through getValue, the space skip and
+        // Strlen30 (z += n, byte tests, z passed
+        // in eax) while zBuf owns the frame
+        // buffer; a plain char* competes for a
+        // frame slot beside rc/r.
+        register char *z = zBuf;
         n = Helper004085D0_45(z, (double *)&r);
         if (z[n] == ':') {
             const char *z2 = z;
@@ -561,7 +569,15 @@ __declspec(noinline) void Func004402E0(
                   int ignoreDest, int *pbMayReplace)
 {
     int i;
-    void *v;
+    // B18R14: register v (obj 1652 vs orig 1636,
+    // +16; R13 ExprCode reorder inert).  Orig
+    // homes v in ebx from the GetVdbe return
+    // (mov ebx,eax, slot store esp+0x10) and
+    // reads ebx at every AddOp/ChangeP4 site; a
+    // plain void* competes for a frame slot and
+    // invites reload/shuffle traffic around the
+    // dummy conventions.
+    register void *v;
     int nCol;
     int onError;
     int j1;

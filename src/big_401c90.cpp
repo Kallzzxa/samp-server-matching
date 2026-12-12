@@ -580,13 +580,33 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
      * the top slot and cascades displacements, or it
      * is already slot traffic both places (inert,
      * 5168, and INC+DEC pair is next). */
-    volatile cell codesize;
+    /* B18R14 (obj 5168 vs orig 5176, -8): round-13
+     * volatile codesize was inert (5168, same as the
+     * SIGN-volatile-only form), so codesize reverts to
+     * plain, restoring that baseline exactly.  Fresh
+     * non-RMW +8 lever: frm is now volatile, the last
+     * untested volatile dose among the slot locals
+     * (alt/hea/code kept, stk +220 catastrophe,
+     * codesize inert).  Orig keeps frm memory-only in
+     * its slot and loads it per use (ADDR_PRI/ALT,
+     * LOAD_S/STOR_S family, PUSH_S, SAVE_STATE,
+     * LCTRL/SCTRL frm cases); obj also slots frm but
+     * can fold it as a memory operand in the
+     * frm+*cip++ address computations where orig
+     * loads it first.  Forcing a load per mention
+     * should add ~+2..+3 at each folded site,
+     * bracketing the +8 gap to 5176; risk: already
+     * slot traffic everywhere (inert, 5168, like
+     * codesize -- then volatile reset_hea/reset_stk
+     * or the INC+DEC pair remains) or the stk lesson
+     * repeats at smaller scale and it overshoots. */
+    cell codesize;
     AMX_HEADER *hdr;
     cell operand;
     register unsigned char *data;
     unsigned char *volatile code;
     volatile cell hea;
-    cell frm;
+    volatile cell frm;
     cell reset_hea;
     cell reset_stk;
     cell stk;

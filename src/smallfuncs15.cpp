@@ -478,7 +478,16 @@ void Func0046D2A0(char **volatile out, int *volatile rem,
         // claimant).
         register int i = n;
         do {
-            *p++ = (char)*s++;
+            // B18R14: copy split into separate store /
+            // increment statements (orig mov al,[esi]
+            // / mov [ecx],al / inc ecx / add esi,4 /
+            // dec ebp; B18R13 register i with the
+            // fused *p++ = *s++ was same size 126,
+            // byte diffs -- the fused post-increments
+            // schedule against the orig order).
+            *p = (char)*s;
+            p++;
+            s++;
         } while (--i != 0);
     }
     // B18R2: pad loop as while-&& (orig test pad,jle /
@@ -724,6 +733,14 @@ int Func004715D0(void *amx, int *params)
     // by y on the success path, fstp result into the
     // params slot; the fail path loads that same zero.
     float rr = 0;
+    // B18R14: e declared at function top, assigned
+    // inside the guard (orig eax=pool / ecx=id /
+    // edx=params live at the m_2014 load, push esi
+    // / mov esi,e / test / pop esi / jz; B18R13
+    // nested ifs with e declared in the guard was
+    // 119 vs orig 121 -- exactly the push/pop esi
+    // pair. A top-level e is a claimant from entry).
+    register void *e;
     // B18R6: register params alias kept live across
     // the pool checks (orig eax=pool / ecx=id / edx=
     // params all live at the m_2014 load, so the dying
@@ -770,7 +787,7 @@ int Func004715D0(void *amx, int *params)
     // vs orig 121 -- exactly the push/pop esi pair,
     // e inside Get took a caller-saved seat).
     if (pool && id < 2000) {
-        register void *e = pool->m_2014[id];
+        e = pool->m_2014[id];
         // B18R13: nested ifs, e test separate from the
         // obj load/test (orig push esi / mov esi,e /
         // test esi / pop esi / jz exit, then ecx=obj
@@ -1130,7 +1147,14 @@ CIter004827F0 CUnk004827F0::Wrap(int *key)
     // p+e was 118 vs orig 104, plain both B18R9 94 --
     // one volatile local is the middle shape).
     CIter004827F0 e(self->m_4);
-    return Ret004827F0(e);
+    // B18R14: plain e returned directly, identity
+    // helper dropped on this arm too (orig e homed
+    // in the push-ecx slot, lea eax,[esp+0xc] / mov
+    // edx,[eax] / mov [retptr],edx; B18R13 volatile
+    // p direct + e through Ret004827F0 was 113 vs
+    // orig 104 -- the by-value parameter copy is
+    // the remaining excess, as on the p arm).
+    return e;
 }
 
 // 0x004841a0 (token class switch)

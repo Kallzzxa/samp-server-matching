@@ -295,6 +295,14 @@ float CUnk0049DCC0::Method0049D8D0()
                        (m_42 - m_8e) * (m_42 - m_8e));
 }
 
+// B18R14: optimize("s",on) scoped to Wrap only,
+// restored after (int-tmp copies + retval=1 R13
+// 163/166; retval never claimed esi).  Favor-size
+// should seat retval in esi (orig push esi / xor
+// esi,esi, copies through edx, mov eax,1 between the
+// third copy load and store, mov eax,esi tail)
+// instead of rematerializing the known zero.
+#pragma optimize("s", on)
 int CUnk0049DCC0::Wrap(float t)
 {
     // Orig: flag in DL, retval in ESI (push esi / xor esi),
@@ -404,6 +412,7 @@ int CUnk0049DCC0::Wrap(float t)
     }
     return retval;
 }
+#pragma optimize("", on)
 
 // 0x0049e3a0 (build prefixed buffer and hand to import)
 extern int g_0051C1A0;

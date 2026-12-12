@@ -145,12 +145,31 @@
  * which case b0-store also reverts next and the
  * store shape is closed); b3/b8 declarations
  * removed with their uses. */
-#define BLKF(i) (block[i&15] = ROL(b0 ^ block[(i+8)&15] ^ \
+/* B18R14 (obj 7195 = orig, same size again, b0-store
+ * alias only): the disp0 term/store alias changes
+ * shape from scalar reference (b0, kept since
+ * batch-18 round 1 at exact size) to pointer deref
+ * (*pb0, pb0 = block).  Every prior lever kept the
+ * reference form while perturbing xor/add order,
+ * statement shape, consumer, store destination
+ * (b3/b8 aliases shrank to 7076 in round 12 -- not
+ * retried) or qualifiers; a pointer local is a
+ * different IL shape (address value + deref vs
+ * reference address-of + deref) for exactly the
+ * disp0 [eax] term obj consumes one scheduler slot
+ * early in the 11 S rounds (first diff +0x7b2).
+ * If pb0 folds to the block base in EAX like b0
+ * did, size stays 7195 and only the term's
+ * scheduler priority moves; if the pointer
+ * materializes in a slot/register, size grows or
+ * diffs cascade outside the 11 rounds and the b0
+ * reference form returns. */
+#define BLKF(i) (block[i&15] = ROL(*pb0 ^ block[(i+8)&15] ^ \
                                    block[(i+2)&15] ^ block[i&15],1))
-#define BLKS(i) (block[i&15] = ROL(block[(i+13)&15] ^ b0 ^ \
+#define BLKS(i) (block[i&15] = ROL(block[(i+13)&15] ^ *pb0 ^ \
                                    block[(i+2)&15] ^ block[i&15],1))
-#define BLKL(i) (b0 = ROL(block[(i+13)&15] ^ block[(i+8)&15] ^ \
-                                   block[(i+2)&15] ^ b0,1))
+#define BLKL(i) (*pb0 = ROL(block[(i+13)&15] ^ block[(i+8)&15] ^ \
+                                   block[(i+2)&15] ^ *pb0,1))
 /* Batch-18 round-3 variants: BLK result materialized into the
  * named local blk before the z += statement (see note below).
  * Batch-18 round 4 (same size 7195, first diff +0x7b2): blk
@@ -451,7 +470,7 @@ void SHA1::Transform(unsigned long * const state,
        revert to the plain declarations. */
     unsigned long * const block = this->block;
     register unsigned long a, b, c, d, e;
-    unsigned long &b0 = block[0];
+    unsigned long *pb0 = block; /* B18R14: was &b0 reference */
     /* Batch 18 round 3: /G7 verdict + blk local. /G7 (on
        this row since round 1, confounded with the round-1
        b0 reference and round-2 register/const hints) shrank

@@ -302,7 +302,13 @@ struct CUnk00401BA0 {
 // eax=arg loaded for its stack push, ecx=stride, edx=name,
 // push arg/list, add esp,8.  R12 int dummy1 + variadic
 // tail was obj 146 vs orig 143.  Predict -3.
-static __declspec(noinline) void *Helper00401B20(short dummy1, short dummy2,
+// B18R14: dummy1 int beside short dummy2, exact body kept
+// (orig eax=arg full-width loaded for its stack push,
+// ecx=cx stride, edx=name; R13 short dummy1 fed (short)arg
+// was obj 145 vs orig 143 -- int dummy1 was only tried in
+// the generic/variadic dummies, never with the exact body).
+// Predict -2 toward orig.
+static __declspec(noinline) void *Helper00401B20(int dummy1, short dummy2,
                             char *name, char **list, int count)
 {
     struct CPair00401B20 {
@@ -387,7 +393,7 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
                 // push, ecx=stride, edx=name, push arg/list,
                 // add esp,8; the int dummy1 forced an extra
                 // eax setup, obj 147 vs orig 143).
-                r = (int)Helper00401B20((short)arg, inner->m_a, name,
+                r = (int)Helper00401B20(arg, inner->m_a, name,
                                         (char **)reg, arg);
                 if (!r)
                     goto seterr;
@@ -685,6 +691,15 @@ int Func00401710(void *amx, char *name, int *out)
     // epilogue duplicated after it at 0x4017b2, jge to it
     // from the cmp test; R11 inline success shared the
     // epilogue, obj 169 vs orig 178).  Predict +9.
+    // B18R14: register out copy born before hi is loaded
+    // (orig fail epilogue pops edi/esi/ebp then stores
+    // [ecx]=0x7fffffff, success stores [eax]=edi before
+    // the pops -- duplicated epilogues plus lea ebx,[ebx]
+    // strcmp-loop pad; R13 volatile *out stores inert at
+    // obj 169 vs orig 178, epilogues cross-jumped shared).
+    // A register-held out cannot share one store tail.
+    // Predict +9 toward orig.
+    register int *out2 = out;
     hi = count;
     if (--hi < 0)
         goto fail;
@@ -711,10 +726,10 @@ fail:
     // interleaves; R12 goto-success was inert at obj 169
     // vs orig 178, the epilogues cross-jumped shared).
     // Predict +9 toward orig.
-    *(volatile int *)out = 0x7fffffff;
+    *out2 = 0x7fffffff;
     return 0x13;
 success:
-    *(volatile int *)out = mid;
+    *out2 = mid;
     return 0;
 }
 
@@ -787,8 +802,6 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
     // the compiler rematerialise both at the tail, obj 176
     // vs orig 187, and volatile struct members were only
     // tried with a volatile count param).  Predict +11.
-    volatile int start;
-    volatile int b;
     // B18R13: register ptr beside register base (orig
     // esi=ptr homed [esp+0x10] inside the loop and
     // reloaded at the bottom around the rep-movs memcpy,
@@ -796,7 +809,16 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
     // inert at obj 176 vs orig 187 -- ptr seated in a
     // non-esi callee-saved reg needs no home/reload/pad,
     // the missing 11).  Predict +11 toward orig.
+    // B18R14: ptr/base declared before volatile b/start,
+    // b before start (orig slots ptr [esp+0x10] / b
+    // [esp+0x14] / start [esp+0x18], esi=ptr homed in the
+    // loop and reloaded at the bottom, lea pad at the
+    // loop head = the missing 11; R13 register ptr with
+    // start/b declared first was inert at obj 176).
+    // Predict +11 toward orig.
     register char *ptr;
+    volatile int b;
+    volatile int start;
     // Batch 18 R2: register count copy first (orig
     // ebx=count loaded before ebp=base, lea esi ptr from
     // ebx*2, tail reloads ebx from count slot; R1 fr
@@ -1035,13 +1057,21 @@ void Func004078C0(register CUnk004078C0 *p)
     // vs orig 287, arms merged arithmetically).  A
     // per-arm volatile c read cannot merge into one
     // conditional add.  Predict +6 toward orig.
-    if (month <= 2)
-        goto le;
-    *(volatile int *)&p->m_8 = *(volatile int *)&c - 4716;
-    *(volatile unsigned char *)&p->m_28 = 1;
-    return;
-le:
-    *(volatile int *)&p->m_8 = *(volatile int *)&c - 4715;
+    // B18R14: R13 volatile c read REVERTED (obj 281->297,
+    // regression); plain c restored, volatile m_8/m_28
+    // stores kept.  Fresh lever: branch inverted to the
+    // orig layout written directly -- if (month > 2)
+    // year-4716 arm returns, month<=2 arm falls through
+    // after it (orig cmp eax,2 / jle 0x4079d0, gt arm
+    // fallthrough with duplicated pop/ret, le arm after;
+    // every goto-le form merged the arms at obj 281).
+    // Predict +6 toward orig 287.
+    if (month > 2) {
+        *(volatile int *)&p->m_8 = c - 4716;
+        *(volatile unsigned char *)&p->m_28 = 1;
+        return;
+    }
+    *(volatile int *)&p->m_8 = c - 4715;
     *(volatile unsigned char *)&p->m_28 = 1;
 }
 
@@ -1226,8 +1256,14 @@ loop:
         // eax,edi / jl / mov eax,edx, ecx=n for rep movs;
         // plain avail/n in R10 was obj 245 vs orig 228
         // with home traffic for both).  Predict -17.
+        // B18R14: n plain, register avail kept (orig
+        // eax=n caller-saved through the rep-movs setup,
+        // edx=avail; R13 rem plain brought obj 245->231
+        // vs orig 228 -- register n now claims a
+        // callee-saved seat/home the orig never pays).
+        // Predict -3 toward orig.
         register int avail = 0x3fc - rem;
-        register int n = remaining < avail ? remaining : avail;
+        int n = remaining < avail ? remaining : avail;
         memcpy(dest, (char *)node + 4 + rem, n);
         dest += n;
         remaining -= avail;
@@ -1366,8 +1402,14 @@ __int64 Func0040D280(double d)
     // fild qword [esp]; every union-member form was obj 81
     // vs orig 80, the extra byte an addressing form on the
     // lo store).  Predict -1.
-    ((int *)&lim)[1] = hi;
-    ((int *)&lim)[0] = 0;
+    // B18R14: first limit assigned whole as hi<<32 (orig
+    // mov edx,0x80000000 / mov [esp],0 / mov [esp+4],edx /
+    // fild qword [esp]; every half-store form -- union,
+    // struct, pointer index -- was obj 81 vs orig 80, the
+    // extra byte an addressing form on a half store; the
+    // whole-assignment form was only tried volatile).
+    // Predict -1 toward orig.
+    lim = (__int64)hi << 32;
     // Batch 18 R3: explicit goto layout with the shared
     // return-0 block written between the compares (orig
     // test ah,0x41/jne over xor eax,eax/add esp,8/ret,
@@ -1511,7 +1553,14 @@ int Func00404C60(void *amx, int *params)
     // fail epilogue; R8 params-first rotated params/buf to
     // edi/esi, folded the s2 zero into an inline return-0,
     // obj 21 short).
-    register char *s2 = 0;
+    // B18R14: s2 declared unassigned, zeroed as its own
+    // statement below (orig xor esi,esi interleaved in
+    // the entry push sequence and xor esi,esi again on
+    // the clear block, mov eax,esi fail tail; R13 plain
+    // params2 was inert at obj 380 vs orig 386 -- the
+    // initializer-born s2 lets the compiler fold both
+    // xor blocks as proven-zero).  Predict +6.
+    register char *s2;
     register char *buf;
     // B18R13: params2 plain, only s2/buf register-hinted
     // (orig ebx=params until params[2], esi=s2 xor-zeroed
@@ -1533,6 +1582,7 @@ int Func00404C60(void *amx, int *params)
     // fully-volatile cursor overshot to obj 396 vs orig
     // 386 (plain was 380).  Predict +6 toward orig.
     char *&cursor = *(char **)&params;
+    s2 = 0;
     fr.code = 0x26ca;
     // Round 11: amx volatile-read at the FIRST call too
     // (orig mov edx,[ebp+8] amx at entry and reloaded

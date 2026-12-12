@@ -158,6 +158,15 @@ struct CUnk0040DA70 {
 // speaks to that seating without forcing buf/out
 // into callee-saved seats.  Mangling unchanged;
 // 419820 anchor untouched.
+// B18R14: optimize("s",on) scoped to DA70 only,
+// restored after (register type R13, sole caller
+// R12, upstream order R10 all inert 508/484, type
+// stack-seated in ebp).  Favor-size speaks to the
+// static-convention seating: orig eax=type (mov
+// ebx,eax once) / ecx=buf / esi=out with no ebp
+// push/pop in case exits.  Mangling unchanged;
+// 419820 anchor untouched.
+#pragma optimize("s", on)
 static int Func0040DA70_37C(const unsigned char *buf,
                             register unsigned int type,
                             CUnk0040DA70 *out)
@@ -236,6 +245,7 @@ static int Func0040DA70_37C(const unsigned char *buf,
         return out->m_18;
     }
 }
+#pragma optimize("", on)
 
 
 

@@ -457,25 +457,25 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
     bf.flag = false;
 #define buffer bf.buffer
 #define flag bf.flag
-    // Round 13 fresh -7 lever (B18R13; R12 two-loop
-    // banned-block plugins local inert, obj 2996 vs
-    // orig 2989; whole-function five-loop + Handle
-    // local overshot to 2957): intermediate dose --
-    // ONE plugins local declared at the top, used by
-    // the banned V08/V07 loops and the 0x19 V08 loop
-    // only (three loops, live range ends at the 0x19
-    // return); final V08, ping V07 and the Handle arg
-    // stay member form. The banned-block local was
-    // rematerialised from rakPeer; a top-declared
-    // local live across the banned test and into the
-    // 0x19 block targets a callee-saved cache at
-    // three loops' head/array/tail sites without the
-    // five-loop overshoot. Predicted 2996 -> ~2989;
-    // risk inert like the two-loop dose, or cascade
-    // at entry (orig esi=vtable, edi=binaryAddress).
-    // Funclets 4b0ea6/4b18db/4b1d10 scope unchanged;
-    // no units.csv change.
-    CPluginVecB5 *plugins = &rakPeer->m_3b8;
+    // Round 14 (B18R14): R13 three-loop top-declared
+    // plugins local REVERTED (obj 3070 vs orig 2989,
+    // catastrophic +74 over the 2996 member-form base;
+    // one/two-loop doses were inert, whole-function
+    // overshot to 2957): member form rakPeer->m_3b8
+    // restored in all V08/V07 loops. Fresh -7 lever:
+    // whole-function socket local. Orig loads
+    // [ebp+0xc18] disp32 (6B) at the three visible
+    // SendTo/SendTo2 sites (0x456cf2 shared tail,
+    // 0x456e96, 0x4570af); a socket local live across
+    // the whole function targets a disp8 slot load
+    // (3B) or register at those sites, -3 each,
+    // against one entry load/store. Predicted
+    // 2996 -> ~2989 with pad reshuffle; risk inert
+    // if VC rematerialises from rakPeer, or slot
+    // pressure shifts bf/first/bs layout. Funclets
+    // 4b0ea6/4b18db/4b1d10 scope unchanged; no
+    // units.csv change.
+    int socket = rakPeer->m_c18;
 
     if (rakPeer->V28(rakPeer->V46(systemAddress))) {
         unsigned int i;
@@ -484,14 +484,14 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         // unconditional lengthBits locals restored in
         // all three V08 loops exactly as R4.
         int lengthBits = length * 8;
-        for (i = 0; i < plugins->m_4; i++)
-            plugins->m_0[i]->V08(data, lengthBits,
+        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
                                  systemAddress);
         buffer[0] = 0x24;
         buffer[1] = 0;
-        for (i = 0; i < plugins->m_4; i++)
-            plugins->m_0[i]->V07(buffer, 16, systemAddress);
-        g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
+        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+            rakPeer->m_3b8.m_0[i]->V07(buffer, 16, systemAddress);
+        g_004F6331.SendTo(socket, buffer, 2,
                           binaryAddress, port);
         return;
     }
@@ -499,10 +499,8 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
     if (data[0] == 0x19 && (unsigned int)length <= 2) {
         unsigned int i;
         int lengthBits = length * 8;
-        // Round 13: third loop of the top-declared
-        // plugins local dose (see top comment).
-        for (i = 0; i < plugins->m_4; i++)
-            plugins->m_0[i]->V08(data, lengthBits,
+        for (i = 0; i < rakPeer->m_3b8.m_4; i++)
+            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
                                  systemAddress);
         CPendingListB5 *pending = &rakPeer->m_3c4;
         CNodeB5 *first = pending->PopNode();
@@ -599,7 +597,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
                 buffer[0] = 0x1a;
                 *(unsigned short *)(buffer + 1) =
                     (unsigned short)(binaryAddress ^ g_004FC474);
-                g_004F6331.SendTo(rakPeer->m_c18, buffer, 3,
+                g_004F6331.SendTo(socket, buffer, 3,
                                   binaryAddress, port);
                 return;
             }
@@ -657,7 +655,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
             if (mode == 8 || mode == 1 || mode == 2) {
                 buffer[0] = 0x1d;
                 buffer[1] = 0;
-                g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
+                g_004F6331.SendTo(socket, buffer, 2,
                                   binaryAddress, port);
             }
         } else {
@@ -701,7 +699,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
                 buffer[0] = 0x19;
             }
             buffer[1] = 0;
-            g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
+            g_004F6331.SendTo(socket, buffer, 2,
                               binaryAddress, port);
             return;
         }
@@ -771,7 +769,7 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
                                        systemAddress);
         char *outData = out.GetData();
         int outBytes = out.GetNumberOfBytesUsed();
-        g_004F6331.SendTo2(rakPeer->m_c18, outData, outBytes,
+        g_004F6331.SendTo2(socket, outData, outBytes,
                            rakPeer->V46(systemAddress),
                            systemAddress.m_4);
         return;

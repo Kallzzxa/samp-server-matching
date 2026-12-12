@@ -163,10 +163,10 @@ done:
 // ---- 0x00452770 (16-word remainder: r = a % b) ----
 void Func00452770(CBig16 *a, CBig16 *b, CBig16 *r)
 {
-    // B18R13: signed top-word test instead of mask test.
-    int bits = 1;
+    // B18R14: bits declared after the copies.
     CBig16 t = *b;
     *r = *a;
+    int bits = 1;
     if ((int)t.m[15] >= 0) {
         if (Helper004513A0(r, &t)) {
             int i;
@@ -215,10 +215,10 @@ done:
 // ---- 0x004528c0 (8-word remainder) ----
 void Func004528C0(CBig8 *a, CBig8 *b, CBig8 *r)
 {
-    // B18R13: signed top-word test instead of mask test.
+    // B18R14: signed bits counter.
     CBig8 t = *b;
     *r = *a;
-    unsigned int bits = 1;
+    int bits = 1;
     if ((int)t.m[7] >= 0) {
         if (Helper004512C0(r, &t)) {
             int i;
@@ -310,7 +310,8 @@ void Func00452CA0(CBig4 *a, CBig4 *b, CBig4 *q, CBig4 *r)
     }
 done:
     {
-        unsigned int shift = 0;
+        // B18R14: signed shift counter.
+        int shift = 0;
         while (bits) {
             shift++;
             if (!Helper00450FF0(&t, r)) {
@@ -390,10 +391,10 @@ done:
 // ---- 0x004530f0 (4-word remainder) ----
 void Func004530F0(CBig4 *a, CBig4 *b, CBig4 *r)
 {
-    // B18R13: mask top-word test instead of signed test.
+    // B18R14: signed bits counter.
     CBig4 t = *b;
     *r = *a;
-    unsigned int bits = 1;
+    int bits = 1;
     if (!(t.m[3] & 0x80000000)) {
         if (Helper00450FF0(r, &t)) {
             int i;
@@ -618,8 +619,8 @@ phaseA:
 // ---- 0x00454580 (8-word inverse) ----
 void Func00454580(CBig8 *a, CBig8 *out)
 {
-    // B18R13: fully explicit s1 initializer.
-    CBig8 s1 = { 1, 0, 0, 0, 0, 0, 0, 0 };
+    // B18R14: revert R13 full s1 initializer.
+    CBig8 s1 = { 1 };
     CBig8 s3;
     CBig8 s2;
     CBig8 s5;
@@ -729,9 +730,9 @@ phaseA:
 // ---- 0x00454cd0 (4-word inverse) ----
 void Func00454CD0(CBig4 *a, CBig4 *out)
 {
-    // B18R13: revert R12 s1 declaration shift.
+    // B18R14: short s1 initializer.
     CBig4 s0;
-    CBig4 s1 = { 1, 0, 0, 0 };
+    CBig4 s1 = { 1 };
     CBig4 s2;
     CBig4 s3;
     CBig4 s4;
@@ -856,9 +857,9 @@ unsigned char Func004576D0(CBig4 *p, int rounds)
     CBig8 p8;
     int shift;
     unsigned int j;
-    unsigned short *primes = g_004BA788;
-    for (unsigned int i = 0; i < 0x100; i++, primes += 2) {
-        t.m[0] = *primes;
+    // B18R14: byte-offset prime scan to 0x200.
+    for (unsigned int i = 0; i < 0x200; i += 4) {
+        t.m[0] = *(unsigned short *)((char *)g_004BA788 + i);
         t.m[1] = 0;
         t.m[2] = 0;
         t.m[3] = 0;
@@ -1341,6 +1342,8 @@ CRak38::CRak38()
     m_3c4.m_41c = 0;
     m_c0c = 0x240;
     m_c10 = 0;
+    // B18R14: double load scheduled before the scalar stores.
+    m_c30 = g_004B26F0;
     m_4 = 1;
     m_a = 0;
     m_8 = 0;
@@ -1352,8 +1355,6 @@ CRak38::CRak38()
     m_c18 = -1;
     m_234.m_0 = g_004CAC3C.m_0;
     m_234.m_4 = g_004CAC3C.m_4;
-    // B18R13: double store scheduled after the id copy.
-    m_c30 = g_004B26F0;
     *(char *)((char *)this + 0xdc4) = 0;
     m_c27 = 0;
     m_33a = 0;
@@ -1439,8 +1440,8 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
             if (diff) {
                 int bytes = (diff + 7) >> 3;
                 char *buf;
-                // B18R13: bool flag set inside the branch.
-                bool onStack = false;
+                // B18R14: unsigned char stack flag.
+                unsigned char onStack = 0;
                 if (bytes < 0x100000) {
                     buf = (char *)_alloca(bytes);
                     onStack = true;
@@ -1475,10 +1476,10 @@ unsigned char CRak38::Method00453750(char *ip)
     if (m_3ac.m_4 == 0)
         return 0;
     unsigned int time = Helper0044E910();
-    // B18R13: vec declared before mutex.
-    CVec38 *vec = &m_3ac;
+    // B18R14: vec taken after the lock.
     CMutex38 *mutex = &m_394;
     mutex->Lock();
+    CVec38 *vec = &m_3ac;
     for (; i < m_3ac.m_4;) {
         CBan38 *ban = ((CBan38 **)vec->m_0)[i];
         if (ban->m_4 && ban->m_4 < time) {
@@ -1557,8 +1558,8 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
             remote->m_10.Send(bs.m_c, bs.m_0, prio, rel,
                               *(int *)&channel, 1, m_c0c, time);
         } else {
-            // B18R13: bool last flag.
-            bool last = (unsigned char)a && !flag && i + 1 == count;
+            // B18R14: unsigned char last flag.
+            unsigned char last = (unsigned char)a && !flag && i + 1 == count;
             remote->m_10.Send(data, bits, prio, rel,
                               *(int *)&channel, !last, m_c0c, time);
             if (last)
@@ -1605,10 +1606,9 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
         count = 1;
     } else {
         indices = (int *)_alloca(m_8 * 4);
-        // B18R13: pointer-walking broadcast scan.
-        CRemote38 *remote = m_33c;
-        for (i = 0; i < m_8; i++, remote++) {
-            if (remote->m_0 && remote->m_1.NotEqual(&id))
+        // B18R14: revert R13 pointer-walking broadcast scan.
+        for (i = 0; i < m_8; i++) {
+            if (m_33c[i].m_0 && m_33c[i].m_1.NotEqual(&id))
                 indices[count++] = i;
         }
         if (!count)
@@ -1670,8 +1670,8 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     remote->m_cb4 = (unsigned char)idx;
     CBit38 bs2;
     char *name = g_004E4838[(unsigned char)idx];
-    unsigned char len = (unsigned char)strlen(name);
-    len++;
+    // B18R14: length-plus-one in one expression.
+    unsigned char len = (unsigned char)(strlen(name) + 1);
     b.m_0 = 0xc;
     bs2.Write((char *)&b, 8, 1);
     b.m_0 = len;
@@ -1695,9 +1695,9 @@ void CRak38::Method00455B00(CId38 id, unsigned char a, int b)
     if (id.Equal(&g_004CAC3C))
         return;
     CBit38 bs(1);
-    // B18R13: revert R12 union to int pun.
-    int v;
-    *(unsigned char *)&v = 0x20;
+    // B18R14: padded byte struct instead of int pun.
+    struct { unsigned char m_0; char _pad[3]; } v;
+    v.m_0 = 0x20;
     bs.Write((char *)&v, 8, 1);
     if (a) {
         CRemote38 *remote = Method00453950(id, 0, 1);
@@ -1722,13 +1722,14 @@ CRemote38 *CRak38::Method00455C60(CId38 id, int state)
 {
     unsigned int time = Helper0044E910();
     unsigned int i;
-    for (i = 0; i < m_8; i++) {
-        if (!m_33c[i].m_0)
+    // B18R14: pointer-walking free-slot scan.
+    CRemote38 *remote = m_33c;
+    for (i = 0; i < m_8; i++, remote++) {
+        if (!remote->m_0)
             break;
     }
     if (i >= m_8)
         return 0;
-    CRemote38 *remote = &m_33c[i];
     ((CSub460A80 *)remote->m_8b0)->Method00460A80();
     remote->m_1.m_0 = id.m_0;
     remote->m_1.m_4 = id.m_4;
@@ -1776,9 +1777,9 @@ unsigned char CRak38::Method00455EC0(char *data, char *data2, int bits,
 {
     if (!data)
         return 0;
-    CBit38 bs;
-    // B18R13: int pun instead of anonymous union.
+    // B18R14: scratch int declared before the bitstream.
     int x;
+    CBit38 bs;
     unsigned char &b = *(unsigned char *)&x;
     if (broadcast) {
         b = 0x28;
@@ -1824,8 +1825,9 @@ void CRak38::Method004560F0(CId38 id)
         char _pad[3];
     };
 #pragma pack(pop)
-    CBuf38 buf;
+    // B18R14: sha declared before the buffer.
     CSha38 sha;
+    CBuf38 buf;
     buf.m_0 = 0xf;
     // B18R13: stored deadline compared against now.
     if ((unsigned int)*(int *)((char *)this + 0xd98) <
@@ -1858,21 +1860,13 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
     b = 0x29;
     bs.Write((char *)&b, 8, 1);
     bs.Write2(m_c.m_c, (m_c.m_0 + 7) >> 3);
+    // B18R14: broadcast flag computed once into a byte.
+    unsigned char bc = id.Equal(&g_004CAC3C) ? 1 : 0;
     if (broadcast) {
-        // B18R13: revert R12 single-call ternary to duplication.
-        if (id.Equal(&g_004CAC3C)) {
-            Method00453AC0(bs.m_c, bs.m_0, 0, 8, 0, id, 1, 0,
-                           (unsigned int)Helper0044E910());
-        } else {
-            Method00453AC0(bs.m_c, bs.m_0, 0, 8, 0, id, 0, 0,
-                           (unsigned int)Helper0044E910());
-        }
+        Method00453AC0(bs.m_c, bs.m_0, 0, 8, 0, id, bc, 0,
+                       (unsigned int)Helper0044E910());
     } else {
-        if (id.Equal(&g_004CAC3C)) {
-            V12(&bs, 0, 8, 0, id, 1);
-        } else {
-            V12(&bs, 0, 8, 0, id, 0);
-        }
+        V12(&bs, 0, 8, 0, id, bc);
     }
 }
 
@@ -1889,10 +1883,9 @@ void CRak38::Method004564D0(CId38 id, unsigned char a, unsigned char b,
     if (a) {
         Method00455B00(id, b, *(int *)&c);
     } else if (b) {
-        // B18R13: pointer-walking remote scan.
-        CRemote38 *remote = m_33c;
-        for (unsigned int i = 0; i < m_8; i++, remote++) {
-            if (remote->m_0 && remote->m_1.Equal(&id)) {
+        // B18R14: revert R13 pointer-walking remote scan.
+        for (unsigned int i = 0; i < m_8; i++) {
+            if (m_33c[i].m_0 && m_33c[i].m_1.Equal(&id)) {
                 m_33c[i].m_0 = 0;
                 for (unsigned int j = 0; j < m_3b8.m_4; j++)
                     ((CPlugin38 **)m_3b8.m_0)[j]->V06(this, id);
@@ -1925,8 +1918,8 @@ void CRak38::Method004564D0(CId38 id, unsigned char a, unsigned char b,
 // ---- 0x00457a30 (Shutdown) ----
 void CRak38::Method00457A30(unsigned int a, unsigned int b)
 {
-    // B18R13: plain unsigned short count.
-    unsigned short count = m_8;
+    // B18R14: revert R13 unsigned short count.
+    unsigned int count = m_8;
     unsigned int i;
     if (a > 0) {
         CRemote38 *remote = m_33c;
@@ -1989,8 +1982,9 @@ void CRak38::Method00457A30(unsigned int a, unsigned int b)
 // ---- 0x00457ca0 (Receive) ----
 void *CRak38::Method00457CA0()
 {
-    void *packet;
+    // B18R14: node declared before packet.
     void *node;
+    void *packet;
     if (!V10())
         return 0;
     for (unsigned int i = 0; i < m_3b8.m_4; i++)
@@ -2136,13 +2130,13 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     }
     remote->m_8ac = 1;
     packet++;
+    // B18R14: payload stores in 1,5,17,0,9,13 order.
     *(int *)(buf + 1) = *(int *)packet;
     *(int *)(buf + 5) = *(int *)(packet + 4);
+    *(int *)(buf + 17) = *(int *)(packet + 16);
+    buf[0] = 0x10;
     *(int *)(buf + 9) = *(int *)(packet + 8);
     *(int *)(buf + 13) = *(int *)(packet + 12);
-    // B18R13: header byte interleaved with payload stores.
-    buf[0] = 0x10;
-    *(int *)(buf + 17) = *(int *)(packet + 16);
     memcpy(buf + 0x15, &res, 0x20);
     Method00453AC0(buf, 0x1a8, 0, 6, 0, remote->m_1, 0, 0,
                    (unsigned int)Helper0044E910());

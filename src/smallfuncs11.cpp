@@ -740,7 +740,13 @@ void *Func0040AE90(void *p_)
     // / mov dword [eax],0 materializes &p->m_8 in eax
     // before the zero store; a named headp forces that
     // lea instead of an imm store to [esi+8].
-    CNode0040AE30 **headp = &p->m_8;
+    // B18R14: register hint on headp (comma-sequenced
+    // store R13, explicit headp R12, reference head
+    // R11 all 94/96).  The hint seats headp in eax so
+    // orig lea eax,[esi+8] / mov [esp+0xc],ecx / mov
+    // dword [eax],0 materializes instead of folding
+    // into an imm store to [esi+8] (the missing 2 B).
+    register CNode0040AE30 **headp = &p->m_8;
     // B18R13: comma-sequenced pp store + head zero
     // (explicit headp R12, reference head R11, plain
     // while/no-nextp R9/R10 all 94/96).  Orig lea

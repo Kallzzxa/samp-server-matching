@@ -374,7 +374,14 @@ int __fastcall Func0040B480(void *a, CUnk0040B480 *b)
     // the push ecx pgno, dropping the cache pair+move.
     // 0x0040b8c0 keeps Helper0040A180B as its sole caller,
     // which also retaylors that dummy for b8c0 alone.
-    void *local[1] = {a};
+    // B18R14: local uninitialised, pgno = a direct
+    // (B18R13 pgno via local[0] inert: obj 35 vs orig
+    // 31, a cached in a second callee-saved register).
+    // Orig push ecx is just the slot allocation (ecx
+    // happens to hold a); with no seed use, a has the
+    // single pgno use and stays in ecx for push ecx,
+    // dropping the cache pair+move. Mangling unchanged.
+    void *local[1];
     // B18R12: sub plain, register hint dropped (B18R11
     // named address-taken pgno inert: obj 35 vs orig 31,
     // a cached in a second callee-saved register). The
@@ -391,7 +398,7 @@ int __fastcall Func0040B480(void *a, CUnk0040B480 *b)
     // propagation should still emit orig push ecx for
     // pgno, with a never leaving ecx. Mangling
     // unchanged.
-    Helper0040A180C(sub, local[0], 0, local);
+    Helper0040A180C(sub, a, 0, local);
     return (int)local[0];
 }
 
@@ -525,7 +532,15 @@ int __fastcall Func0040B8C0(void *a, CUnk0040B8C0 *b)
     // local-first declaration should seat the seed
     // push ahead of the ebx load now that the zero
     // store is standalone. Mangling unchanged.
-    int local[1] = {(int)a};
+    // B18R14: local uninitialised, zero store only
+    // (B18R13 local-first inert: same size, bytes
+    // differ; seed-then-zero dates from B18R3). Orig
+    // push ecx allocates the slot (ecx=a, value dead)
+    // and mov [esp+0x10],0 lands after the argument
+    // pushes; dropping the seed lets the lone zero
+    // store sink there instead of folding with the
+    // seed ahead of the pushes. Mangling unchanged.
+    int local[1];
     register void *sub = b->m_a4;
     // B18R7: zeroing folded into the pgno argument
     // (B18R6 dummy mirror: same size, bytes differ).
@@ -744,7 +759,13 @@ void Func00408010(void *a)
     // after them; declaration order fn, saved, v gives
     // the allocator that order instead of fn, pair,
     // saved. Mangling unchanged.
-    register void *saved;
+    // B18R14: register hint dropped from saved
+    // (B18R13 saved-between-fn-and-v inert: same size,
+    // bytes differ). The hint pulls saved into the
+    // first callee-saved seat; plain saved lets fn
+    // take esi (push esi / test esi first in orig)
+    // and saved edi. Mangling unchanged.
+    void *saved;
     __int64 v;
     if (!fn)
         return;
@@ -877,7 +898,14 @@ static int Func00404A00(short dummy, COut00404A00 *out,
     // seed is orig push ecx; a volatile-cast read
     // forces mov ecx,[esp+0x10] from that slot without
     // the volatile store. Mangling unchanged.
-    void *prev[1] = {(void *)out};
+    // B18R14: prev as a reference alias to the out
+    // parameter slot (B18R13 volatile-cast read: obj
+    // 106 vs orig 102; plain array B18R11: 96). The
+    // alias forces out homed by orig push ecx, and
+    // reading prev at the Helper004044B0 call is the
+    // plain mov ecx,[esp+0x10] slot reload, without
+    // the volatile double-home. Mangling unchanged.
+    COut00404A00 *&prev = out;
     register void *amxOld = amx;
     // B18R9: register hints on BOTH str and result
     // (B18R8 plain out + struct prev: obj 96 vs orig
@@ -900,7 +928,7 @@ static int Func00404A00(short dummy, COut00404A00 *out,
                           bOld->m_c, &b);
     if (node) {
         result = (int)((CUnk00404A00 *)node)->m_c;
-        Helper004044B0(node, *(void *volatile *)prev, cell);
+        Helper004044B0(node, prev, cell);
     }
     Helper0049F666(str);
     return result;
@@ -1054,7 +1082,14 @@ char *Func004056E0(void *amx, CUnk004056E0 &bRef)
     struct CLen004056E0 {
         int m_0;
     } len;
-    int *plen = &len.m_0;
+    // B18R14: plen named local dropped, &len.m_0
+    // passed directly (B18R13 b seeded before bOld:
+    // obj 144 vs orig 143). plen dates from B18R2,
+    // before the reference-b shape; a named address
+    // local live across the first call costs the
+    // extra byte against orig lea eax,[ebp-4] /
+    // push eax rematerialised at the second call.
+    // Mangling unchanged.
     // B18R10: pamx indirection dropped, amx loaded
     // direct (B18R9 reference b: obj 144 vs orig 143).
     // pamx dates from the plain-b shape where &amx
@@ -1084,7 +1119,7 @@ char *Func004056E0(void *amx, CUnk004056E0 &bRef)
     CUnk004056E0 *b = &bRef;
     register CUnk004056E0 *bOld = b;
     Helper00403100(amxOld, bOld->m_8, (int *)&b);
-    Helper004031D0(b, plen);
+    Helper004031D0(b, &len.m_0);
     // B18R7: asymmetric early returns restored with a
     // direct return in the alloca branch (B18R6 single
     // exit: obj 137 vs orig 143; B18R5 early-return-0
@@ -1191,24 +1226,17 @@ int Func00409D30(void *dummy, unsigned int len, char *buf)
         // [ecx]=edx / load / [ecx+4]=eax / load /
         // [ecx+8] / [ecx+0xc]; temps live across the dst
         // declaration seat exactly that interleave.
-        int t0 = local.m_0;
-        int t1 = local.m_4;
-        // B18R13: dst typed int* with indexed stores
-        // (B18R12 four int copies through char* dst:
-        // obj 151 vs orig 153, mov ecx,ebx lost). An
-        // int* dst is a distinct typed value live
-        // across all four stores, so it should
-        // materialise as orig mov ecx,ebx dest temp
-        // with [ecx]/[ecx+4]/[ecx+8]/[ecx+0xc] stores
-        // interleaved with the t2/t3 loads. Mangling
-        // unchanged.
-        register int *dst = (int *)buf;
-        dst[0] = t0;
-        int t2 = local.m_8;
-        dst[1] = t1;
-        int t3 = local.m_c;
-        dst[2] = t2;
-        dst[3] = t3;
+        // B18R14: head copy as a struct assignment
+        // directly through buf, dst/temps dropped
+        // (B18R13 int* dst indexed stores: obj 151 vs
+        // orig 153, mov ecx,ebx lost; struct through
+        // dst was B18R8, struct through void* buf
+        // B18R2 -- direct through char* buf untried).
+        // The struct-copy expansion materialises orig
+        // mov ecx,ebx dest temp with edx/eax loads
+        // interleaved with [ecx]/[ecx+4]/[ecx+8]/
+        // [ecx+0xc] stores. Mangling unchanged.
+        *(CLocal00409D30 *)buf = local;
         n = 0x10;
     }
     if (len - n >= 4) {
@@ -1456,8 +1484,17 @@ int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2,
         // twice); the plain flag can seat in a caller-
         // saved register and recompute/reload. The hint
         // should seat esi=flag via the ecx temp.
-        register int flag = !c2d;
-        Helper0040BAA0(bOld, a38, 8, flag, a38);
+        // B18R14: flag assigned inside the first
+        // call's argument evaluation (B18R13 aa after
+        // a38 inert: same size, bytes differ). Orig
+        // push ebx / mov edx,8 / mov eax,ebp / mov
+        // esi,ecx / push esi / mov ecx,ebx interleaves
+        // the setz-cl flag move among the argument
+        // pushes; computing flag ahead of the call
+        // seats mov esi,ecx before them. Mangling
+        // unchanged.
+        register int flag;
+        Helper0040BAA0(bOld, a38, 8, flag = !c2d, a38);
         Helper0040BAA0(c, a38, (int)aa->m_18, flag, a38);
         if (a38[0] != (int)Helper00408F80(&bOld->m_8[2]))
             goto fail;

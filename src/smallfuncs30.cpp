@@ -175,13 +175,14 @@ int __fastcall Func0040E7C0(CUnk0040E7C0 *p, char c)
     // B18R10: positive advance test (orig cmp al,0x9d / jz
     // advance / cmp al,0x9c / jnz exit / advance / jmp load;
     // negative break test same size, wrong branch shape).
-    for (;;) {
-        op = p->m_0;
-        if (op == 0x9d || op == 0x9c) {
-            p = p->m_8;
-            continue;
-        }
-        break;
+    // B18R14: goto-label walk (orig load/cmp 0x9d jz
+    // advance/cmp 0x9c jnz exit/advance/jmp load, reload
+    // after; for+continue/break same size, wrong bytes).
+walk0040E7C0:
+    op = p->m_0;
+    if (op == 0x9d || op == 0x9c) {
+        p = p->m_8;
+        goto walk0040E7C0;
     }
     op = p->m_0;
     if (op == 0x84) {
@@ -372,12 +373,12 @@ static __declspec(noinline) void Func00414FB0(int op, void *a, void *b)
         return;
     case 0x0:
         Helper0040D6B0(1);
-        // B18R11: fall through to explicit default (orig
-        // jz/ja target is the shared pop edi/pop esi/ret
-        // right after this case's call; return here plus
-        // no default duplicated those pops, obj 170/166).
-    default:
-        return;
+        // B18R14: break to the return after the if, no
+        // default (orig jz/ja target is the shared pop
+        // edi/pop esi/ret right after this case's call;
+        // fallthrough-to-default inside the if plus the
+        // outer return obj 170 vs orig 166).
+        break;
     }
     }
     return;
@@ -535,13 +536,10 @@ static __declspec(noinline) void Func004177F0(CNode004177F0 *a, CNode004177F0 *b
         return;
     case 0x8c:
         Helper0040F150B((void *)pb->m_4, pa->m_0);
-        // B18R13: break to the shared return after the
-        // switch (orig default entry is the pop esi/pop
-        // ebx/ret right after this case's call, ja to the
-        // bare ret after it; fallthrough-to-default form
-        // obj 284 vs orig 280).
-        break;
-    default:
+        // B18R14: return here, no default (orig this
+        // case ends pop esi/pop ebx/ret and ja targets
+        // the bare ret right after it; break-to-shared
+        // plus default obj 284 vs orig 280).
         return;
     }
     return;
@@ -671,12 +669,17 @@ static void Func00420800(CUnk00420800 *p, int a1, int a2, int a3, int a4,
     } else {
         db = *(void **)((char *)y + 0x18);
         Helper00416230(p, (void *)*(volatile int *)&a1, db, 1, fr.g);
+        // B18R14: a3 single volatile snapshot after the
+        // 0x416230 call (orig mov eax,a3/test/push eax
+        // single load; plain a3 obj 262 vs orig 268,
+        // a2+a3 volatile reads obj 272).
+        int aa3 = *(volatile int *)&a3;
         // B18R10: a3 plain again, a2 volatile kept (orig
         // eax=a3 load for the test, ecx=a2 load at the tail;
         // both volatile obj 272 vs orig 268, neither 262).
-        if (a3) {
+        if (aa3) {
             Helper0041ABF0(g_004B7580, *(void **)entry, fr.g,
-                           (void *)a3);
+                           (void *)aa3);
         } else {
             // R7: first two args swapped at the 0x414e70 and
             // 0x415110 calls (static convention delivers
@@ -1113,7 +1116,12 @@ __int64 Func0044E970()
     // counter slot for q*1000, add/adc; r local declared
     // before the prod/div obj 161 vs orig 155).
     counter = (counter * 1000) / freq;
-    return (t.v * 1000) % freq + counter * 1000;
+    // B18R14: r local declared late, after the quotient
+    // (orig esi=r lo/edi=r hi after _allrem, q hi reloaded
+    // from the counter slot, add/adc; fused remainder
+    // obj 161 vs orig 155, early r also 161).
+    __int64 r = (t.v * 1000) % freq;
+    return r + counter * 1000;
 }
 
 // ---- 0x0044ec50: tree iterator advance ----
@@ -1303,8 +1311,11 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
                     (CEntry0044FF40 *)((char *)m_33c + off);
                 if (e->m_0 && e->m_cb0 == 8) {
                     if (found < *count) {
-                        out->m_0 = e->m_1;
-                        out->m_4 = e->m_5;
+                        // B18R14: whole-id assignment (orig
+                        // ebx=[eax+1]/[esi]=ebx, ax=[eax+5]/
+                        // [esi+4]=ax; field stores obj 214
+                        // vs orig 213).
+                        *out = CId30(e->m_1, e->m_5);
                     }
                     found++;
                     out++;
@@ -1607,7 +1618,10 @@ void Func004511E0(unsigned int *a, unsigned int bits)
         }
         // R5: explicit zero loop (orig xor eax / edi=a /
         // rep stosd ecx=words; memset obj 217 vs 212).
-        for (unsigned int i = 0; i < words; i++) {
+        // B18R14: zero loop reuses i (orig xor eax/edi=a/
+        // rep stosd ecx=words; fresh unsigned counter
+        // obj 213 vs orig 212).
+        for (i = 0; i < (int)words; i++) {
             a[i] = 0;
         }
     }
@@ -1900,11 +1914,14 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // [esp+0x44] with esp=-0x28 is a7, sixth arg a5
         // pushed after the id; R11 id=(a5,a7) same size,
         // wrong bytes).
-        // B18R13: id as an inline ctor temporary in the
-        // call, id=(a6,(ushort)a7) retained (orig sub esp,8
-        // id built in place via edi=esp, ebx=a6 loaded
-        // early, bx=a7 word late; named id local with field
-        // assigns same size, wrong bytes).
+        // B18R14: revert R13 ctor temporary (same size ->
+        // obj 172 vs orig 174) to a named id local with
+        // field assigns, id=(a6,(ushort)a7) retained
+        // (orig sub esp,8 id via edi=esp, ebx=a6 early,
+        // bx=a7 word late).
+        CId30 id;
+        id.m_0 = *(volatile unsigned int *)&a6;
+        id.m_4 = (unsigned short)*(volatile int *)&a7;
         // B18R6: volatile reads of the tail args a8..a12
         // (orig mov edi/eax,[esp+0x3c] / push reg for every
         // stack arg in both branches; plain args pushed
@@ -1913,8 +1930,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    ((CArg00451910 *)a2)->m_0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,
-                   CId30(*(volatile unsigned int *)&a6,
-                         (unsigned short)*(volatile int *)&a7),
+                   id,
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,
                    *(volatile int *)&a12);
@@ -1937,13 +1953,15 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // [esp+0x44] with esp=-0x28 is a7, sixth arg a5
         // pushed after the id; R11 id=(a5,a7) same size,
         // wrong bytes).
-        // B18R13: inline ctor temporary here too (orig
-        // sub esp,8 id via eax=esp, esi=a6, si=a7 word).
+        // B18R14: named id local here too (orig sub
+        // esp,8 id via eax=esp, esi=a6, si=a7 word).
+        CId30 id;
+        id.m_0 = *(volatile unsigned int *)&a6;
+        id.m_4 = (unsigned short)*(volatile int *)&a7;
         return V21(*(volatile int *)&a1, 0, 0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,
-                   CId30(*(volatile unsigned int *)&a6,
-                         (unsigned short)*(volatile int *)&a7),
+                   id,
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,
                    *(volatile int *)&a12);
@@ -2044,14 +2062,13 @@ void Func00452E40(void *a1, int a2, void *a3, void *a4, void *a5,
     // a6/a8/a10 mapping homed the wrong args, obj 267
     // vs orig 275.
     src = a4;
-    local2.v[0] = ((unsigned int *)src)[0];
-    local2.v[1] = ((unsigned int *)src)[1];
-    local2.v[4] = 0;
-    local2.v[5] = 0;
-    local2.v[2] = ((unsigned int *)src)[2];
-    local2.v[6] = 0;
-    local2.v[3] = ((unsigned int *)src)[3];
-    local2.v[7] = 0;
+    // B18R14: local2 lower half as a 4-limb struct copy
+    // plus chained zero stores, mirroring local1 (orig
+    // ecx/edx load-store pairs, xor eax zero limbs
+    // interleaved with the 0x4528c0 pushes; explicit
+    // per-limb local2 obj 271 vs orig 275).
+    *(C4Limbs30 *)local2.v = *(C4Limbs30 *)src;
+    local2.v[4] = local2.v[5] = local2.v[6] = local2.v[7] = 0;
     // B18R10: third arg through an alias assigned before
     // the call (orig lea ecx,local1 / push ecx / lea edx,
     // local2 / push edx / mov eax,ecx / push eax; same

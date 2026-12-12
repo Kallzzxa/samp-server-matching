@@ -593,8 +593,19 @@ static __forceinline bool Flag00465EA0(int id, CElem00465EA0 *e)
 static __forceinline void CallIf00465EA0(int id,
                                          CElem00465EA0 *e)
 {
+    // B18R14: flag byte via explicit char*
+    // arithmetic instead of the m_flag subscript
+    // (orig ecx=m_pp[i] test, ecx=m_pp2[i] test,
+    // cmp si,0x3e8, eax=movzx si, dl=[eax+ecx+
+    // 0x155], push esi, call with no mov; R13
+    // e-first loads with p tested first and the
+    // subscript flag same size 93, byte mismatch).
+    // The raw address form may keep e in ECX as
+    // the flag base with EAX as the movzx index,
+    // where the member subscript rotated them.
     if ((unsigned short)id < 1000 &&
-        e->m_flag[(unsigned short)id]) {
+        *(unsigned char *)((char *)e +
+                           (unsigned short)id + 0x155)) {
         e->Helper(id);
     }
 }
@@ -995,7 +1006,16 @@ struct CPool00463F80 {
 // orig 97).  The ushort parameter boundary may
 // materialize the movzx into ECX at the dummy
 // expansion and leave e in EAX for the mov ecx,eax.
-static __forceinline unsigned char Flag00463F80(
+// B18R14: dummy returns bool again, keeping the
+// R13 unsigned short id parameter (orig cmp bx,
+// 0x400 / movzx ecx,bx / dl=[ecx+eax+0x14dd] /
+// test dl,dl / jz, push ebx, mov ecx,eax; R13
+// unsigned-char return + ushort id same size 97,
+// byte mismatch, R12 uchar + int id obj 96).  The
+// bool return's normalization test may reschedule
+// the flag load/test pair and the mov ecx,eax
+// into their orig slots under the ushort boundary.
+static __forceinline bool Flag00463F80(
     CElem00463F80 *e, unsigned short id, ...)
 {
     return *(unsigned char *)((char *)e + id + 0x14dd);
@@ -1652,7 +1672,7 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
         // variadic dummy + idx local obj 125 vs orig
         // 133).  With eax/ecx/dx all live, the index
         // copy and pe must claim callee-saved homes.
-        void *pe = 0;
+        register void *pe = 0;
         if (a2 < 1000) {
             // B18R12: register index copy and register
             // found pointer under the manual bound
@@ -1675,10 +1695,21 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
             // a movzx materialization that, under the
             // eax/ecx/dx/esi/edi pressure, may claim
             // the ebx push/pop home and push pe to ebp.
-            register unsigned short idx2 = a2;
-            register void *found =
-                ((CPool004640F0 *)pool)->m_pp[idx2];
-            pe = found;
+            // B18R14: register pe assigned directly
+            // under the manual bound, no index copy
+            // and no found temporary (orig cmp dx,
+            // 0x3e8 / push ebx / movzx ebx,dx / push
+            // ebp / ebp=[edi+ebx*4+0x24de4] / test /
+            // pop ebp / pop ebx, eax=movzx si and dx
+            // retained; R13 register ushort idx2 +
+            // register found obj 130 vs orig 133,
+            // R12 register uint idx2 + found also
+            // 130).  With eax/ecx/dx/esi/edi live, the
+            // direct register pe may claim the ebp
+            // push/pop home and force the a2 index
+            // copy into ebx, instead of both copies
+            // folding into caller-saved registers.
+            pe = ((CPool004640F0 *)pool)->m_pp[a2];
         }
         if (pe) {
         CElem004640F0 *e =
@@ -2247,23 +2278,31 @@ int Func00471C40(void *amx, int *params)
     // reads the tail playerid from; the nested else
     // assignments are the matched 0x00477550 shape
     // with the buffer as the fallback.
-    int *p = params;
-    char *str;
+    // B18R14: revert the R13 p-copy + nested
+    // if/else (obj 132 vs orig 130, regression from
+    // same-size) to the R12 register str + goto
+    // shape, str declared before len, direct params
+    // (orig push ecx len slot, edx=amx, push ebx,
+    // ebx=params retained for tail eax=[ebx+4]
+    // despite &params being overwritten by
+    // Helper00403100, ecx=[ebx+8], edi=n, esi=str,
+    // mov esi,0x4fc400 at the shared fail label,
+    // jmp over it on success, push esi/eax/ecx).
+    register char *str;
     int len;
-    Helper00403100(amx, p[2], (int *)&params);
+    Helper00403100(amx, params[2], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {
         int n = len + 1;
         str = (char *)_alloca(n);
         if (str) {
             Helper00403350(str, (int)params, 0, n);
-        } else {
-            str = g_buf00471C40;
+            goto done;
         }
-    } else {
-        str = g_buf00471C40;
     }
-    Helper00495CC0(g_pNetGame, p[1], str);
+    str = g_buf00471C40;
+done:
+    Helper00495CC0(g_pNetGame, params[1], str);
     return 1;
 }
 
@@ -2341,8 +2380,19 @@ int Func004774C0(void *amx, int *params)
     // 0xc], xor esi,esi at the fail label, [ebx+0xc]
     // pushed before the console Helper call, [ebx+8]
     // after, add esp,0x10; R9 str-first declaration).
-    int len;
+    // B18R14: str declared before len again, now
+    // under the R13 register p copy (orig push ecx
+    // len slot, edx=amx, push ebx, ebx=params, ecx=
+    // [ebx+4], push esi, push edi, lea eax,[ebp+
+    // 0xc], xor esi,esi at the fail label, [ebx+0xc]
+    // pushed before the console Helper call, [ebx+8]
+    // after, add esp,0x10; R13 register p + len-first
+    // same size 135, byte mismatch, R12 plain p +
+    // len-first also same size).  Declaration order
+    // under the register-p pressure may fix the
+    // push scheduling at entry.
     register char *str = 0;
+    int len;
     Helper00403100(amx, p[1], (int *)&params);
     Helper004031D0((int)params, &len);
     if (len > 0) {

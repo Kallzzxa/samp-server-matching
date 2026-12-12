@@ -576,6 +576,16 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
         // the or; a named pointer value bound before
         // the or pins node in esi and lets the child
         // load rise ahead of the memory-or).
+        // B18R14: named child ahead of the pointer
+        // flag (same-size diff; orig mov eax,
+        // [esi+8] / or byte ptr [esi+2],1 / push
+        // edi / push eax / mov [esi+20],di / call.
+        // Pointer flag alone R13 still scheduled
+        // the child load after the or; naming the
+        // child first pins the eax load ahead of
+        // the memory-or, as R9 tried with the
+        // reference flag but not the pointer).
+        CNode0040FDA0 *child = node->m_8;
         unsigned char *flag = &node->m_b2;
         *flag |= 1;
         // B18R12: w20 store as the second call
@@ -588,7 +598,7 @@ void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
         // with the reference flag the memory-or
         // holds and the argument-side store sinks
         // after both pushes as in orig).
-        Walk0040FDA0(node->m_8, node->m_w20 = value);
+        Walk0040FDA0(child, node->m_w20 = value);
         node = node->m_c;
     } while (node);
 }
@@ -1626,7 +1636,15 @@ tail:
     // int rb R12 still coloured a side into ecx;
     // boosting rb should seat it in edx, leaving
     // eax for the a-side lookup and subtraction).
-    register int rb = g_table00408450[*b];
+    // B18R14: register unsigned char rb (same-
+    // size diff; orig tail movzx edx,[edx] /
+    // movzx eax,[ecx] / movzx edx,table[edx] /
+    // movzx eax,table[eax] / sub eax,edx.  Plain
+    // uchar rb R2 and register int rb R13 both
+    // coloured a side into ecx; the boosted
+    // byte result should seat edx, leaving eax
+    // for the a-side lookup and subtraction).
+    register unsigned char rb = g_table00408450[*b];
     return g_table00408450[*a] - rb;
 }
 
@@ -2190,7 +2208,7 @@ void Free00410150(int p)
     // coloured base for the entry test only; i
     // ahead of count changes the allocator claim
     // order to base/i/count for edi/esi/ebx).
-    register void **base;
+    register int *base;
     register int i;
     register int count;
     // B18R7: whole body inside the if(base) block,
@@ -2219,7 +2237,15 @@ void Free00410150(int p)
     // the test and only then moved it to base;
     // with base live from entry it should claim
     // edi at the load itself).
-    base = (void **)p;
+    // B18R14: int* base/element (same-size diff;
+    // orig push edi / mov edi,[esp+8] / test edi
+    // / jz pop-ret / push ebx / mov ebx,[edi-4]
+    // / sub edi,4 / push esi / mov esi,1.  Every
+    // void** form coloured base for the entry
+    // test only; a scalar int* base live across
+    // both Helper calls should claim edi at the
+    // load itself).
+    base = (int *)p;
     if (!base) {
         return;
     }
@@ -2240,7 +2266,7 @@ void Free00410150(int p)
     // mov eax,[edi+esi*4] / test eax / jz next / push
     // eax / call / add esp,4 / inc esi / cmp esi,ebx
     // / jl loop -- pretest count<=i, bottom i<count).
-    count = (int)base[-1];
+    count = base[-1];
     base--;
     // B18R5: for-loop, element inline (same-size diff;
     // orig cmp ebx,esi / jle done pretest, loop mov
@@ -2269,9 +2295,9 @@ void Free00410150(int p)
         // call pins the eax load/test/push shape
         // and base in edi from entry).
         {
-            void *e = base[i];
+            int e = base[i];
             if (e) {
-                Helper004080D0(e);
+                Helper004080D0((void *)e);
             }
         }
         i++;
@@ -2280,7 +2306,7 @@ void Free00410150(int p)
     done:
         ;
     }
-    Helper004080D0(base);
+    Helper004080D0((void *)base);
     }
 }
 

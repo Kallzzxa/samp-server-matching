@@ -97,7 +97,13 @@ extern void Helper0040FCE0X(void *a, void *field);
 static __declspec(noinline) void *Helper0040FC60(void *a,
                                                  register void *p)
 {
-    void *aa = a;
+    // B18R14: volatile aa (orig EAX=a copied to EDI at
+    // 0x40fc60 entry, a dead after the copy, call site
+    // mov eax,edi, obj 32 vs orig 34; plain aa=a let
+    // VC7.1 coalesce a/aa into one callee-saved EDI
+    // parameter -- a volatile aa cannot coalesce, so a
+    // may take EAX and aa be reloaded per call).
+    void *volatile aa = a;
     // B18R8: shaped field-walking dummy body (mirrors the
     // real 0x40fc60 call pattern) but plain static without
     // noinline in this split TU: the shaped body was only
@@ -229,7 +235,11 @@ void Func0046D320(register char **out, int *rem,
         n = *r;
     }
     *r -= n;
-    int pad = width - n;
+    // B18R14: register pad (orig pad in ECX: mov ecx,
+    // [width] / sub ecx,eax, test ecx,ecx / jle, dec
+    // ecx in pad loop; plain pad scheduled the ECX
+    // seat/test differently, same size).
+    register int pad = width - n;
     if (n != 0) {
         // B18R5: register copy counter (orig push ebp /
         // mov ebp,eax in-loop, dec ebp / jnz).

@@ -287,10 +287,18 @@ void *Func00409340(register unsigned short *s)
     // order of the register local is the seat-priority
     // lever combined with the register parameter).
     // Predict same size, seats flip.
+    // B18R14: buf declared first (unassigned register),
+    // assigned at the malloc call (orig buf=edi mov
+    // edi,eax after malloc, len=ebx, s=ebp prolog load,
+    // cp=esi; R13 len-first with cp/buf initializer-born
+    // was same-size with seats flipped -- buf claiming
+    // edi by declaration order is the untried seat lever
+    // in this combination).  Predict same size, seats flip.
+    register void *buf;
     register int len;
     register int cp = Import004B205C() == 0;
     len = Import004B2058(cp, 0, s, -1, 0, 0, 0, 0);
-    register void *buf = Helper0049F654(len);
+    buf = Helper0049F654(len);
     if (!buf) {
         return 0;
     }

@@ -1015,15 +1015,16 @@ void CUnk0045D840::Wrap()
             e = (CElem0045D840 *)q.m_0[head - 1];
         }
         if (!e->m_0) {
+            // B18R14: register i declared/zeroed BEFORE
+            // the count guard and pp (orig mov edx,
+            // [esi+4] / xor edi,edi / inc edx / test /
+            // jle, lea ebx,[esi+0xd0] only inside; B18R13
+            // register i after pp inside the guard was
+            // 249 vs orig 251 -- exactly a push/pop
+            // pair, i never claimed edi).
+            register int i = 0;
             if (e->m_4 + 1 > 0) {
                 register void **pp = e->m_d0;
-                // B18R13: register inner counter i (orig
-                // xor edi,edi / inc edi in the loop tail,
-                // edi pushed with ebx/ebp/esi; B18R12
-                // pp-after-call with plain i was 249 vs
-                // orig 251 -- exactly a push/pop pair,
-                // i is the unseated callee-saved claimant).
-                register int i = 0;
                 do {
                     // B18R12: pp incremented after the
                     // call (orig push ebx / call / eax=
@@ -1698,7 +1699,13 @@ void CUnk00463B50::Wrap(unsigned char *src, int len, unsigned char *dst,
         // B18R10 compound h ^= h<<4 was same size
         // 261, byte diffs, al/dl roles swapped).
         unsigned char h = (unsigned char)ctx.m_8;
-        h = (unsigned char)((h << 4) ^ h);
+        // B18R14: xor operand order swapped, h first
+        // (orig mov al,[ctx.m_8] / mov dl,al / shl
+        // dl,4 / xor dl,al / mov [ebp],dl -- dl holds
+        // the shifted copy; B18R13 (h<<4)^h was same
+        // size 261, byte diffs, al/dl roles swapped.
+        // h^(h<<4) seats h in al as the first operand).
+        h = (unsigned char)(h ^ (h << 4));
         dst[0] = h;
     }
     // B18R12: final loop as while (orig eax=*out /
@@ -1779,7 +1786,13 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
     // reloaded per use).
     unsigned char *d = dst;
     hdr = d[0];
-    i = d[1] & 0xf;
+    // B18R14: pad narrowed through unsigned char
+    // (orig mov al,[ebx+1] / and al,0xf / movzx
+    // esi,al; B18R13 combined-check form was 255
+    // vs orig 254 -- the int & 0xf expression is
+    // the extra-byte suspect, the byte cast is
+    // the orig movzx shape).
+    i = (unsigned char)(d[1] & 0xf);
     {
         // R9: len decremented in place, -2 separate
         // (orig sub ebp,esi / lea eax,[ebp-2] /
