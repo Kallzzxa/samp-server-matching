@@ -1403,7 +1403,7 @@ int Func0049FA97(void *f, CPos0049FA97 *pos)
 #pragma intrinsic(strrchr)
 char *Func0049FB60(const char *s, int c)
 {
-    return strrchr(s, c);
+    return (char *)strrchr(s, c);
 }
 
 // 0x0049fbfc (__fclose_lk)
