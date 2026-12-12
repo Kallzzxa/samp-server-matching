@@ -696,7 +696,7 @@ int Func00405770(void *amx, void *nodep)
     if (size > 0) {
         if (node->m_10)
             size <<= 2;
-        Helper00403100(amx, node->m_8, (int *)&nodep);
+        Helper00403100(amx, node->m_8, (int **)&nodep);
         buf = (char *)_alloca(size);
         if (buf && nodep) {
             if (node->m_10) {
