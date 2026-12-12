@@ -88,19 +88,19 @@ void Func004A1DFC(int v)
 }
 
 // 0x004ab880 (__statfp) / 0x004ab88b (__clrfp)
-extern "C" unsigned int _statusfp(void);
-extern "C" unsigned int _clearfp(void);
-#pragma intrinsic(_statusfp)
-#pragma intrinsic(_clearfp)
+extern "C" unsigned int _status87(void);
+extern "C" unsigned int _clear87(void);
+#pragma intrinsic(_status87)
+#pragma intrinsic(_clear87)
 
 extern "C" unsigned int _statfp(void)
 {
-    return _statusfp();
+    return _status87();
 }
 
 extern "C" unsigned int _clrfp(void)
 {
-    return _clearfp();
+    return _clear87();
 }
 
 // 0x004ac4de (___crtInitCritSecNoSpinCount)
@@ -115,14 +115,13 @@ extern "C" int __stdcall __crtInitCritSecNoSpinCount(void *p, int spin)
 
 // 0x004a9f3d (__security_check_cookie, fastcall cookie in ecx)
 extern unsigned int g_004EC7B4;
-extern void Helper004A9F0C();
+extern __declspec(noreturn) void Helper004A9F0C();
 
 void __fastcall Func004A9F3D(unsigned int cookie)
 {
-    if (cookie == g_004EC7B4) {
-        return;
+    if (cookie != g_004EC7B4) {
+        Helper004A9F0C();
     }
-    Helper004A9F0C();
 }
 
 // 0x004a39ba (__unlock)
@@ -247,13 +246,14 @@ extern "C" void *CreateFrameInfo(void *frame, void *exc)
 // 0x004a1db8 (__itoa; xtoa takes value in eax, buffer in ecx,
 // radix/is_neg on the stack, caller cleans)
 struct CXtoa23 {
-    void __cdecl Method(int radix, int neg);
+    void Method(int radix, int neg);
 };
 
 #pragma optimize("y", off)
 extern "C" char *_itoa(int val, char *buf, int radix)
 {
-    if (radix == 10 && val < 0) {
+    int v = val;
+    if (radix == 10 && v < 0) {
         ((CXtoa23 *)buf)->Method(10, 1);
     } else {
         ((CXtoa23 *)buf)->Method(radix, 0);
@@ -277,7 +277,7 @@ extern "C" int _errcode(unsigned char c)
     if (c & 1) {
         return 3;
     }
-    return (c & 2) << 1;
+    return ((int)c & 2) << 1;
 }
 
 // 0x004af94f (___shr_12) / 0x004af921 (___shl_12)
@@ -285,20 +285,22 @@ extern "C" void __shr_12(unsigned int *p)
 {
     unsigned int hi = p[2];
     unsigned int mid = p[1];
-    p[1] = (mid >> 1) | (hi << 31);
-    unsigned int lo = p[0];
-    p[0] = (lo >> 1) | (mid << 31);
+    p[1] = (hi << 31) | (mid >> 1);
+    unsigned int nlo = (mid << 31) | (p[0] >> 1);
     p[2] = hi >> 1;
+    p[0] = nlo;
 }
 
 extern "C" void __shl_12(unsigned int *p)
 {
     unsigned int lo = p[0];
-    p[0] = lo << 1;
     unsigned int mid = p[1];
-    p[1] = (mid << 1) | (lo >> 31);
+    p[0] = lo + lo;
+    unsigned int nmid = (mid + mid) | (lo >> 31);
     unsigned int hi = p[2];
-    p[2] = (hi << 1) | (mid >> 31);
+    unsigned int nhi = (hi << 1) | (mid >> 31);
+    p[1] = nmid;
+    p[2] = nhi;
 }
 
 // 0x004a24dd (__isnan)
@@ -313,7 +315,10 @@ extern "C" int _isnan(double x)
             return 1;
         }
     }
-    return (short)w == 0x7ff8;
+    if ((short)w == 0x7ff8) {
+        return 1;
+    }
+    return 0;
 }
 
 // 0x004af506 (_mbtowc)
@@ -369,7 +374,7 @@ extern char g_sz004C05FC[];
 extern __declspec(dllimport) void *__stdcall Import004B21C8(const char *s);
 extern __declspec(dllimport) void *__stdcall Import004B20AC(void *mod,
                                                             const char *s);
-extern __declspec(dllimport) void __stdcall Import004B21C4(int code);
+extern __declspec(dllimport) __declspec(noreturn) void __stdcall Import004B21C4(int code);
 
 extern "C" void __crtExitProcess(int code)
 {
@@ -489,8 +494,8 @@ extern char *g_0051C91C;
 extern "C" void *__sbh_find_block(void *p)
 {
     int n = g_0051C918;
+    char *end = g_0051C91C + n * 20;
     char *q = g_0051C91C;
-    char *end = q + n * 20;
     while (q < end) {
         if ((unsigned int)((char *)p - *(char **)(q + 12)) < 0x100000) {
             return q;
@@ -504,7 +509,7 @@ extern "C" void *__sbh_find_block(void *p)
 extern void (*g_004EC0B0)();
 extern void Helper004A33DE(int n);
 extern void Helper004A5935(void *p);
-extern __declspec(dllimport) void __stdcall Import004B21B8(unsigned int code);
+extern __declspec(dllimport) __declspec(noreturn) void __stdcall Import004B21B8(unsigned int code);
 
 extern "C" void _endthreadex(unsigned int code)
 {
