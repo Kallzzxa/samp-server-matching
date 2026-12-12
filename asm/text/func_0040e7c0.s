@@ -38,3 +38,10 @@
 0040e820  75 e3                    JNZ 0x0040e805
 0040e822  b8 01 00 00 00           MOV EAX,0x1
 0040e827  c3                       RET
+; COMDAT tail: 79 bytes (jump table/funclet) from original .text
+; immediately after the inventory range; verified batch 17.
+0040e828  08 e8 40 00 f6 e7 40 00 fb e7 40 00 22 e8 40 00 
+0040e838  11 e8 40 00 05 e8 40 00 00 05 05 05 05 05 05 05 
+0040e848  05 05 05 05 05 05 05 05 05 05 05 05 05 05 05 05 
+0040e858  05 05 05 05 05 05 05 05 05 05 05 01 02 03 05 05 
+0040e868  05 05 05 05 05 05 05 05 05 05 05 05 05 05 05 

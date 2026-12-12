@@ -11,6 +11,14 @@
 // convention); comments give the probable RakNet meaning. It is NOT
 // yet verified byte-identical in CI.
 //
+// Round-6 (obj 4764 vs orig 4780): disconnect tests are
+// !Method0045D440()/!Method0045D4E0() (orig jz to the disconnect
+// block at 0x58c8c/0x58ca1, source had them positive); Huffman
+// path stores (bits+7)>>3 in a slot reused for the growth compare
+// (orig [esp+0x34] at 0x58edb/0x58f87) and re-evaluates
+// (bs.m_0+7)>>3 for the memcpy count (orig reload at 0x58f11)
+// instead of caching compressedBytes; compressedBits and pong
+// slot tests are unsigned (orig test/jbe at 0x58f05/0x592e1).
 // Round-5 (obj 4757 vs orig 4780, frame 0x91c vs 0x914):
 // orig-proven shapes restored: requested-connection next-time
 // is unsigned (cmp/jae at 0x20d, obj had signed jge); GetTimeMS
@@ -477,9 +485,9 @@ bool CRakPeer::RunUpdateCycle()
 
         if (remote->m_10.Method0045B280() ||
             ((remote->m_cb0 == 1 || remote->m_cb0 == 2) &&
-             remote->m_10.Method0045D440()) ||
+             !remote->m_10.Method0045D440()) ||
             (remote->m_cb0 == 3 &&
-             remote->m_10.Method0045D4E0()) ||
+             !remote->m_10.Method0045D4E0()) ||
             ((remote->m_cb0 == 4 || remote->m_cb0 == 5 ||
               remote->m_cb0 == 6 || remote->m_cb0 == 7) &&
              currentTimeMS > (unsigned int)remote->m_898 &&
@@ -548,20 +556,20 @@ bool CRakPeer::RunUpdateCycle()
                 // Huffman decompression.
                 CBitStream bs(1492);
                 bs.Reset();
-                bs.Method0044E070(data, (bits + 7) >> 3);
+                int origBytes = (bits + 7) >> 3;
+                bs.Method0044E070(data, origBytes);
                 int compressedBits = bs.m_0;
-                int compressedBytes = (compressedBits + 7) >> 3;
-                m_7e8 += compressedBytes;
-                if (compressedBits > 0) {
-                    char *buf =
-                        (char *)Helper004A12F1(compressedBytes);
-                    memcpy(buf, bs.m_c, compressedBytes);
+                m_7e8 += (compressedBits + 7) >> 3;
+                if ((unsigned int)compressedBits > 0) {
+                    char *buf = (char *)Helper004A12F1(
+                        (compressedBits + 7) >> 3);
+                    memcpy(buf, bs.m_c, (bs.m_0 + 7) >> 3);
                     bs.Reset();
                     m_7dc->Decode(buf, compressedBits, &bs);
                     m_7f0 += (bs.m_0 + 7) >> 3;
                     Helper004A1368(buf);
                     bytes = (bs.m_0 + 7) >> 3;
-                    if (bytes > (bits + 7) >> 3) {
+                    if (bytes > origBytes) {
                         if (data)
                             Helper004A1368(data);
                         data = (char *)Helper004A12F1(bytes);
@@ -633,7 +641,7 @@ bool CRakPeer::RunUpdateCycle()
                 currentTimeMS = (unsigned int)(time / 1000);
                 int elapsed = currentTimeMS > sendTime
                     ? currentTimeMS - sendTime : 0;
-                if (remote->m_74c[remote->m_774].m_0 == 0 ||
+                if (!((unsigned int)remote->m_74c[remote->m_774].m_0 > 0) ||
                     ((unsigned int)elapsed <
                          (unsigned int)remote->m_74c[remote->m_774].m_0 * 3 &&
                      (unsigned int)elapsed < 1200)) {

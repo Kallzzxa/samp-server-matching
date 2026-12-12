@@ -118,36 +118,46 @@ int Func004A17F2()
 // shared __NLG_Notify tail at 0x004a1828 (eax/ebp also live).
 extern char g_004EC0D0[];
 
-// Shaped dummy for the shared __NLG_Notify tail: dest live across
-// a call (callee-saved candidate, orig ebx), code live too; the
-// tail call from Func004A1815 then needs push ebx (save) /
-// push ecx (code) / mov ebx,dest / jmp if dest lands in ebx.
+// Shaped dummy for the shared __NLG_Notify tail: orig is
+// push ebx / push ecx / mov ebx,dest / jmp tail (tail pops
+// ecx/ebx, ret 4). Model the tail as a noreturn static stdcall
+// dummy with dest as the register argument and code as the one
+// stack argument (ret 4); a second live value (a) is used first
+// so dest may take the second callee-saved register (ebx, not
+// the esi a lone live dest got). Noreturn should turn the call
+// into the tail jmp with no pop/ret in Func004A1815.
 #pragma optimize("t", on)
-__declspec(noinline) static void __stdcall Helper004A1828S(int code, void *dest)
+__declspec(noreturn) static void __stdcall Helper004A1828S(void *dest,
+                                                           int code)
 {
+    int a = code + 1;
+    Helper004A39BA(a);
+    Helper004A39BA((int)dest);
+    Helper004A39BA(a);
     Helper004A39BA((int)dest);
     Helper004A39BA(code);
-    Helper004A39BA((int)dest);
 }
 #pragma optimize("s", on)
 
 void __fastcall Func004A1815(int code)
 {
-    Helper004A1828S(code, g_004EC0D0);
+    Helper004A1828S(g_004EC0D0, code);
 }
 
 // ---- 0x004a184a (__ArrayUnwind) ----
 // Gap funclet evidence: filter checks the C++ EH magic
 // (0xe06d7363) and calls terminate() on a C++ exception, otherwise
-// continues the search; handler swallows. That is the VC7.1
-// codegen for a throw() function, not __try/__finally: the
-// __try/__finally form gave frame push 8 plus a call to an empty
-// outlined __finally funclet (obj 53 vs orig 47, loop body exact);
-// throw() should give frame push 0x14, no funclet call, and the
-// terminate filter in the gap after the ret (asm extension
-// candidate). Callers use the Helper004A184A declaration above,
-// so matched eh_vector iterators are unaffected.
-#pragma optimize("t", on)
+// continues the search; handler jumps to the exit. That is the
+// VC7.1 codegen for a throw() function, not __try/__finally.
+// Round: throw() under /Ot produced NO SEH frame at all (obj 48,
+// register loop); the CRT original is /Os-shaped (dec [ebp+0x10],
+// ptr/count in their stack slots), so drop the /Ot wrapper and
+// keep the file-default /Os. Expected COMDAT span is the whole
+// 0x004a184a-0x004a18a8 range (94 bytes incl. filter/handler);
+// the asm inventory currently lists only the 47-byte body, so an
+// asm tail extension is needed to judge it. Callers use the
+// Helper004A184A declaration above, so matched eh_vector
+// iterators are unaffected.
 void __stdcall Func004A184A(void *ptr, unsigned int size, int count,
                             Dtor36 dtor) throw()
 {
@@ -156,7 +166,6 @@ void __stdcall Func004A184A(void *ptr, unsigned int size, int count,
         dtor(ptr);
     }
 }
-#pragma optimize("s", on)
 
 // ---- 0x004a18a8 (`eh_vector_destructor_iterator') ----
 void __stdcall Func004A18A8(void *ptr, unsigned int size, int count,
@@ -228,10 +237,11 @@ void CFrame36::Func004A1952()
 // optimize("y", on) on top was still unverified -- try that
 // combination here (frame-pointer omission kept, global opt off
 // should stop the tail-jmp merge without a frame).
-// Round: /Os only (g-off forced the ebp frame, obj 10) plus a
-// variadic callee declaration (caller cleanup may block the
-// tail-jmp merge without a frame).
-#pragma optimize("s", on)
+// Round: /Os+g-off+y-on still forced the ebp frame (obj 10:
+// push ebp/mov ebp,esp/call/pop ebp/ret). Try /Ot+g-off+y-on:
+// global-opt off should stop the tail-jmp merge, frame-pointer
+// omission should keep the frame out under /Ot.
+#pragma optimize("t", on)
 #pragma optimize("g", off)
 #pragma optimize("y", on)
 __declspec(noinline) void Func004A1D62()
@@ -397,25 +407,26 @@ double Func004A271D(double x)
 // Original compares [ebp+0x10] against edi, plain ret: parent
 // frame + register cur. Closest producible form is the static
 // register-arg shape (frame/cur in eax/ecx, plain ret, direct
-// cmp), same 14 bytes; member+stack-arg form was 20 bytes with
-// ret 4. Mangling becomes ?Func004A293E@@YAXPAX0@Z (units.csv
-// row change required).
+// cmp), same 14 bytes. Round: the g-off/y-on pragmas forced an
+// ebp frame and stack args (obj 26); plain /Ot static form only.
 #pragma optimize("t", on)
-#pragma optimize("g", off)
-#pragma optimize("y", on)
 __declspec(noinline) static void Func004A293E(void *frame, void *cur)
 {
     if (((void **)frame)[4] != cur) {
         Helper004A39BA(8);
     }
 }
-#pragma optimize("g", on)
 
 // ---- 0x004afe51 (__finally funclet: unlock(ecx) if changed) ----
-// Original compares [ebp-0x1c] against ecx: static frame pointer
-// in eax, cur as second register argument in ecx.
+// Original compares [ebp-0x1c] against ecx and pushes ecx.
+// Round: (frame,cur) order gave cmp [ecx-0x1c],eax / push eax
+// (frame took ecx, cur took eax -- reverse of canonical), so
+// swap the parameter order to (cur,frame); if the assignment is
+// order-driven this yields cmp [eax-0x1c],ecx / push ecx, leaving
+// only the ebp-vs-eax base encoding. Mangling becomes
+// ?Func004AFE51@@YAXHPAX@Z (units.csv row change required).
 #pragma optimize("t", on)
-__declspec(noinline) static void Func004AFE51(void *frame, int cur)
+__declspec(noinline) static void Func004AFE51(int cur, void *frame)
 {
     if (((int *)frame)[-7] != cur) {
         Helper004A39BA(cur);
@@ -475,18 +486,25 @@ void Func004A3AA0(void **frame, int frameSize, void *scopeTable)
 }
 
 // ---- 0x004a68f0 (tail into _open core at 0x004a6965, arg in edi) ----
-// Shaped dummy for the _open core entry: p live across two calls
-// and returned, so the static convention may assign p to a
-// callee-saved register (orig edi); the cdecl wrapper then needs
-// push edi / mov edi,[esp+8] / jmp dummy.
+// Shaped dummy for the _open core entry: orig is push edi /
+// mov edi,[esp+8] / jmp core. Previous dummy (p live across
+// calls, returned) gave push esi / mov esi,[esp+8] / call /
+// pop esi / ret (obj 12). Round: noreturn dummy (tail jmp, no
+// pop/ret) plus a third live value so p may take edi instead
+// of esi.
 #pragma optimize("t", on)
-__declspec(noinline) static int __stdcall Helper004A6965S(void *p)
+__declspec(noreturn) static int __stdcall Helper004A6965S(void *p)
 {
     int a = (int)p + 1;
     int b = (int)p + 2;
+    int c = (int)p + 3;
     Helper004A39BA(a);
-    Helper004A39BA((int)p);
     Helper004A39BA(b);
+    Helper004A39BA(c);
+    Helper004A39BA((int)p);
+    Helper004A39BA(a);
+    Helper004A39BA(b);
+    Helper004A39BA(c);
     return (int)p;
 }
 #pragma optimize("s", on)
@@ -499,21 +517,31 @@ int Func004A68F0(void *p)
 // ---- 0x004a6e53 (_sopen) ----
 // Callee __tsopen_lk (0x004a6b6c) takes shflag in ecx, five stack
 // args (&flag, &fh, name, oflag, pmode), caller cleanup
-// (add esp,0x14). Variadic member form pushed shflag as a sixth
-// stack arg (add esp,0x18) -- prefix otherwise exact; MSVC also
-// ignores __fastcall on variadic functions. Closest producible
-// shape: static shaped dummy with dead eax/edx params, shflag as
-// the ecx register arg, real args on the stack, variadic tail
-// forcing caller cleanup. Dummy body mirrors the callee's use of
-// shflag/flag/fh/name/oflag/pmode so the dead params get no
-// call-site setup.
-// Variadic member with this = shflag: ecx = shflag, five stack
-// args, caller cleanup add esp,0x14. Locals fh/flag/r declared
-// in this order for fh=[ebp-0x20], flag=[ebp-0x1c], r=[ebp-0x24].
-struct CSopen36 {
-    int __fastcall Call(int *flag, int *fh, const char *name, int oflag,
-                        int pmode, ...);
-};
+// (add esp,0x14), plain ret. Variadic member form pushed shflag
+// as a sixth stack arg (add esp,0x18) -- body otherwise exact,
+// and the COMDAT already contains the __finally funclet after
+// the ret byte-identical to 0x004a6e98, so the judged span
+// should be 0x004a6e53-0x004a6ea8 (85 bytes, asm extension).
+// Round: static shaped dummy for the callee -- dead eax/edx
+// params around shflag so shflag takes ecx, the five real args
+// stay on the stack, plain ret gives add esp,0x14. Dummy body
+// dereferences shflag like a this pointer and uses every stack
+// arg; the dead params are unused so they should get no
+// call-site setup. Locals fh/flag/r declared in this order for
+// fh=[ebp-0x20], flag=[ebp-0x1c], r=[ebp-0x24].
+#pragma optimize("t", on)
+__declspec(noinline) static int Helper004A6B6CS(int dummyEax, int shflag,
+                                                int dummyEdx, int *flag,
+                                                int *fh, const char *name,
+                                                int oflag, int pmode)
+{
+    (void)dummyEax;
+    (void)dummyEdx;
+    *flag = ((CFile36 *)shflag)->m_4 + oflag;
+    *fh = pmode + name[0];
+    return *flag + *fh;
+}
+#pragma optimize("s", on)
 
 extern "C" int _sopen(const char *name, int oflag, int shflag, int pmode)
 {
@@ -521,8 +549,8 @@ extern "C" int _sopen(const char *name, int oflag, int shflag, int pmode)
     int flag = 0;
     int r;
     __try {
-        r = ((CSopen36 *)shflag)->Call(&flag, &fh, name, oflag,
-                                       pmode);
+        r = Helper004A6B6CS(0, shflag, 0, &flag, &fh, name, oflag,
+                            pmode);
     } __finally {
         if (flag) {
             Helper004AC340(fh);
@@ -550,8 +578,16 @@ __declspec(noinline) static double Func004A7A10(double x, double y)
 #pragma optimize("y", on)
 
 // ---- 0x004a8940 (__startTwoArgErrorHandling entry) ----
-// Original stores eax and two stack args into the frame built by
-// __startOneArgErrorHandling and jumps into its middle (0x004a8960).
+// Original: push ebp / mov ebp,esp / add esp,-0x20 /
+// mov [ebp-0x20],eax / mov eax,[ebp+0x18] / mov [ebp-0x10],eax /
+// mov eax,[ebp+0x1c] / mov [ebp-0xc],eax / jmp 0x004a8960.
+// Code arrives in eax and the two stored stack args sit at
+// +0x18/+0x1c (four stack slots before them), so model it as a
+// static register-arg function: code=eax, dead ecx/edx params,
+// four dead stack params, then a/b. Mangling becomes
+// ?Func004A8940@@YAHHHHHHHHPAX0@Z (return H + 7 int params +
+// PAX + 0; units.csv row change required). Anchor at the bottom
+// keeps the static emitted.
 extern int Helper004A8957(int code, int arg);
 extern __declspec(noreturn) int Helper004A8960();
 
@@ -563,10 +599,19 @@ struct CFrame8940 {
     char _pad2[8];
 };
 
+#pragma optimize("t", on)
 #pragma optimize("y", off)
-int Func004A8940(int code, int arg, void *a, void *b)
+__declspec(noinline) static int Func004A8940(int code, int dummyEcx,
+                                              int dummyEdx, int s1,
+                                              int s2, int s3, int s4,
+                                              void *a, void *b)
 {
-    (void)arg;
+    (void)dummyEcx;
+    (void)dummyEdx;
+    (void)s1;
+    (void)s2;
+    (void)s3;
+    (void)s4;
     volatile CFrame8940 frame;
     frame.m_0 = (void *)code;
     frame.m_10 = a;
@@ -674,6 +719,9 @@ struct CFuncInfo36 {
     CUnwindEntry36 *m_8;
 };
 
+extern "C" void *_exception_info(void);
+extern int Helper004A95FD(void *pExcInfo);
+
 void Func004A961B(CReg36 *pEstablisher, void *pThrow,
                   CFuncInfo36 *pFuncInfo, int targetState)
 {
@@ -681,11 +729,17 @@ void Func004A961B(CReg36 *pEstablisher, void *pThrow,
     // [ebp-0x1c], nextState at [ebp-0x20]; pFuncInfo goes to edi
     // inside the outer __try, the unwind entry is recomputed
     // from state (eax = state*8 kept for the action reload
-    // push [ecx+eax+4]), and the loop-bottom block in the gap
-    // (mov [ebp-0x1c],esi; jmp cmp) is the inner __finally
-    // assigning state = nextState. Previous form had funcInfo
-    // and entry locals (frame push 0x14) and an empty inner
-    // __finally (extra funclet call + register restore block).
+    // push [ecx+eax+4]). Gap evidence (bytes between the listed
+    // body blocks): the inner block is __try/__except, not
+    // __finally -- filter at 0x004a968e is
+    // mov eax,[ebp-0x14] / call 0x004a95fd / ret, handler at
+    // 0x004a9697 restores esp/state/edi/ebx, reloads
+    // esi=nextState and falls into the loop-bottom
+    // mov [ebp-0x1c],esi / jmp cmp. The outer __finally funclet
+    // at 0x004a96ce decrements only if the counter is > 0 (two
+    // _getptd calls). Judged span should be the contiguous
+    // 0x004a961b-0x004a96e9 (206 bytes incl. filter/handler/
+    // finally funclets; asm extension needed).
     (void)pThrow;
     int nextState;
     int state = pEstablisher->m_8;
@@ -709,12 +763,15 @@ void Func004A961B(CReg36 *pEstablisher, void *pThrow,
                             ->m_4,
                         pEstablisher, 0x103);
                 }
-            } __finally {
+            } __except (Helper004A95FD(_exception_info())) {
                 state = nextState;
             }
+            state = nextState;
         }
     } __finally {
-        Helper004A577D()->m_84--;
+        if (Helper004A577D()->m_84 > 0) {
+            Helper004A577D()->m_84--;
+        }
     }
     if (state != targetState) {
         Helper004A9E8D();
@@ -755,9 +812,43 @@ void Func004A96E9(CExcept36 *pExcept, unsigned char flag)
 }
 
 // ---- 0x004a974d (CallCatchBlock, establisher in ecx) ----
+// Gap evidence: state 0 (outer __finally) then state 1 (inner
+// __except) around the catch call, jmp to the finally exit;
+// filter at 0x004a97d8 checks the exception record (magic,
+// m_10==3, m_14 magic, m_1c==0) into a temp local; handler at
+// 0x004a9827 computes the target state from b (pFuncInfo:
+// m_8 unwind map, m_c count, m_10 try map of 20-byte entries)
+// and pCatch->m_8, calls FrameUnwindToState(pCatch,0,b,state),
+// result=0. Frame push 0x40, locals result=[ebp-0x20],
+// savedCatch=[ebp-0x38], frameInfo=[ebp-0x3c], saved7c=-0x40,
+// saved80=-0x44, flag=-0x48, frameBuf=[ebp-0x50]. Member form
+// keeps ecx+ /Os body; only ret 0x18 vs orig plain ret remains
+// (static form would need /Ot, breaking the /Os cleanups).
+// Judged span should be contiguous 0x004a974d-0x004a9911 incl.
+// filter/handler/finally funclet (asm extension; the 0x004a98a2
+// unit then duplicates the finally funclet body).
 struct CUnk004A974D {
     void *Wrap(CExcept36 *pExcept, void *pCatch, int a, void *b,
                void *c, int d);
+};
+
+struct CExcPtrs36 {
+    CExcept36 *m_0;
+};
+
+struct CFuncInfo974D {
+    char _pad[4];
+    int m_4;
+    void *m_8;
+    int m_c;
+    void *m_10;
+};
+
+struct CTryEntry974D {
+    int m_0;
+    int m_4;
+    int m_8;
+    char _pad[8];
 };
 
 void *CUnk004A974D::Wrap(CExcept36 *pExcept, void *pCatch, int a,
@@ -768,17 +859,50 @@ void *CUnk004A974D::Wrap(CExcept36 *pExcept, void *pCatch, int a,
     void *saved80;
     void *saved7c;
     void *frameInfo;
-    void *savedCatch = *(void **)((char *)pCatch - 4);
-    volatile char pad36[0x10];
+    void *savedCatch;
     void *result = this;
+    savedCatch = *(void **)((char *)pCatch - 4);
     frameInfo = Helper004A165A(frameBuf, pExcept->m_18);
     saved7c = Helper004A577D()->m_7c;
     saved80 = Helper004A577D()->m_80;
-    (void)pad36;
     Helper004A577D()->m_7c = pExcept;
     Helper004A577D()->m_80 = (void *)a;
     __try {
-        result = Helper004A16EF(pCatch, b, this, c, d);
+        __try {
+            result = Helper004A16EF(pCatch, b, this, c, d);
+        } __except (((CExcPtrs36 *)_exception_info())->m_0->m_0 ==
+                        (int)0xe06d7363 &&
+                    ((CExcPtrs36 *)_exception_info())->m_0->m_10 ==
+                        3 &&
+                    (((CExcPtrs36 *)_exception_info())->m_0->m_14 ==
+                         0x19930520 ||
+                     ((CExcPtrs36 *)_exception_info())->m_0->m_14 ==
+                         0x19930521) &&
+                    ((CExcPtrs36 *)_exception_info())->m_0->m_1c ==
+                        0) {
+            int idx;
+            void *unwind;
+            void *tryMap;
+            int state;
+            CFuncInfo974D *fi = (CFuncInfo974D *)b;
+            unwind = fi->m_8;
+            state = ((CReg36 *)pCatch)->m_8;
+            tryMap = fi->m_10;
+            idx = 0;
+            while ((unsigned int)idx < (unsigned int)fi->m_c) {
+                CTryEntry974D *entry =
+                    (CTryEntry974D *)((char *)tryMap + idx * 20);
+                if (state > entry->m_4 && state <= entry->m_8) {
+                    state = entry->m_4 + 1;
+                    state = ((int *)unwind)[state * 2];
+                    break;
+                }
+                idx++;
+            }
+            Func004A961B((CReg36 *)pCatch, 0, (CFuncInfo36 *)b,
+                         state);
+            result = 0;
+        }
     } __finally {
         *(void **)((char *)pCatch - 4) = savedCatch;
         Helper004A16A3(frameInfo);
@@ -931,7 +1055,7 @@ void CAnchor36::Ecx()
 // push ecx shape (orig base ebp, cur ecx)
 void CAnchor36::Afe51(void *frame)
 {
-    Func004AFE51(frame, (int)this);
+    Func004AFE51((int)this, frame);
     Helper004A39BA((int)this);
 }
 
@@ -1016,4 +1140,11 @@ int AnchorSmallfuncs36(double *x, int n)
     *x = Func004A2700(*x);
     *x = Func004A7A10(*x, *x);
     return Func004A89CC(n) + n;
+}
+
+// 8940: full pass-through anchor (no constant args)
+int Anchor8940(int code, int d1, int d2, int s1, int s2, int s3,
+               int s4, void *a, void *b)
+{
+    return Func004A8940(code, d1, d2, s1, s2, s3, s4, a, b);
 }

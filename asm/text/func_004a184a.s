@@ -13,3 +13,8 @@
 004a186d  83 4d fc ff              OR dword ptr [EBP + -0x4],0xffffffff
 004a1871  e8 65 22 00 00           CALL 0x004a3adb
 004a1876  c2 10 00                 RET 0x10
+; COMDAT tail: 47 bytes (jump table/funclet) from original .text
+; immediately after the inventory range; verified batch 17.
+004a1879  8b 45 ec 89 45 e4 8b 45 e4 8b 00 89 45 e0 8b 45 
+004a1889  e0 81 38 63 73 6d e0 74 10 c7 45 dc 00 00 00 00 
+004a1899  8b 45 dc c3 8b 65 e8 eb cb e8 b1 85 00 00 cc 

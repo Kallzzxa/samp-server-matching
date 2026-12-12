@@ -420,8 +420,8 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
         unsigned short w;
         char _pad[2];
     } v;
-    CSub421B *sub4 = g421_004FC438->m_4;
-    sub4->Method0046B480(m_2d53, a, b);
+    // Batch 17: no sub4 local (original loads m_4 into ecx).
+    g421_004FC438->m_4->Method0046B480(m_2d53, a, b);
     if (g421_004FC438->m_0)
         g421_004FC438->m_0->Method0046E120(m_2d53, a, b);
     v.w = m_2d53;
@@ -939,8 +939,11 @@ void CUnk00487040::Wrap422(CDriver422 *src, int a2)
     m_2d55 = 1;
     CBlock422 local;
     Convert422(&m_2d11, &local);
-    if ((m_2d21 = (float)atan2(-local.m_10, local.m_14) *
-                  g422_004BB33C) < g422_004B2700)
+    // Batch 17: assignment as its own statement -- original
+    // keeps the angle on the FPU stack (fcom const; fst m_2d21)
+    // instead of fstp + fld reload for the comparison.
+    m_2d21 = (float)atan2(-local.m_10, local.m_14) * g422_004BB33C;
+    if (m_2d21 < g422_004B2700)
         m_2d21 += g422_004BB338;
     else if (m_2d21 >= g422_004BB338)
         m_2d21 -= g422_004BB338;
@@ -1132,7 +1135,10 @@ void CUnk00487550::Wrap422(CPass422 *src)
         // between the two ushort stores.
         unsigned char b4 = m_pass.m_4;
         unsigned char b5 = m_pass.m_5;
-        unsigned char b3 = m_pass.m_3;
+        // Batch 17: int local widens via xor+mov8 (original
+        // 33 c0 8a 46 69); unsigned char local gave movzx and
+        // an early slot store.
+        int b3 = m_pass.m_3;
         m_2d09 = (float)b4;
         m_2d0d = (float)b5;
         Set422_00484290(b3 & ~0xc0);
@@ -1262,8 +1268,9 @@ void CUnk00487A50::Wrap422(float a)
             // Round 4: global assignment inside the conversion
             // (mov ecx,[m_30a8]; fld; push; mov [g],ecx; _ftol);
             // CByte struct write temp (low slot byte).
-            g422_004FC414 = m_30a8;
-            int t = (int)m_30a8;
+            // Batch 17: assignment inside the conversion --
+            // original fld m_30a8; push edi; mov [g],ecx; ftol.
+            int t = (int)(g422_004FC414 = m_30a8);
             CBit422 bs;
             CByte422 y;
             y.m_0 = (unsigned char)(t / 60);
@@ -1545,7 +1552,7 @@ void CUnk004884A0::Wrap(int)
     // (push file / m_8 = 0 / m_0 = 0 / call / m_4 = 0).
     // Round 3: volatile file local forces its stack slot
     // (extra dword below bs, frame sub 0x11c).
-    void *volatile file;
+    void *file; // Batch 17: plain local (volatile added slot traffic)
     int chunk = g423_004FC438->m_40->m_vt->m_10c(g423_004FC438->m_40) - 0x28;
     // Early return: je into the body, dtor + jmp epilogue on
     // the fallthrough, body ends with dtor + pop ebx.
@@ -1746,10 +1753,25 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     m_6a = 0xffff;
     m_a6 = 1000.0f;
     m_aa = 0;
-    // Round 2: index loop (unrolled byte stores interleaved
-    // with the surrounding scalar stores in original order).
-    for (int i = 0; i < 16; i++)
-        m_ef[i] = 0xff;
+    // Batch 17: sixteen individual byte stores like the
+    // matched-shape reset 0x489790 (f1,f3,f4,f2,ef,f0,f5..fe);
+    // the index loop collapsed to unaligned dword stores.
+    m_ef[0] = 0xff;
+    m_ef[1] = 0xff;
+    m_ef[2] = 0xff;
+    m_ef[3] = 0xff;
+    m_ef[4] = 0xff;
+    m_ef[5] = 0xff;
+    m_ef[6] = 0xff;
+    m_ef[7] = 0xff;
+    m_ef[8] = 0xff;
+    m_ef[9] = 0xff;
+    m_ef[10] = 0xff;
+    m_ef[11] = 0xff;
+    m_ef[12] = 0xff;
+    m_ef[13] = 0xff;
+    m_ef[14] = 0xff;
+    m_ef[15] = 0xff;
     m_ae = 0;
     m_b2 = 0;
     m_b3 = 0;
@@ -1851,8 +1873,8 @@ void CUnk00489790::Wrap()
     m_ef[15] = (unsigned char)neg;
     CSubC423 *p8 = g423_004FC438->m_8;
     if (p8) {
-        int id = m_64;
-        p8->Method423_00465E40(id);
+        // Batch 17: m_64 direct to ushort param (xor+mov16).
+        p8->Method423_00465E40(m_64);
     }
     CSubB423 *p4 = g423_004FC438->m_4;
     if (p4 && g423_004FC438->m_0) {
@@ -1899,8 +1921,8 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     v.y.m_0 = m_b3;
     bs.Write423((char *)&v.y, 8, 1);
     if ((unsigned short)to != 0xffff) {
-        CSubB423 *p4 = g423_004FC438->m_4;
         CSubA423 *p0 = g423_004FC438->m_0;
+        CSubB423 *p4 = g423_004FC438->m_4;
         if (p0 && p4) {
             p4->Method423_0046C640(m_64, (unsigned short)to);
             p0->Method423_0046F150(m_64, (unsigned short)to);
@@ -1919,11 +1941,11 @@ struct CUnk00489FC0 {
     unsigned char m_82;
     char _pad83[0x34];
     unsigned char m_b7[0x17];
-    int Wrap(int to, int model);
+    bool Wrap(int to, int model); // Batch 17: bool return (xor al/mov al,1)
 };
 #pragma pack(pop)
 
-int CUnk00489FC0::Wrap(int to, int model)
+bool CUnk00489FC0::Wrap(int to, int model)
 {
     if ((unsigned short)model < 1000 || (unsigned short)model > 1193)
         return 0;
@@ -2089,7 +2111,7 @@ void CUnk0048A4C0::Method0048A4C0(int id, int a, int b)
     {
         CBit424 bs;
         unsigned short saved = m_64;
-        int v = id16;
+        int v = id; // Batch 17: full dword store of ebp, not movzx id16
         bs.Write((char *)&v, 0x10, 1);
         v = 3;
         bs.Write((char *)&v, 0x20, 1);
@@ -2180,7 +2202,7 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
         // Round 2: sequential independent adds (original
         // add [p+0x54] forms, no folded constants).
         if (numHashBytes > 2)
-            EU424(p, 0x54) += 0x400;
+            EU424(p, 0x54) = 0x400; // Batch 17: mov imm, not add
         if (numHashBytes > 3)
             EU424(p, 0x54) += 0x10000;
         if (numHashBytes > 4)
@@ -2418,10 +2440,14 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     count = 0;
     len = 2;
     if (delta2 < p->m_18 && cur[-(int)delta2] == cur[0]) {
+        // Batch 17: pointer len loop (edi=cur+2 .. cur+lenLimit,
+        // neg delta slot), as in original.
         const unsigned char *pb = cur - delta2;
-        len = 2;
-        while (len != lenLimit && cur[len] == pb[len])
-            len++;
+        const unsigned char *pp = cur + 2;
+        const unsigned char *lim = cur + lenLimit;
+        while (pp != lim && *pp == pb[pp - cur])
+            pp++;
+        len = (unsigned int)(pp - cur);
         distances[0] = len;
         distances[1] = delta2 - 1;
         count = 2;
@@ -2429,7 +2455,7 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
             Func0048B030(lenLimit, matchPos, p->m_4, cur, p->m_28,
                          p->m_14, p->m_18, p->m_30);
             Advance424(p);
-            return count;
+            return 2;
         }
     }
     count = (unsigned int)(Func0048AEB0(lenLimit, matchPos, p->m_4, cur,
@@ -2481,16 +2507,23 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         distances[1] = delta2 - 1;
         count = 2;
     }
+    // Batch 17: delta starts as delta2, replaced by delta3
+    // (original edx); pointer len loop (eax=cur+len).
+    unsigned int delta = delta2;
     if (delta2 != delta3 && delta3 < p->m_18 &&
         cur[-(int)delta3] == cur[0]) {
         distances[count + 1] = delta3 - 1;
         len = 3;
         count += 2;
+        delta = delta3;
     }
     if (count != 0) {
-        const unsigned char *pb = cur - delta3;
-        while (len != lenLimit && cur[len] == pb[len])
-            len++;
+        const unsigned char *pb = cur - delta;
+        const unsigned char *pp = cur + len;
+        const unsigned char *lim = cur + lenLimit;
+        while (pp != lim && *pp == pb[pp - cur])
+            pp++;
+        len = (unsigned int)(pp - cur);
         distances[count - 2] = len;
         if (len == lenLimit) {
             Func0048B030(lenLimit, matchPos, p->m_4, cur, p->m_28,
@@ -2550,16 +2583,23 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
         distances[1] = delta2 - 1;
         count = 2;
     }
+    // Batch 17: delta starts as delta2, replaced by delta3
+    // (original edx); pointer len loop (eax=cur+len).
+    unsigned int delta = delta2;
     if (delta2 != delta3 && delta3 < p->m_18 &&
         cur[-(int)delta3] == cur[0]) {
         distances[count + 1] = delta3 - 1;
         len = 3;
         count += 2;
+        delta = delta3;
     }
     if (count != 0) {
-        const unsigned char *pb = cur - delta3;
-        while (len != lenLimit && cur[len] == pb[len])
-            len++;
+        const unsigned char *pb = cur - delta;
+        const unsigned char *pp = cur + len;
+        const unsigned char *lim = cur + lenLimit;
+        while (pp != lim && *pp == pb[pp - cur])
+            pp++;
+        len = (unsigned int)(pp - cur);
         distances[count - 2] = len;
         if (len == lenLimit) {
             p->m_28[p->m_14] = matchPos;

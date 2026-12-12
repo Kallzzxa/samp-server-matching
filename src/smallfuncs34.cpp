@@ -139,7 +139,7 @@ static void Func0048BE10(CRange34 *rc)
         rc->m_4 = (unsigned char)((unsigned int)rc->m_8 >> 24);
     }
     rc->m_10++;
-    rc->m_8 = (unsigned int)(rc->m_8 << 8);
+    rc->m_8 = (unsigned int)rc->m_8 << 8;
 }
 
 // 0x0048beb0
@@ -205,8 +205,9 @@ static void Func0048BFC0(unsigned int symbol, CRange34 *rc,
     unsigned int mask = 0x100;
     unsigned int m = symbol | mask;
     do {
+        unsigned int bit = m >> 7;
         match <<= 1;
-        unsigned int bit = (m >> 7) & 1;
+        bit &= 1;
         unsigned int index = (mask & match) + mask + (m >> 8);
         Func0048BF20(rc, probs + index, bit);
         m <<= 1;
@@ -241,7 +242,8 @@ static unsigned int Func0048C070(unsigned int symbol, unsigned short *probs,
     unsigned int price = 0;
     symbol |= 0x100;
     do {
-        unsigned int bit = (symbol >> 7) & 1;
+        unsigned int bit = symbol >> 7;
+        bit &= 1;
         unsigned int prob = probs[symbol >> 8];
         price += prices[(prob >> 4) ^
                         (unsigned int)((-(int)bit >> 4) & 0x7f)];
@@ -362,7 +364,7 @@ static void Func0048C270(unsigned short *probs, CRange34 *rc,
 }
 
 // 0x0048c320
-static void Func0048C320(unsigned int *prices, unsigned short *probs,
+__declspec(noinline) static void Func0048C320(unsigned int *prices, unsigned short *probs,
                   unsigned int posState, unsigned int num,
                   unsigned int *out)
 {
@@ -455,13 +457,15 @@ static void Func0048C4D0(CCountAlloc34 *alloc, unsigned int size)
 // 0x0048c4f0 (orig: enc in esi, len in edi, dist in ebx)
 __declspec(noinline) static unsigned int Func0048C4F0(CEnc34 *enc, unsigned int *outDist)
 {
-    unsigned int dist;
     unsigned int len = 0;
+    unsigned int dist;
     EI(enc, 0x28) =
         ((int (*)(void *))(*(void **)EP(enc, 8)))(*(void **)enc);
     dist = ((unsigned int (*)(void *, void *))(*(void **)EP(enc, 0x10)))(
         *(void **)enc, EP(enc, 0x30f34));
-    if (dist > 0 && EU(enc, 0x30f2c + dist * 4) == EU(enc, 0x2c)) {
+    if (dist > 0) {
+        unsigned int rep = EU(enc, 0x30f2c + dist * 4);
+        if (rep == EU(enc, 0x2c)) {
         unsigned int limit = EU(enc, 0x28);
         unsigned int cur;
         unsigned char *p;
@@ -470,9 +474,9 @@ __declspec(noinline) static unsigned int Func0048C4F0(CEnc34 *enc, unsigned int 
             limit = 0x111;
         }
         cur = ((unsigned int (*)(void *))(*(void **)EP(enc, 0xc)))(*(void **)enc) - 1;
-        p = (unsigned char *)(cur + EU(enc, 0x30f2c + dist * 4));
+        p = (unsigned char *)(cur + rep);
         end = (unsigned char *)(cur + limit);
-        int off = -(int)EU(enc, 0x30f30 + dist * 4) - 1;
+        int off = -1 - (int)EU(enc, 0x30f30 + dist * 4);
         while (p != end) {
             if (*p != p[off]) {
                 break;
@@ -480,6 +484,7 @@ __declspec(noinline) static unsigned int Func0048C4F0(CEnc34 *enc, unsigned int 
             p++;
         }
         len = (unsigned int)(p - (unsigned char *)cur);
+        }
     }
     EI(enc, 0x30)++;
     *outDist = dist;
@@ -500,8 +505,7 @@ static unsigned int Func0048C5B0(unsigned int state, CEnc34 *enc,
                                  unsigned int posState, unsigned int len)
 {
     unsigned int price;
-    switch (state) {
-    case 0: {
+    if (state == 0) {
         unsigned int b =
             EU(enc, 0x30d34 + (EW(enc, 0x325a0 + posState * 2) >> 4) * 4);
         unsigned int a = EU(enc, 0x30d34 +
@@ -511,25 +515,19 @@ static unsigned int Func0048C5B0(unsigned int state, CEnc34 *enc,
                               4) *
                              4));
         price = a + b;
-        break;
-    }
-    case 1:
+    } else {
         price = EU(enc, 0x30d34 +
                    (((EW(enc, 0x325a0 + posState * 2) ^ 0x7f0) >> 4) * 4));
-        price += EU(enc, 0x30d34 +
-                    (EW(enc, 0x325b8 + posState * 2) >> 4) * 4);
-        break;
-    default: {
-        unsigned int b = EW(enc, 0x325d0 + posState * 2) >> 4;
-        unsigned int c =
-            (EW(enc, 0x325b8 + posState * 2) ^ 0x7f0) >> 4;
-        price = EU(enc, 0x30d34 +
-                   (((EW(enc, 0x325a0 + posState * 2) ^ 0x7f0) >> 4) * 4));
-        b ^= (unsigned int)(((int)(2 - state) >> 4) & 0x7f);
-        price += EU(enc, 0x30d34 + b * 4) +
-                 EU(enc, 0x30d34 + c * 4);
-        break;
-    }
+        if (state == 1) {
+            price += EU(enc, 0x30d34 +
+                        (EW(enc, 0x325b8 + posState * 2) >> 4) * 4);
+        } else {
+            unsigned int b = EW(enc, 0x325d0 + posState * 2);
+            unsigned int c = EW(enc, 0x325b8 + posState * 2);
+            b = (b >> 4) ^ (unsigned int)(((int)(2 - state) >> 4) & 0x7f);
+            price += EU(enc, 0x30d34 + b * 4) +
+                     EU(enc, 0x30d34 + ((c ^ 0x7f0) >> 4) * 4);
+        }
     }
     return price;
 }
@@ -547,33 +545,34 @@ struct COpt34 {
 
 static void Func0048C6A0(unsigned int index, CEnc34 *enc, unsigned int *out)
 {
+    COpt34 *opt = (COpt34 *)EP(enc, 0x53c);
     unsigned int cur = index;
-    unsigned int next = EU(enc, 0x54c + cur * 0x30);
-    unsigned int nextBack = EU(enc, 0x550 + cur * 0x30);
+    unsigned int next = opt[cur].m_10;
+    unsigned int nextBack = opt[cur].m_14;
     EI(enc, 0x18) = (int)index;
     do {
-        if (EU(enc, 0x53c + cur * 0x30) != 0) {
-            EU(enc, 0x54c + next * 0x30) = next - 1;
-            EU(enc, 0x550 + next * 0x30) = 0xffffffff;
-            EU(enc, 0x53c + next * 0x30) = 0;
-            if (EU(enc, 0x53c + (cur + 1) * 0x30) != 0) {
-                EU(enc, 0x53c + (next - 1) * 0x30) = 0;
-                EU(enc, 0x54c + (next - 1) * 0x30) = EU(enc, 0x544 + cur * 0x30);
-                EU(enc, 0x550 + (next - 1) * 0x30) = EU(enc, 0x548 + cur * 0x30);
+        if (opt[cur].m_0 != 0) {
+            opt[next].m_10 = next - 1;
+            opt[next].m_14 = 0xffffffff;
+            opt[next].m_0 = 0;
+            if (opt[cur + 1].m_0 != 0) {
+                opt[next - 1].m_0 = 0;
+                opt[next - 1].m_8 = opt[cur].m_8;
+                opt[next - 1].m_c = opt[cur].m_c;
             }
         }
         {
-            unsigned int nn = EU(enc, 0x54c + next * 0x30);
-            unsigned int nnBack = EU(enc, 0x550 + next * 0x30);
-            EU(enc, 0x54c + next * 0x30) = cur;
-            EU(enc, 0x550 + next * 0x30) = nextBack;
+            unsigned int nn = opt[next].m_10;
+            unsigned int nnBack = opt[next].m_14;
+            opt[next].m_10 = cur;
+            opt[next].m_14 = nextBack;
             cur = next;
             next = nn;
             nextBack = nnBack;
         }
     } while (cur != 0);
-    *out = EU(enc, 0x550);
-    EI(enc, 0x1c) = (int)EU(enc, 0x54c);
+    *out = opt[0].m_14;
+    EI(enc, 0x1c) = (int)opt[0].m_10;
 }
 
 // 0x0048dc50 (write end marker)
@@ -587,7 +586,8 @@ __declspec(noinline) void Func0048DC50(CEnc34 *enc, unsigned int posState)
     Func0048C490(0, posState, (CLen34 *)EP(enc, 0x32a6c), rc,
                  EI(enc, 0x64) == 0, (unsigned int *)EP(enc, 0x30d34));
     Func0048C110(6, rc, EPROB(enc, 0x32768), 0x3f);
-    Func0048BED0(0x1a, 0x3ffffff, rc);
+    unsigned int endCount = 0x1a;
+    Func0048BED0(endCount, 0x3ffffff, rc);
     Func0048C150(4, rc, EPROB(enc, 0x32a4c), 0xf);
 }
 
@@ -878,10 +878,10 @@ void Func0048F000(float w, float x, float y, float z,
     float xx = x;
     float yy = y;
     float zz = z;
-    ww *= ww;
-    xx *= xx;
-    yy *= yy;
-    zz *= zz;
+    ww = ww * ww;
+    xx = xx * xx;
+    yy = yy * yy;
+    zz = zz * zz;
     float xy;
     float wz;
     float xz;
@@ -951,8 +951,12 @@ void CUnk0048F600::Method()
     }
     {
         CBit34 bs;
-        int x = 0;
-        x = m_d5;
+        struct {
+            unsigned short m_0;
+            unsigned short m_2;
+        } x;
+        x.m_2 = 0;
+        x.m_0 = m_d5;
         bs.Method0044DF40((char *)&x, 0x10, 1);
         count = EI(*(void **)EP(g_004FC438, 8), 0x30d50);
         if (count >= 0) {
@@ -991,10 +995,20 @@ void CUnk0048F600::Method()
 extern void Helper004A1368(void *p);
 extern void Helper004A2300(int a, int b);
 
-void Func00491132(void *p)
+// Orig is an EH catch funclet: parent frame at [ebp-0x14], no
+// ret.  __asm scaffolding (batch 15 precedent); revisit for
+// the all-C++ end goal.
+__declspec(naked) void Func00491132(void *p)
 {
-    Helper004A1368(p);
-    Helper004A2300(0, 0);
+    __asm {
+        mov edx, dword ptr [ebp - 0x14]
+        push edx
+        call Helper004A1368
+        add esp, 4
+        push 0
+        push 0
+        call Helper004A2300
+    }
 }
 
 // Anchor: keeps the static register-arg functions emitted.  Statics
@@ -1012,7 +1026,6 @@ extern "C" int anchor34(void *p)
            Func0048BD50((CAlloc34 *)p, rc) +
            (Func0048BD80((CAlloc34 *)p, rc), 0) +
            (Func0048BDA0(rc), 0) +
-           (Func0048BE10(rc), 0) +
            (Func0048BF80(EB(enc, 0), (CRange34 *)EP(enc, 0x98),
                          (unsigned short *)EU(enc, 0x60)), 0) +
            (Func0048BFC0(EB(enc, 0), (CRange34 *)EP(enc, 0x98),
@@ -1036,6 +1049,8 @@ extern "C" int anchor34(void *p)
 // anchor34 so its call shape cannot skew the other statics.
 extern "C" int anchor34b(void *p)
 {
+    CEnc34 *enc = (CEnc34 *)p;
     unsigned int u = 0;
-    return (int)Func0048C4F0((CEnc34 *)p, &u);
+    unsigned int len = Func0048C4F0(enc, &u);
+    return (int)(len + u + EU(enc, 0x44));
 }

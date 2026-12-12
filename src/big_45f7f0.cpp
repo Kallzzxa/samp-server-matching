@@ -235,7 +235,7 @@ struct CUnk0045F7F0 {        // ReliabilityLayer
     void Method0045B2D0();                   // 0x0045b2d0
     int RemoveFromResendList(unsigned short seq,
                              __int64 time);  // 0x0045ec50
-    void Method0045ECA0(int seq,
+    void Method0045ECA0(unsigned short seq,
                         __int64 time);       // 0x0045eca0
     CPacket0045F7F0 *DeserializePacket(
         CBit0045F7F0 *bs, __int64 time);     // 0x0045bfb0
@@ -243,7 +243,7 @@ struct CUnk0045F7F0 {        // ReliabilityLayer
     void InsertSplitPacket(CPacket0045F7F0 *packet,
                            __int64 time);    // 0x0045ecc0
     CPacket0045F7F0 *BuildSplitPacket(
-        int splitId, __int64 time);          // 0x0045eee0
+        unsigned short splitId, __int64 time);          // 0x0045eee0
     CHeap0045F7F0 *GetOrderingHeap(
         unsigned char channel);              // 0x0045c470
     void InsertOrderedPacket(
@@ -403,7 +403,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 m_424.Push(&zero);
             }
         }
-        while (m_424.Size() > 0 && m_424.m_0[m_424.m_4] <= time) {
+        while (m_424.Size() > 0 && m_424.m_0[m_424.m_4] < time) {
             m_424.Pop();
             m_434++;
         }
@@ -490,7 +490,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             m_254[channel]++;
             {
                 CHeap0045F7F0 *heap = GetOrderingHeap(channel);
-                if (!heap || (int)heap->m_0 <= 0)
+                if (!heap || heap->m_0 == 0)
                     goto nextPacket;
                 for (;;) {
                     if (heap->m_4)

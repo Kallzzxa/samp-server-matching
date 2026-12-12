@@ -207,3 +207,12 @@
 00403cb9  5d                       POP EBP
 00403cba  83 c4 2c                 ADD ESP,0x2c
 00403cbd  c3                       RET
+; COMDAT tail: 110 bytes (jump table/funclet) from original .text
+; immediately after the inventory range; verified batch 17.
+00403cbe  8b ff ac 3c 40 00 cb 3a 40 00 29 3b 40 00 d9 3b 
+00403cce  40 00 f4 3b 40 00 1e 3c 40 00 ac 3c 40 00 00 06 
+00403cde  06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 
+00403cee  06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 
+00403cfe  06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 06 
+00403d0e  06 06 06 06 06 06 06 06 06 06 06 06 01 02 06 03 
+00403d1e  06 06 06 06 06 06 06 06 06 06 03 03 04 06 

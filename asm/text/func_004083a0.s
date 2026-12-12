@@ -40,3 +40,10 @@
 004083f8  c3                       RET
 004083f9  83 c8 ff                 OR EAX,0xffffffff
 004083fc  c3                       RET
+; COMDAT tail: 74 bytes (jump table/funclet) from original .text
+; immediately after the inventory range; verified batch 17.
+004083fd  8d 49 00 c1 83 40 00 bf 83 40 00 f9 83 40 00 00 
+0040840d  02 02 02 02 00 02 02 02 02 02 02 02 02 02 02 02 
+0040841d  02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 
+0040842d  02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 02 
+0040843d  02 02 02 02 02 02 02 02 01 02 

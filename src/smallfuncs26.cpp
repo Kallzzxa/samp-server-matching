@@ -159,10 +159,13 @@ int Func004A8A28(double x)
     // reload / ret.  No r local: the masked value stays
     // in EAX for the fallthrough return (obj CSEd the
     // load into ECX).
-    if ((((unsigned int *)&x)[1] & 0x7ff00000) == 0x7ff00000) {
-        return ((int *)&x)[1];
+    // Orig layout: masked value in EAX, JZ to the reload;
+    // the != form keeps the masked return as fallthrough
+    // (obj was 21 vs 22, keeping the unmasked copy in ECX).
+    if ((((unsigned int *)&x)[1] & 0x7ff00000) != 0x7ff00000) {
+        return ((int *)&x)[1] & 0x7ff00000;
     }
-    return ((int *)&x)[1] & 0x7ff00000;
+    return ((int *)&x)[1];
 }
 #pragma optimize("s", on)
 
@@ -206,13 +209,19 @@ extern "C" int _ms_p5_test_fdiv(void)
     // result slot [ebp-0x18] before the compare.  Declaring
     // z/x/y (slot order z=-0x18, x=-0x10, y=-8) is meant to
     // stop z reusing y's slot and the double fld x.
-    volatile double y;
-    volatile double x;
-    volatile double z;
-    y = 3145727.0;
-    x = 4195835.0;
-    z = x - (x / y) * y;
-    return (z > 1.0) ? 1 : 0;
+    // Volatile struct in slot order (z=-0x18, x=-0x10,
+    // y=-8): separate volatile doubles were obj 66 vs
+    // orig 64; the struct forces the orig fld/fstp slot
+    // traffic and fsubr x shape.
+    volatile struct {
+        double z;
+        double x;
+        double y;
+    } s;
+    s.y = 3145727.0;
+    s.x = 4195835.0;
+    s.z = s.x - (s.x / s.y) * s.y;
+    return (s.z > 1.0) ? 1 : 0;
 }
 #pragma optimize("y", on)
 
@@ -443,7 +452,7 @@ extern "C" int _d_inttype(double x)
         // Orig fld order x,y then result,y with y reloaded
         // from its slot after the call (no extra temp);
         // swapped comparison operands are that shape.
-        if (x == y) {
+        if (y == x) {
             y = x / g_004B80D8;
             if (Helper004ADF5D(y) == y) {
                 return 2;
@@ -488,7 +497,10 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     // for bit-1 (instead of decrementing the parameter in its
     // stack slot) and an element loop for the tail are the
     // shapes that produce those forms.
-    int carry = 0;
+    // Volatile: orig carry lives in [ebp-4] (and-mem-0
+    // init, store after IncMan, reload at exit); a plain
+    // local was obj 116 vs orig 114.
+    volatile int carry = 0;
     // Orig b in EDI / i in EBX (obj swapped, which also
     // forced a mov edi,edx before the tail rep stosd);
     // declaring i before b is meant to steer that.
@@ -496,7 +508,10 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
     int b = bit - 1;
     i = (b + 1) / 32;
     int s = 31 - (b + 1) % 32;
-    if (m[i] & (1u << s)) {
+    // Named mask: orig keeps 1<<s in EDX across the calls
+    // and reuses it (or edx,-1; shl) for the tail mask.
+    unsigned int mask = 1u << s;
+    if (m[i] & mask) {
         if (!Helper004AD47A(m, b + 1)) {
             carry = Helper004AD4AC(m, b);
         }

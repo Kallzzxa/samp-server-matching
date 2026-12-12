@@ -181,9 +181,15 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     }
 
     unsigned char was = m_480;
-    // Orig keeps now in EDX across the ratio computation with
-    // byte compares (cmp dl,1 / test dl,dl): bool, not int.
-    bool now = m_478 < limit;
+    // Orig materializes now as mov edx,1 / xor edx,edx (full
+    // dword) yet compares bytes (cmp dl,1 / test dl,dl): bool
+    // assigned int literals in if/else, not bool-init from the
+    // comparison (that gave mov dl,1 / xor dl,dl, -3 bytes).
+    bool now;
+    if (m_478 < limit)
+        now = 1;
+    else
+        now = 0;
     m_480 = (unsigned char)now;
     if (now == 1 && was == 0) {
         m_458 = 0;
@@ -196,23 +202,27 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     }
 
     if (time >= m_440) {
-        float ratio;
-        if ((m_458 + m_45c) != 0)
-            ratio = (float)m_458 /
-                    ((float)m_458 + (float)m_45c);
-        else
-            ratio = 0.0f;
+        // Orig keeps ratio on the x87 stack across the join
+        // (fdivp / fld 0.0f, then fst [esp+0x14] only) and
+        // compares it in place (fcom, fld st(0) dup); the
+        // if/else assignment spilled it (fstp + fstp st(0),
+        // mov mem,0, fld mem at every use). Ternary form.
+        float ratio = (m_458 + m_45c) != 0
+                          ? (float)m_458 /
+                                ((float)m_458 + (float)m_45c)
+                          : 0.0f;
 
         if (now == 0) {
             if (ratio > 0.02f) {
                 m_468 = m_470;
-                // Batch 16: if/else (orig fld m_460 before the
-                // branch, fmul const in each arm); the ternary
-                // loaded the const first and fmul'd by m_460.
-                if (ratio <= 0.2)
-                    m_460 *= 0.9;
-                else
+                // Orig: fcomp 0.2 / test ah,0x41 / jne to the
+                // 0.9 arm, fallthrough fmul 0.5 — i.e. the
+                // > 0.2 arm first (NaN also takes 0.9). The
+                // <= form emitted jp to the 0.5 arm.
+                if (ratio > 0.2)
                     m_460 *= 0.5;
+                else
+                    m_460 *= 0.9;
                 if (m_460 < 144400.0)
                     m_460 = 144400.0;
                 m_454 = 0;
@@ -305,8 +315,29 @@ struct CStr46 {
     ~CStr46();               // 0x00490740
 };
 
+// Orig frame layout: bsIn at esp+0x64, bsOut at esp+0x170
+// (adjacent, diff 0x10c), name esp+0x2a8, gpci esp+0x3b4,
+// auth esp+0x4b8, big object esp+0x5c0, frame 0x748. So the
+// BitStream locals here are 0x10c, not the 0x114 CBit46 used
+// by the matched BroadcastSync (do not shrink CBit46 itself).
+struct CBit46s {
+    int m_0;
+    char _pad[0x10c - 0x4];
+    CBit46s();                                   // 0x0044d8a0
+    CBit46s(char *data, unsigned int bytes,
+            unsigned char copy);                 // 0x0044d930
+    ~CBit46s();                                  // 0x0044d9b0
+    unsigned char ReadBits46(unsigned char *out, int bits,
+                             unsigned char align); // 0x0044da70
+    unsigned char ReadCompressed46(char *out, int bytes); // 0x0044de00
+    void WriteBits46(char *data, int bits,
+                     unsigned char align);       // 0x0044df40
+};
+
 struct CBig46 {
-    char _pad[0x40];
+    // Orig big object at esp+0x5c0 with frame top ~0x754;
+    // 0x40 gave frame 0x5d0 vs orig 0x748.
+    char _pad[0x190];
     unsigned char Method0049CD80(char *data, int len,
                                  unsigned char *a,
                                  unsigned char *b); // 0x0049cd80
@@ -367,23 +398,30 @@ struct CRakPeer46 {
 };
 extern CRakPeer46 *g_0051C18C_46;
 
-extern char *Helper004B2258_46(int ip);  // inet_ntoa import
+// Winsock imports are stdcall: orig calls through the IAT
+// with no caller cleanup (obj had add esp,4 after htons and
+// add esp,0x10 instead of 0xc after the query logprintf).
+extern char *__stdcall Helper004B2258_46(int ip);  // inet_ntoa
 extern unsigned char Helper00468EE0_46(char *name); // name check
 extern int Helper0044EEC0_46(CAddr46 *a, CAddr46 *b); // 0x0044eec0
 extern char *Helper0044EF80_46(CAddr46 *addr, char flag); // 0x0044ef80
 
 void Func0049CEA0(CPacket46 *packet)
 {
+    // Orig zeroes esi and the pool slot before the packet
+    // check (xor esi,esi / mov [esp+0x2c],esi / cmp edi,esi),
+    // pool stored into the same slot after the bs ctors.
+    CPool46 *pool = 0;
     if (!packet->m_0 || !packet->m_4)
         return;
 
     CAddr46 addr = packet->m_8;
     // Batch 16: orig cdq/and 7/add/sar = signed m_4 / 8, not
     // (m_4 + 7) >> 3.
-    CBit46 bsIn(packet->m_0, packet->m_4 / 8, 0);
-    CBit46 bsOut;
+    CBit46s bsIn(packet->m_0, packet->m_4 / 8, 0);
+    CBit46s bsOut;
 
-    CPool46 *pool = g_004FC438_46->m_8;
+    pool = g_004FC438_46->m_8;
     char name[0x100];
     char auth[0x100];
     char gpci[0x100];
@@ -395,11 +433,16 @@ void Func0049CEA0(CPacket46 *packet)
     memset(gpci, 0, sizeof(gpci));
 
     int version;
-    unsigned char nameLen, modByte, authLen, gpciLen;
-    int challenge;
+    // Orig zeroes the challenge slot ([esp+0x34]) and the
+    // authLen/gpciLen bytes before the reads.
+    unsigned char nameLen, modByte, authLen = 0, gpciLen = 0;
+    int challenge = 0;
     bsIn.ReadBits46((unsigned char *)&version, 0x20, 1);
-    bsIn.ReadBits46(&nameLen, 8, 1);
+    // Orig read order is version, modByte, nameLen: the byte
+    // at esp+0x2b (read second) is compared against m_6b,
+    // the byte at esp+0x1e (read third) is the name length.
     bsIn.ReadBits46(&modByte, 8, 1);
+    bsIn.ReadBits46(&nameLen, 8, 1);
     bsIn.ReadCompressed46(name, nameLen);
     name[nameLen] = 0;
     bsIn.ReadBits46((unsigned char *)&challenge, 0x20, 1);
@@ -521,7 +564,8 @@ void Func0049CEA0(CPacket46 *packet)
 
 reject:
         bsOut.WriteBits46((char *)&reason, 8, 1);
-        g_0051C18C_46->SendRPC46(&g_004C0170_46, &bsOut, 1, 6, 0,
+        g_0051C18C_46->SendRPC46(&g_004C0170_46,
+                                 (CBit46 *)&bsOut, 1, 6, 0,
                                  addr, 0, 0, g_004EBDDC_46,
                                  g_004EBDE0_46, 0);
         g_0051C18C_46->CloseConnection46(addr);
@@ -817,10 +861,12 @@ extern char *g_0051C1A4_46;          // RCON packet data
 extern int g_0051C1A8_46;            // RCON header length
 extern int g_004EBDF4_46;            // RCON socket
 
-extern unsigned short Helper004B225C_46(unsigned short port); // htons
-extern int Helper004B2264_46(int sock, char *data, int len,
-                             int flags, void *addr,
-                             int addrLen);          // sendto
+extern unsigned short __stdcall Helper004B225C_46(
+    unsigned short port);                           // htons
+extern int __stdcall Helper004B2264_46(int sock, char *data,
+                                       int len, int flags,
+                                       void *addr,
+                                       int addrLen); // sendto
 extern int Helper0049E2A0_46(unsigned int ip);       // throttle
 extern int Helper0049E2E0_46(unsigned int ip);
 extern int Helper0049E320_46(unsigned int ip);
@@ -828,14 +874,14 @@ extern int Helper0049E360_46(unsigned int ip);
 extern void Helper0049E3A0_46(const char *msg);     // RCON reply
 extern unsigned char Helper00466020_46(int id);
 
-static int ClampLen46(char *str, int max)
+static int ClampLen46(char *str, unsigned int max)
 {
-    // Batch 16: orig stores len, cmp/jbe, stores max only when
-    // over; the ternary stored max first and branched over len.
-    int len = (int)strlen(str);
+    // Orig cmp/jbe (unsigned) at all three clamps; signed int
+    // len/max gave cmp/jle. strlen result stays unsigned.
+    unsigned int len = strlen(str);
     if (len > max)
         len = max;
-    return len;
+    return (int)len;
 }
 
 int Func0049E480(unsigned int ip, unsigned short port, char *data,
@@ -907,7 +953,7 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
         memcpy(ptr, language, langLen);
         Helper004B2264_46(sock, buf, total, 0, &g_0051C190_46, 16);
         Helper004A1368_46(buf);
-        return 1;
+        break;
     }
 
     case 'c': {
@@ -918,7 +964,10 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
         CPool46b *pool = g_004FC438_46c->m_8;
         if (!pool)
             return 1;
-        int players = pool->Count46();
+        // Orig players is unsigned short (cmp si,0x64 / ja,
+        // movzx eax,si for the alloc size, mov word [ptr],si).
+        unsigned short players =
+            (unsigned short)pool->Count46();
         if (players > 100)
             return 1;
         char *buf = (char *)Helper004A12F1_46(players * 0x1d + 0xd);
@@ -926,7 +975,7 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
         char *ptr = buf + 11;
         *(unsigned short *)ptr = (unsigned short)players;
         ptr += 2;
-        for (int i = 0; i < 1000; i++) {
+        for (unsigned short i = 0; i < 1000; i++) {
             if (!pool->Get46(i))
                 continue;
             if (pool->m_2de6c[i] != 0)
@@ -944,7 +993,7 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
         Helper004B2264_46(sock, buf, ptr - buf, 0,
                           &g_0051C190_46, 16);
         Helper004A1368_46(buf);
-        return 1;
+        break;
     }
 
     case 'd': {
@@ -955,7 +1004,8 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
         CPool46b *pool = g_004FC438_46c->m_8;
         if (!pool)
             return 1;
-        int players = pool->Count46();
+        unsigned short players =
+            (unsigned short)pool->Count46();
         if (players > 100)
             return 1;
         char *buf = (char *)Helper004A12F1_46(players * 0x22 + 0xd);
@@ -963,7 +1013,7 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
         char *ptr = buf + 11;
         *(unsigned short *)ptr = (unsigned short)players;
         ptr += 2;
-        for (int i = 0; i < 1000; i++) {
+        for (unsigned short i = 0; i < 1000; i++) {
             if (!pool->Get46(i))
                 continue;
             if (pool->m_2de6c[i] != 0)
@@ -988,7 +1038,7 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
         Helper004B2264_46(sock, buf, ptr - buf, 0,
                           &g_0051C190_46, 16);
         Helper004A1368_46(buf);
-        return 1;
+        break;
     }
 
     case 'r':
@@ -1007,26 +1057,33 @@ int Func0049E480(unsigned int ip, unsigned short port, char *data,
             return 1;
         if (Helper0049E360_46(ip))
             return 1;
-        g_0051C1A4_46 = data;
+        // Orig walks a data pointer: p = data, p += 11,
+        // passLen = *(ushort *)p, p += 2, memcpy from p,
+        // p += passLen, cmdLen = *(ushort *)p, p += 2.
+        char *p = data;
+        g_0051C1A4_46 = p;
         g_004EBDF4_46 = sock;
         g_0051C1A8_46 = 11;
+        p += 11;
         if (len >= 13) {
-            int passLen = *(unsigned short *)(data + 11);
+            int passLen = *(unsigned short *)p;
+            p += 2;
             if (len >= passLen + 13) {
                 char *pass =
                     (char *)Helper004A12F1_46(passLen + 1);
-                memcpy(pass, data + 13, passLen);
+                memcpy(pass, p, passLen);
                 pass[passLen] = 0;
+                p += passLen;
                 if (strcmp(pass, g_004FC43C_46->GetString46(
                                      "rcon_password")) == 0) {
                     int cmdOff = passLen + 15;
                     if (len >= cmdOff) {
-                        int cmdLen =
-                            *(unsigned short *)(data + cmdOff - 2);
+                        int cmdLen = *(unsigned short *)p;
+                        p += 2;
                         if (len >= cmdOff + cmdLen) {
                             char *cmd = (char *)
                                 Helper004A12F1_46(cmdLen + 1);
-                            memcpy(cmd, data + cmdOff, cmdLen);
+                            memcpy(cmd, p, cmdLen);
                             cmd[cmdLen] = 0;
                             if (g_004FC43C_46) {
                                 g_0051C1A0_46 = 1;

@@ -7,6 +7,20 @@ Designed for GitHub Actions CI (windows-latest) and local VC7.1 matching checks:
     byte-match status against asm/text/func_XXXXXXXX.s.
   - With --compile-only (modern MSVC fallback when VC7.1 is unavailable): compiles
     all units cleanly to .obj and verifies syntax/types + unit mappings.
+  - If config/funclets.csv exists (target,address[,parent] rows): EH unwind
+    funclets listed there are credited ([MATCH-FUNCLET], counted separately)
+    only when a compiled obj contains the funclet as a whole .text$x (or
+    funclet-symbol/associative COMDAT) section whose non-relocation bytes are
+    exact AND every relocation target verifies exactly against the original
+    field (REL32/DIR32; target symbol must resolve to one known address via
+    units.csv/lib_matched.csv, or be defined in the same obj with bytes exact
+    at the implied target address). Relocations are never masked here: an
+    8-byte funclet is half rel32, and masked prefixes collide up to 35-way.
+    Crediting is multiplicity-aware: identical obj copies (same funclet
+    symbol, e.g. an inline parent in several TUs) count once, so the number
+    credited in an equivalence class never exceeds the number of distinct
+    parent instances producing it. A non-empty parent column additionally
+    requires the obj funclet's parent symbol to resolve to that address.
 """
 import argparse
 import csv
@@ -33,10 +47,14 @@ def load_asm_bytes(asm_path):
     return bytes(raw)
 
 
-def parse_coff_functions(obj_path):
-    """Return dict: symbol_name -> (raw_bytes, relocs, section_index).
+def parse_coff_sections(obj_path):
+    """Return (sections, symbols) for a COFF obj.
 
-    relocs maps offset -> (reloc_type, target_symbol_value, target_section).
+    sections: list of dicts with 1-based "index", "name", "bytes", "chars",
+    "relocs" mapping offset -> (reloc_type, symbol_name, symbol_value,
+    symbol_section), "assoc_index" (associated COMDAT parent section index
+    or None) and "symbols" [(name, value, storage_class)] defined in it.
+    symbols: [(name, value, section_number, storage_class)] in table order.
     """
     with open(obj_path, "rb") as f:
         data = f.read()
@@ -51,43 +69,74 @@ def parse_coff_functions(obj_path):
             return data[str_off + off:end].decode("ascii", errors="replace")
         return raw8.split(b"\x00", 1)[0].decode("ascii", errors="replace")
 
-    # Symbol table first: relocations reference symbols by index.
-    symbols = []  # index -> (value, section_number); aux entries pad with None
-    i = 0
-    while i < num_syms:
-        off = sym_off + i * 18
-        val, sec_num, stype, sclass, n_aux = struct.unpack_from("<IhHBB", data, off + 8)
-        symbols.append((val, sec_num))
-        symbols.extend([None] * n_aux)
-        i += 1 + n_aux
-
     sec_table_off = 20 + opt_sz
-    sections = []
-    for i in range(num_sec):
-        off = sec_table_off + i * 40
-        sname = read_name(data[off:off + 8])
-        vsz, va, rsz, rptr, rel_ptr, _, n_rel, _, chars = struct.unpack_from("<IIIIIIII I", data, off + 8)
-        relocs = {}
-        for r in range(n_rel):
-            rva, sym_idx, rtype = struct.unpack_from("<IIH", data, rel_ptr + r * 10)
-            tgt = symbols[sym_idx] if sym_idx < len(symbols) else None
-            relocs[rva] = (rtype, tgt[0] if tgt else 0, tgt[1] if tgt else 0)
-        sec_bytes = data[rptr:rptr + rsz] if rptr and rsz else b""
-        sections.append((sname, sec_bytes, relocs, chars))
+    sec_names = [read_name(data[sec_table_off + i * 40:sec_table_off + i * 40 + 8])
+                 for i in range(num_sec)]
 
-    funcs = {}
+    # Symbol table first: relocations reference symbols by index.
+    symbols = []
+    by_index = []  # symbol index -> (name, value, section_number); aux pads None
+    assoc = {}  # section_number -> associated (parent) section index
     i = 0
     while i < num_syms:
         off = sym_off + i * 18
         name = read_name(data[off:off + 8])
         val, sec_num, stype, sclass, n_aux = struct.unpack_from("<IhHBB", data, off + 8)
-        if sec_num > 0 and sec_num <= len(sections) and sclass in (2, 3):  # EXTERNAL or STATIC
-            sname, sec_bytes, relocs, chars = sections[sec_num - 1]
-            # Code section (IMAGE_SCN_CNT_CODE = 0x20)
-            if chars & 0x20 and val == 0 and sec_bytes:
-                if name not in funcs:
-                    funcs[name] = (sec_bytes, relocs, sec_num)
+        symbols.append((name, val, sec_num, sclass))
+        by_index.append((name, val, sec_num))
+        # Section-definition aux record (on the STATIC section symbol):
+        # Number at +12, Selection at +14. IMAGE_COMDAT_SELECT_ASSOCIATIVE
+        # (5) means Number is the parent section this COMDAT belongs to
+        # (how .text$x EH funclets attach to their parent function).
+        if n_aux >= 1 and sclass == 3 and 0 < sec_num <= num_sec \
+                and name == sec_names[sec_num - 1]:
+            number, selection = struct.unpack_from("<HB", data, off + 18 + 12)
+            if selection == 5 and number > 0:
+                assoc[sec_num] = number
+        by_index.extend([None] * n_aux)
         i += 1 + n_aux
+
+    sections = []
+    for i in range(num_sec):
+        off = sec_table_off + i * 40
+        # Section header after the name: 6 dwords, NumberOfRelocations and
+        # NumberOfLinenumbers as WORDs, then Characteristics. (The old
+        # 9-dword unpack read Characteristics from the next section's name,
+        # which passed the CNT_CODE test only by accident.)
+        vsz, va, rsz, rptr, rel_ptr, _, n_rel, _, chars = struct.unpack_from(
+            "<IIIIIIHHI", data, off + 8)
+        relocs = {}
+        for r in range(n_rel):
+            rva, sym_idx, rtype = struct.unpack_from("<IIH", data, rel_ptr + r * 10)
+            tgt = by_index[sym_idx] if sym_idx < len(by_index) else None
+            relocs[rva] = (rtype, tgt[0] if tgt else "", tgt[1] if tgt else 0,
+                           tgt[2] if tgt else 0)
+        sec_bytes = data[rptr:rptr + rsz] if rptr and rsz else b""
+        sections.append({"index": i + 1, "name": sec_names[i], "bytes": sec_bytes,
+                         "chars": chars, "relocs": relocs,
+                         "assoc_index": assoc.get(i + 1), "symbols": []})
+    for name, val, sec_num, sclass in symbols:
+        if 0 < sec_num <= len(sections):
+            sections[sec_num - 1]["symbols"].append((name, val, sclass))
+    return sections, symbols
+
+
+def parse_coff_functions(obj_path):
+    """Return dict: symbol_name -> (raw_bytes, relocs, section_index).
+
+    relocs maps offset -> (reloc_type, target_symbol_value, target_section).
+    """
+    sections, symbols = parse_coff_sections(obj_path)
+    funcs = {}
+    for name, val, sec_num, sclass in symbols:
+        if sec_num > 0 and sec_num <= len(sections) and sclass in (2, 3):  # EXTERNAL or STATIC
+            sec = sections[sec_num - 1]
+            # Code section (IMAGE_SCN_CNT_CODE = 0x20)
+            if sec["chars"] & 0x20 and val == 0 and sec["bytes"] and name not in funcs:
+                relocs = {off: (rtype, sym_val, sym_sec)
+                          for off, (rtype, sym_name, sym_val, sym_sec)
+                          in sec["relocs"].items()}
+                funcs[name] = (sec["bytes"], relocs, sec_num)
     return funcs
 
 
@@ -123,6 +172,283 @@ def compare_func_bytes(orig_bytes, obj_bytes, relocs, func_addr=0, func_sec=0):
     return True, f"exact match ({len(orig_bytes)} bytes, {len(relocs)} relocs)"
 
 
+FUNCLET_SYMBOL_RE = re.compile(r"^__(?:unwind|catch)funclet\$(.+)\$\d+$")
+EHHANDLER_SYMBOL_RE = re.compile(r"^__ehhandler\$(.+)$")
+
+
+def funclet_parent_symbol(sec, sections):
+    """Return (parent_symbol, funclet_symbol) for a candidate section.
+
+    Parent identity comes from the __unwindfunclet$<parent>$<state> symbol
+    name when present, else from the associative COMDAT parent section's
+    value-0 symbol. Either may be None; unknown parents are handled
+    conservatively by the multiplicity dedupe in credit_funclets().
+    """
+    for name, val, sclass in sec["symbols"]:
+        if val == 0:
+            m = FUNCLET_SYMBOL_RE.match(name)
+            if m:
+                return m.group(1), name
+    parent = None
+    if sec["assoc_index"] and 0 < sec["assoc_index"] <= len(sections):
+        for name, val, sclass in sections[sec["assoc_index"] - 1]["symbols"]:
+            if val == 0 and sclass in (2, 3) and not name.startswith("."):
+                parent = name
+                break
+    if parent is None:
+        for name, val, sclass in sec["symbols"]:
+            if val == 0:
+                m = EHHANDLER_SYMBOL_RE.match(name)
+                if m:
+                    parent = m.group(1)
+                    break
+    return parent, None
+
+
+def is_funclet_section(sec):
+    """True if a section can hold an EH funclet (vs a normal function body).
+
+    A plain .text COMDAT whose bytes happen to equal a funclet is a normal
+    function, not a funclet instance, so it never earns funclet credit.
+    """
+    if not sec["chars"] & 0x20 or not sec["bytes"]:  # IMAGE_SCN_CNT_CODE
+        return False
+    if sec["name"].startswith(".text$x") or sec["assoc_index"]:
+        return True
+    return any(val == 0 and FUNCLET_SYMBOL_RE.match(name)
+               for name, val, sclass in sec["symbols"])
+
+
+def build_symbol_addresses(rows, target, base_dir):
+    """Map symbol -> set of known original addresses for one target.
+
+    Sources: units.csv rows for the target, plus config/lib_matched.csv
+    (CRT library symbols) when present. A symbol with more than one known
+    address is ambiguous and must not verify a funclet relocation.
+    """
+    addrs = {}
+    for r in rows:
+        if r["target"] == target:
+            addrs.setdefault(r["symbol"], set()).add(int(r["address"], 16))
+    lib_path = os.path.join(base_dir, "config", "lib_matched.csv")
+    if os.path.exists(lib_path):
+        with open(lib_path, newline="", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                for sym in (r.get("symbols") or "").split(";"):
+                    sym = sym.strip()
+                    if sym:
+                        addrs.setdefault(sym, set()).add(int(r["address"], 16))
+    return addrs
+
+
+def verify_funclet_section(orig_bytes, funclet_addr, sec, sym_addrs, defined,
+                           load_orig_at):
+    """Strictly verify one obj section against one original funclet.
+
+    Returns (status, detail): status "match" only if the section is exactly
+    the funclet size, every non-relocation byte is exact, and every
+    relocation field in the original equals the value the linker would
+    produce for the resolved target symbol. Status "reloc" means the
+    non-relocation bytes matched but a relocation could not be verified
+    (near miss, for diagnostics); "bytes" means no resemblance.
+
+    REL32 (0x0014): orig == target - (field_addr + 4) + addend, the VC7.1
+    convention already relied on by tools/sqlite_units.py.
+    DIR32 (0x0006): orig == target + addend.
+    Target resolution: same-section symbol (address from funclet_addr),
+    else a symbol defined in the same obj whose section bytes are exact at
+    the target address implied by the original field, else a symbol with
+    exactly one known address in sym_addrs. Anything else fails closed.
+    """
+    obj_bytes = sec["bytes"]
+    if len(obj_bytes) != len(orig_bytes):
+        return "bytes", "size"
+    relocs = sec["relocs"]
+    offs = sorted(relocs)
+    for off in offs:
+        if off + 4 > len(obj_bytes):
+            return "reloc", f"reloc-out-of-range@{off}"
+    for a, b in zip(offs, offs[1:]):
+        if b < a + 4:
+            return "reloc", f"reloc-overlap@{a}"
+    masked = bytearray(obj_bytes)
+    for off in offs:
+        masked[off:off + 4] = b"\x00\x00\x00\x00"
+    for i in range(len(orig_bytes)):
+        if any(off <= i < off + 4 for off in offs):
+            continue
+        if orig_bytes[i] != obj_bytes[i]:
+            return "bytes", f"byte@{i}"
+    targets = []
+    for off in offs:
+        rtype, sym_name, sym_val, sym_sec = relocs[off]
+        if rtype not in (0x0006, 0x0014):  # DIR32, REL32 only
+            return "reloc", f"reloc-type-0x{rtype:04x}:{sym_name}"
+        addend = struct.unpack_from("<i", obj_bytes, off)[0]
+        orig_field = struct.unpack_from("<I", orig_bytes, off)[0]
+        if rtype == 0x0014:
+            implied = (funclet_addr + off + 4
+                       + struct.unpack_from("<i", orig_bytes, off)[0]
+                       - addend) & 0xFFFFFFFF
+        else:
+            implied = (orig_field - addend) & 0xFFFFFFFF
+        if sym_sec == sec["index"]:
+            target = (funclet_addr + sym_val) & 0xFFFFFFFF
+        elif sym_name in defined:
+            # Defined in this obj (e.g. inline dtor under a TU-local fake
+            # name): identity is proven by exact bytes at the implied
+            # target, under the same criterion as a normal [MATCH].
+            def_bytes, def_relocs, def_sec = defined[sym_name]
+            orig_target = load_orig_at(implied)
+            if orig_target is None or len(orig_target) != len(def_bytes) \
+                    or not compare_func_bytes(orig_target, def_bytes,
+                                              def_relocs, implied, def_sec)[0]:
+                return "reloc", f"defined-target-bytes:{sym_name}->0x{implied:08x}"
+            target = implied
+        elif len(sym_addrs.get(sym_name, ())) == 1:
+            target = next(iter(sym_addrs[sym_name]))
+        elif sym_name in sym_addrs:
+            return "reloc", f"ambiguous-symbol:{sym_name}"
+        else:
+            return "reloc", f"unresolved-symbol:{sym_name}->0x{implied:08x}"
+        if target != implied:
+            return "reloc", (f"target-mismatch:{sym_name}"
+                             f" known=0x{target:08x} orig=0x{implied:08x}")
+        targets.append(f"{sym_name}->0x{target:08x}")
+    return "match", ", ".join(targets) if targets else "no relocs"
+
+
+def credit_funclets(config, candidates, sym_addrs_by_target,
+                    load_orig_by_target, unit_addrs_by_target):
+    """Assign funclet credits from compiled obj sections.
+
+    config: {target: {address: parent_address_or_None}}.
+    candidates: [{target, source, sections}] per compiled obj.
+    Returns (credits, diagnostics); credits are dicts with address, target,
+    source, section, parent_symbol, detail. Each distinct obj funclet
+    instance credits at most one original address, and duplicate instances
+    of the same parent (inline parent compiled into several TUs) count
+    once, so an equivalence class is never credited more times than the
+    number of distinct parents producing it.
+    """
+    credits = []
+    diag = {"sections": 0, "textx_sections": 0, "textx_sizes": {},
+             "instances": 0, "deduped": 0, "near_miss": {},
+             "skipped_config": [], "uncredited": []}
+    for target, wanted in sorted(config.items()):
+        sym_addrs = sym_addrs_by_target.get(target, {})
+        load_orig = load_orig_by_target[target]
+        orig_by_addr = {}
+        for addr in sorted(wanted):
+            if addr in unit_addrs_by_target.get(target, ()):
+                diag["skipped_config"].append(
+                    f"0x{addr:08x} already a units.csv row")
+                continue
+            orig = load_orig(addr)
+            if orig is None:
+                diag["skipped_config"].append(f"0x{addr:08x} missing asm")
+                continue
+            orig_by_addr[addr] = orig
+        by_size = {}
+        for addr, orig in orig_by_addr.items():
+            by_size.setdefault(len(orig), []).append(addr)
+
+        instances = {}  # dedupe key -> instance dict
+        for cand in candidates:
+            if cand["target"] != target:
+                continue
+            sections = cand["sections"]
+            # Symbols defined in this obj, for defined-target verification.
+            defined = {}
+            for sec in sections:
+                if not sec["chars"] & 0x20 or not sec["bytes"]:
+                    continue
+                for name, val, sclass in sec["symbols"]:
+                    if val == 0 and sclass in (2, 3) and name not in defined:
+                        defined[name] = (
+                            sec["bytes"],
+                            {off: (rtype, sym_val, sym_sec)
+                             for off, (rtype, sym_name, sym_val, sym_sec)
+                             in sec["relocs"].items()},
+                            sec["index"])
+            occurrence = {}
+            for sec in sections:
+                diag["sections"] += 1
+                if sec["name"].startswith(".text$x"):
+                    diag["textx_sections"] += 1
+                    size = len(sec["bytes"])
+                    diag["textx_sizes"][size] = diag["textx_sizes"].get(size, 0) + 1
+                if not is_funclet_section(sec) or len(sec["bytes"]) not in by_size:
+                    continue
+                matches = []
+                detail = None
+                for addr in by_size[len(sec["bytes"])]:
+                    status, why = verify_funclet_section(
+                        orig_by_addr[addr], addr, sec, sym_addrs, defined,
+                        load_orig)
+                    if status == "match":
+                        matches.append(addr)
+                        detail = why
+                    elif status == "reloc":
+                        diag["near_miss"][why] = diag["near_miss"].get(why, 0) + 1
+                if not matches:
+                    continue
+                parent, funclet_sym = funclet_parent_symbol(sec, sections)
+                masked = bytearray(sec["bytes"])
+                for off in sec["relocs"]:
+                    masked[off:off + 4] = b"\x00\x00\x00\x00"
+                signature = (bytes(masked),
+                             tuple(sorted((off, r[0], r[1])
+                                          for off, r in sec["relocs"].items())))
+                if funclet_sym:
+                    key = ("sym", funclet_sym)
+                elif parent:
+                    nth = occurrence.get((parent, signature), 0)
+                    occurrence[(parent, signature)] = nth + 1
+                    key = ("parent", parent, signature, nth)
+                else:
+                    # No parent identity: count an equivalence class once
+                    # globally rather than risk counting one inline parent
+                    # compiled into many TUs as many distinct parents.
+                    key = ("unknown", signature)
+                if key in instances:
+                    diag["deduped"] += 1
+                    continue
+                instances[key] = {"matches": matches, "parent": parent,
+                                  "source": cand["source"],
+                                  "section": sec["name"], "detail": detail}
+        diag["instances"] += len(instances)
+
+        credited = set()
+        for inst in sorted(instances.values(),
+                           key=lambda d: (d["source"], d["section"],
+                                          d["parent"] or "")):
+            eligible = []
+            for addr in inst["matches"]:
+                if addr in credited:
+                    continue
+                parent_addr = wanted[addr]
+                if parent_addr is not None:
+                    known = sym_addrs.get(inst["parent"] or "", ())
+                    if len(known) != 1 or next(iter(known)) != parent_addr:
+                        continue
+                eligible.append(addr)
+            if not eligible:
+                continue
+            addr = min(eligible)
+            credited.add(addr)
+            credits.append({"target": target, "address": addr,
+                            "source": inst["source"],
+                            "section": inst["section"],
+                            "parent": inst["parent"],
+                            "detail": inst["detail"]})
+        for addr in sorted(orig_by_addr):
+            if addr not in credited:
+                diag["uncredited"].append((target, addr))
+    credits.sort(key=lambda c: (c["target"], c["address"]))
+    return credits, diag
+
+
 def run_cl(cl_exe, src_path, out_obj, flags, extra_includes=None):
     cmd = [cl_exe] + flags + [f"/Fo{out_obj}", src_path]
     if extra_includes:
@@ -140,6 +466,9 @@ def main():
     ap.add_argument("--compile-only", action="store_true", help="Compile units only (skip byte comparison)")
     ap.add_argument("--strict-match", action="store_true", help="Exit nonzero if any mapped function mismatches")
     ap.add_argument("--flags", nargs="*", help="Override compiler flags")
+    ap.add_argument("--funclets", default=os.path.join(ROOT, "config", "funclets.csv"),
+                    help="EH funclet config CSV (target,address[,parent]); "
+                         "inert when the file does not exist")
     args = ap.parse_args()
 
     os.makedirs(args.build_dir, exist_ok=True)
@@ -160,6 +489,18 @@ def main():
     by_unit = {}
     for r in rows:
         by_unit.setdefault((r["target"], r["source"], r.get("flags") or ""), []).append(r)
+
+    # EH funclet allowance config: {target: {address: parent_or_None}}.
+    funclet_config = {}
+    if not args.compile_only and os.path.exists(args.funclets):
+        with open(args.funclets, newline="", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                if not row.get("target") or not row.get("address"):
+                    continue
+                parent = (row.get("parent") or "").strip()
+                funclet_config.setdefault(row["target"], {})[
+                    int(row["address"], 16)] = int(parent, 16) if parent else None
+    funclet_candidates = []
 
     compile_failures = 0
     matched_count = 0
@@ -183,6 +524,11 @@ def main():
 
         if args.compile_only:
             continue
+
+        if target in funclet_config:
+            sections, _symbols = parse_coff_sections(out_obj)
+            funclet_candidates.append({"target": target, "source": src_rel,
+                                       "sections": sections})
 
         coff_funcs = parse_coff_functions(out_obj)
         for r in funcs:
@@ -220,6 +566,52 @@ def main():
 
     if not args.compile_only:
         print(f"\nByte-match summary: {matched_count}/{total_checked} matched, {mismatches} mismatched/missing")
+
+    if funclet_config:
+        sym_addrs_by_target = {}
+        load_orig_by_target = {}
+        unit_addrs_by_target = {}
+        for target in funclet_config:
+            base_dir = ROOT if target == "samp-server" else os.path.join(ROOT, target)
+            sym_addrs_by_target[target] = build_symbol_addresses(rows, target, base_dir)
+            unit_addrs_by_target[target] = {
+                int(r["address"], 16) for r in rows if r["target"] == target}
+            cache = {}
+
+            def load_orig(addr, base_dir=base_dir, cache=cache):
+                if addr not in cache:
+                    asm_path = os.path.join(base_dir, "asm", "text",
+                                            f"func_{addr:08x}.s")
+                    cache[addr] = load_asm_bytes(asm_path) \
+                        if os.path.exists(asm_path) else None
+                return cache[addr]
+
+            load_orig_by_target[target] = load_orig
+        credits, diag = credit_funclets(funclet_config, funclet_candidates,
+                                        sym_addrs_by_target,
+                                        load_orig_by_target,
+                                        unit_addrs_by_target)
+        total_wanted = sum(len(v) for v in funclet_config.values())
+        for c in credits:
+            print(f"  [MATCH-FUNCLET] 0x{c['address']:08x} {c['target']} "
+                  f"from {c['source']} section {c['section']} "
+                  f"parent={c['parent']} relocs: {c['detail']}")
+        print(f"Funclet summary: {len(credits)}/{total_wanted} credited "
+              f"({diag['instances']} distinct obj instances, "
+              f"{diag['deduped']} duplicate copies deduped, "
+              f"{diag['textx_sections']} .text$x sections seen)")
+        if diag["textx_sizes"]:
+            sizes = ", ".join(f"{size}B x{n}" for size, n in
+                              sorted(diag["textx_sizes"].items()))
+            print(f"  .text$x section sizes: {sizes}")
+        for note in diag["skipped_config"]:
+            print(f"  [FUNCLET-SKIP] {note}")
+        for why, n in sorted(diag["near_miss"].items(),
+                             key=lambda kv: -kv[1])[:15]:
+            print(f"  [FUNCLET-NEAR-MISS] x{n} {why}")
+        if diag["uncredited"]:
+            addrs = ", ".join(f"0x{a:08x}" for _t, a in diag["uncredited"])
+            print(f"  [FUNCLET-UNCREDITED] {len(diag['uncredited'])}: {addrs}")
 
     if compile_failures > 0:
         sys.exit(1)

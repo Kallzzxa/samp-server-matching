@@ -272,9 +272,11 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         return -1;
     }
     for (unsigned int i = 0; i < m_8; i++) {
-        CBig004538A0 &e =
-            *(CBig004538A0 *)((char *)m_33c + i * sizeof(CBig004538A0));
-        if (e.m_0.m_0 && e.m_0.m_1.Equal(&id))
+        // Orig materializes the element pointer (lea eax,[edx+edi])
+        // and derives the Equal this from it (lea ecx,[eax+1]).
+        CElem004538A0 *e = (CElem004538A0 *)
+            ((char *)m_33c + i * sizeof(CBig004538A0));
+        if (e->m_0 && e->m_1.Equal(&id))
             return i;
     }
     return -1;
@@ -443,10 +445,11 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     } else {
         o->m_34 = 0;
     }
-    o->m_20 = v;
+    // Orig store order: m_30, m_28, m_2c, m_20, m_24.
     o->m_30 = size * 8;
     o->m_28 = 0;
     o->m_2c = 0;
+    o->m_20 = v;
     o->m_24 = unused;
     o->m_12 = src->m_12;
     o->m_10 = src->m_10;
@@ -615,22 +618,19 @@ struct CUnk00463450 : CBase00463450 {
 
 CUnk00463450::CUnk00463450()
 {
-    struct CPair00463450 {
-        void *m_0;
-        void *m_4;
-    };
     // Orig frame is 0xc: the new-expression cleanup temp
     // reuses the val slot.  A typed CObj* val assigned the
-    // new expression directly is that shape (int val plus a
-    // cast allocated a separate temp slot, frame 0x10).
-    CPair00463450 pair;
-    pair.m_0 = 0;
-    pair.m_4 = 0;
-    Helper00462DE0((int *)&pair.m_4, (int *)&pair.m_0);
-    pair.m_4 = new CObj00463450;
-    ((CObj00463450 *)pair.m_4)->Method0044E700(g_obj004CE240);
-    pair.m_0 = 0;
-    Method004633B0((int *)&pair.m_0, (int *)&pair.m_4);
+    // new expression directly is that shape (a void* val plus
+    // a cast allocated a separate temp slot, shifting every
+    // frame offset by 4).  val is declared first so it sits
+    // above key, as in orig (key at esp+8, val at esp+0xc).
+    CObj00463450 *val = 0;
+    void *key = 0;
+    Helper00462DE0((int *)&val, (int *)&key);
+    val = new CObj00463450;
+    val->Method0044E700(g_obj004CE240);
+    key = 0;
+    Method004633B0((int *)&key, (int *)&val);
 }
 
 // 0x004636c0 (ctor: member subobject ctor at +0)

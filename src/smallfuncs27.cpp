@@ -209,8 +209,12 @@ extern CEntry2_004B094A g_004C5410[];
 char *Func004B094A(CUnk004B094A *k)
 {
     unsigned int state = k->m_c;
-    char *result = 0;
+    char *result;
     if (state & 0x100) {
+        // Orig tests BH,1 before zeroing EAX (result=0 is the loop
+        // init inside the extended branch); initializing result
+        // upfront scheduled xor eax,eax ahead of the test.
+        result = 0;
         // Orig walks a byte offset in ESI (xor esi,esi /
         // cmp [esi+table],dx / jb) with i in ECX; an offset
         // loop is that shape (array indexing put the table

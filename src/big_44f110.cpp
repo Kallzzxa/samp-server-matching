@@ -110,14 +110,20 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             lastTime = s->connectionStartTime;
         double inverseElapsedTime =
             1.0 / ((int)(currentTime - lastTime) * 0.001);
+        // Batch 17: rate computations interleaved with the static
+        // updates. In the original, fstp bytesReceivedPerSecond
+        // lands between the lastBytesSent and lastBytesReceived
+        // stores (0x44f1d4) and the c4/e0 loads are not hoisted
+        // ahead of the sent store; grouping both computations
+        // before both stores made the scheduler group the loads.
         double bytesSentPerSecond =
             (double)(unsigned int)(s->actualBitsSent - lastBytesSent) *
             inverseElapsedTime;
+        lastBytesSent = s->actualBitsSent;
         double bytesReceivedPerSecond =
             (double)(unsigned int)(s->actualBitsReceived -
                                    lastBytesReceived) *
             inverseElapsedTime;
-        lastBytesSent = s->actualBitsSent;
         lastBytesReceived = s->actualBitsReceived;
         lastTime = Helper0044E910();
         Helper0049F710(
@@ -239,7 +245,11 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->messagesReceivedValid,
             s->messagesReceivedInvalid,
             s->duplicateMessagesReceived,
-            s->reliableMessageTotalBitsResent * 100.0f /
+            // Batch 17: constant-first operand order (same fmul
+            // float sequence) to shift the u64->float conversion
+            // subtree priority; orig interleaves fild/and/store
+            // at 0x44f5f6-0x44f609, grouped form did not.
+            100.0f * s->reliableMessageTotalBitsResent /
                 s->actualBitsSent,
             s->packetsSent,
             s->acksSent,
@@ -265,8 +275,15 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
             s->messagesInInternalOutputQueue,
             s->bitsPerSecondOverLastSecond * 0.001,
             (double)elapsedTime,
-            (double)s->actualBitsSent * inverseElapsedTime * 0.001,
-            (double)s->actualBitsReceived * inverseElapsedTime * 0.001);
+            // Batch 17: reciprocal-first operand order (same
+            // fmul ST1 / fmul 0.001 sequence) to shift conversion
+            // subtree priority: orig loads actualBitsReceived
+            // mid-copy-sequence (0x44f3e8) and stores it at
+            // 0x44f41f, and loads messagesInInternalOutputQueue
+            // after the received fmul (0x44f490).
+            inverseElapsedTime * (double)s->actualBitsSent * 0.001,
+            inverseElapsedTime * (double)s->actualBitsReceived *
+                0.001);
     } else if (verbosityLevel == 4) {
         // Low: same counters as medium, without the rates.
         Helper0049F710(

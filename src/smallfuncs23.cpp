@@ -130,10 +130,11 @@ extern __declspec(noreturn) void Helper004A9F0C();
 
 void __fastcall Func004A9F3D(unsigned int cookie)
 {
-    // Orig: jne +1 / ret / jmp fail.  The goto form lays
-    // the ret between the jne and the fail jump.
-    if (cookie != g_004EC7B4)
-        Helper004A9F0C();
+    // Orig: jne +1 / ret / jmp fail.  The positive form lays
+    // the ret between the jne and the noreturn fail jump.
+    if (cookie == g_004EC7B4)
+        return;
+    Helper004A9F0C();
 }
 
 // 0x004a39ba (__unlock)
@@ -290,26 +291,21 @@ extern "C" char *_itoa(int val, char *buf, int radix)
 // 0x004ab6aa (__errcode)
 extern "C" int _errcode(unsigned char arg)
 {
-    int r;
     if (arg & 0x20) {
-        r = 5;
-        goto done;
+        return 5;
     }
     if (arg & 8) {
         return 1;
     }
     if (arg & 4) {
-        r = 2;
-        goto done;
+        return 2;
     }
     if (arg & 1) {
-        r = 3;
-    done:
-        return r;
+        return 3;
     }
     {
-        // Orig movzx eax,al before and/shl; an unsigned
-        // char local (not short) forces that widening.
+        // Orig movzx eax,al before and/shl; widening the
+        // unsigned char arg through an int local forces it.
         int w = arg;
         return (w & 2) << 1;
     }
@@ -323,8 +319,8 @@ extern "C" void __shr_12(unsigned int *p)
 {
     // Orig shr mid in ECX / shl hi in ESI; swapped operand
     // order (shifted-in bit first) is that scheduling.
-    unsigned int mid = p[1];
     unsigned int hi = p[2];
+    unsigned int mid = p[1];
     p[1] = (mid >> 1) | (hi << 31);
     p[0] = (p[0] >> 1) | (mid << 31);
     p[2] = hi >> 1;
@@ -340,8 +336,9 @@ extern "C" void __shl_12(unsigned int *p)
     unsigned int lo = p[0];
     unsigned int mid = p[1];
     p[0] = lo + lo;
+    unsigned int hi = p[2];
     p[1] = (mid + mid) | (lo >> 31);
-    p[2] = (p[2] << 1) | (mid >> 31);
+    p[2] = (hi << 1) | (mid >> 31);
 }
 #pragma optimize("s", on)
 
@@ -410,7 +407,8 @@ extern char g_sz004C05FC[];
 extern __declspec(dllimport) void *__stdcall Import004B21C8(const char *s);
 extern __declspec(dllimport) void *__stdcall Import004B20AC(void *mod,
                                                             const char *s);
-extern __declspec(dllimport) void __stdcall Import004B21C4(int code);
+extern __declspec(dllimport) __declspec(noreturn) void __stdcall
+Import004B21C4(int code);
 
 // noreturn on the definition: orig ends at the ExitProcess
 // call with no ret/int3 tail (__assume(0) emitted int3).
@@ -546,17 +544,18 @@ extern "C" void *__sbh_find_block(void *p)
 extern void (*g_004EC0B0)();
 extern void Helper004A33DE(int n);
 extern void Helper004A5935(void *p);
-extern __declspec(dllimport) void __stdcall
+extern __declspec(dllimport) __declspec(noreturn) void __stdcall
 Import004B21B8(unsigned int code);
 
 // noreturn: orig ends at the ExitThread call, no pop esi
 // epilog after it.
 extern "C" __declspec(noreturn) void _endthreadex(unsigned int code)
 {
+    void *ptd;
     if (g_004EC0B0) {
         g_004EC0B0();
     }
-    void *ptd = Helper004A577D();
+    ptd = Helper004A577D();
     if (!ptd) {
         Helper004A33DE(16);
     }

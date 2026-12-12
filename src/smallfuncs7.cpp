@@ -107,10 +107,12 @@ struct CUnk0041BA90 {
     char _pad[4];
 };
 
+#pragma pack(push, 1)
 struct CArg0041BA90 {
     int m_0;
     unsigned char m_4;
 };
+#pragma pack(pop)
 
 // Orig: this in ECX, a/b on the stack, plain ret -- __fastcall with
 // a struct second argument. Mangling changes to
@@ -174,12 +176,16 @@ extern void Helper004031D0(CArg004061F0 *p, int *out);
 
 int Wrap004061F0(int a, CArg004061F0 *p)
 {
-    int local = 0;
+    // Orig lea ecx,[esp] for &local (3 bytes); a plain int local at
+    // the stack top gave mov ecx,esp (2) and obj was 1 byte short.
+    // An array local forces the lea form.
+    int local[1];
+    local[0] = 0;
     int m4 = p->m_4;
     if (!Helper00403100(a, m4, &p)) {
-        Helper004031D0(p, &local);
+        Helper004031D0(p, &local[0]);
     }
-    return local;
+    return local[0];
 }
 
 // 0x00411490
@@ -920,10 +926,13 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     node->m_107 = b;
     node->m_ff = a;
     node->m_103 = a;
-    node->m_10f = c;
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
+    // Orig stores m_10f after the add esp,0x10 cleanup of the
+    // new/strncpy pushes; writing it last lets the scheduler
+    // delay it past the cleanup instead of before it.
+    node->m_10f = c;
     value.m_0 = m_c;
     value.m_4 = node;
     result = Helper(&value);
@@ -1218,15 +1227,17 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     // the global in ECX; named g/pool/b locals widened w into ESI and
     // pushed the pool pointer into EBX.
     unsigned short w = p->m_w8;
-    if (w < 1000 && g_p00475D30->GetPlayer(w)) {
-        if (g_p00475D30->m_18) {
-            if (p->m_b4 >= 0x80) {
-                ((CObj00475D30 *)0)->Helper(w);
-            } else {
-                g_p00475D30->m_18->m_pp[p->m_b4]->Helper(w);
-            }
-            return 1;
-        }
+    if (w < 1000 && g_p00475D30->GetPlayer(w) && g_p00475D30->m_18) {
+        // Orig materializes the target in EAX in both branches
+        // (xor eax,eax / mov eax,[eax+ecx*4]) then mov ecx,eax;
+        // two separate calls let the null branch use xor ecx,ecx
+        // and obj was 6 bytes short.  One call via a ternary
+        // object pointer is the original shape.
+        CObj00475D30 *obj = p->m_b4 >= 0x80
+                                ? (CObj00475D30 *)0
+                                : g_p00475D30->m_18->m_pp[p->m_b4];
+        obj->Helper(w);
+        return 1;
     }
     return 0;
 }
@@ -1263,10 +1274,10 @@ void *CUnk00453A50::Wrap(int a, unsigned short b)
     if (!obj) {
         return 0;
     }
-    int best = 0xffff;
     void *result = 0;
-    int i = 0;
+    int best = 0xffff;
     CItem00453A50 *item = obj->m_items;
+    int i = 0;
     for (; i < 5; i++, item++) {
         unsigned short w = item->m_w0;
         if (w == 0xffff) {
@@ -1445,6 +1456,11 @@ struct CArg004909D0 {
 
 struct CIter004909D0 {
     void *m_0;
+    CIter004909D0() {}
+    // Orig materializes a stack local and copies it into the sret
+    // slot on both paths (lea + load + store); without a user copy
+    // ctor VC7.1 NRVO'd straight into sret and obj was 18 short.
+    CIter004909D0(const CIter004909D0 &o) : m_0(o.m_0) {}
     ~CIter004909D0() {}
 };
 
@@ -1496,7 +1512,10 @@ int Wrap00409750(CArg00409750 *p, int *out)
 {
     int result;
     if (p->m_bc >= 2) {
-        *out = 1;
+        // Orig mov eax,1 / mov [ecx],eax; direct *out=1 gave the
+        // 1-byte-shorter mov dword ptr [ecx],1.
+        result = 1;
+        *out = result;
         return 0;
     }
     int id = p->m_8;
@@ -1880,7 +1899,9 @@ int CUnk0045BE10::Wrap(int *out)
         count = m_18 - m_10 + m_14;
     }
     if (count > 0) {
-        ++m_10;
+        // Orig load/inc/cmp/store for the head bump; ++volatile
+        // gave inc dword ptr [ecx+0x10] and obj was 7 bytes short.
+        m_10 = m_10 + 1;
         if (m_10 == m_18) {
             m_10 = 0;
         }
@@ -1948,10 +1969,12 @@ void __fastcall Insert0040C470(CUnk0040C470 *self, CArg0040C470 arg)
 {
     CNode0040C470 *node = arg.m_0;
     if (node && node->m_b9) {
-        int pos = 0;
+        // Orig regs: ebx=key, edx=pos, edi=&m_pp, esi=pp, ebp=count
+        // reload; declaration order + for-loop header steer that.
         unsigned int key = node->m_4;
-        CNode0040C470 **pp = self->m_pp;
-        while (pos < self->m_0) {
+        int pos;
+        CNode0040C470 **pp;
+        for (pos = 0, pp = self->m_pp; pos < self->m_0; pos++, pp++) {
             if ((*pp)->m_4 > key) {
                 for (int i = self->m_0; i > pos; i--) {
                     self->m_pp[i] = self->m_pp[i - 1];
@@ -1960,8 +1983,6 @@ void __fastcall Insert0040C470(CUnk0040C470 *self, CArg0040C470 arg)
                 self->m_0++;
                 return;
             }
-            pos++;
-            pp++;
         }
         self->m_pp[self->m_0] = node;
         self->m_0++;
@@ -1993,11 +2014,14 @@ void CUnk0044EAF0::Clear()
         m_4 = next;
         if (next == m_c) {
             m_4 = 0;
-            operator delete(m_0[m_c - 1]);
+            void *p = m_0[m_c - 1];
+            operator delete(p);
         } else if (!next) {
-            operator delete(m_0[m_c - 1]);
+            void *p = m_0[m_c - 1];
+            operator delete(p);
         } else {
-            operator delete(m_0[next - 1]);
+            void *p = m_0[next - 1];
+            operator delete(p);
         }
     }
 }
@@ -2058,25 +2082,28 @@ extern void Helper004B08C3();
 int CUnk004903A0::Compare(unsigned int pos, unsigned int count,
                           const char *str, unsigned int n) const
 {
-    unsigned int p = pos;
-    if (m_0.m_14 < p) {
+    // STL basic_string::compare shape: _Num local instead of
+    // mutating count, pos used directly (orig ebp=pos, esi=this,
+    // ebx=n, edx=_Num).
+    if (m_0.m_14 < pos) {
         Helper004B08C3();
     }
-    unsigned int available = m_0.m_14 - p;
-    if (available < count) {
-        count = available;
+    unsigned int num = count;
+    unsigned int available = m_0.m_14 - pos;
+    if (available < num) {
+        num = available;
     }
-    if (count) {
-        unsigned int len = count < n ? count : n;
-        int result = memcmp(m_0.c_str() + p, str, len);
+    if (num) {
+        unsigned int len = num < n ? num : n;
+        int result = memcmp(m_0.c_str() + pos, str, len);
         if (result) {
             return result;
         }
     }
-    if (count < n) {
+    if (num < n) {
         return -1;
     }
-    return count != n;
+    return num != n;
 }
 
 // 0x00469a00
@@ -2171,7 +2198,12 @@ extern void *Helper0049F654(unsigned int size);
 
 void CUnk0044DC30::Reserve(int bits)
 {
-    if (bits > 0) {
+    // Orig tests bits before push ebx/mov ebx,ecx and jumps to the
+    // shared exit; early-return form matches that scheduling.
+    if (bits <= 0) {
+        return;
+    }
+    {
         int capacity = m_0 + bits;
         if (capacity > 0 &&
             ((m_4 - 1) & ~7) < ((capacity - 1) & ~7)) {
@@ -2429,8 +2461,13 @@ extern void *Helper00408130(void *a, void *b);
 
 static __declspec(noinline) void *Func00416450(void *pName, void *db)
 {
+    // Real sqlite3FindDb declares i before zName; orig keeps i in
+    // EDI across DbFree (push/pop edi + mov edi,eax + mov eax,edi).
+    // Declaring zName first let VC7.1 stack-save i instead and obj
+    // was 4 bytes short.
+    int i;
     void *zName = Helper00416430((int)pName, db);
-    int i = Helper0040EF20(db, (char *)zName);
+    i = Helper0040EF20(db, (char *)zName);
     Helper00408130(db, zName);
     return (void *)i;
 }
@@ -2657,11 +2694,14 @@ int Wrap004A6AFB(int a, int b)
     int result = Import004A6AFB(a);
     if (result == -1) {
         Helper004A5FAD(Import004A6AFC());
-    } else if (!(result & 1) || !(b & 2)) {
-        return 0;
-    } else {
+    } else if ((result & 1) && (b & 2)) {
+        // Orig: test al,1 / jz ret0, test byte [esp+8],2 / jz ret0,
+        // stores, then jmp to the shared or eax,-1 tail.  The
+        // negated form duplicated the -1 block instead.
         *Helper004A5F9B() = 13;
         *Helper004A5FA4() = 5;
+    } else {
+        return 0;
     }
     return -1;
 }

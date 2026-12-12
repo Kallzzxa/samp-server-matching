@@ -75,3 +75,6 @@
 00403dec  33 c0                    XOR EAX,EAX
 00403dee  5d                       POP EBP
 00403def  c3                       RET
+; COMDAT tail: 12 bytes (jump table/funclet) from original .text
+; immediately after the inventory range; verified batch 17.
+00403df0  4b 3d 40 00 71 3d 40 00 ad 3d 40 00 

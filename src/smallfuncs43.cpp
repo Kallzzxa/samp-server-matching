@@ -93,12 +93,14 @@ void Func0048E760(CEnc43a *enc)
     unsigned int j;
     void *rc;
 
+    // Batch 17: all zero stores before the rc lea (orig stores
+    // [esi+0x44] before push edi / lea eax,[esi+0x98]).
     EU43a(enc, 0x44) = 0;
     EU43a(enc, 0x34) = 0;
-    rc = EP43a(enc, 0x98);
     EU43a(enc, 0x38) = 0;
     EU43a(enc, 0x3c) = 0;
     EU43a(enc, 0x40) = 0;
+    rc = EP43a(enc, 0x98);
     Helper43a0048BDA0(rc); // range encoder init
 
     // IsMatch/IsRepLong[12][16] interleaved with
@@ -703,7 +705,8 @@ void CUnk0048F420::Method(int id, CData43a *data)
     } v;
     int len = strlen(data->m_0);
     int len2 = strlen(data->m_41);
-    v.w = m_d5;
+    // Batch 17: orig xor eax,eax; mov ax,[ebp+0xd5]; dword store.
+    *(int *)&v.w = U16_43a(m_d5);
     bs.Write((char *)&v.w, 0x10, 1);
     v.b.m_0 = (unsigned char)len;
     bs.Write((char *)&v.b, 8, 1);
@@ -1093,7 +1096,7 @@ void Func0048F9E0(char *data, int len, CId43b id)
     if (id.Equal(&g_004EA838_43b))
         return;
     char szVersion[256];
-    unsigned char b1;
+    unsigned char b1 = 0;
     unsigned char b2 = 0;
     CBit43b bs(data, len, 0);
     CPlayer43b *player = g_0051C18C_43b->V36(id);
@@ -1103,8 +1106,8 @@ void Func0048F9E0(char *data, int len, CId43b id)
     bs.ReadBits(&b1, 8, 1);
     bs.ReadBits(&b2, 8, 1);
     bs.Read(szVersion, b2);
-    int n = 4;
-    if (memcmp(g_sz004BF21C_43b, szVersion, n) == 0) {
+    // Batch 17: literal 4 (orig repe cmpsb, ecx=4, jne).
+    if (memcmp(g_sz004BF21C_43b, szVersion, 4) == 0) {
         int iMax = g_004FC43C_43b->Method00490C80(g_sz004BF214_43b);
         CPool43b *pool = g_004FC438_43b->m_8;
         if (pool && pool->Method00465FE0() < iMax) {
@@ -2340,9 +2343,6 @@ void CUnk00494C30::Wrap()
 {
     CBit43c bs;
     Method00493960(g_sz004BFF28_43c, &bs, 0xffff, 2);
-    // Round 4: global zeroed before the pool deletes (plain
-    // immediate store, not the zero register from deletes).
-    g_0051C180_43c = 0;
     m_8->Method00465F60();
     if (m_0) { delete m_0; m_0 = 0; }
     if (m_c) { delete m_c; m_c = 0; }
@@ -2353,6 +2353,9 @@ void CUnk00494C30::Wrap()
     if (m_24) { delete m_24; m_24 = 0; }
     if (m_20) { delete m_20; m_20 = 0; }
     if (m_28) { delete m_28; m_28 = 0; }
+    // Batch 17: orig zeroes the global here, as an immediate
+    // dword store after the deletes (obj was 4 bytes short).
+    g_0051C180_43c = 0;
     m_5a = 0;
     m_59 = 12;
     m_5d = 1;
@@ -2374,28 +2377,27 @@ void CUnk00494DC0::Wrap(CPacket43c *packet)
 {
     CGameMode43c *gm;
     CFilterScripts43c *fs;
-    unsigned short pid;
     CPlayerPool43c *pool = m_8;
     CPlayer43c *player = pool->Get(packet->m_0);
     char buf[0x44];
-    // Round 4: CByte struct temp (low slot byte).
-    CByte43b a;
+    // Batch 17: plain unsigned char (orig slot+3), no pid cache
+    // (orig reloads movzx word ptr [packet] at each call).
+    unsigned char a;
     CBit43c bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
-        a.m_0 = 0;
+        a = 0;
         bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x44);
         if (player && Helper0048EDC0(buf + 0x26) &&
             Helper0048ED50(buf + 6)) {
             player->Method00487040(buf, 0);
-            gm = m_0;
             fs = m_4;
-            pid = packet->m_0;
+            gm = m_0;
             if (fs && gm) {
-                if (!fs->Method0046BF30(pid) ||
-                    !gm->Method0046EB60(pid)) {
-                    if (m_8->Method00463DA0(pid)) {
+                if (!fs->Method0046BF30(packet->m_0) ||
+                    !gm->Method0046EB60(packet->m_0)) {
+                    if (m_8->Method00463DA0(packet->m_0)) {
                         player->m_2d55 = 0;
                     }
                 }
@@ -2416,12 +2418,12 @@ void CUnk00494FD0::Wrap(CPacket43c *packet)
     CPlayerPool43c *pool = m_8;
     CPlayer43c *player = pool->Get(packet->m_0);
     char buf[0x40];
-    // Round 4: CByte struct temp (low slot byte).
-    CByte43b a;
+    // Batch 17: plain unsigned char (orig slot+3).
+    unsigned char a;
     CBit43c bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
-        a.m_0 = 0;
+        a = 0;
         bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x3f);
         if (player) {
@@ -2442,7 +2444,8 @@ void CUnk00494FD0::Wrap(CPacket43c *packet)
                     }
                 }
             } else {
-                Method00494040(packet->m_0);
+                // Batch 17: orig xor eax,eax; mov ax,[packet].
+                Method00494040(U16_43a(packet->m_0));
             }
         }
     }
@@ -2737,12 +2740,12 @@ void CUnk00495140::Wrap(CPacket43d *packet)
     CPlayerPool43d *pool = m_8;
     CPlayer43d *player = pool->Get(packet->m_0);
     char buf[24];
-    // Round 4: CByte struct temp (low slot byte).
-    CByte43d a;
+    // Batch 17: plain unsigned char (orig slot+3).
+    unsigned char a;
     CBit43d bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
-        a.m_0 = 0;
+        a = 0;
         bs.ReadBits((char *)&a, 8, state);
         bs.Read(buf, 0x18);
         if (player) {
@@ -2794,11 +2797,14 @@ void CUnk00495490::Wrap(CPacket43d *packet)
     int state = m_5e;
     if (state == 1) {
         unsigned char a;
-        int id = U16_43a(packet->m_0);
+        // Batch 17: id is an unsigned short local (orig xor ecx;
+        // mov cx,[packet]; cmp cx,0x3e8; dword slot store, and
+        // cmp ax,word ptr [id slot] for the 0x4676e0 result).
+        unsigned short id = packet->m_0;
         bool flag;
         char buf[0x43];
         CDest00495490 dest;
-        CPlayer43d *player = m_8->Get((unsigned short)id);
+        CPlayer43d *player = m_8->Get(id);
         CBit43d bs(packet->m_10, packet->m_8, 0);
         a = 0;
         bs.ReadBits((char *)&a, 8, 1);
@@ -2860,9 +2866,11 @@ NET43D(CUnk004956D0)
 void CUnk004956D0::Wrap(CPacket43d *packet)
 {
     if (m_5e == 1) {
-        char buf[0x28];
-        unsigned char a;
+        // Batch 17: declaration order player/a/buf/bs (orig slots:
+        // player dword, a byte, buf, bs; player reloaded from slot).
         CPlayer43d *player = m_8->Get(packet->m_0);
+        unsigned char a;
+        char buf[0x28];
         CBit43d bs(packet->m_10, packet->m_8, 0);
         if (player) {
             a = 0;
@@ -2919,7 +2927,8 @@ void CUnk00495940::Wrap(CPacket43d *packet)
             count = (unsigned char)((packet->m_8 - 3) >> 2);
         }
         bs.ReadBits((char *)&a, 8, 1);
-        if (id < 1000 && m_8->m_24de4[id] &&
+        // Batch 17: orig tests the pool pointer before the id.
+        if (m_8 && id < 1000 && m_8->m_24de4[id] &&
             m_8->m_25d84[id]) {
             CPlayer43d *player = m_8->m_25d84[id];
             bs.ReadBits((char *)&x, 16, 1);
@@ -3060,9 +3069,14 @@ NET43D(CUnk00496450)
 void CUnk00496450::Wrap(CPacket43d *packet)
 {
     CBuf00496450 bufobj;
+    // Batch 17: player zero-initialised before bs (orig xor edi
+    // before the bs ctor, this=ebx/packet=esi/player=edi); id is
+    // an unsigned short local (cmp si,0x3e8; movzx eax,si later);
+    // len unsigned (cmp eax,0x100; ja).
+    CPlayer43d *player = 0;
     CBit43d bs(packet->m_10, packet->m_8, 0);
-    int len;
-    int id;
+    unsigned int len;
+    unsigned short id;
     int tmp;
     char *ip;
     unsigned char a;
@@ -3070,8 +3084,7 @@ void CUnk00496450::Wrap(CPacket43d *packet)
         return;
     }
     id = packet->m_0;
-    CPlayer43d *player =
-        (unsigned short)id < 1000 ? m_8->m_25d84[(unsigned short)id] : 0;
+    player = id < 1000 ? m_8->m_25d84[id] : 0;
     a = 0;
     bs.ReadBits((char *)&a, 8, 1);
     if (!player) {
@@ -3083,7 +3096,7 @@ void CUnk00496450::Wrap(CPacket43d *packet)
     if (len == 0 || len > 0x100) {
         return;
     }
-    bs.Read(((char *)&bufobj), len);
+    bs.Read(((char *)&bufobj), (int)len);
     tmp = id;
     if (m_8->m_2cecc[id]) {
         tmp = strlen(((char *)&bufobj));
@@ -3092,7 +3105,7 @@ void CUnk00496450::Wrap(CPacket43d *packet)
             return;
         }
         Helper00491FA0(g_sz004C0010, m_8->Method00465C30(id), ((char *)&bufobj));
-        g_004EBCE4 = (unsigned short)id;
+        g_004EBCE4 = id;
         g_004FC43C->Method00490CE0(((char *)&bufobj));
         g_004EBCE4 = 0xffff;
         return;
@@ -3188,10 +3201,10 @@ void CUnk00496CE0::Wrap(int id)
     // Round 4: CByte struct temp declared before x.
     CByte43d b;
     int x;
-    int i;
-    for (i = 0; i != m_109; i++) {
-            CElem43d *elem = Get((unsigned int)i);
-            x = i;
+    unsigned int i;
+    for (i = 0; i != (unsigned int)m_109; i++) {
+            CElem43d *elem = Get(i);
+            x = (int)i;
             bs.Write((char *)&x, 32, 1);
             x = m_109;
             bs.Write((char *)&x, 32, 1);
@@ -3240,17 +3253,14 @@ void CUnk00496F60::Wrap(int id, unsigned char type, int value)
     int gmret;
     int result;
     CScript43d *gm;
-    // Round 4: player/sub/elem declared at the top (frame
-    // 0x118 with this stored at esp+4 in original).
-    CPlayer43d *player;
-    CSub43d *sub;
-    CElem43d *elem;
+    // Batch 17: player/sub/elem declared at use (obj was +7).
     char buf[256];
     if (!g_004FC438 || !g_004FC438->m_8 ||
         (unsigned short)id >= 1000) {
         return;
     }
-    player = g_004FC438->m_8->m_25d84[(unsigned short)id];
+    CPlayer43d *player =
+        g_004FC438->m_8->m_25d84[(unsigned short)id];
     if (!player) {
         return;
     }
@@ -3262,7 +3272,7 @@ void CUnk00496F60::Wrap(int id, unsigned char type, int value)
     result = g_004FC438->m_4->Method0046D0F0(id, type, value);
     if (result)
         gmret = gm->Method0046F890(id, type, value);
-    sub = player->m_30cf;
+    CSub43d *sub = player->m_30cf;
     if (sub->m_1028) {
         return;
     }
@@ -3270,6 +3280,7 @@ void CUnk00496F60::Wrap(int id, unsigned char type, int value)
         sub->Method004881A0();
         return;
     }
+    CElem43d *elem;
     if (type == 2) {
         elem = Method00496F20(value);
     } else if (type == 1) {

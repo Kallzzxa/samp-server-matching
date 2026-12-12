@@ -146,21 +146,26 @@ struct CUnk0045E610 {
 
     int GetPacketSize(CPacket45 *packet);          // 0x0045b1f0
     int WritePacket(CBit45 *bs, CPacket45 *packet); // 0x0045be90
-    void AddResend(CPacket45 *packet, int lo, int hi,
+    // Orig pushes currentTime as one __int64 (push hi / push
+    // lo); split int lo/hi made obj recompute hi with sar.
+    void AddResend(CPacket45 *packet, __int64 time,
                    int c, unsigned char flag);     // 0x0045c490
     int Send(CBit45 *bitStream, int mtuSize,
              unsigned char *isBuffered, __int64 currentTime,
              int addrIp, int addrPort, CPlugins45 *plugins);
 };
 
-static unsigned int QueueSize45(CQueue45 *q)
+// __forceinline: orig reloads q->m_4 inside Pop instead of
+// reusing Size's head register; a plain static also emitted
+// an out-of-line QueueSize45 copy in the obj.
+static __forceinline unsigned int QueueSize45(CQueue45 *q)
 {
     if (q->m_4 <= q->m_8)
         return q->m_8 - q->m_4;
     return q->m_c - q->m_4 + q->m_8;
 }
 
-static CPacket45 *QueuePop45(CQueue45 *q)
+static __forceinline CPacket45 *QueuePop45(CQueue45 *q)
 {
     if (++q->m_4 == q->m_c)
         q->m_4 = 0;
@@ -223,7 +228,12 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
         if (GetPacketSize(packet) + packet->m_30 +
                 bitStream->m_0 > maxBits) {
             m_58.Insert(&packet, 0);
-            goto priority;
+            // Orig jumps straight to the epilogue check here
+            // (jmp +0x61e), skipping the priority queues; the
+            // goto-into-the-for form also let obj eliminate
+            // ackBits, shrink the frame 0x2c -> 0x24, and
+            // reverse the priority loop to a countdown.
+            goto done;
         }
         if (plugins->m_4 > 0) {
             int timeMs = (int)(currentTime / 1000);
@@ -249,11 +259,9 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
         if (currentTime >= m_448 && packet->m_38 == m_450)
             m_458++;
         packet->m_38 = m_450;
-        AddResend(packet, (int)currentTime,
-                  (int)(currentTime >> 32), 0, 0);
+        AddResend(packet, currentTime, 0, 0);
     }
 
-priority:
     // Drain the 4 priority queues.
     for (; i < 4; i++) {
         CQueue45 *q = &m_68[i];
@@ -301,8 +309,7 @@ priority:
                 packet->m_28 = m_700 + currentTime;
                 packet->m_38 = m_450;
                 m_40.InsertSequenced(packet->m_0, &packet);
-                AddResend(packet, (int)currentTime,
-                          (int)(currentTime >> 32), 0, 1);
+                AddResend(packet, currentTime, 0, 1);
                 *isBuffered = 1;
             } else {
                 if (packet->m_34)
@@ -312,6 +319,7 @@ priority:
         }
     }
 
+done:
     if (bitStream->m_0 > 0)
         m_6f8++;
     return sent;
@@ -343,7 +351,9 @@ static __int64 Helper00411BA0_45(CDate45 *p);    // localtimeOffset (eax=p)
 static void Helper00407AA0_45(CDate45 *p);       // clearYMD_HMS_TZ (eax=p)
 static void Helper00407A90_45(CDate45 *p);       // computeYMD_HMS (esi=p)
 extern void Helper004078C0_45(CDate45 *p);       // computeYMD (stack p)
-static int Helper004085D0_45(const char *z, ...); // getValue (z=EAX, &r stack)
+// getValue: orig z=EAX, &r on stack, add esp,4. The variadic
+// declaration forced z onto the stack too (add esp,8).
+static int Helper004085D0_45(const char *z, double *r);
 static int Helper00407580_45(const char *z, CDate45 *p); // parseHhMmSs
 extern int __fastcall Helper00408380_45(const char *z);  // sqlite3Strlen30
 
@@ -607,7 +617,10 @@ extern void Helper00408130_45(void *db, char *z); // sqlite3DbFree
 
 // OE_None 0, OE_Rollback 1, OE_Abort 2, OE_Fail 3,
 // OE_Ignore 4, OE_Replace 5, OE_Default 99.
-void Func004402E0(CParse45 *pParse, CTable45 *pTab, int baseCur,
+// noinline + anchor below: CI reported MISSING SYM for this
+// unreferenced definition.
+__declspec(noinline) void Func004402E0(
+    CParse45 *pParse, CTable45 *pTab, int baseCur,
                   int regRowid, int *aRegIdx, int rowidChng,
                   int isUpdate, int overrideError,
                   int ignoreDest, int *pbMayReplace)
@@ -815,10 +828,20 @@ void Func004402E0(CParse45 *pParse, CTable45 *pTab, int baseCur,
 }
 
 // Anchor: keep the static register-arg function emitted.
+// p stays live across the call (used after) so it homes in
+// callee-saved EBX in the anchor; orig parseModifier takes
+// p in EBX and does not push it (obj had p=ECX, push ebx,
+// mov ebx,ecx, frame 0x6c vs orig 0x68).
 int Anchor45(const char *z, CDate45 *p, int i)
 {
     int rc = Func00411CD0(z, p);
-    return rc + i;
+    return rc + i + p->m_8 + p->m_c;
+}
+
+// Anchor: force emission of Func004402E0 (MISSING SYM in CI).
+void Anchor45b(CParse45 *p, CTable45 *t, int *a, int *b)
+{
+    Func004402E0(p, t, 0, 0, a, 0, 0, 0, 0, b);
 }
 
 // Declaration-only static callees need bodies for modern MSVC
@@ -859,9 +882,8 @@ static __declspec(noinline) void Helper00407A90_45(CDate45 *p)
     p->m_29 = 1;
 }
 static __declspec(noinline) int Helper004085D0_45(const char *z,
-                                                  ...)
+                                                  double *r)
 {
-    double *r = (double *)((char *)&z + 4);
     int n = 0;
     while (g_CtypeMap45[(unsigned char)z[n]] & 4)
         n++;
@@ -873,7 +895,8 @@ static __declspec(noinline) int Helper00407580_45(const char *z,
                                                   CDate45 *p)
 {
     int h = 0, m = 0;
-    if (Helper004085D0_45(z, &h) == 0)
+    double rv = 0;
+    if (Helper004085D0_45(z, &rv) == 0)
         return 1;
     Helper004076B0_45(p);
     p->m_14 = h;

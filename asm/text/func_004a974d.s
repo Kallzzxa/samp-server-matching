@@ -1,46 +1,30 @@
-; CallCatchBlock @ 0x004a974d, 157 bytes
-004a974d  6a 40                    PUSH 0x40
-004a974f  68 f0 45 4c 00           PUSH 0x4c45f0
-004a9754  e8 47 a3 ff ff           CALL 0x004a3aa0
-004a9759  8b d9                    MOV EBX,ECX
-004a975b  8b 7d 0c                 MOV EDI,dword ptr [EBP + 0xc]
-004a975e  8b 75 08                 MOV ESI,dword ptr [EBP + 0x8]
-004a9761  89 5d e0                 MOV dword ptr [EBP + -0x20],EBX
-004a9764  83 65 b8 00              AND dword ptr [EBP + -0x48],0x0
-004a9768  8b 47 fc                 MOV EAX,dword ptr [EDI + -0x4]
-004a976b  89 45 c8                 MOV dword ptr [EBP + -0x38],EAX
-004a976e  ff 76 18                 PUSH dword ptr [ESI + 0x18]
-004a9771  8d 45 b0                 LEA EAX,[EBP + -0x50]
-004a9774  50                       PUSH EAX
-004a9775  e8 e0 7e ff ff           CALL 0x004a165a
-004a977a  59                       POP ECX
-004a977b  59                       POP ECX
-004a977c  89 45 c4                 MOV dword ptr [EBP + -0x3c],EAX
-004a977f  e8 f9 bf ff ff           CALL 0x004a577d
-004a9784  8b 40 7c                 MOV EAX,dword ptr [EAX + 0x7c]
-004a9787  89 45 c0                 MOV dword ptr [EBP + -0x40],EAX
-004a978a  e8 ee bf ff ff           CALL 0x004a577d
-004a978f  8b 80 80 00 00 00        MOV EAX,dword ptr [EAX + 0x80]
-004a9795  89 45 bc                 MOV dword ptr [EBP + -0x44],EAX
-004a9798  e8 e0 bf ff ff           CALL 0x004a577d
-004a979d  89 70 7c                 MOV dword ptr [EAX + 0x7c],ESI
-004a97a0  e8 d8 bf ff ff           CALL 0x004a577d
-004a97a5  8b 4d 10                 MOV ECX,dword ptr [EBP + 0x10]
-004a97a8  89 88 80 00 00 00        MOV dword ptr [EAX + 0x80],ECX
-004a97ae  83 65 fc 00              AND dword ptr [EBP + -0x4],0x0
-004a97b2  c7 45 fc 01 00 00 00     MOV dword ptr [EBP + -0x4],0x1
-004a97b9  ff 75 1c                 PUSH dword ptr [EBP + 0x1c]
-004a97bc  ff 75 18                 PUSH dword ptr [EBP + 0x18]
-004a97bf  53                       PUSH EBX
-004a97c0  ff 75 14                 PUSH dword ptr [EBP + 0x14]
-004a97c3  57                       PUSH EDI
-004a97c4  e8 26 7f ff ff           CALL 0x004a16ef
-004a97c9  83 c4 14                 ADD ESP,0x14
-004a97cc  89 45 e0                 MOV dword ptr [EBP + -0x20],EAX
-004a97cf  83 65 fc 00              AND dword ptr [EBP + -0x4],0x0
-004a97d3  e9 af 00 00 00           JMP 0x004a9887
-004a9887  83 4d fc ff              OR dword ptr [EBP + -0x4],0xffffffff
-004a988b  e8 12 00 00 00           CALL 0x004a98a2
-004a9890  8b 45 e0                 MOV EAX,dword ptr [EBP + -0x20]
-004a9893  e8 43 a2 ff ff           CALL 0x004a3adb
-004a9898  c3                       RET
+; FUN_004a974d @ 0x004a974d, 452 bytes (contiguous span incl. funclets, batch 17)
+004a974d  6a 40 68 f0 45 4c 00 e8 47 a3 ff ff 8b d9 8b 7d 
+004a975d  0c 8b 75 08 89 5d e0 83 65 b8 00 8b 47 fc 89 45 
+004a976d  c8 ff 76 18 8d 45 b0 50 e8 e0 7e ff ff 59 59 89 
+004a977d  45 c4 e8 f9 bf ff ff 8b 40 7c 89 45 c0 e8 ee bf 
+004a978d  ff ff 8b 80 80 00 00 00 89 45 bc e8 e0 bf ff ff 
+004a979d  89 70 7c e8 d8 bf ff ff 8b 4d 10 89 88 80 00 00 
+004a97ad  00 83 65 fc 00 c7 45 fc 01 00 00 00 ff 75 1c ff 
+004a97bd  75 18 53 ff 75 14 57 e8 26 7f ff ff 83 c4 14 89 
+004a97cd  45 e0 83 65 fc 00 e9 af 00 00 00 8b 45 ec 8b 00 
+004a97dd  89 45 e4 8b 45 e4 81 38 63 73 6d e0 75 31 8b 45 
+004a97ed  e4 83 78 10 03 75 28 8b 45 e4 81 78 14 20 05 93 
+004a97fd  19 74 0c 8b 45 e4 81 78 14 21 05 93 19 75 10 8b 
+004a980d  45 e4 83 78 1c 00 c7 45 dc 01 00 00 00 74 07 c7 
+004a981d  45 dc 00 00 00 00 8b 45 dc c3 8b 65 e8 8b 4d 14 
+004a982d  8b 41 08 89 45 d0 8b 7d 0c 8b 47 08 89 45 d8 8b 
+004a983d  51 10 89 55 d4 33 d2 89 55 cc 3b 51 0c 73 24 8d 
+004a984d  34 92 8b 5d d4 8d 34 b3 8b 5e 04 3b c3 7e 3d 3b 
+004a985d  46 08 7f 38 8d 43 01 89 45 d8 8b 55 d0 8b 04 c2 
+004a986d  89 45 d8 50 51 33 f6 56 57 e8 a0 fd ff ff 83 c4 
+004a987d  10 89 75 e0 89 75 fc 8b 75 08 83 4d fc ff e8 12 
+004a988d  00 00 00 8b 45 e0 e8 43 a2 ff ff c3 42 eb a8 8b 
+004a989d  7d 0c 8b 75 08 8b 45 c8 89 47 fc ff 75 c4 e8 f3 
+004a98ad  7d ff ff 59 e8 c7 be ff ff 8b 4d c0 89 48 7c e8 
+004a98bd  bc be ff ff 8b 4d bc 89 88 80 00 00 00 81 3e 63 
+004a98cd  73 6d e0 75 3e 83 7e 10 03 75 38 8b 46 14 3d 20 
+004a98dd  05 93 19 74 07 3d 21 05 93 19 75 27 83 7d b8 00 
+004a98ed  75 21 83 7d e0 00 74 1b ff 76 18 e8 85 7d ff ff 
+004a98fd  59 85 c0 74 0e e8 eb 7e ff ff 50 56 e8 db fd ff 
+004a990d  ff 59 59 c3 

@@ -1,0 +1,1336 @@
+// Decompiled functions from samp-server.exe (SA-MP 0.3.DL-R1),
+// mega batch 17 round 1: the three unchecked CRT entries missed by
+// lib_match because of their SEH+GS prologs.
+//   0x004aa206 __input            (3387 B inventory, 3452 B span)
+//   0x004a3fce __output           (2010 B inventory = span, plus a
+//                                  32 B switch jump table at
+//                                  0x004a47a8 in the .text gap)
+//   0x004b0241 ___crtCompareStringA (848 B inventory, 900 B span)
+// Inventory sizes exclude the outlined __except funclets sitting in
+// the gaps (batch 13/14/15 funclet-tail class), so obj COMDATs are
+// expected to compare against the spans, not the inventory sizes,
+// until match_check accounts for funclet tails the same way it now
+// does for jump tables.
+//
+// All three carry a GS cookie (load [0x004ec7b4], store, call
+// __security_check_cookie 0x004a9f3d at the tail), so all three
+// units need the per-unit /GS flag (batch 15: /GS only instruments
+// functions with a local buffer -- all three have one). __input and
+// ___crtCompareStringA also have SEH frames (__SEH_prolog 0x004a3aa0
+// with frame size + scope table, __SEH_epilog 0x004a3adb, plain
+// ret); __output has no SEH, just the cookie and a 0x254 frame
+// around its 512-byte buffer. CRT code is /Os-shaped (pop ecx
+// cleanup, push imm/pop reg), so the file is wrapped in
+// #pragma optimize("s", on) like the other CRT units.
+//
+// The __alloca guards are written __except(1): the funclet gaps
+// (28 B in ___crtCompareStringA, 22 B in the already-decompiled
+// __strlwr) are too small for an _exception_code() filter plus
+// handler, and fit a constant-1 filter plus the
+// _resetstkoflw/buffer=0 handler. CI is the judge; if the bodies
+// come out prefix-identical with only funclet tails differing,
+// that is the known allowance class, not a source error.
+#pragma optimize("s", on)
+#pragma function(memset, strlen)
+
+extern "C" void *_alloca(unsigned int size);
+#pragma intrinsic(_alloca)
+extern "C" unsigned int strlen(const char *s);
+extern "C" void *memset(void *dst, int c, unsigned int n);
+
+// Minimal FILE shape: _ptr 0, _cnt 4, _base 8, _flag 0xc.
+struct CFileCB {
+    char *m_0;
+    int m_4;
+    char *m_8;
+    int m_c;
+};
+
+extern int Helper0049F7F5CB(int c);              // _isdigit
+extern int Helper0049F86ECB(int c);              // _isspace
+extern int Helper0049F82FCB(int c);              // _isxdigit
+extern int Helper0049F97ECB(int c, CFileCB *f); // __ungetc_lk
+extern int Helper004AF506CB(unsigned short *w, const char *s,
+                            unsigned int n);     // _mbtowc
+extern int Helper004AC82CCB(char *s, int w);     // _wctomb
+extern int Helper004A5B76CB(CFileCB *f);         // _filbuf
+extern int Helper004A53E8CB(int c, CFileCB *f);  // _flsbuf
+extern void *Helper0049F654CB(unsigned int n);   // _malloc
+extern void Helper0049F666CB(void *p);           // _free
+extern void Helper004AB999CB();                  // _resetstkoflw
+extern int Helper004AF62ACB(int locale);         // __ansicp
+extern char *Helper004AF66DCB(int cpSrc, int cpDst, const char *src,
+                              int *len, char *dst, int dstlen);
+                                                 // ___convertcp
+
+extern unsigned short *g_004EC850CB;   // _pctype
+extern char g_004ECA74CB;              // decimal point char
+extern int g_004ECA70CB;               // __mb_cur_max
+extern char *g_004EC32CCB;             // "(null)" narrow
+extern char *g_004EC330CB;             // "(null)" wide
+extern void (__cdecl *g_004EC648CB)(double *arg, char *buf, int ch,
+                                    int precision, int cap);
+                                       // __cfltcvt
+extern void (__cdecl *g_004EC64CCB)(char *buf);  // __cropzeros
+extern void (__cdecl *g_004EC654CB)(char *buf);  // __forcdecpt
+extern void (__cdecl *g_004EC650CB)(int longflag, void *result,
+                                    char *buf);  // __strtold core
+
+// Static CRT helpers with register-arg conventions in the original
+// (__inc: stream in EDX; _strncnt: string in EAX, count on stack;
+// write_char: ch in AL, stream in ECX, count ptr in ESI;
+// write_string: string in ECX, stream in EDI, count ptr in EAX,
+// length on stack; write_multi_char: count ptr in EAX, rest on
+// stack). Shaped noinline bodies mirroring the real helpers give
+// the compiler the same convention-assignment problem the original
+// TU had; the bodies themselves are not units.
+__declspec(noinline) static int incCB(CFileCB *f)
+{
+    if (--f->m_4 >= 0)
+        return (unsigned char)*f->m_0++;
+    return Helper004A5B76CB(f);
+}
+
+__declspec(noinline) static int strncntCB(const char *s, int n)
+{
+    const char *p = s;
+    int i = n;
+    while (i && *p) {
+        p++;
+        i--;
+    }
+    if (!*p)
+        return (int)(p - s);
+    return n;
+}
+
+__declspec(noinline) static void writeCharCB(int ch, CFileCB *f,
+                                             int *pnumwritten)
+{
+    if ((f->m_c & 0x40) && f->m_8 == 0) {
+        (*pnumwritten)++;
+        return;
+    }
+    if (--f->m_4 < 0) {
+        if (Helper004A53E8CB(ch, f) == -1)
+            *pnumwritten = -1;
+        else
+            (*pnumwritten)++;
+    } else {
+        *f->m_0++ = (char)ch;
+        (*pnumwritten)++;
+    }
+}
+
+__declspec(noinline) static void writeMultiCharCB(int ch, int num,
+                                                  CFileCB *f,
+                                                  int *pnumwritten)
+{
+    while (num > 0) {
+        num--;
+        writeCharCB(ch, f, pnumwritten);
+        if (*pnumwritten == -1)
+            break;
+    }
+}
+
+__declspec(noinline) static void writeStringCB(const char *s, int len,
+                                               CFileCB *f,
+                                               int *pnumwritten)
+{
+    if ((f->m_c & 0x40) && f->m_8 == 0) {
+        *pnumwritten += len;
+        return;
+    }
+    while (len > 0) {
+        len--;
+        writeCharCB((unsigned char)*s, f, pnumwritten);
+        s++;
+        if (*pnumwritten == -1)
+            break;
+    }
+}
+
+// ---- 0x004b0241 (___crtCompareStringA) ----
+// Probe state at 0x0051c6cc: 0 unknown, 1 CompareStringW usable
+// (convert both sides with MultiByteToWideChar, flags 9 for the
+// sizing call and 1 for the conversion), 2/0 fall back to
+// CompareStringA after converting both sides to the locale ANSI
+// codepage via ___convertcp when it differs from the given
+// codepage. Empty-string cases in the wide path are resolved
+// without conversion, including a LeadByte range walk over the
+// CPINFO (MaxCharSize at +0, LeadByte pairs at +6) when one side
+// is a single byte. Both wide buffers are _alloca with malloc
+// fallback (alloc flags freed at the shared cleanup).
+extern int g_0051C6CCCB;               // probe state
+extern int g_0051C648CB;               // default locale
+extern int g_0051C658CB;               // default codepage
+extern char g_004C5074CB[];            // probe string
+extern __declspec(dllimport) unsigned long __stdcall
+    Import004B2068CB();                // GetLastError
+extern __declspec(dllimport) int __stdcall Import004B2148CB(
+    int locale, int flags, const char *src1, int len1,
+    const char *src2, int len2);       // CompareStringA
+extern __declspec(dllimport) int __stdcall Import004B214CCB(
+    int locale, int flags, const unsigned short *src1, int len1,
+    const unsigned short *src2, int len2); // CompareStringW
+extern __declspec(dllimport) int __stdcall Import004B2054CB(
+    int cp, int flags, const char *src, int srclen,
+    unsigned short *dst, int dstlen);  // MultiByteToWideChar
+
+struct CCpInfoCB {
+    int m_0;                           // MaxCharSize
+    char m_4[2];                       // DefaultChar
+    char m_6[12];                      // LeadByte
+};
+extern __declspec(dllimport) int __stdcall Import004B2170CB(
+    int cp, CCpInfoCB *info);          // GetCPInfo
+
+extern "C" int __crtCompareStringA(int locale, int flags,
+                                   const char *src1, int len1,
+                                   const char *src2, int len2,
+                                   int cp)
+{
+    int result;
+    int alloc1;
+    int alloc2;
+    int wlen1;
+    int wlen2;
+    unsigned short *pw1;
+    unsigned short *pw2;
+    char *converted1 = 0;
+    char *converted2;
+
+    if (g_0051C6CCCB == 0) {
+        if (Import004B2148CB(0, 0, g_004C5074CB, 1, g_004C5074CB, 1))
+            g_0051C6CCCB = 1;
+        else if (Import004B2068CB() == 0x78)
+            g_0051C6CCCB = 2;
+    }
+    if (len1 > 0)
+        len1 = strncntCB(src1, len1);
+    if (len2 > 0)
+        len2 = strncntCB(src2, len2);
+
+    if (g_0051C6CCCB == 2 || g_0051C6CCCB == 0) {
+        int ansiCp;
+        int useCp = cp;
+        converted2 = 0;
+        if (locale == 0)
+            locale = g_0051C648CB;
+        if (useCp == 0)
+            useCp = g_0051C658CB;
+        ansiCp = Helper004AF62ACB(locale);
+        if (ansiCp == -1)
+            return 0;
+        if (ansiCp != useCp) {
+            converted1 = Helper004AF66DCB(useCp, ansiCp, src1, &len1,
+                                          0, 0);
+            if (converted1 == 0)
+                return 0;
+            converted2 = Helper004AF66DCB(useCp, ansiCp, src2, &len2,
+                                          0, 0);
+            if (converted2 == 0) {
+                Helper0049F666CB(converted1);
+                return 0;
+            }
+            src1 = converted1;
+            src2 = converted2;
+        }
+        result = Import004B2148CB(locale, flags, src1, len1, src2,
+                                  len2);
+        if (converted1 != 0) {
+            Helper0049F666CB(converted1);
+            Helper0049F666CB(converted2);
+        }
+        return result;
+    }
+    if (g_0051C6CCCB != 1)
+        return 0;
+
+    alloc1 = 0;
+    alloc2 = 0;
+    result = 0;
+    if (cp == 0)
+        cp = g_0051C658CB;
+    if (len1 == 0 || len2 == 0) {
+        CCpInfoCB info;
+        const char *p;
+        if (len1 == len2)
+            return 2;
+        if (len2 > 1)
+            return 1;
+        if (len1 > 1)
+            return 3;
+        if (Import004B2170CB(cp, &info) == 0)
+            return 0;
+        if (len1 > 0) {
+            if (info.m_0 < 2)
+                return 3;
+            for (p = info.m_6; *p != 0; p += 2) {
+                if (p[1] == 0)
+                    return 3;
+                if ((unsigned char)src1[0] >= (unsigned char)p[0] &&
+                    (unsigned char)src1[0] <= (unsigned char)p[1])
+                    return 2;
+            }
+            return 3;
+        }
+        if (len2 > 0) {
+            if (info.m_0 < 2)
+                return 1;
+            for (p = info.m_6; *p != 0; p += 2) {
+                if (p[1] == 0)
+                    return 1;
+                if ((unsigned char)src2[0] >= (unsigned char)p[0] &&
+                    (unsigned char)src2[0] <= (unsigned char)p[1])
+                    return 2;
+            }
+            return 1;
+        }
+    }
+
+    wlen1 = Import004B2054CB(cp, 9, src1, len1, 0, 0);
+    if (wlen1 == 0)
+        return 0;
+    __try {
+        pw1 = (unsigned short *)_alloca(wlen1 * 2);
+    } __except (1) {
+        Helper004AB999CB();
+        pw1 = 0;
+    }
+    if (pw1 == 0) {
+        pw1 = (unsigned short *)Helper0049F654CB(wlen1 * 2);
+        if (pw1 == 0)
+            return 0;
+        alloc1 = 1;
+    }
+    if (Import004B2054CB(cp, 1, src1, len1, pw1, wlen1) == 0)
+        goto cleanup;
+    wlen2 = Import004B2054CB(cp, 9, src2, len2, 0, 0);
+    if (wlen2 == 0)
+        goto cleanup;
+    __try {
+        pw2 = (unsigned short *)_alloca(wlen2 * 2);
+    } __except (1) {
+        Helper004AB999CB();
+        pw2 = 0;
+    }
+    if (pw2 == 0) {
+        pw2 = (unsigned short *)Helper0049F654CB(wlen2 * 2);
+        if (pw2 == 0)
+            goto cleanup;
+        alloc2 = 1;
+    }
+    if (Import004B2054CB(cp, 1, src2, len2, pw2, wlen2))
+        result = Import004B214CCB(locale, flags, pw1, wlen1, pw2,
+                                  wlen2);
+cleanup:
+    if (alloc2)
+        Helper0049F666CB(pw2);
+    if (alloc1)
+        Helper0049F666CB(pw1);
+    return result;
+}
+
+// ---- 0x004a3fce (__output) ----
+// Table-driven printf core. State machine: class =
+// lookup1[ch] & 0xf for ' ' <= ch <= 'x' (0 otherwise), state =
+// lookup2[class * 8 + state] >> 4, switch (state) with the
+// 8-entry jump table in the .text gap at 0x004a47a8 (COMDAT tail,
+// needs the batch-14 asm extension to compare). Flags: sign 1,
+// sign-space 2, left 4, lead-zero 8, long 0x10, short 0x20,
+// signed 0x40, alternate 0x80, negative 0x100, force-octal 0x200,
+// wide 0x800, longlong 0x8000. Integer digits are built backwards
+// from buffer + 511 with unsigned __int64 division (__aulldvrm);
+// float goes through the __cfltcvt function pointer with
+// __forcdecpt/__cropzeros fixups and a malloc buffer when
+// precision > 163 (precision capped at 512). %Z is the
+// UNICODE_STRING shape { short len; short maxlen; char *buf; }.
+extern const char g_004C07C0CB[];      // char class table
+extern const char g_004C07E0CB[];      // state transition table
+
+struct CUnicodeStringCB {
+    short m_0;                         // Length
+    short m_2;                         // MaximumLength
+    char *m_4;                         // Buffer
+};
+
+extern "C" int _output(CFileCB *stream, const char *format,
+                       char *arglist)
+{
+    int charsout = 0;
+    int textlen = 0;
+    char *mallocbuf = 0;
+    int state = 0;
+    int flags;
+    int width;
+    int precision;
+    int cap;
+    int doneflag;
+    int wideflag;
+    int prefixlen;
+    int radixchar;
+    const char *text;
+    char prefix[8];
+    char buffer[512];
+    char tmpbuf[8];
+    char ch;
+
+    while ((ch = *format) != 0) {
+        int cls;
+        format++;
+        if (charsout < 0)
+            break;
+        if (ch >= ' ' && ch <= 'x')
+            cls = g_004C07C0CB[ch] & 0xf;
+        else
+            cls = 0;
+        state = g_004C07E0CB[cls * 8 + state] >> 4;
+        switch (state) {
+        case 1:                        // ST_PERCENT: reset
+            precision = -1;
+            cap = 0;
+            doneflag = 0;
+            width = 0;
+            prefixlen = 0;
+            flags = 0;
+            wideflag = 0;
+            break;
+        case 2:                        // ST_FLAG
+            switch (ch) {
+            case ' ':
+                flags |= 2;
+                break;
+            case '#':
+                flags |= 0x80;
+                break;
+            case '+':
+                flags |= 1;
+                break;
+            case '-':
+                flags |= 4;
+                break;
+            case '0':
+                flags |= 8;
+                break;
+            }
+            break;
+        case 3:                        // ST_WIDTH
+            if (ch == '*') {
+                width = *(int *)arglist;
+                arglist += 4;
+                if (width < 0) {
+                    flags |= 4;
+                    width = -width;
+                }
+            } else {
+                width = width * 10 + (ch - '0');
+            }
+            break;
+        case 4:                        // ST_DOT
+            precision = 0;
+            break;
+        case 5:                        // ST_PRECIS
+            if (ch == '*') {
+                precision = *(int *)arglist;
+                arglist += 4;
+                if (precision < 0)
+                    precision = -1;
+            } else {
+                precision = precision * 10 + (ch - '0');
+            }
+            break;
+        case 6:                        // ST_SIZE
+            if (ch == 'I') {
+                if (format[0] == '6' && format[1] == '4') {
+                    format += 2;
+                    flags |= 0x8000;
+                    break;
+                }
+                if (format[0] == '3' && format[1] == '2') {
+                    format += 2;
+                    flags &= ~0x8000;
+                    break;
+                }
+                if (format[0] == 'd' || format[0] == 'i' ||
+                    format[0] == 'o' || format[0] == 'u' ||
+                    format[0] == 'x' || format[0] == 'X')
+                    break;
+                goto normal;
+            }
+            if (ch == 'h')
+                flags |= 0x20;
+            else if (ch == 'l')
+                flags |= 0x10;
+            else if (ch == 'w')
+                flags |= 0x800;
+            break;
+        normal:
+        case 0:                        // ST_NORMAL
+            state = 0;
+            wideflag = 0;
+            if (((unsigned char *)g_004EC850CB)[(unsigned char)ch * 2 +
+                                                1] &
+                0x80) {
+                writeCharCB(ch, stream, &charsout);
+                ch = *format++;
+            }
+            writeCharCB(ch, stream, &charsout);
+            break;
+        case 7:                        // ST_TYPE
+            switch (ch) {
+            case 'S':
+                if ((flags & 0x830) == 0)
+                    flags |= 0x800;
+                goto string;
+            case 's':
+            string:
+                if (precision == -1)
+                    precision = 0x7fffffff;
+                text = *(const char **)arglist;
+                arglist += 4;
+                if (flags & 0x810) {
+                    const unsigned short *wp;
+                    if (text == 0)
+                        text = g_004EC330CB;
+                    wideflag = 1;
+                    wp = (const unsigned short *)text;
+                    while (precision-- != 0 && *wp != 0)
+                        wp++;
+                    textlen = (int)(wp -
+                                    (const unsigned short *)text);
+                } else {
+                    const char *p;
+                    if (text == 0)
+                        text = g_004EC32CCB;
+                    p = text;
+                    while (precision-- != 0 && *p != 0)
+                        p++;
+                    textlen = (int)(p - text);
+                }
+                goto common;
+            case 'C':
+                if ((flags & 0x830) == 0)
+                    flags |= 0x800;
+                goto character;
+            case 'c':
+            character: {
+                int arg = *(int *)arglist;
+                arglist += 4;
+                if (flags & 0x810) {
+                    textlen = Helper004AC82CCB(buffer, arg);
+                    if (textlen < 0)
+                        doneflag = 1;
+                } else {
+                    buffer[0] = (char)arg;
+                    textlen = 1;
+                }
+                text = buffer;
+                goto common;
+            }
+            case 'Z': {
+                CUnicodeStringCB *us =
+                    *(CUnicodeStringCB **)arglist;
+                arglist += 4;
+                if (us != 0 && us->m_4 != 0) {
+                    text = us->m_4;
+                    textlen = us->m_0;
+                    if (flags & 0x800) {
+                        textlen /= 2;
+                        wideflag = 1;
+                    } else {
+                        wideflag = 0;
+                    }
+                } else {
+                    text = g_004EC32CCB;
+                    textlen = (int)strlen(text);
+                }
+                goto common;
+            }
+            case 'E':
+            case 'G':
+                cap = 1;
+                ch = (char)(ch + 0x20);
+                goto floatconv;
+            case 'e':
+            case 'f':
+            case 'g':
+            floatconv: {
+                double arg;
+                char *buf = buffer;
+                flags |= 0x40;
+                text = buffer;
+                if (precision < 0) {
+                    precision = (ch == 'g') ? 1 : 6;
+                } else if (precision == 0) {
+                    if (ch == 'g')
+                        precision = 1;
+                } else {
+                    if (precision > 512)
+                        precision = 512;
+                    if (precision > 163) {
+                        mallocbuf = (char *)Helper0049F654CB(
+                            precision + 349);
+                        if (mallocbuf != 0) {
+                            text = mallocbuf;
+                            buf = mallocbuf;
+                        } else {
+                            precision = 163;
+                        }
+                    }
+                }
+                arg = *(double *)arglist;
+                arglist += 8;
+                g_004EC648CB(&arg, buf, ch, precision, cap);
+                if ((flags & 0x80) && precision == 0)
+                    g_004EC654CB(buf);
+                if (ch == 'g' && (flags & 0x80) == 0)
+                    g_004EC64CCB(buf);
+                if (buf[0] == '-') {
+                    flags |= 0x100;
+                    buf++;
+                    text = buf;
+                }
+                textlen = (int)strlen(buf);
+                goto common;
+            }
+            case 'd':
+            case 'i':
+                flags |= 0x40;
+                textlen = 10;
+                goto intconv;
+            case 'u':
+                textlen = 10;
+                goto intconv;
+            case 'o':
+                textlen = 8;
+                if (flags & 0x80)
+                    flags |= 0x200;
+                goto intconv;
+            case 'p':
+                precision = 8;
+                radixchar = 'X' - 'a' + 10;
+                goto hexconv;
+            case 'X':
+                radixchar = 'X' - 'a' + 10;
+                goto hexconv;
+            case 'x':
+                radixchar = 'x' - 'a' + 10;
+            hexconv:
+                if (flags & 0x80) {
+                    prefix[0] = '0';
+                    prefix[1] = (char)(radixchar + 0x51);
+                    prefixlen = 2;
+                }
+                textlen = 16;
+                goto intconv;
+            case 'n': {
+                void *ptr = *(void **)arglist;
+                arglist += 4;
+                if (flags & 0x20)
+                    *(short *)ptr = (short)charsout;
+                else
+                    *(int *)ptr = charsout;
+                doneflag = 1;
+                goto freemem;
+            }
+            default:
+                goto common;
+            intconv: {
+                unsigned __int64 value;
+                char *p;
+                if (flags & 0x8000) {
+                    value = *(unsigned __int64 *)arglist;
+                    arglist += 8;
+                } else {
+                    int arg = *(int *)arglist;
+                    arglist += 4;
+                    if (flags & 0x20) {
+                        if (flags & 0x40)
+                            value = (short)arg;
+                        else
+                            value = (unsigned short)arg;
+                    } else {
+                        if (flags & 0x40)
+                            value = arg;
+                        else
+                            value = (unsigned int)arg;
+                    }
+                }
+                if ((flags & 0x40) && (__int64)value < 0) {
+                    value = (unsigned __int64)-(__int64)value;
+                    flags |= 0x100;
+                }
+                if ((flags & 0x8000) == 0)
+                    value = (unsigned int)value;
+                if (precision < 0) {
+                    precision = 1;
+                } else {
+                    flags &= ~8;
+                    if (precision > 512)
+                        precision = 512;
+                }
+                if (value == 0)
+                    prefixlen = 0;
+                p = buffer + 511;
+                while (precision-- > 0 || value != 0) {
+                    int digit = (int)(value % (unsigned int)textlen);
+                    value /= (unsigned int)textlen;
+                    digit += '0';
+                    if (digit > '9')
+                        digit += radixchar;
+                    *p-- = (char)digit;
+                }
+                textlen = (int)((buffer + 511) - p);
+                text = p + 1;
+                if (flags & 0x200) {
+                    if (text[0] != '0' || textlen == 0) {
+                        text--;
+                        ((char *)text)[0] = '0';
+                        textlen++;
+                    }
+                }
+                goto common;
+            }
+            }
+        common:
+            if (doneflag == 0) {
+                int padding;
+                if (flags & 0x40) {
+                    if (flags & 0x100) {
+                        prefix[0] = '-';
+                        prefixlen = 1;
+                    } else if (flags & 1) {
+                        prefix[0] = '+';
+                        prefixlen = 1;
+                    } else if (flags & 2) {
+                        prefix[0] = ' ';
+                        prefixlen = 1;
+                    }
+                }
+                padding = width - prefixlen - textlen;
+                if ((flags & 0xc) == 0)
+                    writeMultiCharCB(' ', padding, stream,
+                                     &charsout);
+                writeStringCB(prefix, prefixlen, stream, &charsout);
+                if ((flags & 8) && (flags & 4) == 0)
+                    writeMultiCharCB('0', padding, stream,
+                                     &charsout);
+                if (wideflag) {
+                    const unsigned short *wp =
+                        (const unsigned short *)text;
+                    int count = textlen;
+                    while (count > 0) {
+                        int n;
+                        count--;
+                        n = Helper004AC82CCB(tmpbuf, *wp);
+                        wp++;
+                        if (n <= 0)
+                            break;
+                        writeStringCB(tmpbuf, n, stream, &charsout);
+                    }
+                } else {
+                    writeStringCB(text, textlen, stream, &charsout);
+                }
+                if (flags & 4)
+                    writeMultiCharCB(' ', padding, stream,
+                                     &charsout);
+            }
+        freemem:
+            if (mallocbuf != 0) {
+                Helper0049F666CB(mallocbuf);
+                mallocbuf = 0;
+            }
+            break;
+        }
+    }
+    return charsout;
+}
+
+// ---- 0x004aa206 (__input) ----
+// scanf core. SEH frame (0x1cc) + GS cookie; the scanset rangeset
+// is a 32-byte _alloca guarded by __except(1) with malloc fallback
+// (malloc_flag freed at the shared return). Byte-sized flag locals
+// (assigned/suppress/negative/widechar/doneflag/longflag/charflag/
+// negative_rangeset/lastchar) are char in the original; longflag
+// starts at 1 (0 short, 1 int, 2 long), charflag at 0 and defaults
+// from the conversion letter (S/C wide, else narrow). Integer
+// conversion has separate 32-bit and __int64 digit loops
+// (__allmul for decimal __int64); float collects into a 352-byte
+// buffer capped at width 349 and calls the __strtold core pointer
+// with (longflag - 1, pointer, buffer). inc() is ++charsread plus
+// __inc (stream in EDX); unget() is --charsread plus __ungetc_lk
+// unless ch is EOF.
+extern "C" int _input(CFileCB *stream, const char *format,
+                      char *arglist)
+{
+    char *rangeset = 0;
+    int malloc_flag = 0;
+    void *pointer = 0;
+    int ch = 0;
+    char assigned = 0;
+    int charsread = 0;
+    int nassigned = 0;
+    int width;
+    int widthflag;
+    int count;
+    int longvalue;
+    int longlong;
+    int comchr;
+    int range_count;
+    unsigned __int64 llvalue;
+    char *arglist_saved;
+    const char *format_saved;
+    char suppress;
+    char negative;
+    char widechar;
+    char doneflag;
+    char longflag;
+    char charflag;
+    char negative_rangeset;
+    char lastchar;
+    char buffer[352];
+    char mbchar[2];
+    unsigned short widebuf;
+
+loop_top:
+    if (*format == 0)
+        goto done;
+    if (Helper0049F86ECB((unsigned char)*format)) {
+        charsread--;
+        do {
+            charsread++;
+            ch = incCB(stream);
+        } while (Helper0049F86ECB(ch));
+        if (ch != -1)
+            Helper0049F97ECB(ch, stream);
+        do {
+            format++;
+        } while (Helper0049F86ECB((unsigned char)*format));
+        goto loop_top;
+    }
+    if (*format != '%')
+        goto literal;
+
+    width = 0;
+    longvalue = 0;
+    lastchar = 0;
+    count = 0;
+    widthflag = 0;
+    negative_rangeset = 0;
+    negative = 0;
+    suppress = 0;
+    widechar = 0;
+    doneflag = 0;
+    charflag = 0;
+    longflag = 1;
+    longlong = 0;
+    for (;;) {
+        int fc = (unsigned char)*++format;
+        if (Helper0049F7F5CB(fc)) {
+            widthflag++;
+            width = width * 10 + fc - '0';
+            continue;
+        }
+        switch (fc) {
+        case 'N':
+        case 'F':
+            break;
+        case '*':
+            suppress++;
+            break;
+        case 'L':
+            longflag++;
+            break;
+        case 'I':
+            if (format[1] == '6' && format[2] == '4') {
+                format += 2;
+                longlong++;
+                llvalue = 0;
+            } else if (format[1] == '3' && format[2] == '2') {
+                format += 2;
+            } else if (format[1] == 'd' || format[1] == 'i' ||
+                       format[1] == 'o' || format[1] == 'x' ||
+                       format[1] == 'X') {
+            } else {
+                doneflag++;
+            }
+            break;
+        case 'h':
+            longflag--;
+            charflag--;
+            break;
+        case 'l':
+            longflag++;
+            charflag++;
+            break;
+        case 'w':
+            charflag++;
+            break;
+        default:
+            doneflag++;
+            break;
+        }
+        if (doneflag)
+            break;
+    }
+    if (!suppress) {
+        arglist_saved = arglist;
+        pointer = *(void **)arglist;
+        arglist += 4;
+    }
+    doneflag = 0;
+    if (!charflag) {
+        if (*format == 'S' || *format == 'C')
+            charflag = 1;
+        else
+            charflag = -1;
+    }
+    comchr = *format | 0x20;
+    if (comchr == 'n') {
+    } else if (comchr == 'c' || comchr == '[') {
+        charsread++;
+        ch = incCB(stream);
+    } else {
+        do {
+            charsread++;
+            ch = incCB(stream);
+        } while (Helper0049F86ECB(ch));
+    }
+    if (widthflag && width == 0)
+        goto match_fail;
+
+    switch (comchr) {
+    case 'n':
+        if (suppress)
+            goto next_conversion;
+        if (longlong)
+            *(unsigned __int64 *)pointer = llvalue;
+        else if (longflag)
+            *(int *)pointer = charsread;
+        else
+            *(short *)pointer = (short)charsread;
+        goto next_conversion;
+    case 'c':
+        if (!widthflag) {
+            widthflag = 1;
+            width++;
+        }
+        if (charflag > 0)
+            widechar = 1;
+        goto string_read;
+    case 's':
+        if (charflag > 0)
+            widechar = 1;
+        goto string_read;
+    case '[':
+        if (charflag > 0)
+            widechar = 1;
+        format++;
+        format_saved = format;
+        if (*format == '^') {
+            format++;
+            format_saved = format;
+            negative_rangeset = -1;
+        }
+        if (rangeset == 0) {
+            __try {
+                rangeset = (char *)_alloca(32);
+            } __except (1) {
+                Helper004AB999CB();
+                rangeset = (char *)Helper0049F654CB(32);
+                malloc_flag = 1;
+            }
+        }
+        memset(rangeset, 0, 32);
+        if (*format == ']') {
+            lastchar = ']';
+            format++;
+            rangeset[0xb] |= 0x20;
+        }
+        for (;;) {
+            char fc = *format;
+            if (fc == ']')
+                break;
+            format++;
+            if (fc == '-' && lastchar != 0 && *format != ']') {
+                char hi = *format++;
+                char lo = lastchar;
+                int i;
+                if (lo > hi) {
+                    char t = lo;
+                    lo = hi;
+                    hi = t;
+                }
+                range_count = hi - lo + 1;
+                for (i = lo; range_count-- != 0; i++)
+                    rangeset[i >> 3] |= (char)(1 << (i & 7));
+                lastchar = 0;
+            } else {
+                lastchar = fc;
+                rangeset[(unsigned char)fc >> 3] |=
+                    (char)(1 << (fc & 7));
+            }
+        }
+        if (*format == 0)
+            goto done;
+        goto string_read;
+    case 'e':
+    case 'f':
+    case 'g': {
+        char *p = buffer;
+        if (ch == '-') {
+            *p++ = (char)ch;
+            goto float_sign;
+        }
+        if (ch == '+')
+            goto float_sign;
+        goto float_width;
+    float_sign:
+        width--;
+        charsread++;
+        ch = incCB(stream);
+    float_width:
+        if (!widthflag || width > 349)
+            width = 349;
+        while (Helper0049F7F5CB(ch)) {
+            if (width-- == 0)
+                break;
+            count++;
+            *p++ = (char)ch;
+            charsread++;
+            ch = incCB(stream);
+        }
+        if (ch == g_004ECA74CB && width-- != 0) {
+            charsread++;
+            ch = incCB(stream);
+            *p++ = g_004ECA74CB;
+            while (Helper0049F7F5CB(ch)) {
+                if (width-- == 0)
+                    break;
+                count++;
+                *p++ = (char)ch;
+                charsread++;
+                ch = incCB(stream);
+            }
+        }
+        if (count != 0 && (ch == 'e' || ch == 'E') && width-- != 0) {
+            *p++ = 'e';
+            charsread++;
+            ch = incCB(stream);
+            if (ch == '-' || ch == '+') {
+                if (ch == '-')
+                    *p++ = (char)ch;
+                if (width-- == 0)
+                    width = 0;
+                else {
+                    charsread++;
+                    ch = incCB(stream);
+                }
+            }
+            while (Helper0049F7F5CB(ch)) {
+                if (width-- == 0)
+                    goto float_finish;
+                count++;
+                *p++ = (char)ch;
+                charsread++;
+                ch = incCB(stream);
+            }
+        }
+    float_finish:
+        charsread--;
+        if (ch != -1)
+            Helper0049F97ECB(ch, stream);
+        if (count == 0)
+            goto done;
+        if (!suppress) {
+            nassigned++;
+            *p = 0;
+            g_004EC650CB(longflag - 1, pointer, buffer);
+        }
+        goto next_conversion;
+    }
+    case 'i':
+        comchr = 'd';
+        goto sign_prefix;
+    case 'x':
+        goto sign_prefix;
+    case 'd':
+    case 'o':
+    case 'u':
+        goto sign_digits;
+    case 'p':
+        longflag = 1;
+        goto sign_digits;
+    default:
+        if ((unsigned char)*format == ch) {
+            assigned--;
+            if (!suppress)
+                arglist = arglist_saved;
+            goto next_conversion;
+        }
+        goto match_fail;
+    }
+
+sign_prefix:
+    if (ch == '-') {
+        negative = 1;
+        goto sign_consume_prefix;
+    }
+    if (ch == '+')
+        goto sign_consume_prefix;
+    goto prefix_check;
+sign_consume_prefix:
+    if (--width == 0 && widthflag) {
+        doneflag = 1;
+        goto prefix_check;
+    }
+    charsread++;
+    ch = incCB(stream);
+prefix_check:
+    if (ch == '0') {
+        charsread++;
+        ch = incCB(stream);
+        if (ch == 'x' || ch == 'X') {
+            charsread++;
+            ch = incCB(stream);
+            if (widthflag) {
+                width -= 2;
+                if (width < 1)
+                    doneflag++;
+            }
+            comchr = 'x';
+        } else {
+            count = 1;
+            if (comchr == 'x') {
+                charsread--;
+                if (ch != -1)
+                    Helper0049F97ECB(ch, stream);
+                ch = '0';
+            } else {
+                if (widthflag && --width == 0)
+                    doneflag++;
+                comchr = 'o';
+            }
+        }
+    }
+    goto digits;
+sign_digits:
+    if (ch == '-') {
+        negative = 1;
+        goto sign_consume_digits;
+    }
+    if (ch == '+')
+        goto sign_consume_digits;
+    goto digits;
+sign_consume_digits:
+    if (--width == 0 && widthflag) {
+        doneflag = 1;
+        goto digits;
+    }
+    charsread++;
+    ch = incCB(stream);
+digits:
+    if (longlong) {
+        while (!doneflag) {
+            if (comchr == 'x' || comchr == 'p') {
+                if (!Helper0049F82FCB(ch)) {
+                    doneflag++;
+                } else {
+                    llvalue <<= 4;
+                    if (!Helper0049F7F5CB(ch))
+                        ch = (ch & ~0x20) - 7;
+                }
+            } else if (!Helper0049F7F5CB(ch)) {
+                doneflag++;
+            } else if (comchr == 'o') {
+                if (ch >= '8')
+                    doneflag++;
+                else
+                    llvalue <<= 3;
+            } else {
+                llvalue *= 10;
+            }
+            if (!doneflag) {
+                count++;
+                llvalue += ch - '0';
+                if (widthflag && --width == 0) {
+                    doneflag = 1;
+                } else {
+                    charsread++;
+                    ch = incCB(stream);
+                }
+            } else {
+                charsread--;
+                if (ch != -1)
+                    Helper0049F97ECB(ch, stream);
+            }
+        }
+        if (negative)
+            llvalue = (unsigned __int64)-(__int64)llvalue;
+    } else {
+        while (!doneflag) {
+            if (comchr == 'x' || comchr == 'p') {
+                if (!Helper0049F82FCB(ch)) {
+                    doneflag++;
+                } else {
+                    longvalue <<= 4;
+                    if (!Helper0049F7F5CB(ch))
+                        ch = (ch & ~0x20) - 7;
+                }
+            } else if (!Helper0049F7F5CB(ch)) {
+                doneflag++;
+            } else if (comchr == 'o') {
+                if (ch >= '8')
+                    doneflag++;
+                else
+                    longvalue <<= 3;
+            } else {
+                longvalue *= 10;
+            }
+            if (!doneflag) {
+                count++;
+                longvalue += ch - '0';
+                if (widthflag && --width == 0) {
+                    doneflag = 1;
+                } else {
+                    charsread++;
+                    ch = incCB(stream);
+                }
+            } else {
+                charsread--;
+                if (ch != -1)
+                    Helper0049F97ECB(ch, stream);
+            }
+        }
+        if (negative)
+            longvalue = -longvalue;
+    }
+    if (comchr == 'F')
+        count = 0;
+    if (count == 0)
+        goto done;
+    if (!suppress) {
+        nassigned++;
+        if (longlong)
+            *(unsigned __int64 *)pointer = llvalue;
+        else if (longflag)
+            *(int *)pointer = longvalue;
+        else
+            *(short *)pointer = (short)longvalue;
+    }
+    goto next_conversion;
+
+string_read: {
+    char *start = (char *)pointer;
+    char *dest = (char *)pointer;
+    charsread--;
+    if (ch != -1)
+        Helper0049F97ECB(ch, stream);
+    for (;;) {
+        if (widthflag && width-- == 0)
+            goto string_finish;
+        charsread++;
+        ch = incCB(stream);
+        if (ch == -1) {
+            charsread--;
+            goto string_finish;
+        }
+        if (comchr == 's' &&
+            ((ch >= 9 && ch <= 13) || ch == ' '))
+            goto break_string;
+        if (comchr == '[' &&
+            ((((signed char)rangeset[ch >> 3] ^
+               negative_rangeset) &
+              (1 << (ch & 7))) == 0))
+            goto break_string;
+        if (!suppress) {
+            if (widechar) {
+                mbchar[0] = (char)ch;
+                if (((unsigned char *)g_004EC850CB)
+                        [(unsigned char)ch * 2 + 1] &
+                    0x80) {
+                    charsread++;
+                    ch = incCB(stream);
+                    mbchar[1] = (char)ch;
+                }
+                Helper004AF506CB(&widebuf, mbchar, g_004ECA70CB);
+                *(unsigned short *)dest = widebuf;
+                dest += 2;
+            } else {
+                *dest++ = (char)ch;
+            }
+            pointer = dest;
+        } else {
+            start++;
+        }
+    }
+break_string:
+    charsread--;
+    if (ch != -1)
+        Helper0049F97ECB(ch, stream);
+string_finish:
+    if (suppress ? start == (char *)pointer : start == dest)
+        goto done;
+    if (!suppress) {
+        nassigned++;
+        if (comchr != 'c') {
+            if (widechar)
+                *(unsigned short *)dest = 0;
+            else
+                *dest = 0;
+        }
+    }
+    goto next_conversion;
+}
+
+literal: {
+    int first_ch;
+    charsread++;
+    ch = incCB(stream);
+    first_ch = ch;
+    if ((unsigned char)*format == ch) {
+        format++;
+        if (((unsigned char *)g_004EC850CB)[(unsigned char)ch * 2 +
+                                            1] &
+            0x80) {
+            int second_ch;
+            charsread++;
+            second_ch = incCB(stream);
+            if ((unsigned char)*format == second_ch) {
+                format++;
+                charsread--;
+                goto check_eof;
+            }
+            if (second_ch != -1)
+                Helper0049F97ECB(second_ch, stream);
+            ch = first_ch;
+            goto match_fail;
+        }
+        goto check_eof;
+    }
+    goto match_fail;
+}
+
+next_conversion:
+    assigned++;
+    format++;
+check_eof:
+    if (ch != -1)
+        goto loop_top;
+    if (format[0] == '%' && format[1] == 'n')
+        goto loop_top;
+    goto done;
+match_fail:
+    if (ch != -1)
+        Helper0049F97ECB(ch, stream);
+done:
+    if (malloc_flag == 1)
+        Helper0049F666CB(rangeset);
+    if (ch == -1 && nassigned == 0 && assigned == 0)
+        return -1;
+    return nassigned;
+}
+
+#pragma optimize("t", on)

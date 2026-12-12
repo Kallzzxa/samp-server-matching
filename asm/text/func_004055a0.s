@@ -93,3 +93,7 @@
 004056a6  8b e5                    MOV ESP,EBP
 004056a8  5d                       POP EBP
 004056a9  c3                       RET
+; COMDAT tail: 18 bytes (jump table/funclet) from original .text
+; immediately after the inventory range; verified batch 17.
+004056aa  8b ff cc 55 40 00 d5 55 40 00 de 55 40 00 ee 55 
+004056ba  40 00 

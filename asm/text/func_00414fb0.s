@@ -52,3 +52,8 @@
 00415025  5f                       POP EDI
 00415026  5e                       POP ESI
 00415027  c3                       RET
+; COMDAT tail: 46 bytes (jump table/funclet) from original .text
+; immediately after the inventory range; verified batch 17.
+00415028  1b 50 41 00 d0 4f 41 00 13 50 41 00 0b 50 41 00 
+00415038  dd 4f 41 00 fd 4f 41 00 25 50 41 00 00 06 01 01 
+00415048  06 01 01 01 02 06 03 04 01 05 06 06 06 01 

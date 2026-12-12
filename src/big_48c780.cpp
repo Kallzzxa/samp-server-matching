@@ -271,10 +271,27 @@ static __inline unsigned int GetPosSlot(CLzmaEnc *p, unsigned int dist)
            (shift << 1);
 }
 
-// price of a match distance for a given length slot
+// price of a match distance for a given length slot; the
+// initial-match site computes the slot only in the dist >= 0x80
+// branch (orig 0x48cc39), the main loop caches it per distance
+// (orig slot slot [ESP+0x24], recomputed only for dist >= 0x80
+// at 0x48d8bc)
 static __inline unsigned int GetDistPrice(CLzmaEnc *p, unsigned int len,
-                                          unsigned int dist,
-                                          unsigned int slot)
+                                          unsigned int dist)
+{
+    unsigned int lenSlot = len - 2;
+    if (lenSlot >= 3)
+        lenSlot = 3;
+    if (dist < 0x80)
+        return EU(p, 0x31bc8 + ((lenSlot << 7) + dist) * 4);
+    return EU(p, 0x317c8 + ((lenSlot << 6) + GetPosSlot(p, dist)) * 4) +
+           EU(p, 0x323c8 + (dist & 0xf) * 4);
+}
+
+static __inline unsigned int GetDistPriceSlot(CLzmaEnc *p,
+                                              unsigned int len,
+                                              unsigned int dist,
+                                              unsigned int slot)
 {
     unsigned int lenSlot = len - 2;
     if (lenSlot >= 3)
@@ -383,13 +400,15 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
     posState = position & EU(p, 0x58);
     {
         unsigned short *litProbs = LiteralProbs(p, position, data[-1]);
+        // orig: literal call first, IsMatch price added after
+        // (0x48c9d3 call, 0x48ca05 price load, add)
         price =
-            GetPrice(p, EW(p, 0x32408 + ((state << 4) + posState) * 2)) +
             (state >= 7
                  ? GetMatchedLiteralPrice(matchByte, curByte, litProbs,
                                           (unsigned int *)EP(p, 0x30d34))
                  : GetLiteralPrice(curByte, litProbs,
-                                   (unsigned int *)EP(p, 0x30d34)));
+                                   (unsigned int *)EP(p, 0x30d34))) +
+            GetPrice(p, EW(p, 0x32408 + ((state << 4) + posState) * 2));
     }
     p->optimum[1].Price = price;
     p->optimum[1].BackPrev = 0xffffffff;
@@ -454,7 +473,7 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
             dist = EU(p, 0x30f38 + pairIndex * 4);
             price2 = price +
                      EU(p, 0x32e6c + (posState * 0x110 + len) * 4) +
-                     GetDistPrice(p, len, dist, GetPosSlot(p, dist));
+                     GetDistPrice(p, len, dist);
             if (price2 < p->optimum[len].Price) {
                 p->optimum[len].Price = price2;
                 p->optimum[len].PosPrev = 0;
@@ -479,6 +498,7 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
         unsigned int newLen;
         unsigned int numFastBytes;
         unsigned int litPrice;
+        unsigned short *isMatchProb;
 
         lenMain = ReadMatchDistances(p, &numPairs);
         if (lenMain >= EU(p, 0x2c)) {
@@ -551,13 +571,18 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
         matchByte = data[-1 - (int)reps[0]];
         posState = position & EU(p, 0x58);
 
-        // literal
+        // literal; orig keeps the IsMatch prob pointer in a
+        // slot ([ESP+0x44]) and reuses it for matchPrice below
+        // (0x48cf1f lea, 0x48cff1 reload) instead of recomputing
+        // (state << 4) + posState after the calls
         {
+            isMatchProb =
+                (unsigned short *)EP(p, 0x32408 +
+                                            ((state << 4) + posState) * 2);
             unsigned short *litProbs =
                 LiteralProbs(p, position, data[-1]);
             unsigned int price2 =
-                price +
-                GetPrice(p, EW(p, 0x32408 + ((state << 4) + posState) * 2)) +
+                price + GetPrice(p, *isMatchProb) +
                 (state >= 7
                      ? GetMatchedLiteralPrice(
                            matchByte, curByte, litProbs,
@@ -574,9 +599,7 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
             }
         }
 
-        matchPrice =
-            price +
-            GetPrice1(p, EW(p, 0x32408 + ((state << 4) + posState) * 2));
+        matchPrice = price + GetPrice1(p, *isMatchProb);
         repMatchPrice =
             matchPrice + GetPrice1(p, EW(p, 0x32588 + state * 2));
 
@@ -617,13 +640,15 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
                 unsigned int stateNext = g_004BF13C[state];
                 unsigned int posStateNext =
                     (position + 1) & EU(p, 0x58);
-                unsigned int price2 = litPrice;
-                price2 +=
+                // orig: GetPrice1 + GetPrice1 + litPrice
+                // (0x48d153-0x48d16a)
+                unsigned int price2 =
                     GetPrice1(p, EW(p, 0x32408 +
                                                ((stateNext << 4) +
                                                 posStateNext) *
                                                    2)) +
-                    GetPrice1(p, EW(p, 0x32588 + stateNext * 2));
+                    GetPrice1(p, EW(p, 0x32588 + stateNext * 2)) +
+                    litPrice;
                 if (optimumEndIndex < cur + 1 + len) {
                     do
                         p->optimum[++optimumEndIndex].Price =
@@ -689,10 +714,16 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
                     len2++;
                 len2 -= repLen + 1;
                 if (len2 >= 2) {
+                    // orig add order: matched-literal call +
+                    // IsMatch[stateNext] price + repLen price +
+                    // priceRep, then the two GetPrice1 terms;
+                    // state2/posStateNext are single locals
+                    // (0x48d3cb-0x48d461)
                     unsigned int stateNext;
+                    unsigned int state2;
+                    unsigned int posStateNext =
+                        (position + repLen + 1) & EU(p, 0x58);
                     unsigned int price2 =
-                        priceRep +
-                        EU(p, 0x376b4 + (posState * 0x110 + repLen) * 4) +
                         GetMatchedLiteralPrice(
                             repData[repLen], data[repLen],
                             LiteralProbs(p, position + repLen,
@@ -705,16 +736,15 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
                                                    ((position + repLen) &
                                                     EU(p, 0x58))) *
                                                       2)) +
+                        EU(p, 0x376b4 + (posState * 0x110 + repLen) * 4) +
+                        priceRep;
+                    state2 = g_004BF13C[stateNext];
+                    price2 +=
                         GetPrice1(p, EW(p, 0x32408 +
-                                                   ((g_004BF13C[stateNext]
-                                                         << 4) +
-                                                    ((position + repLen +
-                                                      1) &
-                                                     EU(p, 0x58))) *
+                                                   ((state2 << 4) +
+                                                    posStateNext) *
                                                        2)) +
-                        GetPrice1(p, EW(p, 0x32588 +
-                                                   g_004BF13C[stateNext] *
-                                                       2));
+                        GetPrice1(p, EW(p, 0x32588 + state2 * 2));
                     if (optimumEndIndex < cur + repLen + 1 + len2) {
                         do
                             p->optimum[++optimumEndIndex].Price =
@@ -722,9 +752,8 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
                         while (optimumEndIndex !=
                                cur + repLen + 1 + len2);
                     }
-                    price2 += GetRepLenPrice(
-                        0, p, g_004BF13C[stateNext], len2,
-                        (position + repLen + 1) & EU(p, 0x58));
+                    price2 +=
+                        GetRepLenPrice(0, p, state2, len2, posStateNext);
                     {
                         COptimum *opt =
                             &p->optimum[cur + repLen + 1 + len2];
@@ -771,7 +800,7 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
                 unsigned int price2 =
                     price +
                     EU(p, 0x32e6c + (posState * 0x110 + len) * 4) +
-                    GetDistPrice(p, len, dist, slot);
+                    GetDistPriceSlot(p, len, dist, slot);
                 if (price2 < p->optimum[cur + len].Price) {
                     p->optimum[cur + len].Price = price2;
                     p->optimum[cur + len].PosPrev = cur;
@@ -789,9 +818,14 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
                         len2++;
                     len2 -= len + 1;
                     if (len2 >= 2) {
+                        // orig add order as in rep+lit above
+                        // (0x48d775-0x48d7f8); state2/posStateNext
+                        // single locals
                         unsigned int stateNext;
+                        unsigned int state2;
+                        unsigned int posStateNext =
+                            (position + len + 1) & EU(p, 0x58);
                         unsigned int price3 =
-                            price2 +
                             GetMatchedLiteralPrice(
                                 data[len - dist - 1], data[len],
                                 LiteralProbs(p, position + len,
@@ -804,18 +838,14 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
                                                        ((position + len) &
                                                         EU(p, 0x58))) *
                                                           2)) +
+                            price2;
+                        state2 = g_004BF13C[stateNext];
+                        price3 +=
                             GetPrice1(p, EW(p, 0x32408 +
-                                                       ((g_004BF13C
-                                                             [stateNext]
-                                                         << 4) +
-                                                        ((position + len +
-                                                          1) &
-                                                         EU(p, 0x58))) *
+                                                       ((state2 << 4) +
+                                                        posStateNext) *
                                                            2)) +
-                            GetPrice1(p,
-                                      EW(p, 0x32588 +
-                                                g_004BF13C[stateNext] *
-                                                    2));
+                            GetPrice1(p, EW(p, 0x32588 + state2 * 2));
                         if (optimumEndIndex < cur + len + 1 + len2) {
                             do
                                 p->optimum[++optimumEndIndex].Price =
@@ -823,9 +853,8 @@ unsigned int GetOptimum(CLzmaEnc *p, unsigned int position,
                             while (optimumEndIndex !=
                                    cur + len + 1 + len2);
                         }
-                        price3 += GetRepLenPrice(
-                            0, p, g_004BF13C[stateNext], len2,
-                            (position + len + 1) & EU(p, 0x58));
+                        price3 += GetRepLenPrice(0, p, state2, len2,
+                                                 posStateNext);
                         {
                             COptimum *opt =
                                 &p->optimum[cur + len + 1 + len2];

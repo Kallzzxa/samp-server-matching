@@ -226,26 +226,26 @@ static void Func00414FB0(int op, void *a0, void *b0)
     case -0x6:
     case -0x1:
         Helper00408130(b, a);
-        break;
+        return;
     case -0x7:
         Helper0040D690(*(int *)a, b);
         Helper0040D880((int)a, 0);
         Helper00408130(b, a);
-        break;
+        return;
     case -0x5:
         Helper0040D690((int)a, b);
-        break;
+        return;
     case -0x8:
         Helper0040D430();
-        break;
+        return;
     case -0xa:
         Helper004103D0();
-        break;
+        return;
     case -0x12:
         Helper0040D6B0(1);
-        break;
+        return;
     default:
-        break;
+        return;
     }
 }
 
@@ -402,40 +402,42 @@ struct CUnk00420800 {
 static void Func00420800(CUnk00420800 *p, int a1, int a2, int a3, int a4,
                          int a5, int a6)
 {
-    void *db = p->m_0;
-    char *entry;
+    // Orig register/stack evidence: esi=x (41c720 result, kept for
+    // the tail calls), edi=name (else branch) or a1 (!y branch),
+    // ebp=db, ebx=p.  Locals g/name/x/flag in that declaration
+    // order (reverse slot allocation).  a4/a5/a6 unused.
+    void *g;
     void *name;
     void *x;
     char flag = 0;
+    void *db = p->m_0;
+    void *edi;
     x = Helper0041C720(p);
     if (!x) {
         return;
     }
-    entry = (char *)*(void **)((char *)db + 8) + a1 * 16;
+    char *entry = (char *)*(void **)((char *)db + 8) + a1 * 16;
     name = *(void **)entry;
-    void *g = (void *)g_004B30DC;
+    g = (void *)g_004B30DC;
     void *y = (void *)Helper0040EDD0(db, g, name);
-    void *edi;
     if (!y) {
         Helper0041ABF0(g_004B75A0, name, g, (void *)g_004B30E0);
         db = p->m_19c;
-        edi = (void *)a2;
+        edi = (void *)a1;
         flag = 1;
     } else {
         db = *(void **)((char *)y + 0x18);
-        Helper00416230(p, entry, db, 1, g);
-        if (a4) {
-            Helper0041ABF0(g_004B7580, *(void **)entry, (void *)a3,
-                           (void *)a4);
+        Helper00416230(p, name, db, 1, g);
+        if (a3) {
+            Helper0041ABF0(g_004B7580, *(void **)entry, g, (void *)a3);
         } else {
-            Helper00414E70(g, db, 0x60, a2);
+            Helper00414E70(name, db, 0x60, x);
         }
-        edi = g;
+        edi = name;
     }
-    Helper00414DD0(entry, 0x27, a2, db, edi);
-    (void)a5;
-    Helper00415110(-1, -14, 3, entry);
-    Helper0040D660(entry, 0, flag);
+    Helper00414DD0(x, 0x27, a2, db, edi);
+    Helper00415110(-1, -14, 3, x);
+    Helper0040D660(x, 0, flag);
 }
 
 // ---- BitStream family (m_0 bits used, m_4 allocated, m_8 read
@@ -505,10 +507,9 @@ unsigned char CUnk0044DB30::ReadCompressed(unsigned char *output,
                                            int numberOfBitsToRead,
                                            unsigned char unsignedData)
 {
-    unsigned char *out = output;
     int byteCount = (numberOfBitsToRead >> 3) - 1;
-    unsigned char loByte;
     unsigned char hiByte;
+    unsigned char loByte;
     if (unsignedData) {
         hiByte = 0;
         loByte = 0;
@@ -522,10 +523,10 @@ unsigned char CUnk0044DB30::ReadCompressed(unsigned char *output,
         }
         if (!(m_c[m_8 >> 3] & (0x80 >> (m_8 % 8)))) {
             m_8++;
-            return ReadBits0044DA70(out, byteCount * 8 + 8, 1) != 0;
+            return ReadBits0044DA70(output, byteCount * 8 + 8, 1) != 0;
         }
         m_8++;
-        out[byteCount] = hiByte;
+        output[byteCount] = hiByte;
         byteCount--;
     }
     if (m_8 + 1 > m_0) {
@@ -534,8 +535,7 @@ unsigned char CUnk0044DB30::ReadCompressed(unsigned char *output,
     if (!ReadBit0044D840(&hiByte)) {
         return 0;
     }
-    out += byteCount;
-    unsigned char *p = out;
+    unsigned char *p = output + byteCount;
     if (hiByte) {
         if (ReadBits0044DA70(p, 4, 1)) {
             *p |= loByte;
@@ -844,29 +844,28 @@ struct CUnk0044FF40 {
 unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
 {
     if (m_33c && m_4 != 1) {
-        unsigned short &cnt = *count;
         if (out) {
             int found = 0;
-            CEntry0044FF40 *e = m_33c;
-            for (int i = 0; i < m_8; i++, e++) {
+            for (int i = 0; i < m_8; i++) {
+                CEntry0044FF40 *e = &m_33c[i];
                 if (e->m_0 && e->m_cb0 == 8) {
-                    if (found < cnt) {
+                    if (found < *count) {
                         *out = *(CId30 *)((char *)e + 1);
                     }
                     out++;
                     found++;
                 }
             }
-            cnt = (unsigned short)found;
+            *count = (unsigned short)found;
         } else {
             int found = 0;
             CEntry0044FF40 *e = m_33c;
-            for (int i = 0; i < m_8; i++, e++) {
+            for (int i = m_8; i > 0; i--, e++) {
                 if (e->m_0 && e->m_cb0 == 8) {
                     found++;
                 }
             }
-            cnt = (unsigned short)found;
+            *count = (unsigned short)found;
         }
         return 0;
     }
@@ -1118,40 +1117,19 @@ void Func004511E0(unsigned int *a, unsigned int bits)
     unsigned int words = bits >> 5;
     unsigned int rem = bits & 31;
     if (words) {
-        int i = 7 - (int)words;
-        if (i >= 0) {
-            unsigned int *dst = a + i + words;
-            for (; i >= 0;) {
-                *dst = a[i];
-                i--;
-                dst--;
-            }
+        for (int i = 7 - (int)words; i >= 0; i--) {
+            a[i + words] = a[i];
         }
         memset(a, 0, words * 4);
     }
     if (rem) {
         unsigned int prev = a[0];
         a[0] = prev << rem;
-        unsigned int cur = a[1];
-        a[1] = (cur << rem) | (prev >> (32 - rem));
-        prev = cur;
-        cur = a[2];
-        a[2] = (cur << rem) | (prev >> (32 - rem));
-        prev = cur;
-        cur = a[3];
-        a[3] = (cur << rem) | (prev >> (32 - rem));
-        prev = cur;
-        cur = a[4];
-        a[4] = (cur << rem) | (prev >> (32 - rem));
-        prev = cur;
-        cur = a[5];
-        a[5] = (cur << rem) | (prev >> (32 - rem));
-        prev = cur;
-        cur = a[6];
-        a[6] = (cur << rem) | (prev >> (32 - rem));
-        prev = cur;
-        cur = a[7];
-        a[7] = (cur << rem) | (prev >> (32 - rem));
+        for (int i = 1; i < 8; i++) {
+            unsigned int cur = a[i];
+            a[i] = (cur << rem) | (prev >> (32 - rem));
+            prev = cur;
+        }
     }
 }
 
@@ -1291,11 +1269,16 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                                    int a12)
 {
     // CId constructed inline in the argument list: the original
-    // pushes a12..a8, builds the id in place (sub esp,8), then
-    // pushes a5..a1.  Pre-constructing it preloads a6/a1 and
-    // delays the word store past the a1 push.
+    // pushes a12..a8 via EDI (interleaved with the a2 field
+    // loads), builds the id in place (sub esp,8), then pushes
+    // a5..a1.  Volatile fields force that load scheduling.
+    struct CVol30 {
+        volatile int m_0;
+        char _pad[8];
+        volatile int m_c;
+    };
     if (a2) {
-        return V21(a1, ((int *)a2)[3], ((int *)a2)[0], a3, a4, a5,
+        return V21(a1, ((CVol30 *)a2)->m_c, ((CVol30 *)a2)->m_0, a3, a4, a5,
                    CId30(a6, (unsigned short)a1), a8, a9, a10, a11, a12);
     }
     return V21(a1, 0, 0, a3, a4, a5, CId30(a6, (unsigned short)a1),
@@ -1317,9 +1300,12 @@ struct C4Limbs30 {
 void Func00452E40(void *a1, int a2, int a3, int a4, int a5, void *a6,
                   int a7, void *a8, int a9, void *a10)
 {
-    unsigned int *p8 = (unsigned int *)a3;
-    unsigned int *p6 = (unsigned int *)a4;
-    unsigned int *p10 = (unsigned int *)a5;
+    // Orig: edi=arg5 (local2 source + final add), eax=arg5
+    // (compare/copy source), esi=arg7 (output).  a3/a4/a6/a8/a9/
+    // a10 unused.
+    unsigned int *p6 = (unsigned int *)a5;
+    unsigned int *p8 = (unsigned int *)a5;
+    unsigned int *p10 = (unsigned int *)a7;
     unsigned int local2[8];
     unsigned int local1[8];
     unsigned int local4[4];
@@ -1457,6 +1443,6 @@ static __declspec(noinline) void Helper00415110(int a, int b, int c, ...)
 static __declspec(noinline) void Helper0040D660(void *entry, int dummy,
                                                 unsigned char flag)
 {
+    (void)dummy;
     Helper00408130(entry, (void *)(int)flag);
-    Helper00408130((void *)dummy, entry);
 }

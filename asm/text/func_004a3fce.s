@@ -606,3 +606,7 @@
 004a47a0  81 c5 d4 01 00 00        ADD EBP,0x1d4
 004a47a6  c9                       LEAVE
 004a47a7  c3                       RET
+; COMDAT tail: 32 bytes (jump table/funclet) from original .text
+; immediately after the inventory range; verified batch 17.
+004a47a8  ea 41 4a 00 5a 40 4a 00 77 40 4a 00 c3 40 4a 00 
+004a47b8  04 41 4a 00 0d 41 4a 00 4b 41 4a 00 2c 42 4a 00 

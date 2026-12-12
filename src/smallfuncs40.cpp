@@ -99,8 +99,9 @@ void CUnk00466880::Wrap(int to)
     CBit40a bs;
     CPool00466880_40a *pool = g_004FC438_40a->m_8;
     int highest = m_30d50;
-    // Round 4: int counter (ebp, frame 4 smaller).
-    int i = 0;
+    // Batch 17: orig counter lives in BP (cmp bp,1000 /
+    // cmp bp,[to] / movzx esi,bp at loop end).
+    unsigned short i = 0;
     if (highest >= 0) {
         do {
             if (i < 1000 && m_24de4[i] == 1 &&
@@ -174,7 +175,8 @@ unsigned short CUnk00466C00::Wrap(int a, int b, const char *name)
     }
     if (i == 2048)
         return -1;
-    memset(m_6000[i], 0, 1000);
+    unsigned char *dst = m_6000[i];
+    memset(dst, 0, 1000);
     CObj00466C00_40a *p =
         (CObj00466C00_40a *)Helper004A1F7C_40a(1, 0x3f);
     char *s = (char *)Helper004A1F7C_40a(1, 0x401);
@@ -374,7 +376,7 @@ void CUnk00467860::Wrap(int id, int to)
                    g_f004BB33C_40a;
         if (pkt.m_12 < g_f004B2700_40a)
             pkt.m_12 += g_f004BB338_40a;
-        else if (pkt.m_12 >= g_f004BB338_40a)
+        if (pkt.m_12 >= g_f004BB338_40a)
             pkt.m_12 -= g_f004BB338_40a;
     } else {
         pkt.m_12 = elem->m_92;
@@ -864,12 +866,13 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
                (data[j + 2] << 8) | (data[j + 3]);
     }
     for (; i < 64; ++i) {
-        // Round 4: s1 declared before s0 (orig computes the
-        // w[i-15] sigma into edi first, w[i-2] into eax).
-        unsigned int s1 = ROTR40B(w[i - 2], 17) ^ ROTR40B(w[i - 2], 19) ^
-                          (w[i - 2] >> 10);
+        // Batch 17: s0 first -- orig loads w[i-15] (mov eax,
+        // [edx-0x34]) before w[i-2] (mov ecx,[edx]); obj had
+        // the two loads swapped at +0xa9.
         unsigned int s0 = ROTR40B(w[i - 15], 18) ^ ROTR40B(w[i - 15], 7) ^
                           (w[i - 15] >> 3);
+        unsigned int s1 = ROTR40B(w[i - 2], 17) ^ ROTR40B(w[i - 2], 19) ^
+                          (w[i - 2] >> 10);
         w[i] = w[i - 16] + s0 + w[i - 7] + s1;
     }
     unsigned int a = ctx->m_4c[0];
@@ -909,18 +912,18 @@ void Func00469140(CSha40b *ctx, unsigned char *data)
 // ---- 0x00469670 (SHA-256 final) ----
 void Func00469670(CSha40b *ctx, unsigned char *out)
 {
-    // Round 4: unsigned index, 0x80 stored before the
-    // unsigned 0x38 compare (jae in original).
-    int i = ctx->m_40;
+    // Batch 17: truly unsigned index (orig keeps it in EAX;
+    // int i + casts put it in EDX, 4 bytes differ).
+    unsigned int i = ctx->m_40;
     ctx->m_0[i] = 0x80;
-    if ((unsigned int)i < 0x38) {
+    if (i < 0x38) {
         i++;
-        if ((unsigned int)i < 0x38) {
+        if (i < 0x38) {
             memset(&ctx->m_0[i], 0, 0x38 - i);
         }
     } else {
         i++;
-        if ((unsigned int)i < 0x40) {
+        if (i < 0x40) {
             memset(&ctx->m_0[i], 0, 0x40 - i);
         }
         Func00469140(ctx, ctx->m_0);
@@ -1144,14 +1147,16 @@ struct CVec3_40b {
 
 struct CUnk0046C6D0 {
     void *m_0[16];
-    unsigned char Wrap(unsigned short a, unsigned short b,
-                       unsigned char c, int d, CVec3_40b *e,
+    // Batch 17: a/b/c are int in orig (param slots pushed
+    // directly, no movzx widening). Mangling becomes
+    // ?Wrap@CUnk0046C6D0@@QAEHHHHPAUCVec3_40b@@0@Z --
+    // coordinator must update config/units.csv.
+    unsigned char Wrap(int a, int b, int c, int d, CVec3_40b *e,
                        CVec3_40b *f);
 };
 
-unsigned char CUnk0046C6D0::Wrap(unsigned short a, unsigned short b,
-                                unsigned char c, int d, CVec3_40b *e,
-                                CVec3_40b *f)
+unsigned char CUnk0046C6D0::Wrap(int a, int b, int c, int d,
+                                CVec3_40b *e, CVec3_40b *f)
 {
     int retval = 1;
     int idx;
@@ -1229,22 +1234,33 @@ struct CUnk0046C8A0 {
 
 int CUnk0046C8A0::Method(int a1, int a2, int a3, CArg40c *s)
 {
-    CArg40c local = *s;
+    // Batch 17: orig copies m_8..m_28 into regs/slots before
+    // the FindPublic call (m_0/m_4 loaded via s at push time);
+    // a struct copy was optimized away (-27 bytes).
+    int v28 = s->m_28;
+    int v24 = s->m_24;
+    int v20 = s->m_20;
+    int v1c = s->m_1c;
+    int v18 = s->m_18;
+    int v14 = s->m_14;
+    int v10 = s->m_10;
+    int vc = s->m_c;
+    int v8 = s->m_8;
     int result = 0;
     int idx;
     for (int i = 0; i < 16; i++) {
         if (m_0[i] && !Helper00401710_40c(m_0[i], g_sz004BBF14_40c, &idx)) {
-            Helper00401C50_40c(m_0[i], local.m_28);
-            Helper00401C50_40c(m_0[i], local.m_24);
-            Helper00401C50_40c(m_0[i], local.m_20);
-            Helper00401C50_40c(m_0[i], local.m_1c);
-            Helper00401C50_40c(m_0[i], local.m_18);
-            Helper00401C50_40c(m_0[i], local.m_14);
-            Helper00401C50_40c(m_0[i], local.m_10);
-            Helper00401C50_40c(m_0[i], local.m_c);
-            Helper00401C50_40c(m_0[i], local.m_8);
-            Helper00401C50_40c(m_0[i], local.m_4);
-            Helper00401C50_40c(m_0[i], local.m_0);
+            Helper00401C50_40c(m_0[i], v28);
+            Helper00401C50_40c(m_0[i], v24);
+            Helper00401C50_40c(m_0[i], v20);
+            Helper00401C50_40c(m_0[i], v1c);
+            Helper00401C50_40c(m_0[i], v18);
+            Helper00401C50_40c(m_0[i], v14);
+            Helper00401C50_40c(m_0[i], v10);
+            Helper00401C50_40c(m_0[i], vc);
+            Helper00401C50_40c(m_0[i], v8);
+            Helper00401C50_40c(m_0[i], s->m_4);
+            Helper00401C50_40c(m_0[i], s->m_0);
             Helper00401C50_40c(m_0[i], a2);
             Helper00401C50_40c(m_0[i], a3);
             Helper00401C50_40c(m_0[i], a1);
@@ -1491,21 +1507,30 @@ struct CUnk0046F310 {
 
 int CUnk0046F310::Method(int a1, int a2, int a3, CArg40c *s)
 {
-    CArg40c local = *s;
+    // Batch 17: same hoisted field copies as 0x0046c8a0.
+    int v28 = s->m_28;
+    int v24 = s->m_24;
+    int v20 = s->m_20;
+    int v1c = s->m_1c;
+    int v18 = s->m_18;
+    int v14 = s->m_14;
+    int v10 = s->m_10;
+    int vc = s->m_c;
+    int v8 = s->m_8;
     int result = 0;
     int idx;
     if (!Helper00401710_40c(this, g_sz004BBF14_40c, &idx)) {
-        Helper00401C50_40c(this, local.m_28);
-        Helper00401C50_40c(this, local.m_24);
-        Helper00401C50_40c(this, local.m_20);
-        Helper00401C50_40c(this, local.m_1c);
-        Helper00401C50_40c(this, local.m_18);
-        Helper00401C50_40c(this, local.m_14);
-        Helper00401C50_40c(this, local.m_10);
-        Helper00401C50_40c(this, local.m_c);
-        Helper00401C50_40c(this, local.m_8);
-        Helper00401C50_40c(this, local.m_4);
-        Helper00401C50_40c(this, local.m_0);
+        Helper00401C50_40c(this, v28);
+        Helper00401C50_40c(this, v24);
+        Helper00401C50_40c(this, v20);
+        Helper00401C50_40c(this, v1c);
+        Helper00401C50_40c(this, v18);
+        Helper00401C50_40c(this, v14);
+        Helper00401C50_40c(this, v10);
+        Helper00401C50_40c(this, vc);
+        Helper00401C50_40c(this, v8);
+        Helper00401C50_40c(this, s->m_4);
+        Helper00401C50_40c(this, s->m_0);
         Helper00401C50_40c(this, a2);
         Helper00401C50_40c(this, a3);
         Helper00401C50_40c(this, a1);
@@ -1655,7 +1680,7 @@ unsigned short Func00470070(CObjArg40c *s)
     vec.m_0 = s->m_8;
     vec.m_4 = s->m_c;
     vec.m_8 = s->m_10;
-    unsigned short id = (unsigned short)g_004FC438_40c->m_c->Method00467530(
+    int id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, &vec, s->m_14, s->m_18, s->m_1c, 0x1d4c0);
     if (s->m_4 == 0x21a) {
         g_004FC438_40c->m_c->Method00467530(0x23a, &vec, s->m_14, s->m_18,
@@ -1673,7 +1698,7 @@ unsigned short Func00470070(CObjArg40c *s)
         g_004FC438_40c->m_c->Method00467530(0x239, &vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
     }
-    return id;
+    return (unsigned short)id;
 }
 
 // ---- 0x004701c0 (create object, param timeout, attach if big) ----
@@ -1685,7 +1710,7 @@ unsigned short Func004701C0(CObjArg40c *s)
     vec.m_0 = s->m_8;
     vec.m_4 = s->m_c;
     vec.m_8 = s->m_10;
-    unsigned short id = (unsigned short)g_004FC438_40c->m_c->Method00467530(
+    int id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, &vec, s->m_14, s->m_18, s->m_1c, timeout);
     if ((unsigned short)id && (unsigned short)id != 0xffff && size >= 9 &&
         s->m_24)
@@ -1706,7 +1731,7 @@ unsigned short Func004701C0(CObjArg40c *s)
         g_004FC438_40c->m_c->Method00467530(0x239, &vec, s->m_14, s->m_18,
                                             s->m_1c, -1);
     }
-    return id;
+    return (unsigned short)id;
 }
 
 // ---- 0x00470570 (set object text from script string) ----
@@ -1764,6 +1789,7 @@ int Func00474420(void *amx, int *params)
     char *str;
     int len;
     int count;
+    int *addrPtr;
     int addr;
     CUnk0046F910 *target;
     int script;
@@ -1832,6 +1858,7 @@ int Func00474420(void *amx, int *params)
         addrs[15] = 0;
         count = 0;
         if (formatlen) {
+            addrPtr = addrs;
             int *param = &params[formatlen + 3];
             i = formatlen;
             do {
@@ -1840,12 +1867,13 @@ int Func00474420(void *amx, int *params)
                 param--;
                 if (c == 'a') {
                     sz = *(int *)Helper0046FCA0_40c(amx, param[1]);
-                    if (!Helper00403150_40c(target, sz, &addrs[count],
+                    if (!Helper00403150_40c(target, sz, addrPtr,
                                             &arr)) {
                         memcpy(arr, Helper0046FCA0_40c(amx, param[0]),
                                sz * 4);
-                        Helper00401C50_40c(target, addrs[count]);
+                        Helper00401C50_40c(target, *addrPtr);
                         count++;
+                        addrPtr++;
                     }
                 } else if (c == 's') {
                     str = 0;
@@ -1856,16 +1884,17 @@ int Func00474420(void *amx, int *params)
                         if (str) {
                             Helper00403350_40c(str, saddr, 0, slen + 1);
                             if (strlen(str)) {
-                                Helper00403610_40c(target, &addrs[count], 0,
+                                Helper00403610_40c(target, addrPtr, 0,
                                                    str, 0, 0);
                                 count++;
+                                addrPtr++;
                                 goto next40c;
                             }
                         }
                     }
                     str[0] = 1;
                     str[1] = 0;
-                    Helper00403610_40c(target, &addrs[count], 0, str, 0, 0);
+                    Helper00403610_40c(target, addrPtr, 0, str, 0, 0);
                 next40c:
                     ;
                 } else {
@@ -1967,7 +1996,7 @@ struct CPlayerPool40d {
     char _pad2[0x30d50 - 0x26d24];
     int m_30d50;
     void *GetPlayer_40d(int id);                 // 0x00463da0
-    __forceinline CPlayer40d *GetInline_40d(unsigned short id)
+    CPlayer40d *GetInline_40d(unsigned short id)
     {
         if (id >= 1000) {
             return 0;
@@ -2080,10 +2109,10 @@ int Func004747D0_40d(void *amx, int *params)
     addrs[14] = 0;
     addrs[15] = 0;
     count = 0;
-    addrPtr = addrs;
-    p = &params[formatLen + 3];
     i = formatLen;
     if (formatLen) {
+        addrPtr = addrs;
+        p = &params[formatLen + 3];
         do {
             i--;
             char c = format[i];
@@ -2145,6 +2174,7 @@ int Func00474E80_40d(void *amx, int *params)
     unsigned short id;
     int color;
     char *str2;
+    CObj40d *obj;
     pool = g_004FC438_40d->m_14;
     if (!pool) {
         return 0;
@@ -2177,7 +2207,7 @@ int Func00474E80_40d(void *amx, int *params)
     } else {
         str2 = g_004FC400_40d;
     }
-    CObj40d *obj = id < 2000 ? pool->m_f46280[id] : 0;
+    obj = id < 2000 ? pool->m_f46280[id] : 0;
     if (!str1 || strlen(str1) == 0 || strlen(str1) > 0x20 ||
         !str2 || strlen(str2) == 0 || strlen(str2) > 0x20 || !obj) {
         return 0;
@@ -2264,14 +2294,15 @@ int Func00477ED0_40d(void *amx, int *params)
 {
     char buf[512];
     char host[256];
-    // Round 4: cell/cell2 declaration order swapped (cell in
-    // the dead params slot, cell2 at ebp-4 in original).
+    // Batch 17: cell declared last -- orig cell reuses the
+    // dead params slot (ebp+0xc), str1 at ebp-8, cell2 ebp-4;
+    // obj had cell/str1 slots swapped (4 bytes differ).
     int cell2;
     char *str2;
     int len2;
-    int cell;
     char *str1;
     int len;
+    int cell;
     Helper40d_00403100(amx, params[1], &cell);
     Helper40d_004031D0(cell, &len);
     if (len > 0) {
@@ -2344,9 +2375,11 @@ int Func00478240_40d(void *amx, int *params)
             return 0;
         strcpy(name, str);
         bs.Write2_40d(str, 0x20);
+        // Batch 17: widened ushort lvalue -- orig xor eax,eax;
+        // mov ax,[ebx+4] before the push (cast gives movzx).
         ((CNet40du *)g_004FC438_40d)
             ->Send00493C10_40d(g_sz004BE878_40d, &bs,
-                               (unsigned short)params[1], 2);
+                               *(unsigned short *)&params[1], 2);
         return 1;
     }
     return 0;
@@ -2447,7 +2480,9 @@ int Func004793F0_40d(void *amx, int *params)
     if (!str1) {
         return 0;
     }
-    len = str3 ? strlen(str3) : 0;
+    len = 0;
+    if (str3)
+        len = strlen(str3);
     if (!len) {
         flag = 1;
     }

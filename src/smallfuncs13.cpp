@@ -361,8 +361,8 @@ void CUnk004845A0::Wrap(float f)
     } else if (f > g_004BE484) {
         f = g_004BE484;
     }
-    int v = (int)((f + g_004BE484) * g_004BEF18);
-    Wrap2(&v, 16, 1);
+    *(int *)&f = (int)((f + g_004BE484) * g_004BEF18);
+    Wrap2((int *)&f, 16, 1);
 }
 
 // 0x004891b0 / 0x0049f070 (pool element float getter, element size 0x3d)
@@ -393,8 +393,10 @@ struct CUnk0049F070 {
 float CUnk004891B0::Wrap(int id)
 {
     int idx = Find(id);
-    if (idx >= 0 && m_arr[idx].m_2d == 3) {
-        return m_arr[idx].m_35;
+    if (idx >= 0) {
+        if (m_arr[idx].m_2d == 3) {
+            return m_arr[idx].m_35;
+        }
     }
     return g_004B2700;
 }
@@ -402,8 +404,10 @@ float CUnk004891B0::Wrap(int id)
 float CUnk0049F070::Wrap(int id)
 {
     int idx = Find(id);
-    if (idx >= 0 && m_arr[idx].m_2d == 3) {
-        return m_arr[idx].m_35;
+    if (idx >= 0) {
+        if (m_arr[idx].m_2d == 3) {
+            return m_arr[idx].m_35;
+        }
     }
     return g_004B2700;
 }
@@ -837,7 +841,7 @@ struct CUnk00496C30 {
     void Wrap(int unused, char *dst, char *src);
 };
 
-void CUnk00496C30::Wrap(int unused, char *dst,
+__declspec(noinline) void CUnk00496C30::Wrap(int unused, char *dst,
                                               char *src)
 {
     int len = strlen(src);
@@ -862,12 +866,12 @@ extern int __stdcall Helper0049B7C0(unsigned int *a, unsigned int *b,
 int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
-    int na = 4;
-    while (na > 0 && a[na - 1] == 0) {
+    unsigned int na = 4;
+    while (na && a[na - 1] == 0) {
         na--;
     }
-    int nc = 4;
-    while (nc > 0 && b[nc - 1] == 0) {
+    unsigned int nc = 4;
+    while (nc && b[nc - 1] == 0) {
         nc--;
     }
     unsigned int ia = 0;
@@ -884,12 +888,12 @@ int __stdcall Func0049B8F0(unsigned int *a, unsigned int *b,
 int __stdcall Func0049B970(unsigned int *a, unsigned int *b,
                            unsigned int *out)
 {
-    int na = 3;
-    while (na > 0 && a[na - 1] == 0) {
+    unsigned int na = 3;
+    while (na && a[na - 1] == 0) {
         na--;
     }
-    int nc = 3;
-    while (nc > 0 && b[nc - 1] == 0) {
+    unsigned int nc = 3;
+    while (nc && b[nc - 1] == 0) {
         nc--;
     }
     unsigned int ia = 0;
@@ -1125,11 +1129,6 @@ int Func004A220D(const char *s, const char *fmt, ...)
 }
 
 // 0x0049fb20 (strpbrk) / 0x004acce0 (strcspn): bitset scan
-extern "C" unsigned char _bittest(const long *base, long offset);
-extern "C" unsigned char _bittestandset(long *base, long offset);
-#pragma intrinsic(_bittest)
-#pragma intrinsic(_bittestandset)
-
 char *Func0049FB20(const char *s, const char *set)
 {
     long map[8];
@@ -1143,11 +1142,13 @@ char *Func0049FB20(const char *s, const char *set)
     map[7] = 0;
     const unsigned char *p = (const unsigned char *)set;
     while (*p) {
-        _bittestandset(map, *p++);
+        unsigned char c = *p++;
+        map[c >> 5] |= 1 << (c & 31);
     }
     const unsigned char *q = (const unsigned char *)s;
     while (*q) {
-        if (_bittest(map, *q++)) {
+        unsigned char c = *q++;
+        if (map[c >> 5] & (1 << (c & 31))) {
             return (char *)q - 1;
         }
     }
@@ -1167,16 +1168,20 @@ unsigned int Func004ACCE0(const char *s, const char *set)
     map[7] = 0;
     const unsigned char *p = (const unsigned char *)set;
     while (*p) {
-        _bittestandset(map, *p++);
+        unsigned char c = *p++;
+        map[c >> 5] |= 1 << (c & 31);
     }
     const unsigned char *q = (const unsigned char *)s;
     int count = -1;
+    unsigned char c;
     do {
         count++;
-        if (!*q) {
+        c = *q;
+        if (!c) {
             break;
         }
-    } while (!_bittest(map, *q++));
+        q++;
+    } while (!(map[c >> 5] & (1 << (c & 31))));
     return count;
 }
 
@@ -1333,9 +1338,12 @@ int Func004AF8A2(unsigned int a, unsigned int b, unsigned int *out)
 // 0x004ad56b (copy 12-byte mantissa)
 void Func004AD56B(int *dst, int *src)
 {
-    for (int i = 0; i < 3; i++) {
-        dst[i] = src[i];
-    }
+    int n = 3;
+    do {
+        *dst = *src;
+        src++;
+        dst++;
+    } while (--n);
 }
 
 // 0x004a33de (amsg_exit)

@@ -461,13 +461,15 @@ struct CNode0040FDA0 {
 
 void Walk0040FDA0(CNode0040FDA0 *node, unsigned short value)
 {
-    unsigned short v = value;
-    while (node) {
-        CNode0040FDA0 *child = node->m_8;
-        node->m_b2 |= 1;
-        node->m_w20 = v;
-        Walk0040FDA0(child, v);
-        node = node->m_c;
+    int v = value;
+    if (node) {
+        do {
+            CNode0040FDA0 *child = node->m_8;
+            node->m_b2 |= 1;
+            node->m_w20 = (unsigned short)v;
+            Walk0040FDA0(child, (unsigned short)v);
+            node = node->m_c;
+        } while (node);
     }
 }
 
@@ -800,7 +802,8 @@ struct CUnk00497120 {
 
 int CUnk00497120::Find(int value)
 {
-    for (unsigned int i = 0; i != m_109; i++) {
+    unsigned int count = m_109;
+    for (unsigned int i = 0; i != count; i++) {
         CElem00497120 *elem = Get(i);
         if (elem->m_9 == value) {
             return elem->m_5;
@@ -904,8 +907,8 @@ struct CUnk00483460 {
 
 void CUnk00483460::Dtor()
 {
-    CInner00483460 *first = m_4->m_0;
     CInner00483460 *last = m_4;
+    CInner00483460 *first = m_4->m_0;
     CIterRet00483460 tmp = Helper(first, last);
     operator delete(m_4);
     m_4 = 0;
@@ -923,8 +926,8 @@ struct CUnk00491CB0 {
 
 void CUnk00491CB0::Dtor()
 {
-    CInner00483460 *first = m_4->m_0;
     CInner00483460 *last = m_4;
+    CInner00483460 *first = m_4->m_0;
     CIterRet00483460 tmp = Helper(first, last);
     operator delete(m_4);
     m_4 = 0;
@@ -1328,28 +1331,33 @@ int __fastcall Compare00408450(const unsigned char *a,
         a++;
         b++;
     }
-    return g_table00408450[*a] - g_table00408450[*b];
+    unsigned char cb = *b;
+    unsigned char ca = *a;
+    return g_table00408450[ca] - g_table00408450[cb];
 }
 
 // 0x004084a0
 int Compare004084A0(const unsigned char *a, const unsigned char *b, int n)
 {
-    while (n > 0) {
-        unsigned char c = *a;
-        n--;
-        if (!c || g_table00408450[c] != g_table00408450[*b]) {
+    int count = n;
+    const unsigned char *pa = a;
+    const unsigned char *pb = b;
+    while (count > 0) {
+        unsigned char c = *pa;
+        count--;
+        if (!c || g_table00408450[c] != g_table00408450[*pb]) {
             goto done;
         }
-        a++;
-        b++;
+        pa++;
+        pb++;
     }
-    n--;
+    count--;
 done:
-    if (n < 0) {
+    if (count < 0) {
         return 0;
     }
-    unsigned char cb = *b;
-    unsigned char ca = *a;
+    unsigned char cb = *pb;
+    unsigned char ca = *pa;
     return g_table00408450[ca] - g_table00408450[cb];
 }
 
@@ -1843,16 +1851,17 @@ int Get0041D820(int index, int *out1, int *out2, int flag)
 // 0x00410150
 void Free00410150(void **p)
 {
-    if (p) {
-        int count = (int)p[-1];
-        p--;
-        for (int i = 1; i < count; i++) {
-            if (p[i]) {
-                Helper004080D0(p[i]);
-            }
-        }
-        Helper004080D0(p);
+    if (!p) {
+        return;
     }
+    int count = (int)p[-1];
+    p--;
+    for (int i = 1; i < count; i++) {
+        if (p[i]) {
+            Helper004080D0(p[i]);
+        }
+    }
+    Helper004080D0(p);
 }
 
 // ---- CRT-shaped (/Os) ----

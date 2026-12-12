@@ -18,6 +18,15 @@
 // shapes mirror the matched callees in smallfuncs3/6/12/14/15/21/
 // 24/31/38.
 //
+// Batch 17: sub-object `this` pointers are locals (pending,
+// queue, mutex) so VC7.1 caches them in esi like orig
+// (0x45698c/0x456a48/0x456fff lea once, mov ecx,esi per call)
+// instead of re-lea [ebp+disp32] per call; length*8 hoisted to
+// a local for the three V08 plugin loops (orig edi/esi/esi);
+// ping SendTo2 data/bytes hoisted to locals before the V46
+// call (orig esi=bytes, edi=data loaded at 0x457081/0x457088).
+// SendTo/throttle args stay parameters (round-2 field form
+// broke the shared SendTo tail merge).
 // Round-3: round 2 inflated 3022 -> 3109. Byte-diff vs orig shows
 // the culprits were the systemAddress-field SendTo/throttle args
 // (banned+cookie sends no longer tail-merge into the shared
@@ -243,8 +252,9 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
 
     if (rakPeer->V28(rakPeer->V46(systemAddress))) {
         unsigned int i;
+        int lengthBits = length * 8;
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V08(data, length * 8,
+            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
                                        systemAddress);
         buffer[0] = 0x24;
         buffer[1] = 0;
@@ -257,10 +267,12 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
 
     if (data[0] == 0x19 && (unsigned int)length <= 2) {
         unsigned int i;
+        int lengthBits = length * 8;
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-            rakPeer->m_3b8.m_0[i]->V08(data, length * 8,
+            rakPeer->m_3b8.m_0[i]->V08(data, lengthBits,
                                        systemAddress);
-        CNodeB5 *first = rakPeer->m_3c4.PopNode();
+        CPendingListB5 *pending = &rakPeer->m_3c4;
+        CNodeB5 *first = pending->PopNode();
         CNodeB5 *node = first;
         while (node) {
             if (node->m_0.Equal(&systemAddress)) {
@@ -283,23 +295,24 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
                                             time);
                 }
                 if (node == first) {
-                    rakPeer->m_3c4.Advance();
-                    first = rakPeer->m_3c4.PopNode();
+                    pending->Advance();
+                    first = pending->PopNode();
                     node = first;
                     continue;
                 }
                 node->m_0 = g_004CAC3C;
             }
-            node = rakPeer->m_3c4.PopNode();
+            node = pending->PopNode();
         }
         if (first)
-            rakPeer->m_3c4.SetHead(first);
+            pending->SetHead(first);
         return;
     }
 
     if ((data[0] == 0x1d || data[0] == 0x1f || data[0] == 0x24) &&
         (unsigned int)length <= 2) {
-        CNodeB5 *first = rakPeer->m_3c4.PopNode();
+        CPendingListB5 *pending = &rakPeer->m_3c4;
+        CNodeB5 *first = pending->PopNode();
         CNodeB5 *node = first;
         bool found = false;
         while (node) {
@@ -307,17 +320,17 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
                 node->m_0.Equal(&systemAddress)) {
                 found = true;
                 if (node == first) {
-                    rakPeer->m_3c4.Advance();
-                    first = rakPeer->m_3c4.PopNode();
+                    pending->Advance();
+                    first = pending->PopNode();
                     node = first;
                     continue;
                 }
                 node->m_0 = g_004CAC3C;
             }
-            node = rakPeer->m_3c4.PopNode();
+            node = pending->PopNode();
         }
         if (first)
-            rakPeer->m_3c4.SetHead(first);
+            pending->SetHead(first);
         if (found) {
             CPacketB5 *packet = Alloc0044FD50(1);
             packet->m_10[0] = data[0];
@@ -325,8 +338,9 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
             packet->m_2.m_0 = systemAddress.m_0;
             packet->m_2.m_4 = systemAddress.m_4;
             packet->m_0 = 0xffff;
-            rakPeer->m_dd0.InsertNode()->m_0 = packet;
-            rakPeer->m_dd0.Push();
+            CPacketListB5 *queue = &rakPeer->m_dd0;
+            queue->InsertNode()->m_0 = packet;
+            queue->Push();
         }
     } else if (data[0] == 0x18 && length == 3) {
         unsigned short cookie =
@@ -461,8 +475,9 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
     }
 
     unsigned int i;
+    int lengthBits = length * 8;
     for (i = 0; i < rakPeer->m_3b8.m_4; i++)
-        rakPeer->m_3b8.m_0[i]->V08(data, length * 8, systemAddress);
+        rakPeer->m_3b8.m_0[i]->V08(data, lengthBits, systemAddress);
     if (length > 0x200) {
         rakPeer->V25(rakPeer->V46(systemAddress), 0x2710);
         return;
@@ -479,16 +494,18 @@ void __stdcall ProcessNetworkPacket(unsigned int binaryAddress,
         out.Write(buffer, 8, 1);
         unsigned int pingCopy = pingTime;
         out.Write((char *)&pingCopy, 32, 1);
-        rakPeer->m_34c.Lock();
+        CMutexB5 *mutex = &rakPeer->m_34c;
+        mutex->Lock();
         out.Write2(rakPeer->m_120.GetData(),
                    rakPeer->m_120.GetNumberOfBytesUsed());
-        rakPeer->m_34c.Unlock();
+        mutex->Unlock();
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V07(out.GetData(),
                                        out.GetNumberOfBytesUsed(),
                                        systemAddress);
-        g_004F6331.SendTo2(rakPeer->m_c18, out.GetData(),
-                           out.GetNumberOfBytesUsed(),
+        char *outData = out.GetData();
+        int outBytes = out.GetNumberOfBytesUsed();
+        g_004F6331.SendTo2(rakPeer->m_c18, outData, outBytes,
                            rakPeer->V46(systemAddress),
                            systemAddress.m_4);
         return;

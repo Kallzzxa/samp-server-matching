@@ -244,20 +244,21 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
             pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(pPluginData->hModule, "AmxLoad");
             pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(pPluginData->hModule, "AmxUnload");
         } else {
-            pPluginData->AmxLoad = NULL;
-            pPluginData->AmxUnload = NULL;
+            // Orig stores the NULLs (mov [esi+0x18],0 etc.) even
+            // though the ctor zeroed them; volatile keeps the
+            // stores from being elided as redundant.
+            *(AmxLoad_t volatile *)&pPluginData->AmxLoad = NULL;
+            *(AmxUnload_t volatile *)&pPluginData->AmxUnload = NULL;
         }
 
         if (pPluginData->dwSupportFlags & SUPPORTS_PROCESS_TICK) {
             pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(pPluginData->hModule, "ProcessTick");
         } else {
-            pPluginData->ProcessTick = NULL;
+            *(ProcessTick_t volatile *)&pPluginData->ProcessTick = NULL;
         }
 
         if (!pPluginData->Load(m_pPluginData)) {
-            FreeLibrary(pPluginData->hModule);
-            delete pPluginData;
-            return FALSE;
+            goto cleanup;
         }
         m_Plugins.push_back(pPluginData);
         return TRUE;

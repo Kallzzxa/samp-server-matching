@@ -309,7 +309,7 @@ int CUnk0049DCC0::Wrap(float t)
             m_3a = m_86;
             m_3e = m_8a;
             m_42 = m_8e;
-            retval = 1;
+            return 1;
         } else {
             float r = 1.0f / (d / t);
             m_3a = (m_86 - m_3a) * r + m_3a;
@@ -346,7 +346,7 @@ void Func0049E3A0(const char *s)
         *(unsigned short *)p = (unsigned short)strlen(str);
         p += 2;
         memcpy(p, str, strlen(str));
-        Import004B2264(g_004EBDF4, buf, (p - buf) + strlen(str), 0,
+        Import004B2264(g_004EBDF4, buf, (int)(strlen(str) + p - buf), 0,
                        g_0051C190, 0x10);
         Helper0049F666(buf);
     }
@@ -462,7 +462,7 @@ extern "C" int _flsall(int flag)
                         } else if (flag == 0 &&
                                    (g_0051CA54[i]->m_c & 2)) {
                             if (Helper0049F231(g_0051CA54[i]) == -1) {
-                                retval = -1;
+                                retval |= -1;
                             }
                         }
                     }
@@ -620,15 +620,17 @@ extern int Helper004A53E8(int c, void *f); // _flsbuf
 extern "C" int getc(CFile25 *f)
 {
     int r;
-    Helper0049F44A(f);
+    CFile25 *fp = f;
+    Helper0049F44A(fp);
     __try {
         // Ternary form: orig keeps the result in EAX on both
         // paths and stores r once after the join; the if/else
-        // form stored r inside the fast path via ECX.
-        r = (--f->m_4 >= 0) ? (unsigned char)*f->m_0++
-                            : Helper004A5B76(f);
+        // form stored r inside the fast path via ECX.  fp local
+        // is the orig ESI copy of the stream pointer.
+        r = (--fp->m_4 >= 0) ? (unsigned char)*fp->m_0++
+                             : Helper004A5B76(fp);
     } __finally {
-        Helper0049F49C(f);
+        Helper0049F49C(fp);
     }
     return r;
 }
@@ -742,7 +744,7 @@ extern "C" unsigned int fread(void *buf, unsigned int size,
     return r;
 }
 
-#pragma optimize("t", on)
+#pragma optimize("s", on)
 
 // 0x0049f8c0 (strchr, dword-at-a-time)
 // Note: inventory range starts 0x10 bytes before the real

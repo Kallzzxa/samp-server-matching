@@ -131,14 +131,16 @@ void ServerPasswordChanged()
 // 0x00492270
 DWORD WINAPI ConsoleInputThread(LPVOID lpThreadParameter)
 {
-    while (1) {
-        DWORD dwRead;
-        char buf[512];
-
-        do {
-            ReadConsoleA(GetStdHandle(STD_INPUT_HANDLE), buf, 255,
-                         (DWORD *)&dwRead, NULL);
-        } while (dwRead <= 2);
+    // Orig is a single loop (jbe back to the ReadConsoleA call)
+    // with dwRead below buf in the frame, so buf is declared
+    // first and the short-read retry is a continue.
+    char buf[512];
+    DWORD dwRead;
+    for (;;) {
+        ReadConsoleA(GetStdHandle(STD_INPUT_HANDLE), buf, 255,
+                     (DWORD *)&dwRead, NULL);
+        if (dwRead <= 2)
+            continue;
 
         buf[dwRead - 2] = '\0';
         WaitForSingleObject(hConsoleExecuteEvent, INFINITE);

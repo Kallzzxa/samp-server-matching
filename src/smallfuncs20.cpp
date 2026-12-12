@@ -62,8 +62,12 @@ static void *Helper00404530(void *g, ...); // eax=g, rest stack
 // this (&g_004ED050) in eax
 struct CUnk00404A00;
 struct COut00404A00 {
-    void Method004044B0(void);
+    char _pad[1];
 };
+// Real 0x004044b0 takes prev in ecx, node in esi, cell in edi;
+// shaped dummy below mirrors that use (prev tested first, node
+// and cell live across inner calls).
+static void Helper004044B0(void *node, void *prev, void *cell);
 extern void Helper0049F666(void *p);
 extern char *Helper0049FC99(char *dst, void *src);
 static char *Helper00405120(void *b, int *cells, int utf8); // eax=b, esi=cells
@@ -147,15 +151,15 @@ void __fastcall Func0040CDB0(short dummy, CUnk0040CDB0 *p)
     memset(p, 0, sizeof(*p));
 }
 
-// 0x0040d680 (sqlite3VdbeJumpHere: ecx=v, addr on stack, plain ret;
-// two short dummies occupy eax/edx in the static convention)
+// 0x0040d680 (sqlite3VdbeJumpHere: ecx=self, addr on stack, plain
+// ret, pop ecx cleanup; __fastcall with a short dummy in edx --
+// the static dummy-dummy shape emitted add esp,4 instead, +2)
 struct CUnk0040D680 {
     char _pad[0xc];
     void *m_c;
 };
 
-static int Func0040D680(short dummy, CUnk0040D680 *self, short dummy2,
-                        int addr)
+int __fastcall Func0040D680(CUnk0040D680 *self, short dummy, int addr)
 {
     return Helper0040D620(addr, self, self->m_c);
 }
@@ -442,13 +446,13 @@ int Func0040B060(void *a, __int64 offset, void **out)
 // 0x00408010 (saved callback in g_004ED540, re-entrancy guard)
 void Func00408010(void *a)
 {
-    int saved;
-    __int64 v;
+    // fn declared first: orig keeps fn in esi and saved in edi
+    // (previous declaration order swapped the pair).
     int (__cdecl *fn)(void *, __int64, void *) = g_004ED540;
     if (!fn)
         return;
-    v = Helper00407390(0);
-    saved = (int)g_004ED544;
+    __int64 v = Helper00407390(0);
+    int saved = (int)g_004ED544;
     g_004ED540 = 0;
     Helper00407E90(g_004ED530);
     fn((void *)saved, v, a);
@@ -457,7 +461,9 @@ void Func00408010(void *a)
     g_004ED540 = fn;
 }
 
-// 0x00404a00 (ecx out, stack amx + object)
+// 0x00404a00 (ecx prev/out, stack amx + object, plain ret:
+// __fastcall with a short dummy in edx; prev is homed to the
+// push-ecx slot and updated through &prev, cell stays in edi)
 struct CUnk00404A00 {
     char _pad[4];
     void *m_4;
@@ -465,20 +471,20 @@ struct CUnk00404A00 {
     void *m_c;
 };
 
-static int Func00404A00(short dummy, COut00404A00 *out, void *amx,
-                        CUnk00404A00 *b)
+int __fastcall Func00404A00(COut00404A00 *out, short dummy, void *amx,
+                            CUnk00404A00 *b)
 {
     int result = 0;
     CUnk00404A00 *bOld = b;
-    void *prev;
+    void *prev = out;
     Helper00403100(amx, (int)bOld->m_8, (int *)&b);
+    void *cell = b;
     void *str = Helper004047D0();
-    prev = b;
     void *node = Helper00404530((void *)&g_004ED050, bOld->m_4,
                                  bOld->m_c, (void **)&prev);
     if (node) {
         result = (int)((CUnk00404A00 *)node)->m_c;
-        ((COut00404A00 *)prev)->Method004044B0();
+        Helper004044B0(node, prev, cell);
     }
     Helper0049F666(str);
     return result;
@@ -495,7 +501,11 @@ struct CUnk00409600 {
 
 int Func00409600(CUnk00409600 *a, __int64 nByte)
 {
-    int upperBits = (int)((nByte >> 32) & 0x7fffffff);
+    // Named __int64 temp: orig materializes the shifted high half
+    // (mov ecx,eax / sar ecx,0x1f, dead) before masking; the fused
+    // cast expression optimized those 5 bytes away.
+    __int64 shifted = nByte >> 32;
+    int upperBits = (int)(shifted & 0x7fffffff);
     int lowerBits = (int)(nByte & 0xffffffff);
     CUnk00409600 *aa = a;
     int result = 0;
@@ -551,7 +561,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *b)
         if (buf)
             result = Helper0049FC99(buf, bOld->m_4);
     } else {
-        result = Helper00405120(b, (int *)bOld->m_4, 1);
+        return Helper00405120(b, (int *)bOld->m_4, 1);
     }
     return result;
 }
@@ -577,14 +587,9 @@ int Func00409D30(void *dummy, unsigned int len, void *buf)
         n += 4;
     }
     if (len - n >= 8) {
-        struct C8 {
-            int m_0;
-            int m_4;
-        } tmp;
         Import004B20B4(local);
-        tmp = *(C8 *)local;
-        *(int *)((char *)buf + n) = tmp.m_0;
-        *(int *)((char *)buf + n + 4) = tmp.m_4;
+        *(int *)((char *)buf + n) = *(int *)local;
+        *(int *)((char *)buf + n + 4) = *(int *)(local + 4);
         n += 8;
     }
     return n;
@@ -697,9 +702,13 @@ int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2, void *c,
     c = Helper00408F80(b);
     if (!c)
         return 0;
-    int flag = a->m_2d == 0;
+    // aa alias: orig holds a in edi from here (m_2d, then m_18
+    // after the first checksum), which leaves no callee-saved
+    // register for c -- it spills to b's stack slot (+12 bytes).
+    CUnk0040BC20 *aa = a;
+    int flag = aa->m_2d == 0;
     Helper0040BAA0(b, &a->m_38, 8, flag, &a->m_38);
-    Helper0040BAA0(c, &a->m_38, a->m_18, flag, &a->m_38);
+    Helper0040BAA0(c, &a->m_38, aa->m_18, flag, &a->m_38);
     if (a->m_38[0] != (int)Helper00408F80(&b->m_8[2]))
         return 0;
     if (a->m_38[1] != (int)Helper00408F80(&b->m_8[3]))
@@ -758,8 +767,8 @@ int Anchor20F4(void *p, int i)
     int r = Func00406190(i, (short)i, (int *)p, i) +
             Func004080B0((CUnk004080B0 *)p, p) +
             Func00418AE0((short)i, (short)i, p, i, i) +
-            Func0040D680((short)i, (CUnk0040D680 *)p, (short)i, i) +
-            Func00404A00((short)i, (COut00404A00 *)p, p,
+            Func0040D680((CUnk0040D680 *)p, (short)i, i) +
+            Func00404A00((COut00404A00 *)p, (short)i, p,
                          (CUnk00404A00 *)p) +
             (Func00401B20((short)i, (short)i, (char *)p, (char **)p,
                           i) != 0) +
@@ -992,19 +1001,37 @@ static __declspec(noinline) void *Helper00412930(void *p, int size)
 static __declspec(noinline) void Helper0040A180B(void *sub, ...)
 {
     // Mirror sqlite3PcacheFetch field order (0x28/0x1c/0x10/0x8/
-    // 0x4/0x14) with two values live across the inner calls, so the
-    // dummy clobbers esi/edi and preserves ebx; the 0x0040b480 /
-    // 0x0040b8c0 wrappers then load sub into ebx (the original
-    // register) instead of esi.
+    // 0x4/0x14) with x and y live only across one inner call each
+    // and sub used through the very end, so the static convention
+    // steers sub (the longest-lived value) to ebx; the previous
+    // shape kept x and y live across every call and sub landed
+    // in esi at the 0x0040b480 / 0x0040b8c0 call sites.
     void *x = ((void **)sub)[0x28 / 4];
-    void *y = ((void **)sub)[0x10 / 4];
     if (!x)
         Helper00408130(sub, ((void **)sub)[0x1c / 4]);
     if (x)
         Helper00407E90(x);
-    if (y)
+    void *y = ((void **)sub)[0x10 / 4];
+    if (!y)
         Helper00408130(sub, ((void **)sub)[0x8 / 4]);
+    if (y)
+        Helper00407E90(y);
     if (((void **)sub)[0x4 / 4])
         Helper00408130(sub, ((void **)sub)[0x14 / 4]);
-    Helper00407E90(y);
+    Helper00407E90(sub);
+}
+
+// Real 0x004044b0: prev in ecx (tested/used first), node in esi
+// and cell in edi (both live across inner calls). Mirroring that
+// use steers the static convention to the same registers at the
+// 0x00404a00 call site.
+static __declspec(noinline) void Helper004044B0(void *node, void *prev,
+                                                void *cell)
+{
+    if (prev)
+        Helper00407E90(prev);
+    if (node)
+        Helper00408130(node, cell);
+    if (cell)
+        Helper00407E90(cell);
 }

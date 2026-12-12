@@ -19,14 +19,15 @@
 void *operator new(unsigned int size);
 
 extern void *Helper0041C720(void);
-static void Helper00414E50(int a, int b, void *p); // eax=a, ecx=b, p stack
+static void Helper00414E50(void *p, int op, int p1); // sqlite3VdbeAddOp1: p stack, ecx=op, eax=p1
 static int Helper0043A5F0(int a, ...); // eax=a, rest stack
 extern void Helper0040A300(void);
 extern void Helper00427040(void *p);
 static int Helper0042E420(void *mem, double v); // SetDouble: ESI=mem
-static int Helper0042FC60(void *obj, unsigned char flag, int b,
-                          void *a, int c); // esi=obj, al=flag, ecx=b,
-                          // a/c stack
+static int Helper0042FC60(void *obj, void *z, int n,
+                          unsigned char enc, void *xDel);
+                          // setResultStrOrError: esi=obj, z/xDel stack,
+                          // ecx=n, al=enc
 // SQLite statics in true upstream parameter order; VC7.1 picks the
 // register convention from the shaped dummy bodies below (batch 15:
 // the previous permuted declarations put the wrong argument in eax).
@@ -43,7 +44,7 @@ static int Helper00436060(void *db, const char *zSql, int nBytes,
                           const char **pzTail);
                           // sqlite3LockAndPrepare: eax=db, esi=ppStmt,
                           // zSql/nBytes/flag/pOld/pzTail stack
-static void Helper0041DB50(void *p, void *a, ...); // eax=p, edi=a, q stack
+static void Helper0041DB50(void *pz, void *db, const char *fmt, ...); // sqlite3SetString: edi=pz, eax=db, fmt stack
 static void *Helper0042FD10(void *obj, int idx); // columnMem: ESI/EDI
 static int Helper0042FD70(void *obj, int idx); // vdbeUnbind: EAX=idx, ESI=obj
 extern void *Helper0041FFB0(void *p);
@@ -85,8 +86,8 @@ static int Helper004251B0(void *db, int v); // Checkpoint: EBX=db
 static int Helper004340C0(void *db, int rc); // ApiExit: ESI=db, ECX=rc
 static int Helper00411540(int v);
 static void Helper0040D360(void *mem, int a, int b); // SetInt64: ESI=mem
-static void *Helper00416430(int a, void *b); // eax=a, edx=b
-static int Helper004308F0(void *obj, int a); // eax=obj, a stack
+static void *Helper00416430(void *db, void *pName); // sqlite3NameFromToken: edx=db, eax=pName
+static int Helper004308F0(void *pParse, void *zName); // sqlite3LocateCollSeq: pParse stack, eax=zName
 extern void Helper00408130(void *a, void *b);
 extern void *Helper0041FF70(void *p);
 static void *Helper0042F250(void *obj, __int64 v); // edi=obj, v stack
@@ -98,7 +99,7 @@ void Func00420910(int a)
 {
     void *p = Helper0041C720();
     if (p)
-        Helper00414E50(a, 100, p);
+        Helper00414E50(p, 100, a);
 }
 
 // 0x0043a910
@@ -140,13 +141,13 @@ struct CUnk0042FCB0 {
 int Func0042FC90(CUnk0042FC90 *obj, int a, int b, int c)
 {
     (void)obj;
-    return Helper0042FC60(obj, 0, b, (void *)a, c);
+    return Helper0042FC60(obj, (void *)a, b, 0, (void *)c);
 }
 
 int Func0042FCB0(CUnk0042FCB0 *obj, int a, int b, int c)
 {
     (void)obj;
-    return Helper0042FC60(obj, 1, b, (void *)a, c);
+    return Helper0042FC60(obj, (void *)a, b, 1, (void *)c);
 }
 
 // 0x004308d0 / 0x004340a0 / 0x00438610 (static-array init loops)
@@ -269,17 +270,14 @@ struct CUnk00432960 {
     void Method0041DB50(void *q, void *self);
 };
 
-static __declspec(noinline) int Func00432960(void *db, CUnk00432960 *p,
-                                             int dummy, void *a)
+static __declspec(noinline) int Func00432960(void *db, void *pStmt,
+                                             void *pzErrMsg)
 {
-    int r = Helper0042FC30(db);
-    if (r) {
-        void *q = Helper00423080(db);
-        Helper0041DB50(db, a, q);
-    }
-    (void)p;
-    (void)dummy;
-    return r;
+    // vacuumFinalize: ecx=db, eax=pStmt, pzErrMsg stack.
+    int rc = Helper0042FC30(pStmt);
+    if (rc)
+        Helper0041DB50(pzErrMsg, db, (const char *)Helper00423080(db));
+    return rc;
 }
 
 // 0x004344d0
@@ -454,21 +452,16 @@ struct CUnk00431D50 {
 
 int Func00431D50(void *a, CUnk00431D50 *node, int idx)
 {
-    // Orig layout: the r=0 init sits in a cold block reached by the
-    // null-next je, and both early exits return r (eax already set),
-    // sharing the epilogue instead of a literal return 0 tail.
-    int r;
-    if (!node->m_1c) {
-        r = 0;
-        goto check;
+    // multiSelectCollSeq upstream shape.
+    int pRet;
+    if (node->m_1c) {
+        pRet = Func00431D50(a, node->m_1c, idx);
+    } else {
+        pRet = 0;
     }
-    r = Func00431D50(a, node->m_1c, idx);
-    if (r)
-        return r;
-check:
-    if (idx < node->m_0->m_0)
-        return (int)Helper004300F0(a, (void *)node->m_0->m_c[idx * 5]);
-    return r;
+    if (pRet == 0 && idx < node->m_0->m_0)
+        pRet = (int)Helper004300F0(a, (void *)node->m_0->m_c[idx * 5]);
+    return pRet;
 }
 
 // 0x0042f440 / 0x0042f3d0
@@ -555,13 +548,17 @@ extern char g_sz004B8920[];
 
 int Func004374A0(CUnk004374A0 *obj, char *str)
 {
-    int rc = 10;
+    // sqlite3_wal_checkpoint upstream shape: separate rc and iDb.
+    int rc;
+    int iDb = 10;
     Helper00407E50(obj->m_44);
-    if (str && *str && (rc = Helper0040EF20(obj, str)) < 0) {
+    if (str && *str)
+        iDb = Helper0040EF20(obj, str);
+    if (iDb < 0) {
         rc = 1;
         Helper0042F990(obj, rc, g_sz004B8920, str);
     } else {
-        rc = Helper004251B0(obj, rc);
+        rc = Helper004251B0(obj, iDb);
         Helper0042F990(obj, rc, 0);
     }
     rc = Helper004340C0(obj, rc);
@@ -623,25 +620,28 @@ struct CUnk00435C10 {
     CSub00435C10 *m_200;
 };
 
-void Func00435C10(CUnk00435C10 *p, int a)
+void Func00435C10(CUnk00435C10 *pParse, int a)
 {
-    CSub00435C10 *sub = p->m_200;
-    if (!sub)
+    // sqlite3AddCollateType upstream shape and declaration order.
+    CSub00435C10 *p;
+    int i;
+    void *zColl;
+    void *db;
+    if ((p = pParse->m_200) == 0)
         return;
-    int idx = sub->m_c - 1;
-    void *m0 = p->m_0;
-    void *obj = Helper00416430(a, m0);
-    if (!obj)
+    i = p->m_c - 1;
+    db = pParse->m_0;
+    zColl = Helper00416430(db, (void *)a);
+    if (!zColl)
         return;
-    if (Helper004308F0(obj, a)) {
-        int off = idx * 24;
-        *(void **)((char *)sub->m_10 + off + 0x10) = obj;
-        for (CNode00435C10 *q = sub->m_14; q; q = q->m_20) {
-            if (*q->m_8 == idx)
-                *q->m_2c = *(int volatile *)((char *)sub->m_10 + off + 0x10);
+    if (Helper004308F0(pParse, zColl)) {
+        *(void **)((char *)p->m_10 + i * 24 + 0x10) = zColl;
+        for (CNode00435C10 *q = p->m_14; q; q = q->m_20) {
+            if (*q->m_8 == i)
+                *q->m_2c = *(int *)((char *)p->m_10 + i * 24 + 0x10);
         }
     } else {
-        Helper00408130(m0, obj);
+        Helper00408130(db, zColl);
     }
 }
 
@@ -652,28 +652,23 @@ struct CUnk00430DF0 {
 
 void Func00430DF0(int a, void *obj, CUnk00430DF0 *src)
 {
-    char *s;
-    int len;
-    char *dst;
-    void *objv;
-    s = (char *)Helper0041FFB0(src->m_0);
-    len = (int)Helper0041FF70(src->m_0);
-    if (!s)
-        return;
-    objv = obj;
-    dst = (char *)Helper0042F250(objv, (__int64)len + 1);
-    if (!dst)
-        return;
-    memcpy(dst, s, len + 1);
-    char *t = dst;
-    if (*t) {
-        do {
-            *t = g_sz004B28C8[(unsigned char)*t];
-            t++;
-        } while (*t);
-    }
-    Helper0042FCB0(objv, dst, -1, (void *)0x4080d0);
+    // lowerFunc upstream shape and declaration order (obj=context,
+    // a=argc unused, src=argv).
+    unsigned char *z1;
+    const char *z2;
+    int i, n;
     (void)a;
+    z2 = (const char *)Helper0041FFB0(src->m_0);
+    n = (int)Helper0041FF70(src->m_0);
+    if (z2) {
+        z1 = (unsigned char *)Helper0042F250(obj, (__int64)n + 1);
+        if (z1) {
+            memcpy(z1, z2, n + 1);
+            for (i = 0; z1[i]; i++)
+                z1[i] = (unsigned char)g_sz004B28C8[z1[i]];
+            Helper0042FCB0(obj, z1, -1, (void *)0x4080d0);
+        }
+    }
 }
 
 // ---- EH ctor/dtor members (0x44e6a0-0x44fe10) ----
@@ -795,16 +790,17 @@ CUnk0044EA80::CUnk0044EA80()
 int AnchorSmallfuncs18(void *db, CUnk00432960 *p, void *a,
                        CUnk0042E910 *q)
 {
-    return Func00432960(db, p, 0, a) + Func0042E910(0, q, 0, 0, 0, 0, 0);
+    return Func00432960(db, a, p) + Func0042E910(0, q, 0, 0, 0, 0, 0);
 }
 
 // Declaration-only static callees need bodies for modern MSVC (C2129);
 // noinline dummy bodies are not units and never inlined into callers.
 extern void Helper00414DD0(int a, int b, int c, void *d, int e);
-static __declspec(noinline) void Helper00414E50(int a, int b, void *p)
+static __declspec(noinline) void Helper00414E50(void *p, int op, int p1)
 {
-    // Real body forwards eax=a, ecx=b, p stack to 0x00414dd0.
-    Helper00414DD0(b, (int)p, a, 0, 0);
+    // sqlite3VdbeAddOp1 body: return sqlite3VdbeAddOp3(p, op, p1, 0, 0);
+    // orig forwards ecx=op, p stack, eax=p1 to 0x00414dd0.
+    Helper00414DD0(op, (int)p, p1, 0, 0);
 }
 static __declspec(noinline) int Helper0043A5F0(int a, ...)
 {
@@ -855,26 +851,24 @@ static __declspec(noinline) int Helper00436060(void *db,
 {
     int rc;
     *ppStmt = 0;
-    void *mutex = *(void **)((char *)db + 0x44);
-    Helper00407E50(mutex);
+    Helper00407E50(*(void **)((char *)db + 0x44));
     rc = Helper0041D7C0(nBytes + saveSqlFlag);
     *ppStmt = pOld;
     if (pzTail)
         *pzTail = zSql + rc;
-    Helper00407E90(mutex);
+    Helper00407E90(*(void **)((char *)db + 0x44));
     return rc;
 }
-static __declspec(noinline) void Helper0041DB50(void *p, void *a, ...)
+static __declspec(noinline) void Helper0041DB50(void *pz, void *db,
+                                                const char *fmt, ...)
 {
-    va_list ap;
-    va_start(ap, a);
-    void *q = va_arg(ap, void *);
-    va_end(ap);
+    // Real body: z = sqlite3VMPrintf(db, fmt, ap); DbFree(db, *pz);
+    // *pz = z. No va_start (homes the register arg, batch 16).
     int local;
-    Helper00408130(q, &local);
-    int x = *(int *)a;
-    Helper00408130(p, (void *)x);
-    *(int *)a = local;
+    Helper00408130((void *)fmt, &local);
+    int x = *(int *)pz;
+    Helper00408130(db, (void *)x);
+    *(int *)pz = local;
 }
 static __declspec(noinline) int Helper00418B70(void *obj)
 {
@@ -944,11 +938,11 @@ static __declspec(noinline) int Helper0042E460(void *pMem,
         return 0x12;
     return 0;
 }
-static __declspec(noinline) int Helper0042FC60(void *obj, unsigned char flag,
-                                               int b, void *a, int c)
+static __declspec(noinline) int Helper0042FC60(void *obj, void *z, int n,
+                                               unsigned char enc, void *xDel)
 {
     void *q = (char *)obj + 8;
-    int r = Helper0042E460(q, (const char *)a, b, flag, (void *)c);
+    int r = Helper0042E460(q, (const char *)z, n, enc, xDel);
     if (r == 0x12)
         Helper0042EA10(obj);
     return r;
@@ -1011,12 +1005,12 @@ static __declspec(noinline) int Helper00411540(int v)
         return g_arr004B5C50[v];
     return 0x4b6bc4;
 }
-static __declspec(noinline) void *Helper00416430(int a, void *b)
+static __declspec(noinline) void *Helper00416430(void *db, void *pName)
 {
-    // a consumed first (eax), b dereferenced only after the call
-    // so it travels in edx, not ecx.
-    void *r = Helper0041FFB0((void *)a);
-    Helper00407E90(*(void **)((char *)b + 0x44));
+    // pName consumed first (eax), db dereferenced only after the
+    // call so it travels in edx, not ecx.
+    void *r = Helper0041FFB0(pName);
+    Helper00407E90(*(void **)((char *)db + 0x44));
     return r;
 }
 
@@ -1065,11 +1059,11 @@ static __declspec(noinline) void Helper00426F60(void *p)
     }
     Helper00407E90(c);
 }
-static __declspec(noinline) int Helper004308F0(void *obj, int a)
+static __declspec(noinline) int Helper004308F0(void *pParse, void *zName)
 {
-    int x = ((int *)obj)[3];
-    Helper00407E50(obj);
-    return a + x + ((int *)obj)[4];
+    int x = ((int *)zName)[3];
+    Helper00407E50(zName);
+    return (int)pParse + x + ((int *)zName)[4];
 }
 
 // Shaped dummy bodies for the SQLite static callees above: VC7.1

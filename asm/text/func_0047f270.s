@@ -1,4 +1,5 @@
-; FUN_0047f275 @ 0x0047f275, 855 bytes
+; FUN_0047f270 @ 0x0047f270, 860 bytes (true entry, batch 17)
+0047f270  55 8d 6c 24 90 
 0047f275  6a ff                    PUSH -0x1
 0047f277  68 9b 16 4b 00           PUSH 0x4b169b
 0047f27c  64 a1 00 00 00 00        MOV EAX,FS:[0x0]

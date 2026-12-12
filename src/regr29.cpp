@@ -1,22 +1,38 @@
-// TU-split experiment (batch 16 round 5) for the regression
+// TU-split recovery (batch 17 round 1) for the regression
 // formerly in src/smallfuncs29.cpp:
-//   0x00404be0 (obj 106 vs orig 126: static convention tailored to
-//   the in-TU callers, size in edi and the len/flags/recp
-//   materialisation before htons folded away).
-// The function and its anchor29_404be0 second-caller anchor are
-// moved verbatim; the only change is the TU boundary, so no other
-// static call in that TU can poison the convention choice. Two
-// pieces of apparatus are recreated here because their originals
-// stay in smallfuncs29.cpp: a shaped dummy of the matched callee
-// 0x00404b90 (eax=amx, ebx=index at the call site) and a second
-// anchor mirroring the other original caller 0x00404df0, keeping
-// the two-caller shape that existed before the split.
+//   0x00404be0 (obj 106 vs orig 126: static convention tailored
+//   to the in-TU callers, len/flags/recp materialisation before
+//   htons folded away).
+// At the matched commit 9570277 the TU context was: static
+// Func00404B90 (no noinline) defined immediately before static
+// Func00404BE0 (no noinline, body WITHOUT len/flags/recp locals
+// -- direct 0, &rec, 0x10 in the send call), exactly ONE caller
+// in the TU, the real Func00404DF0 immediately after it (buf
+// from _alloca live in ESI across the colon parsing, port/cell/
+// size pushed -- so the tailored convention is amx in ESI, rest
+// on the stack), plus anchor29 at the TU end calling
+// Func00404B90(p, r) with an accumulated r as its second caller
+// (keeps index in EBX instead of folding the constant 0 from
+// the Func00404BE0 call site). Batch 16 replaced all of that
+// with two shaped fake anchors, a noinline B90 dummy, and
+// explicit len/flags/recp locals. This file restores the exact
+// 9570277 fragment: B90 + BE0 + verbatim DF0 caller (renamed
+// anchor29_df0 only to avoid a duplicate extern symbol with
+// src/smallfuncs29.cpp) + an anchor29-shaped second B90 caller.
 // VC7.1 /O2 /Ob2 /GF /Gy /MT /EHsc; CI is the judge.
 //
 // CSVROWS
 // samp-server,0x00404be0,?Func00404BE0@@YAHPAXH0H@Z,src/regr29.cpp,
+#include <string.h>
+#pragma intrinsic(memcpy)
+#pragma intrinsic(memset)
+extern "C" void *_alloca(unsigned int size);
+#pragma intrinsic(_alloca)
 
-// ---- callees/globals (moved from smallfuncs29.cpp shared decls) ----
+// ---- callees/globals (9570277 smallfuncs29.cpp shared decls) ----
+extern int Helper00403100(void *amx, int addr, int **out);
+extern int Helper004031D0(int addr, int *len);
+extern int Helper00403350(char *buf, int addr, int pack, unsigned int size);
 extern int __stdcall Helper0049F170(void *amx);
 extern void *__stdcall Helper0049F16A(void *amx);
 extern int __stdcall Helper0049F1A0(void *a);
@@ -27,12 +43,10 @@ extern int Helper0049F7F5(int c);                   // isdigit-ish
 extern int Helper0049F7F0(const char *s);           // atoi
 extern int g_004ED060;
 
-// Shaped dummy of matched 0x00404b90 (real definition stays in
-// src/smallfuncs29.cpp): body verbatim so the static convention
-// at the 0x00404be0 call site stays eax=amx, ebx=index;
-// noinline so the call is never folded into the caller.
+struct CParams29 { int m_0; int m_4; int m_8; int m_c; int m_10; };
+
 // 0x00404B90: get native address by index (eax = amx, ebx = index)
-static __declspec(noinline) int Func00404B90(void *amx, int index)
+static int Func00404B90(void *amx, int index)
 {
     int result = Helper0049F170(amx);
     if (result == -1) {
@@ -53,18 +67,8 @@ static __declspec(noinline) int Func00404B90(void *amx, int index)
     return result;
 }
 
-// 0x00404BE0: register callback (esi = hostname in orig, port/host/
-// size pushed on the stack, size reloaded into ebp). It has two
-// callers in the original TU (0x00404c60 and 0x00404df0); with only
-// the 0x00404df0 caller here the compiler tailors the static
-// convention to that call site (size arrives in edi, the len/flags/
-// recp materialisation before htons is folded away, -20 bytes).
-// noinline plus the separate second-caller anchor below (mirroring
-// the 0x00404c60 call shape: hostname live in esi, code/buf/len
-// pushed) should force the multi-caller convention back without
-// disturbing anchor29's matched statics.
-static int Func00404BE0(void *amx, int port,
-                                             void *host, int size)
+// 0x00404BE0: register callback (esi/ebx register args in orig)
+static int Func00404BE0(void *amx, int port, void *host, int size)
 {
     if (g_004ED060 >= 0) {
         struct {
@@ -75,46 +79,52 @@ static int Func00404BE0(void *amx, int port,
         } rec;
         rec.m_0 = 2;
         rec.m_2 = (unsigned short)Helper0049F1A0((void *)port);
-        int len = sizeof(rec);
-        int flags = 0;
-        char *recp = (char *)&rec;
         if (!amx)
             rec.m_4 = Helper0049F19A(-1);
         else
             rec.m_4 = Func00404B90(amx, 0);
-        if (Helper0049F194((void *)g_004ED060, host, size, flags, recp, len) != -1)
+        if (Helper0049F194((void *)g_004ED060, host, size, 0, &rec, 0x10) != -1)
             return size;
     }
     return -1;
 }
 
-// Per-callee anchor split: second caller mirroring 0x00404c60
-// (hostname string live across the strchr/atoi parsing, then
-// code/buf/len passed on), kept apart from anchor29.
-extern "C" int anchor29_404be0(char *s2, char *buf, int len)
+// 0x00404DF0: parse "host:port" and register (verbatim sole
+// caller from 9570277, renamed to avoid a duplicate symbol)
+int anchor29_df0(void *amx, void *nodep)
 {
-    int code = 0x26ca;
-    char *colon = Helper0049F8C0(s2, ':');
-    if (colon && Helper0049F7F5((signed char)colon[1])) {
-        *colon = 0;
-        code = Helper0049F7F0(colon + 1);
+    CParams29 *node = (CParams29 *)nodep;
+    int *cell;
+    int len;
+    int port = 0x26ca;
+    int *cell2;
+    char *buf;
+    Helper00403100(amx, node->m_4, &cell);
+    Helper00403100(amx, node->m_c, &cell2);
+    Helper004031D0((int)cell2, &len);
+    if (len > 0 && (buf = (char *)_alloca(len + 1)) != 0) {
+        char *colon;
+        Helper00403350(buf, (int)cell2, 0, len + 1);
+        colon = Helper0049F8C0(buf, ':');
+        if (colon && Helper0049F7F5((signed char)colon[1])) {
+            *colon = 0;
+            port = Helper0049F7F0(colon + 1);
+        }
+    } else {
+        buf = 0;
     }
-    return Func00404BE0(s2, code, buf, len + 1) > 0;
+    return Func00404BE0(buf, port, cell, node->m_8 << 2) > 0;
 }
 
-// Second-caller anchor mirroring 0x00404df0 (the other original
-// caller, which stays in src/smallfuncs29.cpp and now calls a
-// shaped Helper00404BE0 dummy there): buf live across the colon
-// parsing, port in a local, cell pointer and size = n << 2 passed
-// on. Together with anchor29_404be0 above this preserves the
-// two-caller apparatus from before the split.
-extern "C" int anchor29_404be0_df0(char *buf, int *cell, int n)
+// Anchor: reference the converted statics so their COMDATs are
+// emitted (anchor29 shape from 9570277: r accumulated across
+// opaque calls before/after the Func00404B90(p, r) term).
+extern "C" int anchor29_b90(void *p)
 {
-    int port = 0x26ca;
-    char *colon = Helper0049F8C0(buf, ':');
-    if (colon && Helper0049F7F5((signed char)colon[1])) {
-        *colon = 0;
-        port = Helper0049F7F0(colon + 1);
-    }
-    return Func00404BE0(buf, port, cell, n << 2) > 0;
+    int r = 0;
+    r += Helper0049F7F0((char *)p);
+    r += Helper0049F7F5(r);
+    r += Func00404B90(p, r);
+    r += Helper0049F7F5(r);
+    return r;
 }

@@ -511,3 +511,14 @@
 00412326  8b e5                    MOV ESP,EBP
 00412328  5d                       POP EBP
 00412329  c3                       RET
+; COMDAT tail: 131 bytes (jump table/funclet) from original .text
+; immediately after the inventory range; verified batch 17.
+0041232a  8b ff e8 1f 41 00 2d 1d 41 00 27 1f 41 00 75 1d 
+0041233a  41 00 3d 1e 41 00 07 23 41 00 00 05 00 05 05 00 
+0041234a  00 00 00 00 00 00 00 00 00 05 05 05 05 05 05 05 
+0041235a  05 05 05 05 05 05 05 05 05 05 05 05 05 05 05 05 
+0041236a  05 05 05 05 05 05 05 05 05 05 05 05 05 05 05 05 
+0041237a  05 05 05 05 05 05 05 05 05 05 05 01 05 05 05 05 
+0041238a  05 05 02 05 03 05 04 cc cc cc cc cc cc cc cc cc 
+0041239a  cc cc cc cc cc cc 56 57 8b f0 e8 07 57 ff ff 56 
+004123aa  8b f8 e8 

@@ -242,21 +242,23 @@ struct CRet00473F40 {
 extern float Helper0048EE30(CVec00473F40 *v);
 
 struct CUnk00473F40 {
-    float __cdecl Wrap(CObj00473F40 *p);
+    __declspec(noinline) CRet00473F40 __cdecl Wrap(CObj00473F40 *p);
 };
 
-__declspec(noinline) float __cdecl CUnk00473F40::Wrap(CObj00473F40 *p)
+__declspec(noinline) CRet00473F40 __cdecl CUnk00473F40::Wrap(CObj00473F40 *p)
 {
     CVec00473F40 v;
     v.m_0 = p->m_4;
     v.m_4 = p->m_8;
     v.m_8 = p->m_c;
-    return Helper0048EE30(&v);
+    CRet00473F40 r;
+    r.m_0 = Helper0048EE30(&v);
+    return r;
 }
 
 float Func00473F40Ref(CUnk00473F40 *p, CObj00473F40 *o)
 {
-    return p->Wrap(o);
+    return p->Wrap(o).m_0;
 }
 
 // 0x00453de0 (dtor: helper call, then base dtor)
@@ -530,10 +532,9 @@ struct CUnk00466080 {
 void CUnk00466080::Wrap()
 {
     int i = 0;
-    int max;
     g_i004F6348 = 0;
     memset(g_arr004F6350, 0, sizeof(g_arr004F6350));
-    max = m_30d50;
+    int max = m_30d50;
     m_30d54 = 0;
     if (max >= 0) {
     do {
@@ -641,7 +642,7 @@ CUnk00468230::CUnk00468230(char *name)
 }
 
 // 0x00468c80 (case-insensitive substring search)
-extern char Helper00468C60(char c);
+extern int Helper00468C60(char c);
 
 char *Func00468C80(char *s, char *sub)
 {
@@ -652,15 +653,15 @@ char *Func00468C80(char *s, char *sub)
     if (!c)
         return 0;
     for (;;) {
-        char first = Helper00468C60(*sub);
-        while (Helper00468C60(c) != first) {
+        char first = (char)Helper00468C60(*sub);
+        while ((char)Helper00468C60(c) != first) {
             c = *++s;
             if (!c)
                 break;
         }
         if (!*s)
             return 0;
-        if (Helper00468C60(*s) == Helper00468C60(*sub)) {
+        if ((char)Helper00468C60(*s) == (char)Helper00468C60(*sub)) {
             char *q = sub;
             int off = s - sub;
             for (;;) {
@@ -668,8 +669,8 @@ char *Func00468C80(char *s, char *sub)
                 q++;
                 if (!d)
                     return s;
-                if (Helper00468C60(*(char *)(off + (int)q)) !=
-                    Helper00468C60(d))
+                char r = (char)Helper00468C60(*(char *)(off + (int)q));
+                if (r != (char)Helper00468C60(d))
                     break;
             }
         }
@@ -943,7 +944,8 @@ CObj004910C0 *__stdcall Func004910C0(int a, int b, int c, int d, int e)
     // Orig has result + cleanup temps in separate slots and
     // callee-saved regs pushed; a named local is that shape
     // (direct return merged the temps and dropped the saves).
-    CObj004910C0 *p = new CObj004910C0(a, b, c, d, e);
+    CObj004910C0 *p;
+    p = new CObj004910C0(a, b, c, d, e);
     return p;
 }
 #pragma optimize("y", on)
@@ -975,7 +977,11 @@ char **CUnk0049AE60::Wrap(char **out, char *first, char *last)
     // Orig duplicates the whole return tail per MyPtr branch
     // (jb to a second copy); explicit duplicated returns are
     // that shape (the shared MyPtr() call merged them).
-    *out = MyPtr() + off;
+    if (m_18 >= 16) {
+        *out = m_4 + off;
+        return out;
+    }
+    *out = (char *)&m_4 + off;
     return out;
 }
 
@@ -1101,8 +1107,10 @@ extern char g_sz004BB9B4[];
 
 // 0x0049b060 (derived exception ctor)
 CUnk0049B060::CUnk0049B060(int a, int b)
-    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)), m_28(a), m_2c(b)
+    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe))
 {
+    m_2c = b;
+    m_28 = a;
 }
 
 // 0x0046a0c0 (throw derived exception; orig calls base ctor

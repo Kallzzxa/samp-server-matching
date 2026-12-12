@@ -43,16 +43,17 @@ void con_kick()
 
     CPlayerPool *pPlayerPool = pNetGame->m_pPlayerPool;
     WORD wPlayerId = (WORD)atoi(szArg);
-    if (wPlayerId < 1000) {
-        if (pPlayerPool->m_bPlayerSlotState[wPlayerId]) {
+    // Same shape as matched con_ban: combined guard and inet_ntoa
+    // inline in the logprintf call (orig loads the address, copies
+    // the id for the name imul, then calls inet_ntoa; a szIP local
+    // let the scheduler call inet_ntoa first with a 3-operand imul).
+    if (wPlayerId < 1000 && pPlayerPool->m_bPlayerSlotState[wPlayerId]) {
         PlayerID player_id;
         pNetGame->m_pRak->GetPlayerIDFromIndex(&player_id, (int)wPlayerId);
 
         struct in_addr in = *(struct in_addr *)&player_id;
-        char *szIP = inet_ntoa(in);
-        logprintf("%s <#%d - %s> has been kicked.", pPlayerPool->m_szPlayerName[wPlayerId], (int)wPlayerId, szIP);
+        logprintf("%s <#%d - %s> has been kicked.", pPlayerPool->m_szPlayerName[wPlayerId], (int)wPlayerId, inet_ntoa(in));
         pNetGame->KickPlayer(wPlayerId);
-        }
     }
 }
 
@@ -195,16 +196,18 @@ void con_players()
                 pPlayerPool->m_bPlayerSlotState[(unsigned short)i] == 1) {
                 PlayerID player_id;
                 pRak->GetPlayerIDFromIndex(&player_id, i);
-                // Orig computes the name pointer before the
-                // inet_ntoa/GetLastPing argument evaluation.
+                // Orig computes the name pointer (imul esi,esi,25)
+                // before loading player_id for inet_ntoa; inlining
+                // inet_ntoa as the last logprintf argument pins
+                // that load after the name computation (a szIP
+                // local let the scheduler hoist the load first).
                 char *szPlayerName =
                     pPlayerPool->m_szPlayerName[(unsigned short)i];
-                char *szIP = inet_ntoa(*(struct in_addr *)&player_id);
                 logprintf("%d\t%s\t%d\t%s", i,
                           szPlayerName,
                           ((CRakPing *)pRak)->GetLastPing(
                               *(CPlayerId6 *)&player_id),
-                          szIP);
+                          inet_ntoa(*(struct in_addr *)&player_id));
             }
         }
     }

@@ -68,6 +68,33 @@
 //    the hea/stk/reset/pri/alt/frm initialisation is written
 //    in orig's store order (stk, reset_stk, hea, reset_hea,
 //    then pri/alt/frm zeroed from the zero register).
+//  - Batch 17: the callback result pointer is &pri, not &alt
+//    (SYSREQ_PRI 0x402ae2 / SYSREQ_C 0x402b59: lea edx,
+//    [esp+0x14] after one push = pri home slot [esp+0x10];
+//    upstream amx.c also passes &pri).  Taking &pri is what
+//    forces pri's home slot, the sync store after nearly
+//    every pri modification, the pri reload at the 0x402ce4
+//    dispatch tail after memory-writing cases, and the
+//    pri/edi/esi reloads in PUSH_R/FILL/MOVS/CMPS -- i.e.
+//    most of the ~540-byte code-only deficit.  With pri,
+//    data, amx and cip in the four callee-saved registers,
+//    alt/stk/frm/hea stay memory-only as in orig.  SCTRL
+//    case 3 is now explicit so its table has the orig 5
+//    entries (operand-2 indexed, entry 1 -> dispatch tail
+//    0x402ce8, verified in the binary at 0x4030b4).
+//  - Tail bytes for asm extension (coordinator): orig code
+//    ends at 0x402e73, one 0x90 pad byte, then dispatch
+//    table 0x402e74 (137 entries, 548 B), LCTRL table
+//    0x403098 (7 entries, 28 B), SCTRL table 0x4030b4
+//    (5 entries, 20 B), ending 0x4030c8 (0xcc fill after).
+//    Extending asm/text/func_00401c90.s with the 597 bytes
+//    0x402e73..0x4030c7 makes the recorded size 5176 =
+//    4579 code + 1 pad + 596 table, directly comparable to
+//    the obj COMDAT (code + pad + tables).
+//  - Known remaining oddity: SYSREQ_D sleep tail (0x402bf5)
+//    returns EAX loaded from the frm slot ([esp+0x2c] after
+//    two pops), not 12 as in the SYSREQ_PRI/C sleep tails;
+//    no plausible source form identified yet.
 #include <string.h>
 #pragma intrinsic(memcpy)
 #pragma intrinsic(memcmp)
@@ -478,6 +505,8 @@ extern "C" int amx_Exec(register AMX *amx, cell *retval, int index)
             case 2:
                 hea = pri;
                 break;
+            case 3:
+                break;
             case 4:
                 stk = pri;
                 break;
@@ -869,7 +898,7 @@ extern "C" int amx_Exec(register AMX *amx, cell *retval, int index)
             break;
         case OP_SYSREQ_PRI:
             SAVE_STATE();
-            operand = amx->callback(amx, pri, &alt,
+            operand = amx->callback(amx, pri, &pri,
                                     (cell *)(data + stk));
             if (operand == 0)
                 break;
@@ -882,7 +911,7 @@ extern "C" int amx_Exec(register AMX *amx, cell *retval, int index)
         case OP_SYSREQ_C:
             operand = *cip++;
             SAVE_STATE();
-            operand = amx->callback(amx, operand, &alt,
+            operand = amx->callback(amx, operand, &pri,
                                     (cell *)(data + stk));
             if (operand == 0)
                 break;

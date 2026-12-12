@@ -605,3 +605,7 @@
 0049ec20  5b                       POP EBX
 0049ec21  83 c4 24                 ADD ESP,0x24
 0049ec24  c3                       RET
+; COMDAT tail: 29 bytes (jump table/funclet) from original .text
+; immediately after the inventory range; verified batch 17.
+0049ec25  8d 49 00 53 e7 49 00 6a e8 49 00 65 e5 49 00 29 
+0049ec35  e5 49 00 f0 e9 49 00 3e ea 49 00 0e ec 

@@ -1,22 +1,25 @@
 // Decompiled functions from samp-server.exe (SA-MP 0.3.DL-R1):
-// TU-split experiment (batch 16 round 5) for two stubborn
+// TU-split recovery (batch 17 round 1) for two stubborn
 // regressions formerly in src/smallfuncs37.cpp part C:
 //   0x0040da70 sqlite3VdbeSerialGet (obj 508 vs orig 436)
 //   0x00419820 displayP4           (obj 740 vs orig 726)
-// Both body texts are identical to the matched 9570277 form
-// (plus __declspec(noinline), added during the anchor-isolation
-// rounds and kept verbatim here) and matched there as static
-// register-argument functions (arg1 in EAX, plain RET) called
-// from the combined Anchor37F4 sum. Later anchor changes for
-// neighbouring functions flipped both to a
-// stack-arg1 convention; per-callee anchors (Anchor37DA70 /
-// Anchor3719820, shaped like the real callers) plus
-// __declspec(noinline) in the same TU did not restore the
-// register convention in three rounds. This file moves both
-// functions, their per-callee anchors, structs and callee
-// declarations verbatim into their own translation unit so no
-// other static call in the TU can poison the convention choice;
-// the only change versus smallfuncs37.cpp is the TU boundary.
+// Both bodies are byte-for-byte the matched 9570277 form and
+// matched there as static register-argument functions
+// (0x40da70: eax=type, ecx=buf, esi=out; 0x419820: eax=pOp,
+// stack zTemp/nTemp). At 9570277 their ONLY caller was the
+// combined Anchor37F4 sum at the end of the TU, calling them
+// with the same-value argument pattern
+// Func0040DA70_37C((unsigned int)i, (const unsigned char *)p,
+// (CUnk0040DA70 *)p) and (Func00419820_37C((CUnk00419820 *)p,
+// (char *)p, i) != 0), plus a token local. Batch 16 replaced
+// that with per-callee anchors taking distinct named parameters
+// (hdr/buf/out, op/buf/n) interleaved between the definitions;
+// that flipped both to a stack-arg1 convention. This file
+// restores the 9570277 apparatus in the split TU: definitions
+// first, one combined anchor after both, same-value (p, i)
+// argument pattern, token local. Anchor renamed Anchor37F4_37B
+// only to avoid a duplicate extern symbol with
+// src/smallfuncs37.cpp.
 // VC7.1 /O2 /Ob2 /GF /Gy /MT /EHsc; CI is the judge.
 //
 // CSVROWS
@@ -110,17 +113,6 @@ static int Func0040DA70_37C(unsigned int type,
     }
 }
 
-// Per-callee anchor for 0x0040da70, shaped like the real caller
-// (OP_Column: serial type read from the record header into EAX,
-// buf in ECX, pMem in ESI). Kept out of the combined Anchor37F4
-// sum: sharing one big anchor expression with six other static
-// calls flipped this function to a stack-arg1 convention
-// (508 vs 436) even with distinct anchor arguments.
-int Anchor37DA70(const unsigned char *hdr, const unsigned char *buf,
-                 CUnk0040DA70 *out)
-{
-    return Func0040DA70_37C(hdr[0], buf, out);
-}
 
 // ---- 0x00419820 (displayP4; eax=pOp, stack zTemp, nTemp) ----
 struct CColl37C {
@@ -253,11 +245,16 @@ static char *Func00419820_37C(CUnk00419820 *op,
     }
 }
 
-// Per-callee anchor for 0x00419820, shaped like the real caller
-// (sqlite3VdbeList: pOp in EAX, zTemp/nTemp pushed). Kept out of
-// the combined Anchor37F4 sum for the same reason as Anchor37DA70
-// above (stack-arg1 flip, 740 vs 726).
-char *Anchor3719820(CUnk00419820 *op, char *buf, int n)
+// ---- batch 10 F4 anchor: keep the static register-arg functions
+// above emitted as COMDATs (VC7.1 /O2 static convention: arg1 in
+// EAX, arg2 in ECX, arg3 in EDX, rest on the stack, plain RET).
+// Combined-sum shape and same-value (p, i) arguments verbatim
+// from the matched 9570277 Anchor37F4.
+int Anchor37F4_37B(void *p, int i)
 {
-    return Func00419820_37C(op, buf, n);
+    int token = i;
+    return Func0040DA70_37C((unsigned int)i, (const unsigned char *)p,
+                            (CUnk0040DA70 *)p) +
+           (Func00419820_37C((CUnk00419820 *)p, (char *)p, i) != 0) +
+           token;
 }

@@ -123,9 +123,8 @@ extern int g_last0049E360;
 // 0x0049e2a0
 int Throttle0049E2A0()
 {
-    CNet0049E2A0 *pNet = g_pNet004FC438;
-    if (!g_last0049E2A0 || pNet->GetTick() - g_last0049E2A0 >= 1) {
-        g_last0049E2A0 = pNet->GetTick();
+    if (!g_last0049E2A0 || g_pNet004FC438->GetTick() - g_last0049E2A0 >= 1) {
+        g_last0049E2A0 = g_pNet004FC438->GetTick();
         return 0;
     }
     return 1;
@@ -134,9 +133,8 @@ int Throttle0049E2A0()
 // 0x0049e2e0
 int Throttle0049E2E0()
 {
-    CNet0049E2A0 *pNet = g_pNet004FC438;
-    if (!g_last0049E2E0 || pNet->GetTick() - g_last0049E2E0 >= 2) {
-        g_last0049E2E0 = pNet->GetTick();
+    if (!g_last0049E2E0 || g_pNet004FC438->GetTick() - g_last0049E2E0 >= 2) {
+        g_last0049E2E0 = g_pNet004FC438->GetTick();
         return 0;
     }
     return 1;
@@ -145,9 +143,8 @@ int Throttle0049E2E0()
 // 0x0049e320
 int Throttle0049E320()
 {
-    CNet0049E2A0 *pNet = g_pNet004FC438;
-    if (!g_last0049E320 || pNet->GetTick() - g_last0049E320 >= 25) {
-        g_last0049E320 = pNet->GetTick();
+    if (!g_last0049E320 || g_pNet004FC438->GetTick() - g_last0049E320 >= 25) {
+        g_last0049E320 = g_pNet004FC438->GetTick();
         return 0;
     }
     return 1;
@@ -156,9 +153,8 @@ int Throttle0049E320()
 // 0x0049e360
 int Throttle0049E360()
 {
-    CNet0049E2A0 *pNet = g_pNet004FC438;
-    if (!g_last0049E360 || pNet->GetTick() - g_last0049E360 >= 25) {
-        g_last0049E360 = pNet->GetTick();
+    if (!g_last0049E360 || g_pNet004FC438->GetTick() - g_last0049E360 >= 25) {
+        g_last0049E360 = g_pNet004FC438->GetTick();
         return 0;
     }
     return 1;
@@ -381,13 +377,16 @@ struct CUnk00489740 {
 
 unsigned char CUnk00489740::IsKind()
 {
-    if (m_82 == 0x21a) {
+    switch (m_82) {
+    case 0x21a:
         return 1;
-    }
-    if (m_82 == 0x23a || m_82 == 0x219 || m_82 == 0x239) {
+    case 0x23a:
+    case 0x219:
+    case 0x239:
         return 1;
+    default:
+        return m_82 == 0x1c1;
     }
-    return m_82 == 0x1c1;
 }
 
 // 0x00489ae0
@@ -709,11 +708,12 @@ struct CUnk0040BA20 {
     volatile long long m_value;
 };
 
-// Orig: this in ECX, __int64 value on the stack, plain ret -- a
-// __fastcall free function (VC7.1 has no __thiscall keyword and a
-// variadic member puts this on the stack). Mangling changes to
-// ?SetValue0040BA20@@YI_JPAUCUnk0040BA20@@_J@Z.
-long long __fastcall SetValue0040BA20(CUnk0040BA20 *self, long long value)
+// Orig: this in ECX, __int64 value on the stack, plain ret.
+// __fastcall alone gives ret 8 (+2); a variadic tail makes it
+// caller-cleanup (plain ret) while ECX/EDX stay register args.
+// Mangling: ?SetValue0040BA20@@YI_JPAUCUnk0040BA20@@H_JZZ
+long long __fastcall SetValue0040BA20(CUnk0040BA20 *self, int dummy,
+                                      long long value, ...)
 {
     if (value >= -1) {
         self->m_value = value;
@@ -820,10 +820,12 @@ struct CUnk00493310 {
 void CUnk00493310::Clear()
 {
     int *p = m_b;
-    for (int i = 4096; i != 0; i--, p++) {
+    int i = 4096;
+    do {
         p[-4096] = 0;
         *p = 0;
-    }
+        p++;
+    } while (--i);
     m_1c000 = 0;
 }
 
@@ -1000,7 +1002,6 @@ void CUnk00466B60::ClearAll()
 struct CId00457E60 {
     int m_0;
     unsigned short m_4;
-    CId00457E60(int a, unsigned short b) : m_0(a), m_4(b) {}
 };
 
 struct CUnk00457E60 {
@@ -1010,7 +1011,10 @@ struct CUnk00457E60 {
 
 void CUnk00457E60::Wrap(int a, unsigned short b)
 {
-    Helper(CId00457E60(a, b), 0);
+    CId00457E60 id;
+    id.m_0 = a;
+    id.m_4 = b;
+    Helper(id, 0);
 }
 
 // 0x0045b030

@@ -48,44 +48,55 @@
 #define R4(v,w,x,y,z,i) z += (w^x^y) + BLK(i) + 0xCA62C1D6 + ROL(v,5); \
                         w = ROL(w,30);
 
-/* Round 5: scheduler experiment.  Same size, 163 diff bytes, all in
- * the BLK xor chain of rounds 19/24/32/35/40/48/51/56/64/67/72 --
- * exactly the rounds where block[0] (the disp0 [eax] operand) is a
- * xor term with i&15 in {0,3,8}.  In every such round orig emits
- * the block[0] term one position LATER in the xor/preload order
- * than obj (e.g. i=48 orig [8,2,13,0] vs obj [8,2,0,13]; i=40 orig
- * [8,5,0,10] vs obj [8,0,5,10]; i=51 orig [11,3,5,0] vs obj
- * [11,3,0,5]), i.e. orig respects the written relative order of
- * the disp0 term and its neighbour, obj swaps them.  The variants
- * below swap those two terms in the WRITTEN order for the affected
- * rounds only (A: i&15==0, B: i&15==3, C: i&15==8), leaving the
- * other 69 rounds on the plain macros; if the scheduler's swap is
- * relative to written order, obj then lands on orig's order. */
-#define BLKA(i) (block[i&15] = ROL(block[i&15] ^ block[(i+8)&15] ^ \
-                                  block[(i+2)&15] ^ block[(i+13)&15],1))
-#define BLKB(i) (block[i&15] = ROL(block[(i+2)&15] ^ block[(i+8)&15] ^ \
-                                  block[(i+13)&15] ^ block[i&15],1))
-#define BLKC(i) (block[i&15] = ROL(block[(i+8)&15] ^ block[(i+13)&15] ^ \
-                                  block[(i+2)&15] ^ block[i&15],1))
-#define R1B(v,w,x,y,z,i) z += ((w&(x^y))^y) + BLKB(i) + 0x5A827999 + ROL(v,5); \
+/* Mega batch 17 scheduler experiment (permuter-style).
+ * Same size 7195, ndiff 163, all in the BLK xor chain of rounds
+ * 19/24/32/35/40/48/51/56/64/67/72 -- exactly the rounds where
+ * block[0] (the disp0 [eax] operand) is a xor term with i&15 in
+ * {0,3,8} (i&15==14, block[0] as the (i+2) term, matched; round
+ * 16 reads block[0] from the stack cache, matched).  In every
+ * affected round orig emits the block[0] term one position LATER
+ * in the xor/preload order than obj (i=48 orig [8,2,13,0] vs obj
+ * [8,2,0,13]; i=40 orig [8,5,0,10] vs obj [8,0,5,10]; i=51 orig
+ * [11,3,5,0] vs obj [11,3,0,5]); instruction selection and
+ * register allocation are otherwise identical.
+ * Proven no-ops so far: declaration order of the block pointer
+ * vs a..e (round 4), and swapping the disp0 term with its
+ * neighbour in the WRITTEN xor order (round 5, BLKA/BLKB/BLKC).
+ * The written-order no-op shows c2 canonicalizes the xor chain
+ * by its own operand-cost model, ignoring source order -- so
+ * parenthesization/association variants are likely erased too.
+ * Hypothesis: in obj the disp0 term bubbles one slot early
+ * because block[0] subscript folds to a bare [eax] address node
+ * (no displacement/add node), making it cheaper than the disp8
+ * terms in that cost model.  Writing the affected rounds' BLK
+ * with explicit pointer arithmetic, *(block + idx), gives every
+ * term -- including idx 0 -- an explicit add node in the
+ * front-end tree, so the disp0 term should cost like the others
+ * and schedule one slot later, onto orig's order.  This is not
+ * an operand-order change: written term order stays the plain
+ * upstream (i+13),(i+8),(i+2),i order.  Only the 11 affected
+ * rounds use BLKP; the other 69 rounds keep the plain macros so
+ * matched rounds cannot regress.  If CI still shows ndiff 163,
+ * pointer arithmetic lowers to identical IL and this joins the
+ * no-op list; round-2 alternatives, ranked: (1) balanced
+ * parenthesization ((A^B)^(C^D)) in affected rounds only;
+ * (2) named temp preloading the neighbour term (block[13] for
+ * i&15==0, block[5] for i&15 in {3,8}) as a separate statement
+ * before the round; (3) local reference-to-array
+ * unsigned long (&block)[16] instead of a pointer, uniform;
+ * (4) __forceinline BLK helper function; (5) unsigned int *
+ * block pointer type; (6) compound-assignment temp chain
+ * (t=A; t^=B; t^=C; t^=D) as separate statements. */
+#define BLKP(i) (*(block + (i&15)) = \
+                 ROL(*(block + ((i+13)&15)) ^ *(block + ((i+8)&15)) ^ \
+                     *(block + ((i+2)&15)) ^ *(block + (i&15)),1))
+#define R1P(v,w,x,y,z,i) z += ((w&(x^y))^y) + BLKP(i) + 0x5A827999 + \
+                              ROL(v,5); w = ROL(w,30);
+#define R2P(v,w,x,y,z,i) z += (w^x^y) + BLKP(i) + 0x6ED9EBA1 + ROL(v,5); \
                         w = ROL(w,30);
-#define R2A(v,w,x,y,z,i) z += (w^x^y) + BLKA(i) + 0x6ED9EBA1 + ROL(v,5); \
-                        w = ROL(w,30);
-#define R2B(v,w,x,y,z,i) z += (w^x^y) + BLKB(i) + 0x6ED9EBA1 + ROL(v,5); \
-                        w = ROL(w,30);
-#define R2C(v,w,x,y,z,i) z += (w^x^y) + BLKC(i) + 0x6ED9EBA1 + ROL(v,5); \
-                        w = ROL(w,30);
-#define R3A(v,w,x,y,z,i) z += (((w|x)&y)|(w&x)) + BLKA(i) + 0x8F1BBCDC + \
+#define R3P(v,w,x,y,z,i) z += (((w|x)&y)|(w&x)) + BLKP(i) + 0x8F1BBCDC + \
                              ROL(v,5); w = ROL(w,30);
-#define R3B(v,w,x,y,z,i) z += (((w|x)&y)|(w&x)) + BLKB(i) + 0x8F1BBCDC + \
-                             ROL(v,5); w = ROL(w,30);
-#define R3C(v,w,x,y,z,i) z += (((w|x)&y)|(w&x)) + BLKC(i) + 0x8F1BBCDC + \
-                             ROL(v,5); w = ROL(w,30);
-#define R4A(v,w,x,y,z,i) z += (w^x^y) + BLKA(i) + 0xCA62C1D6 + ROL(v,5); \
-                        w = ROL(w,30);
-#define R4B(v,w,x,y,z,i) z += (w^x^y) + BLKB(i) + 0xCA62C1D6 + ROL(v,5); \
-                        w = ROL(w,30);
-#define R4C(v,w,x,y,z,i) z += (w^x^y) + BLKC(i) + 0xCA62C1D6 + ROL(v,5); \
+#define R4P(v,w,x,y,z,i) z += (w^x^y) + BLKP(i) + 0xCA62C1D6 + ROL(v,5); \
                         w = ROL(w,30);
 
 namespace RakNet {
@@ -110,19 +121,9 @@ void SHA1::Transform(unsigned long * const state,
        function (disp8 block[i] accesses); indexing the member
        through this instead makes block[2..15] disp32 accesses
        (this+0x7c..0xb0) and inflates the function by ~1 KB.
-       Round 4: pointer declared BEFORE a..e. With a..e first the
-       function was same-size (7195) with 163 diff bytes in 13
-       runs, every run a pure scheduling permutation inside the
-       BLK(i) xor chain of rounds 19/24/32/35/40/48/51/56/64/67/72
-       -- exactly the rounds where block[0] (the disp0 [eax]
-       operand) is one of the four xor terms with i&15 in
-       {0,3,8} (i&15==14, block[0] as the (i+2) term, matched).
-       Orig consistently schedules the disp0 operand last in the
-       xor chain / preloads a disp8 term; obj did the reverse.
-       Instruction selection and register allocation were already
-       identical everywhere, so this decl-order swap is a scheduler
-       node-numbering experiment for CI to judge; revert if ndiff
-       grows. */
+       Pointer declared before a..e (decl-order swap was a proven
+       no-op for the remaining disp0 scheduling diff; see the
+       BLKP experiment note above). */
     unsigned long *block = this->block;
     unsigned long a, b, c, d, e;
 
@@ -156,12 +157,12 @@ void SHA1::Transform(unsigned long * const state,
     R1(e,a,b,c,d,16);
     R1(d,e,a,b,c,17);
     R1(c,d,e,a,b,18);
-    R1B(b,c,d,e,a,19);
+    R1P(b,c,d,e,a,19);
     R2(a,b,c,d,e,20);
     R2(e,a,b,c,d,21);
     R2(d,e,a,b,c,22);
     R2(c,d,e,a,b,23);
-    R2C(b,c,d,e,a,24);
+    R2P(b,c,d,e,a,24);
     R2(a,b,c,d,e,25);
     R2(e,a,b,c,d,26);
     R2(d,e,a,b,c,27);
@@ -169,15 +170,15 @@ void SHA1::Transform(unsigned long * const state,
     R2(b,c,d,e,a,29);
     R2(a,b,c,d,e,30);
     R2(e,a,b,c,d,31);
-    R2A(d,e,a,b,c,32);
+    R2P(d,e,a,b,c,32);
     R2(c,d,e,a,b,33);
     R2(b,c,d,e,a,34);
-    R2B(a,b,c,d,e,35);
+    R2P(a,b,c,d,e,35);
     R2(e,a,b,c,d,36);
     R2(d,e,a,b,c,37);
     R2(c,d,e,a,b,38);
     R2(b,c,d,e,a,39);
-    R3C(a,b,c,d,e,40);
+    R3P(a,b,c,d,e,40);
     R3(e,a,b,c,d,41);
     R3(d,e,a,b,c,42);
     R3(c,d,e,a,b,43);
@@ -185,15 +186,15 @@ void SHA1::Transform(unsigned long * const state,
     R3(a,b,c,d,e,45);
     R3(e,a,b,c,d,46);
     R3(d,e,a,b,c,47);
-    R3A(c,d,e,a,b,48);
+    R3P(c,d,e,a,b,48);
     R3(b,c,d,e,a,49);
     R3(a,b,c,d,e,50);
-    R3B(e,a,b,c,d,51);
+    R3P(e,a,b,c,d,51);
     R3(d,e,a,b,c,52);
     R3(c,d,e,a,b,53);
     R3(b,c,d,e,a,54);
     R3(a,b,c,d,e,55);
-    R3C(e,a,b,c,d,56);
+    R3P(e,a,b,c,d,56);
     R3(d,e,a,b,c,57);
     R3(c,d,e,a,b,58);
     R3(b,c,d,e,a,59);
@@ -201,15 +202,15 @@ void SHA1::Transform(unsigned long * const state,
     R4(e,a,b,c,d,61);
     R4(d,e,a,b,c,62);
     R4(c,d,e,a,b,63);
-    R4A(b,c,d,e,a,64);
+    R4P(b,c,d,e,a,64);
     R4(a,b,c,d,e,65);
     R4(e,a,b,c,d,66);
-    R4B(d,e,a,b,c,67);
+    R4P(d,e,a,b,c,67);
     R4(c,d,e,a,b,68);
     R4(b,c,d,e,a,69);
     R4(a,b,c,d,e,70);
     R4(e,a,b,c,d,71);
-    R4C(d,e,a,b,c,72);
+    R4P(d,e,a,b,c,72);
     R4(c,d,e,a,b,73);
     R4(b,c,d,e,a,74);
     R4(a,b,c,d,e,75);

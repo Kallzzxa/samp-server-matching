@@ -74,7 +74,10 @@ void flogprintf(const char *szFormat, ...)
 double GetElapsedTime()
 {
     static BOOL perf_init = FALSE;
-    static BOOL has_perf_freq = FALSE;
+    // Orig re-tests has_perf_freq after the init block (shared
+    // test block, init path jumps to it); volatile keeps the
+    // reload instead of falling through on the QPF result.
+    static volatile BOOL has_perf_freq = FALSE;
     static LARGE_INTEGER perf_freq;
 
     if (!perf_init) {

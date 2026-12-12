@@ -287,27 +287,33 @@ int Func004300C0(CUnk004300C0 &r)
     return r.m_1e;
 }
 
-extern int Helper0042FF90B(char *z, void *r);
+extern int Helper0042FF90B(char *z, void *r, int len, int enc);
+extern int Helper0042FF90C(char *z);
+extern char *Helper0042FF90D(CUnk004300C0 *p, int enc);
 
 static __declspec(noinline) void Helper0042FF90(CUnk004300C0 *p)
 {
-    // Mirror applyNumericAffinity more closely: enc/z live
-    // across NulTerminate, then sqlite3AtoF(z, &p->r) with
-    // enc still live after it.  The extra live values are
-    // meant to push p itself into EDI (obj had it in ESI).
-    if ((p->m_1c & 0xc) == 0) {
-        int realnum;
-        unsigned char enc = p->m_1f;
-        char *z = p->m_14;
-        Helper00407E50(p);
-        if ((p->m_1c & 2) && z) {
-            realnum = Helper0042FF90B(z, (char *)p + 8);
-            if (realnum <= 0) {
-                *(int *)p = (int)z;
-                p->m_1c = (unsigned short)((p->m_1c & ~0x1f) | 1);
-            } else if (enc) {
-                p->m_1c = (unsigned short)((p->m_1c & ~0x1f) | 4);
-            }
+    // Mirror applyNumericAffinity's real shape: enc first,
+    // z from the Mem or via sqlite3ValueText, then
+    // sqlite3AtoF(z, &p->u.r, sqlite3Strlen30(z), enc) with
+    // p live across both calls.  Obj had p in ESI, orig EDI.
+    int enc = p->m_1f;
+    char *z;
+    if (p->m_1c & 2) {
+        z = p->m_14;
+    } else {
+        z = Helper0042FF90D(p, enc);
+        if (!z)
+            return;
+    }
+    if (p->m_1c & 1) {
+        int realnum =
+            Helper0042FF90B(z, (char *)p + 8, Helper0042FF90C(z), enc);
+        if (realnum <= 0) {
+            *(int *)p = (int)z;
+            p->m_1c = (unsigned short)((p->m_1c & ~0x1f) | 1);
+        } else if (enc) {
+            p->m_1c = (unsigned short)((p->m_1c & ~0x1f) | 4);
         }
     }
 }
@@ -697,14 +703,14 @@ void *Func0040AE90(void *p_)
     // the shape that forces that home slot + reloads; the
     // head-reference form kept pp in a register instead.
     CNode0040AE30 *p = (CNode0040AE30 *)p_;
+    int i = 1;
     CNode0040AE30 *volatile pp = p->m_8;
     p->m_8 = 0;
     p->m_c = 0;
-    int i = 1;
     while (pp) {
         CNode0040AE30 *cur = pp;
-        pp = cur->m_8;
         cur->m_c = p;
+        pp = cur->m_8;
         p = cur;
         cur->m_8 = (CNode0040AE30 *)Func0040AE30(
             (CNode0040AE30 *)&pp, i);

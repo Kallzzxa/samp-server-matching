@@ -436,41 +436,41 @@ void Func00497EF0(CRpc44A *arg)
         g_0051C18C44A->V11(sender);
         return;
     }
-    CByte44A reason;
+    // Batch 17: original reject chain is else-if with a fresh
+    // block-scope byte temp per branch (cold blocks outlined,
+    // write tails merged; max-players write stays inline) and
+    // the nick helper returns nonzero for INVALID (jnz to the
+    // reason-2 block). The goto form duplicated every write.
     if (pool->Method00465FE0() >= maxPlayers) {
+        CByte44A reason;
         reason.m_0 = 4;
         bsOut.Write((char *)&reason, 8, 1);
-        goto sendReject;
-    }
-    if (v38 != 0xfde || g_004FC47044A != (local.m_0 ^ 0xfde)) {
+    } else if (v38 != 0xfde || g_004FC47044A != (local.m_0 ^ 0xfde)) {
+        CByte44A reason;
         reason.m_0 = 1;
         bsOut.Write((char *)&reason, 8, 1);
-        goto sendReject;
-    }
-    if (b27.m_0 != g_004FC43844A->m_6b) {
+    } else if (b27.m_0 != g_004FC43844A->m_6b) {
+        CByte44A reason;
         reason.m_0 = 3;
         bsOut.Write((char *)&reason, 8, 1);
-        goto sendReject;
-    }
-    if (!Helper00468EE044A(buf) || nameLen.m_0 < 3 || nameLen.m_0 > 24 ||
-        pool->Method00465DE0(buf)) {
-        CByte44A reason2;
-        reason2.m_0 = 2;
-        bsOut.Write((char *)&reason2, 8, 1);
-        goto sendReject;
-    }
-    if (!pool->Method004661C0(id, buf, 0, 0, 1)) {
-        g_0051C18C44A->V11(sender);
+    } else if (Helper00468EE044A(buf) || nameLen.m_0 < 3 ||
+               nameLen.m_0 > 24 || pool->Method00465DE0(buf)) {
+        CByte44A reason;
+        reason.m_0 = 2;
+        bsOut.Write((char *)&reason, 8, 1);
+    } else {
+        if (!pool->Method004661C0(id, buf, 0, 0, 1)) {
+            g_0051C18C44A->V11(sender);
+            return;
+        }
+        remote = g_0051C18C44A->V36(sender);
+        if (!remote) {
+            return;
+        }
+        remote->m_cb6 = 1;
+        g_004FC43844A->Method00496740(id);
         return;
     }
-    remote = g_0051C18C44A->V36(sender);
-    if (!remote) {
-        return;
-    }
-    remote->m_cb6 = 1;
-    g_004FC43844A->Method00496740(id);
-    return;
-sendReject:
     g_0051C18C44A->V32(g_sz004C017044A, &bsOut, 1, 8, 0, sender, 0, 0);
     g_0051C18C44A->V11(sender);
 }
@@ -506,13 +506,19 @@ void Func00498340(CRpc44A *arg)
                           pool->Method00465C30(g_0051C18C44A->V57(sender)),
                           buf);
     }
+    // Batch 17: original reloads pool/gamemode/filter fresh
+    // through g_004FC438 (pool cached edi is dropped here),
+    // gamemode is spilled to a slot before the player test,
+    // and id is truncated once (movzx esi,si) for both the
+    // filter and gamemode calls.
     id = g_0051C18C44A->V57(sender);
-    CPlayer44A *player = pool->Method00463D80(id);
+    CPlayer44A *player = g_004FC43844A->m_8->Method00463D80(id);
     CGamemode44A *gamemode = g_004FC43844A->m_0;
     if (!player) {
         return;
     }
-    if (g_004FC43844A->m_4->Method0046B200((unsigned short)id, buf)) {
+    id = (unsigned short)id;
+    if (g_004FC43844A->m_4->Method0046B200(id, buf)) {
         if (gamemode) {
             gamemode->Method0046DE60(id, buf);
         } else {
@@ -524,12 +530,15 @@ void Func00498340(CRpc44A *arg)
 // ---- 0x00498780 (RPC: request class / spawn flag) ----
 void Func00498780(CRpc44A *arg)
 {
-    int target = g_0051C18C44A->V57(arg->m_8);
+    // Batch 17: original loads sender once (esi/di) before the
+    // target V57 call and sets ok=1 before the state test;
+    // copying sender after the call reloaded arg->m_8.
     CId44A sender = arg->m_8;
+    int target = g_0051C18C44A->V57(sender);
+    bool ok = true;
     if (g_004FC43844A->m_5e != 1) {
         return;
     }
-    bool ok = true;
     int id = g_0051C18C44A->V57(sender);
     if ((unsigned short)id >= 1000) {
         return;
@@ -581,19 +590,12 @@ void Func00498780(CRpc44A *arg)
 // but dropped the store). m_5e is loaded to eax before cmp in
 // the original, hence the named local. Final helper arg is the
 // constant format string (kept from round 1).
-struct CBuf00498EA0 {
-    char m_0;
-    char m_1[255];
-    CBuf00498EA0() : m_0(0) { memset(m_1, 0, sizeof(m_1)); }
-};
-
-struct CFrame00498EA0 {
-    CBuf00498EA0 buf;
-    CBit44A bs;
-    CFrame00498EA0(char *data, int length)
-        : bs(data, (length / 8) + 1, 0) {}
-};
-
+// Batch 17: frame-struct form came out 43 bytes short -- the
+// buf zeroing (21 B) and len=0 store (11 B) look elided when
+// buf is a struct member never read before the second memset.
+// Plain locals with the ={0} initializer (byte0 store +
+// rep stosd/stosw/stosb over the remaining 255, exactly the
+// original) declared before bs, len=0 after bs construction.
 void Func00498EA0(CRpc44A *arg)
 {
     int length = arg->m_4;
@@ -601,7 +603,8 @@ void Func00498EA0(CRpc44A *arg)
         return;
     }
     CId44A sender = arg->m_8;
-    CFrame00498EA0 f(arg->m_0, length);
+    char buf[256] = {0};
+    CBit44A bs(arg->m_0, (length / 8) + 1, 0);
     int len;
     len = 0;
     int state = g_004FC43844A->m_5e;
@@ -619,26 +622,24 @@ void Func00498EA0(CRpc44A *arg)
     if (!pool->Method00466120(id)) {
         return;
     }
-    f.bs.ReadBits((char *)&len, 32, 1);
+    bs.ReadBits((char *)&len, 32, 1);
     if (len < 2 || len > 0xff) {
         return;
     }
-    memset((char *)&f.buf, 0, 256);
-    f.bs.Read((char *)&f.buf, len);
-    ((char *)&f.buf)[len] = 0;
-    Helper004690D044A((char *)&f.buf);
-    if (strlen((char *)&f.buf) < 2) {
+    memset(buf, 0, 256);
+    bs.Read(buf, len);
+    buf[len] = 0;
+    Helper004690D044A(buf);
+    if (strlen(buf) < 2) {
         return;
     }
-    if (g_004FC43844A->m_4->Method0046B2D0((unsigned short)id,
-                                           (char *)&f.buf)) {
+    if (g_004FC43844A->m_4->Method0046B2D0((unsigned short)id, buf)) {
         return;
     }
     if (!g_004FC43844A->m_0) {
         return;
     }
-    if (g_004FC43844A->m_0->Method0046DF60((unsigned short)id,
-                                           (char *)&f.buf)) {
+    if (g_004FC43844A->m_0->Method0046DF60((unsigned short)id, buf)) {
         return;
     }
     Helper00495AE044A(g_004FC43844A, id, -1, g_sz004C01B444A);
@@ -674,9 +675,13 @@ void Func00499090(CRpc44A *arg)
     unsigned short id;
     CId44A sender = arg->m_8;
     CBit44A bs;
+    // Batch 17: highest is a plain local cached in eax across
+    // the loop (reloaded only after the Write calls, not on
+    // the skip path); as a struct member it reloaded every
+    // iteration (+6). Final write temp reuses its dead slot.
+    int highest;
     struct {
         int x;
-        int highest;
     } v;
     struct {
         unsigned short _pad;
@@ -699,8 +704,8 @@ void Func00499090(CRpc44A *arg)
         return;
     }
     pool->m_4274[id] = tick;
-    v.highest = pool->m_30d50;
-    for (i = 0; (unsigned short)i <= v.highest; i++) {
+    highest = pool->m_30d50;
+    for (i = 0; (unsigned short)i <= highest; i++) {
         if ((unsigned short)i < 1000 &&
             pool->m_24de4[(unsigned short)i]) {
                 v.x = i;
@@ -712,8 +717,10 @@ void Func00499090(CRpc44A *arg)
                 bs.Write((char *)&v.x, 32, 1);
             }
     }
-    v.highest = *(unsigned short *)&((CPool00499090 *)pool)->m_30d54;
-    bs.Write((char *)&v.highest, 16, 1);
+    {
+        int y = *(unsigned short *)&((CPool00499090 *)pool)->m_30d54;
+        bs.Write((char *)&y, 16, 1);
+    }
     g_0051C18C44A->V32(g_sz004C00C444A, &bs, 1, 8, 0, sender, 0, 0);
 }
 
@@ -1163,14 +1170,19 @@ void Func00499D50(CPacket44B *packet)
     }
     CBit44B bs(data, length / 8 + 1, 0);
     CPlayerPool44B *pool = g_004FC43844B->m_8;
-    int pid = playerid;
+    // Batch 17: pid is a slot local holding the zero-extended
+    // playerid (movzx eax,bx stored before the m_24de4 test,
+    // reloaded for both script calls), not the full register
+    // value; declaration order pid/dialogid/listitem/response/
+    // len gives the original ascending slot layout.
     if (pool && (unsigned short)playerid < 1000 &&
         pool->m_24de4[(unsigned short)playerid] &&
         pool->Method00466120(playerid)) {
+        int pid = (unsigned short)playerid;
         unsigned short dialogid;
-        unsigned char len = 0;
-        unsigned char response;
         short listitem;
+        unsigned char response;
+        unsigned char len = 0;
         char inputtext[0x101];
         memset(inputtext, 0, sizeof(inputtext));
         bs.Read(&dialogid, 16, 1);
@@ -1182,13 +1194,16 @@ void Func00499D50(CPacket44B *packet)
         }
         CPlayer44B *player = pool->Method00463D80(playerid);
         if (player && player->m_2d45 == dialogid) {
+            // Batch 17: gamemode cached in esi before the
+            // filter test in the original.
+            CScript44B *gamemode = g_004FC43844B->m_0;
             if (g_004FC43844B->m_4) {
                 g_004FC43844B->m_4->Method0046C2A0(
                     pid, dialogid, response,
                     listitem, inputtext);
             }
-            if (g_004FC43844B->m_0) {
-                g_004FC43844B->m_0->Method0046EE60(
+            if (gamemode) {
+                gamemode->Method0046EE60(
                     pid, dialogid, response,
                     listitem, inputtext);
             }
@@ -1295,7 +1310,7 @@ unsigned char CUnk0049CD8044C::Wrap(char *s, int base,
     if (flag) {
         *flag = 0;
     }
-    if (base < 2 || base > 16) {
+    if ((unsigned int)base < 2 || (unsigned int)base > 16) {
         return 1;
     }
     for (;;) {
@@ -1328,6 +1343,13 @@ unsigned char CUnk0049CD8044C::Wrap(char *s, int base,
         *(char **)endptr = s;
     }
     return overflow != 0;
+}
+
+// Batch 17: Wrap COMDAT was not emitted (MISSING SYM in CI);
+// anchor caller forces emission.
+void Anchor0049CD8044C(CUnk0049CD8044C *p)
+{
+    p->Wrap(0, 0, 0, 0);
 }
 
 // ---- 0x0049d510 (register 35 PAWN natives, vtable +0x74) ----
@@ -1648,7 +1670,12 @@ void CUnk0049DFC044C::Wrap(int playerid)
     bs.Write44C((char *)&w, 16, 1);
     w = m_a6;
     bs.Write44C((char *)&w, 16, 1);
-    if (m_a4 != 0xffff || m_a6 != 0xffff) {
+    // Batch 17: original materializes 0xffff in eax once and
+    // compares word ptr against ax; the literal form emitted
+    // cmp word,-1 imm8 (-5 bytes).
+    {
+        int neg = 0xffff;
+        if (m_a4 != neg || m_a6 != neg) {
         x = m_a8;
         bs.Write44C((char *)&x, 32, 1);
         x = m_ac;
@@ -1663,6 +1690,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
         bs.Write44C((char *)&x, 32, 1);
         b.m_0 = m_c0;
         bs.Write44C((char *)&b, 8, 1);
+        }
     }
     b.m_0 = *(unsigned char *)&m_c1;
     bs.Write44C((char *)&b, 8, 1);

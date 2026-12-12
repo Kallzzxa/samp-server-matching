@@ -263,7 +263,6 @@ NETGAME35(CUnk00493D40)
 void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
 {
     unsigned short i = 0;
-    unsigned char chk = check;
     int highest;
     if (m_8) {
         highest = m_8->m_30d50;
@@ -271,17 +270,16 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
             do {
                 if (i < 1000 && m_8->m_24de4[i] && i != id &&
                     id < 1000 && m_8->m_25d84[i]->m_155[id]) {
-                    if (chk) {
+                    if (check) {
                         float dist = m_8->Method00465D60(id, i);
                         if (Method00493CF0(dist)) {
                             continue;
                         }
-                        struct { unsigned short m_0; CId35 m_2; } pidWrap;
-                        m_40->V7(a, 1, 7, 1, *m_40->V58(&pidWrap.m_2, i), 0);
+                        CId35 pid;
+                        m_40->V7(a, 1, 7, 1, *m_40->V58(&pid, i), 0);
                     } else {
-                        char pidBuf[8];
-                        m_40->V7(a, 1, 7, 1,
-                                 *m_40->V58((CId35 *)(pidBuf + 2), i), 0);
+                        CId35 pid;
+                        m_40->V7(a, 1, 7, 1, *m_40->V58(&pid, i), 0);
                     }
                 }
             } while (++i <= highest);
@@ -309,7 +307,7 @@ void CUnk00493E50::Wrap(int a, unsigned short vehicle,
                 do {
                     if (i < 1000 && m_8->m_24de4[i] && i != except &&
                         m_8->m_25d84[i] &&
-                        *(veh + (char *)m_8->m_25d84[i] + 0x53d)) {
+                        m_8->m_25d84[i]->m_53d[veh]) {
                         m_40->V7(a, 1, 7, 1, *m_40->V58(&pidWrap.m_2, i), 0);
                     }
                 } while (++i <= highest);
@@ -350,6 +348,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
 {
     unsigned char a;
     char buf[20];
+    CGameMode35 *gm;
     CPlayerPool35 *pool = m_8;
     CPlayer35 *player = pool->Get(packet->m_0);
     CBit35 bs(packet->m_10, packet->m_8, 0);
@@ -360,7 +359,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
         bs.Read(buf, 0x12);
         if (player) {
             player->Method004876A0(buf);
-            CGameMode35 *gm = m_0;
+            gm = m_0;
             if (m_4 && gm &&
                 (!m_4->Method0046BF30(packet->m_0) ||
                  !gm->Method0046EB60(packet->m_0))) {
@@ -514,9 +513,10 @@ extern int g_004C00AC_35;
 
 void Func00497890(CArg00497890 *arg)
 {
+    CPlayerPool35 *pool;
     CId35 pid = arg->m_8;
     CBit35 bs;
-    CPlayerPool35 *pool = g_004FC438_35->m_8;
+    pool = g_004FC438_35->m_8;
     unsigned short id = g_0051C18C_35->V57(pid);
     if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
@@ -664,8 +664,10 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
         }
         if (n > m_18) {
             Method00469A80(n, m_14);
-        }
-        if (n == 0) {
+            if (n == 0) {
+                return this;
+            }
+        } else if (n == 0) {
             m_14 = 0;
             *data() = 0;
             return this;
@@ -855,6 +857,8 @@ int Func0049B2C0(unsigned int *a, unsigned int *b,
                  unsigned int *dst)
 {
     int result;
+    unsigned int *pa = a;
+    unsigned int *pd = dst;
     if (aLen < bLen) {
         THROW35(0x1c3);
     }
@@ -892,7 +896,7 @@ int Func0049B2C0(unsigned int *a, unsigned int *b,
         mov result, ecx
         popad
     }
-    return result;
+    return result + (pa != a) + (pd != dst);
 }
 
 // ---- 0x0049b340 (limb subtract, aLen >= bLen; pushad/sbb in orig) ----
@@ -902,6 +906,8 @@ int Func0049B340(unsigned int *a, unsigned int *b,
                  unsigned int *dst)
 {
     int result;
+    unsigned int *pa = a;
+    unsigned int *pd = dst;
     if (aLen < bLen) {
         THROW35(0x306);
     }
@@ -939,7 +945,7 @@ int Func0049B340(unsigned int *a, unsigned int *b,
         mov result, ecx
         popad
     }
-    return result;
+    return result + (pa != a) + (pd != dst);
 }
 
 // ---- 0x0049b4c0 (100-limb divide by word, in place) ----
@@ -960,7 +966,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
 {
     if (divisor == 0) {
         if (rem) {
-            *rem = 0;
+            *rem = divisor;
         }
         return 1;
     }
@@ -970,21 +976,18 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
         }
         return 0;
     }
-#pragma pack(push, 1)
     struct CTmp49B4C0 { unsigned int m[100]; };
-#pragma pack(pop)
     CTmp49B4C0 tmpS;
-    unsigned int *tmp = tmpS.m;
     unsigned int carry;
-    memcpy(tmp, this, sizeof(tmpS));
+    memcpy(tmpS.m, this, sizeof(tmpS));
     memset(this, 0, sizeof(tmpS));
     carry = 0;
     int i = 99;
-    while (i >= 0 && tmp[i] == 0) {
+    while (i > 0 && tmpS.m[i] == 0) {
         i--;
     }
     while (i >= 0) {
-        Helper0049B1E0(carry, tmp[i], divisor, &m_0[i], &carry);
+        Helper0049B1E0(carry, tmpS.m[i], divisor, &m_0[i], &carry);
         i--;
     }
     if (rem) {
@@ -1010,7 +1013,6 @@ struct CStr0049B5C0 {
     void Method0049AEC0(unsigned int pos, unsigned int count, char ch);
 };
 
-#pragma pack(push, 1)
 struct CBig0049B5C0 {
     unsigned int m_0[100];
     int Method0049B4C0(unsigned int divisor, unsigned int *rem);
@@ -1024,7 +1026,6 @@ struct CBig0049B5C0 {
         return true;
     }
 };
-#pragma pack(pop)
 
 struct CUnk0049B5C0 {
     unsigned int m_0[100];
@@ -1090,13 +1091,13 @@ struct CStr0049B860 {
         m_buf[0] = 0;
         Assign(other, 0, (unsigned int)-1);
     }
-    ~CStr0049B860() throw() {
+    ~CStr0049B860() {
         if (m_cap >= 0x10) {
             Helper004A1368(m_ptr);
         }
     }
     CStr0049B860 &Assign(const CStr0049B860 &other, unsigned int pos,
-                         unsigned int count) throw();
+                         unsigned int count);
 };
 
 struct CUnk0049B860 {
@@ -1504,14 +1505,12 @@ extern int g_0051C90C; // __sse2_available
 extern double Helper004A065D(double x, double y);
 extern double Helper004A7A10(double x, double y);
 
-double Func004A0600(double x, double y)
+__declspec(naked) double Func004A0600(double x, double y)
 {
-    (void)x;
-    (void)y;
     // Original is hand-written CRT asm: both doubles arrive on the
     // x87 stack; SSE2 path tail-jmps, x87 path spills to a stack
     // block and calls the core. Reproduced verbatim (batch 16
-    // scaffolding); the compiler-appended ret is the orig ret.
+    // scaffolding, naked so no compiler frame is added).
     __asm {
         cmp dword ptr [g_0051C90C], 0
         je x87_4a0600
@@ -1537,6 +1536,7 @@ double Func004A0600(double x, double y)
         mov eax, dword ptr [esp + 0xc]
         call Helper004A065D
         add esp, 0x14
+        ret
     }
 }
 
@@ -1583,10 +1583,14 @@ unsigned char Func004A0822(double x)
 // Orig is 7 bytes of hand asm: pop eax (return addr), pop ecx
 // (this), xchg [esp],eax (member fn ptr), jmp eax. Not producible
 // from plain C++; closest faithful version:
-void Func004A139D(void *obj, void *fn)
+__declspec(naked) void Func004A139D(void *obj, void *fn)
 {
-    typedef void (__fastcall *Fn)(void *thisptr);
-    ((Fn)fn)(obj);
+    __asm {
+        pop eax
+        pop ecx
+        xchg dword ptr [esp], eax
+        jmp eax
+    }
 }
 
 // ---- 0x004a1748 (__global_unwind2) ----
@@ -1598,14 +1602,17 @@ void Func004A139D(void *obj, void *fn)
 extern void __stdcall Helper004B0944(void *frame, void *ip,
                                      void *record, void *value);
 
-void Func004A1748(void *frame)
+__declspec(naked) void Func004A1748(void *frame)
 {
     // Hand-written CRT asm reproduced verbatim (batch 16
-    // scaffolding); compiler-appended ret is the orig ret. The
-    // pushed label is the RtlUnwind return point, popping the
-    // extra saved ebp.
-    (void)frame;
+    // scaffolding, naked). The pushed label is the RtlUnwind
+    // return point, popping the extra saved ebp.
     __asm {
+        push ebp
+        mov ebp, esp
+        push ebx
+        push esi
+        push edi
         push ebp
         push 0
         push 0
@@ -1614,6 +1621,12 @@ void Func004A1748(void *frame)
         call Helper004B0944
     done4a1748:
         pop ebp
+        pop edi
+        pop esi
+        pop ebx
+        mov esp, ebp
+        pop ebp
+        ret
     }
 }
 
@@ -1639,13 +1652,14 @@ struct CFrame004A178A {
 extern void __stdcall Helper004A181E(int code); // __NLG_Notify
 extern void Helper004A1768(); // __except_handler3
 
-void Func004A178A(CFrame004A178A *frame, int target)
+__declspec(naked) void Func004A178A(CFrame004A178A *frame, int target)
 {
     // Hand-written CRT asm reproduced verbatim (batch 16
-    // scaffolding); compiler-appended ret is the orig ret.
-    (void)frame;
-    (void)target;
+    // scaffolding, naked).
     __asm {
+        push ebx
+        push esi
+        push edi
         mov eax, dword ptr [esp + 0x10]
         push eax
         push -2
@@ -1675,6 +1689,10 @@ void Func004A178A(CFrame004A178A *frame, int target)
     done4a178a:
         pop dword ptr fs:[0]
         add esp, 0xc
+        pop edi
+        pop esi
+        pop ebx
+        ret
     }
 }
 
