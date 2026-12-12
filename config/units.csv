@@ -2113,923 +2113,923 @@ samp-server,0x0049f1ac,?Thunk0049F1AC@@YAXXZ,src/smallfuncs28.cpp,
 samp-server,0x0049f1b2,?Thunk0049F1B2@@YAXXZ,src/smallfuncs28.cpp,
 samp-server,0x0049f1b8,?Thunk0049F1B8@@YAXXZ,src/smallfuncs28.cpp,
 samp-server,0x004b0944,?Thunk004B0944@@YAXXZ,src/smallfuncs28.cpp,
-samp-server,0x004073a0,_sqlite3StatusAdd,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004073d0,_sqlite3StatusSet,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004074a0,_parseTimezone,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407580,_parseHhMmSs,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004076b0,_computeJD,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004077e0,_parseYyyyMmDd,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004079e0,_computeHMS,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407a90,_computeYMD_HMS,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407aa0,_clearYMD_HMS_TZ,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407ab0,_sqlite3OsClose,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407ad0,_sqlite3OsRead,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407af0,_sqlite3OsWrite,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407b10,_sqlite3OsTruncate,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407b30,_sqlite3OsSync,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407b40,_sqlite3OsFileSize,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407b50,_sqlite3OsLock,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407b60,_sqlite3OsUnlock,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407b70,_sqlite3OsCheckReservedLock,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407b80,_sqlite3OsFileControl,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407bb0,_sqlite3OsDeviceCharacteristics,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407bc0,_sqlite3OsShmLock,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407be0,_sqlite3OsShmBarrier,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407bf0,_sqlite3OsShmUnmap,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407c00,_sqlite3OsShmMap,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407c20,_sqlite3OsOpen,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407c40,_sqlite3OsDelete,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407c50,_sqlite3OsAccess,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407c60,_sqlite3OsFullPathname,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407cb0,_sqlite3OsDlClose,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407cc0,_sqlite3OsRandomness,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407cd0,_sqlite3OsSleep,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00407ce0,_sqlite3OsCurrentTimeInt64,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00408070,_isLookaside,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004080a0,_sqlite3MallocSize,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00408170,_et_getdigit,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004081a0,_sqlite3StrAccumReset,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004081c0,_sqlite3StrAccumInit,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00408240,_sqlite3Utf8Read,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004082b0,_sqlite3Utf8CharLen,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00408300,_sqlite3Utf16ByteLen,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00408500,_sqlite3IsNumber,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004085d0,_sqlite3AtoF,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00408a20,_sqlite3Atoi64,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00408b10,_sqlite3FitsIn64Bits,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00408c30,_sqlite3PutVarint,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00408d20,_sqlite3PutVarint32,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00408d50,_sqlite3GetVarint,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00408ed0,_sqlite3GetVarint32,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00408f80,_sqlite3Get4byte,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00408fa0,_sqlite3Put4byte,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00408fc0,_hexToInt,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00408fe0,_sqlite3HashInit,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00408ff0,_sqlite3HashClear,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00409060,_insertElement,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004090c0,_findElementGivenHash,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00409110,_removeElementGivenHash,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00409170,_sqlite3HashFind,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00409210,_utf8ToUnicode,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00409270,_unicodeToUtf8,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00409700,_unlockReadLock,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00409880,_winShmSystemLock,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00409ab0,_convertUtf8Filename,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00409ad0,_winDelete,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00409e90,_sqlite3BitvecTest,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00409f30,_sqlite3BitvecClear,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040a040,_pcacheRemoveFromDirtyList,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040a150,_sqlite3PcacheSetPageSize,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040a180,_sqlite3PcacheFetch,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040a300,_sqlite3PcacheRelease,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040a340,_sqlite3PcacheDrop,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040a390,_sqlite3PcacheMakeClean,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040a3b0,_sqlite3PcacheCleanAll,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040a400,_sqlite3PcacheMove,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040a440,_sqlite3PcacheTruncate,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040a4a0,_sqlite3PcacheClose,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040a4c0,_pcacheMergeDirtyList,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040a530,_pcacheSortDirtyList,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040a620,_sqlite3PcacheSetCachesize,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040a640,_sqlite3PCacheBufferSetup,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040a680,_pcache1Free,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040a6d0,_pcache1FreePage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040a720,_pcache1ResizeHash,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040a800,_pcache1PinPage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040a870,_pcache1RemoveFromHash,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040a8a0,_pcache1EnforceMaxPage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040a8e0,_pcache1TruncateUnsafe,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ac60,_sqlite3RowSetInit,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ac90,_sqlite3RowSetClear,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040acd0,_rowSetMerge,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040aef0,_rowSetToList,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040af40,_sqlite3RowSetNext,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040af80,_sqlite3RowSetTest,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b000,_subjRequiresPage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b050,_pageInJournal,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b0d0,_osUnlock,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b0e0,_readMasterJournal,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b200,_journalHdrOffset,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b240,_zeroJournalHdr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b2f0,_writeMasterJournal,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b4b0,_pager_error,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b500,_pager_truncate,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b5a0,_setSectorSize,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b5d0,_sqlite3PagerSetCachesize,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b5e0,_sqlite3PagerSetSafetyLevel,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b630,_pagerOpentemp,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b650,_sqlite3PagerSetBusyhandler,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b660,_sqlite3PagerTempSpace,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b670,_sqlite3PagerReadFileheader,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b6c0,_pager_wait_on_lock,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b720,_pagerSyncHotJournal,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b760,_syncJournal,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b910,_sqlite3PagerSync,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b940,_sqlite3PagerRefcount,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b970,_sqlite3PagerFilename,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b980,_sqlite3PagerJournalname,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b9c0,_sqlite3PagerLockingMode,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040b9f0,_sqlite3PagerOkToChangeJournalMode,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ba50,_sqlite3PagerBackupPtr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ba60,_sqlite3PagerWalSupported,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ba80,_walCkptInfo,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ba90,_walIndexHdr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040baa0,_walChecksumBytes,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040bb50,_walIndexWriteHdr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040bbb0,_walEncodeFrame,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040bcd0,_walLockShared,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040bd00,_walUnlockShared,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040bd20,_walLockExclusive,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040bd50,_walUnlockExclusive,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040bd70,_walHash,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040bd80,_walNextHash,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040bd90,_walFramePage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040be70,_walMerge,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040bf30,_walMergesort,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c050,_walIndexTryHdr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c120,_sqlite3WalEndReadTransaction,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c150,_sqlite3WalDbsize,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c160,_sqlite3WalBeginWriteTransaction,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c1c0,_sqlite3WalEndWriteTransaction,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c1e0,_sqlite3WalSavepoint,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c220,_sqlite3WalExclusiveMode,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c280,_lockBtreeMutex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c2a0,_unlockBtreeMutex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c2c0,_sqlite3BtreeEnter,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c340,_sqlite3BtreeLeave,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c360,_sqlite3BtreeEnterCursor,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c380,_sqlite3BtreeEnterAll,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c430,_sqlite3BtreeLeaveAll,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c560,_querySharedCacheTableLock,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c650,_invalidateOverflowCache,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c670,_invalidateAllOverflowCache,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c690,_invalidateIncrblobCursors,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c6d0,_btreeGetHasContent,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c700,_btreeClearHasContent,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c720,_sqlite3BtreeClearCursor,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c740,_ptrmapPageno,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c780,_findOverflowCell,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c7d0,_btreeParseCellPtr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c910,_btreeParseCell,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040c950,_cellSizePtr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ca20,_btreePageFromDbPage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ca60,_btreePageLookup,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040cab0,_removeFromSharingList,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040cb30,_freeTempSpace,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040cb50,_sqlite3BtreeSetCacheSize,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040cb80,_sqlite3BtreeSetSafetyLevel,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040cbb0,_sqlite3BtreeSyncDisabled,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040cbe0,_sqlite3BtreeGetPageSize,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040cbf0,_sqlite3BtreeGetReserve,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040cc20,_sqlite3BtreeSecureDelete,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040cc60,_sqlite3BtreeSetAutoVacuum,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ccc0,_sqlite3BtreeGetAutoVacuum,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040cd00,_btreeCursor,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040cd70,_sqlite3BtreeCursor,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040cdc0,_sqlite3BtreeSetCachedRowid,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040cdf0,_sqlite3BtreeGetCachedRowid,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ce00,_getCellInfo,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ce30,_sqlite3BtreeKeySize,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ce60,_sqlite3BtreeDataSize,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ce80,_fetchPayload,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040cee0,_sqlite3BtreeKeyFetch,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040cf00,_sqlite3BtreeDataFetch,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040cff0,_sqlite3BtreeGetMeta,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d020,_sqlite3BtreePager,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d030,_sqlite3BtreeGetFilename,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d040,_sqlite3BtreeGetJournalname,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d050,_sqlite3BtreeIsInTrans,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d090,_sqlite3BtreeSchemaLocked,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d0d0,_isFatalError,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d0f0,_backupTruncateFile,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d150,_sqlite3BackupRestart,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d170,_sqlite3VdbeMemFinalize,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d1e0,_sqlite3VdbeMemReleaseExternal,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d2d0,_sqlite3VdbeIntegerAffinity,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d330,_sqlite3VdbeMemSetZeroBlob,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d360,_sqlite3VdbeMemSetInt64,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d3c0,_sqlite3VdbeMemShallowCopy,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d400,_sqlite3VdbeMemMove,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d430,_sqlite3ValueFree,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d470,_sqlite3VdbeSwap,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d510,_resolveP2Values,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d5d0,_sqlite3VdbeTakeOpArray,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d600,_sqlite3VdbeChangeP1,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d620,_sqlite3VdbeChangeP2,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d640,_sqlite3VdbeChangeP3,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d660,_sqlite3VdbeChangeP5,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d690,_freeEphemeralFunction,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d6b0,_sqlite3VdbeProgramDelete,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d6f0,_sqlite3VdbeGetOp,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d720,_sqlite3VdbeUsesBtree,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d7c0,_allocSpace,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d7f0,_sqlite3VdbeFrameRestore,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d840,_Cleanup,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d860,_sqlite3VdbeMutexArrayEnter,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d870,_sqlite3VdbeResetStepResult,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d880,_sqlite3VdbeDeleteAuxData,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d9a0,_sqlite3VdbeSerialTypeLen,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040d9c0,_sqlite3VdbeSerialPut,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040dc60,_sqlite3VdbeDeleteUnpackedRecord,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040dcb0,_sqlite3VdbeSetChanges,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040dcd0,_sqlite3ExpirePreparedStatements,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040dcf0,_sqlite3VdbeSetVarmask,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040de90,_columnName,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040df10,_createVarMap,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040dfa0,_sqlite3VdbeParameterIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040e2c0,_sqlite3WalkExprList,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040e300,_sqlite3WalkSelectFrom,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040e340,_resolveAsName,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040e390,_heightOfExpr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040e3d0,_heightOfSelect,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040e420,_exprSetHeight,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040e490,_exprStructSize,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040e4c0,_dupedExprStructSize,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040e580,_sqlite3ExprListDelete,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040e6e0,_sqlite3ExprIsInteger,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040e880,_sqlite3IsRowid,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040e8c0,_isCandidateForInOpt,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040e920,_cacheEntryClear,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040e950,_sqlite3ExprCacheStore,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ea60,_sqlite3ExprCacheRemove,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040eaa0,_sqlite3ExprCachePop,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040eae0,_sqlite3ExprCachePinRegister,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040eb00,_sqlite3ExprCacheClear,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040eb40,_sqlite3ExprHardCopy,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040eb70,_codeAlias,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040eb80,_sqlite3ExprListCompare,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ec00,_sqlite3GetTempReg,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ec20,_sqlite3ReleaseTempReg,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ec60,_sqlite3GetTempRange,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ec90,_sqlite3ReleaseTempRange,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ecb0,_sqlite3FixInit,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ece0,_sqlite3FixExprList,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ed70,_sqlite3AuthContextPush,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ed90,_sqlite3AuthContextPop,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040edb0,_sqlite3BeginParse,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040edd0,_sqlite3FindTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ee60,_sqlite3FindIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040eef0,_freeIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ef10,_sqlite3CommitInternalChanges,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ef20,_sqlite3FindDbName,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ef80,_sqlite3AddNotNull,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040efb0,_sqlite3AffinityType,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040f090,_sqlite3RootPageMoved,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040f0e0,_sqlite3DeferForeignKey,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040f150,_sqlite3IdListDelete,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040f190,_sqlite3IdListIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040f240,_sqlite3SrcListDelete,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040f350,_collationMatch,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040f390,_matchQuality,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040f400,_functionSearch,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040f440,_sqlite3FuncDefInsert,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040f4b0,_patternCompare,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040f840,_sqlite3FkReferences,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040f860,_sqlite3FkRequired,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040f9e0,_xferCompatibleIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040fa60,_sqlite3CloseExtensions,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040faa0,_getSafetyLevel,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040fb10,_getLockingMode,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040fb40,_getAutoVacuum,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040fba0,_getTempStore,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040fc20,_sqlite3JournalModename,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040fc30,_sqlite3SchemaToIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040fc60,_clearSelect,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040fcc0,_sqlite3SelectDestInit,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040fd10,_columnIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040fd50,_tableAndColumnIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040fdd0,_columnType,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0040ffb0,_selectOpName,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00410090,_minMaxQuery,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004100f0,_isSimpleCount,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004101a0,_sqlite3TriggerList,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00410210,_tableOfTrigger,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00410230,_checkColumnOverlap,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00410290,_sqlite3TriggersExist,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004102f0,_transferParseError,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00410320,_sqlite3TriggerColmask,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004103b0,_sqlite3GetVTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004103d0,_sqlite3VtabUnlock,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00410400,_vtabDisconnectAll,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00410450,_sqlite3VtabUnlockList,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00410490,_sqlite3VtabClear,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004104e0,_sqlite3VtabArgExtend,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00410510,_sqlite3VtabCallDestroy,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00410570,_callFinaliser,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004105f0,_sqlite3VtabSync,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00410680,_whereClauseInit,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004106c0,_getMask,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004106f0,_createMask,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00410700,_exprSelectTableUsage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00410770,_allowedOp,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00410790,_operatorMask,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004107c0,_isMatchOfColumn,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00410800,_transferJoinMarkings,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00410820,_estLog,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00410860,_whereRangeScanEst,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00410880,_disableTerm,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004108c0,_spanSet,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004108f0,_yy_find_shift_action,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00410970,_yy_find_reduce_action,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00410990,_keywordCode,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004113f0,_allSpaces,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004114f0,_sqlite3CloseSavepoints,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00411540,_sqlite3ErrStr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004115c0,_sqlite3InvokeBusyHandler,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00411ae0,_setDateTimeToCurrent,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00411b00,_parseDateOrTime,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00411ba0,_localtimeOffset,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004123a0,_sqlite3OsCloseFree,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00412510,_mallocWithAlarm,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00412610,_sqlite3ScratchMalloc,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004126f0,_sqlite3ScratchFree,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004127c0,_sqlite3Realloc,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00412900,_sqlite3MallocZero,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00412930,_sqlite3DbMallocRaw,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00412a50,_sqlite3DbReallocOrFree,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00412a70,_sqlite3DbStrDup,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00412ab0,_sqlite3DbStrNDup,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00412af0,_sqlite3StrAccumAppend,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00412be0,_sqlite3StrAccumFinish,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00412c40,_randomByte,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00412e20,_sqlite3HexToBlob,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00412e80,_rehash,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00412f40,_sqlite3HashInsert,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00413040,_getReadLock,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004130e0,_winLock,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00413320,_winShmPurge,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00413480,_sqlite3BitvecSet,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004135e0,_pcache1Alloc,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00413660,_pcache1AllocPage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00413860,_sqlite3RowSetInsert,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004138e0,_writeJournalHdr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00413a30,_pager_reset,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00413a60,_releaseAllSavepoints,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00413ad0,_addToSavepointBitvecs,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00413b30,_pager_unlock,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00413bd0,_pager_end_transaction,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00413d40,_pager_delmaster,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00413f50,_sqlite3PagerSetPagesize,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414010,_sqlite3PagerPagecount,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004140f0,_hasHotJournal,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414260,_sqlite3PagerBegin,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414330,_sqlite3PagerCommitPhaseTwo,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414370,_sqlite3PagerOpenSavepoint,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414490,_sqlite3PagerWalCallback,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004144a0,_walIndexPage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414540,_walHashGet,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004145b0,_walCleanupHash,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414640,_sqlite3WalOpen,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004146f0,_walIteratorInit,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414880,_sqlite3WalUndo,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004148f0,_sqlite3WalSavepointUndo,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414930,_setSharedCacheTableLock,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414990,_btreeSetHasContent,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414a00,_allocateTempSpace,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414a20,_sqlite3BtreeSetPageSize,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414ac0,_sqlite3BtreeBeginStmt,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414af0,_sqlite3BtreeSchema,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414b30,_sqlite3BtreeLockTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414b80,_sqlite3VdbeMemGrow,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414c50,_sqlite3VdbeMemExpandBlob,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414cb0,_sqlite3VdbeMemNulTerminate,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414d00,_sqlite3VdbeMemSetRowSet,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414d50,_sqlite3VdbeSetSql,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414d70,_growOpArray,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414dd0,_sqlite3VdbeAddOp3,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414e30,_sqlite3VdbeAddOp0,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414e50,_sqlite3VdbeAddOp1,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414e70,_sqlite3VdbeAddOp2,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414e90,_sqlite3VdbeMakeLabel,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00414ef0,_sqlite3VdbeAddOpList,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00415060,_vdbeFreeOpArray,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004150c0,_sqlite3VdbeChangeToNoop,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00415110,_sqlite3VdbeChangeP4,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00415250,_sqlite3VdbeDelete,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004152f0,_sqlite3VdbeRecordUnpack,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00415440,_doWalCallbacks,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004155c0,_findNextHostParameter,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004156d0,_sqlite3WalkSelectExpr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004157b0,_sqlite3ExprAffinity,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00415810,_sqlite3CompareAffinity,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00415840,_comparisonAffinity,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00415880,_sqlite3IndexAffinityOk,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00415a40,_sqlite3IdListDup,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00415af0,_sqlite3ExprListSetName,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00415b30,_sqlite3ExprListSetSpan,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00415b70,_exprIsConst,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00415c00,_dup8bytes,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00415c30,_sqlite3ExprCodeMove,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00415d40,_sqlite3ExprCodeCopy,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00415d80,_sqlite3ExprCodeTemp,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00415dc0,_sqlite3ExprCode,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00415df0,_sqlite3ExprCodeAndCache,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00415ef0,_exprCodeBetween,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416230,_sqlite3TableLock,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416300,_sqlite3DeleteIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416330,_sqlite3UnlinkAndDeleteIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004163b0,_sqliteResetColumnNames,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416430,_sqlite3NameFromToken,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416480,_sqlite3AddColumnType,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004164c0,_sqlite3ChangeCookie,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416510,_identPut,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004165d0,_sqliteViewResetAll,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416620,_sqlite3ArrayAllocate,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004166b0,_sqlite3SrcListEnlarge,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004167a0,_sqlite3SrcListIndexedBy,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416920,_fkTriggerDelete,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416970,_sqlite3FkDelete,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004169f0,_sqlite3IndexAffinityStr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416a70,_sqlite3TableAffinityStr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416af0,_autoIncBegin,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416b60,_autoIncStep,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416b80,_codeOffset,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416bd0,_sqlite3DeleteTriggerStep,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416c30,_sqlite3DeleteTrigger,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416c80,_sqlite3UnlinkAndDeleteTrigger,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416cf0,_addModuleArgument,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416d80,_addArgumentToVtab,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416dc0,_sqlite3VtabArgInit,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416de0,_addToVTrans,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416e60,_sqlite3VtabBegin,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00416ed0,_sqlite3VtabMakeWritable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004171e0,_referencesOtherTables,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00417250,_termCanDriveIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004172b0,_bestAutomaticIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004173c0,_codeApplyAffinity,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00417430,_whereInfoFree,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004174c0,_sqlite3WhereEnd,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004177c0,_binaryToUnaryIfNull,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00417910,_yy_pop_parser_stack,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00417940,_sqlite3ParserFree,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00417970,_yy_accept,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00417990,_setupLookaside,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00417ac0,_sqlite3OsOpenMalloc,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00417b70,_sqlite3DbMallocZero,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00417ba0,_appendSpace,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004188c0,_sqlite3VMPrintf,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00418940,_sqlite3MAppendf,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00418b00,_sqlite3ErrorMsg,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00418b50,_logBadConnection,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00418b70,_sqlite3SafetyCheckSickOrOk,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00418ba0,_getTempname,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00418d50,_getLastErrorMsg,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00418ef0,_getSectorSize,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00418ff0,_readJournalHdr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004191a0,_sqlite3PagerMaxPageCount,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004191d0,_openSubJournal,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00419290,_pager_open_journal,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00419360,_pager_write,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00419550,_sqlite3PagerOpenWal,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004195b0,_sqlite3BtreeMaxPageCount,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004195e0,_checkAppendMsg,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00419650,_checkRef,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004196b0,_sqlite3VdbeMemMakeWriteable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00419710,_sqlite3VdbeMemCopy,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00419760,_sqlite3ValueNew,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00419780,_sqlite3VdbeCreate,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004197c0,_sqlite3VdbeAddOp4,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004197f0,_sqlite3VdbeAddOp4Int,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00419b40,_sqlite3VdbeMakeReady,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00419d70,_sqlite3VdbeSetNumCols,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00419de0,_vdbeSafety,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00419e00,_vdbeSafetyNotNull,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00419e90,_resolveOutOfRangeError,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00419eb0,_sqlite3ExprCheckHeight,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00419ee0,_sqlite3ExprSetHeight,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00419f00,_sqlite3ExprAlloc,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041a000,_sqlite3Expr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041a040,_sqlite3ExprAttachSubtrees,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041a0a0,_sqlite3PExpr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041a0d0,_sqlite3ExprAnd,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041a120,_sqlite3ExprFunction,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041a170,_sqlite3ExprAssignVarNumber,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041a330,_sqlite3SrcListDup,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041a560,_sqlite3ExprListAppend,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041a600,_sqlite3ExprListCheckLength,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041a630,_codeReal,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041a680,_codeInteger,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041a730,_addAggInfoColumn,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041a760,_addAggInfoFunc,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041a790,_whereOrName,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041a7d0,_whereForeignKeys,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041a800,_whereTempTriggers,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041a850,_sqlite3AnalysisLoad,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041a980,_sqlite3FixTriggerStep,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041a9d0,_sqliteAuthBadReturnCode,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041a9f0,_sqlite3AuthReadCol,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041aaa0,_sqlite3AuthRead,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041ab60,_sqlite3AuthCheck,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041abf0,_sqlite3NestedParse,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041ad20,_sqlite3UnlinkAndDeleteTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041ad60,_sqlite3TwoPartName,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041add0,_sqlite3CheckObjectName,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041ae20,_sqlite3AddColumn,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041af50,_sqlite3AddCheckConstraint,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041af90,_createTableStmt,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041b140,_sqlite3CreateForeignKey,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041b460,_sqlite3IdListAppend,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041b4e0,_sqlite3SrcListAppend,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041b570,_sqlite3SrcListAppendFromTerm,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041b630,_findCollSeqEntry,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041b6e0,_sqlite3FindCollSeq,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041b710,_sqlite3FindFunction,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041b960,_sqlite3SchemaGet,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041b9d0,_sqlite3IsReadOnly,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041bac0,_sqlite3IsLikeFunction,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041bb30,_locateFkeyIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041bd00,_sqlite3FkOldmask,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041bff0,_sqlite3SelectNew,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041c0d0,_sqlite3JoinType,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041c200,_codeDistinct,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041c260,_checkForMultiColumnSelectError,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041c530,_selectColumnsFromExprList,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041c720,_sqlite3GetVdbe,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041c750,_computeLimitRegisters,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041cb60,_sqlite3IndexedByLookup,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041cbc0,_finalizeAggFunctions,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041cc20,_sqlite3TriggerSelectStep,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041cc50,_triggerStepAllocate,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041cc90,_sqlite3TriggerInsertStep,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041cd00,_targetSrcList,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041cd80,_sqlite3VtabFinishParse,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041cf00,_vtabCallConstructor,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041d270,_sqlite3VtabCallCreate,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041d310,_sqlite3VtabOverloadFunction,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041d440,_allocateIndexInfo,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041d580,_vtabBestIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041d630,_spanExpr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041d660,_spanBinaryExpr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041d690,_spanUnaryPostfix,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041d6c0,_spanUnaryPrefix,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041d6f0,_yyStackOverflow,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041d730,_yy_shift,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041d770,_yy_syntax_error,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041d9b0,_sqlite3MallocInit,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041db50,_sqlite3SetString,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041db80,_sqlite3VdbeMemTranslate,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041dfb0,_sqlite3VdbeMemHandleBom,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041e030,_sqlite3SafetyCheckOk,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041e070,_winOpen,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041e270,_walIndexAppend,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041e340,_walIndexRecover,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041e640,_walCheckpoint,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041e8a0,_walIndexReadHdr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041e980,_walTryBeginRead,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041ebb0,_sqlite3WalBeginReadTransaction,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041ebd0,_sqlite3WalRead,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041ed20,_walRestartLog,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041edf0,_sqlite3WalFrames,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041f130,_sqlite3WalCheckpoint,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041f1c0,_defragmentPage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041f370,_allocateSpace,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041f530,_freeSpace,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041f710,_decodeFlags,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041f780,_btreeInitPage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041f920,_zeroPage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041fa00,_modifyPagePointer,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041fb30,_dropCell,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041fbf0,_sqlite3VdbeChangeEncoding,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041fc10,_sqlite3VdbeMemStringify,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041fc90,_sqlite3VdbeIntValue,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041fd20,_sqlite3VdbeRealValue,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041fda0,_sqlite3VdbeMemIntegerify,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041fdd0,_sqlite3VdbeMemRealify,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041fdf0,_sqlite3VdbeMemNumerify,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041fe60,_sqlite3ValueText,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0041fef0,_sqlite3ValueBytes,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420060,_sqlite3CreateColumnExpr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004200f0,_exprDup,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420330,_sqlite3ExprCodeExprList,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420620,_sqlite3ExprAnalyzeAggregates,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420650,_sqlite3ExprAnalyzeAggList,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420680,_reloadTableSchema,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420760,_sqlite3MinimumFileFormat,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420930,_sqlite3FixSrcList,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004209f0,_codeTableLocks,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420a50,_sqlite3ResetInternalSchema,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420b90,_sqlite3OpenMasterTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420bf0,_sqlite3AddDefaultValue,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420c90,_destroyRootPage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420d00,_destroyTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420d70,_sqlite3BeginTransaction,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420df0,_sqlite3CommitTransaction,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420e30,_sqlite3RollbackTransaction,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420e70,_sqlite3Savepoint,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420ee0,_sqlite3HaltConstraint,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420f20,_synthCollSeq,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00420fc0,_groupConcatStep,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00421070,_fkActionTrigger,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00421570,_sqlite3FkActions,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004215c0,_sqlite3OpenTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00421620,_readsTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004216d0,_sqlite3AutoincrementBegin,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004217f0,_sqlite3AutoincrementEnd,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00421970,_sqlite3CompleteInsertion,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00421a90,_corruptSchema,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00421b00,_addWhereTerm,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00421b70,_sqliteProcessJoin,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00421dd0,_pushOntoSorter,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00422300,_substExpr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00422420,_flattenSubquery,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004229a0,_sqlite3TriggerUpdateStep,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00422a00,_sqlite3TriggerDeleteStep,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00422a40,_exprAnalyzeOrTerm,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00423250,_readDbPage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00423340,_pagerUndoCallback,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004233b0,_pagerRollbackWal,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00423410,_pagerBeginReadTransaction,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00423460,_pagerOpenWalIfPresent,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004234f0,_sqlite3PagerAcquire,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00423650,_sqlite3PagerWrite,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00423800,_sqlite3PagerCheckpoint,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00423850,_sqlite3WalClose,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004238d0,_btreeGetPage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00423910,_newDatabase,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004239d0,_copyPayload,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00423a20,_sqlite3BtreeUpdateMeta,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00423a70,_backupOnePage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00423c30,_sqlite3BackupUpdate,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00423c70,_sqlite3MemCompare,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00423e90,_sqlite3VdbeRecordCompare,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004240a0,_resolveAlias,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004241c0,_lookupName,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00424af0,_sqlite3ResolveOrderGroupBy,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00424ba0,_sqlite3ResolveExprNames,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00424c70,_resolveAttachExpr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00424cc0,_codeAttach,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00424e30,_sqlite3FinishCoding,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00425050,_minmaxFunc,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004251b0,_sqlite3Checkpoint,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00425250,_pager_playback_one_page,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00425560,_pager_playback,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00425830,_pagerWalFrames,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00425890,_pagerPlaybackSavepoint,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00425b00,_pager_write_pagelist,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00425c20,_pagerStress,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00425d20,_sqlite3PagerOpen,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00426120,_sqlite3PagerSharedLock,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00426390,_sqlite3PagerSavepoint,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00426480,_sqlite3PagerSetJournalMode,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00426540,_sqlite3PagerCloseWal,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00426610,_sqlite3BtreeSavepoint,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00426690,_sqlite3VdbeCloseStatement,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00426770,_resolveOrderByTermToExprList,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00426820,_resolveCompoundOrderBy,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00426a80,_resolveOrderGroupBy,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00426b70,_resolveSelectStep,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00426e90,_sqlite3PagerRollback,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00426f60,_pagerUnlockAndRollback,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00426f90,_sqlite3PagerClose,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004270a0,_pager_incr_changecounter,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00427120,_sqlite3PagerCommitPhaseOne,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00427310,_sqlite3PagerMovepage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00427460,_ptrmapPut,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00427530,_ptrmapGet,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004275c0,_ptrmapPutOvflPtr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00427610,_releasePage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00427620,_sqlite3BtreeOpen,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00427af0,_lockBtree,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00427d60,_unlockBtreeIfUnused,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00427d80,_sqlite3BtreeBeginTrans,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00427f70,_setChildPtrmaps,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00428060,_relocatePage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00428180,_btreeEndTransaction,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004281d0,_sqlite3BtreeCommitPhaseTwo,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00428220,_sqlite3BtreeTripAllCursors,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00428280,_sqlite3BtreeCloseCursor,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00428310,_getOverflowPage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00428400,_accessPayload,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004286c0,_sqlite3BtreeKey,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004286e0,_moveToParent,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00428700,_allocateBtreePage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00428cf0,_freePage2,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00428f50,_freePage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00428f70,_clearCell,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004290b0,_fillInCell,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00429380,_insertCell,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00429530,_balance_quick,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004296a0,_copyNodeContent,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00429760,_balance_deeper,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00429860,_btreeCreateTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00429a60,_sqlite3BtreeCreateTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00429a90,_checkPtrmap,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00429b20,_checkList,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00429d00,_checkTreePage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042a350,_sqlite3BtreeIntegrityCheck,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042a5f0,_sqlite3BtreeSetVersion,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042a650,_invalidateCursorsOnModifiedBtrees,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042a6a0,_sqlite3BtreeFactory,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042a730,_saveCursorPosition,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042a7d0,_saveAllCursors,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042a810,_getAndInitPage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042a860,_incrVacuumStep,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042aa60,_sqlite3BtreeIncrVacuum,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042aae0,_autoVacuumCommit,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042ac80,_sqlite3BtreeCommitPhaseOne,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042ace0,_sqlite3BtreeCommit,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042ad10,_sqlite3BtreeRollback,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042add0,_moveToChild,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042ae50,_moveToRoot,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042af70,_moveToLeftmost,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042afd0,_moveToRightmost,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042b040,_sqlite3BtreeFirst,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042b070,_sqlite3BtreeLast,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042b0b0,_sqlite3BtreeMovetoUnpacked,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042b430,_balance_nonroot,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042be90,_balance,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042bff0,_clearDatabasePage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042c150,_sqlite3BtreeClearTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042c1b0,_btreeDropTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042c3a0,_sqlite3BtreeDropTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042c3d0,_sqlite3BtreeCount,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042c4d0,_sqlite3_backup_step,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042c900,_vdbeCommit,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042cca0,_sqlite3OpenTempDatabase,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042cd30,_sqlite3CodeVerifySchema,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042cdb0,_sqlite3BeginWriteOperation,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042ce00,_schemaIsValid,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042cec0,_sqlite3FinishTrigger,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042d0c0,_sqlite3DropTriggerPtr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042d1f0,_sqlite3RollbackAll,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042d2a0,_btreeMoveto,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042d320,_btreeRestoreCursorPosition,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042d370,_sqlite3BtreeCursorHasMoved,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042d3b0,_sqlite3BtreeClose,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042d4b0,_sqlite3BtreeNext,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042d5d0,_sqlite3BtreePrevious,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042d700,_sqlite3BtreeInsert,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042d900,_sqlite3BtreeDelete,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042db80,_sqlite3VdbeMemFromBtree,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042dc50,_sqlite3VdbeFreeCursor,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042dca0,_closeAllCursors,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042dd20,_sqlite3VdbeHalt,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042dfb0,_sqlite3VdbeCursorMoveto,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042e040,_sqlite3VdbeIdxRowid,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042e160,_sqlite3VdbeIdxKeyCompare,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042e240,_allocateCursor,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042e300,_invalidateTempStorage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042e360,_changeTempStorage,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042e390,_sqlite3VdbeFrameDelete,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042e420,_sqlite3VdbeMemSetDouble,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042e460,_sqlite3VdbeMemSetStr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042e5e0,_sqlite3ValueSetStr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042e600,_sqlite3VdbeList,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042e9e0,_sqlite3_result_error_code,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042eaa0,_sqlite3VdbeExpandSql,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042ee50,_sqlite3Detach,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042ee70,_callCollNeeded,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042ef10,_sqlite3GetCollSeq,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042ef80,_sqlite3CheckCollSeq,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042f250,_contextMalloc,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042f2a0,_likeFunc,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042f4d0,_returnSingleInt,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042f550,_flagPragma,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042f610,_generateColumnTypes,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042f670,_generateColumnNames,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042f810,_sqlite3_errmsg16,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042f910,_sqlite3Utf16to8,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042f990,_sqlite3Error,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042fa00,_sqlite3_backup_finish,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042fad0,_sqlite3BtreeCopyFile,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042fb50,_sqlite3VdbeReset,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042fc30,_sqlite3VdbeFinalize,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042fc60,_setResultStrOrError,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042fd10,_columnMem,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042fd70,_vdbeUnbind,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0042ff90,_applyNumericAffinity,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00430070,_applyAffinity,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004300e0,_sqlite3ValueApplyAffinity,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004300f0,_sqlite3ExprCollSeq,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00430190,_sqlite3BinaryCompareCollSeq,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004301d0,_codeCompare,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00430230,_sqlite3CodeSubselect,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004305d0,_renameTableFunc,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004307f0,_renameTriggerFunc,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004308f0,_sqlite3LocateCollSeq,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00430960,_sqlite3IndexKeyinfo,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00430ac0,_substrFunc,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004310e0,_hexFunc,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004313a0,_trimFunc,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00431730,_fkLookupParent,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00431a70,_sqlite3OpenTableAndIndices,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00431b20,_sqlite3AutoLoadExtensions,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00431bd0,_keyInfoFromExprList,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00431c70,_selectAddColumnTypeAndCollation,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00431da0,_multiSelectOrderBy,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004326a0,_sqlite3SelectAddTypeInfo,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004326d0,_resetAccumulator,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004327a0,_updateAccumulator,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00432990,_exprCommute,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00432a40,_findTerm,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00432b70,_isSortingIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00432d20,_bestBtreeIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00433460,_bestIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004334e0,_sqlite3_close,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00433740,_sqlite3CreateFunc,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004338a0,_createCollation,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004340c0,_sqlite3ApiExit,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00434100,_sqlite3ValueFromExpr,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00434300,_sqlite3VdbeGetValue,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00434350,_sqlite3_finalize,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004343b0,_sqlite3_reset,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00434410,_columnMallocFailure,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00434530,_sqlite3_column_int64,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00434630,_bindText,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00434880,_blobReadWrite,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00434990,_sqlite3ExprSetColl,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004349d0,_sqlite3FindInIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00434cf0,_sqlite3ExprCodeIN,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00435490,_sqlite3AlterFinishAddColumn,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004356f0,_analyzeOneTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00435b40,_analyzeDatabase,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00435bb0,_analyzeTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00435c90,_sqlite3RegisterLikeFunctions,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00435d60,_sqlite3Prepare,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00436060,_sqlite3LockAndPrepare,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00436100,_sqlite3Reprepare,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004361d0,_sqlite3Prepare16,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00436300,_multiSelect,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00436960,_sqlite3ColumnDefault,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004369f0,_execSql,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00436a50,_execExecSql,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00436ae0,_sqlite3RunVacuum,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00436e30,_createModule,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00436f60,_bestOrClauseIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00437170,_bestVirtualIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00437430,_sqlite3_overload_function,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00437630,_sqlite3ExprCodeGetColumnOfTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00437690,_sqlite3ExprCodeGetColumn,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00438430,_sqlite3ExprCodeConstants,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00438460,_sqlite3GenerateIndexKey,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004385f0,_sqlite3RegisterBuiltinFunctions,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00438640,_sqlite3InitCallback,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004387a0,_isLikeOrGlob,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004389f0,_exprAnalyze,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00438f40,_constructAutomaticIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00439300,_codeEqualityTerm,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00439460,_codeAllEqualityTerms,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00439610,_codeOneLoopStart,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0043a410,_sqlite3_initialize,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0043a5f0,_openDatabase,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0043a950,_sqlite3_open16,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0043aa70,_winOpenSharedMemory,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0043ac70,_winShmMap,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0043ae00,_sqlite3BitvecBuiltinTest,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0043ff20,_memjrnlWrite,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0043fff0,_sqlite3RefillIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004401c0,_reindexTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00440220,_reindexDatabases,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00440280,_sqlite3GenerateRowIndexDelete,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00440970,_sqlite3_get_table_cb,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00440af0,_sqlite3WhereBegin,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00441560,_sqlite3Step,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004416d0,_sqlite3_step,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004417d0,_fkScanChildren,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00441a30,_sqlite3_exec,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00441d50,_sqlite3InitOne,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00442070,_sqlite3Init,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00442130,_sqlite3ReadSchema,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00442160,_sqlite3_get_table,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00442300,_sqlite3DropTrigger,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00442400,_attachFunc,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00442710,_sqlite3Attach,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00442730,_sqlite3LocateTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004427a0,_sqlite3StartTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00442b50,_sqlite3DropIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00442d20,_sqlite3Reindex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00442e70,_sqlite3SrcListLookup,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00442ed0,_sqlite3FkCheck,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00443220,_xferOptimization,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00443760,_selectExpander,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00443cd0,_sqlite3SelectExpand,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00443d60,_sqlite3Select,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00444b30,_sqlite3BeginTrigger,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00444ee0,_updateVirtualTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00445140,_sqlite3VtabBeginParse,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00445210,_sqlite3_blob_open,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00445760,_sqlite3AlterBeginAddColumn,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00445930,_sqlite3Analyze,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00445a10,_sqlite3CreateIndex,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004462b0,_sqlite3MaterializeView,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00446370,_sqlite3ResultSetOfSelect,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00446430,_sqlite3AddPrimaryKey,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004465f0,_sqlite3EndTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00446950,_sqlite3ViewGetColumnNames,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00446aa0,_sqlite3Insert,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x004494f0,_sqlite3Update,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0044a160,_sqlite3AlterRenameTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0044a4d0,_sqlite3CreateView,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0044a640,_codeTriggerProgram,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0044a7a0,_codeRowTrigger,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0044aa60,_sqlite3CodeRowTriggerDirect,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0044ab70,_sqlite3GenerateRowDelete,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0044ad40,_sqlite3DeleteFrom,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0044b1e0,_sqlite3FkDropTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0044b2c0,_sqlite3DropTable,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0044d270,_sqlite3Parser,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0044d340,_sqlite3RunParser,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0044d6f0,_sqlite3_declare_vtab,src/sqlite/sqlite3.c,/Ob1
+samp-server,0x004073a0,_sqlite3StatusAdd,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004073d0,_sqlite3StatusSet,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004074a0,_parseTimezone,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407580,_parseHhMmSs,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004076b0,_computeJD,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004077e0,_parseYyyyMmDd,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004079e0,_computeHMS,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407a90,_computeYMD_HMS,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407aa0,_clearYMD_HMS_TZ,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407ab0,_sqlite3OsClose,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407ad0,_sqlite3OsRead,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407af0,_sqlite3OsWrite,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407b10,_sqlite3OsTruncate,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407b30,_sqlite3OsSync,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407b40,_sqlite3OsFileSize,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407b50,_sqlite3OsLock,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407b60,_sqlite3OsUnlock,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407b70,_sqlite3OsCheckReservedLock,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407b80,_sqlite3OsFileControl,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407bb0,_sqlite3OsDeviceCharacteristics,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407bc0,_sqlite3OsShmLock,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407be0,_sqlite3OsShmBarrier,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407bf0,_sqlite3OsShmUnmap,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407c00,_sqlite3OsShmMap,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407c20,_sqlite3OsOpen,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407c40,_sqlite3OsDelete,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407c50,_sqlite3OsAccess,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407c60,_sqlite3OsFullPathname,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407cb0,_sqlite3OsDlClose,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407cc0,_sqlite3OsRandomness,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407cd0,_sqlite3OsSleep,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00407ce0,_sqlite3OsCurrentTimeInt64,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00408070,_isLookaside,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004080a0,_sqlite3MallocSize,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00408170,_et_getdigit,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004081a0,_sqlite3StrAccumReset,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004081c0,_sqlite3StrAccumInit,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00408240,_sqlite3Utf8Read,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004082b0,_sqlite3Utf8CharLen,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00408300,_sqlite3Utf16ByteLen,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00408500,_sqlite3IsNumber,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004085d0,_sqlite3AtoF,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00408a20,_sqlite3Atoi64,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00408b10,_sqlite3FitsIn64Bits,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00408c30,_sqlite3PutVarint,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00408d20,_sqlite3PutVarint32,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00408d50,_sqlite3GetVarint,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00408ed0,_sqlite3GetVarint32,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00408f80,_sqlite3Get4byte,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00408fa0,_sqlite3Put4byte,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00408fc0,_hexToInt,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00408fe0,_sqlite3HashInit,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00408ff0,_sqlite3HashClear,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00409060,_insertElement,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004090c0,_findElementGivenHash,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00409110,_removeElementGivenHash,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00409170,_sqlite3HashFind,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00409210,_utf8ToUnicode,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00409270,_unicodeToUtf8,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00409700,_unlockReadLock,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00409880,_winShmSystemLock,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00409ab0,_convertUtf8Filename,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00409ad0,_winDelete,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00409e90,_sqlite3BitvecTest,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00409f30,_sqlite3BitvecClear,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040a040,_pcacheRemoveFromDirtyList,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040a150,_sqlite3PcacheSetPageSize,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040a180,_sqlite3PcacheFetch,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040a300,_sqlite3PcacheRelease,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040a340,_sqlite3PcacheDrop,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040a390,_sqlite3PcacheMakeClean,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040a3b0,_sqlite3PcacheCleanAll,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040a400,_sqlite3PcacheMove,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040a440,_sqlite3PcacheTruncate,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040a4a0,_sqlite3PcacheClose,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040a4c0,_pcacheMergeDirtyList,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040a530,_pcacheSortDirtyList,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040a620,_sqlite3PcacheSetCachesize,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040a640,_sqlite3PCacheBufferSetup,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040a680,_pcache1Free,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040a6d0,_pcache1FreePage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040a720,_pcache1ResizeHash,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040a800,_pcache1PinPage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040a870,_pcache1RemoveFromHash,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040a8a0,_pcache1EnforceMaxPage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040a8e0,_pcache1TruncateUnsafe,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ac60,_sqlite3RowSetInit,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ac90,_sqlite3RowSetClear,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040acd0,_rowSetMerge,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040aef0,_rowSetToList,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040af40,_sqlite3RowSetNext,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040af80,_sqlite3RowSetTest,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b000,_subjRequiresPage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b050,_pageInJournal,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b0d0,_osUnlock,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b0e0,_readMasterJournal,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b200,_journalHdrOffset,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b240,_zeroJournalHdr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b2f0,_writeMasterJournal,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b4b0,_pager_error,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b500,_pager_truncate,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b5a0,_setSectorSize,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b5d0,_sqlite3PagerSetCachesize,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b5e0,_sqlite3PagerSetSafetyLevel,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b630,_pagerOpentemp,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b650,_sqlite3PagerSetBusyhandler,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b660,_sqlite3PagerTempSpace,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b670,_sqlite3PagerReadFileheader,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b6c0,_pager_wait_on_lock,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b720,_pagerSyncHotJournal,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b760,_syncJournal,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b910,_sqlite3PagerSync,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b940,_sqlite3PagerRefcount,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b970,_sqlite3PagerFilename,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b980,_sqlite3PagerJournalname,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b9c0,_sqlite3PagerLockingMode,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040b9f0,_sqlite3PagerOkToChangeJournalMode,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ba50,_sqlite3PagerBackupPtr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ba60,_sqlite3PagerWalSupported,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ba80,_walCkptInfo,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ba90,_walIndexHdr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040baa0,_walChecksumBytes,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040bb50,_walIndexWriteHdr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040bbb0,_walEncodeFrame,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040bcd0,_walLockShared,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040bd00,_walUnlockShared,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040bd20,_walLockExclusive,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040bd50,_walUnlockExclusive,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040bd70,_walHash,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040bd80,_walNextHash,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040bd90,_walFramePage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040be70,_walMerge,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040bf30,_walMergesort,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c050,_walIndexTryHdr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c120,_sqlite3WalEndReadTransaction,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c150,_sqlite3WalDbsize,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c160,_sqlite3WalBeginWriteTransaction,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c1c0,_sqlite3WalEndWriteTransaction,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c1e0,_sqlite3WalSavepoint,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c220,_sqlite3WalExclusiveMode,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c280,_lockBtreeMutex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c2a0,_unlockBtreeMutex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c2c0,_sqlite3BtreeEnter,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c340,_sqlite3BtreeLeave,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c360,_sqlite3BtreeEnterCursor,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c380,_sqlite3BtreeEnterAll,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c430,_sqlite3BtreeLeaveAll,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c560,_querySharedCacheTableLock,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c650,_invalidateOverflowCache,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c670,_invalidateAllOverflowCache,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c690,_invalidateIncrblobCursors,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c6d0,_btreeGetHasContent,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c700,_btreeClearHasContent,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c720,_sqlite3BtreeClearCursor,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c740,_ptrmapPageno,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c780,_findOverflowCell,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c7d0,_btreeParseCellPtr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c910,_btreeParseCell,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040c950,_cellSizePtr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ca20,_btreePageFromDbPage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ca60,_btreePageLookup,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040cab0,_removeFromSharingList,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040cb30,_freeTempSpace,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040cb50,_sqlite3BtreeSetCacheSize,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040cb80,_sqlite3BtreeSetSafetyLevel,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040cbb0,_sqlite3BtreeSyncDisabled,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040cbe0,_sqlite3BtreeGetPageSize,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040cbf0,_sqlite3BtreeGetReserve,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040cc20,_sqlite3BtreeSecureDelete,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040cc60,_sqlite3BtreeSetAutoVacuum,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ccc0,_sqlite3BtreeGetAutoVacuum,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040cd00,_btreeCursor,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040cd70,_sqlite3BtreeCursor,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040cdc0,_sqlite3BtreeSetCachedRowid,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040cdf0,_sqlite3BtreeGetCachedRowid,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ce00,_getCellInfo,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ce30,_sqlite3BtreeKeySize,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ce60,_sqlite3BtreeDataSize,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ce80,_fetchPayload,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040cee0,_sqlite3BtreeKeyFetch,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040cf00,_sqlite3BtreeDataFetch,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040cff0,_sqlite3BtreeGetMeta,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d020,_sqlite3BtreePager,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d030,_sqlite3BtreeGetFilename,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d040,_sqlite3BtreeGetJournalname,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d050,_sqlite3BtreeIsInTrans,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d090,_sqlite3BtreeSchemaLocked,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d0d0,_isFatalError,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d0f0,_backupTruncateFile,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d150,_sqlite3BackupRestart,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d170,_sqlite3VdbeMemFinalize,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d1e0,_sqlite3VdbeMemReleaseExternal,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d2d0,_sqlite3VdbeIntegerAffinity,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d330,_sqlite3VdbeMemSetZeroBlob,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d360,_sqlite3VdbeMemSetInt64,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d3c0,_sqlite3VdbeMemShallowCopy,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d400,_sqlite3VdbeMemMove,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d430,_sqlite3ValueFree,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d470,_sqlite3VdbeSwap,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d510,_resolveP2Values,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d5d0,_sqlite3VdbeTakeOpArray,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d600,_sqlite3VdbeChangeP1,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d620,_sqlite3VdbeChangeP2,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d640,_sqlite3VdbeChangeP3,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d660,_sqlite3VdbeChangeP5,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d690,_freeEphemeralFunction,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d6b0,_sqlite3VdbeProgramDelete,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d6f0,_sqlite3VdbeGetOp,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d720,_sqlite3VdbeUsesBtree,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d7c0,_allocSpace,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d7f0,_sqlite3VdbeFrameRestore,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d840,_Cleanup,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d860,_sqlite3VdbeMutexArrayEnter,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d870,_sqlite3VdbeResetStepResult,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d880,_sqlite3VdbeDeleteAuxData,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d9a0,_sqlite3VdbeSerialTypeLen,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040d9c0,_sqlite3VdbeSerialPut,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040dc60,_sqlite3VdbeDeleteUnpackedRecord,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040dcb0,_sqlite3VdbeSetChanges,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040dcd0,_sqlite3ExpirePreparedStatements,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040dcf0,_sqlite3VdbeSetVarmask,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040de90,_columnName,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040df10,_createVarMap,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040dfa0,_sqlite3VdbeParameterIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040e2c0,_sqlite3WalkExprList,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040e300,_sqlite3WalkSelectFrom,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040e340,_resolveAsName,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040e390,_heightOfExpr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040e3d0,_heightOfSelect,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040e420,_exprSetHeight,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040e490,_exprStructSize,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040e4c0,_dupedExprStructSize,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040e580,_sqlite3ExprListDelete,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040e6e0,_sqlite3ExprIsInteger,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040e880,_sqlite3IsRowid,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040e8c0,_isCandidateForInOpt,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040e920,_cacheEntryClear,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040e950,_sqlite3ExprCacheStore,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ea60,_sqlite3ExprCacheRemove,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040eaa0,_sqlite3ExprCachePop,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040eae0,_sqlite3ExprCachePinRegister,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040eb00,_sqlite3ExprCacheClear,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040eb40,_sqlite3ExprHardCopy,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040eb70,_codeAlias,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040eb80,_sqlite3ExprListCompare,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ec00,_sqlite3GetTempReg,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ec20,_sqlite3ReleaseTempReg,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ec60,_sqlite3GetTempRange,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ec90,_sqlite3ReleaseTempRange,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ecb0,_sqlite3FixInit,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ece0,_sqlite3FixExprList,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ed70,_sqlite3AuthContextPush,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ed90,_sqlite3AuthContextPop,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040edb0,_sqlite3BeginParse,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040edd0,_sqlite3FindTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ee60,_sqlite3FindIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040eef0,_freeIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ef10,_sqlite3CommitInternalChanges,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ef20,_sqlite3FindDbName,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ef80,_sqlite3AddNotNull,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040efb0,_sqlite3AffinityType,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040f090,_sqlite3RootPageMoved,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040f0e0,_sqlite3DeferForeignKey,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040f150,_sqlite3IdListDelete,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040f190,_sqlite3IdListIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040f240,_sqlite3SrcListDelete,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040f350,_collationMatch,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040f390,_matchQuality,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040f400,_functionSearch,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040f440,_sqlite3FuncDefInsert,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040f4b0,_patternCompare,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040f840,_sqlite3FkReferences,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040f860,_sqlite3FkRequired,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040f9e0,_xferCompatibleIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040fa60,_sqlite3CloseExtensions,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040faa0,_getSafetyLevel,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040fb10,_getLockingMode,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040fb40,_getAutoVacuum,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040fba0,_getTempStore,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040fc20,_sqlite3JournalModename,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040fc30,_sqlite3SchemaToIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040fc60,_clearSelect,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040fcc0,_sqlite3SelectDestInit,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040fd10,_columnIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040fd50,_tableAndColumnIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040fdd0,_columnType,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0040ffb0,_selectOpName,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00410090,_minMaxQuery,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004100f0,_isSimpleCount,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004101a0,_sqlite3TriggerList,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00410210,_tableOfTrigger,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00410230,_checkColumnOverlap,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00410290,_sqlite3TriggersExist,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004102f0,_transferParseError,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00410320,_sqlite3TriggerColmask,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004103b0,_sqlite3GetVTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004103d0,_sqlite3VtabUnlock,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00410400,_vtabDisconnectAll,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00410450,_sqlite3VtabUnlockList,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00410490,_sqlite3VtabClear,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004104e0,_sqlite3VtabArgExtend,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00410510,_sqlite3VtabCallDestroy,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00410570,_callFinaliser,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004105f0,_sqlite3VtabSync,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00410680,_whereClauseInit,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004106c0,_getMask,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004106f0,_createMask,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00410700,_exprSelectTableUsage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00410770,_allowedOp,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00410790,_operatorMask,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004107c0,_isMatchOfColumn,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00410800,_transferJoinMarkings,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00410820,_estLog,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00410860,_whereRangeScanEst,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00410880,_disableTerm,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004108c0,_spanSet,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004108f0,_yy_find_shift_action,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00410970,_yy_find_reduce_action,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00410990,_keywordCode,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004113f0,_allSpaces,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004114f0,_sqlite3CloseSavepoints,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00411540,_sqlite3ErrStr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004115c0,_sqlite3InvokeBusyHandler,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00411ae0,_setDateTimeToCurrent,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00411b00,_parseDateOrTime,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00411ba0,_localtimeOffset,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004123a0,_sqlite3OsCloseFree,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00412510,_mallocWithAlarm,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00412610,_sqlite3ScratchMalloc,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004126f0,_sqlite3ScratchFree,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004127c0,_sqlite3Realloc,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00412900,_sqlite3MallocZero,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00412930,_sqlite3DbMallocRaw,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00412a50,_sqlite3DbReallocOrFree,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00412a70,_sqlite3DbStrDup,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00412ab0,_sqlite3DbStrNDup,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00412af0,_sqlite3StrAccumAppend,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00412be0,_sqlite3StrAccumFinish,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00412c40,_randomByte,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00412e20,_sqlite3HexToBlob,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00412e80,_rehash,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00412f40,_sqlite3HashInsert,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00413040,_getReadLock,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004130e0,_winLock,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00413320,_winShmPurge,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00413480,_sqlite3BitvecSet,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004135e0,_pcache1Alloc,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00413660,_pcache1AllocPage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00413860,_sqlite3RowSetInsert,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004138e0,_writeJournalHdr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00413a30,_pager_reset,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00413a60,_releaseAllSavepoints,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00413ad0,_addToSavepointBitvecs,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00413b30,_pager_unlock,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00413bd0,_pager_end_transaction,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00413d40,_pager_delmaster,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00413f50,_sqlite3PagerSetPagesize,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414010,_sqlite3PagerPagecount,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004140f0,_hasHotJournal,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414260,_sqlite3PagerBegin,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414330,_sqlite3PagerCommitPhaseTwo,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414370,_sqlite3PagerOpenSavepoint,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414490,_sqlite3PagerWalCallback,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004144a0,_walIndexPage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414540,_walHashGet,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004145b0,_walCleanupHash,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414640,_sqlite3WalOpen,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004146f0,_walIteratorInit,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414880,_sqlite3WalUndo,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004148f0,_sqlite3WalSavepointUndo,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414930,_setSharedCacheTableLock,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414990,_btreeSetHasContent,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414a00,_allocateTempSpace,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414a20,_sqlite3BtreeSetPageSize,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414ac0,_sqlite3BtreeBeginStmt,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414af0,_sqlite3BtreeSchema,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414b30,_sqlite3BtreeLockTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414b80,_sqlite3VdbeMemGrow,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414c50,_sqlite3VdbeMemExpandBlob,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414cb0,_sqlite3VdbeMemNulTerminate,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414d00,_sqlite3VdbeMemSetRowSet,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414d50,_sqlite3VdbeSetSql,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414d70,_growOpArray,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414dd0,_sqlite3VdbeAddOp3,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414e30,_sqlite3VdbeAddOp0,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414e50,_sqlite3VdbeAddOp1,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414e70,_sqlite3VdbeAddOp2,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414e90,_sqlite3VdbeMakeLabel,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00414ef0,_sqlite3VdbeAddOpList,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00415060,_vdbeFreeOpArray,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004150c0,_sqlite3VdbeChangeToNoop,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00415110,_sqlite3VdbeChangeP4,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00415250,_sqlite3VdbeDelete,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004152f0,_sqlite3VdbeRecordUnpack,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00415440,_doWalCallbacks,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004155c0,_findNextHostParameter,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004156d0,_sqlite3WalkSelectExpr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004157b0,_sqlite3ExprAffinity,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00415810,_sqlite3CompareAffinity,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00415840,_comparisonAffinity,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00415880,_sqlite3IndexAffinityOk,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00415a40,_sqlite3IdListDup,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00415af0,_sqlite3ExprListSetName,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00415b30,_sqlite3ExprListSetSpan,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00415b70,_exprIsConst,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00415c00,_dup8bytes,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00415c30,_sqlite3ExprCodeMove,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00415d40,_sqlite3ExprCodeCopy,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00415d80,_sqlite3ExprCodeTemp,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00415dc0,_sqlite3ExprCode,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00415df0,_sqlite3ExprCodeAndCache,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00415ef0,_exprCodeBetween,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416230,_sqlite3TableLock,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416300,_sqlite3DeleteIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416330,_sqlite3UnlinkAndDeleteIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004163b0,_sqliteResetColumnNames,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416430,_sqlite3NameFromToken,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416480,_sqlite3AddColumnType,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004164c0,_sqlite3ChangeCookie,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416510,_identPut,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004165d0,_sqliteViewResetAll,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416620,_sqlite3ArrayAllocate,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004166b0,_sqlite3SrcListEnlarge,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004167a0,_sqlite3SrcListIndexedBy,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416920,_fkTriggerDelete,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416970,_sqlite3FkDelete,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004169f0,_sqlite3IndexAffinityStr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416a70,_sqlite3TableAffinityStr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416af0,_autoIncBegin,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416b60,_autoIncStep,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416b80,_codeOffset,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416bd0,_sqlite3DeleteTriggerStep,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416c30,_sqlite3DeleteTrigger,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416c80,_sqlite3UnlinkAndDeleteTrigger,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416cf0,_addModuleArgument,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416d80,_addArgumentToVtab,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416dc0,_sqlite3VtabArgInit,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416de0,_addToVTrans,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416e60,_sqlite3VtabBegin,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00416ed0,_sqlite3VtabMakeWritable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004171e0,_referencesOtherTables,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00417250,_termCanDriveIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004172b0,_bestAutomaticIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004173c0,_codeApplyAffinity,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00417430,_whereInfoFree,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004174c0,_sqlite3WhereEnd,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004177c0,_binaryToUnaryIfNull,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00417910,_yy_pop_parser_stack,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00417940,_sqlite3ParserFree,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00417970,_yy_accept,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00417990,_setupLookaside,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00417ac0,_sqlite3OsOpenMalloc,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00417b70,_sqlite3DbMallocZero,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00417ba0,_appendSpace,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004188c0,_sqlite3VMPrintf,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00418940,_sqlite3MAppendf,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00418b00,_sqlite3ErrorMsg,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00418b50,_logBadConnection,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00418b70,_sqlite3SafetyCheckSickOrOk,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00418ba0,_getTempname,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00418d50,_getLastErrorMsg,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00418ef0,_getSectorSize,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00418ff0,_readJournalHdr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004191a0,_sqlite3PagerMaxPageCount,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004191d0,_openSubJournal,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00419290,_pager_open_journal,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00419360,_pager_write,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00419550,_sqlite3PagerOpenWal,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004195b0,_sqlite3BtreeMaxPageCount,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004195e0,_checkAppendMsg,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00419650,_checkRef,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004196b0,_sqlite3VdbeMemMakeWriteable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00419710,_sqlite3VdbeMemCopy,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00419760,_sqlite3ValueNew,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00419780,_sqlite3VdbeCreate,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004197c0,_sqlite3VdbeAddOp4,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004197f0,_sqlite3VdbeAddOp4Int,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00419b40,_sqlite3VdbeMakeReady,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00419d70,_sqlite3VdbeSetNumCols,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00419de0,_vdbeSafety,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00419e00,_vdbeSafetyNotNull,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00419e90,_resolveOutOfRangeError,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00419eb0,_sqlite3ExprCheckHeight,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00419ee0,_sqlite3ExprSetHeight,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00419f00,_sqlite3ExprAlloc,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041a000,_sqlite3Expr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041a040,_sqlite3ExprAttachSubtrees,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041a0a0,_sqlite3PExpr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041a0d0,_sqlite3ExprAnd,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041a120,_sqlite3ExprFunction,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041a170,_sqlite3ExprAssignVarNumber,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041a330,_sqlite3SrcListDup,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041a560,_sqlite3ExprListAppend,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041a600,_sqlite3ExprListCheckLength,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041a630,_codeReal,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041a680,_codeInteger,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041a730,_addAggInfoColumn,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041a760,_addAggInfoFunc,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041a790,_whereOrName,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041a7d0,_whereForeignKeys,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041a800,_whereTempTriggers,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041a850,_sqlite3AnalysisLoad,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041a980,_sqlite3FixTriggerStep,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041a9d0,_sqliteAuthBadReturnCode,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041a9f0,_sqlite3AuthReadCol,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041aaa0,_sqlite3AuthRead,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041ab60,_sqlite3AuthCheck,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041abf0,_sqlite3NestedParse,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041ad20,_sqlite3UnlinkAndDeleteTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041ad60,_sqlite3TwoPartName,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041add0,_sqlite3CheckObjectName,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041ae20,_sqlite3AddColumn,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041af50,_sqlite3AddCheckConstraint,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041af90,_createTableStmt,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041b140,_sqlite3CreateForeignKey,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041b460,_sqlite3IdListAppend,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041b4e0,_sqlite3SrcListAppend,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041b570,_sqlite3SrcListAppendFromTerm,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041b630,_findCollSeqEntry,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041b6e0,_sqlite3FindCollSeq,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041b710,_sqlite3FindFunction,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041b960,_sqlite3SchemaGet,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041b9d0,_sqlite3IsReadOnly,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041bac0,_sqlite3IsLikeFunction,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041bb30,_locateFkeyIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041bd00,_sqlite3FkOldmask,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041bff0,_sqlite3SelectNew,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041c0d0,_sqlite3JoinType,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041c200,_codeDistinct,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041c260,_checkForMultiColumnSelectError,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041c530,_selectColumnsFromExprList,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041c720,_sqlite3GetVdbe,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041c750,_computeLimitRegisters,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041cb60,_sqlite3IndexedByLookup,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041cbc0,_finalizeAggFunctions,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041cc20,_sqlite3TriggerSelectStep,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041cc50,_triggerStepAllocate,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041cc90,_sqlite3TriggerInsertStep,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041cd00,_targetSrcList,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041cd80,_sqlite3VtabFinishParse,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041cf00,_vtabCallConstructor,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041d270,_sqlite3VtabCallCreate,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041d310,_sqlite3VtabOverloadFunction,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041d440,_allocateIndexInfo,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041d580,_vtabBestIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041d630,_spanExpr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041d660,_spanBinaryExpr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041d690,_spanUnaryPostfix,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041d6c0,_spanUnaryPrefix,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041d6f0,_yyStackOverflow,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041d730,_yy_shift,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041d770,_yy_syntax_error,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041d9b0,_sqlite3MallocInit,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041db50,_sqlite3SetString,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041db80,_sqlite3VdbeMemTranslate,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041dfb0,_sqlite3VdbeMemHandleBom,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041e030,_sqlite3SafetyCheckOk,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041e070,_winOpen,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041e270,_walIndexAppend,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041e340,_walIndexRecover,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041e640,_walCheckpoint,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041e8a0,_walIndexReadHdr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041e980,_walTryBeginRead,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041ebb0,_sqlite3WalBeginReadTransaction,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041ebd0,_sqlite3WalRead,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041ed20,_walRestartLog,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041edf0,_sqlite3WalFrames,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041f130,_sqlite3WalCheckpoint,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041f1c0,_defragmentPage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041f370,_allocateSpace,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041f530,_freeSpace,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041f710,_decodeFlags,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041f780,_btreeInitPage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041f920,_zeroPage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041fa00,_modifyPagePointer,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041fb30,_dropCell,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041fbf0,_sqlite3VdbeChangeEncoding,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041fc10,_sqlite3VdbeMemStringify,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041fc90,_sqlite3VdbeIntValue,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041fd20,_sqlite3VdbeRealValue,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041fda0,_sqlite3VdbeMemIntegerify,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041fdd0,_sqlite3VdbeMemRealify,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041fdf0,_sqlite3VdbeMemNumerify,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041fe60,_sqlite3ValueText,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0041fef0,_sqlite3ValueBytes,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00420060,_sqlite3CreateColumnExpr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004200f0,_exprDup,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00420330,_sqlite3ExprCodeExprList,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00420620,_sqlite3ExprAnalyzeAggregates,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00420650,_sqlite3ExprAnalyzeAggList,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00420680,_reloadTableSchema,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00420760,_sqlite3MinimumFileFormat,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00420930,_sqlite3FixSrcList,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004209f0,_codeTableLocks,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00420a50,_sqlite3ResetInternalSchema,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00420b90,_sqlite3OpenMasterTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00420bf0,_sqlite3AddDefaultValue,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00420c90,_destroyRootPage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00420d00,_destroyTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00420d70,_sqlite3BeginTransaction,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00420df0,_sqlite3CommitTransaction,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00420e30,_sqlite3RollbackTransaction,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00420e70,_sqlite3Savepoint,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00420ee0,_sqlite3HaltConstraint,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00420f20,_synthCollSeq,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00420fc0,_groupConcatStep,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00421070,_fkActionTrigger,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00421570,_sqlite3FkActions,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004215c0,_sqlite3OpenTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00421620,_readsTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004216d0,_sqlite3AutoincrementBegin,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004217f0,_sqlite3AutoincrementEnd,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00421970,_sqlite3CompleteInsertion,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00421a90,_corruptSchema,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00421b00,_addWhereTerm,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00421b70,_sqliteProcessJoin,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00421dd0,_pushOntoSorter,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00422300,_substExpr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00422420,_flattenSubquery,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004229a0,_sqlite3TriggerUpdateStep,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00422a00,_sqlite3TriggerDeleteStep,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00422a40,_exprAnalyzeOrTerm,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00423250,_readDbPage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00423340,_pagerUndoCallback,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004233b0,_pagerRollbackWal,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00423410,_pagerBeginReadTransaction,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00423460,_pagerOpenWalIfPresent,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004234f0,_sqlite3PagerAcquire,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00423650,_sqlite3PagerWrite,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00423800,_sqlite3PagerCheckpoint,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00423850,_sqlite3WalClose,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004238d0,_btreeGetPage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00423910,_newDatabase,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004239d0,_copyPayload,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00423a20,_sqlite3BtreeUpdateMeta,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00423a70,_backupOnePage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00423c30,_sqlite3BackupUpdate,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00423c70,_sqlite3MemCompare,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00423e90,_sqlite3VdbeRecordCompare,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004240a0,_resolveAlias,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004241c0,_lookupName,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00424af0,_sqlite3ResolveOrderGroupBy,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00424ba0,_sqlite3ResolveExprNames,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00424c70,_resolveAttachExpr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00424cc0,_codeAttach,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00424e30,_sqlite3FinishCoding,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00425050,_minmaxFunc,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004251b0,_sqlite3Checkpoint,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00425250,_pager_playback_one_page,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00425560,_pager_playback,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00425830,_pagerWalFrames,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00425890,_pagerPlaybackSavepoint,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00425b00,_pager_write_pagelist,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00425c20,_pagerStress,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00425d20,_sqlite3PagerOpen,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00426120,_sqlite3PagerSharedLock,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00426390,_sqlite3PagerSavepoint,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00426480,_sqlite3PagerSetJournalMode,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00426540,_sqlite3PagerCloseWal,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00426610,_sqlite3BtreeSavepoint,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00426690,_sqlite3VdbeCloseStatement,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00426770,_resolveOrderByTermToExprList,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00426820,_resolveCompoundOrderBy,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00426a80,_resolveOrderGroupBy,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00426b70,_resolveSelectStep,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00426e90,_sqlite3PagerRollback,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00426f60,_pagerUnlockAndRollback,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00426f90,_sqlite3PagerClose,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004270a0,_pager_incr_changecounter,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00427120,_sqlite3PagerCommitPhaseOne,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00427310,_sqlite3PagerMovepage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00427460,_ptrmapPut,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00427530,_ptrmapGet,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004275c0,_ptrmapPutOvflPtr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00427610,_releasePage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00427620,_sqlite3BtreeOpen,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00427af0,_lockBtree,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00427d60,_unlockBtreeIfUnused,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00427d80,_sqlite3BtreeBeginTrans,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00427f70,_setChildPtrmaps,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00428060,_relocatePage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00428180,_btreeEndTransaction,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004281d0,_sqlite3BtreeCommitPhaseTwo,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00428220,_sqlite3BtreeTripAllCursors,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00428280,_sqlite3BtreeCloseCursor,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00428310,_getOverflowPage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00428400,_accessPayload,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004286c0,_sqlite3BtreeKey,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004286e0,_moveToParent,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00428700,_allocateBtreePage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00428cf0,_freePage2,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00428f50,_freePage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00428f70,_clearCell,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004290b0,_fillInCell,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00429380,_insertCell,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00429530,_balance_quick,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004296a0,_copyNodeContent,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00429760,_balance_deeper,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00429860,_btreeCreateTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00429a60,_sqlite3BtreeCreateTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00429a90,_checkPtrmap,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00429b20,_checkList,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00429d00,_checkTreePage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042a350,_sqlite3BtreeIntegrityCheck,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042a5f0,_sqlite3BtreeSetVersion,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042a650,_invalidateCursorsOnModifiedBtrees,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042a6a0,_sqlite3BtreeFactory,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042a730,_saveCursorPosition,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042a7d0,_saveAllCursors,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042a810,_getAndInitPage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042a860,_incrVacuumStep,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042aa60,_sqlite3BtreeIncrVacuum,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042aae0,_autoVacuumCommit,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042ac80,_sqlite3BtreeCommitPhaseOne,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042ace0,_sqlite3BtreeCommit,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042ad10,_sqlite3BtreeRollback,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042add0,_moveToChild,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042ae50,_moveToRoot,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042af70,_moveToLeftmost,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042afd0,_moveToRightmost,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042b040,_sqlite3BtreeFirst,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042b070,_sqlite3BtreeLast,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042b0b0,_sqlite3BtreeMovetoUnpacked,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042b430,_balance_nonroot,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042be90,_balance,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042bff0,_clearDatabasePage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042c150,_sqlite3BtreeClearTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042c1b0,_btreeDropTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042c3a0,_sqlite3BtreeDropTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042c3d0,_sqlite3BtreeCount,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042c4d0,_sqlite3_backup_step,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042c900,_vdbeCommit,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042cca0,_sqlite3OpenTempDatabase,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042cd30,_sqlite3CodeVerifySchema,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042cdb0,_sqlite3BeginWriteOperation,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042ce00,_schemaIsValid,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042cec0,_sqlite3FinishTrigger,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042d0c0,_sqlite3DropTriggerPtr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042d1f0,_sqlite3RollbackAll,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042d2a0,_btreeMoveto,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042d320,_btreeRestoreCursorPosition,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042d370,_sqlite3BtreeCursorHasMoved,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042d3b0,_sqlite3BtreeClose,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042d4b0,_sqlite3BtreeNext,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042d5d0,_sqlite3BtreePrevious,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042d700,_sqlite3BtreeInsert,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042d900,_sqlite3BtreeDelete,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042db80,_sqlite3VdbeMemFromBtree,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042dc50,_sqlite3VdbeFreeCursor,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042dca0,_closeAllCursors,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042dd20,_sqlite3VdbeHalt,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042dfb0,_sqlite3VdbeCursorMoveto,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042e040,_sqlite3VdbeIdxRowid,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042e160,_sqlite3VdbeIdxKeyCompare,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042e240,_allocateCursor,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042e300,_invalidateTempStorage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042e360,_changeTempStorage,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042e390,_sqlite3VdbeFrameDelete,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042e420,_sqlite3VdbeMemSetDouble,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042e460,_sqlite3VdbeMemSetStr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042e5e0,_sqlite3ValueSetStr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042e600,_sqlite3VdbeList,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042e9e0,_sqlite3_result_error_code,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042eaa0,_sqlite3VdbeExpandSql,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042ee50,_sqlite3Detach,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042ee70,_callCollNeeded,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042ef10,_sqlite3GetCollSeq,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042ef80,_sqlite3CheckCollSeq,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042f250,_contextMalloc,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042f2a0,_likeFunc,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042f4d0,_returnSingleInt,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042f550,_flagPragma,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042f610,_generateColumnTypes,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042f670,_generateColumnNames,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042f810,_sqlite3_errmsg16,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042f910,_sqlite3Utf16to8,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042f990,_sqlite3Error,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042fa00,_sqlite3_backup_finish,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042fad0,_sqlite3BtreeCopyFile,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042fb50,_sqlite3VdbeReset,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042fc30,_sqlite3VdbeFinalize,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042fc60,_setResultStrOrError,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042fd10,_columnMem,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042fd70,_vdbeUnbind,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0042ff90,_applyNumericAffinity,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00430070,_applyAffinity,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004300e0,_sqlite3ValueApplyAffinity,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004300f0,_sqlite3ExprCollSeq,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00430190,_sqlite3BinaryCompareCollSeq,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004301d0,_codeCompare,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00430230,_sqlite3CodeSubselect,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004305d0,_renameTableFunc,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004307f0,_renameTriggerFunc,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004308f0,_sqlite3LocateCollSeq,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00430960,_sqlite3IndexKeyinfo,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00430ac0,_substrFunc,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004310e0,_hexFunc,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004313a0,_trimFunc,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00431730,_fkLookupParent,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00431a70,_sqlite3OpenTableAndIndices,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00431b20,_sqlite3AutoLoadExtensions,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00431bd0,_keyInfoFromExprList,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00431c70,_selectAddColumnTypeAndCollation,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00431da0,_multiSelectOrderBy,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004326a0,_sqlite3SelectAddTypeInfo,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004326d0,_resetAccumulator,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004327a0,_updateAccumulator,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00432990,_exprCommute,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00432a40,_findTerm,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00432b70,_isSortingIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00432d20,_bestBtreeIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00433460,_bestIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004334e0,_sqlite3_close,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00433740,_sqlite3CreateFunc,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004338a0,_createCollation,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004340c0,_sqlite3ApiExit,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00434100,_sqlite3ValueFromExpr,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00434300,_sqlite3VdbeGetValue,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00434350,_sqlite3_finalize,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004343b0,_sqlite3_reset,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00434410,_columnMallocFailure,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00434530,_sqlite3_column_int64,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00434630,_bindText,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00434880,_blobReadWrite,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00434990,_sqlite3ExprSetColl,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004349d0,_sqlite3FindInIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00434cf0,_sqlite3ExprCodeIN,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00435490,_sqlite3AlterFinishAddColumn,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004356f0,_analyzeOneTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00435b40,_analyzeDatabase,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00435bb0,_analyzeTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00435c90,_sqlite3RegisterLikeFunctions,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00435d60,_sqlite3Prepare,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00436060,_sqlite3LockAndPrepare,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00436100,_sqlite3Reprepare,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004361d0,_sqlite3Prepare16,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00436300,_multiSelect,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00436960,_sqlite3ColumnDefault,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004369f0,_execSql,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00436a50,_execExecSql,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00436ae0,_sqlite3RunVacuum,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00436e30,_createModule,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00436f60,_bestOrClauseIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00437170,_bestVirtualIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00437430,_sqlite3_overload_function,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00437630,_sqlite3ExprCodeGetColumnOfTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00437690,_sqlite3ExprCodeGetColumn,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00438430,_sqlite3ExprCodeConstants,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00438460,_sqlite3GenerateIndexKey,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004385f0,_sqlite3RegisterBuiltinFunctions,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00438640,_sqlite3InitCallback,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004387a0,_isLikeOrGlob,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004389f0,_exprAnalyze,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00438f40,_constructAutomaticIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00439300,_codeEqualityTerm,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00439460,_codeAllEqualityTerms,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00439610,_codeOneLoopStart,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0043a410,_sqlite3_initialize,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0043a5f0,_openDatabase,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0043a950,_sqlite3_open16,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0043aa70,_winOpenSharedMemory,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0043ac70,_winShmMap,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0043ae00,_sqlite3BitvecBuiltinTest,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0043ff20,_memjrnlWrite,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0043fff0,_sqlite3RefillIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004401c0,_reindexTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00440220,_reindexDatabases,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00440280,_sqlite3GenerateRowIndexDelete,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00440970,_sqlite3_get_table_cb,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00440af0,_sqlite3WhereBegin,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00441560,_sqlite3Step,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004416d0,_sqlite3_step,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004417d0,_fkScanChildren,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00441a30,_sqlite3_exec,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00441d50,_sqlite3InitOne,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00442070,_sqlite3Init,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00442130,_sqlite3ReadSchema,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00442160,_sqlite3_get_table,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00442300,_sqlite3DropTrigger,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00442400,_attachFunc,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00442710,_sqlite3Attach,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00442730,_sqlite3LocateTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004427a0,_sqlite3StartTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00442b50,_sqlite3DropIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00442d20,_sqlite3Reindex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00442e70,_sqlite3SrcListLookup,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00442ed0,_sqlite3FkCheck,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00443220,_xferOptimization,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00443760,_selectExpander,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00443cd0,_sqlite3SelectExpand,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00443d60,_sqlite3Select,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00444b30,_sqlite3BeginTrigger,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00444ee0,_updateVirtualTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00445140,_sqlite3VtabBeginParse,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00445210,_sqlite3_blob_open,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00445760,_sqlite3AlterBeginAddColumn,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00445930,_sqlite3Analyze,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00445a10,_sqlite3CreateIndex,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004462b0,_sqlite3MaterializeView,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00446370,_sqlite3ResultSetOfSelect,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00446430,_sqlite3AddPrimaryKey,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004465f0,_sqlite3EndTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00446950,_sqlite3ViewGetColumnNames,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00446aa0,_sqlite3Insert,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x004494f0,_sqlite3Update,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0044a160,_sqlite3AlterRenameTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0044a4d0,_sqlite3CreateView,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0044a640,_codeTriggerProgram,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0044a7a0,_codeRowTrigger,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0044aa60,_sqlite3CodeRowTriggerDirect,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0044ab70,_sqlite3GenerateRowDelete,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0044ad40,_sqlite3DeleteFrom,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0044b1e0,_sqlite3FkDropTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0044b2c0,_sqlite3DropTable,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0044d270,_sqlite3Parser,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0044d340,_sqlite3RunParser,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0044d6f0,_sqlite3_declare_vtab,src/sqlite/sqlite3.c,/Ob1 /G6
 samp-server,0x00401000,?Func00401000@@YAXPAD@Z,src/smallfuncs29.cpp,
 samp-server,0x00401020,?Func00401020@@YAHH@Z,src/smallfuncs29.cpp,
 samp-server,0x004010d0,?Func004010D0@@YAHPAUCAmx29@@@Z,src/smallfuncs29.cpp,
@@ -3637,11 +3637,11 @@ samp-server,0x00460230,?Update@CUnk00460230@@QAEXHHGH_JPAUCPlugins46@@@Z,src/sma
 samp-server,0x0049cea0,?Func0049CEA0@@YAXPAUCPacket46@@@Z,src/smallfuncs46.cpp,
 samp-server,0x004868a0,?BroadcastSync@CUnk004868A0@@QAEXXZ,src/smallfuncs46.cpp,
 samp-server,0x0049e480,?Func0049E480@@YAHIGPADHH@Z,src/smallfuncs46.cpp,
-samp-server,0x00417bf0,_sqlite3VXPrintf,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00437710,_sqlite3ExprCodeTarget,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0043b030,_sqlite3VdbeExec,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x00447960,_sqlite3Pragma,src/sqlite/sqlite3.c,/Ob1
-samp-server,0x0044b600,_yy_reduce,src/sqlite/sqlite3.c,/Ob1
+samp-server,0x00417bf0,_sqlite3VXPrintf,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00437710,_sqlite3ExprCodeTarget,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0043b030,_sqlite3VdbeExec,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x00447960,_sqlite3Pragma,src/sqlite/sqlite3.c,/Ob1 /G6
+samp-server,0x0044b600,_yy_reduce,src/sqlite/sqlite3.c,/Ob1 /G6
 samp-server,0x004b0afb,__strlwr,src/smallfuncs47.cpp,
 samp-server,0x00401c90,_amx_Exec,src/big_401c90.cpp,
 samp-server,0x0044f110,?StatisticsToString@RakNetStatistics@@SAXPAU1@PADH@Z,src/big_44f110.cpp,
