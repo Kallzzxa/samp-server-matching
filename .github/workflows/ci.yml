@@ -149,6 +149,19 @@ jobs:
           $banner = (& $cl.FullName 2>&1 | Out-String)
           Write-Host $banner
           if ($banner -notmatch "13\.10\.3077") { throw "Unexpected cl version (want 13.10.3077)" }
+
+          # Probe: does /GS- actually disable the cookie with this cl?
+          $probe = "$env:RUNNER_TEMP\probe.cpp"
+          Set-Content $probe "char *f(char *s){ char buf[64]; buf[0]=s[0]; return buf; } void g(char *s){ char buf[64]; strcpy(buf,s); }"
+          Add-Content $probe "#include <string.h>"
+          foreach ($gs in @("/GS-","/GS","")) {
+            $obj = "$env:RUNNER_TEMP\probe.obj"
+            & $cl.FullName /nologo /c /O2 /MT /EHsc $gs "/Fo$obj" $probe | Out-Null
+            $bytes = [IO.File]::ReadAllBytes($obj)
+            $hasCookie = ([Text.Encoding]::ASCII.GetString($bytes) -match "security_cookie")
+            Write-Host "PROBE gs='$gs' obj=$($bytes.Length) cookie=$hasCookie"
+          }
+          & $cl.FullName /? 2>&1 | Select-String -Pattern "GS" | ForEach-Object { Write-Host "CLHELP $_" }
           python tools/match_check.py --cl "$($cl.FullName)" | Tee-Object -FilePath "$env:RUNNER_TEMP\match.txt"
           $rc = $LASTEXITCODE
           Get-Content "$env:RUNNER_TEMP\match.txt" >> $env:GITHUB_STEP_SUMMARY
