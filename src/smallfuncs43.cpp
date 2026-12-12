@@ -250,7 +250,7 @@ static __declspec(noinline) unsigned int Func0048D950(
     unsigned int i;
 
     if (EU43a(enc, 0x30) == 0) {
-        mainLen = Helper43a0048C4F0(enc, &mainDist);
+        mainLen = Helper43a0048C4F0(enc, (unsigned int *)&mainDist);
     } else {
         mainLen = EU43a(enc, 0x20);
         mainDist = EU43a(enc, 0x24);

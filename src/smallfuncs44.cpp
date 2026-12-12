@@ -2110,9 +2110,18 @@ __declspec(naked) void *Func004A085044C(void *dst, const void *src,
         jmp dword ptr [ecx*4+tblDuffF44C]
         _emit 0x90
     tblAlignF44C:
-        dd L4a08c044C
-        dd L4a08ec44C
-        dd L4a091044C
+        _emit 0xc0
+        _emit 0x08
+        _emit 0x4a
+        _emit 0x00
+        _emit 0xec
+        _emit 0x08
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x10
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
     L4a08c044C:
         and edx,ecx
         mov al,byte ptr [esi]
@@ -2160,14 +2169,38 @@ __declspec(naked) void *Func004A085044C(void *dst, const void *src,
         _emit 0x49
         _emit 0x00
     tblDuffF44C:
-        dd L4a099344C
-        dd L4a098044C
-        dd L4a097844C
-        dd L4a097044C
-        dd L4a096844C
-        dd L4a096044C
-        dd L4a095844C
-        dd L4a095044C
+        _emit 0x93
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x80
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x78
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x70
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x68
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x60
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x58
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x50
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
     L4a095044C:
         mov eax,dword ptr [esi+ecx*4-0x1c]
         mov dword ptr [edi+ecx*4-0x1c],eax
@@ -2197,10 +2230,22 @@ __declspec(naked) void *Func004A085044C(void *dst, const void *src,
         _emit 0x8b
         _emit 0xff
     tblTailF44C:
-        dd L4a09ac44C
-        dd L4a09b444C
-        dd L4a09c044C
-        dd L4a09d444C
+        _emit 0xac
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
+        _emit 0xb4
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
+        _emit 0xc0
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
+        _emit 0xd4
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
     L4a09ac44C:
         mov eax,dword ptr [ebp+0x8]
         pop esi
@@ -2276,9 +2321,18 @@ __declspec(naked) void *Func004A085044C(void *dst, const void *src,
         jmp dword ptr [ecx*4+tblTailB44C]
         _emit 0x90
     tblAlignB44C:
-        dd L4a0a4c44C
-        dd L4a0a7044C
-        dd L4a0a9844C
+        _emit 0x4c
+        _emit 0x0a
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x70
+        _emit 0x0a
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x98
+        _emit 0x0a
+        _emit 0x4a
+        _emit 0x00
     L4a0a4c44C:
         mov al,byte ptr [esi+0x3]
         and edx,ecx
@@ -2332,14 +2386,38 @@ __declspec(naked) void *Func004A085044C(void *dst, const void *src,
         _emit 0x49
         _emit 0x00
     tblDuffB44C:
-        dd L4a0aec44C
-        dd L4a0af444C
-        dd L4a0afc44C
-        dd L4a0b0444C
-        dd L4a0b0c44C
-        dd L4a0b1444C
-        dd L4a0b1c44C
-        dd L4a0b2f44C
+        _emit 0xec
+        _emit 0x0a
+        _emit 0x4a
+        _emit 0x00
+        _emit 0xf4
+        _emit 0x0a
+        _emit 0x4a
+        _emit 0x00
+        _emit 0xfc
+        _emit 0x0a
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x04
+        _emit 0x0b
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x0c
+        _emit 0x0b
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x14
+        _emit 0x0b
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x1c
+        _emit 0x0b
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x2f
+        _emit 0x0b
+        _emit 0x4a
+        _emit 0x00
     L4a0aec44C:
         mov eax,dword ptr [esi+ecx*4+0x1c]
         mov dword ptr [edi+ecx*4+0x1c],eax
@@ -2369,10 +2447,22 @@ __declspec(naked) void *Func004A085044C(void *dst, const void *src,
         _emit 0x8b
         _emit 0xff
     tblTailB44C:
-        dd L4a0b4844C
-        dd L4a0b5044C
-        dd L4a0b6044C
-        dd L4a0b7444C
+        _emit 0x48
+        _emit 0x0b
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x50
+        _emit 0x0b
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x60
+        _emit 0x0b
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x74
+        _emit 0x0b
+        _emit 0x4a
+        _emit 0x00
     L4a0b4844C:
         mov eax,dword ptr [ebp+0x8]
         pop esi
@@ -3804,9 +3894,18 @@ __declspec(naked) void *Func004A632044D(void *dst, const void *src,
         jmp dword ptr [ecx*4+tblDuffF44D]
         _emit 0x90
     tblAlignF44D:
-        dd L4a08c044D
-        dd L4a08ec44D
-        dd L4a091044D
+        _emit 0xc0
+        _emit 0x08
+        _emit 0x4a
+        _emit 0x00
+        _emit 0xec
+        _emit 0x08
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x10
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
     L4a08c044D:
         and edx,ecx
         mov al,byte ptr [esi]
@@ -3854,14 +3953,38 @@ __declspec(naked) void *Func004A632044D(void *dst, const void *src,
         _emit 0x49
         _emit 0x00
     tblDuffF44D:
-        dd L4a099344D
-        dd L4a098044D
-        dd L4a097844D
-        dd L4a097044D
-        dd L4a096844D
-        dd L4a096044D
-        dd L4a095844D
-        dd L4a095044D
+        _emit 0x93
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x80
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x78
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x70
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x68
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x60
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x58
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x50
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
     L4a095044D:
         mov eax,dword ptr [esi+ecx*4-0x1c]
         mov dword ptr [edi+ecx*4-0x1c],eax
@@ -3891,10 +4014,22 @@ __declspec(naked) void *Func004A632044D(void *dst, const void *src,
         _emit 0x8b
         _emit 0xff
     tblTailF44D:
-        dd L4a09ac44D
-        dd L4a09b444D
-        dd L4a09c044D
-        dd L4a09d444D
+        _emit 0xac
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
+        _emit 0xb4
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
+        _emit 0xc0
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
+        _emit 0xd4
+        _emit 0x09
+        _emit 0x4a
+        _emit 0x00
     L4a09ac44D:
         mov eax,dword ptr [ebp+0x8]
         pop esi
@@ -3970,9 +4105,18 @@ __declspec(naked) void *Func004A632044D(void *dst, const void *src,
         jmp dword ptr [ecx*4+tblTailB44D]
         _emit 0x90
     tblAlignB44D:
-        dd L4a0a4c44D
-        dd L4a0a7044D
-        dd L4a0a9844D
+        _emit 0x4c
+        _emit 0x0a
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x70
+        _emit 0x0a
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x98
+        _emit 0x0a
+        _emit 0x4a
+        _emit 0x00
     L4a0a4c44D:
         mov al,byte ptr [esi+0x3]
         and edx,ecx
@@ -4026,14 +4170,38 @@ __declspec(naked) void *Func004A632044D(void *dst, const void *src,
         _emit 0x49
         _emit 0x00
     tblDuffB44D:
-        dd L4a0aec44D
-        dd L4a0af444D
-        dd L4a0afc44D
-        dd L4a0b0444D
-        dd L4a0b0c44D
-        dd L4a0b1444D
-        dd L4a0b1c44D
-        dd L4a0b2f44D
+        _emit 0xec
+        _emit 0x0a
+        _emit 0x4a
+        _emit 0x00
+        _emit 0xf4
+        _emit 0x0a
+        _emit 0x4a
+        _emit 0x00
+        _emit 0xfc
+        _emit 0x0a
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x04
+        _emit 0x0b
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x0c
+        _emit 0x0b
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x14
+        _emit 0x0b
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x1c
+        _emit 0x0b
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x2f
+        _emit 0x0b
+        _emit 0x4a
+        _emit 0x00
     L4a0aec44D:
         mov eax,dword ptr [esi+ecx*4+0x1c]
         mov dword ptr [edi+ecx*4+0x1c],eax
@@ -4063,10 +4231,22 @@ __declspec(naked) void *Func004A632044D(void *dst, const void *src,
         _emit 0x8b
         _emit 0xff
     tblTailB44D:
-        dd L4a0b4844D
-        dd L4a0b5044D
-        dd L4a0b6044D
-        dd L4a0b7444D
+        _emit 0x48
+        _emit 0x0b
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x50
+        _emit 0x0b
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x60
+        _emit 0x0b
+        _emit 0x4a
+        _emit 0x00
+        _emit 0x74
+        _emit 0x0b
+        _emit 0x4a
+        _emit 0x00
     L4a0b4844D:
         mov eax,dword ptr [ebp+0x8]
         pop esi

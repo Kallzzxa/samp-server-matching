@@ -1563,7 +1563,7 @@ int Func00482190(void *amx, int *params)
         } while (*++p);
     }
     Helper0049F710(buf, g_sz004BED0C_C41, str);
-    if (Helper0043A910(buf, &db)) {
+    if (Helper0043A910(buf, (void **)&db)) {
         if (g_004FC464_C41) {
             Helper00491FA0(g_sz004BECE4_C41, buf);
         }
