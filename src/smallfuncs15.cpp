@@ -96,7 +96,6 @@ struct CRak00493C10 {
 struct CPool004715D0 {
     char _pad[0x2014];
     void *m_2014[2000];
-    char _pad2[0x3f54 - (0x2014 + 2000 * 4)];
     struct CObj004715D0 {
         float Wrap(float x, float y, float z);
     } * m_3f54[2000];
@@ -105,7 +104,6 @@ struct CPool004715D0 {
 struct CPlayerPool00472FB0 {
     char _pad[0x24de4];
     void *m_24de4[1000];
-    char _pad2[0x25d84 - (0x24de4 + 1000 * 4)];
     void *m_25d84[1000];
 };
 

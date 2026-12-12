@@ -996,7 +996,8 @@ void CUnk00465F60::Wrap()
 }
 
 // 0x0046fef0
-#include <malloc.h>
+extern "C" void *_alloca(unsigned int size);
+#pragma intrinsic(_alloca)
 
 struct CConsole0046FEF0 {
     void Helper(const char *name, char *str);
