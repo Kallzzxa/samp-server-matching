@@ -509,7 +509,7 @@ int Func00409600(CUnk00409600 *a, __int64 nByte)
     CUnk00409600 *aa = a;
     int result = 0;
     int error;
-    int r = Import004B206C(aa->m_8, lowerBits, &upperBits, 0);
+    int r = Import004B206C(aa->m_8, (void *)lowerBits, &upperBits, 0);
     if (r == -1 && (error = g_004B2068()) != 0) {
         aa->m_10 = error;
         return 0x60a;
