@@ -16,3 +16,7 @@
 004a9713  83 4d fc ff              OR dword ptr [EBP + -0x4],0xffffffff
 004a9717  e8 bf a3 ff ff           CALL 0x004a3adb
 004a971c  c3                       RET
+; COMDAT tail: 17 bytes (SEH funclet) from original .text
+; immediately after the inventory range; verified byte-identical batch 15.
+004a971d  33 c0 38 45 0c 0f 95 c0 c3 8b 65 e8 e9 2a 07 00 
+004a972d  00 
