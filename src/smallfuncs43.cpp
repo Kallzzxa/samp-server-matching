@@ -5221,9 +5221,12 @@ static __declspec(noinline) void Helper43a0048C230(void *lenEnc)
 // LSB-first value walk; MSB-first C1E0 dummy and
 // price-first C1A0 dummy, caller obj +88).
 static __declspec(noinline) unsigned int Helper43a0048C1A0(
-    unsigned int bits, unsigned int sym,
-    void *prices, void *probs)
+    unsigned int bits, unsigned int sym)
 {
+    // B20R5: definition narrowed to match the 2-param decl;
+    // dummy body keeps local stand-ins for prices/probs.
+    static unsigned int prices[256];
+    static unsigned short probs[256];
     unsigned int price;
     sym |= 1 << bits;
     price = 0;
