@@ -1936,3 +1936,25 @@ matched.txt union unchanged: samp-server **3511/3740
 (75.34%, bytes 64.51%)**. Remaining: 229. Yield satuan/round,
 zero-gain rounds recurring (+1 -> +0 -> +0 -> +0); honest
 ceiling unchanged: plateau, 100% all-C++ not near.
+
+## Batch 20 round 29 (2026-12-13)
+
+Approach change after three straight +0 rounds (26-28):
+struct-layout cluster doses first (pool struct layout /
+access-path shape for player/vehicle/object natives,
+matched-twin and natives_tmpl.cpp template comparison),
+variant axes as fallback. 48 workers over the 137 closest
+samp-server mismatches (61 Pawn natives first, max 4 per
+file, file-exclusive; sqlite3.c excluded; already-matched
+excluded), feedback CI 49116592200; 140 dose patches
+proposed, 137 applied over 60 files (3 duplicate
+addresses). CI 49117536357 failed host compile (lzma33,
+natives_r9_w10, smallfuncs10/15/22/39); those doses
+dropped. CI 49117689509 success: **+0 matched, zero
+losses** ([MATCH] set identical to round 28 at 3745;
+announce 47 / samp-npc 392 unchanged). matched.txt union
+unchanged: samp-server **3511/3740 (93.88%, bytes
+525812/652768 = 80.55%)**, total **3950/5243 (75.34%,
+bytes 64.51%)**. Remaining: 229. Struct-layout cluster
+approach also yielded zero this round; plateau deepens,
+100% all-C++ not near.
