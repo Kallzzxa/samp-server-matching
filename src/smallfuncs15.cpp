@@ -395,8 +395,18 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 // params used directly (no o alias), register p/n,
 // r born after the scan as in the twin. Mangling
 // unchanged (register does not mangle).
-void Func0046D2A0(register char **volatile out,
-                  int *volatile rem,
+// B19R5: FULL twin-copy from matched narrow
+// 0x46d320 (R4 copied only the entry params; obj
+// still mov eax,[esp+4] at +0x0 vs orig push ebx /
+// mov ebx,[esp+8], same size 126). Plain register
+// out / plain rem (twin PAPAD/PAH; the volatile
+// out/rem doses predate the twin shape), direct
+// *r clamp, register pad, register copy counter,
+// fused copy, manual pad do-while. Width doubles
+// as prec here. Mangling RAPADRAHPBHH ->
+// PAPADPAHPBHH; row also /Ob1 like the twin TU
+// (coordinator row).
+void Func0046D2A0(register char **out, int *rem,
                   register const int *s, int width)
 {
     // B18R3: volatile rem param pins rem to its stack
@@ -482,54 +492,27 @@ void Func0046D2A0(register char **volatile out,
         }
         n--;
     }
+    // B19R5: twin tail verbatim (see header).
     register int *r = rem;
-    // B18R8: named rem-value local (orig mov edi,
-    // [esp+0x14] / mov edx,[edi] / cmp eax,edx /
-    // mov eax,edx if above / sub edx,eax / mov
-    // [edi],edx -- one edx value through clamp and
-    // subtract; B18R7 direct *r form was 128 vs
-    // orig 126, the reload pair is the excess).
-    int remv = *r;
-    if (n > remv) {
-        n = remv;
+    if (n > *r) {
+        n = *r;
     }
-    *r = remv - n;
-    // B18R9: width mutated in place, no pad local
-    // (orig edx=width reload / sub edx,eax / test edx
-    // / dec edx in the pad loop -- pad lives in the
-    // width register; B18R8 named pad was 128 vs orig
-    // 126, the pad slot store/reload is the excess).
-    width -= n;
+    *r -= n;
+    register int pad = width - n;
     if (n != 0) {
-        // B18R13: register copy counter (orig push ebp /
-        // mov ebp,eax / copy loop dec ebp / pop ebp,
-        // ebx=out ecx=p esi=s edi=rem live around it;
-        // B18R12 register r was same size 126, byte
-        // diffs -- the ebp counter is the unseated
-        // claimant).
-        int i = n;
-        do {
-            // B18R14: copy split into separate store /
-            // increment statements (orig mov al,[esi]
-            // / mov [ecx],al / inc ecx / add esi,4 /
-            // dec ebp; B18R13 register i with the
-            // fused *p++ = *s++ was same size 126,
-            // byte diffs -- the fused post-increments
-            // schedule against the orig order).
-            *p = (char)*s;
-            p++;
-            s++;
-        } while (--i != 0);
+        register int i = n;
+        do
+            *p++ = (char)*s++;
+        while (--i);
     }
-    // B18R2: pad loop as while-&& (orig test pad,jle /
-    // mov eax,[edi] / test eax,jz exit / dec eax /
-    // store / dec pad / store ' ' / inc p / test pad,
-    // jg head is the && rotation; B18's if-break inside
-    // while costs an extra jump to the exit).
-    while (width > 0 && *r != 0) {
-        (*r)--;
-        width--;
-        *p++ = ' ';
+    if (pad > 0) {
+        do {
+            if (!*r)
+                break;
+            (*r)--;
+            pad--;
+            *p++ = ' ';
+        } while (pad > 0);
     }
     *out = p;
 }
@@ -779,7 +762,18 @@ int Func004715D0(void *amx, int *volatile params)
     // nested ifs with e declared in the guard was
     // 119 vs orig 121 -- exactly the push/pop esi
     // pair. A top-level e is a claimant from entry).
-    register void *e;
+    // B19R5: frame-struct temp for the dying e
+    // (R4 early-return guards inert, 119 vs orig
+    // 121 -- exactly push/pop esi around e; every
+    // register/volatile claimant dose R1-R4 left e
+    // caller-saved). An aggregate temp is a frame
+    // object the allocator homes via a callee-saved
+    // seat, targeting push esi / mov esi,e / test /
+    // pop esi / jz with eax=pool/ecx=id/edx=params
+    // live at the m_2014 load.
+    struct {
+        void *p;
+    } et;
     // B18R6: register params alias kept live across
     // the pool checks (orig eax=pool / ecx=id / edx=
     // params all live at the m_2014 load, so the dying
@@ -851,7 +845,7 @@ int Func004715D0(void *amx, int *volatile params)
         // B19R2: plain load again (B19 volatile load
         // inert, 119 vs orig 121 -- still a memory
         // test / caller-saved seat).
-        e = pool->m_2014[id];
+        et.p = pool->m_2014[id];
         // B18R13: nested ifs, e test separate from the
         // obj load/test (orig push esi / mov esi,e /
         // test esi / pop esi / jz exit, then ecx=obj
@@ -859,7 +853,7 @@ int Func004715D0(void *amx, int *volatile params)
         // with && was 119 vs orig 121 -- exactly the
         // push/pop esi pair, the && merged the e
         // temporary into a caller-saved seat).
-        if (!e) {
+        if (!et.p) {
             return *(int *)&rr;
         }
         if (!(obj = pool->m_3f54[id])) {

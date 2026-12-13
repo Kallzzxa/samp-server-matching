@@ -295,8 +295,9 @@ int __fastcall Func004080B0(CUnk004080B0 *p, void *a)
 extern void __stdcall Helper0040A180(void *a, int b, int *out);
 // this (b->m_a4) in ebx, a also in ecx
 static void Helper0040A180B(void *sub, void *pgno, int create,
-                            void **pp); // ebx=sub, rest stack
-static void Helper0040A180C(void *sub, void *pgno, ...); // ebx=sub, pgno stack
+                            void **pp, short d1, short d2); // ebx=sub
+static void Helper0040A180C(void *sub, void *pgno, short d1,
+                            short d2, ...); // ebx=sub, pgno stack
 
 // B18R10: dummy definition moved BEFORE its caller
 // (B18R9 variadic clone defined after: obj 35 vs orig
@@ -310,6 +311,7 @@ static void Helper0040A180C(void *sub, void *pgno, ...); // ebx=sub, pgno stack
 // across both inner calls so it seats in ebx; the tail
 // (pgno/create/pp) is never named, hence stack-pushed.
 static __declspec(noinline) void Helper0040A180C(void *sub, void *pgno,
+                                                  short d1, short d2,
                                                   ...)
 {
     // B18R11: pgno named and address-taken in the dummy,
@@ -352,8 +354,17 @@ static __declspec(noinline) void Helper0040A180C(void *sub, void *pgno,
     // caller mirrors, but pgno stays a plain stack
     // argument so a never leaves ecx. Dummy is
     // sole-caller (0x0040b480); mangling unchanged.
-    int x = ((int *)sub)[0];
-    int y = x + 1;
+    // B19R5: two extra live dummy PARAMETERS d1/d2
+    // used first (B19R4 sub-derived x/y locals: same
+    // size, sub=esi vs orig ebx). Locals in the dummy
+    // never moved the parameter seat; live-across-
+    // calls parameters ahead of sub in allocation
+    // order should take esi/edi and seat sub=ebx, as
+    // in real 0x0040a180. Caller passes uninitialised
+    // shorts, so no setup instructions are expected.
+    // Dummy is sole-caller (0x0040b480).
+    int x = d1;
+    int y = d2;
     if (!((void **)sub)[0x28 / 4])
         ((void **)sub)[0x28 / 4] = Helper004047D0();
     if (*(void **)&pgno)
@@ -435,7 +446,11 @@ int __fastcall Func0040B480(void *a, CUnk0040B480 *b)
     // propagation should still emit orig push ecx for
     // pgno, with a never leaving ecx. Mangling
     // unchanged.
-    Helper0040A180C(sub, a, 0, local);
+    // B19R5: uninitialised short dummies for the
+    // dummy-side seat steering above; no setup
+    // instructions expected for garbage registers.
+    short d1, d2;
+    Helper0040A180C(sub, a, d1, d2, 0, local);
     return (int)local[0];
 }
 
@@ -491,7 +506,8 @@ int Func0040B0A0(void *a, __int64 offset)
 // create into ebx/ecx, +3 bytes).
 static __declspec(noinline) void Helper0040A180B(void *sub,
                                                   void *pgno,
-                                                  int create, void **pp)
+                                                  int create, void **pp,
+                                                  short d1, short d2)
 {
     // B18R6: mirror the real 0x0040a180 register set
     // (B18R5 minimal dummy: 0x0040b8c0 same size, bytes
@@ -540,14 +556,25 @@ static __declspec(noinline) void Helper0040A180B(void *sub,
     // pgno is no longer read in the dummy so a stays
     // in ecx for seed+pgno. Dummy is sole-caller
     // (0x0040b8c0); mangling unchanged.
-    int x = ((int *)sub)[0];
+    // B19R5: two extra live dummy PARAMETERS d1/d2
+    // used first (B19R4 sub-derived x local: same
+    // size, sub=esi vs orig ebx). Locals in the dummy
+    // never moved the parameter seat; live-across-
+    // calls parameters ahead of sub in allocation
+    // order should take esi/edi and seat sub=ebx, as
+    // in real 0x0040a180. Caller passes uninitialised
+    // shorts, so no setup instructions are expected,
+    // and &create below keeps create stack-passed.
+    // Dummy is sole-caller (0x0040b8c0).
+    int x = d1;
+    int y = d2;
     int eCreate = *(int *)&create;
     if (!((void **)sub)[0x28 / 4] && eCreate)
         ((void **)sub)[0x28 / 4] = Helper004047D0();
     if (*(void **)&pgno)
         Helper00407E90(sub);
     Helper00407E90((void *)&create);
-    **(void ***)&pp = (eCreate && x) ? sub : (void *)0;
+    **(void ***)&pp = (eCreate && (x ^ y)) ? sub : (void *)0;
 }
 
 struct CUnk0040B8C0 {
@@ -637,7 +664,11 @@ int __fastcall Func0040B8C0(void *a, CUnk0040B8C0 *b)
     // store there instead of seating it in pgno's
     // evaluation.
     local[0] = 0;
-    Helper0040A180B(sub, a, 0, (void **)local);
+    // B19R5: uninitialised short dummies for the
+    // dummy-side seat steering above; no setup
+    // instructions expected for garbage registers.
+    short d1, d2;
+    Helper0040A180B(sub, a, 0, (void **)local, d1, d2);
     return local[0];
 }
 
@@ -849,15 +880,20 @@ void Func00408010(void *a)
     // pointer (the reverse of B19R2) should seat
     // fn=esi first and saved=edi, call through the
     // cast still call esi. Mangling unchanged.
-    void *saved;
-    // B19R4: register hint on fn in the swapped-class
-    // context (B19R3 fn int / saved void* inert: same
-    // size, fn=edi/saved=esi vs orig fn=esi/saved=edi;
-    // register fn was R9-era, pointer-typed fn). The
-    // hint should seat fn in the first callee-saved
-    // register allocated (esi, pushed/tested first in
-    // orig) and saved in edi. Mangling unchanged.
-    register int fn = (int)g_004ED540;
+    // B19R5: fn/saved as fields of one local struct
+    // pair (B19R4 register fn in swapped-class
+    // context inert: same size, fn=edi/saved=esi vs
+    // orig fn=esi/saved=edi; declaration order, type
+    // classes and hints all closed). Field order in
+    // a struct local gives the allocator a different
+    // seating key than two scalar locals: fn first
+    // should take esi (pushed/tested first in orig)
+    // and saved edi. Mangling unchanged.
+    struct CPair00408010 {
+        int fn;
+        void *saved;
+    } pair;
+    pair.fn = (int)g_004ED540;
     // B18R13: saved declared between fn and v, assigned
     // after the call as before (B18R12 lo conversion
     // inert: same size, bytes differ). Orig seats
@@ -872,7 +908,7 @@ void Func00408010(void *a)
     // take esi (push esi / test esi first in orig)
     // and saved edi. Mangling unchanged.
     __int64 v;
-    if (!fn)
+    if (!pair.fn)
         return;
     // B18R11: saved assigned after the Helper00407390
     // call (B18R10 __int64 fn: same size, bytes differ;
@@ -889,7 +925,7 @@ void Func00408010(void *a)
     // the saved load, so converting lo to v only there
     // seats that order instead of cdq right after the call.
     int lo = Helper00407390(0);
-    saved = g_004ED544;
+    pair.saved = g_004ED544;
     v = lo;
     // B18R9: named lo/hi locals extracted from the
     // __int64 right after the call (B18R8 saved-before-
@@ -901,11 +937,11 @@ void Func00408010(void *a)
     // ebx=lo / ebp=hi in declaration order via cdq.
     g_004ED540 = 0;
     Helper00407E90(g_004ED530);
-    ((int (__cdecl *)(void *, __int64, void *))fn)(saved, v, a);
+    ((int (__cdecl *)(void *, __int64, void *))pair.fn)(pair.saved, v, a);
     Helper00407E50(g_004ED530);
-    g_004ED544 = saved;
+    g_004ED544 = pair.saved;
     g_004ED540 =
-        (int (__cdecl *)(void *, int, int, void *))fn;
+        (int (__cdecl *)(void *, int, int, void *))pair.fn;
 }
 
 // 0x00404a00 (ecx=out, amx + object on stack, plain ret: static
@@ -1020,7 +1056,17 @@ static int Func00404A00(short dummy, COut00404A00 *out,
     // form's extra seat, and *(void*volatile*)&prev
     // is the mov ecx,[esp+0x10] read-back. Mangling
     // unchanged.
-    void *prev = out;
+    // B19R5: prev as a 1-element array seeded with
+    // out, plain prev[0] read below (B19R4 scalar
+    // prev: obj 106 vs orig 102, push ecx home now
+    // materialises but an extra slot store of eax
+    // costs +4; array prev was B18R11 obj 96 in the
+    // pre-hint context, array+volatile-read B18R13
+    // obj 106). In the current hinted context the
+    // array slot should home by orig push ecx seed
+    // with mov ecx,[esp+0x10] plain read-back and no
+    // scalar double-home store. Mangling unchanged.
+    void *prev[1] = { out };
     // B19R3: register hint dropped from amxOld
     // (B19R2 str hint dropped inert: obj 106 vs orig
     // 102, +0x1 obj push ebx vs orig mov edx,[esp+8]
@@ -1050,7 +1096,6 @@ static int Func00404A00(short dummy, COut00404A00 *out,
     // frees the allocation order that double-seated the
     // prev home. Mangling unchanged.
     void *str;
-    register int result = 0;
     // B19R1: register hint on bOld too (obj 96 vs orig
     // 102, -6 = orig push ecx prev home / mov ecx,
     // [esp+0x10] read-back / pop ecx). str/result/cell
@@ -1061,6 +1106,15 @@ static int Func00404A00(short dummy, COut00404A00 *out,
     register CUnk00404A00 *bOld = b;
     register void *cell;
     void *node;
+    // B19R5: result declared+zeroed last, just
+    // before the first call (B19R4 scalar prev: obj
+    // 106 vs orig 102, result=ebx/str=ebp vs orig
+    // ebp=result zeroed before first call / ebx=str).
+    // Declaring result after str/bOld/cell/node
+    // should seat it last (ebp) with str taking ebx,
+    // xor ebp,ebp still ahead of the first call.
+    // Mangling unchanged.
+    register int result = 0;
     Helper00403100(amxOld, (int)bOld->m_8, (int *)&b);
     cell = b;
     str = Helper004047D0();
@@ -1068,7 +1122,7 @@ static int Func00404A00(short dummy, COut00404A00 *out,
                           bOld->m_c, &b);
     if (node) {
         result = (int)((CUnk00404A00 *)node)->m_c;
-        Helper004044B0(node, *(void *volatile *)&prev, cell);
+        Helper004044B0(node, prev[0], cell);
     }
     Helper0049F666(str);
     return result;
@@ -1281,7 +1335,17 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // bOld from the slot the find call then overwrites;
     // seeding b first lets b merge into that slot with
     // no store-back of edi. Mangling unchanged.
-    CUnk004056E0 *b = bParam;
+    // B19R5: b copy local dropped, bParam used
+    // directly (B19R4 both hints: obj 144 vs orig
+    // 143, bOld=esi/result=edi swapped plus an extra
+    // mov [ebp+0xc],esi store-back of the b copy into
+    // the parameter slot, partly offset by the elided
+    // mov esi,eax result copy). The parameter slot
+    // itself is orig [ebp+0xc] find out-slot; using
+    // it directly removes the store-back and should
+    // seat esi=result / edi=bOld in declaration
+    // order. Plain b was B19R2, before the R3/R4
+    // hints. Mangling unchanged.
     // B19R4: register hint on bOld as well as result
     // (B19R3 result-only hint: obj 144 vs orig 143,
     // +0x8 obj mov vs orig push edi; both hints were
@@ -1290,9 +1354,9 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // esi=result / edi=bOld with orig push esi /
     // push edi / mov edi,[ebp+0xc] order, dropping
     // the extra byte. Mangling unchanged.
-    register CUnk004056E0 *bOld = b;
-    Helper00403100(amxOld, bOld->m_8, (int *)&b);
-    Helper004031D0(b, &len.m_0);
+    register CUnk004056E0 *bOld = bParam;
+    Helper00403100(amxOld, bOld->m_8, (int *)&bParam);
+    Helper004031D0(bParam, &len.m_0);
     // B18R7: asymmetric early returns restored with a
     // direct return in the alloca branch (B18R6 single
     // exit: obj 137 vs orig 143; B18R5 early-return-0
@@ -1304,12 +1368,12 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // the common return.
     if (!len.m_0)
         return 0;
-    if (*(unsigned int *)b > 0xffffff) {
+    if (*(unsigned int *)bParam > 0xffffff) {
         char *buf = (char *)_alloca(len.m_0 + 1);
         if (buf)
             return result = Helper0049FC99(buf, bOld->m_4);
     } else {
-        result = Helper00405120(b, (int *)bOld->m_4, 1);
+        result = Helper00405120(bParam, (int *)bOld->m_4, 1);
     }
     return result;
 }
@@ -1470,8 +1534,17 @@ int Func00409D30(void *dummy, unsigned int len, char *buf)
         // should seat the first caller-saved pair
         // ecx=lo / edx=hi before both [esi+ebx]
         // stores, as in orig. Mangling unchanged.
-        register int lo = local.m_0;
+        // B19R5: declaration order swapped, hi first
+        // (B19R4 hints lo-first: same size, obj loads
+        // edx=hi before ecx=lo vs orig ecx=lo then
+        // edx=hi at +0x7f..+0x85 -- the scheduler
+        // emits the pair in reverse declaration
+        // order). Declaring hi ahead of lo should
+        // emit orig mov ecx,[esp+0xc] / mov edx,
+        // [esp+0x10] before both stores, stores still
+        // lo then hi. Mangling unchanged.
         register int hi = local.m_4;
+        register int lo = local.m_0;
         *(int *)(buf + n) = lo;
         *(int *)(buf + n + 4) = hi;
         n += 8;
@@ -1953,25 +2026,26 @@ static __declspec(noinline) void Helper0040BAA0(void *b, void *a, int size, int 
 {
     int *fp = &flag;
     void **ep = &e;
-    int x;
-    int y;
-    // R8: a tested before size (R7 size-first still gave
-    // size=ecx / a=edx at 40bc20; orig a=ecx, size=edx).
-    // First-use order steers the static register assignment,
-    // so a is touched first here.
-    if (a && size > 0) {
-        x = ((int *)a)[0];
-        y = ((int *)a)[1];
-    } else {
-        x = 0;
-        y = 0;
-    }
+    // B19R5: data pointer is a, seed x/y from b
+    // (caller-side aIn/sz aliases B19R3/R4 inert:
+    // same size, obj mov edx,ebx / mov ecx,8 vs orig
+    // mov edx,8 / mov ecx,ebx at +0x3e -- the dummy
+    // seats a=edx / size=ecx, swapped). Previously a
+    // was only the early x/y seed and b the loop data
+    // pointer, so size (loop counter) outlived a and
+    // took ecx. Mirroring real walChecksumBytes, a
+    // is the data pointer live across the whole loop
+    // and b only seeds x/y, so a should seat ecx and
+    // size edx at both 0x0040bc20 call sites. Dummy
+    // is sole-caller (0x0040bc20); mangling unchanged.
+    int x = ((int *)b)[0];
+    int y = ((int *)b)[1];
     // size as the loop counter, live across the whole loop:
     // the end-pointer form (R5) let size die at p+size and
     // the call sites pushed it (obj 159 vs orig 165, orig
     // mov edx,8 / movzx edx). A counter size must stay in a
     // register for the dummy, steering it to edx.
-    char *p = (char *)b;
+    char *p = (char *)a;
     if (*fp) {
         while (size > 0) {
             x += *(int *)p + y;

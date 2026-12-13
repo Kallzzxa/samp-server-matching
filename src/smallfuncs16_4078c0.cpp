@@ -67,46 +67,25 @@ void Func004078C0(register CUnk004078C0 *p)
     // and p ebx, and the tail merged m_28 ahead of the cmp:
     // f declared in the main path only, tail as explicit
     // goto so both year/m_28 store pairs stay duplicated.
-    if (p->m_28) {
-        return;
-    }
-    if (!p->m_2a) {
-        p->m_8 = 2000;
-        p->m_c = 1;
-        p->m_10 = 1;
-        p->m_28 = 1;
-        return;
-    }
-    int days = (int)((p->m_0 + 43200000) / 86400000);
-    int a = (int)(((double)days - g_004B6A50) * g_004B6A48);
     // Round 10: register b/d beside register f (orig
     // esi=b, edi=d, ebx=f, ebp=p; only f hinted seated
     // b/d elsewhere at the same size).  Predict same
     // size, seats flip to esi/edi.
-    register int b = days + a - a / 4 + 1525;
     // Round 11: c a plain reference alias of p's dead arg
     // slot (orig c homed [esp+0x18] = p slot, single
     // reload mov eax,[esp+0x10] after pop edi/esi before
     // the month cmp; plain c local in R10 was same-size
     // mismatch, and only the volatile alias was tried
     // before, obj 293).  Predict same size, home flips.
-    int &c = *(int *)&p;
-    c = (int)(((double)b - g_004B6A40) * g_004B6A38);
     // Round 8: c a plain local used at the tail, no volatile
     // alias of p's slot (orig c homed in the dead p arg slot
     // [esp+0x18], one shared reload mov eax,[esp+0x10] after
     // pop edi/esi before the month cmp; the volatile alias
     // forced per-branch reloads, obj 293 vs orig 287).  The
     // allocator should reuse the dead arg slot for plain c.
-    register int d = c * 36525 / 100;
-    int e = b - d;
-    register int f = (int)((double)e * g_004B6A30);
-    p->m_10 = b - (int)((double)f * g_004B6A28) - d;
     // Batch 18 R2: ternary month (orig cmp ebx,0xe / lea
     // eax,[ebx-1] / jl / lea eax,[ebx-0xd] -- both leas
     // materialized; if-form sank one lea).
-    int month = f < 14 ? f - 1 : f - 13;
-    p->m_c = month;
     // Round 12: volatile m_8/m_28 stores in both year arms
     // (orig year/m_28 store pairs and epilogues duplicated
     // at 0x4079c1 and 0x4079d0; plain stores let the
@@ -156,12 +135,44 @@ void Func004078C0(register CUnk004078C0 *p)
     // the le path), so the year/m_28 pairs +
     // epilogues duplicate (orig 0x4079c1/0x4079d0)
     // with no extra reload.  Predict 293 -> ~287.
-    if (month > 2) {
-        p->m_8 = c - 4716;
-        p->m_28 = 1;
+    // B19R5: full upstream computeYMD control flow
+    // (asymmetric volatile stores R4 inert obj 281 vs
+    // orig 287; le-only volatile c read R3 forced the
+    // duplication but overshot to 293; barriers R2
+    // inert).  Upstream date.c is if (validYMD)
+    // return; if (!validJD) { Y=2000; M=1; D=1; }
+    // else { ...; M = f<14 ? f-1 : f-13; Y = C - 4716
+    // + (M<=2); } validYMD = 1; -- a single m_28
+    // store after the if/else and an arithmetic year.
+    // Orig duplicated the year/m_28 pairs + epilogues
+    // (0x4079c1/0x4079d0, early exit jumping into the
+    // le epilogue at 0x4079dc), i.e. the compiler
+    // tail-duplicated that single store across the
+    // (month<=2) select and the !validJD arm.  Every
+    // explicit branch-arm form merged arithmetically
+    // at 281; restoring the upstream shape is the
+    // untried route.  Predict +6 toward orig 287 if
+    // tail duplication flips, inert 281 if it merges.
+    if (p->m_28) {
         return;
     }
-    *(volatile int *)&p->m_8 = c - 4715;
-    *(volatile unsigned char *)&p->m_28 = 1;
+    if (!p->m_2a) {
+        p->m_8 = 2000;
+        p->m_c = 1;
+        p->m_10 = 1;
+    } else {
+        int days = (int)((p->m_0 + 43200000) / 86400000);
+        int a = (int)(((double)days - g_004B6A50) * g_004B6A48);
+        register int b = days + a - a / 4 + 1525;
+        int &c = *(int *)&p;
+        c = (int)(((double)b - g_004B6A40) * g_004B6A38);
+        register int d = c * 36525 / 100;
+        int e = b - d;
+        register int f = (int)((double)e * g_004B6A30);
+        p->m_10 = b - (int)((double)f * g_004B6A28) - d;
+        int month = f < 14 ? f - 1 : f - 13;
+        p->m_c = month;
+        p->m_8 = c - 4716 + (month <= 2);
+    }
+    p->m_28 = 1;
 }
-

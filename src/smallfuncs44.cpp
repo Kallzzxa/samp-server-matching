@@ -421,10 +421,16 @@ struct CBit44AWriteByte {
     // Orig name byte is in dead slot esp+0x20 with lea
     // ecx into the shared push tail; a 1-byte temp may
     // land there without the pad's lea/frame cost.
-    void WriteByteName(unsigned char v)
+    // B19R5: R4 bare-uchar helper temp also inert at
+    // 1094 (+5). Orig name byte slot esp+0x20 is 0x10
+    // above the version/serial/max slot esp+0x10 --
+    // a branch-scope reason local in the caller, not a
+    // helper temp. Take it by reference so the caller's
+    // branch local gets its own slot + lea ecx into the
+    // shared push tail (expected -5).
+    void WriteByteName(unsigned char &v)
     {
-        unsigned char b = v;
-        ((CBit44A *)this)->Write((char *)&b, 8, 1);
+        ((CBit44A *)this)->Write((char *)&v, 8, 1);
     }
 };
 
@@ -550,7 +556,8 @@ void Func00497EF0(CRpc44A *arg)
         // like version/serial R11 (orig mov byte
         // [esp+0x20],2 / lea ecx / jmp push tail; the
         // plain Write duplicates the push tail, +17).
-        ((CBit44AWriteByte *)&bsOut)->WriteByteName(2);
+        unsigned char reason = 2;
+        ((CBit44AWriteByte *)&bsOut)->WriteByteName(reason);
     } else {
         // Batch 17 R8: orig hoists the sub esp,8 sender-arg
         // slot before the 661C0 result test and shares it
@@ -688,23 +695,29 @@ void Func00498340(CRpc44A *arg)
     // (orig call V57 / mov edi,[g] / mov ecx,[edi+8] /
     // mov esi,eax), instead of pid-first statement
     // order pinning pid to edi.
-    int pid;
-    CPlayer44A *player =
-        ((CNet44A *)(pool = (CPlayerPool44A *)g_004FC43844A))
-            ->m_8->Method00463D80(pid = g_0051C18C44A->V57(sender));
+    // B19R5: R4 nested-expression also inert (same 4
+    // diff bytes). Plain game/pid locals with register
+    // hints, game declared first but assigned after the
+    // V57 (orig mov edi,[g] / mov ecx,[edi+8] / mov
+    // esi,eax); hints may seat game in pool's dead edi
+    // and pid in sender's dead esi. No size change.
+    register CNet44A *game;
+    register int pid = g_0051C18C44A->V57(sender);
+    game = g_004FC43844A;
+    CPlayer44A *player = game->m_8->Method00463D80(pid);
     // Batch 18 R5: gamemode slot store after the player
     // test (orig test ebx / mov eax,[edi] / store / jz;
     // store before the test rotated game/pid regs).
     if (!player) {
         return;
     }
-    f.gamemode = ((CNet44A *)pool)->m_0;
+    f.gamemode = game->m_0;
     // Batch 18 R11: filter born into game's own local
     // (orig mov edi,[edi+4], filter reuses game edi;
     // a separate filter local competed for esi/ebx).
-    // B19R3: filter into pool's variable too (see above).
-    pool = (CPlayerPool44A *)((CNet44A *)pool)->m_4;
-    CFilter44A *filter = (CFilter44A *)pool;
+    // B19R5: filter into game's variable (see above).
+    game = (CNet44A *)game->m_4;
+    CFilter44A *filter = (CFilter44A *)game;
     // Batch 18 R9: separate pid16 (orig movzx esi,si
     // after the filter load, pid full-width for the
     // 63D80 push; in-place truncation reused pid's reg
@@ -844,6 +857,12 @@ writeOk:
     }
 }
 
+// B19R5: identity helper -- a volatile deref compared
+// directly still emits cmp-mem (the cmp IS the volatile
+// access); passing it through an inlined identity forces
+// the load into eax for cmp eax,imm / cmp eax,reg.
+static __forceinline int IdInt44A(int v) { return v; }
+
 // ---- 0x00498ea0 (RPC: set player name) ----
 // Round 2: round 1 proved declaration order does NOT move buf/bs
 // (bs low at esp+0x18, buf high at esp+0x130 in both orders; the
@@ -953,7 +972,10 @@ void Func00498EA0(CRpc44A *arg)
     // vs orig mov eax,[ecx+0x5e] / cmp eax,1, +2).
     // Volatile read forces the load into eax without a
     // named local keeping eax live past the cmp.
-    if (*(volatile int *)&g_004FC43844A->m_5e != 1) {
+    // B19R5: R4 volatile deref still cmp-mem (cmp is a
+    // valid volatile access). Identity-helper pass
+    // forces mov eax,[ecx+0x5e] / cmp eax,1 (+2 = delta).
+    if (IdInt44A(*(volatile int *)&g_004FC43844A->m_5e) != 1) {
         return;
     }
     // Batch 18 R4: id born by initializer at the V57
@@ -1125,8 +1147,13 @@ void Func00499090(CRpc44A *arg)
     // still). Register hints on i/id to steer the
     // callee-saved picks (orig id reuses sender's dead
     // ebx, tick/i take ebp); no size change expected.
-    register int i;
+    // B19R5: R4 hints inert (same 4 diff bytes, id=ebp
+    // tick=ebx). Swap hint declaration order: id born
+    // first (orig mov ebx,eax after the g test, tick
+    // mov ebp,eax), i declared after id so the second
+    // callee-saved pick (ebp) goes to tick/i.
     register int id = g_0051C18C44A->V57(sw.sender);
+    register int i;
     if (!g_004FC43844A) {
         return;
     }
@@ -2298,7 +2325,11 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // Volatile guard read forces mov eax,[esi+0xc1] /
     // cmp eax,edi (+2 = the whole delta); bottom test
     // stays plain as orig.
-    if (*(volatile int *)&m_c1 > i) {
+    // B19R5: R4 volatile deref still cmp-mem (728, -2;
+    // cmp is a valid volatile access, cf. 0x498ea0).
+    // Identity-helper pass forces mov eax,[esi+0xc1] /
+    // cmp eax,edi / jle (+2 = the whole delta).
+    if (IdInt44A(*(volatile int *)&m_c1) > i) {
         do {
             Wrap0049DD70(i, &bs);
             i++;
@@ -3994,9 +4025,17 @@ extern int __fastcall Helper004A2AB644D(char **out, int code, void *loc,
 // does not force that. Top-level volatile pointer
 // params for loc/tm/tim instead (PAU->RAU each),
 // tim pointee back to plain.
-int Func004A2D1C44D(CWinLoc44D *volatile loc, int type,
-                    CTm44D *volatile tm, char **outParam,
-                    unsigned int *countParam,
+// B19R5: R4 top-volatile loc/tm/tim moved 1110->1122
+// (orig 1139, -17). Escalate the same dose to the
+// remaining params: orig reloads type [ebp+0xc],
+// out [ebp+0x14] (esi manual entry) and count
+// [ebp+0x18] (edi) from their slots too. Volatile
+// type/outParam/countParam (type scalar unmangled;
+// count int*volatile plain PAI per R5 evidence;
+// out char**volatile mangling to verify from CI).
+int Func004A2D1C44D(CWinLoc44D *volatile loc, volatile int type,
+                    CTm44D *volatile tm, char **volatile outParam,
+                    unsigned int *volatile countParam,
                     CTimInfo44D *volatile tim)
 {
     // Batch 17 R4: orig format pick is a switch (sub/dec test
@@ -4462,8 +4501,12 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
             }
             goto expCheck;
         case 4:              // fraction digits
-            valid = 1;
-            fracFlag = 1;
+            // B19R5: chained assignment (orig xor eax /
+            // inc eax / mov [valid],eax / mov [fracFlag],
+            // eax shared-1 form; separate =1 stores emit
+            // immediate stores). R4 register-state inert
+            // at 1021 (-7); this reshapes the case-4 head.
+            valid = fracFlag = 1;
             if (ndigits == 0) {
                 while (c == '0') {
                     exp10--;

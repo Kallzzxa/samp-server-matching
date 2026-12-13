@@ -114,8 +114,17 @@ int Func00401A00(void *amx, int v, char *out)
     // test ebx; plain claimants seated by use may let
     // the allocator materialize lo=0 as mov edi,0 in
     // the dec->js gap reusing dec flags).
-    int lo = 0;
-    int hi = count - 1;
+    // B19R5: upstream decl shape register lo,hi,mid with
+    // assignments hi=count-1 then lo=0 + structured while
+    // below (decl-init lo/hi + goto R4 obj 118 vs orig
+    // 121, xor edi hoisted; mid claimant born at top and
+    // lo assignment sequenced after the hi decrement may
+    // materialize mov edi,0 in the dec->js gap, +3).
+    register int lo;
+    register int hi;
+    register int mid;
+    hi = count - 1;
+    lo = 0;
     // B18R11: split decrement statement + explicit hi>=0
     // guard, lo=0 sequenced between them in program order
     // (orig dec ebx / mov edi,0 / js: lo materialized with
@@ -146,11 +155,7 @@ int Func00401A00(void *amx, int v, char *out)
     // orig 121 with every structured form hoisting xor
     // edi,edi + test ebx,ebx; a goto entry guard makes
     // the lo materialization a block-boundary value).
-    if (hi < 0)
-        goto done;
-    {
-        int mid;
-    loop:
+    while (lo <= hi) {
         mid = (hi + lo) / 2;
         Helper00401970(amx, mid, out, &count);
         if (count > v)
@@ -159,10 +164,7 @@ int Func00401A00(void *amx, int v, char *out)
             return 0;
         else
             lo = mid + 1;
-        if (lo <= hi)
-            goto loop;
     }
-done:
     *out = 0;
     return 0x13;
 }
@@ -260,7 +262,14 @@ int Func00403550(register int *cells, register int *len)
         // if+do-while before R5 scheduled the bottom
         // adds/dec differently, same size).
         while (i > 0) {
-            Helper00403420((char *)buf, &end, 10, *cells);
+            // B19R5: in-loop named temps e before b (volatile
+            // buf R4 inert, obj lea ecx,&end / lea edx,buf vs
+            // orig lea eax,&end / lea ecx,buf at +0x38; e/b
+            // claimants born in-loop in arg-reverse order may
+            // seat &end=EAX and buf=ECX for the pushes).
+            register char **e = &end;
+            register char *b = (char *)buf;
+            Helper00403420(b, e, 10, *cells);
             total += end - (char *)buf;
             cells++;
             i--;
@@ -623,8 +632,13 @@ int Func0040E030(CUnk0040E030 *volatile p,
     // vs orig inner=ECX/mutex=EDX/push ebp at +0x5;
     // a reference claimant may pin the inner base to
     // ECX and push the mutex load to EDX).
-    CInner0040E030 &inner = *a->m_0;
-    void *mutex = inner.m_44;
+    // B19R5: register mutex direct chain, no inner
+    // reference (reference inner R4 inert, obj inner=EAX/
+    // mutex=ECX/push edi early vs orig inner=ECX/mutex=
+    // EDX/push ebp at +0x5; removing the inner claimant
+    // and register-hinting mutex may seat the chain
+    // a=EAX, inner=ECX, mutex=EDX as orig).
+    register void *mutex = a->m_0->m_44;
     register CUnk0040E030 *pp = p;
     register int i;
     Helper00407E50(mutex);
@@ -681,12 +695,14 @@ struct CUnk0040E530 {
     CUnk0040E530 *m_c;
 };
 
-// B19R4: top-level volatile p (guard form R3 inert,
-// obj test esi/jnz + xor sunk to exit vs orig xor
-// eax,eax / test esi / jz at +0x5; the volatile read
-// sequencing the test may materialize return-0 in
-// EAX ahead of it). Mangling PAU -> RAU (row in report).
-int Func0040E530(CUnk0040E530 *volatile p, register int v)
+// B19R5: REVERT B19R4 volatile p (overshoot obj 77 vs
+// orig 74; guard form R3 was same-size with xor sunk to
+// exit vs orig xor eax,eax / test esi / jz at +0x5).
+// Plain p + register pp alias after the guard kept:
+// pp claimant combo with plain p was never tried and
+// may seat p=ESI with xor ahead of the test. Mangling
+// RAU -> PAU (exact row in report).
+int Func0040E530(CUnk0040E530 *p, register int v)
 {
     // B18R9: register params (orig push esi / mov esi,p /
     // xor eax,eax / test esi, then push ebx / mov ebx,v /
@@ -1308,20 +1324,23 @@ char *CUnk0044EF80::Wrap(char flag)
         // into the word load/store gap when dst was
         // declared after the strcat).
         register char *dst = g_buf0044EF80;
-        // B19R2: strcat through dst, not g_buf (dst-seat
-        // before strcat R1 inert; obj mov cx,[":" word] /
-        // mov eax,g_buf / mov [edi],cx vs orig mov ax,
-        // [word] / mov [edi],ax / mov eax,g_buf -- g_buf
-        // constant in the strcat may reserve EAX for the
-        // strlen seat, dst form frees AX for the word).
-        strcat(dst, ":");
-        // B19R4: port local read between strcat and
-        // strlen (register len R3 inert, obj mov cx,
-        // [":" word] / mov eax,g_buf hoisted / mov
-        // [edi],cx vs orig mov ax,[word] / mov [edi],ax
-        // / mov eax,g_buf at +0x39; an intervening m_4
-        // read claimant may break the eax seat hoist
-        // and free AX for the word store).
+        // B19R5: manual volatile-pointee scan + register
+        // word store instead of strcat intrinsic (port
+        // local R4 inert, obj mov cx,[":" word] / mov
+        // eax,g_buf hoisted / mov [edi],cx vs orig mov
+        // ax,[word] / mov [edi],ax / mov eax,g_buf at
+        // +0x39; strcat reserves EAX for the strlen seat
+        // ahead of the word store -- a manual scan with
+        // w claimant may load/store via AX first, and
+        // volatile pointee reads block the CSE that
+        // dropped the strlen loop in B18R7/R8).
+        {
+            register volatile char *end = dst - 1;
+            while (end[1])
+                end++;
+            register unsigned short w = g_w0044EF80;
+            *(volatile unsigned short *)end = w;
+        }
         int port = m_4;
         // B18R11: dst pointer local instead of a len
         // integer (orig strlen loop sub eax,edx / movzx
@@ -2014,7 +2033,14 @@ void CUnk0045C490::Wrap(void *data, int a, int b, int c, unsigned char flag)
         // slot],eax; register q stored the slot first
         // at +0x52 -- plain q may seat edi for the copy
         // before the p store).
-        void *q = m_728.Method0045BD60();
+        // B19R5: register q with p=q after the copy
+        // (plain q + late p=q R4 inert, obj mov ecx,0x10 /
+        // mov [flag slot],eax before mov edi,eax at +0x54
+        // vs orig mov edi,eax / mov [flag slot],eax / mov
+        // ecx,0x10; register q was only tried with early
+        // p=q -- the claimant may seat EDI as copy dst
+        // before the p-slot store and ecx load).
+        register void *q = m_728.Method0045BD60();
         // B19R4: p=q moved after the block copy below
         // (struct-assign copy R3 inert, obj mov [flag
         // slot],eax before mov edi,eax at +0x52 vs orig
@@ -2168,8 +2194,15 @@ void CUnk0045DEF0::Wrap(CArg0045DEF0 *volatile arg)
     // orig push ebx / mov ebx,arg / push esi / mov
     // esi,ecx; self claimant first may seat this=ESI
     // and leave EBX for a).
-    register CUnk0045DEF0 *self = this;
+    // B19R5: a claimant BEFORE self in current context
+    // (self-before-a + claimant reduction R2-R4 inert,
+    // obj push esi/edi, a=EDI vs orig push ebx / mov
+    // ebx,arg / push esi / mov esi,ecx at +0x0; a-first
+    // was only tried pre-volatile-arg/with index ref --
+    // first claimant may seat a=EBX, self=ESI, and
+    // plain tmp=EDI in the alloc arm as orig).
     register CArg0045DEF0 *a = arg;
+    register CUnk0045DEF0 *self = this;
     // B18R10: REVERT B18R9 register byte index (obj 144 vs
     // orig 135, +9 regression). Index bound by reference
     // instead: reads go through a->m_10 each use (orig

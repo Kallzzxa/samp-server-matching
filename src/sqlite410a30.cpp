@@ -106,7 +106,13 @@ static int Func00410A30_37C(const char *volatile z,
     // cl,4 hoisted). Upstream for-loop/if-else shapes
     // verbatim below, zz/CT37C/token names kept,
     // volatile-z + register zz seating dose kept.
-    register const char *zz = z;
+    // B19R5: plain zz alias, register dose dropped
+    // (R4 upstream body overshot 1726->1694 vs orig
+    // 1710: seating now too good vs orig z=ebx/
+    // token=ebp/c=esi with reloads). Halving the
+    // seating dose (volatile z kept) should worsen
+    // zz/i/c allocation back toward orig, +bytes.
+    const char *zz = z;
     int i, c;
     switch ((unsigned char)zz[0]) {
     case ' ': case '\t': case '\n': case '\f': case '\r':

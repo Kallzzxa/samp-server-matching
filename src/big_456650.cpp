@@ -462,7 +462,7 @@ extern CSocketB5 g_004F6331;
 // causes.  Mangling PBD -> RBD, row in report.
 void __stdcall ProcessNetworkPacket(
                                     volatile unsigned int binaryAddress,
-                                    unsigned short port,
+                                    volatile unsigned short port,
                                     const char *data,
                                     int length, CRakB5 *rakPeer)
 {
@@ -477,10 +477,24 @@ void __stdcall ProcessNetworkPacket(
     // seating (register hint alone R2 inert).
     // Top-level volatile unsigned int not mangled.
     register unsigned int ba = binaryAddress;
+    // B19R5: volatile port + register alias (R4
+    // volatile ba moved 2997 -> 2995 vs orig 2989;
+    // volatile data R3 hurt +1, register data/ba
+    // hints inert). Orig loads port cx in the
+    // prologue, stores it to the systemAddress
+    // slot, and every SendTo site pushes that
+    // disp8 slot; obj reloads the port parameter
+    // disp32 at the SendTo sites. One volatile
+    // read into portAlias, used for systemAddress
+    // .m_4 and all four SendTo calls, should seat
+    // port like ba and drop the disp32 reloads
+    // toward -6. Top-level volatile unsigned
+    // short is not mangled; no units.csv change.
+    register unsigned short portAlias = port;
     register const char *dataPtr = data;
     CIdB5 systemAddress;
     systemAddress.m_0 = ba;
-    systemAddress.m_4 = port;
+    systemAddress.m_4 = portAlias;
     // Round 4: buffer+flag as one struct local. Orig packs
     // buffer[esp+0x18..0x1e]+flag[0x1f] in a single 8-byte
     // slot (frame 0x35c); separate locals gave flag 0x1a/
@@ -525,7 +539,7 @@ void __stdcall ProcessNetworkPacket(
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V07(buffer, 16, systemAddress);
         g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
-                          ba, port);
+                          ba, portAlias);
         return;
     }
 
@@ -631,7 +645,7 @@ void __stdcall ProcessNetworkPacket(
                 *(unsigned short *)(buffer + 1) =
                     (unsigned short)(ba ^ g_004FC474);
                 g_004F6331.SendTo(rakPeer->m_c18, buffer, 3,
-                                  ba, port);
+                                  ba, portAlias);
                 return;
             }
         }
@@ -689,7 +703,7 @@ void __stdcall ProcessNetworkPacket(
                 buffer[0] = 0x1d;
                 buffer[1] = 0;
                 g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
-                                  ba, port);
+                                  ba, portAlias);
             }
         } else {
             if (rakPeer->Method004507C0(ba) > 0x1e) {
@@ -733,7 +747,7 @@ void __stdcall ProcessNetworkPacket(
             }
             buffer[1] = 0;
             g_004F6331.SendTo(rakPeer->m_c18, buffer, 2,
-                              ba, port);
+                              ba, portAlias);
             return;
         }
     }

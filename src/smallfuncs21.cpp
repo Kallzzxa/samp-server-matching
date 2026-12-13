@@ -309,11 +309,22 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
     // own -1 tail after pop edi/ebx; B18R2 nested form
     // obj 168 vs orig 161 = one duplicated 7-byte -1
     // tail). Scan body unchanged.
-    if (id.Equal(&g_id004CAC3C))
-        goto fail;
-    if (!flag)
-        goto scan;
-    {
+    // B19R5: genuine if/else nesting instead of
+    // goto scan/fail (obj 165 vs orig 161; R4 shaped
+    // dummy Get inert).  CI hex: obj lays the scan
+    // block first (fallthrough after the flag test)
+    // and the flag block last, with a 7-byte align
+    // pad at the scan head and i/offset in edi/ebx;
+    // orig lays flag first, shared -1, then scan
+    // with a 2-byte pad and i/offset in ebx/edi.
+    // The goto form lets VC pick that layout; the
+    // if/else form should lay the flag arm
+    // fallthrough and the scan arm out of line,
+    // shrinking the pad toward orig.  Scan keeps
+    // its own -1, the outer return is the shared
+    // fail tail.
+    if (!id.Equal(&g_id004CAC3C)) {
+    if (flag) {
         // B18R9: reference alias for the sub-object
         // (obj 165 vs orig 161; orig add esi,0x340
         // once, mov ecx,esi for both the Wrap and Get
@@ -381,13 +392,10 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
         int idx = ((CUnk00452300 *)((char *)this + 0x340))
             ->Wrap(&id, (bool *)&flag);
         if (!flag)
-            goto fail;
+            return -1;
         return ((CUnk00452300 *)((char *)this + 0x340))
             ->Get(idx)->m_8;
-    }
-fail:
-    return -1;
-scan:
+    } else {
     // Batch 17 r9: scan block after the shared return -1
     // via goto, base local inside the loop (orig push
     // ebx/edi only in the scan block, cmp word [esi+8],bx /
@@ -423,6 +431,9 @@ scan:
             (CElem004538A0 *)((char *)m_33c + offset);
         if (e->m_0 && e->m_1.Equal(&id))
             return i;
+    }
+    return -1;
+    }
     }
     }
     return -1;
@@ -707,7 +718,14 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
     // value is a returned pointer, not a multiply
     // the caller can strength-reduce, so the scaled
     // lea with zero displacement should survive).
-    o->m_30 = Scale0045C3D0(size);
+    // B19R5: volatile read of size at the scale
+    // site only (obj 151 vs orig 153; R4 helper
+    // inert and obj already emits lea ecx,[esi*8+0]
+    // -- the -2 is the size reload: orig mov
+    // esi,[esp+0x1c] reloads size after the memcpy
+    // clobbered esi, obj mov esi,eax reuses a copy.
+    // A volatile read forces the slot reload, +2).
+    o->m_30 = Scale0045C3D0(*(volatile int *)&size);
     int uu = unused;
     o->m_28 = 0;
     o->m_2c = 0;
@@ -962,7 +980,20 @@ CUnk00463450::CUnk00463450()
     // Literal-zero stores let each zero materialise
     // separately; one named zero live across the
     // whole ctor should seat ebx as in orig).
-    register int zero = 0;
+    // B19R5: named zero local dropped, literal
+    // zeros below (R4 placement form: frame 0xc
+    // achieved but obj 161 vs orig 163 -- CI hex
+    // shows placement lost the new-expression
+    // trylevel byte stores and the val store-back,
+    // and zero seated in edi with pushes esi/edi
+    // vs orig xor ebx,ebx / pushes ebx/esi.  With
+    // separate val/key locals (R3) plus literal
+    // zeros there is no zero home and no pair
+    // struct, so the new-expression temp should
+    // share the frame at 0xc while restoring the
+    // trylevel stores, val store-back and the
+    // hoisted ebx zero.  EH funclet 0x4b1300 to
+    // watch: new-expression EH is the orig shape).
     // B18R14: both zero stores as commas in the
     // Helper arguments (same-size diff; orig lea
     // eax val push / lea ecx key push / trylevel=
@@ -970,8 +1001,8 @@ CUnk00463450::CUnk00463450()
     // zero statements R13 scheduled ahead of the
     // pushes; comma stores are part of the call
     // setup and sink after both pushes).
-    Helper00462DE0((val = (CObj00463450 *)zero, (int *)&val),
-                   (key = zero, &key));
+    Helper00462DE0((val = (CObj00463450 *)0, (int *)&val),
+                   (key = 0, &key));
     // B18R7: typed obj local over the pair/union frame
     // (same-size diff; orig raw allocation stored into
     // the val slot, ctor on eax, push g_obj / mov ecx,
@@ -1030,8 +1061,7 @@ CUnk00463450::CUnk00463450()
     // not, the zero local's home is.  EH risk:
     // placement form may drop the delete-on-throw
     // trylevel shape; funclets to watch in CI).
-    val = (CObj00463450 *)operator new(sizeof(CObj00463450));
-    (new (val) CObj00463450)
+    (val = new CObj00463450)
     // B18R11: val store as comma in the Method
     // argument, obj local kept (same-size diff;
     // orig push g_obj / mov ecx,eax / trylevel=0 /
@@ -1050,7 +1080,7 @@ CUnk00463450::CUnk00463450()
     // The separate statement scheduled it ahead of
     // the pushes; right-to-left argument evaluation
     // pushes &val first, then evaluates the comma).
-    Method004633B0((key = zero, &key), (int *)&val);
+    Method004633B0((key = 0, &key), (int *)&val);
 }
 
 // 0x004636c0 (ctor: member subobject ctor at +0)
@@ -1174,16 +1204,31 @@ struct CUnk00465320 {
 // the ebx zero as in orig instead of flattening.
 // Risk: if forceinline does not inline, Wrap
 // collapses to a call and this symbol is emitted).
-__forceinline void CUnk00465320::Clear00465320(int i, int j)
+// B19R5: register hints on both counters plus a
+// named register zero stored everywhere (obj 73
+// vs orig 92; R4 forceinline param counters
+// inert).  CI hex: obj already has the exact
+// loop structure but seats zero=esi, outer=edi,
+// cursor=ecx (this mutated), inner=edx, pushes
+// esi/edi only, 1-byte align pad; orig seats
+// zero=ebx, outer=ebp, cursor=esi, inner=edi,
+// this copied to eax, pushes ebx/ebp/esi/edi,
+// jmp over a 12-byte align pad -- the whole +19.
+// Boosting i/j/zero priority should claim the
+// callee-saved set (ebx/ebp/esi/edi) and the
+// pads that come with that block layout.
+__forceinline void CUnk00465320::Clear00465320(register int i,
+                                               register int j)
 {
+    register int zero = 0;
     for (; i < 2000; i++) {
-        m_a[i] = 0;
-        m_b[i] = 0;
-        m_c[i] = 0;
+        m_a[i] = zero;
+        m_b[i] = zero;
+        m_c[i] = zero;
         int *p = &m_w[0][i];
         do {
-            p[0] = 0;
-            p[2002000] = 0;
+            p[0] = zero;
+            p[2002000] = zero;
             p += 2000;
         } while (--j);
         j = 1000;

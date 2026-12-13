@@ -873,7 +873,22 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     for (cur = 1; cur != optimumEndIndex; cur++) {
         unsigned int newLen;
         unsigned int numFastBytes;
-        unsigned int litPrice;
+        /* B19R5: volatile litPrice (ascending init
+         * loop B19R4 inert, 4539 vs orig 4548, -9;
+         * volatile family: price/lenMain/numPairs
+         * kept, repMax pair regressed, matchPrice/
+         * repMatchPrice/matchByte inert). litPrice
+         * is the smallest undosed slot candidate:
+         * one store per main-loop iteration, one
+         * read in the rep+char path across the
+         * price-helper calls, where obj can hold
+         * it in a callee-saved register; orig keeps
+         * the saved literal price slot-resident.
+         * Expected +3..+12 bracketing 4548; risk
+         * inert (already slotted) or freed register
+         * tightens elsewhere. No cast needed: both
+         * mentions are plain arithmetic. */
+        volatile unsigned int litPrice;
         unsigned int posState110;
         unsigned short *isMatchProb;
 

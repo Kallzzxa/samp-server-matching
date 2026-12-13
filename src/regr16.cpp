@@ -333,13 +333,23 @@ void *Func00409340(unsigned short *volatile s)
     // call and str in the next seat EBP, with the
     // volatile read hoisted into the prolog
     // interleave.  Mangling unchanged (RAG).
-    register int len;
-    register void *buf;
-    register int cp;
+    // B19R5: matched-twin 92d0 declaration order
+    // (register str first, plain buf/cp/len) plus a
+    // size temp giving len an extra use (orig
+    // str=ebp prolog load, len=ebx, cp=esi, buf=edi;
+    // R4 str-after-GetACP inert, str=ebx/len=ebp,
+    // and twin order alone seated str=ebx in R8 --
+    // len's use count, not declaration order, is the
+    // untried seat-priority lever; size coalesces
+    // into len, same ops/size).
+    register unsigned short *str = s;
+    void *buf;
+    int cp;
+    int len;
     cp = Import004B205C() == 0;
-    unsigned short *str = s;
     len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
-    buf = Helper0049F654(len);
+    unsigned int size = (unsigned int)len;
+    buf = Helper0049F654(size);
     if (!buf) {
         return 0;
     }

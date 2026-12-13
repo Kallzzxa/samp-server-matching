@@ -806,22 +806,26 @@ void *Func0040AE90(void *p_)
     // =p early and drops the mov ecx,esi.  Naming prev
     // before p=cur and storing cur->m_c after *pp=next
     // forces the ecx copy and the delayed store.
-    // B19R4: register hint on prev (R3 named temps
-    // reached exact size 96; only diff +0x33 order:
-    // orig mov EDX,[EAX+8] / mov ECX,ESI (prev=p) /
-    // lea EDI,[EAX+8] (nextp), obj lea EDI before
-    // mov ECX,ESI). The hint should seat prev in
-    // ECX at its definition, ahead of the nextp lea,
-    // restoring orig instruction order at same size.
+    // B19R5: nextp as a reference alias (dose: R4
+    // register prev inert, exact size 96, only diff
+    // +0x33 order: orig mov EDX,[EAX+8] / mov
+    // ECX,ESI (prev=p) / lea EDI,[EAX+8] (nextp),
+    // obj lea EDI before mov ECX,ESI).  A pointer
+    // nextp is a free-standing lea the scheduler
+    // hoists ahead of the prev copy; a reference
+    // binding ties the lea to the later nextp
+    // store, so it should schedule after prev's
+    // definition in declaration order, restoring
+    // orig instruction order at the same size.
     while (*pp) {
         CNode0040AE30 *cur = *pp;
         CNode0040AE30 *next = cur->m_8;
         register CNode0040AE30 *prev = p;
-        CNode0040AE30 **nextp = &cur->m_8;
+        CNode0040AE30 *&nextp = cur->m_8;
         p = cur;
         *pp = next;
         cur->m_c = prev;
-        *nextp = (CNode0040AE30 *)Func0040AE30(
+        nextp = (CNode0040AE30 *)Func0040AE30(
             (CNode0040AE30 *)pp, i);
         i++;
     }

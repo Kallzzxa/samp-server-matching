@@ -368,9 +368,21 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
     // declaration steers err to ebp and reg to ebx; the
     // volatile count cannot claim ebx and its home store
     // sinks past the test.  Predict -2 toward orig 143.
-    register int err;
-    register void *reg = s;
-    CInner00401BA0 *inner = ((CUnk00401BA0 *)reg)->m_0;
+    // B19R5: reg variable dropped, s/list params used
+    // directly and err plain (B19R4 err-first register
+    // regressed 145->159 vs orig 143, obj sub esp,8 /
+    // err imm-stored to a frame slot / count=ebx; orig
+    // push ecx/ebx, ebx=s then ebx=list preserved across
+    // the loop, ebp=err xor after idiv, esi=inner,
+    // edi=p, count homed in the push-ecx slot).  The
+    // one-reg-variable model lets the compiler
+    // rematerialise list from its slot and free ebx for
+    // count; using the list param itself in the loop
+    // (null test + call arg) seats list=ebx, leaving
+    // ebp for plain err and s reloaded only at the tail
+    // or.  Predict -16 toward orig 143.
+    int err;
+    CInner00401BA0 *inner = s->m_0;
     char *p = (char *)inner + inner->m_24;
     // Round 8: stride read from the field at every use, no
     // named copy (orig cx=[esi+0xa] before the idiv, cmp cx,8
@@ -400,12 +412,11 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
         // orig; err-first may still flip err/reg to
         // ebp/ebx.  Predict -19 to ~145, possibly 143.
         int count = n;
-        reg = list;
         do {
             if (!*(int *)p) {
                 char *name;
                 int r;
-                if (!reg)
+                if (!list)
                     goto seterr;
                 if (stride == 8) {
                     name = (char *)inner + *(int *)(p + 4);
@@ -429,7 +440,7 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
                 // add esp,8; the int dummy1 forced an extra
                 // eax setup, obj 147 vs orig 143).
                 r = (int)Helper00401B20(arg, stride, name,
-                                        (char **)reg, arg);
+                                        (char **)list, arg);
                 if (!r)
                     goto seterr;
                 *(int *)p = r;
@@ -443,9 +454,8 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
         } while (--count);
         if (err)
             return err;
-        reg = s;
     }
-    ((CUnk00401BA0 *)reg)->m_28 |= 0x1000;
+    s->m_28 |= 0x1000;
     return err;
 }
 
@@ -764,9 +774,24 @@ int Func00401710(void *amx, char *volatile name, int *volatile out)
     // scheduler sinks its zeroing between dec and js in
     // the flag-preserving mov form, and the while test
     // seats hi/lo in orig order.  Predict +9 to 178.
+    // B19R5: hi formed/dec'd FIRST, lo zeroed second,
+    // explicit hi<0 guard + do-while bottom test
+    // (B19R4 volatile name inert obj 169 vs orig 178;
+    // obj hi=ebp/lo=ebx xor ebx,ebx, no lea pad; orig
+    // mov ebx,[count] / dec ebx / mov ebp,0 / js fail,
+    // cmp ebp,ebx / jle bottom, lea ebx,[ebx] pad
+    // before the strcmp loop = the missing 9: +3 entry,
+    // +6 pad).  First-assigned hi claims ebx, lo=0
+    // sinks between dec and js as flag-preserving
+    // mov ebp,0, and the shifted strcmp loop head
+    // should attract the alignment pad.  Volatile
+    // name/out kept.  Predict +9 toward orig 178.
+    hi = count;
+    hi--;
     lo = 0;
-    hi = count - 1;
-    while (lo <= hi) {
+    if (hi < 0)
+        goto fail;
+    do {
         mid = (hi + lo) / 2;
         Helper004016B0(amx, mid, buf);
         {
@@ -779,7 +804,7 @@ int Func00401710(void *amx, char *volatile name, int *volatile out)
                 goto success;
             }
         }
-    }
+    } while (lo <= hi);
 fail:
     // B19R2: volatile-pointee stores COMBINED with the
     // B19R1 volatile out param (each alone inert obj 169
@@ -914,8 +939,16 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
     // loop and dropped its tail reload, obj 180 vs 187).
     register char *base = s->m_40;
     int total = s->m_3c->m_18;
-    ptr = base + s->m_c + count * 2;
+    // B19R5: b loaded BEFORE ptr is formed (obj entry
+    // add/lea ptr, movzx edx,b, early b home store,
+    // push edi late; orig push esi / movzx edi,b /
+    // lea esi,ptr / lea edx,i / test / push edi /
+    // b+start home stores after the test).  Source
+    // order b-then-ptr should schedule the movzx and
+    // push sequence as orig.  Same size expected,
+    // entry bytes flip.
     b = s->m_5;
+    ptr = base + s->m_c + count * 2;
     int i = count - 1;
     start = total;
     if (i >= 0) {
@@ -937,11 +970,25 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
             // B19R2 direct form at 191 was only +4 over).
             // Dose halved at the tail below instead:
             // s/count tail reads plain.  Predict ~187.
-            total -= sizes[i];
+            // B19R5: sizes cached in a PLAIN local once
+            // per iteration (obj 191 vs orig 187 reloads
+            // the volatile sizes param before BOTH
+            // sizes[i] reads, mov ecx,[esp+0x2c] x2;
+            // orig mov edi,[esp+0x2c] once, movzx ecx,
+            // [edi+edx*2] twice = the +4).  B19R3
+            // register sz overshot down to 176 (claimed
+            // a callee-saved seat, dropped ptr home/pad);
+            // a plain in-loop local should seat in edi
+            // for the iteration only, reloaded from the
+            // volatile param each time, volatile pointee
+            // keeping both movzx loads.  Predict -4
+            // toward orig 187.
+            volatile unsigned short *sz = sizes;
+            total -= sz[i];
             ptr -= 2;
             ptr[0] = (char)(total >> 8);
             ptr[1] = (char)total;
-            memcpy(base + total, srcs[i], sizes[i]);
+            memcpy(base + total, srcs[i], sz[i]);
         } while (--i >= 0);
     }
     // Batch 18 R3: tail reads the count parameter slot
@@ -1192,7 +1239,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // [esp+0x10] around the rep-movs, node=ebx --
     // register hint may flip the seats and drop the
     // lea esp pads).  Predict -3 toward orig 228.
-    register int remaining = len;
+    int remaining = len;
     // Batch 18 R3: dest2 aliases dest's own slot (orig
     // dest homed/updated in [esp+0x1c] = dest slot,
     // len reloaded at tail for offset+len; R2 aliasing
@@ -1242,7 +1289,19 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // __allrem call site, correct relocation.
     // Predict -14 back to ~231, register remaining
     // above for the last -3.
-    int rem = (int)(offset % 0x3fc);
+    // B19R5: rem a VOLATILE local, remaining plain
+    // (B19R4 register remaining inert obj 231 vs orig
+    // 228: hoisted plain rem claims esi through the
+    // walk, node=eax/remaining=ebx, two 7-byte lea esp
+    // pads in the copy loop; orig node=ebx,
+    // remaining=edi homed, rem=esi only after the join
+    // modulo, one 3-byte lea ecx pad).  A volatile rem
+    // homes in its slot during the walk and reloads at
+    // the copy loop, freeing esi for offset-hi and
+    // letting node/remaining take ebx/edi; plain
+    // remaining homes/reloads around rep movs as orig.
+    // Predict seats flip, pads drop, -3 toward 228.
+    volatile int rem = (int)(offset % 0x3fc);
     if (p->m_18 == offset && offset) {
         node = p->m_20;
         goto have_node;
@@ -1281,9 +1340,14 @@ loop:
         // vs orig 228 -- register n now claims a
         // callee-saved seat/home the orig never pays).
         // Predict -3 toward orig.
-        register int avail = 0x3fc - rem;
+        // B19R5: volatile rem read once into a plain
+        // cache per iteration (orig rem=esi consumed
+        // for avail and the memcpy source lea; two
+        // volatile reads would add a slot load).
+        int r = rem;
+        register int avail = 0x3fc - r;
         int n = remaining < avail ? remaining : avail;
-        memcpy(dest, (char *)node + 4 + rem, n);
+        memcpy(dest, (char *)node + 4 + r, n);
         dest += n;
         remaining -= avail;
         rem = 0;
@@ -1462,16 +1526,26 @@ __int64 Func0040D280(double d)
     // hi<<32 return the middle block is just xor
     // eax,eax with edx=hi already materialised.
     // Predict same size 80, branch/layout bytes flip.
-    if (!((double)*(__int64 *)lim > d))
-        goto second;
-min_ret:
-    return (__int64)hi << 32;
-second:
-    lim[0] = 0xffffffff;
-    lim[1] = 0x7fffffff;
-    if ((double)*(__int64 *)lim < d)
-        goto min_ret;
-    return (__int64)d;
+    // B19R5: if/else nesting, twin hi<<32 returns
+    // (B19R4 goto layout size-exact 80 but compiler
+    // sank min_ret to the end anyway: obj je +0x29 to
+    // the sunk block, second jnp forward to it; orig
+    // jne +6 over xor eax,eax/add esp,8/ret in the
+    // middle, second test ah,5/jnp BACK to it).  With
+    // the second compare inside the else arm, the
+    // first return is the fallthrough block the
+    // jne must skip, and cross-jump merges the twin
+    // second return back into it.  Predict same size
+    // 80, branch/layout bytes flip to orig.
+    if ((double)*(__int64 *)lim > d) {
+        return (__int64)hi << 32;
+    } else {
+        lim[0] = 0xffffffff;
+        lim[1] = 0x7fffffff;
+        if ((double)*(__int64 *)lim < d)
+            return (__int64)hi << 32;
+        return (__int64)d;
+    }
 }
 
 // 0x00404c60 (PAWN native: UTF-8 string with BOM, optional
@@ -1681,9 +1755,22 @@ int Func00404C60(void *amx, int *params)
             // was only tried pre-B18R14 s2-zero-statement
             // and pre-R12 volatile fr reads).
             // Predict +6 toward orig.
-            register int lenTemp = fr.len;
+            // B19R5: s2 reused as the len temp again,
+            // now with register s2 + nested-if + single
+            // send (B19R4 twin-arm send overshot
+            // 380->406 vs orig 386, duplicating
+            // strlen/send and rotating entry seats;
+            // B19R3 single-send nested-if was 380, the
+            // missing 6 = xor esi,esi entry + xor
+            // esi,esi/jmp clear block, both folded as
+            // proven s2=0).  Clobbering s2 with fr.len
+            // each unpacked iteration makes s2 unknown
+            // at the len2<=0 merge, forcing the clear
+            // xor; entry xor stays for the buf-null
+            // return.  Predict +6 from 380 toward 386.
+            s2 = (char *)fr.len;
             Helper00403420(cursor, (char **)&cursor,
-                           lenTemp - (cursor - buf),
+                           (int)s2 - (cursor - buf),
                            *fr.cells);
             fr.cells++;
             cursor = *(char *volatile *)&params;
@@ -1724,6 +1811,13 @@ int Func00404C60(void *amx, int *params)
                 }
             }
         }
+    } else {
+        // B19R5: explicit else clear arm (orig xor
+        // esi,esi/jmp send clear block reached from
+        // len2<=0; with s2 clobbered by the len temp
+        // above this store is no longer provably
+        // redundant and should materialise).
+        s2 = 0;
     }
     // B19R4: twin-arm send with identical suffixes
     // (B19R3 nested-if/register s2 inert obj 380 vs
@@ -1737,11 +1831,13 @@ int Func00404C60(void *amx, int *params)
     // s2=0 in esi on that arm before suffix-merging
     // into the shared send tail, recreating the
     // clear block.  Predict +6 toward orig 386.
-    if (s2)
-        return Helper00404BE0(s2, *(volatile int *)&fr.code,
-                              buf, strlen(buf) + 1) > 0;
-    return Helper00404BE0(0, *(volatile int *)&fr.code, buf,
-                          strlen(buf) + 1) > 0;
+    // B19R5: single send restored (twin-arm B19R4
+    // overshot +26); s2 here is 0, the alloca buffer,
+    // or the clobbered len temp on the len2<=0 path,
+    // so the compiler must materialise the clear
+    // xor esi,esi before this call as orig.
+    return Helper00404BE0(s2, *(volatile int *)&fr.code,
+                          buf, strlen(buf) + 1) > 0;
 }
 
 // 0x004073f0 (variadic fixed-width decimal field scanner)

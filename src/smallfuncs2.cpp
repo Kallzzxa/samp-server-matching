@@ -431,7 +431,19 @@ int CUnk0045C8F0::Pop()
     // and a volatile RMW emits the in-memory dec.
     // Predict same size 32, tail bytes flip to orig.
     int result = m_p[m_count - 1];
-    ((volatile unsigned int *)this)[2]--;
+    /* B19R5: plain member decrement after the result
+     * load, s-off/non-volatile (R4 scoped-volatile
+     * cast-this regressed 32->36, prefix diff +0x1c
+     * orig ff obj 8b: volatile RMW reload traffic).
+     * Explicit result + plain m_count-- was only
+     * tried under s-on (30/31) or volatile (36);
+     * with count in eax for test+scaled load and
+     * eax then occupied by result, the plain
+     * trailing decrement has no register home and
+     * should sink as orig dec dword [ecx+8] after
+     * mov eax,[edx+eax*4-4], add esp,4 cleanup
+     * kept.  Predict back to 32, tail orig-shaped. */
+    m_count--;
     return result;
 }
 #pragma optimize("", on)

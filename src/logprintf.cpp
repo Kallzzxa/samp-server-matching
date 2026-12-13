@@ -135,10 +135,22 @@ double GetElapsedTime()
     // makes cur a live stack value across the
     // subtraction on both paths.
     static double prev_time = cur_sec;
-    double result = cur_sec;
-    result -= prev_time;
-    prev_time = cur_sec;
-    return result;
+    // B19R5: comma-sequenced prev_time store in the
+    // return (plain subtraction, result -= R4, and
+    // volatile prev_time R3 all merged the x87
+    // tails, 264/264/262 vs orig 272). Orig emits
+    // the init tail (fld st0/fld st1/fsubrp/fxch/
+    // fstp prev_time) and steady tail (fld
+    // prev_time/fld st1/fsubrp/fxch/fstp prev_time)
+    // in full, cur kept on the x87 stack under the
+    // result for the prev_time store. Sequencing
+    // the store inside the return expression ties
+    // it to the result value on the stack instead
+    // of a separate statement the tail merger can
+    // sink into one shared tail. No units.csv
+    // change; perf branch untouched.
+    double result = cur_sec - prev_time;
+    return prev_time = cur_sec, result;
 }
 
 // 0x00492380

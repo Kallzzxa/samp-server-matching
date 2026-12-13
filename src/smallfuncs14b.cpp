@@ -223,34 +223,25 @@ void Func0046D320(register char **out, int *rem,
     // after volatile width. Scan as while-&& rotation
     // (orig test ecx,ecx/jl strlen, test ecx,ecx/jle
     // done, loop cmp byte [eax+edi],0/inc/cmp/jl).
-    if (prec >= 0) {
-        // B18R13: for-loop scan with break on NUL (orig
-        // test ecx,ecx / jle done, loop cmp byte
-        // [eax+edi],0 / jz done / inc eax / cmp eax,ecx /
-        // jl; the while-&& rotation scheduled the entry
-        // tests / alignment pad differently, same size).
-        // B19R4: nested if (prec > 0) + do-while scan.
-        // R3 register-s form is same size but obj merges
-        // the two prec tests (test ecx / jl strlen /
-        // jle done / lea esp,[esp] pad at +0x1a); orig
-        // tests prec twice (test ecx / jl strlen, then
-        // test ecx / jle done, mov edi,edi pad, loop
-        // cmp byte [eax+edi],0 / jz / inc eax / cmp
-        // eax,ecx / jl).  A separate prec>0 guard is
-        // the shape that keeps both tests, and the
-        // do-while bottom cmp/jl is orig's loop tail
-        // with no entry cmp of its own.
-        if (prec > 0) {
-            do {
-                if (!s[n])
-                    break;
-                n++;
-            } while (n < prec);
-        }
-    } else {
+    // B19R5: inverted outer branch (prec<0 strlen arm
+    // first) + for-loop scan in the else arm (R4 nested
+    // prec>0 + do-while still merged the prec tests:
+    // same size, +0x1a orig test ecx,ecx / jle / mov
+    // edi,edi pad, obj jle / lea esp,[esp] pad).  The
+    // for-entry test n<prec with n=0 is a distinct
+    // branch from the prec<0 test, so both test
+    // ecx,ecx forms should materialise (jl strlen,
+    // then jle done) with orig's loop tail cmp byte
+    // [eax+edi],0 / jz / inc eax / cmp eax,ecx / jl.
+    if (prec < 0) {
         while (s[n++]) {
         }
         n--;
+    } else {
+        for (; n < prec; n++) {
+            if (!s[n])
+                break;
+        }
     }
     // B18R11: rem parameter used directly, no r alias
     // (orig push esi / mov esi,rem only after the scan,

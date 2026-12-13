@@ -453,6 +453,16 @@ extern "C" int __crtCompareStringA(volatile int locale,
             return 3;
         }
         if (len2 > 0) {
+            // B19R5: plain scoped alias for the duplicated
+            // LeadByte src2[0] reads (dose halving: B19R3
+            // volatile src2 +7 to 902 vs orig 900, B19R4
+            // alloc2 revert inert at 902).  Volatile src2
+            // reloads its home slot for both range compares;
+            // one alias load before the walk lets both
+            // compares dereference a register, shaving ~2
+            // while src2 stays volatile at the strncnt /
+            // convertcp / CompareStringA / MBWC sites.
+            const char *src2r = src2;
             if (info.m_0 < two)
                 return 1;
             p = info.m_6;
@@ -461,8 +471,8 @@ extern "C" int __crtCompareStringA(volatile int locale,
             do {
                 if (p[1] == 0)
                     return 1;
-                if ((unsigned char)src2[0] >= p[0] &&
-                    (unsigned char)src2[0] <= p[1])
+                if ((unsigned char)src2r[0] >= p[0] &&
+                    (unsigned char)src2r[0] <= p[1])
                     return two;
                 p += two;
             } while (*p != 0);
@@ -586,22 +596,24 @@ extern "C" int _output(CFileCB *stream,
     // below are now plain &charsout.
     int charsout;
     char prefix[2];
-    // B19R4: volatile prefixlen (code size already
-    // = orig 2010; judged 2042 includes the 32 B
-    // jump table, so this is a size-neutral byte
-    // dose, not a size dose -- do not grow toward
-    // 2042).  Next in the bounded slot-local series
-    // after wideflag (B19R2) and radixchar (B19R3),
-    // both size-neutral: orig keeps prefixlen in
-    // its frame slot (-0x54: zero store in
-    // ST_PERCENT, mov slot,2 in the hex arm,
-    // and slot,0 for value==0, mov slot,1 in the
-    // sign arm, sub esi,slot for padding, push
-    // slot at write_string); a plain int can cache
-    // in a register across the type switch.
-    // Bounded: six slot sites in orig.
-    volatile int prefixlen;
-    int width;
+    // B19R5: volatile prefixlen REVERTED (B19R4 dose
+    // overshot code 2010 -> 2012 vs orig code 2010,
+    // judged 2042 with the 32 B jump table; wideflag
+    // B19R2 and radixchar B19R3 were size-neutral, so
+    // prefixlen is not the next bounded local).
+    // Replacement dose: volatile width below, the
+    // next slot local in the series.
+    int prefixlen;
+    // B19R5: volatile width.  Orig keeps width in
+    // its frame slot (-0x58: zero store in
+    // ST_PERCENT, slot update in ST_WIDTH for both
+    // the '*' arg and digit accumulation, reload
+    // for the padding subtraction at common); a
+    // plain int can cache in a register across the
+    // state switch and drop that slot shape.
+    // Bounded: ST_PERCENT/ST_WIDTH/common sites.
+    // Expected code back to ~2010, byte-closer.
+    volatile int width;
     // B19R2: volatile wideflag (on the stream
     // revert above, code size back to orig 2010).
     // Orig keeps wideflag in its frame slot
@@ -1184,19 +1196,19 @@ extern "C" int _input(CFileCB *stream,
     // store/cmp shape.  Bounded: five sites.
     volatile int longlong;
     char mbchar[2];
-    // B19R4: volatile comchr (dose tuning: B19R3
-    // format_saved revert + volatile longlong moved
-    // obj 3447 -> 3451 vs orig 3452, so longlong
-    // alone was +1 from the 3450 base; one more
-    // +1 is needed).  Orig keeps comchr in its
-    // frame slot (-0x1c0: store at the conversion
-    // dispatch, cmp slot,0x7b at both '{' tests,
-    // cmp slot,0x63, reloads into edi at the
-    // string/int arms); a plain int can cache in
-    // a register across the switch and drop that
-    // slot cmp/reload shape.  Bounded: six slot
-    // refs in orig, same profile as longlong.
-    volatile int comchr;
+    // B19R5: volatile comchr REVERTED (B19R4 dose
+    // exploded obj 3451 -> 3516 vs orig 3452, +65 --
+    // comchr is read in both digit loops and at
+    // every arm test, so full volatile reloads
+    // everywhere, the same +65 profile as volatile
+    // assigned in B18R11).  Dose halved instead:
+    // plain comchr with a single volatile read at
+    // the conversion switch below, mimicking orig
+    // slot reload at the dispatch (cmp slot,0x7b /
+    // cmp slot,0x63, reload into edi) without
+    // pinning the digit-loop reads.  Expected back
+    // to ~3451 + ~1.
+    int comchr;
     char *rangeset;
     // B18R10: volatile nassigned.  R9 volatile
     // arglist moved obj 3425 -> 3426 vs orig 3452;
@@ -1375,7 +1387,9 @@ loop_top:
     if (widthflag && width == 0)
         goto match_fail;
 
-    switch (comchr) {
+    // B19R5: single volatile comchr read at the
+    // dispatch (see declaration note above).
+    switch (*(volatile int *)&comchr) {
     case 'n':
         if (suppress)
             goto next_conversion;

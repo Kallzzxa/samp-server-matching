@@ -166,14 +166,21 @@ int Func00471C40(void *amx, int *params)
     void *a = amx;
     register int *p = params;
     int addr = p[2];
-    int *cptr;
-    Helper00403100(a, addr, (int *)&cptr);
-    Helper004031D0((int)cptr, &len);
+    // B19R5: cptr local dropped, &params direct
+    // (R4 named temps + cptr overshot 132 -> 127
+    // vs orig 130; twin 0x4774c0 matched with cptr
+    // but this tail differs). Orig lea eax,[ebp+c]
+    // is the params slot itself, then mov ecx,
+    // [ebp+c] / mov edx,[ebp+c] reload it for
+    // StrLen/GetString -- the slot reloads are the
+    // missing +3. p copy keeps tail p[1].
+    Helper00403100(a, addr, (int *)&params);
+    Helper004031D0((int)params, &len);
     if (len > 0) {
         int n = len + 1;
         str = (char *)_alloca(n);
         if (str) {
-            Helper00403350(str, (int)cptr, 0, n);
+            Helper00403350(str, (int)params, 0, n);
         } else {
             str = g_buf00471C40;
         }

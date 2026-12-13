@@ -424,6 +424,15 @@ static void Func00414FB0(int op, void *a, void *b)
         // + noinline, not plain+escape+early-return).
         // B19R4: goto the shared epilogue instead of
         // break (see null-test note above).
+        // B19R5: explicit default label sharing the goto
+        // (R4 goto-only still obj 170 vs orig 166 = one
+        // extra dword table target; orig in-range default
+        // and case 0 both reach the one pop edi/pop esi/
+        // ret.  Labelling the goto block default makes
+        // the table's default entry that block itself
+        // instead of a compiler-made default block, and
+        // case 0 falls through into it).
+    default:
         goto done414fb0;
     }
     }
@@ -608,6 +617,14 @@ static void Func004177F0(CNode004177F0 *a, CNode004177F0 *b,
         // goto makes the pops block a single named target
         // for this case and the in-range default, ja to
         // the bare ret after it, cross-jump style).
+        // B19R5: explicit default label sharing the goto
+        // (R4 goto-only still obj 284 vs orig 280 = one
+        // extra dword table target; orig in-range default
+        // entry points at this case's pop esi/pop ebx/ret
+        // and ja at the bare ret after it.  Labelling the
+        // goto block default makes the table default entry
+        // that block; this case falls through into it).
+    default:
         goto done4177f0;
     }
 done4177f0:
@@ -720,18 +737,20 @@ static void Func00420800(CUnk00420800 *p, int a1, int a2, int a3, int a4,
     // mov edi,ebx; plain pp copy predated the volatile
     // frame/reads and homed db in ESI at obj 250).
     register CUnk00420800 *pp = p;
-    void *db = pp->m_0;
-    // B19R4: second p copy q, used only for the 0x41c720
-    // call (R3 register pp first still obj push ebp / mov
-    // ebp,[esp+..] at +0x3 same size 268; orig sub esp,0x10
-    // / push ebx / push ebp / mov ebx,eax / mov ebp,[ebx] /
-    // push edi / mov edi,ebx / flag store / call eax=p --
-    // the edi copy is dead after the call, so a q local
-    // assigned after db and consumed by that call should
-    // force allocation order ebx=pp, ebp=db, edi=q).
-    void *q = pp;
+    void *db;
+    // B19R5: q copy dropped (R4 inert, same size 268 and
+    // same +0x3 push ebp / mov ebp,[esp+..] prolog: p is
+    // still delivered on the stack, not in eax) and the
+    // 0x41c720 call moved before the db load, pp passed
+    // directly (orig sub esp,0x10 / push ebx / push ebp /
+    // mov ebx,eax / mov ebp,[ebx] / push edi / mov edi,ebx
+    // / flag store / call eax=p; consuming pp as the
+    // dummy's eax argument before any pp deref should
+    // make the custom convention deliver p in eax and
+    // home it in ebx across the call, db loaded after).
     fr.flag = 0;
-    fr.x = Helper0041C720(q);
+    fr.x = Helper0041C720(pp);
+    db = pp->m_0;
     if (!fr.x) {
         return;
     }
@@ -1234,12 +1253,27 @@ __int64 Func0044E970()
     // _allrem, q lo in EBP and q hi reloaded from the
     // counter slot for q*1000, add/adc; r local declared
     // before the prod/div obj 161 vs orig 155).
-    counter.q = (counter.q * 1000) / freq;
+    // B19R5: in-place compound-assign sequence (R4 hi
+    // local + early t inert at 161 vs orig 155; fused
+    // prod/div and named temps both 161.  Orig q hi is
+    // stored into the counter-hi frame slot and reloaded
+    // for q*1000, frame sub esp,8 only: counter *= 1000
+    // then counter /= freq forces that store/reload
+    // through the counter slot instead of a register
+    // quotient pair).
+    counter.q *= 1000;
+    counter.q /= freq;
     // B18R14: r local declared late, after the quotient
     // (orig esi=r lo/edi=r hi after _allrem, q hi reloaded
     // from the counter slot, add/adc; fused remainder
     // obj 161 vs orig 155, early r also 161).
-    __int64 r = (t.q * 1000) % freq;
+    // B19R5: r built by compound assigns too (orig
+    // hi-mul then _allrem, esi=r lo/edi=r hi, q*1000
+    // after, add/adc; fused r expression was part of
+    // the 161 form).
+    __int64 r = t.q;
+    r *= 1000;
+    r %= freq;
     return r + counter.q * 1000;
 }
 
@@ -1336,10 +1370,12 @@ struct CUnk0044FF40 {
     unsigned short m_8;
     char _pad3[0x33c - 0xa];
     CEntry0044FF40 *volatile m_33c;
-    unsigned char Method(CId30 *out, unsigned short *count);
+    // B19R5: top-level volatile count param (see Method).
+    unsigned char Method(CId30 *out, unsigned short *volatile count);
 };
 
-unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
+unsigned char CUnk0044FF40::Method(CId30 *out,
+                                   unsigned short *volatile count)
 {
     // B18: list local from the guard (orig eax=m_33c live
     // into the else-branch walk, edx=8 const there) and a
@@ -1360,17 +1396,19 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
         *count = 0;
         return 0;
     }
-    // B19R4: cnt copy taken after the guard, branch uses
-    // below go through cnt (R3 early-return guard obj 214
-    // vs orig 213, first diff +0x6 orig test eax,eax obj
-    // xor -- found/i zeroing still hoisted above the guard
-    // test; orig mov eax,[ecx+0x33c] / test / jz tail / cmp
-    // m_4,1 / jz tail, then push ebx / push ebp / mov
-    // ebp,count / push esi / mov esi,out / test / push edi.
-    // A post-guard cnt local forces the ebp load and the
-    // callee-saved allocation after the guard; cnt copy
-    // predated volatile found + early return).
-    unsigned short *cnt = count;
+    // B19R5: cnt copy dropped, count param itself
+    // top-level volatile (R4 post-guard cnt copy inert
+    // at 214 vs orig 213, first diff +0x6 orig test
+    // eax,eax obj xor: found/i zeroing still hoisted
+    // above the guard.  Orig mov eax,[ecx+0x33c] / test /
+    // jz tail / cmp m_4,1 / jz tail, then push ebx / push
+    // ebp / mov ebp,count / push esi / mov esi,out; a
+    // volatile count param must be reloaded from its
+    // slot at each use, seating ebp=count after the
+    // guard and blocking the zeroing hoist.  Top-level
+    // volatile pointer param is not mangled per R4
+    // evidence, so no units.csv row change expected).
+#define cnt count
     {
         // R5: found aliases the count arg slot (orig
         // ebp=count, esi=out, edi=i, found zeroed in the
@@ -1496,6 +1534,8 @@ unsigned char CUnk0044FF40::Method(CId30 *out, unsigned short *count)
         }
     }
 }
+
+#undef cnt
 
 // ---- 0x004504d0: create Huffman object (virtual dispatch, EH) ----
 struct CNew30 {
@@ -1768,6 +1808,15 @@ void Func004511E0(unsigned int *a, unsigned int bits)
         // edi,[eax+ecx] index then lea edi,[edx+edi*4];
         // &a[7] folded to a single lea, obj 211/212).
         int i = 7;
+        // B19R5: dst taken as a+i while i is still 7,
+        // before i -= words (R4 signed words + a+(i+words)
+        // still obj 214 vs orig 212, words block 4 long
+        // per the jz disp; orig lea edi,[eax+ecx] / lea
+        // edi,[edx+edi*4] with eax=7-words.  &a[7] single
+        // lea was 211/213/214 under older combos; with
+        // signed words + guarded do-while + i-reuse zero
+        // it should shorten the words block toward orig).
+        unsigned int *dst = a + i;
         i -= words;
         // B18R13: dst is &a[7] directly (orig lea edi,
         // [eax+ecx] / lea edi,[edx+edi*4] then store/dec/
@@ -1783,9 +1832,7 @@ void Func004511E0(unsigned int *a, unsigned int bits)
         // lea edi,[eax+ecx] / lea edi,[edx+edi*4] index-
         // then-scale pair, no extra index register move).
         // B19R4: dst = a + (i + words) index-then-scale
-        // (char* byte form in R3 still words block +4;
-        // orig lea edi,[eax+ecx] then lea edi,[edx+edi*4]).
-        unsigned int *dst = a + (i + words);
+        // (superseded by the B19R5 dst above).
         // B18R12: guarded do-while (orig mov eax,7 / sub
         // eax,ecx / js zeroing, lea edi,[eax+ecx] / lea
         // edi,[edx+edi*4], loop store / dec eax / sub
@@ -1802,9 +1849,16 @@ void Func004511E0(unsigned int *a, unsigned int bits)
         // B18R14: zero loop reuses i (orig xor eax/edi=a/
         // rep stosd ecx=words; fresh unsigned counter
         // obj 213 vs orig 212).
-        for (i = 0; i < words; i++) {
+        // B19R5: guarded do-while zero loop (words != 0
+        // here; orig xor eax / edi=a / rep stosd with
+        // ecx=words.  The for form's precheck is dead
+        // weight inside if(words); do-while is the shape
+        // the rep stosd idiom is recognised from).
+        i = 0;
+        do {
             a[i] = 0;
-        }
+            i++;
+        } while (i < words);
     }
     if (rem) {
         // Orig unroll: edi=a[0], ebx=a[1] loaded up front,
@@ -2055,9 +2109,16 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
     // edi=esp with ebx=a5 and bx/si word loaded late;
     // ctor-temp + int* casts obj 170 vs orig 174).
     struct CArg00451910 {
-        int m_0;
+        // B19R5: volatile fields (R4 inline ctor temp
+        // obj 172 vs orig 174, -2; orig edx=[a2] /
+        // eax=[a2+0xc] mov+push interleaved with the edi
+        // pushes.  Volatile field reads force mov+push
+        // instead of push-from-memory for both fields,
+        // restoring the 2 bytes without giving up the
+        // ctor-temp id build).
+        volatile int m_0;
         char _pad[8];
-        int m_c;
+        volatile int m_c;
     };
     // B19R1: id declared once before the branch, fields
     // assigned per branch, combined with the volatile
@@ -2328,7 +2389,16 @@ void Func00452E40(void *a1, int a2, void *a3, void *a4, void *a5,
     if (Helper00450FF0((unsigned int *)cmp, local4.v)) {
         Helper004510C0((unsigned int *)out, local4.v);
     } else {
-        Helper004510C0((unsigned int *)out, local4.v);
+        // B19R5: out reloaded volatile in this branch
+        // only (R4 interleave inert at 273 vs orig 275;
+        // orig calls 0x4510c0 in both branches with
+        // esi=out kept, then 0x451120 in the else.  The
+        // identical branch calls cross-jump-merge into
+        // one, -2; a volatile out reload here makes the
+        // else call sequence distinct and forces the
+        // duplicated call + reload bytes).
+        Helper004510C0(
+            (unsigned int *)*(void *volatile *)&out, local4.v);
         Helper00451120((unsigned int *)out, (unsigned int *)src);
     }
 }
@@ -2386,6 +2456,16 @@ extern "C" int anchor30(void *p)
                          *(int *)p, ((int *)p)[1],
                          ((int *)p)[2], ((int *)p)[3],
                          ((int *)p)[4], ((int *)p)[5]),
+           // B19R5: second call site with different
+           // p-derived args (single caller + escape still
+           // delivered p on the stack at +0x3; two callers
+           // change the custom-convention cost model for
+           // the eax=p delivery, as the second 0x414fb0
+           // call site did for its epilogues).
+           Func00420800((CUnk00420800 *)((char *)p + 16),
+                        ((int *)p)[6], ((int *)p)[7],
+                        ((int *)p)[8], ((int *)p)[9],
+                        ((int *)p)[10], ((int *)p)[11]),
            0);
 }
 

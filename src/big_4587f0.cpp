@@ -609,10 +609,22 @@ bool CRakPeer::RunUpdateCycle()
 
     // Drain the socket; each successful receive is dispatched into
     // the reliability layers by the socket layer helper.
-    int socket = m_c18; // B19R4: see dose note above
+    // B19R5: volatile socket local (R4 recv-site
+    // plain local overshot 4789 -> 4773 vs orig
+    // 4780, -7; requested-only inert, two-site
+    // also 4773). Dose halved by homing: a
+    // volatile local must store to its slot at
+    // entry and reload/push the slot at the recv
+    // loop head instead of a register push,
+    // adding back roughly half the -16 recv-site
+    // dose (+5..+9) while keeping the local live
+    // across the drain loop. Requested/rel sites
+    // stay member loads. EH funclet scope
+    // unchanged (no new EH object).
+    volatile int socket = m_c18;
     do {
         int error;
-        result = g_004F6331.Recv(socket, this, &error);
+        result = g_004F6331.Recv((int)socket, this, &error);
         if (result == -1) {
             if (error == 10054)                // WSAECONNRESET
                 result = 0;

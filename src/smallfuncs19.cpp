@@ -922,14 +922,6 @@ extern void __cdecl operator delete(void *p);
 struct CIter0049AE60 {
     char *m_0;
     CIter0049AE60(char *p) : m_0(p) {}
-    // B19R4: iterator operator+ for the upstream
-    // return below (register-base return arms B19R3
-    // inert, 89 vs orig 95: tails still cross-jump
-    // merged, hidden return ptr loaded once).
-    __forceinline CIter0049AE60 operator+(int off)
-    {
-        return CIter0049AE60(m_0 + off);
-    }
 };
 
 struct CUnk0049AE60 {
@@ -963,19 +955,28 @@ CIter0049AE60 CUnk0049AE60::Wrap(CIter0049AE60 first,
     int off = first.m_0 == 0 ? 0 : first.m_0 - b.m_0;
     Method00469A00(off,
                    last.m_0 == 0 ? 0 : last.m_0 - first.m_0);
-    // B19R4: literal upstream basic_string::erase
-    // return, begin() + off (branchy begin() B19R2 and
-    // register-base arms B19R3 both inert at 89 vs
-    // orig 95: hand-written if/else arms cross-jump
-    // merge into one lea/store/ret tail). Orig
-    // duplicates the whole tail per begin() arm --
-    // mov eax,[ebx] or mov eax,ebx / lea ecx,[eax+esi]
-    // / mov eax,[esp+0x10] / pops / mov [eax],ecx /
-    // ret 0xc twice -- which is begin() inlined a
-    // second time feeding operator+, each arm
-    // carrying its own return sequence. Predict
-    // +6 toward orig 95.
-    return begin() + off;
+    // B19R5: revert R4 begin()+off (obj 89 -> 80 vs
+    // orig 95, same collapse as operator form R1) to
+    // the R2/R3 if/else return arms at 89, with a
+    // named result iterator constructed and returned
+    // inside each arm.  Orig duplicates the whole
+    // tail per begin() arm -- mov eax,[ebx] or mov
+    // eax,ebx / lea ecx,[eax+esi] / mov
+    // eax,[esp+0x10] / pops / mov [eax],ecx / ret
+    // 0xc twice; direct return-expression arms
+    // cross-jump merge into one lea/store/ret tail
+    // (-6).  A named result per arm is a distinct
+    // return object per arm, so each arm should
+    // carry its own hidden-ptr load/store/ret
+    // sequence.  Predict 89 -> 95.
+    if (m_18 < 16) {
+        CIter0049AE60 result((char *)&m_4 + off);
+        return result;
+    }
+    {
+        CIter0049AE60 result(m_4 + off);
+        return result;
+    }
 }
 
 // 0x00482ec0 (remove list entries by id)

@@ -572,6 +572,16 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // before y keeps orig slot order bs/w/y.
     unsigned short w = (unsigned short)params->m_4;
     CByte0047B650 y;
+    // B19R5: y assigned BEFORE the w writes (R4 same
+    // size, diffs only w slot disp -4 at +0x39/+0x4d/
+    // +0x60/+0x69, y slot matching: w and y SHARE a
+    // slot in obj, lifetimes disjoint, orig distinct
+    // slots w above y). Overlapping y's live range
+    // across both w writes forces distinct slots;
+    // the byte load/store should sink past the Write
+    // calls to its orig position after the 2nd write
+    // (y address not yet escaped).
+    y.m_0 = params->m_c;
     bs.Write0047B650_0044DF40((char *)&w, 16, 1);
     // B18R12: second write via member Write16, first
     // stays free reversed (par ref R11 same size,
@@ -604,7 +614,6 @@ int Func0047B650(void *amx, CParams0047B650 *params)
     // slot, store byte sinks past the pushes); the
     // earlier member-assign diff (R4) was inside a
     // combined x/y struct, not standalone.
-    y.m_0 = params->m_c;
     bs.Write0047B650_0044DF40((char *)&y, 8, 1);
     // B18R9: named net local at the Send (named x +
     // typed params R8 same size, diff). Orig mov
@@ -728,6 +737,12 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // dword store as matched 486270, +2/write).
     unsigned short w = (unsigned short)params->m_8;
     CByte0047B730 y;
+    // B19R5: y assigned before the w writes, twin of
+    // 47b650 (R4 same size, w slot disp -4 only: w/y
+    // slot-sharing in obj, orig distinct slots).
+    // Overlapping live ranges force distinct slots;
+    // byte load/store should sink to orig position.
+    y.m_0 = params->m_10;
     bs.Write0047B730_0044DF40((char *)&w, 16, 1);
     w = (unsigned short)params->m_c;
     bs.Write0047B730_0044DF40((char *)&w, 16, 1);
@@ -750,7 +765,6 @@ int Func0047B730(void *amx, CParams0047B730 *params)
     // B19R1: standalone CByte y, twin of 47b650
     // (plain uchar y at slot+3, orig byte at slot+0;
     // see 47b650 B19R1).
-    y.m_0 = params->m_10;
     bs.Write0047B730_0044DF40((char *)&y, 8, 1);
     // B18R10: named id local declared just before the
     // Send (reversed Write16U R9 same size, diff; id
@@ -935,7 +949,19 @@ struct CParams0047D7A0 {
 // in the prologue, restoring push ebx / push esi
 // / lea ecx,bs order. COORDINATOR row:
 // samp-server,0x0047d7a0,?Func0047D7A0@@YAHPAXRAUCParams0047D7A0@@@Z,src/smallfuncs33.cpp,
-int Func0047D7A0(void *amx, CParams0047D7A0 *volatile params)
+// B19R5: plain params param + register alias
+// initialized before bs (R3 volatile+init: push
+// esi order fixed but mov esi,[esp+134] hoisted
+// ahead of bs lea; R4 volatile+uninit alias:
+// load position fixed, push esi shrink-wrapped
+// past lea ecx,bs, first diff +0x1c). Dropping
+// volatile lets the plain stack load sink to its
+// first use after the pool test while the early
+// register alias live range claims esi in the
+// prologue (orig push ebx/push esi/lea ecx,bs).
+// COORDINATOR row:
+// samp-server,0x0047d7a0,?Func0047D7A0@@YAHPAXPAUCParams0047D7A0@@@Z,src/smallfuncs33.cpp,
+int Func0047D7A0(void *amx, CParams0047D7A0 *params)
 {
     // B19R4: alias declared uninitialized, assigned
     // inside if(pool) below (R3 same size, first
@@ -945,7 +971,7 @@ int Func0047D7A0(void *amx, CParams0047D7A0 *volatile params)
     // was fixed). Assigning after the pool test
     // puts mov esi,[esp+0x134] at orig position,
     // register claim keeps the prologue order.
-    register CParams0047D7A0 *par;
+    register CParams0047D7A0 *par = params;
     // B18R3: no par alias, params direct (orig esi=params
     // loaded only after the pool null test; B18R2 plain
     // par alias same size, scheduling diff).
@@ -1007,7 +1033,6 @@ int Func0047D7A0(void *amx, CParams0047D7A0 *volatile params)
     // the Write pushes, test edi / pop edi right
     // after: register may shrink-wrap edi there.
     if (pool) {
-        par = params;
         unsigned short id = (unsigned short)par->m_4;
         if (pool->Check(id)) {
         // B18R6: plain int flag, no register keyword
@@ -1334,7 +1359,15 @@ void CUnk00485DB0::Wrap(char *p)
         // edx / mov dx; standalone ushort w address-
         // taken gives xor/mov dx/dword store as
         // matched 486270, slot order bs/w/y kept).
-        unsigned short w;
+        // B19R5: w initialized at declaration, before
+        // the byte write (R4 same size, diffs only y
+        // lea reg/disp +0x61/+0x63/+0x64/+0x77: y slot
+        // +4 in obj = w's slot, y/w slot-sharing as
+        // lifetimes disjoint, orig distinct bs/w/y).
+        // w live across the y write forces distinct
+        // slots; xor edx/mov dx/store should sink past
+        // the byte Write to orig position.
+        unsigned short w = (unsigned short)m_2d53;
         CByte00485DB0 y;
         y.m_0 = 0xce;
         bs.Write((char *)&y, 8, 1);
@@ -1349,7 +1382,6 @@ void CUnk00485DB0::Wrap(char *p)
         // the Send: one id local bound after the
         // byte write materialises edx there, while
         // the Send reloads the field fresh into ecx.
-        w = (unsigned short)m_2d53;
         bs.Write((char *)&w, 16, 1);
         bs.Write2(pp, 0x28);
         g_p00485DB0_004FC438->Send00493D40(
@@ -1819,7 +1851,14 @@ int __fastcall Func0048966F(CUnk0048966F *self,
     // highest may claim edi at entry and shift the
     // loop head to the aligned offset that restores
     // the missing byte of pad.
-    register int highest = pool->m_highest;
+    // B19R5: body copied verbatim from matched twin
+    // 0x489660 (register highest+i R4 inert obj 95
+    // vs orig 96; for(;;)+top-break+single-&&-chain
+    // forms all 95). Twin shape: plain highest/i,
+    // for(i<=highest), nested ifs, e declared inside
+    // -- orig is the mid-function entry of the twin,
+    // so its loop head/pad should follow.
+    int highest = pool->m_highest;
     // B18R10: unsigned short i (named present + nested
     // test R9 obj 95 vs orig 96; all loop forms 95).
     // Orig xor esi / cmp si,3e8 head / movzx eax,si
@@ -1842,8 +1881,7 @@ int __fastcall Func0048966F(CUnk0048966F *self,
     // head pad, cmp si,3e8 head: register on i may
     // claim esi at entry and shift the loop head to
     // the aligned offset that restores the 2-byte pad.
-    register int i = 0;
-    CElem0048966F *e;
+    int i;
     // B18R7: plain while(i<=highest) with i++ at the
     // body end (for(;;)+bottom break R6, do-while
     // R4/R5 and for R3 all obj 95 vs orig 96). Orig
@@ -1860,9 +1898,7 @@ int __fastcall Func0048966F(CUnk0048966F *self,
     // cmp esi,edi / jle head bottom: the explicit
     // i>highest break at the head may restore the
     // aligned loop head and its pad.
-    for (;; i++) {
-        if (i > highest)
-            break;
+    for (i = 0; i <= highest; i++) {
         // B18R6: for(;;) with bottom break test
         // (do-while R4/R5 and for R3 obj 95 vs orig
         // 96). Orig edi=highest / xor esi / test edi
@@ -1897,8 +1933,9 @@ int __fastcall Func0048966F(CUnk0048966F *self,
             // ebx, mov edi,edi head pad -- chain form
             // may shift allocation/head alignment +1.
             if ((unsigned short)i < 1000 &&
-                pool->m_pp[(unsigned short)i] &&
-                (e = pool->m_pp2[(unsigned short)i]) != 0) {
+                pool->m_pp[(unsigned short)i]) {
+                CElem0048966F *e =
+                    pool->m_pp2[(unsigned short)i];
                 // B18R5: direct field compare, no id local
                 // (id local + do-while R4 obj 95 vs orig
                 // 96). Orig mov bx,[eax+3022] / cmp bx,
@@ -1906,7 +1943,7 @@ int __fastcall Func0048966F(CUnk0048966F *self,
                 // into BX and compared in 16 bits against
                 // memory, with no named local forcing a
                 // separate materialisation.
-                if (e->m_3022 == self->m_64 &&
+                if (e && e->m_3022 == self->m_64 &&
                     (e->m_2f95 == 2 || e->m_2f95 == 3)) {
                     return 1;
                 }
@@ -2038,7 +2075,15 @@ void CUnk0048A230::Wrap(int a1, int model)
         // and mov byte [esi],0 after the Send: register
         // may pin esi as the slot address across both
         // accesses and restore the missing byte.
-        register volatile unsigned char *slot =
+        // B19R5: plain slot pointer, register/volatile
+        // scaffolding dropped (R4 same size, diffs
+        // only esi/edi swap +0x28/+0x2a/+0x4a/+0x4c:
+        // obj this=esi/slot=edi, orig this=edi/
+        // slot=esi). The register+volatile dose from
+        // the 260-byte era may invert allocation
+        // priority; plain source shape should seat
+        // slot in esi and this in edi naturally.
+        unsigned char *slot =
             &((unsigned char *)this)[0xb7 + g_table0048A230[idx]];
         // B18R6: named byte c for the slot test
         // (direct *p tests + m local R5 obj 260 vs

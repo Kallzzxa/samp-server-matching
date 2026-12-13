@@ -209,6 +209,19 @@ struct CArg004061F0 {
 // Orig pushes &local first, then p: the callee takes (p, &local).
 extern void Helper004031D0(CArg004061F0 *p, int *out);
 
+// B19R5: shaped dummy body for the member callee (orig
+// ecx=p first, edx=p->m_4, lea/push &p, eax=a reloaded,
+// local=0 after the pushes; declaration-only Helper +
+// register m4 put p in EAX first, obj 62 vs 61, first
+// diff +0x2 -- a defined dummy whose body consumes
+// this->m_4 should seat this=p in ECX at the call site,
+// per the R4 dummy-side steering lever).
+__declspec(noinline) int CArg004061F0::Helper(int a, int b,
+                                              CArg004061F0 **pp)
+{
+    return a + b + m_4 + (pp != 0);
+}
+
 struct CUnk004061F0 {
     // B18R12: p plain, a still volatile, first callee still
     // a member of p (orig ecx=p, edx=p->m_4, lea/push &p,
@@ -308,14 +321,13 @@ int Wrap004061F0(volatile int a, CArg004061F0 *volatile p)
     // size; plain local in free+member-callee form was
     // overwritten by the volatile pin before testing).
     int local;
-    // B19R3: register m4 preloaded before the call (orig
-    // ecx=p, edx=p->m_4, lea eax,&p/push, eax=a, local=0
-    // after pushes; inline p->m_4 arg let lea &p come
-    // first, obj 62 vs 61, first diff +0x5 lea vs mov --
-    // register m4 should pin the edx load ahead of lea).
-    register int m4 = p->m_4;
+    // B19R5: register m4 dropped, m_4 read inline in the
+    // call again now that the dummy Helper body above
+    // steers this=p into ECX (register m4 put p in EAX,
+    // obj 62 vs 61, first diff +0x2; inline read alone
+    // let lea &p come first at the same size).
     local = 0;
-    if (!p->Helper(a, m4, (CArg004061F0 **)&p)) {
+    if (!p->Helper(a, p->m_4, (CArg004061F0 **)&p)) {
         Helper004031D0(p, (int *)&local);
     }
     return local;
@@ -1072,7 +1084,16 @@ struct CUnk00482F40 {
     // stores, eax=m_c, lea/push &result high slot,
     // ecx=this, value stores; value-first declaration
     // pushed &result first, obj 137 vs 140).
-    void Helper(CPair00482F40 *out, CPair00482F40 value);
+    // B19R5: value pair by const& (orig sub esp,0x10
+    // frame, lea/push &value low slot before the zero
+    // stores, lea/push &result high slot, id/node stores
+    // into the value slot right before the call; named
+    // result+value passed by value obj 137 vs 140 --
+    // by-value pushes the pair contents, const& should
+    // materialise lea/push &value for the missing 3
+    // bytes; const& was only tried with a temp/pair
+    // array, not named result+value locals).
+    void Helper(CPair00482F40 *out, const CPair00482F40 &value);
     int Wrap(const char *name, int a, int b, int c);
 };
 
@@ -1485,7 +1506,12 @@ struct CGlobal00475D30 {
 
 extern CGlobal00475D30 *g_p00475D30;
 
-int Wrap00475D30(int dummy, CArg00475D30 *p)
+// B19R5: register p parameter (orig push esi/mov esi,p
+// first, dx=w, cmp dx,1000/jnc, ecx=global; g-first +
+// register w obj 100 vs 98 starting with a mov, first
+// diff +0x0 -- register p should claim ESI and restore
+// the push esi prologue; mangling unchanged).
+int Wrap00475D30(int dummy, register CArg00475D30 *p)
 {
     // Orig keeps w in DX (push edx at the Helper calls), p in ESI and
     // the global in ECX; named g/pool/b locals widened w into ESI and
@@ -1500,12 +1526,13 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     // jnc/ecx=global; g init-declared here loaded the
     // global first, obj starts mov not push esi, 100
     // vs 98 -- deferred g assignment untried).
-    // B19R4: g init-declared before w (orig dx=w, cmp
-    // dx,1000, ecx=global; register w with deferred g
-    // still took CX, obj 100 vs 98, first diff +0x7 --
-    // g claiming ECX first should push w to DX; g-first
-    // was only tried with plain w).
-    CGlobal00475D30 *g = g_p00475D30;
+    // B19R5: g deferred again, assigned inside the
+    // condition after w loads (orig dx=w/cmp dx,1000/
+    // jnc/ecx=global; g-first obj 100 vs 98 with first
+    // diff +0x0, the global load sank ahead of push
+    // esi -- deferred g was only tried without the
+    // register p parameter above).
+    CGlobal00475D30 *g;
     // B19R3: register w (orig dx=w, cmp dx,1000, ecx=
     // global, push edx at Helper; plain w took CX,
     // obj 100 vs 98, first diff +0x7 mov cx vs mov dx --
@@ -1582,7 +1609,7 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
     // Explicit w<1000 guard first so the global load
     // lands after cmp dx,1000/jnc as orig (GetPlayer's
     // own check then folds away).
-    if (w < 1000 && g->GetPlayer(w) &&
+    if (w < 1000 && (g = g_p00475D30)->GetPlayer(w) &&
         (sub = g->m_18) != 0) {
         goto success;
     }
@@ -1667,6 +1694,14 @@ void *CUnk00453A50::Wrap(volatile int a, volatile unsigned short b)
     // reloaded, loop head behind the 7-byte align pad;
     // aa + volatile a/b obj 102 vs 103 -- aa was only
     // needed before both params went volatile).
+    // B19R5: item declared (register) before the Helper
+    // call, assigned after the null check (orig xor ebx/
+    // mov esi,0xffff/xor edi/lea ecx,items then the
+    // 7-byte align pad at the loop head; every decl
+    // order after the call obj 102 vs 103, pad 1 short
+    // -- a pre-call item declaration changes the loop
+    // register claim set and should restore the pad).
+    register CItem00453A50 *item;
     CObj00453A50 *obj = Helper(CId00453A50(a, b), 1, 1);
     if (!obj) {
         return 0;
@@ -1683,7 +1718,7 @@ void *CUnk00453A50::Wrap(volatile int a, volatile unsigned short b)
     // 102 vs 103, pad 1 short -- decl order mirroring
     // orig xor edi ahead of lea ecx is untried).
     int i = 0;
-    register CItem00453A50 *item = obj->m_items; /* B18R16: register item */
+    item = obj->m_items; /* B19R5: assigned here, declared above */
     // Round 9: unsigned short w local with explicit int cast
     // in the best compare (orig dx=item->m_w0, cmp dx,0xffff,
     // movzx edx,dx, cmp edx,esi; R8 direct field reads and
@@ -2040,7 +2075,15 @@ CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
     // src obj 101 vs 103 -- returning an array element
     // cannot NRVO, forcing the full copy sequence;
     // array form was only tried with assignment).
-    CIter004909D0 result[1];
+    // B19R5: volatile result array with the memcpy fill
+    // (orig lea eax,&local/mov edx,[eax]/mov eax,sret/
+    // pop edi/mov [eax],edx on both paths; plain result
+    // array + memcpy + register src obj 101 vs 103, the
+    // lea &local folded to a direct slot load -- a
+    // volatile result slot should force the lea/load/
+    // store copy sequence; volatile result was only
+    // tried with assignment fill, not memcpy).
+    volatile CIter004909D0 result[1];
     if (node != (CStr004909D0 *)m_4) {
         int cnt = node->m_20;
         const char *str = node->m_24 >= 0x10
@@ -2053,13 +2096,13 @@ CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
             // direct memcpy obj 101 vs 103 -- register
             // src should materialise the lea &local).
             register const volatile void *src = &it;
-            memcpy(&result[0], (const void *)src, sizeof(result[0]));
+            memcpy((void *)&result[0], (const void *)src, sizeof(result[0]));
             return result[0];
         }
     }
     volatile CIter004909D0 e(m_4);
     register const volatile void *src2 = &e;
-    memcpy(&result[0], (const void *)src2, sizeof(result[0]));
+    memcpy((void *)&result[0], (const void *)src2, sizeof(result[0]));
     return result[0];
 }
 
@@ -2654,12 +2697,18 @@ void CUnk0040C470::Insert(CArg0040C470 arg, ...)
         // align pad; plain i obj 108 vs 109, register
         // base/pp/pos doses all inert at 108).
         register int i = m_0;
-        if (i > pos) {
-            do {
-                // B18R14: revert R13 base[i-1] load (obj 110);
-                // m_pp[i-1] load restored (was 108 vs 109).
-                base[i] = m_pp[i - 1];
-            } while (--i > pos);
+        // B19R5: shift as a plain while loop (orig cmp
+        // eax,edx/jle skip, 6-byte align pad, body, dec
+        // eax/cmp eax,edx/jg; guarded do-while and for
+        // shift forms obj 108 vs 109 in every register
+        // dose -- the while spelling rotates to the same
+        // guarded shape but schedules the pad/test
+        // differently, untried here).
+        while (i > pos) {
+            // B18R14: revert R13 base[i-1] load (obj 110);
+            // m_pp[i-1] load restored (was 108 vs 109).
+            base[i] = m_pp[i - 1];
+            --i;
         }
         m_pp[pos] = arg.m_0;
         m_0++;
@@ -2765,14 +2814,23 @@ void CUnk0044EAF0::Clear()
         // base in EDX tail 2, same size -- plain per-tail
         // elem and hoisted register elem both rotated,
         // per-tail register elem is untried).
+        // B19R5: plain elem via pointer arithmetic in
+        // tails 1-2 (orig eax=base/eax=[eax+ecx*4-4]/
+        // push eax in both; per-tail register elem put
+        // elem in ECX tail 1 and base in EDX tail 2,
+        // same size, diffs +0x35/+0x38/+0x48/+0x4b --
+        // *(m_0 + cap - 1) spelling with a plain elem
+        // should let elem overwrite the base register
+        // EAX as orig; tail 3 subscript form already
+        // matches and is unchanged).
         if (next == cap) {
             m_4 = 0;
-            register void *elem1 = m_0[cap - 1];
+            void *elem1 = *(m_0 + cap - 1);
             operator delete(elem1);
             continue;
         }
         if (next == 0) {
-            register void *elem2 = m_0[cap - 1];
+            void *elem2 = *(m_0 + cap - 1);
             operator delete(elem2);
             continue;
         }
@@ -3059,17 +3117,17 @@ void CUnk0044DC30::Reserve(int bits)
             // (cmp ecx,esi/jnz realloc, cmp eax,0x100/jle
             // final; the else-if retest of m_c != src was
             // obj 135 vs 132).
+            // B19R5: upstream RakNet Reserve if/else-if
+            // structure, goto layout dropped (orig cmp
+            // ecx,esi/jnz realloc arm placed after the
+            // malloc block, cmp eax,0x100/jle shared exit,
+            // pop esi shared; goto form obj 131 vs 132 in
+            // every dose -- else-if was only tried before
+            // the >>3 compare + bits+m_0 capacity doses,
+            // this combination is untried).
             if (cur_buf != src) {
-                goto realloc;
-            }
-            // B19: inverted bytes guard with goto done
-            // (orig cmp eax,0x100/jle done over the malloc
-            // block, realloc arm after; positive-if form
-            // obj 131 vs 132).
-            if (bytes <= 0x100) {
-                goto done;
-            }
-            {
+                m_c = (char *)Helper004A1035(cur_buf, bytes);
+            } else if (bytes > 0x100) {
                 // Round 7: named buf, m_c stored after the
                 // memcpy (orig stores m_c between the size
                 // calc and rep movsd; obj was 1 short).
@@ -3096,10 +3154,6 @@ void CUnk0044DC30::Reserve(int bits)
                 // sank past the size calc, obj 131 vs 132).
                 memcpy(m_c = buf, src, copy);
             }
-            goto done;
-        realloc:
-            m_c = (char *)Helper004A1035(cur_buf, bytes);
-        done:;
             }
         }
         if (capacity > m_4) {
@@ -3364,8 +3418,16 @@ extern void Helper00408130_7b(void *db, void *p);
 // params obj 36 vs 38, push/pop edi missing -- int
 // return/i/dummy-return combination is untried).
 // Mangling becomes ?Func00416450@@YAHPAX0@Z (coordinator).
+// B19R5: volatile db parameter (orig push ebx/esi/edi,
+// ebx=db from ECX, esi=zName, edi=i across DbFree, mov
+// eax,edi; register i declared at assignment obj 36 vs
+// 38, push/pop edi missing, i reuses a dead saved reg
+// -- a volatile db home keeps db2 live across DbFree
+// so i must claim the third callee-saved reg EDI;
+// top-level volatile pointer param is not mangled,
+// units.csv row unchanged).
 static __declspec(noinline) int Func00416450(register void *pName,
-                                             register void *db)
+                                             register void *volatile db)
 {
     // Entry registers are pName=EAX, db=ECX (saved to EBX):
     // static arg1/arg2 order is (pName, db), opposite the
@@ -3748,10 +3810,18 @@ int Wrap004A6AFB(volatile int a, unsigned char b)
     // inverted to je-to-sunk-block, same size, first
     // diff +0xd -- identical suffix merge is the
     // confirmed R3 lever, untried here under /Os).
-    if (result == -1) {
+    // B19R5: switch on result (orig cmp eax,-1/jnz test
+    // block, branch 1 falls into or eax,-1/ret inline,
+    // stores jmp back to it, xor return-0 last; twin
+    // return -1 suffixes merged to the end, same size,
+    // diffs +0xe/+0x1c -- switch case block placement
+    // should keep the case -1 return inline and let
+    // the stores tail cross-jump back to it).
+    switch (result) {
+    case -1:
         Helper004A5FAD(Import004A6AFC());
         return -1;
-    }
+    default:
     // Batch 18 R2: unsigned-char casts (orig test al,1 and
     // test byte ptr [esp+8],2; int tests emitted dword
     // forms under optimize("s")).
@@ -3794,6 +3864,7 @@ int Wrap004A6AFB(volatile int a, unsigned char b)
     return -1;
     }
     return 0;
+    }
 }
 
 #pragma optimize("t", on)

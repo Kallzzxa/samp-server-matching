@@ -361,6 +361,19 @@ struct CUnk004845A0 {
     void Wrap(volatile float f);
 };
 
+// B19R5: this function alone under optimize("s")
+// (R4 volatile-f + plain copy c inert, obj 96 vs
+// orig 92; every named-v/union/ref/helper form
+// homed the scaled int to a frame slot, +4). Orig
+// has no frame at all: fld [esp+4] / clamp in st0
+// / ftol / push 1 / push 16 / mov [esp+0x10],eax /
+// lea that slot / push it. The size optimiser is
+// the remaining lever that can drop the homed
+// slot and reuse f's dead param slot; scoped to
+// this definition only, "t" restored immediately
+// after so TU-mates (incl. matched twins below)
+// keep /O2 codegen.
+#pragma optimize("s", on)
 void CUnk004845A0::Wrap(volatile float f)
 {
     // B18R2: clamp f itself (its address is never taken,
@@ -557,6 +570,7 @@ void CUnk004845A0::Wrap(volatile float f)
                      (int)((c + g_004BE484) * g_004BEF18)),
           16, 1);
 }
+#pragma optimize("t", on)
 
 // 0x004891b0 / 0x0049f070 (pool element float getter, element size 0x3d)
 extern float g_004B2700;
@@ -1597,50 +1611,27 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     // A chained assignment is one zero value with
     // two homes, which should restore mov edx,0
     // and the flags-je, +3 to 93.
-    j = i = 0;
-    if (!len) {
-        goto empty00496C30;
-    }
-    {
-        // B18R12: R11 block-local d regressed to
-        // obj 82 vs orig 93 (-6 from the volatile
-        // dst form's 88) -- reverted to bare
-        // volatile dst stores, new lever: i
-        // incremented in the loop condition
-        // itself. Orig loop bottom inc edx / cmp
-        // edx,edi / jne with the 7-byte lea pad at
-        // the aligned head, push esi + dst load
-        // only inside the non-empty path, empty
-        // path a second epilogue reloading dst
-        // into ecx: while (++i != len) writes the
-        // bottom inc/cmp/jne as the condition, so
-        // the rotation, pad and duplicated tail
-        // schedule from that test instead of a
-        // separate i++ statement the compiler
-        // folds into a merged exit.
-        // B19R2: R1 return-j dose +2 toward orig
-        // (88 -> 90 vs 93), kept. Explicit goto loop
-        // instead of do-while: orig 7-byte lea
-        // esp,[esp] pad at the 16-aligned loop head,
-        // bottom inc edx / cmp edx,edi / jne, and a
-        // duplicated empty epilogue. A labelled loop
-        // head is a block the compiler pads/aligns
-        // and cannot rotate into a merged exit the
-        // way the do-while rotation did, which is
-        // the remaining +3.
-        char c;
-    loop00496C30:
-        c = s[i];
+    // B19R5: for-loop rotation, i zeroed then
+    // j = i in the for-init (R4 len-before-i/j
+    // inert, obj 90 vs orig 93; chained j = i = 0
+    // + goto loop still xor + re-test). Orig sub
+    // eax,edx / mov edx,0 (flags-preserving) / mov
+    // edi,eax / mov eax,edx / jz empty on the
+    // strlen sub flags, push esi + dst load only
+    // inside, 7-byte lea pad at loop head, bottom
+    // inc edx / cmp edx,edi / jne, duplicated
+    // empty epilogue. for (i = 0, j = i; i != len;
+    // i++) makes the entry test fold to len != 0
+    // on the sub flags, so zeroing i must use the
+    // mov form and j = i the copy (+3), and the
+    // rotation tail-duplicates dst[j] = 0 / return
+    // j as the empty epilogue before esi is pushed.
+    for (i = 0, j = i; i != len; i++) {
+        char c = s[i];
         if (c >= '-' && c <= 'z') {
             dst[j++] = c;
         }
-        if (++i != len) {
-            goto loop00496C30;
-        }
-        dst[j] = 0;
-        return j;
     }
-empty00496C30:
     dst[j] = 0;
     return j;
 }
@@ -1752,6 +1743,21 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // for the late xor eax,eax.
     unsigned int *aa;
     aa = a;
+    // B19R5: all four counters declared uninit in
+    // orig materialisation order na, nc, ia, ic
+    // (R4 member-this inert: nc ecx vs orig edx,
+    // ic edx vs orig eax, diff identical; block-
+    // scoped nc, scan-helper ic, register hints
+    // all inert). Orig na=edi / nc=edx / ia=esi /
+    // ic=eax with ecx never touched: that seating
+    // is declaration-order allocation of the four
+    // counters in that sequence, assignments still
+    // at each trim/scan below. Twin A/B vs
+    // 0x0049b970's member scan-helper ic.
+    unsigned int na;
+    unsigned int nc;
+    unsigned int ia;
+    unsigned int ic;
     // B18R12: ia/ic declared uninitialised up
     // front, before the trims (twin A/B vs
     // 0x0049b970's ia/ic initialised up front;
@@ -1764,7 +1770,6 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // na lets the allocator assign esi/eax at
     // entry while the zeroing still schedules
     // at each scan below.
-    unsigned int ia;
     // B18R11: while-loop trims and forward scans
     // (twin A/B vs 0x0049b970's declaration-init
     // counters; for-form same-size through R10).
@@ -1777,7 +1782,7 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // na--; writes the decrement as a body
     // statement instead of a for-update, which
     // reschedules the lea/cmp/dec/test rotation.
-    unsigned int na = 4;
+    na = 4;
     while (na > 0 && aa[na - 1] == 0)
         na--;
     // B18R9: plain bb alias born after the a-trim,
@@ -1802,8 +1807,7 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // only after the a-trim makes nc born when
     // edx is the free volatile home, like orig.
     // Twin 0x0049b970 gets the same block shape.
-    {
-    unsigned int nc = 4;
+    nc = 4;
     while (nc > 0 && bb[nc - 1] == 0)
         nc--;
     ia = 0;
@@ -1820,7 +1824,7 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // (mov edx,4 / dec edx / test edx,edx) instead
     // of the allocator seating ic in edx and nc
     // in ecx.
-    unsigned int ic = Scan0049B8F0(bb, nc);
+    ic = Scan0049B8F0(bb, nc);
     // B18R3: &out[0] at the call (twin A/B vs
     // 0x0049b970). Volatile out alone still pushed the
     // stack slot (obj 117 vs orig 119); orig push edx /
@@ -1896,12 +1900,30 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // above the pushes.
     unsigned int *o = out;
     Helper0049B720(aa, bb, o, ia, na, ic, nc);
-    }
 }
 
 struct CUnk0049B970 {
     int Wrap(unsigned int *a, unsigned int *b,
              unsigned int *volatile out);
+    // B19R5: ic scan as a member __forceinline
+    // helper (R4 member-this inert: nc ecx vs
+    // orig edx, ic edx vs orig eax; free scan
+    // helper on twin, block ic, declaration
+    // order all inert). Orig ecx never touched,
+    // nc=edx, ic=eax: a member helper's implicit
+    // this is an ecx claimant during allocation
+    // even though the inlined body never reads
+    // it, which should seat nc in edx and the
+    // returned ic in eax. Twin A/B vs
+    // 0x0049b8f0's counter declaration order.
+    __forceinline unsigned int Scan(unsigned int *p,
+                                    unsigned int n)
+    {
+        unsigned int i = 0;
+        while (i < n && p[i] == 0)
+            i++;
+        return i;
+    }
 };
 
 int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
@@ -2078,10 +2100,7 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // volatile eax (xor eax,eax, orig) and leave
     // edx for nc instead of reserving edx from
     // the prologue allocation.
-    {
-    unsigned int ic = 0;
-    for (; ic < nc && bb[ic] == 0; ic++)
-        ;
+    unsigned int ic = Scan(bb, nc);
     // B18R3: cast out through int at the call (twin
     // A/B vs 0x0049b8f0's &out[0]). Volatile out alone
     // still pushed the stack slot (obj 117 vs orig
@@ -2112,7 +2131,6 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     unsigned int *o;
     o = out;
     return Helper0049B7C0(aa, bb, o, ia, na, ic, nc);
-    }
     }
 }
 

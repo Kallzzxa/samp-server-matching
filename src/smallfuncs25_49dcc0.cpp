@@ -93,6 +93,18 @@ int CUnk0049DCC0::Wrap(volatile float t)
     // eax,esi on that path.  That is an early return,
     // not retval = 1 feeding a merged epilogue; it also
     // frees EAX so the copies can go through EDX.
+    // B19R5: retval declared BEFORE flag, barrier
+    // dropped (volatile t B19R3 and barrier B19R4
+    // both inert, 163 vs orig 166 = push esi +
+    // xor esi,esi missing). Declaration order is
+    // the untried steering lever here: flag-first
+    // was chosen in B18 and kept through every
+    // form. Seating retval as the first claimant
+    // should claim callee-saved esi at entry
+    // (orig push esi / xor esi,esi, mov eax,esi
+    // tail) instead of rematerializing the known
+    // zero; volatile t kept.
+    register int retval = 0;
     unsigned char flag = m_96;
     // B18R7: plain retval + plain float field copies
     // (register retval + struct copy R5 and explicit
@@ -130,18 +142,6 @@ int CUnk0049DCC0::Wrap(volatile float t)
     // rematerialized, so it must take esi, while the
     // known-1 path still emits mov eax,1 between the
     // third copy load and store as in orig.
-    register int retval = 0;
-    // B19R4: barrier pinning the retval init ahead
-    // of the flag branch (orig mov dl,[ecx+0x96] /
-    // push esi / xor esi,esi / test dl,1; obj 163
-    // vs orig 166 = exactly push esi + xor esi,esi
-    // missing, known-zero retval rematerialized at
-    // the tail in every source form R2-R3).  The
-    // barrier makes retval a value live across a
-    // scheduling fence before the Method call, so
-    // it should take the callee-saved ESI home
-    // instead of rematerializing.  Predict +3.
-    _ReadWriteBarrier();
     if (flag & 1) {
         t *= m_98;
         float d = Method0049D8D0();

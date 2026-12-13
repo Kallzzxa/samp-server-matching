@@ -646,7 +646,15 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
         return AMX_ERR_INIT;
 
     hdr = (AMX_HEADER *)amx->base;
-    code = amx->base + (*(AMX_HEADER *volatile *)&hdr)->cod; /* B19R4 */
+    /* B19R5: halve the R4 entry dose (two volatile
+     * entry reloads cost +16, 5168->5184 vs orig
+     * 5176, ~+8/site not the predicted +4).  Revert
+     * the code= reload to plain (hdr cached in eax
+     * across code=/codesize) and keep only the
+     * data= volatile reload below, after the
+     * codesize subtraction clobbers eax; LCTRL
+     * sites kept (inert).  Predict 5184-8=5176. */
+    code = amx->base + hdr->cod;
     codesize = hdr->dat - hdr->cod;
     data = (unsigned char *)(ucell)
         (*(AMX_HEADER *volatile *)&hdr)->dat; /* B19R4 */

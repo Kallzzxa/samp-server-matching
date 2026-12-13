@@ -177,6 +177,21 @@ static int Func00411CD0(const char *zMod,
     // drop those reloads.  Volatile pins r to its slot
     // and forces the orig reload shape.
     volatile double r;
+    // B19R5: upstream function-scope z restored
+    // (volatile rc + single s-arm rc = 0 R4 same-size
+    // 1757 but default block +0x1b late, JA disp at
+    // +0x4b, i.e. case arms total 27 bytes too much
+    // before it).  Upstream date.c declares char *z,
+    // zBuf[30]; z = zBuf; switch (z[0]), arms strcmp
+    // (z, ...), 's' arm z += 9 then strcmp(z, ...),
+    // numeric arm walks the same z (orig z slot
+    // [esp+0xc] in the numeric arm, lea esi,[esp+0x29]
+    // = zBuf+9 at the 's' strcmps).  The zBuf-direct
+    // form (B18R11/R12, size-inert then) is the one
+    // deviation from upstream left in this function;
+    // restoring z may flip arm layout/epilogue sharing
+    // and pull the default block 27 bytes earlier.
+    char *z;
     // Batch 18 R2: zBuf declared before z, z copy-init at
     // declaration (upstream date.c order: char zBuf[30];
     // char *z = zBuf;).  The combined declaration +
@@ -184,6 +199,7 @@ static int Func00411CD0(const char *zMod,
     // the buffer; orig frame 0x68 with the copy loop
     // walking zMod in eax against a zBuf base in edi.
     char zBuf[30];
+    z = zBuf;
     // B18R11: no named z pointer (size already = orig;
     // orig addresses zBuf directly -- lea edi,[esp+0x20]
     // copy base, lea esi,[esp+0x20] at every strcmp,
@@ -220,17 +236,14 @@ static int Func00411CD0(const char *zMod,
     // cannot produce the base-diff invariant.  Rest
     // of the body keeps zBuf form (R11/R12 z-removal
     // was inert); z here is loop/switch scope only.
-    {
-        char *z = zBuf;
-        for (n = 0; n < 29 && zMod[n]; n++) {
-            z[n] = (char)g_UpperToLower45[
-                (unsigned char)zMod[n]];
-        }
-        z[n] = 0;
+    for (n = 0; n < 29 && zMod[n]; n++) {
+        z[n] = (char)g_UpperToLower45[
+            (unsigned char)zMod[n]];
     }
-    switch (zBuf[0]) {
+    z[n] = 0;
+    switch (z[0]) {
     case 'l': {
-        if (strcmp(zBuf, "localtime") == 0) {
+        if (strcmp(z, "localtime") == 0) {
             Helper004076B0_45(p);
             p->m_0 += Helper00411BA0_45(p);
             Helper00407AA0_45(p);
@@ -251,7 +264,7 @@ static int Func00411CD0(const char *zMod,
         break;
     }
     case 'u': {
-        if (strcmp(zBuf, "unixepoch") == 0 && p->m_2a) {
+        if (strcmp(z, "unixepoch") == 0 && p->m_2a) {
             p->m_0 = (p->m_0 + 43200) / 86400 +
                      21086676 * (__int64)10000000;
             Helper00407AA0_45(p);
@@ -261,7 +274,7 @@ static int Func00411CD0(const char *zMod,
             // dose for the B19R2 plain-rc undershoot
             // (obj 1753 vs orig 1757).
             rc = 0;
-        } else if (strcmp(zBuf, "utc") == 0) {
+        } else if (strcmp(z, "utc") == 0) {
             __int64 c1;
             Helper004076B0_45(p);
             c1 = Helper00411BA0_45(p);
@@ -273,8 +286,8 @@ static int Func00411CD0(const char *zMod,
         break;
     }
     case 'w': {
-        if (strncmp(zBuf, "weekday ", 8) == 0 &&
-            Helper004085D0_45(&zBuf[8], (double *)&r) > 0 &&
+        if (strncmp(z, "weekday ", 8) == 0 &&
+            Helper004085D0_45(&z[8], (double *)&r) > 0 &&
             (n = (int)r) == r && n >= 0 && r < 7) {
             __int64 Z;
             Helper00407A90_45(p);
@@ -291,7 +304,7 @@ static int Func00411CD0(const char *zMod,
         break;
     }
     case 's': {
-        if (strncmp(zBuf, "start of ", 9) != 0)
+        if (strncmp(z, "start of ", 9) != 0)
             break;
         // B18R12: no named z in the 's' arm either
         // (size already = orig; R11 removed the
@@ -302,6 +315,7 @@ static int Func00411CD0(const char *zMod,
         // a slot plus reloads at each arm.  The
         // numeric arm keeps its walking z.
 
+        z += 9;
         Helper004078C0_45(p);
         p->m_29 = 1;
         p->m_14 = p->m_18 = 0;
@@ -317,13 +331,13 @@ static int Func00411CD0(const char *zMod,
         // the suffix-merged form of one shared
         // rc = 0).  Year computeYMD call kept
         // (orig push ebx / call 4078c0 in year arm).
-        if (strcmp(zBuf + 9, "month") == 0) {
+        if (strcmp(z, "month") == 0) {
             p->m_10 = 1;
-        } else if (strcmp(zBuf + 9, "year") == 0) {
+        } else if (strcmp(z, "year") == 0) {
             Helper004078C0_45(p);
             p->m_c = 1;
             p->m_10 = 1;
-        } else if (strcmp(zBuf + 9, "day") != 0) {
+        } else if (strcmp(z, "day") != 0) {
             break;
         }
         rc = 0;
@@ -349,7 +363,6 @@ static int Func00411CD0(const char *zMod,
         // in eax) while zBuf owns the frame
         // buffer; a plain char* competes for a
         // frame slot beside rc/r.
-        register char *z = zBuf;
         n = Helper004085D0_45(z, (double *)&r);
         if (z[n] == ':') {
             const char *z2 = z;
@@ -1144,28 +1157,45 @@ static __declspec(noinline) void Helper00440280_45(CTable45 *pTab,
     Helper004078C0_45((CDate45 *)p);
     p->m_50 = x;
 }
+// B19R5: temp-reg dummy family early-consume, the
+// next dose of the R4 dummy-side lever (AddOp3/2/1/
+// ChangeP4 early-consume moved obj 1652 -> 1648 vs
+// orig 1636).  Orig conventions: GetTempRange
+// p=ECX/n=ESI, GetTempReg p=EAX, ReleaseTempRange
+// reg=ECX/n=ESI, ReleaseTempReg reg=ESI.  Bodies
+// below consume p (and reg) before the opaque call
+// so they take caller-saved seats, while n/reg stay
+// live across it for the callee-saved ESI seat; the
+// void dummies sink through a file-scope variable
+// instead of storing through p after the call (which
+// kept p a callee-saved claimant shuffling every
+// call site).  Expected a few bytes off the +12.
+static int g_Sink45;
 static __declspec(noinline) int Helper0040EC60_45(CParse45 *p, int n)
 {
-    Helper004078C0_45((CDate45 *)p);
-    return n + p->m_50;
+    int x = p->m_50;
+    Helper004078C0_45((CDate45 *)&x);
+    return x + n;
 }
 static __declspec(noinline) int Helper0040EC00_45(CParse45 *p)
 {
-    Helper004078C0_45((CDate45 *)p);
-    return p->m_50;
+    int x = p->m_50;
+    Helper004078C0_45((CDate45 *)&x);
+    return x;
 }
 static __declspec(noinline) void Helper0040EC90_45(CParse45 *p,
                                                    int reg, int n)
 {
-    int x = reg + n;
-    Helper004078C0_45((CDate45 *)p);
-    p->m_50 = x;
+    int x = p->m_50 + reg;
+    Helper004078C0_45((CDate45 *)&x);
+    g_Sink45 = x + n;
 }
 static __declspec(noinline) void Helper0040EC20_45(CParse45 *p,
                                                    int reg)
 {
-    Helper004078C0_45((CDate45 *)p);
-    p->m_50 = reg;
+    int x = p->m_50;
+    Helper004078C0_45((CDate45 *)&x);
+    g_Sink45 = x + reg;
 }
 static __declspec(noinline) void Helper0040EB30_45(CParse45 *p,
                                                    int reg, int n)

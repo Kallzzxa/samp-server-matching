@@ -134,7 +134,17 @@ char *Func00468C80(const char *s, const char *sub)
     // calls by the allocator itself; B18R6 register
     // byte locals in the goto shape was 172 vs orig
     // 152 -- the hints forced homing/extension).
-    char c = *s;
+    // B19R5: named c local dropped (const params
+    // B19R4 inert, 172 vs orig 152, first diff push
+    // ecx vs orig push ebx -- a homed local). Every
+    // goto form since B18R6 kept a named c; orig
+    // keeps *s itself in CL across the visible
+    // helper calls. Reading *s directly at the scan
+    // test and advancing s in the test removes the
+    // homed byte claimant, which should seat
+    // ebx=bl result / esi=s / ebp=sub / edi=s-sub /
+    // ecx=q with no frame slot. Merged d + const
+    // params kept.
     // B19R2: first merged into d (TU-split inert,
     // 172 vs orig 152).  Orig uses DL for both:
     // first in DL across the scan, recheck result
@@ -164,15 +174,14 @@ char *Func00468C80(const char *s, const char *sub)
     // across the visible helper calls. Plain q lets
     // the allocator seat ecx=q at the recheck as orig.
     const char *q;
-    if (!c)
+    if (!*s)
         return 0;
 outer00468C80:
     d = (char)Helper00468C60_19((unsigned char)*sub);
 scan00468C80:
-    if ((char)Helper00468C60_19(c) == d)
+    if ((char)Helper00468C60_19((unsigned char)*s) == d)
         goto check00468C80;
-    c = *++s;
-    if (c)
+    if (*++s)
         goto scan00468C80;
 check00468C80:
     if (!*s)
@@ -221,8 +230,7 @@ check00468C80:
                  (unsigned char)q[s - sub]) ==
              (char)Helper00468C60_19(d));
 advance00468C80:
-    c = *++s;
-    if (c)
+    if (*++s)
         goto outer00468C80;
     return 0;
 }
@@ -307,11 +315,24 @@ CObj004910C0 *CTree004910C0::Wrap(int a, int b, int c,
     // before the null test; this/m_alloc live into
     // the catch for deallocate, seating the orig
     // ebx/edi saves beside esi=p. Predict 54 -> 114.
+    // B19R5: catch deletes directly, allocator dose
+    // halved (try/catch + deallocate B19R4 overshot
+    // 54 -> 129 vs orig 114; plain new was 110,
+    // missing ebx/edi). Orig ebx/edi are saved but
+    // never used -- this is dead in the handler,
+    // which inlines to operator delete(p) alone.
+    // Routing the catch through m_alloc.deallocate
+    // materializes this as a live claimant across
+    // the try (reload/setup in parent + handler);
+    // direct delete keeps allocate's this-liveness
+    // for the ebx/edi saves while trimming the
+    // overshoot toward 114. EH funclet shape
+    // (delete + rethrow) unchanged.
     CObj004910C0 *p = m_alloc.allocate(1);
     try {
         new (p) CObj004910C0(a, b, c, d, e);
     } catch (...) {
-        m_alloc.deallocate(p, 1);
+        operator delete(p);
         throw;
     }
     return p;
@@ -448,11 +469,21 @@ struct CUnk0049B060 : CUnk0049B000 {
         // should be dead; m_2c/m_28 stores + vptr last
         // as orig. EH funclet risk: state set changes
         // only if reset actually drops.
-        __forceinline CPair0049B060(int a, int b) throw()
-        {
-            m_4 = b;
-            m_0 = a;
-        }
+        // B19R5: pair is POD again, stores in the
+        // derived body below (forceinline throw()
+        // pair + nothrow temp dtor B19R4 only shaved
+        // 153 -> 152 vs orig 144; POD pair + body
+        // stores B18R12 was inert at 153 BEFORE the
+        // nothrow temp dtor existed). Combination
+        // is the untried dose: a trivially
+        // destructible member is not EH-tracked, the
+        // body stores cannot throw, and the temp
+        // dtor is now provably nothrow, so the EH
+        // state -1 reset after the temp free should
+        // finally be dead (8 bytes = whole gap).
+        // Store order m_4 (m_2c) then m_0 (m_28) as
+        // orig. EH risk: credited funclet 0x4b1ca0
+        // is the temp-string cleanup, untouched.
     } m_28;
     // B19R3: ctor defined inline in the class
     // (noinline outlined definition + throw() pair
@@ -488,7 +519,8 @@ __declspec(noinline) CUnk0049B060::~CUnk0049B060()
 // emitted by VC7.1 (MISSING SYM in CI 49044350291,
 // no use in TU); back to outlined definition.
 __declspec(noinline) CUnk0049B060::CUnk0049B060(int a, int b)
-    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)),
-      m_28(a, b)
+    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe))
 {
+    m_28.m_4 = b;
+    m_28.m_0 = a;
 }

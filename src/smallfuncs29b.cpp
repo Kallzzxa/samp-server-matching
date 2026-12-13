@@ -395,7 +395,22 @@ int Func00404910(void *volatile amx, void *nodep)
     register CNode29 *found;
     register int old;
     register char *name;
-    Helper00403100((len = 0, (void *)amx), node->m_8, (int **)&cell);
+    // B19R5: volatile len = 0 store as its own
+    // statement before the first call (register node
+    // R4 inert obj 221 vs orig 231; len-comma R3 also
+    // 221, the zero store eliminated as dead).  Orig
+    // push ECX len slot, arg pushes, then mov
+    // [ESP+0x1c],0 inside the call setup, the 6-byte
+    // lea EBX,[EBX] pad before the strlen loop, and
+    // separate free cleanups.  A volatile store cannot
+    // be eliminated and should schedule into the call
+    // setup as orig, +7, shifting the strlen loop
+    // head onto its alignment pad.  (Plain len = 0 at
+    // declaration R1 overshot to 234 with the store
+    // hoisted ahead of push ECX; the volatile
+    // statement form is the untried scheduling.)
+    *(volatile int *)&len = 0;
+    Helper00403100((void *)amx, node->m_8, (int **)&cell);
     name = Dummy004047D0((int)cell);
     found = (CNode29 *)Dummy00404530((void **)g_004ED050, name, node->m_4, node->m_c, 0);
     if (!found) {
@@ -497,7 +512,20 @@ int Func00404DF0(void *amx, void *nodep)
     // seeding buf with amx ties it to ESI so size
     // and colon take EDI and the tail call needs
     // no buf move.
-    register char *buf = (char *)amxr;
+    // B19R5: upstream buf = 0 shape, goto nobuf
+    // dropped (buf seeded from amx + goto R3/R4 inert
+    // obj 212 vs orig 216, nobuf arm inlined, cleanups
+    // batched).  Orig test EAX=len / jle shared
+    // xor ESI,ESI tail, test ESI,ESI after alloca /
+    // jz same xor, jmp back to the BE0 setup: that is
+    // the sunk form of buf = 0 with the zeroing moved
+    // to the two paths where buf is never assigned and
+    // merged into one shared block.  Writing it that
+    // way (if len > 0 { buf = alloca; if buf {...} })
+    // on the current register node/amxr base should
+    // reproduce the shared xor tail and the separate
+    // getstring/strchr cleanups, +4 toward orig.
+    register char *buf = 0;
     Helper00403100(amxr, node->m_4, (int **)&cell);
     Helper00403100(amxr, node->m_c, (int **)&cell2);
     Helper004031D0((int)cell2, (int *)&len);
@@ -530,17 +558,13 @@ int Func00404DF0(void *amx, void *nodep)
         // tail, test ESI,ESI / jz to the same xor, then
         // jmp back to the BE0 call setup; buf=0-upfront
         // if form obj 210 vs orig 216).
-        if (len <= 0)
-            goto nobuf;
-        {
+        if (len > 0) {
             // B18R13: register size (orig size=EDI lea
             // [EAX+1] live across alloca/getstring, pushed
             // to getstring; plain size obj 212 vs orig 216).
             register int size = len + 1;
             buf = (char *)_alloca(size);
-            if (!buf)
-                goto nobuf;
-            {
+            if (buf) {
             // Round 10: register colon/rest (orig colon=EDI
             // from strchr, rest=EBX lea [EDI+1] live across
             // isdigit into atoi; plain locals obj 212 vs 216).
@@ -573,10 +597,6 @@ int Func00404DF0(void *amx, void *nodep)
             }
         }
     }
-    goto tail;
-nobuf:
-    buf = 0;
-tail:
     // Round 11: node reloaded from nodep at the tail
     // (orig mov EDX,[EBP+0xc] / mov EAX,[EDX+8] /
     // shl EAX,2 after EDI is reused for size/colon;
@@ -590,11 +610,29 @@ tail:
 }
 
 
-// Anchor: emit the static 0x00404150 with distinct args.
+// B19R5: anchor mirrors the orig caller 0x00404200 --
+// four call sites, ch a live variable in EAX, col the
+// address of a caller local in ESI, result ignored,
+// col reloaded/used after every call.  Every in-body
+// form (comma/volatile/named-temp/forceinline-tail/
+// reference/noinline, R1-R4) was inert at obj 90 vs
+// orig 93 with cleanups batched add ESP,8 per case;
+// the single-site anchor is the one context that
+// never matched orig, where the static convention
+// and any cloning/specialisation are fixed from four
+// sites.  Expected: standalone codegen with each
+// call cleaned at its site (add ESP,4 + pop ECX,
+// +1 per case, +3 total).
 extern "C" int anchor29b(void *p)
 {
-    int r = 0;
-    int r2 = r + 1, r3 = r + 2;
-    Func00404150(r2, r3);
-    return r + r3;
+    int col = (int)p;
+    int ch = col + 1;
+    Func00404150(ch, col);
+    ch += col;
+    Func00404150(ch, col);
+    ch += col + 1;
+    Func00404150(ch, col);
+    ch += col + 2;
+    Func00404150(ch, col);
+    return ch + col;
 }

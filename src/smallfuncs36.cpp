@@ -1414,7 +1414,20 @@ extern "C" void _ReadWriteBarrier(void);
 // loads (mov edi,[ebp+0xc] / mov esi,[ebp+8] / mov
 // [ebp-0x20],ebx) as in orig.  EH shape unchanged; no
 // EH-collapse.
-#pragma optimize("a", off)
+// B19R5: optimize("a",off) dropped, plain /Os
+// (inherited optimize("s",on)) restored for this
+// function. a-off (B18R14) was inert when added
+// over barrier + volatile-result + register-hint
+// layers; R4 removed all three layers but kept
+// a-off, still same-size 452, first diff +0xd
+// (obj mov edi,[ebp+0xc] / mov esi,[ebp+8] ahead
+// of mov ebx,ecx). The current body -- register
+// result from volatile est, no barrier, no param
+// hints -- has never been compiled in the plain
+// /Os environment orig CRT used; a-off is the
+// last artificial layer and may be what lets the
+// scheduler hoist the param loads. EH shape and
+// mangling unchanged; restore pragma below kept.
 // B19R2: register hints on the pExcept/pCatch params
 // (R1 alias-drop same size 452, first diff +0xd: obj
 // mov edi,[ebp+0xc] / mov esi,[ebp+8] ahead of mov

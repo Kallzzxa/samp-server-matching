@@ -358,9 +358,21 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
         // readback + cb local R14 is 124.  A volatile
         // push of sendlen is +2 over push 0x10, landing
         // orig size with the dead materialisations kept).
-        if (Helper0049F194((void *)g_004ED060, host, size,
-                           0, sendrec, sendlen) != -1)
-            return size;
+        // B19R5: send result as one ternary return
+        // (R4 sendlen-int + sendflags-uchar +
+        // sendrec readback overshot to obj 127 vs
+        // orig 126, +1). Orig cmp eax,-1 / jnz
+        // success (mov eax,ebp) with the -1 exit
+        // sharing the guard's or eax,-1 epilogue:
+        // a ?: expression makes both -1 arms one
+        // value the optimiser suffix-merges into
+        // that shared epilogue (-1..-3), instead
+        // of the if-return + trailing return -1
+        // pair. Volatile dose unchanged.
+        return Helper0049F194((void *)g_004ED060, host, size,
+                              0, sendrec, sendlen) == -1
+                   ? -1
+                   : size;
     }
     return -1;
 }

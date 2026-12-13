@@ -462,7 +462,12 @@ struct CNode0040FDA0 {
     // mov [esi+20],di / call.
     unsigned char m_b2;
     char _pad2[8 - 3];
-    CNode0040FDA0 *m_8;
+    // B19R5: volatile child pointer member (only
+    // used by Walk0040FDA0 below).  See R5 note at
+    // the call: the volatile child load is the new
+    // lever to rise ahead of the reference-flag
+    // memory-or, as orig mov eax,[esi+8] does.
+    CNode0040FDA0 *volatile m_8;
     CNode0040FDA0 *m_c;
     char _pad3[0x20 - 0x10];
     unsigned short m_w20;
@@ -626,8 +631,21 @@ void Walk0040FDA0(register CNode0040FDA0 *node,
         // while the named child pins eax=[esi+8] ahead
         // of the memory-or (orig order), register
         // params keeping esi/edi seated.
+        // B19R5: named child REVERTED (R4 flag-ref-
+        // first + named child still split the RMW,
+        // obj 52 vs orig 47); back to the R3/R8
+        // reference-flag + inline-child form (47,
+        // or byte [esi+2],1 ahead of mov eax,[esi+8]
+        // at +0x10) plus volatile m_8 (struct above):
+        // a volatile child load in the call argument
+        // cannot sink below the pushes and, with no
+        // aliasing against the known-offset flag byte,
+        // should hoist ahead of the memory-or to
+        // orig order mov eax,[esi+8] / or byte ptr
+        // [esi+2],1 / push edi / push eax / mov
+        // [esi+20],di / call.  Predict 47 kept,
+        // +0x10 order flips; worst case inert R3.
         unsigned char &flag = node->m_b2;
-        CNode0040FDA0 *child = node->m_8;
         flag |= 1;
         // B18R12: w20 store as the second call
         // argument, reference flag kept (same-size
@@ -639,7 +657,7 @@ void Walk0040FDA0(register CNode0040FDA0 *node,
         // with the reference flag the memory-or
         // holds and the argument-side store sinks
         // after both pushes as in orig).
-        Walk0040FDA0(child, node->m_w20 = value);
+        Walk0040FDA0(node->m_8, node->m_w20 = value);
         node = node->m_c;
     } while (node);
 }
@@ -1710,14 +1728,26 @@ tail:
     // volatile loads pin b-load/ca-load/rb/ra order,
     // and destroying b in place seats cb/rb in edx
     // (b's fastcall home), freeing eax for ca/ra.
-    register int ca;
-    b = (const unsigned char *)(int)
-        *(volatile const unsigned char *)b;
-    ca = *(volatile const unsigned char *)a;
-    b = (const unsigned char *)(int)
-        ((volatile unsigned char *)g_table00408450)[(int)b];
-    return ((volatile unsigned char *)g_table00408450)[ca]
-        - (int)b;
+    // B19R5: fused named rb + named result, volatile
+    // byte loads pinning b-before-a (R4 b-reuse under
+    // volatile ordering: same size, registers rotated
+    // cb=eax/ca=ecx/rb=eax/ra=eax at +0x33/+0x36/
+    // +0x39/+0x40; orig cb=edx/ca=eax/rb=edx/ra=eax).
+    // Destroying b seated its value in eax, not edx.
+    // A register rb holding the whole b lookup
+    // (cb+table fused, first statement) is live across
+    // the a-side and should claim edx; ca plain
+    // volatile load next; named result for the a
+    // lookup claims eax (return home) instead of
+    // ecx (a's fastcall home, where R4 ca landed).
+    // Scheduler can still interleave ca load between
+    // cb and rb as orig does.  Predict same size,
+    // four diff bytes flip to orig modrms.
+    register int rb =
+        g_table00408450[*(volatile const unsigned char *)b];
+    int ca = *(volatile const unsigned char *)a;
+    int result = g_table00408450[ca];
+    return result - rb;
 }
 
 // 0x004084a0
@@ -2264,10 +2294,21 @@ void Free00410150(register int *p)
         return;
     }
     {
+        // B19R5: i starts at 1, test i<count, body
+        // p[i-1] (R4 register p + i<count-1: obj 67
+        // vs orig 66, prologue now orig-shaped, jz
+        // disp +0x8 off by one -- the count-1 dec
+        // is the extra byte).  i is esi directly
+        // (orig mov esi,1 / cmp ebx,esi / jle, loop
+        // [edi+esi*4] with edi=p-1, cmp esi,ebx /
+        // jl); p[i-1] strength-reduces to exactly
+        // [edi+esi*4].  i=1 form was only tried with
+        // explicit base locals pre-register-p.
+        // Predict 67-1=66.
         int count = p[-1];
-        for (int i = 0; i < count - 1; i++) {
-            if (p[i]) {
-                Helper004080D0((void *)p[i]);
+        for (int i = 1; i < count; i++) {
+            if (p[i - 1]) {
+                Helper004080D0((void *)p[i - 1]);
             }
         }
         Helper004080D0((void *)(p - 1));

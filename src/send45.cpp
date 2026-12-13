@@ -311,6 +311,16 @@ int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
     // and spill to its slot at priority entry
     // (frame 0x2c).  Resend tests/QueuePop consume
     // i; priority for has no init.
+    // B19R5: R4 all-arms i = ackBits OVERSHOT
+    // 1590 -> 1608 vs orig 1595 (frame stayed
+    // 0x28, i seated in ebp with slot reloads).
+    // Half dose: volatile ackBits read only in
+    // the Serialize arm, where orig materializes
+    // mov ebx,0 before adc edx,ebx; literal i = 0
+    // in both needWrite0 arms (orig xor ebx,ebx
+    // there is the literal-zero shape).  Mixed
+    // provenance still forces i to materialize,
+    // at roughly half the R4 cascade.
 
     maxBits = mtuSize - 0x1c;
     if (m_484.Get())
@@ -331,11 +341,11 @@ int CUnk0045E610::Send(CBit45 *bitStream, register int mtuSize,
         } else {
             m_28 = currentTime;
             needWrite0 = 1;
-            i = ackBits;
+            i = 0;
         }
     } else {
         needWrite0 = 1;
-        i = ackBits;
+        i = 0;
     }
     // Round 8: i = 0 in the priority for-init below, after
     // the resend loop.  Round 7 i = 0 before the resend

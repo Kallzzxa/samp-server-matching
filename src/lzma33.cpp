@@ -77,38 +77,46 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef)
     // the one upstream shape not yet judged: limit
     // is the only long-lived local and should claim
     // ecx, each d a short edx temp, same ops/size).
-    unsigned int limit = (unsigned int)-1 - p->m_4;
-    {
-        unsigned int d = p->m_18 - p->m_14;
-        if (d < limit) {
-            limit = d;
-        }
+    // B19R5: flat form again (R4 nested blocks shrank
+    // 79 -> 77 and seated pos=ebp/limit=esi/d=ecx) with
+    // an explicit pos local and copy-mutate d below
+    // (orig ebx=pos held to add ebx,ecx, ecx=limit,
+    // edx=d, esi=avail, edi=tmp; flat R1-R3 exact size
+    // with limit/d seats swapped only).
+    unsigned int pos = p->m_4;
+    unsigned int limit = (unsigned int)-1 - pos;
+    unsigned int d = p->m_18 - p->m_14;
+    if (d < limit) {
+        limit = d;
     }
-    unsigned int avail = p->m_c - p->m_4;
+    unsigned int avail = p->m_c - pos;
     // B19R3: reuse d for the t phase, no separate t local
     // (orig edx=d then edx=t, ecx=limit throughout;
     // declaration/assignment order swaps B19R1/R2 inert,
     // d=ecx / limit=edx, 4 diff bytes.  Extending d's
     // live range and use count across both phases should
     // claim edx for d and leave ecx for limit, same ops).
-    {
-        unsigned int d;
-        if (avail > p->m_44) {
-            d = avail - p->m_44;
-        } else if (avail != 0) {
-            d = 1;
-        } else {
-            d = 0;
-        }
-        if (d < limit) {
-            limit = d;
-        }
+    // B19R5: d born as a copy of avail and mutated
+    // (orig mov edx,esi / cmp edx,edi / ja sub-path /
+    // test edx,edx / jbe cmp-path with edx=0 / mov
+    // edx,1; the if/else assignment form compiled to
+    // setne dl and seated d=ecx in R4).  Copy-mutate
+    // should seat d=edx and leave ecx for limit, and
+    // restore the mov edx,1 form (+2 to orig 79).
+    d = avail;
+    if (d > p->m_44) {
+        d -= p->m_44;
+    } else if (d != 0) {
+        d = 1;
+    }
+    if (d < limit) {
+        limit = d;
     }
     if (avail > p->m_20) {
         avail = p->m_20;
     }
     p->m_10 = avail;
-    p->m_8 = p->m_4 + limit;
+    p->m_8 = pos + limit;
     return p;
 }
 
@@ -164,6 +172,7 @@ struct CAnchor0048ADC0 {
     unsigned int m_2c;
     unsigned int m_30;
 };
+extern unsigned int Helper0048ADC0Len(unsigned int len);
 unsigned int *AnchorSmallfuncs33ADC0(void *p, void *q,
                                      unsigned int lenLimit,
                                      unsigned int matchPos)
@@ -177,7 +186,11 @@ unsigned int *AnchorSmallfuncs33ADC0(void *p, void *q,
     unsigned int len = *(unsigned int *)q;
     if (len < 3)
         len = 3;
-    return Func0048ADC0(len, lenLimit, matchPos, mf->m_4,
+    // B19R5: len passed as a helper return value so it
+    // is in EAX at the call (orig ebx=len from eax;
+    // R4 anchor seated len=ecx, prefix diff +0x2.
+    // Dummy-side steering per R5 brief).
+    return Func0048ADC0(Helper0048ADC0Len(len), lenLimit, matchPos, mf->m_4,
                         mf->m_0, mf->m_28, mf->m_14, mf->m_18,
                         mf->m_30,
                         (unsigned int *)((char *)q + 4));
@@ -228,7 +241,16 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     // reloads.  Top-level volatile scalars leave the
     // mangling unchanged).
     unsigned int delta = pos - matchPos;
-    while (cutValue-- != 0) {
+    // B19R5: explicit test + do-while with head dec
+    // (orig test cutValue / je exit, dec/store at loop
+    // head, tail test of slot, NO final decrement;
+    // while (cutValue-- != 0) with volatile cutValue
+    // R4 emitted an extra final dec/store block,
+    // obj 233 vs orig 227.  This form should drop
+    // that block, -10, keeping dec/store/reload).
+    if (cutValue != 0) {
+      do {
+        cutValue--;
         unsigned int cycSize = cyclicBufferSize;
         if (delta >= cycSize) {
             break;
@@ -296,6 +318,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
             }
         }
         delta = pos - matchPos;
+      } while (cutValue != 0);
     }
     return distances;
 }
@@ -445,12 +468,21 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             // are short sequential live ranges that should
             // coalesce into edi with register pos, freeing
             // ebx for oldPos).
-            unsigned int crcValue = p->m_60[data[0]];
+            // B19R5: register crcValue, plain hash base
+            // below (orig edi=crc -> edi=mask -> edi=pos,
+            // ecx=data -> ecx=hash, edx=hashValue,
+            // ebx=oldPos; R4 plain crc + register hash
+            // seated crc/mask/oldPos=ebx, hash=edi,
+            // hashValue=ecx, pos=edx, exact size.
+            // Register crc should claim edi first and
+            // mask/pos reuse it as each dies, plain hash
+            // takes ecx, hashValue edx).
+            register unsigned int crcValue = p->m_60[data[0]];
             unsigned int byte1 = data[1];
             unsigned int hashValue =
                 (unsigned int)data[2] << 8;
             {
-                register unsigned int *hash = p->m_24;
+                unsigned int *hash = p->m_24;
                 unsigned int hash2Value = crcValue ^ byte1;
                 register unsigned int oldPos;
                 register unsigned int pos;
@@ -555,7 +587,10 @@ extern void Helper0048B850_0048B030(
 // volatile avail B18R9 obj 203 vs orig 213, volatile
 // count added +5 in 48b7a0.  Top-level volatile
 // scalar leaves mangling unchanged).
-__declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, volatile unsigned int count)
+// B19R5: plain count (orig dec dword [esp+0x18] at
+// the tail, as plain-count 48b7a0 already emits;
+// volatile count R4 emitted load/dec/store, +6).
+__declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
 {
     register CUnk0048B850 *p = &pRef;
     // B18R7: avail declared outside the loop (orig
@@ -622,30 +657,34 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, volatile unsigned int
             // crc copy, then edi=hash2 copy held to
             // the masked store; plain hash2
             // B18R5-R12 obj 211 vs orig 213).
-            register unsigned int hash2Value =
-                p->m_60[data[0]] ^ data[1];
+            // B19R5: split crc/byte1 like 48b7a0, plain
+            // hash2/hash3/hash below (orig edi=crc,
+            // ebx=mask then ebx=pos, mov edi,eax hash2
+            // copy, mov edx,eax hash3 copy, eax=hash
+            // base; R4 register hash2 seated crc=ebx,
+            // mask=edi, hash base=edi and both copies
+            // optimized away, obj 211 vs orig 213 with
+            // the +6 volatile-count tail.  Register crc
+            // claims edi, mask ebx, plain trio restores
+            // the two copy movs).
+            register unsigned int crcValue = p->m_60[data[0]];
+            unsigned int byte1 = data[1];
             // B18R6: register mask/oldPos for the
             // callee-saved seats (orig ebx=mask, later
             // ebx=pos, ebp=oldPos; B18R5 plain locals
             // shrank obj to 201 vs orig 213).
             register unsigned int mask = p->m_2c;
-            // B19R4: explicit hash3 copy statement
-            // (orig edi=hash2, eax^=edi form with
-            // edx=eax hash3 copy held to the masked
-            // store; fused initializer R1-R3 obj 211
-            // vs orig 213, the copy optimized away.
-            // A separate copy assignment should
-            // materialize mov edx,eax, +2 to orig).
-            unsigned int hash3Value = hash2Value;
-            hash3Value ^= (unsigned int)data[2] << 8;
+            unsigned int hash2Value = crcValue ^ byte1;
+            unsigned int hash3Value =
+                hash2Value ^ ((unsigned int)data[2] << 8);
             unsigned int hashValue =
-                hash3Value ^ (p->m_60[data[3]] << 5);
+                (p->m_60[data[3]] << 5) ^ hash3Value;
             hashValue &= mask;
             // B18R10: register hash base (orig eax=m_24
             // held across the three hash stores, ebp=
             // mask then oldPos, ebx=pos; plain hash
             // base B18R5-R9 obj 159 vs orig 171).
-            register unsigned int *hash = p->m_24;
+            unsigned int *hash = p->m_24;
             register unsigned int oldPos = hash[hashValue + 0x10400];
             // B18R10: register pos (orig ebx=mask, then
             // ebx=pos held across the three hash stores
@@ -733,7 +772,9 @@ struct CUnk0048B930 {
 // register hash trio B18R9 obj 159 vs orig 171,
 // volatile count added +5 in 48b7a0.  Top-level
 // volatile scalar leaves mangling unchanged).
-__declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, volatile unsigned int count)
+// B19R5: plain count (orig dec dword [esp+0x18];
+// volatile count R4 load/dec/store tail, +6).
+__declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
 {
     register CUnk0048B930 *p = &pRef;
     // B18R13: volatile avail local outside the loop
@@ -798,12 +839,22 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, volatile unsigned int
             // restore mov edi,eax / mov edx,eax and the
             // masked-store operands, +5 toward orig).
             unsigned char *data = p->m_0;
-            unsigned int crcValue = p->m_60[data[0]];
+            // B19R5: register crcValue, plain hash trio
+            // and hash base below (orig edi=crc,
+            // ebp=mask -> ebp=oldPos, ebx=pos, mov
+            // edi,eax hash2 copy, mov edx,eax hash3
+            // copy, eax=hash base; R4 plain crc +
+            // register hash2/hash3/hash seated pos=ebp,
+            // mask/hash=edi, oldPos=ebx, copies gone,
+            // obj 166 vs orig 171 with +6 volatile
+            // tail.  Register crc claims edi, mask ebp
+            // freed for oldPos, plain trio restores
+            // both copy movs).
+            register unsigned int crcValue = p->m_60[data[0]];
             unsigned char byte1 = data[1];
             mask = p->m_2c;
             pos = p->m_4;
-            register unsigned int hash2Value =
-                crcValue ^ byte1;
+            unsigned int hash2Value = crcValue ^ byte1;
             // B19R4: copy-mutate hash3/hashValue with
             // explicit copy statements (orig edi=eax
             // hash2 copy / edx=eax hash3 copy / ecx=
@@ -815,16 +866,16 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, volatile unsigned int
             // in the current plain-data context should
             // restore mov edi,eax / mov edx,eax and
             // the masked-store operands, +3..+5).
-            register unsigned int hash3Value = hash2Value;
-            hash3Value ^= (unsigned int)data[2] << 8;
-            unsigned int hashValue = hash3Value;
-            hashValue ^= p->m_60[data[3]] << 5;
+            unsigned int hash3Value =
+                hash2Value ^ ((unsigned int)data[2] << 8);
+            unsigned int hashValue =
+                (p->m_60[data[3]] << 5) ^ hash3Value;
             hashValue &= mask;
             // B18R10: register hash base (orig eax=m_24
             // held across the three hash stores, ebp=
             // mask then oldPos, ebx=pos; plain hash
             // base B18R5-R9 obj 159 vs orig 171).
-            register unsigned int *hash = p->m_24;
+            unsigned int *hash = p->m_24;
             // B18R7: register oldPos (orig ebp=mask,
             // then ebp=oldPos held across the three
             // hash stores into son[cyc], ebx=pos;

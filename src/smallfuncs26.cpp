@@ -386,18 +386,23 @@ extern "C" int _ms_p5_test_fdiv(void)
     // read should force the fstp store + fld
     // reload of x while the plain-cast LHS still
     // takes the fsubr memory operand.
-    // B19R4: volatile dose moved from the quotient
-    // x read to the LHS x read (R3 volatile quotient
-    // read on the struct overshot 64 -> 65 vs orig
-    // 64; R2 both-plain-cast was same-size with fst
-    // [ebp-0x10] keeping x in st0 then fld y/fdivr).
-    // A volatile LHS cannot be forwarded in st0
-    // across the division, so x must fstp to its
-    // slot after the constant store and reload as
-    // the fsubr memory operand, while the plain
-    // quotient reads keep fld x / fdiv y / fmul y
-    // at R2's exact size.
-    s.z = s.x - s.y * (*(double *)&s.x / s.y);
+    // B19R5: volatile LHS read REVERTED and multiply
+    // operands restored to quotient*y (dose: B19R4
+    // volatile LHS overshot 64 -> 69 vs orig 64,
+    // prefix diff +0x1b orig dc / obj dd -- the
+    // volatile LHS forced an fld/fstp pair where
+    // orig has the fsubr memory op; B19R3 volatile
+    // quotient read was 65, R2 both-plain-cast with
+    // y*quotient was same-size 64 with fst keeping
+    // x in st0).  The y*quotient swap dates to
+    // B18R12 on separate locals and was never
+    // combined with the slot-order struct +
+    // plain-cast x reads; quotient*y is the real
+    // CRT source order (z = x - (x/y)*y), making
+    // the quotient the primary st0 term the
+    // scheduler builds fdiv/fmul/fsubr around.
+    // Expected back to ~64, memory-operand forms.
+    s.z = *(double *)&s.x - (*(double *)&s.x / s.y) * s.y;
     // Batch 18 R6: boolean return expression instead
     // of if-return (R5 form same-size diff). Orig
     // fld [ebp-0x18] / fcomp 1.0 / fnstsw / test
@@ -943,25 +948,24 @@ extern "C" int _RoundMan(unsigned int *m, int bit)
         // named limit is the shape that
         // materialises ecx=3 for both the cmp
         // and the rep count subtraction (+2).
-        // B19R4: guarded do-while restored, named
-        // limit in the guard only, literal 3 in
-        // the loop test (dose: B19R1 guarded
-        // do-while obj 112 vs orig 114, R2 limit
-        // in both tests inert at 112, R3 for-form
-        // + limit back to 117; orig push 3 / pop
+        // B19R5: pointer-cursor tail (dose: guarded
+        // do-while obj 112 vs orig 114 in R1/R2/R4,
+        // named limit inert in every placement, for
+        // form +5 to 117 in R3; orig push 3 / pop
         // ecx / inc ebx / cmp ebx,ecx / jge / lea
-        // edi,[eax+ebx*4] / sub ecx,ebx / xor eax
-        // / rep stosd).  Mixing the named limit
-        // (guard) with the literal (test) forces
-        // ecx=3 to materialise once for the guard
-        // cmp and stay live for the rep count
-        // subtraction, +2 over the folded 112 form
-        // without the for-form's +5 rotation cost.
-        int limit = 3;
-        if (++i < limit) {
+        // edi,[eax+ebx*4] / sub ecx,ebx / xor eax /
+        // rep stosd).  The index form folds the 3
+        // into cmp/sub immediates; a cursor/end
+        // pointer pair is the source shape whose
+        // idiom recognition materialises edi=&m[i]
+        // and ecx=3-i as separate values, +2 over
+        // the folded 112 form.
+        if (++i < 3) {
+            unsigned int *p = m + i;
+            unsigned int *end = m + 3;
             do {
-                m[i] = 0;
-            } while (++i < 3);
+                *p++ = 0;
+            } while (p < end);
         }
     }
     return carry;

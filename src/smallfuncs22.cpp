@@ -363,8 +363,16 @@ struct CStrBase00481450 {
     // ahead of the plain spill).
     __declspec(nothrow) __forceinline CStrBase00481450() throw()
     {
+        // B19R5: named register zero materialized before
+        // the cap store (orig xor ebx,ebx at +0x1c, then
+        // mov eax,15 / cap / size=ebx; R4 volatile stores
+        // alone emitted mov eax,15 first and sank the xor,
+        // same size -- a zero claimant declared ahead of
+        // the cap constant should seat ebx first, and the
+        // second string reuses it).
+        register unsigned int zero = 0;
         *(volatile unsigned int *)&m_cap = 15;
-        *(volatile unsigned int *)&m_size = 0;
+        *(volatile unsigned int *)&m_size = zero;
     }
 };
 
@@ -1061,7 +1069,14 @@ struct CUnk004844B0 {
     // and reused for Write).
     __forceinline char *MagPtr(CMag004844B0 &b)
     {
-        b.i = (int)(fabs(b.f) * 65535.0);
+        // B19R5: volatile store inside MagPtr (orig push
+        // 1 / push 0x10 / mov ecx,esi, then the b-slot
+        // store and lea/push; R4 plain member-helper
+        // store still landed at +0x90 ahead of push 0x10,
+        // same size -- a volatile store should not sink
+        // ahead of the call arg setup; writes 2/3 keep
+        // plain stores, their lea-first order differs).
+        *(volatile int *)&b.i = (int)(fabs(b.f) * 65535.0);
         return (char *)&b.i;
     }
     void Wrap(float a, CMag004844B0 b, float c, float d);
@@ -1258,9 +1273,18 @@ void CUnk00487730::Wrap()
         // EDI with push 0 early, same size; R2
         // all-volatile also put third load in EDI --
         // two-volatile is the intermediate dose).
-        int z = *(volatile int *)&m_2ff3.m_8;
-        int x = *(volatile int *)&m_2ff3.m_0;
-        int y = m_2ff3.m_4;
+        // B19R5: plain pointer-index loads z/x/y, volatile
+        // dose dropped entirely (orig loads 2ffb->ECX,
+        // 2ff3->EDX, 2ff7->EAX, z pair, push 0/mov ecx,esi,
+        // then x/y pairs; R4 volatile z+x colored z into
+        // EAX and y into EDI with push 0 ahead of the z
+        // store, same size, as did R3 volatile-z and R2
+        // all-volatile -- indexing through a base pointer
+        // is the untried load shape).
+        int *src = (int *)&m_2ff3;
+        int z = src[2];
+        int x = src[0];
+        int y = src[1];
         m_84.m_8 = m_2cfd.m_8 = z;
         // Batch 18 R3: x/y pair stores volatile, m_3022/
         // m_2cf9 back after them (orig push 0 / mov ecx,esi
@@ -1352,11 +1376,18 @@ struct CPool00483AA0 {
         // bx,0x7d0 / jc to the pool load, xor ecx falls
         // through; the >= early-return form in R12 was
         // 225 vs 224).
-        // B19R4: ternary bound form (orig cmp bx,0x7d0 /
-        // jb +4 over xor ecx,ecx to the pool load; R3 obj
-        // had jae +9 over the load to the xor, same size --
-        // ternary should lay the xor fall-through first).
-        return id < 2000 ? m_3f54[idx] : (void *)0;
+        // B19R5: explicit goto layout, null fall-through
+        // first (orig cmp bx,0x7d0 / jb +4 over xor
+        // ecx,ecx + jmp to the pool load; R4 ternary kept
+        // obj jae +9 over the load to the xor, same size
+        // -- the goto should force the jb-over-xor block
+        // order the ternary/if forms would not lay out).
+        if (id < 2000) {
+            goto have;
+        }
+        return (void *)0;
+    have:
+        return m_3f54[idx];
     }
     void Method00467860(int id, unsigned short playerid);
 };
@@ -2010,8 +2041,17 @@ CPair00482A60 CUnk00482A60::Wrap(int *volatile key)
         // (orig cmp/setc/test, then mov esi,eax and the
         // left slot store, jz to the right load; parent
         // first in R13 stayed same-size mismatch).
-        left = (unsigned int)*k < node->m_key;
+        // B19R5: left computed into a temp, slot store
+        // sequenced after parent = node (orig cmp/setc
+        // cl/test cl, mov esi,eax parent, then mov
+        // [esp+0xc],cl left slot, jz right load; R4
+        // volatile key got prefix to +0x28 where obj
+        // stored the left slot ahead of mov esi, 189 vs
+        // 185 -- the temp should delay the slot store
+        // behind the parent move).
+        unsigned char lt = (unsigned int)*k < node->m_key;
         parent = node;
+        left = lt;
         // Batch 18 R13: if/else descent (orig jz to the
         // right load, left load falls through with a jmp
         // over it; the ternary form stayed same-size
@@ -2296,8 +2336,16 @@ struct CMap00483490 {
             CIterRet00483490 ret = Method00482E00(begin, end);
         }
         operator delete(*(CNode00482A60 *volatile *)&m_head);
-        m_head = 0;
-        m_size = 0;
+        // B19R5: volatile zero stores for head/size in
+        // the dtor tail (orig head free, sret slot reload
+        // for FS restore, pop edi, then mov [esi+4],ebx /
+        // mov [esi+8],ebx as separate stores before the
+        // remaining pops; R4 inner-scope decl-init was
+        // inert at 229 vs 231 -- pinning both stores
+        // should restore the two full ebx stores in
+        // place instead of a merged/hoisted form).
+        *(CNode00482A60 *volatile *)&m_head = 0;
+        *(volatile int *)&m_size = 0;
     }
 };
 
@@ -2427,7 +2475,15 @@ CNode00490520 *CUnk00490520::Wrap(CKey00490520 *volatile key)
     // pointer still pushed ebx first, 181 vs 180 --
     // register hint should claim ebp for node).
     register CNode00490520 *node = m_head->m_parent;
-    CNode00490520 *result = m_head;
+    // B19R5: volatile result slot on top of the R4
+    // register node (orig push ebp at +0x6 for node,
+    // result stored to its stack slot after the isnil
+    // test and reloaded at the epilogue; R4 register
+    // node alone was inert, ebx still pushed first,
+    // 181 vs 180 -- volatile result was only tried
+    // without the register hint; pinning result to its
+    // slot should free ebx and seat node in ebp).
+    CNode00490520 *volatile result = m_head;
     // Batch 18 R7: result as an iterator object (orig
     // result slot reuses the key param slot, stored on the
     // result/left path and reloaded at the epilogue, node
@@ -2595,9 +2651,16 @@ unsigned short CUnk00487E90::Wrap(char *volatile s, int a, int b,
     // for movzx'd id; R3 volatile s was inert, ebp still
     // pushed second in the prologue, 209 vs 208 -- a
     // named late idx may start ebp's live range there).
-    unsigned int idx = id;
-    CElem00487E90 &elem =
-        *(CElem00487E90 *)((char *)this + idx * 0x21);
+    // B19R5: no named idx, widening cast inline at both
+    // uses (orig push ebx/esi only, ebp pushed after
+    // the scan for movzx'd id, kept for the m_8400
+    // store; R4 named idx was inert, ebp still pushed
+    // second in the prologue, 209 vs 208 -- without a
+    // named live range spanning the copy/stores, ebp's
+    // first use is the elem offset after the early
+    // return, so its push should sink there).
+    CElem00487E90 &elem = *(CElem00487E90 *)(
+        (char *)this + (unsigned int)id * 0x21);
     // Batch 18 R4: strcpy through the buf local (orig
     // mov edi,eax calloc result as dest, no elem.m_0
     // reload; R3 member-form dest reloaded it, 209 vs 208).
@@ -2652,7 +2715,7 @@ unsigned short CUnk00487E90::Wrap(char *volatile s, int a, int b,
     elem.m_19 = -1;
     elem.m_1d = fv;
     elem.m_1f = gv;
-    m_8400[idx] = 1;
+    m_8400[(unsigned int)id] = 1;
     Method00487CE0(id);
     return id;
 }
@@ -2932,17 +2995,26 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
     // push displaced, 199 vs 197 -- dropping the named
     // local removes the early live range; direct s was
     // only tried pre-loop-changes in Batch 18 R8).
+    // B19R5: register str local declared right after
+    // the loop, before the field stores (orig push edi /
+    // mov edi,s at +0x34, then m_1301/m_321/m_341 stores
+    // and the strlen walk through EDI; R4 direct s got
+    // size exact but loaded s into EAX ahead of the edi
+    // push -- the register hint should claim edi at the
+    // declaration point; plain str locals were only
+    // tried pre-volatile-s).
+    register char *str = s;
     m_1301 = 1;
     m_321 = zero;
     m_341 = zero;
-    if (strlen(s) >= 32) {
-        s[31] = zero;
+    if (strlen(str) >= 32) {
+        str[31] = zero;
     }
     // Batch 18 R3: member-array dest (orig lea
     // esi,[edx+1] / mov eax,edi / sub esi,edi inline
     // copy; R2 named dest local and R1 cast-expression
     // dest were both obj +2).
-    strcpy(m_1, s);
+    strcpy(m_1, str);
     // Round 9: c stored before m_1351 (orig loads a/c up
     // front, stores a, load/store e, cmp d/sete/inc, stores
     // c from ECX, loads f, then 1351/1352/1353/f).

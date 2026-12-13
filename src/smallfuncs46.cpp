@@ -267,7 +267,17 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
         m_45c = 0;
         m_458 = 0;
         m_440 = m_448 + 0x3d090;
-        if (++m_450 == -1)
+        // B19R5: named counter copy + writeback (plain
+        // ++m_450 obj 1730 vs orig 1746; orig mov
+        // ecx,[ebx+0x450] / inc ecx / mov eax,ecx / cmp
+        // eax,-1 / mov [ebx+0x450],ecx at both sites and
+        // the same load/inc/eax/cmp/store for m_454 --
+        // a named copy compared after writeback is the
+        // shape that materialises ecx/eax instead of
+        // inc/cmp on the memory operand, ~+5/site x3).
+        int counter = m_450 + 1;
+        m_450 = counter;
+        if (counter == -1)
             m_450 = 0;
     }
 
@@ -339,7 +349,13 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
             else
                 m_460 = m_470;
             if (ratio == 0.0f) {
-                if (++m_454 == 10) {
+                // B19R5: named counter copy (see m_450
+                // sites; orig mov ecx,[ebx+0x454] / inc
+                // ecx / mov eax,ecx / cmp eax,10 / mov
+                // [ebx+0x454],ecx).
+                int counter = m_454 + 1;
+                m_454 = counter;
+                if (counter == 10) {
                     m_468 = 0.0;
                     m_454 = 0;
                 }
@@ -395,7 +411,11 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
         m_440 = m_448 + 0x3d090;
         m_458 = 0;
         m_45c = 0;
-        if (++m_450 == -1)
+        // B19R5: named counter copy + writeback (see
+        // first m_450 site).
+        int counter = m_450 + 1;
+        m_450 = counter;
+        if (counter == -1)
             m_450 = 0;
     }
 
@@ -877,7 +897,16 @@ void Func0049CEA0(CPacket46 *packet)
             // preset to 1 and cleared only when both
             // sizes pass, is the shape that defers both
             // destructors to that join.
-            reason = 1;
+            // B19R5: reason assigned in each arm, not
+            // preset (separate bsIn/bsOut R4 +18 to obj
+            // 1591 vs orig 1646; orig stores reason byte
+            // 0 only on the s2-pass arm and 1 on each
+            // failing arm -- mov byte [esp+0x10],0 at
+            // 0x49d2ec, =1 at 0x49d2f7 -- after the
+            // s1/s2 size compares, with the EH alive-flag
+            // slot tracking s1=1/s2=3 in ebx.  Presetting
+            // reason=1 before s1 lets the compiler merge
+            // the failing stores into one).
             if (out == 0) {
                 // B18R10: revert R9 goto out of the s1
                 // scope -- inert (obj still 1573 vs
@@ -889,7 +918,13 @@ void Func0049CEA0(CPacket46 *packet)
                     CStr46 s2 = big.Method0049B860(0x10);
                     if (s2.m_14 > 1)
                         reason = 0;
+                    else
+                        reason = 1;
+                } else {
+                    reason = 1;
                 }
+            } else {
+                reason = 1;
             }
         }
         if (reason != 0) {
@@ -1280,12 +1315,22 @@ extern void Helper0049F666_46(void *p);             // 0x0049f666 free
 // with ip/len hints on) while undoing the two
 // frame-shrinking changes should restore the fourth
 // saved register and rotate data toward ebx.
-int Func0049E480(register unsigned int ip,
+// B19R5: direct parameters again + frame-struct
+// 'i'-case locals below (register data copy + ip/len
+// hints R4 still frame 0x1c/3 pushes vs orig frame
+// 0x24/push ebx,ebp,esi,edi, first diff +0x2; every
+// register-hint/copy dose R1-R4 left the frame short
+// because the 'i' locals slot-share with the 'c'/'d'
+// case locals).  Struct members cannot slot-share
+// among themselves, so the six 'i' string/length
+// locals in one frame struct should reserve their
+// orig slots and let data/ip/len/ptr home in
+// ebx/esi/edi/ebp.  Mangling unchanged.
+int Func0049E480(unsigned int ip,
                  unsigned short port,
-                 char *data_, register int len,
+                 char *data, int len,
                  int sock)
 {
-    register char *data = data_;
     // Batch 18: parameters used directly, no copies.
     // Orig prolog sub esp,0x24 / push ebx,ebp,esi,edi /
     // mov edi,[esp+0x44] (len) / cmp edi,4 / mov
@@ -1331,10 +1376,15 @@ int Func0049E480(register unsigned int ip,
     // the extra function-scope slots orig has (hostname/
     // gamemode/language pointers and the three lengths
     // all have their own slots in orig).
-    char *hostname;
-    char *gamemode;
-    char *language;
-    int hostLen;
+    struct CFrame46 {
+        char *hostname;
+        char *gamemode;
+        char *language;
+        int hostLen;
+        int gameLen;
+        int langLen;
+    };
+    CFrame46 frame;
     // B19R1: register hints dropped from gameLen/
     // maxPlayers/players/i together (same size, but
     // obj frame 0x20 vs orig 0x24 and only ebx/ebp/esi
@@ -1351,8 +1401,6 @@ int Func0049E480(register unsigned int ip,
     // ebp,eax / cmp ebp,0x1e / mov ebp,0x1e -- while
     // hostLen/langLen own frame slots; a plain int
     // competes for a slot like its neighbours).
-    int gameLen;
-    int langLen;
     int playersI;
     // B18R13: register maxPlayers (size already =
     // orig; R12 register ptr inert).  Orig homes
@@ -1416,18 +1464,18 @@ int Func0049E480(register unsigned int ip,
         // ClampLen46 helper return assignment (obj
         // 1974 vs orig 1986) keeps the clamp in a
         // register and stores once.
-        hostname = g_004FC43C_46->GetString46("hostname");
-        hostLen = (int)strlen(hostname);
-        if ((unsigned int)hostLen > 50)
-            hostLen = 50;
-        gamemode = g_004FC43C_46->GetString46("gamemodetext");
-        gameLen = (int)strlen(gamemode);
-        if ((unsigned int)gameLen > 30)
-            gameLen = 30;
-        language = g_004FC43C_46->GetString46("language");
-        langLen = (int)strlen(language);
-        if ((unsigned int)langLen > 30)
-            langLen = 30;
+        frame.hostname = g_004FC43C_46->GetString46("hostname");
+        frame.hostLen = (int)strlen(frame.hostname);
+        if ((unsigned int)frame.hostLen > 50)
+            frame.hostLen = 50;
+        frame.gamemode = g_004FC43C_46->GetString46("gamemodetext");
+        frame.gameLen = (int)strlen(frame.gamemode);
+        if ((unsigned int)frame.gameLen > 30)
+            frame.gameLen = 30;
+        frame.language = g_004FC43C_46->GetString46("language");
+        frame.langLen = (int)strlen(frame.language);
+        if ((unsigned int)frame.langLen > 30)
+            frame.langLen = 30;
         pool = g_004FC438_46c->m_8;
         if (!pool)
             return 1;
@@ -1436,7 +1484,7 @@ int Func0049E480(register unsigned int ip,
                      pool->NpcCount46();
         password =
             g_004FC43C_46->GetString46("password")[0] != 0;
-        total = hostLen + gameLen + langLen + 0x1c;
+        total = frame.hostLen + frame.gameLen + frame.langLen + 0x1c;
         buf = (char *)Helper0049F654_46(total);
         memcpy(buf, data, 11);
         ptr = buf + 11;
@@ -1445,17 +1493,17 @@ int Func0049E480(register unsigned int ip,
         ptr += 2;
         *(unsigned short *)ptr = (unsigned short)maxPlayers;
         ptr += 2;
-        *(int *)ptr = hostLen;
+        *(int *)ptr = frame.hostLen;
         ptr += 4;
-        memcpy(ptr, hostname, hostLen);
-        ptr += hostLen;
-        *(int *)ptr = gameLen;
+        memcpy(ptr, frame.hostname, frame.hostLen);
+        ptr += frame.hostLen;
+        *(int *)ptr = frame.gameLen;
         ptr += 4;
-        memcpy(ptr, gamemode, gameLen);
-        ptr += gameLen;
-        *(int *)ptr = langLen;
+        memcpy(ptr, frame.gamemode, frame.gameLen);
+        ptr += frame.gameLen;
+        *(int *)ptr = frame.langLen;
         ptr += 4;
-        memcpy(ptr, language, langLen);
+        memcpy(ptr, frame.language, frame.langLen);
         Helper004B2264_46(sock, buf, total, 0, &g_0051C190_46, 16);
         Helper0049F666_46(buf);
         break;

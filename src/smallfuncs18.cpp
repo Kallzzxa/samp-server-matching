@@ -531,7 +531,16 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // form unchanged; lever is dummy-side: register
     // pz / plain z in Helper0041DB50 (see there) so
     // pz seats edi and rc/db2 mirror to esi/edi.
-    int rc;
+    // B19R5: db2 born AFTER the finalize call (R4
+    // dummy register-pz dose inert: exact size 41,
+    // db/rc seats still swapped esi/edi, pz loaded
+    // into esi; orig edi=db / esi=rc, mov edi,
+    // [esp+14] pz after mov eax,edi). Every form
+    // with db2 live at entry seated db first in
+    // esi. rc born first from the call should claim
+    // esi, db2 born second edi, and pz then
+    // overwrites edi exactly as orig.
+    int rc = Helper0042FC30C(pStmt);
     register void *db2 = db;
     // B18R14: register pzErrMsg copy declared
     // before the finalize call (obj 43 with the
@@ -544,7 +553,6 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // after db, forcing the callee-saved pair
     // instead of stack reloads of db/pz).
     /* B18R15: register pz 43->35/41, removed */
-    rc = Helper0042FC30C(pStmt);
     if (rc) {
         // B18R11: errmsg nested in the SetString
         // call, register db2/rc kept (obj 35 vs
@@ -939,13 +947,22 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
     // esi, ebx=db, edi=str.  EF20 dummy also gets
     // the upstream zName null check + register db
     // back (see there).
-    register int iDb = 10;
+    // B19R5: register db copy born first, plain
+    // iDb (R4 goto form 120 vs orig 116, prefix
+    // push esi vs orig push ebx / mov ebx,[esp+8]:
+    // register iDb claims esi/push first). db copy
+    // as first claimant should seat ebx at entry,
+    // iDb esi, str edi late; register-obj-param
+    // was tried only beside volatile str (R13,
+    // 120), register copy + plain iDb is untried.
+    register CUnk004374A0 *db = obj;
+    int iDb = 10;
     int rc;
-    Helper00407E50(obj->m_44);
+    Helper00407E50(db->m_44);
     if (str && *str) {
-        iDb = Helper0040EF20(obj, str);
+        iDb = Helper0040EF20(db, str);
         if (iDb < 0) {
-            Helper0042F990C(obj, rc = 1, g_sz004B8920,
+            Helper0042F990C(db, rc = 1, g_sz004B8920,
                             str);
             goto end;
         }
@@ -982,12 +999,12 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
         // pushed directly, and the clone keeps the
         // matched-caller cascade of the shared dummy
         // untouched).
-        rc = Helper004251B0(obj, iDb);
-        Helper0042F990C(obj, rc, 0);
+        rc = Helper004251B0(db, iDb);
+        Helper0042F990C(db, rc, 0);
     }
 end:
-    rc = Helper004340C0(obj, rc);
-    Helper00407E90(obj->m_44);
+    rc = Helper004340C0(db, rc);
+    Helper00407E90(db->m_44);
     return rc;
 }
 

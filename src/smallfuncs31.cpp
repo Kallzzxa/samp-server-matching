@@ -1048,7 +1048,19 @@ void CUnk0045D840::Wrap()
             // EDI,EDI / inc EDX / test / jle, lea
             // EBX,[ESI+0xd0] only inside -- i claims
             // EDI push/pop, the remaining +2).
-            if (e->m_4 + 1 > 0) {
+            // B19R5: named cnt local for the guard
+            // (R4 register i declared at top, zeroed
+            // here, inert obj 249 vs orig 251 -- i
+            // still never claims edi push/pop; orig
+            // mov edx,[esi+4] / xor edi,edi / inc edx
+            // / test / jle).  cnt as a named claimant
+            // seats the count in EDX across the i
+            // zeroing, which should cascade i into
+            // edi (+2 push/pop) where the anonymous
+            // e->m_4+1 expression let the allocator
+            // fold i into a caller-saved register.
+            int cnt = e->m_4 + 1;
+            if (cnt > 0) {
                 i = 0;
                 register void **pp = e->m_d0;
                 do {
@@ -1777,8 +1789,17 @@ struct CUnk00463C60 {
 // from 0x46d320 R3: register parameter seated
 // the entry pushes before the load. Mangling
 // unchanged).
+// B19R5: register len parameter as well (R4 register
+// src alone inert, obj 255 vs orig 254, prefix +0x5
+// orig push esi obj mov -- a load still hoists above
+// push esi/edi; orig sub esp,0xc / push ebx/ebp/esi/
+// edi / mov edi,[esp+0x20] / xor esi,esi, ebp=len).
+// len claiming ebp from entry makes all four
+// callee-saved homes known up front, so the pushes
+// should seat before any parameter load (-1 hoist).
+// Mangling unchanged.
 unsigned char CUnk00463C60::Wrap(register unsigned char *src,
-                                 int len,
+                                 register int len,
                                  unsigned char *dst, int *out)
 {
     // R9: register src alias + register i, pad back to

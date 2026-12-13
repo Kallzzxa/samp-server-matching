@@ -79,7 +79,12 @@ static int Func00403AA0(int addr, char type, char sign, void *amx, int width)
     // pad loops, bl=sign cmp; ws struct slot pair gave frame
     // sub 34 vs orig 2c and slot reloads, -62 with table tail)
     // B18R2: switch on the char param (movsx ecx,cl in orig).
-    switch (type) {
+    // B19R5: switch on int copy (orig movsx ecx,cl then table
+    // dispatch on ecx; R4 dense labels on char switch inert
+    // -62, VC kept compressed dispatch). Expected full-span
+    // table growth toward orig.
+    { int t = type;
+    switch (t) {
     case 'c':
         Helper00403100_37A(amx, addr, (int **)&phys);
         width--;
@@ -172,12 +177,15 @@ static int Func00403AA0(int addr, char type, char sign, void *amx, int width)
     default:
         Helper0049F565_37A(type);
         return 0;
-    }
+    } }
 }
 
 // ---- 0x00403e00 (printstring: stack amx, cells, params, max) ----
 
-int Func00403E00(void *amx, int *cells, int *params, int max)
+int Func00403E00(void *amx, int *cells, int *volatile params,
+                  volatile int max) // B19R5: arg-slot reloads for
+    // params/max (obj +16 after R4 packed cf; frees two
+    // callee-saved homes, reloads at single use sites)
 {
     // B18R4: reverse decl = orig ascending slots; prec overlays buf.
     int prec;
@@ -253,6 +261,10 @@ int Func00404200(void *amx, int *volatile params) // B18R10: orig params slot re
              // col forced slot cmp/inc everywhere, obj +9)
     int ch; // B19R1: plain ch/digit (orig ebp/edi; struct
     int digit; // slots overshot to +4)
+    // B19R5: terminator count precomputed at entry (orig
+    // dec esi at +0x18 before base check; obj push ecx there,
+    // count recomputed at call site, +3)
+    int termCount = (int)(((unsigned int)params[0] >> 2) - 1);
     Helper00403990_37A();
     { int b = params[1]; // B19R2: register copy cmp eax,2/36 with
       base = b;          // slot store between (orig); volatile
@@ -281,7 +293,7 @@ loop37A:
     } else {
 term37A:
     if (col > 1 || (col > 0 && value > 0)) {
-        int r = Helper004041B0_37A((int)(((unsigned int)params[0] >> 2) - 1),
+        int r = Helper004041B0_37A(termCount,
                                    params + 2, amx, ch); // B18R6: inline terms (orig lea edi)
         if (r) {
             if (r > 0)
@@ -344,8 +356,10 @@ static int Func00404EF0(int *volatile dst, unsigned int size, volatile int utf8,
     CPos37A pos;
     volatile int cr; // B18R7: orig cr slot cmp/setz store
     volatile int minVal;
-    struct { int max; } mx; // B18R11: max slot (orig cmp [slot]), not volatile
-#define max mx.max
+    int max; // B19R5: plain max register (obj frame sub 14
+             // vs orig 10, +13 after R4 volatile dst; pos+cr+
+             // minVal already fill orig 16-byte frame, max
+             // struct slot is the extra dword)
     int index; // B19R3: plain (orig esi)
     int pending; // B19R3: plain (orig ebx)
     int c; // B19R3: plain (orig eax)
@@ -450,7 +464,6 @@ term:
     dst[index] = 0;
     return index;
 }
-#undef max
 
 // ---- 0x00405120 (UTF-8 fputs from cells: eax = cells, esi = file;
 //      stack utf8) ----
@@ -589,7 +602,10 @@ static int Helper0040610037B(int *src, int count, int *dst);
 static char *Helper0040617037B(int index, char *base);
 // 0x00406190: index in eax, cells in edx, flag on stack in orig.
 // B18R2: get-char orig eax=index, edx=cells, flag on stack.
-static int Helper0040619037B(int index, int *cells, ...); // B18R4: edx=cells, stack flag
+static int Helper0040619037B(int index, int *cells, int flag);
+    // B19R5: plain 3-arg dummy (was variadic: caller add esp
+    // cleanup at both get-char sites, obj +4; orig flag is a
+    // plain stack arg with merged cleanup)
 
 // Env-var name strings referenced by 0x004053d0 (contents unknown,
 // addresses only; pushed as immediates in orig).
@@ -675,7 +691,10 @@ static int Func00405F6037B(int *src, int *dst, int offset, int lengthIn)
     int length = lengthIn; // B19R1: local copy steers length->ebp
     // (orig push ebp/mov ebp,[len]; obj had ebx; volatile +22)
     // B18R2: decl order rem/count/shift/shift2 = orig slot order.
-    struct { int rem; } rm; // B19R2: rem/count struct slot (orig
+    struct { volatile int rem; } rm; // B19R5: volatile rem
+    // (obj frame sub 8 vs orig c, +5; R4 volatile shift pair
+    // still overlaid -- third volatile slot forces orig
+    // 3-slot frame and dec [slot] loop tail)
 #define rem rm.rem          // dec [slot]; obj frame sub 8 vs orig c)
     // B19R3: shift/shift2 struct pair (orig frame sub c, both
     // slots reloaded per loop iter mov ecx,[slot]; plain pair
@@ -794,7 +813,9 @@ int Func004063A037B(void *volatile amx, CUnk004063A0 *params)
 #define cap cp.cap
     struct { int total; } tt; // B18R14: total slot (grow -3)
 #define total tt.total
-    struct { int endAddr; } ea; // B19R4: endAddr slot (obj -3
+    struct { volatile int endAddr; } ea; // B19R5: volatile
+    // endAddr escalate (R4 plain struct slot inert -3; slot
+    // store+reload at range check grows toward orig)
 #define endAddr ea.endAddr      // after R3 volatility swap inert;
     int result;                 // orig endAddr ecx + slot traffic)
     Helper0040310037B((void *)amx, params->m_8, &src);
@@ -851,7 +872,10 @@ struct CUnk004066C0 {
     int m_14;
 };
 
-int Func004066C037B(void *amx, CUnk004066C0 *params)
+int Func004066C037B(void *volatile amx, CUnk004066C0 *params)
+    // B19R5: volatile amx (obj +1, entry push ebx vs orig
+    // push ebp with ebx=start pushed late in packed branch;
+    // arg-slot amx reloads free the entry ebx claimant)
 {
     // B19R1: count/len share one slot in orig (len over params
     // arg slot, count overwrites it; frame sub 8 not 12).
@@ -1068,9 +1092,9 @@ unsigned char Func004110C0_37C(const char *z)
     // B18R4: token reuses c (orig al), state in struct slot,
     // mask local for orig bl=0x46.
     char c; // B18R10: REVERT R9 volatile c (+120 regression)
-    unsigned char token; // B19R4: uchar token (orig al token,
-    // R2 int token + R3 plain mask inert at +6; byte token
-    // matches orig mov al,imm / DFA index shape)
+    unsigned short token; // B19R5: ushort token half-dose
+    // (R4 uchar token overshot +6 -> -18; int token was +6.
+    // mov ax,imm / movzx DFA index between the two)
     struct { int len; } ln; // B18R14: len slot reloads (grow -18)
 #define len ln.len
     unsigned char mask = 0x46; // B19R3: plain mask (orig bl=0x46,
@@ -1270,7 +1294,11 @@ static void Helper0040EB30_37C(void *parse, int n, int reg); // B18R3: orig eax=
 // B19R4: volatile parse param + volatile nColumn (orig arg-
 // slot reloads mov ebx,[parse slot]; R3/R2 copy slots still
 // -16, copy stores are not in orig). Row reported.
-void Func0041C290_37C(CUnk0041C290 *volatile parse, CSelect37C *sel, void *v,
+void Func0041C290_37C(CUnk0041C290 *volatile parse,
+                      CSelect37C *volatile sel, void *v,
+    // B19R5: volatile sel escalate (R4 volatile parse+nColumn
+    // inert -16; sel arg-slot reloads at order/CodeOffset/
+    // case-7 sites grow toward orig)
                       volatile int nColumn, CDest37C *volatile dest) // B18R10
 {
     // B18R4: reverse decl = orig slots, plain (no volatile).
@@ -1598,14 +1626,10 @@ static int Func0041C8B0_37D(int regPrev, CParse37D *pParse,
                              void *pKeyInfo, int p4type, int iBreak)
 {
     void *v;
-    // B19R4: pIn register alias (orig ebx=pIn, reloads
-    // [ebx+c]/[ebx+8] per use; R3 inline pIn->m_c via arg
-    // slot overshot +8 -> +16, cached nIn was +8)
-    CDest37D *pInR = pIn;
-#define pIn pInR
+    // B19R5: revert R4 pIn alias (overshot +8 -> +16, back to
+    // R3 arg-slot pIn) + j1/j2 scoped to regPrev block below
+    // (hoisted pair held homes across switch; shrink dose)
     int addr; int iContinue; // B18R9: plain (struct slot overshot +16)
-    int j1;
-    int j2;
     // B19R2: r1/r2 case-local decls (hoisted pair shrink +8 test)
     v = pParse->m_c;
     // B19R3: pIn->m_c inline at each site (orig reloads eax=
@@ -1613,8 +1637,8 @@ static int Func0041C8B0_37D(int regPrev, CParse37D *pParse,
     addr = VdbeCurrentAddr37D(v);
     iContinue = VdbeMakeLabel37D(v);
     if (regPrev) {
-        j1 = VdbeAddOp137D(regPrev, 27, v);                // OP_IfNot
-        j2 = VdbeAddOp437D(pIn->m_c, regPrev + 1, pIn->m_8, v, 24,
+        int j1 = VdbeAddOp137D(regPrev, 27, v);            // OP_IfNot
+        int j2 = VdbeAddOp437D(pIn->m_c, regPrev + 1, pIn->m_8, v, 24,
                                (const char *)pKeyInfo, p4type) + 2; // B18R10: orig add eax,2 once
         VdbeAddOp337D(v, 25, j2, iContinue, j2);           // OP_Jump
         ((CVdbe37D *)v)->JumpHere(j1);
@@ -1669,23 +1693,22 @@ static int Func0041C8B0_37D(int regPrev, CParse37D *pParse,
     VdbeAddOp137D(regReturn, 3, v);                        // OP_Return
     return addr;
 }
-#undef pIn
 
 // ---- 0x00421f10 selectInnerLoop ----
 void Func00421F10_37D(CParse37D *pParse, CSelect37D *p,
                       CExprList37D *pEList, int srcTab, volatile int nColumn, // B18R14: orig nColumn slot reloads (grow -33)
                       CExprList37D *volatile pOrderBy, int distinct, // B18R10: orig stack reloads
-                      CDest37D *volatile pDest, int iContinue, int iBreak)
+                      CDest37D *pDest, int iContinue, int iBreak)
 {
-    // B19R4: volatile pDest param (orig arg-slot reloads mov
-    // eax,[pDest slot]; R3 copy slot still -9, its store is
-    // not in orig). Mangling row reported to coordinator.
+    // B19R5: revert R4 volatile pDest (overshot -9 -> +11);
+    // plain pDest + struct i below is the half dose.
     // B18R4: reverse decl = orig slots.
     struct { void *v; } vs; // B18R13: v slot reloads (grow -33)
 #define v vs.v
     struct { int hasDistinct; } hd; // B18R12: flag slot (grow -33)
 #define hasDistinct hd.hasDistinct
-    int i; // B19R2: plain i (orig column-loop register), grow -9
+    struct { int i; } is; // B19R5: i struct slot (grow dose
+#define i is.i             // from R3 -9 base; loop inc/cmp slot)
     volatile int eDest; // B18R7: orig eDest slot reloads
     struct { int iParm; int nResultCol; int regResult; } sl; // B18R9: orig slots
 #define iParm sl.iParm
@@ -1792,6 +1815,7 @@ void Func00421F10_37D(CParse37D *pParse, CSelect37D *p,
 }
 #undef hasDistinct
 #undef v
+#undef i
 #undef iParm
 #undef nResultCol
 #undef regResult
@@ -1907,15 +1931,17 @@ int Func00424790_37D(CWalker37D *pWalker, CExpr37D *volatile pExpr) // B18R10: o
     case 151: {                             // TK_FUNCTION
         CFuncDef37D *pDef;
         int auth;
-        int is_agg;
+        // B19R5: byte flags + drop dead no_such_func (R4
+        // case-scoping inert +32; int flag stores/cmps and a
+        // dead local held frame/register pressure -- orig
+        // byte test shapes for agg/wrong flags)
+        unsigned char is_agg;
         const char *zId;
         CExprList37D *pList;
-        int wrong_num_args;
-        int no_such_func;
+        unsigned char wrong_num_args;
         int n;
         int nId;
         pList = (CExprList37D *)pExpr->m_10;
-        no_such_func = 0;
         wrong_num_args = 0;
         is_agg = 0;
         if (pList)
@@ -2014,15 +2040,16 @@ void Func00434EF0_37D(CParse37D *pParse, CExpr37D *pExpr, volatile int dest,
     int &regFree2 = *(int *)&pParse;
     regFree2 = 0;
     regFree1 = 0;
-    int op; // B18R14: REVERT R13 uchar op (724->736)
+    // B19R5: no op local (twin 4351c0 B18R11 form; obj +8
+    // after R4 volatile dest inert -- op home freed, byte
+    // reload per compare/isnull site)
     int r1;
     int r2;
     if (!v) // B18R12: orig separate guards/epilogues (revert R11 merge)
         return;
     if (!pExpr)
         return;
-    op = pExpr->m_0;
-    switch (op) {
+    switch (pExpr->m_0) {
     case 69: {                              // TK_AND
         int d2 = VdbeMakeLabel37D(v);
         ExprCachePush37D(pp);
@@ -2047,21 +2074,21 @@ void Func00434EF0_37D(CParse37D *pParse, CExpr37D *pExpr, volatile int dest,
     case 76:                                // TK_EQ
         r1 = ExprCodeTemp37D(pp, pExpr->m_8, (int *)&regFree1);
         r2 = ExprCodeTemp37D(pp, pExpr->m_c, (int *)&regFree1); // B18R4: orig same slot
-        CodeCompare37D(pExpr->m_c, pExpr->m_8, pp, op,
+        CodeCompare37D(pExpr->m_c, pExpr->m_8, pp, pExpr->m_0,
                        r1, r2, dest, jumpIfNull);
         break;
     case 70:                                // TK_IS
     case 146:                               // TK_ISNOT
         r1 = ExprCodeTemp37D(pp, pExpr->m_8, (int *)&regFree1);
         r2 = ExprCodeTemp37D(pp, pExpr->m_c, (int *)&regFree1); // B18R4: orig same slot
-        op = (op == 70) + 75; // B18R6: orig setz/add 0x4b
-        CodeCompare37D(pExpr->m_c, pExpr->m_8, pp, op,
+        CodeCompare37D(pExpr->m_c, pExpr->m_8, pp,
+                       (pExpr->m_0 == 70) + 75, // B18R6: setz/add
                        r1, r2, dest, 0x80); // SQLITE_NULLEQ
         break;
     case 73:                                // TK_ISNULL
     case 74:                                // TK_NOTNULL
         r1 = ExprCodeTemp37D(pp, pExpr->m_8, (int *)&regFree1);
-        VdbeAddOp237D(dest, r1, op, v);
+        VdbeAddOp237D(dest, r1, pExpr->m_0, v);
         break;
     case 71:                                // TK_BETWEEN
         ExprCodeBetween37D(pExpr, pp, dest, 1, jumpIfNull);
@@ -2198,7 +2225,9 @@ void Func004351C0_37E(CParse37E *pParse, CExpr37E *pExpr, int dest,
     regFree1 = 0;
     struct { int r1; } r1s; // B19R4: r1 slot (obj -4 after R3
 #define r1 r1s.r1           // pp/regFree2 alias same-size; orig
-    int r2;                 // r1 slot store/load at compare sites)
+    struct { int r2; } r2s; // B19R5: r2 slot pair with r1
+#define r2 r2s.r2           // (R4 r1 alone inert -4; orig both
+                            // slot store/load at compare sites)
     if (!v)
         return;
     if (!pExpr)
@@ -2270,6 +2299,7 @@ void Func004351C0_37E(CParse37E *pParse, CExpr37E *pExpr, int dest,
     Helper0040EC20_37E(regFree2, pp);
 }
 #undef r1
+#undef r2
 
 // ---- shared Huffman tree shapes (0x0044e430 / 0x0044e700) ----
 struct CNode37E {
@@ -2355,7 +2385,10 @@ void CUnk0044E430::Method()
     CQueue37E q;
     struct { CNode37E *e; } es; // B18R13: e slot (grow -6)
 #define e es.e
-    struct { CEntry37E *entry; } en; // B19R2: entry slot (grow -6;
+    struct { CEntry37E *volatile entry; } en;
+    // B19R5: volatile entry escalate (R4 plain i slot -6,
+    // volatile i overshot +5; entry slot reload+inc per
+    // table iter is the half dose between) // B19R2 entry slot
 #define entry en.entry               // plain entry/do-while inert R1)
     struct { int i; } is; // B19R4: plain i struct slot (R3
 #define i is.i            // volatile i overshot -6 -> +5; half
@@ -2448,7 +2481,9 @@ void CUnk0044E700::Method(unsigned int *freq)
     struct { CUnk0044E700 *self; } sl;
     sl.self = this;
     CEntry37E *entry = &m_4[0];
-    struct { CNode37E *root; } rt; // B19R4: root slot (obj -3
+    struct { CNode37E *volatile root; } rt;
+    // B19R5: volatile root escalate (R4 plain root slot inert
+    // -3; slot store per outer iter + reload at cur compare)
 #define root rt.root               // after R3 self slot + plain
     for (int i = 0; i < 0x100; i++, entry++) { // entry inert;
         root = sl.self->m_0; // B19R1: root reload per outer iter
@@ -2620,15 +2655,13 @@ void CUnk004519C0::Method(char *nameIn, int timeout)
     struct { CUnk004519C0 *self; } slot; // B18R11: orig this slot reloads
     slot.self = this;
 #define self slot.self
+    // B19R5: exempt hoisted before tick call (live across call
+    // seats edi=global, esi=name; R4 site-local alias inert
+    // +4, prefix bf vs b9 at +0x1a)
+    char *exempt = g_sz004BAA98;
     tick = Helper0044E910_37E();
-    // B19R4: exempt alias declared at memcmp site (orig mov
-    // edi,global before mov ecx,10; obj loads count first,
-    // prefix bf vs b9 at +0x1a, obj +4; R3 name alias inert)
-    { char *exempt = g_sz004BAA98;
     if (!memcmp(name, exempt, 10)) // B19R2: revert R1 swap
-    // (inert, prefix bf/b9 both ways; orig esi=name, edi=global)
         return;
-    }
     if (!name || !*name)
         return;
     if (strlen(name) > 0xf)
@@ -2899,9 +2932,8 @@ static __declspec(noinline) char *Helper0040617037B(int index, char *base)
     return base + ((index >> 2) << 2) - (index & 3) + 3;
 }
 static __declspec(noinline) int Helper0040619037B(int index, int *cells,
-                                                  ...)
-{
-    int flag = g_HelperValue37A;
+                                                  int flag)
+{ // B19R5: flag param shape (see decl)
     int v;
     if ((unsigned int)*cells > 0xffffff)
         v = *(unsigned char *)Helper0040617037B(index, (char *)cells);

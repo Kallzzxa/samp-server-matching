@@ -325,8 +325,15 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                     // pointer, player as index (orig cmp
                     // byte [edx+eax+0x155]); pointer-add
                     // form swapped SIB base/index.
-                    ((CPlayer35 *)(unsigned short)idd)
-                        ->m_155[(int)p->m_25d84[i]]) {
+                    // B19R5: reversed subscript, player
+                    // int as subscript of idd's m_155
+                    // array (orig cmp byte [edx+eax+
+                    // 0x155], base=idd edx, index=
+                    // player eax); member form swapped
+                    // SIB base/index.
+                    ((int)p->m_25d84[i])
+                        [((CPlayer35 *)(unsigned short)idd)
+                             ->m_155]) {
                     // R10: V58+V7 duplicated in both arms
                     // with the distance test negated (orig
                     // lea eax,[esp+18] / lea eax,[esp+1e]
@@ -350,17 +357,27 @@ void CUnk00493D40::Wrap(int a, unsigned short id, unsigned char check)
                     // lea eax,[esp+18]/jmp common vs lea
                     // eax,[esp+1e] into common V58/V7);
                     // ternary select collapsed the lea arms.
-                    CId35 *pp;
+                    // B19R5: V58+V7 duplicated in both
+                    // arms inside the for(;;) loop (orig
+                    // lea eax,[esp+18]/jmp common vs lea
+                    // eax,[esp+1e] into common V58/V7;
+                    // identical tails suffix-merge
+                    // leaving the lea arms, cf. 40e7c0
+                    // cross-jump); pp select merged the
+                    // lea arms and lost the align pad
+                    // (-13). Duplication was +3 only in
+                    // the old do-while shape.
                     if (check) {
                         if (Method00493CF0(
                                 p->Method00465D60(idd, i))) {
                             goto next493d40;
                         }
-                        pp = &pids[0];
+                        m_40->V7(aa, 1, 7, 1,
+                                 *m_40->V58(&pids[0], i), 0);
                     } else {
-                        pp = &pids[1];
+                        m_40->V7(aa, 1, 7, 1,
+                                 *m_40->V58(&pids[1], i), 0);
                     }
-                    m_40->V7(aa, 1, 7, 1, *m_40->V58(pp, i), 0);
                 }
             next493d40:
                 if (++i > highest) {
@@ -385,7 +402,12 @@ void CUnk00493E50::Wrap(int a, unsigned short vehicle,
     // R10: decl order pid/i/highest (orig pid at the frame
     // top, highest slot below the i gap); pid/highest/i
     // put highest four bytes higher, same size.
-    CId35 pid;
+    // B19R5: pidWrap with 2-byte head pad as in matched
+    // 493960 (orig lea eax,[esp+0x1a] for &pid, frame
+    // highest+pad2+pid = sub 0xc); plain pid lea was
+    // [esp+0x18], same-size. Combined with register i
+    // (untried pairing; pidWrap alone predates it).
+    struct { unsigned short m_0; CId35 m_2; } pidWrap;
     // B19R3: register i (orig i=ebp only, pid at frame
     // top lea [esp+0x1a] after push; plain i kept a
     // 2-byte slot above pid, lea [esp+0x18], same-size).
@@ -459,10 +481,20 @@ void CUnk00493E50::Wrap(int a, unsigned short vehicle,
                             // player as index (orig cmp
                             // byte [edx+ecx+0x53d], SIB 0a);
                             // pointer-add gave SIB 11.
-                            ((CPlayer35 *)(unsigned int)vehicle)
-                                ->m_53d[(int)p->m_25d84[i]]) {
+                            // B19R5: reversed subscript,
+                            // player int as subscript of
+                            // vehicle's m_53d array (orig
+                            // cmp byte [edx+ecx+0x53d],
+                            // SIB 0a base=vehicle edx,
+                            // index=player ecx); member
+                            // form gave SIB 11.
+                            ((int)p->m_25d84[i])
+                                [((CPlayer35 *)(unsigned int)
+                                      vehicle)
+                                     ->m_53d]) {
                             m_40->V7(aa, 1, 7, 1,
-                                     *m_40->V58(&pid, i), 0);
+                                     *m_40->V58(&pidWrap.m_2, i),
+                                     0);
                         }
                     }
                 } while (++i <= highest);
@@ -529,8 +561,13 @@ void CUnk00495280::Wrap(CPacket35 *packet)
     // (orig player=ebx pushed in prolog, gm=ebp pushed
     // at block entry); gm declared inside the block
     // took ebx and pushed player to ebp, same-size.
-    register CGameMode35 *gm;
+    // B19R5: player declared (register) BEFORE gm
+    // (orig player=ebx pushed in prolog, gm=ebp pushed
+    // at block entry); gm-first decl gave player=ebp/
+    // gm=ebx (push ebp at +0x1b, xor ebp at +0x34),
+    // same-size. Mirror of the R4 order, both register.
     register CPlayer35 *player = pool->Get(packet->m_0);
+    register CGameMode35 *gm;
     CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     if (state == 1) {
@@ -775,8 +812,13 @@ void Func00497890(CArg00497890 *arg)
     // B19R4: pool declared before pid, assigned after
     // the bs ctor (orig pid=edi/bx, pool=esi loaded
     // after ctor); pool-after-bs decl gave pid=esi.
-    register CPlayerPool35 *pool;
-    CId35 pid = *(CId35 *)((char *)arg + 8);
+    // B19R5: register hint on the pid struct copy,
+    // pool plain declared after pid (orig pid=edi/bx
+    // loaded before bs ctor, pool=esi after); pool
+    // register-first gave pidLo=esi (mov esi,[eax] at
+    // +0x27), same-size. Claim order pid then pool.
+    register CId35 pid = *(CId35 *)((char *)arg + 8);
+    CPlayerPool35 *pool;
     CBit35 bs;
     pool = g_004FC438_35->m_8;
     // R8: id assigned inside the condition (orig cmp
@@ -971,15 +1013,16 @@ CUnk0049AEC0 *CUnk0049AEC0::Wrap(unsigned int pos, unsigned int count,
     // push esi before ebp (+3).
     register unsigned int p = pos;
     register unsigned int cnt;
-    // B19R3: cnt assigned before the pos test (orig
-    // push ebx/mov ebx,pos/push ebp/push esi/mov
-    // esi,ecx prolog, ebp=count loaded after the
-    // _Xran test); assigning after the test delayed
-    // the ebp push past esi and cost +3.
-    cnt = count;
+    // B19R5: cnt assigned AFTER the pos test, now
+    // paired with register p (orig push ebx/mov
+    // ebx,pos/push ebp/push esi/mov esi,ecx, ebp=
+    // count loaded after the _Xran call); cnt-before-
+    // test gave push esi at +0x5 (this=ebp/cnt=esi
+    // rotated), +3. After-test alone predates p.
     if (m_14 < p) {
         Method004B08C3();
     }
+    cnt = count;
     if (0xffffffff - m_14 <= cnt) {
         Method004B0903();
     }
@@ -1305,10 +1348,20 @@ int Func0049B2C0(unsigned int *a, unsigned int *b,
     // ebx,esi,edi/jnc past throw/sub eax,ecx/mov
     // [aLen],eax); negated test swapped load order
     // (+8 disp) and cost +2.
-    if (aLen < bLen) {
+    // B19R5: aLen/bLen loaded into temps in decl
+    // order, plain throw test on temps, difference
+    // stored back to aLen (orig mov eax,[aLen]/mov
+    // ecx,[bLen]/cmp/push ebx,esi,edi/jnc/sub eax,ecx/
+    // mov [aLen],eax, eax/ecx live across pushes);
+    // param-direct test loaded bLen first (disp 0x14
+    // at +0x8), +2. Temps with plain if (not the
+    // empty-then shape that was +7).
+    unsigned int al = aLen;
+    unsigned int bl = bLen;
+    if (al < bl) {
         THROW35(0x1c3);
     }
-    aLen -= bLen;
+    aLen = al - bl;
     __asm {
         push ebx
         push esi
@@ -1400,10 +1453,20 @@ int Func0049B340(unsigned int *a, unsigned int *b,
     // ebx,esi,edi/jnc past throw/sub eax,ecx/mov
     // [aLen],eax); negated test swapped load order
     // (+8 disp) and cost +2.
-    if (aLen < bLen) {
+    // B19R5: aLen/bLen loaded into temps in decl
+    // order, plain throw test on temps, difference
+    // stored back to aLen (orig mov eax,[aLen]/mov
+    // ecx,[bLen]/cmp/push ebx,esi,edi/jnc/sub eax,ecx/
+    // mov [aLen],eax, eax/ecx live across pushes);
+    // param-direct test loaded bLen first (disp 0x14
+    // at +0x8), +2. Temps with plain if (not the
+    // empty-then shape that was +7).
+    unsigned int al = aLen;
+    unsigned int bl = bLen;
+    if (al < bl) {
         THROW35(0x306);
     }
-    aLen -= bLen;
+    aLen = al - bl;
     __asm {
         push ebx
         push esi
@@ -1473,9 +1536,13 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     // assigned later (orig sub esp,0x194 frame at
     // entry, no ebp prologue); declaring them after
     // the early returns gave push ebp (+8).
-    int i;
-    unsigned int *sp;
-    int diff;
+    // B19R5: register hints on i/sp/diff (orig frame
+    // sub esp,0x194 = tmp+carry only, i=esi, diff=edi,
+    // sp=eax, no ebp); plain locals took slots and an
+    // ebp frame (push ebp at +0x0), +8.
+    register int i;
+    register unsigned int *sp;
+    register int diff;
     if (divisor == 0) {
         if (rem) {
             *rem = divisor;
@@ -1693,7 +1760,11 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
     // B19R3: real for-loop instead of label+goto (orig
     // lea ecx,[ecx] 3-byte loop-align pad before the
     // loop top at b620; the goto form lost it, -3).
-    for (;;) {
+    // B19R5: do-while with IsZero in the condition
+    // (orig lea ecx,[ecx] 3-byte align pad before loop
+    // top, scan at bottom jumps back on nonzero);
+    // for(;;)+break lost the pad, -3.
+    do {
         tmp->Method0049B4C0(base, &rem);
         int ch = rem < 10 ? rem + '0' : rem + 0x37;
         // Orig evaluates data() twice (eax and ecx, cap CSE'd)
@@ -1741,10 +1812,7 @@ void CUnk0049B5C0::Wrap(CStr0049B5C0 *str, unsigned int base)
     // (orig lea ebx,[ebx] align pad before scan loop
     // top, cmp tmp[eax]/jnz outer/inc/cmp 100/jb);
     // do-while scan lost the pad (-3).
-    if (tmp->IsZero()) {
-        break;
-    }
-    }
+    } while (!tmp->IsZero());
 }
 // part35c: samp-server 0x0049b860, 0x0049d770, 0x0049dbb0 and the
 // outlined __finally funclets at 0x0049f2ff..0x0049fc91.
@@ -1882,7 +1950,12 @@ CStr0049B860 CUnk0049B860::Method0049B860(int radix)
     CStr0049B860 s;
     CStr0049B860 *sp = &s;
     Method0049B5C0(sp, radix);
-    return CStr0049B860(sp, 0, (unsigned int)-1);
+    // B19R5: return via the reference assign-ctor
+    // (throw()) with sp kept only for the fill (orig
+    // return slot init + Assign(s,0,-1), EH state 0
+    // throughout, s freed inline); pointer-arg ctor
+    // (no throw) was +8, likely EH state stores.
+    return CStr0049B860(s, 0, (unsigned int)-1);
 }
 
 // ---- 0x0049d770 (ctor) / 0x0049dbb0 (add element) ----
@@ -2028,9 +2101,18 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     // push ebx/push esi/mov esi,ecx, ebp pushed at
     // the imul, edi=name after memset); the self
     // local took ebx and pushed idx to esi.
-    register int idx = m_c1;
+    // B19R5: self pointer local declared AFTER idx
+    // (orig idx=ebx pushed first, this=esi, e=ebp at
+    // imul, name=edi after memset); this-direct gave
+    // this=ebx/idx=ebp (mov ebx,ecx at +0x1), same-
+    // size. Self-before-idx (R2) gave self=ebx; mirror
+    // order is the untried pairing. All member access
+    // routed through self below.
+    register int idx;
+    CUnk0049D770 *self = this;
     CElemView *e;
     const char *nm;
+    idx = self->m_c1;
     if (idx >= 0x10) {
         return;
     }
@@ -2038,20 +2120,20 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     // idx=ebx/this=esi/e=ebp/nm=edi, ebp push sunk to
     // the imul); e assigned after the free gave
     // this=ebx/idx=ebp, same-size.
-    e = (CElemView *)((char *)this + idx * 0xd7);
-    if (m_e35[idx]) {
-        Helper0049F666(m_e35[idx]);
+    e = (CElemView *)((char *)self + idx * 0xd7);
+    if (self->m_e35[idx]) {
+        Helper0049F666(self->m_e35[idx]);
     }
     // R2: e as an initializer after the free (orig push
     // ebp at the imul/lea, not in the prolog) and the
     // calloc store split from strcpy (orig stores eax to
-    // m_e35[idx], then inline strcpy eax<-edi, no reload).
-    m_e35[idx] = 0;
+    // self->m_e35[idx], then inline strcpy eax<-edi, no reload).
+    self->m_e35[idx] = 0;
     memset(&e->m_0, 0, 0xd7);
     // R3: cache the calloc result and strcpy into it
-    // directly (orig stores eax to m_e35[idx] then runs
+    // directly (orig stores eax to self->m_e35[idx] then runs
     // the inline strcpy with eax as dest, no reload of
-    // m_e35[idx]); same size, scheduling/bytes off.
+    // self->m_e35[idx]); same size, scheduling/bytes off.
     // R4: strlen+1 in its own local before calloc (orig
     // inline strlen with lea ebx,[ebx] align, eax=len+1
     // pushed, name kept in edi for the inline strcpy with
@@ -2060,11 +2142,11 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     // inline strlen, eax=len+1 pushed, name kept in edi
     // for the inline strcpy); the len local cost a move.
     // R6: strcpy destination as the assignment expression
-    // (orig calloc eax stored to m_e35[idx], inline strcpy
+    // (orig calloc eax stored to self->m_e35[idx], inline strcpy
     // with eax as dest and edi as src, no dst local or
     // reload); the R5 dst local was +2.
     nm = name;
-    strcpy((char *)(m_e35[idx] =
+    strcpy((char *)(self->m_e35[idx] =
                         Helper004A1F7C(1, strlen(nm) + 1)),
            nm);
     // R8: tail field stores in orig load/store order
@@ -2122,7 +2204,7 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
         e->m_ce = t7;
         e->m_d2 = t8;
     }
-    m_c1++;
+    self->m_c1++;
 }
 
 // ---- outlined __finally funclets ----

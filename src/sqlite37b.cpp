@@ -212,11 +212,26 @@ struct CUnk0040DA70 {
 // b = &buf; anchor passes *(const unsigned char *)p.
 // COORDINATOR units.csv:
 // samp-server,0x0040da70,?Func0040DA70_37C@@YAHABEAAUCUnk0040DA70@@@Z,src/sqlite37b.cpp,
-static int Func0040DA70_37C(unsigned int type,
+// B19R5: type by const reference as well (R4
+// buf+out references still obj 508 vs orig 484,
+// type stack-seated in ebp; every value-param
+// form in B18/B19 was 508).  All three parameters
+// references is a new parameter-kind mix for the
+// static-convention seating inference: the type
+// reference value should seat in eax (orig push
+// ebx / mov ebx,eax becomes mov ebx,[eax], same
+// size) with buf in ecx and out in esi, instead
+// of stack-seating type in ebp with push/pop
+// case exits (-24).  Body copies *type into a
+// plain local t once and switches on t; anchor
+// passes its token local.  COORDINATOR units.csv:
+// samp-server,0x0040da70,?Func0040DA70_37C@@YAHABHABEAAUCUnk0040DA70@@@Z,src/sqlite37b.cpp,
+static int Func0040DA70_37C(const int &typeRef,
                             const unsigned char &bufRef,
                             CUnk0040DA70 &out)
 {
     const unsigned char *buf = &bufRef;
+    unsigned int type = (unsigned int)typeRef;
     // Batch 18 R3: R2 register aliases inert (508/484).
     // Drop register from the buf alias only: orig buf
     // stays in caller-saved ECX (never preserved), so a
@@ -502,7 +517,10 @@ int Anchor37F4_37B(void *p, int i)
            // takes eax (orig mov ebx,eax), buf ecx,
            // out esi.  Mangling unchanged; 419820 anchor
            // untouched.
-           Func0040DA70_37C((unsigned int)token,
+           // B19R5: token lvalue directly for the
+           // const int& type parameter (no cast
+           // temporary); see DA70 note above.
+           Func0040DA70_37C(token,
                             *(const unsigned char *)p,
                             *(CUnk0040DA70 *)p) +
            Dummy00410A30_37B((const char *)p, &token) +

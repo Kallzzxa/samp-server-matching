@@ -660,7 +660,22 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                     // the loop. Risk inert if VC
                     // strength-reduces back to dec/jnz.
                     // No EH-scope change.
-                    int count = heap->m_0;
+                    // B19R5: count aliased onto the
+                    // packet slot (obj 2611 vs orig
+                    // 2613, frame 0x15c vs orig 0x154;
+                    // R4 volatile pluginTime read
+                    // inert, kept).  Orig countdown is
+                    // dec dword ptr [esp+0x14] -- the
+                    // acksLimit/packet slot, packet
+                    // dead in the heap loop and
+                    // reassigned at nextPacket.  A
+                    // reference alias forces that
+                    // sharing (as B19R1 did for
+                    // acksLimit/packet), dropping a
+                    // frame slot toward 0x154 and
+                    // reshuffling pads toward orig.
+                    int &count = *(int *)&packet;
+                    count = heap->m_0;
                     bool found = false;
                     if (count <= 0)
                         goto nextPacket;

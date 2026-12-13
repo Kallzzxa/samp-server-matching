@@ -622,123 +622,34 @@ struct CUnk00465EA0 {
 void CUnk00465EA0::Wrap(int id)
 {
     int highest = m_highest;
-    // Orig: counter in EBX, param in ESI, EAX holds the
-    // zero-extended counter across iterations (xor eax,eax
-    // first, movzx eax,bx at the bottom) and cmp bx,si at
-    // the top: the counter itself is unsigned short.
-    // R8: for-loop form (orig e in ECX, eax=movzx id,
-    // dl=[eax+ecx+0x155], call with no mov; do-while +
-    // register e + CallIfFlag obj 95 vs orig 93, extra
-    // mov ecx,eax).  Loop-shape change may reallocate e.
-    unsigned short i;
-    for (i = 0; i <= highest; i++) {
-            // R6: continue-style guards (orig e in ECX,
-            // eax=movzx id, dl=flag, no mov; R5 nested &&
-            // landed e in EAX + mov ecx,eax, obj 95 vs 93).
-            if (i == (unsigned short)id) {
-                continue;
-            }
-            // R3: one e variable reused for both array
-            // loads (orig ecx=m_pp[i] test, then ecx=
-            // m_pp2[i] test, eax=movzx id, dl=flag, call
-            // with no mov; char* e only for the second
-            // load landed in EAX + mov ecx,eax, 95/93).
-            // R7: first load named p, e register (orig
-            // ecx=m_pp[i] test, ecx=m_pp2[i] test, eax=
-            // movzx id, dl=[eax+ecx+0x155], call no mov;
-            // unnamed first load + typed e landed e in
-            // EAX + mov ecx,eax, obj 95 vs orig 93).
-            // R11: element load before the m_pp test
-            // (orig ecx=m_pp[i] test, ecx=m_pp2[i] test,
-            // eax=movzx id, dl=[eax+ecx+0x155], call with
-            // no mov; p-first order + CallIf dummy landed
-            // e in EAX + mov ecx,eax, obj 95 vs orig 93).
-            // Loading e first may claim ECX for it and
-            // leave EAX for the p test and the movzx id.
-            // B18R12: one void* e reused for both loads
-            // in orig order (R11 e-first reached orig
-            // size 93, byte mismatch: load order swapped
-            // vs orig ecx=m_pp[i] then ecx=m_pp2[i]).
-            // The single reused variable should claim
-            // ECX for both loads and the flag base,
-            // leaving EAX for the movzx id.
-            // B18R13: revert the R12 single-e form (obj
-            // 95 vs orig 93) to the R11 e-first loads,
-            // but test p before e (orig ecx=m_pp[i]
-            // test, ecx=m_pp2[i] test, eax=movzx id,
-            // dl=[eax+ecx+0x155], call with no mov; R11
-            // e-first with e tested first reached size
-            // 93 with the load order swapped).  Testing
-            // in orig order may let the scheduler emit
-            // the m_pp load/test first while e still
-            // claims ECX as the flag base.
-            // B19: nested positive guards, p loaded and
-            // tested before e is loaded (R13 e-first
-            // loads + p-first tests same size 93, byte
-            // mismatch at +0x1e: obj p in EDX with the e
-            // load emitted before the p test; orig ecx=
-            // m_pp[i] / test / jz / ecx=m_pp2[i] / test /
-            // cmp si,0x3e8 / eax=movzx si / dl=[eax+ecx+
-            // 0x155] / push esi / call, no mov).  Nesting
-            // the e load inside the p test sequences the
-            // loads/tests in orig order and should leave
-            // e in ECX as flag base + this.
-            void *p = m_pp[i];
-            if (p) {
-                CElem00465EA0 *e = m_pp2[i];
-                if (e) {
-                    // B19R2: flag+Helper via the member
-                    // CallIfFlag under the R1 nested
-                    // p/e guards (R1 CallIf dummy obj
-                    // 95 vs orig 93: e in EAX, movzx
-                    // ecx,si, dl=[ecx+eax+0x155], mov
-                    // ecx,eax; orig e in ECX, movzx
-                    // eax,si, dl=[eax+ecx+0x155], push
-                    // esi, call no mov).  e as this
-                    // should claim ECX for the flag
-                    // base and the call, leaving EAX
-                    // for the movzx id; member form
-                    // under continue guards was 95,
-                    // nested p-first guards never
-                    // combined with it.
-                    // B19R3: inline bound+flag in the
-                    // caller with the address written
-                    // index-first (R2 member CallIfFlag
-                    // still obj 95 vs orig 93, prefix
-                    // identical to the jl at +0x10, so
-                    // the +2 is the mov ecx,eax in the
-                    // body; orig cmp si,0x3e8 / movzx
-                    // eax,si / dl=[eax+ecx+0x155] /
-                    // push esi / call, e in ECX).
-                    // Index-first address arithmetic
-                    // claims EAX for the movzx id and
-                    // leaves ECX for e as flag base +
-                    // this, deleting the mov (-2).
-                    // B19R4: bound and flag as separate
-                    // nested ifs, flag via the member
-                    // subscript (R3 index-first raw
-                    // address inert, obj 95 vs orig 93,
-                    // e in EAX + mov ecx,eax; orig e in
-                    // ECX, movzx eax,si, dl=[eax+ecx+
-                    // 0x155], push esi, call no mov).
-                    // The subscript base is e itself
-                    // and the split guards sequence
-                    // cmp/movzx after the e load, which
-                    // should seat e in ECX as flag base
-                    // + this and delete the mov (-2);
-                    // member subscript in the caller
-                    // under nested p-first guards is
-                    // the untried combination (member
-                    // CallIfFlag/GetFlag and raw forms
-                    // were all 95).
-                    if ((unsigned short)id < 1000) {
-                        if (e->m_flag[(unsigned short)id]) {
-                            e->Helper(id);
-                        }
-                    }
-                }
-            }
-    }
+    // B19R5: exact matched-sibling (0x00465f00, 94 B)
+    // do-while + continue-guard shape adapted: i-skip
+    // first (orig cmp bx,si at loop top), then m_pp
+    // test, bound, e load, flag subscript, Helper --
+    // but WITHOUT the sibling's highest>=0 guard
+    // (orig is 93 B, one less than the sibling despite
+    // the extra i-skip cmp/jz, so the guard test/jump
+    // is the missing bytes; R4 for-loop + nested p/e
+    // guards obj 95 vs orig 93, e in EAX + mov ecx,eax.
+    // Sibling shape seats e in ECX as flag base + this
+    // with eax=movzx id, deleting the mov).
+    unsigned short i = 0;
+    do {
+        if (i == (unsigned short)id) {
+            continue;
+        }
+        if (!m_pp[i]) {
+            continue;
+        }
+        if ((unsigned short)id >= 1000) {
+            continue;
+        }
+        CElem00465EA0 *e = m_pp2[i];
+        if (!e->m_flag[(unsigned short)id]) {
+            continue;
+        }
+        e->Helper(id);
+    } while (++i <= highest);
 }
 
 // 0x0049cd20
@@ -1050,6 +961,20 @@ static __forceinline bool Flag00463F80(
                               id + 0x14dd);
 }
 
+// B19R5: identity dummy for the e2 copy (R4 plain
+// e2=e self copy coalesced, obj 95 vs orig 97, e in
+// ECX; orig e in EAX, movzx ecx,bx, dl=[ecx+eax+
+// 0x14dd], push ebx, mov ecx,eax).  A static
+// register-arg identity return is a distinct SSA
+// value from e, so e can stay EAX as flag base while
+// e2 takes ECX for the thiscall, materialising the
+// mov ecx,eax (+2) a plain copy never emits.
+static __forceinline CElem00463F80 *Id00463F80(
+    CElem00463F80 *e)
+{
+    return e;
+}
+
 void __stdcall Func00463F80(int id)
 {
     int i = 0;
@@ -1135,7 +1060,9 @@ void __stdcall Func00463F80(int id)
                     (CElem00463F80 *)pool->m_pp2[
                         (unsigned short)i];
                 if (e) {
-                    CElem00463F80 *e2 = e;
+                    // B19R5: e2 via identity dummy,
+                    // see Id00463F80 above.
+                    CElem00463F80 *e2 = Id00463F80(e);
                     // B19R4: flag test through the
                     // volatile-param static dummy,
                     // keeping the R3 e2 self copy for
@@ -1629,6 +1556,22 @@ struct CElem004640F0 {
         m_c = y;
         m_10 = z;
     }
+    // B19R5: int stores as their own inline member
+    // (R4 explicit word store + caller-side int stores
+    // reached orig size, first diff +0x51: orig loads
+    // a3 into EDX and stores mov [eax+0x1008],edx at
+    // +0x54, obj loads a later arg / mov ecx,[esp+..]
+    // there).  The matched sibling 0x00464180 stores
+    // serially through EDX from inside Set; splitting
+    // Set so the word keeps its explicit lea/imul
+    // address while the int stores keep the member
+    // shape should restore the EDX a3 load/store slot.
+    __forceinline void SetInts(int x, int y, int z)
+    {
+        m_8 = x;
+        m_c = y;
+        m_10 = z;
+    }
 };
 #pragma pack(pop)
 
@@ -1735,9 +1678,8 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
                             (a1 + 0x7d) * 0x21) = a2;
         CElem004640F0 *e =
             (CElem004640F0 *)((char *)this + a1 * 0x21);
-        e->m_8 = a3;
-        e->m_c = a4;
-        e->m_10 = a5;
+        // B19R5: int stores via SetInts, see above.
+        e->SetInts(a3, a4, a5);
         Helper00463FF0(a1);
         return 1;
         }

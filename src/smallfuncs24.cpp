@@ -490,15 +490,18 @@ struct CBig8Ctor24 {
 extern "C" void _ReadWriteBarrier(void);
 #pragma intrinsic(_ReadWriteBarrier)
 
-// B19R4: shaped zero-range dummy for 0x00452b50
-// (see below); barrier inside the inline body.
+// B19R5: shaped zero-range dummy for 0x00452b50
+// (see below); fill-loop body instead of memset.
 __forceinline void ZeroBig24(unsigned int *out,
                              unsigned int *first,
                              unsigned int *last,
                              unsigned int zero)
 {
-    _ReadWriteBarrier();
-    memset(out, zero, (last - first) * sizeof(unsigned int));
+    while (first != last) {
+        *out = zero;
+        out++;
+        first++;
+    }
 }
 
 // 0x00452b50 (out[16] = a[16] * b[16])
@@ -598,6 +601,16 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
     // should keep those argument values live into
     // the memset instead of folding the size.
     // Predict +9 toward orig 139.
+    // B19R5: R4 dummy+memset inert (obj 130 vs orig
+    // 139).  Change dummy body shape to a fill loop
+    // over the tmp range storing to out (orig xor
+    // ecx,ecx / xor eax,eax / lea edi,&tmp[16] dead
+    // end / mov edi,out / mov ecx,0x10 / rep stosd /
+    // lea ecx,[ecx] pad).  The != bound keeps the
+    // end lea live as a loop bound the memset size
+    // fold cannot cancel, while idiom recognition
+    // should still collapse the stores to rep
+    // stosd.  Predict +9 toward orig 139.
     unsigned int tmp[16];
     memcpy(tmp, a, sizeof(tmp));
     ZeroBig24(out, tmp, tmp + 16, 0);
@@ -643,7 +656,8 @@ void Func00452B50(unsigned int *a, unsigned int *b, unsigned int *out)
 }
 
 // 0x00453390 (out[8] = a[8] * b[8])
-void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
+void Func00453390(register unsigned int *a, unsigned int *b,
+                  unsigned int *out)
 {
     // Same dead xor ecx,ecx + lea edi,&tmp[8] residue as
     // 0x00452b50. R6 /Ob1 trial: size unchanged 146 vs orig
@@ -712,11 +726,19 @@ void Func00453390(unsigned int *a, unsigned int *b, unsigned int *out)
     // to plain out (orig reloads out from stack in
     // the loop).  Predict mov esi,a sinks push edi
     // after it, same size.
+    // B19R5: R4 alias+barrier inert (same size, diff
+    // still +0x6: obj push edi before mov esi,a).
+    // Register hint on the a parameter itself (alias
+    // dropped, zero+barrier kept to pin xor eax,eax
+    // ahead of mov ecx,8): a parameter register
+    // home should load ESI in the prolog before the
+    // EDI push, as in matched siblings 0x00452a10 /
+    // 0x004517f0 where the source param seats ESI
+    // ahead of push edi.  Mangling unchanged.
     unsigned int tmp[8];
-    register unsigned int *ap = a;
-    _ReadWriteBarrier();
     unsigned int zero = 0;
-    memcpy(tmp, ap, sizeof(tmp));
+    _ReadWriteBarrier();
+    memcpy(tmp, a, sizeof(tmp));
     // R11: zero out through a pointer loop bounded by
     // an explicit tmp-end local with a != test (orig
     // xor eax,eax / rep movsd / xor ecx,ecx / unrolled
@@ -882,8 +904,17 @@ void Func004544E0(unsigned int *a, unsigned int *out)
     // register for the scattered stores, as the
     // literal form stores through EAX only.
     // Predict +2 toward orig 147.
+    // B19R5: R4 single named zero inert (obj 145 vs
+    // orig 147).  Second named zero copied from the
+    // first and feeding only x[6] (the one orig
+    // store through EDX), barrier pinning both
+    // materializations ahead of the brace stores:
+    // zero2 should claim EDX via mov edx,eax where
+    // the single zero stayed in EAX.  Predict +2.
     unsigned int zero = 0;
-    CBig8_24 x = {{zero, zero, zero, zero, 1, zero, zero, zero}};
+    unsigned int zero2 = zero;
+    _ReadWriteBarrier();
+    CBig8_24 x = {{zero, zero, zero, zero, 1, zero, zero2, zero}};
     // B18R12: single volatile duplicate x[0]=0 split
     // between the x and y initializers (orig x stores
     // scattered through EAX/EDX with mov ecx,1 early,
@@ -1138,11 +1169,20 @@ void CUnk0045B500::Wrap()
     // the named this-copy should claim ESI and its
     // push first, ahead of the EBP newcap home.
     // Member accesses below stay plain (same base).
+    // B19R5: R4 self+cap inert on prolog (obj 174
+    // vs orig 173, still push ebp first).  Guard
+    // flipped from early-return to if(cap) block
+    // (orig push esi / mov esi,ecx / push edi /
+    // edi=m_c / test / jz epilogue, ecx=m_4 /
+    // edx=m_8 loads, then push ebx / push ebp
+    // inside): the block form scopes newcap/buf/i
+    // lifetimes inside the test, which may sink
+    // the ebx/ebp pushes below the guard and the
+    // m_4/m_8 loads instead of claiming EBP at
+    // entry.  Predict prolog flips, -1 to orig 173.
     register CUnk0045B500 *self = this;
     register unsigned int cap = self->m_c;
-    if (!cap) {
-        return;
-    }
+    if (cap) {
     _ReadWriteBarrier();
     {
         // R10: all three locals register + __forceinline
@@ -1193,6 +1233,7 @@ void CUnk0045B500::Wrap()
         m_4 = 0;
         Helper004A1368(m_0);
         m_0 = buf;
+    }
     }
 }
 #pragma optimize("", on)
@@ -1301,10 +1342,19 @@ void CUnk0045B670::Wrap(void *&val)
         // address/deref pair may claim EAX/ECX in
         // that order where the plain local loaded
         // edx=m_8 first.
+        // B19R5: R4 address local still loaded edx=m_8
+        // ahead of the val pair (diff +0x69: obj has
+        // the m_8 load one slot early, same size).
+        // Value local loaded first, barrier between
+        // that load and the m_8 store: the fence
+        // should pin mov eax,[esp+0xc] / mov ecx,
+        // [eax] ahead of mov edx,[esi+8] / mov
+        // [edx],ecx, as in orig, at zero byte cost.
         m_8->m_8 = m_4;
         {
-            void **vp = &val;
-            m_8->m_0 = *vp;
+            void *value = val;
+            _ReadWriteBarrier();
+            m_8->m_0 = value;
         }
         m_0 = 2;
         m_8 = m_4;
@@ -1553,11 +1603,12 @@ extern CNet24 *g_004FC438;
 extern char g_sz004BE4E0[];
 extern __declspec(dllimport) char *__stdcall Import004B2258(int ip);
 
-// B19R4: shaped null-return dummy for the name
-// bound-fail arm of 0x004708e0 (see below).
-__forceinline char *NullName24()
+// B19R5: shaped name-lea dummy for the bound-ok
+// arm of 0x004708e0 (see below).
+__forceinline char *NameAt24(CPool004708E0 *pool,
+                             unsigned short id)
 {
-    return 0;
+    return pool->m_26d24[id];
 }
 
 // 0x004708e0
@@ -1643,11 +1694,20 @@ int Func004708E0(void *amx, int *params)
     // the xor edi,edi + jmp-over-lea layout the
     // plain else arm folded into a select.
     // Predict +3 from the 163 base toward 166.
+    // B19R5: R4 fail-arm dummy inert (obj 163 vs
+    // orig 166).  Dummy moved to the bound-ok arm:
+    // name lea through the shaped NameAt24 inline
+    // (orig cmp ax,0x3e8 / jc lea edi,[eax+edx+
+    // 0x26d24] / xor edi,edi bound fail / jmp over
+    // lea), plain 0 in the else arm.  An inline
+    // call in the taken arm may resist the select
+    // fold the plain lea arm absorbed.
+    // Predict +3 from the 163 base toward 166.
     if (*(unsigned short *)&params[1] < 1000) {
-        name = g_004FC438->m_8->m_26d24[
-            *(unsigned short *)&params[1]];
+        name = NameAt24(g_004FC438->m_8,
+                        *(unsigned short *)&params[1]);
     } else {
-        name = NullName24();
+        name = 0;
     }
     // R10: Import result in a named ip local before the
     // Method004940E0 call (orig mov eax,[esp+8] id /

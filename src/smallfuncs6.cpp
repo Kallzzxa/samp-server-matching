@@ -1134,10 +1134,27 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
     // *pp) should stop the CSE that collapsed every
     // single-expression form to mov ECX,[ECX+0xc].
     {
-        CNode00407D30 *volatile *pp = &p->m_c;
+        // B19R5: pp obtained via NextPtr() + drop the
+        // /Ob1 flag (mixed field/*pp condition R4
+        // under /Ob1 inert obj 60 vs orig 67; /Ob1
+        // itself inert R3, and brief lists /Ob1 for
+        // SA-MP own code as proven negative).  Orig
+        // lea eax,[ecx+0xc] / cmp [eax],0 entry, mov
+        // eax,[eax] / cmp eax,edx body, mov ecx,eax /
+        // mov esi,[ecx+0xc] prefetch test / lea
+        // eax,[ecx+0xc] / jnz bottom, then cmp
+        // [ecx+0xc],edx: pp=&p->m_c written directly
+        // lets the compiler prove *pp == p->m_c and
+        // CSE away the lea+esi prefetch (-7 exactly:
+        // push/pop esi + lea + test esi).  NextPtr()
+        // as the pp source is the untried opaque
+        // spelling of the same address, under /Ob2.
+        // COORDINATOR: remove /Ob1 from this row
+        // (exact row in report).
+        CNode00407D30 *volatile *pp = p->NextPtr();
         while (p->m_c && *pp != node) {
             p = *pp;
-            pp = &p->m_c;
+            pp = p->NextPtr();
         }
     }
     if (p->m_c == node) {
@@ -1965,7 +1982,19 @@ void CUnk0046A580::PushBack(const int &value)
         *end = value;
         m_8 = end + 1;
     } else {
-        Helper(m_8, 1, &value);
+        // B19R5: end+v named locals in the slow arm,
+        // end declared first (fast-arm end local R4
+        // reached same size 77/77, first diff +0x3a in
+        // the slow arm: obj loads value into EAX and
+        // end into EDX, orig mov edx,[esp+8] (value) /
+        // mov eax,[ecx+8] (end) / push edx/1/eax).
+        // Materialising end then v in declaration
+        // order should seat end=EAX, v=EDX as in the
+        // fast arm, instead of the right-to-left
+        // argument evaluation loading &value first.
+        int *end = m_8;
+        const int *v = &value;
+        Helper(end, 1, v);
     }
 }
 
