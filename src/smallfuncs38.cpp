@@ -1558,8 +1558,6 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        callee-saved pushes -- statement order vs the
        ctor is untried, prior doses only swapped the
        two stores among themselves) */
-    rpc.m_e = self;
-    rpc.m_8 = id;
     /* B20R16: idx (initialized 0 at entry) passed as the
        bs ctor copy argument instead of literal 0.  Every
        prior register-claimant dose (self/idx/onStack/buf/fn
@@ -1572,6 +1570,8 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        and seating data in edi behind the grouped
        push esi/push edi; semantics identical (copy=0). */
     CBit38 bs(data, len, idx);
+    rpc.m_e = self;
+    rpc.m_8 = id;
     bs.IgnoreBits(8);
     if (data[0] == '(') // B20R10F: plain data, above
         bs.IgnoreBits(0x28);
@@ -2165,9 +2165,8 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
            land between the two schedules, restoring the
            key reload/store traffic for exactly the -3
            needed.  Same 16 bytes copied. */
-        struct CHalf38 { unsigned int m[2]; };
-        ((CHalf38 *)remoteR->m_89c)[0] = ((CHalf38 *)key)[0];
-        ((CHalf38 *)remoteR->m_89c)[1] = ((CHalf38 *)key)[1];
+        CBig4 *dst = (CBig4 *)remoteR->m_89c;
+        *dst = *key;
         remoteR->m_cb0 = 7;
     }
 }
@@ -2787,7 +2786,8 @@ drain:
         goto drain;
     }
     for (i = 0; i < self->m_3b8.m_4; i++) {
-        pluginResult = ((CPlugin38 **)self->m_3b8.m_0)[i]->V04(self, packet);
+        CPlugin38 *plugin = ((CPlugin38 **)self->m_3b8.m_0)[i];
+        pluginResult = plugin->V04(self, packet);
         if (pluginResult == 0) {
             self->V15(packet);
             goto drain;
@@ -2985,7 +2985,7 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
     // B20R10: j != 16 bound (obj -1; operand/register
     // doses B20R3-R5 inert -- bound test form is the
     // untried axis for the lea esp pad byte).
-    for (j = 0; j < 16; j++) // B20R10F: j<16, decl at top
+    for (; j < 16; j++) // B20R10F: j<16, decl at top
         remote->m_89c[j] = packet[j + 1] ^ ((char *)random)[j]; // B20R11F: indexing dest + packet-first (obj -1, lea-esp pad short; pointer-dest operand/register/bound doses inert, indexing form untried)
     remote->m_8ac = 1;
     packet++;

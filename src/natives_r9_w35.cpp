@@ -231,7 +231,7 @@ int Func00476430(void *amx, int *params)
        (+28 target) while plain x keeps aliasing params[2]
        into the params slot, matching the 0xc frame.  Prior
        axes always gave all four locals the same type. */
-    struct { int i; } x;
+    struct { volatile int i; } x;
     struct { volatile int i; } y;
     struct { volatile int i; } z;
     struct { volatile int i; } zoom;
@@ -288,7 +288,7 @@ int Func004764B0(void *amx, int *params)
            the esi push/pop onto the success path only,
            deleting the fail-path pop (-1) and seating
            push esi after the je as in orig. */ 
-        register int *p = params;
+        int *p = params;
         // B20R11F: manual id/m_pp guard split (orig params
         // esi, slot index edx; GetSlotState inline seated
         // params edx / index esi, 4 byte diffs same size)

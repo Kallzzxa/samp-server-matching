@@ -532,14 +532,13 @@ int Func0047B810(void *amx, int *params)
        as in orig. Same values/order. */
     int len;
     int time;
-    int cell;
     register int *par = params;
-    Helper00403100(amx, par[1], &cell);
-    Helper004031D0(cell, &len);
+    Helper00403100(amx, par[1], (int *)&params); /* B21 cell in params slot */
+    Helper004031D0((int)params, &len);
     register char *str;
     register int len1;
     if (len > 0 && (str = (char *)_alloca(len1 = len + 1)) != 0) {
-        Helper00403350(str, cell, 0, len1);
+        Helper00403350(str, (int)params, 0, len1);
     } else {
         str = 0;
     }
@@ -614,8 +613,8 @@ int Func0047B970(void *amx, int *params)
        a volatile gap (cannot be coalesced away) should seat
        at -0x18 and push cell/len to orig -0x1c/-0x20 with
        frame 0x124. Unused, semantics unchanged. */
-    volatile int gap41b;
     struct Frame41b {
+        volatile int gap; /* B21 gap member */
         int len;
         volatile int cell;
     } fr41;
@@ -1180,6 +1179,7 @@ int Func0047F275(void *amx, int *params)
 // ---- 0x004802d5 (native: string + 3 dwords, state check) ----
 int Func004802D5(void *amx, int *params)
 {
+    register void *entry41; /* B21 entry before par */
     register int *par = params; // B20R10F: no pool local, inline g->m_8 CSE ecx (orig ecx=pool across entry+GetPlayer recheck, no pool slot; plain pool obj +1) // B19R1: par in esi (orig), obj -3
     // Round 7 (b18): single compound guard incl. inline
     // GetPlayer recheck and state (orig all jz/jnc to one tail,
@@ -1188,7 +1188,6 @@ int Func004802D5(void *amx, int *params)
     // B19R10: nested positive guard (orig je/jae far to xor eax
     // tail after return 1; R9 flat returns, entry eax + extra ax
     // reload, orig entry edi, cmp ax recheck from ax kept).
-    void *entry41; // B20R6: plain entry (orig par esi entry edi; R5 register entry took esi, par edi, str esi)
     CPlayerB41 *player; // B20R6: plain player (volatile slot store/reload + jb/jmp materialize vs orig jae far, eax=player al=state)
     register unsigned char state; // B19R10: state al claimant
     if (g_004FC438_B41->m_8 && (entry41 = g_004FC438_B41->m_8->EntryB41((unsigned short)par[1])) && // B20R10F: inline pool entry CSE // B19R12: inline entry + GetPlayer recheck cmp ax (orig cmp ax/jae, entry edi, cmp ax again, player m_25d84)
@@ -1986,7 +1985,7 @@ int Func00482190(void *amx, int *params)
        load land at the push-amx point, after the callee-
        saved pushes, leaving edx free for p1 as in orig.
        Same values and side-effect order. */
-    Helper00403100((db = 0, amx), p1, (int *)&params);
+    Helper00403100((db = 0, *(void * volatile *)&amx), p1, (int *)&params);
     Helper004031D0((int)params, &len);
     if (len <= 0) // B19R8: separate len test (orig test eax/jle, then lea esi,[eax+1]); len1 declared after the test
         return 0;

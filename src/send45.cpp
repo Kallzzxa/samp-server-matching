@@ -126,13 +126,11 @@ struct CQueue45 {
            pressure toward the ebx zero. The local is
            written back before either return, so the
            queue state and semantics are identical. */
-        unsigned int head = m_4 + 1;
-        if (head == m_c)
-            head = 0;
-        m_4 = head;
-        if (head == 0)
-            return m_0[m_c - 1];
-        return m_0[head - 1];
+        if (++m_4 == m_c)
+            m_4 = 0;
+        if (m_4 != 0)
+            return m_0[m_4 - 1];
+        return m_0[m_c - 1];
     }
     void Insert(CPacket45 **packet, int pos);      // 0x00450f10
     void InsertSequenced(unsigned short seq,

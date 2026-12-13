@@ -125,7 +125,20 @@ int Func00477C10(void *amx, int *params)
        the body and the first je span by the excess
        4.  Guard order, short-circuiting, sub
        assignment point and the call are unchanged. */
-    int result = 0;
+    struct CLabelSlotW43 {
+        __forceinline static int GetSlotState(CSubW43 *sub,
+                                              unsigned short id)
+        {
+            if (id >= 0x400) {
+                return 0;
+            }
+            register void *e = sub->m_8400[id];
+            if (!e) {
+                return 0;
+            }
+            return 1;
+        }
+    };
     CPlayerPoolW43 *pool = g_004FC438->m_8;
     CSubW43 *sub;
     if (pool &&
@@ -133,14 +146,13 @@ int Func00477C10(void *amx, int *params)
         CPlayerW43 *player =
             pool->GetPlayer((unsigned short)params[1]);
         if (player &&
-            (unsigned short)params[2] < 0x400 &&
-            (sub = player->m_2d4f)->m_8400[
-                (unsigned short)params[2]]) {
+            CLabelSlotW43::GetSlotState(sub = player->m_2d4f,
+                                        (unsigned short)params[2])) {
             sub->Method00487F60((unsigned short)params[2]);
-            result = 1;
+            return 1;
         }
     }
-    return result;
+    return 0;
 }
 
 

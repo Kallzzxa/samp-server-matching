@@ -904,10 +904,10 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        fixed the register pair is preserved. Get is a
        pure bounds-checked array load, semantics same. */
     CPlayer35 *playerPtr = pool->Get(packet->m_0);
+    CPlayer35 &player = *playerPtr; /* B21 before bs */
     CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = m_5e;
     CGameMode35 &gm = *m_0; // B20R12
-    CPlayer35 &player = *playerPtr;
     if (state == 1) {
         // B18R14: a zeroed via comma in the first
         // ReadBits argument, evaluated last (orig push
@@ -1358,7 +1358,7 @@ void Func00497890(CArg00497890 *arg)
        the same allocation event, which may rotate the
        trio to edi/bx/esi and restore the missing byte.
        Same reads, same order, same values. */
-    pidHi = (pidLo = (pidc = arg->m_8).m_0, pidc.m_4);
+    pidLo = (pidHi = (pidc = arg->m_8).m_4, pidc.m_0); /* B21 hi first */
     CBit35 bs;
     // R8: id assigned inside the condition (orig cmp
     // ax,0x3e8/jnc straight off the V57 return, movzx
@@ -2326,7 +2326,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
        across the early returns and the loop, remp should take
        the third callee-saved home (ebx beside esi/edi) orig
        pushes; the loop tail below reads remp as before. */
-    register unsigned int *remp = rem;
+    unsigned int *&remp = rem; /* B21 reference alias */
     if (div == 0) {
         if (remp) {
             *remp = div;
@@ -3304,7 +3304,7 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
        load is independent and may sink to orig's
        post-memset point; the later nm = name self-assign
        is eliminated. */
-    register const char *nm = name; // B20R15: see above
+    register const char *nm; /* B21: bound after memset */
     /* B20R16: volatile count load. Every prior axis was
        claimant declaration/register/type/order (self/e/nm
        permutations, int/pointer/reference, signed/unsigned,

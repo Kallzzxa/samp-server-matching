@@ -91,9 +91,9 @@ struct CTdW38P {
        RMW like orig's generic SETNE/SHL/XOR/AND/XOR tail instead
        of a byte op VC can simplify; m_prop stays bit 4 of byte 0
        and the setter below returns to the plain bitfield store. */
-    unsigned int _f0 : 4;
-    unsigned int m_prop : 1;   // byte 0, bit 4
-    unsigned int _f1 : 3;
+    unsigned char _f0 : 4;
+    bool m_prop : 1;   // byte 0, bit 4
+    unsigned char _f1 : 3;
     char _pad[0x19];
     unsigned char m_1a;         // outline
     char _pad2[4];

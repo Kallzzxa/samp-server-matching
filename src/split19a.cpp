@@ -252,9 +252,10 @@ char *Func00468C80(const char *s, const char *sub)
            as orig (test cl, helper cmp al,dl, mov cl,[esi+1]
            /inc esi back to the same head), dropping the
            excess byte the separate body increment costs. */
-        for (; (char)Helper00468C60_19(*p) != subc && *p;
-             p++)
-            ;
+        while ((char)Helper00468C60_19(*p) != subc) {
+            if (!*++p)
+                break;
+        }
         if (!*p)
             return 0;
         /* B20R18: declaration order swap -- register d
@@ -981,10 +982,11 @@ struct CUnk0049B060 : CUnk0049B000 {
                 return v;
             }
         };
-        CLocalPair0049B060 t;
-        t.m_4 = CLocalPair0049B060::Pass(b);
-        t.m_0 = a;
-        m_28 = t;
+        register __int64 v =
+            (__int64)(unsigned int)b |
+            ((__int64)(unsigned int)a << 32);
+        m_28.m_4 = (int)v;
+        m_28.m_0 = (int)(v >> 32);
     }
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store

@@ -83,7 +83,10 @@ int Func004710A0(void *amx, int *params)
     int *cell;
     unsigned short id = (unsigned short)params[1];
     CPlayerPoolW6 *pool = g_004FC438->m_8;
-    if (!pool || !pool->Is(id)) {
+    if (!pool) {
+        return 0;
+    }
+    if (!pool->Is(id)) {
         return 0;
     }
     CPlayerW6 *player = pool->At(id);
@@ -238,12 +241,11 @@ int Func00471370(void *amx, int *params)
         char *Name(unsigned short i) { return m_26d24[i]; }
     };
     PoolViewW6 *pool = (PoolViewW6 *)g_004FC438->m_8;
-    if (!pool->Is(id)) {
-        goto fail;
+    if (pool->Is(id)) {
+        return Helper0046FCB0(amx, params[2],
+                              pool->Name(id),
+                              params[3]);
     }
-    return Helper0046FCB0(amx, params[2],
-                          pool->Name(id),
-                          params[3]);
     }
 fail:
     return 0;

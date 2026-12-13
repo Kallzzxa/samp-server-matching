@@ -753,12 +753,10 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
        volatile hdr reload on cod while releasing
        the callee-saved claim should shed the
        cascade back toward 5172-5176. */
-    cell dat = hdr->dat;
-    cell cod = (*(AMX_HEADER *volatile *)&hdr)->cod;
-    codesize = (cell)(ucell)(dat - cod);
-    code = amx->base + cod;
+    codesize = (cell)(ucell)(hdr->dat - hdr->cod);
+    code = amx->base + (*(AMX_HEADER *volatile *)&hdr)->cod;
     data = (amx->data != 0) ? amx->data
-                            : amx->base + dat;
+                            : amx->base + hdr->dat;
     hea = *(volatile cell *)&amx->hea; /* B20R12: single-site volatile field read for hea (obj 5172 vs orig 5176, -4; register index/cip, volatile stk-local read, CONT re-stores and hdr reloads all inert/exhausted, volatile hea LOCAL is long-standing but the amx->hea field read itself was never made volatile -- orig loads hea into EDX at entry and reuses it for reset_hea, obj likewise caches it; a volatile field read should break that caching/value-numbering and force one extra 4-byte slot reload at reset_hea=hea, landing 5176; risk inert if VC still reuses EDX) */
     stk = amx->stk;
     /* B20R10 (obj 5172 vs orig 5176, -4; register

@@ -1514,11 +1514,8 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        merged *count=0 tail, so no zero is live across the
        first test -- test eax,eax / je, cmp byte m_4,1 / je
        as orig, tails cross-jumped to one copy, size kept. */
-    if (m_33c == 0) {
-        *count = 0;
-        return 0;
-    }
-    if (m_4 == true) {
+    if (m_33c != 0 && m_4 != true) {
+    } else {
         *count = 0;
         return 0;
     }
@@ -2648,8 +2645,8 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            while the volatile field read keeps the
            mov+push interleave with edi shuttle. */
         return V21(*(volatile int *)&a1,
-                   arg->m_c,
-                   arg->m_0,
+                   (a2 = (void *)arg->m_c, (int)a2),
+                   (a2 = (void *)arg->m_0, (int)a2),
                    *(volatile int *)&a3,
                    *(volatile int *)&a4,
                    *(volatile int *)&a5,

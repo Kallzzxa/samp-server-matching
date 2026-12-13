@@ -886,9 +886,12 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
            may pin the load amid the staging stores
            held in edi as orig. Same value/multiset,
            size should stay 2341. */
+        struct SQueue0044F110 {
+            static __forceinline long Get(long v) { return v; }
+        };
         register long messagesInQueue;
-        messagesInQueue =
-            (long)s->messagesInInternalOutputQueue;
+        messagesInQueue = SQueue0044F110::Get(
+            (long)s->messagesInInternalOutputQueue);
         Helper0049F710(
             buffer, "Bytes sent:\t\t\t\t%u\n"
             "Messages in send buffer:\t\tSP:%u HP:%u MP:%u LP:%u\n"

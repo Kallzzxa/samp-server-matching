@@ -218,10 +218,10 @@ int Func004724A0(void *amx, int *params)
        remains a live claimant through the slot test
        for the ECX player seat. */
     CPlayerW14 *player = pool->GetPlayer((unsigned short)params[1]);
-    if (!player) {
-        return -1;
+    if (player) {
+        return player->m_0;
     }
-    return player->m_0;
+    return -1;
 }
 
 // 0x004724f0 (PAWN native: GetPlayerCameraAspectRatio)
@@ -271,10 +271,10 @@ int Func004724F0(void *amx, int *params)
        pool's ECX seat.  Restoring the pre-zeroed f and
        merged return also restores the 3 bytes the R16
        cross-jumped early returns shaved off. */
-    CPlayerPoolW14 *pool = g_004FC438->m_8;
-    unsigned short id = (unsigned short)params[1];
     float f = 0.0f;
-    if (pool && pool->GetSlotState(id)) {
+    CPlayerPoolW14 *pool = g_004FC438->m_8;
+    unsigned short id;
+    if (pool && (id = (unsigned short)params[1], pool->GetSlotState(id))) {
         /* B20R18: split-source id -- named id feeds only
            the slot test, GetPlayer re-reads params[1]
            inline (the mode twin's R17 lever, never tried
@@ -361,8 +361,8 @@ int Func00472560(void *amx, int *params)
        extractor are kept; only the id form changes
        (named id was tried on the mode twin, never
        on zoom). */
-    unsigned short id = (unsigned short)params[1];
-    if (pool && pool->GetSlotState(id)) {
+    unsigned short id;
+    if (pool && (id = (unsigned short)params[1], pool->GetSlotState(id))) {
         /* B20R18: split-source id (obj 103 vs orig 111, -8).
            R17 named id fed BOTH GetSlotState and GetPlayer, so
            VC7.1 proved id<1000 from the slot test and deleted

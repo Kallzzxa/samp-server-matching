@@ -253,8 +253,9 @@ int Func0048AAD0(CUnk0048AAD0 *p, const unsigned int dictSize,
        toward orig ebp=a4 loaded with the sums and kept
        across the helper call, edi=dictSize. Addition
        is commutative; same values/order of stores. */
-    register unsigned int pool = a4 + a3;
+    register unsigned int pool = a3;
     EU424(p, 0x40) = dictSize + a3 + 1;
+    pool += a4;
     pool += a5;
     EU424(p, 0x44) = a4 + a5;
     // Batch 17 R9: m_20 store before the helper call
@@ -508,7 +509,7 @@ __declspec(noinline) unsigned int *Func0048AEB0(
        the pre-break-form skeletons, never with the
        break len loop.  Top-level volatile on the
        pointer parameter is unmangled). */
-    unsigned int *volatile distances,
+    unsigned int *distances,
     // B20R2: plain matchMinLen (plain cutValue +
     // while form B19R14 obj 370 vs orig 373, -3;
     // orig cmp/store matchMinLen in its parameter
@@ -810,7 +811,7 @@ __declspec(noinline) void Func0048B030(
        the matchPos parameter slot as orig), dropping the
        frame to sub 0xc and the size by the missing 3. */
     register unsigned int len0 = 0;
-    unsigned int len1 = 0;
+    register unsigned int len1 = 0;
     /* B20R16: register ptr0 (obj 304 vs orig 301,
        frame sub 0x10 vs orig 0xc at +0x2: orig frame
        holds only ptr1/len0/len1 and ptr0 reuses the
@@ -1215,7 +1216,7 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     // tail1 returns literal 2 after the pops --
     // a live pointer result differentiates the
     // suffix so both tails emit, +20).
-    unsigned int *result = Func0048AEB0(lenLimit, matchPos, p->m_4,
+    register unsigned int *result = Func0048AEB0(lenLimit, matchPos, p->m_4,
                                         cur, p->m_28, p->m_14,
                                         p->m_18, p->m_30,
                                         dist + count, len);
@@ -1310,7 +1311,7 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
        one-byte-class scheduling change left, without
        touching the ICE-prone head declaration order. */
     register unsigned int count;
-    unsigned int len;
+    register unsigned int len;
     if (lenLimit < 4) {
         Helper0048B160_424(p);
         return 0;

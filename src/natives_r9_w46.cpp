@@ -207,10 +207,8 @@ int Func004796C0(void *amx, int *params)
        as B20R17 did. */
     CNetW46 *net;
     int x = ((volatile int *)params)[2];
-    pos.m_4 = params[3];
-    net = g_004FC438;
-    pos.m_0 = x;
-    pos.m_8 = params[4];
+    pos.m_4 = params[3], net = g_004FC438,
+        pos.m_0 = x, pos.m_8 = params[4];
     int angle = params[5];
     /* B20R15: single-local axis (prior: plain stores, angle+
        model locals, net/pool locals, comma sequencing,

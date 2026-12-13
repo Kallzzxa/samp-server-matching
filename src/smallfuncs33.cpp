@@ -692,8 +692,8 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        slot above it as orig, while yr cast away from
        volatile keeps the byte load/store sinkable to the
        orig position after the 2nd write. */
-    volatile CFrame0047B650 fr;
-    CByte0047B650 &yr = *(CByte0047B650 *)&fr.y;
+    CByte0047B650 yr;
+    (void)&yr;
     // B19R12: direct standalone w dword-copied into
     // fr.w + direct member Write (R11 slot-store
     // helper: same size 211, first diff +0x39 lea
@@ -1060,13 +1060,10 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        the temp pack between y and bs at orig disp;
        fr is uninitialized until the byte assign
        below, so semantics identical. */
+    CByte0047B730 yr;
+    (void)&yr;
     bs.Write16(params->m_8);
     bs.Write16(params->m_c);
-    struct CFrame0047B730 {
-        CByte0047B730 y;
-    };
-    CFrame0047B730 fr;
-    CByte0047B730 &yr = fr.y;
     // B18R5: no id local, par[2] inline at the Send
     // (id local + par alias R4 same size, diff; inline
     // *(ushort*)&params[1] pre-alias R2 also diff).
@@ -1392,7 +1389,7 @@ struct CParams0047D7A0 {
    the prologue and the stack-home load sinks past the pool
    test. */
 int Func0047D7A0(void *amx,
-                 register CParams0047D7A0 *params)
+                 register const CParams0047D7A0 *params)
 {
     // B18R3: no par alias, params direct (orig esi=params
     // loaded only after the pool null test; B18R2 plain
@@ -2735,12 +2732,10 @@ int __fastcall Func0048966F(CUnk0048966F *self,
                 if (e->m_2f95 != 2 && e->m_2f95 != 3) {
                     continue;
                 }
-                goto found;
+                return 1;
             }
     }
     return 0;
-found:
-    return 1;
 }
 
 // ---- 0x0048a230 (thiscall, ret 8; SEH from BitStream ctor/dtor) ----
@@ -3047,7 +3042,7 @@ void CUnk0048A230::Wrap(int a1, int model)
            and the subscript lea may claim esi for slot,
            seating this in edi as in orig. */
         CUnk0048A230 &self = *this;
-        int idx = (unsigned char)(m + 0x18);
+        register int idx = (unsigned char)(m + 0x18);
         register unsigned char * const slot =
             &self.m_b7[g_table0048A230[idx]];
         // B18R6: named byte c for the slot test

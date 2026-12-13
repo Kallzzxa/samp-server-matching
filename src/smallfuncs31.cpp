@@ -1121,7 +1121,7 @@ void CUnk0045D840::Wrap()
         // accumulator, matching orig arm order; the
         // if/else assignment form let VC7.1 invert
         // the branch and merge head/pp into edi.
-        unsigned int size =
+        register unsigned int size =
             head <= tail ? tail - head : cap - head + tail;
         if (!size) {
             break;
@@ -2238,7 +2238,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        [ebp] in both arms as orig, +3 -> 254.
        d extension was the analogous lever for
        ebx=dst; o-to-arms was never tried. */
-    register int *o;
+    int * volatile o;
     {
         // R9: len decremented in place, -2 separate
         // (orig sub ebp,esi / lea eax,[ebp-2] /

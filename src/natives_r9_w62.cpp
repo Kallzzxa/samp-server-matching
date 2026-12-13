@@ -134,27 +134,16 @@ int Func00481A20(void *amx, int *params)
            the plain return 0 tails, denying the tail
            merger the cross-jump that costs the missing
            2 bytes (orig duplicates its epilogue). */
-        if (idx < 0 || idx >= e->m_4) {
-            Helper0046FCB0(amx, params[3], g_sz004B6404,
-                           params[4]);
-            return idx ^ idx;
-        }
-        {
+        /* B20R19: positive bounds guard */
+        if (idx >= 0 && idx < e->m_4) {
             char *name = e->m_8[idx];
-            /* B20R12: statement-form null coalesce
-             * instead of ternary argument (obj -2;
-             * prior axes all attacked the log
-             * epilogue return provenance and still
-             * merged). A conditional assignment
-             * statement forces a test/branch (or
-             * cmov) materialising name in a register
-             * before the call setup, a different
-             * +2-byte shape than the ternary folded
-             * into the push sequence. */
             name = name ? name : g_sz004B6404;
             Helper0046FCB0(amx, params[3], name, params[4]);
             return 1;
         }
+        Helper0046FCB0(amx, params[3], g_sz004B6404,
+                       params[4]);
+        return 0;
     }
 }
 
@@ -199,31 +188,17 @@ int Func00481AC0(void *amx, int *params)
        preload that folded the params reloads orig
        keeps; params[3]/params[4] reloads unchanged. */
     int nf = e->m_4;
-    if (idx < 0 || idx >= nf) {
-        Helper0046FCB0(amx, params[3], g_sz004B6404,
-                       params[4]);
-        /* B20R18: bounds-return provenance idx^idx
-           (obj 160 vs orig 162). Prior axes here were
-           log-branch r^r provenance, dst/len preload
-           (regressed), statement coalesce and the
-           B20R17 nf preload, which left size at -2;
-           the bounds tail was never given its own
-           provenance in this function (the sibling
-           db_field_name B20R17 dose is untried here).
-           idx^idx folds to xor eax,eax but is
-           IR-distinct from the plain return-0 tails,
-           denying the tail merger the 2-byte
-           cross-jump so orig's duplicated epilogue
-           is restored. Semantics identical. */
-        return idx ^ idx;
-    }
-    {
+    /* B20R19: positive bounds guard */
+    if (idx >= 0 && idx < nf) {
         register int row = e->m_10 + 1;
         char *v = e->m_8[row * nf + idx];
         v = v ? v : g_sz004B6404;
         Helper0046FCB0(amx, params[3], v, params[4]);
         return 1;
     }
+    Helper0046FCB0(amx, params[3], g_sz004B6404,
+                   params[4]);
+    return 0;
 }
 
 // 0x00481b70 (db_get_field_int)

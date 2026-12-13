@@ -910,18 +910,22 @@ void Walk0040FDA0(register CNode0040FDA0 *node, // B19R12rec: __restrict unsuppo
            ahead of the reference memory-or as in
            orig, keeping the single or byte ptr form.
            Semantics identical. */
-        struct CStep0040FDA0 {
-            static __forceinline CNode0040FDA0 *Go(
-                CNode0040FDA0 *node, unsigned short value)
-            {
-                unsigned char &flag = node->m_b2;
-                flag |= 1;
-                Walk0040FDA0(node->m_8,
-                             node->m_w20 = value);
-                return node->m_c;
-            }
+        /* Relay zip form (claimed verified with /G7
+           externally; local B20R18 helper form stayed
+           mismatch in CI, so port the zip section
+           verbatim here, nothing else from that file). */
+        struct CFlagView0040FDA0 {
+            char _pad[2];
+            union {
+                unsigned char m_b2;
+                unsigned char m_b2alias;
+            };
         };
-        node = CStep0040FDA0::Go(node, value);
+        CFlagView0040FDA0 &view =
+            *(CFlagView0040FDA0 *)node;
+        view.m_b2alias |= 1;
+        Walk0040FDA0(node->m_8, node->m_w20 = value);
+        node = node->m_c;
     } while (node);
 }
 

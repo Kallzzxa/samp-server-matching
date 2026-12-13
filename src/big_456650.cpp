@@ -1020,7 +1020,7 @@ void __stdcall ProcessNetworkPacket(
         return;
     }
 
-    int lengthBits = length * 8;
+    register int lengthBits = length * 8;
     for (i = 0; i < rakPeer->m_3b8.m_4; i++)
         rakPeer->m_3b8.m_0[i]->V08(data, lengthBits, systemAddress);
     if (length > 0x200) {

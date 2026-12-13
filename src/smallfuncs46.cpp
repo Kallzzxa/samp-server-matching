@@ -1303,9 +1303,10 @@ void Func0049CEA0(CPacket46 *packet)
             }
         }
         if (small.reason != 0) {
+            CAddr46 closeAddr = addr2;
             Helper00491FA0_46("Invalid client connecting from %s",
                               Helper004B2258_46(small.addr.m_0));
-            g_0051C18C_46->CloseConnection46(addr2); // B20R11: orig addr2 slot
+            g_0051C18C_46->CloseConnection46(closeAddr);
             goto done;
         }
         {
@@ -2059,7 +2060,7 @@ int Func0049E480(unsigned int ip,
 
     g_0051C190_46.m_0 = 2;
     g_0051C190_46.m_2 = Helper004B225C_46(port);
-    ipCopy = ip; // B20R10F: orig esi load point (above)
+    /* B20R19: second ipCopy assignment removed */
     g_0051C190_46.m_4 = ipCopy; // B20R10F
     if (g_004FC458_46)
         Helper00491FA0_46("[query:%c] from %s", dataCopy[10],

@@ -564,6 +564,7 @@ bool CRakPeer::RunUpdateCycle()
     CRemote *remote;
     unsigned int i;
     CPacket *packet;
+    volatile unsigned int lastPing;
     /* B20R12: ping hoisted back to the top block,
      * lastPing stays scoped in the pong handler
      * (B20R10F scoping both overshot 4785 -> 4750

@@ -233,7 +233,8 @@ int Func00474B40(void *amx, int *params)
             obj = 0;
         } else {
             CObjPoolW27 *pool2 = net->m_14;
-            obj = pool2->m_f46280[(unsigned short)id];
+            CObjW27 **arr = &pool2->m_f46280[0];
+            obj = arr[(unsigned short)id];
         }
         CPlayerPoolW27 *pool = net->m_8;
         if (obj && pool) {

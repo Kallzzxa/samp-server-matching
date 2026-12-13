@@ -347,7 +347,7 @@ int Func00471C40(void *amx, int *params)
        temps+SLen shape, keeping a live across every
        call so len cannot reuse [ebp+8]: push ecx, lea
        eax,[ebp-4], exactly +1, no emitted code. */
-    Helper00495CC0(g_pNetGame, p[1], (a, str));
+    Helper00495CC0(g_pNetGame, p[1], (amx ? str : str));
     /* B20R14: amx liveness extended to the return
        expression (obj 129 vs orig 130 with the SLen
        aggregate inert: len still shares the dead amx

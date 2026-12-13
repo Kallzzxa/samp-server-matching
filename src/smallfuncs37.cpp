@@ -285,6 +285,7 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
                 Helper0049F4EE_37A(g_sz004B23AC_37A, buf);
             }
         }
+        return count;
     } else if (*cells) {
         /* B20R16: chInt declared inside the loop below
            (obj 343 vs orig 333, printvalue reloc +0xed
@@ -944,14 +945,13 @@ static int Func00405F6037B(int *dst, int *src,
                    branch, dropping the extra push/pop pair.
                    Prior axes were register hints on
                    length/nmask and scoping cell/mask/keep. */
-                int v;
                 rem = (int)(((unsigned int)(length - 1) >> 2) + 1); // B20R13: orig dec/shr/inc count form
                 do {
-                    v = *src >> shift;
+                    length = *src >> shift;
                     cell++;
                     src++;
-                    v = (v & mask) | keep;
-                    cell[-1] = v;
+                    length = (length & mask) | keep;
+                    cell[-1] = length;
                     keep = (src[-1] << shift2) & nmask;
                 } while (--rem); // B18R9: orig dec slot/jnz
             } }
@@ -1137,14 +1137,13 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
     // ecx,[esi+14] ahead of the jbe, dec ecx in the unpacked
     // arm; per-arm params->m_14 reads sink the load into
     // each branch)
-    int maxlen = params->m_14;
     if ((unsigned int)*src > 0xffffff) {
-        if ((unsigned int)count > (unsigned int)(maxlen * 4 - 1))
-            count = maxlen * 4 - 1;
+        if ((unsigned int)count > (unsigned int)(params->m_14 * 4 - 1))
+            count = params->m_14 * 4 - 1;
         endAddr = params->m_4 + (int)(((unsigned int)(count + 4) >> 2) * 4) - 1;
     } else {
-        if (count > maxlen - 1)
-            count = maxlen - 1;
+        if (count > params->m_14 - 1)
+            count = params->m_14 - 1;
         endAddr = params->m_4 + count * 4 + 3;
     }
     if (Helper004061C037B(amx, endAddr))
@@ -3000,7 +2999,7 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
        at [esp+1c] as orig; freeing ebp from the
        self-store seat may also let mutex reuse ebp
        via add.  Volatile tick / self reloads kept. */
-    struct { volatile int tick; CUnk004519C0 *self; } slot;
+    struct { volatile int tick; CUnk004519C0 *self; } volatile slot;
 #define tick slot.tick
     tick = Helper0044E910_37E();
     slot.self = this;

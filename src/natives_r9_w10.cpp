@@ -181,12 +181,12 @@ int Func00471E30(void *amx, int *params)
                to the single seat assignment, matching orig
                cmp cl,2/je +9/cmp cl,3/je +4/or eax,-1/ret/
                movzx seat/ret block order. */
-            int result = -1;
-            if (player->m_2f95 == 2 ||
-                player->m_2f95 == 3) {
-                result = player->m_3021;
+            if (player->m_2f95 != 2 &&
+                player->m_2f95 != 3) {
+                return -1;
+            } else {
+                return player->m_3021;
             }
-            return result;
         }
     }
     return -1;

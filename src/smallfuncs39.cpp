@@ -131,8 +131,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
     // the socket check, reloaded after the new[] loop).
     if (V10())
         return false; // B19R7: upstream bool return
-    unsigned int i; // B19R7: upstream unsigned i declared
-                    // at top, reused by both loops
+    // B20R19: dead top i declaration removed
     // B18R13: zero test (orig test DI,DI / jbe;
     // signed <=0 form same size).
     // B19W03: unsigned <=0 form (orig test DI,DI / jbe;
@@ -1537,7 +1536,9 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
        so it cannot schedule above that store; the literal
        0 for m_1c reuses the same EAX.  Store order and
        interleaving loads unchanged. */
-    packet->m_28 = (packet->m_30 = bits, 0);
+    packet->m_30 = bits;
+    *(volatile int *)&packet->m_28 = 0;
+    *((int *)&packet->m_28 + 1) = 0;
     packet->m_0 = m_b4;
     packet->m_8 = prio;
     packet->m_c = reliability;
@@ -3225,8 +3226,9 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
        the scan (elem/m_1000/m_0 use this/implicit). */
     {
         register CUnk00463E20 *self = this;
+        register int *slots = self->m_0;
         do {
-            if (!self->m_0[(unsigned short)i])
+            if (!slots[(unsigned short)i])
                 break;
             i++;
         } while ((unsigned short)i < 1024);
@@ -4226,7 +4228,7 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
     if (g_net00466550->m_0) {
         g_net00466550->m_0->Method0046DC50(idx, (unsigned char)rVal);
     }
-    CPlayer00466550 *p = m_25d84[idx];
+    register CPlayer00466550 *p = m_25d84[idx];
     m_24de4[idx] = zero;
     if (p) {
         p->Method00484B00();

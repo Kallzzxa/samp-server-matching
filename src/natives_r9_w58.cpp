@@ -184,29 +184,32 @@ int Func0047E4D0(void *amx, int *params)
        slot index + getter pushes instead of repeated
        params casts. Plain vec restores the 438 vec
        stores. Same semantics/order. */
-    CPlayerPoolW58 *pool = g_004FC438->m_8;
     CPerPlayerObjPoolW58 *opool = g_004FC438->m_14;
-    register unsigned short id = (unsigned short)params[1];
-    register unsigned short oid = (unsigned short)params[2];
-    if (pool && opool) {
-        if (pool->GetSlotState(id) &&
-            opool->Method0046FE70(id, oid)) {
-            CVecW58 vec;
-            vec.m_0 = *(float *)&params[3];
-            vec.m_4 = *(float *)&params[4];
-            vec.m_8 = *(float *)&params[5];
-            CBitW58 bs;
-            WriteW58(&bs, oid);
-            WriteW58(&bs, vec.m_0);
-            WriteW58(&bs, vec.m_4);
-            WriteW58(&bs, vec.m_8);
-            g_004FC438->Send00493C10(g_sz004BE950, &bs, id, 2);
-            CObjW58 *obj = g_004FC438->m_14->Method0046FE30(id, oid);
-            obj->m_3a = vec.m_0;
-            obj->m_3e = vec.m_4;
-            obj->m_42 = vec.m_8;
-            return 1;
-        }
+    CPlayerPoolW58 *pool = g_004FC438->m_8;
+    if (!pool || !opool) {
+        return 0;
+    }
+    if (pool->GetSlotState((unsigned short)params[1]) &&
+        opool->Method0046FE70(
+            (unsigned short)params[1],
+            (unsigned short)params[2])) {
+        CVecW58 vec;
+        vec.m_0 = *(float *)&params[3];
+        vec.m_4 = *(float *)&params[4];
+        vec.m_8 = *(float *)&params[5];
+        CBitW58 bs;
+        WriteW58(&bs, (unsigned short)params[2]);
+        WriteW58(&bs, vec.m_0);
+        WriteW58(&bs, vec.m_4);
+        WriteW58(&bs, vec.m_8);
+        g_004FC438->Send00493C10(g_sz004BE950, &bs,
+                                 (unsigned short)params[1], 2);
+        CObjW58 *obj = g_004FC438->m_14->Method0046FE30(
+            (unsigned short)params[1], (unsigned short)params[2]);
+        obj->m_3a = vec.m_0;
+        obj->m_3e = vec.m_4;
+        obj->m_42 = vec.m_8;
+        return 1;
     }
     return 0;
 }
@@ -442,7 +445,7 @@ int Func0047EAB0(void *amx, int *params)
                direct member, &=, mask spelling, reversed
                comparisons, result placement, guard/id --
                truncation cast never tried. */
-            obj->m_96 = (unsigned char)(obj->m_96 & ~1);
+            obj->m_96 = (unsigned char)(obj->m_96 & 0xfe);
             CBitW58 bs2;
             WriteW58(&bs2, oid);
             g_004FC438->Send00493C10(g_sz004BE95C, &bs2, id, 2);

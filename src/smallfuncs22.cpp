@@ -2020,9 +2020,15 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        seat between push pid and push id/uid; the
        constant fn local should fold to the direct
        reloc-masked call, keeping exact size. */
-    void (CPool00483AA0::*fn1)(int, unsigned short) =
-        &CPool00483AA0::Method00467860U;
-    (pool.*fn1)(id, pid);
+    struct Notify1Mid_00483AA0 {
+        static __forceinline void Call(int id, CPool00483AA0 *pool, unsigned short pid)
+        { pool->Method00467860U(id, pid); }
+    };
+    struct Notify2Mid_00483AA0 {
+        static __forceinline int Call(unsigned short id, CSub00483AA0A *sub, unsigned short pid)
+        { return sub->Method0046ECA0U(id, pid); }
+    };
+    Notify1Mid_00483AA0::Call(id, &pool, pid);
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -2091,8 +2097,8 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
         // -- reference-form this was only tried with
         // the int dummy in Batch 18, the deref should
         // seat mov ecx,ebx between the pushes).
-        Notify2_00483AA0::Call(subA, Pid00483AA0(),
-                               Id00483AA0::Call((unsigned short)uid));
+        Notify2Mid_00483AA0::Call((unsigned short)uid, subA,
+                                  Pid00483AA0());
     }
 }
 
@@ -2924,7 +2930,7 @@ struct CMap00483490 {
     // push edx ahead of mov ecx,esi.  Sole caller
     // EraseInline below.
     __forceinline void __fastcall Call00482730(
-        CNode00482A60 *right)
+        CNode00482A60 *const right)
     {
         Method00482730(right);
     }
@@ -2940,7 +2946,7 @@ struct CMap00483490 {
     // m_right field loads on a typed head param
     // are the untried load shape and should seat
     // the transient bases in ecx/edx).
-    __forceinline void EraseInline(CNodeHead00483490 *head)
+    __forceinline void EraseInline(CNodeHead00483490 *const head)
     {
         // B20R12: byte-offset derefs for parent/right
         // (orig mov ecx,[esi+4]/mov ebp,[ecx+4], right
@@ -3775,7 +3781,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // the early claimant pulled the push up; a late
     // declaration claimant should seat idx=ebp there
     // and shrink-wrap its push past the early return).
-    unsigned int idx = (unsigned int)id; /* B20R16: plain idx, register hint dropped on the B20R15 nested-positive shape (orig push ebx/esi at +0x1, ebp/edi pushed after scan, movzx ebp,si; obj 211 vs 208 pushes ebp at +0x1. Register idx was added B20R10 on the early-return shape and plain idx was only tried on early-return/member shapes -- never plain-idx inside the nested branch, where idx's first use is already branch-local; dropping the claimant should let id seat in esi and shrink-wrap ebp past the scan) */
+    const unsigned int idx = (unsigned int)id; /* B20R16: plain idx, register hint dropped on the B20R15 nested-positive shape (orig push ebx/esi at +0x1, ebp/edi pushed after scan, movzx ebp,si; obj 211 vs 208 pushes ebp at +0x1. Register idx was added B20R10 on the early-return shape and plain idx was only tried on early-return/member shapes -- never plain-idx inside the nested branch, where idx's first use is already branch-local; dropping the claimant should let id seat in esi and shrink-wrap ebp past the scan) */
     CElem00487E90 &elem = *(CElem00487E90 *)(
         (char *)this + idx * 0x21); // B20R6: above
     // Batch 18 R4: strcpy through the buf local (orig
@@ -4280,15 +4286,13 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
        esi,[edx+1] sinking to the strcpy since dest is
        unused until then and edx=this is preserved,
        dropping the extra push/pop pair (-2). */
-    char *const dest = m_1;
-    char *const str = s;
     m_1301 = 1;
     m_321 = zero;
     m_341 = zero;
-    if (strlen(str) >= 32) {
-        str[31] = zero;
+    if (strlen(s) >= 32) {
+        s[31] = zero;
     }
-    strcpy(dest, str);
+    strcpy(m_1, s);
     // Round 9: c stored before m_1351 (orig loads a/c up
     // front, stores a, load/store e, cmp d/sete/inc, stores
     // c from ECX, loads f, then 1351/1352/1353/f).

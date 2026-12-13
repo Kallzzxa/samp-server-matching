@@ -276,25 +276,32 @@ int Func0047B180(void *amx, int *params)
            instead of a fresh params[2] reload after the
            writes, restoring ~3 bytes toward orig; the
            Write still takes the same unsigned-short value. */
+        /* B20R19: direct params[2] Write reload with
+           vehicleid born after the writes, plus an
+           explicit unsigned-short cast at the
+           Method00483AA0 call (obj 478 vs orig 486,
+           -8; R18 vehicleid-before-writes eliminated
+           orig's xor edx/mov dx Write reload, -5, and
+           prior axes never touched the id's extension
+           at the int-arg call site).  The direct Write
+           restores the reload (+5); vehicleid then
+           loads into ebp for the getter as orig, and
+           the cast forces a movzx re-extension for
+           the int argument instead of a bare push ebp
+           (+3), totalling the +8 deficit. */
+        CBitW51 bs;
+        bs.Method0044DF40((unsigned short)params[2]);
+        bs.Method0044DF40((unsigned char)params[3]);
         register int vehicleid =
             (unsigned short)params[2];
-        CBitW51 bs;
-        bs.Method0044DF40((unsigned short)vehicleid);
-        bs.Method0044DF40((unsigned char)params[3]);
-        // B20R10: obj was 497 vs orig 486 with two separate
-        // g->pool getter exprs.  Orig loads g once into ebx
-        // after the writes (mov ebx,[g] / mov ecx,[ebx+0xc]
-        // ... mov ecx,[ebx+8], Send reloads g fresh once
-        // ebx holds player).  A named net local spanning
-        // only the two getters forces that single CSE load
-        // into ebx instead of per-getter a1 reloads.
         CNetW51 *net = g_004FC438;
         CVehicleW51 *vehicle =
             net->m_c->Method00467470(vehicleid);
         CPlayerW51 *player = net->m_8->Method00463D80(
             (unsigned short)params[1]);
         if (vehicle && player) {
-            player->Method00483AA0(vehicleid, 0);
+            player->Method00483AA0(
+                (unsigned short)vehicleid, 0);
             if ((unsigned short)params[3] == 0) {
                 vehicle->m_6a = (unsigned short)params[1];
             }

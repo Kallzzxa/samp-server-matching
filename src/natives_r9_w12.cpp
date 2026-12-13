@@ -197,7 +197,7 @@ int Func00472090(void *amx, int *params)
        cast-stripped plain int stores, reads stay
        volatile, exactly as R16/R17 settled. */
     volatile int vx;
-    int *addr;
+    int * volatile addr;
     volatile int vy;
     volatile int vz;
     if (!g_004FC438->m_8) {
@@ -300,11 +300,11 @@ int Func00472160(void *amx, int *params)
         *(int *)&vec.y = *(int *)&player->m_1.y;
         *(int *)&vec.z = *(int *)&player->m_1.z;
         Helper00403100(amx, params[2], (int *)&addr);
-        *addr = vec.x;
+        addr[0] = vec.x;
         Helper00403100(amx, params[3], (int *)&addr);
-        *addr = vec.y;
+        addr[0] = vec.y;
         Helper00403100(amx, params[4], (int *)&addr);
-        *addr = vec.z;
+        addr[0] = vec.z;
         return 1;
     }
     return 0;

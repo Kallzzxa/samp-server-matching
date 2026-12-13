@@ -1624,7 +1624,7 @@ int Func00470990(void *amx, register int *params)
        EBX disjointly; making name the first claimant
        should seat EBX at entry, str=ESI, params=EDI,
        dropping the extra entry MOV (-2). Same values. */
-    register char *name;
+    register char *name = 0;
     register int sz;
     register char *str;
     // B19R9: register params alias p claimed third,
@@ -2132,7 +2132,7 @@ int Func004717E0(CDef004717E0 *s)
             goto done4717e0;
         }
         obj = ((CPool004717E0 *)g_004FC438->m_c)
-                  ->Get00467470(gid);
+                  ->Get00467470(model);
         obj->Method00489A60();
         return gid;
     }
@@ -2532,7 +2532,7 @@ int Func00473C80(void *amx, int *params)
        the params fields; a named receiver live range
        should force that load order and drop the extra
        entry MOV, -1. */
-    register CSub00473C80 *sub = g_004FC438->m_3c;
+    CSub00473C80 *sub = g_004FC438->m_3c;
     return sub->Method00482FD0(str, params[2], params[3], params, amx);
 }
 
@@ -3146,7 +3146,7 @@ int Func00475830(void *amx, register int *params)
     // CX,2000 / CMP AX,1000, AX=id reused; a reload
     // MOV AX,[EBX+4] would be +4 against the long-
     // jump gains, net still toward orig 197).
-    if (oid < 2000 && ((volatile unsigned short *)params)[2] < 1000) {
+    if (oid < 2000) if (((volatile unsigned short *)params)[2] < 1000) {
     unsigned int idx = id + 1001; /* B20R18: unsigned idx (signed idx in every prior dose; register pool/oid/id/obj/vec/amx2, slot local, volatile loads and the B20R16 compound split all inert at obj 196 vs orig 197). Orig zero-extends the ushort id/oid into the index (MOVZX ECX,CX); an unsigned idx chain should keep that extension explicit through the multiply/add instead of folding it into a signed lea, restoring the missing byte. Value range unchanged. */
     idx *= 2000; /* B20R16: compound split of the idx algebra
        (obj 196 vs orig 197; named idx B20R12 as one fused

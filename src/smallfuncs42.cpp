@@ -843,16 +843,9 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // R11 fr.w union member gave mov dx/word store
     // -- alias may restore standalone materialization
     // while fr keeps v below w below bs).
-    w = m_2d53; // B19R14: standalone w, see decl
+    *(short *)&w = (short)m_2d53;
     bs.Write((char *)&w, 16, 1);
-    /* B20R15: second write slot filled from register aa
-       (orig ebp=movzx a held across the callbacks, dword
-       store from ebp; obj 283 vs orig 282 -- every prior
-       aa/bb dose only changed homing/declaration, never
-       the write source, and *(int *)&a reloads the param
-       slot with a longer addressing form than the ebp
-       store, plausibly the extra byte). */
-    *(int *)&w = aa;
+    *(int *)&w = *(int *)&a;
     bs.Write((char *)&w, 16, 1);
     *(char *)&fr.v = (char)bb; // B19R10: byte via v
     bs.Write((char *)&fr.v, 8, 1);
@@ -2927,7 +2920,7 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        zero behind the +4.  Same values/order. */
     register int z58;
     register int z4c;
-    int zb7;
+    register int zb7;
     /* B20R18: each zero assigned standalone immediately
        before its own memset, sequenced between the
        memsets (B20R11F/B20R17: z58 standalone but
@@ -3260,7 +3253,7 @@ void CUnk00489790::Wrap()
     *(int *)&m_0.y = vy;
     *(int *)&m_0.z = vz;
     m_a6 = 1000.0f;
-    union { int i; unsigned char c; } zero = { 0 }; /* B20R16: union-typed zero at the same late aggregate-init point (orig or ebx,-1, xor edi,edi, imm0 byte zeros, bl ef stores, cmp ecx,edi; struct zero B20R15 and every decl/register/assignment/frame-struct/pointer-zero permutation flipped to ebx=zero/edi=neg, byte zeros from bl, mov al,0xff, obj 378 vs 381 -- union type is the untried allocator lever: a union local only ever read through .i is deprioritized for the byte-addressable callee-saved seat, so neg should keep ebx/bl for the ef stores and zero take edi). */
+    union { int i; unsigned char c; } zero; zero.i = 0; /* B20R16: union-typed zero at the same late aggregate-init point (orig or ebx,-1, xor edi,edi, imm0 byte zeros, bl ef stores, cmp ecx,edi; struct zero B20R15 and every decl/register/assignment/frame-struct/pointer-zero permutation flipped to ebx=zero/edi=neg, byte zeros from bl, mov al,0xff, obj 378 vs 381 -- union type is the untried allocator lever: a union local only ever read through .i is deprioritized for the byte-addressable callee-saved seat, so neg should keep ebx/bl for the ef stores and zero take edi). */
     m_aa = zero.i;
     m_ae = zero.i;
     // Batch 18 R4: byte zeros and pool compares through
@@ -3681,7 +3674,7 @@ bool CUnk00489FC0::Wrap(int to, int model)
     register unsigned char cl; // B20R11F: register cl reused as idx (orig cl=tab[bl], cmp cl,0xff/cl,al, tail al=tab2[bl] cmp al,8 movzx eax,al, frame sub 0x230; struct cl slot reloads, obj +5)
     cl = g423_tab004BF068[bl];
     want.b += 0x70;
-    if (cl != 0xff && cl != want.b)
+    if (!(cl == 0xff || cl == want.b))
         return 0;
     // Batch 18 R8: register tov loaded here (orig
     // edi=to full-width after the want check, cmp

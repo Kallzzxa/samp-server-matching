@@ -329,10 +329,10 @@ void Func0048E760(register CEnc43a *enc)
         unsigned int mask58 = 1 << EU43a(enc, 0x50); // B20R13: mask58 first + explicit decs interleaved with zero stores (orig edx=1<<[0x50], eax=1<<[0x4c], dec edx, pop edi, [0x18]=ebp, dec eax, [0x1c]=ebp; mask54-first fused -1 form swapped eax/edx seats)
         unsigned int mask54 = 1 << EU43a(enc, 0x4c);
         mask58--;
-        EU43a(enc, 0x18) = zero;
+        EU43a(enc, 0x18) = 0;
         mask54--;
-        EU43a(enc, 0x1c) = zero;
-        EU43a(enc, 0x30) = zero;
+        EU43a(enc, 0x1c) = 0;
+        EU43a(enc, 0x30) = 0;
         EU43a(enc, 0x58) = mask58;
         EU43a(enc, 0x54) = mask54;
     }
@@ -1359,26 +1359,18 @@ void CUnk0048F420::Method(int id, register CData43a *data) // B20R1: register da
        into one fail chain; the separate test/je pair is
        the missing 2 bytes, orig cmp dx,1000 / movzx
        esi,dx / slot test order preserved. */
-    if (pool) {
-        if ((unsigned short)id < 1000) {
-            /* B20R18: named register slot temp, At()-shaped
-               (obj 470 vs orig 472; prior axes flat/nested
-               guard shapes B20R16/R17, named/register uid,
-               volatile/register id param -- all -2 or
-               overshoot, never a named slot value).  Orig
-               movzx esi,dx then mov edi,[eax+esi*4+0x25d84]
-               with test edi,edi/je: the slot pointer is a
-               register value, not a cmp-mem test.  A register
-               claimant for the loaded slot should seat it in
-               edi (data2's dead register) and emit the
-               mov+test pair, +2 over the merged mem test. */
-            register void *slot43 = pool->m_25d84[(unsigned short)id];
-            if (slot43) {
-                g_p004FC43843a->Send(g_sz004BF20C43a, &bs,
-                                     id, 2);
-            }
-        }
+    if (!pool)
+        goto done43f420;
+    if ((unsigned short)id >= 1000)
+        goto done43f420;
+    {
+        register void *slot43 = pool->m_25d84[(unsigned short)id];
+        if (!slot43)
+            goto done43f420;
+        g_p004FC43843a->Send(g_sz004BF20C43a, &bs,
+                             id, 2);
     }
+done43f420:;
 }
 
 // ---- 0x0048f710 (build data, broadcast, store/clear) ----
@@ -3800,7 +3792,7 @@ NETGAME43C(CUnk00494DC0)
 };
 #pragma pack(pop)
 
-void CUnk00494DC0::Wrap(CPacket43c *packet)
+void CUnk00494DC0::Wrap(register CPacket43c *packet)
 {
     // B19R9: natural source order (orig player=
     // pool->Get before bs ctor, mov eax,fs:[0]
@@ -5131,7 +5123,10 @@ void CUnk00496CE0::Wrap(int id)
                bounds cmp+jb, restoring the orig
                two-cmp structure (+2).  Semantics
                identical (Get returns 0 out of bounds). */
-            elem = (i < (unsigned int)m_109) ? Get(i) : 0;
+            if (i < (unsigned int)m_109)
+                elem = m_105[i];
+            else
+                elem = 0;
             x = i;
             bs.Write((char *)&x, 32, 1);
             x = m_109;

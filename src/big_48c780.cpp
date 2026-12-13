@@ -788,11 +788,13 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
      * 4545 inert) or reloads EU(p,0x1c) for the bind
      * itself (stays ~4561) -- then the -3/+13 gap is
      * not bind placement. */
-    if (EU(p, 0x18) != EU(p, 0x1c)) {
-        cur = EU(p, 0x1c);
-        unsigned int len = p->optimum[cur].PosPrev - cur;
-        *backRes = p->optimum[cur].BackPrev;
-        EU(p, 0x1c) = p->optimum[cur].PosPrev;
+    register CLzmaEnc *enc0 = p;
+    register unsigned int *back0 = backRes;
+    if (EU(enc0, 0x18) != EU(enc0, 0x1c)) {
+        cur = EU(enc0, 0x1c);
+        unsigned int len = enc0->optimum[cur].PosPrev - cur;
+        *back0 = enc0->optimum[cur].BackPrev;
+        EU(enc0, 0x1c) = enc0->optimum[cur].PosPrev;
         return len;
     }
     EU(p, 0x18) = EU(p, 0x1c) = 0;

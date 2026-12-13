@@ -157,8 +157,8 @@ int Func00479F10(void *amx, int *params)
            itself merely moves earlier. Same pointer
            value passed to Helper00403250. */
         register char *name = elem->m_d;
-        Helper00403100(a, addr, (int *)&cell);
-        Helper00403250((int *)cell, name, 0, 0, len);
+        Helper00403100(amx, params[2], (int *)&cell);
+        Helper00403250((int *)cell, elem->m_d, 0, 0, params[3]);
         return 1;
     }
     return 0;
@@ -217,8 +217,8 @@ int Func00479F70(void *amx, int *params)
            (push/pop + mov) without touching guard
            layout or GetAddr temp colouring. */
         register int len = params[3];
-        Helper00403100(a, addr, (int *)&cell);
-        Helper00403250((int *)cell, elem->m_112, 0, 0, len);
+        Helper00403100(amx, params[2], (int *)&cell);
+        Helper00403250((int *)cell, elem->m_112, 0, 0, params[3]);
         return 1;
     }
     return 0;
@@ -309,7 +309,7 @@ int Func0047A120(void *amx, int *params)
            zeroing in the return register (xor eax,eax)
            before the split reload mov ax,[esi+4], aiming
            to keep the value in eax and free lea ecx. */
-        bs.Method0044DF40(VidOfW49(params));
+        bs.Method0044DF40<unsigned short>(params[1]);
         bs.Method0044DF40((unsigned char)params[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
                                  (unsigned short)params[1], 0xffff, 2);
@@ -368,33 +368,13 @@ int Func0047A380(void *amx, int *params)
            restoring the reload + bound re-cmp (~9
            bytes) that orig carries; prior axes were
            register/plain net and comma idx only. */
-        CPlayerW49 *player =
-            net->m_8->GetPlayer(*(volatile int *)&params[1]);
-        /* B20R18: bs constructed before the player store
-           (obj 257 vs orig 258; prior axes net/idx register+
-           width+decl-order, comma idx, volatile GetPlayer
-           reload, register rpc temp -- all guard/argument
-           reshapes, bs always constructed after the store).
-           Constructing bs first extends its SEH scope over
-           the player store and keeps player live across the
-           ctor call, adding the SEH-state/home byte orig
-           carries; statements and semantics unchanged. */
-        CBitW49 bs;
+        CPlayerW49 *player = net->m_8->GetPlayer(params[1]);
         if (player) {
             player->m_2cf5 = 1;
         }
+        CBitW49 bs;
         bs.Method0044DF40(2);
-        /* B20R17: named register rpc temp after the
-           Write call -- prior axes were net/idx
-           register+width+decl-order, comma idx and
-           volatile GetPlayer reload, obj 257 vs orig
-           258.  A register rpc materialises as
-           mov eax,imm32 / push eax (+1) instead of
-           the single push imm32 for g_sz004BE888,
-           exactly the missing byte, without touching
-           the guard, idx seat or bound re-check. */
-        register const char *rpc = g_sz004BE888;
-        g_004FC438->Send00493C10(rpc, &bs,
+        g_004FC438->Send00493C10(g_sz004BE888, &bs,
                                  (unsigned short)params[1], 2);
         return 1;
     }

@@ -734,16 +734,17 @@ void Func0046D2A0(register char **out, int *rem,
             *p++ = (char)*s++;
         while (--i);
     }
+    char *q = p; /* B20R19 */
     if (pad > 0) {
         do {
             if (!*r)
                 break;
             (*r)--;
             pad--;
-            *p++ = ' ';
+            *q++ = ' ';
         } while (pad > 0);
     }
-    *out = p;
+    *out = q;
 }
 
 // Func0046D320 moved to src/smallfuncs14b.cpp (batch 17 round 8
@@ -1017,8 +1018,9 @@ int Func004715D0(void *amx, int *volatile params)
        the slot state is non-null, Wrap only when
        both are non-null. */
     CPool004715D0::CObj004715D0 *obj;
-    if (pool && (e = pool->GetSlotState(id)) != 0 &&
-        (obj = pool->GetObject(id)) != 0) {
+    if (pool && (e = pool->GetSlotState(id),
+                 obj = pool->GetObject(id),
+                 e != 0 && obj != 0)) {
         float x = *(float *)&p[2];
         float y = *(float *)&p[3];
         float z = *(float *)&p[4];

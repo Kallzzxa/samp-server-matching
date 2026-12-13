@@ -1681,7 +1681,7 @@ __declspec(noinline) static void *Func004A974D(
                        (~2 bytes) before the 961B call.
                        Same reads, order and result. */
                     state = ((int *)unwind)
-                        [(tryMap[idx].m_4 + 1) * 2];
+                        [(state = tryMap[idx].m_4 + 1) * 2];
                     break;
                 }
                 idx++;

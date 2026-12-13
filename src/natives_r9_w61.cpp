@@ -154,8 +154,9 @@ int Func00480D70(void *amx, int *params)
            instead of the cast form's single movzx (+2),
            with no aggregate/EH-scope materialisation, so
            the bs dtor tail stays intact. */
+        unsigned short sendId = (unsigned short)params[1];
         g_004FC438->Send00493C10(g_sz004BE99C, &bs,
-                                 id, 2);
+                                 sendId, 2);
     }
     }
     }
@@ -287,8 +288,8 @@ int Func00480FF0(void *amx, int *params)
            should materialise orig xor/mov ax id load
            (+2 over the inline-cast movzx) toward 486,
            as the named sendId did in RemoveBuilding. */
-        unsigned short actorId = (unsigned short)par[1];
         CBitW61 bs;
+        unsigned short actorId = (unsigned short)par[1];
         bs.WriteT(actorId);
         bs.WriteT(vec.m_0);
         bs.WriteT(vec.m_4);

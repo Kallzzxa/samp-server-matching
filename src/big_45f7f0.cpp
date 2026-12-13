@@ -941,7 +941,7 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                          * after seeding count, targeting
                          * the orig dec/jnz tail and a
                          * smaller frame/EH layout. */
-                        count = size;
+                        count = heap->m_0;
                         while (count-- > 0) {
                             /* B20R17: single extracted
                                identity for the queued head

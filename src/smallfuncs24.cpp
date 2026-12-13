@@ -1953,12 +1953,8 @@ int Func004708E0(void *amx, int *params)
     // arms as in orig and push edi should shrink-
     // wrap to the virtual call, dropping the
     // fail-tail pop edi. Predict 167 -> 166.
-    if (*(unsigned short *)&params[1] < 1000) {
-        name = g_004FC438->m_8->m_26d24[
-            *(unsigned short *)&params[1]];
-    } else {
-        name = 0;
-    }
+    name = ((Pool24 *)g_004FC438->m_8)->At(
+        *(unsigned short *)&params[1]);
     // R10: Import result in a named ip local before the
     // Method004940E0 call (orig mov eax,[esp+8] id /
     // push g_sz / push eax / call Import / mov ecx,g /

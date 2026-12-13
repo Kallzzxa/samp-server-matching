@@ -1327,8 +1327,10 @@ __forceinline void CUnk00465320::Inner00465320(int zero,
     } while (--j);
 }
 
-__forceinline int CUnk00465320::Clear00465320(int zero, int i,
-                                              int *b, int j)
+__forceinline int CUnk00465320::Clear00465320(register int zero,
+                                              register int i,
+                                              register int *b,
+                                              register int j)
 {
     register int *a = b - 2000; // B20R11: local a/c/q claimants (threaded a/c drop B20R10F collapsed obj 90 -> 73 vs orig 92; local derived cursors with a/c stores after the inner loop keep a/c live across it like the threaded form, q walks m_v beside p, restoring callee-saved ebx/ebp/esi/edi + aligned pads; store locations/values unchanged, arrays disjoint)
     register int *c = b - 2004000;

@@ -194,10 +194,9 @@ int Func004713C0(void *amx, int *params)
        for both jae and je.  Distinct from R10 guard &&
        accessor (pool load forced after jae, no pp
        local) and R17 direct-slot ternary. */
-    CPlayerPoolW7 *pp = g_004FC438->m_8;
-    if (pp->GetSlotState(id)) {
+    if (g_004FC438->m_8->GetSlotState(id)) {
         return Helper0046FCB0(amx, params[2],
-                              pp->m_1dc9c[id], params[3]);
+                              g_004FC438->m_8->m_1dc9c[id], params[3]);
     }
     return 0;
 }
@@ -294,10 +293,9 @@ int Func00471410(void *amx, int *params)
        the jae/je pair, so both fails merge on the
        trailing return 0 and pp seats in ecx across
        slot test and m_5214 lea, id in ax/eax for imul. */
-    CPlayerPoolW7 *pp = g_004FC438->m_8;
-    if (pp->GetSlotState(id)) {
-        return Helper0046FCB0(amx, params[2],
-                              pp->m_5214[id],
+    if (g_004FC438->m_8->GetSlotState(id)) {
+        char *s = g_004FC438->m_8->m_5214[id];
+        return Helper0046FCB0(amx, params[2], s,
                               params[3]);
     }
     return 0;

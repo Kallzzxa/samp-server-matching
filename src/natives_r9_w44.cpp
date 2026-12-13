@@ -161,10 +161,10 @@ int Func00478390(void *amx, int *params)
        player test and the body, inverting it to jne +3.
        Prior sequential forms cast params[1] inline at the
        GetPlayer call; named-id sequential form is untried. */
-    unsigned short id = (unsigned short)params[1];
     if (!pool) {
         return 0;
     }
+    unsigned short id = (unsigned short)params[1];
     player = pool->GetPlayer(id);
     if (!player) {
         return 0;

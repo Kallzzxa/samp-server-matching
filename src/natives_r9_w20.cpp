@@ -232,9 +232,9 @@ int Func004732A0(void *amx, int *params)
             angle = (float)atan2(-veh->m_1c, veh->m_20) *
                     g_004BB33C;
             if (angle < g_004B2700)
-                angle = angle + g_004BB338;
+                angle += g_004BB338;
             else if (angle >= g_004BB338)
-                angle = angle - g_004BB338;
+                angle -= g_004BB338;
         }
         *frame.cell = *(int *)&frame.angle;
         return 1;

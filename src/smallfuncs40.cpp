@@ -3144,9 +3144,9 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
         static __forceinline void Go(CVec40c *dst,
                                      CObjArg40c *src)
         {
-            ((int *)dst)[0] = ((int *)&src->vec)[0];
-            ((int *)dst)[2] = ((int *)&src->vec)[2];
-            ((int *)dst)[1] = ((int *)&src->vec)[1];
+            ((volatile int *)dst)[0] = ((int *)&src->vec)[0];
+            ((volatile int *)dst)[2] = ((int *)&src->vec)[2];
+            ((volatile int *)dst)[1] = ((int *)&src->vec)[1];
         }
     };
     CCopy40c::Go(&vec, s);
@@ -3359,14 +3359,15 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
        load above it -- the twin 0x470070 B20R17
        axis, never tried here.  Same temps/types and
        final vec contents; only issue order pinned. */
-    {
-        register int vx40d = ((int *)&s->vec)[0];
-        *(int *)&vec.m_0 = vx40d;
-        register int vy40d = ((int *)&s->vec)[1];
-        *(int *)&vec.m_4 = vy40d;
-        register int vz40d = ((int *)&s->vec)[2];
-        *(int *)&vec.m_8 = vz40d;
-    }
+    struct CCopy40d {
+        static __forceinline void Go(CVec40c *dst, int vy, int vx)
+        {
+            ((int *)dst)[1] = vy;
+            ((int *)dst)[0] = vx;
+        }
+    };
+    CCopy40d::Go(&vec, ((int *)&s->vec)[1], ((int *)&s->vec)[0]);
+    *(int *)&vec.m_8 = ((int *)&s->vec)[2];
     id = g_004FC438_40c->m_c->Method00467530(
         s->m_4, (int)&vec, s->m_14, s->m_18, s->m_1c, timeout);
     // B18R14: unsigned-short id tests (orig test
@@ -5040,7 +5041,11 @@ int Func004784B0_40d(register void *amx, int *params)
                 return p->m_25d84[id];
             }
         };
-        player = At40d::Call(pool, id2_40d);
+        if (id2_40d < 1000) {
+            player = pool->m_25d84[id2_40d];
+        } else {
+            player = 0;
+        }
     }
     Helper40d_00403100(amx, params[2], &cell);
     Helper40d_004031D0(cell, &len);
@@ -5300,7 +5305,7 @@ int Func004793F0_40d(void *amx, int *params)
     } else {
         str1 = 0;
     }
-    register char *str2;
+    char *str2;
     Helper40d_00403100(amx, params[4], &cell);
     Helper40d_004031D0(cell, &len);
     if (len > 0) {

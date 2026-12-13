@@ -1682,7 +1682,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
        priority is the untried input to base/index
        selection, aiming to seat j=eax as SIB base with
        d=esi/ecx as index as orig, same size/homes. */
-    register CCell00496C30 *j;
+    struct CJ00496C30 { int v; CJ00496C30 &operator=(CCell00496C30 *p) { v = (int)p; return *this; } CJ00496C30 &operator++(int) { v++; return *this; } operator unsigned int() const { return (unsigned int)v; } } j;
     // B19R3: chained j = i = 0 (R2 goto-loop dose
     // +2, obj 90 vs orig 93). Orig sub eax,edx /
     // mov edx,0 (5-byte flags-preserving zero) /
@@ -2282,8 +2282,11 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // the remaining callee home esi (restoring the
     // push/pop, +2), freeing edx for nc. Twin B gets
     // a trim-helper nc instead, so levers separable.
-    while (ia < na && aa[ia] == 0)
-        ia++; // B20R16: inline scan on pre-zeroed ia, see above
+    while (ia < na) {
+        if (aa[ia] != 0)
+            break;
+        ia++;
+    }
     // B19R2: R1 register-hint dose inert (diff
     // unchanged: nc in ecx vs orig edx, ic zeroed
     // in edx vs orig eax; hints dropped). ic born
@@ -2650,7 +2653,7 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // after na, ahead of ia, so entry allocation should
     // seat nc=edx and ia in the remaining callee home esi.
     // Twin A gets the register-hint move instead.
-    int nc;
+    register int nc;
     register int ia;
     unsigned int ic;
     // B20R10F: o restored (B20R10 dropping it overshot

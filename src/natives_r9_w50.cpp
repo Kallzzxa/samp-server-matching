@@ -215,8 +215,17 @@ int Func0047A6B0(void *amx, int *params)
     // shape) so the early-return guard's id<1000 proof
     // does not transfer and orig cmp ax,1000/jb/xor/jmp
     // GetPlayer re-check (+10) survives; obj 485 vs 495.
-    if (!pool->GetSlotState((unsigned short)params[1])) {
-        return 0;
+    {
+        register void *e;
+        if ((unsigned short)params[1] >= 1000) {
+            return 0;
+        }
+        register unsigned short idx =
+            (unsigned short)params[1];
+        e = pool->m_24de4[idx];
+        if (!e) {
+            return 0;
+        }
     }
     {
         /* B20R14: volatile params[1] read for GetPlayer
@@ -322,7 +331,7 @@ int Func0047A8A0(void *amx, int *params)
     // and kill net plus the edi id temp; inline
     // net->m_8 in guard and getter keeps net in edx
     // for orig [edx+8] pool reload and edi push/pop.
-    CNetW50 *net = g_004FC438;
+    register CNetW50 *net = g_004FC438;
     /* B20R12: id local for GetPlayer, guard keeps the
        raw cast (matched SetPlayerSkin twin shape, not
        tried here -- prior axes were net/pool locals and
@@ -467,8 +476,8 @@ int Func0047A9B0(void *amx, int *params)
        volatile g, inline e guard, register mode/veh. */
     register CNetW50 *net = g_004FC438;
     CPlayerPoolW50 *pool = net->m_8;
+    CVehiclePoolW50 *vpool = net->m_c;
     if (pool->GetSlotState((unsigned short)params[1])) {
-        CVehiclePoolW50 *vpool = net->m_c;
         /* B20R14: inline vehicle slot guard with a single
            dying register entry temp (prior axes: pool/
            vpool locals, volatile vehicle getter, vid
@@ -591,7 +600,8 @@ int Func0047AD00(void *amx, int *params)
     // pool=[edx+8] in ecx retained through guard and
     // GetPlayer; net dead after pool init so Send
     // reloads mov ecx,ds:g as orig.
-    CPlayerPoolW50 *pool = g_004FC438->m_8;
+    CNetW50 *net = g_004FC438;
+    CPlayerPoolW50 *pool = net->m_8;
     if (!pool) {
         return 0;
     }

@@ -1303,7 +1303,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        source.  No parens: default-initialisation, no
        zeroing; trivial implicit ctor, same operator
        new(0x11b) call and failure behaviour. */
-    ++self->m_c;
+    self->m_c = self->m_c + 1;
     node = new CNode00482F40;
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
@@ -1738,7 +1738,8 @@ struct CGlobal00475D30 {
         if (id >= 1000) {
             return 0;
         }
-        return m_8->m_pp[id];
+        register CPool00475D30 *pool = m_8;
+        return pool->m_pp[id];
     }
 };
 
@@ -2306,7 +2307,8 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
             // was only tried before the volatile params).
             break;
         }
-        if ((int)w < best) {
+        int wi = w;
+        if (wi < best) {
             /* B20R12: best assigned before result
                (orig dx=w/cmp dx,0xffff 4-byte form
                behind the 7-byte align pad, esi=best,
@@ -3362,8 +3364,7 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
        the remaining pushes should sink behind it as
        orig and drop the extra align byte; semantics
        identical (m_b9 read only when node non-null). */
-    if (!(node = arg.m_0) || !node->m_b9) return;
-    {
+    if ((node = arg.m_0) && node->m_b9) {
         // Round 7: no n local, field-form m_0 throughout
         // (orig eax=m_0, ebp=m_0 reloaded at the search-loop
         // bottom and both tails; the n local added a copy

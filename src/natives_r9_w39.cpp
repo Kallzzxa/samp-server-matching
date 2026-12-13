@@ -227,10 +227,12 @@ int Func00476F10(void *amx, int *params)
                    file) folds bound+slot into one
                    register-temp test, freeing ecx
                    for g and edx for params. */
-                if (sub &&
-                    sub->GetSlotState((unsigned short)params[2])) {
-                    sub->Method0046FD60(params[2], a, b, c, d);
-                    return 1;
+                if (sub) {
+                    if ((unsigned short)params[2] < 256 &&
+                        sub->m_pp[(unsigned short)params[2]]) {
+                        sub->Method0046FD60(params[2], a, b, c, d);
+                        return 1;
+                    }
                 }
             }
         }

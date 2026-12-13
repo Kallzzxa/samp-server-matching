@@ -151,7 +151,7 @@ int Func00474C20(void *amx, int *params)
     L.rot[0] = params[6];
     L.rot[1] = params[7];
     L.rot[2] = params[8];
-    CObjW28 *obj;
+    register CObjW28 *obj;
     if (objectid < 2000 &&
         (obj = pool->m_f46280[objectid])) {
         obj->Method0049D9D0(vehicleid, (CVecW28 *)L.offset,
@@ -314,7 +314,7 @@ int Func00474DA0(void *amx, int *params)
     L.rot[1] = params[7];
     L.rot[2] = params[8];
     L.flag = (unsigned char)params[9];
-    CObjW28 *obj;
+    register CObjW28 *obj;
     /* B20R18: template-shaped pool access via the
        forceinline Get() helper (obj 221 vs orig 218,
        prefix +0x5 orig 8b mov vs obj 83 sub esp).

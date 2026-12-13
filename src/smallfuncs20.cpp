@@ -1208,7 +1208,15 @@ void Func00408010(void *a)
        ecx,[esp+0x18] / push ecx reload, exactly +1,
        without a new local, wrapper type or volatile
        home.  Self-assignment argument form untried. */
-    fn(saved, lo2, hi, (a = a)); // B20R18
+    struct CCall00408010 {
+        __forceinline static int go(
+            int (__cdecl *f)(void *, int, int, void *),
+            void *s, int l, int h, void *p)
+        {
+            return f(s, l, h, p);
+        }
+    };
+    CCall00408010::go(fn, saved, lo2, hi, a);
     Helper00407E50(g_004ED530);
     g_004ED544 = saved; // B19R11: real types, casts dropped
     g_004ED540 = fn; // B20R10F
@@ -1780,37 +1788,11 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // bOld's first deref is then the m_8 load through
     // edi as orig, leaving esi for result.
     // Mangling unchanged (local reads only).
-    result = 0; /* B20R18: result zeroed BEFORE the
-       amxArg volatile load (B20R16 zeroed it after
-       amxArg and merged bOld's birth into addr, yet
-       obj +0x5 still mov eax,[ebp+0xc]/mov esi,
-       [ebp+0xc] with bOld=esi/result=edi vs orig mov
-       edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]).
-       Zeroing result first makes it the first-born
-       callee-saved claimant (esi) ahead of both the
-       volatile amx load and bOld's merged birth in
-       addr, so bOld should take edi and the amx edx
-       load lead; result-before-volatile-load order
-       untried (prior: born-last B19R11, after-amxArg
-       B20R16, decl-order B20R12). */
-    register void *amxArg = *(void *volatile *)&amxOld; /* B20R15: register hint on amxArg (obj +0x5 mov eax,[ebp+0xc]/mov esi,[ebp+0xc] b-loads first, bOld=esi, vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]; declaration-order swap B20R12 and addr temp B20R14 left the amx volatile load deferred behind the bOld/addr chain). Hinting the short-lived amxArg raises its allocator/scheduler priority so its edx load seats first as in orig, without claiming a callee-saved seat (dies at first call), leaving esi=result/edi=bOld. Register hint on this temp untried; prior hints were on result/bOld only. */
-    /* B20R16: bOld born inside the addr
-       assignment-expression below, after result is zeroed
-       (obj +0x5 mov eax,[ebp+0xc]/mov esi,[ebp+0xc] b-loads
-       first, bOld=esi/result=edi, vs orig mov edx,[ebp+8]/
-       push esi/push edi/mov edi,[ebp+0xc]; standalone bOld
-       assignment B20R10, decl-order B20R12, addr temp
-       B20R14 and register amxArg B20R15 all left bOld the
-       first-born callee-saved claimant seating esi). Merging
-       bOld's birth into the m_8 deref makes it born last,
-       after amxArg's volatile load and result's zeroing, so
-       result should take esi and bOld edi with the amx edx
-       load leading; merged assignment-expression birth
-       untried here. */
+    register void *amxArg = *(void *volatile *)&amxOld;
     register int addr =
         (bOld = *(CUnk004056E0 *volatile *)&bParam)->m_8;
-    Helper00403100(amxArg, addr, // B20R14
-                   (int *)&bParam); // B19R10
+    Helper00403100((result = 0, amxArg), addr,
+                   (int *)&bParam);
     Helper004031D0(bParam, &len.m_0);
     // B18R7: asymmetric early returns restored with a
     // direct return in the alloca branch (B18R6 single

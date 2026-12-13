@@ -333,7 +333,7 @@ double GetElapsedTime()
        / register result axes kept. Same values/order
        of observable stores. */
     double cur_sec = cur_raw * 0.001;
-    static SPrevTime prev_time(cur_sec);
+    static SPrevTime prev_time(cur_raw * 0.001);
     /* B20R16: non-const cur_sec -- const dates from the
        scalar-static form (B19R6/B20R2) and was never
        dropped in the ctor-static + forceinline

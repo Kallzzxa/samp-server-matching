@@ -856,8 +856,8 @@ void CUnk00465EA0::Wrap(int id)
                base + Helper this, deleting mov ecx,eax
                (-2).  uid is a pure cast, so computing
                it before the e null test is inert. */
-            register unsigned short uid = (unsigned short)id;
-            register CElem00465EA0 *e = m_pp2[i];
+            unsigned short uid = (unsigned short)id;
+            CElem00465EA0 *e = m_pp2[i];
             if (!e) {
                 continue;
             }
@@ -1584,7 +1584,7 @@ void __stdcall Func00463F80(int id)
                      * load home), so the thiscall
                      * emits mov ecx,eax (+2). */
                     unsigned char flag =
-                        e->m_flag[idx];
+                        idx[e->m_flag];
                     if (flag) {
                         e->Helper(id);
                     }

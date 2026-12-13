@@ -256,7 +256,7 @@ int Func00472AD0(void *amx, int *params)
        then pool overwrites ecx after the jae for the
        slot test/store, slot temp forced to esi, merged
        xor-eax fail at end. */
-    unsigned short id = (unsigned short)params[1];
+    register unsigned short id = (unsigned short)params[1];
     int score = params[2];
     if (id < 1000) {
         CPlayerPoolW16 *pool = g_004FC438->m_8;

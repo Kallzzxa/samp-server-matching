@@ -126,7 +126,7 @@ int Func0047EDF0(void *amx, int *params)
     // Fix3: orig ecx=net retained for the m_14 load,
     // eax=pool; net/pool locals (inline g accesses
     // reload/re-encode g, obj +1).
-    CNetW59 *net = g_004FC438;
+    register CNetW59 *net = g_004FC438;
     // B20R12: declaration-order swap -- objPool claimed
     // before pool (B20R11F added objPool after pool and
     // stayed obj -1, net still seated in eax via a1).
@@ -296,11 +296,11 @@ int Func0047F7E0(void *amx, int *params)
            the extra register copies (-2). */
         *(int *)&f4 = params[4];
         *(int *)&f5 = params[5];
+        Write16UW59(&bs, (unsigned short)params[1]);
+        Write16UW59(&bs, (unsigned short)params[2]);
         *(int *)&f6 = params[6];
         *(int *)&f7 = params[7];
         *(int *)&f8 = params[8];
-        Write16UW59(&bs, (unsigned short)params[1]);
-        Write16UW59(&bs, (unsigned short)params[2]);
         WriteFloatW59(&bs, *(float *)&params[3]);
         WriteFloatW59(&bs, f4);
         WriteFloatW59(&bs, f5);
@@ -361,8 +361,11 @@ int Func0047F9D0(void *amx, int *params)
        bs-before-guards restored in twin Func0047FAC0
        (B20R14 there); ctor placement relative to the
        GetPlayer call is unchanged. */
-    CBitW59 bs;
-    if (player) {
+    if (!player) {
+        return 0;
+    }
+    {
+        CBitW59 bs;
         /* B20R15: construct bs first, then ONE level load
            feeding both the m_301f store and the Write8
            temp.  Prior axes only varied the Write8 side
@@ -479,9 +482,9 @@ valid:
                local pushes/movzxes from its register,
                saving a few bytes across the two Sends. */
             g_004FC438->Send00493A40(g_sz004BE97C, &bs,
-                                     playerid, 2);
+                                     (unsigned short)params[1], 2);
             g_004FC438->Send00493C10(g_sz004BE97C, &bs,
-                                     playerid, 2);
+                                     (unsigned short)params[1], 2);
         }
         return 1;
     }

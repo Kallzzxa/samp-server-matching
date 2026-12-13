@@ -648,7 +648,7 @@ static unsigned int Func0048C070(unsigned short *volatile probs,
            never named).  Claiming ebx for add should
            seat idx in edi (+1 push edi to 64), prices
            unsaved in edx and symbol in ecx. */
-        register unsigned int add = prices[idx];
+        unsigned int add = prices[idx]; /* B22: plain add, register hint dropped */
         price += add;
     } while (symbol < 0x10000); /* B19R10 */
     return price;
@@ -968,8 +968,8 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
        b/t adds lets the scheduler group callee-save pushes
        ahead of the probs load, plain p0 should stay transient
        so the volatile read materialises edx=probs first. */
-    p0 = *(volatile unsigned short *)probs;
-    unsigned short *&pr = probs; /* B21: reference alias, no pr copy claimant */
+    unsigned short *&pr = probs; /* B22: reference alias bound before p0 load */
+    p0 = *(volatile unsigned short *)pr;
     /* B20R15: plain prices alias, register hint
        dropped (obj pushes ebx,ebp,esi at +0x3 vs orig
        mov edx,[esp+0xc] probs load before the pushes;
@@ -1553,7 +1553,7 @@ static void Func0048C6A0(register unsigned int index, /* B20R11F */
                the missing push/pop pair (+2 to 209)
                and loop-head alignment.  Same value
                tested, semantics identical. */
-            register unsigned int m4 =
+            unsigned int m4 = /* B22: plain m4, register hint dropped */
                 EU(e, (index * 3 + 0x54) << 4);
             if (m4 != 0) {
                 *(unsigned int *)(nextOpt + 0x50c) = 0;
@@ -2649,8 +2649,8 @@ void CUnk0048F600::Method()
             // after the Write16 call; count predeclared
             // before the pool test B18R1-R10 obj 271
             // vs orig 268).
-            register int count =
-                EI(*(void **)EP(g_004FC438, 8), 0x30d50); /* B20R10F */
+            int count = /* B22: plain count, register hint dropped */
+                EI(*(void **)EP(g_004FC438, 8), 0x30d50);
             // B18R6: guard + do-while loop shape (orig
             // test ebx,ebx / jl exit with i=0 known,
             // body, inc esi / cmp esi,ebx / jle; the

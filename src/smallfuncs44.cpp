@@ -958,7 +958,7 @@ void Func00498340(CRpc44A *arg)
        sender's dead esi (mov esi,eax) and removing the
        4 swapped-reg diff bytes at +0x19a..+0x1a4. */
     CFilter44A *filter;
-    int pid;
+    long pid;
     union {
         CPlayerPool44A *pp;
         CNet44A *net;
@@ -1560,7 +1560,7 @@ void Func00499090(CRpc44A *arg)
        sender's dead ebx and leave ebp for tick/i; the
        short-circuit order and semantics are unchanged. */
     struct CIdGuard44A {
-        static __forceinline bool Bad(CPlayerPool44A *pool, int &id)
+        static __forceinline int Bad(CPlayerPool44A *pool, int &id)
         {
             return (unsigned short)id >= 1000 ||
                    !pool->m_24de4[(unsigned short)id] ||
@@ -2945,13 +2945,13 @@ void CUnk0049DFC044C::Wrap(int playerid)
                    load should materialise in eax for
                    cmp eax,edi (+2 = whole delta);
                    bottom test unchanged. */
-                union CCount44C { int c; };
-                if (i < ((CCount44C *)&self->m_c1)->c) {
-                    do {
-                        self->Wrap0049DD70(i, &bs);
-                        i++;
-                    } while (i != self->m_c1);
+                if (i >= self->m_c1) {
+                    return;
                 }
+                do {
+                    self->Wrap0049DD70(i, &bs);
+                    i++;
+                } while (i != self->m_c1);
             }
         };
         CLoop44C::Run(this, i, bs);
@@ -5140,7 +5140,7 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     int valid;
     const char *rollback;
     int exp10;
-    int ndigits;
+    unsigned int ndigits;
     const char *p;
     // Batch 19 R1: p/pd/savedPd born before the scalar
     // zero stores (orig edi=nptr / esi=lea digits /

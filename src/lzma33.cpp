@@ -410,7 +410,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        the already-loaded mp should seat in edx and eax stays
        free for len, dropping the +5 rotation. Statements and
        mp declaration otherwise unchanged. */
-    *(son + cyclicBufferPos) = mp;
+    son[cyclicBufferPos] = mp;
     // B19R3: revert B19R2 head-assigned delta (217 -> 200
     // vs orig 227, rotation did not materialize) back to
     // delta before the loop + recompute at the body tail,
@@ -831,7 +831,7 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             // B20R11F: orig order crc(edi)/byte1/dh/hash(ecx)/
             // xor hash2; register crc + hashValue dh-part first
             // so volatile m_24 load pins after dh, before xor.
-            unsigned int crcValue = p->m_60[data[0]];
+            register unsigned int crcValue = p->m_60[data[0]];
             /* B20R14: byte1-first split hash2, ^= crc after the
                hash-base load (obj crc=ebx/hash=edi, hash load
                emitted before the xor at +0x26; fused crc^byte1
@@ -1242,6 +1242,7 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                orig, evicting hash3Value from EAX into
                the mov edx,eax copy with the long
                and-form at its masked store, +3). */
+            register unsigned int hash3Copy = hash3Value; /* B20R19 born first */
             register unsigned int *hash = p->m_24;
             hashValue &= mask;
             register unsigned int oldPos =
@@ -1275,7 +1276,6 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                edx copy + long and-form, +3. Scheduler
                may sink the and below the main store as
                orig. */
-            register unsigned int hash3Copy = hash3Value;
             hash3Copy &= 0xffff;
             hash[hashValue + 0x10400] = pos;
             hash[hash3Copy + 0x400] = pos;
@@ -1402,8 +1402,8 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // and edi,0x3ff +1, AD70 reference tail +2,
             // and the head jmp rel8->rel32 +3 once the
             // body passes 127 bytes = 171).
-            register unsigned int hash2Value;
-            register unsigned int hash3Value;
+            unsigned int hash2Value;
+            unsigned int hash3Value;
             /* B20R17: register hashValue in the current
                byte2/crc3-temp context (obj 163 vs orig 171,
                -8 = hash2/hash3 copy movs coalesced + short

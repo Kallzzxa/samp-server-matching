@@ -23,7 +23,7 @@ struct CPlayerW8 {
     // float locals (fix1 locals + 3-arg squared-
     // distance inline folded the loads into fsub
     // memory operands, obj 103 vs orig 144).
-    int Method004714C0(float range, float x, float y,
+    __forceinline int Method004714C0(float range, float x, float y,
                        float z)
     {
         /* B20R15: dz-first computation with dz in a
@@ -234,7 +234,7 @@ int Func00471550(void *amx, int *params)
        getter's bounds re-check eliminate, free edx
        for the coord loads, and drop the frame to 8. */
     CPlayerPoolW8 *pool = g_004FC438->m_8;
-    unsigned short id = (unsigned short)params[1];
+    register unsigned short id = (unsigned short)params[1];
     float fDistance = 0.0f;
     if (pool && pool->GetSlotState(id)) {
         CPlayerW8 *player = pool->GetPlayerW8(id);
@@ -366,7 +366,9 @@ int Func004716C0(void *amx, int *params)
        flat chain) never nested the id births inside a
        pool-only guard.  Same short-circuit order. */
     CNetW8 *net = g_004FC438;
-    if (net->m_8 && net->m_c) {
+    register CPlayerPoolW8 *ppool = net->m_8;
+    register CVehiclePoolW8 *vpool = net->m_c;
+    if (ppool && vpool) {
         unsigned short vehicleid =
             (unsigned short)params[1];
         unsigned short playerid =
@@ -442,7 +444,9 @@ int Func00471730(void *amx, int *params)
        nested the id births inside a pool-only guard.
        Same short-circuit order. */
     CNetW8 *net = g_004FC438;
-    if (net->m_8 && net->m_28) {
+    register CPlayerPoolW8 *ppool = net->m_8;
+    register CActorPoolW8 *apool = net->m_28;
+    if (ppool && apool) {
         unsigned short actorid =
             (unsigned short)params[1];
         unsigned short playerid =

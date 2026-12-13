@@ -258,33 +258,35 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
              * TU; an alias born inside the else arm,
              * after the Supports call, is untried. */
             register PluginData_s *pData = pPluginData;
+            /* B20R19: plain typed NULL stores in the
+               else arms, now that the pEarly (R17,
+               +6) and path (R18) register claimants
+               contest ebx (obj 351 vs orig 360, -9;
+               plain stores B20R10F were only tried
+               before those claimants existed, and the
+               void* alias stores R16 have been kept
+               through every claimant round since).
+               The cast-pointer store pattern is the
+               suspected ebx xor-zero demand
+               (mov [esi+0x18],ebx); natural typed
+               stores with ebx contested should go imm
+               mov [esi+0x18],0 (+4 each), push/pop/xor
+               ebx die, ctor zero dies in ecx as orig.
+               Predict +9 toward 360. */
             if (pData->dwSupportFlags &
                 SUPPORTS_AMX_NATIVES) {
                 pData->AmxLoad = (AmxLoad_t)GetProcAddress(pData->hModule, "AmxLoad");
                 pData->AmxUnload = (AmxUnload_t)GetProcAddress(pData->hModule, "AmxUnload");
             } else {
-                /* B20R16: NULL stores through a void*
-                   alias (obj 345 vs orig 360; plain
-                   stores B20R10F and volatile stores
-                   B19R9 both kept ebx xor-zero register
-                   with mov [esi+0x18],ebx, orig imm
-                   mov [esi+0x18],0, no ebx; register
-                   claimants ppData/pData B20R11F/R15
-                   inert).  Storing through *(void**)
-                   breaks the typed function-pointer
-                   store pattern VC uses to justify the
-                   zero register, so each store should
-                   go imm (+4 each) and ebx push/pop/xor
-                   die.  Same addresses/values, exact. */
-                *(void **)&pData->AmxLoad = NULL;
-                *(void **)&pData->AmxUnload = NULL;
+                pData->AmxLoad = NULL;
+                pData->AmxUnload = NULL;
             }
 
             if (pData->dwSupportFlags &
                 SUPPORTS_PROCESS_TICK) {
                 pData->ProcessTick = (ProcessTick_t)GetProcAddress(pData->hModule, "ProcessTick");
             } else {
-                *(void **)&pData->ProcessTick = NULL;
+                pData->ProcessTick = NULL;
             }
 
             // B19R11: duplicated Load-fail cleanup tail
