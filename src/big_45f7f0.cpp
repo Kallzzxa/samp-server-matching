@@ -1062,11 +1062,27 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         }
 
         m_3e0++;
-        m_408++;
-        if ((unsigned int)(timeMs - m_404) > 1000) {
-            m_404 = timeMs;
-            m_40c = m_408;
-            m_408 = 0;
+        /* B20R55: messages-window temp (obj 2614 vs orig
+           2613, +1; R52 ack-window, R53 assign-in-cond and
+           R54 first-packet temp all inert). Orig
+           0x45fe55-0x45fe91 loads m_408 into eax and
+           m_404 into ebx up front, inc eax, stores
+           m_408=eax BEFORE the window test, and on reset
+           stores m_40c=eax directly (0x45fe8b) -- the
+           incremented value is never reloaded from
+           [esi+0x408]. Source m_408++ then m_40c=m_408
+           invites a reload of the member in the reset
+           arm. A named temp mirrors the orig single eax
+           identity for inc/store/m_40c; semantics
+           identical, slots/EH untouched. */
+        {
+            int messagesThisWindow = m_408 + 1;
+            m_408 = messagesThisWindow;
+            if ((unsigned int)(timeMs - m_404) > 1000) {
+                m_404 = timeMs;
+                m_40c = messagesThisWindow;
+                m_408 = 0;
+            }
         }
         /* B20R16: plain messagesLimit read, completing
            the single-volatile isolation (obj 2630 vs

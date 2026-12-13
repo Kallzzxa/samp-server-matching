@@ -1530,8 +1530,25 @@ __forceinline void CUnk00465320::Clear00465320(register CUnk00465320 *self, /* B
        &m_w[0][col] / &m_v[0][col]. */
     /* B20R52: i here is the column (2000-counter,
        computed in ClearAll); see ClearAll call. */
-    Inner00465320(zero, zero2, &self->m_w[0][i],
-                  &self->m_v[0][i], j);
+    /* B20R55: q derived from p, not from self. Orig
+       inner loop has ONE cursor edx with stores [edx]
+       and [edx+0x7a3140] (=p[2002000], m_v-m_w =
+       2002000 ints), single add edx,0x1f40, dec
+       edi/jnz; no second base derivation from this.
+       Current call derives p and q independently as
+       &m_w[0][i] / &m_v[0][i] (two self-based IVs,
+       obj 91 vs orig 92, ebp never claimed; R52
+       column pass and R53 dead-local removal inert).
+       Birthing p as a named claimant after the outer
+       stores and passing q = p + 2002000 ties q to
+       p exactly as orig displacement does, while the
+       volatile q walk (R32/R41) still blocks IV
+       flattening -- aiming to claim ebp (push/pop
+       net +1 after pad shrink = 92) seating
+       zero/i/b/j on ebx/ebp/esi/edi. Same addresses:
+       &m_v[0][i] == &m_w[0][i] + 2002000. */
+    register int *p = &self->m_w[0][i];
+    Inner00465320(zero, zero2, p, p + 2002000, j);
 }
 
 /* B20R34: outer loop in its own forceinline member

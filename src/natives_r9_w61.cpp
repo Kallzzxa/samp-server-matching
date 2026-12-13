@@ -323,9 +323,23 @@ int Func00480D70(void *amx, register int *par) /* B20R51: register on parameter 
        the par esi save must dominate the pool branch
        while par[1] stays in the taken arm after it.
        Getter/body/send/else-if tail unchanged. */
-    if (g_004FC438->m_8 ?
+    /* B20R55: par as final && operand of guard
+       (asm: pool test / push esi BETWEEN test and
+       je 0x480d9b-9e to pop-esi tail, mov esi,par
+       after je 0x480da4, id/slot je same tail;
+       ternary R54 inert, sole diff +0x2d..0x30 push
+       esi sunk below pool je to no-pop epilogue).
+       A genuine par use inside the guard expression
+       (after the slot test, so its load stays
+       dominated by the pool je; par already
+       dereferenced by the getter when reached)
+       makes the esi claimant live across the pool
+       branch as in R46, whose guard use hoisted the
+       save between test and je, without R46's
+       pre-je mov esi. Body/send/else-if unchanged. */
+    if ((g_004FC438->m_8 ?
             g_004FC438->m_8->GetSlotStateW61(par[1])
-                         : 0) {
+                         : 0) && par) {
                 // B20R13: model declared before bs, matching
                 // orig push edi / mov edi,[esi+8] ahead of the
                 // bs ctor call; bs-first decl lets VC7.1 sink
@@ -586,9 +600,24 @@ int Func00480FF0(void *amx, register int *par) /* B20R45: register on parameter 
         register CPlayerPoolW61 *playerPool;
         struct CVecIntW61 { int m_0; int m_4; int m_8; };
         CVecIntW61 vec = *(CVecIntW61 *)&par[2];
-        /* B20R40: int fields passed direct, matching
-           orig dword push order z/y/x 0x48106e-7c */
-        actor->Method0048F280(vec.m_0, vec.m_4, vec.m_8);
+        /* B20R55: vec passed BY VALUE as one struct
+           (asm: x/y dword-stored to contiguous vec
+           slots 0x481060/67, z loaded eax, pushed
+           from register copy 0x48106c-6e, stored late
+           to vec slot 0x481073, y/x reloaded from vec
+           slots and pushed 0x48106f-7c, WriteT later
+           reloads all three vec slots -- a materialised
+           vec local copied onto the stack as one
+           12-byte by-value argument, not three scalar
+           args; scalar int args R39-R54 obj 484 vs
+           orig 486, getter R54 inert). By-value copy
+           forces the vec slot + field push sequence
+           and the missing push/pop pair. Local clone
+           decl only; callee/loop unchanged. */
+        struct CActorVecW61 : CActorW61 {
+            void MethodVecW61(CVecIntW61 v);
+        };
+        ((CActorVecW61 *)actor)->MethodVecW61(vec);
         /* B20R33: playerPool/pp via __forceinline
            GetPlayerPoolW61 getter (asm: ebx=params,
            edi=playerPool; obj swaps them, size

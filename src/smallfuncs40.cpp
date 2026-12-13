@@ -3280,9 +3280,10 @@ unsigned short Func00470070(void *amx, CObjArg40c *s)
     /* B20R48: volatile vec destination stores too, x/z/y load-store pairs. Asm: orig eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc] then push edi, stores interleaved with pushes; obj 325 vs 324 vy load second at +0xc despite volatile loads (R45) and volatile s (R47 inert). Volatile dst stores sequence each load against its store (encodings unchanged dword movs), untried standalone in body-helper shape. */
     /* B20R49: struct copy vec from s->vec, volatile load/store pairs dropped. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] all three loads before push edi and any vec store, stores interleaved with pushes; obj 325 vs 324 store (89) at +0xb right after first load (R48 volatile pairs sequence each store against its load). 12-byte struct-copy expansion loads x/z/y first then stores interleaved; standalone struct copy last tried R38 pre-volatile-s/register-id combination. */
     /* B20R54: register int temps vx/vz/vy init-at-decl from volatile loads, stores m_0/m_8/m_4, struct copy dropped. Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] all loads before push edi and any vec store, stores interleaved with pushes; obj 326 vs 324 push edi at +0x8 (R49 struct copy regressed 325->326, R48 volatile pairs store early). Born-initialized register temps in load order in helper+volatile-s+register-id shape untried; live ranges seat eax/edx/ecx before EDI save. */
+    /* B20R55: register temps declared/loaded vx,vy,vz (mirror of observed swap). Asm: orig mov eax,[esi+8]/mov edx,[esi+0x10]/mov ecx,[esi+0xc] x,z,y before push edi; obj 325 vs 324 vy load second at +0xc (orig 56 vs obj 4e) despite vx,vz,vy volatile temp order R54 -- scheduler swaps 2nd/3rd volatile temp inits, so source x,y,z should issue x,z,y. Stores m_0/m_8/m_4 unchanged. */
     register int vx40c = *(volatile int *)&s->vec.m_0;
-    register int vz40c = *(volatile int *)&s->vec.m_8;
     register int vy40c = *(volatile int *)&s->vec.m_4;
+    register int vz40c = *(volatile int *)&s->vec.m_8;
     *(int *)&vec.m_0 = vx40c;
     *(int *)&vec.m_8 = vz40c;
     *(int *)&vec.m_4 = vy40c;
@@ -3341,7 +3342,8 @@ unsigned short Func004701C0(void *amx, register CObjArg40c *s)
        result from declaration raises its
        callee-saved priority in the arg-load
        scheduling pool so m_1c seats first. */
-    register int id;
+    /* B20R55: plain int id, register hint dropped. Asm: orig sub esp,0xc/push ebx/push esi, no ebp frame, id=EDI via mov edi,eax after create call; obj 397 vs 396 push ebp at +0x4 (orig 56 vs obj 55) despite size/timeout init-at-decl R54. Register id kept since R37 through all ebp-frame doses; dropping it may remove the home forcing ebp while plain id still seats EDI from the call result. */
+    int id;
     // B19R6: timeout declared before size, assignments
     // in orig load order (orig push esi after the
     // ecx=m_8/edx=m_c vec loads at +0x26/+0x29 swapped
@@ -4277,7 +4279,8 @@ extern CConsole40d *g_004FC43C_40d;
 // params=ESI; volatile forced reloads, +35).
 // Coordinator: mangling ?Func004747D0_40d@@YAHPAXPAH@Z.
 /* B20R44: register amx and register params parameters. Asm: orig params=ESI at head (mov esi,[ebp+0xc], cmp [esi],8/0x408), amx=EBX (mov ebx,[ebp+8] before first helper, push ebx thereafter), frame sub 0x430; obj 838 vs 827 frame 0x438 (+8 spill, R43 register str inert). Neither parameter ever carried a hint here; pinning both to their orig callee-saved seats may remove the two spill slots. */
-int Func004747D0_40d(register void *amx, register int *params)
+/* B20R55: plain params parameter, register amx kept. Asm: orig params home is its stack slot (mov [ebp+0xc],edi after sub edi,4 in loop, reload mov edi,[ebp+0xc] at branch tails), frame sub 0x430; obj 828 vs 827 frame 0x434 (+0x5 orig 30 vs obj 34), register char c R54 inert. Register params (added R44, inert pre-alias) can reserve the extra spill home; plain params uses the param slot as orig. */
+int Func004747D0_40d(register void *amx, int *params)
 {
     // R5: declaration in reverse orig slot order (name
     // ebp-4, cell -8, len -0xc, format -0x10, cell2 -0x14,

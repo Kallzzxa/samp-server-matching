@@ -619,9 +619,27 @@ double GetElapsedTime()
        the guard as orig; the copies + volatile store keep
        both fxch tails. Same values/order. */
     /* B20R54: revert R53 multiply-before-static (regressed obj 270 -> 264, tails re-merged) to R51 form: cur_sec copy before static, static init multiplies pre-mutation copy, compound multiply after. Orig guard load before fmul, duplicated tails. */
-    double cur_sec = cur_raw;
-    static double prev_time = cur_sec * 0.001;
+    /* B20R55: scale before the static via a reference alias
+       of cur_raw (R54 volatile prev read inert, obj 270,
+       first diff +0xcb orig dc 0d fmul vs obj b8 02 mov
+       eax,2: the split init-multiply + compound-multiply
+       lets VC sink both fmuls past the guard test into a
+       shared tail; R53 plain scale-before-static put fmul
+       at orig +0xcb before mov eax,2/test al,cl but tails
+       re-merged 270->264 because prev_time==cur_sec was a
+       visible plain-copy identity). Orig: mov cl,[guard],
+       fmul 0.001, mov eax,2, test al,cl, then duplicated
+       init fld st0/fld st1/fsubrp/fxch/fstp prev_time and
+       steady fld prev_time/fld st1/fsubrp/fxch/fstp
+       prev_time. The alias keeps the pre-guard fmul while
+       prev_time initialises from an aliased, mutated slot
+       rather than a plain copy, so the init identity is
+       not visible and both tails should duplicate (+8
+       from R53's 264); volatile prev read/store and
+       cur_copy kept. Same values/order. */
+    double &cur_sec = cur_raw;
     cur_sec *= 0.001;
+    static double prev_time = cur_sec;
     /* B20R39: const cur_sec in the split-raw form (R38
        born-as-subtraction obj 270 vs orig 272, -2 = one
        fxch missing on a duplicated tail; const cur_sec

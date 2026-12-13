@@ -1347,7 +1347,22 @@ void CUnk0045D840::Wrap()
                after the loop. Semantics identical. */
             if (e->m_4 + 1 > 0) {
                 for (; i < e->m_4 + 1; i++) {
-                    q.Method0044E2A0(&e->m_d0[i]);
+                    /* B20R55: pointer-arithmetic form
+                       e->m_d0 + i (obj 245 vs orig 251;
+                       indexed &e->m_d0[i] R54 and explicit
+                       pp walk forms inert/merged head out
+                       of ebx). Orig inner loop is a pure
+                       pointer walk: lea ebx,[esi+0xd0]
+                       before the loop, push ebx / call,
+                       add ebx,4 with inc edi at the
+                       bottom -- ebx succeeding head while
+                       head/cap reload after the loop.
+                       m_d0 + i is the strength-reduction
+                       source shape for that walk, unlike
+                       address-of-index which recomputes
+                       the slot address. Semantics
+                       identical. */
+                    q.Method0044E2A0(e->m_d0 + i);
                 }
                 cap = q.m_c;
                 head = q.m_4;
@@ -2136,12 +2151,25 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         } while (i < len);
     }
     hdr = dst[0];
-    i = (unsigned char)(dst[1] & 0xf);
-    len -= i;
+    /* B20R55: separate unsigned char pad local born
+       after the loop, succeeding i (obj 250 vs orig
+       254; plain-body/outLen R54 restored the 250
+       plateau, register/claimant forms inert). Orig
+       esi succession is i (xor esi,esi, loop counter)
+       then pad: mov al,[ebx+1] / and al,0xf / movzx
+       esi,al / sub ebp,esi, pad then used in lea
+       ecx,[eax+esi+1] and lea [esi+edi+2] tail, i
+       dead after the loop. Reusing i as pad keeps one
+       long-lived claimant across both roles; a
+       distinct byte pad local mirrors the succession
+       and the byte-width and/movzx shape. Semantics
+       identical. */
+    unsigned char pad = (unsigned char)(dst[1] & 0xf);
+    len -= pad;
     {
         int outLen = len - 2;
         *out = outLen;
-        ctx.Method0044E170(src + 1, outLen + i + 1);
+        ctx.Method0044E170(src + 1, outLen + pad + 1);
     }
     {
         unsigned char h = (unsigned char)ctx.m_8;
@@ -2151,10 +2179,10 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
         }
     }
     if (src == dst) {
-        Helper004A0850(dst, src + i + 2, *out);
+        Helper004A0850(dst, src + pad + 2, *out);
         return 1;
     }
-    memcpy(dst, src + i + 2, *out);
+    memcpy(dst, src + pad + 2, *out);
     return 1;
 fail:
     return 0;

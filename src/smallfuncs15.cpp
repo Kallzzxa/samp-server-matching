@@ -707,7 +707,7 @@ void Func0046D2A0(char **out, int *rem,
        claimant queue so prec/pad claim edx ahead of
        p, leaving p ecx as orig mov ecx,[ebx].  Same
        values/tests. */
-    int *r = rem;
+    /* B20R55: r declaration moved to after scan below (orig rem load mov edi,[esp+0x14] at clamp, after p=ecx/prec=edx births; r-at-top since R31 + both-seats R54 inert exact126 swapped) */
     /* B20R37: register prec copy pr born BEFORE p,
        width/prec params plain (exact 126, only
        p=edx/prec=ecx swapped vs orig p=ecx/prec=edx
@@ -801,6 +801,7 @@ void Func0046D2A0(char **out, int *rem,
         }
         n--;
     }
+    int *r = rem; /* B20R55: r born after scan, orig mov edi,[esp+0x14] clamp load; birth order p/pad/r */
     if (n > *r) {
         n = *r;
     }
@@ -1118,7 +1119,7 @@ int Func004715D0(void *amx, int *volatile params)
        needs push esi / mov esi,[eax+ecx*4+0x2014] / test /
        pop esi and coords take the [esp+4]/[esp] homes +
        z spill to the params slot as orig.  Same values. */
-    register CPool004715D0 *pool = g_004FC438->m_c;
+    CPool004715D0 *pool = g_004FC438->m_c; /* B20R55: register hints demoted pool/p/id/obj, e sole register claimant for orig push esi slot temp (see p/id/obj) */
     /* B33: register copy of params born between pool
        and id (obj 122 vs orig 121, params=ecx vs orig
        edx at +0xe).  The volatile parameter itself
@@ -1153,7 +1154,7 @@ int Func004715D0(void *amx, int *volatile params)
        Register p gives the edx claimant equal
        priority so those orig bytes materialise.
        Same values/order. */
-    register int *p = params;
+    int *p = params; /* B20R55: plain p, orig params=edx by live range; register saturation kept slot temp out of esi */
     /* B20R41: register id + fDistance back to float
        (obj 114 vs orig 121; int fDistance B20R40
        regressed 116->114, so that axis is reversed
@@ -1165,7 +1166,7 @@ int Func004715D0(void *amx, int *volatile params)
        p B33 overshot, plain p B34 undershot) gives
        the id->obj ecx chain the priority claim so
        params seats edx as orig.  Same values. */
-    register unsigned short id = (unsigned short)p[1];
+    unsigned short id = (unsigned short)p[1]; /* B20R55: plain id, orig cx->ecx chain; e sole register claimant */
     /* B20R40: fDistance as INT home (obj 116 vs orig
        121; volatile int coord homes B20R39 moved
        93->116, continue).  Orig fDistance traffic is

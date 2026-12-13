@@ -345,7 +345,23 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
        it in the inner loop should seat ebx=ca first,
        restoring orig push order and dropping the
        excess shuffle bytes. Semantics identical. */
+    /* B20R55: local copy t=sub declared between ca
+       and p (obj 154 vs orig 152, push esi vs orig
+       ebx). Orig push order ebx,ebp,esi,edi with
+       edi delayed past the entry test: bl=inner ca,
+       ebp=sub (loaded only after the *p test at
+       468c8e, first used at outer top 468c92),
+       esi=p, edi=p-sub. Every prior dose used the
+       sub parameter directly as the ebp claimant
+       while ca/p were locals, so parameter-vs-local
+       claimant priority seats esi=p first. Declaring
+       locals in orig push order ca, t=sub, p=s (t
+       first used after the entry test, so its ebp
+       load can stay delayed past the jz as orig)
+       should seat ebx=ca, ebp=t, esi=p, edi=a-b.
+       Semantics identical. */
     char ca;
+    const char *t = sub;
     const char *p = s;
     if (!*p)
         return 0;
@@ -413,7 +429,7 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
            ebx/bl claimant (push ebx first). Semantics
            identical incl. empty sub. */
         while (*p && (char)Helper00468C60_19(*p) !=
-                   (char)Helper00468C60_19((unsigned char)*sub))
+                   (char)Helper00468C60_19((unsigned char)*t))
             p++;
         if (!*p)
             return 0;
@@ -454,7 +470,7 @@ char *Func00468C80(const char *s, /* B20R39: plain sub (see ca below) */ const c
                DL, rotated copy in BL (dl=q[1] preload).
                Semantics identical incl. empty sub. */
             const char *a = p;
-            const char *b = sub;
+            const char *b = t;
             /* B20R54: explicit peel + advance-first inner
                (obj 154 vs orig 152, push esi vs orig ebx;
                R53 top-declared ca inert). Orig inner is

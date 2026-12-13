@@ -460,14 +460,52 @@ int Func00476F10(void *amx, int *params)
                        single-load form cuts it to 6 uses
                        matching orig load count exactly.
                        Same loads/order/semantics. */
+                    /* B20R55: const-ref inline forwarder
+                       (obj 157 vs orig 176; R52 volatile
+                       aggregate, R53 volatile int scalars
+                       and R54 plain float bit-cast all
+                       inert -- frame copies collapsed
+                       since R51 single-load id/td, VC7.1
+                       sinks a-d into the call branch and
+                       pushes params[3..6] directly, and
+                       volatile locals whose address is
+                       never taken do not materialise).
+                       Orig 0x476f5b-7b stores params[3..6]
+                       int-wise to descending frame slots
+                       [esp+0x10..0x4] before the sub-null
+                       je at 0x476f7f, then reload-pushes
+                       d,c,b,a at 0x476f95-a8: a-d have
+                       taken addresses in orig source.
+                       Twin TextDrawSetPreviewRot (w35)
+                       materialised its frame copies via a
+                       setter taking const int& args. Here
+                       the out-of-line 0x46fd60 call is
+                       routed through a __forceinline
+                       forwarder taking const int& a-d, so
+                       &a..&d escape and the stores/reload
+                       pushes must materialise, while the
+                       inlined body is still the same
+                       thiscall with value pushes d,c,b,a
+                       and td. R51 single-load id/td kept.
+                       Same loads/order/semantics. */
+                    struct CCallRotW39 {
+                        static __forceinline void Call(
+                            CSubW39 *s, unsigned short id,
+                            const int &a, const int &b,
+                            const int &c, const int &d)
+                        {
+                            s->Method0046FD60(id, a, b, c, d);
+                        }
+                    };
                     unsigned short td =
                         (unsigned short)params[2];
                     if (td < 256 &&
                         ((CSubGuardW39 *)sub)->HasSlot(td)) {
-                        sub->Method0046FD60(td, *(int *)&a,
-                                            *(int *)&b,
-                                            *(int *)&c,
-                                            *(int *)&d);
+                        CCallRotW39::Call(sub, td,
+                                          *(int *)&a,
+                                          *(int *)&b,
+                                          *(int *)&c,
+                                          *(int *)&d);
                         return 1;
                     }
                 }

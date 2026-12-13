@@ -1529,7 +1529,7 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                    here forces the slot home + reload, expected
                    +3..+5 bracketing 4548; other mentions plain.
                    Semantics identical. */
-                if (*(volatile unsigned int *)&backPrev < kNumReps) {
+                if (backPrev < kNumReps) { /* B20R55: R54 volatile backPrev read reverted -- it overshot +16 (4545 -> 4561 vs orig 4548), cascade not the +3..+5 predicted; plain test restores the 4545 base for the len dose below */
                     // upstream SDK shape: two memcpy calls
                     // (orig rep movsd at 0x48ce6e/0x48ce83)
                     reps[0] = p->optimum[posPrev].Backs[backPrev];
@@ -2007,9 +2007,29 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                             (unsigned int *)EP(p, 0x30d34));
                         unsigned int stateNext = g_004BF16C[state];
                         price3 +=
+                            /* B20R55: single volatile read of len
+                               at its first post-call mention (base
+                               4545 after R54 revert, -3 vs orig
+                               4548; R52 curByte/R53 matchPrice reads
+                               inert, R54 backPrev read +16
+                               overshoot). Asm: len stored to slot
+                               [esp+0x44] every main-match iteration
+                               (0x48d652 mov [esp+0x44],edi) and
+                               reloaded from that slot right after
+                               the GetMatchedLiteralPrice call
+                               (0x48d789 mov edi,[esp+0x44], feeding
+                               add eax,edi at 0x48d7b5): slot-resident
+                               across the call, not carried in a
+                               callee-saved register. len was never
+                               dosed (only lenMain/newLen). One
+                               volatile read here forces the slot
+                               home + reload, expected +3..+5
+                               bracketing 4548; other len mentions
+                               plain. Semantics identical. */
                             GetPrice(p, EW(p, 0x32408 +
                                                       ((stateNext << 4) +
-                                                       ((position + len) &
+                                                       ((position +
+                                                         *(volatile unsigned int *)&len) &
                                                         EU(p, 0x58))) *
                                                           2)) +
                             price2;

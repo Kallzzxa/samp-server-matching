@@ -700,12 +700,24 @@ __declspec(noinline) void Func0048B030(
         unsigned int *ptr0tmp =
             &((Pair424 *)son)[cyclicBufferPos].a;
         ptr1 = ptr0tmp + 1; /* B20R47: volatile store first */
+        /* B20R55: matchPosReg read + ptr0 alias store
+           delayed past the len0/len1 zeroing below
+           (obj309 vs orig301, prefix+0xf orig8d lea
+           edx,[eax+4] ptr1 obj55 push ebp; asm lea
+           ptr1 before push ebp/mov ebp,matchPos, ptr0
+           slot store only at 0x48b05f after delta/test
+           -- reading matchPosReg immediately after the
+           ptr1 store lets the scheduler hoist push ebp
+           ahead of the lea; three volatile stores
+           (ptr1/len0/len1) now precede the ebp load,
+           so lea+store emit before push ebp as orig.
+           matchPos still read before ptr0 overwrites
+           its slot). */
+        len0 = 0;
+        len1 = 0;
         matchPosReg = matchPos;
         ptr0 = ptr0tmp;
     }
-    /* B20R52: len0/len1 zeroed here, after ptr block (obj314 vs orig301, prefix+0xb orig53 push ebx obj8d lea; asm xor esi,esi len0 / xor ebx,ebx len1 at 0x48b057/59 after lea ptr0/ptr1, push ebp/esi/edi, ebp=matchPos, edi=cutValue, slot stores [esp+0x14]/[esp+0x18] -- R51 made declarations plain/uninitialised intending birth here but the zero assignments were missing, regressing 309->314; explicit zeroing at asm birth point restores semantics and birth order). */
-    len0 = 0;
-    len1 = 0;
     /* B20R32: delta born before the loop and
        recomputed at the tail (asm: eax=pos-ebp
        before the entry cutValue test, and again
@@ -1043,8 +1055,13 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
         dist[0] = len;
         dist[1] = delta2;
         count = 2;
-        /* B20R54: volatile lenLimit read at the compare (obj392 vs orig396; asm mov ecx,[esp+0x1c] lenLimit slot reload at 0x48b2d0 before cmp edi,ecx, ecx then pushed as first arg at 0x48b301 -- plain lenLimit can stay register-resident missing the 4-byte reload; cur-reload axis R52/R53 overshot/undershot, lenLimit reload untried) */
-        if (len == *(volatile unsigned int *)&lenLimit) {
+        /* B20R55: plain lenLimit compare again (R54
+           volatile compare overshot obj392->402 vs
+           orig396; the single asm reload mov ecx,
+           [esp+0x1c] at 0x48b2d0 is dosed at the
+           second call below instead, where the same
+           reload at 0x48b33a feeds push ecx). */
+        if (len == lenLimit) {
             /* B20R52: cur arg reloaded from p->m_0 (obj390 vs orig396; asm mov edx,[esi] m_0 reload at 0x48b2f4 before push edx for the 0x48b030 call -- cur local register-resident misses field reload; hashValue spill R51 moved 378->390, continue with remaining asm reloads). */
             Func0048B030(lenLimit, matchPos, p->m_4, p->m_0, p->m_28,
                          p->m_14, p->m_18, p->m_30);
@@ -1100,7 +1117,15 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
     // a live pointer result differentiates the
     // suffix so both tails emit, +20).
     /* B20R53: cur local at second call, p->m_0 reload kept only at first (R52 both reloads overshot obj390->398 vs orig396; asm mov edx,[esi] at both 0x48b2f4 and 0x48b352, but +8 for two 2-byte reloads means cur home/scheduling also shifted -- half dose: first reload retained, second via cur local which compiler already reloads from its home). */
-    register unsigned int *result = Func0048AEB0(lenLimit, matchPos, p->m_4,
+    /* B20R55: volatile lenLimit read at second call
+       only (asm mov ecx,[esp+0x1c] lenLimit slot
+       reload at 0x48b33a before the push sequence,
+       push ecx last at 0x48b35f -- plain lenLimit
+       stays register-resident and the 4-byte reload
+       is missing, obj392 after R54 revert vs
+       orig396). */
+    register unsigned int *result = Func0048AEB0(
+        *(volatile unsigned int *)&lenLimit, matchPos, p->m_4,
                                         cur, p->m_28, p->m_14,
                                         p->m_18, p->m_30,
                                         dist + count, len);
@@ -1408,7 +1433,14 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
         dist[count - 2] = len;
         if (len == lenLimitReg) {
             /* B20R52: cur arg reloaded from p->m_0 (obj444 vs orig446; asm mov edx,[esi] m_0 reload at 0x48b4dd before push edx for the 0x48b030 call -- cur local stays register-resident, missing the 2-byte field reload; mask local R51 moved 448->444, continue closing -2). */
-            Func0048B030(lenLimitReg, matchPos, p->m_4, p->m_0, p->m_28,
+            /* B20R55: volatile matchPos read at call
+               (obj444 vs orig446; asm mov edx,[esp+0x2c]
+               matchPos slot reload + push edx at
+               0x48b4e4/e9 -- plain matchPos pushes the
+               slot direct, -1 per call site). */
+            Func0048B030(lenLimitReg,
+                         *(volatile unsigned int *)&matchPos,
+                         p->m_4, p->m_0, p->m_28,
                          p->m_14, p->m_18, p->m_30);
             goto advance;
         }
@@ -1418,8 +1450,14 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     {
         unsigned int *result;
         /* B20R53: cur arg reloaded from p->m_0 at second call too (obj443 vs orig446; asm mov edx,[esi] at 0x48b514 before push edx 0x48b51a for 0x48aeb0 call, same field reload R52 added at first call 0x48b4dd -- cur local register-resident misses it, -2 of the -3). */
+        /* B20R55: volatile matchPos read at second
+           call too (asm mov edx,[esp+0x34] matchPos
+           slot reload + push edx at 0x48b51b/20,
+           same -1 direct-slot-push gap as first
+           call; obj444 vs orig446). */
         result = Func0048AEB0(
-            lenLimitReg, matchPos, p->m_4, p->m_0, p->m_28,
+            lenLimitReg, *(volatile unsigned int *)&matchPos,
+            p->m_4, p->m_0, p->m_28,
             p->m_14, p->m_18, p->m_30,
             dist + count, len);
         count = (unsigned int)(result - dist);

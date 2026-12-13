@@ -1423,55 +1423,9 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        note below; orig edx=p for the whole selection,
        ecx=cachedLo, eax=dest, ebp/esi=offset,
        edi=remaining homed). */
-    CUnk0040E190 *pp = p;
-    /* B20R47: register cachedLo (orig ecx=cachedLo
-       cmp ecx,ebp, eax=dest; obj seats swapped
-       eax/ecx). Short-lived register claimant born
-       first, before node/dest2/remaining. */
-    /* B20R53: plain cachedLo, register hint dropped (orig mov ecx,[edx+0x18] short-lived cmp ecx,ebp operand, eax=dest next; CI +0x6 obj 42 vs orig 4a = register claimant seats cachedLo in eax, dest in ecx). Plain local in current plain-dest2/volatile-dest-read combo asks ecx for the cmp temp and eax for dest. */
-    int cachedLo = *(volatile int *)&pp->m_18;
-    /* B20R37: plain remaining, register hint dropped.
-       Orig prologue: mov ecx,[edx+0x18] cachedLo,
-       mov eax,[esp+0xc] dest, push ebx/ebp,
-       mov ebp,[esp+0x1c] offset-lo, cmp ecx,ebp,
-       push esi, mov esi,offset-hi, push edi,
-       mov edi,[esp+0x20] len, dest homed [esp+0x1c],
-       remaining homed in push-ecx slot [esp+0x10] --
-       remaining is edi homed around rep movs, never
-       ebp-seated. CI obj instead loads cachedLo into
-       eax / dest into ecx (+0x6/+0x9), ebp from disp
-       0x18 = len (+0x11), and pushes esi before the
-       cmp (+0x12): the register remaining claimant
-       (declared first) takes ebp, evicting offset-lo
-       and delaying the cmp past push esi. Plain
-       remaining was tried in older duplicated-call
-       combos, never with volatile cachedLo read +
-       volatile dest2 + remaining assigned after dest2
-       (R35/R36); dropping the hint should home
-       remaining in [esp+0x10] with edi reloads as
-       orig and free ebp for offset-lo/cmp order. */
-    /* B20R38: remaining declaration moved below node (see there) */
-    // B20R2: plain node, register hint dropped
-    // (obj 224 vs orig 228, need +4; seats
-    // node=eax/remaining=ebx/offset ebp+edi, mov
-    // edi,edi pad; orig node=ebx, remaining=edi
-    // homed [esp+0x10], offset ebp/esi, lea ecx
-    // pad). Register node was added pre-hoist
-    // (R10) and kept through every hoisted form;
-    // with register remaining declared first, a
-    // plain node is the untried claimant order
-    // for the ebx/edi seat flip + homing bytes.
-    // B20R4: register node with volatile
-    // remaining (volatile remaining B20R3;
-    // plain node B20R2 inert at 224 vs orig
-    // 228). Register node was only tried with
-    // plain/register remaining pre-hoist; with
-    // volatile remaining homing in its slot,
-    // node may claim ebx as orig.
-    /* B20R51: plain dest2 local born second, after cachedLo (CI +0x6 obj 42 vs orig 4a: cachedLo in eax, dest load gone after R50 dropped dest2; orig mov ecx,[edx+0x18] then mov eax,[esp+0xc] dest, dest homed back into its arg slot [esp+0x1c], reloaded edi at loop head). Plain (not volatile R5-R49) dest2 in current register-cachedLo/off combo asks eax=dest competing load so cachedLo takes ecx, and slot homing/update as orig. */
-    /* B20R52: volatile dest read, plain dest2 (orig mov ecx,[edx+0x18] then mov eax,[esp+0xc] dest; CI seats swapped eax/ecx, plain dest load hoists over volatile cachedLo read). Volatile dest read pins order after cachedLo; plain dest2 keeps slot homing. */
-    char *dest2 = *(char *volatile *)&dest;
+    /* B20R55: natural locals only (orig frame = one push ecx slot, dest mutated in its arg slot [esp+0x1c], remaining=edi homed [esp+0x10], node=ebx, offset ebp/esi from arg slots; pp/cachedLo-volatile/dest2 claimant stack inflated obj to 256 vs orig 228 after R52-R54). Layout structures kept: for(;;) break-block selection + do-while copy loop. */
     register CNode0040E190 *node;
+    int remaining = len;
     /* B20R39: register remaining, declared after node.
        Orig push order ebx(node), ebp(offset-lo, cmp
        ecx,ebp), esi(offset-hi), edi(len->remaining,
@@ -1657,10 +1611,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        joins). Orig ebp/esi load offset dwords
        directly from arg slots, sole local slot is
        push ecx. Back to whole register __int64 off. */
-    register __int64 off = offset;
-    /* B20R52: volatile remaining + plain newRem cache (orig edi=len homed push-ecx slot [esp+0x10], reloaded edi after rep movs, sub edi,edx stored back, js/test on same edi; CI ebp=len disp 0x18 at +0x11 and push esi before cmp at +0x12 = remaining claims ebp). Volatile remaining forces slot homing freeing ebp/esi for offset; cached curRem/newRem reads below avoid per-read reloads that regressed volatile remaining alone. */
-    volatile int remaining = len;
-    int newRem = len;
+    /* B20R55: offset param read directly (ebp/esi), plain remaining above */
     /* B20R16: volatile rem in the current flattened-
        selection/do-while combo (obj 223 vs orig 228,
        need +5; plain rem homes in esi through the walk
@@ -1798,9 +1749,8 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        selection branches, __allrem reloc at +0x73 vs
        orig join call +0x66) and selection loads through
        pp (orig edx=p, [edx+0x1c]/[edx+0x20]/[edx+0x4]). */
-    if (cachedLo == (int)off && /* B20R47: plain casts */
-        pp->m_1c == (int)(off >> 32) && off) {
-        node = pp->m_20;
+    if (*(__int64 *)&p->m_18 == offset && offset) {
+        node = p->m_20;
     } else {
     register __int64 pos = 0;
     node = pp->m_4;

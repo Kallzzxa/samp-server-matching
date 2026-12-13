@@ -492,9 +492,28 @@ int Func0047B180(void *amx, int *params)
        load/test order, values and shared pool-fail
        epilogue. */
     CVehiclePoolW51 *&vehiclePool = net->m_c;
-    if (!playerPool || !vehiclePool) {
-        return 0;
-    }
+    /* B20R55: pool guard as a positive block wrapping
+       the slot guards and bs body, trailing return 0
+       (R54 reference vehiclePool inert, same 4 regalloc
+       bytes obj playerPool=edx/vehiclePool=eax vs orig
+       ecx/edx; every prior dose kept the merged negative
+       early-return pool guard or sequential returns --
+       positive pool-only block with separate inner
+       returns never tried). Asm: mov ecx,[eax+8] /
+       test ecx / je 0x47b34f / mov edx,[eax+0xc] /
+       test edx / je 0x47b34f, where 0x47b34f is the
+       no-pops return-0 epilogue, while slot-guard
+       failures je 0x47b336 (pop edi/esi) and bs-scope
+       failure goes to the dtor epilogue -- exactly a
+       positive pool block falling through to a trailing
+       return 0, with inner separate returns keeping
+       their own epilogues. Pools stay live into the
+       positive block as ecx/edx slot bases
+       [ecx+eax*4+0x24de4] / [edx+ecx*4+0x2014] instead
+       of dying at a negative guard where vehiclePool
+       coalesces into the eax net. Load/test order,
+       values and bs scope unchanged. */
+    if (playerPool && vehiclePool) {
     // B20R10F: obj 491 vs orig 486 (+5 = one xor+mov16
     // reload) after the net-local dose.  The direct
     // guard casts each id twice (bound cmp + slot
@@ -793,6 +812,8 @@ int Func0047B180(void *amx, int *params)
                           (unsigned short)params[1], 2);
         return 1;
     }
+    }
+    return 0;
 }
 
 // 0x0047bb00 (SetPlayerInterior)

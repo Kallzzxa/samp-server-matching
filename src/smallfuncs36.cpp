@@ -1617,8 +1617,27 @@ static __forceinline void Init974D(void *est, void *volatile &result,
    reschedules their homing loads against the ebx
    claim in parameter order (est first). Mangling
    unchanged (register not mangled), EH/slots same. */
+/* B20R55: register hint on est restored, now alongside
+   the R54 register pExcept/pCatch params. R54 inert:
+   same +0xd rotation, obj mov edi,[ebp+0xc] / mov
+   esi,[ebp+8] ahead of orig mov ebx,ecx / mov
+   edi,[ebp+0xc] / mov esi,[ebp+8] / mov [ebp-0x20],ebx
+   / and dword [ebp-0x48],0 (asm func_004a974d.s).
+   Orig claims the three register homes in parameter
+   order: ebx=result(est, ecx) first, then edi=pCatch,
+   esi=pExcept. The est hint was only compiled in
+   B19R10 under volatile-flag + barrier layers and
+   dropped in R46, before plain flag (R43/R45),
+   initializer locals, noinline-drop (R51), flag
+   dependency on result (R52), y-on restore (R53) and
+   register pExcept/pCatch (R54); all three param
+   register hints together in this environment were
+   never compiled. Boosting est claims ebx at entry
+   ahead of the edi/esi homing loads. Mangling
+   unchanged (register not mangled, RAX kept);
+   EH/slots/values unchanged. */
 static void *Func004A974D(
-    void *volatile est, void *dummyEdx,
+    register void *volatile est, void *dummyEdx,
     register CExcept36 *pExcept,
     register void *pCatch, int a, void *b, void *c, int d)
 {

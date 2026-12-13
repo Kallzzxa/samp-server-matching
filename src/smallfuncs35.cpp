@@ -839,9 +839,18 @@ void CUnk00495280::Wrap(CPacket35 *packet)
                its live range to last claimant (ebp) while
                orig load ebp=[esi] between test ecx/jz is
                a schedulable hoist of the m_0 load. */
+            /* B20R55: asm evidence: orig push ebp at
+               player-block entry (+0x91) before lea
+               edx,[esp+0x14] buf arg; obj lea edx,
+               [esp+0x10] first (gm nested in if(m_4)
+               after the call, ebp save sunk past lea).
+               Gm declared uninitialized at player-block
+               entry, assigned inside if(m_4), so its
+               ebp save shrink-wraps to block entry. */
+            CGameMode35 *gm;
             player->Method004876A0(buf);
             if (m_4) {
-                CGameMode35 *gm = m_0;
+                gm = m_0;
                 if (gm) {
                     if (!m_4->Method0046BF30(packet->m_0) ||
                         !gm->Method0046EB60(packet->m_0)) {
@@ -1116,8 +1125,18 @@ void Func00497890(CArg00497890 *arg)
        (R43) forced add but plain pool pointer took ebx;
        pool reference (R37) gave lo=edi/hi=bx/pool=esi but
        folded +8. Combine mutated arg with pool reference. */
-    arg = (CArg00497890 *)((char *)arg + 8);
-    CId35 pid = *(CId35 *)arg;
+    /* B20R55: asm evidence: orig mov eax,arg/add
+       eax,8/push edi/mov edi,[eax] lo/mov bx,[eax+4]
+       hi, esi=pool after bs ctor. Mutated arg + pool
+       reference (R54) still gave mov esi,[eax+8] at
+       +0x24 (lo first claimant). Slicing copy from a
+       clone whose CId35 base sits at +8 materializes
+       the base adjustment add eax,8 while pid copy
+       keeps R35/R37 claimant order lo=edi/hi=bx with
+       pool reference bound after bs taking esi. */
+    struct CPad00497890 { int m_0; int m_4; };
+    struct CArgClone00497890 : CPad00497890, CId35 { };
+    CId35 pid = *(CArgClone00497890 *)arg;
     CBit35 bs;
     CPlayerPool35 &pool = *g_004FC438_35->m_8;
     unsigned short id = g_0051C18C_35->V57(pid);
@@ -3032,21 +3051,29 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
            and a9 before a7: scheduler reorders independent
            plain-temp loads. Register temps raise load
            priority in assignment order a6/a5/a7. */
-        register unsigned char t6;
-        register unsigned char t5;
-        register int t7;
-        register unsigned char t9;
-        register int t8;
-        t6 = a6;
-        t5 = a5;
-        t7 = a7;
-        m_c5[idx].m_cd = t6;
-        t9 = a9;
-        m_c5[idx].m_cc = t5;
-        t8 = a8;
-        m_c5[idx].m_d6 = t9;
-        m_c5[idx].m_ce = t7;
-        m_c5[idx].m_d2 = t8;
+        /* B20R55: asm evidence: orig loads al=a6,
+           dl=a5, ecx=a7, stores m_cd, al=a9, stores
+           m_cc, edx=a8, stores m_d6/m_ce/m_d2.
+           Register temps (R54) inert: obj still
+           dl=a6/al=a5 at +0xb9 and a9 load ahead of
+           a7 at +0xc0. Inline tail setter whose
+           parameters are declared in orig load order
+           (cd,cc,ce,d6,d2) makes cd the first byte
+           claimant (al), cc second (dl), ce ecx,
+           with stores in orig order cd/cc/d6/ce/d2
+           via the ebp element base. */
+        struct CTail0049DBB0 : CElem0049D770 {
+            void Set(unsigned char cd, unsigned char cc,
+                     int ce, unsigned char d6, int d2)
+            {
+                m_cd = cd;
+                m_cc = cc;
+                m_d6 = d6;
+                m_ce = ce;
+                m_d2 = d2;
+            }
+        };
+        ((CTail0049DBB0 *)&m_c5[idx])->Set(a6, a5, a7, a9, a8);
     }
     m_c1++;
 }

@@ -140,16 +140,27 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
            pointee stores cannot be eliminated and emit
            the same mov [reg+off],ecx sequence with the
            zero dying in caller-saved ecx, no ebx. */
+        /* B20R55: memset ctor body (R53 volatile stores
+           and R54 volatile else stores inert, obj 346 vs
+           orig 360). Orig ctor segment 0x46a5df-0x46a604:
+           test eax/jz null-check wrapper around the
+           inlined ctor, xor ecx,ecx, mov edx,eax, eight
+           zero stores [edx]..[edx+0x1c] in offset order,
+           mov esi,eax. Member-init-list and body-
+           assignment ctors store through this in eax
+           directly; the extra edx copy of the object
+           pointer as store base with the zero dying in
+           caller-saved ecx is the /Oi memset(this,0,0x20)
+           intrinsic expansion (destination copied to a
+           scratch register, eax preserved for the
+           mov esi,eax pPluginData assignment). A single
+           memset also emits all eight stores as one
+           block, none dead-store-eliminated despite
+           hModule/Load/Unload/Supports being overwritten
+           before any read, matching orig exactly. */
         __forceinline PluginDataLocal0046A5D0()
         {
-            *(HMODULE volatile *)&hModule = NULL;
-            *(DWORD volatile *)&dwSupportFlags = 0;
-            *(Load_t volatile *)&Load = NULL;
-            *(Unload_t volatile *)&Unload = NULL;
-            *(Supports_t volatile *)&Supports = NULL;
-            *(ProcessTick_t volatile *)&ProcessTick = NULL;
-            *(AmxLoad_t volatile *)&AmxLoad = NULL;
-            *(AmxUnload_t volatile *)&AmxUnload = NULL;
+            memset(this, 0, sizeof(*this));
         }
     };
     /* B20R47: volatile pointee (obj 341 vs orig 360,

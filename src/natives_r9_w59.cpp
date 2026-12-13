@@ -397,15 +397,26 @@ int Func0047EDF0(void *amx, register int *params)
                    home store is word mov [temp],di
                    (66 89 7c.., +1). uint t=v forces the
                    dword edi store; same 16 bits/slot. */
-                struct W16D53 {
+                /* B20R55: helper param widened to
+                   unsigned int. Asm: lea eax,temp/push
+                   eax/lea ecx,bs/mov [temp],edi FULL
+                   dword store (89 7c..). Obj +1 (293 vs
+                   292) under R54 uint objectid passed to
+                   ushort param: truncation keeps param
+                   home a word slot, store encodes 66 89
+                   (+1 prefix). Uint param (objectid
+                   already uint, di load/cmp di via
+                   getter trunc.) makes t=v a dword copy
+                   stored as mov [temp],edi. Same bits. */
+                struct W16D55 {
                     static __forceinline void
-                    Write(CBitW59 &b, unsigned short v)
+                    Write(CBitW59 &b, unsigned int v)
                     {
                         unsigned int t = v;
                         b.Method0044DF40((char *)&t, 16, 1);
                     }
                 };
-                W16D53::Write(bs, objectid);
+                W16D55::Write(bs, objectid);
                 g_004FC438->Send00493C10(g_sz004BE95C, &bs,
                                          playerid, 2);
                 return 1;
@@ -1044,17 +1055,26 @@ int Func0047F9D0(void *amx, register int *params)
         /* B20R54: value-first dst helper into wt54 slot.
            Asm: mov al,[esi+8] first claimant, lea
            ecx,temp second, mov [temp],al byte store. */
-        struct W8D54 {
+        /* B20R55: helper param order dst-first, value
+           second. Asm: mov al,[esi+8] FIRST claimant,
+           lea ecx,temp second, mov [temp],al. VC7.1
+           evaluates args right-to-left, so R54 value-
+           first evaluated dst first (lea eax,temp, value
+           dl; CI +0x5e 46/56, +0x65 4c/44, +0x68 51/50,
+           +0x79 44/54 inert). Dst-first puts value as
+           rightmost arg, evaluated first into al, dst
+           lea ecx second, mirroring orig claim order. */
+        struct W8D55 {
             static __forceinline char *
-            Write(unsigned char v, char *dst)
+            Write(char *dst, unsigned char v)
             {
                 *(unsigned char *)dst = v;
                 return dst;
             }
         };
         bs.Method0044DF40(
-            W8D54::Write((unsigned char)params[2],
-                         (char *)&wt54),
+            W8D55::Write((char *)&wt54,
+                         (unsigned char)params[2]),
             8, 1);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],

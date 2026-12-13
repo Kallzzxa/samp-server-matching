@@ -514,7 +514,8 @@ extern CSocketB5 g_004F6331;
 // stay credited.
 void __stdcall ProcessNetworkPacket(
                                     const volatile unsigned int binaryAddress,
-                                    const unsigned short port,
+                                    /* B20R55: register hint on the port parameter (obj 2991 vs orig 2989, +2; R54 length / R53 rakPeer hints inert, completing the parameter claimant set -- binaryAddress via ba, data R1, length R54, rakPeer R53 all tried, port itself never hinted, only via the removed portAlias). Orig loads port first of all parameters in the prologue: 0x45666b mov cx,word [esp+0x370] before rakPeer ebp / binaryAddress edi loads, stores cx to systemAddress slot [esp+0x1c] and the by-value copy, no spill slot. Hinting port mirrors that first-claimant seating and targets the 2B pad excess; mangling (register not mangled)/semantics/EH unchanged. */
+                                    register const unsigned short port,
                                     const char *data,
                                     /* B20R54: register hint on the length parameter (obj 2991 vs orig 2989, +2; R53 rakPeer hint inert, R52/R51/R48/R47 queue/i/packet/remote hints inert). Orig seats length in callee-saved edi with no spill slot across the Handle call and the whole unhandled-id check chain: 0x456a9d mov edi,[esp+0x388], cmp edi,8 / cmp edi,3 / cmp edi,2 / cmp edi,5 / cmp edi,0x190 through 0x456b53, push edi as Handle length arg. length is a parameter claimant never hinted (data R1, rakPeer R53, ba/port via aliases tried; R53 note overlooked length/port). Hinting it mirrors orig edi seating and targets the 2B pad excess; mangling/semantics/EH unchanged. */
                                     register const int length,

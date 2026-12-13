@@ -547,8 +547,16 @@ int Func004732A0(void *amx, int *params)
            mirrors orig's constant-first fld order for
            both tests. Semantics identical (!= is
            symmetric, including NaN). */
-        if (g_004B2700 != veh->m_1c ||
-            g_004B2700 != veh->m_20) {
+        /* B20R55: field-first zero checks. CI first diff
+           +0x4e: orig fld ds:0x4b2700 / fld [esi+0x1c],
+           obj fld [esi+0x1c] / fld ds:0x4b2700 -- the
+           B20R52 constant-first source emits field-first
+           (VC7.1 loads RHS first so LHS is ST0 for
+           fucompp). Matched twin 0x467860 writes
+           elem->m_1c != g_004B2700 and emits fld const /
+           fld [esi+0x1c] as orig here. Semantics same. */
+        if (veh->m_1c != g_004B2700 ||
+            veh->m_20 != g_004B2700) {
             // R9 fix4: angle through a reference alias to a
             // struct member (smallfuncs40 vehicle-sync angle
             // B19R5 shape: same m_1c/m_20 atan2 + 0/360
@@ -830,35 +838,25 @@ int Func004732A0(void *amx, int *params)
                the fused assign so it shares the angle
                slot, frame stays sub esp,8. Semantics
                identical. */
-            float a = (float)atan2(-veh->m_1c, veh->m_20) *
-                      g_004BB33C;
-            /* B20R47: non-compound adjust under the
-               R46 pack(1) frame + reference-alias layout
-               (obj 241 vs orig 237, jae disp be vs c2:
-               guard byte-exact, +4 excess in body; R46
-               pack-frame/aliases inert like R45 polarity
-               and R44 direct slot). Orig adjust: fst
-               [esp+4] / fcomp 0 / fld [esp+4] reload /
-               fnstsw / test ah,5 / jp second check;
-               fadd g_004BB338 mem on that stacked reload
-               jmping to the single shared fstp [esp+4];
-               fcomp 360 consuming the reload, fld
-               [esp+4] / fsub mem / shared fstp. Compound
-               +=/-= through the alias (current R46 form,
-               and B34W41 twin form on the unpacked frame)
-               makes VC7.1 materialise the alias lvalue
-               update with an extra 4-byte reload/store;
-               non-compound was only tried through the
-               alias on the unpacked frame (R35) or on
-               plain locals (R39-R42), never with the
-               pack(1) frame member alias now in place.
-               Value form angle = angle +/- 360 lets the
-               stacked reload feed fadd/fsub mem directly
-               as orig. Semantics identical. */
-            if ((angle = a) < g_004B2700) {
-                angle = angle + g_004BB338;
+            /* B20R55: twin-shaped angle block (matched
+               0x467860): separate assignment through the
+               alias, then plain compare, compound adjust.
+               Orig: fpatan/fmul/fst [esp+4] (no pop)/
+               fcomp 0/fld [esp+4]/fnstsw/test ah,5/jp,
+               fadd mem on the reload jmping to shared
+               fstp, fcomp 360 consuming reload, fld/fsub
+               mem/shared fstp. R54 named-local fused
+               (angle=a) and R47 separate+non-compound
+               both stayed 241 (+4 = one extra fld);
+               separate+compound through the volatile
+               pack(1) alias is the twin's exact form,
+               untried in this frame context. */
+            angle = (float)atan2(-veh->m_1c, veh->m_20) *
+                    g_004BB33C;
+            if (angle < g_004B2700) {
+                angle += g_004BB338;
             } else if (angle >= g_004BB338) {
-                angle = angle - g_004BB338;
+                angle -= g_004BB338;
             }
         } else {
             *cell = *(int *)&veh->m_92;

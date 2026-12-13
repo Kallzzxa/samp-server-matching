@@ -636,9 +636,29 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                [edi+4],ebx) to the i-slot spill at priority
                entry.  mtuSize is by-value, semantics
                unchanged; other arms keep literal i=0. */
+            i = 0; /* B20R55: literal i = 0 BEFORE the
+               Serialize call (obj 1582 vs orig 1595 after
+               harmful R54 j placement, reverted below;
+               1593 baseline -2). Orig 0x45e699-0x45e6b2:
+               ebx/edx = m_368 lo/hi, add ebx,eax, store lo,
+               mov ebx,0 (5 bytes), adc edx,ebx -- i's zero
+               materialises inside the 64-bit add because
+               carry is live, and ebx=0 then serves the
+               resend loop (cmp eax,ebx, mov [edi+4],ebx)
+               to the i-slot spill at priority entry. With
+               i = 0 after the Serialize statement (R32)
+               the zero is rematerialisable post-call, so
+               obj can emit adc edx,0 (3) + xor ebx,ebx (2)
+               = 5 vs orig mov+adc-reg = 7, exactly the -2.
+               Assigning before the call makes i live across
+               Serialize, forcing a callee-saved home whose
+               materialisation sinks into the adc as orig.
+               Literal form only: computed mtuSize-mtuSize
+               before the call was B20R12 in the old 1586
+               allocation, never literal-before-call in the
+               current near-exact allocation. Same value. */
             m_368 += m_1c.Serialize(bitStream,
                                     (mtuSize - 0x1c) * 8 - 1, 1);
-            i = 0; /* B20R32: literal zero AFTER Serialize -- orig mov ebx,0 sits between the m_368 low add and adc edx,ebx (0x45e6a5-0x45e6b2), not a computed mtuSize-mtuSize before the call */
             // B19R14: i = ackBits in the Serialize arm
             // only (R12 i=0-at-decl inert, obj 1586 vs
             // orig 1595, still no EBX zero/adc edx,0).
@@ -1166,25 +1186,13 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                guard/division zero materialisation
                away. Restoring the R45 placement
                recovers that ground toward 1593. */
-            /* B20R54: j = 0 BEFORE the m_318 add, now
-               combined with the R53 count > j guard
-               (obj 1593 vs orig 1595, -2; R52 reliable
-               form and R53 guard inert). Orig 0x45ea79-
-               0x45ea98: eax=packet->m_30, edx/ecx=
-               m_318[i] lo/hi, add edx,eax, mov edi,0
-               (5 bytes), adc ecx,edi, stores, cmp
-               [ecx+4],edi / jbe guard -- j's zero is
-               materialised inside the 64-bit add and
-               is the guard's compare operand. Current
-               j=0 after the add gives adc ecx,0 (3) +
-               xor edi,edi (2) = 5 vs orig mov+adc-reg
-               = 7, exactly the -2. R47 tried early j=0
-               under the plain count-test guard and
-               shrank (zero folded away); with count>j
-               the zero is a live compare operand, so
-               it must materialise across the add as
-               orig. Same values throughout. */
-            j = 0;
+            /* B20R55: R54 j = 0 before the m_318 add
+               reverted -- it shrank obj 1593 -> 1582 vs
+               orig 1595 (zero folded away at guard/
+               division, as in R47), so that axis is inert-
+               harmful and not repeated. j = 0 restored to
+               the R53 placement inside the plugin block
+               below, keeping the R53 count > j guard. */
             m_318[i] += packet->m_30;
             // B19R9: no plugin Size() guard (upstream);
             // orig mov edi,0 inside the m_318 adc
@@ -1234,7 +1242,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                    and makes j the live bound operand
                    orig compares against. j is 0 here,
                    semantics identical. */
-                /* B20R54: j zeroed before the m_318 add above (orig mov edi,0 in adc); no second zeroing here. */
+                j = 0; /* B20R55: restored R53 placement, see above */
                 /* B20R53: priority plugin guard spelled
                    count > j (obj 1593 vs orig 1595; R52
                    reliable default-store inert, R46

@@ -1802,8 +1802,25 @@ cip_ready: /* B20R45: MAIN joins here, code already added (see above) */
             if ((ucell)operand >= sizeof(cell)) {
                 cell *p = (cell *)(data + alt);
                 operand = (cell)((ucell)operand / sizeof(cell));
+                /* B20R55: volatile pri home-slot re-read inside FILL loop
+                   (obj 5172 vs orig 5176, -4; R53 PUSH_R and R54 CMPS
+                   hoisted data home-slot reads both inert, so data axis
+                   dead). Orig FILL loop reloads pri from its home slot
+                   every iteration: 0x402a80 mov [ecx],ebx / 0x402a82
+                   mov ebx,[esp+0x10] / add ecx,4 / dec eax / jnz -- the
+                   store through p may alias pri's slot (&pri taken at
+                   SYSREQ), so orig VC reloads. Source mentions plain
+                   register pri, letting obj keep ebx across iterations
+                   with no reload -- one 4-byte mov short. A volatile
+                   re-read of pri per iteration forces that home-slot
+                   load. Semantics identical: pri unwritten in loop
+                   (p points into data segment, not at pri; even if it
+                   did, volatile read returns current value as orig).
+                   Risk: obj already reloads here (inert, 5172 -- then
+                   PUSH_R loop is the missing reload) or load lands in
+                   a scratch reg with extra move (+8). */
                 while (operand-- != 0)
-                    *p++ = pri;
+                    *p++ = *(volatile cell *)&pri;
             }
             break;
         case OP_BOUNDS:

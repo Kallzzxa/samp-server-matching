@@ -3187,7 +3187,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            argument sequence should claim the missing
            seat (+2 push/pop). */
         /* B20R52: idw uninitialised here, assigned at ctor slot below (preloaded idw R42 + t11 R51 obj 175 vs orig 174, push ebp at +0x7; orig mov bx,word a7 late at in-place id build after ebx=a6 store). Late idw removes long-lived claimant spanning tail pushes while t11 keeps missing seat, aiming drop ebp push/pop. */
-        register unsigned short idw;
+        /* B20R55: plain idw in if branch only, register hint dropped (late idw R52, plain else-self R53, plain arg R54 all inert, obj 175 vs orig 174, +0x7 push ebp vs orig push esi). Orig word reuses low half of ebx=a6 (mov bx,word a7 / mov [edi+4],bx after mov [edi],ebx), no separate callee-saved seat for idw; register hint makes idw a distinct claimant alongside t11/idd/shuttle/vtable forcing ebp. Plain idw can coalesce into bx, dropping ebp push/pop; else register idw kept (si reuses esi there, spare seats). */ unsigned short idw;
         /* B20R25: a12 back to its volatile read at the
            last argument slot (t5 R24 overshot obj
            172 -> 175 vs orig 174 with ebp seated at

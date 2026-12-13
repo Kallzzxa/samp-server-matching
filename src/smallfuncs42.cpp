@@ -842,17 +842,9 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // frame (orig movzx edx,[m_2d53] per callback,
     // eax=[g] apart; R11 plain int id took eax and
     // merged the global reload into ecx, same size).
-    struct { int i; } id; /* B20R23: struct-int id
-       (obj 283 vs orig 282, +1; orig movzx edx,[m_2d53]
-       per callback with eax=[g] apart -- plain int id
-       and register int id2 in every bb/aa/p0/w frame
-       kept the extra byte, and struct-wrapping was
-       only ever applied to fr.v/w here, never to the
-       callback id locals; the struct claimant should
-       seat id in edx beside eax=[g] as struct idv did
-       in 0x48a4c0, dropping the merged-reload byte). */
-    id.i = m_2d53;
-    g421_004FC438->m_4->Method0046B480(id.i, aa, bb);
+    int id; /* B20R55: plain int id on current fr.c/register-id2 frame (orig movzx edx,[m_2d53] per callback, eax=[g] apart, no id slot traffic; obj 283 vs orig 282 +1, fr.c byte-view B20R54 inert -- struct id B20R23 predated bb-first decl-init/dword-reload/register-id2/fr.c frame and its slot claimant is the extra-byte candidate; plain int seats id in edx beside eax=[g], same value). */
+    id = m_2d53;
+    g421_004FC438->m_4->Method0046B480(id, aa, bb);
     // B19R3: p0 local declared after the first call
     // (orig mov eax,[g]; mov ecx,[eax]; test ecx;
     // call with ecx; direct member test+call
@@ -2219,7 +2211,8 @@ void CUnk00487A50::Wrap422(volatile float a)
     CSub422 *sub = m_30cf;
     if (sub != (CSub422 *)zero)
         sub->Method422_004884A0(ar);
-    if (m_2f95 != (unsigned char)zero && m_2f95 != 9) {
+    unsigned char f95 = m_2f95; /* B20R55: byte local loaded once (orig mov al,[esi+0x2f95]; cmp al,bl; je exit; cmp al,9; je exit -- one byte load feeding both compares, while m_30a7 below is a direct cmp byte [esi+0x30a7],bl memory compare; obj 372 vs orig 370 +2, unsigned bits B20R54 inert and every bits/t/store dose kept the double member access m_2f95!=0 && m_2f95!=9, whose second access is the extra claimant/load candidate; same checks/order). */
+    if (f95 != (unsigned char)zero && f95 != 9) {
         if (m_2d55 != zero) {
             Method422_004868A0();
             m_2d55 = zero;
@@ -3792,7 +3785,7 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
         CSubB423 *p4 = g->m_4;
         CSubA423 *p0 = g->m_0;
         if (p0 && p4) {
-            int tov16 = tov.s; /* B20R49: explicit widened tov16 born inside branch (orig test ebx/test ecx, movzx edx,[m_64], push edi inside branch, movzx edi,bp, push edi at both callbacks; obj 384 vs orig 382 +2 = extra push/pop pair, plain p0/p4 B20R48 and union tov B20R47 inert -- passing tov.s twice lets widening claimant be born at entry; a named int local initialized after both tests mirrors edi born after tests, shrink-wrapping push/pop edi inside branch; same ushort value). */
+            register int tov16 = tov.s; /* B20R55: register tov16 (orig test ebx/test ecx, movzx edx,[m_64], push edi inside branch, movzx edi,bp, push edi at both callbacks, pop edi inside branch; obj 384 vs orig 382 +2 extra push/pop pair, register union tov B20R54 inert -- plain tov16 B20R49 predated register-tov frame and is a slot claimant born at declaration; register hint seats tov16 in shrink-wrapped edi born after both tests, dropping the extra pair; same ushort value). */ /* B20R49: explicit widened tov16 born inside branch (orig test ebx/test ecx, movzx edx,[m_64], push edi inside branch, movzx edi,bp, push edi at both callbacks; obj 384 vs orig 382 +2 = extra push/pop pair, plain p0/p4 B20R48 and union tov B20R47 inert -- passing tov.s twice lets widening claimant be born at entry; a named int local initialized after both tests mirrors edi born after tests, shrink-wrapping push/pop edi inside branch; same ushort value). */
             p4->Method423_0046C640(m_64, tov16);
             p0->Method423_0046F150(m_64, tov16);
         }

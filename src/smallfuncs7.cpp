@@ -1488,12 +1488,12 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // vs orig two, named result+value is untried).
     /* B20R43: zero stores written before m_10f. Orig xor eax/add esp,0x10 cleanup BEFORE mov [esi+0x10f],edx, then lea/push &value, zero stores m_113/m_10b/m_117. R42 named value moved diff to +0x4a: obj stores m_10f ahead of add-esp cleanup. Writing zeros first materialises xor eax early and ties cleanup ahead of the m_10f store; plain field stores can still schedule m_10f before zero stores as orig. */
     /* B20R44: m_10f written before zero stores, as orig (add esp cleanup, mov [esi+0x10f],edx, lea/push &value, m_113/m_10b/m_117 zero stores); volatile m_10f pins it after the cleanup, plain zero stores can still sink past lea/push. */
-    register int zero = 0; /* B20R54: register zero. Orig xor eax/add esp,0x10 cleanup/mov [esi+0x10f],edx/lea ecx,[esp+8]/push ecx &value/zero stores m_113,m_10b,m_117 from EAX, then mov eax,[edi+0xc]=m_c clobbers it; CI +0x48 orig 33 xor eax vs obj 89 96 0f 01 (m_10f store before xor/cleanup) through R51 value-after-m_10f. Plain zero local (R53) is a stack claimant with no register pressure; a register zero claims EAX at this written point, so xor eax materialises before the m_10f store and the zero stores must emit before the m_c load reuses EAX, pinning cleanup/m_10f/lea-push/zero-store order as orig. */
+    /* B20R55: zero stores written before m_10f in current volatile set. Orig xor eax/add esp,0x10/mov [esi+0x10f],edx/lea ecx,[esp+8]/push ecx/zero stores m_113,m_10b,m_117; obj m_10f store before xor through R53/R54 zero local. R43 tried this pre-volatile aa/bb/cc+m_ff/m_103/m_107 (R47-R50); now those volatile stores pin preceding order, plain zero stores can sink past volatile m_10f and lea/push while xor materialises at written point before m_10f. */
+    node->m_113 = 0;
+    node->m_10b = 0;
+    node->m_117 = 0;
     node->m_10f = cc;
-    CPair00482F40 value(node, (int)m_c); /* B20R51: value constructed after m_10f, before zero stores. Orig xor eax/add esp,0x10/mov [esi+0x10f],edx/lea ecx,[esp+8]/push ecx &value/zero stores m_113/m_10b/m_117/mov eax,[edi+0xc]=m_c late; CI +0x48 orig 33 xor eax vs obj 8b 4f 0c mov ecx,[edi+0xc] - R45 value-before-m_10f hoists m_c load ahead of xor/cleanup/m_10f now that R50 volatile stores fixed earlier diffs. Declaring value at orig lea position pins construction after m_10f; plain zero stores can still interleave before m_c load. */
-    node->m_113 = zero;
-    node->m_10b = zero;
-    node->m_117 = zero;
+    CPair00482F40 value(node, (int)m_c); /* B20R51: value constructed after m_10f */
     // Round 4: value assigned after the zero stores and
     // passed by reference with &result as the out arg
     // (orig eax=m_c, lea/push &value, value stores right
@@ -3452,7 +3452,7 @@ Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B20R43: plain
        arg first and shrink-wrap the rest behind the
        guard, trimming the extra byte. Semantics same. */
     /* B20R42: plain node, register hint dropped in current claim set (obj 110 vs orig 109, prefix orig 56 push esi vs obj 8b mov: arg loaded into caller-saved reg before any push; orig push esi/mov esi,[esp+8]/test, ebx/ebp/edi pushes sunk behind guards). Register node since R38 through register-self R39 and shared-tail R41 inert; plain node last tried pre pos-before-base/cur-reuse/shared-tail. Dropping the hint may let node home in ESI naturally and shrink-wrap remaining pushes behind guard, trimming extra byte. */
-    CNode0040C470 *node = arg.m_0; /* B20R51: plain node init-declared from volatile arg.m_0, register hint dropped. Orig 56 push esi/8b742408 mov esi,[esp+8]/test esi/guards, ebx/ebp/edi sunk behind guards; obj 110 vs 109 prefix 8b arg caller-saved before any push through R50 register-node init-decl (inert). Plain node was only tried split-assign (R42) / pre-volatile-arg; register claim may rotate node off ESI, plain node live to key load should home in ESI naturally with push esi first, trimming extra byte. */
+    register CNode0040C470 *node = arg.m_0; /* B20R55: register node in current claim set (plain pp R53, register key R54, shared append tail). Orig 56 push esi/mov esi,[esp+8]=arg.m_0/test/guards, ebx/ebp/edi pushes sunk behind guards, esi reused as pp cursor; obj 110 vs 109 prefix 8b arg caller-saved before any push through plain node R51. Register node last tried pre-lim-removal/cur-reuse/mixed-shift/shared-tail (overshot then); now ESI is the only unclaimed callee-saved home at entry, hint should seat node there first and shrink-wrap remaining pushes. */
     /* B20R18: flat || guard, one shared early return
        (obj 110 vs orig 109, prefix +0x4 arg offset
        0x10 vs orig 0x8 -- obj pushes two extra

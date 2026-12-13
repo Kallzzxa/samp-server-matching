@@ -945,16 +945,25 @@ int Func0047B650(void *amx, CParams0047B650 *params)
        store, so dst=v through a const ushort& bound to the
        field should emit xor/mov ax + dword store into the
        volatile bs-4 home, +2/write back to orig size. */
+    /* B20R55: SetW returns unsigned short by value (R54 const-ref
+       dst=v inert, obj still -4: dst=v through the ref is movzx
+       eax,word [esi+4] per write, -2/write vs orig xor eax /
+       mov ax,[esi+4] then dword mov [bs-4],eax, xor edx /
+       mov dx,[esi+8] second write). A ushort return value is
+       materialised in eax exactly as orig (xor/mov ax, high
+       word zeroed by the xor), and assigning it to the volatile
+       int home wv is the plain dword store; no v home, no
+       truncation conversion. Return-ushort untried (R8 U16
+       returned int = movzx; R49/R53/R54 by-value/ref dst=v). */
     struct SetW0047B650 {
-        static __forceinline void Do(volatile int &dst,
-                                     const unsigned short &v)
+        static __forceinline unsigned short Do(unsigned short v)
         {
-            dst = v;
+            return v;
         }
     };
-    SetW0047B650::Do(wv, params->m_4);
+    wv = SetW0047B650::Do(params->m_4);
     bs.Write0047B650_0044DF40((char *)&w, 16, 1);
-    SetW0047B650::Do(wv, params->m_8);
+    wv = SetW0047B650::Do(params->m_8);
     bs.Write0047B650_0044DF40((char *)&w, 16, 1);
     /* B20R29: yr widened to a local 8-byte struct and the dead
        claimant dropped (layout axis: temp packs into 4-byte yr
@@ -1430,16 +1439,22 @@ int Func0047B730(void *amx, CParams0047B730 *params)
        the params field into an address-taken dword store,
        so dst=v through const ushort& should restore
        xor/mov ax + dword store, +2/write to orig size. */
+    /* B20R55: SetW returns unsigned short by value, twin of
+       47b650 (R54 const-ref dst=v inert, obj still -4: movzx
+       eax,word [esi+8] per write vs orig xor eax/mov ax,[esi+8]
+       then dword mov [bs-4],eax, xor edx/mov dx,[esi+c] second
+       write). Ushort return materialises xor/mov ax in eax,
+       volatile-int wv assignment is the dword store, +2/write
+       back to orig 213. */
     struct SetW0047B730 {
-        static __forceinline void Do(volatile int &dst,
-                                     const unsigned short &v)
+        static __forceinline unsigned short Do(unsigned short v)
         {
-            dst = v;
+            return v;
         }
     };
-    SetW0047B730::Do(wv, params->m_8);
+    wv = SetW0047B730::Do(params->m_8);
     bs.Write0047B730_0044DF40((char *)&w, 16, 1);
-    SetW0047B730::Do(wv, params->m_c);
+    wv = SetW0047B730::Do(params->m_c);
     bs.Write0047B730_0044DF40((char *)&w, 16, 1);
     // B18R5: no id local, par[2] inline at the Send
     // (id local + par alias R4 same size, diff; inline

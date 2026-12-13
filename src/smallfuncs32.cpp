@@ -1820,11 +1820,8 @@ int Func00470990(void *amx, register int *params) /* B20R54: register claimant s
     // reads R10/R11 formed the &p[1] register; orig
     // MOV AX,[EDI+4] / MOV DX,[EDI+4] reloads).
     /* B20R43: manual GetName tail, inline helper dropped (inline GetName in every prior dose, no-id R42 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig MOV AX,[EDI+4]/CMP AX,1000/JC lea-name, fallthrough XOR EBX, MOV EDX,g/MOVZX ECX,AX/MOV EAX,[EDX+8]/IMUL ECX,25/LEA EBX,[ECX+EAX+0x26d24] -- name=EBX born in this explicit branch, reusing sz register. Spelling the branch/index directly changes name live-range shape for allocator, grouping PUSH EBX/ESI/EDI, -2. Same value: m_26d24[id] or 0. */
-    if ((unsigned short)params[1] < 1000) {
-        name = g_004FC438->m_8->m_26d24[(unsigned short)params[1]];
-    } else {
-        name = 0;
-    }
+    name = (unsigned short)params[1] >= 1000 ? 0 : /* B20R55: inverted ternary name (manual if/else tail since R43 inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV). Orig MOV AX,[EDI+4]/CMP AX,1000/JC lea-name, fallthrough XOR EBX, JMP merge, LEA EBX,[ECX+EAX+0x26d24] -- false-branch-to-LEA polarity of >=1000 ? 0 : m_26d24[id], name=EBX born in ternary merge reusing len+1 register; if/else live-range shape rotates entry seats. Ternary should group PUSH EBX/ESI/EDI, -2. */
+        g_004FC438->m_8->m_26d24[(unsigned short)params[1]];
     /* B20R23: inet_ntoa result in a named register temp
        (inline Import call as Method arg in every prior dose;
        register name/sz/str/params, name-first, zero-init
@@ -2363,7 +2360,7 @@ int Func00473B70(void *amx, int *params)
 // of the EBX/ESI pushes; matched twin 0x00473d50
 // has plain params, so the allocator should group
 // PUSH ECX/EBX/ESI/EDI before MOV EDI,params).
-int Func00473C80(void *amx, register int *params) /* B20R54: register claimant swapped amx->params (register amx R53 faced same 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig amx never callee-saved: MOV EDX,[EBP+8] at Helper00403100 and again MOV EDX,[EBP+8]/PUSH EDX at tail; params=EDI whole function ([EDI] count, [EDI+4], [EDI+8]/[EDI+c], PUSH EDI tail). Register params is the true EDI entry claimant, plain amx reloads from slot, grouping PUSH ECX/EBX/ESI/EDI, -1. Register unmangled. */ /* B20R53: register amx first param claimant (register str R52 inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig PUSH ECX/EBX/ESI/EDI grouped before MOV EDI,params, EBX=len+1 born later at LEA, amx live entry-to-tail disjoint from len+1/str seats; register amx first claimant should seat EBX at entry grouping pushes, len+1 reuses EBX after amx Helper use, -1. Register unmangled. */
+int Func00473C80(register void *amx, register int *params) /* B20R55: register amx+params pair (register amx alone R53, register params alone R54 each inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV; pair never tried). Orig PUSH ECX/EBX/ESI/EDI grouped then MOV EDI,params; three callee-saved seats EBX/ESI/EDI = amx-or-len+1/str/params, amx live entry-to-tail disjoint from len+1 (dead after GetString, amx tail use after). Both register params as entry claimants beside register str should seat all three at entry grouping pushes, -1. Register unmangled. */ /* B20R54: register claimant swapped amx->params (register amx R53 faced same 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig amx never callee-saved: MOV EDX,[EBP+8] at Helper00403100 and again MOV EDX,[EBP+8]/PUSH EDX at tail; params=EDI whole function ([EDI] count, [EDI+4], [EDI+8]/[EDI+c], PUSH EDI tail). Register params is the true EDI entry claimant, plain amx reloads from slot, grouping PUSH ECX/EBX/ESI/EDI, -1. Register unmangled. */ /* B20R53: register amx first param claimant (register str R52 inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV). Orig PUSH ECX/EBX/ESI/EDI grouped before MOV EDI,params, EBX=len+1 born later at LEA, amx live entry-to-tail disjoint from len+1/str seats; register amx first claimant should seat EBX at entry grouping pushes, len+1 reuses EBX after amx Helper use, -1. Register unmangled. */
 {
     // Round 9: amx_StrParam macro-block extraction
     // (block-scoped cell/len, str from _alloca(len+1)
@@ -2913,10 +2910,10 @@ int Func004756B0(void *amx, register int *params) /* B20R43: register params in 
     // keeps PUSH EDI/pool load after CMP AX,1000).
     /* B20R36: two separate early returns; orig CMP AX,1000/PUSH EDI/short JNC cold, slot EDX test/short JNZ main, cold XOR EAX epilogue adjacent -- combined || sinks cold to end (long JNC +0x11, obj207 vs200) */
     /* B20R37: nested positive guard, goto main over adjacent cold return; orig CMP AX,1000/PUSH EDI/short JNC cold, pool EDI, slot EDX test/short JNZ main, cold XOR EAX epilogue between guard and main -- two early returns invert first test to JC over inline cold (+7, prefix +0x10) */
-    register CPlayerPool32 *pool; /* B20R54: register pool in current positive-&& guard/register-pid form (plain pool R45, positive guard R49, register pid R53 each faced same 207 vs orig 200, prefix +0x11 orig short JNC vs obj long cold sank; register pool only tried pre-positive-guard R40/R43). Orig PUSH ESI/MOV ESI,params/MOV AX,[ESI+4]/CMP AX,1000/PUSH EDI/short JNC adjacent cold, EDI=pool, slot EDX/short JNZ main, EDI reused for oid disjointly; register pool claimant should seat EDI at the CMP keeping cold adjacent with short jumps, -7. */ /* B20R45: plain pool in register-params form (plain pool R39 was plain-params, register pool R40/R43 + register params inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long). Orig PUSH ESI/MOV ESI,params/MOV AX,[ESI+4]/CMP AX,1000/PUSH EDI/short JNC cold, EDI=pool only after CMP, slot EDX/short JNZ main, EDI reused for oid; register pool is surplus entry claimant sinking cold, plain pool born after CMP should seat EDI there keeping cold adjacent, -7. */
-    /* B20R46: combined || early-return guard, main inline (goto cold/main since B18R5, plain pool R45 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long, cold sank). Orig CMP AX,1000/PUSH EDI/short JNC cold, EDI=pool, slot EDX/short JNZ main, cold XOR EAX epilogue adjacent between guard and main, ECX=g live into MOV ECX,[ECX+0x14]. One short-circuit early return should place the cold epilogue right after the guard with short jumps, -7. */
-    if ((unsigned short)params[1] < 1000 && /* B20R49: positive && guard, cold in else (combined || early-return R46/R47 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long, cold sank to end). Orig MOV AX,[ESI+4]/CMP AX,1000/PUSH EDI/short JNC adjacent cold, ECX=g/EDI=pool/MOVZX EDX,AX slot/TEST EDX/short JNZ main, cold POP EDI/XOR EAX/POP ESI/RET between guard and main, ECX=g live into MOV ECX,[ECX+0x14] -- positive test branching over adjacent cold, not negative early return; polarity flip should keep cold adjacent with short jumps, -7. */
-        (pool = g_004FC438->m_8)->m_24de4[(unsigned short)params[1]]) {
+    unsigned short id = (unsigned short)params[1]; /* B20R55: plain ushort id local decl-init before pool, used in guard/slot/create (direct params[1] casts since R47, register pool R54 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long cold sank). Orig MOV AX,[ESI+4] once at entry, CMP AX,1000/PUSH EDI/short JNC cold, MOVZX EDX,AX slot index, and PUSH EAX at create after vec stores -- AX=id live across guard+stores, never reloaded; direct casts reload/movzx at slot and create. Id local in current positive-&&/register-pool/register-pid shape should keep AX live, drop reloads, keep cold adjacent short jumps, -7. */
+    register CPlayerPool32 *pool;
+    if (id < 1000 &&
+        (pool = g_004FC438->m_8)->m_24de4[id]) {
     } else {
         return 0;
     }
@@ -2966,7 +2963,7 @@ int Func004756B0(void *amx, register int *params) /* B20R43: register params in 
     // assignment as the call argument should emit
     // load/push/store in orig order, +4.
     int oid = g_004FC438->m_14->Method00465460( /* B20R44: plain oid in register-params form (register oid R42 + register params R43 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long). Orig EDI=pool after CMP AX,1000 then EDI=oid disjoint reuse, cold adjacent short JNC/JNZ; register oid surplus claimant sinks cold, plain oid live across tail should reuse EDI naturally keeping cold adjacent, -7. (was B20R42: register oid (plain oid in every prior form, id-uninit R41/register pool R40 inert 207 vs orig 200, prefix +0x11 orig short JNC vs obj long, cold sank). Orig EDI=pool after CMP AX,1000 then EDI=oid reused across CMP DI tests and MOVZX EAX,DI epilogue; a register oid claimant disjoint from pool should seat EDI for both ranges and keep cold block adjacent with short JNC/JNZ, -7. */
-            (unsigned short)params[1], params[2], L.v1, L.v2, /* B20R47: create arg reads params[1] directly, see guard note; orig PUSH EAX with AX=id from entry load */
+            id, params[2], L.v1, L.v2, /* B20R55: create arg is id local (orig PUSH EAX, AX from entry load) */
             (int)(*(volatile void **)&amx = (void *)params[9]));
     // Round 7: pid local loaded after the oid tests
     // (orig CMP DI,0xffff / CMP DI,2000, then MOV

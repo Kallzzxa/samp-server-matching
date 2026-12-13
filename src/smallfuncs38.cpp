@@ -1865,12 +1865,21 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
                from bl; named useData/makeDataCopy bool
                locals B20R49/B20R50 both kept obj +3 =
                movzx ecx,cl in the loop body). */
+            /* B20R55: named unsigned char useData from the
+               single && expression, flag store tests useData
+               (orig mov bl,1/xor bl,bl materialization, test
+               bl,bl/setz cl for the Send arg, test bl,bl again
+               after Send for the flag store -- one byte value
+               in bl, condition never re-evaluated; inline
+               negated condition + re-test B20R51/B52 obj -1,
+               named byte with the uchar clone is untried) */
+            unsigned char useData =
+                ((unsigned char)a && !f.flag &&
+                 i + 1 == f.count);
             ((CReliability38B *)&m_33c[(*(unsigned int **)&broadcast)[i]].m_10)->Send(
                 data, bits, prio, rel, *(int *)&channel /* B20R42: dword channel slot */,
-                !((unsigned char)a && !f.flag &&
-                  i + 1 == f.count), m_c0c, time);
-            if ((unsigned char)a && !f.flag &&
-                i + 1 == f.count)
+                !useData, m_c0c, time);
+            if (useData)
                 f.flag = true;
         }
         if (rel == 8 || rel == 9 || rel == 10) {
@@ -2205,14 +2214,17 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
        increment stay inc al before bl caching). */
     unsigned char len =
         (unsigned char)strlen(f.name);
-    ++len; /* B20R54: prefix increment (orig strlen
-       loop sub eax,ecx / inc al / push 1 / mov bl,al;
-       postfix len++ with plain len B20R52 still obj
-       -1 = inc eax 1 byte vs inc al 2 bytes -- prefix
-       form has no old-value use, byte-width inc al) */
     f.c = 0xc;
     bs2.Write((char *)&f.c, 8, 1);
-    f.c = len; /* B20R50: len already unsigned char, byte store bl */
+    /* B20R55: ++len after the 0xc Write (orig strlen
+       loop sub eax,ecx / inc al / push 1 / mov bl,al,
+       len byte-width in bl across both Writes, movzx
+       edx,bl for Write2; incrementing before the Write
+       in every prior dose B20R46-R54 lets VC inc eax
+       while len is still the strlen result in eax,
+       obj -1 -- after the Write len must be cached in
+       callee-saved bl, so ++len is byte-width inc bl) */
+    f.c = ++len;
     bs2.Write((char *)&f.c, 8, 1);
     bs2.Write2(f.name, len); /* B20R50: movzx edx,bl promotion */
     /* B20R34: bsbits claimed before bsdata restored
@@ -2789,6 +2801,22 @@ void CRak38::Method00457A30(unsigned int a, unsigned int b)
     delete[] temp;
 }
 
+/* B20R55: drain helper for Receive, see call site. */
+static __forceinline void DrainList38(CList38 *list,
+                                      CQueue38 *queue,
+                                      void **pp)
+{
+    void *node = list->Head();
+    if (node) {
+        do {
+            *pp = *(void **)node;
+            list->Next();
+            node = list->Head();
+            queue->Push(pp);
+        } while (node);
+    }
+}
+
 // ---- 0x00457ca0 (Receive) ----
 void *CRak38::Method00457CA0()
 {
@@ -2932,21 +2960,15 @@ drain:
        overshot +30 duplicating body -- goto loop with
        next assigned to node after Push keeps one body
        and both Head sites) */
-    {
-        void *next;
-        node = list->Head();
-        if (!node)
-            goto drain_done54;
-    drain_body54:
-        p = *(void **)node;
-        list->Next();
-        next = list->Head();
-        queue->Push((void **)&p);
-        node = next;
-        if (node)
-            goto drain_body54;
-    drain_done54:;
-    }
+    /* B20R55: drain via __forceinline helper (orig two
+       Head sites: initial mov ecx,ebx/call Head/mov
+       edi,eax/test edi,jz skip, body p=*node, Next,
+       second Head before lea/push &p, mov edi,eax,
+       Push, test edi,jnz body; every in-function loop
+       shape B20R39-B54 merged to one Head site obj -12
+       or overshot -- a separate inlined helper body is
+       a different inlining/rotation context) */
+    DrainList38(list, queue, (void **)&p);
     /* B20R33: named size local (obj -2; orig Size()
        materializes eax -- mov eax,ecx / jmp over the
        wrap arm, then test eax,eax -- while the direct
