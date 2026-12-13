@@ -1126,3 +1126,49 @@ and MD5 are NOT in the binary; RakNet leftovers are SA-MP-modified
 (verbatim expectation 0). Honest ceiling unchanged: 94.09%
 functions but 79.39% bytes — 100% all-C++ is NOT near; the pool
 is dose/response + permuter territory outside those three levers.
+
+## Batch 20 round 4 (2026-12-13)
+
+15 workers over the whole 194-unit samp-server mismatch pool +
+upstream tracks (RakNetStatistics, LZMA, STL). CI 49067864620
+success (after fixing a modern-MSVC host-check cast in the new
+stl_inst.cpp, a VC7.1 ICE C1001 at its string::insert anchor,
+and LZMA 0x48aeb0 mangling after volatile-reference removal).
+Result: **+1 credited, zero unit losses** -- samp-server
+3218 -> **3219/3420 (94.12%, bytes 485266/610891 = 79.44%)**,
+total **3658/4923 (74.30%, bytes 62.85%)**; samp-npc 392/1373
+and announce 47/130 unchanged. EH funclets 175 -> 174/183.
+
+New match: 0x49aec0 string::insert(pos,count,ch) via real
+MSVC7.1 STL instantiation (new src/stl_inst.cpp, explicit
+instantiation of basic_string<char>; exact 277B). The STL
+lever is real: console.cpp/plugins.cpp already proved the
+Dinkumware headers + proven flags reproduce orig TU codegen.
+But the 6 map _Tree bodies (0x491870/0x491590/0x490520/
+0x4910c0/0x482a60/0x482b20) were MISSING SYM with no ?insert
+symbol in the obj at all -- member-pointer anchors + explicit
+instantiation of the derived map did not emit _Tree base
+members. Call-anchors through real calls added for round 5,
+plus a checker diagnostic printing _Tree symbols for
+stl_inst.cpp. vector<int>::insert 0x46a1c0 mangling corrected
+from CI similar (Viterator@12@, not _Vector_iterator).
+
+Upstream closures: openmultiplayer/RakNet also has NO
+RakNetStatistics.cpp (header only, newer layout); older
+upstream bodies use verbosity 0/1/2 + %s/RakString forms,
+not this binary's 1/2/4 + %u form -- StatisticsToString
+0x44f110 is not fetchable verbatim (mirror stays exact-size
+2341, sole cluster +0x380 after the after-kbits dose; load
+still sinks). LZMA SDK verbatim era (4.65/9.20) not fetched;
+forms reconstructed from orig asm, no match. SQLite
+statement-order forks (OP_OpenWrite enc-first, blob_open
+&&-swap, openStatTable store swap, sqlite3Update for-init
+swap; line count held 118686) did NOT flip the load-swap
+quartet -- diffs at same sites. amx_Exec hea-half dose
+overshot 5172 -> 5184 vs orig 5176 (reload+store, not the
+hoped register re-store) -- revert candidate next round.
+__based store dose on 0x496c30 compiled but inert (SIB
+still [esi+eax], plus a new +0x57 byte) -- SIB wall stands.
+0x401320 named-temp+pointer-member combo inert (SIB 06 vs
+30). Honest ceiling unchanged: 94.12% functions but 79.44%
+bytes -- 100% all-C++ is NOT near.

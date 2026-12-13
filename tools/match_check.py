@@ -1961,6 +1961,9 @@ def main():
                 # actual mangling when the units.csv guess is wrong.
                 token = sym.split("@@")[0].lstrip("?")
                 similar = [k for k in coff_funcs if token and token in k]
+                if not similar and src_rel.endswith("stl_inst.cpp"):
+                    similar = [k for k in coff_funcs
+                               if "_Tree" in k or "map@" in k][:8]
                 print(f"  [MISSING SYM] 0x{addr:08x} {sym} (similar: {similar[:8]})"
                       + (f"; {diag}" if diag else ""))
                 mismatches += 1

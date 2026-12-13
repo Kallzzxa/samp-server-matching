@@ -116,3 +116,19 @@ void StlInstAnchors(void **out)
     // body is tried below instead.
     out[6] = 0;
 }
+
+// Call-anchors: member-pointer anchors above did not emit
+// the map _Tree bodies in CI 49067864620 (no ?insert symbol
+// in the obj at all), so odr-use them through real calls on
+// a reference parameter.  Never called.
+void StlInstCallAnchors(CMapStrStl &m, CMapUintStl &u,
+                        const CMapStrStl::value_type &v,
+                        const CMapUintStl::value_type &w,
+                        const std::string &k)
+{
+    m.insert(v);
+    m.erase(m.begin());
+    m.lower_bound(k);
+    u.insert(w);
+    u.erase(u.begin());
+}
