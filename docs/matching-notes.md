@@ -1612,3 +1612,25 @@ progress; CI mismatch units 234. Yield at 48 focused workers
 (+3) comparable to 128-worker rounds (+2/+3) -- focused pool
 loses nothing. Honest ceiling: bytes 80.36%, 100% all-C++
 still NOT near; plateau, gains satuan/round.
+
+## Batch 20 round 13 (2026-12-13)
+
+48 workers over the 144 closest samp-server mismatches
+(max 4 per file; sqlite3.c excluded again for TU codegen
+coupling), feedback CI 49095125365. Three workers initially
+rate-limited (429) and were respawned; 149 dose patches
+applied over 60 files (5 cross-binary duplicate addresses
+skipped: their samp-server units were already matched, the
+mismatch lines belonged to announce/samp-npc). CI 49097172598
+failed host compile (int *[1] decay to int * in
+natives_r9_w49); cast fix, CI 49097339886 success:
+**+2 matched, zero losses** ([MATCH] lines 3761 -> 3763,
+announce 47 / samp-npc 392 unchanged). Gains, both natives:
+0x479080 (88B, register entry assigned inside the guard
+condition) and 0x47e980 (304B, named opool local pinning the
+m_14 load). matched.txt union: samp-server **3501/3740
+(93.61%, bytes 524949/652768 = 80.42%)**, total **3940/5243
+(75.15%, bytes 64.41%)**. Remaining pool: 239 by progress.
+Yield at 48 focused workers stays satuan/round (+3 -> +2);
+honest ceiling unchanged: bytes 80.42%, 100% all-C++ still
+NOT near, plateau phase.
