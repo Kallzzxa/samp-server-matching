@@ -488,15 +488,28 @@ void Func0046D2A0(register char **out, int *rem,
     // test edx,edx / jl strlen / test edx,edx / jle
     // done / nop / cmp [esi+eax*4],0 / je / inc /
     // cmp eax,edx / jl, as matched in 0x46d320).
-    if (prec < 0) {
+    // B19R7: arms swapped, bounded scan fallthrough
+    // first (R6 obj 128 vs orig 126: compiler merged
+    // the prec tests into jge, placed the strlen arm
+    // first with a lea pad, and coloured p=edx /
+    // prec=ecx / pad=ecx; orig bounded loop is the
+    // fallthrough -- test prec / jl strlen arm placed
+    // after it, second test prec / jle done from the
+    // while entry, nop pad, cmp [esi+eax*4],0 -- with
+    // p=ecx and prec/pad sharing edx).  Spelling the
+    // bounded arm as the prec>=0 fallthrough with a
+    // while-&& scan (distinct entry test from the
+    // prec<0 test, so both tests materialise) should
+    // reproduce orig block order and seat p in ecx
+    // ahead of the prec claimant in edx.  Expected
+    // 128 -> 126.
+    if (prec >= 0) {
+        while (n < prec && s[n])
+            n++;
+    } else {
         while (s[n++]) {
         }
         n--;
-    } else {
-        for (; n < prec; n++) {
-            if (!s[n])
-                break;
-        }
     }
     // B19R5: twin tail verbatim (see header).
     register int *r = rem;
@@ -887,8 +900,9 @@ int Func004715D0(void *amx, int *volatile params)
         // int locals home + reload as dwords; the
         // *(float*)& cast at the call should push the
         // reloaded register, not fld/fstp).
-        volatile int x = p[2];
-        volatile int y = p[3];
+        // B19R7: volatile int x/y locals dropped, the
+        // frame-struct members below take p[2]/p[3]
+        // directly (see B19R7 note at the struct).
         // B18R9: volatile z too (orig x->[esp+4] /
         // y->[esp] / z in edx pushed AND stored to the
         // params slot, fstp result into that slot;
@@ -910,9 +924,32 @@ int Func004715D0(void *amx, int *volatile params)
         // the params slot; int z alone was 110 in
         // B18R10 but that sat under volatile-float x/y
         // -- all-int cells untried).
+        // B19R7: x/y as int members of a frame-struct
+        // temp, y member first (R6 all-int cells
+        // collapsed obj 119 -> 101 vs orig 121: frame
+        // shrank to one slot, x/y/rr slot-shared and
+        // the success/fail tails merged; the dword
+        // push shape was right but the homing was
+        // lost).  An aggregate temp homes as orig's
+        // two frame slots (y at [esp] over the rr
+        // zero, x at [esp+4], stores in x-then-y
+        // order, dword reload pushes), restoring
+        // sub esp,8; z stays a plain int cell in edx.
+        // Early return of rr inside the guard targets
+        // orig's separate success tail (fstp result
+        // to the params slot, mov eax from there,
+        // add esp,8 / ret) instead of the merged
+        // fstp/mov [esp] tail R6 produced.
+        struct {
+            int y;
+            int x;
+        } c;
+        c.x = p[2];
+        c.y = p[3];
         int z = p[4];
-        rr = obj->Wrap(*(float *)&x, *(float *)&y,
+        rr = obj->Wrap(*(float *)&c.x, *(float *)&c.y,
                        *(float *)&z);
+        return *(int *)&rr;
         }
     }
     return *(int *)&rr;

@@ -1666,7 +1666,18 @@ int Func004708E0(void *amx, int *params)
     // plain name + member GetName + ip local obj 163
     // vs orig 166).  The hint may claim the EDI home
     // and its push placement.
-    register char *name;
+    // B19R7: plain name, register hint dropped
+    // (halving the R6 dose: combined || goto-fail
+    // overshot 163 -> 167 vs orig 166, first diff
+    // +0x10 orig 0f obj 57 push edi -- the register
+    // name claimant hoists push edi to entry, so
+    // the shared fail tail also pays pop edi, the
+    // +1.  Orig push edi only at the virtual call,
+    // fail tail pops esi only.  Plain name should
+    // seat edi late and drop the fail-tail pop,
+    // 167 -> 166, keeping the R6 shared-tail
+    // layout that gained the other +3).
+    char *name;
     CId24 id;
     g_004FC438->m_40->Method004708E0(&id, params[1]);
     // R7: name computed manually in the caller (orig

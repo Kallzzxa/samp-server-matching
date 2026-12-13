@@ -235,8 +235,20 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                        int addrIp, int addrPort,
                        CPlugins45 *plugins)
 {
+    // B19R7: full upstream GenerateDatagram mirror
+    // (ReliabilityLayer.cpp): ackBits volatile slot
+    // dropped -- upstream has no such local; the
+    // slot traffic is nextPacketBitLength (size
+    // below, now header+dataBitLength in both
+    // loops). Decl order packet/maxDataBitSize/
+    // nextPacketBitLength/i,messageHandlerIndex/
+    // isReliable/writeFalseToHeader/messagesSent.
+    // R6 partial mirror was inert obj 1590 vs orig
+    // 1595 (frame 0x28 vs 0x2c, no ebx zero); the
+    // remaining steered forms (ackBits, i = 0 in
+    // ACK arms, sent = 1, size without m_30) are
+    // what kept the allocation off upstream.
     CPacket45 *packet;
-    volatile int ackBits = 0;
     int maxBits;
     int size;
     unsigned int i, j;
@@ -337,27 +349,24 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     maxBits = mtuSize - 0x1c;
     if (m_484.Get())
         maxBits -= 8;
-    *isBuffered = 0;
     maxBits <<= 3;
+    *isBuffered = 0;
 
     if (currentTime > m_28) {
         if (m_1c.Size() > 0) {
             bitStream->Write1();
-            sent = 1;
+            sent++;
             m_368 += m_1c.Serialize(bitStream,
-                                    mtuSize * 8 - 0xe1, 1);
+                                    (mtuSize - 0x1c) * 8 - 1, 1);
             if (m_1c.Size() == 0)
                 m_28 = currentTime;
-            i = 0;
             needWrite0b = false;
         } else {
             m_28 = currentTime;
             needWrite0b = true;
-            i = 0;
         }
     } else {
         needWrite0b = true;
-        i = 0;
     }
     // Round 8: i = 0 in the priority for-init below, after
     // the resend loop.  Round 7 i = 0 before the resend
@@ -409,8 +418,8 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
         if (packet->m_28 > currentTime)
             break;
         packet = QueuePop45(&m_58, 0);
-        if (GetPacketSize(packet) + packet->m_30 +
-                bitStream->m_0 > maxBits) {
+        size = GetPacketSize(packet) + packet->m_30;
+        if (bitStream->m_0 + size > maxBits) {
             m_58.Insert(&packet, 0);
             // Orig jumps straight to the epilogue check here
             // (jmp +0x61e), skipping the priority queues; the
@@ -472,7 +481,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
         CQueue45 *q = &m_68[i];
         while (QueueSize45(q) != 0) {
             packet = QueuePop45(q, 0);
-            size = GetPacketSize(packet);
+            size = GetPacketSize(packet) + packet->m_30;
             if (m_38 != 0 &&
                 (packet->m_c == 6 || packet->m_c == 7) &&
                 packet->m_20 + m_38 < currentTime) {
@@ -481,7 +490,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                 m_728.Release(packet);
                 continue;
             }
-            if (size + bitStream->m_0 > maxBits) {
+            if (bitStream->m_0 + size > maxBits) {
                 q->Insert(&packet, 0);
                 break;
             }
@@ -515,7 +524,6 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
             packet->m_4 = m_6f8;
             sent++;
             if (reliable) {
-                ackBits += packet->m_30;
                 packet->m_28 = m_700 + currentTime;
                 packet->m_38 = m_450;
                 m_40.InsertSequenced(packet->m_0, &packet);

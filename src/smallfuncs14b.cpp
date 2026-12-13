@@ -211,12 +211,20 @@ void Func0046D320(register char **out, int *rem,
     // test, n=EAX through scan/clamp/pad-width; plain n
     // scheduled the xor/clamp differently, same size).
     register int n = 0;
-    // B19R6: body wrapped in if (s) with the *out store
-    // at the shared tail (orig je at +0x11 lands on the
-    // mov [ebx],edx store, not on the pops; obj R5
-    // early return jumped straight to the pops). The
-    // upstream %s helper stores *out unconditionally.
-    if (s) {
+    // B19R7: upstream Dinkumware %s null substitution
+    // (if(s) wrap R6 inert at 136 vs orig 125, first
+    // diff +0x11 orig=0x68 push imm32 / obj=0x71).
+    // Orig entry decodes as push ebx / mov ebx,out /
+    // mov edx,[ebx] / push edi / mov edi,s / test
+    // edi,edi / jne +5 / push "(null)" / pop edi --
+    // the push imm32 at exactly +0x11. So orig does
+    // not early-return or skip on null: it substitutes
+    // "(null)" and runs scan/copy/pad unconditionally,
+    // *out store at the shared tail. Expected entry
+    // bytes to align at +0x11 and branch layout to
+    // shrink 136 -> toward 125.
+    if (!s)
+        s = "(null)";
     // B18R3: scan limit is a FIFTH argument (precision,
     // caller Helper0046D320_40c in smallfuncs40.cpp passes
     // width, prec): orig mov ecx,[esp+0x1c] before the
@@ -307,7 +315,6 @@ void Func0046D320(register char **out, int *rem,
             *p++ = ' ';
         } while (pad > 0);
     }
-    } // B19R6: end if (s), shared *out store below
-    *out = p;
+    *out = p; // B19R7: unconditional store, see above
 }
 

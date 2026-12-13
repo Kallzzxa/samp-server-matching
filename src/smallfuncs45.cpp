@@ -443,22 +443,40 @@ static int Func00411CD0(const char *zMod,
                                       (24.0 * 60.0 * 60.0)) +
                                 rRounder);
         } else if (n == 5 && strcmp(z, "month") == 0) {
-            int x, y;
+            int x;
             // B18R10: revert R9 month y-once.  It
             // overshot obj 1757 -> 1749 vs orig 1757
             // (flat chain itself kept); the pre-R7
             // double-(int)r month form was size-exact,
             // so restore it as the base for the next
             // lever instead of stacking on -8.
+            // B19R7: register y-once, retry in the
+            // R6 register-z context (R6 obj same size
+            // 1757 but default block +0x1b late: ja
+            // disp at +0x4b and the 'l'-arm jne both
+            // overshoot by 27, and the month arm
+            // recomputes (int)r with a second ftol
+            // after computeJD while edi is claimed by
+            // the m_8 load; orig ftol once into edi,
+            // m_c += edi, m_8 via edx, mov [esp+0xc],
+            // edi before the fild compare).  Making
+            // the CSE explicit with a register y born
+            // before m_c += y gives y the live range
+            // that claims edi across the arm, drops
+            // the second ftol, and should pull the
+            // year arm/default block 27 bytes earlier
+            // toward orig.  The B18R9 plain y-once
+            // overshoot (-8) predates register z
+            // (B19R6) changing this arm's allocation.
             Helper00407A90_45(p);
-            p->m_c += (int)r;
+            register int y = (int)r;
+            p->m_c += y;
             x = p->m_c > 0 ? (p->m_c - 1) / 12
                            : (p->m_c - 12) / 12;
             p->m_8 += x;
             p->m_c -= x * 12;
             p->m_2a = 0;
             Helper004076B0_45(p);
-            y = (int)r;
             if (y != r)
                 p->m_0 += (__int64)((r - y) * 30.0 * 86400000.0 +
                                     rRounder);
@@ -538,7 +556,9 @@ struct CStrAccum45 {
     int m_10;                // mxAlloc
 };
 
-static void *Helper0041C720_45(CParse45 *p);     // sqlite3GetVdbe
+// B19R7: leading int parameter on the GetVdbe dummy
+// (sole caller is Func004402E0 below; see body note).
+static void *Helper0041C720_45(int rowidChng, CParse45 *p); // sqlite3GetVdbe
 extern void __fastcall Helper0040F330_45(CParse45 *p); // sqlite3MayAbort
 static int Helper00414DD0_45(void *v, int op, int a, int b, int c);
 // B18R4: reversed dummy parameter order for AddOp2/
@@ -728,7 +748,15 @@ __declspec(noinline) void Func004402E0(
     CColumn45 *pCol;
     int reg;
 
-    v = Helper0041C720_45(pParse);
+    // B19R7: rowidChng passed as the dummy's leading
+    // int argument (orig entry eax=rowidChng live at
+    // the GetVdbe call, edi=pParse, ebp=pTab, esi=
+    // regRowid; R6 obj eax=regOldRowid at the call,
+    // edi=pTab, pParse slot-resident with reloads,
+    // frame 0x34 vs orig 0x40).  The leading int
+    // claims eax for rowidChng so pParse is free to
+    // take its orig edi home ahead of pTab in ebp.
+    v = Helper0041C720_45(rowidChng, pParse);
     nCol = pTab->m_c;
 
     pCol = pTab->m_10;
@@ -1065,10 +1093,33 @@ static __declspec(noinline) int Helper00407580_45(const char *z,
 // real-body dummies regressed collectively; this single
 // dummy on the reverted 1652 base is untried.)
 extern void *Helper0041C720Create_45(void *db);
-static __declspec(noinline) void *Helper0041C720_45(CParse45 *p)
+// B19R7: shaped GetVdbe dummy with leading int
+// (R6 obj 1648 vs orig 1636, frame 0x34 vs 0x40;
+// entry eax=regOldRowid at the call, edi=pTab,
+// pParse never homed -- the single-parameter dummy
+// took p in eax/stack and stole the entry
+// allocation).  Orig convention is p=EDI with
+// eax=rowidChng live at the call and pTab=EBP /
+// regRowid=ESI homed around it.  The leading int
+// is consumed before the create call (eax seat,
+// dead after), and two register locals live across
+// the opaque call claim the ebx/esi callee-saved
+// seats ahead of p, leaving edi for p -- the same
+// dummy-side steering family as the R4/R5 AddOp
+// and temp-reg doses, applied to the one dummy
+// whose convention decides the whole entry.
+// Sole caller grep-verified: Func004402E0 only, so
+// no TU-mate (parseModifier) is perturbed.
+static int g_Sink45b;
+static __declspec(noinline) void *Helper0041C720_45(int rowidChng,
+                                                    CParse45 *p)
 {
+    register int a = rowidChng + p->m_50;
+    register int b = rowidChng + 1;
     if (!p->m_c)
         p->m_c = Helper0041C720Create_45(p->m_0);
+    Helper004078C0_45((CDate45 *)p->m_c);
+    g_Sink45b = a + b;
     return p->m_c;
 }
 static __declspec(noinline) int Helper00414DD0_45(void *v, int op,

@@ -120,18 +120,26 @@ char *Func00468C80(const char *s, const char *sub)
         }
         if (!*s)
             return 0;
+        // B19R7: inner loop in the matched announce
+        // stristr (0x401920) shape -- a single while
+        // whose condition rechecks s[q-sub] vs *q
+        // (first iteration is orig's recheck pair),
+        // q++ inside, return when *q exhausts. The
+        // R6 form stacked scan + separate recheck if
+        // + do-while/d local (triple helper-pair
+        // sites) and regressed 172 -> 189 vs orig
+        // 152; dropping c entirely overshot down to
+        // 132 (R5). Named c/first scan kept (orig
+        // CL/DL preserved across the visible helper),
+        // only the inner structure mirrors the twin.
+        // Expected 189 -> toward 152.
         const char *q = sub;
-        if ((char)Helper00468C60_19((unsigned char)*s) ==
-            (char)Helper00468C60_19((unsigned char)*sub)) {
-            char d;
-            do {
-                d = q[1];
-                q++;
-                if (!d)
-                    return (char *)s;
-            } while ((char)Helper00468C60_19(
-                         (unsigned char)q[s - sub]) ==
-                     (char)Helper00468C60_19(d));
+        while ((char)Helper00468C60_19(
+                   (unsigned char)s[q - sub]) ==
+               (char)Helper00468C60_19((unsigned char)*q)) {
+            q++;
+            if (!*q)
+                return (char *)s;
         }
         c = *++s;
         if (!c)
@@ -257,7 +265,19 @@ CObj004910C0 *CTree004910C0::Wrap(int a, int b, int c,
     try {
         m_alloc.construct(p, a, b, c, d, e);
     } catch (...) {
-        m_alloc.deallocate(p, 1);
+        // B19R7: half-dose -- construct member kept
+        // (its p parameter copy is orig's second temp
+        // [ebp-0x18] and its placement-construction
+        // scope the EH state byte 0->1 before the
+        // ctor), but catch deletes directly again.
+        // Full construct+deallocate R6 overshot to
+        // 129 vs orig 114 (same as R4 deallocate);
+        // direct placement + direct delete R5 was
+        // 107. Deallocate in the catch materialises
+        // this/m_alloc in the handler, which orig's
+        // ebx/edi saves-but-unused say it does not.
+        // Expected 129 -> ~114.
+        operator delete(p);
         throw;
     }
     return p;
@@ -423,11 +443,20 @@ struct CUnk0049B060 : CUnk0049B000 {
         // state transition, so no reset should be
         // emitted between free and stores. Body stores
         // m_4 then m_0 as orig.
-        __forceinline CPair0049B060(int a, int b) throw()
-        {
-            m_4 = b;
-            m_0 = a;
-        }
+        // B19R7: pair is POD again (no ctor), stores
+        // in the derived body below -- the one
+        // untried cell of the 2x2: POD pair + body
+        // stores was only paired with the nothrow
+        // temp dtor (R5, ~152, reset moved before
+        // the free), and the plain temp dtor (R6)
+        // only with the forceinline throw() pair
+        // ctor (153). A trivially destructible
+        // member is not EH-tracked and the body
+        // stores cannot throw, so with the plain
+        // dtor keeping state 0 through the temp
+        // free, the EH state -1 reset (8 bytes +
+        // 1 = whole 153 vs 144 gap) should be dead.
+        // Store order m_4 (m_2c) then m_0 (m_28).
     } m_28;
     // B19R3: ctor defined inline in the class
     // (noinline outlined definition + throw() pair
@@ -463,7 +492,9 @@ __declspec(noinline) CUnk0049B060::~CUnk0049B060()
 // emitted by VC7.1 (MISSING SYM in CI 49044350291,
 // no use in TU); back to outlined definition.
 __declspec(noinline) CUnk0049B060::CUnk0049B060(int a, int b)
-    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)), m_28(a, b)
+    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe))
 {
-    // B19R6: empty body, pair mem-init above.
+    // B19R7: POD pair stores in body (see pair above).
+    m_28.m_4 = b;
+    m_28.m_0 = a;
 }

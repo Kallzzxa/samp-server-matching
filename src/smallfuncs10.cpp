@@ -640,17 +640,28 @@ void CUnk00465EA0::Wrap(int id)
     // so EAX is the movzx index and ECX stays e as
     // base+this, deleting mov ecx,eax.  Expect 87 ->
     // ~93 with orig seats.
-    int pid = id;
+    // B19R7: R6 pid-first alias still obj 95 vs orig
+    // 93, prefix diff +0x10 orig inc esi / obj dec
+    // eax -- the pid copy reseated the loop arithmetic
+    // instead of claiming ESI.  Revert to the matched
+    // siblings' (0x00465e40/0x00465f00) exact decl
+    // order -- highest first, i second, id used
+    // directly with no alias copy -- keeping R6's
+    // guard + nested-&& + self-skip + id-first raw
+    // flag (that combination was never tried: R5
+    // sibling copy dropped the guard, 87; R6 added
+    // the pid alias on top).  Expect sibling seats
+    // (this/id/i/highest as orig) and -2 to 93.
     int highest = m_highest;
     unsigned short i = 0;
     if (highest >= 0) {
         do {
-            if (i != (unsigned short)pid && m_pp[i]) {
+            if (i != (unsigned short)id && m_pp[i]) {
                 CElem00465EA0 *e = m_pp2[i];
-                if (e && (unsigned short)pid < 1000 &&
-                    *(unsigned char *)((unsigned short)pid +
+                if (e && (unsigned short)id < 1000 &&
+                    *(unsigned char *)((unsigned short)id +
                                        (char *)e + 0x155)) {
-                    e->Helper(pid);
+                    e->Helper(id);
                 }
             }
         } while (++i <= highest);
@@ -978,10 +989,26 @@ static __forceinline bool Flag00463F80(
 // push ebx / mov ecx,eax (+2) for the call.  Flag and
 // identity dummies dropped: dummy-side steering on
 // the call, not the test, is the untried route.
+// B19R7: R6 two-param call dummy inert (obj 95 vs
+// orig 97, e still ECX, no mov).  Three-param shaped
+// dummy carrying the WHOLE bound+flag+call, with id
+// passed twice: arg1=e claims EAX (flag base), arg2=
+// id claims ECX as movzx ecx,bx (flag index), arg3=id
+// is a stack argument whose push ebx at the call site
+// is exactly orig's Helper argument push, leaving
+// the dummy body to materialise mov ecx,eax / call
+// with the argument already pushed (+2: push + mov).
+// Every two-param dummy let the allocator seat e in
+// ECX and delete both instructions; the duplicated
+// stack argument is the untried structural route.
+// Sole caller is Func00463F80 below (grep-verified).
 static __forceinline void Call00463F80(CElem00463F80 *e,
-                                       int id)
+                                       int id, int id2)
 {
-    e->Helper(id);
+    if ((unsigned short)id < 1024 &&
+        e->m_flag[(unsigned short)id]) {
+        e->Helper(id2);
+    }
 }
 
 void __stdcall Func00463F80(int id)
@@ -1069,15 +1096,13 @@ void __stdcall Func00463F80(int id)
                     (CElem00463F80 *)pool->m_pp2[
                         (unsigned short)i];
                 if (e) {
-                    // B19R6: member-subscript flag +
-                    // shaped call dummy, see
-                    // Call00463F80 above (orig e=EAX,
-                    // movzx ecx,bx, dl=[ecx+eax+
-                    // 0x14dd], push ebx, mov ecx,eax).
-                    if ((unsigned short)id < 1024 &&
-                        e->m_flag[(unsigned short)id]) {
-                        Call00463F80(e, id);
-                    }
+                    // B19R7: bound+flag+call inside
+                    // the three-param shaped dummy,
+                    // id passed twice (see dummy
+                    // above; orig e=EAX, movzx
+                    // ecx,bx, dl=[ecx+eax+0x14dd],
+                    // push ebx, mov ecx,eax, call).
+                    Call00463F80(e, id, id);
                 }
             }
         } while (++i != 1000);
@@ -1581,7 +1606,10 @@ struct CUnk004640F0 {
         return 0;
     }
     void Helper(unsigned short id);
-    int Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int a5);
+    // B19R7: volatile a3 (top-level volatile scalar
+    // param is unmangled -- no units.csv change).
+    int Wrap(unsigned short a1, unsigned short a2,
+             int volatile a3, int a4, int a5);
 };
 
 struct CPool004640F0 {
@@ -1619,7 +1647,8 @@ static __forceinline void *GetPe004640F0(CPool004640F0 *pool,
     return pool->Get(a2);
 }
 
-int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int a5)
+int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2,
+                       int volatile a3, int a4, int a5)
 {
     // Orig: esi=a1, edi=pool, dx=a2, eax=movzx a1; the pe
     // check is push ebx / movzx ebx,dx / push ebp /
@@ -1669,6 +1698,20 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
         // lea/imul pair (+3) the folded Set lacks.
         // The explicit form was only tried with
         // the pre-sibling adornments (obj 136).
+        // B19R7: R6 raw cursor same size, first diff
+        // still +0x51 (orig [esp+0x14] a3 load, obj
+        // [esp+0x18] a4 load first -- Set/SetInts/raw
+        // cursor all reschedule the int loads).  New
+        // route: a3 is a volatile parameter (above)
+        // and is materialised into a named temp x
+        // BEFORE the word store, so its volatile read
+        // mov edx,[esp+0x14] is pinned ahead of the
+        // plain a4/a5 loads and x claims EDX across
+        // the word store; the three stores then
+        // serialise a3/a4/a5 through EDX as orig
+        // (add eax,ecx / mov [eax+0x1008],edx / ...).
+        // Same size expected, +0x51 diff gone.
+        int x = a3;
         *(unsigned short *)((char *)this +
                             (a1 + 0x7d) * 0x21) = a2;
         // B19R6: int stores through a raw int* cursor
@@ -1686,7 +1729,7 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2, int a3, int a4, int
         // a3/a4/a5 order like matched sibling
         // 0x00464180.  Expect same size, +0x51 diff gone.
         int *p = (int *)((char *)this + a1 * 0x21);
-        p[0x402] = a3;
+        p[0x402] = x; /* B19R7: temp, see above */
         p[0x403] = a4;
         p[0x404] = a5;
         Helper00463FF0(a1);

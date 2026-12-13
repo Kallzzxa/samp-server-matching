@@ -116,6 +116,27 @@ struct RakNetStatistics {
                                    int verbosityLevel);
 };
 
+// B19R7: received-kbits product in a forceinline
+// helper (same size 2341, sole remaining diff +0x386:
+// orig mov [esp+0x78],ecx -- ecx=[esi+0x90]
+// reliableMessageDataBitsResent low, loaded at
+// +0x33c -- BEFORE fmul 0.001 of the received kbits,
+// obj fmul first, store after; the R6 messagesInQueue
+// hoist targeted the wrong value, edi=[esi+0x108] is
+// loaded before the store in both.  Const/hoist/
+// decl-order doses B18R14+B19R1/R2/R6 are exhausted
+// on this swap.  Across the inline boundary the
+// fmul tree enters the scheduler forest as a returned
+// value rather than a local initializer tree, which
+// should let the staging store schedule first as in
+// orig; sent kbits stays inline as the control.
+// Sole caller is the received-kbits local below; if
+// forceinline does not inline, size moves visibly).
+static __forceinline double Kbits0044F110(double bits, double inverse)
+{
+    return bits * inverse * 0.001;
+}
+
 void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
                                           char *buffer,
                                           int verbosityLevel)
@@ -585,7 +606,7 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         const unsigned int messagesInQueue =
             s->messagesInInternalOutputQueue;
         const double kbitsPerSecondReceived =
-            receivedBits * inverseElapsedTime * 0.001;
+            Kbits0044F110(receivedBits, inverseElapsedTime); // B19R7
         const double kbitsPerSecondSent =
             sentBits * inverseElapsedTime * 0.001;
         Helper0049F710(

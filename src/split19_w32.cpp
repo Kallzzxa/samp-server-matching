@@ -176,8 +176,21 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
             arr[i] = 5;
         } while (--i >= 5);
     }
+    // B19R7: second loop as an explicit goto loop
+    // (R6 array-reference arr obj 77 vs orig 71 but
+    // seats now exact -- ecx=arr, edx=p, eax=i, esi
+    // shrink-wrapped in loop 2; the only diff is
+    // loop 2 strength-reduced: obj mov esi,11 /
+    // sub esi,eax peeled before a jmp+lea pad, then
+    // store / dec eax / inc esi induction; orig
+    // recomputes mov esi,11 / sub esi,eax at the
+    // loop head every iteration, dec/cmp/jge head).
+    // A goto loop is not a structured loop for the
+    // induction-variable optimizer, so 11-i should
+    // recompute at the head as orig.  Predict -6
+    // toward orig 71.
     if (i >= 1) {
-        do {
+    loop2:;
             // B18R10: named v for 11-i (member fastcall +
             // guarded do-while R9 obj 77 vs orig 71; arr
             // took a callee-saved reg). Orig ecx=arr /
@@ -195,7 +208,8 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
             // wrapped esi for v, freeing ecx for arr
             // instead of a callee-saved arr.
             arr[i] = 11 - i;
-        } while (--i >= 1);
+        if (--i >= 1)
+            goto loop2;
     }
     // B19R6: tail store through arr again (orig
     // c7 04 81 .. [ecx+eax*4]=1 reuses ecx=arr, no

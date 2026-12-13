@@ -84,17 +84,18 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef)
     // edx=d, esi=avail, edi=tmp; flat R1-R3 exact size
     // with limit/d seats swapped only).
     unsigned int pos = p->m_4;
-    // B19R6: register limit + avail declared before d
-    // (orig ecx=limit / edx=d / esi=avail / ebx=pos;
-    // R5 flat exact size with limit/d seats swapped
-    // edx/ecx and avail in ecx, d-copy in esi.
-    // Declaration order pos/limit/avail/d plus the
-    // register hint on the longest-lived local should
-    // claim ecx for limit, edx for the short d phases
-    // and esi for avail, same ops/size).
-    register unsigned int limit = (unsigned int)-1 - pos;
-    unsigned int avail;
-    unsigned int d = p->m_18 - p->m_14;
+    // B19R7: d declared/loaded before limit, register
+    // avail between them (orig edx=m_18 first, ecx=
+    // limit, edx-=m_14, esi=avail, ebx=pos; R6 decl
+    // pos/register-limit/avail/d exact size with
+    // limit=edx/d=ecx/avail=ecx -- first-declared
+    // limit took edx.  Reversing decl order so d is
+    // declared first should seat d=edx and the later
+    // limit=ecx, register avail=esi, same ops/size).
+    unsigned int d = p->m_18;
+    register unsigned int avail;
+    unsigned int limit = (unsigned int)-1 - pos;
+    d -= p->m_14;
     if (d < limit) {
         limit = d;
     }
@@ -386,7 +387,17 @@ static __declspec(noinline) void Func0048B160(CUnk0048B160 *p);
 // here should restore mov eax,esi at all three tails,
 // +2 each.  Dummy copy only, not a unit; grep-verified
 // callers are the B160 copy + the three assigned skips).
-static __declspec(noinline) void Func0048AD70(CUnk0048AD70 &pRef);
+// B19R7: volatile pointer parameter for the AD70
+// dummy copy (reference param R6 still emitted no
+// mov eax,esi at the three skip tails, -2 each;
+// volatile-param lever pins the static convention
+// to eax=p as orig, cf. B160 plain-pointer dummy
+// whose tails do emit mov eax,esi.  Dummy copy
+// only, not a unit; grep-verified callers are the
+// anchor, the B160 copy and the three assigned
+// skips, all in this file).
+static __declspec(noinline) void Func0048AD70(
+    CUnk0048AD70 *volatile p);
 
 // Shaped anchor: first caller in TU, plain pointer argument so
 // the static convention for both helpers is tailored to eax=p
@@ -394,7 +405,7 @@ static __declspec(noinline) void Func0048AD70(CUnk0048AD70 &pRef);
 void AnchorLzma33Helpers(void *p, void *q)
 {
     Func0048B160((CUnk0048B160 *)((char *)p + *(int *)q));
-    Func0048AD70(*(CUnk0048AD70 *)((char *)q + *(int *)p));
+    Func0048AD70((CUnk0048AD70 *)((char *)q + *(int *)p));
 }
 
 // Local copies of the matched helpers (defined in
@@ -403,9 +414,10 @@ void AnchorLzma33Helpers(void *p, void *q)
 // copies are not unit-checked.
 extern void Helper0048AD40(void *p);
 extern void Helper0048A970(void *p);
-static __declspec(noinline) void Func0048AD70(CUnk0048AD70 &pRef)
+static __declspec(noinline) void Func0048AD70(
+    CUnk0048AD70 *volatile pArg)
 {
-    register CUnk0048AD70 *p = &pRef;
+    register CUnk0048AD70 *p = pArg;
     if (p->m_4 == 0xffffffffu) {
         Helper0048AD40(p);
     }
@@ -426,7 +438,7 @@ static __declspec(noinline) void Func0048B160(CUnk0048B160 *p)
     p->m_0 = buf + 1;
     p->m_4 = pos + 1;
     if (pos + 1 == p->m_8) {
-        Func0048AD70(*(CUnk0048AD70 *)p);
+        Func0048AD70((CUnk0048AD70 *)p);
     }
 }
 
@@ -487,77 +499,33 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             // should claim ebx for it and leave edi for
             // the crc/mask/pos chain, removing the copy
             // (-2) that the AD70 reference tail adds (+2)).
+            // B19R7: fused hash2 + hash-base load
+            // interleaved + mask as field operand, no
+            // crc/mask locals (orig edi=crc, eax=byte1,
+            // xor edx,edx/dh=data[2], ecx=m_24,
+            // eax^=edi, edi=m_2c, edx^=eax, and edx,edi,
+            // ebx=oldPos, edi=pos; R6 split crc/byte1 +
+            // crc-reused-as-mask exact size with
+            // crc/mask/oldPos=ebx, hash=edi, hashValue
+            // copy in ecx.  Upstream bt3 shape
+            // hash2=crc^byte1, hashValue=(data[2]<<8)^
+            // hash2, hashValue&=hashMask keeps hash2 in
+            // eax and lets the mask load take edi after
+            // the xor, freeing ebx for oldPos alone).
+            {
             register unsigned int oldPos;
             register unsigned int pos;
-            // B18R2: hash2 as unmasked copy, masked at
-            // the store (orig and eax,0x3ff after the
-            // main hash store), mask local loaded after
-            // the hash base (orig ecx=hash, edi=mask).
-            // B18R5: hash2/hash as separate locals, not
-            // mutated copies (orig edi=crc[m_0[0]] /
-            // eax=m_0[1] / xor edx,edx / dh=m_0[2] /
-            // ecx=m_24 / eax^=edi / edi=m_2c / edx^=eax
-            // / edx&=edi; B18R2-R4 copy-mutate forms
-            // still mismatched, obj 162 vs orig 163).
-            // B18R11: data pointer local for the byte
-            // loads (orig ecx=m_0 once, dl=[ecx] /
-            // eax=[ecx+1] / dh=[ecx+2], then ecx=m_24;
-            // repeated p->m_0 indexing B18R2-R10 obj
-            // 161 vs orig 163).
-            // B18R14: register data (orig ecx=m_0 for
-            // the byte loads, then ecx=m_24 hash base;
-            // plain data local B18R11-R13 obj 161 vs
-            // orig 163).
             register unsigned char *data = p->m_0;
-            // B19R3: split hash2 into crc/byte1 locals
-            // around the hash-base load and plain mask
-            // (orig edi=crc / eax=data[1] / xor edx,edx /
-            // dh=data[2] / ecx=m_24 / eax^=edi / edi=m_2c /
-            // edx^=eax / and edx,edi / ebx=oldPos / edi=pos;
-            // fused hash2 + register mask B18R10-B19R2 exact
-            // size but mask seated ebx and loaded before
-            // the byte2 xor, diff at +0x26.  Plain crc/mask
-            // are short sequential live ranges that should
-            // coalesce into edi with register pos, freeing
-            // ebx for oldPos).
-            // B19R5: register crcValue, plain hash base
-            // below (orig edi=crc -> edi=mask -> edi=pos,
-            // ecx=data -> ecx=hash, edx=hashValue,
-            // ebx=oldPos; R4 plain crc + register hash
-            // seated crc/mask/oldPos=ebx, hash=edi,
-            // hashValue=ecx, pos=edx, exact size.
-            // Register crc should claim edi first and
-            // mask/pos reuse it as each dies, plain hash
-            // takes ecx, hashValue edx).
-            register unsigned int crcValue = p->m_60[data[0]];
-            unsigned int byte1 = data[1];
+            unsigned int hash2Value =
+                p->m_60[data[0]] ^ data[1];
+            unsigned int *hash = p->m_24;
             unsigned int hashValue =
-                (unsigned int)data[2] << 8;
-            {
-                unsigned int *hash = p->m_24;
-                unsigned int hash2Value = crcValue ^ byte1;
-                // B19R4: reuse crcValue itself as the
-                // mask holder (orig edi=crc, eax^=edi,
-                // then edi=m_2c mask, and edx,edi;
-                // separate plain mask local R3 exact
-                // size but mask seated ebx and loaded
-                // before the byte2 xor, diff +0x1f/
-                // +0x26; register mask earlier also
-                // ebx.  Reassigning the crc local after
-                // hash2 is computed should coalesce
-                // mask into crc's edi seat, freeing
-                // ebx for oldPos, same ops/size).
-                crcValue = p->m_2c;
-                hashValue ^= hash2Value;
-                hashValue &= crcValue;
-                oldPos = hash[hashValue + 0x400];
-                // B18R7: register pos (orig edi=mask,
-                // then edi=pos for both hash stores,
-                // ebx=oldPos, ebp=avail; plain pos
-                // B18R5-R6 was 161 vs orig 163).
-                pos = p->m_4;
-                hash[hashValue + 0x400] = pos;
-                hash[hash2Value & 0x3ff] = pos;
+                ((unsigned int)data[2] << 8) ^ hash2Value;
+            hashValue &= p->m_2c;
+            oldPos = hash[hashValue + 0x400];
+            pos = p->m_4;
+            hash[hashValue + 0x400] = pos;
+            hash[hash2Value & 0x3ff] = pos;
                 Helper0048B7A0_0048B030(avail, oldPos, p->m_4, p->m_0,
                                         p->m_28, p->m_14, p->m_18, p->m_30);
             }
@@ -595,7 +563,7 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                 p->m_14++;
                 p->m_0++;
                 if (++p->m_4 == p->m_8) {
-                    Func0048AD70(*(CUnk0048AD70 *)p);
+                    Func0048AD70((CUnk0048AD70 *)p);
                 }
             }
         }
@@ -735,8 +703,17 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // the +6 volatile-count tail.  Register crc
             // claims edi, mask ebx, plain trio restores
             // the two copy movs).
-            hash2Value = p->m_60[data[0]] ^ data[1];
+            // B19R7: mask assigned before hash2 calc
+            // (orig ebx=mask->pos, edi=crc->hash2 copy,
+            // ebp=avail->oldPos, mov edi,eax + mov
+            // edx,eax copies; R6 mask-after-hash2 obj
+            // 206 vs orig 213 with crc=ebx, mask=edi
+            // and copies coalesced.  Mask live across
+            // the whole hash chain outranks crc for
+            // ebx, crc/hash2 take edi; scheduler is
+            // free to emit the crc load first as orig).
             mask = p->m_2c;
+            hash2Value = p->m_60[data[0]] ^ data[1];
             hash3Value =
                 hash2Value ^ ((unsigned int)data[2] << 8);
             hashValue =
@@ -797,7 +774,7 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                 p->m_14++;
                 p->m_0++;
                 if (++p->m_4 == p->m_8) {
-                    Func0048AD70(*(CUnk0048AD70 *)p);
+                    Func0048AD70((CUnk0048AD70 *)p);
                 }
             }
         }
@@ -877,8 +854,12 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             unsigned int hash2Value;
             unsigned int hash3Value;
             unsigned int hashValue;
-            register unsigned int mask;
+            // B19R7: pos declared before mask (orig
+            // ebx=pos, edi=crc->hash2 copy, ebp=mask->
+            // oldPos; R6 mask-before-pos obj 161 vs
+            // orig 171 with crc=ebp, mask=edi).
             register unsigned int pos;
+            register unsigned int mask;
             // B18R2: hash2/hash3 as unmasked copies,
             // masked at the stores (orig and edx,0xffff
             // / and edi,0x3ff after the main store).
@@ -927,9 +908,14 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // tail.  Register crc claims edi, mask ebp
             // freed for oldPos, plain trio restores
             // both copy movs).
+            // B19R7: pos assigned before hash2 calc,
+            // mask after it (pos live across the whole
+            // chain claims ebx first, crc/hash2 edi,
+            // short-lived mask ebp freed for oldPos;
+            // scheduler may still emit crc load first).
+            pos = p->m_4;
             hash2Value = p->m_60[data[0]] ^ data[1];
             mask = p->m_2c;
-            pos = p->m_4;
             // B19R4: copy-mutate hash3/hashValue with
             // explicit copy statements (orig edi=eax
             // hash2 copy / edx=eax hash3 copy / ecx=
@@ -995,7 +981,7 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                 p->m_14++;
                 p->m_0++;
                 if (++p->m_4 == p->m_8) {
-                    Func0048AD70(*(CUnk0048AD70 *)p);
+                    Func0048AD70((CUnk0048AD70 *)p);
                 }
             }
         }

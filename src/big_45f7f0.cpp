@@ -429,7 +429,19 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     if (!packet)
         return hasAcks;
 
-    for (;;) {
+    // B19R7: upstream loop shape verbatim
+    // (src/raknet ReliabilityLayer.cpp:
+    // while (internalPacket) { ... CONTINUE:
+    // internalPacket = Create...; }). Obj was
+    // for(;;) with a packet test at the bottom
+    // (nextPacket: deserialize / if (packet)
+    // continue / break) at 2610 vs orig 2613;
+    // the while-head test plus unconditional
+    // deserialize at the continue label is the
+    // untried upstream structure and should add
+    // the missing ~3 bytes (head test/jump)
+    // without touching body locals/EH scopes.
+    while (packet) {
         // R5: restore the R2 unconditional-local form (obj 2612
         // vs orig 2613). R3 inline expression: 2627; R4 Size()>0
         // guarded local: 2643 -- both stacked on the member
@@ -699,11 +711,8 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
             m_c.Push(&packet);
         }
 
-    nextPacket:
+    nextPacket: // B19R7: upstream CONTINUE label
         packet = DeserializePacket(&bs, time);
-        if (packet)
-            continue;
-        break;
 
     freePacket:
         Func004A1368(packet->m_34);

@@ -325,8 +325,15 @@ int Wrap004061F0(void *a, CArg004061F0 *volatile p)
     // local=0 stored after the three pushes, before the
     // call; the separate local=0 assignment + member
     // dummy body obj 69 vs 61).
+    // B19R7: register addr loaded before local declared
+    // (orig ecx=p/mov edx,[ecx+4] at +0x5 ahead of lea
+    // &p; inline p->m_4 in free-callee call obj lea
+    // eax,&p first, same size -- named register addr
+    // was only tried in member-callee form, forcing the
+    // edx load ahead of the lea here).
+    register int addr = p->m_4;
     int local = 0;
-    if (!Helper00403100(a, p->m_4, (int *)&p)) {
+    if (!Helper00403100(a, addr, (int *)&p)) {
         Helper004031D0(p, (int *)&local);
     }
     return local;
@@ -1100,7 +1107,12 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
 {
     // Round 6: node declared before m_c++ (orig esi=m_c/inc/store
     // then esi=node; bare m_c++ used ECX as the temp).
-    CNode00482F40 *node;
+    // B19R7: nid declared before node, node init-declared
+    // at operator new below (orig mov esi,[edi+0xc]/inc
+    // esi/push 0x11b/mov [edi+0xc],esi; node-first +
+    // register nid R6 inert same diffs +0x8..+0xc --
+    // first-declared register local should claim ESI,
+    // the home node later reuses).
     // B19R6: register nid for the id increment (orig
     // mov esi,[edi+0xc]/inc esi/push 0x11b/mov [edi+0xc],
     // esi, then esi=node after operator new; bare m_c++
@@ -1109,7 +1121,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // ESI, the first callee-saved home node later takes).
     register int nid = m_c + 1;
     m_c = nid;
-    node = (CNode00482F40 *)operator new(0x11b);
+    CNode00482F40 *node = (CNode00482F40 *)operator new(0x11b);
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
     // value.m_4 assigned between them (orig lea/push &value
@@ -1478,10 +1490,15 @@ struct CObj00475D30 {
 // the R4 lever should seat ecx=obj/edx=w at both
 // success-tail calls and trim the extra 2 bytes).
 // CObj00475D30 is used only by Wrap00475D30 below.
+// B19R7: dummy body escalated to a loop consuming id
+// in DX and this across iterations (orig push esi at
+// +0x7, obj 100 vs 98; R6 if-body dummy inert at same
+// size/diff -- a loop-shaped callee claims DX/ECX
+// harder at both success-tail call sites).
 __declspec(noinline) void CObj00475D30::Helper(unsigned short id)
 {
-    if (id < 1000 && this) {
-        m_0 = (unsigned char)id;
+    for (unsigned short i = 0; i < id; i++) {
+        m_0 = (unsigned char)(m_0 + i);
     }
 }
 
@@ -1692,6 +1709,21 @@ struct CUnk00453A50 {
 // dx=b reloaded, loop head behind the 7-byte align pad;
 // plain a with the aa local came up 1 byte short, obj 102
 // vs 103 -- mangling unchanged, top-level volatile drops).
+// B19R7: shaped dummy Helper body (sole caller Wrap
+// below; orig loop head behind 7-byte align pad, obj
+// 102 vs 103 pad 1 short through every decl/register
+// dose R3-R6 -- dummy-side claim set is the untried
+// lever, per R4 0x436170; body consumes this + id
+// fields so call setup keeps edx=a/dx=b reloads).
+extern CObj00453A50 *Helper00453A50Sink(void *self, int a,
+                                        unsigned short b, int c,
+                                        int d);
+__declspec(noinline) CObj00453A50 *
+CUnk00453A50::Helper(CId00453A50 id, int a, int b)
+{
+    return Helper00453A50Sink(this, id.m_0, id.m_w4, a, b);
+}
+
 void *CUnk00453A50::Wrap(volatile int a, volatile unsigned short b)
 {
     // Orig: id temp at esp (mov eax,esp), no EBP frame, loop
@@ -2131,14 +2163,28 @@ CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
             // folded to a direct slot load -- the copy-
             // assignment operator through cast pointers
             // should materialise lea &local).
-            *(CIter004909D0 *)&result[0] = *(CIter004909D0 *)&it;
+            // B19R7: revert R6 pointer-cast assignment
+            // (obj 89 vs 103, hurt from 101) to memcpy
+            // with a VOLATILE src pointer local (orig
+            // lea eax,&it/mov edx,[eax]/mov eax,sret/
+            // pop edi/mov [eax],edx; memcpy+register
+            // src+volatile result obj 101 vs 103, lea
+            // folded -- volatile src forces lea+reload
+            // of &it for the missing 2 bytes).
+            CIter004909D0 *volatile src =
+                (CIter004909D0 *)&it;
+            memcpy((void *)&result[0], src, sizeof(CIter004909D0));
             return result[0];
         }
     }
     volatile CIter004909D0 e(m_4);
     // B19R6: same pointer-cast assignment on the end
     // path (see above).
-    *(CIter004909D0 *)&result[0] = *(CIter004909D0 *)&e;
+    // B19R7: same volatile-src memcpy on end path.
+    {
+        CIter004909D0 *volatile src = (CIter004909D0 *)&e;
+        memcpy((void *)&result[0], src, sizeof(CIter004909D0));
+    }
     return result[0];
 }
 
@@ -2714,7 +2760,12 @@ void CUnk0040C470::Insert(CArg0040C470 arg, ...)
                 // ebp=*pp, cmp [ebp+4],ebx, ebp=m_0 reloaded
                 // at the loop bottom; direct (*pp)->m_4
                 // overshot, obj 114 vs 109).
-                CNode0040C470 *cur = *pp;
+                // B19R7: register cur (orig ebp=*pp/cmp
+                // [ebp+4],ebx, 6-byte align pad at shift
+                // head; plain cur + register key/base/pp/
+                // pos/i obj 108 vs 109 pad 1 short -- cur
+                // is the last unhinted callee-saved home).
+                register CNode0040C470 *cur = *pp;
                 if (cur->m_4 > key) {
                     goto insert;
                 }
@@ -3475,6 +3526,15 @@ static __declspec(noinline) int Func00416450(register void *pName,
     // as the third callee-saved home).
     i = Helper0040EF20(db2, (char *)zName); /* B19R6: i declared first above */
     Helper00408130_7b(db2, zName);
+    // B19R7: single __assume(db2) AFTER DbFree (orig
+    // push ebx/esi/edi, edi=i across DbFree, mov
+    // eax,edi; R6 register-i-first + volatile db obj
+    // 36 vs 38 push/pop edi missing -- post-call assume
+    // keeps db2 live in EBX across the call so i cannot
+    // reuse a dead saved reg and must claim EDI; the
+    // pre-params __assume PAIR was the proven form
+    // tried, single post-call is untried).
+    __assume(db2 != 0);
     // Round 9: __assume keeps db2/zName live across DbFree
     // (orig push ebx/esi/edi, ebx=db, esi=zName, edi=i,
     // mov eax,edi; without it i reused a dead saved
@@ -3798,7 +3858,17 @@ int Wrap004A6AFB(volatile int a, unsigned char b)
     // +0xd/+0xe/+0xf -- the else arm written second but
     // reached by fallthrough should keep dosmaperr inline
     // ahead of the shared or eax,-1).
-    if (result != -1) {
+    // B19R7: guard early-return twin (orig cmp eax,-1/
+    // jne +0x11 to test block, fallthrough dosmaperr +
+    // or eax,-1/ret inline, stores jmp back to it, xor
+    // return-0 last; R6 if/else shared trailing obj je
+    // +0x26 at +0xd same size -- guard form emits jne
+    // polarity and twin return -1 suffixes cross-jump).
+    if (result == -1) {
+        Helper004A5FAD(Import004A6AFC());
+        return -1;
+    }
+    {
     // Batch 18 R2: unsigned-char casts (orig test al,1 and
     // test byte ptr [esp+8],2; int tests emitted dword
     // forms under optimize("s")).
@@ -3842,8 +3912,6 @@ int Wrap004A6AFB(volatile int a, unsigned char b)
     p = Helper004A5FA4();
     *p = 5;
     }
-    } else {
-        Helper004A5FAD(Import004A6AFC());
     }
     return -1;
 }

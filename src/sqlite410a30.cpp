@@ -92,8 +92,17 @@ static int Helper00410990_37C(const char *z, int len)
 // copy, never in this split TU. COORDINATOR units.csv:
 // ?Func00410A30_37C@@YAHPBDPAH@Z ->
 // ?Func00410A30_37C@@YAHQBDPAH@Z
+// B19R7: plain z parameter, volatile dropped
+// (R6 true-upstream types + volatile z overshot
+// 1694 -> 1810 vs orig 1710: with no zz alias every
+// z[i] read reloads the volatile pointer slot.
+// Upstream sqlite3GetToken is plain
+// const unsigned char *z; plain parameter should
+// seat z=ebx once and drop ~100 bytes of reloads
+// toward orig).  COORDINATOR units.csv:
+// samp-server,0x00410a30,?Func00410A30_37C@@YAHPBEPAH@Z,src/sqlite410a30.cpp,/Ob1
 static int Func00410A30_37C(
-    const unsigned char *volatile z, int *token)
+    const unsigned char *z, int *token)
 {
     // B19R4: body restored to upstream sqlite3GetToken
     // shape (src/sqlite/sqlite3.c, whose keywordCode

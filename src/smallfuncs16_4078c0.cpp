@@ -67,6 +67,40 @@ void Func004078C0(register CUnk004078C0 *p)
     // and p ebx, and the tail merged m_28 ahead of the cmp:
     // f declared in the main path only, tail as explicit
     // goto so both year/m_28 store pairs stay duplicated.
+    // B19R7: R6 volatile-month read hit exact size
+    // (281 -> 287 = orig) but first diff is +0x0:
+    // orig push ecx / push ebp / mov ebp,[esp+0xc]
+    // (one dword local slot, p seated ebp at entry),
+    // obj mov eax,[esp+0x4] (p loaded caller-saved
+    // first, frame/seats decided later).  Every
+    // register-hint/alias/decl-order steering form
+    // so far kept scattered initializer declarations
+    // (register b/d/f born mid-body), which boosts
+    // their allocation priority over p and defers
+    // the frame.  Upstream computeYMD declares all
+    // its ints in one block at the top, plain, and
+    // assigns in the body; mirror that exactly
+    // (days/a/b/d/f/x1/month plain, no register
+    // hints; c stays the arg-slot reference alias,
+    // the one proven home).  Also upstream X1
+    // shape: f = (int)((b-d) * k) inline (no e
+    // local), x1 = (int)(f * k2), D = b - x1 - d,
+    // matching orig slot traffic (b-d stored for
+    // fild, f stored for fild, x1 in eax subbed).
+    // Expected: prologue flips to push ecx/push
+    // ebp/mov ebp,arg with p=ebp, f=ebx, b=esi,
+    // d=edi, size stays ~287 (volatile-month tail
+    // lever kept).  Risk: plain top-declared locals
+    // home differently and size drifts +-6, or
+    // seats stay swapped (then decl order is inert
+    // and the prologue is a scheduling wall).
+    int days;
+    int a;
+    int b;
+    int d;
+    int f;
+    int x1;
+    int month;
     if (p->m_28) {
         return;
     }
@@ -77,13 +111,13 @@ void Func004078C0(register CUnk004078C0 *p)
         p->m_28 = 1;
         return;
     }
-    int days = (int)((p->m_0 + 43200000) / 86400000);
-    int a = (int)(((double)days - g_004B6A50) * g_004B6A48);
+    days = (int)((p->m_0 + 43200000) / 86400000);
+    a = (int)(((double)days - g_004B6A50) * g_004B6A48);
     // Round 10: register b/d beside register f (orig
     // esi=b, edi=d, ebx=f, ebp=p; only f hinted seated
     // b/d elsewhere at the same size).  Predict same
     // size, seats flip to esi/edi.
-    register int b = days + a - a / 4 + 1525;
+    b = days + a - a / 4 + 1525; // B19R7: plain, top-declared
     // Round 11: c a plain reference alias of p's dead arg
     // slot (orig c homed [esp+0x18] = p slot, single
     // reload mov eax,[esp+0x10] after pop edi/esi before
@@ -98,14 +132,15 @@ void Func004078C0(register CUnk004078C0 *p)
     // pop edi/esi before the month cmp; the volatile alias
     // forced per-branch reloads, obj 293 vs orig 287).  The
     // allocator should reuse the dead arg slot for plain c.
-    register int d = c * 36525 / 100;
-    int e = b - d;
-    register int f = (int)((double)e * g_004B6A30);
-    p->m_10 = b - (int)((double)f * g_004B6A28) - d;
+    d = c * 36525 / 100; // B19R7: plain, top-declared
+    // B19R7: upstream X1 shape (see decl block).
+    f = (int)((double)(b - d) * g_004B6A30);
+    x1 = (int)((double)f * g_004B6A28);
+    p->m_10 = b - x1 - d;
     // Batch 18 R2: ternary month (orig cmp ebx,0xe / lea
     // eax,[ebx-1] / jl / lea eax,[ebx-0xd] -- both leas
     // materialized; if-form sank one lea).
-    int month = f < 14 ? f - 1 : f - 13;
+    month = f < 14 ? f - 1 : f - 13; // B19R7: top-declared
     p->m_c = month;
     // Round 12: volatile m_8/m_28 stores in both year arms
     // (orig year/m_28 store pairs and epilogues duplicated

@@ -725,6 +725,19 @@ bool CRakPeer::RunUpdateCycle()
     // Service the requested-connection queue: resend the connection
     // request once a second, give up after 6 requests.
     CRequestedConnection *first;
+    // B19R7: upstream condition1/condition2 declared
+    // at requested-loop scope, assigned (not
+    // initialised) in the loop (obj 4789 vs orig
+    // 4780; R6 upstream top block inert).  Orig
+    // condition1 is a byte slot (setz [esp+0x10],
+    // mov al,[esp+0x10] at both tests) while
+    // condition2 materialises in bl (dec/neg/sbb/inc);
+    // loop-scope bool declarations are the upstream
+    // shape behind that slot/register split, where
+    // the in-loop initialised lastRequest/unassigned
+    // compete for the same homes.  Branch structure
+    // unchanged (send fallthrough, as orig).
+    bool condition1, condition2;
     register CRequestedConnection *req = first = m_3c4.Next();
     while (req) {
         if (time == 0) {
@@ -732,9 +745,9 @@ bool CRakPeer::RunUpdateCycle()
             currentTimeMS = (unsigned int)(time / 1000);
         }
         if (req->m_8 < currentTimeMS) {
-            bool lastRequest = (req->m_c == 6);
-            bool unassigned = req->m_0.Equal(&g_004CAC3C) == 1;
-            if (!lastRequest && !unassigned) {
+            condition1 = (req->m_c == 6);
+            condition2 = (bool)(req->m_0.Equal(&g_004CAC3C) == 1);
+            if (!condition1 && !condition2) {
                 char buf[3];
                 req->m_c++;
                 req->m_8 = currentTimeMS + 1000;
@@ -746,7 +759,7 @@ bool CRakPeer::RunUpdateCycle()
                     Helper004A1368(req->m_10);
                     req->m_10 = 0;
                 }
-                if (lastRequest && !unassigned && req->m_118 == 1) {
+                if (condition1 && !condition2 && req->m_118 == 1) {
                     packet = Alloc0044FD50(1);
                     packet->m_10[0] = 0x1d;
                     packet->m_c = 8;

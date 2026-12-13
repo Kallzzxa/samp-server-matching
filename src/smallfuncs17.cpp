@@ -259,8 +259,15 @@ struct CSub0041FF10 {
     union {
         __int64 m_1e0;
         struct {
-            unsigned int m_1e0lo;
-            int m_1e4;
+            // B19R7: volatile hi/lo words (B19R6 word
+            // short-circuit same size, +0x10 orig jl
+            // vs obj jne: plain hi >0/==0 tests merged
+            // into one jne). Observable word loads
+            // cannot merge, forcing orig cmp hi,0 /
+            // jg ok / jl fail / lo ja ok trio. Structs
+            // used only by this function.
+            volatile unsigned int m_1e0lo;
+            volatile int m_1e4;
         };
     };
 };
@@ -278,8 +285,8 @@ struct CUnk0041FF10 {
     union {
         __int64 m_c8;
         struct {
-            unsigned int m_c8lo;
-            int m_cc;
+            volatile unsigned int m_c8lo;
+            volatile int m_cc;
         };
     };
 };
@@ -579,8 +586,23 @@ int Func00412450(CUnk00412450 *node, volatile int flag)
         // should restore orig layout: mov eax,[flag]
         // / test eax / mov eax,[g] hoisted between
         // the tests / jnz push / test eax / jz push.
+        // B19R7: upstream push-first if/else with
+        // the volatile flag kept (B19R6 insert-first
+        // && same size, +0x29 orig 0x44 vs obj 0x4c,
+        // arm layout still off; upstream form was
+        // last tried at B19R1 with a plain flag,
+        // flag seated ecx). Volatile flag load
+        // should seat eax and die at the test, head
+        // load reusing eax: mov eax,[flag] / test /
+        // mov eax,[g] / jnz push / test / jz push,
+        // insert fall-through after inversion.
         CUnk00412450 *head = g_004ED468;
-        if (!flag && (head = g_004ED468)) {
+        if (flag || !head) {
+        node->m_words[3] = (int)head;
+        g_004ED468 = node;
+        Helper00407E90(lock);
+        return 0;
+        } else {
             // R9: store through an int-array member (R8 char*
             // cast still emitted add eax,0xc / mov [eax],esi,
             // obj=105 vs orig=103; orig mov [eax+0xc],esi).
@@ -614,11 +636,6 @@ int Func00412450(CUnk00412450 *node, volatile int flag)
             head->m_words[3] = (int)node;
             Helper00407E90(lock);
             return 0;
-        } else {
-        node->m_words[3] = (int)head;
-        g_004ED468 = node;
-        Helper00407E90(lock);
-        return 0;
         }
         }
     }
@@ -1122,7 +1139,16 @@ __int64 Func004170E0(register int a, void *b)
     // upstream Bitmask shape with register a
     // should claim ebp=a with push/pop in the
     // recursive arm, edi/ebx = mask halves.
-    register __int64 mask;
+    // B19R7: lo/hi register masks restored (B19R6
+    // whole-i64 mask obj=123 vs orig=129, -4 from
+    // the 127 lo/hi form) plus switch dispatch on
+    // m_0 below (untested shape; orig ebp=a with
+    // push/pop in the recursive arm, edi=lo,
+    // ebx=hi, esi=s). Switch arm layout changes
+    // allocator pressure at the recursive entry,
+    // which should claim ebp for a.
+    register int maskLo;
+    register int maskHi;
     // B18R8: register copy of a (B18R7 in-place ors
     // obj=127 vs orig=129; orig ebp=a pushed in the
     // recursive arm, edi=lo / ebx=hi). The register
@@ -1137,7 +1163,8 @@ __int64 Func004170E0(register int a, void *b)
     // mirrors the orig push placement.
     if (s == 0)
         return 0;
-    if (s->m_0 == 0x98) {
+    switch (s->m_0) {
+    case 0x98: {
         // B18R9: reversed-order clone dummy (B18R8
         // register aa obj=127 vs orig=129 mov
         // esi,[esi+0x18] / mov edx,[esp+8] / call / pop
@@ -1150,6 +1177,9 @@ __int64 Func004170E0(register int a, void *b)
         // the pop-before-call tail-jump shrink.
         __int64 r = Helper004106C0B((int)s->m_18, (int *)a);
         return r;
+    }
+    default:
+        break;
     }
     // B18R14: aa declared+seated only here, after the
     // 0x98 arm and after maskLo/maskHi (obj=127 vs
@@ -1168,8 +1198,15 @@ __int64 Func004170E0(register int a, void *b)
     // aa seating in ebp with push/pop.
     // B19R4: a used directly (register parameter
     // above); no aa copy local.
-    mask = Func004170E0(a, s->m_c);
-    mask |= Func004170E0(a, s->m_8);
+    {
+        CMask004170E0 r;
+        r.q = Func004170E0(a, s->m_c);
+        maskLo = r.lo;
+        maskHi = r.hi;
+        r.q = Func004170E0(a, s->m_8);
+        maskLo |= r.lo;
+        maskHi |= r.hi;
+    }
     // R6: plain & test (R5 != 0 gave mov al,[esi+3] / test al,8;
     // orig test byte ptr [esi+3],8).
     // B18R1: direct return per arm so each arm carries its
@@ -1182,11 +1219,23 @@ __int64 Func004170E0(register int a, void *b)
     // in place forces both result moves with the pops
     // interleaved between them.
     if (s->m_3 & 8) {
-        mask |= Helper00410700(s->m_10, a);
-        return mask;
+        CMask004170E0 r;
+        r.q = Helper00410700(s->m_10, a);
+        maskLo |= r.lo;
+        maskHi |= r.hi;
+        r.lo = maskLo;
+        r.hi = maskHi;
+        return r.q;
     }
-    mask |= Func00417170(a, (CUnk00417170 *)s->m_10);
-    return mask;
+    {
+        CMask004170E0 r;
+        r.q = Func00417170(a, (CUnk00417170 *)s->m_10);
+        maskLo |= r.lo;
+        maskHi |= r.hi;
+        r.lo = maskLo;
+        r.hi = maskHi;
+        return r.q;
+    }
 }
 
 // 0x004123c0
@@ -1280,10 +1329,19 @@ CUnk004123C0 *Func004123C0(char *volatile name)
         // ahead of the head value so it materialises
         // in eax for the test and only then seats
         // edi=node for the loop walk.
-        register char *zName = name;
+        // B19R7: zName seated inside the head block
+        // (B19R6 volatile name + zName before head
+        // same size, +0xd orig push edi vs obj push
+        // ebp: ebp claimed ahead of edi). Seating
+        // zName after the head test delays the ebp
+        // push behind ebx/edi like orig; inside-
+        // seating was last tried at B18R7 with a
+        // plain name parameter, before the volatile
+        // slot read and the for-loop form.
         CUnk004123C0 *head = (CUnk004123C0 *)g_004ED468;
         node = head;
         if (head != 0) {
+            register char *zName = name;
             // B18R6: do-while with break (B18R4/R5 goto loop
             // same size, wrong layout; orig test ebp,name at
             // loop top every iteration, advance at bottom,
@@ -1428,25 +1486,26 @@ void Func00415510(CUnk00415510 *s, int idx, void *val, void *cbp)
     // them (proven cross-jump lever) while each
     // arm keeps its own register homes; ss seated
     // after the test should claim ebp behind ebx.
+    // B19R7: upstream single have-tail restored
+    // (B19R6 twin have-arms obj=203 vs orig=171,
+    // +27 over the 176 single-tail form: suffix
+    // merge did not fire, both copies emitted),
+    // slot access via the m_8[idx] struct array
+    // with plain val/cbp stores (char* idx*8
+    // arithmetic + volatile slot reads were the
+    // pre-R6 form at 176). Upstream
+    // sqlite3VdbeSetAuxData shape: empty have arm,
+    // grow arm, shared tail calling the old
+    // xDelete then storing pAux/xDelete; ss copy
+    // kept (untested without the twin excess) to
+    // seat ebp=s behind ebx=idx.
     if (idx < 0)
         goto failed;
     {
         register CUnk00415510 *ss = s;
         sub = ss->m_4;
         if (sub && sub->m_4 > idx) {
-        {
-            void *oldVal = *(void **)((char *)sub + idx * 8 + 8);
-            if (oldVal) {
-                void (*oldCb)(void *) =
-                    *(void (**)(void *))((char *)sub + idx * 8 + 0xc);
-                if (oldCb)
-                    oldCb(oldVal);
-            }
-            *(void **)((char *)sub + idx * 8 + 8) =
-                *(void *volatile *)&val;
-            *(void **)((char *)sub + idx * 8 + 0xc) =
-                *(void *volatile *)&cbp;
-        }
+            /* have */
         } else {
             register int nAux = sub ? sub->m_4 : 0;
             int nMalloc = 0x10 + (int)sizeof(CSlot00415510) * idx;
@@ -1460,20 +1519,11 @@ void Func00415510(CUnk00415510 *s, int idx, void *val, void *cbp)
                        (int)sizeof(CSlot00415510));
             sub->m_4 = idx + 1;
             sub->m_0 = ss->m_0;
-        {
-            void *oldVal = *(void **)((char *)sub + idx * 8 + 8);
-            if (oldVal) {
-                void (*oldCb)(void *) =
-                    *(void (**)(void *))((char *)sub + idx * 8 + 0xc);
-                if (oldCb)
-                    oldCb(oldVal);
-            }
-            *(void **)((char *)sub + idx * 8 + 8) =
-                *(void *volatile *)&val;
-            *(void **)((char *)sub + idx * 8 + 0xc) =
-                *(void *volatile *)&cbp;
         }
-        }
+        if (sub->m_8[idx].m_0)
+            sub->m_8[idx].m_4(sub->m_8[idx].m_0);
+        sub->m_8[idx].m_0 = val;
+        sub->m_8[idx].m_4 = (void (*)(void *))cbp;
     }
     return;
 failed:
@@ -1534,7 +1584,15 @@ struct CRes0041D1B0 {
 // node address itself in a callee-saved register
 // with push/pop (the missing byte) while zErr
 // still aliases the dead node parameter slot.
-int Func0041D1B0(void *a, CNode0041D1B0 *node)
+// B19R7: volatile node parameter alone, no nn
+// copy/alias (B19R6 pMod-first decl order obj=177
+// vs orig=178, missing push/pop ebp=node;
+// volatile node was last tried at B19R2 feeding
+// the nn copy, obj=182). The observable slot
+// read should pin mov ebp,[node slot] at entry
+// with its push/pop, the missing byte. Symbol
+// ?Func0041D1B0@@YAHPAXRAUCNode0041D1B0@@@Z.
+int Func0041D1B0(void *a, CNode0041D1B0 *volatile node)
 {
     // orig=178; orig push ebx / mov ebx,[a] / push ebp /
     // mov ebp,[node slot] / test byte ptr [ebp+0x22],0x10,
@@ -1669,7 +1727,7 @@ int Func0041D1B0(void *a, CNode0041D1B0 *node)
 }
 
 static void Helper00408FE0(register void *p); // sqlite3HashInit, EAX=p
-static void Helper00408FF0(register void *p); // sqlite3HashClear, EBX=p
+static void Helper00408FF0(void *p); // sqlite3HashClear, EBX=p (B19R7: plain p, register node/next in body)
 static void Helper00416C30(void *db, register void *pTrig); // sqlite3DeleteTrigger: EAX=db, EDI=pTrig
 
 // 0x0041b890
@@ -1728,7 +1786,12 @@ void Func0041B890(CUnk0041B890 *p)
     // claim ebp=p with push/pop at entry and lea
     // [ebp+4]/[ebp+0x24] reuse for the temp
     // copies and HashInit, dropping the reloads.
-    register CUnk0041B890 *pp = p;
+    // B19R7: reference alias pp restored (B19R6
+    // register pp copy obj=207 vs orig=198, prefix
+    // +0x12 push edi vs obj mov; alias form was
+    // obj=202 at R7, closest dose) plus HashClear
+    // dummy reshape below (sole caller this fn).
+    CUnk0041B890 *&pp = p;
     CVec0041B890 temp2;
     CVec0041B890 temp1;
     // R7: reference alias instead of the s=p copy local
@@ -1979,7 +2042,15 @@ int Func00416FC0(register CUnk00416FC0 *volatile s, int val, int flag)
     // Declaration order should claim ebp for ss
     // first (restoring the disp8 byte on mov
     // ecx,[ebp]) and leave ebx for pOld, esi=db.
-    register CUnk00416FC0 *ss = s;
+    // B19R7: ss plain, clone dummy kept (B19R6
+    // shaped clone + register ss inert obj=200 vs
+    // orig=201; orig ebp=s disp8 byte, ebx=pOld,
+    // esi=db). The register ss hint may claim ebx
+    // ahead of pOld; plain ss lets the dummy-side
+    // steering seat ss in ebp as the remaining
+    // callee-saved home, restoring mov ecx,[ebp]
+    // disp8. Clone sole caller is this function.
+    CUnk00416FC0 *ss = s;
     register CElem00416FC0 *pOld;
     CElem00416FC0 *pTerm;
     int idx;
@@ -2432,17 +2503,24 @@ static __declspec(noinline) void Helper00408FE0(register void *p)
     q[3] = z;
 }
 // 0x00408ff0: EBX=p; node/next locals take ESI/EDI, p live across calls.
-static __declspec(noinline) void Helper00408FF0(register void *p)
+static __declspec(noinline) void Helper00408FF0(void *p)
 {
+    // B19R7: dummy-side steering for 41b890 only
+    // (obj=207 vs orig=198; orig esi=pElem walked
+    // in both loops, edi=temp1.m_8 held). Plain p
+    // with register node/next claims esi/edi in
+    // the dummy body, steering the caller loop
+    // head/pElem seats and lea ebx,[ebp+0x14]
+    // reuse at the HashClear sites.
     int *q = (int *)p;
     void *cap = (void *)q[3];
-    void *node = (void *)q[2];
+    register void *node = (void *)q[2];
     q[2] = 0;
     Helper00407E50(cap);
     q[3] = 0;
     q[0] = 0;
     while (node) {
-        void *next = *(void **)node;
+        register void *next = *(void **)node;
         Helper00407E90(node);
         node = next;
     }

@@ -339,9 +339,26 @@ static void Func0048C020(unsigned int *prices)
 // precedent) should seat arg2 symbol in ecx and
 // arg3 prices in edx as orig.  Body unchanged,
 // mangling unchanged.
+// B19R7: prices back to a plain pointer parameter,
+// probs reference kept (anchor34c straight-through
+// caller B19R6 inert, obj same size 64 opening
+// or edx,0x100 with symbol=edx, prices=edi,
+// probs=esi vs orig push ebx / xor eax,eax /
+// or ecx,0x100, symbol=ecx, prices=edx unsaved,
+// probs=esi).  The prices reference forces a
+// callee-saved edi home for the pointer, displacing
+// symbol from ecx to edx; a plain pointer arg3
+// seats in edx unsaved as orig, freeing ecx for
+// symbol.  Plain prices was only tried with plain
+// probs pre-for-header (obj 63); reference probs +
+// plain prices + for-header + anchor34c is the new
+// combination.  Mangling becomes
+// ?Func0048C070@@YAIAAGIPAI@Z; anchor34c call
+// updated (sole caller, grep-verified), no matched
+// TU-mate touched.
 static unsigned int Func0048C070(register unsigned short &probsRef,
                                  unsigned int symbol,
-                                 register unsigned int &pricesRef)
+                                 unsigned int *prices)
 {
     // B18R11: symbol mutated before price is declared
     // (orig push ebx / xor eax,eax / or ecx,0x100 /
@@ -405,7 +422,7 @@ static unsigned int Func0048C070(register unsigned short &probsRef,
         register unsigned int idx = (prob >> 4) ^
                            (unsigned int)((-bit >> 4) & 0x7f);
         symbol <<= 1;
-        price += (&pricesRef)[idx];
+        price += prices[idx];
     }
     return price;
 }
@@ -607,12 +624,25 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     // callee-save grouping behind the +1.  Mangling
     // unchanged, matched caller Func0048C430
     // untouched.
-    register unsigned int p1c = p1;
-    b = prices[(p1 ^ 0x7f0) >> 4];
-    unsigned int t = prices[(p0 ^ 0x7f0) >> 4];
-    register unsigned int c = prices[p1c >> 4];
-    b += t;
-    c += t;
+    // B19R7: register p1c reverted to plain (it hurt
+    // 262 -> 263 vs orig 261 in R6) and the named t
+    // local dropped for the upstream LzmaEnc shape,
+    // b/c each adding the prices[(p0^0x7f0)>>4]
+    // expression inline (CSE keeps it in eax as
+    // orig: ecx=p1^0x7f0 load, eax=p0^0x7f0 load,
+    // edi>>=4, ebp=c load, ecx+=eax, ebp+=eax).
+    // The named t live range across both adds is
+    // the suspected extra register claim behind
+    // the remaining +1 and the pushes-first
+    // prologue (orig mov edx,[probs] before
+    // push ebx,ebp,esi).  Expected 263 -> 261.
+    // Signature/mangling unchanged, matched caller
+    // Func0048C430 untouched.
+    unsigned int p1c = p1;
+    b = prices[(p1 ^ 0x7f0) >> 4] +
+        prices[(p0 ^ 0x7f0) >> 4];
+    register unsigned int c = prices[p1c >> 4] +
+                              prices[(p0 ^ 0x7f0) >> 4];
     register unsigned int i;
     for (i = 0; i < 8; i++) {
         if (i >= num) {
@@ -944,13 +974,28 @@ static void Func0048C6A0(register unsigned int index,
             // indexed, esi=edi, jnz at the end; opt0
             // base B18R11 obj 208 vs orig 209, oldNext
             // alone B18R10 overshot pre-opt0).
+            // B19R7: upstream Backward rotation with
+            // fewer named locals -- nn dropped, next
+            // reassigned directly from the oldNext
+            // slot load, only nnBack kept (alias-drop
+            // B19R6 inert, obj 212 vs orig 209 opening
+            // push ecx: that push is a spill slot for
+            // nextBack, orig ebp=nextBack held across
+            // the loop with enc=ecx unsaved).  The
+            // oldNext+nn+nnBack trio's simultaneous
+            // live ranges force the nextBack spill;
+            // orig reuses edx/ebp themselves for the
+            // nn/nnBack loads.  Direct reassignment
+            // should seat nextBack in ebp, drop the
+            // push/pop ecx slot pair, -3 toward 209.
+            // Mangling unchanged, anchor call
+            // unchanged.
             register unsigned int oldNext = next;
-            unsigned int nn = EU(enc, oldNext * 0x30 + 0x54c);
+            next = EU(enc, oldNext * 0x30 + 0x54c);
             unsigned int nnBack = EU(enc, oldNext * 0x30 + 0x550);
             EU(enc, oldNext * 0x30 + 0x54c) = index;
             EU(enc, oldNext * 0x30 + 0x550) = nextBack;
             index = oldNext;
-            next = nn;
             nextBack = nnBack;
             if (oldNext == 0) {
                 break;
@@ -1077,8 +1122,29 @@ __declspec(noinline) void Func0048DC50(CEnc34 &encRef, unsigned int posState)
         // loads the value literal into ebx, restoring
         // the orig load order.  Same size expected;
         // callee Func0048BED0 untouched.
-        register unsigned int count = 0x1a;
-        Func0048BED0(count, 0x3ffffff, rc);
+        // B19R7: frame-struct temp holding count/value,
+        // initialized count-first in declaration order
+        // (mixed register-count + literal-value B19R6
+        // inert, obj same size still mov ebx,0x3ffffff
+        // first at +0x82 vs orig mov eax,0x1a /
+        // mov ebx,0x3ffffff; every named/literal/
+        // derived/declaration-order form emitted the
+        // ebx load first).  Struct-member stores
+        // sequence in source order and the member
+        // loads for the call should follow that order,
+        // eax count before ebx value; if VC7.1
+        // scalarizes the temp the size stays, if it
+        // keeps the frame this overshoots and the
+        // struct route is ruled out.  Callee
+        // Func0048BED0 (matched) untouched, signature
+        // unchanged.
+        struct {
+            unsigned int count;
+            unsigned int value;
+        } sym;
+        sym.count = 0x1a;
+        sym.value = 0x3ffffff;
+        Func0048BED0(sym.count, sym.value, rc);
     }
     // B18R6: enc parameter mutated to the probs base
     // for the last call (orig add ebp,0x32a4c / push
@@ -1472,17 +1538,28 @@ void Func0048F000(float w, float x, float y, float z,
     // pointer locals keeping the orig load
     // interleave.  Cross terms below still read the
     // parameters.  Same size expected.
-    register float tw = w;
+    // B19R7: squares through double casts,
+    // (float)((double)w * (double)w) (register float
+    // copies B19R6 inert, obj same size fld w /
+    // mov eax,m00 / fmul dword [esp+4] at +0x8 vs
+    // orig fld w / mov eax,m00 / fld st0 /
+    // mov ecx,m11 / fmulp; plain w*w, helper squares
+    // and register parameters all folded the second
+    // operand into fmul [mem]).  A double operand
+    // cannot fold into fmul dword [mem]: the cast
+    // value is already the x87 temp, so the second
+    // operand should duplicate it with fld st0 /
+    // fmulp per square as orig, pointer locals
+    // keeping the orig load interleave.  Cross
+    // terms below still read the float parameters.
+    // Signature/mangling unchanged.
     float *p00 = m00;
-    float ww = tw * tw;
+    float ww = (float)((double)w * (double)w);
     float *p11 = m11;
     float *p22 = m22;
-    register float tx = x;
-    float xx = tx * tx;
-    register float ty = y;
-    float yy = ty * ty;
-    register float tz = z;
-    float zz = tz * tz;
+    float xx = (float)((double)x * (double)x);
+    float yy = (float)((double)y * (double)y);
+    float zz = (float)((double)z * (double)z);
     // B18R13: squares through the const-reference
     // helper (orig fld w / fld st(0) / fmulp per
     // square; plain w*w B18R5-R12 obj 203 vs orig
@@ -1716,7 +1793,19 @@ void CUnk0048F600::Method()
                 // from the 267 B19R4 form restored
                 // above.  EH scope (CBit34 bs) and
                 // loop shape unchanged.
-                register void *player1 =
+                // B19R7: plain named player1, register
+                // hint dropped (register player1 B19R6
+                // overshot the restored 267 form to
+                // 273 vs orig 268, with a count spill;
+                // inline test was the 267 form).  Halving
+                // the dose: a plain named local keeps
+                // the discarded load's live range
+                // explicit for the ecx seating without
+                // the register claim that spilled count,
+                // expected +1 from 267 toward 268.
+                // EH scope (CBit34 bs), idx-before-guard,
+                // (short)i guard and int flag unchanged.
+                void *player1 =
                     *(void **)EP(pool, 0x24de4 + idx * 4);
                 if (!player1) {
                     continue;
@@ -1841,5 +1930,5 @@ extern "C" int anchor34b(void *p)
 extern "C" int anchor34c(unsigned short *probs, unsigned int symbol,
                          unsigned int *prices)
 {
-    return (int)Func0048C070(*probs, symbol, *prices);
+    return (int)Func0048C070(*probs, symbol, prices);
 }

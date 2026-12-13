@@ -1170,8 +1170,21 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
         CNode00407D30 *volatile *pp = p->NextPtr();
         CNode00407D30 *next;
         while (*pp && (next = *pp) != node) {
+            // B19R7: body order swapped, pp recomputed
+            // from next BEFORE p = next (B19R6 reached
+            // exact size 67; only diff +0x2b: orig mov
+            // ecx,eax / mov esi,[ecx+0xc], obj mov
+            // esi,[eax+0xc] / mov ecx,eax -- the bottom
+            // esi prefetch hoisted ahead of the p copy
+            // because it could load through next).
+            // Computing pp from next first destroys
+            // EAX with the lea, so the p = next copy
+            // must schedule before the lea and the
+            // *pp prefetch test after it, through
+            // ECX: orig instruction order at the
+            // same size.
+            pp = next->NextPtr();
             p = next;
-            pp = p->NextPtr();
         }
     }
     if (p->m_c == node) {
@@ -1821,7 +1834,11 @@ struct CUnk0046A580 {
     int *m_4;
     int *m_8;
     int *m_c;
-    void Helper(int *pos, int n, const int *value);
+    // B19R7: Helper signature mirrors the real
+    // callee (std::vector<int>::insert at 0x46a1c0,
+    // Insert(int*, unsigned int, const int&) in
+    // smallfuncs40.cpp), not (int*, int, const int*).
+    void Helper(int *pos, unsigned int n, const int &value);
     int Size() { return !m_4 ? 0 : m_8 - m_4; }
     int Capacity() { return m_4 ? m_c - m_4 : 0; }
     void PushBack(const int &value);
@@ -1999,19 +2016,20 @@ void CUnk0046A580::PushBack(const int &value)
         *end = value;
         m_8 = end + 1;
     } else {
-        // B19R6: slow-arm decl order REVERSED, v first
-        // then end (B19R5 end-then-v was byte-inert:
-        // same size 77/77, same diffs +0x3a orig
-        // 8b 54 24 08 mov edx,[esp+8] vs obj 8b 44
-        // mov eax,[esp+8], +0x3e orig mov eax,[ecx+8]
-        // vs obj mov edx,[ecx+8], pushes swapped).
-        // The allocator seats the FIRST-declared local
-        // in EDX here (end got EDX in R5), so declaring
-        // v first should seat v=EDX and end=EAX,
-        // matching orig push edx / push 1 / push eax.
-        const int *v = &value;
+        // B19R7: upstream _Insert call shape (decl
+        // order v-first B19R6 and end-first B19R5
+        // both byte-inert: exact size 77, slow arm
+        // obj mov eax,[esp+8] / mov edx,[ecx+8] /
+        // push eax/1/edx vs orig mov edx,[esp+8] /
+        // mov eax,[ecx+8] / push edx/1/eax).  The
+        // real callee takes const int& (see Helper
+        // declaration), so passing value itself --
+        // the Dinkumware _Insert(end(), 1, _Val)
+        // form, no &value pointer local -- should
+        // seat the reference load in EDX and end
+        // rematerialised in EAX, as in orig.
         int *end = m_8;
-        Helper(end, 1, v);
+        Helper(end, 1, value);
     }
 }
 

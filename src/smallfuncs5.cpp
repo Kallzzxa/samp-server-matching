@@ -682,8 +682,26 @@ void Walk0040FDA0(register CNode0040FDA0 *node,
         // [esi+8] / or byte ptr [esi+2],1 / push
         // edi / push eax / mov [esi+20],di / call,
         // no extra bytes (barrier emits no code).
-        Walk0040FDA0((node->m_8, _ReadWriteBarrier(),
-                      flag |= 1, node->m_8),
+        // B19R7: live child assignment in the comma
+        // (R6 discarded-load comma inert: same size
+        // 47, or byte [esi+2],1 still ahead of mov
+        // eax,[esi+8] at +0x10 -- the dead load was
+        // dropped despite the barrier).  Assigning
+        // the load to a named child local makes it
+        // live, so it must emit ahead of the
+        // barrier-sequenced or and the final comma
+        // operand pushes the eax already held:
+        // orig mov eax,[esi+8] / or byte ptr
+        // [esi+2],1 / push edi / push eax / mov
+        // [esi+20],di / call.  Named child as a
+        // separate statement split the RMW to 52 in
+        // every placement; as a comma assignment
+        // inside the argument it is sequenced with
+        // the or, not interleaved by the scheduler.
+        CNode0040FDA0 *child;
+        Walk0040FDA0((child = node->m_8,
+                      _ReadWriteBarrier(), flag |= 1,
+                      child),
                      node->m_w20 = value);
         node = node->m_c;
     } while (node);
@@ -2350,15 +2368,32 @@ void Free00410150(register int *p)
         // explicit base was only tried as base=p /
         // base-- pre-register-p.  Expected 66,
         // orig register homes.
-        register int *base = p - 1;
-        register int count = base[0];
+        // B19R7: explicit base local REVERTED,
+        // register count/i on the R5 p[i-1] form
+        // (R6 base=p-1 reached 66 but prologue
+        // regressed to mov eax,[esp+4] test copy
+        // at +0x0 vs orig push edi / mov edi,
+        // [esp+8] / test edi; R5 form had the
+        // orig prologue at 66 but loop strength-
+        // reduced to pointer cursor + count-down).
+        // Register count (ebx) declared before
+        // register i (esi), p itself edi: three
+        // claimants in orig push order edi/ebx/
+        // esi, and with count/i pinned the loop
+        // should keep the indexed [edi+esi*4]
+        // form (orig mov esi,1 / cmp ebx,esi /
+        // jle, inc esi / cmp esi,ebx / jl) instead
+        // of the cursor transform.  Register
+        // count/i in the p[i-1] form is untried
+        // (R6 register trio sat on the base form).
+        register int count = p[-1];
         register int i;
         for (i = 1; i < count; i++) {
-            if (base[i]) {
-                Helper004080D0((void *)base[i]);
+            if (p[i - 1]) {
+                Helper004080D0((void *)p[i - 1]);
             }
         }
-        Helper004080D0((void *)base);
+        Helper004080D0((void *)(p - 1));
     }
 }
 

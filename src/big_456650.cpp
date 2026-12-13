@@ -773,30 +773,44 @@ void __stdcall ProcessNetworkPacket(
         if (remote->m_cb0 == 7 && length >= 8 &&
             length % 8 == 0)
             remote->m_10.Wrap((int)remote->m_89c);
+        // B19R7: upstream RakPeer.cpp Handle form
+        // mirrored: if (Handle(...) == false) { if
+        // (!(cond || cond || ...)) { packet } }
+        // replacing the invented empty else-if chain
+        // (decl-order mirror R6 inert obj 2995 vs
+        // orig 2989; volatile ba R4 was the last
+        // gain). The negated compound makes the
+        // unhandled-id checks fall through to the
+        // packet block with jumps to the return,
+        // orig's block order (Handle head, checks
+        // fallthrough, cookie/flag-ban sunk), and
+        // lets identical check suffixes cross-jump.
+        // EH scopes untouched; funclets 4b0ea6/
+        // 4b18db/4b1d10 should stay credited.
         if (remote->m_10.Handle(dataPtr, length, systemAddress,
                                 &rakPeer->m_3b8,
                                 rakPeer->m_c0c,
-                                &flag)) {
-            if (flag)
-                rakPeer->V25(rakPeer->V46(systemAddress), 0xea60);
-        } else if (dataPtr[0] == 0x18 && length <= 3) {
-        } else if (dataPtr[0] == 0x1a && length <= 3) {
-        } else if (dataPtr[0] == 0x19 && length <= 2) {
-        } else if (dataPtr[0] == 0x1d && length <= 2) {
-        } else if ((dataPtr[0] == 0x08 || dataPtr[0] == 0x07 ||
+                                &flag) == false) {
+            if (!((dataPtr[0] == 0x18 && length <= 3) ||
+                  (dataPtr[0] == 0x1a && length <= 3) ||
+                  (dataPtr[0] == 0x19 && length <= 2) ||
+                  (dataPtr[0] == 0x1d && length <= 2) ||
+                  ((dataPtr[0] == 0x08 || dataPtr[0] == 0x07 ||
                     dataPtr[0] == 0x27) &&
-                   (unsigned int)length >= 5) {
-        } else if (dataPtr[0] == 0x37 && length < 0x190) {
-        } else {
-            packet = Alloc0044FD50(1);
-            packet->m_10[0] = 0x26;
-            packet->m_c = 8;
-            packet->m_2.m_0 = systemAddress.m_0;
-            packet->m_2.m_4 = systemAddress.m_4;
-            packet->m_0 = (unsigned short)
-                rakPeer->Method004538A0(systemAddress, 1);
-            rakPeer->QueuePacket(packet);
+                   (unsigned int)length >= 5) ||
+                  (dataPtr[0] == 0x37 && length < 0x190))) {
+                packet = Alloc0044FD50(1);
+                packet->m_10[0] = 0x26;
+                packet->m_c = 8;
+                packet->m_2.m_0 = systemAddress.m_0;
+                packet->m_2.m_4 = systemAddress.m_4;
+                packet->m_0 = (unsigned short)
+                    rakPeer->Method004538A0(systemAddress, 1);
+                rakPeer->QueuePacket(packet);
+            }
         }
+        if (flag)
+            rakPeer->V25(rakPeer->V46(systemAddress), 0xea60);
         return;
     }
 

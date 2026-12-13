@@ -407,8 +407,21 @@ int Func00401BA0(CUnk00401BA0 *s, void *list, int arg)
     // tried pre-dummy, when it had to survive the call).
     // Predict -2 toward orig.
     short stride = inner->m_a;
-    char *p = (char *)inner + inner->m_24;
+    // B19R7: count n computed BEFORE p is formed (R6
+    // load-order mirror same-size 143, obj mov edx,
+    // [esi+24] / mov eax,[esi+28] / sub eax,edx /
+    // lea edi,[edx+esi]: m_24 CSE'd in edx for the
+    // lea; orig mov eax,[esi+28] / mov cx,[esi+a] /
+    // push edi / mov edi,[esi+24] / sub eax,edi /
+    // idiv / xor ebp / add edi,esi -- m_24 held in
+    // edi across the idiv and p formed by the add
+    // after it).  With n's subtraction the first use
+    // of m_24 and p formed from the same field only
+    // afterwards, the CSE value should claim edi
+    // (p's seat) and the add sink past the idiv.
+    // Predict same size, entry bytes flip to orig.
     int n = (end - inner->m_24) / stride;
+    char *p = (char *)inner + inner->m_24;
     err = 0;
     if (n > 0) {
         // B19R4: count plain again, err-first register
@@ -740,8 +753,22 @@ int Func00401710(void *amx, char *volatile name, int *volatile out)
     // the count call (orig mov ebx,[count]/dec ebx/mov ebp,0/
     // js, mid=edi lea/cdq/sar, name reloaded into esi; plain
     // mid declared before buf seated hi/lo swapped same-size).
-    register int hi;
-    register int mid;
+    // B19R7: hi/mid/lo plain locals, register hints
+    // dropped (R6 lo-born-after-hi-- same-size 178,
+    // seats still swapped: obj mov ebp,[count] /
+    // dec ebp / xor ebx,ebx / test ebp,ebp vs orig
+    // mov ebx,[count] / dec ebx / mov ebp,0 / js,
+    // and lea esp,[esp] pad vs orig lea ebx,[ebx]).
+    // Every register-hinted decl order tried seats
+    // lo=ebx/hi=ebp; the upstream amx_FindPublic
+    // shape is plain int locals -- with the volatile
+    // name/out params now holding size at 178, plain
+    // locals should take natural seat order hi=ebx
+    // (first live), lo=ebp, mid=edi and the
+    // flag-preserving mov ebp,0.  Predict same size,
+    // seat/pad bytes flip.
+    int hi;
+    int mid;
     // Batch 18 round 9: entry guard on count, hi born as
     // count-1 inside the branch (orig dec ebx / mov ebp,0 /
     // js fail -- the dec flags feed the entry test and lo's
@@ -805,7 +832,7 @@ int Func00401710(void *amx, char *volatile name, int *volatile out)
     // is already live and decremented, should give hi
     // first claim on ebx and lo the flag-preserving
     // mov ebp,0.  Predict same size, seat bytes flip.
-    register int lo = 0;
+    int lo = 0; // B19R7: plain, see hi decl above
     if (hi < 0)
         goto fail;
     do {
@@ -968,10 +995,25 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
     // Predict same size, entry bytes flip.
     int off = s->m_c;
     int total = s->m_3c->m_18;
-    register char *base = s->m_40;
-    b = s->m_5;
+    // B19R7: base plain (register hint dropped) and
+    // the volatile b store moved after ptr/i are
+    // formed (R6 entry mirror same-size 187, obj
+    // movzx edx,byte[ecx+5] first + b homed early,
+    // base=edi homed/reloaded around rep movs,
+    // ptr=ebp, sz=esi; orig off/total loads first,
+    // ebx=count, ebp=base, esi=ptr homed/reloaded
+    // at loop re-entry, edi=b homed after the i
+    // test, sz=edi).  Register base claimed edi
+    // ahead of ptr; plain base should take ebp and
+    // register ptr esi (its memcpy-src conflict
+    // then homes/reloads it as orig), and the late
+    // b store keeps the b load out of the entry
+    // head so b seats edi.  Predict same size,
+    // entry/loop seat bytes flip.
+    char *base = s->m_40;
     ptr = base + off + count * 2;
     int i = count - 1;
+    b = s->m_5;
     start = total;
     if (i >= 0) {
         do {
@@ -1338,12 +1380,25 @@ int Func0040E190(CUnk0040E190 *p, char *volatile dest, int len,
     // B19R6: rem plain again (volatile rem B19R5
     // regressed 231->238; the seat flip is now asked
     // of the volatile dest param above instead).
-    int rem = (int)(offset % 0x3fc);
+    // B19R7: structured if/else node selection with
+    // the modulo back at the JOIN and a for(;;) copy
+    // loop below (R6 hoisted rem + volatile dest obj
+    // 233 vs orig 228: modulo call at entry, offset
+    // lo=ebx/hi=ebp, walk pos lo=ecx/hi=eax with
+    // jmp+lea pad, lea esp pad in copy loop; orig
+    // selection first -- p=edx, offset ebp/esi,
+    // node=ebx, remaining=edi homed, dest homed in
+    // its slot -- then ONE __allrem call at the join
+    // 0x40e1ed, rem=esi, lea ecx pad).  Join modulo
+    // only tail-duplicated (+17) in the goto-loop
+    // form; with structured selection + for(;;)
+    // copy loop the join is a loop preheader, which
+    // should block duplication and seat offset
+    // ebp/esi through the walk.  Predict -5 to 228.
+    int rem;
     if (p->m_18 == offset && offset) {
         node = p->m_20;
-        goto have_node;
-    }
-    {
+    } else {
         // Batch 18 round 9: register __int64 pos (orig pos
         // lives only in eax/ecx through the walk -- add
         // eax,0x3fc / adc ecx,0 / cmp ecx,esi / cmp eax,ebp,
@@ -1360,12 +1415,11 @@ int Func0040E190(CUnk0040E190 *p, char *volatile dest, int len,
             node = node->m_0;
         }
     }
-have_node:;
-    // Round 4: explicit goto loop with the orig bottom
-    // test order (js tail on remaining<0, node=node->m_0,
-    // jz tail, jg loop head on remaining>0).
-loop:
-    {
+    rem = (int)(offset % 0x3fc);
+    // B19R7: for(;;) copy loop, orig bottom test order
+    // (js tail on remaining<0, node=node->m_0, jz tail,
+    // jg loop head on remaining>0) via breaks.
+    for (;;) {
         // Round 11: register avail/n in the copy loop
         // (orig edx=avail, eax=n via cmp edi,edx / mov
         // eax,edi / jl / mov eax,edx, ecx=n for rep movs;
@@ -1385,11 +1439,11 @@ loop:
         dest += n;
         remaining -= avail;
         rem = 0;
-        if (remaining >= 0) {
-            node = node->m_0;
-            if (node && remaining > 0)
-                goto loop;
-        }
+        if (remaining < 0)
+            break;
+        node = node->m_0;
+        if (!node || remaining <= 0)
+            break;
     }
     p->m_20 = node;
     p->m_18 = offset + len;
@@ -1719,7 +1773,20 @@ int Func00404C60(void *amx, int *params)
     // the loop len load, not a source clear block -- the
     // goto form let it prove s2=0 and fold both xors.
     register char *s2;
-    register char *buf;
+    // B19R7: buf plain, register hint dropped (R6
+    // params-direct obj 380 vs orig 386, seats
+    // rotated: params=esi, buf=ebx, s2=edi with the
+    // entry xor esi,esi folded and send len in esi
+    // register, add esp,8; orig params=ebx, s2=esi
+    // xor-zeroed at entry and on the clear block,
+    // buf=edi, send push len/buf/code add esp,0xc).
+    // Register buf claimed ebx ahead of params and
+    // pushed s2 to edi, letting its zero fold; plain
+    // buf (alloca result) should take edi naturally,
+    // leaving ebx=params and esi for register s2's
+    // materialised zero + clear xor.  Predict +6
+    // toward orig 386.
+    char *buf;
     // B18R13: params2 plain, only s2/buf register-hinted
     // (orig ebx=params until params[2], esi=s2 xor-zeroed
     // at entry and on the clear block, edi=buf; R12

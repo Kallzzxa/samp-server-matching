@@ -331,11 +331,23 @@ static int Func00404BE0(void *amx, int port, void *host, int size)
         // pushes; direct rec.m_4 assignment obj 124
         // vs orig 126).
         {
-            int cb;
-            if (amx)
-                cb = Func00404B90(amx, 0);
-            else
-                cb = Helper0049F19A(-1);
+            // B19R7: cb as one ternary expression
+            // (obj 127 vs orig 126, +1; R5 send-result
+            // ternary was inert at 127 and the volatile
+            // dose sendlen-int/sendflags-uchar/sendrec
+            // readback is the R4 landing point -- narrowing
+            // either volatile further is proven inert/
+            // overshoot in R2/R3.  Orig test esi,esi /
+            // jnz B90 arm (push ebx/xor ebx/mov eax,esi/
+            // call/pop ebx) with the -1 call fallthrough
+            // and jmp join, rec.m_4 store scheduled among
+            // the send pushes.  A ?: value makes both arms
+            // one expression whose join the optimiser can
+            // suffix-merge with the rec.m_4 store, expected
+            // -1..-2 from the if/else assignment pair.
+            // Volatile dose and B90 dummy untouched).
+            int cb = amx ? Func00404B90(amx, 0)
+                         : Helper0049F19A(-1);
             rec.m_4 = cb;
         }
         // Round 11: send args recomputed as literals/&rec

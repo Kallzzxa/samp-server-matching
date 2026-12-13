@@ -819,7 +819,7 @@ void *Func0040AE90(void *p_)
     // orig instruction order at the same size.
     while (*pp) {
         CNode0040AE30 *cur = *pp;
-        CNode0040AE30 *next = cur->m_8;
+        CNode0040AE30 *next;
         // B19R6: direct cur->m_c = p with nextp declared
         // after the p=cur / *pp=next stores (exact size
         // 96, diff +0x33: orig mov edx,[eax+8] / mov
@@ -830,10 +830,25 @@ void *Func0040AE90(void *p_)
         // the ecx=esi copy before p is overwritten, and
         // the late nextp declaration anchors the lea
         // after that copy instead of hoisting over it.
-        cur->m_c = p;
+        // B19R7: R5 exact-size shape restored (prev +
+        // reference nextp; R6 direct cur->m_c = p with
+        // late nextp regressed 96 -> 92, losing the
+        // mov ecx,esi prev copy) plus two ordering
+        // anchors for the +0x33 lea/mov swap (orig mov
+        // edx,[eax+8] / mov ecx,esi / lea edi,[eax+8];
+        // obj lea edi ahead of mov ecx,esi in both
+        // pointer and plain-reference nextp forms):
+        // comma-sequenced next/prev definitions, and a
+        // volatile reference nextp (the volatile-head
+        // lever that fixed this function's head in
+        // B19R2) so the lea binds after the prev copy
+        // instead of hoisting over it.
+        CNode0040AE30 *prev;
+        next = cur->m_8, prev = p;
+        CNode0040AE30 *volatile &nextp = cur->m_8;
+        cur->m_c = prev;
         p = cur;
         *pp = next;
-        CNode0040AE30 *&nextp = cur->m_8;
         nextp = (CNode0040AE30 *)Func0040AE30(
             (CNode0040AE30 *)pp, i);
         i++;

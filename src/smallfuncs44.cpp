@@ -407,7 +407,18 @@ static __forceinline int IdInt44A(int v) { return v; }
 // cross-jumped Write tail, reason ptr pushed); the R1
 // free helper's bs parameter competed for ecx.
 struct CBit44AWriteByte {
-    void WriteByte(unsigned char v)
+    // B19R7: R6 obj shows WriteByte/WriteByteName as
+    // OUTLINED calls (push imm / lea ecx,bsOut / call),
+    // not the inlined cross-jumped push tail orig has
+    // (mov byte [esp+0x10/0x20],imm / lea ecx / jmp
+    // push tail) -- the plain member definitions were
+    // never inlined, so all pad/claimant doses acted on
+    // a call site, not a temp slot. __forceinline both
+    // (sole caller is 0x497ef0, grep-verified): reason
+    // temps should take dead slots 0x10/0x20, cross-jump
+    // to one push tail, and shift sender/pool slots to
+    // orig offsets. Expected -5 (1094 -> 1089).
+    __forceinline void WriteByte(unsigned char v)
     {
         CByte44A b;
         b.m_0 = v;
@@ -444,7 +455,7 @@ struct CBit44AWriteByte {
     // Revert to the R4 value-param bare-uchar helper
     // (1094) and instead steer the temp slot from the
     // caller side below (dead-slot claimant local).
-    void WriteByteName(unsigned char v)
+    __forceinline void WriteByteName(unsigned char v) // B19R7: see above
     {
         unsigned char b = v;
         ((CBit44A *)this)->Write((char *)&b, 8, 1);
@@ -573,19 +584,10 @@ void Func00497EF0(CRpc44A *arg)
         // like version/serial R11 (orig mov byte
         // [esp+0x20],2 / lea ecx / jmp push tail; the
         // plain Write duplicates the push tail, +17).
-        // B19R6: dead-slot claimant -- a 16-byte branch
-        // local declared before the WriteByteName call
-        // should occupy the version/serial slot area
-        // (esp+0x10) in this branch's frame layout,
-        // pushing the helper's reason byte to orig's
-        // esp+0x20 with lea ecx into the shared push
-        // tail. Written once so it is not elided; dead
-        // after, so no frame growth expected (orig
-        // frame already spans both slots).
-        struct {
-            char pad[16];
-        } claim;
-        claim.pad[0] = 0;
+        // B19R7: R6 claimant pad removed (elided in obj,
+        // inert); with WriteByteName forceinlined the
+        // reason temp itself should land in orig's
+        // esp+0x20 dead slot.
         ((CBit44AWriteByte *)&bsOut)->WriteByteName(2);
     } else {
         // Batch 17 R8: orig hoists the sub esp,8 sender-arg
@@ -737,10 +739,18 @@ void Func00498340(CRpc44A *arg)
     // born in eax, which may reseat pid into sender's
     // dead esi and free pool's edi for game. No size
     // change expected (identity folds to mov esi,eax).
-    register CNet44A *game;
-    register int pid = IdInt44A(g_0051C18C44A->V57(sender));
-    game = g_004FC43844A;
-    CPlayer44A *player = game->m_8->Method00463D80(pid);
+    // B19R7: R6 identity claimant inert (same 4 diff
+    // bytes, game=esi/pid=edi vs orig game=edi/pid=esi).
+    // Birth-order flip: game born BEFORE pid, pid
+    // assigned nested in the 63D80 call (orig call V57 /
+    // mov edi,[g] / mov ecx,[edi+8] / mov esi,eax --
+    // game load evaluated ahead of the pid home pick).
+    // Game should take pool's dead edi as first pick,
+    // pid sender's dead esi. No size change expected.
+    register CNet44A *game = g_004FC43844A;
+    register int pid;
+    CPlayer44A *player =
+        game->m_8->Method00463D80(pid = g_0051C18C44A->V57(sender));
     // Batch 18 R5: gamemode slot store after the player
     // test (orig test ebx / mov eax,[edi] / store / jz;
     // store before the test rotated game/pid regs).
@@ -1196,12 +1206,18 @@ void Func00499090(CRpc44A *arg)
     // 0x498340): the identity temp live range may
     // reseat id into sender's dead ebx, leaving ebp
     // for tick/i. No size change expected.
-    register int id = IdInt44A(g_0051C18C44A->V57(sw.sender));
-    register int i;
+    // B19R7: R6 identity claimant inert (same 4 diff
+    // bytes, id=ebp/tick-i=ebx vs orig id=ebx/tick-i=
+    // ebp). Split tick from the loop index: tick is a
+    // short-lived local born at the 4933a0 call, i born
+    // in the for-init after tick is dead, so i no longer
+    // out-weights id for the first callee-saved pick
+    // (ebx) and should coalesce into tick's ebp.
+    register int id = g_0051C18C44A->V57(sw.sender);
     if (!g_004FC43844A) {
         return;
     }
-    i = g_004FC43844A->Method004933A0();
+    register int tick = g_004FC43844A->Method004933A0();
     if ((unsigned short)id >= 1000 ||
         !pool->m_24de4[(unsigned short)id]) {
         return;
@@ -1212,10 +1228,10 @@ void Func00499090(CRpc44A *arg)
     // Batch 18 R6: last inlined into the tick test (orig
     // m_4274 load to eax, tick-last in ecx; named last
     // competed for a callee-saved reg at exact size).
-    if (i - pool->m_4274[(unsigned short)id] < 2000) {
+    if (tick - pool->m_4274[(unsigned short)id] < 2000) {
         return;
     }
-    pool->m_4274[(unsigned short)id] = i;
+    pool->m_4274[(unsigned short)id] = tick;
     highest = pool->m_30d50;
     // Batch 17 R8: R7 for-init i grew 524->534 and regs
     // rotated (sender esi/pool edi/id ebp/tick ebx vs
@@ -1224,7 +1240,7 @@ void Func00499090(CRpc44A *arg)
     // highest=m_30d54 assignment below (orig xor edx /
     // mov dx / dword slot store; R7 zero+ushort-store
     // emitted immediate+word store, +7).
-    for (i = 0; (unsigned short)i <= highest; i++) {
+    for (int i = 0; (unsigned short)i <= highest; i++) { // B19R7: for-init i, see above
         if ((unsigned short)i < 1000 &&
             pool->m_24de4[(unsigned short)i]) {
                 v.x = i;
@@ -2284,9 +2300,16 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // dword store at x, as orig) with no home slot,
     // shrinking the frame to orig. Same at a4/a6.
     {
-        unsigned short w = m_0;
-        x = w;
-        bs.Write44C((char *)&x, 16, 1);
+        // B19R7: R6 w-into-x fixed the frame (0x11c) but
+        // widened movzx at all three sites (-2 x3).
+        // Reference alias to the union w member (home =
+        // x slot, no extra frame word): an address-taken
+        // ushort lvalue should widen xor reg/mov reg16/
+        // dword store at x as orig, unlike the plain
+        // member word store / value copy.
+        unsigned short &w = frame.w;
+        w = m_0;
+        bs.Write44C((char *)&w, 16, 1);
     }
     // Batch 17 R6: R5 frame still +4 (sub 0x120 vs orig
     // 0x11c, bs +4) with i slot-allocated at top scope;
@@ -2320,14 +2343,28 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // (orig xor edx/mov dx/dword store at x; address-
     // taken w held the extra frame word).
     {
-        unsigned short w = m_a4;
-        x = w;
-        bs.Write44C((char *)&x, 16, 1);
+        // B19R7: R6 w-into-x fixed the frame (0x11c) but
+        // widened movzx at all three sites (-2 x3).
+        // Reference alias to the union w member (home =
+        // x slot, no extra frame word): an address-taken
+        // ushort lvalue should widen xor reg/mov reg16/
+        // dword store at x as orig, unlike the plain
+        // member word store / value copy.
+        unsigned short &w = frame.w;
+        w = m_a4;
+        bs.Write44C((char *)&w, 16, 1);
     }
     {
-        unsigned short w = m_a6;
-        x = w;
-        bs.Write44C((char *)&x, 16, 1);
+        // B19R7: R6 w-into-x fixed the frame (0x11c) but
+        // widened movzx at all three sites (-2 x3).
+        // Reference alias to the union w member (home =
+        // x slot, no extra frame word): an address-taken
+        // ushort lvalue should widen xor reg/mov reg16/
+        // dword store at x as orig, unlike the plain
+        // member word store / value copy.
+        unsigned short &w = frame.w;
+        w = m_a6;
+        bs.Write44C((char *)&w, 16, 1);
     }
     // Batch 17: original materializes 0xffff in eax once and
     // compares word ptr against ax; the literal form emitted
@@ -2397,7 +2434,13 @@ void CUnk0049DFC044C::Wrap(int playerid)
     // cmp edi,[mem] with the volatile load as the
     // identity argument), so the load should land in
     // eax for cmp eax,edi / jle (+2).
-    if (i < IdInt44A(*(volatile int *)&m_c1)) {
+    // B19R7: R6 identity+flip still cmp-mem (-2).
+    // Volatile count LOCAL (not volatile deref): the
+    // guard read must load eax,[esi+0xc1] then cmp
+    // eax,edi/jle as orig; bottom test stays plain
+    // m_c1 reload. Count dead after the guard.
+    volatile int count = m_c1;
+    if (i < count) {
         do {
             Wrap0049DD70(i, &bs);
             i++;
@@ -4218,8 +4261,14 @@ manual:
     // homes per COPYCHAR site while keeping edi/esi
     // caches; volatile shadows should add that reload
     // traffic toward orig (was -17 before R5 dose).
-    unsigned int *volatile count = countParam;
-    char **volatile out = outParam;
+    // B19R7: R6 volatile shadows overshot 1122-ish ->
+    // 1201 (orig 1139, +62): reload traffic at every
+    // COPYCHAR site plus frame 0x3c vs orig 0x38.
+    // Halve the dose back to plain shadows, keeping
+    // the R5 volatile-param dose (never measured
+    // alone) -- expected back toward/below 1139.
+    unsigned int *count = countParam;
+    char **out = outParam;
     while (*fv.format) {
         if (!*count)
             return 1;
@@ -4462,9 +4511,17 @@ int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
     // Batch 18 R3: ld above digits in the frame struct
     // (orig digits ebp-0x30 with ld immediately above it,
     // frame 0x5c; R2 order put digits high).
+    // B19R7: R6 p-after-pd inert (1021, p=esi/pd=edi
+    // still, frame 0x54 vs orig 0x5c, digits ebp-0x20
+    // vs orig ebp-0x30). Orig memory layout is digits
+    // LOW (ebp-0x30) with ld immediately ABOVE it, i.e.
+    // declaration order {digits; ld} -- the R3 swap to
+    // {ld; digits} inverted it. Restore {digits; ld}:
+    // digits should drop to ebp-0x30 and the frame
+    // grow toward orig 0x5c.
     struct {
-        CLd12_44D ld;
         char digits[25];
+        CLd12_44D ld;
     } fr;
     char (&digits)[25] = fr.digits;
     CLd12_44D &ld = fr.ld;

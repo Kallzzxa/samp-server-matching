@@ -287,7 +287,15 @@ struct CHead004538A0 {
     // is re-read from memory on both tests, never
     // cached.  The plain field let the for form cache
     // it in a register, costing the extra movs).
-    volatile unsigned short m_8;
+    // B19R7: plain again as part of the full upstream
+    // mirror in Wrap below (RakPeer::maximumNumberOfPeers
+    // is a plain unsigned short; the bottom reload is
+    // forced by the opaque Equal call aliasing this,
+    // and plain was only ever measured in the old
+    // goto/offset scan shapes, never in the upstream
+    // indexed-for shape).  CHead004538A0 sole user is
+    // this Wrap (grep-verified).
+    unsigned short m_8;
     char _pad2[0x33c - 0x0a];
     CBig004538A0 *m_33c;
 };
@@ -337,37 +345,44 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
     // base local reloaded per iteration is the untried
     // shape for that entry/base allocation; expected
     // -4..-6 from the 165 goto baseline toward 161.
+    // B19R7: full upstream mirror -- this is RakPeer::
+    // GetIndexFromPlayerID(playerId, calledFromNetworkThread)
+    // (src/raknet/Source/RakPeer.cpp:2557, mirror only,
+    // raknet tree not edited): int i declared at the top,
+    // genuine if/else, separate bool objectExists local
+    // (orig lea eax,[esp+0x10] reuses the dead flag slot
+    // for it -- the (bool *)&flag cast forms R9-R14+
+    // B19R1-R6 never let the allocator do that itself),
+    // unsigned index, and the indexed for scan
+    // remoteSystemList[i].isActive && .playerId == playerId
+    // over the plain maximumNumberOfPeers (see m_8 note).
+    // R5 if/else alone regressed 165 -> 167 (duplicated
+    // -1 tail) but kept the cast/offset/volatile shapes;
+    // the complete upstream combination is untested.
+    // Expected: objectExists slot reuse + indexed scan
+    // strength-reducing to orig edx=m_33c / edi offset /
+    // ebx i with cmp word[esi+8],bx entry and movzx
+    // bottom reload, -4 from 165 toward orig 161, with
+    // the flag-fail -1 cross-jumping to the early -1
+    // tail as in orig (scan exit keeps its own -1
+    // after pop edi/ebx).
+    int i = 0;
     if (id.Equal(&g_id004CAC3C))
-        goto fail;
-    if (!flag)
-        goto scan;
-    {
-        int idx = ((CUnk00452300 *)((char *)this + 0x340))
-            ->Wrap(&id, (bool *)&flag);
-        if (!flag)
-            goto fail;
-        return ((CUnk00452300 *)((char *)this + 0x340))
-            ->Get(idx)->m_8;
-    }
-fail:
-    return -1;
-scan:
-    {
-    unsigned int i = 0;
-    if (i < (unsigned int)m_8) {
-        unsigned int offset = 0;
-        do {
-            CBig004538A0 *base = m_33c;
-            CElem004538A0 *e =
-                (CElem004538A0 *)((char *)base + offset);
-            if (e->m_0 && e->m_1.Equal(&id))
+        return -1;
+    if (flag) {
+        bool objectExists;
+        unsigned int index;
+        index = ((CUnk00452300 *)((char *)this + 0x340))
+            ->Wrap(&id, &objectExists);
+        if (objectExists)
+            return ((CUnk00452300 *)((char *)this + 0x340))
+                ->Get(index)->m_8;
+    } else {
+        for (i = 0; i < m_8; i++)
+            if (m_33c[i].m_0.m_0 && m_33c[i].m_0.m_1.Equal(&id))
                 return i;
-            i++;
-            offset += 0xcb8;
-        } while (i < (unsigned int)m_8);
     }
     return -1;
-    }
 }
 
 // 0x00455190 (is byte at +4 zero)
@@ -542,6 +557,33 @@ static __forceinline char (*Scale0045C3D0(int n))[8]
     return (char (*)[8])&((__int64 *)0)[n];
 }
 
+// B19R7: alloc+copy branch in a forceinline helper
+// (obj 151 vs orig 153; R6 register size recovered
+// 149 -> 151 and obj already emits lea ecx,[esi*8+0],
+// so the remaining -2 is the size reload: orig
+// mov esi,[esp+0x1c] after rep movsb clobbered esi,
+// obj mov esi,eax reusing the memcpy intrinsic's
+// eax size copy.  Every scale-expression form
+// R6-R14+B19R1-R6 attacked the lea, not the reload.
+// Across this inline boundary the memcpy length is
+// the helper's parameter copy, not Wrap's size value,
+// so the eax copy should no longer be tracked as
+// size and the slot reload should return, +2 to 153.
+// Sole caller is Wrap below; if forceinline does not
+// inline, Wrap collapses to a call -- that verdict
+// would show as a large shrink, not a silent inert).
+static __forceinline void AllocCopy0045C3D0(CElem0045C3D0 *o,
+                                            CElem0045C3D0 *src,
+                                            int offset, int size)
+{
+    if (size > 0) {
+        o->m_34 = (char *)operator new(size);
+        memcpy(o->m_34, src->m_34 + offset, size);
+    } else {
+        o->m_34 = 0;
+    }
+}
+
 // B19R6: register size parameter (obj 149 vs orig
 // 153; R5 volatile read shrank further -- obj loads
 // size straight into ecx + shl ecx,3 and zero into
@@ -560,12 +602,7 @@ CElem0045C3D0 *CUnk0045C3D0::Wrap(CElem0045C3D0 *src, int offset,
                                   volatile int unused)
 {
     CElem0045C3D0 *o = m_728.Method0045BD60();
-    if (size > 0) {
-        o->m_34 = (char *)operator new(size);
-        memcpy(o->m_34, src->m_34 + offset, size);
-    } else {
-        o->m_34 = 0;
-    }
+    AllocCopy0045C3D0(o, src, offset, size); // B19R7: see helper above
     // Batch 17 r9: volatile element pointer for the middle
     // stores, vv loaded first, uu after the m_30 store
     // (orig load v=EDX, lea ecx,[esi*8], store m_30, load
@@ -1123,7 +1160,7 @@ struct CUnk00465320 {
     int m_a[2000];
     int m_b[2000];
     void Wrap();
-    void Clear00465320(int *b);
+    void Clear00465320(int *b, int *w);
 };
 
 // B18R13: R12 optimize("s",on) REVERTED (obj 66
@@ -1179,13 +1216,32 @@ struct CUnk00465320 {
 // ecx/eax/edx.  Stores use the orig displacements
 // from the m_b cursor (m_a -2000, m_c -2002000,
 // m_w base -0xf46280/4 ints, m_v +2002000).
-__forceinline void CUnk00465320::Clear00465320(int *b)
+// B19R7: second live cursor w = &m_w[0][col] passed
+// alongside b and advanced in Wrap (obj 73 vs orig 92;
+// R6 single-cursor helper inert -- obj seats zero=esi,
+// outer=edi, cursor=ecx (this mutated), inner=edx,
+// pushes esi/edi only, 1-byte pad; orig zero=ebx,
+// outer=ebp, cursor=esi, inner=edi, this copied to
+// eax, pushes ebx/ebp/esi/edi, jmp over 12-byte pad
+// = the +19.  Obj has five live values across the
+// inner loop and fits caller-saved + esi/edi; orig
+// has six.  w is live across the inner loop (it is
+// the column base p starts from) and across the
+// outer bottom (w++), the sixth live value that
+// should claim the callee-saved set ebx/ebp/esi/edi
+// and the aligned pads.  If IV analysis folds
+// w == b - 0x3d1890 before allocation, p recomputes
+// as orig lea edx,[esi-0xf46280] and the dose is
+// inert at 73; if w is retained, expect the coloring
+// flip plus w init/inc bytes.  Clear00465320 sole
+// caller is Wrap below, grep-verified).
+__forceinline void CUnk00465320::Clear00465320(int *b, int *w)
 {
     register int zero = 0;
     b[-2000] = zero;
     b[0] = zero;
     b[-2002000] = zero;
-    int *p = b - 0x3d1890;
+    int *p = w;
     register int j = 1000;
     do {
         p[0] = zero;
@@ -1349,10 +1405,12 @@ void CUnk00465320::Wrap()
     // column body in the forceinline helper above.
     {
         int *b = m_b;
+        int *w = &m_w[0][0]; // B19R7: second cursor, see helper above
         register int i = 2000;
         do {
-            Clear00465320(b);
+            Clear00465320(b, w);
             b++;
+            w++;
         } while (--i);
     }
 }

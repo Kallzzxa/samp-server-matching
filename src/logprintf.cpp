@@ -161,9 +161,21 @@ double GetElapsedTime()
     // of a separate statement the tail merger can
     // sink into one shared tail. No units.csv
     // change; perf branch untouched.
-    double result = cur_sec - prev_time;
-    prev_time = cur_sec;
-    return result;
+    // B19R7: explicit prev copy, store sequenced
+    // before the subtraction in the return (const
+    // cur_sec R6 inert obj 264 vs orig 272; result
+    // born as subtraction / result -= / volatile
+    // prev_time / comma store all merged the x87
+    // tails).  Orig duplicates the tail: init fld
+    // st0/fld st1/fsubrp/fxch/fstp prev_time vs
+    // steady fld prev_time/fld st1/fsubrp/fxch/fstp
+    // prev_time.  A named prev copy is a distinct
+    // value on the init path (prev == cur_sec known)
+    // vs steady (prev loaded), so the subtraction
+    // cannot tail-merge across the guard; expected
+    // +8 duplicated tail.  Perf branch untouched.
+    double prev = prev_time;
+    return (prev_time = cur_sec, cur_sec - prev);
 }
 
 // 0x00492380

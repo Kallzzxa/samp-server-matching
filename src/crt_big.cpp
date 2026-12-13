@@ -151,14 +151,31 @@ __declspec(noinline) static void writeCharCB(CFileCB *f, char ch,
 // registers; the old (ch,num,f,pnum) / (s,len,f,pnum)
 // orders left obj 2010 = orig 2010 with call-site
 // shuffling.  Expected ~2010, sites byte-closer.
+// B19R7: writeMultiCharCB body in the counting
+// if/else shape, mirroring the B19R6 writeStringCB
+// dummy reshape (which kept __output at exact code
+// size 2010, judged 2042 with the jump table).
+// Dummy-side steering: the bare while loop makes
+// the helper a single-exit loop body, steering its
+// register-arg convention (orig pnumwritten=EAX,
+// rest stack) and hence the three __output call
+// sites; the if/else form keeps a counting arm
+// live to the same exit like the upstream helper.
+// writeMultiCharCB is used only by __output in
+// this TU.  Expected __output code stays 2010,
+// call sites byte-closer.
 __declspec(noinline) static void writeMultiCharCB(int *pnumwritten,
                                                   int ch, int num,
                                                   CFileCB *f)
 {
-    while (num-- > 0) {
-        writeCharCB(f, (char)ch, pnumwritten);
-        if (*pnumwritten == -1)
-            break;
+    if ((f->m_c & 0x40) && f->m_8 == 0) {
+        *pnumwritten += num;
+    } else {
+        while (num-- > 0) {
+            writeCharCB(f, (char)ch, pnumwritten);
+            if (*pnumwritten == -1)
+                break;
+        }
     }
 }
 
@@ -481,11 +498,25 @@ extern "C" int __crtCompareStringA(volatile int locale,
             if (*p == 0)
                 return 1;
             do {
-                const char *src2r = src2;
+                // B19R7: named byte temp instead of the
+                // src2r pointer alias (alias before the
+                // walk B19R5 and inside it B19R6 both
+                // obj 895 vs orig 900: the alias lets
+                // src2 stay in a register for the whole
+                // arm, -7 from the 902 no-alias form).
+                // Orig reloads the volatile src2 home
+                // slot once per pair and dereferences
+                // once (mov eax,[src2] / mov cl,[eax] /
+                // cmp cl,[p] / cmp cl,dl), exactly like
+                // the src1 walk above.  A byte temp
+                // forces that one slot reload + single
+                // deref per iteration without the second
+                // deref of the no-alias form: expected
+                // +3..+5 from 895 toward 900.
+                unsigned char c2 = (unsigned char)src2[0];
                 if (p[1] == 0)
                     return 1;
-                if ((unsigned char)src2r[0] >= p[0] &&
-                    (unsigned char)src2r[0] <= p[1])
+                if (c2 >= p[0] && c2 <= p[1])
                     return two;
                 p += two;
             } while (*p != 0);
@@ -1260,7 +1291,19 @@ extern "C" int _input(CFileCB *stream,
     // inc/dec/test shape at next_conversion, the
     // default arm and the EOF return test.
     char assigned;
-    register int ch;
+    // B19R7: register hint on ch dropped (B19R6 dose
+    // combo reached exact size 3452; first diff now
+    // +0x18: orig xor eax,eax / mov [slot],eax entry
+    // zero stores, obj xor esi,esi / mov [slot],esi).
+    // The register hint seats ch in ESI from entry,
+    // so the entry zero coalesces into ESI; orig
+    // zero is EAX and ch's slot [ebp-0x194] is zeroed
+    // from EAX, with ESI claimed by ch only in the
+    // loop.  Plain ch should still enregister in
+    // ESI under /O2 from use density, but leave the
+    // entry zero in EAX.  Expected same size 3452,
+    // entry stores byte-closer.
+    int ch;
     char suppress;
     char longflag;
     int width;

@@ -907,6 +907,30 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
          * price2 in a callee-saved register (then
          * volatile-read-only is the remaining half),
          * or inert 4555 if the read already folded. */
+        /* B19R7: R6 store-only half was size-INERT
+         * (4555 -> 4539, back to the plain base, -9
+         * vs orig 4548): the volatile store alone
+         * materializes nothing the allocator was not
+         * already paying, and the plain read CSEs
+         * against price2.  So the active half of the
+         * R5 full-volatile +16 is the READ side.
+         * Swap halves: plain store below, volatile
+         * read at the single literal+short-rep use.
+         * A volatile read cannot CSE against the
+         * price2 register value across the intervening
+         * calls/EXTENDs, so litPrice must be homed
+         * in its slot at the literal site and
+         * reloaded (mov + add, orig GetPrice1 +
+         * GetPrice1 + litPrice form) instead of
+         * folding into a memory-operand add or a
+         * register CSE.  Expected +4..+12 from 4539,
+         * bracketing 4548 (full volatile was +16;
+         * store half measured 0, so read half may
+         * carry most of it -- risk overshoot ~4555
+         * again if the read alone triggers the whole
+         * allocation cascade, then litPrice is a
+         * scheduling wall at 4539/4555 and the +9
+         * must come from a different local). */
         unsigned int litPrice;
         unsigned int posState110;
         unsigned short *isMatchProb;
@@ -1034,9 +1058,9 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                            (unsigned int *)EP(p, 0x30d34))
                      : GetLiteralPrice(curByte, litProbs,
                                        (unsigned int *)EP(p, 0x30d34)));
-            // B19R6: volatile store only (see decl);
-            // the read below stays plain.
-            *(volatile unsigned int *)&litPrice = price2;
+            // B19R7: plain store; the read below is
+            // volatile (see decl).
+            litPrice = price2;
             if (price2 < p->optimum[cur + 1].Price) {
                 p->optimum[cur + 1].Price = price2;
                 p->optimum[cur + 1].PosPrev = cur;
@@ -1095,7 +1119,8 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                                                 posStateNext) *
                                                    2)) +
                     GetPrice1(p, EW(p, 0x32588 + stateNext * 2)) +
-                    litPrice;
+                    // B19R7: volatile read only (see decl).
+                    *(volatile unsigned int *)&litPrice;
                 EXTEND_OPTIMUM(cur + 1 + len);
                 price2 += GetRepLenPrice(0, p, stateNext, len,
                                          posStateNext);

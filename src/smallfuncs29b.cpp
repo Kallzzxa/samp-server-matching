@@ -33,7 +33,14 @@ extern int Helper004031D0(int addr, int *len);
 extern int Helper00403350(char *buf, int addr, int pack, unsigned int size);
 extern int Helper004030F0(void *amx, int code);
 extern int Helper004A12FF(const char *a, const char *b); // strcmp
-extern int Helper0049F565(int c, ...);              // putchar-ish
+// B19R7 (0x00404150): __declspec(noinline) on the
+// putchar declaration (sole caller is Func00404150,
+// grep-verified). Every in-body form batched both
+// cleanups add ESP,8 (obj 90 vs orig 93, add ESP,4
+// + pop ECX per case); a noinline callee decl is
+// the untried decl-side steering that may flush
+// the putchar cleanup at its call site (+1/case).
+extern __declspec(noinline) int Helper0049F565(int c, ...); // putchar-ish
 // Round 7 (0x00404150): fflush plain, putchar variadic
 // only (orig add ESP,4 after putchar, col load/inc/push/
 // store, fflush, pop ECX -- the variadic putchar cleanup
@@ -153,15 +160,42 @@ static void *Dummy00404530(void **volatile headp,
 // named params + variadic tail keep them stack-
 // passed while the body uses force orig arg
 // materialisation/scheduling at the tail call.
+extern int g_004ED060;
+extern int __stdcall Helper0049F1A0(void *a);       // htons
+extern int __stdcall Helper0049F194(void *a, void *b, int c,
+                                    int d, void *e, int f); // sendto
+// B19R7 (0x00404DF0): dummy mirrors the real
+// 0x00404BE0 body shape (regr29.cpp verbatim form:
+// guard on g_004ED060, rec struct, htons(port),
+// sendto(g,host,size,0,&rec,0x10), ternary return)
+// and drops the variadic tail (R6 shaped variadic
+// dummy hurt 212 -> 211 vs orig 216). Sole caller
+// is Func00404DF0 (grep-verified). Real callee is
+// static with buf=ESI, port/host/size stack in
+// that order; mirroring its consumption order
+// should seat the caller's tail arg setup orig-
+// style instead of the variadic cleanup form.
 static int Dummy00404BE0(void *volatile buf0, int port,
-                         void *host, int size, ...)
+                         void *host, int size)
 {
     register void *buf = buf0;
-    if (!buf || !((char *)buf)[0])
+    if (g_004ED060 < 0)
         return -1;
-    if (port && host && size)
-        return Helper0049F334(buf);
-    return Helper0049F334(host);
+    {
+        struct {
+            unsigned short m_0;
+            unsigned short m_2;
+            int m_4;
+            char m_8[8];
+        } rec;
+        rec.m_0 = 2;
+        rec.m_2 = (unsigned short)Helper0049F1A0((void *)port);
+        rec.m_4 = buf ? (int)buf : -1;
+        return Helper0049F194((void *)g_004ED060, host, size,
+                              0, &rec, 0x10) == -1
+                   ? -1
+                   : size;
+    }
 }
 
 // B19R2: forceinline tail for 0x00404150 (see below).
@@ -239,7 +273,10 @@ static __forceinline int Tail00404150(int *col, int delta)
 // ESP,8; extern linkage forces the standalone
 // orig codegen with each call cleaned at its site
 // (+1 per case, +3 total). Mangling unchanged.
-__declspec(noinline) int Func00404150(int ch, int &col)
+// B19R7: static linkage restored (extern R6 hurt
+// obj 90 -> 106 vs orig 93; static+anchor was the
+// 90 base). Mangling unchanged (YAHHAAH).
+static __declspec(noinline) int Func00404150(int ch, int &col)
 {
     // B18R4: putchar/fflush declared variadic (obj 90
     // vs orig 93; orig add esp,4 after putchar, col
@@ -477,12 +514,20 @@ int Func00404910(void *volatile amx, void *nodep)
         // lea EDX,[EAX+1] / mov CL,[EAX] / inc EAX / test CL /
         // sub EAX,EDX / len slot store; ch-temp loop obj 225
         // vs orig 231).
-        char *p = name;
+        // B19R7 (0x00404910): register p/end (volatile
+        // len-comma R6 obj 232 vs orig 231, prefix
+        // sub ESP vs orig push ECX len slot). Plain
+        // p/end likely own the second frame slot
+        // forcing sub ESP,8; register hints should
+        // collapse the frame to the single push-ECX
+        // len slot and shift the strlen loop head
+        // onto orig's alignment pad.
+        register char *p = name;
         // B18R14: named end = name + 1 formed before the
         // loop (orig lea EDX,[EAX+1] before the strlen
         // loop, sub EAX,EDX after it; inline name + 1 in
         // the len expression obj 235 vs orig 231).
-        char *end = name + 1;
+        register char *end = name + 1;
         do {
             p++;
         } while (p[-1]);
@@ -503,162 +548,43 @@ int Func00404910(void *volatile amx, void *nodep)
 #pragma function(strlen)
 
 // 0x00404DF0: parse "host:port" and register
+// B19R7: plain upstream mirror (verbatim sole-caller
+// form preserved in src/regr29.cpp anchor29_df0 from
+// the matched 9570277 context): decl order node/cell/
+// len/port/cell2/buf, plain locals, if (len > 0 &&
+// (buf = alloca(len + 1)) != 0) { ... } else buf = 0,
+// colon[1] isdigit, bool > 0 return. All steering
+// doses on the goto/volatile/register/variadic-cast/
+// ternary form plateaued obj 210-212 vs orig 216
+// (R6 dummy shaping 211); the plain form plus the
+// B19R7 Dummy00404BE0 body mirror above is the
+// untried combination in this TU. Orig buf=ESI,
+// size/colon=EDI, shared xor ESI,ESI nobuf tail,
+// add ESP,0x10 after getstring / add ESP,8 after
+// strchr are the sunk plain-form shapes.
 int Func00404DF0(void *amx, void *nodep)
 {
-    // B18R4: volatile port, locals
-    // declared cell2/port/len/cell (obj 211 vs orig
-    // 216; orig slots cell2=[ebp-4], port=[ebp-8]
-    // homed and stored after atoi, len=[ebp-0xc],
-    // cell=[ebp-0x10], node reloaded from [ebp+0xc]
-    // at the tail after edi is reused for size/colon,
-    // amx in esi reused for buf).
-    // B19R4: register node + register amx alias
-    // (buf seeded from amx R3 size-inert obj 212 vs
-    // orig 216; variadic casts R2 inert 212). Orig
-    // ESI=amx then buf=ESI (xor ESI,ESI nobuf tail),
-    // EDI=node then size/colon=EDI, add ESP,0x10
-    // after getstring / add ESP,8 after strchr:
-    // explicit register homes for node (EDI) and
-    // amx (ESI, tied to buf) should reproduce the
-    // orig allocation and the separate cleanups
-    // that follow from it (+4).
-    register CParams29 *node = (CParams29 *)nodep;
-    register void *amxr = amx;
-    // Round 7: volatile cell2/len/cell too (orig slots
-    // cell2=[EBP-4] reloaded for 0x4031d0 and getstring,
-    // len=[EBP-0xc] loaded for the test, cell=[EBP-0x10]
-    // loaded at the tail, port=[EBP-8] stored after
-    // atoi; plain locals obj 209 vs orig 216).
-    int *volatile cell2;
-    volatile int port = 0x26ca;
-    volatile int len;
-    int *volatile cell;
-    // B18R14: register buf (orig buf=ESI, the amx
-    // register reused, xor ESI,ESI on the nobuf tail;
-    // plain buf obj 212 vs orig 216).
-    // B19R3: buf seeded from amx (variadic casts R2
-    // inert obj 212 vs orig 216; obj buf=EDI/size=
-    // ESI/colon=ESI, extra mov EAX,EDI at the tail
-    // call, getstring+strchr cleanups batched add
-    // ESP,0x18, nobuf arm inlined). Orig buf=ESI
-    // (the amx register reused), size/colon=EDI,
-    // shared xor ESI,ESI nobuf tail, add ESP,0x10
-    // after getstring / add ESP,8 after strchr:
-    // seeding buf with amx ties it to ESI so size
-    // and colon take EDI and the tail call needs
-    // no buf move.
-    // B19R5: upstream buf = 0 shape, goto nobuf
-    // dropped (buf seeded from amx + goto R3/R4 inert
-    // obj 212 vs orig 216, nobuf arm inlined, cleanups
-    // batched).  Orig test EAX=len / jle shared
-    // xor ESI,ESI tail, test ESI,ESI after alloca /
-    // jz same xor, jmp back to the BE0 setup: that is
-    // the sunk form of buf = 0 with the zeroing moved
-    // to the two paths where buf is never assigned and
-    // merged into one shared block.  Writing it that
-    // way (if len > 0 { buf = alloca; if buf {...} })
-    // on the current register node/amxr base should
-    // reproduce the shared xor tail and the separate
-    // getstring/strchr cleanups, +4 toward orig.
-    // B19R6: buf seeded from amxr + goto nobuf
-    // restored (buf = 0 sunk form R5 hurt 212 ->
-    // 210 vs orig 216; seeded/goto was the 212
-    // base). Orig buf=ESI (amx register reused),
-    // len<=0 and alloca-null both jump to the
-    // shared xor ESI,ESI nobuf tail, then jmp back
-    // to the BE0 setup. Combined with the shaped
-    // Dummy00404BE0 above, expected +2 revert plus
-    // dummy-steering gain toward orig 216.
-    register char *buf = (char *)amxr;
-    Helper00403100(amxr, node->m_4, (int **)&cell);
-    Helper00403100(amxr, node->m_c, (int **)&cell2);
-    Helper004031D0((int)cell2, (int *)&len);
-    // Round 5: buf assigned by ternary first, then tested
-    // (orig len<=0 / alloca-null both fall to xor esi,esi at
-    // the tail; obj 209 vs orig 216).
-    // Round 8: named size=len+1 live across alloca/getstring
-    // (R7 obj len=EDI inc EDI, batched add ESP,0x18 cleanup,
-    // 211 vs orig 216; orig test EAX=len / lea EDI,[EAX+1],
-    // add ESP,0x10 after getstring, add ESP,8 after strchr).
-    // Batch 18 r2: ternary alloca + plain locals
-    // (orig size=EDI, buf=ESI=esp, add esp,0x20 batched
-    // over the three setup calls, add esp,0x10 after
-    // getstring, add esp,8 after strchr, esi=buf into
-    // the variadic tail; r1 register locals mismatched,
-    // dummy noinline dropped TU-wide).
-    {
-        // Batch 18 r3: buf = 0 / if form instead of the
-        // ternary (obj 215 vs orig 216; orig test eax,
-        // eax / jle to the shared xor esi,esi tail,
-        // lea edi,[eax+1] size only on the taken path,
-        // test esi,esi / jz to the same xor tail).
-        // B18R5: size computed only on the len>0 path
-        // (obj 212 vs orig 216; orig test eax,eax /
-        // jle shared xor esi,esi tail, lea edi,[eax+1]
-        // only after the test, test esi,esi / jz to
-        // the same tail).
-        // Round 9: goto nobuf/tail layout (orig test EAX /
-        // jle to the shared xor ESI,ESI at the function
-        // tail, test ESI,ESI / jz to the same xor, then
-        // jmp back to the BE0 call setup; buf=0-upfront
-        // if form obj 210 vs orig 216).
-        if (len <= 0)
-            goto nobuf29b;
-        {
-            // B18R13: register size (orig size=EDI lea
-            // [EAX+1] live across alloca/getstring, pushed
-            // to getstring; plain size obj 212 vs orig 216).
-            register int size = len + 1;
-            buf = (char *)_alloca(size);
-            if (!buf)
-                goto nobuf29b;
-            {
-            // Round 10: register colon/rest (orig colon=EDI
-            // from strchr, rest=EBX lea [EDI+1] live across
-            // isdigit into atoi; plain locals obj 212 vs 216).
-            // B19R2: getstring/isdigit/atoi also called
-            // through variadic casts (B19R1 strchr
-            // variadic decl inert, obj 212 vs orig 216;
-            // orig add ESP,0x10 after getstring, add
-            // ESP,8 after strchr, add ESP,4 after
-            // isdigit, add ESP,4 after atoi -- every
-            // cleanup separate, plain decls batch).
-            register char *colon;
-            ((int (*)(char *, int, int, unsigned int, ...))Helper00403350)(buf, (int)cell2, 0, size);
-            colon = Helper0049F8C0(buf, ':');
-        // Round 7: named rest = colon + 1 (obj 211 vs orig
-        // 216; orig lea ebx,[edi+1] before the isdigit call
-        // and pushes EBX to atoi, keeping rest live across
-        // the call in a callee-saved register).
-            if (colon) {
-                // Round 8: rest local dereferenced for isdigit
-                // (orig movsx ECX,byte [EDI+1] / lea EBX,[EDI+1]
-                // / push ECX isdigit / push EBX / mov byte
-                // [EDI],0 / atoi; colon[1] form obj 210 vs
-                // orig 216).
-                register char *rest = colon + 1;
-                if (((int (*)(int, ...))Helper0049F7F5)((signed char)*rest)) {
-                    *colon = 0;
-                    port = ((int (*)(const char *, ...))Helper0049F7F0)(rest);
-                }
-            }
-            }
+    CParams29 *node = (CParams29 *)nodep;
+    int *cell;
+    int len;
+    int port = 0x26ca;
+    int *cell2;
+    char *buf;
+    Helper00403100(amx, node->m_4, &cell);
+    Helper00403100(amx, node->m_c, &cell2);
+    Helper004031D0((int)cell2, &len);
+    if (len > 0 && (buf = (char *)_alloca(len + 1)) != 0) {
+        char *colon;
+        Helper00403350(buf, (int)cell2, 0, len + 1);
+        colon = Helper0049F8C0(buf, ':');
+        if (colon && Helper0049F7F5((signed char)colon[1])) {
+            *colon = 0;
+            port = Helper0049F7F0(colon + 1);
         }
+    } else {
+        buf = 0;
     }
-    // Round 11: node reloaded from nodep at the tail
-    // (orig mov EDX,[EBP+0xc] / mov EAX,[EDX+8] /
-    // shl EAX,2 after EDI is reused for size/colon;
-    // node local obj 212 vs orig 216).
-    // Round 12: explicit ternary return (orig xor ECX,
-    // ECX / test EAX,EAX / setg CL / mov EAX,ECX after
-    // the BE0 call; plain > 0 bool obj 212 vs orig 216).
-    goto tail29b;
-nobuf29b:
-    buf = 0;
-tail29b:
-    return Dummy00404BE0(buf, port, cell,
-                         ((CParams29 *)nodep)->m_8 << 2) > 0
-               ? 1 : 0;
+    return Dummy00404BE0(buf, port, cell, node->m_8 << 2) > 0;
 }
 
 

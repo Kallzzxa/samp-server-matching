@@ -156,7 +156,15 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
     // orig stores the 64-bit diff to [esp+0x18] and
     // filds it -- a named local owns that slot).
     __int64 elapsedTime = time - m_438;
-    m_478 += (double)elapsedTime * 0.000001 * m_470;
+    // B19R7: parenthesised refill product (same size,
+    // first diff +0x54: orig fild / fmul 1e-6 const /
+    // fmul m_470 / fadd m_478; obj fmul m_470 first --
+    // left-assoc elapsed*1e-6*m_470 let the scheduler
+    // swap the two FMULs).  m_470 * (elapsed * 1e-6)
+    // (upstream currentBandwidth * (elapsed/1e6) shape
+    // with the reciprocal multiply orig shows) forces
+    // the const FMUL ahead of the m_470 FMUL.
+    m_478 += m_470 * ((double)elapsedTime * 0.000001);
     if (m_478 > m_470)
         m_478 = m_470;
     m_438 = time;
@@ -668,7 +676,6 @@ void Func0049CEA0(CPacket46 *packet)
     // Orig zeroes esi and the pool slot before the packet
     // check (xor esi,esi / mov [esp+0x2c],esi / cmp edi,esi),
     // pool stored into the same slot after the bs ctors.
-    CPool46 *pool = 0;
     // B19R3: dataLen declared/loaded before data
     // (orig eax=[ecx+4] before edi=[ecx]).
     // Orig loads data (edi) and length (eax) before the
@@ -729,17 +736,35 @@ void Func0049CEA0(CPacket46 *packet)
     // reserve the orig small region esp+0x10..0x64 in
     // declaration order instead of interleaving with
     // bsIn/bsOut/name; obj 1582 vs orig 1646).
+    // B19R7: CSmall46 members in orig memory order +
+    // pool as a member (R6 frame struct +9 to obj
+    // 1591 vs orig 1646; orig small region is reason
+    // esp+0x10, addr esp+0x14, gpciLen/nameLen/authLen
+    // contiguous esp+0x1d/0x1e/0x1f, modByte esp+0x2b,
+    // pool esp+0x2c, version/challenge after -- the
+    // R6 order version/challenge/name/mod/auth/gpci
+    // put every length byte and the pool slot at the
+    // wrong offset, shrinking disp8/disp32 choices).
+    // Pads reserve the GetAddress sret temp gap
+    // (esp+0x20..0x27) so modByte/pool land at orig
+    // relative offsets; pool as a member cannot
+    // slot-share with version/challenge.
     struct CSmall46 {
         volatile unsigned char reason;
+        char _pad1[3];
         CAddr46 addr;
+        char _pad2[3];
+        unsigned char gpciLen;
+        unsigned char nameLen;
+        unsigned char authLen;
+        char _pad3[11];
+        unsigned char modByte;
+        CPool46 *pool;
         int version;
         int challenge;
-        unsigned char nameLen;
-        unsigned char modByte;
-        unsigned char authLen;
-        unsigned char gpciLen;
     };
     CSmall46 small;
+    small.pool = 0; // B19R7: pool member (see CSmall46)
     small.addr = packet->m_8;
     small.challenge = 0;
     small.authLen = 0;
@@ -816,7 +841,7 @@ void Func0049CEA0(CPacket46 *packet)
     // 1646).  The copy-init declarations are at the
     // auth-check below.
 
-    pool = g_004FC438_46->m_8;
+    small.pool = g_004FC438_46->m_8;
     memset(name, 0, sizeof(name));
     // B18R7: unsigned short playerId (reverts B18R2
     // int).  Orig mov esi,eax / movzx ebx,si after
@@ -891,7 +916,7 @@ void Func0049CEA0(CPacket46 *packet)
         g_0051C18C_46->CloseConnection46(small.addr);
         goto done;
     }
-    if (pool->Get46(playerId)) {
+    if (small.pool->Get46(playerId)) {
         Helper00491FA0_46("Player slot (%u) is taken. Kicking %s.",
                           playerId,
                           ((CAddrMethod46 *)&small.addr)->ToString46(1));
@@ -927,7 +952,7 @@ void Func0049CEA0(CPacket46 *packet)
     if ((int)strlen(name) != small.nameLen ||
         Helper00468EE0_46(name) != 0 ||
         small.nameLen < 3 || small.nameLen > 0x14 ||
-        pool->FindByName46(name) != 0) {
+        small.pool->FindByName46(name) != 0) {
         small.reason = 2;
         goto reject;
     }
@@ -993,7 +1018,7 @@ void Func0049CEA0(CPacket46 *packet)
             // the ~CStr46 call -- a materialized bool
             // (result == 0) live across the destructor,
             // not an int ok tested in eax).
-            bool failed = pool->AddPlayer46(playerId, name,
+            bool failed = small.pool->AddPlayer46(playerId, name,
                                             authStr, gpci,
                                             0) == 0;
             if (failed) {
@@ -1395,6 +1420,17 @@ int Func0049E480(unsigned int ip,
     // as in orig, and frees the copy slots toward the
     // orig 0x24 frame.  Mangling unchanged (parameter
     // names are not encoded).
+    // B19R7: register len copy declared FIRST (same
+    // size, first diff +0x6: obj push ebx,ebp,esi /
+    // mov esi,len vs orig push ebx,ebp,esi,edi / mov
+    // edi,len, data=ebx, ip=esi, ptr=ebp -- edi never
+    // claimed; R6 register gameLen/maxPlayers did not
+    // seat it, and register-copy doses R1-R4 were at
+    // the pre-frame-struct base).  A first-declared
+    // register copy of len is the earliest claimant
+    // for edi, ahead of ptr/gameLen/maxPlayers; all
+    // len uses below go through lenCopy.
+    register int lenCopy = len;
     char *buf;
     // B18R12: register ptr (size already = orig;
     // R11 register gameLen inert).  Orig homes ptr
@@ -1489,13 +1525,13 @@ int Func0049E480(unsigned int ip,
     // 'c'/'d' loops).
     // B19R4: players/i case-local again (function
     // scope shrank frame 0x20 -> 0x1c, see above).
-    if (len <= 4)
+    if (lenCopy <= 4)
         return 0;
     if (*(int *)data != 0x504d4153)  // "SAMP"
         return 0;
     if (!g_004FC438_46c || g_004FC438_46c->m_5e != 1)
         return 0;
-    if (len < 11)
+    if (lenCopy < 11)
         return 1;
 
     g_0051C190_46.m_0 = 2;
@@ -1509,9 +1545,9 @@ int Func0049E480(unsigned int ip,
     case 'p':
         if (Helper0049E2A0_46(ip))
             return 1;
-        if (len != 15)
+        if (lenCopy != 15)
             return 1;
-        Helper004B2264_46(sock, data, len, 0, &g_0051C190_46, 16);
+        Helper004B2264_46(sock, data, lenCopy, 0, &g_0051C190_46, 16);
         return 1;
 
     case 'i': {
@@ -1708,7 +1744,7 @@ int Func0049E480(unsigned int ip,
         g_004EBDF4_46 = sock;
         g_0051C1A8_46 = 11;
         p += 11;
-        if (len >= 13) {
+        if (lenCopy >= 13) {
             // B18R5: ushort length locals.  Orig mov
             // ax,[ebx] / movzx ebp,ax for passLen (and
             // movzx ebp,word for cmdLen), ebp holding
@@ -1726,7 +1762,7 @@ int Func0049E480(unsigned int ip,
             // register (obj 1978 vs orig 1986, -8 = the
             // slot store + reload).
             int passEnd = passLen + 13;
-            if (len >= passEnd) {
+            if (lenCopy >= passEnd) {
                 char *pass =
                     (char *)Helper0049F654_46(passLen + 1);
                 memcpy(pass, p, passLen);
@@ -1735,11 +1771,11 @@ int Func0049E480(unsigned int ip,
                 if (strcmp(pass, g_004FC43C_46->GetString46(
                                      "rcon_password")) == 0) {
                     int cmdOff = passEnd + 2;
-                    if (len >= cmdOff) {
+                    if (lenCopy >= cmdOff) {
                         unsigned short cmdLen =
                             *(unsigned short *)p;
                         p += 2;
-                        if (len >= cmdOff + cmdLen) {
+                        if (lenCopy >= cmdOff + cmdLen) {
                             char *cmd = (char *)
                                 Helper0049F654_46(cmdLen + 1);
                             memcpy(cmd, p, cmdLen);

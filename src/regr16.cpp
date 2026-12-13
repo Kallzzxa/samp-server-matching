@@ -354,7 +354,19 @@ void *Func00409340(unsigned short *volatile s)
     // to claim EBX at mov ebx,eax, str to fall to
     // EBP prolog load, cp=ESI, buf=EDI, same size.
     // Mangling unchanged (RAG); 92d0 untouched.
-    register unsigned short *str = s;
+    // B19R7: R6 type pair inert (same size, str still
+    // EBX, first diff +0x1 orig push ebp / obj mov).
+    // Const LOCAL alias (untried: const was only tried
+    // as a parameter, QAD missing-symbol; every plain/
+    // register alias form seats str=EBX/len=EBP).  A
+    // const local's home is loaded once and cannot be
+    // reseated, so the allocator should give the
+    // mutable len the first seat EBX (mov ebx,eax)
+    // and the const str the second seat EBP with the
+    // volatile-param read in the prolog interleave
+    // (push ebx/ebp, mov ebp,[esp+0xc], push esi/edi).
+    // Same ops/size expected; mangling unchanged.
+    register unsigned short *const str = s;
     char *buf;
     int cp;
     unsigned int len;

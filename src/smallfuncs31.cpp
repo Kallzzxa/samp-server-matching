@@ -1009,9 +1009,23 @@ void CUnk0045D840::Wrap()
     // entry, xor edi,edi after the edx count load
     // -- while the zeroing stays in orig place).
     register int i;
+    // B19R7: register pp declared at function top,
+    // assigned inside the guard (R6 register head
+    // inert, obj 249 vs orig 251).  Orig ebx=head
+    // then pp across the inner Push call, ebp=cap,
+    // esi=e, edi=i, all four pushed at entry; pp
+    // born inside the guard is not an entry
+    // claimant, so ebx push/pop (+2) never seats.
+    // Declared-but-uninitialised at top, pp claims
+    // ebx from entry while its lea stays inside.
+    register void **pp;
     CQueue0045D840 q;
     q.Method0044E2A0(m_10);
-    unsigned int cap = q.m_c;
+    // B19R7: register cap claimant (orig ebp=cap
+    // cached from before the size test, reloaded
+    // only after the inner loop; plain cap let i
+    // reuse ebp in the inner loop per R5 note).
+    register unsigned int cap = q.m_c;
     // B19R6: register head claimant (R5 named cnt
     // inert, obj 249 vs orig 251 -- no ebx at all:
     // head took edi, i reused ebp in the inner loop,
@@ -1071,7 +1085,7 @@ void CUnk0045D840::Wrap()
             int cnt = e->m_4 + 1;
             if (cnt > 0) {
                 i = 0;
-                register void **pp = e->m_d0;
+                pp = e->m_d0;
                 do {
                     // B18R12: pp incremented after the
                     // call (orig push ebx / call / eax=
@@ -1850,6 +1864,17 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src,
     // entry, so all four pushes should seat before
     // the edi load: sub esp,0xc / push ebx/ebp/esi/
     // edi / mov edi,[esp+0x20] / xor esi,esi).
+    // B19R7: register self claimant declared first
+    // (R6 l/i/s claimant order inert, obj 255 vs
+    // orig 254, prefix +0x5 orig push esi obj mov --
+    // src load still interleaves the entry pushes).
+    // Orig push order ebx/ebp/esi/edi = this/len/i/
+    // src homes, but this was the only implicit
+    // claimant, counted last.  Explicit self first
+    // makes all four claimants known in orig push
+    // order from entry, so the pushes should seat
+    // before the edi=src load (-1 hoist byte).
+    register CUnk00463C60 *self = this;
     register int l;
     register int i = 0;
     register unsigned char *s = src;
@@ -1891,7 +1916,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src,
         return (unsigned char)0;
     }
     for (; i < l; i += 8) {
-        Method004639C0(&s[i], &s[i + 4]);
+        self->Method004639C0(&s[i], &s[i + 4]);
     }
     // B18R11: named dst alias taken after the decrypt
     // loop (orig mov ebx,[esp+0x28] dst / mov al,[ebx]

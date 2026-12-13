@@ -1536,10 +1536,25 @@ __declspec(noinline) static void *Func004A974D(
     // combination for orig mov ebx,ecx before mov
     // edi,[ebp+0xc] / mov esi,[ebp+8]. EH shape
     // unchanged; mangling unchanged.
-    register void *result = est;
+    // B19R7: flag=0 sequenced inside the result
+    // initializer as a comma (R6 result-before-
+    // filter-temps inert: exact size 452, first
+    // diff +0xd, obj mov edi,[ebp+0xc] / mov esi,
+    // [ebp+8] ahead of mov ebx,ecx; decl order,
+    // barrier, volatile params/result, register
+    // param hints, optimize a/w-off all inert).
+    // The standalone flag=0 store was a free IR
+    // node the scheduler could float; folding it
+    // into the initializer ties the volatile est
+    // read to the first sequenced statement of
+    // the prolog block, so mov ebx,ecx should
+    // precede the edi/esi param loads as in orig
+    // (mov ebx,ecx / mov edi,[ebp+0xc] / mov
+    // esi,[ebp+8] / mov [ebp-0x20],ebx).  EH
+    // shape, slots and mangling unchanged.
+    register void *result = (flag = 0, est);
     int excFlag;
     CExcept36 *excTmp;
-    flag = 0;
     savedCatch = *(void **)((char *)pCatch - 4);
     frameInfo = Helper004A165A(frameBuf, pExcept->m_18);
     saved7c = Helper004A577D()->m_7c;

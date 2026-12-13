@@ -71,12 +71,18 @@ int Func00401A00(void *amx, int v, char *out)
     // frame-struct count born last may reseat the
     // claimants so lo=0 materializes as mov edi,0 in
     // the dec->js gap, +1).
-    struct CFrame00401A00 { int count; };
-    register int lo;
-    register int hi;
-    register int mid;
-    CFrame00401A00 fr;
-    Helper00401920(amx, &fr.count);
+    // B19R7: plain upstream locals, claimant birth order
+    // count,mid,hi,lo (register lo,hi,mid + frame-struct
+    // count R5/R6 obj 120 vs orig 121, xor edi,edi hoisted
+    // ahead of dec ebx + test ebx; plain claimants born
+    // mid-first may seat hi=EBX/lo=EDI/mid=ESI by use and
+    // materialize lo=0 as flag-preserving mov edi,0 in
+    // the dec->js gap, +1). fr.count reads below -> count.
+    int count;
+    int mid;
+    int hi;
+    int lo;
+    Helper00401920(amx, &count);
     // B18: decl-initializers hi then lo (orig dec ebx / mov
     // edi,0 / js: lo=0 materialized while dec flags live;
     // separate assignments let scheduler hoist xor edi,edi
@@ -131,7 +137,7 @@ int Func00401A00(void *amx, int v, char *out)
     // 121, xor edi hoisted; mid claimant born at top and
     // lo assignment sequenced after the hi decrement may
     // materialize mov edi,0 in the dec->js gap, +3).
-    hi = fr.count - 1;
+    hi = count - 1;
     lo = 0;
     // B18R11: split decrement statement + explicit hi>=0
     // guard, lo=0 sequenced between them in program order
@@ -165,10 +171,10 @@ int Func00401A00(void *amx, int v, char *out)
     // the lo materialization a block-boundary value).
     while (lo <= hi) {
         mid = (hi + lo) / 2;
-        Helper00401970(amx, mid, out, &fr.count);
-        if (fr.count > v)
+        Helper00401970(amx, mid, out, &count);
+        if (count > v)
             hi = mid - 1;
-        else if (fr.count >= v)
+        else if (count >= v)
             return 0;
         else
             lo = mid + 1;
@@ -282,7 +288,13 @@ int Func00403550(register int *cells, register int *len)
             // orig lea eax,&end / lea ecx,buf at +0x38; e/b
             // claimants born in-loop in arg-reverse order may
             // seat &end=EAX and buf=ECX for the pushes).
-            Helper00403420(buf, &end, 10, *cells);
+            // B19R7: named val temp for *cells (d temp R6
+            // inert, obj lea ecx,&end / lea edx,buf vs orig
+            // lea eax,&end / lea ecx,buf at +0x38; val born
+            // and dead at its push may free EAX for &end
+            // and seat buf=ECX in orig order).
+            register int val = *cells;
+            Helper00403420(buf, &end, 10, val);
             register int d = end - buf;
             total += d;
             cells++;
@@ -659,8 +671,13 @@ int Func0040E030(CUnk0040E030 *volatile p,
     // at +0x7; claimant birth order i,pp,mutex may swap
     // the pp/i callee-saved homes and leave EDX for the
     // mutex arg push).
-    register int i;
+    // B19R7: claimant birth order pp,i,mutex (i,pp,mutex
+    // R6 inert, obj mutex=EAX / pp=EDI / i=EBP vs orig
+    // mutex=EDX / pp=EBP / i=EDI at +0x7; pp born first
+    // may claim EBP, i second EDI, leaving EDX for the
+    // mutex chain load/push).
     register CUnk0040E030 *pp;
+    register int i;
     register void *mutex = a->m_0->m_44;
     pp = p;
     Helper00407E50(mutex);
@@ -761,16 +778,21 @@ int Func0040E530(CUnk0040E530 *p, register int v)
     // esi,esi / jz epilogue at +0x5; literal-0 arm was
     // only tried with the if(p) body in R1 -- the guard
     // + literal combo may hoist xor ahead of the test).
-    register int r;
+    // B19R7: r=0 decl-init + if(p) body + goto done
+    // epilogue below (guard+literal-0 R6 inert, obj test
+    // esi,esi / jnz body / xor eax,eax sunk to null arm
+    // vs orig xor eax,eax / test esi,esi / jz epilogue
+    // at +0x5; r live-in to the shared done label from
+    // both null and even arms may hoist xor ahead of
+    // the test, matching orig shared-epilogue layout).
+    register int r = 0;
     // B19R2: if(p) body, null arm falls through to
     // return r (r-uninit/literal-0 R1 inert, obj test
     // esi / jnz with xor sunk to exit at +0x5 vs orig
     // xor eax,eax / test esi / jz; r live across the
     // test for the fallthrough return may materialize
     // xor ahead of it, body arms keep separate returns).
-    if (!p)
-        return 0;
-    {
+    if (p) {
         // B19R4: register alias pp after the guard so the
         // body keeps orig ESI seating without volatile
         // reloads of p at the m_8/m_c loads.
@@ -786,7 +808,7 @@ int Func0040E530(CUnk0040E530 *p, register int v)
         // in source scheduled the test/r-seating
         // differently, same size).
         if (!(v & 1))
-            return r;
+            goto done;
         {
             // B18R2: (F(m_8)+r)+F(m_c) parse tree, R-to-L eval
             // (orig calls m_c first->EBP, m_8 second->EAX, then
@@ -832,6 +854,8 @@ int Func0040E530(CUnk0040E530 *p, register int v)
             return Func0040E530(pp->m_8, v) + r + rc;
         }
     }
+done:
+    return r;
 }
 
 // 0x0040ed30
@@ -2030,90 +2054,22 @@ void CUnk0045C490::Wrap(void *data, int a, int b, int c, unsigned char flag)
     // (B18R7 flag-again reading superseded by B19R2
     // above: the +0x39 load is c's low byte.)
     if ((unsigned char)c) {
-        // B18: q decl-init from alloc, p decl-init from q
-        // (orig mov edi,eax / mov [esp+0x20],eax; obj stored
-        // the &p slot before mov edi at +0x52).
-        // B18R2: p declared first, assigned separately after
-        // q decl-init (orig mov edi,eax / mov [esp+0x20],eax
-        // p-slot / lea eax,[esp+0x20] before rep movsd).
-        // B18R4: 0x40 block copy as struct assignment
-        // instead of memcpy (orig mov esi,data / mov
-        // edi,eax / mov [esp+0x20],eax p-slot / mov
-        // ecx,0x10 / lea eax,[esp+0x20] / rep movsd / push
-        // eax: &p lea hoisted ahead of the copy and esi
-        // loaded after the alloc call; memcpy intrinsic
-        // scheduled the lea/esi load differently, same size).
-        // B18R5: p bound by reference to the a parameter
-        // slot (orig mov [esp+0x20],eax stores p into a's
-        // slot, lea eax,[esp+0x20] hoisted before rep
-        // movsd, push eax after; a fresh p local took a
-        // different slot / lea position, same size).
-        // B18R6: p bound to the flag parameter slot, not a
-        // (orig mov [esp+0x20],eax after push ebx/esi/edi
-        // = entry+0x14 flag slot, lea eax,[esp+0x20];
-        // a's slot is entry+0x8, disp would differ).
-        void *&p = *(void **)&flag;
-        // B18R9: register q holds the alloc result first
-        // (orig mov edi,eax / mov [flag slot],eax / rep
-        // movsd to edi; direct p=alloc stored the slot
-        // before seating edi, same size). q+flag-slot combo
-        // not tried (R2 q paired with a fresh p local).
-        // B19R2: plain q (orig mov edi,eax / mov [flag
-        // slot],eax; register q stored the slot first
-        // at +0x52 -- plain q may seat edi for the copy
-        // before the p store).
-        // B19R5: register q with p=q after the copy
-        // (plain q + late p=q R4 inert, obj mov ecx,0x10 /
-        // mov [flag slot],eax before mov edi,eax at +0x54
-        // vs orig mov edi,eax / mov [flag slot],eax / mov
-        // ecx,0x10; register q was only tried with early
-        // p=q -- the claimant may seat EDI as copy dst
-        // before the p-slot store and ecx load).
-        register void *q = m_728.Method0045BD60();
-        // B19R4: p=q moved after the block copy below
-        // (struct-assign copy R3 inert, obj mov [flag
-        // slot],eax before mov edi,eax at +0x52 vs orig
-        // mov edi,eax / mov [flag slot],eax; seating q
-        // as copy dst in EDI first may order the edi
-        // seat ahead of the p-slot store).
-        // B18R12: named register src born after p=q, copy
-        // reads through it (orig mov esi,[data] after the
-        // alloc call, before mov edi,eax / mov [flag
-        // slot],eax; copying straight from the data
-        // parameter scheduled the esi load differently,
-        // same size).
-        register void *src = data;
-        // B18R11: 0x40 block copy as struct assignment
-        // WITH the q + flag-slot combo (orig mov esi,data
-        // after the alloc call / mov edi,eax / mov
-        // [flag slot],eax / mov ecx,0x10 / lea eax,
-        // [flag slot] / rep movsd / push eax; struct
-        // assignment was only tried pre-q/flag-slot (R4)
-        // and memcpy with the combo (R10), same size).
-        // B18R13: memcpy with the register src combo (orig
-        // mov esi,data / mov edi,eax / mov [flag slot],eax
-        // / mov ecx,0x10 / lea eax,[flag slot] / rep movsd
-        // / push eax; R10 memcpy had no src local and R12
-        // src paired with struct assignment, same size).
-        // B18R14: &p seated in a local before the copy
-        // (orig lea eax,[flag slot] before rep movsd,
-        // push eax after; &p formed at the call in
-        // R9-R13 scheduled the lea differently, same
-        // size).
-        void **pp = &p;
-        // B19R6: copy dst bound by reference BEFORE p = q
-        // (register q + late p=q R5 inert, obj mov ecx,0x10
-        // ahead of mov edi,eax / mov [flag slot],eax at
-        // +0x54 vs orig mov edi,eax / mov [flag slot],eax /
-        // mov ecx,0x10 / lea eax,[flag slot]; a dst
-        // reference claimant born before the p store may
-        // seat EDI as copy dst first and sink the ecx
-        // count materialization behind the slot store).
-        struct CBlock0045C490 { char _pad[0x40]; };
-        CBlock0045C490 &dst = *(CBlock0045C490 *)q;
-        p = q;
-        dst = *(CBlock0045C490 *)src;
-        m_58.Method0044E2A0(pp);
+        // B19R7: upstream RakNet mirror
+        // (ReliabilityLayer::InsertPacketIntoResendList:
+        // InternalPacket *pool=internalPacketPool.
+        // GetPointer(); memcpy(pool,internalPacket,
+        // sizeof(InternalPacket)); resendQueue.Push(pool);
+        // -- dst-reference R6 inert, obj mov ecx,0x10 ahead
+        // of mov edi,eax / mov [flag slot],eax at +0x52 vs
+        // orig mov edi,eax / mov [flag slot],eax / mov
+        // ecx,0x10 / lea eax,[flag slot] / rep movsd /
+        // push eax). Plain pool local (compiler reuses the
+        // dead flag slot), plain memcpy, &pool at the call:
+        // removing the p/q/src/pp/dst steering claimants
+        // may restore orig scheduling exactly.
+        void *pool = m_728.Method0045BD60();
+        memcpy(pool, data, 0x40);
+        m_58.Method0044E2A0(&pool);
     } else {
         m_58.Method0044E2A0(&data);
     }

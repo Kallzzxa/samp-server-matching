@@ -407,7 +407,7 @@ static int Helper0042FC30C(void *pStmt);
 // Helper0042FC30 dummy (used by the SetString dummy)
 // is untouched.
 static __declspec(noinline) int Func00432960(void *db, void *pStmt,
-                                             void *pzErrMsg)
+                                             void *volatile pzErrMsg)
 {
     // vacuumFinalize: ecx=db, eax=pStmt, pzErrMsg stack; orig
     // allocation edi=db, esi=rc. R4: plain upstream shape again
@@ -540,6 +540,21 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // esi. rc born first from the call should claim
     // esi, db2 born second edi, and pz then
     // overwrites edi exactly as orig.
+    // B19R7: volatile pzErrMsg parameter (R5
+    // db2-after-call + R6 dummy z-claimant removal
+    // both inert: exact size 41, seats still
+    // swapped obj esi=db / edi=rc, pz loaded into
+    // esi after mov eax,esi; orig edi=db / esi=rc,
+    // mov edi,[esp+14] pz after mov eax,edi).
+    // Every caller decl-order/register dose and
+    // dummy reshape has been inert on the swap.
+    // A volatile pz param is homed by type and
+    // its read is sequenced at the SetString
+    // argument, after the errmsg call, so edi is
+    // the natural late-load target overwriting
+    // db -- which forces rc out of edi into esi
+    // and db into edi, the orig rotation.
+    // Mangling PAX00 -> PAX0RAX (report row).
     int rc = Helper0042FC30C(pStmt);
     register void *db2 = db;
     // B18R14: register pzErrMsg copy declared
@@ -955,14 +970,27 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
     // iDb esi, str edi late; register-obj-param
     // was tried only beside volatile str (R13,
     // 120), register copy + plain iDb is untried.
+    // B19R7: single coalesced register iDb/rc
+    // variable, register db copy kept (R5 register
+    // db + plain iDb + separate rc exploded
+    // 120 -> 129 vs orig 116, prefix push esi vs
+    // orig push ebx / mov ebx,[esp+8]).  The
+    // separate rc was the third claimant beside
+    // db/str; upstream sqlite3_wal_checkpoint
+    // reuses one esi slot for iDb then rc (error
+    // arm mov esi,1, checkpoint arm mov esi,eax,
+    // both sharing the F990 tail).  Coalescing
+    // into one register variable removes the
+    // extra claimant while keeping db's ebx
+    // claim first: predict 129 back toward
+    // 116-118, ebx=db / esi=iDb/rc / edi=str.
     register CUnk004374A0 *db = obj;
-    int iDb = 10;
-    int rc;
+    register int iDb = 10;
     Helper00407E50(db->m_44);
     if (str && *str) {
         iDb = Helper0040EF20(db, str);
         if (iDb < 0) {
-            Helper0042F990C(db, rc = 1, g_sz004B8920,
+            Helper0042F990C(db, iDb = 1, g_sz004B8920,
                             str);
             goto end;
         }
@@ -999,13 +1027,13 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
         // pushed directly, and the clone keeps the
         // matched-caller cascade of the shared dummy
         // untouched).
-        rc = Helper004251B0(db, iDb);
-        Helper0042F990C(db, rc, 0);
+        iDb = Helper004251B0(db, iDb);
+        Helper0042F990C(db, iDb, 0);
     }
 end:
-    rc = Helper004340C0(db, rc);
+    iDb = Helper004340C0(db, iDb);
     Helper00407E90(db->m_44);
-    return rc;
+    return iDb;
 }
 
 // 0x00423080

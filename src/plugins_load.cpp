@@ -61,14 +61,26 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         return FALSE;
     }
 
-    pPluginData->Load = (Load_t)GetProcAddress(pPluginData->hModule, "Load");
+    // B19R7: GetProcAddress cached in a local
+    // function pointer (R6 combined guard +
+    // volatile NULL stores regressed obj 343 ->
+    // 340 vs orig 360). Orig push edi / mov
+    // edi,[GetProcAddress IAT] once, then call
+    // edi at all six sites, hModule reloaded
+    // into ecx/edx/eax per site. An explicit
+    // local gives edi that home and frees ebx
+    // from any import/zero caching role, so the
+    // NULL stores below can go imm as orig.
+    typedef FARPROC (WINAPI *GetProcAddress_t)(HMODULE, LPCSTR);
+    GetProcAddress_t pfnGetProcAddress = GetProcAddress;
+    pPluginData->Load = (Load_t)pfnGetProcAddress(pPluginData->hModule, "Load");
     // B19R3: volatile hModule reloads at every
     // site after the first (orig reloads hModule
     // from [esi] for each GetProcAddress and
     // FreeLibrary; plain reads cache it in the
     // ebx zero/home register).
-    pPluginData->Unload = (Unload_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "Unload");
-    pPluginData->Supports = (Supports_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "Supports");
+    pPluginData->Unload = (Unload_t)pfnGetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "Unload");
+    pPluginData->Supports = (Supports_t)pfnGetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "Supports");
 
     // B19R6: combined Load && Supports guard with a
     // single conform-log tail and a single cleanup
@@ -93,26 +105,40 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     // NULL stores and goto cleanup (obj 343, ebx).
     if (pPluginData->Load && pPluginData->Supports) {
         pPluginData->dwSupportFlags = pPluginData->Supports();
-        if ((int)(pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) {
+        // B19R7: plain flag reads + plain NULL
+        // stores (R6 volatile-cast NULL stores and
+        // volatile flag reads regressed 343 -> 340;
+        // combined guard + goto cleanup kept).
+        // Orig and eax,0xffff / cmp eax,0x220 / jle
+        // on the Supports return in eax, log arg
+        // reloaded mov eax,[esi+4] / and, then test
+        // dword [esi+4],0x10000 / 0x20000 in memory
+        // and imm NULL stores mov [esi+0x18],0 etc.
+        // Plain reads give the register and/cmp for
+        // the version and the memory tests after
+        // the intervening calls; with edi holding
+        // GetProcAddress above, no ebx zero register
+        // is profitable for the three NULL stores.
+        if ((pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) {
             logprintf("  Unsupported version - This plugin requires version %x.",
-                      *(volatile DWORD *)&pPluginData->dwSupportFlags &
+                      pPluginData->dwSupportFlags &
                           SUPPORTS_VERSION_MASK);
             goto cleanup46a5d0;
         }
-        if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
+        if (pPluginData->dwSupportFlags &
             SUPPORTS_AMX_NATIVES) {
-            pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "AmxLoad");
-            pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "AmxUnload");
+            pPluginData->AmxLoad = (AmxLoad_t)pfnGetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "AmxLoad");
+            pPluginData->AmxUnload = (AmxUnload_t)pfnGetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "AmxUnload");
         } else {
-            *(AmxLoad_t volatile *)&pPluginData->AmxLoad = NULL;
-            *(AmxUnload_t volatile *)&pPluginData->AmxUnload = NULL;
+            pPluginData->AmxLoad = NULL;
+            pPluginData->AmxUnload = NULL;
         }
 
-        if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
+        if (pPluginData->dwSupportFlags &
             SUPPORTS_PROCESS_TICK) {
-            pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "ProcessTick");
+            pPluginData->ProcessTick = (ProcessTick_t)pfnGetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "ProcessTick");
         } else {
-            *(ProcessTick_t volatile *)&pPluginData->ProcessTick = NULL;
+            pPluginData->ProcessTick = NULL;
         }
 
         if (!pPluginData->Load(m_pPluginData)) {

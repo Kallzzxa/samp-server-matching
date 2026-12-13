@@ -585,12 +585,24 @@ void CUnk004845A0::Wrap(float f)
     // clamp keeps f a pure st0 value. Plain f
     // restored (volatile was R4 dose; mangling
     // QAEXM unchanged).
-    if (f < g_004BEF1C)
-        f = g_004BEF1C;
-    if (f > g_004BE484)
-        f = g_004BE484;
-    WriteUShort((unsigned short)((f + g_004BE484) *
-                                  g_004BEF18));
+    // B19R7: literal constants, upstream verbatim
+    // (R6 two-if + WriteUShort temp obj 94 vs orig
+    // 92, first diff +0x13 JP offset orig 0a obj
+    // 08). Orig clamp is else-if shaped: JP from
+    // the min test straight to the max FCOM, min
+    // arm jumps over it. With extern globals the
+    // compiler cannot prove min<max, so R6's two
+    // ifs stayed two ifs (+2 jmp). Literal
+    // -1.0f/1.0f lets it merge the second test
+    // away after f=-1.0f, exactly the orig JP
+    // +0xa, and pooled constants are the orig
+    // [0x4bef1c]/[0x4be484]/[0x4bef18] relocs.
+    if (f < -1.0f)
+        f = -1.0f;
+    if (f > 1.0f)
+        f = 1.0f;
+    WriteUShort((unsigned short)((f + 1.0f) *
+                                  32767.5f));
 }
 
 // 0x004891b0 / 0x0049f070 (pool element float getter, element size 0x3d)
@@ -1658,7 +1670,18 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     // rotation tail-duplicates dst[j] = 0 / return
     // j as the empty epilogue before esi is pushed.
     j = i = 0;
-    if (!len) {
+    // B19R7: empty test as i == len (R6 unsigned
+    // counters inert, obj 90 vs orig 93; !len let
+    // the compiler xor edx,edx + re-test len, -3
+    // vs orig mov edx,0 / mov edi,eax / mov
+    // eax,edx / je). Comparing the just-zeroed i
+    // against len is the while (i != len) entry
+    // test written against the goto loop: i must
+    // materialise in edx and j copy to eax before
+    // the cmp edx,edi / je, restoring the +3
+    // zeroing traffic and keeping the duplicated
+    // empty epilogue.
+    if (i == len) {
         goto empty00496C30;
     }
     {
@@ -1701,21 +1724,14 @@ __forceinline unsigned int Scan0049B8F0(unsigned int *p, unsigned int n)
 struct CUnk0049B8F0 {
     void Wrap(unsigned int *a, unsigned int *b,
               unsigned int *volatile out);
-    // B19R6: core is a MEMBER function (R5 counter
-    // declaration order inert: nc ecx vs orig edx,
-    // ic edx vs orig eax, diff identical; member
-    // Wrap alone R4 also inert because this was
-    // unused/dead). Orig ecx is never touched yet
-    // never allocated: this sits in ecx from entry
-    // to the core call, forwarded implicitly with
-    // no mov. A member core call keeps this live
-    // in ecx across the trims, so nc seats in edx
-    // (mov edx,4 / dec edx / test edx,edx) and ic
-    // in eax, exactly orig. Twin 0x0049b970 same.
-    void Core(unsigned int *a, unsigned int *b,
-              unsigned int *out, unsigned int ia,
-              unsigned int na, unsigned int ic,
-              unsigned int nc);
+    // B19R7: member Core REVERTED (R6 regressed
+    // obj 119 -> 124 vs orig 119, first diff +0
+    // push ecx vs orig push ebx: keeping this
+    // live to the core call homes it on the stack
+    // instead of reserving ecx). Back to the free
+    // __stdcall Helper0049B720 core; new lever is
+    // at the call site below (arg-expression ic
+    // and out, no named ic/o locals).
 };
 
 void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
@@ -1815,7 +1831,7 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     unsigned int na;
     unsigned int nc;
     unsigned int ia;
-    unsigned int ic;
+    // B19R7: no ic local at all (see call site).
     // B18R12: ia/ic declared uninitialised up
     // front, before the trims (twin A/B vs
     // 0x0049b970's ia/ic initialised up front;
@@ -1882,7 +1898,8 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // (mov edx,4 / dec edx / test edx,edx) instead
     // of the allocator seating ic in edx and nc
     // in ecx.
-    ic = Scan0049B8F0(bb, nc);
+    // B19R7: ic computed as a call argument below,
+    // not a named local (see call site).
     // B18R3: &out[0] at the call (twin A/B vs
     // 0x0049b970). Volatile out alone still pushed the
     // stack slot (obj 117 vs orig 119); orig push edx /
@@ -1956,23 +1973,32 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // scheduler places against the push sequence,
     // instead of a split assignment it can hoist
     // above the pushes.
-    unsigned int *o = out;
-    Core(aa, bb, o, ia, na, ic, nc);
+    // B19R7: ic and out as argument expressions,
+    // no named ic/o locals (R6 member Core
+    // regressed 119 -> 124, reverted above; every
+    // named-ic form seated nc in ecx / ic in edx
+    // vs orig nc=edx / ic=eax, ecx untouched).
+    // Orig push edx (nc) / push eax (ic) / mov
+    // eax,[esp+0x24] (out) / push edi / push esi
+    // / push eax is right-to-left argument
+    // evaluation of exactly this call: nc pushed,
+    // ic born in eax as the scan return and
+    // pushed, volatile out read into the freed
+    // eax. With no ic/o homes for the allocator
+    // to reserve at entry, nc should take the
+    // volatile edx home. Twin 0x0049b970 same.
+    Helper0049B720(aa, bb, out, ia, na,
+                   Scan0049B8F0(bb, nc), nc);
 }
 
 struct CUnk0049B970 {
     int Wrap(unsigned int *a, unsigned int *b,
              unsigned int *volatile out);
-    // B19R6: member core, same hypothesis as twin
-    // 0x0049b8f0 above (R5 member scan helper
-    // inert: nc ecx vs orig edx, ic edx vs orig
-    // eax). this live in ecx to the core call
-    // reserves ecx without touching it, seating
-    // nc=edx / ic=eax as orig.
-    int Core(unsigned int *a, unsigned int *b,
-             unsigned int *out, unsigned int ia,
-             unsigned int na, unsigned int ic,
-             unsigned int nc);
+    // B19R7: member Core REVERTED, same as twin
+    // 0x0049b8f0 above (R6 obj 124 vs orig 119,
+    // push ecx for the live this). Back to free
+    // __stdcall Helper0049B7C0; ic/out become
+    // argument expressions at the call site.
     // B19R5: ic scan as a member __forceinline
     // helper (R4 member-this inert: nc ecx vs
     // orig edx, ic edx vs orig eax; free scan
@@ -2168,7 +2194,7 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // volatile eax (xor eax,eax, orig) and leave
     // edx for nc instead of reserving edx from
     // the prologue allocation.
-    unsigned int ic = Scan(bb, nc);
+    // B19R7: ic as argument expression below.
     // B18R3: cast out through int at the call (twin
     // A/B vs 0x0049b8f0's &out[0]). Volatile out alone
     // still pushed the stack slot (obj 117 vs orig
@@ -2196,9 +2222,15 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // volatile read should schedule into eax once the
     // ic push frees it, rather than being copy-
     // propagated back to a push of out's slot.
-    unsigned int *o;
-    o = out;
-    return Core(aa, bb, o, ia, na, ic, nc);
+    // B19R7: ic/out as argument expressions, no
+    // named ic/o locals, same hypothesis as twin
+    // 0x0049b8f0 above: orig push edx (nc) / push
+    // eax (ic) / mov eax,[esp+0x24] (out) / push
+    // edi / push esi / push eax is right-to-left
+    // evaluation with ic born in eax as the scan
+    // return, leaving edx for nc, ecx untouched.
+    return Helper0049B7C0(aa, bb, out, ia, na,
+                          Scan(bb, nc), nc);
     }
 }
 

@@ -660,7 +660,16 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
      * LCTRL sites kept (inert). */
     code = amx->base +
         (*(AMX_HEADER *volatile *)&hdr)->cod; /* B19R6 */
-    codesize = hdr->dat - hdr->cod;
+    /* B19R7: dose from R6 CI size -- code=-only reload
+     * cost +4 (5168->5172, orig 5176, delta 4 left).
+     * Add ONE more entry reload of the same shape at
+     * the codesize dat deref (the R6 comment's named
+     * next dose): a single mov eax,[esp+slot] reload
+     * is +4, landing 5176.  data= stays plain (adding
+     * it was the R4 pair, +16 total from baseline --
+     * overshoot risk), LCTRL reloads kept (inert). */
+    codesize = (*(AMX_HEADER *volatile *)&hdr)->dat -
+               hdr->cod; /* B19R7 */
     data = (unsigned char *)(ucell)hdr->dat;
     if (amx->data != 0)
         data = amx->data;

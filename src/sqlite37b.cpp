@@ -267,27 +267,36 @@ static int Func0040DA70_37C(const int &typeRef,
         out.m_1c = 4;
         return 4;
     case 5: {
-        __int64 hi = ((signed char)buf[0] << 8) | buf[1];
-        unsigned int lo = (((unsigned int)buf[2] << 8) | buf[3]) << 8
-                          | buf[4];
-        lo = (lo << 8) | buf[5];
-        out.m_0 = (hi << 32) | lo;
+        // B19R7: upstream sqlite3VdbeSerialGet x/y
+        // form (src/sqlite/sqlite3.c case 5/6/7: u64 x
+        // high half, u32 y low half, x=(x<<32)|y) +
+        // len local in default below.  All-reference
+        // params (B19R5) moved 508 -> 496 vs orig 484;
+        // the hi/lo nested-shift body is the remaining
+        // +12.  Flat shifts for cases 1-4 stay out
+        // (B18R5 flat form regressed to 552); only the
+        // upstream x/y halves and default len change,
+        // expected -12 toward orig.
+        unsigned __int64 x = ((signed char)buf[0] << 8) | buf[1];
+        unsigned int y = (buf[2] << 24) | (buf[3] << 16)
+                         | (buf[4] << 8) | buf[5];
+        x = (x << 32) | y;
+        out.m_0 = (__int64)x;
         out.m_1c = 4;
         return 6;
     }
     case 6:
     case 7: {
-        __int64 hi = ((((signed char)buf[0] << 8) | buf[1]) << 8
-                      | buf[2]) << 8 | buf[3];
-        unsigned int lo = (((unsigned int)buf[4] << 8) | buf[5]) << 8
-                          | buf[6];
-        lo = (lo << 8) | buf[7];
-        __int64 x = (hi << 32) | lo;
+        unsigned __int64 x = (buf[0] << 24) | (buf[1] << 16)
+                             | (buf[2] << 8) | buf[3];
+        unsigned int y = (buf[4] << 24) | (buf[5] << 16)
+                         | (buf[6] << 8) | buf[7];
+        x = (x << 32) | y;
         if (type == 6) {
-            out.m_0 = x;
+            out.m_0 = (__int64)x;
             out.m_1c = 4;
         } else {
-            *(__int64 *)&out.m_8 = x;
+            *(unsigned __int64 *)&out.m_8 = x;
             out.m_1c = (unsigned short)(Helper00408340_37C(out.m_8)
                                          ? 1 : 8);
         }
@@ -298,12 +307,17 @@ static int Func0040DA70_37C(const int &typeRef,
         out.m_0 = type - 8;
         out.m_1c = 4;
         return 0;
-    default:
+    default: {
+        // B19R7: upstream len local (see case 5 note);
+        // orig returns len in eax without reloading
+        // out.m_18, store order z/n/xDel/flags.
+        unsigned int len = (type - 12) / 2;
         out.m_14 = (void *)buf;
-        out.m_18 = (type - 12) >> 1;
+        out.m_18 = (int)len;
         out.m_20 = 0;
         out.m_1c = (unsigned short)((type & 1) ? 0x1002 : 0x1010);
-        return out.m_18;
+        return (int)len;
+    }
     }
 }
 

@@ -68,7 +68,15 @@ struct CNet00471C40 {
 // Separate statements should seat edx=a / ebx=p /
 // ecx=addr / eax=&cptr in orig order and drop the
 // mov ebx,eax.  Mangling RAX -> PAX (coordinator row).
-int Func00471C40(void *amx, int *params)
+// B19R7: top-level volatile params (goto shape R6 obj
+// 129 vs orig 130; orig reloads the params slot for
+// StrLen mov ecx,[ebp+0xc] and GetString mov
+// edx,[ebp+0xc] after GetAddr overwrites it -- plain
+// params may cache the phys value in a register and
+// save a byte; volatile reads force the slot reloads,
+// +1). Mangling: volatile ptr-to-int = plain PAH, no
+// units.csv row change.
+int Func00471C40(void *amx, int *volatile params)
 {
     // B18: direct amx/params, str declared before len
     // (matched 0x00473d50 shape; orig push ecx len slot,

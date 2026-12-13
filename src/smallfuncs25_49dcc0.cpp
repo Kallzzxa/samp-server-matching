@@ -104,7 +104,22 @@ int CUnk0049DCC0::Wrap(volatile float t)
     // (orig push esi / xor esi,esi, mov eax,esi
     // tail) instead of rematerializing the known
     // zero; volatile t kept.
-    register int retval = 0;
+    // B19R7: register volatile retval (R6 comparison
+    // assignment regressed obj 163 -> 161 vs orig
+    // 166, copies reordered through eax around the
+    // flag store; every plain form rematerialises
+    // the known-zero retval as xor eax,eax at the
+    // tail).  Orig retval is a callee-saved zero:
+    // push esi / xor esi,esi at entry, mov eax,esi /
+    // pop esi tail, and the copy arm returns literal
+    // 1 in eax between the third copy load and
+    // store.  A volatile retval cannot be remater-
+    // ialised, so its zero must take the esi home
+    // (+3 = push/xor/pop esi, landing 166) while
+    // the copy arm below early-returns 1, freeing
+    // eax and leaving the copies to edx after the
+    // flag store.  Volatile t kept.
+    register volatile int retval = 0;
     unsigned char flag = m_96;
     // B18R7: plain retval + plain float field copies
     // (register retval + struct copy R5 and explicit
@@ -162,8 +177,10 @@ int CUnk0049DCC0::Wrap(volatile float t)
         // with eax reserved for that 1 the copies
         // go through edx after the flag store.
         // Volatile t kept.  Expected 163 -> 166.
-        retval = t >= d ? 1 : 0;
-        if (retval) {
+        // B19R7: comparison assignment reverted (see
+        // retval note above); plain t>=d test with
+        // early return 1 in the copy arm.
+        if (t >= d) {
             flag &= ~1;
             m_96 = flag;
             // B18R4: single 12-byte memcpy for the vec copy
@@ -190,7 +207,11 @@ int CUnk0049DCC0::Wrap(volatile float t)
             *(int *)&m_3a = *(int *)&m_86;
             *(int *)&m_3e = *(int *)&m_8a;
             *(int *)&m_42 = *(int *)&m_8e;
-            return retval;
+            // B19R7: literal early return 1 (orig mov
+            // eax,1 between the third copy load and
+            // store, pop esi / ret 4; retval esi stays
+            // the zero home for the other tails).
+            return 1;
         } else {
             // B18R11: explicit retval=0 in the else arm
             // with the R10 retval=1 single-return form
