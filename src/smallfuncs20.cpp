@@ -1135,7 +1135,7 @@ void Func00408010(void *a)
     // / cdq / mov ebx,eax / mov ebp,edx: the cdq sits after
     // the saved load, so converting lo to v only there
     // seats that order instead of cdq right after the call.
-    int lo = Helper00407390(0);
+    int lo2 = Helper00407390(0); /* B20R25: lo/lo2 duplicate copy eliminated -- the Helper00407390 result is born directly as lo2 (obj 97 vs orig 95, prefix push ebp vs orig push esi: R24 removed the __int64 v claimant but left lo AND its pure copy lo2=lo as two claimants, costing the extra push/pop ebp pair; direct lo/hi split was B18R2 at 94 pre-volatile-ref-wrapper, and a single lo value was never tried beside the B20R22 reload). One lo2/hi pair live across Helper00407E90 should seat ebx/ebp via cdq, fn esi first, shedding exactly +2. Mangling unchanged. */
     saved = (void *)*(volatile void **)&g_004ED544; // B19R11
     // B19R12: lo/hi as named register ints, hi computed
     // right after the saved load (R11 __int64 v: obj 93
@@ -1146,7 +1146,6 @@ void Func00408010(void *a)
     // Named register lo2/hi live across that call should
     // seat ebx/ebp via the cdq, restoring push/pop ebp
     // (+2). Mangling unchanged (local types only).
-    int lo2 = lo; /* B20R24: __int64 v local eliminated, lo2 taken directly from lo (obj 97 vs orig 95, prefix push ebp vs orig push esi: even plain v is an extra claimant homed/seated ebp-first costing the +2 push/pop; direct lo/hi split was B18R2 at 94, but only pre-volatile-ref-wrapper, never beside the B20R22 reload that materialised mov ecx,[esp+0x18]/push ecx). lo2/hi live across Helper00407E90 should still seat ebx/ebp via cdq by liveness, fn seats esi first, shedding exactly the +2. Mangling unchanged. */
     int hi = lo2 >> 31;
     // B18R9: named lo/hi locals extracted from the
     // __int64 right after the call (B18R8 saved-before-
@@ -1752,8 +1751,28 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // register hint + volatile load order now seat
     // esi=result / edi=bOld. Mangling unchanged
     // (local type only).
-    register CUnk004056E0 *bOld; /* B20R12: bOld declared BEFORE register result (current char* result + both-volatile-loads + fallthrough context: obj +0x5 mov eax,[ebp+0xc]/mov esi,[ebp+0xc] = bOld born first and seated esi, result edi, vs orig mov edx,[ebp+8]/push esi/push edi/mov edi,[ebp+0xc]; result-first declaration here evidently gives the LATER local the esi seat, so swapping declaration order -- untried since B19R8/R9 int-result/alias context, never with char*+volatile loads -- should seat result=esi/bOld=edi and let the amx edx load lead) */
-    register char *result; // B20R12
+    /* B20R25: result/bOld as fields of one local
+       pair struct, bOld field FIRST, bound through
+       reference aliases so the body is unchanged
+       (obj +0x5 mov eax,[ebp+0xc]/push esi/mov
+       esi,[ebp+0xc] vs orig mov edx,[ebp+8]/push
+       esi/push edi/mov edi,[ebp+0xc]: bOld seats esi,
+       result edi; declaration order both ways, class
+       swaps, hints, born placement and scratch-temp
+       hints all closed, pair-struct seating never
+       tried here).  In 0x00408010 the pair form
+       seated its FIRST field in edi (B19R5 fn-first
+       gave fn=edi/saved=esi), so bOld-first should
+       seat edi=bOld with result second taking esi,
+       and the field-born order should let the amx
+       edx load lead before push esi/push edi as
+       orig.  Mangling unchanged (local types only). */
+    struct CPair004056E0 {
+        CUnk004056E0 *bOldF;
+        char *resultF;
+    } pair;
+    CUnk004056E0 *&bOld = pair.bOldF;
+    char *&result = pair.resultF;
     // B18R8: len inside a struct local (B18R7 plain
     // address-taken len: obj 139 vs orig 143). plen/
     // pamx never escape, so plain len can still merge

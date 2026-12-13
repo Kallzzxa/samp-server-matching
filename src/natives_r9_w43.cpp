@@ -203,7 +203,20 @@ int Func00477C10(void *amx, int *params)
        params[2] truncate after the m_8 load, the
        scheduling behind the 1-byte excess.  Guard
        order, values and calls unchanged. */
-    CSubW43 *sub;
+    /* B20R25: register hint on sub (CI diff at +0xa:
+       orig 56 74 5e = push esi / je +0x5e, obj
+       8b 44 24 08 = mov eax,[esp+8] params load
+       scheduled before the pool test). Prior axes
+       varied guard shape, ushort id locals, decl
+       order of sub/pool (B20R20) and labelId vs
+       pool (B20R24), but never a register hint on
+       sub/pool themselves. Orig claims a callee-
+       saved seat (esi) up front, before the pool
+       null branch; a register sub declared first
+       asks VC to push esi at that point and sink
+       the params[1] load below the je, matching
+       the orig prefix. Hint only, semantics same. */
+    register CSubW43 *sub;
     CPlayerPoolW43 *pool = g_004FC438->m_8;
     unsigned short labelId = (unsigned short)params[2];
     if (pool &&

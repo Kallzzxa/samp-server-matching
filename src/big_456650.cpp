@@ -1034,9 +1034,31 @@ void __stdcall ProcessNetworkPacket(
         in.IgnoreBits(8);
         unsigned int pingTime;
         in.ReadBits((unsigned char *)&pingTime, 32, 1);
+        /* B20R25: pingCopy restored as a split
+           declaration placed BEFORE the out
+           BitStream construction, assigned after
+           the buffer Write (verbatim pingCopy
+           sat at obj 2995 vs orig 2989 +6, and
+           dropping it B20R24 overshot to 2979
+           -10, so the temp's slot/allocation
+           effect is worth ~16B and orig sits
+           between the two shapes; mutex seating
+           B20R17-R23 and ba/found axes are
+           exhausted).  Declaring the copy slot
+           ahead of the EH-scope out object but
+           starting its live range after the
+           first Write changes slot assignment
+           vs both prior shapes without restoring
+           either verbatim, targeting the +10
+           between 2979 and orig 2989.  Semantics
+           identical: pingTime is not written
+           between ReadBits and the assignment.
+           EH scopes untouched. */
+        unsigned int pingCopy;
         CBitB5 out;
         buffer[0] = 0x27;
         out.Write(buffer, 8, 1);
+        pingCopy = pingTime;
         /* B20R24: drop the pingCopy temp, Write reads
            pingTime directly (obj 2995 vs orig 2989, +6;
            mutex seating axes B20R17/R20/R21/R23 all left
@@ -1047,7 +1069,7 @@ void __stdcall ProcessNetworkPacket(
            slot for ReadBits, so passing its address to
            Write is semantically identical and removes
            exactly the excess.  EH scopes untouched. */
-        out.Write((char *)&pingTime, 32, 1);
+        out.Write((char *)&pingCopy, 32, 1);
         /* B20R17: ping-block mutex local removed,
            Lock/Unlock called directly on
            rakPeer->m_34c (obj 2986 vs orig 2989, -3).

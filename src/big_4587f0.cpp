@@ -585,6 +585,26 @@ bool CRakPeer::RunUpdateCycle()
      * here, targeting +30 toward 4780.  EH scopes
      * unchanged, semantics identical. */
     unsigned int ping;
+    /* B20R25: CId id aggregate claim moved up to
+       right after ping (obj 4751 vs orig 4780, -29;
+       every ping/lastPing/i scalar seat permutation
+       B20R12/18/20/21/22 landed on the 4750 cascade
+       or the 4785 both-top shape, volatile i
+       B20R23 +1, union lastPing B20R24 inert). The
+       only shape that ever restored the missing
+       ~30 bytes was a second early top-block frame
+       claim beside ping (both-top ping+lastPing =
+       4785); lastPing's claim at the end of the
+       block, scalar or union, never provides it.
+       id is a pack(1) POD aggregate whose claim
+       order has never been varied -- it always sat
+       after currentTimeMS. Seating its 6-byte
+       aggregate claim early, beside ping, is the
+       untried intermediate claim order targeting
+       the +29 cascade toward 4780 without moving
+       ping/lastPing/i or touching EH scopes (id
+       has no ctor/dtor, semantics identical). */
+    CId id;
     /* B20R12: ping hoisted back to the top block,
      * lastPing stays scoped in the pong handler
      * (B20R10F scoping both overshot 4785 -> 4750

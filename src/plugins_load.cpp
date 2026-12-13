@@ -129,7 +129,24 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
        stores go imm mov [esi+0x18],0.  pFirst ==
        pPluginData exactly; semantics identical. */
     register PluginData_s *pFirst;
-    PluginData_s *pPluginData = new PluginData_s();
+    /* B20R25: register-qualify pPluginData itself
+       (obj 348 vs orig 360, -12 = imm NULL stores
+       with the ebx xor-zero register gone).  Every
+       alias claimant is already register-qualified
+       (path/ppData/pFirst/pEarly/pData/pfn) yet ebx
+       stays seated for the ctor zero and the three
+       NULL stores; the one pointer never register-
+       qualified in this TU/layout is pPluginData
+       (a hint on it was inert only in the old TU,
+       before all claimants existed).  Claiming its
+       callee-saved seat at the declaration, in the
+       same allocation phase as the ctor zeroing,
+       contests ebx alongside ppData so the zero
+       should die in ecx as orig and the NULL stores
+       go imm mov [esi+0x18],0 (+4 each, minus
+       push/pop/xor ebx = net +9..+12).  Semantics
+       identical. */
+    register PluginData_s *pPluginData = new PluginData_s();
     pFirst = pPluginData;
     pFirst->hModule = LoadLibraryA(path);
     if (!pFirst->hModule) {

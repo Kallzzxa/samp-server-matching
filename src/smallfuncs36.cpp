@@ -1644,9 +1644,24 @@ __declspec(noinline) static void *Func004A974D(
             CTryEntry974D *tryMap;
             CTryEntry974D *tryEnd;
             int state;
-            unwind = ((CFuncInfo974D *)b)->m_8;
+            /* B20R25: named CFuncInfo974D *fi local for
+               the repeated b derefs (obj 455 vs orig 452,
+               excess before the Func004A961B call at
+               +0x128). Prior handler axes all reshaped
+               the tryMap/unwind indexing (typed entry
+               R14, flat && R17, pointer end-iteration
+               R20, typed unwind R22, nested state R23,
+               uw temp R24) while b was re-cast and
+               reloaded from its stack slot for m_8
+               and m_10. Naming fi once lets VC7.1 CSE
+               b into one register across both field
+               loads, dropping the redundant
+               [ebp+b] reload bytes toward orig 452.
+               Same reads, loop, state update, EH. */
+            CFuncInfo974D *fi = (CFuncInfo974D *)b;
+            unwind = fi->m_8;
             state = ((CReg36 *)pCatch)->m_8;
-            tryMap = (CTryEntry974D *)((CFuncInfo974D *)b)->m_10;
+            tryMap = (CTryEntry974D *)fi->m_10;
             /* B20R20: pointer iteration to an end pointer
                instead of idx indexing (obj 454 vs orig
                452, excess before Func004A961B call).

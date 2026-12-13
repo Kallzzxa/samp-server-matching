@@ -324,7 +324,22 @@ int Func00474B40(void *amx, int *params)
            of mov ebp,[esi+edx*4+0xf46280], with the
            bounds check inside At giving cmp cx,2000
            / jb and xor ebp,ebp fallthrough. */
-        CObjPoolW27 *pool2 = net->m_14;
+        /* B20R25: register pool2 in the At() shape
+           (obj 218 vs orig 221, need +3 = folded
+           mov esi,[eax+0x14]).  Register pool2 was
+           only tried with a direct indexed load
+           (R11, folded), and At() only with a plain
+           pool2 local (R23, folded) or inline
+           net->m_14 (R22, folded); the ushort id
+           seat (R24) also stayed plain-pool2.  The
+           register+At+ushort-id combination is the
+           untried cell: a register claimant whose
+           value is consumed as the At() this pointer
+           should claim callee-saved esi (eax=net,
+           ecx=id, edx=index, ebp=obj occupied) and
+           materialise mov esi,[eax+0x14] ahead of
+           mov ebp,[esi+edx*4+0xf46280], as orig. */
+        register CObjPoolW27 *pool2 = net->m_14;
         obj = ((CObjPoolAtW27 *)pool2)
                   ->At((unsigned short)id);
         CPlayerPoolW27 *pool = net->m_8;

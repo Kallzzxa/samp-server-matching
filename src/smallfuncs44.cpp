@@ -975,8 +975,19 @@ void Func00498340(CRpc44A *arg)
         CPlayerPool44A *pp;
         CNet44A *net;
     } u;
-    pid = g_0051C18C44A->V57(sender);
-    u.net = (CNet44A *)g_004FC43844A;
+    /* B20R25: pid assignment and game load comma-merged
+       into one expression statement (exact size, diffs only
+       game/pid reg bytes +0x19a..+0x1a4, obj game=esi/
+       pid=edi vs orig game=edi/pid=esi; decl/birth order,
+       hints, identity, volatile, split, pool/id reuse,
+       sender parking, union/filter claimants and the
+       filter/gamemode comma B20R21/B20R22 all inert, but
+       the pid/game pair itself was always two statements).
+       One comma expression reschedules the V57 result copy
+       against the global load, which may seat game in
+       pool's dead edi and pid in sender's dead esi as orig;
+       evaluation order and semantics unchanged. */
+    pid = g_0051C18C44A->V57(sender), u.net = (CNet44A *)g_004FC43844A;
     player = // B20R5: predeclared at entry, see above
         u.net->m_8->Method00463D80((unsigned short)pid);
     if (!player) {
@@ -1684,7 +1695,18 @@ void Func00499090(CRpc44A *arg)
        unchanged, but the tick/i range may reseat into ebp
        (orig xor ebp loop index) leaving sender's dead ebx
        for id. */
-    for (long i = 0; (unsigned short)i <= highest; i++) { // B19R7: for-init i, see above
+    /* B20R25: loop index i as unsigned int (exact size,
+       diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/
+       +0x92, obj id=ebp/tick-i=ebx vs orig id=ebx/tick-i=
+       ebp; decl/hint/identity/ushort-id/split/claimant/
+       comma/guard-helper/union/live-range axes and long i
+       B20R23 all inert, i never unsigned). Unsigned is a
+       distinct allocator type class for the tick/i merged
+       range: i is only used via (unsigned short)i and
+       v.x=i within 0..highest, so semantics are unchanged,
+       but the range may reseat into ebp leaving sender's
+       dead ebx for id. */
+    for (unsigned int i = 0; (unsigned short)i <= highest; i++) { // B19R7: for-init i, see above
         if ((unsigned short)i < 1000 &&
             pool->m_24de4[(unsigned short)i]) {
                 v.x = i;
@@ -2733,8 +2755,19 @@ void CUnk0049DFC044C::Wrap(int playerid)
            word may push temps/bs to orig slots while a
            helper temp coalesces into b, keeping size;
            semantics unchanged (b never read). */
-        int b;
+        /* B20R25: b member moved AFTER bs (diffs are slot
+           offsets only, obj +4 vs orig at +0x17/+0x22/+0x3b/
+           +0x3f: 0x20/0x14/0x20/0x3c vs orig 0x1c/0x10/
+           0x1c/0x38; B20R24 restoring b between x and bs
+           overshot the helper-temp/bs slots one word high,
+           while removing b entirely was the pre-R24 state).
+           Keeping the b word in the frame (same frame size,
+           sub unchanged) but after bs drops bs and the
+           coalesced helper temps one word to the orig
+           x esp+8/b esp+0xc/bs esp+0x10 layout; b is never
+           read, semantics unchanged. */
         CBit44C bs;
+        int b;
         // Batch 18 R7: member WriteShort (orig xor reg/
         // mov reg16/dword store at x for all three
         // ushort writes; union-w word store was -5).
@@ -5809,7 +5842,16 @@ finish:
                 int exp = expVal;
                 if (expSign < 0)
                     exp = -exp;
-                exp += exp10;
+                /* B20R25: explicit load-add-store exp=exp+exp10
+                   (obj 1027 vs orig 1028, -1; compound += on
+                   byte/int slots B20R18/B20R21, prefix ++
+                   B20R22, load-add-store on digits[23] B20R20,
+                   |= sign B20R23, -= ndigits B20R24 and ep
+                   temp B20R17 all inert, but this exp slot
+                   respelling was never tried). The full
+                   assignment form may encode the missing byte
+                   at this untouched spot; semantics identical. */
+                exp = exp + exp10;
                 if (!expFlag)
                     exp += a18;
                 if (!fracFlag)

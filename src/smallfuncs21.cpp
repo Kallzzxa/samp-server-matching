@@ -1285,10 +1285,20 @@ struct CUnk00465320 {
 // of flattening both loops into one walk.  Semantics
 // unchanged: same stores, same counts.  Sole caller
 // Clear00465320 below.
-__forceinline void CUnk00465320::Inner00465320(int zero,
-                                                int *p,
-                                                int *q,
-                                                int j)
+/* B20R25: register hints on Inner's parameters
+   (obj 91 vs orig 92).  Register hints were tried on
+   Wrap locals and Clear parameters/locals, and
+   declaration/birth orders in Wrap/Clear, but Inner's
+   own parameter homes have stayed plain since the
+   nested boundary was introduced.  Boosting zero/p/q/j
+   priority at this second boundary should claim the
+   remaining callee-saved seat (ebp, push/pop net +1
+   after pad shrink = 92) seating zero/i/b/j on
+   ebx/ebp/esi/edi as orig.  Same stores/counts. */
+__forceinline void CUnk00465320::Inner00465320(register int zero,
+                                                register int *p,
+                                                register int *q,
+                                                register int j)
 {
     /* B20R15: inner stores through volatile int casts
        (obj 69 vs orig 92; nested forceinline Inner call

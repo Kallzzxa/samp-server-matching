@@ -1742,8 +1742,21 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
         register char *src = (char *)node + 4;
         src += rem;
         memcpy(dest2, src, n); // B19R8: dest2 local, orig mov edi,[esp+0x1c]
-        dest2 += n;
+        /* B20R25: remaining update before dest2
+           update (obj 225 vs orig 228, need +3).
+           Register/volatile/hoist/selection/loop-
+           polarity/src-split axes all tried, but
+           the two post-memcpy updates were always
+           dest2-first. Orig tail order is sub
+           edi,avail with js on the sub flags, dest
+           homed/stored around the rep movs; putting
+           remaining -= avail first asks VC to emit
+           the sub adjacent to its break test and
+           schedule the volatile dest2 RMW after it,
+           restoring orig tail scheduling/pad bytes.
+           Updates are independent, semantics same. */
         remaining -= avail;
+        dest2 += n;
         if (remaining < 0)
             break;
         node = node->m_0;

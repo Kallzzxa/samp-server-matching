@@ -557,8 +557,17 @@ struct CParams0047B650 {
    context changes: the Write16 temp should seat in the dead
    claimant slot one above yr (orig w slot, bs-4) instead of
    packing into yr. Body and semantics unchanged. */
-static __forceinline int Impl0047B650(void *amx,
-                                      CParams0047B650 *params)
+/* B20R25: unwrap Impl to a direct body (B20R24 obj 12 vs
+   orig 211: __forceinline Impl containing the EH object bs
+   never inlines in VC7.1, wrapper is a call stub) plus the
+   dead claimant moved to AFTER the two Write16s, before yr
+   (dead before writes B20R21/B20R22/B20R23: temp still
+   packs into yr, disp -4, dead slot bs-4 stays a hole).
+   Declaring dead between the writes and yr makes it the
+   claimant allocated immediately before yr, so the Write16
+   temp should pack into dead at orig w disp (bs-4) with yr
+   below it (bs-8); dead-after-writes placement untried. */
+int Func0047B650(void *amx, CParams0047B650 *params)
 {
     // B18R4: ushort* alias over params (member Write16 +
     // (ushort)params[i] casts R3 same size, diff). Orig
@@ -727,8 +736,6 @@ static __forceinline int Impl0047B650(void *amx,
        pack into it one slot above yr as in orig. Prior dead-slot
        axes were frame members or volatile; plain standalone
        claimant untried. */
-    int dead0047B650;
-    (void)&dead0047B650;
     // B19R12: direct standalone w dword-copied into
     // fr.w + direct member Write (R11 slot-store
     // helper: same size 211, first diff +0x39 lea
@@ -794,6 +801,8 @@ static __forceinline int Impl0047B650(void *amx,
     // B19R12: second write direct, twin of first
     // (orig xor edx/mov dx,[esi+8] / lea eax,slot).
     bs.Write16(params->m_8);  // B20R15: see above
+    int dead0047B650;  // B20R25: after writes, see signature
+    (void)&dead0047B650;
     /* B20R23: volatile yr declared AFTER the two Write16s,
        dead claimant kept before them (volatile yr before
        writes + plain dead B20R22: temp still packs into
@@ -858,10 +867,6 @@ static __forceinline int Impl0047B650(void *amx,
     return 1;
 }
 
-int Func0047B650(void *amx, CParams0047B650 *params)
-{
-    return Impl0047B650(amx, params);
-}
 
 // ---- 0x0047b730 ----
 struct CBit0047B730 {
@@ -976,8 +981,17 @@ struct CParams0047B730 {
    Params as an inlined argument changes the SEH/temp-packing
    context so the Write16 temp should seat in the dead slot
    one above yr (orig w slot, bs-4). Body unchanged. */
-static __forceinline int Impl0047B730(void *amx,
-                                      CParams0047B730 *params)
+/* B20R25: unwrap Impl to a direct body (B20R24 obj 12 vs
+   orig 213: __forceinline Impl containing the EH object bs
+   never inlines in VC7.1, wrapper is a call stub) plus the
+   dead claimant retyped unsigned short (int dead B20R22/
+   B20R23 and volatile int dead B20R21: temp still packs
+   into yr, disp -4, hole at bs-4). A ushort claimant is in
+   the same size class as the inlined Write16 w temp, so
+   stack packing should seat the temp in dead's slot at
+   orig w disp (bs-4), yr below at bs-8; claimant type
+   axis untried (only volatile/plain int tried). */
+int Func0047B730(void *amx, CParams0047B730 *params)
 {
     // B18R3: named id local declared after bs (orig xor
     // eax,eax / mov ax,[esi+4] only at the Send; B18R2
@@ -1139,7 +1153,7 @@ static __forceinline int Impl0047B730(void *amx,
        once dead, so the Write16 temp should pack into it at orig
        disp. Frame-member/volatile dead slots tried; plain
        standalone claimant untried. */
-    int dead0047B730;
+    unsigned short dead0047B730;  // B20R25: ushort claimant
     (void)&dead0047B730;
     bs.Write16(params->m_8);
     bs.Write16(params->m_c);
@@ -1222,10 +1236,6 @@ static __forceinline int Impl0047B730(void *amx,
     return 1;
 }
 
-int Func0047B730(void *amx, CParams0047B730 *params)
-{
-    return Impl0047B730(amx, params);
-}
 
 // ---- 0x0047c710 ----
 struct CBit0047C710 {
@@ -1306,9 +1316,20 @@ struct CPool0047D7A0 {
     void *m_24de4[1];
     char _pad2[0x2de6c - 0x24de8];
     void *m_2de6c[1];
-    int Check(unsigned short id)
+    /* B20R25: template-shaped pool access (proven lever
+       CI 49109384945): forceinline Is()/At() helpers over
+       the pack(1) pool with the ushort id local, replacing
+       plain inline Check + direct m_2de6c subscript (every
+       claimant/register/volatile/reference/copy-init/flat-&&
+       dose left push esi shrink-wrapped past lea ecx,bs at
+       +0x1c; pool helper shape itself never changed). */
+    __forceinline int Is(unsigned short id)
     {
         return id < 1000 && m_24de4[id] != 0;
+    }
+    __forceinline void *At(unsigned short id)
+    {
+        return m_2de6c[id];
     }
 };
 #pragma pack(pop)
@@ -1493,8 +1514,13 @@ struct CParams0047D7A0 {
    may be claimed in the prologue (orig push ebx/push esi/
    lea ecx,[esp+c]) while the stack-home load still sinks
    past the pool test. Body and semantics unchanged. */
-static __forceinline int Impl0047D7A0(
-    void *amx, register const CParams0047D7A0 *params)
+/* B20R25: unwrap Impl to a direct body (B20R24 obj 12 vs
+   orig 250: __forceinline Impl containing the EH object bs
+   never inlines in VC7.1, wrapper is a call stub; register
+   const params kept, PBU mangling preserved) plus Is()/At()
+   pool helpers above. */
+int Func0047D7A0(void *amx,
+                 register const CParams0047D7A0 *params)
 {
     // B18R3: no par alias, params direct (orig esi=params
     // loaded only after the pool null test; B18R2 plain
@@ -1678,7 +1704,7 @@ static __forceinline int Impl0047D7A0(
        while id load still sinks past the pool test via
        short-circuit comma. Inner block keeps braces. */
     if (pool &&
-        (id = (unsigned short)p->m_4, pool->Check(id))) {
+        (id = (unsigned short)p->m_4, pool->Is(id))) {
         {
         // B18R6: plain int flag, no register keyword
         // (par alias + Check + register flag R5 same
@@ -1707,7 +1733,7 @@ static __forceinline int Impl0047D7A0(
         // for a ushort argument -- +2 per send, 245->249
         // expected, remaining -1 elsewhere.
         if (flag ||
-            pool->m_2de6c[(unsigned short)p->m_4]) {  // B19R9
+            pool->At((unsigned short)p->m_4)) {  // B19R9
             g_p0047D7A0_004FC438->SendC00493A40(
                 g_sz0047D7A0_004BE944, &bs,
                 (unsigned short)p->m_4, 2);  // B19R9
@@ -1720,11 +1746,6 @@ static __forceinline int Impl0047D7A0(
     return 1;
 }
 
-int Func0047D7A0(void *amx,
-                 const CParams0047D7A0 *params)
-{
-    return Impl0047D7A0(amx, params);
-}
 
 // ---- 0x0047f5d0 ----
 struct CBit0047F5D0 {
@@ -3213,7 +3234,16 @@ void CUnk0048A230::Wrap(int a1, int model)
            must materialise its address in a callee-saved
            register at binding like self, changing the
            claimant pair coloring toward orig edi/esi. */
-        unsigned char &slot =
+        /* B20R25: register on the slot REFERENCE (register
+           self reference B20R24 and plain slot reference
+           B20R23 both inert: this=esi/slot=edi vs orig
+           this=edi/slot=esi at +0x28/+0x2a/+0x4a/+0x4c;
+           register was tried on slot pointers B19R9/B20R5
+           and on self reference, never on the slot
+           reference itself). Raising slot's allocation
+           priority at its binding should claim esi for slot
+           and seat self/this in edi as in orig. */
+        register unsigned char &slot =
             self.m_b7[g_table0048A230[idx]];
         // B18R6: named byte c for the slot test
         // (direct *p tests + m local R5 obj 260 vs

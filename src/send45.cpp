@@ -173,21 +173,24 @@ struct CPlugin45 {
 };
 
 struct CPlugins45 {
-    CPlugin45 **m_0;
-    /* B20R24: plugin count member volatile (obj 1572
-       vs orig 1595, need +23). Every prior axis was
-       i/zero provenance, Size/Pop/Peek shape,
-       volatile/register hints on locals, loop form;
-       the plugins count was always a plain member
-       read, so VC caches it across both plugin
-       loops, while orig reloads the count (noted in
-       the B18R13/R14 optimize comments). A volatile
-       member forces a fresh m_4 load at every
-       iteration test in BOTH plugin loops from one
-       declaration change, adding reload bytes and
-       register pressure toward orig. m_4 is only
-       read in Send; semantics unchanged. */
-    volatile unsigned int m_4;
+    /* B20R25: volatile plugin array base, plain count
+       (obj 1572 vs orig 1595; B20R24 volatile count
+       regressed 1584->1572, so that axis is reverted
+       here). Prior axes: i/zero provenance, Size/Pop/
+       Peek shape, volatile/register locals, loop form,
+       size split, volatile count. The array base m_0
+       was always a plain member, so VC caches it in a
+       register across both plugin loops; orig reloads
+       through the list object at each V9 dispatch
+       (upstream messageHandlerList[i] operator[]).
+       A volatile m_0 forces a fresh base load at
+       every iteration of BOTH plugin loops from one
+       declaration, adding reload bytes and register
+       pressure toward orig, without the count-volatile
+       cascade. m_0/m_4 only read in Send; semantics
+       unchanged. */
+    CPlugin45 * volatile *m_0;
+    unsigned int m_4;
 };
 
 struct CPool45 {

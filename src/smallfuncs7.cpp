@@ -1335,10 +1335,23 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
        should coalesce into node's ESI home, with the
        comma-folded m_c store letting push 0x11b
        interleave between inc esi and the store). */
-    register char *cnt = (char *)self->m_c;
+    /* B20R25: cnt typed exactly as the m_c member
+       (CByte00482F40*, 1-byte pointee so ++cnt still
+       adds 1; exact size, +0x8 orig 77 mov esi,[edi+0xc]
+       vs obj 47 mov eax,[edi+0xc], inc/store in EAX
+       before push 0x11b). Prior cnt types were char*
+       (R23, cast in/out) and node-typed CNode* (R21,
+       0x11b stride compensated); the member's own type
+       with no casts at load or comma store is untried.
+       An exact-type pointer claimant born from the
+       volatile m_c load should coalesce into node's
+       ESI home like the presumed original counter
+       variable, letting push 0x11b interleave between
+       inc esi and the m_c store. Semantics identical. */
+    register CByte00482F40 *cnt = self->m_c;
     ++cnt;
     node = (CNode00482F40 *)operator new(
-        (self->m_c = (CByte00482F40 *)cnt, 0x11b));
+        (self->m_c = cnt, 0x11b));
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
     // value.m_4 assigned between them (orig lea/push &value
@@ -2019,7 +2032,24 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
        own re-check. */
     {
         register CPool00475D30 *pool = g->m_8;
-        if (!pool->m_pp[w]) {
+        /* B20R25: named register player temp for the
+           direct-pool slot load (obj 91 vs orig 98, -7;
+           orig push edi/edi=pool/movzx eax,dx/player
+           load/pop edi/eax=m_18, dx=w, ecx=global).
+           A player temp was only tried on the GetPlayer
+           inline result (obj 90, pre direct-pool R21),
+           and R21's direct pool test folds pool into
+           g's register, dropping the edi save/movzx.
+           A register player born from pool->m_pp[w]
+           in the current register w/g/sub + bit-test +
+           duplicated-tail shape is a distinct EAX
+           claimant live to the null test: pool must
+           materialise in EDI to feed it (push/pop edi,
+           movzx eax,dx index), rotating w/global/sub/b4
+           to DX/ECX/EAX/CL and unmerging the tails
+           for the missing bytes. Semantics identical. */
+        register void *player = pool->m_pp[w];
+        if (!player) {
             return 0;
         }
     }
@@ -2403,7 +2433,21 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
                return yields. */
             return result;
         }
-        int wi = w;
+        /* B20R25: register wi (obj 100 vs orig 103,
+           -3; orig mov dx,[ecx]/cmp dx,0xffff 4-byte
+           form/movzx edx,dx/cmp edx,esi behind the
+           7-byte align pad, esi=best, edi=i, ecx=item).
+           Prior axes steered w/obj/item/best/i
+           declarations and register hints, ctor/param
+           claims, loop form/test and sentinel return,
+           never wi itself -- it stayed a plain int
+           since introduction. A register wi claimant
+           born from w inside the loop should seat the
+           widened compare value in EDX (movzx edx,dx)
+           and w in DX for cmp dx,0xffff, restoring
+           the pad/cmp bytes toward 103. Semantics
+           identical. */
+        register int wi = w;
         if (wi < best) {
             /* B20R12: best assigned before result
                (orig dx=w/cmp dx,0xffff 4-byte form
@@ -3483,7 +3527,22 @@ void Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* B19R12: 
        positive and flat-||-positive forms pulled
        pushes ahead, a single negated exit edge may
        shrink-wrap them behind the guard as orig). */
-    if (!(node = arg.m_0) || !node->m_b9) {
+    /* B20R25: node load split into its own statement
+       before the guard (obj 110 vs orig 109, prefix
+       +0x4 arg offset 0x10 vs orig 0x8 -- extra
+       callee-saved pushes before the arg load; orig
+       push esi/esi=[esp+8]/test, rest sunk behind
+       the guards). Prior axes kept the assignment
+       folded inside the guard test (R17 uninitialised
+       node assigned in test, R18 flat ||, R20 negated,
+       R23 signed key) or steered volatile/cur/lim
+       forms. A standalone first statement pins the
+       arg load as the first action after push esi,
+       so the remaining pushes shrink-wrap behind the
+       single guard exit as orig, trimming the extra
+       align byte. Semantics identical. */
+    node = arg.m_0;
+    if (!node || !node->m_b9) {
         return;
     }
     {

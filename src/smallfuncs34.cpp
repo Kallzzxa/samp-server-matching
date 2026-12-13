@@ -505,7 +505,7 @@ static unsigned int Func0048C070(register unsigned short *volatile probs /* B20R
     // (obj 63 vs orig 64; orig push ebx/xor eax/or ecx,0x100/
     // push edi/lea ebx,[ebx] align). Delaying the probs copy
     // past the or may restore prologue order + align pad.
-    register unsigned short *pr = probs;
+    unsigned short *pr = probs; /* B20R25: plain pr alias, register hint dropped (obj 63 vs orig 64, only push ebx, prices=edi/bit=ecx/prob-idx=ebx; orig probs=esi unsaved, symbol=ecx, prices=edx, bit=ebx, prob/idx=edi, push ebx+edi). Register hints were shuffled on symbol/probs/prices/idx/bit/symIdx/add/price and dropped from price/add/m4-style locals, but pr itself was register in every alias form since B19R11. The register claim on pr seats the probs copy in a callee-saved home competing with prices=edi; a plain alias lets probs stay in its inferred esi seat while freeing edi for symIdx/idx (+1 push edi to 64), bit=ebx, prices unsaved edx, symbol ecx. Same pointer value. */
     do {
         // B18R6: symbol shifted before the price add
         // (orig ebx=prices[idx] / shl ecx,1 / add
@@ -1059,7 +1059,7 @@ __declspec(noinline) static void Func0048C320(unsigned int &pricesRef,
     // and place push edi at the copy as orig, -2
     // toward 261.  Signature/mangling unchanged,
     // matched caller Func0048C430 untouched.
-    register unsigned int p1 = pr[1]; /* B19R14: via alias */
+    register unsigned short p1 = pr[1]; /* B20R25: ushort p1 local (obj 263 vs orig 261; orig movzx ecx,[edx+2] / push edi / mov edi,ecx, p1c=edi copy then ecx=p1^0x7f0, ebp=c). p0 got the ushort treatment B20R17 but p1 was unsigned int in every form since B19R10; a word-typed p1 matches the movzx load width, changes p1/p1c register pressure in the bpart/t/c adds, and should drop the extra copy/reload bytes behind the +2 toward 261. p1 is a 16-bit prob; promotions in ^0x7f0/>>4 and p1c assignment keep semantics. */
     // B18R9: p1c copy local dropped, c computed from
     // p1 directly (orig edi=p1 copy made by the
     // allocator, ecx=p1^0x7f0 / eax=p0^0x7f0 / ebp=c;
@@ -1516,7 +1516,7 @@ static void Func0048C6A0(register unsigned int index, /* B20R11F */
        toward 209.  Load order/addresses identical. */
     register unsigned int next;
     register unsigned int nextBack;
-    register char *opt0 = /* B20R24: register opt0 in the split-decl layout (register opt0 B20R17/plain B20R18 both predated the B20R23 next/nextBack split declaration, which overshot 208->210 vs orig 209 with prefix lea vs orig push ebx; plain e/nnOpt/m4 axes inert). With next/nextBack homes already claimed, a register opt0 should sequence the callee-save pushes (ebx,ebp,esi) ahead of the base lea as orig and drop the extra byte toward 209. Same base address/loads. */ (char *)e + index * 0x30;
+    register char *opt0 = /* B20R24: register opt0 in the split-decl layout (register opt0 B20R17/plain B20R18 both predated the B20R23 next/nextBack split declaration, which overshot 208->210 vs orig 209 with prefix lea vs orig push ebx; plain e/nnOpt/m4 axes inert). With next/nextBack homes already claimed, a register opt0 should sequence the callee-save pushes (ebx,ebp,esi) ahead of the base lea as orig and drop the extra byte toward 209. Same base address/loads. */ (char *)(e = enc) + index * 0x30; /* B20R25: e rebound from the volatile enc parameter inside the opt0 initializer (obj 210 vs orig 209, prefix lea vs orig push ebx; e was always bound once as the first statement and opt0 computed from the plain alias, so the base lea hoists ahead of the callee-save pushes). The volatile enc slot read inside the initializer must materialise at this statement, sequencing the entry register saves (push ebx,ebp,esi) ahead of the base computation as orig and dropping the extra byte toward 209; e/opt0 values identical. */
     next = *(unsigned int *)(opt0 + 0x54c);
     // B20R4: register nextBack (opt0 base dropped
     // B20R3 obj 212 vs orig 209, prefix push ecx
@@ -2837,29 +2837,8 @@ void CUnk0048F600::Method()
                 // remaining code delta from it).
                 void **slot = (void **)EP(
                     pool, 0x24de4 + (unsigned short)i * 4);
-                if (!*slot) {
-                    continue;
-                }
-                // B18R10: register player (orig eax=
-                // player2 held for the flag load, edi=
-                // pool / esi=i / ebx=count / ebp=this;
-                // plain player B18R3-R9 obj 271 vs
-                // orig 268).
-                // B18R13: register player declared at
-                // its load point (orig eax=player2
-                // after the player1 test; predeclared
-                // register player B18R10-R12 obj 271
-                // vs orig 268).
-                // B20R4: player by direct second
-                // indexed load (slot[0x3e8] B20R3 obj
-                // 271 vs orig 268; orig mov ecx,[edi+
-                // eax*4+24de4] / test / mov eax,[edi+
-                // eax*4+25d84] / test: two indexed
-                // loads off pool, no slot pointer
-                // claimant).  Direct form was only
-                // tried pre-idx-after-guard; with the
-                // current shape it may drop the extra
-                // lea/mov and seat eax=player.  -3.
+                /* B20R25: merged slot/player guard (obj 270 vs orig 268; the two early-continue tests if(!*slot)/if(!player) were separate in every form, while only the id/flag pair got merged flat-&& B20R24 / nested B20R23). Loading player2 before the combined test removes one continue jump to the loop tail, expected -2 toward 268; player2 slot is in the pool's parallel array so the load is always mapped, and Send still requires both nonzero. EH scope (CBit34 bs) unchanged. */
+                void *player = slot[0x3e8];
                 /* B20R18: plain player, register hint
                    dropped (obj 274 vs orig 268, frame/
                    count spill; prior axes x forms, slot
@@ -2873,8 +2852,7 @@ void CUnk0048F600::Method()
                    spilling it (+6).  Plain player should
                    stay in eax, seat count in ebx and
                    shrink frame toward 268. */
-                void *player = slot[0x3e8];
-                if (!player) {
+                if (!*slot || !player) {
                     continue;
                 }
                 // B18R5: unsigned short id local (orig

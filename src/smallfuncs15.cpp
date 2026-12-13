@@ -671,7 +671,25 @@ void Func0046D2A0(register char **out, int *rem,
        materialised first and should claim edx (pad
        coalescing there), leaving ecx for p.  Identity
        assignment, semantics unchanged. */
-    char *p = *out; // plain p born first: ecx seat, as orig mov ecx,[ebx]
+    /* B20R25: p born through a __forceinline __fastcall
+       identity helper (exact size 126, only p=edx/prec=ecx
+       swapped vs orig p=ecx/prec=edx at +0x6/+0x13/+0x17/
+       +0x1c).  Every prec-side axis was inert: birth order,
+       register hints, pr/pad copies, volatile prec reads,
+       scan arg order, do-while, lim copy, __forceinline/
+       __fastcall/double-prec/by-reference scan helper.
+       The p-side boundary is untried: __fastcall binds the
+       helper's out parameter to ecx in the inlinee model,
+       so the *out result coalesces into ecx (orig mov
+       ecx,[ebx]) and prec/pad are left edx.  Same load,
+       semantics identical. */
+    struct FirstP0046D2A0 {
+        static __forceinline char *__fastcall Get(char **o)
+        {
+            return *o;
+        }
+    };
+    char *p = FirstP0046D2A0::Get(out);
     /* B20R14: volatile prec self-read moved AFTER p
        is born (B20R12 read-before-p backfired at
        entry: obj mov ecx,[esp+0x14] first, prec
@@ -1100,24 +1118,36 @@ int Func004715D0(void *amx, int *volatile params)
        semantics unchanged: net is non-null whenever
        pool is, and the second fetch reads the same
        pool pointer. */
-    CNetGame004FC438 *net = g_004FC438;
-    CPool004715D0 *pool =
-        net ? *(CPool004715D0 *volatile *)&net->m_c : 0;
+    /* B20R25: x-coordinate bits preloaded into a register
+       local before the pool/e tests, volatile net/second-
+       fetch scaffolding dropped (R24 overshot obj 131 vs
+       orig 121, push esi at +0x3 vs orig mov eax,[g];
+       R23/R16 plain shape was 115, e tested caller-saved
+       and pool freed/reloaded).  Decl-order, register-e,
+       p-alias, ushort/volatile id, volatile pool/net,
+       flat-&&, comma and fetch-both were inert/overshot.
+       xb is a genuine fourth value live across the e test
+       (pool eax, params edx, id cx, xb still needed for
+       the Wrap call), so e should need callee-saved esi
+       with orig push esi/mov esi,e/test/pop/jz, while the
+       plain pool load restores the orig a1 entry and the
+       early xb load replaces the later x dword reload
+       push.  Same bits passed to Wrap, semantics identical
+       (params[2] is this native's x argument). */
+    CPool004715D0 *pool = g_004FC438 ? g_004FC438->m_c : 0;
     int *p = params;
     unsigned short id = *(volatile unsigned short *)&p[1];
+    register int xb = p[2];
     volatile float fDistance = 0.0f;
     if (pool) {
         e = pool->GetSlotState(id);
         if (e) {
             CPool004715D0::CObj004715D0 *obj =
-                (*(CPool004715D0 *volatile *)&net->m_c)
-                    ->GetObject(id);
+                pool->GetObject(id);
             if (obj) {
-                float x = *(float *)&p[2];
                 float y = *(float *)&p[3];
                 float z = *(float *)&p[4];
-                fDistance = obj->Wrap(x, y, z);
-            }
+                fDistance = obj->Wrap(*(float *)&xb, y, z);
         }
     }
     return *(int *)&fDistance;

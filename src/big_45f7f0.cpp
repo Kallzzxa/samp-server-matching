@@ -578,7 +578,26 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 *isOfflineMessage = true;
                 return true;
             }
-            unsigned int ackedHistogramCounter; /* B20R22: ackedHistogramCounter hoisted out of the seq loop to per-range scope, assigned per iteration (obj 2582 vs orig 2613, -31, after B20R21 restored channel decl order but kept B21 i/acked use-site scoping -- isolating channel proved the -32 cascade came from the scoping half, not channel). Prior axes: top-level decl (pre-B21, ~2610) and per-iteration scoped decl (B21/R21, 2582); per-range scope is the untried middle placement, restoring a slot claim at ack-loop entry without a top-scalar claim. Same values/order) */
+            /* B20R25: struct-slot claim for
+               ackedHistogramCounter at its current
+               per-range scope (obj 2582 vs orig 2613,
+               -31).  Prior axes only moved the plain
+               declaration (top pre-B21 ~2610-2614,
+               per-iteration B21 cascaded -32, per-range
+               B20R22 inert, shared-i B20R24 inert at
+               2582), so the remaining B21 half is this
+               local's slot claim.  Wrapping it in a
+               one-member struct with a reference alias
+               (frame-struct shape already used for
+               packet/hasAcks above) forces a distinct
+               home slot at ack-loop entry without a
+               top-scalar declaration, targeting the
+               allocation cascade back toward 2613.
+               Same value, order and use sites. */
+            struct AckedSlot { unsigned int value; };
+            AckedSlot ackedSlot;
+            unsigned int &ackedHistogramCounter =
+                ackedSlot.value;
             for (unsigned short seq = ackRanges.At(i)->m_0;
                  seq >= ackRanges.At(i)->m_0 &&
                  seq <= ackRanges.At(i)->m_2;

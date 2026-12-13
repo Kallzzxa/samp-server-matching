@@ -216,8 +216,7 @@ void Func0048E760(register CEnc43a *enc)
         EI43a(enc, 0x40) = zero43;
     }
     Helper43a0048BDA0(EP43a(enc, 0x98)); // range encoder init
-    unsigned short *probs;
-    unsigned short *spec;
+    register unsigned short *spec; /* B20R25: register spec, dead probs decl dropped (CI +0x3 orig ed xor ebp,ebp vs obj db xor ebx,ebx, +0x9 orig 89 6e 44 mov [esi+0x44],ebp vs obj 57 push edi/lea hoisted: zero wins ebx, i takes ebp, edi save hoists above the 0x44 store). Prior axes all worked on i/zero43 themselves: register hints every combo, decl order, signed i, init placement, scoped short-lived zero43, signed zero43. The edi claimant (spec, born after the rc-init call) was never hinted and the dead probs decl still sits in the allocator's decl order ahead of it; an explicit register spec declared at its birth point may reseat the whole colouring (i=ebx, zero43=ebp) and sink push edi below the 0x44 store as orig. probs was unused, semantics identical. */
     // B19R7: volatile count (guarded do-while spec
     // fill moved obj -6 to -5; volatile count slot
     // store+reload at guard/loop init may add ~+5
@@ -1405,7 +1404,7 @@ void CUnk0048F420::Method(int id, register CData43a *data) // B20R1: register da
            inline casts in goto form both -2).  A named uid
            materialises cmp dx,1000 + movzx esi,dx as its
            own pair before the slot load, the missing +2. */
-        unsigned short uid43 = (unsigned short)id;
+        volatile unsigned short uid43 = (unsigned short)id; /* B20R25: volatile ushort uid43 (obj 470 vs orig 472, need +2). Prior axes: volatile uchar len, nested/goto pool-if, named plain uid43, Send widened from uid43, volatile slot read -- all -2; volatile was tried on the int id param (overshot +8) and on len/slot, never on the named ushort uid local itself. A volatile uid43 forces a word store to its slot plus a movzx reload pair for the cmp dx,1000 / slot index / Send widening, the missing +2, without touching len or slot shapes. Value identical. */
         if (uid43 >= 1000)
             goto done43f420;
         /* B20R24: volatile slot read (obj 470 vs orig
@@ -3871,6 +3870,7 @@ void CUnk00494DC0::Wrap(CPacket43c *packet) // B20R20: plain packet param, exact
     unsigned char a;
     char buf[0x44];
     CPlayerPool43c *pool = m_8;
+    unsigned short pid43 = packet->m_0; /* B20R25: named ushort pid43 local feeding Get and the three script/pool checks below (CI +0x1b orig 53 push ebx vs obj 55 push ebp, +0x34 orig db vs obj ed, +0x3b orig 9c vs obj ac, +0x65 orig 8d vs obj 0f: player/gm seat swap persists). Prior axes: plain/register packet, sibling decl shape, state after bs, plain gm, register player as sole early claimant -- all kept packet->m_0 reloaded per call, so no ushort claimant ever competed in colouring. The template-shaped ushort id local is the proven lever (natives_tmpl flips); orig xor edx/mov dx widening at the 63da0 call suggests exactly such a ushort local, whose claimant may reseat player=ebx/gm=ebp. pid43 is packet->m_0 unchanged, semantics identical. */
     /* B20R24: register player in the state-after-bs /
        plain-gm context (CI +0x1b orig 53 push ebx vs obj
        55 push ebp, +0x34 orig db vs obj ed: player/gm
@@ -3883,7 +3883,7 @@ void CUnk00494DC0::Wrap(CPacket43c *packet) // B20R20: plain packet param, exact
        claimant, so it should take ebx (pushed in prologue
        as orig) and leave ebp for plain gm pushed inside
        the block. */
-    register CPlayer43c *player = pool->Get(packet->m_0);
+    register CPlayer43c *player = pool->Get(pid43);
     CBit43c bs(packet->m_10, packet->m_8, 0);
     int state = m_5e; /* B20R21: state loaded AFTER the bs ctor
        (orig mov eax,fs:[0] SEH load first at +0x0; obj push -1
@@ -3921,11 +3921,11 @@ void CUnk00494DC0::Wrap(CPacket43c *packet) // B20R20: plain packet param, exact
                 gm = m_0;
                 if (fs) {
                     if (gm) {
-                        if (fs->Method0046BF30(packet->m_0)) {
-                            if (gm->Method0046EB60(packet->m_0))
+                        if (fs->Method0046BF30(pid43)) {
+                            if (gm->Method0046EB60(pid43))
                                 goto done94dc0;
                         }
-                        if (m_8->Method00463DA0(packet->m_0))
+                        if (m_8->Method00463DA0(pid43))
                             player->m_2d55 = 0;
                     done94dc0:;
                     }
@@ -5191,7 +5191,7 @@ void CUnk00496CE0::Wrap(int id)
        / je) before the Get bounds cmp. A register
        count identity forces that load+cmp pair (+2)
        without touching the tail reload or Get. */
-    register int count = m_109;
+    volatile int count = m_109; /* B20R25: volatile count head-test operand (obj 503 vs orig 505, one merged cmp; orig head cmp eax,edi/je plus Get bounds cmp edi,eax/jb with xor esi else). Prior axes: loop rotations, signed/unsigned/register i, volatile x/pid, positive/early-return Get, assignment-expr i=0, register count temp, head operand swap -- all -2 because the register count lets VC fold the head test into the Get bounds flags. Volatile was tried on x and pid, never on count: a homed volatile count forces its own store plus cmp [slot],edi/je pair ahead of the bounds cmp, restoring the orig two-cmp structure (+2). Value identical. */
     if (count != (i = 0)) do { /* B20R20: head-test operand swap (obj 503 vs orig 505, one merged cmp; i!=count form lets VC fold head into bounds cmp, count-first forces mov eax,[ebx+0x109]/cmp eax,edi/je as orig before Get bounds cmp edi,eax/jb) */
     {
             // B19R5: Get bounds expanded as ternary

@@ -200,9 +200,27 @@ struct PP00471E30 {
 };
 #pragma pack(pop)
 
+/* B20R25: whole-body FREE __forceinline helper taking
+   pool+id as explicit parameters.  Prior boundaries
+   were member-shaped (B20R22 At() bound/slot, B20R24
+   Seat() member whole body, this in ecx) or reshaped
+   control flow in the native; VC kept seat fallthrough
+   with merged -1 last (jae/je +8, state-3 jne vs orig
+   je).  A free helper changes the inliner tree and
+   parameter homes (pool/id as stack-arg copies, no
+   this) the block placer sees, aiming for -1 as
+   fallthrough after cmp cl,2/je seat(+9)/cmp cl,3/je
+   seat(+4) with seat load out-of-line after
+   or eax,-1/ret -- orig order.  Same checks/returns. */
+__forceinline int Seat00471E30(PP00471E30 *pp,
+                               unsigned short id)
+{
+    return pp->Seat(id);
+}
+
 int Func00471E30(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
     PP00471E30 *pp = (PP00471E30 *)g_004FC438->m_8;
-    return pp->Seat(id);
+    return Seat00471E30(pp, id);
 }

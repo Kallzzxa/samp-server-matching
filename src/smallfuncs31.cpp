@@ -1294,8 +1294,28 @@ void CUnk0045D840::Wrap()
                    and seat pp succeeding head in ebx.
                    Semantics identical: pp still advances
                    once per pushed element, after the call. */
-                for (; i < e->m_4 + 1; i++, pp++) {
-                    q.Method0044E2A0(pp);
+                /* B20R25: pp postincrement moved into the
+                   push-call argument, for increment is
+                   i++ only (obj 249 vs orig 251, need
+                   push/pop ebx +2).  Prior pp axes: pp2
+                   plain/register, revived entry pp,
+                   register pp (R20), pp++ as body
+                   statement and pp++ in the for
+                   increment clause after i++ (R21) --
+                   all inert at 249 with head/pp merged
+                   out of ebx.  Argument-evaluation
+                   postincrement makes pp updated and
+                   live across the Method0044E2A0 call
+                   itself, a loop-body claimant at the
+                   call point matching orig push ebx /
+                   add ebx,4 with ebx succeeding head;
+                   that call-crossing liveness should
+                   seat pp in ebx.  Semantics identical:
+                   same slot address pushed once per
+                   iteration, pp advances after the
+                   argument value is taken. */
+                for (; i < e->m_4 + 1; i++) {
+                    q.Method0044E2A0(pp++);
                 }
                 cap = q.m_c;
                 head = q.m_4;
@@ -2315,7 +2335,22 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        while *(volatile int *)o in both arms still
        forces the [ebp] length reloads orig has.
        Semantics unchanged: same pointer, same reads. */
-    register int *o;
+    /* B20R25: plain o, register hint dropped, volatile
+       pointee reads in both arms kept (obj 251 vs orig
+       254, need +3).  Prior o cells: register o + plain
+       *o (251), volatile o + volatile pointee (261),
+       register o + volatile pointee (current, 251) --
+       plain o + volatile pointee is the untried cell.
+       Orig materialises mov ebp,[esp+0x2c] with ebp
+       succeeding len and reloads the length through
+       [ebp] in both arms; the register hint lets VC7.1
+       merge o into a scratch reload of the out slot and
+       drop that succession.  A plain o live across the
+       ctx call to both volatile arm reads should take
+       the callee-saved ebp home naturally, restoring
+       the missing materialisation (+3 -> 254).
+       Semantics identical: same pointer, same reads. */
+    int *o;
     {
         // R9: len decremented in place, -2 separate
         // (orig sub ebp,esi / lea eax,[ebp-2] /

@@ -230,7 +230,21 @@ int Func0047E4D0(void *amx, int *params)
        the body branch, worth the missing ~5B,
        while short-circuit order and semantics are
        unchanged. */
-    int ok = pool->GetSlotState((unsigned short)params[1]) &&
+    /* B20R25: guard result materialized in a bool
+       local instead of int (obj 434 vs orig 439, -5).
+       R24's int ok was size-inert because the &&
+       result is already a 0/1 int in eax, so VC7.1
+       branches on it directly; a bool local forces
+       the byte-width materialization (test/setne/
+       movzx plus a byte test) between the getter
+       call and the body branch, worth the missing
+       ~5B.  Prior axes were guard shape/order,
+       declaration order, volatile vec/members,
+       struct-copy vec, ushort id/oid locals and the
+       int guard temp -- the guard local's type was
+       never varied.  Short-circuit order and
+       semantics unchanged. */
+    bool ok = pool->GetSlotState((unsigned short)params[1]) &&
         opool->Method0046FE70(
             (unsigned short)params[1],
             (unsigned short)params[2]);
@@ -620,7 +634,20 @@ int Func0047EAB0(void *amx, int *params)
         WriteW58(&bs, p7);
         WriteW58(&bs, p8);
         WriteW58(&bs, p9);
-        net->Send00493C10(g_sz004BE958, &bs, id, 2);
+        /* B20R25: second Send takes id2 instead of id
+           (obj 824 vs orig 823, +1).  Prior axes were
+           guard/getter-id forms, result/net placement,
+           flag-clear spellings, float locals, comparison
+           and ternary forms, and oid declaration timing
+           -- which of the two identical ushort id locals
+           feeds each Send was never varied.  id is then
+           dead after the stop-RPC Send, freeing its
+           register across the float/Write body instead
+           of keeping both id copies live to the tail,
+           worth the extra byte.  id2 holds the same
+           (unsigned short)params[1] value; semantics
+           and call order unchanged. */
+        net->Send00493C10(g_sz004BE958, &bs, id2, 2);
         result = obj->Method0049D910(p3, p4, p5, p6, p7, p8, p9);
     }
     return (int)(result * g_004BE954);

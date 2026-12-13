@@ -200,7 +200,19 @@ int Func00474C20(void *amx, int *params)
            and restore the loop-head load/cmp traffic
            VC currently folds away, aiming +6 without
            reintroducing a bound/index movzx. */
-        int highest = playerPool->m_30d50;
+        /* B20R25: highest re-read from playerPool at
+           every loop test, cached local dropped (obj
+           197 vs orig 206, -9). Prior axes cached it
+           (register/plain R23, counter/cast types
+           R16-R22, int ids R24) so VC cmps i against
+           a register; orig's larger loop head is the
+           inline-getter shape i <= pool->m_30d50,
+           forcing a memory cmp / reload after each
+           broadcast call (call may clobber the field,
+           so VC cannot hoist it) and freeing the
+           highest register claimant to reseat pushes.
+           Bound value at each test is the field's
+           current value, as in orig. */
         /* B20R21: broadcast counter itself is unsigned
            short (obj 216 vs orig 206, +10). Prior axes
            cast an int counter at the bound/index
@@ -232,7 +244,7 @@ int Func00474C20(void *amx, int *params)
            parameter (orig movzx shape) should add
            the intermediate ~7B and reseat the
            prologue push. Bound/index plain. */
-        for (int i = 0; i <= highest; i++) {
+        for (int i = 0; i <= playerPool->m_30d50; i++) {
             /* B20R12: volatile slot-pointer read.
              * Prior axes changed the accessor shape
              * (int 1/0 return, register temp, plain
@@ -493,8 +505,21 @@ int Func00474DA0(void *amx, int *params)
         if (!playerPool) {
             return 0;
         }
-        register int highest = playerPool->m_30d50;
-        for (register int i = 0; i <= highest; i++) {
+        /* B20R25: highest re-read from playerPool at
+           every loop test, register cached local
+           dropped (obj 216 vs orig 218, -2). Prior
+           axes here varied id/flag claimants and
+           placement (R14-R24), Get() lookup (R18),
+           plain obj (R23) and ushort slot index
+           (R15), but highest was always cached in a
+           register, letting VC cmp i,reg at the loop
+           head. The inline-getter shape i <=
+           pool->m_30d50 forces the memory cmp/reload
+           after each broadcast call (the call may
+           clobber the field, so it cannot hoist)
+           for the missing +2 and reseats i. */
+        for (register int i = 0;
+             i <= playerPool->m_30d50; i++) {
             /* B20R12: volatile slot-pointer read (twin
              * of the 0x474c20 dose; the volatile axis
              * here was only tried on the flag dword

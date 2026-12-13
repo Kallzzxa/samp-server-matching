@@ -357,14 +357,23 @@ void StlInstAnchors(void **out)
    depth-0 insert anchor below are unchanged, so
    the matched COMDATs keep their proven routes.
    Anchor never called. */
-#pragma inline_depth(1)
-void StlBuynodeDepth1Anchor(CMapStrStl &m,
-                            const std::string &k)
-{
-    ConsoleVariable_s *&slot = m[k];
-    slot = 0;
-}
-#pragma inline_depth()
+/* B20R25: duplicate depth-1 operator[] anchor removed
+   (obj 136 vs orig 114, catch in-body at +0x72 instead
+   of outlined Catch@00491132). R24 moved the first
+   depth-1 operator[] odr-use before the explicit
+   instantiation lines, but this identical anchor stayed
+   AFTER them (and after basic_string<char>), so a
+   post-explicit-instantiation operator[] route -- the
+   context every pre-R24 round had -- still exists and
+   may be the deferred COMDAT emission context for
+   _Buynode. Removing it leaves the R24 first anchor as
+   the sole depth-1 route, before any explicit
+   instantiation, as in the orig console TU. Anchor was
+   never called and is not a unit; erase/lower_bound and
+   the depth-0 insert anchor below keep emitting the
+   matched COMDATs. Distinct from R13-R20 removals,
+   which subtracted routes while no pre-explicit first
+   anchor existed. */
 
 void StlInstCallAnchors(CMapStrStl &m, CMapUintStl &u,
                         const CMapStrStl::value_type &v,

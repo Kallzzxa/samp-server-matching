@@ -119,7 +119,19 @@ int Func00481A20(void *amx, int *params)
        the count load itself volatile; cnt stays a plain
        local so no stack reload is introduced. */
     unsigned int cnt = *(volatile unsigned int *)&g_004FC408;
-    int id = p[1];
+    /* B20R25: volatile id load -- R24 made only the count
+       read volatile, but a volatile access may still be
+       scheduled after a plain load, and CI still shows
+       obj mov eax,[edx+4] / push esi ahead of the count
+       load at +0x5 (orig mov ecx,[g_004FC408] first).
+       Making the id load volatile too pins the relative
+       order of the two observable accesses: count load
+       must be emitted before the id load, matching orig
+       prologue at identical size. Prior axes (declaration
+       order R23, volatile count R24, ternary lookup R21,
+       idx placement R22) never made the id load itself
+       volatile. Same value, semantics identical. */
+    int id = *(volatile int *)&p[1];
     CElemW62 *e = LookupW62A(id, cnt);
     /* B20R22: idx declaration placement -- plain int idx
        declared AFTER the !e early-return (matched twin
@@ -279,11 +291,27 @@ int Func00481AC0(void *amx, int *params)
        operand provenance from the index operand.
        Semantics identical: same field, no writes
        between the two reads. */
+    /* B20R25: single volatile len preload, success arm
+       only -- obj 161 vs orig 162 (-1). The R16/R17
+       dst+len pair preload used in BOTH arms regressed
+       (folded the params reloads orig keeps). Here only
+       params[4] is preloaded, only the success call
+       consumes the local, and the volatile read pins the
+       load ahead of the guard so it cannot sink into the
+       arm: mov reg,[params+16] (3B) + push reg (1B)
+       replaces push [params+16] (3B) for exactly +1,
+       while the fail arm keeps its params[4] reload.
+       len is dead at the call, so no callee-saved
+       push/pop is forced. Prior axes (nf preload,
+       volatile idx/field reads, lookup shape, idx
+       placement, return provenance) never preloaded a
+       single call argument this way. */
+    int len = *(volatile int *)&params[4];
     if (idx >= 0 && idx < nf) {
         register int row = e->m_10 + 1;
         char *v = e->m_8[row * nf + idx];
         v = v ? v : g_sz004B6404;
-        Helper0046FCB0(amx, params[3], v, params[4]);
+        Helper0046FCB0(amx, params[3], v, len);
         return 1;
     }
     Helper0046FCB0(amx, params[3], g_sz004B6404,

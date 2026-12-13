@@ -163,11 +163,25 @@ int Func00479F10(void *amx, int *params)
            allocator order so dest takes eax (push eax)
            and name falls to ecx, matching orig.
            Semantics identical. */
-        int cell;
-        Helper00403100(amx, params[2], &cell);
-        int *dest = (int *)cell;
+        /* B20R25: union alias for cell/dest (size
+           exact, colouring rotation orig lea ecx name
+           / mov eax cell / push eax vs obj lea edx /
+           mov ecx / push ecx).  Prior axes seated
+           dest and name as separate named claimants
+           in both declaration orders (R23/R24) and
+           register hints on elem/len/name; the dest
+           claimant itself keeps taking the seat name
+           needs.  Aliasing dest onto cell storage
+           removes that claimant entirely: the reload
+           is a plain mov eax,[esp+..] of the union
+           member and name becomes the only lea
+           claimant, aiming to rotate name to ecx and
+           the cell reload/push to eax.  Semantics
+           identical (dest is exactly cell's bits). */
+        union { int cell; int *dest; } u;
+        Helper00403100(amx, params[2], &u.cell);
         char *name = elem->m_d;
-        Helper00403250(dest, name, 0, 0, params[3]);
+        Helper00403250(u.dest, name, 0, 0, params[3]);
         return 1;
     }
     return 0;
@@ -230,7 +244,22 @@ static __forceinline int SetTexNameW49(CElemW49 *elem, void *amx,
     int cell;
     Helper00403100(amx, params[2], &cell);
     int *dest = (int *)cell;
-    Helper00403250(dest, elem->m_112, 0, 0, params[3]);
+    /* B20R25: plain len claimant inside helper,
+       seated between dest and the inline name lea
+       (size exact, same colouring rotation as twin:
+       orig lea ecx name / mov eax cell / push eax,
+       obj lea edx / mov ecx / push ecx).  Prior
+       axes: helper signature/order (R21-R23) and
+       named dest (R24); len was only ever a
+       register preload in the pre-helper body,
+       never a plain claimant inside the helper.
+       Materialising params[3] here inserts a
+       claimant between dest and name in allocator
+       order, aiming to push the name lea from edx
+       to ecx while dest keeps eax.  Semantics
+       identical. */
+    int len = params[3];
+    Helper00403250(dest, elem->m_112, 0, 0, len);
     return 1;
 }
 
@@ -370,7 +399,21 @@ int Func0047A120(void *amx, int *params)
            params[1]; reload seated value in edx (lea
            eax) vs orig eax (lea ecx) at +0x5e. */
         bs.Method0044DF40<unsigned short>(vid);
-        bs.Method0044DF40((unsigned char)interior);
+        /* B20R25: named unsigned char byte local for
+           the second Write (obj 262 vs orig 263,
+           need +1).  Prior axes reshaped vid/guard,
+           interior int local (R21), rpc/sendId
+           preloads (R23/R24); the byte conversion
+           was always an inline cast in the template
+           argument, folded into the temp store.
+           A named byte claimant materialised between
+           the two Writes forces its own movzx/store
+           sequence for the temp, aiming for exactly
+           the missing byte without touching guard,
+           first Write or Send colouring.  Semantics
+           identical. */
+        unsigned char interiorByte = (unsigned char)interior;
+        bs.Method0044DF40(interiorByte);
         /* B20R22: Send id via VidOfW49 helper return
            (obj 260 vs orig 263, need +3).  The helper
            was only ever aimed at the Write value
@@ -418,6 +461,18 @@ int Func0047A380(void *amx, int *params)
        guard order in code are unchanged. */
     register int idx;
     CNetW49 *net = g_004FC438;
+    /* B20R25: pool claimant added beside net
+       (early-order diff: orig mov edx,[g] at +0x6
+       before SEH pushes, obj push -1/push handler
+       first, g load deferred).  Prior axes varied
+       net plain/register (R11) and idx order/width
+       (R15/R16); the pool pointer was never a
+       claimant.  Materialising pool=g->m_8 at
+       declaration forces the g chain (mov edx,[g]
+       / mov ecx,[edx+8]) ahead of the SEH pushes;
+       net stays for the GetPlayer chain reload
+       (orig loads [edx+8] twice).  Semantics same. */
+    CPlayerPoolW49 *pool = g_004FC438->m_8;
     /* B20R15: idx width axis (prior: register/plain net,
        comma idx, volatile params[1] reload -- obj 257 vs
        orig 258, exactly one byte short).  Widening the
@@ -428,7 +483,7 @@ int Func0047A380(void *amx, int *params)
        cast or GetPlayer re-check. */
     if ((unsigned short)params[1] < 1000 &&
         (idx = (unsigned short)params[1],
-         net->m_8->m_24de4[idx])) {
+         pool->m_24de4[idx])) {
         /* B20R14: volatile reload of params[1] for
            GetPlayer -- obj 249 vs orig 258 (-9): the
            outer guard proves the bound, so VC7.1

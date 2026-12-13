@@ -276,14 +276,31 @@ int Func00476430(void *amx, int *params)
        stay int-wise as in orig.  Asymmetric float/int
        mix was never tried; the prior float form made
        all four locals and the setter float. */
+    /* B20R25: symmetric float frame locals, int setter
+       kept (obj 120 vs orig 125, -5 after B20R24's
+       asymmetric y/z/zoom float locals recovered +23
+       of the missing frame; all-float was only ever
+       paired with a float setter, +14 via x87 stores,
+       and plain/volatile/aggregate int locals aliased
+       or overshot).  Orig copies all four values to
+       the frame, x reusing the params arg slot under
+       sub 0xc; the current form reads x straight from
+       params[2], so exactly that one frame copy/reload
+       sequence is missing.  Adding float x bit-cast
+       in from params[2] and back to int for the
+       existing int setter should materialise the x
+       copy in the params slot (+5 target) while y/z/
+       zoom and the int-wise stores stay as in the
+       near-miss B20R24 form. */
     CPoolW35W *pool = (CPoolW35W *)g_004FC438->m_1c;
+    float x = *(float *)&params[2];
     float y = *(float *)&params[3];
     float z = *(float *)&params[4];
     float zoom = *(float *)&params[5];
     if (pool) {
         if (pool->GetSlotState((unsigned short)params[1])) {
             pool->SetPreviewRot((unsigned short)params[1],
-                                params[2], *(int *)&y,
+                                *(int *)&x, *(int *)&y,
                                 *(int *)&z, *(int *)&zoom);
             return 1;
         }
@@ -419,9 +436,26 @@ int Func004764B0(void *amx, int *params)
            needed for the colour words and takes esi,
            flipping exactly those four register fields
            with no size change. */
-        unsigned short id = (unsigned short)params[1];
-        if (pool->GetSlotState(id)) {
-            pool->SetPreviewVehCol(id, params[2], params[3]);
+        /* B20R25: register p bound by assignment inside
+           the guard argument, inline id casts restored
+           (obj 79 vs orig 77, je disp at +0xc 0x3e vs
+           orig 0x3c: B20R24's named ushort id fixed the
+           params/index register swap in intent but cost
+           the extra movzx index widening, +2, as plain
+           id did under the manual guard in B20R15;
+           B20R23 inline casts were exact-size 77 with
+           only params/index swapped edx/esi).  Binding
+           register p=params as a subexpression of the
+           GetSlotState argument -- never tried; p was
+           only declared-and-initialised before the pool
+           test or dropped entirely -- claims esi for
+           params after the pool je without a named id
+           local, forcing the slot index/lea into edx
+           and the colour words into dx/si as in orig,
+           at B20R23's exact size. */
+        register int *p;
+        if (pool->GetSlotState((unsigned short)(p = params)[1])) {
+            pool->SetPreviewVehCol((unsigned short)p[1], p[2], p[3]);
             return 1;
         }
     }

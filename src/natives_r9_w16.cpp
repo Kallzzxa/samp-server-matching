@@ -342,9 +342,28 @@ int Func00472AD0(void *amx, int *params)
        into the store; pool-inside-guard (R18) had no
        Is() this-claimant. Same semantics: Is() only
        reached with id < 1000. */
+    /* B20R25: uninitialized named pool local, assigned
+       as the flat && second operand (R24 inline g deref
+       in the second operand lost the R23 coloring:
+       params edx +0x1 obj 54 vs orig 4c, id cx +0x6 obj
+       42 vs orig 41, jae at +0xc obj 73 vs orig score
+       load 8b 51; R23 pre-loaded pool local kept params
+       ecx/id ax/score edx but materialised the pool load
+       before the jae). A named pool local is the this=ecx
+       claimant that restored coloring in R23, while the
+       assignment expression in the short-circuit second
+       operand cannot evaluate before the jae, so orig
+       order cmp ax,1000 / score edx / jae / pool ecx
+       should emit; store through the same pool local
+       (cast back to the shared pool type) keeps pool
+       CSE'd in ecx with no g reload. Prior comma/
+       assignment axes were score-first-operand R16 and
+       pool-inside-guard without Is() R18; an assignment-
+       operand pool local with Is() was never tried. */
+    CPoolIsW16 *pool;
     if (id < 1000 &&
-        ((CPoolIsW16 *)g_004FC438->m_8)->Is(id)) {
-        g_004FC438->m_8->m_1394[id] = score;
+        (pool = (CPoolIsW16 *)g_004FC438->m_8)->Is(id)) {
+        ((CPlayerPoolW16 *)pool)->m_1394[id] = score;
         return 1;
     }
     return 0;

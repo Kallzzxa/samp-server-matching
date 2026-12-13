@@ -302,7 +302,23 @@ double GetElapsedTime()
         // Forcing the inline keeps the multiply sequenced
         // after the guard load while dropping the call
         // and spill; perf branch / TU mates untouched.
-        __forceinline SPrevTime(double v) : t(v) {}
+        /* B20R25: ctor takes const double& instead of
+           by value (obj 273 vs orig 272, guard jne at
+           +0xd8 orig 75 displaced by obj dd fld; prior
+           reference axes were getter R22 / setter R23,
+           ctor arg was always by value -- plain R20/R24,
+           identity functor R21, multiply-in-ctor R5).
+           A by-value ctor arg forces a cur_sec copy fld
+           sequenced before the static-init guard test;
+           a reference arg only materialises cur_sec's
+           address before the guard and loads it through
+           that address inside the init block, after the
+           jne, restoring orig guard position and
+           dropping the extra fld byte to 272 while the
+           volatile t / reference getter/setter keep both
+           fxch/fstp prev_time tails. Same value/order;
+           perf branch and TU mates untouched. */
+        __forceinline SPrevTime(const double& v) : t(v) {}
         // B20R10F: inline setter for the prev_time store
         // (separate store statement B20R10 obj 270 vs
         // orig 272, -2 = one fxch pair on a tail; orig

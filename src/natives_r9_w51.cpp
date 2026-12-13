@@ -377,8 +377,20 @@ int Func0047B180(void *amx, int *params)
                                vehicle->m_44, 1);
         player->Method00483EE0(vehicle->m_3c, vehicle->m_40,
                                vehicle->m_44);
-        g_004FC438->Send00493C10(g_sz004BE8DC, &bs,
-                                 (unsigned short)params[1], 2);
+        /* B20R25: Send receiver via the already-live
+           inner net local instead of a fresh g_004FC438
+           reload (obj 490 vs orig 486, +4). Prior axes
+           steered entry net load (R20), slot guards/
+           epilogues (R10F-R16), vehicleid/seatid live
+           range and width (R17-R19, R22-R24) and success
+           polarity (R21); the Send receiver expression
+           was never varied. net was loaded from g just
+           before the getters and is still live here, so
+           net->Send drops the mov ecx,[g] reload (6B)
+           for a register move (2B), aiming at exactly
+           the +4. Same receiver value, same arguments. */
+        net->Send00493C10(g_sz004BE8DC, &bs,
+                          (unsigned short)params[1], 2);
         return 1;
     }
 }

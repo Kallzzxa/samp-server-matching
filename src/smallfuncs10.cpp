@@ -850,7 +850,40 @@ void CUnk00465EA0::Wrap(int id)
              * order should emit load/test/cmp as orig
              * while register+pointer flag keep e=ECX,
              * no mov ecx,eax, size stays 93. */
-            if (!m_pp[i]) {
+            /* B20R25: split Is()/At() template-shaped
+               pool access (obj 95 vs orig 93, excess
+               mov ecx,eax, e=EAX, movzx uid in ECX;
+               orig ecx=m_pp[i] test, ecx=m_pp2[i]
+               overwriting it, cmp si,0x3e8, movzx
+               eax,si, dl=[eax+ecx+0x155], push esi,
+               call, no mov).  The combined Get()
+               getter (B20R10F) and every dummy/reuse/
+               guard/uid/flag-temp axis seated e in
+               EAX; the split Is()/At() shape was only
+               tried in mirror twin 0x00463f80, where
+               its obj seated the At() result in ECX
+               (the this-home) -- exactly the seat
+               orig wants here.  Is(i) test value dead
+               at the At(i) load, so both loads should
+               share ECX, freeing EAX for movzx eax,si
+               and deleting mov ecx,eax (-2).  uid
+               placement, bound, flag temp, call and
+               test order unchanged. */
+            struct CPoolX00465EA0 {
+                char _pad[0x24de4];
+                void *m_pp[1000];
+                CElem00465EA0 *m_pp2[1000];
+                __forceinline bool Is(unsigned short i)
+                {
+                    return m_pp[i] != 0;
+                }
+                __forceinline CElem00465EA0 *At(
+                    unsigned short i)
+                {
+                    return m_pp2[i];
+                }
+            };
+            if (!((CPoolX00465EA0 *)this)->Is(i)) {
                 continue;
             }
             /* B20R17: uid born BEFORE the e load (obj 95
@@ -910,9 +943,8 @@ void CUnk00465EA0::Wrap(int id)
                should give the m_pp2 load e's ECX
                home, freeing EAX for movzx eax,si
                and deleting mov ecx,eax (-2). */
-            e = (CElem00465EA0 *)m_pp[i];
             register int uid = (unsigned short)id;
-            e = m_pp2[i];
+            e = ((CPoolX00465EA0 *)this)->At(i);
             if (!e) {
                 continue;
             }
@@ -1616,7 +1648,28 @@ void __stdcall Func00463F80(int id)
                in EAX, idx claims ECX for movzx
                ecx,bx, and the cast at the call
                materialises mov ecx,eax (+2). */
-            int e;
+            /* B20R25: union alias for e (obj 95 vs
+               orig 97, e=ECX, movzx edx,bx, al flag,
+               no mov; orig eax=m_pp2[i], cmp bx,0x400,
+               movzx ecx,bx, dl=[ecx+eax+0x14dd], push
+               ebx, mov ecx,eax, call).  Int e (B20R20),
+               int At() return (B20R23) and the typed
+               self-copy (B20R21) all re-established
+               e's this-identity on the same SSA value
+               via cast, so the allocator homed it in
+               ECX and deleted the mov.  Writing u.e
+               (int, At() return home EAX) and reading
+               u.p for flag base and Helper this is a
+               distinct access path never tried here:
+               the u.p read should materialise as
+               mov ecx,eax at the call while idx claims
+               ECX for movzx ecx,bx and the flag byte
+               takes DL (+2).  Is/idx/volatile-flag/
+               bound shape unchanged. */
+            union UE00463F80 {
+                int e;
+                CElem00463F80 *p;
+            } u;
             if (((CPoolX00463F80 *)pool)->Is(
                     (unsigned short)i)) {
                 /* B20R14: ushort idx born BEFORE the
@@ -1654,9 +1707,9 @@ void __stdcall Func00463F80(int id)
                    thiscall emits mov ecx,eax (+2). */
                 register int idx =
                     (unsigned short)id;
-                e = (int)((CPoolX00463F80 *)pool)->At(
+                u.e = (int)((CPoolX00463F80 *)pool)->At(
                         (unsigned short)i);
-                if (e && (unsigned short)id < 1024) {
+                if (u.e && (unsigned short)id < 1024) {
                     // B20R11F: flag address e-first
                     // ((int)e + idx; B20R10F idx-first
                     // obj 95 vs orig 97, e=ECX, movzx
@@ -1711,7 +1764,7 @@ void __stdcall Func00463F80(int id)
                        byte, value unchanged. */
                     unsigned char flag =
                         *(volatile unsigned char *)
-                            &idx[((CElem00463F80 *)e)
+                            &idx[u.p
                                      ->m_flag];
                     if (flag) {
                         /* B20R21: typed self-copy born
@@ -1735,7 +1788,7 @@ void __stdcall Func00463F80(int id)
                            placement of the copy, not
                            dummy/guard/idx-type axes. */
                         CElem00463F80 *self =
-                            (CElem00463F80 *)e;
+                            u.p;
                         self->Helper(id);
                     }
                 }

@@ -3064,19 +3064,20 @@ unsigned short Func00470070(void *amx, register CObjArg40c *s)
     // that order below (orig eax=[s+8],
     // edx=[s+0x10], ecx=[s+0xc]; vy/vz/vx decl
     // + vz/vy/vx loads B21 obj +1).
-    register int vx40c;
-    register int vz40c;
-    // B20R12: vy plain int, vx/vz stay register
-    // (orig eax=[esi+8]/edx=[esi+0x10]/ecx=[esi+0xc]
-    // loads in that order; all-register temps with
-    // array form B20R11F scheduled vy second,
-    // mov ecx,[esi+0xc] at +0xb vs orig mov
-    // edx,[esi+0x10], obj +1; mixed register/plain
-    // temps untried -- dropping vy's register hint
-    // lowers its allocation/scheduling priority so
-    // vz takes the second load seat, vy still gets
-    // the free ECX for its store).
-    int vy40c;
+    /* B20R25: dead outer vec temps removed
+       (orig eax=[esi+8]/edx=[esi+0x10]/ecx=
+       [esi+0xc] loads, push edi after them;
+       obj 326 vs 324, push edi at +0x8 ahead of
+       the loads).  Since the memcpy dose
+       B20R23 the register vx/vz + plain vy
+       outer temps are declared but never used,
+       yet their register hints still enter
+       allocation/scheduling priority and can
+       hoist id's EDI save ahead of the loads;
+       every prior dose kept some dead temp
+       set (decl/register/plain/subscript/
+       volatile/helper/ref/memcpy axes).  Only
+       vec remains; semantics identical. */
     CVec40c vec;
     // B21: loads in orig order vz/vy/vx, stores kept
     // (orig edx=[esi+0x10] ecx=[esi+0xc] before the
@@ -3481,11 +3482,25 @@ unsigned short Func004701C0(void *amx, CObjArg40c *s)
        and m_1c are pushed, putting one more
        push ahead of the stores (+4 disps) and
        reseating the dec/push pair. */
+    /* B20R25: vec copy folded into the m_14
+       argument instead of m_18 (orig dec esi at
+       +0x26 then push esi at +0x29, vec store
+       disps esp+0x1c/+0x18; obj swaps dec/push
+       and store disps are -4, same size).  Copy
+       placement moved m_1c->m_18 in B20R24 and
+       disps stayed -4: RTL evaluation of the
+       m_14 slot runs after timeout, m_1c AND
+       m_18 are pushed, putting exactly one more
+       push ahead of the vec stores (+4 disps)
+       and reseating the dec/push pair.  Copy
+       shape/helper/store order unchanged;
+       semantics identical (copy does not touch
+       s, m_18 load just moves ahead of it). */
     id = g_004FC438_40c->m_c->Method00467530(
-        s->m_4, (int)&vec, s->m_14,
+        s->m_4, (int)&vec,
         (CCopy40d::Go(vec, s->vec),
-         *(int *)&vec.m_8 = ((int *)&s->vec)[2], s->m_18),
-        s->m_1c, timeout);
+         *(int *)&vec.m_8 = ((int *)&s->vec)[2], s->m_14),
+        s->m_18, s->m_1c, timeout);
     // di,di / cmp di,0xffff word tests; int tests
     // emitted dword compares, obj +1).
     if ((unsigned short)id && (unsigned short)id != 0xffff &&
@@ -4843,7 +4858,20 @@ int Func00477ED0_40d(register void *amx, register int *params)
     // params; plain amx alias obj +5 with a load
     // before the ebx save at +0x9; register amx
     // was only tried with str2 declared early).
-    register void *amx40d = amx;
+    /* B20R25: redundant amx40d alias dropped,
+       register amx parameter used directly
+       (orig push ebx at +0x9 then mov ebx,amx,
+       params=EDI; obj 584 vs 579 with the amx
+       mov at +0x9 ahead of the ebx save).
+       Direct amx was tried B20R10 only BEFORE
+       the register amx+params parameter hints
+       B20R23/B20R24; with both params now
+       pinned, the extra register-alias copy
+       is a second live-range start for the
+       same value that can pull the load ahead
+       of push ebx.  Removing it (untried in
+       this combination) lets the pinned param
+       seat push-then-mov as orig. */
     // B19R9: register amx alias only, params plain
     // (orig push ebx/mov ebx,amx/push esi/edi/mov
     // edi,params; plain amx/params R8 seated amx=
@@ -4860,7 +4888,7 @@ int Func00477ED0_40d(register void *amx, register int *params)
     // dropped (orig edi=params, lea eax,[ebp+0xc]
     // cell slot; volatile params40d loaded params[1]
     // before the lea and seated edi late, obj +6).
-    Helper40d_00403100(amx40d, params[1], &cell);
+    Helper40d_00403100(amx, params[1], &cell);
     Helper40d_004031D0(cell, &frame40d.len);
     if (frame40d.len > 0) {
         frame40d.str1 = (char *)_alloca(frame40d.len + 1);
@@ -4873,7 +4901,7 @@ int Func00477ED0_40d(register void *amx, register int *params)
         frame40d.str1 = 0;
     }
     register char *str2;
-    Helper40d_00403100(amx40d, params[2], &frame40d.cell2);
+    Helper40d_00403100(amx, params[2], &frame40d.cell2);
     Helper40d_004031D0(frame40d.cell2, &frame40d.len2);
     if (frame40d.len2 > 0) {
         str2 = (char *)_alloca(frame40d.len2 + 1);
@@ -5264,7 +5292,19 @@ int Func004784B0_40d(register void *amx, int *params)
 #undef player
 
 // ---- 0x004793f0 (PAWN native: forward three strings to net sub-object) ----
-int Func004793F0_40d(void *amx, int *params)
+/* B20R25: register amx parameter itself
+   (orig mov eax,[g]/test eax,eax at +0xb
+   before push ebx/esi/edi, amx=EBX; obj 385
+   vs 383, push ebx at +0xb).  Guard/body/
+   str2-str3/frame placement axes B19R4-B20R24
+   and register amx/params ALIASES inside the
+   body all hoisted push ebx ahead of the
+   test; the parameter never carried the hint
+   here (the axis that seated amx at
+   0x4784b0).  Pinning amx from entry raises
+   its callee-saved priority so push ebx/mov
+   ebx,amx seats after test eax,eax. */
+int Func004793F0_40d(register void *amx, int *params)
 {
     // R5: declaration in reverse orig slot order (cell
     // ebp-4, str1 -8, flag -0xc, len -0x10, p2 -0x14,

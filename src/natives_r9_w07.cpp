@@ -257,8 +257,23 @@ int Func004713C0(void *amx, int *params)
        the slot load+test only, single pop before je
        to the merged fail; pp seats in ecx for the
        m_1dc9c lea, id ax/eax for the imul. */
-    CPlayerPoolW7 *pp = g_004FC438->m_8;
-    if (pp->IsW7(id)) {
+    /* B20R25: pool assignment inside the short-circuit
+       &&, now through the plain-inline IsW7 (obj 76 vs
+       orig 75, +0xc 8b pool load vs orig jae 73; R24
+       dropped __forceinline but pp decl-init still
+       loads g->m_8 before the bound test, and R21's
+       assignment-inside-&& ran through GetSlotState
+       whose register slot temp hoisted push esi --
+       that combination was never run with IsW7).
+       The caller bound guard emits the jae first
+       (orig order), the pool load is control-dependent
+       on it, the accessor re-check is eliminated by
+       the identical id bound, and pp still seats in
+       ecx across the slot test and m_1dc9c lea with
+       id in ax/eax for the imul; esi push/pop can
+       shrink-wrap around load+test past the jae. */
+    CPlayerPoolW7 *pp;
+    if (id < 0x3e8 && (pp = g_004FC438->m_8)->IsW7(id)) {
         return Helper0046FCB0(amx, params[2],
                               pp->m_1dc9c[id], params[3]);
     }

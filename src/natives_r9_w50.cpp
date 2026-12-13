@@ -397,11 +397,20 @@ int Func0047A8A0(void *amx, int *params)
        named pool claimant should pull the load
        ahead of the frame alloc as orig. */
     CPlayerPoolW50 *pool = net->m_8;
-    if ((unsigned short)params[1] >= 1000) {
-        return 0;
-    }
-    idx = (unsigned short)params[1];
-    if (!pool->m_24de4[idx]) {
+    /* B20R25: merge the two early-return guards into a
+       single || fail test (obj 261 vs orig 260, need
+       -1). Prior axes: nested-positive comma && (R12),
+       separate early returns (R17), volatile reads,
+       plain/register net/idx, pool local, literal -1
+       store -- the two fail jumps were never merged
+       into one condition in early-return polarity.
+       Short-circuit keeps idx assigned only after the
+       bound check passes, and one shared fail jump
+       should shed the duplicate jump byte while the
+       volatile-m_8 getter re-check stays. */
+    if ((unsigned short)params[1] >= 1000 ||
+        !(idx = (unsigned short)params[1],
+          pool->m_24de4[idx])) {
         return 0;
     }
     {
@@ -546,7 +555,20 @@ int Func0047A9B0(void *amx, int *params)
        e seats ebp. Declaring e first makes it the
        earliest callee-saved claimant (orig ebx seat)
        with no size change; assignment/test unchanged. */
-    register void *e;
+    /* B20R25: plain (non-register) e. Size matches;
+       orig push/inc ebx at +0x24/+0x2e and push edi at
+       +0x35 vs obj push/inc ebp and a mov at +0x35.
+       Prior axes: e declared first (R23), vpool before
+       pool (R24), register/plain net, register pool/
+       vpool/player/mode/veh -- but e itself has carried
+       a register hint since the R14 inline guard. e is
+       assigned and tested in the vehicle guard and dies
+       there, so the hint only makes it an early
+       callee-saved claimant that pushes the -1 temp
+       into ebp; plain e can stay in the caller-saved
+       guard temp, freeing ebx/edi for orig's seats
+       with no size change. Semantics identical. */
+    void *e;
     CNetW50 *net = g_004FC438;
     /* B20R24: vpool declared/initialised BEFORE pool
        (size matches; orig push/inc ebx +0x24/+0x2e and
@@ -645,7 +667,19 @@ int Func0047AB50(void *amx, int *params)
        (orig ecx through both checks), so a register
        pool should add exactly its push/pop pair.
        Semantics identical. */
-    register CPlayerPoolW50 *pool = g_004FC438->m_8;
+    /* B20R25: named register net local feeding the
+       pool load (obj 424 vs orig 426, need +2 = one
+       push/pop pair). Prior axes: pool local, volatile
+       target getter, nested/inline target guard, and
+       register hints on pool/player/target/mode/e/idx
+       (R21-R24, all inert at 424) -- net was never a
+       named local here, yet orig holds the net temp
+       in esi before target overwrites it. A register
+       net claimant seated at entry should add exactly
+       its push/pop pair; pool/player/target shapes
+       untouched. Semantics identical. */
+    register CNetW50 *net = g_004FC438;
+    register CPlayerPoolW50 *pool = net->m_8;
     if (pool->GetSlotState((unsigned short)params[1])) {
         /* B20R12: inline the target slot guard with
            dying register temps (SetPlayerTeam shape in
@@ -837,7 +871,18 @@ int Func0047AD00(void *amx, int *params)
        re-check. Semantics identical. */
     register unsigned short id =
         ((unsigned short *)params)[2];
-    CPlayerW50 *player = pool->GetPlayer(id);
+    /* B20R25: register hint on player (obj 285 vs
+       orig 289, need +4). Prior axes were all id forms
+       (R14-R18/R24, inert at 285) and team temps
+       (R20-R23, exploding +18..25) -- player itself
+       was never claimed in this function, unlike the
+       Skin/Toggle/Spectate siblings. Player is born in
+       the GetPlayer result and consumed by the m_2fe9
+       store before bs construction, so a register
+       claimant should add its callee-saved push/pop
+       seat plus the getter-result reload shuffle
+       without touching guard/id/team shapes. */
+    register CPlayerW50 *player = pool->GetPlayer(id);
     /* B20R20: named register team temp feeding both
        the m_2fe9 store and the later b.m_0 write
        (obj 285 vs orig 289, need +4; prior axes

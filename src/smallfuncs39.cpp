@@ -141,9 +141,9 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
     // B18R11: hostCopy loaded after the early checks
     // (orig EBX=host after cmp m_c18,-1; top decl
     // hoisted the load ahead of the V10 call).
-    const char *hostCopy = host; /* B20R20: drop the register claimant on hostCopy (orig zero=EDI push edi at +0x1e4; obj re-xors edi 33 vs 57, jump displacements +2 at +0x2f/+0x3c/+0x68). Prior claimant doses dropped flags/self (R15), split pi (R16), dropped off's hint (R17), block-scoped i (R18) and changed zero's type, but hostCopy kept its register hint throughout: as the first register claimant it can disturb allocator order so zero is rematerialised instead of held in EDI. Plain hostCopy is live across the socket/new/thread calls and should still take EBX on merit, leaving register char* zero to take EDI. */
+    /* B20R25: eliminate the hostCopy local entirely and pass the host parameter directly (CI +0x1e4 orig 57 push edi, obj 33 re-xor edi, early jumps +2). Prior doses dropped hostCopy's register hint (R20), split/aliased the later host2 (R23/R24) and dropped/split every other claimant, but a real hostCopy local live across the socket/new[] calls always remained as a function-scope callee-saved claimant that can take EDI in allocator coloring and evict zero. With no host local at all, the parameter load for CreateBoundSocket can still take EBX on merit while zero keeps EDI through the thread pushes. Same value/semantics. */
     if (m_c18 == -1) {
-        m_c18 = g_00459B40_004F6331.Method00462A10(port, true, hostCopy);
+        m_c18 = g_00459B40_004F6331.Method00462A10(port, true, host);
         if (m_c18 == -1)
             return false;
         // B19R8: upstream localPort2 ushort local
@@ -1551,7 +1551,14 @@ bool CUnk0045D290::Wrap(char *data, int bits, int priority,
        store alone was not, pinning xor eax,eax
        between the two stores. Same values/order. */
     /* B20R24: m_28 zero as direct assignment-expression RHS (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above m_30 store). Prior doses kept the zero in a named local (incl. R17 assignment-expression derivation into that local), a comma sequence (R18), volatile stores (R20/R22/R23) or a forceinline store helper (R21-R23) -- in every form the xor was a free node the scheduler floated above the independent m_30 store. Here the m_28 store value (packet->m_30 = bits) - bits data-depends on the m_30 store itself, so its xor eax,eax cannot schedule above mov [packet+0x30],esi; no zero local/helper/volatile remains. Same values/order; m_1c literal 0 reuses EAX. */
-    packet->m_28 = (packet->m_30 = bits) - bits;
+    /* B20R25: m_28 zero store inside a __forceinline helper whose dummy argument is the m_30 store itself (CI +0xba orig 89 75 30 33 c0 mov [m_30],esi/xor eax,eax, obj xor hoisted above the m_30 store). Prior forceinline helpers (R21-R23) took packet/bits and did the stores in the body, and R24 used an assignment-expression RHS; in both shapes the xor remained a free node in one statement list. Here argument evaluation (packet->m_30 = bits) must complete before the inlined helper body materialises its zero, giving the scheduler an inline-boundary sequence point between mov [packet+0x30],esi and xor eax,eax. Same values/order; m_1c literal 0 reuses EAX. */
+    struct Store0045D290 {
+        static __forceinline void Run(CPacket0045D290 *p, int dummy)
+        {
+            p->m_28 = dummy - dummy;
+        }
+    };
+    Store0045D290::Run(packet, packet->m_30 = bits);
     packet->m_0 = m_b4;
     packet->m_8 = prio;
     packet->m_c = reliability;
@@ -3238,7 +3245,7 @@ unsigned short CUnk00463E20::Wrap(char *name, int color, float x, float y,
        xor EBX, movzx EAX,BX, cmp [EBP+EAX*4]). Loop
        form/type/casts unchanged. */
     struct Scan00463E20 {
-        static __forceinline int Run(register int *slots, register unsigned short i) /* B20R21: i as FIRST register parameter, self second (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats self=EBX/i=EBP, orig i=EBX/self=EBP). R20 helper had self as sole parameter and i as its local, so self remained first claimant and still took EBX; decl/init-order swaps in the plain body (R16/R17) were likewise inert. Making i a parameter defined before self at the call Run(0,this) reverses claimant order inside the inlined helper, so i should take EBX (xor ebx, movzx eax,bx) and self EBP (mov ebp,ecx, cmp [ebp+eax*4]). Loop form/type/casts unchanged. */
+        static __forceinline int Run(int *slots, register unsigned short i) /* B20R25: drop the register hint on the slots parameter only, keeping register i (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats slots=EBX/i=EBP, orig i=EBX/slots=EBP). Every helper dose (R20-R24) register-hinted both parameters (or self), so slots kept claimant priority and won EBX despite parameter-order swaps. Demoting slots while i stays register-hinted should hand EBX to i (xor ebx, movzx eax,bx) and EBP to slots (mov ebp,ecx, cmp [ebp+eax*4]). Loop form/type/order unchanged. */ /* B20R21: i as FIRST register parameter, self second (prefix +0x3 orig e9 obj d9, +0x5 db/ed, +0x8 c3/c5, +0xa 7c/3c: obj seats self=EBX/i=EBP, orig i=EBX/self=EBP). R20 helper had self as sole parameter and i as its local, so self remained first claimant and still took EBX; decl/init-order swaps in the plain body (R16/R17) were likewise inert. Making i a parameter defined before self at the call Run(0,this) reverses claimant order inside the inlined helper, so i should take EBX (xor ebx, movzx eax,bx) and self EBP (mov ebp,ecx, cmp [ebp+eax*4]). Loop form/type/casts unchanged. */
         {
             do {
                 if (!slots[i])
@@ -4209,7 +4216,7 @@ int CUnk00466550::Wrap(unsigned short id, int reason)
     // cmp AX,0x3e8/jae, movzx ESI,AX, zero=EBX, frame
     // 0x120; idx-init-first movzx before jae, zero
     // =EBP, frame 0x11c, -17).
-    register unsigned short idx; /* B20R17: register idx (obj 477 vs orig 478, -1). Prior axes moved zero/r/idCopy/rVal coloring and idx assignment point, but idx itself was always plain; orig idx=ESI movzx held across every call. A register claimant declared first should seat idx in ESI ahead of zero=EBX, restoring the one folded byte in the entry push/copy grouping without touching the proven r/idCopy combo. */ /* B20R22: ushort pool slot idx (obj 477 vs orig 478, -1). Prior axes varied decrement/loop form, zero/r/idCopy/rVal coloring, volatile slots and WriteVal shapes, but idx was always unsigned int (plain, then register R17). Template-shaped pool access with a ushort id local flipped the target natives; here a ushort idx matches the ushort id param and orig movzx ESI,AX held index, and the int conversions at notify/log/index uses should restore the one folded byte. Values identical (idx<1000). */
+    unsigned short idx; /* B20R25: plain ushort idx -- drop the register hint, keep the R22 ushort pool-slot type (obj 477 vs orig 478, -1). Register idx was added when idx was unsigned int (R17) and carried over unchanged when R22 changed the type to ushort; the plain-ushort combination was never tried. Without the hint the allocator seats idx=ESI on live-range merit (movzx held across every call) and the entry push/copy grouping should restore the one folded byte. Values identical (idx<1000). */ /* B20R17: register idx (obj 477 vs orig 478, -1). Prior axes moved zero/r/idCopy/rVal coloring and idx assignment point, but idx itself was always plain; orig idx=ESI movzx held across every call. A register claimant declared first should seat idx in ESI ahead of zero=EBX, restoring the one folded byte in the entry push/copy grouping without touching the proven r/idCopy combo. */ /* B20R22: ushort pool slot idx (obj 477 vs orig 478, -1). Prior axes varied decrement/loop form, zero/r/idCopy/rVal coloring, volatile slots and WriteVal shapes, but idx was always unsigned int (plain, then register R17). Template-shaped pool access with a ushort id local flipped the target natives; here a ushort idx matches the ushort id param and orig movzx ESI,AX held index, and the int conversions at notify/log/index uses should restore the one folded byte. Values identical (idx<1000). */
     // B19R9: combined check, idx assigned inside
     // (orig cmp AX/jae long to return-0 tail,
     // movzx ESI,AX, zero=EBX, frame 0x120; separate

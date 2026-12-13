@@ -369,7 +369,25 @@ int Func00471C40(void *amx, int *params)
        predated the functor len and ran under
        direct-params/member-tail shapes. Twin
        untouched. */
-    int len = SLenGet00471C40()((int)params);
+    /* B20R25: named functor object + reference len
+       (B20R24 return-by-reference from a temporary
+       was inert, obj 136 vs orig 130, prefix +0x3
+       orig 51 push ecx vs obj 8b). Binding the
+       returned int& to a plain int len still copies
+       out of the temporary's member home into a
+       second len home -- the +6. A named object lg
+       lives for the whole scope, so its member l
+       is a real frame local claiming its own
+       [ebp-4] slot (orig push ecx at +0x3), and
+       int& len aliases that home directly: no
+       temporary, no by-value copy, len reads encode
+       as the orig [ebp-4] reload. Prior shapes were
+       scalar-local functor (127, slot-shared),
+       by-value member temp (136) and by-ref temp
+       copied to int (136); named-object + reference
+       alias never tried. */
+    SLenGet00471C40 lg;
+    int &len = lg((int)params);
     if (len > 0) {
         int n = len + 1;
         str = (char *)_alloca(n);

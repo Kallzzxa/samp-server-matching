@@ -684,7 +684,26 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
         return AMX_ERR_CALLBACK;
     if ((amx->flags & AMX_FLAG_NTVREG) == 0)
         return AMX_ERR_NOTFOUND;
-    if ((amx->flags & AMX_FLAG_RELOC) == 0)
+    /* B20R25: volatile re-reads of the two entry
+       CSE pairs amx->flags (here, second mention)
+       and amx->data (ternary below, second mention)
+       (obj 5168 vs orig 5176, need +8).  Prior
+       volatile doses hit hdr/stk/hea/paramcount/
+       error sites; flags and data were never
+       dosed, and both are genuine CSE pairs obj
+       loads once (flags tested twice, data tested
+       then reused as the ternary value), each
+       short one field load vs orig entry traffic.
+       Two single-site volatile re-reads price at
+       ~+4 each by the proven hdr-reload calibration
+       (B19R6), bracketing +8 without touching the
+       SYSREQ_D tail that over-merges (R21/R24,
+       5168) or explodes on volatile error (R17/
+       R20, 5244).  Semantics identical: neither
+       field is written between the paired reads.
+       Risk: one site already reloads (inert half,
+       5172) or entry allocation cascades. */
+    if ((*(volatile int *)&amx->flags & AMX_FLAG_RELOC) == 0)
         return AMX_ERR_INIT;
 
     hdr = (AMX_HEADER *)amx->base;
@@ -755,7 +774,7 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
        cascade back toward 5172-5176. */
     codesize = (cell)(ucell)(hdr->dat - hdr->cod);
     code = amx->base + (*(AMX_HEADER *volatile *)&hdr)->cod;
-    data = (amx->data != 0) ? amx->data
+    data = (amx->data != 0) ? *(unsigned char *volatile *)&amx->data
                             : amx->base + hdr->dat;
     hea = *(volatile cell *)&amx->hea; /* B20R12: single-site volatile field read for hea (obj 5172 vs orig 5176, -4; register index/cip, volatile stk-local read, CONT re-stores and hdr reloads all inert/exhausted, volatile hea LOCAL is long-standing but the amx->hea field read itself was never made volatile -- orig loads hea into EDX at entry and reuses it for reset_hea, obj likewise caches it; a volatile field read should break that caching/value-numbering and force one extra 4-byte slot reload at reset_hea=hea, landing 5176; risk inert if VC still reuses EDX) */
     stk = amx->stk;

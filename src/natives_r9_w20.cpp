@@ -177,7 +177,22 @@ int Func004732A0(void *amx, int *params)
        same low 16 bits of params[1], same bound
        and slot index, params still untouched
        before the pool null check. */
-    unsigned short id = *(unsigned short *)&params[1];
+    /* B20R25: id widened to unsigned int but still
+       loaded through the unsigned short pointer deref
+       (obj 241 vs orig 237, prefix diff +0x24 in the
+       guard).  B20R22 widened id from a truncated dword
+       load and B20R24 kept a ushort local from the
+       pointer deref; the combination was never tried.
+       The deref forces the single movzx eax,word ptr
+       [params+4] orig uses, and a full-width local
+       means that zero-extended eax is the id itself:
+       cmp ax,2000 via the cast below and the At(id)
+       slot lea scale eax directly, with no movzx
+       eax,ax re-extension of a ushort local (the +4
+       guard excess) and no narrowing at any boundary.
+       Semantics identical: same low 16 bits, bound,
+       index; params untouched before the pool check. */
+    unsigned int id = *(unsigned short *)&params[1];
     /* B20R21: drop the Is() slot re-check, keep only
        At() (obj 241 vs orig 237, prefix diff +0x24 in
        the guard).  Is(id) tests m_3f54[id] != 0 and the

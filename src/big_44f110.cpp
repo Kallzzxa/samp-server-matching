@@ -1103,7 +1103,22 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
              * schedule amid the staging stores and hold
              * in edi as orig.  Same value (no intervening
              * write), same instruction multiset/size. */
-            kbitsPerSecondReceived * 0.001);
+            /* B20R25: commutative operand swap on the
+               received-kbits fmul only.  Every prior dose
+               varied the queue local (type/qualifier/
+               storage/forest position/sequencing/overlay/
+               getter B20R24) and the load always sank to
+               its push (sole cluster +0x380 orig mov
+               edi,[esi+0x108] vs obj mov [esp+0x78],ecx);
+               the competing staging/fmul tree itself was
+               never reshaped.  0.001 * x is the identical
+               fmul instruction/constant/value with the
+               IL operand order reversed, a fresh scheduler
+               tie-break input at exactly that slot, which
+               may let the queue load schedule amid the
+               staging stores held in edi as orig.  Size
+               should stay 2341. */
+            0.001 * kbitsPerSecondReceived);
     } else if (verbosityLevel == 4) {
         // Low: same counters as medium, without the rates.
         Helper0049F710(

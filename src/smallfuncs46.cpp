@@ -1349,7 +1349,25 @@ void Func0049CEA0(CPacket46 *packet)
         }
         {
             CStr46 s = big.Method0049B860(0x10);
-            char *authStr = s.m_18 < 0x10 ? s.m_buf : s.m_4;
+            /* B20R25: volatile pointer locals authStr
+               and remote below (obj 1630 vs orig 1646,
+               -16).  Volatile was tried on small.reason,
+               the length/mod bytes, challenge/version,
+               reason2 and the s1/s2 size reads
+               (B18R11-B20R23), never on these two
+               pointer locals: plain authStr rides a
+               register straight into the AddPlayer arg
+               pushes and plain remote stays in eax for
+               the test/store, dropping the slot
+               store+reload traffic at both sites.
+               Volatile pointers force a frame-slot
+               store and reload at each use (authStr
+               push, remote test and [remote+0xcb6]
+               store), restoring roughly the missing
+               16 bytes without touching layout, the
+               EH scope shape, or the bool-failed form.
+               Semantics identical. */
+            char *volatile authStr = s.m_18 < 0x10 ? s.m_buf : s.m_4;
             // B18R3: bool failed (obj 1524 vs orig 1646;
             // orig mov ebx,eax / neg ebx / sbb bl,bl /
             // inc bl after AddPlayer, bl tested after
@@ -1362,7 +1380,7 @@ void Func0049CEA0(CPacket46 *packet)
             if (failed) {
                 g_0051C18C_46->CloseConnection46(small.addr);
             } else {
-                char *remote =
+                char *volatile remote =
                     (char *)g_0051C18C_46->GetRemote46(addr2); // B20R11: orig addr2 slot
                 if (remote) {
                     remote[0xcb6] = 1;
@@ -2087,6 +2105,27 @@ int Func0049E480(unsigned int ip,
        to edi, restoring push ebx,ebp,esi,edi / mov
        edi,len.  Semantics/mangling unchanged. */
     ipCopy = *(volatile unsigned int *)&ip;
+    /* B20R25: volatile clobber of the dead len
+       parameter slot (first diff +0x6 orig push edi /
+       mov edi,len vs obj mov esi,len, edi unclaimed).
+       Every prior dose (declaration order, register
+       hints, const, comma binding, volatile reads of
+       len/ip/sock, sockCopy B19R7-B20R23) left lenCopy
+       rematerialisable from the untouched len param
+       slot, so it shares esi with ipCopy and reloads
+       in the 'p'/'x' cases instead of homing in edi.
+       len itself is never read again (all uses go
+       through lenCopy), so a volatile store over its
+       slot is semantics-identical, cannot be
+       dead-store-eliminated, and destroys the
+       rematerialisation source: lenCopy must take a
+       true callee-saved home across the calls, and
+       with dataCopy=ebx / ptr=ebp / ipCopy=esi seated
+       the remaining home is edi (orig push
+       ebx,ebp,esi,edi / mov edi,len).  The store
+       traffic should be offset by the dropped len
+       reloads in 'p'/'x'.  Mangling unchanged. */
+    *(volatile int *)&len = (int)ipCopy;
     /* B20R23: register sockCopy, all later sock uses
        through it via the macro below (obj same size,
        first diff +0x6 orig push edi/mov edi,len vs obj

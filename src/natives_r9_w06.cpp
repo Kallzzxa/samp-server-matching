@@ -98,39 +98,32 @@ extern CNetW6 *g_004FC438;
 int Func004710A0(void *amx, int *params)
 {
     int *cell;
-    unsigned short id = (unsigned short)params[1];
-    /* B20R23: explicit pNetGame null guard before the
-       pool load, At(id) restored (fresh axis over B20R18
-       template helpers, B20R20 At re-check, B20R21
-       positive-form helpers at obj 250 vs orig 257, and
-       B20R22 fresh params[1] to At(), which overshot to
-       obj 277 and broke the prologue: +0 a1 mov eax,[g]
-       vs orig 51 push ecx).  The fresh-argument re-check
-       duplicated far more than the missing 7 bytes.  A
-       real pNetGame guard (test eax,eax/je fail on the
-       already-needed g load, ~5-7 bytes) supplies the
-       deficit instead, anchors the g load after the
-       push ecx cell slot as in orig, and At(id) lets VC
-       keep the single proven bound/slot path. */
     if (!g_004FC438) {
         return 0;
     }
-    /* B20R24: volatile pool-pointer read (fresh axis over
-       B20R18 template helpers, B20R20 At re-check, B20R21
-       positive helpers, B20R22 fresh params[1] and B20R23
-       pNetGame guard, which landed at obj 254 vs orig 257).
-       The invented pool guard below already loads m_8 once
-       for its test; making the pool derivation itself a
-       volatile read forces a second, non-CSE-able
-       mov ecx,[eax+8] (exactly the missing 3 bytes) while
-       keeping the single proven Is()/At(id) path and the
-       push-ecx prologue B20R22 broke. Semantics identical:
-       g is already null-checked, m_8 is only re-read. */
     CPlayerPoolW6 *pool =
         *(CPlayerPoolW6 *volatile *)&g_004FC438->m_8;
     if (!pool) {
         return 0;
     }
+    /* B20R25: volatile pool re-read + id declaration moved
+       after it (fresh axis over B20R18 template helpers,
+       B20R20 At re-check, B20R21 positive helpers, B20R22
+       fresh params[1], B20R23 pNetGame guard and B20R24
+       single volatile pool read, which was inert: obj 254
+       vs orig 257, still -3).  B20R24's volatile read was
+       the only pool load, so nothing duplicated.  Here the
+       pool pointer is re-read through the volatile alias
+       a second time, forcing a second non-CSE-able
+       mov ecx,[eax+8] -- exactly the missing 3 bytes --
+       while id is only declared/loaded afterwards so eax
+       still holds g_004FC438 for both pool loads and the
+       push-ecx cell-slot prologue is preserved.  The
+       single proven Is()/At(id) path below is unchanged;
+       semantics identical (g and pool already null-checked,
+       m_8 merely re-read into the same local). */
+    pool = *(CPlayerPoolW6 *volatile *)&g_004FC438->m_8;
+    unsigned short id = (unsigned short)params[1];
     if (!pool->Is(id)) {
         return 0;
     }
@@ -257,87 +250,38 @@ int Func00471370(void *amx, int *params)
        cmp ax,1000 / jae (73) short to the shared tail,
        and the this=ecx helper shape should now seat
        push esi after the jae as in orig. */
-    if (id < 1000) {
-    {
-    /* B20R14: pool/slot declared inside a block entered
-       only after the jae, in the goto-fail form (fresh
-       axis over B20R10 dropped e, B20R10F pool inside
-       the nested bound block, B20R11 sequential
-       returns, B20R11F goto-fail and B20R12 named slot
-       -- in the last two pool/slot were declared at
-       function scope before the jae, so the esi slot
-       temp's save was hoisted into the prologue at
-       +0xc (56 vs orig 73 jae) with a duplicated pop,
-       obj 76 vs orig 75).  Block-scoped declarations
-       whose live ranges begin after the bound branch
-       confine the esi save/restore between jae and je
-       (push esi / mov esi,[ecx+eax*4+0x24de4] / test /
-       pop esi / je fail, single pop) as in orig.  The
-       block also keeps goto fail legal (exiting scope,
-       no skipped initialization). */
-    /* B20R18: template-shaped pool access via Is()/Name()
-       inline helpers (proven lever: GetPlayerTargetPlayer/
-       Actor flipped with pack(1) structs + Is()/At() helpers
-       + ushort id in natives_tmpl.cpp).  Every direct form
-       here -- flat &&, nested, goto-fail, block scope,
-       register slot, register slot initialised, volatile
-       deref (B20R10..B20R17) -- hoisted push esi above the
-       jae at +0xc (56 vs orig 73) with a duplicated pop,
-       obj 76 vs orig 75: the anonymous slot-load temp is
-       the allocator's to place, and it shrink-wraps badly.
-       Routing the slot test and the name lea through
-       this=ecx inline helpers makes the slot value a helper
-       return/test inside a this-chain (pool pinned ecx for
-       [ecx+eax*4+0x24de4] and the imul/lea name), the shape
-       that seated orig push esi / mov esi,slot / test /
-       pop esi / je fail between jae and je.  Local derived
-       view keeps the dose inside this function; layout and
-       semantics identical, id stays unsigned short. */
-    /* B20R23: combined NameIf() helper (fresh axis over
-       B20R18 separate Is()/Name() helpers, B20R20 ternary
-       and B20R22 register slot, which re-hoisted push esi
-       above the jae at +0xc: obj 76 vs orig 75, orig 73).
-       Separate helpers leave the slot value as a named
-       native local whose esi save the allocator hoists
-       into the prologue with a duplicated pop.  Folding
-       slot test + name lea into one this=ecx helper makes
-       the slot a purely internal temp of the inlined body
-       entered only after the jae, so its push/pop esi
-       should shrink-wrap between jae and je as in orig
-       (push esi/mov esi,slot/test/pop esi/je fail), while
-       id stays in eax for the imul inside the helper --
-       no params[1] reload (the B20R21 ternary cost). */
-    /* B20R24: continuation helper -- fold the Helper call
-       itself into the this=ecx helper (fresh axis over
-       B20R18 separate Is()/Name(), B20R20 ternary, B20R22
-       register slot and B20R23 NameIf returning a pointer).
-       B20R23 finally seated the jae at +0xc but overshot
-       obj 79 vs orig 75 with jae displacement 0x3e vs orig
-       0x3a: exactly +4 inside the bound block, i.e. the
-       second null test on the returned name pointer
-       (test eax,eax / je fail) after NameIf's own slot
-       test already branched to its xor-eax return.  Orig
-       has one slot test whose je goes straight to the
-       shared fail tail.  Returning the Helper result (or
-       0) from inside the helper removes the redundant
-       test/je pair (-4) while keeping the slot temp
-       internal to a body entered only after the jae, so
-       push/pop esi stays shrink-wrapped there. */
-    struct PoolViewW6 : CPlayerPoolW6 {
-        int NameCall(void *amx, int *params,
-                     unsigned short i)
+    /* B20R25: bound check and pool load folded into a
+       static continuation helper with a single fail tail
+       (fresh axis over B20R18 separate Is()/Name(), B20R20
+       ternary, B20R22 register slot, B20R23 NameIf and
+       B20R24 continuation helper, which seated the jae at
+       +0xc but stayed obj 79 vs orig 75, jae displacement
+       0x3e vs orig 0x3a).  B20R24 kept the bound test in
+       the native and the slot test inside NameCall, so the
+       inlined body carries two fail tails (outer return 0
+       plus helper return 0: duplicated xor eax / short jmp,
+       +4 inside the jae span).  Moving bound + pool load
+       inside the helper leaves one shared xor-eax tail that
+       both jae and the slot je branch to directly, as in
+       orig, and the pool load (mov ecx,g / mov ecx,[ecx+8])
+       still sits after the jae because it is only reached
+       inside the bound block; the slot temp stays internal
+       to that block so push/pop esi shrink-wraps between
+       jae and je.  Semantics identical. */
+    struct PoolViewW6 {
+        static int NameCall(void *amx, int *params,
+                            unsigned short i)
         {
-            if (m_24de4[i]) {
-                return Helper0046FCB0(amx, params[2],
-                                       m_26d24[i],
-                                       params[3]);
+            if (i < 1000) {
+                CPlayerPoolW6 *pool = g_004FC438->m_8;
+                if (pool->m_24de4[i]) {
+                    return Helper0046FCB0(amx, params[2],
+                                           pool->m_26d24[i],
+                                           params[3]);
+                }
             }
             return 0;
         }
     };
-    PoolViewW6 *pool = (PoolViewW6 *)g_004FC438->m_8;
-    return pool->NameCall(amx, params, id);
-    }
-    }
-    return 0;
+    return PoolViewW6::NameCall(amx, params, id);
 }

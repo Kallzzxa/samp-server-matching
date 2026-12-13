@@ -1601,7 +1601,8 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        home overlapping the ctor arg evaluation, which
        may claim bl/ebx and seat data in edi behind the
        grouped pushes; same byte tested below) */
-    unsigned char first = (unsigned char)data[0];
+    /* B20R25: first cached as plain signed char, cast dropped (obj 406 vs orig 404, +2 after B20R24's unsigned-char cache; every prior claimant axis was register/alias/order, never the signedness of this byte home -- an unsigned char local promotes via movzx at the '(' compare, while a signed char mirrors data[0]'s own type and can stay a byte cmp, dropping the extra widening bytes; '(' is positive so semantics identical) */
+    char first = data[0];
     CBit38 bs(data, lenR = len, idx);
     rpc.m_e = self;
     rpc.m_8 = idR;
@@ -2219,9 +2220,10 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
            traffic; same 16 bytes copied) */
         /* B20R22: key copy via memcpy (obj 573 vs orig 570, +3; whole-struct copy was -4, four dword stores and half-struct copies via named dst and direct both +3 -- memcpy intrinsic expansion is a different copy shape from struct assignment in VC7.1 and may land between those schedules, dropping the extra reload traffic; same 16 bytes copied) */
         /* B20R23: named keyDst temp for the memcpy destination (obj 566 vs orig 570, -4; whole-struct copy -4, dword/half copies +3, plain memcpy B20R22 back to -4 -- a named dst pointer was only tried with struct assignment B20R18, never with memcpy; forming/holding keyDst may restore the missing lea/reload traffic; same 16 bytes copied) */
+        /* B20R25: m_cb0=7 store hoisted above the key memcpy (obj 573 vs orig 570, +3; key-copy granularity/memcpy/dst-temp and flag-merge B20R17-B20R24 oscillate -4/+3, but the tail statement ORDER was never swapped -- issuing the state store before the copy lets VC7.1 schedule it into the memcpy load shadow and drop a remoteR reload, trimming the +3; m_cb0 does not overlap the 16-byte key at m_89c, semantics identical) */
+        remoteR->m_cb0 = 7;
         char *keyDst = remoteR->m_89c;
         memcpy(keyDst, key, sizeof(CBig4));
-        remoteR->m_cb0 = 7;
     }
 }
 
@@ -2865,22 +2867,20 @@ drain:
         self->V15(packet);
         goto drain;
     }
-    for (i = 0; i < self->m_3b8.m_4; i++) {
-        /* B20R20: plugin temp inlined in second loop
-           (obj 350 vs orig 362, -12; register/queue/list
-           claimant doses inert -- forcing the member-array
-           reload per iteration, as in the first loop, may
-           restore the missing traffic) */
-        pluginResult =
-            ((CPlugin38 **)self->m_3b8.m_0)[i]->V04(self, packet);
-        /* B20R23: pluginResult dispatch as switch (obj 350 vs orig 362, -12; register/queue/list claimants, Head-loop shape, plugin-temp placement and nested 0x28 guard B20R2-B20R22 all inert -- the two-if pluginResult test shape was never reshaped; switch case layout gives each result its own branch target and may restore the missing test/branch traffic; semantics identical) */
-        switch (pluginResult) {
-        case 0:
-            self->V15(packet);
-            goto drain;
-        case 2:
-            goto drain;
-        }
+    /* B20R25: second plugin loop as guarded do-while, mirroring the first loop's B20R24 reshape which gained +1 (obj 351 vs orig 362, -11; register/queue/list claimants, Head shape, plugin-temp placement, nested guard and switch dispatch all inert, and only the FIRST loop got the do-while treatment -- applying it here gives this loop its own entry guard and bottom increment/test branch targets plus bound reloads, restoring missing bytes; same iterations, goto drain exits unchanged) */
+    i = 0;
+    if (i < self->m_3b8.m_4) {
+        do {
+            pluginResult =
+                ((CPlugin38 **)self->m_3b8.m_0)[i]->V04(self, packet);
+            switch (pluginResult) {
+            case 0:
+                self->V15(packet);
+                goto drain;
+            case 2:
+                goto drain;
+            }
+        } while (++i < self->m_3b8.m_4);
     }
     return packet;
 }
@@ -3056,14 +3056,9 @@ void CRak38::Method004583F0(CRemote38 *remote, char *packet)
        bytes; same 20 bytes, upper limbs stay zeroed) */
     memcpy(&r, random, 5 * sizeof(unsigned int));
     keyObj.Clear();
+    /* B20R25: keyObj tail limbs zeroed by one 28-byte memset (obj 1020 vs orig 1024, -4; in/res/r copy shapes B20R22-B20R24 and guard/declaration/j-loop axes recorded, but the seven explicit ((int*)&keyObj)[1..7]=0 stores were never reshaped -- memset intrinsic expansion for 28 bytes schedules its zero stores differently from seven indexed stores and may restore the missing bytes; same 28 bytes zeroed, limb 0 still takes id) */
     *(int *)&keyObj = id;
-    ((int *)&keyObj)[1] = 0;
-    ((int *)&keyObj)[2] = 0;
-    ((int *)&keyObj)[3] = 0;
-    ((int *)&keyObj)[4] = 0;
-    ((int *)&keyObj)[5] = 0;
-    ((int *)&keyObj)[6] = 0;
-    ((int *)&keyObj)[7] = 0;
+    memset((char *)&keyObj + 4, 0, 7 * sizeof(int));
     memcpy((char *)&keyObj + 0x20, &in, sizeof(CBig8));
     Func00457200((CBig8 *)((char *)&keyObj + 0x20),
                  (CBig8 *)((char *)&keyObj + 0x40));

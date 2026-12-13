@@ -320,9 +320,30 @@ char *Func00468C80(register const char *p,
            as orig (test cl, helper cmp al,dl, mov cl,[esi+1]
            /inc esi back to the same head), dropping the
            excess byte the separate body increment costs. */
-        while ((char)Helper00468C60_19(*p) != subc) {
-            if (!*++p)
-                break;
+        /* B20R25: scan advance folded into the
+           condition, while (helper(*p) != subc &&
+           *++p) with an empty body (obj 153 vs
+           orig 152, entry je disp 0x7d vs orig
+           0x7c at +0xd -- one excess byte). Prior
+           scan shapes on this twin base: while +
+           body if (!*++p) break (current), flat
+           && with a plain *p NUL test in both
+           operand orders (R14/R15), and for with
+           p++ in the increment slot (R16) -- the
+           pre-increment was never part of the
+           condition itself. Folding *++p into the
+           short-circuit makes advance+test+retest
+           one loop-back edge exactly as orig
+           (mov cl,[esi+1] / inc esi / test cl back
+           to the helper compare), with no separate
+           break block for the scheduler to emit a
+           second NUL test around, dropping the
+           excess byte. Semantics identical: on a
+           match short-circuit skips the increment,
+           on advancing to the NUL the post-loop
+           return-0 check fires as before. */
+        while ((char)Helper00468C60_19(*p) != subc &&
+               *++p) {
         }
         if (!*p)
             return 0;
@@ -1083,15 +1104,37 @@ struct CUnk0049B060 : CUnk0049B000 {
            leaving ecx for the EH reload as orig.
            Whole-pair copy m_28 = t keeps store order;
            semantics identical. */
+        /* B20R25: pair returned BY VALUE from a
+           forceinline static Make(b, a) (exact size;
+           obj mov ecx,a / mov eax,b at +0x68, orig
+           mov eax,b / mov edx,a, EH reload ecx,
+           stores m_2c/m_28/vptr). Prior load-order
+           levers: local assignment/aggregate order,
+           register claimants, volatile stores,
+           static/member/__fastcall Fill, int-return
+           Pass(b), direct/comma stores, and the
+           local-pair ctor in both parameter orders
+           (current) -- all seated a in ecx because
+           nothing claimed ecx during the arg loads.
+           A struct return adds the hidden sret
+           pointer as an implicit first argument
+           with the ecx home preference, occupying
+           ecx while y=b (first store m_4) loads
+           into eax and x=a (m_0) into edx, leaving
+           ecx to the EH reload ahead of the stores
+           as orig. CPair stays POD; semantics and
+           size unchanged. */
         struct CLocalPair0049B060 : CPair0049B060 {
-            __forceinline CLocalPair0049B060(int y, int x)
+            __forceinline static CUnk0049B060::CPair0049B060
+            Make(int y, int x)
             {
-                m_4 = y;
-                m_0 = x;
+                CUnk0049B060::CPair0049B060 t;
+                t.m_4 = y;
+                t.m_0 = x;
+                return t;
             }
         };
-        CLocalPair0049B060 t(b, a);
-        m_28 = t;
+        m_28 = CLocalPair0049B060::Make(b, a);
     }
     // B18R3: virtual dtor declared (orig vptr store
     // last, after m_2c/m_28, with no EH state -1 store

@@ -156,8 +156,23 @@ int Func0047EDF0(void *amx, int *params)
        gap, instead of a free-standing load it can
        sink past the SEH registration.  Same single
        read of g, same values, no size change. */
-    CNetW59 *net;
-    CPlayerPoolW59 *pool = (net = g_004FC438)->m_8;
+    /* B20R25: net bound through a reference local
+       (size equal, ndiff=4 at +0xa: orig mov ecx,[g]
+       before the SEH pushes, obj sinks the load after
+       them; prior axes were net register hint R20,
+       volatile g load R21, assignment coupling R23,
+       eager objPool R24, mf form and decl order --
+       never a reference binding).  Binding netRef
+       dereferences g at the declaration point, so the
+       8b0d load is a definition the scheduler must
+       place before every netRef use and cannot sink
+       past the SEH registration the way the free
+       pointer load sinks; net=&netRef CSEs to the
+       same ecx value for objPool/guard.  Same single
+       read of g, same values, no size change. */
+    CNetW59 &netRef = *g_004FC438;
+    CNetW59 *net = &netRef;
+    CPlayerPoolW59 *pool = netRef.m_8;
     /* B20R24: eager objPool initialization at declaration
        (size equal, ndiff=4 at +0xa: orig mov ecx,[g]
        interleaved into the SEH setup, obj sinks it after
@@ -354,7 +369,21 @@ int Func0047F7E0(void *amx, int *params)
            Write32W59 copies the identical 32 bits with a
            plain int load/store, dropping the extra byte
            before the SEH tail, no frame change. */
-        Write32W59(&bs, params[3]);
+        /* B20R25: params[3] cached in a late-declared
+           int slot i3 (obj 474 vs orig 481, -7; prior
+           axes were id locals R12, getters, guard
+           shapes, float hoists incl. f3-before-bs R17
+           which overshot +9 by shifting the bs frame,
+           Write32 form R21, assignment cache R23 and
+           playerid2 R24 which CSE'd away).  Declaring
+           i3 here, after bs and the Write16s, gives it
+           a frame slot past bs instead of shifting bs:
+           the params[3] load/store plus slot reload
+           for the Write32 temp restore ~7 bytes with
+           no bs-offset change.  Identical 32 bits
+           written, order unchanged. */
+        int i3 = params[3];
+        Write32W59(&bs, i3);
         WriteFloatW59(&bs, f4);
         WriteFloatW59(&bs, f5);
         WriteFloatW59(&bs, f6);
@@ -466,8 +495,23 @@ int Func0047F9D0(void *amx, int *params)
         CBitW59 bs;
         union { int cell; unsigned char byte; } level;
         level.cell = params[2];
-        player->m_301f = level.byte;
-        Write8W59(&bs, level.byte);
+        /* B20R25: volatile byte copy of the level
+           (obj 224 vs orig 230, -6; prior axes were
+           pool/register/playerid locals, bs placement
+           R18/R20, single-exit R21, early return R23
+           and plain/cast/byte-deref/union level forms
+           R24 -- the union folded with no size gain,
+           volatile level never tried here).  A
+           volatile local cannot fold into the params
+           load: it forces a stack-slot byte store and
+           separate byte reloads for the m_301f store
+           and the Write8 temp, restoring the missing
+           ~6 bytes while bs stays inside the branch
+           (no fail-path cleanup, as orig).  Same byte
+           stored and written. */
+        volatile unsigned char levelByte = level.byte;
+        player->m_301f = levelByte;
+        Write8W59(&bs, levelByte);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  playerid, 2);
         return 1;
@@ -507,7 +551,21 @@ int Func0047FAC0(void *amx, int *params)
        path dtor cleanup are unchanged. */
     CBitW59 bs;
     CNetW59 *net = g_004FC438;
-    CPlayerPoolW59 *pool = net->m_8;
+    /* B20R25: pool as reference alias of net->m_8
+       (obj 339 vs orig 333, +6, SEH tail shifted;
+       prior axes were goto layout, inline setter,
+       bs-before-guards, sequential style tests,
+       playerid2 R18, Sends local R20, guard cast
+       R21, decl order R23 and bs-first R24 -- pool
+       always a pointer local claiming a seat).
+       Orig keeps edx=net and reloads pool via
+       [edx+8] transiently in eax; a reference alias
+       has no seat of its own, so the null test and
+       GetSlotState guard each reload [net+8] and
+       the push/pop + cached-load seat (~6 bytes)
+       disappears, pulling the SEH tail back to
+       orig.  Same pool value read at each use. */
+    CPlayerPoolW59 *&pool = net->m_8;
     unsigned short playerid = (unsigned short)params[1];
     unsigned char style = (unsigned char)params[2];
     unsigned short playerid2 = (unsigned short)params[1];

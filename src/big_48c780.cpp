@@ -964,7 +964,23 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     // call) and position reloaded from its arg slot twice.
     posState = position & EU(p, 0x58);
     state = EU(p, 0x44);
-    p->optimum[0].State = state;
+    /* B20R25: single volatile read of state at the
+       optimum[0].State store (obj 4545 vs orig 4548,
+       -3, /Ob1).  The volatile family dosed price/
+       lenMain/numPairs/numAvailableBytes/position/
+       optimumEndIndex and half-doses of litPrice/
+       numFastBytes/newLen (+16/+16/+6 read halves),
+       but state itself was never dosed -- it was
+       only named as a cascade risk.  Orig keeps
+       state slot-resident (EBX home, reloaded for
+       the price derivations); obj can keep the
+       just-loaded EU(p,0x44) value in a register
+       and store it straight through.  One volatile
+       read forces the slot home + reload at this
+       single site, expected +3..+6 bracketing 4548
+       without the full-volatile cascade; all other
+       state mentions stay plain. */
+    p->optimum[0].State = *(volatile unsigned int *)&state;
     {
         unsigned short *litProbs = LiteralProbs(p, position, data[-1]);
         // orig: literal call first, IsMatch price added after

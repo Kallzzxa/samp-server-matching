@@ -160,6 +160,47 @@ GetModeFastW14(CPlayerW14 *player)
     return player->m_0;
 }
 
+/* B20R25: template-shaped pool access (the shape
+   that flipped GetPlayerTargetPlayer/Actor in
+   natives_tmpl.cpp), never tried on mode -- aspect
+   and zoom got Is()/At() in R24/R21, mode only ever
+   used GetSlotState/GetPlayer/direct m_25d84 fetch
+   with pointer/reference/union player forms. The
+   R24 reference alias also shrank obj to 69 vs orig
+   70, so a plain player decl-init inside the guard
+   (the flipped twins' exact form) restores the +1
+   while Is()/At() supply the fresh ECX-seat
+   colouring. Split-source At((unsigned short)
+   params[1]) keeps the bound re-check unprovable
+   (cmp ax,0x3e8/jae/movzx + reload) as in the
+   size-exact R22 form; Is() replicates
+   GetSlotState's register slot temp exactly. */
+#pragma pack(push, 1)
+struct CPlayerPoolTmplW14Mode {
+    char _pad[0x24de4];
+    void *m_slots[1000];
+    CPlayerW14 *m_players[1000];
+    int Is(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        register void *e = m_slots[id];
+        if (!e) {
+            return 0;
+        }
+        return 1;
+    }
+    CPlayerW14 *At(unsigned short id)
+    {
+        if (id >= 1000) {
+            return 0;
+        }
+        return m_players[id];
+    }
+};
+#pragma pack(pop)
+
 int Func004724A0(void *amx, int *params)
 {
     /* B20R15: early-return guard inversion -- all
@@ -205,7 +246,8 @@ int Func004724A0(void *amx, int *params)
        load overwrites pool's ECX seat as orig and the
        reload bytes drop (-3 to 70). Split-source id
        and bound re-check unchanged. */
-    CPlayerPoolW14 *pool = g_004FC438->m_8;
+    CPlayerPoolTmplW14Mode *pool =
+        (CPlayerPoolTmplW14Mode *)g_004FC438->m_8;
     if (!pool) {
         return -1;
     }
@@ -250,17 +292,13 @@ int Func004724A0(void *amx, int *params)
        byte cost; &player test and m_0 read keep
        semantics and instruction count. */
     int id = params[1];
-    if (!pool->GetSlotState((unsigned short)id)) {
+    if (!pool->Is((unsigned short)id)) {
         return -1;
     }
-    int id2 = params[1];
-    if ((unsigned short)id2 >= 1000) {
-        return -1;
-    }
-    CPlayerW14 &player =
-        *pool->m_25d84[(unsigned short)id2];
-    if (&player) {
-        return player.m_0;
+    CPlayerW14 *player =
+        pool->At((unsigned short)params[1]);
+    if (player) {
+        return player->m_0;
     }
     return -1;
 }
@@ -328,8 +366,21 @@ int Func004724F0(void *amx, int *params)
     float f = 0.0f;
     CPlayerPoolTmplW14Aspect *pool =
         (CPlayerPoolTmplW14Aspect *)g_004FC438->m_8;
-    int id;
-    if (pool && (id = params[1], pool->Is((unsigned short)id))) {
+    /* B20R25: unsigned short id local -- obj is
+       orig+3 with the je displacement at +0x13 also
+       +3 (4e vs 4b), i.e. one extra 3-byte insn after
+       the pool test. The R24 int id forces a movzx
+       eax,ax (0f b7 c0, 3B) to truncate id for Is();
+       the zoom twin's unsigned short id (R17/R18)
+       needs no such widening because the truncation
+       happens at the params[1] store. Aspect only
+       ever used int id forms (R23 single int, R24
+       comma-assigned int); ushort id paired with
+       split-source At((unsigned short)params[1])
+       (bound re-check stays unprovable) is the fresh
+       axis, expected -3 to orig 100. */
+    unsigned short id;
+    if (pool && (id = (unsigned short)params[1], pool->Is(id))) {
         CPlayerW14 *player =
             pool->At((unsigned short)params[1]);
         if (player) {

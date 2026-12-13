@@ -1700,7 +1700,23 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
                materialised in the tail (+2 there, -2 in
                the prefix, size kept).  off's literal-zero
                seeding was never touched by prior doses. */
-            int off = index;
+            /* B20R25: register hint on off (guard split/
+               positive/bool-cast shapes R18/R20/R21/R24,
+               off=index seeding R22 and merged tail R23
+               all still hoist xor edx,edx / cmp eax,edx
+               at +0x6 vs orig 85 c0 test eax,eax / je;
+               off itself stayed a plain local in every
+               dose).  A register off claims its seat
+               (edx) at this declaration point inside the
+               out branch, so its zero init materialises
+               here as mov edx,edi from the zeroed index
+               instead of a free xor edx hoisted above
+               the guard for reuse in the m_33c compare.
+               With no zero live across the guard the
+               m_33c test becomes test eax,eax / je tail
+               as orig: -2 in the prefix, +2 for the mov
+               here, size kept. */
+            register int off = index;
             do {
                 CEntry0044FF40 *entry =
                     (CEntry0044FF40 *)((char *)m_33c + off);
@@ -2741,7 +2757,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            through a named shuttle (R10 exploded) or
            adding a long-lived claimant.  Else branch
            keeps the plain form (eax shuttle there). */
-        register int t12 = *(volatile int *)&a12;
+        /* B20R25: t12 claimant dropped (see below). */
         /* B20R23: register temp for the head argument a1,
            if branch (obj 172 vs orig 174, -2 = one missing
            push/pop callee-saved seat; self claimant R21,
@@ -2772,6 +2788,20 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            while a1 returns to its volatile read at its
            own slot.  Else branch unchanged. */
         register int t5 = *(volatile int *)&a5;
+        /* B20R25: a12 back to its volatile read at the
+           last argument slot (t5 R24 overshot obj
+           172 -> 175 vs orig 174 with ebp seated at
+           +0x7 vs orig push esi; self R21 and t12
+           R22 were each size-inert alone, but
+           self+t12+t5 is three artificial claimants
+           atop the shuttle/vtable/a6 seats).  t12
+           dies at its first push and its load is
+           exactly the orig edi-shuttle load, so the
+           plain volatile a12 read keeps that shape
+           while removing one claimant: ebp seat
+           drops (-2) with a +1 reload elsewhere,
+           net -1 -> 174, push esi restored.  The
+           self+t5-without-t12 combination is untried. */
         return self->V21(*(volatile int *)&a1,
                    (a2 = (void *)arg->m_c, (int)a2),
                    (a2 = (void *)arg->m_0, (int)a2),
@@ -2784,7 +2814,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
                    *(volatile int *)&a9,
                    *(volatile int *)&a10,
                    *(volatile int *)&a11,
-                   t12);
+                   *(volatile int *)&a12);
     } else {
         // B18R7: mapping re-derived counting pushes: id=
         // (a6, (unsigned short)a1), a7 unused, sixth arg

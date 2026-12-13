@@ -293,7 +293,23 @@ int Func00476D80(void *amx, int *params)
            in a byte register at the setter call and collapse
            part of the insert.  params[3] is only read;
            nonzero semantics unchanged. */
-        register bool prop =
+        /* B20R25: volatile bool prop slot instead of
+           register bool (obj 133 vs orig 138, need +5;
+           prior axes: pack(1) element, bool/int setter
+           param, manual RMW, (bool)v/(v!=0), xor/and/xor
+           expr, widened unit, B20R21-23 bool-temp
+           placement 122->130, B20R24 register td local
+           130->133). The register prop can still seat
+           in a byte part at the setter tail, partly
+           collapsing orig's generic SETNE/SHL/XOR/AND/
+           XOR insert. A volatile bool forces a byte
+           slot store before the guard and a reload at
+           the setter call after GetSlotState, denying
+           that byte-register seating and adding the
+           missing slot traffic (+5 class) while td
+           stays the register claimant from B20R24.
+           params[3] read once; nonzero semantics same. */
+        volatile bool prop =
             (bool)(unsigned char)params[3];
         /* B20R24: named td slot local materialised with
            prop before the guard (obj 130 vs orig 138).

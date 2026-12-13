@@ -409,7 +409,19 @@ int Func0048AAD0(register CUnk0048AAD0 *p, const unsigned int dictSize,
            birthing cyclic from a select instead of a
            copy+add changes its allocator birth against
            dictSize/a4 upstream). */
-        register unsigned int cyclic = EB424(p, 0x1d)
+        /* B20R25: plain cyclic on the ternary form (obj
+           376 vs orig 374, +2 = one extra push/pop, prefix
+           push ebp vs orig push edi=dictSize).  Register
+           cyclic dates from B20R12 on the copy-then-if-add
+           form; since then cyclic became a ternary select
+           (B20R20) and plain pool/hashBytes drops changed
+           the callee-saved claims around it.  Cyclic is
+           born at the select and dies at the total lea,
+           orig ecx transient; dropping its hint on this
+           frame lets it stay caller-saved instead of
+           claiming the extra seat behind the +2, freeing
+           edi for dictSize and ebp for a4 as orig. */
+        unsigned int cyclic = EB424(p, 0x1d)
             ? historySize + historySize
             : historySize;
         /* B20R16: register total (obj 372 vs orig 374;
@@ -1037,7 +1049,20 @@ __declspec(noinline) void Func0048B030(
                        (cyclicBufferPos < delta ? cyclicBufferSize
                                                 : 0))
                       << 1);
-        register const unsigned char *pb = cur - delta;
+        /* B20R25: plain pb alone (obj 304 vs orig 301,
+           frame sub 0x10 vs orig 0xc at +0x2: one local
+           too many claims a fourth frame slot).  Register
+           pair/pb together dates from B20R14 on the old
+           skeleton; since then the delta bound folded
+           into the while condition, register matchPos and
+           plain delta/len1 changed the claims around them.
+           pb is born and dies inside one iteration as the
+           compare pointer, so dropping only its hint lets
+           it stay caller-saved without competing for a
+           callee-saved seat, freeing the fourth slot so
+           ptr0 can reuse the matchPos parameter slot as
+           orig.  Pair/len keep their hints. */
+        const unsigned char *pb = cur - delta;
         register unsigned int len = len0 < len1 ? len0 : len1;
         if (cur[len] == pb[len]) {
             // B20R5: upstream SkipMatchesSpec len loop
@@ -1395,9 +1420,23 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
         unsigned int cpos = p->m_4;
         unsigned char *ccur = p->m_0;
         unsigned int cbp = p->m_14;
-        cbp++;
-        ccur++;
-        cpos++;
+        /* B20R25: fused pre-increment stores in this
+           second tail only (obj 376 vs orig 396, -20 =
+           one advance tail cross-jumped).  Decl/store
+           order reversal, volatile clim load, cmp-operand
+           swap, difference-zero compare and MovePos form
+           all kept separate increment statements followed
+           by plain stores, so the suffix canonicalised
+           identical to tail1 and merged.  Fusing each
+           increment into its store (p->m_4 = ++cpos etc.,
+           reverse field order kept) changes the statement
+           shape the allocator/scheduler sees for this
+           suffix -- increments birth at the stores instead
+           of ahead of them -- differentiating it so both
+           advance tails emit, +20 toward 396.  First tail
+           keeps separate increments and field-order
+           stores; cpos still incremented once for the
+           compare below. */
         /* B20R20: second tail stores in reverse field
            order m_4/m_0/m_14 (obj 376 vs orig 396, -20 =
            one advance tail cross-jumped; decl-order
@@ -1410,9 +1449,9 @@ unsigned int Func0048B210(CMf424 *p, unsigned int *distances)
            cross-jump.  Reversing this tail's store
            sequence differentiates the suffix so both
            tails emit, +20 toward 396). */
-        p->m_4 = cpos;
-        p->m_0 = ccur;
-        p->m_14 = cbp;
+        p->m_4 = ++cpos;
+        p->m_0 = ++ccur;
+        p->m_14 = ++cbp;
         /* B20R21: clim == cpos compare-operand swap in
            this second tail only (obj 376 vs orig 396,
            -20 = one advance tail cross-jumped; decl-
@@ -1465,7 +1504,17 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     unsigned char *cur;
     unsigned int lenLimit = p->m_10;
     unsigned int hashValue;
-    unsigned int hash2Value;
+    /* B20R25: register hash2Value (obj 445 vs orig 446,
+       -1; register hash3/pos/count/len/pp/negDelta/result
+       and delta2/delta3/matchPos spills are present, and
+       hash2/hashValue volatile spills were tried and
+       removed, but hash2Value itself was never hinted).
+       Orig seats hash2 in ebp from its 0x3ff mask through
+       the delta loads to the hash store; raising its
+       allocator priority against hash3/pos at the mask is
+       the one-byte-class scheduling change left, with
+       declaration order untouched (ICE-prone head). */
+    register unsigned int hash2Value;
     /* B20R24: register hash3Value (obj 445 vs orig 446,
        -1; register pos/count/len/pp/negDelta/result and
        the delta2/delta3/matchPos spills B20R10F-R23 are

@@ -290,8 +290,7 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
             int *p = cells;
             do {
                 buf[i] = (char)*p; /* B20R23: store and i increment split into separate statements (obj 334 vs orig 333, +1). Prior axes were decl/slot/register homes, count/state zeroing, i scoping, switch and loop-tail/test forms and the addr temp; the fused buf[i++] post-increment index form was never split. Fused form forces VC7.1 to keep the pre-increment index live through the store addressing, costing the extra byte; splitting lets the store use i directly and the inc follow as orig's walk does. Semantics identical. */
-                i++;
-                if (i == 99) {
+                if (++i == 99) { /* B20R25: i increment merged into the flush test as pre-increment (obj 334 vs orig 333, +1). Prior axes were decl/slot/register homes, count/state zeroing, i scoping, switch/loop-tail forms, addr temp and splitting buf[i++] (B20R23); the separate i++ statement before if(i==99) was never merged. Fusing inc+compare lets VC7.1 emit one inc/cmp sequence instead of inc plus a reload compare, shedding the extra byte. Semantics identical. */
                     buf[99] = 0;
                     Helper0049F4EE_37A(g_sz004B23AC_37A, buf);
                     i = 0;
@@ -944,7 +943,7 @@ static int Func00405F6037B(int *dst, int *src,
         { // B20R10F: branch-scoped cell/mask/nmask/keep
             register int *cell = dst + (offset >> 2); /* B20R24: register hint on cell (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp). Prior hints covered length and nmask, plus scoping cell/mask/keep/v, mask placement and the B20R23 loop reorder; cell itself was never hinted. Cell is the packed-branch walk pointer live across the loop and the tail test, so hinting it at its branch-local birth should claim a callee-saved seat late in the branch, drop its slot store/reload traffic (-2) and let length seat ebp at entry. */
             shift = rem * 8;
-            int keep; /* B20R20: mask temp eliminated (obj 403 vs
+            register int keep; /* B20R25: register hint on keep (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp). Prior hints covered length, nmask and cell, plus scoping cell/keep/v and mask placement; keep itself was never hinted. Keep is live across the packed loop and the tail store, so hinting it at its branch-local birth should claim a callee-saved seat late in the branch, drop its slot store/reload traffic (-2) and let length seat ebp at entry. */ /* B20R20: mask temp eliminated (obj 403 vs
                          orig 401, push ebx at entry vs orig push
                          ebp; mask local is an early allocator
                          claimant beside nmask=ebx -- deriving
@@ -1170,13 +1169,14 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
     // ecx,[esi+14] ahead of the jbe, dec ecx in the unpacked
     // arm; per-arm params->m_14 reads sink the load into
     // each branch)
+    { int maxlen = params->m_14; /* B20R25: maxlength materialised in a named local before the packed test (obj 385 vs orig 386, -1). Prior axes were register amx/params/start/done, volatile src/dst, lenReg, endAddr elimination, flat-&& align loop and done zeroing order; params->m_14 has always been re-read inline in both clamp arms. Orig loads ecx,[esi+14] once ahead of the packed test; a named maxlen born here restores that single early load and the one missing byte. Semantics identical: m_14 is not written between the arms. */
     if ((unsigned int)*src > 0xffffff) {
-        if ((unsigned int)count > (unsigned int)(params->m_14 * 4 - 1))
-            count = params->m_14 * 4 - 1;
+        if ((unsigned int)count > (unsigned int)(maxlen * 4 - 1))
+            count = maxlen * 4 - 1;
     } else {
-        if (count > params->m_14 - 1)
-            count = params->m_14 - 1;
-    }
+        if (count > maxlen - 1)
+            count = maxlen - 1;
+    } }
     /* B20R22: endAddr local eliminated, end address computed
        by ternary at the check call (obj 388 vs orig 386,
        +2). endAddr has always been a named slot local
@@ -3152,16 +3152,15 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
     count = self->m_3ac.m_4;
     // B18R8: orig vec load inside count guard.
     if (count > 0) {
-    vec = self->m_3ac.m_0;
-    for (cur = vec; i < count; i++, cur++) {
+    for (cur = self->m_3ac.m_0; /* B20R25: vec local eliminated, cur walks m_3ac.m_0 directly and expiry stores go through *cur (same size, frame sub 0x14 vs orig 0x10, slot displacements off: one local too many spills). Prior axes hinted name/i/cur/count, permuted decl order and restructured self/tick slots, but vec -- a pure alias of cur's base, with vec[i] identical to *cur -- was never removed. Dropping its frame slot should restore sub 0x10 and realign mutex/self/tick displacements. Semantics identical. */ i < count; i++, cur++) {
         if (strcmp(name, (*cur)->m_0) == 0) {
             /* B20R12: ternary expiry, zero arm first (obj 390 vs orig 386, prefix matches through the strcmp/null/empty checks, first diff is the early-return jump distance +4; B18R10 if/else zero-first shape at both expiry sites duplicates test/store/add sequences -- !timeout ternary keeps zero-first ordering while letting VC7.1 merge each site into a single conditional store, ~2 bytes per site) */
             if (!timeout) {
-                vec[i]->m_4 = 0;
+                (*cur)->m_4 = 0;
                 mutex->Unlock();
                 return;
             }
-            vec[i]->m_4 = tick + timeout;
+            (*cur)->m_4 = tick + timeout;
             mutex->Unlock();
             return;
         }

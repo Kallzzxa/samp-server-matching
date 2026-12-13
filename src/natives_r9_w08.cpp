@@ -84,8 +84,21 @@ struct CPlayerW8 {
            was all-or-none (all B20R18-22, none with
            volatile args B20R14 at obj 88); dz-only
            untried. Same values/order. */
+        /* B20R25: volatile member read on dy as well
+           as dz, dx member plain (obj 130 vs orig
+           144). B20R24 plain args + volatile-dz-only
+           shrank 172->130, overshooting downward;
+           volatile dy/dx members were only tried
+           stacked under volatile args (B20R18-23,
+           172). With plain args, adding the dy
+           volatile read materialises dy's fld/fsubr
+           sequence as its own x87 value (orig keeps
+           dz spilled, dy/dx resident via fsubr) while
+           dx still folds, aiming +14 toward 144.
+           dz+dy-only member volatility with plain
+           args untried. Same values/order. */
         float dz = *(volatile float *)&m_2d05 - z;
-        float dy = m_2d01 - y;
+        float dy = *(volatile float *)&m_2d01 - y;
         float dx = m_2cfd - x;
         /* B20R17: volatile square/sum/range temps
            (obj 102 vs orig 144; plain named squares
@@ -400,7 +413,19 @@ int Func00471550(void *amx, int *params)
                volatile x/y + plain z, plain xyz,
                volatile args; volatile-x-only untried.
                Same values, one read of each cell. */
-            float y = *(float *)&params[3];
+            /* B20R25: plain y local born from a volatile
+               cell read (obj 120 vs orig 121). Prior
+               volatility sat on the local's home
+               (volatile y B20R17/R18: fld/fstp home plus
+               volatile reload, overshoot) or nowhere
+               (plain y plain read B20R23/R24, now 1
+               short). A volatile read into a plain local
+               forces the fld [params+0xc] / fstp [esp]
+               materialisation orig shows for y (homed
+               over the zero, later plain push reload)
+               without the volatile-home reload sequence,
+               aiming +1 to 121. Same value, one read. */
+            float y = *(volatile float *)&params[3];
             /* B20R18: z plain, x/y stay volatile. R17
                volatile x/y/z direct reads overshot obj
                128 vs orig 121 (+7) with prefix a1 (global
@@ -539,14 +564,28 @@ int Func004716C0(void *amx, int *params)
        one id; ids-inside-guard B20R15/R23 leaves eax free
        for net. Both-ids-first + current guard/getter/
        slot shape untried. Same values/test order. */
-    unsigned short vehicleid =
-        (unsigned short)params[1];
-    unsigned short playerid =
-        (unsigned short)params[2];
-    CNetW8 *net = g_004FC438;
+    /* B20R25: volatile read of the net global first,
+       ids born inside the pool guard (entry obj
+       8b 44 24 08 mov eax,[esp+8] params vs orig
+       8b 15 38 c4 4f 00 mov edx,[g]). B20R24 ids-first
+       overshot: params now claims eax ahead of the
+       net load; ids-inside-guard B20R15/R23 let net
+       claim eax (a1) instead. A volatile global read
+       is a sequenced access that must emit first yet
+       has no substitutable home, so net should take
+       the scratch seat edx (reused for vpool) while
+       eax stays free for the params/id loads below
+       the pool tests, as in orig. Volatile was tried
+       on the params cell B20R22, never on the global
+       net read. Same values/test order. */
+    CNetW8 *net = *(CNetW8 *volatile *)&g_004FC438;
     register CPlayerPoolW8 *ppool = net->m_8;
     register CVehiclePoolW8 *vpool = net->m_c;
     if (ppool && vpool) {
+        unsigned short vehicleid =
+            (unsigned short)params[1];
+        unsigned short playerid =
+            (unsigned short)params[2];
         /* B20R16: slot tests via inline GetSlotState
            getters (obj 111 vs orig 112; nested-guard/
            pool-local/flat-chain axes recorded, getter
@@ -640,14 +679,29 @@ int Func00471730(void *amx, int *params)
        112. Ids-first was only tried in the old flat
        chain; with register pools/getters/named slot it
        is untried. Same values/test order. */
-    unsigned short actorid =
-        (unsigned short)params[1];
-    unsigned short playerid =
-        (unsigned short)params[2];
+    /* B20R25: actor pool local declared BEFORE the
+       player pool local, ids born inside the guard
+       (entry obj 8b 44 24 08 mov eax,[esp+8] params
+       vs orig 8b 15 38 c4 4f 00 mov edx,[g]). B20R24
+       ids-first overshot the entry; ids-inside-guard
+       with ppool-first declaration (B20R15/R23 shape)
+       let net claim eax (a1). Birthing apool first
+       makes net's last use the m_8 load for ppool
+       (ecx, tested first as in orig), so net can die
+       into the edx seat reused by apool while eax
+       stays free for params/ids below the tests.
+       Pool declaration order never varied before
+       (prior: nested guard, getters, named/register
+       slot, arg re-reads, ids-first). Same order of
+       tests/semantics. */
     CNetW8 *net = g_004FC438;
-    register CPlayerPoolW8 *ppool = net->m_8;
     register CActorPoolW8 *apool = net->m_28;
+    register CPlayerPoolW8 *ppool = net->m_8;
     if (ppool && apool) {
+        unsigned short actorid =
+            (unsigned short)params[1];
+        unsigned short playerid =
+            (unsigned short)params[2];
         /* B20R16: player test split out of the flat
            chain into its own nested if, exactly the
            IsVehicleStreamedIn twin shape above (obj

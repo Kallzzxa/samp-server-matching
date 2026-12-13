@@ -545,39 +545,21 @@ void CUnk004851D0::Wrap()
                 // byte load above the fcompp test and
                 // reloaded ecx, +2 bytes).
                 struct Pick421 { unsigned short s; };
-                Pick421 &pick = *(Pick421 *)&playerPool; /* B20R24:
-                   pick aliased over the dead playerPool slot
-                   (obj 1184 vs orig 1180, +4, esp offset 0x30
-                   vs orig 0x2c at +0x65; register struct pick
-                   B20R23 still took its own frame slot --
-                   playerPool is dead after the player loop,
-                   so aliasing the struct pick onto its
-                   existing slot keeps the cmp di,0x1000 bound
-                   re-check with no new slot, dropping the +4;
-                   playerPool never read again). B20R23:
-                   register struct pick (obj 1184 vs orig
-                   1180, +4, prefix esp offset 0x30 vs orig
-                   0x2c at +0x65 -- the B20R22 struct pick
-                   restored the +6 bound re-check but its
-                   frame slot grew the frame by 4; register
-                   hint on the struct, never tried on any
-                   iv/piv/gid/pick struct local, should
-                   enregister pick.s in di, keeping the
-                   cmp di,0x1000 re-check while dropping
-                   the slot and the +4). B20R22:
-                   bound re-check in pickup stream-out else
-                   (obj 1174 vs orig 1180, -6 = one cmp
-                   di,imm/jae pair; vehicle/player/object/
-                   gang else branches all re-check their
-                   bound before the streamed-array load,
-                   pickup else was the only bare m_18dd[i]
-                   load -- struct pick defeats CSE of the
-                   outer i<4096 guard as iv/piv/gid did,
-                   restoring the missing re-check; pick.s
-                   equals i here since i<4096, semantics
-                   same). */
-                pick.s = (unsigned short)i;
-                if (pick.s < 4096 && m_18dd[pick.s])
+                /* B20R25: pick accessed by inline cast over the dead
+                   playerPool slot, no named local/reference (obj 1184
+                   vs orig 1180, +4, esp offset 0x30 vs orig 0x2c at
+                   +0x65 -- the B20R22 struct pick restored the cmp
+                   di,0x1000 re-check but added a 4-byte frame slot,
+                   and the B20R24 reference alias still materialized
+                   its own slot/address).  Casting &playerPool inline
+                   at each use keeps the opaque struct-member load
+                   that defeats CSE of the bound re-check while
+                   allocating no local at all, dropping the +4 and
+                   restoring esp+0x2c; playerPool is dead here and
+                   never read again, semantics unchanged. */
+                ((Pick421 *)&playerPool)->s = (unsigned short)i;
+                if (((Pick421 *)&playerPool)->s < 4096 &&
+                    m_18dd[((Pick421 *)&playerPool)->s])
                     Method00483D60(i);
             }
         }
@@ -899,7 +881,14 @@ void CUnk00485670::Wrap(unsigned short a, unsigned char b)
     // R11 fr.w union member gave mov dx/word store
     // -- alias may restore standalone materialization
     // while fr keeps v below w below bs).
-    *(short *)&w = (short)m_2d53;
+    w = m_2d53; /* B20R25: plain ushort assignment for the first
+       write, mirroring the B20R21 plain second write (obj 283
+       vs orig 282, +1; orig xor eax/mov ax,[m_2d53] dword slot
+       store as in matched 0x486010 -- the first write alone
+       still goes through *(short *)&w, whose word-typed store
+       is the one asymmetric form left after every bb/aa/id/
+       p0/frame dose; plain w = m_2d53 should materialize the
+       xor/mov-ax dword store and drop the extra byte). */
     bs.Write((char *)&w, 16, 1);
     w = aa; /* B20R21: plain ushort assignment for second write (obj 276 vs orig 282, -6; B20R20 *(int *)&w = aa stored ebp direct and overshot short -- plain w = aa should materialize xor eax/mov ax,aa dword slot store as orig/matched 0x486010 shape, restoring ~6 bytes; prior forms were *(int *)&a reload and *(int *)&w = aa, never plain ushort assignment). B20R20: second write from the register aa
        (obj 283 vs orig 282; every prior dose varied bb/aa
@@ -2925,75 +2914,42 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     // order (orig eax/ecx/edx loads of m_86 all before
     // the three m_3c stores; the whole-vector
     // assignment took lea/edi addressing, +8 bytes).
-    {
-        // Batch 18 R7: register vec locals (orig eax/
-        // ecx/edx loads of m_86 all before the three
-        // m_3c stores; plain locals interleaved
-        // load/store pairs, +4 bytes).
-        // Batch 18 R8: register vec locals in y/x/z
-        // declaration order (orig eax/ecx/edx loads
-        // of m_86 all before the m_3c stores, as in
-        // 0x489790; x/y/z order took callee-saved
-        // registers for the copies, +4 bytes).
-        // B18R13: vec locals in x/y/z order (orig
-        // eax=[m_86.x], ecx=[m_86.y], edx=[m_86.z] loads
-        // all before the m_3c stores; y/x/z order took
-        // callee-saved copies, +4 bytes).
-        register int vx = *(int *)&m_86.x;
-        register int vy = *(int *)&m_86.y;
-        register int vz = *(int *)&m_86.z;
-        *(int *)&m_3c.x = vx;
-        *(int *)&m_3c.y = vy;
-        *(int *)&m_3c.z = vz;
-    }
-    // B19R4: m_58 memset declared before m_4c
-    // (orig xor edx,edx for m_58 ahead of xor
-    // eax,eax for m_4c, ecx=0 then reused for the
-    // m_b7/m_ce stores; m_4c-first flipped the xor
-    // order at +0xac, +4 bytes).
-    // B19R5: m_4c memset before m_58 again (R4
-    // m_58-first still emitted xor eax/xor edx and
-    // lea ecx,[m_58] first, swapped vs orig xor
-    // edx/xor eax, lea ecx,[m_4c], lea eax,[m_58]).
-    // B20R1: z58 zero local declared first (orig
-    // xor edx,edx before xor eax,eax at +0xac,
-    // m_58 stores from edx; plain memsets in
-    // either order zeroed eax first, +4 bytes).
-    // B20R3: own zero local per memset (orig xor
-    // edx/xor eax, lea ecx,[m_4c] stores from eax,
-    // lea eax,[m_58] stores from edx, xor ecx,
-    // lea edx,[m_b7] stores from ecx; single z58
-    // still zeroed eax first at +0xac, +4 inert R1).
-    // B20R4: zero locals declared in reverse memset
-    // order (orig xor reg per memset head; forward
-    // declaration B20R3 inert).
-    /* B20R16: z4c register as well as z58 (orig
-       xor edx,edx before xor eax,eax at +0xac,
-       m_4c stores from eax, m_58 stores from edx;
-       obj xors eax first, +4 bytes).  Prior axes
-       varied declaration order, standalone vs
-       in-argument zeroing, and own-zero-per-memset,
-       but z4c stayed a plain local while only z58
-       was register; a register claimant for the
-       m_4c zero should seat it in eax beside
-       z58 in edx and drop the rematerialized
-       zero behind the +4.  Same values/order. */
-    struct { int i; } z58; /* B20R24: struct-int z58
-       (obj 469 vs orig 465, +4, +0xac orig xor edx,edx
-       before xor eax,eax, m_58 stores from edx, m_4c
-       from eax; plain/register/pointer z58 and every
-       declaration/assignment interleaving B20R1-R23 let
-       the scheduler emit xor eax first -- struct-wrapping
-       was never applied to z58, and the struct claimant
-       should seat z58 in edx beside register z4c in eax
-       as struct idv/gid did, emitting xor edx first and
-       dropping the rematerialized zero behind the +4). */
+    // Batch 18 R7: register vec locals (orig eax/
+    // ecx/edx loads of m_86 all before the three
+    // m_3c stores; plain locals interleaved
+    // load/store pairs, +4 bytes).
+    // Batch 18 R8: register vec locals in y/x/z
+    // declaration order (orig eax/ecx/edx loads
+    // of m_86 all before the m_3c stores, as in
+    // 0x489790; x/y/z order took callee-saved
+    // registers for the copies, +4 bytes).
+    // B18R13: vec locals in x/y/z order (orig
+    // eax=[m_86.x], ecx=[m_86.y], edx=[m_86.z] loads
+    // all before the m_3c stores; y/x/z order took
+    // callee-saved copies, +4 bytes).
+    register int vx = *(int *)&m_86.x;
+    register int vy = *(int *)&m_86.y;
+    register int vz = *(int *)&m_86.z;
+    *(int *)&m_3c.x = vx;
+    *(int *)&m_3c.y = vy;
+    *(int *)&m_3c.z = vz;
+    /* B20R25: dead vec locals reused as the memset zero regs
+       (obj 469 vs orig 465, +4, +0xac orig xor edx,edx before
+       xor eax,eax, m_58 stores from edx, m_4c from eax; every
+       fresh z58/z4c local form -- plain/register/pointer/struct
+       and all declaration/assignment orders B20R1-R24 -- let the
+       scheduler zero eax first and rematerialize a zero).  vx/vz
+       already sit in eax/edx from the m_86 loads and are dead
+       after the m_3c stores, so extending their scope and
+       zeroing vz before vx pins xor edx ahead of xor eax in
+       already-allocated registers with no new claimant for the
+       allocator to reseat; zb7 keeps the ecx zero for m_b7/m_ce.
+       Same values, same memset order/sizes. */
     register int zb7;
-    z58.i = 0;
-    register int z4c;
-    z4c = 0;
-    memset(&m_4c, z4c, 12);
-    memset(&m_58, z58.i, 12);
+    vz = 0;
+    vx = 0;
+    memset(&m_4c, vx, 12);
+    memset(&m_58, vz, 12);
     zb7 = 0;
     memset(m_b7, zb7, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
@@ -3438,10 +3394,23 @@ void CUnk00489790::Wrap()
     // volatile p4 spilled to a slot with an extra
     // push/pop ecx, +9 total).
     CSubB423 *p4 = g423_004FC438->m_4;
-    if (p4 != (CSubB423 *)zero.i &&
-        g423_004FC438->m_0 != (CSubA423 *)zero.i) { // B19R12
-        p4->Method423_0046B110(m_64);
-        g423_004FC438->m_0->Method423_0046DD90(m_64);
+    /* B20R25: nested-positive tail tests instead of flat &&
+       (obj 378 vs orig 381, -3, neg/zero flipped ebx=zero/
+       edi=neg with byte zeros from bl and mov al,0xff; every
+       declaration/register/union/assignment permutation of
+       neg/zero and the B20R22 first-compare shortening kept
+       the flat && tail, whose joint live range for zero
+       across both compares wins it the byte-addressable
+       ebx seat).  Nesting the m_0 test inside the p4 test
+       splits zero's tail live range at the first branch,
+       which should let neg reclaim ebx/bl for the ef stores
+       and zero take edi (imm0 byte zeros, cmp ecx,edi),
+       restoring the 3 bytes; same tests, same call order. */
+    if (p4 != (CSubB423 *)zero.i) {
+        if (g423_004FC438->m_0 != (CSubA423 *)zero.i) {
+            p4->Method423_0046B110(m_64);
+            g423_004FC438->m_0->Method423_0046DD90(m_64);
+        }
     }
     }
 }

@@ -1789,7 +1789,25 @@ int Func004708E0(void *amx, int *params)
        name.  Semantics identical (At assigns name
        on the success path, fail path never reads
        it).  Predict 162 -> ~166. */
-    char *name = 0;
+    /* B20R25: register hint on the pre-check
+       name=0 (plain name=0 before the check
+       B20R21 on the template base was inert at
+       obj 162 vs orig 166: the init is a dead
+       store and the bound-fail arm folds to a
+       select, missing orig's xor edi,edi + jmp
+       over the lea = exactly the -4; register
+       name was only tried pre-template at the
+       167 overshoot base B20R10 and after the
+       call B19R11/B20R5, never on the current
+       template/select-folded base).  The hint
+       makes name a hard edi claimant born
+       before the check, so the xor edi,edi
+       init cannot be absorbed into a select:
+       it should sink to orig's bound-fail arm
+       with push edi at the virtual call and
+       the jmp over the lea restored.
+       Semantics identical. Predict 162 -> 166. */
+    register char *name = 0;
     /* B20R12: two-arg __fastcall element dummy
        (single-ptr PlayerSet24 B20R6 inert: the
        element load itself stayed in the caller

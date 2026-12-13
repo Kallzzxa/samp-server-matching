@@ -440,9 +440,20 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        for this store: value-first parameter seating should put mp in
        edx, son in ecx, index in eax, freeing eax's len->ebx path and
        dropping the +5 rotation. Same store/value. */
+    /* B20R25: entry-store helper parameters reordered
+       son/value/index (obj 232 vs orig 227, prefix +0x2 orig 54
+       obj 44 = first load edx vs eax).  The value/son/index order
+       B20R23/B20R24 seats the first parameter claimant in eax, so
+       the volatile mp load takes eax and len rotates off
+       eax->ebx for +5.  Declaring son first should claim ecx for
+       son (orig ecx=son), value second edx (orig edx=matchPos)
+       and index third eax (orig eax=cyclicBufferPos for
+       [ecx+eax*4]=edx), freeing the len eax->ebx path and
+       dropping the +5 rotation.  Parameter order of the helper
+       was never permuted; same store/value. */
     struct CEntryStore0048ADC0 {
-        static __forceinline void Store(unsigned int value,
-                                        unsigned int *son,
+        static __forceinline void Store(unsigned int *son,
+                                        unsigned int value,
                                         unsigned int index)
         {
             son[index] = value;
@@ -458,7 +469,7 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        Direct arguments let the helper's value/son/index parameter
        order seat edx=matchPos, ecx=son, eax=cyclicBufferPos as orig,
        dropping the rotation.  Same store/value. */
-    CEntryStore0048ADC0::Store(mp, son, cyclicBufferPos);
+    CEntryStore0048ADC0::Store(son, mp, cyclicBufferPos);
     // B19R3: revert B19R2 head-assigned delta (217 -> 200
     // vs orig 227, rotation did not materialize) back to
     // delta before the loop + recompute at the body tail,
@@ -943,19 +954,25 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
                live across both stores should claim the ecx freed by data,
                pushing crc to edi and dropping the copy, -2. */
             register unsigned int *hash = p->m_24;
-            /* B20R24: chained xor merge hashValue ^= (hash2Value ^= crcValue)
-               (obj 165 vs orig 163, +2 mov ecx,edx copy, crc=ebx/hash=edi
-               vs orig crc->mask->pos=edi, hash=ecx, hashValue=edx).  The
-               two xors were always separate statements in every prior
-               dose (decl-at-use, byte1-first, register pos/oldPos/hash,
-               volatile data/mask, index forms); as separate statements
-               hash2Value's live range ends before hashValue's xor, so
-               the allocator seats hash in edi and copies hashValue
-               edx->ecx.  The chained assignment keeps hash2Value live
-               inside hashValue's xor expression, birthing hash2 in eax
-               (xor eax,edi) and hashValue in edx simultaneously, so
-               hash takes the freed ecx and the copy drops, -2. */
-            hashValue ^= (hash2Value ^= crcValue);
+            /* B20R25: hash2 via value-returning forceinline Step
+               helper, hashValue xor as its own statement (obj 165 vs
+               orig 163, +2 mov ecx,edx copy, crc=ebx/hash=edi vs orig
+               crc->mask->pos=edi, hash=ecx, hashValue=edx).  Separate
+               xors and the chained-xor merge B20R24 both let hash2 be
+               born in crc's seat and hash take edi; a return value is
+               born in eax, so hash2 materialises in eax (xor eax,edi)
+               while hashValue stays edx, leaving the freed ecx for
+               hash and dropping the copy, -2.  Helper-return shape
+               was used for hash3 in the bt4 siblings, never here. */
+            struct CHashStep0048B7A0 {
+                static __forceinline unsigned int
+                Step(unsigned int prev, unsigned int x)
+                {
+                    return prev ^ x;
+                }
+            };
+            hash2Value = CHashStep0048B7A0::Step(hash2Value, crcValue);
+            hashValue ^= hash2Value;
             hashValue &= p->m_2c;
             // pos live across the oldPos load (obj mask=ebx
             // hoisted, hash=edi, hashValue copied edx->ecx,
@@ -1164,7 +1181,18 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                value orig copies to edx should materialize the copy at the
                hash-base load and the long and-form at its store, +3). */
             register unsigned int hash3Value;
-            unsigned int hashValue;
+            /* B20R25: register hashValue alone (obj 210 vs orig 213,
+               -3 = mov edx,eax hash3 copy + long and edx,0xffff
+               coalesced into eax).  Register hash3 B20R12, register
+               hash base B20R17, Step-born hash3 B20R20, signed/store-
+               block copies and volatile mask read B20R24 all left
+               hashValue plain, so it could absorb hash3's eax seat
+               at hashValue ^= hash3Value.  A register claimant for
+               hashValue (orig ecx=hashValue, xor ecx,eax) must keep
+               its own home across that xor, leaving hash3 in eax to
+               be evicted by the hash-base load into mov edx,eax with
+               the long and-form, +3. */
+            register unsigned int hashValue;
             register unsigned int mask;
             register unsigned char *data = p->m_0;
             // B18R13: register hash2Value (orig edi=
@@ -1872,7 +1900,27 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
                forcing them out of eax into edi/edx copies
                with long and-forms at the masked stores, body
                crosses 127 so head jmp expands rel32, +8). */
-            register unsigned int *hash = p->m_24;
+            /* B20R25: hash base via value-returning forceinline
+               helper (obj 164 vs orig 171, -7 = hash2/hash3 copy
+               movs coalesced + short and + head jmp rel8).  Plain/
+               register hash local B20R15, volatile m_24 member and
+               field-base forms all let the base load seat outside
+               eax, so hash3 is born in edx with no copy.  A return
+               value is born in eax as orig (eax=hash base after
+               and ecx,ebp): hash claiming eax evicts hash3Value
+               into mov edx,eax and hash2 into mov edi,eax with
+               long and-forms; body crosses 127 so head jmp expands
+               rel32, +7.  Helper shape tried for the base only in
+               the 48b850 sibling, never here. */
+            struct CHashBase0048B930 {
+                static __forceinline unsigned int *
+                Base(CUnk0048B930 *mf)
+                {
+                    return mf->m_24;
+                }
+            };
+            register unsigned int *hash =
+                CHashBase0048B930::Base(p);
             // B18R7: register oldPos (orig ebp=mask,
             // then ebp=oldPos held across the three
             // hash stores into son[cyc], ebx=pos;
