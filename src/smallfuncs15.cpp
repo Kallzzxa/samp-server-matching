@@ -417,8 +417,17 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 // width is dead until the pad, so out should take
 // ebx at entry and prec/width reload in edx).
 // Mangling PAPADPAHPBHH -> PAPADPAHPBHHH (row).
+// B19R9: register prec parameter (R8 plain p exact size
+// 126 but p/prec seats stayed swapped: obj p=edx/prec=ecx
+// vs orig p=ecx/prec=edx, pad width also ecx vs edx --
+// dropping register p did not move p).  Boost the
+// competitor instead: a register hint seated p in edx
+// (first caller-saved preference) in R7, so register prec
+// should claim edx for prec/pad and leave ecx for p.
+// Mangling unchanged (register does not mangle).
 void Func0046D2A0(register char **out, int *rem,
-                  register const int *s, int width, int prec)
+                  register const int *s, int width,
+                  register int prec)
 {
     // B18R3: volatile rem param pins rem to its stack
     // slot (B18R2 plain rem, obj 128 vs orig 126). Orig
@@ -781,7 +790,16 @@ int Func004715D0(void *amx, int *volatile params)
     // 121). Orig has one slot: mov [esp],0, overwritten
     // by y on the success path, fstp result into the
     // params slot; the fail path loads that same zero.
-    float rr = 0;
+    // B19R9: volatile rr (plain rr every prior round;
+    // R8 int-z form collapsed 119->110 by merging the
+    // success/fail tails into one fstp/mov [esp] tail
+    // and shrinking the frame to push ecx, vs orig
+    // sub esp,8, fstp result to the params slot, and a
+    // separate fail tail mov eax,[esp]).  A volatile rr
+    // cannot merge its fail load with the success tail
+    // and must home in its own slot, restoring the
+    // two-slot frame + separate fail tail (+11 target).
+    volatile float rr = 0;
     // B18R14: e declared at function top, assigned
     // inside the guard (orig eax=pool / ecx=id /
     // edx=params live at the m_2014 load, push esi
@@ -873,7 +891,7 @@ int Func004715D0(void *amx, int *volatile params)
     // return tails should suffix-merge to the
     // single orig fail tail).
     if (!pool || id >= 2000) {
-        return *(int *)&rr;
+        return *(volatile int *)&rr; /* B19R9 volatile load */
     }
     {
         // B19R2: plain load again (B19 volatile load
@@ -888,10 +906,10 @@ int Func004715D0(void *amx, int *volatile params)
         // push/pop esi pair, the && merged the e
         // temporary into a caller-saved seat).
         if (!et.p) {
-            return *(int *)&rr;
+            return *(volatile int *)&rr; /* B19R9 volatile load */
         }
         if (!(obj = pool->m_3f54[id])) {
-            return *(int *)&rr;
+            return *(volatile int *)&rr; /* B19R9 volatile load */
         }
         {
         // B18R4: volatile x/y homed in the frame slots
@@ -966,12 +984,17 @@ int Func004715D0(void *amx, int *volatile params)
         // Expected 94 -> ~119-121.
         volatile float x = *(float *)&p[2];
         volatile float y = *(float *)&p[3];
-        int z = p[4];
-        rr = obj->Wrap(x, y, *(float *)&z);
-        return *(int *)&rr;
+        // B19R9: plain float z restored (R8 int z beside
+        // volatile x/y regressed 119->110, frame/tails
+        // merged; plain float z was the 119 base in R5).
+        // With volatile rr above forcing the separate
+        // fail tail, expected 110 -> ~121.
+        float z = *(float *)&p[4];
+        rr = obj->Wrap(x, y, z);
+        return *(volatile int *)&rr; /* B19R9 volatile load */
         }
     }
-    return *(int *)&rr;
+    return *(volatile int *)&rr; /* B19R9 volatile load */
 }
 
 // 0x00472fb0 (PAWN native: player time to cells)

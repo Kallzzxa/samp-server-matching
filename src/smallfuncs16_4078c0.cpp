@@ -98,23 +98,27 @@ void Func004078C0(register CUnk004078C0 *p)
     int a;
     int b;
     int d;
-    int f;
+    // B19R9: register f in the top block (see c
+    // revert below; orig ebp=p / ebx=f, obj R7
+    // exact size 287 but seats swapped p=ebx /
+    // f=ebp -- p outranks f for ebx.  A register
+    // hint on f alone, in the R7 top-declared
+    // block, boosts f's allocation priority over
+    // p; earlier register-f forms were scattered
+    // initializer declarations pre-top-block).
+    register int f;
     int x1;
     int month;
-    // B19R8: c a plain top-declared local, arg-slot
-    // reference alias dropped (orig ebp=p, ebx=f, c
-    // homed in dead arg slot with shared reload
-    // mov eax,[esp+0x10] at the tail; R7 top-decl +
-    // alias exact size 287 but p=ebx/f=ebp swapped
-    // and c merged into ebx -- lea ecx,[ebx-4716]
-    // year from the p/c register, month cmp on its
-    // volatile slot.  Plain c should home in the
-    // dead arg slot as orig and unmerge from p,
-    // letting p take ebp and f ebx; volatile-month
-    // +6 lever kept.  Risk: c homes in a fresh slot
-    // or register and size drifts, or seats stay
-    // swapped = prologue scheduling wall).
-    int c;
+    // B19R9: R8 plain top-declared c REVERTED
+    // (obj 287 -> 297 vs orig 287, p still ebx:
+    // plain c added slot traffic without flipping
+    // seats).  Back to R7 exact-size form: c as
+    // reference alias of p's dead arg slot at its
+    // assignment below, plus register f above as
+    // the one new seat lever.  Expected: size
+    // back to ~287, seats flip ebp=p / ebx=f if
+    // f's priority boost lands; if size stays 287
+    // with seats swapped, prologue is a wall).
     if (p->m_28) {
         return;
     }
@@ -138,7 +142,8 @@ void Func004078C0(register CUnk004078C0 *p)
     // the month cmp; plain c local in R10 was same-size
     // mismatch, and only the volatile alias was tried
     // before, obj 293).  Predict same size, home flips.
-    c = (int)(((double)b - g_004B6A40) * g_004B6A38); // B19R8: plain c
+    int &c = *(int *)&p; // B19R9: R7 arg-slot alias restored
+    c = (int)(((double)b - g_004B6A40) * g_004B6A38);
     // Round 8: c a plain local used at the tail, no volatile
     // alias of p's slot (orig c homed in the dead p arg slot
     // [esp+0x18], one shared reload mov eax,[esp+0x10] after

@@ -66,6 +66,15 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
     // [esi+4],0x10000/0x20000 in memory).  hModule
     // volatile reloads kept (R3: orig reloads [esi]
     // at every GetProcAddress/FreeLibrary site).
+    // B19R9: volatile imm NULL stores in the else arms +
+    // signed version compare (R8 nested-else obj 340 vs
+    // orig 360: ebx=xor-zero register kept for the three
+    // NULL stores and cmp ebx tests, push/pop ebx, and
+    // version cmp unsigned jbe; orig no ebx, test ecx/
+    // test eax, imm mov [esi+0x18],0 stores, signed jle).
+    // Volatile stores cannot use the zero register, so
+    // ebx should die entirely: -push/pop/xor, imm stores
+    // +4 each, tests shrink.  Predict +20 toward orig.
     PluginData_s *pPluginData = new PluginData_s;
     pPluginData->hModule = LoadLibraryA(szPluginPath);
     if (!pPluginData->hModule) {
@@ -79,7 +88,7 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
 
     if (pPluginData->Load != NULL && pPluginData->Supports != NULL) {
         pPluginData->dwSupportFlags = pPluginData->Supports();
-        if ((pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) {
+        if ((int)(pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) { // B19R9: signed, orig jle
             logprintf("  Unsupported version - This plugin requires version %x.",
                       *(volatile DWORD *)&pPluginData->dwSupportFlags &
                           SUPPORTS_VERSION_MASK);
@@ -89,15 +98,15 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                 pPluginData->AmxLoad = (AmxLoad_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "AmxLoad");
                 pPluginData->AmxUnload = (AmxUnload_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "AmxUnload");
             } else {
-                pPluginData->AmxLoad = NULL;
-                pPluginData->AmxUnload = NULL;
+                *(volatile AmxLoad_t *)&pPluginData->AmxLoad = NULL; // B19R9: imm store, kill ebx zero reg
+                *(volatile AmxUnload_t *)&pPluginData->AmxUnload = NULL; // B19R9: imm store
             }
 
             if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
                 SUPPORTS_PROCESS_TICK) {
                 pPluginData->ProcessTick = (ProcessTick_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "ProcessTick");
             } else {
-                pPluginData->ProcessTick = NULL;
+                *(volatile ProcessTick_t *)&pPluginData->ProcessTick = NULL; // B19R9: imm store
             }
 
             if (pPluginData->Load(m_pPluginData)) {

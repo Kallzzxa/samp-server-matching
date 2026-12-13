@@ -635,7 +635,17 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
     cell reset_stk;
     cell stk;
     volatile cell alt;
-    register cell pri;
+    // B19R9: pri initialised at declaration (orig xor
+    // ebx,ebx at entry before the callback/flags checks,
+    // pri=EBX zero register throughout; obj zeroed EBP
+    // -- cip -- at entry and pushed EBX only mid-setup,
+    // the documented "pri not the early zero register"
+    // cluster).  Seating pri=0 from declaration should
+    // make pri the entry zero claimant (ebx), cip fall
+    // to the later ebp push as in orig, and cascade the
+    // entry allocation toward orig.  Later assignment
+    // below drops pri (alt=frm=0).
+    register cell pri = 0;
     cell *cip;
 
     if (amx->callback == 0)
@@ -658,8 +668,14 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
      * inert, the +16 needs both sites and the next
      * dose is a codesize-site reload instead.
      * LCTRL sites kept (inert). */
-    code = amx->base + hdr->cod; /* B19R8: plain again,
-        volatile dose moved to codesize site below */
+    // B19R9: code= volatile hdr reload restored, codesize
+    // plain below (dose response: plain 5168, code-only
+    // 5172 = +4 proven R6, codesize-only R8 inert 5168,
+    // any second entry reload cascades +12 to 5184).
+    // Code-only is the sole entry dose again, paired
+    // with the pri-init allocation change above for the
+    // remaining +4 toward orig 5176.
+    code = amx->base + (*(AMX_HEADER *volatile *)&hdr)->cod;
     /* B19R7: dose from R6 CI size -- code=-only reload
      * cost +4 (5168->5172, orig 5176, delta 4 left).
      * Add ONE more entry reload of the same shape at
@@ -684,8 +700,8 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
      * is codesize before code; statement order kept
      * here to isolate the dose swap.  LCTRL reloads
      * kept (inert). */
-    codesize = (*(AMX_HEADER *volatile *)&hdr)->dat -
-               hdr->cod; /* B19R7 dose, B19R8 sole site */
+    codesize = hdr->dat - hdr->cod; /* B19R9: plain,
+        R8 sole codesize dose was inert (5168) */
     data = (unsigned char *)(ucell)hdr->dat;
     if (amx->data != 0)
         data = amx->data;
@@ -695,7 +711,7 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, int index)
     stk = amx->stk;
     reset_stk = stk;
     reset_hea = hea;
-    pri = alt = frm = 0;
+    alt = frm = 0; /* B19R9: pri zeroed at declaration */
 
     if (index == AMX_EXEC_MAIN) {
         if (hdr->cip < 0)

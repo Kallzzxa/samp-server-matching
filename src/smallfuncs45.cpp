@@ -359,16 +359,38 @@ static int Func00411CD0(const char *zMod,
         // the suffix-merged form of one shared
         // rc = 0).  Year computeYMD call kept
         // (orig push ebx / call 4078c0 in year arm).
+        // B19R9: upstream per-arm rc = 0 restored
+        // verbatim (sqlite3.c date.c: month D=1,
+        // rc=0; year computeYMD, M=D=1, rc=0; day
+        // rc=0).  R8 plain-r context: obj 1749 vs
+        // orig 1757, default block +0x14 late; the
+        // single shared rc = 0 emits store+reload
+        // in month/day (mov [esp+8],eax / mov
+        // eax,[esp+8], +4 each) and xor+store+
+        // reload in year, where orig month/day
+        // store the zero register with no reload
+        // and year stores imm32 at the push-shifted
+        // slot before the M/D stores -- exactly
+        // the cross-jumped per-arm form.  Expected
+        // 's' arm -8..-10 and default pulled
+        // earlier; size may undershoot further
+        // (tail jump-table/pad accounting is the
+        // remaining delta), bytes closer to orig.
+        // Primary route this round is adoption:
+        // coordinator row _parseModifier in
+        // src/sqlite/sqlite3.c (see report); this
+        // is the fallback dose if adoption fails.
         if (strcmp(z, "month") == 0) {
             p->m_10 = 1;
+            rc = 0;
         } else if (strcmp(z, "year") == 0) {
             Helper004078C0_45(p);
             p->m_c = 1;
             p->m_10 = 1;
-        } else if (strcmp(z, "day") != 0) {
-            break;
+            rc = 0;
+        } else if (strcmp(z, "day") == 0) {
+            rc = 0;
         }
-        rc = 0;
         break;
     }
     case '+':
@@ -764,6 +786,23 @@ __declspec(noinline) void Func004402E0(
     // materialise as in orig and size 1652 -> toward
     // 1636; if it regresses to 1684 again, indexed is
     // a proven wall in both contexts.
+    // B19R9: indexed loop REVERTED to the pointer
+    // walk (R8 regressed obj 1652 -> 1676 vs orig
+    // 1636, frame 0x38 vs orig 0x40; entry seating
+    // still ebx=rowidChng / edi=regRowid / esi=
+    // pParse / ebp=v, not orig eax=rowidChng /
+    // ebp=pTab / esi=regRowid / edi=pParse /
+    // ebx=v, so the induction slots never
+    // materialised).  Indexed is now a proven wall
+    // in both contexts; pointer walk + reg counter
+    // restored, regData/ckBase/zCol (R8, neutral)
+    // kept.  Expected back to ~1652.  Primary
+    // route this round is adoption: coordinator
+    // row _sqlite3GenerateConstraintChecks in
+    // src/sqlite/sqlite3.c (see report); this is
+    // the fallback dose if adoption fails.
+    CColumn45 *pCol;
+    int reg;
 
     // B19R7: rowidChng passed as the dummy's leading
     // int argument (orig entry eax=rowidChng live at
@@ -777,17 +816,19 @@ __declspec(noinline) void Func004402E0(
     nCol = pTab->m_c;
     regData = regRowid + 1; // B19R8: upstream indexed loop
 
-    for (i = 0; i < nCol; i++) {
+    pCol = pTab->m_10; // B19R9: pointer walk restored
+    reg = regData;
+    for (i = 0; i < nCol; i++, reg++, pCol++) {
         if (i == pTab->m_8)
             continue;
-        onError = pTab->m_10[i].m_14;
+        onError = pCol->m_14;
         if (onError == 0)
             continue;
         if (overrideError != 99)
             onError = overrideError;
         else if (onError == 99)
             onError = 2;
-        if (onError == 5 && pTab->m_10[i].m_4 == 0)
+        if (onError == 5 && pCol->m_4 == 0)
             onError = 2;
         switch (onError) {
         case 2:
@@ -795,22 +836,19 @@ __declspec(noinline) void Func004402E0(
         case 1:
         case 3: {
             char *zMsg;
-            j1 = Helper00414DD0_45(v, 5, 19, onError,
-                                   regData + i);
+            j1 = Helper00414DD0_45(v, 5, 19, onError, reg);
             zMsg = Helper00418920_45(pParse->m_0,
                                      "%s.%s may not be NULL",
-                                     pTab->m_4,
-                                     pTab->m_10[i].m_0);
+                                     pTab->m_4, pCol->m_0);
             Helper00415110_45(-1, -1, zMsg, v);  // P4_DYNAMIC
             break;
         }
         case 4:
-            Helper00414E70_45(ignoreDest, regData + i, 73, v);
+            Helper00414E70_45(ignoreDest, reg, 73, v);
             break;
         default:
-            j1 = Helper00414E50_45(regData + i, 74, v);
-            Helper00415DC0_45(pTab->m_10[i].m_4, regData + i,
-                              pParse);
+            j1 = Helper00414E50_45(reg, 74, v);
+            Helper00415DC0_45(pCol->m_4, reg, pParse);
             Helper0040D680_45(v, j1);
             break;
         }

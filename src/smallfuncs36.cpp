@@ -1356,6 +1356,12 @@ struct CTryEntry974D {
     char _pad[8];
 };
 
+// B19R9: frame-struct temp for Func004A974D result
+// (see R9 note at the declaration).
+struct CResult974D {
+    void *m_0;
+};
+
 // Batch 18 R3: volatile-est form judged same-size,
 // edi/esi param loads still ahead of mov ebx,ecx.
 // Make pExcept/pCatch volatile params too, read once
@@ -1486,7 +1492,29 @@ __declspec(noinline) static void *Func004A974D(
     // [ebp+8] / mov [ebp-0x20],ebx. flag=0 is a plain
     // statement after the declarations below. EH shape
     // and mangling unchanged; slot-shift risk noted.
-    register void *result = est;
+    // B19R9: result as a frame-struct temp
+    // (CResult974D above), declared first and
+    // member-initialized from the volatile est
+    // (R8 result-declared-first inert: exact size
+    // 452, first diff +0xd, obj mov edi,[ebp+0xc]
+    // / mov esi,[ebp+8] ahead of mov ebx,ecx, rest
+    // of the span identical; decl order, barrier,
+    // volatile params/result, register param
+    // hints, comma chain, optimize a/w-off all
+    // inert).  A scalar register result's ebx
+    // claim is a free IR node the scheduler sinks
+    // below the edi/esi param loads; a struct
+    // temp's member store to its frame slot
+    // [ebp-0x20] is an address-taken aggregate
+    // write sequenced at the declaration, so the
+    // volatile est read (mov ebx,ecx) should
+    // claim ebx before mov edi,[ebp+0xc] / mov
+    // esi,[ebp+8] / mov [ebp-0x20],ebx as in orig.
+    // EH shape and mangling unchanged; risk slot
+    // reseat for the aggregate (then revert to
+    // the R8 scalar form, still 452).
+    CResult974D result;
+    result.m_0 = est;
     char frameBuf[8];
     // Rounds 6-8 (flag-at-declaration, result-first
     // assignment, estSaved copy) all scheduled the edi/esi
@@ -1579,7 +1607,7 @@ __declspec(noinline) static void *Func004A974D(
     Helper004A577D()->m_80 = (void *)a;
     __try {
         __try {
-            result = Helper004A16EF(pCatch, b, result, c, d);
+            result.m_0 = Helper004A16EF(pCatch, b, result.m_0, c, d);
         } __except ((excTmp = ((CExcPtrs36 *)_exception_info())->m_0)
                         ->m_0 == (int)0xe06d7363 &&
                     excTmp->m_10 == 3 &&
@@ -1618,7 +1646,7 @@ __declspec(noinline) static void *Func004A974D(
             }
             Func004A961B((CReg36 *)pCatch, 0, (CFuncInfo36 *)b,
                          state);
-            result = 0;
+            result.m_0 = 0;
         }
     } __finally {
         *(void **)((char *)pCatch - 4) = savedCatch;
@@ -1628,12 +1656,12 @@ __declspec(noinline) static void *Func004A974D(
         if (pExcept->m_0 == (int)0xe06d7363 && pExcept->m_10 == 3 &&
             (pExcept->m_14 == 0x19930520 ||
              pExcept->m_14 == 0x19930521) &&
-            flag == 0 && result != 0 &&
+            flag == 0 && result.m_0 != 0 &&
             Helper004A1682(pExcept->m_18)) {
             Helper004A96E9(pExcept, Helper004A17F2());
         }
     }
-    return result;
+    return result.m_0;
 }
 #pragma optimize("a", on)
 

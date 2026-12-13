@@ -237,7 +237,23 @@ void Func0046D320(register char **out, int *rem,
     // edi home (push imm32 "(null)" / pop edi on
     // the null arm) and the select may also drop
     // the extra byte (126 -> 125).
-    s = s ? s : "(null)";
+    // B19R9: null early-return, "(null)" substitution
+    // dropped (obj 126 vs orig 125, first diff +0x7
+    // orig 57 push edi / obj 56 push esi).  Re-decode
+    // of orig: +0x0e test edi,edi / +0x10 74 68 jz
+    // +0x7a, which is pop edi / pop ebx / ret -- the
+    // R7 reading of 74 68 as push imm32 "(null)" was
+    // a misdecode, and orig has no string reloc at
+    // all (the reloc at 20 is obj's mov edi,imm32).
+    // So orig returns on null s with *out/rem
+    // untouched; it is not the Dinkumware %s helper.
+    // Early return also removes the jne + mov
+    // edi,imm32 (7 bytes) for a jz (2), and with no
+    // conditional store to s the entry push order
+    // should match orig (push ebx / mov ebx,out /
+    // mov edx,[ebx] / push edi / mov edi,s).
+    if (!s)
+        return;
     // B18R3: scan limit is a FIFTH argument (precision,
     // caller Helper0046D320_40c in smallfuncs40.cpp passes
     // width, prec): orig mov ecx,[esp+0x1c] before the
@@ -267,13 +283,22 @@ void Func0046D320(register char **out, int *rem,
     // short-circuit entry test is a distinct branch
     // from prec<0, so both tests should materialise
     // with orig's 2/3-byte alignment pads.
-    if (prec < 0) {
+    // B19R9: prec branch inverted to match orig
+    // layout (orig +0x16 test ecx,ecx / +0x18 7c 16
+    // jl to the strlen arm placed AFTER the scan
+    // loop, scan fallthrough with its own test
+    // ecx,ecx / jle done guard; obj had strlen
+    // fallthrough first and jge to the scan).  The
+    // R5 inversion was confounded by the if(s) wrap
+    // and for-loop scan; with the while-&& scan and
+    // the null early-return above it is untried.
+    if (prec >= 0) {
+        while (n < prec && s[n])
+            n++;
+    } else {
         while (s[n++]) {
         }
         n--;
-    } else {
-        while (n < prec && s[n])
-            n++;
     }
     // B18R11: rem parameter used directly, no r alias
     // (orig push esi / mov esi,rem only after the scan,

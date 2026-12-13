@@ -1611,6 +1611,19 @@ __forceinline char *NameAt24(CPool004708E0 *pool,
     return pool->m_26d24[id];
 }
 
+// B19R9: shaped player-element dummy (orig element
+// in ecx: movzx ecx,ax / eax=g / edx=[eax+8] /
+// ecx=[edx+ecx*4+0x24de4] / test ecx, edi free until
+// the name lea; obj element claims edi, forcing
+// entry push edi + fail-tail pop edi).  Routing the
+// load through an inline dummy return should seat
+// it in ecx/eax and leave edi for name only.
+__forceinline void *PlayerAt24(CPool004708E0 *pool,
+                               unsigned short id)
+{
+    return pool->m_24de4[id];
+}
+
 // 0x004708e0
 int Func004708E0(void *amx, int *params)
 {
@@ -1653,7 +1666,8 @@ int Func004708E0(void *amx, int *params)
     // but that predates the goto tail, register
     // name and NameAt24 arm.)
     if (*(unsigned short *)&params[1] >= 1000 ||
-        !g_004FC438->m_8->m_24de4[*(unsigned short *)&params[1]]) {
+        !PlayerAt24(g_004FC438->m_8,
+                    *(unsigned short *)&params[1])) { /* B19R9 */
         goto fail;
     }
     {
@@ -1738,13 +1752,21 @@ int Func004708E0(void *amx, int *params)
     // so the compiler need not save EDI for it;
     // scheduling may still hoist the lea. Expect
     // -2 (entry push + fail pop) toward 166.
-    char *ip = Import004B2258(id.m_0);
+    // B19R9: name computed BEFORE ip again (R8
+    // ip-first overshot 167 -> 162 vs orig 166: name
+    // fell to a edx select, edi never seated; orig
+    // name lea edi / xor edi,edi bound fail, then
+    // Import, push edi as the Method004940E0 arg).
+    // Reverting the order restores the 167 base and
+    // the PlayerAt24 dummy above shaves the entry
+    // push/fail pop edi pair toward 166.
     if (*(unsigned short *)&params[1] < 1000) {
         name = NameAt24(g_004FC438->m_8,
                         *(unsigned short *)&params[1]);
     } else {
         name = 0;
     }
+    char *ip = Import004B2258(id.m_0);
     // R10: Import result in a named ip local before the
     // Method004940E0 call (orig mov eax,[esp+8] id /
     // push g_sz / push eax / call Import / mov ecx,g /

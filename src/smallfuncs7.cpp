@@ -1099,7 +1099,15 @@ struct CUnk00482F40 {
     // materialise lea/push &value for the missing 3
     // bytes; const& was only tried with a temp/pair
     // array, not named result+value locals).
-    void Helper(CPair00482F40 *out, const CPair00482F40 &value);
+    // B19R9: Helper returns the pair by value (hidden
+    // sret is stack arg1, value ptr arg2 -- orig lea/push
+    // &value before the zero stores, id load, lea/push
+    // &result, ecx=this, value stores right before the
+    // call; explicit out+const& obj same size but lea/
+    // store order rotated and add-esp cleanup sank past
+    // m_10f -- the real map-insert shape is by-value
+    // return, untried with volatile pair members).
+    CPair00482F40 Helper(const CPair00482F40 &value);
     int Wrap(const char *name, int a, int b, int c);
 };
 
@@ -1126,8 +1134,13 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // +0x8..+0xc through R6/R7 decl-order doses --
     // ++nid as the stored value should claim ESI, the
     // home node reuses, and let the push interleave).
-    register int nid = m_c;
-    m_c = ++nid;
+    // B19R9: nid as register char* (orig mov esi,[edi+0xc]/
+    // inc esi/push 0x11b/mov [edi+0xc],esi, esi reused for
+    // node; register int nid took EAX through R6-R8 decl/
+    // increment doses, diffs +0x8..+0xc -- a pointer-typed
+    // register local should claim ESI, node's home).
+    register char *nid = (char *)m_c;
+    m_c = (int)++nid;
     CNode00482F40 *node = (CNode00482F40 *)operator new(0x11b);
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
@@ -1176,8 +1189,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // slot, id/node stores, m_c reload; pair array +
     // named value obj 137 vs 140 -- three pair slots
     // vs orig two, named result+value is untried).
-    CPair00482F40 result;
-    node->m_10f = cc;
+    node->m_10f = cc; /* B19R9: result is the Helper return below */
     node->m_113 = 0;
     node->m_10b = 0;
     node->m_117 = 0;
@@ -1218,8 +1230,10 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // obj 137 vs 140, B19R2 reload dose inert, so the
     // missing 3 bytes are in the value-slot stores --
     // a named value local forces the slot materialise).
-    CPair00482F40 value(id, node);
-    Helper(&result, value);
+    // B19R9: by-value temp argument + named result from
+    // the by-value return (see Helper decl above; named
+    // value + explicit out rotated the lea/store order).
+    CPair00482F40 result = Helper(CPair00482F40(id, node));
     // B19R2: explicit volatile-pointer deref return (orig
     // mov eax,[edi+0xc] reload after the call; plain
     // return m_c CSE'd with id despite volatile member,
@@ -1486,8 +1500,12 @@ struct CPool00475D30 {
 };
 
 struct CObj00475D30 {
-    unsigned char m_0;
-    void Helper(register unsigned short id); // B19R8: register id param (see below)
+    // B19R9: twin-copy of matched 0x475cc0 in this TU
+    // (plain Helper declaration, no dummy body, no
+    // register params; dummy+register steering obj
+    // 100 vs 98, w in CX, pool spilled to the dead
+    // dummy slot, fail block sunk to the end).
+    void Helper(unsigned short id);
 };
 
 // B19R6: shaped dummy body for Helper (real callee
@@ -1508,12 +1526,8 @@ struct CObj00475D30 {
 // 100 vs 98, w in CX diff +0x7 through R3-R7 --
 // register ushort params claim DX in both callees,
 // seating w in DX in the caller; mangling unchanged).
-__declspec(noinline) void CObj00475D30::Helper(register unsigned short id)
-{
-    for (unsigned short i = 0; i < id; i++) {
-        m_0 = (unsigned char)(m_0 + i);
-    }
-}
+// B19R9: dummy Helper body removed (twin 0x475cc0 has
+// declaration-only Helper; see CObj00475D30 above).
 
 struct CSub00475D30 {
     CObj00475D30 *m_pp[1];
@@ -1534,24 +1548,15 @@ struct CGlobal00475D30 {
     // push edi/edi=m_8 pool, movzx eax,dx, player load,
     // pop edi, eax=m_18; int id and bare unsigned-short id
     // both dropped the edi save, obj 92 vs 98).
-    void *GetPlayer(register unsigned short id) /* B19R8: see Helper above */
+    // B19R9: twin 0x475cc0 GetPlayer verbatim (plain id,
+    // direct m_8->m_pp[id]; volatile pool local spilled
+    // the pool to the stack slot and rotated w to CX).
+    void *GetPlayer(unsigned short id)
     {
         if (id >= 1000) {
             return 0;
         }
-        // Round 8: register pool local inside the inline
-        // GetPlayer (orig ecx=global kept, push edi/edi=m_8
-        // pool, movzx eax,dx, player load, pop edi, eax=m_18;
-        // the direct m_8->m_pp[id] read merged the pool into
-        // a caller-saved register, obj 92 vs 98).
-        // B18R12: volatile pool local (orig ecx=global
-        // kept, push edi/edi=m_8 pool, movzx eax,dx,
-        // player load, pop edi, eax=m_18, middle fail
-        // block; register pool obj 92 vs 98, edi save
-        // and movzx dropped -- volatile pool is untried).
-        // B18R14: volatile pool local restored.
-        CPool00475D30 *volatile pool = m_8;
-        return pool->m_pp[(int)id];
+        return m_8->m_pp[id];
     }
 };
 
@@ -1562,8 +1567,6 @@ extern CGlobal00475D30 *g_p00475D30;
 // register w obj 100 vs 98 starting with a mov, first
 // diff +0x0 -- register p should claim ESI and restore
 // the push esi prologue; mangling unchanged).
-int Wrap00475D30(int dummy, register CArg00475D30 *p)
-{
     // Orig keeps w in DX (push edx at the Helper calls), p in ESI and
     // the global in ECX; named g/pool/b locals widened w into ESI and
     // pushed the pool pointer into EBX.
@@ -1571,7 +1574,6 @@ int Wrap00475D30(int dummy, register CArg00475D30 *p)
     // esi=p, dx=w, cmp dx,1000/jnc fail, ecx=global,
     // push edi/edi=pool; w-first obj 100 vs 98 and
     // starts with a mov, not push esi).
-    CSub00475D30 *sub;
     // B19R2: g assigned inside the condition below, after
     // w is loaded (orig push esi/esi=p/dx=w/cmp dx,1000/
     // jnc/ecx=global; g init-declared here loaded the
@@ -1583,13 +1585,11 @@ int Wrap00475D30(int dummy, register CArg00475D30 *p)
     // diff +0x0, the global load sank ahead of push
     // esi -- deferred g was only tried without the
     // register p parameter above).
-    CGlobal00475D30 *g;
     // B19R3: register w (orig dx=w, cmp dx,1000, ecx=
     // global, push edx at Helper; plain w took CX,
     // obj 100 vs 98, first diff +0x7 mov cx vs mov dx --
     // register hint should steer w to DX, freeing ECX
     // for the global as orig).
-    register unsigned short w = p->m_w8;
     // Orig lays the return-0 block in the middle: first checks
     // jump into it, the m_18 test jumps over it (jne) to the
     // success block.  Nested/early-return forms merged it to
@@ -1660,17 +1660,27 @@ int Wrap00475D30(int dummy, register CArg00475D30 *p)
     // Explicit w<1000 guard first so the global load
     // lands after cmp dx,1000/jnc as orig (GetPlayer's
     // own check then folds away).
-    if (w < 1000 && (g = g_p00475D30)->GetPlayer(w) &&
-        (sub = g->m_18) != 0) {
-        goto success;
+// B19R9: twin-copy of matched 0x475cc0 Wrap shape in
+// this TU (plain p, no w/g locals, guard returns,
+// sub loaded once; accumulated register/volatile/goto
+// steering obj 100 vs 98, w in CX, global in EAX, pool
+// spilled, fail block sunk to the end -- orig esi=p,
+// dx=w, ecx=global, edi=pool, middle fail block,
+// duplicated Helper/return-1 tails, as the twin).
+int Wrap00475D30(int dummy, CArg00475D30 *p)
+{
+    if (!g_p00475D30->GetPlayer(p->m_w8)) {
+        return 0;
     }
-    return 0;
-success:
+    CSub00475D30 *sub = g_p00475D30->m_18;
+    if (!sub) {
+        return 0;
+    }
     if (p->m_b4 >= 0x80) {
-        ((CObj00475D30 *)0)->Helper(w);
+        ((CObj00475D30 *)0)->Helper(p->m_w8);
         return 1;
     }
-    sub->m_pp[p->m_b4]->Helper(w);
+    sub->m_pp[p->m_b4]->Helper(p->m_w8);
     return 1;
 }
 
@@ -1708,7 +1718,14 @@ struct CObj00453A50 {
 
 struct CUnk00453A50 {
     CObj00453A50 *Helper(CId00453A50 id, int a, int b);
-    void *Wrap(volatile int a, volatile unsigned short b);
+    // B19R9: b plain again, read via volatile deref at
+    // the ctor arg below (orig edx=a first, eax=esp temp,
+    // dx=b reloaded from its slot after the pushes;
+    // volatile b param was loaded into EAX up front,
+    // esi=esp temp, obj 102 vs 103 -- a volatile read
+    // at the use site should stay at the use site;
+    // mangling HG unchanged).
+    void *Wrap(volatile int a, unsigned short b);
 };
 
 // B18R11: volatile b as well as volatile a (orig edx=a
@@ -1737,7 +1754,7 @@ CUnk00453A50::Helper(CId00453A50 id, int a, int b)
     return Helper00453A50Sink(this, id.m_0, id.m_w4, a, b);
 }
 
-void *CUnk00453A50::Wrap(volatile int a, volatile unsigned short b)
+void *CUnk00453A50::Wrap(volatile int a, unsigned short b) /* B19R9: see decl */
 {
     // Orig: id temp at esp (mov eax,esp), no EBP frame, loop
     // walks items in ECX with w in DX, best in ESI, result in
@@ -1768,7 +1785,8 @@ void *CUnk00453A50::Wrap(volatile int a, volatile unsigned short b)
     // -- a pre-call item declaration changes the loop
     // register claim set and should restore the pad).
     register CItem00453A50 *item;
-    CObj00453A50 *obj = Helper(CId00453A50(a, b), 1, 1);
+    CObj00453A50 *obj =
+        Helper(CId00453A50(a, *(volatile unsigned short *)&b), 1, 1); /* B19R9: see decl */
     if (!obj) {
         return 0;
     }
@@ -1822,7 +1840,12 @@ void *CUnk00453A50::Wrap(volatile int a, volatile unsigned short b)
     // R3-R7 register/dummy doses obj 102 vs 103 pad
     // 1 short -- w outside was last tried before the
     // register result/best/i + dummy combination).
-    unsigned short w;
+    // B19R9: register w (orig dx=item->m_w0/cmp dx,0xffff
+    // 4-byte form behind the 7-byte align pad; plain w
+    // took AX, cmp ax,0xffff 3-byte form = the missing
+    // byte, obj 102 vs 103 through R3-R8 decl doses --
+    // register hint should seat w in DX).
+    register unsigned short w;
     for (; i < 5; i++, item++) {
         // B18R13: w declared inside the loop with volatile
         // a/b and no aa (orig dx=item->m_w0, cmp dx,0xffff,
@@ -2019,9 +2042,17 @@ struct CIter004909D0 {
     // NRVO-elided the copy, obj 84 vs 103 -- volatile local
     // and holder forms also elided it, volatile member is
     // untried).
-    void *volatile m_0;
+    // B19R9: plain member, twin-copy of matched
+    // 0x4827f0 iterator (plain member + plain local +
+    // ternary return gave lea/load copy into sret on
+    // both paths there; volatile member + result-array
+    // memcpy obj 101 vs 103, p in EBX/this in EDI/node
+    // in ESI vs orig edi=p/esi=this/node homed in the
+    // dead p slot).
+    void *m_0;
     CIter004909D0() {}
     CIter004909D0(void *p) : m_0(p) {}
+    CIter004909D0(const CIter004909D0 &o) : m_0(o.m_0) {} /* B19R9: twin copy ctor */
     // Round 4: copy ctor takes const volatile & so a
     // volatile holder member can be returned (orig lea
     // &local/load/store copy into sret on both paths;
@@ -2069,8 +2100,6 @@ struct CUnk004909D0 {
     CIter004909D0 Wrap(CArg004909D0 *p);
 };
 
-CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
-{
     // Ctor-initialized named local: orig keeps the iterator in a
     // stack slot (push ecx frame, result stored to [esp+0x14]) and
     // copies it into sret via lea/load/store on both paths; the
@@ -2109,7 +2138,6 @@ CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
     // the copy, obj 85 vs 103).  Mangling becomes
     // ?Wrap@CUnk004909D0@@QAE?AUCIter004909D0@@PAUCArg004909D0@@@Z
     // (coordinator).
-    CStr004909D0 *node = Helper(p);
     // Round 8: both iterators constructed before the branch
     // (orig it homed in the dead p slot, e in the push-ecx
     // slot, lea/load/store copy into sret on both paths;
@@ -2125,7 +2153,6 @@ CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
     // dead p slot, e in the push-ecx slot, lea/load/store
     // copy into sret on both paths; plain it/e + result
     // array obj 89 vs 103, copy forwarded to sret).
-    volatile CIter004909D0 it(node);
     // B18R11: named result local assigned on both paths
     // and returned (orig it homed in the dead p slot, e
     // in the push-ecx slot, lea/load/store copy into
@@ -2163,13 +2190,6 @@ CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
     // volatile result slot should force the lea/load/
     // store copy sequence; volatile result was only
     // tried with assignment fill, not memcpy).
-    volatile CIter004909D0 result[1];
-    if (node != (CStr004909D0 *)m_4) {
-        int cnt = node->m_20;
-        const char *str = node->m_24 >= 0x10
-                              ? node->m_10
-                              : (const char *)node + 0x10;
-        if (p->Helper2(0, p->m_14, str, cnt) >= 0) {
             // B19R3: register src pointer for the copy
             // (orig lea eax,&it/mov edx,[eax]/mov eax,
             // sret/pop edi/mov [eax],edx on both paths;
@@ -2194,12 +2214,6 @@ CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
             // B19R8: revert R7 volatile src (obj 135 vs
             // 103, +32 overshoot) to register src (R5
             // state obj 101); new dose is plain e below.
-            register CIter004909D0 *src =
-                (CIter004909D0 *)&it;
-            memcpy((void *)&result[0], src, sizeof(CIter004909D0));
-            return result[0];
-        }
-    }
     // B19R8: plain (non-volatile) e (orig lea
     // eax,[esp+8] BEFORE mov [esp+8],ecx store, then
     // mov edx,[eax] copy; volatile e + register src
@@ -2207,15 +2221,30 @@ CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
     // on this path -- plain e ctor store after the
     // memcpy lea should restore the 2 missing bytes;
     // it stays volatile, mirroring orig asymmetry).
-    CIter004909D0 e(m_4);
     // B19R6: same pointer-cast assignment on the end
     // path (see above).
     // B19R7: same volatile-src memcpy on end path.
-    {
-        register CIter004909D0 *src = (CIter004909D0 *)&e; /* B19R8: see above */
-        memcpy((void *)&result[0], src, sizeof(CIter004909D0));
-    }
-    return result[0];
+// B19R9: twin-copy of matched 0x4827f0 find shape
+// (register self/pp, plain it local, ternary return
+// with temporaries; result-array memcpy obj 101 vs
+// 103, ebx=p/edi=this/esi=node, copy via result slot
+// -- orig push ecx frame, edi=p, esi=this, it homed
+// in the dead p slot, e in the push-ecx slot, lea/
+// load/store copy into sret on both paths).
+CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
+{
+    register CUnk004909D0 *self = this;
+    register CArg004909D0 *pp = p;
+    CStr004909D0 *node = self->Helper(pp);
+    CIter004909D0 it(node);
+    return (node == (CStr004909D0 *)self->m_4 ||
+            pp->Helper2(0, pp->m_14,
+                        node->m_24 >= 0x10
+                            ? node->m_10
+                            : (const char *)node + 0x10,
+                        node->m_20) < 0)
+               ? CIter004909D0(self->m_4)
+               : it;
 }
 
 // 0x00409750
@@ -2739,7 +2768,14 @@ void CUnk0040C470::Insert(CArg0040C470 arg, ...)
     // loaded before ebx=key, arg reloaded from its stack
     // slot for both stores; the node local kept arg in a
     // callee-saved reg and rotated key/pos).
-    if (arg.m_0 && arg.m_0->m_b9) {
+    // B19R9: register node local first (orig push esi/
+    // esi=arg.m_0, ecx=this kept throughout, ebx=key,
+    // edi=base, edx=pos; no node local obj 114 vs 109,
+    // ecx=node/esi=this/edi=key rotated -- first
+    // register local should claim ESI, freeing ECX to
+    // stay this; tails still reload arg.m_0 as orig).
+    register CNode0040C470 *node = arg.m_0;
+    if (node && node->m_b9) {
         // Round 7: no n local, field-form m_0 throughout
         // (orig eax=m_0, ebp=m_0 reloaded at the search-loop
         // bottom and both tails; the n local added a copy
@@ -2749,7 +2785,7 @@ void CUnk0040C470::Insert(CArg0040C470 arg, ...)
         // 109 in the guarded-do-while shift form --
         // register base/pp/pos/i doses were inert, key
         // is the remaining unhinted callee-saved home).
-        register unsigned int key = arg.m_0->m_4;
+        register unsigned int key = node->m_4; /* B19R9: via register node */
         // B19: register base, plain pp (orig lea edi=base
         // kept for the shift loop, esi=pp cursor; register
         // pp obj 108 vs 109).
@@ -2832,8 +2868,15 @@ void CUnk0040C470::Insert(CArg0040C470 arg, ...)
         // short -- for form was last tried pre-register-
         // key/cur, its loop-head layout should restore
         // the full pad).
-        for (; i > pos; --i) {
-            base[i] = m_pp[i - 1];
+        // B19R9: revert R8 for-loop shift (obj 114 vs 109,
+        // pointer-induction transform + prologue rotation)
+        // to the guarded do-while (obj 108, pad 1 short);
+        // register node above is the new dose for the
+        // missing byte / ecx=this seating.
+        if (i > pos) {
+            do {
+                base[i] = m_pp[i - 1];
+            } while (--i > pos);
         }
         m_pp[pos] = arg.m_0;
         m_0++;
@@ -3842,9 +3885,6 @@ struct CArg004A6AFB {
 // jmp back; struct b + goto fail rotated the block
 // merge at the same size).  Mangling becomes
 // ?Wrap004A6AFB@@YAHHE@Z (coordinator).
-int Wrap004A6AFB(volatile int a, unsigned char b)
-{
-    int result = Import004A6AFB(a);
     // Sequential ifs with explicit return -1 in both: orig
     // emits the shared or eax,-1/ret block inline after the
     // first branch and jmps back to it after the stores.
@@ -3905,8 +3945,6 @@ int Wrap004A6AFB(volatile int a, unsigned char b)
     // return-0 last; R6 if/else shared trailing obj je
     // +0x26 at +0xd same size -- guard form emits jne
     // polarity and twin return -1 suffixes cross-jump).
-    if (result == -1) {
-        Helper004A5FAD(Import004A6AFC());
         // B19R8: fail label on the inline return -1,
         // stores tail gotos back to it (orig jne +0x11
         // to test block, dosmaperr falls into or
@@ -3916,10 +3954,6 @@ int Wrap004A6AFB(volatile int a, unsigned char b)
         // label inside the first branch pins the shared
         // block inline; earlier goto forms placed the
         // fail block between branches, not in-branch).
-    fail:
-        return -1;
-    }
-    {
     // Batch 18 R2: unsigned-char casts (orig test al,1 and
     // test byte ptr [esp+8],2; int tests emitted dword
     // forms under optimize("s")).
@@ -3940,10 +3974,6 @@ int Wrap004A6AFB(volatile int a, unsigned char b)
     // return-0, test byte [esp+8],2/jz xor, stores,
     // jmp back to the middle or eax,-1; two guard ifs
     // rotated the block merge at the same size).
-    if (!(((unsigned char)result & 1) && (b & 2))) {
-        return 0;
-    }
-    {
     // Round 10: direct deref stores under optimize("s")
     // with volatile a (orig call/mov [eax],13, call/mov
     // [eax],5, jmp back to the middle or eax,-1; the reused
@@ -3958,13 +3988,30 @@ int Wrap004A6AFB(volatile int a, unsigned char b)
     // fail form (orig call/mov [eax],13, call/mov [eax],5,
     // jmp back to the middle or eax,-1; two pointer locals
     // rotated the block merge at the same size).
-    int *p = Helper004A5F9B();
-    *p = 13;
-    p = Helper004A5FA4();
-    *p = 5;
+// B19R9: negated outer if, fail arm written after it
+// in orig block order (orig cmp eax,-1/jne test block,
+// fallthrough dosmaperr + or eax,-1/ret inline, stores
+// jmp back to it, xor return-0 last; guard-twin +
+// in-branch fail label obj same size but the shared
+// or eax,-1 merged to the end, jmp at +0x1c -- writing
+// the fail arm as the fallthrough after the negated
+// test should pin it inline and cross-jump the stores
+// tail back to it).
+int Wrap004A6AFB(volatile int a, unsigned char b)
+{
+    int result = Import004A6AFB(a);
+    if (result != -1) {
+        if (!(((unsigned char)result & 1) && (b & 2))) {
+            return 0;
+        }
+        int *p = Helper004A5F9B();
+        *p = 13;
+        p = Helper004A5FA4();
+        *p = 5;
+        return -1;
     }
-    }
-    goto fail; /* B19R8: jmp back to inline or eax,-1 */
+    Helper004A5FAD(Import004A6AFC());
+    return -1;
 }
 
 #pragma optimize("t", on)

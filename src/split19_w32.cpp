@@ -224,7 +224,26 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
             // Risk: VC still IV-reduces the value
             // (inert 77) or reloads arr (then volatile
             // route closed; next is i type change).
-            ((volatile int *)arr)[i] = 11 - i;
+            // B19R9: volatile store inert (obj 77,
+            // IV reduction unchanged) -- dropped.
+            // Register v born inside the loop body
+            // instead: named/register v (B18R10/R11)
+            // was only tried while arr sat in a
+            // callee-saved register; with the R6
+            // array-reference arr the seats are exact
+            // (ecx=arr/edx=p/eax=i, esi shrink-wrapped
+            // in loop 2), so an explicit v=11-i local
+            // redefined at the loop head may claim
+            // shrink-wrapped esi as a plain temp
+            // (mov esi,11 / sub esi,eax / store / dec
+            // / cmp / jge head) rather than being
+            // recognised as a derived induction
+            // variable of the bare expression.
+            // Predict -6 toward orig 71; if still
+            // IV-reduced, this is a wall (next idea
+            // would be i type change).
+            register int v = 11 - i;
+            arr[i] = v;
         if (--i >= 1)
             goto loop2;
     }

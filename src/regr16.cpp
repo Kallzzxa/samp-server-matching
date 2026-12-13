@@ -218,7 +218,7 @@ void *Func004092D0(char *volatile s)
 // longest live range claims EBX, so shorten str's by
 // passing s directly to the first conversion call and
 // aliasing only for the second).  Mangling RAG->PAG.
-void *Func00409340(unsigned short *volatile s)
+void *Func00409340(unsigned short *&s) // B19R9: see below
 {
     // Batch 18 R3: R2 dead len=0 born-first inert (same
     // size, seats still flipped str=EBX/len=EBP). New
@@ -377,17 +377,31 @@ void *Func00409340(unsigned short *volatile s)
     // EBP with the volatile read in the prolog
     // interleave (push ebx/ebp, mov ebp,[esp+0xc],
     // push esi/edi).  Same ops/size; mangling unchanged.
+    // B19R9: s is a REFERENCE parameter, used directly,
+    // no alias local (R8 inert: same size, str=EBX /
+    // len=EBP flipped vs orig str=EBP / len=EBX; every
+    // alias-local form seats the first-defined str in
+    // EBX ahead of len, and declaration order / const /
+    // register / type levers R1-R8 all inert). A
+    // reference parameter's cached pointer is a
+    // parameter home, allocated below the locals, so
+    // register len should claim EBX at mov ebx,eax and
+    // s fall to EBP with its single load scheduled in
+    // the prolog interleave (push ebx/ebp, mov
+    // ebp,[esp+0xc], push esi/edi). Stack layout is
+    // unchanged (one pointer-sized arg). Mangling
+    // RAG -> AAPAG (best guess); coordinator row update
+    // in report; anchor type below updated to match.
     register unsigned int len;
-    register unsigned short *const str = s;
     char *buf;
     int cp;
     cp = Import004B205C() == 0;
-    len = Import004B2058(cp, 0, str, -1, 0, 0, 0, 0);
+    len = Import004B2058(cp, 0, s, -1, 0, 0, 0, 0);
     buf = (char *)Helper0049F654(len);
     if (!buf) {
         return 0;
     }
-    if (!Import004B2058(cp, 0, str, -1, buf, len, 0, 0)) {
+    if (!Import004B2058(cp, 0, s, -1, buf, len, 0, 0)) {
         Helper0049F666(buf);
         buf = 0;
     }
@@ -498,7 +512,7 @@ unsigned char Func0040BDE0_R16(CUnk0040BDE0_R16 *s, unsigned int *out,
 // codepage converters without a call site that could inline or
 // tailor them (distinct extern fn-pointer slots).
 extern void *(*g_anchor16_92d0)(char *);
-extern void *(*g_anchor16_9340)(unsigned short *);
+extern void *(*g_anchor16_9340)(unsigned short *&); // B19R9
 
 void anchor16_init(void)
 {

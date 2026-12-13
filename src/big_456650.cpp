@@ -464,11 +464,28 @@ extern CSocketB5 g_004F6331;
 // 2999 vs orig 2989; volatile ba R4 was the gain,
 // plain port + register portAlias was the 2995
 // base). Fresh lever below: upstream decl order.
+// B19R9: upstream const port/length mirrored
+// (RakPeer.cpp:4033 const unsigned short port,
+// const int length; R8 obj 2986 vs orig 2989,
+// frame 0x364 vs orig 0x35c: ba spilled to a home
+// slot [esp+0x20] with bf shifted +8, ebx=length
+// and data reloaded disp32, while orig seats
+// edi=ba / ebx=data / ecx=length with no ba slot.
+// R7 dataPtr alias and its R8 removal were both
+// inert at 2986; volatile data R3 hurt +1 at the
+// old 2996 base.  Immutable length/port params
+// are the untried upstream shape: length should
+// seat caller-saved/edi as orig instead of
+// claiming ebx, freeing ebx for data and edi for
+// ba.  Top-level const scalars are unmangled, no
+// units.csv change.  EH scopes untouched, so
+// funclets 4b0ea6/4b18db/4b1d10 should stay
+// credited; risk inert or pad reshuffle +-3).
 void __stdcall ProcessNetworkPacket(
                                     volatile unsigned int binaryAddress,
-                                    unsigned short port,
+                                    const unsigned short port,
                                     const char *data,
-                                    int length, CRakB5 *rakPeer)
+                                    const int length, CRakB5 *rakPeer)
 {
     // B19R4: R3 volatile data +1 (2996 -> 2997 vs
     // orig 2989) reverted to plain data (row RBD ->

@@ -134,6 +134,26 @@ int CUnk0049DCC0::Wrap(volatile float t)
     // the plain forms, 159 vs 163).  Expected
     // 172 -> ~166.
     unsigned char flag = m_96;
+    // B19R9: register self alias + int-tmp copies
+    // below (R8 flag-first + struct copy obj 170
+    // vs orig 166: volatile retval took a stack
+    // slot push ecx / mov [esp],0 / mov eax,[esp]
+    // instead of orig push esi / xor esi,esi /
+    // mov eax,esi, +8, and the struct copy
+    // addressed lea eax,[ecx+0x86] / add ecx,0x3a
+    // instead of orig [ecx+disp] dword copies
+    // through edx).  A register self alias is the
+    // untried claimant: self must stay live in
+    // ecx across the Method call (orig ecx/dl
+    // preserved), seating the next callee-saved
+    // claimant -- volatile retval -- in esi, and
+    // int-tmp copies through self keep the orig
+    // [ecx+0x86]->[ecx+0x3a] edx shape with mov
+    // eax,1 between the third load and store.
+    // Expected 170 -> ~166 if retval seats esi;
+    // if volatile still slots, int copies may
+    // overshoot to ~172 (informative wall).
+    register CUnk0049DCC0 *self = this;
     register volatile int retval = 0;
     // B18R7: plain retval + plain float field copies
     // (register retval + struct copy R5 and explicit
@@ -172,8 +192,8 @@ int CUnk0049DCC0::Wrap(volatile float t)
     // known-1 path still emits mov eax,1 between the
     // third copy load and store as in orig.
     if (flag & 1) {
-        t *= m_98;
-        float d = Method0049D8D0();
+        t *= self->m_98; // B19R9: self alias
+        float d = self->Method0049D8D0();
         // B19R6: retval assigned the comparison
         // result and returned directly from the
         // copy arm (R5 decl-order inert, obj 163
@@ -196,7 +216,7 @@ int CUnk0049DCC0::Wrap(volatile float t)
         // early return 1 in the copy arm.
         if (t >= d) {
             flag &= ~1;
-            m_96 = flag;
+            self->m_96 = flag; // B19R9: self alias
             // B18R4: single 12-byte memcpy for the vec copy
             // (int tmp copies R2/R3 161/166, copies through
             // eax, retval never claimed esi).  The intrinsic
@@ -219,8 +239,14 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // the copies as int assignments forces that
             // dword form instead of x87 float copies.
             // B19R8: struct vec copy (trim (2) above).
-            struct CVecB19R8 { float v[3]; };
-            *(CVecB19R8 *)&m_3a = *(CVecB19R8 *)&m_86;
+            // B19R9: int-tmp dword copies through
+            // self (orig mov edx,[ecx+0x86] / mov
+            // [ecx+0x3a],edx x3, mov eax,1 between
+            // third load and store; struct copy
+            // addressed through eax/ecx+0x3a).
+            *(int *)&self->m_3a = *(int *)&self->m_86;
+            *(int *)&self->m_3e = *(int *)&self->m_8a;
+            *(int *)&self->m_42 = *(int *)&self->m_8e;
             // B19R7: literal early return 1 (orig mov
             // eax,1 between the third copy load and
             // store, pop esi / ret 4; retval esi stays
@@ -238,9 +264,10 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // mov eax,esi tail) instead of rematerial-
             // izing the known zero.
             float r = 1.0f / (d / t);
-            m_3a = (m_86 - m_3a) * r + m_3a;
-            m_3e = (m_8a - m_3e) * r + m_3e;
-            m_42 = (m_8e - m_42) * r + m_42;
+            // B19R9: self alias in the lerp arm too.
+            self->m_3a = (self->m_86 - self->m_3a) * r + self->m_3a;
+            self->m_3e = (self->m_8a - self->m_3e) * r + self->m_3e;
+            self->m_42 = (self->m_8e - self->m_42) * r + self->m_42;
         }
     }
     return retval;

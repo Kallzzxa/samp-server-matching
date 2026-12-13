@@ -76,7 +76,19 @@ struct CNet00471C40 {
 // save a byte; volatile reads force the slot reloads,
 // +1). Mangling: volatile ptr-to-int = plain PAH, no
 // units.csv row change.
-int Func00471C40(void *amx, int *volatile params)
+// B19R9: twin-copy verbatim of matched 0x004774c0 (exact
+// match R8, same TU): plain params (R7 volatile regressed
+// 129 -> 127 vs orig 130), plain str (register str in
+// every 127-129 form; twin plain str=ESI), cptr local
+// sharing the dead params slot (orig lea eax,[ebp+0xc],
+// mov ecx,[ebp+0xc] / mov edx,[ebp+0xc] reloads), nested
+// if/else fallback arms cross-jumping to the single
+// mov esi,g_buf label instead of goto fail/done. R4
+// temps+cptr+nested was 127 but with register str and
+// the member-call tail; free-function tail + plain str
+// is the untried twin combination. Mangling RAH -> PAH,
+// units.csv row in report.
+int Func00471C40(void *amx, int *params)
 {
     // B18: direct amx/params, str declared before len
     // (matched 0x00473d50 shape; orig push ecx len slot,
@@ -177,11 +189,12 @@ int Func00471C40(void *amx, int *volatile params)
     // explicit fail label + jmp over it is the orig
     // layout: jle fail / jz fail / GetString / jmp
     // tail / fail mov esi,buf, and may restore +1).
-    register char *str;
+    char *str;
     int len;
     void *a = amx;
     register int *p = params;
     int addr = p[2];
+    int *cptr;
     // B19R5: cptr local dropped, &params direct
     // (R4 named temps + cptr overshot 132 -> 127
     // vs orig 130; twin 0x4774c0 matched with cptr
@@ -190,21 +203,21 @@ int Func00471C40(void *amx, int *volatile params)
     // [ebp+c] / mov edx,[ebp+c] reload it for
     // StrLen/GetString -- the slot reloads are the
     // missing +3. p copy keeps tail p[1].
-    Helper00403100(a, addr, (int *)&params);
-    Helper004031D0((int)params, &len);
-    if (len <= 0)
-        goto fail;
-    {
+    // B19R9: cptr + nested if/else, twin 0x004774c0 shape
+    // (see header comment); fallback arms cross-jump.
+    Helper00403100(a, addr, (int *)&cptr);
+    Helper004031D0((int)cptr, &len);
+    if (len > 0) {
         int n = len + 1;
         str = (char *)_alloca(n);
-        if (!str)
-            goto fail;
-        Helper00403350(str, (int)params, 0, n);
-        goto done;
+        if (str) {
+            Helper00403350(str, (int)cptr, 0, n);
+        } else {
+            str = g_buf00471C40;
+        }
+    } else {
+        str = g_buf00471C40;
     }
-fail:
-    str = g_buf00471C40;
-done:
     Helper00495CC0(g_pNetGame, p[1], str);
     return 1;
 }

@@ -688,9 +688,19 @@ int Func0040E030(CUnk0040E030 *p,
     // mutex chain load/push).
     // B19R8: i is the only pre-call local claimant;
     // p homes itself (see signature note).
-    register int i;
+    // B19R9: i born AFTER the lock call (R8 form was
+    // never byte-checked: ex-MISSING, mangling now
+    // RAU1@@). Orig mov eax,[a] / mov ecx,[eax] / mov
+    // edx,[ecx+0x44] / push ebp / mov ebp,p / push edi
+    // / push edx / call / xor edi,edi: i's claimant
+    // materialises only at the xor, after p has homed
+    // in EBP; every prior form declared i (or pp)
+    // before the mutex chain and obj seated i=EBP /
+    // pp=EDI. Declaring i after the call should seat
+    // p=EBP first, i=EDI second, mutex chain EDX.
     register void *mutex = a->m_0->m_44;
     Helper00407E50(mutex);
+    register int i;
     // B18R6: bound > i comparison form (orig entry cmp
     // word [ebp+0x3a],di / jle with bound as cmp left
     // operand, loop bottom movsx ecx,word / cmp edi,ecx).
@@ -804,7 +814,17 @@ int Func0040E530(register CUnk0040E530 *p, int v)
     // at +0x5; r live-in to the shared done label from
     // both null and even arms may hoist xor ahead of
     // the test, matching orig shared-epilogue layout).
-    register int r = 0;
+    // B19R9: no r claimant before the null test; r is
+    // born inside the if(p) body below from the helper
+    // result (register p + r=0 R8 obj push ebx / push
+    // esi / mov esi,p / push edi / xor edi,edi / test
+    // esi vs orig push esi / mov esi,p / xor eax,eax /
+    // test esi / jz, push ebx/edi shrink-wrapped inside
+    // the non-null arm: r=0 claimed EDI ahead of the
+    // test and dragged ebx/edi pushes into the
+    // prologue). With r born at mov edi,eax after the
+    // call, the null arm returns literal 0 (xor eax)
+    // and ebx/edi pushes should shrink-wrap as orig.
     // B19R2: if(p) body, null arm falls through to
     // return r (r-uninit/literal-0 R1 inert, obj test
     // esi / jnz with xor sunk to exit at +0x5 vs orig
@@ -817,7 +837,7 @@ int Func0040E530(register CUnk0040E530 *p, int v)
         // B18: params used directly, no pp/vv locals (orig
         // mov ecx,ebx / mov edx,esi fastcall setup; locals
         // emitted the 2-byte swap edx first at +0x12/+0x14).
-        r = Helper0040E500(v, p);
+        register int r = Helper0040E500(v, p);
         // B18R11: flattened single parity test, odd arm
         // falls through (orig test bl,1 / mov edi,eax /
         // jz even-epilogue, odd arm straight into the
@@ -825,7 +845,7 @@ int Func0040E530(register CUnk0040E530 *p, int v)
         // in source scheduled the test/r-seating
         // differently, same size).
         if (!(v & 1))
-            goto done;
+            return r;
         {
             // B18R2: (F(m_8)+r)+F(m_c) parse tree, R-to-L eval
             // (orig calls m_c first->EBP, m_8 second->EAX, then
@@ -871,8 +891,7 @@ int Func0040E530(register CUnk0040E530 *p, int v)
             return Func0040E530(p->m_8, v) + r + rc;
         }
     }
-done:
-    return r;
+    return 0;
 }
 
 // 0x0040ed30
@@ -2038,6 +2057,10 @@ struct CQueue0045C490 {
     void Method0044E2A0(void **p);
 };
 
+struct CPacket0045C490 {
+    int m_arr[16];
+};
+
 struct CUnk0045C490 {
     char _pad[0x40];
     CInner0045C490 m_40;
@@ -2093,9 +2116,22 @@ void CUnk0045C490::Wrap(void *data, int a, int b, int c, unsigned char flag)
         // the memcpy EDI seat sequenced first in
         // program order; pool is only the Push-by-ref
         // slot (dead flag slot) stored second.
-        register void *dst = m_728.Method0045BD60();
-        void *pool = dst;
-        memcpy(dst, data, 0x40);
+        // B19R9: 0x40-byte struct assignment through
+        // plain pool, no dst claimant / no memcpy
+        // (register dst + pool=dst + memcpy R8 obj
+        // mov esi,data / mov [esp+0x20],eax / mov
+        // edi,eax / mov ecx,0x10 at +0x52 vs orig mov
+        // esi,data / mov edi,eax / mov [esp+0x20],eax
+        // / mov ecx,0x10 / lea eax,[esp+0x20] / rep
+        // movsd / push eax; plain pool + memcpy R7
+        // same store-ahead-of-edi order). A struct
+        // copy evaluates its LHS address into EDI as
+        // part of the copy setup, before the pool
+        // slot store for the Push-by-ref arg, while
+        // memcpy intrinsic scheduling stored the slot
+        // first. Same rep movsd ecx=0x10 expected.
+        void *pool = m_728.Method0045BD60();
+        *(CPacket0045C490 *)pool = *(CPacket0045C490 *)data;
         m_58.Method0044E2A0(&pool);
     } else {
         m_58.Method0044E2A0(&data);

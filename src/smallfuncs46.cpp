@@ -100,8 +100,8 @@ struct CUnk00460230 {
     // mov eax,ecx / cmp eax,-1 / mov [ebx+0x450],ecx).
     unsigned int m_450;      // window counter
     unsigned int m_454;      // zero-ratio counter
-    unsigned int m_458;      // ACKs in window
-    unsigned int m_45c;      // packets in window
+    unsigned int m_458;      // ploss in window (B19R9: see resets)
+    unsigned int m_45c;      // ACKs in window
     double m_460;            // min window
     double m_468;            // max window
     double m_470;            // congestion window
@@ -304,11 +304,15 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
         // with the time computation); no t local (orig
         // computes m_448 in ecx/eax and derives m_440 by
         // adding 0x3d090 to the low dword in place).
-        // B19R6: upstream reset order (ack=0, ploss=0,
-        // start, end, ++marker; orig zero stores
-        // m_45c/m_458 interleaved with the time add).
-        m_458 = 0;
+        // B19R9: ack/ploss identification corrected
+        // (ratio numerator m_458 is histogramPlossCount,
+        // m_45c is histogramAckCount), so upstream
+        // ack=0, ploss=0 is m_45c then m_458 -- orig
+        // stores [ebx+0x45c] then [ebx+0x458] at
+        // +0x2db/+0x2e1; R8 obj had them swapped, the
+        // first two diff bytes.  Same size.
         m_45c = 0;
+        m_458 = 0;
         m_448 = time + (unsigned int)(m_2d8 * 2000);
         m_440 = m_448 + 0x3d090;
         // B19R5: named counter copy + writeback (plain
@@ -372,8 +376,13 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
         float ratio;
         double delta;
         if (m_458 + m_45c != 0)
+            // B19R9: upstream denominator order
+            // (float)ack+(float)ploss; orig fild
+            // m_458 (numerator, ST1) / fild m_45c /
+            // fadd / fdivp.  R8 denominator was
+            // ploss+ack.
             ratio = (float)m_458 /
-                    ((float)m_458 + (float)m_45c);
+                    ((float)m_45c + (float)m_458);
         else
             ratio = 0.0f;
         if (m_480 == false) { // B19R8: upstream continuousSend==false
@@ -393,15 +402,29 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
                     m_460 *= 0.9;
                 if (m_460 < 144400.0)
                     m_460 = 144400.0;
-                m_454 = 0;
                 delta = (m_470 - m_460) / 2;
                 m_470 = delta + m_460;
+                // B19R9: upstream count reset after the
+                // currentBandwidth update (orig store
+                // interleaved between fsub and fmul of
+                // the delta computation); R8 reset it
+                // before delta.
+                m_454 = 0;
             }
         } else {
-            if (ratio > 0.02f)
-                m_468 = m_470;
-            else
+            // B19R9: upstream <= form (packetloss <=
+            // PACKETLOSS_TOLERANCE -> low, else high).
+            // Orig fcom 0.02 / fld m_470 / test ah,0x41
+            // / jp to fstp m_468, fallthrough fstp
+            // m_460: NaN takes the high arm, which the
+            // R8 ratio>0.02f form cannot emit (NaN
+            // would take low).  Branch-disp diffs at
+            // +0x32e/+0x33c (obj flush entry +10) say
+            // the histogram block is net +10 in obj.
+            if (ratio <= 0.02f)
                 m_460 = m_470;
+            else
+                m_468 = m_470;
             if (ratio == 0.0f) {
                 // B19R5: named counter copy (see m_450
                 // sites; orig mov ecx,[ebx+0x454] / inc
@@ -463,12 +486,13 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
             }
         }
 
-        // B19R6: upstream reset order (ploss=0, ack=0,
-        // start, end, ++marker; orig m_458/m_45c zero
-        // stores interleaved after the m_448/m_440
-        // stores and the m_450 load).
-        m_45c = 0;
+        // B19R9: upstream reset order ploss=0, ack=0
+        // is m_458 then m_45c with the corrected
+        // identification (orig stores [ebx+0x458]
+        // then [ebx+0x45c] after inc ecx); R8 had
+        // the pair swapped here too.
         m_458 = 0;
+        m_45c = 0;
         m_448 = time + (unsigned int)(m_2d8 * 2000) + 0x7a120;
         m_440 = m_448 + 0x3d090;
         // B19R5: named counter copy + writeback (see
@@ -1019,10 +1043,17 @@ void Func0049CEA0(CPacket46 *packet)
             // slot tracking s1=1/s2=3 in ebx.  Presetting
             // reason=1 before s1 lets the compiler merge
             // the failing stores into one).
-            // B19R6: reason preset restored (R5
-            // per-arm stores regressed obj 1591 -> 1582
-            // vs orig 1646; preset is the larger base).
-            small.reason = 1;
+            // B19R9: per-arm reason stores again, now
+            // on the R7/R8 fixed-layout base (obj 1632
+            // vs orig 1646, -14; R5 per-arm regressed
+            // 1591 -> 1582 at the pre-layout base and
+            // R6 preset was restored, but orig has no
+            // preset store: reason=0 only on the
+            // s2-pass arm at 0x49d2ec, reason=1 at the
+            // shared 0x49d2f7 arm reached from out!=0,
+            // s1-too-big and s2-fail, all before the
+            // ~CStr46 join).  Preset merges the failing
+            // stores into one early store orig lacks.
             if (out == 0) {
                 // B18R10: revert R9 goto out of the s1
                 // scope -- inert (obj still 1573 vs
@@ -1034,7 +1065,13 @@ void Func0049CEA0(CPacket46 *packet)
                     CStr46 s2 = big.Method0049B860(0x10);
                     if (s2.m_14 > 1)
                         small.reason = 0;
+                    else
+                        small.reason = 1; // B19R9: per-arm (above)
+                } else {
+                    small.reason = 1; // B19R9: per-arm (above)
                 }
+            } else {
+                small.reason = 1; // B19R9: per-arm (above)
             }
         }
         if (small.reason != 0) {
@@ -1446,11 +1483,21 @@ extern void Helper0049F666_46(void *p);             // 0x0049f666 free
 // the frame struct + lenCopy now in place, ip claiming
 // esi should push lenCopy to edi and restore the
 // fourth saved register.
-int Func0049E480(register unsigned int ip,
+// B19R9: register ipCopy local declared first, all
+// ip uses through it (R8 register ip parameter hint
+// still seated len=esi, edi never claimed, first
+// diff +0x6 obj mov esi,[esp+0x40] vs orig push edi
+// / mov edi,len; ip apparently stack-resident in
+// obj).  A named register copy is a heavier claimant
+// for esi than a parameter hint; with ipCopy in esi
+// lenCopy should rotate to edi and restore the
+// fourth saved register.  Mangling unchanged.
+int Func0049E480(unsigned int ip,
                  unsigned short port,
                  char *data, int len,
                  int sock)
 {
+    register unsigned int ipCopy = ip;
     // Batch 18: parameters used directly, no copies.
     // Orig prolog sub esp,0x24 / push ebx,ebp,esi,edi /
     // mov edi,[esp+0x44] (len) / cmp edi,4 / mov
@@ -1580,14 +1627,14 @@ int Func0049E480(register unsigned int ip,
 
     g_0051C190_46.m_0 = 2;
     g_0051C190_46.m_2 = Helper004B225C_46(port);
-    g_0051C190_46.m_4 = ip;
+    g_0051C190_46.m_4 = ipCopy;
     if (g_004FC458_46)
         Helper00491FA0_46("[query:%c] from %s", data[10],
-                          Helper004B2258_46(ip));
+                          Helper004B2258_46(ipCopy));
 
     switch (data[10]) {
     case 'p':
-        if (Helper0049E2A0_46(ip))
+        if (Helper0049E2A0_46(ipCopy))
             return 1;
         if (lenCopy != 15)
             return 1;
@@ -1597,7 +1644,7 @@ int Func0049E480(register unsigned int ip,
     case 'i': {
         if (!g_004FC43C_46->GetBool46("query"))
             return 1;
-        if (Helper0049E2E0_46(ip))
+        if (Helper0049E2E0_46(ipCopy))
             return 1;
         // B18R7: clamps inline at the assignment sites.
         // Orig stores each strlen result to its length
@@ -1656,7 +1703,7 @@ int Func0049E480(register unsigned int ip,
     case 'c': {
         if (!g_004FC43C_46->GetBool46("query"))
             return 1;
-        if (Helper0049E360_46(ip))
+        if (Helper0049E360_46(ipCopy))
             return 1;
         pool = g_004FC438_46c->m_8;
         if (!pool)
@@ -1709,7 +1756,7 @@ int Func0049E480(register unsigned int ip,
     case 'd': {
         if (!g_004FC43C_46->GetBool46("query"))
             return 1;
-        if (Helper0049E360_46(ip))
+        if (Helper0049E360_46(ipCopy))
             return 1;
         pool = g_004FC438_46c->m_8;
         if (!pool)
@@ -1767,7 +1814,7 @@ int Func0049E480(register unsigned int ip,
     case 'r':
         if (!g_004FC43C_46->GetBool46("query"))
             return 1;
-        if (Helper0049E320_46(ip))
+        if (Helper0049E320_46(ipCopy))
             return 1;
         g_004FC43C_46->Method00490770(sock, data, &g_0051C190_46,
                                       16);
@@ -1778,7 +1825,7 @@ int Func0049E480(register unsigned int ip,
             return 1;
         if (!g_004FC43C_46->GetBool46("rcon"))
             return 1;
-        if (Helper0049E360_46(ip))
+        if (Helper0049E360_46(ipCopy))
             return 1;
         // Orig walks a data pointer: p = data, p += 11,
         // passLen = *(ushort *)p, p += 2, memcpy from p,
@@ -1834,7 +1881,7 @@ int Func0049E480(register unsigned int ip,
                     }
                 } else {
                     Helper00491FA0_46("BAD RCON ATTEMPT BY: %s",
-                                      Helper004B2258_46(ip));
+                                      Helper004B2258_46(ipCopy));
                     g_0051C1A0_46 = 1;
                     Helper0049E3A0_46("Invalid RCON password.");
                     g_0051C1A0_46 = 0;

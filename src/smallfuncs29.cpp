@@ -337,170 +337,68 @@ __declspec(noinline) static void Func00401240(volatile int lenp,
 }
 
 // 0x00401320: validate header, relocate (amx_Init-like)
+// B19R9: full upstream amx_Init literal mirror (src/amx/amx.c)
+// with struct-field accesses and plain hdr/data locals. Dose
+// history: R8 partial mirror (register buf/hdr claimants +
+// cast accesses + engineered tail temps) obj 218 vs orig 222;
+// the suspected -4 is the merged defsize recheck (orig mov
+// AX,[ESI+0xa] / cmp AX,0x18 je recheck / cmp AX,8 je check /
+// fail 0x11 / recheck cmp AX,8 jne skip -- Round 8 note: plain
+// cast re-read merged the recheck away at obj 218). Upstream
+// statement order + field accesses should restore the recheck
+// and orig tail scheduling (push EBX / mov EBX,[ESP+8] / mov
+// EAX,[EBX+0x28] / test AH,AH / jns, push ESI past the flags
+// test, push EDI at the compact test, hlw/stp/hea/stk field
+// copies with the callback test scheduled before the stp/stk
+// stores, pop EDI before the callback store, push EBX / mov
+// [EBX+4],0 / call relocate). Version fields stay signed char
+// for orig cmp byte[ESI+6],6/jl + cmp byte[ESI+7],8/jg near
+// to the end fail12 block; goto fail12 kept (twin returns
+// placed an early epilogue, -7 in R5/R7). Expect +4 to 222.
+struct CHdr00401320 {
+    int size; unsigned short magic; char file_version;
+    char amx_version; unsigned short flags; unsigned short defsize;
+    int cod; int dat; int hea; int stp; int cip; int publics;
+    int natives; int libraries; int pubvars; int tags; int nametable;
+};
+struct CAmx00401320 {
+    void *base; int cip; int callback; int m_c; int m_10; int m_14;
+    int hea; int hlw; int stk; int stp; int flags;
+};
 int Func00401320(CAmx29 *amx, char *hdrp)
 {
-    // B19R6: register hdr alias (R5 twin ifs overshot
-    // 223 -> 215 vs orig 222 and seated hdr=EDI/buf=ESI,
-    // orig hdr=ESI/buf=EDI; register alias should seat
-    // hdr=ESI) plus goto fail12 below.
-    // B19R8: upstream amx_Init mirror (src/amx/amx.c):
-    // register buf declared FIRST as the EDI claimant
-    // (orig buf/dat2=EDI, hdr=ESI, amx=EBX; R7 register
-    // hdr alone seated hdr=EDI and twin returns placed
-    // an early short-jump epilogue, obj 215 vs orig
-    // 222), register hdr second for ESI, version check
-    // as upstream single || to a goto fail12 at the
-    // function end (orig cmp byte[ESI+6],6/jl near and
-    // cmp byte[ESI+7],8/jg near to the end block),
-    // flags test as upstream & AMX_FLAG_RELOC 0x8000
-    // (orig mov EAX,[EBX+0x28]/test AH,AH/jns; R7
-    // (short)<0 gave cmp word[EBX+0x28],0), defsize
-    // nametable check nested plain re-read (upstream
-    // if USENAMETABLE; R7 volatile && recheck encoded
-    // cmp [EDI+0xa],CX). Expect hdr=ESI, near jl/jg,
-    // size 215 -> ~222.
-    register char *buf;
-    register char *hdr = hdrp;
-    // B19R3: no hoisted buf decl (R2 buf-only hoist still
-    // obj 223 vs orig 222, R1 buf+dat2 hoist 215 -> 223;
-    // buf register decl scoped inside the hdr[8]&4 block
-    // below, orig push EDI right before the je on that
-    // test -- expect the EDI save to move there and the
-    // +1 byte to drop).
-    // B18R13: low-word sign test (orig mov EAX,[EBX+0x28] /
-    // test AH,AH / jns; & 0x8000 form obj 223 vs orig 222).
-    if (amx->m_28 & 0x8000)
+    CAmx00401320 *a = (CAmx00401320 *)amx;
+    CHdr00401320 *hdr = (CHdr00401320 *)hdrp;
+    unsigned char *data;
+    if ((a->flags & 0x8000) != 0)
         return 0x16;
-    if (*(unsigned short *)(hdr + 4) != 0xf1e0)
+    if (hdr->magic != 0xf1e0)
         return 0x11;
-    // B18R14: version checks split (orig cmp byte
-    // [ESI+6],6 / jl fail12, cmp byte [ESI+7],8 / jg
-    // fail12 as two separate near jumps; || form
-    // obj 223 vs orig 222).
-    // B19R5: two separate ifs over direct hdr bytes, no
-    // named v6/v7 (R4 buf-plain inert at obj 223 vs
-    // orig 222; orig cmp byte [ESI+6],6/jl and cmp byte
-    // [ESI+7],8/jg both to the shared 0x12 block -- the
-    // named bytes may add the extra mov/load byte, twin
-    // returns should cross-jump to one epilogue, -1).
-    // B19R6: goto shared fail12 at function end (orig
-    // cmp byte [ESI+6],6/jl near and cmp byte [ESI+7],8/
-    // jg near to the 0x12 block at the very end; R5 twin
-    // returns placed a short-jump epilogue early, -7).
-    // B19R7: twin returns restored, register hdr kept
-    // (R6 goto fail12 + register hdr overshot 223 ->
-    // 215 vs orig 222; R5 twin returns alone were 223
-    // with hdr=EDI -- register hdr seating ESI should
-    // drop the extra byte, twin returns cross-jump).
-    if (hdr[6] < 6 || hdr[7] > 8)
+    if (hdr->file_version < 6 || hdr->amx_version > 8)
         goto fail12;
-    {
-        // Round 8: if/|| form (R7 switch widened to movzx ECX
-        // and sorted cases 8 before 0x18, obj 215 vs orig 222;
-        // orig cmp AX,0x18 je / cmp AX,8 je to the recheck,
-        // shared 0x11 fail block the magic jne also targets).
-        // Round 4: positive nested form (orig cmp AX,0x18
-        // je recheck / cmp AX,8 je body / shared 0x11 fail /
-        // recheck cmp AX,8 jne skip; the negative && form
-        // merged the recheck away, obj 212 vs orig 222).
-        // Round 6: check duplicated per branch (orig cmp
-        // AX,0x18 je recheck cmp AX,8 jnz body / cmp AX,8
-        // je shared check; single nested check merged the
-        // recheck, obj 212 vs orig 222).
-        // Round 7: no defsize local, two separate ifs over
-        // direct field accesses (orig mov AX,[ESI+0xa] once,
-        // cmp AX,0x18 je recheck / cmp AX,8 je check / fail,
-        // recheck cmp AX,8 jne body; the local let value-
-        // range propagation delete the recheck as dead).
-        if (*(unsigned short *)(hdr + 0xa) != 0x18 &&
-            *(unsigned short *)(hdr + 0xa) != 8)
-            return 0x11;
-        // Round 8: volatile re-read for the ==8 recheck (orig
-        // cmp AX,0x18 je recheck cmp AX,8 jnz body; plain form
-        // obj 218 vs orig 222, recheck optimised away).
-        if (*(unsigned short *)(hdr + 0xa) == 8) {
-            if (*(unsigned short *)(hdr + *(int *)(hdr + 0x34)) > 0x1f)
-                return 0x11;
-        }
-    }
-    if (*(int *)(hdr + 0x18) <= 0)
+    if (hdr->defsize != 0x18 && hdr->defsize != 8)
         return 0x11;
-    if (hdr[8] & 4) {
-        int cod = *(int *)(hdr + 0xc);
-        int dat = *(int *)(hdr + 0x14);
-        int hea = *(int *)hdr;
-        // Batch 18 R2: cod + hdr operand order (orig
-        // lea EDI,[ECX+ESI], cod base / hdr index).
-        // B19R4: buf plain (R3 scoped register buf still
-        // obj 223 vs orig 222; register keyword may add
-        // the extra EDI save/move byte -- plain buf is
-        // only the EDI argument to 0x401240, expect
-        // lea EDI,[ECX+ESI] with orig's single push EDI
-        // before the hdr[8]&4 je, -1 byte).
-        buf = cod + hdr;
-        Func00401240(hea - cod, buf, dat - cod);
+    if (hdr->defsize == 8) {
+        unsigned short *namelength =
+            (unsigned short *)((char *)hdr + hdr->nametable);
+        if (*namelength > 0x1f)
+            return 0x11;
     }
-    amx->m_0 = hdr;
-    // Batch 18 R2: offset + hdr (orig mov [EAX+ESI-4],0).
-    *(int *)(*(int *)(hdr + 0x18) + hdr - 4) = 0;
-    // Batch 18: hlw/stk locals interleaved with the stores
-    // (orig ECX=hlw stored to m_1c, EDI reload hdr+0x10,
-    // EDX=stk, EAX=ECX copy to m_18, ECX=EDX copy to m_20,
-    // m_8 test scheduled before m_24/m_20 stores; R9 direct
-    // field form obj 208 vs orig 222, no EDI at all).
-    {
-        // Batch 18 R2: dat temps loaded first (orig
-        // mov EAX,[ESI+0x10] / mov ECX,[ESI+0x14] / sub ECX,EAX,
-        // then dat reloaded into EDI for the stk sub).
-        int dat = *(int *)(hdr + 0x10);
-        int hlw = *(int *)(hdr + 0x14) - dat;
-        // Round 11: register stk (orig stk=EDX, mov ECX,EDX
-        // copy for m_20 scheduled before the m_24/m_20
-        // stores; plain stk obj 223 vs orig 222).
-        register int stk;
-        amx->m_1c = hlw;
-        {
-            // Batch 18 R3: volatile reload (orig mov EDI,
-            // [ESI+0x10] after the m_1c store; plain dat2
-            // CSEs against dat) and field copies below
-            // (orig mov EAX,ECX hlw copy to m_18, mov
-            // ECX,EDX stk copy to m_20; obj 212 vs 222).
-            // Round 5: register dat2 (orig mov EDI,
-            // [ESI+0x10] reusing the buf register, sub
-            // EDX,EDI; plain dat2 obj 212 vs orig 222)
-            // and the m_8 check after the m_24/m_20
-            // stores (orig test m_8 scheduled before
-            // those stores, conditional store after
-            // pop EDI; check-between-copies form obj
-            // 212, copies folded to direct stores).
-            register int dat2 = *(volatile int *)(hdr + 0x10);
-            stk = *(int *)(hdr + 0x18) - dat2 - 4;
-        }
-        // Round 9: m_8 loaded into a named temp before the
-        // m_24/m_20 stores, conditional store after them
-        // (orig mov EAX,[EBX+8] / test EAX scheduled before
-        // mov [EBX+0x24],EDX / mov [EBX+0x20],ECX, jnz past
-        // the m_8 store after pop EDI; obj 223 vs orig 222).
-        {
-            // Round 10: stk copied to a named temp before
-            // the stores (orig mov EAX,ECX hlw copy /
-            // mov ECX,EDX stk copy scheduled before
-            // mov [EBX+0x24],EDX / mov [EBX+0x20],ECX;
-            // m_20 = m_24 field-copy form obj 223 vs 222).
-            int has = amx->m_8;
-            int stk2 = stk;
-            // Round 12: m_18 from hlw directly (orig
-            // mov EAX,ECX hlw copy / mov [EBX+0x18],EAX;
-            // field-copy amx->m_1c obj 223 vs orig 222,
-            // the extra byte is the m_1c reload).
-            amx->m_18 = hlw;
-            amx->m_24 = stk;
-            amx->m_20 = stk2;
-            if (!has)
-                amx->m_8 = 0x401070;
-        }
-    }
-    amx->m_4 = 0;
+    if (hdr->stp <= 0)
+        return 0x11;
+    if ((hdr->flags & 4) != 0)
+        Func00401240(hdr->size - hdr->cod, hdr->cod + (char *)hdr,
+                     hdr->hea - hdr->cod);
+    a->base = hdr;
+    data = (unsigned char *)hdr + hdr->dat;
+    *(int *)(data + (hdr->stp - hdr->dat - 4)) = 0;
+    a->hlw = hdr->hea - hdr->dat;
+    a->stp = hdr->stp - hdr->dat - 4;
+    a->hea = a->hlw;
+    a->stk = a->stp;
+    if (a->callback == 0)
+        a->callback = 0x401070;
+    a->cip = 0;
     Func004010D0(amx);
     return 0;
 fail12:
@@ -1722,9 +1620,15 @@ __declspec(noinline) static int Func00406D10(int len, char *dstp,
     // ESP,0x10, push EBX src slot / push ESI len=EAX /
     // push EDI dst=ECX, src slot stored back each
     // iteration, a=EDX/b=EAX/c=EBP/d slot).
-    register const unsigned char *s = src;
-    register int n = len;
-    register char *dst = dstp;
+    // B19R9: upstream uuencode literal param use, no s/n/dst
+    // aliases and no src=s writeback (R8 split zero-init +
+    // ENC mirror still obj 246 vs orig 242, frame sub ESP,0x14
+    // vs orig 0x10 at +2 -- one extra frame slot across every
+    // alias form since R3; orig frame is exactly the split[4]
+    // homes, len EAX->ESI / dst ECX->EDI / src stack slot
+    // stored back each iteration mov [ESP+0x24],EBX). Writing
+    // the params directly (len-=3, dstp++, src+=3) should home
+    // src in its stack slot and drop the extra frame slot, -4.
     // Round 7: locals declared d,c,b,a (obj 240 vs orig 242;
     // orig a=EDX, b=EAX, c=EBP, d in its own stack slot
     // [esp+0x1c] reloaded for the fourth output, src slot
@@ -1802,7 +1706,7 @@ __declspec(noinline) static int Func00406D10(int len, char *dstp,
     // registers. Mutating v.a/v.b/v.c/v.d in place
     // should drop the frame to 0x10 and the t slot
     // traffic with it).
-    if (n > 0x3f)
+    if (len > 0x3f)
         return 0;
     // B19R8: ENC(x) upstream macro form for every
     // output: ((x & 0x3f) == 0 ? 0x60 : (x & 0x3f) +
@@ -1811,27 +1715,27 @@ __declspec(noinline) static int Func00406D10(int len, char *dstp,
     // jnz-add -- compiler flips per register).
     // Round 6: inverted ternary (orig and/jne to the +0x20
     // add with the 0x60 fallthrough; obj je to 0x60).
-    *dst++ = (char)((n & 0x3f) == 0 ? 0x60 : (n & 0x3f) + 0x20);
+    *dstp++ = (char)((len & 0x3f) == 0 ? 0x60 : (len & 0x3f) + 0x20);
     // Round 9: guarded do-while (orig test ESI / jle exit
     // before push EBP, bottom sub ESI,3 / test ESI / jg
     // back to the byte loads; while form obj 249 vs 242).
-    while (n > 0) {
-        split[0] = s[0] >> 2;
-        split[1] = s[0] << 4;
+    while (len > 0) {
+        split[0] = src[0] >> 2;
+        split[1] = src[0] << 4;
         // Round 8: nested n>2 inside n>1 (orig cmp ESI,2 /
         // lea EBP,[ECX*4] c computed on both arms, d slot
         // store only on n>2; flat ifs obj 239 vs orig 242).
-        if (n > 1) {
-            split[1] |= s[1] >> 4;
+        if (len > 1) {
+            split[1] |= src[1] >> 4;
             // B18R14: c precomputed before the n > 2 test
             // (orig lea EBP,[ECX*4] before cmp ESI,2 /
             // jle outputs, or EBP,EBX s[2]>>6 only on the
             // n > 2 arm; per-arm c assignment obj 249
             // vs orig 242).
-            split[2] = s[1] << 2;
-            if (n > 2) {
-                split[2] |= s[2] >> 6;
-                split[3] = s[2];
+            split[2] = src[1] << 2;
+            if (len > 2) {
+                split[2] |= src[2] >> 6;
+                split[3] = src[2];
             }
         }
         // Round 12: a output inverted, via ECX in orig
@@ -1839,22 +1743,21 @@ __declspec(noinline) static int Func00406D10(int len, char *dstp,
         // lea ECX,[EDX+0x20]; b/c/d and the header use
         // the jnz-add / mov 0x60 form -- unified ternary
         // for a obj 249 vs orig 242).
-        *dst++ = (char)((split[0] & 0x3f) == 0 ? 0x60 : (split[0] & 0x3f) + 0x20);
-        *dst++ = (char)((split[1] & 0x3f) == 0 ? 0x60 : (split[1] & 0x3f) + 0x20);
+        *dstp++ = (char)((split[0] & 0x3f) == 0 ? 0x60 : (split[0] & 0x3f) + 0x20);
+        *dstp++ = (char)((split[1] & 0x3f) == 0 ? 0x60 : (split[1] & 0x3f) + 0x20);
         // B19R7: masked c/d inline, no scoped temps
         // (R6 cc/dd temps obj 243 vs orig 242, frame
         // 0x14 vs orig 0x10 at +2 -- the temps take the
         // fifth frame slot; duplicated masked expr CSEs
         // to mov EAX,EBP/and EAX as orig, frame 0x10).
-        if (n > 1)
-            *dst++ = (char)((split[2] & 0x3f) == 0 ? 0x60 : (split[2] & 0x3f) + 0x20);
-        if (n > 2)
-            *dst++ = (char)((split[3] & 0x3f) == 0 ? 0x60 : (split[3] & 0x3f) + 0x20);
-        s += 3;
-        n -= 3;
-        src = s;
+        if (len > 1)
+            *dstp++ = (char)((split[2] & 0x3f) == 0 ? 0x60 : (split[2] & 0x3f) + 0x20);
+        if (len > 2)
+            *dstp++ = (char)((split[3] & 0x3f) == 0 ? 0x60 : (split[3] & 0x3f) + 0x20);
+        src += 3;
+        len -= 3;
     }
-    *dst = 0;
+    *dstp = 0;
     return 1;
 }
 
@@ -1869,148 +1772,48 @@ static void Func00407D80(int a, int b)
 }
 
 // 0x004083A0: unquote string in place (edi = str, switch table in orig)
+// B19R9: identified as sqlite3Dequote (orig callers 0x415b26 /
+// 0x416442 / 0x419fd3 / 0x41b273 / 0x430725, all in the SQLite
+// region); upstream index-loop mirror (src/sqlite/sqlite3.c
+// sqlite3Dequote) replacing the hand-rolled pointer loop.
+// Dose history: R8 ch head-reload + anchor claimant obj 171
+// vs orig 167 (B18R13 head reload alone was +4 in the old
+// seats str=ESI/quote=DL); orig has BOTH mov DL,[ESI] at the
+// loop head and mov DL,[ESI+1] at the bottom, which is what
+// compiler strength reduction of the upstream i/j loop emits
+// (z=EDI, src=z+i in ESI, next=z+i+1 in EBP, j=EAX, quote=CL,
+// ch=DL, stores [EAX+EDI]). Volatile param kept (RAD, no row
+// change) and read once into plain z; anchor keep83 claimant
+// kept. Expect 171 -> 167 with orig seats.
 __declspec(noinline) static int Func004083A0(char *volatile strp)
 {
-    // Batch 18: volatile str param (mangling RAD) +
-    // register alias seats str=EDI; register quote/ch for
-    // quote=CL/ch=DL (orig mov CL,[EDI]/movsx EAX,CL,
-    // cmp DL,CL; R9 quote-first inert, quote stayed DL).
-    // B19R2: str plain alias, src/next register (R1 decl
-    // order next/src/str inert: obj str=ESI/quote=DL,
-    // orig str=EDI/quote=CL, src=ESI, next=EBP, ch=DL,
-    // i=EAX -- register keyword on str may win it the
-    // first callee-saved seat ESI ahead of src).
-    // B19R3: register str alias declared FIRST, ch
-    // before quote kept from R2 (Batch 18 register str
-    // seated EDI but quote-first gave quote=DL; R2
-    // ch-before-quote with plain str gave str=ESI/
-    // quote=DL -- the combination register-str-first +
-    // ch-before-quote is untried, expect str=EDI,
-    // src=ESI, next=EBP, quote=CL, ch=DL, i=EAX).
-    // B19R4: quote declared before ch again (R3
-    // register-str-first + ch-before-quote still obj
-    // test ESI,ESI / movsx EAX,DL at +1/+8, orig test
-    // EDI,EDI / movsx EAX,CL; Batch 18 register str
-    // with quote-first seated str=EDI, so ch-first
-    // declaration is the dose that moved str to ESI --
-    // revert it, keep register-str-first + buf83
-    // anchor, expect str=EDI and quote=CL).
-    // B19R5: only str register, next/src/quote/ch/i
-    // plain (R4 quote-before-ch still obj test ESI,ESI
-    // / mov DL,[ESI] / movsx EAX,DL, orig test EDI,EDI
-    // / mov CL,[EDI] / movsx EAX,CL, src=ESI, next=EBP;
-    // five register decls may seat str in the first
-    // callee-saved slot ESI -- str alone register
-    // should take EDI and let quote/ch fall to CL/DL).
-    // B19R6: plain strp param (volatile strp through R5
-    // seated str=ESI/quote=DL/src=EDI; orig str=EDI/
-    // quote=CL/src=ESI -- volatile home may claim the
-    // first callee-saved seat; plain param + register
-    // alias should take EDI. Mangling RAD -> PAD, row
-    // in report) and src formed before i below (orig
-    // lea ESI,[EDI+1] / xor EAX,EAX order).
-    // B19R7: volatile strp restored + register src/next
-    // declared before str (R6 plain strp still obj test
-    // ESI/mov DL,[ESI]/movsx EAX,DL vs orig test EDI/
-    // mov CL,[EDI]/movsx EAX,CL, next=EBP pushed early;
-    // Batch 18 volatile+register str seated EDI, and
-    // src/next claiming ESI/EBP first should leave EDI
-    // for str and CL/DL for quote/ch. Mangling PAD ->
-    // RAD, units row in report).
-    register char *src;
-    register char *next;
-    register char *str = strp;
+    char *z = strp;
     char quote;
-    char ch;
-    int i;
-    if (!str)
+    int i, j;
+    if (z == 0)
         return -1;
-    quote = str[0];
-    // Round 10: ch preloaded inside each switch arm
-    // (orig mov DL,[EDI+1] on the '[' arm at 0x4083c1
-    // and on the common quote arm, before push ESI /
-    // lea ESI,[EDI+1] / xor EAX,EAX; single post-switch
-    // preload same-size mismatch).
-    // Round 11: switch on quote - '"' (orig movsx EAX,CL /
-    // add EAX,-0x22 / cmp EAX,0x3e / ja default, byte
-    // table + jump table; plain switch (quote) same-size
-    // mismatch).
-    switch (quote - '"') {
-    // B18R14: '[' arm first, falling through to the
-    // common ch load (orig '[' block mov CL,0x5d then
-    // fallthrough mov DL,[EDI+1], quote arms jump
-    // straight to that load; duplicated ch load per
-    // arm same-size mismatch).
-    case '[' - '"':
-        quote = ']';
-        /* fallthrough */
-    case 0:
-    case '\'' - '"':
-    case '`' - '"':
-        ch = str[1];
-        break;
-    default:
-        return -1;
+    quote = z[0];
+    switch (quote) {
+    case '\'': break;
+    case '"': break;
+    case '`': break;
+    case '[': quote = ']'; break;
+    default: return -1;
     }
-    // Round 8: i zeroed before src is formed (orig push ESI /
-    // lea ESI,[EDI+1] / xor EAX,EAX on the common switch exit;
-    // src-first assignment order same-size mismatch).
-    // Round 9: ch preloaded from str[1] before i/src are
-    // formed (orig mov DL,[EDI+1] on the '[' arm and the
-    // common exit, then push ESI / lea ESI,[EDI+1] / xor
-    // EAX,EAX / test DL; i/src-first form same-size).
-    src = str + 1;
-    i = 0;
-    // Round 4: ch preloaded before the loop and reloaded
-    // at the bottom (orig mov DL,[EDI+1] on the common
-    // switch-exit path, mov DL,[ESI+1] before INC ESI at
-    // the loop bottom, TEST DL,DL; while(*src) form with
-    // ch=*src at the head same-size mismatch).
-    if (ch) {
-        // Round 6: next = str + 2 (orig lea ebp,[edi+2];
-        // R5 next=src+1 gave lea ebp,[esi+1] and quote in
-        // DL instead of orig CL).
-        next = str + 2;
-        do {
-            // B19R8: ch reload at loop head from *src
-            // (orig mov DL,[ESI] at head AND mov
-            // DL,[ESI+1] at bottom; R7 obj had only
-            // the bottom reload, src transformed to
-            // str+2 in EDI and str seated ESI/quote
-            // DL vs orig str=EDI/src=ESI/quote=CL/
-            // ch=DL). Head reload pins src=str+1;
-            // combined with the anchor claimant below
-            // expect the EDI/ESI rotation to flip.
-            // B18R13 head reload alone was +4 in the
-            // old seats -- dose recorded.
-            ch = *src;
-            // B18R13: R12 ch head-reload reverted (same-size
-            // -> obj 171 vs orig 167; preload/bottom reload
-            // form restored).
-            if (ch == quote) {
-                if (*next != quote)
-                    break;
-                // Batch 18 R2: i + str stores (orig
-                // mov [EAX+EDI],CL, i base / str index).
-                *(i + str) = quote;
+    for (i = 1, j = 0; z[i]; i++) {
+        if (z[i] == quote) {
+            if (z[i + 1] == quote) {
+                z[j++] = quote;
                 i++;
-                next++;
-                src++;
             } else {
-                *(i + str) = ch;
-                i++;
+                break;
             }
-            // Round 6: ch preloaded from src[1] before the
-            // increments (orig mov DL,[ESI+1] / inc EBP /
-            // inc ESI / test DL; reload-after-inc form
-            // same-size mismatch).
-            ch = src[1];
-            next++;
-            src++;
-        } while (ch);
+        } else {
+            z[j++] = z[i];
+        }
     }
-    *(i + str) = 0;
-    return i;
+    z[j] = 0;
+    return j;
 }
 
 // 0x004091B0: table lookup (eax = index in orig)
@@ -2030,6 +1833,40 @@ static int Func0040A5F0(CUnk0040A5F0 *s) { return s->m_16; }
 // 0x0040B710: set field (ecx = this, eax = value in orig)
 struct CUnk0040B710 { char _pad[0x18]; int m_18; };
 static void Func0040B710(CUnk0040B710 *s, int v) { s->m_18 = v; }
+
+// B19R9: dedicated loop anchor for 0x00403d30 mirroring the
+// orig caller 0x403e86-0x403f41 (amx_printstring loop: lea
+// ESI prec / EDI width / EBX sign / ECX state, push &fill,
+// push c, call, branch on -1/0/1, loop over cells). Dose
+// history: R3-R8 single-call anchor29 shapes (lea-of-locals,
+// pointer variables, volatile state/c, param permutations,
+// direct params) all left state on the stack (obj mov
+// ECX,[ESP+4] at +1 vs orig mov EDX,[ECX] / cmp EDX,3, same
+// size 204, c/fill slots shifted +4). The static register
+// convention is chosen from the call-site shape, so give it
+// the orig loop call site and remove the anchor29 call.
+// Expect state=ECX, sign=EBX, width=EDI, prec=ESI, c at
+// [ESP+4], fill at [ESP+8] loaded to EBP.
+extern "C" int anchor30(int *cells)
+{
+    int state = 0;
+    char sign;
+    int width;
+    int prec;
+    char fill;
+    int r = 0;
+    int i;
+    for (i = 0; cells[i]; i++) {
+        int c = (unsigned char)cells[i];
+        switch (Func00403D30(&state, &sign, &width, &prec,
+                             (char)c, &fill)) {
+        case -1: r += c; break;
+        case 0: break;
+        case 1: r += width + prec + sign + fill; break;
+        }
+    }
+    return r + state;
+}
 
 // Anchor: reference every converted static so its COMDAT is emitted.
 extern "C" int anchor29(void *p)
@@ -2118,30 +1955,6 @@ extern "C" int anchor29(void *p)
         char *str83 = buf83;
         r += Func004083A0(str83);
         r += str83[0] + keep83[0];
-        int state30 = r2;
-        char sign30 = (char)r3;
-        int width30 = r4;
-        int prec30 = r3;
-        char fill30 = (char)r2;
-        // B19R4: pointer-variable anchor args (R3 lea-of-
-        // plain-locals anchor inert: obj mov ECX,[ESP+4]
-        // state from stack at +1, orig mov EDX,[ECX] /
-        // cmp EDX,3 state=ECX; orig caller holds the
-        // pointers themselves in ECX/EBX/EDI/ESI, so pass
-        // live pointer variables used after the call
-        // instead of lea at the call site).
-        int *statep30 = &state30;
-        char *signp30 = &sign30;
-        int *widthp30 = &width30;
-        int *precp30 = &prec30;
-        char *fillp30 = &fill30;
-        // B19R6: prec/width anchor args swapped to match
-        // the swapped parameter positions above.
-        // B19R8: width/prec anchor args swapped back
-        // with the parameter positions above.
-        r += Func00403D30(statep30, signp30, widthp30, precp30,
-                          (char)r2, fillp30);
-        r += *statep30 + *widthp30 + *precp30 + *signp30 + *fillp30;
     }
     return r;
 }

@@ -63,6 +63,11 @@ struct CQueue45 {
     unsigned int m_4;        // head
     unsigned int m_8;        // tail
     unsigned int m_c;        // capacity
+    // B19R9: upstream Queue::Peek() mirror (DS_Queue.h
+    // array[head]); orig second Peek() in the resend
+    // loop reloads head+array+packet in full, obj CSEd
+    // the direct m_0[m_4] spelling into a lea reuse.
+    CPacket45 *Peek() { return m_0[m_4]; }
     void Insert(CPacket45 **packet, int pos);      // 0x00450f10
     void InsertSequenced(unsigned short seq,
                          CPacket45 **packet);      // 0x0045e4b0
@@ -156,21 +161,20 @@ static __forceinline unsigned int QueueSize45(CQueue45 *q)
     return q->m_c - q->m_4 + q->m_8;
 }
 
-// B18R9: QueuePop takes the caller's zero value (i in
-// the resend loop, literal 0 in the priority loop).
-// Orig resend-loop pop stores/compares through the
-// ebx zero register (mov [edi+4],ebx wrap store, cmp
-// eax,ebx head test) while the priority pop uses imm
-// store / test eax,eax; spelling the resend zero uses
-// against i makes ebx=0 profitable through the loop
-// (obj 1590/1595, adc edx,0, imm wrap stores, frame
-// 0x28 vs orig 0x2c; i-zero shapes R1-R6 inert).
-static __forceinline CPacket45 *QueuePop45(CQueue45 *q,
-                                           unsigned int zero)
+// B19R9: upstream Queue::Pop() if/return form
+// (DS_Queue.h), zero param dropped. Orig pop has
+// two array loads (array[cap-1] head==0 arm /
+// array[head-1] else, each reloading array base);
+// obj ternary merged to one lea/dec + single load
+// at all 3 sites, part of the -9 size delta
+// (obj 1586 vs orig 1595, frame 0x30 vs 0x2c).
+static __forceinline CPacket45 *QueuePop45(CQueue45 *q)
 {
     if (++q->m_4 == q->m_c)
-        q->m_4 = zero;
-    return q->m_0[q->m_4 == zero ? q->m_c - 1 : q->m_4 - 1];
+        q->m_4 = 0;
+    if (q->m_4 == 0)
+        return q->m_0[q->m_c - 1];
+    return q->m_0[q->m_4 - 1];
 }
 
 // B18R12: register hint on the mtuSize parameter
@@ -414,9 +418,9 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // != (je exit); the > spelling also keeps i as the
     // loop bound value live in ebx through the loop.
     while (QueueSize45(&m_58) > 0) {
-        packet = m_58.m_0[m_58.m_4];
+        packet = m_58.Peek(); // B19R9: upstream Peek()
         if (packet->m_28 == 0) {
-            QueuePop45(&m_58, 0);
+            QueuePop45(&m_58);
             if (packet->m_34 != 0)
                 Helper004A1368_45(packet->m_34);
             m_728.Release(packet);
@@ -429,15 +433,15 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
         // proceeds iff nextActionTime < time (jg exit
         // / jl proceed / jae exit). Expected reload
         // bytes toward 1595, packet-slot pressure.
-        if (!(m_58.m_0[m_58.m_4]->m_28 < currentTime))
+        if (!(m_58.Peek()->m_28 < currentTime)) // B19R9
             break;
-        packet = QueuePop45(&m_58, 0);
-        // B19R8: inline size sum in orig add order
-        // (eax=header, += m_30, += bitStream bits;
-        // R7 size local + bitStream+size reversed
-        // the adds and kept a size slot live).
-        if (GetPacketSize(packet) + packet->m_30 +
-                bitStream->m_0 > maxBits) {
+        packet = QueuePop45(&m_58);
+        // B19R9: upstream nextPacketBitLength local
+        // restored in resend loop (R8 inline sum made
+        // the compare unsigned ja; orig cmp ecx,eax /
+        // jg signed, eax=header += m_30 += bits).
+        size = GetPacketSize(packet) + packet->m_30;
+        if (size + bitStream->m_0 > maxBits) {
             m_58.Insert(&packet, 0);
             // Orig jumps straight to the epilogue check here
             // (jmp +0x61e), skipping the priority queues; the
@@ -453,11 +457,11 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
         // as the __aulldiv high word; obj pushed 0
         // and zeroed edi after. Hoisting the inline
         // division past j = 0 should seat edi=0.
-        if (plugins->m_4 != 0) {
-            // Orig zeroes edi (j) before the division and
-            // pushes it as the __aulldiv high word (xor
-            // edi,edi / push edi / push 0x3e8); declaring j
-            // after the division gave push 0.
+        // B19R9: upstream plugin loop has no Size()
+        // guard; orig single test/jbe with edi=j
+        // zeroed before the hoisted division, obj
+        // double-tested (cmp ebx,eax/je + test/jbe).
+        {
             CAddr45 addr;
             addr.m_0 = addrIp;
             addr.m_4 = (unsigned short)addrPort;
@@ -504,7 +508,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     for (i = 0; i < 4; i++) {
         CQueue45 *q = &m_68[i];
         while (QueueSize45(q) != 0) {
-            packet = QueuePop45(q, 0);
+            packet = QueuePop45(q);
             size = GetPacketSize(packet) + packet->m_30;
             if (m_38 != 0 &&
                 (packet->m_c == 6 || packet->m_c == 7) &&
@@ -531,7 +535,11 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
             if (reliable)
                 m_308[i]++;
             m_318[i] += packet->m_30;
-            if (plugins->m_4 != 0) {
+            // B19R9: no plugin Size() guard (upstream);
+            // orig mov edi,0 inside the m_318 adc
+            // (j zero hoisted), obj adc ecx,0 + double
+            // test from the guard.
+            {
                 CAddr45 addr;
                 addr.m_0 = addrIp;
                 addr.m_4 = (unsigned short)addrPort;

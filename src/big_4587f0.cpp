@@ -895,7 +895,17 @@ bool CRakPeer::RunUpdateCycle()
 
         rel->Update(m_c18, id, m_c0c, time, &m_3b8);
 
-        int state;
+        // B19R9: no state local in the remote head
+        // either, direct remote->m_cb0 tests as
+        // upstream (R8 dispatch direct tests moved
+        // obj 4789 -> 4783 vs orig 4780; frame still
+        // 0x91c vs orig 0x914, exactly one slot, and
+        // state is the remaining named slot claimant
+        // upstream never makes -- failure packet
+        // selection, disconnect-asap and logon tests
+        // all read connectMode directly upstream).
+        // Expect frame toward 0x914 and -3..-6;
+        // EH scopes unchanged.
         if (rel->Method0045B280() ||
             ((remote->m_cb0 == 1 || remote->m_cb0 == 2) &&
              !rel->Method0045D440()) ||
@@ -905,14 +915,13 @@ bool CRakPeer::RunUpdateCycle()
               remote->m_cb0 == 6 || remote->m_cb0 == 7) &&
              currentTimeMS > (unsigned int)remote->m_898 &&
              currentTimeMS - remote->m_898 > 10000)) {
-            state = remote->m_cb0;
-            if (state == 8 || state == 4 || state == 1 ||
-                state == 3) {
+            if (remote->m_cb0 == 8 || remote->m_cb0 == 4 ||
+                remote->m_cb0 == 1 ||
+                remote->m_cb0 == 3) { /* B19R9 */
                 packet = Alloc0044FD50(1);
-                state = remote->m_cb0;
-                if (state == 4)
+                if (remote->m_cb0 == 4)
                     packet->m_10[0] = 0x1d;
-                else if (state == 8)
+                else if (remote->m_cb0 == 8)
                     packet->m_10[0] = 0x21;
                 else
                     packet->m_10[0] = 0x20;
@@ -941,8 +950,8 @@ bool CRakPeer::RunUpdateCycle()
             continue;
         }
 
-        state = remote->m_cb0;
-        if ((state == 1 || state == 2) &&
+        if ((remote->m_cb0 == 1 ||
+             remote->m_cb0 == 2) && /* B19R9 */
             currentTimeMS - remote->m_780 > 20000) {
             // Round 4: duplicated close call restored.
             // B18R3 goto shared setup+call (4757, -23);
@@ -953,7 +962,7 @@ bool CRakPeer::RunUpdateCycle()
             continue;
         }
 
-        if (state == 8) {
+        if (remote->m_cb0 == 8) { /* B19R9 */
             if (!remote->m_cb6 &&
                 currentTimeMS - remote->m_898 > 30000) {
                 logprintf("Kicking %s because they didn't logon "

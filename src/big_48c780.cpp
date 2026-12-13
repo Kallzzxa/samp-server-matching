@@ -952,7 +952,29 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
         /* B19R8: litPrice declared at function
          * scope (see there); no in-loop decl. */
         unsigned int posState110;
-        unsigned short *isMatchProb;
+        /* B19R9: isMatchProb is now a volatile
+         * pointer, and the litPrice volatile read
+         * below is reverted to plain (R8 hoisting
+         * litPrice to function scope was inert:
+         * obj still 4555 vs orig 4548, +7, frame
+         * sub 0x64 vs orig 0x6c; the volatile-read
+         * dose carries the whole +16 over the 4539
+         * base, R7).  Reverting it restores ~4539;
+         * the replacement +9 dose is isMatchProb:
+         * orig keeps the IsMatch prob pointer
+         * slot-resident ([esp+0x44] store, reload
+         * for matchPrice after the literal calls),
+         * one store + two deref reads per main-loop
+         * iteration, while obj can hold it in a
+         * callee-saved register across those calls.
+         * Volatile pointer forces the slot store +
+         * reloads, expected +5..+15 from 4539
+         * bracketing 4548 and +4 frame toward
+         * 0x6c; risk inert (already slotted) or
+         * freed-register tightening (repMatchPrice
+         * lesson) -- then numFastBytes/newLen are
+         * the remaining in-loop candidates. */
+        unsigned short *volatile isMatchProb;
 
         lenMain = ReadMatchDistances(p, (unsigned int *)&numPairs);
         if (lenMain >= EU(p, 0x2c)) {
@@ -1138,8 +1160,9 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
                                                 posStateNext) *
                                                    2)) +
                     GetPrice1(p, EW(p, 0x32588 + stateNext * 2)) +
-                    // B19R7: volatile read only (see decl).
-                    *(volatile unsigned int *)&litPrice;
+                    // B19R9: plain read (volatile read
+                    // reverted, see isMatchProb decl).
+                    litPrice;
                 EXTEND_OPTIMUM(cur + 1 + len);
                 price2 += GetRepLenPrice(0, p, stateNext, len,
                                          posStateNext);

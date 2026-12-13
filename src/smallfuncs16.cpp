@@ -1097,16 +1097,27 @@ void Func0040CF30(CUnk0040CF30 *s, int count, void **srcs,
         // across the loop, the volatile cast reads
         // forced extra slot traffic on top).  b/start
         // volatile-local reads kept.  Predict -4.
-        register int b2 = b;
-        register CUnk0040CF30 *s2 = s;
-        register int count2 = count;
-        register int start2 = start;
-        base[b2 + 3] = (char)(count2 >> 8);
-        base[b2 + 5] = (char)(total >> 8);
-        base[b2 + 6] = (char)total;
-        base[b2 + 4] = (char)count2;
-        s2->m_e += (short)(total - count2 * 2 - start2);
-        s2->m_10 = (short)count2;
+        // B19R9: tail register locals dropped, plain
+        // b/s/count/start reads (R8 same-size 187,
+        // seats rotated: b=edx homed early, base=edi
+        // homed/reloaded at loop bottom, ptr=ebp,
+        // sizes=esi; orig off/total loads first,
+        // ebp=base, esi=ptr homed/reloaded, edi=b
+        // homed after i test, sizes=edi in loop,
+        // tail edi=b/ecx=s/ebx=count/esi=start).
+        // The four register tail copies claim seats
+        // backward through the loop (base->edi,
+        // ptr->ebp, b hoisted to edx); plain tail
+        // reads let the allocator seat base=ebp /
+        // ptr=esi (memcpy-src home/reload) / b=edi
+        // and reload the tail block as orig.
+        // Predict same size, seat bytes flip.
+        base[b + 3] = (char)(count >> 8);
+        base[b + 5] = (char)(total >> 8);
+        base[b + 6] = (char)total;
+        base[b + 4] = (char)count;
+        s->m_e += (short)(total - count * 2 - start);
+        s->m_10 = (short)count;
     }
 }
 
@@ -1425,7 +1436,24 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // ebp/esi through the walk.  Predict -5 to 228.
     char *dest2 = dest; // B19R8: see dest note above
     int rem = (int)(offset % 0x3fc); // B19R8: hoisted, single __allrem site
-    if (p->m_18 == offset && offset) {
+    // B19R9: offset lo/hi reloaded into register
+    // locals AFTER the hoisted modulo (R8 obj 224
+    // vs orig 228: node=eax, remaining=ebx, offset
+    // ebp/edi, rem=esi live through the walk, mov
+    // edi,edi pad; orig node=ebx, remaining=edi
+    // homed, offset ebp/esi through the walk, rem
+    // =esi only after the join modulo, lea ecx
+    // pad).  Join modulo tail-duplicates (+17,
+    // proven), so keep the hoist but re-materialise
+    // lo/hi as register locals: hi claims esi,
+    // evicting plain rem to its home slot during
+    // the walk (reload at copy loop = missing
+    // bytes), node/remaining rotate to ebx/edi.
+    // Predict +4 toward orig 228, seats flip.
+    register int offLo = (int)offset;
+    register int offHi = (int)(offset >> 32);
+    if (*(int *)&p->m_18 == offLo &&
+        *((int *)&p->m_18 + 1) == offHi && (offLo | offHi)) {
         node = p->m_20;
     } else {
         // Batch 18 round 9: register __int64 pos (orig pos
@@ -1438,7 +1466,8 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
         node = p->m_4;
         while (node) {
             pos += 0x3fc;
-            if (pos > offset) {
+            if (pos > ((__int64)offHi << 32 |
+                       (unsigned int)offLo)) { // B19R9: cmp ecx,esi/cmp eax,ebp form
                 break;
             }
             node = node->m_0;
@@ -1811,7 +1840,7 @@ int Func00404C60(void *amx, int *params)
     // s2=0 at the send merge after esi was clobbered by
     // the loop len load, not a source clear block -- the
     // goto form let it prove s2=0 and fold both xors.
-    register char *s2;
+    register int s2; // B19R9: int s2, see below
     // B19R7: buf plain, register hint dropped (R6
     // params-direct obj 380 vs orig 386, seats
     // rotated: params=esi, buf=ebx, s2=edi with the
@@ -1847,6 +1876,21 @@ int Func00404C60(void *amx, int *params)
     // Volatile cursor self-reloads at the orig points
     // below.  Predict +6 toward orig 386.
     char *cursor;
+    // B19R9: s2 typed int (not char*) + cells
+    // pre-incremented with saved value + loop
+    // volatile cursor reload dropped (R8 dummy
+    // reshape inert obj 380 vs orig 386: params
+    // =esi, buf=ebx, s2=edi, entry xor folded,
+    // send size in esi register add esp,8, loop
+    // lea esp pad + volatile cursor store-back;
+    // orig params=ebx, s2=esi xor-zeroed entry
+    // and clear block, buf=edi, cursor homed in
+    // params slot reloaded edx, cells++ before
+    // the call, send push len/buf/code).  s2 is
+    // int-valued in orig (len temp / 0 / buffer);
+    // int type + orig loop order should seat
+    // s2=esi and materialise both xors.  Predict
+    // +6 toward orig 386.
     // B19R2: entry/clear s2 zero via volatile cast store
     // (B19R1 lenTemp inert obj 380 vs orig 386; orig xor
     // esi,esi at entry AND clear block + jmp send = 6 --
@@ -1864,7 +1908,7 @@ int Func00404C60(void *amx, int *params)
     Helper00403550(fr.cells, &fr.len);
     buf = (char *)_alloca(fr.len + 4);
     if (!buf) {
-        return (int)s2;
+        return s2; // B19R9: int s2
     }
     buf[0] = (char)0xef;
     buf[1] = (char)0xbb;
@@ -1909,14 +1953,13 @@ int Func00404C60(void *amx, int *params)
             // at the len2<=0 merge, forcing the clear
             // xor; entry xor stays for the buf-null
             // return.  Predict +6 from 380 toward 386.
-            s2 = (char *)fr.len;
-            Helper00403420(cursor, (char **)&cursor,
-                           (int)s2 - (cursor - buf),
-                           *fr.cells);
-            fr.cells++;
-            // B19R6: volatile self-reload of plain cursor
-            // (orig mov edx,[ebp+0xc] after the call).
-            cursor = *(char *volatile *)&cursor;
+            s2 = fr.len; // B19R9: int len temp in s2
+            {
+                int v = *fr.cells; // B19R9: cells++ before call, orig ecx+=4 store
+                fr.cells++;
+                Helper00403420(cursor, (char **)&cursor,
+                               s2 - (cursor - buf), v);
+            }
         }
         *cursor = 0;
     }
@@ -1942,10 +1985,10 @@ int Func00404C60(void *amx, int *params)
     // at obj 380 vs orig 386).  Predict +6 toward orig.
     if (*(volatile int *)&fr.len2 > 0) {
         register int len2p1 = fr.len2 + 1;
-        s2 = (char *)_alloca(len2p1);
+        s2 = (int)_alloca(len2p1); // B19R9: int s2
         if (s2) {
-            Helper00403350(s2, (int)fr.cells2, 0, len2p1);
-            cursor = Helper0049F8C0(s2, ':');
+            Helper00403350((char *)s2, (int)fr.cells2, 0, len2p1); // B19R9
+            cursor = Helper0049F8C0((char *)s2, ':'); // B19R9
             if (cursor) {
                 if (Helper0049F7F5(cursor[1])) {
                     // B19R6: volatile cursor reloads (orig
@@ -1982,7 +2025,7 @@ int Func00404C60(void *amx, int *params)
     // or the clobbered len temp on the len2<=0 path,
     // so the compiler must materialise the clear
     // xor esi,esi before this call as orig.
-    return Helper00404BE0(s2, *(volatile int *)&fr.code,
+    return Helper00404BE0((char *)s2, *(volatile int *)&fr.code, // B19R9
                           buf, strlen(buf) + 1) > 0;
 }
 

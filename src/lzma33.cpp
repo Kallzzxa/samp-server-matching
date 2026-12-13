@@ -83,16 +83,22 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef)
     // (orig ebx=pos held to add ebx,ecx, ecx=limit,
     // edx=d, esi=avail, edi=tmp; flat R1-R3 exact size
     // with limit/d seats swapped only).
-    unsigned int pos = p->m_4;
-    // B19R8: register avail assigned FIRST, before d/limit
-    // (orig esi=avail, edx=d, ecx=limit; R7 avail assigned
-    // after the first clamp seated avail=ecx, d=ecx->esi,
-    // limit=edx, exact size.  Avail live across both clamp
-    // phases from entry should claim callee-saved esi,
-    // leaving edx for d and ecx for limit; scheduler is
-    // free to sink the m_c load to its orig point after
-    // the first clamp, same ops/size).
-    register unsigned int avail = p->m_c - pos;
+    // B19R9: declaration order split from assignment order:
+    // pos / register avail / limit / d declared in that
+    // order, but assigned in orig load order (d=m_18 first,
+    // pos, limit, d-=m_14, clamp, avail=m_c-pos late).
+    // R8 avail declared+assigned first hoisted the m_c load
+    // to entry and seated avail=ecx, d=esi, limit=edx;
+    // R1-R7 conflated decl/assign order likewise and kept
+    // limit/d swapped.  Declaring avail second (register,
+    // long-lived) should claim esi without the early load,
+    // limit declared before d should claim ecx over edx,
+    // same ops/size.
+    unsigned int pos;
+    register unsigned int avail;
+    unsigned int limit;
+    unsigned int d = p->m_18;
+    pos = p->m_4;
     // B19R7: d declared/loaded before limit, register
     // avail between them (orig edx=m_18 first, ecx=
     // limit, edx-=m_14, esi=avail, ebx=pos; R6 decl
@@ -101,8 +107,7 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef)
     // limit took edx.  Reversing decl order so d is
     // declared first should seat d=edx and the later
     // limit=ecx, register avail=esi, same ops/size).
-    unsigned int d = p->m_18;
-    unsigned int limit = (unsigned int)-1 - pos;
+    limit = (unsigned int)-1 - pos;
     d -= p->m_14;
     if (d < limit) {
         limit = d;
@@ -120,6 +125,9 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef)
     // setne dl and seated d=ecx in R4).  Copy-mutate
     // should seat d=edx and leave ecx for limit, and
     // restore the mov edx,1 form (+2 to orig 79).
+    // B19R9: avail assigned here, at its orig load point
+    // after the first clamp (see decl-order note above).
+    avail = p->m_c - pos;
     d = avail;
     if (d > p->m_44) {
         d -= p->m_44;
@@ -172,7 +180,12 @@ static __declspec(noinline) CUnk0048AC50 *Func0048AC50(CUnk0048AC50 &pRef)
 static __declspec(noinline) unsigned int *Func0048ADC0(
     register unsigned int len, unsigned int lenLimit,
     volatile unsigned int matchPos,
-    unsigned int pos, unsigned char *cur, unsigned int *son,
+    // B19R9: volatile pos (orig pos reloaded from its slot
+    // at the tail to recompute delta, ecx=[pos]-[matchPos];
+    // plain pos R8 obj 221 vs orig 227 with len=ebp/cur=edi
+    // rotation.  Twin 48aeb0 volatile-pos dose; scalar
+    // volatile leaves mangling unchanged).
+    volatile unsigned int pos, unsigned char *cur, unsigned int *son,
     volatile unsigned int cyclicBufferPos,
     volatile unsigned int cyclicBufferSize,
     // B19R4: volatile cutValue parameter (orig dec/
@@ -228,7 +241,12 @@ unsigned int *AnchorSmallfuncs33ADC0(void *p, void *q,
 static __declspec(noinline) unsigned int *Func0048ADC0(
     register unsigned int len, unsigned int lenLimit,
     volatile unsigned int matchPos,
-    unsigned int pos, unsigned char *cur, unsigned int *son,
+    // B19R9: volatile pos (orig pos reloaded from its slot
+    // at the tail to recompute delta, ecx=[pos]-[matchPos];
+    // plain pos R8 obj 221 vs orig 227 with len=ebp/cur=edi
+    // rotation.  Twin 48aeb0 volatile-pos dose; scalar
+    // volatile leaves mangling unchanged).
+    volatile unsigned int pos, unsigned char *cur, unsigned int *son,
     volatile unsigned int cyclicBufferPos,
     volatile unsigned int cyclicBufferSize,
     volatile unsigned int cutValue,
@@ -283,8 +301,15 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
     if (cutValue != 0) {
       do {
         cutValue--;
-        unsigned int cycSize = cyclicBufferSize;
-        if (delta >= cycSize) {
+        // B19R9: volatile cyclic parameters read direct in
+        // the expressions, no cycSize/cycPos plain locals
+        // (orig esi=cyclicBufferSize / eax=cyclicBufferPos
+        // reloaded on the back edge + mov edi,edi pad, then
+        // dec cutValue at the head; R3-R8 plain locals
+        // absorbed the reloads inside the body, obj 221 vs
+        // orig 227, len=ebp/cur=edi rotation.  Direct-param
+        // form is the twin 48aeb0/48b030 shape).
+        if (delta >= cyclicBufferSize) {
             break;
         }
         {
@@ -296,9 +321,8 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
             // pair pointer arithmetic B18R5-R14 obj 221
             // vs orig 227).
             unsigned char *pb = cur - delta;
-            unsigned int cycPos = cyclicBufferPos;
-            unsigned int cyclicPos = cycPos - delta +
-                (cycPos < delta ? cycSize : 0);
+            unsigned int cyclicPos = cyclicBufferPos - delta +
+                (cyclicBufferPos < delta ? cyclicBufferSize : 0);
             matchPos = son[cyclicPos];
             if (pb[len] == cur[len] && pb[0] == cur[0]) {
                 {
@@ -550,13 +574,25 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
             // pos; hash base then ecx, hashValue stays
             // edx, copy mov drops -2, offsetting the
             // AD70 tail +2).
+            // B19R9: hash/mask declared uninitialized first,
+            // plain mask split-assigned between hash2 and
+            // hashValue at its orig load point (orig ecx=
+            // hash base, edi=mask after xor eax,edi, edx=
+            // hashValue, ebx=oldPos, edi=pos, no copy; R8
+            // register mask initializer after hashValue was
+            // hoisted to ebx before dh, hash took edi and a
+            // mov ecx,edx copy cost +2, obj 165 vs orig 163.
+            // Plain short-lived mask should take the freed
+            // edi, hash ecx, hashValue stays edx).
+            unsigned int *hash;
+            unsigned int mask;
             register unsigned char *data = p->m_0;
             unsigned int hash2Value =
                 p->m_60[data[0]] ^ data[1];
-            unsigned int *hash = p->m_24;
+            hash = p->m_24;
+            mask = p->m_2c;
             unsigned int hashValue =
                 ((unsigned int)data[2] << 8) ^ hash2Value;
-            register unsigned int mask = p->m_2c;
             hashValue &= mask;
             register unsigned int oldPos = hash[hashValue + 0x400];
             register unsigned int pos = p->m_4;
@@ -749,7 +785,18 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // ebx, crc/hash2 take edi; scheduler is
             // free to emit the crc load first as orig).
             mask = p->m_2c;
+            // B19R9: explicit register copies of hash2/hash3
+            // taken at the orig copy points, hash base load
+            // moved after hashValue to its orig point (orig
+            // mov edi,eax hash2 copy / mov edx,eax hash3
+            // copy / eax=hash base / and edi,0x3ff; R8 hash
+            // loaded between hash2/hash3 took edi, both
+            // copies coalesced and and eax,0x3ff, obj 208 vs
+            // orig 213 = -2-2-1.  Register copies used only
+            // in the masked stores should materialize both
+            // copy movs, +5 with the and-form).
             hash2Value = p->m_60[data[0]] ^ data[1];
+            register unsigned int hash2Copy = hash2Value;
             // B19R8: hash base loaded between hash2 and
             // hash3 (orig mov edi,eax hash2 copy, mov
             // edx,eax hash3 copy, eax=hash base, and
@@ -762,11 +809,12 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // hash3 out of eax into edi/edx copies;
             // scheduler may still sink the load itself
             // to the orig point after hashValue).
-            unsigned int *hash = p->m_24;
             hash3Value =
                 hash2Value ^ ((unsigned int)data[2] << 8);
+            register unsigned int hash3Copy = hash3Value;
             hashValue =
                 (p->m_60[data[3]] << 5) ^ hash3Value;
+            unsigned int *hash = p->m_24;
             hashValue &= mask;
             register unsigned int oldPos = hash[hashValue + 0x10400];
             // B18R10: register pos (orig ebx=mask, then
@@ -775,8 +823,8 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
             // plain pos B18R5-R9 obj 203 vs orig 213).
             register unsigned int pos = p->m_4;
             hash[hashValue + 0x10400] = pos;
-            hash[(hash3Value & 0xffff) + 0x400] = pos;
-            hash[hash2Value & 0x3ff] = pos;
+            hash[(hash3Copy & 0xffff) + 0x400] = pos;
+            hash[hash2Copy & 0x3ff] = pos;
             // B18R11: helper pos argument reloaded from
             // the field (orig ebx=pos for the hash
             // stores, then ecx=m_4 reloaded and pushed;
@@ -940,7 +988,16 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // Hinting just the two copied values should
             // restore mov edi,eax / mov edx,eax and the
             // masked-store operands, +5 toward orig).
-            unsigned char *data = p->m_0;
+            // B19R9: twin-copy of the 48b850 R9 shape --
+            // register data, mask/pos assigned before hash2
+            // in orig load order, explicit register hash2/
+            // hash3 copies, hash base load after hashValue
+            // (orig esi=p, ebp=mask->oldPos, ebx=pos, edi=
+            // crc->hash2 copy, edx=hash3 copy, eax=hash
+            // base; R8 hash-between + plain data collapsed
+            // p to eax reloaded per iteration, obj 160 vs
+            // orig 171, copies gone, no mov eax,esi tails).
+            register unsigned char *data = p->m_0;
             // B19R5: register crcValue, plain hash trio
             // and hash base below (orig edi=crc,
             // ebp=mask -> ebp=oldPos, ebx=pos, mov
@@ -957,8 +1014,10 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // chain claims ebx first, crc/hash2 edi,
             // short-lived mask ebp freed for oldPos;
             // scheduler may still emit crc load first).
+            mask = p->m_2c;
             pos = p->m_4;
             hash2Value = p->m_60[data[0]] ^ data[1];
+            register unsigned int hash2Copy = hash2Value;
             // B19R8: hash base loaded between hash2 and
             // hash3, as 48b850 (orig mov edi,eax hash2
             // copy, mov edx,eax hash3 copy, eax=hash
@@ -968,8 +1027,8 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // Hash live across the chain should force
             // the copies; size then crosses 127 and
             // the head jmp expands to rel32).
-            unsigned int *hash = p->m_24;
-            mask = p->m_2c;
+            // B19R9: hash base load moved after hashValue
+            // below (see twin-copy note above).
             // B19R4: copy-mutate hash3/hashValue with
             // explicit copy statements (orig edi=eax
             // hash2 copy / edx=eax hash3 copy / ecx=
@@ -983,8 +1042,10 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // the masked-store operands, +3..+5).
             hash3Value =
                 hash2Value ^ ((unsigned int)data[2] << 8);
+            register unsigned int hash3Copy = hash3Value;
             hashValue =
                 (p->m_60[data[3]] << 5) ^ hash3Value;
+            unsigned int *hash = p->m_24;
             hashValue &= mask;
             // B18R7: register oldPos (orig ebp=mask,
             // then ebp=oldPos held across the three
@@ -993,8 +1054,8 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             // orig 171).
             register unsigned int oldPos = hash[hashValue + 0x10400];
             hash[hashValue + 0x10400] = pos;
-            hash[(hash3Value & 0xffff) + 0x400] = pos;
-            hash[hash2Value & 0x3ff] = pos;
+            hash[(hash3Copy & 0xffff) + 0x400] = pos;
+            hash[hash2Copy & 0x3ff] = pos;
             p->m_28[p->m_14] = oldPos;
             {
                 // B18R2: all four loads first, incs, cmp,

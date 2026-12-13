@@ -1186,7 +1186,22 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
             // expression tree, which should keep
             // the esi load behind mov ecx,eax at
             // the same size.
-            pp = (p = next)->NextPtr();
+            // B19R9: named q copy claimant for the
+            // advance (assignment-expression advance
+            // R8 inert, exact size, obj mov esi,
+            // [eax+0xc] / mov ecx,eax / add eax,0xc /
+            // test esi at +0x2b vs orig mov ecx,eax /
+            // mov esi,[ecx+0xc] / test esi / lea eax,
+            // [ecx+0xc]). pp derived directly from
+            // next lets the compiler hoist the esi
+            // prefetch through eax and strength-reduce
+            // pp to add eax,0xc; routing the advance
+            // through a fresh q claimant (q = p = next)
+            // makes ecx the materialised base first,
+            // so the prefetch loads [ecx+0xc] and pp
+            // rematerialises as lea eax,[ecx+0xc].
+            CNode00407D30 *q = p = next;
+            pp = q->NextPtr();
         }
     }
     if (p->m_c == node) {
@@ -1840,7 +1855,14 @@ struct CUnk0046A580 {
     // callee (std::vector<int>::insert at 0x46a1c0,
     // Insert(int*, unsigned int, const int&) in
     // smallfuncs40.cpp), not (int*, int, const int*).
-    void Helper(int *pos, unsigned int n, const int &value);
+    // B19R9: pos as a by-value iterator struct dummy
+    // (see slow arm below).
+    struct CIter0046A580 {
+        int *m_p;
+        CIter0046A580(int *p) : m_p(p) {}
+    };
+    void Helper(CIter0046A580 pos, unsigned int n,
+                const int &value);
     int Size() { return !m_4 ? 0 : m_8 - m_4; }
     int Capacity() { return m_4 ? m_c - m_4 : 0; }
     void PushBack(const int &value);
@@ -2044,8 +2066,20 @@ void CUnk0046A580::PushBack(const int &value)
         // claim edx for the value load, leaving
         // eax for the m_8 field reload in the
         // _Insert(end(), 1, _Val) argument setup.
-        const int &v = value;
-        Helper(m_8, 1, v);
+        // B19R9: _Insert(end(), 1, _Val) with end()
+        // as a by-value iterator temp, value passed
+        // directly (named reference local + m_8 field
+        // R8 inert, exact size 77, slow arm obj mov
+        // eax,[esp+8] / mov edx,[ecx+8] / push eax/1/
+        // edx vs orig mov edx,[esp+8] / mov eax,
+        // [ecx+8] / push edx/1/eax; decl-order pointer
+        // forms R5/R6 and const-ref signature R7 also
+        // inert). The Dinkumware iterator temp is
+        // constructed from _Mylast as the first arg,
+        // evaluated last in RTL order: the _Val
+        // reference load should seat in EDX first and
+        // the iterator's _Mylast reload in EAX, as orig.
+        Helper(CIter0046A580(m_8), 1, value);
     }
 }
 

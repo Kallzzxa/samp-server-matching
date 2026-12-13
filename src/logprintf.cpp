@@ -187,9 +187,21 @@ double GetElapsedTime()
     // store after, cur kept under the result.
     // Predict -8 from 280 to orig 272, tails flip
     // to orig form.  Perf branch untouched.
+    // B19R9: store comma-sequenced in the return
+    // (R8 reversed subtraction + separate store:
+    // obj 276 vs orig 272, prefix identical to
+    // +0xd9; obj tails spill result via fstp
+    // [esp]/fld [esp] around fstp prev_time, +4,
+    // orig fld prev/fld st1/fsubp/fxch/fstp
+    // prev_time keeps cur under the result).
+    // Sequencing prev_time = cur_sec inside the
+    // return expression ties the store to the
+    // result value on the x87 stack, so the
+    // fxch/fstp form should replace the spill
+    // (-4 to 272) while the duplicated init/
+    // steady tails stay. Perf branch untouched.
     double result = prev_time - cur_sec;
-    prev_time = cur_sec;
-    return result;
+    return (prev_time = cur_sec, result);
 }
 
 // 0x00492380

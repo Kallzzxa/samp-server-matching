@@ -656,28 +656,28 @@ void CUnk00465EA0::Wrap(int id)
     unsigned short i = 0;
     if (highest >= 0) {
         do {
-            if (i != (unsigned short)id && m_pp[i]) {
-                CElem00465EA0 *e = m_pp2[i];
-                // B19R8: bound+flag+call through the
-                // member CallIfFlag (R7 sibling-order
-                // outer shape + caller-side raw flag
-                // still obj 95 vs orig 93; prologue
-                // already orig -- diff at +0x10 is the
-                // jl displacement, +2 in the loop:
-                // e=EAX + mov ecx,eax).  Orig seats
-                // e=ECX for both the flag base
-                // (dl=[eax+ecx+0x155], eax=movzx si)
-                // and the thiscall, no mov.  The
-                // member form makes e the this of the
-                // inlined bound/flag/call, claiming
-                // ECX at the m_pp2 load; it was only
-                // tried under pre-R6 outer shapes
-                // (continue guards / no self-skip),
-                // never under this exact prologue.
-                // Expect -2 to 93.
-                if (e) {
-                    e->CallIfFlag(id);
-                }
+            CElem00465EA0 *e;
+            // B19R9: single && chain with the e
+            // assignment inside the condition, test
+            // order exactly orig (cmp bx,si self-skip,
+            // ecx=m_pp[i] test, ecx=m_pp2[i] test,
+            // cmp si,0x3e8, eax=movzx si, dl=[eax+ecx+
+            // 0x155], push esi, call, no mov).  R8
+            // member CallIfFlag still obj 95 vs orig
+            // 93 with e=EAX + mov ecx,eax; R7 nested
+            // ifs + id-first raw flag also 95.  In one
+            // chain there is no statement boundary
+            // between the m_pp test (ECX) and the
+            // m_pp2 load, so the allocator should
+            // reuse ECX for e as both flag base and
+            // this, deleting mov ecx,eax.  Flag via
+            // the matched siblings' e->m_flag
+            // subscript.  Expect 95 -> 93.
+            if (i != (unsigned short)id && m_pp[i] &&
+                (e = m_pp2[i]) &&
+                (unsigned short)id < 1000 &&
+                e->m_flag[(unsigned short)id]) {
+                e->Helper(id);
             }
         } while (++i <= highest);
     }
@@ -1118,20 +1118,34 @@ void __stdcall Func00463F80(int id)
             // in EAX and the movzx id in ECX.  The
             // self copy was only tried folded under
             // the variadic-dummy flag (R11, 96).
+            // B19R9: no named e at all -- chained
+            // pool->m_pp2[i] subscript repeated for
+            // the null test, flag test and call, in
+            // orig test order (cmp si,0x3e8, movzx
+            // eax,si, ecx=m_pp[i] test, eax=m_pp2[i]
+            // test, cmp bx,0x400, movzx ecx,bx,
+            // dl=[ecx+eax+0x14dd], push ebx, mov
+            // ecx,eax, call).  R8 int-e three-param
+            // dummy inert obj 95 vs orig 97, e=ECX,
+            // edx=movzx id, al=flag, no mov; every
+            // named-e / dummy form seats e in ECX.
+            // A repeated subscript expression has no
+            // named local to claim ECX: the CSE'd
+            // load result should stay in EAX (its
+            // load home, overwriting the dead index)
+            // with ECX free for movzx id, and the
+            // thiscall materialises mov ecx,eax
+            // (+2).  Expect 95 -> 97.
             if ((unsigned short)i < 1000 &&
-                pool->m_pp[(unsigned short)i]) {
-                CElem00463F80 *e =
-                    (CElem00463F80 *)pool->m_pp2[
-                        (unsigned short)i];
-                if (e) {
-                    // B19R7: bound+flag+call inside
-                    // the three-param shaped dummy,
-                    // id passed twice (see dummy
-                    // above; orig e=EAX, movzx
-                    // ecx,bx, dl=[ecx+eax+0x14dd],
-                    // push ebx, mov ecx,eax, call).
-                    Call00463F80((int)e, id, id);
-                }
+                pool->m_pp[(unsigned short)i] &&
+                pool->m_pp2[(unsigned short)i] &&
+                (unsigned short)id < 1024 &&
+                ((CElem00463F80 *)pool->m_pp2[
+                     (unsigned short)i])
+                    ->m_flag[(unsigned short)id]) {
+                ((CElem00463F80 *)pool->m_pp2[
+                     (unsigned short)i])
+                    ->Helper(id);
             }
         } while (++i != 1000);
     }
@@ -1743,7 +1757,20 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2,
         // through EDX as orig, without the volatile
         // param's a1 reseat.  Expect back to 133,
         // +0x51 diff gone.
-        int x = a3;
+        // B19R9: x temp dropped, first int store
+        // volatile (R8 x temp same size 133, diff
+        // +0x51: obj loads a4 [esp+0x18] into EDX
+        // first, a3 into ECX, stores a3, loads a5
+        // into ECX, push esi, stores a4/a5; orig
+        // loads/stores a3, a4, a5 serially through
+        // EDX, push esi between the a5 load and
+        // store).  The scheduler hoists the a4
+        // load across the plain a3 store; a
+        // volatile first store is an observable
+        // access it should not hoist a plain load
+        // across, serialising load/store pairs in
+        // a3/a4/a5 order through EDX.  Encoding
+        // unchanged.  Expect same size, +0x51 gone.
         *(unsigned short *)((char *)this +
                             (a1 + 0x7d) * 0x21) = a2;
         // B19R6: int stores through a raw int* cursor
@@ -1761,7 +1788,7 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2,
         // a3/a4/a5 order like matched sibling
         // 0x00464180.  Expect same size, +0x51 diff gone.
         int *p = (int *)((char *)this + a1 * 0x21);
-        p[0x402] = x; /* B19R7: temp, see above */
+        *(volatile int *)&p[0x402] = a3; /* B19R9: see above */
         p[0x403] = a4;
         p[0x404] = a5;
         Helper00463FF0(a1);

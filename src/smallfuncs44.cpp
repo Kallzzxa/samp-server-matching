@@ -464,7 +464,15 @@ struct CBit44AWriteByte {
     // Revert to the R4 value-param bare-uchar helper
     // (1094) and instead steer the temp slot from the
     // caller side below (dead-slot claimant local).
-    __forceinline void WriteByteName(unsigned char v) // B19R7: see above
+    // B19R9: R8 unified bare-uchar temps still 1112
+    // (+23; R6 plain both was 1094/+5, R7 forceinline
+    // both 1112). Halve the dose: WriteByte (version/
+    // serial, two identical sites) stays forceinline
+    // so that pair can cross-jump; WriteByteName
+    // (single name site) back to plain/outlined as
+    // R6. Expected between 1094 and 1112, toward 1089
+    // if the version/serial suffix merge fires.
+    void WriteByteName(unsigned char v)
     {
         unsigned char b = v;
         ((CBit44A *)this)->Write((char *)&b, 8, 1);
@@ -756,18 +764,21 @@ void Func00498340(CRpc44A *arg)
     // game load evaluated ahead of the pid home pick).
     // Game should take pool's dead edi as first pick,
     // pid sender's dead esi. No size change expected.
-    register CNet44A *game = g_004FC43844A;
-    // B19R8: R7 birth-order flip inert (same 4 diff
-    // bytes, game=esi/pid=edi vs orig game=edi/pid=esi).
-    // New route: pid as unsigned short from birth (orig
-    // movzx esi,si truncates it in place before the
-    // filter/gamemode calls, and 63D80 takes ushort):
-    // the narrow live range may seat pid in sender's
-    // dead esi instead of competing full-width for edi,
-    // freeing edi for game. No size change expected.
-    register unsigned short pid;
-    CPlayer44A *player =
-        game->m_8->Method00463D80(pid = g_0051C18C44A->V57(sender));
+    // B19R9: R8 ushort pid inert (same 4 diff bytes).
+    // Re-reading the diff: obj game IS edi (8b 3d) --
+    // the load is hoisted above the sender-copy/V57
+    // (orig 83 ec 08 sub esp,8 first, mov edi,[g]
+    // after the call, then mov ecx,[edi+8]/mov
+    // esi,eax). It is scheduling, not a reg swap.
+    // Pid statement first, then game via a volatile
+    // global read (cannot hoist above the virtual
+    // call), player last: mov edi,[g] should land
+    // between the V57 call and mov esi,eax as orig.
+    register unsigned short pid =
+        (unsigned short)g_0051C18C44A->V57(sender);
+    register CNet44A *game =
+        *(CNet44A *volatile *)&g_004FC43844A;
+    CPlayer44A *player = game->m_8->Method00463D80(pid);
     // Batch 18 R5: gamemode slot store after the player
     // test (orig test ebx / mov eax,[edi] / store / jz;
     // store before the test rotated game/pid regs).
@@ -1241,7 +1252,14 @@ void Func00499090(CRpc44A *arg)
     if (!g_004FC43844A) {
         return;
     }
-    register int tick = g_004FC43844A->Method004933A0();
+    // B19R9: R8 ushort id inert (same 4 diff bytes,
+    // id=ebp/tick-i=ebx vs orig id=ebx/tick-i=ebp).
+    // Identity claimant on the TICK result instead
+    // (R6 put it on id, inert): the identity temp
+    // live range born in eax may reseat tick into
+    // ebp (orig mov ebp,eax, loop i reuses it) and
+    // leave sender's dead ebx for id. No size change.
+    register int tick = IdInt44A(g_004FC43844A->Method004933A0());
     if ((unsigned short)id >= 1000 ||
         !pool->m_24de4[(unsigned short)id]) {
         return;
@@ -2241,6 +2259,19 @@ static __forceinline void Write16U44C(CBit44C *bs, unsigned short v)
     bs->Write44C((char *)&w, 16, 1);
 }
 
+// B19R9: R8 member WriteShortT param-direct still
+// 740 (+10). The member form materializes this=&frame
+// then bs at frame+8 per site; upstream RakNet
+// Write<ushort>(var) is a BitStream member, i.e. a
+// free helper taking bs directly here. Param-direct
+// free form: var temp should reuse the x slot with
+// xor reg/mov reg16/dword store (orig), no this-lea
+// per site. Expected -10 toward 730.
+static __forceinline void WriteShortT44C(CBit44C *bs, unsigned short var)
+{
+    bs->Write44C((char *)&var, 16, 1);
+}
+
 void CUnk0049DFC044C::Wrap(int playerid)
 {
     // Batch 17 R5: frame +4 / x slot +8 vs orig; the union
@@ -2286,16 +2317,8 @@ void CUnk0049DFC044C::Wrap(int playerid)
             x = v;
             bs.Write44C((char *)&x, 16, 1);
         }
-        // B19R8: upstream RakNet Write<ushort>(var) is
-        // WriteBits(&var,16,true) on the param temp
-        // itself -- no w copy (Write16U44C) and no
-        // reference alias (R7, +12 overshoot to 740).
-        // Param-direct: the param slot should reuse x
-        // with xor reg/mov reg16/dword store as orig.
-        __forceinline void WriteShortT(unsigned short var)
-        {
-            bs.Write44C((char *)&var, 16, 1);
-        }
+        // B19R9: member WriteShortT removed; the free
+        // WriteShortT44C helper above replaces it.
     } frame;
     int &x = frame.x;
     CByte44C &b = frame.b;
@@ -2341,7 +2364,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
         // ushort lvalue should widen xor reg/mov reg16/
         // dword store at x as orig, unlike the plain
         // member word store / value copy.
-        frame.WriteShortT(m_0); // B19R8: param-direct, see frame
+        WriteShortT44C(&bs, m_0); // B19R9: free param-direct, see helper
     }
     // Batch 17 R6: R5 frame still +4 (sub 0x120 vs orig
     // 0x11c, bs +4) with i slot-allocated at top scope;
@@ -2382,7 +2405,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
         // ushort lvalue should widen xor reg/mov reg16/
         // dword store at x as orig, unlike the plain
         // member word store / value copy.
-        frame.WriteShortT(m_a4); // B19R8: param-direct, see frame
+        WriteShortT44C(&bs, m_a4); // B19R9: free param-direct
     }
     {
         // B19R7: R6 w-into-x fixed the frame (0x11c) but
@@ -2392,7 +2415,7 @@ void CUnk0049DFC044C::Wrap(int playerid)
         // ushort lvalue should widen xor reg/mov reg16/
         // dword store at x as orig, unlike the plain
         // member word store / value copy.
-        frame.WriteShortT(m_a6); // B19R8: param-direct, see frame
+        WriteShortT44C(&bs, m_a6); // B19R9: free param-direct
     }
     // Batch 17: original materializes 0xffff in eax once and
     // compares word ptr against ax; the literal form emitted
@@ -3387,7 +3410,7 @@ char *Func004AF66D44D(int cpSrc, int cpDst, const char *src, int *len,
     __try {
         pw = (unsigned short *)_alloca(pwBytes);
         memset(pw, 0, pwBytes);
-    } __except (1) {
+    } __except (_exception_code() == 0xc00000fdUL) { // B19R9: real CRT alloca-guard filter (upstream shape; __except(1) shrank the in-body funclet but its tail cannot match orig outlined filter/handler for seh-tail credit; size may grow, tail shape is the point)
         pw = 0;
         Helper004AB99944D();
     }
@@ -3584,7 +3607,13 @@ int Func004AFD1644D(int sig)
     // Batch 19 R2: R1 regressed 377->385 (frame +4);
     // revert to plain global. Remaining +21 is the
     // in-body __finally funclet wall.
-    int global;
+    // B19R9: prefix diff at +0xc (orig xor ecx,ecx /
+    // mov [ebp-0x1c],ecx zero reg; obj and [global],0).
+    // Pointer-typed global (cf. ac853 converted=0 ->
+    // xor esi zero reg): zero init + handler/global
+    // compares against it should seat the zero in ecx
+    // as orig. Remaining +21 is the funclet wall.
+    void *global;
     // Batch 17 R4: orig keeps a zero register in ecx from the
     // global init through the handler/global tests and the
     // _lock(0)/slot stores; the declaration initializer
@@ -3605,7 +3634,7 @@ int Func004AFD1644D(int sig)
     // lives to the __finally funclet: cmp [global],ecx /
     // push ecx; the named zero local killed it, +21 tail
     // shape wrong for the SEH-tail checker).
-    global = 0;
+    global = 0; // B19R9: pointer zero, see decl
     // Batch 16: original is a switch -- dec/sub test chain in
     // ascending case order, case blocks in source order
     // 22,21,15,4/8/11,2 with the global=1 tail merged after the
@@ -3615,17 +3644,17 @@ int Func004AFD1644D(int sig)
     case 22:
         handler = g_0051C6B844D;
         slot = &g_0051C6B844D;
-        global = 1;
+        global = (void *)1; // B19R9: pointer global
         break;
     case 21:
         handler = g_0051C6B444D;
         slot = &g_0051C6B444D;
-        global = 1;
+        global = (void *)1; // B19R9: pointer global
         break;
     case 15:
         handler = g_0051C6BC44D;
         slot = &g_0051C6BC44D;
-        global = 1;
+        global = (void *)1; // B19R9: pointer global
         break;
     case 4:
     case 8:
@@ -3642,7 +3671,7 @@ int Func004AFD1644D(int sig)
     case 2:
         handler = g_0051C6B044D;
         slot = &g_0051C6B044D;
-        global = 1;
+        global = (void *)1; // B19R9: pointer global
         break;
     default:
         return -1;
@@ -3651,7 +3680,7 @@ int Func004AFD1644D(int sig)
         return 0;
     if (handler == (CSigHandler44D)0)
         Helper004A296344D(3);
-    if (global != 0)
+    if (global != 0) // B19R9: pointer global
         Helper004A3A6F44D(0);
     __try {
         if (sig == 8 || sig == 11 || sig == 4) {
@@ -3774,7 +3803,7 @@ int Func004AC85344D(int type, const char *src, int len,
         __try {
             fr.pw = (unsigned short *)_alloca(pwBytes);
             memset(fr.pw, 0, pwBytes);
-        } __except (1) {
+        } __except (_exception_code() == 0xc00000fdUL) { // B19R9: real CRT alloca-guard filter (upstream shape; __except(1) shrank the in-body funclet but its tail cannot match orig outlined filter/handler for seh-tail credit; size may grow, tail shape is the point)
             fr.pw = 0;
             Helper004AB99944D();
         }
@@ -4301,8 +4330,15 @@ manual:
     // plain -- orig edi=count reload traffic at the
     // COPYCHAR sites without the out reloads. Expected
     // between 1123 and 1201, toward 1139.
-    unsigned int *volatile count = countParam;
-    char **out = outParam;
+    // B19R9: R8 volatile-count-only overshot 1123 ->
+    // 1159 (+20 vs orig 1139; both-volatile R6 was
+    // 1201). Swap the dose to the other shadow:
+    // volatile out only, count plain. Orig esi=out
+    // reload traffic at COPYCHAR sites without the
+    // count reloads; expected between 1123 and 1159,
+    // toward 1139.
+    unsigned int *count = countParam;
+    char **volatile out = outParam;
     while (*fv.format) {
         if (!*count)
             return 1;
@@ -4469,6 +4505,14 @@ extern void Helper004AF97C44D(char *digits, int ndigits, CLd12_44D *ld);
 extern void Helper004B00C144D(CLd12_44D *ld, int exp, int arg);
 extern char g_004ECA7444D;                   // decimal point char
 
+// B19R9: R8 sp-before-fr inert (1021, -7; frame
+// 0x54 vs orig 0x5c). Orig has a GS cookie at
+// [ebp-4] (mov eax,[0x4ec7b4]/store, check call at
+// tail) but /GS alone emitted none here; mirror
+// convertcp's strict_gs_check dose. Expected cookie
+// load/store + check toward 1028 and frame growth
+// toward 0x5c (digits toward ebp-0x30).
+#pragma strict_gs_check(push, on)
 int Func004ADB2644D(CLd12_44D *out, char **endptr, const char *nptr,
                     int a14, int a18, int a1c, int a20)
 {
@@ -4907,6 +4951,7 @@ finish:
     *out = ld;
     return retval;
 }
+#pragma strict_gs_check(pop) // B19R9: see head note
 #pragma optimize("", on)
 
 // ---- 0x004a6320 (_memcpy, actually memmove impl) ----

@@ -380,7 +380,17 @@ int CUnk004538A0::Wrap(CId21 id, unsigned char flag)
     // objectExists jz to same tail, scan keeps its
     // own after pop edi/ebx).  Expected: same 161,
     // layout flips to orig from +0x13.
-    int i = 0;
+    // B19R9: i unsigned (R8 obj exact size 161, sole
+    // non-reloc diff +0x8e: orig 72 jb vs obj 7c jl
+    // after cmp ebx,edx / movzx edx,word [esi+8] --
+    // bottom loop test is unsigned in orig, signed
+    // in obj because int i vs unsigned short m_8
+    // promotes m_8 to int.  Unsigned i makes the
+    // comparison unsigned; entry cmp word[esi+8],bx
+    // / ja already matches, return i and m_33c[i]
+    // indexing unchanged.  Expected: same 161, the
+    // one byte flips 7c -> 72; CI decides).
+    unsigned int i = 0;
     if (id.Equal(&g_id004CAC3C))
         return -1;
     if (flag) {
@@ -1050,7 +1060,7 @@ struct CUnk00465320 {
     int m_a[2000];
     int m_b[2000];
     void Wrap();
-    int Clear00465320(int *b, int *w, int i);
+    int Clear00465320(int *b, int *w, int i, int j, int zero); // B19R9: see helper below
 };
 
 // B18R13: R12 optimize("s",on) REVERTED (obj 66
@@ -1147,14 +1157,25 @@ struct CUnk00465320 {
 // folds w == b - 0x3d1890 and i into the cursor,
 // dose inert at 73 and this is a coloring wall.
 // Clear00465320 sole caller is Wrap below.
-__forceinline int CUnk00465320::Clear00465320(int *b, int *w, int i)
+// B19R9: j and zero threaded as parameters too,
+// escalating R8 (i threaded, inert at 73 vs orig
+// 92; R7 second cursor folded inert, R5 register
+// hints inert).  Now every orig register value --
+// b, w, i, j, zero -- enters across the inline
+// boundary with its own parameter home, j/zero
+// live across the inner loop and i returned as
+// Wrap's condition.  Expected: pressure claims
+// callee-saved ebx/ebp/esi/edi + aligned pads
+// (+19 toward 92); if IV/constant folding still
+// collapses j/zero/i into the cursor walk, inert
+// at 73 and this is a confirmed coloring wall.
+__forceinline int CUnk00465320::Clear00465320(int *b, int *w, int i,
+                                              int j, int zero)
 {
-    register int zero = 0;
     b[-2000] = zero;
     b[0] = zero;
     b[-2002000] = zero;
     int *p = w;
-    register int j = 1000;
     do {
         p[0] = zero;
         p[2002000] = zero;
@@ -1321,7 +1342,7 @@ void CUnk00465320::Wrap()
         int *w = &m_w[0][0];
         int i = 2000;
         do {
-            i = Clear00465320(b, w, i); // B19R8: see helper above
+            i = Clear00465320(b, w, i, 1000, 0); // B19R9: see helper above
             b++;
             w++;
         } while (i);

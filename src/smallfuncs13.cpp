@@ -1690,23 +1690,37 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     // the cmp edx,edi / je, restoring the +3
     // zeroing traffic and keeping the duplicated
     // empty epilogue.
-    if (i == len) {
-        goto empty00496C30;
-    }
-    {
+    // B19R9: plain d copy born inside the non-empty
+    // branch, if (i != len) fallthrough (R8 register
+    // s inert, obj 90 vs orig 93; mov edx,0 / mov
+    // eax,edx zeroing already matches, diff is homes
+    // s=edi/len=esi/dst reloaded from its volatile
+    // slot into ebx per store vs orig s=ebx/len=edi/
+    // dst=esi loaded once inside the branch, je
+    // empty + duplicated epilogue + 7-byte loop pad
+    // vs obj jne over a merged empty tail). A plain
+    // d = dst read once inside the branch is the
+    // esi home orig loads there (push esi only on
+    // that path), freeing the rotation s=ebx/len=edi;
+    // the empty path still reads volatile dst bare
+    // (orig mov ecx,[esp+0xc] / mov [eax+ecx],0).
+    // if (i != len) makes the non-empty arm the
+    // fallthrough je skips, empty epilogue after it.
+    // Mangling unchanged (volatile dst kept).
+    if (i != len) {
+        char *d = dst;
         char c;
     loop00496C30:
         c = s[i];
         if (c >= '-' && c <= 'z') {
-            dst[j++] = c;
+            d[j++] = c;
         }
         if (++i != len) {
             goto loop00496C30;
         }
-        dst[j] = 0;
+        d[j] = 0;
         return j;
     }
-empty00496C30:
     dst[j] = 0;
     return j;
 }
@@ -1849,6 +1863,21 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     register unsigned int na;
     unsigned int nc;
     register unsigned int ia;
+    // B19R9: bb declared up front, assigned after
+    // the a-trim below (R8 register na/ia hints
+    // inert, obj 117 vs orig 119: aa=ebx/na=esi/
+    // bb=edi/ia=edx/nc=ecx, only 3 callee homes,
+    // vs orig aa=ebp/bb=ebx/na=edi/ia=esi/nc=edx/
+    // ic=eax, 4 callee homes +2 push/pop). ia in
+    // volatile edx is what blocks nc from edx.
+    // Declaring bb at entry reserves its callee
+    // home in declaration order (aa/bb/na/ia ->
+    // ebp/ebx/edi/esi) while the bb = b assignment
+    // still schedules after the a-trim, so b's
+    // load sinks as orig; ia then takes esi and
+    // edx frees for nc. Twin A/B vs 0x0049b970's
+    // bb+nc up-front declarations.
+    unsigned int *bb;
     // B19R7: no ic local at all (see call site).
     // B18R12: ia/ic declared uninitialised up
     // front, before the trims (twin A/B vs
@@ -1887,7 +1916,7 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // then mov ebx,[esp+0x18] (b), nc=edx, trims b:
     // nothing names b before the a-trim, so its
     // load sinks past it.
-    unsigned int *bb = b;
+    bb = b; // B19R9: declared up front, see above
     // B19R3: nc block-scoped from bb's birth to
     // the call (R2 scan-helper ic dose inert: diff
     // unchanged, nc in ecx vs orig edx -- mov
@@ -2167,6 +2196,20 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // live across the call; hints should reclaim edi/esi
     // callee homes, rotating bb->ebx, aa->ebp (+2).
     register unsigned int ia;
+    // B19R9: bb and nc declared up front, assigned
+    // after the a-trim below (R8 register ia/na
+    // hints inert, obj 117 vs orig 119: aa=ebx/
+    // na=esi/bb=edi/ia=edx/nc=ecx, 3 callee homes,
+    // vs orig aa=ebp/bb=ebx/na=edi/ia=esi/nc=edx/
+    // ic=eax, 4 callee homes +2 push/pop; ia in
+    // edx blocks nc from edx). Entry declarations
+    // reserve homes in declaration order while the
+    // assignments still schedule after the a-trim
+    // (b's load sinks as orig), seating ia=esi and
+    // freeing edx for nc. Twin A/B vs 0x0049b8f0's
+    // bb-only up-front declaration.
+    unsigned int *bb;
+    unsigned int nc;
     // B19R3: nc no longer declared up front (R1
     // declaration-order dose inert, R2 block-ic
     // inert: nc in ecx vs orig edx). nc is now
@@ -2201,9 +2244,9 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // in the pre-for-loop shape; a plain pointer
     // alias used for the b-trim, ic scan and the
     // call is the untested form.
-    unsigned int *bb = b;
+    bb = b; // B19R9: declared up front, see above
     {
-    unsigned int nc = 3;
+    nc = 3; // B19R9: declared up front, see above
     for (; nc > 0 && bb[nc - 1] == 0; nc--)
         ;
     ia = 0;

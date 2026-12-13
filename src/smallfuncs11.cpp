@@ -860,7 +860,17 @@ void *Func0040AE90(void *p_)
         // the R5 exact size 96.
         register CNode0040AE30 *prev = p;
         p = cur;
-        CNode0040AE30 *&nextp = cur->m_8;
+        // B19R9: comma dependency on prev in the nextp
+        // binding (R8 exact size 96, diff +0x33: orig
+        // mov edx,[eax+8] / mov ecx,esi / lea edi,[eax+8],
+        // obj lea edi hoisted ahead of mov ecx,esi in
+        // every nextp placement R3/R5/R8).  Binding nextp
+        // through (prev, cur->m_8) makes the lea's
+        // definition depend on prev's copy, so it cannot
+        // schedule ahead of mov ecx,esi; statement shape
+        // otherwise exact R8.  Expected same size 96,
+        // +0x33 order restored.
+        CNode0040AE30 *&nextp = (prev, cur->m_8);
         *pp = next;
         cur->m_c = prev;
         nextp = (CNode0040AE30 *)Func0040AE30(

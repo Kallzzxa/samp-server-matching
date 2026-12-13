@@ -932,41 +932,30 @@ struct CQueue0045D840 {
     CQueue0045D840();
     ~CQueue0045D840();
     void Method0044E2A0(void *p);
-    // R9: Size+Pop fused into one inline with register
-    // cap/head locals (orig ebp=q.m_c / ebx=q.m_4 loaded
-    // before the size test and cached through Pop, this
-    // spilled once at [esp+0x10], esi=e, edi=i; R8 split
-    // Size()/Pop() was inert, 246 vs orig 251 -- head/cap
-    // only lived inside Pop, so they took ecx/esi and
-    // this kept ebp, no ebx.  Fused, cap/head live from
-    // the size test through the pop arms).
-    __forceinline void *TryPop()
+    // B19R9: upstream DS_Queue Size/Pop verbatim
+    // (head=m_4, tail=m_8, allocation=m_c; orig loop
+    // head cmp ebx,ecx / ja cap-arm / mov eax,ecx /
+    // sub eax,ebx / jmp test / cap-arm mov eax,ebp /
+    // sub eax,ebx / add eax,ecx is Size()'s
+    // head<=tail arm order, and Pop's ++head==alloc /
+    // head==0 arms are the three pop arms; every
+    // fused/manual/register-claimant form R1-R8 left
+    // obj 249 vs orig 251 with the size arms merged
+    // branchlessly and no ebx push/pop).
+    __forceinline unsigned int Size() const
     {
-        // B18R7: plain cap/head, register hints dropped
-        // (orig ebp=q.m_c / ebx=q.m_4 cached from the
-        // size test, ecx=tail reloaded at the loop head,
-        // ebp/ebx reloaded only after the inner loop;
-        // B18R6 register cap/head + field inner loop
-        // was 254 vs orig 251 -- the hints force an
-        // extra reload/store pair in the pop arms).
-        unsigned int cap = m_c;
-        unsigned int head = m_4;
-        unsigned int size =
-            head > m_8 ? cap - head + m_8 : m_8 - head;
-        if (!size) {
-            return 0;
-        }
-        head++;
-        m_4 = head;
-        if (head == cap) {
-            void *p = m_0[cap - 1];
+        if (m_4 <= m_8)
+            return m_8 - m_4;
+        else
+            return m_c - m_4 + m_8;
+    }
+    __forceinline void *Pop()
+    {
+        if (++m_4 == m_c)
             m_4 = 0;
-            return p;
-        } else if (head == 0) {
-            return m_0[cap - 1];
-        } else {
-            return m_0[head - 1];
-        }
+        if (m_4 == 0)
+            return m_0[m_c - 1];
+        return m_0[m_4 - 1];
     }
 };
 
@@ -979,152 +968,28 @@ struct CUnk0045D840 {
 
 void CUnk0045D840::Wrap()
 {
-    // B18R11: size-test loop in Wrap itself, cap/head
-    // locals live across iterations and reloaded only
-    // after the inner loop (orig ebp=q.m_c / ebx=q.m_4
-    // loaded once, loop head reloads only ecx=tail,
-    // size test jz exit, pop arms in ebx, ebp/ebx
-    // reloaded only on the inner-loop exit path, tail
-    // jmp back to the tail reload; B18R10 while-assign
-    // TryPop + do-while inner was 256 vs orig 251 --
-    // the per-iteration TryPop reload/test pair is
-    // the excess. No e null test: size is the exit.
-    // Inert before: field-form outer 244, TryPop+cnt
-    // 254, register p for-loop 254, do-while 256).
-    // B19R3: register e claimant (orig esi=e live
-    // across both calls, edi=i, ebx=head/pp, ebp=cap;
-    // R2 i-before-guard + volatile cond regressed
-    // 249 -> 245 vs orig 251, so i moves back inside
-    // the guard below, restoring the R1 volatile-cond
-    // base, and e claiming esi by hint should cascade
-    // i into the edi push/pop pair, the remaining +2).
-    register CElem0045D840 *e;
-    // B19R4: register i declared at function top,
-    // zeroed inside the guard (R3 register e alone
-    // back to 249 vs orig 251; i zeroed before the
-    // guard regressed to 245 in B18R15/B19R2, i
-    // born inside the guard never claims edi.
-    // Declared-but-uninitialised at top, i is a
-    // claimant from entry -- orig push edi at
-    // entry, xor edi,edi after the edx count load
-    // -- while the zeroing stays in orig place).
-    register int i;
-    // B19R7: register pp declared at function top,
-    // assigned inside the guard (R6 register head
-    // inert, obj 249 vs orig 251).  Orig ebx=head
-    // then pp across the inner Push call, ebp=cap,
-    // esi=e, edi=i, all four pushed at entry; pp
-    // born inside the guard is not an entry
-    // claimant, so ebx push/pop (+2) never seats.
-    // Declared-but-uninitialised at top, pp claims
-    // ebx from entry while its lea stays inside.
-    register void **pp;
+    // B19R9: upstream BPlusTree::FreePages shape
+    // verbatim (Queue q; Page *ptr; int i; q.Push(root);
+    // while (q.Size()) { ptr=q.Pop(); if (!ptr->isLeaf)
+    // for (i=0; i<ptr->size+1; i++) q.Push(children[i]);
+    // Release(ptr); zero; }) with plain e/i, no
+    // cap/head/pp/cnt locals and no register hints.
+    // Dose/response: fused loop + register claimants
+    // R3-R7 and if/else size R8 all inert obj 249 vs
+    // orig 251 (no ebx, size arms merged, wrap store
+    // folded to mov [esp],0); the upstream while/for
+    // structure is the untried route and should seat
+    // ebx=head/pp, ebp=cap, esi=e, edi=i with push/pop
+    // ebx (+2 -> 251).  EH scope unchanged (q only).
     CQueue0045D840 q;
+    CElem0045D840 *e;
+    int i;
     q.Method0044E2A0(m_10);
-    // B19R7: register cap claimant (orig ebp=cap
-    // cached from before the size test, reloaded
-    // only after the inner loop; plain cap let i
-    // reuse ebp in the inner loop per R5 note).
-    register unsigned int cap = q.m_c;
-    // B19R6: register head claimant (R5 named cnt
-    // inert, obj 249 vs orig 251 -- no ebx at all:
-    // head took edi, i reused ebp in the inner loop,
-    // pop arms merged and the q.m_4=0 wrap store
-    // folded away. Orig push ebx/ebp/esi/edi, ebx=
-    // head then pp, ebp=cap, esi=e, edi=i. Register
-    // head beside register e/i should claim the
-    // remaining callee-saved ebx, restoring push/pop
-    // ebx (+2) and the three duplicated pop arms).
-    register unsigned int head = q.m_4;
-    for (;;) {
-        unsigned int tail = q.m_8;
-        // B19R8: size as if/else statements, not a
-        // ternary (R7 register pp+cap claimants inert,
-        // obj 249 vs orig 251 -- every register-claimant
-        // dose R3-R7 left the -2 untouched, so change
-        // structural route).  Orig loop head: cmp
-        // ebx,ecx / ja cap-arm / mov eax,ecx / sub
-        // eax,ebx / jmp test / cap-arm mov eax,ebp /
-        // sub eax,ebx / add eax,ecx / test eax -- the
-        // two arms are statement blocks joined by a
-        // 2-byte jmp over the cap arm.  A ternary lets
-        // VC7.1 merge the arms branchlessly/short,
-        // which is exactly the missing 2 bytes; the
-        // statement form should restore ja + jmp (+2
-        // -> 251) with cap/head/pp/e/i homes unchanged.
-        unsigned int size;
-        if (head > tail) {
-            size = cap - head + tail;
-        } else {
-            size = tail - head;
-        }
-        if (!size) {
-            break;
-        }
-        head++;
-        q.m_4 = head;
-        if (head == cap) {
-            e = (CElem0045D840 *)q.m_0[cap - 1];
-            q.m_4 = 0;
-            head = 0;
-        } else if (head == 0) {
-            e = (CElem0045D840 *)q.m_0[cap - 1];
-        } else {
-            e = (CElem0045D840 *)q.m_0[head - 1];
-        }
+    while (q.Size()) {
+        e = (CElem0045D840 *)q.Pop();
         if (!e->m_0) {
-            // B18R14: register i declared/zeroed BEFORE
-            // the count guard and pp (orig mov edx,
-            // [esi+4] / xor edi,edi / inc edx / test /
-            // jle, lea ebx,[esi+0xd0] only inside; B18R13
-            // register i after pp inside the guard was
-            // 249 vs orig 251 -- exactly a push/pop
-            // pair, i never claimed edi).
-            // B19R2: register i zeroed BEFORE the guard,
-            // combined with the B19R1 volatile-cast loop
-            // condition (dose response: volatile cond
-            // alone 245 -> 249 vs orig 251; i-before-
-            // guard alone in B18R15 was 249 -> 245
-            // without it. Orig mov EDX,[ESI+4] / xor
-            // EDI,EDI / inc EDX / test / jle, lea
-            // EBX,[ESI+0xd0] only inside -- i claims
-            // EDI push/pop, the remaining +2).
-            // B19R5: named cnt local for the guard
-            // (R4 register i declared at top, zeroed
-            // here, inert obj 249 vs orig 251 -- i
-            // still never claims edi push/pop; orig
-            // mov edx,[esi+4] / xor edi,edi / inc edx
-            // / test / jle).  cnt as a named claimant
-            // seats the count in EDX across the i
-            // zeroing, which should cascade i into
-            // edi (+2 push/pop) where the anonymous
-            // e->m_4+1 expression let the allocator
-            // fold i into a caller-saved register.
-            int cnt = e->m_4 + 1;
-            if (cnt > 0) {
-                i = 0;
-                pp = e->m_d0;
-                do {
-                    // B18R12: pp incremented after the
-                    // call (orig push ebx / call / eax=
-                    // e->m_4 / inc edi / add ebx,4 / inc
-                    // eax / cmp; B18R11 pp++ in the arg
-                    // was 249 vs orig 251 -- the post-
-                    // increment scheduled before the
-                    // call, shortening the loop tail).
-                    q.Method0044E2A0(pp);
-                    pp++;
-                    // B19R1: volatile-cast count reload in
-                    // the loop condition only (obj 245 vs
-                    // orig 251: cached count+1 saves the
-                    // mov eax,[esi+4]/inc eax reload pair
-                    // and i never claims edi push/pop;
-                    // full volatile m_4 in the old TryPop
-                    // structure was 244, guard stays plain
-                    // edx load/inc/test/jle).
-                } while (++i < *(volatile int *)&e->m_4 + 1);
-                cap = q.m_c;
-                head = q.m_4;
+            for (i = 0; i < e->m_4 + 1; i++) {
+                q.Method0044E2A0(&e->m_d0[i]);
             }
         }
         Method0045C910(e);
@@ -1850,7 +1715,16 @@ struct CUnk00463C60 {
 // [esp+0x24] at +0x30, and s=src before ctx init
 // seats mov edi,src / xor esi,esi / cmp edi,esi).
 // Mangling unchanged (register does not mangle).
-unsigned char CUnk00463C60::Wrap(unsigned char *src,
+// B19R9: top-level volatile src parameter (every
+// claimant permutation R2-R8 inert, obj 255 vs orig
+// 254, prefix +0x5 orig push esi obj mov ebp,src --
+// the src slot load hoists between the entry pushes).
+// A volatile parameter slot read cannot hoist above
+// the pushes, so s=src should seat after push
+// ebx/ebp/esi/edi as orig mov edi,[esp+0x20] / xor
+// esi,esi.  Top-level volatile is unmangled, row
+// unchanged.
+unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
                                  int len,
                                  unsigned char *dst, int *out)
 {
@@ -1944,13 +1818,20 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src,
     // reloaded per use).
     register unsigned char *d = dst; /* B18R15: register dst alias (ebx) */
     hdr = d[0];
+    // B19R9: pad as its own register local, i dead
+    // after the decrypt loop (obj xor ecx,ecx / mov
+    // cl,[ebx+1] / and ecx,0xf / mov edi,ecx widening
+    // vs orig mov al,[ebx+1] / and al,0xf / movzx
+    // esi,al; i-reuse cast form is the +1 excess).
+    // A fresh int pad claimant should take the movzx
+    // directly into a callee-saved home, -1 -> 254.
+    register int pad = d[1] & 0xf;
     // B18R14: pad narrowed through unsigned char
     // (orig mov al,[ebx+1] / and al,0xf / movzx
     // esi,al; B18R13 combined-check form was 255
     // vs orig 254 -- the int & 0xf expression is
     // the extra-byte suspect, the byte cast is
     // the orig movzx shape).
-    i = (unsigned char)(d[1] & 0xf);
     // B19R8: register out alias taken here, ebp
     // succession len -> out (R7 register self inert,
     // obj 255 vs orig 254, prefix +0x5 -- every entry
@@ -1982,10 +1863,10 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src,
         // the length is built from the outLen value in
         // eax, not recomputed from len; B18R6 len-1+i
         // direct was 257 vs orig 254).
-        l -= i;
+        l -= pad; /* B19R9 */
         int outLen = l - 2;
         *o = outLen; /* B19R8: store through alias */
-        ctx.Method0044E170(s + 1, outLen + i + 1);
+        ctx.Method0044E170(s + 1, outLen + pad + 1); /* B19R9 */
     }
     // B18R10: no h local, header check inline (orig
     // mov al,[ctx.m_8] / mov cl,al / shl cl,4 / xor
@@ -1997,10 +1878,10 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src,
         return 0;
     }
     if (s == d) {
-        Helper004A0850(d, s + i + 2, *o); /* B19R8 */
+        Helper004A0850(d, s + pad + 2, *o); /* B19R9 */
         return (unsigned char)1;
     }
-    memcpy(d, s + i + 2, *o); /* B19R8 */
+    memcpy(d, s + pad + 2, *o); /* B19R9 */
     return (unsigned char)1;
 }
 

@@ -353,6 +353,23 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
          * with the +0x373 cluster's forest perturbed by
          * the instKbits local alone; if size stays 2364,
          * any FP local materializes and both inline. */
+        // B19R9: messagesInQueue hoist moved to the
+        // branch head, before elapsedTime (wall, one
+        // new idea: same size 2341, sole diff cluster
+        // +0x380 orig mov edi,[esi+0x108] before the
+        // [esp+0x78] staging store and received-kbits
+        // fmul 0.001, obj sinks that load to +0x3cd
+        // after the instKbits fstp; R6 hoist between
+        // instKbits and the kbits locals and R8 fmul
+        // move to the call argument both left it
+        // sinking to its argument staging).  Declaring
+        // it first puts its load tree at the front of
+        // the statement forest, ahead of every FP
+        // tree, the one forest position this int local
+        // has not had.  Same instruction multiset,
+        // size should stay 2341.
+        const unsigned int messagesInQueue =
+            s->messagesInInternalOutputQueue;
         float elapsedTime =
             (Helper0044E910() - s->connectionStartTime) * 0.001f;
         double inverseElapsedTime = 1.0 / elapsedTime;
@@ -588,8 +605,8 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // once should sink to the argument slot
         // (unlike the u64 bytesSent hoist, +26), size
         // staying 2341.
-        const unsigned int messagesInQueue =
-            s->messagesInInternalOutputQueue;
+        // B19R9: messagesInQueue declaration moved to
+        // the branch head (see there).
         // B19R8: received local stops at bits*inverse;
         // the final * 0.001 moves to the call argument
         // below (R7 helper inert, same +0x386 swap:

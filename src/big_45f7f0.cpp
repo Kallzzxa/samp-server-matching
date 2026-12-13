@@ -336,9 +336,22 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     // ranges that scoped locals did not get (obj
     // frame 0x158 vs orig 0x154, obj 2615 vs 2613;
     // R5 count alias onto packet hurt 2611->2615).
-    bool indexFound;
-    int count;
-    int size;
+    // B19R9: indexFound/count/size scoped into the
+    // ordering-heap block below (R6 top locals +
+    // R7 while(packet) + R8 CONTINUE-after-free
+    // regressed obj to 2651 vs orig 2613, frame
+    // 0x15c vs orig 0x154; the R8 label shape
+    // itself matches orig tail free ->
+    // deserialize -> jne loop-head, so it is
+    // kept).  Orig count reuses the packet slot
+    // (dec dword [esp+0x14]) and extracted shares
+    // pluginTime -- slot reuse across disjoint
+    // ranges that function-scope locals do not
+    // get; two of the three top locals apparently
+    // took own slots (+8 frame).  Scoping them to
+    // their only use block should restore frame
+    // 0x154 and pull size 2651 toward 2613.
+    // bs/ackRanges EH scopes untouched.
     unsigned int i;
     unsigned int ackedHistogramCounter;
     bool hasAcks = false;
@@ -680,6 +693,11 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
                 // to orig dec dword [esp+0x14]/jnz countdown
                 // in the packet slot via disjoint-range reuse.
                 if (heap) {
+                    // B19R9: scoped heap-loop locals
+                    // (see top-of-function note).
+                    bool indexFound;
+                    int count;
+                    int size;
                     while (heap->m_0 > 0) {
                         if (heap->m_4)
                             heap->m_8 = heap->m_4;

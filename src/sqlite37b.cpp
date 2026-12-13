@@ -226,20 +226,29 @@ struct CUnk0040DA70 {
 // plain local t once and switches on t; anchor
 // passes its token local.  COORDINATOR units.csv:
 // samp-server,0x0040da70,?Func0040DA70_37C@@YAHABHABEAAUCUnk0040DA70@@@Z,src/sqlite37b.cpp,
-static int Func0040DA70_37C(const int &typeRef,
+// B19R9: type by value again, buf/out stay references
+// (R8 all-reference + register copy + flat case 4 is
+// same-size 484 and cases 0-5 byte-identical; the only
+// diff is the type home: obj push ebx/push edi/mov
+// edi,[eax] (reference deref) vs orig push ebx/mov
+// ebx,eax/cmp ebx,11/push edi, and case 6/7 + default
+// temps rotate off edi vs ebx). Orig type arrives as a
+// value in eax -- upstream sqlite3VdbeSerialGet takes
+// serial_type by value. The type-value/buf+out-ref mix
+// was last judged at B19R4 (508) with the old hi/lo
+// body; with the R7 x/y + R8 flat-case-4 body and the
+// register copy, value type should seat eax->ebx and
+// free edi/ebp for the case 6/7 temps. Anchor passes
+// token (int) unchanged. COORDINATOR units.csv:
+// samp-server,0x0040da70,?Func0040DA70_37C@@YAHHABEAAUCUnk0040DA70@@@Z,src/sqlite37b.cpp,
+static int Func0040DA70_37C(int typeIn,
                             const unsigned char &bufRef,
                             CUnk0040DA70 &out)
 {
     const unsigned char *buf = &bufRef;
-    // B19R8: register signed type copy (obj 492 vs
-    // orig 484: type seated edi via the reference
-    // deref, pop edi interleaved in case exits,
-    // default neg dl/sbb edx; orig ebx=type once,
-    // cmp ebx,6, add ebx,-8, neg bl, sbb ebx,ebx).
-    // A register signed copy speaks to the ebx seat
-    // and the signed flag arithmetic; default len
-    // keeps the unsigned cast for the shr.
-    register int type = typeRef;
+    // B19R8: register signed type copy (see B19R9 above;
+    // default len keeps the unsigned cast for the shr).
+    register int type = typeIn;
     // Batch 18 R3: R2 register aliases inert (508/484).
     // Drop register from the buf alias only: orig buf
     // stays in caller-saved ECX (never preserved), so a

@@ -300,6 +300,15 @@ static void *Func0040FBE0(unsigned char c)
     }
 }
 
+// B19R9: identified as SQLite freeP4 (src/sqlite/sqlite3.c,
+// P4_* switch: DbFree / freeEphemeralFunction /
+// VdbeDeleteAuxData / ValueFree / VtabUnlock /
+// VdbeProgramDelete(db,p4,1) with eax=1, esi=p4, edi=db
+// -- the sqlite TU static convention, not reproducible
+// with shaped dummies here; obj 150 vs orig 166, b
+// delivered pre-homed in esi unsaved).  No code change;
+// adoption row reported to coordinator:
+// samp-server,0x00414fb0,_freeP4,src/sqlite/sqlite3.c,/Ob1
 // ---- 0x00414fb0: eax=op, ecx=a, edx=b (static register args).
 //      Case order follows the original block order.  Callee shapes
 //      from the original call sites: 0x408130 is cdecl (b, a);
@@ -499,6 +508,16 @@ static int Func00415E40(CUnk00415E40 *p)
     }
 }
 
+// B19R9: identified as SQLite yy_destructor
+// (src/sqlite/sqlite3.c parser: case 160/194 SelectDelete,
+// 174/175 ExprDelete, 179..226 ExprListDelete, 193..
+// SrcListDelete, 211.. IdListDelete, 234/239
+// DeleteTriggerStep, 236 IdListDelete minor.b; orig
+// push ebx/esi after the byte-table load, pops/ret per
+// case, ja to bare ret -- sqlite TU static convention;
+// obj 268 vs orig 280, no callee seating).  No code
+// change; adoption row reported to coordinator:
+// samp-server,0x004177f0,_yy_destructor,src/sqlite/sqlite3.c,/Ob1
 // ---- 0x004177f0: eax=a, ecx=b, dl=op (unsigned char, static
 //      register args; jump table).  Case groups/order verified
 //      against the original jump table.  Callee shapes: 0x40fce0
@@ -664,6 +683,17 @@ done4177f0:
 }
 
 
+// B19R9: identified as SQLite openStatTable
+// (src/sqlite/sqlite3.c analyze.c: GetVdbe, FindTable(db,
+// "sqlite_stat1", aDb[iDb].zName), NestedParse CREATE
+// TABLE %Q.%s(%s) / DELETE FROM %Q.%s WHERE tbl=%Q,
+// TableLock, VdbeAddOp2 OP_Clear/OP_OpenWrite,
+// VdbeChangeP4(-1,3,P4_INT32), tail VdbeChangeP5;
+// orig eax=pParse, ebx=pParse, ebp=db, edi copy --
+// sqlite TU static convention; obj same size 268 but
+// p stack-delivered, dummy callees only eax-seated).
+// No code change; adoption row reported to coordinator:
+// samp-server,0x00420800,_openStatTable,src/sqlite/sqlite3.c,/Ob1
 // ---- 0x00420800: eax=this (static register arg), 6 stack args,
 //      SQLite NestedParse family (CREATE TABLE / DELETE FROM
 //      strings).  Callee shapes from the original call sites:
@@ -1460,10 +1490,25 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
         *count = 0;
         return 0;
     }
+    // B19R9: register copy of count taken after the guard,
+    // used for the loop bound and the final store (R8
+    // upstream mirror obj 227 vs orig 213: count ptr
+    // reloaded from its stack slot every iteration into
+    // ebp scratch, found homed in ebx + memory copy, id
+    // store via a ebx=esi copy, xor found hoisted above
+    // the out test.  Orig homes count in ebp right after
+    // the pushes -- push ebx/ebp, ebp=count, push esi,
+    // esi=out, push edi -- found spilled to the dead
+    // count param slot, ebx scratch for *count/id dword,
+    // esi walking store, xor ebx/edi inside each branch.
+    // A named register copy declared at exactly that
+    // point should seat ebp=count and free ebx, removing
+    // the per-iteration reload + store copy, -14).
+    register unsigned short *cnt = count;
     if (out) {
         for (found = 0, index = 0; index < m_8; ++index) {
             if (m_33c[index].m_0 && m_33c[index].m_cb0 == 8) {
-                if (found < *count) {
+                if (found < *cnt) {
                     out[found] = m_33c[index].m_id;
                 }
                 ++found;
@@ -1476,7 +1521,7 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
             }
         }
     }
-    *count = (unsigned short)found;
+    *cnt = (unsigned short)found;
     return 0;
 }
 
@@ -2162,13 +2207,25 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // the id build between the tail pushes and the
         // a5..a1 pushes exactly as orig; ctor temporary
         // R4/R6 gave 172, comma form untested).
-        CId30 id;
+        // B19R9: volatile id local (R8 comma build same
+        // size 174 but the a6/a7 loads hoisted ahead of
+        // every push into edx/si, ebx shuttle, a2 fields
+        // loaded late; orig pushes a12/a11 via edi,
+        // ebx=a6, pushes a10..a8 with edx=[a2] /
+        // eax=[a2+0xc] interleaved, sub esp,8 id built
+        // in place via edi=esp, bx=a7 word late, then
+        // edi pushes a5/a4/a3, push edx/eax/a1.  Volatile
+        // destination stores cannot be hoisted ahead of
+        // the tail pushes, so the id build should stay
+        // at its argument slot in the right-to-left
+        // sequence and free edi as the push shuttle).
+        volatile CId30 id;
         return V21(*(volatile int *)&a1, ((CArg00451910 *)a2)->m_c,
                    ((CArg00451910 *)a2)->m_0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,
                    (id.m_0 = *(volatile unsigned int *)&a6,
-                    id.m_4 = *(volatile unsigned short *)&a7, id),
+                    id.m_4 = *(volatile unsigned short *)&a7, (CId30 &)id),
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,
                    *(volatile int *)&a12);
@@ -2202,12 +2259,24 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // sub esp,8 id via eax=esp, si=a7 word, then
         // eax pushes a5/a4/a3; R7 obj loaded eax=a6/
         // dx=word first with edi shuttle).
-        CId30 id;
+        // B19R9: volatile id local (R8 comma build same
+        // size 174 but the a6/a7 loads hoisted ahead of
+        // every push into edx/si, ebx shuttle, a2 fields
+        // loaded late; orig pushes a12/a11 via edi,
+        // ebx=a6, pushes a10..a8 with edx=[a2] /
+        // eax=[a2+0xc] interleaved, sub esp,8 id built
+        // in place via edi=esp, bx=a7 word late, then
+        // edi pushes a5/a4/a3, push edx/eax/a1.  Volatile
+        // destination stores cannot be hoisted ahead of
+        // the tail pushes, so the id build should stay
+        // at its argument slot in the right-to-left
+        // sequence and free edi as the push shuttle).
+        volatile CId30 id;
         return V21(*(volatile int *)&a1, 0, 0,
                    *(volatile int *)&a3, *(volatile int *)&a4,
                    *(volatile int *)&a5,
                    (id.m_0 = *(volatile unsigned int *)&a6,
-                    id.m_4 = *(volatile unsigned short *)&a7, id),
+                    id.m_4 = *(volatile unsigned short *)&a7, (CId30 &)id),
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,
                    *(volatile int *)&a12);

@@ -999,6 +999,17 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
     // Helper0040EF20/Helper004251B0 also reshaped
     // to exact upstream indexed form below (db
     // live across their calls, no cached nDb).
+    // B19R9: caller form unchanged; levers are the
+    // three sole-caller dummies below (obj 120 vs
+    // orig 116, rotation esi=db / edi=iDb / ebx=str
+    // vs orig ebx=db / esi=iDb / edi=str, copy movs
+    // ecx,esi before EF20, edi,esi before 251B0,
+    // edx,edi before both F990C arms).  EF20 gains
+    // a pDb claimant, 251B0 an aDb claimant, F990C
+    // address-takes rc: if db enters all three in
+    // ebx/ebx/stack-rc as in orig, db's priority
+    // drops to ebx here and iDb/str rotate to
+    // esi/edi, dropping the copy movs toward 116.
     register int iDb = 10;
     Helper00407E50(obj->m_44);
     if (str && *str) {
@@ -1492,7 +1503,7 @@ static __declspec(noinline) int Helper00436060(void *db,
         rc++;
     return rc;
 }
-static __declspec(noinline) void Helper0041DB50(void *pz,
+static __declspec(noinline) void Helper0041DB50(register void *pz,
                                                 void *db,
                                                 const char *fmt, ...)
 {
@@ -1573,14 +1584,31 @@ static __declspec(noinline) void Helper0041DB50(void *pz,
     // loads pz into edi overwriting db and rotates
     // to edi=db / esi=rc as in orig.  Only caller
     // is 432960.
+    // B19R9: half-dose revert of the B19R8 three-
+    // claimant form (obj collapsed 41 -> 35 vs orig
+    // 41, ebx=rc / esi=db, pz load dropped entirely;
+    // orig edi=db / esi=rc, mov edi,[esp+14] pz).
+    // pz2 copy and named z are removed again (the
+    // B19R6 z-eliminated shape that gave exact size
+    // 41 with seats swapped) and register pz is
+    // restored, but db2 stays PLAIN (not the B19R1-
+    // R7 volatile-homed copy): db2 live across the
+    // fmt call and used in both later calls is a
+    // second callee-saved claimant beside pz, so pz
+    // should no longer be the sole claimant seating
+    // esi at entry -- db2=esi / pz=edi in this dummy
+    // mirrors orig sqlite3SetString (esi=db, edi=pz)
+    // and should rotate the caller to edi=db /
+    // esi=rc with pz overwriting edi.  Plain db2 +
+    // register pz + no z is untried (R8 also had
+    // pz2+z; R6 had volatile db2).  Only caller is
+    // 432960.
     void *db2 = db;
-    void **pz2 = (void **)pz;
     va_list ap;
     va_start(ap, fmt);
     Helper00408130((void *)fmt, (void *)ap);
-    void *z = (void *)Helper0042FC30(db2);
-    Helper00408130(db2, *pz2);
-    *pz2 = z;
+    Helper00408130(db2, *(void **)pz);
+    *(void **)pz = (void *)Helper0042FC30(db2);
     va_end(ap);
 }
 static __declspec(noinline) int Helper00418B70(void *obj)
@@ -1977,15 +2005,27 @@ static __declspec(noinline) void Helper0042F990C(void *db,
                                                  const char *fmt,
                                                  ...)
 {
+    // B19R9: rc address taken and passed to a call,
+    // stored through pErr only after both calls
+    // (obj 120 vs orig 116 at 4374a0; the volatile
+    // rc parameter still entered in edx, costing
+    // mov edx,edi in both arms and add esp,8 vs
+    // orig push esi rc in both arms sharing the
+    // add esp,0xc tail).  A volatile parameter can
+    // still be register-passed to a static callee
+    // and homed inside; taking &rc in the body
+    // forces a home slot the caller must push to,
+    // so rc should travel on the stack as in orig
+    // sqlite3Error.  Only caller is 4374a0.
     va_list ap;
     void *db2 = db;
     int *pErr = db ? (int *)((char *)db + 0x14) : 0;
     va_start(ap, fmt);
     if (db2) {
-        *pErr = rc;
         if (fmt)
             Helper00408130(db2, (void *)fmt);
-        Helper00408130((void *)ap, 0);
+        Helper00408130((void *)ap, (void *)&rc);
+        *pErr = rc;
     }
     va_end(ap);
 }
@@ -2156,13 +2196,23 @@ static __declspec(noinline) int Helper0040EF20(void *db,
     // callee-saved claimant behind i, seating it
     // ebx; s stays the volatile stack parameter.
     // Only caller is 4374a0.
+    // B19R9: pDb pointer-walk claimant added to the
+    // B19R8 indexed form (obj 120 vs orig 116 at
+    // 4374a0; this dummy took db in ecx, forcing mov
+    // ecx,esi at the call site, orig ebx=db / push
+    // edi str / call).  R8 indexed form had only i
+    // as a callee-saved claimant beside db, so db
+    // entered in ecx; R6 pDb walk + cached nDb left
+    // db dead after the prologue, also ecx.  Hybrid:
+    // pDb walks (edi claimant, as in orig) while
+    // db->nDb is re-read every iteration, keeping
+    // db itself live across strcmp as the third
+    // claimant behind i/pDb, seating it ebx at
+    // entry.  Only caller is 4374a0.
     int i;
-    for (i = 0; i < ((int *)db)[1]; i++) {
-        if (*(char **)(*(char **)((char *)db + 8) +
-                       i * 16) &&
-            !strcmp(*(char **)(*(char **)((char *)db + 8) +
-                               i * 16),
-                    s))
+    char *pDb = *(char **)((char *)db + 8);
+    for (i = 0; i < ((int *)db)[1]; i++, pDb += 16) {
+        if (*(char **)pDb && !strcmp(*(char **)pDb, s))
             return i;
     }
     return -1;
@@ -2195,12 +2245,22 @@ static __declspec(noinline) int Helper004251B0(void *db,
     // iteration keeps db live across the enter/
     // checkpoint calls behind rc/i claimants,
     // seating it ebx.  Only caller is 4374a0.
+    // B19R9: aDb base-pointer claimant added to the
+    // B19R8 indexed form (obj 120 vs orig 116 at
+    // 4374a0; this dummy took db in edi, forcing mov
+    // edi,esi in the checkpoint arm, orig ebx=db /
+    // push esi iDb / call).  Claimants were rc/i/db
+    // and db seated edi; aDb live across the enter/
+    // checkpoint calls is a third claimant ahead of
+    // db (db->nDb still re-read each iteration so
+    // db stays live), seating db ebx at entry.
+    // Only caller is 4374a0.
     int rc = 0;
     int i;
+    char *aDb = *(char **)((char *)db + 8);
     for (i = 0; i < ((int *)db)[1] && rc == 0; i++) {
         if (i == idx || idx == 10) {
-            void *pBt = *(void **)(*(char **)((char *)db + 8) +
-                                   i * 16 + 4);
+            void *pBt = *(void **)(aDb + i * 16 + 4);
             if (pBt) {
                 if (Helper0041D7C0((int)pBt))
                     rc = 5;

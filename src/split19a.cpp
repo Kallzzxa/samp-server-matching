@@ -91,42 +91,46 @@ __declspec(noinline) char Helper00468C60_19(char c)
 // plain params + do-while inner is untried).
 char *Func00468C80(const char *s, const char *sub)
 {
-    // B19R8: c/first scoped inside the outer loop as
-    // register locals + orig inner pre-increment form.
-    // Dose response: named c outside the loop (R6/R7)
-    // homes c to a stack slot (obj push ecx frame slot
-    // vs orig push ebx) and seats first in BL, obj
-    // 189/190 vs orig 152; dropping c entirely (R5)
-    // overshot down to 132. Orig: c in CL and first in
-    // DL, both preserved across the visible helper
-    // calls, c dead during the inner loop (reloaded
-    // s[1] at advance), inner d=q[1]/q++ with
-    // edi=s-sub addressing. Scoping c/first per outer
-    // iteration makes their live ranges end at the
-    // advance, which is the untried structural route
-    // to CL/DL seating without a frame slot. Recheck
-    // pair kept as one expression (deferred cleanup).
+    // B19R9: NO named char locals at all -- pure deref
+    // form (R8 register c/first scoped in-loop: obj 168
+    // vs orig 152; c homed to a stack slot for byte
+    // extension, d homed likewise, inner loop rewritten
+    // to lea q+1 / edi=s+1 pointer increments with the
+    // helper(d) call first, and the recheck CSE'd
+    // against named first). Orig has no char homes:
+    // c is the cached *s load in CL (push ecx as the
+    // helper arg, upper bits dead), first is the LICM'd
+    // helper(*sub) in DL, d is the cached *q load in DL
+    // (push edx after the helper(s[q-sub]) call, bl =
+    // its result), q in ECX and edi = s-sub preserved
+    // across the visible helper, and the recheck
+    // re-calls helper(*s)/helper(*sub) (dl = first
+    // result, cmp dl,al). Writing every operand as a
+    // deref expression is the untried route to that
+    // cache seating; inner *++q test-then-compare is
+    // orig dl=q[1]/inc ecx/test dl. Expected 168 ->
+    // ~152, frame slot and push ecx prolog gone.
     if (!*s)
         return 0;
     for (;;) {
-        register char first =
-            (char)Helper00468C60_19((unsigned char)*sub);
-        register char c = *s;
-        while ((char)Helper00468C60_19(c) != first) {
-            c = *++s;
-            if (!c)
-                return 0;
+        while ((char)Helper00468C60_19(*s) !=
+               (char)Helper00468C60_19((unsigned char)*sub)) {
+            s++;
+            if (!*s)
+                break;
         }
+        if (!*s)
+            return 0;
         if ((char)Helper00468C60_19((unsigned char)*s) ==
             (char)Helper00468C60_19((unsigned char)*sub)) {
             const char *q = sub;
-            char d;
-            while ((d = q[1], q++, d) &&
-                   (char)Helper00468C60_19(
-                       (unsigned char)s[q - sub]) ==
-                       (char)Helper00468C60_19(d)) {
+            while (*++q) {
+                if ((char)Helper00468C60_19(
+                        (unsigned char)s[q - sub]) !=
+                    (char)Helper00468C60_19(*q))
+                    break;
             }
-            if (!d)
+            if (!*q)
                 return (char *)s;
         }
         s++;
@@ -258,22 +262,27 @@ CObj004910C0 *CTree004910C0::Wrap(int a, int b, int c,
     // construct/deallocate members is the untried
     // upstream form; expected main 107 -> 114,
     // funclet delete+rethrow unchanged.
-    CObj004910C0 *p = m_alloc.allocate(1);
+    // B19R9: plain new-expression inside the try
+    // (allocate+construct R6/R7/R8 all main 107 vs
+    // orig 114, handler counted in parent = 129:
+    // missing temp2 store [ebp-0x18]=esi, EH state
+    // byte 0->1 before the null-test je, and frame
+    // 0x8 vs orig 0xc). Orig's temp2 + state1 +
+    // test-esi-then-state1 order is exactly the
+    // compiler-generated new-expression EH (cleanup
+    // temp armed at state 1 for the ctor), which
+    // placement construction never emits; temp1
+    // [ebp-0x14] + state 0 + delete(temp1)+rethrow
+    // handler is the outer try/catch. Plain new
+    // alone (R2, member) was 110 = this shape minus
+    // the ebx/edi saves the try/catch form already
+    // produces. p left uninitialised: orig has no
+    // zeroing store before the allocation. Expected
+    // main 107 -> 114; handler shape unchanged.
+    CObj004910C0 *p;
     try {
-        m_alloc.construct(p, a, b, c, d, e);
+        p = new CObj004910C0(a, b, c, d, e);
     } catch (...) {
-        // B19R7: half-dose -- construct member kept
-        // (its p parameter copy is orig's second temp
-        // [ebp-0x18] and its placement-construction
-        // scope the EH state byte 0->1 before the
-        // ctor), but catch deletes directly again.
-        // Full construct+deallocate R6 overshot to
-        // 129 vs orig 114 (same as R4 deallocate);
-        // direct placement + direct delete R5 was
-        // 107. Deallocate in the catch materialises
-        // this/m_alloc in the handler, which orig's
-        // ebx/edi saves-but-unused say it does not.
-        // Expected 129 -> ~114.
         operator delete(p);
         throw;
     }
@@ -468,6 +477,29 @@ struct CUnk0049B060 : CUnk0049B000 {
         // free, the EH state -1 reset (8 bytes +
         // 1 = whole 153 vs 144 gap) should be dead.
         // Store order m_4 (m_2c) then m_0 (m_28).
+        // B19R9: forceinline throw() pair ctor again,
+        // mem-initialised below, but now paired with
+        // the R8 full nothrow-dtor hierarchy (temp +
+        // base + derived throw()). R8 alone: obj 152
+        // vs orig 144, exactly the EH state -1 store
+        // (8 bytes) before the temp-free jb, plus
+        // m_28/vptr/m_2c store order. Forceinline
+        // throw() pair was only paired with a plain
+        // temp dtor (R6, 153) or plain base/derived
+        // dtors (R4, 152); POD pair + body stores was
+        // only paired with nothrow temp (R5) or the
+        // R8 hierarchy. A nothrow forceinline member
+        // construction after the temp scope needs no
+        // EH state transition, so the -1 reset should
+        // finally be dead and the pair body stores
+        // m_4-then-m_0 + vptr last match orig order.
+        // Expected 152 -> 144. EH risk: credited
+        // funclet 0x4b1ca0 (temp cleanup) state map.
+        __forceinline CPair0049B060(int a, int b) throw()
+        {
+            m_4 = b;
+            m_0 = a;
+        }
     } m_28;
     // B19R3: ctor defined inline in the class
     // (noinline outlined definition + throw() pair
@@ -503,9 +535,7 @@ __declspec(noinline) CUnk0049B060::~CUnk0049B060() throw()
 // emitted by VC7.1 (MISSING SYM in CI 49044350291,
 // no use in TU); back to outlined definition.
 __declspec(noinline) CUnk0049B060::CUnk0049B060(int a, int b)
-    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe))
+    : CUnk0049B000(CStrExc19(g_sz004C0224, 0xe)), m_28(a, b)
 {
-    // B19R7: POD pair stores in body (see pair above).
-    m_28.m_4 = b;
-    m_28.m_0 = a;
+    // B19R9: pair mem-init (see pair above); body empty.
 }

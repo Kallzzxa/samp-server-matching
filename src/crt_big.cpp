@@ -292,6 +292,20 @@ extern __declspec(dllimport) int __stdcall Import004B2170CB(
 // sites); a plain cp promotes to a register and
 // drops that push-from-slot shape.  extern "C"
 // symbol unchanged.
+// B19R9: len2 plain, len1 stays volatile (the pair
+// has been volatile together since B18R9; orig is
+// asymmetric: len1 cmp/push from its home slot
+// [ebp+0x14], but len2 is cached in EAX -- mov
+// eax,[ebp+0x1c] / cmp eax,edi / push eax at the
+// strncnt, cmp eax,edi and cmp [ebp+0x14],eax in
+// the empty-string tests, cmp eax,esi for len2>1).
+// A volatile len2 forbids that cache (obj cmp/push
+// [ebp+0x1c] at every site).  Plain len2 should
+// claim EAX across the dispatch as orig and align
+// the empty-string block shape.  extern "C" symbol
+// unchanged.  Combined with the B19R9 volatile-pw2
+// revert below (known 895 baseline), len2 is the
+// only new variable this round.
 // B19R3: volatile src2 parameter (dose tuning by
 // symmetry: B18R12 volatile src1 overshot obj
 // 895 -> 902 vs orig 900, +7; B19R1 volatile
@@ -307,7 +321,7 @@ extern "C" int __crtCompareStringA(volatile int locale,
                                    const char *src1,
                                    volatile int len1,
                                    const char *volatile src2,
-                                   volatile int len2,
+                                   int len2,
                                    volatile int cp)
 {
     // Round 8 explicit zero-before-one was inert (892 vs
@@ -355,11 +369,19 @@ extern "C" int __crtCompareStringA(volatile int locale,
     // across those calls and drop the push-from-slot
     // shape (+2/site).  Bounded: wide arm only.
     // Expected obj 895 -> ~900.
+    // B19R9: volatile pw2 REVERTED -- dose overshot
+    // hard: obj 895 -> 911 vs orig 900, SEH frame
+    // 0x40 -> 0x44 (extra slot, reload at every pw2
+    // site; orig pw2 is EDI-cached with a slot store,
+    // test edi,edi / push edi, not slot-only).  Plain
+    // pw2 restores the R7 895 baseline and frame;
+    // the new variable this round is plain len2
+    // (see signature comment).
     // B18R2: declarations in reverse orig slot order
     // (pw1 [ebp-0x34], converted2 -0x38, alloc1 -0x3c,
     // result -0x40, alloc2 -0x44, wlen1 -0x48, wlen2
     // -0x4c, pw2 -0x50; converted1 is edi, no slot).
-    unsigned short *volatile pw2;
+    unsigned short *pw2;
     int wlen2;
     int wlen1;
     // B18R14: volatile alloc2 (smaller dose toward

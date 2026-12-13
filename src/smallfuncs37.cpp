@@ -92,6 +92,13 @@ static int Func00403AA0(int addr, char type, char sign, void *amx, int width)
     // lea edx,[ecx-25] full '%'..'x' table; R5 int copy gave
     // compressed c..x table, -62 = byte-table span). '%' twin
     // arm below keeps min-case entry distinct from default.
+    // B19R9: no code change -- R8 obj code+tables are byte-
+    // identical to orig for the first 652 bytes (relocs
+    // aside); obj +4 is the byte-index table tail for
+    // 'u'..'x' (06 06 06 05) at +0x28c, and the next orig
+    // function starts at +0x290 (0x403d30). Inventoried orig
+    // size 652 cuts the table 4 bytes short; coordinator
+    // size fix, not a code lever.
     switch (type) {
     case 'c':
         Helper00403100_37A(amx, addr, (int **)&phys);
@@ -201,9 +208,12 @@ int Func00403E00(void *amx, int *cells, int *volatile params,
     // B19R8: count/state struct slot pair (orig count slot
     // reload/store at printvalue + max check, state slot imm
     // zero store; plain pair held registers, obj +16)
-    struct { int count; int state; } cs;
+    // B19R9: half-dose -- count struct slot only, state plain
+    // (address-taken state slots anyway; R8 pair overshot
+    // +16 -> -13 with an ebp frame orig does not have)
+    struct { int count; } cs;
 #define count cs.count
-#define state cs.state
+    int state;
     count = 0;
     state = 0;
     // B19R3: p/i scoped to no-params branch (orig esi=cells
@@ -401,12 +411,17 @@ static int Func00404EF0(int *dstIn, void *fIn,
             c = -c;
         if (utf8) {
             if (pending > 0 && (c & 0xc0) == 0x80) {
-                dst[index] = (dst[index] << 6) | (c & 0x3f);
+                // B19R9: named v for combined cell (orig or
+                // eax,edx then cmp eax,minVal / cmp eax,0xd800
+                // short forms; R8 dst[index] rereads seated
+                // value in ecx, cmp ecx,imm32 long forms, +5)
+                int v = dst[index] =
+                    (dst[index] << 6) | (c & 0x3f);
                 if (--pending == 0) {
-                    if (dst[index] < minVal)
+                    if (v < minVal)
                         utf8 = 0;
-                    if ((dst[index] >= 0xd800 && dst[index] <= 0xdfff) ||
-                        dst[index] == 0xfffe || dst[index] == 0xffff)
+                    if ((v >= 0xd800 && v <= 0xdfff) ||
+                        v == 0xfffe || v == 0xffff)
                         utf8 = 0;
                     index++;
                 }
@@ -690,19 +705,28 @@ static int Func00405F6037B(int *src, int *dst, int offset,
     // entry, shift in ecx, slots store-only). Dose reverted
     // to R3 plain-struct form (+2 then) plus unsigned >>2.
 {
+    // B19R9: param aliases consumed in orig register order
+    // src/dst/offset (orig eax=src->esi, ecx=dst->edi,
+    // edx=offset, ebp=length; obj convention flipped to
+    // eax=offset, ecx=dst, edx=src because offset is the
+    // mutated long-lived param). Aliases make each param a
+    // single entry copy in that order. Callers are the
+    // matched natives whose setup already matches orig.
+    int *s = src;
+    int *d = dst;
+    int o = offset;
     int len = length; // B19R7: ebp=length entry load
+#define src s
+#define dst d
+#define offset o
 #define length len
-    // B18R2: decl order rem/count/shift/shift2 = orig slot order.
-    struct { int rem; } rm;
-#define rem rm.rem
-    // B19R8: shift/shift2 in separate struct slots (orig
-    // frame sub c with rem/shift/shift2 three slots, shift
-    // pair reloads in loop; joint struct overlaid a slot,
-    // obj sub 8, +2)
-    struct { int shift; } sh;
-    struct { int shift2; } sh2;
-#define shift sh.shift
-#define shift2 sh2.shift2
+    // B19R9: rem/shift/shift2 as one 3-slot array (orig
+    // frame sub c, three slots rem/shift/shift2 ascending;
+    // R8 separate structs still overlaid to sub 8, obj +2)
+    int slots37B[3];
+#define rem slots37B[0]
+#define shift slots37B[1]
+#define shift2 slots37B[2]
     int *cell;
     int mask;
     int keep;
@@ -784,6 +808,9 @@ static int Func00405F6037B(int *src, int *dst, int offset,
 #undef shift
 #undef shift2
 #undef rem
+#undef src // B19R9: alias macros end with the function
+#undef dst
+#undef offset
 
 // ---- 0x004063a0 (313 bytes): strcat native. params[1] = dest,
 // params[2] = src, params[3] = maxlength (cells). Returns the
@@ -918,8 +945,13 @@ int Func004066C037B(void *amx, CUnk004066C0 *params)
     if (Helper004061C037B(amx, endAddr))
         return Helper004030F037B(amx, 10);
     if ((unsigned int)*src > 0xffffff) {
-        int start = params->m_c;
+        // B19R9: done zeroed before start load (orig xor edi
+        // after mov ebx,[esi+c], done=edi, ptr temp=esi; obj
+        // same-size esi/edi swap only, done reused dead
+        // params esi). Zeroing while params live should seat
+        // done in edi and the packedptr temp in esi.
         int done = 0;
+        int start = params->m_c;
         for (; start & 3;) { // B18R13: single test loop form (shrink +1)
             if (count <= 1)
                 break;
@@ -1267,9 +1299,13 @@ static void Helper0040EB30_37C(void *parse, int n, int reg); // B18R3: orig eax=
 // pParse->nTab++ single expr, addr = 1 + AddOp2, case order
 // Table/Set/Mem/default; volatile params + struct slots
 // R4/R5 inert -16, frame sub 24 vs orig 28). Row reported.
-void Func0041C290_37C(CUnk0041C290 *parse, CSelect37C *sel, void *v,
+void Func0041C290_37C(CUnk0041C290 *parse, CSelect37C *sel, void *vIn,
                       int nColumn, CDest37C *dest)
 {
+    // B19R9: v alias declared first (orig ebp=v, esi=sel,
+    // addrBreak/addrContinue frame slots; obj esi=v,
+    // edi=addrBreak, ebp=order, obj -32)
+    void *v = vIn;
     int addrBreak = Helper00414E90_37C(v);
     int addrContinue = Helper00414E90_37C(v);
     struct { int addr; } as; // B19R7: addr slot (orig frame
@@ -1600,6 +1636,12 @@ static int Func0041C8B0_37D(int regPrev, CParse37D *pParseIn,
     int iContinue;
     int addr;
     pParse = pParseIn;
+    // B19R9: pIn register alias (orig ebx=pIn, esi=regPrev,
+    // ebp=v; obj ebx=pParse, edi=regPrev, pIn arg-slot
+    // reloads per use, obj +24). Alias copy after v/pParse
+    // setup so pIn claims the next saved register.
+    CDest37D *pInAlias = pIn;
+#define pIn pInAlias
     // B19R2: r1/r2 case-local decls (hoisted pair shrink +8 test)
     // B19R8: (v decl-init above replaces separate assign)
     // B19R3: pIn->m_c inline at each site (orig reloads eax=
@@ -1666,6 +1708,7 @@ static int Func0041C8B0_37D(int regPrev, CParse37D *pParseIn,
     return addr;
 }
 #undef pParse
+#undef pIn // B19R9: alias macro ends with the function
 
 // ---- 0x00421f10 selectInnerLoop ----
 void Func00421F10_37D(CParse37D *pParse, CSelect37D *p,
@@ -1680,8 +1723,13 @@ void Func00421F10_37D(CParse37D *pParse, CSelect37D *p,
     // volatile params R3-R5 plateau -9). Row reported.
     void *v = pParse->m_c;
     int i;
-    int hasDistinct;
-    int regResult;
+    // B19R9: hasDistinct/regResult struct slot pair (orig
+    // frame sub 14, hasDistinct slot store setge, regResult
+    // slot reloads, ebx=eDest, edi=v; obj sub 10, plain
+    // pair held registers, ebx=pParse, esi=v, obj -33)
+    struct { int hasDistinct; int regResult; } hr;
+#define hasDistinct hr.hasDistinct
+#define regResult hr.regResult
     // B19R8: eDest/iParm struct slot pair (orig both loaded
     // before v test and stored to frame slots, frame sub 14;
     // R6 plain decl-init pair; retry after mangling fix)
@@ -1793,6 +1841,8 @@ void Func00421F10_37D(CParse37D *pParse, CSelect37D *p,
 }
 #undef eDest
 #undef iParm
+#undef hasDistinct // B19R9: slot macros end with the function
+#undef regResult
 
 // ---- 0x00422ea0 sqlite3_config (variadic, plain cdecl) ----
 int Func00422EA0_37D(int op, ...)
@@ -1876,12 +1926,15 @@ int Func00422EA0_37D(int op, ...)
 // +24, frame sub 10 vs orig 18). Row reported.
 int Func00424790_37D(CWalker37D *pWalker, CExpr37D *pExpr)
 {
-    CNameCtx37D *pNC;
     // B19R7: pParse struct slot (orig frame sub 18, pParse
     // slot [esp+c] + edi temp, ebp=pNC, esi=pExpr; plain
     // pair gave sub 14, ebx=pNC, ebp=pExpr, esi=pParse, -16)
+    // B19R9: pParse slot declared before pNC (obj ebx=pNC,
+    // ebp=pExpr, esi=pParse, edi=db, obj -24; orig ebp=pNC,
+    // esi=pExpr, edi=db, pParse slot only)
     struct { CParse37D *pParse; } ps;
 #define pParse ps.pParse
+    CNameCtx37D *pNC;
     pNC = pWalker->m_c;
     pParse = pNC->m_0;
     // B19R8: db named local (orig edi=pParse->db loaded and
@@ -2016,8 +2069,11 @@ void Func00434EF0_37D(CParse37D *pParse, CExpr37D *pExpr, int dest,
     // zero after push ecx,ebx,edi = arg1 slot; R6 pExpr alias
     // zeroed pExpr then if(!pExpr) proved body dead, obj=ret).
     // pp register copy taken before the zero store.
+    // B19R9: v declared before pp (orig ebx=pp, edi=v,
+    // esi=pExpr, ebp=op, push ecx slot; obj sub esp,8,
+    // ebp=v, edi=pExpr, esi=op)
+    void *v = pParse->m_c;
     CParse37D *pp = pParse;
-    void *v = pp->m_c;
     int op = 0;
     int regFree1 = 0;
     int &regFree2 = *(int *)&pParse;
@@ -2199,8 +2255,10 @@ void Func004351C0_37E(CParse37E *pParse, CExpr37E *pExpr, int dest,
     // B19R7: regFree2 aliases pParse arg slot (orig [esp+10]
     // zero = arg1 slot; R6 pExpr alias + if(!pExpr) collapsed
     // body to a lone ret). pp copy taken before zero store.
+    // B19R9: v declared before pp (orig ebx=pp, edi=v,
+    // ebp=op; obj edi=pp, ebx=v, edx=op, obj -4)
+    void *v = pParse->m_c;
     CParse37E *pp = pParse;
-    void *v = pp->m_c;
     int op = 0;
     int regFree1 = 0;
     int &regFree2 = *(int *)&pParse;
@@ -2622,9 +2680,11 @@ void CUnk004519C0::Method(char *nameIn, int timeout)
     // ebp=mutex add ebp,394 + slot [esp+14], edi=i, ebp=cur
     // in loop; R2 mutex struct slot seated esi=mutex,
     // ebp=i, edi=cur). B18R14 cur walk / vec[i] stores kept.
+    // B19R9: i declared before cur (orig edi=i, ebp=cur in
+    // loop, mutex ebp+slot; obj ebp=i, edi=cur, esi=mutex)
+    unsigned int i;
     CElem37E **cur;
     CElem37E **vec;
-    unsigned int i;
     unsigned int count;
     CMutex37E *mutex;
     volatile int tick; // B18R6: orig tick slot loads
@@ -2642,8 +2702,13 @@ void CUnk004519C0::Method(char *nameIn, int timeout)
     // B19R8: uchar casts + sizeof struct combined (each alone
     // R6/R7 still cmpsw ecx=5, obj +4, prefix +0x1a mov ecx
     // vs orig mov edi,global/mov esi,ebx/mov ecx,10/repe cmpsb)
+    // B19R9: size via named variable (constant 10 lets the
+    // intrinsic pick cmpsw ecx=5; orig ecx=10/cmpsb is the
+    // variable-size memcmp shape). Expected -4 and edi/esi
+    // setup order as orig.
+    unsigned int exemptLen = sizeof(CExempt37E);
     if (!memcmp((unsigned char *)name, (unsigned char *)g_sz004BAA98,
-                sizeof(CExempt37E)))
+                exemptLen))
         return;
     if (!name || !*name)
         return;
@@ -2793,38 +2858,45 @@ static __declspec(noinline) int Helper00403D30_37A(int *state, char *sign,
                                                    int *width, int *prec,
                                                    int ch, char *fill)
 {
-    // B19R7: state deref first (ecx), sign/width/prec live
-    // across the shape call (ebx/edi/esi), ch/fill stack tail
-    // used last. B18R4 shape via globals kept for the switch.
+    // B19R9: upstream formatstate body shape (switch(*state)
+    // first, sign/fill/width/prec stores inside cases, no
+    // shape call; R7 dummy called Helper004039B0(sign,
+    // *width+*prec) first, so caller pushed sign/width/prec/
+    // fill, add esp,10. Orig ecx=&state, ebx=&sign,
+    // edi=&width, esi=&prec, stack ch,&fill, add esp,8).
+    // Sole caller 0x403e00.
     char c = (char)ch;
-    Helper004039B0_37A(sign, *width + *prec);
     switch (*state) {
     case 0:
         if (c != '%')
             return -1;
         *state = 1;
-        *fill = 0;
-        *sign = '.';
+        *sign = 0;
+        *fill = ' ';
         *width = 0;
         *prec = 3;
         return 0;
     case 1:
-        if (c == '+' || c == ' ') {
-            *fill = ' ';
+        if (c == '+' || c == '-') {
+            *sign = c;
             return 0;
         }
-        if (c >= '0' && c <= '9') {
+        if (c == '0') {
+            *fill = c;
+            return 0;
+        }
+        if (c >= '1' && c <= '9') {
             *width = c - '0';
             *state = 2;
             return 0;
         }
+        return 1;
     case 2:
         if (c >= '0' && c <= '9') {
             *width = *width * 10 + (c - '0');
             return 0;
         }
         if (c == '.' || c == ',') {
-            *sign = c;
             *prec = 0;
             *state = 3;
             return 0;
@@ -3010,10 +3082,14 @@ static __declspec(noinline) int Helper00414E70_37C(int a, int b, int op,
 static __declspec(noinline) int AddOp2C290(int a, int b, int op)
 { // B19R7: a first/returned (eax), b next (ecx), op last
   // (edx); shape via global, no stack tail.
-    int r = a;
+  // B19R9: consume a+b+op before the shape deref (b/op used
+  // after it made them callee-saved in the dummy, so the
+  // caller seated them in esi/edi instead of ecx/edx).
+  // Sole caller 0x41c290.
+    int r = a + b + op;
     if (r)
         r += ((int *)g_HelperAmx37A)[3];
-    return r + b + op;
+    return r;
 }
 static __declspec(noinline) int Helper00414E50_37C(int a, int op, ...)
 {
@@ -3065,37 +3141,49 @@ static __declspec(noinline) int VdbeAddOp137D(int p1, int op, ...)
     // B19R7: p1 returned/derefed first, op consumed last
     // (orig eax=p1, ecx=op at 41c8b0 sites; symmetric p1+op
     // seated eax=op, ecx=p1). Callers: 41c8b0 + 421f10 only.
-    int r = p1;
+    // B19R9: consume p1+op before the shape call (op used
+    // after it made op callee-saved in the dummy: caller
+    // mov esi,27 instead of orig mov ecx,27; p1 stays the
+    // returned/first value via r seeding order p1 first).
+    int r = p1 + op;
     if (r)
         r += AddOp3Shape37((void *)&r);
-    return r + op;
+    return r;
 }
 static __declspec(noinline) int VdbeAddOp237D(int p2, int p1, int op,
                                               ...)
 {
     // B18R5: p2/p1/op first (eax/ecx/edx), v stack tail.
+    // B19R9: twin 37E AddOp2 body (return r, not p2: p2 used
+    // after the shape call made it callee-saved in dummy).
+    // Sole caller 0x434ef0.
     int r = p2 + p1 + op;
     if (r)
         r += AddOp3Shape37((void *)&r);
-    return p2;
+    return r;
 }
 static __declspec(noinline) int VdbeAddOp2C8B0(int p2, int p1, int op,
                                                void *v)
 { // B19R7: p2 first/returned, p1 next, op last (orig
   // eax=p2, ecx=p1, edx=op; symmetric sum seated eax=p1,
   // ecx=p2, push op). Sole caller 41c8b0. v stack tail.
-    int r = p2;
+  // B19R9: consume p2+p1+op before the shape deref (p1/op
+  // used after it made them callee-saved in the dummy).
+    int r = p2 + p1 + op;
     if (r)
         r += ((int *)g_HelperAmx37A)[3] + (v != 0);
-    return r + p1 + op;
+    return r;
 }
 static __declspec(noinline) int VdbeAddOp2F10(int p2, int p1, int op,
                                               void *v)
 { // B18R6: plain clone, v deref last, no shape call
+  // B19R9: return r, not p2 (p2 after deref = callee-saved
+  // in dummy, caller seated p2 in a saved register).
+  // Sole caller 0x421f10.
     int r = p2 + p1 + op;
     if (r)
         r += ((int *)v)[0xc / 4];
-    return p2;
+    return r;
 }
 static __declspec(noinline) int VdbeAddOp337D(void *v, ...)
 {
@@ -3203,7 +3291,11 @@ static __declspec(noinline) void ExprCachePop37D(CParse37D *pParse, int n)
 static __declspec(noinline) void CodeCompare37D(CExpr37D *pRight,
                                                 CExpr37D *pLeft, ...)
 {
-    pLeft->m_2 = (unsigned short)(pLeft->m_2 + pRight->m_0);
+    // B19R9: twin 37E codeCompare body (int field store;
+    // ushort m_2 store seated pLeft/pRight differently in
+    // the 0x434ef0 caller, obj +16 vs twin -4).
+    // Sole caller 0x434ef0.
+    pLeft->m_4 += pRight->m_0;
 }
 static __declspec(noinline) void ExprCodeBetween37D(CExpr37D *pExpr,
                                                     CParse37D *pParse, ...)
@@ -3337,11 +3429,15 @@ static __declspec(noinline) int AuthCheck37D(CParse37D *pParse, ...)
 // B18R5: ExprCodeTemp implicit pParse (ebx) + stack pExpr,&reg.
 static __declspec(noinline) int ExprCodeTemp37D(CParse37D *pParse, ...)
 {
-    ExprCacheClear37D(pParse);
+    // B19R9: twin 37E ExprCodeTemp body (CachePush shape
+    // twice + m_c deref; ExprCacheClear x2 body seated
+    // pParse/op differently in 0x434ef0, obj +16 vs twin
+    // -4). Sole caller 0x434ef0.
+    ExprCachePush37D(pParse);
     if (pParse->m_c)
-        ((int *)pParse->m_c)[0xc / 4] += pParse->m_40;
-    ExprCacheClear37D(pParse);
-    return pParse->m_40;
+        ((int *)pParse->m_c)[0xc / 4] += 1;
+    ExprCachePush37D(pParse);
+    return ((int *)pParse)[0x54 / 4];
 }
 static __declspec(noinline) int Helper00415D80_37E(CParse37E *pParse, ...)
 {

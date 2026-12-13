@@ -485,6 +485,13 @@ struct CNode0040FDA0 {
 extern "C" void _ReadWriteBarrier(void);
 #pragma intrinsic(_ReadWriteBarrier)
 
+// B19R9: shaped forceinline touch helper for
+// Walk0040FDA0 below (see R9 note at the call).
+static __forceinline void Touch0040FDA0(CNode0040FDA0 *node)
+{
+    node->m_b2 |= 1;
+}
+
 // B19R3: register params on the R8/R12 reference-flag
 // form below (comma-member flag B19R2 obj 52 vs orig 47,
 // RMW split mov cl/or cl/mov; reference flag reached 47
@@ -657,7 +664,7 @@ void Walk0040FDA0(register CNode0040FDA0 *node,
         // [esi+2],1 / push edi / push eax / mov
         // [esi+20],di / call.  Predict 47 kept,
         // +0x10 order flips; worst case inert R3.
-        unsigned char &flag = node->m_b2;
+        // B19R9: flag reference dropped (see below).
         // B18R12: w20 store as the second call
         // argument, reference flag kept (same-size
         // diff; orig mov eax,[esi+8] / or byte ptr
@@ -712,9 +719,29 @@ void Walk0040FDA0(register CNode0040FDA0 *node,
         // push eax / mov [esi+20],di / call.
         // Barrier+named-child+statement-or is
         // untried (R6 barrier sat in a dead comma).
+        // B19R9: flag or via the shaped forceinline
+        // Touch0040FDA0 helper above, barrier and
+        // flag reference dropped (R8 barrier+named
+        // child still split the RMW: obj 52 vs orig
+        // 47, mov dl,[esi+2] / or dl,1 / push edi /
+        // mov [esi+2],dl interleaved around the
+        // pushes; every in-body or form -- member,
+        // reference, pointer, indexed, volatile,
+        // comma -- either split to 52 or, reference
+        // + inline child, reached 47 with the or
+        // ahead of mov eax,[esi+8]).  The helper's
+        // inlined body is a separate inline instance
+        // whose known-offset member or should emit
+        // whole as or byte ptr [esi+2],1 sequenced
+        // after the named child load, with no
+        // reference alias for the scheduler to
+        // interleave: orig mov eax,[esi+8] / or byte
+        // ptr [esi+2],1 / push edi / push eax / mov
+        // [esi+20],di / call.  Predict 52 -> 47;
+        // risk __forceinline not honoured under the
+        // TU /Ob0 (then a real call, +size, revert).
         CNode0040FDA0 *child = node->m_8;
-        _ReadWriteBarrier();
-        flag |= 1;
+        Touch0040FDA0(node);
         Walk0040FDA0(child, node->m_w20 = value);
         node = node->m_c;
     } while (node);
@@ -2411,14 +2438,38 @@ void Free00410150(register int *p)
         // i=esi indexed [edi+esi*4] while p=edi and
         // plain count=ebx seat by live range in
         // orig push order edi/ebx/esi.
-        int count = p[-1];
-        register int i;
+        // B19R9: plain base/count/i locals, register
+        // p kept (R8 register-i-alone exact size 66
+        // but loop strength-reduced to a pointer
+        // cursor + dec count: obj push esi / mov
+        // esi,[esp+8] / mov eax,[esi-4] / lea ebx,
+        // [esi-4] / lea edi,[eax-1], cursor loop
+        // [esi] / add esi,4 / dec edi; orig push edi
+        // / mov edi,[esp+8] / test edi / push ebx /
+        // mov ebx,[edi-4] / sub edi,4 / push esi /
+        // mov esi,1 / cmp ebx,esi / jle, loop mov
+        // eax,[edi+esi*4] / inc esi / cmp esi,ebx /
+        // jl, push edi tail).  Explicit base=p-1
+        // with body base[i] is the orig indexed
+        // shape; it was only tried with a register
+        // trio (R6, prologue regressed to an eax
+        // test copy) or base=p/base-- pre-register-p.
+        // Plain locals seat by live range in orig
+        // push order (base=edi inheriting p, count
+        // =ebx, i=esi) without a boosted claimant
+        // displacing p (R7 register count lesson)
+        // and base[i] keeps the indexed loop instead
+        // of the cursor transform.  Predict 66,
+        // orig homes; mangling unchanged.
+        int *base = p - 1;
+        int count = base[0];
+        int i;
         for (i = 1; i < count; i++) {
-            if (p[i - 1]) {
-                Helper004080D0((void *)p[i - 1]);
+            if (base[i]) {
+                Helper004080D0((void *)base[i]);
             }
         }
-        Helper004080D0((void *)(p - 1));
+        Helper004080D0((void *)base);
     }
 }
 

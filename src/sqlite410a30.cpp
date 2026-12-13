@@ -134,22 +134,19 @@ static int Func00410A30_37C(
     // stack-seated, reloads +16). Volatile z kept.
     // COORDINATOR units.csv:
     // samp-server,0x00410a30,?Func00410A30_37C@@YAHRBEPAH@Z,src/sqlite410a30.cpp,/Ob1
-    // B19R8: switch on c = *z, c reused in the quote,
-    // '[' and default arms (obj 1694 vs orig 1710;
-    // R7 plain z back from R6 volatile-z 1810, R4
-    // upstream body 1694).  Orig entry movzx
-    // esi,[ebx] / lea eax,[esi-9] switch on esi and
-    // esi stays live as the delim/'['/default char:
-    // quote arm cmp edx,esi, '[' arm mov ecx,esi,
-    // default mov al,[esi+ctype].  switch (*z) with
-    // delim = z[0] / c = z[0] / CT37C(z[0]) reloads
-    // lets the allocator drop esi and seat i/c
-    // tighter than orig (-16).  Naming c as the
-    // switch value keeps it live across the dispatch
-    // in esi as orig, +bytes toward 1710.  Mangling
-    // unchanged, no units.csv row needed.
+    // B19R9: R8 c-reuse REVERTED -- it regressed
+    // 1694 -> 1534 vs orig 1710 (z seated edx, c in
+    // eax, push esi only; naming c as switch value
+    // let the allocator drop ebx/ebp seats entirely).
+    // Back to verbatim upstream shape switch (*z) /
+    // delim = z[0] (1694, delta 16).  Primary route
+    // now adoption: this body is verbatim upstream
+    // sqlite3GetToken, report units.csv row pointing
+    // at src/sqlite/sqlite3.c (_sqlite3GetToken, /Ob1)
+    // like the R8 sqlite3FindDb adoption win; this
+    // TU stays as fallback.  Mangling unchanged.
     int i, c;
-    switch (c = *z) {
+    switch (*z) {
     case ' ': case '\t': case '\n': case '\f': case '\r':
         for (i = 1; CT37C(z[i]) & 1; i++) {}
         *token = 0x95;
@@ -249,7 +246,7 @@ static int Func00410A30_37C(
     case '`':
     case '\'':
     case '"': {
-        int delim = c; // B19R8: c is *z, see switch above
+        int delim = z[0]; // B19R9: upstream form restored
         for (i = 1; (c = z[i]) != 0; i++) {
             if (c == delim) {
                 if (z[i + 1] == delim) {
@@ -300,7 +297,7 @@ static int Func00410A30_37C(
         }
         return i;
     case '[':
-        for (i = 1; // B19R8: c already *z, see switch above
+        for (i = 1, c = z[0]; // B19R9: upstream form restored
              c != ']' && (c = z[i]) != 0;
              i++) {}
         *token = c == ']' ? 0x1a : 0x94;
@@ -363,7 +360,7 @@ static int Func00410A30_37C(
         goto identifier37C;
     default:
     identifier37C:
-        if (!(CT37C(c) & 0x46)) { // B19R8: c is *z
+        if (!(CT37C(z[0]) & 0x46)) { // B19R9: upstream form restored
             break;
         }
         for (i = 1; CT37C(z[i]) & 0x46; i++) {}
