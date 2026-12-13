@@ -1058,7 +1058,17 @@ struct CPair00482F40 {
     volatile int m_0;
     CNode00482F40 *volatile m_4;
     CPair00482F40() {}
-    CPair00482F40(int a, CNode00482F40 *b) : m_0(a), m_4(b) {}
+    // B19R10: body-assign ctor (orig lea/push &value,
+    // mov ecx,edi, then value.m_0=id / value.m_4=node
+    // stores after the push; init-list ctor hoisted the
+    // m_4 store ahead of push edx, same size, diffs at
+    // +0x71.. -- written-order body assigns should keep
+    // both stores after the push).
+    CPair00482F40(int a, CNode00482F40 *b)
+    {
+        m_0 = a;
+        m_4 = b;
+    }
 };
 
 extern void Helper004A1970(char *dst, const char *src, int size);
@@ -1069,7 +1079,12 @@ struct CUnk00482F40 {
     // after the insert call for the return; plain m_c
     // let the id local serve as the return value,
     // obj 137 vs 140 = the missing 3-byte reload).
-    volatile int m_c;
+    // B19R10: plain m_c again (see nid/id below; the
+    // explicit volatile-deref return still forces the
+    // final reload, and plain m_c lets the pair id
+    // rematerialise from m_c as orig instead of keeping
+    // nid live in a second callee-saved register).
+    int m_c;
     // Callee at 0x482a60 is a map insert returning a pair by value:
     // hidden sret pointer is stack arg1, the value pair pointer is
     // stack arg2 (its mangling in smallfuncs22 is
@@ -1139,8 +1154,15 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // node; register int nid took EAX through R6-R8 decl/
     // increment doses, diffs +0x8..+0xc -- a pointer-typed
     // register local should claim ESI, node's home).
-    register char *nid = (char *)m_c;
-    m_c = (int)++nid;
+    // B19R10: register nid = ++m_c, consumed as id below
+    // (orig mov esi,[edi+0xc]/inc esi/push 0x11b/mov
+    // [edi+0xc],esi, esi then reused for node, id later
+    // reloaded from m_c; register char* nid + separate
+    // store took EAX and stored before the push, diffs
+    // +0x8..+0xc -- a source-live id value should claim
+    // ESI at the increment while plain m_c lets the
+    // later id use rematerialise, freeing ESI for node).
+    register int nid = ++m_c;
     CNode00482F40 *node = (CNode00482F40 *)operator new(0x11b);
     Helper004A1970((char *)node, name, 0xff);
     // Round 6: value/result declared before the node stores and
@@ -1222,7 +1244,7 @@ int CUnk00482F40::Wrap(const char *name, int a, int b, int c)
     // slot, zero stores, eax=m_c, lea/push &result high
     // slot, ecx=this, value stores right before the call;
     // temp from m_c directly obj 137 vs 140).
-    int id = m_c;
+    int id = nid; /* B19R10: see nid above */
     // B19R3: named value local passed by value (orig
     // lea/push &value, ecx=this, id/node stores into the
     // value slot right before the call, m_c reload after;
@@ -1669,7 +1691,17 @@ extern CGlobal00475D30 *g_p00475D30;
 // duplicated Helper/return-1 tails, as the twin).
 int Wrap00475D30(int dummy, CArg00475D30 *p)
 {
-    if (!g_p00475D30->GetPlayer(p->m_w8)) {
+    // B19R10: register w local in the twin-copy form
+    // (orig mov dx,[esi+8]/cmp dx,1000 5-byte form,
+    // ecx=global, eax=sub, cl=m_b4, push edx at both
+    // Helper tails, obj 92 vs 98; twin form alone put
+    // w in AX, global in EDX, sub in ECX, tails merged
+    // -- register ushort w was only tried in the old
+    // steering form, here it should seat w in DX and
+    // rotate global/sub/b to ECX/EAX/CL, unmerging
+    // the duplicated tails for the missing 6 bytes).
+    register unsigned short w = p->m_w8;
+    if (!g_p00475D30->GetPlayer(w)) {
         return 0;
     }
     CSub00475D30 *sub = g_p00475D30->m_18;
@@ -1677,10 +1709,10 @@ int Wrap00475D30(int dummy, CArg00475D30 *p)
         return 0;
     }
     if (p->m_b4 >= 0x80) {
-        ((CObj00475D30 *)0)->Helper(p->m_w8);
+        ((CObj00475D30 *)0)->Helper(w);
         return 1;
     }
-    sub->m_pp[p->m_b4]->Helper(p->m_w8);
+    sub->m_pp[p->m_b4]->Helper(w);
     return 1;
 }
 
@@ -1785,11 +1817,25 @@ void *CUnk00453A50::Wrap(volatile int a, unsigned short b) /* B19R9: see decl */
     // -- a pre-call item declaration changes the loop
     // register claim set and should restore the pad).
     register CItem00453A50 *item;
-    CObj00453A50 *obj =
-        Helper(CId00453A50(a, *(volatile unsigned short *)&b), 1, 1); /* B19R9: see decl */
+    // B19R10: plain b again, volatile-deref read reverted
+    // (orig mov edx,[esp+4]=a first, push ebx/esi/edi,
+    // push 1/1, sub esp,8, mov eax,esp temp, [eax]=edx,
+    // mov dx,[esp+0x24]=b reloaded, [eax+4]=dx; R9
+    // volatile deref loaded eax=b first, esi=esp temp,
+    // obj 102 vs 103 -- plain b with volatile a was the
+    // prologue-correct form, the missing byte is the
+    // loop pad/w register below).
+    CObj00453A50 *obj = Helper(CId00453A50(a, b), 1, 1);
     if (!obj) {
         return 0;
     }
+    // B19R10: register w declared before result/best/i
+    // (orig mov dx,[ecx]/cmp dx,0xffff 4-byte form behind
+    // the 7-byte align pad; w declared after i took AX,
+    // cmp ax,0xffff 3-byte form = the missing byte, obj
+    // 102 vs 103 -- first-declared register local should
+    // claim DX, freeing the pad to its full 7 bytes).
+    register unsigned short w;
     // Batch 18 R2: i in the for-init (orig loop head carries
     // a 7-byte lea esp,[esp] align pad before the dx load;
     // separate i + for and do-while forms both came up
@@ -1845,8 +1891,7 @@ void *CUnk00453A50::Wrap(volatile int a, unsigned short b) /* B19R9: see decl */
     // took AX, cmp ax,0xffff 3-byte form = the missing
     // byte, obj 102 vs 103 through R3-R8 decl doses --
     // register hint should seat w in DX).
-    register unsigned short w;
-    for (; i < 5; i++, item++) {
+    for (; i < 5; i++, item++) { /* B19R10: w declared above */
         // B18R13: w declared inside the loop with volatile
         // a/b and no aa (orig dx=item->m_w0, cmp dx,0xffff,
         // movzx edx,dx, cmp edx,esi behind the 7-byte pad;
@@ -2018,12 +2063,33 @@ void CUnk00489B00::Wrap()
 }
 
 // 0x004909d0
+// B19R10: node holds an STL basic_string at +0xc
+// (buf/ptr at +0x10, size at +0x20, capacity at +0x24);
+// inline c_str() mirrored from the matched string units
+// in this TU (0x4903a0/0x4813a0).  Orig loads
+// ecx=size before the jb, eax=c_str(), push ecx then
+// push eax; the open-coded ternary swapped them
+// (eax=size, ecx=str), same size, diffs +0x1c.. --
+// the upstream c_str() shape should seat size in ECX
+// and the string pointer in EAX, cascading to the
+// edx copy in both return tails.
+struct CStdStr004909D0 {
+    char _pad[4];
+    char m_buf[0x10];
+    unsigned int m_14;
+    unsigned int m_18;
+    const char *c_str() const
+    {
+        if (m_18 >= 0x10) {
+            return *(const char **)m_buf;
+        }
+        return m_buf;
+    }
+};
+
 struct CStr004909D0 {
-    char _pad[0x10];
-    const char *m_10;
-    char _pad2[0x20 - 0x14];
-    int m_20;
-    unsigned int m_24;
+    char _pad[0xc];
+    CStdStr004909D0 m_str;
 };
 
 struct CArg004909D0 {
@@ -2238,13 +2304,10 @@ CIter004909D0 CUnk004909D0::Wrap(CArg004909D0 *p)
     CStr004909D0 *node = self->Helper(pp);
     CIter004909D0 it(node);
     return (node == (CStr004909D0 *)self->m_4 ||
-            pp->Helper2(0, pp->m_14,
-                        node->m_24 >= 0x10
-                            ? node->m_10
-                            : (const char *)node + 0x10,
-                        node->m_20) < 0)
+            pp->Helper2(0, pp->m_14, node->m_str.c_str(),
+                        node->m_str.m_14) < 0)
                ? CIter004909D0(self->m_4)
-               : it;
+               : it; /* B19R10: c_str shape above */
 }
 
 // 0x00409750
@@ -2734,12 +2797,24 @@ struct CNode0040C470 {
 
 struct CArg0040C470 {
     CNode0040C470 *m_0;
+    // B19R10: user copy ctor on the by-value arg (orig
+    // ecx=this kept throughout, node arg in the first
+    // stack slot, plain ret caller cleanup, tails
+    // reload arg.m_0; variadic-member form put this on
+    // the stack too, obj 108 vs 109 fully rotated --
+    // a UDT arg with a copy ctor forces caller cleanup
+    // under thiscall in VC7.1, giving ecx=this + stack
+    // arg + plain ret without the ellipsis; mangling
+    // becomes ?Insert@CUnk0040C470@@QAEXUCArg0040C470@@@Z
+    // (coordinator units.csv row in report)).
+    CArg0040C470() {}
+    CArg0040C470(const CArg0040C470 &o) : m_0(o.m_0) {}
 };
 
 struct CUnk0040C470 {
     int m_0;
     CNode0040C470 *m_pp[1];
-    void Insert(CArg0040C470 arg, ...);
+    void Insert(CArg0040C470 arg); /* B19R10: see above */
 };
 
 // Orig: self in ECX, struct arg on the stack, plain ret (caller
@@ -2762,7 +2837,7 @@ struct CUnk0040C470 {
 // member cleaned the arg itself, ret 4 = exactly the +2
 // obj delta).  Mangling becomes
 // ?Insert@CUnk0040C470@@QAAXUCArg0040C470@@ZZ (coordinator).
-void CUnk0040C470::Insert(CArg0040C470 arg, ...)
+void CUnk0040C470::Insert(CArg0040C470 arg) /* B19R10: see decl */
 {
     // Batch 18 R2: no node local (orig esi=arg.m_0, eax=m_0
     // loaded before ebx=key, arg reloaded from its stack
@@ -3999,6 +4074,17 @@ struct CArg004A6AFB {
 // tail back to it).
 int Wrap004A6AFB(volatile int a, unsigned char b)
 {
+    // B19R10: stores tail gotos a fail label placed
+    // after the dosmaperr call (orig cmp eax,-1/jne
+    // test block, fallthrough dosmaperr + or eax,-1/ret
+    // inline, stores jmp back to or eax,-1, xor
+    // return-0 last; R9 negated-if form sank the
+    // dosmaperr block to the end, je at +0xd, same
+    // size -- an explicit goto to the shared return
+    // past dosmaperr should pin that block inline in
+    // source order; in-branch fail label R8 was inside
+    // the guard-twin form, this label sits after the
+    // call in the negated-if form).
     int result = Import004A6AFB(a);
     if (result != -1) {
         if (!(((unsigned char)result & 1) && (b & 2))) {
@@ -4008,9 +4094,10 @@ int Wrap004A6AFB(volatile int a, unsigned char b)
         *p = 13;
         p = Helper004A5FA4();
         *p = 5;
-        return -1;
+        goto fail;
     }
     Helper004A5FAD(Import004A6AFC());
+fail:
     return -1;
 }
 

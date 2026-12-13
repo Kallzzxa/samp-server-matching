@@ -868,6 +868,12 @@ success:
     return 0;
 }
 
+// B19R10: identified as SQLite static assemblePage
+// (MemPage hdrOffset+5/cellOffset+0xc/nFree+0xe/nCell+0x10/
+// pBt+0x3c/aData+0x40, BtShared usableSize+0x18; neighbours
+// _sqlite3BtreeDataFetch 0x40cf00 / _sqlite3BtreeGetMeta
+// 0x40cff0 both adopted /Ob1).  Adoption row proposed in
+// report; local shape below left untouched as fallback.
 // 0x0040cf30 (pack entries with big-endian offset table)
 struct CInner0040CF30 {
     char _pad[0x18];
@@ -1354,7 +1360,19 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // [esp+0x10] around the rep-movs, node=ebx --
     // register hint may flip the seats and drop the
     // lea esp pads).  Predict -3 toward orig 228.
-    int remaining = len;
+    // B19R10: register remaining in the R8 combo below
+    // (R9 offLo/offHi register locals regressed obj
+    // 224 -> 265 vs orig 228, reverted next; R8 seats
+    // node=eax/remaining=ebx/offset ebp+edi/rem=esi
+    // through the walk, mov edi,edi pad; orig node=ebx,
+    // remaining=edi homed [esp+0x10], offset ebp/esi,
+    // rem=esi only after the join modulo, lea ecx pad).
+    // Register remaining was only tried pre-R8-combo
+    // (inert at 231 hoisted); with dest2 plain local +
+    // hoisted rem + plain avail it may claim edi and
+    // rotate node->ebx, freeing esi for offset-hi.
+    // Predict -41 back to ~224, possibly -45 to 228.
+    register int remaining = len;
     // Batch 18 R3: dest2 aliases dest's own slot (orig
     // dest homed/updated in [esp+0x1c] = dest slot,
     // len reloaded at tail for offset+len; R2 aliasing
@@ -1436,24 +1454,12 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // ebp/esi through the walk.  Predict -5 to 228.
     char *dest2 = dest; // B19R8: see dest note above
     int rem = (int)(offset % 0x3fc); // B19R8: hoisted, single __allrem site
-    // B19R9: offset lo/hi reloaded into register
-    // locals AFTER the hoisted modulo (R8 obj 224
-    // vs orig 228: node=eax, remaining=ebx, offset
-    // ebp/edi, rem=esi live through the walk, mov
-    // edi,edi pad; orig node=ebx, remaining=edi
-    // homed, offset ebp/esi through the walk, rem
-    // =esi only after the join modulo, lea ecx
-    // pad).  Join modulo tail-duplicates (+17,
-    // proven), so keep the hoist but re-materialise
-    // lo/hi as register locals: hi claims esi,
-    // evicting plain rem to its home slot during
-    // the walk (reload at copy loop = missing
-    // bytes), node/remaining rotate to ebx/edi.
-    // Predict +4 toward orig 228, seats flip.
-    register int offLo = (int)offset;
-    register int offHi = (int)(offset >> 32);
-    if (*(int *)&p->m_18 == offLo &&
-        *((int *)&p->m_18 + 1) == offHi && (offLo | offHi)) {
+    // B19R10: R9 offLo/offHi register locals REVERTED
+    // (obj 224 -> 265 vs orig 228: sar sign-extend +
+    // extra frame slots + duplicated walk joins).
+    // Back to R8 whole-__int64 selection (obj 224);
+    // register remaining above is the one new lever.
+    if (p->m_18 == offset && offset) {
         node = p->m_20;
     } else {
         // Batch 18 round 9: register __int64 pos (orig pos
@@ -1466,8 +1472,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
         node = p->m_4;
         while (node) {
             pos += 0x3fc;
-            if (pos > ((__int64)offHi << 32 |
-                       (unsigned int)offLo)) { // B19R9: cmp ecx,esi/cmp eax,ebp form
+            if (pos > offset) { // B19R10: R8 form restored
                 break;
             }
             node = node->m_0;
@@ -1691,6 +1696,11 @@ __int64 Func0040D280(double d)
     }
 }
 
+// B19R10: identified as Pawn AMX static n_sendstring in
+// src/amx/amxdgram.c (BOM + codepage: prefix + udp_Send
+// 0x404be0; neighbour _n_sendpacket 0x404df0 adopted with
+// /O2 /Ob0 /DNDEBUG /DWIN32 /DPAWN_CELL_SIZE=32).  Adoption
+// row proposed in report; local shape left as fallback.
 // 0x00404c60 (PAWN native: UTF-8 string with BOM, optional
 // "codepage:" prefix parsed from second string)
 #include <stdarg.h>

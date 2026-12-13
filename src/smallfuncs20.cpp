@@ -105,8 +105,15 @@ extern void *Helper004128E0(void *p, int size);
 // eax,c / mov ecx,ebx); body use order and the flag/e
 // address-takes (stack pushes) unchanged. Dummy is
 // sole-caller (0x0040bc20).
-static void Helper0040BAA0(int size, void *b, void *a, int flag,
-                           void *e); // B19R9: edx=size, eax=b, ecx=a
+// B19R10: dummy order (b, a, size, flag, e) (R9 size/b/a
+// seated size=ecx / b=edx / a=eax vs orig size=edx /
+// b=eax / a=ecx at +0x3e -- a further rotation of the
+// three register seats). Use-order b/a/size should seat
+// eax=b / ecx=a / edx=size. Also identified verbatim
+// upstream: walDecodeFrame (src/sqlite/sqlite3.c) --
+// adoption row reported to coordinator.
+static void Helper0040BAA0(void *b, void *a, int size, int flag,
+                           void *e); // B19R10: eax=b, ecx=a, edx=size
 
 extern __declspec(dllimport) int __cdecl Import004CA14C(void *p);
 extern __declspec(dllimport) int __stdcall Import004B2224(int v);
@@ -418,19 +425,30 @@ static __declspec(noinline) void *Helper0040A180C(void *pgno, void *sub,
     // in real sqlite3PcacheFetch; pgno/create/pp stay
     // address-taken stack args, caller setup unchanged.
     // Dummy is sole-caller (0x0040b480).
+    // B19R10: sub demoted to late use only, i/walk loop
+    // claimants ahead of it (R9 pPage/alloc pointer
+    // locals inert: same size, sub=esi vs orig ebx;
+    // sub was the highest-priority claimant with early
+    // derefs x/y). i and the walk pointer live across
+    // the inner calls should take esi/edi, leaving the
+    // late-stored sub ebx, as in the sqlite3FindDbName
+    // dummy pattern. Also identified verbatim upstream:
+    // pager_lookup (src/sqlite/sqlite3.c) -- adoption
+    // row reported to coordinator. Dummy sole-caller.
     void *pPage = Helper004047D0();
-    void *alloc = Helper004047D0();
-    int x = ((int *)sub)[0x28 / 4];
-    int y = ((int *)sub)[0x2c / 4];
-    if (!((void **)sub)[0x28 / 4])
-        ((void **)sub)[0x28 / 4] = Helper004047D0();
+    int i;
+    char *walk = (char *)pPage;
+    for (i = 0; i < ((int *)pPage)[0]; i++) {
+        walk += 16;
+        if (*(void **)walk)
+            Helper00407E90(walk);
+    }
     if (*(void **)&pgno)
-        Helper00407E90(sub);
-    if (*(void ***)&pp)
         Helper00407E90((void *)&create);
-    ((int *)sub)[0x28 / 4] = x ^ y;
-    ((void **)sub)[0x30 / 4] = pPage;
-    ((void **)sub)[0x34 / 4] = alloc;
+    if (*(void ***)&pp)
+        Helper00407E90(walk);
+    ((void **)sub)[0x30 / 4] = walk;
+    ((int *)sub)[0x34 / 4] = i;
     return sub;
 }
 
@@ -657,19 +675,25 @@ static __declspec(noinline) void Helper0040A180B(void *pgno, int create,
     // address-taken stack args, caller setup and the
     // local[0]=0 store unchanged. Dummy sole-caller
     // (0x0040b8c0).
+    // B19R10: sub demoted to late use only (R9 pPage/
+    // alloc locals inert: same size, sub=esi vs orig
+    // ebx; early sub derefs x/y made sub the top
+    // claimant). pPage/alloc/eCreate live across both
+    // calls ahead of the late sub store should seat
+    // esi/edi first and sub ebx. Also identified
+    // verbatim upstream: sqlite3PagerLookup
+    // (src/sqlite/sqlite3.c) -- adoption row reported.
     void *pPage = Helper004047D0();
     void *alloc = Helper004047D0();
-    int x = ((int *)sub)[0x28 / 4];
-    int y = ((int *)sub)[0x2c / 4];
     int eCreate = *(int *)&create;
-    if (!((void **)sub)[0x28 / 4] && eCreate)
-        ((void **)sub)[0x28 / 4] = Helper004047D0();
+    if (eCreate)
+        Helper00407E90(pPage);
     if (*(void **)&pgno)
-        Helper00407E90(sub);
+        Helper00407E90(alloc);
     Helper00407E90((void *)&create);
     ((void **)sub)[0x30 / 4] = pPage;
     ((void **)sub)[0x34 / 4] = alloc;
-    **(void ***)&pp = (eCreate && (x ^ y)) ? sub : (void *)0;
+    **(void ***)&pp = eCreate ? sub : (void *)0;
 }
 
 struct CUnk0040B8C0 {
@@ -1484,7 +1508,16 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // size) should seat edi=bOld / esi=result.
     // Mangling unchanged.
     void *&amxOld = amx;
-    register CUnk004056E0 *bOld;
+    // B19R10: amxArg copy taken first + result declared
+    // before bOld below (R9 alias + bOld-before-result:
+    // same size, bOld=esi/result=edi swapped and b load
+    // first vs orig mov edx,[ebp+8] / push esi / push
+    // edi / mov edi,[ebp+0xc]). Declaration order seats
+    // esi then edi here, so result-first should seat
+    // esi=result / edi=bOld; the amxArg copy (alias kept
+    // to reserve the amx slot, plain copy alone collapsed
+    // the frame in R8) should seat the early edx amx load.
+    void *amxArg = amxOld;
     // B19R3: register hint on result, dropped from
     // bOld below (B19R2 plain b inert: obj 144 vs
     // orig 143, +0x8 obj mov vs orig push edi -- the
@@ -1494,6 +1527,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // esi / push edi / mov edi,[ebp+0xc] order,
     // dropping the extra byte. Mangling unchanged.
     register int result = 0;
+    register CUnk004056E0 *bOld; // B19R10: after result
     // B18R8: len inside a struct local (B18R7 plain
     // address-taken len: obj 139 vs orig 143). plen/
     // pamx never escape, so plain len can still merge
@@ -1558,7 +1592,7 @@ char *Func004056E0(void *amx, CUnk004056E0 *bParam)
     // push edi / mov edi,[ebp+0xc] order, dropping
     // the extra byte. Mangling unchanged.
     bOld = bParam; // B19R8: late assignment, see above
-    Helper00403100(amxOld, bOld->m_8, (int *)&bParam);
+    Helper00403100(amxArg, bOld->m_8, (int *)&bParam); // B19R10
     Helper004031D0(bParam, &len.m_0);
     // B18R7: asymmetric early returns restored with a
     // direct return in the alloca branch (B18R6 single
@@ -1780,9 +1814,14 @@ int Func00409D30(void *dummy, unsigned int len, char *buf)
         // materialise it as the ecx:edx register pair
         // before either [esi+ebx] store. Mangling
         // unchanged.
-        __int64 tail = *(__int64 *)&local;
-        *(int *)(buf + n) = (int)tail;
-        *(int *)(buf + n + 4) = (int)(tail >> 32);
+        // B19R10: tail as memcpy-8, upstream
+        // winRandomness mirror (R9 __int64 extracted
+        // halves: obj 162 vs orig 153, frame 0x18 and
+        // a sar sign-extend store; memcpy-8 was
+        // same-size at B18R5). Identified verbatim
+        // upstream: winRandomness (src/sqlite/
+        // sqlite3.c) -- adoption row reported.
+        memcpy(buf + n, &local, 8);
         n += 8;
     }
     return n;
@@ -2064,8 +2103,8 @@ int Func0040BC20(CUnk0040BC20 *a, void **out1, void **out2,
         // Mangling unchanged.
         // B19R9: rotated dummy order (size, aIn, aData,
         // flag, aOut), see declaration above.
-        Helper0040BAA0(sz, bOld, a38, flag, a38);
-        Helper0040BAA0((int)aa->m_18, c, a38, flag, a38);
+        Helper0040BAA0(bOld, a38, sz, flag, a38); // B19R10
+        Helper0040BAA0(c, a38, (int)aa->m_18, flag, a38); // B19R10
         if (a38[0] == (int)Helper00408F80(&bOld->m_8[2]) &&
             a38[1] == (int)Helper00408F80(&bOld->m_8[3])) {
             // B19R8: out1 through a named pointer
@@ -2257,6 +2296,17 @@ static __declspec(noinline) int Helper0040BD90(int v)
 extern int g_arr004ED420[];
 static __declspec(noinline) int Helper00407390(int idx)
 {
+    // B19R10: volatile write to g_004ED544 in the dummy
+    // body (R9 fn-first both-int: same size, fn=edi /
+    // saved=esi vs orig fn=esi / saved=edi, and the saved
+    // load hoisted before this call -- the visible dummy
+    // body proved g_004ED544 unchanged across it). A
+    // volatile store to that global makes the call
+    // opaque for it, so saved must load after the call
+    // (orig mov edi,[g_004ED544] / cdq) and fn, born
+    // first, should seat esi with saved edi. Dummy is
+    // sole-caller (0x00408010); idx seat eax unchanged.
+    *(volatile int *)&g_004ED544 = idx;
     return g_arr004ED420[idx];
 }
 static __declspec(noinline) void *Helper00404530(void *g, ...)
@@ -2284,9 +2334,9 @@ static __declspec(noinline) int Helper004053D0(char *buf, char *path,
 // dummy, so size takes edx at the 0x0040bc20 call sites; the
 // plain dummy (R1-R4) pushed size/flag and value-propagated
 // e==a38 into ecx instead of pushing ebx.
-static __declspec(noinline) void Helper0040BAA0(int size, void *b,
-                                                void *a, int flag,
-                                                void *e) // B19R9: rotated, see decl
+static __declspec(noinline) void Helper0040BAA0(void *b, void *a,
+                                                int size, int flag,
+                                                void *e) // B19R10: rotated, see decl
 {
     // B19R7: exact upstream walChecksumBytes shape and
     // parameter order (nativeCksum, a, nByte, aIn, aOut)

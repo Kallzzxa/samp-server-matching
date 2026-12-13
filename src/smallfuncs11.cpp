@@ -860,21 +860,34 @@ void *Func0040AE90(void *p_)
         // the R5 exact size 96.
         register CNode0040AE30 *prev = p;
         p = cur;
-        // B19R9: comma dependency on prev in the nextp
-        // binding (R8 exact size 96, diff +0x33: orig
-        // mov edx,[eax+8] / mov ecx,esi / lea edi,[eax+8],
-        // obj lea edi hoisted ahead of mov ecx,esi in
-        // every nextp placement R3/R5/R8).  Binding nextp
-        // through (prev, cur->m_8) makes the lea's
-        // definition depend on prev's copy, so it cannot
-        // schedule ahead of mov ecx,esi; statement shape
-        // otherwise exact R8.  Expected same size 96,
-        // +0x33 order restored.
-        CNode0040AE30 *&nextp = (prev, cur->m_8);
-        *pp = next;
-        cur->m_c = prev;
+        // B19R10: *pp / cur->m_c stores sequenced as
+        // comma operands of the first call argument,
+        // plain nextp binding restored (R9 comma-prev
+        // binding inert, exact size 96; obj schedule
+        // mov edx,[eax+8] / lea edi,[eax+8] / mov
+        // ecx,esi / mov [esp+0x10],edx / mov esi,eax /
+        // mov [eax+0xc],ecx / lea eax,[esp+0x10] /
+        // push ebx / push eax vs orig mov edx,[eax+8]
+        // / mov ecx,esi / lea edi,[eax+8] / mov
+        // esi,eax / lea eax,[esp+0x10] / push ebx /
+        // mov [esp+0x14],edx / push eax / mov
+        // [esi+0xc],ecx).  Orig interleaves both
+        // stores INTO the push sequence -- *pp=next
+        // after push ebx, cur->m_c=prev after push
+        // eax -- which is right-to-left argument
+        // evaluation: i pushed first, then the first
+        // argument's comma stores, with lea eax,pp
+        // hoisted ahead of push ebx.  As plain
+        // statements the scheduler hoists both stores
+        // (and the nextp lea) as early as possible.
+        // Expected same size 96, store/push order
+        // restored; the lea-edi/mov-ecx swap may or
+        // may not follow.
+        CNode0040AE30 *&nextp = cur->m_8;
         nextp = (CNode0040AE30 *)Func0040AE30(
-            (CNode0040AE30 *)pp, i);
+            (CNode0040AE30 *)(*pp = next, cur->m_c = prev,
+                              pp),
+            i);
         i++;
     }
     return p;

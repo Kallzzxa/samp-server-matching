@@ -82,12 +82,33 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
         return FALSE;
     }
 
-    pPluginData->Load = (Load_t)GetProcAddress(pPluginData->hModule, "Load");
+    // B19R10: named Load/Supports locals, tests and
+    // the Supports call through the locals (R9
+    // volatile NULL stores + signed compare: obj
+    // 340 vs orig 360, ebx xor-zero register KEPT --
+    // ctor zeroing via ebx, cmp [esi+8],ebx /
+    // cmp eax,ebx tests, volatile NULL stores still
+    // mov [esi+0x18],ebx, push/pop ebx; orig no ebx,
+    // ctor zero dies in ecx, mov ecx,[esi+8] /
+    // test ecx / test eax / call eax, imm NULL
+    // stores).  Volatile stores alone cannot kill
+    // ebx while the NULL tests still need a zero;
+    // register tests on named locals remove that
+    // last zero use, so the ctor zero should die
+    // in ecx, ebx push/pop/xor vanish, and the
+    // three volatile NULL stores go imm (+4 each).
+    // Supports local retained in eax for test/call
+    // as orig; Load local is the ecx test.  Predict
+    // +9..+20 toward orig 360 (near jumps may also
+    // shorten once ebx leaves the layout).
+    Load_t load = (Load_t)GetProcAddress(pPluginData->hModule, "Load");
+    pPluginData->Load = load;
     pPluginData->Unload = (Unload_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "Unload");
-    pPluginData->Supports = (Supports_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "Supports");
+    Supports_t supports = (Supports_t)GetProcAddress(*(volatile HMODULE *)&pPluginData->hModule, "Supports");
+    pPluginData->Supports = supports;
 
-    if (pPluginData->Load != NULL && pPluginData->Supports != NULL) {
-        pPluginData->dwSupportFlags = pPluginData->Supports();
+    if (load && supports) {
+        pPluginData->dwSupportFlags = supports();
         if ((int)(pPluginData->dwSupportFlags & SUPPORTS_VERSION_MASK) > 0x220) { // B19R9: signed, orig jle
             logprintf("  Unsupported version - This plugin requires version %x.",
                       *(volatile DWORD *)&pPluginData->dwSupportFlags &

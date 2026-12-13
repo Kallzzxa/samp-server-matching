@@ -577,10 +577,19 @@ struct CElem00465EA0 {
 // arg2=e in ECX as flag base, dl=[eax+ecx+0x155],
 // call with no mov; member CallIfFlag landed e in
 // EAX + mov ecx,eax, obj 95 vs orig 93).
-static __forceinline bool Flag00465EA0(int id, CElem00465EA0 *e)
+// B19R10: volatile e parameter (second param; R9
+// single && chain with e->m_flag subscript obj 95
+// vs orig 93, e=EAX + mov ecx,eax; plain Flag(id,e)
+// dummy in B18 also landed e in EAX).  The volatile
+// -param lever should pin the static register-arg
+// seats arg1=id in EAX (movzx eax,si index) and
+// arg2=e in ECX (flag base + Helper this), deleting
+// mov ecx,eax.  Expect 95 -> 93.
+static __forceinline bool Flag00465EA0(
+    int id, volatile CElem00465EA0 *e)
 {
     return (unsigned short)id < 1000 &&
-           e->m_flag[(unsigned short)id];
+           ((CElem00465EA0 *)e)->m_flag[(unsigned short)id];
 }
 
 // R10: static dummy with reversed parameter order doing
@@ -673,10 +682,11 @@ void CUnk00465EA0::Wrap(int id)
             // this, deleting mov ecx,eax.  Flag via
             // the matched siblings' e->m_flag
             // subscript.  Expect 95 -> 93.
+            // B19R10: bound+flag via the volatile-e
+            // Flag00465EA0(id, e) dummy above instead
+            // of the inline subscript (see dummy).
             if (i != (unsigned short)id && m_pp[i] &&
-                (e = m_pp2[i]) &&
-                (unsigned short)id < 1000 &&
-                e->m_flag[(unsigned short)id]) {
+                (e = m_pp2[i]) && Flag00465EA0(id, e)) {
                 e->Helper(id);
             }
         } while (++i <= highest);
@@ -1136,13 +1146,27 @@ void __stdcall Func00463F80(int id)
             // with ECX free for movzx id, and the
             // thiscall materialises mov ecx,eax
             // (+2).  Expect 95 -> 97.
+            // B19R10: flag via the volatile-e
+            // Flag00463F80(e, id) dummy above, in the
+            // R9 repeated-subscript chain (R9 chain
+            // with direct subscript obj 95 vs orig
+            // 97, e=ECX, edx=movzx id, al=flag, no
+            // mov; B19R1 volatile dummy with a named
+            // e also e=ECX).  No named e plus the
+            // dummy boundary should seat arg1=e in
+            // EAX (flag base) and arg2=id in ECX
+            // (movzx ecx,bx index, dl=[ecx+eax+
+            // 0x14dd]), materialising push ebx /
+            // mov ecx,eax for the thiscall (+2).
+            // Expect 95 -> 97.
             if ((unsigned short)i < 1000 &&
                 pool->m_pp[(unsigned short)i] &&
                 pool->m_pp2[(unsigned short)i] &&
                 (unsigned short)id < 1024 &&
-                ((CElem00463F80 *)pool->m_pp2[
-                     (unsigned short)i])
-                    ->m_flag[(unsigned short)id]) {
+                Flag00463F80(
+                    (CElem00463F80 *)pool->m_pp2[
+                        (unsigned short)i],
+                    (unsigned short)id)) {
                 ((CElem00463F80 *)pool->m_pp2[
                      (unsigned short)i])
                     ->Helper(id);
@@ -1788,10 +1812,27 @@ int CUnk004640F0::Wrap(unsigned short a1, unsigned short a2,
         // a3/a4/a5 order like matched sibling
         // 0x00464180.  Expect same size, +0x51 diff gone.
         int *p = (int *)((char *)this + a1 * 0x21);
-        *(volatile int *)&p[0x402] = a3; /* B19R9: see above */
+        // B19R10: member Helper(a1) tail call, plain
+        // stores (R9 volatile first store + free
+        // stdcall Helper00463FF0(a1) same size 133,
+        // diff +0x51: obj loads a4 into EDX first,
+        // a3/a5 through ECX, stores a4/a5 after
+        // push esi; orig loads/stores a3, a4, a5
+        // serially through EDX, push esi between
+        // the a5 load and store, ECX=this never
+        // overwritten).  A member call keeps ECX
+        // (this) live across the stores -- exactly
+        // matched sibling 0x00464180's Helper(a1)
+        // shape, byte-identical call sequence
+        // push esi / call -- so ECX is unavailable
+        // for the a3/a5 loads and they serialise
+        // through EDX as orig.  Volatile store
+        // dropped (inert R9, orig plain).  Expect
+        // same size, +0x51 diff gone.
+        p[0x402] = a3;
         p[0x403] = a4;
         p[0x404] = a5;
-        Helper00463FF0(a1);
+        Helper(a1);
         return 1;
         }
     }

@@ -574,7 +574,24 @@ bool CRakPeer::RunUpdateCycle()
     unsigned int currentTimeMS;
     CId id;
     CBufferedPacket *buffered;
-    bool callerDataAllocationUsed;
+    // B19R10: callerDataAllocationUsed is unsigned
+    // char, not bool (R9 state removal 4789->4783 vs
+    // orig 4780, frame still 0x91c vs 0x914).  The
+    // Send callee Method00453AC0 returns unsigned
+    // char in this TU's declaration, so assigning to
+    // a bool local emits a normalisation pair orig
+    // does not have: obj call / test al,al / setne
+    // al / test al,al / jne at +0xfb..+0x10d vs orig
+    // call / test al,al / jne at +0xfb..+0x102, +5
+    // of the +3 delta (the only setne in obj; orig
+    // has none).  An unsigned char local takes the
+    // return byte as-is and ==false tests it
+    // directly, orig's exact shape, with no symbol
+    // change (local type only; callee declaration
+    // and its units.csv row untouched).  Expect -5
+    // to ~4778 if isolated, alignment pads
+    // permitting; EH scopes unchanged.
+    unsigned char callerDataAllocationUsed;
     CStats *stats;
     // B19R1 (one hypothesis; B18R15 socket-local
     // revert above kept, expected back to ~4789 vs

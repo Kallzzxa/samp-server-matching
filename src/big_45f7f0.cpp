@@ -454,7 +454,22 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     // untried upstream structure and should add
     // the missing ~3 bytes (head test/jump)
     // without touching body locals/EH scopes.
-    while (packet) {
+    // B19R10: while/CONTINUE loop REVERTED to the
+    // pre-R7 for(;;) bottom-test form (dose
+    // response: R7 while 2610 -> 2568, R8
+    // CONTINUE-after-freePacket -> 2651 vs orig
+    // 2613, R9 scoped heap locals inert at 2651,
+    // frame 0x15c vs orig 0x154).  CI R9 obj
+    // homes packet at [esp+0x10] and reloads
+    // mov ebp,[esp+0x10] eight times (32 bytes of
+    // the +38) where orig keeps packet in ebp;
+    // the goto-CONTINUE while shape stops VC7
+    // rotating the loop and enregistering packet
+    // across the &packet Push calls.  R6 top
+    // locals and R9 scoped heap locals kept;
+    // bs/ackRanges EH scopes untouched.
+    // Expected 2651 -> ~2610-2615.
+    for (;;) {
         // R5: restore the R2 unconditional-local form (obj 2612
         // vs orig 2613). R3 inline expression: 2627; R4 Size()>0
         // guarded local: 2643 -- both stacked on the member
@@ -730,10 +745,6 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         }
         goto nextPacket;
 
-    freePacket:
-        Func004A1368(packet->m_34);
-        m_728.PushPacket(packet);
-
     // B19R8: CONTINUE label moved AFTER freePacket
     // (R7 upstream while(packet) regressed obj 2610 ->
     // 2568 vs orig 2613: nextPacket sat before
@@ -745,8 +756,22 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
     // the while-head test. Normal push paths goto
     // nextPacket over the free block. Expected back
     // to ~2610-2613; body locals/EH scopes untouched.
+    // B19R10: pre-R7 tail restored (see loop head
+    // note): deserialize + bottom test at
+    // nextPacket, freePacket after the break with
+    // goto back.  Orig tail is free block, then
+    // deserialize/test/jne loop-head; block order
+    // is the compiler's to choose.
     nextPacket:
         packet = DeserializePacket(&bs, time);
+        if (packet)
+            continue;
+        break;
+
+    freePacket:
+        Func004A1368(packet->m_34);
+        m_728.PushPacket(packet);
+        goto nextPacket;
     }
 
     m_6fc++;

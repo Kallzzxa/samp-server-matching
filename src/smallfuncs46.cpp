@@ -402,7 +402,22 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
                     m_460 *= 0.9;
                 if (m_460 < 144400.0)
                     m_460 = 144400.0;
-                delta = (m_470 - m_460) / 2;
+                // B19R10: upstream delta=(high-low)/2
+                // here too (was (m_470-m_460)/2; obj
+                // 1746 = orig size but histogram block
+                // net +10, flush loop -10 alignment:
+                // obj fstp ratio slot + fld reload and
+                // fstp m_468 + fld m_470 for delta,
+                // orig ratio ST-resident with fst spill,
+                // fld m_470 / fst m_468 keeping ST for
+                // the delta fsub m_460).  Sourcing
+                // delta from m_468 (just stored from
+                // m_470) is the upstream shape behind
+                // the fst-keep; combined with the
+                // ==0.0 double compares below it should
+                // seat ratio in ST and shrink the block
+                // by the +10, flush pads returning.
+                delta = (m_468 - m_460) / 2;
                 m_470 = delta + m_460;
                 // B19R9: upstream count reset after the
                 // currentBandwidth update (orig store
@@ -425,7 +440,13 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
                 m_460 = m_470;
             else
                 m_468 = m_470;
-            if (ratio == 0.0f) {
+            // B19R10: upstream packetloss==0.0 (double;
+            // orig fld st(0) dup of ST-resident ratio /
+            // fld 0.0 double / fucompp, ratio kept for
+            // the >0.2 fcompl; obj ==0.0f emitted fld
+            // 0.0f / fld ratio slot / fucompp and a
+            // ratio-slot reload for >0.2).
+            if (ratio == 0.0) {
                 // B19R5: named counter copy (see m_450
                 // sites; orig mov ecx,[ebx+0x454] / inc
                 // ecx / mov eax,ecx / cmp eax,10 / mov
@@ -469,7 +490,7 @@ void CUnk00460230::Update(int a1, int ip, unsigned short port,
                 // (was named x * 0.5 declared here).
                 delta = (m_468 - m_460) / 2;
                 if (delta < 36100.0) {
-                    if (ratio == 0.0f) {
+                    if (ratio == 0.0) { // B19R10: double (above)
                         m_468 *= 1.5;
                     } else if (ratio < 0.02f) {
                         m_468 *= 1.05;
@@ -875,8 +896,22 @@ void Func0049CEA0(CPacket46 *packet)
     // region; with that layout they may now allocate
     // adjacently in declaration order with orig EH
     // byte-state stores.  EH funclet risk noted.
-    CBit46s bsIn(data, dataLen / 8, 0);
-    CBit46s bsOut;
+    // B19R10: CBsPair46 pair again, now on the
+    // CSmall46 + 0x108-array layout (separate
+    // declarations R4-R9: obj bsOut allocated after
+    // auth at frame+0x4b0, frame 0x760 vs orig bsOut
+    // adjacent to bsIn at +0x170, frame 0x748, obj
+    // 1615 vs orig 1646; the pair struct was only
+    // tried pre-CSmall46, R6/R7).  Struct members
+    // allocate adjacently in declaration order, so
+    // bsIn/bsOut should land as one 0x228 block after
+    // small and pull name/gpci/auth/big/frame toward
+    // orig offsets.  Reference aliases keep every
+    // use site unchanged.  EH risk: pair ctor EH
+    // state shape vs two separate ctors.
+    CBsPair46 bsPair(data, dataLen / 8);
+    CBit46s &bsIn = bsPair.in;
+    CBit46s &bsOut = bsPair.out;
     // B19R8: arrays are 0x108 stride in orig (name
     // esp+0x2a8, gpci esp+0x3b0, auth esp+0x4b8, big
     // esp+0x5c0) though each memset is 0x100 bytes
@@ -1054,6 +1089,16 @@ void Func0049CEA0(CPacket46 *packet)
             // s1-too-big and s2-fail, all before the
             // ~CStr46 join).  Preset merges the failing
             // stores into one early store orig lacks.
+            // B19R10: preset restored -- R9 per-arm
+            // regressed obj 1632 -> 1615 vs orig 1646
+            // (-17, same direction as R5 -9): proven
+            // harmful at both bases, dose/response says
+            // revert regardless of the orig store
+            // shape.  Pair-struct layout above is the
+            // new lever this round; preset revert
+            // restores the 1632 base it is measured
+            // against.
+            small.reason = 1;
             if (out == 0) {
                 // B18R10: revert R9 goto out of the s1
                 // scope -- inert (obj still 1573 vs
@@ -1065,13 +1110,7 @@ void Func0049CEA0(CPacket46 *packet)
                     CStr46 s2 = big.Method0049B860(0x10);
                     if (s2.m_14 > 1)
                         small.reason = 0;
-                    else
-                        small.reason = 1; // B19R9: per-arm (above)
-                } else {
-                    small.reason = 1; // B19R9: per-arm (above)
                 }
-            } else {
-                small.reason = 1; // B19R9: per-arm (above)
             }
         }
         if (small.reason != 0) {
@@ -1494,9 +1533,21 @@ extern void Helper0049F666_46(void *p);             // 0x0049f666 free
 // fourth saved register.  Mangling unchanged.
 int Func0049E480(unsigned int ip,
                  unsigned short port,
-                 char *data, int len,
+                 char *data_, int len,
                  int sock)
 {
+    // B19R10: register copies declared in orig
+    // register order data(ebx), ip(esi), len(edi)
+    // (R9 ipCopy-first/lenCopy-second seated exactly
+    // in declaration order: ip=ebx, len=esi, data
+    // param=edi, first diff +0x6 push edi delayed;
+    // orig push ebx,ebp,esi,edi / mov edi,len / cmp
+    // edi,4 / mov ebx,data, ip loaded to esi after
+    // htons).  Declaration order is the allocator's
+    // seating order here, so data copy first should
+    // rotate all three homes to orig.  Mangling
+    // unchanged (param renamed data_).
+    register char *data = data_;
     register unsigned int ipCopy = ip;
     // Batch 18: parameters used directly, no copies.
     // Orig prolog sub esp,0x24 / push ebx,ebp,esi,edi /

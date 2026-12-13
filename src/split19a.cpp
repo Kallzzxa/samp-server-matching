@@ -91,50 +91,47 @@ __declspec(noinline) char Helper00468C60_19(char c)
 // plain params + do-while inner is untried).
 char *Func00468C80(const char *s, const char *sub)
 {
-    // B19R9: NO named char locals at all -- pure deref
-    // form (R8 register c/first scoped in-loop: obj 168
-    // vs orig 152; c homed to a stack slot for byte
-    // extension, d homed likewise, inner loop rewritten
-    // to lea q+1 / edi=s+1 pointer increments with the
-    // helper(d) call first, and the recheck CSE'd
-    // against named first). Orig has no char homes:
-    // c is the cached *s load in CL (push ecx as the
-    // helper arg, upper bits dead), first is the LICM'd
-    // helper(*sub) in DL, d is the cached *q load in DL
-    // (push edx after the helper(s[q-sub]) call, bl =
-    // its result), q in ECX and edi = s-sub preserved
-    // across the visible helper, and the recheck
-    // re-calls helper(*s)/helper(*sub) (dl = first
-    // result, cmp dl,al). Writing every operand as a
-    // deref expression is the untried route to that
-    // cache seating; inner *++q test-then-compare is
-    // orig dl=q[1]/inc ecx/test dl. Expected 168 ->
-    // ~152, frame slot and push ecx prolog gone.
-    if (!*s)
+    // B19R10: verbatim twin-copy of the announce
+    // stristr algorithm (announce/src/httpclient.cpp
+    // 0x00401920, same shared source; there the
+    // toupper is a macro, here the helper call), with
+    // a named p copy of s and NO extra first-char
+    // recheck guard. R9 pure-deref + guard form obj
+    // 173 vs orig 152: compiler duplicated the scan
+    // loop, added cmp [ecx],0 / lea ecx,[ebp+1]
+    // inner pre-increment, seated esi=q-sub+s
+    // instead of edi=s-sub, and reversed the inner
+    // helper order. Orig block layout is exactly
+    // this algorithm compiled plain: cl=*p cached,
+    // first=helper(*sub) in DL recomputed at the
+    // outer top (advance back-edge jne to it), scan
+    // push ecx / cmp al,dl, peeled inner first
+    // compare helper(*p) vs helper(*sub) re-called
+    // (dl, cmp dl,al), then edi=p-sub, inner
+    // dl=q[1] / inc ecx / test dl je found /
+    // helper([edi+ecx]) in BL / push edx /
+    // helper(*q) / cmp bl,al. Expected 173 -> ~152.
+    const char *p = s;
+    if (!*p)
         return 0;
     for (;;) {
-        while ((char)Helper00468C60_19(*s) !=
-               (char)Helper00468C60_19((unsigned char)*sub)) {
-            s++;
-            if (!*s)
+        while ((char)Helper00468C60_19(*p) !=
+               (char)Helper00468C60_19(*sub)) {
+            p++;
+            if (!*p)
                 break;
         }
-        if (!*s)
+        if (!*p)
             return 0;
-        if ((char)Helper00468C60_19((unsigned char)*s) ==
-            (char)Helper00468C60_19((unsigned char)*sub)) {
-            const char *q = sub;
-            while (*++q) {
-                if ((char)Helper00468C60_19(
-                        (unsigned char)s[q - sub]) !=
-                    (char)Helper00468C60_19(*q))
-                    break;
-            }
+        const char *q = sub;
+        while ((char)Helper00468C60_19(p[q - sub]) ==
+               (char)Helper00468C60_19(*q)) {
+            q++;
             if (!*q)
-                return (char *)s;
+                return (char *)p;
         }
-        s++;
-        if (!*s)
+        p++;
+        if (!*p)
             return 0;
     }
 }
@@ -202,10 +199,15 @@ struct CAlloc004910C0 {
     // p parameter copy when inlined under /Ob2, which is
     // the orig temp2 + state-1 shape; expected main
     // 107 -> 114 and funclet to .text$x.
-    inline void construct(CObj004910C0 *p, int a,
-                                 int b, int c, int d, int e)
+    // B19R10: upstream Dinkumware construct signature
+    // construct(pointer, const _Ty&) with placement
+    // copy-construction (see Wrap below); the temp
+    // _Node argument form was never tried -- R6-R8
+    // passed the 5 ctor args through construct.
+    inline void construct(CObj004910C0 *p,
+                          const CObj004910C0 &v)
     {
-        new (p) CObj004910C0(a, b, c, d, e);
+        new (p) CObj004910C0(v);
     }
     __forceinline void deallocate(CObj004910C0 *p, int)
     {
@@ -279,11 +281,33 @@ CObj004910C0 *CTree004910C0::Wrap(int a, int b, int c,
     // produces. p left uninitialised: orig has no
     // zeroing store before the allocation. Expected
     // main 107 -> 114; handler shape unchanged.
-    CObj004910C0 *p;
+    // B19R10: R9 try+plain-new regressed main to 128
+    // (+22 handler in parent = 150 vs orig 114):
+    // state-0 store hoisted before the allocation,
+    // p seated ecx and homed in the dead arg-e slot
+    // (handler deletes [ebp+0x18]), no temp2, frame
+    // 0x8, separate xor-eax null tail. Change route
+    // to the exact Dinkumware VC7.1 _Buynode text:
+    // allocate(1), try construct(p, _Node(args))
+    // with a TEMPORARY node argument, catch
+    // deallocate + rethrow. The temp-object
+    // construct is the one upstream element never
+    // tried (R6-R8 construct took the 5 args
+    // directly, main 107): temp construction +
+    // placement copy elision is what can emit the
+    // second p temp [ebp-0x18], EH state byte 1
+    // before the null test, and frame 0xc, while
+    // allocate/try/catch already seat the ebx/esi/
+    // edi saves and temp1 [ebp-0x14] + state 0.
+    // Expected main 128 -> 114, handler back to
+    // .text$x delete+rethrow funclet. EH risk: the
+    // temp adds a construction state; if copy is
+    // not elided a 0x30 memcpy appears instead.
+    CObj004910C0 *p = m_alloc.allocate(1);
     try {
-        p = new CObj004910C0(a, b, c, d, e);
+        m_alloc.construct(p, CObj004910C0(a, b, c, d, e));
     } catch (...) {
-        operator delete(p);
+        m_alloc.deallocate(p, 1);
         throw;
     }
     return p;
@@ -495,7 +519,26 @@ struct CUnk0049B060 : CUnk0049B000 {
         // m_4-then-m_0 + vptr last match orig order.
         // Expected 152 -> 144. EH risk: credited
         // funclet 0x4b1ca0 (temp cleanup) state map.
-        __forceinline CPair0049B060(int a, int b) throw()
+        // B19R10: pair ctor throw() DROPPED, plain
+        // __forceinline (R9 forceinline throw() pair
+        // + nothrow hierarchy: obj 152 vs orig 144,
+        // exactly the 8-byte EH state -1 store before
+        // the temp-free jb, plus m_28/vptr/m_2c store
+        // order vs orig m_2c/m_28/vptr). The -1 reset
+        // exists because after the temp scope ends
+        // nothing EH-tracked remains; a potentially-
+        // throwing member construction after the temp
+        // free keeps state 0 armed through the pair
+        // stores (orig never resets: state 0 set
+        // before the base call survives to the fs:[0]
+        // restore). Throwing forceinline pair was
+        // only ever paired with plain dtors (B18R14
+        // era, 153); with the R8 nothrow hierarchy
+        // it is the untried cell. Expected -8 and
+        // orig store order. EH risk: credited
+        // funclet 0x4b1ca0 (temp cleanup) state map
+        // may gain the pair-construction state.
+        __forceinline CPair0049B060(int a, int b)
         {
             m_4 = b;
             m_0 = a;

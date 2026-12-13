@@ -1712,16 +1712,36 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
         char c;
     loop00496C30:
         c = s[i];
+        // B19R10: stores written *(j + d) / *(j + dst),
+        // j incremented as its own statement (R9 plain
+        // d copy fixed the homes s=ebx/len=edi/dst=esi
+        // and the duplicated epilogue; obj 94 vs orig
+        // 93, remaining diff is addressing: orig mov
+        // [eax+esi],cl / mov [eax+esi],0 with j=eax as
+        // BASE and d=esi as index, obj mov [esi+eax]
+        // from d[j], and the empty path orig mov
+        // ecx,[esp+0xc] / pop edi / mov [eax+ecx],0
+        // keeping j in eax as base, obj folding j=0
+        // to mov eax,dst / mov [eax],0 / xor eax,eax
+        // (+1). Writing the offset first, *(j + d),
+        // names j as the base operand so the encoding
+        // should flip to [eax+esi] at the same size,
+        // and *(j + dst) on the empty path keeps j
+        // live as the base instead of folding it away,
+        // restoring mov ecx,dst / mov [eax+ecx],0 and
+        // dropping the xor (-1, to 93). Mangling
+        // unchanged.
         if (c >= '-' && c <= 'z') {
-            d[j++] = c;
+            *(j + d) = c;
+            j++;
         }
         if (++i != len) {
             goto loop00496C30;
         }
-        d[j] = 0;
+        *(j + d) = 0;
         return j;
     }
-    dst[j] = 0;
+    *(j + dst) = 0;
     return j;
 }
 #pragma optimize("t", on)
@@ -1860,24 +1880,28 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // hints should reclaim callee homes edi/esi for them,
     // rotating bb to ebx and aa to ebp (+2 push/pop)
     // while ic stays an argument expression born in eax.
-    register unsigned int na;
-    unsigned int nc;
-    register unsigned int ia;
-    // B19R9: bb declared up front, assigned after
-    // the a-trim below (R8 register na/ia hints
-    // inert, obj 117 vs orig 119: aa=ebx/na=esi/
-    // bb=edi/ia=edx/nc=ecx, only 3 callee homes,
-    // vs orig aa=ebp/bb=ebx/na=edi/ia=esi/nc=edx/
-    // ic=eax, 4 callee homes +2 push/pop). ia in
-    // volatile edx is what blocks nc from edx.
-    // Declaring bb at entry reserves its callee
-    // home in declaration order (aa/bb/na/ia ->
-    // ebp/ebx/edi/esi) while the bb = b assignment
-    // still schedules after the a-trim, so b's
-    // load sinks as orig; ia then takes esi and
-    // edx frees for nc. Twin A/B vs 0x0049b970's
-    // bb+nc up-front declarations.
+    // B19R10: declarations permuted into orig home
+    // order aa, bb, na, ia, nc (R9 bb-up-front inert,
+    // obj 117 vs orig 119: aa=ebx/na=esi/bb=edi/
+    // ia=edx/nc=ecx/ic=eax, 3 callee homes, vs orig
+    // aa=ebp/bb=ebx/na=edi/ia=esi/nc=edx/ic=eax, 4
+    // callee homes +2 push/pop). R9 declared bb
+    // AFTER na/nc/ia, so entry allocation still
+    // seated ia in volatile edx (blocking nc from
+    // edx) and never claimed ebp. Declaring in the
+    // exact order orig homes appear -- aa, bb, na,
+    // ia as the four callee-saved claimants, nc
+    // last for the volatile edx -- should seat
+    // ebp/ebx/edi/esi/edx in that sequence while
+    // every assignment still schedules at its
+    // trim/scan below (bb = b after the a-trim).
+    // Register hints on na/ia kept from R8/R9 so
+    // declaration order is the only change. Twin
+    // 0x0049b970 gets the same permutation.
     unsigned int *bb;
+    register unsigned int na;
+    register unsigned int ia;
+    unsigned int nc;
     // B19R7: no ic local at all (see call site).
     // B18R12: ia/ic declared uninitialised up
     // front, before the trims (twin A/B vs
@@ -2195,7 +2219,22 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // vs orig aa=ebp/bb=ebx/na=edi/ia=esi/nc=edx). ia/na
     // live across the call; hints should reclaim edi/esi
     // callee homes, rotating bb->ebx, aa->ebp (+2).
+    // B19R10: declarations permuted into orig home
+    // order aa, bb, na, ia, nc, same hypothesis as
+    // twin 0x0049b8f0 above (R9 bb+nc up front inert,
+    // obj 117 vs orig 119: aa=ebx/na=esi/bb=edi/
+    // ia=edx/nc=ecx/ic=eax, 3 callee homes, vs orig
+    // aa=ebp/bb=ebx/na=edi/ia=esi/nc=edx/ic=eax, 4
+    // callee homes +2 push/pop; R9 declared ia/bb/nc
+    // before na, so ia still took volatile edx and
+    // ebp was never claimed). The four callee-saved
+    // claimants declared first in orig order, nc
+    // last for volatile edx; assignments unchanged
+    // (na = 3 here, bb = b / nc = 3 after a-trim).
+    unsigned int *bb;
+    register unsigned int na = 3;
     register unsigned int ia;
+    unsigned int nc;
     // B19R9: bb and nc declared up front, assigned
     // after the a-trim below (R8 register ia/na
     // hints inert, obj 117 vs orig 119: aa=ebx/
@@ -2208,8 +2247,8 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // (b's load sinks as orig), seating ia=esi and
     // freeing edx for nc. Twin A/B vs 0x0049b8f0's
     // bb-only up-front declaration.
-    unsigned int *bb;
-    unsigned int nc;
+    // (B19R10: bb/nc declarations moved above, into
+    // orig home order; see B19R10 note there.)
     // B19R3: nc no longer declared up front (R1
     // declaration-order dose inert, R2 block-ic
     // inert: nc in ecx vs orig edx). nc is now
@@ -2230,7 +2269,7 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // loop header. Declaring na/nc with their
     // initial values separates that birth from
     // the trim rotation's scheduling.
-    register unsigned int na = 3; // B19R8: see ia above
+    // (B19R10: na declaration moved above; see note.)
     for (; na > 0 && aa[na - 1] == 0; na--)
         ;
     // B18R8: plain bb alias born after the a-trim

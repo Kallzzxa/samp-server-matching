@@ -555,6 +555,14 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
     // db -- which forces rc out of edi into esi
     // and db into edi, the orig rotation.
     // Mangling PAX00 -> PAX0RAX (report row).
+    // B19R10: named fmt local (see SetString call
+    // below); dummy db2 back to volatile (see there).
+    // Primary route this round is adoption: this is
+    // verbatim upstream vacuumFinalize in
+    // src/sqlite/sqlite3.c (callers _execSql/
+    // _execExecSql already adopted from that TU, so
+    // the static symbol is emitted); mirror kept as
+    // fallback only.
     int rc = Helper0042FC30C(pStmt);
     register void *db2 = db;
     // B18R14: register pzErrMsg copy declared
@@ -581,8 +589,22 @@ static __declspec(noinline) int Func00432960(void *db, void *pStmt,
         // was only tried without the register hints
         // R4/R5, and makes fmt a pending push so
         // db2/rc must stay in edi/esi).
-        Helper0041DB50(pzErrMsg, db2,
-                       (const char *)Helper00423080(db2));
+        // B19R10: named fmt local, untried in the
+        // exact-size-41 dummy context (B18 named-fmt
+        // forms ran beside collapsed 35-byte dummy
+        // shapes; R1-R7 nested form was exact 41 with
+        // db/rc seats swapped esi/edi vs orig
+        // edi=db / esi=rc, pz loaded into esi after
+        // mov eax,esi).  A named fmt live across the
+        // SetString argument setup must stay pushed/
+        // eax while pz loads, so pz's late load
+        // cannot reuse esi after mov eax,esi -- it
+        // should take edi, overwriting db after
+        // mov eax,edi as in orig (push edi / call
+        // errmsg / push eax / mov eax,edi / mov
+        // edi,[esp+14] pz / call SetString).
+        const char *fmt = (const char *)Helper00423080(db2);
+        Helper0041DB50(pzErrMsg, db2, fmt);
     }
     return rc;
 }
@@ -1010,14 +1032,30 @@ int Func004374A0(CUnk004374A0 *obj, char *str)
     // ebx/ebx/stack-rc as in orig, db's priority
     // drops to ebx here and iDb/str rotate to
     // esi/edi, dropping the copy movs toward 116.
+    // B19R10: primary route is adoption -- this is
+    // verbatim upstream sqlite3_wal_checkpoint in
+    // src/sqlite/sqlite3.c (all callees already
+    // adopted from that TU: _sqlite3FindDbName,
+    // _sqlite3Checkpoint, _sqlite3Error,
+    // _sqlite3ApiExit).  Mirror fallback: register
+    // str copy born AFTER the enter call (orig mov
+    // edi,[esp+0x18] str loaded after enter, edi=str
+    // throughout; register str PARAMETER B18R14 and
+    // volatile str B18R10 both gave 120, a copy born
+    // at the orig load point is untried) plus the
+    // three R9 dummy doses reverted below (they
+    // inflated obj 120 -> 123 vs orig 116).
     register int iDb = 10;
     Helper00407E50(obj->m_44);
-    if (str && *str) {
-        iDb = Helper0040EF20(obj, str);
-        if (iDb < 0) {
-            Helper0042F990C(obj, iDb = 1, g_sz004B8920,
-                            str);
-            goto end;
+    {
+        register char *str2 = str;
+        if (str2 && *str2) {
+            iDb = Helper0040EF20(obj, str2);
+            if (iDb < 0) {
+                Helper0042F990C(obj, iDb = 1, g_sz004B8920,
+                                str2);
+                goto end;
+            }
         }
     }
     // B18R7: iDb assignment expressions in both arms
@@ -1603,7 +1641,14 @@ static __declspec(noinline) void Helper0041DB50(register void *pz,
     // register pz + no z is untried (R8 also had
     // pz2+z; R6 had volatile db2).  Only caller is
     // 432960.
-    void *db2 = db;
+    // B19R10: db2 back to VOLATILE (R9 plain db2
+    // collapsed the caller 41 -> 35 again, same as
+    // R8 three-claimant; every exact-41 form R1-R7
+    // had the volatile-homed db2).  Register pz +
+    // z-eliminated + volatile db2 is the R6 shape;
+    // the new lever is the caller's named fmt.
+    // Only caller is 432960.
+    void *volatile db2 = db;
     va_list ap;
     va_start(ap, fmt);
     Helper00408130((void *)fmt, (void *)ap);
@@ -2017,15 +2062,18 @@ static __declspec(noinline) void Helper0042F990C(void *db,
     // forces a home slot the caller must push to,
     // so rc should travel on the stack as in orig
     // sqlite3Error.  Only caller is 4374a0.
+    // B19R10: R9 &rc address-take reverted (part
+    // of the 120 -> 123 inflation at 4374a0);
+    // back to the R8 form.  Only caller is 4374a0.
     va_list ap;
     void *db2 = db;
     int *pErr = db ? (int *)((char *)db + 0x14) : 0;
     va_start(ap, fmt);
     if (db2) {
+        *pErr = rc;
         if (fmt)
             Helper00408130(db2, (void *)fmt);
-        Helper00408130((void *)ap, (void *)&rc);
-        *pErr = rc;
+        Helper00408130((void *)ap, 0);
     }
     va_end(ap);
 }
@@ -2209,10 +2257,17 @@ static __declspec(noinline) int Helper0040EF20(void *db,
     // db itself live across strcmp as the third
     // claimant behind i/pDb, seating it ebx at
     // entry.  Only caller is 4374a0.
+    // B19R10: R9 pDb-walk claimant reverted (part
+    // of the 120 -> 123 inflation at 4374a0);
+    // back to the B19R8 indexed form.  Only
+    // caller is 4374a0.
     int i;
-    char *pDb = *(char **)((char *)db + 8);
-    for (i = 0; i < ((int *)db)[1]; i++, pDb += 16) {
-        if (*(char **)pDb && !strcmp(*(char **)pDb, s))
+    for (i = 0; i < ((int *)db)[1]; i++) {
+        if (*(char **)(*(char **)((char *)db + 8) +
+                       i * 16) &&
+            !strcmp(*(char **)(*(char **)((char *)db + 8) +
+                               i * 16),
+                    s))
             return i;
     }
     return -1;
@@ -2255,12 +2310,16 @@ static __declspec(noinline) int Helper004251B0(void *db,
     // db (db->nDb still re-read each iteration so
     // db stays live), seating db ebx at entry.
     // Only caller is 4374a0.
+    // B19R10: R9 aDb claimant reverted (part of
+    // the 120 -> 123 inflation at 4374a0); back
+    // to the B19R8 indexed form.  Only caller
+    // is 4374a0.
     int rc = 0;
     int i;
-    char *aDb = *(char **)((char *)db + 8);
     for (i = 0; i < ((int *)db)[1] && rc == 0; i++) {
         if (i == idx || idx == 10) {
-            void *pBt = *(void **)(aDb + i * 16 + 4);
+            void *pBt = *(void **)(*(char **)((char *)db + 8) +
+                                   i * 16 + 4);
             if (pBt) {
                 if (Helper0041D7C0((int)pBt))
                     rc = 5;

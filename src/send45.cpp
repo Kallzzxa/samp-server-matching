@@ -68,6 +68,30 @@ struct CQueue45 {
     // loop reloads head+array+packet in full, obj CSEd
     // the direct m_0[m_4] spelling into a lea reuse.
     CPacket45 *Peek() { return m_0[m_4]; }
+    // B19R10: upstream DS_Queue.h member Size()/Pop()
+    // mirrored as members (was free QueueSize45/
+    // QueuePop45 register-arg helpers; R9 obj 1577
+    // vs orig 1595, frame 0x30 vs 0x2c, packet in
+    // EAX/slot + &packet->m_30 slot, Pop head via
+    // lea eax,[edx+1] and array direct [ebx-4];
+    // orig packet in EBP/EDI, Pop ebp=head/inc/
+    // eax=ebp with lea+mov array reloads).  The
+    // this=q member boundary is the upstream shape
+    // and may reseat queue/packet allocation.
+    unsigned int Size()
+    {
+        if (m_4 <= m_8)
+            return m_8 - m_4;
+        return m_c - m_4 + m_8;
+    }
+    CPacket45 *Pop()
+    {
+        if (++m_4 == m_c)
+            m_4 = 0;
+        if (m_4 == 0)
+            return m_0[m_c - 1];
+        return m_0[m_4 - 1];
+    }
     void Insert(CPacket45 **packet, int pos);      // 0x00450f10
     void InsertSequenced(unsigned short seq,
                          CPacket45 **packet);      // 0x0045e4b0
@@ -150,32 +174,6 @@ struct CUnk0045E610 {
              unsigned char *isBuffered, __int64 currentTime,
              int addrIp, int addrPort, CPlugins45 *plugins);
 };
-
-// __forceinline: orig reloads q->m_4 inside Pop instead of
-// reusing Size's head register; a plain static also emitted
-// an out-of-line QueueSize45 copy in the obj.
-static __forceinline unsigned int QueueSize45(CQueue45 *q)
-{
-    if (q->m_4 <= q->m_8)
-        return q->m_8 - q->m_4;
-    return q->m_c - q->m_4 + q->m_8;
-}
-
-// B19R9: upstream Queue::Pop() if/return form
-// (DS_Queue.h), zero param dropped. Orig pop has
-// two array loads (array[cap-1] head==0 arm /
-// array[head-1] else, each reloading array base);
-// obj ternary merged to one lea/dec + single load
-// at all 3 sites, part of the -9 size delta
-// (obj 1586 vs orig 1595, frame 0x30 vs 0x2c).
-static __forceinline CPacket45 *QueuePop45(CQueue45 *q)
-{
-    if (++q->m_4 == q->m_c)
-        q->m_4 = 0;
-    if (q->m_4 == 0)
-        return q->m_0[q->m_c - 1];
-    return q->m_0[q->m_4 - 1];
-}
 
 // B18R12: register hint on the mtuSize parameter
 // (i re-zeroed in for-init R11, >i test R10, QueuePop
@@ -263,7 +261,13 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     int maxBits;
     int size;
     unsigned int i, j;
-    bool reliable;
+    // B19R10: volatile reliable (R9 plain bool
+    // seated in BL with a slot store, cmp chain
+    // xor bl,bl/mov bl,1; orig byte-slot traffic
+    // mov byte [esp+0x13],0/1, reload cl, test cl,
+    // like needWrite0b's slot).  Volatile forces
+    // the orig slot form at all three test sites.
+    volatile bool reliable;
     bool needWrite0b;
     unsigned int sent = 0;
     // B19R2: volatile needWrite0 (B19 literal-zero
@@ -417,10 +421,10 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // an unsigned greater-than against the ebx zero, not
     // != (je exit); the > spelling also keeps i as the
     // loop bound value live in ebx through the loop.
-    while (QueueSize45(&m_58) > 0) {
+    while (m_58.Size() > 0) {
         packet = m_58.Peek(); // B19R9: upstream Peek()
         if (packet->m_28 == 0) {
-            QueuePop45(&m_58);
+            m_58.Pop();
             if (packet->m_34 != 0)
                 Helper004A1368_45(packet->m_34);
             m_728.Release(packet);
@@ -435,7 +439,7 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
         // bytes toward 1595, packet-slot pressure.
         if (!(m_58.Peek()->m_28 < currentTime)) // B19R9
             break;
-        packet = QueuePop45(&m_58);
+        packet = m_58.Pop();
         // B19R9: upstream nextPacketBitLength local
         // restored in resend loop (R8 inline sum made
         // the compare unsigned ja; orig cmp ecx,eax /
@@ -507,8 +511,8 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
     // (frame 0x2c).
     for (i = 0; i < 4; i++) {
         CQueue45 *q = &m_68[i];
-        while (QueueSize45(q) != 0) {
-            packet = QueuePop45(q);
+        while (q->Size() != 0) {
+            packet = q->Pop();
             size = GetPacketSize(packet) + packet->m_30;
             if (m_38 != 0 &&
                 (packet->m_c == 6 || packet->m_c == 7) &&

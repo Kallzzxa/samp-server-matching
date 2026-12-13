@@ -200,8 +200,19 @@ double GetElapsedTime()
     // fxch/fstp form should replace the spill
     // (-4 to 272) while the duplicated init/
     // steady tails stay. Perf branch untouched.
-    double result = prev_time - cur_sec;
-    return (prev_time = cur_sec, result);
+    // B19R10: assignment as the subtraction's right
+    // operand, result local dropped (R9 comma store
+    // inert obj 276 vs orig 272, prefix identical to
+    // +0xd9; both tails spill via fstp [esp]/fld [esp]
+    // around fstp prev_time, +2 per tail, orig fld
+    // prev/fld st1/fsubp/fxch/fstp prev_time keeps cur
+    // under the result).  prev_time - (prev_time =
+    // cur_sec) forces the prev load before the store
+    // with cur already on the x87 stack as the right
+    // operand, so the fxch/fstp form should replace
+    // the spill on both duplicated tails (-4 to 272).
+    // Perf branch untouched.
+    return prev_time - (prev_time = cur_sec);
 }
 
 // 0x00492380

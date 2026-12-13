@@ -316,12 +316,16 @@ extern __declspec(dllimport) int __stdcall Import004B2170CB(
 // MultiByteToWideChar pushes), so pinning src2 to
 // its parameter home slot should add ~+5 where
 // src1 added +7.  extern "C" symbol unchanged.
+// B19R10: len2 volatile restored (R9 plain len2 moved
+// obj 895 -> 892 vs orig 900: the EAX-cache hypothesis
+// was wrong, the home-slot traffic is load-bearing).
+// extern "C" symbol unchanged.
 extern "C" int __crtCompareStringA(volatile int locale,
                                    volatile int flags,
                                    const char *src1,
                                    volatile int len1,
                                    const char *volatile src2,
-                                   int len2,
+                                   volatile int len2,
                                    volatile int cp)
 {
     // Round 8 explicit zero-before-one was inert (892 vs
@@ -349,7 +353,10 @@ extern "C" int __crtCompareStringA(volatile int locale,
     // (zero store, mov slot,eax after
     // ___convertcp, cmp slot,edi, push slot at
     // the free) without volatile's extra slot.
-    char *converted1;
+    // B19R10: register hint on converted1 (see ansiCp
+    // comment at the dispatch: orig edi=converted1 with
+    // no slot, obj ebx=converted1).
+    register char *converted1;
     // B18R8: no named one.  Orig materialises 1 in
     // esi at entry (xor esi / inc esi, edi = 0) and
     // reuses it for the probe args, dispatch,
@@ -445,8 +452,27 @@ extern "C" int __crtCompareStringA(volatile int locale,
     // local should claim ecx for the three compares.
     int state = g_0051C6CCCB;
     if (state == two || state == zero) {
-        int ansiCp;
-        int useCp;
+        // B19R10: register hints on ansiCp/useCp (with
+        // len2 volatile restored above, back to the 895
+        // baseline; R9 obj 892 frame 0x44 vs orig 0x40).
+        // Orig ANSI arm seats useCp in ebx (two's register
+        // reused: mov ebx,[cp] / cmp edi,ebx / push ebx
+        // at both ___convertcp sites), ansiCp in esi
+        // (one's register: mov esi,eax / cmp esi,-1 /
+        // cmp ebx,esi / push esi), converted1 in edi
+        // (zero register, no slot store at ANSI entry,
+        // only converted2 slot -0x38 zeroed), result in
+        // esi.  Obj instead slots ansiCp at -0x48 (the
+        // extra frame slot), useCp in esi, converted1 in
+        // ebx, converted2 in esi, result in the -0x38
+        // slot.  Register hints on the three ANSI locals
+        // should claim ebx/esi/edi in that order, free
+        // the -0x48 slot (frame 0x44 -> 0x40), and move
+        // converted2/result to orig's slot/register
+        // split; expected +~5 toward 900 from branch-
+        // width and slot-displacement alignment.
+        register int ansiCp;
+        register int useCp;
         converted1 = (char *)zero;
         converted2 = (char *)zero;
         if (locale == 0)

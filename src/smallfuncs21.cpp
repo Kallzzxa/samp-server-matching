@@ -1060,7 +1060,7 @@ struct CUnk00465320 {
     int m_a[2000];
     int m_b[2000];
     void Wrap();
-    int Clear00465320(int *b, int *w, int i, int j, int zero); // B19R9: see helper below
+    int Clear00465320(int zero, int i, int *b, int j, int *w); // B19R10: see helper below
 };
 
 // B18R13: R12 optimize("s",on) REVERTED (obj 66
@@ -1169,12 +1169,23 @@ struct CUnk00465320 {
 // (+19 toward 92); if IV/constant folding still
 // collapses j/zero/i into the cursor walk, inert
 // at 73 and this is a confirmed coloring wall.
-__forceinline int CUnk00465320::Clear00465320(int *b, int *w, int i,
-                                              int j, int zero)
+// B19R10: parameters/locals declared in orig
+// register order zero(ebx), i(ebp), b(esi), j(edi),
+// w last (R9 b,w,i,j,zero inert at 73 vs orig 92;
+// declaration order proved to be the allocator's
+// seating order in 0x49e480 R9, where ipCopy-first
+// took ebx).  Also fix the m_c displacement:
+// b[-2002000] emitted [ecx-0x7a3140], orig is
+// [esi-0x7a5080] = b[-2004000] (m_b int offset
+// 4004000, m_c 2000000) -- a real byte error under
+// any coloring.
+__forceinline int CUnk00465320::Clear00465320(int zero, int i,
+                                              int *b, int j,
+                                              int *w)
 {
     b[-2000] = zero;
     b[0] = zero;
-    b[-2002000] = zero;
+    b[-2004000] = zero; // B19R10: m_c displacement (above)
     int *p = w;
     do {
         p[0] = zero;
@@ -1338,11 +1349,14 @@ void CUnk00465320::Wrap()
     // B19R6: outer countdown over the m_b cursor,
     // column body in the forceinline helper above.
     {
-        int *b = m_b;
+        // B19R10: declaration order zero,i,b,w
+        // (orig register order, see helper above).
+        register int zero = 0;
+        register int i = 2000;
+        register int *b = m_b;
         int *w = &m_w[0][0];
-        int i = 2000;
         do {
-            i = Clear00465320(b, w, i, 1000, 0); // B19R9: see helper above
+            i = Clear00465320(zero, i, b, 1000, w);
             b++;
             w++;
         } while (i);

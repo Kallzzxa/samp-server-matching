@@ -14,6 +14,11 @@
 // CSVROWS
 // samp-server,0x0040f100,?Fill@CUnk0040F100@@QAIXPAU1@@Z,src/split19_w32.cpp,
 
+// B19R10: _ReadWriteBarrier declaration for the
+// loop-2 head below (declaration only).
+extern "C" void _ReadWriteBarrier(void);
+#pragma intrinsic(_ReadWriteBarrier)
+
 // 0x0040f100
 struct CUnk0040F100 {
     char _pad[4];
@@ -242,6 +247,27 @@ void __fastcall CUnk0040F100::Fill(CUnk0040F100 *p)
             // Predict -6 toward orig 71; if still
             // IV-reduced, this is a wall (next idea
             // would be i type change).
+            // B19R10: compiler barrier at the loop-2
+            // head, register v kept (R9 register v
+            // born in-body still IV-reduced: obj 77
+            // vs orig 71, mov esi,11 / sub esi,eax
+            // peeled + eb03 jmp / 8d4900 lea pad,
+            // then store / dec eax / inc esi; orig
+            // recomputes mov esi,11 / sub esi,eax at
+            // the head every iteration, store / dec
+            // / cmp / jge head, no pad/inc).  Volatile
+            // store (R8), goto loop (R7) and named/
+            // register v (R9, B18R10/R11) all failed
+            // to stop the induction transform; a
+            // barrier inside the loop body is an
+            // ordering fence the loop optimizer
+            // should not strength-reduce or peel
+            // across, forcing per-iteration 11-i
+            // recompute at the head.  Barrier emits
+            // no code.  Predict -6 toward orig 71;
+            // if inert, loop-2 IV reduction is a wall
+            // (next would be i type change).
+            _ReadWriteBarrier();
             register int v = 11 - i;
             arr[i] = v;
         if (--i >= 1)

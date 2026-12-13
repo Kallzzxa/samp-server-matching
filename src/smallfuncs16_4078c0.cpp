@@ -29,6 +29,12 @@ struct CUnk004078C0 {
     unsigned char m_2a;
 };
 
+// B19R10: identified as SQLite static computeYMD
+// (DateTime iJD/Y/M/D/validYMD/validJD; neighbours
+// _parseYyyyMmDd 0x4077e0 / _computeHMS 0x4079e0 /
+// _computeYMD_HMS 0x407a90 all adopted /Ob1 and matching
+// in R9 CI).  Adoption row proposed in report; local
+// shape below left untouched as fallback.
 // Round 6: plain param used directly, no p2 alias
 // (orig ebp=p load in the prolog interleave, ebx=f;
 // volatile param + register p2 alias seated p=ebx/

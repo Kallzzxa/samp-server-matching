@@ -189,8 +189,19 @@ int Func00471C40(void *amx, int *params)
     // explicit fail label + jmp over it is the orig
     // layout: jle fail / jz fail / GetString / jmp
     // tail / fail mov esi,buf, and may restore +1).
-    char *str;
+    // B19R10: len declared before str (R9 twin-copy
+    // obj 127 vs orig 130; entry/body/tail identical
+    // except len shares the dead amx slot [ebp+8] --
+    // lea eax,[ebp+8] / mov eax,[ebp+8] -- so obj
+    // drops orig push ecx len slot at +0x3 and the
+    // exit mov ebp,esp, lea -0xc vs orig -0x10).
+    // Twin 0x004774c0 keeps len in its own slot only
+    // because its tail reloads amx; here amx is dead
+    // after GetAddr, so declaration order is the
+    // lever: len first should claim [ebp-4] with
+    // push ecx before mov edx,amx (+3 to 130).
     int len;
+    char *str;
     void *a = amx;
     register int *p = params;
     int addr = p[2];

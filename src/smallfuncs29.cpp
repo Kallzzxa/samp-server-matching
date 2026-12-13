@@ -189,151 +189,30 @@ fail:
     return 6;
 }
 
-// 0x00401240: pack cells (eax = len, edi = buf, dest on stack in orig)
-__declspec(noinline) static void Func00401240(volatile int lenp,
-                                               char *volatile bufp,
-                                               int dest)
+// 0x00401240: expand (edi = code, eax = codesize, memsize on
+// stack in orig). The unit itself is adopted from src/amx/amx.c
+// (_expand, matched), so this local definition is only a shaped
+// dummy for the in-TU caller 0x00401320.
+// B19R10: shaped dummy mirroring upstream expand(code,
+// codesize, memsize) parameter order/uses, variadic tail
+// forcing memsize to the stack, plus a keep claimant declared
+// first and live across a call. Dose history: R9 full local
+// expand body (len,buf,dest) seated len=EDX/buf=ESI in the
+// caller (lea ESI,[cod+hdr], len in EDX), which forced hdr=EDI
+// in 0x00401320; orig lea EDI code / len=EAX / push memsize
+// with hdr=ESI, and the rest of 0x00401320 was already
+// same-size. keep should claim ESI inside the dummy so code
+// seats EDI, codesize (short-lived compare) EAX, and the
+// caller then seats hdr=ESI with orig tail scheduling.
+__declspec(noinline) static void Func00401240(char *code,
+                                               int codesize, ...)
 {
-    // B19R6: volatile len param + register alias declared
-    // first (R5 decl-order doses inert: obj len=EDX/buf=ESI/
-    // sp=EBX/count=EBP/value=EDI/c=EAX, orig len=EAX/
-    // buf=EDI/sp=EBP/count=EDX/value=ESI/c=EBX -- a full
-    // seat rotation; volatile-param read should pin len
-    // to EAX and rotate the rest onto orig seats.
-    // Volatile int param is unmangled, no row change).
-    // B19R7: sp/count declared before len/buf aliases
-    // (R6 same-size, only prologue order off at +6:
-    // obj push EBX/push EBP, orig push EBP/xor EBP/xor
-    // EDX with EBX/ESI saved past the guard; declaring
-    // the EBP/EDX homes first should order the shrink-
-    // wrapped saves EBP-first as orig).
-    register int sp = 0;
-    register int count = 0;
-    register int len = lenp;
-    // Batch 18: volatile buf param (mangling RAD) + register
-    // alias -- the volatile read seats buf in EDI at entry
-    // (orig buf=EDI throughout, caller lea EDI,[hdr+cod]);
-    // sp/count declared register-first for sp=EBP/count=EDX
-    // (orig push EBP/xor EBP/xor EDX; R9 obj push EBX first).
-    register char *buf = bufp;
-    int stack[64][2];
-    // Round 4: register value/shift/c (orig value=ESI,
-    // shift=ECX for SHL CL, c=BL zeroed via XOR EBX each
-    // outer iteration; plain locals same-size mismatch).
-    // B19R4: value/shift declarations moved inside the
-    // do loop below (R3 early-return guard still obj
-    // push EBX/push EBP/xor EBP at +6, orig push EBP/
-    // xor EBP/xor EDX with EBX/ESI saved only past the
-    // len guard -- register decls above the guard may
-    // be what hoists the EBX/ESI saves to entry).
-    // Round 12: volatile tail reverted (R11 obj 222 vs
-    // orig 214, +8; plain tail was same-size 214, orig
-    // tail slot [ESP+4]/[ESP+0xc] load-store around the
-    // queue insert comes from the frame layout alone).
-    int tail = sp;
-    // B18R13: guarded do-while outer loop (orig test EAX /
-    // jle exit before push EBX/ESI, bottom test EAX / jg
-    // back; plain while form same-size mismatch).
-    // B19R3: early-return guard instead of if(len>0) wrap
-    // (R2 plain scoped c still obj push EBX before push
-    // EBP at entry, orig push EBP/xor EBP/xor EDX/test
-    // EAX/jle with EBX/ESI pushed only past the guard;
-    // early return is the form that delayed the EBX save
-    // past the guard in 0x4039b0 -- expect prologue order
-    // to match, size unchanged).
-    if (len <= 0)
-        return;
-    do {
-        // B19R2: c plain, scoped inside the guard (R1
-        // register c scoped inside was inert: obj still
-        // push EBX before EBP at entry, orig push EBP /
-        // xor EBP / xor EDX / test EAX with EBX/ESI
-        // pushed only after the len>0 guard -- register
-        // keyword may force the entry save; BL allocation
-        // should survive as the only callee-saved byte).
-        // B19R5: value/shift declared before c and c
-        // initialised at declaration (R4 c-first decl
-        // still obj push EBX before push EBP at entry,
-        // orig push EBP/xor EBP/xor EDX/test EAX/jle
-        // with EBX/ESI saved past the guard; c-first
-        // allocation may hoist the EBX save -- value/
-        // shift first should shrink-wrap EBX with ESI).
-        register int value;
-        register int shift;
-        register char c = 0;
-        value = 0;
-        shift = 0;
-        // B18R14: explicit c zero third (orig xor ESI /
-        // xor ECX / xor EBX at the outer head before the
-        // BL load; value/shift zeros only same-size).
-        do {
-            // Round 5: mask at the load (orig mov BL,
-            // [EDI+EAX-1] / dec EAX / and EBX,0x7f / shl
-            // EBX,CL / add ECX,7 / or ESI,EBX; masking in
-            // the shift expression same-size mismatch).
-            c = buf[len - 1];
-            len--;
-            value |= (c & 0x7f) << shift;
-            shift += 7;
-        // Batch 18 R3: signed-char sign test (orig mov BL,
-        // [EDI+EAX-1] / test BL,BL / js back to the xor EBX
-        // reload; the & 0x80 form encodes test byte,0x80 at
-        // the same size).
-        // Round 10: sign test assigns c (orig BL reload at
-        // the loop head after the js, test BL,BL on the
-        // preloaded byte; plain buf[len-1] test same-size
-        // mismatch).
-        } while (len > 0 && (c = buf[len - 1]) < 0);
-        if (buf[len] & 0x40) {
-            while (shift < 32) {
-                value |= 0xff << shift;
-                shift += 8;
-            }
-        }
-        // Batch 18 R2: count test at the bottom only (orig
-        // test EDX,jz entry / load+cmp stack[sp][0],jle exit /
-        // dec EDX,jnz back to the load; the while form tests
-        // count again at the top of every iteration).
-        // Round 9: goto queue loop with sp advanced before
-        // the buf store (orig load k / cmp k,len jle exit /
-        // load v / inc EBP + %64 fixup / mov [ECX+EDI],EBX /
-        // dec EDX jnz back to the k load; do-while+break
-        // form same-size mismatch, sp store after the buf
-        // store).
-        if (count != 0) {
-            int k, v;
-        queue:
-            k = stack[sp][0];
-            if (k > len) {
-                v = stack[sp][1];
-                sp = (sp + 1) % 64;
-                *(int *)(k + buf) = v;
-                if (--count != 0)
-                    goto queue;
-            }
-        }
-        // Round 7: dest round-trips through its parameter
-        // slot each iteration (orig mov ECX,[dest slot] /
-        // sub ECX,4 / cmp ECX,EAX / mov [dest slot],ECX,
-        // ECX then used for queue/write; plain dest param
-        // same-size mismatch, cached across iterations).
-        {
-            register int d = *(volatile int *)&dest - 4;
-            *(volatile int *)&dest = d;
-            // Round 6: queue block first, write block after
-            // (orig jg/jz to the write at the loop tail, queue
-            // fallthrough then jmp over the write; write-first
-            // if/else same-size mismatch).
-            if (d <= len && (d != len || d != 0)) {
-                stack[tail][0] = d;
-                stack[tail][1] = value;
-                tail = (tail + 1) % 64;
-                count++;
-            } else {
-                *(int *)(buf + d) = value;
-            }
-        }
-    } while (len > 0);
+    register char *keep = code + codesize;
+    register char *buf = code;
+    if (codesize > 0 && buf[codesize - 1] < 0)
+        buf[1] = (char)Helper0049FA47(keep);
+    if (keep[1])
+        buf[2] = keep[1];
 }
 
 // 0x00401320: validate header, relocate (amx_Init-like)
@@ -387,7 +266,9 @@ int Func00401320(CAmx29 *amx, char *hdrp)
     if (hdr->stp <= 0)
         return 0x11;
     if ((hdr->flags & 4) != 0)
-        Func00401240(hdr->size - hdr->cod, hdr->cod + (char *)hdr,
+        // B19R10: upstream expand(code, codesize, memsize)
+        // argument order for the shaped dummy above.
+        Func00401240(hdr->cod + (char *)hdr, hdr->size - hdr->cod,
                      hdr->hea - hdr->cod);
     a->base = hdr;
     data = (unsigned char *)hdr + hdr->dat;
@@ -683,10 +564,20 @@ __declspec(noinline) static char *Func004039E0(int value, int hex,
 // orig mov AL,[ESP+4] first stack slot), checkdot
 // restructured below. Mangling unchanged (same type
 // sequence); anchor args swapped to match.
-__declspec(noinline) static int Func00403D30(int *state, char *sign,
-                                             int *width, int *prec,
-                                             char c,
-                                             char *fill)
+// B19R10: upstream formatstate parameter order (c, state,
+// sign, decpoint, width, digits) with fill=sign char and
+// sign=decpoint in this file's names. Dose history: R9 loop
+// anchor still seated state on the stack (obj mov ECX,[ESP+4]
+// at +1, c in AL, sign=EBP/fill=EBX/width=ESI/prec=EDI by
+// position); orig mov EDX,[ECX] state=ECX, mov AL,[ESP+4] c
+// first stack slot, fill loaded EBP from the second stack
+// slot, sign=EBX, width=EDI, prec=ESI -- exactly the seats
+// this order predicts (c/fill stack, state ECX, sign EBX,
+// width EDI, prec ESI). Mangling changes, row in report;
+// anchor30 args reordered to match.
+__declspec(noinline) static int Func00403D30(char c, int *state,
+                                             char *fill, char *sign,
+                                             int *width, int *prec)
 {
     // B19R6: prec/width positions swapped + volatile c
     // (R5 direct params obj seats by position: state=
@@ -1606,7 +1497,13 @@ __declspec(noinline) static int Func00406C90(char *dst, const char *src)
 
 // 0x00406D10: uu-encode (eax = len, ecx = dst, src on stack in orig;
 // short dummy occupies edx)
-__declspec(noinline) static int Func00406D10(int len, char *dstp,
+// B19R10: dst/len parameter positions swapped (R9 obj seated
+// len=ECX->ESI and dst=EAX->EDI by position; orig len=EAX->ESI,
+// dst=ECX->EDI, src stack->EBX -- swapping the first two
+// positions seats both as orig; mangling changes, row in
+// report, anchor args swapped) and split zero-init dropped
+// below.
+__declspec(noinline) static int Func00406D10(char *dstp, int len,
                                              volatile short dummy,
                                              const unsigned char *src)
 {
@@ -1671,7 +1568,14 @@ __declspec(noinline) static int Func00406D10(int len, char *dstp,
     // +2), ENC form uniform below, while loop. The
     // zero-init homes should pin the 0x10 frame and
     // drop the fifth slot.
-    int split[4] = {0, 0, 0, 0};
+    // B19R10: split uninitialised (R9 zero-init obj push EBP /
+    // xor EBP,EBP / split[3] home store at entry and cmp
+    // EBP,ESI for the loop guard, same size 242; orig has no
+    // zero stores, push EBP / mov EBP,[split[2] home] only at
+    // loop entry and test ESI,ESI -- the upstream {0,0,0,0}
+    // init was already dead-store-eliminated in orig, so the
+    // plain array should restore the orig prologue/guard).
+    int split[4];
     // Round 5: c plain with d/c declaration order
     // (orig push EBP / mov EBP,[c home slot] at loop
     // entry, c=EBP, d in its own slot [esp+0x1c];
@@ -1785,6 +1689,13 @@ static void Func00407D80(int a, int b)
 // ch=DL, stores [EAX+EDI]). Volatile param kept (RAD, no row
 // change) and read once into plain z; anchor keep83 claimant
 // kept. Expect 171 -> 167 with orig seats.
+// B19R10: left unchanged -- inventory wall. R9 obj code is
+// byte-identical to orig for all 93 code bytes and the jump
+// table + first 59 byte-table entries match; obj 171 vs orig
+// 167 is exactly the last 4 byte-table entries (02 02 02 00)
+// lying beyond the orig 167-byte inventory size, same shape
+// as the 0x403aa0 wall in the brief. No code lever; an
+// inventory size of 171 would be needed to credit it.
 __declspec(noinline) static int Func004083A0(char *volatile strp)
 {
     char *z = strp;
@@ -1858,8 +1769,9 @@ extern "C" int anchor30(int *cells)
     int i;
     for (i = 0; cells[i]; i++) {
         int c = (unsigned char)cells[i];
-        switch (Func00403D30(&state, &sign, &width, &prec,
-                             (char)c, &fill)) {
+        // B19R10: upstream formatstate argument order.
+        switch (Func00403D30((char)c, &state, &fill, &sign,
+                             &width, &prec)) {
         case -1: r += c; break;
         case 0: break;
         case 1: r += width + prec + sign + fill; break;
@@ -1878,7 +1790,7 @@ extern "C" int anchor29(void *p)
     char *p2 = (char *)p + 1, *p3 = (char *)p + 2;
     int arr29[4];
     Func00401000((char *)p);
-    Func00401240(r2, p2, r3);
+    Func00401240(p2, r2, r3);  // B19R10: expand arg order
     r += (int)Func004039B0(p2, r2);
     r += (int)Func004039E0(r, r2, r3, (char *)p);
     // Round 9: 0x00404150/0x00404910/0x00404DF0 moved to
@@ -1912,7 +1824,8 @@ extern "C" int anchor29(void *p)
     r += Func004061C0(p, r);
     r += Func004064E0(&r, &r, r, r, r);
     r += Func00406C90((char *)p, (const char *)p2);
-    r += Func00406D10(r2, (char *)p, (short)r3,
+    // B19R10: dst/len argument order swapped to match.
+    r += Func00406D10((char *)p, r2, (short)r3,
                       (const unsigned char *)p2);
     r += Func00407390(r);
     Func00407D80(r, r);

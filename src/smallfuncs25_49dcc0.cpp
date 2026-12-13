@@ -154,7 +154,26 @@ int CUnk0049DCC0::Wrap(volatile float t)
     // if volatile still slots, int copies may
     // overshoot to ~172 (informative wall).
     register CUnk0049DCC0 *self = this;
-    register volatile int retval = 0;
+    // B19R10: plain register retval + retval=1
+    // fallthrough in the copy arm below (R9 self
+    // alias + volatile retval + early return 1:
+    // obj 172 vs orig 166, volatile retval homed
+    // in a stack slot push ecx/mov [esp],0/mov
+    // eax,[esp] instead of orig push esi/xor
+    // esi,esi/mov eax,esi).  The self alias is
+    // kept as the ecx claimant; a plain retval
+    // assigned 1 on one arm and returned at the
+    // merged tail cannot be rematerialised as a
+    // known constant on every path, so it should
+    // take the callee-saved esi home (orig push
+    // esi/xor esi,esi, mov eax,1 cloned epilogue
+    // in the copy arm, mov eax,esi tail).  This
+    // combo (self alias + fallthrough retval=1)
+    // is untried: B18R10/R13 retval=1 forms had
+    // no self alias and stayed 163.  Expected
+    // 172 -> ~166 if retval seats esi, ~163 if
+    // it still rematerialises (informative).
+    register int retval = 0;
     // B18R7: plain retval + plain float field copies
     // (register retval + struct copy R5 and explicit
     // retval=0 else R6 both 159/166, memcpy R4 159,
@@ -251,7 +270,12 @@ int CUnk0049DCC0::Wrap(volatile float t)
             // eax,1 between the third copy load and
             // store, pop esi / ret 4; retval esi stays
             // the zero home for the other tails).
-            return 1;
+            // B19R10: retval=1 fallthrough to the
+            // merged return (see retval note above);
+            // compiler should clone the known-1
+            // epilogue as orig mov eax,1 between the
+            // third copy load and store + pop esi.
+            retval = 1;
         } else {
             // B18R11: explicit retval=0 in the else arm
             // with the R10 retval=1 single-return form

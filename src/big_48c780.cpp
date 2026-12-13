@@ -890,7 +890,25 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
     // the cur++/ReadMatchDistances head at the tail (~+50).
     for (cur = 1; cur != optimumEndIndex; cur++) {
         unsigned int newLen;
-        unsigned int numFastBytes;
+        /* B19R10: numFastBytes is now volatile
+         * (R9 volatile isMatchProb was size-inert
+         * at 4539 vs orig 4548, -9, reverted below;
+         * litPrice volatile-read +16 overshoots to
+         * 4555, store-only inert).  numFastBytes is
+         * the R9-named next in-loop candidate: set
+         * from EU(p,0x2c), clamped to
+         * numAvailableBytes, then read as the rep
+         * loop bound across EXTEND/price-helper
+         * calls and in the main-match clamp, where
+         * obj can hold it in a callee-saved
+         * register; orig keeps the encoder's
+         * numFastBytes slot-resident.  Expected
+         * +4..+14 bracketing 4548; risk inert
+         * (already slotted, like isMatchProb) or
+         * freed-register tightening (repMatchPrice
+         * lesson) -- then newLen is the last
+         * in-loop candidate. */
+        volatile unsigned int numFastBytes;
         /* B19R5: volatile litPrice (ascending init
          * loop B19R4 inert, 4539 vs orig 4548, -9;
          * volatile family: price/lenMain/numPairs
@@ -974,7 +992,10 @@ unsigned int GetOptimum(CLzmaEnc *p, volatile unsigned int position,
          * freed-register tightening (repMatchPrice
          * lesson) -- then numFastBytes/newLen are
          * the remaining in-loop candidates. */
-        unsigned short *volatile isMatchProb;
+        /* B19R10: isMatchProb back to plain (R9
+         * volatile pointer inert at 4539); the
+         * dose moves to numFastBytes above. */
+        unsigned short *isMatchProb;
 
         lenMain = ReadMatchDistances(p, (unsigned int *)&numPairs);
         if (lenMain >= EU(p, 0x2c)) {

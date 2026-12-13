@@ -241,14 +241,37 @@ struct CUnk0040DA70 {
 // free edi/ebp for the case 6/7 temps. Anchor passes
 // token (int) unchanged. COORDINATOR units.csv:
 // samp-server,0x0040da70,?Func0040DA70_37C@@YAHHABEAAUCUnk0040DA70@@@Z,src/sqlite37b.cpp,
-static int Func0040DA70_37C(int typeIn,
+// B19R10: R9 value type REGRESSED 484 -> 496 vs orig
+// 484 (type stack-seated [esp+0xc]->ebp, push/pop ebp
+// in case exits).  Revert to the R8 all-reference form
+// (same-size 484, cases 0-5 byte-identical) plus ONE
+// new lever: declaration order -- register type copy
+// BEFORE the buf alias.  R8 obj push ebx/push edi/mov
+// edi,[eax]/cmp edi,11 (type=edi, ebx claimed first
+// by the buf-alias live range) vs orig push ebx/mov
+// ebx,eax/cmp ebx,11/push edi (type=ebx, edi temp
+// pushed after the dispatch compare).  Declaring the
+// type copy first should seat type in ebx and move
+// the edi push after cmp, un-rotating case 6/7 and
+// default temps.  PRIMARY coordinator action is the
+// upstream adoption row instead (this is verbatim
+// sqlite3VdbeSerialGet, SQLITE_PRIVATE static in
+// src/sqlite/sqlite3.c, neighbours SerialTypeLen
+// 0x40d9a0 / SerialPut 0x40d9c0 already adopted from
+// that TU and matching; SerialGet itself was never
+// rowed there):
+// samp-server,0x0040da70,_sqlite3VdbeSerialGet,src/sqlite/sqlite3.c,/Ob1
+// Fallback row if keeping this TU's shape:
+// samp-server,0x0040da70,?Func0040DA70_37C@@YAHABHABEAAUCUnk0040DA70@@@Z,src/sqlite37b.cpp,
+static int Func0040DA70_37C(const int &typeRef,
                             const unsigned char &bufRef,
                             CUnk0040DA70 &out)
 {
+    // B19R10: type copy declared before buf alias
+    // (see note above); B19R8 register signed copy,
+    // default len keeps the unsigned cast for the shr.
+    register int type = typeRef;
     const unsigned char *buf = &bufRef;
-    // B19R8: register signed type copy (see B19R9 above;
-    // default len keeps the unsigned cast for the shr).
-    register int type = typeIn;
     // Batch 18 R3: R2 register aliases inert (508/484).
     // Drop register from the buf alias only: orig buf
     // stays in caller-saved ECX (never preserved), so a

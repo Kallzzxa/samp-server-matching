@@ -210,7 +210,18 @@ void Func0046D320(register char **out, int *rem,
     // B18R10: register n (orig xor eax,eax before the null
     // test, n=EAX through scan/clamp/pad-width; plain n
     // scheduled the xor/clamp differently, same size).
-    register int n = 0;
+    // B19R10: n declared uninitialized here, assigned
+    // n=0 inside both prec arms below (R9 n=0 at top
+    // obj test ecx,ecx/jl strlen/jle done reusing the
+    // prec flags + lea esp,[esp] pad at +0x1a vs orig
+    // test ecx,ecx/jl/test ecx,ecx/jle/mov edi,edi:
+    // with n known 0 at the prec test the compiler
+    // merged the while-entry n<prec into the prec<0
+    // flags; an n assignment inside the arm should
+    // block that merge and force the second test,
+    // with the common xor eax,eax hoisting ahead of
+    // the null test as orig).
+    register int n;
     // B19R7: upstream Dinkumware %s null substitution
     // (if(s) wrap R6 inert at 136 vs orig 125, first
     // diff +0x11 orig=0x68 push imm32 / obj=0x71).
@@ -293,9 +304,11 @@ void Func0046D320(register char **out, int *rem,
     // and for-loop scan; with the while-&& scan and
     // the null early-return above it is untried.
     if (prec >= 0) {
+        n = 0; // B19R10: see n declaration above
         while (n < prec && s[n])
             n++;
     } else {
+        n = 0; // B19R10: see n declaration above
         while (s[n++]) {
         }
         n--;

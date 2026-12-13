@@ -427,7 +427,7 @@ unsigned char CUnk0046D1C0::Wrap(char *name)
 // Mangling unchanged (register does not mangle).
 void Func0046D2A0(register char **out, int *rem,
                   register const int *s, int width,
-                  register int prec)
+                  int prec)
 {
     // B18R3: volatile rem param pins rem to its stack
     // slot (B18R2 plain rem, obj 128 vs orig 126). Orig
@@ -473,6 +473,18 @@ void Func0046D2A0(register char **out, int *rem,
     // in this exact-size twin shape is untried, p's
     // long live range should still seat it caller-
     // saved but in ecx, leaving edx for prec/pad).
+    // B19R10: pr alias declared FIRST, assigned after
+    // the null test; register prec dropped (R9
+    // register prec inert: obj still p=edx/prec=ecx
+    // vs orig p=ecx/prec=edx, exact size 126, and
+    // the two orig prec tests merged into one
+    // test/jl/jle + 3-byte lea pad vs orig
+    // test/jl/test/jle/nop).  A first-declared pr
+    // claimant should take edx (prec/pad seat),
+    // leaving ecx for p; the nested pr>0 do-while
+    // scan below spells both orig tests at source
+    // level.  Mangling unchanged.
+    register int pr;
     char *p = *out;
     // B18R7: revert B18R6 (register p + dropped r
     // regressed 128 -> 144 vs orig 126): plain p and
@@ -520,9 +532,24 @@ void Func0046D2A0(register char **out, int *rem,
     // reproduce orig block order and seat p in ecx
     // ahead of the prec claimant in edx.  Expected
     // 128 -> 126.
-    if (prec >= 0) {
-        while (n < prec && s[n])
-            n++;
+    // B19R10: nested pr>=0 / pr>0 tests + do-while
+    // scan (R7-R9 while-&& entry test merged with
+    // the pr<0 test into a single test/jl/jle and a
+    // 3-byte lea pad; orig has test edx,edx/jl
+    // strlen, test edx,edx/jle clamp, nop, loop
+    // cmp [esi+eax*4],0/je/inc/cmp eax,edx/jl).
+    // Two explicit source tests cannot fold into
+    // one flag test as freely, and the do-while
+    // break form is the orig loop body verbatim.
+    pr = prec;
+    if (pr >= 0) {
+        if (pr > 0) {
+            do {
+                if (!s[n])
+                    break;
+                n++;
+            } while (n < pr);
+        }
     } else {
         while (s[n++]) {
         }
@@ -799,7 +826,13 @@ int Func004715D0(void *amx, int *volatile params)
     // cannot merge its fail load with the success tail
     // and must home in its own slot, restoring the
     // two-slot frame + separate fail tail (+11 target).
-    volatile float rr = 0;
+    // B19R10: rr declaration moved below, after the
+    // id load (R9 volatile rr at top: obj 119 vs orig
+    // 121, zero store scheduled before the pool deref
+    // vs orig mov cx,[edx+4] / mov [esp],0 / je, and
+    // x/y passed fld/fstp vs orig dword pushes).
+    // See rr declaration after id and volatile-int
+    // coords at the call.
     // B18R14: e declared at function top, assigned
     // inside the guard (orig eax=pool / ecx=id /
     // edx=params live at the m_2014 load, push esi
@@ -861,6 +894,14 @@ int Func004715D0(void *amx, int *volatile params)
     // took a caller-saved seat).
     register unsigned short id =
         *(volatile unsigned short *)&p[1];
+    // B19R10: volatile rr declared here, after id
+    // (orig zero store mov [esp],0 sits between the
+    // id load mov cx,[edx+4] and the pool-null je;
+    // R9 top-declared rr stored before the pool
+    // deref).  Volatile kept for the separate fail
+    // tail; declaration position should schedule
+    // the zero store at the orig point.
+    volatile float rr = 0;
     // B18R11: register obj claimant + plain float z
     // below (orig eax=pool / ecx=id / edx=params live
     // at the m_2014 load, dying e in esi push/pop,
@@ -982,15 +1023,32 @@ int Func004715D0(void *amx, int *volatile params)
         // store; rr's slot should be y's slot and
         // the guard fail tail stays separate.
         // Expected 94 -> ~119-121.
-        volatile float x = *(float *)&p[2];
-        volatile float y = *(float *)&p[3];
+        // B19R10: volatile float x/y replaced by the
+        // volatile-int cells at the call below.
         // B19R9: plain float z restored (R8 int z beside
         // volatile x/y regressed 119->110, frame/tails
         // merged; plain float z was the 119 base in R5).
         // With volatile rr above forcing the separate
         // fail tail, expected 110 -> ~121.
-        float z = *(float *)&p[4];
-        rr = obj->Wrap(x, y, z);
+        // B19R10: x/y/z as volatile INT cells, bit-cast
+        // only at the call (R9 volatile-float x/y +
+        // plain float z + volatile rr: obj 119 vs orig
+        // 121, args materialised fld/fstp with sub
+        // esp,8 and a merged mov eax,[esp] tail; orig
+        // homes x->[esp+4]/y->[esp], z in edx pushed
+        // AND stored to the params slot, x/y reloaded
+        // as dword pushes, fstp result to the params
+        // slot, separate fail tail).  Volatile-int
+        // cells gave the dword-push shape in R6 but
+        // collapsed to 101 under plain rr (tails
+        // merged, homing lost); beside volatile rr
+        // the two-slot frame + fail tail should hold.
+        // Expected 119 -> ~121.
+        volatile int ix = p[2];
+        volatile int iy = p[3];
+        volatile int iz = p[4];
+        rr = obj->Wrap(*(float *)&ix, *(float *)&iy,
+                       *(float *)&iz);
         return *(volatile int *)&rr; /* B19R9 volatile load */
         }
     }

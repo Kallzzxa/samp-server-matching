@@ -1169,7 +1169,24 @@ void __fastcall Remove00407D30(int dummy, CNode00407D30 *node)
         // collapsed prior forms to mov ecx,[ecx+c].
         CNode00407D30 *volatile *pp = p->NextPtr();
         CNode00407D30 *next;
-        while (*pp && (next = *pp) != node) {
+        // B19R10: first test through the field p->m_c,
+        // second through *pp (R9 q claimant inert, exact
+        // size 67, only +0x2b order: obj mov esi,[eax+0xc]
+        // hoisted ahead of mov ecx,eax, then add eax,0xc
+        // for pp, vs orig mov ecx,eax / mov esi,[ecx+0xc]
+        // / test esi / lea eax,[ecx+0xc]).  With both
+        // tests spelled *pp the compiler knows pp =
+        // &next->m_c and hoists the bottom prefetch
+        // through eax; spelling the bottom test as the
+        // field load p->m_c ties it to the ecx=p material-
+        // isation (the mixed field/*pp split of B19R4,
+        // but now combined with the assignment-in-
+        // condition next that restored exact size in R6,
+        // which R4 lacked at obj 60).  Entry becomes cmp
+        // [ecx+0xc],0 vs orig lea eax,[ecx+0xc]/cmp
+        // [eax],0 -- risk noted; the pp lea should still
+        // materialise for the second test.
+        while (p->m_c && (next = *pp) != node) {
             // B19R8: assignment-expression advance
             // (B19R7 pp-from-next-before-p-copy grew
             // obj 67 -> 68 vs orig 67; B19R6 two-

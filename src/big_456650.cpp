@@ -481,8 +481,23 @@ extern CSocketB5 g_004F6331;
 // units.csv change.  EH scopes untouched, so
 // funclets 4b0ea6/4b18db/4b1d10 should stay
 // credited; risk inert or pad reshuffle +-3).
+// B19R10: const binaryAddress too, completing the
+// exact upstream RakPeer.cpp:4033 signature (const
+// unsigned int / const unsigned short / const char*
+// / const int; R9 const port/length was inert at
+// obj 2986 vs orig 2989, frame 0x364 vs orig 0x35c).
+// Volatile binaryAddress (R4, gain at the old 2996
+// base) now forces a ba home slot: obj stores ba to
+// [esp+0x20] and shifts bf/flag +8, while orig seats
+// edi=binaryAddress in the prologue with no home
+// slot.  Dropping volatile for upstream const, ba
+// register alias kept, should free the slot, shrink
+// frame to 0x35c and reshuffle disp8 sites ~+3
+// toward orig.  Top-level const scalar unmangled,
+// no units.csv change; EH scopes untouched, funclets
+// 4b0ea6/4b18db/4b1d10 should stay credited.
 void __stdcall ProcessNetworkPacket(
-                                    volatile unsigned int binaryAddress,
+                                    const unsigned int binaryAddress,
                                     const unsigned short port,
                                     const char *data,
                                     const int length, CRakB5 *rakPeer)
@@ -497,6 +512,8 @@ void __stdcall ProcessNetworkPacket(
     // disp32. One volatile read into ba pins the
     // seating (register hint alone R2 inert).
     // Top-level volatile unsigned int not mangled.
+    // B19R10: binaryAddress const now (see signature
+    // note); ba alias kept as the register claimant.
     register unsigned int ba = binaryAddress;
     // B19R5: volatile port + register alias (R4
     // volatile ba moved 2997 -> 2995 vs orig 2989;

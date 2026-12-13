@@ -368,8 +368,26 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // tree, the one forest position this int local
         // has not had.  Same instruction multiset,
         // size should stay 2341.
-        const unsigned int messagesInQueue =
-            s->messagesInInternalOutputQueue;
+        // B19R10: R9 branch-head hoist REGRESSED
+        // 2341->2349 (+8): the local materialised a
+        // function-wide slot (preload mov ecx,
+        // [esi+0x108] / mov [esp+0xc],ecx before the
+        // GetTime call, +10; medium-branch fild temp
+        // shifted [esp+0x10]->[esp+0xc]; reload mov
+        // edi,[esp+0x2c] at the push, +4).  Reverted
+        // to the R6/R8 position between instKbits and
+        // the kbits locals below, restoring the
+        // same-size sole-cluster form; the one new
+        // lever is dropping const from that local
+        // (only ever tried const, R6-R9 inert apart
+        // from the R9 slot regression; qualifier flags
+        // are proven scheduler tie-break input here --
+        // const conversion locals B18R14 moved the
+        // first diff +0x2d8 -> +0x386).  A plain int
+        // local should sink/register like the const
+        // one did at this position, size staying
+        // 2341, with the +0x380 load/store/fmul
+        // cluster as the readout.
         float elapsedTime =
             (Helper0044E910() - s->connectionStartTime) * 0.001f;
         double inverseElapsedTime = 1.0 / elapsedTime;
@@ -607,6 +625,10 @@ void RakNetStatistics::StatisticsToString(RakNetStatistics *s,
         // staying 2341.
         // B19R9: messagesInQueue declaration moved to
         // the branch head (see there).
+        // B19R10: back at this R6/R8 position, plain
+        // (non-const) -- see branch-head note above.
+        unsigned int messagesInQueue =
+            s->messagesInInternalOutputQueue;
         // B19R8: received local stops at bits*inverse;
         // the final * 0.001 moves to the call argument
         // below (R7 helper inert, same +0x386 swap:

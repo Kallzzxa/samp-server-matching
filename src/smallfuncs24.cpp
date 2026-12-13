@@ -1766,14 +1766,30 @@ int Func004708E0(void *amx, int *params)
     } else {
         name = 0;
     }
-    char *ip = Import004B2258(id.m_0);
     // R10: Import result in a named ip local before the
     // Method004940E0 call (orig mov eax,[esp+8] id /
     // push g_sz / push eax / call Import / mov ecx,g /
     // push eax / push edi name / call; nested-call form
     // with member GetName obj 163 vs orig 166).  The
     // named local may restore the push scheduling.
-    g_004FC438->Method004940E0(name, ip, g_sz004BE4E0);
+    // B19R10: nested Import call restored (R9
+    // PlayerAt24 dummy inert: obj 167 vs orig 166,
+    // element still claims edi so push edi hoists to
+    // entry + pop edi on the fail tail = the +1, and
+    // the named ip local schedules push id / call
+    // Import / push g_sz where orig pushes g_sz
+    // BEFORE the Import call). Orig push order
+    // (g_sz, id, call Import, push eax, push edi) is
+    // exactly right-to-left argument evaluation of
+    // the nested call expression; nested form was
+    // only tried pre-R6 with member GetName at 163.
+    // With the R6 shared fail tail + R9 dummy now
+    // in place, nested evaluation may also reseat
+    // the element in ecx (name=edi claimed only at
+    // the lea), dropping the entry push/fail pop
+    // pair. Expected 167 -> 166.
+    g_004FC438->Method004940E0(name, Import004B2258(id.m_0),
+                               g_sz004BE4E0);
     // Orig xor ecx,ecx / mov cx,[params+4]: unsigned
     // short callee parameter produces it.
     g_004FC438->Method00494040(*(unsigned short *)&params[1]);

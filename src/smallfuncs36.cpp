@@ -1451,8 +1451,22 @@ extern "C" void _ReadWriteBarrier(void);
 // hints/barrier may be what lets the scheduler
 // hoist mov edi,[ebp+0xc] / mov esi,[ebp+8] ahead
 // of mov ebx,ecx. Mangling unchanged.
+// B19R10: register hint on the est parameter
+// itself (R9 frame-struct result inert: exact
+// size 452, first diff +0xd, obj mov edi,[ebp+0xc]
+// / mov esi,[ebp+8] ahead of mov ebx,ecx; decl
+// order, barrier, volatile params/result,
+// register hints on pExcept/pCatch, comma chain,
+// optimize a/w-off all inert).  Register hints
+// were tried on the stack params but never on
+// est: boosting est claims ebx for the volatile
+// read at entry, before the edi/esi param loads,
+// as in orig mov ebx,ecx / mov edi,[ebp+0xc] /
+// mov esi,[ebp+8] / mov [ebp-0x20],ebx.  Mangling
+// unchanged (register not mangled, volatile ptr
+// RAX kept); EH shape unchanged.
 __declspec(noinline) static void *Func004A974D(
-    void *volatile est, void *dummyEdx,
+    register void *volatile est, void *dummyEdx,
     CExcept36 *pExcept,
     void *pCatch, int a, void *b, void *c, int d)
 {

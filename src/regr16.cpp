@@ -218,7 +218,11 @@ void *Func004092D0(char *volatile s)
 // longest live range claims EBX, so shorten str's by
 // passing s directly to the first conversion call and
 // aliasing only for the second).  Mangling RAG->PAG.
-void *Func00409340(unsigned short *&s) // B19R9: see below
+struct CUnk00409340 { // B19R10: by-value wrapper, see below
+    unsigned short *p;
+};
+
+void *Func00409340(CUnk00409340 s) // B19R10: see below
 {
     // Batch 18 R3: R2 dead len=0 born-first inert (same
     // size, seats still flipped str=EBX/len=EBP). New
@@ -392,16 +396,34 @@ void *Func00409340(unsigned short *&s) // B19R9: see below
     // unchanged (one pointer-sized arg). Mangling
     // RAG -> AAPAG (best guess); coordinator row update
     // in report; anchor type below updated to match.
+    // B19R10: R9 reference seats were CORRECT (len=EBX
+    // mov ebx,eax, ref home=EBP, cp=ESI, buf=EDI) but
+    // obj grew 103->109: the reference dereferences at
+    // both uses (mov eax,[ebp] / push eax and mov
+    // ecx,[ebp] / push ecx, +3 each) and its load sinks
+    // past the pushes+GetACP call. Keep the parameter-
+    // home seating, drop the deref: s is now a 4-byte
+    // struct passed BY VALUE holding the pointer, used
+    // as s.p at both sites. An aggregate parameter home
+    // should allocate below the locals like the
+    // reference did (len keeps EBX, the s.p CSE load
+    // takes EBP), but the home holds the pointer value
+    // itself, so one load (orig push ebx/ebp, mov
+    // ebp,[esp+0xc], push esi/edi) serves both pushes
+    // with no deref pair. Stack layout unchanged (one
+    // dword arg). Mangling AAPAG ->
+    // UCUnk00409340@@ (best guess in report); anchor
+    // type below updated to match.
     register unsigned int len;
     char *buf;
     int cp;
     cp = Import004B205C() == 0;
-    len = Import004B2058(cp, 0, s, -1, 0, 0, 0, 0);
+    len = Import004B2058(cp, 0, s.p, -1, 0, 0, 0, 0);
     buf = (char *)Helper0049F654(len);
     if (!buf) {
         return 0;
     }
-    if (!Import004B2058(cp, 0, s, -1, buf, len, 0, 0)) {
+    if (!Import004B2058(cp, 0, s.p, -1, buf, len, 0, 0)) {
         Helper0049F666(buf);
         buf = 0;
     }
@@ -512,7 +534,7 @@ unsigned char Func0040BDE0_R16(CUnk0040BDE0_R16 *s, unsigned int *out,
 // codepage converters without a call site that could inline or
 // tailor them (distinct extern fn-pointer slots).
 extern void *(*g_anchor16_92d0)(char *);
-extern void *(*g_anchor16_9340)(unsigned short *&); // B19R9
+extern void *(*g_anchor16_9340)(CUnk00409340); // B19R10
 
 void anchor16_init(void)
 {

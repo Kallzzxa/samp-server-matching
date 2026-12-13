@@ -1340,9 +1340,14 @@ struct CRak38 : CRakBase38 {
                         unsigned char flag);
     void Method00455B00(CId38 id, unsigned char a, int b);
     CRemote38 *Method00455C60(CId38 id, int state);
+    // B19R10: spare dword sits between id and broadcast
+    // (orig id loads at esp+0x150/0x158, broadcast byte
+    // still at +0x15c; a-before-id put id +4 too high,
+    // the only 2 diff bytes). New mangling row needed.
     unsigned char Method00455EC0(char *data, char *data2, int bits,
-                                 int prio, int rel, int channel, int a,
-                                 CId38 id, unsigned char broadcast,
+                                 int prio, int rel, int channel,
+                                 CId38 id, int a,
+                                 unsigned char broadcast,
                                  int flag, __int64 time);
     void Method004560F0(CId38 id);
     void Method00456240(CId38 id, unsigned char broadcast);
@@ -1490,10 +1495,11 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
             if (!rpc.m_4) {
                 rpc.m_0 = 0;
                 fn->m_4(&rpc);
-                // B19R9: direct returns (orig fail block
-                // sits mid-function behind a jne; shared
-                // goto-success tail gave je + jmp, +9).
-                return 1;
+                // B19R10: shared goto-success tail restored
+                // (R9 direct returns duplicated the bs dtor
+                // + epilogue per exit, 413->439; orig one
+                // shared epilogue, fail xor al,al mid-body).
+                goto success;
             }
             // B19R7: single diff local + unsigned char
             // onStack (orig diff in eax, je on zero, bl
@@ -1517,12 +1523,14 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
                     fn->m_4(&rpc);
                     if (!onStack && buf)
                         Helper004A1368(buf);
-                    return 1;
+                    goto success;
                 }
             }
         }
     }
     return 0;
+success:
+    return 1;
 }
 
 // ---- 0x00453750 (is IP banned, with expiry cleanup) ----
@@ -1597,7 +1605,12 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
     // restored (R7 uchar + no-reload hurt 786->805) and
     // upstream unsigned sendList/numberOfBytesUsed types
     // with broadcast==false / count==0 tests.
-    unsigned int *indices;
+    // B19R10: indices reference punns the dead broadcast
+    // param slot (orig alloca ptr stored [ebp+0x24] in
+    // both arms, reloaded per use, i=edi; R9 plain local
+    // homed indices at [ebp-0x18] and i took the broadcast
+    // slot instead, +33). No volatile reload this time.
+    unsigned int *&indices = *(unsigned int **)&broadcast;
     unsigned int count;
     bool flag;
     unsigned int idx, i;
@@ -1677,13 +1690,20 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
     // mov al,[broadcast] / test al, immediate count and
     // usePlugin stores, no early zero register; obj had
     // xor ebx + cmp forms, +1).
+    // B19R10: i declared first (orig slots i/indices/
+    // count/usePlugin at ebp+0x28/2c/30/37; indices-first
+    // sat every slot -4 with i at +0x34) and count/
+    // usePlugin zeroed inside both arms (orig mov al,
+    // [broadcast]/test al, then immediate count/usePlugin
+    // stores, no early xor ebx; pre-test assignments
+    // hoisted a zero register, +1).
+    volatile unsigned int i;
     int *indices;
     volatile unsigned int count;
     unsigned char usePlugin;
-    volatile unsigned int i;
-    count = 0;
-    usePlugin = 0;
     if (broadcast == false) {
+        count = 0;
+        usePlugin = 0;
         indices = (int *)_alloca(4);
         int idx = Method004538A0(id, 0);
         // B19R7: nested valid-target guard (orig separate
@@ -1699,6 +1719,8 @@ unsigned char CRak38::Method004551A0(char *data, char *data2,
             usePlugin = 1;
         }
     } else {
+        count = 0;
+        usePlugin = 0;
         indices = (int *)_alloca(m_8 * 4);
         // B18R14: revert R13 pointer-walking broadcast scan.
         for (i = 0; i < m_8; i++) {
@@ -1764,6 +1786,11 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     // formed after the first Write, name kept in a stack
     // slot; the early id local seated this=edi/remote=
     // ebp with a this spill, -9).
+    // B19R10: register self alias for the two member
+    // calls (R9 no-id-local still seated this=esi with
+    // a stack spill, remote=ebp, id=edi, frame +4, -8;
+    // orig this=ebp, remote=edi, id=esi).
+    register CRak38 *self = this;
     u.c = 0x22;
     bs.Write((char *)&u.c, 8, 1);
     u.x = remote->m_1.m_0;
@@ -1773,7 +1800,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     // ushort member only gained +3 of the needed +11).
     unsigned short port = remote->m_1.m_4;
     bs.Write((char *)&port, 16, 1);
-    u.x = Method004538A0(remote->m_1, 1);
+    u.x = self->Method004538A0(remote->m_1, 1);
     bs.Write((char *)&u.x, 16, 1);
     u.x = g_004FC470;
     bs.Write((char *)&u.x, 32, 1);
@@ -1796,7 +1823,7 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     // (orig mov [esp+0x14],ecx reusing name; separate
     // bs2bits/bs2data locals were -11).
     *(int *)&name = bs2.m_0;
-    Method00453AC0(bs2.m_c, *(int *)&name, 0, 8, 0, remote->m_1, 0, 0,
+    self->Method00453AC0(bs2.m_c, *(int *)&name, 0, 8, 0, remote->m_1, 0, 0,
                    (unsigned int)Helper0044E910());
     // B18R13: assign then test flag separately.
     remote->m_8ac = flag;
@@ -1824,7 +1851,14 @@ void CRak38::Method00455B00(CId38 id, unsigned char a, int b)
     if (a) {
         CRemote38 *remote = Method00453950(id, 0, 1);
         if (remote) {
-            Method00453AC0(bs.m_c, bs.m_0, 1, 6, 0, id, 0, b,
+            // B19R10: named bsbits/bsdata loaded before
+            // GetTime (orig ebx=bs.m_0 / ebp=bs.m_c held
+            // across the GetTime call, both pushed in the
+            // prologue; direct fields loaded after the
+            // call from stack slots, -31).
+            int bsbits = bs.m_0;
+            char *bsdata = bs.m_c;
+            Method00453AC0(bsdata, bsbits, 1, 6, 0, id, 0, b,
                            (unsigned int)Helper0044E910());
             remote->m_cb0 = 1;
         }
@@ -1848,18 +1882,22 @@ CRemote38 *CRak38::Method00455C60(CId38 id, int state)
     CRemote38 *remote;
     unsigned int i, j;
     unsigned int time = Helper0044E910();
+    // B19R10: register self alias (orig this=ebx, i=ebp;
+    // implicit this seated ebp with i=ebx, sole 4 diff
+    // bytes). All this-uses go through self.
+    register CRak38 *self = this;
     // B19R8: nested init inside scan restored (R7
     // break+derive hurt 358->369) with upstream
     // isActive == false test form.
-    for (i = 0; i < m_8; i++) {
-        if (m_33c[i].m_0 == false) {
-            remote = m_33c + i;
+    for (i = 0; i < self->m_8; i++) {
+        if (self->m_33c[i].m_0 == false) {
+            remote = self->m_33c + i;
             ((CSub460A80 *)remote->m_8b0)->Method00460A80();
             remote->m_1.m_0 = id.m_0;
             remote->m_1.m_4 = id.m_4;
             remote->m_0 = 1;
-            remote->m_10.Method0045B1C0(*(int *)((char *)this + 0xdc8));
-            remote->m_10.Method0045B1D0(*(int *)((char *)this + 0xdcc));
+            remote->m_10.Method0045B1C0(*(int *)((char *)self + 0xdc8));
+            remote->m_10.Method0045B1D0(*(int *)((char *)self + 0xdcc));
             remote->m_10.Method0045B030(0);
             // B19R9: ping base at m_750 with the word
             // store at base-4 (orig lea eax,[esi+0x750],
@@ -1895,7 +1933,7 @@ CRemote38 *CRak38::Method00455C60(CId38 id, int state)
             // map insert; &i forced a stack home plus a
             // per-iteration mirror store, +6).
             unsigned int idx = i;
-            m_340.Method00453E30(&idx, &idCopy);
+            self->m_340.Method00453E30(&idx, &idCopy);
             return remote;
         }
     }
@@ -1905,7 +1943,7 @@ CRemote38 *CRak38::Method00455C60(CId38 id, int state)
 // ---- 0x00455ec0 (SendList to one system) ----
 unsigned char CRak38::Method00455EC0(char *data, char *data2, int bits,
                                      int prio, int rel, int channel,
-                                     int a, CId38 id,
+                                     CId38 id, int a,
                                      unsigned char broadcast, int flag,
                                      __int64 time)
 {
@@ -2064,10 +2102,18 @@ void CRak38::Method00456240(CId38 id, unsigned char broadcast)
                            (unsigned int)Helper0044E910());
         }
     } else {
+        // B19R10: per-arm id copy + immediate return
+        // (orig duplicates the whole V12 call per arm;
+        // plain arms cross-jumped into a shared push-1
+        // tail, -44). Copy traffic should block the merge.
         if (id.Equal(&g_004CAC3C)) {
-            V12(&bs, 0, 8, 0, id, 1);
+            CId38 idCopy = id;
+            V12(&bs, 0, 8, 0, idCopy, 1);
+            return;
         } else {
-            V12(&bs, 0, 8, 0, id, 0);
+            CId38 idCopy = id;
+            V12(&bs, 0, 8, 0, idCopy, 0);
+            return;
         }
     }
 }
@@ -2128,9 +2174,13 @@ void CRak38::Method004564D0(CId38 id, unsigned char a, unsigned char b,
         // direct; struct copy formed lea ecx,[eax+0xd]
         // first, +2).
         *(unsigned int *)((char *)p + 0xd) = id.m_0;
-        *(unsigned short *)((char *)p + 0x11) = id.m_4;
+        // B19R10: volatile id-word + channel stores (orig
+        // loads dx/cl then stores dx->[eax+0x11] before
+        // cl->[eax+0xc]; plain stores scheduled channel
+        // first, sole 4 diff bytes at +0x159).
+        *(volatile unsigned short *)((char *)p + 0x11) = id.m_4;
         p->m_24 = 0;
-        p->m_c = (char)c;
+        *(volatile char *)((char *)p + 0xc) = (char)c;
         m_7f4.Method00450C80();
     }
 }
@@ -2150,12 +2200,17 @@ void CRak38::Method00457A30(unsigned int a, unsigned int b)
     unsigned int start;
     unsigned int time;
     unsigned short count = m_8;
+    // B19R10: a is blockDuration (tested, and the wait
+    // bound below), b is the ordering channel passed to
+    // SendDisconnectionNotification (orig loads param2
+    // for the call at +0x27 and param1 for the wait at
+    // +0x5e; swapped uses were the only 2 diff bytes).
     if (a > 0) {
         for (i = 0; i < count; i++)
-            Method00455B00(m_33c[i].m_1, 0, a);
+            Method00455B00(m_33c[i].m_1, 0, b);
         time = Helper0044E910();
         start = time;
-        while (time - start < b) {
+        while (time - start < a) {
             anyActive = false;
             for (j = 0; j < count; j++) {
                 if (m_33c[j].m_0) {
@@ -2219,6 +2274,10 @@ void *CRak38::Method00457CA0()
     // +45, pre-R6 goto form was +4).
     if (!V10())
         return 0;
+    // B19R10: i declared first (orig this=esi, i/node/
+    // packet share edi; packet-first decls seated
+    // this=edi with i/node=esi, +3).
+    unsigned int i;
     void *packet;
     void *node;
     // B19R8: upstream offset/pluginResult locals declared
@@ -2226,7 +2285,6 @@ void *CRak38::Method00457CA0()
     // plugin result in a named slot; inline forms -6).
     int pluginResult;
     int offset;
-    unsigned int i;
     for (i = 0; i < m_3b8.m_4; i++)
         ((CPlugin38 **)m_3b8.m_0)[i]->V03(this);
 drain:
@@ -2312,11 +2370,13 @@ __forceinline void CSub4522A0::Clear()
     *(unsigned char *)&m_80 = 0;
 }
 
-// B19R9: plain inline dtor, not __forceinline (orig
-// 0x4583f0 has an EH frame with state set once and no
-// dtor call at the exits; __forceinline empty dtor
-// dropped the EH frame entirely, -1 by coincidence).
-inline CSub4522A0::~CSub4522A0() {}
+// B19R10: plain out-of-line dtor, no inline keyword
+// (orig 0x4583f0 has an EH frame, state=0 stored after
+// the ctor zeroing, no dtor call at exits; R9 inline
+// dtor still dropped the EH frame, obj -1 with single
+// ebx zero reg vs orig ecx/edx pair). Non-inline dtor
+// defined in-TU may inline at exits yet keep the frame.
+CSub4522A0::~CSub4522A0() {}
 
 void CRak38::Method004583F0(CRemote38 *remote, char *packet)
 {

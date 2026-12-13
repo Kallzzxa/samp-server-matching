@@ -1505,24 +1505,50 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
     // point should seat ebp=count and free ebx, removing
     // the per-iteration reload + store copy, -14).
     register unsigned short *cnt = count;
+    // B19R10: branch-local found -- volatile in the out
+    // branch, plain in the else branch -- plus walking
+    // *out store (R9 register cnt inert, obj 227 vs orig
+    // 213: found homed in ebx + memory copy, cnt reloaded
+    // from its stack slot per iteration into ebp scratch,
+    // id store via a ebx=esi copy with inc eax for the
+    // +1 id offset, push ebp late inside the loop entry).
+    // Orig: push ebx/ebp, ebp=count, push esi, esi=out,
+    // push edi; found lives ONLY in the dead count param
+    // slot (mov [esp+0x18],ebx zero store, cmp ebx,
+    // [esp+0x18] bound test with ebx=*count, mov ebx,
+    // [esp+0x18] / inc / store back), ebx pure scratch,
+    // id dword/word stored through walking esi with
+    // esi+=6 on every active entry; else branch keeps
+    // found in ebx alone (inc ebx, no slot traffic).
+    // A volatile found in the out branch forces exactly
+    // that slot-only shape and frees ebx/ebp for scratch
+    // and cnt; the plain else found keeps inc ebx; the
+    // walking *out/++out spelling removes the ebx=esi
+    // store copy and the inc-eax id addressing; per-
+    // branch final stores mirror orig's duplicated
+    // epilogues (pop edi/esi, mov [ebp],bx, pop ebp/ebx).
     if (out) {
-        for (found = 0, index = 0; index < m_8; ++index) {
+        volatile int vfound;
+        for (vfound = 0, index = 0; index < m_8; ++index) {
             if (m_33c[index].m_0 && m_33c[index].m_cb0 == 8) {
-                if (found < *cnt) {
-                    out[found] = m_33c[index].m_id;
+                if (vfound < *cnt) {
+                    *out = m_33c[index].m_id;
                 }
-                ++found;
+                ++out;
+                ++vfound;
             }
         }
+        *cnt = (unsigned short)vfound;
+        return 0;
     } else {
         for (found = 0, index = 0; index < m_8; ++index) {
             if (m_33c[index].m_0 && m_33c[index].m_cb0 == 8) {
                 ++found;
             }
         }
+        *cnt = (unsigned short)found;
+        return 0;
     }
-    *cnt = (unsigned short)found;
-    return 0;
 }
 
 // ---- 0x004504d0: create Huffman object (virtual dispatch, EH) ----
@@ -2053,15 +2079,18 @@ struct CUnk00451910 {
     virtual unsigned char V21(int a1, int a2, int a3, int a4, int a5,
                               int a6, CId30 id, int a8, int a9, int a10,
                               int a11, int a12);
-    unsigned char Method(int a1, void *a2, int a3, int a4, int a5,
-                         unsigned int a6, int a7, int a8, int a9, int a10,
+    // B19R10: a5/a7 top-level volatile params (scalar
+    // volatile is unmangled; see body comment).
+    unsigned char Method(int a1, void *a2, int a3, int a4,
+                         volatile int a5, unsigned int a6,
+                         volatile int a7, int a8, int a9, int a10,
                          int a11, int a12);
 };
 
 unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
-                                   int a5, unsigned int a6, int a7,
-                                   int a8, int a9, int a10, int a11,
-                                   int a12)
+                                   volatile int a5, unsigned int a6,
+                                   volatile int a7, int a8, int a9,
+                                   int a10, int a11, int a12)
 {
     // Orig id dword is a5 (ebx/esi), id word is (unsigned
     // short)a7; a6 is unused.  Pushes a12..a8 via EDI,
@@ -2219,13 +2248,31 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // the tail pushes, so the id build should stay
         // at its argument slot in the right-to-left
         // sequence and free edi as the push shuttle).
-        volatile CId30 id;
+        // B19R10: inline ctor temporary again, but with
+        // the mapping re-derived from orig push offsets
+        // (ebx=[esp+0x28] after the a12/a11 pushes is a5,
+        // bx=[esp+0x44] after the id sub is a7, sixth arg
+        // a5 reloaded for its push, a6 unused -- the R8/R9
+        // id dword a6 was wrong) and a5/a7 as top-level
+        // volatile params.  Dose/response: R9 volatile
+        // id local exploded obj 174 -> 206 (shared stack
+        // frame sub esp,8 at entry, id built once in the
+        // frame and copied per branch); R8 comma build
+        // 174 but a6/a7 hoisted into edx/si ahead of all
+        // pushes; ctor temporary R4/R6 was 172 with the
+        // a2-field reads then plain.  Volatile a5 (two
+        // reads: id dword + sixth-arg push, exactly orig
+        // ebx=a5 early / a5 reloaded late) should claim
+        // callee-saved ebx (+2 push/pop vs the 172 ctor
+        // form) and volatile a7 keeps the word load late
+        // and 16-bit at the in-place id build; the ctor
+        // temporary at its argument slot interleaves the
+        // build between the tail pushes and a5..a1 pushes
+        // with edi as shuttle, edx/eax = a2 fields.
         return V21(*(volatile int *)&a1, ((CArg00451910 *)a2)->m_c,
                    ((CArg00451910 *)a2)->m_0,
-                   *(volatile int *)&a3, *(volatile int *)&a4,
-                   *(volatile int *)&a5,
-                   (id.m_0 = *(volatile unsigned int *)&a6,
-                    id.m_4 = *(volatile unsigned short *)&a7, (CId30 &)id),
+                   *(volatile int *)&a3, *(volatile int *)&a4, a5,
+                   CId30((unsigned int)a5, (unsigned short)a7),
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,
                    *(volatile int *)&a12);
@@ -2271,12 +2318,14 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
         // the tail pushes, so the id build should stay
         // at its argument slot in the right-to-left
         // sequence and free edi as the push shuttle).
-        volatile CId30 id;
+        // B19R10: ctor temporary + volatile a5/a7 here
+        // too (orig eax shuttle pushes a12..a8, esi=a5
+        // loaded after the a11 push, sub esp,8 id via
+        // eax=esp, si=a7 word late, then eax pushes
+        // a5/a4/a3, push 0/0/a1; see if-branch comment).
         return V21(*(volatile int *)&a1, 0, 0,
-                   *(volatile int *)&a3, *(volatile int *)&a4,
-                   *(volatile int *)&a5,
-                   (id.m_0 = *(volatile unsigned int *)&a6,
-                    id.m_4 = *(volatile unsigned short *)&a7, (CId30 &)id),
+                   *(volatile int *)&a3, *(volatile int *)&a4, a5,
+                   CId30((unsigned int)a5, (unsigned short)a7),
                    *(volatile int *)&a8, *(volatile int *)&a9,
                    *(volatile int *)&a10, *(volatile int *)&a11,
                    *(volatile int *)&a12);

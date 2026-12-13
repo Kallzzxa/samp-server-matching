@@ -981,15 +981,32 @@ void CUnk0045D840::Wrap()
     // structure is the untried route and should seat
     // ebx=head/pp, ebp=cap, esi=e, edi=i with push/pop
     // ebx (+2 -> 251).  EH scope unchanged (q only).
+    // B19R10: register e/i plus a register children
+    // pointer walk (R9 upstream verbatim obj 246 vs
+    // orig 251: size/pop arm shapes now orig, but no
+    // ebx -- ebp=this/pp, esi=alloc/e, edi=i, ecx=head,
+    // wrap arm mov [head],0; orig push ebx/ebp/esi/edi,
+    // ebx=head then pp, ebp=alloc, esi=this then e,
+    // edi=i, wrap xor ebx,ebx / store, head/cap
+    // reloaded after the inner loop, Release ecx from
+    // the stack-saved this).  The pp walk is the
+    // missing fourth callee-saved claimant: pp should
+    // seat ebx (push/pop ebx +2, lea ebx,[esi+0xd0] /
+    // push ebx / add ebx,4 inner form), freeing ebp
+    // for alloc and esi for e, with head succeeding
+    // into ebx at the loop top.  EH scope unchanged
+    // (q only; pp/e/i are POD).
     CQueue0045D840 q;
-    CElem0045D840 *e;
-    int i;
+    register CElem0045D840 *e;
+    register int i;
     q.Method0044E2A0(m_10);
     while (q.Size()) {
         e = (CElem0045D840 *)q.Pop();
         if (!e->m_0) {
+            register void **pp = e->m_d0;
             for (i = 0; i < e->m_4 + 1; i++) {
-                q.Method0044E2A0(&e->m_d0[i]);
+                q.Method0044E2A0(pp);
+                pp++;
             }
         }
         Method0045C910(e);
@@ -1766,21 +1783,24 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
     // makes all four claimants known in orig push
     // order from entry, so the pushes should seat
     // before the edi=src load (-1 hoist byte).
-    register CUnk00463C60 *self = this;
-    register int l;
-    register int i = 0;
-    register unsigned char *s = src;
-    // B18R5: i plain, only s register (orig edi=src /
-    // esi=i-then-pad / ebp=len / ebx=this-then-dst;
-    // B18R4 register i + early returns was 255 vs orig
-    // 254 -- the register hint on i is the extra byte
-    // suspect, s alone should still seat edi).
+    // B19R10: ctx/hdr frame locals declared first,
+    // self alias dropped, register claimants born
+    // s/i/l (R9 volatile src inert obj 255 vs orig
+    // 254, rotation ebp=src/edi=i/esi=len vs orig
+    // edi=src/esi=i/ebp=len, ebx=this/dst both, src
+    // load hoisted between pushes; every claimant
+    // permutation with self/l/i/s order R2-R9 kept
+    // that rotation).  Frame-first declaration plus
+    // s/i/l birth order is the untried steering:
+    // claimants should seat edi/esi/ebp in orig
+    // order with all four pushes before the src
+    // load.  Pad below also narrows to unsigned
+    // char (see there).
     CLocal00463B50 ctx;
-    // B18R2: no pad local -- i is reused for the pad
-    // count (orig esi=i then movzx esi,al pad, no pad
-    // slot; hdr reuses the src param slot [esp+20];
-    // B18 hdr/pad decl swap missed, 253 vs orig 254).
     unsigned char hdr;
+    register unsigned char *s = src;
+    register int i = 0;
+    register int l;
     // B18R9: ctx.m_8 seeded from i (orig xor esi,esi /
     // cmp edi,esi / mov ebx,ecx / mov [ctx.m_8],esi --
     // the i zero register is the store source; B18R8
@@ -1808,7 +1828,7 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
         return (unsigned char)0;
     }
     for (; i < l; i += 8) {
-        self->Method004639C0(&s[i], &s[i + 4]);
+        this->Method004639C0(&s[i], &s[i + 4]); /* B19R10 */
     }
     // B18R11: named dst alias taken after the decrypt
     // loop (orig mov ebx,[esp+0x28] dst / mov al,[ebx]
@@ -1825,7 +1845,15 @@ unsigned char CUnk00463C60::Wrap(unsigned char *volatile src,
     // esi,al; i-reuse cast form is the +1 excess).
     // A fresh int pad claimant should take the movzx
     // directly into a callee-saved home, -1 -> 254.
-    register int pad = d[1] & 0xf;
+    // B19R10: pad narrowed to unsigned char (R9 int
+    // pad widened xor ecx,ecx / mov cl,[ebx+1] / and
+    // ecx,0xf / mov edi,ecx, +2 over orig mov
+    // al,[ebx+1] / and al,0xf / movzx esi,al; the
+    // byte local should emit the movzx directly into
+    // i's dead home, -2, with l-=pad / lea outLen
+    // and the ebp=out arm reloads netting -1 to 254
+    // if the rotation above seats).
+    register unsigned char pad = (unsigned char)(d[1] & 0xf);
     // B18R14: pad narrowed through unsigned char
     // (orig mov al,[ebx+1] / and al,0xf / movzx
     // esi,al; B18R13 combined-check form was 255

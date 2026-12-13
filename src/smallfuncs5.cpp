@@ -487,9 +487,24 @@ extern "C" void _ReadWriteBarrier(void);
 
 // B19R9: shaped forceinline touch helper for
 // Walk0040FDA0 below (see R9 note at the call).
+// B19R10: flag reference moved INSIDE the Touch
+// helper (R9 member-or Touch split the RMW:
+// obj 52 vs orig 47, mov cl,[esi+2] / or cl,1 /
+// store after pushes; reference flag in-body
+// reached 47 but its unknown alias blocks the
+// child load hoisting above the or).  Reference
+// or is the only form emitting whole or byte ptr
+// [esi+2],1; inside the inlined helper it is
+// sequenced after the named child load statement
+// in the caller, so eax=[esi+8] emits first and
+// the memory-or second (orig order), with no
+// in-body reference alias to interleave around.
+// Predict 52 -> 47, orig order; risk __forceinline
+// not honoured under TU /Ob0 (real call, revert).
 static __forceinline void Touch0040FDA0(CNode0040FDA0 *node)
 {
-    node->m_b2 |= 1;
+    unsigned char &flag = node->m_b2;
+    flag |= 1;
 }
 
 // B19R3: register params on the R8/R12 reference-flag
@@ -740,6 +755,10 @@ void Walk0040FDA0(register CNode0040FDA0 *node,
         // [esi+20],di / call.  Predict 52 -> 47;
         // risk __forceinline not honoured under the
         // TU /Ob0 (then a real call, +size, revert).
+        // B19R10: named child load, then Touch with
+        // the flag reference inside the helper (see
+        // Touch0040FDA0 above; R9 member-or Touch
+        // obj 52 vs orig 47 split RMW).
         CNode0040FDA0 *child = node->m_8;
         Touch0040FDA0(node);
         Walk0040FDA0(child, node->m_w20 = value);
@@ -2461,15 +2480,34 @@ void Free00410150(register int *p)
         // and base[i] keeps the indexed loop instead
         // of the cursor transform.  Predict 66,
         // orig homes; mangling unchanged.
-        int *base = p - 1;
-        int count = base[0];
+        // B19R10: p itself decremented in place, no
+        // base local (R9 plain base/count/i +
+        // register p: exact size 66 but obj mov eax,
+        // [esp+4] / test eax / mov ebx,[eax-4] / lea
+        // edi,[eax-4] vs orig push edi / mov edi,
+        // [esp+8] / test edi / push ebx / mov ebx,
+        // [edi-4] / sub edi,4 / push esi; loop and
+        // tail already orig-shaped).  Every base
+        // local (plain R9, register trio R6) let p
+        // die in eax after the test with base lea'd
+        // into edi; reassigning p-- makes p the
+        // long-lived edi claimant across the calls,
+        // so the test, count load and sub edi,4
+        // should all seat on edi in place, pops
+        // 5e 5b 5f as orig.  p-- direct was untried
+        // (R2 used p[-1]/p[i]/Helper(p-1) with no
+        // reassignment; base-- was pre-register-p).
+        // Predict 66 kept, prologue flips to orig;
+        // mangling unchanged.
+        p--;
+        int count = p[0];
         int i;
         for (i = 1; i < count; i++) {
-            if (base[i]) {
-                Helper004080D0((void *)base[i]);
+            if (p[i]) {
+                Helper004080D0((void *)p[i]);
             }
         }
-        Helper004080D0((void *)base);
+        Helper004080D0((void *)p);
     }
 }
 
