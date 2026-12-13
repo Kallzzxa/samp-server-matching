@@ -272,3 +272,7 @@
 00424ab6  05 05 05 05 05 05 05 05 05 05 00 05 02 05 05 05 
 00424ac6  05 05 05 05 05 05 05 05 05 05 05 03 05 05 05 05 
 00424ad6  05 05 05 05 05 05 05 05 05 05 05 05 05 04 
+; COMDAT tail: 4 bytes (jump/index table) from original .text
+; immediately after the inventory range; verified B19R11 record
+; (next function 0x424af0).
+00424ae4  05 05 05 04 

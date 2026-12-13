@@ -322,3 +322,7 @@
 004222c4  5b                       POP EBX
 004222c5  83 c4 14                 ADD ESP,0x14
 004222c8  c3                       RET
+; COMDAT tail: 43 bytes (jump/index table) from original .text
+; immediately after the inventory range; verified B19R11 record
+; (next function next function after cc pad).
+004222c9  8d 49 00 66 20 42 00 a5 20 42 00 c9 21 42 00 a0 22 42 00 1c 22 42 00 e9 21 42 00 51 21 42 00 c3 20 42 00 c3 20 42 00 1c 22 42 00 
