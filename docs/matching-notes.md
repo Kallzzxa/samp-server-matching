@@ -1904,3 +1904,19 @@ set identical to round 25 at 3745; announce 47 / samp-npc
 **3950/5243 (75.34%, bytes 64.51%)**. Remaining: 229. Yield
 satuan/round, zero-gain rounds recurring (+1 -> +0);
 honest ceiling unchanged: plateau, 100% all-C++ not near.
+
+## Batch 20 round 27 (2026-12-13)
+
+48 workers over the 137 closest samp-server mismatches
+(61 Pawn natives first, max 4 per file, file-exclusive;
+sqlite3.c excluded; already-matched excluded), feedback CI
+49114206164; 137 dose patches proposed and applied over 60
+files (0 duplicates). CI 49115248566 failed host compile
+(smallfuncs13 only); those doses dropped. CI 49115504395
+success: **+0 matched, zero losses** ([MATCH] set identical
+to round 26 at 3745; announce 47 / samp-npc 392 unchanged).
+matched.txt union unchanged: samp-server **3511/3740
+(93.88%, bytes 525812/652768 = 80.55%)**, total **3950/5243
+(75.34%, bytes 64.51%)**. Remaining: 229. Yield satuan/round,
+zero-gain rounds recurring (+1 -> +0 -> +0); honest ceiling
+unchanged: plateau, 100% all-C++ not near.
