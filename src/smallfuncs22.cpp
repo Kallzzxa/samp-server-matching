@@ -2036,18 +2036,7 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        a const this claimant born at the call site is
        untried and should seat mov ecx between pushes. */
     CPool00483AA0 *const poolPtr = &pool;
-    /* B20R21: named stack-arg copy born at the call
-       site (orig push pid/mov ecx,pool/push id at
-       +0x94, push pid/mov ecx,ebx/push edi at +0xd1;
-       obj pushes id/uid ahead of mov ecx, exact size).
-       Identity-call, assignment, comma, fastcall/
-       swapped helpers, const-this and every pid form
-       were inert; a fresh copy local for the stack
-       argument, born after pid, gives its push a new
-       scheduling node that should seat after mov
-       ecx,this while coalescing to ebx/edi. */
-    int idArg = id;
-    poolPtr->Method00467860U(idArg, pid);
+    poolPtr->Method00467860U(id, pid);
     m_53d[uid]++;
     m_2cc9++;
     // Round 5: subB declared first (orig loads m_4 into ECX
@@ -3037,18 +3026,8 @@ struct CMap00483490 {
            byte-offset, fastcall getters colored EAX; an
            int* index load is a new claimant type and
            should seat the transients in ecx/edx. */
-        /* B20R21: chained assignment births root/node
-           in one assignment node (orig mov ecx,[esi+4]/
-           mov ebp,[ecx+4], right mov edx,[edi+8]/push
-           edx; obj colors both transients EAX, exact
-           size).  Separate root/node assignments plus
-           every head/right load shape (field, byte-
-           offset, int-index, getters, fastcall wrapper,
-           register/split claimants) kept EAX; a single
-           chained birth changes claimant ordering at
-           the head load and should cascade both short-
-           lived transients to ECX/EDX. */
-        node = root = (CNode00482A60 *)((int *)head)[1];
+        root = (CNode00482A60 *)((int *)head)[1];
+        node = root;
         // B19R11: working node declared/assigned
         // before the isnil guard, right child through
         // a named local (orig cmp byte [ebp+0x15],bl /
@@ -3824,17 +3803,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // the early claimant pulled the push up; a late
     // declaration claimant should seat idx=ebp there
     // and shrink-wrap its push past the early return).
-    /* B20R21: signed idx (orig push ebx/esi only,
-       ebp/edi pushed after the scan, movzx ebp,si;
-       obj 209 vs 208 pushes ebp at +0x1).  Register/
-       plain/const and early/late idx placements all
-       kept ebp early, as did every id/str/self
-       claimant permutation and scan/body shape; idx
-       signedness was never changed.  A signed idx
-       claimant (same movzx/imul/indexing code) may
-       seat id=esi and shrink-wrap ebp past the scan,
-       dropping the extra byte. */
-    const int idx = (int)id; /* B20R16: plain idx, register hint dropped on the B20R15 nested-positive shape (orig push ebx/esi at +0x1, ebp/edi pushed after scan, movzx ebp,si; obj 211 vs 208 pushes ebp at +0x1. Register idx was added B20R10 on the early-return shape and plain idx was only tried on early-return/member shapes -- never plain-idx inside the nested branch, where idx's first use is already branch-local; dropping the claimant should let id seat in esi and shrink-wrap ebp past the scan) */
+    const unsigned int idx = (unsigned int)id; /* B20R16: plain idx, register hint dropped on the B20R15 nested-positive shape (orig push ebx/esi at +0x1, ebp/edi pushed after scan, movzx ebp,si; obj 211 vs 208 pushes ebp at +0x1. Register idx was added B20R10 on the early-return shape and plain idx was only tried on early-return/member shapes -- never plain-idx inside the nested branch, where idx's first use is already branch-local; dropping the claimant should let id seat in esi and shrink-wrap ebp past the scan) */
     CElem00487E90 &elem = *(CElem00487E90 *)(
         (char *)this + idx * 0x21); // B20R6: above
     // Batch 18 R4: strcpy through the buf local (orig
@@ -4162,17 +4131,6 @@ CUnk00492E90::CUnk00492E90(char *volatile s, int a, int c,
     // (orig this in EDX across the Method00492DA0 call,
     // lea ecx,[edx+0x1305] / lea eax,[edx+0x41] after it;
     // the self local in R7 was 199 vs 197).
-    /* B20R21: str declared before the clear call,
-       assigned after the loop below (orig push edi/
-       mov edi,s at +0x34 after the loop, no ebp; obj
-       199 vs 197 seats an ebp push/pop pair there).
-       Every str form was declared at the loop exit
-       (plain/register/const/reference/split/direct);
-       a pre-loop declaration makes str the first
-       claimant while shrink-wrapping should still
-       sink push edi to the late assignment, seating
-       str=edi and dropping the extra pair (-2). */
-    char *str;
     Method00492DA0();
     // Batch 19 R2: r/q declared before the counter/zero
     // (orig lea ecx,[edx+0x1305] / lea eax,[edx+0x41],

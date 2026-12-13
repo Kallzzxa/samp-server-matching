@@ -932,24 +932,8 @@ void Func0049CEA0(CPacket46 *packet)
            cmp / xor / cmp against g_004FC470), restoring
            orig slot traffic without changing layout (ints
            already dword slots; ReadBits casts strip it). */
-        /* B20R21: plain challenge/version again (obj
-           1666 vs orig 1646, +20 overshoot).  Volatile
-           challenge/version (B20R16) was added on a
-           -16 base together with volatile length/mod
-           bytes (B20R18) and reason2 (B20R17); B20R20
-           already reverted the length bytes for the
-           +22 overshoot but kept challenge/version/
-           modByte volatile.  Both ints are written via
-           ReadBits pointer casts and read once at the
-           version/challenge test, so plain members
-           still reload from their slots after the
-           intervening calls; volatile only adds the
-           forced reload/store traffic (challenge=0
-           store, test reloads) that now overshoots.
-           Layout unchanged (dword members, pads fix
-           offsets); modByte/reason stay volatile. */
-        int challenge;
-        int version;
+        volatile int challenge;
+        volatile int version;
     };
     CSmall46 small;
     small.pool = 0;
@@ -1981,24 +1965,8 @@ int Func0049E480(unsigned int ip,
     // lenCopy/dataCopy, ipCopy is the esi claimant
     // and lenCopy the fourth callee-saved claimant
     // for edi.  Mangling unchanged.
-    /* B20R21: const register copies for data/ip too,
-       initialized at declaration in orig home order
-       (data=ebx, ip=esi, len=edi below).  Const was
-       only tried on lenCopy (B20R20, inert: len still
-       shared esi, edi unclaimed); ipCopy/dataCopy have
-       always been plain register locals assigned in
-       separate/comma statements, a class the allocator
-       can slot-share/reload.  Const copies need no
-       home slot for writeback, so all three claimants
-       are the same allocator class and should seat
-       ebx/esi/edi in declaration order, restoring
-       push edi / mov edi,len at +0x6.  The ip load can
-       still sink to first use after htons (param slot
-       never written/addressed), as orig.  The comma
-       dataCopy assignment in lenCopy's initializer and
-       the ipCopy = ip statement below are removed. */
-    register char *const dataCopy = data;
-    register const unsigned int ipCopy = ip;
+    register unsigned int ipCopy; // B20R10F: assigned after htons
+    register char *dataCopy;
     /* B20R12: lenCopy declared LAST of the register
        copies (dataCopy/lenCopy declaration swap only;
        assignment order unchanged).  R12 last-declared

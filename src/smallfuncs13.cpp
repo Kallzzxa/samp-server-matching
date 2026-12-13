@@ -1681,21 +1681,9 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
        first parameter is the addressing base operand of
        base[off], so j=eax should seat as SIB base with
        d=esi/ecx index, as orig, same size/homes. */
-    /* B20R21: Put is a function template and its body is the
-       reversed subscript off[base] (direct reversed subscript
-       B20R2 and plain helper base[off] B20R20 both inert at 93,
-       SIB [esi+eax]/[ecx+eax] vs orig [eax+esi]/[eax+ecx]).
-       VC7.1 seats the subscript VALUE as SIB base (matched load
-       s[i] is [edx+ebx]); here the subscript value is base=j
-       (eax) and the array operand is off=d (esi/ecx), so the
-       store should encode [eax+esi]/[eax+ecx] as orig. The
-       template instantiation is a distinct inline-expansion
-       shape from every direct addressing node tried; call
-       sites, homes and size unchanged. */
     struct CStore00496C30 {
-        template <class T>
-        static __forceinline void Put(T base, int off, char c)
-        { off[base] = c; }
+        static __forceinline void Put(char *base, int off, char c)
+        { base[off] = c; }
     };
     /* B20R16: register hint on j (every addressing-node
        form inert at same size 93: subscript both orders,
@@ -2245,22 +2233,8 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
        the trims clobber and must claim the fourth callee
        home alongside aa/bb/na/ia, restoring push/pop
        (+2 -> 119) and freeing edx for nc. */
-    /* B20R21: interleave per-operand: na trim, ia scan, nc
-       trim, ic zeroed only after nc trim (ic pre-zero B20R20
-       regressed 119->115: shared/sunk zero, callee homes lost;
-       every decl-order/hint/helper-born/o-birth axis inert).
-       ia scanned before the nc trim is live across it, so ia
-       must claim callee esi alongside aa=ebp/bb=ebx/na=edi
-       (restoring both push/pop pairs, +4 -> 119), nc takes
-       volatile edx and ic, born after both trims, volatile
-       eax -- orig homes, ecx untouched. Semantics identical:
-       ia scan depends only on aa/na. */
+    ic = 0;
     na = Trim0049B8F0(aa, 4);
-    while (ia < na) {
-        if (aa[ia] != 0)
-            break;
-        ia++;
-    }
     // B18R9: plain bb alias born after the a-trim,
     // mirroring twin 0x0049b970's R8 shape exactly
     // (direct volatile out pass in R8 was obj 117
@@ -2328,7 +2302,11 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     // the remaining callee home esi (restoring the
     // push/pop, +2), freeing edx for nc. Twin B gets
     // a trim-helper nc instead, so levers separable.
-    ic = 0; /* B20R21: ic born after nc trim, see above */
+    while (ia < na) {
+        if (aa[ia] != 0)
+            break;
+        ia++;
+    }
     // B19R2: R1 register-hint dose inert (diff
     // unchanged: nc in ecx vs orig edx, ic zeroed
     // in edx vs orig eax; hints dropped). ic born
@@ -2783,16 +2761,7 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
        must claim the fourth callee home alongside
        aa/bb/na/ia, restoring push/pop (+2 -> 119) and
        freeing edx for nc. */
-    /* B20R21: interleave per-operand: na trim, bb load, ia
-       scan, nc trim, ic zeroed only after nc trim (ic
-       pre-zero B20R20 regressed 119->115; decl order, hints,
-       signed counters, bb timing, o comma, helper-born,
-       __fastcall Trim and self alias all inert). ia scanned
-       before the nc trim is live across it, so ia must claim
-       callee esi alongside aa=ebp/bb=ebx/na=edi (both
-       push/pop pairs back, +4 -> 119), nc takes volatile
-       edx, ic born after both trims volatile eax, ecx
-       untouched as orig. Semantics identical. */
+    ic = 0;
     na = Trim(aa, 3);
     bb = b;
     // B18R8: plain bb alias born after the a-trim
@@ -2833,10 +2802,7 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
        claim callee esi (xor esi,esi sinks past the trim),
        freeing edx for nc, ecx untouched as orig. */
     ia = 0;
-    while ((unsigned int)ia < na && aa[ia] == 0)
-        ia++; /* B20R18: inline scan on pre-zeroed ia, see above */
     nc = Trim(bb, 3);
-    ic = 0; /* B20R21: ic born after nc trim, see above */
     // B20R5: ia via the member Scan helper (B20R4
     // trim-helper nc still nc=ecx/ia xor edx class diff
     // vs orig nc=edx/ia=esi; member helpers were used
@@ -2844,6 +2810,8 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     // twin A). ia live across the ic scan as a helper
     // return should claim the callee esi home, freeing
     // edx for nc, ecx untouched as orig.
+    while ((unsigned int)ia < na && aa[ia] == 0)
+        ia++; /* B20R18: inline scan on pre-zeroed ia, see above */
     // B20R3: ic via the member Scan helper (B20R2 nc-before-ia
     // decl order inert, same 119, nc=ecx vs orig nc=edx, ia
     // xor edx vs orig ia=esi). The member helper's implicit
