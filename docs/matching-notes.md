@@ -2053,3 +2053,22 @@ samp-server **3520/3740 (94.12%, bytes
 bytes 64.66%)**. Remaining: 220. Best round since the
 asm-guided switch; plateau otherwise unchanged; 100%
 all-C++ not near.
+
+## Batch 20 round 35 (2026-12-13)
+
+Orig-asm-guided reconstruction again (round 31 method),
+48 workers over the 128 closest samp-server mismatches
+(52 Pawn natives first; sqlite3.c excluded), feedback CI
+49125152694; 172 dose patches proposed, 171 applied over
+55 files (1 over per-addr cap). CI 49126284742 failed
+host compile (natives_r9_w50, smallfuncs20); those doses
+dropped. CI 49126421215 success: **+4 matched, zero
+losses** ([MATCH] 3783 -> 3787 unique addr+symbol;
+announce 47 / samp-npc 392 unchanged). Gains: natives
+GetPlayerCameraPos 0x472090 (205B),
+GetPlayerCameraFrontVector 0x472160 (205B),
+SetPlayerObjectPos 0x47e4d0 (439B), plus CUnk00492E90
+ctor 0x492e90 (197B). matched.txt union: samp-server
+**3524/3740 (94.22%, bytes 528084/652768 = 80.90%)**,
+total **3963/5243 (75.59%, bytes 64.78%)**. Remaining:
+216. Plateau otherwise unchanged; 100% all-C++ not near.
