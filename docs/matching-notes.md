@@ -2325,3 +2325,19 @@ bytes 531840/652768 = 81.47%)**, total **3982/5243
 (75.95%, bytes 65.22%)**. Remaining: 197. Second
 consecutive zero-gain round; plateau otherwise
 unchanged; 100% all-C++ not near.
+
+## Batch 20 round 50 (2026-12-14)
+
+Orig-asm-guided reconstruction (round 31 method), pool
+rotated after two zero-gain rounds (skip 50 closest, next
+tier first), 45 workers over 105 samp-server mismatches
+(27 Pawn natives; sqlite3.c excluded), feedback CI
+49145455375; 149 dose patches proposed, 142 applied over
+45 files (7 over per-addr cap). CI 49147365715 failed
+compile (smallfuncs15/20/46); those doses dropped.
+CI 49147563298 success: **+1 matched, zero losses** —
+native SpawnPlayer 0x0047a380 (258B). samp-server
+**3544/3740 (94.76%, bytes 532098/652768 = 81.51%)**,
+total **3983/5243 (75.97%, bytes 65.25%)**. Remaining:
+196. Plateau, satuan/round; 100% all-C++ not near, link
+step not done.
