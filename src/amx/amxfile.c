@@ -107,7 +107,10 @@ static size_t fgets_cell(FILE *fp,cell *string,size_t max,int utf8mode)
   assert(sizeof(cell)>=4);
   assert(fp!=NULL);
   assert(string!=NULL);
-  if (max==0)
+  if (max<=0) /* B19R13 (coordinator solo): orig test/ja
+                 over the return-0 block (+0xa orig 77 vs
+                 obj 75 jne); unsigned <= form should
+                 emit ja.  /Ob0,/Ob1,/Ox all inert. */
     return 0;
 
   /* get the position, in case we have to back up */

@@ -293,8 +293,13 @@ int Func00401320(CAmx29 *amx, char *hdrp)
         // flipping only the SIB byte, size unchanged.
         // Plain temp, not register: orig top is eax, a
         // register hint could claim callee-saved edi.
-        char *top = (char *)hdr->stp;
-        *(int *)&((CArr00401320 *)top)->c[(int)hdr - 4] = 0;
+        // B19R13 (coordinator solo): integer-add order
+        // stp + hdr - 4 (R12 named pointer temp INERT,
+        // SIB still obj 06 vs orig 30).  Both operands
+        // plain ints: the first addend should take the
+        // SIB base (eax=stp) with hdr=esi as index,
+        // flipping the one byte at identical size.
+        *(int *)(hdr->stp + (int)hdr - 4) = 0;
     }
     a->hlw = hdr->hea - hdr->dat;
     a->stp = hdr->stp - hdr->dat - 4;
