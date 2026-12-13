@@ -2092,3 +2092,21 @@ samp-server **3528/3740 (94.33%, bytes
 529038/652768 = 81.05%)**, total **3967/5243 (75.66%,
 bytes 64.89%)**. Remaining: 212. Plateau otherwise
 unchanged; 100% all-C++ not near.
+
+## Batch 20 round 37 (2026-12-13)
+
+Orig-asm-guided reconstruction again (round 31 method),
+48 workers over the 121 closest samp-server mismatches
+(47 Pawn natives first; sqlite3.c excluded), feedback CI
+49128250258; 168 dose patches proposed, 166 applied over
+52 files (2 over per-addr cap). CI 49129286794 failed
+compile (smallfuncs13/37); those doses dropped. CI
+49129494179 failed VC7.1 compile (smallfuncs30); that
+dose dropped. CI 49129740992 success: **+1 matched, zero
+losses** ([MATCH] 3791 -> 3792 unique addr+symbol;
+announce 47 / samp-npc 392 unchanged). Gain: native
+MovePlayerObject 0x47eab0 (823B). matched.txt union:
+samp-server **3529/3740 (94.36%, bytes
+529861/652768 = 81.17%)**, total **3968/5243 (75.68%,
+bytes 64.99%)**. Remaining: 211. Plateau otherwise
+unchanged; 100% all-C++ not near.
