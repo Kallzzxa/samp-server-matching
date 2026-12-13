@@ -147,10 +147,22 @@ static int IsShotW6(CShotPoolW6 *pool, unsigned short i)
 static CPlayerW6 *AtShotW6(CShotPoolW6 *pool,
                             unsigned short i)
 {
-    if (i < 1000) {
-        return pool->m_players[i];
+    /* B20R36: asm 0x4710d7 cmp ax,1000 / jb +4 to the
+       movzx+load block, xor ecx,ecx fallthrough, jmp
+       join at lea esi,[ecx+0x307f].  Early-return
+       positive form flipped layout in obj (jae over
+       the load, xor after: +0x3b 73 0c 0f b7 vs orig
+       72 04 33 c9).  If/else with p assigned in both
+       arms, bound-fail arm first, emits branch-if-
+       false (jb) to the else load with xor ecx as
+       fallthrough, matching orig block order. */
+    CPlayerW6 *p;
+    if (i >= 1000) {
+        p = 0;
+    } else {
+        p = pool->m_players[i];
     }
-    return 0;
+    return p;
 }
 
 // 0x004710a0 GetPlayerLastShotVectors
@@ -248,29 +260,26 @@ int Func00471330(void *amx, int *params)
 int Func00471370(void *amx, int *params)
 {
     unsigned short id = (unsigned short)params[1];
-    /* B20R34: asm-guided: cmp ax,1000 / jae fail BEFORE
-       the pool load, then mov ecx,g / mov ecx,[ecx+8] /
-       movzx eax,ax / push esi / esi=used[id] / test /
-       pop esi / je fail / imul eax,25 / lea name from
-       pool ecx.  Bound check in the native itself and
-       the used[] register temp inline (no helper):
-       helper forms (Is/IsR) hoisted push esi above the
-       jae (obj 76 vs 75, +0xc 56 vs 73). */
-    if (id < 1000) {
-        CShotPoolW6 *pool = (CShotPoolW6 *)g_004FC438->m_8;
-        /* B20R35: asm cmp ax,1000 / jae fail at +0xc,
-           pool load, movzx eax,ax, THEN push esi /
-           esi=used[id] / test / pop esi / je fail.
-           The register hint forced the esi save into
-           the prologue before the jae (obj 76 vs 75,
-           +0xc 56 vs 73); a plain local lets VC
-           shrink-wrap push/pop esi inside the bound
-           branch around the used[] load/test. */
-        void *e = pool->m_usedp[id];
-        if (e) {
-            return Helper0046FCB0(amx, params[2],
-                pool->m_names[id], params[3]);
-        }
+    /* B20R36: asm cmp ax,1000 / jae fail at +0xc BEFORE
+       pool load and push esi; push esi only around
+       esi=used[id] / test esi / pop esi / je fail.
+       Positive nested if(id<1000) let VC hoist push
+       esi above the jae and pop it on both tails
+       (obj 76 vs 75, +0xc 56 vs 73).  Early-return
+       guards (proven R35 pool-guard shape) make the
+       bound-fail return precede any esi save, so the
+       save shrink-wraps inside; volatile int m_used
+       load (as in IsShotW6, esi there too) forces
+       the load into a register for the test instead
+       of a memory cmp. */
+    if (id >= 1000) {
+        return 0;
     }
-    return 0;
+    CShotPoolW6 *pool = (CShotPoolW6 *)g_004FC438->m_8;
+    int e = pool->m_used[id];
+    if (!e) {
+        return 0;
+    }
+    return Helper0046FCB0(amx, params[2],
+        pool->m_names[id], params[3]);
 }

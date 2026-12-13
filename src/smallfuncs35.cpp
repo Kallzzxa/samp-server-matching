@@ -734,11 +734,20 @@ void CUnk00495280::Wrap(CPacket35 *packet)
        pool local dropped (orig ecx=[esi+8] single use,
        reloaded for Method00463DA0); bsp=&bs named before
        the state check to materialize &bs ahead of jne. */
+    /* B20R36: asm evidence: orig mov ax,[edi]/cmp ax,0x3e8
+       then mov esi,ecx/mov ecx,[esi+8] before jc, and ebp
+       pushed only at player-block entry (0x495311). Obj
+       pushed ebp at entry and jumped jc before esi/ecx
+       loads: register gm forced entry save. Id local
+       evaluated before pool local so cmp precedes the
+       esi/pool loads; gm plain block local for late ebp. */
     unsigned char a;
     char buf[18];
     CPlayer35 *player;
     CUnk00495280 *self = this;
-    player = self->m_8->Get(packet->m_0);
+    unsigned short id = packet->m_0;
+    CPlayerPool35 *pool = self->m_8;
+    player = pool->Get(id);
     CBit35 bs(packet->m_10, packet->m_8, 0);
     int state = self->m_5e;
     CBit35 *bsp = &bs;
@@ -747,7 +756,7 @@ void CUnk00495280::Wrap(CPacket35 *packet)
         bsp->ReadBits((char *)&a, 8, state);
         bsp->Read(buf, 0x12);
         if (player) {
-            register CGameMode35 *gm;
+            CGameMode35 *gm;
             player->Method004876A0(buf);
             {
                 CFilterScripts35 *fs = self->m_4;
@@ -922,11 +931,18 @@ void Func00497890(CArg00497890 *arg)
        pool pointer took ebx in the struct-copy shape,
        orig pool=esi, pid hi=bx, lo=edi), bound after bs
        ctor and before V57 as orig esi=[ecx+8] load. */
+    /* B20R36: asm evidence: orig edi=[eax] pid lo,
+       bx=[eax+4] hi, esi=pool loaded after bs ctor.
+       Obj pid lo took esi and pool edi (push edi after
+       mov esi,[eax] at +0x27). Pool pointer declared
+       before pid as first claimant but assigned after
+       bs ctor, preserving orig esi load point. */
+    CPlayerPool35 *pool;
     CId35 pid = arg->m_8;
     CBit35 bs;
-    CPlayerPool35 &pool = *g_004FC438_35->m_8;
+    pool = g_004FC438_35->m_8;
     unsigned short id = g_0051C18C_35->V57(pid);
-    if (id < 1000 && pool.m_24de4[id] && pool.m_2cecc[id]) {
+    if (id < 1000 && pool->m_24de4[id] && pool->m_2cecc[id]) {
         bs.Write2(g_0051C18C_35->V69(g_004EBDD4_35), 0x138);
         g_0051C18C_35->V32((int)&g_004C00AC_35, (int)&bs, 1, 8, 0,
                            pid, 0, 0);
@@ -1776,6 +1792,8 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     unsigned int carry;
     CBig0049B4C0 tmp;
     register int i;
+    /* B20R36: asm evidence: orig mov edi,edx/lea eax,[esp+0x10]/sub edi,eax materializes diff in edi at loop entry; plain diff local folded (obj 235 vs orig 243, exactly those 8 bytes). Register diff declared beside register i (esi) to force edi materialization, assigned only on i>=0 path as orig jl skips it. */
+    register int diff;
     if (divisor == 0) {
         if (rem) {
             *rem = divisor;
@@ -1814,7 +1832,7 @@ int CUnk0049B4C0::Wrap(unsigned int divisor, unsigned int *rem)
     done49b4c0:;
     }
     if (i >= 0) {
-        int diff = (char *)this - (char *)&tmp;
+        diff = (char *)this - (char *)&tmp;
         do {
             Helper0049B1E0(carry, tmp.m_0[i], divisor,
                            (unsigned int *)((char *)&tmp.m_0[i] +
@@ -2516,7 +2534,13 @@ void CUnk0049D770::Method0049DBB0(unsigned char a1, const char *name,
     if (self->m_e35[idx]) {
         Helper0049F666(self->m_e35[idx]);
     }
-    register CElemView &e =
+    /* B20R36: asm evidence: orig push ebx/push esi/
+       mov esi,ecx/mov ebx,[esi+0xc1], ebp=element base
+       pushed after imul. Obj mov ebx,ecx/push ebp/
+       mov ebp,[ebx+0xc1]: register e jumped claimant
+       queue. Plain e reference keeps idx/self/e order
+       ebx/esi/ebp. */
+    CElemView &e =
         *(CElemView *)((char *)self + idx * 0xd7);
     self->m_e35[idx] = 0;
     memset(&e.m_0, 0, 0xd7);

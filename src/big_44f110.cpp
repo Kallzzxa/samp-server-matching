@@ -83,7 +83,29 @@ struct RakNetStatistics {
     unsigned __int64 ackBitsSent;                   // 0x80
     unsigned int sentPacketsWithOnlyAcksAndResends; // 0x88
     unsigned int reliableMessagesResent;            // 0x8c
-    unsigned __int64 reliableMessageDataBitsResent; // 0x90
+    /* B20R36: const on the competitor field itself.
+       Asm evidence: sole cluster +0x380 -- orig mov
+       edi,[esi+0x108] (queue load) BEFORE mov
+       [esp+0x78],ecx, the spill store of this field's
+       low dword (loaded [esi+0x90] at +0x33c, high in
+       edx); obj emits the spill store first, queue
+       load one slot late.  Every prior dose varied
+       the queue side (local type/qualifiers/position,
+       R33 signed field, R34 const field, B20R35 cast
+       in the argument tree) or the FP trees; the
+       staging-store competitor's own load node was
+       never touched.  Qualifier flags are proven
+       scheduler tie-break input at exactly this slot
+       (B18R14 const conversions moved the first diff
+       +0x2d8 -> +0x386), so const on the field whose
+       spill competes with the queue load is the fresh
+       input on the other side of the swap.  Field is
+       read-only in this TU (two high-branch argument
+       reads); loads, spill, shifts and vararg slots
+       stay bit-identical, size should stay 2341.
+       Risk: qualifier canonicalizes (cluster
+       unchanged). */
+    const unsigned __int64 reliableMessageDataBitsResent; // 0x90
     unsigned __int64 reliableMessageTotalBitsResent;// 0x98
     unsigned int messagesWaitingForAck;             // 0xa0
     unsigned int messagesUnsplit;                   // 0xa4

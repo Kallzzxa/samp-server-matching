@@ -199,12 +199,17 @@ int Func0048AAD0(CUnk0048AAD0 *p, unsigned int dictSize,
                preset, jz / lea ecx,[ebx+ebx], lea
                edi,[ecx+eax] -- cyclic preset/doubling
                follows the stores, not before them). */
-            {
-                unsigned int cyclic = historySize;
-                if (flag)
-                    cyclic = historySize + historySize;
-                total = cyclic + hashSizeSum;
-            }
+            /* B20R36: ternary cyclic inline, no cyclic
+               local (obj 372 vs orig 374; asm test
+               dl,dl before the stores, then mov
+               ecx,ebx preset, jz, lea ecx,[ebx+ebx],
+               lea edi,[ecx+eax] -- a select between
+               history and history+history summed
+               with hashSizeSum, not an if-assign
+               local born after the stores). */
+            total = (flag ? historySize + historySize
+                          : historySize) +
+                    hashSizeSum;
         }
         if (EU424(p, 0x24) == 0 || EU424(p, 0x460) != total) {
             void *buf;
@@ -646,9 +651,21 @@ __declspec(noinline) void Func0048B030(
         pb = cur - delta;
         len = len0 < len1 ? len0 : len1;
         if (cur[len] == pb[len]) {
-            while (++len != lenLimit)
-                if (cur[len] != pb[len])
-                    break;
+            /* B20R36: walking-pointer len loop (obj
+               293 vs orig 301; asm esi=lenLimit then
+               lea esi,[eax+edx] pp=cur+len, edx=pb-cur
+               neg-delta, byte cmp [edx+esi] vs [esi],
+               inc eax/inc esi, cmp eax,lenLimit --
+               and esi/ebx clobbered here force the
+               mov esi,[esp+0x14] len0 reload and
+               mov ebx,[esp+0x18] len1 reload in the
+               decide branches, the missing 8 bytes.
+               Index loop keeps len0/len1 seated). */
+            const unsigned char *pp = cur + len;
+            const unsigned char *end = cur + lenLimit;
+            while (++pp != end && pp[pb - cur] == *pp)
+                ;
+            len = (unsigned int)(pp - cur);
             if (len == lenLimit) {
                 *ptr0 = pair[0];
                 *ptr1 = pair[1];
@@ -1162,10 +1179,16 @@ unsigned int Func0048B3A0(CMf424 *p, unsigned int *distances)
     len = 0;
     count = 0;
     if (delta2 < p->m_18 && cur[-(int)delta2] == cur[0]) {
+        /* B20R36: literal 2 stores (obj 444 vs orig
+           446; asm mov eax,2, lea ecx,[edx-1],
+           mov [ebp],eax, mov [ebp+4],ecx, mov
+           edi,eax -- one eax=2 feeds len, the
+           distances[0] store and count=edi, not
+           len copied into both). */
         len = 2;
-        distances[0] = len;
+        distances[0] = 2;
         distances[1] = delta2 - 1;
-        count = len;
+        count = 2;
     }
     if (delta2 != delta3 && delta3 < p->m_18 &&
         cur[-(int)delta3] == cur[0]) {
@@ -1257,7 +1280,17 @@ unsigned int Func0048B560(CMf424 *p, unsigned int *distances)
     unsigned int pos;
     unsigned int delta3;
     unsigned int count;
-    unsigned int len;
+    /* B20R36: register len (obj 426 vs orig 425,
+       frame sub 0x14 vs orig 0x10; asm len lives
+       in eax from xor eax,eax through mov eax,2/3,
+       the pp loop and cmp eax,3 clamp into the
+       adc0 call, count in edi, only delta3/
+       lenLimit/matchPos/hash2 frame slots -- plain
+       len takes the fifth home behind the +1.
+       Register len was tried on twin-adjacent
+       0x48b210, never here; decl order unchanged
+       for the ICE-prone head). */
+    register unsigned int len;
     if (lenLimit < 4) {
         Helper0048B160_424(p);
         return 0;

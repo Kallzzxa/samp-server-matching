@@ -332,8 +332,25 @@ int Func0047B180(void *amx, int *params)
        movzx ecx,ax / mov eax,[edx+ecx*4+0x2014] /
        test eax / je 0x47b336 - same slot-fail epilogue
        as the player guard, id loaded once). */
-    if ((unsigned short)params[2] >= 2000 ||
-        !vehiclePool->m_2014[(unsigned short)params[2]]) {
+    /* B20R36: vehicle slot guard via inline member
+       GetSlotState too (obj exact size 486, only pool
+       regalloc bytes differ: obj playerPool=edx /
+       vehiclePool=eax vs orig ecx/edx). Asm: mov
+       ecx,[eax+8] / test ecx / mov edx,[eax+0xc] /
+       test edx, player slot [ecx+eax*4+0x24de4],
+       vehicle movzx ecx,ax / mov eax,[edx+ecx*4+
+       0x2014] -- both pools are this-pointers of
+       their slot checks, ecx claimed by the first
+       (player) this and edx left for the second.
+       R34/R35 player-only helper + register pool
+       hints left playerPool in edx and vehiclePool
+       coalesced into the dying eax net; giving the
+       vehicle guard the same this= form (its helper
+       entry temp is plain, orig entry in eax) is
+       the untried symmetric lever. Same bound/slot
+       tests, same fail epilogue. */
+    if (!vehiclePool->GetSlotState(
+            (unsigned short)params[2])) {
         return 0;
     }
     {

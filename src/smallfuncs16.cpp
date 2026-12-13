@@ -1420,7 +1420,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
        dest; cachedLo stays a plain local so the cmp
        ecx,ebp still uses the register, no reload. */
     int cachedLo = *(volatile int *)&p->m_18;
-    register int remaining = len;
+    register int remaining; /* B20R36: assigned after dest2 below */
     // B20R2: plain node, register hint dropped
     // (obj 224 vs orig 228, need +4; seats
     // node=eax/remaining=ebx/offset ebp+edi, mov
@@ -1554,6 +1554,7 @@ int Func0040E190(CUnk0040E190 *p, char *dest, int len,
     // homes/reloads exactly so, freeing edi for
     // remaining and node->ebx, +4 homing bytes.
     char *volatile dest2 = dest; /* B20R33: init at decl, see above */
+    remaining = len; /* B20R36: len born after dest, as orig edi=len last */
     /* B20R16: volatile rem in the current flattened-
        selection/do-while combo (obj 223 vs orig 228,
        need +5; plain rem homes in esi through the walk

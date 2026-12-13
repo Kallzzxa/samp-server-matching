@@ -188,6 +188,29 @@ int Func004714C0(void *amx, int *params)
     // B20R10F: reference-cell CtofW8 arguments (see
     // its definition); guard and call shape unchanged
     // from B20R10, which stayed obj 92 vs orig 144.
+    /* B20R36: range/x/y/z float locals declared at
+       function top (uninitialised, assigned inside
+       the player branch below), mirroring the
+       coord declared-at-top shape that flipped the
+       twin 0x004715d0 in R35.  Orig flds range/x/y/z
+       in that order from the params cells and keeps
+       range/x/y x87-resident under dz (spilled to
+       the dead params slot), dy (fsubr mem) and dx
+       (fld+fsub st(2)), squares dx+dy+dz, range
+       squared last off the resident copy, fcompp,
+       four leftover fstp pops.  Passing the cells
+       directly to the const-ref method (obj 130 vs
+       orig 144) lets the scheduler substitute
+       through to the cells and fold the loads into
+       fsub memory operands; named locals declared
+       at top are distinct identities with homes, so
+       their assignments/uses should materialise as
+       the four preload flds and stay resident.
+       Same values/order. */
+    float range;
+    float x;
+    float y;
+    float z;
     CPlayerPoolW8 *pool = g_004FC438->m_8;
     unsigned short id = (unsigned short)params[1];
     if (pool && pool->GetSlotState(id)) {
@@ -220,11 +243,11 @@ int Func004714C0(void *amx, int *params)
                plain args + volatile-dz-member anchor +
                merged tree is untried and should shrink ~28
                toward 144. Same values, one read each. */
-            if (player->Method004714C0(
-                    *(float *)&params[2],
-                    *(float *)&params[3],
-                    *(float *)&params[4],
-                    *(float *)&params[5])) {
+            range = *(float *)&params[2];
+            x = *(float *)&params[3];
+            y = *(float *)&params[4];
+            z = *(float *)&params[5];
+            if (player->Method004714C0(range, x, y, z)) {
                 return 1;
             }
         }
@@ -361,12 +384,29 @@ int Func00471550(void *amx, int *params)
     int *p = params;
     unsigned short id = (unsigned short)p[1];
     float fDistance = 0.0f;
+    /* B20R36: coord locals x/y/z declared at top
+       (uninitialised, assigned inside the player
+       branch), exact transplant of the matched
+       twin 0x004715d0's R35 flip.  Orig frame is
+       sub esp,8 with named stack homes: x stored
+       [esp+4], y stored [esp] over the fDistance
+       zero, z in edx pushed + spilled to the dead
+       params slot, y/x reload pushes, call, fstp
+       result to params slot.  Coords born inside
+       the branch (obj 115 vs orig 121) fold into
+       direct pushes from the cells; homes declared
+       at function top force the orig store+reload
+       sequence while loads still happen only after
+       the player test.  Same values/order. */
+    float x;
+    float y;
+    float z;
     if (pool && pool->GetSlotState(id)) {
         CPlayerW8 *player = pool->GetPlayerW8(id);
         if (player) {
-            float x = *(float *)&p[2];
-            float y = *(float *)&p[3];
-            float z = *(float *)&p[4];
+            x = *(float *)&p[2];
+            y = *(float *)&p[3];
+            z = *(float *)&p[4];
             fDistance = player->Method004840F0(x, y, z);
         }
     }
@@ -589,8 +629,28 @@ int Func004716C0(void *amx, int *params)
        ids inside guard, assignment in chain,
        volatile reads, pool-order swaps).
        Same values/test order. */
-    unsigned short vehicleid;
-    unsigned short playerid;
+    /* B20R36: register hint on both split-declared
+       id locals (obj size 112, entry a1 mov eax,[g]
+       / mov ecx,[eax+8] vs orig 8b 15 mov edx,[g] /
+       mov eax,[esp+8] params / mov ecx,[edx+8] /
+       test ecx / mov edx,[edx+0xc]).  Orig seats
+       vehicleid in callee-saved esi (push esi, si
+       load, pushed again for Method00465B90 after
+       the GetPlayer call) and playerid in eax (ax
+       load, cmp ax,1000, push eax GetPlayer), so
+       net must take edx, reused by vpool.  Plain
+       split declarations R35 left eax/esi unclaimed
+       at allocation time and net claimed eax;
+       register hints reserve the esi/eax seats for
+       the ids before net is allocated, while the
+       split assignments after the pool loads keep
+       the si/ax loads below the vpool load as in
+       orig.  Register id locals untried here (prior:
+       register pools/slot temp, split decl, volatile
+       reads, pool-order swaps, nested/flat guards).
+       Same values/test order. */
+    register unsigned short vehicleid;
+    register unsigned short playerid;
     CNetW8 *net = g_004FC438;
     CPlayerPoolW8 *ppool = net->m_8;
     CVehiclePoolW8 *vpool = net->m_c;
@@ -726,8 +786,23 @@ int Func00471730(void *amx, int *params)
        reserves esi/eax so net must take edx, and
        the split assignments keep si/ax loads below
        the apool load.  Same values/test order. */
-    unsigned short actorid;
-    unsigned short playerid;
+    /* B20R36: register hint on both split-declared
+       id locals (vehicle twin dose; obj 111 vs
+       orig 112, exactly the a1 5-byte mov eax,[g]
+       vs 8b 15 6-byte mov edx,[g] entry).  Orig
+       seats actorid in callee-saved esi (push esi,
+       si load, pushed again for Method00465BD0
+       after the GetPlayer call) and playerid in
+       eax (ax load, cmp ax,1000, push eax
+       GetPlayer), so net must take edx, reused by
+       apool ([edx+0x28]).  Plain split declarations
+       R35 left eax/esi unclaimed and net claimed
+       eax; register hints reserve those seats
+       before net allocation, split assignments keep
+       si/ax loads below the apool load.  Register
+       id locals untried here.  Same values/order. */
+    register unsigned short actorid;
+    register unsigned short playerid;
     CActorPoolW8 *apool = g_004FC438->m_28;
     CPlayerPoolW8 *ppool = g_004FC438->m_8;
     actorid = (unsigned short)params[1];

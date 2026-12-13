@@ -223,13 +223,28 @@ char *Func00468C80(const char *s, register const char *sub)
         if (!*p)
             return 0;
         const char *q = sub;
-        while ((r = (char)Helper00468C60_19(
-                    (unsigned char)p[q - sub])) ==
-               (char)Helper00468C60_19(*q)) {
-            q++;
+        /* B20R36: inner loop in orig rotation (obj 156
+           vs orig 152, push esi first vs orig ebx).
+           Orig inner at 468ce0 preloads dl=q[1], inc
+           ecx, tests dl (je found) BEFORE comparing
+           helper(p[q-sub]) in bl vs helper(*q) pushed
+           from edx -- q is pre-incremented and the
+           end test precedes the compare, relying on
+           the peel compare for q==sub. Current while
+           compares first, then q++/test, so the
+           compiler must rotate it and seats p/esi
+           ahead of the bl result. Writing the orig
+           rotation directly (do { ++q; if(!*q) return
+           p; r=helper(p[q-sub]); } while(r==helper(*q)))
+           should claim ebx for r first and drop the
+           rotation shuffle. Semantics identical. */
+        do {
+            ++q;
             if (!*q)
                 return (char *)p;
-        }
+            r = (char)Helper00468C60_19(
+                (unsigned char)p[q - sub]);
+        } while (r == (char)Helper00468C60_19(*q));
         p++;
         if (!*p)
             return 0;
@@ -594,10 +609,24 @@ struct CMem0049B060 {
        a-then-b; making b the first parameter (call
        site below passes (b, a)) mirrors orig's
        first-loaded arg. Semantics identical. */
+    /* B20R36: mem-initializer list m_2c(b), m_28(a)
+       instead of body assignments (exact size 144;
+       B20R35 param swap inert: obj still loads
+       a=[esp+0x30] first/stores [esi+0x28], then b/
+       [esi+0x2c], orig loads b=[esp+0x34]->eax,
+       a=[esp+0x30]->edx, ecx=EH prev, stores
+       [esi+0x2c]=eax, [esi+0x28]=edx, vptr last).
+       Body assignments are scheduled in member
+       declaration order m_28,m_2c regardless of
+       statement/parameter order; a mem-init list
+       written m_2c first is the untried form on
+       this second base (pair/plain-member mem-init
+       predates the second-base vptr fix) and should
+       emit the b load/store first as orig.
+       Semantics identical. */
     __forceinline CMem0049B060(int b, int a) throw()
+        : m_2c(b), m_28(a)
     {
-        m_2c = b;
-        m_28 = a;
     }
 };
 

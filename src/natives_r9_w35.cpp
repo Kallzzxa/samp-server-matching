@@ -600,9 +600,25 @@ int Func004764B0(void *amx, register int *params) /* B20R32: register param clai
            sink to their orig slots after the slot test.
            Params array always carries [2]/[3]; values,
            guard and stores unchanged. */
-        unsigned short c2 = (unsigned short)params[3];
-        unsigned short c1 = (unsigned short)params[2];
         if (pool->GetSlotState((unsigned short)params[1])) {
+            /* B20R36: register c1 local inside the guard
+               branch, c2 read first (R35 colours-before-
+               guard obj 82 vs orig 77, je disp +0xc 0x41
+               vs 0x3c: pre-guard colour locals spill +5;
+               exact-size forms through R34 swap params/
+               index edx/esi).  Orig: esi=params, ax=id,
+               movzx edx,ax index, cmp [ecx+edx*4],0, then
+               dx=word[esi+0xc] c2 and si=word[esi+8] c1 --
+               c1 shares esi's low word with the now-dead
+               params pointer.  Named colours were only
+               plain locals (R27/R35) or anonymous setter
+               args; a register c1 claims si explicitly,
+               forcing params into esi to share it and the
+               guard index into scratch edx, with loads in
+               orig order c2 then c1 after the slot test. */
+            unsigned short c2 = (unsigned short)params[3];
+            register unsigned short c1 =
+                (unsigned short)params[2];
             pool->SetPreviewVehCol((unsigned short)params[1],
                                    c1, c2);
             return 1;

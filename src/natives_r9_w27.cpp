@@ -144,15 +144,6 @@ int Func00474B40(void *amx, int *params)
         int rot[3];
         int pos[3];
     } L;
-    /* B20R35: no pool local; orig keeps pool only in
-       caller-saved ecx (mov eax,g / mov ecx,[eax+0x14]
-       / test ecx, ecx still this at the create call),
-       so it dies at that call and pool2 reloads via
-       mov esi,[eax+0x14] (+3). A named pool local is
-       seated callee-saved and the reload folds. */
-    if (!g_004FC438->m_14) {
-        return 0;
-    }
     int dist;
     /* B20R24: ushort id local (obj 218 vs orig 221,
        need +3). Every prior axis seated/folded the
@@ -186,15 +177,32 @@ int Func00474B40(void *amx, int *params)
        dword home in the dist slot; casts already present
        at all three uses, semantics identical. */
     int id;
-    L.pos[0] = params[2];
-    L.pos[1] = params[3];
-    L.pos[2] = params[4];
-    L.rot[0] = params[5];
-    L.rot[1] = params[6];
-    L.rot[2] = params[7];
-    dist = params[8];
-    id = g_004FC438->m_14->Method00465380(params[1], (void *)L.pos,
-                              (void *)L.rot, dist);
+    /* B20R36: pool local scoped to guard + create call.
+       Orig mov eax,g / mov ecx,[eax+0x14] / test ecx,ecx
+       with ecx held as this through the params copy
+       (edx temp, dist pushed in edx with home store,
+       push ebp/esi/edi interleaved) to the call. Obj
+       without a pool local keeps g in edx and pool in
+       eax, copies params via ecx, and reloads
+       mov ecx,[edx+0x14] at the call. A named pool
+       local live only to the call seats in ecx; block
+       scope kills it there so the pool2 reload
+       mov esi,[eax+0x14] stays materialised. */
+    {
+        CObjPoolW27 *pool = g_004FC438->m_14;
+        if (!pool) {
+            return 0;
+        }
+        L.pos[0] = params[2];
+        L.pos[1] = params[3];
+        L.pos[2] = params[4];
+        L.rot[0] = params[5];
+        L.rot[1] = params[6];
+        L.rot[2] = params[7];
+        dist = params[8];
+        id = pool->Method00465380(params[1], (void *)L.pos,
+                                  (void *)L.rot, dist);
+    }
     if ((unsigned short)id != 0xffff) {
         /* B20R34: plain orig shape, dose stack reverted
            (obj 216 vs orig 221). R32 register ppool-before

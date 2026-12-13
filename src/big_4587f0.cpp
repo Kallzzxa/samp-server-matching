@@ -1260,8 +1260,22 @@ bool CRakPeer::RunUpdateCycle()
                    -12. Same values/order. */
                 int nbits = bs.m_0;
                 numberOfBitsUsed = nbits;
-                m_7e8 += (nbits + 7) >> 3;
-                if ((unsigned int)nbits > 0) {
+                /* B20R36: volatile slot reads restored at
+                   m_7e8/test, nbits kept only for alloc
+                   (obj 4759 vs orig 4780, -21; R35 plain
+                   nbits snapshot overshot 4792 -> 4759,
+                   -33 for removing three volatile reads).
+                   Orig Huffman: mov ecx,[esp+0x178] /
+                   lea eax,[ecx+7] / sar eax,3 / add
+                   m_7e8 / test ecx,ecx / mov
+                   [esp+0x40],ecx slot store / jbe / push
+                   eax alloc, Decode reloads [esp+0x40].
+                   Restoring two of the three volatile
+                   reads R35 removed (alloc still pushes
+                   the nbits-derived eax as orig) targets
+                   roughly +21 of the -33. Same values. */
+                m_7e8 += (numberOfBitsUsed + 7) >> 3;
+                if (numberOfBitsUsed > 0) {
                     char *buf = (char *)Helper004A12F1(
                         (nbits + 7) >> 3);
                     memcpy(buf, bs.m_c, (bs.m_0 + 7) >> 3);

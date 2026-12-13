@@ -201,7 +201,7 @@ bool CUnk00459B40::Wrap(unsigned short maxConnections, unsigned short port,
         else
             m_234 = Import00459B40_004B2278(host);
         if (m_5 == false) {
-            unsigned int ProcessPacketsThreadID = 0;
+            unsigned int ProcessPacketsThreadID = (unsigned int)zero; /* B20R36: threadID initialized from named zero (asm evidence: orig xor EDI after rep stosd, EDI live through cmp host,EDI, push EDI flags/security and mov [esp+0x24],EDI zeroing threadID after pushes; literal-0 init R35 obj xor EAX,EAX at +0x1e4 instead of push EDI, +2 jump disps. Tying the threadID store to the zero claimant keeps EDI as the zero register) */
             m_374 = Helper00459B40_004A1EF1((void *)zero, 0x200000,
                                             Thread00459B40, this, zero,
                                             &ProcessPacketsThreadID);
@@ -471,7 +471,11 @@ int CUnk0045BE90::Wrap(CBit0045BE90 *bs, const CPacket0045BE90 *packet)
         bs->Write((char *)&packet->m_10, 5, 1);
         bs->WriteVal(packet->m_12);
     }
-    bool hasSplit = packet->m_1c > 0; // B20R11F: upstream decl-init at use site, shadows top decl (orig test EDX/seta AL/test AL materialized, obj 279 vs 288 folded direct test with top-decl assign + ==true)
+    /* B20R36: hasSplit via inline bool-returning helper (asm evidence: orig mov EDX,[ESI+0x1c]/test EDX,EDX/seta AL/test AL,AL/jz materializes the bool in AL then tests it, the shape of an inlined bool return; plain bool decl-init R35 folds to direct test/jbe, obj 279 vs 288 -9) */
+    struct SplitCheck0045BE90 {
+        static bool F(unsigned int v) { return v > 0; }
+    };
+    bool hasSplit = SplitCheck0045BE90::F(packet->m_1c);
     if (hasSplit) {
         bs->Write1();
         bs->WriteVal(packet->m_14);
@@ -734,19 +738,14 @@ void CUnk0045C120::Wrap(CPacket0045C120 *packet, int mtu)
        claimant slot should color pkt=EBX, header=ESI,
        self=EDI in orig push order; self-after-pkt in
        this combo is the untried axis). */
-    CPacket0045C120 *pkt = packet; /* B20R35: plain pkt/header/self, no register hints (orig push EBX/mov EBX,packet/push ESI/push EDI/mov EDI,this; register-hint combos R33/R34 obj no push EBX at +0x6, +7) */
+    /* B20R36: pkt/header/self all declared uninitialized up front in orig push order, assignments in orig order (asm evidence: push EBX/mov EBX,packet/push ESI/push EDI/mov EDI,this, header=ESI from call result; decl-init pkt plain R35 still colored pkt=ESI/header=EBX, obj push ESI at +0x7. Separate declaration claimant order pkt,header,self with pkt assigned by plain statement instead of param-copy initializer is the untried axis). */
+    CPacket0045C120 *pkt;
+    int header;
+    CUnk0045C120 *self;
+    pkt = packet;
     pkt->m_1c = 1;
-    // B19R11: upstream decl order header/dataBytes/
-    // maxDataSize/payload/offset/chunk/i/array all
-    // up front, no negPayload local (orig frame
-    // sub 0x1c, packet=EBX/header=ESI, slots array/
-    // this/chunk/payload/offset/remaining/negPayload
-    // ebp-4..-0x1c with negPayload compiler-made
-    // from dataBytes-=payload; scattered decls +
-    // negPayload local frame 0x20, packet/header
-    // swapped, obj +16).
-    int header = (Method0045B1F0(pkt) + 7) >> 3; /* B20R12: header declaration moved to its init after pkt assign+store (orig push EBX/mov EBX,packet/push ESI, pkt=EBX header=ESI; header declared first at top currently wins EBX and pkt takes ESI, prologue swapped +0x7; decl-beside-pkt/pkt-first-then-header-decl/self-copy axes tried, header decl at point of init untried) */ // B20R10: see above // B21: reverse decl order below // B20R4: decl above // B20R3: register header beside register pkt (orig packet=EBX/header=ESI; R2 register pkt + plain header colored pkt=ESI, prologue swapped +0x7; plain pkt + register header also swapped)
-    CUnk0045C120 *self = this; /* B20R34: self born after header init (orig push EBX/mov EBX,packet/push ESI/push EDI/mov EDI,this, header=ESI; self beside pkt B20R33 obj no push EBX at +0x6, +7) */
+    header = (Method0045B1F0(pkt) + 7) >> 3;
+    self = this;
     // B21: locals declared reverse (orig slots array/this/chunk/
     // payload/offset/dataBytes ebp-4..-0x18; upstream order put
     // dataBytes at ebp-0xc and swapped pkt/header coloring).
@@ -2038,7 +2037,7 @@ void CUnk0045DD40::Wrap()
         // t438 split/bw temp obj +11).
         register __int64 t438 = /* B20R35: register t438 (orig no frame/slot: result EAX:EDX, low stored m_438, low reloaded mov EDI,[ESI+0x438] 6B for histogram add EAX,EDI/adc ECX,EDX; plain t438 local slot reload is 3B, obj -3) */ Helper0044E970_0045DD40(); // B20R10F: t438 local, halves via int* casts around FP trio (orig fld g58 before m_438 low store, high store delayed; whole assign B20R10 stored low before fld at +0xac)
         m_470 = g_004BB058_0045DD40;
-        *(int *)&m_438 = ((int *)&t438)[0]; // B20R10F: low half after fld/fstp m_470
+        *(volatile int *)&m_438 = ((int *)&t438)[0]; /* B20R36: volatile low-half store (asm evidence: orig mov EDI,[ESI+0x438] 6B reload of low half for histogram add EAX,EDI/adc ECX,EDX, high store delayed past adc; obj -3 = 3B slot/register reuse of t438 low via CSE of the plain low store. Volatile store kills that CSE so hist=m_438+... reloads the member low half) */
         unsigned int pingProd = *(volatile unsigned int *)&m_2d8 * 2000; /* B20R14: volatile m_2d8 read (orig mov EAX,[ESI+0x2d8] at +0xbe before fld g58 at +0xc4; plain pingProd local B20R11F still sinks the load after the fld, only diff is the load/fld swap; volatile read as scheduling barrier untried here) */
         /* B20R15: volatile double source for m_460 only
            (orig mov EAX,[ESI+0x2d8] at +0xbe before fld

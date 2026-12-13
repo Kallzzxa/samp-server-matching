@@ -829,8 +829,26 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                    Declaring addr in the body mirrors
                    that placement. */
                 for (; j < plugins->m_4; j++) {
-                    CAddr45 addr = { addrIp,
-                                     (unsigned short)addrPort };
+                    /* B20R36: volatile addrIp/addrPort
+                       reads (obj 1610 vs orig 1595,
+                       __alldiv reloc +0x1df vs orig
+                       call +0x1cd; R35 moving the addr
+                       decl into the body was inert at
+                       the same size/reloc, i.e. the
+                       loop-invariant aggregate init is
+                       hoisted ahead of the division).
+                       Orig builds addr inside the body
+                       every iteration from the param
+                       slots (ebx=[esp+0x54], bx=word
+                       [esp+0x58], sub esp,8 / [eax]=ebx
+                       / [eax+4]=bx) with nothing addr-
+                       related before the __alldiv.
+                       Volatile reads cannot be hoisted
+                       across the guard/division/V9 call,
+                       forcing that per-iteration param-
+                       slot construction. Same values. */
+                    CAddr45 addr = { *(volatile int *)&addrIp,
+                                     *(volatile unsigned short *)&addrPort };
                     plugins->m_0[j]->V9(packet, m_6f8, addr,
                                         (int)timeMs, 1);
                 }
@@ -983,8 +1001,21 @@ int CUnk0045E610::Send(CBit45 *bitStream, int mtuSize,
                        slot each iteration; no addr
                        construction before division. */
                     for (; j < plugins->m_4; j++) {
-                        CAddr45 addr = { addrIp,
-                                         (unsigned short)addrPort };
+                        /* B20R36: volatile addrIp/
+                           addrPort reads, as at the
+                           resend site: orig priority
+                           dispatch cmp count,edi/jbe,
+                           __alldiv, then body reads
+                           ebx=[esp+0x54] / bx=word
+                           [esp+0x58] into the by-value
+                           slot each iteration; the plain
+                           invariant aggregate init is
+                           hoisted ahead of the division
+                           (R35 decl move inert, obj 1610
+                           vs orig 1595). Volatile reads
+                           block the hoist. Same values. */
+                        CAddr45 addr = { *(volatile int *)&addrIp,
+                                         *(volatile unsigned short *)&addrPort };
                         plugins->m_0[j]->V9(packet, m_6f8,
                                             addr,
                                             (int)timeMs, 1);

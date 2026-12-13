@@ -1686,11 +1686,24 @@ __declspec(noinline) static void *Func004A974D(
             state = ((CReg36 *)pCatch)->m_8;
             tryMap =
                 (CTryEntry974D *)((CFuncInfo974D *)b)->m_10;
-            for (idx = 0;; idx++) {
-                if (idx >=
-                    (unsigned int)((CFuncInfo974D *)b)->m_c) {
-                    break;
-                }
+            /* B20R36: authentic for-header loop (obj 455
+               vs orig 452; register state R32 / plain fi
+               R33 / register fi R34 / register idx R35 all
+               inert or worse). Orig handler head at
+               0x4a9844: mov [ebp-0x34],edx / cmp edx,
+               [ecx+0xc] / jae done is a loop-exit test in
+               the header, inc edx / jmp head sits out of
+               line at 0x4a9899, and the match path falls
+               through to push eax/ecx/0/edi with state
+               still in eax -- no reload at the merge.
+               The infinite-loop + if-break form makes the
+               bound break a second interior exit, so VC7.1
+               reloads state from [ebp-0x28] (+3) at the
+               merge. Header-condition form has the single
+               jae exit orig shows. Same values/EH shape. */
+            for (idx = 0;
+                 idx < (unsigned int)((CFuncInfo974D *)b)->m_c;
+                 idx++) {
                 if (state > tryMap[idx].m_4 &&
                     state <= tryMap[idx].m_8) {
                     state = tryMap[idx].m_4 + 1;

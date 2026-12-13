@@ -1496,31 +1496,23 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
        slot above bs); diff/buf/onStack plain locals, onStack
        reusing idx's bl (xor bl,bl before alloca test). */
     CRpc38 rpc;
-    /* B20R33: register idx declared before bs (obj same
-       size, data seated ebx at +0x24 vs orig edi with
-       idx/onStack in bl; an early ebx claimant for idx
-       should push data to edi, this to esi as orig). */
+    /* B20R36: fn declared register at the top and data
+       used directly, no p (orig push ebx/esi/edi then
+       mov edi,[data], idx/onStack in bl, this in esi,
+       fn later mov edi,eax reusing data's edi; a top
+       register fn should pre-color edi for the
+       data/fn coalesced range and leave ebx/bl for
+       idx. rpc.m_8 stored before rpc.m_e: orig id
+       dword store before the IgnoreBits(8) push,
+       m_e and id word stores after the bs lea). */
     register unsigned char idx;
-    /* B20R32: bs constructed before rpc field stores
-       (orig: push 0/len/data, call bs ctor, only then
-       id dword+word and rpc.m_e=this stores interleaved
-       with IgnoreBits(8) push; obj loaded data into ebx
-       at +0x24 vs orig edi -- ctor-first order should
-       seat data=edi, this=esi as orig). */
-    /* B20R35: data reached through a named local p
-       (orig mov edi,[data] after push ebx/esi/edi,
-       this=esi, idx/onStack=bl; obj loads data into
-       ebx at +0x24, data born first claiming ebx and
-       idx reusing it after data dies -- a separate
-       short-lived p for the ctor arg and the '('
-       test demotes that live range so the byte idx
-       should claim bl and p seat in edi as orig). */
-    char *p = data;
-    CBit38 bs(p, len, 0);
-    rpc.m_e = this;
+    struct CRpcFn38 { void *m_0; void (*m_4)(CRpc38 *); };
+    register CRpcFn38 *fn;
+    CBit38 bs(data, len, 0);
     rpc.m_8 = id;
+    rpc.m_e = this;
     bs.IgnoreBits(8);
-    if (p[0] == '(')
+    if (data[0] == '(') /* B20R36: direct data, cmp byte [edi],0x28 */
         bs.IgnoreBits(0x28);
     bs.Read((unsigned short *)&len, 8, 1);
     idx = m_80c.Method00460AC0(len);
@@ -1529,8 +1521,7 @@ unsigned char CRak38::Method00451FD0(char *data, int len, CId38 id)
         return 0;
     if (idx == 0xff)
         return 0;
-    struct CRpcFn38 { void *m_0; void (*m_4)(CRpc38 *); };
-    CRpcFn38 *fn = (CRpcFn38 *)m_80c.Method00460AB0(*(int *)&data);
+    fn = (CRpcFn38 *)m_80c.Method00460AB0(*(int *)&data); /* B20R36: fn declared at top */
     if (!fn)
         return 0;
     if (!rpc.m_4) {
@@ -1639,69 +1630,94 @@ unsigned char CRak38::Method00453AC0(char *data, int bits, int prio,
        when m_8==0 (jbe); no remote local -- both Sends
        and the m_780 store recompute m_33c[indices[i]];
        useData is a byte (mov bl,1/xor bl,bl, setz cl). */
-    bool flag;
-    unsigned int count;
-    unsigned int idx;
-    unsigned int i;
-    unsigned int bytes = (bits + 7) >> 3;
-    flag = false;
-    count = 0;
+    /* B20R36: frame struct in orig slot order
+       bytes[ebp-0x1c]/idx[-0x18]/count[-0x14]/flag
+       byte[-0xd], i register (orig i=edi only, count/
+       idx/bytes/flag all slot traffic: count reload
+       at loop entry and bottom, idx load/inc/store
+       in broadcast scan, bytes reload after else-arm
+       Send where bl clobbered ebx, flag byte load at
+       return; separate locals let VC seat i in a
+       slot and cache the others). */
+    struct {
+        unsigned int bytes;
+        unsigned int idx;
+        unsigned int count;
+        char _pad[3];
+        bool flag;
+    } f;
+    register unsigned int i;
+    f.bytes = (bits + 7) >> 3;
+    f.flag = false;
+    f.count = 0;
     if (!broadcast) {
         *(unsigned int **)&broadcast =
             (unsigned int *)_alloca(4);
-        unsigned int idx2 = Method004538A0(id, 1);
-        if (idx2 == (unsigned int)-1 ||
+        int idx2 = Method004538A0(id, 1); /* B20R36: signed idx, cmp eax,-1/imul */
+        if (idx2 == -1 ||
             m_33c[idx2].m_cb0 == 1 || m_33c[idx2].m_cb0 == 2 ||
             m_33c[idx2].m_cb0 == 3)
             return 0;
         (*(unsigned int **)&broadcast)[0] = idx2;
-        count = 1;
+        f.count = 1;
     } else {
         *(unsigned int **)&broadcast =
             (unsigned int *)_alloca(m_8 * 4);
-        idx = 0;
+        f.idx = 0;
         if (!m_8)
             return 0;
         do {
-            if (m_33c[idx].m_0 &&
-                m_33c[idx].m_1.NotEqual(&id) &&
-                m_33c[idx].m_1.NotEqual(&g_004CAC3C)) {
-                (*(unsigned int **)&broadcast)[count] = idx;
-                count++;
+            if (m_33c[f.idx].m_0 &&
+                m_33c[f.idx].m_1.NotEqual(&id) &&
+                m_33c[f.idx].m_1.NotEqual(&g_004CAC3C)) {
+                (*(unsigned int **)&broadcast)[f.count] = f.idx;
+                f.count++;
             }
-        } while (++idx < m_8);
-        if (!count)
+        } while (++f.idx < m_8);
+        if (!f.count)
             return 0;
     }
-    for (i = 0; i < count; i++) {
+    for (i = 0; i < f.count; i++) {
         if (m_c10) {
-            for (unsigned int j = 0; j < bytes; j++)
+            for (unsigned int j = 0; j < f.bytes; j++)
                 m_3c4.m_18[(unsigned char)data[j]]++;
-            m_3c4.m_420 += bytes;
+            m_3c4.m_420 += f.bytes;
         }
         if (m_3c4.m_41c) {
-            CBit38 bs(bytes);
-            ((CHuff38 *)m_3c4.m_41c)->Encode(data, bytes, &bs);
-            m_3c4.m_428 += (bs.m_0 + 7) >> 3;
+            CBit38 bs(f.bytes);
+            ((CHuff38 *)m_3c4.m_41c)->Encode(data, f.bytes, &bs);
+            /* B20R36: bsbits named local (orig mov
+               eax,[bs.m_0] held across m_428 update
+               and pushed as Send bits, bs.m_c loaded
+               late between pushes). */
+            int bsbits = bs.m_0;
+            m_3c4.m_428 += (bsbits + 7) >> 3;
             m_33c[(*(unsigned int **)&broadcast)[i]].m_10.Send(
-                bs.m_c, bs.m_0, prio, rel, *(int *)&channel, 1,
+                bs.m_c, bsbits, prio, rel, *(int *)&channel, 1,
                 m_c0c, time);
         } else {
-            bool useData =
-                (unsigned char)a && !flag && i + 1 == count;
+            /* B20R36: explicit if/else useData (orig
+               test a/test flag/cmp i+1,count then
+               mov bl,1 vs xor bl,bl, setz cl for the
+               Send arg). */
+            bool useData;
+            if ((unsigned char)a && !f.flag && i + 1 == f.count)
+                useData = true;
+            else
+                useData = false;
             m_33c[(*(unsigned int **)&broadcast)[i]].m_10.Send(
                 data, bits, prio, rel, *(int *)&channel,
                 !useData, m_c0c, time);
             if (useData)
-                flag = true;
+                f.flag = true;
         }
         if (rel == 8 || rel == 9 || rel == 10) {
             m_33c[(*(unsigned int **)&broadcast)[i]].m_780 =
-                Helper004A0D10((int)time, (int)(time >> 32),
+                Helper004A0D10(*(int *)&time, *((int *)&time + 1), /* B20R36: time halves loaded from param slots, push hi/lo */
                                1000, 0);
         }
     }
-    return flag;
+    return f.flag;
 }
 
 // ---- 0x004551a0 (SendList) ----
@@ -1903,21 +1919,26 @@ void CRak38::Method004558C0(CRemote38 *remote, CBig4 *key,
     CBit38 bs(0xf);
     union { int x; unsigned char c; } u;
     u.c = 0x22;
+    /* B20R36: int Write args are named int locals, not
+       union punn stores (orig addr mov ecx,[edi+1]
+       before the Write pushes with the slot store
+       after lea edx,u; port xor eax/mov ax,[edi+5]
+       with slot store after lea ecx,bs; sysIdx slot
+       store after push 1; global mov ecx,[g] before
+       pushes, slot store after lea -- named locals
+       initialized before each Write schedule the
+       load/store pair around the pushes as orig,
+       byte writes keep the union scratch slot). */
     bs.Write((char *)&u.c, 8, 1);
     CId38 *id = &remote->m_1;
-    u.x = id->m_0;
-    bs.Write((char *)&u.x, 32, 1);
-    /* B20R34: named unsigned short port local (orig
-       xor eax,eax / mov ax,[edi+5] / mov [u],eax; direct
-       u.x = id->m_4 emits movzx, -2 of the -3 shortfall
-       in the bsbits-first shape). */
-    unsigned short port = id->m_4;
-    u.x = port;
-    bs.Write((char *)&u.x, 16, 1);
-    u.x = Method004538A0(*id, 1);
-    bs.Write((char *)&u.x, 16, 1);
-    u.x = g_004FC470;
-    bs.Write((char *)&u.x, 32, 1);
+    int addr = id->m_0;
+    bs.Write((char *)&addr, 32, 1);
+    int port = id->m_4;
+    bs.Write((char *)&port, 16, 1);
+    int sysIdx = Method004538A0(*id, 1);
+    bs.Write((char *)&sysIdx, 16, 1);
+    int global = g_004FC470;
+    bs.Write((char *)&global, 32, 1);
     /* B20R35: int idx (obj -10; orig full signed
        mod sequence and ebx,0x800000ff/jns/dec/or/
        inc, then mov [remote+0xcb4],bl and movzx
@@ -2549,7 +2570,17 @@ drain:
        wrap arm, then test eax,eax -- while the direct
        !Size() test can test the subtraction register
        and skip the materialization). */
-    unsigned int size = m_de8.Size();
+    /* B20R36: Size() expanded as explicit size local
+       assignments (orig mov edx,[ebp+4]/mov ecx,[ebp+8]/
+       cmp/ja wrap, fallthrough sub ecx,edx/mov eax,ecx/
+       jmp over wrap arm, then test eax,eax -- the -2 is
+       exactly the mov eax,ecx materialization the
+       inlined Size() return test optimizes away). */
+    unsigned int size;
+    if (m_de8.m_4 <= m_de8.m_8)
+        size = m_de8.m_8 - m_de8.m_4;
+    else
+        size = m_de8.m_c - m_de8.m_4 + m_de8.m_8;
     if (!size)
         return 0;
     packet = m_de8.Pop();

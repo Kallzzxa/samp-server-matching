@@ -558,7 +558,7 @@ static __inline int Scan0046D2A0(const int *s, int prec)
 }
 
 /* B20R32: register width (see body note). */
-void Func0046D2A0(register char **out, int *rem,
+void Func0046D2A0(register char **out, register int *remem,
                   register const int *s,
                   register int width, register int prec)
 {
@@ -618,7 +618,6 @@ void Func0046D2A0(register char **out, int *rem,
        with prec/pad coalescing in edx.  Load order
        is still scheduled p-then-s as orig.  Same
        values/tests. */
-    register int *r = rem;
     /* B20R35: p plain, register hint dropped (exact
        size 126, only p=edx/prec=ecx swapped vs orig
        p=ecx/prec=edx at +0x6/+0x13/+0x17/+0x1c;
@@ -632,6 +631,21 @@ void Func0046D2A0(register char **out, int *rem,
        tried late-born in old pr shapes) should fall
        to ecx, leaving edx for the prec->pad chain.
        Same values/tests. */
+    /* B20R36: rem is a register parameter used
+       directly, r alias dropped (exact size 126,
+       only p=edx/prec=ecx swapped vs orig p=ecx/
+       prec=edx at +0x6/+0x13/+0x17/+0x1c; r-at-top
+       B34, plain p B20R35, register width/prec all
+       inert).  Orig push edi is hoisted ahead of
+       the jl strlen arm while edi=rem loads only
+       at the clamp -- rem is an entry-born
+       callee-saved claimant, not a late alias as
+       in the narrow twin (push esi at the clamp).
+       Seating rem as a register parameter at entry
+       reseats the claimant order ahead of p/prec,
+       so p should fall to ecx (mov ecx,[ebx]) and
+       prec/pad coalesce in edx.  Mangling
+       unchanged, same values/tests. */
     char *p = *out;
     register int n = 0;
     if (!s)
@@ -643,10 +657,10 @@ void Func0046D2A0(register char **out, int *rem,
         }
         n--;
     }
-    if (n > *r) {
-        n = *r;
+    if (n > *rem) {
+        n = *rem;
     }
-    *r -= n;
+    *rem -= n;
     register int pad = width - n;
     if (n != 0) {
         register int i = n;
@@ -656,9 +670,9 @@ void Func0046D2A0(register char **out, int *rem,
     }
     if (pad > 0) {
         do {
-            if (!*r)
+            if (!*rem)
                 break;
-            (*r)--;
+            (*rem)--;
             pad--;
             *p++ = ' ';
         } while (pad > 0);
@@ -971,9 +985,6 @@ int Func004715D0(void *amx, int *volatile params)
        the orig store+reload-push sequence while the
        loads still happen only after the obj test.
        Same values/order. */
-    float x;
-    float y;
-    float z;
     /* B20R32: slot state tested as pointer, (int)
        cast dropped (obj 122 vs orig 121, params=ecx
        vs orig edx at +0xe).  Orig: mov edx,params /
@@ -1004,10 +1015,27 @@ int Func004715D0(void *amx, int *volatile params)
                locals should restore the missing
                ~16 bytes of stores/reload pushes and
                the fstp/reload tail.  Same values. */
-            x = *(float *)&p[2];
-            y = *(float *)&p[3];
-            z = *(float *)&p[4];
-            fDistance = obj->Wrap(x, y, z);
+            /* B20R36: coord bit locals are volatile
+               int, born inside the obj branch (obj 115
+               vs orig 121; plain float locals at top
+               B20R35 / inside B20R28 fold into direct
+               pushes).  Orig coord traffic is pure
+               dword bit-copy with named homes that a
+               plain local would not keep: x->[esp+4],
+               y->[esp] over the fDistance zero, z in
+               edx pushed AND stored to the dead params
+               slot (a dead store only a volatile local
+               must materialise), then y/x dword reload
+               pushes, fstp result to the params slot.
+               Volatile int (not float, so no fld/fstp
+               pair orig lacks) forces exactly those
+               store/reload bytes.  Same values/order. */
+            volatile int x = p[2];
+            volatile int y = p[3];
+            volatile int z = p[4];
+            fDistance = obj->Wrap(*(float *)&x,
+                                  *(float *)&y,
+                                  *(float *)&z);
         }
     }
     return *(int *)&fDistance;

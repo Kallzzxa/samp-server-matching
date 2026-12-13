@@ -646,7 +646,18 @@ double GetElapsedTime()
        reference accessors keep both tails. */
     /* R34: authentic scalar tail inside the else
        block (see above); Finish call node dropped. */
-    double result = cur_sec - prev_time;
+    /* B20R36: compound-seeded result in the plain
+       scalar-static + else-block form (R35 born-as-
+       subtraction obj 264 vs orig 272, merged tails;
+       compound seed B20R14 predates else block and
+       plain static). Orig duplicates fld/fld st1/
+       fsubrp/fxch/fstp prev_time on init and steady
+       paths with cur live under result. Seeding
+       result from cur_sec then -= prev_time keeps
+       cur a distinct x87 value across the guard so
+       both tails emit in full (+8). */
+    double result = cur_sec;
+    result -= prev_time;
     prev_time = cur_sec;
     return result;
     }

@@ -276,6 +276,18 @@ int Func00480D70(void *amx, int *params)
                 g_004FC438->SendU00493C10(g_sz004BE99C, &bs,
                                           sendId, 2);
         }
+        /* B20R36: return inside the outer if(g)
+           block, mirroring the matched
+           EditAttachedObject sibling shape (return
+           inside its outer pool block; asm there:
+           test ecx / push esi / push edi / je).
+           Orig here: test eax,[g+8] / push esi /
+           je pop-esi-tail, but obj sinks push esi
+           below the je, size exact. A distinct
+           outer-block exit makes the params
+           claimant live at block entry, hoisting
+           the esi save between test and je. */
+        return 0;
     }
     return 0;
 }
@@ -387,9 +399,21 @@ int Func00480FF0(void *amx, int *params)
            while inlined body keeps mov edi,[eax+8]
            and the pp reload for highest. Vec field
            stores and player-local loop kept. */
-        CPlayerPoolW61 *playerPool =
-            g_004FC438->GetPlayerPoolW61();
-        if (!playerPool) {
+        /* B20R36: no playerPool local; null-check
+           g_004FC438->m_8 directly and let pp
+           (born after the bs writes, as in the
+           matched SetActorFacingAngle twin) carry
+           the pool into the loop. Orig: ebx=params
+           (push ebx 0x481032), edi=[g+8] tested at
+           0x481087, loop base edi, pp reload only
+           in eax for highest (0x481128); obj swaps
+           ebx/edi because the playerPool local
+           claimant outranks params. Removing the
+           local demotes the pool claimant to pp's
+           twin position, reseating params to ebx
+           and pool to edi; CSE keeps the checked
+           m_8 load in edi across the bs scope. */
+        if (!g_004FC438->m_8) {
             return 0;
         }
         /* B20R28: pp/highest back AFTER the bs writes
@@ -421,7 +445,7 @@ int Func00480FF0(void *amx, int *params)
            coalesces with playerPool) allocation
            priority over params, flipping ebx/edi.
            Vec field stores and player-local loop kept. */
-        CPlayerPoolW61 *pp = g_004FC438->GetPlayerPoolW61();
+        CPlayerPoolW61 *pp = g_004FC438->m_8;
         int highest = pp->m_30d50;
         for (i = 0; i <= highest; i++) {
             /* B20R31: player local for the m_25d84 load
@@ -441,10 +465,10 @@ int Func00480FF0(void *amx, int *params)
                index) with playerPool in edi -- the twin
                flat shape is what seats params in ebx. */
             if ((unsigned short)i < 1000 &&
-                playerPool->m_24de4[(unsigned short)i] &&
-                playerPool->m_25d84[(unsigned short)i] &&
+                pp->m_24de4[(unsigned short)i] &&
+                pp->m_25d84[(unsigned short)i] &&
                 (unsigned short)par[1] < 1000 &&
-                playerPool->m_25d84[(unsigned short)i]
+                pp->m_25d84[(unsigned short)i]
                     ->m_28dd[(unsigned short)par[1]]) {
                 g_004FC438->Send00493C10(g_sz004BE9A4, &bs, i, 2);
             }

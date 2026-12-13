@@ -91,23 +91,31 @@ static __forceinline CElemW62 *LookupW62A(int id,
 
 int Func00481A20(void *amx, int *params)
 {
-    /* B20R34: R33 else-if CFG kept (still obj 147 vs orig
-       149, log epilogue cross-jumped into the final tail).
-       Fresh axis = call-result provenance for the log tail:
-       return the logprintf call result masked with & 0,
-       via a cast that keeps the exact Helper00491FA0
-       symbol. The call cannot fold away, so this return-0
-       block is IR-distinct from the constant final return
-       (id & 0 folded in the frontend and merged); backend
-       still emits add esp,8 / xor eax,eax / pop esi / ret,
-       orig's duplicated epilogue. Predicted +2 = 149. */
+    /* B20R36: orig block order is lookup test ecx / jne
+       valid (0x481a40), fallthrough invalid: test logflag /
+       je FINAL return-0 at 0x481ab1 (jumping over the whole
+       valid + idx-bad blocks), logprintf, then its own
+       xor/pop/ret at 0x481a59. That is a nested
+       if (!e) { if (g) { log; return 0; } } else { valid }
+       with the no-log path falling through to the final
+       return -- not the R33/R34 else-if chain, whose log
+       epilogue cross-jumped into the final tail (obj 147 vs
+       orig 149), and not R35's call-result provenance,
+       which folded and still merged. Plain void log call
+       restored; the log return now sits in the nested
+       invalid scope, distinct from the final return. */
     int id = params[1];
     CElemW62 *e = 0;
     int idm1 = id - 1;
     if ((unsigned int)idm1 < (unsigned int)g_004FC408) {
         e = g_004FC404[idm1];
     }
-    if (e) {
+    if (!e) {
+        if (g_004FC464) {
+            Helper00491FA0(g_sz004BEB90, id);
+            return 0;
+        }
+    } else {
         int idx = params[2];
         if (idx >= 0 && idx < e->m_4) {
             char *name = e->m_8[idx];
@@ -116,21 +124,6 @@ int Func00481A20(void *amx, int *params)
             return 1;
         }
         Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
-    } else if (g_004FC464) {
-        /* B20R35: orig log tail duplicates xor eax,eax /
-           pop esi / ret (0x481a59) while the no-log je
-           goes to the final epilogue (0x481ab1); R34's
-           single-expression call & 0 folded in the
-           frontend to a constant return and still
-           cross-jumped (-2). Statement form: bind the
-           call result to a named local and mask it in a
-           separate assignment, so this return block is a
-           distinct variable-return node from the constant
-           final return while still emitting xor/pop/ret. */
-        int r = ((int (*)(const char *, ...))Helper00491FA0)(
-            g_sz004BEB90, id);
-        r &= 0;
-        return r;
     }
     return 0;
 }
@@ -161,23 +154,29 @@ static __forceinline CElemW62 *LookupW62B(int id,
 
 int Func00481AC0(void *amx, int *params)
 {
-    /* B20R34: back to the e=0 lookup (R32 baseline obj
-       160, -2 = exactly the cross-jumped log epilogue;
-       R33's ternary form was 161, so un-merging it would
-       overshoot to 163) under the else-if CFG, plus the
-       same call-result provenance as db_field_name: the
-       log branch returns the logprintf result & 0 through
-       a symbol-preserving cast, making its return-0 block
-       IR-distinct from the constant final tail while
-       emitting orig's add esp,8 / xor / pop / ret.
-       Predicted +2 = 162. LookupW62B now unused. */
+    /* B20R36: same nested shape as db_field_name above.
+       Orig: lookup test eax / jne valid (0x481ae0),
+       fallthrough invalid: test logflag / je FINAL
+       return-0 at 0x481b5e (over valid + idx-bad blocks),
+       logprintf, own xor/pop/ret at 0x481af9. The R34
+       else-if chain + R35 call-result provenance still
+       cross-jumped the log epilogue (obj 160 vs orig 162);
+       nested if (!e) { if (g) { log; return 0; } } else
+       { valid } puts the log return in the invalid scope
+       with no-log falling through to the final return,
+       matching orig block order. Plain void log call. */
     int id = params[1];
     CElemW62 *e = 0;
     int idm1 = id - 1;
     if ((unsigned int)idm1 < (unsigned int)g_004FC408) {
         e = g_004FC404[idm1];
     }
-    if (e) {
+    if (!e) {
+        if (g_004FC464) {
+            Helper00491FA0(g_sz004BEBC4, id);
+            return 0;
+        }
+    } else {
         int idx = params[2];
         if (idx >= 0 && idx < e->m_4) {
             char *v = e->m_8[(e->m_10 + 1) * e->m_4 + idx];
@@ -186,21 +185,6 @@ int Func00481AC0(void *amx, int *params)
             return 1;
         }
         Helper0046FCB0(amx, params[3], g_sz004B6404, params[4]);
-    } else if (g_004FC464) {
-        /* B20R35: orig log tail duplicates xor eax,eax /
-           pop esi / ret (0x481af9) while the no-log je
-           goes to the final epilogue (0x481b5e); R34's
-           single-expression call & 0 folded in the
-           frontend to a constant return and still
-           cross-jumped (-2). Statement form: bind the
-           call result to a named local and mask it in a
-           separate assignment, so this return block is a
-           distinct variable-return node from the constant
-           final return while still emitting xor/pop/ret. */
-        int r = ((int (*)(const char *, ...))Helper00491FA0)(
-            g_sz004BEBC4, id);
-        r &= 0;
-        return r;
     }
     return 0;
 }

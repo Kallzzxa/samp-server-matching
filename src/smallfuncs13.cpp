@@ -1771,7 +1771,15 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
        forced j to a stack slot/frame). Orig has no ebp frame,
        j=eax inc eax in loop; reference-return j++ as its own
        statement was the 93-byte form. */
-    struct CJ00496C30 { int v; CJ00496C30 &operator=(CCell00496C30 *p) { v = (int)p; return *this; } CJ00496C30 &operator++(int) { v++; return *this; } operator unsigned int() const { return (unsigned int)v; } } j;
+    /* B20R36: j is a plain unsigned int (CJ class j B20R35 and
+       every addressing node inert at 93, SIB [esi+eax]/[ecx+eax]
+       vs orig [eax+esi]/[eax+ecx]). Orig matched load s[i] is
+       [edx+ebx]: VC7.1 seats a plain subscript index as SIB
+       base with the pointer as index. j was a class/pointer in
+       every 93-byte form, so ((char*)d)[j] canonicalised d as
+       base; a plain unsigned subscript j should seat j=eax as
+       base, d=esi/ecx index, as orig stores. j++/return same. */
+    unsigned int j;
     // B19R3: chained j = i = 0 (R2 goto-loop dose
     // +2, obj 90 vs orig 93). Orig sub eax,edx /
     // mov edx,0 (5-byte flags-preserving zero) /
@@ -1800,7 +1808,7 @@ int CUnk00496C30::Wrap(char *volatile dst, int unused, char *src)
     // rotation tail-duplicates dst[j] = 0 / return
     // j as the empty epilogue before esi is pushed.
     i = 0;
-    j = (CCell00496C30 *)i; // B19R14: j = i copy, see above
+    j = i; // B20R36: plain j = i copy, see above
     // B19R7: empty test as i == len (R6 unsigned
     // counters inert, obj 90 vs orig 93; !len let
     // the compiler xor edx,edx + re-test len, -3
@@ -2110,8 +2118,14 @@ void CUnk0049B8F0::Wrap(unsigned int *a, unsigned int *b,
     register unsigned int *aa = a;
     register unsigned int *bb;
     register unsigned int na;
-    register unsigned int ia;
+    /* B20R36: nc declared before ia (fastcall Trim B20R35 inert:
+       obj nc=ecx/ia=edx vs orig nc=edx/ia=esi, ecx untouched,
+       size 119 equal). Orig birth order is na=edi trim, then
+       nc=edx trim, then ia=esi scan; declaring counters in
+       that order (na/nc/ia/ic) should claim edx for nc before
+       ia, freeing esi as ia's callee home. */
     unsigned int nc;
+    register unsigned int ia;
     unsigned int ic;
     register unsigned int *o;
     for (na = 4; na > 0 && aa[na - 1] == 0; na--)
@@ -2204,8 +2218,15 @@ int CUnk0049B970::Wrap(unsigned int *a, unsigned int *b,
     register unsigned int *aa = a;
     register unsigned int *bb;
     register unsigned int na;
-    register unsigned int ia;
-    unsigned int nc;
+    /* B20R36: register hint on nc, not ia (static fastcall Trim
+       B20R35 inert: obj nc=ecx/ia=edx vs orig nc=edx/ia=esi,
+       ecx untouched, size 119 equal). Orig nc=edx is the
+       volatile-home trim counter and ia=esi the callee home
+       live across the ic scan to the call push; hinting nc
+       raises its allocation priority for edx while unhinted
+       ia falls to callee esi. Twin 0x0049b8f0 A/B decl order. */
+    unsigned int ia;
+    register unsigned int nc;
     unsigned int ic;
     register unsigned int *o;
     for (na = 3; na > 0 && aa[na - 1] == 0; na--)

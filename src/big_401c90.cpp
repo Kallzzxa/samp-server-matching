@@ -917,6 +917,25 @@ extern "C" int amx_Exec(AMX *amx, cell *retval, register int index)
          * first (+7..+8, 5179-5180 -- then drop this
          * and the hea half is the dose instead). */
         stk = amx->stk;
+        /* B20R36: CONT hea re-store via plain alias
+           (obj 5172 vs orig 5176, -4; SWITCH loop
+           B20R35 inert). Orig re-stores both stk and
+           hea in CONT from the entry registers:
+           0x401d64 mov [esp+0x18],ecx / 0x401d68 mov
+           [esp+0x28],edx, hea still in EDX from the
+           entry load 0x401cf7. Source restores only
+           stk; the hea half as a volatile store
+           (B20R4) overshot +12 via reload+cascade.
+           Writing hea's slot through a plain cell*
+           alias keeps the store non-volatile: VC can
+           value-number amx->hea as the cached entry
+           register and emit just the 4-byte slot
+           store orig has, without the volatile
+           reload. Semantics identical: same value
+           hea already holds. Risk: store elided as
+           redundant (inert, 5172) or amx->hea reload
+           emitted (+7, then revert). */
+        *(cell *)&hea = amx->hea;
         /* B20R3: CONT assignments in exact stock
          * src/amx/amx.c order (frm, stk, [hea], pri,
          * alt, reset_stk, reset_hea, cip last); the

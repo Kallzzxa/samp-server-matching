@@ -1984,7 +1984,18 @@ void Func0048F000(float w, float x, float y, float z,
        fstp [m12]). The *2.0f form should block the
        CSE while still emitting fadd st0,st0 doubling
        from the retained products, +6 to 205. */
-    register float s12 = (yz - wx) * 2.0f;
+    /* B20R36: s12 is wx+yz in orig, not yz-wx
+       (orig after fstp [m21] at +0xc0: st0=wx,
+       st1=yz retained, fadd st0,st1 at +0xc9a,
+       fadd st0,st0, fstp [m12]; obj 199 vs orig
+       205 because s12=(yz-wx)*2.0f CSE-merged
+       with s21=(yz-wx)+(yz-wx) into one value
+       stored to both). Writing the true orig
+       sum (wx+yz)*2.0f, a different form from
+       s21's doubled subtraction, blocks the CSE
+       and restores fadd/fadd-doubling/fstp,
+       +6 to 205. Same retained products. */
+    register float s12 = (wx + yz) * 2.0f;
     *tail[1] = s12;
 }
 
@@ -2338,42 +2349,26 @@ void CUnk0048F600::Method()
                 // the EP form was the exact-size
                 // 268 B20R3 shape and is the only
                 // remaining code delta from it).
-                void **slot = (void **)EP(
-                    pool, 0x24de4 + (unsigned short)i * 4);
-                /* B20R25: merged slot/player guard (obj 270 vs orig 268; the two early-continue tests if(!*slot)/if(!player) were separate in every form, while only the id/flag pair got merged flat-&& B20R24 / nested B20R23). Loading player2 before the combined test removes one continue jump to the loop tail, expected -2 toward 268; player2 slot is in the pool's parallel array so the load is always mapped, and Send still requires both nonzero. EH scope (CBit34 bs) unchanged. */
-                /* B20R32: sequential slot/player guards
-                   in orig order (orig mov ecx,[edi+
-                   eax*4+0x24de4]/test ecx,jz inc, only
-                   then mov eax,[edi+eax*4+0x25d84]/
-                   test eax,jz inc, then id/flag/Send;
-                   obj 267 vs orig 268). Preloading
-                   player and merging into if(*slot &&
-                   player) folds one continue jump;
-                   separate guards restore both orig
-                   test/jz shapes (+1 to 268) and the
-                   player2 load only on player1!=0.
-                   EH scope unchanged. */
-                if (!*slot) {
+                /* B20R36: idx local + direct indexed
+                   loads, slot pointer dropped (orig
+                   cmp si,0x3e8/jae inc/movzx eax,si
+                   once/mov ecx,[edi+eax*4+0x24de4]/
+                   test ecx,jz inc/mov eax,[edi+eax*4
+                   +0x25d84]/test eax,jz inc; obj 273
+                   vs orig 268, dtor reloc 6 late).
+                   The slot lea materialises the
+                   player1 address, clobbering the
+                   idx eax home and forcing a movzx
+                   recompute for player2; a plain idx
+                   feeding both SIB loads directly
+                   mirrors orig eax=idx reuse, -5
+                   toward 268. EH scope unchanged. */
+                unsigned int idx = (unsigned short)i;
+                if (!*(void **)EP(pool, 0x24de4 + idx * 4)) {
                     continue;
                 }
-                /* R34: register player (obj 270 vs
-                   orig 268, dtor reloc +2 late; orig
-                   eax=player2 feeding flag load
-                   [ecx+eax+0x28dd]. Register was
-                   tried on player1/slot/id/flag/count,
-                   player2 itself only ever plain since
-                   B20R18. Claiming eax for player
-                   should drop a reload/mov pair,
-                   -2 toward 268. EH scope unchanged. */
-                /* B20R35: player2 via direct parallel-
-                   array index, not slot[0x3e8] (orig
-                   mov eax,[edi+eax*4+0x25d84]; obj
-                   lea eax,[edi+eax*4+0x24de4]/mov
-                   eax,[eax+0xfa0], +6 of the 270 vs
-                   orig 268). Orig indexes the second
-                   array directly off pool+i*4. */
                 register void *player = *(void **)EP(
-                    pool, 0x25d84 + (unsigned short)i * 4);
+                    pool, 0x25d84 + idx * 4);
                 if (!player) {
                     continue;
                 }
@@ -2564,10 +2559,27 @@ extern "C" int anchor34c(char *enc, unsigned int idx)
        to prices=edx/symbol=ecx/probs=esi, freeing edi
        for prob/idx (+1 push edi to 64). Anchor is not a
        matched unit; signature/mangling unchanged. */
-    unsigned int *prices = (unsigned int *)(enc + 0x30d34);
-    unsigned int symbol = (unsigned char)enc[0x80];
+    /* B20R36: anchor locals in orig caller order
+       probs/symbol/prices (orig caller 0x48c780:
+       probs lea-computed into esi long before the
+       call, symbol movzx ecx byte load, prices lea
+       edx,[enc+0x30d34] immediately before call
+       0x48c070; obj 63 vs orig 64, only push ebx,
+       prices=edi/bit=ecx/prob-idx=ebx vs orig
+       probs=esi unsaved, symbol=ecx, prices=edx
+       unsaved, bit=ebx, prob/idx=edi, push
+       ebx+edi). Declaring probs first (longest
+       live range, esi seat), symbol second and
+       prices last at the call mirrors the orig
+       register-arg load order and should steer
+       the static convention to probs=esi/
+       symbol=ecx/prices=edx, freeing edi for
+       prob/idx (+1 push edi to 64). Anchor is
+       not a matched unit; signature unchanged. */
     unsigned short *probs =
         (unsigned short *)(enc + idx * 0x600);
+    unsigned int symbol = (unsigned char)enc[0x80];
+    unsigned int *prices = (unsigned int *)(enc + 0x30d34);
     /* R34: second call site, as orig caller
        0x48c780 calls 0x48c070 twice (both times
        probs=esi lea-computed, symbol=ecx movzx
@@ -2654,6 +2666,22 @@ extern "C" int anchor34d(CEnc34 *enc, unsigned int *out)
        orig caller passes enc in ecx with nothing
        enc-derived needed after. Anchor not matched;
        signature/mangling unchanged. */
+    /* B20R36: nothing live across the anchor call
+       (orig caller 0x48d926: mov edx,[esp+0x88]
+       out first, mov eax,[esp+0x14] index, mov
+       ecx,ebp enc, push edx, call; obj 208 vs
+       orig 209, index=edx/enc=esi callee-saved
+       seat/next=eax vs orig index=eax->esi,
+       enc=ecx unsaved, next=edx, nextBack=ebp,
+       push ebx,ebp,esi,edi + nop align). Returning
+       *out keeps out (and via it the call result
+       path) live across the call in the inferred
+       convention; orig caller needs nothing in a
+       register after the call, so returning 0
+       should seat index=eax/enc=ecx unsaved and
+       restore the orig pushes/align (+1 to 209).
+       Anchor is not a matched unit; signature/
+       mangling unchanged. */
     Func0048C6A0(index, enc, out);
-    return (int)*out;
+    return 0;
 }

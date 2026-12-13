@@ -457,7 +457,13 @@ int Func00474DA0(void *amx, int *params)
        while the ushort method parameter still takes
        push esi unchanged -- the missing byte at the
        register-arg load, no other segment touched. */
-    int attachid = (unsigned short)params[2];
+    /* B20R36: attachid declared amid the rot stores
+       (below), not before L. Orig loads si between
+       the rot[1] and rot[2] stores with push ebx/esi
+       interleaved there; int-before-L (R35) and
+       plain-amid (R31) were each inert at -1, the
+       int-amid combination is untried and seats
+       the si claimant at its orig birth point. */
     struct {
         unsigned char flag;
         int rot[3];
@@ -547,7 +553,8 @@ int Func00474DA0(void *amx, int *params)
        beside objectid/flagv locals orig lacks) should
        seat it callee-saved with the interleaved push
        for the missing +1. Same truncated value. */
-    /* B20R34: attachid now declared before L (above). */
+    /* B20R36: attachid born here (see above). */
+    int attachid = (unsigned short)params[2]; /* B20R36: orig mov si,[eax+8] here, between rot[1]/rot[2] stores */
     L.rot[2] = params[8];
     L.flag = (unsigned char)params[9];
     /* B20R23: plain obj local, register hint dropped

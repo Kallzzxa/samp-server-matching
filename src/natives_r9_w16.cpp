@@ -191,14 +191,29 @@ SetScoreW16(int *params)
        tried on the g_004FC438 pool read (R26), never
        on the score load. Same value/order. */
     int score = *(volatile int *)&params[2];
-    if (id >= 1000) {
-        return 0;
+    /* B20R36: positive flat-&& guard (R35 volatile
+       score + __fastcall fixed the colouring: first
+       diff moved to +0x10, obj jae 73 19 to a fail
+       block in the MIDDLE at +0x2a, slot test jne
+       75 03 over xor eax,eax/ret, store after it;
+       orig jae 73 26 and je 74 0d both jump forward
+       to the trailing xor eax,eax at +0x37 with the
+       store falling through). Sequential early
+       returns lay the merged fail block mid-body;
+       the positive && form lays success inline and
+       the single return 0 trailing, matching orig
+       branch targets. Volatile score load and
+       __fastcall params=ecx seating unchanged, so
+       the exact prefix (mov ecx,[esp+8] / mov
+       ax,[ecx+4] / cmp ax,1000 / mov edx,[ecx+8]
+       between cmp and jae) is preserved; slot temp
+       still forced to esi (eax=id/ecx=pool/
+       edx=score) with push/pop around load+test. */
+    if (id < 1000 && g_004FC438->m_8->m_24de4[id]) {
+        g_004FC438->m_8->m_1394[id] = score;
+        return 1;
     }
-    if (!g_004FC438->m_8->m_24de4[id]) {
-        return 0;
-    }
-    g_004FC438->m_8->m_1394[id] = score;
-    return 1;
+    return 0;
 }
 
 // 0x00472ad0 (PAWN native: SetPlayerScore)

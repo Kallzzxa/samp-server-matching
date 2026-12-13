@@ -1658,7 +1658,25 @@ unsigned char CUnk0044FF40::Method(CId30 *out,
        inlined test a standalone compare on eax in
        orig's exact two-jumps-to-one-tail CFG, with
        no shared zero live across it. */
-    if (!CGuard0044FF40::Has(list)) goto tail0044FF40;
+    /* B20R36: guard as switch on the list value
+       (every if-spelling R18-R35 -- split/positive/
+       nested/bool-cast/helper-int/goto/assignment
+       forms, off seeding and tail merge/volatile --
+       still hoists xor edx,edx / cmp eax,edx at +0x6
+       vs orig 85 c0 0f 84 test eax,eax / je tail,
+       cmp byte m_4,1 / je tail, size 213).  Orig
+       loads eax=[ecx+0x33c], tests eax in place and
+       carries it into the else walk.  A single-case
+       switch on (int)list lowers through a different
+       path than an if-compare: VC7.1 tests the switch
+       value in eax itself for case 0, with no shared
+       zero register live across it, so edx is zeroed
+       inside the out branch as orig.  m_4 guard,
+       body and tail untouched, size kept. */
+    switch ((int)list) {
+    case 0:
+        goto tail0044FF40;
+    }
     if (m_4 == true) goto tail0044FF40;
     {
     // B19R9: register copy of count taken after the guard,
@@ -3021,6 +3039,22 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            (see there); a5 back to its volatile read at
            its own slot in this branch. */
         /* int t5 removed from if branch */
+        /* B20R36: register self claimant in the if
+           branch as well, dispatch through it (obj
+           172 vs orig 174, -2 = one missing push/pop
+           callee-saved seat; if-self alone was inert
+           at 172 in the pre-register-arg body R21,
+           else-self alone B34 still 172, both-branch
+           self never tried).  Orig if seats
+           ebx=a6/bx word, esi=vtable, edi=push
+           shuttle; else esi=a6, edx=vtable, eax
+           shuttle.  A register self live to the
+           dispatch in both branches should claim
+           the esi vtable seat in the if branch
+           (+2 push/pop -> 174) while the else self
+           keeps its spare seat, union exactly
+           ebx/esi/edi as orig. */
+        register CUnk00451910 *self = this;
         /* B20R25: a12 back to its volatile read at the
            last argument slot (t5 R24 overshot obj
            172 -> 175 vs orig 174 with ebp seated at
@@ -3066,7 +3100,7 @@ unsigned char CUnk00451910::Method(int a1, void *a2, int a3, int a4,
            directly (as the else branch already does)
            drops push/pop ebp (-2 -> 174) restoring
            push esi, vtable still loaded for the call. */
-        return V21(*(volatile int *)&a1,
+        return self->V21(*(volatile int *)&a1,
                    *(volatile int *)((char *)arg + 0xc),
                    *(volatile int *)arg,
                    *(volatile int *)&a3,

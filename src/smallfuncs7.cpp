@@ -1049,13 +1049,14 @@ struct CNode00482F40 {
     // reordered against each other, so the written
     // order below should hold with only the non-store
     // ops interleaving as orig).
-    volatile int m_ff;
-    volatile int m_103;
-    volatile int m_107;
-    volatile int m_10b;
-    volatile int m_10f;
-    volatile int m_113;
-    volatile int m_117;
+    /* B20R36: plain node fields (see Wrap load order). */
+    int m_ff;
+    int m_103;
+    int m_107;
+    int m_10b;
+    int m_10f;
+    int m_113;
+    int m_117;
 };
 #pragma pack(pop)
 
@@ -2097,10 +2098,7 @@ struct CId00453A50 {
        (EAX reserved for the esp temp) and delaying
        the b load to the m_w4 init after the pushes,
        in the current exact-size claim set. */
-    CId00453A50(register int a, unsigned short b)
-        : m_0(a), m_w4(b)
-    {
-    }
+    /* B20R36: no user ctor; aggregate init at call site (see Wrap). */
     // Round 6: no user dtor on the id temp (orig sub esp,8 /
     // eax=esp temp stores / call with no EH or cleanup;
     // the empty dtor kept obj 1 short of the align pad).
@@ -2272,7 +2270,8 @@ void *CUnk00453A50::Wrap(register int a, unsigned short b) /* B20R4: see decl */
     void *result = 0;
     unsigned short best = 0xffff;
     int i = 0;
-    CObj00453A50 *obj = Helper(CId00453A50(a, b), 1, 1);
+    CId00453A50 id = {a, b}; /* B20R36: aggregate init, see CId decl */
+    CObj00453A50 *obj = Helper(id, 1, 1);
     if (!obj) {
         return 0;
     }
@@ -3519,7 +3518,7 @@ Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* R34: static r
                forces ebp=[ecx] at the loop bottom, while plain
                lim removes one claim pulling pushes ahead of
                the guard, trimming the extra byte. */
-            int lim;
+            /* B20R36: no lim local; cur reused for limit (see loop). */
             /* B20R15: cur declared outside the search
                loop, assigned inside it (obj 110 vs 109,
                prefix arg offset +0x10 vs orig +0x8;
@@ -3553,10 +3552,10 @@ Insert0040C470(int dummy, CUnk0040C470 *self, CArg0040C470 arg) /* R34: static r
                 if (cur->m_4 > key) {
                     goto insert;
                 }
-                lim = *(volatile int *)self; /* B20R11F: force ebp=[ecx] reload before inc edx/add esi,4/cmp edx,ebp as orig; field-form condition compiled to direct cmp/substituted i, obj 108 vs 109 with align pad off by one */
+                cur = (CNode0040C470 *)*(volatile int *)self; /* B20R36: cur reused as limit, ebp=[ecx] reload as orig */
                 pos++;
                 pp++;
-            } while (pos < lim); // B20R2
+            } while (pos < (int)cur); /* B20R36: limit in cur/ebp */
         }
         // B20R5: append stores node local (orig append path
         // stores esi=node kept/reloaded once, insert path

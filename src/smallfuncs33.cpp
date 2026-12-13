@@ -473,7 +473,15 @@ struct CBit0047B650 {
            store, scheduling unchanged. */
         struct W160047B650 { char _pad[4]; unsigned int m_4; };
         W160047B650 w;
-        w.m_4 = v;
+        /* B20R36: standalone ushort t dword-copied into
+           w.m_4 (R35 int m_4=v: obj 207 vs orig 211 =
+           movzx eax,word[esi+4]/edx,[esi+8] -2/write vs
+           orig xor eax/mov ax,[esi+4] + xor edx/mov dx,
+           [esi+8] with dword stores at bs-4). Address-
+           taken t materialises xor/mov ax as in B19R11,
+           dword copy keeps R35 offset slot bs-4. */
+        unsigned short t = v;
+        w.m_4 = *(unsigned int *)&t;
         Write0047B650_0044DF40((char *)&w.m_4, 16, 1);
     }
     /* B20R32: Write8 twin of the const-ref Write16 above
@@ -929,7 +937,14 @@ struct CBit0047B730 {
            store, scheduling unchanged. */
         struct W160047B730 { char _pad[4]; unsigned int m_4; };
         W160047B730 w;
-        w.m_4 = v;
+        /* B20R36: standalone ushort t dword-copied into
+           w.m_4, twin of 47b650 (R35 int m_4=v: obj 209
+           vs orig 213 = movzx -2/write vs orig xor eax/
+           mov ax,[esi+8] + xor edx/mov dx,[esi+c] dword
+           stores at bs-4). Address-taken t materialises
+           xor/mov ax, dword copy keeps offset slot. */
+        unsigned short t = v;
+        w.m_4 = *(unsigned int *)&t;
         Write0047B730_0044DF40((char *)&w.m_4, 16, 1);
     }
     // B18R11: member Write8 by-value byte helper
@@ -1438,11 +1453,18 @@ static __forceinline void Write16U0047D7A0(unsigned short v,
 // -> ?Func0047D7A0@@YAHPAXPAUCParams0047D7A0@@@Z.
 struct CParams0047D7A0 {
     int m_0;
-    // B19R2: m_4 int cell (int Send dummies R1 only
-    // 245->246 vs orig 250): (ushort)m_4 casts give
-    // xor/mov cx and xor/mov ax at both sends, mov
-    // ax/cmp ax for id, movzx word for the index.
-    int m_4;
+    /* B20R36: m_4 is a genuine unsigned short field
+       (orig reads only the word at [esi+4] at every
+       site: mov ax/cmp ax,3e8, movzx eax,word for the
+       m_2de6c index, xor ecx/mov cx and xor eax/mov ax
+       at the sends; the high word is never read, so
+       the int-cell+cast form since B19R2 misstates the
+       field type). Ushort field access changes the
+       id claimant form in current pool-clone/member-
+       Write16/nested shape; casts below become no-ops,
+       semantics and offsets identical. */
+    unsigned short m_4;
+    char _pad4[2];
     int m_8;
 };
 
@@ -3048,10 +3070,18 @@ extern unsigned char g_table0048A230[];        // 0x004befa0
 extern char g_sz0048A230[];                    // 0x004bf138
 struct CUnk0048A230 {
     char _pad[0x64];
-    // B19R2: m_64 int cell (register m R1 inert,
-    // 260 vs 261): (ushort)m_64 casts give xor eax/
-    // mov ax (write) and xor ecx/mov cx (Send).
-    int m_64;
+    /* B20R36: m_64 is a genuine unsigned short field
+       (orig reads only the word at [edi+0x64] at both
+       sites: xor eax/mov ax,[edi+64] for the Write16
+       temp and xor ecx/mov cx,[edi+64] at the Send;
+       high word never read, int+cast form misstates
+       the type). Ushort field access changes the
+       this/slot claimant coloring (obj this=esi/
+       slot=edi vs orig this=edi/slot=esi at +0x28/
+       +0x4a); casts below become no-ops, offsets and
+       semantics identical. */
+    unsigned short m_64;
+    char _pad1b[2];
     char _pad2[0xb7 - 0x68];
     unsigned char m_b7[1];
     void Wrap(int a1, int model);

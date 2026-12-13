@@ -901,7 +901,7 @@ static int Func00405F6037B(int *dst, int *src,
     // ebp=length loaded first, esi=src, edi=dst. Declaring
     // the other locals ahead changes the allocator claim
     // order so len should seat ebp). Mangling unchanged.
-    struct { int rem; int shift; int shift2; } slots37B; /* B20R30: rem/shift/shift2 as struct fields like the matched twins' ls struct in 0x4063a0/0x406930, instead of an int[3] array (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp: one extra callee-saved push/pop). Prior axes hinted length/nmask/cell/keep/offset, scoped cell/keep/v and reordered the packed loop, but the slot container shape was never changed. An array local is an addressable aggregate claimant born before the branch split; the twin struct-slot form seats the three slots without that claimant, letting length take ebp at entry and ebx be claimed only by nmask late in the packed branch. Semantics identical. */
+    /* B20R36: slots37B struct moved into packed branch below (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp/mov ebp,length). Orig frame slots [esp+0xc..] are only stored/read inside the packed arm (rem store 0x405f7f, shift/shift2 in unaligned arm); unpacked arm never touches them. A function-scope aggregate claimant born before the branch split seats a callee-saved register pushed at entry; declaring it at packed-branch birth defers that claim so length seats ebp at entry and ebx is claimed only by nmask late (push ebx 0x405fec). Macros below unchanged. */ /* B20R30: rem/shift/shift2 as struct fields like the matched twins' ls struct in 0x4063a0/0x406930, instead of an int[3] array (obj 403 vs orig 401, prefix +0x3 push ebx vs orig push ebp: one extra callee-saved push/pop). Prior axes hinted length/nmask/cell/keep/offset, scoped cell/keep/v and reordered the packed loop, but the slot container shape was never changed. An array local is an addressable aggregate claimant born before the branch split; the twin struct-slot form seats the three slots without that claimant, letting length take ebp at entry and ebx be claimed only by nmask late in the packed branch. Semantics identical. */
 #define rem slots37B.rem
 #define shift slots37B.shift
 #define shift2 slots37B.shift2
@@ -939,6 +939,7 @@ static int Func00405F6037B(int *dst, int *src,
     // entry. A register param should claim ebp directly
     // with no copy). Mangling unchanged (register not in it).
     if ((unsigned int)*src > 0xffffff) {
+        struct { int rem; int shift; int shift2; } slots37B; /* B20R36: branch-born slots, see decl note above */
         rem = offset & 3;
         if (rem == 0) { /* B20R32: floor4 local eliminated, pad only (obj 403 vs orig 401, prefix push ebx vs orig push ebp). Orig aligned arm keeps everything in eax/edi: memcpy size ((len+3)>>2)<<2 pushed, edi=dst+offset, then eax=(len>>2)<<2, edi+=eax, cmp ebp,eax, pad in eax, rep stos memset -- no floor/pad locals at all. Two branch locals are extra allocator claimants behind the entry ebx push; inlining floor4 (CSE'd in eax) and keeping only pad removes one. Semantics identical. */
             int pad;
@@ -1176,19 +1177,19 @@ int Func004066C037B(void *amx, /* B20R16: register hint moved from amx to params
     // arm; per-arm params->m_14 reads sink the load into
     // each branch)
     int maxlen = params->m_14; /* R33: maxlen hoisted before packed test and shifted in packed arm (orig mov ecx,[esi+14] ahead of jbe, shl ecx,2/lea edx,[ecx-1] packed, dec ecx unpacked; CI diff +0x92 obj and/lea form from maxlen*4-1 computed inside packed arm only, unpacked reread params->m_14). Semantics identical. */
-    int endAddr; /* B20R32: packed materialisation dropped, endAddr local restored (obj 403 vs orig 386, pack reloc mismatch at +0x155). Orig never materialises a packed flag: cmp dword [src],0xffffff / mov ecx,[params+0x14] / jbe unpacked clamp, endAddr built in ecx inside each clamp arm (packed lea ecx,[m_4+eax*4-1], unpacked lea ecx,[m_4+eax*4+3]), then mov edi,ebp / call check; the packed branch re-tests cmp [edx],0xffffff later. The B20R30 int packed plus ternary endAddr added a claimant and a second test shape. Semantics identical: same clamps, same endAddr values. */
+    /* B20R36: endAddr local eliminated, maxlen reused (obj 387 vs orig 386, prefix +0x3 push ebx vs orig push ebp). Orig ecx holds maxlen (mov ecx,[esi+14], shl/dec clamp) then the same ecx becomes endAddr (lea ecx,[m_4+eax*4-1] / [m_4+eax*4+3]) for the check call -- one sequential register, never two live values. Separate maxlen+endAddr locals are two allocator claimants, one seating ebx pushed at entry; reusing maxlen for the endAddr value removes that claimant so amx seats ebp at entry and ebx defers to start in the packed branch. Semantics identical: maxlen dead after clamp. */ /* B20R32: packed materialisation dropped, endAddr local restored (obj 403 vs orig 386, pack reloc mismatch at +0x155). Orig never materialises a packed flag: cmp dword [src],0xffffff / mov ecx,[params+0x14] / jbe unpacked clamp, endAddr built in ecx inside each clamp arm (packed lea ecx,[m_4+eax*4-1], unpacked lea ecx,[m_4+eax*4+3]), then mov edi,ebp / call check; the packed branch re-tests cmp [edx],0xffffff later. The B20R30 int packed plus ternary endAddr added a claimant and a second test shape. Semantics identical: same clamps, same endAddr values. */
     if ((unsigned int)*src > 0xffffff) {
         maxlen <<= 2; /* R33: shl ecx,2 as orig */
         if ((unsigned int)count > (unsigned int)(maxlen - 1))
             count = maxlen - 1;
-        endAddr = params->m_4 +
+        maxlen = params->m_4 + /* B20R36: maxlen reused as endAddr, see decl note */
             (int)(((unsigned int)(count + 4) >> 2) * 4) - 1;
     } else {
         if (count > maxlen - 1) /* R33: dec ecx form */
             count = maxlen - 1;
-        endAddr = params->m_4 + count * 4 + 3;
+        maxlen = params->m_4 + count * 4 + 3; /* B20R36: maxlen reused as endAddr */
     }
-    if (Helper004061C037B(amx, endAddr))
+    if (Helper004061C037B(amx, maxlen)) /* B20R36: endAddr value now in maxlen */
         return Helper004030F037B(amx, 10);
     if ((unsigned int)*src > 0xffffff) {
         // B19R9: done zeroed before start load (orig xor edi
@@ -3035,7 +3036,7 @@ void CUnk004519C0::Method(char *nameIn, volatile int timeout) /* B20R14: volatil
     register CElem37E **cur; /* B20R23: register hint on cur (same size, frame sub 0x14 vs orig 0x10 at +0x2, slot displacements off at +0xc/+0x15/+0x19: one local too many spills). Prior hints covered name (B20R10F) and i (B20R22), plus decl-order and self/tick slot-struct forms; cur itself was never hinted. Orig keeps cur in ebp through the strcmp loop while mutex/vec/self/tick take the four frame slots, so hinting cur should claim that callee-saved seat, drop the extra frame dword to sub 0x10 and realign the slot displacements. */
     CMutex37E *volatile mutex; /* B20R26: volatile mutex pointer (obj 376 vs orig 386, -10 after B20R25 vec elimination). Prior axes were register hints on name/i/cur/count, decl-order permutations, self/tick slot-struct forms, volatile timeout/tick and vec elimination; mutex itself was never made volatile. Orig keeps mutex in a frame slot ([esp+14]) and reloads it at the Lock/Unlock sites while ebx=name, edi=i, ebp=cur and esi=count take the callee-saved seats; plain mutex instead seats a callee-saved register across the strcmp loop, shrinking the frame and the four lock/unlock setups. Volatile forces the slot home and per-site reloads, growing back toward orig and freeing that register for count. Semantics identical: the pointer value never changes. */ // B19R10: mutex decl before vec
     CElem37E **vec;   // (orig vec slot [esp+10] below
-    register unsigned int count; /* B20R24: register hint on count (same size, frame sub 0x14 vs orig 0x10 at +0x2, slot displacements off at +0xc/+0x15/+0x19: one local too many spills). Prior hints covered name (B20R10F), i (B20R22) and cur (B20R23), plus decl-order and self/tick slot-struct forms; count was never hinted. Orig frame holds exactly vec/mutex/self/tick in its four slots, so count must live in the remaining callee-saved register (esi) across the strcmp loop; hinting count should claim it, drop the extra frame dword to sub 0x10 and realign the slot displacements. */
+    unsigned int count; /* B20R36: plain count (obj 391 vs orig 386, frame sub 0x14 vs orig 0x10 at +0x2: one extra slot). Orig count is edx, caller-saved: mov edx,[eax+0x3b0] at 0x451a2f, test edx, cmp edi,edx in loop -- never a callee-saved home; ebx=name, edi=i, ebp=mutex/cur, esi=strcmp ptr/elem take those seats and frame holds only vec/mutex/tick/self. Register-hinting count (B20R24) forces a callee-saved claim and spills another local to the extra frame slot; plain count should seat edx as orig, restoring sub 0x10. Semantics identical. */ /* B20R24: register hint on count (same size, frame sub 0x14 vs orig 0x10 at +0x2, slot displacements off at +0xc/+0x15/+0x19: one local too many spills). Prior hints covered name (B20R10F), i (B20R22) and cur (B20R23), plus decl-order and self/tick slot-struct forms; count was never hinted. Orig frame holds exactly vec/mutex/self/tick in its four slots, so count must live in the remaining callee-saved register (esi) across the strcmp loop; hinting count should claim it, drop the extra frame dword to sub 0x10 and realign the slot displacements. */
     /* B20R16: slot declared before tick (prior decl
        -order axes permuted i/cur/mutex/vec/count and
        B20R14 made timeout volatile; tick-vs-slot

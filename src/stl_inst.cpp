@@ -68,6 +68,58 @@ typedef std::map<std::string, ConsoleVariable_s *> CMapStrStl;
 typedef std::map<unsigned int, void *> CMapUintStl;
 typedef std::vector<int> CVecIntStl;
 
+/* B20R36: explicit specialization definition of
+   _Tree<...>::_Buynode (obj 136 vs orig 114, catch
+   in-body at +0x72 instead of outlined
+   Catch@00491132 funclet; every anchor-context
+   dose R6-R35 inert). Orig func_004910c0.s hot
+   path: push 0x30 / call operator new, [ebp-0x14]
+   and [ebp-0x18] = node, EH state 0, test node,
+   state 1, jz skip, push Carg/Val/Rarg/Larg/Parg,
+   ecx=node, call _Node ctor 0x490a40, ret 0x14;
+   catch funclet: operator delete([ebp-0x14]) +
+   rethrow. That is exactly allocate + try {
+   placement-new _Node } catch(...) { delete;
+   throw; } -- written here as an explicit
+   specialization (a non-template definition, the
+   shape whose catch VC7.1 outlines as a funclet)
+   instead of the implicit COMDAT instantiation
+   whose catch stays in-section. Placed before the
+   first odr-use (StlConsoleLike::Register) so no
+   implicit instantiation precedes it; insert/
+   erase/_Lbound bodies and their _Buynode call
+   target symbol are unchanged. Guarded to VC7.1:
+   modern xtree has no _Buynode/_Tree_nod. */
+#if defined(_MSC_VER) && (_MSC_VER < 1400) // B20R36
+typedef std::_Tmap_traits<std::string, ConsoleVariable_s *,
+    std::less<std::string>,
+    std::allocator<std::pair<const std::string,
+                             ConsoleVariable_s *> >,
+    false> StlBuynodeTraits; // B20R36
+typedef std::_Tree_nod<StlBuynodeTraits>::_Node
+    StlBuynodeNode; // B20R36
+namespace std { // B20R36
+template <> // B20R36
+StlBuynodeNode *_Tree<StlBuynodeTraits>::_Buynode(
+    StlBuynodeNode *_Parg, StlBuynodeNode *_Larg,
+    StlBuynodeNode *_Rarg,
+    const pair<const string, ConsoleVariable_s *> &_Val,
+    char _Carg)
+{
+    StlBuynodeNode *_S = (StlBuynodeNode *)::operator new(
+        sizeof(StlBuynodeNode));
+    try {
+        new (_S) StlBuynodeNode(_Parg, _Larg, _Rarg, _Val,
+                                _Carg);
+    } catch (...) {
+        ::operator delete(_S);
+        throw;
+    }
+    return _S;
+}
+} // namespace std // B20R36
+#endif // B20R36
+
 // B20R6 _Buynode dose: orig 0x4910c0 is 114B and its EH
 // catch handler is a separate 21B funclet (Catch@00491132,
 // immediately after it); our obj body is 136B = the same

@@ -340,12 +340,19 @@ int Func00471E30(void *amx, int *params)
                order; outer -1 cross-jumps into the
                inner or eax,-1/ret. State byte CSEs
                into cl across both cmps (no calls). */
-            if (player->m_2f95 == 2)
-                goto seat;
-            if (player->m_2f95 == 3)
-                goto seat;
-            return -1;
-        seat:
+            /* B20R36: empty then-branch. Orig: cmp cl,2/
+               je seat(+9), cmp cl,3/je seat(+4), or eax,-1/
+               ret, seat: movzx eax,[eax+0x3021]/ret. Goto
+               form R35 still laid seat fallthrough (jae/je
+               disps +8, cmp cl,3 jne). An empty then arm
+               makes the || short-circuit jump forward over
+               the else -1 return to the seat return placed
+               after it -- exactly orig block order, both
+               cmps je forward, -1 fallthrough. */
+            if (player->m_2f95 == 2 || player->m_2f95 == 3) {
+            } else {
+                return -1;
+            }
             return player->m_3021;
         }
     }

@@ -364,7 +364,8 @@ static __declspec(noinline) unsigned int *Func0048ADC0(
        entry (push ecx first) and reload per iteration as
        orig, dropping the +4 entry rotation; plain/register
        diff both allocated the slot late.  Same value). */
-    volatile int diff;
+    /* B20R36: register diff (obj 232 vs orig 227, prefix +0x2 orig 54 mov edx,[matchPos] obj 44 mov eax; volatile diff B20R34 was +1 over register diff B20R33 in the old delta-after context, register diff never combined with R35 delta-born-first. Orig diff homed in push-ecx slot, delta=ecx=pos-matchPos) */
+    register int diff;
     register unsigned int len2;
     /* B20R35: delta born before son store (obj 232 vs orig 227, prefix +0x2 orig 54 mov edx,[matchPos] obj 44 mov eax; orig edx=matchPos/ecx=son/eax=cyclicBufferPos then ecx=pos-matchPos delta at entry. Delta claimant born first forces matchPos into edx for the sub, son ecx, len eax->ebx, dropping +5 rotation) */
     register unsigned int delta = pos - matchPos;
@@ -684,7 +685,8 @@ __declspec(noinline) void Func0048B7A0(CUnk0048B7A0 &pRef, unsigned int count)
         // callee-saved seats (orig ebp=avail pushed
         // last to the helper, ebx=oldPos; B18R5 plain
         // locals shrank obj to 156 vs orig 163).
-        unsigned int avail = p->m_10; /* B20R4 plain */
+        /* B20R36: register avail in orig-order context (obj 165 vs orig 163, +2 mov ecx,edx copy; asm ebp=[esi+0x10] avail held across whole iteration and pushed last to helper, no avail slot/reload. Plain avail B20R4 predates R32 orig-order chain; register claimant now should seat ebp and evict the crc/mask/hash rotation birthing the copy) */
+        register unsigned int avail = p->m_10;
         if (avail < 3) {
             Func0048B160((CUnk0048B160 *)p);
         } else {
@@ -1188,10 +1190,12 @@ __declspec(noinline) void Func0048B850(CUnk0048B850 &pRef, unsigned int count)
                mov edx,eax + long and-form, +3). */
             register unsigned int crcValue = p->m_60[data[0]];
             unsigned int hv = data[1];
+            /* B20R36: byte2 temp born in orig load position (obj 212 vs orig 213, -1; asm dh=data[2] loaded before ecx=crc[data[3]] and before eax^=edi hash2 xor, while current data[2] load sits in the hv^= after the hash2 copy, letting one and-form coalesce short. Named byte2 claimant at the orig point, as in the 48b930 sibling, pins the load order in the hv context) */
+            register unsigned int byte2Value = (unsigned int)data[2] << 8;
             register unsigned int crc3Value = p->m_60[data[3]];
             hv ^= crcValue;
             hash2Value = hv;
-            hv ^= (unsigned int)data[2] << 8;
+            hv ^= byte2Value;
             hash3Value = (int)hv;
             crc3Value <<= 5;
             hashValue = crc3Value;
@@ -1664,8 +1668,7 @@ __declspec(noinline) void Func0048B930(CUnk0048B930 &pRef, unsigned int count)
             hv ^= byte2Value;
             hashValue = crc3Value;
             hashValue ^= hv;
-            hash3Value = hv;
-            hashValue ^= hv;
+            hash3Value = hv; /* B20R36: drop duplicate hashValue ^= hv (obj 174 vs orig 171; asm has exactly one xor ecx,eax at 48b973 after shl ecx,5, then and ecx,ebp at 48b975 -- current source xors hv into hashValue twice, cancelling it semantically and emitting the extra xor) */
             // B19R12: hash3Copy taken after hashValue,
             // twin of the 48b850 reorder (orig edi=crc->
             // hash2 copy, ebp=mask->oldPos, ebx=pos,

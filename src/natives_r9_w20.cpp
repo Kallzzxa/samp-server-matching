@@ -224,7 +224,30 @@ int Func004732A0(void *amx, int *params)
        int) promotion after the jae.  Semantics
        identical: same low 16 bits, bound and index;
        params untouched before the pool check. */
-    unsigned short id = params[1];
+    /* B20R36: named params-pointer local held across
+       the guard into the amx_GetAddr arg loads (obj
+       241 vs orig 237, prefix diff +0x24 is the jae
+       displacement be vs c2, so the guard is byte-
+       exact and the +4 excess is in the body). Orig
+       loads params into EDX once at 0x4732b5
+       (mov edx,[esp+0x10]), reads id as mov ax,[edx+4],
+       and after the veh test reuses that same EDX for
+       the second arg: mov edx,[edx+8] (params[2])
+       BEFORE reloading amx into EAX, then lea ecx,
+       [esp+8] and pushes ecx/edx/eax. Every prior dose
+       (id load forms R16/R22-R26, pool R17/R18,
+       register veh R27, angle forms R31-R35) left
+       params as the bare parameter, dead after id is
+       extracted, so VC7.1 reloads the params pointer
+       from its stack slot for params[2] -- one extra
+       4-byte mov in the call setup, exactly the
+       excess. A named p local whose last use is p[2]
+       in the call keeps EDX homed across the guard as
+       orig; declared after the pool null check so
+       params memory is still untouched before it.
+       Semantics identical. */
+    int *p = params;
+    unsigned short id = p[1];
     /* B20R21: drop the Is() slot re-check, keep only
        At() (obj 241 vs orig 237, prefix diff +0x24 in
        the guard).  Is(id) tests m_3f54[id] != 0 and the
@@ -253,7 +276,7 @@ int Func004732A0(void *amx, int *params)
             float angle;
             int *cell;
         } frame;
-        Helper00403100(amx, params[2], (int *)&frame.cell);
+        Helper00403100(amx, p[2], (int *)&frame.cell);
         // R9 fix3: if/else with angle declared+initialised
         // in the else and a single return 1 (orig shares
         // the fstp angle between the fadd arm, which jmps

@@ -1875,7 +1875,27 @@ int Func004708E0(void *amx, int *params)
     // seat edi late and drop the fail-tail pop,
     // 167 -> 166, keeping the R6 shared-tail
     // layout that gained the other +3).
-    g_004FC438->m_40->Method004708E0(&id, params[1]);
+    /* B20R36: playerid named in an int local before
+       the virtual call (obj 167 vs orig 166, push edi
+       at +0x10 before orig jae fail-tail + pop edi on
+       fail tail: element/name claimant colours edi
+       early). Orig arg-load order at the call:
+       mov edx,[esi+4] (playerid) BEFORE mov
+       ecx,[eax+0x40] / mov eax,[ecx] vtable, then
+       push edi / push edx / lea edx,[esp+0xc] / push
+       edx / call [eax+0xec] -- the int argument is
+       loaded into edx ahead of the this/vtable
+       loads, an evaluation order the single call
+       expression never forced (ushort pid in the
+       check B20R3/R11 was a different local). Naming
+       pid in its own statement mirrors that order:
+       edx claimant born after the check should push
+       the element test into ecx (orig movzx ecx,ax /
+       ecx=[edx+ecx*4+0x24de4] / test ecx) and leave
+       name sole edi user born at its lea, dropping
+       the entry push + fail-tail pop. -1. */
+    int pid = params[1];
+    g_004FC438->m_40->Method004708E0(&id, pid);
     // B20R4: name declared after the virtual
     // call (pid named B20R3 inert, obj 167 vs
     // orig 166, push edi at entry + pop edi on

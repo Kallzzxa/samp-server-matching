@@ -1079,7 +1079,7 @@ struct CUnk00465320 {
        callable via self-> and unqualified), same
        stores/counts. */
     static int Clear00465320(int zero, int i, int *b,
-                             int j); // B20R10F: a/c dropped
+                             int j, CUnk00465320 *self); /* B20R36: self for i-indexed p */
     static void Inner00465320(int zero, int zero2, int *p,
                               int *q, int j); /* B20R33: zero2 (see body) */
     void ClearAll00465320(int zero, int i,
@@ -1383,7 +1383,8 @@ __forceinline void CUnk00465320::Inner00465320(register int zero,
 __forceinline int CUnk00465320::Clear00465320(register int zero,
                                               register int i,
                                               register int *b,
-                                              register int j)
+                                              register int j,
+                                              register CUnk00465320 *self) /* B20R36 */
 {
     /* B20R23: c claimant declared before a
        (declaration-order axis for the two extra
@@ -1462,7 +1463,7 @@ __forceinline int CUnk00465320::Clear00465320(register int zero,
     a[0] = zero;
     d[-2000] = zero; /* B20R32: m_b store via d claimant */
     c[0] = zero;
-    register int *p = b - 4004000;
+    register int *p = &self->m_w[0][2000 - i]; /* B20R36: i-indexed inner cursor */
     /* B20R21: q back to p-relative AND born in the
        Inner call argument (obj collapsed 91 -> 74 vs
        orig 92 after R20 derived q from b: tying both
@@ -1505,7 +1506,7 @@ __forceinline void CUnk00465320::ClearAll00465320(
        (orig lea esi,[eax+0xf46280] after mov eax,ecx) */
     register int *b = self->m_b;
     do {
-        Clear00465320(zero, i, b++, j);
+        Clear00465320(zero, i, b++, j, self); /* B20R36 */
     } while (--i);
 }
 

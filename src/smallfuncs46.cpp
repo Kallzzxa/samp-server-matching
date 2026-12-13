@@ -1413,15 +1413,30 @@ void Func0049CEA0(CPacket46 *packet)
                both scopes to authDone forces the
                alive-flag cleanup join and the imm reason
                stores orig has. Semantics identical. */
+            /* B20R36: every arm gotos the cleanup join.
+               Orig 0x49d2e8-0x49d329: s2-pass stores
+               reason 0, s1-too-big/s2-fail/out!=0 join
+               at 0x49d2f3/0x49d2f7 storing reason 1, and
+               ALL arms fall into the one alive-flag
+               cleanup (test bl,2 / ~s2 at esp+0x28c,
+               test bl,1 / ~s1 at esp+0x3c) before the
+               reason test.  R32 goto only on success
+               leaves the fail arms destructing s2/s1
+               in their own scope exits (obj 1653 vs
+               orig 1646, +7); goto on every arm forces
+               the single shared join orig has. */
             if (small.out == 0) {
                 CStr46 s1 = big.Method0049B860(0x10);
                 if (s1.m_14 <= 0x28) {
                     CStr46 s2 = big.Method0049B860(0x10);
-                    if (s2.m_14 > 1) {
+                    if (s2.m_14 > 1)
                         small.reason = 0;
-                        goto authDone;
-                    }
+                    else
+                        small.reason = 1;
+                    goto authDone;
                 }
+                small.reason = 1;
+                goto authDone;
             }
             small.reason = 1;
         authDone:;
@@ -2327,21 +2342,19 @@ int Func0049E480(unsigned int ip,
             *(int *)ptr = pool->Score46(i);
             ptr += 4;
         }
-        Helper004B2264_46(sock, buf, ptr - buf, 0,
-                          &g_0051C190_46, 16);
-        Helper0049F666_46(buf);
-        /* B20R35: return, not break (obj 1970 vs orig
-           1986, -16).  Orig 'c' jumps to the shared
-           'd' sendto/free tail at 0x49e9c2, which ends
-           in its OWN epilogue copy at 0x49e9e3 (mov
-           eax,1/pop edi,esi,ebp,ebx/add esp,0x24/ret),
-           while 'x'/default/guards share the separate
-           epilogue at 0x49ec0e.  break here merges the
-           c/d tail into the post-switch return that
-           'x'/default also use, dropping the copy orig
-           keeps; return in both c/d plus break in
-           x/default (below) restores orig topology. */
-        return 1;
+        /* B20R36: goto the shared c/d tail (below).
+           Orig 'c' loop exit at 0x49e865 jmp 0x49e9c2,
+           the ONE sendto/free tail inside 'd', ending
+           in its own epilogue 0x49e9e3; buf=edi and
+           ptr=ebp have identical homes in both cases.
+           R35 return-in-both duplicated that tail in
+           obj (1970 -> 2034 vs orig 1986, +48 = one
+           sendto/free/epilogue copy); an explicit
+           goto to a single tail after the switch
+           forces the shared tail + own epilogue,
+           while 'x'/default break to the separate
+           post-switch return (orig 0x49ec0e). */
+        goto cdTail;
     }
 
     case 'd': {
@@ -2405,10 +2418,7 @@ int Func0049E480(unsigned int ip,
                     g_0051C18C_46->GetAddress46(i));
             ptr += 4;
         }
-        Helper004B2264_46(sock, buf, ptr - buf, 0,
-                          &g_0051C190_46, 16);
-        Helper0049F666_46(buf);
-        return 1; // B20R35: own epilogue copy (see 'c' above)
+        goto cdTail; // B20R36: shared c/d tail (see 'c')
     }
 
     case 'r':
@@ -2518,5 +2528,10 @@ int Func0049E480(unsigned int ip,
     // no return after the switch: obj grew +72 bytes.
     // Orig loop counters are int (xor ebx,ebx / inc ebx /
     // cmp ebx,1000 / jl, push ebx); only players is ushort.
+    return 1;
+cdTail: // B20R36: orig 0x49e9c2 shared c/d tail
+    Helper004B2264_46(sock, buf, ptr - buf, 0,
+                      &g_0051C190_46, 16);
+    Helper0049F666_46(buf);
     return 1;
 }

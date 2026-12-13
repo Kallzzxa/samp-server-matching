@@ -227,8 +227,21 @@ int Func0047EDF0(void *amx, int *params)
        heading with the net->pool chain (FAC0/F7E0 shape,
        net load before SEH) lets params load first and
        ecx=[g] follow in the prologue gap. */
+    /* B20R36: pool declared (uninitialized) before net,
+       pool assigned from net in a separate statement.
+       Asm: mov edx,[esp+8] params, mov ecx,[g] net BEFORE
+       SEH pushes, mov eax,[ecx+8] pool after SEH reg;
+       obj sinks ecx=[g] past the pushes (CI +0xa).  Prior
+       axes: register/volatile/ref net, coupling, eager
+       objPool, params-first, net-first initializer -- never
+       pool-first declaration order with assignment split.
+       Pool as first claimant (eax) and net second (ecx)
+       mirrors orig claim order; the assignment statement
+       makes net's load head a statement the scheduler
+       places in the prologue gap. Same values/checks. */
+    CPlayerPoolW59 *pool;
     CNetW59 *net = g_004FC438;
-    CPlayerPoolW59 *pool = net->m_8;
+    pool = net->m_8;
     unsigned short playerid = (unsigned short)params[1];
     if (pool->GetSlotState(playerid)) {
         unsigned short objectid = (unsigned short)params[2];
@@ -294,14 +307,20 @@ int Func0047F7E0(void *amx, int *params)
        loaded only after global-object check. Plain net
        plus eager objPool local (R29 reference binding
        sank the g load past SEH); guard uses objPool. */
+    /* B20R36: objPool declared (uninitialized) BEFORE net,
+       assigned in a separate statement; register hint
+       dropped.  Asm: mov edx,[g] net before SEH pushes,
+       mov ecx,[edx+0x14] objPool, later mov ecx,[edx+8]
+       pool -- net=edx retained, objPool=ecx.  Obj seats
+       net=ecx/objPool=edx (CI +0x7 orig=15 obj=0d, +0x1c
+       orig=4a obj=51) despite R35 register objPool, because
+       net is still declared first and wins the first claim.
+       Declaration order is claim order: objPool first
+       claimant takes ecx, net second takes edx.  Same
+       single g read, same loads. */
+    CObjPoolW59 *objPool;
     CNetW59 *net = g_004FC438;
-    /* B20R35: register hint on objPool.  Asm: edx=[g] net,
-       ecx=[edx+0x14] objPool, later ecx=[edx+8] pool;
-       obj seated net=ecx/objPool=edx (CI +0x7 orig=15
-       obj=0d, +0x1c orig=4a obj=51).  Claiming objPool
-       first seats it in ecx (indexed slot base) and
-       leaves net in edx for both pool loads. */
-    register CObjPoolW59 *objPool = net->m_14;
+    objPool = net->m_14;
     // B20R12: named ushort id locals (prior axes were
     // float-slot declaration order and int bit-cast
     // hoists; obj still +2).  Repeated inline casts of
@@ -373,7 +392,17 @@ int Func0047F7E0(void *amx, int *params)
            with f4/f5 pre-Write16, volatile i3 and
            Write32 params[3]).  Member-overload writes
            (orig Write16 temp lea ecx, not eax). */
-        float f3;
+        /* B20R36: f3 volatile.  Asm frame sub esp,0x130
+           with bs at esp+0x20 and seven dword slots below
+           it (f3 esp+4, f6 +8, f7 +0xc, f8 +0x10, unused
+           +0x14, f4 +0x18, f5 +0x1c); obj frame is 0x12c
+           (CI +0x20 orig=30 obj=2c, +0x28 orig=48 obj=44),
+           one slot folded away -- f3's slot doubles as the
+           write temp.  Volatile f3 cannot fold into the
+           by-value temp: its stack slot plus a separate
+           temp slot restore the 0x130 frame.  Identical
+           bits written, order unchanged. */
+        volatile float f3;
         float f4;
         float f5;
         float f6;
@@ -500,6 +529,16 @@ int Func0047F9D0(void *amx, int *params)
         pool->GetPlayer((unsigned short)params[1]);
     if (player) {
         player->m_301f = (unsigned char)params[2];
+        /* B20R36: byte temp v declared BEFORE bs (assigned
+           after ctor below).  Asm: bs lea ecx,[esp+8], temp
+           at esp+4 (lea ecx,[esp+0xc] after two pushes),
+           mov al,[esi+8], mov [temp],al -- temp slot sits
+           BELOW bs and value seats in al with lea ecx,temp.
+           Obj with v declared after bs seats value in dl /
+           temp ptr in eax (CI +0x5e orig=46 obj=56, +0x65
+           orig=4c obj=44).  Declaring v first mirrors orig
+           slot order (v esp+4, bs esp+8) and claim order. */
+        unsigned char v;
         CBitW59 bs;
         /* R33: member Write8 by-value (R32 direct &level
            still seated dl/eax, lea temp+3; orig al/ecx
@@ -512,7 +551,7 @@ int Func0047F9D0(void *amx, int *params)
            orig=46 obj=56, +0x65 orig=4c obj=44); a named
            temp local addressed directly mirrors the
            orig lea ecx,temp / al store shape. */
-        unsigned char v = (unsigned char)params[2];
+        v = (unsigned char)params[2];
         bs.Method0044DF40((char *)&v, 8, 1);
         g_004FC438->Send00493C10(g_sz004BE978, &bs,
                                  (unsigned short)params[1],
@@ -558,21 +597,33 @@ int Func0047FAC0(void *amx, int *params)
        (obj 350 vs orig 333); pool local + fresh net->m_8
        only for the player load mirrors orig exactly. */
     CPlayerPoolW59 *pool = net->m_8;
-    if (!pool) {
-        return 0;
-    }
+    /* B20R36: style/playerid loaded before any check and
+       one shared fail block via goto valid (see below).
+       Asm: edx=[g] net, eax=[edx+8] pool, test eax, bl=
+       byte params[2], di=word params[1], je fail; six
+       cmp bl,je valid; fallthrough into ONE shared fail
+       epilogue (pop edi/esi, xor eax, pop ebx, SEH
+       restore) placed before the valid block.  Obj is
+       350 vs orig 333 (+17): two separate early returns
+       (pool-null, style) duplicate that epilogue, and
+       style/playerid loads sit after the pool check.
+       Loading bl/di first and jumping over a single
+       return-0 block mirrors orig layout exactly. */
     unsigned char style = (unsigned char)params[2];
     unsigned short playerid = (unsigned short)params[1];
+    if (pool && (style == 4 || style == 5 || style == 6 ||
+                 style == 7 || style == 15 ||
+                 style == 16)) {
+        goto valid;
+    }
+    return 0;
+valid:
     /* B20R32: orig-asm reconstruction. Asm: pool-null je
        and style cmp/je chain (4,5,6,7,15,16) all target
        shared fail return-0 block placed BEFORE valid
        block; valid falls to shared return-1 after dtor.
        Early-return negated-AND form (R31 goto chain
        obj +2, SEH tail shifted) reproduces that layout. */
-    if (style != 4 && style != 5 && style != 6 &&
-        style != 7 && style != 15 && style != 16) {
-        return 0;
-    }
     /* R33: GetSlotState register-temp form (obj -6;
        orig push ebp/mov ebp,slot/test ebp/pop ebp and
        pool reload mov eax,[edx+8] before player load;

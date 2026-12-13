@@ -1292,9 +1292,10 @@ struct CPool00487730 {
 
 #pragma pack(push, 1)
 struct CVec00487730 {
-    int m_0;
-    int m_4;
-    int m_8;
+    /* B20R36: float components (orig integer-reg copies of the three position components, loads z/x/y into ecx/edx/eax; int fields + reference locals ballooned obj to 186 vs 166). Positions are floats; direct float field copies use integer regs and color by first store use. */
+    float m_0;
+    float m_4;
+    float m_8;
 };
 
 struct CUnk00487730 {
@@ -1543,9 +1544,7 @@ void CUnk00487730::Wrap()
            form -- reference claimants defer each load
            to its first store use, z first, and should
            seat z=ecx/x=edx/y=eax by use order). */
-        int &z = m_2ff3.m_8;
-        int &x = m_2ff3.m_0;
-        int &y = m_2ff3.m_4;
+        /* B20R36: reference locals dropped, direct float field stores below (orig loads z/x/y up front into ecx/edx/eax, z pair, push 0/mov ecx,esi, x/y dest-grouped; reference locals obj 186 vs 166). */
         // B20R14: z pair chained inside the call
         // argument via comma/assignment expression
         // (orig z pair stores from ECX, then push 0/
@@ -1559,8 +1558,8 @@ void CUnk00487730::Wrap()
         // register) and force both stores ahead of
         // the push 0, leaving edx/eax for x/y).
         /* B20R30: z pair as separate stores, plain call, reference locals kept (obj 180 vs orig 166, +0xd orig 93 obj a1; the reference locals B20R15 were layered on the comma-arg z stores B20R14 and the pair ballooned +14 over the prior exact-size shapes). Reference locals alone, with the z stores sequenced ahead of a plain Method00484290(0), are untried: dropping the comma/assignment arg expression removes the extra materialisation while the reference claimants still defer z/x/y loads to first store use, z first, seating z=ecx/x=edx/y=eax and restoring 166. */
-        m_84.m_8 = z;
-        m_2cfd.m_8 = z;
+        m_84.m_8 = m_2ff3.m_8; /* B20R36: direct float z pair, orig stores 0x8c/0x2d05 from ecx before push 0 */
+        m_2cfd.m_8 = m_2ff3.m_8;
         Method00484290(0);
         // B20R13: x/y stores source-grouped on unsigned
         // register locals (orig loads z/x/y into
@@ -1571,10 +1570,10 @@ void CUnk00487730::Wrap()
         // source-grouped was only tried in helper-param
         // shape B20R5, first-use x-then-y should seat
         // x=edx/y=eax while scheduler reorders stores).
-        m_84.m_0 = x;
-        m_2cfd.m_0 = x;
-        m_84.m_4 = y;
-        m_2cfd.m_4 = y;
+        m_84.m_0 = m_2ff3.m_0; /* B20R36: dest-grouped x/y, orig stores 0x84/0x88/0x2cfd/0x2d01 from edx/eax */
+        m_84.m_4 = m_2ff3.m_4;
+        m_2cfd.m_0 = m_2ff3.m_0;
+        m_2cfd.m_4 = m_2ff3.m_4;
         // Batch 18 R3: x/y pair stores volatile, m_3022/
         // m_2cf9 back after them (orig push 0 / mov ecx,esi
         // for Method00484290 hoists between the z pair and
@@ -2003,17 +2002,19 @@ void CUnk00483AA0::Wrap(int id, unsigned char flag)
        precede mov ecx,this, and the stack id push --
        sequenced after both register claimants -- should
        follow it.  Same callees/args. */
+    /* B20R36: notify helpers as member templates (orig push pid / mov ecx,this / push id at +0x94 and +0xd1; obj pushes id/uid ahead of mov ecx,this, exact size; fastcall/assignment/identity/member-pointer/reference/ctor-temp forms all inert). A template instantiation is a fresh inlining/IR shape (the lever that flipped the target natives) and should reseat mov ecx,this between the pushes. Same callees/args. */
     struct Notify1_00483AA0 {
+        template <typename T>
         static __forceinline void __fastcall Call(
-            CPool00483AA0 *pool, unsigned short pid, int id)
+            CPool00483AA0 *pool, unsigned short pid, T id)
         {
             pool->Method00467860U(id, pid);
         }
     };
     struct Notify2_00483AA0 {
+        template <typename T>
         static __forceinline int __fastcall Call(
-            CSub00483AA0A *sub, unsigned short pid,
-            unsigned short id) /* R34: this-first, above */
+            CSub00483AA0A *sub, unsigned short pid, T id)
         {
             return sub->Method0046ECA0U(id, pid);
         }
@@ -3323,8 +3324,9 @@ struct CMap00483490 {
         // inert at 229 vs 231 -- pinning both stores
         // should restore the two full ebx stores in
         // place instead of a merged/hoisted form).
-        *(CNode00482A60 *volatile *)&m_head = 0;
-        *(volatile int *)&m_size = 0;
+        /* B20R36: plain head/size zero stores (orig pop edi, then mov [esi+4],ebx / mov [esi+8],ebx, then pop esi; obj schedules the volatile head store before pop edi, exact size). Volatile was added at 229 vs 231 to restore the stores; on the current exact-size base plain stores are free to sink past the dead edi pop together. */
+        m_head = 0;
+        m_size = 0;
     }
 };
 
@@ -4018,7 +4020,21 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        the register claimant should seat id=esi and
        shrink-wrap ebp/edi past the scan (-1). */
     /* B20R30: register id on the current plain-s/split-buf/signed-idx base (obj 209 vs orig 208, ebp pushed at +0x1 vs orig push ebx/esi with ebp/edi shrink-wrapped past scan). Register id was only tried on older claimant bases (volatile s, str/self/idx claimants, nested body); plain id B20R20 plus split buf B20R27 and signed idx B20R28 changed the claimant set since, so a lone register id now should seat id=esi in the prologue and sink ebp past the early return (-1). */
-    unsigned short id; /* B20R31: plain id, for-scan below */
+    /* B20R36: scan in a forceinline local-struct helper, id born at its return (orig push ebx/esi only, id=esi, ebp/edi pushed after scan/early return; obj 211 vs 208 pushes ebp at +0x1 and pops it on the fail path). Every in-body claimant/scan/helper-tail form kept ebp's live range crossing the fail return; a scan boundary seats id=esi and leaves the widened-id ebp claimant born only in the tail helper past the check. */
+    struct Scan00487E90 {
+        static __forceinline unsigned short Call(
+            CUnk00487E90 *self)
+        {
+            unsigned short id;
+            for (id = 0; id < 1024; id++) {
+                if (!self->m_8400[id]) {
+                    break;
+                }
+            }
+            return id;
+        }
+    };
+    unsigned short id;
     // B20R14: flat && scan condition (orig push
     // ebx/esi only, id=ESI, ebp/edi pushed after
     // the scan; while+break scan on register s/id/
@@ -4029,11 +4045,7 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
     // should seat id=esi and shrink-wrap ebp past
     // the early return, dropping the extra byte).
     /* B20R31: for+break scan (orig loop head movzx eax,si / mov ecx,[ebx+eax*4+0x8400] / test ecx,ecx / jz exit, tail inc esi / cmp si,0x400 / jc head: slot tested first, bound only in tail increment -- the for(id=0;id<1024;id++) if(!slot) break rotation, not while(id<1024 && slot) which tests bound first). */
-    for (id = 0; id < 1024; id++) {
-        if (!m_8400[id]) {
-            break;
-        }
-    }
+    id = Scan00487E90::Call(this); /* B20R36: scan helper, above */
     /* B20R15: nested-positive body instead of early
        return (orig push ebx/esi only at +0x1, ebp/edi
        pushed after the scan; obj 209 vs 208 pushes ebp
@@ -4065,10 +4077,11 @@ unsigned short CUnk00487E90::Wrap(char *s, int a, int b,
        nesting only the tail-helper call gives the shrink-wrapper
        the orig jne-to-body boundary so ebp/edi sink past the scan
        (-1).  Same scan/helper/return values. */
-    if (id != 1024) {
-        return AddAt00487E90(this, id, s, a, b, c, d, e, f, g, h);
+    /* B20R36: early-return fail shape (orig cmp si,0x400 / jne body, fallthrough pop esi / or ax,0xffff / pop ebx / ret; positive-branch helper call obj 211 vs 208). */
+    if (id == 1024) {
+        return 0xffff;
     }
-    return 0xffff;
+    return AddAt00487E90(this, id, s, a, b, c, d, e, f, g, h);
 }
 
 // 0x00488f20 (add gangzone-like slot)

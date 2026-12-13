@@ -1625,15 +1625,7 @@ int Func00470990(void *amx, int *params) /* R34: plain params (register params s
        should seat EBX at entry, str=ESI, params=EDI,
        dropping the extra entry MOV (-2). Same values. */
     register char *name; /* B20R20: no zero-init (name=0 since B20R18 inert 266 vs orig 264, prefix +6 PUSH EBX vs MOV; orig name born at GetName, the dead zero-init forces the extra entry MOV/XOR -- uninitialized register claimant should group PUSH EBX/ESI/EDI and drop 2) */
-    register int sz; /* B20R31: sz uninitialized; orig never reads params[0], EBX born at lea ebx,[len+1] */ /* B20R28: sz decl-initialized from params[0] (sz=0 B20R22 and uninitialized sz inert 266 vs orig 264, prefix +6 orig PUSH EBX vs obj MOV; sz=count form only tried in Func00473C80). A real entry load makes sz a live EBX claimant at entry beside name/str/params, grouping PUSH EBX/ESI/EDI and dropping extra entry MOV, -2. Init dead: sz=len+1 before any read. */ /* B20R22: sz decl-initialized to 0
-       (uninitialized register sz in every prior dose; register
-       name/sz/str/params, name-first, name zero-init removal,
-       slot local, ip-comma, sz-hoist and cast axes inert 266 vs
-       orig 264, prefix +6 orig PUSH EBX vs obj MOV). sz is the
-       EBX claimant (len+1, then name reuses EBX); a live-at-entry
-       value should claim EBX in the grouped PUSH EBX/ESI/EDI
-       instead of late at the alloca, dropping the extra entry
-       MOV, -2. Init is dead: sz is assigned len+1 before any read. */
+    int sz; /* B20R36: plain sz; orig EBX born at LEA EBX,[len+1] then name reuses EBX, PUSH EBX/ESI/EDI grouped -- register sz is surplus entry claimant forcing extra MOV at +0x6 */
     register char *str;
     // B19R9: register params alias p claimed third,
     // name plain (R8 params stayed a transient EDX,
@@ -2036,7 +2028,11 @@ int Func004717E0(CDef004717E0 *s) /* R34: plain s (register s since B20R21, pred
     // in B20R3 still 193 vs orig 195 -- compound
     // respawn*=1000 on the register local is untried
     // and should keep respawn homed in EBP, +2).
-    respawn = Respawn004717E0(s); /* B20R24: shaped inline respawn helper restored in the register-s/comma/pool/gid form (helper last used pre-B20R4 at 193 vs orig 195, then inline compound multiply, comma-merge, register s and register pool doses undershoot to 190). The helper's distinct r live range beside model/s/pool should seat respawn=EBP with orig PUSH EBX/EBP/ESI and MOV EBX,EAX after Create, +5. Same load/test/multiply values. */
+    /* B20R36: respawn inline, no helper temp; orig MOV EBP,[ESI+0x20]/CMP EBP,-1/JZ/IMUL EBP,1000 then EBX=[ESI+4], PUSH EBX/EBP/ESI -- helper r live range rotates s to second seat (obj PUSH ESI at +0x4) */
+    respawn = s->m_20;
+    if (respawn != -1) {
+        respawn *= 1000;
+    }
     model = s->m_4;
     switch (model) {
     case 0x21a:
@@ -2488,7 +2484,7 @@ int Func00473C80(void *amx, int *params)
     // [EDI] once for both compares/log pushes -- a
     // named n should drop the params[0] reload and
     // sequence the EBX claim into the entry pushes).
-    unsigned int n /* B20R35: n declared/loaded before register str; orig MOV EDI,params/MOV EAX,[EDI] count first, str=ESI born only at alloca/XOR else-branch, so count load should seat params=EDI before str claims ESI, grouping PUSH ECX/EBX/ESI/EDI */ = (unsigned int)params[0]; /* B20R20: unsigned n decl (plain signed n + unsigned casts in guards since B20R12 inert 196 vs orig 195, prefix +4 PUSH EBX vs MOV; orig count compares unsigned in EAX -- declaring n unsigned removes cast live-range splitting so sz/str/params seat EBX/ESI/EDI grouped, -1) B20R12: plain n with register sz/str + plain params (combo untried: plain signed n B18R12 predates register sz/str, register n since B20R10F inert 196 vs orig 195 prefix +4 PUSH EBX vs MOV -- a fourth register claimant may disturb grouped PUSH ECX/EBX/ESI/EDI; plain n should stay transient EAX as orig, sz/str/params seat EBX/ESI/EDI) */
+    /* B20R36: no n local; orig MOV EDI,params/MOV EAX,[EDI] count transient, PUSH ECX/EBX/ESI/EDI grouped before it */
     register char *str; /* B20R31: str uninitialized, orig XOR ESI,ESI only in else branch */ /* B20R21: str decl-initialized to 0 (uninitialized register str in current plain-params/unsigned-n form inert 196 vs orig 195, prefix +4 orig PUSH EBX vs obj MOV; sz/str=0 in B19R10 predates plain params, register sz and unsigned n and carried a count temp). A live-at-entry str value should claim ESI in the grouped PUSH ECX/EBX/ESI/EDI at entry instead of at the alloca, dropping the extra entry MOV; both branches below reassign str, so the init is semantically dead. */
     // B19R9: register params alias p claimed third,
     // sz assigned from it (R8 params transient ECX,
@@ -2554,12 +2550,12 @@ int Func00473C80(void *amx, int *params)
     // early-return form in R8-R13 inverted both jumps
     // and was +1).
     // B18R15: goto guards 196->200/195, early returns restored.
-    if (n < 16) { // B20R20: unsigned n, above
-        Helper00491FA0(g_sz004BE5C8, n);
+    if ((unsigned int)params[0] < 16) { /* B20R36: count read direct, orig EAX=[EDI] */
+        Helper00491FA0(g_sz004BE5C8, params[0]);
         return 0;
     }
-    if (n > 0x410) {
-        Helper00491FA0(g_sz004BE59C, n);
+    if ((unsigned int)params[0] > 0x410) {
+        Helper00491FA0(g_sz004BE59C, params[0]);
         return 0;
     }
     // B18R2: cell in params arg slot via (int *)&params
@@ -2899,7 +2895,9 @@ int Func004756B0(void *amx, int *params) /* R34: plain params (register params s
     // +0x11 orig short JNC vs obj long; the && chain
     // placed cold adjacent at 4676e0 and comma-assign
     // keeps PUSH EDI/pool load after CMP AX,1000).
-    if (id >= 1000 || !g_004FC438->m_8->m_24de4[id]) { return 0; } /* B20R35: direct m_8 chain, no pool local; orig ECX=g, EDI=[ECX+8] pool, EDX=slot, short JNC/JNZ to adjacent cold XOR EAX epilogue */ { /* B20R32: plain block, no if(1)/else -- orig cold XOR EAX epilogue sits right after guard with short JNC/JNZ; the else return-0 at function end cross-jumps the guard return there (long JNC at +0x11) */ /* B20R30: matched-twin transplant -- negated || early-return guard as in matched natives 0x476680/0x476770/0x477ac0 (id>=1000 || !slot return), replacing positive && + else in current register-params/id, direct-chain, volatile-dist shape (combined || B18R7 predates all of those); obj 207 vs orig 200, prefix +0x11 long JNC = cold sank to end, twin form should place cold XOR EAX adjacent with short JNC/JNZ, -7. if(1) keeps body scope/else tail syntactically, folds away. */
+    /* B20R36: two separate early returns; orig CMP AX,1000/PUSH EDI/short JNC cold, slot EDX test/short JNZ main, cold XOR EAX epilogue adjacent -- combined || sinks cold to end (long JNC +0x11, obj207 vs200) */
+    if (id >= 1000) { return 0; }
+    if (!g_004FC438->m_8->m_24de4[id]) { return 0; } {
     // B18R10: both vecs in one struct, v2 below v1
     // (orig v2 slots under v1 slots, stores v1 fields
     // then v2 fields, LEA v2 then v1); separate vec

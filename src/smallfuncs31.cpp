@@ -2257,17 +2257,29 @@ unsigned char CUnk00463C60::Wrap(unsigned char *src, int len,
        mirror that branch structure exactly while keeping
        one fail tail, so src need not be loaded early for
        a combined condition.  Semantics identical. */
-    if (!src) {
-        goto fail;
-    }
-    if (len < 8) {
-        goto fail;
-    }
-    if (len % 8 != 0) {
+    /* B20R36: combined guard restored plus register
+       self alias (R35 split goto guards regressed obj
+       255 -> 250 vs orig 254; the combined || guard
+       R34 was 255 with only the +0x5 prefix diff, orig
+       push esi vs obj src-load hoist).  Orig evidence:
+       push ebx/ebp/esi/edi, mov edi,src, xor esi,esi,
+       cmp edi,esi, mov ebx,this, ctx stores, jz fail,
+       len in ebp, jl/jnz fail -- ebx is this from entry
+       until dst succeeds it after the loop (mov ebx,
+       [esp+0x28]), a claimant succession no prior dose
+       named (aliases tried were src/len/i only, implicit
+       this left ebx unclaimed at entry so the src load
+       hoisted between the pushes).  Register self born
+       before the guard, used for the decrypt call,
+       should seat push ebx first and delay the src
+       load past all four pushes (-1 hoist -> 254).
+       Semantics identical. */
+    register CUnk00463C60 *self = this;
+    if (!src || len < 8 || len % 8 != 0) {
         goto fail;
     }
     for (; i < len; i += 8) {
-        Method004639C0(src + i, src + i + 4);
+        self->Method004639C0(src + i, src + i + 4);
     }
     unsigned char hdr = dst[0];
     i = dst[1] & 0xf;

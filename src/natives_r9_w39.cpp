@@ -248,7 +248,22 @@ int Func00476F10(void *amx, int *params)
        loads/order/semantics. */
     register CNetW39 *net = g_004FC438;
     if (net) {
-        unsigned short id = (unsigned short)params[1];
+        /* B20R36: register params copy p declared
+           inside if(net), after net (obj 177 vs orig
+           176, +0x1 orig 0d mov ecx,[g] vs obj 15 mov
+           edx,[g]). Orig load order: ecx=g, test ecx,
+           je, then edx=params from stack, ax=[edx+4].
+           Every prior dose used the params parameter
+           directly, whose live range starts at entry
+           before net, so it wins ecx and g falls to
+           edx. A register copy p initialized after the
+           net test starts its live range exactly where
+           orig loads edx, second register claimant
+           after net, so net keeps ecx and p seats edx;
+           all params[1..6] uses go through p. Same
+           loads/order/semantics. */
+        register int *p = params;
+        unsigned short id = (unsigned short)p[1];
         if (id < 1000) {
             register CPlayerPoolW39 *pool =
                 net->m_8;
@@ -301,15 +316,15 @@ int Func00476F10(void *amx, int *params)
                    to edx, dropping the extra reg-move byte.
                    Same loads/order/semantics. */
                 register CPlayerW39 *player =
-                    pool->GetPlayer(params[1]);
+                    pool->GetPlayer(p[1]);
                 register CSubW39 *sub = player->m_2d4b;
-                a = params[3];
-                b = params[4];
-                c = params[5];
-                d = params[6];
+                a = p[3];
+                b = p[4];
+                c = p[5];
+                d = p[6];
                 if (sub) {
                     unsigned short td =
-                        (unsigned short)params[2];
+                        (unsigned short)p[2];
                     if (td < 256 && sub->m_pp[td]) {
                         sub->Method0046FD60(td, a, b, c, d);
                         return 1;

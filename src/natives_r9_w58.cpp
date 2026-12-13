@@ -405,9 +405,22 @@ int Func0047EAB0(void *amx, int *params)
        unnamed transient it takes eax (slot result)
        and net seats/retains ecx as orig. Sends still
        reload ecx=g via g_004FC438 direct. */
+    /* B20R36: pool-first, net-second (untried; R34
+       net-then-pool=net->m_8 measured 822, R35
+       net-only 824, orig 823). Orig: ecx=g (8b0d)
+       before SEH pushes retained across slot guard,
+       eax=[ecx+8] pool transient into slot load/test,
+       then eax=[ecx+0x14] opool, no g reload; Sends
+       reload ecx=g. Sibling template 0x0047e980:
+       pool local first hoists the g load into the
+       prologue, net local second CSEs onto the
+       retained g register instead of seating a1 eax.
+       Here that should seat net=ecx retained, pool
+       as the dying eax transient, exactly orig. */
+    CPlayerPoolW58 *pool = g_004FC438->m_8;
     CNetW58 *net = g_004FC438;
     unsigned short id = (unsigned short)params[1];
-    if (!net->m_8->GetSlotPtr(id)) {
+    if (!pool->GetSlotPtr(id)) {
         return 0;
     }
     unsigned short oid = (unsigned short)params[2];

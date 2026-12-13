@@ -565,8 +565,8 @@ void Func00497EF0(CRpc44A *arg)
         // Batch 18 R7: bare unsigned char reason temps
         // (orig byte in dead sender-word slot; the 4-byte
         // CByte temp took its own slot, +17).
-        unsigned char reason = 4;
-        bsOut.Write((char *)&reason, 8, 1);
+        /* B20R36: early reject via forceinline WriteByte like max/version/serial/name (obj 1095 vs orig 1089, +6; early was always plain Write own temp, and max/name forceinline doses were inert). Orig early Write is its own call site but with the identical push suffix; making all five sites the same inlined shape may let the early suffix cross-jump partially, removing the +6 without merging the distinct V32/V11 tail. Semantics unchanged. */
+        ((CBit44AWriteByte *)&bsOut)->WriteByte(4);
         // Batch 18 R4: distinct sender copy for the early
         // tail -- plain Write (R3) still cross-jumped the
         // identical V32 sequence into the chain tail (-33);
@@ -768,7 +768,7 @@ void Func00498340(CRpc44A *arg)
     if (!f.data || !length) {
         return;
     }
-    CId44A sender = arg->m_8;
+    register CId44A sender = arg->m_8; /* B20R36: register hint on sender itself (exact size, diffs only game/pid reg bytes +0x19a..+0x1a4, obj game=esi/pid=edi vs orig game=edi/pid=esi; hints tried on game/pid/pool/filter/player, sender always plain). Orig sender=esi/bx is the head callee-saved claimant whose dead esi pid should inherit (mov esi,eax after mov edi,[g]); hinting sender reseats allocator priority at the head, may leave pool's dead edi for game/filter and esi for pid. Semantics unchanged. */
     // Batch 17 R3: R2 two-member struct grew +2 (541); orig
     // has only gamemode in a slot ([esp+0x14] store/reload),
     // game lives in edi. Force only the gamemode slot.
@@ -1775,7 +1775,7 @@ void Func00499090(CRpc44A *arg)
            distinct claimant class from the reference alias,
            which may reseat id in sender's dead ebx and leave
            ebp for tick/i; order/semantics unchanged. */
-        __forceinline bool Bad(CPlayerPool44A *pool, unsigned short id)
+        __forceinline bool Bad(CPlayerPool44A *pool, unsigned int id) /* B20R36: Bad id parameter as unsigned int (exact size, diffs only id/tick-i reg bytes +0x77/+0x85/+0x89/+0x92, obj id=ebp/tick-i=ebx vs orig id=ebx/tick-i=ebp; guard param types tried int/ushort, never unsigned int). Orig cmp bx,1000/movzx edi,bx with push ebx full for 66120: unsigned-int inlined-param live range is a distinct claimant class that may seat id in sender's dead ebx, leaving ebp for tick/i; casts inside keep semantics. */
         {
             return (unsigned short)id >= 1000 ||
                    !pool->m_24de4[(unsigned short)id] ||
@@ -3303,7 +3303,9 @@ void CUnk0049DFC044C::Wrap(int playerid)
                    cmp-mem; inside the by-value Run the i param
                    is a distinct live range, so m_c1 may load
                    into eax for cmp eax,edi. Semantics same. */
-                if (m_c1 <= i) { /* B20R35: m_c1 through this, see Run decl */
+                /* B20R36: guard through a member pointer (obj 728 vs orig 730, guard cmp-mem vs orig mov eax,[esi+0xc1]/cmp eax,edi/jle; flip/volatile/identity/getter/bitfield/comparator/subtraction/assignment-expr/union/helper/this-clone axes all folded to cmp-mem). Dereferencing this->*mp cannot fold into a cmp memory operand the way the plain member does: the count should materialise in eax for cmp eax,edi (+2 = whole delta); bottom test unchanged, semantics identical. */
+                int CLoop44C::*mp44 = &CLoop44C::m_c1;
+                if (this->*mp44 <= i) { /* B20R35: m_c1 through this, see Run decl */
                     return;
                 }
                 do {

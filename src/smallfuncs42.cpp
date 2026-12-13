@@ -2379,8 +2379,7 @@ void CUnk00487A50::Wrap422(volatile float a)
                ftol call, past fld/push edi). */
             register int t; /* B20R35: t declared before bits, assigned after its load */
             int bits = *(int *)&m_30a8;
-            t = (int)m_30a8;
-            *(int *)&g422_004FC414 = bits;
+            (t = (int)m_30a8, *(int *)&g422_004FC414 = bits); /* B20R36: comma-sequenced conversion then bits store (orig mov ecx,[m_30a8]; fld m_30a8; push edi; mov [g],ecx; call ftol; obj 372 vs orig 370 -- separate statements hoisted the store before the fld or sank it past the call; the comma sequence point pins the fld/push-edi setup ahead of the ecx bits store, which must still land before the ftol call since ecx is caller-saved) */
             // B19R12: plain bits stored after the t
             // conversion (orig mov ecx,[m_30a8]; fld;
             // push edi; mov [g],ecx; ftol; R11 store-
@@ -2963,12 +2962,14 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
     // eax=[m_86.x], ecx=[m_86.y], edx=[m_86.z] loads
     // all before the m_3c stores; y/x/z order took
     // callee-saved copies, +4 bytes).
+    { /* B20R36: vec locals scoped to the m_3c copy (orig eax/ecx/edx m_86 loads, m_3c stores, then xor edx,edx; xor eax,eax; m_4c eax stores; xor ecx,ecx; m_58 edx stores; obj 469 vs orig 465, obj xor eax first at +0xac -- unscoped register vec/derived-zero claimants reseat the memset zeros; ending their scope before the memsets frees eax/edx/ecx for the literal memset zeros as in twin 0x489790) */
     register int vx = *(int *)&m_86.x;
     register int vy = *(int *)&m_86.y;
     register int vz = *(int *)&m_86.z;
     *(int *)&m_3c.x = vx;
     *(int *)&m_3c.y = vy;
     *(int *)&m_3c.z = vz;
+    }
     /* B20R25: dead vec locals reused as the memset zero regs
        (obj 469 vs orig 465, +4, +0xac orig xor edx,edx before
        xor eax,eax, m_58 stores from edx, m_4c from eax; every
@@ -3007,10 +3008,8 @@ CUnk00489360::CUnk00489360(int a1, CVec423 *pos, int a3, int a4, int a5,
        of the literal memset zeros; vz-vz/vx-vx as the
        actual fills tie each xor to its register with
        no extra pair, declaration order pins edx first). */
-    register int z58 = vz - vz; /* B20R35: register derived zeros, z58 first */
-    register int z4c = vx - vx;
-    memset(&m_4c, z4c, 12);
-    memset(&m_58, z58, 12);
+    memset(&m_4c, 0, 12);
+    memset(&m_58, 0, 12);
     memset(m_b7, 0, 0x17);
     // Batch 17 R3: literals (orig or eax,-1 for c6/ca and the
     // 0xff byte stores, mov ecx,0xffff kept for m_6a/m_b5).
@@ -3295,9 +3294,10 @@ void CUnk00489790::Wrap()
        the claimant, seating zero in ebx/bl; neg live
        across both calls as dword+byte must take ebx,
        pushing the literal zero to edi). */
-    register int neg = -1;
-    m_c6 = neg;
-    m_ca = neg; /* B20R27: chained c6/ca stores (obj 378 vs orig 381, -3, neg/zero flipped; separate stores kept in every decl/register/union/order dose, while ctor twin 0x489360 uses chained m_ca=m_c6=-1 -- chain makes neg a single chained claimant live through both stores, which may seat it ebx/bl and push zero to edi, restoring imm0 byte zeros/cmp ecx,edi). */
+    struct { int i; } neg; /* B20R36: struct-int neg claimant (orig or ebx,-1; xor edi,edi; imm0 byte zeros; ef stores from bl; cmp ecx,edi; obj 378 vs orig 381 -- register int neg seated edi with mov al,0xff and zero in ebx/bl; a struct home makes neg the byte-addressable callee-saved claimant that must take ebx/bl, pushing literal zero to edi) */
+    neg.i = -1;
+    m_c6 = neg.i;
+    m_ca = neg.i; /* B20R27: chained c6/ca stores (obj 378 vs orig 381, -3, neg/zero flipped; separate stores kept in every decl/register/union/order dose, while ctor twin 0x489360 uses chained m_ca=m_c6=-1 -- chain makes neg a single chained claimant live through both stores, which may seat it ebx/bl and push zero to edi, restoring imm0 byte zeros/cmp ecx,edi). */
     // Batch 17 R2: field-wise copy through locals (original
     // loads eax/ecx/edx once, stores m_3c then m_0; struct
     // assignment took lea + edi and flipped neg/zero regs).
@@ -3350,22 +3350,22 @@ void CUnk00489790::Wrap()
        ebx/bl, pushing zero to edi (imm0 byte zeros,
        cmp ecx,edi), restoring the missing 3 bytes. */
     /* B20R31: literal 0xff ef stores (orig mov [m_ef+n],bl, ebx=-1 materialized at c6/ca). */
-    m_ef[2] = (unsigned char)neg; /* B20R32: ef stores from byte ff (orig bl) */
-    m_ef[4] = (unsigned char)neg;
-    m_ef[5] = (unsigned char)neg;
-    m_ef[3] = (unsigned char)neg;
-    m_ef[0] = (unsigned char)neg;
-    m_ef[1] = (unsigned char)neg;
-    m_ef[6] = (unsigned char)neg;
-    m_ef[7] = (unsigned char)neg;
-    m_ef[8] = (unsigned char)neg;
-    m_ef[9] = (unsigned char)neg;
-    m_ef[10] = (unsigned char)neg;
-    m_ef[11] = (unsigned char)neg;
-    m_ef[12] = (unsigned char)neg;
-    m_ef[13] = (unsigned char)neg;
-    m_ef[14] = (unsigned char)neg;
-    m_ef[15] = (unsigned char)neg;
+    m_ef[2] = (unsigned char)neg.i; /* B20R32: ef stores from byte ff (orig bl) */
+    m_ef[4] = (unsigned char)neg.i;
+    m_ef[5] = (unsigned char)neg.i;
+    m_ef[3] = (unsigned char)neg.i;
+    m_ef[0] = (unsigned char)neg.i;
+    m_ef[1] = (unsigned char)neg.i;
+    m_ef[6] = (unsigned char)neg.i;
+    m_ef[7] = (unsigned char)neg.i;
+    m_ef[8] = (unsigned char)neg.i;
+    m_ef[9] = (unsigned char)neg.i;
+    m_ef[10] = (unsigned char)neg.i;
+    m_ef[11] = (unsigned char)neg.i;
+    m_ef[12] = (unsigned char)neg.i;
+    m_ef[13] = (unsigned char)neg.i;
+    m_ef[14] = (unsigned char)neg.i;
+    m_ef[15] = (unsigned char)neg.i;
     /* B20R31: no volatile reload (orig ef stores then mov eax,[g]; mov ecx,[eax+8]; cmp ecx,edi directly; reload added 3 bytes, obj 384 vs 381). */
     // Batch 18 R10: volatile p8 (orig ecx=m_8 tested
     // against edi, global reloaded after the call;
@@ -3580,16 +3580,15 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
            fr{b}+w+bs alone is the orig layout). */
         unsigned char b;
         char _pad[3];
-        int i; /* B20R35: int write slot inside fr, below bs */
+        union { int i; struct { unsigned short s; unsigned short z; } w; } u; /* B20R36: write slot as int/ushort-pair union (orig xor ecx,ecx; mov cx,[m_64]; EH state store; mov [slot],ecx dword store; obj 380 vs orig 382 -- register w widened via movzx, -2; assigning both ushort halves of the slot itself forces the xor+mov cx+dword-store materialization with no separate w slot) */
     } fr;
     /* B20R32: standalone unsigned short w between the
        byte slot and bs (orig byte slot esp+8, w slot
        esp+0xc, bs esp+0x10; xor ecx,ecx; mov cx,[m_64];
-       EH state store; mov [w],ecx -- fr.i=m_64 widened
+       EH state store; mov [w],ecx -- fr.u.i=m_64 widened
        via movzx, -2; matched 0x486010/0x485eb0 shape is
        a ushort local written directly, slot then reused
        via *(int*)&w for the dword writes). */
-    register unsigned short w; /* B20R35: w is now a pure temp feeding fr.i, no slot of its own */
     CBit423 bs;
     // Batch 18 R4: fr declared before bs (orig v slot
     // below w below bs; bs-first sat the write slots
@@ -3621,18 +3620,18 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
     // restore standalone ushort materialization as
     // in matched 0x486010 while fr keeps the slots).
     /* B20R14: w as a register ushort temp (orig xor ecx/
-       mov cx,[m_64] then dword store to the fr.i slot; obj
-       380 vs orig 382 -- plain w plus fr.i=w shrank the
+       mov cx,[m_64] then dword store to the fr.u.i slot; obj
+       380 vs orig 382 -- plain w plus fr.u.i=w shrank the
        sequence by 2, and register width was only tried on
        bb2/bb3/tov, never on w itself; a callee-saved home
        for w should restore the missing push/pop pair). */
     /* B20R15: struct-wrapped w declared uninitialized,
        assigned in a separate statement (orig xor ecx/
-       mov cx,[m_64] then dword store to the fr.i slot;
+       mov cx,[m_64] then dword store to the fr.u.i slot;
        obj 380 vs orig 382 -- standalone/register/alias/
        union-fr.w forms all shrank the sequence by 2, so
        a struct member home for w, which forces its own
-       slot materialization before the fr.i store, is the
+       slot materialization before the fr.u.i store, is the
        untried frame class for restoring the 2 bytes). */
     /* B20R16: w aggregate-initialized at declaration
        (obj 380 vs orig 382; prior axes standalone/
@@ -3651,24 +3650,24 @@ void CUnk00489E00::Wrap(int to, int a2, int a3, unsigned char a4,
        shrank the sequence by 2, emitting a movzx widening
        load).  A zeroed int view plus a word-member store
        forces orig xor ecx,ecx / mov cx,[m_64] / dword
-       store to the fr.i slot (+2 over movzx), while the
+       store to the fr.u.i slot (+2 over movzx), while the
        register hint keeps w in ecx so no extra frame slot
        shifts the fr/bs lea offsets.  Distinct from the
        fr.w union member (word store, -1) and from the
        aggregate ushort init B20R16 (inert): the explicit
        zeroed dword view is the untried lever. */
-    /* B20R31: m_64 widened straight into the fr.i write slot
+    /* B20R31: m_64 widened straight into the fr.u.i write slot
        (orig xor ecx,ecx; mov cx,[m_64]; push 1/16; lea edx,
        [slot]; push edx; EH state store; mov [slot],ecx -- no
-       separate w slot in frame, only byte slot/fr.i/bs; the
+       separate w slot in frame, only byte slot/fr.u.i/bs; the
        standalone ushort w widened in eax at +0x5d). */
-    w = m_64;
-    fr.i = w; /* B20R35: dword store of widened w into fr.i slot */
-    bs.Write423((char *)&fr.i, 16, 1);
-    fr.i = m_ae;
-    bs.Write423((char *)&fr.i, 32, 1);
-    fr.i = m_aa;
-    bs.Write423((char *)&fr.i, 32, 1);
+    fr.u.w.z = 0;
+    fr.u.w.s = m_64;
+    bs.Write423((char *)&fr.u.i, 16, 1);
+    fr.u.i = m_ae;
+    bs.Write423((char *)&fr.u.i, 32, 1);
+    fr.u.i = m_aa;
+    bs.Write423((char *)&fr.u.i, 32, 1);
     // B19R7: byte writes from the bb2/bb3 register
     // locals, not member reloads (orig dl=a4/al=a5
     // held to the byte stores; m_b2/m_b3 reloads

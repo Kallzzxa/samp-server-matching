@@ -100,19 +100,45 @@ BOOL CPlugins::LoadPlugin(const char *szPluginPath)
                 pPluginData->AmxLoad = (AmxLoad_t)pfnGetProcAddress(pPluginData->hModule, "AmxLoad"); /* B20R35: call edi */
                 pPluginData->AmxUnload = (AmxUnload_t)pfnGetProcAddress(pPluginData->hModule, "AmxUnload"); /* B20R35: call edi */
             } else {
-                *(volatile AmxLoad_t *)&pPluginData->AmxLoad = NULL;
-                *(volatile AmxUnload_t *)&pPluginData->AmxUnload = NULL;
+                /* B20R36: memset-expansion imm0 stores
+                   (orig mov [esi+0x18],0 / mov [esi+0x1c],0
+                   / mov [esi+0x14],0, no ebx). Volatile
+                   NULL stores let VC keep ebx=0 from the
+                   ctor for all three else stores plus
+                   cmp eax,ebx compares (obj 340 vs orig
+                   360); memset imm0 expansion claims no
+                   zero register, so the ctor zero dies in
+                   ecx (orig xor ecx,ecx / mov edx,eax)
+                   and compares become test/test. */
+                memset(&pPluginData->AmxLoad, 0,
+                       sizeof(pPluginData->AmxLoad));
+                memset(&pPluginData->AmxUnload, 0,
+                       sizeof(pPluginData->AmxUnload));
             }
             if (*(volatile DWORD *)&pPluginData->dwSupportFlags &
                 SUPPORTS_PROCESS_TICK) {
                 pPluginData->ProcessTick = (ProcessTick_t)pfnGetProcAddress(pPluginData->hModule, "ProcessTick"); /* B20R35: call edi */
             } else {
-                *(volatile ProcessTick_t *)&pPluginData->ProcessTick = NULL;
+                memset(&pPluginData->ProcessTick, 0,
+                       sizeof(pPluginData->ProcessTick));
             }
             if (pPluginData->Load(m_pPluginData)) {
                 m_Plugins.push_back(pPluginData);
                 return TRUE;
             }
+            /* B20R36: Load-fail has its own cleanup block
+               in orig (test al,al / jnz success /
+               mov edx,[esi] / push edx / jmp shared
+               FreeLibrary call), while version-fail and
+               conform share the mov ecx,[esi] / push ecx
+               cleanup entry. Falling through to the
+               shared cleanup (obj je cleanup) merges the
+               entry and loses 5 bytes; a duplicated
+               cleanup here tail-merges from the
+               FreeLibrary call onward as in orig. */
+            FreeLibrary(pPluginData->hModule);
+            delete pPluginData;
+            return FALSE;
         }
     } else {
         logprintf("  Plugin does not conform to architecture.");

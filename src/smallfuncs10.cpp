@@ -801,10 +801,22 @@ void CUnk00465EA0::Wrap(int id)
             if (i != (unsigned short)id && m_pp[i] &&
                 (e = m_pp2[i]) &&
                 (unsigned short)id < 1000) {
+                /* B20R36: reference alias for flag+Helper
+                   (obj 95 vs orig 93, excess mov ecx,eax,
+                   e=EAX; orig ecx=m_pp[i] test, ecx=
+                   m_pp2[i] test overwriting same ECX, cmp
+                   si,0x3e8, movzx eax,si, dl=[eax+ecx+
+                   0x155], push esi, call, no mov). Named
+                   byte temp (B20R35) still rotated e to
+                   EAX; a CElem& bound once gives the flag
+                   base and Helper this a single ECX claim
+                   distinct from the movzx EAX index,
+                   deleting mov ecx,eax (-2). */
+                CElem00465EA0 &r = *e;
                 unsigned char f =
-                    e->m_flag[(unsigned short)id];
+                    r.m_flag[(unsigned short)id];
                 if (f) {
-                    e->Helper(id);
+                    r.Helper(id);
                 }
             }
         } while (++i <= highest);
@@ -1491,7 +1503,17 @@ void __stdcall Func00463F80(int id)
                loads under the twin shape (bloated 105),
                this idx is plain ushort, born after e,
                under the Get shape. */
-            unsigned short idx = (unsigned short)id;
+            /* B20R36: register hint on idx under Get shape
+               (obj 95 vs orig 97, e=ECX, movzx edx,bx, al
+               flag, no mov; orig eax=m_pp2[i] overwriting
+               dead index, cmp bx,0x400, movzx ecx,bx,
+               dl=[ecx+eax+0x14dd], push ebx, mov ecx,eax).
+               Plain idx (B20R35) took EDX; register idx was
+               only tried pre-Get under twin shape (bloated
+               105). Register priority should claim ECX for
+               movzx ecx,bx, leaving e in EAX Get-return
+               home, flag DL, materialising mov ecx,eax. */
+            register unsigned short idx = (unsigned short)id;
             if (e && idx < 1024 && e->m_flag[idx]) {
                 e->Helper(id);
             }

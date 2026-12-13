@@ -749,12 +749,36 @@ bool CUnk0045F7F0::Wrap(const char *data, int length,
         // scoped, targeting frame 0x15c -> 0x154 and
         // the orig slot map / loop-pad reshuffle (+3).
         {
-            int pluginTime = (int)(time / 1000);
+            /* B20R36: pluginTime expression in the
+               OnReceive arg (obj 2614 vs orig 2613,
+               +1; seh-tail reloc at +0x340 = obj
+               ~RangeList call disp 7 bytes before
+               orig, i.e. head cleanup lacks orig
+               mov byte EH,AL and body carries the
+               excess).  Orig plugin loop head
+               0x45fc00: mov ecx,list / mov eax,
+               [ecx+4] / xor edi,edi / test eax,eax /
+               jbe skip -- the __alldiv time/1000
+               (0x45fc10-0x45fc25, result stored
+               [esp+0x30], reloaded per iteration
+               0x45fc32) runs only under the
+               Size()>0 entry test, the LICM
+               preheader shape of an invariant
+               in-loop arg expression.  Source
+               computed a pluginTime local
+               unconditionally before the loop plus
+               a volatile reload, forcing div +
+               separate loop-entry test.  In-arg
+               form targets the +1 excess; prior
+               pluginTime axes (full volatile +16,
+               half volatile read, scoped block,
+               top decl cascade) never tried the
+               in-arg expression. */
             for (i = 0;
                  i < messageHandlerList.Size(); i++) {
                 messageHandlerList.m_0[i]->OnReceive(
                     packet, m_6fc, systemAddress,
-                    *(volatile int *)&pluginTime, 0);
+                    (int)(time / 1000), 0);
             }
         }
 

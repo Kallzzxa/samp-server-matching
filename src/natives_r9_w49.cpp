@@ -154,6 +154,13 @@ int Func00479F10(void *amx, int *params)
        the len preload returns params[3] to a direct
        push, netting the -2 toward orig 95.
        Semantics identical. */
+    /* B20R36: asm evidence: orig push ecx (cell slot)
+       before the g-null check, cell is the first frame
+       claimant; obj seats GetAddr args edx/eax/ecx vs
+       orig ecx=params[2]/edx=amx/eax=&cell.  Declare
+       cell before elem (first local claimant) so its
+       claimant is seeded first, aiming &cell to eax. */
+    int cellTop;
     register CElemW49 *elem =
         g_004FC444->Method00496EE0(params[1]);
     if (elem) {
@@ -291,9 +298,8 @@ int Func00479F10(void *amx, int *params)
            are extra live claimants.  Drop them: plain
            cell, direct amx/params[2] args, dest reload
            inline, len params[3] direct. */
-        int cell;
-        Helper00403100(amx, params[2], &cell);
-        Helper00403250((int *)cell, elem->m_d, 0, 0, params[3]);
+        Helper00403100(amx, params[2], &cellTop);
+        Helper00403250((int *)cellTop, elem->m_d, 0, 0, params[3]);
         return 1;
     }
     return 0;
@@ -388,8 +394,14 @@ int Func00479F70(void *amx, int *params)
     register CElemW49 *elem =
         g_004FC444->Method00496F20(params[1]);
     if (elem) {
+        /* B20R36: asm evidence: orig loads ecx=params[2]
+           first, then edx=amx, eax=&cell; obj rotated
+           edx/eax/ecx.  Register addr claimant alone
+           (plain cell/elem shape otherwise) seats the
+           first-loaded arg in ecx. */
         int cell;
-        Helper00403100(amx, params[2], &cell);
+        register int addr = params[2];
+        Helper00403100(amx, addr, &cell);
         Helper00403250((int *)cell, elem->m_112, 0, 0, params[3]);
         return 1;
     }
@@ -468,7 +480,12 @@ int Func0047A120(void *amx, int *params)
            direct Method call: cast value materialises
            in eax, &vid lea is the only address claimant
            for ecx, dword store matches orig. */
-        int vid = (unsigned short)params[1];
+        /* B20R36: asm evidence: orig xor eax/mov ax,
+           [esi+4] then dword temp store (6+4 bytes);
+           int vid zero-extends via movzx eax,word
+           (4 bytes) = obj 261 vs orig 263.  Unsigned
+           short vid forces xor+mov ax load. */
+        unsigned short vid = (unsigned short)params[1];
         bs.Method0044DF40((char *)&vid, 16, 1);
         bs.Method0044DF40((unsigned char)params[2]);
         g_004FC438->Send00493B20(g_sz004BE880, &bs,
@@ -521,7 +538,14 @@ int Func0047A380(void *amx, int *params)
        local used by GetSlot AND GetPlayer makes
        ax live across the slot load, forcing the
        edi index temp; Send keeps fresh cast. */
-    CNetW49 *net = g_004FC438;
+    /* B20R36: asm evidence: orig mov edx,ds:g before
+       SEH pushes, edx kept live across slot check
+       (pool reload mov ecx,[edx+8], index push edi/
+       movzx edi,ax/pop edi, re-cmp ax,1000); obj
+       252 vs 258 reloads g instead of keeping net.
+       Volatile net load cannot be re-derived from g,
+       forcing edx=net liveness. */
+    CNetW49 *net = *(CNetW49 * volatile *)&g_004FC438;
     CPlayerPoolW49 *pool = net->m_8;
     unsigned short id = (unsigned short)params[1];
     void *slot = pool->GetSlotW49(id);

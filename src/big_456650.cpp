@@ -1237,7 +1237,8 @@ void __stdcall ProcessNetworkPacket(
            the 2987 base; loop keeps cached pair.
            GetData is a pure m_c read, semantics
            identical, EH scopes untouched. */
-        int outBytes = out.GetNumberOfBytesUsed();
+        /* B20R36: register hint on outBytes (obj 2991 vs orig 2989, +2; cached pair + SendTo2-direct R35 overshot the +2 target from the 2987 base by 2). Orig seats the ping byte count in esi at the SendTo2 site (0x457081 mov esi,[esp+0x30] out.m_0, add/sar in esi, push esi) -- the one callee-saved claimant of the ping tail, while data is reloaded into edi at its site (0x457088). The cached outBytes is that claimant in source form but has never carried a register hint (R29-R35 varied caching/placement/order only); hinting it should seat esi=outBytes across the V07 loop and drop the 2B pad/allocation excess without touching EH scopes or semantics. */
+        register int outBytes = out.GetNumberOfBytesUsed();
         char *outData = out.GetData();
         for (i = 0; i < rakPeer->m_3b8.m_4; i++)
             rakPeer->m_3b8.m_0[i]->V07(outData, outBytes,
