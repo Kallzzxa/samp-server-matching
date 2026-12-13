@@ -1643,7 +1643,7 @@ int Func00470990(void *amx, int *params)
         // the tail params[1] reloads; R1 int cell local
         // took a frame slot).  Combined len/alloca test
         // as in matched 0x00473d50.
-        Helper00403100(amx, p[2], (int *)&params);
+        Helper00403100(amx, params[2], (int *)&params);
         Helper004031D0((int)params, &len);
         // B19R6: sz holds len+1 across alloca/StrParam
         // (orig LEA EBX,[EAX+1] pushed at the call, EBX
